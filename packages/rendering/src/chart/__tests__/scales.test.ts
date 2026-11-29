@@ -14,6 +14,8 @@ import {
   niceTicks,
   r2,
   toFiniteNumber,
+  clampLabelCenter,
+  labelWidthUpper,
 } from "../scales";
 
 describe("linearScale", () => {
@@ -140,5 +142,33 @@ describe("보조 함수", () => {
   it("approxTextWidth — 길이·폰트에 비례", () => {
     expect(approxTextWidth("", 12)).toBe(0);
     expect(approxTextWidth("abcd", 10)).toBe(22);
+  });
+});
+
+// 값 라벨 자리 (판독 2026-11-30) — 라벨 폭이 범위와 꼭 같으면 가운데로 민다 (`<=` 로 비교해 가운데를 그대로 둬
+//   양끝이 잘렸다). 폭 상한은 이모지 (글자 묶음 하나) 를 넓게 센다 — 코드 포인트마다 0.65em 으로 세 넘쳤다.
+describe("값 라벨 자리 — clampLabelCenter · labelWidthUpper", () => {
+  it("라벨 폭이 범위와 꼭 같으면 범위 가운데", () => {
+    expect(clampLabelCenter(10, "월요일", 11, 50, 83, 33)).toBe(66.5);
+    expect(clampLabelCenter(200, "월요일", 11, 50, 83, 33)).toBe(66.5);
+  });
+
+  it("라벨이 범위보다 넓으면 그대로 (호출자가 그리지 않는다)", () => {
+    expect(clampLabelCenter(10, "월요일", 11, 50, 80, 33)).toBe(10);
+  });
+
+  it("이모지 · 조합 이모지는 글자 묶음 하나가 넓은 글자 (≥ 1.3em — 실측 1.31em)", () => {
+    expect(labelWidthUpper("😀", 10)).toBeGreaterThanOrEqual(13);
+    // 가족 이모지 (ZWJ 조합 — 코드 포인트 7) 도 한 묶음 — 묶음 폭은 하나 몫.
+    const family = "👨‍👩‍👧‍👦";
+    expect(labelWidthUpper(family, 10)).toBeGreaterThanOrEqual(13);
+    expect(labelWidthUpper(family, 10)).toBeLessThan(20);
+    expect(labelWidthUpper("A😀", 10)).toBeGreaterThanOrEqual(19.5);
+    // 키캡 이모지 (숫자 + U+FE0F + U+20E3) · 이모지 표시 선택자가 붙은 글자도 이모지 폭 (판독 2026-11-30).
+    expect(labelWidthUpper("1️⃣", 10)).toBeGreaterThanOrEqual(13);
+    expect(labelWidthUpper("#️⃣", 10)).toBeGreaterThanOrEqual(13);
+    expect(labelWidthUpper("❤️", 10)).toBeGreaterThanOrEqual(13);
+    // 숫자 · 기호 자체는 그대로 (이모지 속성이 있어도 글자 표시).
+    expect(labelWidthUpper("1#", 10)).toBe(13);
   });
 });

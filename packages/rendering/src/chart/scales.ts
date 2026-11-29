@@ -64,6 +64,63 @@ export interface BandScale {
 }
 
 /**
+ * 값 라벨이 넘치는지 판정할 때의 글자 폭 — 넘치지 않을 상한. 넓은 글자 (한글 · 한자 · 가나 · 전각) 는 1em
+ * (Pretendard 한글 0.87em), 그 밖은 0.65em (Pretendard 숫자 0.61em). 평균 근사 (`approxTextWidth` 0.55em) 로는
+ * 숫자 라벨이 상자 끝에서 1px, 한글 범주명 라벨 (집계 접미 「합계」 포함) 은 6px 넘쳤다 (live 2026-11-29 · 30).
+ */
+export function labelWidthUpper(text: string, fontSize: number): number {
+  let em = 0;
+  // 보이는 글자 묶음 (grapheme) 마다 센다 — 조합 이모지 (ZWJ · 피부색 · 국기) 는 코드 포인트 여럿이 한 글자다.
+  for (const { segment } of graphemes(text))
+    em += EMOJI.test(segment) ? 1.4 : WIDE_CHAR.test(segment) ? 1 : 0.65;
+  return r2(em * fontSize);
+}
+
+/** 넓은 글자 — 한글 자모 · 음절, CJK 기호 · 가나 · 한자, 전각 형태. */
+const WIDE_CHAR =
+  /[\u1100-\u11ff\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]/u;
+/**
+ * 이모지 — 그림 문자 · 기본 이모지 표시 글자 · 국기 (지역 표시 문자) · 이모지 표시 선택자 (U+FE0F) 나 키캡 (U+20E3)
+ * 이 붙은 글자 묶음. 색 이모지 글리프는 1em 보다 넓다 (Chromium · Apple Color Emoji 11px 실측 1.31em). 숫자 · `#`
+ * 자체는 `\p{Emoji}` 지만 글자로 보여 넣지 않는다 — 키캡 (`1️⃣`) 은 선택자 · 키캡 문자로 잡는다 (판독 2026-11-30).
+ */
+const EMOJI =
+  /[\p{Extended_Pictographic}\p{Emoji_Presentation}\u{1F1E6}-\u{1F1FF}\uFE0F\u20E3]/u;
+
+let graphemeSegmenter: Intl.Segmenter | null | undefined;
+function graphemes(text: string): Iterable<{ segment: string }> {
+  if (graphemeSegmenter === undefined)
+    graphemeSegmenter =
+      typeof Intl !== "undefined" && "Segmenter" in Intl
+        ? new Intl.Segmenter(undefined, { granularity: "grapheme" })
+        : null;
+  return graphemeSegmenter
+    ? graphemeSegmenter.segment(text)
+    : Array.from(text, (segment) => ({ segment }));
+}
+
+/**
+ * 가운데 정렬 라벨의 중심을 [lo, hi] 안으로 민다 (라벨이 범위보다 넓으면 그대로). 선 · 면은 첫 · 마지막 점이
+ * 축 끝에 놓여 (`edgeBand`) 끝 눈금 글자 · 값 라벨이 축 밖으로 반쯤 나간다 — 안쪽으로 붙여 축 글자 · 차트
+ * 상자와 부딪히지 않게 한다 (눈금 `axes.ts` · 값 라벨 `pointValueLabel` · DOM 값 라벨이 같이 쓴다).
+ */
+export function clampLabelCenter(
+  center: number,
+  text: string,
+  fontSize: number,
+  lo: number,
+  hi: number,
+  /** 라벨 폭 — 미지정이면 평균 근사 (`approxTextWidth`). 값 라벨은 넘치지 않을 상한 (`labelWidthUpper`). */
+  width = approxTextWidth(text, fontSize),
+): number {
+  const half = width / 2;
+  // 범위보다 넓으면 그대로 (호출자가 그리지 않는다). 꼭 같으면 아래에서 범위 가운데로 — `<=` 로 비교하면 가운데를
+  //   그대로 둬 양끝이 잘렸다 (판독 2026-11-30).
+  if (hi - lo < half * 2) return center;
+  return Math.min(Math.max(center, lo + half), hi - half);
+}
+
+/**
  * 밴드 스케일 (범주 축). `paddingInner` 는 step 대비 간격 비율 (0~1).
  * 범주가 0개면 bandwidth 0 — 호출부가 empty scene 으로 갈린다.
  */

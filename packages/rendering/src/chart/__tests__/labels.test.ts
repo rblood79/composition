@@ -38,7 +38,9 @@ describe("값 레이블", () => {
   it("bar dodged 는 막대마다 원래 값을 붙인다", () => {
     const labels = values({ showValueLabels: true });
     expect(labels.map((t) => t.text).sort()).toEqual(["12", "20", "30", "8"]);
-    for (const label of labels) expect(label.baseline).toBe("bottom");
+    // 막대 위 — 축 끝에 닿은 가장 긴 막대 (30) 만 상자 밖으로 나가 막대 안 위로 뒤집힌다 (2026-11-30).
+    for (const label of labels)
+      expect(label.baseline).toBe(label.text === "30" ? "top" : "bottom");
   });
 
   it("expand 로 정규화해도 레이블은 원래 값이다", () => {
@@ -89,7 +91,8 @@ describe("값 레이블", () => {
   it("가로 막대는 막대 끝 오른쪽에 붙는다", () => {
     const labels = values({ showValueLabels: true, orientation: "horizontal" });
     for (const label of labels) {
-      expect(label.anchor).toBe("start");
+      // 축 끝에 닿은 가장 긴 막대 (30) 만 막대 끝 안쪽 (end) — 오른쪽 밖은 상자 밖이다 (2026-11-30).
+      expect(label.anchor).toBe(label.text === "30" ? "end" : "start");
       expect(label.baseline).toBe("middle");
     }
   });
@@ -97,7 +100,8 @@ describe("값 레이블", () => {
   it("line 은 점 위에, pie 는 조각 안에 붙는다", () => {
     for (const label of values({ chartType: "line", showValueLabels: true })) {
       expect(label.anchor).toBe("middle");
-      expect(label.baseline).toBe("bottom");
+      // 축 끝의 점 (30) 은 위가 상자 밖이라 점 아래 (2026-11-30).
+      expect(label.baseline).toBe(label.text === "30" ? "top" : "bottom");
     }
     const pie = values({ chartType: "pie", showValueLabels: true });
     expect(pie).toHaveLength(2); // 첫 시리즈의 범주 2개

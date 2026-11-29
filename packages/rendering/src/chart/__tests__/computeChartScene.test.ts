@@ -13,7 +13,7 @@ import {
   resolveChartMetrics,
 } from "../computeChartScene";
 import { resolveAreaStack } from "../marks/area";
-import { r2 } from "../scales";
+import { approxTextWidth, r2 } from "../scales";
 import { resolveChartData } from "../runtimeData";
 import { chartValueTicks } from "../layout";
 import { buildSeriesGrid, stackedAreaExtent, stackedAreaRuns } from "../series";
@@ -456,6 +456,216 @@ describe("막대 · 격자의 그리기 값 (reaviz 대조 — 사용자 결정 
     );
     const step = scene.plot.w / 3;
     for (const r of rectsOf(scene)) expect(r.w).toBeCloseTo(step * 0.9, 1);
+  });
+
+  // 값 라벨 (2026-11-29 판독 — 맨 위 막대 · 점의 라벨이 차트 상자 위에서 잘리고, 선 · 면 끝 점 라벨이 축 글자와
+  //   겹쳤다). 라벨이 놓일 쪽에 모자란 자리만 그림 영역에서 뗀다 · 선 · 면 라벨은 그림 영역 안으로 민다.
+  it.each([
+    ["bar", "vertical"],
+    ["line", "vertical"],
+    ["area", "vertical"],
+    ["bar", "horizontal"],
+  ] as const)(
+    "%s %s — 값 라벨이 차트 상자 안에 있다",
+    (chartType, orientation) => {
+      const scene = computeChartScene(
+        props({
+          chartType,
+          orientation,
+          showValueLabels: true,
+          showDots: true,
+        }),
+        ROWS,
+        SIZE,
+      );
+      const fontSize = CHART_DEFAULT_METRICS.fontSize;
+      const values = scene.marks.filter(
+        (m): m is Extract<Mark, { kind: "text" }> =>
+          m.kind === "text" && m.role === "value",
+      );
+      expect(values.length).toBeGreaterThan(0);
+      for (const t of values) {
+        const w = approxTextWidth(t.text, fontSize);
+        const left =
+          t.anchor === "middle"
+            ? t.x - w / 2
+            : t.anchor === "end"
+              ? t.x - w
+              : t.x;
+        const top =
+          t.baseline === "bottom"
+            ? t.y - fontSize
+            : t.baseline === "middle"
+              ? t.y - fontSize / 2
+              : t.y;
+        expect(top, `${t.text} top`).toBeGreaterThanOrEqual(0);
+        // 상자 끝은 실제 숫자 글리프 폭 (Pretendard 0.61em, live 2026-11-29) 으로 본다 — 평균 근사보다 넓다.
+        const glyph = t.text.length * fontSize * 0.61;
+        const glyphLeft =
+          t.anchor === "middle"
+            ? t.x - glyph / 2
+            : t.anchor === "end"
+              ? t.x - glyph
+              : t.x;
+        expect(glyphLeft + glyph, `${t.text} box right`).toBeLessThanOrEqual(
+          SIZE.width,
+        );
+        // 선 · 면 라벨은 그림 영역 가로 안 (축 글자 · 상자 끝과 겹치지 않게).
+        if (chartType !== "bar") {
+          expect(left, `${t.text} left`).toBeGreaterThanOrEqual(
+            scene.plot.x - 0.01,
+          );
+          expect(left + w, `${t.text} right`).toBeLessThanOrEqual(
+            scene.plot.x + scene.plot.w + 0.01,
+          );
+        }
+      }
+    },
+  );
+
+  // 판독 2026-11-30 — 라벨 자리를 그림 영역에서 미리 떼면 (1) 가로 막대가 가장 넓은 라벨만큼 늘 좁아지고 (2) 음수
+  //   막대 라벨 (3) 집계 라벨 (접미 · 합) 은 자리를 몰라 밖으로 나갔다. 그림 영역은 그대로, 나가는 라벨만 뒤집는다.
+  const glyphBox = (t: Extract<Mark, { kind: "text" }>, fontSize: number) => {
+    const w = t.text.length * fontSize * 0.61;
+    const left =
+      t.anchor === "middle" ? t.x - w / 2 : t.anchor === "end" ? t.x - w : t.x;
+    const top =
+      t.baseline === "bottom"
+        ? t.y - fontSize
+        : t.baseline === "middle"
+          ? t.y - fontSize / 2
+          : t.y;
+    return { left, right: left + w, top, bottom: top + fontSize };
+  };
+  const valueTexts = (scene: ChartScene) =>
+    scene.marks.filter(
+      (m): m is Extract<Mark, { kind: "text" }> =>
+        m.kind === "text" && m.role === "value",
+    );
+
+  it.each([
+    ["bar", "vertical"],
+    ["bar", "horizontal"],
+    ["line", "vertical"],
+    ["area", "horizontal"],
+  ] as const)(
+    "%s %s — 값 라벨이 그림 영역을 줄이지 않는다",
+    (chartType, orientation) => {
+      const on = computeChartScene(
+        props({ chartType, orientation, showValueLabels: true }),
+        ROWS,
+        SIZE,
+      );
+      const off = computeChartScene(
+        props({ chartType, orientation, showValueLabels: false }),
+        ROWS,
+        SIZE,
+      );
+      expect(on.plot).toEqual(off.plot);
+    },
+  );
+
+  it.each(["vertical", "horizontal"] as const)(
+    "음수 막대 (%s) 의 값 라벨이 그림 영역 밖 (축 글자 쪽) 으로 나가지 않는다",
+    (orientation) => {
+      const rows: ChartRow[] = [
+        { category: "Mon", value: -30, series: "A" },
+        { category: "Tue", value: 12, series: "A" },
+        { category: "Wed", value: -5, series: "A" },
+      ];
+      const scene = computeChartScene(
+        props({ chartType: "bar", orientation, showValueLabels: true }),
+        rows,
+        SIZE,
+      );
+      const fontSize = CHART_DEFAULT_METRICS.fontSize;
+      const texts = valueTexts(scene);
+      expect(texts).toHaveLength(3);
+      for (const t of texts) {
+        const box = glyphBox(t, fontSize);
+        if (orientation === "vertical")
+          expect(box.bottom, t.text).toBeLessThanOrEqual(
+            scene.plot.y + scene.plot.h + 0.01,
+          );
+        else
+          expect(box.left, t.text).toBeGreaterThanOrEqual(scene.plot.x - 0.01);
+      }
+    },
+  );
+
+  // 판독 2026-11-30 (2) — 안 · 밖 어디에도 안 들어가는 라벨 (짧은 막대 · 긴 범주명 라벨) 이 상자를 넘었다.
+  //   무작위 막대 · 선 · 산점도 (양 · 음 · 큰 수 · 범주명 라벨 × 방향 × 폭) 의 모든 값 라벨이 영역 안.
+  it("무작위 — 값 라벨의 글리프가 라벨 영역 (위 0 · 오른쪽 상자 · 왼쪽 · 아래 그림 영역) 안", () => {
+    let seed = 5;
+    const rnd = () =>
+      (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    const fontSize = CHART_DEFAULT_METRICS.fontSize;
+    const found: string[] = [];
+    for (let trial = 0; trial < 300 && found.length < 5; trial++) {
+      const nC = 2 + Math.floor(rnd() * 6);
+      const scale = rnd() < 0.5 ? 1 : 100000;
+      const rows: ChartRow[] = Array.from({ length: nC }, (_, ci) => ({
+        category: rnd() < 0.3 ? `category-name-${ci}` : `c${ci}`,
+        value: Math.round((rnd() * 140 - 40) * scale),
+        series: "A",
+      }));
+      for (const chartType of ["bar", "line", "scatter"] as const)
+        for (const orientation of ["vertical", "horizontal"] as const)
+          for (const width of [180, 360]) {
+            const size = { width, height: 160 };
+            const scene = computeChartScene(
+              props({
+                chartType,
+                orientation,
+                showValueLabels: true,
+                labelKey: rnd() < 0.3 ? "category" : "value",
+              }),
+              rows,
+              size,
+            );
+            const p = scene.plot;
+            for (const t of valueTexts(scene)) {
+              const g = glyphBox(t, fontSize);
+              const ok =
+                g.top >= -0.01 &&
+                g.bottom <= p.y + p.h + 0.01 &&
+                g.left >= p.x - 0.01 &&
+                g.right <= size.width + 0.01;
+              if (!ok)
+                found.push(
+                  `${chartType} ${orientation} w${width} "${t.text}" ${JSON.stringify(g)} plot ${JSON.stringify(p)}`,
+                );
+            }
+          }
+    }
+    expect(found).toEqual([]);
+  });
+
+  it("집계 (bucket 합 · 접미) 된 가로 막대의 값 라벨도 차트 상자 안", () => {
+    const rows: ChartRow[] = Array.from({ length: 40 }, (_, i) => ({
+      category: `c${i}`,
+      value: 50 + ((i * 37) % 50),
+      series: "A",
+    }));
+    const scene = computeChartScene(
+      props({
+        chartType: "bar",
+        orientation: "horizontal",
+        showValueLabels: true,
+        budgetOverflow: "aggregate",
+      }),
+      rows,
+      SIZE,
+      { ...CHART_DEFAULT_METRICS, minSlot: 40 },
+    );
+    const fontSize = CHART_DEFAULT_METRICS.fontSize;
+    const texts = valueTexts(scene);
+    expect(texts.length).toBeGreaterThan(0);
+    expect(texts.some((t) => /\D/.test(t.text))).toBe(true);
+    for (const t of texts)
+      expect(glyphBox(t, fontSize).right, t.text).toBeLessThanOrEqual(
+        SIZE.width,
+      );
   });
 
   it.each(["bar", "line", "area"] as const)(

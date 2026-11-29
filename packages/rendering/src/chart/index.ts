@@ -28,7 +28,7 @@ export {
   chartPendingScene,
 } from "./sceneStates";
 export { chartFrame } from "./frame";
-export { CHART_ZERO_BY_DEFAULT_TYPES } from "./layout";
+export { CHART_ZERO_BY_DEFAULT_TYPES, chartValueLabelBox } from "./layout";
 export type { ChartFrame } from "./frame";
 export {
   CHART_REFERENCE_DASH,
@@ -46,7 +46,9 @@ export * from "./runtimeData";
 export {
   approxTextWidth,
   bandScale,
+  clampLabelCenter,
   edgeBand,
+  labelWidthUpper,
   formatTick,
   linearScale,
   niceTicks,
@@ -100,7 +102,7 @@ export type {
   ResolvedNumberFormat,
   ResolvedSeriesConfig,
 } from "./presentation";
-export { barRectPath, buildBarMarks } from "./marks/bar";
+export { barRectPath, barValueLabel, buildBarMarks } from "./marks/bar";
 export type { BarMarks } from "./marks/bar";
 export {
   bandCenter,
@@ -108,6 +110,7 @@ export {
   seriesAxialPoints,
   seriesPoints,
   splitRuns,
+  pointValueLabel,
 } from "./marks/line";
 export type { AxialSeriesPoint, LineMarks, SeriesPoint } from "./marks/line";
 export {

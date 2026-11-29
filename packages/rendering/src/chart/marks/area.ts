@@ -51,6 +51,9 @@ export interface AreaMarkInput {
   labelText: ChartLabelFormatter;
   /** ADR-306 Phase 5 — 값 없는 범주 너머로 잇는다 (누적은 늘 잇지 않는다 — 구간이 없다). */
   connectNulls?: boolean;
+  /** 값 라벨 글자 크기 · 놓일 수 있는 영역 (`chartValueLabelBox`) — 둘 다 있으면 `pointValueLabel` 이 자리를 잡는다. */
+  fontSize?: number;
+  labelBox?: Rect;
 }
 
 /**
@@ -348,6 +351,13 @@ export function buildAreaMarks(input: AreaMarkInput): AreaMarks {
           point,
           labelText(bands[i].categoryIndex, bands[i].raw),
           orientation,
+          input.fontSize === undefined || !input.labelBox
+            ? undefined
+            : {
+                plot: input.plot,
+                box: input.labelBox,
+                fontSize: input.fontSize,
+              },
         );
         if (label) labels.push(label);
       });

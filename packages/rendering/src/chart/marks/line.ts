@@ -7,7 +7,7 @@
 import { boundsOfPoints } from "../geometry";
 import { curveCommands, toScreen } from "../curves";
 import type { AxialPoint, ScreenPoint } from "../curves";
-import { r2 } from "../scales";
+import { clampLabelCenter, labelWidthUpper, r2 } from "../scales";
 import type { LinearScale, BandScale } from "../scales";
 import type { SeriesGrid } from "../series";
 import type {
@@ -32,7 +32,8 @@ export interface LineMarkInput {
   labelText: ChartLabelFormatter;
   fontSize: number;
   /** ADR-306 Phase 5 — 값 없는 범주 너머로 잇는다 (기본 끊음 — Recharts `connectNulls` 와 같다). */
-  connectNulls?: boolean;
+  connectNulls?: boolean; /** 값 라벨이 놓일 수 있는 영역 (`chartValueLabelBox`) — 밖으로 나가는 라벨은 점 반대쪽으로. */
+  labelBox?: Rect;
 }
 
 export interface LineMarks {
@@ -121,27 +122,77 @@ export function pointValueLabel(
   point: ScreenPoint,
   text: string,
   orientation: ChartOrientation,
+  /**
+   * 놓을 자리 (2026-11-29 · 30) — 세로 차트는 라벨 가운데를 그림 영역 가로 안으로 민다 (`clampLabelCenter` —
+   * 첫 · 마지막 점이 축 끝이라 값 축 글자 · 상자 끝과 겹쳤다). 라벨이 `box` (`chartValueLabelBox`) 밖으로
+   * 나가면 점의 반대쪽 (위 → 아래 · 오른쪽 → 왼쪽) 에 둔다 (맨 위 점의 라벨이 상자 위에서 잘렸다).
+   */
+  place?: { plot: Rect; box: Rect; fontSize: number },
 ): TextMark | null {
   if (text === "") return null;
-  return orientation === "horizontal"
-    ? {
-        kind: "text",
-        x: r2(point.x + 6),
-        y: point.y,
-        text,
-        anchor: "start",
-        baseline: "middle",
-        role: "value",
+  const width = place ? labelWidthUpper(text, place.fontSize) : 0;
+  // 라벨 영역 (세로 차트는 그림 영역 가로) 보다 넓은 라벨은 어디에 둬도 넘친다 — 그리지 않는다.
+  if (
+    place &&
+    width > (orientation === "horizontal" ? place.box.w : place.plot.w)
+  )
+    return null;
+  if (orientation === "horizontal") {
+    // 점 오른쪽 → 넘치면 왼쪽 → 그래도 넘치면 상자 오른쪽 끝에 붙인다.
+    let x = point.x + 6;
+    let anchor: TextMark["anchor"] = "start";
+    if (place) {
+      const right = place.box.x + place.box.w;
+      if (x + width > right) {
+        if (point.x - 6 - width >= place.box.x) {
+          x = point.x - 6;
+          anchor = "end";
+        } else x = Math.max(place.box.x, right - width);
       }
-    : {
-        kind: "text",
-        x: point.x,
-        y: r2(point.y - 6),
-        text,
-        anchor: "middle",
-        baseline: "bottom",
-        role: "value",
-      };
+    }
+    // 첫 · 마지막 점은 세로 축 끝에 놓인다 (`edgeBand`) — 라벨 세로 가운데를 영역 안으로 민다.
+    const half = place ? place.fontSize / 2 : 0;
+    const y = place
+      ? Math.min(
+          Math.max(point.y, place.box.y + half),
+          place.box.y + place.box.h - half,
+        )
+      : point.y;
+    return {
+      kind: "text",
+      x: r2(x),
+      y: r2(y),
+      text,
+      anchor,
+      baseline: "middle",
+      role: "value",
+    };
+  }
+  const below =
+    place !== undefined && point.y - 6 - place.fontSize < place.box.y;
+  // 아래로 뒤집어도 상자 아래를 넘으면 상자 위 끝에 붙인다.
+  const pinned =
+    below && point.y + 6 + place!.fontSize > place!.box.y + place!.box.h;
+  return {
+    kind: "text",
+    x: place
+      ? r2(
+          clampLabelCenter(
+            point.x,
+            text,
+            place.fontSize,
+            place.plot.x,
+            place.plot.x + place.plot.w,
+            width,
+          ),
+        )
+      : point.x,
+    y: r2(pinned ? place!.box.y : below ? point.y + 6 : point.y - 6),
+    text,
+    anchor: "middle",
+    baseline: below ? "top" : "bottom",
+    role: "value",
+  };
 }
 
 export function buildLineMarks(input: LineMarkInput): LineMarks {
@@ -183,6 +234,13 @@ export function buildLineMarks(input: LineMarkInput): LineMarks {
           point,
           labelText(points[i].categoryIndex, points[i].raw),
           orientation,
+          input.labelBox
+            ? {
+                plot: input.plot,
+                box: input.labelBox,
+                fontSize: input.fontSize,
+              }
+            : undefined,
         );
         if (label) labels.push(label);
       });

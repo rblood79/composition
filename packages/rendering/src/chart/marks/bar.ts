@@ -8,7 +8,12 @@
  * 값 레이블은 **원래 값**을 쓴다 (expand 로 정규화한 길이가 아니라). 비중으로
  * 그린 막대에 비중을 또 적으면 사용자가 준 숫자가 화면에서 사라진다.
  */
-import { approxTextWidth, r2 } from "../scales";
+import {
+  approxTextWidth,
+  clampLabelCenter,
+  labelWidthUpper,
+  r2,
+} from "../scales";
 import { markColorIndex } from "../budget";
 import type { LinearScale, BandScale } from "../scales";
 import { stackBands } from "../series";
@@ -37,6 +42,8 @@ export interface BarMarkInput {
   /** 레이블 텍스트 생성기 — 값/범주명 판정은 호출부(`computeChartScene`)가 한다 */
   labelText: ChartLabelFormatter;
   fontSize: number;
+  /** 값 라벨이 놓일 수 있는 영역 (`chartValueLabelBox`) — 밖으로 나가는 라벨은 막대 안으로. */
+  labelBox?: Rect;
 }
 
 /**
@@ -91,20 +98,38 @@ function rect(
  * 막대 하나의 값 레이블. 누적 막대는 위에 얹을 자리가 없어 **안쪽 중앙**에 놓고,
  * 칸이 글자보다 작으면 아예 만들지 않는다 (겹쳐 읽을 수 없는 글자를 그리느니
  * 없는 편이 낫다).
+ *
+ * 막대 끝 밖 라벨이 `box` (`chartValueLabelBox`) 밖으로 나가면 막대 끝 안쪽에 둔다 (2026-11-30 — 맨 위 막대 ·
+ * 가장 긴 가로 막대 · 음수 막대의 라벨이 차트 상자 · 축 글자 쪽으로 나갔다). 안에도 안 들어가면 밖 그대로.
+ * scene (`buildBarMarks`) 과 DOM (Recharts 막대 라벨) 이 같이 부른다.
  */
-function valueLabel(
-  mark: RectMark,
+export function barValueLabel(
+  mark: { x: number; y: number; w: number; h: number },
   text: string,
   /** 값 **부호** — 레이블을 막대 어느 쪽에 둘지 정한다 (내용은 `text` 가 갖는다) */
   raw: number,
   orientation: ChartOrientation,
   inside: boolean,
   fontSize: number,
+  box?: Rect,
 ): TextMark | null {
-  if (text === "") return null;
   if (text === "") return null;
   const centerX = r2(mark.x + mark.w / 2);
   const centerY = r2(mark.y + mark.h / 2);
+  const label = (
+    x: number,
+    y: number,
+    anchor: TextMark["anchor"],
+    baseline: TextMark["baseline"],
+  ): TextMark => ({
+    kind: "text",
+    x: r2(x),
+    y: r2(y),
+    text,
+    anchor,
+    baseline,
+    role: "value",
+  });
 
   if (inside) {
     const fits =
@@ -112,58 +137,45 @@ function valueLabel(
         ? mark.w >= approxTextWidth(text, fontSize)
         : mark.h >= fontSize;
     if (!fits) return null;
-    return {
-      kind: "text",
-      x: centerX,
-      y: centerY,
-      text,
-      anchor: "middle",
-      baseline: "middle",
-      role: "value",
-    };
+    return label(centerX, centerY, "middle", "middle");
   }
 
+  const positive = raw >= 0;
+  const width = labelWidthUpper(text, fontSize);
+  // 라벨 영역보다 넓은 라벨은 어디에 둬도 넘친다 — 그리지 않는다 (겹쳐 잘린 글자보다 없는 편이 낫다).
+  if (box && width > box.w) return null;
   if (orientation === "horizontal") {
-    return raw >= 0
-      ? {
-          kind: "text",
-          x: r2(mark.x + mark.w + 3),
-          y: centerY,
-          text,
-          anchor: "start",
-          baseline: "middle",
-          role: "value",
-        }
-      : {
-          kind: "text",
-          x: r2(mark.x - 3),
-          y: centerY,
-          text,
-          anchor: "end",
-          baseline: "middle",
-          role: "value",
-        };
+    const fitsInside = mark.w >= width + 6;
+    if (positive) {
+      const outside = box && mark.x + mark.w + 3 + width > box.x + box.w;
+      if (!outside)
+        return label(mark.x + mark.w + 3, centerY, "start", "middle");
+      if (fitsInside)
+        return label(mark.x + mark.w - 3, centerY, "end", "middle");
+      // 안 · 밖 어디에도 안 들어가면 상자 끝에 붙인다 (막대와 겹쳐도 상자 밖보다 낫다).
+      return label(box!.x + box!.w, centerY, "end", "middle");
+    }
+    const outside = box && mark.x - 3 - width < box.x;
+    if (!outside) return label(mark.x - 3, centerY, "end", "middle");
+    if (fitsInside) return label(mark.x + 3, centerY, "start", "middle");
+    return label(box!.x, centerY, "start", "middle");
   }
 
-  return raw >= 0
-    ? {
-        kind: "text",
-        x: centerX,
-        y: r2(mark.y - 2),
-        text,
-        anchor: "middle",
-        baseline: "bottom",
-        role: "value",
-      }
-    : {
-        kind: "text",
-        x: centerX,
-        y: r2(mark.y + mark.h + 2),
-        text,
-        anchor: "middle",
-        baseline: "top",
-        role: "value",
-      };
+  // 세로 막대 라벨은 막대 가운데 — 막대보다 넓은 라벨은 가로로 상자 안에 민다.
+  const x = box
+    ? clampLabelCenter(centerX, text, fontSize, box.x, box.x + box.w, width)
+    : centerX;
+  const fitsInside = mark.h >= fontSize + 4;
+  if (positive) {
+    const outside = box && mark.y - 2 - fontSize < box.y;
+    if (!outside) return label(x, mark.y - 2, "middle", "bottom");
+    if (fitsInside) return label(x, mark.y + 2, "middle", "top");
+    return label(x, box!.y, "middle", "top");
+  }
+  const outside = box && mark.y + mark.h + 2 + fontSize > box.y + box.h;
+  if (!outside) return label(x, mark.y + mark.h + 2, "middle", "top");
+  if (fitsInside) return label(x, mark.y + mark.h - 2, "middle", "bottom");
+  return label(x, box!.y + box!.h, "middle", "bottom");
 }
 
 export function buildBarMarks(input: BarMarkInput): BarMarks {
@@ -199,13 +211,14 @@ export function buildBarMarks(input: BarMarkInput): BarMarks {
     );
     marks.push(mark);
     if (!showValueLabels) return;
-    const label = valueLabel(
+    const label = barValueLabel(
       mark,
       labelText(categoryIndex, raw),
       raw,
       orientation,
       inside,
       fontSize,
+      input.labelBox,
     );
     if (label) labels.push(label);
   };

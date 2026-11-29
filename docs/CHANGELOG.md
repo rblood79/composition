@@ -13,6 +13,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > - [CHANGELOG-2026-H1-archived.md](./CHANGELOG-2026-H1-archived.md) — 2026-02-22 ~ 06-30 (209 엔트리)
 > - [CHANGELOG-2025-archived.md](./CHANGELOG-2025-archived.md) — 2025 + 2026-02-15 이전 in-progress mixed 분량 (2026-05-15 아카이빙)
 
+## [Chart 값 라벨 — 위 끝 잘림 · 끝 점 겹침 · Canvas 라벨 높이] - 2026-11-30
+
+### Fixed
+
+- **값 라벨이 차트 상자 · 축 글자 쪽으로 나갔다**: 맨 위 막대 · 점의 라벨이 상자 위에서 잘리고, 가장 긴 가로 막대 · 음수 막대 · 집계 (bucket 합 · 접미) 라벨이 상자 끝 · 축 글자 쪽으로 나갔다. 라벨이 놓일 수 있는 영역 (`chartValueLabelBox` — 위 · 오른쪽은 차트 상자 (범례 · 끝 이름표 앞), 왼쪽 · 아래는 그림 영역) 밖으로 나가면 반대쪽에 둔다 — 막대는 막대 끝 안쪽, 점은 아래 (가로 차트는 왼쪽). 그림 영역은 줄이지 않는다 (처음엔 라벨 자리를 미리 뗐지만 가로 막대가 가장 넓은 라벨만큼 늘 좁아지고, 집계 라벨은 layout 뒤에 정해져 자리를 몰랐다). 넘침 판정은 글리프 폭 상한 (`labelWidthUpper` — 보이는 글자 묶음마다 이모지 1.4em (실측 1.31em — 조합 · 키캡 `1️⃣` · 표시 선택자 이모지는 한 묶음), 넓은 글자 (한글 · 한자 · 전각) 1em, 그 밖 0.65em. 라벨 폭이 범위와 꼭 같으면 범위 가운데 (`clampLabelCenter` 가 `<=` 로 비교해 양끝이 잘렸다). 평균 근사 0.55em 으로는 숫자 라벨이 1px, 한글 범주명 · 집계 접미 「합계」 라벨이 6px 넘쳤다).
+  - 반대쪽에도 안 들어가면 영역 끝에 붙이고 (막대와 겹쳐도), 영역보다 넓은 라벨은 그리지 않는다. 가로 차트의 끝 점 라벨은 세로로도 영역 안으로 민다.
+  - 위치: `marks/bar.ts` `barValueLabel` · `marks/line.ts` `pointValueLabel` — scene 과 DOM (Recharts 막대 · 점 라벨, 산점도 라벨) 이 같은 함수를 부른다. 산점도 DOM 라벨만 옛 자리 식이라 끝 · 맨 위 점에서 Canvas 와 갈렸다 (회귀 `valueLabelParity.browser.test.tsx`).
+- **선 · 면 끝 점의 값 라벨이 값 축 글자 · 상자 끝과 겹쳤다**: 첫 · 마지막 점이 축 끝에 놓인 뒤 (`edgeBand`) 가운데 정렬 라벨이 반쯤 밖으로 나갔다. 라벨 가운데를 그림 영역 안으로 민다 — 눈금 글자와 같은 `clampLabelCenter` 를 scene (`pointValueLabel`) · DOM 라벨이 같이 쓴다.
+- **Canvas 의 막대 · 점 위 값 라벨이 한 줄 아래 (점 위) 에 그려졌다**: Skia 변환기가 `baseline: "bottom"` 글자의 y 를 위 끝으로 읽었다 (DOM 은 alphabetic baseline). y 를 baseline 으로 읽어 줄 상자 가운데를 0.35em 위에 둔다 — 기준선 · 극좌표 라벨도 같이 DOM 자리로.
+  - **Why**: `specShapeConverter` 의 글자 세로 배치가 `middle` 만 따로 다뤘다.
+  - 위치: `specShapeConverter.ts` · 회귀 `specShapeConverter.textBaseline.test.ts`
+
+### Tests
+
+- 값 라벨이 차트 상자 안 · 선 · 면 라벨이 그림 영역 가로 안 · 라벨이 그림 영역을 줄이지 않음 · 음수 막대 · 집계 가로 막대 · 무작위 (막대 · 선 · 산점도 × 방향 × 폭) scene 테스트. Publish ↔ scene 값 라벨 대조 browser 테스트 (산점도 · 선 · 막대 × 방향), 세로 선 · 면 한글 · 집계 라벨의 실제 글리프 경계 browser 테스트 (`valueLabelBounds.browser.test.tsx`).
+
 ## [Chart 막대 · 격자 — 막대 gradient · 범주 간격 10 % · 격자 점선] - 2026-11-29
 
 reaviz storybook · 소스 (`BarSeries` · `Gridline` 기본값) 와 비교한 뒤 사용자 결정 「격자 점선까지」.

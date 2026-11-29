@@ -128,6 +128,9 @@ function colorValueToFloat32(
 /** Transparent color */
 const TRANSPARENT = Float32Array.of(0, 0, 0, 0);
 
+/** `baseline: "bottom"` 글자의 줄 상자 가운데 ↔ alphabetic baseline 거리 (em) — 문서 기본 서체 Pretendard 기준. */
+const BOTTOM_BASELINE_EM = 0.35;
+
 /**
  * PathShape 의 채우기 gradient → shader 입력. 같은 색에 stop 마다 다른 alpha 를 준다 (`fillAlpha` 를
  * 곱한다) — 색 해석은 단색 채우기와 같은 `colorValueToFloat32` 라 토큰 · rgba · hex8 알파가 그대로다.
@@ -915,6 +918,14 @@ export function specShapesToSkia(
             // 컨테이너 전체 기준 수직 중앙 (Button, Input, Badge 등)
             paddingTop = Math.max(0, (containerHeight - textBlockHeight) / 2);
           }
+        } else if (shape.baseline === "bottom") {
+          // y = 글자의 alphabetic baseline (차트 값 라벨 — DOM `dominant-baseline: alphabetic`). 줄 상자 가운데
+          //   (middle 의 자리) 가 baseline 위 0.35em — Pretendard (ascent − descent) / 2 = 0.355em. y 를 위 끝으로
+          //   읽어 막대 · 점 위 라벨이 한 줄 아래 (점 위) 에 그려졌다 (2026-11-29).
+          paddingTop = Math.max(
+            0,
+            shape.y - lineHeightPx / 2 - fontSize * BOTTOM_BASELINE_EM,
+          );
         }
         const paddingBottom = Math.max(
           0,

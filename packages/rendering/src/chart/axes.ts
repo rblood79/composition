@@ -5,7 +5,7 @@
  * 범주 레이블이 밴드 폭을 넘으면 every-nth 로 솎아낸다 (R3): 겹쳐 그리는 대신
  * 일부를 안 그린다 — 두 consumer 가 같은 판정을 하도록 솎아내기도 기하가 정한다.
  */
-import { approxTextWidth, formatTick, r2 } from "./scales";
+import { approxTextWidth, clampLabelCenter, formatTick, r2 } from "./scales";
 import type { BandScale, LinearScale, TickResult } from "./scales";
 import { bandCenter } from "./marks/line";
 import type { TimeTickLabel } from "./timeAxis";
@@ -41,23 +41,6 @@ export interface AxesInput {
   linear?: { scale: LinearScale; ticks: TickResult };
   /** 값 축 격자선 점선 (`ChartMetrics.gridDash` — 빈 배열 · 미지정 = 실선) */
   gridDash?: readonly number[];
-}
-
-/**
- * 가운데 정렬 라벨의 중심을 [lo, hi] 안으로 민다 (라벨이 범위보다 넓으면 그대로). 선 · 면은 첫 ·
- * 마지막 점이 축 끝에 놓여 (`edgeBand`) 끝 라벨이 축 밖으로 반쯤 나간다 — 축 안쪽으로 붙여 옆 범례 ·
- * 차트 상자와 부딪히지 않게 한다.
- */
-function clampLabelCenter(
-  center: number,
-  text: string,
-  fontSize: number,
-  lo: number,
-  hi: number,
-): number {
-  const half = approxTextWidth(text, fontSize) / 2;
-  if (hi - lo <= half * 2) return center;
-  return Math.min(Math.max(center, lo + half), hi - half);
 }
 
 /**

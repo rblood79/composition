@@ -303,6 +303,34 @@ export function resolveChartLayout(
   };
 }
 
+/**
+ * 값 라벨이 놓일 수 있는 영역 (2026-11-30) — 이 밖으로 나가는 라벨은 놓는 쪽을 뒤집는다 (막대 → 막대 안, 점 위 →
+ * 점 아래 · 점 오른쪽 → 왼쪽: `barValueLabel` · `pointValueLabel`). 위 = 차트 상자 (위 범례면 그 아래),
+ * 오른쪽 = 차트 상자 (오른쪽 범례 · 끝 이름표면 그 앞), 왼쪽 · 아래 = 그림 영역 (축 글자와 겹치지 않게).
+ * scene 과 DOM (Recharts 라벨) 이 같이 부른다.
+ */
+export function chartValueLabelBox(
+  size: { width: number },
+  plot: Rect,
+  legendBox: Rect | null,
+  props: Pick<ChartProps, "legendPosition" | "endLabels">,
+): Rect {
+  const top =
+    legendBox && props.legendPosition === "top" ? legendBox.y + legendBox.h : 0;
+  const right =
+    props.endLabels === true
+      ? plot.x + plot.w
+      : legendBox && props.legendPosition === "right"
+        ? legendBox.x
+        : size.width;
+  return {
+    x: plot.x,
+    y: top,
+    w: Math.max(0, right - plot.x),
+    h: Math.max(0, plot.y + plot.h - top),
+  };
+}
+
 /** ADR-306 Phase 5 — 값 범위 옵션을 읽는 종류 (breakdown §2.1 — descriptor 옵션 표와 같다). */
 const RANGE_MIN_TYPES: ReadonlySet<string> = new Set(["line", "area"]);
 const RANGE_MAX_TYPES: ReadonlySet<string> = new Set([

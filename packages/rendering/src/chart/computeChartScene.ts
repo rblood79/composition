@@ -25,6 +25,7 @@ import {
 import type { ChartBudgetMetrics } from "./budget";
 import {
   CHART_TICK_COUNT,
+  chartValueLabelBox,
   chartValueTicks,
   resolveChartLayout,
 } from "./layout";
@@ -522,6 +523,9 @@ export function computeChartScene(
     horizontal ? [plot.x, r2(plot.x + plot.w)] : [r2(plot.y + plot.h), plot.y],
   );
 
+  // 값 라벨이 놓일 수 있는 영역 — 밖으로 나가는 라벨은 막대 안 · 점 반대쪽으로 (두 consumer 같은 함수).
+  const labelBox = chartValueLabelBox(normalizedSize, plot, legendBox, props);
+
   // 점은 선/띠 **뒤에** 밀어 넣는다 — 두 consumer 가 같은 순서로 그리므로 겹치는
   //   자리에서 점이 항상 위에 온다 (순서가 갈리면 그 자리에서만 화면이 다르다).
   const pushDots = (
@@ -565,6 +569,7 @@ export function computeChartScene(
             toScreen(props.orientation, point),
             labelText(point.categoryIndex, point.raw),
             props.orientation,
+            { plot, box: labelBox, fontSize },
           );
           if (label) labels.push(label);
         });
@@ -582,6 +587,7 @@ export function computeChartScene(
       seriesCount: metrics.seriesCount,
       showValueLabels: props.showValueLabels,
       labelText,
+      labelBox,
       fontSize,
     });
     marks = [...bar.marks];
@@ -598,6 +604,8 @@ export function computeChartScene(
       curve: props.curve,
       showValueLabels: props.showValueLabels,
       labelText,
+      labelBox,
+      fontSize,
       connectNulls: props.connectNulls === true,
     });
     marks = [...area.marks];
@@ -616,6 +624,7 @@ export function computeChartScene(
       curve: props.curve,
       showValueLabels: props.showValueLabels,
       labelText,
+      labelBox,
       fontSize,
       connectNulls: props.connectNulls === true,
     });

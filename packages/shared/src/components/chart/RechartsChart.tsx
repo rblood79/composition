@@ -18,11 +18,14 @@ import {
   centerCaptionLabel,
   centerTotalLabels,
   areaFillGradient,
+  barValueLabel,
   buildAreaMarks,
+  pointValueLabel,
   resolveAreaStack,
   type AreaOutline,
   CHART_INVALID_SETTINGS_TEXT,
   chartEdgeToEdge,
+  chartValueLabelBox,
   clampWindowRange,
   dotRadius,
   isFamilyChartType,
@@ -847,23 +850,25 @@ function SeriesRechartsChart({
             ? legacyStepHorizontal
             : legacyStepVertical
           : legacyLinear;
+    // 값 라벨 — scene 과 같은 자리 함수 (`pointValueLabel` · `barValueLabel`) 와 같은 영역
+    //   (`chartValueLabelBox`): 끝 점 라벨은 그림 영역 안으로, 상자 밖으로 나가는 라벨은 반대쪽으로.
+    const labelBox = chartValueLabelBox(
+      layout.normalizedSize,
+      plot,
+      legendBox,
+      props,
+    );
     const pointLabel = (entry: LabelProps) => {
       if (entry.value == null || entry.value === "") return null;
       const box = entry.viewBox;
       if (!box || !("x" in box) || !("y" in box)) return null;
-      const x = Number(box.x),
-        y = Number(box.y);
-      return (
-        <text
-          x={x + (horizontal ? 6 : 0)}
-          y={y - (horizontal ? 0 : 6)}
-          dominantBaseline={horizontal ? "central" : "alphabetic"}
-          textAnchor={horizontal ? "start" : "middle"}
-          fill="currentColor"
-        >
-          {entry.value}
-        </text>
+      const mark = pointValueLabel(
+        { x: Number(box.x), y: Number(box.y) },
+        String(entry.value),
+        props.orientation,
+        { plot, box: labelBox, fontSize },
       );
+      return mark ? renderText(mark, `point-label-${entry.index}`) : null;
     };
     const radarLabel = (entry: LabelProps) => {
       const box = entry.viewBox;
@@ -932,45 +937,22 @@ function SeriesRechartsChart({
         entry.value === ""
       )
         return null;
-      const x = Math.min(Number(box.x), Number(box.x) + Number(box.width)),
-        y = Math.min(Number(box.y), Number(box.y) + Number(box.height)),
-        w = Math.abs(Number(box.width)),
-        h = Math.abs(Number(box.height));
-      const positive =
-        (grid.series[seriesIndex].values.get(entry.index ?? 0) ?? 0) >= 0;
-      const text = String(entry.value);
-      if (
-        isRange &&
-        (horizontal ? w < approxTextWidth(text, fontSize) : h < fontSize)
-      )
-        return null;
-      return (
-        <text
-          x={
-            isRange
-              ? x + w / 2
-              : horizontal
-                ? positive
-                  ? x + w + 3
-                  : x - 3
-                : x + w / 2
-          }
-          y={isRange || horizontal ? y + h / 2 : positive ? y - 2 : y + h + 2}
-          textAnchor={
-            isRange || !horizontal ? "middle" : positive ? "start" : "end"
-          }
-          dominantBaseline={
-            isRange || horizontal
-              ? "central"
-              : positive
-                ? "alphabetic"
-                : "hanging"
-          }
-          fill="currentColor"
-        >
-          {text}
-        </text>
+      const raw = grid.series[seriesIndex].values.get(entry.index ?? 0) ?? 0;
+      const mark = barValueLabel(
+        {
+          x: Math.min(Number(box.x), Number(box.x) + Number(box.width)),
+          y: Math.min(Number(box.y), Number(box.y) + Number(box.height)),
+          w: Math.abs(Number(box.width)),
+          h: Math.abs(Number(box.height)),
+        },
+        String(entry.value),
+        raw,
+        props.orientation,
+        isRange,
+        fontSize,
+        labelBox,
       );
+      return mark ? renderText(mark, `bar-label-${entry.index}`) : null;
     };
     const common = {
       ...size,
@@ -1073,22 +1055,14 @@ function SeriesRechartsChart({
               {props.showValueLabels
                 ? keys.flatMap((_, si) =>
                     seriesAxialPoints(grid, si, band, value).map((point, i) => {
-                      const screen = toScreen(props.orientation, point);
-                      const text = labelText(point.categoryIndex, point.raw);
-                      return text ? (
-                        <text
-                          key={`${si}-${i}`}
-                          x={screen.x + (horizontal ? 6 : 0)}
-                          y={screen.y - (horizontal ? 0 : 6)}
-                          dominantBaseline={
-                            horizontal ? "central" : "alphabetic"
-                          }
-                          textAnchor={horizontal ? "start" : "middle"}
-                          fill="currentColor"
-                        >
-                          {text}
-                        </text>
-                      ) : null;
+                      // scene 산점도와 같은 자리 함수 · 영역 (`pointValueLabel` · `labelBox`).
+                      const mark = pointValueLabel(
+                        toScreen(props.orientation, point),
+                        labelText(point.categoryIndex, point.raw),
+                        props.orientation,
+                        { plot, box: labelBox, fontSize },
+                      );
+                      return mark ? renderText(mark, `${si}-${i}`) : null;
                     }),
                   )
                 : null}
