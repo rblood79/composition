@@ -14206,6 +14206,10 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       lineWidth: 3,
       // 값 축 격자선 점선 (reaviz `Gridline` 기본 `2 5`) — 사용자 결정 2026-11-29.
       gridDash: [2, 5],
+      // 직교 축 — 눈금 자리마다 축선 바깥 5px 눈금 표시 (reaviz `LinearAxisTickLine` size 5) · 축선과 눈금 표시는
+      //   반투명 (축 글자는 그대로) — 사용자 결정 2026-11-30 「격자 · 축」 (범주 방향 격자선은 `axes.ts`).
+      tickSize: 5,
+      axisOpacity: 0.5,
       // 툴팁 표면 — Tooltip 컴포넌트 rule 과 같은 계열 토큰 (neutral-subtle 면).
       tooltipBackground: "{color.neutral-subtle}",
       tooltipBorder: "{color.border}",

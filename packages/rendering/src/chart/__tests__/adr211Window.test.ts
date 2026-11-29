@@ -70,9 +70,12 @@ describe("ADR-211 P3 — 창 트랙 예약", () => {
     expect(noTrack.windowTrack).toBeNull();
     expect(plain.layout.plot.h).toBeCloseTo(noTrack.plot.h - TRACK, 6);
     expect(plain.layout.plot.y).toBe(noTrack.plot.y);
-    // 트랙은 축 여백 (fontSize × 1.6) 아래 — 플롯 바닥 + 축 여백 = 트랙 y.
+    // 트랙은 축 여백 (fontSize × 1.6 + 눈금 표시) 아래 — 플롯 바닥 + 축 여백 = 트랙 y.
     expect(track!.y).toBeCloseTo(
-      plain.layout.plot.y + plain.layout.plot.h + metrics.fontSize * 1.6,
+      plain.layout.plot.y +
+        plain.layout.plot.h +
+        metrics.fontSize * 1.6 +
+        metrics.tickSize,
       1,
     );
   });

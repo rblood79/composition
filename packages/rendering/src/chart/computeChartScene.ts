@@ -48,6 +48,7 @@ import {
   pointValueLabel,
   seriesAxialPoints,
 } from "./marks/line";
+import { withChartEffects } from "./marks/effects";
 import { buildPieMarks } from "./marks/pie";
 import { buildRadarMarks } from "./marks/radar";
 import { buildRadialMarks } from "./marks/radial";
@@ -97,6 +98,8 @@ export const CHART_DEFAULT_METRICS: ChartMetrics = {
   strokeWidth: 2,
   lineWidth: 3,
   gridDash: [2, 5],
+  tickSize: 5,
+  axisOpacity: 0.5,
   seriesCount: CHART_DEFAULT_SERIES_COUNT,
   ...CHART_BUDGET_DEFAULTS,
 };
@@ -465,7 +468,12 @@ export function computeChartScene(
     return {
       size: normalizedSize,
       plot,
-      marks: [...pie.marks, ...pie.labels],
+      marks: [
+        ...pie.marks,
+        ...pie.leaders,
+        ...pie.outsideLabels,
+        ...pie.labels,
+      ],
       axes: [],
       legend: legendBox
         ? buildLegend({
@@ -590,7 +598,7 @@ export function computeChartScene(
       labelBox,
       fontSize,
     });
-    marks = [...bar.marks];
+    marks = withChartEffects(bar.marks, props);
     labels = bar.labels;
   } else if (cartesianType === "area") {
     const area = buildAreaMarks({
@@ -608,7 +616,7 @@ export function computeChartScene(
       fontSize,
       connectNulls: props.connectNulls === true,
     });
-    marks = [...area.marks];
+    marks = withChartEffects(area.marks, props);
     seriesPaths = area;
     labels = area.labels;
     if (props.showDots)
@@ -628,7 +636,7 @@ export function computeChartScene(
       fontSize,
       connectNulls: props.connectNulls === true,
     });
-    marks = [...line.marks];
+    marks = withChartEffects(line.marks, props);
     seriesPaths = line;
     labels = line.labels;
     if (props.showDots) {
@@ -659,8 +667,13 @@ export function computeChartScene(
     strokeWidth: metrics.lineWidth,
     paths: seriesPaths,
   });
+  // 나눠 칠한 시리즈도 효과 (빗금 · 번짐) 를 싣는다 — 시리즈 path 를 대신하므로 위의 `withChartEffects` 가 닿지 않는다.
   if (decor.series)
-    marks.splice(0, seriesPaths?.marks.length ?? 0, ...decor.series);
+    marks.splice(
+      0,
+      seriesPaths?.marks.length ?? 0,
+      ...withChartEffects(decor.series, props),
+    );
 
   // ADR-306 Phase 5 — 보강 마크 (범위 띠 · 끝 이름표 · 산점도 크기 · 이름 · 추세선 · 사분면). DOM 도 같은
   //   builder 를 부른다 (`RechartsChart`). 크기 점이 있으면 산점도 기본 점을 대신한다.
@@ -725,6 +738,8 @@ export function computeChartScene(
       showAxis: props.showAxis,
       showGrid: props.showGrid,
       gridDash: metrics.gridDash,
+      tickSize: metrics.tickSize,
+      axisOpacity: metrics.axisOpacity,
       tickText,
       ...(timeAxis ? { time: timeAxis } : {}),
       ...(linearAxis ? { linear: linearAxis } : {}),
@@ -819,8 +834,12 @@ export interface ChartRuleChannel {
   strokeWidth?: number;
   /** 선 · 면 차트의 시리즈 선 두께 (`ChartMetrics.lineWidth`). */
   lineWidth?: number;
-  /** 값 축 격자선 점선 (`ChartMetrics.gridDash`). */
+  /** 격자선 점선 (`ChartMetrics.gridDash`). */
   gridDash?: readonly number[];
+  /** 직교 축 눈금 표시 길이 (`ChartMetrics.tickSize`). */
+  tickSize?: number;
+  /** 직교 축 축선 · 눈금 표시 투명도 (`ChartMetrics.axisOpacity`). */
+  axisOpacity?: number;
   /** ADR-306 — 기하 px 한 벌 (공개 size 축 삭제 — S/M/L 별 값 없음). */
   metrics?: Readonly<{ padding: number; fontSize: number | string }>;
   tooltipBackground?: string;
@@ -879,6 +898,8 @@ export function resolveChartMetrics(
     strokeWidth: channel?.strokeWidth ?? CHART_DEFAULT_METRICS.strokeWidth,
     lineWidth: channel?.lineWidth ?? CHART_DEFAULT_METRICS.lineWidth,
     gridDash: channel?.gridDash ?? CHART_DEFAULT_METRICS.gridDash,
+    tickSize: channel?.tickSize ?? CHART_DEFAULT_METRICS.tickSize,
+    axisOpacity: channel?.axisOpacity ?? CHART_DEFAULT_METRICS.axisOpacity,
     seriesCount: channel?.series.length ?? CHART_DEFAULT_METRICS.seriesCount,
     ...mergeBudgetMetrics(channel?.budget),
   };

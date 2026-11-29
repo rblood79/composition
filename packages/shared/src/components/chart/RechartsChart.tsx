@@ -16,7 +16,9 @@ import {
   categoryColorIndex,
   markColorIndex,
   centerCaptionLabel,
+  buildPieMarks,
   centerTotalLabels,
+  pieOuterRadius,
   areaFillGradient,
   barValueLabel,
   buildAreaMarks,
@@ -31,6 +33,7 @@ import {
   isFamilyChartType,
   linearScale,
   polarCenterY,
+  r2,
   polarLabelAnchor,
   resolveCategoryBand,
   resolveChartAnimation,
@@ -45,10 +48,15 @@ import {
   type ChartProps,
   type ChartRow,
   type ChartSize,
+  type PathMark,
+  type TextMark,
+  withChartEffects,
 } from "@composition/rendering";
 import {
+  useEffect,
   useId,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
@@ -93,6 +101,8 @@ import {
 import { FamilySceneHost } from "./FamilySceneHost";
 import {
   AreaGradient,
+  ChartGlowDefs,
+  ChartStripesDefs,
   GradientRect,
   renderMark,
   renderText,
@@ -165,7 +175,12 @@ interface BarShapeProps {
  * 막대 shape — 상자 path 하나를 scene `bar.ts` 와 같은 gradient (`areaFillGradient` — 바닥선 쪽 0.3 → 80 %
  * 지점 1, 2026-11-29) 로 채운다. 바닥선 (값 0 의 화면 좌표) 과 방향은 차트마다 달라 shape 를 만들어 쓴다.
  */
-function plainBarShape(orientation: ChartOrientation, zero: number) {
+function plainBarShape(
+  orientation: ChartOrientation,
+  zero: number,
+  /** 막대 효과 (2026-11-30) — 빗금 mask id (`ChartStripesDefs`) · 번짐. scene `withChartEffects` 와 같은 prop. */
+  fx: { stripesMask?: string; glow?: boolean } = {},
+) {
   return function PlainBarShape(props: BarShapeProps) {
     const { x, y, width, height, radius, fill, stroke, strokeWidth } = props;
     // 모서리 radius 채널이 열리면 (catalog 미도입) 기하는 Recharts 기본에 맡긴다 — 여기서 조용히
@@ -205,9 +220,50 @@ function plainBarShape(orientation: ChartOrientation, zero: number) {
         gradient={areaFillGradient(box, orientation, zero)}
         stroke={stroke}
         strokeWidth={strokeWidth}
+        stripesMask={fx.stripesMask}
+        glow={fx.glow}
       />
     );
   };
+}
+
+/** 원형 바깥 이름표가 나타나는 시간 — 조각 진입 animation 이 끝난 뒤 (reaviz `PieArcLabel` 의 opacity 진입). */
+const PIE_LABEL_FADE_MS = 200;
+
+/**
+ * 원형 바깥 이름표 (선 + 글자 — scene 과 같은 `pieOutsideLabels`). 진입 animation 이 켜졌으면 조각이 다 그려진
+ * 뒤 (`delay`) 한 번 나타난다 — Recharts 의 값 라벨이 animation 끝에 나타나는 것과 같은 순서. 같은 차트가 다시
+ * 그려질 때는 되풀이하지 않는다 (요소로 넘겨 Customized 가 같은 컴포넌트로 다시 그린다).
+ */
+function PieOutsideLabels({
+  leaders,
+  labels,
+  fadeDelay,
+}: {
+  leaders: readonly PathMark[];
+  labels: readonly TextMark[];
+  /** 진입 animation 이 켜졌을 때 나타나기까지 ms (`animationBegin + animationDuration`) — 꺼졌으면 null */
+  fadeDelay: number | null;
+}) {
+  const ref = useRef<SVGGElement | null>(null);
+  const shown = useRef(false);
+  useEffect(() => {
+    const node = ref.current;
+    if (fadeDelay === null || shown.current) return;
+    shown.current = true;
+    if (!node || typeof node.animate !== "function") return;
+    node.animate([{ opacity: 0 }, { opacity: 1 }], {
+      duration: PIE_LABEL_FADE_MS,
+      delay: fadeDelay,
+      fill: "backwards",
+    });
+  });
+  return (
+    <g ref={ref} data-chart-pie-labels="">
+      {leaders.map((mark, i) => renderMark(mark, `pie-leader-${i}`))}
+      {labels.map((mark, i) => renderText(mark, `pie-label-${i}`))}
+    </g>
+  );
 }
 
 function NonEmptyRadialSector(props: SectorProps) {
@@ -444,24 +500,36 @@ function SeriesRechartsChart({
     ticks.domain,
     props.chartType,
   ]);
-  const decor = useMemo(
-    () =>
-      buildSeriesDecor({
-        props,
-        grid,
-        band: geometry.band,
-        value: geometry.value,
-        plot,
-        stackMode,
-        timeScale: geometry.timeScale,
-        fontSize,
-        strokeWidth: metrics.lineWidth,
-      }),
-    [geometry, props, grid, plot, stackMode, fontSize, metrics.lineWidth],
-  );
+  const decor = useMemo(() => {
+    const built = buildSeriesDecor({
+      props,
+      grid,
+      band: geometry.band,
+      value: geometry.value,
+      plot,
+      stackMode,
+      timeScale: geometry.timeScale,
+      fontSize,
+      strokeWidth: metrics.lineWidth,
+    });
+    // 나눠 칠한 시리즈 (예측 · 손익 색) 는 Recharts 선 · 면 대신 그려지므로 효과 (빗금 · 번짐) 를 마크에 싣는다 —
+    //   scene 과 같은 `withChartEffects` (`renderMark` 가 읽는다).
+    return built.series
+      ? { ...built, series: withChartEffects(built.series, props) }
+      : built;
+  }, [geometry, props, grid, plot, stackMode, fontSize, metrics.lineWidth]);
   // 면의 채우기 gradient — scene 과 같은 builder 가 낸 두 점 · stop (`PathMark.fillGradient`) 을 시리즈
   //   자리로 찾는다. Recharts 면은 `<defs>` 의 gradient 를 `fill="url(#…)"` 로 읽는다 (id 는 차트마다 다르다).
   const gradientId = `chart-area-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  // 막대 · 면 · 선 효과 (빗금 · 번짐 — 2026-11-30). 빗금 mask 는 차트마다 하나, 면 채우기 · 선의 번짐은 시리즈
+  //   class 를 가리키는 scoped style (Recharts 면 · 선은 채우기 · 곡선 요소를 따로 그린다 — 곡선 shape 를 바꾸면
+  //   진입 animation 이 빠진다). 막대는 shape 가 직접 받는다.
+  const fxId = `chart-fx-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const fxStripes =
+    props.fillPattern === "stripes" &&
+    (props.chartType === "bar" || props.chartType === "area");
+  const fxGlow =
+    props.glow === true && ["bar", "line", "area"].includes(props.chartType);
   const areaGradients = useMemo(() => {
     if (props.chartType !== "area" || !presentation.ok) return null;
     const area = buildAreaMarks({
@@ -646,7 +714,10 @@ function SeriesRechartsChart({
       horizontal ? [plot.x, plot.x + plot.w] : [plot.y + plot.h, plot.y],
     );
     // 막대 shape — scene `bar.ts` 와 같은 바닥선 (값 0) · 방향의 gradient.
-    const barShape = plainBarShape(props.orientation, value(0));
+    const barShape = plainBarShape(props.orientation, value(0), {
+      ...(fxStripes ? { stripesMask: `${fxId}-mask` } : {}),
+      glow: fxGlow,
+    });
     // ADR-306 Phase 5 — 보강 마크: scene 과 같은 builder · 같은 band · value (범위 띠 · 끝 이름표 · 산점도
     //   크기 · 이름 · 추세선 · 사분면). back 은 격자 다음, front 는 line · area 는 장식 층 · 산점도는 점 위.
     const extras = buildSeriesExtraMarks({
@@ -702,6 +773,8 @@ function SeriesRechartsChart({
               showAxis: props.showAxis,
               showGrid: props.showGrid,
               gridDash: metrics.gridDash,
+              tickSize: metrics.tickSize,
+              axisOpacity: metrics.axisOpacity,
               tickText,
               ...(timeAxis ? { time: timeAxis } : {}),
               ...(linearAxis ? { linear: linearAxis } : {}),
@@ -750,6 +823,9 @@ function SeriesRechartsChart({
           <g data-chart-decoration="">
             {axes.flatMap((axis) => [
               axis.line && renderMark(axis.line, `axis-${axis.axis}`),
+              ...(axis.tickMarks ?? []).map((mark, i) =>
+                renderMark(mark, `tick-mark-${axis.axis}-${i}`),
+              ),
               ...axis.ticks.map((tick, i) =>
                 renderText(tick, `tick-${axis.axis}-${i}`),
               ),
@@ -1153,6 +1229,35 @@ function SeriesRechartsChart({
               ))}
             </defs>
           ) : null}
+          {(fxStripes || fxGlow) && !decor.series ? (
+            <defs key="chart-fx">
+              {fxStripes ? <ChartStripesDefs id={`${fxId}-mask`} /> : null}
+              {fxGlow && !isBar
+                ? keys.map((key, si) => (
+                    <ChartGlowDefs
+                      key={key}
+                      id={`${fxId}-glow-${si}`}
+                      color={seriesVar(grid.series[si].seriesIndex)}
+                      region={{ x: 0, y: 0, w: size.width, h: size.height }}
+                    />
+                  ))
+                : null}
+              {/* 면 채우기의 빗금 · 선 (면의 위 경계선) 의 번짐 — 시리즈 class (`Area` · `Line` 의 layer) 로 가리킨다. */}
+              <style>
+                {[
+                  fxStripes && props.chartType === "area"
+                    ? `.${fxId}-area .recharts-area-area{mask:url(#${fxId}-mask)}`
+                    : "",
+                  ...(fxGlow && !isBar
+                    ? keys.map(
+                        (_, si) =>
+                          `.${fxId}-s${si} .recharts-line-curve,.${fxId}-s${si} .recharts-area-curve{filter:url(#${fxId}-glow-${si})}`,
+                      )
+                    : []),
+                ].join("")}
+              </style>
+            </defs>
+          ) : null}
           {backdrop}
           {keys.map((key, si) => {
             const paint = seriesVar(grid.series[si].seriesIndex);
@@ -1260,6 +1365,7 @@ function SeriesRechartsChart({
               <Area
                 key={key}
                 {...lineProps}
+                className={`${fxId}-area ${fxId}-s${si}`}
                 shape={areaGradients?.shapes.get(si) ?? AreaTopLineShape}
                 fill={
                   decor.series
@@ -1273,7 +1379,7 @@ function SeriesRechartsChart({
                 {labels}
               </Area>
             ) : (
-              <Line key={key} {...lineProps}>
+              <Line key={key} {...lineProps} className={`${fxId}-s${si}`}>
                 {labels}
               </Line>
             );
@@ -1284,7 +1390,23 @@ function SeriesRechartsChart({
       );
     }
     if (props.chartType === "pie") {
-      const outer = Math.min(plot.w, plot.h) / 2;
+      // 값 라벨 = 바깥 링의 원 밖 이름표 — 원 반지름 · 이름표 자리는 scene 과 같은 함수 (`buildPieMarks` →
+      //   `pieOutsideLabels`, 2026-11-30). 원을 옮긴 plot 도 scene 과 같은 식 (`computeChartScene` 의 pie 분기).
+      const pieY = cy - (plot.y + plot.h / 2);
+      const piePlot = pieY === 0 ? plot : { ...plot, y: r2(plot.y + pieY) };
+      const pieScene = buildPieMarks({
+        grid,
+        plot: piePlot,
+        seriesCount: metrics.seriesCount,
+        showValueLabels: props.showValueLabels,
+        labelText,
+        innerRadius: props.innerRadius,
+        showTotal: false,
+        totalCaption: "",
+        stackMode,
+        fontSize,
+      });
+      const outer = pieOuterRadius(piePlot, fontSize, props.showValueLabels);
       const inner =
         (outer * Math.min(90, Math.max(0, props.innerRadius))) / 100;
       const count = stackMode === "none" ? 1 : keys.length;
@@ -1347,7 +1469,7 @@ function SeriesRechartsChart({
                 )}
               />
             ))}
-            {props.showValueLabels && (
+            {props.showValueLabels && si > 0 && (
               <LabelList dataKey="label" content={pieLabel} />
             )}
           </Pie>,
@@ -1356,6 +1478,22 @@ function SeriesRechartsChart({
       return (
         <PieChart {...common} margin={{ left: 0, right: 0, top: 0, bottom: 0 }}>
           {pies}
+          {pieScene.outsideLabels.length > 0 && (
+            <Customized
+              key="pie-labels"
+              component={
+                <PieOutsideLabels
+                  leaders={pieScene.leaders}
+                  labels={pieScene.outsideLabels}
+                  fadeDelay={
+                    animation.isAnimationActive
+                      ? animation.animationBegin + animation.animationDuration
+                      : null
+                  }
+                />
+              }
+            />
+          )}
           {foreground}
           {tooltip}
           {props.showTotal && (
@@ -1657,6 +1795,8 @@ function SeriesRechartsChart({
     metrics.strokeWidth,
     metrics.lineWidth,
     metrics.gridDash,
+    metrics.tickSize,
+    metrics.axisOpacity,
     metrics.seriesCount,
     labelText,
     isBar,

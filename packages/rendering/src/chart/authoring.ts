@@ -237,7 +237,7 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       ["expand", "Stacked 100%", { stackType: "expand" }],
     ],
     "Default",
-    LINE_OPTIONS,
+    [...LINE_OPTIONS, "fillPattern", "glow"],
   ),
   descriptor(
     "bar",
@@ -251,7 +251,7 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       ["expand", "Stacked 100%", { stackType: "expand" }],
     ],
     "Default",
-    ["sort", ...ANNOTATION_OPTIONS],
+    ["sort", ...ANNOTATION_OPTIONS, "fillPattern", "glow"],
   ),
   descriptor(
     "line",
@@ -267,7 +267,7 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       ["dots", "Dots", { showDots: true }],
     ],
     "Default",
-    LINE_OPTIONS,
+    [...LINE_OPTIONS, "glow"],
   ),
   descriptor(
     "pie",

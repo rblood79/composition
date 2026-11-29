@@ -130,6 +130,148 @@ describe("renderPath 실제 CanvasKit 렌더 (ADR-194 G1)", () => {
     surface.delete();
   });
 
+  // Chart 빗금 (2026-11-30) — 1px 선이 4px 마다 (45°): 상자 안의 칠은 약 1/4, 상자 밖은 0.
+  it("fillPattern stripes — 모양 안 칠이 빗금 (덮인 비율 ≈ 1/4) 이고 다음 그리기는 다시 채운다", () => {
+    const square = "M 8 8 L 56 8 L 56 56 L 8 56 Z";
+    draw(
+      pathNode({
+        d: square,
+        offsetX: 0,
+        offsetY: 0,
+        fillColor: Float32Array.of(1, 0, 0, 1),
+        fillPattern: "stripes",
+        strokeWidth: 0,
+      }),
+    );
+    let covered = 0;
+    let count = 0;
+    let empty = 0;
+    for (let y = 12; y < 52; y++)
+      for (let x = 12; x < 52; x++) {
+        const a = readPixel(ck, surface, x, y)[3] / 255;
+        covered += a;
+        count++;
+        if (a === 0) empty++;
+      }
+    expect(covered / count).toBeGreaterThan(0.18);
+    expect(covered / count).toBeLessThan(0.34);
+    expect(empty).toBeGreaterThan(count / 4);
+    expect(readPixel(ck, surface, 2, 32)[3]).toBe(0);
+    surface.delete();
+    // 빗금 뒤의 보통 칠은 꽉 찬다 (pooled paint 의 stroke 모양이 남지 않는다).
+    draw(
+      pathNode({
+        d: square,
+        offsetX: 0,
+        offsetY: 0,
+        fillColor: Float32Array.of(1, 0, 0, 1),
+        strokeWidth: 0,
+      }),
+    );
+    expect(readPixel(ck, surface, 30, 31)).toEqual([255, 0, 0, 255]);
+    surface.delete();
+  });
+
+  // Chart 번짐 (2026-11-30) — CSS `drop-shadow(0 0 5px)` 와 같은 흐린 사본이 선 둘레에 남는다.
+  it("glow — 선 둘레 몇 px 에 같은 색 번짐이 있고, 없으면 비어 있다", () => {
+    const line = (glow?: number) =>
+      pathNode({
+        d: "M 8 32 L 56 32",
+        offsetX: 0,
+        offsetY: 0,
+        strokeColor: Float32Array.of(1, 0, 0, 1),
+        strokeWidth: 2,
+        ...(glow ? { glow } : {}),
+      });
+    draw(line(5));
+    const near = readPixel(ck, surface, 32, 36);
+    expect(near[3]).toBeGreaterThan(0);
+    expect(near.slice(0, 3)).toEqual([255, 0, 0]);
+    surface.delete();
+    draw(line());
+    expect(readPixel(ck, surface, 32, 36)[3]).toBe(0);
+    surface.delete();
+  });
+
+  // 번짐 폭 = DOM (`feDropShadow` σ 5 · reaviz `drop-shadow(0 0 5px)` 의 Chromium) — 같은 파선 (폭 3 · 5 4) 의
+  //   세로 단면을 Chromium · WebKit 이 그린 값 (2026-11-30 실측, 판독: σ 2.5 로 그리던 Canvas 가 7px 에서 끝났다).
+  it("glow — 파선 둘레 단면이 DOM 과 같다 (Chromium 실측 단면 ±3)", () => {
+    draw(
+      pathNode({
+        d: "M 8 32 L 120 32",
+        offsetX: 0,
+        offsetY: 0,
+        strokeColor: Float32Array.of(1, 0, 0, 1),
+        strokeWidth: 3,
+        strokeDasharray: [5, 4],
+        glow: 5,
+      }),
+    );
+    const DOM = [255, 142, 27, 24, 20, 16, 12, 9, 6, 4, 2, 1];
+    DOM.forEach((alpha, k) =>
+      expect(
+        Math.abs(readPixel(ck, surface, 10, 32 + k)[3] - alpha),
+        `y + ${k}`,
+      ).toBeLessThanOrEqual(3),
+    );
+    surface.delete();
+  });
+
+  // 빗금 + 번짐 — SVG 는 filter 를 먼저, mask 를 나중에: 번짐도 빗금으로 모양 밖에 남는다. DOM (Chromium 256 / 54 ·
+  //   WebKit 263 / 50 — 2026-11-30 실측) 과 덮임 합이 같다 (판독: 모양으로 자르면 밖 0, 띠로 자른 채 두 번 그리면 안 320).
+  it("fillPattern stripes + glow — 모양 안 · 밖 덮임 합이 DOM 과 같다", () => {
+    draw(
+      pathNode({
+        d: "M 16,16 h 32 v 32 h -32 Z",
+        offsetX: 0,
+        offsetY: 0,
+        fillColor: Float32Array.of(1, 0, 0, 1),
+        fillPattern: "stripes",
+        glow: 5,
+        strokeWidth: 0,
+      }),
+    );
+    let inside = 0;
+    let outside = 0;
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) {
+        const a = readPixel(ck, surface, x, y)[3] / 255;
+        if (x >= 16 && x < 48 && y >= 16 && y < 48) inside += a;
+        else outside += a;
+      }
+    expect(Math.abs(inside - 256)).toBeLessThanOrEqual(10);
+    expect(Math.abs(outside - 54)).toBeLessThanOrEqual(6);
+    surface.delete();
+  });
+
+  // 짧은 gradient 막대 — 번짐은 그린 그림 (아래 0.3 · 위 1) 을 흐린 것이라 아래로도 위의 진한 칠이 번진다 (DOM
+  //   `feDropShadow`). 2026-11-30 Chromium 실측 단면 (WebKit ±5) — 판독: 모양만 흐리면 아래가 33 · 28 … 로 절반이었다.
+  it("glow — 짧은 gradient 막대 아래 번짐 단면이 DOM 과 같다", () => {
+    draw(
+      pathNode({
+        d: "M 16,28 h 32 v 8 h -32 Z",
+        offsetX: 0,
+        offsetY: 0,
+        fillGradient: {
+          start: [16, 36],
+          end: [16, 28],
+          colors: Float32Array.of(1, 0, 0, 0.3, 1, 0, 0, 1),
+          positions: [0, 0.8],
+        },
+        glow: 5,
+        strokeWidth: 0,
+      }),
+    );
+    const DOM = [69, 56, 44, 32, 23, 15, 10, 6, 3, 1];
+    DOM.forEach((alpha, k) =>
+      expect(
+        Math.abs(readPixel(ck, surface, 32, 36 + k)[3] - alpha),
+        `y 36 + ${k}`,
+      ).toBeLessThanOrEqual(3),
+    );
+    surface.delete();
+  });
+
   it("fillGradient 는 다음 그리기에 남지 않는다 (pooled paint 의 shader 를 지운다)", () => {
     draw(
       pathNode({

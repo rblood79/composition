@@ -134,10 +134,25 @@ function compare(scene: ChartScene) {
   const ordered = [
     ...scene.axes.flatMap((a) => a.grid),
     ...scene.marks,
-    ...scene.axes.flatMap((a) => [...(a.line ? [a.line] : []), ...a.ticks]),
+    ...scene.axes.flatMap((a) => [
+      ...(a.line ? [a.line] : []),
+      ...(a.tickMarks ?? []),
+      ...a.ticks,
+    ]),
     ...(scene.legend?.items.flatMap((i) => [i.swatch, i.text]) ?? []),
   ];
-  const elements = Array.from(g.children) as SVGGraphicsElement[];
+  // gradient 칠 (막대 · 면 — 2026-11-29 · 30) 은 path 앞에 `defs` 를 둔다 — 마크가 아니라 건너뛴다.
+  const elements = Array.from(g.children).filter(
+    (el) => el.tagName !== "defs",
+  ) as SVGGraphicsElement[];
+  // 칠 색 — gradient 면 그 stop 색 (`AreaGradient` — style 의 stop-color), 아니면 fill 속성.
+  const fillOf = (el: Element): string | null => {
+    const fill = el.getAttribute("fill");
+    const ref = fill?.match(/^url\(#(.+)\)$/);
+    if (!ref) return fill;
+    const stop = g.querySelector<SVGStopElement>(`[id="${ref[1]}"] stop`);
+    return stop?.style.stopColor ?? null;
+  };
   expect(elements).toHaveLength(ordered.length);
   ordered.forEach((mark, i) => {
     const el = elements[i];
@@ -162,7 +177,7 @@ function compare(scene: ChartScene) {
         expect(el.tagName).toBe("path");
         expect(el.getAttribute("d")).toBe(mark.d);
         if (mark.fillPaint)
-          expect(el.getAttribute("fill")).toBe(chartPaintVar(mark.fillPaint));
+          expect(fillOf(el)).toBe(chartPaintVar(mark.fillPaint));
         break;
       case "line":
         expect(el.tagName).toBe("line");

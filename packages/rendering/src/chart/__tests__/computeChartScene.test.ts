@@ -13,7 +13,7 @@ import {
   resolveChartMetrics,
 } from "../computeChartScene";
 import { resolveAreaStack } from "../marks/area";
-import { approxTextWidth, r2 } from "../scales";
+import { approxTextWidth, labelWidthUpper, r2 } from "../scales";
 import { resolveChartData } from "../runtimeData";
 import { chartValueTicks } from "../layout";
 import { buildSeriesGrid, stackedAreaExtent, stackedAreaRuns } from "../series";
@@ -843,9 +843,11 @@ describe("누적 (shadcn stacked / stacked-expand 대조)", () => {
       expect(areas).toHaveLength(2);
       for (const mark of areas) {
         const { bbox } = mark;
+        // 바닥 = bbox 아래끝 (부동소수 합이라 근사로 — 그림 영역 높이에 따라 마지막 자리가 흔들린다).
+        expect(mark.fillGradient!.y1).toBeCloseTo(bbox.y + bbox.h, 6);
         expect(mark.fillGradient).toEqual({
           x1: bbox.x,
-          y1: bbox.y + bbox.h,
+          y1: mark.fillGradient!.y1,
           x2: bbox.x,
           y2: bbox.y,
           stops: [
@@ -1726,5 +1728,190 @@ describe("누적 (shadcn stacked / stacked-expand 대조)", () => {
       .filter((m): m is Extract<Mark, { kind: "rect" }> => m.kind === "rect")
       .map((m) => m.h);
     expect(heights[0]).not.toBeCloseTo(heights[1], 1);
+  });
+});
+
+describe("격자 · 축 (reaviz 대조 — 사용자 결정 2026-11-30)", () => {
+  const TICK = CHART_DEFAULT_METRICS.tickSize;
+  const lineScene = (overrides: Partial<ChartProps> = {}) =>
+    computeChartScene(
+      props({
+        chartType: "line",
+        showGrid: true,
+        showAxis: true,
+        ...overrides,
+      }),
+      ROWS,
+      SIZE,
+    );
+
+  it("범주 축에도 격자선 — 글자가 놓인 범주마다 그림 영역을 가로지르는 점선", () => {
+    const scene = lineScene();
+    const [category] = scene.axes;
+    const { plot } = scene;
+    expect(category.grid.length).toBe(category.ticks.length);
+    expect(category.grid.length).toBeGreaterThan(0);
+    for (const line of category.grid) {
+      if (line.kind !== "line") throw new Error("직교 격자는 선");
+      expect(line.x1).toBe(line.x2);
+      expect(line.y1).toBe(r2(plot.y));
+      expect(line.y2).toBe(r2(plot.y + plot.h));
+      expect(line.dash).toEqual([...CHART_DEFAULT_METRICS.gridDash]);
+    }
+    // 격자를 끄면 두 방향 모두 없다.
+    for (const axis of lineScene({ showGrid: false }).axes)
+      expect(axis.grid).toEqual([]);
+  });
+
+  it("눈금마다 축선 바깥으로 눈금 표시 — 축 글자는 그만큼 더 바깥, 축선 · 표시는 반투명", () => {
+    const scene = lineScene();
+    const { plot } = scene;
+    const fontSize = CHART_DEFAULT_METRICS.fontSize;
+    const [category, value] = scene.axes;
+    // 아래 범주 축 — 세로 표시가 plot 아래끝에서 TICK 만큼 아래로.
+    expect(category.tickMarks).toHaveLength(category.ticks.length);
+    for (const mark of category.tickMarks!) {
+      expect(mark.y1).toBe(r2(plot.y + plot.h));
+      expect(mark.y2).toBe(r2(plot.y + plot.h + TICK));
+      expect(mark.opacity).toBe(CHART_DEFAULT_METRICS.axisOpacity);
+    }
+    for (const tick of category.ticks)
+      expect(tick.y).toBe(r2(plot.y + plot.h + TICK + fontSize * 0.4));
+    // 왼쪽 값 축 — 가로 표시가 plot 왼끝에서 TICK 만큼 왼쪽으로.
+    expect(value.tickMarks).toHaveLength(value.ticks.length);
+    for (const mark of value.tickMarks!) {
+      expect(mark.x1).toBe(r2(plot.x - TICK));
+      expect(mark.x2).toBe(r2(plot.x));
+    }
+    for (const tick of value.ticks)
+      expect(tick.x).toBe(r2(plot.x - TICK - fontSize * 0.4));
+    expect(category.line!.opacity).toBe(CHART_DEFAULT_METRICS.axisOpacity);
+    expect(value.line!.opacity).toBe(CHART_DEFAULT_METRICS.axisOpacity);
+    // 축을 끄면 표시도 없다 (격자선은 남는다).
+    const hidden = lineScene({ showAxis: false });
+    for (const axis of hidden.axes) expect(axis.tickMarks ?? []).toEqual([]);
+    expect(hidden.axes[0].grid.length).toBeGreaterThan(0);
+  });
+
+  it("눈금 표시 길이만큼 축 여백이 늘어 글자가 상자 안에 남는다", () => {
+    const scene = lineScene();
+    const plain = computeChartScene(
+      props({ chartType: "line", showGrid: true, showAxis: true }),
+      ROWS,
+      SIZE,
+      { ...CHART_DEFAULT_METRICS, tickSize: 0 },
+    );
+    expect(scene.plot.x).toBeCloseTo(plain.plot.x + TICK, 6);
+    expect(scene.plot.y + scene.plot.h).toBeCloseTo(
+      plain.plot.y + plain.plot.h - TICK,
+      6,
+    );
+  });
+});
+
+describe("원형 바깥 이름표 (reaviz `PieArcLabel` 대조 — 사용자 결정 2026-11-30)", () => {
+  const PIE_ROWS: ChartRow[] = [
+    { category: "North", value: 40 },
+    { category: "South", value: 25 },
+    { category: "East", value: 20 },
+    { category: "West", value: 10 },
+    { category: "Tiny", value: 1 },
+  ];
+  const pieScene = (overrides: Partial<ChartProps> = {}) =>
+    computeChartScene(
+      props({
+        chartType: "pie",
+        color: undefined,
+        showValueLabels: true,
+        showLegend: false,
+        ...overrides,
+      }),
+      PIE_ROWS,
+      { width: 480, height: 270 },
+    );
+  const texts = (scene: ChartScene) =>
+    scene.marks.filter(
+      (m): m is Extract<Mark, { kind: "text" }> =>
+        m.kind === "text" && m.role === "value",
+    );
+  const leaders = (scene: ChartScene) =>
+    scene.marks.filter(
+      (m): m is Extract<Mark, { kind: "path" }> =>
+        m.kind === "path" && m.role === "grid",
+    );
+
+  it("값 라벨은 원 밖 — 선이 조각 가운데 호에서 나가 좌우 글자 줄에 닿고, 글자는 그림 영역 안", () => {
+    const scene = pieScene();
+    const slices = scene.marks.filter(
+      (m) => m.kind === "path" && m.fillSeries !== undefined,
+    );
+    expect(slices).toHaveLength(5);
+    const center = slices[0].kind === "path" ? slices[0].bbox : null;
+    const cx = center!.x + center!.w / 2;
+    const outer = center!.w / 2;
+    const labels = texts(scene);
+    // 6° 보다 작은 조각 (Tiny — 1 %) 은 이름표가 없다.
+    expect(labels).toHaveLength(4);
+    expect(leaders(scene)).toHaveLength(4);
+    for (const label of labels) {
+      const right = label.anchor === "start";
+      expect(Math.abs(label.x - cx)).toBeGreaterThan(outer);
+      expect(label.anchor).toBe(right ? "start" : "end");
+      const w = labelWidthUpper(label.text, CHART_DEFAULT_METRICS.fontSize);
+      const [l, r] = right ? [label.x, label.x + w] : [label.x - w, label.x];
+      expect(l).toBeGreaterThanOrEqual(scene.plot.x - 0.01);
+      expect(r).toBeLessThanOrEqual(scene.plot.x + scene.plot.w + 0.01);
+    }
+    // 같은 쪽 글자는 한 줄 (1.3 자) 이상 떨어진다.
+    for (const anchor of ["start", "end"] as const) {
+      const ys = labels
+        .filter((l) => l.anchor === anchor)
+        .map((l) => l.y)
+        .sort((a, b) => a - b);
+      for (let i = 1; i < ys.length; i++)
+        expect(ys[i] - ys[i - 1]).toBeGreaterThanOrEqual(
+          CHART_DEFAULT_METRICS.fontSize * 1.3 - 0.02,
+        );
+    }
+  });
+
+  it("값 라벨이 있으면 원이 이름표 자리만큼 작고, 없으면 상자에 꽉 찬다", () => {
+    const outerOf = (scene: ChartScene) => {
+      const slice = scene.marks.find((m) => m.kind === "path");
+      return slice && slice.kind === "path" ? slice.bbox.w / 2 : 0;
+    };
+    const labeled = pieScene();
+    const plain = pieScene({ showValueLabels: false });
+    expect(outerOf(plain)).toBeCloseTo(
+      Math.min(plain.plot.w, plain.plot.h) / 2,
+      1,
+    );
+    expect(outerOf(labeled)).toBeLessThan(outerOf(plain));
+    expect(texts(plain)).toHaveLength(0);
+    expect(leaders(plain)).toHaveLength(0);
+  });
+
+  it("조각이 많아 한쪽에 다 못 들어가면 넘치는 이름표는 뺀다 — 남은 글자는 겹치지 않는다", () => {
+    const many: ChartRow[] = Array.from({ length: 16 }, (_, i) => ({
+      category: `C${i}`,
+      value: 10,
+    }));
+    const scene = computeChartScene(
+      props({
+        chartType: "pie",
+        color: undefined,
+        showValueLabels: true,
+        showLegend: false,
+      }),
+      many,
+      { width: 320, height: 120 },
+    );
+    const labels = texts(scene);
+    expect(labels.length).toBeGreaterThan(0);
+    expect(labels.length).toBeLessThan(16);
+    for (const label of labels) {
+      expect(label.y).toBeGreaterThanOrEqual(scene.plot.y);
+      expect(label.y).toBeLessThanOrEqual(scene.plot.y + scene.plot.h);
+    }
   });
 });

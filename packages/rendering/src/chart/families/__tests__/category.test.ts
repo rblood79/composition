@@ -17,6 +17,8 @@
  *   (10 − 3 × 3 = 1 — 덜 찬 묶음이 가장 오래된 쪽) · 둘째 [1, 4).
  */
 import { describe, expect, it } from "vitest";
+import { areaFillGradient } from "../../marks/area";
+import { r2 } from "../../scales";
 import {
   CHART_DEFAULT_METRICS,
   CHART_DEFAULT_PROPS,
@@ -390,5 +392,35 @@ describe("ADR-306 G4 — 12 종 scene (표본 · 경계 입력)", () => {
         finiteScene(sceneOf(type, patch as unknown as Partial<ChartProps>)),
         type,
       ).toEqual([]);
+  });
+});
+
+describe("family 막대 gradient (기본 막대와 같은 값 — 사용자 결정 2026-11-30)", () => {
+  const barPaths = (scene: ChartScene) =>
+    scene.marks.filter(
+      (m): m is Extract<Mark, { kind: "path" }> =>
+        m.kind === "path" && m.fillPaint !== undefined && m.bbox.h > 0,
+    );
+
+  it("pareto 막대는 바닥선 쪽이 옅다", () => {
+    const bars = barPaths(sceneOf("pareto"));
+    expect(bars.length).toBeGreaterThan(0);
+    for (const b of bars)
+      expect(b.fillGradient).toEqual(
+        areaFillGradient(b.bbox, "vertical", r2(b.bbox.y + b.bbox.h)),
+      );
+  });
+
+  it("waterfall 막대는 출발 값 쪽이 옅다 — 오르는 단계 · 합계는 아래, 내리는 단계는 위", () => {
+    const bars = barPaths(sceneOf("waterfall"));
+    expect(bars.some((b) => b.fillPaint === "negative")).toBe(true);
+    for (const b of bars) {
+      const start =
+        b.fillPaint === "negative" ? b.bbox.y : r2(b.bbox.y + b.bbox.h);
+      const expected = areaFillGradient(b.bbox, "vertical", start);
+      expect(b.fillGradient!.stops).toEqual(expected.stops);
+      expect(b.fillGradient!.y1).toBeCloseTo(expected.y1, 1);
+      expect(b.fillGradient!.y2).toBeCloseTo(expected.y2, 1);
+    }
   });
 });

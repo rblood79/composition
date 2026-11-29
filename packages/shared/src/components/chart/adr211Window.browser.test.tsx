@@ -9,6 +9,7 @@
  * 실제 빌더에서 element props 불변을 다시 확인한다).
  */
 import {
+  bucketBounds,
   CHART_DEFAULT_PROPS,
   createChartInitialProps,
   resolveChartData,
@@ -127,14 +128,17 @@ describe("ADR-211 P3 — Preview 창 Slider", () => {
     await vi.waitFor(() =>
       expect(slider()!.dataset.chartWindowStart).toBe("0"),
     );
-    // 끝 thumb End — 창을 n 까지 넓힌다: 조각 [0, 1000) 이 fitEff bucket 으로 집계된다 (마크 = fitEff).
+    // 끝 thumb End — 창을 n 까지 넓힌다: 조각 [0, 1000) 이 fitEff 이하 bucket 으로 집계된다 (크기 `ceil(n / fitEff)`
+    //   — `bucketBounds` §2.4, 마지막만 작다 — 마크 수 = bucket 수 ≤ fitEff).
     endInput.focus();
     await userEvent.keyboard("{End}");
     await vi.waitFor(() =>
       expect(slider()!.dataset.chartWindowEnd).toBe("1000"),
     );
     expect(slider()!.dataset.chartWindowStart).toBe("0");
-    await vi.waitFor(() => expect(barCount()).toBe(fitEff));
+    await vi.waitFor(() =>
+      expect(barCount()).toBe(bucketBounds(1000, fitEff).length),
+    );
     const ticksEnd = tickTexts();
     expect(ticksEnd.some((t) => t?.includes("~"))).toBe(true);
     // 값 축 눈금 (domain) 은 창과 무관 — 눈금 문자열 집합에서 범주 라벨을 뺀 나머지가 같다.

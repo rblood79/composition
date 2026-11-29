@@ -103,6 +103,13 @@ export type {
   ResolvedSeriesConfig,
 } from "./presentation";
 export { barRectPath, barValueLabel, buildBarMarks } from "./marks/bar";
+export {
+  CHART_GLOW_SIGMA,
+  CHART_STRIPE_SPACING,
+  CHART_STRIPE_WIDTH,
+  chartStripeLines,
+  withChartEffects,
+} from "./marks/effects";
 export type { BarMarks } from "./marks/bar";
 export {
   bandCenter,
@@ -159,6 +166,7 @@ export {
   buildPieMarks,
   centerCaptionLabel,
   centerTotalLabels,
+  pieOuterRadius,
 } from "./marks/pie";
 export { buildRadarMarks } from "./marks/radar";
 export { buildRadialMarks } from "./marks/radial";

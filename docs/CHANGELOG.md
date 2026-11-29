@@ -13,6 +13,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > - [CHANGELOG-2026-H1-archived.md](./CHANGELOG-2026-H1-archived.md) — 2026-02-22 ~ 06-30 (209 엔트리)
 > - [CHANGELOG-2025-archived.md](./CHANGELOG-2025-archived.md) — 2025 + 2026-02-15 이전 in-progress mixed 분량 (2026-05-15 아카이빙)
 
+## [Chart 격자 · 축 · 원형 이름표 · 빗금 · 번짐 — reaviz 대조 3차] - 2026-11-30
+
+reaviz 소스 (`GridlineSeries` · `LinearAxisTickLine` · `PieArcLabel` · `Stripes` · `Glow`) 와 비교한 뒤 사용자 결정 「격자 · 축 · 원형 바깥 이름표 · family 막대 gradient · glow · 진입 animation · mask (Stripes)」. 값은 scene 에 싣고 Canvas (Skia) 와 Preview · Publish (Recharts) 가 같이 읽는다.
+
+### Added
+
+- **빗금 · 번짐 (`fillPattern` · `glow`)**: 막대 · 면의 「Fill Pattern」 (Solid · Stripes) — 칠을 45° 빗금 (1px 선 · 4px 간격, reaviz `Stripes`) 에만 남긴다 (gradient 그대로). 막대 · 선 · 면의 「Glow」 — 선 · 막대 둘레에 같은 색 번짐 (Gaussian σ 5 — reaviz `drop-shadow(0 0 5px)` 를 Chromium 이 그린 단면과 같다. DOM 은 SVG `feDropShadow`, Skia 는 그린 그림을 같은 σ 로 흐린 사본 (`ImageFilter` — 모양만 흐리면 gradient 막대 아래 번짐이 바닥 stop 으로 눌려 짧은 막대에서 DOM 의 절반이었다) — WebKit 은 SVG 요소의 CSS `drop-shadow()` 를 그리지 않아 filter 요소로 그린다, 실측 2026-11-30). 면은 채우기에 빗금, 위 경계선에 번짐.
+  - 위치: `marks/effects.ts` (`withChartEffects` · `chartStripeLines` — 두 consumer 의 같은 빗금 격자) · Skia `nodeRendererShapes.ts` `renderPath` (칠 · 번짐을 layer 에 그린 뒤 빗금 띠 밖을 한 번에 지운다 — SVG 처럼 filter 다음 mask 라 번짐도 빗금으로 모양 밖에 남는다, 덮임 합 Chromium 과 같음. 1px stroke 로 빗금을 그으면 Skia 가 얇은 선으로 그려 덮임이 1/4 이 아니라 0.18 이었다) · DOM `svgDecorations.tsx` `ChartStripesDefs` (SVG pattern mask) · `RechartsChart.tsx` (막대 shape, 면 · 선은 시리즈 class 의 scoped style — 곡선 shape 를 바꾸면 진입 animation 이 빠진다). 예측 주석 · 손익 색으로 나눠 칠한 선 · 면도 같은 효과를 싣는다 (`withChartEffects` 를 두 consumer 가 그 마크에도 적용 — 판독 2026-11-30)
+- **원형 바깥 이름표**: 값 라벨을 켠 pie · donut 의 바깥 링은 조각 가운데에서 원 밖으로 8px 나간 뒤 가로로 꺾인 선 끝에 이름표를 단다 (reaviz `PieArcLabel`). 한쪽 이름표는 세로로 겹치지 않게 밀고, 자리가 없거나 6° 보다 작은 조각은 뺀다. 원은 이름표 자리만큼 작아진다 (상자 폭의 1/3 · 위아래 꺾임 + 글자 반 줄). 안쪽 링 (누적 시리즈) 은 링 안 그대로. 진입 animation 이 켜졌으면 조각이 다 그려진 뒤 나타난다.
+  - 위치: `marks/pieLabels.ts` `pieOutsideLabels` — scene (`buildPieMarks`) 과 DOM (Recharts 원형 위 겹 그림) 이 같은 함수를 부른다, 반지름은 scene · DOM 이 `pieOuterRadius` 하나를, `polarGeometry` · `polarCenterY` 가 같은 `pieLabeledRadius` 를 쓴다 (DOM 이 조각 히트의 반지름을 읽어 첫 시리즈가 빈 누적 원형에서 링 크기가 갈렸다 — 판독 2026-11-30)
+
+### Changed
+
+- **격자 · 축**: 범주 방향에도 격자선 (글자가 놓인 범주마다, 값 축 격자와 같은 점선 — reaviz `Gridline direction="all"`), 눈금 자리마다 축선 바깥 5px 눈금 표시 (`chart.tickSize`), 축선 · 눈금 표시는 반투명 0.5 (`chart.axisOpacity` — 축 글자는 그대로). 축 글자 여백은 눈금 표시만큼 넓어진다. 시간 · 숫자 (산점도) 축도 같다.
+  - 위치: `axes.ts` · `layout.ts` · rule `chart.tickSize` · `chart.axisOpacity`
+- **family 막대 gradient**: pareto · waterfall · histogram 막대도 기본 막대와 같은 gradient (바닥선 쪽 0.3 → 80 % 지점 1). waterfall 의 떠 있는 막대는 출발 값 쪽이 옅다.
+
+### Tests
+
+- 격자 · 축 · 원형 이름표 · family 막대 gradient · 효과 scene 테스트 (`computeChartScene.test.ts` · `chartEffects.test.ts` · family 테스트), 빗금 덮임 · 번짐 CanvasKit 픽셀 테스트 (`nodeRendererPath.integration.test.ts`), Publish 효과 · 이름표 진입 browser 테스트 (`chartEffects.browser.test.tsx`), 원형 이름표 Publish ↔ scene 대조 (`valueLabelParity.browser.test.tsx`). family host 대조 테스트는 gradient `defs` 를 건너뛰고 stop 색으로 칠을 맞춘다. 창 Slider 테스트의 「집계 막대 수 = fitEff」 는 bucket 규칙 (`bucketBounds` — 수 ≤ fitEff) 으로 고쳤다.
+
 ## [Chart 값 라벨 — 위 끝 잘림 · 끝 점 겹침 · Canvas 라벨 높이] - 2026-11-30
 
 ### Fixed

@@ -152,6 +152,8 @@ export interface ChartProps {
   lowerFields?: SpecChartProps["lowerFields"];
   upperFields?: SpecChartProps["upperFields"];
   endLabels?: SpecChartProps["endLabels"];
+  fillPattern?: SpecChartProps["fillPattern"];
+  glow?: SpecChartProps["glow"];
   connectNulls?: SpecChartProps["connectNulls"];
   sizeField?: SpecChartProps["sizeField"];
   sizeRange?: SpecChartProps["sizeRange"];

@@ -72,6 +72,8 @@ async function check(patch: Partial<ChartProps>, source = rows) {
   const expected = scene.marks.filter(
     (mark): mark is PathMark | RectMark =>
       (mark.kind === "path" || mark.kind === "rect") &&
+      // 원형 바깥 이름표의 선 (2026-11-30) — 조각 선택자 밖 겹 그림이라 조각 대조에서 뺀다 (글자는 아래에서 맞춘다).
+      !(mark.kind === "path" && mark.role === "grid") &&
       !(
         mark.kind === "path" &&
         mark.fillSeries !== undefined &&

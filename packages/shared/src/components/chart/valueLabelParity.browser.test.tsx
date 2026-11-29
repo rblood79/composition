@@ -33,6 +33,8 @@ it.each([
   ["line", "horizontal"],
   ["bar", "vertical"],
   ["bar", "horizontal"],
+  // 원형 바깥 이름표 (2026-11-30) — 선 · 글자 자리 함수 (`pieOutsideLabels`) 를 두 consumer 가 같이 쓴다.
+  ["pie", "vertical"],
 ] as const)(
   "%s %s — Publish 값 라벨 = scene 값 라벨 (글자 · 앵커 · 자리)",
   async (chartType, orientation) => {

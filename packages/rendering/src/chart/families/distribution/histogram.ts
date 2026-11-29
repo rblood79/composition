@@ -27,6 +27,7 @@ import {
   requireField,
 } from "../fields";
 import { fitDomain, ticksFor } from "../niceScale";
+import { areaFillGradient } from "../../marks/area";
 import { roundRectPath, thinCentered } from "../shapes";
 import {
   binCounts,
@@ -556,11 +557,17 @@ export function histogramScene(ctx: CategoryContext) {
         w: r2(ww),
         h: r2(base - at),
       });
+      // 기본 막대와 같은 gradient (바닥선 쪽 0.3 → 80 % 지점 1 — 사용자 결정 2026-11-30). 기준값에서 나뉜
+      //   두 조각도 같은 세로 gradient 라 한 막대로 보인다.
+      const gradient = (x: number, ww: number) => ({
+        fillGradient: areaFillGradient(bbox(x, ww), "vertical", base),
+      });
       if (sh <= 0 || sh >= 1 || tpx === null) {
         marks.push({
           kind: "path",
           d: roundRectPath(xa, at, w, base - at, { tl: r, tr: r }),
           bbox: bbox(xa, w),
+          ...gradient(xa, w),
           ...chartSeriesFill(
             groupItem(fillK),
             sh >= 1 || hiBins.has(i) ? "accent" : "neutral",
@@ -574,12 +581,14 @@ export function histogramScene(ctx: CategoryContext) {
           kind: "path",
           d: roundRectPath(xa, at, cut - xa, base - at, { tl: r }),
           bbox: bbox(xa, cut - xa),
+          ...gradient(xa, cut - xa),
           fillPaint: "neutral",
         },
         {
           kind: "path",
           d: roundRectPath(cut, at, xb - cut, base - at, { tr: r }),
           bbox: bbox(cut, xb - cut),
+          ...gradient(cut, xb - cut),
           fillPaint: "accent",
         },
       );

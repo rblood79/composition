@@ -595,6 +595,25 @@ export const chartBinding: PrimitiveBinding = {
         section: "appearance",
         visibleWhen: readingIs("endLabels"),
       },
+      // 막대 · 면 · 선 효과 (reaviz `Stripes` · `Glow` — 사용자 결정 2026-11-30, `marks/effects.ts`).
+      fillPattern: {
+        kind: "enum",
+        label: "Fill Pattern",
+        section: "appearance",
+        default: "solid",
+        options: [
+          { value: "solid", label: "Solid" },
+          { value: "stripes", label: "Stripes" },
+        ],
+        visibleWhen: readingIs("fillPattern"),
+      },
+      glow: {
+        kind: "boolean",
+        label: "Glow",
+        section: "appearance",
+        default: false,
+        visibleWhen: readingIs("glow"),
+      },
       connectNulls: {
         kind: "boolean",
         label: "Connect Gaps",

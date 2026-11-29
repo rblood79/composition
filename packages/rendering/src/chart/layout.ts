@@ -211,25 +211,29 @@ export function resolveChartLayout(
     // 왼쪽 범례면 축 글자 왼끝이 영역 경계 (글자는 plot 왼쪽 0.4 글자에 끝 정렬 — axes.ts) — 남는 0.4 글자가
     //   범례 간격 (`LEGEND_CHART_GAP`) 에 더해지지 않게.
     const legendLeft = wantsLegend && props.legendPosition === "left";
+    // 눈금 표시 (`tickSize` — axes.ts) 만큼 글자가 바깥으로 밀리므로 두 축 여백에 같이 더한다.
+    const tickSize = metrics.tickSize;
     const leftGutter =
       (horizontal
         ? timeScale
           ? fontSize * 0.55 * 8
           : widestCategory
         : widestTick) +
-      fontSize * (legendLeft ? 0.4 : 0.8);
+      fontSize * (legendLeft ? 0.4 : 0.8) +
+      tickSize;
     // 범례가 아래면 축 글자 끝 (눈금 글자 위끝 0.4 · 두 단이면 1.7 + 글자 한 줄 — axes.ts) 까지만 — 남는 여유가
     //   범례 간격 (`LEGEND_CHART_GAP`) 에 더해지지 않게.
     const legendBelow = wantsLegend && props.legendPosition === "bottom";
     const bottomGutter =
       fontSize *
-      (twoTier && !horizontal
-        ? legendBelow
-          ? 2.7
-          : 2.8
-        : legendBelow
-          ? 1.4
-          : 1.6);
+        (twoTier && !horizontal
+          ? legendBelow
+            ? 2.7
+            : 2.8
+          : legendBelow
+            ? 1.4
+            : 1.6) +
+      tickSize;
     // 세로 값 축의 맨 위 눈금 글자는 plot 위끝에 가운데 맞춰 글자 반 높이만큼 위로 나온다 — 범례가 위에 있으면
     //   그만큼 내려 범례와의 간격 (`LEGEND_CHART_GAP`) 이 글자에서도 지켜진다 (2026-11-16 사용자 결정 16px).
     const topGutter =

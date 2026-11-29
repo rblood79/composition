@@ -156,6 +156,9 @@ describe("ADR-306 G3 — family prop 전달 목록 하나 (R2)", () => {
         "highlight",
         "brush",
         "syncId",
+        // 막대 · 면 · 선 효과 (reaviz `Stripes` · `Glow` — 사용자 결정 2026-11-30).
+        "fillPattern",
+        "glow",
       ].sort(),
     );
   });

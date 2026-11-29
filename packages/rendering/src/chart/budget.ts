@@ -12,6 +12,7 @@
  * 최소 크기 (pie 의 작은 조각 호 0.377px 등) 는 **보장하지 않는다** — 값 비중으로 묶으면
  * 데이터 의미가 바뀐다 (`[1000, 1]` 은 조각 2개가 정답).
  */
+import { pieLabelOverhang, pieLabeledRadius } from "./marks/pieLabels";
 import { remapExtras } from "./series";
 import type { SeriesGrid, SeriesData } from "./series";
 import type {
@@ -106,16 +107,18 @@ export function polarGeometry(
   kind: ChartType,
   plot: Rect,
   fontSize: number,
-  props: Pick<ChartProps, "showAxis" | "innerRadius">,
+  props: Pick<ChartProps, "showAxis" | "innerRadius"> &
+    Partial<Pick<ChartProps, "showValueLabels">>,
 ): { outer: number; inner: number } {
   const half = Math.min(plot.w, plot.h) / 2;
-  const labelRoom =
+  // pie 의 값 라벨은 원 밖 이름표다 (`marks/pieLabels.ts` — 사용자 결정 2026-11-30): 원이 이름표 자리만큼 작다.
+  const outer =
     kind === "pie"
-      ? 0
-      : kind === "radar" && props.showAxis
-        ? fontSize * 2.2
-        : fontSize * 0.5;
-  const outer = half - labelRoom;
+      ? props.showValueLabels
+        ? pieLabeledRadius(plot, fontSize)
+        : half
+      : half -
+        (kind === "radar" && props.showAxis ? fontSize * 2.2 : fontSize * 0.5);
   const ratio = Math.min(90, Math.max(0, props.innerRadius)) / 100;
   return { outer, inner: outer * ratio };
 }
@@ -130,7 +133,8 @@ export function polarCenterY(
   kind: ChartType,
   plot: Rect,
   fontSize: number,
-  props: Pick<ChartProps, "showAxis" | "innerRadius" | "legendPosition">,
+  props: Pick<ChartProps, "showAxis" | "innerRadius" | "legendPosition"> &
+    Partial<Pick<ChartProps, "showValueLabels">>,
   legendPlaced: boolean,
 ): number {
   const middle = plot.y + plot.h / 2;
@@ -139,7 +143,13 @@ export function polarCenterY(
   const { outer } = polarGeometry(kind, plot, fontSize, props);
   if (outer <= 0) return middle;
   // radar 각도 이름 — 맨 위 · 맨 아래 글자는 원 밖 글자 반 줄 + 한 줄 (`polarAxes` 의 0.5 · baseline).
-  const overhang = kind === "radar" && props.showAxis ? fontSize * 1.5 : 0;
+  //   pie 바깥 이름표 — 맨 위 · 맨 아래 이름표는 원 밖 꺾임 + 글자 반 줄.
+  const overhang =
+    kind === "radar" && props.showAxis
+      ? fontSize * 1.5
+      : kind === "pie" && props.showValueLabels
+        ? pieLabelOverhang(fontSize)
+        : 0;
   const slack = Math.max(0, plot.h / 2 - outer - overhang);
   return side === "top" ? middle - slack : middle + slack;
 }

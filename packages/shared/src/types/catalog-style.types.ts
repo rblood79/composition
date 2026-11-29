@@ -411,8 +411,12 @@ export interface ComponentRuleChart {
   strokeWidth?: number;
   /** 선 · 면 차트의 시리즈 선 두께 (px — 면은 위 경계선만) */
   lineWidth?: number;
-  /** 값 축 격자선의 점선 패턴 (px — 빈 배열 = 실선) */
+  /** 격자선의 점선 패턴 (px — 빈 배열 = 실선) */
   gridDash?: number[];
+  /** 직교 축 눈금 표시 길이 (px — 0 = 없음) */
+  tickSize?: number;
+  /** 직교 축 축선 · 눈금 표시의 투명도 (0 ~ 1 — 축 글자는 그대로) */
+  axisOpacity?: number;
   /**
    * 기하 metric 한 벌 (ADR-306 — 공개 size 축 삭제) — **TokenRef 가 아니라 해소된 px**.
    *

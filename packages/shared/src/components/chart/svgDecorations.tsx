@@ -1,6 +1,9 @@
 import React from "react";
 import {
+  CHART_GLOW_SIGMA,
   CHART_OTHERS_COLOR_INDEX,
+  CHART_STRIPE_SPACING,
+  CHART_STRIPE_WIDTH,
   barRectPath,
   chartPaintVar,
 } from "@composition/rendering";
@@ -112,6 +115,8 @@ export function GradientRect({
   className,
   stroke,
   strokeWidth,
+  stripesMask,
+  glow,
 }: {
   x: number;
   y: number;
@@ -122,12 +127,28 @@ export function GradientRect({
   className?: string;
   stroke?: string;
   strokeWidth?: number | string;
+  /** 빗금 mask id (`ChartStripesDefs` — `fillPattern: "stripes"`) */
+  stripesMask?: string;
+  /** 둘레 번짐 (`glow`) */
+  glow?: boolean;
 }): React.ReactElement {
   const id = `chart-fill-${React.useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   return (
     <>
       <defs>
         <AreaGradient id={id} gradient={gradient} color={fill} />
+        {glow ? (
+          <ChartGlowDefs
+            id={`${id}-glow`}
+            color={fill}
+            region={{
+              x: Math.min(x, x + width),
+              y: Math.min(y, y + height),
+              w: Math.abs(width),
+              h: Math.abs(height),
+            }}
+          />
+        ) : null}
       </defs>
       <path
         className={className}
@@ -135,7 +156,87 @@ export function GradientRect({
         fill={`url(#${id})`}
         stroke={stroke}
         strokeWidth={strokeWidth}
+        mask={stripesMask ? `url(#${stripesMask})` : undefined}
+        filter={glow ? `url(#${id}-glow)` : undefined}
       />
+    </>
+  );
+}
+
+/**
+ * 번짐 filter (`<filter id>`) — SVG `feDropShadow` (σ `CHART_GLOW_SIGMA`, 색 = 칠의 색, sRGB — Skia `withGlow` 의
+ * 흐린 사본과 같은 단면). CSS `filter: drop-shadow()` 를 쓰지 않는다 — WebKit 은 SVG 요소에 그것을 그리지 않는다.
+ * 영역은 `region` (scene px) 을 3σ 넓힌 상자 (`userSpaceOnUse` — 기본 영역은 bbox 의 10 % 라 납작한 선의 번짐이 잘린다).
+ */
+export function ChartGlowDefs({
+  id,
+  color,
+  region,
+}: {
+  id: string;
+  color: string;
+  region: { x: number; y: number; w: number; h: number };
+}): React.ReactElement {
+  const pad = CHART_GLOW_SIGMA * 3;
+  return (
+    <filter
+      id={id}
+      filterUnits="userSpaceOnUse"
+      x={region.x - pad}
+      y={region.y - pad}
+      width={region.w + pad * 2}
+      height={region.h + pad * 2}
+      colorInterpolationFilters="sRGB"
+    >
+      <feDropShadow
+        dx={0}
+        dy={0}
+        stdDeviation={CHART_GLOW_SIGMA}
+        // 색은 CSS 변수라 속성이 아니라 style 로 준다 (`AreaGradient` 의 stop 색과 같은 이유).
+        style={{ floodColor: color }}
+      />
+    </filter>
+  );
+}
+
+/**
+ * 빗금 mask (`<mask id="{id}">`) — 원점 기준 45° 로 기운 1px 흰 띠가 4px 마다 (reaviz `Stripes` 와 같은 pattern:
+ * 4 × 4 tile · `rotate(45)` · 폭 1 rect). 칠한 요소에 `mask="url(#id)"` 를 주면 빗금에만 칠이 남는다 — Skia 는
+ * 같은 줄을 `chartStripeLines` 로 긋는다. mask 영역은 좌표 전체 (`userSpaceOnUse`, 큰 상자).
+ */
+export function ChartStripesDefs({ id }: { id: string }): React.ReactElement {
+  const big = 100000;
+  return (
+    <>
+      <pattern
+        id={`${id}-pattern`}
+        width={CHART_STRIPE_SPACING}
+        height={CHART_STRIPE_SPACING}
+        patternUnits="userSpaceOnUse"
+        patternTransform="rotate(45)"
+      >
+        <rect
+          width={CHART_STRIPE_WIDTH}
+          height={CHART_STRIPE_SPACING}
+          fill="white"
+        />
+      </pattern>
+      <mask
+        id={id}
+        maskUnits="userSpaceOnUse"
+        x={-big}
+        y={-big}
+        width={big * 2}
+        height={big * 2}
+      >
+        <rect
+          x={-big}
+          y={-big}
+          width={big * 2}
+          height={big * 2}
+          fill={`url(#${id}-pattern)`}
+        />
+      </mask>
     </>
   );
 }
@@ -153,11 +254,33 @@ function GradientPathMark({
   const id = `chart-fill-${React.useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   // 채우기 색이 없으면 gradient 도 없다 — 색 없는 stop 은 검정으로 칠해진다 (Skia 도 색이 있을 때만).
   const gradient = fill === "none" ? undefined : mark.fillGradient;
+  // 빗금 (`fillPattern` — 2026-11-30) 은 채우기에만 — 선은 따로 긋는다 (mask 가 선까지 자르지 않게, Skia 도
+  //   채우기 그리기에만 빗금). 번짐 (`glow`) 은 선을 긋는 요소에 (Skia `withGlow` 와 같다).
+  const stripes = gradient !== undefined && mark.fillPattern === "stripes";
+  const strokeD =
+    mark.strokeD ?? (stripes && stroke !== "none" ? mark.d : undefined);
+  const glow = mark.glow && stroke !== "none" ? `url(#${id}-glow)` : undefined;
+  const half = (mark.strokeWidth ?? 1) / 2;
   return (
     <>
-      {gradient ? (
+      {gradient || glow ? (
         <defs>
-          <AreaGradient id={id} gradient={gradient} color={fill} />
+          {gradient ? (
+            <AreaGradient id={id} gradient={gradient} color={fill} />
+          ) : null}
+          {stripes ? <ChartStripesDefs id={`${id}-mask`} /> : null}
+          {glow ? (
+            <ChartGlowDefs
+              id={`${id}-glow`}
+              color={stroke}
+              region={{
+                x: mark.bbox.x - half,
+                y: mark.bbox.y - half,
+                w: mark.bbox.w + half * 2,
+                h: mark.bbox.h + half * 2,
+              }}
+            />
+          ) : null}
         </defs>
       ) : null}
       <path
@@ -171,21 +294,24 @@ function GradientPathMark({
               : (mark.fillOpacity ?? 0.85)
         }
         fillRule={mark.fillRule}
-        stroke={mark.strokeD === undefined ? stroke : "none"}
+        stroke={strokeD === undefined ? stroke : "none"}
         strokeWidth={mark.strokeWidth}
         strokeLinejoin="round"
         strokeLinecap="round"
         strokeDasharray={mark.dash ? mark.dash.join(" ") : undefined}
+        mask={stripes ? `url(#${id}-mask)` : undefined}
+        filter={strokeD === undefined ? glow : undefined}
       />
-      {mark.strokeD !== undefined && stroke !== "none" ? (
+      {strokeD !== undefined && stroke !== "none" ? (
         <path
-          d={mark.strokeD}
+          d={strokeD}
           fill="none"
           stroke={stroke}
           strokeWidth={mark.strokeWidth}
           strokeLinejoin="round"
           strokeLinecap="round"
           strokeDasharray={mark.dash ? mark.dash.join(" ") : undefined}
+          filter={glow}
         />
       ) : null}
     </>
@@ -228,9 +354,9 @@ export function renderMark(mark: Mark, key: string): React.ReactElement | null {
       );
     case "path": {
       // 면 (gradient 채우기 · 위 경계선만 긋기 — 2026-11-29) 은 요소 둘 + gradient 정의라 컴포넌트로 그린다.
-      //   색 우선순위는 아래 일반 path 와 같다.
+      //   색 우선순위는 아래 일반 path 와 같다. 번짐 (`glow`) 을 실은 선 (나눠 칠한 시리즈) 도 같은 컴포넌트.
       const path =
-        mark.fillGradient || mark.strokeD !== undefined ? (
+        mark.fillGradient || mark.strokeD !== undefined || mark.glow ? (
           <GradientPathMark
             key={key}
             mark={mark}
@@ -368,6 +494,10 @@ export function renderChartScene(scene: ChartScene): React.ReactElement[] {
       const node = renderMark(axis.line, `axis-${axis.axis}`);
       if (node) nodes.push(node);
     }
+    (axis.tickMarks ?? []).forEach((mark, i) => {
+      const node = renderMark(mark, `tick-mark-${axis.axis}-${i}`);
+      if (node) nodes.push(node);
+    });
     axis.ticks.forEach((tick, i) => {
       nodes.push(renderText(tick, `tick-${axis.axis}-${i}`));
     });

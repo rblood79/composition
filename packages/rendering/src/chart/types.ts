@@ -521,6 +521,13 @@ export interface ChartProps {
   upperFields?: readonly string[];
   /** 선 끝에 시리즈 이름 (line · area). */
   endLabels?: boolean;
+  /**
+   * 막대 · 면의 채우기 무늬 (bar · area, 기본 solid) — `stripes` 는 45° 빗금 (1px 선 · 4px 간격) 에만 칠이
+   * 남는다 (reaviz `Mask` + `Stripes` — 사용자 결정 2026-11-30). 빗금 위 칠은 gradient 그대로.
+   */
+  fillPattern?: ChartFillPattern;
+  /** 선 · 막대 둘레의 같은 색 번짐 (bar · line · area, 기본 false — reaviz `glow` blur 5). */
+  glow?: boolean;
   /** 결측 값 너머로 선을 잇는다 (line · area, 기본 false). */
   connectNulls?: boolean;
   /** 점 크기 필드 (scatter — 면적이 값에 비례). */
@@ -598,6 +605,8 @@ export type ChartBrush = "none" | "select" | "zoom";
 export type ChartRateBase = "previous" | "first";
 export type ChartStreamOffset = "wiggle" | "silhouette";
 export type ChartTexture = "front" | "all" | "none";
+/** 막대 · 면 채우기 무늬 (`ChartProps.fillPattern`). */
+export type ChartFillPattern = "solid" | "stripes";
 export type ChartFrontRate = "label" | "strip" | "none";
 
 /** ADR-306 — 종류 안의 모양 (`shape`). rule 의 `variant` (상자) 와 다른 축이다. */
@@ -666,8 +675,12 @@ export interface ChartMetrics {
   strokeWidth: number;
   /** 선 · 면 차트의 시리즈 선 두께 (면은 위 경계선) — 사용자 결정 2026-11-29 (2 → 3) */
   lineWidth: number;
-  /** 값 축 격자선의 점선 패턴 (빈 배열 = 실선) — 사용자 결정 2026-11-29 (reaviz `2 5`) */
+  /** 격자선의 점선 패턴 (빈 배열 = 실선) — 사용자 결정 2026-11-29 (reaviz `2 5`) */
   gridDash: readonly number[];
+  /** 직교 축 눈금 표시 길이 px (0 = 없음) — 사용자 결정 2026-11-30 (reaviz `LinearAxisTickLine` size 5) */
+  tickSize: number;
+  /** 직교 축 축선 · 눈금 표시의 투명도 (축 글자는 그대로) — 사용자 결정 2026-11-30 */
+  axisOpacity: number;
   /** 팔레트 길이 — series 인덱스 순환(modulo)의 기준 */
   seriesCount: number;
   // ── ADR-211 — 표시 예산 (rule chart 채널, D3 SSOT). 테마 채널이 아니라 상수다 —
@@ -752,6 +765,10 @@ export interface RectMark {
    * 불투명도로 채운다. 좌표는 scene px (DOM `userSpaceOnUse` · Skia linear gradient shader).
    */
   fillGradient?: PathFillGradient;
+  /** 채우기를 45° 빗금에만 남긴다 (`ChartProps.fillPattern` — 두 consumer 가 같은 빗금 격자: `chartStripeLines`). */
+  fillPattern?: "stripes";
+  /** 칠 둘레 번짐 (`ChartProps.glow` — `CHART_GLOW_SIGMA`). */
+  glow?: boolean;
 }
 
 /** 두 점 사이 linear gradient — `stops[i].offset` 0 (`x1`,`y1`) ~ 1 (`x2`,`y2`), 마지막 stop 뒤는 그 값 그대로. */
@@ -782,6 +799,10 @@ export interface PathMark {
    * `gradientUnits="userSpaceOnUse"` · Skia linear gradient shader 가 같은 두 점을 쓴다).
    */
   fillGradient?: PathFillGradient;
+  /** 채우기를 45° 빗금에만 남긴다 (`RectMark.fillPattern` 과 같다 — 면 차트). */
+  fillPattern?: "stripes";
+  /** 선 둘레 번짐 (`ChartProps.glow` — 선 · 면의 위 경계선, `CHART_GLOW_SIGMA`). */
+  glow?: boolean;
   /** 선 팔레트 인덱스 (없으면 긋지 않음) */
   strokeSeries?: number;
   strokeWidth?: number;
@@ -872,6 +893,8 @@ export interface AxisScene {
   grid: Array<LineMark | PathMark>;
   /** tick 레이블 — 폭 초과 시 every-nth 로 솎아낸 뒤의 잔여 (ADR-194 R3) */
   ticks: TextMark[];
+  /** 눈금 표시 — 눈금 자리마다 축선 바깥으로 짧은 선 (직교 축만 · 없으면 비어 있거나 미지정). 축선과 같이 그린다. */
+  tickMarks?: LineMark[];
 }
 
 export interface LegendItem {

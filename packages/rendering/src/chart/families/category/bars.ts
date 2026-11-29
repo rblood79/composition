@@ -7,6 +7,7 @@
  * 색: 하나만 강조하는 종류 (lollipop · funnel · pareto) 는 paint 역할 accent / neutral, 증감은
  * positive / negative, 항목마다 색이 필요한 종류 (segmented · waffle) 는 시리즈 팔레트 (`seriesIndex`).
  */
+import { areaFillGradient } from "../../marks/area";
 import { circlePath } from "../../marks/dots";
 import {
   firstHighlight,
@@ -1011,19 +1012,22 @@ export function paretoScene(ctx: CategoryContext) {
   );
   bars.forEach((b, k) => {
     const yy = y(b.share);
+    const bbox = {
+      x: r2(band.at(k)),
+      y: r2(yy),
+      w: r2(bw),
+      h: r2(Math.max(0, bottom - yy)),
+    };
     marks.push({
       kind: "path",
       d: roundRectPath(band.at(k), yy, bw, Math.max(0, bottom - yy), {
         tl: radius,
         tr: radius,
       }),
-      bbox: {
-        x: r2(band.at(k)),
-        y: r2(yy),
-        w: r2(bw),
-        h: r2(Math.max(0, bottom - yy)),
-      },
+      bbox,
       fillPaint: b.hi ? "accent" : "neutral",
+      // 기본 막대와 같은 gradient (바닥선 쪽 0.3 → 80 % 지점 1 — 사용자 결정 2026-11-30).
+      fillGradient: areaFillGradient(bbox, "vertical", bottom),
     });
     targets.push({
       id: `row-${b.row}`,
@@ -1227,6 +1231,12 @@ export function waterfallScene(ctx: CategoryContext) {
       ),
       bbox: { x: r2(bx), y: r2(top0), w: r2(bw), h: r2(h) },
       fillPaint: paint,
+      // 기본 막대와 같은 gradient — 떠 있는 막대는 출발 값 (`start`) 쪽이 옅다 (사용자 결정 2026-11-30).
+      fillGradient: areaFillGradient(
+        { x: r2(bx), y: r2(top0), w: r2(bw), h: r2(h) },
+        "vertical",
+        ya,
+      ),
     });
     if (props.connectors !== false && k + 1 < steps.length) {
       const lvl = r2(Math.round(y(s.end)) + 0.5);

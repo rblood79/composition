@@ -223,6 +223,10 @@ export interface SkiaNodeData {
       colors: Float32Array;
       positions: number[];
     };
+    /** 채우기를 45° 빗금에만 (PathShape `fillPattern` — `d` 를 자르고 빗금 선을 긋는다). */
+    fillPattern?: "stripes";
+    /** 둘레 번짐 σ px (PathShape `glow` — 같은 칠 · 선을 그 σ 로 흐려 먼저 그린다). */
+    glow?: number;
     strokeColor?: Float32Array;
     strokeWidth: number;
     strokeCap?: "butt" | "round" | "square";

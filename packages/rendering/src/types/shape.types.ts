@@ -465,6 +465,13 @@ export interface PathShape {
     y2: number;
     stops: { offset: number; alpha: number }[];
   };
+  /**
+   * 채우기를 45° 빗금 (원점 기준 `(x + y) / √2` 가 4px 마다 1px — Chart `chartStripeLines`) 에만 남긴다 (Chart
+   * 막대 · 면 — 2026-11-30). 좌표는 `d` 와 같다 (offset 전).
+   */
+  fillPattern?: "stripes";
+  /** 칠 · 선 둘레 번짐의 Gaussian σ px (Chart `glow` — `CHART_GLOW_SIGMA`, DOM `feDropShadow` 와 같은 값). */
+  glow?: number;
   /** 선 색 (미지정 시 stroke 안 함) */
   stroke?: ColorValue;
   /** 선 투명도 0-1 */

@@ -1,4 +1,5 @@
-import type { CanvasKit, Canvas, Path } from "canvaskit-wasm";
+import type { CanvasKit, Canvas, Paint, Path } from "canvaskit-wasm";
+import { CHART_STRIPE_WIDTH, chartStripeLines } from "@composition/rendering";
 import { buildPath } from "./buildPath";
 import type { SkiaNodeData } from "./nodeRendererTypes";
 import type { ScrollbarGeometry } from "./propertyNodes";
@@ -513,7 +514,15 @@ export function renderPath(
       paint.setColor(ck.Color4f(0, 0, 0, 1));
       paint.setShader(shader);
     } else if (fillColor) paint.setColor(fillColor);
-    if (shader || fillColor) canvas.drawPath(path, paint);
+    if (shader || fillColor) {
+      const draw = () =>
+        withGlow(ck, paint, node.path!.glow, () =>
+          canvas.drawPath(path, paint),
+        );
+      if (node.path.fillPattern === "stripes")
+        withinStripes(ck, canvas, path, node.path.glow ?? 0, draw);
+      else draw();
+    }
     if (shader) {
       paint.setShader(null);
       shader.delete();
@@ -547,7 +556,7 @@ export function renderPath(
     const dashEffect =
       dashes && dashes.length >= 2 ? ck.PathEffect.MakeDash(dashes) : null;
     if (dashEffect) paint.setPathEffect(dashEffect);
-    canvas.drawPath(path, paint);
+    withGlow(ck, paint, node.path.glow, () => canvas.drawPath(path, paint));
     if (dashEffect) {
       paint.setPathEffect(null);
       dashEffect.delete();
@@ -556,6 +565,81 @@ export function renderPath(
   }
 
   if (translated || clip) canvas.restore();
+}
+
+/**
+ * Chart `glow` (2026-11-30) — 같은 paint 로 그린 결과 (색 × alpha — gradient 칠 포함) 를 Gaussian σ = `glow` 로
+ * 흐려 먼저 한 번 그리고 (`ImageFilter` blur), 그 위에 원래대로 그린다 — DOM `feDropShadow` 가 그린 그림을 흐리는
+ * 것과 같다. `MaskFilter` (모양만 흐리고 칠은 각 픽셀에서 다시 계산) 로 하면 gradient 막대 아래 번짐이 바닥 stop
+ * (0.3) 으로 눌려 짧은 막대에서 DOM 의 절반이었다 (판독 2026-11-30, Chromium 단면 대조). 흐림은 노드 좌표 기준.
+ */
+function withGlow(
+  ck: CanvasKit,
+  paint: Paint,
+  glow: number | undefined,
+  draw: () => void,
+): void {
+  if (glow && glow > 0) {
+    const blur = ck.ImageFilter.MakeBlur(glow, glow, ck.TileMode.Decal, null);
+    paint.setImageFilter(blur);
+    draw();
+    paint.setImageFilter(null);
+    blur.delete();
+  }
+  draw();
+}
+
+/**
+ * Chart `fillPattern: "stripes"` (2026-11-30) — 칠 · 번짐을 layer 에 평소대로 그린 뒤, 45° 빗금 띠 (`chartStripeLines`
+ * 의 선마다 폭 `CHART_STRIPE_WIDTH` 의 평행사변형 — DOM 의 SVG pattern mask 와 같은 자리) 밖을 한 번에 지운다
+ * (`DstOut` + 상자 ⊕ 띠). SVG 와 같은 순서다 — filter (번짐) 를 먼저, mask 를 나중에 적용하므로 번짐도
+ * 빗금으로 남는다. 판독 두 번의 결과: 모양으로 먼저 자르면 번짐이 모양 안에 갇혔고, 띠로 자른 채 두 번 그리면
+ * 띠 가장자리 AA 가 두 번 쌓여 덮임이 DOM 보다 25 % 많았다. 띠는 번짐 자리 (3σ) 까지 덮는다. 1px 선을 stroke 로
+ * 긋지 않는 까닭: Skia 가 얇은 선 (hairline 근사) 으로 그려 대각선의 덮임이 1/4 이 아니라 ≈ 0.18 이 된다.
+ */
+function withinStripes(
+  ck: CanvasKit,
+  canvas: Canvas,
+  path: Path,
+  glow: number,
+  draw: () => void,
+): void {
+  const b = path.getBounds();
+  const pad = glow * 3 + 1;
+  const box = {
+    x: b[0] - pad,
+    y: b[1] - pad,
+    w: b[2] - b[0] + pad * 2,
+    h: b[3] - b[1] + pad * 2,
+  };
+  // x + y = c 선에서 수직 거리 w/2 = c 를 w/√2 만큼 옮긴 선.
+  const half = (CHART_STRIPE_WIDTH * Math.SQRT2) / 2;
+  // 띠 밖 = layer 상자 ⊕ 띠 (EvenOdd — 띠끼리는 겹치지 않는다, 상자 밖으로 나간 띠 조각은 layer 밖이라 무해).
+  const outside = buildPath(ck, (sink) => {
+    sink.setFillType(ck.FillType.EvenOdd);
+    sink.moveTo(box.x, box.y);
+    sink.lineTo(box.x + box.w, box.y);
+    sink.lineTo(box.x + box.w, box.y + box.h);
+    sink.lineTo(box.x, box.y + box.h);
+    sink.close();
+    for (const [x1, y1, x2, y2] of chartStripeLines(box)) {
+      sink.moveTo(x1 - half, y1);
+      sink.lineTo(x1 + half, y1);
+      sink.lineTo(x2 + half, y2);
+      sink.lineTo(x2 - half, y2);
+      sink.close();
+    }
+  });
+  canvas.saveLayer(undefined, ck.XYWHRect(box.x, box.y, box.w, box.h));
+  draw();
+  const erase = acquirePooledPaint(ck);
+  erase.setAntiAlias(true);
+  erase.setBlendMode(ck.BlendMode.DstOut);
+  erase.setColor(ck.BLACK);
+  canvas.drawPath(outside, erase);
+  releasePooledPaint(erase);
+  canvas.restore();
+  outside.delete();
 }
 
 /**

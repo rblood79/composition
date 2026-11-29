@@ -14,6 +14,8 @@ import { categoryColorIndex } from "../budget";
 import { formatTick, r2 } from "../scales";
 import type { SeriesGrid, StackMode } from "../series";
 import type { ChartLabelFormatter, PathMark, Rect, TextMark } from "../types";
+import { pieLabeledRadius, pieOutsideLabels } from "./pieLabels";
+import type { PieLabelSlice } from "./pieLabels";
 
 export interface PieMarkInput {
   grid: SeriesGrid;
@@ -51,6 +53,11 @@ export interface PieHit {
 
 export interface PieMarks {
   marks: PathMark[];
+  /** 바깥 이름표의 선 (값 라벨이 켜졌을 때 바깥 링 — `pieOutsideLabels`) */
+  leaders: PathMark[];
+  /** 바깥 이름표 글자 (`leaders` 와 짝 — DOM 은 이 둘만 겹 그림으로 그린다) */
+  outsideLabels: TextMark[];
+  /** 안쪽 링의 값 라벨 · 가운데 합계 */
   labels: TextMark[];
   hit: PieHit | null;
 }
@@ -231,6 +238,21 @@ function slicesOf(
   return { slices, total };
 }
 
+/**
+ * 원 (바깥 링) 의 반지름 — 값 라벨이 켜졌으면 바깥 이름표 자리만큼 작다 (`pieLabeledRadius`). scene
+ * (`buildPieMarks`) 과 DOM (Recharts 원형 · 누적 링) 이 같은 식을 쓴다 — 조각 히트 (`PieHit`) 는 첫 시리즈가 비면
+ * 없어서 반지름 출처로 쓰지 않는다.
+ */
+export function pieOuterRadius(
+  plot: Rect,
+  fontSize: number,
+  showValueLabels: boolean,
+): number {
+  return showValueLabels
+    ? pieLabeledRadius(plot, fontSize)
+    : Math.min(plot.w, plot.h) / 2;
+}
+
 export function buildPieMarks(input: PieMarkInput): PieMarks {
   const {
     grid,
@@ -247,13 +269,18 @@ export function buildPieMarks(input: PieMarkInput): PieMarks {
   } = input;
   const marks: PathMark[] = [];
   const labels: TextMark[] = [];
+  let leaders: PathMark[] = [];
+  let outsideLabels: TextMark[] = [];
   let hit: PieHit | null = null;
 
   const cx = plot.x + plot.w / 2;
   const cy = plot.y + plot.h / 2;
-  const outerRadius = Math.min(plot.w, plot.h) / 2;
+  // 값 라벨 = 바깥 링의 원 밖 이름표 (reaviz `PieArcLabel` — 사용자 결정 2026-11-30) — 원이 이름표 자리만큼 작다
+  //   (`polarGeometry` 와 같은 식). 안쪽 링 (누적 시리즈) 의 라벨은 링 안 그대로다.
+  const outerRadius = pieOuterRadius(plot, fontSize, showValueLabels);
+  const outside: PieLabelSlice[] = [];
   if (outerRadius <= 0 || grid.series.length === 0)
-    return { marks, labels, hit };
+    return { marks, leaders, outsideLabels, labels, hit };
 
   const holeRatio = Math.min(Math.max(innerRadius, 0), 90) / 100;
   const holeRadius = r2(outerRadius * holeRatio);
@@ -319,7 +346,13 @@ export function buildPieMarks(input: PieMarkInput): PieMarks {
         ...(ringInner > 0 ? { fillRule: "evenodd" as const } : {}),
       });
 
-      if (showValueLabels) {
+      if (showValueLabels && si === 0) {
+        outside.push({
+          mid: midAngle,
+          sweep,
+          text: labelText(slice.categoryIndex, slice.raw),
+        });
+      } else if (showValueLabels) {
         const text = labelText(slice.categoryIndex, slice.raw);
         if (text !== "") {
           // 링 두께의 중앙 — 속이 찬 파이는 반지름의 62% (중심은 조각끼리 겹치고
@@ -341,7 +374,20 @@ export function buildPieMarks(input: PieMarkInput): PieMarks {
     }
   }
 
-  if (marks.length === 0) return { marks, labels, hit: null };
+  if (marks.length === 0)
+    return { marks, leaders, outsideLabels, labels, hit: null };
+  if (outside.length > 0) {
+    const placed = pieOutsideLabels({
+      cx,
+      cy,
+      outer: outerRadius,
+      plot,
+      slices: outside,
+      fontSize,
+    });
+    leaders = placed.leaders;
+    outsideLabels = placed.labels;
+  }
 
   // 구멍 안 합계 — 구멍이 글자보다 작으면 그리지 않는다.
   const innermost =
@@ -366,5 +412,5 @@ export function buildPieMarks(input: PieMarkInput): PieMarks {
     );
   }
 
-  return { marks, labels, hit };
+  return { marks, leaders, outsideLabels, labels, hit };
 }

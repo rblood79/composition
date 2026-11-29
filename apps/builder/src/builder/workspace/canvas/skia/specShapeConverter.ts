@@ -580,6 +580,8 @@ export function specShapesToSkia(
                   ),
                 }
               : {}),
+            ...(shape.fillPattern ? { fillPattern: shape.fillPattern } : {}),
+            ...(shape.glow ? { glow: shape.glow } : {}),
             strokeWidth: shape.strokeWidth ?? 1,
             ...(shape.strokeCap ? { strokeCap: shape.strokeCap } : {}),
             ...(shape.strokeJoin ? { strokeJoin: shape.strokeJoin } : {}),

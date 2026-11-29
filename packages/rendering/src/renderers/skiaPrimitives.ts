@@ -63,6 +63,7 @@ import {
   r2,
   resolveChartMetrics,
   barRectPath,
+  CHART_GLOW_SIGMA,
   resolveChartPalette,
   toSkiaTextGeometry,
 } from "../chart";
@@ -3275,8 +3276,11 @@ const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
             d: barRectPath(mark.x, mark.y, mark.w, mark.h),
             x: 0,
             y: 0,
-            width: mark.x + mark.w,
-            height: mark.y + mark.h,
+            // 번짐은 상자 밖으로 번진다 (Gaussian 3σ) — 노드 extent (컬링 · damage) 를 그만큼 넓힌다.
+            width: mark.x + mark.w + (mark.glow ? CHART_GLOW_SIGMA * 3 : 0),
+            height: mark.y + mark.h + (mark.glow ? CHART_GLOW_SIGMA * 3 : 0),
+            ...(mark.fillPattern ? { fillPattern: mark.fillPattern } : {}),
+            ...(mark.glow ? { glow: CHART_GLOW_SIGMA } : {}),
             fill:
               mark.fillPaint !== undefined
                 ? paintToken(mark.fillPaint)
@@ -3316,8 +3320,12 @@ const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
           d: mark.d,
           x: 0,
           y: 0,
-          width: mark.bbox.x + mark.bbox.w,
-          height: mark.bbox.y + mark.bbox.h,
+          width:
+            mark.bbox.x + mark.bbox.w + (mark.glow ? CHART_GLOW_SIGMA * 3 : 0),
+          height:
+            mark.bbox.y + mark.bbox.h + (mark.glow ? CHART_GLOW_SIGMA * 3 : 0),
+          ...(mark.fillPattern ? { fillPattern: mark.fillPattern } : {}),
+          ...(mark.glow ? { glow: CHART_GLOW_SIGMA } : {}),
           // ADR-217 — 마크가 불투명도를 실으면 (산점도 1) 그대로, 아니면 현행 0.85 (DOM 과 같은 기본값).
           //   gradient 를 실은 면 (2026-11-29) 은 stop 의 불투명도로 채운다 (`fillAlpha` 1).
           ...(mark.fillSeries !== undefined
@@ -3400,12 +3408,15 @@ const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
             fillAlpha: _fillAlpha,
             fillGradient: _fillGradient,
             fillRule: _fillRule,
+            fillPattern: _fillPattern,
             ...frame
           } = shape;
+          // 번짐은 면의 위 경계선만 (DOM 은 Recharts 면의 위 곡선에 `drop-shadow`) — 채우기 shape 에서 뺀다.
           const {
             stroke: _stroke,
             strokeWidth: _strokeWidth,
             strokeDasharray: _dash,
+            glow: _glow,
             ...fillOnly
           } = shape;
           shapes.push(fillOnly, {
@@ -3455,6 +3466,7 @@ const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
   for (const mark of scene.marks) pushMark(mark);
   for (const axis of scene.axes) {
     if (axis.line) pushMark(axis.line);
+    for (const mark of axis.tickMarks ?? []) pushMark(mark);
     for (const tick of axis.ticks) pushText(tick);
   }
   if (scene.legend) {

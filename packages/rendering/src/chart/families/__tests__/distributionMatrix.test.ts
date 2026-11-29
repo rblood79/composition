@@ -20,6 +20,7 @@
  * - heatmap 단계: 비율 0 → 1 · 0.5 → 3 · 1 → 4, 같은 칸 두 행은 합산.
  */
 import { describe, expect, it } from "vitest";
+import { areaFillGradient } from "../../marks/area";
 import {
   CHART_DEFAULT_METRICS,
   CHART_DEFAULT_PROPS,
@@ -588,5 +589,26 @@ describe("ADR-306 G4 — 8 종 scene (표본 · 경계 입력)", () => {
         finiteScene(sceneOf("box", patch as Partial<ChartProps>)),
         JSON.stringify(patch),
       ).toEqual([]);
+  });
+});
+
+describe("histogram 막대 gradient (기본 막대와 같은 값 — 사용자 결정 2026-11-30)", () => {
+  it("구간 막대 (기준값에서 나뉜 두 조각 포함) 는 바닥선 쪽이 옅다", () => {
+    const bars = sceneOf("histogram").marks.filter(
+      (m): m is Extract<Mark, { kind: "path" }> =>
+        m.kind === "path" &&
+        (m.fillPaint !== undefined || m.fillSeries !== undefined) &&
+        m.bbox.h > 0,
+    );
+    expect(bars.length).toBeGreaterThan(0);
+    for (const b of bars) {
+      expect(b.fillGradient).toBeDefined();
+      const expected = areaFillGradient(
+        b.bbox,
+        "vertical",
+        b.bbox.y + b.bbox.h,
+      );
+      expect(b.fillGradient!.stops).toEqual(expected.stops);
+    }
   });
 });
