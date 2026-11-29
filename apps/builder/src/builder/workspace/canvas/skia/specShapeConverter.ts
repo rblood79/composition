@@ -129,6 +129,28 @@ function colorValueToFloat32(
 const TRANSPARENT = Float32Array.of(0, 0, 0, 0);
 
 /**
+ * PathShape 의 채우기 gradient → shader 입력. 같은 색에 stop 마다 다른 alpha 를 준다 (`fillAlpha` 를
+ * 곱한다) — 색 해석은 단색 채우기와 같은 `colorValueToFloat32` 라 토큰 · rgba · hex8 알파가 그대로다.
+ */
+function pathFillGradient(
+  fill: ColorValue,
+  fillAlpha: number,
+  gradient: NonNullable<Extract<Shape, { type: "path" }>["fillGradient"]>,
+  theme: "light" | "dark",
+): NonNullable<NonNullable<SkiaNodeData["path"]>["fillGradient"]> {
+  const colors = new Float32Array(gradient.stops.length * 4);
+  gradient.stops.forEach((stop, i) =>
+    colors.set(colorValueToFloat32(fill, theme, fillAlpha * stop.alpha), i * 4),
+  );
+  return {
+    start: [gradient.x1, gradient.y1],
+    end: [gradient.x2, gradient.y2],
+    colors,
+    positions: gradient.stops.map((stop) => stop.offset),
+  };
+}
+
+/**
  * object-fit 스타일에 따라 이미지 콘텐츠 영역을 계산한다.
  * 반환값: 컨테이너 내부에서 이미지가 그려질 (x, y, w, h)
  */
@@ -542,6 +564,16 @@ export function specShapesToSkia(
                     shape.stroke,
                     theme,
                     shape.strokeAlpha ?? 1,
+                  ),
+                }
+              : {}),
+            ...(shape.fill !== undefined && shape.fillGradient
+              ? {
+                  fillGradient: pathFillGradient(
+                    shape.fill,
+                    shape.fillAlpha ?? 1,
+                    shape.fillGradient,
+                    theme,
                   ),
                 }
               : {}),

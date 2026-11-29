@@ -17,12 +17,20 @@ import { curveCommands, toScreen } from "../curves";
 import type { AxialPoint, ScreenPoint } from "../curves";
 import { r2 } from "../scales";
 import type { LinearScale, BandScale } from "../scales";
-import { stackRangesBySeries } from "../series";
-import type { SeriesGrid, StackMode } from "../series";
+import {
+  stackedAreaCategoryRanges,
+  stackedAreaDense,
+  stackedAreaRuns,
+  stackedRunsDiffer,
+  stackRangeEdges,
+  stackRangesBySeries,
+} from "../series";
+import type { SeriesGrid, StackMode, StackNode, StackRange } from "../series";
 import type {
   ChartLabelFormatter,
   ChartCurve,
   ChartOrientation,
+  PathFillGradient,
   PathMark,
   Rect,
   TextMark,
@@ -45,10 +53,24 @@ export interface AreaMarkInput {
   connectNulls?: boolean;
 }
 
+/**
+ * 누적 면의 윤곽이 범주 점만으로 그려지지 않을 때 (0 을 지나는 자리에 점을 끼웠거나, 값 0 인 범주에서
+ * 끊었을 때) 의 위 · 아래 경계 화면 좌표. run 사이는 null 이다 — DOM 은 이것을 Recharts 면 shape 의
+ * `points` · `baseLine` 으로 넘긴다 (같은 index 끼리 짝, null 이면 끊긴다).
+ */
+export interface AreaOutline {
+  upper: (ScreenPoint | null)[];
+  lower: (ScreenPoint | null)[];
+  /** 촘촘한 표본 (monotone) 이라 꺾은선으로 잇는다 — DOM 도 곡선 factory 대신 직선으로. */
+  linear: boolean;
+}
+
 export interface AreaMarks {
   marks: PathMark[];
   /** `marks[i]` 의 격자 시리즈 자리 (`LineMarks.seriesOf` 와 같다). */
   seriesOf: number[];
+  /** `marks[i]` 의 윤곽 — 범주 점만으로 그려지면 null. */
+  outlines: (AreaOutline | null)[];
   /** 시리즈별 위 경계 화면 좌표 — 점 표시(dots)가 여기 찍힌다. */
   upper: ScreenPoint[][];
   labels: TextMark[];
@@ -60,6 +82,104 @@ interface AreaBand {
   lower: AxialPoint;
   /** 원래 데이터 값 (누적 좌표가 아니라) — 값 레이블이 읽는다 */
   raw: number;
+}
+
+/** 면 채우기 gradient — 바닥선의 불투명도, 짙어지기를 마치는 지점 (바닥선 → 끝의 비율). */
+const AREA_FILL_BASE_OPACITY = 0.3;
+const AREA_FILL_SOLID_AT = 0.8;
+
+/**
+ * 면 하나의 채우기 gradient (사용자 결정 2026-11-29 — 단색 0.85 는 큰 색 덩어리로 보이고 겹친 면을 가린다.
+ * 값은 reaviz `Gradient` 기본값: 바닥 0.3 → 80 % 지점 1).
+ *
+ * 두 점은 면 상자 (`bbox`) 의 값 축 방향 양 끝 — 늘 값이 작은 쪽 → 큰 쪽이다. 불투명도는 **바닥선** 기준:
+ * 바닥선 0.3 에서, 바닥선 → 끝 거리의 80 % 지점까지 1 로 짙어진다. 바닥선이 상자 안에 있으면 (양 · 음이
+ * 섞인 면) 양쪽으로 짙어지고, 상자 밖 · 끝이면 한쪽이다 (누적 띠 — 양수 띠는 바닥선이 아래 밖이라 아래 끝이
+ * 옅고, 음수 띠는 위 끝이 옅다).
+ */
+export function areaFillGradient(
+  bbox: Rect,
+  orientation: ChartOrientation,
+  /** 바닥선의 값 축 화면 좌표 (세로 차트 y · 가로 차트 x) */
+  baseline: number,
+): PathFillGradient {
+  const horizontal = orientation === "horizontal";
+  // 값 축 위 좌표 — 값이 작은 쪽 끝 `lo` · 큰 쪽 끝 `hi` (세로 차트는 아래가 작은 값).
+  const lo = horizontal ? bbox.x : r2(bbox.y + bbox.h);
+  const hi = horizontal ? r2(bbox.x + bbox.w) : bbox.y;
+  const total = Math.abs(hi - lo);
+  // 바닥선에서 작은 쪽 · 큰 쪽 끝까지의 거리 (상자 밖 바닥선은 가까운 끝으로).
+  const below =
+    total === 0
+      ? 0
+      : Math.min(
+          total,
+          Math.max(0, Math.abs(baseline - lo) * side(lo, hi, baseline)),
+        );
+  const above = total - below;
+  const at = (distance: number) =>
+    total === 0 ? 0 : Math.round((distance / total) * 10000) / 10000;
+  const stops: PathFillGradient["stops"] =
+    below === 0
+      ? [
+          { offset: 0, opacity: AREA_FILL_BASE_OPACITY },
+          { offset: AREA_FILL_SOLID_AT, opacity: 1 },
+        ]
+      : above === 0
+        ? [
+            { offset: 0, opacity: 1 },
+            { offset: at(total * (1 - AREA_FILL_SOLID_AT)), opacity: 1 },
+            { offset: 1, opacity: AREA_FILL_BASE_OPACITY },
+          ]
+        : [
+            { offset: 0, opacity: 1 },
+            { offset: at(below * (1 - AREA_FILL_SOLID_AT)), opacity: 1 },
+            { offset: at(below), opacity: AREA_FILL_BASE_OPACITY },
+            { offset: at(below + above * AREA_FILL_SOLID_AT), opacity: 1 },
+          ];
+  return horizontal
+    ? { x1: lo, y1: bbox.y, x2: hi, y2: bbox.y, stops }
+    : { x1: bbox.x, y1: lo, x2: bbox.x, y2: hi, stops };
+}
+
+/** `baseline` 이 `lo` → `hi` 방향 쪽에 있으면 1, 반대쪽 (작은 쪽 끝 밖) 이면 0. */
+function side(lo: number, hi: number, baseline: number): number {
+  return Math.sign(hi - lo) === Math.sign(baseline - lo) ? 1 : 0;
+}
+
+/**
+ * 누적 면의 쌓기 — 면 mark · 끝 이름표 · DOM 범주 행이 같이 읽는다 (null = 누적이 아니다).
+ *
+ * 0 을 지나는 자리에서 나눠 쌓는다 (`stackedAreaRuns`). step 은 범주 사이를 잇지 않아 (중간에서 한 번에
+ * 건너뛴다) 겹칠 구간이 없고, 점을 끼우면 계단 자리가 바뀌므로 범주 점 그대로다 (`runs` null). monotone 은
+ * 경계선마다 곡선을 따로 그려 범주 점에서 순서가 맞아도 점 사이에서 엇갈린다 — 부호가 바뀌어 윤곽이 범주
+ * 점과 달라지는 차트는 각 시리즈 값의 곡선을 구간마다 촘촘한 표본 (`stackedAreaDense`) 으로 떠 쌓고 꺾은선으로 잇는다
+ * (`drawCurve` linear). `pointRanges` = 범주 점의 누적 구간 (점 · 값 글자 · 끝 이름표 · DOM 행).
+ */
+export function resolveAreaStack(
+  grid: SeriesGrid,
+  stackMode: StackMode,
+  curve: ChartCurve,
+): {
+  runs: StackNode[][][] | null;
+  drawCurve: ChartCurve;
+  pointRanges: Array<Map<number, StackRange>>;
+} | null {
+  if (stackMode === "none") return null;
+  const plain = stackRangesBySeries(grid, stackMode);
+  if (curve === "step")
+    return { runs: null, drawCurve: curve, pointRanges: plain };
+  let runs = stackedAreaRuns(grid, stackMode);
+  let drawCurve: ChartCurve = curve;
+  if (
+    curve === "monotone" &&
+    grid.series.some((_, si) => stackedRunsDiffer(runs[si], plain[si]))
+  ) {
+    // 축 범위 (`stackedAreaExtent`) 와 같은 곡선 표본 — 화면 좌표가 아니라 범주 순번 · 시간으로 구한다.
+    runs = stackedAreaRuns(grid, stackMode, stackedAreaDense(grid));
+    drawCurve = "linear";
+  }
+  return { runs, drawCurve, pointRanges: stackedAreaCategoryRanges(runs) };
 }
 
 export function buildAreaMarks(input: AreaMarkInput): AreaMarks {
@@ -83,8 +203,22 @@ export function buildAreaMarks(input: AreaMarkInput): AreaMarks {
     stackMode === "none" ? null : stackRangesBySeries(grid, stackMode);
   const marks: PathMark[] = [];
   const seriesOf: number[] = [];
+  const outlines: (AreaOutline | null)[] = [];
   const upperPoints: ScreenPoint[][] = [];
   const labels: TextMark[] = [];
+  const stack = resolveAreaStack(grid, stackMode, curve);
+  const [lo, hi] = [Math.min(d0, d1), Math.max(d0, d1)];
+  const clampValue = (v: number) => Math.min(hi, Math.max(lo, v));
+  const stackedRuns = stack?.runs ?? null;
+  const drawCurve = stack?.drawCurve ?? curve;
+  /** 범주 축 위 자리 (소수) → 화면 좌표 — 두 범주 사이는 두 점 사이를 같은 비율로. */
+  const alongAt = (pos: number) => {
+    const i = Math.floor(pos);
+    const t = pos - i;
+    if (t < 1e-9) return bandCenter(band, i);
+    const a = bandCenter(band, i);
+    return a + (bandCenter(band, i + 1) - a) * t;
+  };
 
   for (let si = 0; si < grid.series.length; si++) {
     const series = grid.series[si];
@@ -93,12 +227,16 @@ export function buildAreaMarks(input: AreaMarkInput): AreaMarks {
     for (let ci = 0; ci < grid.categories.length; ci++) {
       const along = bandCenter(band, ci);
       if (ranges) {
-        const range = ranges[si].get(ci);
+        // 점 · 값 글자는 면의 범주 점 자리 (값 0 인 범주는 이웃 부호로 쌓인 자리 — `resolveAreaStack`).
+        const range = (stack?.pointRanges ?? ranges)[si].get(ci);
         if (range === undefined) continue;
+        // 위 경계 (선 · 점 · 값 글자가 놓이는 쪽) = 0 에서 먼 경계 — 값이 바뀌는 쪽이다. 음수 띠는
+        //   `from` 이 먼 쪽이다 (`stackRangeEdges`).
+        const { near, far } = stackRangeEdges(range);
         bands.push({
           categoryIndex: ci,
-          upper: { along, across: value(range.to) },
-          lower: { along, across: value(range.from) },
+          upper: { along, across: value(far) },
+          lower: { along, across: value(near) },
           raw: series.values.get(ci) ?? 0,
         });
         continue;
@@ -118,13 +256,42 @@ export function buildAreaMarks(input: AreaMarkInput): AreaMarks {
       continue;
     }
 
-    const d = (input.connectNulls && !ranges ? [bands] : splitRuns(bands))
-      .map((run) => {
-        const upper = run.map((b) => b.upper);
+    const plainRuns =
+      input.connectNulls && !ranges ? [bands] : splitRuns(bands);
+    const runs: AreaBand[][] = stackedRuns
+      ? stackedRuns[si].map((run) =>
+          run.map((node) => {
+            const along = alongAt(node.pos);
+            const { near, far } = stackRangeEdges(node.range);
+            // 축 범위 밖이면 축 끝에 맞춘다 — 축은 그리는 값을 담도록 잡지만 (`stackedAreaExtent`), 시간 축의
+            //   곡선 표본은 근사라 조금 넘을 수 있다. 두 경계를 같이 맞추므로 띠 순서는 그대로다.
+            return {
+              categoryIndex: node.categoryIndex ?? -1,
+              upper: { along, across: value(clampValue(far)) },
+              lower: { along, across: value(clampValue(near)) },
+              raw: 0,
+            };
+          }),
+        )
+      : plainRuns;
+    // 범주 점만으로 그린 것과 같은가 — 끼운 점 · 다른 끊김 · 다른 자리 (값 0 인 범주) 가 없으면 같다.
+    const custom =
+      stackedRuns !== null &&
+      (drawCurve !== curve || stackedRunsDiffer(stackedRuns[si], ranges![si]));
+    const upperCommands = runs.map((run) =>
+      curveCommands(
+        run.map((b) => b.upper),
+        drawCurve,
+        orientation,
+        true,
+      ),
+    );
+    const d = runs
+      .map((run, i) => {
         const lower = run.map((b) => b.lower).reverse();
-        return `${curveCommands(upper, curve, orientation, true)}${curveCommands(
+        return `${upperCommands[i]}${curveCommands(
           lower,
-          curve,
+          drawCurve,
           orientation,
           false,
         )} Z`;
@@ -132,24 +299,44 @@ export function buildAreaMarks(input: AreaMarkInput): AreaMarks {
       .join(" ");
 
     const outline: ScreenPoint[] = [];
-    for (const b of bands) {
-      outline.push(
-        toScreen(orientation, b.upper),
-        toScreen(orientation, b.lower),
-      );
-    }
+    for (const run of runs)
+      for (const b of run)
+        outline.push(
+          toScreen(orientation, b.upper),
+          toScreen(orientation, b.lower),
+        );
 
+    const bbox = boundsOfPoints(outline);
     marks.push({
       kind: "path",
       d,
       // 위/아래 경계를 모두 포함한 bbox — 컬링은 상위집합이어야 한다 (R9).
       //   monotone 은 구간 안에서 단조라 끝점 범위를 넘지 않고, step 도 마찬가지다.
-      bbox: boundsOfPoints(outline),
+      bbox,
       fillSeries: series.seriesIndex,
+      // 누적 띠도 바닥선 (0) 기준이다 — 양수 띠는 바닥선이 아래 밖이라 아래 끝이, 음수 띠는 위 끝이 옅다.
+      fillGradient: areaFillGradient(bbox, orientation, baseline),
       strokeSeries: series.seriesIndex,
+      // 선은 위 경계에만 긋는다 — 닫힌 `d` 를 그으면 옅어진 바닥 · 옆 변에 선이 남는다.
+      strokeD: upperCommands.join(" "),
       strokeWidth,
     });
     seriesOf.push(si);
+    outlines.push(
+      custom
+        ? {
+            upper: runs.flatMap((run, r) => [
+              ...(r > 0 ? [null] : []),
+              ...run.map((b) => toScreen(orientation, b.upper)),
+            ]),
+            lower: runs.flatMap((run, r) => [
+              ...(r > 0 ? [null] : []),
+              ...run.map((b) => toScreen(orientation, b.lower)),
+            ]),
+            linear: drawCurve !== curve,
+          }
+        : null,
+    );
     const upper = bands.map((b) => toScreen(orientation, b.upper));
     upperPoints.push(upper);
     if (showValueLabels) {
@@ -164,5 +351,5 @@ export function buildAreaMarks(input: AreaMarkInput): AreaMarks {
     }
   }
 
-  return { marks, seriesOf, upper: upperPoints, labels };
+  return { marks, seriesOf, outlines, upper: upperPoints, labels };
 }

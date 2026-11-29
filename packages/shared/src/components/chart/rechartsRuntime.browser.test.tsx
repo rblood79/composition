@@ -13,7 +13,7 @@ import {
 } from "@composition/rendering";
 import { RechartsChart } from "./RechartsChart";
 import { renderChartWindowTrack } from "./windowTrack";
-import { compareBoundaries } from "./chartBoundaryOracle";
+import { compareBoundaries, expectSeriesPaint } from "./chartBoundaryOracle";
 
 let root: Root;
 let host: HTMLDivElement;
@@ -131,17 +131,12 @@ async function check(patch: Partial<ChartProps>, source = rows) {
     const distances = remaining.map((mark) => compareBoundaries(path, mark));
     const best = Math.min(...distances);
     const [mark] = remaining.splice(distances.indexOf(best), 1);
-    const paint = getComputedStyle(path);
-    const fillSeries =
-      mark.kind === "rect" ? mark.seriesIndex : mark.fillSeries;
-    if (fillSeries !== undefined)
-      expect(paint.fill, `${props.chartType} fill`).toBe(
-        palette[fillSeries % palette.length],
-      );
-    if (mark.kind === "path" && mark.strokeSeries !== undefined)
-      expect(paint.stroke, `${props.chartType} stroke`).toBe(
-        palette[mark.strokeSeries % palette.length],
-      );
+    expectSeriesPaint(
+      path,
+      mark,
+      (index) => palette[index % palette.length],
+      props.chartType,
+    );
     return best;
   });
   expect(
@@ -244,6 +239,102 @@ describe("ADR-209 실제 runtime adapter의 최종 기하", () => {
         { chartType, showValueLabels: true, showTotal: true, innerRadius: 30 },
         rows.filter((row) => row.category === "A"),
       ));
+  // 음수 누적 면 — 선 · 점 · 값 글자가 0 에서 먼 경계 (값이 바뀌는 쪽) 에 놓인다. DOM 은 Recharts 가
+  //   range 값의 둘째 값에 곡선 · 점 · 글자를 두므로 [0 쪽, 먼 쪽] 순서로 넘긴다.
+  it("area 전체 음수 누적 (선 · 점 · 값 레이블)", async () =>
+    check(
+      {
+        chartType: "area",
+        stackType: "stacked",
+        showValueLabels: true,
+        showDots: true,
+      },
+      rows.map((row) => ({ ...row, value: -row.value })),
+    ));
+  // 부호가 바뀌는 누적 면 — scene 이 0 을 지나는 자리에 점을 끼우고 부호별로 쌓는다 (monotone 은 촘촘한
+  //   꺾은선). DOM 도 같은 윤곽이어야 한다 — 면 · 위 선 path 의 숫자 · 명령을 그대로 대조한다 (두께 0 에
+  //   가까운 띠가 생겨 경계 표본 비교 `compareBoundaries` 는 같은 path 에도 흔들린다).
+  const CROSS_ROWS = [
+    { category: "A", value: 10, series: "one" },
+    { category: "B", value: 10, series: "one" },
+    { category: "C", value: -6, series: "one" },
+    { category: "A", value: 5, series: "two" },
+    { category: "B", value: -5, series: "two" },
+    { category: "C", value: 0, series: "two" },
+  ];
+  const pathTokens = (d: string) =>
+    (d.match(/[A-Za-z]|-?\d+(?:\.\d+)?/g) ?? []).map((t) =>
+      /[A-Za-z]/.test(t) ? t : Math.round(Number(t) * 10) / 10,
+    );
+  for (const curve of ["linear", "monotone"] as const)
+    for (const stackType of ["stacked", "expand"] as const)
+      it(`area 부호가 바뀌는 누적 (${curve} · ${stackType}) — DOM path = scene path`, async () => {
+        const props = {
+          ...CHART_DEFAULT_PROPS,
+          color: "series",
+          chartType: "area" as const,
+          stackType,
+          curve,
+          showDots: true,
+          isAnimationActive: false,
+        };
+        host = document.createElement("div");
+        document.body.append(host);
+        root = createRoot(host);
+        root.render(
+          <RechartsChart
+            renderWindowTrack={renderChartWindowTrack}
+            props={props}
+            rows={CROSS_ROWS}
+            size={size}
+            metrics={CHART_DEFAULT_METRICS}
+            label="Test chart"
+          />,
+        );
+        const scene = computeChartScene(props, CROSS_ROWS, size);
+        const areas = scene.marks.filter(
+          (mark): mark is PathMark =>
+            mark.kind === "path" && mark.fillGradient !== undefined,
+        );
+        expect(areas).toHaveLength(2);
+        await vi.waitFor(() =>
+          expect(host.querySelectorAll(".recharts-area-area").length).toBe(2),
+        );
+        const fills = Array.from(
+          host.querySelectorAll(".recharts-area-area"),
+        ).map((p) => pathTokens(p.getAttribute("d") ?? ""));
+        const lines = Array.from(
+          host.querySelectorAll(".recharts-area-curve"),
+        ).map((p) => pathTokens(p.getAttribute("d") ?? ""));
+        expect(fills).toEqual(areas.map((m) => pathTokens(m.d)));
+        expect(lines).toEqual(areas.map((m) => pathTokens(m.strokeD!)));
+        // 점은 범주 점에만 (끼운 점에는 없다) — 시리즈 2 × 범주 3. 자리도 scene 과 같다 — 값 0 인 범주
+        //   (two 의 C) 는 이웃 부호로 쌓인 면 위 (0 선이 아니다).
+        const domDots = Array.from(
+          host.querySelectorAll(".recharts-area-dots circle"),
+        )
+          .map((c) => [
+            Math.round(Number(c.getAttribute("cx"))),
+            Math.round(Number(c.getAttribute("cy"))),
+          ])
+          .sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+        const sceneDots = scene.marks
+          .filter(
+            (mark): mark is PathMark =>
+              mark.kind === "path" && mark.d.includes(" A "),
+          )
+          .flatMap((mark) =>
+            [...mark.d.matchAll(/M (-?[\d.]+) (-?[\d.]+) A ([\d.]+)/g)].map(
+              (m) => [
+                Math.round(Number(m[1]) + Number(m[3])),
+                Math.round(Number(m[2])),
+              ],
+            ),
+          )
+          .sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+        expect(domDots).toHaveLength(6);
+        expect(domDots).toEqual(sceneDots);
+      });
   for (const chartType of ["radar", "radial"] as const)
     it(`${chartType} 전체 음수`, async () =>
       check(

@@ -56,6 +56,54 @@ describe("specShapesToSkia — PathShape (ADR-194 Phase 1)", () => {
     expect(node?.path?.fillColor).toBeUndefined();
   });
 
+  // Chart 면 (2026-11-29) — 같은 색에 stop 마다 다른 alpha (× fillAlpha), 두 점은 `d` 좌표계 그대로.
+  it("fillGradient 는 stop 마다 색 4 채널 · 위치를 싣는다 (alpha = fillAlpha × stop)", () => {
+    const root = specShapesToSkia(
+      [
+        {
+          type: "path",
+          d: TRIANGLE,
+          width: 10,
+          height: 8,
+          fill: "#ff0000",
+          fillAlpha: 0.5,
+          fillGradient: {
+            x1: 0,
+            y1: 8,
+            x2: 0,
+            y2: 0,
+            stops: [
+              { offset: 0, alpha: 0.3 },
+              { offset: 0.8, alpha: 1 },
+            ],
+          },
+        },
+      ],
+      "light",
+      100,
+      100,
+    );
+    const gradient = root.children?.[0]?.path?.fillGradient;
+    expect(gradient?.start).toEqual([0, 8]);
+    expect(gradient?.end).toEqual([0, 0]);
+    expect(gradient?.positions).toEqual([0, 0.8]);
+    const colors = Array.from(gradient!.colors);
+    expect(colors.slice(0, 3)).toEqual([1, 0, 0]);
+    expect(colors[3]).toBeCloseTo(0.15, 5);
+    expect(colors.slice(4, 7)).toEqual([1, 0, 0]);
+    expect(colors[7]).toBeCloseTo(0.5, 5);
+  });
+
+  it("fillGradient 가 없으면 gradient 필드도 없다", () => {
+    const root = specShapesToSkia(
+      [{ type: "path", d: TRIANGLE, width: 10, height: 8, fill: "#ff0000" }],
+      "light",
+      100,
+      100,
+    );
+    expect(root.children?.[0]?.path?.fillGradient).toBeUndefined();
+  });
+
   it("fillRule evenodd 를 그대로 운반한다 (기본은 미지정)", () => {
     const evenodd = specShapesToSkia(
       [

@@ -104,9 +104,15 @@ function cartesian(props: ChartProps, nativeMonotone = false): ReactElement {
   const extent = valueExtent(grid, mode);
   const domain = niceTicks(extent.min, extent.max, 5).domain;
   const bands = stackRangesBySeries(grid, mode);
+  // 선 · 면은 범주 축 끝에서 끝까지 (`edgeBand` — 점 i 는 자리 i, domain [0, n − 1]), 막대는 칸 가운데.
+  const edge = props.chartType !== "bar";
+  const positionDomain: [number, number] = [
+    0,
+    edge ? grid.categories.length - 1 : grid.categories.length,
+  ];
   const data = grid.categories.map((category, ci) => ({
     category,
-    index: ci + 0.5,
+    index: edge ? ci : ci + 0.5,
     ...Object.fromEntries(
       grid.series.map((s, si) => [
         "s" + si,
@@ -156,14 +162,14 @@ function cartesian(props: ChartProps, nativeMonotone = false): ReactElement {
               ? "category"
               : "index"
         }
-        domain={horizontal ? [...domain] : [0, 3]}
+        domain={horizontal ? [...domain] : positionDomain}
         allowDataOverflow
       />
       <YAxis
         hide
         type={horizontal ? "number" : "number"}
         dataKey={horizontal ? "index" : undefined}
-        domain={horizontal ? [0, 3] : [...domain]}
+        domain={horizontal ? positionDomain : [...domain]}
         reversed={false}
         allowDataOverflow
       />

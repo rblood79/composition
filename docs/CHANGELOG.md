@@ -13,6 +13,36 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > - [CHANGELOG-2026-H1-archived.md](./CHANGELOG-2026-H1-archived.md) — 2026-02-22 ~ 06-30 (209 엔트리)
 > - [CHANGELOG-2025-archived.md](./CHANGELOG-2025-archived.md) — 2025 + 2026-02-15 이전 in-progress mixed 분량 (2026-05-15 아카이빙)
 
+## [Chart 선 · 면의 그리기 — 면 gradient · 선 3px · 좌우 여백 제거] - 2026-11-29
+
+사용자 결정 2026-11-29 (reaviz 와의 선 · 면 비교 뒤 「면 · 선부터 적용」). Canvas 와 Preview · Publish 가 같은 scene 값을 읽는다.
+
+### Changed
+
+- **면 차트의 채우기**: 단색 (불투명도 0.85) 대신 gradient — 바닥선 0.3 에서 값 쪽 80 % 지점 1. 음수 쪽도 바닥선이 옅고 (양 · 음이 섞이면 바닥선에서 양쪽으로 짙어진다), 누적 면도 0 쪽 끝이 옅다. 손익 색 · 예측으로 나눠 칠한 면도 같다.
+  - **Why**: 단색은 큰 색 덩어리로 보이고, 겹친 면에서 앞 면이 뒤 면을 거의 가렸다.
+  - 위치: `packages/rendering/src/chart/marks/area.ts` (`PathMark.fillGradient`) · Skia `PathShape.fillGradient` → `renderPath` 의 linear gradient shader · DOM `linearGradient` (`svgDecorations.tsx` `AreaGradient`)
+- **면 차트의 선**: 위 경계에만 긋는다 (`PathMark.strokeD`) — 누적 면도 같다 (Recharts 기본 shape 가 긋는 아래 경계 곡선은 `shape` 로 뺀다). 전에는 닫힌 면 path 전체 (바닥 · 옆 변 포함) 를 그었다.
+- **선 · 면의 선 두께**: 2 → 3 (rule `chart.lineWidth`). 다각형 (radar) · 점 반지름 · family 선이 읽는 `chart.strokeWidth` 는 2 그대로다.
+- **선 · 면의 좌우 여백 제거**: 첫 점이 축 시작, 마지막 점이 축 끝에 놓인다 (`edgeBand`). 전에는 막대처럼 칸 가운데에 놓여 양옆에 반 칸씩 빈 띠가 남았다. 막대 · 산점도 · 시간축은 그대로이고, 점이 하나면 축 가운데다.
+  - 끝 눈금 글자는 축 안쪽으로 붙는다 (옆 범례 · 차트 상자와 부딪히지 않게).
+  - 위치: `packages/rendering/src/chart/scales.ts` · `computeChartScene.ts` `resolveCategoryBand` (Canvas · DOM 공용) · `axes.ts`
+
+### Fixed
+
+- 음수 누적 면에서 선 · 점 · 값 글자가 0 선 쪽 경계에 놓여 첫 시리즈의 값 변화가 보이지 않던 것을 고쳤다 — 이제 0 에서 먼 경계 (값이 바뀌는 쪽) 를 따른다.
+  - **Why**: 누적 구간의 「위 경계」 를 `to` 로 정했는데, 음수 띠는 `from` 이 0 에서 먼 쪽이다. 두 consumer 가 같은 규칙 (`stackRangeEdges`) 을 읽는다 — DOM 은 Recharts range 값을 [0 쪽, 먼 쪽] 순서로 넘긴다 (둘째 값에 곡선 · 점 · 글자가 놓인다).
+  - 위치: `packages/rendering/src/chart/series.ts` · `marks/area.ts` · `packages/shared/src/components/chart/RechartsChart.tsx`
+- 부호가 바뀌는 누적 면 (한 시리즈가 양수 ↔ 음수로 넘어가는 구간) 에서 시리즈 띠끼리 겹치던 것을 고쳤다 (Canvas · Publish 같음).
+  - **Why**: 범주 점만 이었는데, 부호가 바뀌면 그 시리즈가 쌓이는 더미 (양수 · 음수) 가 바뀌어 두 범주 사이에서 다른 띠와 겹쳤다. 이제 어느 시리즈든 0 을 지나는 자리에 점을 끼워 그 앞 · 뒤 구간을 각자의 부호로 쌓는다. 값 0 인 범주는 이웃 구간의 부호로 쌓고, 그 범주의 점 · 값 글자 · 끝 이름표도 그 자리 (면 위) 에 놓는다. monotone 은 경계선마다 곡선을 따로 그리면 점 사이에서 엇갈려, 이 경우만 각 시리즈 값의 곡선을 범주 사이마다 같은 수의 표본 (범주 수로만 정하고, 곡선은 화면 좌표가 아니라 범주 순번 · 시간으로 구한다 — 축을 재는 쪽과 그리는 쪽이 같은 표본을 쓰게. 픽셀 간격으로 정하면 좁은 폭에서 그리지 않는 표본이, 시간 축에서 0.01px 로 반올림한 화면 x 로 곡선을 구하면 갈린 곡선 값이 축을 넓혀 `valueMax: 100` 이 120 으로 무너졌다) 으로 떠 쌓고 꺾은선으로 잇는다 (곡선의 0 지점은 이분법으로 찾고, 구간 부호와 어긋나는 잔여 값은 0 으로 둔다 — expand 에서 합이 작은 점의 잔여가 띠를 뒤집었다). expand 에서 합이 0 인 점은 극한 비율을 쓴다 — 모든 시리즈가 같은 자리에서 0 을 지나는 사이 점은 그 구간 안쪽 비율, 값이 모두 0 인 범주는 이웃 범주의 비율 (곡선의 극한은 범주 비율과 무관해 축 밖으로 나갔다) — 0 으로 접으면 일정하던 띠가 그 한 점에서 꺾여 경계가 튀었다 (최대 108px). 0 으로 두는 것은 그 자리를 0 지점으로 가진 시리즈뿐이다 (거의 같은 자리의 0 지점끼리, 그리고 구간 안쪽 표본 자리와 합친다 — 따로 두면 폭이 0 에 가까운 구간의 값이 부동소수 잡음이 된다. 범주 끝과는 합치지 않는다) — 크기 기준으로 「0 근처」 를 지우면 실제 값이 같은 두 시리즈 중 한쪽만 지워졌다. 범주 점은 그 범주의 실제 부호로 쌓는다 (값 0 일 때만 이웃 구간 부호) — 0 지점이 범주에 아주 가까우면 구간 부호가 범주까지 이어져 끝값이 0 으로 눌렸다. 부호가 안 바뀌는 차트는 그대로다. 값 축은 누적 면이 실제로 그리는 값 (0 지점 · 곡선 표본 · 합 0 인 점의 비율) 까지 담는다 (`stackedAreaExtent` — 윤곽이 범주 점과 다를 때만 재고, 부동소수 끝자리는 지우고, expand 는 ±100 안). 부호가 안 바뀌는 차트는 범주 누적 그대로라 `valueMax` 도 그대로다. 무작위 데이터 400 묶음 (결측 · 0 포함), 비례 시리즈 2,000 묶음 (× 세 크기 × linear · monotone), 값 0 범주가 많은 3,000 묶음 (축 범위), 부호가 바뀌는 monotone 누적 + `valueMax: 100` 4,000 묶음 (× 네 폭), 시간 축 monotone 의 그린 표본 범위 = 축 범위 회귀 테스트를 둔다.
+  - 위치: `packages/rendering/src/chart/series.ts` `stackedAreaRuns` · `marks/area.ts` · DOM 은 같은 윤곽을 Recharts 면 shape 에 넘긴다 (`RechartsChart.tsx` `outlineAreaShape` — 점 · 값 글자 · 툴팁은 범주 점 그대로)
+- 누적 면의 끝 이름표 (`endLabels`) 가 다른 시리즈의 띠를 가리키던 것을 고쳤다 — 이제 자기 띠의 끝 (면의 선) 을 가리킨다. 양수 · 음수 누적 모두 해당.
+  - **Why**: 이름표 자리를 누적 전 원래 값으로 잡았다 (A 24 · B 14 누적이면 B 띠는 [24, 38] 인데 이름표는 14 — A 띠 안).
+  - 위치: `packages/rendering/src/chart/marks/seriesExtras.ts` (Canvas · DOM 공용)
+- 선 · 면에서 점을 켜면 Preview · Publish 의 축 끝 점이 반쯤 잘리던 것을 고쳤다 (Canvas 는 자르지 않는다).
+  - **Why**: Recharts 는 점을 속성 객체의 `clipDot: false` 로 줄 때만 plot 경계에서 자르지 않는다 — 함수로 주면 늘 자른다.
+  - 위치: `packages/shared/src/components/chart/RechartsChart.tsx`
+
 ## [ADR-323 후속 — 일정 컴포넌트 코드 정리 · Gantt 바인딩 라벨] - 2026-11-29
 
 ### Fixed

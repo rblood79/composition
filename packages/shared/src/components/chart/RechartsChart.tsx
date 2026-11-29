@@ -17,7 +17,11 @@ import {
   markColorIndex,
   centerCaptionLabel,
   centerTotalLabels,
+  buildAreaMarks,
+  resolveAreaStack,
+  type AreaOutline,
   CHART_INVALID_SETTINGS_TEXT,
+  chartEdgeToEdge,
   clampWindowRange,
   dotRadius,
   isFamilyChartType,
@@ -29,6 +33,7 @@ import {
   resolveChartData,
   seriesAxialPoints,
   seriesLabel,
+  stackRangeEdges,
   toScreen,
   type AxisScene,
   type ChartMetrics,
@@ -36,10 +41,18 @@ import {
   type ChartRow,
   type ChartSize,
 } from "@composition/rendering";
-import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+  useId,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import {
   Area,
   AreaChart,
+  AreaRevealShape,
+  type AreaRevealShapeProps,
   Bar,
   BarChart,
   Cell,
@@ -73,7 +86,12 @@ import {
   legacyStepVertical,
 } from "./legacyMonotone";
 import { FamilySceneHost } from "./FamilySceneHost";
-import { renderMark, renderText, seriesVar } from "./svgDecorations";
+import {
+  AreaGradient,
+  renderMark,
+  renderText,
+  seriesVar,
+} from "./svgDecorations";
 import {
   brushMarks,
   CHART_TOOLTIP_SURFACE,
@@ -85,6 +103,40 @@ import {
   zoomCategoryLabels,
 } from "./chartInteraction";
 import type { RenderChartWindowTrack } from "./windowTrack";
+
+/**
+ * 면의 shape — Recharts 기본 shape (`AreaRevealShape`) 에서 아래 경계 곡선만 뺀다. 기본 shape 는 누적
+ * (range) 면에 위 · 아래 두 곡선을 긋는데, scene 은 위 경계에만 긋는다 (`PathMark.strokeD`). `isRange`
+ * 는 그 아래 곡선을 켜는 값일 뿐이라 (면 path 는 `baseLine` 배열로 그린다) 끄고 넘긴다 — 진입 animation
+ * 은 기본 shape 그대로다.
+ */
+function AreaTopLineShape(props: AreaRevealShapeProps) {
+  return <AreaRevealShape {...props} isRange={false} />;
+}
+
+/**
+ * 부호가 바뀌는 누적 면 — scene 은 0 을 지나는 자리에 점을 끼우고 부호별로 쌓는다 (`stackedAreaRuns`).
+ * Recharts 는 범주 점만 이어 그 구간에서 다른 시리즈 띠와 겹치므로, 그럴 때 (`AreaOutline`) 만 scene 의
+ * 윤곽을 면 shape 의 `points` · `baseLine` 으로 넘긴다 (같은 index 끼리 짝, null 이면 끊긴다 — 같은 곡선
+ * factory 라 같은 path). 점 · 값 글자 · 툴팁은 Recharts 의 범주 점 그대로다. 데이터가 바뀔 때의 점 보간
+ * animation 은 이 경우에만 없다 (진입 animation 은 clip 이라 그대로).
+ */
+function outlineAreaShape(outline: AreaOutline) {
+  const points = outline.upper.map((p) => p ?? { x: null, y: null });
+  const baseLine = outline.lower.map((p) => p ?? { x: null, y: null });
+  return function OutlineAreaShape(props: AreaRevealShapeProps) {
+    return (
+      <AreaRevealShape
+        {...props}
+        points={points as AreaRevealShapeProps["points"]}
+        baseLine={baseLine as AreaRevealShapeProps["baseLine"]}
+        // 촘촘한 표본 (monotone 부호 바뀜) 은 꺾은선으로 잇는다 — scene 과 같은 path.
+        {...(outline.linear ? { type: "linear" as const } : {})}
+        isRange={false}
+      />
+    );
+  };
+}
 
 /**
  * 막대 하나 = `<path>` 하나 (ADR-210 P4). Recharts 기본 `Rectangle` 은 막대마다 ref 5개 · state ·
@@ -298,6 +350,7 @@ function SeriesRechartsChart({
       grid,
       horizontal ? [plot.y, plot.y + plot.h] : [plot.x, plot.x + plot.w],
       model.linear,
+      chartEdgeToEdge(props.chartType),
     );
     const value = linearScale(
       ticks.domain,
@@ -359,13 +412,22 @@ function SeriesRechartsChart({
       grid,
       horizontal ? [plot.y, plot.y + plot.h] : [plot.x, plot.x + plot.w],
       model.linear,
+      chartEdgeToEdge(props.chartType),
     );
     const value = linearScale(
       ticks.domain,
       horizontal ? [plot.x, plot.x + plot.w] : [plot.y + plot.h, plot.y],
     );
     return { band, timeScale: timeAxis?.scale ?? null, value };
-  }, [model.time, model.linear, grid, horizontal, plot, ticks.domain]);
+  }, [
+    model.time,
+    model.linear,
+    grid,
+    horizontal,
+    plot,
+    ticks.domain,
+    props.chartType,
+  ]);
   const decor = useMemo(
     () =>
       buildSeriesDecor({
@@ -377,10 +439,57 @@ function SeriesRechartsChart({
         stackMode,
         timeScale: geometry.timeScale,
         fontSize,
-        strokeWidth: metrics.strokeWidth,
+        strokeWidth: metrics.lineWidth,
       }),
-    [geometry, props, grid, plot, stackMode, fontSize, metrics.strokeWidth],
+    [geometry, props, grid, plot, stackMode, fontSize, metrics.lineWidth],
   );
+  // 면의 채우기 gradient — scene 과 같은 builder 가 낸 두 점 · stop (`PathMark.fillGradient`) 을 시리즈
+  //   자리로 찾는다. Recharts 면은 `<defs>` 의 gradient 를 `fill="url(#…)"` 로 읽는다 (id 는 차트마다 다르다).
+  const gradientId = `chart-area-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const areaGradients = useMemo(() => {
+    if (props.chartType !== "area" || !presentation.ok) return null;
+    const area = buildAreaMarks({
+      grid,
+      band: geometry.band,
+      value: geometry.value,
+      plot,
+      orientation: props.orientation,
+      strokeWidth: metrics.lineWidth,
+      stackMode,
+      curve: props.curve,
+      showValueLabels: false,
+      labelText: () => "",
+      connectNulls: props.connectNulls === true,
+    });
+    return {
+      gradients: new Map(
+        area.marks.flatMap((mark, i) =>
+          mark.fillGradient
+            ? [[area.seriesOf[i], mark.fillGradient] as const]
+            : [],
+        ),
+      ),
+      // 부호가 바뀌는 누적 면의 윤곽 → 시리즈별 면 shape (scene 과 같은 윤곽 — `outlineAreaShape`).
+      shapes: new Map(
+        area.outlines.flatMap((outline, i) =>
+          outline
+            ? [[area.seriesOf[i], outlineAreaShape(outline)] as const]
+            : [],
+        ),
+      ),
+    };
+  }, [
+    props.chartType,
+    props.orientation,
+    props.curve,
+    props.connectNulls,
+    presentation.ok,
+    grid,
+    geometry,
+    plot,
+    stackMode,
+    metrics.lineWidth,
+  ]);
   // ADR-306 Phase 6 — 범위 선택 · 동기화 (line · area · bar — 실행 상태). 쓰지 않으면 범주 좌표 · 값을
   //   만들지 않는다.
   const brushMode = presentation.ok ? chartBrushMode(props) : null;
@@ -426,14 +535,26 @@ function SeriesRechartsChart({
     stackMode !== "none";
   // ADR-216 — 시간 스케일이면 `position` 은 epoch (scene 의 x 와 같은 domain 위), 아니면 슬롯 중앙.
   const positions = model.time ? grid.positions : undefined;
+  // scene `edgeBand` 와 같은 조건 — 점이 하나면 가운데라 칸 가운데 식 (0.5 / [0, 1]) 그대로다.
+  const edge = chartEdgeToEdge(props.chartType) && grid.categories.length > 1;
+  // 면의 범주 점 자리 — scene 과 같은 쌓기 (값 0 인 범주는 이웃 부호로 쌓인 자리, `resolveAreaStack`). 그래야
+  //   Recharts 의 점 · 값 글자가 면 위에 놓인다.
+  const areaPointRanges = useMemo(
+    () =>
+      props.chartType === "area"
+        ? (resolveAreaStack(grid, stackMode, props.curve)?.pointRanges ?? null)
+        : null,
+    [props.chartType, props.curve, grid, stackMode],
+  );
   const data = useMemo(
     () =>
       model.rows.map((row, ci) => ({
         ...row,
-        position: positions ? positions[ci] : ci + 0.5,
+        // 선 · 면은 끝에서 끝까지 (`edgeBand` — 점 i 는 자리 i, domain [0, n − 1]), 막대는 칸 가운데.
+        position: positions ? positions[ci] : edge ? ci : ci + 0.5,
         ...Object.fromEntries(
           keys.flatMap((key, si) => {
-            const range = bands[si].get(ci);
+            const range = (areaPointRanges ?? bands)[si].get(ci);
             const raw = grid.series[si].values.get(ci);
             return [
               [
@@ -447,7 +568,14 @@ function SeriesRechartsChart({
                   : raw === undefined
                     ? null
                     : isRange && range
-                      ? [range.from, range.to]
+                      ? // 면은 [0 쪽, 0 에서 먼 쪽] — Recharts 는 둘째 값에 곡선 · 점 · 값 글자를 둔다
+                        //   (scene 의 위 경계 = 먼 쪽, `stackRangeEdges`). 막대는 순서를 읽지 않는다.
+                        props.chartType === "area"
+                        ? [
+                            stackRangeEdges(range).near,
+                            stackRangeEdges(range).far,
+                          ]
+                        : [range.from, range.to]
                       : raw,
               ],
               [`label${si}`, raw === undefined ? "" : labelText(ci, raw)],
@@ -459,8 +587,10 @@ function SeriesRechartsChart({
       model,
       keys,
       bands,
+      areaPointRanges,
       grid,
       isRange,
+      edge,
       props.chartType,
       labelText,
       radarFlatDomain,
@@ -493,6 +623,7 @@ function SeriesRechartsChart({
       grid,
       horizontal ? [plot.y, plot.y + plot.h] : [plot.x, plot.x + plot.w],
       model.linear,
+      chartEdgeToEdge(props.chartType),
     );
     const value = linearScale(
       ticks.domain,
@@ -856,7 +987,9 @@ function SeriesRechartsChart({
       ? [...model.time.domain]
       : model.linear
         ? [...model.linear.domain]
-        : [0, n];
+        : edge
+          ? [0, n - 1]
+          : [0, n];
     // ADR-211 — `fitEff = 0` (플롯이 한 슬롯보다 좁다): Canvas scene 과 같이 마크·축 0 인 빈
     //   상자 + 진단만. "No data" 가 아니다 — 데이터는 있다 (`budget.plotTooSmall`).
     if (!n && model.input.categories.length > 0)
@@ -1016,6 +1149,20 @@ function SeriesRechartsChart({
             domain={horizontal ? positionDomain : [...ticks.domain]}
             allowDataOverflow
           />
+          {areaGradients &&
+          areaGradients.gradients.size > 0 &&
+          !decor.series ? (
+            <defs>
+              {[...areaGradients.gradients].map(([si, gradient]) => (
+                <AreaGradient
+                  key={si}
+                  id={`${gradientId}-${si}`}
+                  gradient={gradient}
+                  color={seriesVar(grid.series[si].seriesIndex)}
+                />
+              ))}
+            </defs>
+          ) : null}
           {backdrop}
           {keys.map((key, si) => {
             const paint = seriesVar(grid.series[si].seriesIndex);
@@ -1064,29 +1211,42 @@ function SeriesRechartsChart({
               type: curve,
               // ADR-306 Phase 6 — 나눠 칠한 선이 대신 그린다 (격자 층의 `data-chart-series-style`).
               stroke: decor.series ? "none" : paint,
-              strokeWidth: metrics.strokeWidth,
+              strokeWidth: metrics.lineWidth,
               strokeLinecap: "round" as const,
               strokeLinejoin: "round" as const,
-              dot: props.showDots
-                ? (entry: {
-                    cx?: number;
-                    cy?: number;
-                    payload?: Record<string, unknown>;
-                  }) =>
-                    entry.payload?._chartEndpoint ? (
-                      <g />
-                    ) : (
-                      <Dot
-                        cx={entry.cx}
-                        cy={entry.cy}
-                        r={dotRadius(metrics.strokeWidth)}
-                        fill={paint}
-                        stroke="none"
-                        style={{ stroke: "none" }}
-                        fillOpacity={0.85}
-                      />
-                    )
-                : false,
+              // 점 — 범주가 둘 이상이면 속성 객체로 준다: Recharts 는 객체의 `clipDot: false` 일 때만 점을
+              //   plot 경계에서 자르지 않는다 (함수 · 요소는 늘 자른다). 선 · 면의 첫 · 마지막 점은 축 끝에
+              //   놓여 (`edgeBand`) 자르면 반쪽이 된다 — scene (Canvas) 은 자르지 않는다. 범주가 하나면
+              //   끝점을 하나 더 넣었으므로 (`_chartEndpoint`) 함수로 그 점을 뺀다 (점은 축 가운데).
+              dot: !props.showDots
+                ? false
+                : n > 1
+                  ? {
+                      r: dotRadius(metrics.strokeWidth),
+                      fill: paint,
+                      stroke: "none",
+                      style: { stroke: "none" },
+                      fillOpacity: 0.85,
+                      clipDot: false,
+                    }
+                  : (entry: {
+                      cx?: number;
+                      cy?: number;
+                      payload?: Record<string, unknown>;
+                    }) =>
+                      entry.payload?._chartEndpoint ? (
+                        <g />
+                      ) : (
+                        <Dot
+                          cx={entry.cx}
+                          cy={entry.cy}
+                          r={dotRadius(metrics.strokeWidth)}
+                          fill={paint}
+                          stroke="none"
+                          style={{ stroke: "none" }}
+                          fillOpacity={0.85}
+                        />
+                      ),
               activeDot: props.showTooltip,
               // ADR-306 Phase 5 — scene 과 같은 규칙 (line 은 누적이어도 잇고, 누적 area 는 잇지 않는다).
               connectNulls:
@@ -1094,14 +1254,22 @@ function SeriesRechartsChart({
                 (props.chartType !== "area" || stackMode === "none"),
               ...animation,
             };
+            // 면 = gradient 채우기 + 위 경계선 (Recharts 는 면 path 와 위 곡선을 따로 그린다 — 선은 위
+            //   곡선에만). scene `PathMark.fillGradient` · `strokeD` 와 같은 그림.
+            const gradient = areaGradients?.gradients.get(si);
             return props.chartType === "area" ? (
               <Area
                 key={key}
                 {...lineProps}
-                stroke="none"
-                style={{ stroke: decor.series ? "none" : paint }}
-                fill={decor.series ? "none" : paint}
-                fillOpacity={0.85}
+                shape={areaGradients?.shapes.get(si) ?? AreaTopLineShape}
+                fill={
+                  decor.series
+                    ? "none"
+                    : gradient
+                      ? `url(#${gradientId}-${si})`
+                      : paint
+                }
+                fillOpacity={gradient ? 1 : 0.85}
               >
                 {labels}
               </Area>
@@ -1488,11 +1656,15 @@ function SeriesRechartsChart({
     formatValue,
     isRange,
     metrics.strokeWidth,
+    metrics.lineWidth,
     metrics.seriesCount,
     labelText,
     isBar,
     animation,
     stackMode,
+    edge,
+    areaGradients,
+    gradientId,
   ]);
   // ADR-211 창 트랙 — layout 이 예약한 자리 (플롯 아래) 에 뷰 상태 Slider (`windowTrack.tsx`).
   //   ADR-216: thumb 2 — 손잡이 = 한쪽 경계, 본체 드래그 = 길이 보존 이동. clamp 는 모델과 같은 함수.

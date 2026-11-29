@@ -5,6 +5,7 @@
  * 행은 **버리지 않고 0 이 아니라 "없음"** 으로 둔다 (0 으로 접으면 없는 막대가
  * 바닥에 붙어 그려져 데이터에 없는 사실이 화면에 생긴다).
  */
+import { monotoneTangents } from "./curves";
 import { toFiniteNumber } from "./scales";
 import { resolveFieldRef } from "../data/fieldIdIndex";
 import { resolveChartPresentation, seriesIdentity } from "./presentation";
@@ -465,6 +466,20 @@ export interface StackRange {
   to: number;
 }
 
+/**
+ * 누적 구간의 두 경계를 「0 쪽 · 0 에서 먼 쪽」 으로 나눈다. 값이 바뀌는 쪽은 먼 경계다 — 양수 띠는
+ * `to`, 음수 띠는 `from` (`stackBands` 가 음수를 [먼 쪽, 0 쪽] 으로 낸다). 면의 선 · 점 · 값 글자는
+ * 먼 경계에 놓는다 (0 쪽에 두면 첫 음수 시리즈의 선이 0 선 위에 놓인다).
+ */
+export function stackRangeEdges(range: StackRange): {
+  near: number;
+  far: number;
+} {
+  return Math.abs(range.from) > Math.abs(range.to)
+    ? { near: range.to, far: range.from }
+    : { near: range.from, far: range.to };
+}
+
 /** expand 정규화 배수 — 범주 합(절대값)을 100 으로 만든다. 합이 0 이면 0. */
 function expandScale(grid: SeriesGrid, categoryIndex: number): number {
   let total = 0;
@@ -557,6 +572,388 @@ export function stackBands(
     }
   }
   return bands;
+}
+
+/** 누적 면 윤곽의 한 점 — `pos` 는 범주 축 위 자리 (범주 i = i, 두 범주 사이 = 소수). */
+export interface StackNode {
+  pos: number;
+  range: StackRange;
+  /** 범주 위의 점이면 그 범주, 두 범주 사이에 끼운 점 (0 을 지나는 자리) 이면 null */
+  categoryIndex: number | null;
+}
+
+/**
+ * 누적 면의 시리즈별 윤곽 — 끊긴 자리마다 나뉜 run 의 목록.
+ *
+ * 한 시리즈의 부호가 두 범주 사이에서 바뀌면 그 시리즈가 쌓이는 더미 (양수 · 음수) 가 바뀐다. 범주 점만
+ * 이으면 그 구간에서 다른 시리즈의 띠와 겹친다. 그래서 두 범주 사이를 **어느 시리즈든 0 을 지나는 자리**
+ * 에서 나누고 (그 자리에 점을 끼운다 — 모든 시리즈의 값을 같은 비율로 보간), 나눈 구간마다 그 구간의
+ * 부호로 쌓는다. 구간 안에서는 모든 시리즈의 부호가 그대로라 누적 경계가 값의 선형 결합이고, 양 끝에서
+ * 순서가 맞으면 사이에서도 맞는다 (직선 보간 기준 — 겹침 0).
+ *
+ * 값이 0 인 범주는 이웃 구간의 부호로 쌓는다 (0 → 음수 구간이면 음수 더미 위). 그 범주의 왼쪽 · 오른쪽
+ * 구간 부호가 다르면 그 점에서 run 을 끊는다 (두께 0 이라 면은 이어져 보인다). 값이 없는 범주는 지금처럼
+ * 끊긴다. 시리즈가 범주에 값이 있어도 이웃에 없으면 그 범주 점 하나짜리 run 이다.
+ */
+export function stackedAreaRuns(
+  grid: SeriesGrid,
+  mode: StackMode,
+  /**
+   * 곡선 (monotone) 표본 — 있으면 두 범주 사이의 값을 직선이 아니라 각 시리즈 값의 monotone 곡선으로 읽고
+   * (`along` = 범주의 범주 축 좌표 — 접선 계산), 구간마다 `samples(ci)` 개로 나눠 쌓는다. 경계선마다 곡선을
+   * 따로 그리면 범주 점에서 순서가 맞아도 점 사이에서 엇갈리므로, 촘촘한 표본을 꺾은선으로 잇는다.
+   */
+  curve?: {
+    along: (categoryIndex: number) => number;
+    samples: (categoryIndex: number) => number;
+  },
+): StackNode[][][] {
+  const n = grid.categories.length;
+  const count = grid.series.length;
+  const runs: StackNode[][][] = grid.series.map(() => []);
+  const covered = grid.series.map(() => new Set<number>());
+  const valueAt = (si: number, ci: number) => grid.series[si].values.get(ci);
+  const sign = (v: number) => (v < 0 ? -1 : 1);
+  // monotone — 시리즈마다 값이 이어진 범주 묶음의 접선 (그리기의 `monotoneTangents` 와 같은 식).
+  const tangents: Map<number, number>[] = grid.series.map(() => new Map());
+  if (curve)
+    for (let si = 0; si < count; si++) {
+      let start = 0;
+      while (start < n) {
+        if (valueAt(si, start) === undefined) {
+          start++;
+          continue;
+        }
+        let end = start;
+        while (end + 1 < n && valueAt(si, end + 1) !== undefined) end++;
+        const idx = Array.from(
+          { length: end - start + 1 },
+          (_, k) => start + k,
+        );
+        const t = monotoneTangents(
+          idx.map(curve.along),
+          idx.map((ci) => valueAt(si, ci)!),
+        );
+        idx.forEach((ci, k) => tangents[si].set(ci, t[k]));
+        start = end + 1;
+      }
+    }
+  /** 두 범주 사이 t 자리의 값 (양 끝 값이 있을 때) — 직선 또는 monotone 곡선 (Hermite). */
+  const between = (si: number, ci: number, a: number, b: number, t: number) => {
+    if (!curve) return a + (b - a) * t;
+    const h = curve.along(ci + 1) - curve.along(ci);
+    const m0 = tangents[si].get(ci) ?? 0;
+    const m1 = tangents[si].get(ci + 1) ?? 0;
+    const t2 = t * t,
+      t3 = t2 * t;
+    return (
+      (2 * t3 - 3 * t2 + 1) * a +
+      (t3 - 2 * t2 + t) * h * m0 +
+      (-2 * t3 + 3 * t2) * b +
+      (t3 - t2) * h * m1
+    );
+  };
+
+  /** 한 점의 누적 — 시리즈 순서대로 양수 · 음수 더미에 쌓는다 (`stackBands` 와 같은 규칙). */
+  const stackAt = (
+    entries: readonly { si: number; v: number; s: number }[],
+  ): Map<number, StackRange> => {
+    // 값의 부호가 구간 부호와 어긋나면 0 으로 둔다 — 0 지점 (곡선 근사) 의 잔여 · 표본 사이에서 놓친 0
+    //   지점이 띠를 뒤집지 않게 (expand 는 그 점에서 합이 작아 잔여가 크게 불어난다).
+    const clamped = entries.map((e) => ({
+      ...e,
+      v: e.s > 0 ? Math.max(0, e.v) : Math.min(0, e.v),
+    }));
+    let total = 0;
+    for (const e of clamped) total += Math.abs(e.v);
+    const scale = mode === "expand" ? (total === 0 ? 0 : 100 / total) : 1;
+    const out = new Map<number, StackRange>();
+    let positive = 0;
+    let negative = 0;
+    for (const e of clamped) {
+      const v = e.v * scale;
+      if (e.s > 0) {
+        out.set(e.si, { from: positive, to: positive + v });
+        positive += v;
+      } else {
+        out.set(e.si, { from: negative + v, to: negative });
+        negative += v;
+      }
+    }
+    return out;
+  };
+  const same = (a: StackNode, b: StackNode) =>
+    Math.abs(a.pos - b.pos) < 1e-9 &&
+    Math.abs(a.range.from - b.range.from) < 1e-9 &&
+    Math.abs(a.range.to - b.range.to) < 1e-9;
+  const append = (si: number, from: StackNode, to: StackNode) => {
+    const list = runs[si];
+    const last = list[list.length - 1];
+    const tail = last?.[last.length - 1];
+    if (tail && same(tail, from)) last.push(to);
+    else list.push([from, to]);
+  };
+
+  for (let ci = 0; ci + 1 < n; ci++) {
+    // 표본 자리 (직선은 양 끝뿐) + 그 사이에서 0 을 지나는 자리 (양 끝 값이 있고 부호가 바뀌는 시리즈).
+    const parts = curve ? Math.max(1, Math.round(curve.samples(ci))) : 1;
+    const base = Array.from({ length: parts + 1 }, (_, i) => i / parts);
+    // 자리 → 그 자리를 0 지점으로 가진 시리즈 (표본 자리는 빈 집합).
+    const cuts = new Map<number, Set<number>>(
+      base.map((t) => [t, new Set<number>()]),
+    );
+    /**
+     * 0 지점 하나를 넣는다 — 거의 같은 자리 (1e-9 안) 의 **다른 0 지점** 이 있으면 그 자리에 합친다 (비례하는 두
+     * 시리즈가 같은 자리에서 0 을 지날 때 각자 찾은 자리가 부동소수만큼 어긋난다 — 폭 0 구간을 만들지 않는다).
+     * 표본 · 범주 자리와는 합치지 않는다 — 합치면 그 자리의 실제 값을 0 으로 지우거나 (범주) 0 지점이 사라져
+     * 구간 부호가 끝 범주까지 이어진다. 범주 끝과 같은 자리로 반올림된 0 지점은 넣지 않는다 (범주 점은 실제 부호).
+     */
+    const addRoot = (t: number, si: number) => {
+      if (!(t > 0 && t < 1)) return;
+      // 다른 0 지점 → 구간 안쪽 표본 자리 순으로 가까운 (1e-9 안) 자리에 합친다. 표본 자리에 따로 두면 폭이 0 에
+      //   가까운 구간이 생겨 그 안의 값이 부동소수 잡음이 된다. 범주 끝 (0 · 1) 과는 합치지 않는다 (범주 점은
+      //   실제 값 · 부호).
+      for (const [at, roots] of cuts)
+        if (roots.size > 0 && Math.abs(at - t) <= 1e-9) {
+          roots.add(si);
+          return;
+        }
+      for (const [at, roots] of cuts)
+        if (at > 0 && at < 1 && Math.abs(at - t) <= 1e-9) {
+          roots.add(si);
+          return;
+        }
+      cuts.set(t, new Set([si]));
+    };
+    for (let si = 0; si < count; si++) {
+      const a = valueAt(si, ci);
+      const b = valueAt(si, ci + 1);
+      if (a === undefined || b === undefined) continue;
+      for (let i = 0; i + 1 < base.length; i++) {
+        const va = between(si, ci, a, b, base[i]);
+        const vb = between(si, ci, a, b, base[i + 1]);
+        if (!((va > 0 && vb < 0) || (va < 0 && vb > 0))) continue;
+        // 0 지점 — 직선은 정확한 비율, 곡선은 이분법으로 좁힌다 (직선 근사는 곡선에서 잔여를 남긴다).
+        let lo = base[i];
+        let hi = base[i + 1];
+        if (!curve) addRoot(lo + ((hi - lo) * va) / (va - vb), si);
+        else {
+          for (let step = 0; step < 40; step++) {
+            const m = (lo + hi) / 2;
+            const vm = between(si, ci, a, b, m);
+            if (vm === 0) {
+              lo = hi = m;
+              break;
+            }
+            if (vm > 0 === va > 0) lo = m;
+            else hi = m;
+          }
+          addRoot((lo + hi) / 2, si);
+        }
+      }
+    }
+    const ts = [...cuts.keys()].sort((x, y) => x - y);
+    for (let k = 0; k + 1 < ts.length; k++) {
+      const t0 = ts[k];
+      const t1 = ts[k + 1];
+      const mid = (t0 + t1) / 2;
+      // 각 점에서 쌓이는 시리즈 · 값 — 끝점은 그 범주에 값이 있는 시리즈, 사이 점은 양 끝 모두 있는 시리즈.
+      const entriesAt = (t: number) => {
+        const entries: { si: number; v: number; s: number }[] = [];
+        for (let si = 0; si < count; si++) {
+          const a = valueAt(si, ci);
+          const b = valueAt(si, ci + 1);
+          const both = a !== undefined && b !== undefined;
+          let v: number;
+          if (t === 0) {
+            if (a === undefined) continue;
+            v = a;
+          } else if (t === 1) {
+            if (b === undefined) continue;
+            v = b;
+          } else {
+            if (!both) continue;
+            // 이 자리를 0 지점으로 가진 시리즈는 정확히 0 — 곡선 근사 · 합친 자리의 잔여를 남기지 않는다 (남으면
+            //   expand 가 그 잔여를 100 % 로 키운다). 다른 시리즈는 크기와 상관없이 실제 값 그대로.
+            v = cuts.get(t)?.has(si) ? 0 : between(si, ci, a, b, t);
+          }
+          // 부호 — 범주 점은 그 범주의 실제 부호 (값 0 이면 이 구간의 부호), 사이 점은 이 구간 안의 부호 (가운데
+          //   값). 한쪽 끝만 있으면 그 값 — 0 은 양수.
+          const s =
+            (t === 0 || t === 1) && v !== 0
+              ? sign(v)
+              : both
+                ? sign(between(si, ci, a, b, mid))
+                : sign(v);
+          entries.push({ si, v, s });
+        }
+        return entries;
+      };
+      // expand 에서 합이 0 인 점 (모든 시리즈가 그 자리에서 0 — 함께 0 을 지나는 사이 점이나, 값이 모두 0 인 범주)
+      //   은 비율이 정의되지 않는다. 0 으로 접으면 (d3) 앞 · 뒤에서 일정하던 비율이 그 한 점에서만 0 으로 꺾여
+      //   경계가 튄다 (판독 2026-11-29: 8.33 % → 0 %). 극한 비율을 쓴다 — 왼쪽 · 오른쪽 구간의 극한이 다르면 그
+      //   점에서 run 이 끊긴다.
+      //   - 값이 모두 0 인 범주: 이 구간의 이웃 범주 비율 (직선의 극한 — 0 에서 이웃 값으로 가는 기울기의 비).
+      //     곡선 (monotone) 의 극한은 범주 비율과 무관한 값 (−100 % 까지) 이 되어 축 밖으로 나간다 (판독
+      //     2026-11-29: 181px).
+      //   - 사이 점: 그 구간 안쪽으로 조금 들어간 자리의 비율.
+      const stackNode = (t: number, inward: number) => {
+        const entries = entriesAt(t);
+        if (
+          mode !== "expand" ||
+          entries.length === 0 ||
+          !entries.every((e) => e.v === 0)
+        )
+          return stackAt(entries);
+        if (t === 0 || t === 1) {
+          const other = t === 0 ? ci + 1 : ci;
+          return stackAt(
+            entries.map((e) => {
+              const v = valueAt(e.si, other);
+              return v === undefined || v === 0
+                ? e
+                : { si: e.si, v, s: sign(v) };
+            }),
+          );
+        }
+        return stackAt(entriesAt(t + inward * Math.min((t1 - t0) / 2, 1e-4)));
+      };
+      const start = stackNode(t0, 1);
+      const end = stackNode(t1, -1);
+      for (let si = 0; si < count; si++) {
+        if (valueAt(si, ci) === undefined || valueAt(si, ci + 1) === undefined)
+          continue;
+        const r0 = start.get(si);
+        const r1 = end.get(si);
+        if (!r0 || !r1) continue;
+        append(
+          si,
+          { pos: ci + t0, range: r0, categoryIndex: t0 === 0 ? ci : null },
+          { pos: ci + t1, range: r1, categoryIndex: t1 === 1 ? ci + 1 : null },
+        );
+        covered[si].add(ci).add(ci + 1);
+      }
+    }
+  }
+  // 이웃 없이 혼자인 범주 점 — 점 하나짜리 run (지금과 같다).
+  const single = stackRangesBySeries(grid, mode);
+  for (let si = 0; si < count; si++)
+    for (let ci = 0; ci < n; ci++) {
+      const range = single[si].get(ci);
+      if (range && !covered[si].has(ci))
+        runs[si].push([{ pos: ci, range, categoryIndex: ci }]);
+    }
+  for (const list of runs) list.sort((a, b) => a[0].pos - b[0].pos);
+  return runs;
+}
+
+/**
+ * monotone 누적 면을 촘촘히 쌓는 곡선 표본 (`stackedAreaRuns` 의 `curve`) — 그리기 (`resolveAreaStack`) 와 축
+ * 범위 (`stackedAreaExtent`) 가 같이 쓴다. 표본 수는 범주 수로만 정하고 (픽셀 폭으로 정하면 축이 그리지 않는
+ * 표본을 쟀다), 보간 자리는 범주 순번 또는 시간 (epoch) 이다 — 화면 좌표는 반올림돼 (`positionBand`) 그 자리로
+ * 곡선을 구하면 축 범위와 값이 갈렸다 (판독 2026-11-29: `valueMax: 100` 이 120 으로). 화면 좌표와는 1 차
+ * 변환이라 monotone 곡선의 모양이 같다. 범주가 많으면 표본을 줄인다 (범주 1,600 개 넘게 = 1).
+ */
+export function stackedAreaDense(grid: SeriesGrid): {
+  along: (categoryIndex: number) => number;
+  samples: (categoryIndex: number) => number;
+} {
+  const samples = Math.max(
+    1,
+    Math.min(16, Math.floor(1600 / Math.max(1, grid.categories.length))),
+  );
+  return {
+    along: (ci) => grid.positions?.[ci] ?? ci,
+    samples: () => samples,
+  };
+}
+
+/**
+ * 누적 윤곽 (`stackedAreaRuns`) 이 범주 점만 이은 것과 다른가 — 범주 사이에 끼운 점, 끊김, 범주 점의 다른 누적
+ * 자리 (값 0 인 범주를 이웃 부호 · 비율로 쌓음) 중 하나라도 있으면 다르다. 면 mark · 축 범위가 같이 쓴다.
+ */
+export function stackedRunsDiffer(
+  runs: readonly (readonly StackNode[])[],
+  categoryRanges: ReadonlyMap<number, StackRange>,
+): boolean {
+  // 범주 점만 이은 run — 이어진 범주 번호끼리.
+  const plain: number[][] = [];
+  for (const ci of [...categoryRanges.keys()].sort((a, b) => a - b)) {
+    const last = plain[plain.length - 1];
+    if (last && ci === last[last.length - 1] + 1) last.push(ci);
+    else plain.push([ci]);
+  }
+  if (runs.length !== plain.length) return true;
+  return runs.some(
+    (run, r) =>
+      run.length !== plain[r].length ||
+      run.some((node, i) => {
+        if (node.categoryIndex !== plain[r][i]) return true;
+        const range = categoryRanges.get(plain[r][i])!;
+        return (
+          Math.abs(node.range.from - range.from) > 1e-9 ||
+          Math.abs(node.range.to - range.to) > 1e-9
+        );
+      }),
+  );
+}
+
+/**
+ * 누적 면이 실제로 그리는 값의 범위 — 축 범위에 넣는다. monotone 의 촘촘한 표본은 시리즈마다 곡선을 구해 쌓아
+ * 범주 점 누적보다 조금 넘을 수 있고, expand 의 사이 점 비율도 범주 비율 밖일 수 있다 (판독 2026-11-29: 축 밖
+ * 1 ~ 13 px). 그리기와 같은 윤곽을 잰다 — linear 는 직선 윤곽, monotone 은 같은 곡선 표본 (`stackedAreaDense`).
+ */
+export function stackedAreaExtent(
+  grid: SeriesGrid,
+  mode: StackMode,
+  curve: "linear" | "monotone" | "step",
+): number[] {
+  if (mode === "none" || curve === "step") return [];
+  // 그리기와 같은 결정 (`resolveAreaStack`) — 윤곽이 범주 점과 같으면 범주 누적만 그린다 (축은 이미 담는다).
+  //   monotone 의 촘촘한 표본은 윤곽이 다를 때만 그리므로 그때만 잰다 (안 그리는 표본의 합이 `valueMax` 를
+  //   무효화했다 — 판독 2026-11-29: 축 120).
+  const linear = stackedAreaRuns(grid, mode);
+  const plain = stackRangesBySeries(grid, mode);
+  if (!grid.series.some((_, si) => stackedRunsDiffer(linear[si], plain[si])))
+    return [];
+  // monotone 은 그리기와 같은 곡선 표본 — 그때 직선 윤곽은 그리지 않는다.
+  const runs =
+    curve === "monotone"
+      ? stackedAreaRuns(grid, mode, stackedAreaDense(grid))
+      : linear;
+  let min = Infinity;
+  let max = -Infinity;
+  for (const list of runs)
+    for (const run of list)
+      for (const node of run) {
+        min = Math.min(min, node.range.from, node.range.to);
+        max = Math.max(max, node.range.from, node.range.to);
+      }
+  if (!Number.isFinite(min)) return [];
+  // 부동소수 끝자리를 지운다 — 100.0000000001 % 같은 값이 눈금을 한 칸 늘리지 않게. expand 는 ±100 을 넘지 않는다.
+  const clean = (v: number) => {
+    const r = Number(v.toPrecision(12));
+    return mode === "expand" ? Math.min(100, Math.max(-100, r)) : r;
+  };
+  return [clean(min), clean(max)];
+}
+
+/**
+ * 누적 면 윤곽 (`stackedAreaRuns`) 에서 범주 점의 누적 구간 — 점 · 값 글자 · 끝 이름표 · DOM 의 범주 행이
+ * 면과 같은 자리에 놓이게 한다 (값 0 인 범주는 이웃 부호로 쌓여 `stackRangesBySeries` 와 다를 수 있다).
+ * 한 범주가 두 run 에 걸치면 (그 점에서 끊김) 앞 run 의 자리.
+ */
+export function stackedAreaCategoryRanges(
+  runs: readonly (readonly (readonly StackNode[])[])[],
+): Array<Map<number, StackRange>> {
+  return runs.map((list) => {
+    const out = new Map<number, StackRange>();
+    for (const run of list)
+      for (const node of run)
+        if (node.categoryIndex !== null && !out.has(node.categoryIndex))
+          out.set(node.categoryIndex, node.range);
+    return out;
+  });
 }
 
 /**

@@ -47,6 +47,7 @@ export type {
   ShapeBase,
   RectShape,
   RoundRectShape,
+  PathShape,
   CircleShape,
   ArcShape,
   TextShape,

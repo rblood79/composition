@@ -454,6 +454,17 @@ export interface PathShape {
   fill?: ColorValue;
   /** 채우기 투명도 0-1. hex8 색 채널 시프트 함정 회피 — alpha 는 본 필드로 운반. */
   fillAlpha?: number;
+  /**
+   * 채우기 linear gradient (Chart 면 — 2026-11-29). `fill` 색 하나에 stop 마다 다른 투명도
+   * (× `fillAlpha`) 를 준다. 두 점은 `d` 와 같은 좌표계 (노드 로컬 px, offset 전), 마지막 stop 뒤는 그 값.
+   */
+  fillGradient?: {
+    x1: number;
+    y1: number;
+    x2: number;
+    y2: number;
+    stops: { offset: number; alpha: number }[];
+  };
   /** 선 색 (미지정 시 stroke 안 함) */
   stroke?: ColorValue;
   /** 선 투명도 0-1 */

@@ -465,7 +465,8 @@ export function renderPath(
   const { d, offsetX, offsetY, fillColor, strokeColor, strokeWidth } =
     node.path;
 
-  const hasFill = !!fillColor && fillColor[3] > 0;
+  const gradient = node.path.fillGradient;
+  const hasFill = !!gradient || (!!fillColor && fillColor[3] > 0);
   const hasStroke = !!strokeColor && strokeColor[3] > 0 && strokeWidth > 0;
   if (!hasFill && !hasStroke) return;
 
@@ -497,8 +498,26 @@ export function renderPath(
     const paint = acquirePooledPaint(ck);
     paint.setAntiAlias(true);
     paint.setStyle(ck.PaintStyle.Fill);
-    paint.setColor(fillColor!);
-    canvas.drawPath(path, paint);
+    // Chart 면의 gradient (2026-11-29) — 같은 색에 stop 마다 다른 alpha. shader 는 그리고 바로 지운다
+    //   (pooled paint 에 남기면 다음 사용자가 shader 로 칠한다).
+    const shader = gradient
+      ? ck.Shader.MakeLinearGradient(
+          gradient.start,
+          gradient.end,
+          gradient.colors,
+          gradient.positions,
+          ck.TileMode.Clamp,
+        )
+      : null;
+    if (shader) {
+      paint.setColor(ck.Color4f(0, 0, 0, 1));
+      paint.setShader(shader);
+    } else if (fillColor) paint.setColor(fillColor);
+    if (shader || fillColor) canvas.drawPath(path, paint);
+    if (shader) {
+      paint.setShader(null);
+      shader.delete();
+    }
     releasePooledPaint(paint);
   }
 

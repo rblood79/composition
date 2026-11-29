@@ -1,4 +1,5 @@
 import type { PathMark, RectMark } from "@composition/rendering";
+import { expect } from "vitest";
 const clouds = new Map<string, DOMPoint[]>();
 /** 독립 브라우저 측정: 서로 다른 경로 순서에도 대응하도록 경계 거리를 대조한다. */
 function cloud(
@@ -69,4 +70,82 @@ export function compareBoundaries(
         ),
     );
   return Math.max(distance(a, b), distance(b, a));
+}
+
+/**
+ * DOM 마크 하나의 시리즈 칠을 scene mark 와 대조한다 (색 · gradient · 선).
+ *
+ * - 채우기: 단색이면 요소의 computed `fill`, gradient (`PathMark.fillGradient` — 면) 면 요소가 가리키는
+ *   `linearGradient` 의 두 점 · stop (색 · 불투명도) 이 mark 와 같아야 한다.
+ * - 선: 따로 긋는 선 (`PathMark.strokeD` — 면의 위 경계선) 은 Recharts 가 면 path 옆에 그린 곡선
+ *   (`.recharts-area-curve`) 이 그 path 와 겹치고 (≤ 1px) 색 · 두께가 같아야 한다. 면 path 자신은 긋지 않는다.
+ */
+export function expectSeriesPaint(
+  path: SVGPathElement,
+  mark: PathMark | RectMark,
+  colorOf: (seriesIndex: number) => string,
+  context: string,
+): void {
+  const paint = getComputedStyle(path);
+  const fillSeries = mark.kind === "rect" ? mark.seriesIndex : mark.fillSeries;
+  const gradient = mark.kind === "path" ? mark.fillGradient : undefined;
+  if (fillSeries !== undefined && gradient) {
+    const id = /url\(["']?#([^"')]+)["']?\)/.exec(paint.fill)?.[1];
+    const element = id ? path.ownerDocument.getElementById(id) : null;
+    expect(element, `${context} gradient element (${paint.fill})`).toBeTruthy();
+    expect(element!.getAttribute("gradientUnits")).toBe("userSpaceOnUse");
+    for (const name of ["x1", "y1", "x2", "y2"] as const)
+      expect(
+        Number(element!.getAttribute(name)),
+        `${context} gradient ${name}`,
+      ).toBeCloseTo(gradient[name], 2);
+    const stops = Array.from(element!.querySelectorAll("stop"));
+    expect(
+      stops.map((stop) => ({
+        offset: Number(stop.getAttribute("offset")),
+        opacity: Number(getComputedStyle(stop).stopOpacity),
+        color: getComputedStyle(stop).stopColor,
+      })),
+      `${context} gradient stops`,
+    ).toEqual(
+      gradient.stops.map((stop) => ({
+        offset: stop.offset,
+        opacity: stop.opacity,
+        color: colorOf(fillSeries),
+      })),
+    );
+  } else if (fillSeries !== undefined)
+    expect(paint.fill, `${context} fill`).toBe(colorOf(fillSeries));
+
+  if (mark.kind !== "path" || mark.strokeSeries === undefined) return;
+  if (mark.strokeD === undefined) {
+    expect(paint.stroke, `${context} stroke`).toBe(colorOf(mark.strokeSeries));
+    return;
+  }
+  expect(paint.stroke, `${context} area path stroke`).toBe("none");
+  // 선은 위 경계 하나뿐이다 — Recharts 는 누적 (range) 면에 아래 경계 곡선도 긋는다 (기본 shape).
+  const curves = Array.from(
+    path.parentElement?.querySelectorAll<SVGPathElement>(
+      ".recharts-area-curve",
+    ) ?? [],
+  );
+  expect(curves.length, `${context} line elements of one area`).toBe(1);
+  const curve = curves[0];
+  const linePaint = getComputedStyle(curve!);
+  expect(linePaint.stroke, `${context} top line stroke`).toBe(
+    colorOf(mark.strokeSeries),
+  );
+  expect(linePaint.fill, `${context} top line fill`).toBe("none");
+  if (mark.strokeWidth !== undefined)
+    expect(parseFloat(linePaint.strokeWidth), `${context} top line width`).toBe(
+      mark.strokeWidth,
+    );
+  expect(
+    compareBoundaries(curve!, {
+      kind: "path",
+      d: mark.strokeD,
+      bbox: mark.bbox,
+    }),
+    `${context} top line boundary`,
+  ).toBeLessThanOrEqual(1);
 }

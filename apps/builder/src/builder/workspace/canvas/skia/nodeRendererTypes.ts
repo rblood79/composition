@@ -213,6 +213,16 @@ export interface SkiaNodeData {
     offsetX: number;
     offsetY: number;
     fillColor?: Float32Array;
+    /**
+     * 채우기 linear gradient (Chart 면) — 있으면 `fillColor` 대신 이 shader 로 채운다. 두 점은 `d` 좌표계
+     * (offset 전), `colors` 는 stop 마다 RGBA 4 개 (같은 색 · 다른 alpha), `positions` 는 0 ~ 1.
+     */
+    fillGradient?: {
+      start: [number, number];
+      end: [number, number];
+      colors: Float32Array;
+      positions: number[];
+    };
     strokeColor?: Float32Array;
     strokeWidth: number;
     strokeCap?: "butt" | "round" | "square";

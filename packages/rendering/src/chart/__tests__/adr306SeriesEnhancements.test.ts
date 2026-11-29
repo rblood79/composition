@@ -251,6 +251,41 @@ describe("ADR-306 §2.1 — line · area 보강", () => {
   });
 });
 
+// 누적 면의 끝 이름표는 그 시리즈 띠의 끝 (0 에서 먼 경계) 을 가리킨다 — 원래 값 위치에 두면 다른 시리즈의
+//   띠를 가리킨다 (A 24 · B 14 누적 → B 띠는 [24, 38], 원래 값 14 는 A 띠 안).
+describe("endLabels — 누적 면은 띠 끝을 가리킨다", () => {
+  const ys = (s: ReturnType<typeof scene>) =>
+    Object.fromEntries(
+      texts(s.marks)
+        .filter((t) => t.role === "legend")
+        .map((t) => [t.text, t.y]),
+    );
+  const yOfValue = (s: ReturnType<typeof scene>, v: number) => {
+    const ticks = s.axes.find((a) => a.axis === "y")!.ticks;
+    const lo = Number(ticks[0].text);
+    const hi = Number(ticks[ticks.length - 1].text);
+    return s.plot.y + s.plot.h - ((v - lo) / (hi - lo)) * s.plot.h;
+  };
+  it.each([
+    ["양수", 1],
+    ["음수", -1],
+  ])("%s 누적 — 마지막 범주의 띠 끝 (A 끝 = A, B 끝 = A + B)", (_n, sign) => {
+    const rows = ROWS.map((r) => ({ ...r, value: sign * (r.value as number) }));
+    const s = scene(
+      { chartType: "area", stackType: "stacked", endLabels: true },
+      rows,
+    );
+    const last = (series: string) =>
+      rows.find((r) => r.series === series && r.category === "Thu")!
+        .value as number;
+    const a = last("A");
+    const b = last("B");
+    const at = ys(s);
+    expect(at.A).toBeCloseTo(yOfValue(s, a), 0);
+    expect(at.B).toBeCloseTo(yOfValue(s, a + b), 0);
+  });
+});
+
 describe("ADR-306 §2.1 — 산점도 보강 (bubble · scatter)", () => {
   const pts: ChartRow[] = [
     { x: 1, y: 2, size: 15, name: "a" },

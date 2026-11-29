@@ -58,10 +58,10 @@ function yOf(s: ChartScene, v: number): number {
   const hi = Number(ticks[ticks.length - 1].text);
   return s.plot.y + s.plot.h - ((v - lo) / (hi - lo)) * s.plot.h;
 }
-/** 범주 i 의 중앙 x (band paddingInner 0.2 — step = w / n, 중앙 = x + step·i + step/2). */
+/** 범주 i 의 점 x — 선 · 면은 축 끝에서 끝까지 (`edgeBand`: step = w / (n − 1), x = plot.x + step·i). */
 function xOf(s: ChartScene, i: number, n = 4): number {
-  const step = s.plot.w / n;
-  return s.plot.x + step * i + step / 2;
+  const step = s.plot.w / (n - 1);
+  return s.plot.x + step * i;
 }
 
 describe("ADR-306 Phase 6 — highlight (ztd resolveHighlight)", () => {
@@ -99,10 +99,10 @@ describe("ADR-306 Phase 6 — 주석 (손계산)", () => {
     expect(edges.map((l) => l.y1)).toEqual([band.y, band.y + band.h]);
   });
 
-  it("범주 구간 band Tue ~ Wed — 칸 가장자리까지 (중앙 ± step/2) neutral 0.12", () => {
+  it("범주 구간 band Tue ~ Wed — 이웃 점과의 가운데까지 (점 ± step/2) neutral 0.12", () => {
     const s = scene({ annotations: [{ type: "band", x: "Tue", xEnd: "Wed" }] });
     const shade = rects(s.marks).find((r) => r.fillPaint === "neutral")!;
-    const step = s.plot.w / 4;
+    const step = s.plot.w / 3;
     expect(shade.x).toBeCloseTo(xOf(s, 1) - step / 2, 1);
     expect(shade.x + shade.w).toBeCloseTo(xOf(s, 2) + step / 2, 1);
     expect(shade.fillOpacity).toBe(0.12);
@@ -190,7 +190,8 @@ describe("ADR-306 Phase 6 — 주석 (손계산)", () => {
       annotations: [{ type: "forecast", x: "Wed" }],
     });
     const shade = rects(s.marks).find((r) => r.fillPaint === "neutral")!;
-    expect(shade.x).toBeCloseTo(xOf(s, 2) - s.plot.w / 8, 1);
+    // 막대는 칸 가운데 그대로다 (step = w / 4) — 칸 2 의 왼쪽 끝.
+    expect(shade.x).toBeCloseTo(s.plot.x + (s.plot.w / 4) * 2, 1);
   });
 
   it("주석이 없으면 scene 이 그대로 (byte 같음)", () => {
@@ -232,6 +233,46 @@ describe("ADR-306 Phase 6 — 손익 색 · 띠 시작 · 띠 밖 점", () => {
     const lineStacked = scene({ signColors: true, stackType: "stacked" });
     expect(lineStacked).toEqual(s);
   });
+
+  // 면 (2026-11-29 — gradient 채우기 + 위 경계선) 을 나눠 칠할 때: 채우기 mark 만 gradient 를 갖고,
+  //   선 mark 는 위 경계선 path 하나다 (gradient 가 따라가면 DOM 이 색 없는 gradient 로 채운다).
+  it.each([
+    ["signColors", { signColors: true }],
+    ["forecast", { annotations: [{ type: "forecast" as const, x: "Wed" }] }],
+  ])(
+    "면 + %s — 채우기 mark 만 gradient, 선 mark 는 닫히지 않은 위 경계선",
+    (_n, patch) => {
+      const s = scene({ chartType: "area", ...patch });
+      const series = paths(s.marks).filter(
+        (p) =>
+          p.fillSeries !== undefined ||
+          p.strokeSeries !== undefined ||
+          p.fillPaint === "neutral" ||
+          p.strokePaint === "neutral",
+      );
+      const fills = series.filter(
+        (p) => p.fillSeries !== undefined || p.fillPaint !== undefined,
+      );
+      const strokes = series.filter(
+        (p) => p.strokeSeries !== undefined || p.strokePaint !== undefined,
+      );
+      expect(fills.length).toBeGreaterThan(0);
+      expect(strokes.length).toBeGreaterThan(0);
+      for (const fill of fills) {
+        expect(fill.fillGradient).toBeDefined();
+        expect(fill.strokeD).toBeUndefined();
+        expect(fill.strokeSeries).toBeUndefined();
+        expect(fill.d.trim().endsWith("Z")).toBe(true);
+      }
+      for (const stroke of strokes) {
+        expect(stroke.fillGradient).toBeUndefined();
+        expect(stroke.strokeD).toBeUndefined();
+        expect(stroke.fillSeries).toBeUndefined();
+        expect(stroke.d).not.toContain("Z");
+        expect(stroke.strokeWidth).toBe(3);
+      }
+    },
+  );
 
   it("bandFrom forecast — 띠가 예측 시작 범주부터 · 예측 주석이 없으면 띠 없음", () => {
     const rows = ROWS.map((r) => ({

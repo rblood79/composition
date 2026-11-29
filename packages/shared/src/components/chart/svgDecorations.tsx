@@ -7,6 +7,8 @@ import type {
   ChartPaintRole,
   ChartScene,
   Mark,
+  PathFillGradient,
+  PathMark,
   TextMark,
 } from "@composition/rendering";
 
@@ -64,6 +66,89 @@ export function renderText(mark: TextMark, key: string): React.ReactElement {
   );
 }
 
+/** scene 의 채우기 gradient → SVG `linearGradient` (좌표는 scene px 그대로 — Skia shader 와 같은 두 점). */
+export function AreaGradient({
+  id,
+  gradient,
+  color,
+}: {
+  id: string;
+  gradient: PathFillGradient;
+  color: string;
+}): React.ReactElement {
+  return (
+    <linearGradient
+      id={id}
+      gradientUnits="userSpaceOnUse"
+      x1={gradient.x1}
+      y1={gradient.y1}
+      x2={gradient.x2}
+      y2={gradient.y2}
+    >
+      {gradient.stops.map((stop, i) => (
+        <stop
+          key={i}
+          offset={stop.offset}
+          // 색은 CSS 변수라 속성이 아니라 style 로 준다 (속성은 `var()` 를 읽지 않는다).
+          style={{ stopColor: color, stopOpacity: stop.opacity }}
+        />
+      ))}
+    </linearGradient>
+  );
+}
+
+/** gradient 채우기 · 따로 긋는 선을 실은 path mark (면) — gradient id 는 요소마다 `useId`. */
+function GradientPathMark({
+  mark,
+  fill,
+  stroke,
+}: {
+  mark: PathMark;
+  fill: string;
+  stroke: string;
+}): React.ReactElement {
+  const id = `chart-fill-${React.useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  // 채우기 색이 없으면 gradient 도 없다 — 색 없는 stop 은 검정으로 칠해진다 (Skia 도 색이 있을 때만).
+  const gradient = fill === "none" ? undefined : mark.fillGradient;
+  return (
+    <>
+      {gradient ? (
+        <defs>
+          <AreaGradient id={id} gradient={gradient} color={fill} />
+        </defs>
+      ) : null}
+      <path
+        d={mark.d}
+        fill={gradient ? `url(#${id})` : fill}
+        fillOpacity={
+          gradient
+            ? undefined
+            : mark.fillPaint !== undefined
+              ? (mark.fillOpacity ?? 1)
+              : (mark.fillOpacity ?? 0.85)
+        }
+        fillRule={mark.fillRule}
+        stroke={mark.strokeD === undefined ? stroke : "none"}
+        strokeWidth={mark.strokeWidth}
+        strokeLinejoin="round"
+        strokeLinecap="round"
+        strokeDasharray={mark.dash ? mark.dash.join(" ") : undefined}
+      />
+      {mark.strokeD !== undefined && stroke !== "none" ? (
+        <path
+          d={mark.strokeD}
+          fill="none"
+          stroke={stroke}
+          strokeWidth={mark.strokeWidth}
+          strokeLinejoin="round"
+          strokeLinecap="round"
+          strokeDasharray={mark.dash ? mark.dash.join(" ") : undefined}
+        />
+      ) : null}
+    </>
+  );
+}
+
 export function renderMark(mark: Mark, key: string): React.ReactElement | null {
   switch (mark.kind) {
     case "rect":
@@ -83,57 +168,79 @@ export function renderMark(mark: Mark, key: string): React.ReactElement | null {
         />
       );
     case "path": {
-      const path = (
-        <path
-          key={key}
-          d={mark.d}
-          fill={
-            // ADR-306 — paint 역할 칠 (Skia `paintToken` 과 같은 우선순위 — 마지막에 덮는다).
-            mark.fillPaint !== undefined
-              ? paintVar(mark.fillPaint)
-              : // 축 토큰 채우기 (ADR-207 radial 트랙) — Skia 의 fillRole 분기와 같은 규약.
-                mark.fillRole !== undefined
-                ? mark.fillRole === "grid"
-                  ? "var(--chart-grid, currentColor)"
-                  : "var(--chart-axis, currentColor)"
+      // 면 (gradient 채우기 · 위 경계선만 긋기 — 2026-11-29) 은 요소 둘 + gradient 정의라 컴포넌트로 그린다.
+      //   색 우선순위는 아래 일반 path 와 같다.
+      const path =
+        mark.fillGradient || mark.strokeD !== undefined ? (
+          <GradientPathMark
+            key={key}
+            mark={mark}
+            fill={
+              mark.fillPaint !== undefined
+                ? paintVar(mark.fillPaint)
                 : mark.fillSeries !== undefined
                   ? seriesVar(mark.fillSeries)
                   : "none"
-          }
-          fillOpacity={
-            mark.fillPaint !== undefined
-              ? (mark.fillOpacity ?? 1)
-              : mark.fillRole !== undefined
-                ? 0.35
-                : mark.fillSeries !== undefined
-                  ? // ADR-217 — 산점도 점은 1 (Skia `fillAlpha` 와 같은 기본값 규약).
-                    (mark.fillOpacity ?? 0.85)
-                  : undefined
-          }
-          fillRule={mark.fillRule}
-          stroke={
-            mark.strokePaint !== undefined
-              ? paintVar(mark.strokePaint)
-              : // 격자·축 path (ADR-207 극좌표) 는 축 토큰 — Skia 쪽 `pushMark` 와 같은 규약.
-                mark.role !== undefined
-                ? mark.role === "grid"
-                  ? "var(--chart-grid, currentColor)"
-                  : "var(--chart-axis, currentColor)"
+            }
+            stroke={
+              mark.strokePaint !== undefined
+                ? paintVar(mark.strokePaint)
                 : mark.strokeSeries !== undefined
                   ? seriesVar(mark.strokeSeries)
                   : "none"
-          }
-          strokeWidth={
-            mark.role !== undefined && mark.strokePaint === undefined
-              ? (mark.strokeWidth ?? 1)
-              : mark.strokeWidth
-          }
-          strokeLinejoin="round"
-          strokeLinecap="round"
-          // ADR-306 Phase 6 — 파선 (Skia `strokeDasharray` 와 같은 값).
-          strokeDasharray={mark.dash ? mark.dash.join(" ") : undefined}
-        />
-      );
+            }
+          />
+        ) : (
+          <path
+            key={key}
+            d={mark.d}
+            fill={
+              // ADR-306 — paint 역할 칠 (Skia `paintToken` 과 같은 우선순위 — 마지막에 덮는다).
+              mark.fillPaint !== undefined
+                ? paintVar(mark.fillPaint)
+                : // 축 토큰 채우기 (ADR-207 radial 트랙) — Skia 의 fillRole 분기와 같은 규약.
+                  mark.fillRole !== undefined
+                  ? mark.fillRole === "grid"
+                    ? "var(--chart-grid, currentColor)"
+                    : "var(--chart-axis, currentColor)"
+                  : mark.fillSeries !== undefined
+                    ? seriesVar(mark.fillSeries)
+                    : "none"
+            }
+            fillOpacity={
+              mark.fillPaint !== undefined
+                ? (mark.fillOpacity ?? 1)
+                : mark.fillRole !== undefined
+                  ? 0.35
+                  : mark.fillSeries !== undefined
+                    ? // ADR-217 — 산점도 점은 1 (Skia `fillAlpha` 와 같은 기본값 규약).
+                      (mark.fillOpacity ?? 0.85)
+                    : undefined
+            }
+            fillRule={mark.fillRule}
+            stroke={
+              mark.strokePaint !== undefined
+                ? paintVar(mark.strokePaint)
+                : // 격자·축 path (ADR-207 극좌표) 는 축 토큰 — Skia 쪽 `pushMark` 와 같은 규약.
+                  mark.role !== undefined
+                  ? mark.role === "grid"
+                    ? "var(--chart-grid, currentColor)"
+                    : "var(--chart-axis, currentColor)"
+                  : mark.strokeSeries !== undefined
+                    ? seriesVar(mark.strokeSeries)
+                    : "none"
+            }
+            strokeWidth={
+              mark.role !== undefined && mark.strokePaint === undefined
+                ? (mark.strokeWidth ?? 1)
+                : mark.strokeWidth
+            }
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            // ADR-306 Phase 6 — 파선 (Skia `strokeDasharray` 와 같은 값).
+            strokeDasharray={mark.dash ? mark.dash.join(" ") : undefined}
+          />
+        );
       // ADR-306 Phase 6 — 자르기 상자: 상자 크기의 중첩 svg (viewBox = 상자 → 좌표 그대로, 밖은 잘린다).
       //   clipPath id 를 만들지 않아 같은 페이지의 여러 차트가 id 로 부딪히지 않는다. Skia 는 `clipRect`.
       if (!mark.clip) return path;

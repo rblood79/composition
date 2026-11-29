@@ -32,7 +32,7 @@ import { COMPONENT_RULES_TABLE } from "../../catalog/generated/componentRulesTab
 import { Chart } from "../Chart";
 import { RechartsChart } from "./RechartsChart";
 import { renderChartWindowTrack } from "./windowTrack";
-import { compareBoundaries } from "./chartBoundaryOracle";
+import { compareBoundaries, expectSeriesPaint } from "./chartBoundaryOracle";
 import "../styles/theme/preview-system.css";
 import "../styles/theme/shared-tokens.css";
 import "../styles/theme/generated/tailwind-palette.css";
@@ -205,13 +205,7 @@ async function expectDomMatchesScene(
     const best = Math.min(...distances);
     const [mark] = remainingMarks.splice(distances.indexOf(best), 1);
     expect(best, `${type} boundary`).toBeLessThanOrEqual(1);
-    const paint = getComputedStyle(path);
-    const fillSeries =
-      mark.kind === "rect" ? mark.seriesIndex : mark.fillSeries;
-    if (fillSeries !== undefined)
-      expect(paint.fill, `${type} fill`).toBe(palette[fillSeries]);
-    if (mark.kind === "path" && mark.strokeSeries !== undefined)
-      expect(paint.stroke, `${type} stroke`).toBe(palette[mark.strokeSeries]);
+    expectSeriesPaint(path, mark, (index) => palette[index], type);
   }
   return scene;
 }

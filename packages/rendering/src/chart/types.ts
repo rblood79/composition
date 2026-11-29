@@ -662,8 +662,10 @@ export interface ChartMetrics {
     number | { top: number; right: number; bottom: number; left: number };
   /** tick·범례 글자 크기 */
   fontSize: number;
-  /** line/area 선 두께 */
+  /** 기본 선 두께 — 다각형 (radar) · family 선, 점 반지름도 여기서 파생 (`dotRadius`) */
   strokeWidth: number;
+  /** 선 · 면 차트의 시리즈 선 두께 (면은 위 경계선) — 사용자 결정 2026-11-29 (2 → 3) */
+  lineWidth: number;
   /** 팔레트 길이 — series 인덱스 순환(modulo)의 기준 */
   seriesCount: number;
   // ── ADR-211 — 표시 예산 (rule chart 채널, D3 SSOT). 테마 채널이 아니라 상수다 —
@@ -745,6 +747,15 @@ export interface RectMark {
   fillOpacity?: number;
 }
 
+/** 두 점 사이 linear gradient — `stops[i].offset` 0 (`x1`,`y1`) ~ 1 (`x2`,`y2`), 마지막 stop 뒤는 그 값 그대로. */
+export interface PathFillGradient {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  stops: readonly { offset: number; opacity: number }[];
+}
+
 export interface PathMark {
   kind: "path";
   /** SVG path data — DOM 은 `<path d>`, Skia 는 `PathShape.d` 로 그대로 소비 */
@@ -758,9 +769,20 @@ export interface PathMark {
    * path 1개 (union) 와 DOM 의 점별 요소는 반투명에서만 합성이 갈린다 (round 1 m3).
    */
   fillOpacity?: number;
+  /**
+   * 채우기 gradient (면 차트 — 사용자 결정 2026-11-29). 있으면 `fillOpacity` 대신 stop 의 불투명도로
+   * 채운다 — 색은 `fillSeries` · `fillPaint` 그대로. 좌표는 `d` 와 같은 scene px (DOM
+   * `gradientUnits="userSpaceOnUse"` · Skia linear gradient shader 가 같은 두 점을 쓴다).
+   */
+  fillGradient?: PathFillGradient;
   /** 선 팔레트 인덱스 (없으면 긋지 않음) */
   strokeSeries?: number;
   strokeWidth?: number;
+  /**
+   * 선만 따로 긋는 path (면 차트의 위 경계선). 있으면 `d` 는 채우기만, 선은 이 path 로 긋는다 —
+   * 닫힌 `d` 를 그으면 바닥 · 옆 변에도 선이 생긴다.
+   */
+  strokeD?: string;
   fillRule?: "nonzero" | "evenodd";
   /**
    * 축/격자 역할 (ADR-207). 있으면 두 consumer 가 시리즈 팔레트가 아니라

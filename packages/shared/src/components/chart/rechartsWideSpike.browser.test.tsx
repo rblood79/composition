@@ -142,11 +142,12 @@ function cartesianWide(props: ChartProps): ReactElement {
       : props.chartType === "area"
         ? AreaChart
         : LineChart;
-  // line/area 는 Canvas 가 범주 밴드 중앙(ci + 0.5)에 점을 찍는다 — 숫자 축으로 맞춘다.
+  // line/area 는 Canvas 가 범주 축 끝에서 끝까지 점을 찍는다 (`edgeBand` — 점 i 는 자리 i, domain
+  //   [0, n − 1]. 2026-11-29 전에는 칸 가운데 ci + 0.5 / [0, n]) — 숫자 축으로 맞춘다.
   const data =
     props.chartType === "bar"
       ? wide
-      : wide.map((row, ci) => ({ ...row, index: ci + 0.5 }));
+      : wide.map((row, ci) => ({ ...row, index: ci }));
   return (
     <Parent
       {...size}
@@ -169,7 +170,11 @@ function cartesianWide(props: ChartProps): ReactElement {
         dataKey={
           horizontal ? undefined : props.chartType === "bar" ? "month" : "index"
         }
-        domain={horizontal ? [...domain] : [0, wide.length]}
+        domain={
+          horizontal
+            ? [...domain]
+            : [0, props.chartType === "bar" ? wide.length : wide.length - 1]
+        }
         allowDataOverflow
       />
       <YAxis

@@ -47,6 +47,7 @@ import {
 import type {
   BorderStyleValue,
   ColorValue,
+  PathShape,
   Shape,
   SizeSpec,
   TokenRef,
@@ -3280,8 +3281,8 @@ const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
             : {}),
         });
         return;
-      case "path":
-        shapes.push({
+      case "path": {
+        const shape: PathShape = {
           type: "path",
           d: mark.d,
           x: 0,
@@ -3289,10 +3290,11 @@ const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
           width: mark.bbox.x + mark.bbox.w,
           height: mark.bbox.y + mark.bbox.h,
           // ADR-217 — 마크가 불투명도를 실으면 (산점도 1) 그대로, 아니면 현행 0.85 (DOM 과 같은 기본값).
+          //   gradient 를 실은 면 (2026-11-29) 은 stop 의 불투명도로 채운다 (`fillAlpha` 1).
           ...(mark.fillSeries !== undefined
             ? {
                 fill: seriesToken(mark.fillSeries),
-                fillAlpha: mark.fillOpacity ?? 0.85,
+                fillAlpha: mark.fillGradient ? 1 : (mark.fillOpacity ?? 0.85),
               }
             : {}),
           // 격자·축 path (ADR-207 극좌표) 는 시리즈 팔레트가 아니라 축 토큰을 쓴다
@@ -3319,7 +3321,7 @@ const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
           ...(mark.fillPaint !== undefined
             ? {
                 fill: paintToken(mark.fillPaint),
-                fillAlpha: mark.fillOpacity ?? 1,
+                fillAlpha: mark.fillGradient ? 1 : (mark.fillOpacity ?? 1),
               }
             : {}),
           ...(mark.strokePaint !== undefined
@@ -3343,8 +3345,52 @@ const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
           strokeCap: "round",
           strokeJoin: "round",
           ...(mark.fillRule ? { fillRule: mark.fillRule } : {}),
-        });
+          ...(mark.fillGradient
+            ? {
+                fillGradient: {
+                  x1: mark.fillGradient.x1,
+                  y1: mark.fillGradient.y1,
+                  x2: mark.fillGradient.x2,
+                  y2: mark.fillGradient.y2,
+                  stops: mark.fillGradient.stops.map((stop) => ({
+                    offset: stop.offset,
+                    alpha: stop.opacity,
+                  })),
+                },
+              }
+            : {}),
+        };
+        // 면의 위 경계선 (`strokeD`) — 채우기 shape 와 선 shape 둘로 낸다 (DOM 은 Recharts 가 면 path 와
+        //   위 곡선을 따로 그린다). 닫힌 `d` 를 그으면 옅은 바닥 · 옆 변에 선이 남는다.
+        if (mark.strokeD !== undefined && shape.stroke !== undefined) {
+          const {
+            stroke,
+            strokeWidth,
+            strokeDasharray,
+            fill: _fill,
+            fillAlpha: _fillAlpha,
+            fillGradient: _fillGradient,
+            fillRule: _fillRule,
+            ...frame
+          } = shape;
+          const {
+            stroke: _stroke,
+            strokeWidth: _strokeWidth,
+            strokeDasharray: _dash,
+            ...fillOnly
+          } = shape;
+          shapes.push(fillOnly, {
+            ...frame,
+            d: mark.strokeD,
+            stroke,
+            ...(strokeWidth !== undefined ? { strokeWidth } : {}),
+            ...(strokeDasharray ? { strokeDasharray } : {}),
+          });
+          return;
+        }
+        shapes.push(shape);
         return;
+      }
       case "line":
         shapes.push({
           type: "line",

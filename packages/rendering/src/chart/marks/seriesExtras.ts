@@ -12,7 +12,8 @@ import { curveCommands, toScreen } from "../curves";
 import type { AxialPoint, ScreenPoint } from "../curves";
 import { approxTextWidth, r2 } from "../scales";
 import type { BandScale, LinearScale } from "../scales";
-import { seriesLabel, timeLabelParser } from "../series";
+import { seriesLabel, stackRangeEdges, timeLabelParser } from "../series";
+import { resolveAreaStack } from "./area";
 import type { SeriesGrid, StackMode } from "../series";
 import type {
   ChartProps,
@@ -189,11 +190,23 @@ function lineExtras(input: SeriesExtraInput): SeriesExtraMarks {
     });
   if (props.endLabels === true && orientation !== "horizontal") {
     const ends: { si: number; x: number; y: number }[] = [];
+    // 누적 면은 띠의 끝 (0 에서 먼 경계 — 면의 선이 놓이는 곳) 을 가리킨다. 원래 값 위치에 두면 다른
+    //   시리즈의 띠를 가리킨다.
+    const ranges =
+      props.chartType === "area"
+        ? (resolveAreaStack(grid, stackMode, props.curve)?.pointRanges ?? null)
+        : null;
     grid.series.forEach((_, si) => {
       const points = seriesAxialPoints(grid, si, band, value);
       const last = points[points.length - 1];
       if (!last) return;
-      const p = toScreen(orientation, last);
+      const range = ranges?.[si].get(last.categoryIndex);
+      const p = toScreen(
+        orientation,
+        range
+          ? { along: last.along, across: value(stackRangeEdges(range).far) }
+          : last,
+      );
       ends.push({ si, x: p.x, y: p.y });
     });
     const ys = dodge(

@@ -143,9 +143,20 @@ it("wrapper, Area 외곽/점 토큰과 native 키보드 tooltip", async () => {
   expect(Math.abs(svgBox.y - wrapperBox.y)).toBeLessThan(0.1);
   expect(svgBox.width).toBe(wrapperBox.width);
   expect(svgBox.height).toBe(wrapperBox.height);
+  // 면 = gradient 채우기 (색은 stop 에) + 위 경계선 (Recharts 의 곡선 요소 — 면 path 는 긋지 않는다).
   const area = host.querySelector(".recharts-area-area")!;
-  expect(getComputedStyle(area).stroke).toBe("rgb(201, 10, 20)");
-  expect(getComputedStyle(area).fill).toBe("rgb(201, 10, 20)");
+  expect(getComputedStyle(area).stroke).toBe("none");
+  const gradientId = /#([^"')]+)/.exec(getComputedStyle(area).fill)?.[1];
+  const stops = Array.from(
+    document.getElementById(gradientId!)!.querySelectorAll("stop"),
+  );
+  expect(stops.map((stop) => getComputedStyle(stop).stopColor)).toEqual([
+    "rgb(201, 10, 20)",
+    "rgb(201, 10, 20)",
+  ]);
+  expect(
+    getComputedStyle(host.querySelector(".recharts-area-curve")!).stroke,
+  ).toBe("rgb(201, 10, 20)");
   const dot = host.querySelector(".recharts-area-dots circle")!;
   expect(getComputedStyle(dot).stroke).toBe("none");
   expect(getComputedStyle(dot).fontFamily).toBe("monospace");

@@ -12,7 +12,10 @@ import {
   computeChartScene,
   resolveChartMetrics,
 } from "../computeChartScene";
+import { resolveAreaStack } from "../marks/area";
 import { resolveChartData } from "../runtimeData";
+import { chartValueTicks } from "../layout";
+import { buildSeriesGrid, stackedAreaExtent, stackedAreaRuns } from "../series";
 import type { ChartProps, ChartRow, ChartScene, Mark } from "../types";
 
 const SIZE = { width: 320, height: 240 };
@@ -464,6 +467,950 @@ describe("누적 (shadcn stacked / stacked-expand 대조)", () => {
       expect(line(stackType)).toEqual(line("dodged"));
     },
   );
+
+  // 사용자 결정 2026-11-29 — 선 · 면은 범주 축 끝에서 끝까지 (칸 가운데면 양옆에 반 칸씩 빈 띠가 남는다),
+  //   선 3px, 면은 gradient 채우기 + 위 경계선.
+  describe("선 · 면의 그리기 값", () => {
+    const pathsOf = (scene: ChartScene) =>
+      scene.marks.filter(
+        (m): m is Extract<Mark, { kind: "path" }> => m.kind === "path",
+      );
+    const startX = (d: string) => Number(d.split(" ")[1]);
+
+    it.each(["line", "area"] as const)(
+      "%s 의 첫 점은 축 시작, 마지막 점은 축 끝이다",
+      (chartType) => {
+        const scene = computeChartScene(props({ chartType }), ROWS, SIZE);
+        const { plot } = scene;
+        for (const mark of pathsOf(scene)) {
+          expect(mark.bbox.x).toBeCloseTo(plot.x, 1);
+          expect(mark.bbox.x + mark.bbox.w).toBeCloseTo(plot.x + plot.w, 1);
+        }
+        // 눈금 글자는 축 안쪽으로 붙는다 — 첫 글자의 왼쪽 · 마지막 글자의 오른쪽이 축을 넘지 않는다.
+        const ticks = scene.axes.find((a) => a.axis === "x")!.ticks;
+        expect(ticks[0].x).toBeGreaterThan(plot.x);
+        expect(ticks[ticks.length - 1].x).toBeLessThan(plot.x + plot.w);
+        expect(ticks[1].x).toBeCloseTo(plot.x + plot.w / 2, 1);
+      },
+    );
+
+    it("가로 선은 세로 축 끝에서 끝까지", () => {
+      const scene = computeChartScene(
+        props({ chartType: "line", orientation: "horizontal" }),
+        ROWS,
+        SIZE,
+      );
+      for (const mark of pathsOf(scene)) {
+        expect(mark.bbox.y).toBeCloseTo(scene.plot.y, 1);
+        expect(mark.bbox.y + mark.bbox.h).toBeCloseTo(
+          scene.plot.y + scene.plot.h,
+          1,
+        );
+      }
+    });
+
+    it("막대는 칸 가운데 그대로다 (첫 막대가 축 시작에 붙지 않는다)", () => {
+      const scene = computeChartScene(props({ chartType: "bar" }), ROWS, SIZE);
+      const rects = scene.marks.filter(
+        (m): m is Extract<Mark, { kind: "rect" }> => m.kind === "rect",
+      );
+      expect(Math.min(...rects.map((r) => r.x))).toBeGreaterThan(scene.plot.x);
+    });
+
+    it("점이 하나인 선은 축 가운데에 놓인다", () => {
+      const scene = computeChartScene(
+        props({ chartType: "line" }),
+        ROWS.filter((r) => r.category === "Mon"),
+        SIZE,
+      );
+      for (const mark of pathsOf(scene))
+        expect(startX(mark.d)).toBeCloseTo(scene.plot.x + scene.plot.w / 2, 1);
+    });
+
+    it("선 두께는 3 이고 (기본 metric), 다각형 · 점이 읽는 두께는 2 그대로다", () => {
+      expect(CHART_DEFAULT_METRICS.lineWidth).toBe(3);
+      expect(CHART_DEFAULT_METRICS.strokeWidth).toBe(2);
+      for (const chartType of ["line", "area"] as const)
+        for (const mark of pathsOf(
+          computeChartScene(props({ chartType }), ROWS, SIZE),
+        ))
+          expect(mark.strokeWidth).toBe(3);
+      expect(
+        resolveChartMetrics({
+          series: [],
+          axis: "",
+          grid: "",
+          strokeWidth: 2,
+          lineWidth: 5,
+        }).lineWidth,
+      ).toBe(5);
+    });
+
+    it("면은 gradient 로 채우고 (바닥 0.3 → 80 % 지점 1) 선은 위 경계에만 긋는다", () => {
+      const scene = computeChartScene(props({ chartType: "area" }), ROWS, SIZE);
+      const areas = pathsOf(scene);
+      expect(areas).toHaveLength(2);
+      for (const mark of areas) {
+        const { bbox } = mark;
+        expect(mark.fillGradient).toEqual({
+          x1: bbox.x,
+          y1: bbox.y + bbox.h,
+          x2: bbox.x,
+          y2: bbox.y,
+          stops: [
+            { offset: 0, opacity: 0.3 },
+            { offset: 0.8, opacity: 1 },
+          ],
+        });
+        // 닫힌 면 path 의 앞부분 = 위 경계선 — 선 path 는 닫히지 않는다.
+        expect(mark.d.endsWith(" Z")).toBe(true);
+        expect(mark.strokeD).toBeDefined();
+        expect(mark.d.startsWith(mark.strokeD!)).toBe(true);
+        expect(mark.strokeD).not.toContain("Z");
+      }
+    });
+
+    it("가로 면의 gradient 는 값 축 (가로) 방향이다", () => {
+      const scene = computeChartScene(
+        props({ chartType: "area", orientation: "horizontal" }),
+        ROWS,
+        SIZE,
+      );
+      for (const mark of pathsOf(scene)) {
+        const g = mark.fillGradient!;
+        expect(g.y1).toBe(g.y2);
+        expect(g.x1).toBeCloseTo(mark.bbox.x, 1);
+        expect(g.x2).toBeCloseTo(mark.bbox.x + mark.bbox.w, 1);
+      }
+    });
+
+    // gradient 는 늘 값이 작은 쪽 끝 → 큰 쪽 끝이고, 불투명도는 바닥선 (0) 기준이다: 바닥선 0.3 →
+    //   바닥선에서 끝까지의 80 % 지점 1. 바닥선 아래 (음수) 부분도 바닥선 쪽이 옅다.
+    it("값이 모두 음수인 면은 바닥선 (위쪽 끝) 이 옅다", () => {
+      const scene = computeChartScene(
+        props({ chartType: "area" }),
+        ROWS.map((r) => ({ ...r, value: -(r.value as number) })),
+        SIZE,
+      );
+      for (const mark of pathsOf(scene)) {
+        const g = mark.fillGradient!;
+        expect(g.y1).toBeCloseTo(mark.bbox.y + mark.bbox.h, 1);
+        expect(g.y2).toBeCloseTo(mark.bbox.y, 1);
+        expect(g.stops).toEqual([
+          { offset: 0, opacity: 1 },
+          { offset: 0.2, opacity: 1 },
+          { offset: 1, opacity: 0.3 },
+        ]);
+      }
+    });
+
+    it("0 이 섞인 음수 면도 같다 (0 인 점 때문에 방향이 바뀌지 않는다)", () => {
+      const scene = computeChartScene(
+        props({ chartType: "area" }),
+        ROWS.map((r) => ({
+          ...r,
+          value: r.category === "Tue" ? 0 : -(r.value as number),
+        })),
+        SIZE,
+      );
+      for (const mark of pathsOf(scene))
+        expect(mark.fillGradient!.stops).toEqual([
+          { offset: 0, opacity: 1 },
+          { offset: 0.2, opacity: 1 },
+          { offset: 1, opacity: 0.3 },
+        ]);
+    });
+
+    it("양 · 음이 섞인 면은 바닥선에서 양쪽으로 짙어진다", () => {
+      const scene = computeChartScene(
+        props({ chartType: "area" }),
+        // A: 12 · −30 · 18, B: 20 · −8 · 25
+        ROWS.map((r) => ({
+          ...r,
+          value: r.category === "Tue" ? -(r.value as number) : r.value,
+        })),
+        SIZE,
+      );
+      const ticks = scene.axes.find((a) => a.axis === "y")!.ticks;
+      const lo = Number(ticks[0].text);
+      const hi = Number(ticks[ticks.length - 1].text);
+      const zeroY =
+        scene.plot.y + scene.plot.h - ((0 - lo) / (hi - lo)) * scene.plot.h;
+      for (const mark of pathsOf(scene)) {
+        const { bbox } = mark;
+        const g = mark.fillGradient!;
+        expect(g.y1).toBeCloseTo(bbox.y + bbox.h, 1);
+        expect(g.y2).toBeCloseTo(bbox.y, 1);
+        const below = bbox.y + bbox.h - zeroY;
+        const above = zeroY - bbox.y;
+        expect(below).toBeGreaterThan(0);
+        expect(above).toBeGreaterThan(0);
+        const total = below + above;
+        expect(g.stops.map((stop) => stop.opacity)).toEqual([1, 1, 0.3, 1]);
+        const offsets = g.stops.map((stop) => stop.offset);
+        expect(offsets[0]).toBe(0);
+        expect(offsets[1]).toBeCloseTo((below * 0.2) / total, 3);
+        expect(offsets[2]).toBeCloseTo(below / total, 3);
+        expect(offsets[3]).toBeCloseTo((below + above * 0.8) / total, 3);
+      }
+    });
+
+    // 음수 누적 띠는 [0 에서 먼 쪽, 0 쪽] 이다 — 선 · 점 · 값 글자는 값이 바뀌는 쪽 (0 에서 먼 경계) 에
+    //   놓는다. 0 쪽 경계에 그으면 첫 시리즈의 선이 0 선 위에 놓여 값의 변화가 보이지 않는다.
+    it("음수 누적 면의 선은 0 에서 먼 경계를 따른다 (0 선이 아니다)", () => {
+      const scene = computeChartScene(
+        props({
+          chartType: "area",
+          stackType: "stacked",
+          curve: "linear",
+          showDots: true,
+          showValueLabels: true,
+        }),
+        ROWS.map((r) => ({ ...r, value: -(r.value as number) })),
+        SIZE,
+      );
+      const ticks = scene.axes.find((a) => a.axis === "y")!.ticks;
+      const lo = Number(ticks[0].text);
+      const hi = Number(ticks[ticks.length - 1].text);
+      const yOf = (v: number) =>
+        scene.plot.y + scene.plot.h - ((v - lo) / (hi - lo)) * scene.plot.h;
+      const areas = pathsOf(scene).filter((m) => m.fillGradient);
+      expect(areas).toHaveLength(2);
+      const lineYs = (d: string) =>
+        d
+          .split(/[ML]/)
+          .filter((part) => part.trim() !== "")
+          .map((part) => Number(part.trim().split(/\s+/)[1]));
+      // A = −12 · −30 · −18 (첫 시리즈 — 0 쪽 경계는 0 선), B 는 그 아래 (−32 · −38 · −43).
+      expect(lineYs(areas[0].strokeD!).map((y) => Math.round(y))).toEqual(
+        [-12, -30, -18].map((v) => Math.round(yOf(v))),
+      );
+      expect(lineYs(areas[1].strokeD!).map((y) => Math.round(y))).toEqual(
+        [-32, -38, -43].map((v) => Math.round(yOf(v))),
+      );
+      // 옅은 쪽은 0 쪽 (위쪽 끝) 이다.
+      for (const mark of areas)
+        expect(mark.fillGradient!.stops).toEqual([
+          { offset: 0, opacity: 1 },
+          { offset: 0.2, opacity: 1 },
+          { offset: 1, opacity: 0.3 },
+        ]);
+      // 값 글자는 선 (0 에서 먼 경계) 위에 놓인다 — 첫 시리즈의 첫 글자.
+      const labels = scene.marks.filter(
+        (m): m is Extract<Mark, { kind: "text" }> => m.kind === "text",
+      );
+      expect(labels[0].y).toBeCloseTo(yOf(-12) - 6, 0);
+    });
+
+    // 부호가 바뀌는 누적 면 — 한 시리즈의 쌓이는 기준이 양수 더미 ↔ 음수 더미로 넘어가는 구간에서 다른
+    //   시리즈의 띠와 겹치면 안 된다 (0 을 지나는 자리에 점을 끼워 그 앞 · 뒤를 각자의 부호로 쌓는다).
+    describe("부호가 바뀌는 누적 면은 겹치지 않는다", () => {
+      /** 닫힌 면 path (linear) → run 마다 위 · 아래 경계 꺾은선 (화면 좌표). */
+      const runsOf = (d: string) =>
+        d
+          .split("M")
+          .filter((part) => part.trim() !== "")
+          .map((part) => {
+            const nums = part
+              .replace(/[LZ]/g, " ")
+              .trim()
+              .split(/\s+/)
+              .map(Number);
+            const pts: { x: number; y: number }[] = [];
+            for (let i = 0; i + 1 < nums.length; i += 2)
+              pts.push({ x: nums[i], y: nums[i + 1] });
+            const half = pts.length / 2;
+            return {
+              upper: pts.slice(0, half),
+              lower: pts.slice(half).reverse(),
+            };
+          });
+      const yAt = (line: { x: number; y: number }[], x: number) => {
+        for (let i = 0; i + 1 < line.length; i++) {
+          const a = line[i],
+            b = line[i + 1];
+          if (x >= Math.min(a.x, b.x) - 1e-6 && x <= Math.max(a.x, b.x) + 1e-6)
+            return b.x === a.x
+              ? a.y
+              : a.y + ((b.y - a.y) * (x - a.x)) / (b.x - a.x);
+        }
+        return null;
+      };
+      /** 시리즈 띠끼리 겹치는 최대 두께 (px). */
+      const worstOverlap = (scene: ChartScene) => {
+        const bands = pathsOf(scene)
+          .filter((m) => m.fillGradient)
+          .map((m) => runsOf(m.d));
+        let worst = 0;
+        for (let x = scene.plot.x; x <= scene.plot.x + scene.plot.w; x += 1) {
+          const spans = bands.map((runs) => {
+            for (const run of runs) {
+              const u = yAt(run.upper, x),
+                l = yAt(run.lower, x);
+              if (u !== null && l !== null)
+                return [Math.min(u, l), Math.max(u, l)];
+            }
+            return null;
+          });
+          for (let i = 0; i < spans.length; i++)
+            for (let j = i + 1; j < spans.length; j++) {
+              const a = spans[i],
+                b = spans[j];
+              if (!a || !b) continue;
+              worst = Math.max(
+                worst,
+                Math.min(a[1], b[1]) - Math.max(a[0], b[0]),
+              );
+            }
+        }
+        return worst;
+      };
+      const rowsOf = (a: number[], b: number[], c?: number[]): ChartRow[] =>
+        [a, b, c].flatMap((vals, si) =>
+          vals
+            ? vals.map((value, ci) => ({
+                category:
+                  ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][ci] ??
+                  `c${ci}`,
+                value,
+                series: ["A", "B", "C"][si],
+              }))
+            : [],
+        );
+      it.each([
+        ["A 양수 · B 가 + → −", rowsOf([10, 10, 10], [5, -5, 5])],
+        ["A 가 + → − · B 양수", rowsOf([10, -10, 10], [5, 5, 5])],
+        ["둘 다 부호가 바뀜", rowsOf([10, -10, 6], [-4, 8, -12])],
+        ["세 시리즈", rowsOf([6, -6, 6], [-3, 9, -9], [4, 4, -4])],
+        [
+          "0 을 지나 음수로 (값 0 인 범주)",
+          rowsOf([-10, -10, -10], [0, -5, 5]),
+        ],
+        ["0 에서 양수로", rowsOf([10, 10, 10], [-5, 0, 5])],
+      ])(
+        "%s — 띠끼리 겹치지 않는다 (stacked · expand × linear · monotone)",
+        (_name, rows) => {
+          for (const stackType of ["stacked", "expand"] as const)
+            for (const curve of ["linear", "monotone"] as const) {
+              const scene = computeChartScene(
+                props({ chartType: "area", stackType, curve }),
+                rows,
+                SIZE,
+              );
+              // monotone 은 부호가 바뀌면 촘촘한 꺾은선이라 (`C` 없음) 같은 판정으로 잰다.
+              for (const mark of pathsOf(scene).filter((m) => m.fillGradient))
+                expect(mark.d, `${stackType} ${curve}`).not.toContain("C");
+              expect(
+                worstOverlap(scene),
+                `${stackType} ${curve}`,
+              ).toBeLessThanOrEqual(0.5);
+            }
+        },
+      );
+
+      it("부호가 안 바뀌는 monotone 누적 면은 곡선 그대로다", () => {
+        const scene = computeChartScene(
+          props({ chartType: "area", stackType: "stacked", curve: "monotone" }),
+          ROWS,
+          SIZE,
+        );
+        for (const mark of pathsOf(scene).filter((m) => m.fillGradient))
+          expect(mark.d).toContain("C");
+      });
+
+      // 무작위 (결측 · 값 0 포함) — expand + monotone 은 0 지점 근사의 잔여가 합이 작은 점에서 불어나 띠가
+      //   뒤집혔다 (판독 2026-11-29). 고정 seed 라 결정적이다.
+      it("무작위 데이터 400 묶음 — stacked · expand × linear · monotone · step 모두 겹치지 않는다", () => {
+        let seed = 7;
+        const rnd = () =>
+          (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+        const found: string[] = [];
+        for (let trial = 0; trial < 400; trial++) {
+          const nS = 2 + Math.floor(rnd() * 3);
+          const nC = 3 + Math.floor(rnd() * 4);
+          const rows: ChartRow[] = [];
+          for (let si = 0; si < nS; si++)
+            for (let ci = 0; ci < nC; ci++) {
+              const r = rnd();
+              if (r < 0.08) continue;
+              const value = r < 0.16 ? 0 : Math.round(rnd() * 40 - 20);
+              rows.push({ category: `c${ci}`, value, series: `s${si}` });
+            }
+          for (const stackType of ["stacked", "expand"] as const)
+            for (const curve of ["linear", "monotone", "step"] as const) {
+              const scene = computeChartScene(
+                props({ chartType: "area", stackType, curve }),
+                rows,
+                SIZE,
+              );
+              // 곡선 (C) · 계단은 꺾은선 판정으로 잴 수 없다 — 부호가 바뀌는 monotone 은 꺾은선이다.
+              if (pathsOf(scene).some((m) => /[C]/.test(m.d))) continue;
+              if (curve === "step") continue;
+              const w = worstOverlap(scene);
+              if (w > 0.5)
+                found.push(`${trial} ${stackType} ${curve} ${w.toFixed(1)}`);
+            }
+        }
+        expect(found).toEqual([]);
+      });
+
+      // 두 시리즈가 같은 자리에서 0 을 지나면 (비례하는 값) 그 점의 합이 0 이다. 비율은 앞 · 뒤에서 일정하므로
+      //   (B = k·A → A 1/(1+k), B k/(1+k)) expand 의 띠 두께도 어디서나 일정해야 한다 — 그 점에서 0 으로 접히거나
+      //   (판독 2026-11-29: 108px), 각자 찾은 0 지점의 부동소수 어긋남으로 한 시리즈만 100 % 로 튀면 안 된다.
+      it.each([
+        ["linear", 1],
+        ["linear", 3],
+        ["linear", 11],
+        ["monotone", 1],
+        ["monotone", 3],
+        ["monotone", 11],
+        ["monotone", 7],
+      ] as const)(
+        "expand + %s — 비례하는 두 시리즈 (k = %s) 의 띠 두께가 0 을 지나는 자리에서도 일정하다",
+        (curve, k) => {
+          const base = [-17, 5, 12, -6, 13];
+          const scene = computeChartScene(
+            props({ chartType: "area", stackType: "expand", curve }),
+            rowsOf(
+              base,
+              base.map((v) => v * k),
+            ),
+            SIZE,
+          );
+          const areas = pathsOf(scene).filter((m) => m.fillGradient);
+          expect(areas).toHaveLength(2);
+          // 100 % 의 픽셀 — 양 · 음이 섞인 expand 축은 −100 ~ 100 이다.
+          const ticks = scene.axes.find((a) => a.axis === "y")!.ticks;
+          const span =
+            Number(ticks[ticks.length - 1].text) - Number(ticks[0].text);
+          const px100 = (100 * scene.plot.h) / span;
+          const want = [1 / (1 + k), k / (1 + k)].map((f) => f * px100);
+          areas.forEach((mark, si) => {
+            for (const run of runsOf(mark.d))
+              run.upper.forEach((u, i) =>
+                expect(
+                  Math.abs(u.y - run.lower[i].y),
+                  `s${si} x ${u.x}`,
+                ).toBeCloseTo(want[si], -0.5),
+              );
+          });
+        },
+      );
+
+      // 0 근처 잔여 보정은 그 시리즈 자신의 크기 기준이다 — 큰 시리즈와 같이 있어도 작은 시리즈의 실제 값을
+      //   지우지 않는다 (판독 2026-11-29: 구간 최대값 기준이라 B 5e-5 가 A 1000 옆에서 0 이 되어 띠가 사라졌다).
+      it("expand — 큰 시리즈가 0 을 지나는 자리에서 작은 시리즈가 100 % 다 (작은 값을 지우지 않는다)", () => {
+        const scene = computeChartScene(
+          props({ chartType: "area", stackType: "expand", curve: "linear" }),
+          rowsOf([1000, -1000, 1000], [5e-5, 5e-5, 5e-5]),
+          SIZE,
+        );
+        const ticks = scene.axes.find((a) => a.axis === "y")!.ticks;
+        const span =
+          Number(ticks[ticks.length - 1].text) - Number(ticks[0].text);
+        const px100 = (100 * scene.plot.h) / span;
+        const b = pathsOf(scene).filter((m) => m.fillGradient)[1];
+        // A 가 0 을 지나는 자리 (Mon · Tue 사이 가운데) 의 B 띠 두께 = 100 %.
+        const crossX = scene.plot.x + scene.plot.w / 4;
+        const thickness = runsOf(b.d)
+          .flatMap((run) =>
+            run.upper.map((u, i) => ({
+              x: u.x,
+              t: Math.abs(u.y - run.lower[i].y),
+            })),
+          )
+          .filter((p) => Math.abs(p.x - crossX) < 0.5)
+          .map((p) => p.t);
+        expect(thickness.length).toBeGreaterThan(0);
+        expect(Math.max(...thickness)).toBeCloseTo(px100, 0);
+      });
+
+      // 0 지점이 표본 자리 (곡선 구간의 1/16 칸) 에 부동소수만큼 붙으면 그 표본 자리를 0 지점으로 본다 — 따로 두면
+      //   폭 1e-13 의 구간이 생기고, 거기서 두 비례 시리즈의 값이 부동소수 잡음이라 한쪽이 0 % · 100 % 로 튄다.
+      it.each([7, 11])(
+        "expand monotone — 0 지점이 표본 자리에 붙어도 (k = %s) 띠 두께가 일정하다",
+        (k) => {
+          // Tue → Wed 구간이 거의 대칭이라 0 지점이 가운데 표본 자리 (t = 0.5) 에서 1e-13 쯤 떨어진다.
+          const base = [-10, -5, 5.000000000001, 10];
+          const scene = computeChartScene(
+            props({
+              chartType: "area",
+              stackType: "expand",
+              curve: "monotone",
+            }),
+            rowsOf(
+              base,
+              base.map((v) => v * k),
+            ),
+            SIZE,
+          );
+          const ticks = scene.axes.find((x) => x.axis === "y")!.ticks;
+          const span =
+            Number(ticks[ticks.length - 1].text) - Number(ticks[0].text);
+          const px100 = (100 * scene.plot.h) / span;
+          const want = [1 / (1 + k), k / (1 + k)].map((f) => f * px100);
+          pathsOf(scene)
+            .filter((m) => m.fillGradient)
+            .forEach((mark, si) => {
+              for (const run of runsOf(mark.d))
+                run.upper.forEach((u, i) =>
+                  expect(
+                    Math.abs(u.y - run.lower[i].y),
+                    `s${si} x ${u.x}`,
+                  ).toBeCloseTo(want[si], -0.5),
+                );
+            });
+        },
+      );
+
+      // 무작위 비례 시리즈 (B = k·A, 정수 · 소수, 값 0 인 범주 포함) × 세 크기 × linear · monotone — expand 띠 두께가
+      //   어디서나 일정하다. 0 지점이 표본 자리에 붙거나 (폭 0 구간), 두 0 지점이 부동소수만큼 어긋나거나, 값이 모두
+      //   0 인 범주에서 비율이 0 % · 100 % 로 튀면 안 된다 (판독 2026-11-29). 고정 seed.
+      it("무작위 비례 시리즈 2,000 묶음 — expand 띠 두께가 어디서나 일정하다", () => {
+        let seed = 101;
+        const rnd = () =>
+          (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+        const found: string[] = [];
+        for (let trial = 0; trial < 2000 && found.length < 4; trial++) {
+          const nC = 3 + Math.floor(rnd() * 6);
+          const decimals = rnd() < 0.5;
+          const base = Array.from({ length: nC }, () => {
+            const v = rnd() * 40 - 20;
+            return decimals ? Math.round(v * 100) / 100 : Math.round(v) || 3;
+          });
+          const k = rnd() < 0.5 ? 11 : 1 + Math.floor(rnd() * 15);
+          const rows: ChartRow[] = base.flatMap((v, ci) => [
+            { category: `c${ci}`, value: v, series: "A" },
+            { category: `c${ci}`, value: v * k, series: "B" },
+          ]);
+          for (const size of [
+            SIZE,
+            { width: 640, height: 360 },
+            { width: 1200, height: 600 },
+          ])
+            for (const curve of ["linear", "monotone"] as const) {
+              const scene = computeChartScene(
+                props({ chartType: "area", stackType: "expand", curve }),
+                rows,
+                size,
+              );
+              const areas = pathsOf(scene).filter((m) => m.fillGradient);
+              // 부호가 안 바뀌면 곡선 (C) — 그 경우는 이 판정 밖이다.
+              if (areas.some((m) => m.d.includes("C"))) continue;
+              const ticks = scene.axes.find((x) => x.axis === "y")!.ticks;
+              const span =
+                Number(ticks[ticks.length - 1].text) - Number(ticks[0].text);
+              const px100 = (100 * scene.plot.h) / span;
+              const want = [1 / (1 + k), k / (1 + k)].map((f) => f * px100);
+              areas.forEach((mark, si) => {
+                for (const run of runsOf(mark.d))
+                  run.upper.forEach((u, i) => {
+                    const t = Math.abs(u.y - run.lower[i].y);
+                    if (Math.abs(t - want[si]) > 1.5)
+                      found.push(
+                        `${trial} ${size.width} ${curve} k${k} s${si} x${u.x} ${t.toFixed(1)}≠${want[si].toFixed(1)} base ${base}`,
+                      );
+                  });
+              });
+            }
+        }
+        expect(found).toEqual([]);
+      });
+
+      // 축은 누적 면이 실제로 그리는 값 (0 지점 · 곡선 표본 · 합 0 인 점의 비율) 을 모두 담는다 — 범주 점 누적만으로
+      //   잡으면 면이 플롯 밖으로 나갔다 (판독 2026-11-29: 181px). 값 0 범주 · 결측이 많은 무작위 3,000 묶음, 고정 seed.
+      it("무작위 3,000 묶음 — 축 범위가 누적 면의 모든 점을 담는다 (stacked · expand × linear · monotone)", () => {
+        let seed = 5;
+        const rnd = () =>
+          (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+        const found: string[] = [];
+        for (let trial = 0; trial < 3000 && found.length < 4; trial++) {
+          const nS = 1 + Math.floor(rnd() * 3);
+          const nC = 3 + Math.floor(rnd() * 5);
+          const zero = new Set(
+            Array.from({ length: nC }, (_, ci) => ci).filter(() => rnd() < 0.3),
+          );
+          const rows: ChartRow[] = [];
+          for (let si = 0; si < nS; si++)
+            for (let ci = 0; ci < nC; ci++) {
+              if (rnd() < 0.08) continue;
+              rows.push({
+                category: `c${ci}`,
+                value: zero.has(ci) ? 0 : Math.round(rnd() * 40 - 20),
+                series: `s${si}`,
+              });
+            }
+          for (const stackType of ["stacked", "expand"] as const)
+            for (const curve of ["linear", "monotone"] as const) {
+              const p = props({ chartType: "area", stackType, curve });
+              const grid = buildSeriesGrid(rows, p, 8);
+              if (grid.series.length < 2) continue;
+              const [lo, hi] = chartValueTicks(p, grid, stackType).domain;
+              const ext = stackedAreaExtent(grid, stackType, curve);
+              if (ext.length && (ext[0] < lo - 1e-9 || ext[1] > hi + 1e-9))
+                found.push(
+                  `${trial} ${stackType} ${curve} [${ext}] ⊄ [${lo}, ${hi}]`,
+                );
+            }
+        }
+        expect(found).toEqual([]);
+      });
+
+      // 축에 넣는 값은 실제로 그리는 것만 — 부호가 안 바뀌는 monotone 누적 면은 촘촘한 표본을 그리지 않으므로 (곡선
+      //   그대로) 그 표본의 합 (100 을 넘을 수 있다) 이 `valueMax` 를 무효화하면 안 된다 (판독 2026-11-29: 축 120).
+      it("부호가 안 바뀌는 monotone 누적 면 — valueMax 100 이 그대로다", () => {
+        const a = [20, 20, 33, 51, 27];
+        const b = [18, 1, 24, 49, 51];
+        const scene = computeChartScene(
+          props({
+            chartType: "area",
+            stackType: "stacked",
+            curve: "monotone",
+            valueMax: 100,
+          }),
+          rowsOf(a, b),
+          SIZE,
+        );
+        const ticks = scene.axes.find((x) => x.axis === "y")!.ticks;
+        expect(Number(ticks[ticks.length - 1].text)).toBe(100);
+      });
+
+      // 부호가 바뀌는 monotone 누적 면 — 축은 그리는 표본만 잰다 (표본 수 = 범주 수로만, 그리기와 같다). 그린 값이
+      //   100 이하면 `valueMax: 100` 이 그대로다 (판독 2026-11-29: 좁은 폭에서 그리지 않는 표본이 축을 120 으로).
+      //   무작위 4,000 묶음 × 네 폭, 고정 seed.
+      it("부호가 바뀌는 monotone 누적 면 — 그린 값이 100 이하면 valueMax 100 이 그대로다", () => {
+        let seed = 13;
+        const rnd = () =>
+          (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+        const found: string[] = [];
+        for (let trial = 0; trial < 4000 && found.length < 3; trial++) {
+          const nC = 3 + Math.floor(rnd() * 5);
+          const a = Array.from({ length: nC }, () =>
+            Math.min(100, Math.round(rnd() * 140 - 40)),
+          );
+          const b = a.map((v) => {
+            const r = Math.round(rnd() * 140 - 40);
+            return Math.max(0, v) + Math.max(0, r) > 100
+              ? Math.min(r, 100 - Math.max(0, v))
+              : r;
+          });
+          const rows: ChartRow[] = a.flatMap((v, ci) => [
+            { category: `c${ci}`, value: v, series: "A" },
+            { category: `c${ci}`, value: b[ci], series: "B" },
+          ]);
+          for (const width of [160, 200, 320, 640]) {
+            const scene = computeChartScene(
+              props({
+                chartType: "area",
+                stackType: "stacked",
+                curve: "monotone",
+                valueMax: 100,
+              }),
+              rows,
+              { width, height: 240 },
+            );
+            const ticks = scene.axes.find((x) => x.axis === "y")!.ticks;
+            const lo = Number(ticks[0].text);
+            const hi = Number(ticks[ticks.length - 1].text);
+            if (hi === 100) continue;
+            const ys = pathsOf(scene)
+              .filter((m) => m.fillGradient)
+              .flatMap((m) =>
+                (m.d.match(/-?\d+(\.\d+)?/g) ?? [])
+                  .map(Number)
+                  .filter((_, i) => i % 2 === 1),
+              );
+            const drawnMax =
+              lo +
+              ((scene.plot.y + scene.plot.h - Math.min(...ys)) / scene.plot.h) *
+                (hi - lo);
+            if (drawnMax <= 100 + 1e-6)
+              found.push(
+                `w${width} hi ${hi} drawn ${drawnMax.toFixed(2)} A ${a} B ${b}`,
+              );
+          }
+        }
+        expect(found).toEqual([]);
+      });
+
+      // 시간 축 — 그리기와 축 범위가 같은 곡선을 쓴다. 화면 x 는 0.01px 로 반올림돼 (`positionBand`) 그 자리로
+      //   곡선을 구하면 epoch 로 구한 축 범위와 값이 갈렸다 (판독 2026-11-29: `valueMax: 100` 이 120 으로).
+      //   보간 자리는 두 쪽 모두 epoch (`stackedAreaDense`) — 그린 표본의 최대 · 최소 = 축 범위.
+      it("시간 축 monotone 누적 면 — 그린 표본의 범위 = 축 범위 (반올림한 화면 x 로 곡선을 구하지 않는다)", () => {
+        let seed = 21;
+        const rnd = () =>
+          (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+        const found: string[] = [];
+        for (let trial = 0; trial < 300 && found.length < 3; trial++) {
+          const nC = 3 + Math.floor(rnd() * 8);
+          let day = 0;
+          const days = Array.from(
+            { length: nC },
+            () => (day += 1 + Math.floor(rnd() * 5)),
+          );
+          const rows: ChartRow[] = days.flatMap((d) => {
+            const date = new Date(Date.UTC(2026, 0, d))
+              .toISOString()
+              .slice(0, 10);
+            return [
+              { date, value: Math.round(rnd() * 140 - 40), series: "A" },
+              { date, value: Math.round(rnd() * 140 - 40), series: "B" },
+            ];
+          });
+          const p = props({
+            chartType: "area",
+            dimension: "date",
+            metric: "value",
+            dimensionScale: "time",
+            stackType: "stacked",
+            curve: "monotone",
+          });
+          for (const width of [160, 333, 640]) {
+            const size = { width, height: 240 };
+            const dom = resolveChartData(
+              rows,
+              p,
+              CHART_DEFAULT_METRICS.seriesCount,
+              {
+                size,
+                metrics: CHART_DEFAULT_METRICS,
+                windowStart: 0,
+              },
+            );
+            const extent = stackedAreaExtent(dom.grid, "stacked", "monotone");
+            if (extent.length === 0) continue;
+            const runs = resolveAreaStack(
+              dom.grid,
+              "stacked",
+              "monotone",
+            )!.runs!;
+            const ends = runs
+              .flat(2)
+              .flatMap((n) => [n.range.from, n.range.to]);
+            const drawn = [Math.min(...ends), Math.max(...ends)];
+            if (
+              Math.abs(drawn[0] - extent[0]) > 1e-9 ||
+              Math.abs(drawn[1] - extent[1]) > 1e-9
+            )
+              found.push(
+                `w${width} drawn ${drawn} extent ${extent} days ${days}`,
+              );
+          }
+        }
+        expect(found).toEqual([]);
+      });
+
+      // 그리는 값으로 축을 넓힐 때 부동소수 (100.0000000001 %) 가 눈금을 한 칸 늘리면 안 된다 — expand 는 ±100 을
+      //   넘지 않는다 (판독 수리 중 live 2026-11-29: 축이 ±150 으로 넓어져 띠가 30 → 20 px).
+      it.each(["linear", "monotone"] as const)(
+        "expand + %s — 양 · 음이 섞인 비례 데이터의 축은 −100 ~ 100 이다",
+        (curve) => {
+          const base = [-3.58, -12.98, 11.92, -8.05, 0, 1.4, -1.22];
+          const scene = computeChartScene(
+            props({ chartType: "area", stackType: "expand", curve }),
+            rowsOf(
+              base,
+              base.map((v) => v * 11),
+            ),
+            SIZE,
+          );
+          const ticks = scene.axes.find((x) => x.axis === "y")!.ticks;
+          expect(Number(ticks[0].text)).toBe(-100);
+          expect(Number(ticks[ticks.length - 1].text)).toBe(100);
+        },
+      );
+
+      // 값이 모두 0 인 범주의 비율 (expand) = 이 구간의 이웃 범주 비율 — 곡선의 극한은 범주 비율과 무관한 값이
+      //   된다 (판독 2026-11-29: 비율이 틀림).
+      it.each(["linear", "monotone"] as const)(
+        "expand + %s — 값이 모두 0 인 범주는 왼쪽 · 오른쪽 이웃 범주의 비율이다",
+        (curve) => {
+          const rows: ChartRow[] = [
+            { category: "c0", value: 11, series: "s0" },
+            { category: "c1", value: 0, series: "s0" },
+            { category: "c2", value: 16, series: "s0" },
+            { category: "c0", value: -8, series: "s1" },
+            { category: "c1", value: 0, series: "s1" },
+            { category: "c2", value: -9, series: "s1" },
+            { category: "c0", value: -2, series: "s2" },
+            { category: "c1", value: 0, series: "s2" },
+          ];
+          const grid = buildSeriesGrid(
+            rows,
+            props({ chartType: "area", stackType: "expand", curve }),
+            8,
+          );
+          const runs = stackedAreaRuns(
+            grid,
+            "expand",
+            curve === "monotone"
+              ? { along: (ci) => ci, samples: () => 16 }
+              : undefined,
+          );
+          const at = (si: number, side: "left" | "right") => {
+            const nodes = runs[si].flat().filter((n) => n.categoryIndex === 1);
+            const n = side === "left" ? nodes[0] : nodes[nodes.length - 1];
+            return Math.round((n.range.to - n.range.from) * 10) / 10;
+          };
+          // 왼쪽 = c0 비율 (11 · −8 · −2 → 52.4 · 38.1 · 9.5 %), 오른쪽 = c2 비율 (16 · −9 → 64 · 36 %, s2 는 c2 없음).
+          expect([at(0, "left"), at(1, "left"), at(2, "left")]).toEqual([
+            52.4, 38.1, 9.5,
+          ]);
+          expect([at(0, "right"), at(1, "right")]).toEqual([64, 36]);
+        },
+      );
+
+      // 0 으로 보는 것은 그 자리를 0 지점으로 가진 시리즈뿐이다 — 크기 기준으로 「0 근처」 를 지우면 실제 값이
+      //   같은 두 시리즈 중 끝값이 큰 쪽만 지워진다 (판독 2026-11-29: 0 % · 100 %).
+      it("expand — C 가 0 을 지나는 자리에서 값이 같은 A · B 는 50 % 씩이다", () => {
+        // A 1000 → −1000 (그 자리 값 1e-4), B 1e-4 고정, C 가 그 자리 (t = 0.49999995) 에서 0 을 지난다.
+        const scene = computeChartScene(
+          props({ chartType: "area", stackType: "expand", curve: "linear" }),
+          [
+            { category: "Mon", value: 1000, series: "A" },
+            { category: "Tue", value: -1000, series: "A" },
+            { category: "Mon", value: 1e-4, series: "B" },
+            { category: "Tue", value: 1e-4, series: "B" },
+            { category: "Mon", value: 0.49999995, series: "C" },
+            { category: "Tue", value: -0.50000005, series: "C" },
+          ],
+          SIZE,
+        );
+        const crossX = scene.plot.x + scene.plot.w * 0.49999995;
+        const thicknessAt = (mark: Extract<Mark, { kind: "path" }>) =>
+          runsOf(mark.d)
+            .flatMap((run) =>
+              run.upper.map((u, i) => ({
+                x: u.x,
+                t: Math.abs(u.y - run.lower[i].y),
+              })),
+            )
+            .filter((p) => Math.abs(p.x - crossX) < 0.01)
+            .map((p) => p.t);
+        const [a, b] = pathsOf(scene).filter((m) => m.fillGradient);
+        const ta = thicknessAt(a);
+        const tb = thicknessAt(b);
+        expect(ta.length).toBeGreaterThan(0);
+        expect(tb.length).toBeGreaterThan(0);
+        // 창 안의 첫 점 = C 의 0 지점 (바로 뒤 1e-5 px 옆이 A 의 0 지점 — 거기서는 B 가 100 % 가 맞다).
+        //   C 의 0 지점에서 A · B 는 같은 값이라 50 % 씩.
+        expect(ta[0]).toBeCloseTo(tb[0], 0);
+        expect(ta[0]).toBeGreaterThan(1);
+      });
+
+      // 범주 점은 그 범주의 실제 부호로 쌓인다 — 0 지점이 범주에 아주 가까워도 (1e-9 안) 그 범주의 값을 지우지
+      //   않는다 (판독 2026-11-29: 마지막 범주의 50 % · 50 % 가 0 % · 100 %).
+      it("expand — 0 지점이 마지막 범주에 아주 가까워도 그 범주는 실제 비율이다", () => {
+        const scene = computeChartScene(
+          props({ chartType: "area", stackType: "expand", curve: "linear" }),
+          [
+            { category: "Mon", value: 1, series: "A" },
+            { category: "Tue", value: -1e-10, series: "A" },
+            { category: "Mon", value: 1, series: "B" },
+            { category: "Tue", value: 1e-10, series: "B" },
+          ],
+          SIZE,
+        );
+        const ticks = scene.axes.find((a) => a.axis === "y")!.ticks;
+        const span =
+          Number(ticks[ticks.length - 1].text) - Number(ticks[0].text);
+        const px100 = (100 * scene.plot.h) / span;
+        const endX = scene.plot.x + scene.plot.w;
+        // 마지막 범주 (Tue) — A −50 %, B +50 % (두 띠 모두 50 % 두께).
+        for (const mark of pathsOf(scene).filter((m) => m.fillGradient)) {
+          const at = runsOf(mark.d)
+            .flatMap((run) =>
+              run.upper.map((u, i) => ({
+                x: u.x,
+                t: Math.abs(u.y - run.lower[i].y),
+              })),
+            )
+            .filter((p) => Math.abs(p.x - endX) < 0.01);
+          expect(at.length).toBeGreaterThan(0);
+          expect(at[at.length - 1].t).toBeCloseTo(px100 / 2, 0);
+        }
+      });
+
+      // 값 0 인 범주는 이웃 부호로 쌓인다 — 점 · 값 글자도 그 자리 (면 위) 에 놓인다.
+      it("값 0 인 범주의 점 · 값 글자는 면 위에 있다 (0 선이 아니다)", () => {
+        const scene = computeChartScene(
+          props({
+            chartType: "area",
+            stackType: "stacked",
+            curve: "linear",
+            showDots: true,
+            showValueLabels: true,
+          }),
+          // A −6 · −6 · −6, B −4 · 0 · −4 — B 의 0 은 음수 더미 (A 아래, −6) 에 쌓인다.
+          rowsOf([-6, -6, -6], [-4, 0, -4]),
+          SIZE,
+        );
+        const ticks = scene.axes.find((a) => a.axis === "y")!.ticks;
+        const lo = Number(ticks[0].text);
+        const hi = Number(ticks[ticks.length - 1].text);
+        const yOf = (v: number) =>
+          scene.plot.y + scene.plot.h - ((v - lo) / (hi - lo)) * scene.plot.h;
+        const b = pathsOf(scene).filter((m) => m.fillGradient)[1];
+        const tue = scene.plot.x + scene.plot.w / 2;
+        // B 의 Tue 점 (두께 0) 은 −6 자리.
+        const dots = pathsOf(scene).filter(
+          (m) => m.d.includes(" A ") && m.fillSeries === 1,
+        );
+        expect(dots).toHaveLength(1);
+        const centers = [...dots[0].d.matchAll(/M ([\d.]+) ([\d.]+)/g)].map(
+          (m) => ({ x: Number(m[1]) + 3.2, y: Number(m[2]) }),
+        );
+        const tueDot = centers.find((c) => Math.abs(c.x - tue) < 1)!;
+        expect(tueDot.y).toBeCloseTo(yOf(-6), 0);
+        expect(b.strokeD).toContain(` ${Math.round(yOf(-6) * 100) / 100}`);
+        const label = scene.marks.find(
+          (m): m is Extract<Mark, { kind: "text" }> =>
+            m.kind === "text" && m.text === "0",
+        );
+        expect(label?.y).toBeCloseTo(yOf(-6) - 6, 0);
+      });
+
+      it("끼운 점은 값 글자 · 점이 되지 않는다 (범주 수만큼)", () => {
+        const scene = computeChartScene(
+          props({
+            chartType: "area",
+            stackType: "stacked",
+            showValueLabels: true,
+            showDots: true,
+          }),
+          rowsOf([10, 10, 10], [5, -5, 5]),
+          SIZE,
+        );
+        const labels = scene.marks.filter(
+          (m): m is Extract<Mark, { kind: "text" }> => m.kind === "text",
+        );
+        expect(labels).toHaveLength(6);
+      });
+
+      it("부호가 안 바뀌는 누적 면은 그대로다 (끼운 점 없음)", () => {
+        const scene = computeChartScene(
+          props({ chartType: "area", stackType: "stacked", curve: "linear" }),
+          ROWS,
+          SIZE,
+        );
+        for (const mark of pathsOf(scene).filter((m) => m.fillGradient))
+          expect(runsOf(mark.d)[0].upper).toHaveLength(3);
+      });
+    });
+
+    it("누적 면은 띠마다 아래 끝이 옅다 (띠의 아래 경계는 다른 시리즈라 바닥선이 없다)", () => {
+      const scene = computeChartScene(
+        props({ chartType: "area", stackType: "stacked" }),
+        ROWS,
+        SIZE,
+      );
+      for (const mark of pathsOf(scene))
+        expect(mark.fillGradient!.stops).toEqual([
+          { offset: 0, opacity: 0.3 },
+          { offset: 0.8, opacity: 1 },
+        ]);
+    });
+  });
 
   it("line 의 runtime 모델도 누적 없이 같은 눈금을 낸다 (DOM 이 읽는 값)", () => {
     const model = (type: ChartProps["stackType"]) =>

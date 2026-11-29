@@ -407,8 +407,10 @@ export interface ComponentRuleChart {
   axis: string;
   /** grid line 색 */
   grid: string;
-  /** line/area 선 두께 (px) */
+  /** 기본 선 두께 (px) — 다각형 · family 선, 점 반지름이 여기서 파생 */
   strokeWidth?: number;
+  /** 선 · 면 차트의 시리즈 선 두께 (px — 면은 위 경계선만) */
+  lineWidth?: number;
   /**
    * 기하 metric 한 벌 (ADR-306 — 공개 size 축 삭제) — **TokenRef 가 아니라 해소된 px**.
    *

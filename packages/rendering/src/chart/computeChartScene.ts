@@ -51,7 +51,13 @@ import { buildPieMarks } from "./marks/pie";
 import { buildRadarMarks } from "./marks/radar";
 import { buildRadialMarks } from "./marks/radial";
 import type { RadialRing } from "./marks/radial";
-import { approxTextWidth, bandScale, linearScale, r2 } from "./scales";
+import {
+  approxTextWidth,
+  bandScale,
+  edgeBand,
+  linearScale,
+  r2,
+} from "./scales";
 import { seriesLabel } from "./series";
 import type { SeriesGrid } from "./series";
 import { positionBand, timeScaleFor } from "./timeAxis";
@@ -73,6 +79,7 @@ import type {
   ChartPaintRole,
   ChartScene,
   ChartSize,
+  ChartType,
   Mark,
   Rect,
 } from "./types";
@@ -87,6 +94,7 @@ export const CHART_DEFAULT_METRICS: ChartMetrics = {
   padding: 12,
   fontSize: 11,
   strokeWidth: 2,
+  lineWidth: 3,
   seriesCount: CHART_DEFAULT_SERIES_COUNT,
   ...CHART_BUDGET_DEFAULTS,
 };
@@ -506,6 +514,7 @@ export function computeChartScene(
     grid,
     horizontal ? [plot.y, r2(plot.y + plot.h)] : [plot.x, r2(plot.x + plot.w)],
     model.linear,
+    chartEdgeToEdge(props.chartType),
   );
   const value = linearScale(
     ticks.domain,
@@ -583,7 +592,7 @@ export function computeChartScene(
       value,
       plot,
       orientation: props.orientation,
-      strokeWidth: metrics.strokeWidth,
+      strokeWidth: metrics.lineWidth,
       stackMode,
       curve: props.curve,
       showValueLabels: props.showValueLabels,
@@ -602,7 +611,7 @@ export function computeChartScene(
       value,
       plot,
       orientation: props.orientation,
-      strokeWidth: metrics.strokeWidth,
+      strokeWidth: metrics.lineWidth,
       curve: props.curve,
       showValueLabels: props.showValueLabels,
       labelText,
@@ -637,7 +646,7 @@ export function computeChartScene(
     stackMode,
     timeScale: timeAxis?.scale ?? null,
     fontSize,
-    strokeWidth: metrics.strokeWidth,
+    strokeWidth: metrics.lineWidth,
     paths: seriesPaths,
   });
   if (decor.series)
@@ -735,10 +744,15 @@ export function computeChartScene(
   };
 }
 
+/** 선 · 면은 범주 축 끝에서 끝까지 그린다 (`edgeBand`) — 막대 · 산점도는 칸 가운데 그대로. */
+export function chartEdgeToEdge(chartType: ChartType): boolean {
+  return chartType === "line" || chartType === "area";
+}
+
 /**
  * ADR-216 — 범주 축 band. **두 leg 가 같이 부른다** (scene · `RechartsChart`): 시간 모델이 있으면
- * epoch 위치 band (`positionBand`) + 축 입력 (`buildAxes.time`), 없으면 현행 등간격 `bandScale`.
- * 각자 고르면 한쪽만 시간 간격이 된다.
+ * epoch 위치 band (`positionBand`) + 축 입력 (`buildAxes.time`), 없으면 등간격 — 선 · 면 (`edge`) 은
+ * 끝에서 끝까지 (`edgeBand`), 그 밖은 칸 가운데 (`bandScale`). 각자 고르면 한쪽만 달라진다.
  */
 export function resolveCategoryBand(
   time: ChartTimeAxisModel | undefined,
@@ -746,6 +760,8 @@ export function resolveCategoryBand(
   range: readonly [number, number],
   /** ADR-217 — 산점도 linear x 축 (`model.linear`). time 이 없을 때만 읽는다. */
   linear?: TickResult,
+  /** 선 · 면 (`chartEdgeToEdge`) — 시간 · linear 축이 아닐 때만 읽는다. */
+  edge = false,
 ): {
   band: ReturnType<typeof bandScale>;
   timeAxis: {
@@ -774,7 +790,9 @@ export function resolveCategoryBand(
     };
   }
   return {
-    band: bandScale(grid.categories.length, range),
+    band: edge
+      ? edgeBand(grid.categories.length, range)
+      : bandScale(grid.categories.length, range),
     timeAxis: null,
     linearAxis: null,
   };
@@ -788,6 +806,8 @@ export interface ChartRuleChannel {
   axis: string;
   grid: string;
   strokeWidth?: number;
+  /** 선 · 면 차트의 시리즈 선 두께 (`ChartMetrics.lineWidth`). */
+  lineWidth?: number;
   /** ADR-306 — 기하 px 한 벌 (공개 size 축 삭제 — S/M/L 별 값 없음). */
   metrics?: Readonly<{ padding: number; fontSize: number | string }>;
   tooltipBackground?: string;
@@ -844,6 +864,7 @@ export function resolveChartMetrics(
       : padding,
     fontSize: chartMetricFontSize(entry?.fontSize),
     strokeWidth: channel?.strokeWidth ?? CHART_DEFAULT_METRICS.strokeWidth,
+    lineWidth: channel?.lineWidth ?? CHART_DEFAULT_METRICS.lineWidth,
     seriesCount: channel?.series.length ?? CHART_DEFAULT_METRICS.seriesCount,
     ...mergeBudgetMetrics(channel?.budget),
   };

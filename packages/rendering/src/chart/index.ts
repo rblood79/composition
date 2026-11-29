@@ -46,6 +46,7 @@ export * from "./runtimeData";
 export {
   approxTextWidth,
   bandScale,
+  edgeBand,
   formatTick,
   linearScale,
   niceTicks,
@@ -57,6 +58,10 @@ export {
   buildSeriesGrid,
   seriesLabel,
   stackBands,
+  stackRangeEdges,
+  stackedAreaCategoryRanges,
+  stackedAreaRuns,
+  stackedRunsDiffer,
   stackRangesBySeries,
   valueExtent,
 } from "./series";
@@ -105,7 +110,8 @@ export {
   splitRuns,
 } from "./marks/line";
 export type { AxialSeriesPoint, LineMarks, SeriesPoint } from "./marks/line";
-export { buildAreaMarks } from "./marks/area";
+export { buildAreaMarks, resolveAreaStack } from "./marks/area";
+export type { AreaOutline } from "./marks/area";
 export type { AreaMarks } from "./marks/area";
 export { buildDotMarks, circlePath, dotRadius } from "./marks/dots";
 export {
@@ -178,6 +184,7 @@ export {
   CHART_INVALID_SETTINGS_TEXT,
   CHART_TICK_COUNT,
   computeChartScene,
+  chartEdgeToEdge,
   resolveCategoryBand,
   resolveChartLayout,
   chartMetricFontSize,

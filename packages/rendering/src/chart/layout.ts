@@ -13,7 +13,7 @@ import { approxTextWidth, formatTick, niceTicks, r2 } from "./scales";
 import { formatChartNumber } from "./presentation";
 import type { ResolvedChartPresentation } from "./presentation";
 import { timeAxisTwoTier } from "./timeAxis";
-import { seriesLabel, valueExtent } from "./series";
+import { seriesLabel, stackedAreaExtent, valueExtent } from "./series";
 import { fittedSizeRange } from "./marks/sizeRange";
 import type { SeriesGrid, StackMode } from "./series";
 import type {
@@ -330,12 +330,19 @@ export function chartValueTicks(
   props: Pick<
     ChartProps,
     "chartType" | "includeZero" | "valueMin" | "valueMax"
-  >,
+  > &
+    Partial<Pick<ChartProps, "curve">>,
   grid: SeriesGrid,
   stackMode: StackMode,
-  include: readonly number[] = [],
+  includeIn: readonly number[] = [],
   count = CHART_TICK_COUNT,
 ): ReturnType<typeof niceTicks> {
+  // 누적 면은 범주 점 사이에도 쌓은 값을 그린다 (0 지점 · 곡선 표본) — 그 범위도 축에 넣는다.
+  const area =
+    props.chartType === "area"
+      ? stackedAreaExtent(grid, stackMode, props.curve ?? "linear")
+      : [];
+  const include = area.length > 0 ? [...includeIn, ...area] : includeIn;
   const extent = valueExtent(
     grid,
     stackMode,

@@ -90,6 +90,31 @@ export function bandScale(
   };
 }
 
+/**
+ * 선 · 면의 범주 축 — 첫 점이 축 시작, 마지막 점이 축 끝에 놓인다 (막대처럼 칸 가운데가 아니다:
+ * 칸 가운데에 두면 선 · 면 양옆에 반 칸씩 빈 띠가 남는다 — 사용자 결정 2026-11-29). `at(i)` 가 점의
+ * 좌표다 (bandwidth 0 — 시간축 `positionBand` 와 같은 모양이라 마크 코드는 그대로), `step` 은 점 사이
+ * 간격. 점이 하나면 축 가운데.
+ */
+export function edgeBand(
+  count: number,
+  range: readonly [number, number],
+): BandScale {
+  const [r0, r1] = range;
+  const width = r1 - r0;
+  const n = Math.max(0, Math.floor(count));
+  if (n === 0) return { at: () => r0, bandwidth: 0, step: 0, count: 0 };
+  if (n === 1)
+    return { at: () => r0 + width / 2, bandwidth: 0, step: width, count: 1 };
+  const step = width / (n - 1);
+  return {
+    at: (index: number) => r0 + step * index,
+    bandwidth: 0,
+    step,
+    count: n,
+  };
+}
+
 const E10 = Math.sqrt(50);
 const E5 = Math.sqrt(10);
 const E2 = Math.sqrt(2);

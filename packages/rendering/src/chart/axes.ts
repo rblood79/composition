@@ -42,6 +42,23 @@ export interface AxesInput {
 }
 
 /**
+ * 가운데 정렬 라벨의 중심을 [lo, hi] 안으로 민다 (라벨이 범위보다 넓으면 그대로). 선 · 면은 첫 ·
+ * 마지막 점이 축 끝에 놓여 (`edgeBand`) 끝 라벨이 축 밖으로 반쯤 나간다 — 축 안쪽으로 붙여 옆 범례 ·
+ * 차트 상자와 부딪히지 않게 한다.
+ */
+function clampLabelCenter(
+  center: number,
+  text: string,
+  fontSize: number,
+  lo: number,
+  hi: number,
+): number {
+  const half = approxTextWidth(text, fontSize) / 2;
+  if (hi - lo <= half * 2) return center;
+  return Math.min(Math.max(center, lo + half), hi - half);
+}
+
+/**
  * 레이블을 몇 개 걸러 그릴지. 밴드 step 에 레이블 폭 + 최소 간격이 안 들어가면
  * 2개, 3개… 로 늘린다.
  */
@@ -90,7 +107,19 @@ function categoryAxis(input: AxesInput): AxisScene {
             }
           : {
               kind: "text",
-              x: r2(center),
+              // 점이 축 끝에 놓이는 band (bandwidth 0 — `edgeBand`) 만 축 안으로 민다. 막대는 칸 가운데라
+              //   넘지 않고, 밀면 막대와 어긋난다.
+              x: r2(
+                band.bandwidth === 0
+                  ? clampLabelCenter(
+                      center,
+                      categories[ci],
+                      fontSize,
+                      plot.x,
+                      plot.x + plot.w,
+                    )
+                  : center,
+              ),
               y: r2(plot.y + plot.h + fontSize * 0.4),
               text: categories[ci],
               anchor: "middle",

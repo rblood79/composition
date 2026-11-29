@@ -117,7 +117,10 @@ export function styleSeriesMarks(
             ? {
                 fillSeries: undefined,
                 fillPaint: "neutral" as const,
-                fillOpacity: mark.fillOpacity ?? 0.85,
+                // gradient 를 실은 면은 stop 이 불투명도를 준다 (`fillOpacity` 는 읽히지 않는다).
+                ...(mark.fillGradient
+                  ? {}
+                  : { fillOpacity: mark.fillOpacity ?? 0.85 }),
               }
             : {}),
           ...(tone.clip ? { clip: tone.clip } : {}),
@@ -174,14 +177,32 @@ export function plotLine(
       };
 }
 
+/** 채우기만 남긴다 — 선 색 · 두께와 따로 긋는 선 path (`strokeD` — 면의 위 경계선) 를 뺀다. */
 function withoutStroke(mark: PathMark): PathMark {
-  const { strokeSeries: _s, strokeWidth: _w, strokePaint: _p, ...rest } = mark;
+  const {
+    strokeSeries: _s,
+    strokeWidth: _w,
+    strokePaint: _p,
+    strokeD: _d,
+    ...rest
+  } = mark;
   return rest;
 }
 
+/**
+ * 선만 남긴다 — 채우기 색 · 불투명도 · gradient 를 뺀다 (gradient 가 남으면 DOM 이 색 없는 gradient 로
+ * 채운다). 면은 선을 위 경계에만 긋으므로 (`strokeD`) 그 path 가 이 mark 의 `d` 가 된다.
+ */
 function withoutFill(mark: PathMark): PathMark {
-  const { fillSeries: _f, fillOpacity: _o, fillPaint: _p, ...rest } = mark;
-  return rest;
+  const {
+    fillSeries: _f,
+    fillOpacity: _o,
+    fillPaint: _p,
+    fillGradient: _g,
+    strokeD,
+    ...rest
+  } = mark;
+  return strokeD === undefined ? rest : { ...rest, d: strokeD };
 }
 
 /** `undefined` 값 키를 지운다 (scene JSON 이 키 유무로 비교된다). */

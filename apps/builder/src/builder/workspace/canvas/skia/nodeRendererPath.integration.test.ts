@@ -101,6 +101,64 @@ describe("renderPath 실제 CanvasKit 렌더 (ADR-194 G1)", () => {
     surface.delete();
   });
 
+  // Chart 면 (2026-11-29) — 같은 색에 stop 마다 다른 alpha: 바닥 0.3 → 80 % 지점 1, 그 위는 1.
+  it("fillGradient — 바닥은 옅고 위는 불투명하다 (stop alpha 보간 · 마지막 stop 뒤는 그 값)", () => {
+    draw(
+      pathNode({
+        d: "M 8 8 L 56 8 L 56 58 L 8 58 Z",
+        offsetX: 0,
+        offsetY: 0,
+        fillGradient: {
+          start: [8, 58],
+          end: [8, 8],
+          colors: Float32Array.of(1, 0, 0, 0.3, 1, 0, 0, 1),
+          positions: [0, 0.8],
+        },
+        strokeWidth: 0,
+      }),
+    );
+    const alphaAt = (y: number) => readPixel(ck, surface, 32, y)[3];
+    // 바닥 (offset 0) ≈ 0.3 × 255 = 77, 가운데 (offset 0.5) ≈ 0.3 + 0.7 × 0.5/0.8 = 0.7375 → 188
+    expect(Math.abs(alphaAt(57) - 77)).toBeLessThanOrEqual(6);
+    expect(Math.abs(alphaAt(33) - 188)).toBeLessThanOrEqual(6);
+    // offset 0.8 (y = 18) 위는 전부 불투명
+    expect(alphaAt(16)).toBe(255);
+    expect(alphaAt(9)).toBe(255);
+    expect(readPixel(ck, surface, 32, 33).slice(0, 3)).toEqual([255, 0, 0]);
+    // 상자 밖은 비어 있다
+    expect(readPixel(ck, surface, 2, 33)[3]).toBe(0);
+    surface.delete();
+  });
+
+  it("fillGradient 는 다음 그리기에 남지 않는다 (pooled paint 의 shader 를 지운다)", () => {
+    draw(
+      pathNode({
+        d: "M 8 8 L 56 8 L 56 58 L 8 58 Z",
+        offsetX: 0,
+        offsetY: 0,
+        fillGradient: {
+          start: [8, 58],
+          end: [8, 8],
+          colors: Float32Array.of(1, 0, 0, 0.3, 1, 0, 0, 1),
+          positions: [0, 0.8],
+        },
+        strokeWidth: 0,
+      }),
+    );
+    surface.delete();
+    draw(
+      pathNode({
+        d: "M 8 8 L 56 8 L 56 58 L 8 58 Z",
+        offsetX: 0,
+        offsetY: 0,
+        fillColor: Float32Array.of(0, 0, 1, 1),
+        strokeWidth: 0,
+      }),
+    );
+    expect(readPixel(ck, surface, 32, 57)).toEqual([0, 0, 255, 255]);
+    surface.delete();
+  });
+
   it("arc 명령 `A` 를 파싱해 stroke 한다 (파이 마크 전제)", () => {
     // (32,32) 중심 반지름 20 의 위쪽 반원 호 — 좌(12,32) → 우(52,32)
     draw(
@@ -243,7 +301,14 @@ describe("renderPath 실제 CanvasKit 렌더 (ADR-194 G1)", () => {
   });
 
   it("fill·stroke 둘 다 없으면 아무것도 그리지 않는다 (조기 반환)", () => {
-    draw(pathNode({ d: "M 8 8 H 56 V 56 H 8 Z", offsetX: 0, offsetY: 0, strokeWidth: 0 }));
+    draw(
+      pathNode({
+        d: "M 8 8 H 56 V 56 H 8 Z",
+        offsetX: 0,
+        offsetY: 0,
+        strokeWidth: 0,
+      }),
+    );
     expect(readPixel(ck, surface, 32, 32)[3]).toBe(0);
     surface.delete();
   });

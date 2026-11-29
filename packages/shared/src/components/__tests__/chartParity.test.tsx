@@ -325,9 +325,12 @@ describe("ADR-194 G3 — DOM SVG ↔ Skia Shape 좌표 대칭", () => {
         const domPaths = [...markup.matchAll(/<path\b[^>]*>/g)].map(
           (m) => m[0],
         );
-        const domSeriesFilled = domPaths.filter((p) =>
-          /fill="var\(--chart-series-/.test(p),
-        ).length;
+        // 면 (gradient 채우기 — 2026-11-29) 은 `fill="url(#…)"` 이고 색은 gradient stop 에 있다.
+        const domSeriesFilled =
+          domPaths.filter((p) => /fill="var\(--chart-series-/.test(p)).length +
+          [...markup.matchAll(/<linearGradient\b[^>]*>.*?<\/linearGradient>/g)]
+            .map((m) => m[0])
+            .filter((g) => /stop-color:var\(--chart-series-/.test(g)).length;
         const seriesTokens = new Set(CHART_RULE.chart?.series ?? []);
         const skiaSeriesFilled = skiaShapes(chartProps)
           .filter(
@@ -337,6 +340,73 @@ describe("ADR-194 G3 — DOM SVG ↔ Skia Shape 좌표 대칭", () => {
             (s) => s.fill !== undefined && seriesTokens.has(s.fill as string),
           ).length;
         expect(skiaSeriesFilled).toBe(domSeriesFilled);
+      });
+
+      it("면의 gradient · 위 경계선이 두 leg 에서 같다 (두 점 · stop · 선 path)", () => {
+        const markup = domMarkup(chartProps);
+        const gradients = [
+          ...markup.matchAll(
+            /<linearGradient\b([^>]*)>(.*?)<\/linearGradient>/g,
+          ),
+        ].map((m) => ({
+          points: ["x1", "y1", "x2", "y2"].map((name) =>
+            Number(new RegExp(`\\b${name}="([^"]*)"`).exec(m[1])?.[1]),
+          ),
+          stops: [...m[2].matchAll(/<stop\b[^>]*>/g)].map((stop) => ({
+            offset: Number(/offset="([^"]*)"/.exec(stop[0])?.[1]),
+            alpha: Number(/stop-opacity:([0-9.]+)/.exec(stop[0])?.[1]),
+          })),
+        }));
+        const skiaPaths = skiaShapes(chartProps).filter(
+          (s): s is Extract<Shape, { type: "path" }> => s.type === "path",
+        );
+        const skiaGradients = skiaPaths
+          .filter((s) => s.fillGradient)
+          .map((s) => ({
+            points: [
+              s.fillGradient!.x1,
+              s.fillGradient!.y1,
+              s.fillGradient!.x2,
+              s.fillGradient!.y2,
+            ],
+            stops: s.fillGradient!.stops,
+          }));
+        expect(skiaGradients).toEqual(gradients);
+        if (chartProps.chartType !== "area") {
+          expect(gradients).toHaveLength(0);
+          return;
+        }
+        expect(gradients.length).toBeGreaterThan(0);
+        // gradient 를 실은 shape 는 채우기만 (불투명도는 stop 이 준다), 선은 닫히지 않은 path 로 따로.
+        for (const shape of skiaPaths.filter((s) => s.fillGradient)) {
+          expect(shape.stroke).toBeUndefined();
+          expect(shape.fillAlpha).toBe(1);
+        }
+        const seriesTokens = new Set(CHART_RULE.chart?.series ?? []);
+        const skiaLines = skiaPaths
+          .filter(
+            (s) =>
+              s.stroke !== undefined &&
+              seriesTokens.has(s.stroke as string) &&
+              s.fill === undefined,
+          )
+          .map((s) => ({ d: s.d, width: s.strokeWidth }));
+        const domLines = [...markup.matchAll(/<path\b[^>]*>/g)]
+          .map((m) => m[0])
+          .filter(
+            (p) =>
+              /fill="none"/.test(p) && /stroke="var\(--chart-series-/.test(p),
+          )
+          .map((p) => ({
+            d: /\bd="([^"]*)"/.exec(p)?.[1],
+            width: Number(/stroke-width="([^"]*)"/.exec(p)?.[1]),
+          }));
+        expect(skiaLines).toEqual(domLines);
+        expect(skiaLines.length).toBe(gradients.length);
+        for (const line of skiaLines) {
+          expect(line.d).not.toContain("Z");
+          expect(line.width).toBe(CHART_RULE.chart?.lineWidth);
+        }
       });
 
       it("마크 개수가 0 이 아니다 (빈 비교로 통과하는 것 차단)", () => {
@@ -414,6 +484,42 @@ describe("ADR-194 G3 — DOM SVG ↔ Skia Shape 좌표 대칭", () => {
     //   (`var(--chart-series-N)` 그대로). wrapper 속성은 chartPalette.browser.test 가 본다.
     expect(domMarkup(mono)).toBe(domMarkup(props()));
   });
+});
+
+describe("면을 나눠 칠할 때 (손익 색 · 예측) 두 leg 의 gradient", () => {
+  it.each([
+    ["signColors", { signColors: true, baseline: 15 }],
+    ["forecast", { annotations: [{ type: "forecast" as const, x: "Wed" }] }],
+  ])(
+    "area + %s — gradient 는 채우기 mark 에만, 색 없는 gradient 는 없다",
+    (_n, patch) => {
+      const chartProps = props({ chartType: "area", ...patch });
+      const markup = domMarkup(chartProps);
+      const gradients = [
+        ...markup.matchAll(/<linearGradient\b[^>]*>.*?<\/linearGradient>/g),
+      ].map((m) => m[0]);
+      // 색 없는 stop 은 검정으로 칠해진다 (선만 남긴 mark 에 gradient 가 따라간 경우).
+      for (const gradient of gradients)
+        expect(gradient).not.toMatch(/stop-color:none/);
+      const skiaPaths = skiaShapes(chartProps).filter(
+        (s): s is Extract<Shape, { type: "path" }> => s.type === "path",
+      );
+      const skiaGradients = skiaPaths.filter((s) => s.fillGradient);
+      expect(gradients.length).toBeGreaterThan(0);
+      expect(skiaGradients.length).toBe(gradients.length);
+      // gradient 를 실은 shape 는 색이 있고 불투명도는 stop 이 준다 (두 leg 모두 `fillOpacity` 를 읽지 않는다).
+      for (const shape of skiaGradients) {
+        expect(shape.fill).toBeDefined();
+        expect(shape.fillAlpha).toBe(1);
+        expect(shape.stroke).toBeUndefined();
+      }
+      // DOM 의 채워진 path 수 = gradient 수 (gradient 없는 선 path 는 fill none).
+      const domFilled = [...markup.matchAll(/<path\b[^>]*>/g)]
+        .map((m) => m[0])
+        .filter((path) => /fill="url\(#/.test(path));
+      expect(domFilled.length).toBe(gradients.length);
+    },
+  );
 });
 
 describe("ADR-216 — 시간 스케일 두 leg (Skia allowlist · 2단 라벨 · 시간 간격)", () => {
