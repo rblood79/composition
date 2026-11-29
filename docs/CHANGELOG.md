@@ -13,6 +13,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > - [CHANGELOG-2026-H1-archived.md](./CHANGELOG-2026-H1-archived.md) — 2026-02-22 ~ 06-30 (209 엔트리)
 > - [CHANGELOG-2025-archived.md](./CHANGELOG-2025-archived.md) — 2025 + 2026-02-15 이전 in-progress mixed 분량 (2026-05-15 아카이빙)
 
+## [ADR-323 후속 — 일정 컴포넌트 코드 정리 · Gantt 바인딩 라벨] - 2026-11-29
+
+### Fixed
+
+- Gantt (시간축 열이 있는 Table) 의 데이터 연결 패널에서 진행률 · 선행 작업 칸의 이름이 `propertiesPanel.undefined` 로 보이던 것을 고쳤다 — 「진행률」 · 「선행 작업」, 비워 두면 「없음」.
+- 같은 필드를 시작과 끝에 연결한 Event Calendar 가 저장되지 않는 끌기 · 만들기를 허용하던 것을 고쳤다 — Gantt 와 같은 쓰기 판정을 쓴다.
+
+### Changed
+
+- 일정 컴포넌트의 중복 코드를 합쳤다 (쓰기 판정 · 겹침 판정 · 날짜별 일정 묶기 · 편집 Dialog 의 날짜 칸 · Gantt 확대 단계). 보이는 동작은 그대로다.
+
 ## [ADR-323 Implemented — Timeline · Event Calendar · Gantt] - 2026-11-29
 
 ### Added

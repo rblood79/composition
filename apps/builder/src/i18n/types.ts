@@ -914,6 +914,8 @@ export interface TranslationKeys {
     fieldMapStart: string;
     fieldMapTitle: string;
     fieldMapStatus: string;
+    fieldMapProgress: string;
+    fieldMapPredecessors: string;
     fieldMapNone: string;
     rowTemplateItems: string;
     rowTemplateFirst: string;

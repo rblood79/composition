@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useScheduleDrag } from "./scheduleDrag";
+import { SCHEDULE_DAY_MS } from "../../collections/scheduleSpan";
 import {
   ScheduleEventButton,
   ScheduleEmptySlots,
@@ -38,7 +39,7 @@ function columnSlots(
   grid: CalendarTimeGrid,
   prev: readonly ColumnSlots[],
 ): ColumnSlots[] {
-  const week = 7 * 86_400_000;
+  const week = 7 * SCHEDULE_DAY_MS;
   const firstDay = grid.columns[0]?.wall ?? 0;
   const old = new Map(prev.map((column) => [column.id, column]));
   return grid.columns.map((column) => {

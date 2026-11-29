@@ -1,5 +1,4 @@
-import { today } from "@internationalized/date";
-import { resolveScheduleTimeZone } from "../../collections/scheduleTimeZone";
+import { scheduleToday } from "../../collections/scheduleTimeZone";
 import { eventCalendarSelectedView } from "./eventCalendarSource";
 import type { CatalogCellWrite } from "./tableCellSelection";
 import {
@@ -1794,9 +1793,7 @@ export class CatalogPreviewInteractions implements CatalogDomRuntime {
       const owner = this.options.root()?.domInputs.get(id);
       next = {
         ...next,
-        referenceDate: today(
-          resolveScheduleTimeZone(owner?.props.timeZone),
-        ).toString(),
+        referenceDate: scheduleToday(owner?.props.timeZone),
       };
     }
     const patch = "value" in next ? this.committedValue(id, next) : next;

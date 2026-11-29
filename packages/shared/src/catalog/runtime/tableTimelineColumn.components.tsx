@@ -25,7 +25,7 @@ import {
   ganttWords,
 } from "./tableTimelineControls.components";
 import { useCatalogLocalized } from "./localizedStrings";
-import type { TableTimelineState } from "./tableState";
+import { tableTimelineZoomStep, type TableTimelineState } from "./tableState";
 import type { CatalogCompositionRoot } from "./compositionRoot";
 import { useCatalogDomInput } from "./domBinding.runtime";
 import { tableTimelineScene } from "./tableTimelineScene";
@@ -86,10 +86,7 @@ export default function TableTimelineColumn({
       if (!event.ctrlKey && !event.metaKey) return;
       event.preventDefault();
       event.stopPropagation();
-      const zoom = Math.max(
-        0.5,
-        Math.min(3, view.zoom + (event.deltaY < 0 ? 0.25 : -0.25)),
-      );
+      const zoom = tableTimelineZoomStep(view.zoom, event.deltaY < 0 ? 1 : -1);
       if (zoom !== view.zoom) change({ ...view, zoom });
     };
     el.addEventListener("wheel", wheel, { passive: false });

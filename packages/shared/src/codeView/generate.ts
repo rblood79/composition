@@ -404,13 +404,7 @@ export const CODE_VIEW_ITEMS_HOSTS: ReadonlySet<string> = new Set(
   //  hierarchy's table — no RAC component, ADR-322; a Timeline is an `ol` — no RAC component,
   //  ADR-323.)
   COLLECTION_TYPE_TABLE.filter(
-    (row) =>
-      row.repeat &&
-      row.owner !== "SelectBoxGroup" &&
-      row.owner !== "FilterBar" &&
-      row.owner !== "Cascader" &&
-      row.owner !== "EventCalendar" &&
-      row.owner !== "Timeline",
+    (row) => row.repeat && row.itemsProp !== false,
   ).map((row) => row.list ?? row.owner),
 );
 /** The prop that keys a repeated item: a group's Radio · Checkbox `value`, a TabPanel's `itemId`. */

@@ -109,12 +109,8 @@ type FieldMapRole =
   | "disabled"
   | "unavailable"
   | "unavailableEnd"
-  | "end"
-  | "allDay"
-  | "resource"
-  | "start"
-  | "title"
-  | "color";
+  // ADR-323 — every date-axis role (`collections/dateAxisRoles.ts`) — the label table must name each.
+  | DateAxisRole;
 const FIELD_MAP_ROLES: readonly FieldMapRole[] = ["value"];
 /**
  * ADR-323 Phase 2 — a Timeline's binding names its date-axis roles (`collections/dateAxisRoles.ts`):
@@ -122,7 +118,7 @@ const FIELD_MAP_ROLES: readonly FieldMapRole[] = ["value"];
  */
 const TIMELINE_FIELD_MAP_ROLES: readonly FieldMapRole[] = [
   "value",
-  ...(dateAxisRolesOf("Timeline") as readonly FieldMapRole[]),
+  ...dateAxisRolesOf("Timeline"),
 ];
 /**
  * A Tree's binding also names its items' children (`useTreeData.getChildren`) — a Table's too
@@ -166,6 +162,8 @@ const FIELD_MAP_ROLE_LABEL: Record<
   | "fieldMapStart"
   | "fieldMapTitle"
   | "fieldMapStatus"
+  | "fieldMapProgress"
+  | "fieldMapPredecessors"
 > = {
   value: "fieldMapValue",
   children: "fieldMapChildren",
@@ -181,6 +179,8 @@ const FIELD_MAP_ROLE_LABEL: Record<
   start: "fieldMapStart",
   title: "fieldMapTitle",
   color: "fieldMapStatus",
+  progress: "fieldMapProgress",
+  predecessors: "fieldMapPredecessors",
 };
 
 /** 역할 1개 = Select 1행 — 옵션은 "자동" + schema 필드 (키 = fieldId, 표시 = key). */
@@ -232,7 +232,9 @@ function FieldMapSelect({
             role === "unavailable" ||
             role === "unavailableEnd" ||
             role === "start" ||
-            role === "color"
+            role === "color" ||
+            role === "progress" ||
+            role === "predecessors"
               ? t("propertiesPanel.fieldMapNone")
               : t("propertiesPanel.fieldMapAuto")
           }
@@ -346,12 +348,9 @@ export const CollectionBinding = memo(function CollectionBinding({
     : ruleId === "Table" &&
         elementId &&
         workspace?.root.domInputs.get(elementId)?.props.catalogTimelineSource
-      ? [
-          ...TREE_FIELD_MAP_ROLES,
-          ...(dateAxisRolesOf("Gantt") as FieldMapRole[]),
-        ]
+      ? [...TREE_FIELD_MAP_ROLES, ...dateAxisRolesOf("Gantt")]
       : ruleId === "EventCalendar"
-        ? ["value", ...(dateAxisRolesOf("EventCalendar") as FieldMapRole[])]
+        ? ["value", ...dateAxisRolesOf("EventCalendar")]
         : ruleId === "Timeline"
           ? TIMELINE_FIELD_MAP_ROLES
           : [

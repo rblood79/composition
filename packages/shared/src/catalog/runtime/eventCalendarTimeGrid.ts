@@ -5,10 +5,17 @@ import {
 } from "@composition/rendering/schedule/timeGrid";
 import {
   SCHEDULE_DAY_MS,
+  scheduleGridEventOf,
+  scheduleSpanOverlaps,
+  scheduleWallDay,
   scheduleWallOf,
   type ScheduleSpan,
 } from "../../collections/scheduleSpan";
-import { eventCalendarSlotMinutes } from "./eventCalendar";
+import {
+  EVENT_CALENDAR_WORDS,
+  eventCalendarSlotMinutes,
+} from "./eventCalendar";
+import { catalogLocalized } from "./localizedStrings";
 import type { CalendarEventRow } from "./eventCalendarSource";
 import type { ScheduleWindowDays } from "./scheduleWindowQuery";
 
@@ -103,21 +110,14 @@ export function eventCalendarTimeGrid(input: TimeGridInput) {
   const slotMinutes = eventCalendarSlotMinutes(props.slotDuration);
   const ticks = timeTicks(props, locale, start, end, slotMinutes);
   const wallNow = scheduleWallOf(input.now.getTime(), input.timeZone);
-  const nowDay = Math.floor(wallNow / SCHEDULE_DAY_MS) * SCHEDULE_DAY_MS;
+  const nowDay = scheduleWallDay(wallNow);
   const nowMinute = (wallNow - nowDay) / 60_000;
   const byKey = new Map(rows.map(({ row }) => [row.key, row]));
   const buckets = new Map<string, ScheduleGridEvent[]>();
   for (const { row, span } of rows) {
     const resource = input.resources ? String(row.resource ?? "") : "";
     const list = buckets.get(resource) ?? [];
-    list.push({
-      key: row.key,
-      start: span.wallStart,
-      end: span.wallEnd,
-      startInstant: span.start,
-      endInstant: span.end,
-      allDay: span.allDay,
-    });
+    list.push(scheduleGridEventOf(row.key, span));
     buckets.set(resource, list);
   }
   if (!buckets.size) buckets.set("", []);
@@ -128,6 +128,18 @@ export function eventCalendarTimeGrid(input: TimeGridInput) {
       dayEndMinutes: end,
     });
     const banded = new Set(layout.banded);
+    const bandedEvents = events.filter((event) => banded.has(event.key));
+    // The layout's items by column, once — not every column filtering every item.
+    const byColumn = <T extends { dayIndex: number; key: string }>(
+      list: readonly T[],
+    ) => {
+      const out = dates.map(() => [] as (T & { row: CalendarEventRow })[]);
+      for (const item of list)
+        out[item.dayIndex]?.push({ ...item, row: byKey.get(item.key)! });
+      return out;
+    };
+    const items = byColumn(layout.items);
+    const hidden = byColumn(layout.hidden);
     return dates.map((wall, index) => {
       const day = new Date(wall);
       const label = dateLabel.format(day);
@@ -136,23 +148,19 @@ export function eventCalendarTimeGrid(input: TimeGridInput) {
         resource: input.resources ? resource : undefined,
         date: day.toISOString().slice(0, 10),
         label: input.resources
-          ? resource || (locale.startsWith("ko") ? "미지정" : "Unassigned")
+          ? resource ||
+            catalogLocalized(EVENT_CALENDAR_WORDS, locale).unassigned
           : label,
-        items: layout.items
-          .filter((item) => item.dayIndex === index)
-          .map((item) => ({ ...item, row: byKey.get(item.key)! })),
-        allDay: events
-          .filter(
-            (event) =>
-              banded.has(event.key) &&
-              event.start < wall + SCHEDULE_DAY_MS &&
-              (event.end > wall ||
-                (event.start === event.end && event.start >= wall)),
+        items: items[index]!,
+        allDay: bandedEvents
+          .filter((event) =>
+            scheduleSpanOverlaps(event, {
+              start: wall,
+              end: wall + SCHEDULE_DAY_MS,
+            }),
           )
           .map((event) => byKey.get(event.key)!),
-        hidden: layout.hidden
-          .filter((item) => item.dayIndex === index)
-          .map((item) => ({ ...item, row: byKey.get(item.key)! })),
+        hidden: hidden[index]!,
         nowMinute:
           nowDay === wall && nowMinute >= start && nowMinute < end
             ? nowMinute - start

@@ -1,3 +1,4 @@
+import { ROW_KEY_FIELDS } from "./cascaderLevels";
 import { catalogBindingValue } from "./dataBinding";
 import { resolveDateAxisRoles } from "../../collections/dateAxisRoles";
 import {
@@ -98,7 +99,7 @@ export function scheduleBinding(
       !!collection &&
       (!collection.schema?.length || !!field) &&
       !field?.formula &&
-      !["id", "key", "value"].includes(key) &&
+      !(ROW_KEY_FIELDS as readonly string[]).includes(key) &&
       key !== binding.fieldMap?.value &&
       !(field?.id && field.id === binding.fieldMap?.value) &&
       !(
@@ -107,8 +108,21 @@ export function scheduleBinding(
       )
     );
   };
-  return { collectionId: binding.collectionId, roles, writable };
+  /** The start · end fields can both be written (and are two fields). */
+  const datesWritable =
+    writable(roles?.start) &&
+    (!roles?.end || writable(roles.end)) &&
+    roles?.start !== roles?.end;
+  return { collectionId: binding.collectionId, roles, writable, datesWritable };
 }
+
+/** The binding is still the one a form opened with — a save never writes into another row's fields. */
+export const sameScheduleBinding = (
+  a: ReturnType<typeof scheduleBinding>,
+  b: ReturnType<typeof scheduleBinding>,
+) =>
+  a?.collectionId === b?.collectionId &&
+  JSON.stringify(a?.roles) === JSON.stringify(b?.roles);
 
 /** 저장 직전에 현재 그래프와 schema를 다시 읽는다. 폼을 열어 둔 사이 연결이 바뀌어도 다른 행에 쓰지 않는다. */
 export function writeSchedule(
@@ -124,8 +138,7 @@ export function writeSchedule(
   if (
     !owner ||
     owner.props.isReadOnly ||
-    current?.collectionId !== openedBinding?.collectionId ||
-    JSON.stringify(current?.roles) !== JSON.stringify(openedBinding?.roles)
+    !sameScheduleBinding(current, openedBinding)
   )
     return false;
   function stored(key: "start" | "end") {
@@ -162,16 +175,9 @@ export function writeSchedule(
     return key;
   }
   const { roles, writable, collectionId } = current;
-  if (
-    !input.schedule ||
-    !roles?.start ||
-    !writable(roles.start) ||
-    (roles.end && !writable(roles.end))
-  )
-    return false;
+  if (!input.schedule || !roles?.start || !current.datesWritable) return false;
   const fields: Record<string, unknown> = { [roles.start]: startValue };
   if (roles.end && endValue != null) fields[roles.end] = endValue;
-  if (roles.start === roles.end) return false;
   if (
     roles.title &&
     writable(roles.title) &&

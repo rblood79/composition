@@ -1,6 +1,8 @@
-import { eventCalendarSelectedView } from "./eventCalendarSource";
-import { resolveScheduleTimeZone } from "../../collections/scheduleTimeZone";
-import { eventCalendarParts } from "./eventCalendarSource";
+import {
+  eventCalendarParts,
+  eventCalendarSelectedView,
+} from "./eventCalendarSource";
+import { scheduleToday } from "../../collections/scheduleTimeZone";
 import { CATALOG_COMPONENT_SLOT_CONTEXTS } from "../../components/catalogSlotContexts";
 import type { CatalogFilterBarAccess } from "./filterBarAccess";
 import type { CatalogCascaderLevels } from "./cascaderLevels";
@@ -4624,10 +4626,6 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
       );
     },
   },
-  // ADR-323 Phase 2 — a Timeline: an ordered list (`ol > li`, no RAC part — no interaction, no D1
-  //  exception). Each item's marker and connector are its own `span`s, placed and painted inline in
-  //  the item's padding (`catalogTimelineChromeDom` — the anchors · TokenRefs the Canvas draws its
-  //  shapes from). They carry no text and take no press (`pointer-events: none`).
   eventcalendar: {
     watchesChildren: (node, root) =>
       [
@@ -4682,6 +4680,10 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
     },
   },
   eventcalendarevent: { render: () => createElement(Fragment) },
+  // ADR-323 Phase 2 — a Timeline: an ordered list (`ol > li`, no RAC part — no interaction, no D1
+  //  exception). Each item's marker and connector are its own `span`s, placed and painted inline in
+  //  the item's padding (`catalogTimelineChromeDom` — the anchors · TokenRefs the Canvas draws its
+  //  shapes from). They carry no text and take no press (`pointer-events: none`).
   timeline: {
     render: (input) => {
       const { key, ...markerProps } = marker(input);
@@ -5814,10 +5816,7 @@ export function catalogStateSourceValue(
         runtimeOf,
       ).view;
     if (prop === "referenceDate")
-      return (
-        props.defaultDate ||
-        today(resolveScheduleTimeZone(props.timeZone)).toString()
-      );
+      return props.defaultDate || scheduleToday(props.timeZone);
   }
   // (ADR-284 Phase 6 — a state prop that reads a variable (「검색 추가」 · 「변수로 정하기」) is the
   //  variable's value: it beats the items' start selection — a RadioGroup's 「전체」 after a pick.)

@@ -36,11 +36,28 @@ export interface CatalogTableColumnFilter {
   readonly condition: CatalogColumnFilterCondition;
 }
 export interface TableTimelineState {
-  scale: "day" | "week" | "month" | "quarter" | "year";
+  scale: (typeof TABLE_TIMELINE_SCALES)[number];
   start: string;
   end: string;
   zoom: number;
 }
+/** The Gantt time axis units (the geometry's `DATE_AXIS_SCALES` — this module stays off its chunk). */
+export const TABLE_TIMELINE_SCALES = [
+  "day",
+  "week",
+  "month",
+  "quarter",
+  "year",
+] as const;
+const TIMELINE_ZOOM_MIN = 0.5,
+  TIMELINE_ZOOM_MAX = 3,
+  TIMELINE_ZOOM_STEP = 0.25;
+const clampTimelineZoom = (zoom: number) =>
+  Math.max(TIMELINE_ZOOM_MIN, Math.min(TIMELINE_ZOOM_MAX, zoom));
+/** One zoom step in (`+1`) or out (`-1`) — the wheel and the menu. */
+export const tableTimelineZoomStep = (zoom: number, direction: 1 | -1) =>
+  clampTimelineZoom(zoom + direction * TIMELINE_ZOOM_STEP);
+
 export interface CatalogTableState {
   readonly timeline?: TableTimelineState;
   // data slices — translated into the view query (breakdown §4.3)
@@ -285,7 +302,7 @@ function sliceOf(
         Number.isFinite(Date.parse(v)) &&
         new Date(v).toISOString().slice(0, 10) === v;
       if (
-        !["day", "week", "month", "quarter", "year"].includes(String(scale)) ||
+        !(TABLE_TIMELINE_SCALES as readonly string[]).includes(String(scale)) ||
         !validDay(start) ||
         !validDay(end) ||
         end <= start ||
@@ -293,7 +310,7 @@ function sliceOf(
         !Number.isFinite(zoom)
       )
         return;
-      return { scale, start, end, zoom: Math.max(0.5, Math.min(3, zoom)) };
+      return { scale, start, end, zoom: clampTimelineZoom(zoom) };
     }
     case "columnWidths": {
       if (!isRecord(value)) return undefined;

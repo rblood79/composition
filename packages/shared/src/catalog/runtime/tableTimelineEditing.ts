@@ -7,7 +7,11 @@ import {
   readScheduleInstant,
   readScheduleSpan,
 } from "../../collections/scheduleSpan";
-import { scheduleBinding, wallText } from "./scheduleEditing";
+import {
+  sameScheduleBinding,
+  scheduleBinding,
+  wallText,
+} from "./scheduleEditing";
 import { shiftTimelineWall } from "./tableTimelineDates";
 import { tableTimelineScene, type GanttEdits } from "./tableTimelineScene";
 
@@ -54,11 +58,7 @@ export function ganttAccess(
   scene: GanttScene,
   bar: GanttBar,
 ) {
-  const dates =
-    !binding ||
-    (binding.writable(binding.roles?.start) &&
-      (!binding.roles?.end || binding.writable(binding.roles.end)) &&
-      binding.roles?.start !== binding.roles?.end);
+  const dates = !binding || binding.datesWritable;
   const editable = !scene.readOnly && bar.kind !== "summary";
   return {
     start: editable && dates,
@@ -173,11 +173,7 @@ export function saveGanttTask(
   const bar = scene?.bars.get(key);
   if (!scene || !bar || !runtime || scene.readOnly) return false;
   const binding = ganttBinding(root, owner, runtime);
-  if (
-    opened?.collectionId !== binding?.collectionId ||
-    JSON.stringify(opened?.roles) !== JSON.stringify(binding?.roles)
-  )
-    return false;
+  if (!sameScheduleBinding(opened, binding)) return false;
   const access = ganttAccess(binding, scene, bar);
   const changed = (Object.keys(draft) as (keyof GanttDraft)[]).filter(
     (k) => draft[k] !== original[k],

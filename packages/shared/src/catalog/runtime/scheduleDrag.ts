@@ -28,28 +28,24 @@ export function useScheduleDrag(
   const suppress = useRef(false);
   // 끌기가 누르기를 「열기가 아닌 것」 으로 만든 횟수 — 움직임 · 취소 · 요소 재사용으로 끝남.
   const voided = useRef(0);
-  function end(commit: boolean) {
+  /** Drops the held drag — listeners, pointer capture, the gesture's preview style. */
+  function abandon() {
     const drag = active.current;
     if (!drag) return;
     active.current = undefined;
     drag.dispose();
     drag.gesture.restore();
+    return drag;
+  }
+  function end(commit: boolean) {
+    const drag = abandon();
+    if (!drag) return;
     suppress.current = drag.moved || !commit;
     if (!commit) voided.current++;
     if (commit && drag.element.isConnected) drag.gesture.finish(drag.moved);
     else cancelled?.();
   }
-  useEffect(
-    () => () => {
-      const drag = active.current;
-      if (drag) {
-        drag.dispose();
-        drag.gesture.restore();
-        active.current = undefined;
-      }
-    },
-    [],
-  );
+  useEffect(() => () => void abandon(), []);
   const { moveProps } = useMove({
     onMove(event) {
       const drag = active.current;
@@ -125,9 +121,7 @@ export function useScheduleDrag(
     release(el: HTMLElement, key: string) {
       const drag = active.current;
       if (!drag || drag.element !== el || drag.key === key) return false;
-      active.current = undefined;
-      drag.dispose();
-      drag.gesture.restore();
+      abandon();
       suppress.current = true;
       voided.current++;
       cancelled?.();

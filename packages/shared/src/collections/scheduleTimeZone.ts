@@ -1,4 +1,4 @@
-import { getLocalTimeZone } from "@internationalized/date";
+import { getLocalTimeZone, today } from "@internationalized/date";
 
 const zoneCache = new Map<string, boolean>();
 
@@ -24,4 +24,9 @@ export function resolveScheduleTimeZone(timeZone: unknown): string {
     if (zone !== "" && zoneKnown(zone)) return zone;
   }
   return getLocalTimeZone();
+}
+
+/** Today in the component's zone (`resolveScheduleTimeZone`) as an ISO day — an EventCalendar's start. */
+export function scheduleToday(timeZone: unknown): string {
+  return today(resolveScheduleTimeZone(timeZone)).toString();
 }

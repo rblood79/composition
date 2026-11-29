@@ -5,6 +5,8 @@ import {
 } from "../../../../../packages/shared/src/catalog/runtime/eventCalendarScene";
 import { eventCalendarTimeGridMetrics } from "../../../../../packages/shared/src/catalog/runtime/eventCalendarTimeGrid";
 import type { EventCalendarSource } from "../../../../../packages/shared/src/catalog/runtime/eventCalendarSource";
+import { EVENT_CALENDAR_WORDS } from "../../../../../packages/shared/src/catalog/runtime/eventCalendar";
+import { catalogLocalized } from "../../../../../packages/shared/src/catalog/runtime/localizedStrings";
 import type { CatalogRuleShapeInput } from "./rulePaint";
 
 export function eventCalendarShapes(
@@ -70,7 +72,7 @@ export function eventCalendarShapes(
     }
     if (!scene.agenda.length)
       text(
-        scene.locale.startsWith("ko") ? "일정 없음" : "No events",
+        catalogLocalized(EVENT_CALENDAR_WORDS, scene.locale).empty,
         left + 4,
         0,
         agendaWidth - 8,

@@ -1076,11 +1076,11 @@ function keyRowItem(
   props: Record<string, unknown>,
   row: CatalogBoundRow,
 ): void {
+  if (type === "EventCalendarEvent") return applyCalendarRow(props, row);
   // ADR-323 Phase 2 — a Timeline's item: keyed by its row; a date-axis role the binding names
   //   (`start` · `title` · `color` — 사용자 결정 1, the status field) gives its date · title · status
   //   over the template's values (its sample date · status are not the row's). Without a title role
   //   the title is the author's `{field}` text, else the row's label.
-  if (type === "EventCalendarEvent") return applyCalendarRow(props, row);
   if (type === "TimelineItem") {
     props.id = row.key;
     const axis = row.dateAxis;

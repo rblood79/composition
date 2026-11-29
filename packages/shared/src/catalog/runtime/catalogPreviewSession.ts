@@ -2682,34 +2682,42 @@ export class CatalogPreviewSession {
     return (
       this.viewLoadsAll(collectionId) ||
       this.tables.collectionTablesReadWhole(collectionId) ||
-      this.scheduleReaders(collectionId, undefined, true)
+      this.scheduleReadsWhole(collectionId)
     );
+  }
+  /** The drawn EventCalendar · Timeline nodes bound to the collection, with their records. */
+  private *drawnScheduleOwners(collectionId: string) {
+    const graph = this.graph;
+    const root = this.currentRoot;
+    if (!graph || !root) return;
+    for (const nodeId of graph.bindingsOf(`data:collection:${collectionId}`)) {
+      const name = this.ownerTypeName(nodeId);
+      if (name !== "EventCalendar" && name !== "Timeline") continue;
+      const records = root.recordsOfSource(nodeId);
+      if (records.length) yield { nodeId, name, records };
+    }
+  }
+  /** A drawn EventCalendar reads the collection — its period query module loads. */
+  private calendarReads(collectionId: string): boolean {
+    for (const { name } of this.drawnScheduleOwners(collectionId))
+      if (name === "EventCalendar") return true;
+    return false;
   }
   /**
    * ADR-323 Phase 2 수리 검증 — a drawn Timeline reads the collection: it shows every row (an `ol`
    * has no RAC load-more sentinel to ask for the next page), so every page is loaded here — up to
-   * the local cap, past it refused with a notice (`loadAll`), never a quiet first page.
+   * the local cap, past it refused with a notice (`loadAll`), never a quiet first page. An
+   * EventCalendar does too, unless the collection's views split and each of its records sends its
+   * period to the server.
    */
-  private scheduleReaders(
-    collectionId: string,
-    only?: "EventCalendar",
-    mainList = false,
-  ): boolean {
-    const graph = this.graph;
-    const root = this.currentRoot;
-    if (!graph || !root) return false;
-
-    for (const nodeId of graph.bindingsOf(`data:collection:${collectionId}`)) {
-      const name = this.ownerTypeName(nodeId);
-      if (name !== "EventCalendar" && (only || name !== "Timeline")) continue;
-      const records = root.recordsOfSource(nodeId);
-      if (!records.length) continue;
-      if (
-        mainList &&
-        name === "EventCalendar" &&
-        this.splitViews(collectionId)
-      ) {
-        const entry = graph.getEntry(nodeId as never);
+  private scheduleReadsWhole(collectionId: string): boolean {
+    let split: boolean | undefined;
+    for (const { nodeId, name, records } of this.drawnScheduleOwners(
+      collectionId,
+    )) {
+      if (name === "EventCalendar") {
+        split ??= this.splitViews(collectionId) !== undefined;
+        const entry = split ? this.graph?.getEntry(nodeId as never) : undefined;
         const binding = entry?.kind === "node" && entry.binding;
         if (
           binding &&
@@ -2733,7 +2741,7 @@ export class CatalogPreviewSession {
   private async loadAll(collectionId: string): Promise<void> {
     const loadedCount = () => {
       const list = this.mainLists.get(collectionId);
-      return list ? this.storeOf(collectionId).listRows(list).length : 0;
+      return list ? this.storeOf(collectionId).listLength(list) : 0;
     };
     const overCap = () =>
       Math.max(loadedCount(), this.loadTotals.get(collectionId) ?? 0);
@@ -4506,10 +4514,7 @@ export class CatalogPreviewSession {
     this.sweepStores();
     for (const collection of this.collections) {
       if (!collection.id) continue;
-      if (
-        !this.calendarQuery &&
-        this.scheduleReaders(collection.id, "EventCalendar")
-      ) {
+      if (!this.calendarQuery && this.calendarReads(collection.id)) {
         this.calendarQueryLoad ??= import("./eventCalendarQuery")
           .then((module) => {
             if (this.disposed) return;

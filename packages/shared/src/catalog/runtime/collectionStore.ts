@@ -376,6 +376,13 @@ export class CollectionStore {
     if (list.pages.length === 1) return this.resultRows(list.pages[0]!);
     return list.pages.flatMap((page) => this.resultRows(page));
   }
+  /** How many server rows a list holds (`listRows`' length, without building it). */
+  listLength(listKey: ListKey): number {
+    let length = 0;
+    for (const page of this.lists.get(listKey)?.pages ?? [])
+      length += this.resultRows(page).length;
+    return length;
+  }
   /** A result's rows — the array they came in while no other answer replaced a row of it. */
   resultRows(requestKey: RequestKey): readonly Row[] {
     const result = this.results.get(requestKey);

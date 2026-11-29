@@ -39,7 +39,9 @@ import {
   catalogEventCalendarWindow,
   catalogEventCalendarViewOf,
   catalogEventCalendarStep,
+  EVENT_CALENDAR_WORDS,
   eventCalendarSlotMinutes,
+  type CatalogEventCalendarViewKind,
 } from "./eventCalendar";
 import {
   eventCalendarScene,
@@ -77,7 +79,7 @@ const words = {
     cancelled: "Cancelled",
     failed: "The event could not be changed.",
     views: "Calendar view",
-    empty: "No events",
+    empty: EVENT_CALENDAR_WORDS.en.empty,
     loadError: "Events could not be loaded for this period.",
   },
   ko: {
@@ -89,7 +91,7 @@ const words = {
     cancelled: "취소됨",
     failed: "일정을 변경할 수 없습니다.",
     views: "달력 보기",
-    empty: "일정 없음",
+    empty: EVENT_CALENDAR_WORDS.ko.empty,
     loadError: "이 기간의 일정을 불러올 수 없습니다.",
   },
 };
@@ -190,25 +192,24 @@ export function EventCalendarRoot({
     if (input.setRuntimeProps)
       input.setRuntimeProps(owner.id, { referenceDate: day });
     else setLocalDate(day);
-    const change = input.handlersOf?.(owner.id)?.onPeriodChange;
-    if (change) {
-      const period = catalogEventCalendarWindow(
-        { ...scene.input, referenceDate: day },
-        scene.view,
-      );
-      change(day, period.from, period.until);
-    }
+    reportPeriod(day, scene.view);
+  }
+  /** `onPeriodChange` with the window `view` shows from `day`. */
+  function reportPeriod(day: string, view: CatalogEventCalendarViewKind) {
+    const change = handlers()?.onPeriodChange;
+    if (!change) return;
+    const period = catalogEventCalendarWindow(
+      { ...scene.input, referenceDate: day },
+      view,
+    );
+    change(day, period.from, period.until);
   }
   const [editor, setEditor] = useState<{
     target: ScheduleTarget;
     binding: ReturnType<typeof scheduleBinding>;
   }>();
   const access = scheduleBinding(input);
-  const writable =
-    !owner.props.isReadOnly &&
-    (!access ||
-      (access.writable(access.roles?.start) &&
-        (!access.roles?.end || access.writable(access.roles.end))));
+  const writable = !owner.props.isReadOnly && (!access || access.datesWritable);
   const slot = eventCalendarSlotMinutes(source.props.slotDuration);
   const startMinute =
     Math.min(
@@ -329,15 +330,10 @@ export function EventCalendarRoot({
                     onSelectionChange: (keys) => {
                       const view = String([...keys][0] ?? "month");
                       if (selection === undefined) setLocalView(view);
-                      const period = catalogEventCalendarWindow(
-                        scene.input,
-                        catalogEventCalendarViewOf(view),
-                      );
                       handlers()?.onViewChange?.(view);
-                      handlers()?.onPeriodChange?.(
+                      reportPeriod(
                         scene.reference,
-                        period.from,
-                        period.until,
+                        catalogEventCalendarViewOf(view),
                       );
                     },
                   },
@@ -358,7 +354,7 @@ export function EventCalendarRoot({
                   <Suspense fallback={null}>
                     <EditDialog
                       target={editor.target}
-                      writable={!!writable}
+                      writable={writable}
                       hasEnd={!access || !!access.roles?.end}
                       titleWritable={
                         !access || access.writable(access.roles?.title)

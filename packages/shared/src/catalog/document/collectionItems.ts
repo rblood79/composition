@@ -13,6 +13,8 @@
  *   its Row template — ADR-310 Phase 4).
  * - `selects`: its items' selection is the collection's (`COLLECTION_ITEM_OWNERS`).
  * - `codeItems`: the Code view writes `items` + its item component (ADR-310 Phase 6 widens it).
+ * - `itemsProp: false`: the owner's component takes no `items` prop (children only, or no RAC
+ *   collection) — the Code view's `CODE_VIEW_ITEMS_HOSTS` leaves it out.
  * - `parts`: the parts the owner's "+" adds into (default `[list]`).
  * - `pickers`: owners whose items sit in this collection node (Select's ListBox, in its Popover).
  */
@@ -27,6 +29,7 @@ export interface CollectionTypeRow {
   readonly repeat: boolean;
   readonly selects: boolean;
   readonly codeItems: boolean;
+  readonly itemsProp?: false;
   readonly parts?: readonly string[];
   readonly pickers?: readonly string[];
 }
@@ -57,6 +60,7 @@ export const COLLECTION_TYPE_TABLE: readonly CollectionTypeRow[] = [
     repeat: true,
     selects: true,
     codeItems: false,
+    itemsProp: false,
   },
   {
     owner: "ListBox",
@@ -117,6 +121,7 @@ export const COLLECTION_TYPE_TABLE: readonly CollectionTypeRow[] = [
     repeat: true,
     selects: false,
     codeItems: false,
+    itemsProp: false,
   },
   // ADR-323 Phase 2: a Timeline's items — authored nodes, or one repeated per data row (its date ·
   //   title · status from the binding's date-axis roles — resolver `keyRowItem`); no selection.
@@ -127,6 +132,7 @@ export const COLLECTION_TYPE_TABLE: readonly CollectionTypeRow[] = [
     repeat: true,
     selects: false,
     codeItems: false,
+    itemsProp: false,
   },
   {
     owner: "Tree",
@@ -152,6 +158,7 @@ export const COLLECTION_TYPE_TABLE: readonly CollectionTypeRow[] = [
     repeat: true,
     selects: false,
     codeItems: false,
+    itemsProp: false,
   },
   // ADR-320 Phase 2: a filter bar's chip — one per root item of its tree (resolver rows, the bar's
   //   `filtersOf` connection marks it); no "+" (a condition is added at run time).
@@ -162,6 +169,7 @@ export const COLLECTION_TYPE_TABLE: readonly CollectionTypeRow[] = [
     repeat: true,
     selects: false,
     codeItems: false,
+    itemsProp: false,
   },
   // ADR-256 Phase 10: an S2 CardView's Card (its RAC GridListItem).
   {

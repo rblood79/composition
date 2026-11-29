@@ -29,7 +29,9 @@ import {
 } from "@internationalized/date";
 
 import {
+  resolveScheduleTimeZone,
   SCHEDULE_DAY_MS,
+  scheduleWallDay,
   type ScheduleSpan,
 } from "../../collections/scheduleSpan";
 import { catalogCalendarLocale, catalogMonthHeading } from "./calendarFormat";
@@ -74,6 +76,22 @@ export interface CatalogEventCalendarInput {
   readonly daysInView?: unknown;
   /** `resolveScheduleTimeZone` of the component's `timeZone`. */
   readonly timeZone: string;
+}
+
+/** The model's input from an EventCalendar's props — the scene and the period query read the same. */
+export function catalogEventCalendarInput(
+  props: Readonly<Record<string, unknown>>,
+  referenceDate: unknown = props.defaultDate,
+  locale: unknown = props.locale,
+) {
+  return {
+    referenceDate,
+    timeZone: resolveScheduleTimeZone(props.timeZone),
+    firstDayOfWeek: props.firstDayOfWeek,
+    calendarSystem: props.calendarSystem,
+    daysInView: props.daysInView,
+    locale,
+  } satisfies CatalogEventCalendarInput;
 }
 
 interface Context {
@@ -129,14 +147,6 @@ function wallDay(date: CalendarDate): number {
   return new Date(0).setUTCFullYear(day.year, day.month - 1, day.day);
 }
 
-/** The reference date as an ISO day (the run's state starts from it). */
-export function catalogEventCalendarReference(
-  input: CatalogEventCalendarInput,
-  now?: Date,
-): string {
-  return isoDay(context(input, undefined, now).reference);
-}
-
 /**
  * 「이전 · 다음」 — the reference date a month (`step` = −1 · +1) away (both views show a month), or
  * today (`step` = 0 — 「오늘」), as an ISO day.
@@ -152,20 +162,6 @@ export function catalogEventCalendarStep(
   if (view !== "month" && view !== "agenda")
     return isoDay(ctx.reference.add({ days: step * periodDays(input, view) }));
   return isoDay(startOfMonth(ctx.reference).add({ months: step }));
-}
-
-/** The title of the period shown — the reference month (RAC's `CalendarHeading` text). */
-export function catalogEventCalendarTitle(
-  input: CatalogEventCalendarInput,
-  fallbackLocale?: string,
-  now?: Date,
-): string {
-  const ctx = context(input, fallbackLocale, now);
-  return catalogMonthHeading(
-    startOfMonth(ctx.reference),
-    ctx.locale,
-    ctx.timeZone,
-  );
 }
 
 export interface CatalogEventCalendarDay {
@@ -251,19 +247,6 @@ function periodWindow(
   };
 }
 
-/**
- * The month view: the reference month's weeks (`getWeeksInMonth` from `startOfWeek` of its first
- * day — RAC's `CalendarGrid` rows), every cell a date (RAC hides the outside ones in a date picker;
- * an event calendar shows them, dimmed, with their events).
- */
-export function catalogEventCalendarMonth(
-  input: CatalogEventCalendarInput,
-  fallbackLocale?: string,
-  now?: Date,
-): CatalogEventCalendarMonth {
-  return monthOf(context(input, fallbackLocale, now));
-}
-
 /** 시간 보기에는 월 셀이 필요 없다. 날짜·locale·기간은 같은 기준일에서 읽는다. */
 export function eventCalendarPeriod(
   input: CatalogEventCalendarInput,
@@ -323,14 +306,6 @@ function monthOf(ctx: Context): CatalogEventCalendarMonth {
   };
 }
 
-/** The agenda's window — the reference month (its first day to the next month's). */
-export function catalogEventCalendarAgendaWindow(
-  input: CatalogEventCalendarInput,
-  now?: Date,
-): ScheduleWindowDays {
-  return catalogEventCalendarWindow(input, "agenda", now);
-}
-
 export interface CatalogEventCalendarDayEvents<Row> {
   readonly date: string;
   readonly wall: number;
@@ -364,15 +339,27 @@ export function catalogEventCalendarDayEvents<Row>(
         a.index - b.index,
     )
     .map(({ event }) => event);
+  // Each event goes once into the days it covers (Decision 8 — `scheduleSpanOverlaps` on wall days),
+  // in the sorted order, instead of every day filtering every event.
+  const byDay = new Map<number, (typeof order)[number][]>();
+  for (const event of order) {
+    const { wallStart, wallEnd } = event.span;
+    const first = scheduleWallDay(wallStart);
+    const last = wallEnd === wallStart ? first + 1 : wallEnd;
+    for (
+      let wall = Math.max(from, first);
+      wall < until && wall < last;
+      wall += SCHEDULE_DAY_MS
+    ) {
+      const list = byDay.get(wall);
+      if (list) list.push(event);
+      else byDay.set(wall, [event]);
+    }
+  }
   const out: CatalogEventCalendarDayEvents<Row>[] = [];
   for (let wall = from; wall < until; wall += SCHEDULE_DAY_MS) {
-    const end = wall + SCHEDULE_DAY_MS;
-    const covering = order.filter(({ span }) =>
-      span.wallEnd === span.wallStart
-        ? span.wallStart >= wall && span.wallStart < end
-        : span.wallStart < end && span.wallEnd > wall,
-    );
-    if (covering.length)
+    const covering = byDay.get(wall);
+    if (covering)
       out.push({
         date: new Date(wall).toISOString().slice(0, 10),
         wall,
@@ -381,3 +368,9 @@ export function catalogEventCalendarDayEvents<Row>(
   }
   return out;
 }
+
+/** The calendar's words the Canvas and the DOM both draw (`catalogLocalized`). */
+export const EVENT_CALENDAR_WORDS = {
+  en: { empty: "No events", unassigned: "Unassigned" },
+  ko: { empty: "일정 없음", unassigned: "미지정" },
+} as const;

@@ -5,11 +5,11 @@ export {
 } from "./eventCalendarLocal";
 import type { DataBindingRef } from "../document/types";
 import {
+  catalogEventCalendarInput,
   catalogEventCalendarViewOf,
   catalogEventCalendarWindow,
   eventCalendarSlotMinutes,
 } from "./eventCalendar";
-import { resolveScheduleTimeZone } from "../../collections/scheduleSpan";
 import {
   scheduleWindowConditions,
   scheduleWindowRequest,
@@ -32,14 +32,11 @@ export function eventCalendarQuery(
 ) {
   const { start, end } = binding.fieldMap;
   if (!start) return undefined;
-  const input = {
-    referenceDate: reference ?? owner.props.defaultDate,
-    timeZone: resolveScheduleTimeZone(owner.props.timeZone),
-    firstDayOfWeek: owner.props.firstDayOfWeek,
-    calendarSystem: owner.props.calendarSystem,
-    daysInView: owner.props.daysInView,
-    locale: owner.props.locale || environmentLocale,
-  };
+  const input = catalogEventCalendarInput(
+    owner.props,
+    reference ?? owner.props.defaultDate,
+    owner.props.locale || environmentLocale,
+  );
   const window = catalogEventCalendarWindow(
     input,
     catalogEventCalendarViewOf(view),

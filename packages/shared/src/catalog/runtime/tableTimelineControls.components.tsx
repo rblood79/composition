@@ -1,28 +1,23 @@
 import { useState } from "react";
-import {
-  parseDate,
-  parseDateTime,
-  type CalendarDate,
-  type CalendarDateTime,
-} from "@internationalized/date";
+import { parseDate, parseDateTime } from "@internationalized/date";
 import { Button } from "react-aria-components/Button";
 import { Modal } from "react-aria-components/Modal";
 import { Dialog } from "react-aria-components/Dialog";
 import { Heading } from "react-aria-components/Heading";
 import { Form } from "react-aria-components/Form";
 import { TextField, Input } from "react-aria-components/TextField";
-import {
-  DateField,
-  DateInput,
-  DateSegment,
-} from "react-aria-components/DateField";
 import { NumberField } from "react-aria-components/NumberField";
 import { Label } from "react-aria-components/Label";
 import { Menu, MenuItem, MenuTrigger } from "react-aria-components/Menu";
 import { Popover } from "react-aria-components/Popover";
 import { useCatalogLocalized } from "./localizedStrings";
+import { ScheduleDateField } from "./scheduleDateField.components";
 import { shiftTimelineWall } from "./tableTimelineDates";
-import type { TableTimelineState } from "./tableState";
+import {
+  TABLE_TIMELINE_SCALES,
+  tableTimelineZoomStep,
+  type TableTimelineState,
+} from "./tableState";
 import type { GanttDraft, ganttAccess } from "./tableTimelineEditing";
 
 export const ganttWords = {
@@ -79,15 +74,11 @@ export function TimelineMenu({
   change: (state: TableTimelineState) => void;
 }) {
   const text = useCatalogLocalized(ganttWords);
-  const scales = ["day", "week", "month", "quarter", "year"] as const;
   function select(id: React.Key) {
     if (id === "plus" || id === "minus")
       change({
         ...view,
-        zoom: Math.max(
-          0.5,
-          Math.min(3, view.zoom + (id === "plus" ? 0.25 : -0.25)),
-        ),
+        zoom: tableTimelineZoomStep(view.zoom, id === "plus" ? 1 : -1),
       });
     else if (id === "prev" || id === "next") {
       const offset = id === "prev" ? -1 : 1;
@@ -96,7 +87,7 @@ export function TimelineMenu({
           .toISOString()
           .slice(0, 10);
       change({ ...view, start: move(view.start), end: move(view.end) });
-    } else if (scales.some((scale) => scale === id))
+    } else if (TABLE_TIMELINE_SCALES.some((scale) => scale === id))
       change({ ...view, scale: id as TableTimelineState["scale"] });
   }
   return (
@@ -120,7 +111,9 @@ export function TimelineMenu({
       </Button>
       <Popover>
         <Menu aria-label={text.settings} onAction={select}>
-          {([...scales, "plus", "minus", "prev", "next"] as const).map((id) => (
+          {(
+            [...TABLE_TIMELINE_SCALES, "plus", "minus", "prev", "next"] as const
+          ).map((id) => (
             <MenuItem key={id} id={id}>
               {text[id]}
             </MenuItem>
@@ -179,19 +172,15 @@ export function GanttTaskDialog({
                 : parseDateTime(draft[key])
               : null;
             return (
-              <DateField<CalendarDate | CalendarDateTime>
+              <ScheduleDateField
                 key={key}
+                label={text[key]}
                 value={value}
                 isRequired={key === "start"}
-                granularity={day ? "day" : "minute"}
+                day={day}
                 isReadOnly={!access[key]}
-                onChange={(v) => set({ ...draft, [key]: v?.toString() ?? "" })}
-              >
-                <Label>{text[key]}</Label>
-                <DateInput>
-                  {(segment) => <DateSegment segment={segment} />}
-                </DateInput>
-              </DateField>
+                onChange={(v) => set({ ...draft, [key]: v })}
+              />
             );
           })}
           <NumberField

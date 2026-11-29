@@ -1286,6 +1286,8 @@ const catalog: TranslationKeys = {
     fieldMapStart: "Date",
     fieldMapTitle: "Title",
     fieldMapStatus: "Status",
+    fieldMapProgress: "Progress",
+    fieldMapPredecessors: "Predecessors",
     fieldMapNone: "None",
     rowTemplateItems: "{count} existing items",
     rowTemplateFirst: "First item as the template — remove the rest",

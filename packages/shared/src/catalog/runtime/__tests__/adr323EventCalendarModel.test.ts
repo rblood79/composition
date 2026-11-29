@@ -6,19 +6,23 @@ import { describe, expect, it } from "vitest";
 
 import { readScheduleSpan } from "../../../collections/scheduleSpan";
 import {
-  catalogEventCalendarAgendaWindow,
   catalogEventCalendarDayEvents,
-  catalogEventCalendarMonth,
-  catalogEventCalendarReference,
   catalogEventCalendarStep,
-  catalogEventCalendarTitle,
   catalogEventCalendarViewOf,
   catalogEventCalendarWindow,
+  eventCalendarPeriod,
   type CatalogEventCalendarInput,
 } from "../eventCalendar";
 import { scheduleEventSlots } from "../eventCalendarTimeGrid";
 
 const NOW = new Date("2026-11-28T03:00:00Z");
+const reference = (input: CatalogEventCalendarInput, now?: Date) =>
+  eventCalendarPeriod(input, "month", undefined, now).reference;
+const monthOf = (
+  input: CatalogEventCalendarInput,
+  locale?: string,
+  now?: Date,
+) => eventCalendarPeriod(input, "month", locale, now).month!;
 const seoul = (
   extra: Partial<CatalogEventCalendarInput> = {},
 ): CatalogEventCalendarInput => ({
@@ -29,16 +33,11 @@ const seoul = (
 
 describe("reference date · step", () => {
   it("no defaultDate = today in the component's zone (Seoul 11-28, −12:00 11-27)", () => {
-    expect(catalogEventCalendarReference(seoul(), NOW)).toBe("2026-11-28");
-    expect(catalogEventCalendarReference({ timeZone: "Etc/GMT+12" }, NOW)).toBe(
-      "2026-11-27",
+    expect(reference(seoul(), NOW)).toBe("2026-11-28");
+    expect(reference({ timeZone: "Etc/GMT+12" }, NOW)).toBe("2026-11-27");
+    expect(reference(seoul({ referenceDate: "2027-02-14" }), NOW)).toBe(
+      "2027-02-14",
     );
-    expect(
-      catalogEventCalendarReference(
-        seoul({ referenceDate: "2027-02-14" }),
-        NOW,
-      ),
-    ).toBe("2027-02-14");
   });
   it("previous · next = the first of the month before · after, today = today", () => {
     const input = seoul({ referenceDate: "2026-01-31" });
@@ -95,9 +94,9 @@ describe("시간 격자의 조회 기간", () => {
   );
 });
 
-describe("catalogEventCalendarMonth", () => {
+describe("eventCalendarPeriod — month", () => {
   it("en-US (weeks from Sunday): 5 weeks 11-01 ~ 12-05, outside days and today marked", () => {
-    const month = catalogEventCalendarMonth(seoul(), undefined, NOW);
+    const month = monthOf(seoul(), undefined, NOW);
     expect(month.title).toBe("November 2026");
     expect(month.weekdays).toEqual([
       "Sun",
@@ -135,11 +134,7 @@ describe("catalogEventCalendarMonth", () => {
     expect(month.window).toEqual({ from: "2026-11-01", until: "2026-12-06" });
   });
   it("weeks from Monday: 6 weeks 10-26 ~ 12-06", () => {
-    const month = catalogEventCalendarMonth(
-      seoul({ firstDayOfWeek: "mon" }),
-      undefined,
-      NOW,
-    );
+    const month = monthOf(seoul({ firstDayOfWeek: "mon" }), undefined, NOW);
     expect(month.weekdays[0]).toBe("Mon");
     expect(month.weeks).toHaveLength(6);
     expect(month.weeks[0]![0]).toMatchObject({
@@ -149,31 +144,27 @@ describe("catalogEventCalendarMonth", () => {
     expect(month.window).toEqual({ from: "2026-10-26", until: "2026-12-07" });
   });
   it("ko-KR: the title and the weekday names are the locale's", () => {
-    const month = catalogEventCalendarMonth(
-      seoul({ locale: "ko-KR" }),
-      undefined,
-      NOW,
-    );
+    const month = monthOf(seoul({ locale: "ko-KR" }), undefined, NOW);
     expect(month.title).toBe("2026년 11월");
     expect(month.weekdays).toEqual(["일", "월", "화", "수", "목", "금", "토"]);
   });
   it("a calendar system: the same days, that calendar's year in the title", () => {
     const input = seoul({ calendarSystem: "buddhist" });
-    expect(catalogEventCalendarTitle(input, undefined, NOW)).toContain("2569");
-    expect(catalogEventCalendarMonth(input, undefined, NOW).window).toEqual({
+    expect(monthOf(input, undefined, NOW).title).toContain("2569");
+    expect(monthOf(input, undefined, NOW).window).toEqual({
       from: "2026-11-01",
       until: "2026-12-06",
     });
   });
   it("fa-IR의 기본 달력인 페르시아력으로 월과 조회 경계를 맞춘다", () => {
     const input = seoul({ locale: "fa-IR", referenceDate: "2026-11-23" });
-    expect(catalogEventCalendarAgendaWindow(input, NOW)).toEqual({
+    expect(catalogEventCalendarWindow(input, "agenda", NOW)).toEqual({
       from: "2026-11-22",
       until: "2026-12-22",
     });
   });
   it("the agenda shows the reference month", () => {
-    expect(catalogEventCalendarAgendaWindow(seoul(), NOW)).toEqual({
+    expect(catalogEventCalendarWindow(seoul(), "agenda", NOW)).toEqual({
       from: "2026-11-01",
       until: "2026-12-01",
     });

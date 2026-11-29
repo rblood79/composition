@@ -1285,6 +1285,8 @@ const catalog: TranslationKeys = {
     fieldMapStart: "날짜",
     fieldMapTitle: "제목",
     fieldMapStatus: "상태",
+    fieldMapProgress: "진행률",
+    fieldMapPredecessors: "선행 작업",
     fieldMapNone: "없음",
     rowTemplateItems: "기존 항목 {count}개",
     rowTemplateFirst: "첫 항목만 템플릿으로 — 나머지 지움",

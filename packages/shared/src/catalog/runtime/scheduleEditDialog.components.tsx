@@ -1,17 +1,7 @@
 import { useState } from "react";
-import {
-  parseDate,
-  parseDateTime,
-  type CalendarDate,
-  type CalendarDateTime,
-} from "@internationalized/date";
+import { parseDate, parseDateTime } from "@internationalized/date";
 import { Button } from "react-aria-components/Button";
 import { Checkbox } from "react-aria-components/Checkbox";
-import {
-  DateField,
-  DateInput,
-  DateSegment,
-} from "react-aria-components/DateField";
 import { Dialog } from "react-aria-components/Dialog";
 import { Form } from "react-aria-components/Form";
 import { Input, TextField } from "react-aria-components/TextField";
@@ -19,6 +9,7 @@ import { Label } from "react-aria-components/Label";
 import { Modal } from "react-aria-components/Modal";
 import { Heading } from "react-aria-components/Heading";
 import { useCatalogLocalized } from "./localizedStrings";
+import { ScheduleDateField } from "./scheduleDateField.components";
 import type { ScheduleDraft, ScheduleTarget } from "./scheduleEditing";
 
 const words = {
@@ -118,21 +109,15 @@ export function ScheduleEditDialog({
           {(["start", "end"] as const)
             .filter((key) => key === "start" || hasEnd)
             .map((key) => (
-              <DateField<CalendarDate | CalendarDateTime>
+              <ScheduleDateField
                 key={key + draft.allDay}
+                label={text[key]}
                 isRequired
                 isReadOnly={!writable}
-                granularity={draft.allDay ? "day" : "minute"}
+                day={draft.allDay}
                 value={fieldValue(draft[key], draft.allDay)}
-                onChange={(value) =>
-                  setDraft({ ...draft, [key]: value?.toString() ?? "" })
-                }
-              >
-                <Label>{text[key]}</Label>
-                <DateInput>
-                  {(segment) => <DateSegment segment={segment} />}
-                </DateInput>
-              </DateField>
+                onChange={(value) => setDraft({ ...draft, [key]: value })}
+              />
             ))}
           {error && <p role="alert">{text.error}</p>}
           {writable && <Button type="submit">{text.save}</Button>}

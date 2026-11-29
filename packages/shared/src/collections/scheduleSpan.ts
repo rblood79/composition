@@ -54,7 +54,8 @@ export function scheduleWallDayStart(
     .getTime();
 }
 
-function floorDay(wall: number): number {
+/** The wall day (UTC ms of its midnight) a wall moment is in. */
+export function scheduleWallDay(wall: number): number {
   return Math.floor(wall / SCHEDULE_DAY_MS) * SCHEDULE_DAY_MS;
 }
 
@@ -143,6 +144,18 @@ export interface ScheduleSpan {
   readonly allDay: boolean;
 }
 
+/** A span as the lazy geometry's event (`ScheduleGridEvent` — wall values, the instants behind them). */
+export function scheduleGridEventOf(key: string, span: ScheduleSpan) {
+  return {
+    key,
+    start: span.wallStart,
+    end: span.wallEnd,
+    allDay: span.allDay,
+    startInstant: span.start,
+    endInstant: span.end,
+  };
+}
+
 export type ScheduleSpanRefusal =
   "noStart" | "badStart" | "badEnd" | "reversed";
 
@@ -192,12 +205,12 @@ export function readScheduleSpan(
     return { ok: false, reason: "reversed" };
 
   if (values.allDay === true || start.dateOnly) {
-    const wallStart = floorDay(start.wall);
+    const wallStart = scheduleWallDay(start.wall);
     let wallEnd = options.keepZeroLength
       ? wallStart
       : wallStart + SCHEDULE_DAY_MS;
     if (end) {
-      const endDay = floorDay(end.wall);
+      const endDay = scheduleWallDay(end.wall);
       // A timed end inside a day ends that day (end exclusive — the next midnight).
       wallEnd =
         end.dateOnly || endDay === end.wall ? endDay : endDay + SCHEDULE_DAY_MS;

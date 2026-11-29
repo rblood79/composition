@@ -20,6 +20,7 @@ import {
   readScheduleInstant,
   readScheduleSpan,
   resolveScheduleTimeZone,
+  scheduleWallDay,
   scheduleWallOf,
   SCHEDULE_DAY_MS,
 } from "../../collections/scheduleSpan";
@@ -84,11 +85,15 @@ function layout(
     readScheduleInstant(source.start, zone)?.wall ??
     readScheduleInstant(visible[0]?.start, zone)?.wall ??
     day;
-  const end = readScheduleInstant(source.end, zone)?.wall;
+  const authoredEnd = readScheduleInstant(source.end, zone)?.wall;
+  const end =
+    authoredEnd !== undefined && authoredEnd > start
+      ? authoredEnd
+      : start + 7 * SCHEDULE_DAY_MS;
   const baseAxis = createDateAxis({
     scale,
     start,
-    end: end !== undefined && end > start ? end : start + 7 * SCHEDULE_DAY_MS,
+    end,
     firstDayOfWeek: (7 - getDayOfWeek(sunday, locale)) % 7,
     unitWidth: 1,
   });
@@ -99,7 +104,6 @@ function layout(
       : {
           ...createDateAxis({
             ...baseAxis,
-            start: baseAxis.start,
             end: shiftTimelineWall(
               baseAxis.start,
               scale,
@@ -200,9 +204,7 @@ function layout(
     view: {
       scale,
       start: new Date(start).toISOString().slice(0, 10),
-      end: new Date(end && end > start ? end : start + 7 * SCHEDULE_DAY_MS)
-        .toISOString()
-        .slice(0, 10),
+      end: new Date(end).toISOString().slice(0, 10),
       zoom: source.zoom ?? 1,
     },
     lines: timelineLineSegments(result.dependencies, rows, axis.width),
@@ -228,8 +230,7 @@ export function tableTimelineScene(
   const encoded = props.catalogTimelineSource;
   if (typeof encoded !== "string") return undefined;
   const zone = resolveScheduleTimeZone(props.catalogTimelineZone);
-  const day =
-    Math.floor(scheduleWallOf(now, zone) / SCHEDULE_DAY_MS) * SCHEDULE_DAY_MS;
+  const day = scheduleWallDay(scheduleWallOf(now, zone));
   const cached = memory.get(props);
   if (
     cached &&

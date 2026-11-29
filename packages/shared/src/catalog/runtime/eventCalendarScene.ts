@@ -1,8 +1,9 @@
 import { DateFormatter } from "@internationalized/date";
 import { layoutScheduleDayBands } from "@composition/rendering/schedule/timeGrid";
-import { resolveScheduleTimeZone } from "../../collections/scheduleSpan";
+import { scheduleGridEventOf } from "../../collections/scheduleSpan";
 import { EVENT_CALENDAR_METRICS } from "../rule/eventCalendarMetrics";
 import {
+  catalogEventCalendarInput,
   eventCalendarPeriod,
   eventCalendarSlotMinutes,
   catalogEventCalendarDayEvents,
@@ -22,16 +23,11 @@ export function eventCalendarScene(
   local?: LocalCalendarRows,
 ) {
   const props = source.props;
-  const timeZone = resolveScheduleTimeZone(props.timeZone);
   const input = {
-    locale: props.locale,
-    firstDayOfWeek: props.firstDayOfWeek,
-    calendarSystem: props.calendarSystem,
-    referenceDate: referenceDate ?? props.defaultDate,
-    timeZone,
-    daysInView: props.daysInView,
+    ...catalogEventCalendarInput(props, referenceDate ?? props.defaultDate),
     showAgenda: props.showAgenda === true,
   };
+  const { timeZone } = input;
   const view = catalogEventCalendarViewOf(viewKey ?? source.view);
   const { reference, month, locale, window, title } = eventCalendarPeriod(
     input,
@@ -74,14 +70,7 @@ export function eventCalendarScene(
   const grid =
     view === "month"
       ? layoutScheduleDayBands(
-          rows.map(({ row, span }) => ({
-            key: row.key,
-            start: span.wallStart,
-            end: span.wallEnd,
-            allDay: span.allDay,
-            startInstant: span.start,
-            endInstant: span.end,
-          })),
+          rows.map(({ row, span }) => scheduleGridEventOf(row.key, span)),
           { days: days.map((day) => day.wall), rowLength: 7, maxLines },
         )
       : undefined;
