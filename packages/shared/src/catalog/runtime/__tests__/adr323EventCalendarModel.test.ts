@@ -16,6 +16,7 @@ import {
   catalogEventCalendarWindow,
   type CatalogEventCalendarInput,
 } from "../eventCalendar";
+import { scheduleEventSlots } from "../eventCalendarTimeGrid";
 
 const NOW = new Date("2026-11-28T03:00:00Z");
 const seoul = (
@@ -211,6 +212,49 @@ describe("catalogEventCalendarDayEvents", () => {
       ["2026-11-23", ["trip", "day", "early", "late"]],
       ["2026-11-24", ["trip", "overnight"]],
       ["2026-11-25", ["holiday", "overnight"]],
+    ]);
+  });
+});
+
+describe("일정 Button 자리 (React key)", () => {
+  const slots = (prev: [string, number][] | undefined, keys: string[]) => [
+    ...scheduleEventSlots(prev && new Map(prev), keys),
+  ];
+  it("처음에는 순서대로 0부터 준다", () => {
+    expect(slots(undefined, ["a", "b", "c"])).toEqual([
+      ["a", 0],
+      ["b", 1],
+      ["c", 2],
+    ]);
+  });
+  it("일정이 전부 바뀌면 앞 자리부터 순서대로 다시 쓴다 (주 넘기기 — 요소 이동 없음)", () => {
+    const prev: [string, number][] = [
+      ["a", 0],
+      ["b", 1],
+      ["c", 2],
+    ];
+    expect(slots(prev, ["x", "y"])).toEqual([
+      ["x", 0],
+      ["y", 1],
+    ]);
+    expect(slots(prev, ["w", "x", "y", "z"])).toEqual([
+      ["w", 0],
+      ["x", 1],
+      ["y", 2],
+      ["z", 3],
+    ]);
+  });
+  it("남은 일정은 순서가 바뀌어도 자기 자리를 지키고, 새 일정은 빈 자리 중 가장 앞을 받는다", () => {
+    const prev: [string, number][] = [
+      ["a", 0],
+      ["b", 1],
+      ["c", 2],
+    ];
+    expect(slots(prev, ["c", "x", "a", "y"])).toEqual([
+      ["c", 2],
+      ["x", 1],
+      ["a", 0],
+      ["y", 3],
     ]);
   });
 });

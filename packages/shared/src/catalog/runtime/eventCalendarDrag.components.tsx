@@ -1,4 +1,9 @@
-import type { CSSProperties, PointerEvent } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  type CSSProperties,
+  type PointerEvent,
+} from "react";
 import { Button } from "react-aria-components/Button";
 import type { CalendarEventRow } from "./eventCalendarSource";
 import type { CalendarTimeGrid } from "./eventCalendarTimeGrid";
@@ -60,6 +65,32 @@ export function ScheduleEventButton({
   index: number;
   label?: string;
 }) {
+  const button = useRef<HTMLButtonElement>(null);
+  // 지금 press 가 시작된 일정 (`on`). 떼기 전에 이 Button 이 다른 일정을 그리게 되면 그 press 는
+  // 버린다. RAC 의 press 는 한 번에 하나다 — 누르는 중의 다른 키 · 버튼 · 포인터는 새 press 를
+  // 시작하지 않는다. 그래서 적는 때는 RAC 가 press 를 새로 시작할 때뿐이고 (키보드 · 보조기기
+  // click · RAC 가 받아들인 pointerdown), 한 번 쓰면 지운다. 포인터는 capture 가 후보 (`down`) 를
+  // 적고 RAC 가 그 pointerdown 안에서 press 를 시작할 때만 옮긴다 — 누른 채 나갔다 들어온
+  // 재시작과 RAC 가 받지 않는 pointerdown 은 옮기지 않는다 (후보는 bubble 뒤에 지운다).
+  // press 가 열기인지는 입력 종류로 가르지 않는다 — RAC 는 포인터 press 를 Enter 떼기로, 키보드
+  // press 를 click 으로도 끝낸다. press 하나가 열기인 조건 셋: 시작할 때 다른 끌기가 잡혀 있지
+  // 않았고, 시작한 뒤 끌기가 움직이거나 취소되지 않았고 (`voided` 가 그대로), 끝날 때 잡힌 끌기가
+  // 없다. 격자의 끌기는 하나라서 다른 일정을 끄는 동안의 탭 · Enter 도 여기에 걸린다. 「끌기 뒤
+  // click 한 번 삼키기」 같은 남는 상태는 두지 않는다 — 삼킬 click 이 오지 않으면 다음 press 를 먹는다.
+  const began = useRef<{
+    on?: string;
+    voided?: number;
+    down?: { key: string; pointer: number };
+  }>({});
+  // 이 Button 은 일정이 바뀌어도 다시 쓰인다. 끄는 중에 다른 일정을 그리게 되면 끌기를 끝내고,
+  // 끌기가 바꾼 높이를 이 일정의 것으로 되돌린다 (값이 같으면 React 는 다시 쓰지 않는다).
+  const { height } = style;
+  useLayoutEffect(() => {
+    const el = button.current;
+    if (el && gesture.release(el, row.key))
+      el.style.height =
+        typeof height === "number" ? height + "px" : (height ?? "");
+  });
   function begin(event: PointerEvent<HTMLElement>) {
     const target = access?.target(row);
     if (!target || !access) return;
@@ -135,13 +166,41 @@ export function ScheduleEventButton({
   }
   return (
     <Button
-      onPointerDown={
-        access ? (event) => gesture.start(event, begin) : undefined
-      }
+      ref={button}
+      onPointerDownCapture={(event) => {
+        began.current.down = { key: row.key, pointer: event.pointerId };
+      }}
+      onPointerDown={(event) => {
+        // 후보는 이 pointerdown 의 handler 들이 끝난 뒤 지운다. 브라우저는 capture 와 bubble
+        // 사이에도 microtask 를 돌리므로 capture 에서 예약하면 RAC 가 읽기 전에 지워진다.
+        const at = began.current;
+        queueMicrotask(() => {
+          at.down = undefined;
+        });
+        if (access) gesture.start(event, begin, row.key);
+      }}
       aria-label={label}
       className="schedule-time-event"
-      onPress={(e) => {
-        if (e.pointerType === "keyboard" || gesture.pressed()) open(row);
+      onPressStart={(e) => {
+        const at = began.current;
+        if (e.pointerType === "keyboard" || e.pointerType === "virtual")
+          at.on = gesture.dragging() ? undefined : row.key;
+        else if (at.down !== undefined) {
+          // 이 press 자신의 포인터가 잡은 끌기는 뺀다 — RAC 의 press 시작과 끌기 시작의 순서에
+          // 기대지 않는다. 같은 Button 이어도 다른 포인터의 끌기면 열기가 아니다.
+          at.on = gesture.dragging(at.down.pointer) ? undefined : at.down.key;
+          at.down = undefined;
+        } else return;
+        at.voided = gesture.voided();
+      }}
+      onPress={() => {
+        const { on, voided } = began.current;
+        began.current.on = undefined;
+        // 포인터 press 는 click 에서 끝나고 그때 자기 끌기는 이미 끝나 있다. 여기서 잡혀 있는
+        // 끌기는 다른 포인터의 것이거나, Enter 로 끝난 press 의 아직 누르고 있는 포인터다.
+        if (on !== row.key || voided !== gesture.voided() || gesture.dragging())
+          return;
+        open(row);
       }}
       style={{ ...style, touchAction: access ? "none" : undefined }}
     >

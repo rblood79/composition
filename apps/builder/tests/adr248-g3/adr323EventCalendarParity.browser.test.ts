@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { userEvent } from "vitest/browser";
 import bundleCss from "@composition/shared/components/styles/index.css?inline";
 import { injectPreviewBaseStyles } from "@/preview/baseStyles";
 import { eventCalendarShapes } from "@/builder/catalogRuntime/eventCalendarShapes";
@@ -286,4 +287,90 @@ describe("ADR-323 G4 시간 격자", () => {
       }
     },
   );
+});
+
+describe("ADR-323 일정 Button 다시 쓰기 — 실제 입력", () => {
+  // jsdom 은 capture 와 bubble 사이에 microtask 를 돌리지 않는다. 브라우저의 실제 입력으로 확인한다.
+  it("실제 클릭은 Button 이 그리는 일정을 열고, 누른 채 다른 일정으로 바뀐 Enter 는 열지 않는다", async () => {
+    const parent = document.createElement("div");
+    document.body.append(parent);
+    const react = createRoot(parent);
+    const draw = (key: string, label: string) => {
+      const source = {
+        props: {
+          defaultDate: "2026-11-23",
+          locale: "en-US",
+          timeZone: "UTC",
+          dayStartHour: 8,
+          dayEndHour: 17,
+          showWeekends: false,
+        },
+        view: "week",
+        rows: [
+          {
+            key,
+            label,
+            start: "2026-11-23T09:00:00Z",
+            end: "2026-11-23T10:00:00Z",
+          },
+        ],
+      };
+      const view = {
+        id: "view",
+        ruleId: "EventCalendarView",
+        derivedProps: { _eventCalendarView: JSON.stringify(source) },
+      } as unknown as CatalogConsumerNode;
+      const input = {
+        node: { id: "root", props: source.props, children: [view.id] },
+        root: {
+          environmentLocale: "en-US",
+          domInputs: new Map([[view.id, view]]),
+          runtime: { graph: { getEntry: () => undefined } },
+        },
+      } as unknown as DelegatedDomInput;
+      flushSync(() =>
+        react.render(
+          createElement(
+            EventCalendarRoot,
+            { input },
+            createElement(EventCalendarView, {
+              ...{ className: "react-aria-EventCalendarView" },
+              style: { width: 640, height: 480 },
+            }),
+          ),
+        ),
+      );
+    };
+    const opened = () =>
+      document.querySelector<HTMLInputElement>('[role="dialog"] input')?.value;
+    const close = async () => {
+      await userEvent.keyboard("{Escape}");
+      await expect.poll(opened).toBeUndefined();
+    };
+    try {
+      draw("a", "Earlier");
+      const button = parent.querySelector<HTMLButtonElement>(
+        ".schedule-time-event",
+      )!;
+      await userEvent.click(button);
+      await expect.poll(opened).toBe("Earlier");
+      await close();
+
+      button.focus();
+      await userEvent.keyboard("{Enter>}");
+      draw("z", "Other");
+      expect(parent.querySelector(".schedule-time-event")).toBe(button);
+      expect(button.textContent).toBe("Other");
+      await userEvent.keyboard("{/Enter}");
+      await new Promise((done) => setTimeout(done, 200));
+      expect(opened()).toBeUndefined();
+
+      await userEvent.click(button);
+      await expect.poll(opened).toBe("Other");
+      await close();
+    } finally {
+      react.unmount();
+      parent.remove();
+    }
+  });
 });

@@ -17,6 +17,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 로컬 Collection에 연결한 일정표는 처음 방문하는 주에도 행 키와 이미 계산한 기간을 재사용한다. 일정을 다른 주로 옮기면 저장에 성공한 뒤 양쪽 주에 반영한다. 일정 1,000건의 연속 주 이동에서 프레임 p95가 33.3–33.4ms에서 16.8–17.4ms로 줄었다. [측정 결과](adr/design/323-timeline-event-calendar-gantt-breakdown.md#로컬-collection의-주-이동과-편집-분리)
 
+주·일 보기의 일정 Button 을 주를 넘길 때 다시 만들지 않고 같은 열 안에서 다시 쓴다. 같은 표본에서 주 이동 작업 시간 중앙값이 9.1–9.5ms에서 6.5–6.6ms로 (CPU 4배 감속에서는 프레임 중앙값 50ms → 35ms) 줄었다. 남아 있는 일정은 순서가 바뀌어도 자기 Button 과 focus 를 유지한다. [측정 결과](adr/design/323-timeline-event-calendar-gantt-breakdown.md#시간-격자의-일정-button-다시-쓰기)
+
 이미 불러온 로컬 일정 범위 안에서 주·일 보기를 전환할 때 일정 행을 다시 만들지 않는다. 시간 격자의 일정 버튼들이 포인터 추적기를 공유하며, 일정 데이터만 담는 노드는 화면 구독에서 제외했다. 새 기간 연속 탐색 성능은 ADR-323 G8에서 계속 추적한다.
 
 ## [ADR-323 Gantt 작업 편집] - 2026-11-29

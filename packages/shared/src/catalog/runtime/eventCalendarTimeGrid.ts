@@ -181,3 +181,29 @@ export function eventCalendarTimeGridMetrics(
   const minute = line / Math.min(60, grid.slotMinutes);
   return { gutter: font * 5, top, minute, height: top + grid.minutes * minute };
 }
+
+/**
+ * 한 열의 일정 Button이 쓸 React key. 남은 일정은 자기 자리를 지켜 요소와 focus가 그대로이고,
+ * 새 일정은 빈 자리 중 가장 앞을 받아 주를 넘길 때 사라진 일정의 Button을 다시 쓴다.
+ */
+export function scheduleEventSlots(
+  prev: ReadonlyMap<string, number> | undefined,
+  keys: readonly string[],
+): Map<string, number> {
+  const taken = new Set<number>();
+  for (const key of keys) {
+    const slot = prev?.get(key);
+    if (slot !== undefined) taken.add(slot);
+  }
+  const next = new Map<string, number>();
+  let free = 0;
+  for (const key of keys) {
+    let slot = prev?.get(key);
+    if (slot === undefined) {
+      while (taken.has(free)) free++;
+      slot = free++;
+    }
+    next.set(key, slot);
+  }
+  return next;
+}

@@ -302,6 +302,513 @@ describe("EventCalendar의 기간 조회", () => {
     }
   });
 
+  it("주를 넘기면 일정 Button 요소를 다시 쓰고, 남은 일정은 순서가 바뀌어도 자기 요소와 focus를 지킨다", async () => {
+    const rows = [
+      {
+        id: "a",
+        title: "First",
+        start: "2026-11-23T09:00:00Z",
+        end: "2026-11-23T10:00:00Z",
+      },
+      {
+        id: "c",
+        title: "Second",
+        start: "2026-11-23T11:00:00Z",
+        end: "2026-11-23T12:00:00Z",
+      },
+      {
+        id: "b",
+        title: "Future",
+        start: "2026-11-30T09:00:00Z",
+        end: "2026-11-30T10:00:00Z",
+      },
+    ];
+    const { h } = await calendar(
+      "local",
+      rows.length,
+      ["2026-11-23"],
+      "UTC",
+      rows,
+    );
+    try {
+      await waitFor(() =>
+        expect(
+          h.view.container.querySelectorAll(".schedule-band"),
+        ).toHaveLength(3),
+      );
+      fireEvent.click(h.view.getByRole("radio", { name: "Week" }));
+      const event = (title: string) =>
+        h.view.getByRole("button", { name: new RegExp("^" + title + ",") });
+      const step = (direction: "Next" | "Previous") =>
+        fireEvent.click(
+          h.view.getByRole("button", { name: direction + " period" }),
+        );
+      const first = event("First");
+      step("Next");
+      expect(event("Future")).toBe(first);
+      step("Previous");
+      expect(event("First")).toBe(first);
+      const second = event("Second");
+      act(() => second.focus());
+      act(() => {
+        expect(
+          h.session.updateMany(
+            "events",
+            [
+              {
+                key: "a",
+                fields: {
+                  start: "2026-11-23T13:00:00Z",
+                  end: "2026-11-23T14:00:00Z",
+                },
+              },
+            ],
+            { atomic: true },
+          ).ok,
+        ).toBe(true);
+      });
+      expect(
+        [...h.view.container.querySelectorAll(".schedule-time-event")].map(
+          (el) => el.textContent,
+        ),
+      ).toEqual(["Second", "First"]);
+      expect(event("First")).toBe(first);
+      expect(event("Second")).toBe(second);
+      expect(document.activeElement).toBe(second);
+
+      // 한 일정을 끄는 동안 다른 손가락으로 다른 일정을 탭해도 그 일정의 편집 폼이 열리지 않는다.
+      const dialogTitle = async () =>
+        (
+          within(await h.view.findByRole("dialog")).getByRole("textbox", {
+            name: "Title",
+          }) as HTMLInputElement
+        ).value;
+      // 편집 폼은 lazy 다 — 한 번 열어 둬야 「열리지 않음」 을 바로 판정할 수 있다.
+      fireEvent.keyDown(second, { key: "Enter" });
+      fireEvent.keyUp(second, { key: "Enter" });
+      expect(await dialogTitle()).toBe("Second");
+      fireEvent.keyDown(h.view.getByRole("dialog"), { key: "Escape" });
+      await waitFor(() => expect(h.view.queryByRole("dialog")).toBeNull());
+      // jsdom 에는 pointer capture 가 없다.
+      for (const el of [first, second])
+        Object.assign(el, {
+          hasPointerCapture: () => false,
+          setPointerCapture: () => {},
+          releasePointerCapture: () => {},
+        });
+      const one = {
+        pointerId: 1,
+        pointerType: "touch",
+        isPrimary: true,
+        button: 0,
+      };
+      const two = { ...one, pointerId: 2, isPrimary: false };
+      const tap = () => {
+        fireEvent.pointerDown(second, { ...two, buttons: 1 });
+        fireEvent.pointerUp(second, two);
+        fireEvent.click(second, { detail: 1 });
+      };
+      const seq = h.session.editSeq();
+      fireEvent.pointerDown(first, {
+        ...one,
+        buttons: 1,
+        clientX: 10,
+        clientY: 10,
+      });
+      fireEvent.pointerMove(first, {
+        ...one,
+        buttons: 1,
+        clientX: 10,
+        clientY: 70,
+      });
+      expect(first.style.transform).not.toBe("");
+      tap();
+      await act(async () => {});
+      expect(h.view.queryByRole("dialog")).toBeNull();
+      // 끄는 동안 누르기 시작한 탭은, 끌기를 먼저 놓은 뒤에 떼도 열지 않는다.
+      fireEvent.pointerDown(second, { ...two, buttons: 1 });
+      fireEvent.pointerUp(first, { ...one, clientX: 10, clientY: 70 });
+      await act(async () => {});
+      expect(h.session.editSeq()).toBe(seq + 1);
+      fireEvent.pointerUp(second, two);
+      fireEvent.click(second, { detail: 1 });
+      await act(async () => {});
+      expect(h.view.queryByRole("dialog")).toBeNull();
+      // 끌기가 끝난 뒤의 탭은 연다.
+      tap();
+      expect(await dialogTitle()).toBe("Second");
+      fireEvent.keyDown(h.view.getByRole("dialog"), { key: "Escape" });
+      await waitFor(() => expect(h.view.queryByRole("dialog")).toBeNull());
+
+      // 같은 일정을 끄는 동안 다른 포인터가 그 Button 을 눌러도 (끄는 중의 Enter 가 RAC 의 press 를
+      // 끝낸 뒤라 RAC 가 새 press 로 받는다), 끌기가 끝난 뒤 떼는 것으로 열지 않는다.
+      const saved = h.session.editSeq();
+      fireEvent.pointerDown(first, {
+        ...one,
+        buttons: 1,
+        clientX: 10,
+        clientY: 10,
+      });
+      fireEvent.pointerMove(first, {
+        ...one,
+        buttons: 1,
+        clientX: 10,
+        clientY: 70,
+      });
+      fireEvent.keyDown(first, { key: "Enter" });
+      fireEvent.keyUp(first, { key: "Enter" });
+      fireEvent.pointerDown(first, { ...two, buttons: 1 });
+      fireEvent.pointerUp(first, { ...one, clientX: 10, clientY: 70 });
+      await act(async () => {});
+      expect(h.session.editSeq()).toBe(saved + 1);
+      fireEvent.pointerUp(first, two);
+      fireEvent.click(first, { detail: 1 });
+      await act(async () => {});
+      expect(h.view.queryByRole("dialog")).toBeNull();
+    } finally {
+      h.view.unmount();
+    }
+  });
+
+  it("누르거나 끄는 중인 Button이 다른 일정을 그리게 되면 그 입력을 버리고 그 일정의 자리·높이로 그린다", async () => {
+    const rows = [
+      {
+        id: "a",
+        title: "First",
+        start: "2026-11-23T09:00:00Z",
+        end: "2026-11-23T10:00:00Z",
+      },
+      {
+        id: "b",
+        title: "Future",
+        start: "2026-11-30T09:00:00Z",
+        end: "2026-11-30T10:00:00Z",
+      },
+    ];
+    const { h } = await calendar(
+      "local",
+      rows.length,
+      ["2026-11-23"],
+      "UTC",
+      rows,
+    );
+    try {
+      await waitFor(() =>
+        expect(
+          h.view.container.querySelectorAll(".schedule-band"),
+        ).toHaveLength(2),
+      );
+      fireEvent.click(h.view.getByRole("radio", { name: "Week" }));
+      const event = (title: string) =>
+        h.view.getByRole("button", { name: new RegExp("^" + title + ",") });
+      // First 와 Future 가 주를 맞바꾼다. `swapped` 면 Future (90 분) 가 이 주에 있다.
+      const exchange = (swapped: boolean) =>
+        act(() => {
+          const [a, b] = swapped
+            ? ["2026-11-30", "2026-11-23"]
+            : ["2026-11-23", "2026-11-30"];
+          expect(
+            h.session.updateMany(
+              "events",
+              [
+                {
+                  key: "a",
+                  fields: { start: a + "T09:00:00Z", end: a + "T10:00:00Z" },
+                },
+                {
+                  key: "b",
+                  fields: {
+                    start: b + "T09:00:00Z",
+                    end: b + (swapped ? "T10:30:00Z" : "T10:00:00Z"),
+                  },
+                },
+              ],
+              { atomic: true },
+            ).ok,
+          ).toBe(true);
+        });
+      const opened = async () =>
+        (
+          within(await h.view.findByRole("dialog")).getByRole("textbox", {
+            name: "Title",
+          }) as HTMLInputElement
+        ).value;
+      const close = async () => {
+        fireEvent.keyDown(h.view.getByRole("dialog"), { key: "Escape" });
+        await waitFor(() => expect(h.view.queryByRole("dialog")).toBeNull());
+      };
+      const first = event("First");
+      const hour = first.style.height;
+      // 편집 폼은 lazy 다 — 한 번 열어 둬야 「열리지 않음」 을 바로 판정할 수 있다.
+      fireEvent.keyDown(first, { key: "Enter" });
+      fireEvent.keyUp(first, { key: "Enter" });
+      expect(await opened()).toBe("First");
+      await close();
+
+      // 키보드: First 에서 누르기 시작한 Enter 는, 떼기 전에 Button 이 Future 를 그리게 되면
+      // Future 를 열지 않는다.
+      fireEvent.keyDown(first, { key: "Enter" });
+      exchange(true);
+      expect(event("Future")).toBe(first);
+      // 그 사이의 휠 버튼 입력 (RAC 가 받지 않는 pointerdown) 이 누른 일정을 바꾸지 않는다.
+      const wheel = {
+        pointerId: 2,
+        pointerType: "mouse",
+        isPrimary: true,
+        button: 1,
+      };
+      fireEvent.pointerDown(first, { ...wheel, buttons: 4 });
+      fireEvent.pointerUp(first, wheel);
+      fireEvent.keyUp(first, { key: "Enter" });
+      await act(async () => {});
+      expect(h.view.queryByRole("dialog")).toBeNull();
+      // 그 Button 에서 새로 누르면 지금 그리는 일정을 연다.
+      fireEvent.keyDown(first, { key: "Enter" });
+      fireEvent.keyUp(first, { key: "Enter" });
+      expect(await opened()).toBe("Future");
+      await close();
+      exchange(false);
+      expect(event("First")).toBe(first);
+
+      // jsdom 에는 pointer capture 가 없다.
+      Object.assign(first, {
+        hasPointerCapture: () => false,
+        setPointerCapture: () => {},
+        releasePointerCapture: () => {},
+      });
+      const at = {
+        pointerId: 1,
+        pointerType: "mouse",
+        isPrimary: true,
+        button: 0,
+        buttons: 1,
+      };
+
+      // 끄는 중에 Enter 를 눌렀다 떼도 편집 폼이 열리지 않고, 놓으면 옮긴 기간을 쓴다.
+      const dragged = h.session.editSeq();
+      fireEvent.pointerDown(first, { ...at, clientX: 10, clientY: 10 });
+      fireEvent.pointerMove(first, { ...at, clientX: 10, clientY: 70 });
+      expect(first.style.transform).not.toBe("");
+      fireEvent.keyDown(first, { key: "Enter" });
+      fireEvent.keyUp(first, { key: "Enter" });
+      await act(async () => {});
+      expect(h.view.queryByRole("dialog")).toBeNull();
+      fireEvent.pointerUp(first, {
+        ...at,
+        buttons: 0,
+        clientX: 10,
+        clientY: 70,
+      });
+      await act(async () => {});
+      expect(h.session.editSeq()).toBe(dragged + 1);
+      expect(h.view.queryByRole("dialog")).toBeNull();
+      expect(event("First")).toBe(first);
+      // 그 끌기 뒤의 첫 보조기기 click 도 연다 — 끌기 뒤 click 을 삼키는 상태가 남지 않는다.
+      fireEvent.click(first);
+      expect(await opened()).toBe("First");
+      await close();
+      // 끄는 중에 Enter 를 다시 눌러 쥔 채 마우스를 놓고 Enter 를 떼도, 저장만 하고 열지 않는다.
+      const again = h.session.editSeq();
+      fireEvent.pointerDown(first, { ...at, clientX: 10, clientY: 10 });
+      fireEvent.pointerMove(first, { ...at, clientX: 10, clientY: 70 });
+      fireEvent.keyDown(first, { key: "Enter" });
+      fireEvent.keyUp(first, { key: "Enter" });
+      fireEvent.keyDown(first, { key: "Enter" });
+      fireEvent.pointerUp(first, {
+        ...at,
+        buttons: 0,
+        clientX: 10,
+        clientY: 70,
+      });
+      await act(async () => {});
+      expect(h.session.editSeq()).toBe(again + 1);
+      fireEvent.keyUp(first, { key: "Enter" });
+      await act(async () => {});
+      expect(h.view.queryByRole("dialog")).toBeNull();
+      exchange(false);
+
+      // Enter 를 누른 채 끌고 마우스를 먼저 놓아도 편집 폼이 열리지 않는다 (옮긴 기간은 쓴다).
+      // RAC 는 누르는 중의 pointerdown 으로 입력 종류만 바꿔 두고, 그 뒤의 click 으로 press 를 끝낸다.
+      const held = h.session.editSeq();
+      fireEvent.keyDown(first, { key: "Enter" });
+      fireEvent.pointerDown(first, { ...at, clientX: 10, clientY: 10 });
+      fireEvent.pointerMove(first, { ...at, clientX: 10, clientY: 70 });
+      fireEvent.pointerUp(first, {
+        ...at,
+        buttons: 0,
+        clientX: 10,
+        clientY: 70,
+      });
+      await act(async () => {});
+      fireEvent.click(first, { detail: 1 });
+      await act(async () => {});
+      expect(h.session.editSeq()).toBe(held + 1);
+      expect(h.view.queryByRole("dialog")).toBeNull();
+      fireEvent.keyUp(first, { key: "Enter" });
+      await act(async () => {});
+      expect(h.view.queryByRole("dialog")).toBeNull();
+      // 끌지 않은 Enter 는 그대로 연다.
+      fireEvent.keyDown(first, { key: "Enter" });
+      fireEvent.keyUp(first, { key: "Enter" });
+      expect(await opened()).toBe("First");
+      await close();
+      exchange(false);
+
+      // 포인터: 끄는 동안 Button 이 Future (90 분) 를 그리게 되면 끌기를 쓰지 않고 끝낸다.
+      fireEvent.pointerDown(first, { ...at, clientX: 10, clientY: 10 });
+      fireEvent.pointerMove(first, { ...at, clientX: 10, clientY: 70 });
+      expect(first.style.transform).not.toBe("");
+      exchange(true);
+      expect(event("Future")).toBe(first);
+      expect(first.style.transform).toBe("");
+      expect(parseFloat(first.style.height)).toBeCloseTo(
+        parseFloat(hour) * 1.5,
+      );
+      const before = h.session.editSeq();
+      fireEvent.pointerUp(first, {
+        ...at,
+        buttons: 0,
+        clientX: 10,
+        clientY: 70,
+      });
+      await act(async () => {});
+      expect(h.session.editSeq()).toBe(before);
+      expect(h.view.queryByRole("dialog")).toBeNull();
+    } finally {
+      h.view.unmount();
+    }
+  });
+
+  it("읽기 전용 달력에서 일정을 누른 채 Button이 다른 일정을 그리게 되면, 포인터가 나갔다 들어와도 그 일정을 열지 않는다", async () => {
+    const rows = [
+      {
+        id: "a",
+        title: "First",
+        start: "2026-11-23T09:00:00Z",
+        end: "2026-11-23T10:00:00Z",
+      },
+      {
+        id: "b",
+        title: "Future",
+        start: "2026-11-30T09:00:00Z",
+        end: "2026-11-30T10:00:00Z",
+      },
+    ];
+    const { h } = await calendar(
+      "local",
+      rows.length,
+      ["2026-11-23"],
+      "UTC",
+      rows,
+    );
+    try {
+      act(() => {
+        h.declare(h.ids[0] as NodeId, { isReadOnly: true });
+        h.flush();
+      });
+      await waitFor(() =>
+        expect(
+          h.view.container.querySelectorAll(".schedule-band"),
+        ).toHaveLength(2),
+      );
+      fireEvent.click(h.view.getByRole("radio", { name: "Week" }));
+      const event = (title: string) =>
+        h.view.getByRole("button", { name: new RegExp("^" + title + ",") });
+      const first = event("First");
+      const title = async () =>
+        (
+          within(await h.view.findByRole("dialog")).getByRole("textbox", {
+            name: "Title",
+          }) as HTMLInputElement
+        ).value;
+      const close = async () => {
+        fireEvent.click(h.view.getByRole("button", { name: "Close" }));
+        await waitFor(() => expect(h.view.queryByRole("dialog")).toBeNull());
+      };
+      const at = {
+        pointerId: 1,
+        pointerType: "mouse",
+        isPrimary: true,
+        button: 0,
+      };
+      const press = () => {
+        fireEvent.pointerDown(first, { ...at, buttons: 1 });
+        return () => {
+          fireEvent.pointerUp(first, at);
+          fireEvent.click(first, { detail: 1 });
+        };
+      };
+      // 편집 폼은 lazy 다 — 한 번 열어 둬야 「열리지 않음」 을 바로 판정할 수 있다.
+      press()();
+      expect(await title()).toBe("First");
+      await close();
+
+      // First 와 Future 가 주를 맞바꾼다. `swapped` 면 Future 가 이 주에 있다.
+      const exchange = (swapped: boolean) =>
+        act(() => {
+          const [a, b] = swapped
+            ? ["2026-11-30", "2026-11-23"]
+            : ["2026-11-23", "2026-11-30"];
+          expect(
+            h.session.updateMany(
+              "events",
+              [
+                {
+                  key: "a",
+                  fields: { start: a + "T09:00:00Z", end: a + "T10:00:00Z" },
+                },
+                {
+                  key: "b",
+                  fields: { start: b + "T09:00:00Z", end: b + "T10:00:00Z" },
+                },
+              ],
+              { atomic: true },
+            ).ok,
+          ).toBe(true);
+        });
+      const release = press();
+      exchange(true);
+      expect(event("Future")).toBe(first);
+      fireEvent.pointerLeave(first, { ...at, buttons: 1 });
+      fireEvent.pointerEnter(first, { ...at, buttons: 1 });
+      // 누르는 중의 둘째 포인터 (RAC 가 받지 않는 pointerdown) 도 누른 일정을 바꾸지 않는다.
+      fireEvent.pointerDown(first, {
+        ...at,
+        pointerId: 2,
+        pointerType: "touch",
+        buttons: 1,
+      });
+      release();
+      await act(async () => {});
+      expect(h.view.queryByRole("dialog")).toBeNull();
+      // 새로 누르면 지금 그리는 일정을 연다.
+      press()();
+      expect(await title()).toBe("Future");
+      await close();
+
+      // 앞서 Enter 로 Future 를 연 적이 있어도, First 를 포인터로 누른 채 시작한 입력은
+      // Button 이 Future 로 바뀐 뒤 Enter 를 떼는 것으로 Future 를 다시 열지 않는다.
+      fireEvent.keyDown(first, { key: "Enter" });
+      fireEvent.keyUp(first, { key: "Enter" });
+      expect(await title()).toBe("Future");
+      await close();
+      exchange(false);
+      expect(event("First")).toBe(first);
+      const lift = press();
+      fireEvent.keyDown(first, { key: "Enter" });
+      exchange(true);
+      expect(event("Future")).toBe(first);
+      fireEvent.keyUp(first, { key: "Enter" });
+      await act(async () => {});
+      expect(h.view.queryByRole("dialog")).toBeNull();
+      lift();
+      await act(async () => {});
+      expect(h.view.queryByRole("dialog")).toBeNull();
+    } finally {
+      h.view.unmount();
+    }
+  });
+
   it("시간대·필드 매핑이 바뀌면 이미 방문한 주의 일정도 새 기간을 사용한다", async () => {
     const rows = [
       {

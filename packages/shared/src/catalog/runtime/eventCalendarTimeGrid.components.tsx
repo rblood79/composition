@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useScheduleDrag } from "./scheduleDrag";
 import {
   ScheduleEventButton,
@@ -7,6 +8,7 @@ import {
 import { Group } from "react-aria-components/Group";
 import {
   eventCalendarTimeGridMetrics,
+  scheduleEventSlots,
   type CalendarTimeGrid,
 } from "./eventCalendarTimeGrid";
 import type { CalendarEventRow } from "./eventCalendarSource";
@@ -25,6 +27,40 @@ interface Props {
   ) => void;
 }
 
+interface ColumnSlots {
+  /** 같은 요일·자원의 열은 주가 바뀌어도 같은 요소다. */
+  id: string;
+  allDay: ReadonlyMap<string, number>;
+  timed: ReadonlyMap<string, number>;
+}
+
+function columnSlots(
+  grid: CalendarTimeGrid,
+  prev: readonly ColumnSlots[],
+): ColumnSlots[] {
+  const week = 7 * 86_400_000;
+  const firstDay = grid.columns[0]?.wall ?? 0;
+  const old = new Map(prev.map((column) => [column.id, column]));
+  return grid.columns.map((column) => {
+    const id = JSON.stringify([
+      column.wall - firstDay < week ? column.wall % week : column.date,
+      column.resource,
+    ]);
+    const was = old.get(id);
+    return {
+      id,
+      allDay: scheduleEventSlots(
+        was?.allDay,
+        column.allDay.map((row) => row.key),
+      ),
+      timed: scheduleEventSlots(
+        was?.timed,
+        column.items.map((item) => item.key),
+      ),
+    };
+  });
+}
+
 export function EventCalendarTimeGrid({
   grid,
   font,
@@ -40,8 +76,16 @@ export function EventCalendarTimeGrid({
   );
   // 한 격자의 포인터는 한 번에 일정 하나만 끈다. 버튼마다 useMove 구독을 만들지 않는다.
   const gesture = useScheduleDrag(undefined, drag?.cancelled);
-  const week = 7 * 86_400_000;
-  const firstDay = grid.columns[0]?.wall ?? 0;
+  // 열마다 일정 Button의 자리. 격자가 바뀔 때만 앞 격자의 자리에서 다시 정한다.
+  const [held, setHeld] = useState(() => ({
+    grid,
+    columns: columnSlots(grid, []),
+  }));
+  let columns = held.columns;
+  if (held.grid !== grid) {
+    columns = columnSlots(grid, held.columns);
+    setHeld({ grid, columns });
+  }
   return (
     <div
       className="schedule-time-grid"
@@ -73,10 +117,7 @@ export function EventCalendarTimeGrid({
       >
         {grid.columns.map((column, index) => (
           <Group
-            key={JSON.stringify([
-              column.wall - firstDay < week ? column.wall % week : column.date,
-              column.resource,
-            ])}
+            key={columns[index]!.id}
             className="schedule-time-column"
             aria-label={column.label}
             style={{ position: "relative", flex: "1 1 0", minWidth: 0 }}
@@ -102,7 +143,7 @@ export function EventCalendarTimeGrid({
                 columns={grid.columns}
                 index={index}
                 minute={minute}
-                key={row.key}
+                key={columns[index]!.allDay.get(row.key)}
                 style={{
                   insetInlineStart: 1,
                   insetInlineEnd: 1,
@@ -146,7 +187,7 @@ export function EventCalendarTimeGrid({
                 columns={grid.columns}
                 index={index}
                 minute={minute}
-                key={item.key}
+                key={columns[index]!.timed.get(item.key)}
                 label={[item.row.label, item.row.start, item.row.end]
                   .filter(Boolean)
                   .join(", ")}
