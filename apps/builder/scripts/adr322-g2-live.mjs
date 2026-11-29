@@ -49,13 +49,19 @@ const page = await context.newPage();
 page.on("pageerror", (e) => errors.push(`builder: ${e.message}`));
 
 const settle = (p, ms = 250) => p.waitForTimeout(ms);
+// (The search field keeps focus while open — 2026-11-28 사용자 결정: the item it points at (RAC
+//  Autocomplete's virtual focus, `aria-activedescendant`) is the one read. A row's name is its label
+//  part — a branch row also holds its item count, ADR-326 Phase 5 후속.)
 const focused = (p) =>
   p.evaluate(() => {
-    const el = document.activeElement;
+    let el = document.activeElement;
     if (!el || el === document.body) return "body";
     if (el.closest(".react-aria-Cascader") && el.tagName === "BUTTON")
       return "open";
-    return `${el.getAttribute("role") ?? el.tagName.toLowerCase()}:${el.textContent?.trim()}`;
+    const active = el.getAttribute("aria-activedescendant");
+    if (active) el = document.getElementById(active) ?? el;
+    const name = (el.querySelector?.('[slot="label"]') ?? el).textContent?.trim();
+    return `${el.getAttribute("role") ?? el.tagName.toLowerCase()}:${name}`;
   });
 const menus = (p) => p.locator('[role="menu"]').count();
 const valueText = (p) =>
@@ -92,6 +98,23 @@ try {
     .first()
     .click();
   await settle(page, 1500);
+  // (This harness is the `columns` mode's — the default is `drill` since ADR-326 Phase 5 후속;
+  //  case 4's search reads the flat results — `searchScope: "global"`.)
+  await page.evaluate(() => {
+    const { workspace: ws, commands: c } = window.__COMPOSITION_CATALOG__;
+    const r = ws.root;
+    const field = [...r.canvasInputs.values()].find((x) => r.typeOf(x) === "Cascader");
+    ws.execute(
+      c.setFields({
+        targets: [ws.itemOfRecord(field.id).target],
+        props: {
+          mode: { kind: "set", value: "columns" },
+          searchScope: { kind: "set", value: "global" },
+        },
+      }),
+    );
+  });
+  await settle(page, 600);
 
   const popup = context.waitForEvent("page", { timeout: 30000 });
   await page.evaluate(() =>
@@ -114,7 +137,7 @@ try {
   await pub.waitForSelector('[role="menu"]', { timeout: 10000 });
   await settle(pub);
   record(
-    "1 Enter → 첫 단계 menu · 첫 항목 focus · aria-expanded",
+    "1 Enter → 첫 단계 menu · 첫 항목 (검색 칸의 가상 focus) · aria-expanded",
     (await menus(pub)) === 1 &&
       (await focused(pub)) === "menuitem:Electronics" &&
       (await button.getAttribute("aria-expanded")) === "true",

@@ -1008,12 +1008,48 @@ export function catalogCascaderItemDependents(
   let cascader: CatalogConsumerNode | undefined;
   // (An item's name edit reaches the trail only — a crumb's text.)
   let trailOnly = false;
+  // (Another prop than its value: its open Button's parts draw the field's state — `_overlayOpen` ·
+  //  `_pickerInvalid` · `isDisabled` · `isQuiet`.)
+  let trigger: CatalogConsumerNode[] = [];
   if (type === CASCADER_TYPE) {
+    const opened =
+      !!before &&
+      (["defaultOpen", "isOpen"] as const).some(
+        (key) => before.props[key] !== owner.props[key],
+      );
+    const others =
+      !!before &&
+      [...new Set([...Object.keys(before.props), ...Object.keys(owner.props)])]
+        .filter((key) => key !== "value" && key !== "defaultValue")
+        .some(
+          (key) =>
+            JSON.stringify(before.props[key]) !==
+            JSON.stringify(owner.props[key]),
+        );
+    if (others) trigger = cascaderTriggerParts(owner, get, typeOf);
     const changed = ROW_STATE_FIELD_PROPS.filter(
       (key) =>
         JSON.stringify(before?.props[key]) !== JSON.stringify(owner.props[key]),
     );
-    if (before && !changed.length) return [];
+    if (before && !changed.length) {
+      // (Opened or closed: the trail's crumbs read their siblings' `hidden`, which the box's shown
+      //  state sets — derived again.)
+      return opened && cascaderMode(owner.props) === "drill"
+        ? [...trigger, ...cascaderTrailDependents(owner, get, typeOf)]
+        : trigger;
+    }
+    // (Only its value: the items whose row state or check mark the start keys change — and the
+    //  trail · 「Back」, which follow the open level. Every item and part of a bound Cascader of
+    //  5,000 leaves was derived again on each value write — 27,826 records. Another state written
+    //  in the same write — opened · invalid · disabled — adds its trigger.)
+    if (
+      before &&
+      changed.every((key) => key === "value" || key === "defaultValue")
+    )
+      return [
+        ...trigger,
+        ...cascaderValueDependents(owner, before, get, typeOf),
+      ];
     cascader = owner;
   } else if (type === CASCADER_ITEM_TYPE) {
     // (Its key: which rows repeat a key, which is picked. Its name: a `drill` trail's crumb. Its
@@ -1036,13 +1072,116 @@ export function catalogCascaderItemDependents(
   const trailKey = `${cascader.id}\u0000trail`;
   const giveRows = !trailOnly && !given.has(cascader.id);
   const giveTrail = !given.has(trailKey);
-  if (!giveRows && !giveTrail) return [];
+  if (!giveRows && !giveTrail) return trigger;
   if (giveRows) given.add(cascader.id);
   given.add(trailKey);
-  return catalogCascaderOpenRecords(cascader, get, typeOf, {
-    rows: giveRows,
-    trail: giveTrail,
-  }).filter((record) => record.id !== owner.id);
+  return [
+    ...trigger,
+    ...catalogCascaderOpenRecords(cascader, get, typeOf, {
+      rows: giveRows,
+      trail: giveTrail,
+    }).filter((record) => record.id !== owner.id),
+  ];
+}
+
+/** A Cascader's open Button and its value text · glyph (`catalogCascaderOfTriggerPart`). */
+function cascaderTriggerParts(
+  cascader: CatalogConsumerNode,
+  get: Lookup,
+  typeOf: TypeOf,
+): CatalogConsumerNode[] {
+  const out: CatalogConsumerNode[] = [];
+  for (const id of cascader.children) {
+    const button = get(id);
+    if (!button || typeOf(button) !== "Button") continue;
+    out.push(button);
+    for (const partId of button.children) {
+      const part = get(partId);
+      if (part) out.push(part);
+    }
+  }
+  return out;
+}
+
+/**
+ * A `drill` Cascader's trail and 「Back」 to derive again — its open level changed, or its box was
+ * shown or hidden (a crumb's `_isLast` reads its siblings' `hidden` — `catalogBreadcrumbSeparator`).
+ */
+function cascaderTrailDependents(
+  cascader: CatalogConsumerNode,
+  get: Lookup,
+  typeOf: TypeOf,
+): CatalogConsumerNode[] {
+  const out: CatalogConsumerNode[] = [];
+  const subtree = (node: CatalogConsumerNode) => {
+    out.push(node);
+    for (const id of node.children) {
+      const child = get(id);
+      if (child) subtree(child);
+    }
+  };
+  const trail = cascaderTrailNode(cascader, get, typeOf);
+  if (trail) subtree(trail);
+  const back = cascaderBackNode(cascader, get, typeOf);
+  if (back) subtree(back);
+  if (trail) out.push(...trailCrumbsAgain(trail, get));
+  return out;
+}
+
+/**
+ * The trail's crumbs once more, after their siblings: the records re-plan in order, and a crumb's
+ * `_isLast` reads its later siblings' `hidden` — re-planned after it (from the top level, where no
+ * trail is drawn, to a level: the last shown crumb kept `_isLast` false).
+ */
+function trailCrumbsAgain(
+  trail: CatalogConsumerNode,
+  get: Lookup,
+): CatalogConsumerNode[] {
+  return trail.children.flatMap((id) => {
+    const crumb = get(id);
+    return crumb ? [crumb] : [];
+  });
+}
+
+/**
+ * A Cascader's value changed (`before` → `owner`, the rest of its props the same): the item records
+ * whose just-opened row state (`cascaderPassView`) or check mark (`selected`) differs between the
+ * two values, with their own parts, a `drill` level's own row of either value, and the trail ·
+ * 「Back」 — not every item.
+ */
+function cascaderValueDependents(
+  owner: CatalogConsumerNode,
+  before: CatalogConsumerNode,
+  get: Lookup,
+  typeOf: TypeOf,
+): CatalogConsumerNode[] {
+  // (The old value's pass: the same lookup with the old record — a pass of its own.)
+  const getBefore: Lookup = (id) => (id === owner.id ? before : get(id));
+  const now = cascaderPassView(owner, get, typeOf);
+  const then = cascaderPassView(before, getBefore, typeOf);
+  const changed = new Set<string>();
+  for (const [id, state] of now.rows)
+    if (then.rows.get(id) !== state) changed.add(id);
+  for (const [id, state] of then.rows)
+    if (now.rows.get(id) !== state) changed.add(id);
+  const nowSelected = cascaderPassTable(owner, get, typeOf).selected;
+  const thenSelected = cascaderPassTable(before, getBefore, typeOf).selected;
+  for (const id of nowSelected) if (!thenSelected.has(id)) changed.add(id);
+  for (const id of thenSelected) if (!nowSelected.has(id)) changed.add(id);
+  for (const own of [now.own, then.own]) if (own) changed.add(own.recordId);
+  const out: CatalogConsumerNode[] = [];
+  for (const id of changed) {
+    const item = get(id);
+    if (!item) continue;
+    out.push(item);
+    for (const childId of item.children) {
+      const child = get(childId);
+      if (child && typeOf(child) !== CASCADER_ITEM_TYPE) out.push(child);
+    }
+  }
+  if (now.level !== then.level)
+    out.push(...cascaderTrailDependents(owner, get, typeOf));
+  return out;
 }
 
 /**
@@ -1083,6 +1222,7 @@ export function catalogCascaderOpenRecords(
   if (trail) subtree(trail);
   const back = cascaderBackNode(cascader, get, typeOf);
   if (back) subtree(back);
+  if (trail) out.push(...trailCrumbsAgain(trail, get));
   return out;
 }
 

@@ -1,0 +1,595 @@
+import "fake-indexeddb/auto";
+import { describe, expect, it } from "vitest";
+import {
+  insertCollectionItem,
+  insertNodes,
+  setFields,
+} from "../../../../../../packages/shared/src/catalog/commands";
+import { setProjectVariable } from "../../../../../../packages/shared/src/catalog/commands/data";
+import { buildCodeCatalogLibrary } from "../../../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
+import { CatalogGraph } from "../../../../../../packages/shared/src/catalog/document/graph";
+import type {
+  DataBindingRef,
+  EntryId,
+  NodeEntry,
+  NodeId,
+  ProjectVariableId,
+} from "../../../../../../packages/shared/src/catalog/document/types";
+import { catalogProjectVariableDefs } from "../catalogDataRead";
+import type { CatalogTextMeasure } from "../compositionRoot";
+import { catalogBoundRows } from "../dataBinding";
+import { catalogBindingCommand } from "../dataBindingCommand";
+import { catalogPaletteDefinitionId } from "../paletteInsert";
+import { newCatalogProjectDocument } from "../project";
+import { catalogSlotCommands } from "../slots";
+import { CatalogStorage } from "../storage";
+import { CatalogWorkspace } from "../workspace";
+import { nodeLayoutEngine } from "./support/nodeLayoutEngine";
+
+/**
+ * ADR-326 후속 (사용자 「별도 후속 작업 시작해」 2026-11-29) — a bound Cascader's value write. It
+ * was a structure write (its start keys decide the sample's kept rows) and every record under the
+ * field was derived again (its items' row state · check marks): 5,000 leaves (27,826 records) took
+ * 1.25 s a write. Now: a structure write only when the kept rows change (a root past the window),
+ * and only the items whose row state or check mark changes are derived again — the records stay a
+ * fresh root's.
+ */
+const BODY = "project:node:home-body" as NodeId;
+const PLACED = "project:node:placed" as NodeId;
+const nested = (depth: number, width: number, prefix = "R"): unknown[] =>
+  Array.from({ length: width }, (_, i) => ({
+    id: `${prefix}${i}`,
+    name: `${prefix}${i}`,
+    ...(depth > 1 ? { sub: nested(depth - 1, width, `${prefix}${i}-`) } : {}),
+  }));
+
+interface Options {
+  /** A second level's own table (`t2` — each row's `parent` = its root's key). */
+  readonly level2?: unknown[];
+  /** The Builder's height sample (`CatalogBuilderCore`). */
+  readonly rowSample?: boolean;
+  /** The run's variable values (the Preview's — `refreshState`). */
+  readonly read?: (id: string) => unknown;
+}
+const col = (id: string) =>
+  `data:collection:${id}` as DataBindingRef["collectionId"];
+const ref = (id: string) => `data:field:${id}` as never;
+
+async function open(
+  rows: unknown[],
+  props: Record<string, unknown> = {},
+  options: Options = {},
+) {
+  const sources = [
+    {
+      id: "t",
+      schema: [
+        { id: "f-id", key: "id" },
+        { id: "f-name", key: "name" },
+        { id: "f-sub", key: "sub", type: "array" },
+      ],
+      mockData: rows,
+      useMockData: true,
+    },
+    ...(options.level2
+      ? [
+          {
+            id: "t2",
+            schema: [
+              { id: "f-id", key: "id" },
+              { id: "f-name", key: "name" },
+              { id: "f-parent", key: "parent" },
+            ],
+            mockData: options.level2,
+            useMockData: true,
+          },
+        ]
+      : []),
+  ];
+  const library = await buildCodeCatalogLibrary();
+  const engine = await nodeLayoutEngine();
+  const open = (graph: CatalogGraph) =>
+    new CatalogWorkspace(
+      graph,
+      new CatalogStorage(indexedDB, `adr326-value-${Math.random()}`),
+      {
+        engine,
+        viewport: { width: 1600, height: 900 },
+        autosaveSchedule: () => {},
+        root: {
+          ...(options.rowSample ? { rowSample: true } : {}),
+          rows: (binding, kind, _owner, _path, slices) =>
+            catalogBoundRows(
+              binding,
+              sources as never,
+              kind,
+              undefined,
+              undefined,
+              slices,
+            ),
+          ...(options.read
+            ? {
+                state: {
+                  projectVariables: () => catalogProjectVariableDefs(graph),
+                  read: options.read,
+                },
+              }
+            : {}),
+        },
+      },
+    );
+  const workspace = open(
+    new CatalogGraph(
+      newCatalogProjectDocument({
+        projectId: "project:project:adr326-value" as EntryId<"project">,
+        name: "ADR-326 value",
+      }),
+      library,
+    ),
+  );
+  workspace.execute(
+    insertNodes({
+      parent: { kind: "node", id: BODY },
+      entries: [
+        {
+          kind: "node",
+          id: PLACED,
+          definitionId: catalogPaletteDefinitionId(library, "Cascader"),
+          children: [],
+          props: {},
+          visual: {},
+          sizing: {},
+          descendantOverrides: [],
+        },
+      ],
+      rootIds: [PLACED],
+      newId: workspace.newId,
+    }),
+  );
+  if (options.read)
+    workspace.execute(
+      setProjectVariable({
+        entry: {
+          kind: "projectVariable",
+          id: "data:variable:chosen" as ProjectVariableId,
+          name: "chosen",
+          valueType: "string",
+          defaultValue: "",
+          persist: false,
+        },
+      }),
+    );
+  workspace.execute(
+    catalogBindingCommand(
+      [{ kind: "node", id: PLACED }],
+      {
+        collectionId: col("t"),
+        fieldMap: (options.level2
+          ? { value: ref("f-id") }
+          : {
+              value: ref("f-id"),
+              children: ref("f-sub"),
+            }) as DataBindingRef["fieldMap"],
+      },
+      workspace.newId,
+    ),
+  );
+  if (options.level2) {
+    // (The level below: an item of the first level's own, bound to `t2` by its 「parent level」.)
+    const graph = workspace.runtime.graph;
+    const fill = (graph.getEntry(PLACED) as NodeEntry).descendantOverrides.find(
+      (override) =>
+        override.kind === "fillSlot" &&
+        override.address.templatePath.at(-1) ===
+          "lib:template:component-cascader__list",
+    ) as { childIds: readonly NodeId[] };
+    const level1 = fill.childIds[0]!;
+    const level2 = "project:node:level2" as NodeId;
+    workspace.execute(
+      insertCollectionItem({
+        host: { kind: "node", id: level1 },
+        entries: [
+          {
+            kind: "node",
+            id: level2,
+            definitionId: (graph.getEntry(level1) as NodeEntry).definitionId,
+            children: [],
+            props: { id: { kind: "set", value: "level2" } },
+            visual: {},
+            sizing: {},
+            descendantOverrides: [],
+          },
+        ],
+        rootId: level2,
+        key: "level2",
+        newId: workspace.newId,
+      }),
+    );
+    workspace.execute(
+      catalogBindingCommand(
+        [{ kind: "node", id: level2 }],
+        {
+          collectionId: col("t2"),
+          fieldMap: {
+            value: ref("f-id"),
+            levelParent: ref("f-parent"),
+          } as DataBindingRef["fieldMap"],
+        },
+        workspace.newId,
+      ),
+    );
+  }
+  write(workspace, props);
+  const fresh = () =>
+    open(
+      new CatalogGraph(
+        structuredClone(workspace.runtime.graph.exportDocument()),
+        library,
+      ),
+    );
+  return { workspace, fresh };
+}
+
+function write(workspace: CatalogWorkspace, props: Record<string, unknown>) {
+  if (!Object.keys(props).length) return;
+  workspace.execute(
+    setFields({
+      targets: [{ kind: "node", id: PLACED }],
+      props: Object.fromEntries(
+        Object.entries(props).map(([key, value]) => [
+          key,
+          { kind: "set", value },
+        ]),
+      ),
+    } as never),
+  );
+}
+
+/**
+ * What a record draws: its props, derived values, visual, layout, hidden and its box — its words'
+ * wrap with it (a fresh root's).
+ */
+const drawn = (workspace: CatalogWorkspace) => {
+  const boxes = workspace.root.getGeometry(workspace.root.canvasInputs.keys());
+  return new Map(
+    [...workspace.root.canvasInputs].map(([id, record]) => {
+      const box = boxes.get(id);
+      return [
+        id,
+        JSON.stringify([
+          record.props,
+          record.derivedProps,
+          record.visual,
+          record.layout,
+          record.hidden,
+          box && [box.x, box.y, box.width, box.height].map(Math.round),
+        ]),
+      ];
+    }),
+  );
+};
+
+/** The records the step's text wrap read again (`rewrap` — its candidates), counted. */
+function rewraps(workspace: CatalogWorkspace): () => number {
+  const root = workspace.root as unknown as {
+    rewrap: (candidates: Iterable<string>) => void;
+  };
+  const original = root.rewrap.bind(root);
+  let count = 0;
+  root.rewrap = (candidates) => {
+    const list = [...candidates];
+    count += list.length;
+    original(list);
+  };
+  return () => {
+    const seen = count;
+    count = 0;
+    return seen;
+  };
+}
+
+describe("ADR-326 후속 — a bound Cascader's value write derives what it changes", () => {
+  for (const mode of ["columns", "tree", "drill"] as const)
+    it(`${mode} · open: value writes across levels — records = a fresh root's, a few records planned`, async () => {
+      const { workspace, fresh } = await open(nested(3, 6), {
+        mode,
+        defaultOpen: true,
+        defaultValue: "R1-2-3",
+      });
+      const records = workspace.root.canvasInputs.size;
+      expect(records).toBeGreaterThan(700);
+      const wrapped = rewraps(workspace);
+      for (const value of ["R4-0-5", "R1-2-4", "R0", "R5-5", ""]) {
+        write(workspace, { defaultValue: value });
+        // (The words of the rows the value does not touch keep their wrap.)
+        expect(wrapped(), value).toBeLessThan(records / 4);
+        {
+          expect(drawn(workspace), value).toEqual(drawn(fresh()));
+        }
+        // (Not every item and part — the rows whose state or mark the value changes.)
+        expect(workspace.root.metrics.layoutInputVisits, value).toBeLessThan(
+          records / 4,
+        );
+      }
+      workspace.undo();
+      expect(drawn(workspace)).toEqual(drawn(fresh()));
+      // (Closed, a value written, opened again · another size: the rows' words wrap as a fresh
+      //  root's — the wrap kept under a hidden box is read when the box comes back.)
+      write(workspace, { defaultOpen: false });
+      write(workspace, { defaultValue: "R2-3-4" });
+      write(workspace, { defaultOpen: true });
+      expect(drawn(workspace)).toEqual(drawn(fresh()));
+      write(workspace, { size: "XL" });
+      expect(drawn(workspace)).toEqual(drawn(fresh()));
+    }, 120000);
+
+  it("a start value under a root past the sample window: still a structure write — its row is kept", async () => {
+    const roots = Array.from({ length: 120 }, (_, i) => ({
+      id: `P${i}`,
+      name: `P${i}`,
+      sub: [{ id: `P${i}-0`, name: `P${i}-0` }],
+    }));
+    const { workspace, fresh } = await open(roots, { mode: "drill" });
+    write(workspace, { defaultValue: "P110-0" });
+    expect(drawn(workspace)).toEqual(drawn(fresh()));
+    const kept = () =>
+      [...workspace.root.canvasInputs.values()].some(
+        (record) =>
+          workspace.root.typeOf(record) === "CascaderItem" &&
+          record.props.id === "P110-0",
+      );
+    expect(kept()).toBe(true);
+    write(workspace, { defaultValue: "P1-0" });
+    expect(drawn(workspace)).toEqual(drawn(fresh()));
+    expect(kept()).toBe(false);
+  }, 120000);
+
+  // (수리 검증 판독 h2 — the first start value kept the 101st root: the window's rows were all the
+  //  roots, no `total` — the next value read them as uncut and kept the root.)
+  it("101 roots (window 100) · tree open: a start value past the window, then one inside — the root goes", async () => {
+    const roots = Array.from({ length: 101 }, (_, i) => ({
+      id: `P${i}`,
+      name: `P${i}`,
+      sub: [{ id: `P${i}-0`, name: `P${i}-0` }],
+    }));
+    const { workspace, fresh } = await open(roots, {
+      mode: "tree",
+      defaultOpen: true,
+    });
+    write(workspace, { defaultValue: "P100-0" });
+    expect(drawn(workspace)).toEqual(drawn(fresh()));
+    write(workspace, { defaultValue: "P1-0" });
+    expect(drawn(workspace)).toEqual(drawn(fresh()));
+  }, 120000);
+
+  // (판독 h1 — a level's own table cut by the Builder's height sample: its kept start row.)
+  it("a level table of 110 rows a root, the height sample on: a start value past the sample is kept", async () => {
+    const roots = [0, 1].map((i) => ({ id: `R${i}`, name: `Root ${i}` }));
+    const level2 = [0, 1].flatMap((i) =>
+      Array.from({ length: 110 }, (_, j) => ({
+        id: `R${i}-${j}`,
+        name: `Child ${i}-${j}`,
+        parent: `R${i}`,
+      })),
+    );
+    const { workspace, fresh } = await open(
+      roots,
+      { mode: "drill" },
+      { level2, rowSample: true },
+    );
+    write(workspace, { defaultValue: "R1-100" });
+    expect(drawn(workspace)).toEqual(drawn(fresh()));
+    write(workspace, { defaultValue: "R0-1" });
+    expect(drawn(workspace)).toEqual(drawn(fresh()));
+  }, 120000);
+
+  // (판독 h1 — the same with nested rows: a level's list under the height sample.)
+  it("nested rows of 110 children a root, the height sample on: a start value past the sample is kept (three modes)", async () => {
+    const roots = [0, 1].map((i) => ({
+      id: `R${i}`,
+      name: `Root ${i}`,
+      sub: Array.from({ length: 110 }, (_, j) => ({
+        id: `R${i}-${j}`,
+        name: `C${i}-${j}`,
+      })),
+    }));
+    for (const mode of ["tree", "drill", "columns"] as const) {
+      const { workspace, fresh } = await open(
+        roots,
+        { mode, defaultOpen: true },
+        { rowSample: true },
+      );
+      write(workspace, { defaultValue: "R1-100" });
+      expect(drawn(workspace), mode).toEqual(drawn(fresh()));
+      write(workspace, { defaultValue: "R0-1" });
+      expect(drawn(workspace), mode).toEqual(drawn(fresh()));
+    }
+  }, 120000);
+
+  // (수리 검증 판독 m3 — another field state written with the value: its trigger Button draws it.)
+  it("drill, closed: a value written with isInvalid · isDisabled · isQuiet · isOpen — the trigger draws each, a few records planned", async () => {
+    for (const state of ["isInvalid", "isDisabled", "isQuiet", "isOpen"]) {
+      const { workspace, fresh } = await open(nested(3, 6), {
+        mode: "drill",
+        defaultValue: "R1-0-0",
+      });
+      const records = workspace.root.canvasInputs.size;
+      write(workspace, { defaultValue: "R0-0-0", [state]: true });
+      expect(drawn(workspace), state).toEqual(drawn(fresh()));
+      // (Still the value's few records — not every item and part.)
+      expect(workspace.root.metrics.layoutInputVisits, state).toBeLessThan(
+        records / 4,
+      );
+    }
+  }, 120000);
+
+  // (A value from the top level (no trail drawn) to a level: the crumbs re-plan in order and the
+  //  last shown one read its later siblings' `hidden` before they were re-planned.)
+  it("drill, open, no value: a value written — the trail's last crumb is the last", async () => {
+    const { workspace, fresh } = await open(nested(2, 3), {
+      mode: "drill",
+      defaultOpen: true,
+    });
+    write(workspace, { defaultValue: "R1-1" });
+    expect(drawn(workspace)).toEqual(drawn(fresh()));
+  }, 120000);
+
+  // (판독 h4 — a start value written as a variable: the run's value changes (the Preview's
+  //  `setState`) — the field and its items follow it, as a fresh root reads it.)
+  it("a start value `{{ chosen }}`: the variable's value changes — items follow (refreshState)", async () => {
+    const values = new Map<string, unknown>([["chosen", "R1-1"]]);
+    const read = (id: string) =>
+      id.includes("chosen") ? values.get("chosen") : undefined;
+    const { workspace, fresh } = await open(
+      nested(2, 3),
+      { mode: "tree", defaultOpen: true, defaultValue: "{{ chosen }}" },
+      { read },
+    );
+    expect(drawn(workspace)).toEqual(drawn(fresh()));
+    values.set("chosen", "R2-1");
+    workspace.root.refreshState(new Set(["chosen"]));
+    expect(drawn(workspace)).toEqual(drawn(fresh()));
+  }, 120000);
+
+  // (판독 h5 — opened with another value in one write: the trigger's open state too.)
+  it("drill, closed: one write opens it and picks another leaf — the trigger draws open", async () => {
+    const { workspace, fresh } = await open(nested(3, 3), {
+      mode: "drill",
+      defaultValue: "R0-0-0",
+    });
+    write(workspace, { isOpen: true, defaultValue: "R0-0-1" });
+    expect(drawn(workspace)).toEqual(drawn(fresh()));
+    // (Closed again, alone: the trigger draws closed.)
+    write(workspace, { isOpen: false });
+    expect(drawn(workspace)).toEqual(drawn(fresh()));
+  }, 120000);
+});
+
+/** Words 10 px each, wrapped at the box's width (a fixed measure — `rewrapUsedBorder`'s). */
+const measure: CatalogTextMeasure = (text, font, maxWidth) => {
+  const line = font.fontSize * font.lineHeight;
+  const words = text.split(" ");
+  if (maxWidth === undefined)
+    return {
+      width: text.length * 10,
+      exactWidth: text.length * 10,
+      minWidth: Math.max(...words.map((word) => word.length)) * 10,
+      height: line,
+    };
+  const perLine = Math.max(1, Math.floor(maxWidth / 10));
+  let lines = 1;
+  let used = 0;
+  for (const word of words) {
+    const need = used ? used + 1 + word.length : word.length;
+    if (need <= perLine) used = need;
+    else if (used) {
+      lines += 1;
+      used = word.length;
+    } else used = word.length;
+  }
+  return { width: maxWidth, height: lines * line };
+};
+
+describe("ADR-326 후속 판독 h3 — an open overlay under a box shown again", () => {
+  it("a Popover in a collapsed Disclosure, its text written: expanded again, the text wraps as a fresh root's", async () => {
+    const library = await buildCodeCatalogLibrary();
+    const engine = await nodeLayoutEngine();
+    const make = (graph: CatalogGraph) =>
+      new CatalogWorkspace(
+        graph,
+        new CatalogStorage(indexedDB, `adr326-h3-${Math.random()}`),
+        {
+          engine,
+          viewport: { width: 1200, height: 900 },
+          autosaveSchedule: () => {},
+          textMeasure: measure,
+        },
+      );
+    const graph = new CatalogGraph(
+      newCatalogProjectDocument({
+        projectId: "project:project:adr326-h3" as EntryId<"project">,
+        name: "ADR-326 h3",
+      }),
+      library,
+    );
+    const workspace = make(graph);
+    const id = (name: string) => `project:node:${name}` as NodeId;
+    const set = (value: unknown) => ({ kind: "set", value });
+    const node = (
+      name: string,
+      definition: string,
+      children: string[] = [],
+      props: Record<string, unknown> = {},
+    ) => ({
+      kind: "node" as const,
+      id: id(name),
+      definitionId: `lib:definition:${definition}` as never,
+      children: children.map(id),
+      props: props as never,
+      sizing: {},
+      visual: {},
+      descendantOverrides: [],
+    });
+    workspace.execute(
+      insertNodes({
+        parent: { kind: "node", id: BODY },
+        entries: [
+          node("disc", "type-Disclosure", ["panel"], {
+            isExpanded: set(true),
+          }),
+          node("panel", "type-DisclosurePanel", ["pop"]),
+          node("pop", "origin-component-popover", [], { isOpen: set(true) }),
+        ],
+        rootIds: [id("disc")],
+        newId: workspace.newId,
+      }),
+    );
+    const root = workspace.root;
+    const typed = (ws: CatalogWorkspace, type: string) =>
+      [...ws.root.canvasInputs.values()].find(
+        (record) => ws.root.typeOf(record) === type,
+      )!;
+    const popover = typed(workspace, "Popover");
+    const region = root.canvasInputs.get(popover.children.at(-1)!)!;
+    workspace.execute(
+      catalogSlotCommands.fill(
+        workspace.itemOfRecord(region.id)!.target as never,
+        "lib:definition:text" as never,
+        workspace.newId,
+        { children: set("abc") } as never,
+      ),
+    );
+    const text = [...root.canvasInputs.values()].find(
+      (record) => record.props.children === "abc",
+    )!.sourceId as NodeId;
+    const change = (target: unknown, fields: Record<string, unknown>) =>
+      workspace.execute(setFields({ targets: [target], ...fields } as never));
+    change(workspace.itemOfRecord(popover.id)!.target, {
+      sizing: { width: set(180) },
+    });
+    const box = (ws: CatalogWorkspace) => {
+      const record = [...ws.root.canvasInputs.values()].find(
+        (each) => each.sourceId === text,
+      )!;
+      const rect = ws.root.getGeometry([record.id]).get(record.id)!;
+      return [rect.width, rect.height].map(Math.round);
+    };
+    change(
+      { kind: "node", id: id("disc") },
+      { props: { isExpanded: set(false) } },
+    );
+    change(
+      { kind: "node", id: text },
+      { props: { children: set("Word ".repeat(38)) } },
+    );
+    change(
+      { kind: "node", id: id("disc") },
+      { props: { isExpanded: set(true) } },
+    );
+    const fresh = make(
+      new CatalogGraph(structuredClone(graph.exportDocument()), library),
+    );
+    expect(box(fresh)[1]).toBeGreaterThan(100);
+    expect(box(workspace)).toEqual(box(fresh));
+  }, 60000);
+});

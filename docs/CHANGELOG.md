@@ -30,6 +30,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Canvas에서 요소를 선택하면 Navigator의 Layers 목록이 위나 아래로 필요한 만큼 스크롤해 선택 행과 펼쳐진 자식 행을 함께 표시한다. 펼친 목록이 패널보다 길면 선택 행부터 보여주고, 이미 모두 보이면 스크롤 위치를 유지한다.
 
+## [ADR-326 Implemented — Cascader 열린 목록을 원본 노드로] - 2026-11-29
+
+ADR-326 종결 (Phase 6). Cascader 의 열린 목록이 Select 와 같은 원본 노드 구조이고, 「Open」 을 켜면 Canvas 가 세 방식의 열린 화면을 Preview 와 같게 그린다.
+
+### Changed
+
+- ADR-322 의 결정 1 (기본 방식 columns) · 결정 11 (열린 내용을 실행 중 요소로 직접 그림) · R6 (Canvas 는 열린 목록을 그리지 않음) 을 대체했다 — 나머지 결정은 그대로.
+
+### Fixed
+
+- 5,000 항목을 연결한 Cascader 의 값을 Design 패널에서 바꾸면 1 초 넘게 멈추던 문제를 고쳤다 — 실제 Builder 의 값 쓰기 + 다음 그리기가 Chrome 4.1 s → 0.38 ~ 0.44 s, WebKit 5.5 s → 0.33 ~ 0.45 s (세 방식 · 열린 상태). 값 쓰기가 늘 구조 변경으로 다뤄져 필드 전체를 다시 해석하던 것을, 시작 값이 남길 행이 바뀔 때 (창 · 높이 표본이 행을 자른 경우) 만 그렇게 한다. 값이 바꾸는 항목의 행 상태 · check 표시만 다시 파생하고, 숨은 상자 아래의 줄바꿈은 다시 읽지 않는다.
+- 같이 찾은 것: Cascader 의 「Open」 만 바꾸면 여는 버튼이 열린 칠을 따라가지 않던 것, drill 에서 값 없이 연 필드에 값을 쓰면 경로 줄의 마지막 조각 표시가 남던 것.
+
+### Verified
+
+- live Chrome · WebKit 26 개 하니스 통과 · 5,000 항목 열기 속도 기준 안 (Select 1,000 대비 — Chrome 1x · 4x ×0.22 ~ 0.38, WebKit 1x ×0.38 ~ 0.45) · 번들 상한 안 · VoiceOver 청취 확인.
+- 알려진 비용: 5,000 항목을 연결한 Cascader 의 항목 label 을 Builder 에서 바꾸면 한 번에 약 4.3 초 걸린다 (항목 수에 비례). 값 쓰기도 높이 표본에 행이 잘린 적 있는 필드 · 뿌리가 정확히 100 개인 필드는 아직 약 1.2 초다 (다음 후속 후보).
+
 ## [ADR-326 Phase 5 후속 — Cascader 를 원본 (ReUI) 동작에 맞춤] - 2026-11-29
 
 Cascader 의 기본 동작을 ReUI Cascader 원본에 맞췄다 (「가벼운 쪽」 — RAC 조립은 그대로).

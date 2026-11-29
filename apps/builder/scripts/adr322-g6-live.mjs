@@ -211,7 +211,7 @@ try {
       );
     const lazy = add("Cascader");
     bind(lazy, "regions");
-    set(lazy, { label: "Lazy" });
+    set(lazy, { label: "Lazy", mode: "columns", searchScope: "global" });
     const lazyTree = add("Cascader");
     bind(lazyTree, "regions");
     set(lazyTree, { label: "LazyTree", mode: "tree" });
@@ -220,10 +220,10 @@ try {
     set(lazyDrill, { label: "LazyDrill", mode: "drill" });
     const dup = add("Cascader");
     bind(dup, "dup");
-    set(dup, { label: "Dup", name: "dup" });
+    set(dup, { label: "Dup", name: "dup", mode: "columns" });
     const mapped = add("Cascader");
     bind(mapped, "regions", "name");
-    set(mapped, { label: "Mapped", name: "mapped" });
+    set(mapped, { label: "Mapped", name: "mapped", mode: "columns" });
     const button = add("Button");
     set(button, { label: "Set unopened branch" });
     ws.execute(
@@ -250,7 +250,7 @@ try {
     );
     const plain = add("Cascader");
     bind(plain, "plain");
-    set(plain, { label: "Plain" });
+    set(plain, { label: "Plain", mode: "columns" });
     // A Form with a required Cascader (the origin's sample items) named `category`.
     const form = add("Form");
     const field = "project:node:g6-category";
@@ -273,7 +273,7 @@ try {
         newId: ws.newId,
       }),
     );
-    set(field, { label: "Category", name: "category", isRequired: true });
+    set(field, { label: "Category", name: "category", isRequired: true, mode: "columns" });
     ws.selectItems([]);
   }, API);
   await settle(page, 2000);
@@ -418,7 +418,10 @@ try {
   await pub.locator('[role="treegrid"] [role="row"]').first().focus();
   await pub.keyboard.press("ArrowRight");
   await settle(pub, 600);
-  const treeRows = await pub.locator('[role="treegrid"] [role="row"]').allTextContents();
+  // (A row's name is its label part — a branch row also holds its item count, ADR-326 Phase 5 후속.)
+  const treeRows = await pub.$$eval('[role="treegrid"] [role="row"]', (rows) =>
+    rows.map((row) => (row.querySelector('[slot="label"]') ?? row).textContent),
+  );
   await closeAll();
   await opener("LazyDrill").focus();
   await pub.keyboard.press("Enter");
@@ -429,7 +432,10 @@ try {
   await pub.locator('[role="grid"] [role="row"]').first().focus();
   await pub.keyboard.press("Enter");
   await settle(pub, 600);
-  const drillRows = await pub.locator('[role="grid"] [role="row"]').allTextContents();
+  // (A row's name is its label part — a branch row also holds its item count, ADR-326 Phase 5 후속.)
+  const drillRows = await pub.$$eval('[role="grid"] [role="row"]', (rows) =>
+    rows.map((row) => (row.querySelector('[slot="label"]') ?? row).textContent),
+  );
   await closeAll();
   record(
     "3 tree · drill — 서울 펼침 · 들어가기 → 강남구 · 중구",

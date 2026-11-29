@@ -163,15 +163,15 @@ try {
       const f = (id) => `data:field:${id}`;
       const search = add("Cascader");
       bind(search, "regions", { value: f("r-id"), parentId: f("r-parent") });
-      set(search, { label: "Region" });
+      set(search, { label: "Region", mode: "columns", searchScope: "global" });
       const multi = add("Cascader");
-      set(multi, { label: "Multi", selectionMode: "multiple" });
+      set(multi, { label: "Multi", selectionMode: "multiple", mode: "columns" });
       const any = add("Cascader");
-      set(any, { label: "Any", allowsBranchSelection: true });
+      set(any, { label: "Any", allowsBranchSelection: true, mode: "columns" });
       const anyDrill = add("Cascader");
       set(anyDrill, { label: "AnyDrill", allowsBranchSelection: true, mode: "drill" });
       const ruled = add("Cascader");
-      set(ruled, { label: "Ruled", defaultValue: "books" });
+      set(ruled, { label: "Ruled", defaultValue: "books", mode: "columns" });
       const rule = (value) => {
         const button = add("Button");
         set(button, { label: `Set ${value}` });
@@ -197,7 +197,7 @@ try {
       rule("desktops");
       const big = add("Cascader");
       bind(big, "big", { value: f("b-id"), children: f("b-sub") });
-      set(big, { label: "Big" });
+      set(big, { label: "Big", mode: "columns" });
       const bigTree = add("Cascader");
       bind(bigTree, "big", { value: f("b-id"), children: f("b-sub") });
       set(bigTree, { label: "BigTree", mode: "tree" });

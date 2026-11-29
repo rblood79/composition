@@ -393,6 +393,12 @@ export type CatalogRowSource = ((
     ownerId: NodeId,
     instancePath: readonly string[],
   ) => Readonly<Record<string, unknown>>;
+  /**
+   * ADR-326 후속 — a bound Cascader's level rows were cut by the Builder's height sample: its start
+   * keys keep rows the sample would drop, so another start value is a structure write
+   * (`writesCascaderRows`). Absent = not told.
+   */
+  readonly cascaderCut?: (cascaderId: string) => void;
 };
 /** `useAsyncList`'s load state of a collection (S2 `LoadingState` — the states a load passes). */
 export type CatalogLoadingState =
@@ -1892,18 +1898,14 @@ export function resolveCatalogNode(
       }
     return [...keys];
   };
-  /** The keys the nearest bound Cascader above a level item keeps (its resolution set them). */
-  const cascaderKeepOf = (
-    entry: NodeEntry,
-  ): ReadonlySet<string> | undefined => {
+  /** The nearest bound Cascader above a level item (its resolution set its keys). */
+  const cascaderAbove = (entry: NodeEntry): string | undefined => {
     for (
       let owner = graph.ownerOf(entry.id);
       owner;
       owner = graph.ownerOf(owner as NodeId)
-    ) {
-      const keep = cascaderKeeps.get(owner);
-      if (keep) return keep;
-    }
+    )
+      if (cascaderKeeps.has(owner)) return owner;
     return undefined;
   };
   const repeatRows = (
@@ -1929,8 +1931,12 @@ export function resolveCatalogNode(
           : all;
       if (!own) return own;
       const sampled = sampledRows(own, `${instancePath.join("/")}::${id}`);
-      // (ADR-326 §4.7 — the start keys' rows stay past the sample, in their place.)
-      const keep = level ? cascaderKeepOf(entry) : undefined;
+      // (ADR-326 §4.7 — the start keys' rows stay past the sample, in their place. A cut tells the
+      //  root: another start value keeps other rows — `CatalogRowSource.cascaderCut`.)
+      const owner = level ? cascaderAbove(entry) : undefined;
+      if (owner !== undefined && sampled.length < own.length)
+        rows?.cascaderCut?.(owner);
+      const keep = owner === undefined ? undefined : cascaderKeeps.get(owner);
       if (!keep?.size || sampled.length === own.length) return sampled;
       const shown = new Set(sampled);
       const kept = own.filter(

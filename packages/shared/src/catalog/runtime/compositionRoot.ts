@@ -162,7 +162,8 @@ import {
 } from "./libraryVisual";
 import { catalogPickerMenuWidth } from "./pickerMenuWidth";
 import { PICKER_POPOVER_TYPES } from "./pickerSelection";
-import { catalogCascaderItemDependents,
+import {
+  catalogCascaderItemDependents,
   catalogCascaderOfItemsRecord,
   catalogCascaderOpenRecords,
   CASCADER_TREE_INDENT,
@@ -327,7 +328,10 @@ import {
   type CatalogStateSource,
 } from "./stateTemplate";
 import { catalogBindingQuery } from "./viewQuery";
-import { resolveTableColumnKey } from "../../collections/resolveCollectionItems";
+import {
+  COLLECTION_ROW_PROJECTION_WINDOW_LIMIT,
+  resolveTableColumnKey,
+} from "../../collections/resolveCollectionItems";
 import {
   CATALOG_COLUMN_HIDDEN_PROP,
   CATALOG_COLUMN_PROJECTION_PROPS,
@@ -2459,6 +2463,8 @@ export class CatalogCompositionRoot {
   >();
   /** A windowed owner's body record id, as last found (checked on use). */
   private readonly rowBodies = new Map<string, string>();
+  /** ADR-326 후속 — the bound Cascaders whose rows a height sample cut (`CatalogRowSource.cascaderCut`). */
+  private readonly cascaderCuts = new Set<string>();
   /** `CatalogRootOptions.rowSample`. */
   private readonly rowSample?: boolean;
   private readonly stateSource?: CatalogStateSource;
@@ -2682,6 +2688,9 @@ export class CatalogCompositionRoot {
               this.viewStateSource(),
               instancePath,
             ),
+          cascaderCut: (cascaderId: string) => {
+            this.cascaderCuts.add(cascaderId);
+          },
         },
       );
     this.tableState = options.tableState;
@@ -7337,12 +7346,20 @@ export class CatalogCompositionRoot {
     parentRects?: ReadonlyMap<string, LayoutResult>,
   ): Set<string> {
     const scope = new Set<string>();
+    const list = [...ids];
+    const named = new Set(list);
+    // (Under a parent read again, a child not written in this step that has no box (hidden) keeps
+    //  its words' wrap — `rewrap` reads none under it; shown again, it is written. A bound Cascader
+    //  of 5,000 leaves had its 27,825 records — all but a level's rows hidden — visited on each
+    //  value write.)
+    const keepsWrap = (id: string) =>
+      !named.has(id) && this.records.get(id)?.hidden === true;
     const visit = (id: string) => {
       if (scope.has(id)) return;
       scope.add(id);
-      for (const child of this.records.get(id)?.children ?? []) visit(child);
+      for (const child of this.records.get(id)?.children ?? [])
+        if (!keepsWrap(child)) visit(child);
     };
-    const list = [...ids];
     const parentsAfter = parentRects
       ? this.layout.getLayoutsForIds(
           list.flatMap((id) => {
@@ -9513,6 +9530,31 @@ export class CatalogCompositionRoot {
       this.runtime.graph.getDefinition(node.definitionId)?.name === "Cascader"
     );
   }
+  /**
+   * ADR-326 후속 — whether a step's write of a bound Cascader's start value changes which rows it
+   * has: its start keys only keep rows the window (`keepKeys` — the roots past it) or the height
+   * sample would cut. When nothing of its rows was cut as last read — every root inside the window,
+   * no sample cut a level (`cascaderCuts`) — another start value reads the same rows: a value
+   * write. (A Cascader of 5,000 leaves under five roots re-resolved its 27,826 records on each value
+   * write — 1.25 s.) A variable's write stays a structure write (`refreshState`).
+   */
+  private writesCascaderRows(op: { id: string; key: string }): boolean {
+    if (!this.writesCascaderStart(op)) return false;
+    if (this.cascaderCuts.has(op.id)) return true;
+    const prefix = `${op.id}|items|`;
+    let read = false;
+    for (const [key, rows] of this.rowsRead) {
+      if (!key.startsWith(prefix)) continue;
+      read = true;
+      // (A root kept past the window leaves no `total` when the kept rows are all of them.)
+      if (
+        (rows as { total?: number }).total !== undefined ||
+        rows.length >= COLLECTION_ROW_PROJECTION_WINDOW_LIMIT
+      )
+        return true;
+    }
+    return !read;
+  }
   /** ADR-261 Decision 4: whether a prop write is a project component property's value. */
   private writesComponentProperty(op: { id: string; key: string }): boolean {
     const node = this.runtime.graph.getEntry(op.id);
@@ -9552,7 +9594,7 @@ export class CatalogCompositionRoot {
           !this.writesComponentProperty(op) &&
           !this.writesPresentWith(op) &&
           !this.writesFilterChips(op) &&
-          !this.writesCascaderStart(op)) ||
+          !this.writesCascaderRows(op)) ||
         [
           "patchNodeVisual",
           "patchNodeSizing",

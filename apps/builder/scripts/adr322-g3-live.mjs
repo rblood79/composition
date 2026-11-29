@@ -253,20 +253,30 @@ try {
     .first()
     .click();
   await settle(pub, 400);
-  const topRows = await pub
-    .locator('[role="grid"] [role="row"]')
-    .allTextContents();
+  // (ADR-326 Phase 5 후속 — the trail names the levels entered only (no top-level crumb): its first
+  //  crumb is Electronics' level; 「Back」 goes up from there to the top. A row's name is its label
+  //  part — a branch row also holds its item count.)
+  const rowNames = () =>
+    pub.$$eval('[role="grid"] [role="row"]', (rows) =>
+      rows.map((row) => row.querySelector('[slot="label"]')?.textContent ?? row.textContent),
+    );
+  const crumbRows = await rowNames();
+  await pub.locator('[role="dialog"] button[slot="back"]').click();
+  await settle(pub, 400);
+  const topRows = await rowNames();
   const afterCrumb = await focused(pub);
   await pub.keyboard.press("Escape");
   await settle(pub, 500);
   record(
-    "D2 drill — 다시 열면 고른 단계 · 그 행 [selected] · breadcrumb 으로 첫 단계 · focus 유지 · Esc 닫힘",
+    "D2 drill — 다시 열면 고른 단계 · 그 행 [selected] · 경로 첫 조각 = Electronics 단계 · 「뒤로」 로 첫 단계 · focus 유지 · Esc 닫힘",
     /row "Smartphones"[^¶\n]*\[selected\]/.test(gridSnap) &&
+      crumbRows.join(",") === "Computers,Phones" &&
       topRows.join(",") === "Electronics,Clothing,Books" &&
       afterCrumb !== "body" &&
       (await dialogs(pub)) === 0,
     {
       snap: gridSnap.replace(/\n/g, " ¶ ").slice(0, 500),
+      crumbRows,
       topRows,
       afterCrumb,
       dialogs: await dialogs(pub),

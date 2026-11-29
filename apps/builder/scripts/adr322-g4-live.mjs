@@ -191,7 +191,7 @@ try {
       // 1. flat, 120 roots.
       const flat = add("Cascader");
       bind(flat, "regions", { value: f("r-id"), parentId: f("r-parent") });
-      set(flat, { defaultValue: "R120-1", label: "Region" });
+      set(flat, { defaultValue: "R120-1", label: "Region", mode: "columns" });
       // 2. a table per level.
       const level = add("Cascader");
       bind(level, "cats", { value: f("c-id") });
@@ -237,7 +237,7 @@ try {
       // 3. a repeated key.
       const dup = add("Cascader");
       bind(dup, "dup", { value: f("d-id"), parentId: f("d-parent") });
-      set(dup, { defaultValue: "A", label: "Place", description: "Pick one" });
+      set(dup, { defaultValue: "A", label: "Place", description: "Pick one", mode: "columns" });
       ws.selectItems([]);
       return { flat, level, dup };
     },
@@ -350,7 +350,7 @@ try {
         ...document
           .querySelector('[role="menu"]')
           .querySelectorAll('[role^="menuitem"]'),
-      ].map((row) => row.textContent.trim()),
+      ].map((row) => (row.querySelector('[slot="label"]') ?? row).textContent.trim()),
     );
   const top = await menuRows();
   // (Scroll down a box at a time, gathering every row drawn on the way.)

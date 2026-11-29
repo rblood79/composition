@@ -71,18 +71,19 @@ const canvasRecords = () =>
     if (!field) return null;
     const rows = [];
     const items = [];
-    const visit = (id) => {
+    // (ADR-326 — the items are under the closed Popover node: they count as hidden with it.)
+    const visit = (id, closed = false) => {
       const rec = r.canvasInputs.get(id);
       if (!rec) return;
       const type = r.typeOf(rec);
+      const hidden = closed || rec.hidden === true;
       if (type === "CascaderItem") {
-        items.push({ id, hidden: rec.hidden === true });
-        for (const child of rec.children) visit(child);
+        items.push({ id, hidden });
+        for (const child of rec.children) visit(child, hidden);
         return;
       }
-      if (rec.hidden) return;
-      if (visible.includes(type)) rows.push({ id, type });
-      for (const child of rec.children) visit(child);
+      if (!hidden && visible.includes(type)) rows.push({ id, type });
+      for (const child of rec.children) visit(child, hidden);
     };
     visit(field.id);
     const g = canvas.boundsOf(field.id);

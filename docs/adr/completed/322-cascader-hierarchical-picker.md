@@ -4,6 +4,8 @@
 
 Implemented — 2026-11-27 (Accepted 2026-11-27 · Proposed 2026-11-26)
 
+- **일부 대체 — [ADR-326](326-cascader-open-content-nodes.md) (2026-11-28 ~ 29)**: 결정 11 (열린 내용을 실행 중 RAC 요소로 직접 그림 · DOM 전용 CSS `CASCADER_PANEL_STYLES`) 과 R6 (Canvas 는 열린 목록을 그리지 않음) 을 대체 — 열린 내용은 원본의 노드 (`Popover > 머리줄 frame + Breadcrumbs + CascaderList > CascaderItem`) 이고 Canvas 는 「Open」 이면 막 연 화면을 그린다. 결정 1 (기본 방식 `columns`) 도 대체 — 기본 `drill` (ADR-326 Phase 5 후속, 원본 ReUI 정렬). 나머지 결정 · D1 예외 (폼 값 input) 는 유효.
+
 - **구현 판독 수리 (2026-11-28)**. Round 4의 HIGH 4건을 고치고 Chrome·WebKit에서 확장 G6를 각각 12/12 통과했다. 필수 폼은 첫 렌더부터 검증하고, 원격 계층의 조회·부모 연결은 컬렉션 행 키를 사용하며 선택값은 필드 매핑을 따른다. 미로드 가지의 규칙 쓰기와 형제 ID 충돌도 재검증했다. [Round 5](../reviews/322.md#round-5--2026-11-27-reviewer-codex)
 
 - **Implemented 근거 (2026-11-27)**: Gate G0 ~ G6 통과 (각 Phase 블록 · [breakdown §8](../design/322-cascader-hierarchical-picker-breakdown.md)) · G6 의 VoiceOver 청취는 사용자 확인 「들었고 문제 없음」 (2026-11-27 선택 질문 — 여는 버튼 이름 · columns 하위 menu 와 「불러오는 중…」 · tree 행의 단계 · 펼침 · 필수 빈 값의 오류 문구) · Phase 6 커밋 지시.
