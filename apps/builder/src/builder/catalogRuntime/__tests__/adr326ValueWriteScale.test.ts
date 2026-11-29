@@ -1,6 +1,8 @@
 import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
 import {
+  detachInstances,
+  groupNodes,
   insertCollectionItem,
   insertNodes,
   setFields,
@@ -685,5 +687,96 @@ describe("ADR-326 후속 판독 h3 — an open overlay under a box shown again",
     );
     expect(box(fresh)[1]).toBeGreaterThan(100);
     expect(box(workspace)).toEqual(box(fresh));
+  }, 60000);
+});
+
+// (2026-11-29 — found in the value-write follow-up, there since ADR-322: a level table's rows
+//  refreshed re-resolved that level's list only; the value's row gone, renamed or its root a leaf,
+//  the open Button kept the old value text and a `drill` box its old trail and 「Back」.)
+describe("ADR-326 후속 — a level table's rows refreshed: the value text, trail, 「Back」 and notice follow", () => {
+  const changed = (a: Map<string, string>, b: Map<string, string>) =>
+    [...new Set([...a.keys(), ...b.keys()])].filter(
+      (id) => a.get(id) !== b.get(id),
+    );
+  const rowsOf = (n: number) =>
+    [0, 1].flatMap((i) =>
+      Array.from({ length: n }, (_, j) => ({
+        id: `R${i}-${j}`,
+        name: `Child ${i}-${j}`,
+        parent: `R${i}`,
+      })),
+    );
+  for (const mode of ["columns", "tree", "drill"] as const)
+    for (const isOpen of [true, false])
+      it(`${mode} · ${isOpen ? "open" : "closed"}: the value's row gone, renamed, its root a leaf, a key repeated — records = a fresh root's`, async () => {
+        const roots = [0, 1].map((i) => ({ id: `R${i}`, name: `Root ${i}` }));
+        const level2 = rowsOf(5);
+        const { workspace, fresh } = await open(
+          roots,
+          { mode, defaultOpen: isOpen, defaultValue: "R1-3" },
+          { level2 },
+        );
+        expect(changed(drawn(workspace), drawn(fresh()))).toEqual([]);
+        for (const rows of [
+          rowsOf(2),
+          rowsOf(5).map((row) =>
+            row.id === "R1-3" ? { ...row, name: "Renamed" } : row,
+          ),
+          rowsOf(5).filter((row) => row.parent === "R0"),
+          // (A key repeated, then not: the repeated-key notice in the Description's place.)
+          [...rowsOf(5), { id: "R1-3", name: "Again", parent: "R1" }],
+          rowsOf(5),
+        ]) {
+          level2.splice(0, level2.length, ...rows);
+          workspace.refreshRows(["t2"]);
+          expect(changed(drawn(workspace), drawn(fresh()))).toEqual([]);
+        }
+      }, 60000);
+  // (Stop 판독 — the Description in a Frame the author put around it: its notice too.)
+  it("a Description in a Frame: a key repeated in the level table, then not — its notice follows", async () => {
+    const roots = [0, 1].map((i) => ({ id: `R${i}`, name: `Root ${i}` }));
+    const level2 = rowsOf(5);
+    const { workspace, fresh } = await open(roots, {}, { level2 });
+    const root = workspace.root;
+    workspace.execute(
+      detachInstances({ ids: [PLACED], newId: workspace.newId }),
+    );
+    const field = () =>
+      [...root.canvasInputs.values()].find(
+        (record) => root.typeOf(record) === "Cascader",
+      )!;
+    const description = field()
+      .children.map((id) => root.canvasInputs.get(id)!)
+      .find((record) => root.typeOf(record) === "Description")!;
+    workspace.execute(
+      groupNodes({
+        ids: [description.sourceId as NodeId],
+        group: {
+          kind: "node",
+          id: workspace.newId("node"),
+          definitionId: "lib:definition:type-frame",
+          children: [],
+          props: {},
+          visual: {},
+          sizing: {},
+          descendantOverrides: [],
+        } as unknown as NodeEntry,
+        newId: workspace.newId,
+      }),
+    );
+    const frame = field()
+      .children.map((id) => root.canvasInputs.get(id)!)
+      .find((record) => root.typeOf(record) === "frame")!;
+    expect(
+      frame.children.map((id) => root.typeOf(root.canvasInputs.get(id)!)),
+    ).toEqual(["Description"]);
+    for (const rows of [
+      [...rowsOf(5), { id: "R1-3", name: "Again", parent: "R1" }],
+      rowsOf(5),
+    ]) {
+      level2.splice(0, level2.length, ...rows);
+      workspace.refreshRows(["t2"]);
+      expect(changed(drawn(workspace), drawn(fresh()))).toEqual([]);
+    }
   }, 60000);
 });

@@ -2,6 +2,7 @@ import type { CatalogCascaderLevels } from "./cascaderLevels";
 import { catalogSelectionCountText } from "../document/selectionCountValue";
 import type { CatalogConsumerNode } from "./compositionRoot";
 import { CASCADER_TRAIL_SLOTS } from "../document/cascaderOrigins";
+import { PART_FRAME_TYPES } from "../../domain/componentTraits";
 
 /**
  * ADR-322 — Cascader: a field that drills into a hierarchy (breakdown §4.2). Pure over consumer
@@ -1084,6 +1085,33 @@ export function catalogCascaderItemDependents(
   ];
 }
 
+/**
+ * A Cascader's Description — past the layout frames the author put around it, as its notice is read
+ * (`catalogPartParent`) — and those frames after it (a frame's presence reads its parts').
+ */
+function cascaderDescriptionParts(
+  cascader: CatalogConsumerNode,
+  get: Lookup,
+  typeOf: TypeOf,
+): CatalogConsumerNode[] {
+  const out: CatalogConsumerNode[] = [];
+  const visit = (node: CatalogConsumerNode) => {
+    for (const id of node.children) {
+      const part = get(id);
+      if (!part) continue;
+      const type = typeOf(part);
+      if (type === "Description") out.push(part);
+      else if (PART_FRAME_TYPES.has(type)) {
+        const before = out.length;
+        visit(part);
+        if (out.length > before) out.push(part);
+      }
+    }
+  };
+  visit(cascader);
+  return out;
+}
+
 /** A Cascader's open Button and its value text · glyph (`catalogCascaderOfTriggerPart`). */
 function cascaderTriggerParts(
   cascader: CatalogConsumerNode,
@@ -1187,18 +1215,33 @@ function cascaderValueDependents(
 /**
  * The records a Cascader's just-opened screen derives: every level's items — a `tree` · `drill`
  * screen shows deeper ones — and their parts (`rows`), a `drill` trail (not drawn on the top level),
- * its crumbs and their label Texts, and 「Back」 — not drawn on the top level (`trail`).
+ * its crumbs and their label Texts, and 「Back」 — not drawn on the top level (`trail`), and the
+ * field itself with its Description and open Button (`field`).
  */
 export function catalogCascaderOpenRecords(
   cascader: CatalogConsumerNode,
   get: Lookup,
   typeOf: TypeOf,
-  give: { readonly rows: boolean; readonly trail: boolean } = {
+  give: {
+    readonly rows: boolean;
+    readonly trail: boolean;
+    /**
+     * The field's own records too — itself and its Description (the repeated-key notice) · its open
+     * Button and value text · glyph: a key repeated or not any more, the value's row gone or renamed.
+     */
+    readonly field?: boolean;
+  } = {
     rows: true,
     trail: true,
   },
 ): CatalogConsumerNode[] {
-  const out: CatalogConsumerNode[] = [];
+  const out: CatalogConsumerNode[] = give.field
+    ? [
+        cascader,
+        ...cascaderDescriptionParts(cascader, get, typeOf),
+        ...cascaderTriggerParts(cascader, get, typeOf),
+      ]
+    : [];
   const visit = (item: CatalogConsumerNode) => {
     out.push(item);
     for (const id of item.children) {

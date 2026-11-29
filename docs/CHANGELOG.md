@@ -60,6 +60,12 @@ Gantt 시간축에 선행 작업·의존 위반과 진행률을 표시한다. �
 
 - Canvas에서 요소를 선택하면 Navigator의 Layers 목록이 위나 아래로 필요한 만큼 스크롤해 선택 행과 펼쳐진 자식 행을 함께 표시한다. 펼친 목록이 패널보다 길면 선택 행부터 보여주고, 이미 모두 보이면 스크롤 위치를 유지한다.
 
+## [ADR-326 후속 — 단계 표 행이 바뀐 뒤 Cascader 값 글자] - 2026-11-29
+
+### Fixed
+
+- 단계마다 다른 표를 연결한 Cascader 에서 하위 단계 표의 행을 지우거나 이름을 바꾸면, Canvas 의 값 글자 · drill 의 경로 줄 · 「뒤로」 가 옛 상태로 남던 문제를 고쳤다. 하위 표에 key 가 겹치거나 풀릴 때의 알림도 바로 바뀐다 (Description 을 frame 으로 감싸도 같다) (Chrome · WebKit live 확인 — 다시 연 문서와 같다).
+
 ## [ADR-326 Implemented — Cascader 열린 목록을 원본 노드로] - 2026-11-29
 
 ADR-326 종결 (Phase 6). Cascader 의 열린 목록이 Select 와 같은 원본 노드 구조이고, 「Open」 을 켜면 Canvas 가 세 방식의 열린 화면을 Preview 와 같게 그린다.

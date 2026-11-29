@@ -26,6 +26,8 @@ Implemented — 2026-11-29 (G6 — live 전체 Chrome · WebKit 26 / 26 · HC4 �
 
 > **후속 — 값 쓰기 수리 (2026-11-29, 사용자 「고친다면 별도 후속 작업 시작해」)** — [breakdown §9 「R4 후속」](../design/326-cascader-open-content-nodes-breakdown.md#9-phase-결과): 5,000 항목 연결 필드의 값 쓰기가 늘 구조 변경 · 항목 전체 다시 파생 · 숨은 행까지 줄바꿈이던 것을, 시작 값이 남길 행이 바뀔 때만 구조 변경 (창 · 높이 표본이 행을 자른 경우) · 바뀌는 항목만 · 숨은 자식 아래로 내려가지 않게. 실제 Builder 값 쓰기 + 다음 그리기 Chrome 4.1 s → 0.38 ~ 0.44 s · WebKit 5.5 s → 0.33 ~ 0.45 s, 쓴 뒤 record = 다시 연 문서. 판독 1 (5 건) 모두 수리 · 원복 RED. 수리 검증 판독 — MEDIUM 1 (값과 `isInvalid` · `isDisabled` · `isQuiet` 를 한 번에 쓰면 여는 Button 에 옛 상태) 수리, HIGH 2 (결과는 맞고 속도만 수리 전 그대로 — 높이 표본에 한 번 잘린 필드 · 뿌리가 정확히 100 개, 각 약 1.2 s) 도 사용자 「둘 다 고쳐」 로 수리 — 잘림을 단계 자리마다 읽을 때마다 다시 기록 · 창 판정 `>`. 남은 몫 (Canvas 필드 subtree 다시 그리기 약 250 ms) 도 다음 후속 후보.
 
+> **후속 2 — 단계 표 행 갱신 뒤 낡은 값 글자 (2026-11-29, 사용자 「수정해」)** — [breakdown §9 「R4 후속 2」](../design/326-cascader-open-content-nodes-breakdown.md#9-phase-결과): 단계 표의 행이 지워지거나 이름이 바뀌면 여는 Button 의 값 글자 · drill 경로 줄 · 「뒤로」 · 중복 key 알림이 옛 상태로 남던 결함 (ADR-322 부터) 수리 — 데이터 갱신도 Cascader 의 막 연 화면 · 값 글자 · 알림을 다시 파생한다. 원복 RED · live Chrome · WebKit (`adr326-refresh-live.mjs`) 통과, 갱신 비용 수리 전과 같음.
+
 - **출처**: 사용자 요청 `/create-adr` (2026-11-28). 방향을 정한 사용자 원문 (같은 날):
   - 「category컴퍼넌트도 select컴퍼넌트처럼 프러퍼티패널 value section 에서 value 선택과 open 이 되어야 하지않나?」
   - 「Canvas 에도 펼쳐 그림 — Select 처럼 Open 을 켜면 Canvas 에도 펼친 목록을 그려야 Preview · Publish 와 동일한 동작이지 않나」

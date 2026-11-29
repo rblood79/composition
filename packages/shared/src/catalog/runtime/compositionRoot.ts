@@ -3405,6 +3405,57 @@ export class CatalogCompositionRoot {
     for (const id of this.rowsKeptIds ?? []) keep(id);
     return { before, next, lookup, kept };
   }
+  /**
+   * ADR-326 Phase 5 수리 검증 #1 — the Cascaders whose items or list boxes are in `next` (a region
+   * re-resolved): their whole just-opened screen — the start item, the open level, the trail, the
+   * value text, the repeated-key notice — is derived again outside the region, into `next`. `outsideOnly`: the region's
+   * own records were just resolved against the new rows — only the others (a data refresh: 5,000
+   * items derived twice cost 220 ms a refresh).
+   */
+  private deriveCascaderScreens(
+    next: Map<string, CatalogConsumerNode>,
+    lookup: (id: string) => CatalogConsumerNode | undefined,
+    outsideOnly = false,
+  ): void {
+    const resolved = outsideOnly ? new Set(next.keys()) : undefined;
+    const cascaders = new Set<string>();
+    for (const record of [...next.values()]) {
+      const cascader = catalogCascaderOfItemsRecord(
+        record,
+        lookup,
+        this.typeOf,
+      );
+      if (!cascader || cascaders.has(cascader.id)) continue;
+      cascaders.add(cascader.id);
+      for (const dependent of catalogCascaderOpenRecords(
+        cascader,
+        lookup,
+        this.typeOf,
+        { rows: true, trail: true, field: true },
+      )) {
+        if (resolved?.has(dependent.id)) continue;
+        const { derivedProps: _previous, ...rest } = dependent;
+        const derivedProps = this.derivedOf(
+          rest as CatalogConsumerNode,
+          lookup,
+        );
+        // (Its presence too — a row shown or not, a path item's parts, a trail position.)
+        next.set(
+          dependent.id,
+          withHidden(
+            {
+              ...rest,
+              ...(derivedProps ? { derivedProps } : {}),
+            } as CatalogConsumerNode,
+            lookup,
+            this.typeOf,
+            this.originBodyOpen,
+          ),
+        );
+      }
+    }
+  }
+
   /** Reuse the structural resolver's region contract for data-driven owner subtrees. */
   private planBindingOwners(
     sources: ReadonlySet<string>,
@@ -3468,6 +3519,10 @@ export class CatalogCompositionRoot {
         ids,
         () => resolverVisits++,
       );
+      // (A level table's rows refreshed: the level's list is the region — the Cascader's value
+      //  text, trail and 「Back」 follow its rows too. 2026-11-29: the value's row gone, the Button
+      //  kept 「Root 1 / Child 1-3」 and a `drill` box its old level.)
+      this.deriveCascaderScreens(next, lookup, true);
       visits += next.size;
       const updates = [...next]
         .map(([id, record]) => this.planRecord(id, record, rootId, lookup))
@@ -9790,43 +9845,7 @@ export class CatalogCompositionRoot {
               ...(derivedProps ? { derivedProps } : {}),
             } as CatalogConsumerNode);
           }
-        // (ADR-326 Phase 5 수리 검증 #1: an item added to or removed from a Cascader changes its
-        //  whole just-opened screen — the start item, the open level, the trail — outside the
-        //  changed region.)
-        const cascaders = new Set<string>();
-        for (const record of [...next.values()]) {
-          const cascader = catalogCascaderOfItemsRecord(
-            record,
-            lookup,
-            this.typeOf,
-          );
-          if (!cascader || cascaders.has(cascader.id)) continue;
-          cascaders.add(cascader.id);
-          for (const dependent of catalogCascaderOpenRecords(
-            cascader,
-            lookup,
-            this.typeOf,
-          )) {
-            const { derivedProps: _previous, ...rest } = dependent;
-            const derivedProps = this.derivedOf(
-              rest as CatalogConsumerNode,
-              lookup,
-            );
-            // (Its presence too — a row shown or not, a path item's parts, a trail position.)
-            next.set(
-              dependent.id,
-              withHidden(
-                {
-                  ...rest,
-                  ...(derivedProps ? { derivedProps } : {}),
-                } as CatalogConsumerNode,
-                lookup,
-                this.typeOf,
-                this.originBodyOpen,
-              ),
-            );
-          }
-        }
+        this.deriveCascaderScreens(next, lookup);
         // (ADR-259 Phase 2: a prefix put in or taken out of a field's control Group makes its
         // Input a box part or a plain part again — its layout input changes with it; a NumberField
         // stepper shown or hidden changes the Input's end padding.)
