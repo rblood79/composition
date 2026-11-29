@@ -46,7 +46,7 @@ ADR-326 종결 (Phase 6). Cascader 의 열린 목록이 Select 와 같은 원본
 ### Verified
 
 - live Chrome · WebKit 26 개 하니스 통과 · 5,000 항목 열기 속도 기준 안 (Select 1,000 대비 — Chrome 1x · 4x ×0.22 ~ 0.38, WebKit 1x ×0.38 ~ 0.45) · 번들 상한 안 · VoiceOver 청취 확인.
-- 알려진 비용: 5,000 항목을 연결한 Cascader 의 항목 label 을 Builder 에서 바꾸면 한 번에 약 4.3 초 걸린다 (항목 수에 비례). 값 쓰기도 높이 표본에 행이 잘린 적 있는 필드 · 뿌리가 정확히 100 개인 필드는 아직 약 1.2 초다 (다음 후속 후보).
+- 알려진 비용: 5,000 항목을 연결한 Cascader 의 항목 label 을 Builder 에서 바꾸면 한 번에 약 4.3 초 걸린다 (항목 수에 비례).
 
 ## [ADR-326 Phase 5 후속 — Cascader 를 원본 (ReUI) 동작에 맞춤] - 2026-11-29
 

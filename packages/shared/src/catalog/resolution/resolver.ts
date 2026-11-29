@@ -394,11 +394,12 @@ export type CatalogRowSource = ((
     instancePath: readonly string[],
   ) => Readonly<Record<string, unknown>>;
   /**
-   * ADR-326 후속 — a bound Cascader's level rows were cut by the Builder's height sample: its start
-   * keys keep rows the sample would drop, so another start value is a structure write
-   * (`writesCascaderRows`). Absent = not told.
+   * ADR-326 후속 — whether the Builder's height sample cut a bound Cascader's level rows at one
+   * place (`at` — the level's resolved identity), told each time the level is read: its start keys
+   * keep rows the sample would drop, so while one place is cut another start value is a structure
+   * write (`writesCascaderRows`). Absent = not told.
    */
-  readonly cascaderCut?: (cascaderId: string) => void;
+  readonly cascaderCut?: (cascaderId: string, at: string, cut: boolean) => void;
 };
 /** `useAsyncList`'s load state of a collection (S2 `LoadingState` — the states a load passes). */
 export type CatalogLoadingState =
@@ -1930,12 +1931,19 @@ export function resolveCatalogNode(
           ? (levelRowsByParent(all).get(outerRow.itemKey ?? outerRow.key) ?? [])
           : all;
       if (!own) return own;
-      const sampled = sampledRows(own, `${instancePath.join("/")}::${id}`);
-      // (ADR-326 §4.7 — the start keys' rows stay past the sample, in their place. A cut tells the
-      //  root: another start value keeps other rows — `CatalogRowSource.cascaderCut`.)
+      const at = `${instancePath.join("/")}::${id}`;
+      const sampled = sampledRows(own, at);
+      // (ADR-326 §4.7 — the start keys' rows stay past the sample, in their place. Cut or not, the
+      //  root is told, per place and parent row — one parent's rows uncut does not clear another's
+      //  cut: another start value keeps other rows while a place is cut —
+      //  `CatalogRowSource.cascaderCut`.)
       const owner = level ? cascaderAbove(entry) : undefined;
-      if (owner !== undefined && sampled.length < own.length)
-        rows?.cascaderCut?.(owner);
+      if (owner !== undefined)
+        rows?.cascaderCut?.(
+          owner,
+          `${at}\u0000${outerRow ? (outerRow.itemKey ?? outerRow.key) : ""}`,
+          sampled.length < own.length,
+        );
       const keep = owner === undefined ? undefined : cascaderKeeps.get(owner);
       if (!keep?.size || sampled.length === own.length) return sampled;
       const shown = new Set(sampled);

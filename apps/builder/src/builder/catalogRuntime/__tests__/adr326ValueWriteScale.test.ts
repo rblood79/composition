@@ -383,6 +383,100 @@ describe("ADR-326 후속 — a bound Cascader's value write derives what it chan
     expect(drawn(workspace)).toEqual(drawn(fresh()));
   }, 120000);
 
+  // (수리 검증 판독 H2 — exactly the window's count of roots: every root read, none past it — a
+  //  value write, not a structure write each time.)
+  it("100 roots (the window's count) · tree open: value writes inside are value writes", async () => {
+    const roots = Array.from({ length: 100 }, (_, i) => ({
+      id: `P${i}`,
+      name: `P${i}`,
+      sub: [0, 1].map((j) => ({ id: `P${i}-${j}`, name: `P${i}-${j}` })),
+    }));
+    const { workspace, fresh } = await open(roots, {
+      mode: "tree",
+      defaultOpen: true,
+    });
+    const records = workspace.root.canvasInputs.size;
+    for (const value of ["P99-1", "P3-0", "P50-1"]) {
+      write(workspace, { defaultValue: value });
+      expect(drawn(workspace), value).toEqual(drawn(fresh()));
+      expect(workspace.root.metrics.layoutInputVisits, value).toBeLessThan(
+        records / 4,
+      );
+    }
+  }, 120000);
+
+  // (수리 검증 판독 H1 — a level cut by the sample once, then its data fits: the cut is read again
+  //  and value writes are value writes.)
+  it("a level table cut by the sample, then its rows fit: value writes are value writes again", async () => {
+    const roots = [0, 1].map((i) => ({ id: `R${i}`, name: `Root ${i}` }));
+    const level2 = [0, 1].flatMap((i) =>
+      Array.from({ length: 110 }, (_, j) => ({
+        id: `R${i}-${j}`,
+        name: `Child ${i}-${j}`,
+        parent: `R${i}`,
+      })),
+    );
+    const { workspace, fresh } = await open(
+      roots,
+      { mode: "drill", defaultOpen: true },
+      { level2, rowSample: true },
+    );
+    write(workspace, { defaultValue: "R1-100" });
+    expect(drawn(workspace)).toEqual(drawn(fresh()));
+    write(workspace, { defaultValue: "R1-2" });
+    // (The data now fits the sample — five rows a root; the value's row stays.)
+    level2.splice(
+      0,
+      level2.length,
+      ...[0, 1].flatMap((i) =>
+        Array.from({ length: 5 }, (_, j) => ({
+          id: `R${i}-${j}`,
+          name: `Child ${i}-${j}`,
+          parent: `R${i}`,
+        })),
+      ),
+    );
+    workspace.refreshRows(["t2"]);
+    expect(drawn(workspace)).toEqual(drawn(fresh()));
+    // (A root that never saw the cut writes the same values as values: as many records planned.)
+    for (const value of ["R0-1", "R1-3"]) {
+      const uncut = fresh();
+      write(workspace, { defaultValue: value });
+      write(uncut, { defaultValue: value });
+      expect(drawn(workspace), value).toEqual(drawn(uncut));
+      expect(workspace.root.metrics.layoutInputVisits, value).toBe(
+        uncut.root.metrics.layoutInputVisits,
+      );
+    }
+  }, 120000);
+
+  // (Stop 판독 — the level's rows cut under one parent, not under the next: the next one's read
+  //  does not clear the first's cut — its start row is kept.)
+  it("a level table cut under one parent only: a start value past its sample is kept", async () => {
+    const roots = [0, 1].map((i) => ({ id: `R${i}`, name: `Root ${i}` }));
+    const level2 = [
+      ...Array.from({ length: 150 }, (_, j) => ({
+        id: `R0-${j}`,
+        name: `Child 0-${j}`,
+        parent: "R0",
+      })),
+      ...Array.from({ length: 5 }, (_, j) => ({
+        id: `R1-${j}`,
+        name: `Child 1-${j}`,
+        parent: "R1",
+      })),
+    ];
+    const { workspace, fresh } = await open(
+      roots,
+      { mode: "drill", defaultOpen: true },
+      { level2, rowSample: true },
+    );
+    for (const value of ["R0-140", "R0-120", "R1-2"]) {
+      write(workspace, { defaultValue: value });
+      expect(drawn(workspace), value).toEqual(drawn(fresh()));
+    }
+  }, 120000);
+
   // (판독 h1 — the same with nested rows: a level's list under the height sample.)
   it("nested rows of 110 children a root, the height sample on: a start value past the sample is kept (three modes)", async () => {
     const roots = [0, 1].map((i) => ({

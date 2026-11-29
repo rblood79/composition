@@ -2463,8 +2463,12 @@ export class CatalogCompositionRoot {
   >();
   /** A windowed owner's body record id, as last found (checked on use). */
   private readonly rowBodies = new Map<string, string>();
-  /** ADR-326 후속 — the bound Cascaders whose rows a height sample cut (`CatalogRowSource.cascaderCut`). */
-  private readonly cascaderCuts = new Set<string>();
+  /**
+   * ADR-326 후속 — each bound Cascader's level places a height sample cut as last read
+   * (`CatalogRowSource.cascaderCut`): a place read again uncut leaves (a data change that fits); a
+   * place not read again (a resolution that skipped it) stays as it was.
+   */
+  private readonly cascaderCuts = new Map<string, Set<string>>();
   /** `CatalogRootOptions.rowSample`. */
   private readonly rowSample?: boolean;
   private readonly stateSource?: CatalogStateSource;
@@ -2688,8 +2692,13 @@ export class CatalogCompositionRoot {
               this.viewStateSource(),
               instancePath,
             ),
-          cascaderCut: (cascaderId: string) => {
-            this.cascaderCuts.add(cascaderId);
+          cascaderCut: (cascaderId: string, at: string, cut: boolean) => {
+            const places = this.cascaderCuts.get(cascaderId);
+            if (cut) {
+              if (places) places.add(at);
+              else this.cascaderCuts.set(cascaderId, new Set([at]));
+            } else if (places?.delete(at) && !places.size)
+              this.cascaderCuts.delete(cascaderId);
           },
         },
       );
@@ -9534,22 +9543,23 @@ export class CatalogCompositionRoot {
    * ADR-326 후속 — whether a step's write of a bound Cascader's start value changes which rows it
    * has: its start keys only keep rows the window (`keepKeys` — the roots past it) or the height
    * sample would cut. When nothing of its rows was cut as last read — every root inside the window,
-   * no sample cut a level (`cascaderCuts`) — another start value reads the same rows: a value
+   * no level place cut by the sample as last read (`cascaderCuts`) — another start value reads the same rows: a value
    * write. (A Cascader of 5,000 leaves under five roots re-resolved its 27,826 records on each value
    * write — 1.25 s.) A variable's write stays a structure write (`refreshState`).
    */
   private writesCascaderRows(op: { id: string; key: string }): boolean {
     if (!this.writesCascaderStart(op)) return false;
-    if (this.cascaderCuts.has(op.id)) return true;
+    if (this.cascaderCuts.get(op.id)?.size) return true;
     const prefix = `${op.id}|items|`;
     let read = false;
     for (const [key, rows] of this.rowsRead) {
       if (!key.startsWith(prefix)) continue;
       read = true;
-      // (A root kept past the window leaves no `total` when the kept rows are all of them.)
+      // (A root kept past the window leaves no `total` when the kept rows are all of them — more
+      //  rows than the window. Exactly the window's count is every root: nothing past it.)
       if (
         (rows as { total?: number }).total !== undefined ||
-        rows.length >= COLLECTION_ROW_PROJECTION_WINDOW_LIMIT
+        rows.length > COLLECTION_ROW_PROJECTION_WINDOW_LIMIT
       )
         return true;
     }
