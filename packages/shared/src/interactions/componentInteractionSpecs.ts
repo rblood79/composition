@@ -125,6 +125,12 @@ import {
   stepSelection,
   type StepListStateProps,
 } from "./concepts/stepList";
+import {
+  scheduleView,
+  schedulePeriod,
+  scheduleTaskChange,
+  type ScheduleStateProps,
+} from "./concepts/schedule";
 import { cascaderValue, type CascaderStateProps } from "./concepts/cascader";
 import {
   filterConditions,
@@ -279,6 +285,9 @@ export const COMPONENT_INTERACTION_SPECS = {
   },
   Autocomplete: { concepts: [{ concept: inputValue }] },
   // ADR-322 Phase 5: a Cascader's value (When 「변경」 · Do 값 넣기 · 지우기) and open state (S2 Picker's).
+  EventCalendar: {
+    concepts: [{ concept: scheduleView }, { concept: schedulePeriod }],
+  },
   Cascader: { concepts: [{ concept: cascaderValue }, { concept: open }] },
 
   // ── collections ──────────────────────────────────────────────────────
@@ -315,6 +324,7 @@ export const COMPONENT_INTERACTION_SPECS = {
   },
   Table: {
     concepts: [
+      { concept: scheduleTaskChange },
       { concept: multiSelection },
       { concept: sort },
       { concept: rowAction },
@@ -525,7 +535,10 @@ interface RacPropsOf {
   CardView: GridListProps<object>;
   body: PageRootProps;
   frame: Omit<PageRootProps, "colorScheme">;
-  Table: TableProps & DragAndDropOptions & TableColumnStateProps;
+  Table: TableProps &
+    DragAndDropOptions &
+    TableColumnStateProps &
+    Pick<ScheduleStateProps, "onEventChange">;
   Column: ColumnProps & ColumnStateProps;
   Tree: TreeProps<object> & DragAndDropOptions;
   SideNav: NavigationTreeProps<object>;
@@ -536,6 +549,7 @@ interface RacPropsOf {
   Breadcrumbs: BreadcrumbsProps<object>;
   Tabs: TabsProps;
   StepList: StepListStateProps;
+  EventCalendar: ScheduleStateProps;
   Cascader: CascaderStateProps;
   FilterBar: FilterBarStateProps;
   Disclosure: DisclosureProps;

@@ -1,3 +1,4 @@
+import { timelineOwner } from "../../../../../packages/shared/src/catalog/resolution/tableTimelineSource";
 import { COMPONENT_RULES_TABLE } from "../../../../../packages/shared/src/catalog/generated/componentRulesTable";
 import { docCounters } from "../../../../../packages/shared/src/catalog/docCounters";
 import { specShapesToSkia } from "../workspace/canvas/skia/specShapeConverter";
@@ -1183,6 +1184,15 @@ function ruleShapeInput(
   return {
     node: shapeNode,
     ...(segments ? { paintProps: segments } : {}),
+    ...(typeof node.props.catalogTimelinePart === "string"
+      ? {
+          paintProps: {
+            table: timelineOwner(node, (id) => root.canvasInputs.get(id))
+              ?.props,
+            locale: root.environmentLocale,
+          },
+        }
+      : {}),
     rect,
     rule,
     type: node.ruleId!,
@@ -3262,6 +3272,22 @@ function bindInColorMode(
       // its own record is unchanged.
       for (const id of [...dirty]) {
         const owner = input(id);
+        if (
+          owner?.props.catalogTimelineSource &&
+          owner.props.catalogTimelineSource !==
+            bound.get(id)?.props.catalogTimelineSource
+        ) {
+          const visit = (entry: CatalogConsumerNode) => {
+            if (typeof entry.props.catalogTimelinePart === "string")
+              dirty.add(entry.id);
+            else
+              for (const childId of entry.children) {
+                const child = input(childId);
+                if (child) visit(child);
+              }
+          };
+          visit(owner);
+        }
         const part = owner && ownerDrawnPart(root, owner);
         if (part) dirty.add(part.id);
         // (ADR-303: a part's owner-state shadow — quiet Card's CardPreview)
@@ -4034,12 +4060,22 @@ function bindInColorMode(
      * pending scene (`chart_scene` computes synchronously and never loads). They are dirty, so the
      * next `update()` derives their node data again with the family in place (no rebind).
      */
-    const seedChartFamilyRecords = (): number => {
+    const seedChartFamilyRecords = (
+      type: "Chart" | "EventCalendarView" = "Chart",
+    ): number => {
       let seeded = 0;
       for (const [id, node] of bound) {
         if (dirty.has(id) || !root.canvasInputs.has(id)) continue;
-        if (root.typeOf(node) !== "Chart") continue;
-        if (!isFamilyChartType(node.props.chartType)) continue;
+        if (
+          root.typeOf(node) !== type &&
+          !(
+            type === "EventCalendarView" &&
+            typeof node.props.catalogTimelinePart === "string"
+          )
+        )
+          continue;
+        if (type === "Chart" && !isFamilyChartType(node.props.chartType))
+          continue;
         dirty.add(id);
         seeded += 1;
       }

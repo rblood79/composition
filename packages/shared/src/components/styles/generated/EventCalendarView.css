@@ -1,0 +1,171 @@
+/* ============================================================
+ * AUTO-GENERATED from catalog EventCalendarView — DO NOT EDIT MANUALLY
+ * Source: packages/shared/src/catalog/generated/componentRulesTable.ts
+ * Archetype: container
+ * ============================================================ */
+
+@layer components {
+
+.react-aria-EventCalendarView {
+  /* Base styles — archetype: container */
+    display: block;
+    box-sizing: border-box;
+    font-family: var(--font-sans);
+
+  /* Default variant */
+  color: var(--fg);
+  border: none;
+
+  /* Default size */
+  height: auto;
+  padding: 0px 0px;
+  font-size: var(--catalog-token-text-sm);
+  border-radius: var(--catalog-token-radius-none);
+}
+
+.react-aria-EventCalendarView[data-size="S"] {
+  height: auto;
+  padding: 0px 0px;
+  font-size: var(--catalog-token-text-xs);
+  border-radius: var(--catalog-token-radius-none);
+}
+
+.react-aria-EventCalendarView[data-size="M"] {
+  height: auto;
+  padding: 0px 0px;
+  font-size: var(--catalog-token-text-sm);
+  border-radius: var(--catalog-token-radius-none);
+}
+
+.react-aria-EventCalendarView[data-size="L"] {
+  height: auto;
+  padding: 0px 0px;
+  font-size: var(--catalog-token-text-base);
+  border-radius: var(--catalog-token-radius-none);
+}
+
+
+/* ── Tier 2: Composite Delegation ── */
+
+
+@media (forced-colors: active) {
+  .react-aria-EventCalendarView {
+    forced-color-adjust: auto;
+  }
+}
+
+
+  .react-aria-EventCalendarView {
+    container-type: size;
+  }
+
+  .react-aria-EventCalendarView .schedule-rail span {
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .react-aria-EventCalendarView .schedule-time-column {
+    box-shadow: inset 1px 0 var(--border);
+  }
+
+  .react-aria-EventCalendarView .schedule-column-title {
+    font-weight: 700;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .react-aria-EventCalendarView .schedule-time-rules {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: linear-gradient(to bottom, var(--border) 1px, transparent 1px);
+  }
+
+  .react-aria-EventCalendarView .schedule-time-rules i {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: var(--border);
+    pointer-events: none;
+  }
+
+  .react-aria-EventCalendarView .schedule-time-rules .schedule-now {
+    background: var(--accent);
+  }
+
+  .react-aria-EventCalendarView .schedule-time-event {
+    position: absolute;
+    margin: 0;
+    padding: 0 3px;
+    border: 0;
+    overflow: hidden;
+    text-align: start;
+    white-space: nowrap;
+    color: inherit;
+    font: inherit;
+    background: var(--accent-subtle);
+  }
+
+  .react-aria-EventCalendarView .schedule-grid {
+    width: 100%;
+    table-layout: fixed;
+    border-spacing: 0;
+    margin: 0;
+  }
+
+  .react-aria-EventCalendarView .schedule-grid th {
+    padding: 0 4px;
+    text-align: start;
+    color: var(--fg-muted);
+    font-weight: 700;
+  }
+
+  .react-aria-EventCalendarView .schedule-grid td {
+    padding: 0;
+    vertical-align: top;
+  }
+
+  .react-aria-EventCalendarView .schedule-cell {
+    position: relative;
+    overflow: hidden;
+    height: max(var(--schedule-cell-min, 84px), calc((100cqh - var(--schedule-line, 21px)) / var(--schedule-weeks, 6)));
+    box-shadow: inset 1px 1px var(--border);
+  }
+
+  .react-aria-EventCalendarView :is(.schedule-day, .schedule-agenda) {
+    padding: 0 4px;
+  }
+
+  .react-aria-EventCalendarView .schedule-cell[data-outside-month] .schedule-day {
+    color: var(--fg-muted);
+  }
+
+  .react-aria-EventCalendarView .schedule-cell[data-schedule-today] .schedule-day {
+    font-weight: 700;
+  }
+
+  .react-aria-EventCalendarView :is(.schedule-cell, .schedule-time-event)[data-focus-visible] {
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: -2px;
+  }
+
+  .react-aria-EventCalendarView :is(.schedule-band, .schedule-more) {
+    position: absolute;
+    left: 1px;
+    right: 1px;
+    padding: 0 3px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .react-aria-EventCalendarView .schedule-band {
+    background-color: var(--accent-subtle);
+  }
+
+  .react-aria-EventCalendarView .schedule-agenda .react-aria-GridListHeader {
+    font-weight: 700;
+  }
+
+
+} /* @layer components */

@@ -1,3 +1,4 @@
+import { calendarShapeRenderer } from "./eventCalendarShapeLoader";
 import { COMPONENT_RULES_TABLE } from "../../../../../packages/shared/src/catalog/generated/componentRulesTable";
 import {
   catalogResizableGripGlyph,
@@ -980,6 +981,19 @@ function ruleShapes(input: CatalogRuleShapeInput): Shape[] {
     props._containerHeight = rect.height;
   }
   if (type === "Chart" && rule.chart) props._chartRule = rule.chart;
+  if (
+    type === "EventCalendarView" ||
+    typeof input.node.props.catalogTimelinePart === "string"
+  )
+    return (
+      calendarShapeRenderer(
+        type === "EventCalendarView" ? "calendar" : "gantt",
+      )?.(
+        input,
+        catalogTextTypography(input.node).fontFamily ?? "sans-serif",
+        (ref) => resolveToken(ref, input.theme ?? "light") as string,
+      ) ?? []
+    );
   if (type === "Chart") ensureChartFamily(props.chartType);
   const binding = getPrimitiveBinding(type)?.skiaPrimitive;
   const keys = binding ? (Array.isArray(binding) ? binding : [binding]) : [];

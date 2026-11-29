@@ -205,6 +205,11 @@ import {
   stepListBinding,
   stepperBinding,
 } from "./StepList.binding";
+import {
+  eventCalendarBinding,
+  eventCalendarViewBinding,
+  eventCalendarEventBinding,
+} from "./EventCalendar.binding";
 import { timelineBinding, timelineItemBinding } from "./Timeline.binding";
 import { ratingBinding } from "./Rating.binding";
 import {
@@ -350,6 +355,7 @@ export * from "./SideNav.binding";
 export * from "./Resizable.binding";
 export * from "./FilterBar.binding";
 export * from "./StepList.binding";
+export * from "./EventCalendar.binding";
 export * from "./Timeline.binding";
 export * from "./Rating.binding";
 export * from "./Cascader.binding";
@@ -626,6 +632,9 @@ const PRIMITIVE_BINDINGS: Readonly<Record<string, PrimitiveBinding>> = {
   FilterBar: filterBarBinding,
   FilterChip: filterChipBinding,
   // ADR-323 Phase 2: Timeline · TimelineItem (`Timeline.binding.ts`).
+  EventCalendar: eventCalendarBinding,
+  EventCalendarEvent: eventCalendarEventBinding,
+  EventCalendarView: eventCalendarViewBinding,
   Timeline: timelineBinding,
   TimelineItem: timelineItemBinding,
   // ADR-321: StepList · Step (`StepList.binding.ts`).

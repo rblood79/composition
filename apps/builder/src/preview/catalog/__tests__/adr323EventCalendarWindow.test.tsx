@@ -1,0 +1,527 @@
+import { act, fireEvent, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { NodeId } from "../../../../../../packages/shared/src/catalog/document/types";
+import { catalogBindingRef } from "../../../builder/catalogRuntime/dataBinding";
+import { catalogBindingCommand } from "../../../builder/catalogRuntime/dataBindingCommand";
+import { openAdr280Preview } from "./support/adr280Harness";
+
+const records = [
+  {
+    id: "cross",
+    title: "Across both edges",
+    start: "2026-10-25",
+    end: "2026-12-08",
+  },
+  { id: "last", title: "Just inside", start: "2026-12-05T23:50:00Z" },
+  {
+    id: "before",
+    title: "Ends at opening",
+    start: "2026-10-29",
+    end: "2026-11-01",
+  },
+  { id: "after", title: "Starts at closing", start: "2026-12-06" },
+];
+
+afterEach(() => vi.restoreAllMocks());
+
+async function calendar(
+  mode: "local" | "body" | "suffix",
+  total = records.length,
+  dates = ["2026-11-23"],
+  timeZone = "UTC",
+  rows = records,
+) {
+  const h = await openAdr280Preview(dates.map(() => "EventCalendar"));
+  const requests: { query: string; body?: Record<string, unknown> }[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (request, init) => {
+    const url = new URL(String(request));
+    const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+    requests.push({ query: url.search, body });
+    const second = url.searchParams.get("cursor") === "next";
+    return new Response(
+      JSON.stringify({
+        items: second ? rows.slice(2) : rows.slice(0, 2),
+        total,
+        next: second ? null : "next",
+      }),
+      { headers: { "content-type": "application/json" } },
+    );
+  });
+  act(() => {
+    for (const [i, date] of dates.entries()) {
+      const id = h.ids[i] as NodeId;
+      h.declare(id, { defaultDate: date, timeZone, locale: "en-US" });
+      h.workspace.execute(
+        catalogBindingCommand(
+          [{ kind: "node", id }],
+          catalogBindingRef({
+            source: "dataTable",
+            collectionId: "events",
+            name: "Events",
+            fieldMap: { start: "start", end: "end", title: "title" },
+          })!,
+        ),
+      );
+    }
+    h.session.receive({
+      type: "CATALOG_DATA",
+      version: 1,
+      collections: [
+        {
+          id: "events",
+          name: "Events",
+          schema: [
+            { id: "title", key: "title", type: "string" },
+            { id: "start", key: "start", type: "date" },
+            { id: "end", key: "end", type: "date" },
+            { id: "id", key: "id", type: "string" },
+          ],
+          mockData: mode === "local" ? rows : [],
+          runtimeData: [],
+          useMockData: mode === "local",
+        },
+      ],
+      variables: [],
+      apiEndpoints:
+        mode === "local"
+          ? []
+          : [
+              {
+                id: "events-api",
+                name: "events-api",
+                targetCollection: "Events",
+                baseUrl: "https://example.test",
+                path: "/events?cursor={{ cursor }}",
+                method: mode === "body" ? "POST" : "GET",
+                responseMapping: {
+                  dataPath: "items",
+                  cursorPath: "next",
+                  totalPath: "total",
+                },
+                querySerialization: { kind: mode },
+              },
+            ],
+    } as never);
+    h.flush();
+  });
+  const titles = () =>
+    [
+      ...new Set(
+        [...h.view.container.querySelectorAll(".schedule-band")].map(
+          (b) => b.textContent,
+        ),
+      ),
+    ].sort();
+  return { h, requests, titles };
+}
+
+describe("EventCalendar의 기간 조회", () => {
+  it.each(["Month", "Week", "Day"])(
+    "빈 %s 보기에서 폼으로 만들고 같은 행을 편집한다",
+    async (view) => {
+      const { h } = await calendar(
+        "local",
+        0,
+        ["2026-11-23"],
+        "America/New_York",
+        [],
+      );
+      try {
+        if (view !== "Month")
+          fireEvent.click(await h.view.findByRole("radio", { name: view }));
+        const button = await h.view.findByRole("button", {
+          name: "Create event",
+        });
+        fireEvent.click(button);
+        const dialog = within(await h.view.findByRole("dialog"));
+        fireEvent.change(dialog.getByRole("textbox", { name: "Title" }), {
+          target: { value: "New appointment" },
+        });
+        const before = h.session.editSeq();
+        fireEvent.click(dialog.getByRole("button", { name: "Save" }));
+        await waitFor(() =>
+          expect(h.session.collectionItems("events")).toHaveLength(1),
+        );
+        const item = () =>
+          h.session.collectionItems("events")[0] as Record<string, unknown>;
+        expect(item()).toMatchObject({
+          title: "New appointment",
+          start: expect.stringMatching(/T0[45]:00:00.000Z$/),
+        });
+        expect(h.session.editSeq()).toBe(before + 1);
+        if (view === "Month") {
+          fireEvent.click(h.view.getByRole("radio", { name: "Agenda" }));
+          const option = await h.view.findByRole("row", {
+            name: /New appointment/,
+          });
+          fireEvent.click(option);
+          if (!h.view.queryByRole("dialog"))
+            fireEvent.keyDown(option, { key: "Enter", code: "Enter" });
+        } else {
+          fireEvent.click(
+            await h.view.findByRole("button", { name: /New appointment/ }),
+          );
+        }
+        const edit = within(await h.view.findByRole("dialog"));
+        fireEvent.change(edit.getByRole("textbox", { name: "Title" }), {
+          target: { value: "Renamed" },
+        });
+        fireEvent.click(edit.getByRole("button", { name: "Save" }));
+        await waitFor(() => expect(item().title).toBe("Renamed"));
+        expect(h.session.editSeq()).toBe(before + 2);
+      } finally {
+        h.view.unmount();
+      }
+    },
+  );
+  it("이미 읽은 로컬 월 안에서는 주·일을 바꿔도 같은 일정 노드를 다시 만들지 않는다", async () => {
+    const { h } = await calendar("local", 0, ["2026-11-23"], "UTC", [
+      {
+        id: "meeting",
+        title: "Monday review",
+        start: "2026-11-23T09:00:00Z",
+        end: "2026-11-23T10:00:00Z",
+      },
+    ]);
+    try {
+      await waitFor(() =>
+        expect(
+          h.view.container.querySelector(".schedule-band")?.textContent,
+        ).toBe("Monday review"),
+      );
+      const refresh = vi.spyOn(h.session.root!, "refreshNodes");
+      for (const view of ["Week", "Day"]) {
+        fireEvent.click(h.view.getByRole("radio", { name: view }));
+        await h.view.findByRole("button", { name: /Monday review/ });
+      }
+      expect(
+        refresh.mock.calls.some(([ids]) => ids.has(h.ids[0] as NodeId)),
+      ).toBe(false);
+    } finally {
+      h.view.unmount();
+    }
+  });
+
+  it("읽기 전용 전환은 만들기 버튼을 숨기고 열린 편집 폼의 쓰기도 막는다", async () => {
+    const { h } = await calendar("local");
+    try {
+      fireEvent.click(
+        await h.view.findByRole("button", { name: "Create event" }),
+      );
+      await h.view.findByRole("dialog");
+      const before = h.session.editSeq();
+      act(() => {
+        h.declare(h.ids[0] as NodeId, { isReadOnly: true });
+        h.flush();
+      });
+      await waitFor(() =>
+        expect(h.view.queryByRole("button", { name: "Save" })).toBeNull(),
+      );
+      fireEvent.click(h.view.getByRole("button", { name: "Close" }));
+      expect(h.view.queryByRole("button", { name: "Create event" })).toBeNull();
+      expect(h.session.editSeq()).toBe(before);
+    } finally {
+      h.view.unmount();
+    }
+  });
+  it("저장이 거절되면 일정·편집 횟수·When을 보존하고, 재시도 성공 때 한 번씩 기록한다", async () => {
+    const { h } = await calendar("local", 0, ["2026-11-23"], "UTC", []);
+    try {
+      act(() =>
+        h.rule(h.ids[0] as NodeId, "onEventChange", {
+          opcode: "toast",
+          message: "saved",
+        }),
+      );
+      fireEvent.click(
+        await h.view.findByRole("button", { name: "Create event" }),
+      );
+      const form = within(await h.view.findByRole("dialog"));
+      fireEvent.change(form.getByRole("textbox", { name: "Title" }), {
+        target: { value: "Check" },
+      });
+      const seq = h.session.editSeq();
+      const write = vi
+        .spyOn(h.session, "append")
+        .mockReturnValueOnce({ ok: false, reason: "computed" });
+      fireEvent.click(form.getByRole("button", { name: "Save" }));
+      expect(h.toasts).toEqual([]);
+      expect(h.session.editSeq()).toBe(seq);
+      expect(h.session.collectionItems("events")).toHaveLength(0);
+      fireEvent.click(form.getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(h.toasts).toEqual(["saved"]));
+      expect(write).toHaveBeenCalledTimes(2);
+      expect(h.session.editSeq()).toBe(seq + 1);
+    } finally {
+      h.view.unmount();
+    }
+  });
+  it("규칙의 날짜·보기 Do는 같은 달력의 기간 조회와 머리 선택을 바꾼다", async () => {
+    const { h } = await calendar("local");
+    try {
+      const owner = h.ids[0] as NodeId;
+      act(() =>
+        h.rule(owner, "onPeriodChange", {
+          opcode: "capability",
+          target: { nodeId: owner },
+          capabilityId: "setCalendarView",
+          value: "day",
+        }),
+      );
+      fireEvent.click(
+        await h.view.findByRole("button", { name: "Next month" }),
+      );
+      await waitFor(() =>
+        expect(
+          h.view
+            .getByRole("radio", { name: "Day" })
+            .getAttribute("aria-checked"),
+        ).toBe("true"),
+      );
+      expect(
+        h.view.container.querySelectorAll(".schedule-time-column"),
+      ).toHaveLength(1);
+      act(() =>
+        h.rule(owner, "onViewChange", {
+          opcode: "capability",
+          target: { nodeId: owner },
+          capabilityId: "goToDate",
+          value: "2027-02-04",
+        }),
+      );
+      fireEvent.click(h.view.getByRole("radio", { name: "Week" }));
+      await waitFor(() =>
+        expect(
+          h.view.container.querySelector("[slot=title]")?.textContent,
+        ).toMatch(/Feb/),
+      );
+    } finally {
+      h.view.unmount();
+    }
+  });
+  it("기간의 양 끝을 편집 기록 한 건으로 바꾸고, 한 필드라도 거절되면 원래 기간을 보존한다", async () => {
+    const { h, titles } = await calendar("local");
+    try {
+      await waitFor(() => expect(titles()).toContain("Across both edges"));
+      const item = () =>
+        (h.session.collectionItems("events") as typeof records).find(
+          (row) => row.id === "cross",
+        );
+      const initial = { ...item() };
+      const before = h.session.editSeq();
+      const move = { start: "2026-11-12", end: "2026-11-18" };
+      for (const [fields, skipped] of [
+        [{ start: move.start, end: "invalid date" }, { unread: 1 }],
+        [{ start: move.start, removedEnd: move.end }, { unknown: 1 }],
+        [{ ...move, id: "replacement" }, { keyField: 1 }],
+      ] as const) {
+        const result = h.session.updateMany(
+          "events",
+          [{ key: "cross", fields }],
+          { atomic: true },
+        );
+        expect(result).toMatchObject({ ok: false, written: [], skipped });
+        expect(result.reason).toBeTruthy();
+        expect(h.session.editSeq()).toBe(before);
+        expect(item()).toEqual(initial);
+      }
+      expect(
+        h.session.updateMany(
+          "events",
+          [
+            { key: "cross", fields: move },
+            { key: "deleted", fields: move },
+          ],
+          { atomic: true },
+        ),
+      ).toMatchObject({ ok: false, written: [], skipped: { missing: 2 } });
+      expect(h.session.editSeq()).toBe(before);
+      expect(item()).toEqual(initial);
+      act(() => {
+        expect(
+          h.session.updateMany("events", [{ key: "cross", fields: move }], {
+            atomic: true,
+          }),
+        ).toMatchObject({
+          ok: true,
+          seq: before + 1,
+          written: [
+            { key: "cross", field: "start" },
+            { key: "cross", field: "end" },
+          ],
+        });
+      });
+      expect(item()).toMatchObject(move);
+      expect(h.session.editSeq()).toBe(before + 1);
+    } finally {
+      h.view.unmount();
+    }
+  });
+  it("실제 보기 버튼이 주·일·N일·자원별 기간을 다시 조회하고 표시한다", async () => {
+    const rows = [
+      {
+        id: "meeting",
+        title: "Review",
+        start: "2026-11-23T09:00:00Z",
+        end: "2026-11-23T11:00:00Z",
+      },
+    ];
+    const { h, requests } = await calendar(
+      "body",
+      rows.length,
+      ["2026-11-23"],
+      "UTC",
+      rows,
+    );
+    try {
+      await waitFor(() =>
+        expect(h.view.container.querySelector(".schedule-band")).toBeTruthy(),
+      );
+      for (const [name, count] of [
+        ["Week", 7],
+        ["Day", 1],
+        ["Several days", 3],
+        ["Resources", 1],
+      ] as const) {
+        fireEvent.click(h.view.getByRole("radio", { name }));
+        await waitFor(() =>
+          expect(
+            h.view.container.querySelectorAll(".schedule-time-column"),
+          ).toHaveLength(count),
+        );
+        expect(h.view.getByRole("button", { name: /Review/ })).toBeDefined();
+      }
+      fireEvent.click(h.view.getByRole("button", { name: "Next period" }));
+      await waitFor(() =>
+        expect(h.view.queryByRole("button", { name: /Review/ })).toBeNull(),
+      );
+      expect(
+        new Set(requests.map((req) => JSON.stringify(req.body?.where))).size,
+      ).toBeGreaterThan(2);
+    } finally {
+      h.view.unmount();
+    }
+  });
+
+  it.each(["local", "body", "suffix"] as const)(
+    "%s의 월 창은 경계를 가로지르는 행과 마지막 날의 행을 표시한다",
+    async (mode) => {
+      const { h, titles, requests } = await calendar(mode);
+      try {
+        await waitFor(
+          () => expect(titles()).toEqual(["Across both edges", "Just inside"]),
+          { timeout: 5000 },
+        );
+        if (mode === "local") expect(requests).toEqual([]);
+        else {
+          expect(requests, JSON.stringify(requests)).toHaveLength(2);
+          for (const request of requests) {
+            if (mode === "body")
+              expect(JSON.stringify(request.body?.where)).toContain("end");
+            else expect(request.query).not.toMatch(/start|end/);
+          }
+        }
+        fireEvent.click(h.view.getByRole("button", { name: "Next month" }));
+        await waitFor(() => expect(titles()).toContain("Starts at closing"));
+        if (mode === "body")
+          await waitFor(() =>
+            expect(
+              requests.some((r) =>
+                JSON.stringify(r.body?.where)?.includes("2027-01"),
+              ),
+            ).toBe(true),
+          );
+      } finally {
+        h.view.unmount();
+      }
+    },
+  );
+  it.each(["local", "body", "suffix"] as const)(
+    "%s에서 오프셋이 26시간 다른 창의 첫날과 마지막 날을 보존한다",
+    async (mode) => {
+      for (const [zone, start, end, day] of [
+        [
+          "Pacific/Kiritimati",
+          "2026-10-30T22:05:00-12:00",
+          "2026-10-30T22:15:00-12:00",
+          "2026-11-01",
+        ],
+        [
+          "Etc/GMT+12",
+          "2026-12-07T01:45:00+14:00",
+          "2026-12-07T01:55:00+14:00",
+          "2026-12-05",
+        ],
+      ] as const) {
+        const rows = [{ id: "edge", title: "Date line", start, end }];
+        const { h } = await calendar(
+          mode,
+          rows.length,
+          ["2026-11-23"],
+          zone,
+          rows,
+        );
+        try {
+          await waitFor(() =>
+            expect(
+              h.view.container
+                .querySelector(".schedule-band")
+                ?.closest<HTMLElement>("[data-schedule-day]")?.dataset
+                .scheduleDay,
+            ).toBe(day),
+          );
+        } finally {
+          h.view.unmount();
+        }
+      }
+    },
+  );
+  it("같은 Collection의 서로 다른 달력이 각자 마지막 쪽의 일정을 표시한다", async () => {
+    const { h, requests } = await calendar("body", records.length, [
+      "2026-11-23",
+      "2026-12-15",
+    ]);
+    try {
+      await waitFor(() => {
+        const views = [...h.view.container.querySelectorAll(".schedule-grid")];
+        expect(views).toHaveLength(2);
+        expect(views[0]!.textContent).toContain("Just inside");
+        expect(views[0]!.textContent).not.toContain("Starts at closing");
+        expect(views[1]!.textContent).toContain("Starts at closing");
+      });
+      const windows = requests
+        .filter((r) => r.query === "?cursor=next")
+        .map((r) => JSON.stringify(r.body?.where));
+      expect(windows.some((w) => w?.includes("2026-12-09"))).toBe(true);
+      expect(windows.some((w) => w?.includes("2027-01"))).toBe(true);
+    } finally {
+      h.view.unmount();
+    }
+  });
+  it("커서가 먼저 끝난 전량 조회는 일부 일정만 보여주지 않는다", async () => {
+    const { h, titles } = await calendar("suffix", records.length + 1);
+    try {
+      await waitFor(() =>
+        expect(h.session.viewFailures.get("events")).toBe("incomplete"),
+      );
+      await waitFor(() => expect(h.view.getByRole("alert")).toBeDefined());
+      expect(titles()).toEqual([]);
+    } finally {
+      h.view.unmount();
+    }
+  });
+  it("전량 로드가 상한을 넘으면 사유를 남기고 일정을 비운다", async () => {
+    const { h, titles } = await calendar("suffix", 10_001);
+    try {
+      await waitFor(() =>
+        expect(h.session.viewRefusals.get("events")).toBe(10_001),
+      );
+      await waitFor(() =>
+        expect(h.view.getByRole("alert").textContent).toMatch(/load|기간/),
+      );
+      expect(titles()).toEqual([]);
+    } finally {
+      h.view.unmount();
+    }
+  });
+});

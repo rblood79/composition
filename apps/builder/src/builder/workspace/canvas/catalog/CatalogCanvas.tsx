@@ -1,3 +1,4 @@
+import { subscribeCalendarShapes } from "../../../catalogRuntime/eventCalendarShapeLoader";
 import { catalogDrawnBoxModel } from "../../../catalogRuntime/drawnBoxModel";
 import { catalogDropRestoredWrites } from "../../../catalogRuntime/restoredWrites";
 import { CANVAS_VIEWPORT } from "../../../../../../../packages/shared/src/catalog/runtime/canvasBreakpoints";
@@ -1228,6 +1229,11 @@ export function CatalogCanvas({
     });
     // ADR-306 (R1): a Chart family loaded — the Charts that drew its pending box record again in
     //   the next frame's sync (the same path as a loaded image).
+    const unsubscribeCalendarShapes = subscribeCalendarShapes(() => {
+      scene.eventCalendarLoaded();
+      sceneStale = true;
+      scheduler.invalidate();
+    });
     const unsubscribeChartFamilies = subscribeChartFamilies(() => {
       scene.chartFamilyLoaded();
       sceneStale = true;
@@ -2036,6 +2042,7 @@ export function CatalogCanvas({
       unsubscribeAi();
       unsubscribeGridTracks();
       unsubscribeImages();
+      unsubscribeCalendarShapes();
       unsubscribeChartFamilies();
       unsubscribeCompare();
       invalidateOverlayRef.current = undefined;

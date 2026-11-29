@@ -941,6 +941,10 @@ const catalog: TranslationKeys = {
       },
       // (ADR-320 Phase 5 — a filter bar's applied conditions.)
       filterConditions: {
+        onViewChange: "On calendar view change",
+        onPeriodChange: "On period change",
+        onEventChange: "On event change",
+        onSlotSelect: "On empty slot selection",
         onFilterChange: "On filter change",
       },
       groupAction: {
@@ -1097,6 +1101,8 @@ const catalog: TranslationKeys = {
     previousStep: "Previous step",
     goToStep: "Go to step",
     completeStep: "Complete step",
+    setCalendarView: "Set calendar view",
+    goToToday: "Go to today",
     addFilterCondition: "Add condition",
     removeFilterCondition: "Remove a field's conditions",
     clearFilterConditions: "Remove all conditions",
@@ -1274,6 +1280,9 @@ const catalog: TranslationKeys = {
     fieldMapDisabled: "Disabled field",
     fieldMapUnavailable: "Unavailable date",
     fieldMapUnavailableEnd: "Unavailable until",
+    fieldMapEnd: "End (exclusive)",
+    fieldMapAllDay: "All day",
+    fieldMapResource: "Resource",
     fieldMapStart: "Date",
     fieldMapTitle: "Title",
     fieldMapStatus: "Status",

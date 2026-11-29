@@ -3,6 +3,8 @@ import { FILTER_BAR_DEFINITIONS, FILTER_BAR_TEMPLATES } from "../filterBarOrigin
 import { RANGE_SEGMENT_DEFINITIONS, RANGE_SEGMENT_TEMPLATES } from "../rangeSegmentsOrigins";
 import { RESIZABLE_DEFINITIONS, RESIZABLE_TEMPLATES } from "../resizableOrigins";
 import { STEP_LIST_DEFINITIONS, STEP_LIST_TEMPLATES } from "../stepListOrigins";
+import { GANTT_DEFINITION, GANTT_TEMPLATES } from "../ganttOrigins";
+import { EVENT_CALENDAR_DEFINITION, EVENT_CALENDAR_TEMPLATES } from "../eventCalendarOrigins";
 import { TIMELINE_DEFINITIONS, TIMELINE_TEMPLATES } from "../timelineOrigins";
 import { CASCADER_DEFINITIONS, CASCADER_TEMPLATES } from "../cascaderOrigins";
 // ADR-248 Phase 3 — typed reusable origin library (code-catalog source of truth).
@@ -19,6 +21,8 @@ export const REUSABLE_ORIGIN_DEFINITIONS: readonly LibraryDefinition[] = [
   ...RESIZABLE_DEFINITIONS,
   ...STEP_LIST_DEFINITIONS,
   ...TIMELINE_DEFINITIONS,
+  EVENT_CALENDAR_DEFINITION,
+  GANTT_DEFINITION,
   ...CASCADER_DEFINITIONS,
 
 
@@ -2318,6 +2322,8 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
   ...RESIZABLE_TEMPLATES,
   ...STEP_LIST_TEMPLATES,
   ...TIMELINE_TEMPLATES,
+  ...EVENT_CALENDAR_TEMPLATES,
+  ...GANTT_TEMPLATES,
   ...CASCADER_TEMPLATES,
 
 

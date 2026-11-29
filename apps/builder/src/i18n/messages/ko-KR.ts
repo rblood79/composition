@@ -939,6 +939,10 @@ const catalog: TranslationKeys = {
       },
       // (ADR-320 Phase 5 — 필터 바의 적용된 조건.)
       filterConditions: {
+        onViewChange: "달력 보기가 바뀔 때",
+        onPeriodChange: "기간이 바뀔 때",
+        onEventChange: "일정이 바뀔 때",
+        onSlotSelect: "빈 자리를 선택할 때",
         onFilterChange: "필터가 바뀔 때",
       },
       groupAction: {
@@ -1093,6 +1097,8 @@ const catalog: TranslationKeys = {
     toggleExpand: "펼침 전환",
     toggleCollapse: "접힘 전환",
     nextStep: "다음 단계",
+    setCalendarView: "보기 바꾸기",
+    goToToday: "오늘로 이동",
     addFilterCondition: "조건 추가",
     removeFilterCondition: "필드의 조건 지우기",
     clearFilterConditions: "조건 전부 지우기",
@@ -1273,6 +1279,9 @@ const catalog: TranslationKeys = {
     fieldMapDisabled: "비활성 필드",
     fieldMapUnavailable: "고를 수 없는 날짜",
     fieldMapUnavailableEnd: "고를 수 없는 끝 날짜",
+    fieldMapEnd: "종료 (미포함)",
+    fieldMapAllDay: "종일",
+    fieldMapResource: "자원",
     fieldMapStart: "날짜",
     fieldMapTitle: "제목",
     fieldMapStatus: "상태",

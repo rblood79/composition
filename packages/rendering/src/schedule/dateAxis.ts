@@ -252,6 +252,8 @@ export interface DateAxisRow {
   readonly startInstant?: number;
   readonly endInstant?: number;
   readonly parentKey?: string | null;
+  /** A collapsed summary whose delivered parent row still carries its dates. */
+  readonly summary?: boolean;
   /** Predecessor keys — finish → start (사용자 결정 6 권고). */
   readonly predecessors?: readonly string[];
 }
@@ -287,6 +289,7 @@ export interface DateAxisRowsOptions {
 }
 
 export interface DateAxisRowsLayout {
+  readonly spans: ReadonlyMap<string, Readonly<Span> | undefined>;
   /** Per input row; `null` = nothing in the window (no start, an end before the start, outside). */
   readonly bars: readonly (DateAxisBar | null)[];
   readonly dependencies: readonly DateAxisDependency[];
@@ -363,7 +366,7 @@ export function layoutDateAxisRows(
   const bars = rows.map((row, i): DateAxisBar | null => {
     const span = spanOf(row.key, new Set());
     if (!span) return null;
-    const summary = childrenOf.has(row.key);
+    const summary = childrenOf.has(row.key) || row.summary === true;
     const x1 = dateAxisX(axis, span.start);
     if (!summary && span.endAt === span.startAt) {
       if (x1 < 0 || x1 >= axis.width) return null;
@@ -442,5 +445,5 @@ export function layoutDateAxisRows(
       });
     }
   });
-  return { bars, dependencies };
+  return { bars, dependencies, spans };
 }

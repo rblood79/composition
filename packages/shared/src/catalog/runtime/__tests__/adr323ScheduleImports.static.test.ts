@@ -17,7 +17,11 @@ const SOURCES = [
   "apps/publish/src",
 ];
 /** Lazy-only modules allowed a value import (repo-relative). */
-const LAZY_READERS: readonly string[] = [];
+const LAZY_READERS: readonly string[] = [
+  "packages/shared/src/catalog/runtime/tableTimelineScene.ts",
+  "packages/shared/src/catalog/runtime/eventCalendarScene.ts",
+  "packages/shared/src/catalog/runtime/eventCalendarTimeGrid.ts",
+];
 const GEOMETRY = /(^|\/)schedule\/(timeGrid|dateAxis)(\.ts)?$/;
 
 function sourceFiles(dir: string): string[] {
@@ -76,6 +80,28 @@ describe("ADR-323 — the schedule geometry stays off the first screen", () => {
         readFileSync(file, "utf8"),
       ))
         if (GEOMETRY.test(from) && !typeOnly)
+          offenders.push(`${path} ← ${from}`);
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it("the calendar scene and time grid are consumed only by their lazy renderers", () => {
+    const readers = [
+      "packages/shared/src/catalog/runtime/eventCalendarScene.ts",
+      "packages/shared/src/catalog/runtime/eventCalendar.components.tsx",
+      "packages/shared/src/catalog/runtime/eventCalendarTimeGrid.components.tsx",
+      "apps/builder/src/builder/catalogRuntime/eventCalendarShapes.ts",
+    ];
+    const calendar =
+      /(^|\/)eventCalendar(Scene|TimeGrid)(\.components)?(\.tsx?)?$/;
+    const offenders: string[] = [];
+    for (const file of files) {
+      const path = relative(ROOT, file);
+      if (readers.includes(path)) continue;
+      for (const { from, typeOnly } of staticImports(
+        readFileSync(file, "utf8"),
+      ))
+        if (calendar.test(from) && !typeOnly)
           offenders.push(`${path} ← ${from}`);
     }
     expect(offenders).toEqual([]);

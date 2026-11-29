@@ -1,3 +1,6 @@
+import { eventCalendarSelectedView } from "./eventCalendarSource";
+import { resolveScheduleTimeZone } from "../../collections/scheduleTimeZone";
+import { eventCalendarParts } from "./eventCalendarSource";
 import { CATALOG_COMPONENT_SLOT_CONTEXTS } from "../../components/catalogSlotContexts";
 import type { CatalogFilterBarAccess } from "./filterBarAccess";
 import type { CatalogCascaderLevels } from "./cascaderLevels";
@@ -414,6 +417,7 @@ import { catalogLocalized } from "./localizedStrings";
  * `renderChild` (its own binding, with its `data-catalog-id`).
  */
 export interface DelegatedDomInput {
+  readonly schedule?: import("./scheduleEditing").ScheduleSession;
   readonly root: CatalogCompositionRoot;
   readonly node: CatalogConsumerNode;
   /** Authored inline style (library visuals come from the class CSS). */
@@ -1213,11 +1217,17 @@ function filterBarDom(input: DelegatedDomInput, type: string): ReactElement {
     ),
   );
 }
-/**
- * ADR-323 — a TimelineItem's status word for a screen reader (a lazy chunk — breakdown §8 「실행
- * (shared, lazy)」, HC6: a document with no Timeline does not load it). Nothing shows until it
- * loads: the word is visually hidden.
- */
+const EventCalendarRoot = lazy(() =>
+  import("./eventCalendar.components").then((m) => ({
+    default: m.EventCalendarRoot,
+  })),
+);
+const EventCalendarView = lazy(() =>
+  import("./eventCalendar.components").then((m) => ({
+    default: m.EventCalendarView,
+  })),
+);
+
 const CatalogTimelineStatusDom = lazy(() =>
   import("./timeline.components").then((module) => ({
     default: module.CatalogTimelineStatus,
@@ -4618,6 +4628,60 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
   //  exception). Each item's marker and connector are its own `span`s, placed and painted inline in
   //  the item's padding (`catalogTimelineChromeDom` — the anchors · TokenRefs the Canvas draws its
   //  shapes from). They carry no text and take no press (`pointer-events: none`).
+  eventcalendar: {
+    watchesChildren: (node, root) =>
+      [
+        ...eventCalendarParts(
+          node,
+          (id) => root.domInputs.get(id),
+          groupTypeOf(root),
+        ),
+      ]
+        .filter(
+          (part) =>
+            part.ruleId === "EventCalendarView" ||
+            part.ruleId === "ToggleButtonGroup",
+        )
+        .map((part) => part.id),
+    render: (input) => {
+      const { key, ...base } = marker(input);
+      return createElement(
+        Suspense,
+        { key, fallback: null },
+        createElement(
+          EventCalendarRoot,
+          {
+            ...base,
+            ...chrome(input, "EventCalendar"),
+            style: input.style,
+            input,
+          },
+          // 일정 레코드는 View의 날짜·목록 모델이 소비한다. 빈 DOM 구독을 행마다 만들지 않는다.
+          ...renderAll(
+            input,
+            children(input).filter(
+              (child) => child.ruleId !== "EventCalendarEvent",
+            ),
+          ),
+        ),
+      );
+    },
+  },
+  eventcalendarview: {
+    render: (input) => {
+      const { key, ...base } = marker(input);
+      return createElement(
+        Suspense,
+        { key, fallback: null },
+        createElement(EventCalendarView, {
+          ...base,
+          ...chrome(input, "EventCalendarView"),
+          style: input.style,
+        }),
+      );
+    },
+  },
+  eventcalendarevent: { render: () => createElement(Fragment) },
   timeline: {
     render: (input) => {
       const { key, ...markerProps } = marker(input);
@@ -5741,6 +5805,20 @@ export function catalogStateSourceValue(
 ): unknown {
   const props = node.props;
   const type = catalogTypeName(root, node);
+  if (type === "EventCalendar") {
+    if (prop === "calendarView")
+      return eventCalendarSelectedView(
+        node,
+        (id) => root.domInputs.get(id),
+        (n) => root.typeOf(n),
+        runtimeOf,
+      ).view;
+    if (prop === "referenceDate")
+      return (
+        props.defaultDate ||
+        today(resolveScheduleTimeZone(props.timeZone)).toString()
+      );
+  }
   // (ADR-284 Phase 6 — a state prop that reads a variable (「검색 추가」 · 「변수로 정하기」) is the
   //  variable's value: it beats the items' start selection — a RadioGroup's 「전체」 after a pick.)
   if (

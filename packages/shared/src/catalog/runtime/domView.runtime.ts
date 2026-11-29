@@ -77,6 +77,7 @@ export function catalogPreviewRuntime(
   toast: { show: (message: string, options?: CatalogToastOptions) => void },
 ): CatalogPreviewInteractions {
   const runtime = new CatalogPreviewInteractions({
+    schedule: session,
     graph: () => session.graph,
     root: () => session.root,
     subscribe: session.subscribe,
@@ -192,7 +193,10 @@ export function catalogPreviewRuntime(
     subscribeLoadedSelection: (listener) => session.onLoadedSelection(listener),
   });
   // (ADR-315 — a sort the session restored from the browser is told to RAC through the runtime.)
-  session.attachRuntimeProps((id, patch) => runtime.setRuntimeProps(id, patch));
+  session.attachRuntimeProps(
+    (id, patch) => runtime.setRuntimeProps(id, patch),
+    (id) => runtime.overrideOf(id),
+  );
   return runtime;
 }
 

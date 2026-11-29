@@ -225,9 +225,10 @@ export const CATALOG_SCHEMA_VERSION = 1 as const;
  * 89 — ADR-323 Phase 2: `Timeline` · `TimelineItem` (항목마다 상태 `status` — 사용자 결정 1) 과 그 원본
  *      (`component-timeline` · `component-timelineitem` — 항목의 제목 · 날짜 · 설명 Text 가 `label` ·
  *      `date` · `description` 에 묶인다). 옛 88 문서는 열리지 않는다 (변환 없음).
+ * 90 — ADR-323 Phase 3: EventCalendar와 월/목록 본문 및 일정 자료 노드.
  * An earlier contract's document is refused, never re-mapped.
  */
-export const LIBRARY_CONTRACT_VERSION = 89 as const;
+export const LIBRARY_CONTRACT_VERSION = 90 as const;
 
 export type EntryKind =
   | "project"

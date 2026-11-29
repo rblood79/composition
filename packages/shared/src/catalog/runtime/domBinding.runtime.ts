@@ -1,3 +1,5 @@
+import { lazy, Suspense } from "react";
+import { timelineOwner } from "../resolution/tableTimelineSource";
 import { catalogS2RacProps } from "../bindings/s2RacProps";
 import {
   CatalogCascaderCrumbText,
@@ -463,7 +465,12 @@ import {
  * A running Preview's per-record behavior (ADR-248 4e-6): the interaction rules' event handlers
  * and the prop overrides capabilities write (runtime state, never the document).
  */
+const TableTimelineColumn = lazy(
+  () => import("./tableTimelineColumn.components"),
+);
+
 export interface CatalogDomRuntime {
+  readonly schedule?: import("./scheduleEditing").ScheduleSession;
   /** Moves when the record's handlers or override change (the node renders again). */
   revisionOf(id: string): number;
   handlersOf(
@@ -1587,7 +1594,7 @@ const bindings: Readonly<Record<string, DomBinding>> = {
       key: node.id,
       context: "Heading",
       authored: node.props.slot,
-      render: (resolution) =>
+      render: (resolution, inherited) =>
         createElement(
           Heading,
           {
@@ -1601,12 +1608,15 @@ const bindings: Readonly<Record<string, DomBinding>> = {
           } as Parameters<typeof Heading>[0],
           // (Its element children after its text — a Disclosure's header holds its trigger Button,
           // ADR-256 Phase 8c.)
-          ...(children.length && !node.props.children
-            ? []
-            : (catalogTextRunsContent(
-                node.textRuns,
-                node.visual.textDecoration,
-              ) ?? [String(node.props.children ?? "")])),
+          ...(node.props.slot === "title" &&
+          typeof inherited?.children === "string"
+            ? [inherited.children]
+            : children.length && !node.props.children
+              ? []
+              : (catalogTextRunsContent(
+                  node.textRuns,
+                  node.visual.textDecoration,
+                ) ?? [String(node.props.children ?? "")])),
           ...children,
         ),
     }),
@@ -4078,6 +4088,27 @@ function ruleDom(
       ? [catalogLinkOutGlyphElement(node, type, trailingIcon)]
       : []),
   ];
+  if (typeof node.props.catalogTimelinePart === "string") {
+    const owner = timelineOwner(node, domGet);
+    if (owner) {
+      style = { ...style, position: "relative", padding: 0 };
+      content.splice(
+        0,
+        content.length,
+        createElement(
+          Suspense,
+          { key: "axis", fallback: null },
+          createElement(TableTimelineColumn, {
+            root,
+            owner: owner.id,
+            runtime: context.runtime,
+            part: node.props.catalogTimelinePart,
+            header: type === "Column",
+          }),
+        ),
+      );
+    }
+  }
   if (lower === "sheet" && node.derivedProps?._sheetHandle === true)
     content.unshift(
       createElement("div", {
@@ -5987,6 +6018,7 @@ export function renderNode(
   // ADR-256 Decision 7: an optional text part with nothing to say is not there.
   if (
     catalogAbsentByValue(node) ||
+    (node.props.slot === "create" && node.hidden) ||
     // (2026-11-14: an ActionButton's unfilled Avatar · count Badge.)
     catalogActionButtonPartAbsent(
       node,
@@ -6216,6 +6248,7 @@ export function renderNode(
                 context.runtime!.handlersOf(recordId),
             }
           : {}),
+        schedule: context.runtime?.schedule,
         styleOf: (recordId: string) => {
           const record = root.domInputs.get(recordId);
           return record ? authoredStyle(root, record) : {};

@@ -131,6 +131,9 @@ describe("ADR-276 Button origin template", () => {
       // (A Card's Footer Button — user 2026-10-25 「card(origin) - footer - slot 에 button 추가」.)
       "lib:template:component-card__footer-button": "Action",
       "lib:template:component-cascader__2": "",
+      "lib:template:component-eventcalendar__month": "Month",
+      "lib:template:component-eventcalendar__agenda": "Agenda",
+      "lib:template:component-eventcalendar__today": "Today",
       "lib:template:component-numberfield__2_2": "",
       "lib:template:component-numberfield__2_3": "",
       "lib:template:component-searchfield__2_3": "",
@@ -179,7 +182,8 @@ describe("ADR-276 Button origin template", () => {
     //  Pagination's pages are ActionButtons too — page navigation, not a toggle; its 「Rows per page」 is a
     //  Select origin instance. 2026-11-22: a FileTrigger's Button — S2 `FileTrigger > Button`.)
     //  2026-11-27: ADR-322 — a Cascader's open Button (Select's trigger, `label: ""`).)
-    expect(nested).toHaveLength(40);
+    // ADR-323 월·목록 전환과 오늘 버튼.
+    expect(nested).toHaveLength(43);
     const labels = Object.fromEntries(
       nested
         .filter((template) => !template.displayState)

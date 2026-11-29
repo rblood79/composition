@@ -1,0 +1,149 @@
+import { DateFormatter, isWeekend, parseDate } from "@internationalized/date";
+import {
+  layoutScheduleTimeGrid,
+  type ScheduleGridEvent,
+} from "@composition/rendering/schedule/timeGrid";
+import {
+  SCHEDULE_DAY_MS,
+  scheduleWallOf,
+  type ScheduleSpan,
+} from "../../collections/scheduleSpan";
+import { eventCalendarSlotMinutes } from "./eventCalendar";
+import type { CalendarEventRow } from "./eventCalendarSource";
+import type { ScheduleWindowDays } from "./scheduleWindowQuery";
+
+interface TimeGridInput {
+  rows: readonly { row: CalendarEventRow; span: ScheduleSpan }[];
+  window: ScheduleWindowDays;
+  locale: string;
+  timeZone: string;
+  resources: boolean;
+  props: Readonly<Record<string, unknown>>;
+  now: Date;
+}
+
+/** 좌표는 하루의 보이는 시작부터의 분이다. Canvas와 RAC의 같은 열에서 같은 분을 그린다. */
+export function eventCalendarTimeGrid(input: TimeGridInput) {
+  const { rows, window, props, locale } = input;
+  const dateLabel = new DateFormatter(locale, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+  const periodLabel = new DateFormatter(locale, {
+    dateStyle: "medium",
+    timeZone: "UTC",
+  });
+  const from = Date.parse(window.from + "T00:00:00Z");
+  const until = Date.parse(window.until + "T00:00:00Z");
+  const title = periodLabel.formatRange(
+    new Date(from),
+    new Date(until - SCHEDULE_DAY_MS),
+  );
+  const dates: number[] = [];
+  for (let wall = from; wall < until; wall += SCHEDULE_DAY_MS) {
+    const iso = new Date(wall).toISOString().slice(0, 10);
+    if (props.showWeekends !== false || !isWeekend(parseDate(iso), locale))
+      dates.push(wall);
+  }
+
+  function hours(value: unknown, fallback: number, min: number, max: number) {
+    return typeof value === "number" && Number.isFinite(value)
+      ? Math.min(max, Math.max(min, Math.trunc(value)))
+      : fallback;
+  }
+  const start = hours(props.dayStartHour, 0, 0, 23) * 60;
+  const end = hours(props.dayEndHour, 24, start / 60 + 1, 24) * 60;
+  const slotMinutes = eventCalendarSlotMinutes(props.slotDuration);
+  const clock = new DateFormatter(locale, {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "UTC",
+  });
+  const ticks: { minute: number; label: string }[] = [];
+  for (let minute = start; minute < end; minute += slotMinutes) {
+    ticks.push({
+      minute: minute - start,
+      label: clock.format(new Date(minute * 60_000)),
+    });
+  }
+  const wallNow = scheduleWallOf(input.now.getTime(), input.timeZone);
+  const nowDay = Math.floor(wallNow / SCHEDULE_DAY_MS) * SCHEDULE_DAY_MS;
+  const nowMinute = (wallNow - nowDay) / 60_000;
+  const byKey = new Map(rows.map(({ row }) => [row.key, row]));
+  const buckets = new Map<string, ScheduleGridEvent[]>();
+  for (const { row, span } of rows) {
+    const resource = input.resources ? String(row.resource ?? "") : "";
+    const list = buckets.get(resource) ?? [];
+    list.push({
+      key: row.key,
+      start: span.wallStart,
+      end: span.wallEnd,
+      startInstant: span.start,
+      endInstant: span.end,
+      allDay: span.allDay,
+    });
+    buckets.set(resource, list);
+  }
+  if (!buckets.size) buckets.set("", []);
+  const columns = [...buckets].flatMap(([resource, events]) => {
+    const layout = layoutScheduleTimeGrid(events, {
+      days: dates,
+      dayStartMinutes: start,
+      dayEndMinutes: end,
+    });
+    const banded = new Set(layout.banded);
+    return dates.map((wall, index) => {
+      const day = new Date(wall);
+      const label = dateLabel.format(day);
+      return {
+        wall,
+        resource: input.resources ? resource : undefined,
+        date: day.toISOString().slice(0, 10),
+        label: input.resources
+          ? resource || (locale.startsWith("ko") ? "미지정" : "Unassigned")
+          : label,
+        items: layout.items
+          .filter((item) => item.dayIndex === index)
+          .map((item) => ({ ...item, row: byKey.get(item.key)! })),
+        allDay: events
+          .filter(
+            (event) =>
+              banded.has(event.key) &&
+              event.start < wall + SCHEDULE_DAY_MS &&
+              (event.end > wall ||
+                (event.start === event.end && event.start >= wall)),
+          )
+          .map((event) => byKey.get(event.key)!),
+        hidden: layout.hidden
+          .filter((item) => item.dayIndex === index)
+          .map((item) => ({ ...item, row: byKey.get(item.key)! })),
+        nowMinute:
+          nowDay === wall && nowMinute >= start && nowMinute < end
+            ? nowMinute - start
+            : undefined,
+      };
+    });
+  });
+  return { title, columns, minutes: end - start, start, slotMinutes, ticks };
+}
+
+export type CalendarTimeGrid = ReturnType<typeof eventCalendarTimeGrid>;
+
+/** 공용 머리·종일 행·시간 눈금 치수. 열의 가로 폭은 남은 영역을 균등 분할한다. */
+export function eventCalendarTimeGridMetrics(
+  grid: CalendarTimeGrid,
+  font: number,
+  line: number,
+) {
+  const bandLines = Math.max(
+    0,
+    ...grid.columns.map(
+      (column) => column.allDay.length + (column.hidden.length ? 1 : 0),
+    ),
+  );
+  const top = line * (1 + bandLines);
+  const minute = line / Math.min(60, grid.slotMinutes);
+  return { gutter: font * 5, top, minute, height: top + grid.minutes * minute };
+}

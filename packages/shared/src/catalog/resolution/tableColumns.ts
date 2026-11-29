@@ -1,3 +1,5 @@
+import type { TimelineBoundWindow } from "./tableTimelineSource";
+import { tableTimelineSource } from "./tableTimelineSource";
 /**
  * ADR-315 Phase 4 — a Table's column projection (breakdown §5.3 · §4.5): which of its authored
  * Columns show and in what order — [pinned at the start · the rest in `columnOrder` · pinned at
@@ -74,6 +76,16 @@ export const CATALOG_COLUMN_PINNED_AT_PROP = "_pinnedAt";
  * the Column's own record alone (`compositionRoot.touchesTableRows` — the structure path).
  */
 export const CATALOG_COLUMN_PROJECTION_PROPS: ReadonlySet<string> = new Set([
+  "columnKind",
+  "axisScale",
+  "axisStart",
+  "axisEnd",
+  "snapUnits",
+  "axisZoom",
+  "isReadOnly",
+  "timeZone",
+  "showWeekends",
+  "showToday",
   "defaultHidden",
   "defaultPinned",
   "isRowHeader",
@@ -139,6 +151,7 @@ export interface CatalogTableColumnEntry {
 
 /** What of a Table state the projection reads (absent = the authored defaults). */
 export interface CatalogTableColumnState {
+  readonly timeline?: import("../runtime/tableState").TableTimelineState;
   /**
    * ADR-315 Phase 5 — the grouping the rows are in (the resolver's — the state's or the author's):
    * its Columns stand first among the unpinned ones (TanStack `reorder`).
@@ -161,6 +174,7 @@ export interface CatalogTableColumnState {
 }
 
 interface ColumnsNode<T> {
+  readonly sourceId?: string;
   readonly props: Readonly<Record<string, unknown>>;
   readonly children: readonly T[];
   readonly rowKept?: boolean;
@@ -330,6 +344,7 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
    * Publish: RAC's collection is the columns shown).
    */
   keepHidden = false,
+  boundRows?: TimelineBoundWindow,
 ): T {
   /**
    * A node's layers: itself, then its collapsed template roots (each the first child of the one
@@ -463,6 +478,26 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
   );
   const isRow = (row: T) => !row.rowKept && typeOf(row) === "Row";
   const rows = bodies.flatMap((body) => kidsOf(body).filter(isRow));
+  // Only the first timeline column draws the axis, including documents authored with duplicates.
+  const axisPlace = columns.findIndex(
+    (column) => propsOf(column).columnKind === "timeline",
+  );
+  const axis =
+    axisPlace < 0
+      ? undefined
+      : JSON.stringify(
+          tableTimelineSource(
+            propsOf(columns[axisPlace]!),
+            rows,
+            propsOf,
+            kidsOf,
+            typeOf,
+            keys,
+            boundRows,
+            state?.timeline,
+          ),
+        );
+
   // Columns a spanning Cell covers are one group (union-find over the column places).
   const group = columns.map((_, index) => index);
   const find = (index: number): number => {
@@ -605,6 +640,7 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
     (moved ? places : columns.map((_, index) => index)).map((place) =>
       rebuilt(columns[place]!, {
         [CATALOG_COLUMN_PLACE_PROP]: place,
+        ...(place === axisPlace ? { catalogTimelinePart: "header" } : {}),
         // (ADR-315 Phase 5 — the outer grouped Column (a tree's first shown Column — 5d): RAC's
         //  `treeColumn`, its cells hold the rows' expand button.)
         ...(!selection[place] &&
@@ -689,6 +725,9 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
           const says = typeof status === "string" && !said && !!column;
           if (says) said = true;
           return rebuilt(cell, {
+            ...(axis && place - span === axisPlace
+              ? { catalogTimelinePart: String(props.id ?? row.sourceId ?? "") }
+              : {}),
             ...(key !== undefined && edited.has(key)
               ? { [CATALOG_CELL_EDITED_PROP]: true }
               : {}),
@@ -719,7 +758,8 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
   /** A body row as drawn: projected (the columns moved · pinned · hidden), its detail rows spanning. */
   const settleRow = (shown: T, body = true): T => {
     const row =
-      (merging ||
+      (axis ||
+        merging ||
         keyed ||
         propsOf(shown)[CATALOG_ROW_EDIT_PROP] !== undefined ||
         propsOf(shown)[CATALOG_ROW_STRIPE_RUNS_PROP] !== undefined) &&
@@ -777,13 +817,20 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
     table,
     {
       [CATALOG_TABLE_COLUMNS_PROP]: JSON.stringify(entries),
+      ...(axis
+        ? {
+            catalogTimelineSource: axis,
+            catalogTimelineZone: propsOf(columns[axisPlace]!).timeZone,
+          }
+        : {}),
       ...(sideOf.size ? { [CATALOG_TABLE_PINNED_COLUMNS_PROP]: true } : {}),
     },
     (held) =>
       held.map((child) =>
         child === header
           ? nextHeader
-          : (projecting ||
+          : (axis ||
+                projecting ||
                 state?.detail ||
                 merging ||
                 keyed ||

@@ -173,8 +173,15 @@ export function scheduleWindowRequest(
 ): "here" | "send" | "loadWhole" {
   if (!service.remote) return "here";
   const kind = service.format?.kind;
-  if (kind === "body") return "send";
-  if (kind !== "suffix" || hasEnd) return "loadWhole";
+  switch (kind) {
+    case "body":
+      return "send";
+    case "suffix":
+      if (hasEnd) return "loadWhole";
+      break;
+    default:
+      return "loadWhole";
+  }
   const suffixes = service.format?.suffixes ?? DEFAULT_QUERY_SUFFIXES;
   return suffixes.gte !== undefined && suffixes.lte !== undefined
     ? "send"

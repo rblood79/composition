@@ -1,3 +1,6 @@
+import { eventCalendarSelectedView } from "./eventCalendarSource";
+import type { ScheduleRuntimeReader } from "./eventCalendarQuery";
+import type { DataBindingRef } from "../document/types";
 import { RESIZABLE_PANEL_TYPE } from "./resizablePanels";
 import {
   catalogResizableRemembered,
@@ -419,6 +422,11 @@ export class CatalogPreviewSession {
   private readonly receiver: CatalogPreviewReceiver;
   private runtime: CatalogRuntime | undefined;
   private currentRoot: CatalogCompositionRoot | undefined;
+  private calendarQuery?: typeof import("./eventCalendarQuery");
+  private calendarQueryLoad?: Promise<void>;
+  private readScheduleRuntime?: ScheduleRuntimeReader;
+  private disposed = false;
+
   private themeKey: string | undefined;
   private colorMode: "light" | "dark" | undefined;
   /** The editor's breakpoint (`CATALOG_VIEW`): the root resolves the responsive layers at it. */
@@ -432,7 +440,7 @@ export class CatalogPreviewSession {
    */
   private runtimeRows = new Map<string, Record<string, unknown>[]>();
   /** The document's collections with the Builder's API rows: bound collections draw from them. */
-  private get collections(): readonly CollectionDataSource[] {
+  get collections(): readonly CollectionDataSource[] {
     return this.data().collections;
   }
   private data(): CatalogRuntimeData {
@@ -1407,7 +1415,8 @@ export class CatalogPreviewSession {
       collection: CollectionDataSource,
       items: readonly unknown[],
     ) => CatalogItemEdit | { reason: string },
-  ): { ok: boolean; reason?: string; seq?: number } {
+    returnKey = false,
+  ): { ok: boolean; reason?: string; seq?: number; key?: string } {
     const collection = this.collections.find(
       (item) => item.id === collectionId,
     );
@@ -1416,7 +1425,7 @@ export class CatalogPreviewSession {
     const edit = plan(collection, this.collectionItems(collectionId));
     if ("reason" in edit) return { ok: false, reason: edit.reason };
     const seq = (this.editCount += 1);
-    this.writeChange(collectionId, edit, seq);
+    const key = this.writeChange(collectionId, edit, seq);
     const errors = [
       ...(this.currentRoot?.refreshRows() ?? []),
       // (ADR-324 — the save bar's count reads the changes.)
@@ -1425,7 +1434,9 @@ export class CatalogPreviewSession {
     if (errors.length)
       console.error(`[CatalogPreview] ${edit.kind}:`, ...errors);
     this.changed();
-    return { ok: true, seq };
+    return returnKey && key !== undefined
+      ? { ok: true, seq, key }
+      : { ok: true, seq };
   }
   /**
    * ADR-325 Decision 3 — an edit into the collection's changes, by store key (the keys an edit names
@@ -1436,7 +1447,7 @@ export class CatalogPreviewSession {
     collectionId: string,
     edit: CatalogItemEdit,
     seq: number,
-  ): void {
+  ): string | undefined {
     const store = this.storeOf(collectionId);
     const index = this.shownIndex(collectionId);
     // (A row another list shows — a page list's, a pinned row — by its own key.)
@@ -1468,7 +1479,7 @@ export class CatalogPreviewSession {
           key,
           ...(parent != null ? { parent } : {}),
         });
-        return;
+        return key;
       }
       case "insert": {
         const key = newKey(edit.item);
@@ -1648,20 +1659,30 @@ export class CatalogPreviewSession {
     collectionId: string,
     value: Readonly<Record<string, unknown>>,
     parentKey?: string | null,
-  ): { ok: boolean; reason?: string } {
-    return this.edit(collectionId, (collection, items) => {
-      const missing = this.missingParent(collectionId, items, parentKey);
-      if (missing) return missing;
-      const item = this.itemValues(collection, value);
-      if (
-        (collection.schema ?? []).some((field) => field.key === "id") &&
-        (item.id === undefined || item.id === "")
-      )
-        item.id = `item-${Date.now().toString(36)}-${(this.itemSerial += 1)}`;
-      return parentKey == null
-        ? { kind: "append", item }
-        : { kind: "append", item, parent: parentKey };
-    });
+    options?: { atomic: boolean },
+  ): { ok: boolean; reason?: string; key?: string } {
+    return this.edit(
+      collectionId,
+      (collection, items) => {
+        const missing = this.missingParent(collectionId, items, parentKey);
+        if (missing) return missing;
+        const checked = options?.atomic
+          ? this.itemFields(collection, value)
+          : undefined;
+        if (checked && Object.keys(checked.refused).length)
+          return { reason: "일정 필드를 저장할 수 없습니다." };
+        const item = checked?.patch ?? this.itemValues(collection, value);
+        if (
+          (collection.schema ?? []).some((field) => field.key === "id") &&
+          (item.id === undefined || item.id === "")
+        )
+          item.id = `item-${Date.now().toString(36)}-${(this.itemSerial += 1)}`;
+        return parentKey == null
+          ? { kind: "append", item }
+          : { kind: "append", item, parent: parentKey };
+      },
+      options?.atomic,
+    );
   }
   /**
    * `useListData.insert(index, …)` · `insertBefore(key, …)` · `insertAfter(key, …)` · `prepend(…)`
@@ -1782,6 +1803,7 @@ export class CatalogPreviewSession {
    * (`itemFields` — HC2). Not written, counted by reason: an item not there (`missing`), its key
    * fields (`keyField`), a field not in the schema (`unknown`), a computed one (`computed`), a value
    * its type cannot read (`unread` — the item keeps its value). The cells written come back.
+   * With `atomic`, a rejected field or missing row cancels the entire edit (ADR-323).
    */
   updateMany(
     collectionId: string,
@@ -1789,6 +1811,7 @@ export class CatalogPreviewSession {
       readonly key: string;
       readonly fields: Readonly<Record<string, unknown>>;
     }[],
+    options: { readonly atomic?: boolean } = {},
   ): CatalogItemsWrite {
     const skipped: Partial<Record<CatalogItemsWriteSkip, number>> = {};
     const skip = (reason: CatalogItemsWriteSkip, count = 1) => {
@@ -1805,7 +1828,10 @@ export class CatalogPreviewSession {
       ]);
       for (const { key, fields } of writes) {
         if (!keys.has(key)) {
-          skip("missing", Object.keys(fields).length);
+          skip(
+            "missing",
+            Math.max(options.atomic ? 1 : 0, Object.keys(fields).length),
+          );
           continue;
         }
         const own: Record<string, unknown> = {};
@@ -1817,6 +1843,8 @@ export class CatalogPreviewSession {
         if (Object.keys(patch).length)
           merged.set(key, { ...merged.get(key), ...patch });
       }
+      if (options.atomic && Object.keys(skipped).length)
+        return { reason: "일부 행 또는 필드를 수정할 수 없습니다." };
       // (Nothing to write: no edit record, no read of the rows.)
       empty = !merged.size;
       if (empty) return { reason: "쓸 칸 없음" };
@@ -1825,7 +1853,7 @@ export class CatalogPreviewSession {
         patches: [...merged].map(([key, patch]) => ({ key, patch })),
       };
     });
-    if (!result.ok && !empty)
+    if (!result.ok && (!empty || options.atomic))
       return { ok: false, reason: result.reason, written: [], skipped };
     return {
       ok: true,
@@ -2005,6 +2033,7 @@ export class CatalogPreviewSession {
       else this.loadedViewQueries.delete(collectionId);
       if (page.total !== undefined)
         this.loadTotals.set(collectionId, page.total);
+      else if (cursor === undefined) this.loadTotals.delete(collectionId);
       const args = this.loadArguments.get(collectionId) ?? {};
       const { cursor: _previous, ...rest } = args;
       this.loadArguments.set(
@@ -2047,6 +2076,43 @@ export class CatalogPreviewSession {
    * column filters, each Column as its field); undefined for a record that is not a Table with a
    * data slice. A Table its endpoint's own `{{ sortDescriptor }}` sorts has no sort here.
    */
+  private calendarPeriod(
+    recordId: string,
+    binding: DataBindingRef,
+    collectionId: string,
+  ) {
+    const root = this.currentRoot;
+    const owner = root?.domInputs.get(recordId);
+    if (!root || owner?.ruleId !== "EventCalendar" || !this.calendarQuery)
+      return undefined;
+    const collection = this.collections.find((c) => c.id === collectionId);
+    const endpoint =
+      collection && !collection.useMockData
+        ? this.endpointFilling(collection)
+        : undefined;
+    const format = endpoint?.querySerialization;
+    const bodyless = ["GET", "HEAD"].includes(
+      (endpoint?.method ?? "GET").toUpperCase(),
+    );
+    const { view } = eventCalendarSelectedView(
+      owner,
+      (id) => root.domInputs.get(id),
+      (node) => root.typeOf(node),
+      this.readScheduleRuntime,
+    );
+    return this.calendarQuery.eventCalendarQuery(
+      owner,
+      binding,
+      {
+        remote: !!endpoint,
+        format: bodyless && format?.kind !== "suffix" ? undefined : format,
+      },
+      view,
+      root.environmentLocale,
+      this.readScheduleRuntime?.(owner.id)?.referenceDate,
+    );
+  }
+
   private recordRowSlices(recordId: string): CatalogRowSlices | undefined {
     // (ADR-320 Phase 3 — a list of a filter bar's scope: the scope's tree with its own state.)
     // (ADR-320 Phase 5 — the rows read the tree's relative dates as days; the state keeps them.)
@@ -2181,7 +2247,12 @@ export class CatalogPreviewSession {
     | {
         views: Map<
           string,
-          { query: CatalogRowQuery; nodeId: string; keys?: SerializedKeyRows }
+          {
+            query: CatalogRowQuery;
+            nodeId: string;
+            keys?: SerializedKeyRows;
+            schedule?: boolean;
+          }
         >;
         collection: CollectionDataSource;
         endpoint: ApiEndpointDefinition;
@@ -2200,7 +2271,12 @@ export class CatalogPreviewSession {
     if (!endpoint || !format || format.kind === "none") return undefined;
     const views = new Map<
       string,
-      { query: CatalogRowQuery; nodeId: string; keys?: SerializedKeyRows }
+      {
+        query: CatalogRowQuery;
+        nodeId: string;
+        keys?: SerializedKeyRows;
+        schedule?: boolean;
+      }
     >();
     let plain = false;
     for (const nodeId of graph.bindingsOf(`data:collection:${collectionId}`)) {
@@ -2218,7 +2294,11 @@ export class CatalogPreviewSession {
         // (ADR-315 Phase 2 · 3 — a Table record's state (its sort · search · column filters) is
         //  part of its query: the request carries it. A binding without a view is one only while
         //  its Table holds a data slice.)
-        const slices = this.recordRowSlices(recordId);
+        const period = this.calendarPeriod(recordId, binding, collectionId);
+        const slices =
+          period?.request === "send"
+            ? { where: period.where }
+            : this.recordRowSlices(recordId);
         // (ADR-315 Phase 5 증분 5g — a Table's pinned rows: its page leaves them out.)
         const pinRequest = this.tables.tablePinRequest(recordId);
         if (!viewed && !slices && !pinRequest) {
@@ -2248,14 +2328,15 @@ export class CatalogPreviewSession {
         const except = pinRequest
           ? { field: pinRequest.field, except: pinRequest.keys }
           : undefined;
-        views.set(
-          `${catalogRowQueryKey(base)}\u0000${JSON.stringify(except)}`,
-          {
-            query: base,
-            nodeId,
-            ...(except ? { keys: except } : {}),
-          },
-        );
+        const key = `${catalogRowQueryKey(base)}\u0000${JSON.stringify(except)}`;
+        views.set(key, {
+          query: base,
+          nodeId,
+          ...(except ? { keys: except } : {}),
+          ...(period?.request === "send" || views.get(key)?.schedule
+            ? { schedule: true }
+            : {}),
+        });
       }
     }
     return views.size
@@ -2331,13 +2412,17 @@ export class CatalogPreviewSession {
    * its endpoint's query format — a binding with no view counts as one more condition (the own
    * load serves it). Undefined = one view or none (the collection's own load carries it).
    */
-  private splitViews(collectionId: string):
+  private splitViews(
+    collectionId: string,
+    page?: { cursor?: string },
+  ):
     | Map<
         string,
         {
           query: CatalogRowQuery;
           serialized: SerializedViewQuery;
           nodeId: string;
+          schedule?: boolean;
         }
       >
     | undefined {
@@ -2349,7 +2434,8 @@ export class CatalogPreviewSession {
         {
           query: view.query,
           nodeId: view.nodeId,
-          serialized: this.serializedView(collectionId, read, view),
+          schedule: view.schedule,
+          serialized: this.serializedView(collectionId, read, view, page),
         },
       ]),
     );
@@ -2489,13 +2575,34 @@ export class CatalogPreviewSession {
         const at = this.startRequest();
         try {
           await Promise.allSettled([...this.pendingSubmits]);
-          const page = await loadCollectionEndpoint(
+          const first = await loadCollectionEndpoint(
             endpoint,
             next.controller.signal,
             resolve,
             undefined,
             extra,
           );
+          const page =
+            view.schedule && this.calendarQuery
+              ? await this.calendarQuery.completeSchedulePages(
+                  first,
+                  VIEW_LOCAL_LOAD_CAP,
+                  (cursor) => {
+                    const serial = this.splitViews(collectionId, {
+                      cursor,
+                    })?.get(key)?.serialized;
+                    if (!current() || !serial)
+                      throw new Error("일정 조회가 교체됐습니다.");
+                    return loadCollectionEndpoint(
+                      endpoint,
+                      next.controller.signal,
+                      this.endpointTemplateFor(collectionId, cursor),
+                      cursor,
+                      { query: serial.params, body: serial.body },
+                    );
+                  },
+                )
+              : first;
           if (!current()) return;
           const intake = intakeQueryItems(
             page.items,
@@ -2575,7 +2682,7 @@ export class CatalogPreviewSession {
     return (
       this.viewLoadsAll(collectionId) ||
       this.tables.collectionTablesReadWhole(collectionId) ||
-      this.timelinesRead(collectionId)
+      this.scheduleReaders(collectionId, undefined, true)
     );
   }
   /**
@@ -2583,16 +2690,39 @@ export class CatalogPreviewSession {
    * has no RAC load-more sentinel to ask for the next page), so every page is loaded here — up to
    * the local cap, past it refused with a notice (`loadAll`), never a quiet first page.
    */
-  private timelinesRead(collectionId: string): boolean {
+  private scheduleReaders(
+    collectionId: string,
+    only?: "EventCalendar",
+    mainList = false,
+  ): boolean {
     const graph = this.graph;
     const root = this.currentRoot;
     if (!graph || !root) return false;
-    for (const nodeId of graph.bindingsOf(`data:collection:${collectionId}`))
+
+    for (const nodeId of graph.bindingsOf(`data:collection:${collectionId}`)) {
+      const name = this.ownerTypeName(nodeId);
+      if (name !== "EventCalendar" && (only || name !== "Timeline")) continue;
+      const records = root.recordsOfSource(nodeId);
+      if (!records.length) continue;
       if (
-        this.ownerTypeName(nodeId) === "Timeline" &&
-        root.recordsOfSource(nodeId).length > 0
-      )
-        return true;
+        mainList &&
+        name === "EventCalendar" &&
+        this.splitViews(collectionId)
+      ) {
+        const entry = graph.getEntry(nodeId as never);
+        const binding = entry?.kind === "node" && entry.binding;
+        if (
+          binding &&
+          records.every(
+            (id) =>
+              this.calendarPeriod(id, binding, collectionId)?.request ===
+              "send",
+          )
+        )
+          continue;
+      }
+      return true;
+    }
     return false;
   }
   /**
@@ -2601,8 +2731,19 @@ export class CatalogPreviewSession {
    * partial result.
    */
   private async loadAll(collectionId: string): Promise<void> {
+    const loadedCount = () => {
+      const list = this.mainLists.get(collectionId);
+      return list ? this.storeOf(collectionId).listRows(list).length : 0;
+    };
+    const overCap = () =>
+      Math.max(loadedCount(), this.loadTotals.get(collectionId) ?? 0);
+    const cursors = new Set<string>();
+    if (overCap() > VIEW_LOCAL_LOAD_CAP) {
+      this.refuseView(collectionId, overCap());
+      return;
+    }
     while (this.loadArguments.get(collectionId)?.cursor !== undefined) {
-      const shown = this.collectionItems(collectionId).length;
+      const shown = loadedCount();
       const total = this.loadTotals.get(collectionId);
       if (
         (total !== undefined && total > VIEW_LOCAL_LOAD_CAP) ||
@@ -2622,19 +2763,36 @@ export class CatalogPreviewSession {
       }
       // (A load in flight — `loadMore` does nothing then — or a request another replaced: stop;
       //  the load that runs finishes the whole · its own reload calls this again.)
-      if (!(await this.loadMorePage(collectionId))) return;
+      if (before !== undefined) {
+        if (cursors.has(before)) {
+          this.failView(collectionId, "noProgress");
+          return;
+        }
+        cursors.add(before);
+      }
+      try {
+        if (!(await this.loadMorePage(collectionId))) return;
+      } catch (error) {
+        this.failView(collectionId, "incomplete");
+        throw error;
+      }
       // (A next page that gave the same cursor again, or no row the pages before did not: the
       //  load does not advance — the rows here are not known to be all of them.)
+      if (overCap() > VIEW_LOCAL_LOAD_CAP) {
+        this.refuseView(collectionId, overCap());
+        return;
+      }
       const after = this.loadArguments.get(collectionId)?.cursor;
       if (
         after === before ||
-        (after !== undefined &&
-          this.collectionItems(collectionId).length === shown)
+        (after !== undefined && loadedCount() === shown)
       ) {
         this.failView(collectionId, "noProgress");
         return;
       }
     }
+    if (loadedCount() < (this.loadTotals.get(collectionId) ?? 0))
+      this.failView(collectionId, "incomplete");
   }
   /**
    * ADR-320 Decision 4 — whether a next page's cursor has no way into the request: the endpoint's
@@ -2666,7 +2824,7 @@ export class CatalogPreviewSession {
    */
   private failView(
     collectionId: string,
-    reason: "cursorUnsendable" | "noProgress",
+    reason: "cursorUnsendable" | "noProgress" | "incomplete",
   ): void {
     const { cursor: _dropped, ...rest } =
       this.loadArguments.get(collectionId) ?? {};
@@ -2676,7 +2834,9 @@ export class CatalogPreviewSession {
       `[CatalogPreview] ${collectionId}: the view runs here and needs every row — ${
         reason === "cursorUnsendable"
           ? "the next page's cursor has no place in the request (a body format on a method that sends no body)"
-          : "the next page did not advance (the same cursor · the same rows again)"
+          : reason === "noProgress"
+            ? "the next page did not advance (the same cursor · the same rows again)"
+            : "the endpoint did not deliver every row"
       }; it shows nothing.`,
     );
     this.showLoaded(collectionId, {
@@ -2687,7 +2847,10 @@ export class CatalogPreviewSession {
     this.setLoadingState(collectionId, "error");
   }
   /** ADR-320 — collections whose view could not read every row, with why (`failView`). */
-  readonly viewFailures = new Map<string, "cursorUnsendable" | "noProgress">();
+  readonly viewFailures = new Map<
+    string,
+    "cursorUnsendable" | "noProgress" | "incomplete"
+  >();
   /** The rows a refused view would show: none (the bound components show their empty state). */
   private refuseView(collectionId: string, count: number): void {
     const { cursor: _dropped, ...rest } =
@@ -3317,11 +3480,23 @@ export class CatalogPreviewSession {
     ownerId?: string,
     /** A bound Table's state — its rows are filtered · ordered before the window · the page cuts them. */
     slices?: CatalogRowSlices,
+    recordId?: string,
   ) {
     // ADR-284 Decision 6: rows the server answered for this binding's view are its result — the
     // view does not run on them again; the total is the server's for that query.
     let binding = authored;
     const id = dataCollectionIdOf(authored.collectionId);
+    const period = recordId
+      ? this.calendarPeriod(recordId, authored, id)
+      : undefined;
+    if (period && recordId && this.currentRoot && kind === "items")
+      this.calendarQuery?.rememberLocalWindow(
+        this.currentRoot,
+        recordId,
+        period,
+      );
+    if (period && period.request !== "loadWhole")
+      slices = { ...slices, where: period.where };
     // (ADR-320 Phase 3 — a list of a filter bar's scope that is not a Table: the scope's tree as
     //  its rows' conditions — a Table's comes with its state's slices.)
     if (!slices && ownerId !== undefined) {
@@ -3352,7 +3527,7 @@ export class CatalogPreviewSession {
     let servedList: ({ collectionId: string } & CatalogServedList) | undefined;
     if (asked && split) {
       // (ADR-325 Decision 6 — a view of other conditions: its own request's rows, not filtered again.)
-      if (!split.listKey)
+      if (!split.listKey || split.failed)
         return Object.assign([] as CatalogBoundRow[], {
           loadingState: split.failed
             ? ("error" as const)
@@ -4284,6 +4459,7 @@ export class CatalogPreviewSession {
   }
   /** Let the session go: its timers stop (a published app replaced by another project). */
   dispose(): void {
+    this.disposed = true;
     for (const load of this.intervalLoads.values()) clearTimeout(load.timer);
     this.intervalLoads.clear();
     clearTimeout(this.viewReloadTimer);
@@ -4297,7 +4473,29 @@ export class CatalogPreviewSession {
     this.syncIntervalLoads();
     this.sweepStores();
     for (const collection of this.collections) {
-      if (!collection.id || collection.useMockData) continue;
+      if (!collection.id) continue;
+      if (
+        !this.calendarQuery &&
+        this.scheduleReaders(collection.id, "EventCalendar")
+      ) {
+        this.calendarQueryLoad ??= import("./eventCalendarQuery")
+          .then((module) => {
+            if (this.disposed) return;
+            this.calendarQuery = module;
+            this.currentRoot?.refreshRows();
+            this.loadRouted(state);
+            this.changed();
+          })
+          .catch((error) => {
+            this.calendarQueryLoad = undefined;
+            console.error(
+              "[CatalogPreview] 일정 기간 조회를 불러오지 못했습니다.",
+              error,
+            );
+          });
+        continue;
+      }
+      if (collection.useMockData) continue;
       try {
         this.loadRoutedOne(
           collection as CollectionDataSource & { id: string },
@@ -4411,7 +4609,7 @@ export class CatalogPreviewSession {
       if (
         url &&
         this.loadArguments.get(collection.id)?.cursor !== undefined &&
-        this.tables.collectionTablesReadWhole(collection.id)
+        this.loadsWhole(collection.id)
       )
         this.loadAll(collection.id).catch((error: unknown) =>
           console.warn(
@@ -4469,8 +4667,10 @@ export class CatalogPreviewSession {
    */
   attachRuntimeProps(
     write: (id: string, patch: Readonly<Record<string, unknown>>) => void,
+    read?: ScheduleRuntimeReader,
   ): void {
     this.runtimePropsWriter = write;
+    this.readScheduleRuntime = read;
     if (this.options.tableStateStorage) this.restoreResizablePanels();
     for (const tableId of [...this.tables.pendingSortEchoes])
       this.tables.echoTableSort(tableId);
@@ -4485,6 +4685,36 @@ export class CatalogPreviewSession {
     id: string,
     patch: Readonly<Record<string, unknown>>,
   ): void {
+    if (
+      this.calendarQuery &&
+      ("referenceDate" in patch || "selectedKeys" in patch)
+    ) {
+      const root = this.currentRoot;
+      const record = root?.domInputs.get(id);
+      let owner = record;
+      if (
+        record?.ruleId === "ToggleButtonGroup" &&
+        record.props.slot === "view"
+      ) {
+        owner = root?.domInputs.get(record.parentId);
+        while (owner && root?.typeOf(owner) === "frame")
+          owner = root.domInputs.get(owner.parentId);
+      }
+      if (root && owner?.ruleId === "EventCalendar") {
+        const entry = this.graph?.getEntry(owner.sourceId as never);
+        if (entry?.kind === "node" && entry.binding) {
+          const period = this.calendarPeriod(
+            owner.id,
+            entry.binding,
+            dataCollectionIdOf(entry.binding.collectionId),
+          );
+          if (!this.calendarQuery.localWindowCovers(root, owner.id, period)) {
+            root.refreshNodes(new Set([owner.sourceId]));
+            this.loadRouted("filtering");
+          }
+        }
+      }
+    }
     const storage = this.options.tableStateStorage;
     const projectId = this.graph?.projectId;
     if (!storage || !projectId) return;
@@ -4821,9 +5051,18 @@ export class CatalogPreviewSession {
             binding: Parameters<typeof catalogBoundRows>[0],
             kind: Parameters<typeof catalogBoundRows>[2],
             ownerId?: string,
-            _instancePath?: readonly string[],
+            instancePath?: readonly string[],
             slices?: CatalogRowSlices,
-          ) => this.boundRows(binding, kind, ownerId, slices),
+          ) =>
+            this.boundRows(
+              binding,
+              kind,
+              ownerId,
+              slices,
+              ownerId && instancePath && this.calendarQuery
+                ? `${instancePath.join("/")}::${ownerId}`
+                : undefined,
+            ),
           {
             pages: (listId: string, paginationId: string) => {
               let set = this.paginationsOf.get(listId);
@@ -4982,7 +5221,10 @@ export class CatalogPreviewSession {
   private readsWholeRows(ownerId: string): boolean {
     const type = this.ownerTypeName(ownerId);
     return (
-      type === "Cascader" || type === "CascaderItem" || type === "Timeline"
+      type === "Cascader" ||
+      type === "CascaderItem" ||
+      type === "Timeline" ||
+      type === "EventCalendar"
     );
   }
   /**

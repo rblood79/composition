@@ -1,3 +1,5 @@
+import { catalogCalendarLocale, catalogMonthHeading } from "./calendarFormat";
+export { catalogCalendarLocale } from "./calendarFormat";
 /**
  * ADR-256 Phase 9 — what a Calendar · RangeCalendar shows, for the Canvas: its visible range, each
  * month block's heading and each grid's weekday row and week rows. The DOM is RAC itself; this is
@@ -150,20 +152,6 @@ interface CalendarContext {
   unavailable?: (date: CalendarDate) => boolean;
   /** RAC `isValueInvalid` — the value's cells show selected · invalid, unavailable or not. */
   valueInvalid: boolean;
-}
-
-/** The locale RAC formats in: the calendar's own (+ its calendar system), else the environment's. */
-export function catalogCalendarLocale(
-  input: CatalogCalendarModelInput,
-  fallbackLocale: string = globalThis.navigator?.language || "en-US",
-): string {
-  const base =
-    typeof input.locale === "string" && input.locale
-      ? input.locale
-      : fallbackLocale;
-  const system =
-    typeof input.calendarSystem === "string" ? input.calendarSystem : "";
-  return system ? `${base}-u-ca-${system}` : base;
 }
 
 /**
@@ -462,22 +450,14 @@ export function catalogCalendarHeading(
   const ctx = context(input, fallbackLocale, now);
   const isDays = !!(ctx.duration.days || ctx.duration.weeks);
   const start = offset ? ctx.start.add({ months: offset }) : ctx.start;
-  const formatter = new DateFormatter(ctx.locale, {
-    day: isDays ? "numeric" : undefined,
+  if (!isDays) return catalogMonthHeading(start, ctx.locale, ctx.timeZone);
+  return new DateFormatter(ctx.locale, {
+    day: "numeric",
     month: "long",
     year: "numeric",
     calendar: start.calendar.identifier,
     timeZone: ctx.timeZone,
-  });
-  if (isDays)
-    return formatter.formatRange(
-      start.toDate(ctx.timeZone),
-      ctx.end.toDate(ctx.timeZone),
-    );
-  const display = start.calendar.getFormattableMonth
-    ? start.calendar.getFormattableMonth(start)
-    : start;
-  return formatter.format(display.toDate(ctx.timeZone));
+  }).formatRange(start.toDate(ctx.timeZone), ctx.end.toDate(ctx.timeZone));
 }
 
 /** RAC's `CalendarGrid` at month offset `offset`: weekday names and the week rows' day numbers. */

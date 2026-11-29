@@ -109,6 +109,9 @@ type FieldMapRole =
   | "disabled"
   | "unavailable"
   | "unavailableEnd"
+  | "end"
+  | "allDay"
+  | "resource"
   | "start"
   | "title"
   | "color";
@@ -157,6 +160,9 @@ const FIELD_MAP_ROLE_LABEL: Record<
   | "fieldMapDisabled"
   | "fieldMapUnavailable"
   | "fieldMapUnavailableEnd"
+  | "fieldMapEnd"
+  | "fieldMapAllDay"
+  | "fieldMapResource"
   | "fieldMapStart"
   | "fieldMapTitle"
   | "fieldMapStatus"
@@ -169,6 +175,9 @@ const FIELD_MAP_ROLE_LABEL: Record<
   disabled: "fieldMapDisabled",
   unavailable: "fieldMapUnavailable",
   unavailableEnd: "fieldMapUnavailableEnd",
+  end: "fieldMapEnd",
+  allDay: "fieldMapAllDay",
+  resource: "fieldMapResource",
   start: "fieldMapStart",
   title: "fieldMapTitle",
   color: "fieldMapStatus",
@@ -334,25 +343,34 @@ export const CollectionBinding = memo(function CollectionBinding({
   const namesDates = !!ruleId && CATALOG_UNAVAILABLE_DATE_TYPES.has(ruleId);
   const fieldMapRoles: readonly FieldMapRole[] = namesDates
     ? UNAVAILABLE_FIELD_MAP_ROLES
-    : ruleId === "Timeline"
-      ? TIMELINE_FIELD_MAP_ROLES
-      : [
-          ...(isTree
-            ? TREE_FIELD_MAP_ROLES
-            : isLevel
-              ? LEVEL_FIELD_MAP_ROLES
-              : isSection
-                ? SECTION_FIELD_MAP_ROLES
-                : FIELD_MAP_ROLES),
-          // S2 `disabledKeys` by a data field (부록 D.3 2단계, 2026-11-23): a boolean field whose `true`
-          // disables the row's item.
-          ...(ruleId && CATALOG_DATA_DISABLED_TYPES.has(ruleId)
-            ? (["disabled"] as const)
-            : []),
-          // ADR-322 Phase 6 (사용자 결정 4) — a Cascader whose levels load one by one: the boolean
-          // field saying a row has items under it (none = any row not opened may have).
-          ...(ruleId === "Cascader" ? (["hasChildren"] as const) : []),
-        ];
+    : ruleId === "Table" &&
+        elementId &&
+        workspace?.root.domInputs.get(elementId)?.props.catalogTimelineSource
+      ? [
+          ...TREE_FIELD_MAP_ROLES,
+          ...(dateAxisRolesOf("Gantt") as FieldMapRole[]),
+        ]
+      : ruleId === "EventCalendar"
+        ? ["value", ...(dateAxisRolesOf("EventCalendar") as FieldMapRole[])]
+        : ruleId === "Timeline"
+          ? TIMELINE_FIELD_MAP_ROLES
+          : [
+              ...(isTree
+                ? TREE_FIELD_MAP_ROLES
+                : isLevel
+                  ? LEVEL_FIELD_MAP_ROLES
+                  : isSection
+                    ? SECTION_FIELD_MAP_ROLES
+                    : FIELD_MAP_ROLES),
+              // S2 `disabledKeys` by a data field (부록 D.3 2단계, 2026-11-23): a boolean field whose `true`
+              // disables the row's item.
+              ...(ruleId && CATALOG_DATA_DISABLED_TYPES.has(ruleId)
+                ? (["disabled"] as const)
+                : []),
+              // ADR-322 Phase 6 (사용자 결정 4) — a Cascader whose levels load one by one: the boolean
+              // field saying a row has items under it (none = any row not opened may have).
+              ...(ruleId === "Cascader" ? (["hasChildren"] as const) : []),
+            ];
   const [rowTemplateMode, setRowTemplateMode] = useState<"template" | "keep">(
     "template",
   );

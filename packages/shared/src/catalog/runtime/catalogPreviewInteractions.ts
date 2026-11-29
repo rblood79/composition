@@ -1,3 +1,6 @@
+import { today } from "@internationalized/date";
+import { resolveScheduleTimeZone } from "../../collections/scheduleTimeZone";
+import { eventCalendarSelectedView } from "./eventCalendarSource";
 import type { CatalogCellWrite } from "./tableCellSelection";
 import {
   CASCADER_TYPE,
@@ -416,6 +419,7 @@ function mergePatch(
 }
 
 export interface CatalogPreviewInteractionsOptions {
+  readonly schedule?: CatalogDomRuntime["schedule"];
   graph: () => CatalogGraph | undefined;
   root: () => CatalogCompositionRoot | undefined;
   /** The session's updates: the rules are rebuilt after each. */
@@ -721,6 +725,10 @@ export class CatalogPreviewInteractions implements CatalogDomRuntime {
   private readonly unsubscribe: () => void;
   private readonly unsubscribeLoadedSelection?: () => void;
   private readonly unsubscribeFilterScopes?: () => void;
+
+  get schedule() {
+    return this.options.schedule;
+  }
 
   constructor(private readonly options: CatalogPreviewInteractionsOptions) {
     // A load a rule started settles later: its failure is reported and shown as a toast.
@@ -1031,6 +1039,41 @@ export class CatalogPreviewInteractions implements CatalogDomRuntime {
             : {}),
           ...catalogCollectionItemKeys(root, record),
           // (ADR-322 Phase 4 — a Cascader refuses a key no single pickable item carries.)
+          ...(record.ruleId === "EventCalendar"
+            ? {
+                refuseValue: (prop: string | undefined, value: unknown) => {
+                  if (prop === "calendarView") {
+                    const { groupId } = eventCalendarSelectedView(
+                      record,
+                      (id) => root.domInputs.get(id),
+                      (n) => root.typeOf(n),
+                    );
+                    const found =
+                      groupId &&
+                      root.domInputs
+                        .get(groupId)
+                        ?.children.some(
+                          (id) => root.domInputs.get(id)?.props.id === value,
+                        );
+                    if (!found) return "달력에 없는 보기입니다.";
+                  }
+                  if (prop === "referenceDate" && value !== "!today") {
+                    if (
+                      typeof value !== "string" ||
+                      !/^\d{4}-\d{2}-\d{2}$/.test(value)
+                    )
+                      return "유효한 날짜가 필요합니다.";
+                    const date = new Date(value + "T00:00:00Z");
+                    if (
+                      !Number.isFinite(date.getTime()) ||
+                      date.toISOString().slice(0, 10) !== value
+                    )
+                      return "유효한 날짜가 필요합니다.";
+                  }
+                  return undefined;
+                },
+              }
+            : {}),
           ...(catalogTypeName(root, record) === CASCADER_TYPE
             ? {
                 refuseValue: (prop: string | undefined, next: unknown) =>
@@ -1728,6 +1771,34 @@ export class CatalogPreviewInteractions implements CatalogDomRuntime {
     return undefined;
   }
   setRuntimeProps(id: string, next: Readonly<Record<string, unknown>>): void {
+    if ("calendarView" in next) {
+      const root = this.options.root(),
+        owner = root?.domInputs.get(id);
+      if (root && owner?.ruleId === "EventCalendar") {
+        const group = eventCalendarSelectedView(
+          owner,
+          (key) => root.domInputs.get(key),
+          (n) => root.typeOf(n),
+        );
+        if (group.groupId) {
+          this.setRuntimeProps(group.groupId, {
+            selectedKeys: [next.calendarView],
+          });
+          this.mirrorRuntimeProps(id, { calendarView: next.calendarView });
+          this.touch(id);
+        }
+        return;
+      }
+    }
+    if (next.referenceDate === "!today") {
+      const owner = this.options.root()?.domInputs.get(id);
+      next = {
+        ...next,
+        referenceDate: today(
+          resolveScheduleTimeZone(owner?.props.timeZone),
+        ).toString(),
+      };
+    }
     const patch = "value" in next ? this.committedValue(id, next) : next;
     // (A record is looked up only for a patch naming one of those props — ADR-287 R1's lookups.)
     const columnProps = TABLE_COLUMN_STATE_KEYS.some((prop) => prop in patch)

@@ -32,11 +32,8 @@ import {
   SCHEDULE_DAY_MS,
   type ScheduleSpan,
 } from "../../collections/scheduleSpan";
-import {
-  catalogCalendarHeading,
-  catalogCalendarLocale,
-  catalogParseCalendarDay,
-} from "./calendarModel";
+import { catalogCalendarLocale, catalogMonthHeading } from "./calendarFormat";
+import { catalogCalendarDayOf } from "./dateValueRead";
 import type { ScheduleWindowDays } from "./scheduleWindowQuery";
 
 type DayName = "sun" | "mon" | "tue" | "wed" | "thu" | "fri" | "sat";
@@ -50,16 +47,21 @@ const DAY_NAMES: readonly string[] = [
   "sat",
 ];
 
-/** The views Phase 3 draws (week · day — Phase 4). */
-export type CatalogEventCalendarViewKind = "month" | "agenda";
-export const CATALOG_EVENT_CALENDAR_VIEWS: readonly CatalogEventCalendarViewKind[] =
-  ["month", "agenda"];
+export const CATALOG_EVENT_CALENDAR_VIEWS = [
+  "month",
+  "week",
+  "day",
+  "days",
+  "resource",
+  "agenda",
+] as const;
+export type CatalogEventCalendarViewKind =
+  (typeof CATALOG_EVENT_CALENDAR_VIEWS)[number];
 
-/** A view key as the header's ToggleButtonGroup holds it; anything else is the month view. */
 export function catalogEventCalendarViewOf(
   key: unknown,
 ): CatalogEventCalendarViewKind {
-  return key === "agenda" ? "agenda" : "month";
+  return CATALOG_EVENT_CALENDAR_VIEWS.find((view) => view === key) ?? "month";
 }
 
 /** The props the model reads (the EventCalendar's — the zone already resolved). */
@@ -69,6 +71,7 @@ export interface CatalogEventCalendarInput {
   readonly locale?: unknown;
   readonly calendarSystem?: unknown;
   readonly firstDayOfWeek?: unknown;
+  readonly daysInView?: unknown;
   /** `resolveScheduleTimeZone` of the component's `timeZone`. */
   readonly timeZone: string;
 }
@@ -88,17 +91,21 @@ function context(
   fallbackLocale?: string,
   now?: Date,
 ): Context {
-  const locale = catalogCalendarLocale(input, fallbackLocale);
-  const system =
-    typeof input.calendarSystem === "string" && input.calendarSystem
-      ? input.calendarSystem
-      : undefined;
-  const calendar = system ? createCalendar(system as never) : GREGORIAN;
+  let formatter: DateFormatter;
+  try {
+    formatter = new DateFormatter(catalogCalendarLocale(input, fallbackLocale));
+  } catch {
+    formatter = new DateFormatter("en-US");
+  }
+  const { locale, calendar: system } = formatter.resolvedOptions();
+  const calendar = createCalendar(
+    system as Parameters<typeof createCalendar>[0],
+  );
   const today = toCalendar(
     toCalendarDate(fromAbsolute((now ?? new Date()).getTime(), input.timeZone)),
     calendar,
   );
-  const authored = catalogParseCalendarDay(input.referenceDate);
+  const authored = catalogCalendarDayOf(input.referenceDate);
   return {
     locale,
     ...(typeof input.firstDayOfWeek === "string" &&
@@ -138,9 +145,12 @@ export function catalogEventCalendarStep(
   input: CatalogEventCalendarInput,
   step: -1 | 0 | 1,
   now?: Date,
+  view: CatalogEventCalendarViewKind = "month",
 ): string {
   const ctx = context(input, undefined, now);
   if (step === 0) return isoDay(ctx.today);
+  if (view !== "month" && view !== "agenda")
+    return isoDay(ctx.reference.add({ days: step * periodDays(input, view) }));
   return isoDay(startOfMonth(ctx.reference).add({ months: step }));
 }
 
@@ -151,16 +161,10 @@ export function catalogEventCalendarTitle(
   now?: Date,
 ): string {
   const ctx = context(input, fallbackLocale, now);
-  return catalogCalendarHeading(
-    {
-      defaultFocusedValue: isoDay(ctx.reference),
-      locale: input.locale,
-      calendarSystem: input.calendarSystem,
-      firstDayOfWeek: input.firstDayOfWeek,
-    },
-    0,
-    fallbackLocale,
-    now,
+  return catalogMonthHeading(
+    startOfMonth(ctx.reference),
+    ctx.locale,
+    ctx.timeZone,
   );
 }
 
@@ -177,6 +181,7 @@ export interface CatalogEventCalendarDay {
 }
 
 export interface CatalogEventCalendarMonth {
+  readonly locale: string;
   readonly title: string;
   /** The weekday names from the week's first day (`short`). */
   readonly weekdays: readonly string[];
@@ -184,6 +189,59 @@ export interface CatalogEventCalendarMonth {
   readonly weeks: readonly (readonly CatalogEventCalendarDay[])[];
   /** The days the grid shows: its first day to the day after its last. */
   readonly window: ScheduleWindowDays;
+}
+
+function monthBounds(ctx: Context) {
+  const first = startOfMonth(ctx.reference);
+  const count = getWeeksInMonth(first, ctx.locale, ctx.firstDayOfWeek);
+  const start = startOfWeek(first, ctx.locale, ctx.firstDayOfWeek);
+  const until = start.add({ days: count * 7 });
+  return {
+    first,
+    count,
+    start,
+    window: { from: isoDay(start), until: isoDay(until) },
+  };
+}
+
+export function eventCalendarSlotMinutes(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value)
+    ? Math.min(1440, Math.max(1, Math.trunc(value)))
+    : 30;
+}
+
+function periodDays(
+  input: CatalogEventCalendarInput,
+  view: CatalogEventCalendarViewKind,
+): number {
+  if (view === "week") return 7;
+  if (view !== "days") return 1;
+  const count = input.daysInView;
+  return typeof count === "number" && Number.isFinite(count)
+    ? Math.min(31, Math.max(1, Math.trunc(count)))
+    : 3;
+}
+
+/** 조회와 배치가 공유하는 날짜 경계. 자원 열은 같은 하루를 나눠 쓴다. */
+export function catalogEventCalendarWindow(
+  input: CatalogEventCalendarInput,
+  view: CatalogEventCalendarViewKind,
+  now?: Date,
+): ScheduleWindowDays {
+  const ctx = context(input, undefined, now);
+  if (view === "month") return monthBounds(ctx).window;
+  if (view === "agenda") {
+    const start = startOfMonth(ctx.reference);
+    return { from: isoDay(start), until: isoDay(start.add({ months: 1 })) };
+  }
+  if (view === "week") {
+    const start = startOfWeek(ctx.reference, ctx.locale, ctx.firstDayOfWeek);
+    return { from: isoDay(start), until: isoDay(start.add({ weeks: 1 })) };
+  }
+  return {
+    from: isoDay(ctx.reference),
+    until: isoDay(ctx.reference.add({ days: periodDays(input, view) })),
+  };
 }
 
 /**
@@ -197,9 +255,7 @@ export function catalogEventCalendarMonth(
   now?: Date,
 ): CatalogEventCalendarMonth {
   const ctx = context(input, fallbackLocale, now);
-  const first = startOfMonth(ctx.reference);
-  const count = getWeeksInMonth(first, ctx.locale, ctx.firstDayOfWeek);
-  const start = startOfWeek(first, ctx.locale, ctx.firstDayOfWeek);
+  const { first, count, start, window } = monthBounds(ctx);
   const weekday = new DateFormatter(ctx.locale, {
     weekday: "short",
     timeZone: ctx.timeZone,
@@ -222,12 +278,12 @@ export function catalogEventCalendarMonth(
     }
     weeks.push(row);
   }
-  const last = start.add({ days: count * 7 });
   return {
-    title: catalogEventCalendarTitle(input, fallbackLocale, now),
+    locale: ctx.locale,
+    title: catalogMonthHeading(first, ctx.locale, ctx.timeZone),
     weekdays,
     weeks,
-    window: { from: isoDay(start), until: isoDay(last) },
+    window,
   };
 }
 
@@ -236,8 +292,7 @@ export function catalogEventCalendarAgendaWindow(
   input: CatalogEventCalendarInput,
   now?: Date,
 ): ScheduleWindowDays {
-  const first = startOfMonth(context(input, undefined, now).reference);
-  return { from: isoDay(first), until: isoDay(first.add({ months: 1 })) };
+  return catalogEventCalendarWindow(input, "agenda", now);
 }
 
 export interface CatalogEventCalendarDayEvents<Row> {

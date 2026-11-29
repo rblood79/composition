@@ -18,43 +18,14 @@
  * (precision `date`) is all-day: from its day's 00:00 to the end day's 00:00 (end exclusive — HC8),
  * one day when there is no end.
  */
-import {
-  CalendarDate,
-  fromAbsolute,
-  getLocalTimeZone,
-  toZoned,
-} from "@internationalized/date";
+import { CalendarDate, fromAbsolute, toZoned } from "@internationalized/date";
 
 import { parseDateValue } from "../state/dateValue";
 
 export const SCHEDULE_DAY_MS = 86_400_000;
 const MINUTE_MS = 60_000;
 
-const zoneCache = new Map<string, boolean>();
-
-/** Whether `zone` is an IANA zone this runtime knows (`Intl` accepts it). */
-function zoneKnown(zone: string): boolean {
-  let known = zoneCache.get(zone);
-  if (known === undefined) {
-    try {
-      new Intl.DateTimeFormat("en-US", { timeZone: zone });
-      known = true;
-    } catch {
-      known = false;
-    }
-    zoneCache.set(zone, known);
-  }
-  return known;
-}
-
-/** 사용자 결정 7 — the component's `timeZone` when known, else the browser's zone. */
-export function resolveScheduleTimeZone(timeZone: unknown): string {
-  if (typeof timeZone === "string") {
-    const zone = timeZone.trim();
-    if (zone !== "" && zoneKnown(zone)) return zone;
-  }
-  return getLocalTimeZone();
-}
+export { resolveScheduleTimeZone } from "./scheduleTimeZone";
 
 export interface ScheduleInstant {
   readonly instant: number;
@@ -107,6 +78,28 @@ export function readScheduleInstant(
         }
       : undefined;
   if (typeof value !== "string") return undefined;
+  // 같은 날·시각의 여러 일정과 인접한 보기에서 시간대 변환을 공유한다.
+  if (timeZone !== instantZone) {
+    instantZone = timeZone;
+    instantTexts.clear();
+  }
+  const previous = instantTexts.get(value);
+  if (previous) return previous;
+  const result = parseScheduleText(value, timeZone);
+  if (result) {
+    if (instantTexts.size >= 1024)
+      instantTexts.delete(instantTexts.keys().next().value!);
+    instantTexts.set(value, result);
+  }
+  return result;
+}
+
+let instantZone: string | undefined;
+const instantTexts = new Map<string, ScheduleInstant>();
+function parseScheduleText(
+  value: string,
+  timeZone: string,
+): ScheduleInstant | undefined {
   const parsed = parseDateValue(value);
   if (!parsed) return undefined;
   switch (parsed.kind) {

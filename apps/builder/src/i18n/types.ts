@@ -737,6 +737,8 @@ export interface TranslationKeys {
     previousStep: string;
     goToStep: string;
     completeStep: string;
+    setCalendarView: string;
+    goToToday: string;
     addFilterCondition: string;
     removeFilterCondition: string;
     clearFilterConditions: string;
@@ -906,6 +908,9 @@ export interface TranslationKeys {
     fieldMapDisabled: string;
     fieldMapUnavailable: string;
     fieldMapUnavailableEnd: string;
+    fieldMapEnd: string;
+    fieldMapAllDay: string;
+    fieldMapResource: string;
     fieldMapStart: string;
     fieldMapTitle: string;
     fieldMapStatus: string;

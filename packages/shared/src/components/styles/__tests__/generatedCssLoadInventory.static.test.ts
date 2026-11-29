@@ -35,6 +35,7 @@ export const UNLOADED_GENERATED_CSS: Readonly<Record<string, string>> = {
   ProgressCircle: "C 런타임 인라인 (ProgressCircle.tsx)",
   // D. DOM 이 `.react-aria-X` 를 방출하지 않음 (RAC self-compose 자식 · 제거된 추상 · 다른 class)
   // ADR-256 Phase 7b: a Meter's parts the same (the Meter sheet's `.bar` · `.value` · `.fill`).
+  EventCalendarEvent: "D 일정 자료 노드. 월 격자와 일정 목록이 행을 그린다.",
   MeterTrack: "D 부모 Meter sheet `.bar` 가 상자 (ADR-256 Phase 7b)",
   MeterValue: "D 부모 Meter sheet `.value` 가 상자 (ADR-256 Phase 7b)",
   MeterFill: "D 부모 Meter sheet `.fill` 가 상자 (ADR-256 Phase 7b)",
@@ -190,17 +191,17 @@ describe("generated CSS 로드 인벤토리 (ADR-923 잔여 2)", () => {
   //   기다린다, 배치는 inline) +1 · index +1.
   // 2026-11-26 — ADR-318 Resizable 분할창 (Group · Panel · Handle, index 로드) +3 · index +3.
   // 2026-11-27 — ADR-322 Cascader · CascaderItem (index 로드) +2 · index +2.
-  it("인벤토리 집계 — 생성 150 · index 132 · 모듈 0 · 미로드 18 (Sheet 닫힘 fade 의 SheetOverlay 로드 · 새 컴포넌트 sheet 22 · FieldError 로드 · ADR-297 상태 sheet 6 · IllustratedMessage 로드 · Illustration · Body CSS load 포함 · ADR-238 section 3 · ADR-253 Input · DateInput · CatalogStates · ADR-256 Phase 10 Card 부품 3 → Content · Footer · Toast 로드 · ADR-258 Color 4 · ADR-259 FieldLabel 로드)", () => {
+  it("인벤토리 집계 — 생성 153 · index 134 · 모듈 0 · 미로드 19 (Sheet 닫힘 fade 의 SheetOverlay 로드 · 새 컴포넌트 sheet 22 · FieldError 로드 · ADR-297 상태 sheet 6 · IllustratedMessage 로드 · Illustration · Body CSS load 포함 · ADR-238 section 3 · ADR-253 Input · DateInput · CatalogStates · ADR-256 Phase 10 Card 부품 3 → Content · Footer · Toast 로드 · ADR-258 Color 4 · ADR-259 FieldLabel 로드)", () => {
     // (ADR-256 Phase 8e: − DisclosureHeader. 2026-10-12: Toast 로드 — 수동 Toast.css 는 런타임
     //  ToastRegion 안만 담당하고 문서의 Toast 노드는 생성 sheet 가 그린다.)
     // (ADR-259 Phase 3: + FieldLabel — a field's label row, loaded.)
-    expect(generated.length).toBe(150); // 11-28: + Timeline · TimelineItem (ADR-323) · + CascaderList (ADR-326) · 11-27: + Cascader · CascaderItem (ADR-322) · 2026-11-24: − Section (컴포넌트 삭제) · 11-26: + Resizable 3 · 11-27: + FilterBar · FilterChip (ADR-320) · + StepList · Step · Stepper · StepPanel (ADR-321) · + Rating (ADR-321 Phase 4)
-    expect(indexImported.size).toBe(132);
+    expect(generated.length).toBe(153); // 11-28: + Timeline · TimelineItem (ADR-323) · + CascaderList (ADR-326) · 11-27: + Cascader · CascaderItem (ADR-322) · 2026-11-24: − Section (컴포넌트 삭제) · 11-26: + Resizable 3 · 11-27: + FilterBar · FilterChip (ADR-320) · + StepList · Step · Stepper · StepPanel (ADR-321) · + Rating (ADR-321 Phase 4)
+    expect(indexImported.size).toBe(134);
     expect(
       Array.from(moduleImported)
         .filter((n) => !indexImported.has(n))
         .sort(),
     ).toEqual([]); // 2026-09-16: 모듈 채널 0 — DropZone·FileTrigger 도 index.css 로
-    expect(Object.keys(UNLOADED_GENERATED_CSS).length).toBe(18);
+    expect(Object.keys(UNLOADED_GENERATED_CSS).length).toBe(19);
   });
 });

@@ -108,6 +108,7 @@ export class CatalogCanvasScene {
   /** ADR-270 Phase 1: images finished loading since the last sync (their owners record again). */
   private readonly loadedImages = new Set<string>();
   /** ADR-306: a Chart family loaded since the last sync — its Charts draw again. */
+  private calendarShapesLoaded = false;
   private chartFamiliesLoaded = false;
 
   constructor(
@@ -211,6 +212,10 @@ export class CatalogCanvasScene {
     if (!sameIds(this.drawnRoots(), this.rootIds))
       return this.rebind("page-roots");
     let seeded = 0;
+    if (this.calendarShapesLoaded) {
+      this.calendarShapesLoaded = false;
+      this.binding.seedChartFamilyRecords("EventCalendarView");
+    }
     if (this.chartFamiliesLoaded) {
       this.chartFamiliesLoaded = false;
       this.binding.seedChartFamilyRecords();
@@ -318,6 +323,10 @@ export class CatalogCanvasScene {
    * ADR-306: a Chart family finished loading (`subscribeChartFamilies`). The bound Charts of a
    * family type are seeded at the next `sync()` with the frame's other changes.
    */
+  eventCalendarLoaded(): void {
+    this.calendarShapesLoaded = true;
+  }
+
   chartFamilyLoaded(): void {
     this.chartFamiliesLoaded = true;
   }

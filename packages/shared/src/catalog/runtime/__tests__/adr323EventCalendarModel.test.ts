@@ -13,6 +13,7 @@ import {
   catalogEventCalendarStep,
   catalogEventCalendarTitle,
   catalogEventCalendarViewOf,
+  catalogEventCalendarWindow,
   type CatalogEventCalendarInput,
 } from "../eventCalendar";
 
@@ -44,11 +45,53 @@ describe("reference date · step", () => {
     expect(catalogEventCalendarStep(input, -1, NOW)).toBe("2025-12-01");
     expect(catalogEventCalendarStep(input, 0, NOW)).toBe("2026-11-28");
   });
-  it("a view key: agenda, anything else the month", () => {
+  it("지원하는 보기 키를 보존하고 알 수 없는 키는 월로 연다", () => {
     expect(catalogEventCalendarViewOf("agenda")).toBe("agenda");
-    expect(catalogEventCalendarViewOf("week")).toBe("month");
+    expect(catalogEventCalendarViewOf("week")).toBe("week");
+    expect(catalogEventCalendarViewOf("unknown")).toBe("month");
     expect(catalogEventCalendarViewOf(undefined)).toBe("month");
   });
+});
+
+describe("시간 격자의 조회 기간", () => {
+  it("주의 첫날 설정과 연도 경계를 따른다", () => {
+    const input = seoul({ referenceDate: "2027-01-01", firstDayOfWeek: "mon" });
+    expect(catalogEventCalendarWindow(input, "week")).toEqual({
+      from: "2026-12-28",
+      until: "2027-01-04",
+    });
+    expect(
+      catalogEventCalendarWindow({ ...input, firstDayOfWeek: "sun" }, "week"),
+    ).toEqual({ from: "2026-12-27", until: "2027-01-03" });
+  });
+  it("일·자원 열은 서머타임이 끝나는 날에도 현지 자정에서 다음 자정까지를 사용한다", () => {
+    const input = { timeZone: "America/New_York" };
+    const now = new Date("2026-11-02T04:30:00Z");
+    for (const view of ["day", "resource"] as const)
+      expect(catalogEventCalendarWindow(input, view, now)).toEqual({
+        from: "2026-11-01",
+        until: "2026-11-02",
+      });
+  });
+  it.each([
+    [undefined, "2028-03-02"],
+    [2, "2028-03-01"],
+    [0, "2028-02-29"],
+    [90, "2028-03-30"],
+  ] as const)(
+    "여러 날 보기의 길이 %s와 윤일을 반영한다",
+    (daysInView, until) => {
+      const input = seoul({
+        referenceDate: "2028-02-28",
+        daysInView,
+        locale: "fa-IR",
+      });
+      expect(catalogEventCalendarWindow(input, "days")).toEqual({
+        from: "2028-02-28",
+        until,
+      });
+    },
+  );
 });
 
 describe("catalogEventCalendarMonth", () => {
@@ -119,6 +162,13 @@ describe("catalogEventCalendarMonth", () => {
     expect(catalogEventCalendarMonth(input, undefined, NOW).window).toEqual({
       from: "2026-11-01",
       until: "2026-12-06",
+    });
+  });
+  it("fa-IR의 기본 달력인 페르시아력으로 월과 조회 경계를 맞춘다", () => {
+    const input = seoul({ locale: "fa-IR", referenceDate: "2026-11-23" });
+    expect(catalogEventCalendarAgendaWindow(input, NOW)).toEqual({
+      from: "2026-11-22",
+      until: "2026-12-22",
     });
   });
   it("the agenda shows the reference month", () => {

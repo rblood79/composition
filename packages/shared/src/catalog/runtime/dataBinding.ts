@@ -451,7 +451,7 @@ function withDateAxisValues(
   keys: DateAxisFieldKeys,
 ): CatalogBoundRows {
   const roles = Object.entries(keys) as [DateAxisRole, string][];
-  const out = rows.map((row) => {
+  const withRoles = (row: CatalogBoundRow): CatalogBoundRow => {
     // (The row's own field — its template values put the role names over it.)
     const item = rowSourceItems.get(row.values);
     const source =
@@ -460,11 +460,13 @@ function withDateAxisValues(
         : row.values;
     return {
       ...row,
+      ...(row.children ? { children: row.children.map(withRoles) } : {}),
       dateAxis: Object.fromEntries(
         roles.map(([role, key]) => [role, source[key]]),
       ),
     };
-  });
+  };
+  const out = rows.map(withRoles);
   for (const name of Object.keys(rows))
     if (!/^\d+$/.test(name))
       (out as unknown as Record<string, unknown>)[name] = (

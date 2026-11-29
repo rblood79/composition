@@ -409,6 +409,7 @@ export const CODE_VIEW_ITEMS_HOSTS: ReadonlySet<string> = new Set(
       row.owner !== "SelectBoxGroup" &&
       row.owner !== "FilterBar" &&
       row.owner !== "Cascader" &&
+      row.owner !== "EventCalendar" &&
       row.owner !== "Timeline",
   ).map((row) => row.list ?? row.owner),
 );

@@ -287,6 +287,10 @@ describe("ADR-280 G1 — the derived registry covers the hand registry", () => {
     // props are not a RAC component's state — nothing restricts writing them.)
     expect(without.filter((name) => !/^(body|frame)\./.test(name))).toEqual([
       "ColorSwatchPicker.setValue",
+      // 읽기 전용 일정표도 보기와 표시 기간을 탐색할 수 있다.
+      "EventCalendar.setCalendarView",
+      "EventCalendar.goToDate",
+      "EventCalendar.goToToday",
       // (8ac17dc12: S2 ActionBarProps has no `isDisabled` — its selected count · clear take no
       // condition, `concepts/actionBarSelection.ts` `conditions: []`.)
       "ActionBar.setValue",

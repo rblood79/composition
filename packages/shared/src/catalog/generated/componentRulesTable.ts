@@ -25,6 +25,11 @@ import {
   STEP_RULE,
   STEPPER_RULE,
 } from "../rule/stepList";
+import {
+  EVENT_CALENDAR_RULE,
+  EVENT_CALENDAR_VIEW_RULE,
+  EVENT_CALENDAR_EVENT_RULE,
+} from "../rule/eventCalendar";
 import { TIMELINE_ITEM_RULE, TIMELINE_RULE } from "../rule/timeline";
 import { RATING_RULE } from "../rule/rating";
 /**
@@ -3770,6 +3775,9 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
   ResizablePanel: RESIZABLE_PANEL_RULE,
   ResizableHandle: RESIZABLE_HANDLE_RULE,
   // ADR-323 Phase 2: Timeline · TimelineItem (`rule/timeline.ts`).
+  EventCalendar: EVENT_CALENDAR_RULE,
+  EventCalendarView: EVENT_CALENDAR_VIEW_RULE,
+  EventCalendarEvent: EVENT_CALENDAR_EVENT_RULE,
   Timeline: TIMELINE_RULE,
   TimelineItem: TIMELINE_ITEM_RULE,
   // ADR-321: StepList · Step (`rule/stepList.ts`).

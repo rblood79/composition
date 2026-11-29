@@ -53,6 +53,9 @@ export const CATALOG_D2_COMPOSITION_TYPES: ReadonlySet<string> = new Set([
   //  ReUI · MUI · Ant Design's — `orientation` · `position` · an item's `status`.)
   "Timeline",
   "TimelineItem",
+  "EventCalendar",
+  "EventCalendarView",
+  "EventCalendarEvent",
   // (ADR-320: S2 · design-data · v3 have no filter bar — Phase 0 「D2 확인」.)
   "FilterBar",
   "FilterChip",

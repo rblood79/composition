@@ -631,6 +631,7 @@ export function catalogAuthoredTokenRef(
 }
 
 const LOADING_STATE_TYPES: ReadonlySet<string> = new Set([
+  "EventCalendar",
   "Table",
   "ListBox",
   "GridList",
@@ -1062,6 +1063,25 @@ function keyRowItem(
   //   (`start` · `title` · `color` — 사용자 결정 1, the status field) gives its date · title · status
   //   over the template's values (its sample date · status are not the row's). Without a title role
   //   the title is the author's `{field}` text, else the row's label.
+  if (type === "EventCalendarEvent") {
+    props.id = row.key;
+    props.label = row.dateAxis?.title ?? row.values.label ?? row.key;
+    for (const role of [
+      "start",
+      "end",
+      "allDay",
+      "color",
+      "resource",
+    ] as const) {
+      const value = row.dateAxis?.[role];
+      const template = props[role];
+      if (value !== undefined) props[role] = value;
+      else if (typeof template === "string" && template.includes("{"))
+        props[role] = bindRowValue(template, row);
+      else delete props[role];
+    }
+    return;
+  }
   if (type === "TimelineItem") {
     props.id = row.key;
     const axis = row.dateAxis;
@@ -3477,6 +3497,21 @@ export function resolveCatalogNode(
             ? "open"
             : "closed";
       }
+      // Gantt 프리셋의 기본 열은 막대와 같은 매핑을 읽는다. 일반 Table과 직접 작성한 다른 필드 식은 기존 해석을 따른다.
+      const role = cellField === "task" ? "title" : cellField;
+      if (
+        (role === "title" || role === "start" || role === "end") &&
+        ownedRow.dateAxis &&
+        role in ownedRow.dateAxis &&
+        instancePath.some((id) => {
+          const parent = graph.getEntry(id as NodeId);
+          return (
+            parent?.kind === "node" &&
+            parent.definitionId === "lib:definition:origin-component-gantt"
+          );
+        })
+      )
+        props.children = tableCellText(ownedRow.dateAxis[role]);
     }
     // `useAsyncList`'s `loadingState` beside its items (`<TableView loadingState={list.loadingState}>`
     // · `<Skeleton isLoading={list.isLoading}>`): a bound Table · Skeleton reads its collection's load.
@@ -3733,6 +3768,7 @@ export function resolveCatalogNode(
        * from the Table as first resolved; its rows are then projected again with their merge.
        */
       let mergeKeys: readonly string[] = [];
+      let timelineTableRows: BoundTableRows | undefined;
       const finishTable = (rowSlices: CatalogRowSlices | undefined) => {
         if (!rowsRead && nodeBinding && rows) {
           rowSet = rows(nodeBinding, "items", node.id, instancePath, rowSlices);
@@ -3768,6 +3804,7 @@ export function resolveCatalogNode(
                 props.isStriped === true,
               )
             : undefined;
+        timelineTableRows = table;
         groupedBy =
           rowSlices?.groups && rowSet?.[0]?.group
             ? rowSlices.groups.keys
@@ -3897,6 +3934,7 @@ export function resolveCatalogNode(
               // (No Table state to read: the Builder's Canvas — a hidden Column stays a record
               //  the author can select, drawn nowhere.)
               !tableState,
+              timelineTableRows,
             )
           : finished,
       );

@@ -124,6 +124,13 @@ const S2_SLOT_PROVIDERS: Readonly<
 > = {
   Card: { Text: { slots: ["title", "description"], hasDefault: true } },
   ActionBar: { Button: { slots: ["clear"], hasDefault: true } },
+  EventCalendar: {
+    Button: {
+      slots: ["previous", "next", "today", "create"],
+      hasDefault: true,
+    },
+    Heading: { slots: ["title"], hasDefault: true },
+  },
   AvatarGroup: { Avatar: { plain: true } },
   ButtonGroup: { Button: { plain: true }, Link: { plain: true } },
 };

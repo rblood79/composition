@@ -328,6 +328,25 @@ export default defineConfig(({ command }) => {
           codeSplitting: {
             groups: [
               {
+                // ADR-323: 월 보기와 기존 달력이 공유하는 첫 화면 날짜 유틸리티를 한 번만 압축한다.
+                name: "catalog-date-runtime",
+                tags: ["$initial"],
+                test: /node_modules[\\/]@internationalized[\\/]date[\\/]|packages[\\/]shared[\\/]src[\\/](?:catalog[\\/]runtime[\\/](?:calendarFormat|calendarModel|dateValueRead)|catalog[\\/]document[\\/]dateRangeValue|state[\\/]dateValue(?:Editing)?|collections[\\/]scheduleTimeZone)\.ts$/,
+              },
+              {
+                // 팔레트에서 함께 읽는 origin 템플릿의 반복되는 노드 선언을 한 번만 압축한다.
+                name: "catalog-origins",
+                tags: ["$initial"],
+                test: /packages[\\/]shared[\\/]src[\\/]catalog[\\/]document[\\/](?:[^/\\]+Origins|generated[\\/]reusableOriginLibrary)\.ts$/,
+              },
+              {
+                // 속성 패널에서 함께 쓰는 필드만 묶고, Preview와 공유하는 의존성은 원래 청크에 둔다.
+                name: "builder-property-fields",
+                tags: ["$initial"],
+                includeDependenciesRecursively: false,
+                test: /apps[\\/]builder[\\/]src[\\/]builder[\\/]components[\\/]property[\\/]/,
+              },
+              {
                 // AI lazy 전환이 공통 RAC 코드를 쪼개 Preview gzip을 늘리지 않게 한다.
                 // 2개 이상 entry가 이미 정적으로 쓰는 모듈만 묶는다.
                 name: "aria-runtime",

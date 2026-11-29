@@ -247,6 +247,7 @@ describe("componentTraits — 파생 집합 == 옛 리터럴", () => {
         // ADR-321: a StepList's Step — its `id` is the key the list's `selectedKey` names.
         "Step",
         // ADR-323 Phase 2: a Timeline's item — its `id` is its data row's key when bound.
+        "EventCalendarEvent",
         "TimelineItem",
       ]),
     );
@@ -328,6 +329,7 @@ describe("componentTraits — nestingRules 층 2 파생", () => {
         // ADR-321: a StepList's direct children are its Steps only.
         "StepList",
         // ADR-323 Phase 2: a Timeline's direct children are its items only.
+        "EventCalendar",
         "Timeline",
       ]),
     );
@@ -378,6 +380,7 @@ describe("componentTraits — nestingRules 층 2 파생", () => {
       SideNavItem: ["SideNavItem", "SideNavItemContent"],
       ResizablePanelGroup: ["ResizablePanel", "ResizableHandle"],
       StepList: ["Step"],
+      EventCalendar: ["frame", "EventCalendarView", "EventCalendarEvent"],
       Timeline: ["TimelineItem"],
     });
     for (const type of Object.keys(componentContractMap("children")))
@@ -522,6 +525,8 @@ describe("componentTraits — nestingRules 층 2 파생", () => {
       ResizablePanel: ["ResizablePanelGroup"],
       ResizableHandle: ["ResizablePanelGroup"],
       Step: ["StepList"],
+      EventCalendarView: ["EventCalendar"],
+      EventCalendarEvent: ["EventCalendar"],
       TimelineItem: ["Timeline"],
       StepPanel: ["Stepper"],
     });

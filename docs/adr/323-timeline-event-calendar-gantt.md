@@ -10,6 +10,18 @@ Accepted — 2026-11-28 (사용자 `/execute-adr 323` · [리뷰](reviews/323.md
 
 > **Phase 2 (G2) 닫힘 — 2026-11-28** ([breakdown §9](design/323-timeline-event-calendar-gantt-breakdown.md)): **Timeline 을 쓸 수 있다.** `Timeline > TimelineItem` (contract 89) — 항목마다 상태 (사용자 결정 1 — 완료 · 진행 중 · 예정, 연결하면 상태 필드), 표식 · 연결선은 항목이 자기 여백에 그린다 (노드 아님 — DOM `ol > li` 의 `span` 둘 · Canvas 도형, 같은 anchor 함수). 배치 prop 은 `position` (`placement` 는 Overlay 구획 키라 게이트가 막음) — 선 뒤 · 선 앞 · 번갈아. **번갈아는 세로만** — 가로는 항목 높이가 내용마다 달라 선 높이를 맞출 수 없어 `end` 로 그린다 (G2 실패 시 대안을 가로에만 적용). 연결하면 행마다 항목이 반복되고 바인딩의 날짜 축 역할 (Date · Title · Status — 패널 칸) 이 날짜 · 제목 · 상태를 준다. 날짜 글자는 저장 값 그대로 (Table 칸과 같다, ISO 면 `time`) — 지역 형식은 Phase 3 의 formatter 와 같이. G2 parity 20 / 20 (실제 Chrome, rect 359 개 최대 0.062 px · 손 정답 6 fixture) · 배선 6 · 정답표 7 · 원복 RED 7 / 7 · live (팔레트 → Canvas · Publish · Design 패널 배치 · 방향 · Preset 표 연결 → 행 20 개 반복, 콘솔 오류 0). D1 예외 0. 번들 Builder initial 1,671,818 / 1,677,000 · Preview 172,337 / 327,000.
 
+> **Phase 3 (G3) 닫힘 — 2026-11-29.** EventCalendar 월·일정 목록 보기와 기간별 Collection 조회를 연결했다. Chrome에서 날짜 선택과 일별 목록, Canvas 일정 띠를 검증했다. 로컬·원격 기간 조회와 날짜변경선 경계 통합 테스트 9개, G3 Chrome 배치 3개, G2 회귀 20개가 통과했다. Builder initial은 1,686,146 / 1,687,000 B다. [실측과 검증 범위](design/323-timeline-event-calendar-gantt-breakdown.md)
+
+> **Phase 4 (G4) 닫힘 — 2026-11-29.** Chrome 배포 빌드에서 빈 월·주·일의 키보드 생성과 주·일 일정의 시작·끝 수정, 이동 뒤 표시를 확인했다. Collection 저장과 읽기 전용 전환, Canvas와 Chrome의 시간 격자를 검증했다. 다음은 G5 포인터 편집과 상태·상호작용이다.
+
+> **Phase 5 (G5) 닫힘 — 2026-11-29.** Chrome과 WebKit에서 빈 시간 끌어 만들기, 이동, 시작·끝 조절과 Escape 취소를 확인했다. 읽기 전용·쓰기 거절과 When, 기간과 보기 Do를 Collection 통합 테스트로 확인했다. 다음은 G6 Table 시간축 열이다.
+
+> **Phase 6 (G6) 닫힘 — 2026-11-29.** Gantt 팔레트가 작업·시작·끝·시간축 열을 갖춘 Table을 만든다. 다섯 scale의 눈금·작업·요약·마일스톤·오늘 선이 Chrome과 Canvas에서 1px 이내였고, 겹치는 가상 행 창에서 막대를 유지했다. 다음은 G7 의존선·진행률·편집·확대다.
+
+> **Phase 7 (G7) 닫힘 — 2026-11-29.** Chrome·WebKit 배포 화면에서 키보드 작업 편집, 막대 이동·시작/끝 조절·진행률, Escape 취소, 메뉴와 wheel 확대를 검증했다. Collection의 작업명과 기간은 매핑한 필드를 읽는다. 쓰기 거절 시 변경 기록과 When은 0건이고 재시도 성공 시 각 1건이다. G8의 성능 측정과 VoiceOver 확인은 진행 중이다.
+
+> **G8 진행 중 — 2026-11-29.** 전체 계층을 펼친 Gantt 5,000행의 스크롤은 일반 Table과 같은 범위였다. 일정 1,000건에서 네 주 연속 탐색의 1배속 프레임 p95는 32.9–34.3ms, 유휴 대조군은 17.1–17.5ms였다. HC5 기준은 16.7ms다. 번들·D1·세 화면의 Chrome 및 WebKit 검증을 마쳤다. 일정표와 Gantt의 VoiceOver 청취에 대한 사용자 응답은 「확인」이다. [측정 조건 및 결과](design/323-timeline-event-calendar-gantt-breakdown.md#phase-8-성능-판정-2026-11-29)
+
 - 사용자 요청: `/create-adr` (2026-11-26). 방향을 정한 원문 (같은 날): 「https://reui.io/components 분석후 우리 컴퍼넌트와 비교하고 reui가 더 편리한 부분과 차용할 부분들 비교 분석해줘」 → 비교 보고 뒤 `/create-adr`.
 - 사용자가 이미 답한 것 (2026-11-26):
   1. 범위 = 차용 후보 네 묶음 전부, 문서 단위 = 「묶음마다 ADR 하나」 (결정 지점 1 의 확정). 이 문서는 「Timeline · Event Calendar · Gantt」 묶음이다. 다른 묶음: [320](completed/320-filter-bar-runtime-condition-builder.md) · [321](completed/321-steplist-rating-components.md) · [322](completed/322-cascader-hierarchical-picker.md).
@@ -17,6 +29,7 @@ Accepted — 2026-11-28 (사용자 `/execute-adr 323` · [리뷰](reviews/323.md
 - 분리 점검 (4 질문) 은 [ADR-320 Status](completed/320-filter-bar-runtime-condition-builder.md) 에 적었다. 이 ADR 은 기존 ADR 을 나누거나 합치지 않는다. Gantt 는 [ADR-315](completed/315-table-data-grid-state-model.md) (Table) 위의 응용이고 방향은 그대로다.
 - 리뷰 round 1 (2026-11-26, codex — [reviews/323.md](reviews/323.md)): HIGH 3 · MEDIUM 1. 넷 다 코드로 확인하고 설계에 반영했다. Round 2 수리 검증에서 3건을 종결했고, 날짜변경선을 사이에 둔 일정의 조회 누락 (h1) 은 round 3 수리 검증에서 종결됐다. 리뷰 기록 pending 0. 착수는 사용자 `/execute-adr 323`.
 - 사용자 답 (2026-11-27, 착수 순서 점검 뒤): **번들 상한 승인** — 320 ~ 323 의 Builder initial Δ 상한 합 (4,000 + 3,000 + 3,000 + 5,000 = 15,000 B) 이 그때 여유 (약 10,600 B, ADR-318 뒤 실측) 를 넘어, 이 ADR 이 쓸 몫만큼 Builder 상한 (`adr201-bundle-gate.mjs` `BUILDER_CEILING`, 지금 1,650,000) 을 올리는 것을 승인했다. 값은 Phase 0 에서 **절대값으로** 정한다 — 그때 HEAD 실측 + 사용자 결정 9 의 몫 (Δ 만 더해 올리면 실제 값과 갈린다 — 2026-11 배포 정지). 만료 (2026-12-25) 연장은 이 승인에 들지 않는다.
+- 사용자 답 (2026-11-29, G4 배포 실험 뒤 「조정해」): 결정 9의 ADR-323 누적 Builder 몫을 +5,000 B에서 +8,000 B로 조정했다. 전체 Builder 절대 상한은 1,687,000 B, Preview 몫은 +3,000 B다.
 - 사용자 답 (2026-11-28, Phase 1 착수 — 자동 실행이 결정 7 에서 멈춘 뒤): **결정 7 = 「둘 다」** (권고 그대로) — 컴포넌트의 `timeZone` (IANA) 을 적으면 그 시간대, 비면 보는 사람의 브라우저 시간대. 지점이 여러 시간대인 예약 화면의 고정 시간대와 G3 날짜변경선 정답표 (`Pacific/Kiritimati` · `Etc/GMT+12`) 가 prop 으로 선다.
 - 사용자 답 (2026-11-28, Phase 2 착수 — 자동 실행이 결정 1 에서 멈춘 뒤): **결정 1 = 「항목마다 상태」** · **결정 2 ~ 6 · 8 = 권고 그대로** (「결정 2 ~ 결정 8 모두 권고 안대로」 — 7 은 앞서 확정). 남은 사용자 결정 없음 (9 = 번들, 2026-11-27 승인).
   > round 1 반영: (h1) 한 날짜 필드의 `between` 조회는 창을 가로지르는 일정을 빠뜨린다 → 겹침 계약과 「일 단위 상위집합 조회 + 받은 행의 정밀 거르기」 (F5 · Decision 8 · R9 · G3). (h2) `updateMany` 는 일부 필드만 쓰고도 성공한다 → 기간 쓰기는 전부 아니면 전무 (F6 · Decision 7 · R10 · G5 · G7). (h3) 빈 주 · 일 보기에 키보드로 일정을 만드는 진입점이 없다 → 머리의 「일정 만들기」 Button 과 컴포넌트가 여는 새 일정 폼 (HC3 · Decision 4 · G4). (m4) 포인터 handler 만으로는 약속한 Escape 취소가 오지 않는다 → 닫힌 예외 2 번의 취소 경로를 적었다: 끄는 동안에만 document 의 `keydown` 으로 Escape (F9 · Decision 9 · breakdown §4.2 · G5 · G7). 예외의 범위 (포인터 끌기와 그 취소) 는 사용자 답 2 그대로다.
@@ -159,7 +172,7 @@ Accepted — 2026-11-28 (사용자 `/execute-adr 323` · [리뷰](reviews/323.md
 |  6  | 의존의 형식 — 선행 key 목록 필드 (끝 → 시작 한 종류) / 종류 넷 (FS · SS · FF · SF) 과 지연                           | **확정 (사용자 2026-11-28)**: 선행 key 목록 (끝 → 시작) — `array` 필드 하나로 서고 ReUI · frappe 와 같다. 종류 넷은 link 표가 따로 필요하다                              |     7      |
 |  7  | 시간대 — 보는 사람의 브라우저 시간대 / 컴포넌트의 `timeZone` (IANA) / 둘 다                                          | **확정 (사용자 2026-11-28): 둘 다** (기본 = 브라우저) — 지점이 여러 시간대에 있는 예약 화면은 고정 시간대가 필요하다                                                     |     1      |
 |  8  | 끌기의 단위 — 일정은 15 분 · Gantt 는 scale 의 한 칸 / 컴포넌트 prop 으로                                            | **확정 (사용자 2026-11-28)**: prop 으로 (기본 15 분 · 한 칸) — 30 분 · 1 시간 단위 예약이 흔하다                                                                         |     5      |
-|  9  | 번들 Δ 수용 범위                                                                                                     | initial Δ ≤ Builder +5,000 · Preview +3,000 B gzip (세 컴포넌트의 등록 · rule · 역할 표 — 기하와 실행은 lazy). 넘으면 보고                                               |  각 Phase  |
+|  9  | 번들 Δ 수용 범위                                                                                                     | 누적 initial Δ ≤ Builder +8,000 · Preview +3,000 B gzip. Builder 절대 상한 1,687,000 B. 기하와 실행은 lazy. 넘으면 보고                                                  |  각 Phase  |
 
 ## Risks
 
@@ -198,7 +211,12 @@ HIGH 가 여섯이다. Phase 를 다른 ADR 로 나눌 수 있는지 물었고 �
 
 ### Live Exercise
 
-(Implemented 승격 시 기재)
+- 2026-11-29 G6. Chrome과 WebKit의 배포 Builder에서 Gantt를 추가하고 Publish에서 작업 막대와 마일스톤, 두 단의 날짜 눈금을 확인했다. JavaScript 오류는 두 브라우저 모두 0건이었다.
+- 2026-11-29 G5. Chrome과 WebKit의 Publish에서 빈 시간 끌어 만들기, 일정 이동, 양 끝 길이 조절, Escape 취소를 확인했다.
+
+- 2026-11-29 G4. Playwright로 배포 Builder의 새 프로젝트에서 EventCalendar를 추가하고 Publish의 빈 월·주·일에 키보드로 일정을 생성했다. 주·일에서 시간 필드로 일정을 한 시간 옮겼다. JavaScript 오류 0건. CPU 제한 미적용.
+
+- **G3, 2026-11-29.** Chrome에서 팔레트로 빈 문서에 EventCalendar를 추가한 뒤 Preview에서 키보드로 날짜를 골라 그날의 일정을 열고 Escape로 닫았다. 640 × 480 달력의 Canvas와 Preview에서 11월 23~24일 일정 띠의 좌표 차이는 0.014 px 이내였다. 별도 배포 빌드에서 빈 Builder의 일정 모듈 요청 0건, 팔레트 추가 후 Publish의 11월 → 12월 이동과 JavaScript 오류 0건을 확인했다. [G3 검증 기록](design/323-timeline-event-calendar-gantt-breakdown.md#phase-3-등록렌더링기간-조회-2026-11-29-g3-통과)
 
 ## Consequences
 

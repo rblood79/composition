@@ -1122,6 +1122,21 @@ const FAMILY_4_ENTRIES: ComponentCatalogEntry[] = [
   }),
   // ADR-323 Phase 2: Timeline — the list is placed (a collection — authored items or one per data
   //   row); its items live in it only (instances of the TimelineItem origin — `timelineOrigins.ts`).
+  primitiveEntry("EventCalendar", "collections", FAMILY_4_CUTOVER, {
+    category: "collections",
+    label: "event calendar",
+    icon: "CalendarDays",
+  }),
+  primitiveEntry("EventCalendarView", "collections", FAMILY_4_CUTOVER, {
+    category: "collections",
+    label: "calendar view",
+    icon: "CalendarDays",
+  }),
+  primitiveEntry("EventCalendarEvent", "collections", FAMILY_4_CUTOVER, {
+    category: "collections",
+    label: "calendar event",
+    icon: "CalendarDays",
+  }),
   primitiveEntry("Timeline", "collections", FAMILY_4_CUTOVER, {
     category: "collections",
     label: "timeline",
@@ -1297,6 +1312,22 @@ const FAMILY_5_ENTRIES: ComponentCatalogEntry[] = [
     category: "collections",
     label: "table",
     icon: "TableProperties",
+    creationVariants: [
+      {
+        paletteId: "Table",
+        label: "table",
+        icon: "TableProperties",
+        searchLabels: [],
+        initialProps: {},
+      },
+      {
+        paletteId: "Gantt",
+        label: "Gantt",
+        icon: "ChartNoAxesGantt",
+        searchLabels: ["간트", "공정"],
+        initialProps: { schedulePreset: "gantt" },
+      },
+    ],
   }),
 ];
 
@@ -1781,6 +1812,7 @@ export const PALETTE_REUSABLE_ORIGIN_TYPES: readonly string[] = [
   "TagGroup",
   // ADR-323 Phase 2: Timeline — three items, one per status (`timelineOrigins.ts`).
   "Timeline",
+  "EventCalendar",
   // charts
   "Chart",
   // dateTime

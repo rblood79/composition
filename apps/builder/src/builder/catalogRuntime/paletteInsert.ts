@@ -170,12 +170,15 @@ export function catalogPaletteInsertPlan(
   /** `beside`: never inside the selection — right after it (a list's Pagination, `pagedList.ts`). */
   options?: { readonly beside?: boolean },
 ): CatalogPaletteInsertPlan | { command?: undefined; refusal: unknown } {
-  const definitionId = catalogPaletteDefinitionId(host.graph.library, type);
+  const gantt = type === "Table" && initialProps?.schedulePreset === "gantt";
+  const definitionId = gantt
+    ? "lib:definition:origin-component-gantt"
+    : catalogPaletteDefinitionId(host.graph.library, type);
   const props = catalogCreationProps(
     host.graph,
     definitionId,
     type,
-    initialProps,
+    gantt ? undefined : initialProps,
   );
   const entry: NodeEntry = {
     kind: "node",

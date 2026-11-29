@@ -35,7 +35,14 @@ export interface CatalogTableColumnFilter {
   readonly column: string;
   readonly condition: CatalogColumnFilterCondition;
 }
+export interface TableTimelineState {
+  scale: "day" | "week" | "month" | "quarter" | "year";
+  start: string;
+  end: string;
+  zoom: number;
+}
 export interface CatalogTableState {
+  readonly timeline?: TableTimelineState;
   // data slices — translated into the view query (breakdown §4.3)
   readonly sort?: readonly CatalogTableSortItem[];
   readonly search?: string;
@@ -93,6 +100,7 @@ export const CATALOG_TABLE_COLUMN_SLICES = [
   "columnOrder",
   "pinnedColumns",
   "columnWidths",
+  "timeline",
 ] as const satisfies readonly CatalogTableStateSlice[];
 /** What a browser keeps of a Table with 「Remember state」: its columns and its sort. */
 const REMEMBERED_SLICES = [
@@ -267,6 +275,25 @@ function sliceOf(
       return same(start, authored("start")) && same(end, authored("end"))
         ? null
         : { start, end };
+    }
+    case "timeline": {
+      if (!isRecord(value)) return;
+      const { scale, start, end, zoom } = value;
+      const validDay = (v: unknown): v is string =>
+        typeof v === "string" &&
+        /^\d{4}-\d{2}-\d{2}$/.test(v) &&
+        Number.isFinite(Date.parse(v)) &&
+        new Date(v).toISOString().slice(0, 10) === v;
+      if (
+        !["day", "week", "month", "quarter", "year"].includes(String(scale)) ||
+        !validDay(start) ||
+        !validDay(end) ||
+        end <= start ||
+        typeof zoom !== "number" ||
+        !Number.isFinite(zoom)
+      )
+        return;
+      return { scale, start, end, zoom: Math.max(0.5, Math.min(3, zoom)) };
     }
     case "columnWidths": {
       if (!isRecord(value)) return undefined;

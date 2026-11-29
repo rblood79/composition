@@ -496,6 +496,12 @@ export const PALETTE_ORACLE: readonly PaletteOracleItem[] = [
     icon: "TableProperties",
   },
   {
+    type: "Gantt",
+    category: "collections",
+    label: "Gantt",
+    icon: "ChartNoAxesGantt",
+  },
+  {
     type: "ListBox",
     category: "collections",
     label: "list box",
@@ -518,6 +524,12 @@ export const PALETTE_ORACLE: readonly PaletteOracleItem[] = [
     category: "collections",
     label: "tag group",
     icon: "Tag",
+  },
+  {
+    type: "EventCalendar",
+    category: "collections",
+    label: "event calendar",
+    icon: "CalendarDays",
   },
   // ADR-323 Phase 2: Timeline (its items are placed inside it only).
   {
