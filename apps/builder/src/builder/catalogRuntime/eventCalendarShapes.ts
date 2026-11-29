@@ -136,7 +136,7 @@ export function eventCalendarShapes(
   }
   const cellWidth = width / 7;
   const cellHeight = eventCalendarCellHeight(scene, height);
-  scene.month.weekdays.forEach((day, i) =>
+  scene.month?.weekdays.forEach((day, i) =>
     text(day, cellWidth * i + 4, 0, cellWidth - 8, subdued, true),
   );
   scene.cells.forEach((cell, i) => {

@@ -5,6 +5,7 @@ import { catalogGroupSelection } from "./groupSelection";
 
 export interface CalendarEventRow {
   key: string;
+  collectionKey?: string;
   label: string;
   start: unknown;
   end?: unknown;

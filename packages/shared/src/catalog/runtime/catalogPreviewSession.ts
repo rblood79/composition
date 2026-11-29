@@ -3486,15 +3486,47 @@ export class CatalogPreviewSession {
     // view does not run on them again; the total is the server's for that query.
     let binding = authored;
     const id = dataCollectionIdOf(authored.collectionId);
+    // 기간 모듈이 준비되면 loadRouted가 다시 읽는다. 첫 화면에서 전체 일정 노드를 미리 만들지 않는다.
+    if (
+      !this.calendarQuery &&
+      authored.fieldMap.start &&
+      kind === "items" &&
+      ownerId &&
+      this.ownerTypeName(ownerId) === "EventCalendar"
+    )
+      return [] as CatalogBoundRows;
     const period = recordId
       ? this.calendarPeriod(recordId, authored, id)
       : undefined;
-    if (period && recordId && this.currentRoot && kind === "items")
-      this.calendarQuery?.rememberLocalWindow(
-        this.currentRoot,
-        recordId,
-        period,
-      );
+    if (
+      recordId &&
+      this.currentRoot &&
+      kind === "items" &&
+      this.calendarQuery
+    ) {
+      if (period?.request === "here") {
+        const collection = this.collections.find((c) => c.id === id);
+        if (
+          collection &&
+          this.calendarQuery.bindLocalCalendar(
+            this.currentRoot,
+            recordId,
+            authored,
+            collection,
+            this.collectionItems(id),
+            () => this.itemSources(),
+          )
+        )
+          return [] as CatalogBoundRows;
+      }
+      this.calendarQuery.forgetLocalCalendar(this.currentRoot, recordId);
+      if (period)
+        this.calendarQuery.rememberLocalWindow(
+          this.currentRoot,
+          recordId,
+          period,
+        );
+    }
     if (period && period.request !== "loadWhole")
       slices = { ...slices, where: period.where };
     // (ADR-320 Phase 3 — a list of a filter bar's scope that is not a Table: the scope's tree as
@@ -4702,7 +4734,11 @@ export class CatalogPreviewSession {
       }
       if (root && owner?.ruleId === "EventCalendar") {
         const entry = this.graph?.getEntry(owner.sourceId as never);
-        if (entry?.kind === "node" && entry.binding) {
+        if (
+          entry?.kind === "node" &&
+          entry.binding &&
+          !this.calendarQuery.localCalendarRows(root, owner.id)
+        ) {
           const period = this.calendarPeriod(
             owner.id,
             entry.binding,

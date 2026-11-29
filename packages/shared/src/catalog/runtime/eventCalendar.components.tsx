@@ -1,3 +1,4 @@
+import { localCalendarRows } from "./eventCalendarLocal";
 import type { DelegatedDomInput } from "./delegatedDom.runtime";
 import {
   createContext,
@@ -7,6 +8,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type ReactNode,
 } from "react";
@@ -104,6 +106,8 @@ const ViewContext = createContext<{
   ) => void;
 } | null>(null);
 
+const noSubscription = () => () => {};
+
 export function EventCalendarRoot({
   input,
   children,
@@ -118,17 +122,20 @@ export function EventCalendarRoot({
     .map((id) => input.root.domInputs.get(id))
     .find((n) => n?.ruleId === "EventCalendarView");
   const serialized = view?.derivedProps?._eventCalendarView;
-  const source: EventCalendarSource = useMemo(
+  const decoded = useMemo<EventCalendarSource | undefined>(
+    () => (typeof serialized === "string" ? JSON.parse(serialized) : undefined),
+    [serialized],
+  );
+  const source = useMemo(
     () =>
-      typeof serialized === "string"
-        ? JSON.parse(serialized)
-        : {
-            props: owner.props,
-            rows: [],
-            view: "month",
-            locale: input.root.environmentLocale,
-          },
-    [serialized, owner.props, input.root.environmentLocale],
+      decoded ?? {
+        props: owner.props,
+        rows: [],
+        view: "month",
+        locale: input.root.environmentLocale,
+        groupId: undefined,
+      },
+    [decoded, owner.props, input.root.environmentLocale],
   );
   const keys = source.groupId
     ? input.runtimeProps?.(source.groupId)?.selectedKeys
@@ -161,26 +168,36 @@ export function EventCalendarRoot({
     for (const row of Object.values(edits)) rows.set(row.key, row);
     return { ...source, rows: [...rows.values()] };
   }, [source, edits, binding]);
+  const readLocal = () =>
+    binding ? localCalendarRows(input.root, owner.id) : undefined;
+  const indexed = useSyncExternalStore(
+    input.schedule?.subscribe ?? noSubscription,
+    readLocal,
+    readLocal,
+  );
   const scene = useMemo(
     () =>
       eventCalendarScene(
         sceneSource,
         reference ?? localDate,
         selection ?? localView,
+        undefined,
+        indexed,
       ),
-    [sceneSource, reference, localDate, selection, localView],
+    [sceneSource, reference, localDate, selection, localView, indexed],
   );
   function navigate(day: string) {
     if (input.setRuntimeProps)
       input.setRuntimeProps(owner.id, { referenceDate: day });
     else setLocalDate(day);
-    const period = catalogEventCalendarWindow(
-      { ...scene.input, referenceDate: day },
-      scene.view,
-    );
-    input
-      .handlersOf?.(owner.id)
-      ?.onPeriodChange?.(day, period.from, period.until);
+    const change = input.handlersOf?.(owner.id)?.onPeriodChange;
+    if (change) {
+      const period = catalogEventCalendarWindow(
+        { ...scene.input, referenceDate: day },
+        scene.view,
+      );
+      change(day, period.from, period.until);
+    }
   }
   const [editor, setEditor] = useState<{
     target: ScheduleTarget;
@@ -535,7 +552,7 @@ export function EventCalendarView({
       style={
         {
           ...style,
-          "--schedule-weeks": scene.month.weeks.length,
+          "--schedule-weeks": scene.month?.weeks.length,
           "--schedule-line": line + "px",
           "--schedule-cell-min": line * (scene.maxLines + 1) + "px",
           fontSize: font,

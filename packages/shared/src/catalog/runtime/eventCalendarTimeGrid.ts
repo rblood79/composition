@@ -22,6 +22,51 @@ interface TimeGridInput {
   now: Date;
 }
 
+type Tick = { minute: number; label: string };
+const axes = new WeakMap<
+  TimeGridInput["props"],
+  {
+    locale: string;
+    start: number;
+    end: number;
+    slotMinutes: number;
+    ticks: Tick[];
+  }
+>();
+
+// 주가 바뀌어도 같은 시간축은 같은 표시 문자열을 쓴다. 다른 locale이나 간격에는 새 축을 만든다.
+function timeTicks(
+  props: TimeGridInput["props"],
+  locale: string,
+  start: number,
+  end: number,
+  slotMinutes: number,
+) {
+  const old = axes.get(props);
+  if (
+    old &&
+    old.locale === locale &&
+    old.start === start &&
+    old.end === end &&
+    old.slotMinutes === slotMinutes
+  )
+    return old.ticks;
+  const clock = new DateFormatter(locale, {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "UTC",
+  });
+  const ticks: Tick[] = [];
+  for (let minute = start; minute < end; minute += slotMinutes) {
+    ticks.push({
+      minute: minute - start,
+      label: clock.format(new Date(minute * 60_000)),
+    });
+  }
+  axes.set(props, { locale, start, end, slotMinutes, ticks });
+  return ticks;
+}
+
 /** 좌표는 하루의 보이는 시작부터의 분이다. Canvas와 RAC의 같은 열에서 같은 분을 그린다. */
 export function eventCalendarTimeGrid(input: TimeGridInput) {
   const { rows, window, props, locale } = input;
@@ -56,18 +101,7 @@ export function eventCalendarTimeGrid(input: TimeGridInput) {
   const start = hours(props.dayStartHour, 0, 0, 23) * 60;
   const end = hours(props.dayEndHour, 24, start / 60 + 1, 24) * 60;
   const slotMinutes = eventCalendarSlotMinutes(props.slotDuration);
-  const clock = new DateFormatter(locale, {
-    hour: "numeric",
-    minute: "2-digit",
-    timeZone: "UTC",
-  });
-  const ticks: { minute: number; label: string }[] = [];
-  for (let minute = start; minute < end; minute += slotMinutes) {
-    ticks.push({
-      minute: minute - start,
-      label: clock.format(new Date(minute * 60_000)),
-    });
-  }
+  const ticks = timeTicks(props, locale, start, end, slotMinutes);
   const wallNow = scheduleWallOf(input.now.getTime(), input.timeZone);
   const nowDay = Math.floor(wallNow / SCHEDULE_DAY_MS) * SCHEDULE_DAY_MS;
   const nowMinute = (wallNow - nowDay) / 60_000;

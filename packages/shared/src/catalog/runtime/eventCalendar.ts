@@ -228,7 +228,14 @@ export function catalogEventCalendarWindow(
   view: CatalogEventCalendarViewKind,
   now?: Date,
 ): ScheduleWindowDays {
-  const ctx = context(input, undefined, now);
+  return periodWindow(context(input, undefined, now), input, view);
+}
+
+function periodWindow(
+  ctx: Context,
+  input: CatalogEventCalendarInput,
+  view: CatalogEventCalendarViewKind,
+): ScheduleWindowDays {
   if (view === "month") return monthBounds(ctx).window;
   if (view === "agenda") {
     const start = startOfMonth(ctx.reference);
@@ -254,7 +261,36 @@ export function catalogEventCalendarMonth(
   fallbackLocale?: string,
   now?: Date,
 ): CatalogEventCalendarMonth {
-  const ctx = context(input, fallbackLocale, now);
+  return monthOf(context(input, fallbackLocale, now));
+}
+
+/** 시간 보기에는 월 셀이 필요 없다. 날짜·locale·기간은 같은 기준일에서 읽는다. */
+export function eventCalendarPeriod(
+  input: CatalogEventCalendarInput,
+  view: CatalogEventCalendarViewKind,
+  locale?: string,
+  now?: Date,
+) {
+  const ctx = context(input, locale, now);
+  const month = view === "month" ? monthOf(ctx) : undefined;
+  return {
+    locale: ctx.locale,
+    reference: isoDay(ctx.reference),
+    month,
+    window: month?.window ?? periodWindow(ctx, input, view),
+    title:
+      month?.title ??
+      (view === "agenda"
+        ? catalogMonthHeading(
+            startOfMonth(ctx.reference),
+            ctx.locale,
+            ctx.timeZone,
+          )
+        : ""),
+  };
+}
+
+function monthOf(ctx: Context): CatalogEventCalendarMonth {
   const { first, count, start, window } = monthBounds(ctx);
   const weekday = new DateFormatter(ctx.locale, {
     weekday: "short",

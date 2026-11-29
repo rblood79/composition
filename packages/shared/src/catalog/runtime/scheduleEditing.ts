@@ -12,6 +12,7 @@ export type ScheduleSession = Pick<
   CatalogPreviewSession,
   "append" | "updateMany" | "collections"
 > & {
+  readonly subscribe?: CatalogPreviewSession["subscribe"];
   readonly tables?: Pick<
     CatalogPreviewSession["tables"],
     "setTableState" | "tableState"
@@ -197,8 +198,8 @@ export function writeSchedule(
     return result.ok ? result.key : undefined;
   }
   const row = input.root.domInputs.get(target.row.key);
-  if (!row) return false;
-  const key = String(row.props.id);
+  const key = target.row.collectionKey ?? (row && String(row.props.id));
+  if (key === undefined) return false;
   return (
     input.schedule.updateMany(collectionId, [{ key, fields }], { atomic: true })
       .ok && key

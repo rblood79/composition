@@ -1053,6 +1053,23 @@ const CASCADER_ROW_MARKS: readonly string[] = [
   "catalogCascaderLevelKey",
   "catalogCascaderBranch",
 ];
+/** 반복 일정의 필드 매핑과 템플릿을 노드 투영과 로컬 격자에서 같은 순서로 읽는다. */
+export function applyCalendarRow(
+  props: Record<string, unknown>,
+  row: CatalogBoundRow,
+): void {
+  props.id = row.key;
+  props.label = row.dateAxis?.title ?? row.values.label ?? row.key;
+  for (const role of ["start", "end", "allDay", "color", "resource"] as const) {
+    const value = row.dateAxis?.[role];
+    const template = props[role];
+    if (value !== undefined) props[role] = value;
+    else if (typeof template === "string" && template.includes("{"))
+      props[role] = bindRowValue(template, row);
+    else delete props[role];
+  }
+}
+
 /** The row is the item: its key prop takes the row's key (a group item shows the row's label). */
 function keyRowItem(
   type: string,
@@ -1063,25 +1080,7 @@ function keyRowItem(
   //   (`start` · `title` · `color` — 사용자 결정 1, the status field) gives its date · title · status
   //   over the template's values (its sample date · status are not the row's). Without a title role
   //   the title is the author's `{field}` text, else the row's label.
-  if (type === "EventCalendarEvent") {
-    props.id = row.key;
-    props.label = row.dateAxis?.title ?? row.values.label ?? row.key;
-    for (const role of [
-      "start",
-      "end",
-      "allDay",
-      "color",
-      "resource",
-    ] as const) {
-      const value = row.dateAxis?.[role];
-      const template = props[role];
-      if (value !== undefined) props[role] = value;
-      else if (typeof template === "string" && template.includes("{"))
-        props[role] = bindRowValue(template, row);
-      else delete props[role];
-    }
-    return;
-  }
+  if (type === "EventCalendarEvent") return applyCalendarRow(props, row);
   if (type === "TimelineItem") {
     props.id = row.key;
     const axis = row.dateAxis;

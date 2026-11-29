@@ -1,3 +1,8 @@
+export {
+  bindLocalCalendar,
+  forgetLocalCalendar,
+  localCalendarRows,
+} from "./eventCalendarLocal";
 import type { DataBindingRef } from "../document/types";
 import {
   catalogEventCalendarViewOf,

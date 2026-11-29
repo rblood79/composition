@@ -1,3 +1,4 @@
+import { localCalendarRows } from "../../../../../../packages/shared/src/catalog/runtime/eventCalendarLocal";
 import { act, fireEvent, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { NodeId } from "../../../../../../packages/shared/src/catalog/document/types";
@@ -197,6 +198,205 @@ describe("EventCalendar의 기간 조회", () => {
       expect(
         refresh.mock.calls.some(([ids]) => ids.has(h.ids[0] as NodeId)),
       ).toBe(false);
+    } finally {
+      h.view.unmount();
+    }
+  });
+
+  it("처음 방문하는 주에도 노드를 다시 만들지 않고, 승인된 이동만 양쪽 주에 반영한다", async () => {
+    const rows = [
+      {
+        id: "a",
+        title: "First",
+        start: "2026-11-23T09:00:00Z",
+        end: "2026-11-23T10:00:00Z",
+      },
+      {
+        id: "b",
+        title: "Future",
+        start: "2026-12-14T09:00:00Z",
+        end: "2026-12-14T10:00:00Z",
+      },
+    ];
+    const { h } = await calendar(
+      "local",
+      rows.length,
+      ["2026-11-23"],
+      "UTC",
+      rows,
+    );
+    try {
+      await waitFor(() =>
+        expect(
+          h.view.container.querySelector(".schedule-band")?.textContent,
+        ).toBe("First"),
+      );
+      fireEvent.click(h.view.getByRole("radio", { name: "Week" }));
+      const step = (direction: "Next" | "Previous", count: number) => {
+        for (let i = 0; i < count; i++)
+          fireEvent.click(
+            h.view.getByRole("button", { name: direction + " period" }),
+          );
+      };
+      const events = () =>
+        [...h.view.container.querySelectorAll(".schedule-time-event")].map(
+          (el) => el.textContent,
+        );
+      const refresh = vi.spyOn(h.session.root!, "refreshNodes");
+      const record = [...h.session.root!.domInputs.values()].find(
+        (node) => node.ruleId === "EventCalendar",
+      )!;
+      const index = () => localCalendarRows(h.session.root!, record.id);
+      const unchanged = index()?.entries.get("b");
+      expect(unchanged).toBeDefined();
+      expect(unchanged?.span).toBeUndefined();
+      step("Next", 3);
+      expect(unchanged?.span?.ok).toBe(true);
+      expect(events()).toEqual(["Future"]);
+      step("Previous", 3);
+      expect(events()).toEqual(["First"]);
+      expect(refresh).not.toHaveBeenCalled();
+      act(() => {
+        expect(
+          h.session.updateMany(
+            "events",
+            [{ key: "a", fields: { start: "bad date" } }],
+            { atomic: true },
+          ).ok,
+        ).toBe(false);
+      });
+      expect(events()).toEqual(["First"]);
+      act(() => {
+        expect(
+          h.session.updateMany(
+            "events",
+            [
+              {
+                key: "a",
+                fields: {
+                  start: "2026-12-14T11:00:00Z",
+                  end: "2026-12-14T12:00:00Z",
+                },
+              },
+            ],
+            { atomic: true },
+          ).ok,
+        ).toBe(true);
+      });
+      expect(events()).toEqual([]);
+      expect(index()?.entries.get("b")).toBe(unchanged);
+      refresh.mockClear();
+      step("Next", 3);
+      expect(events().sort()).toEqual(["First", "Future"]);
+      expect(refresh).not.toHaveBeenCalled();
+      fireEvent.click(h.view.getByRole("button", { name: /First,/ }));
+      const form = within(await h.view.findByRole("dialog"));
+      fireEvent.change(form.getByRole("textbox", { name: "Title" }), {
+        target: { value: "Renamed" },
+      });
+      fireEvent.click(form.getByRole("button", { name: "Save" }));
+      expect(events().sort()).toEqual(["Future", "Renamed"]);
+      expect(h.session.collectionItems("events")).toHaveLength(2);
+    } finally {
+      h.view.unmount();
+    }
+  });
+
+  it("시간대·필드 매핑이 바뀌면 이미 방문한 주의 일정도 새 기간을 사용한다", async () => {
+    const rows = [
+      {
+        id: "edge",
+        title: "Midnight",
+        start: "2026-11-29T00:30:00Z",
+        end: "2026-11-29T01:30:00Z",
+      },
+    ];
+    const { h } = await calendar("local", 1, ["2026-11-23"], "UTC", rows);
+    try {
+      await waitFor(() =>
+        expect(h.view.container.querySelector(".schedule-band")).toBeTruthy(),
+      );
+      fireEvent.click(h.view.getByRole("radio", { name: "Week" }));
+      const visible = () =>
+        h.view.container.querySelectorAll(".schedule-time-event").length;
+      expect(visible()).toBe(0);
+      const owner = h.ids[0] as NodeId;
+      act(() => {
+        h.declare(owner, { timeZone: "America/Los_Angeles" });
+        h.flush();
+      });
+      await waitFor(() => expect(visible()).toBe(1));
+      act(() => {
+        h.workspace.execute(
+          catalogBindingCommand(
+            [{ kind: "node", id: owner }],
+            catalogBindingRef({
+              source: "dataTable",
+              collectionId: "events",
+              name: "Events",
+              fieldMap: { value: "id", title: "title", start: "end" },
+            })!,
+          ),
+        );
+        h.flush();
+      });
+      await waitFor(() =>
+        expect(
+          h.view.getByRole("button", {
+            name: /Midnight, 2026-11-29T01:30:00Z/,
+          }),
+        ).toBeDefined(),
+      );
+      act(() => {
+        h.declare(owner, { timeZone: "UTC" });
+        h.flush();
+      });
+      await waitFor(() => expect(visible()).toBe(0));
+    } finally {
+      h.view.unmount();
+    }
+  });
+
+  it("반복 일정의 종료 필드 템플릿을 적용해 다음 달에 걸친 행도 조회한다", async () => {
+    const { h } = await calendar("local", 1, ["2026-11-23"], "UTC", [
+      {
+        id: "span",
+        title: "Long event",
+        start: "2026-11-23",
+        end: "2026-12-16",
+      },
+    ]);
+    try {
+      await waitFor(() =>
+        expect(h.view.container.querySelector(".schedule-band")).toBeTruthy(),
+      );
+      const owner = h.ids[0] as NodeId;
+      const sample = [...h.workspace.root.domInputs.values()].find(
+        (n) => n.ruleId === "EventCalendarEvent",
+      )!;
+      act(() => {
+        h.declare(sample.sourceId as NodeId, { end: "{end}" });
+        h.workspace.execute(
+          catalogBindingCommand(
+            [{ kind: "node", id: owner }],
+            catalogBindingRef({
+              source: "dataTable",
+              collectionId: "events",
+              name: "Events",
+              fieldMap: { start: "start", title: "title" },
+            })!,
+          ),
+        );
+        h.flush();
+      });
+      fireEvent.click(h.view.getByRole("radio", { name: "Week" }));
+      const refresh = vi.spyOn(h.session.root!, "refreshNodes");
+      for (let i = 0; i < 3; i++)
+        fireEvent.click(h.view.getByRole("button", { name: "Next period" }));
+      expect(
+        h.view.getAllByRole("button", { name: "Long event" }),
+      ).toHaveLength(3);
+      expect(refresh).not.toHaveBeenCalled();
     } finally {
       h.view.unmount();
     }

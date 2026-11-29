@@ -3,15 +3,14 @@ import { layoutScheduleDayBands } from "@composition/rendering/schedule/timeGrid
 import { resolveScheduleTimeZone } from "../../collections/scheduleSpan";
 import { EVENT_CALENDAR_METRICS } from "../rule/eventCalendarMetrics";
 import {
-  catalogEventCalendarWindow,
+  eventCalendarPeriod,
   eventCalendarSlotMinutes,
   catalogEventCalendarDayEvents,
-  catalogEventCalendarMonth,
-  catalogEventCalendarReference,
   catalogEventCalendarViewOf,
 } from "./eventCalendar";
 import { eventCalendarTimeGrid } from "./eventCalendarTimeGrid";
 import { scheduleRowsInWindow } from "./scheduleWindowQuery";
+import type { LocalCalendarRows } from "./eventCalendarLocal";
 import type { EventCalendarSource } from "./eventCalendarSource";
 
 /** 정밀 거르기와 여러 날에 걸친 띠의 줄 배정을 거친 화면. 월 셀과 목록은 같은 행을 가리킨다. */
@@ -20,6 +19,7 @@ export function eventCalendarScene(
   referenceDate?: string,
   viewKey?: string,
   now?: Date,
+  local?: LocalCalendarRows,
 ) {
   const props = source.props;
   const timeZone = resolveScheduleTimeZone(props.timeZone);
@@ -32,23 +32,31 @@ export function eventCalendarScene(
     daysInView: props.daysInView,
     showAgenda: props.showAgenda === true,
   };
-  const reference = catalogEventCalendarReference(input, now);
   const view = catalogEventCalendarViewOf(viewKey ?? source.view);
-  const month = catalogEventCalendarMonth(input, source.locale, now);
-  const locale = month.locale;
-  const window =
-    view === "month"
-      ? month.window
-      : catalogEventCalendarWindow(input, view, now);
-  const { rows, refused } = scheduleRowsInWindow(
-    source.rows,
-    (row) => row,
-    window,
-    {
-      timeZone,
-      defaultDurationMinutes: eventCalendarSlotMinutes(props.slotDuration),
-    },
+  const { reference, month, locale, window, title } = eventCalendarPeriod(
+    input,
+    view,
+    source.locale,
+    now,
   );
+  const duration = eventCalendarSlotMinutes(props.slotDuration);
+  const authored = source.rows.length
+    ? scheduleRowsInWindow(source.rows, (row) => row, window, {
+        timeZone,
+        defaultDurationMinutes: duration,
+      })
+    : undefined;
+  const indexed = local?.inWindow(window, timeZone, duration);
+  const rows =
+    authored && indexed
+      ? [...authored.rows, ...indexed.rows]
+      : (indexed?.rows ?? authored?.rows ?? []);
+  const refused = { ...authored?.refused };
+  if (indexed)
+    for (const reason of Object.keys(
+      indexed.refused,
+    ) as (keyof typeof refused)[])
+      refused[reason] = (refused[reason] ?? 0) + indexed.refused[reason]!;
   const timeGrid =
     view === "month" || view === "agenda"
       ? undefined
@@ -62,7 +70,7 @@ export function eventCalendarScene(
           now: now ?? new Date(),
         });
   const maxLines = Math.max(1, Math.floor(Number(props.maxEventLines) || 3));
-  const days = month.weeks.flat();
+  const days = month?.weeks.flat() ?? [];
   const grid =
     view === "month"
       ? layoutScheduleDayBands(
@@ -82,9 +90,9 @@ export function eventCalendarScene(
     lines: [] as { line: number; key: string; text: string; color?: string }[],
     more: 0,
   }));
-  const byKey = new Map(rows.map(({ row }) => [row.key, row]));
+  const byKey = grid && new Map(rows.map(({ row }) => [row.key, row]));
   for (const band of grid?.bands ?? []) {
-    const row = byKey.get(band.key)!;
+    const row = byKey!.get(band.key)!;
     for (let i = band.startIndex; i < band.startIndex + band.span; i++)
       cells[i]!.lines.push({
         line: band.line,
@@ -118,7 +126,7 @@ export function eventCalendarScene(
     view,
     timeGrid,
     gridFraction: timeGrid && input.showAgenda ? 2 / 3 : 1,
-    title: timeGrid?.title ?? month.title,
+    title: timeGrid?.title ?? title,
     window,
     month,
     cells,
@@ -137,6 +145,6 @@ export function eventCalendarCellHeight(
 ) {
   return Math.max(
     scene.metrics.line * (scene.maxLines + 1),
-    (height - scene.metrics.line) / scene.month.weeks.length,
+    (height - scene.metrics.line) / (scene.month?.weeks.length ?? 1),
   );
 }

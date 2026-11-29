@@ -20,7 +20,7 @@ Accepted — 2026-11-28 (사용자 `/execute-adr 323` · [리뷰](reviews/323.md
 
 > **Phase 7 (G7) 닫힘 — 2026-11-29.** Chrome·WebKit 배포 화면에서 키보드 작업 편집, 막대 이동·시작/끝 조절·진행률, Escape 취소, 메뉴와 wheel 확대를 검증했다. Collection의 작업명과 기간은 매핑한 필드를 읽는다. 쓰기 거절 시 변경 기록과 When은 0건이고 재시도 성공 시 각 1건이다. G8의 성능 측정과 VoiceOver 확인은 진행 중이다.
 
-> **G8 진행 중 — 2026-11-29.** 전체 계층을 펼친 Gantt 5,000행의 스크롤은 일반 Table과 같은 범위였다. 일정 1,000건에서 네 주 연속 탐색의 1배속 프레임 p95는 32.9–34.3ms, 유휴 대조군은 17.1–17.5ms였다. HC5 기준은 16.7ms다. 번들·D1·세 화면의 Chrome 및 WebKit 검증을 마쳤다. 일정표와 Gantt의 VoiceOver 청취에 대한 사용자 응답은 「확인」이다. [측정 조건 및 결과](design/323-timeline-event-calendar-gantt-breakdown.md#phase-8-성능-판정-2026-11-29)
+> **G8 진행 중 — 2026-11-29.** 전체 계층을 펼친 Gantt 5,000행의 스크롤은 일반 Table과 같은 범위였다. 로컬 Collection의 주 이동과 편집을 분리한 뒤 일정 1,000건에서 네 주 연속 탐색의 1배속 프레임 p95는 16.8–17.4ms였다. 같은 커밋의 수정 전 범위는 33.3–33.4ms였다. HC5 기준은 16.7ms다. 번들·D1·세 화면의 Chrome 및 WebKit 검증을 마쳤다. 일정표와 Gantt의 VoiceOver 청취에 대한 사용자 응답은 「확인」이다. [측정 조건 및 결과](design/323-timeline-event-calendar-gantt-breakdown.md#phase-8-성능-판정-2026-11-29)
 
 - 사용자 요청: `/create-adr` (2026-11-26). 방향을 정한 원문 (같은 날): 「https://reui.io/components 분석후 우리 컴퍼넌트와 비교하고 reui가 더 편리한 부분과 차용할 부분들 비교 분석해줘」 → 비교 보고 뒤 `/create-adr`.
 - 사용자가 이미 답한 것 (2026-11-26):
