@@ -143,7 +143,7 @@ function cartesian(props: ChartProps, nativeMonotone = false): ReactElement {
       data={data}
       margin={margin}
       layout={horizontal ? "vertical" : "horizontal"}
-      barCategoryGap="10%"
+      barCategoryGap="5%"
       barGap={0}
     >
       <XAxis

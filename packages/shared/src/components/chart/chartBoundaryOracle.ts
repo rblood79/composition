@@ -75,7 +75,7 @@ export function compareBoundaries(
 /**
  * DOM 마크 하나의 시리즈 칠을 scene mark 와 대조한다 (색 · gradient · 선).
  *
- * - 채우기: 단색이면 요소의 computed `fill`, gradient (`PathMark.fillGradient` — 면) 면 요소가 가리키는
+ * - 채우기: 단색이면 요소의 computed `fill`, gradient (`fillGradient` — 면 · 막대) 면 요소가 가리키는
  *   `linearGradient` 의 두 점 · stop (색 · 불투명도) 이 mark 와 같아야 한다.
  * - 선: 따로 긋는 선 (`PathMark.strokeD` — 면의 위 경계선) 은 Recharts 가 면 path 옆에 그린 곡선
  *   (`.recharts-area-curve`) 이 그 path 와 겹치고 (≤ 1px) 색 · 두께가 같아야 한다. 면 path 자신은 긋지 않는다.
@@ -88,17 +88,20 @@ export function expectSeriesPaint(
 ): void {
   const paint = getComputedStyle(path);
   const fillSeries = mark.kind === "rect" ? mark.seriesIndex : mark.fillSeries;
-  const gradient = mark.kind === "path" ? mark.fillGradient : undefined;
+  const gradient = mark.fillGradient;
   if (fillSeries !== undefined && gradient) {
     const id = /url\(["']?#([^"')]+)["']?\)/.exec(paint.fill)?.[1];
     const element = id ? path.ownerDocument.getElementById(id) : null;
     expect(element, `${context} gradient element (${paint.fill})`).toBeTruthy();
     expect(element!.getAttribute("gradientUnits")).toBe("userSpaceOnUse");
+    // 막대는 Recharts 가 상자를 놓는다 (경계 대조와 같은 ≤ 1px — 막대 x 가 0.5px 까지 갈린다). 면은 scene
+    //   path 의 gradient 를 그대로 싣는다 (소수 둘째 자리).
+    const tolerance = mark.kind === "rect" ? 1 : 0.005;
     for (const name of ["x1", "y1", "x2", "y2"] as const)
       expect(
-        Number(element!.getAttribute(name)),
+        Math.abs(Number(element!.getAttribute(name)) - gradient[name]),
         `${context} gradient ${name}`,
-      ).toBeCloseTo(gradient[name], 2);
+      ).toBeLessThanOrEqual(tolerance);
     const stops = Array.from(element!.querySelectorAll("stop"));
     expect(
       stops.map((stop) => ({

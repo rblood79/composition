@@ -13,6 +13,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > - [CHANGELOG-2026-H1-archived.md](./CHANGELOG-2026-H1-archived.md) — 2026-02-22 ~ 06-30 (209 엔트리)
 > - [CHANGELOG-2025-archived.md](./CHANGELOG-2025-archived.md) — 2025 + 2026-02-15 이전 in-progress mixed 분량 (2026-05-15 아카이빙)
 
+## [Chart 막대 · 격자 — 막대 gradient · 범주 간격 10 % · 격자 점선] - 2026-11-29
+
+reaviz storybook · 소스 (`BarSeries` · `Gridline` 기본값) 와 비교한 뒤 사용자 결정 「격자 점선까지」.
+
+### Changed
+
+- **막대 채우기**: 단색 대신 면과 같은 gradient — 바닥선 쪽 0.3 에서 80 % 지점 1. 누적 칸도 바닥선 (값 0) 에 가까운 끝이 옅고, 음수 막대는 위가 옅다. 가로 막대는 가로 방향.
+  - 위치: `marks/bar.ts` (`RectMark.fillGradient`) · Skia `skiaPrimitives` (rect shape 에 gradient 가 없어 같은 상자의 path — `barRectPath`) · DOM Recharts 막대 shape · `svgDecorations` `GradientRect`
+- **범주 사이 간격**: 칸의 20 % → 10 % (`bandScale` · Recharts `barCategoryGap` 10 % → 5 %). 막대가 조금 넓어진다.
+- **값 축 격자선**: 실선 → 점선 `2 5` (rule `chart.gridDash`). 선 · 면 · 막대 · 산점도 공통.
+
+### Fixed
+
+- **나란히 막대의 묶음 간격이 Canvas 와 Publish 에서 달랐다**: Publish 는 막대 폭을 Recharts 에 맡겨, 막대마다 정수로 반올림하고 묶음을 칸 왼쪽에 붙였다 — 시리즈가 많을수록 어긋남이 쌓여 4 시리즈에서 1.9px.
+  - **Why**: Recharts `combineAllBarPositions` 가 `barSize` 없을 때 `Math.round(originalSize)` 후 왼쪽부터 놓는다. 이제 scene 의 칸 폭 (`bar.ts` slot) 을 `barSize` 로 준다 — Recharts 는 묶음 시작만 반올림한다 (≤ 0.5px).
+  - 위치: `RechartsChart.tsx` Bar `barSize` · 회귀 `barGroupGap.browser.test.tsx` (범주 6 × 시리즈 4 × 폭 5, ≤ 0.6px)
+- **gradient 의 반올림 차이**: 막대 끝 (0.01px 반올림) 과 바닥선 (반올림 전) 이 0.003px 갈려 폭 0 인 stop 구간이 생겼다. 0.01px 안쪽의 차이는 끝에 붙인다 (`areaFillGradient`).
+
+### Tests
+
+- 막대 gradient (양 · 음 · 누적 · 가로) · 간격 10 % · 격자 점선 (막대 · 선 · 면) scene 테스트. Canvas ↔ DOM 대조 (`chartBoundaryOracle`) 가 막대 gradient 의 두 점 · stop · 색도 본다.
+
 ## [Chart 선 · 면의 그리기 — 면 gradient · 선 3px · 좌우 여백 제거] - 2026-11-29
 
 사용자 결정 2026-11-29 (reaviz 와의 선 · 면 비교 뒤 「면 · 선부터 적용」). Canvas 와 Preview · Publish 가 같은 scene 값을 읽는다.

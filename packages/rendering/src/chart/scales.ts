@@ -70,7 +70,9 @@ export interface BandScale {
 export function bandScale(
   count: number,
   range: readonly [number, number],
-  paddingInner = 0.2,
+  // 범주 사이 간격 = 칸의 10 % (reaviz `BarSeries.padding` 0.1 — 사용자 결정 2026-11-29). DOM 막대는
+  //   Recharts `barCategoryGap` (한쪽 몫) 5 % 가 같은 폭을 낸다.
+  paddingInner = 0.1,
 ): BandScale {
   const [r0, r1] = range;
   const width = r1 - r0;

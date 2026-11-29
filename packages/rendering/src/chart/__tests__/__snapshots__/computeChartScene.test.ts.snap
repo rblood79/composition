@@ -317,27 +317,75 @@ exports[`computeChartScene — 스냅샷 (좌표 회귀 감시) > bar / vertical
   "legend": null,
   "marks": [
     {
+      "fillGradient": {
+        "stops": [
+          {
+            "offset": 0,
+            "opacity": 0.3,
+          },
+          {
+            "offset": 0.8,
+            "opacity": 1,
+          },
+        ],
+        "x1": 37.49,
+        "x2": 37.49,
+        "y1": 210.4,
+        "y2": 131.04,
+      },
       "h": 79.36,
       "kind": "rect",
       "seriesIndex": 0,
-      "w": 73.36,
-      "x": 42.07,
+      "w": 82.53,
+      "x": 37.49,
       "y": 131.04,
     },
     {
+      "fillGradient": {
+        "stops": [
+          {
+            "offset": 0,
+            "opacity": 0.3,
+          },
+          {
+            "offset": 0.8,
+            "opacity": 1,
+          },
+        ],
+        "x1": 129.19,
+        "x2": 129.19,
+        "y1": 210.4,
+        "y2": 12,
+      },
       "h": 198.4,
       "kind": "rect",
       "seriesIndex": 0,
-      "w": 73.36,
-      "x": 133.77,
+      "w": 82.53,
+      "x": 129.19,
       "y": 12,
     },
     {
+      "fillGradient": {
+        "stops": [
+          {
+            "offset": 0,
+            "opacity": 0.3,
+          },
+          {
+            "offset": 0.8,
+            "opacity": 1,
+          },
+        ],
+        "x1": 220.89,
+        "x2": 220.89,
+        "y1": 210.4,
+        "y2": 91.36,
+      },
       "h": 119.04,
       "kind": "rect",
       "seriesIndex": 0,
-      "w": 73.36,
-      "x": 225.47,
+      "w": 82.53,
+      "x": 220.89,
       "y": 91.36,
     },
   ],
@@ -403,6 +451,10 @@ exports[`computeChartScene — 스냅샷 (좌표 회귀 감시) > line / horizon
       "axis": "x",
       "grid": [
         {
+          "dash": [
+            2,
+            5,
+          ],
           "kind": "line",
           "role": "grid",
           "x1": 38.95,
@@ -411,6 +463,10 @@ exports[`computeChartScene — 스냅샷 (좌표 회귀 감시) > line / horizon
           "y2": 185.6,
         },
         {
+          "dash": [
+            2,
+            5,
+          ],
           "kind": "line",
           "role": "grid",
           "x1": 83.79,
@@ -419,6 +475,10 @@ exports[`computeChartScene — 스냅샷 (좌표 회귀 감시) > line / horizon
           "y2": 185.6,
         },
         {
+          "dash": [
+            2,
+            5,
+          ],
           "kind": "line",
           "role": "grid",
           "x1": 128.63,
@@ -427,6 +487,10 @@ exports[`computeChartScene — 스냅샷 (좌표 회귀 감시) > line / horizon
           "y2": 185.6,
         },
         {
+          "dash": [
+            2,
+            5,
+          ],
           "kind": "line",
           "role": "grid",
           "x1": 173.48,
@@ -435,6 +499,10 @@ exports[`computeChartScene — 스냅샷 (좌표 회귀 감시) > line / horizon
           "y2": 185.6,
         },
         {
+          "dash": [
+            2,
+            5,
+          ],
           "kind": "line",
           "role": "grid",
           "x1": 218.32,
@@ -443,6 +511,10 @@ exports[`computeChartScene — 스냅샷 (좌표 회귀 감시) > line / horizon
           "y2": 185.6,
         },
         {
+          "dash": [
+            2,
+            5,
+          ],
           "kind": "line",
           "role": "grid",
           "x1": 263.16,
@@ -451,6 +523,10 @@ exports[`computeChartScene — 스냅샷 (좌표 회귀 감시) > line / horizon
           "y2": 185.6,
         },
         {
+          "dash": [
+            2,
+            5,
+          ],
           "kind": "line",
           "role": "grid",
           "x1": 308,

@@ -62,6 +62,7 @@ import {
   pickChartFamilyProps,
   r2,
   resolveChartMetrics,
+  barRectPath,
   resolveChartPalette,
   toSkiaTextGeometry,
 } from "../chart";
@@ -3266,6 +3267,34 @@ const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
   const pushMark = (mark: Mark): void => {
     switch (mark.kind) {
       case "rect":
+        // 막대 gradient (2026-11-29) — rect shape 는 gradient 가 없어 같은 상자의 path 로 그린다 (면과 같은
+        //   linear gradient shader). 불투명도는 stop 의 값 (`fillAlpha` 1).
+        if (mark.fillGradient) {
+          shapes.push({
+            type: "path",
+            d: barRectPath(mark.x, mark.y, mark.w, mark.h),
+            x: 0,
+            y: 0,
+            width: mark.x + mark.w,
+            height: mark.y + mark.h,
+            fill:
+              mark.fillPaint !== undefined
+                ? paintToken(mark.fillPaint)
+                : seriesToken(mark.seriesIndex),
+            fillAlpha: 1,
+            fillGradient: {
+              x1: mark.fillGradient.x1,
+              y1: mark.fillGradient.y1,
+              x2: mark.fillGradient.x2,
+              y2: mark.fillGradient.y2,
+              stops: mark.fillGradient.stops.map((stop) => ({
+                offset: stop.offset,
+                alpha: stop.opacity,
+              })),
+            },
+          } satisfies PathShape);
+          return;
+        }
         shapes.push({
           type: "rect",
           x: mark.x,

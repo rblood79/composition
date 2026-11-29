@@ -17,6 +17,7 @@ import {
   markColorIndex,
   centerCaptionLabel,
   centerTotalLabels,
+  areaFillGradient,
   buildAreaMarks,
   resolveAreaStack,
   type AreaOutline,
@@ -37,6 +38,7 @@ import {
   toScreen,
   type AxisScene,
   type ChartMetrics,
+  type ChartOrientation,
   type ChartProps,
   type ChartRow,
   type ChartSize,
@@ -88,6 +90,7 @@ import {
 import { FamilySceneHost } from "./FamilySceneHost";
 import {
   AreaGradient,
+  GradientRect,
   renderMark,
   renderText,
   seriesVar,
@@ -143,7 +146,7 @@ function outlineAreaShape(outline: AreaOutline) {
  * mount effect 의 `getTotalLength()` (강제 layout) · animationId 를 든다 — W800 에서 800번이라
  * static p95 가 100ms 를 넘겼다. 기하는 `getRectanglePath` 의 radius 0 분기와 같다.
  */
-function PlainBarShape(props: {
+interface BarShapeProps {
   x?: number;
   y?: number;
   width?: number;
@@ -153,45 +156,55 @@ function PlainBarShape(props: {
   fillOpacity?: number | string;
   stroke?: string;
   strokeWidth?: number | string;
-}) {
-  const {
-    x,
-    y,
-    width,
-    height,
-    radius,
-    fill,
-    fillOpacity,
-    stroke,
-    strokeWidth,
-  } = props;
-  // 모서리 radius 채널이 열리면 (catalog 미도입) 기하는 Recharts 기본에 맡긴다 — 여기서 조용히
-  //   버리면 DOM leg 만 각진 막대가 돼 Skia 와 갈린다.
-  if (
-    radius &&
-    (typeof radius === "number" ? radius > 0 : radius.some((r) => r > 0))
-  )
-    return <Rectangle {...(props as object)} />;
-  if (
-    typeof x !== "number" ||
-    typeof y !== "number" ||
-    typeof width !== "number" ||
-    typeof height !== "number" ||
-    !Number.isFinite(x + y + width + height) ||
-    width === 0 ||
-    height === 0
-  )
-    return null;
-  return (
-    <path
-      className="recharts-rectangle"
-      d={`M ${x},${y} h ${width} v ${height} h ${-width} Z`}
-      fill={fill}
-      fillOpacity={fillOpacity}
-      stroke={stroke}
-      strokeWidth={strokeWidth}
-    />
-  );
+}
+
+/**
+ * 막대 shape — 상자 path 하나를 scene `bar.ts` 와 같은 gradient (`areaFillGradient` — 바닥선 쪽 0.3 → 80 %
+ * 지점 1, 2026-11-29) 로 채운다. 바닥선 (값 0 의 화면 좌표) 과 방향은 차트마다 달라 shape 를 만들어 쓴다.
+ */
+function plainBarShape(orientation: ChartOrientation, zero: number) {
+  return function PlainBarShape(props: BarShapeProps) {
+    const { x, y, width, height, radius, fill, stroke, strokeWidth } = props;
+    // 모서리 radius 채널이 열리면 (catalog 미도입) 기하는 Recharts 기본에 맡긴다 — 여기서 조용히
+    //   버리면 DOM leg 만 각진 막대가 돼 Skia 와 갈린다.
+    if (
+      radius &&
+      (typeof radius === "number" ? radius > 0 : radius.some((r) => r > 0))
+    )
+      return <Rectangle {...(props as object)} />;
+    if (
+      typeof x !== "number" ||
+      typeof y !== "number" ||
+      typeof width !== "number" ||
+      typeof height !== "number" ||
+      !Number.isFinite(x + y + width + height) ||
+      width === 0 ||
+      height === 0 ||
+      !fill ||
+      fill === "none"
+    )
+      return null;
+    // Recharts 는 음수 막대를 음수 높이로 준다 — gradient 상자는 scene 처럼 양수 폭 · 높이.
+    const box = {
+      x: Math.min(x, x + width),
+      y: Math.min(y, y + height),
+      w: Math.abs(width),
+      h: Math.abs(height),
+    };
+    return (
+      <GradientRect
+        className="recharts-rectangle"
+        x={x}
+        y={y}
+        width={width}
+        height={height}
+        fill={fill}
+        gradient={areaFillGradient(box, orientation, zero)}
+        stroke={stroke}
+        strokeWidth={strokeWidth}
+      />
+    );
+  };
 }
 
 function NonEmptyRadialSector(props: SectorProps) {
@@ -629,6 +642,8 @@ function SeriesRechartsChart({
       ticks.domain,
       horizontal ? [plot.x, plot.x + plot.w] : [plot.y + plot.h, plot.y],
     );
+    // 막대 shape — scene `bar.ts` 와 같은 바닥선 (값 0) · 방향의 gradient.
+    const barShape = plainBarShape(props.orientation, value(0));
     // ADR-306 Phase 5 — 보강 마크: scene 과 같은 builder · 같은 band · value (범위 띠 · 끝 이름표 · 산점도
     //   크기 · 이름 · 추세선 · 사분면). back 은 격자 다음, front 는 line · area 는 장식 층 · 산점도는 점 위.
     const extras = buildSeriesExtraMarks({
@@ -683,6 +698,7 @@ function SeriesRechartsChart({
               fontSize,
               showAxis: props.showAxis,
               showGrid: props.showGrid,
+              gridDash: metrics.gridDash,
               tickText,
               ...(timeAxis ? { time: timeAxis } : {}),
               ...(linearAxis ? { linear: linearAxis } : {}),
@@ -1132,7 +1148,7 @@ function SeriesRechartsChart({
           data={cartesianData}
           margin={margin}
           layout={horizontal ? "vertical" : "horizontal"}
-          barCategoryGap="10%"
+          barCategoryGap="5%"
           barGap={isRange ? -band.bandwidth : 0}
         >
           <XAxis
@@ -1179,8 +1195,17 @@ function SeriesRechartsChart({
                   dataKey={key}
                   name={seriesLabel(grid.series[si], "series")}
                   fill={paint}
-                  barSize={isRange ? band.bandwidth : undefined}
-                  shape={PlainBarShape}
+                  // 나란히 막대도 scene 의 칸 폭 (`bar.ts` slot) 을 준다 — 폭을 맡기면 Recharts 가 막대마다
+                  //   정수로 반올림하고 묶음을 왼쪽에 붙여, 시리즈가 많을수록 묶음 사이 간격이 scene 과
+                  //   갈렸다 (판독 2026-11-29: 4 시리즈 1.9px).
+                  barSize={
+                    isRange
+                      ? band.bandwidth
+                      : band.bandwidth > 0
+                        ? band.bandwidth / Math.max(1, keys.length)
+                        : undefined
+                  }
+                  shape={barShape}
                   {...animation}
                 >
                   {/* 범주별 색일 때만 셀마다 Cell — 시리즈 색이면 Bar 의 fill 하나로 충분하다.
@@ -1657,6 +1682,7 @@ function SeriesRechartsChart({
     isRange,
     metrics.strokeWidth,
     metrics.lineWidth,
+    metrics.gridDash,
     metrics.seriesCount,
     labelText,
     isBar,

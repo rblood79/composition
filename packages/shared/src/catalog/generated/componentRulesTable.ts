@@ -14204,6 +14204,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       // 선 · 면 차트의 시리즈 선 두께 (면은 위 경계선만). 2 → 3 사용자 결정 2026-11-29 — 다각형 · 점은
       //   `strokeWidth` 그대로다.
       lineWidth: 3,
+      // 값 축 격자선 점선 (reaviz `Gridline` 기본 `2 5`) — 사용자 결정 2026-11-29.
+      gridDash: [2, 5],
       // 툴팁 표면 — Tooltip 컴포넌트 rule 과 같은 계열 토큰 (neutral-subtle 면).
       tooltipBackground: "{color.neutral-subtle}",
       tooltipBorder: "{color.border}",

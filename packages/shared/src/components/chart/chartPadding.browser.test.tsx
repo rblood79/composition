@@ -2,6 +2,7 @@ import { createRoot, type Root } from "react-dom/client";
 import type { CSSProperties } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import {
+  barRectPath,
   CHART_DEFAULT_METRICS,
   computeChartScene,
   createChartInitialProps,
@@ -104,6 +105,14 @@ for (const kind of Object.keys(selectors) as Array<keyof typeof selectors>) {
         if (mark.kind === "path")
           expect(shapes).toContainEqual(
             expect.objectContaining({ type: "path", d: mark.d }),
+          );
+        // gradient 막대 (2026-11-29) 는 Skia 가 같은 상자의 path 로 그린다.
+        else if (mark.fillGradient)
+          expect(shapes).toContainEqual(
+            expect.objectContaining({
+              type: "path",
+              d: barRectPath(mark.x, mark.y, mark.w, mark.h),
+            }),
           );
         else
           expect(shapes).toContainEqual(

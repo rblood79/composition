@@ -12,6 +12,7 @@ import { approxTextWidth, r2 } from "../scales";
 import { markColorIndex } from "../budget";
 import type { LinearScale, BandScale } from "../scales";
 import { stackBands } from "../series";
+import { areaFillGradient } from "./area";
 import type { SeriesGrid, StackMode } from "../series";
 import type {
   ChartColorBy,
@@ -36,6 +37,19 @@ export interface BarMarkInput {
   /** 레이블 텍스트 생성기 — 값/범주명 판정은 호출부(`computeChartScene`)가 한다 */
   labelText: ChartLabelFormatter;
   fontSize: number;
+}
+
+/**
+ * gradient 를 실은 막대의 상자 path — Skia (`skiaPrimitives` 는 rect shape 에 gradient 가 없어 path 로 그린다) 와
+ * DOM (`GradientRect` · Recharts 막대 shape) 이 같은 문자열을 쓴다.
+ */
+export function barRectPath(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+): string {
+  return `M ${x},${y} h ${w} v ${h} h ${-w} Z`;
 }
 
 export interface BarMarks {
@@ -176,6 +190,13 @@ export function buildBarMarks(input: BarMarkInput): BarMarks {
     inside: boolean,
     categoryIndex: number,
   ): void => {
+    // 채우기 gradient — 면과 같은 값 (바닥선 쪽 0.3 → 80 % 지점 1, 사용자 결정 2026-11-29). 누적 칸도
+    //   바닥선 (값 0) 기준이라 바닥선에 가까운 끝이 옅다.
+    mark.fillGradient = areaFillGradient(
+      { x: mark.x, y: mark.y, w: mark.w, h: mark.h },
+      orientation,
+      zero,
+    );
     marks.push(mark);
     if (!showValueLabels) return;
     const label = valueLabel(

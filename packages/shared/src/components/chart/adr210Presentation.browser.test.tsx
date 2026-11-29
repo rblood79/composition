@@ -319,7 +319,15 @@ describe("ADR-210 P3 · T10 — columns + 시리즈 설정 + 통화의 DOM/scene
       const fills = new Set(
         Array.from(
           host.querySelectorAll<SVGPathElement>(".recharts-bar-rectangle path"),
-        ).map((path) => getComputedStyle(path).fill),
+        ).map((path) => {
+          // 막대는 gradient 로 채운다 (2026-11-29) — 색은 gradient stop 의 색.
+          const fill = getComputedStyle(path).fill;
+          const id = /url\(["']?#([^"')]+)["']?\)/.exec(fill)?.[1];
+          const stop = id
+            ? document.getElementById(id)?.querySelector("stop")
+            : null;
+          return stop ? getComputedStyle(stop).stopColor : fill;
+        }),
       );
       const expected = [0, 4].map((i) =>
         rgba(String(resolveToken(rule.chart!.series[i] as TokenRef, theme))),

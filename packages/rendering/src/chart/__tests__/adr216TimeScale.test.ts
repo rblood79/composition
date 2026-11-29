@@ -210,6 +210,7 @@ describe("ADR-216 G2 (b) — 두 leg 동일 (같은 입력의 visible · 눈금 
       fontSize: dom.layout.fontSize,
       showAxis: true,
       showGrid: true,
+      gridDash: metrics.gridDash,
       tickText: dom.layout.tickText,
       ...(timeAxis ? { time: timeAxis } : {}),
     });

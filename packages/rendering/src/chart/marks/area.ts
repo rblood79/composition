@@ -89,8 +89,8 @@ const AREA_FILL_BASE_OPACITY = 0.3;
 const AREA_FILL_SOLID_AT = 0.8;
 
 /**
- * 면 하나의 채우기 gradient (사용자 결정 2026-11-29 — 단색 0.85 는 큰 색 덩어리로 보이고 겹친 면을 가린다.
- * 값은 reaviz `Gradient` 기본값: 바닥 0.3 → 80 % 지점 1).
+ * 면 · 막대 하나의 채우기 gradient (사용자 결정 2026-11-29 — 단색 0.85 는 큰 색 덩어리로 보이고 겹친 면을
+ * 가린다. 값은 reaviz `Gradient` 기본값: 바닥 0.3 → 80 % 지점 1. 막대 (`bar.ts`) 도 같은 함수).
  *
  * 두 점은 면 상자 (`bbox`) 의 값 축 방향 양 끝 — 늘 값이 작은 쪽 → 큰 쪽이다. 불투명도는 **바닥선** 기준:
  * 바닥선 0.3 에서, 바닥선 → 끝 거리의 80 % 지점까지 1 로 짙어진다. 바닥선이 상자 안에 있으면 (양 · 음이
@@ -108,14 +108,17 @@ export function areaFillGradient(
   const lo = horizontal ? bbox.x : r2(bbox.y + bbox.h);
   const hi = horizontal ? r2(bbox.x + bbox.w) : bbox.y;
   const total = Math.abs(hi - lo);
-  // 바닥선에서 작은 쪽 · 큰 쪽 끝까지의 거리 (상자 밖 바닥선은 가까운 끝으로).
-  const below =
+  // 바닥선에서 작은 쪽 · 큰 쪽 끝까지의 거리 (상자 밖 바닥선은 가까운 끝으로). 화면 좌표는 0.01px 로
+  //   반올림되므로 그 안쪽의 차이는 끝에 붙인다 — 막대 끝 (반올림) 과 바닥선 (반올림 전) 이 0.003px 갈려
+  //   폭 0 인 stop 구간 (불투명 1 → 1 → 0.3) 이 생겼다.
+  const raw =
     total === 0
       ? 0
       : Math.min(
           total,
           Math.max(0, Math.abs(baseline - lo) * side(lo, hi, baseline)),
         );
+  const below = raw < 0.01 ? 0 : total - raw < 0.01 ? total : raw;
   const above = total - below;
   const at = (distance: number) =>
     total === 0 ? 0 : Math.round((distance / total) * 10000) / 10000;

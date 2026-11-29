@@ -13,6 +13,7 @@ import {
   resolveChartMetrics,
 } from "../computeChartScene";
 import { resolveAreaStack } from "../marks/area";
+import { r2 } from "../scales";
 import { resolveChartData } from "../runtimeData";
 import { chartValueTicks } from "../layout";
 import { buildSeriesGrid, stackedAreaExtent, stackedAreaRuns } from "../series";
@@ -390,6 +391,86 @@ describe("computeChartScene — 스냅샷 (좌표 회귀 감시)", () => {
       ),
     ).toMatchSnapshot();
   });
+});
+
+describe("막대 · 격자의 그리기 값 (reaviz 대조 — 사용자 결정 2026-11-29)", () => {
+  const rectsOf = (scene: ChartScene) =>
+    scene.marks.filter(
+      (m): m is Extract<Mark, { kind: "rect" }> => m.kind === "rect",
+    );
+  const MIXED: ChartRow[] = [
+    { category: "Mon", value: 12, series: "A" },
+    { category: "Tue", value: -8, series: "A" },
+    { category: "Wed", value: 18, series: "A" },
+  ];
+
+  it("막대는 gradient 로 채운다 — 바닥선 쪽 0.3, 바닥선에서 80 % 지점부터 1", () => {
+    const scene = computeChartScene(props({ chartType: "bar" }), MIXED, SIZE);
+    const rects = rectsOf(scene);
+    expect(rects).toHaveLength(3);
+    const [mon, tue] = rects;
+    // 양수 막대 — 아래 (바닥선) 가 옅다.
+    expect(mon.fillGradient).toEqual({
+      x1: mon.x,
+      y1: r2(mon.y + mon.h),
+      x2: mon.x,
+      y2: mon.y,
+      stops: [
+        { offset: 0, opacity: 0.3 },
+        { offset: 0.8, opacity: 1 },
+      ],
+    });
+    // 음수 막대 — 위 (바닥선) 가 옅다.
+    expect(tue.fillGradient?.stops.at(-1)).toEqual({ offset: 1, opacity: 0.3 });
+    expect(tue.fillGradient?.stops[0]).toEqual({ offset: 0, opacity: 1 });
+  });
+
+  it("누적 막대의 칸마다 gradient — 바닥선에 가까운 끝이 옅다", () => {
+    const scene = computeChartScene(
+      props({ chartType: "bar", stackType: "stacked" }),
+      ROWS,
+      SIZE,
+    );
+    for (const r of rectsOf(scene))
+      expect(r.fillGradient?.stops[0]).toEqual({ offset: 0, opacity: 0.3 });
+  });
+
+  it("가로 막대의 gradient 는 값 축 (가로) 방향", () => {
+    const scene = computeChartScene(
+      props({ chartType: "bar", orientation: "horizontal" }),
+      ROWS,
+      SIZE,
+    );
+    for (const r of rectsOf(scene)) {
+      expect(r.fillGradient?.y1).toBe(r.fillGradient?.y2);
+      expect(r.fillGradient?.x1).toBe(r.x);
+      expect(r.fillGradient?.x2).toBe(r2(r.x + r.w));
+    }
+  });
+
+  it("범주 사이 간격은 칸의 10 % (막대 = 칸의 90 %)", () => {
+    const scene = computeChartScene(
+      props({ chartType: "bar", color: undefined }),
+      MIXED,
+      SIZE,
+    );
+    const step = scene.plot.w / 3;
+    for (const r of rectsOf(scene)) expect(r.w).toBeCloseTo(step * 0.9, 1);
+  });
+
+  it.each(["bar", "line", "area"] as const)(
+    "%s 의 격자선은 점선 (2 5)",
+    (chartType) => {
+      const scene = computeChartScene(
+        props({ chartType, showGrid: true }),
+        ROWS,
+        SIZE,
+      );
+      const grid = scene.axes.flatMap((a) => a.grid);
+      expect(grid.length).toBeGreaterThan(0);
+      for (const line of grid) expect(line.dash).toEqual([2, 5]);
+    },
+  );
 });
 
 describe("누적 (shadcn stacked / stacked-expand 대조)", () => {

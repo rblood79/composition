@@ -95,6 +95,7 @@ export const CHART_DEFAULT_METRICS: ChartMetrics = {
   fontSize: 11,
   strokeWidth: 2,
   lineWidth: 3,
+  gridDash: [2, 5],
   seriesCount: CHART_DEFAULT_SERIES_COUNT,
   ...CHART_BUDGET_DEFAULTS,
 };
@@ -714,6 +715,7 @@ export function computeChartScene(
       fontSize,
       showAxis: props.showAxis,
       showGrid: props.showGrid,
+      gridDash: metrics.gridDash,
       tickText,
       ...(timeAxis ? { time: timeAxis } : {}),
       ...(linearAxis ? { linear: linearAxis } : {}),
@@ -808,6 +810,8 @@ export interface ChartRuleChannel {
   strokeWidth?: number;
   /** 선 · 면 차트의 시리즈 선 두께 (`ChartMetrics.lineWidth`). */
   lineWidth?: number;
+  /** 값 축 격자선 점선 (`ChartMetrics.gridDash`). */
+  gridDash?: readonly number[];
   /** ADR-306 — 기하 px 한 벌 (공개 size 축 삭제 — S/M/L 별 값 없음). */
   metrics?: Readonly<{ padding: number; fontSize: number | string }>;
   tooltipBackground?: string;
@@ -865,6 +869,7 @@ export function resolveChartMetrics(
     fontSize: chartMetricFontSize(entry?.fontSize),
     strokeWidth: channel?.strokeWidth ?? CHART_DEFAULT_METRICS.strokeWidth,
     lineWidth: channel?.lineWidth ?? CHART_DEFAULT_METRICS.lineWidth,
+    gridDash: channel?.gridDash ?? CHART_DEFAULT_METRICS.gridDash,
     seriesCount: channel?.series.length ?? CHART_DEFAULT_METRICS.seriesCount,
     ...mergeBudgetMetrics(channel?.budget),
   };

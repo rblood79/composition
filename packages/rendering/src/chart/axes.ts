@@ -39,6 +39,8 @@ export interface AxesInput {
    * `tickText`). `categories` 는 읽지 않는다.
    */
   linear?: { scale: LinearScale; ticks: TickResult };
+  /** 값 축 격자선 점선 (`ChartMetrics.gridDash` — 빈 배열 · 미지정 = 실선) */
+  gridDash?: readonly number[];
 }
 
 /**
@@ -233,6 +235,10 @@ function valueAxis(input: AxesInput): AxisScene {
   const horizontal = orientation === "horizontal";
   const labels: TextMark[] = [];
   const grid: LineMark[] = [];
+  const dash =
+    input.gridDash && input.gridDash.length > 0
+      ? { dash: [...input.gridDash] }
+      : {};
 
   for (const tick of ticks.ticks) {
     const pos = r2(value(tick));
@@ -246,6 +252,7 @@ function valueAxis(input: AxesInput): AxisScene {
               x2: pos,
               y2: r2(plot.y + plot.h),
               role: "grid",
+              ...dash,
             }
           : {
               kind: "line",
@@ -254,6 +261,7 @@ function valueAxis(input: AxesInput): AxisScene {
               x2: r2(plot.x + plot.w),
               y2: pos,
               role: "grid",
+              ...dash,
             },
       );
     }

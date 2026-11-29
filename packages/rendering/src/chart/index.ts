@@ -100,7 +100,7 @@ export type {
   ResolvedNumberFormat,
   ResolvedSeriesConfig,
 } from "./presentation";
-export { buildBarMarks } from "./marks/bar";
+export { barRectPath, buildBarMarks } from "./marks/bar";
 export type { BarMarks } from "./marks/bar";
 export {
   bandCenter,
@@ -110,7 +110,11 @@ export {
   splitRuns,
 } from "./marks/line";
 export type { AxialSeriesPoint, LineMarks, SeriesPoint } from "./marks/line";
-export { buildAreaMarks, resolveAreaStack } from "./marks/area";
+export {
+  areaFillGradient,
+  buildAreaMarks,
+  resolveAreaStack,
+} from "./marks/area";
 export type { AreaOutline } from "./marks/area";
 export type { AreaMarks } from "./marks/area";
 export { buildDotMarks, circlePath, dotRadius } from "./marks/dots";

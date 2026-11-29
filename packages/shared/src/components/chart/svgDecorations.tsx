@@ -1,6 +1,7 @@
 import React from "react";
 import {
   CHART_OTHERS_COLOR_INDEX,
+  barRectPath,
   chartPaintVar,
 } from "@composition/rendering";
 import type {
@@ -97,6 +98,48 @@ export function AreaGradient({
   );
 }
 
+/**
+ * gradient 로 채운 사각형 (막대 — 2026-11-29). scene `RectMark.fillGradient` 와 Recharts 막대 shape 가 같이
+ * 쓴다 — gradient id 는 요소마다 `useId`. 채우기 색이 없으면 gradient 도 없다.
+ */
+export function GradientRect({
+  x,
+  y,
+  width,
+  height,
+  fill,
+  gradient,
+  className,
+  stroke,
+  strokeWidth,
+}: {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  fill: string;
+  gradient: PathFillGradient;
+  className?: string;
+  stroke?: string;
+  strokeWidth?: number | string;
+}): React.ReactElement {
+  const id = `chart-fill-${React.useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  return (
+    <>
+      <defs>
+        <AreaGradient id={id} gradient={gradient} color={fill} />
+      </defs>
+      <path
+        className={className}
+        d={barRectPath(x, y, width, height)}
+        fill={`url(#${id})`}
+        stroke={stroke}
+        strokeWidth={strokeWidth}
+      />
+    </>
+  );
+}
+
 /** gradient 채우기 · 따로 긋는 선을 실은 path mark (면) — gradient id 는 요소마다 `useId`. */
 function GradientPathMark({
   mark,
@@ -152,6 +195,22 @@ function GradientPathMark({
 export function renderMark(mark: Mark, key: string): React.ReactElement | null {
   switch (mark.kind) {
     case "rect":
+      if (mark.fillGradient)
+        return (
+          <GradientRect
+            key={key}
+            x={mark.x}
+            y={mark.y}
+            width={mark.w}
+            height={mark.h}
+            fill={
+              mark.fillPaint !== undefined
+                ? paintVar(mark.fillPaint)
+                : seriesVar(mark.seriesIndex)
+            }
+            gradient={mark.fillGradient}
+          />
+        );
       return (
         <rect
           key={key}

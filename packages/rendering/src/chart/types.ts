@@ -666,6 +666,8 @@ export interface ChartMetrics {
   strokeWidth: number;
   /** 선 · 면 차트의 시리즈 선 두께 (면은 위 경계선) — 사용자 결정 2026-11-29 (2 → 3) */
   lineWidth: number;
+  /** 값 축 격자선의 점선 패턴 (빈 배열 = 실선) — 사용자 결정 2026-11-29 (reaviz `2 5`) */
+  gridDash: readonly number[];
   /** 팔레트 길이 — series 인덱스 순환(modulo)의 기준 */
   seriesCount: number;
   // ── ADR-211 — 표시 예산 (rule chart 채널, D3 SSOT). 테마 채널이 아니라 상수다 —
@@ -745,6 +747,11 @@ export interface RectMark {
   fillPaint?: ChartPaintRole;
   /** ADR-306 — 채우기 불투명도 (미지정 1). */
   fillOpacity?: number;
+  /**
+   * 채우기 gradient (막대 — 사용자 결정 2026-11-29, 면과 같은 값). 있으면 `fillOpacity` 대신 stop 의
+   * 불투명도로 채운다. 좌표는 scene px (DOM `userSpaceOnUse` · Skia linear gradient shader).
+   */
+  fillGradient?: PathFillGradient;
 }
 
 /** 두 점 사이 linear gradient — `stops[i].offset` 0 (`x1`,`y1`) ~ 1 (`x2`,`y2`), 마지막 stop 뒤는 그 값 그대로. */

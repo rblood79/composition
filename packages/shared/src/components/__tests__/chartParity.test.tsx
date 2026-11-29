@@ -52,6 +52,13 @@ function props(overrides: Partial<ChartProps> = {}): ChartProps {
 }
 
 /** Skia leg — `chart_scene` primitive 를 실제 dispatch 계약대로 부른다. */
+/** 막대의 채우기 shape — gradient 막대는 path (2026-11-29), 단색 막대는 rect. */
+function barFillShape(s: Shape): boolean {
+  return (
+    s.type === "rect" || (s.type === "path" && s.fillGradient !== undefined)
+  );
+}
+
 function skiaShapes(chartProps: ChartProps): Shape[] {
   const draw = SKIA_PRIMITIVES.chart_scene;
   expect(draw, "chart_scene primitive 가 등록돼 있다").toBeTypeOf("function");
@@ -372,6 +379,15 @@ describe("ADR-194 G3 — DOM SVG ↔ Skia Shape 좌표 대칭", () => {
             stops: s.fillGradient!.stops,
           }));
         expect(skiaGradients).toEqual(gradients);
+        // 막대 (2026-11-29) — 막대마다 같은 gradient · 채우기만 (불투명도는 stop).
+        if (chartProps.chartType === "bar") {
+          expect(gradients.length).toBeGreaterThan(0);
+          for (const shape of skiaPaths.filter((s) => s.fillGradient)) {
+            expect(shape.stroke).toBeUndefined();
+            expect(shape.fillAlpha).toBe(1);
+          }
+          return;
+        }
         if (chartProps.chartType !== "area") {
           expect(gradients).toHaveLength(0);
           return;
@@ -453,8 +469,8 @@ describe("ADR-194 G3 — DOM SVG ↔ Skia Shape 좌표 대칭", () => {
 
   it("색은 양쪽 다 인덱스로 해소된다 — scene 에 hex 가 없다", () => {
     const skiaFills = skiaShapes(props())
-      .filter((s): s is Extract<Shape, { type: "rect" }> => s.type === "rect")
-      .map((s) => s.fill);
+      .filter(barFillShape)
+      .map((s) => (s as { fill?: unknown }).fill);
     // Skia 는 TokenRef 를 싣는다 (converter 가 theme 과 함께 푼다).
     for (const fill of skiaFills) {
       expect(String(fill)).toMatch(/^\{color\./);
@@ -465,8 +481,8 @@ describe("ADR-194 G3 — DOM SVG ↔ Skia Shape 좌표 대칭", () => {
 
   it("팔레트 순서가 rule 과 같다 — 시리즈 1·2 = Spectrum categorical 1·2 (ADR-215)", () => {
     const skiaFills = skiaShapes(props())
-      .filter((s): s is Extract<Shape, { type: "rect" }> => s.type === "rect")
-      .map((s) => String(s.fill));
+      .filter(barFillShape)
+      .map((s) => String((s as { fill?: unknown }).fill));
     expect(new Set(skiaFills)).toEqual(
       new Set(["{color.chart-categorical-1}", "{color.chart-categorical-2}"]),
     );
@@ -475,8 +491,8 @@ describe("ADR-194 G3 — DOM SVG ↔ Skia Shape 좌표 대칭", () => {
   it("palette=mono — Skia 는 accent 사다리 토큰, DOM 은 data-palette 로 같은 CSS 블록을 고른다 (ADR-215)", () => {
     const mono = { ...props(), palette: "mono" as const };
     const skiaFills = skiaShapes(mono)
-      .filter((s): s is Extract<Shape, { type: "rect" }> => s.type === "rect")
-      .map((s) => String(s.fill));
+      .filter(barFillShape)
+      .map((s) => String((s as { fill?: unknown }).fill));
     expect(new Set(skiaFills)).toEqual(
       new Set(["{color.chart-accent-1}", "{color.chart-accent-2}"]),
     );

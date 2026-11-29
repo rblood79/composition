@@ -154,7 +154,7 @@ function cartesianWide(props: ChartProps): ReactElement {
       data={data}
       margin={margin}
       layout={horizontal ? "vertical" : "horizontal"}
-      barCategoryGap="10%"
+      barCategoryGap="5%"
       barGap={0}
       stackOffset={props.stackType === "expand" ? "expand" : "none"}
     >
