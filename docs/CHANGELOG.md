@@ -13,13 +13,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > - [CHANGELOG-2026-H1-archived.md](./CHANGELOG-2026-H1-archived.md) — 2026-02-22 ~ 06-30 (209 엔트리)
 > - [CHANGELOG-2025-archived.md](./CHANGELOG-2025-archived.md) — 2025 + 2026-02-15 이전 in-progress mixed 분량 (2026-05-15 아카이빙)
 
+## [ADR-323 Implemented — Timeline · Event Calendar · Gantt] - 2026-11-29
+
+### Added
+
+- 날짜 축 컴포넌트 셋이 종결됐다 (Phase 0 ~ 8). **Timeline** — 이력을 순서대로 보여 주는 목록 (항목마다 상태 · 선 뒤 · 선 앞 · 번갈아 배치 · 표를 연결하면 행마다 반복). **Event Calendar** — 월 · 주 · 일 · N일 · 자원별 보기와 일정 목록, 보이는 기간만 조회한다. 키보드로 일정을 만들고 고치며, 포인터로 빈 시간을 끌어 만들고 일정을 옮기거나 길이를 바꾼다 (Escape 로 취소). **Gantt** — Table 의 시간축 열에 작업 막대 · 요약 · 마일스톤 · 의존선 · 진행률을 그리고 다섯 단위로 확대한다. 조작과 낭독은 RAC 부품 (날짜 격자 · 일정 목록 · 표 · 편집 폼) 이 맡는다.
+
+### Verified
+
+- 일정 1,000건의 주 넘기기 · 보기 전환 · 끌기와 Gantt 5,000행 스크롤이 입력 없는 프레임과 같은 범위다 (Chrome, CPU 1×). 세 화면을 Chrome · WebKit 배포 Publish 에서 확인했고 VoiceOver 청취는 사용자가 확인했다.
+- 알려진 한계: CPU 4배 감속에서는 일정이 많은 주 (100건 넘게) 의 주 넘기기 · 보기 전환이 66–84ms 걸린다. 월 보기의 칸 안 일정은 직접 누를 수 없다 (날짜를 고른 뒤 목록에서 연다). [판정](adr/design/323-timeline-event-calendar-gantt-breakdown.md#g8-판정-2026-11-29)
+
 ## [ADR-323 일정표 탐색과 끌기 성능] - 2026-11-29
 
 로컬 Collection에 연결한 일정표는 처음 방문하는 주에도 행 키와 이미 계산한 기간을 재사용한다. 일정을 다른 주로 옮기면 저장에 성공한 뒤 양쪽 주에 반영한다. 일정 1,000건의 연속 주 이동에서 프레임 p95가 33.3–33.4ms에서 16.8–17.4ms로 줄었다. [측정 결과](adr/design/323-timeline-event-calendar-gantt-breakdown.md#로컬-collection의-주-이동과-편집-분리)
 
 주·일 보기의 일정 Button 을 주를 넘길 때 다시 만들지 않고 같은 열 안에서 다시 쓴다. 같은 표본에서 주 이동 작업 시간 중앙값이 9.1–9.5ms에서 6.5–6.6ms로 (CPU 4배 감속에서는 프레임 중앙값 50ms → 35ms) 줄었다. 남아 있는 일정은 순서가 바뀌어도 자기 Button 과 focus 를 유지한다. [측정 결과](adr/design/323-timeline-event-calendar-gantt-breakdown.md#시간-격자의-일정-button-다시-쓰기)
 
-이미 불러온 로컬 일정 범위 안에서 주·일 보기를 전환할 때 일정 행을 다시 만들지 않는다. 시간 격자의 일정 버튼들이 포인터 추적기를 공유하며, 일정 데이터만 담는 노드는 화면 구독에서 제외했다. 새 기간 연속 탐색 성능은 ADR-323 G8에서 계속 추적한다.
+이미 불러온 로컬 일정 범위 안에서 주·일 보기를 전환할 때 일정 행을 다시 만들지 않는다. 시간 격자의 일정 버튼들이 포인터 추적기를 공유하며, 일정 데이터만 담는 노드는 화면 구독에서 제외했다.
 
 ## [ADR-323 Gantt 작업 편집] - 2026-11-29
 

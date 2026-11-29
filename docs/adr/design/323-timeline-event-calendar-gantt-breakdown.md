@@ -1,6 +1,6 @@
 # ADR-323 breakdown — Timeline · Event Calendar · Gantt
 
-> 결정: [ADR-323](../323-timeline-event-calendar-gantt.md). 경로 약칭 `S/` = `packages/shared/src/`, `R/` = `packages/rendering/src/`.
+> 결정: [ADR-323](../completed/323-timeline-event-calendar-gantt.md). 경로 약칭 `S/` = `packages/shared/src/`, `R/` = `packages/rendering/src/`.
 
 ## 1. 범위 · 출처
 

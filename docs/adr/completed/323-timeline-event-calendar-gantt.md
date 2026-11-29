@@ -2,15 +2,15 @@
 
 ## Status
 
-Accepted — 2026-11-28 (사용자 `/execute-adr 323` · [리뷰](reviews/323.md) 최신 round 3 이슈 0 · pending 0 — 승격 근거). 제안 2026-11-26.
+Implemented — 2026-11-29 (사용자 `/execute-adr 323` — Phase 0 ~ 8 · G0 ~ G8 닫힘, G8 의 HC5 는 사용자 결정 「A」: 1× 통과 · 4× 는 한계로 기록, VoiceOver 청취 사용자 「확인」). Accepted 2026-11-28 (사용자 `/execute-adr 323` · [리뷰](../reviews/323.md) 최신 round 3 이슈 0 · pending 0 — 승격 근거). 제안 2026-11-26.
 
-> **Phase 0 (G0) 닫힘 — 2026-11-28** ([breakdown §9](design/323-timeline-event-calendar-gantt-breakdown.md)): 코드 사실 F1 ~ F11 재대조 — 설계에 닿는 차이 0 (줄 이동 · contract 87 · F5 의 시각만 있는 값 비교 추가는 날짜 값과 무관). v3 3.47.7 에도 셋 다 없음 (D2 = composition 확장). ADR-289 행 폼은 빌더 데이터 패널 전용 — 실행 화면의 편집 Dialog 는 새로 만든다 (Decision 4 · 7 그대로, 파일 하나 추가). 시제품: **P1 no-go → 방식 변경** — RAC 가 월 칸 button 에 날짜 `aria-label` 을 붙이고 `CalendarCell` 에 aria prop 통로가 없어 칸 안 일정 글자가 낭독되지 않는다. 칸 이름은 날짜만 두고 낭독기는 날짜 고르기 → 그 날의 목록 · 일정 목록 보기로 일정에 닿는다 (D1 예외를 넓히지 않음 — 넓히려면 결정 지점 3). 날짜 키 이동은 대조군과 같다. P2 go (1x 넘기기 작업 p95 9.4 ms · 기하 0.2 ms, 4x 작업 p95 44.8 ms 병기). P3 go (5,000 행 세로 스크롤 p95 시간축 열 18.0 = 대조군 18.6 · 고정 열 · 키로 막대 Button). P4 go — 세부 셋을 breakdown §4.2-2 에 적었다 (끄는 동안의 Escape 는 전파를 막는다 — 막지 않으면 담은 Modal 이 닫힘 · pointer capture 는 RAC `usePress` 가 푼 뒤에 잡는다 · 움직임 없는 누르기도 listener 를 뗀다). 번들: HEAD 실측 Builder 1,668,315 (앞 상한 1,668,000 을 이미 315 B 초과) → 승인대로 몫 +5,000 — ADR-326 의 같은 날 승인 (1,672,000) 과 합쳐 상한 **1,677,000** (사용자 「권장대로」 2026-11-28) · Preview 172,335 / 327,000. perf ratchet 은 worktree 에 로그인 세션 파일이 없어 측정하지 못했다. 규칙 문서 (`ssot-hierarchy.md` §1 D1) 에 승인을 가리키는 한 줄.
+> **Phase 0 (G0) 닫힘 — 2026-11-28** ([breakdown §9](../design/323-timeline-event-calendar-gantt-breakdown.md)): 코드 사실 F1 ~ F11 재대조 — 설계에 닿는 차이 0 (줄 이동 · contract 87 · F5 의 시각만 있는 값 비교 추가는 날짜 값과 무관). v3 3.47.7 에도 셋 다 없음 (D2 = composition 확장). ADR-289 행 폼은 빌더 데이터 패널 전용 — 실행 화면의 편집 Dialog 는 새로 만든다 (Decision 4 · 7 그대로, 파일 하나 추가). 시제품: **P1 no-go → 방식 변경** — RAC 가 월 칸 button 에 날짜 `aria-label` 을 붙이고 `CalendarCell` 에 aria prop 통로가 없어 칸 안 일정 글자가 낭독되지 않는다. 칸 이름은 날짜만 두고 낭독기는 날짜 고르기 → 그 날의 목록 · 일정 목록 보기로 일정에 닿는다 (D1 예외를 넓히지 않음 — 넓히려면 결정 지점 3). 날짜 키 이동은 대조군과 같다. P2 go (1x 넘기기 작업 p95 9.4 ms · 기하 0.2 ms, 4x 작업 p95 44.8 ms 병기). P3 go (5,000 행 세로 스크롤 p95 시간축 열 18.0 = 대조군 18.6 · 고정 열 · 키로 막대 Button). P4 go — 세부 셋을 breakdown §4.2-2 에 적었다 (끄는 동안의 Escape 는 전파를 막는다 — 막지 않으면 담은 Modal 이 닫힘 · pointer capture 는 RAC `usePress` 가 푼 뒤에 잡는다 · 움직임 없는 누르기도 listener 를 뗀다). 번들: HEAD 실측 Builder 1,668,315 (앞 상한 1,668,000 을 이미 315 B 초과) → 승인대로 몫 +5,000 — ADR-326 의 같은 날 승인 (1,672,000) 과 합쳐 상한 **1,677,000** (사용자 「권장대로」 2026-11-28) · Preview 172,335 / 327,000. perf ratchet 은 worktree 에 로그인 세션 파일이 없어 측정하지 못했다. 규칙 문서 (`ssot-hierarchy.md` §1 D1) 에 승인을 가리키는 한 줄.
 
-> **Phase 1 (G1) 닫힘 — 2026-11-28** ([breakdown §9](design/323-timeline-event-calendar-gantt-breakdown.md)): 날짜 축 역할 표 한 곳 (`collections/dateAxisRoles.ts` — 8 역할) · 값 읽기와 「실제 끝」 · 겹침 계약 (`collections/scheduleSpan.ts`) · 기하 둘 (`rendering/schedule/timeGrid.ts` · `dateAxis.ts`) · import 게이트. 시간대 (결정 7) 는 shared 의 읽기 한 곳만 다룬다 — 값마다 instant 와 wall (그 시간대의 시계, UTC 산술) 을 내고 기하는 wall 만 받아 시간대를 모른다 (rendering 외부 의존 0 유지). 일광 절약 전환일은 시계 자리 (봄의 없는 시각 = 빈 칸). 끝이 시작보다 앞선 값은 거절 (`reversed`) — 조회와 그리기가 갈리지 않게. 정답표 31 (날짜변경선 · 뉴욕 전환일 · Santiago 없는 자정 · 월말 · 주 시작 · 「+N」 · scale 다섯 · 의존선) · 원복 RED 6 / 6 · live Chrome 에서 모듈 실행 = 정답표 · 첫 화면 요청 0 · initial Δ 0. preflight 의 rule-size 실패는 HEAD 그대로 (이 Phase 밖 규칙 파일 둘).
+> **Phase 1 (G1) 닫힘 — 2026-11-28** ([breakdown §9](../design/323-timeline-event-calendar-gantt-breakdown.md)): 날짜 축 역할 표 한 곳 (`collections/dateAxisRoles.ts` — 8 역할) · 값 읽기와 「실제 끝」 · 겹침 계약 (`collections/scheduleSpan.ts`) · 기하 둘 (`rendering/schedule/timeGrid.ts` · `dateAxis.ts`) · import 게이트. 시간대 (결정 7) 는 shared 의 읽기 한 곳만 다룬다 — 값마다 instant 와 wall (그 시간대의 시계, UTC 산술) 을 내고 기하는 wall 만 받아 시간대를 모른다 (rendering 외부 의존 0 유지). 일광 절약 전환일은 시계 자리 (봄의 없는 시각 = 빈 칸). 끝이 시작보다 앞선 값은 거절 (`reversed`) — 조회와 그리기가 갈리지 않게. 정답표 31 (날짜변경선 · 뉴욕 전환일 · Santiago 없는 자정 · 월말 · 주 시작 · 「+N」 · scale 다섯 · 의존선) · 원복 RED 6 / 6 · live Chrome 에서 모듈 실행 = 정답표 · 첫 화면 요청 0 · initial Δ 0. preflight 의 rule-size 실패는 HEAD 그대로 (이 Phase 밖 규칙 파일 둘).
 
-> **Phase 2 (G2) 닫힘 — 2026-11-28** ([breakdown §9](design/323-timeline-event-calendar-gantt-breakdown.md)): **Timeline 을 쓸 수 있다.** `Timeline > TimelineItem` (contract 89) — 항목마다 상태 (사용자 결정 1 — 완료 · 진행 중 · 예정, 연결하면 상태 필드), 표식 · 연결선은 항목이 자기 여백에 그린다 (노드 아님 — DOM `ol > li` 의 `span` 둘 · Canvas 도형, 같은 anchor 함수). 배치 prop 은 `position` (`placement` 는 Overlay 구획 키라 게이트가 막음) — 선 뒤 · 선 앞 · 번갈아. **번갈아는 세로만** — 가로는 항목 높이가 내용마다 달라 선 높이를 맞출 수 없어 `end` 로 그린다 (G2 실패 시 대안을 가로에만 적용). 연결하면 행마다 항목이 반복되고 바인딩의 날짜 축 역할 (Date · Title · Status — 패널 칸) 이 날짜 · 제목 · 상태를 준다. 날짜 글자는 저장 값 그대로 (Table 칸과 같다, ISO 면 `time`) — 지역 형식은 Phase 3 의 formatter 와 같이. G2 parity 20 / 20 (실제 Chrome, rect 359 개 최대 0.062 px · 손 정답 6 fixture) · 배선 6 · 정답표 7 · 원복 RED 7 / 7 · live (팔레트 → Canvas · Publish · Design 패널 배치 · 방향 · Preset 표 연결 → 행 20 개 반복, 콘솔 오류 0). D1 예외 0. 번들 Builder initial 1,671,818 / 1,677,000 · Preview 172,337 / 327,000.
+> **Phase 2 (G2) 닫힘 — 2026-11-28** ([breakdown §9](../design/323-timeline-event-calendar-gantt-breakdown.md)): **Timeline 을 쓸 수 있다.** `Timeline > TimelineItem` (contract 89) — 항목마다 상태 (사용자 결정 1 — 완료 · 진행 중 · 예정, 연결하면 상태 필드), 표식 · 연결선은 항목이 자기 여백에 그린다 (노드 아님 — DOM `ol > li` 의 `span` 둘 · Canvas 도형, 같은 anchor 함수). 배치 prop 은 `position` (`placement` 는 Overlay 구획 키라 게이트가 막음) — 선 뒤 · 선 앞 · 번갈아. **번갈아는 세로만** — 가로는 항목 높이가 내용마다 달라 선 높이를 맞출 수 없어 `end` 로 그린다 (G2 실패 시 대안을 가로에만 적용). 연결하면 행마다 항목이 반복되고 바인딩의 날짜 축 역할 (Date · Title · Status — 패널 칸) 이 날짜 · 제목 · 상태를 준다. 날짜 글자는 저장 값 그대로 (Table 칸과 같다, ISO 면 `time`) — 지역 형식은 Phase 3 의 formatter 와 같이. G2 parity 20 / 20 (실제 Chrome, rect 359 개 최대 0.062 px · 손 정답 6 fixture) · 배선 6 · 정답표 7 · 원복 RED 7 / 7 · live (팔레트 → Canvas · Publish · Design 패널 배치 · 방향 · Preset 표 연결 → 행 20 개 반복, 콘솔 오류 0). D1 예외 0. 번들 Builder initial 1,671,818 / 1,677,000 · Preview 172,337 / 327,000.
 
-> **Phase 3 (G3) 닫힘 — 2026-11-29.** EventCalendar 월·일정 목록 보기와 기간별 Collection 조회를 연결했다. Chrome에서 날짜 선택과 일별 목록, Canvas 일정 띠를 검증했다. 로컬·원격 기간 조회와 날짜변경선 경계 통합 테스트 9개, G3 Chrome 배치 3개, G2 회귀 20개가 통과했다. Builder initial은 1,686,146 / 1,687,000 B다. [실측과 검증 범위](design/323-timeline-event-calendar-gantt-breakdown.md)
+> **Phase 3 (G3) 닫힘 — 2026-11-29.** EventCalendar 월·일정 목록 보기와 기간별 Collection 조회를 연결했다. Chrome에서 날짜 선택과 일별 목록, Canvas 일정 띠를 검증했다. 로컬·원격 기간 조회와 날짜변경선 경계 통합 테스트 9개, G3 Chrome 배치 3개, G2 회귀 20개가 통과했다. Builder initial은 1,686,146 / 1,687,000 B다. [실측과 검증 범위](../design/323-timeline-event-calendar-gantt-breakdown.md)
 
 > **Phase 4 (G4) 닫힘 — 2026-11-29.** Chrome 배포 빌드에서 빈 월·주·일의 키보드 생성과 주·일 일정의 시작·끝 수정, 이동 뒤 표시를 확인했다. Collection 저장과 읽기 전용 전환, Canvas와 Chrome의 시간 격자를 검증했다. 다음은 G5 포인터 편집과 상태·상호작용이다.
 
@@ -20,14 +20,14 @@ Accepted — 2026-11-28 (사용자 `/execute-adr 323` · [리뷰](reviews/323.md
 
 > **Phase 7 (G7) 닫힘 — 2026-11-29.** Chrome·WebKit 배포 화면에서 키보드 작업 편집, 막대 이동·시작/끝 조절·진행률, Escape 취소, 메뉴와 wheel 확대를 검증했다. Collection의 작업명과 기간은 매핑한 필드를 읽는다. 쓰기 거절 시 변경 기록과 When은 0건이고 재시도 성공 시 각 1건이다. G8의 성능 측정과 VoiceOver 확인은 진행 중이다.
 
-> **Phase 8 (G8) 닫힘 — 2026-11-29** (사용자 결정 「A」 — 1× 통과로 닫고 4× 는 한계로 기록). HC5 는 1× 로 판정한다 (4× 는 병기). 일정 1,000건에서 주 넘기기 · 보기 전환의 1× 프레임 p95 는 16.8–17.6ms 로 입력 없는 프레임 (17.1–17.4ms) 과 같은 범위다 — 60Hz 화면의 프레임 간격 측정은 입력이 없어도 16.7ms 를 넘어, 절대값이 아니라 그 범위로 판정했다. 끌기와 Gantt 5,000행 스크롤도 같은 범위다 (일반 Table 과 같음). **한계**: CPU 4× 에서는 주 넘기기 · 보기 전환이 66–84ms (4 ~ 5 프레임) 걸린다. 번들 · D1 목록 · 세 화면의 Chrome · WebKit 검증 · VoiceOver 청취 (사용자 「확인」) 를 마쳤다. [측정과 판정](design/323-timeline-event-calendar-gantt-breakdown.md#g8-판정-2026-11-29)
+> **Phase 8 (G8) 닫힘 — 2026-11-29** (사용자 결정 「A」 — 1× 통과로 닫고 4× 는 한계로 기록). HC5 는 1× 로 판정한다 (4× 는 병기). 일정 1,000건에서 주 넘기기 · 보기 전환의 1× 프레임 p95 는 16.8–17.6ms 로 입력 없는 프레임 (17.1–17.4ms) 과 같은 범위다 — 60Hz 화면의 프레임 간격 측정은 입력이 없어도 16.7ms 를 넘어, 절대값이 아니라 그 범위로 판정했다. 끌기와 Gantt 5,000행 스크롤도 같은 범위다 (일반 Table 과 같음). **한계**: CPU 4× 에서는 주 넘기기 · 보기 전환이 66–84ms (4 ~ 5 프레임) 걸린다. 번들 · D1 목록 · 세 화면의 Chrome · WebKit 검증 · VoiceOver 청취 (사용자 「확인」) 를 마쳤다. [측정과 판정](../design/323-timeline-event-calendar-gantt-breakdown.md#g8-판정-2026-11-29)
 
 - 사용자 요청: `/create-adr` (2026-11-26). 방향을 정한 원문 (같은 날): 「https://reui.io/components 분석후 우리 컴퍼넌트와 비교하고 reui가 더 편리한 부분과 차용할 부분들 비교 분석해줘」 → 비교 보고 뒤 `/create-adr`.
 - 사용자가 이미 답한 것 (2026-11-26):
-  1. 범위 = 차용 후보 네 묶음 전부, 문서 단위 = 「묶음마다 ADR 하나」 (결정 지점 1 의 확정). 이 문서는 「Timeline · Event Calendar · Gantt」 묶음이다. 다른 묶음: [320](completed/320-filter-bar-runtime-condition-builder.md) · [321](completed/321-steplist-rating-components.md) · [322](completed/322-cascader-hierarchical-picker.md).
-  2. D1 처리 = 「목록 · 표가 조작 정본」 — 키보드 · 낭독 조작은 RAC 부품 (Calendar 월 격자 · 일정 목록 · Table 계층 행 · 편집 Dialog) 으로 하고, 시간 격자 · 막대 · 의존선은 그림이며, 막대 끌기는 포인터 보조 조작이다. **결정 지점 3 (SSOT 경계 — 사용자 컴포넌트의 D1 예외 추가) 의 확정이다.** 예외의 범위는 [breakdown §4](design/323-timeline-event-calendar-gantt-breakdown.md) 의 목록으로 닫는다. 기각된 선택지: 「막대 · 일정까지 직접 접근성 구현」 · 「제3자 라이브러리 도입」.
-- 분리 점검 (4 질문) 은 [ADR-320 Status](completed/320-filter-bar-runtime-condition-builder.md) 에 적었다. 이 ADR 은 기존 ADR 을 나누거나 합치지 않는다. Gantt 는 [ADR-315](completed/315-table-data-grid-state-model.md) (Table) 위의 응용이고 방향은 그대로다.
-- 리뷰 round 1 (2026-11-26, codex — [reviews/323.md](reviews/323.md)): HIGH 3 · MEDIUM 1. 넷 다 코드로 확인하고 설계에 반영했다. Round 2 수리 검증에서 3건을 종결했고, 날짜변경선을 사이에 둔 일정의 조회 누락 (h1) 은 round 3 수리 검증에서 종결됐다. 리뷰 기록 pending 0. 착수는 사용자 `/execute-adr 323`.
+  1. 범위 = 차용 후보 네 묶음 전부, 문서 단위 = 「묶음마다 ADR 하나」 (결정 지점 1 의 확정). 이 문서는 「Timeline · Event Calendar · Gantt」 묶음이다. 다른 묶음: [320](320-filter-bar-runtime-condition-builder.md) · [321](321-steplist-rating-components.md) · [322](322-cascader-hierarchical-picker.md).
+  2. D1 처리 = 「목록 · 표가 조작 정본」 — 키보드 · 낭독 조작은 RAC 부품 (Calendar 월 격자 · 일정 목록 · Table 계층 행 · 편집 Dialog) 으로 하고, 시간 격자 · 막대 · 의존선은 그림이며, 막대 끌기는 포인터 보조 조작이다. **결정 지점 3 (SSOT 경계 — 사용자 컴포넌트의 D1 예외 추가) 의 확정이다.** 예외의 범위는 [breakdown §4](../design/323-timeline-event-calendar-gantt-breakdown.md) 의 목록으로 닫는다. 기각된 선택지: 「막대 · 일정까지 직접 접근성 구현」 · 「제3자 라이브러리 도입」.
+- 분리 점검 (4 질문) 은 [ADR-320 Status](320-filter-bar-runtime-condition-builder.md) 에 적었다. 이 ADR 은 기존 ADR 을 나누거나 합치지 않는다. Gantt 는 [ADR-315](315-table-data-grid-state-model.md) (Table) 위의 응용이고 방향은 그대로다.
+- 리뷰 round 1 (2026-11-26, codex — [reviews/323.md](../reviews/323.md)): HIGH 3 · MEDIUM 1. 넷 다 코드로 확인하고 설계에 반영했다. Round 2 수리 검증에서 3건을 종결했고, 날짜변경선을 사이에 둔 일정의 조회 누락 (h1) 은 round 3 수리 검증에서 종결됐다. 리뷰 기록 pending 0. 착수는 사용자 `/execute-adr 323`.
 - 사용자 답 (2026-11-27, 착수 순서 점검 뒤): **번들 상한 승인** — 320 ~ 323 의 Builder initial Δ 상한 합 (4,000 + 3,000 + 3,000 + 5,000 = 15,000 B) 이 그때 여유 (약 10,600 B, ADR-318 뒤 실측) 를 넘어, 이 ADR 이 쓸 몫만큼 Builder 상한 (`adr201-bundle-gate.mjs` `BUILDER_CEILING`, 지금 1,650,000) 을 올리는 것을 승인했다. 값은 Phase 0 에서 **절대값으로** 정한다 — 그때 HEAD 실측 + 사용자 결정 9 의 몫 (Δ 만 더해 올리면 실제 값과 갈린다 — 2026-11 배포 정지). 만료 (2026-12-25) 연장은 이 승인에 들지 않는다.
 - 사용자 답 (2026-11-29, G4 배포 실험 뒤 「조정해」): 결정 9의 ADR-323 누적 Builder 몫을 +5,000 B에서 +8,000 B로 조정했다. 전체 Builder 절대 상한은 1,687,000 B, Preview 몫은 +3,000 B다.
 - 사용자 답 (2026-11-28, Phase 1 착수 — 자동 실행이 결정 7 에서 멈춘 뒤): **결정 7 = 「둘 다」** (권고 그대로) — 컴포넌트의 `timeZone` (IANA) 을 적으면 그 시간대, 비면 보는 사람의 브라우저 시간대. 지점이 여러 시간대인 예약 화면의 고정 시간대와 G3 날짜변경선 정답표 (`Pacific/Kiritimati` · `Etc/GMT+12`) 가 prop 으로 선다.
@@ -60,7 +60,7 @@ Accepted — 2026-11-28 (사용자 `/execute-adr 323` · [리뷰](reviews/323.md
 - **F7** 지금 `fieldMap` 이 읽는 역할은 `value` · `children` · `parentId` · `disabled` · `unavailable` · `unavailableEnd` 다. 시작 · 끝 · 진행률 같은 날짜 축 역할은 없다.
 - **F8** 끌기 When 은 RAC `useDragAndDrop` 을 가진 목록 (ListBox · GridList · Tree · Table) 에만 있다 (`interactions/concepts/collectionDragDrop.ts`). 날짜 축 위치를 인자로 내는 When 은 없다.
 - **F9** 포인터 끌기를 react-aria `useMove` 로 다루고 pointer capture 를 쓰는 선례가 있다 — Resizable 손잡이 (ADR-318, `catalog/runtime/resizable.components.tsx`). `useMove` 는 포인터의 이동 · 해제 · 취소만 구독하고 키 handler 는 화살표뿐이다 (`react-aria/dist/private/interactions/useMove.mjs:161-215`) — 끄는 중의 Escape 를 받는 길이 없다.
-- **F10** 행 편집 폼의 선례가 있다 ([ADR-289](completed/289-data-grid-row-form-column-editor-selection-actions.md)).
+- **F10** 행 편집 폼의 선례가 있다 ([ADR-289](289-data-grid-row-form-column-editor-selection-actions.md)).
 - **F11** `LIBRARY_CONTRACT_VERSION` 79, initial 번들 여유 Builder 약 10,600 B (상한 만료 2026-12-25, 커밋당 Δ 상한 4,096 · 3,584 B — Phase 0 재측정).
 
 ### 레퍼런스
@@ -68,7 +68,7 @@ Accepted — 2026-11-28 (사용자 `/execute-adr 323` · [리뷰](reviews/323.md
 - **ReUI** (registry 소스 읽음): Timeline 은 role 없는 `div` 이고 상호작용이 없다. Event Calendar 는 보기 6 (month · week · day · days · agenda · resource), 일정 형식 (`start` · `end` exclusive · `allDay` · 반복 rule), 끌어 옮기기 · 길이 조절 · 끌어 만들기, 월 보기만 `role="grid"`. Gantt 는 scale 5 (day ~ year) · 의존 (finish-to-start 만, 그리기 전용) · 진행률 · 묶음 · baseline, 막대는 `button`.
 - **대표 라이브러리**: FullCalendar · react-big-calendar · Schedule-X (일정), frappe-gantt · SVAR · dhtmlxGantt · Bryntum (공정), MUI · Ant Design Timeline. 의존 형식은 선행 id 배열 (ReUI · frappe) 과 link 행 4 종 (dhtmlx · SVAR) 두 부류다.
 - **접근성 관행**: APG 에 시간 격자 · Gantt 패턴이 없다. Google Calendar 는 화면 낭독기에 일정 목록 보기를 권하고, dhtmlxGantt 는 작업 표를 treegrid 로 두고 막대를 그림 (`role="img"`) 으로 두며 날짜는 대화상자에서 고친다.
-- 대조 표 전문은 [breakdown §2](design/323-timeline-event-calendar-gantt-breakdown.md).
+- 대조 표 전문은 [breakdown §2](../design/323-timeline-event-calendar-gantt-breakdown.md).
 
 ### Hard constraints
 
@@ -158,7 +158,7 @@ Accepted — 2026-11-28 (사용자 `/execute-adr 323` · [리뷰](reviews/323.md
 - **B** — 사용자 답 2. APG 에 기준이 없고 예외 목록이 크다.
 - **D** — Chart 에 쓰기 · 계층 · 조작을 전부 새로 들여야 하고, 집계 그림과 행 편집 표면이 섞인다.
 
-> 구현 상세: [323-timeline-event-calendar-gantt-breakdown.md](design/323-timeline-event-calendar-gantt-breakdown.md)
+> 구현 상세: [323-timeline-event-calendar-gantt-breakdown.md](../design/323-timeline-event-calendar-gantt-breakdown.md)
 
 ### 사용자 결정 (9 건 — 그 Phase 에 닿을 때 묻는다)
 
@@ -193,7 +193,7 @@ HIGH 가 여섯이다. Phase 를 다른 ADR 로 나눌 수 있는지 물었고 �
 
 ## Gates
 
-측정 조건 ([measurement-validity.md](../../.claude/rules/measurement-validity.md)): 속도 측정의 문서는 부하용 생성 문서 (규모 전용) 다. 불리한 경우 = 한 주에 일정 200 건이 겹치는 주 보기 · 4 단 계층 5,000 행에 의존 2,000 개인 Gantt · 가장 잘게 확대한 scale. 대조군 = 같은 문서의 시간축 열 없는 Table 가상 스크롤과 교대 3 쌍, 끌기는 「매 프레임 쓰기」 arm 과 「놓을 때 쓰기」 arm 의 교대 3 쌍. 조건 = production 빌드 · headed Chrome · 보이는 탭 · CPU 1x 와 4x. 기하의 기준값은 따로 적은 정답표 (하드코딩한 rect) 이고 Canvas 출력으로 채점하지 않는다. 조회의 기준값은 하드코딩한 일정 id 목록이고 (창을 가로지르는 일정 · 창 끝 날에 시작하는 일정 · 끝이 없는 일정 · 날만 있는 값 · 자정에 끝나는 일정) 평가기 출력으로 채점하지 않는다. 배치 대조의 기준값은 실제 Chrome 의 rect 다.
+측정 조건 ([measurement-validity.md](../../../.claude/rules/measurement-validity.md)): 속도 측정의 문서는 부하용 생성 문서 (규모 전용) 다. 불리한 경우 = 한 주에 일정 200 건이 겹치는 주 보기 · 4 단 계층 5,000 행에 의존 2,000 개인 Gantt · 가장 잘게 확대한 scale. 대조군 = 같은 문서의 시간축 열 없는 Table 가상 스크롤과 교대 3 쌍, 끌기는 「매 프레임 쓰기」 arm 과 「놓을 때 쓰기」 arm 의 교대 3 쌍. 조건 = production 빌드 · headed Chrome · 보이는 탭 · CPU 1x 와 4x. 기하의 기준값은 따로 적은 정답표 (하드코딩한 rect) 이고 Canvas 출력으로 채점하지 않는다. 조회의 기준값은 하드코딩한 일정 id 목록이고 (창을 가로지르는 일정 · 창 끝 날에 시작하는 일정 · 끝이 없는 일정 · 날만 있는 값 · 자정에 끝나는 일정) 평가기 출력으로 채점하지 않는다. 배치 대조의 기준값은 실제 Chrome 의 rect 다.
 
 | Gate | 시점       | 통과 조건                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | 실패 시 대안                                                          |
 | ---- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
@@ -218,7 +218,7 @@ HIGH 가 여섯이다. Phase 를 다른 ADR 로 나눌 수 있는지 물었고 �
 
 - 2026-11-29 G4. Playwright로 배포 Builder의 새 프로젝트에서 EventCalendar를 추가하고 Publish의 빈 월·주·일에 키보드로 일정을 생성했다. 주·일에서 시간 필드로 일정을 한 시간 옮겼다. JavaScript 오류 0건. CPU 제한 미적용.
 
-- **G3, 2026-11-29.** Chrome에서 팔레트로 빈 문서에 EventCalendar를 추가한 뒤 Preview에서 키보드로 날짜를 골라 그날의 일정을 열고 Escape로 닫았다. 640 × 480 달력의 Canvas와 Preview에서 11월 23~24일 일정 띠의 좌표 차이는 0.014 px 이내였다. 별도 배포 빌드에서 빈 Builder의 일정 모듈 요청 0건, 팔레트 추가 후 Publish의 11월 → 12월 이동과 JavaScript 오류 0건을 확인했다. [G3 검증 기록](design/323-timeline-event-calendar-gantt-breakdown.md#phase-3-등록렌더링기간-조회-2026-11-29-g3-통과)
+- **G3, 2026-11-29.** Chrome에서 팔레트로 빈 문서에 EventCalendar를 추가한 뒤 Preview에서 키보드로 날짜를 골라 그날의 일정을 열고 Escape로 닫았다. 640 × 480 달력의 Canvas와 Preview에서 11월 23~24일 일정 띠의 좌표 차이는 0.014 px 이내였다. 별도 배포 빌드에서 빈 Builder의 일정 모듈 요청 0건, 팔레트 추가 후 Publish의 11월 → 12월 이동과 JavaScript 오류 0건을 확인했다. [G3 검증 기록](../design/323-timeline-event-calendar-gantt-breakdown.md#phase-3-등록렌더링기간-조회-2026-11-29-g3-통과)
 
 ## Consequences
 
