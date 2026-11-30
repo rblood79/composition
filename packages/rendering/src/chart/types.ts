@@ -1112,6 +1112,18 @@ export interface ChartTarget {
    */
   stroke?: number;
   /**
+   * `stroke` 대상의 그린 굵기 (px). 포인터가 여러 선의 그린 굵기 안이면 위에 그린 선 (`z`) 이 맞고, 아니면 판정 굵기
+   * 안에서 가장 가까운 선이 맞는다 (사용자 2026-12-01 — 화면에 보이는 선).
+   */
+  strokeWidth?: number;
+  /**
+   * 그린 점의 반지름 — 점 대상 (beeswarm) 은 그 점, 선 대상 (slope) 은 양 끝의 점. 포인터가 여러 대상의 그린 점 · 선
+   * 안이면 위에 그린 대상이 맞는다 (겹친 점 · 포개진 끝점).
+   */
+  dotR?: number;
+  /** 그린 순서 (클수록 위). 없으면 대상 순서 — 그리는 순서가 대상 순서와 다를 때만 (slope · parallel 의 강조 선). */
+  z?: number;
+  /**
    * 가리키면 DOM 이 이 대상의 x 에 세로 점선 안내선을 `y0` ~ `y1` 로 긋는다 (Recharts 선 · 면의 `cursor` —
    * `CHART_MARK_LINE` 과 같은 모양). 그림 하나가 아니라 범주 열을 가리키는 선 · 흐름 종류 (sparkline · stream · bump).
    * scene mark 가 아니다 — Canvas 에는 hover 가 없다.

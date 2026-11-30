@@ -841,11 +841,14 @@ export function slopeScene(ctx: CategoryContext) {
   const ordered = items
     .map((it, k) => ({ it, k }))
     .sort((p, q) => Number(p.it === hiItem) - Number(q.it === hiItem));
+  // 선 굵기 — 그리기와 히트 (`ChartTarget.strokeWidth`) 가 같은 값.
+  const lineWidth = (hi: boolean) => (hi ? 2.8 : 1.6);
+  const dotRadius = (hi: boolean) => (hi ? 4 : 3);
   for (const { it, k } of ordered) {
     const hi = it === hiItem;
     const ya = r2(y(it.a));
     const yb = r2(y(it.b));
-    const rr = hi ? 4 : 3;
+    const rr = dotRadius(hi);
     // 가리킨 항목의 선 · 두 점이 밝아진다 (사용자 2026-12-01).
     const brighten = [`item-${k}`];
     marks.push(
@@ -862,7 +865,7 @@ export function slopeScene(ctx: CategoryContext) {
               h: Math.abs(yb - ya),
             },
             ...chartSeriesStroke(it.series, "accent"),
-            strokeWidth: hi ? 2.8 : 1.6,
+            strokeWidth: lineWidth(hi),
           }
         : {
             kind: "line",
@@ -873,7 +876,7 @@ export function slopeScene(ctx: CategoryContext) {
             y2: yb,
             role: "grid",
             paint: hi ? "accent" : "neutral",
-            width: hi ? 2.8 : 1.6,
+            width: lineWidth(hi),
           },
       {
         kind: "path",
@@ -925,6 +928,10 @@ export function slopeScene(ctx: CategoryContext) {
       // 히트 = 그린 선 (사용자 2026-12-01) — 가운데 점 둘레만 잡으면 선 끝 · 다른 선의 가운데 근처에서 엇갈렸다.
       path: `M${xa},${r2(y(it.a))}L${xb},${r2(y(it.b))}`,
       stroke: CHART_LINE_HIT,
+      // 그린 굵기 · 그린 순서 — 거의 포갠 선 · 교차점에서는 화면에 보이는 (위에 그린) 선이 맞는다.
+      strokeWidth: lineWidth(it === hiItem),
+      dotR: dotRadius(it === hiItem),
+      z: ordered.findIndex((o) => o.k === k),
       rows: it.rows,
       title: nameOf(it),
       entries: [

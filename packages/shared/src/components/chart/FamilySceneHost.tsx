@@ -56,8 +56,8 @@ import { startChartCount } from "./chartCount";
 /** 채운 모양 히트 (`ChartTarget.path`) — path data 마다 `Path2D` 하나, 판정은 2D context 의 `isPointInPath`. */
 const hitPaths = new Map<string, Path2D>();
 let hitContext: CanvasRenderingContext2D | null | undefined;
-/** `d` 안 (채운 모양) — `stroke` 를 주면 그 굵기의 둥근 끝 선 위. */
-function insidePath(d: string, x: number, y: number, stroke?: number): boolean {
+/** `d` 안 (채운 모양). */
+function insidePath(d: string, x: number, y: number): boolean {
   if (hitContext === undefined)
     hitContext = document.createElement("canvas").getContext("2d");
   if (!hitContext) return false;
@@ -67,16 +67,62 @@ function insidePath(d: string, x: number, y: number, stroke?: number): boolean {
     path = new Path2D(d);
     hitPaths.set(d, path);
   }
-  if (stroke === undefined) return hitContext.isPointInPath(path, x, y);
-  hitContext.lineWidth = stroke;
-  hitContext.lineCap = "round";
-  hitContext.lineJoin = "round";
-  return hitContext.isPointInStroke(path, x, y);
+  return hitContext.isPointInPath(path, x, y);
 }
 
-/** 선 판정 굵기 사다리 (px) — 가는 굵기부터 본다 (`hitTarget`). 그린 선 굵기 (≤ 2.8) 가 첫 칸 안이다. */
-const STROKE_LADDER: readonly number[] = [3, 5];
+/** 선 대상 (`stroke`) 의 선분 — path data (`M` · `L` 만 — slope · parallel) 마다 한 번 푼다. `[x1, y1, x2, y2, …]`. */
+const hitSegments = new Map<string, number[]>();
+function lineDistance(d: string, x: number, y: number): number {
+  let segs = hitSegments.get(d);
+  if (!segs) {
+    if (hitSegments.size > 2000) hitSegments.clear();
+    segs = [];
+    let px = NaN;
+    let py = NaN;
+    for (const m of d.matchAll(/([ML])\s*(-?[\d.]+)[ ,]\s*(-?[\d.]+)/g)) {
+      const nx = Number(m[2]);
+      const ny = Number(m[3]);
+      if (m[1] === "L" && Number.isFinite(px)) segs.push(px, py, nx, ny);
+      px = nx;
+      py = ny;
+    }
+    hitSegments.set(d, segs);
+  }
+  let best = Infinity;
+  for (let k = 0; k < segs.length; k += 4) {
+    const [ax, ay, bx, by] = [segs[k], segs[k + 1], segs[k + 2], segs[k + 3]];
+    const dx = bx - ax;
+    const dy = by - ay;
+    const len = dx * dx + dy * dy;
+    const t =
+      len > 0
+        ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / len))
+        : 0;
+    best = Math.min(best, Math.hypot(x - ax - t * dx, y - ay - t * dy));
+  }
+  return best;
+}
 
+/** 선 대상의 양 끝 (첫 점 · 마지막 점) 까지 가까운 거리. */
+function lineEndDistance(d: string, x: number, y: number): number {
+  lineDistance(d, x, y);
+  const segs = hitSegments.get(d)!;
+  if (segs.length === 0) return Infinity;
+  const n = segs.length;
+  return Math.min(
+    Math.hypot(x - segs[0], y - segs[1]),
+    Math.hypot(x - segs[n - 2], y - segs[n - 1]),
+  );
+}
+
+/**
+ * 포인터 자리의 대상 — 화면에 보이는 그림이 맞는다 (사용자 2026-12-01):
+ * - 채운 모양 · 고리 · 상자 안이면 그 대상 (겹치면 뒤 대상 — 위에 그린 것).
+ * - 선 (`stroke`): 그린 굵기 · 끝 점 (`dotR` — slope) 안인 선이 있으면 그중 위에 그린 선 (`z`), 없으면 판정 굵기
+ *   안에서 가장 가까운 선.
+ *   거의 포갠 두 선 · 교차점에서 뒤 대상이 이기던 것 (Codex 판독) 을 닫는다.
+ * - 점: 그린 반지름 (`dotR`) 안인 점이 있으면 그중 위에 그린 점 (겹친 beeswarm), 없으면 가장 가까운 기준점.
+ */
 function hitTarget(
   targets: readonly ChartTarget[],
   x: number,
@@ -84,18 +130,30 @@ function hitTarget(
 ): number {
   let best = -1;
   let bestDistance = Infinity;
-  // 선 대상 (`stroke`) 이 여럿 맞으면 더 가는 굵기에서 맞은 선 — 붙은 두 선에서 한 선 위를 가리켜도 판정 굵기가 겹친
-  //   다른 선이 (뒤 대상이라) 이겼다 (Codex 판독 2026-12-01). 채운 모양 · 상자 · 고리 판정이 맞으면 그쪽이 먼저다.
-  let bestLevel = Infinity;
+  let line = -1;
+  let lineCover = false;
+  let lineZ = -Infinity;
+  let lineDist = Infinity;
+  let dot = -1;
+  let dotZ = -Infinity;
   targets.forEach((target, i) => {
     if (target.path !== undefined && target.stroke !== undefined) {
-      const level = STROKE_LADDER.filter((w) => w < target.stroke!)
-        .concat(target.stroke)
-        .find((w) => insidePath(target.path!, x, y, w));
-      if (level !== undefined && level <= bestLevel) {
-        best = i;
-        bestDistance = -1;
-        bestLevel = level;
+      const dist = lineDistance(target.path, x, y);
+      if (dist > target.stroke / 2) return;
+      const z = target.z ?? i;
+      // 그린 선 굵기 안, 또는 양 끝 점 (`dotR` — slope) 안이면 이 선의 그림이 포인터를 덮는다.
+      const cover =
+        dist <= (target.strokeWidth ?? 0) / 2 ||
+        (target.dotR !== undefined &&
+          lineEndDistance(target.path, x, y) <= target.dotR);
+      const wins = cover
+        ? !lineCover || z >= lineZ
+        : !lineCover && (dist < lineDist || (dist === lineDist && z >= lineZ));
+      if (wins) {
+        line = i;
+        lineCover = cover;
+        lineZ = z;
+        lineDist = dist;
       }
       return;
     }
@@ -104,7 +162,6 @@ function hitTarget(
       if (insidePath(target.path, x, y)) {
         best = i;
         bestDistance = -1;
-        bestLevel = 0;
       }
       return;
     }
@@ -119,7 +176,6 @@ function hitTarget(
       if (d >= r0 && d <= r1 && (within(a) || within(a - tau))) {
         best = i;
         bestDistance = -1;
-        bestLevel = 0;
       }
       return;
     }
@@ -133,18 +189,27 @@ function hitTarget(
       ) {
         best = i;
         bestDistance = -1;
-        bestLevel = 0;
       }
       return;
     }
     if (bestDistance < 0) return;
-    const reach = (target.r ?? 0) + 12;
     const distance = Math.hypot(target.x - x, target.y - y);
+    if (target.dotR !== undefined && distance <= target.dotR) {
+      const z = target.z ?? i;
+      if (z >= dotZ) {
+        dot = i;
+        dotZ = z;
+      }
+    }
+    const reach = (target.r ?? 0) + 12;
     if (distance <= reach && distance < bestDistance) {
       best = i;
       bestDistance = distance;
     }
   });
+  if (bestDistance < 0) return best;
+  if (line >= 0) return line;
+  if (dot >= 0) return dot;
   return best;
 }
 

@@ -385,6 +385,38 @@ try {
     { ...sl, slLeft },
   );
 
+  // 4b. slope 교차점 — 두 선이 만나는 자리. 포인터 아래 맨 위 요소 (보이는 선) 가 밝아진 선이어야 한다.
+  const cross = await hoverAt("slope", (el) => {
+    const svg = el.querySelector("g[data-chart-family]").ownerSVGElement;
+    const segs = [...el.querySelectorAll("g[data-chart-family] line")]
+      .filter((l) => l.getAttribute("stroke-width") !== "1")
+      .map((l) => ["x1", "y1", "x2", "y2"].map((k) => +l.getAttribute(k)))
+      .filter(([x1, , x2]) => x1 !== x2);
+    for (const [ax, ay, bx, by] of segs)
+      for (const [cx, cy, dx, dy] of segs) {
+        if (ax === cx && ay === cy) continue;
+        const den = (bx - ax) * (dy - cy) - (by - ay) * (dx - cx);
+        if (Math.abs(den) < 1e-9) continue;
+        const s = ((cx - ax) * (dy - cy) - (cy - ay) * (dx - cx)) / den;
+        const u = ((cx - ax) * (by - ay) - (cy - ay) * (bx - ax)) / den;
+        if (s <= 0.1 || s >= 0.9 || u <= 0.1 || u >= 0.9) continue;
+        const pt = svg.createSVGPoint();
+        pt.x = ax + (bx - ax) * s;
+        pt.y = ay + (by - ay) * s;
+        const q = pt.matrixTransform(svg.getScreenCTM());
+        return { x: q.x, y: q.y };
+      }
+    return null;
+  });
+  await leave("dumbbell");
+  record(
+    "4b. Publish slope — at a crossing of two lines the line drawn on top is the one hit and brightened (the topmost element under the pointer is hot)",
+    cross.at !== null &&
+      cross.state.tooltip?.startsWith("item-") &&
+      cross.under === "line",
+    cross,
+  );
+
   // 5. stream — 그림 가운데.
   const st = await hoverAt("stream", (el) => {
     const b = el

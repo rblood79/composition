@@ -717,3 +717,188 @@ it.each(["slope", "parallel"] as const)(
     throw new Error(`${type}: 붙은 선 자리 없음`);
   },
 );
+
+/** 포인터 자리를 그린 굵기 안에 덮는 선 중 가장 위에 그린 선 (`z`) — 화면에 보이는 선. */
+function visibleLine(
+  targets: readonly ChartTarget[],
+  p: { x: number; y: number },
+) {
+  const covering = targets.filter((t) =>
+    segmentsOf(t.path!).some(
+      ([c, d]) => segDistance(p, c, d) <= t.strokeWidth! / 2,
+    ),
+  );
+  return covering.sort((a, b) => a.z! - b.z!).at(-1);
+}
+
+it.each(["slope", "parallel"] as const)(
+  "%s — 거의 포갠 두 선 (1.5px 안) · 교차점에서도 포인터 아래 보이는 선이 맞는다 (기록만 했던 LOW — 사용자 2026-12-01)",
+  async (type) => {
+    const scene = await mount(type);
+    const targets = scene.targets ?? [];
+    expect(
+      targets.every((t) => t.strokeWidth !== undefined && t.z !== undefined),
+      "선 대상의 그린 굵기 · 그린 순서",
+    ).toBe(true);
+    const cases: { p: { x: number; y: number }; why: string }[] = [];
+    // 거의 포갠 자리 — 선 A 위, 다른 선이 0.2 ~ 1.5px.
+    for (const a of targets) {
+      if (cases.length >= 2) break;
+      for (const [p0, p1] of segmentsOf(a.path!)) {
+        for (let t = 0.05; t < 0.95 && cases.length < 2; t += 0.005) {
+          const p = {
+            x: p0.x + (p1.x - p0.x) * t,
+            y: p0.y + (p1.y - p0.y) * t,
+          };
+          const close = targets.some(
+            (o) =>
+              o !== a &&
+              segmentsOf(o.path!).some(([c, d]) => {
+                const dist = segDistance(p, c, d);
+                return dist > 0.2 && dist <= 1.5;
+              }),
+          );
+          if (close) {
+            cases.push({ p, why: `${a.id} 위 · 다른 선 1.5px 안` });
+            t += 0.2;
+          }
+        }
+      }
+    }
+    // 교차점 — 가장 위 선과 다른 선이 만나는 자리.
+    const top = [...targets].sort((a, b) => a.z! - b.z!).at(-1)!;
+    for (const [a, b] of segmentsOf(top.path!))
+      for (const o of targets)
+        for (const [c, d] of o === top ? [] : segmentsOf(o.path!)) {
+          const den = (b.x - a.x) * (d.y - c.y) - (b.y - a.y) * (d.x - c.x);
+          if (Math.abs(den) < 1e-9) continue;
+          const s =
+            ((c.x - a.x) * (d.y - c.y) - (c.y - a.y) * (d.x - c.x)) / den;
+          const u =
+            ((c.x - a.x) * (b.y - a.y) - (c.y - a.y) * (b.x - a.x)) / den;
+          if (s > 0.1 && s < 0.9 && u > 0.1 && u < 0.9 && cases.length < 4)
+            cases.push({
+              p: { x: a.x + (b.x - a.x) * s, y: a.y + (b.y - a.y) * s },
+              why: `${top.id} × ${o.id} 교차`,
+            });
+        }
+    expect(cases.length, `${type} 검사 자리`).toBeGreaterThan(0);
+    const wrong: string[] = [];
+    for (const { p, why } of cases) {
+      const want = visibleLine(targets, p)?.id ?? "";
+      const got = await hitAt(p);
+      if (got !== want) wrong.push(`${why}: ${got} (보이는 선 ${want})`);
+    }
+    expect(wrong).toEqual([]);
+    await leave();
+  },
+);
+
+it("beeswarm 촘촘한 묶음 — 겹친 점 안을 가리키면 위에 그린 점이 맞는다 (기록만 했던 LOW — 사용자 2026-12-01)", async () => {
+  const family = await loadChartFamily("distribution");
+  const sample = [...family.sample("beeswarm")] as Record<string, unknown>[];
+  const props = family.sampleProps("beeswarm") as Partial<ChartProps>;
+  const metric = props.metric as string;
+  // 한 묶음에 600 점 — 퍼질 폭 상한에 걸려 점이 겹친다.
+  const rows = Array.from({ length: 600 }, (_, i) => ({
+    ...sample[0],
+    [metric]: 50 + Math.sin(i) * 5,
+  })) as ChartRow[];
+  const scene = await mount("beeswarm", true, { data: rows });
+  const dots = scene.marks.flatMap((m, z) =>
+    m.kind === "path" && m.brighten
+      ? [
+          {
+            id: m.brighten[0],
+            z,
+            x: m.bbox.x + m.bbox.w / 2,
+            y: m.bbox.y + m.bbox.h / 2,
+            r: m.bbox.w / 2,
+          },
+        ]
+      : [],
+  );
+  // 겹친 쌍 (아래 a · 위 b) — b 안이면서 a 가운데에 더 가까운 자리.
+  const picks: { p: { x: number; y: number }; want: string }[] = [];
+  for (let i = 0; i < dots.length && picks.length < 3; i++)
+    for (let j = i + 1; j < dots.length && picks.length < 3; j++) {
+      const a = dots[i];
+      const b = dots[j];
+      const gap = Math.hypot(a.x - b.x, a.y - b.y);
+      if (gap < 0.6 || gap >= a.r + b.r - 1) continue;
+      // b 가운데에서 a 쪽으로 b 반지름의 0.85.
+      const p = {
+        x: b.x + ((a.x - b.x) / gap) * b.r * 0.85,
+        y: b.y + ((a.y - b.y) / gap) * b.r * 0.85,
+      };
+      if (Math.hypot(p.x - a.x, p.y - a.y) >= Math.hypot(p.x - b.x, p.y - b.y))
+        continue;
+      // 이 자리를 덮는 점 중 가장 위 (나중에 그린) 점이 보인다.
+      const top = dots
+        .filter((d) => Math.hypot(p.x - d.x, p.y - d.y) <= d.r)
+        .at(-1)!;
+      picks.push({ p, want: top.id });
+    }
+  expect(picks.length, "겹친 점 쌍").toBeGreaterThan(0);
+  const wrong: string[] = [];
+  for (const { p, want } of picks) {
+    const got = await hitAt(p);
+    if (got !== want) wrong.push(`${got} (보이는 점 ${want})`);
+  }
+  expect(wrong).toEqual([]);
+  await leave();
+}, 30000);
+
+it("slope — 두 항목의 끝점이 포개지면 위에 그린 점의 항목이 맞는다 (Codex 판독 2026-12-01 셋째)", async () => {
+  // A · B 가 같은 값 (20) 에서 시작 — 시작 점 둘이 포개진다. A 가 가장 많이 올라 강조 (위에 그린다).
+  const rows = [
+    ["A", 20, 30],
+    ["B", 20, 12],
+    ["C", 25, 26],
+  ].flatMap(([brand, a, b]) => [
+    { period: "2025", brand, share: a },
+    { period: "2026", brand, share: b },
+  ]) as ChartRow[];
+  const scene = await mount("slope", true, {
+    data: rows,
+    dimension: "period",
+    color: "brand",
+    metric: "share",
+  } as Partial<ChartProps> & { data: ChartRow[] });
+  const targets = scene.targets ?? [];
+  const starts = targets.map((t) => ({
+    t,
+    p: pointsOf(t.path!)[0],
+    q: pointsOf(t.path!)[1],
+  }));
+  const [low, high] = starts
+    .filter((s) =>
+      starts.some(
+        (o) => o !== s && Math.hypot(o.p.x - s.p.x, o.p.y - s.p.y) < 0.5,
+      ),
+    )
+    .sort((a, b) => a.t.z! - b.t.z!);
+  expect(low && high, "포개진 시작 점 둘").toBeTruthy();
+  // 위 점 (high, 반지름 ≥ 3) 안 · 위 항목의 선 굵기 밖 · 아래 항목 (low) 의 선이 더 가까운 자리.
+  const dLow = (q: { x: number; y: number }) => segDistance(q, low.p, low.q);
+  const dHigh = (q: { x: number; y: number }) => segDistance(q, high.p, high.q);
+  let p: { x: number; y: number } | null = null;
+  for (let a = 0; a < 360 && !p; a += 5)
+    for (const r of [2.6, 2.2, 1.8]) {
+      const q = {
+        x: high.p.x + r * Math.cos((a * Math.PI) / 180),
+        y: high.p.y + r * Math.sin((a * Math.PI) / 180),
+      };
+      if (
+        dHigh(q) > high.t.strokeWidth! / 2 + 0.3 &&
+        dLow(q) < dHigh(q) - 0.3
+      ) {
+        p = q;
+        break;
+      }
+    }
+  expect(p, "위 점 안 · 아래 선이 더 가까운 자리").toBeTruthy();
+  expect(await hitAt(p!)).toBe(high.t.id);
+  expect(hotAt(p!.x, p!.y)).toBe(true);
+  await leave();
+});

@@ -153,6 +153,8 @@ export function parallelScene(ctx: CategoryContext) {
     ...lines.filter((l) => l !== hiLine),
     ...(hiLine ? [hiLine] : []),
   ];
+  // 선 굵기 — 그리기와 히트 (`ChartTarget.strokeWidth`) 가 같은 값.
+  const lineWidth = (hi: boolean) => (hi ? 2.6 : 1.3);
   for (const l of order) {
     const hi = l === hiLine;
     const ys = ysOf(l.vals);
@@ -163,7 +165,7 @@ export function parallelScene(ctx: CategoryContext) {
         brighten: [`line-${l.row}`],
         d,
         bbox,
-        strokeWidth: hi ? 2.6 : 1.3,
+        strokeWidth: lineWidth(hi),
         strokePaint: hi ? "accent" : "neutral",
       });
   }
@@ -178,7 +180,15 @@ export function parallelScene(ctx: CategoryContext) {
       x: r2(axX(mid)),
       y: r2(ty),
       r: 8,
-      ...(d ? { path: d, stroke: CHART_LINE_HIT } : {}),
+      // 그린 굵기 · 그린 순서 — 거의 포갠 선 · 교차점에서는 화면에 보이는 (위에 그린) 선이 맞는다.
+      ...(d
+        ? {
+            path: d,
+            stroke: CHART_LINE_HIT,
+            strokeWidth: lineWidth(l === hiLine),
+            z: order.indexOf(l),
+          }
+        : {}),
       rows: [l.row],
       title: l.label || `#${l.row + 1}`,
       entries: model.names.map((name, j) => ({

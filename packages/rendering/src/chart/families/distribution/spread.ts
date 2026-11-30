@@ -491,6 +491,8 @@ export function beeswarmScene(ctx: CategoryContext) {
         x: r2(cx),
         y: r2(cy),
         r: r2(r + 4),
+        // 그린 반지름 — 촘촘한 묶음에서 겹친 점 안을 가리키면 위에 그린 점이 맞는다.
+        dotR: r2(r),
         rows: [row],
         title:
           model.labels.get(row) || `${g.name ? `${g.name} ` : ""}#${row + 1}`,

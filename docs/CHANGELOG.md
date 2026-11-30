@@ -14,6 +14,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > - [CHANGELOG-2026-H1-archived.md](./CHANGELOG-2026-H1-archived.md) — 2026-02-22 ~ 06-30 (209 엔트리)
 > - [CHANGELOG-2025-archived.md](./CHANGELOG-2025-archived.md) — 2025 + 2026-02-15 이전 in-progress mixed 분량 (2026-05-15 아카이빙)
 
+## [Chart hover 히트 — 화면에 보이는 선 · 점이 맞는다 (남은 LOW 수리)] - 2026-12-01
+
+### Fixed
+
+- **slope · parallel: 거의 포갠 두 선 · 교차점에서 보이는 선이 맞는다** (사용자 「기록만 한 것 고쳐」):
+  - **Why**: 선 판정이 굵기 사다리 (3 → 5 → 8px) 였다. 두 선이 1.5px 안이면 둘 다 3px 에 걸려 뒤 대상이 이겼다.
+    - 재현: parallel line-0 위를 가리켰는데 line-5 가 맞음.
+    - 교차점에서는 위에 그린 강조 선 대신 아래 선이 맞을 수 있었다.
+  - 이제 선분까지의 실제 거리로 판정한다:
+    - 포인터가 여러 선의 그린 굵기 (`ChartTarget.strokeWidth`) 안이면 위에 그린 선 (`z`) 이 맞는다.
+    - slope 는 양 끝 점 (`dotR`) 도 그 선의 그림으로 본다 (Codex 판독 셋째). 두 항목의 끝점이 포개지면 위에 그린 점의 항목이 맞는다.
+      - 전에는 아래 항목의 선이 더 가까워 그 항목이 맞았다 (item-1 ← 보이는 점 item-0).
+    - 그렇지 않으면 판정 굵기 안에서 가장 가까운 선이 맞는다.
+- **beeswarm: 촘촘한 묶음의 겹친 점 안을 가리키면 위에 그린 점이 맞는다**:
+  - **Why**: 가장 가까운 가운데로만 골랐다. 퍼질 폭 상한에 걸린 묶음 (600 점에서 86 쌍 겹침) 에서 아래 점이 맞았다 (재현 3/3).
+  - 이제 그린 반지름 (`ChartTarget.dotR`) 안인 점이 있으면 그중 나중에 그린 점이 맞는다.
+- 위치:
+  - `FamilySceneHost.tsx` `hitTarget` · `lineDistance`
+  - `types.ts` (`strokeWidth` · `dotR` · `z`)
+  - `families/{category/lines.ts,matrix/parallel.ts,distribution/spread.ts}`
+- 검증:
+  - `chartFamilyHover.browser.test.tsx` 51건 — 새 4건은 고치기 전 RED.
+  - 원복 RED 3가지 (선 덮음 · 점 덮음 · 끝 점 덮음) 모두 실패.
+  - 통과한 회귀: 차트 브라우저 995건 · rendering 1,997건 · type-check.
+  - live `chart-hover-lines-live.mjs` 9/9, page error 0 — 4b 단계 = slope 교차점에서 포인터 아래 맨 위 요소가 밝아진 선.
+
 ## [Chart hover 나머지 — 선 · 점 종류 강조 · 열 안내선 · 값 라벨 범례 흐리기 (reaviz 대조)] - 2026-12-01
 
 ### Added
