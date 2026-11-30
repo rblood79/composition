@@ -770,6 +770,11 @@ export const CHART_PAINT_ROLES: readonly ChartPaintRole[] = [
 
 export interface RectMark {
   kind: "rect";
+  /**
+   * 차트 hover 흐리기 (sankey — reaviz 대조, 사용자 2026-11-30) — 이 mark 가 남는 가리킨 대상 (`ChartTarget.id`)
+   * 목록. 대상을 가리키는 동안 목록에 없으면 DOM 이 흐린다. 없으면 흐리지 않는다. Skia 는 읽지 않는다 (hover 없음).
+   */
+  focus?: readonly string[];
   x: number;
   y: number;
   w: number;
@@ -815,6 +820,11 @@ export interface PathFillGradient {
 
 export interface PathMark {
   kind: "path";
+  /**
+   * 차트 hover 흐리기 (sankey — reaviz 대조, 사용자 2026-11-30) — 이 mark 가 남는 가리킨 대상 (`ChartTarget.id`)
+   * 목록. 대상을 가리키는 동안 목록에 없으면 DOM 이 흐린다. 없으면 흐리지 않는다. Skia 는 읽지 않는다 (hover 없음).
+   */
+  focus?: readonly string[];
   /** SVG path data — DOM 은 `<path d>`, Skia 는 `PathShape.d` 로 그대로 소비 */
   d: string;
   /** 컬링·노드 크기용 bbox. `d` 재파싱 금지 — 기하가 이미 좌표를 안다 (ADR-194 R9). */
@@ -871,6 +881,11 @@ export interface PathMark {
 
 export interface TextMark {
   kind: "text";
+  /**
+   * 차트 hover 흐리기 (sankey — reaviz 대조, 사용자 2026-11-30) — 이 mark 가 남는 가리킨 대상 (`ChartTarget.id`)
+   * 목록. 대상을 가리키는 동안 목록에 없으면 DOM 이 흐린다. 없으면 흐리지 않는다. Skia 는 읽지 않는다 (hover 없음).
+   */
+  focus?: readonly string[];
   x: number;
   y: number;
   text: string;
@@ -946,6 +961,11 @@ export interface LegendItem {
   seriesIndex: number;
   swatch: RectMark;
   text: TextMark;
+  /**
+   * 항목을 가리키는 영역 (띠 왼끝 ~ 글자 끝 · 줄 높이) — DOM 범례 hover 가 띠와 글자 사이 빈 곳에서도 이어지게
+   * 투명 상자로 받는다 (Skia 는 그리지 않는다).
+   */
+  hit: Rect;
 }
 
 export interface LegendScene {
@@ -1055,6 +1075,10 @@ export interface ChartTarget {
     a0: number;
     a1: number;
   };
+  /**
+   * 히트 영역 — 채운 모양 (SVG path data, sankey 흐름 띠). 가운데 점 둘레만으로는 긴 띠의 대부분이 잡히지 않는다.
+   */
+  path?: string;
   rows: readonly number[];
   /**
    * ADR-306 Phase 6 — 범주 축 종류 (candlestick) 의 범주 이름 · 대표 값 (종가). DOM 의 범위 선택 · 동기화가

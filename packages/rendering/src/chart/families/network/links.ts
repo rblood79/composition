@@ -127,6 +127,20 @@ export function sankeyScene(ctx: CategoryContext) {
   );
   const hotLink = (l: (typeof graph.links)[number]) =>
     l.source.index === top || l.target.index === top;
+  // hover 흐리기 (reaviz `Sankey` — 사용자 2026-11-30): 흐름을 가리키면 그 흐름 + 양 끝 노드, 노드를 가리키면 그
+  //   노드 + 이어진 흐름 + 이웃 노드가 남는다 (한 단계 — reaviz `onNodeActive` · `onLinkActive` 와 같다).
+  const linkFocus = (l: (typeof graph.links)[number]) => [
+    `link-${l.index}`,
+    `node-${l.source.index}`,
+    `node-${l.target.index}`,
+  ];
+  const nodeFocus = (n: (typeof graph.nodes)[number]) => [
+    ...new Set([
+      `node-${n.index}`,
+      ...n.inLinks.flatMap((l) => [`link-${l.index}`, `node-${l.source.index}`]),
+      ...n.outLinks.flatMap((l) => [`link-${l.index}`, `node-${l.target.index}`]),
+    ]),
+  ];
   // 노드마다 팔레트 색 · 흐름은 출발 → 도착 노드 색 gradient (reaviz `Sankey` — 사용자 결정 2026-11-30, 그전 중립 +
   //   강조 하나). 강조 (`highlight`) 는 흐름의 불투명도로 남는다.
   const palette = Math.max(1, ctx.metrics.seriesCount);
@@ -143,9 +157,11 @@ export function sankeyScene(ctx: CategoryContext) {
     if (!(l.width > 0)) continue;
     const hot = hotLink(l);
     const top0 = Math.min(l.y0, l.y1) - l.width / 2;
+    const d = sankeyLinkPath(l);
     const path: PathMark = {
       kind: "path",
-      d: sankeyLinkPath(l),
+      d,
+      focus: linkFocus(l),
       bbox: {
         x: r2(l.source.x1),
         y: r2(top0),
@@ -178,6 +194,7 @@ export function sankeyScene(ctx: CategoryContext) {
       x: r2((l.source.x1 + l.target.x0) / 2),
       y: r2((l.y0 + l.y1) / 2),
       r: r2(Math.max(4, l.width / 2)),
+      path: d,
       rows: l.rows,
       title: `${l.source.id} → ${l.target.id}`,
       entries: [
@@ -196,7 +213,9 @@ export function sankeyScene(ctx: CategoryContext) {
   for (const n of graph.nodes) {
     const h = n.y1 - n.y0;
     const hot = n.index === top;
+    const focus = nodeFocus(n);
     marks.push({
+      focus,
       kind: "rect",
       x: r2(n.x0),
       y: r2(n.y0),
@@ -245,6 +264,7 @@ export function sankeyScene(ctx: CategoryContext) {
       anchor,
       baseline: "middle",
       role: "value",
+      focus,
     });
     if (both)
       texts.push({
@@ -255,6 +275,7 @@ export function sankeyScene(ctx: CategoryContext) {
         anchor,
         baseline: "middle",
         role: "tick",
+        focus,
       });
   }
   return sceneOf(ctx, { marks: [...marks, ...texts], targets });

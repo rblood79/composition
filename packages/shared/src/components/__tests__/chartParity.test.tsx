@@ -92,7 +92,11 @@ function skiaShapes(chartProps: ChartProps): Shape[] {
 function domMarkup(chartProps: ChartProps): string {
   const metrics = resolveChartMetrics(CHART_RULE.chart);
   const scene = computeChartScene(chartProps, ROWS, SIZE, metrics);
-  return renderToStaticMarkup(<svg>{renderChartScene(scene)}</svg>);
+  // 범례의 가리키는 상자 (`data-chart-legend-hit` — hover 흐리기, 그림 아님) 는 Skia 에 없다 — 비교에서 뺀다.
+  return renderToStaticMarkup(<svg>{renderChartScene(scene)}</svg>).replace(
+    /<rect data-chart-legend-hit=""[^>]*>(<\/rect>)?/g,
+    "",
+  );
 }
 
 function attr(markup: string, tag: string, name: string): string[] {

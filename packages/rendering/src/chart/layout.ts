@@ -26,6 +26,22 @@ import type {
 
 export const CHART_TICK_COUNT = 5;
 
+/**
+ * 범례가 범주를 나열하는가 (아니면 시리즈) — 색을 가르는 축. pie 는 조각, bar 범주색은 막대, radial 은 링이
+ * 범주라 단일 시리즈면 호마다 색이 갈린다 (radar 는 다각형이 시리즈라 그대로). 범례 항목 (`layout` · `model`)
+ * 과 DOM 의 범례 hover 흐리기 (`RechartsChart` — 어느 층에 색 표시를 다는가) 가 같은 판정을 쓴다.
+ */
+export function legendColorsByCategory(
+  props: Pick<ChartProps, "chartType" | "colorBy">,
+  seriesLength: number,
+): boolean {
+  return (
+    props.chartType === "pie" ||
+    (props.chartType === "radial" && seriesLength <= 1) ||
+    (props.chartType === "bar" && props.colorBy === "category")
+  );
+}
+
 export interface ChartLayout {
   normalizedSize: ChartSize;
   outer: Rect;
@@ -95,13 +111,10 @@ export function resolveChartLayout(
   //   pie 는 조각(범주)이, bar mixed 는 막대(범주)가 색을 가른다. 여기를 시리즈로
   //   고정해 두면 범례가 화면의 색과 무관한 이름을 나열한다 (파이에서 실제로 그랬다).
   const palette = Math.max(1, metrics.seriesCount);
-  const byCategory =
-    props.chartType === "pie" ||
-    // radial 은 링이 범주다 — 단일 시리즈면 호마다 색이 갈리므로 범례도 범주여야
-    //   화면의 색과 이름이 맞는다 (radar 는 다각형이 시리즈라 그대로).
-    (props.chartType === "radial" && grid.series.length <= 1) ||
-    (props.chartType === "bar" && props.colorBy === "category");
-  const legendEntries: LegendEntry[] = byCategory
+  const legendEntries: LegendEntry[] = legendColorsByCategory(
+    props,
+    grid.series.length,
+  )
     ? grid.categories.map((label, ci) => ({
         label: label || "category",
         // input 격자는 `othersIndex` 가 없다 — others 범례는 model 이 transformed 로 다시 만든다.

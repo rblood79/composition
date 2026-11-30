@@ -11,6 +11,8 @@ import {
 import type {
   ChartPaintRole,
   ChartScene,
+  LegendItem,
+  LegendScene,
   Mark,
   PathFillGradient,
   PathMark,
@@ -51,6 +53,26 @@ const BASELINE_MAP = {
   bottom: "alphabetic",
 } as const;
 
+/**
+ * 차트 hover 흐리기의 표시 (sankey — `Mark.focus`): 흐릴 수 있는 mark 에 `data-chart-focus`, 지금 흐린 mark 에
+ * `data-chart-dim`. 규칙은 `ChartFocusStyle`.
+ */
+export type ChartFocusAttrs = {
+  "data-chart-focus"?: "";
+  "data-chart-dim"?: "";
+};
+
+/** 가리킨 대상 (`active` — target id) 이 mark 의 `focus` 목록에 없으면 흐린다. `focus` 가 없으면 표시 없음. */
+export function chartFocusAttrs(
+  focus: readonly string[] | undefined,
+  active: string | null | undefined,
+): ChartFocusAttrs | undefined {
+  if (!focus) return undefined;
+  return active && !focus.includes(active)
+    ? { "data-chart-focus": "", "data-chart-dim": "" }
+    : { "data-chart-focus": "" };
+}
+
 /** 칠 위 글자색 — 시리즈 자리 → 렌더 뒤 실제 계산값으로 고른 색 (`useChartInks`). 없으면 CSS 상대 색. */
 export type ChartInkOf = (seriesIndex: number) => string | undefined;
 
@@ -58,9 +80,11 @@ export function renderText(
   mark: TextMark,
   key: string,
   inkOf?: ChartInkOf,
+  focus?: ChartFocusAttrs,
 ): React.ReactElement {
   return (
     <text
+      {...focus}
       key={key}
       x={mark.x}
       y={mark.y}
@@ -172,6 +196,7 @@ export function GradientRect({
   glow,
   barMark,
   grow,
+  focus,
 }: {
   x: number;
   y: number;
@@ -193,6 +218,8 @@ export function GradientRect({
   barMark?: string;
   /** 진입 때 왼쪽 끝부터 자란다 (`RectMark.grow` — `FamilySceneHost` 가 `data-chart-grow` 를 찾아 움직인다). */
   grow?: "x";
+  /** hover 흐리기 표시 (`chartFocusAttrs`). */
+  focus?: ChartFocusAttrs;
 }): React.ReactElement {
   const id = `chart-fill-${React.useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   return (
@@ -222,6 +249,7 @@ export function GradientRect({
         filter={glow ? `url(#${id}-glow)` : undefined}
         {...(barMark !== undefined ? { "data-chart-bar": barMark } : {})}
         {...growProps(grow)}
+        {...focus}
       />
     </>
   );
@@ -310,10 +338,12 @@ function GradientPathMark({
   mark,
   fill,
   stroke,
+  focus,
 }: {
   mark: PathMark;
   fill: string;
   stroke: string;
+  focus?: ChartFocusAttrs;
 }): React.ReactElement {
   const id = `chart-fill-${React.useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   // 채우기 색이 없으면 gradient 도 없다 — 색 없는 stop 은 검정으로 칠해진다 (Skia 도 색이 있을 때만).
@@ -348,6 +378,7 @@ function GradientPathMark({
         </defs>
       ) : null}
       <path
+        {...focus}
         d={mark.d}
         fill={gradient ? `url(#${id})` : fill}
         fillOpacity={
@@ -368,6 +399,7 @@ function GradientPathMark({
       />
       {strokeD !== undefined && stroke !== "none" ? (
         <path
+          {...focus}
           d={strokeD}
           fill="none"
           stroke={stroke}
@@ -386,7 +418,11 @@ export function renderMark(
   mark: Mark,
   key: string,
   inkOf?: ChartInkOf,
+  /** 가리킨 대상 (target id) — hover 흐리기 (`Mark.focus`). */
+  active?: string | null,
 ): React.ReactElement | null {
+  const focus =
+    mark.kind === "line" ? undefined : chartFocusAttrs(mark.focus, active);
   switch (mark.kind) {
     case "rect":
       if (mark.fillGradient)
@@ -404,11 +440,13 @@ export function renderMark(
             }
             gradient={mark.fillGradient}
             grow={mark.grow}
+            focus={focus}
           />
         );
       return (
         <rect
           {...growProps(mark.grow)}
+          {...focus}
           key={key}
           x={mark.x}
           y={mark.y}
@@ -429,6 +467,7 @@ export function renderMark(
         mark.fillGradient || mark.strokeD !== undefined || mark.glow ? (
           <GradientPathMark
             key={key}
+            focus={focus}
             mark={mark}
             fill={
               mark.fillPaint !== undefined
@@ -447,6 +486,7 @@ export function renderMark(
           />
         ) : (
           <path
+            {...focus}
             key={key}
             d={mark.d}
             fill={
@@ -541,18 +581,165 @@ export function renderMark(
         />
       );
     case "text":
-      return renderText(mark, key, inkOf);
+      return renderText(mark, key, inkOf, focus);
     default:
       return null;
   }
+}
+
+// ── 범례 hover 흐리기 (reaviz 대조 6차 9번 — 사용자 2026-11-30) ─────────────────────────────────────────
+//   범례 항목을 가리키면 그 색이 아닌 시리즈 · 조각과 다른 범례 항목을 흐리게 한다. 열쇠 = 팔레트 색 번호
+//   (`LegendItem.seriesIndex` = 범례 띠의 색) — 범례가 보여 주는 것이 색이라 같은 색은 같이 남는다. 상태는
+//   두지 않는다 — CSS `svg:has([data-chart-legend-key="k"]:hover)` 가 「지금 가리키는 중」 일 때만 맞는다. JS 로 svg
+//   에 속성을 달던 첫 판은 범례를 끄면 (항목이 pointerleave 없이 사라져) 속성이 남아, 다시 켜면 가리키지 않아도
+//   흐렸다 (Codex 판독 2026-11-30). React 상태도 아니라 Recharts 를 다시 그리지 않는다.
+//   DOM 만의 동작이다 — Canvas (Builder) 에는 hover 가 없다.
+
+/** 흐린 쪽의 불투명도. */
+export const CHART_LEGEND_DIM_OPACITY = 0.3;
+/** 흐려지고 돌아오는 시간 (reaviz `DiscreteLegendEntry` 의 `transition: opacity 150ms ease-in`). */
+export const CHART_LEGEND_FADE_MS = 150;
+/** 범례에 마지막으로 들어온 포인터가 터치였다는 표시 (svg 속성) — 있으면 흐리기 규칙이 맞지 않는다. */
+const LEGEND_TOUCH = "data-chart-legend-touch";
+
+/**
+ * 범례 항목에 들어온 포인터 종류를 svg 에 남긴다 — 터치면 표시, 마우스 · 펜이면 지운다. 들어올 때 · 누를 때 ·
+ * 움직일 때 모두 본다: 마우스를 항목 위에 둔 채 같은 항목을 터치하면 그 뒤 마우스는 항목 안에서만 움직여
+ * pointerenter 가 다시 오지 않는다 (Codex 판독 2026-11-30). 바뀔 때만 속성을 쓴다.
+ */
+function notePointerType(event: React.PointerEvent<SVGGElement>): void {
+  const svg = event.currentTarget.ownerSVGElement;
+  if (!svg) return;
+  const touch = event.pointerType === "touch";
+  if (touch === svg.hasAttribute(LEGEND_TOUCH)) return;
+  if (touch) svg.setAttribute(LEGEND_TOUCH, "");
+  else svg.removeAttribute(LEGEND_TOUCH);
+}
+
+/** 흐리기 대상 표시 — 그 색으로 칠한 층 (시리즈 layer · 조각 · family mark 묶음) 의 class. */
+export function chartKeyClass(key: number): string {
+  return `chart-key chart-key-${key}`;
+}
+
+/** 시리즈 팔레트로 칠한 mark 의 색 번호 — 역할 · 축 토큰으로 칠한 mark 는 없음 (흐리지 않는다). */
+export function markColorKey(mark: Mark): number | undefined {
+  if (mark.kind === "rect")
+    return mark.fillPaint === undefined ? mark.seriesIndex : undefined;
+  if (mark.kind !== "path") return undefined;
+  if (
+    mark.fillPaint !== undefined ||
+    mark.strokePaint !== undefined ||
+    mark.fillRole !== undefined ||
+    mark.role !== undefined
+  )
+    return undefined;
+  return mark.fillSeries ?? mark.strokeSeries;
+}
+
+/** hover 로 흐릴 수 있는 범례 색 번호 — 역할 색 항목 (dumbbell 이전 · 이후) 은 빼고, 둘 이상일 때만. */
+export function legendFocusKeys(
+  legend: LegendScene | null | undefined,
+): number[] {
+  if (!legend) return [];
+  const keys = [
+    ...new Set(
+      legend.items
+        .filter((item) => item.swatch.fillPaint === undefined)
+        .map((item) => item.seriesIndex),
+    ),
+  ];
+  return keys.length >= 2 ? keys : [];
+}
+
+/**
+ * 흐리기 규칙 — 색 번호마다 「그 번호 항목을 가리키는 중이면 다른 번호를 흐린다」. 차트 안 `<style>`.
+ * 흐리는 것은 표시가 달린 가장 바깥 요소뿐이다 (`:not(.chart-key *)`) — Recharts 는 Bar 의 className 을 막대
+ * 하나하나에도 넘겨 층과 막대가 둘 다 흐려지면 0.3 × 0.3 이 됐다 (Codex 판독 2026-11-30).
+ * 터치로 들어온 범례에는 적용하지 않는다 (`svg:not([data-chart-legend-touch])`) — 터치 브라우저는 탭한 요소에 `:hover`
+ * 를 남겨 손을 떼도 흐린 채였다. 기기 단위 media (`hover: hover`) 로 막으면 터치가 주 입력인 기기에 연결한 마우스도
+ * 막힌다 (Codex 판독 2026-11-30 두 건). 그래서 들어온 포인터 종류로 가른다 (`renderLegendItem`). 이 표시가 남아도
+ * 흐림이 꺼진 쪽이라 화면이 흐린 채 남지 않는다. 터치에서는 툴팁이 값을 알려 준다.
+ */
+export function ChartLegendFocusStyle({
+  keys,
+}: {
+  keys: readonly number[];
+}): React.ReactElement | null {
+  if (keys.length === 0) return null;
+  const moving = ".chart-key,[data-chart-legend-key]";
+  const dim = keys
+    .map(
+      (k) =>
+        `svg:not([${LEGEND_TOUCH}]):has([data-chart-legend-key="${k}"]:hover) .chart-key:not(.chart-key-${k}):not(.chart-key *),svg:not([${LEGEND_TOUCH}]):has([data-chart-legend-key="${k}"]:hover) [data-chart-legend-key]:not([data-chart-legend-key="${k}"])`,
+    )
+    .join(",");
+  return (
+    <style data-chart-legend-focus="">
+      {`${moving}{transition:opacity ${CHART_LEGEND_FADE_MS}ms ease-in}@media (prefers-reduced-motion:reduce){${moving}{transition:none}}${dim}{opacity:${CHART_LEGEND_DIM_OPACITY}}`}
+    </style>
+  );
+}
+
+/** 차트 hover 흐리기에서 흐려지고 돌아오는 시간 (reaviz `SankeyNode` · `SankeyLink` 의 100ms ease-in-out). */
+export const CHART_FOCUS_FADE_MS = 100;
+
+/** 차트 hover 흐리기 규칙 (`data-chart-focus` · `data-chart-dim`) — 흐릴 수 있는 mark 가 있는 차트 안 `<style>`. */
+export function ChartFocusStyle(): React.ReactElement {
+  return (
+    <style data-chart-focus-style="">
+      {`[data-chart-focus]{transition:opacity ${CHART_FOCUS_FADE_MS}ms ease-in-out}@media (prefers-reduced-motion:reduce){[data-chart-focus]{transition:none}}[data-chart-dim]{opacity:${CHART_LEGEND_DIM_OPACITY}}`}
+    </style>
+  );
+}
+
+/** 범례 항목 하나 — 띠 · 글자, 흐리기 대상이면 색 번호 · 가리키는 투명 상자 (`hit`) · 포인터 종류 표시. */
+export function renderLegendItem(
+  item: LegendItem,
+  key: string,
+  focus: boolean,
+): React.ReactElement {
+  const swatch = renderMark(item.swatch, `${key}-swatch`);
+  const text = renderText(item.text, `${key}-text`);
+  if (!focus)
+    return (
+      <g key={key}>
+        {swatch}
+        {text}
+      </g>
+    );
+  return (
+    <g
+      key={key}
+      data-chart-legend-key={item.seriesIndex}
+      onPointerEnter={notePointerType}
+      onPointerDown={notePointerType}
+      onPointerMove={notePointerType}
+    >
+      <rect
+        data-chart-legend-hit=""
+        x={item.hit.x}
+        y={item.hit.y}
+        width={item.hit.w}
+        height={item.hit.h}
+        fill="none"
+        pointerEvents="all"
+      />
+      {swatch}
+      {text}
+    </g>
+  );
 }
 
 /** scene → SVG 자식 목록. Skia primitive 와 **같은 순서** 로 그린다 (겹침 순서 대칭). */
 export function renderChartScene(
   scene: ChartScene,
   inkOf?: ChartInkOf,
+  /** 가리킨 대상 (target id) — hover 흐리기 (`Mark.focus`, sankey). */
+  active?: string | null,
 ): React.ReactElement[] {
   const nodes: React.ReactElement[] = [];
+  const focusKeys = legendFocusKeys(scene.legend);
+  const focus = new Set(focusKeys);
 
   for (const axis of scene.axes) {
     axis.grid.forEach((line, i) => {
@@ -561,8 +748,18 @@ export function renderChartScene(
     });
   }
   scene.marks.forEach((mark, i) => {
-    const node = renderMark(mark, `mark-${i}`, inkOf);
-    if (node) nodes.push(node);
+    const node = renderMark(mark, `mark-${i}`, inkOf, active);
+    if (!node) return;
+    const k = focus.size > 0 ? markColorKey(mark) : undefined;
+    nodes.push(
+      k !== undefined && focus.has(k) ? (
+        <g key={`mark-${i}`} className={chartKeyClass(k)}>
+          {node}
+        </g>
+      ) : (
+        node
+      ),
+    );
   });
   for (const axis of scene.axes) {
     if (axis.line) {
@@ -579,10 +776,16 @@ export function renderChartScene(
   }
   if (scene.legend) {
     scene.legend.items.forEach((item, i) => {
-      const swatch = renderMark(item.swatch, `legend-swatch-${i}`);
-      if (swatch) nodes.push(swatch);
-      nodes.push(renderText(item.text, `legend-text-${i}`));
+      if (focus.has(item.seriesIndex) && item.swatch.fillPaint === undefined)
+        nodes.push(renderLegendItem(item, `legend-${i}`, true));
+      else {
+        const swatch = renderMark(item.swatch, `legend-swatch-${i}`);
+        if (swatch) nodes.push(swatch);
+        nodes.push(renderText(item.text, `legend-text-${i}`));
+      }
     });
+    if (focusKeys.length > 0)
+      nodes.push(<ChartLegendFocusStyle key="legend-focus" keys={focusKeys} />);
   }
 
   return nodes;

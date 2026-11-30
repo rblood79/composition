@@ -14,6 +14,7 @@ import {
   LEGEND_SWATCH_W,
 } from "../legend";
 import { approxTextWidth } from "../scales";
+import { legendColorsByCategory } from "../layout";
 import {
   CHART_DEFAULT_METRICS,
   CHART_DEFAULT_PROPS,
@@ -125,5 +126,38 @@ describe("범례 모양 (reaviz DiscreteLegend)", () => {
     const item = scene.legend!.items[0];
     expect([item.swatch.w, item.swatch.h]).toEqual([15, 3]);
     expect(item.text.fontScale).toBeCloseTo(12 / 11, 6);
+  });
+});
+
+describe("범례 hover 흐리기 — 가리키는 영역 · 색 축 (reaviz 대조 6차 9번)", () => {
+  it("hit = 띠 왼끝 ~ 글자 끝 · 범례 글자 줄 높이 — 띠 · 글자를 감싸고 다음 항목과 겹치지 않는다", () => {
+    const legend = buildLegend({
+      entries: ENTRIES,
+      box: BOX,
+      position: "top",
+      fontSize: 11,
+      legendFontSize: 12,
+    })!;
+    const [a, b] = legend.items;
+    expect(a.hit).toEqual({
+      x: a.swatch.x,
+      y: BOX.y,
+      w: LEGEND_SWATCH_W + LEGEND_LABEL_GAP + approxTextWidth("Alpha", 12),
+      h: 12,
+    });
+    expect(a.hit.y).toBeLessThanOrEqual(a.swatch.y);
+    expect(a.hit.y + a.hit.h).toBeGreaterThanOrEqual(a.swatch.y + a.swatch.h);
+    expect(a.hit.x + a.hit.w + LEGEND_ITEM_GAP).toBeCloseTo(b.hit.x, 1);
+  });
+
+  it("범주 범례 = pie · radial 단일 시리즈 · bar 범주색 — 나머지는 시리즈", () => {
+    expect(legendColorsByCategory({ chartType: "pie" }, 3)).toBe(true);
+    expect(legendColorsByCategory({ chartType: "radial" }, 1)).toBe(true);
+    expect(legendColorsByCategory({ chartType: "radial" }, 2)).toBe(false);
+    expect(
+      legendColorsByCategory({ chartType: "bar", colorBy: "category" }, 2),
+    ).toBe(true);
+    expect(legendColorsByCategory({ chartType: "bar" }, 2)).toBe(false);
+    expect(legendColorsByCategory({ chartType: "radar" }, 1)).toBe(false);
   });
 });

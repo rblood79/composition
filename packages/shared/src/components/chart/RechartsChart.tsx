@@ -16,6 +16,7 @@ import {
   buildPolarReferenceLineMarks,
   buildReferenceLineMarks,
   categoryColorIndex,
+  legendColorsByCategory,
   markColorIndex,
   centerCaptionLabel,
   buildPieMarks,
@@ -109,8 +110,13 @@ import { FamilySceneHost } from "./FamilySceneHost";
 import {
   AreaGradient,
   ChartGlowDefs,
+  ChartLegendFocusStyle,
   ChartStripesDefs,
+  chartKeyClass,
   GradientRect,
+  legendFocusKeys,
+  markColorKey,
+  renderLegendItem,
   renderMark,
   renderText,
   seriesVar,
@@ -181,6 +187,8 @@ interface BarShapeProps {
   fillOpacity?: number | string;
   stroke?: string;
   strokeWidth?: number | string;
+  /** Cell 의 class — 범주색 막대의 범례 hover 흐리기 표시 (`chartKeyClass`). */
+  className?: string;
   /** Recharts 가 넘기는 그 막대의 data 행 — `categoryIndex` 가 hover 밝히기의 자리다. */
   payload?: { categoryIndex?: unknown };
 }
@@ -228,7 +236,11 @@ function plainBarShape(
     };
     return (
       <GradientRect
-        className="recharts-rectangle"
+        className={
+          props.className
+            ? `recharts-rectangle ${props.className}`
+            : "recharts-rectangle"
+        }
         x={x}
         y={y}
         width={width}
@@ -837,6 +849,16 @@ function SeriesRechartsChart({
           legendFontSize: layout.legendFontSize,
         })
       : null;
+    // 범례 hover 흐리기 (reaviz 대조 6차 9번) — 범례가 시리즈를 나열하면 시리즈 층에, 범주를 나열하면 조각 ·
+    //   막대 (Cell) 에 색 번호 class 를 단다. 범례가 없거나 흐릴 항목이 하나뿐이면 달지 않는다.
+    const focusKeys = legendFocusKeys(legend);
+    const legendByCategory = legendColorsByCategory(props, grid.series.length);
+    const seriesFocus = focusKeys.length > 0 && !legendByCategory;
+    const cellFocus = focusKeys.length > 0 && legendByCategory;
+    const seriesKey = (si: number): string | undefined =>
+      seriesFocus ? chartKeyClass(grid.series[si].seriesIndex) : undefined;
+    const cellKey = (colorIndex: number): string | undefined =>
+      cellFocus ? chartKeyClass(colorIndex) : undefined;
     const backdrop = (
       <Customized
         key="grid"
@@ -856,9 +878,17 @@ function SeriesRechartsChart({
             {extras.back.map((mark, i) => renderMark(mark, `extra-back-${i}`))}
             {decor.series ? (
               <g data-chart-series-style="">
-                {decor.series.map((mark, i) =>
-                  renderMark(mark, `series-style-${i}`),
-                )}
+                {decor.series.map((mark, i) => {
+                  const k = markColorKey(mark);
+                  const node = renderMark(mark, `series-style-${i}`);
+                  return k !== undefined && seriesFocus ? (
+                    <g key={`series-style-${i}`} className={chartKeyClass(k)}>
+                      {node}
+                    </g>
+                  ) : (
+                    node
+                  );
+                })}
               </g>
             ) : null}
           </g>
@@ -879,12 +909,14 @@ function SeriesRechartsChart({
                 renderText(tick, `tick-${axis.axis}-${i}`),
               ),
             ])}
-            {legend?.items.map((item, i) => (
-              <g key={i}>
-                {renderMark(item.swatch, `swatch-${i}`)}
-                {renderText(item.text, `legend-${i}`)}
-              </g>
-            ))}
+            {legend?.items.map((item, i) =>
+              renderLegendItem(
+                item,
+                `legend-${i}`,
+                focusKeys.includes(item.seriesIndex),
+              ),
+            )}
+            <ChartLegendFocusStyle keys={focusKeys} />
             {props.chartType === "scatter"
               ? null
               : extras.front.map((mark, i) =>
@@ -1174,6 +1206,11 @@ function SeriesRechartsChart({
                 <path
                   key={si}
                   data-chart-scatter-series={si}
+                  className={
+                    seriesFocus && mark.fillSeries !== undefined
+                      ? chartKeyClass(mark.fillSeries)
+                      : undefined
+                  }
                   d={mark.d}
                   fill={seriesVar(mark.fillSeries ?? 0)}
                   fillOpacity={mark.fillOpacity ?? 1}
@@ -1336,6 +1373,7 @@ function SeriesRechartsChart({
                   key={key}
                   dataKey={key}
                   name={seriesLabel(grid.series[si], "series")}
+                  className={seriesKey(si)}
                   fill={paint}
                   // 나란히 막대도 scene 의 칸 폭 (`bar.ts` slot) 을 준다 — 폭을 맡기면 Recharts 가 막대마다
                   //   정수로 반올림하고 묶음을 왼쪽에 붙여, 시리즈가 많을수록 묶음 사이 간격이 scene 과
@@ -1354,20 +1392,22 @@ function SeriesRechartsChart({
                     W800 에서 Cell 800개는 React 요소·props 병합 비용만 더한다 (ADR-210 P4). */}
                   {/* ADR-306 Phase 6 — 범주 단위 강조 (`grid.dimmed`) 도 셀마다 — scene `bar.ts` 와 같은 식. */}
                   {props.colorBy === "category" || grid.dimmed
-                    ? data.map((_, ci) => (
-                        <Cell
-                          key={ci}
-                          fill={seriesVar(
-                            markColorIndex(
-                              grid,
-                              ci,
-                              grid.series[si].seriesIndex,
-                              props.colorBy === "category",
-                              metrics.seriesCount,
-                            ),
-                          )}
-                        />
-                      ))
+                    ? data.map((_, ci) => {
+                        const color = markColorIndex(
+                          grid,
+                          ci,
+                          grid.series[si].seriesIndex,
+                          props.colorBy === "category",
+                          metrics.seriesCount,
+                        );
+                        return (
+                          <Cell
+                            key={ci}
+                            className={cellKey(color)}
+                            fill={seriesVar(color)}
+                          />
+                        );
+                      })
                     : null}
                   {labels}
                 </Bar>
@@ -1395,6 +1435,8 @@ function SeriesRechartsChart({
                       style: { stroke: "none" },
                       fillOpacity: 0.85,
                       clipDot: false,
+                      // 점은 Recharts 가 시리즈 층 밖 (z 층) 에 그려 층의 흐리기가 닿지 않는다 — 점마다 표시.
+                      className: seriesKey(si),
                     }
                   : (entry: {
                       cx?: number;
@@ -1405,6 +1447,7 @@ function SeriesRechartsChart({
                         <g />
                       ) : (
                         <Dot
+                          className={seriesKey(si)}
                           cx={entry.cx}
                           cy={entry.cy}
                           r={dotRadius(metrics.strokeWidth)}
@@ -1428,7 +1471,7 @@ function SeriesRechartsChart({
               <Area
                 key={key}
                 {...lineProps}
-                className={`${fxId}-area ${fxId}-s${si}`}
+                className={`${fxId}-area ${fxId}-s${si} ${seriesKey(si) ?? ""}`}
                 shape={areaGradients?.shapes.get(si) ?? AreaTopLineShape}
                 fill={
                   decor.series
@@ -1442,7 +1485,11 @@ function SeriesRechartsChart({
                 {labels}
               </Area>
             ) : (
-              <Line key={key} {...lineProps} className={`${fxId}-s${si}`}>
+              <Line
+                key={key}
+                {...lineProps}
+                className={`${fxId}-s${si} ${seriesKey(si) ?? ""}`}
+              >
                 {labels}
               </Line>
             );
@@ -1531,18 +1578,20 @@ function SeriesRechartsChart({
             {...(props.showTooltip ? { activeShape: activeArc(Sector) } : {})}
             {...animation}
           >
-            {slices.map((slice) => (
-              <Cell
-                key={slice.categoryIndex}
-                fill={seriesVar(
-                  categoryColorIndex(
-                    slice.categoryIndex,
-                    metrics.seriesCount,
-                    grid,
-                  ),
-                )}
-              />
-            ))}
+            {slices.map((slice) => {
+              const color = categoryColorIndex(
+                slice.categoryIndex,
+                metrics.seriesCount,
+                grid,
+              );
+              return (
+                <Cell
+                  key={slice.categoryIndex}
+                  className={cellKey(color)}
+                  fill={seriesVar(color)}
+                />
+              );
+            })}
             {props.showValueLabels && si > 0 && (
               <LabelList dataKey="label" content={pieLabel} />
             )}
@@ -1671,6 +1720,7 @@ function SeriesRechartsChart({
                 key={key}
                 dataKey={key}
                 name={seriesLabel(grid.series[si], "series")}
+                className={seriesKey(si)}
                 fill={
                   props.fillArea ? `url(#${gradientId}-radar-${si})` : "none"
                 }
@@ -1685,6 +1735,7 @@ function SeriesRechartsChart({
                         stroke: "none",
                         style: { stroke: "none" },
                         fillOpacity: 0.85,
+                        className: seriesKey(si),
                       }
                     : false
                 }
@@ -1763,6 +1814,7 @@ function SeriesRechartsChart({
             key={key}
             dataKey={key}
             name={seriesLabel(grid.series[si], "series")}
+            className={seriesKey(si)}
             shape={<NonEmptyRadialSector />}
             {...(props.showTooltip
               ? { activeShape: activeArc(NonEmptyRadialSector) }
@@ -1777,20 +1829,22 @@ function SeriesRechartsChart({
             }
             {...animation}
           >
-            {data.map((_, ci) => (
-              <Cell
-                key={ci}
-                fill={seriesVar(
-                  markColorIndex(
-                    grid,
-                    ci,
-                    grid.series[si].seriesIndex,
-                    keys.length === 1,
-                    metrics.seriesCount,
-                  ),
-                )}
-              />
-            ))}
+            {data.map((_, ci) => {
+              const color = markColorIndex(
+                grid,
+                ci,
+                grid.series[si].seriesIndex,
+                keys.length === 1,
+                metrics.seriesCount,
+              );
+              return (
+                <Cell
+                  key={ci}
+                  className={cellKey(color)}
+                  fill={seriesVar(color)}
+                />
+              );
+            })}
             {props.showValueLabels && (
               <LabelList
                 dataKey={`label${si}`}
@@ -1997,21 +2051,29 @@ function SeriesRechartsChart({
       </svg>
     ) : null;
   const hitRadius = metrics.pointRadius + 4;
+  // 점을 찾는 상자 = 그림 영역 + 찾는 반지름 — 차트 전체를 덮으면 범례가 pointer 를 받지 못한다 (범례 hover
+  //   흐리기, 2026-11-30). 범례 ↔ 그림 간격 (`LEGEND_CHART_GAP` 16) 이 반지름보다 넓어 범례와 겹치지 않는다.
+  const hitBox = {
+    x: plot.x - hitRadius,
+    y: plot.y - hitRadius,
+    w: plot.w + hitRadius * 2,
+    h: plot.h + hitRadius * 2,
+  };
   const scatterHit =
     scatterPoints && props.showTooltip ? (
       <div
         data-chart-scatter-hit=""
         style={{
           position: "absolute",
-          left: 0,
-          top: 0,
-          width: size.width,
-          height: size.height,
+          left: hitBox.x,
+          top: hitBox.y,
+          width: hitBox.w,
+          height: hitBox.h,
         }}
         onPointerMove={(event) => {
           const rect = event.currentTarget.getBoundingClientRect();
-          const px = event.clientX - rect.left;
-          const py = event.clientY - rect.top;
+          const px = event.clientX - rect.left + hitBox.x;
+          const py = event.clientY - rect.top + hitBox.y;
           let best: (typeof scatterPoints)[number] | null = null;
           let bestD = hitRadius * hitRadius;
           for (const point of scatterPoints) {
@@ -2049,8 +2111,8 @@ function SeriesRechartsChart({
             ]}
             style={{
               position: "absolute",
-              left: scatterHover.x + 12,
-              top: scatterHover.y - 8,
+              left: scatterHover.x + 12 - hitBox.x,
+              top: scatterHover.y - 8 - hitBox.y,
               pointerEvents: "none",
               whiteSpace: "nowrap",
             }}

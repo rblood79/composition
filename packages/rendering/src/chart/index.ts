@@ -35,7 +35,11 @@ export {
   chartPendingScene,
 } from "./sceneStates";
 export { chartFrame } from "./frame";
-export { CHART_ZERO_BY_DEFAULT_TYPES, chartValueLabelBox } from "./layout";
+export {
+  CHART_ZERO_BY_DEFAULT_TYPES,
+  chartValueLabelBox,
+  legendColorsByCategory,
+} from "./layout";
 export type { ChartFrame } from "./frame";
 export {
   CHART_REFERENCE_DASH,

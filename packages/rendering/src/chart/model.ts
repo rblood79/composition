@@ -30,6 +30,7 @@ import type {
 import {
   CHART_TICK_COUNT,
   chartValueTicks,
+  legendColorsByCategory,
   resolveChartLayout,
 } from "./layout";
 import type { ChartLayout } from "./layout";
@@ -340,9 +341,7 @@ export function resolveChartModel(
   const byCategoryLegend =
     baseLayout.legendEntries.length > 0 &&
     baseLayout.legendEntries.length === input.categories.length &&
-    (props.chartType === "pie" ||
-      (props.chartType === "radial" && input.series.length <= 1) ||
-      (props.chartType === "bar" && props.colorBy === "category"));
+    legendColorsByCategory(props, input.series.length);
   const palette = Math.max(1, metrics.seriesCount);
   const legendEntries: readonly LegendEntry[] =
     byCategoryLegend && transformed !== input

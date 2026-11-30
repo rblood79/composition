@@ -115,10 +115,12 @@ export function sceneOf(
     tooltip: null,
     empty: false,
     // ADR-306 Phase 6 — 범위 선택 · 동기화도 targets 를 읽는다 (툴팁 상자는 host 가 `showTooltip` 으로 가른다).
+    //   hover 흐리기 (`Mark.focus` — sankey) 도 가리킨 target 으로 정해 툴팁을 꺼도 남긴다 (Codex 판독 2026-11-30).
     targets:
       ctx.props.showTooltip ||
       chartBrushMode(ctx.props) !== null ||
-      chartSyncGroup(ctx.props) !== ""
+      chartSyncGroup(ctx.props) !== "" ||
+      parts.marks.some((m) => m.kind !== "line" && m.focus !== undefined)
         ? (parts.targets ?? [])
         : [],
     ...(ctx.input.diagnostics.length > 0

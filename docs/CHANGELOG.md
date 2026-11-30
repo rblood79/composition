@@ -13,6 +13,81 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > - [CHANGELOG-2026-H1-archived.md](./CHANGELOG-2026-H1-archived.md) — 2026-02-22 ~ 06-30 (209 엔트리)
 > - [CHANGELOG-2025-archived.md](./CHANGELOG-2025-archived.md) — 2025 + 2026-02-15 이전 in-progress mixed 분량 (2026-05-15 아카이빙)
 
+## [Chart sankey hover 흐리기 — 노드 · 흐름을 가리키면 이어진 것만 (reaviz Sankey)] - 2026-11-30
+
+### Added
+
+- **sankey 의 노드 · 흐름을 가리키면 이어진 것만 남고 나머지는 흐려진다** (사용자 요청 — reaviz Sankey 는 범례 없이 차트 자체 hover 로 같은 동작):
+  - **노드를 가리키면** 그 노드 + 이어진 흐름 + 이웃 노드 (· 그 이름 · 값 글자) 가 남는다.
+  - **흐름을 가리키면** 그 흐름 + 양 끝 노드가 남는다.
+  - 남기는 범위는 한 단계까지다 (reaviz `onNodeActive` · `onLinkActive` 와 같다).
+  - 나머지는 0.3 이 되고 (범례 흐리기와 같은 값 — reaviz 는 노드 0.2 · 흐름 0.1), 전환은 100 ms ease-in-out 이다 (reaviz). 동작 줄이기면 바로 바뀐다.
+  - 키보드 방향키로 대상을 옮겨도 같다 (툴팁과 같은 가리킨 대상).
+  - `Show Tooltip` 을 꺼도 흐리기는 남는다. 툴팁 상자만 없다. family scene 은 툴팁을 끄면 가리킬 대상 (`targets`) 을 비웠는데, 흐릴 mark 가 있으면 남긴다 (`families/category/common.ts` `sceneOf` — Codex 판독).
+  - scene 이 mark 마다 남는 대상 목록 (`Mark.focus`) 을 싣고, DOM 이 가리킨 대상 (`ChartTarget.id`) 이 목록에 없으면 `data-chart-dim` 으로 흐린다. Canvas 는 hover 가 없어 그대로다.
+- **흐름 띠 어디를 가리켜도 잡힌다**: `ChartTarget.path` 를 추가했다. 채운 모양 안이면 그 흐름이다 (`Path2D` · `isPointInPath`).
+  - 전에는 띠 가운데 점 둘레 (반지름 + 12) 만 잡혀, 긴 흐름은 대부분 툴팁이 뜨지 않았다.
+- 위치:
+  - `packages/rendering/src/chart/{types.ts,families/network/links.ts}`
+  - `packages/shared/src/components/chart/{svgDecorations.tsx,FamilySceneHost.tsx}` (`chartFocusAttrs` · `ChartFocusStyle` · `renderMark` / `renderText` / `renderChartScene` 의 가리킨 대상). 흐리기 규칙은 그림 층 밖 형제라 G3 host 대조 (층의 자식 = scene mark) 는 그대로다.
+- 검증:
+  - `chartSankeyFocus.browser.test.tsx` 3건 (노드 · 흐름 띠 시작 쪽 · 툴팁 끔의 hover 와 방향키): 흐린 수 = scene 목록, 실제 불투명도 0.3, 벗어나면 0. 원복 RED 4가지 (모양 히트 · 가리킨 대상 전달 · 규칙 · 툴팁 끔의 대상) 가 모두 실패했다.
+  - 차트 브라우저 테스트 933건 (chart 688 + chart-a11y 245) 과 `chartParity` 183건이 통과했다.
+  - live `chart-legend-focus-live.mjs` 6번 (Publish sankey):
+    - Product page 노드를 가리키면 툴팁 `node-1`, 남음 11 · 흐림 5.
+    - 흐름 시작 쪽을 가리키면 `link-6`, 남음 3 · 흐림 13.
+    - 다른 차트로 옮기면 흐림 0.
+    - 두 번 연속 7/7, page error 0.
+    - 7번 (툴팁 끈 sankey): 노드를 가리키면 흐림 5, 툴팁 없음. 8/8.
+  - 하니스 함정: element 스크린샷 뒤 좌표 (2, 2) 로 옮겨도 Chrome 이 마지막 포인터를 sankey 안으로 다시 보내, 벗어나기는 locator hover 로 한다.
+
+## [Chart 범례 hover 흐리기 — legend focus (reaviz 대조 6차 9번)] - 2026-11-30
+
+### Added
+
+- **범례 항목을 가리키면 다른 시리즈 · 조각이 흐려진다** (사용자 요청 — 6차에서 보류한 9번):
+  - 가리킨 항목의 색만 남고, 나머지 시리즈 · 조각 · 범례 항목은 불투명도 0.3 이 된다. 벗어나면 돌아온다. 전환 시간은 150 ms ease-in 이다 (reaviz `DiscreteLegendEntry`). 동작 줄이기 설정이면 바로 바뀐다.
+  - 대상: line · area · bar · radar · scatter · radial 의 시리즈 범례, pie · radial 단일 시리즈 · bar 범주색의 범주 범례, family 시리즈 범례 (stream · marimekko · skyline). dumbbell 의 이전 · 이후 범례는 역할 색이라 흐리지 않는다.
+  - 열쇠는 범례 띠의 팔레트 색 번호다. 범례가 보여 주는 것이 색이라, 같은 색은 같이 남는다.
+  - 상태를 두지 않는다. 차트 안 `<style>` 의 CSS 규칙 `svg:has([data-chart-legend-key="k"]:hover)` 가 지금 가리키는 동안에만 맞는다. React 상태가 아니라서 Recharts 를 다시 그리지 않는다.
+  - 흐리는 것은 색 표시가 달린 가장 바깥 요소뿐이다 (`:not(.chart-key *)`).
+  - 점 (선 · 면 · radar) 은 Recharts 가 시리즈 층 밖에 그려 점마다 표시를 단다.
+  - 값 글자는 흐리지 않는다. family 의 값 글자와 같다.
+  - 터치로 들어온 범례에는 동작하지 않는다. 범례 항목에 포인터가 들어오거나 · 누르거나 · 움직일 때, touch 면 svg 에 `data-chart-legend-touch` 를 달고 마우스 · 펜이면 지운다. 기기 단위 media (`hover: hover`) 로 막지 않으므로 터치가 주 입력인 기기에 연결한 마우스는 흐리기가 된다. 표시가 남아도 흐림이 꺼진 쪽이다. 터치에서는 툴팁이 값을 알려 준다.
+  - DOM (Preview · Publish) 만의 동작이다. Canvas 에는 hover 가 없어 그림이 그대로다.
+- **범례 항목의 가리키는 영역** `LegendItem.hit` (띠 왼끝 ~ 글자 끝 · 범례 글자 줄 높이): 띠와 글자 사이 빈 곳에서도 hover 가 이어진다. Skia 는 그리지 않는다.
+
+### Fixed
+
+- **산점도에서 범례가 마우스를 받지 못했다.**
+  - **Why**: 툴팁용 점 찾기 상자 (`data-chart-scatter-hit`) 가 차트 전체를 덮었다. 이제 상자는 그림 영역 + 찾는 반지름이다. 범례 ↔ 그림 간격 16 이 반지름보다 넓어 겹치지 않는다.
+- **Codex 판독으로 고친 것** (판독 2026-11-30, 셋 다 수정을 되돌리면 테스트 RED):
+  - 점이 흐려지지 않았다.
+  - 막대가 두 번 흐려져 0.09 가 됐다. Recharts 가 Bar 의 className 을 막대 하나하나에도 넘기기 때문이다.
+  - 가리키던 범례를 끄고 다시 켜면 가리키지 않아도 흐렸다. 첫 판은 svg 에 JS 로 속성을 달았는데, 범례 항목이 pointerleave 없이 사라지면 속성이 남았다.
+  - 터치 브라우저에서 범례를 탭하고 손을 떼도 흐린 채였다. 터치 브라우저는 탭한 요소에 `:hover` 를 남긴다.
+  - 그것을 `@media (hover: hover)` 로 막은 판은 터치가 주 입력인 기기에 연결한 마우스로도 흐려지지 않았다.
+  - 마우스를 범례 위에 둔 채 같은 항목을 터치하면, 그 뒤 마우스를 항목 안에서 움직여도 다시 흐려지지 않았다. pointerenter 만 봐서다. 이제 pointermove 도 본다.
+- 위치:
+  - `packages/shared/src/components/chart/{svgDecorations.tsx,RechartsChart.tsx}` (`ChartLegendFocusStyle` · `renderLegendItem` · `chartKeyClass` · `markColorKey`)
+  - `packages/rendering/src/chart/{legend.ts,types.ts,layout.ts,model.ts}`. 범례 색 축 판정은 `legendColorsByCategory` 하나로 모았다.
+- 검증:
+  - `chartLegendFocus.browser.test.tsx` 18건:
+    - 시리즈 5종 · pie · radial · bar 범주색 · stream
+    - 6종 전수 검사: 시리즈 색으로 칠한 모든 요소의 화면 불투명도 (조상 곱) 를 본다.
+    - 범례 끔 · 끄고 다시 켜기 · 가리키는 중 다시 그리기
+    - 터치로 들어온 범례는 `:hover` 가 남아도 흐리지 않고, 마우스가 들어오면 다시 흐린다
+  - 원복 RED: 첫 판 5가지 (규칙 · Cell 표시 · 시리즈 층 표시 · 산점도 상자 · family 묶음) 와 판독 수정 6가지가 모두 실패했다. 터치 구분을 빼면 unit 이 실패하고, media 방식으로 돌아가면 live 5번이 실패한다.
+  - `legendShape.test.ts` 에 `hit` 과 색 축 판정을 추가했다.
+  - 기존 테스트 세 곳을 고쳤다:
+    - 장면 스냅샷 2건: `hit` 만 추가됐다.
+    - `chartParity` · `adr306CategoryHost`: 가리키는 상자와 묶음을 비교에서 뺀다.
+    - `adr217Scatter`: 상자 원점을 반영한다.
+  - live `chart-legend-focus-live.mjs` (Publish, 판독 수정 뒤 두 번 연속 6/6):
+    - 4번: 같은 창을 터치 기기로 에뮬레이트 (CDP `setTouchEmulationEnabled` → `hover: none`) 하고 실제 터치로 탭한다 (`Input.dispatchTouchEvent`). 탭한 항목에 `:hover` 가 남아도 흐린 것이 없다.
+    - 5번: 같은 터치 기기에서 마우스로 가리키면 흐린다. line 은 South 를 가리키면 North · West 와 범례 둘이 0.3 이 되고, 벗어나면 1 로 돌아온다. pie 는 Chrome 을 가리키면 나머지 조각 셋이 0.3 이 된다. Canvas 캡처는 그대로이고 page error 는 0 이다.
+  - 10여 회 중 2회는 line 에서 가리킨 뒤 항목이 `:hover` 가 아니었다. 항목 위치는 그대로였고 다시 재현되지 않았다. 「가리키는 중 다시 그리기」 반증 테스트는 GREEN 이다. 스크립트는 그때만 한 번 더 가리키고 결과에 `rehovered` 로 남긴다.
+
 ## [Chart bullet — 목표선 · 차이 띠 · 막대 자라기 (reaviz 대조 8차 2번)] - 2026-11-30
 
 ### Changed

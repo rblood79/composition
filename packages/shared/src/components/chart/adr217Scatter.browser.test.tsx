@@ -125,11 +125,14 @@ describe("ADR-217 P5 — DOM leg 산점도", () => {
     // hover — 첫 점 (x 1, y 10, 시리즈 a) 위에 pointer 를 두면 툴팁 (범주 라벨 + 시리즈 + 값), 벗어나면 사라진다.
     const [cx, cy] = centers(sceneD[0])[0];
     const hit = host.querySelector<HTMLElement>("[data-chart-scatter-hit]")!;
+    // 찾는 상자는 그림 영역 + 반지름 (범례가 pointer 를 받게 — 범례 hover 흐리기) — 차트 좌표 = 상자 위치 + 상자 안 좌표.
     const rect = hit.getBoundingClientRect();
+    const left = rect.left - parseFloat(hit.style.left);
+    const top = rect.top - parseFloat(hit.style.top);
     hit.dispatchEvent(
       new PointerEvent("pointermove", {
-        clientX: rect.left + cx,
-        clientY: rect.top + cy,
+        clientX: left + cx,
+        clientY: top + cy,
         bubbles: true,
       }),
     );
@@ -139,10 +142,11 @@ describe("ADR-217 P5 — DOM leg 산점도", () => {
     expect(
       host.querySelector(".react-aria-Chart-tooltip")!.textContent,
     ).toContain("a");
+    // 점에서 가장 먼 상자 모서리 — 점이 없는 자리.
     hit.dispatchEvent(
       new PointerEvent("pointermove", {
-        clientX: rect.left + 2,
-        clientY: rect.top + 2,
+        clientX: left + cx < rect.left + rect.width / 2 ? rect.right - 1 : rect.left + 1,
+        clientY: top + cy < rect.top + rect.height / 2 ? rect.bottom - 1 : rect.top + 1,
         bubbles: true,
       }),
     );

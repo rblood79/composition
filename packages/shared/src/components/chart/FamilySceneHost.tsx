@@ -25,6 +25,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Customized, ScatterChart, XAxis, YAxis } from "recharts";
 import {
+  ChartFocusStyle,
   paintVar,
   renderChartScene,
   renderMark,
@@ -42,6 +43,22 @@ import {
 import { useChartInks } from "./useChartInks";
 import { startChartCount } from "./chartCount";
 
+/** 채운 모양 히트 (`ChartTarget.path`) — path data 마다 `Path2D` 하나, 판정은 2D context 의 `isPointInPath`. */
+const hitPaths = new Map<string, Path2D>();
+let hitContext: CanvasRenderingContext2D | null | undefined;
+function insidePath(d: string, x: number, y: number): boolean {
+  if (hitContext === undefined)
+    hitContext = document.createElement("canvas").getContext("2d");
+  if (!hitContext) return false;
+  let path = hitPaths.get(d);
+  if (!path) {
+    if (hitPaths.size > 2000) hitPaths.clear();
+    path = new Path2D(d);
+    hitPaths.set(d, path);
+  }
+  return hitContext.isPointInPath(path, x, y);
+}
+
 function hitTarget(
   targets: readonly ChartTarget[],
   x: number,
@@ -50,6 +67,14 @@ function hitTarget(
   let best = -1;
   let bestDistance = Infinity;
   targets.forEach((target, i) => {
+    if (target.path !== undefined) {
+      // 채운 모양 안 (sankey 흐름 띠) — 뒤에 오는 대상 (노드 사각형) 이 겹치면 그쪽이 이긴다.
+      if (insidePath(target.path, x, y)) {
+        best = i;
+        bestDistance = -1;
+      }
+      return;
+    }
     if (target.arc) {
       // 고리 조각 안 (반지름 · 각도 — 12 시 = 0, 시계 방향).
       const { cx, cy, r0, r1, a0, a1 } = target.arc;
@@ -92,20 +117,31 @@ function FamilySceneLayer({
   chartType,
   scene,
   inkOf,
+  active,
 }: {
   attach: (node: SVGGElement | null) => void;
   chartType: string;
   scene: ChartScene;
   inkOf: (n: number) => string | undefined;
+  /** 가리킨 대상 (target id) — 차트 hover 흐리기 (`Mark.focus`, sankey). */
+  active: string | null;
 }) {
+  // 흐리기 규칙은 그림 층 밖 형제 — 층의 자식은 scene mark 와 1:1 (G3 host 대조).
+  const focusable = useMemo(
+    () => scene.marks.some((m) => m.kind !== "line" && m.focus !== undefined),
+    [scene],
+  );
   return (
-    <g
-      ref={attach}
-      data-chart-family={chartType}
-      data-chart-mark-count={scene.marks.length}
-    >
-      {renderChartScene(scene, inkOf)}
-    </g>
+    <>
+      <g
+        ref={attach}
+        data-chart-family={chartType}
+        data-chart-mark-count={scene.marks.length}
+      >
+        {renderChartScene(scene, inkOf, active)}
+      </g>
+      {focusable ? <ChartFocusStyle /> : null}
+    </>
   );
 }
 
@@ -327,6 +363,7 @@ export function FamilySceneHost({
             chartType={props.chartType}
             scene={scene}
             inkOf={(n) => inks.get(n)}
+            active={target?.id ?? null}
           />
         }
       />

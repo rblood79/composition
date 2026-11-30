@@ -139,8 +139,16 @@ function compare(scene: ChartScene) {
     ...(scene.legend?.items.flatMap((i) => [i.swatch, i.text]) ?? []),
   ];
   // gradient 칠 (막대 · 면 — 2026-11-29 · 30) 은 path 앞에 `defs` 를 둔다 — 마크가 아니라 건너뛴다.
-  const elements = Array.from(g.children).filter(
-    (el) => el.tagName !== "defs",
+  // 범례 hover 흐리기 (2026-11-30) 의 묶음 — 색 번호 묶음 (`g.chart-key`) · 범례 항목 (`g[data-chart-legend-key]`)
+  //   은 풀어 읽고, 항목의 가리키는 상자 (`data-chart-legend-hit`) · 흐리기 규칙 (`style`) 은 마크가 아니라 건너뛴다.
+  const flat = (el: Element): Element[] =>
+    el.matches("g.chart-key, g[data-chart-legend-key]")
+      ? Array.from(el.children).flatMap(flat)
+      : el.matches("defs, style, rect[data-chart-legend-hit]")
+        ? []
+        : [el];
+  const elements = Array.from(g.children).flatMap(
+    flat,
   ) as SVGGraphicsElement[];
   // 칠 색 — gradient 면 그 stop 색 (`AreaGradient` — style 의 stop-color), 아니면 fill 속성.
   const fillOf = (el: Element): string | null => {

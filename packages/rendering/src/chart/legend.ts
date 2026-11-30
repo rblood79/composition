@@ -189,6 +189,12 @@ export function buildLegend(input: LegendInput): LegendScene | null {
     items.push({
       label,
       seriesIndex: entry.colorIndex,
+      hit: {
+        x: r2(x),
+        y: r2(y),
+        w: r2(width),
+        h: r2(rowHeight - LEGEND_ROW_GAP),
+      },
       swatch: {
         kind: "rect",
         x: r2(x),
