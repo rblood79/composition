@@ -160,6 +160,9 @@ const ALTERNATIVES: Record<string, unknown[]> = {
   dotRadius: [8],
   // 2026-12-01 — reaviz 기본 그리기 대조 (점 자리 — 점을 켰을 때만 보인다).
   dotPosition: ["first", "last"],
+  // 2번 묶음 — 막대 최소 길이. pie `displayAllLabels` 는 이 표본에 6° 미만 조각이 없어 갈리지 않는다
+  //   (`reavizRound2.test.ts` 가 작은 조각 행으로 잰다).
+  barMinHeight: [100],
 };
 
 /** scene 이 아니라 Preview · Publish 의 실행 상태가 읽는 prop — 「보이는데 안 읽힘」 검사에서 뺀다. */
@@ -339,6 +342,11 @@ const FAMILY_ALTERNATIVES: Record<string, unknown[]> = {
   cellPadding: [10],
   // 2026-12-01 — marimekko 값 끝 선 (기본 켬).
   rangeLines: [false],
+  // 2026-12-01 2번 묶음 — sankey 흐름 불투명도 · treemap 머리글 · 여백. sankey `nodeSort` 는 표본 행의 세 순서가
+  //   같아 (입력 순서 = 큰 값 순서 = 이완 순서) 갈리지 않는다 (`reavizRound2.test.ts` 가 다른 행으로 잰다).
+  linkOpacity: [60],
+  tilePaddingTop: [30],
+  tilePaddingOuter: [6],
   cellRadius: [0, 6],
   nodeAlign: ["left", "right", "center"],
   nodeLabelPosition: ["inside"],

@@ -745,6 +745,30 @@ export const chartBinding: PrimitiveBinding = {
         defaultWhen: [{ when: readingIs("nodeAlign"), value: "justify" }],
         visibleWhen: readingIs("nodeAlign"),
       },
+      // reaviz `SankeyLink` `opacity` · `Sankey` `nodeSort` (2026-12-01 2번 묶음 — d3-sankey `nodeSort`: 미지정 =
+      //   위치 순, null = 입력 순서, 함수 = 그 순서).
+      linkOpacity: {
+        kind: "number",
+        label: "Link Opacity (%)",
+        section: "appearance",
+        min: 5,
+        max: 100,
+        step: 1,
+        defaultWhen: [{ when: readingIs("linkOpacity"), value: 32 }],
+        visibleWhen: readingIs("linkOpacity"),
+      },
+      nodeSort: {
+        kind: "enum",
+        label: "Node Order",
+        section: "appearance",
+        options: [
+          { value: "auto", label: "Auto" },
+          { value: "input", label: "Data Order" },
+          { value: "value", label: "Largest First" },
+        ],
+        defaultWhen: [{ when: readingIs("nodeSort"), value: "auto" }],
+        visibleWhen: readingIs("nodeSort"),
+      },
       nodeLabelPosition: {
         kind: "enum",
         label: "Node Label Position",
@@ -767,6 +791,27 @@ export const chartBinding: PrimitiveBinding = {
         step: 1,
         defaultWhen: [{ when: readingIs("tilePadding"), value: 2 }],
         visibleWhen: readingIs("tilePadding"),
+      },
+      // reaviz `TreeMap` `paddingTop` · `paddingOuter` (2026-12-01 2번 묶음). 머리글 높이는 비우면 글자 1.5 줄
+      //   (글자 크기를 따른다 — 패널 기준값 없음), 글자보다 낮으면 머리글 이름을 쓰지 않는다.
+      tilePaddingTop: {
+        kind: "number",
+        label: "Group Header Height",
+        section: "appearance",
+        min: 0,
+        max: 60,
+        step: 1,
+        visibleWhen: readingIs("tilePaddingTop"),
+      },
+      tilePaddingOuter: {
+        kind: "number",
+        label: "Group Padding",
+        section: "appearance",
+        min: 0,
+        max: 20,
+        step: 1,
+        defaultWhen: [{ when: readingIs("tilePaddingOuter"), value: 0 }],
+        visibleWhen: readingIs("tilePaddingOuter"),
       },
       tileLabelAlign: {
         kind: "enum",
@@ -868,6 +913,28 @@ export const chartBinding: PrimitiveBinding = {
         label: "Explode",
         section: "appearance",
         visibleWhen: readingIs("explode"),
+      },
+      // reaviz `PieArcSeries` `displayAllLabels` · `Bar` `minHeight` (2026-12-01 2번 묶음).
+      displayAllLabels: {
+        kind: "boolean",
+        label: "All Labels",
+        section: "appearance",
+        visibleWhen: {
+          all: [
+            readingIs("displayAllLabels"),
+            { key: "showValueLabels", equals: true },
+          ],
+        },
+      },
+      barMinHeight: {
+        kind: "number",
+        label: "Bar Min Length",
+        section: "appearance",
+        min: 0,
+        max: 100,
+        step: 1,
+        defaultWhen: [{ when: readingIs("barMinHeight"), value: 0 }],
+        visibleWhen: readingIs("barMinHeight"),
       },
       lineWidth: {
         kind: "number",

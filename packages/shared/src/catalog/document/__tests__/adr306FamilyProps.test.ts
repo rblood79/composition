@@ -180,6 +180,13 @@ describe("ADR-306 G3 — family prop 전달 목록 하나 (R2)", () => {
         "explode",
         "lineWidth",
         "dotPosition",
+        // 2번 묶음 (2026-12-01).
+        "displayAllLabels",
+        "barMinHeight",
+        "linkOpacity",
+        "nodeSort",
+        "tilePaddingTop",
+        "tilePaddingOuter",
       ].sort(),
     );
   });

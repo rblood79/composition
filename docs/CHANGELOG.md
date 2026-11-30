@@ -14,6 +14,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > - [CHANGELOG-2026-H1-archived.md](./CHANGELOG-2026-H1-archived.md) — 2026-02-22 ~ 06-30 (209 엔트리)
 > - [CHANGELOG-2025-archived.md](./CHANGELOG-2025-archived.md) — 2025 + 2026-02-15 이전 in-progress mixed 분량 (2026-05-15 아카이빙)
 
+## [Chart reaviz 프로퍼티 2번 묶음 — treemap 머리글 · 여백 · sankey 흐름 · 노드 순서 · 원형 모든 이름표 · 막대 최소 길이] - 2026-12-01
+
+### Added
+
+- **treemap `tilePaddingTop` · `tilePaddingOuter`** (reaviz `TreeMap` `paddingTop` · `paddingOuter` — 사용자 「추천 순서대로」 2번 묶음): 묶음 머리글 높이 (비우면 글자 1.5 줄 — 그전 그림, 글자보다 낮게 주면 머리글 이름을 쓰지 않는다) · 묶음 안쪽 여백 (기본 0). 위치: `families/network/tree.ts` `treemapLayout`.
+- **sankey `linkOpacity` · `nodeSort`** (reaviz `SankeyLink` `opacity` · `Sankey` `nodeSort`): 흐름 칠 불투명도 % (기본 32 — 그전 값, 강조 흐름은 +23) · 열 안 노드 순서 Auto (이완하며 위치 순 — 그전) · Data Order (처음 나온 순서 고정 — d3-sankey `nodeSort(null)`) · Largest First (큰 값부터 고정). 위치: `families/network/flow.ts` `sankeyPlace` `order`.
+- **pie `displayAllLabels`** (reaviz `PieArcSeries`): 6° 미만 조각에도 바깥 이름표 (자리가 없으면 여전히 뺀다). 값 이름표를 켰을 때만 보이는 칸. scene · DOM 이 같은 `chartPieShape` → `pieOutsideLabels` 를 부른다.
+- **bar `barMinHeight`** (reaviz `Bar` `minHeight` = Recharts `minPointSize`, 0 ~ 100 px): 짧은 막대를 최소 길이로 — 양수 · 0 은 값 쪽, 음수는 반대쪽으로, 바닥선 쪽 끝은 그대로 (Recharts `Bar.js` 의 계산을 옮긴 `applyBarMinLength`, DOM 은 `minPointSize`).
+- 이번 묶음에서 뺀 것 (사용자가 고른 순서 밖): calendar `view: month` · radial `curved: false`.
+
+### Tests
+
+- `reavizRound2.test.ts` (scene 7) · `reavizSeriesProps.browser.test.tsx` 막대 최소 길이 DOM 상자 = scene (작은 양수 · 음수), 원형 작은 조각 이름표 DOM = scene. 차등 오라클 후보 `barMinHeight` · `linkOpacity` · `tilePaddingTop` · `tilePaddingOuter` — `displayAllLabels` · `nodeSort` 는 오라클 표본에서 그림이 갈리지 않아 (작은 조각 없음 · 세 순서가 같음) 전용 행으로 잰다.
+- 원복 RED 13/13. live `chart-reaviz-round2-live.mjs` 5/5.
+
 ## [Chart reaviz 기본 그리기 대조 — 누적 막대 · marimekko · heatmap · 점 자리] - 2026-12-01
 
 ### Changed

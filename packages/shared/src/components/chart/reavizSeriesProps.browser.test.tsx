@@ -329,3 +329,79 @@ it.each(["line", "area"] as const)(
     }
   },
 );
+
+// 2번 묶음 (2026-12-01) — 막대 최소 길이 (Recharts `minPointSize`) · 원형 작은 조각 이름표 = scene.
+it("막대 최소 길이 — DOM 막대 path = scene 막대 상자 (작은 값 · 음수 포함)", async () => {
+  const small: ChartRow[] = [
+    { category: "Mon", value: 30, series: "A" },
+    { category: "Tue", value: 0.4, series: "A" },
+    { category: "Wed", value: -0.6, series: "A" },
+  ];
+  const patch = { chartType: "bar" as const, barMinHeight: 14 };
+  const host = mount(patch, small);
+  const bars = () =>
+    Array.from(host.querySelectorAll<SVGPathElement>("path.recharts-rectangle"));
+  await vi.waitFor(() => expect(bars().length).toBe(3));
+  const expected = (
+    sceneOf(patch, small).marks.filter(
+      (m) => m.kind === "rect" && m.fillGradient,
+    ) as RectMark[]
+  )
+    .map((m) => barRectPath(m.x, m.y, m.w, m.h, m.radius))
+    .sort((p, q) => sortKey(p) - sortKey(q));
+  const actual = bars()
+    .map((b) => b.getAttribute("d")!)
+    .sort((p, q) => sortKey(p) - sortKey(q));
+  expect(actual).toHaveLength(3);
+  // Recharts 는 음수 막대를 음수 높이 path 로 낸다 — 같은 상자로 맞춘다 (`M x,y h w v h`).
+  const box = (d: string) => {
+    const [x, y, w, h] = numbers(d);
+    return [Math.min(x, x + w), Math.min(y, y + h), Math.abs(w), Math.abs(h)];
+  };
+  const byX = (a: number[], b: number[]) => a[0] - b[0];
+  const domBoxes = actual.map(box).sort(byX);
+  const sceneBoxes = expected.map(box).sort(byX);
+  domBoxes.forEach((b, i) =>
+    b.forEach((v, k) =>
+      expect(Math.abs(v - sceneBoxes[i][k]), `${b} vs ${sceneBoxes[i]}`).toBeLessThanOrEqual(0.6),
+    ),
+  );
+  // 짧은 두 막대는 14px.
+  const heights = (
+    sceneOf(patch, small).marks.filter((m) => m.kind === "rect") as RectMark[]
+  ).map((m) => m.h);
+  expect(heights.filter((h) => h === 14)).toHaveLength(2);
+});
+
+it("원형 displayAllLabels — 작은 조각 이름표가 DOM 에도 (scene 글자 = DOM 글자)", async () => {
+  const pieRows: ChartRow[] = [
+    { category: "Big", value: 97 },
+    { category: "Mid", value: 30 },
+    { category: "Tiny", value: 1 },
+  ];
+  for (const displayAllLabels of [false, true]) {
+    const patch = {
+      chartType: "pie" as const,
+      showValueLabels: true,
+      labelKey: "category" as const,
+      displayAllLabels,
+    };
+    const host = mount(patch, pieRows);
+    await vi.waitFor(() =>
+      expect(host.querySelectorAll("path.recharts-sector").length).toBe(3),
+    );
+    const expected = (sceneOf(patch, pieRows).marks as Mark[])
+      .filter((m) => m.kind === "text" && m.role === "value")
+      .map((m) => (m as Extract<Mark, { kind: "text" }>).text)
+      .sort();
+    expect(expected.includes("Tiny")).toBe(displayAllLabels);
+    await vi.waitFor(() => {
+      const texts = Array.from(host.querySelectorAll("text")).map(
+        (t) => t.textContent,
+      );
+      for (const t of expected) expect(texts).toContain(t);
+      expect(texts.includes("Tiny")).toBe(displayAllLabels);
+    });
+    cleanup?.();
+  }
+});

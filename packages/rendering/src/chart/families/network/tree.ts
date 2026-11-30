@@ -144,6 +144,8 @@ export function treemapLayout(
   plot: Box,
   head: number,
   gap = GAP,
+  /** 묶음 안쪽 여백 (px — reaviz `TreeMap` `paddingOuter`, 2026-12-01). 머리글 아래 · 묶음 네 변. */
+  outer = 0,
 ): { cells: TreemapCell[]; groups: TreemapCell[] } {
   const cells: TreemapCell[] = [];
   const groups: TreemapCell[] = [];
@@ -158,7 +160,14 @@ export function treemapLayout(
       if (k.children.length) {
         const h = grouped && r.h > head + 18 && r.w > 40 ? head : 0;
         groups.push({ node: k, rect: r });
-        place(k, { x: r.x, y: r.y + h, w: r.w, h: r.h - h });
+        // 안쪽 여백은 묶음이 그만큼 클 때만 (칸이 사라지지 않게).
+        const o = r.w > outer * 2 + 4 && r.h - h > outer * 2 + 4 ? outer : 0;
+        place(k, {
+          x: r.x + o,
+          y: r.y + h + o,
+          w: r.w - o * 2,
+          h: r.h - h - o * 2,
+        });
       } else cells.push({ node: k, rect: r });
     });
   };
@@ -179,9 +188,12 @@ export function treemapScene(ctx: CategoryContext) {
   if (!(total > 0) || outer.w <= 0 || outer.h <= 0) return noDataScene(ctx);
   const { props, input } = ctx;
   const fx = input.formatValue;
-  const head = Math.round(fontSize * 1.5);
+  // 묶음 머리글 높이 · 안쪽 여백 — reaviz `TreeMap` `paddingTop` · `paddingOuter` (2026-12-01). 기본 = 그전 그림
+  //   (머리글 글자 1.5 줄 · 여백 0).
+  const head = numberOption(props.tilePaddingTop, Math.round(fontSize * 1.5), 0, 60);
   const gap = numberOption(props.tilePadding, GAP, 0, 20);
-  const { cells, groups } = treemapLayout(model, outer, head, gap);
+  const inset = numberOption(props.tilePaddingOuter, 0, 0, 20);
+  const { cells, groups } = treemapLayout(model, outer, head, gap, inset);
   // 칸 안 글자 가로 자리 — reaviz `TreeMapLabel` `placement` (start · middle · end, 2026-12-01).
   const align =
     props.tileLabelAlign === "middle" || props.tileLabelAlign === "end"
@@ -274,7 +286,8 @@ export function treemapScene(ctx: CategoryContext) {
     });
   });
   for (const g of groups) {
-    if (!(g.rect.h > head + 18 && g.rect.w > 40)) continue;
+    // 머리글 자리가 글자보다 낮으면 (`tilePaddingTop` 을 줄인 차트) 머리글 글자를 쓰지 않는다.
+    if (!(g.rect.h > head + 18 && g.rect.w > 40) || head < fontSize) continue;
     const text = fitText(
       `${g.node.label} ${pct((g.node.value / total) * 100)}`,
       g.rect.w - gap - 2,

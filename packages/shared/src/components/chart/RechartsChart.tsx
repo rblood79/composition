@@ -1650,6 +1650,10 @@ function SeriesRechartsChart({
                         : undefined
                   }
                   shape={barShape}
+                  // 막대 최소 길이 (reaviz `Bar` `minHeight`) — scene `applyBarMinLength` 가 같은 규칙을 옮겼다.
+                  {...(barStyle.minHeight > 0
+                    ? { minPointSize: barStyle.minHeight }
+                    : {})}
                   // 배경 막대 (reaviz `GuideBar` — scene `buildBarMarks` 의 `guides`): 누적은 범주마다 하나라 첫 시리즈만.
                   {...(barStyle.guide && (!isRange || si === 0)
                     ? { background: guideBarShape(barStyle.radius) }

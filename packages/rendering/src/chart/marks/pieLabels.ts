@@ -74,8 +74,11 @@ export function pieOutsideLabels(input: {
   plot: Rect;
   slices: readonly PieLabelSlice[];
   fontSize: number;
+  /** 작은 조각에도 (`PIE_LABEL_MIN_SWEEP` 미만 — reaviz `displayAllLabels`). 자리가 없으면 여전히 뺀다. */
+  allLabels?: boolean;
 }): { leaders: PathMark[]; labels: TextMark[] } {
   const { cx, cy, outer, plot, slices, fontSize } = input;
+  const minSweep = input.allLabels ? 0 : PIE_LABEL_MIN_SWEEP;
   const leaders: PathMark[] = [];
   const labels: TextMark[] = [];
   if (outer <= 0) return { leaders, labels };
@@ -85,7 +88,7 @@ export function pieOutsideLabels(input: {
   type Item = { slice: PieLabelSlice; right: boolean; y: number };
   const sides: [Item[], Item[]] = [[], []];
   for (const slice of slices) {
-    if (slice.text === "" || slice.sweep < PIE_LABEL_MIN_SWEEP) continue;
+    if (slice.text === "" || slice.sweep < minSweep) continue;
     const [x1, y1] = at(cx, cy, outer + PIE_LABEL_ELBOW, slice.mid);
     const right = x1 >= cx;
     sides[right ? 1 : 0].push({ slice, right, y: y1 });

@@ -217,7 +217,14 @@ export interface SankeyBox {
   nodeWidth: number;
   nodePadding: number;
   iterations?: number;
+  /**
+   * 열 안 노드 순서 — reaviz `Sankey` `nodeSort` (d3-sankey `sankey.nodeSort`, 2026-12-01): `auto` = 이완하며 위치 순
+   * (d3 기본 — sort 미지정), `input` = 데이터에 처음 나온 순서 고정 (d3 `nodeSort(null)`), `value` = 큰 값부터 고정.
+   */
+  order?: SankeyNodeOrder;
 }
+
+export type SankeyNodeOrder = "auto" | "input" | "value";
 
 /** 크기 의존 단계 — 열 x · 노드 높이 · 이완 · 겹침 해소 · 연결 띠 자리. 그래프를 제자리에서 고친다. */
 export function sankeyPlace(graph: SankeyGraph, box: SankeyBox): void {
@@ -232,6 +239,11 @@ export function sankeyPlace(graph: SankeyGraph, box: SankeyBox): void {
   }
   const columns: SankeyNode[][] = Array.from({ length: nLayers }, () => []);
   nodes.forEach((n) => columns[n.layer].push(n));
+  const order = box.order ?? "auto";
+  // d3-sankey `initializeNodeBreadths` — sort 가 있으면 열을 그 순서로 (`value` = 큰 값부터, 같으면 입력 순서).
+  if (order === "value")
+    for (const col of columns)
+      col.sort((a, b) => b.value - a.value || a.index - b.index);
   const maxCount = columns.reduce((m, c) => Math.max(m, c.length), 1);
   const py = Math.min(box.nodePadding, (height / maxCount) * 0.6);
   let ky = Infinity;
@@ -253,7 +265,8 @@ export function sankeyPlace(graph: SankeyGraph, box: SankeyBox): void {
 
   const center = (n: SankeyNode) => (n.y0 + n.y1) / 2;
   const resolve = (col: SankeyNode[]) => {
-    col.sort((a, b) => a.y0 - b.y0);
+    // d3-sankey `resolveCollisions` — sort 를 지정하지 않았을 때만 위치 순으로 다시 놓는다 (지정하면 순서 고정).
+    if (order === "auto") col.sort((a, b) => a.y0 - b.y0);
     let y = y0;
     for (const n of col) {
       const dy = y - n.y0;

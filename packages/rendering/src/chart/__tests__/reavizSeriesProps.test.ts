@@ -51,6 +51,7 @@ describe("bar — reaviz Bar · BarSeries · BarLabel", () => {
       guide: false,
       rangeLines: false,
       labelPosition: "top",
+      minHeight: 0,
     });
     expect(chartBarPadding({ chartType: "bar" })).toBeCloseTo(0.1, 10);
     // 막대가 아닌 종류는 barPadding 을 읽지 않는다.

@@ -62,6 +62,8 @@ export interface ChartBarStyle {
   guide: boolean;
   rangeLines: boolean;
   labelPosition: ChartBarLabelPosition;
+  /** 막대 최소 길이 px (reaviz `Bar` `minHeight` = Recharts `minPointSize`, 0 = 없음). */
+  minHeight: number;
 }
 
 export type ChartBarLabelPosition = "top" | "center" | "bottom";
@@ -78,6 +80,7 @@ export function chartBarStyle(props: {
   rangeLines?: unknown;
   valueLabelPosition?: unknown;
   stackType?: unknown;
+  barMinHeight?: unknown;
 }): ChartBarStyle {
   return {
     radius: clampNumber(props.barRadius, 0, 50),
@@ -94,7 +97,31 @@ export function chartBarStyle(props: {
       props.valueLabelPosition === "bottom"
         ? props.valueLabelPosition
         : "top",
+    minHeight: clampNumber(props.barMinHeight, 0, 100),
   };
+}
+
+/**
+ * 막대 최소 길이 — Recharts `Bar` `minPointSize` (`cartesian/Bar.js` 의 막대 좌표 계산) 와 같은 규칙: 길이가 `min` 보다
+ * 짧으면 `min` 으로, 양수 · 0 은 값 쪽 (세로 위 · 가로 오른쪽), 음수는 반대쪽으로 늘린다 — 바닥선 쪽 끝은 그대로.
+ * 누적 칸에도 같다 (Recharts 는 칸마다 따로 늘려 옆 칸과 겹친다).
+ */
+export function applyBarMinLength(
+  mark: { x: number; y: number; w: number; h: number },
+  raw: number,
+  orientation: ChartOrientation,
+  min: number,
+): void {
+  if (!(min > 0)) return;
+  if (orientation === "horizontal") {
+    if (mark.w >= min) return;
+    if (raw < 0) mark.x = r2(mark.x + mark.w - min);
+    mark.w = r2(min);
+    return;
+  }
+  if (mark.h >= min) return;
+  if (raw >= 0) mark.y = r2(mark.y + mark.h - min);
+  mark.h = r2(min);
 }
 
 /** 범주 사이 틈 비율 (reaviz `BarSeries` `padding` — 막대 차트만, 기본 10 % · 0 ~ 90). */
@@ -393,6 +420,7 @@ export function buildBarMarks(input: BarMarkInput): BarMarks {
     inside: boolean,
     categoryIndex: number,
   ): void => {
+    applyBarMinLength(mark, raw, orientation, style.minHeight);
     // 채우기 gradient — 면과 같은 값 (바닥선 쪽 0.3 → 80 % 지점 1, 사용자 결정 2026-11-29). 누적 칸도
     //   바닥선 (값 0) 기준이라 바닥선에 가까운 끝이 옅다.
     //   누적 칸은 reaviz 누적 막대의 칸 gradient (`barFillGradient`).

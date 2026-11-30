@@ -563,6 +563,18 @@ export interface ChartProps {
   valueLabelPosition?: "top" | "center" | "bottom";
   /** 조각 바깥 반지름 ∝ 값 (pie, 기본 false — reaviz `PieArcSeries` `explode`). */
   explode?: boolean;
+  /** 작은 조각 (6° 미만) 에도 바깥 이름표 (pie, 기본 false — reaviz `PieArcSeries` `displayAllLabels`). */
+  displayAllLabels?: boolean;
+  /** 막대 최소 길이 px (bar, 기본 0 — reaviz `Bar` `minHeight` · Recharts `minPointSize`). */
+  barMinHeight?: number;
+  /** sankey 흐름 칠 불투명도 % (기본 32 — reaviz `SankeyLink` `opacity`). */
+  linkOpacity?: number;
+  /** sankey 열 안 노드 순서 (기본 auto — reaviz `Sankey` `nodeSort`). */
+  nodeSort?: "auto" | "input" | "value";
+  /** treemap 묶음 머리글 높이 px (기본 글자 1.5 줄 — reaviz `TreeMap` `paddingTop`). */
+  tilePaddingTop?: number;
+  /** treemap 묶음 안쪽 여백 px (기본 0 — reaviz `TreeMap` `paddingOuter`). */
+  tilePaddingOuter?: number;
   /** 선 두께 px (line · area, 기본 rule `chart.lineWidth` — reaviz `Line` `strokeWidth`). */
   lineWidth?: number;
   /** 점 자리 (line · area 의 `showDots` — 전부 · 첫 점 · 끝 점, reaviz `PointSeries` `show`). */

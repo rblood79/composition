@@ -53,12 +53,15 @@ export interface ChartPieShape {
   padAngle: number;
   cornerRadius: number;
   explode: boolean;
+  /** 작은 조각에도 바깥 이름표 (reaviz `PieArcSeries` `displayAllLabels` — 기본 6° 미만 조각은 뺀다). */
+  allLabels: boolean;
 }
 
 export function chartPieShape(props: {
   padAngle?: unknown;
   cornerRadius?: unknown;
   explode?: unknown;
+  displayAllLabels?: unknown;
 }): ChartPieShape {
   const num = (v: unknown, max: number) =>
     typeof v === "number" && Number.isFinite(v)
@@ -68,6 +71,7 @@ export function chartPieShape(props: {
     padAngle: num(props.padAngle, 20),
     cornerRadius: num(props.cornerRadius, 100),
     explode: props.explode === true,
+    allLabels: props.displayAllLabels === true,
   };
 }
 
@@ -530,6 +534,7 @@ export function buildPieMarks(input: PieMarkInput): PieMarks {
       plot,
       slices: outside,
       fontSize,
+      allLabels: input.shape?.allLabels === true,
     });
     leaders = placed.leaders;
     outsideLabels = placed.labels;

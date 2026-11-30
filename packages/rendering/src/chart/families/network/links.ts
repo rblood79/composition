@@ -45,6 +45,9 @@ export function flowLinks(ctx: CategoryContext): FlowLinkIn[] | null {
   return out;
 }
 
+/** sankey 흐름 칠 불투명도 기본 (%) — `linkOpacity`. */
+export const SANKEY_LINK_OPACITY = 32;
+
 // ── sankey ──────────────────────────────────────────────────────────────
 
 export function sankeyModel(ctx: CategoryContext): SankeyGraph | null {
@@ -122,6 +125,10 @@ export function sankeyScene(ctx: CategoryContext) {
     height: Math.max(1, outer.h - 8),
     nodeWidth,
     nodePadding: numberOption(props.nodePadding, 14, 0, 60),
+    order:
+      props.nodeSort === "input" || props.nodeSort === "value"
+        ? props.nodeSort
+        : "auto",
   });
   // 강조 = 마지막 열에서 가장 큰 노드.
   let top = -1;
@@ -161,6 +168,9 @@ export function sankeyScene(ctx: CategoryContext) {
   //   강조 하나). 강조 (`highlight`) 는 흐름의 불투명도로 남는다.
   const palette = Math.max(1, ctx.metrics.seriesCount);
   const nodeColor = (index: number) => index % palette;
+  // 흐름 불투명도 — reaviz `SankeyLink` `opacity` (2026-12-01, % · 기본 32 — 그전 값), 강조 흐름은 +23 (그전 0.55).
+  const rest = numberOption(props.linkOpacity, SANKEY_LINK_OPACITY, 5, 100) / 100;
+  const hotOpacity = Math.min(1, Math.round((rest + 0.23) * 100) / 100);
   const marks: Mark[] = [];
   const texts: TextMark[] = [];
   const targets: ChartTarget[] = [];
@@ -193,12 +203,12 @@ export function sankeyScene(ctx: CategoryContext) {
         stops: [
           {
             offset: 0,
-            opacity: hot ? 0.55 : 0.32,
+            opacity: hot ? hotOpacity : rest,
             series: nodeColor(l.source.index),
           },
           {
             offset: 1,
-            opacity: hot ? 0.55 : 0.32,
+            opacity: hot ? hotOpacity : rest,
             series: nodeColor(l.target.index),
           },
         ],

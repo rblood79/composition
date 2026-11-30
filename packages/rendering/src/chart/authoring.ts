@@ -132,6 +132,8 @@ const PIE_OPTIONS: readonly (keyof ChartProps & string)[] = [
   "padAngle",
   "cornerRadius",
   "explode",
+  // reaviz `PieArcSeries` `displayAllLabels` (2026-12-01 2번 묶음).
+  "displayAllLabels",
 ];
 const SCATTER_OPTIONS: readonly (keyof ChartProps & string)[] = [
   "sizeRange",
@@ -298,6 +300,8 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       "guideBar",
       "rangeLines",
       "valueLabelPosition",
+      // reaviz `Bar` `minHeight` (2026-12-01 2번 묶음 — Recharts `minPointSize`).
+      "barMinHeight",
     ],
   ),
   descriptor(
@@ -814,7 +818,15 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     ],
     "Default",
     // reaviz `TreeMap` `paddingInner` · `TreeMapLabel` `placement` → `tilePadding` · `tileLabelAlign`.
-    ["labelKey", "sort", "tilePadding", "tileLabelAlign"],
+    // reaviz `TreeMap` `paddingTop` · `paddingOuter` (2026-12-01 2번 묶음).
+    [
+      "labelKey",
+      "sort",
+      "tilePadding",
+      "tileLabelAlign",
+      "tilePaddingTop",
+      "tilePaddingOuter",
+    ],
   ),
   descriptor(
     "sunburst",
@@ -848,7 +860,15 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     [["thin", "Thin Nodes", { nodeWidth: 4 }]],
     "Default",
     // reaviz `Sankey` `justification` · `labelPosition` → `nodeAlign` · `nodeLabelPosition`.
-    ["nodeWidth", "nodePadding", "nodeAlign", "nodeLabelPosition"],
+    // reaviz `SankeyLink` `opacity` · `Sankey` `nodeSort` (2026-12-01 2번 묶음).
+    [
+      "nodeWidth",
+      "nodePadding",
+      "nodeAlign",
+      "nodeLabelPosition",
+      "linkOpacity",
+      "nodeSort",
+    ],
   ),
   descriptor(
     "chord",
