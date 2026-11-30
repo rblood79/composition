@@ -125,8 +125,7 @@ describe("family legend follows legendPosition", () => {
  */
 describe("legend keeps 16px from the chart on every side", () => {
   type Box = { t: number; b: number; l: number; r: number };
-  const fontSize = CHART_DEFAULT_METRICS.fontSize;
-  const half = fontSize / 2;
+  const baseFontSize = CHART_DEFAULT_METRICS.fontSize;
   const extent = (mark: Record<string, unknown>): Box | null => {
     const m = mark as Record<string, number> & {
       kind: string;
@@ -136,6 +135,9 @@ describe("legend keeps 16px from the chart on every side", () => {
       bbox?: { x: number; y: number; w: number; h: number };
     };
     if (m.kind === "text") {
+      // 글자 크기 = 기본 글자 × mark 의 배율 (범례 글자는 `metrics.legendFontSize` — `fontScale`).
+      const fontSize = baseFontSize * (m.fontScale ?? 1);
+      const half = fontSize / 2;
       const w = approxTextWidth(String(m.text ?? ""), fontSize);
       const [l, r] =
         m.anchor === "start"
@@ -165,7 +167,8 @@ describe("legend keeps 16px from the chart on every side", () => {
         l: m.bbox.x,
         r: m.bbox.x + m.bbox.w,
       };
-    if (m.kind === "rect") return { t: m.y, b: m.y + m.h, l: m.x, r: m.x + m.w };
+    if (m.kind === "rect")
+      return { t: m.y, b: m.y + m.h, l: m.x, r: m.x + m.w };
     if (m.kind === "circle")
       return { t: m.cy - m.r, b: m.cy + m.r, l: m.cx - m.r, r: m.cx + m.r };
     return null;
@@ -262,8 +265,7 @@ describe("legend keeps 16px from the chart on every side", () => {
         // 왼쪽 · 오른쪽 범례는 차트 부모 상자의 그 쪽 끝에 붙는다.
         const frame = chartFrame(SIZE, CHART_DEFAULT_METRICS).outer;
         if (position === "left") expect(l.l).toBeCloseTo(frame.x, 0);
-        if (position === "right")
-          expect(l.r).toBeCloseTo(frame.x + frame.w, 0);
+        if (position === "right") expect(l.r).toBeCloseTo(frame.x + frame.w, 0);
       });
 
   // 사용자 결정 (2026-11-16) — 범례로 차트가 좌우로 이동되면 안 된다: 원형 차트의 가로 중심은 범례가 없을 때와 같은
@@ -276,11 +278,15 @@ describe("legend keeps 16px from the chart on every side", () => {
             ? computeChartScene(
                 {
                   ...CHART_DEFAULT_PROPS,
-                  ...(createChartInitialProps(type) as unknown as Record<string, unknown>),
+                  ...(createChartInitialProps(type) as unknown as Record<
+                    string,
+                    unknown
+                  >),
                   chartType: type,
                   showLegend: false,
                 } as ChartProps,
-                (createChartInitialProps(type) as unknown as { data: never }).data,
+                (createChartInitialProps(type) as unknown as { data: never })
+                  .data,
                 SIZE,
                 CHART_DEFAULT_METRICS,
               )

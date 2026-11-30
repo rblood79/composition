@@ -14,6 +14,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, PointerEvent } from "react";
 import { Button as AriaButton } from "react-aria-components";
+import { useActiveTooltipDataPoints, useIsTooltipActive } from "recharts";
 import { plotLine, rowCategoryLabel } from "@composition/rendering";
 import type {
   ChartProps,
@@ -438,6 +439,150 @@ export const CHART_TOOLTIP_SURFACE = {
   fontSize: "var(--chart-tooltip-font-size)",
   lineHeight: "var(--chart-tooltip-line-height)",
 } as const satisfies CSSProperties;
+
+/**
+ * 선 · 면 차트의 hover 안내선 (Recharts `Tooltip` 의 `cursor`) — reaviz `MarkLine`: 점선 `4 4` · 둥근 끝 · 1px
+ * (사용자 결정 2026-11-30). 색은 축 토큰이다 — Recharts 기본은 테마를 따르지 않는 고정 회색 (`#ccc`) 이다.
+ */
+export const CHART_MARK_LINE = {
+  stroke: "var(--chart-axis, currentColor)",
+  strokeWidth: 1,
+  strokeDasharray: "4 4",
+  strokeLinecap: "round",
+} as const;
+
+/** hover 한 범주의 막대 밝기 배율 (reaviz `Bar` 의 `activeBrightness` — 칠을 한 단계 밝게). */
+export const CHART_ACTIVE_BAR_BRIGHTNESS = 1.2;
+
+/** 막대 표시 값 (`data-chart-bar`) — 차트 고유 id + 범주 자리. 막대 shape 와 밝히는 규칙이 같은 식을 쓴다. */
+export const chartBarMark = (scope: string, categoryIndex: number) =>
+  `${scope}-${categoryIndex}`;
+
+/**
+ * 막대 hover — 띠를 깔지 않고 가리킨 범주의 막대만 밝게 (reaviz `Bar` — 사용자 결정 2026-11-30). Recharts 의
+ * `activeBar` 는 막대마다 hook 을 붙여 (W800 에서 800 번 — ADR-210 P4 가 걷어낸 비용) 쓰지 않는다: 이 컴포넌트
+ * 하나가 가리킨 범주를 구독하고, 그 범주의 막대 (`data-chart-bar` — `GradientRect`) 를 감싼 Recharts layer 에
+ * 밝기 filter 를 거는 규칙 한 줄을 낸다. 규칙은 문서 전체에 걸리므로 표시 값에 차트 고유 id (`scope`) 를 넣는다 —
+ * 범주 자리만으로 가리키면 같은 문서의 다른 막대 차트에서 같은 자리의 막대도 밝아진다. filter 는 SVG `feComponentTransfer` 다 — WebKit 은 SVG 요소에 CSS
+ * filter 함수를 그리지 않는다. 영역은 그림 전체 (`userSpaceOnUse`) — 막대의 번짐 (`glow`) 이 잘리지 않는다.
+ */
+export function ChartActiveBars({
+  id,
+  scope,
+  region,
+}: {
+  id: string;
+  /** 이 차트의 고유 id — 막대 shape 가 `chartBarMark` 에 넣은 것과 같은 값. */
+  scope: string;
+  region: { x: number; y: number; w: number; h: number };
+}) {
+  const active = useIsTooltipActive();
+  const points = useActiveTooltipDataPoints<{ categoryIndex?: unknown }>();
+  const ci = active ? points?.[0]?.categoryIndex : undefined;
+  const slope = CHART_ACTIVE_BAR_BRIGHTNESS;
+  return (
+    <defs data-chart-active-bars="">
+      <filter
+        id={id}
+        filterUnits="userSpaceOnUse"
+        x={region.x}
+        y={region.y}
+        width={region.w}
+        height={region.h}
+        colorInterpolationFilters="sRGB"
+      >
+        <feComponentTransfer>
+          <feFuncR type="linear" slope={slope} />
+          <feFuncG type="linear" slope={slope} />
+          <feFuncB type="linear" slope={slope} />
+        </feComponentTransfer>
+      </filter>
+      {typeof ci === "number" ? (
+        <style>{`.recharts-bar-rectangle:has([data-chart-bar="${chartBarMark(scope, ci)}"]){filter:url(#${id})}`}</style>
+      ) : null}
+    </defs>
+  );
+}
+
+/** 툴팁 한 줄 — 색 띠 (있으면) + 이름 + 값. */
+export interface ChartTooltipRow {
+  /** 색 띠의 CSS 색 (`seriesVar` · `paintVar`) — 없으면 띠를 내지 않는다. */
+  color?: string;
+  label: string;
+  text: string;
+}
+
+/** 툴팁이 보이는 줄 수 상한 — 넘는 줄은 「…N more」 한 줄로 (reaviz `TooltipTemplate` 15). */
+export const CHART_TOOLTIP_MAX_ROWS = 15;
+
+/**
+ * hover 툴팁 — 시리즈 · scatter · family 툴팁 셋이 이 컴포넌트 하나를 그린다 (사용자 결정 2026-11-30, reaviz
+ * `TooltipTemplate` 대조): 제목은 값 줄보다 한 단계 큰 글자 (rule `chart.tooltipTitleFontSize`), 값 줄 앞에는 그
+ * 시리즈 · 칸의 색 띠 (5 × 줄 글자 높이), 줄이 15 를 넘으면 나머지는 개수만. 표면 (색 · 모서리 · 여백) 은 S2
+ * Tooltip 값 그대로다 (`CHART_TOOLTIP_SURFACE`).
+ */
+export function ChartTooltip({
+  title,
+  rows,
+  style,
+  target,
+}: {
+  title: string;
+  rows: readonly ChartTooltipRow[];
+  /** 자리 (absolute 좌표 등) — Recharts 가 자리를 잡는 툴팁은 주지 않는다. */
+  style?: CSSProperties;
+  /** family 툴팁이 가리키는 대상 id (`data-chart-target`). */
+  target?: string;
+}) {
+  const shown =
+    rows.length > CHART_TOOLTIP_MAX_ROWS
+      ? rows.slice(0, CHART_TOOLTIP_MAX_ROWS)
+      : rows;
+  const more = rows.length - shown.length;
+  return (
+    <div
+      className="react-aria-Chart-tooltip"
+      role="status"
+      {...(target !== undefined ? { "data-chart-target": target } : {})}
+      style={{ ...CHART_TOOLTIP_SURFACE, ...style }}
+    >
+      <div
+        data-chart-tooltip-title=""
+        style={{
+          fontSize: "var(--chart-tooltip-title-font-size)",
+          lineHeight: "var(--chart-tooltip-title-line-height)",
+        }}
+      >
+        {title}
+      </div>
+      {shown.map((row, i) => (
+        <div
+          key={i}
+          data-chart-tooltip-row=""
+          style={{ display: "flex", alignItems: "center", gap: 6 }}
+        >
+          {row.color ? (
+            <span
+              aria-hidden="true"
+              data-chart-tooltip-swatch=""
+              style={{
+                flex: "none",
+                width: 5,
+                height: "1.25em",
+                background: row.color,
+              }}
+            />
+          ) : null}
+          <span>{row.label}</span>
+          <span>{row.text}</span>
+        </div>
+      ))}
+      {more > 0 ? (
+        <div data-chart-tooltip-more="">{`…${more} more`}</div>
+      ) : null}
+    </div>
+  );
+}
 
 /** 확대 중일 때 오른쪽 위 「Show all」 — 누르면 전체 보기. */
 export function ChartZoomReset({ onPress }: { onPress: () => void }) {

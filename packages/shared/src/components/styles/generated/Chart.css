@@ -76,6 +76,8 @@
   --chart-tooltip-padding: calc(var(--catalog-token-size-height-S) * 1 / 2 + calc(var(--catalog-token-text-xs) * var(--catalog-token-text-xs--line-height)) * -1 / 2) calc(var(--catalog-token-size-height-S) * 3 / 8);
   --chart-tooltip-font-size: var(--catalog-token-text-xs);
   --chart-tooltip-line-height: var(--catalog-token-text-xs--line-height);
+  --chart-tooltip-title-font-size: var(--catalog-token-text-sm);
+  --chart-tooltip-title-line-height: var(--catalog-token-text-sm--line-height);
 }
 
 .react-aria-Chart[data-palette="mono"] {

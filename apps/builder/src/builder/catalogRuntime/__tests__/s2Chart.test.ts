@@ -71,12 +71,43 @@ describe("S2 §4.1 Chart — 툴팁 값 = S2 Tooltip", () => {
     const family = read(
       "packages/shared/src/components/chart/FamilySceneHost.tsx",
     );
-    expect(recharts.match(/\.\.\.CHART_TOOLTIP_SURFACE/g)?.length).toBe(2);
-    expect(family.match(/\.\.\.CHART_TOOLTIP_SURFACE/g)?.length).toBe(1);
+    // 2026-11-30 — 셋 다 공용 `ChartTooltip` (표면 · 제목 · 색 띠 · 줄 수 상한) 을 그린다.
+    const shared = read(
+      "packages/shared/src/components/chart/chartInteraction.tsx",
+    );
+    expect(shared.match(/\.\.\.CHART_TOOLTIP_SURFACE/g)?.length).toBe(1);
+    expect(recharts.match(/<ChartTooltip\b/g)?.length).toBe(2);
+    expect(family.match(/<ChartTooltip\b/g)?.length).toBe(1);
+    for (const source of [recharts, family])
+      expect(source).not.toMatch(/react-aria-Chart-tooltip/);
     for (const source of [recharts, family]) {
       expect(source).not.toMatch(/borderRadius: 6,/);
       expect(source).not.toMatch(/padding: "6px 8px"/);
     }
+  });
+});
+
+describe("reaviz 대조 6차 (2026-11-30) — 툴팁 제목 · 범례 글자", () => {
+  it("툴팁 제목은 값 줄보다 한 단계 큰 글자 토큰이고 생성 CSS 가 변수로 낸다", () => {
+    expect(chart.tooltipTitleFontSize).toBe("{typography.text-sm}");
+    expect(chart.tooltipTitleLineHeight).toBe(
+      "{typography.text-sm--line-height}",
+    );
+    const css = read(
+      "packages/shared/src/components/styles/generated/Chart.css",
+    );
+    expect(css).toContain(
+      "--chart-tooltip-title-font-size: var(--catalog-token-text-sm);",
+    );
+    expect(css).toContain(
+      "--chart-tooltip-title-line-height: var(--catalog-token-text-sm--line-height);",
+    );
+  });
+
+  it("범례 글자는 축 글자보다 한 단계 큰 토큰 — 장면 계산은 그 px 를 쓴다", () => {
+    expect(chart.metrics?.legendFontSize).toBe("{typography.text-xs}");
+    expect(typography["text-xs"]).toBe(12);
+    expect(resolveChartMetrics(chart).legendFontSize).toBe(12);
   });
 });
 

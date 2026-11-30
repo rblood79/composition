@@ -9,6 +9,8 @@ export interface ChartFrame {
   size: ChartSize;
   outer: Rect;
   fontSize: number;
+  /** 범례 글자 크기 (`metrics.legendFontSize`) */
+  legendFontSize: number;
 }
 
 export function chartFrame(size: ChartSize, metrics: ChartMetrics): ChartFrame {
@@ -32,5 +34,6 @@ export function chartFrame(size: ChartSize, metrics: ChartMetrics): ChartFrame {
       h: r2(Math.max(0, height - pad.top - pad.bottom)),
     },
     fontSize: metrics.fontSize,
+    legendFontSize: metrics.legendFontSize,
   };
 }

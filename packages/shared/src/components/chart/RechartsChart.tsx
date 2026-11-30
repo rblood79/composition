@@ -113,7 +113,10 @@ import {
 } from "./svgDecorations";
 import {
   brushMarks,
-  CHART_TOOLTIP_SURFACE,
+  CHART_MARK_LINE,
+  chartBarMark,
+  ChartActiveBars,
+  ChartTooltip,
   ChartZoomReset,
   syncCursorMarks,
   useChartBrush,
@@ -172,6 +175,8 @@ interface BarShapeProps {
   fillOpacity?: number | string;
   stroke?: string;
   strokeWidth?: number | string;
+  /** Recharts 가 넘기는 그 막대의 data 행 — `categoryIndex` 가 hover 밝히기의 자리다. */
+  payload?: { categoryIndex?: unknown };
 }
 
 /**
@@ -181,8 +186,11 @@ interface BarShapeProps {
 function plainBarShape(
   orientation: ChartOrientation,
   zero: number,
-  /** 막대 효과 (2026-11-30) — 빗금 mask id (`ChartStripesDefs`) · 번짐. scene `withChartEffects` 와 같은 prop. */
-  fx: { stripesMask?: string; glow?: boolean } = {},
+  /**
+   * 막대 효과 (2026-11-30) — 빗금 mask id (`ChartStripesDefs`) · 번짐. scene `withChartEffects` 와 같은 prop.
+   * `scope` = 이 차트의 고유 id (hover 밝히기 표시 — `chartBarMark`).
+   */
+  fx: { stripesMask?: string; glow?: boolean; scope?: string } = {},
 ) {
   return function PlainBarShape(props: BarShapeProps) {
     const { x, y, width, height, radius, fill, stroke, strokeWidth } = props;
@@ -225,6 +233,10 @@ function plainBarShape(
         strokeWidth={strokeWidth}
         stripesMask={fx.stripesMask}
         glow={fx.glow}
+        {...(fx.scope !== undefined &&
+        typeof props.payload?.categoryIndex === "number"
+          ? { barMark: chartBarMark(fx.scope, props.payload.categoryIndex) }
+          : {})}
       />
     );
   };
@@ -720,6 +732,7 @@ function SeriesRechartsChart({
     const barShape = plainBarShape(props.orientation, value(0), {
       ...(fxStripes ? { stripesMask: `${fxId}-mask` } : {}),
       glow: fxGlow,
+      scope: fxId,
     });
     // ADR-306 Phase 5 — 보강 마크: scene 과 같은 builder · 같은 band · value (범위 띠 · 끝 이름표 · 산점도
     //   크기 · 이름 · 추세선 · 사분면). back 은 격자 다음, front 는 line · area 는 장식 층 · 산점도는 점 위.
@@ -789,6 +802,7 @@ function SeriesRechartsChart({
           box: legendBox,
           position: props.legendPosition,
           fontSize,
+          legendFontSize: layout.legendFontSize,
         })
       : null;
     const backdrop = (
@@ -848,73 +862,78 @@ function SeriesRechartsChart({
         )}
       />
     );
+    // 툴팁 줄의 색 index — 그 범주에서 그 시리즈를 그린 mark 와 같은 식 (pie = 범주색, bar · radial =
+    //   `markColorIndex`, 나머지 = 시리즈색).
+    const tooltipColorIndex = (si: number, ci: number) =>
+      si < 0
+        ? categoryColorIndex(ci, metrics.seriesCount, grid)
+        : isBar || props.chartType === "radial"
+          ? markColorIndex(
+              grid,
+              ci,
+              grid.series[si].seriesIndex,
+              isBar ? props.colorBy === "category" : keys.length === 1,
+              metrics.seriesCount,
+            )
+          : grid.series[si].seriesIndex;
     const tooltip = props.showTooltip ? (
       <Tooltip
         key="tooltip"
         isAnimationActive={false}
+        // hover 표시 (사용자 결정 2026-11-30, reaviz 대조): 선 · 면 = 점선 안내선 (`MarkLine` — `4 4` · 둥근 끝 ·
+        //   1px, 색은 축 토큰), 막대 = 띠 없이 막대만 밝게 (`ChartActiveBars`). 그 밖 (원형 · radar) 은 Recharts 기본.
+        {...(isBar
+          ? { cursor: false }
+          : props.chartType === "line" || props.chartType === "area"
+            ? { cursor: CHART_MARK_LINE }
+            : {})}
         content={({ active, payload, label: tooltipLabel }) =>
           active && payload?.length ? (
-            <div
-              className="react-aria-Chart-tooltip"
-              role="status"
-              style={{
-                ...CHART_TOOLTIP_SURFACE,
-              }}
-            >
-              <div>
-                {String(payload[0]?.payload?.category ?? tooltipLabel ?? "")}
-              </div>
-              {props.chartType === "scatter"
-                ? // ADR-217 — 점 하나 = 행 하나: Recharts payload 는 x·y 두 항목이라 시리즈 이름 + y 한 줄.
-                  (() => {
-                    const point = payload[0]?.payload as
-                      { si?: number; raw?: number } | undefined;
-                    const si = Number(point?.si ?? 0);
-                    return (
-                      <div style={{ display: "flex", gap: 6 }}>
-                        <span>
-                          {seriesLabel(
-                            grid.series[si] ?? grid.series[0],
-                            "series",
-                          )}
-                        </span>
-                        <span>
-                          {typeof point?.raw === "number"
-                            ? formatValue(point.raw)
-                            : ""}
-                        </span>
-                      </div>
-                    );
-                  })()
-                : null}
-              {props.chartType === "scatter"
-                ? null
-                : payload.map((entry, i) => {
-                    const si = keys.indexOf(String(entry.dataKey));
-                    const ci = Number(entry.payload?.categoryIndex ?? 0);
-                    const raw =
-                      si >= 0
-                        ? grid.series[si].values.get(ci)
-                        : entry.payload?.raw;
-                    return (
-                      <div
-                        key={`${String(entry.dataKey)}-${i}`}
-                        style={{ display: "flex", gap: 6 }}
-                      >
-                        <span>
-                          {si >= 0
+            <ChartTooltip
+              title={String(
+                payload[0]?.payload?.category ?? tooltipLabel ?? "",
+              )}
+              rows={
+                props.chartType === "scatter"
+                  ? // ADR-217 — 점 하나 = 행 하나: Recharts payload 는 x·y 두 항목이라 시리즈 이름 + y 한 줄.
+                    (() => {
+                      const point = payload[0]?.payload as
+                        { si?: number; raw?: number } | undefined;
+                      const series =
+                        grid.series[Number(point?.si ?? 0)] ?? grid.series[0];
+                      return [
+                        {
+                          color: seriesVar(series.seriesIndex),
+                          label: seriesLabel(series, "series"),
+                          text:
+                            typeof point?.raw === "number"
+                              ? formatValue(point.raw)
+                              : "",
+                        },
+                      ];
+                    })()
+                  : payload.map((entry) => {
+                      const si = keys.indexOf(String(entry.dataKey));
+                      const ci = Number(entry.payload?.categoryIndex ?? 0);
+                      const raw =
+                        si >= 0
+                          ? grid.series[si].values.get(ci)
+                          : entry.payload?.raw;
+                      return {
+                        // 줄의 색 = 그 줄이 가리키는 mark 의 색 (범주색 · 강조 밖 중립 포함 — 그림과 같은 식).
+                        color: seriesVar(tooltipColorIndex(si, ci)),
+                        label:
+                          si >= 0
                             ? seriesLabel(grid.series[si], "series")
-                            : entry.name}
-                        </span>
-                        <span>
-                          {typeof raw === "number"
+                            : String(entry.name ?? ""),
+                        text:
+                          typeof raw === "number"
                             ? formatValue(raw)
-                            : String(raw ?? "")}
-                        </span>
-                      </div>
-                    );
-                  })}
-            </div>
+                            : String(raw ?? ""),
+                      };
+                    })
+              }
+            />
           ) : null
         }
       />
@@ -1231,6 +1250,14 @@ function SeriesRechartsChart({
                 />
               ))}
             </defs>
+          ) : null}
+          {isBar && props.showTooltip ? (
+            <ChartActiveBars
+              key="chart-active-bars"
+              id={`${fxId}-active`}
+              scope={fxId}
+              region={{ x: 0, y: 0, w: size.width, h: size.height }}
+            />
           ) : null}
           {(fxStripes || fxGlow) && !decor.series ? (
             <defs key="chart-fx">
@@ -1959,28 +1986,25 @@ function SeriesRechartsChart({
         onPointerLeave={() => setScatterHover(null)}
       >
         {scatterHover ? (
-          <div
-            className="react-aria-Chart-tooltip"
-            role="status"
+          <ChartTooltip
+            title={grid.categories[scatterHover.ci] ?? ""}
+            rows={[
+              {
+                color: seriesVar(grid.series[scatterHover.si].seriesIndex),
+                label: seriesLabel(grid.series[scatterHover.si], "series"),
+                text: formatValue(
+                  grid.series[scatterHover.si].values.get(scatterHover.ci) ?? 0,
+                ),
+              },
+            ]}
             style={{
               position: "absolute",
               left: scatterHover.x + 12,
               top: scatterHover.y - 8,
               pointerEvents: "none",
-              ...CHART_TOOLTIP_SURFACE,
               whiteSpace: "nowrap",
             }}
-          >
-            <div>{grid.categories[scatterHover.ci] ?? ""}</div>
-            <div style={{ display: "flex", gap: 6 }}>
-              <span>{seriesLabel(grid.series[scatterHover.si], "series")}</span>
-              <span>
-                {formatValue(
-                  grid.series[scatterHover.si].values.get(scatterHover.ci) ?? 0,
-                )}
-              </span>
-            </div>
-          </div>
+          />
         ) : null}
       </div>
     ) : null;

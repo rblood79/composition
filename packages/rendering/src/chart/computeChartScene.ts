@@ -95,6 +95,7 @@ export const CHART_DEFAULT_SERIES_COUNT = 8;
 export const CHART_DEFAULT_METRICS: ChartMetrics = {
   padding: 12,
   fontSize: 11,
+  legendFontSize: 12,
   strokeWidth: 2,
   lineWidth: 3,
   gridDash: [2, 5],
@@ -294,6 +295,7 @@ function computePolarScene(
           box: legendBox,
           position: props.legendPosition,
           fontSize,
+          legendFontSize: metrics.legendFontSize,
         })
       : null,
     tooltip: !props.showTooltip
@@ -484,6 +486,7 @@ export function computeChartScene(
             box: legendBox,
             position: props.legendPosition,
             fontSize,
+            legendFontSize: metrics.legendFontSize,
           })
         : null,
       tooltip:
@@ -753,6 +756,7 @@ export function computeChartScene(
           box: legendBox,
           position: props.legendPosition,
           fontSize,
+          legendFontSize: metrics.legendFontSize,
         })
       : null,
     // ADR-217 — 산점도의 hover 는 DOM (Recharts `Scatter` 점 단위) 몫 — scene tooltip 은 없다.
@@ -846,7 +850,12 @@ export interface ChartRuleChannel {
   /** 산점도 점 반지름 (`ChartMetrics.pointRadius`). */
   pointRadius?: number;
   /** ADR-306 — 기하 px 한 벌 (공개 size 축 삭제 — S/M/L 별 값 없음). */
-  metrics?: Readonly<{ padding: number; fontSize: number | string }>;
+  metrics?: Readonly<{
+    padding: number;
+    fontSize: number | string;
+    /** 범례 글자 크기 (`ChartMetrics.legendFontSize`) — 없으면 기본값. */
+    legendFontSize?: number | string;
+  }>;
   tooltipBackground?: string;
   tooltipBorder?: string;
   tooltipText?: string;
@@ -856,6 +865,8 @@ export interface ChartRuleChannel {
   tooltipPaddingY?: string;
   tooltipFontSize?: string;
   tooltipLineHeight?: string;
+  tooltipTitleFontSize?: string;
+  tooltipTitleLineHeight?: string;
   /** ADR-211 — others 범주 토큰 */
   others?: string;
   /** ADR-217 — 기준선 토큰 (`--chart-reference`) */
@@ -872,13 +883,14 @@ export interface ChartRuleChannel {
  */
 export function chartMetricFontSize(
   value: number | string | undefined,
+  fallback: number = CHART_DEFAULT_METRICS.fontSize,
 ): number {
   if (typeof value === "number") return value;
   if (typeof value === "string") {
     const px = resolveToken(value as TokenRef);
     if (typeof px === "number" && Number.isFinite(px)) return px;
   }
-  return CHART_DEFAULT_METRICS.fontSize;
+  return fallback;
 }
 
 /**
@@ -900,6 +912,10 @@ export function resolveChartMetrics(
       ? parsePadding4Way({ ...style, padding: style.padding ?? padding })
       : padding,
     fontSize: chartMetricFontSize(entry?.fontSize),
+    legendFontSize: chartMetricFontSize(
+      entry?.legendFontSize,
+      CHART_DEFAULT_METRICS.legendFontSize,
+    ),
     strokeWidth: channel?.strokeWidth ?? CHART_DEFAULT_METRICS.strokeWidth,
     lineWidth: channel?.lineWidth ?? CHART_DEFAULT_METRICS.lineWidth,
     gridDash: channel?.gridDash ?? CHART_DEFAULT_METRICS.gridDash,

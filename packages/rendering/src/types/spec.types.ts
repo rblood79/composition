@@ -236,7 +236,11 @@ export interface ComponentSpec<Props = Record<string, unknown>> {
     grid: string;
     strokeWidth?: number;
     /** ADR-306 — 기하 px 한 벌 (공개 size 축 삭제). */
-    metrics?: { padding: number; fontSize: number | string };
+    metrics?: {
+      padding: number;
+      fontSize: number | string;
+      legendFontSize?: number | string;
+    };
     tooltipBackground?: string;
     tooltipBorder?: string;
     tooltipText?: string;
@@ -246,6 +250,9 @@ export interface ComponentSpec<Props = Record<string, unknown>> {
     tooltipPaddingY?: string;
     tooltipFontSize?: string;
     tooltipLineHeight?: string;
+    /** 툴팁 제목 글자 (`--chart-tooltip-title-font-size` · `-title-line-height`) */
+    tooltipTitleFontSize?: string;
+    tooltipTitleLineHeight?: string;
     /** ADR-211 — others 범주 토큰 (`--chart-others`) */
     others?: string;
     /** ADR-217 — 기준선 토큰 (`--chart-reference`) */

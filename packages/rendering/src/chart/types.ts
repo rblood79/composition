@@ -669,8 +669,10 @@ export interface ChartMetrics {
   /** plot 바깥 여백 */
   padding:
     number | { top: number; right: number; bottom: number; left: number };
-  /** tick·범례 글자 크기 */
+  /** tick 글자 크기 — 차트 기본 글자 (글자 mark 의 `fontScale` 기준) */
   fontSize: number;
+  /** 범례 글자 크기 — 축 글자보다 한 단계 크다 (reaviz 범례 12 · 축 11, 사용자 결정 2026-11-30) */
+  legendFontSize: number;
   /** 기본 선 두께 — 다각형 (radar) · family 선, 점 반지름도 여기서 파생 (`dotRadius`) */
   strokeWidth: number;
   /** 선 · 면 차트의 시리즈 선 두께 (면은 위 경계선) — 사용자 결정 2026-11-29 (2 → 3) */

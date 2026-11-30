@@ -357,7 +357,7 @@ export function resolveChartModel(
           baseLayout.legendBox,
           props.legendPosition,
           legendEntries,
-          baseLayout.fontSize,
+          baseLayout.legendFontSize,
         );
   const layout: ChartLayout =
     start === 0 &&

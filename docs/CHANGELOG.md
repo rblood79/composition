@@ -13,6 +13,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > - [CHANGELOG-2026-H1-archived.md](./CHANGELOG-2026-H1-archived.md) — 2026-02-22 ~ 06-30 (209 엔트리)
 > - [CHANGELOG-2025-archived.md](./CHANGELOG-2025-archived.md) — 2025 + 2026-02-15 이전 in-progress mixed 분량 (2026-05-15 아카이빙)
 
+## [Chart 범례 · 툴팁 · hover 안내선 — reaviz 대조 6차] - 2026-11-30
+
+reaviz 16.2.2 소스 (`DiscreteLegend` · `TooltipTemplate` · `MarkLine` · `Bar`) 와 대조한 뒤 사용자 결정 「1 · 2 · 3 · 5 · 6 · 7 · 8」. Recharts 는 그대로이고 (렌더러 교체 없음 — 사용자 2026-11-30) 툴팁 표면은 S2 Tooltip 모양을 유지한다.
+
+### Changed
+
+- **범례 (Canvas · Preview · Publish)**: 색 표시가 10×10 사각에서 15×3 가로 띠로, 띠 ↔ 글자 간격 6 → 8, 가로 항목 사이 14 → 16, 글자가 축 글자 (11) 보다 한 단계 큰 범례 글자 (12 — rule `chart.metrics.legendFontSize` = `{typography.text-xs}`) 로 바뀌었다. 범례 줄이 1px 높아져 범례가 있는 차트의 그림 영역이 그만큼 줄어든다. segmented 의 목록 견본 (10×10) 은 그대로다.
+- **툴팁 (Preview · Publish)**: 시리즈 · 산점도 · family 툴팁 셋이 공용 `ChartTooltip` 하나를 그린다 — 제목 (범주) 이 값 줄보다 한 단계 큰 글자 (rule `chart.tooltipTitleFontSize` → `--chart-tooltip-title-font-size`), 값 줄 앞에 그 줄의 mark 색 띠 (5 × 줄 글자 높이 — 범주색 · 강조 밖 중립 포함), 15 줄을 넘으면 나머지는 「…N more」 한 줄.
+- **선 · 면 hover 안내선**: Recharts 기본 (테마를 따르지 않는 고정 회색 `#ccc` 실선) 대신 점선 `4 4` · 둥근 끝 · 1px, 색은 축 토큰 (`--chart-axis`).
+- **막대 hover**: 범주 뒤 회색 띠를 없애고 가리킨 범주의 막대만 밝게 (밝기 1.2). Recharts `activeBar` 는 막대마다 hook 을 붙여 쓰지 않았다 (ADR-210 P4 가 걷어낸 비용) — 구독 컴포넌트 하나 (`ChartActiveBars`) 가 그 범주의 막대 layer 에 SVG 밝기 filter 규칙 한 줄을 건다. 막대 표시 값 (`data-chart-bar` — `chartBarMark`) 에 차트 고유 id 가 들어 있어 같은 문서의 다른 막대 차트는 밝아지지 않는다.
+- 위치: `packages/rendering/src/chart/legend.ts` (+ `frame.ts` · `layout.ts` · `model.ts` · `computeChartScene.ts` — `legendFontSize` 전달) · `packages/shared/src/components/chart/chartInteraction.tsx` (`ChartTooltip` · `CHART_MARK_LINE` · `ChartActiveBars`) · `RechartsChart.tsx` · `FamilySceneHost.tsx` · rule `Chart.chart` · `CSSGenerator.ts`
+- 대상 밖: 원형 · radar · radial 의 hover 표시 (Recharts 기본 그대로), 범례 항목 hover 로 다른 시리즈 흐리게 (보류), Heatmap 칸 · Gauge 호 두께 (미적용).
+
+### Tests
+
+- `legendShape.test.ts` (rendering) — 띠 크기 · 간격 · 글자 배율 · metrics 해석 · scene 전달. `legendPosition.test.ts` 는 글자 상자를 mark 의 `fontScale` 로 잰다. 좌표 스냅샷 2 건 갱신 (범례 줄 +1px).
+- `chartHoverDesign.browser.test.tsx` — 툴팁 색 띠 · 제목 크기 · 줄 수 상한, 안내선 모양 · 색, 막대 밝기 대상, 막대 차트 둘에서 가리키지 않은 차트는 그대로인지 (구현을 되돌리면 실패, 앞 4 건은 WebKit 도 통과).
+- `s2Chart.test.ts` — 새 rule 값 · 생성 CSS 변수 · 툴팁 셋이 공용 컴포넌트를 쓰는지.
+- live: `apps/builder/scripts/chart-hover-legend-live.mjs` (새 프로젝트 → bar · line · bar → Canvas 캡처 → Publish 범례 실측 · hover 툴팁 · 안내선 · 막대 밝기 · 둘째 막대 차트는 그대로, 6/6).
+
 ## [작성 칠이 rule 바탕을 대신한다 — Preview · Publish DOM 대칭] - 2026-11-30
 
 ### Fixed

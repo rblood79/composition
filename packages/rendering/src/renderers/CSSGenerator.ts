@@ -1105,6 +1105,14 @@ function generateChartVariables<Props>(spec: ComponentSpec<Props>): string[] {
     lines.push(
       `  --chart-tooltip-line-height: ${tokenToCSSVar(chart.tooltipLineHeight as TokenRef)};`,
     );
+  if (chart.tooltipTitleFontSize)
+    lines.push(
+      `  --chart-tooltip-title-font-size: ${tokenToCSSVar(chart.tooltipTitleFontSize as TokenRef)};`,
+    );
+  if (chart.tooltipTitleLineHeight)
+    lines.push(
+      `  --chart-tooltip-title-line-height: ${tokenToCSSVar(chart.tooltipTitleLineHeight as TokenRef)};`,
+    );
   lines.push("}");
   lines.push("", ...paletteBlocks);
   return lines;

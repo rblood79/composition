@@ -34,6 +34,8 @@ export interface ChartLayout {
   legendEntries: readonly LegendEntry[];
   labelText: ChartLabelFormatter;
   fontSize: number;
+  /** 범례 글자 크기 (`metrics.legendFontSize`) — 범례 상자 · 항목 폭의 기준 */
+  legendFontSize: number;
   stackMode: StackMode;
   ticks: ReturnType<typeof niceTicks>;
   horizontal: boolean;
@@ -137,7 +139,7 @@ export function resolveChartLayout(
       legendEntries,
       position,
       vertical ? outer.w : outer.w,
-      fontSize,
+      metrics.legendFontSize,
     );
     const capped = Math.min(extent, vertical ? outer.w * 0.4 : outer.h * 0.4);
     if (capped > 0) {
@@ -294,6 +296,7 @@ export function resolveChartLayout(
     legendEntries,
     labelText,
     fontSize,
+    legendFontSize: metrics.legendFontSize,
     stackMode,
     ticks,
     horizontal,

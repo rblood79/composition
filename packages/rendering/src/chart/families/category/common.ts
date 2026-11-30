@@ -301,8 +301,7 @@ export function seriesLegend(
   ctx: CategoryContext,
   items: readonly { label: string; seriesIndex: number }[],
 ): { legend: LegendScene | null; ctx: CategoryContext } {
-  if (!ctx.props.showLegend || items.length === 0)
-    return { legend: null, ctx };
+  if (!ctx.props.showLegend || items.length === 0) return { legend: null, ctx };
   const { legend, plot } = placeLegend({
     entries: items.map((item) => ({
       label: item.label,
@@ -311,6 +310,7 @@ export function seriesLegend(
     outer: ctx.frame.outer,
     position: ctx.props.legendPosition,
     fontSize: ctx.frame.fontSize,
+    legendFontSize: ctx.frame.legendFontSize,
   });
   return { legend, ctx: withPlot(ctx, plot) };
 }

@@ -123,6 +123,8 @@ describe("ADR-306 G1 — Chart 공개 size 삭제", () => {
     expect(rule.chart?.metrics).toEqual({
       padding: 12,
       fontSize: "{typography.text-2xs}",
+      // 범례 글자 (2026-11-30 — 축 글자보다 한 단계 큰 토큰, size 축과 무관한 한 벌).
+      legendFontSize: "{typography.text-xs}",
     });
     const css = readFileSync(
       new URL(

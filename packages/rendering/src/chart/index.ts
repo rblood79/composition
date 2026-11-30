@@ -204,10 +204,12 @@ export {
   buildLegend,
   legendExtent,
   legendItemWidth,
-  LEGEND_GAP,
   LEGEND_ITEM_GAP,
   LEGEND_CHART_GAP,
-  LEGEND_SWATCH,
+  LEGEND_LABEL_GAP,
+  LEGEND_ROW_GAP,
+  LEGEND_SWATCH_H,
+  LEGEND_SWATCH_W,
 } from "./legend";
 export {
   CHART_DEFAULT_METRICS,

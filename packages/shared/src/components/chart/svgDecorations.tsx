@@ -148,6 +148,7 @@ export function GradientRect({
   strokeWidth,
   stripesMask,
   glow,
+  barMark,
 }: {
   x: number;
   y: number;
@@ -162,6 +163,11 @@ export function GradientRect({
   stripesMask?: string;
   /** 둘레 번짐 (`glow`) */
   glow?: boolean;
+  /**
+   * 막대 표시 (`data-chart-bar` — `chartBarMark`: 차트 고유 id + 범주 자리). hover 한 범주의 막대를 밝히는 규칙이
+   * 가리킨다 (`ChartActiveBars`) — 차트 id 가 들어 있어 같은 문서의 다른 차트 막대는 맞지 않는다.
+   */
+  barMark?: string;
 }): React.ReactElement {
   const id = `chart-fill-${React.useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   return (
@@ -189,6 +195,7 @@ export function GradientRect({
         strokeWidth={strokeWidth}
         mask={stripesMask ? `url(#${stripesMask})` : undefined}
         filter={glow ? `url(#${id}-glow)` : undefined}
+        {...(barMark !== undefined ? { "data-chart-bar": barMark } : {})}
       />
     </>
   );

@@ -16,11 +16,7 @@ import {
   highlightIndex,
   highlightSet,
 } from "../../highlight";
-import {
-  LEGEND_CHART_GAP,
-  LEGEND_SWATCH,
-  legendPositionOf,
-} from "../../legend";
+import { LEGEND_CHART_GAP, legendPositionOf } from "../../legend";
 import { approxTextWidth, linearScale, r2 } from "../../scales";
 import type {
   AxisScene,
@@ -51,6 +47,9 @@ import {
   type CategoryContext,
 } from "./common";
 import { chartSeriesLookup, chartSeriesItems } from "../../seriesItems";
+
+/** segmented 목록 줄의 색 견본 한 변 (범례 띠와 별개 — 목록은 이름 · 비율 · 값이 한 줄이다). */
+const LIST_SWATCH = 10;
 
 export const pct = (v: number) =>
   Number.isFinite(v) ? `${Math.round(v * 10) / 10}%` : "-";
@@ -407,7 +406,7 @@ export function segmentedScene(ctx: CategoryContext) {
         )
       : 0;
   // 목록 줄 (견본 10 · 글자 한 줄) ↔ 막대 = `LEGEND_CHART_GAP` (사용자 결정 2026-11-16 — 위 · 아래 16px).
-  const half = Math.max(LEGEND_SWATCH, fontSize) / 2;
+  const half = Math.max(LIST_SWATCH, fontSize) / 2;
   const top =
     topRows > 0
       ? outer.y + rowH / 2 + (topRows - 1) * rowH + half + LEGEND_CHART_GAP
@@ -469,9 +468,9 @@ export function segmentedScene(ctx: CategoryContext) {
       {
         kind: "rect",
         x: r2(x),
-        y: r2(y - 5),
-        w: 10,
-        h: 10,
+        y: r2(y - LIST_SWATCH / 2),
+        w: LIST_SWATCH,
+        h: LIST_SWATCH,
         seriesIndex: q.color,
       },
       {

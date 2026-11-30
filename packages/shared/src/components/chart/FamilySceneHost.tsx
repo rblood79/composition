@@ -31,7 +31,7 @@ import {
 } from "./svgDecorations";
 import {
   brushMarks,
-  CHART_TOOLTIP_SURFACE,
+  ChartTooltip,
   ChartZoomReset,
   syncCursorMarks,
   useChartBrush,
@@ -320,41 +320,26 @@ export function FamilySceneHost({
       ) : null}
       {zoom.zoomed ? <ChartZoomReset onPress={zoom.reset} /> : null}
       {target && props.showTooltip ? (
-        <div
-          className="react-aria-Chart-tooltip"
-          role="status"
-          data-chart-target={target.id}
+        <ChartTooltip
+          target={target.id}
+          title={target.title}
+          rows={target.entries.map((entry) => ({
+            label: entry.label,
+            text: entry.text,
+            ...(entry.paint
+              ? { color: paintVar(entry.paint) }
+              : entry.series !== undefined
+                ? { color: seriesVar(entry.series) }
+                : {}),
+          }))}
           style={{
             position: "absolute",
             left: Math.min(target.x + 12, Math.max(0, size.width - 160)),
             top: Math.max(0, target.y - 8),
             pointerEvents: "none",
-            ...CHART_TOOLTIP_SURFACE,
             whiteSpace: "nowrap",
           }}
-        >
-          <div>{target.title}</div>
-          {target.entries.map((entry, i) => (
-            <div key={i} style={{ display: "flex", gap: 6 }}>
-              {entry.paint || entry.series !== undefined ? (
-                <span
-                  aria-hidden="true"
-                  style={{
-                    width: 8,
-                    height: 8,
-                    alignSelf: "center",
-                    borderRadius: 2,
-                    background: entry.paint
-                      ? paintVar(entry.paint)
-                      : seriesVar(entry.series!),
-                  }}
-                />
-              ) : null}
-              <span>{entry.label}</span>
-              <span>{entry.text}</span>
-            </div>
-          ))}
-        </div>
+        />
       ) : null}
     </div>
   );

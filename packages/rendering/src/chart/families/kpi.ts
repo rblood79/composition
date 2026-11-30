@@ -817,6 +817,7 @@ function dumbbellScene(
         outer,
         position: props.legendPosition,
         fontSize,
+        legendFontSize: frame.legendFontSize,
       })
     : { legend: null, plot: outer };
   outer = placed.plot;

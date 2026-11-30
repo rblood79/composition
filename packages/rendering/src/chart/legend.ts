@@ -1,5 +1,5 @@
 /**
- * ADR-194 — 범례. swatch(색 사각형) + 레이블 텍스트 쌍의 배치.
+ * ADR-194 — 범례. swatch(색 띠) + 레이블 텍스트 쌍의 배치.
  *
  * top/bottom 은 가로로 흘리고 left/right 는 세로로 쌓는다. 가로 배치에서 폭을
  * 넘으면 줄바꿈한다 — 넘친 항목을 잘라내면 사용자가 정의한 시리즈가 화면에서
@@ -33,23 +33,33 @@ export interface LegendInput {
   /** 범례가 차지하도록 배정된 영역 */
   box: Rect;
   position: ChartLegendPosition;
+  /** 차트 기본 글자 크기 (축 글자 — `metrics.fontSize`). 글자 mark 의 배율 기준이다. */
   fontSize: number;
+  /** 범례 글자 크기 (`metrics.legendFontSize`) — 항목 폭 · 줄 높이 · 글자 배율. */
+  legendFontSize: number;
 }
 
-export const LEGEND_SWATCH = 10;
-export const LEGEND_GAP = 6;
-export const LEGEND_ITEM_GAP = 14;
+/**
+ * 색 표시 = 15×3 가로 띠 · 띠 ↔ 글자 8 · 가로 항목 사이 16 (reaviz `DiscreteLegendSymbol` · `DiscreteLegendEntry`
+ * — 사용자 결정 2026-11-30, 그전 10×10 사각 · 6 · 14). 줄 사이는 그대로 6.
+ */
+export const LEGEND_SWATCH_W = 15;
+export const LEGEND_SWATCH_H = 3;
+export const LEGEND_LABEL_GAP = 8;
+export const LEGEND_ROW_GAP = 6;
+export const LEGEND_ITEM_GAP = 16;
 /**
  * 범례와 차트 사이 (범례 내용 ↔ 차트 내용) — 사용자 결정 2026-11-16 「차트 기준 범례와 간격 위 · 아래 8px」 → 같은 날
- * 16px · 좌우도 16px. 줄 사이 (`LEGEND_GAP`) · 가로 항목 사이 (`LEGEND_ITEM_GAP`) 는 그대로다.
+ * 16px · 좌우도 16px. 줄 사이 (`LEGEND_ROW_GAP`) · 가로 항목 사이 (`LEGEND_ITEM_GAP`) 와 별개다.
  */
 export const LEGEND_CHART_GAP = 16;
 
+/** 항목 하나의 폭 — `fontSize` 는 범례 글자 크기. */
 export function legendItemWidth(label: string, fontSize: number): number {
-  return LEGEND_SWATCH + LEGEND_GAP + approxTextWidth(label, fontSize);
+  return LEGEND_SWATCH_W + LEGEND_LABEL_GAP + approxTextWidth(label, fontSize);
 }
 
-/** 범례가 필요로 하는 높이 (top/bottom) 또는 폭 (left/right). */
+/** 범례가 필요로 하는 높이 (top/bottom) 또는 폭 (left/right) — `fontSize` 는 범례 글자 크기. */
 export function legendExtent(
   entries: readonly LegendEntry[],
   position: ChartLegendPosition,
@@ -58,7 +68,7 @@ export function legendExtent(
 ): number {
   const labels = entries.map((e) => e.label);
   if (labels.length === 0) return 0;
-  const rowHeight = Math.max(LEGEND_SWATCH, fontSize) + LEGEND_GAP;
+  const rowHeight = Math.max(LEGEND_SWATCH_H, fontSize) + LEGEND_ROW_GAP;
 
   if (position === "left" || position === "right") {
     let widest = 0;
@@ -80,7 +90,7 @@ export function legendExtent(
     x += w + LEGEND_ITEM_GAP;
   }
   // 줄 내용 높이 (마지막 줄 뒤 줄 간격 없음) + 차트 쪽 간격.
-  return r2(rows * rowHeight - LEGEND_GAP + LEGEND_CHART_GAP);
+  return r2(rows * rowHeight - LEGEND_ROW_GAP + LEGEND_CHART_GAP);
 }
 
 /**
@@ -131,26 +141,32 @@ export function placeLegend(input: {
   outer: Rect;
   position: unknown;
   fontSize: number;
+  legendFontSize: number;
 }): { legend: LegendScene | null; plot: Rect } {
-  const { entries, outer, fontSize } = input;
+  const { entries, outer, fontSize, legendFontSize } = input;
   const position = legendPositionOf(input.position);
   const vertical = position === "left" || position === "right";
-  const extent = legendExtent(entries, position, outer.w, fontSize);
+  const extent = legendExtent(entries, position, outer.w, legendFontSize);
   if (extent <= 0 || extent > (vertical ? outer.w : outer.h) / 3)
     return { legend: null, plot: outer };
   const { box, plot } = carveLegend(outer, extent, position);
   return {
-    legend: buildLegend({ entries, box, position, fontSize }),
+    legend: buildLegend({ entries, box, position, fontSize, legendFontSize }),
     plot,
   };
 }
 
 export function buildLegend(input: LegendInput): LegendScene | null {
-  const { entries, box, position, fontSize } = input;
+  const { entries, box, position, fontSize, legendFontSize } = input;
   if (entries.length === 0) return null;
 
   const items: LegendItem[] = [];
-  const rowHeight = Math.max(LEGEND_SWATCH, fontSize) + LEGEND_GAP;
+  const rowHeight = Math.max(LEGEND_SWATCH_H, legendFontSize) + LEGEND_ROW_GAP;
+  // 글자 mark 는 차트 기본 글자 기준 배율로 크기를 싣는다 (DOM `em` · Skia `metrics.fontSize` 곱).
+  const fontScale =
+    fontSize > 0 && legendFontSize !== fontSize
+      ? legendFontSize / fontSize
+      : undefined;
   const vertical = position === "left" || position === "right";
 
   // 상자의 여백 (`legendExtent` 의 LEGEND_CHART_GAP) 은 그림 쪽에 둔다 — top · left 는 상자 끝,
@@ -162,33 +178,35 @@ export function buildLegend(input: LegendInput): LegendScene | null {
 
   for (const entry of entries) {
     const label = entry.label;
-    const width = legendItemWidth(label, fontSize);
+    const width = legendItemWidth(label, legendFontSize);
     if (!vertical && x > startX && x + width > box.x + box.w) {
       x = startX;
       y += rowHeight;
     }
 
-    const swatchY = y + (rowHeight - LEGEND_GAP - LEGEND_SWATCH) / 2;
+    // 줄 가운데 — 띠와 글자가 같은 세로 가운데를 쓴다.
+    const middle = y + (rowHeight - LEGEND_ROW_GAP) / 2;
     items.push({
       label,
       seriesIndex: entry.colorIndex,
       swatch: {
         kind: "rect",
         x: r2(x),
-        y: r2(swatchY),
-        w: LEGEND_SWATCH,
-        h: LEGEND_SWATCH,
+        y: r2(middle - LEGEND_SWATCH_H / 2),
+        w: LEGEND_SWATCH_W,
+        h: LEGEND_SWATCH_H,
         seriesIndex: entry.colorIndex,
         ...(entry.fillPaint ? { fillPaint: entry.fillPaint } : {}),
       },
       text: {
         kind: "text",
-        x: r2(x + LEGEND_SWATCH + LEGEND_GAP),
-        y: r2(swatchY + LEGEND_SWATCH / 2),
+        x: r2(x + LEGEND_SWATCH_W + LEGEND_LABEL_GAP),
+        y: r2(middle),
         text: label,
         anchor: "start",
         baseline: "middle",
         role: "legend",
+        ...(fontScale !== undefined ? { fontScale } : {}),
       },
     });
 
