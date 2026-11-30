@@ -1,1 +1,0 @@
-import{o as e}from"./src-CaLZoyre.js";var t=new Set([`fieldButton`,`isEmpty`,`notification`,`pinnedEdge`,`cellLines`,`mergeLine`,`inFooter`,`striped`,`cellStripe`,`cardRadius`]);function n(t,n){if(t===`SearchField`)return{...n,isEmpty:String(n.value??n.defaultValue??``)===``};if(t===`Badge`){let t=e(n.value);return t?{...n,notification:t}:n}return n}export{n,t};
