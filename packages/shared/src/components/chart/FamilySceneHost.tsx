@@ -18,10 +18,11 @@ import {
   type ChartMetrics,
   type ChartProps,
   type ChartRow,
+  type ChartScene,
   type ChartSize,
   type ChartTarget,
 } from "@composition/rendering";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Customized, ScatterChart, XAxis, YAxis } from "recharts";
 import {
   paintVar,
@@ -83,6 +84,29 @@ function hitTarget(
     }
   });
   return best;
+}
+
+/** family 그림 층 — `Customized` 에 element 로 넘겨 다시 그려도 같은 `<g>` 가 남는다 (진입 fade · 세기가 이어진다). */
+function FamilySceneLayer({
+  attach,
+  chartType,
+  scene,
+  inkOf,
+}: {
+  attach: (node: SVGGElement | null) => void;
+  chartType: string;
+  scene: ChartScene;
+  inkOf: (n: number) => string | undefined;
+}) {
+  return (
+    <g
+      ref={attach}
+      data-chart-family={chartType}
+      data-chart-mark-count={scene.marks.length}
+    >
+      {renderChartScene(scene, inkOf)}
+    </g>
+  );
 }
 
 export function FamilySceneHost({
@@ -203,20 +227,46 @@ export function FamilySceneHost({
   const inks = useChartInks(marksRef, inkIndices);
   const shownFor = useRef<string | null>(null);
   const stopCount = useRef<(() => void) | null>(null);
-  useEffect(() => {
-    // 진입 한 번 — 같은 차트가 다시 그려질 때 (크기 · 값 변경) 는 되풀이하지 않는다.
-    const node = marksRef.current;
-    if (!animate || !node || typeof node.animate !== "function") return;
-    const key = props.chartType;
-    if (shownFor.current === key) return;
-    shownFor.current = key;
-    node.animate([{ opacity: 0 }, { opacity: 1 }], {
-      duration: animation.animationDuration,
-      delay: animation.animationBegin,
-      easing: animation.animationEasing,
+  const fade = useRef<Animation | null>(null);
+  // 진입 fade — 그림 층 (`<g>`) 이 붙는 순간 한 번. Recharts 는 `Customized` 를 이 컴포넌트의 effect 뒤 commit
+  //   에 붙일 수 있어 effect 만으로는 빈 ref 를 보고 끝났다 (2026-11-30 확인 — gauge 는 한 번도 돌지 않고, 그리기
+  //   모듈이 늦은 종류는 빈 장면에 걸렸다). 같은 차트가 다시 그려질 때 (크기 · 값 변경) 는 되풀이하지 않는다.
+  const enter = useRef({
+    animate,
+    animation,
+    key: props.chartType,
+    ready: false,
+  });
+  enter.current = {
+    animate,
+    animation,
+    key: props.chartType,
+    ready: !scene.empty && scene.marks.length > 0,
+  };
+  const runEnter = useCallback((node: SVGGElement | null) => {
+    const e = enter.current;
+    if (!node || !e.animate || !e.ready || typeof node.animate !== "function")
+      return;
+    if (shownFor.current === e.key) return;
+    shownFor.current = e.key;
+    // 같은 family 안 종류 변경은 그림 층이 그대로라 옛 fade 가 남아 있다 — 새 fade 하나만 둔다 (Codex 판독).
+    fade.current?.cancel();
+    fade.current = node.animate([{ opacity: 0 }, { opacity: 1 }], {
+      duration: e.animation.animationDuration,
+      delay: e.animation.animationBegin,
+      easing: e.animation.animationEasing,
       fill: "backwards",
     });
-  });
+  }, []);
+  const attachMarks = useCallback(
+    (node: SVGGElement | null) => {
+      marksRef.current = node;
+      runEnter(node);
+    },
+    [runEnter],
+  );
+  // 그림 층이 그대로인 채 장면만 준비된 경우 (그리기 모듈 도착 · 데이터 도착).
+  useEffect(() => runEnter(marksRef.current));
   // gauge 가운데 숫자 — 진입 animation 과 같은 시간 동안 세어 올린다 (`TextMark.count`, 7차 3번). 세는 글자가
   //   처음 그려질 때 한 번 — family 그리기 모듈은 늦게 올 수 있어 (`familyEpoch`) 첫 렌더에는 글자가 없다.
   const hasCount = useMemo(
@@ -235,10 +285,13 @@ export function FamilySceneHost({
     });
   });
   // animation 을 끄면 세던 숫자를 바로 마지막 글자로 멈춘다 (Codex 판독 2026-11-30 — 끈 뒤에도 셌다).
+  //   걸린 진입 fade 도 같이 멈춘다 (「동작 줄이기」 도 같은 길 — `animate` false, Codex 판독).
   useEffect(() => {
     if (animate) return;
     stopCount.current?.();
     stopCount.current = null;
+    fade.current?.cancel();
+    fade.current = null;
   }, [animate]);
   useEffect(() => () => stopCount.current?.(), []);
 
@@ -255,15 +308,16 @@ export function FamilySceneHost({
       <YAxis hide type="number" dataKey="y" domain={[size.height, 0]} />
       <Customized
         key="scene"
-        component={() => (
-          <g
-            ref={marksRef}
-            data-chart-family={props.chartType}
-            data-chart-mark-count={scene.marks.length}
-          >
-            {renderChartScene(scene, (n) => inks.get(n))}
-          </g>
-        )}
+        // 고정 컴포넌트 (element) — 렌더마다 새 함수를 넘기면 React 가 그림 층을 새 요소로 바꿔 끼워, 방향키 ·
+        //   포인터로 가리킬 때마다 진입 fade 가 끊기고 바로 불투명해졌다 (Codex 판독 2026-11-30).
+        component={
+          <FamilySceneLayer
+            attach={attachMarks}
+            chartType={props.chartType}
+            scene={scene}
+            inkOf={(n) => inks.get(n)}
+          />
+        }
       />
     </ScatterChart>
   );

@@ -9,6 +9,8 @@
 //      Publish 가 실시간 편집을 받지 않아 browser 테스트가 맡는다)
 //   7. Publish — 누적 설정이 남은 radar 의 기준선 원 = 누적 없는 radar 의 원 (Codex 판독)
 //   8. Publish — 0 아래 radar 기준선은 그리지 않고 radar 가 기준선 없을 때와 같다 (Codex 판독)
+//   9. Publish — family 진입 fade 가 그려진 그림에 한 번 (gauge · sankey — 전에는 gauge 는 0 번, 늦은 종류는 빈 장면)
+//   10. Publish — fade 중 방향키로 가리켜도 그림 층이 그대로이고 fade 가 이어진다 (Codex 판독)
 //
 //   BUILDER_URL=http://localhost:5173 node apps/builder/scripts/chart-7th-live.mjs <out-dir>
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -35,6 +37,19 @@ const browser = await chromium.launch({ headless: false, channel: "chrome" });
 const context = await browser.newContext({
   storageState: state,
   viewport: { width: 1400, height: 900 },
+});
+// family 진입 fade 기록 — Publish 창에서 그림 층 (`[data-chart-family]`) 에 걸린 animate 호출.
+await context.addInitScript(() => {
+  window.__fadeLog = [];
+  const orig = Element.prototype.animate;
+  Element.prototype.animate = function (...args) {
+    if (this.hasAttribute?.("data-chart-family"))
+      window.__fadeLog.push({
+        type: this.getAttribute("data-chart-family"),
+        children: this.childElementCount,
+      });
+    return orig.apply(this, args);
+  };
 });
 const errors = [];
 const page = await context.newPage();
@@ -79,6 +94,23 @@ const CASES = [
     name: "radar-plain",
     chartType: "radar",
     props: { showGrid: true, showAxis: true },
+  },
+  {
+    name: "sankey-anim",
+    chartType: "sankey",
+    props: {
+      isAnimationActive: true,
+      animationBegin: 0,
+      animationDuration: 600,
+      sourceField: "from",
+      targetField: "to",
+      metric: "value",
+      data: [
+        { from: "Search", to: "Signup", value: 40 },
+        { from: "Ads", to: "Signup", value: 25 },
+        { from: "Signup", to: "Paid", value: 30 },
+      ],
+    },
   },
   {
     name: "radar-stacked",
@@ -218,6 +250,29 @@ try {
     () => document.querySelector("text[data-chart-count-to]"),
     null,
     { timeout: 60000 },
+  );
+  // 10. fade 중 방향키 — 그림 층이 그대로이고 fade 가 이어진다 (Codex 판독).
+  await pub.evaluate(() => {
+    window.__layer = document.querySelector("g[data-chart-family='gauge']");
+    window.__layer
+      .closest(".react-aria-Chart")
+      .querySelector("[data-chart-targets]")
+      ?.focus();
+  });
+  await pub.keyboard.press("ArrowRight");
+  await pub.waitForTimeout(150);
+  const keyed = await pub.evaluate(() => {
+    const now = document.querySelector("g[data-chart-family='gauge']");
+    return {
+      same: now === window.__layer,
+      animations: now.getAnimations().length,
+      opacity: Number(getComputedStyle(now).opacity),
+    };
+  });
+  record(
+    "10. Publish — arrow key during the entrance fade keeps the layer and the fade",
+    keyed.same && keyed.animations === 1 && keyed.opacity < 1,
+    keyed,
   );
   const counted = await pub.evaluate(async () => {
     const el = document.querySelector("text[data-chart-count-to]");
@@ -503,6 +558,16 @@ try {
     "8. Publish — a radar reference below 0 is not drawn and leaves the radar exactly as without it",
     neg.refs === 0 && !neg.label && neg.same,
     neg,
+  );
+  const fades = await pub.evaluate(() => window.__fadeLog);
+  record(
+    "9. Publish — family entrance fade runs once on the drawn chart (gauge · sankey)",
+    ["gauge", "sankey"].every(
+      (t) =>
+        fades.filter((f) => f.type === t).length === 1 &&
+        fades.find((f) => f.type === t).children > 2,
+    ),
+    fades,
   );
   record("no page errors", errors.length === 0, errors);
 } finally {

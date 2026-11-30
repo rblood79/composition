@@ -13,6 +13,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > - [CHANGELOG-2026-H1-archived.md](./CHANGELOG-2026-H1-archived.md) — 2026-02-22 ~ 06-30 (209 엔트리)
 > - [CHANGELOG-2025-archived.md](./CHANGELOG-2025-archived.md) — 2025 + 2026-02-15 이전 in-progress mixed 분량 (2026-05-15 아카이빙)
 
+## [Chart family 진입 animation — 그림이 붙은 뒤 fade] - 2026-11-30
+
+### Fixed
+
+- **family 차트 (gauge · sankey · treemap … 21 종) 의 진입 animation 이 돌지 않거나 빈 장면에 걸림**: 「Animation」 을 켜도 gauge 는 fade 가 한 번도 돌지 않았고 (animate 호출 0), 그리기 모듈이 늦게 오는 종류는 그림이 그려지기 전 빈 층에 fade 가 걸려 그림은 바로 나타났다.
+  - **Why**: fade 를 `useEffect` 에서 걸었는데, Recharts 는 그림 층 (`Customized` 의 `<g>`) 을 이 effect 뒤 commit 에 붙일 수 있어 effect 가 빈 ref 를 보고 끝났다 (늦은 종류는 「준비 중」 층을 보고 소진). 그림 층이 붙는 순간 (callback ref) 과 장면이 준비된 render 뒤에 한 번 건다 — 빈 장면에는 걸지 않는다.
+  - 위치: `packages/shared/src/components/chart/FamilySceneHost.tsx`
+  - 검증: `chartCount.browser.test.tsx` (켜면 그림 층 — 자식 > 2 — 에 한 번, 끄면 0 · 수정 전 RED), live `chart-7th-live.mjs` 9번 (Publish gauge · sankey 각각 한 번, 그림 층 자식 5 · 10).
+- **fade 중 방향키 · 포인터로 가리키면 바로 불투명해짐**: 그림 층을 `Customized` 에 렌더마다 새 함수로 넘겨, 가리키기로 다시 그릴 때마다 React 가 `<g>` 를 새 요소로 바꿔 끼웠다 — 걸려 있던 fade 가 사라졌다. 고정 컴포넌트 (`FamilySceneLayer`) 를 element 로 넘겨 같은 요소가 남는다 (Codex 판독). 검증: browser 테스트 (수정 전 RED — 다른 요소) · live 10번 (방향키 뒤 같은 층 · animation 1 · 불투명도 0.07).
+- **fade 중 animation 끄기 · 「동작 줄이기」 에도 fade 가 계속됨**: 끄면 숫자 세기만 멈추고 걸린 fade 는 끝까지 갔다. 둘 다 같은 값 (`animate` = 켬 && 동작 줄이기 아님) 이 false 가 되면 fade 를 취소해 바로 불투명하다 (Codex 판독). 검증: browser 테스트 (수정 전 RED — animation 1 개 남음). 같은 family 안에서 종류를 바꾸면 (gauge → bullet — 그림 층이 그대로) 새 fade 가 옛 fade 위에 겹쳐 끌 때 옛 것이 남았다 — 새 fade 전에 옛 것을 취소한다 (수정 전 RED — fade 2 개).
+
 ## [Chart reaviz 대조 7차 — 호 hover · 원형 기준선 · gauge 숫자 세기] - 2026-11-30
 
 reaviz 16.2.2 소스 (`PieArc` · `RadialBar` · `RadialValueMarker` · `Count`) 와 남은 항목을 대조한 뒤 사용자가 고른 1 · 2 · 3번 (2026-11-30 「권장 묶음」). Brush 모양 · Zoom Pan · 고정 hex 팔레트 · 직선 기준선은 대조만 하고 바꾸지 않았다.

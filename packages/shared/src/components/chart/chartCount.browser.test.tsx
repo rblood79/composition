@@ -6,6 +6,7 @@
  */
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import { createChartInitialProps } from "@composition/rendering";
 import { Chart } from "../Chart";
 
@@ -120,4 +121,146 @@ it("세는 중 값이 바뀌면 새 값으로 끝난다 — 처음 본 옛 숫�
   });
   await new Promise((r) => setTimeout(r, 300));
   expect(valueText()!.textContent).toBe("41");
+});
+
+// family 진입 fade (3차 「진입 animation」) — 그림이 붙은 뒤 한 번 (2026-11-30 확인: gauge 는 한 번도 돌지 않았다 —
+//   Recharts 가 그림 층을 FamilySceneHost 의 effect 뒤 commit 에 붙여 effect 가 빈 ref 를 보고 끝났다).
+it("진입 animation 이 켜져 있으면 그림이 붙은 뒤 fade 가 한 번 돈다 · 꺼져 있으면 돌지 않는다", async () => {
+  const calls: { children: number; keyframes: string }[] = [];
+  const orig = Element.prototype.animate;
+  Element.prototype.animate = function (
+    this: Element,
+    ...args: Parameters<Element["animate"]>
+  ) {
+    if (this.hasAttribute("data-chart-family"))
+      calls.push({
+        children: this.childElementCount,
+        keyframes: JSON.stringify(args[0]),
+      });
+    return orig.apply(this, args);
+  };
+  try {
+    mount(true);
+    await vi.waitFor(() => expect(valueText()).toBeTruthy());
+    await new Promise((r) => setTimeout(r, 300));
+    expect(calls).toHaveLength(1);
+    expect(calls[0].keyframes).toContain("opacity");
+    // 빈 장면이 아니라 gauge 그림 (호 · 숫자 · 끝 글자) 에 걸린다.
+    expect(calls[0].children).toBeGreaterThan(2);
+    root.unmount();
+    host.remove();
+    calls.length = 0;
+    mount(false);
+    await vi.waitFor(() => expect(valueText()).toBeTruthy());
+    await new Promise((r) => setTimeout(r, 300));
+    expect(calls).toHaveLength(0);
+  } finally {
+    Element.prototype.animate = orig;
+  }
+});
+
+// fade 중 다시 그리기 (방향키 · 포인터로 가리키기) — 그림 층이 새로 붙어 fade 가 끊기고 바로 불투명해졌다 (Codex 판독).
+it("fade 중 방향키로 가리켜도 그림 층이 그대로이고 fade 가 이어진다", async () => {
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  root.render(
+    <Chart
+      {...createChartInitialProps("gauge")}
+      metric="value"
+      data={[{ value: 73 }]}
+      showTooltip
+      isAnimationActive
+      animationBegin={0}
+      animationDuration={3000}
+      style={{ width: 360, height: 260 }}
+    />,
+  );
+  await vi.waitFor(() =>
+    expect(
+      host.querySelector("g[data-chart-family]")?.getAnimations().length,
+    ).toBe(1),
+  );
+  const layer = host.querySelector<SVGGElement>("g[data-chart-family]")!;
+  const targets = host.querySelector<HTMLElement>("[data-chart-targets]")!;
+  expect(targets).toBeTruthy();
+  targets.focus();
+  await userEvent.keyboard("{ArrowRight}");
+  await new Promise((r) => setTimeout(r, 100));
+  const after = host.querySelector<SVGGElement>("g[data-chart-family]")!;
+  expect(after).toBe(layer);
+  expect(after.getAnimations()).toHaveLength(1);
+  expect(Number(getComputedStyle(after).opacity)).toBeLessThan(1);
+});
+
+// fade 중 animation 끄기 (「동작 줄이기」 도 같은 길 — `animate` 가 false) — 걸린 fade 를 바로 멈춘다 (Codex 판독).
+it("fade 중 animation 을 끄면 fade 가 바로 멈추고 그림이 불투명하다", async () => {
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  render({ animate: true, value: 73 });
+  await vi.waitFor(() =>
+    expect(
+      host.querySelector("g[data-chart-family]")?.getAnimations().length,
+    ).toBe(1),
+  );
+  render({ animate: false, value: 73 });
+  await vi.waitFor(
+    () => {
+      const layer = host.querySelector<SVGGElement>("g[data-chart-family]")!;
+      expect(layer.getAnimations()).toHaveLength(0);
+      expect(getComputedStyle(layer).opacity).toBe("1");
+    },
+    { timeout: 300 },
+  );
+});
+
+// 같은 family 안 종류 변경 (gauge → bullet — 그림 층이 그대로) 뒤 끄기 — 옛 fade 도 남지 않는다 (Codex 판독).
+it("fade 중 같은 family 종류로 바꾼 뒤 animation 을 끄면 fade 가 하나도 남지 않는다", async () => {
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  const kpi = (chartType: "gauge" | "bullet", animate: boolean) => (
+    <Chart
+      {...createChartInitialProps(chartType)}
+      chartType={chartType}
+      dimension="kpi"
+      metric="value"
+      goalField="target"
+      data={[{ kpi: "Sales", value: 73, target: 85 }]}
+      isAnimationActive={animate}
+      animationBegin={0}
+      animationDuration={3000}
+      style={{ width: 360, height: 260 }}
+    />
+  );
+  root.render(kpi("gauge", true));
+  await vi.waitFor(() =>
+    expect(
+      host.querySelector("g[data-chart-family]")?.getAnimations().length,
+    ).toBe(1),
+  );
+  root.render(kpi("bullet", true));
+  await vi.waitFor(() =>
+    expect(
+      host
+        .querySelector("g[data-chart-family]")
+        ?.getAttribute("data-chart-family"),
+    ).toBe("bullet"),
+  );
+  // 종류가 바뀌어도 진입 fade 는 하나 — 옛 것을 남기지 않는다.
+  await vi.waitFor(() =>
+    expect(
+      host.querySelector("g[data-chart-family]")!.getAnimations().length,
+    ).toBeLessThanOrEqual(1),
+  );
+  root.render(kpi("bullet", false));
+  await vi.waitFor(
+    () => {
+      const layer = host.querySelector<SVGGElement>("g[data-chart-family]")!;
+      expect(layer.getAnimations()).toHaveLength(0);
+      expect(getComputedStyle(layer).opacity).toBe("1");
+    },
+    { timeout: 300 },
+  );
 });
