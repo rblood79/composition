@@ -592,6 +592,19 @@ export const PALETTE_ORACLE: readonly PaletteOracleItem[] = [
     label: "Bubble Chart",
     icon: "Bubbles",
   },
+  // reaviz 에만 있던 종류 (2026-12-01) — network family.
+  {
+    type: "chart-venn",
+    category: "charts",
+    label: "Venn Diagram",
+    icon: "Blend",
+  },
+  {
+    type: "chart-wordCloud",
+    category: "charts",
+    label: "Word Cloud",
+    icon: "LetterText",
+  },
   // ADR-306 Phase 2 — kpi family.
   {
     type: "chart-gauge",
@@ -610,6 +623,13 @@ export const PALETTE_ORACLE: readonly PaletteOracleItem[] = [
     category: "charts",
     label: "Dumbbell Chart",
     icon: "ChartNoAxesGantt",
+  },
+  // reaviz 에만 있던 종류 (2026-12-01) — kpi family.
+  {
+    type: "chart-meter",
+    category: "charts",
+    label: "Meter",
+    icon: "BatteryMedium",
   },
   // ADR-306 Phase 3 — category family.
   {
@@ -653,6 +673,31 @@ export const PALETTE_ORACLE: readonly PaletteOracleItem[] = [
     category: "charts",
     label: "Sparkline",
     icon: "Activity",
+  },
+  // reaviz 에만 있던 종류 (2026-12-01) — category family.
+  {
+    type: "chart-barList",
+    category: "charts",
+    label: "Bar List",
+    icon: "ChartBar",
+  },
+  {
+    type: "chart-radialArea",
+    category: "charts",
+    label: "Radial Area Chart",
+    icon: "Sun",
+  },
+  {
+    type: "chart-radialScatter",
+    category: "charts",
+    label: "Radial Scatter Plot",
+    icon: "Target",
+  },
+  {
+    type: "chart-sonar",
+    category: "charts",
+    label: "Sonar Chart",
+    icon: "AudioWaveform",
   },
   {
     type: "chart-marimekko",

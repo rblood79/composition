@@ -323,8 +323,12 @@ it.each(["line", "area"] as const)(
         .map((m) => m.bbox.x + m.bbox.w / 2)
         .sort((a, b) => a - b);
       expect(expected).toHaveLength(2);
-      const xs = visible.map((c) => Number(c.getAttribute("cx"))).sort((a, b) => a - b);
-      xs.forEach((x, i) => expect(Math.abs(x - expected[i])).toBeLessThanOrEqual(0.6));
+      const xs = visible
+        .map((c) => Number(c.getAttribute("cx")))
+        .sort((a, b) => a - b);
+      xs.forEach((x, i) =>
+        expect(Math.abs(x - expected[i])).toBeLessThanOrEqual(0.6),
+      );
       cleanup?.();
     }
   },
@@ -340,7 +344,9 @@ it("막대 최소 길이 — DOM 막대 path = scene 막대 상자 (작은 값 �
   const patch = { chartType: "bar" as const, barMinHeight: 14 };
   const host = mount(patch, small);
   const bars = () =>
-    Array.from(host.querySelectorAll<SVGPathElement>("path.recharts-rectangle"));
+    Array.from(
+      host.querySelectorAll<SVGPathElement>("path.recharts-rectangle"),
+    );
   await vi.waitFor(() => expect(bars().length).toBe(3));
   const expected = (
     sceneOf(patch, small).marks.filter(
@@ -363,7 +369,10 @@ it("막대 최소 길이 — DOM 막대 path = scene 막대 상자 (작은 값 �
   const sceneBoxes = expected.map(box).sort(byX);
   domBoxes.forEach((b, i) =>
     b.forEach((v, k) =>
-      expect(Math.abs(v - sceneBoxes[i][k]), `${b} vs ${sceneBoxes[i]}`).toBeLessThanOrEqual(0.6),
+      expect(
+        Math.abs(v - sceneBoxes[i][k]),
+        `${b} vs ${sceneBoxes[i]}`,
+      ).toBeLessThanOrEqual(0.6),
     ),
   );
   // 짧은 두 막대는 14px.

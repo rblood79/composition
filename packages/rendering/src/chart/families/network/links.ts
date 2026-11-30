@@ -169,7 +169,8 @@ export function sankeyScene(ctx: CategoryContext) {
   const palette = Math.max(1, ctx.metrics.seriesCount);
   const nodeColor = (index: number) => index % palette;
   // 흐름 불투명도 — reaviz `SankeyLink` `opacity` (2026-12-01, % · 기본 32 — 그전 값), 강조 흐름은 +23 (그전 0.55).
-  const rest = numberOption(props.linkOpacity, SANKEY_LINK_OPACITY, 5, 100) / 100;
+  const rest =
+    numberOption(props.linkOpacity, SANKEY_LINK_OPACITY, 5, 100) / 100;
   const hotOpacity = Math.min(1, Math.round((rest + 0.23) * 100) / 100);
   const marks: Mark[] = [];
   const texts: TextMark[] = [];

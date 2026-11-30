@@ -53,6 +53,7 @@ import {
 } from "./fields";
 import { fitDomain, niceDomain, ticksFor } from "./niceScale";
 import { withRowPolicy } from "./rowPolicy";
+import { meterScene } from "./meter";
 import {
   chartSeriesFill,
   chartSeriesItems,
@@ -1156,8 +1157,10 @@ function dumbbellRightEdge(o: {
 // ── family ─────────────────────────────────────────────────────────────────
 
 /** 새 차트의 기본 행 — ztd `spec/samples.ts` 의 gauge · bullet · dumbbell 표본. */
-const SAMPLES: Record<"gauge" | "bullet" | "dumbbell", readonly ChartRow[]> = {
+const SAMPLES: Record<KpiType, readonly ChartRow[]> = {
   gauge: [{ label: "Goal reached", value: 73, target: 85 }],
+  // 저장 공간 사용률 (reaviz `Meter` story — 값 하나).
+  meter: [{ label: "Storage used", value: 64 }],
   bullet: [
     { kpi: "Revenue", actual: 27.4, target: 30, poor: 18, ok: 25, good: 34 },
     { kpi: "Profit", actual: 4.1, target: 3.6, poor: 2, ok: 3, good: 5 },
@@ -1189,10 +1192,7 @@ const SAMPLES: Record<"gauge" | "bullet" | "dumbbell", readonly ChartRow[]> = {
   ],
 };
 
-const SAMPLE_PROPS: Record<
-  "gauge" | "bullet" | "dumbbell",
-  Partial<ChartProps>
-> = {
+const SAMPLE_PROPS: Record<KpiType, Partial<ChartProps>> = {
   gauge: {
     dimension: "label",
     metric: "value",
@@ -1214,9 +1214,16 @@ const SAMPLE_PROPS: Record<
     endField: "after",
     showValueLabels: true,
   },
+  meter: {
+    dimension: "label",
+    metric: "value",
+    centerLabel: "Storage used",
+    valueMin: 0,
+    valueMax: 100,
+  },
 };
 
-const KPI_TYPES = ["gauge", "bullet", "dumbbell"] as const;
+const KPI_TYPES = ["gauge", "bullet", "dumbbell", "meter"] as const;
 type KpiType = (typeof KPI_TYPES)[number];
 const isKpi = (type: FamilyChartType): type is KpiType =>
   (KPI_TYPES as readonly string[]).includes(type);
@@ -1231,6 +1238,8 @@ export const kpiFamily: ChartFamily = {
         return bulletScene(props, rows, size, metrics);
       case "dumbbell":
         return dumbbellScene(props, rows, size, metrics);
+      case "meter":
+        return meterScene(props, rows, size, metrics);
       default:
         return chartEmptyScene(
           chartFrame(size, metrics).size,

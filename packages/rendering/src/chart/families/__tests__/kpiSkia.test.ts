@@ -46,7 +46,8 @@ const draw = (props: Record<string, unknown>, w = 480, h = 270) =>
   }) as Array<Record<string, unknown>>;
 
 describe("ADR-306 G3 — kpi Canvas = scene", () => {
-  for (const type of ["gauge", "bullet", "dumbbell"] as const)
+  // meter — reaviz `Meter` (2026-12-01).
+  for (const type of ["gauge", "bullet", "dumbbell", "meter"] as const)
     it(`${type} — rect · line · path 좌표와 paint 토큰`, () => {
       const props = {
         ...CHART_DEFAULT_PROPS,

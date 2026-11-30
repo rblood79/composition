@@ -229,6 +229,14 @@ export const chartBinding: PrimitiveBinding = {
           { value: "chord", label: "Chord" },
           // 원 채우기 (reaviz `BubbleChart` — 2026-12-01).
           { value: "bubble", label: "Bubble" },
+          // reaviz 에만 있던 종류 (사용자 「새 종류 추가」 2026-12-01).
+          { value: "barList", label: "Bar List" },
+          { value: "meter", label: "Meter" },
+          { value: "sonar", label: "Sonar" },
+          { value: "radialArea", label: "Radial Area" },
+          { value: "radialScatter", label: "Radial Scatter" },
+          { value: "venn", label: "Venn" },
+          { value: "wordCloud", label: "Word Cloud" },
         ],
       },
       // ADR-312 — 데이터 역할 칸 전부 (36 종 · 기존 9 항목 포함) 은 역할 표 (`CHART_ROLE_DEFS`) 에서 만든다.
@@ -853,7 +861,11 @@ export const chartBinding: PrimitiveBinding = {
         min: 0,
         max: 40,
         step: 1,
-        defaultWhen: [{ when: readingIs("barGap"), value: 0 }],
+        // meter 칸 사이 기본 15 (reaviz `Meter` `gap`) · 막대는 0.
+        defaultWhen: [
+          { when: { key: "chartType", equals: "meter" }, value: 15 },
+          { when: readingIs("barGap"), value: 0 },
+        ],
         visibleWhen: {
           all: [
             readingIs("barGap"),
@@ -1607,7 +1619,16 @@ export const chartBinding: PrimitiveBinding = {
         // 산점도도 직교 축을 그린다 (2026-12-01 — 그전 칸이 없어 끌 수 없었다).
         visibleWhen: {
           key: "chartType",
-          oneOf: ["bar", "line", "area", "radar", "scatter"],
+          // radialArea · radialScatter — 원 둘레 축 (reaviz `RadialAxis` 고리 · 눈금 · 이름, 2026-12-01).
+          oneOf: [
+            "bar",
+            "line",
+            "area",
+            "radar",
+            "scatter",
+            "radialArea",
+            "radialScatter",
+          ],
         },
       },
       showGrid: {

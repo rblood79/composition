@@ -18,6 +18,8 @@ import type { ChartProps, ChartRow, FamilyChartType } from "../../types";
 import { categoryContext, type CategoryContext } from "../category/common";
 import type { ChartFamily } from "../types";
 import { bubbleScene } from "./bubble";
+import { vennScene } from "./venn";
+import { wordCloudScene } from "./wordCloud";
 import { chordScene, sankeyScene } from "./links";
 import { sunburstScene, treemapScene } from "./tree";
 import { withRowPolicy } from "../rowPolicy";
@@ -28,6 +30,8 @@ export const NETWORK_TYPES = [
   "sankey",
   "chord",
   "bubble",
+  "venn",
+  "wordCloud",
 ] as const;
 type NetworkType = (typeof NETWORK_TYPES)[number];
 const isNetwork = (type: FamilyChartType): type is NetworkType =>
@@ -42,6 +46,8 @@ const SCENES: Record<
   sankey: sankeyScene,
   chord: chordScene,
   bubble: bubbleScene,
+  venn: vennScene,
+  wordCloud: wordCloudScene,
 };
 
 const SAMPLES: Record<NetworkType, () => ChartRow[]> = {
@@ -108,6 +114,38 @@ const SAMPLES: Record<NetworkType, () => ChartRow[]> = {
     { country: "Spain", visitors: 450 },
     { country: "Mexico", visitors: 300 },
   ],
+  // 서비스를 함께 쓰는 고객 (reaviz `VennDiagram` story — 세 집합 · 교집합).
+  venn: () => [
+    { sets: "Email", users: 120 },
+    { sets: "Chat", users: 90 },
+    { sets: "Phone", users: 60 },
+    { sets: "Email|Chat", users: 35 },
+    { sets: "Email|Phone", users: 20 },
+    { sets: "Chat|Phone", users: 15 },
+    { sets: "Email|Chat|Phone", users: 8 },
+  ],
+  // 리뷰에 나온 낱말 (reaviz `WordCloud` story — 낱말 · 횟수).
+  wordCloud: () =>
+    [
+      ["Fast", 92],
+      ["Reliable", 78],
+      ["Easy", 71],
+      ["Design", 64],
+      ["Support", 58],
+      ["Price", 51],
+      ["Battery", 47],
+      ["Screen", 42],
+      ["Quality", 39],
+      ["Shipping", 33],
+      ["Camera", 30],
+      ["Sound", 26],
+      ["Setup", 22],
+      ["Light", 19],
+      ["Warranty", 16],
+      ["Colors", 14],
+      ["Size", 12],
+      ["Updates", 10],
+    ].map(([word, mentions]) => ({ word, mentions })),
 };
 
 const SAMPLE_PROPS: Record<NetworkType, Partial<ChartProps>> = {
@@ -119,6 +157,8 @@ const SAMPLE_PROPS: Record<NetworkType, Partial<ChartProps>> = {
   sankey: { sourceField: "source", targetField: "target", metric: "value" },
   chord: { sourceField: "from", targetField: "to", metric: "value" },
   bubble: { dimension: "country", metric: "visitors" },
+  venn: { dimension: "sets", metric: "users" },
+  wordCloud: { dimension: "word", metric: "mentions" },
 };
 
 export const networkFamily: ChartFamily = {

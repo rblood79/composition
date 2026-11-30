@@ -34,7 +34,12 @@ import {
 export type ChartSeriesKind =
   "grid" | "color" | "category" | "startEnd" | "valueFields";
 
-const GRID_FAMILY: readonly ChartType[] = ["stream", "bump", "skyline"];
+const GRID_FAMILY: readonly ChartType[] = [
+  "stream",
+  "bump",
+  "skyline",
+  "radialArea",
+];
 
 const CHART_SERIES_KIND: Partial<Record<ChartType, ChartSeriesKind>> = {
   ...Object.fromEntries(
@@ -43,6 +48,7 @@ const CHART_SERIES_KIND: Partial<Record<ChartType, ChartSeriesKind>> = {
   marimekko: "color",
   histogram: "color",
   slope: "color",
+  radialScatter: "color",
   segmented: "category",
   waffle: "category",
   dumbbell: "startEnd",

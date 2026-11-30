@@ -157,7 +157,14 @@ const { stackType: _lineIgnoresStack, ...lineCartesian } = cartesian;
  * — ztd 도 없다). 범위 선택 · 동기화는 범주 축이 있는 line · area · bar · candlestick (실행 상태라 scene
  * 은 그대로 — 패널에 보이고 Preview · Publish 가 읽는다).
  */
-const NO_HIGHLIGHT: ReadonlySet<ChartType> = new Set(["gauge"]);
+// meter 도 값 하나, sonar 는 한 색 막대 (reaviz `SonarChart` — 강조할 항목 없음, 2026-12-01).
+const NO_HIGHLIGHT: ReadonlySet<ChartType> = new Set([
+  "gauge",
+  "meter",
+  "sonar",
+  "radialScatter",
+  "venn",
+]);
 const BRUSH_TYPES: ReadonlySet<ChartType> = new Set([
   "line",
   "area",
@@ -191,6 +198,8 @@ export function chartSyncGroup(
  * 범례를 그리는 종류는 자리 (`legendPosition`) 도 읽는다 (`placeLegend`).
  */
 const LEGEND_FAMILY: ReadonlySet<ChartType> = new Set([
+  "radialArea",
+  "radialScatter",
   "dumbbell",
   "segmented",
   "marimekko",
@@ -220,6 +229,10 @@ const VALUE_LABEL_FAMILY: ReadonlySet<ChartType> = new Set([
   "bubble",
   // 열 값 글자 (reaviz `FunnelAxisLabel` `showValue`).
   "funnel",
+  // 값 칸 (reaviz `BarListSeries` `valuePosition`).
+  "barList",
+  // 영역 값 (reaviz `VennLabel`).
+  "venn",
 ]);
 
 /**
@@ -438,6 +451,27 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     // reaviz `Bubble` 의 `mask` (빗금) · `glow` → `fillPattern` · `glow`.
     ["sort", "fillPattern", "glow"],
   ),
+  // Venn · Word Cloud — reaviz 에만 있던 종류 (network family — 2026-12-01).
+  descriptor(
+    "venn",
+    "Venn Diagram",
+    "Blend",
+    ["벤", "벤 다이어그램", "교집합", "ベン図"],
+    { showValueLabels: true, showLegend: false },
+    [["plain", "No Values", { showValueLabels: false }]],
+    "Default",
+    [],
+  ),
+  descriptor(
+    "wordCloud",
+    "Word Cloud",
+    "LetterText",
+    ["워드 클라우드", "낱말 구름", "키워드", "ワードクラウド"],
+    { showLegend: false },
+    [],
+    "Default",
+    [],
+  ),
   // ── ADR-306 kpi family (Phase 2). 계산 · sample 은 family chunk (`families/kpi.ts`). ──
   descriptor(
     "gauge",
@@ -489,6 +523,18 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     [["unsorted", "Data Order", { sort: "none" }]],
     "Default",
     ["sort", "includeZero"],
+  ),
+  // Meter — 칸 진행 막대 (reaviz `Meter` — 사용자 「새 종류 추가」 2026-12-01). 값 모델은 gauge 와 같다.
+  descriptor(
+    "meter",
+    "Meter",
+    "BatteryMedium",
+    ["미터", "진행", "칸 막대", "メーター"],
+    { showAxis: false, showGrid: false, showLegend: false },
+    [["fine", "Fine", { columns: 20 }]],
+    "Default",
+    // reaviz `Meter` `min` · `max` · `columns` · `gap` → `valueMin` · `valueMax` · `columns` · `barGap`.
+    ["valueMin", "valueMax", "columns", "barGap"],
   ),
   // ── ADR-306 category family (Phase 3). 계산 · sample 은 family chunk (`families/category/`). ──
   descriptor(
@@ -629,6 +675,60 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       ["shape", "showTotal", "showExtremes", "curve", "fillPattern", "glow"],
     ),
     { curve: "monotone" },
+  ),
+  // Bar List — 이름 + 가로 막대 목록 (reaviz `BarList` — 사용자 「새 종류 추가」 2026-12-01).
+  descriptor(
+    "barList",
+    "Bar List",
+    "ChartBar",
+    ["바 리스트", "막대 목록", "순위 목록", "バーリスト"],
+    {
+      sort: "descending",
+      showValueLabels: false,
+      showAxis: false,
+      showGrid: false,
+      showLegend: false,
+    },
+    [
+      ["values", "Values", { showValueLabels: true }],
+      ["unsorted", "Data Order", { sort: "none" }],
+    ],
+    "Default",
+    // reaviz `BarList` `sortDirection` → `sort`, `BarListSeries` `valuePosition` (none · end) → `showValueLabels`.
+    ["sort"],
+  ),
+  // Radial Area · Radial Scatter — 원 둘레가 범주 축 (reaviz `RadialAreaChart` · `RadialScatterPlot` — 2026-12-01).
+  descriptor(
+    "radialArea",
+    "Radial Area Chart",
+    "Sun",
+    ["방사형 영역", "원형 면", "24시간", "ラジアルエリア"],
+    { curve: "monotone", showAxis: true, showLegend: true },
+    [["linear", "Linear", { curve: "linear" }]],
+    "Smooth",
+    // reaviz `interpolation` (smooth · linear) → `curve`.
+    ["curve"],
+  ),
+  descriptor(
+    "radialScatter",
+    "Radial Scatter Plot",
+    "Target",
+    ["방사형 산점도", "원형 점", "시간대 분포", "ラジアル散布"],
+    { showAxis: true, showLegend: true },
+    [],
+    "Default",
+    [],
+  ),
+  // Sonar — 가운데에서 위 · 아래로 갈라지는 얇은 막대 (reaviz `SonarChart` — 2026-12-01).
+  descriptor(
+    "sonar",
+    "Sonar Chart",
+    "AudioWaveform",
+    ["소나", "양방향", "들어옴 나감", "ソナー"],
+    { showAxis: false, showGrid: false, showLegend: false },
+    [],
+    "Default",
+    [],
   ),
   descriptor(
     "marimekko",

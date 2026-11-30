@@ -251,6 +251,30 @@ const CURRENT: Record<string, Current> = {
   },
   // 원 채우기 (reaviz `BubbleChart` — 2026-12-01). 그전 scatter 프리셋 행 (`category value size series` · 행마다).
   "chart-bubble": { columns: "category value", stored: "", rows: "sum" },
+  // reaviz 에만 있던 종류 (사용자 「새 종류 추가」 2026-12-01).
+  "chart-barList": { columns: "category value", stored: "", rows: "sum" },
+  "chart-sonar": {
+    columns: "category series value",
+    stored: "",
+    rows: "sum",
+  },
+  "chart-meter": { columns: "label value", stored: "", rows: "sum" },
+  "chart-radialArea": {
+    columns: "category series value",
+    stored: "",
+    rows: "sum",
+    legend: true,
+    seriesConfig: true,
+  },
+  "chart-radialScatter": {
+    columns: "category series value",
+    stored: "",
+    rows: "row",
+    legend: true,
+    seriesConfig: true,
+  },
+  "chart-venn": { columns: "category value", stored: "", rows: "sum" },
+  "chart-wordCloud": { columns: "category value", stored: "", rows: "sum" },
 };
 
 const size = { width: 480, height: 320 };
@@ -339,8 +363,8 @@ async function observe(paletteId: string): Promise<Current> {
   };
 }
 
-describe("ADR-312 G0 — 현재 데이터 포맷 표 (36 항목)", () => {
-  it("표가 제공 항목 36 을 빠짐없이 덮는다", () => {
+describe("ADR-312 G0 — 현재 데이터 포맷 표 (제공 항목 전부)", () => {
+  it("표가 제공 항목을 빠짐없이 덮는다", () => {
     expect(Object.keys(CURRENT).sort()).toEqual(
       CHART_DESCRIPTORS.map((d) => d.paletteId).sort(),
     );

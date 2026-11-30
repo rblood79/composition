@@ -115,7 +115,10 @@ try {
           h.commands.setFields({
             targets: [{ kind: "node", id: rec.sourceId }],
             props: Object.fromEntries(
-              Object.entries(vals).map(([k, v]) => [k, { kind: "set", value: v }]),
+              Object.entries(vals).map(([k, v]) => [
+                k,
+                { kind: "set", value: v },
+              ]),
             ),
           }),
         );
@@ -167,12 +170,16 @@ try {
           ctl?.getAttribute("aria-checked") === "true",
     };
   });
-  writeFileSync(`${OUT}/2-range-probe.json`, JSON.stringify(rangeProbe, null, 2));
+  writeFileSync(
+    `${OUT}/2-range-probe.json`,
+    JSON.stringify(rangeProbe, null, 2),
+  );
   const rangeOn = rangeProbe.found ? rangeProbe.on : null;
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${OUT}/2-panel-bar.png` });
   const barStored = await page.evaluate(
-    (id) => window.__COMPOSITION_CATALOG__.workspace.root.domInputs.get(id).props,
+    (id) =>
+      window.__COMPOSITION_CATALOG__.workspace.root.domInputs.get(id).props,
     idOf("bar"),
   );
   await openProps("line");
@@ -209,9 +216,13 @@ try {
     await page.waitForTimeout(1000);
     await page.screenshot({ path: `${OUT}/3-canvas-${k}.png` });
   }
-  record("3. Canvas draws after the edits (3-canvas*.png)", errors.length === 0, {
-    errors,
-  });
+  record(
+    "3. Canvas draws after the edits (3-canvas*.png)",
+    errors.length === 0,
+    {
+      errors,
+    },
+  );
 
   // 4. Publish.
   const popup = context.waitForEvent("page", { timeout: 30000 });
@@ -250,7 +261,10 @@ try {
       format: "png",
       clip: { ...box, scale: 1 },
     });
-    writeFileSync(`${OUT}/4-publish-${i}.png`, Buffer.from(shot.data, "base64"));
+    writeFileSync(
+      `${OUT}/4-publish-${i}.png`,
+      Buffer.from(shot.data, "base64"),
+    );
   }
   const dom = await pub.evaluate(() => {
     const charts = [...document.querySelectorAll(".react-aria-Chart")];
@@ -280,11 +294,13 @@ try {
       (p) => p.getAttribute("stroke-width") === "3",
     );
     const mariBoxes = mariCells.map((p) => p.getBBox());
-    const xs = [...new Set(mariBoxes.map((b) => Math.round(b.x * 100) / 100))].sort(
-      (a, b) => a - b,
-    );
+    const xs = [
+      ...new Set(mariBoxes.map((b) => Math.round(b.x * 100) / 100)),
+    ].sort((a, b) => a - b);
     const first = mariBoxes.find((b) => Math.round(b.x * 100) / 100 === xs[0]);
-    const heat = family("heatmap").querySelector("g[data-chart-family='heatmap']");
+    const heat = family("heatmap").querySelector(
+      "g[data-chart-family='heatmap']",
+    );
     // 칸 = 모서리 둥근 path (빈 칸 포함) — 같은 행 두 칸 사이 틈 / 칸 걸음.
     const cells = [...heat.querySelectorAll("path")]
       .map((p) => p.getBBox())
@@ -304,7 +320,8 @@ try {
       barStacked: barCells.filter((c) => reavizStacked(stopsOf(bar, c))).length,
       barRanges,
       mariCells: mariCells.length,
-      mariStacked: mariCells.filter((c) => reavizStacked(stopsOf(mari, c))).length,
+      mariStacked: mariCells.filter((c) => reavizStacked(stopsOf(mari, c)))
+        .length,
       mariRanges: mariRanges.length,
       mariGap: xs.length > 1 ? xs[1] - (first.x + first.width) : null,
       heatGapRatio: gap / Math.min(row[0].width + gap, cells[0].height + gap),

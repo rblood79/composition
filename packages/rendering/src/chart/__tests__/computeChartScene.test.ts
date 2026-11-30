@@ -456,9 +456,15 @@ describe("막대 · 격자의 그리기 값 (reaviz 대조 — 사용자 결정 
       ROWS,
       SIZE,
     );
-    expect(off.marks.some((m) => m.kind === "path" && m.strokeSeries !== undefined)).toBe(false);
+    expect(
+      off.marks.some((m) => m.kind === "path" && m.strokeSeries !== undefined),
+    ).toBe(false);
     const dodged = computeChartScene(props({ chartType: "bar" }), ROWS, SIZE);
-    expect(dodged.marks.some((m) => m.kind === "path" && m.strokeSeries !== undefined)).toBe(false);
+    expect(
+      dodged.marks.some(
+        (m) => m.kind === "path" && m.strokeSeries !== undefined,
+      ),
+    ).toBe(false);
     for (const r of rectsOf(dodged))
       expect(r.fillGradient?.stops[0]).toEqual({ offset: 0, opacity: 0.3 });
   });

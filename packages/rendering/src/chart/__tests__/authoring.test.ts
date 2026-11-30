@@ -32,7 +32,8 @@ describe("ADR-209 공통 저작/데이터 계약", () => {
     expect(createChartInitialProps("radar").data).toHaveLength(8);
     // ADR-306 — 제공 항목 36 (기존 7 + 프리셋 행 donut + kpi 3 + category 12 + distribution 4 + matrix 4 +
     //   network 5 — bubble 은 2026-12-01 부터 원 채우기 종류). radialBar 는 radial 행 자체다 (새로 만들 때만 상한 100).
-    expect(new Set(CHART_DESCRIPTORS.map((d) => d.paletteId)).size).toBe(36);
+    //   + reaviz 에만 있던 종류 (2026-12-01 — Bar List · Meter · Sonar · Radial Area · Radial Scatter · Venn · Word Cloud).
+    expect(new Set(CHART_DESCRIPTORS.map((d) => d.paletteId)).size).toBe(43);
     expect(createChartInitialProps("radial").valueMax).toBe(100);
     expect(
       getChartPresetId("radial", { ...getChartDescriptor("radial").defaults }),

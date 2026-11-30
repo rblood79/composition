@@ -113,6 +113,12 @@ describe("ADR-306 G3 — network Canvas = scene", () => {
       const sceneTexts = scene.marks.filter((m) => m.kind === "text");
       const texts = shapes.filter((s) => s.type === "text");
       for (const m of sceneTexts) {
+        // 팔레트 색 글자 (word cloud — 2026-12-01) 는 시리즈 토큰 (이 channel 의 팔레트는 하나).
+        if (m.kind === "text" && m.fillSeries !== undefined) {
+          const shape = texts.find((t) => t.text === m.text);
+          expect(shape?.fill, m.text).toBe("{color.a}");
+          continue;
+        }
         if (m.kind !== "text" || !m.paint) continue;
         const shape = texts.find((t) => t.text === m.text);
         expect(shape?.fill, m.text).toBe(CHART_PAINT_FALLBACK_TOKENS[m.paint]);

@@ -116,9 +116,11 @@ export function renderText(
         mark.inkOn !== undefined
           ? (inkOf?.(mark.inkOn, mark.inkAlpha) ??
             chartInkCss(seriesVar(mark.inkOn)))
-          : mark.paint !== undefined
-            ? paintVar(mark.paint)
-            : ROLE_FILL[mark.role]
+          : mark.fillSeries !== undefined
+            ? seriesVar(mark.fillSeries)
+            : mark.paint !== undefined
+              ? paintVar(mark.paint)
+              : ROLE_FILL[mark.role]
       }
       // fontScale 은 부모 svg 의 font-size 기준 배율 — em 이라야 Skia 의
       //   metrics.fontSize 곱과 같은 값이 된다.

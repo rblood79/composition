@@ -36,7 +36,10 @@ export function chartDotPosition(props: {
 }
 
 /** 시리즈의 점 (값 있는 점만, 범주 순서) 중 `position` 이 고른 것 — scene · DOM (CSS 로 나머지를 숨김) 공용 뜻. */
-export function dotsAt<T>(points: readonly T[], position: ChartDotPosition): T[] {
+export function dotsAt<T>(
+  points: readonly T[],
+  position: ChartDotPosition,
+): T[] {
   if (position === "all" || points.length === 0) return [...points];
   return [position === "first" ? points[0] : points[points.length - 1]];
 }

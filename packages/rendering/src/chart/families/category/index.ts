@@ -20,6 +20,9 @@ import {
   waterfallScene,
 } from "./bars";
 import { marimekkoScene, skylineScene } from "./blocks";
+import { barListScene } from "./barList";
+import { sonarScene } from "./sonar";
+import { radialAreaScene, radialScatterScene } from "./radial";
 import { categoryContext, type CategoryContext } from "./common";
 import { bumpScene, slopeScene, sparklineScene, streamScene } from "./lines";
 import { withRowPolicy } from "../rowPolicy";
@@ -37,6 +40,10 @@ export const CATEGORY_TYPES = [
   "bump",
   "slope",
   "skyline",
+  "barList",
+  "sonar",
+  "radialArea",
+  "radialScatter",
 ] as const;
 type CategoryType = (typeof CATEGORY_TYPES)[number];
 const isCategory = (type: FamilyChartType): type is CategoryType =>
@@ -58,6 +65,10 @@ const SCENES: Record<
   bump: bumpScene,
   slope: slopeScene,
   skyline: skylineScene,
+  barList: barListScene,
+  sonar: sonarScene,
+  radialArea: radialAreaScene,
+  radialScatter: radialScatterScene,
 };
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul"];
@@ -191,6 +202,58 @@ const SAMPLES: Record<CategoryType, () => ChartRow[]> = {
       Failed,
       Retried,
     })),
+  // 페이지 방문 수 (reaviz `BarList` story 의 항목 수 · 크기 차이).
+  barList: () => [
+    { page: "/home", visits: 4820 },
+    { page: "/pricing", visits: 2950 },
+    { page: "/docs", visits: 2210 },
+    { page: "/blog", visits: 1340 },
+    { page: "/careers", visits: 610 },
+    { page: "/contact", visits: 380 },
+  ],
+  // 분마다 들어온 · 나간 요청 (reaviz `SonarChart` — 위 · 아래 두 시리즈).
+  sonar: () =>
+    Array.from({ length: 40 }, (_, i) => [
+      {
+        minute: `10:${String(i).padStart(2, "0")}`,
+        direction: "Inbound",
+        requests: Math.round(
+          40 + Math.sin(i * 0.45) * 22 + (i % 9 === 4 ? 30 : 0),
+        ),
+      },
+      {
+        minute: `10:${String(i).padStart(2, "0")}`,
+        direction: "Outbound",
+        requests: Math.round(
+          28 + Math.cos(i * 0.35) * 16 + (i % 11 === 7 ? 24 : 0),
+        ),
+      },
+    ]).flat(),
+  // 시간대별 방문 (reaviz `RadialAreaChart` story — 24 시간 · 두 시리즈).
+  radialArea: () =>
+    Array.from({ length: 24 }, (_, h) => [
+      {
+        hour: `${String(h).padStart(2, "0")}:00`,
+        device: "Desktop",
+        visits: Math.round(
+          40 + 35 * Math.sin(((h - 6) / 24) * Math.PI * 2) ** 2 + (h % 5) * 3,
+        ),
+      },
+      {
+        hour: `${String(h).padStart(2, "0")}:00`,
+        device: "Mobile",
+        visits: Math.round(
+          30 + 28 * Math.cos(((h - 20) / 24) * Math.PI * 2) ** 2 + (h % 4) * 4,
+        ),
+      },
+    ]).flat(),
+  // 시간대별 응답 시간 (reaviz `RadialScatterPlot` story — 시각마다 점 여럿).
+  radialScatter: () =>
+    Array.from({ length: 72 }, (_, i) => ({
+      hour: `${String(i % 24).padStart(2, "0")}:00`,
+      region: i % 3 === 0 ? "EU" : "US",
+      latency: Math.round(120 + 80 * Math.sin(i * 0.7) ** 2 + ((i * 37) % 50)),
+    })),
 };
 
 const SAMPLE_PROPS: Record<CategoryType, Partial<ChartProps>> = {
@@ -211,6 +274,10 @@ const SAMPLE_PROPS: Record<CategoryType, Partial<ChartProps>> = {
     valueFields: ["Input", "Cached", "Output", "Reasoning"],
     frontFields: ["Failed", "Retried"],
   },
+  barList: { dimension: "page", metric: "visits" },
+  sonar: { dimension: "minute", color: "direction", metric: "requests" },
+  radialArea: { dimension: "hour", color: "device", metric: "visits" },
+  radialScatter: { dimension: "hour", color: "region", metric: "latency" },
 };
 
 export const categoryFamily: ChartFamily = {

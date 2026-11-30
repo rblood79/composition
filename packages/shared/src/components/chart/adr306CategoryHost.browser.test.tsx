@@ -148,9 +148,7 @@ function compare(scene: ChartScene) {
       : el.matches("defs, style, rect[data-chart-legend-hit]")
         ? []
         : [el];
-  const elements = Array.from(g.children).flatMap(
-    flat,
-  ) as SVGGraphicsElement[];
+  const elements = Array.from(g.children).flatMap(flat) as SVGGraphicsElement[];
   // 칠 색 — gradient 면 그 stop 색 (`AreaGradient` — style 의 stop-color), 아니면 fill 속성.
   const fillOf = (el: Element): string | null => {
     const fill = el.getAttribute("fill");

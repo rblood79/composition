@@ -190,7 +190,12 @@ export function treemapScene(ctx: CategoryContext) {
   const fx = input.formatValue;
   // 묶음 머리글 높이 · 안쪽 여백 — reaviz `TreeMap` `paddingTop` · `paddingOuter` (2026-12-01). 기본 = 그전 그림
   //   (머리글 글자 1.5 줄 · 여백 0).
-  const head = numberOption(props.tilePaddingTop, Math.round(fontSize * 1.5), 0, 60);
+  const head = numberOption(
+    props.tilePaddingTop,
+    Math.round(fontSize * 1.5),
+    0,
+    60,
+  );
   const gap = numberOption(props.tilePadding, GAP, 0, 20);
   const inset = numberOption(props.tilePaddingOuter, 0, 0, 20);
   const { cells, groups } = treemapLayout(model, outer, head, gap, inset);

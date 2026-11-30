@@ -14,6 +14,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > - [CHANGELOG-2026-H1-archived.md](./CHANGELOG-2026-H1-archived.md) — 2026-02-22 ~ 06-30 (209 엔트리)
 > - [CHANGELOG-2025-archived.md](./CHANGELOG-2025-archived.md) — 2025 + 2026-02-15 이전 in-progress mixed 분량 (2026-05-15 아카이빙)
 
+## [Chart 새 종류 7 — reaviz 에만 있던 Bar List · Meter · Sonar · Radial Area · Radial Scatter · Venn · Word Cloud] - 2026-12-01
+
+### Added
+
+- **새 차트 종류 7** (사용자 「3. 새 종류 추가」 — 모두 family 종류: scene 하나를 Canvas · Publish 가 같이 그린다, 계산 · 표본은 지연 로드 chunk):
+  - **Bar List** (category — reaviz `BarList`): 이름 줄 + 가로 막대 (두께 5 · 칸 10 · 줄 사이 3 · 항목 아래 5), 길이 = 값 / 가장 큰 값의 반올림 %, 기본 큰 값부터, 항목마다 팔레트 색, 값 칸은 `showValueLabels` (오른쪽 50px). 막대는 DOM 에서 0 부터 자란다 (`RectMark.grow`). 위치: `families/category/barList.ts`.
+  - **Meter** (kpi — reaviz `Meter`): `scaleLinear().ticks(columns)` 의 눈금마다 칸 하나 (기본 10 → 11 칸), 눈금 ≤ 값이면 켜짐, 칸 사이 15 · 높이 32. 값 모델은 gauge 와 같다 (`valueMin` · `valueMax`). 위치: `families/meter.ts`.
+  - **Sonar** (category — reaviz `SonarChart`): 첫 시리즈는 위 · 둘째는 아래로 갈라지는 1px 막대 (최소 1px), 한 색, 가운데 쪽이 옅은 gradient, 축 · 격자 없음. 위치: `families/category/sonar.ts`.
+  - **Radial Area · Radial Scatter** (category — reaviz `RadialAreaChart` · `RadialScatterPlot`): 원 둘레 = 범주 band, 반지름 = 넓이 비례 (`getRadialYScale` 의 √), 축 = 점선 고리 13 · 안쪽 10px 눈금 · 바깥 15px 이름 (12 개까지). 면 = 닫힌 cardinal 곡선 (Linear · Step 프리셋은 꺾은선 — reaviz 는 smooth · linear 둘) + 선 2 + 둥근 gradient (radar 와 같은 값), 점 = 반지름 3. 범례는 원형 차트 규칙 (좌우 범례에도 가로 가운데, 위 · 아래 범례와 16px). 위치: `families/category/radial.ts`.
+  - **Venn** (network — reaviz `VennDiagram`): 원 넓이 ∝ 집합 크기, 두 원 거리 = 겹친 넓이가 교집합 크기와 같은 거리 (venn.js `circleOverlap` · 이분 탐색), 셋까지는 거리로 바로 · 넷 이상은 결정적 경사 하강. 칠 = gradient × 0.6 · 테두리 3, 바깥 이름 · 영역 값. 행의 집합 이름은 「A|B」 (`&` · `∩` · `,` 도). 위치: `families/network/venn.ts`.
+  - **Word Cloud** (network — reaviz `WordCloud`): 글자 크기 12 ~ 50 비례, 큰 낱말부터 가운데에서 아르키메데스 나선 (d3-cloud) 으로 상자가 겹치지 않는 자리, 낱말마다 팔레트 색 (새 `TextMark.fillSeries` — Skia 시리즈 토큰 · DOM `--chart-series-N`). 놓아 보는 낱말은 큰 값 200 개까지 (동기 계산이라 큰 표에서 Canvas 를 멈추지 않게 — 나머지는 진단). 위치: `families/network/wordCloud.ts`.
+- 팔레트 · 종류 칸 · 표본 행 · 역할 표 (`roles.ts`) · 시리즈 표 (`seriesItems.ts` — Radial Area · Radial Scatter) · descriptor 프리셋. 강조 (`highlight`) 칸은 강조할 항목이 있는 종류만 (meter · sonar · radial scatter · venn 제외).
+
+### Changed
+
+- reaviz 와 다르게 둔 것 (Canvas · DOM 이 같은 그림을 내야 해서): 무작위 없음 (venn.js 재시작 · d3-cloud 시작점 · 나선 방향), Word Cloud 는 글자 상자 충돌 · 회전 없음 (Canvas 글자 shape 에 회전이 없다 — reaviz `rotations={0}` 과 같다), Venn 은 영역 조각 대신 반투명 원 (`euler` 모양), Radial 이름은 돌리지 않고 각도별 정렬.
+
+### Tests
+
+- `reavizNewTypes.test.ts` (scene 15 — Word Cloud 5,000 행은 큰 값 200 낱말만 놓아 본다 · 진단), DOM host = scene 대조에 새 종류 (category · kpi · network host), Skia · DOM 의 글자 팔레트 색 대조, 차등 오라클 (meter `barGap` 등), 목록 테스트 (36 → 43 항목 · 표본 열 · 범례 자리 · palette).
+- 원복 RED 12/12. live `chart-reaviz-new-types-live.mjs` 5/5 (팔레트로 7 종 넣기 · 종류 칸 · Canvas · Publish 요소 수).
+
+### Infrastructure
+
+- **번들** (일반 `vite build` + `adr209-bundle-closure`): Builder 첫 화면 JS gzip 1,703,109 B — HEAD `c25d3889f` 1,701,109 B 대비 +2,000 (대부분 새 팔레트 아이콘 7). 상한 1,687,000 은 이미 그 전부터 넘었다 — `314dd9869` 1,698,745 B (+11,745 초과), `c25d3889f` 가 +2,364. 상한은 올리지 않았다 (사용자 결정 필요 — 아이콘을 기존 것으로 바꾸면 이번 몫 대부분이 빠진다).
+- **Map 은 BLOCKED**: reaviz `Map` 은 world-atlas 지리 데이터가 필요한데 패키지 설치가 권한으로 막혔다. 지리 모양을 지어 넣지 않았다.
+
 ## [Chart reaviz 프로퍼티 2번 묶음 — treemap 머리글 · 여백 · sankey 흐름 · 노드 순서 · 원형 모든 이름표 · 막대 최소 길이] - 2026-12-01
 
 ### Added

@@ -7,6 +7,7 @@
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { Chart } from "../Chart";
+import { seriesVar } from "./svgDecorations";
 import {
   CHART_DEFAULT_PROPS,
   CHART_DESCRIPTORS,
@@ -179,6 +180,9 @@ function compare(scene: ChartScene) {
         expect(el.tagName).toBe("text");
         expect(el.textContent).toBe(mark.text);
         expect(Number(el.getAttribute("x"))).toBe(mark.x);
+        // 팔레트 색 글자 (word cloud — 2026-12-01).
+        if (mark.fillSeries !== undefined)
+          expect(el.getAttribute("fill")).toBe(seriesVar(mark.fillSeries));
         // Phase 5 — 칸 안 글자는 paint 역할 색 (`on-fill`).
         if (mark.paint)
           expect(el.getAttribute("fill")).toBe(chartPaintVar(mark.paint));

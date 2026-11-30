@@ -3243,13 +3243,15 @@ const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
       fontFamily: fontFamily.sans,
       // 값 레이블·범례는 본문 전경색, tick/empty 는 축 보조색 (DOM ROLE_FILL 동형).
       fill:
-        mark.paint !== undefined
-          ? paintToken(mark.paint)
-          : mark.role === "reference"
-            ? referenceToken
-            : mark.role === "legend" || mark.role === "value"
-              ? textToken
-              : axisToken,
+        mark.fillSeries !== undefined
+          ? seriesToken(mark.fillSeries)
+          : mark.paint !== undefined
+            ? paintToken(mark.paint)
+            : mark.role === "reference"
+              ? referenceToken
+              : mark.role === "legend" || mark.role === "value"
+                ? textToken
+                : axisToken,
       // 칠 위 글자 — 그 칠 토큰을 넘기면 변환기가 해석한 색에서 검정 · 흰색을 고른다 (`chartInkIsWhite`,
       //   DOM 은 같은 식의 CSS 상대 색 — `ink.ts`).
       ...(mark.inkOn !== undefined

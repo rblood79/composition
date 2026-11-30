@@ -251,7 +251,8 @@ export function heatmapScene(ctx: CategoryContext) {
   //   간격 · 모서리는 고를 수 있다 (reaviz `HeatmapSeries` `padding` · `HeatmapCell` `rx` → `cellPadding` (%) ·
   //   `cellRadius` (px) — 2026-12-01).
   const short = Math.min(cw, ch);
-  const pad = numberOption(props.cellPadding, HEATMAP_CELL_PADDING, 0, 50) / 100;
+  const pad =
+    numberOption(props.cellPadding, HEATMAP_CELL_PADDING, 0, 50) / 100;
   const gap = short > 5 ? short * pad : 0;
   const rad = Math.min(numberOption(props.cellRadius, 2, 0, 20), short / 4);
   const span = Math.max(1e-9, model.top - model.min) || 1;

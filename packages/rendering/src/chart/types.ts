@@ -49,7 +49,14 @@ export type FamilyChartType =
   | "sunburst"
   | "sankey"
   | "chord"
-  | "bubble";
+  | "bubble"
+  | "barList"
+  | "sonar"
+  | "meter"
+  | "radialArea"
+  | "radialScatter"
+  | "venn"
+  | "wordCloud";
 export type ChartType = SeriesChartType | FamilyChartType;
 /**
  * ADR-217 P1 — 값 목록 (validator 가 알 수 없는 종류를 진단 `chartType.unsupported` 로 낸다).
@@ -102,6 +109,14 @@ export const CHART_FAMILY_OF = {
   sankey: "network",
   chord: "network",
   bubble: "network",
+  // 2026-12-01 — reaviz 에만 있던 종류 (사용자 「새 종류 추가」).
+  barList: "category",
+  sonar: "category",
+  meter: "kpi",
+  radialArea: "category",
+  radialScatter: "category",
+  venn: "network",
+  wordCloud: "network",
 } as const satisfies Record<FamilyChartType, ChartFamilyId>;
 
 export const FAMILY_CHART_TYPES = Object.keys(
@@ -980,6 +995,11 @@ export interface TextMark {
    * 기본 글자 크기 대비 배율 (기본 1). 도넛 가운데 합계처럼 한 글자만 크게
    * 두는 자리에 쓴다 — DOM 은 `em`, Skia 는 metrics.fontSize 곱으로 푼다.
    */
+  /**
+   * 글자를 시리즈 팔레트 색으로 (word cloud 의 낱말마다 색 — reaviz `WordCloud` `colorScheme`, 2026-12-01). 있으면
+   * `paint` · role 색보다 앞선다. Skia = series 토큰, DOM = `--chart-series-N`.
+   */
+  fillSeries?: number;
   fontScale?: number;
   /** ADR-306 Phase 5 — 있으면 `role` 색 대신 이 역할 색 (칸 안 글자 = `on-fill`). */
   paint?: ChartPaintRole;

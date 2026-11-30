@@ -274,6 +274,19 @@ export const CHART_FORMS = {
   waffle: CATEGORY_VALUE,
   funnel: CATEGORY_VALUE,
   bubble: CATEGORY_VALUE,
+  // 2026-12-01 — reaviz `BarList` (항목 · 값) · `Meter` (값 하나 — gauge 와 같은 모델) · `SonarChart` (범주 × 위 · 아래
+  //   두 시리즈).
+  barList: CATEGORY_VALUE,
+  meter: [sum(group(VALUE), [])],
+  sonar: [summed(group(CATEGORY, VALUE, SERIES), BY_SERIES)],
+  // reaviz `RadialAreaChart` (범주 × 시리즈 면 — radar 와 같은 격자) · `RadialScatterPlot` (행 = 점).
+  radialArea: [summed(group(CATEGORY, VALUE, SERIES), BY_SERIES)],
+  radialScatter: [each(group(CATEGORY, VALUE, SERIES))],
+  // reaviz `VennDiagram` (집합 이름 목록 「A|B」 · 크기 — 같은 집합 목록은 합친다) · `WordCloud` (낱말 · 값).
+  venn: [
+    sum(group(use("dimension", true, { label: "Sets" }), VALUE), BY_CATEGORY),
+  ],
+  wordCloud: CATEGORY_VALUE,
   pareto: CATEGORY_VALUE,
   // 행 = 단계 (같은 이름의 단계가 둘이어도 두 단계다).
   waterfall: [each(group(CATEGORY, VALUE, use("kindField", false)))],

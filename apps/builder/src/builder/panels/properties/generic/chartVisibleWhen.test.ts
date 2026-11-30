@@ -347,6 +347,8 @@ const FAMILY_ALTERNATIVES: Record<string, unknown[]> = {
   linkOpacity: [60],
   tilePaddingTop: [30],
   tilePaddingOuter: [6],
+  // 2026-12-01 3번 묶음 — meter 칸 사이 (막대와 나눠 쓰는 키).
+  barGap: [4],
   cellRadius: [0, 6],
   nodeAlign: ["left", "right", "center"],
   nodeLabelPosition: ["inside"],

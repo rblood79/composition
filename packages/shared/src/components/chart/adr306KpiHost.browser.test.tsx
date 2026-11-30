@@ -30,9 +30,10 @@ afterEach(() => {
   host = undefined;
 });
 
-type Kpi = "gauge" | "bullet" | "dumbbell";
+type Kpi = "gauge" | "bullet" | "dumbbell" | "meter";
 const ROLES: Record<Kpi, Partial<ChartProps>> = {
   gauge: { metric: "value", goalField: "target", centerLabel: "Goal" },
+  meter: { metric: "value", centerLabel: "Storage" },
   bullet: {
     dimension: "kpi",
     metric: "actual",
@@ -47,6 +48,12 @@ const ROLES: Record<Kpi, Partial<ChartProps>> = {
   },
 };
 const INPUTS: Record<Kpi, Record<string, ChartRow[]>> = {
+  // reaviz `Meter` (2026-12-01) — gauge 와 같은 값 모델.
+  meter: {
+    sample: [{ value: 64 }],
+    negative: [{ value: -20 }],
+    full: [{ value: 100 }],
+  },
   gauge: {
     sample: [{ value: 73, target: 85 }],
     negative: [{ value: -20, target: 40 }],
@@ -208,7 +215,7 @@ function compare(scene: ChartScene) {
 }
 
 describe("ADR-306 G3 — kpi DOM host = scene", () => {
-  for (const type of ["gauge", "bullet", "dumbbell"] as const)
+  for (const type of ["gauge", "bullet", "dumbbell", "meter"] as const)
     for (const size of SIZES)
       for (const [name, rows] of Object.entries(INPUTS[type]))
         it(`${type} ${size.width}×${size.height} ${name}`, async () => {

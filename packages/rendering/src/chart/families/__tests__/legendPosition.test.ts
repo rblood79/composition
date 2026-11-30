@@ -40,6 +40,9 @@ const LEGEND_TYPES: FamilyChartType[] = [
   "stream",
   "skyline",
   "heatmap",
+  // reaviz 에만 있던 종류 (2026-12-01).
+  "radialArea",
+  "radialScatter",
 ];
 
 function sceneAt(
@@ -97,7 +100,14 @@ describe("family legend follows legendPosition", () => {
     });
 
   // 범례를 떼어 낸 종류 (segmented · heatmap 제외 — 목록 · 색 단계는 마크다) 는 scene 의 plot 이 범례 밖이다.
-  for (const type of ["dumbbell", "marimekko", "stream", "skyline"] as const)
+  for (const type of [
+    "dumbbell",
+    "marimekko",
+    "stream",
+    "skyline",
+    "radialArea",
+    "radialScatter",
+  ] as const)
     it(`${type} — the plot leaves the legend's side`, () => {
       for (const position of ["left", "right", "top", "bottom"] as const) {
         const scene = sceneAt(type, position);
@@ -217,7 +227,14 @@ describe("legend keeps 16px from the chart on every side", () => {
     };
   };
   const SERIES = ["bar", "line", "pie", "radar", "radial"] as const;
-  const POLAR: ReadonlySet<string> = new Set(["pie", "radar", "radial"]);
+  // radialArea · radialScatter 도 원형 차트 — 좌우 범례에서 가로 가운데를 지킨다 (2026-12-01).
+  const POLAR: ReadonlySet<string> = new Set([
+    "pie",
+    "radar",
+    "radial",
+    "radialArea",
+    "radialScatter",
+  ]);
   type Series = (typeof SERIES)[number];
   const isSeries = (type: string): type is Series =>
     (SERIES as readonly string[]).includes(type);
