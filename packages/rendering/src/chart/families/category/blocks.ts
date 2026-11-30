@@ -168,6 +168,7 @@ export function marimekkoScene(ctx: CategoryContext) {
       const h = Math.max(0, ya - yb - 1);
       marks.push({
         kind: "rect",
+        brighten: [`seg-${ci}-${si}`],
         x: r2(x0),
         y: r2(yb),
         w: r2(w),
@@ -667,9 +668,16 @@ export function skylineScene(ctx: CategoryContext) {
     texture === "all" || (texture === "front" && r === "front");
   const targets: ChartTarget[] = [];
   for (let i = 0; i < L.shown; i++) {
+    // 기간을 가리키면 그 기간의 기둥 (앞 · 뒤) 이 밝아진다 (hover 강조 — 사용자 2026-11-30).
+    const from = marks.length;
     prism(geom(i, "back"), L.back[i], model.back.colors, hatched("back"));
     if (hasFront)
       prism(geom(i, "front"), L.front[i], model.front.colors, hatched("front"));
+    for (let k = from; k < marks.length; k++) {
+      const m = marks[k];
+      if (m.kind === "path" || m.kind === "rect")
+        marks[k] = { ...m, brighten: [`period-${i}`] };
+    }
     const rate = L.backTotal[i] > 0 ? L.frontTotal[i] / L.backTotal[i] : null;
     const entries: ChartTarget["entries"][number][] = [
       ...model.back.names

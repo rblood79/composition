@@ -565,6 +565,7 @@ export function histogramScene(ctx: CategoryContext) {
       if (sh <= 0 || sh >= 1 || tpx === null) {
         marks.push({
           kind: "path",
+          brighten: [`bin-${i}`],
           d: roundRectPath(xa, at, w, base - at, { tl: r, tr: r }),
           bbox: bbox(xa, w),
           ...gradient(xa, w),
@@ -579,6 +580,7 @@ export function histogramScene(ctx: CategoryContext) {
       marks.push(
         {
           kind: "path",
+          brighten: [`bin-${i}`],
           d: roundRectPath(xa, at, cut - xa, base - at, { tl: r }),
           bbox: bbox(xa, cut - xa),
           ...gradient(xa, cut - xa),
@@ -586,6 +588,7 @@ export function histogramScene(ctx: CategoryContext) {
         },
         {
           kind: "path",
+          brighten: [`bin-${i}`],
           d: roundRectPath(cut, at, xb - cut, base - at, { tr: r }),
           bbox: bbox(cut, xb - cut),
           ...gradient(cut, xb - cut),
@@ -606,6 +609,7 @@ export function histogramScene(ctx: CategoryContext) {
         const cy = base - pitch * (j + 0.5);
         marks.push({
           kind: "path",
+          brighten: [`bin-${i}`],
           d: circlePath(cx, cy, rad),
           bbox: {
             x: r2(cx - rad),
@@ -621,6 +625,7 @@ export function histogramScene(ctx: CategoryContext) {
         const rr = rad - 0.65;
         marks.push({
           kind: "path",
+          brighten: [`bin-${i}`],
           d: circlePath(cx, cy, rr),
           bbox: {
             x: r2(cx - rr),

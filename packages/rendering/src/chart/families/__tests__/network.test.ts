@@ -600,3 +600,73 @@ describe("ADR-306 G4 — network 4 종 scene (표본 · 경계 입력)", () => {
         expect(finiteScene(sceneOf(type, patch)), type).toEqual([]);
   });
 });
+
+// 사용자 2026-11-30 (reaviz 대조 — 놓친 hover 동작 1 · 2 · 3).
+describe("hover — 경로 제목 · 강조 목록 · chord 흐리기", () => {
+  const deep: ChartRow[] = [
+    { a: "Asia", b: "Korea", c: "Seoul", v: 5 },
+    { a: "Asia", b: "Korea", c: "Busan", v: 3 },
+    { a: "Asia", b: "Japan", c: "Tokyo", v: 4 },
+    { a: "Europe", b: "France", c: "Paris", v: 2 },
+  ];
+  it.each(["treemap", "sunburst"] as const)(
+    "%s 툴팁 제목 = 뿌리 아래 첫 묶음부터 전체 경로",
+    (type) => {
+      const scene = sceneOf(
+        type,
+        { pathFields: ["a", "b", "c"], metric: "v" },
+        deep,
+      );
+      const titles = (scene.targets ?? []).map((t) => t.title);
+      expect(titles).toContain("Asia › Korea › Seoul");
+      expect(titles).toContain("Europe › France › Paris");
+    },
+  );
+
+  it.each(["treemap", "sunburst"] as const)(
+    "%s — 칸 · 조각마다 자기 대상 하나에 밝아진다",
+    (type) => {
+      const scene = sceneOf(type);
+      const ids = new Set((scene.targets ?? []).map((t) => t.id));
+      const lit = scene.marks.filter(
+        (m) => (m.kind === "rect" || m.kind === "path") && m.brighten,
+      ) as { brighten: readonly string[] }[];
+      expect(lit.length).toBe(ids.size);
+      for (const m of lit) {
+        expect(m.brighten).toHaveLength(1);
+        expect(ids.has(m.brighten[0])).toBe(true);
+      }
+    },
+  );
+
+  it("chord — 띠: 그 띠 + 양 끝 마디 · 마디: 그 마디 + 이어진 띠 + 이웃 마디 (+ 이름)", () => {
+    const scene = sceneOf("chord");
+    const targets = scene.targets ?? [];
+    const ribbons = targets.filter((t) => t.id.startsWith("chord-"));
+    expect(ribbons.length).toBeGreaterThan(0);
+    // 띠 대상은 띠 모양 전체가 히트 영역.
+    for (const t of ribbons) expect(t.path).toMatch(/^M/);
+    const kept = (id: string) =>
+      scene.marks.filter((m) => m.kind !== "line" && m.focus?.includes(id));
+    for (const t of ribbons) {
+      const [, s, g] = t.id.match(/^chord-(\d+)-(\d+)$/)!;
+      const paths = kept(t.id).filter((m) => m.kind === "path");
+      // 띠 하나 + 마디 호 (같은 마디끼리면 하나, 아니면 둘).
+      expect(paths).toHaveLength(s === g ? 2 : 3);
+    }
+    const group = targets.find((t) => t.id === "group-0")!;
+    const ribbonsOf0 = ribbons.filter((t) =>
+      /^chord-(0-\d+|\d+-0)$/.test(t.id),
+    );
+    const keptPaths = kept(group.id).filter((m) => m.kind === "path");
+    const neighbours = new Set(
+      ribbonsOf0.flatMap((t) => t.id.slice(6).split("-")),
+    );
+    neighbours.add("0");
+    expect(keptPaths).toHaveLength(ribbonsOf0.length + neighbours.size);
+    // 모든 띠 · 마디 · 이름이 흐리기 대상 (`focus` 있음).
+    expect(
+      scene.marks.filter((m) => m.kind !== "line" && m.focus === undefined),
+    ).toHaveLength(0);
+  });
+});

@@ -189,6 +189,7 @@ export function lollipopScene(ctx: CategoryContext) {
         },
         {
           kind: "path",
+          brighten: [`row-${r.row}`],
           d: circlePath(end, pos, rr),
           bbox: { x: r2(end - rr), y: r2(pos - rr), w: rr * 2, h: rr * 2 },
           fillPaint: hi ? "accent" : "neutral",
@@ -279,6 +280,7 @@ export function lollipopScene(ctx: CategoryContext) {
       },
       {
         kind: "path",
+        brighten: [`row-${r.row}`],
         d: circlePath(pos, end, rr),
         bbox: { x: r2(pos - rr), y: r2(end - rr), w: rr * 2, h: rr * 2 },
         fillPaint: hi ? "accent" : "neutral",
@@ -431,6 +433,7 @@ export function segmentedScene(ctx: CategoryContext) {
     if (w >= 0.5)
       marks.push({
         kind: "path",
+        brighten: [`row-${q.row}`],
         d: roundRectPath(cursor, top, w, barH, Math.min(radius, w / 2)),
         bbox: { x: r2(cursor), y: r2(top), w: r2(w), h: barH },
         fillSeries: q.color,
@@ -641,16 +644,21 @@ export function waffleScene(ctx: CategoryContext) {
     y1: -Infinity,
   }));
   const radius = Math.min(cell * 0.22, 4);
+  // 항목마다 칸 사각형을 모은 히트 영역 — 칸이 줄을 넘어 이어지면 둘레 상자가 다른 항목 칸을 덮는다 (Codex 판독).
+  const hits = model.items.map(() => "");
   for (let idx = 0; idx < cells; idx++) {
     const k = owner[idx] ?? -1;
     const x = gx + (idx % cols) * (cell + gap);
     const y = gy + Math.floor(idx / cols) * (cell + gap);
     const bbox = { x: r2(x), y: r2(y), w: r2(cell), h: r2(cell) };
+    // 칸 모양 — 그림과 히트 영역이 같은 문자열 (둥근 모서리 밖은 가리키지 않는다 — Codex 판독).
+    const d = roundRectPath(x, y, cell, cell, radius);
     marks.push(
       k >= 0
         ? {
             kind: "path",
-            d: roundRectPath(x, y, cell, cell, radius),
+            brighten: [`row-${model.items[k].row}`],
+            d,
             bbox,
             fillSeries: model.items[k].color,
             fillOpacity: 1,
@@ -663,6 +671,7 @@ export function waffleScene(ctx: CategoryContext) {
           },
     );
     if (k >= 0) {
+      hits[k] += d;
       const b = boxes[k];
       b.x0 = Math.min(b.x0, x);
       b.y0 = Math.min(b.y0, y);
@@ -713,6 +722,7 @@ export function waffleScene(ctx: CategoryContext) {
         id: `row-${r.row}`,
         x: r2(b.x0 + cell / 2),
         y: r2(b.y0),
+        path: hits[k],
         rect: {
           x: r2(b.x0),
           y: r2(b.y0),
@@ -914,6 +924,7 @@ export function funnelScene(ctx: CategoryContext) {
     if (!area)
       marks.push({
         kind: "path",
+        brighten: [`row-${s.row}`],
         d: roundRectPath(
           cxm - w / 2,
           y - barH / 2,
@@ -1099,6 +1110,7 @@ export function paretoScene(ctx: CategoryContext) {
     };
     marks.push({
       kind: "path",
+      brighten: [`row-${b.row}`],
       d: roundRectPath(band.at(k), yy, bw, Math.max(0, bottom - yy), {
         tl: radius,
         tr: radius,
@@ -1301,6 +1313,7 @@ export function waterfallScene(ctx: CategoryContext) {
           : "negative";
     marks.push({
       kind: "path",
+      brighten: [`step-${k}`],
       d: roundRectPath(
         bx,
         top0,

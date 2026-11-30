@@ -73,6 +73,24 @@ export function chartFocusAttrs(
     : { "data-chart-focus": "" };
 }
 
+/**
+ * 차트 hover 강조의 표시 (`Mark.brighten` — reaviz 대조, 사용자 2026-11-30): 가리킨 대상이 목록에 있으면 Recharts
+ * 막대 · 호와 같은 밝기 filter (`ChartBrightenFilter`) 를 걸고 `data-chart-hot` 을 단다. filter 는 요소의 다른
+ * filter (번짐) 를 대신한다 — family mark 는 번짐을 싣지 않는다.
+ */
+export type ChartHotAttrs = { filter: string; "data-chart-hot": "" };
+
+/** 가리킨 대상 (`active`) 이 mark 의 `brighten` 목록에 있고 filter id 가 있으면 강조 표시. */
+export function chartHotAttrs(
+  brighten: readonly string[] | undefined,
+  active: string | null | undefined,
+  filterId: string | undefined,
+): ChartHotAttrs | undefined {
+  if (!brighten || !active || !filterId || !brighten.includes(active))
+    return undefined;
+  return { filter: `url(#${filterId})`, "data-chart-hot": "" };
+}
+
 /** 칠 위 글자색 — 시리즈 자리 → 렌더 뒤 실제 계산값으로 고른 색 (`useChartInks`). 없으면 CSS 상대 색. */
 export type ChartInkOf = (seriesIndex: number) => string | undefined;
 
@@ -197,6 +215,7 @@ export function GradientRect({
   barMark,
   grow,
   focus,
+  hot,
 }: {
   x: number;
   y: number;
@@ -220,6 +239,8 @@ export function GradientRect({
   grow?: "x";
   /** hover 흐리기 표시 (`chartFocusAttrs`). */
   focus?: ChartFocusAttrs;
+  /** hover 강조 표시 (`chartHotAttrs`) — 번짐 filter 를 대신한다. */
+  hot?: ChartHotAttrs;
 }): React.ReactElement {
   const id = `chart-fill-${React.useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   return (
@@ -250,6 +271,7 @@ export function GradientRect({
         {...(barMark !== undefined ? { "data-chart-bar": barMark } : {})}
         {...growProps(grow)}
         {...focus}
+        {...hot}
       />
     </>
   );
@@ -339,11 +361,13 @@ function GradientPathMark({
   fill,
   stroke,
   focus,
+  hot,
 }: {
   mark: PathMark;
   fill: string;
   stroke: string;
   focus?: ChartFocusAttrs;
+  hot?: ChartHotAttrs;
 }): React.ReactElement {
   const id = `chart-fill-${React.useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   // 채우기 색이 없으면 gradient 도 없다 — 색 없는 stop 은 검정으로 칠해진다 (Skia 도 색이 있을 때만).
@@ -396,6 +420,7 @@ function GradientPathMark({
         strokeDasharray={mark.dash ? mark.dash.join(" ") : undefined}
         mask={stripes ? `url(#${id}-mask)` : undefined}
         filter={strokeD === undefined ? glow : undefined}
+        {...hot}
       />
       {strokeD !== undefined && stroke !== "none" ? (
         <path
@@ -408,6 +433,7 @@ function GradientPathMark({
           strokeLinecap="round"
           strokeDasharray={mark.dash ? mark.dash.join(" ") : undefined}
           filter={glow}
+          {...hot}
         />
       ) : null}
     </>
@@ -418,11 +444,17 @@ export function renderMark(
   mark: Mark,
   key: string,
   inkOf?: ChartInkOf,
-  /** 가리킨 대상 (target id) — hover 흐리기 (`Mark.focus`). */
+  /** 가리킨 대상 (target id) — hover 흐리기 (`Mark.focus`) · 강조 (`Mark.brighten`). */
   active?: string | null,
+  /** hover 강조의 밝기 filter id (`ChartBrightenFilter`) — 없으면 강조하지 않는다. */
+  brightenFilter?: string,
 ): React.ReactElement | null {
   const focus =
     mark.kind === "line" ? undefined : chartFocusAttrs(mark.focus, active);
+  const hot =
+    mark.kind === "rect" || mark.kind === "path"
+      ? chartHotAttrs(mark.brighten, active, brightenFilter)
+      : undefined;
   switch (mark.kind) {
     case "rect":
       if (mark.fillGradient)
@@ -441,12 +473,14 @@ export function renderMark(
             gradient={mark.fillGradient}
             grow={mark.grow}
             focus={focus}
+            hot={hot}
           />
         );
       return (
         <rect
           {...growProps(mark.grow)}
           {...focus}
+          {...hot}
           key={key}
           x={mark.x}
           y={mark.y}
@@ -468,6 +502,7 @@ export function renderMark(
           <GradientPathMark
             key={key}
             focus={focus}
+            hot={hot}
             mark={mark}
             fill={
               mark.fillPaint !== undefined
@@ -487,6 +522,7 @@ export function renderMark(
         ) : (
           <path
             {...focus}
+            {...hot}
             key={key}
             d={mark.d}
             fill={
@@ -734,8 +770,10 @@ export function renderLegendItem(
 export function renderChartScene(
   scene: ChartScene,
   inkOf?: ChartInkOf,
-  /** 가리킨 대상 (target id) — hover 흐리기 (`Mark.focus`, sankey). */
+  /** 가리킨 대상 (target id) — hover 흐리기 (`Mark.focus`, sankey · chord) · 강조 (`Mark.brighten`). */
   active?: string | null,
+  /** hover 강조의 밝기 filter id (`ChartBrightenFilter`). */
+  brightenFilter?: string,
 ): React.ReactElement[] {
   const nodes: React.ReactElement[] = [];
   const focusKeys = legendFocusKeys(scene.legend);
@@ -748,7 +786,7 @@ export function renderChartScene(
     });
   }
   scene.marks.forEach((mark, i) => {
-    const node = renderMark(mark, `mark-${i}`, inkOf, active);
+    const node = renderMark(mark, `mark-${i}`, inkOf, active, brightenFilter);
     if (!node) return;
     const k = focus.size > 0 ? markColorKey(mark) : undefined;
     nodes.push(

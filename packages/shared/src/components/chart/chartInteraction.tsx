@@ -496,9 +496,10 @@ export function ChartActiveBars({
 
 /**
  * hover 밝기 filter (`CHART_ACTIVE_BAR_BRIGHTNESS`) — 막대 (`ChartActiveBars`) 와 원형 · radial 호
- * (`ChartActiveArcs`) 가 같은 것을 쓴다. 영역은 그림 전체 (`userSpaceOnUse`).
+ * (`ChartActiveArcs`), family 의 가리킨 그림 (`Mark.brighten` — `FamilySceneHost`) 이 같은 것을 쓴다. 영역은 그림
+ * 전체 (`userSpaceOnUse`).
  */
-function ChartBrightenFilter({
+export function ChartBrightenFilter({
   id,
   region,
 }: {

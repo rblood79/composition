@@ -771,6 +771,12 @@ export const CHART_PAINT_ROLES: readonly ChartPaintRole[] = [
 export interface RectMark {
   kind: "rect";
   /**
+   * 차트 hover 강조 (reaviz `Bar` · `PieArc` · `TreeMapRect` · `HeatmapCell` 대조, 사용자 2026-11-30) — 이 mark 가
+   * 밝아지는 가리킨 대상 (`ChartTarget.id`) 목록. 대상을 가리키는 동안 DOM 이 Recharts 막대 · 호와 같은 밝기 filter
+   * (`CHART_ACTIVE_BAR_BRIGHTNESS`) 를 건다. Skia 는 읽지 않는다 (hover 없음).
+   */
+  brighten?: readonly string[];
+  /**
    * 차트 hover 흐리기 (sankey — reaviz 대조, 사용자 2026-11-30) — 이 mark 가 남는 가리킨 대상 (`ChartTarget.id`)
    * 목록. 대상을 가리키는 동안 목록에 없으면 DOM 이 흐린다. 없으면 흐리지 않는다. Skia 는 읽지 않는다 (hover 없음).
    */
@@ -820,6 +826,12 @@ export interface PathFillGradient {
 
 export interface PathMark {
   kind: "path";
+  /**
+   * 차트 hover 강조 (reaviz `Bar` · `PieArc` · `TreeMapRect` · `HeatmapCell` 대조, 사용자 2026-11-30) — 이 mark 가
+   * 밝아지는 가리킨 대상 (`ChartTarget.id`) 목록. 대상을 가리키는 동안 DOM 이 Recharts 막대 · 호와 같은 밝기 filter
+   * (`CHART_ACTIVE_BAR_BRIGHTNESS`) 를 건다. Skia 는 읽지 않는다 (hover 없음).
+   */
+  brighten?: readonly string[];
   /**
    * 차트 hover 흐리기 (sankey — reaviz 대조, 사용자 2026-11-30) — 이 mark 가 남는 가리킨 대상 (`ChartTarget.id`)
    * 목록. 대상을 가리키는 동안 목록에 없으면 DOM 이 흐린다. 없으면 흐리지 않는다. Skia 는 읽지 않는다 (hover 없음).

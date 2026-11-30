@@ -13,6 +13,39 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > - [CHANGELOG-2026-H1-archived.md](./CHANGELOG-2026-H1-archived.md) — 2026-02-22 ~ 06-30 (209 엔트리)
 > - [CHANGELOG-2025-archived.md](./CHANGELOG-2025-archived.md) — 2025 + 2026-02-15 이전 in-progress mixed 분량 (2026-05-15 아카이빙)
 
+## [Chart family hover — 가리킨 그림 밝게 · treemap 경로 제목 · chord 흐리기 (reaviz 대조)] - 2026-11-30
+
+### Added
+
+- **family 차트에서 가리킨 막대 · 칸 · 호가 밝아진다** (사용자 요청 — reaviz 대조에서 놓친 hover 동작 1번):
+  - 전에는 family 차트를 가리키면 툴팁만 떴다. Recharts 로 그리는 bar · pie · radial 은 이미 밝아져, 같은 막대 모양인 pareto · waterfall · histogram 과 어긋났다.
+  - 밝기는 Recharts 막대 · 호와 같은 filter 하나다 (`CHART_ACTIVE_BAR_BRIGHTNESS` 1.2, SVG `feComponentTransfer`). reaviz 는 종류마다 다르다 (막대 · sunburst 밝게, treemap 어둡게, heatmap 테두리) — 우리는 한 가지로 맞췄다.
+  - 대상: lollipop 점 · segmented 조각 · waffle 칸 (그 항목의 칸 전부) · funnel 막대 · pareto · waterfall 막대 · marimekko 조각 · skyline 기둥 (그 기간의 앞 · 뒤) · gauge 값 호 · bullet 값 막대 · histogram 기둥 (점 기둥 포함) · heatmap · calendar 칸 · treemap 칸 · sunburst 조각.
+  - scene 이 mark 마다 밝아지는 대상 목록 (`Mark.brighten`) 을 싣고, DOM 이 가리킨 대상이 목록에 있으면 `filter` · `data-chart-hot` 을 단다. Canvas 는 hover 가 없어 그대로다.
+  - 툴팁을 끄면 Recharts 막대처럼 강조도 없다 (가리킬 대상이 없다 — filter 정의도 내지 않는다).
+  - **가리키는 영역 = 밝아지는 모양** (Codex 판독):
+    - waffle 은 항목의 히트 영역이 그 항목 칸들의 둘레 상자였다. 칸이 줄을 넘어 이어지면 상자가 다른 항목 칸을 덮어, 가리킨 칸과 다른 항목이 밝아졌다 → 항목마다 칸 사각형을 모은 `path` 로 잡는다.
+    - waffle 칸 히트는 그림과 같은 둥근 칸 문자열이다 — 모서리 밖 (사각형 안) 은 가리키지 않는다 (판독 둘째).
+    - gauge 는 히트 영역이 호 위쪽 점 둘레 원이었다. 값 호 시작 쪽 (12 시에서 먼 아래 왼쪽) 은 잡히지 않고, 값 밖 트랙 · 가운데를 가리켜도 값 호가 밝아졌다 → 히트 = 값 호 (`arc`, 값이 없으면 트랙 전체). 12 시 앞에서 시작하는 호 (−120°) 를 위해 고리 판정이 음수 각도도 본다 (`FamilySceneHost` `hitTarget`).
+    - gauge `ticks` 모양은 툴팁만 뜨고 밝아지지 않는다 (눈금은 선 mark 라 강조 대상이 아니다). 히트 띠 = 첫 눈금 ~ 마지막 켜진 눈금, 둥근 끝 · 굵기 포함 (판독 둘째 — 전에는 값 자리까지라 마지막 켜진 눈금 뒤 빈 곳도 잡혔다). 눈금 사이 틈은 막대의 범주 띠처럼 한 띠로 잡는다.
+- **chord 를 가리키면 이어진 것만 남고 나머지는 흐려진다** (3번 — sankey 와 같은 방식, reaviz 에는 chord 가 없다):
+  - 마디를 가리키면 그 마디 + 이어진 띠 + 이웃 마디 (· 그 이름) 가 남고, 띠를 가리키면 그 띠 + 양 끝 마디가 남는다. 나머지 0.3.
+  - 띠 어디를 가리켜도 잡힌다 (`ChartTarget.path`). 전에는 띠 가운데 점 둘레만 잡혔다.
+
+### Changed
+
+- **treemap · sunburst 툴팁 제목 = 뿌리 아래 전체 경로** (2번 — reaviz `TreeMapRect` · `SunburstArc`): 「Korea › Seoul」 → 「Asia › Korea › Seoul」. 깊이 3 이상에서만 달라진다.
+- 위치:
+  - `packages/rendering/src/chart/types.ts` (`brighten`)
+  - `families/{category/bars.ts,category/blocks.ts,distribution/histogram.ts,kpi.ts,matrix/grid.ts,network/tree.ts,network/links.ts}`
+  - `packages/shared/src/components/chart/{svgDecorations.tsx,FamilySceneHost.tsx,chartInteraction.tsx}` (`chartHotAttrs` · `ChartBrightenFilter` export). filter 정의는 그림 층 밖 형제라 G3 host 대조 (층의 자식 = scene mark) 는 그대로다.
+- 검증:
+  - `chartFamilyHover.browser.test.tsx` 22건 (판독 둘째의 칸 모서리 · ticks 빈 곳 포함 — 원복 RED 2가지 실패): 15 종류가 가리킨 대상의 그림 수만큼 밝아지고 벗어나면 0, 툴팁 끔, chord 마디 · 띠 끝 쪽, waffle 겹친 상자 안 칸 · gauge 값 호 시작 · 트랙 · 가운데 (포인터 아래 요소가 강조된 그림인지). waffle · gauge 원복 RED 3가지 (칸 히트 · 값 호 히트 · 음수 각도) 도 실패했다.
+  - `network.test.ts` 3건 추가: 경로 제목 · 강조 목록 · chord 흐리기 목록.
+  - 원복 RED 7가지 (강조 표시 · treemap 목록 · skyline 목록 · 경로 제목 · chord 목록 · 띠 히트 · filter 조건) 가 모두 실패했다.
+  - rendering 1,997건, 차트 브라우저 956건 (chart + chart-a11y), `chartParity` 183건이 통과했다. 전체 브라우저 첫 실행에서 `chartHoverDesign` 「막대 차트 둘」 이 한 번 실패했으나, 단독 · 쌍 · 전체 재실행에서는 통과했고 재현되지 않았다.
+  - live `chart-family-hover-live.mjs` (Publish 창): pareto 막대 · heatmap 칸 · treemap 칸 (제목 「Asia › Korea › Seoul」) · gauge 값 호가 각각 하나씩 밝아지고 벗어나면 0. chord 는 마디 · 띠 끝을 가리키면 흐림 7 (0.3), 벗어나면 0. gauge 값 호 시작 쪽이 잡히고 트랙 · 가운데는 강조 없음, waffle 칸 12 개를 차례로 가리키면 매번 포인터 아래 칸이 밝아진 항목 (4 항목 모두). 8/8, page error 0.
+
 ## [Chart sankey hover 흐리기 — 노드 · 흐름을 가리키면 이어진 것만 (reaviz Sankey)] - 2026-11-30
 
 ### Added

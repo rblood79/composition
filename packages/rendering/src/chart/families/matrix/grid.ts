@@ -318,6 +318,7 @@ export function heatmapScene(ctx: CategoryContext) {
       }
       marks.push({
         kind: "path",
+        brighten: [`cell-${i}`],
         d: roundRectPath(x, y, w, h, rad),
         bbox,
         fillPaint: stepOf((v - model.min) / span),
@@ -579,6 +580,7 @@ export function calendarScene(ctx: CategoryContext) {
     const paint = calendarStep(model, d.value);
     marks.push({
       kind: "path",
+      brighten: [`day-${isoDay(d.t)}`],
       d: roundRectPath(q.x, q.y, cell, cell, rad),
       bbox,
       fillPaint: paint,

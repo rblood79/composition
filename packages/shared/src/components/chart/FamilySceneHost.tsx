@@ -22,7 +22,14 @@ import {
   type ChartSize,
   type ChartTarget,
 } from "@composition/rendering";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Customized, ScatterChart, XAxis, YAxis } from "recharts";
 import {
   ChartFocusStyle,
@@ -33,6 +40,7 @@ import {
 } from "./svgDecorations";
 import {
   brushMarks,
+  ChartBrightenFilter,
   ChartTooltip,
   ChartZoomReset,
   syncCursorMarks,
@@ -76,12 +84,14 @@ function hitTarget(
       return;
     }
     if (target.arc) {
-      // 고리 조각 안 (반지름 · 각도 — 12 시 = 0, 시계 방향).
+      // 고리 조각 안 (반지름 · 각도 — 12 시 = 0, 시계 방향). 12 시 앞에서 시작하는 호 (gauge 시작 −120°) 는
+      //   음수 각도라 한 바퀴 뺀 각도도 본다.
       const { cx, cy, r0, r1, a0, a1 } = target.arc;
       const d = Math.hypot(x - cx, y - cy);
       const tau = Math.PI * 2;
       const a = (Math.atan2(x - cx, cy - y) + tau) % tau;
-      if (d >= r0 && d <= r1 && a >= a0 && a <= a1) {
+      const within = (v: number) => v >= a0 && v <= a1;
+      if (d >= r0 && d <= r1 && (within(a) || within(a - tau))) {
         best = i;
         bestDistance = -1;
       }
@@ -123,14 +133,24 @@ function FamilySceneLayer({
   chartType: string;
   scene: ChartScene;
   inkOf: (n: number) => string | undefined;
-  /** 가리킨 대상 (target id) — 차트 hover 흐리기 (`Mark.focus`, sankey). */
+  /** 가리킨 대상 (target id) — 차트 hover 흐리기 (`Mark.focus`, sankey · chord) · 강조 (`Mark.brighten`). */
   active: string | null;
 }) {
-  // 흐리기 규칙은 그림 층 밖 형제 — 층의 자식은 scene mark 와 1:1 (G3 host 대조).
+  // 흐리기 규칙 · 밝기 filter 는 그림 층 밖 형제 — 층의 자식은 scene mark 와 1:1 (G3 host 대조).
   const focusable = useMemo(
     () => scene.marks.some((m) => m.kind !== "line" && m.focus !== undefined),
     [scene],
   );
+  // 가리킬 대상이 없으면 (툴팁 · 범위 선택 · 동기화 모두 끔) 강조도 없다 — filter 정의도 내지 않는다.
+  const brightenable = useMemo(
+    () =>
+      (scene.targets?.length ?? 0) > 0 &&
+      scene.marks.some(
+        (m) => (m.kind === "rect" || m.kind === "path") && m.brighten,
+      ),
+    [scene],
+  );
+  const filterId = `chart-hot-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   return (
     <>
       <g
@@ -138,9 +158,27 @@ function FamilySceneLayer({
         data-chart-family={chartType}
         data-chart-mark-count={scene.marks.length}
       >
-        {renderChartScene(scene, inkOf, active)}
+        {renderChartScene(
+          scene,
+          inkOf,
+          active,
+          brightenable ? filterId : undefined,
+        )}
       </g>
       {focusable ? <ChartFocusStyle /> : null}
+      {brightenable ? (
+        <defs data-chart-brighten="">
+          <ChartBrightenFilter
+            id={filterId}
+            region={{
+              x: 0,
+              y: 0,
+              w: scene.size.width,
+              h: scene.size.height,
+            }}
+          />
+        </defs>
+      ) : null}
     </>
   );
 }

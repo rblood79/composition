@@ -137,8 +137,14 @@ export function sankeyScene(ctx: CategoryContext) {
   const nodeFocus = (n: (typeof graph.nodes)[number]) => [
     ...new Set([
       `node-${n.index}`,
-      ...n.inLinks.flatMap((l) => [`link-${l.index}`, `node-${l.source.index}`]),
-      ...n.outLinks.flatMap((l) => [`link-${l.index}`, `node-${l.target.index}`]),
+      ...n.inLinks.flatMap((l) => [
+        `link-${l.index}`,
+        `node-${l.source.index}`,
+      ]),
+      ...n.outLinks.flatMap((l) => [
+        `link-${l.index}`,
+        `node-${l.target.index}`,
+      ]),
     ]),
   ];
   // 노드마다 팔레트 색 · 흐름은 출발 → 도착 노드 색 gradient (reaviz `Sankey` — 사용자 결정 2026-11-30, 그전 중립 +
@@ -389,20 +395,55 @@ export function chordScene(ctx: CategoryContext) {
     ...lay.chords.filter((c) => !hot(c)),
     ...lay.chords.filter(hot),
   ];
+  // hover 흐리기 (sankey 와 같은 방식 — 사용자 2026-11-30): 띠를 가리키면 그 띠 + 양 끝 마디, 마디를 가리키면 그
+  //   마디 + 이어진 띠 + 이웃 마디가 남는다 (한 단계). 마디 이름은 마디와 같이.
+  const chordId = (c: (typeof lay.chords)[number]) =>
+    `chord-${c.source.index}-${c.target.index}`;
+  const groupFocus = new Map<number, string[]>(
+    lay.groups.map((g) => {
+      const touching =
+        rr > 2
+          ? lay.chords.filter(
+              (c) => c.source.index === g.index || c.target.index === g.index,
+            )
+          : [];
+      return [
+        g.index,
+        [
+          ...new Set([
+            `group-${g.index}`,
+            ...touching.flatMap((c) => [
+              chordId(c),
+              `group-${c.source.index}`,
+              `group-${c.target.index}`,
+            ]),
+          ]),
+        ],
+      ];
+    }),
+  );
   if (rr > 2)
     for (const c of ordered) {
       const isHot = hot(c);
+      const d = ribbonPath(
+        cx,
+        cy,
+        rr,
+        c.source.a0,
+        c.source.a1,
+        c.target.a0,
+        c.target.a1,
+      );
       marks.push({
         kind: "path",
-        d: ribbonPath(
-          cx,
-          cy,
-          rr,
-          c.source.a0,
-          c.source.a1,
-          c.target.a0,
-          c.target.a1,
-        ),
+        d,
+        focus: [
+          ...new Set([
+            chordId(c),
+            `group-${c.source.index}`,
+            `group-${c.target.index}`,
+          ]),
+        ],
         bbox: box,
         fillPaint: isHot ? "accent" : "neutral",
         fillOpacity: isHot ? 0.68 : 0.4,
@@ -412,10 +453,12 @@ export function chordScene(ctx: CategoryContext) {
       const s = model.names[c.source.index];
       const t = model.names[c.target.index];
       targets.push({
-        id: `chord-${c.source.index}-${c.target.index}`,
+        id: chordId(c),
         x: r2(tx),
         y: r2(ty),
         r: 6,
+        // 띠 어디를 가리켜도 (가운데 점 둘레만이 아니다 — sankey 흐름과 같다).
+        path: d,
         rows: [
           ...model.cellRows[c.source.index][c.target.index],
           ...(c.source.index === c.target.index
@@ -436,10 +479,12 @@ export function chordScene(ctx: CategoryContext) {
   for (const g of lay.groups) {
     const isHot = g.index === top;
     const d = ringArcPath(cx, cy, R - thick, R, g.a0, g.a1);
+    const focus = groupFocus.get(g.index);
     if (d)
       marks.push({
         kind: "path",
         d,
+        focus,
         bbox: box,
         fillPaint: isHot ? "accent" : "neutral",
         fillRule: "evenodd",
@@ -498,6 +543,7 @@ export function chordScene(ctx: CategoryContext) {
       anchor: s > 0.12 ? "start" : s < -0.12 ? "end" : "middle",
       baseline: "middle",
       role: isHot ? "value" : "tick",
+      focus,
     });
   }
   return sceneOf(ctx, { marks: [...marks, ...texts], targets });

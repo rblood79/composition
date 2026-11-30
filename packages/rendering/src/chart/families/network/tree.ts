@@ -116,8 +116,11 @@ function branchPaint(
   };
 }
 
-const titleOf = (n: TreeNode) =>
-  n.parent && n.parent.depth > 0 ? `${n.parent.label} › ${n.label}` : n.label;
+/** 툴팁 제목 — 뿌리 아래 첫 묶음부터 이 칸까지 전체 경로 (reaviz `TreeMapRect` · `SunburstArc`, 사용자 2026-11-30). */
+const titleOf = (n: TreeNode): string =>
+  n.parent && n.parent.depth > 0
+    ? `${titleOf(n.parent)} › ${n.label}`
+    : n.label;
 
 // ── treemap ─────────────────────────────────────────────────────────────
 
@@ -187,6 +190,7 @@ export function treemapScene(ctx: CategoryContext) {
     const hot = c.node === model.top;
     const rect: RectMark = {
       kind: "rect",
+      brighten: [`leaf-${i}`],
       x: r2(c.rect.x),
       y: r2(c.rect.y),
       w: r2(w),
@@ -382,6 +386,7 @@ export function sunburstScene(ctx: CategoryContext) {
     const isHot = hot.has(a.node);
     marks.push({
       kind: "path",
+      brighten: [`arc-${i}`],
       d,
       bbox: {
         x: r2(cx - r1),

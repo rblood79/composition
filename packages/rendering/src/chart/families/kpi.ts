@@ -247,6 +247,14 @@ function gaugeScene(
   const inner = Math.max(0, radius - thickness);
   const at = (frac: number) => start + sweep * frac;
   const marks: Mark[] = [];
+  // 값 툴팁의 히트 고리 (도 · 반지름) — 그린 모양과 같게: 호 모양은 값 호 (값이 없으면 트랙), 눈금 모양은 첫 눈금 ~
+  //   마지막 켜진 눈금 (둥근 끝 · 굵기 포함 — 눈금 사이 틈은 막대의 범주 띠처럼 한 띠로 잡는다). Codex 판독 둘.
+  let hit = {
+    r0: Math.max(0, radius - thickness),
+    r1: radius,
+    a0: start,
+    a1: start + sweep * (model.frac > 0.002 ? model.frac : 1),
+  };
   const box: Rect = {
     x: r2(cx - radius),
     y: r2(cy - radius),
@@ -264,11 +272,14 @@ function gaugeScene(
     );
     const gap = arcLength / (count - 1);
     const width = r2(Math.max(1.6, Math.min(3.4, gap * 0.42)));
+    const litAt = (t: number) => model.frac > 0.002 && t <= model.frac + 1e-6;
+    let lastLit = -1;
     for (let i = 0; i < count; i++) {
       const t = i / (count - 1);
       const a = polarPoint(cx, cy, radius - length, at(t));
       const b = polarPoint(cx, cy, radius - 1, at(t));
-      const lit = model.frac > 0.002 && t <= model.frac + 1e-6;
+      const lit = litAt(t);
+      if (lit) lastLit = t;
       marks.push({
         kind: "line",
         x1: a.x,
@@ -280,6 +291,15 @@ function gaugeScene(
         ...(lit ? { paint: "accent" as const } : {}),
       });
     }
+    // 반 굵기 = 둥근 끝 (DOM `strokeLinecap: round`) — 반지름 · 각도 양쪽으로.
+    const half = width / 2;
+    const halfDeg = (half / Math.max(1, radius - length / 2)) * (180 / Math.PI);
+    hit = {
+      r0: Math.max(0, radius - length - half),
+      r1: radius - 1 + half,
+      a0: at(0) - halfDeg,
+      a1: at(lastLit >= 0 ? lastLit : 1) + halfDeg,
+    };
   } else {
     // 트랙 = 전체 범위 (radial 트랙과 같은 `fillRole: grid`), 값 = accent 호.
     marks.push({
@@ -306,6 +326,8 @@ function gaugeScene(
     if (model.frac > 0.002)
       marks.push({
         kind: "path",
+        // 값 호 — 차트 전체가 대상 하나 (`value`) 라 가리키면 값 호가 밝아진다 (hover 강조, 2026-11-30).
+        brighten: ["value"],
         d: arcSlicePath(cx, cy, radius, inner, start, sweep * model.frac),
         bbox: box,
         fillPaint: "accent",
@@ -436,6 +458,16 @@ function gaugeScene(
             x: cx,
             y: r2(cy - radius),
             r: radius,
+            // 히트 = 그린 모양 (`hit` — Codex 판독: 위 점 둘레 원이라 값 호 시작 쪽은 잡히지 않고 트랙 · 가운데가 값
+            //   호를 밝혔다).
+            arc: {
+              cx,
+              cy,
+              r0: r2(hit.r0),
+              r1: r2(hit.r1),
+              a0: (hit.a0 * Math.PI) / 180,
+              a1: (hit.a1 * Math.PI) / 180,
+            },
             rows: [model.row],
             title: name,
             entries,
@@ -632,6 +664,7 @@ function bulletScene(
     };
     marks.push({
       kind: "rect",
+      brighten: [`row-${r.row}`],
       ...bar,
       seriesIndex: 0,
       fillPaint: picked && !picked.has(k) ? "neutral" : "accent",
