@@ -186,9 +186,9 @@ describe("칸 안 이름표 = 칠의 실제 색에서 검정 · 흰색 (WCAG 4.5
       expect(tooLow(rows)).toEqual([]);
     });
 
-  // 2026-11-30 판독 — Fill 패널의 여러 층은 DOM 에서 `background-image` 로 쌓인다 (`fillAdapter.ts`,
-  //   단색 층 = `linear-gradient(c, c)`). 바탕 판정이 `backgroundColor` 만 읽으면 시트의 rule 바탕 (밝음) 을 보고
-  //   반투명 칸 위에 검정을 골랐다.
+  // 2026-11-30 판독 — Fill 패널의 여러 층은 DOM 에서 `background-image` 로 쌓이고 (`fillAdapter.ts`, 단색 층 =
+  //   `linear-gradient(c, c)`) inline `background-color` 는 투명이다 (칠이 rule 바탕을 대신한다 —
+  //   `catalogAuthoredDomStyle`). 바탕 판정이 `backgroundColor` 만 읽으면 투명을 보고 반투명 칸 위에 검정을 골랐다.
   it("Chart 작성 칠 여러 층 (background-image) 위의 반투명 칸", async () => {
     const rows = await inCellContrasts(
       "treemap",
@@ -197,6 +197,7 @@ describe("칸 안 이름표 = 칠의 실제 색에서 검정 · 흰색 (WCAG 4.5
       ["--chart-accent-1", "#ffffff1a"],
       {
         style: {
+          backgroundColor: "transparent",
           backgroundImage:
             "linear-gradient(#000000, #000000), linear-gradient(#202020, #202020)",
         },
@@ -216,6 +217,7 @@ describe("칸 안 이름표 = 칠의 실제 색에서 검정 · 흰색 (WCAG 4.5
       ["--chart-accent-1", "#ffffff1a"],
       {
         style: {
+          backgroundColor: "transparent",
           backgroundImage:
             "linear-gradient(to right, #000000 0%, #000000 95%, #ffffff 96%, #ffffff 100%)",
         },

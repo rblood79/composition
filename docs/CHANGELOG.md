@@ -13,6 +13,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > - [CHANGELOG-2026-H1-archived.md](./CHANGELOG-2026-H1-archived.md) — 2026-02-22 ~ 06-30 (209 엔트리)
 > - [CHANGELOG-2025-archived.md](./CHANGELOG-2025-archived.md) — 2025 + 2026-02-15 이전 in-progress mixed 분량 (2026-05-15 아카이빙)
 
+## [작성 칠이 rule 바탕을 대신한다 — Preview · Publish DOM 대칭] - 2026-11-30
+
+### Fixed
+
+- **그라데이션 · 여러 층 · 모두 꺼진 칠 아래로 rule 바탕이 보이던 결함 (Preview · Publish)**: Fill 패널의 칠은 Canvas 에서 늘 rule 바탕을 대신하는데 (`authoredPaint` 가 상자 바탕을 칠의 값으로 — 단층 단색이 아니면 투명), DOM 은 단층 단색일 때만 `background-color` 를 내고 그 밖에는 `background-image` 만 내서 생성 시트의 rule 바탕이 남았다. 이제 칠이 있으면 DOM inline `background-color` 가 투명 (단층 단색이면 그 색) 이다.
+  - **Why**: 검은 부모 안 Chart 에 투명 → 흰 그라데이션을 주면 Canvas 는 투명 쪽이 검정, Publish 는 Chart rule 바탕 `{color.layer-1}` (#f8f8f8) 이 비쳤다 (2026-11-30 live). 반투명 stop · 반투명 층 · 꺼진 칠이 있는 모든 컴포넌트가 같은 경로다.
+  - 위치: `packages/shared/src/catalog/runtime/authoredStyle.ts` `catalogAuthoredDomStyle` (DOM 세 경로 — `catalogDomStyle` · 작성 style · Button 칠 — 가 모두 거친다) · 차트 칸 안 이름표의 DOM 바탕 판정 주석 (`useChartInks.ts`)
+
+### Tests
+
+- `authoredFillReplacesRuleBackground.test.ts` — 그라데이션 단층 · 여러 층 · 모두 꺼진 칠에서 Canvas 가 rule 바탕 색 층을 칠하지 않고 DOM inline 바탕이 투명인지, 단층 단색 · 칠 없음은 그대로인지 (수정을 되돌리면 DOM 3 건 실패).
+
 ## [Chart family — gradient · sankey · sunburst · treemap 팔레트 · funnel 면 — reaviz 대조 5차] - 2026-11-30
 
 reaviz storybook (Funnel · Sparkline · Linear Gauge · Sankey · Sunburst · TreeMap) 과 우리 family 차트를 같은 표본 데이터로 나란히 비교한 뒤 사용자 결정 「family gradient · Sankey 링크 색 · Sunburst · Treemap 팔레트 색 · Funnel 곡선 면」.

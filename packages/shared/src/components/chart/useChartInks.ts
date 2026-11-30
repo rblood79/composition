@@ -101,8 +101,8 @@ function over(top: Rgba, under: Rgba): Rgba {
 
 /**
  * 한 요소가 그리는 바탕 — `background-color` 위에 `background-image` 층을 (아래 → 위) 합성한 색. 작성 칠
- * 여러 층은 DOM 에서 이미지 층으로 쌓이고 그 아래 시트의 바탕색이 남는다 (Canvas 는 칠이 rule 바탕을 대신한다
- * — 각 consumer 가 자기가 그리는 것을 읽는다, `chartInkBase.ts`).
+ * (그라데이션 · 여러 층) 은 DOM 에서 이미지 층으로 쌓이고 inline `background-color` 는 투명이다 — 칠이 rule
+ * 바탕을 대신한다, Canvas 와 같다 (`authoredStyle.ts` `catalogAuthoredDomStyle` · `chartInkBase.ts`).
  */
 function paintOf(el: Element): Rgba {
   const style = getComputedStyle(el);

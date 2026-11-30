@@ -151,7 +151,14 @@ export function catalogAuthoredDomStyle(
   if (typeof style.boxShadow === "string")
     style.boxShadow = shadowLiteralToCssVar(style.boxShadow);
   const fills = catalogFillItems(catalogFillTokenVars(node.fills));
-  if (fills) Object.assign(style, fillsToCssBackgroundStyle(fills));
+  if (fills) {
+    // Fill layers replace the rule's background, as on the Canvas (`authoredPaint` sets the box's
+    // `fillColor` from the fills — transparent unless the layer is one color): a gradient or a layer
+    // stack is `background-image` only, so the sheet's `background-color` showed through its
+    // transparent stops (2026-11-30: Canvas black under a Chart's clear stop, Publish #f8f8f8).
+    style.backgroundColor = "transparent";
+    Object.assign(style, fillsToCssBackgroundStyle(fills));
+  }
   return style;
 }
 
