@@ -13,6 +13,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > - [CHANGELOG-2026-H1-archived.md](./CHANGELOG-2026-H1-archived.md) — 2026-02-22 ~ 06-30 (209 엔트리)
 > - [CHANGELOG-2025-archived.md](./CHANGELOG-2025-archived.md) — 2025 + 2026-02-15 이전 in-progress mixed 분량 (2026-05-15 아카이빙)
 
+## [Chart heatmap 칸 — reaviz 간격 · 모서리 · 빈 칸 (reaviz 대조 8차)] - 2026-11-30
+
+### Changed
+
+- **heatmap 칸 모양을 reaviz `HeatmapSeries` 에 맞춤** (사용자 결정 — 8차 1번): 칸 사이 간격 = 칸 짧은 변의 10 % (가로 · 세로 같은 값, 전에는 2.5 · 1 px 고정), 모서리 2 (전에는 3), 값이 없는 칸도 옅은 회색 (`step-0` — calendar 의 빈 날과 같은 토큰) 으로 자리를 남긴다 (전에는 비어 있었다). 빈 칸은 가리키기 · 방향키 대상이 아니다. 5px 이하 칸은 간격 없이 그대로. 빈 칸이 값 칸 수 (최소 400) 보다 많은 희소한 표는 전처럼 비워 둔다 — 이름 200 × 200 에 값이 대각선뿐이면 빈 칸 path 가 31,400 개였다 (Codex 판독, 수정 전 RED).
+  - 위치: `packages/rendering/src/chart/families/matrix/grid.ts`
+  - 검증: `distributionMatrix.test.ts` (간격 · 모서리 · 빈 칸 — 수정 전 RED), live `chart-8th-live.mjs` (Canvas 캡처 · Publish 간격 24.74 / 24.75 = 짧은 변 247.5 의 10 % · 빈 칸 rgb(233, 233, 233), page error 0).
+
 ## [Chart family 진입 animation — 그림이 붙은 뒤 fade] - 2026-11-30
 
 ### Fixed

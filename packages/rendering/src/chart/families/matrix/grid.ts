@@ -187,6 +187,9 @@ export function heatmapModel(ctx: CategoryContext): HeatmapModel | null {
   };
 }
 
+/** 값 칸이 적어도 빈 칸을 그리는 최소 상한 — 이 수까지는 늘 그린다. */
+const HEATMAP_EMPTY_MIN = 400;
+
 export function heatmapScene(ctx: CategoryContext) {
   const model = heatmapModel(ctx);
   if (model === null) return invalidScene(ctx);
@@ -242,8 +245,11 @@ export function heatmapScene(ctx: CategoryContext) {
   truncated(ctx, nx * ny, model.xs.length * model.ys.length);
   const cw = plotW / Math.max(1, nx);
   const ch = plotH / Math.max(1, ny);
-  const gap = Math.min(cw, ch) > 14 ? 2.5 : Math.min(cw, ch) > 5 ? 1 : 0;
-  const rad = Math.min(3, Math.min(cw, ch) / 4);
+  // 칸 모양 = reaviz `HeatmapSeries` (8차 1번): 간격 = 짧은 변의 10 % (`padding 0.1` — 가로 · 세로 같은 값) ·
+  //   모서리 2. 5px 이하 칸은 간격 없이 (틈이 화소보다 얇아 번진다).
+  const short = Math.min(cw, ch);
+  const gap = short > 5 ? short * 0.1 : 0;
+  const rad = Math.min(2, short / 4);
   const span = Math.max(1e-9, model.top - model.min) || 1;
   const fullW = model.xs.length;
   let hiIdx = -1;
@@ -280,6 +286,13 @@ export function heatmapScene(ctx: CategoryContext) {
     props.showValueLabels === true &&
     cw >= approxTextWidth(fx(model.max), fontSize) + 8 &&
     ch >= fontSize * 1.4;
+  // 빈 칸은 값 칸 수 (최소 400) 를 넘지 않을 때만 — 희소한 표 (이름 수백 × 수백, 값 몇 개) 에서 빈 칸마다
+  //   path 를 만들면 그림이 수만 개가 된다 (Codex 판독). 넘으면 전처럼 비워 둔다.
+  let filled = 0;
+  for (let row = 0; row < ny; row++)
+    for (let col = 0; col < nx; col++)
+      if (Number.isFinite(model.vals[row * fullW + col])) filled++;
+  const drawEmpty = nx * ny - filled <= Math.max(filled, HEATMAP_EMPTY_MIN);
   const marks: Mark[] = [];
   const texts: TextMark[] = [];
   const targets: ChartTarget[] = [];
@@ -287,12 +300,22 @@ export function heatmapScene(ctx: CategoryContext) {
     for (let col = 0; col < nx; col++) {
       const i = row * fullW + col;
       const v = model.vals[i];
-      if (!Number.isFinite(v)) continue;
       const x = x0 + shiftX + col * cw + gap / 2;
       const y = y0 - lift + row * ch + gap / 2;
       const w = Math.max(0.5, cw - gap);
       const h = Math.max(0.5, ch - gap);
       const bbox = { x: r2(x), y: r2(y), w: r2(w), h: r2(h) };
+      // 빈 칸 — reaviz `emptyColor` 처럼 옅은 칠로 자리를 남긴다 (값 · 대상 없음 — 가리키기 · 방향키는 건너뛴다).
+      if (!Number.isFinite(v)) {
+        if (drawEmpty)
+          marks.push({
+            kind: "path",
+            d: roundRectPath(x, y, w, h, rad),
+            bbox,
+            fillPaint: "step-0",
+          });
+        continue;
+      }
       marks.push({
         kind: "path",
         d: roundRectPath(x, y, w, h, rad),

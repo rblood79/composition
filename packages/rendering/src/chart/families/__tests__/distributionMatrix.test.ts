@@ -355,6 +355,62 @@ describe("ADR-306 G4 — matrix 모델 (손계산)", () => {
     ]);
   });
 
+  // reaviz 대조 8차 1번 (사용자 결정 2026-11-30) — reaviz `HeatmapSeries` 의 칸: 띠 간격 10 % (`padding 0.1`) ·
+  //   모서리 2 (`rx · ry`) · 빈 칸도 옅은 칠 (`emptyColor`). 간격은 칸의 짧은 변 기준 하나로 가로 · 세로가 같다.
+  it("heatmap 칸 — 간격 = 짧은 변의 10 % · 모서리 2 · 빈 칸은 step-0 (대상 없음)", () => {
+    const rows = [
+      { x: "a", y: "r", v: 1 },
+      { x: "b", y: "r", v: 2 },
+      { x: "c", y: "r", v: 3 },
+      { x: "a", y: "s", v: 4 },
+      { x: "b", y: "s", v: 5 },
+      // (c, s) 는 값 없음 — 빈 칸.
+    ];
+    const scene = sceneOf(
+      "heatmap",
+      { dimension: "x", rowField: "y", metric: "v", showLegend: false },
+      rows,
+    );
+    const cells = scene.marks.filter(
+      (m): m is Extract<Mark, { kind: "path" }> =>
+        m.kind === "path" && typeof m.fillPaint === "string",
+    );
+    expect(cells).toHaveLength(6);
+    expect(cells.filter((c) => c.fillPaint === "step-0")).toHaveLength(1);
+    expect(scene.targets).toHaveLength(5);
+    const [a, b] = cells;
+    const s = cells.find((c) => c.bbox.y > a.bbox.y)!;
+    const cw = b.bbox.x - a.bbox.x;
+    const ch = s.bbox.y - a.bbox.y;
+    const gap = Math.min(cw, ch) * 0.1;
+    expect(cw - a.bbox.w).toBeCloseTo(gap, 1);
+    expect(ch - a.bbox.h).toBeCloseTo(gap, 1);
+    for (const c of cells) expect(c.d).toMatch(/A2,2 /);
+    // 빈 칸 = 마지막 열 · 둘째 줄 자리.
+    const empty = cells.find((c) => c.fillPaint === "step-0")!;
+    expect(empty.bbox.x).toBeCloseTo(a.bbox.x + 2 * cw, 1);
+    expect(empty.bbox.y).toBeCloseTo(s.bbox.y, 1);
+  });
+
+  // Codex 판독 — 희소한 표 (이름 수백 × 수백, 값은 대각선만) 에서 빈 칸마다 path 를 만들면 그림이 수만 개로 늘었다.
+  it("heatmap 빈 칸 — 값 있는 칸보다 많으면 (상한 400) 그리지 않는다 · 그림 수가 값 칸 수를 따라간다", () => {
+    const diagonal = Array.from({ length: 200 }, (_, i) => ({
+      x: `c${i}`,
+      y: `r${i}`,
+      v: i + 1,
+    }));
+    const scene = sceneOf(
+      "heatmap",
+      { dimension: "x", rowField: "y", metric: "v", showLegend: false },
+      diagonal,
+    );
+    const cells = scene.marks.filter(
+      (m) => m.kind === "path" && typeof m.fillPaint === "string",
+    );
+    expect(cells.length).toBeLessThanOrEqual(200);
+    expect(cells.some((c) => c.fillPaint === "step-0")).toBe(false);
+  });
+
   it("parallel — 값 필드 2 개 미만은 설정 오류 · invertFields 는 작은 값이 위", () => {
     const s = sampled("parallel");
     expect(
