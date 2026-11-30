@@ -16,7 +16,7 @@ import {
 } from "../category/common";
 import { fieldKey, readLabel, readNumber } from "../fields";
 import { fitDomain } from "../niceScale";
-import { fitText } from "../shapes";
+import { CHART_LINE_HIT, fitText } from "../shapes";
 import { chartSeriesItems, chartSeriesLookup } from "../../seriesItems";
 
 /** 그리는 선 상한 (ztd 는 1,500 을 넘으면 canvas — 여기서는 앞 행만). */
@@ -160,6 +160,7 @@ export function parallelScene(ctx: CategoryContext) {
     if (d)
       marks.push({
         kind: "path",
+        brighten: [`line-${l.row}`],
         d,
         bbox,
         strokeWidth: hi ? 2.6 : 1.3,
@@ -170,11 +171,14 @@ export function parallelScene(ctx: CategoryContext) {
     const ys = ysOf(l.vals);
     const mid = Math.floor((nd - 1) / 2);
     const ty = Number.isFinite(ys[mid]) ? ys[mid] : (top + bottom) / 2;
+    // 히트 = 그린 선 (사용자 2026-12-01) — 가운데 축 점 둘레만 잡으면 선의 나머지를 가리켜도 다른 선이 맞았다.
+    const d = pathOf(ys);
     targets.push({
       id: `line-${l.row}`,
       x: r2(axX(mid)),
       y: r2(ty),
       r: 8,
+      ...(d ? { path: d, stroke: CHART_LINE_HIT } : {}),
       rows: [l.row],
       title: l.label || `#${l.row + 1}`,
       entries: model.names.map((name, j) => ({

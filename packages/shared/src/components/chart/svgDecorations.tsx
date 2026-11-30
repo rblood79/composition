@@ -452,9 +452,9 @@ export function renderMark(
   const focus =
     mark.kind === "line" ? undefined : chartFocusAttrs(mark.focus, active);
   const hot =
-    mark.kind === "rect" || mark.kind === "path"
-      ? chartHotAttrs(mark.brighten, active, brightenFilter)
-      : undefined;
+    mark.kind === "text"
+      ? undefined
+      : chartHotAttrs(mark.brighten, active, brightenFilter);
   switch (mark.kind) {
     case "rect":
       if (mark.fillGradient)
@@ -595,6 +595,7 @@ export function renderMark(
     case "line":
       return (
         <line
+          {...hot}
           key={key}
           x1={mark.x1}
           y1={mark.y1}
@@ -657,11 +658,33 @@ export function chartKeyClass(key: number): string {
   return `chart-key chart-key-${key}`;
 }
 
-/** 시리즈 팔레트로 칠한 mark 의 색 번호 — 역할 · 축 토큰으로 칠한 mark 는 없음 (흐리지 않는다). */
+/**
+ * 범례 흐리기 대상으로 감싼다 (색 번호가 없으면 그대로). 값 라벨은 Recharts 3 가 시리즈 층 밖 z 층에 그려 층의
+ * 표시가 닿지 않아 (사용자 2026-12-01) 라벨마다 감싼다. 층 안에 있어도 `:not(.chart-key *)` 가 두 번 흐리지 않는다.
+ */
+export function keyedNode(
+  key: number | undefined,
+  node: React.ReactElement | null,
+  reactKey?: string,
+): React.ReactElement | null {
+  if (key === undefined || node === null) return node;
+  return (
+    <g key={reactKey} className={chartKeyClass(key)}>
+      {node}
+    </g>
+  );
+}
+
+/**
+ * 시리즈 팔레트로 칠한 mark 의 색 번호 — 역할 · 축 토큰으로 칠한 mark 는 없음 (흐리지 않는다). 글자 · 이름표 선은
+ * 실은 색 번호 (`colorKey` — 값 라벨 · 원형 이름표).
+ */
 export function markColorKey(mark: Mark): number | undefined {
   if (mark.kind === "rect")
     return mark.fillPaint === undefined ? mark.seriesIndex : undefined;
+  if (mark.kind === "text") return mark.colorKey;
   if (mark.kind !== "path") return undefined;
+  if (mark.colorKey !== undefined) return mark.colorKey;
   if (
     mark.fillPaint !== undefined ||
     mark.strokePaint !== undefined ||

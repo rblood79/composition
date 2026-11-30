@@ -179,6 +179,8 @@ export function lollipopScene(ctx: CategoryContext) {
       marks.push(
         {
           kind: "line",
+          // 막대선도 점과 같이 밝아진다 (사용자 2026-12-01).
+          brighten: [`row-${r.row}`],
           x1: r2(base),
           y1: pos,
           x2: end,

@@ -187,6 +187,8 @@ export function boxScene(ctx: CategoryContext) {
   const axes: AxisScene[] = [
     valueAxisY(ctx, model.domain, ticks, y, left, right),
   ];
+  // 가리킨 묶음의 상자 · 수염 · 끝선 · 중앙값 · 바이올린 · 이상값이 밝아진다 (사용자 2026-12-01).
+  let brighten: readonly string[] = [];
   const vline = (
     x1: number,
     y1: number,
@@ -195,6 +197,7 @@ export function boxScene(ctx: CategoryContext) {
     hi: boolean,
   ): LineMark => ({
     kind: "line",
+    brighten,
     x1: r2(x1),
     y1: r2(y1),
     x2: r2(x2),
@@ -207,6 +210,7 @@ export function boxScene(ctx: CategoryContext) {
     const st = g.stats;
     const hi = k === model.hi;
     const cx = band.at(k) + band.bandwidth / 2;
+    brighten = [`group-${k}`];
     centers.push(r2(cx));
     const [q1, q3, lo, hiY, med] = [
       y(st.q1),
@@ -227,6 +231,7 @@ export function boxScene(ctx: CategoryContext) {
         .map(([px, py]) => [cx - (px - cx), py] as [number, number]);
       marks.push({
         kind: "path",
+        brighten,
         d: polygonPathOf([...pts, ...back]),
         bbox: {
           x: r2(cx - wmax),
@@ -252,6 +257,7 @@ export function boxScene(ctx: CategoryContext) {
     const boxH = Math.abs(q1 - q3);
     marks.push({
       kind: "path",
+      brighten,
       d: roundRectPath(
         cx - half,
         boxTop,
@@ -269,6 +275,7 @@ export function boxScene(ctx: CategoryContext) {
     // 중앙값 선 — 강조 칸 위는 중립색 (ztd onAccent), 나머지는 축 색.
     marks.push({
       kind: "line",
+      brighten,
       x1: r2(cx - half),
       y1: r2(med),
       x2: r2(cx + half),
@@ -286,6 +293,7 @@ export function boxScene(ctx: CategoryContext) {
         const oy = y(v);
         marks.push({
           kind: "path",
+          brighten,
           d: circlePath(cx, oy, 2.6),
           bbox: { x: r2(cx - 2.6), y: r2(oy - 2.6), w: 5.2, h: 5.2 },
           strokePaint: hi ? "accent" : "neutral",
@@ -470,6 +478,7 @@ export function beeswarmScene(ctx: CategoryContext) {
       const cy = mid + ys[j];
       marks.push({
         kind: "path",
+        brighten: [`dot-${row}`],
         d: circlePath(cx, cy, r),
         bbox: { x: r2(cx - r), y: r2(cy - r), w: r2(r * 2), h: r2(r * 2) },
         fillPaint: hi ? "accent" : "neutral",
@@ -477,8 +486,10 @@ export function beeswarmScene(ctx: CategoryContext) {
       });
       targets.push({
         id: `dot-${row}`,
+        // 기준점 = 점 가운데 — 가장 가까운 기준점 판정이 그린 점과 같다 (겹치지 않는 같은 크기 점이면 점 안의 자리는
+        //   그 점의 가운데가 가장 가깝다). 점 위끝이면 점 아래쪽 가리킴이 아래 이웃 점에게 갔다 (사용자 2026-12-01).
         x: r2(cx),
-        y: r2(cy - r),
+        y: r2(cy),
         r: r2(r + 4),
         rows: [row],
         title:
@@ -659,20 +670,25 @@ export function ridgelineScene(ctx: CategoryContext) {
         ],
     );
     const bbox = { x: r2(x0), y: r2(b - amp), w: r2(x1 - x0), h: r2(amp) };
+    // 가리킨 줄의 면 · 윤곽 · 중앙값 눈금이 밝아진다 (사용자 2026-12-01).
+    const brighten = [`ridge-${k}`];
+    const areaD = polygonPathOf([
+      [r2(x(model.xs[0])), r2(b)],
+      ...pts,
+      [r2(x(model.xs[RIDGE_SAMPLES - 1])), r2(b)],
+    ]);
     marks.push(
       {
         kind: "path",
-        d: polygonPathOf([
-          [r2(x(model.xs[0])), r2(b)],
-          ...pts,
-          [r2(x(model.xs[RIDGE_SAMPLES - 1])), r2(b)],
-        ]),
+        brighten,
+        d: areaD,
         bbox,
         fillPaint: hi ? "accent" : "neutral",
         fillOpacity: hi ? 0.88 : 0.92,
       },
       {
         kind: "path",
+        brighten,
         d: pts.map(([px, py], j) => `${j ? "L" : "M"}${px},${py}`).join(""),
         bbox,
         strokeWidth: hi ? 1.8 : 1.2,
@@ -690,6 +706,7 @@ export function ridgelineScene(ctx: CategoryContext) {
       },
       {
         kind: "line",
+        brighten,
         x1: r2(x(r.median)),
         y1: r2(b - 5),
         x2: r2(x(r.median)),
@@ -710,11 +727,21 @@ export function ridgelineScene(ctx: CategoryContext) {
         baseline: "middle",
         role: "legend",
       });
+    // 히트 = 줄 띠 + 그린 면 (사용자 2026-12-01) — 봉우리는 윗 줄 띠까지 솟는다 (amp > step). 뒤 줄이 위에 그려지고
+    //   히트도 뒤 대상이 이기므로 솟은 봉우리를 가리키면 그 봉우리의 줄이 맞는다. 두 모양 모두 시계 방향이라 nonzero
+    //   로 합쳐진다.
+    const band = {
+      x: r2(outer.x),
+      y: r2(b - step),
+      w: r2(outer.w),
+      h: r2(step),
+    };
     targets.push({
       id: `ridge-${k}`,
       x: r2(x(r.median)),
       y: r2(b - amp * 0.6),
-      rect: { x: r2(outer.x), y: r2(b - step), w: r2(outer.w), h: r2(step) },
+      rect: band,
+      path: `M${band.x},${band.y}H${r2(band.x + band.w)}V${r2(band.y + band.h)}H${band.x}Z${areaD}`,
       rows: r.rows,
       title: r.name,
       entries: [

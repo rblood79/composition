@@ -449,10 +449,13 @@ export const CHART_TOOLTIP_SURFACE = {
  * 선 · 면 차트의 hover 안내선 (Recharts `Tooltip` 의 `cursor`) — reaviz `MarkLine`: 점선 `4 4` · 둥근 끝 · 1px
  * (사용자 결정 2026-11-30). 색은 축 토큰이다 — Recharts 기본은 테마를 따르지 않는 고정 회색 (`#ccc`) 이다.
  */
+/** 안내선 파선 — Recharts `cursor` 와 family 열 대상 안내선 (`ChartTarget.guide`) 이 같이 쓴다. */
+export const CHART_MARK_LINE_DASH: readonly number[] = [4, 4];
+
 export const CHART_MARK_LINE = {
   stroke: "var(--chart-axis, currentColor)",
   strokeWidth: 1,
-  strokeDasharray: "4 4",
+  strokeDasharray: CHART_MARK_LINE_DASH.join(" "),
   strokeLinecap: "round",
 } as const;
 

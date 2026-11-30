@@ -18,6 +18,7 @@ import {
   loadChartFamily,
   resolveChartMetrics,
   type ChartProps,
+  type ChartRow,
   type ChartScene,
   type ChartTarget,
   type FamilyChartType,
@@ -36,7 +37,7 @@ afterEach(() => {
 async function mount(
   type: FamilyChartType,
   showTooltip = true,
-  patch: Partial<ChartProps> = {},
+  patch: Partial<ChartProps> & { data?: ChartRow[] } = {},
 ): Promise<ChartScene> {
   const family = await loadChartFamily(CHART_FAMILY_OF[type]);
   const props = {
@@ -47,7 +48,7 @@ async function mount(
     showTooltip,
     ...patch,
   } as ChartProps;
-  const rows = [...family.sample(type)];
+  const rows = patch.data ?? [...family.sample(type)];
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -83,23 +84,48 @@ const inside = (scene: ChartScene, t: ChartTarget) => {
     const a = (t.arc.a0 + t.arc.a1) / 2;
     return { x: t.arc.cx + r * Math.sin(a), y: t.arc.cy - r * Math.cos(a) };
   }
+  if (t.path && t.stroke) {
+    // 선 히트 — 첫 선분 가운데.
+    const ps = pointsOf(t.path);
+    return { x: (ps[0].x + ps[1].x) / 2, y: (ps[0].y + ps[1].y) / 2 };
+  }
   if (t.path) {
+    // 채운 모양 히트 (waffle 칸 모음 · ridgeline 띠 + 면) — 대상이 밝히는 첫 그림 · 띠 · 기준점 중 모양 안인 첫 점.
     const m = scene.marks.find(
-      (m) =>
-        (m.kind === "rect" || m.kind === "path") && m.brighten?.[0] === t.id,
+      (m) => m.kind === "path" && m.brighten?.[0] === t.id,
     );
-    if (m?.kind === "path")
-      return { x: m.bbox.x + m.bbox.w / 2, y: m.bbox.y + m.bbox.h / 2 };
+    const shape = new Path2D(t.path);
+    const ctx = document.createElement("canvas").getContext("2d")!;
+    const found = [
+      ...(m?.kind === "path"
+        ? [{ x: m.bbox.x + m.bbox.w / 2, y: m.bbox.y + m.bbox.h / 2 }]
+        : []),
+      ...(t.rect
+        ? [{ x: t.rect.x + t.rect.w / 2, y: t.rect.y + t.rect.h / 2 }]
+        : []),
+      { x: t.x, y: t.y },
+    ].find((p) => ctx.isPointInPath(shape, p.x, p.y));
+    if (found) return found;
   }
   return t.rect
     ? { x: t.rect.x + t.rect.w / 2, y: t.rect.y + t.rect.h / 2 }
     : { x: t.x, y: t.y };
 };
 
+/** path data 의 좌표 (명령 글자와 함께 — `M` 이 새 모양의 시작). */
+function pointsOf(d: string): { cmd: string; x: number; y: number }[] {
+  const out: { cmd: string; x: number; y: number }[] = [];
+  let cmd = "M";
+  for (const m of d.matchAll(/([A-Za-z])?\s*(-?[\d.]+)[ ,]\s*(-?[\d.]+)/g)) {
+    if (m[1]) cmd = m[1].toUpperCase();
+    out.push({ cmd, x: Number(m[2]), y: Number(m[3]) });
+  }
+  return out;
+}
+
 const brightenOf = (scene: ChartScene, id: string) =>
-  scene.marks.filter(
-    (m) => (m.kind === "rect" || m.kind === "path") && m.brighten?.includes(id),
-  ).length;
+  scene.marks.filter((m) => m.kind !== "text" && m.brighten?.includes(id))
+    .length;
 
 async function leave() {
   await userEvent.hover(host!.firstElementChild as HTMLElement, {
@@ -108,28 +134,40 @@ async function leave() {
   await userEvent.unhover(surface());
 }
 
-const BRIGHTENED: readonly FamilyChartType[] = [
-  "lollipop",
-  "segmented",
-  "waffle",
-  "funnel",
-  "pareto",
-  "waterfall",
-  "marimekko",
-  "skyline",
-  "gauge",
-  "bullet",
-  "histogram",
-  "heatmap",
-  "calendar",
-  "treemap",
-  "sunburst",
+/** 가리킨 대상의 그림을 밝히는 종류 — 선 mark (막대선 · 수염 · 심지 · 연결선) 도 (사용자 2026-12-01 「1 진행」). */
+const BRIGHTENED: readonly [FamilyChartType, Partial<ChartProps>][] = [
+  ["lollipop", {}],
+  ["segmented", {}],
+  ["waffle", {}],
+  ["funnel", {}],
+  ["pareto", {}],
+  ["waterfall", {}],
+  ["marimekko", {}],
+  ["skyline", {}],
+  ["gauge", {}],
+  ["gauge", { shape: "ticks" } as Partial<ChartProps>],
+  ["bullet", {}],
+  ["histogram", {}],
+  ["heatmap", {}],
+  ["calendar", {}],
+  ["treemap", {}],
+  ["sunburst", {}],
+  ["sparkline", { shape: "bar" } as Partial<ChartProps>],
+  ["bump", {}],
+  ["slope", {}],
+  ["dumbbell", {}],
+  ["box", {}],
+  ["box", { shape: "violin" } as Partial<ChartProps>],
+  ["beeswarm", {}],
+  ["ridgeline", {}],
+  ["candlestick", {}],
+  ["parallel", {}],
 ];
 
 it.each(BRIGHTENED)(
-  "%s — 가리킨 대상의 그림만 밝아지고 벗어나면 돌아온다",
-  async (type) => {
-    const scene = await mount(type);
+  "%s %o — 가리킨 대상의 그림만 밝아지고 벗어나면 돌아온다",
+  async (type, patch) => {
+    const scene = await mount(type, true, patch);
     const target = (scene.targets ?? []).find(
       (t) => brightenOf(scene, t.id) > 0,
     );
@@ -410,3 +448,272 @@ it("gauge ticks — 마지막 켜진 눈금과 값 자리 사이 빈 곳은 값 
   );
   await leave();
 });
+
+/** 선 · 흐름 종류의 열 대상 — 그림 하나가 아니라 범주 열이라, Recharts 선 · 면처럼 점선 안내선을 긋는다. */
+const GUIDED: readonly [FamilyChartType, Partial<ChartProps>][] = [
+  ["sparkline", {}],
+  ["sparkline", { shape: "line" } as Partial<ChartProps>],
+  ["stream", {}],
+  ["bump", {}],
+];
+
+it.each(GUIDED)(
+  "%s %o — 열을 가리키면 그 자리에 점선 안내선 (Recharts 선 · 면의 cursor 와 같은 모양), 벗어나면 없다",
+  async (type, patch) => {
+    const scene = await mount(type, true, patch);
+    const targets = scene.targets ?? [];
+    const t = targets[Math.floor(targets.length / 2)];
+    expect(t?.guide, "열 대상의 안내선").toBeTruthy();
+    await userEvent.hover(surface(), { position: inside(scene, t) });
+    await vi.waitFor(() => {
+      const line = host!.querySelector<SVGLineElement>(
+        "[data-chart-interaction] line[stroke-dasharray]",
+      );
+      expect(line).toBeTruthy();
+      expect(line!.getAttribute("stroke-dasharray")).toBe("4 4");
+      expect(line!.getAttribute("stroke-width")).toBe("1");
+      expect(line!.getAttribute("stroke-linecap")).toBe("round");
+      expect(line!.getAttribute("stroke")).toBe(
+        "var(--chart-axis, currentColor)",
+      );
+      expect(Number(line!.getAttribute("x1"))).toBe(t.x);
+      expect(Number(line!.getAttribute("x2"))).toBe(t.x);
+    });
+    await leave();
+    await vi.waitFor(() =>
+      expect(
+        host!.querySelector("[data-chart-interaction] line[stroke-dasharray]"),
+      ).toBeNull(),
+    );
+  },
+);
+
+/** 가리킨 자리에서 맞은 대상 id (없으면 ""). */
+async function hitAt(p: { x: number; y: number }): Promise<string> {
+  await userEvent.hover(surface(), { position: p });
+  return vi
+    .waitFor(() => {
+      const v = host!
+        .querySelector("[data-chart-target]")
+        ?.getAttribute("data-chart-target");
+      expect(v).toBeTruthy();
+      return v!;
+    })
+    .catch(() => "");
+}
+
+it.each(["dumbbell", "lollipop", "candlestick"] as const)(
+  "%s — 밝아진 선 mark 도 그대로 그려진다 (선 위 점의 맨 위 요소가 강조된 선)",
+  async (type) => {
+    const scene = await mount(type);
+    const line = scene.marks.find(
+      (m) =>
+        m.kind === "line" &&
+        m.brighten !== undefined &&
+        Math.hypot(m.x2 - m.x1, m.y2 - m.y1) > 16,
+    );
+    expect(line, "강조되는 선").toBeTruthy();
+    if (line?.kind !== "line") return;
+    // 선 가운데 — 끝의 점 · 몸통에서 먼 자리 (candlestick 은 심지 끝 2px 안).
+    const p =
+      type === "candlestick"
+        ? { x: line.x1, y: Math.min(line.y1, line.y2) + 2 }
+        : { x: (line.x1 + line.x2) / 2, y: (line.y1 + line.y2) / 2 };
+    expect(await hitAt(p)).toBe(line.brighten![0]);
+    const box = surface().getBoundingClientRect();
+    const el = document.elementFromPoint(box.left + p.x, box.top + p.y);
+    expect(el?.tagName).toBe("line");
+    expect(el?.hasAttribute("data-chart-hot")).toBe(true);
+    await leave();
+  },
+);
+
+/** 점에서 선분까지 거리. */
+function segDistance(
+  p: { x: number; y: number },
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const t = Math.max(
+    0,
+    Math.min(
+      1,
+      ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1),
+    ),
+  );
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+}
+
+/** 선 대상 (`stroke`) 의 선분들. */
+const segmentsOf = (d: string) => {
+  const ps = pointsOf(d);
+  return ps.slice(1).flatMap((p, i) => (p.cmd === "L" ? [[ps[i], p]] : []));
+};
+
+it.each(["slope", "parallel"] as const)(
+  "%s — 선의 가운데 점에서 먼 자리 (선분 ¼) 를 가리켜도 그 선이 맞고 밝아진다 (히트 = 그린 선)",
+  async (type) => {
+    const scene = await mount(type);
+    const targets = scene.targets ?? [];
+    expect(targets.every((t) => t.path && t.stroke)).toBe(true);
+    // 다른 선에서 6px 이상 떨어진 선분 ¼ 자리 — 겹친 곳은 위에 그린 선이 이긴다 (판정 밖).
+    let tried = 0;
+    for (const t of targets)
+      for (const [a, b] of segmentsOf(t.path!)) {
+        const p = { x: a.x + (b.x - a.x) * 0.25, y: a.y + (b.y - a.y) * 0.25 };
+        const near = targets.some(
+          (o) =>
+            o !== t &&
+            segmentsOf(o.path!).some(([c, d]) => segDistance(p, c, d) < 6),
+        );
+        if (near || Math.hypot(p.x - t.x, p.y - t.y) < 24) continue;
+        expect(await hitAt(p)).toBe(t.id);
+        expect(hotAt(p.x, p.y)).toBe(true);
+        if (++tried >= 2) {
+          await leave();
+          return;
+        }
+      }
+    throw new Error(`${type}: 다른 선과 떨어진 자리가 없다 (${tried})`);
+  },
+);
+
+it("beeswarm — 점의 아래쪽을 가리켜도 그 점이 맞는다 (아래 이웃 점이 아니라)", async () => {
+  const scene = await mount("beeswarm");
+  const dots = scene.marks.flatMap((m) =>
+    m.kind === "path" && m.brighten
+      ? [
+          {
+            id: m.brighten[0],
+            cx: m.bbox.x + m.bbox.w / 2,
+            cy: m.bbox.y + m.bbox.h / 2,
+            r: m.bbox.w / 2,
+          },
+        ]
+      : [],
+  );
+  expect(dots.length).toBeGreaterThan(4);
+  // 바로 아래에 이웃 점이 있는 점 — 기준점이 점 위끝이면 아래쪽 가리킴이 이웃에게 간다.
+  const stacked = dots.filter((a) =>
+    dots.some((b) => b !== a && Math.abs(b.cx - a.cx) < a.r && b.cy > a.cy),
+  );
+  expect(stacked.length, "위아래로 붙은 점 (표본)").toBeGreaterThan(0);
+  for (const d of stacked.slice(0, 3)) {
+    const p = { x: d.cx, y: d.cy + d.r * 0.6 };
+    expect(await hitAt(p)).toBe(d.id);
+  }
+  await leave();
+});
+
+it("ridgeline — 위 줄 자리로 솟은 봉우리를 가리켜도 그 봉우리의 줄이 맞는다 (히트 = 그린 면 + 줄 띠)", async () => {
+  const scene = await mount("ridgeline");
+  const targets = scene.targets ?? [];
+  // 줄마다 면 (채운 path) — 봉우리 꼭대기가 자기 줄 띠 위 (윗 줄 자리) 에 있는 줄.
+  let checked = 0;
+  for (const t of targets) {
+    const area = scene.marks.find(
+      (m) =>
+        m.kind === "path" &&
+        m.brighten?.includes(t.id) &&
+        m.fillPaint !== undefined,
+    );
+    if (area?.kind !== "path") continue;
+    const ps = pointsOf(area.d);
+    const peak = ps.reduce((a, b) => (b.y < a.y ? b : a));
+    const base = ps[0].y;
+    const bandTop = t.rect ? t.rect.y : base - (base - peak.y) / 2;
+    if (peak.y + 3 >= bandTop) continue;
+    const p = { x: peak.x, y: peak.y + 3 };
+    expect(await hitAt(p)).toBe(t.id);
+    expect(hotAt(p.x, p.y)).toBe(true);
+    if (++checked >= 2) break;
+  }
+  expect(checked, "윗 줄 자리로 솟은 봉우리 (표본)").toBeGreaterThan(0);
+  await leave();
+});
+
+it("sparkline 막대 — 점이 많아 묶어 그려도 막대 가운데를 가리키면 그 막대가 밝아진다 (Codex 판독 2026-12-01)", async () => {
+  const family = await loadChartFamily("category");
+  const base = [...family.sample("sparkline")] as Record<string, unknown>[];
+  const props = family.sampleProps("sparkline") as Partial<ChartProps>;
+  const metric = props.metric as string;
+  // 그림 폭 / 2 보다 많은 점 — 묶음마다 대표 막대 하나 (`per` > 1).
+  const rows = Array.from({ length: 900 }, (_, i) => ({
+    ...base[i % base.length],
+    ...(props.dimension ? { [props.dimension as string]: `p${i}` } : {}),
+    [metric]: 20 + Math.sin(i / 7) * 10 + (i % 5),
+  }));
+  const scene = await mount("sparkline", true, {
+    shape: "bar",
+    data: rows,
+  } as Partial<ChartProps>);
+  void scene;
+  const full = computeChartScene(
+    {
+      ...CHART_DEFAULT_PROPS,
+      ...createChartInitialProps("sparkline"),
+      ...props,
+      shape: "bar",
+      isAnimationActive: false,
+      showTooltip: true,
+    } as ChartProps,
+    rows,
+    (() => {
+      const r = host!
+        .querySelector<HTMLElement>(".react-aria-Chart")!
+        .getBoundingClientRect();
+      return { width: r.width, height: r.height };
+    })(),
+    resolveChartMetrics(resolveComponentRule("Chart")?.chart),
+  );
+  const bars = full.marks.filter((m) => m.kind === "path" && m.brighten);
+  expect(bars.length).toBeGreaterThan(10);
+  const misses: string[] = [];
+  for (const m of bars.filter((_, i) => i % Math.ceil(bars.length / 8) === 1)) {
+    if (m.kind !== "path") continue;
+    const p = { x: m.bbox.x + m.bbox.w / 2, y: m.bbox.y + m.bbox.h / 2 };
+    const id = await hitAt(p);
+    if (id !== m.brighten![0] || !hotAt(p.x, p.y))
+      misses.push(`${m.brighten![0]} → ${id}`);
+  }
+  expect(bars.length, "묶어 그린 막대").toBeLessThan(rows.length);
+  expect(misses).toEqual([]);
+  await leave();
+}, 60000);
+
+it.each(["slope", "parallel"] as const)(
+  "%s — 붙은 두 선 중 한 선 위를 가리키면 그 선이 맞는다 (다른 선의 판정 굵기 안이어도 — Codex 판독 2026-12-01)",
+  async (type) => {
+    const scene = await mount(type);
+    const targets = scene.targets ?? [];
+    // 선 A 위의 점 중 다른 선 B 가 1.5 ~ 3.5px 떨어진 자리 (B 의 판정 굵기 4px 안).
+    for (const a of targets)
+      for (const [p0, p1] of segmentsOf(a.path!))
+        for (let t = 0.05; t < 0.95; t += 0.01) {
+          const p = {
+            x: p0.x + (p1.x - p0.x) * t,
+            y: p0.y + (p1.y - p0.y) * t,
+          };
+          const near = targets.filter(
+            (o) =>
+              o !== a &&
+              segmentsOf(o.path!).some(([c, d]) => {
+                const dist = segDistance(p, c, d);
+                return dist > 1.5 && dist < 3.5;
+              }),
+          );
+          const onOther = targets.some(
+            (o) =>
+              o !== a &&
+              segmentsOf(o.path!).some(([c, d]) => segDistance(p, c, d) <= 1.5),
+          );
+          if (near.length === 0 || onOther) continue;
+          expect(await hitAt(p), `${a.id} 위 (${p.x}, ${p.y})`).toBe(a.id);
+          await leave();
+          return;
+        }
+    throw new Error(`${type}: 붙은 선 자리 없음`);
+  },
+);

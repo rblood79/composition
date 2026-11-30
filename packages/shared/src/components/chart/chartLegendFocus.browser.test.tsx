@@ -63,12 +63,17 @@ function expectEveryPaintedMark(key: string) {
     const n =
       paint.match(/--chart-series-(\d+)/)?.[1] !== undefined
         ? String(Number(paint.match(/--chart-series-(\d+)/)![1]) - 1)
-        : el.closest(".chart-key")?.getAttribute("class")?.match(/chart-key-(-?\d+)/)?.[1];
+        : el
+            .closest(".chart-key")
+            ?.getAttribute("class")
+            ?.match(/chart-key-(-?\d+)/)?.[1];
     if (n === undefined) continue;
     seen++;
     const want = n === key ? 1 : CHART_LEGEND_DIM_OPACITY;
     if (Math.abs(opacity(el) - want) > 0.01)
-      wrong.push(`${el.tagName}.${el.getAttribute("class")} #${n} ${opacity(el)}`);
+      wrong.push(
+        `${el.tagName}.${el.getAttribute("class")} #${n} ${opacity(el)}`,
+      );
   }
   expect(seen).toBeGreaterThan(0);
   expect(wrong).toEqual([]);
@@ -139,7 +144,14 @@ for (const [chartType, target] of SERIES_CASES) {
 }
 
 // Codex 판독 2026-11-30 — 점 (선 · 면 · radar 의 z 층) 은 흐려지지 않았고, 막대는 층과 막대가 둘 다 흐려져 0.09 였다.
-for (const chartType of ["line", "area", "radar", "bar", "radial", "scatter"] as const)
+for (const chartType of [
+  "line",
+  "area",
+  "radar",
+  "bar",
+  "radial",
+  "scatter",
+] as const)
   it(`${chartType} 점 · 값 표시 켬 — 시리즈 색으로 칠한 모든 요소가 가리킨 색이면 1, 아니면 한 번만 흐리다`, async () => {
     mount({ chartType, showDots: true });
     const items = await legendItems();
@@ -148,6 +160,83 @@ for (const chartType of ["line", "area", "radar", "bar", "radial", "scatter"] as
       expectEveryPaintedMark(items[1].getAttribute("data-chart-legend-key")!),
     );
   });
+
+/**
+ * 값 라벨 (reaviz 대조 — 사용자 2026-12-01 「범례 흐리기에 값 라벨 포함」): Recharts 3 는 `LabelList` 를 시리즈 층 밖
+ * z 층 (`recharts-zIndex-layer_*`) 에 그려 층의 흐림이 닿지 않았다. 가리킨 색의 라벨만 1, 나머지는 한 번만 흐리다.
+ * 원형 바깥 이름표는 이름표 선도 같이.
+ */
+const LABEL_CASES: [ChartProps["chartType"], Partial<ChartProps>, boolean][] = [
+  ["bar", {}, true],
+  ["bar", { colorBy: "category" }, true],
+  ["line", {}, true],
+  ["area", {}, true],
+  ["radar", {}, true],
+  ["pie", {}, true],
+  ["pie", { stackMode: "stacked" } as Partial<ChartProps>, false],
+  ["radial", {}, false],
+  ["scatter", {}, false],
+];
+for (const [chartType, patch, balanced] of LABEL_CASES)
+  it(`${chartType} ${JSON.stringify(patch)} 값 라벨 켬 — 범례를 가리키면 다른 색의 값 라벨도 흐리다`, async () => {
+    mount({ chartType, showValueLabels: true, ...patch });
+    const items = await legendItems();
+    const labels = () =>
+      Array.from(
+        host.querySelectorAll(
+          ".recharts-label-list text, [data-chart-scatter] text, [data-chart-pie-labels] text",
+        ),
+      );
+    await vi.waitFor(() => expect(labels().length).toBeGreaterThan(2));
+    const key = items[1].getAttribute("data-chart-legend-key")!;
+    await userEvent.hover(items[1]);
+    await vi.waitFor(() => {
+      const all = labels();
+      const kept = all.filter((el) => opacity(el) === 1);
+      const dim = all.filter(
+        (el) => Math.abs(opacity(el) - CHART_LEGEND_DIM_OPACITY) < 0.01,
+      );
+      expect(kept.length + dim.length).toBe(all.length);
+      expect(kept.length).toBeGreaterThan(0);
+      expect(dim.length).toBeGreaterThan(0);
+      if (balanced) expect(kept.length).toBe(all.length / items.length);
+      // 남은 라벨은 가리킨 색의 표시 안 (`chart-key-N`).
+      for (const el of kept)
+        expect(
+          el.closest(`.chart-key-${key}`),
+          el.textContent ?? "",
+        ).toBeTruthy();
+    });
+    await userEvent.hover(host.firstElementChild!, {
+      position: { x: 1, y: 1 },
+    });
+    await vi.waitFor(() => {
+      for (const el of labels()) expect(opacity(el)).toBe(1);
+    });
+  });
+
+it("pie 이름표 선은 자기 글자와 같이 흐리다", async () => {
+  mount({ chartType: "pie", showValueLabels: true });
+  const items = await legendItems();
+  await userEvent.hover(items[1]);
+  const key = items[1].getAttribute("data-chart-legend-key")!;
+  await vi.waitFor(() => {
+    const groups = Array.from(
+      host.querySelectorAll("[data-chart-pie-labels] .chart-key"),
+    );
+    expect(groups.length).toBeGreaterThan(2);
+    for (const g of groups) {
+      const mine = g.classList.contains(`chart-key-${key}`);
+      for (const el of g.querySelectorAll("path, text"))
+        expect(opacity(el)).toBeCloseTo(mine ? 1 : CHART_LEGEND_DIM_OPACITY, 2);
+    }
+    // 선 · 글자 모두 표시 안 — 빠진 요소가 없다.
+    for (const el of host.querySelectorAll(
+      "[data-chart-pie-labels] path, [data-chart-pie-labels] text",
+    ))
+      expect(el.closest(".chart-key")).toBeTruthy();
+  });
+});
 
 it("가리키던 범례를 끄고 다시 켜면 (가리키지 않는 중) 흐린 것이 남지 않는다", async () => {
   mount({ chartType: "line" });
@@ -165,7 +254,12 @@ it("가리키던 범례를 끄고 다시 켜면 (가리키지 않는 중) 흐린
         showLegend={showLegend}
         isAnimationActive={false}
         variant="default"
-        style={{ width: 520, height: 360, padding: 12, boxSizing: "border-box" }}
+        style={{
+          width: 520,
+          height: 360,
+          padding: 12,
+          boxSizing: "border-box",
+        }}
       />,
     );
   render(false);
@@ -237,7 +331,8 @@ it("가리키는 중 차트가 다시 그려져도 (데이터 새 배열) 흐린
   mount({ chartType: "line" });
   const items = await legendItems();
   await userEvent.hover(items[1]);
-  const dimmed = () => opacity(host.querySelector(".recharts-line.chart-key-0")!);
+  const dimmed = () =>
+    opacity(host.querySelector(".recharts-line.chart-key-0")!);
   await vi.waitFor(() => expect(dimmed()).toBe(CHART_LEGEND_DIM_OPACITY));
   root.render(
     <Chart
@@ -256,7 +351,8 @@ it("가리키는 중 차트가 다시 그려져도 (데이터 새 배열) 흐린
 it("터치로 들어온 범례는 `:hover` 가 남아도 흐리지 않고, 같은 기기에서 마우스가 들어오면 흐린다", async () => {
   mount({ chartType: "line" });
   const items = await legendItems();
-  const other = () => opacity(host.querySelector(".recharts-line.chart-key-0")!);
+  const other = () =>
+    opacity(host.querySelector(".recharts-line.chart-key-0")!);
   await userEvent.hover(items[1]);
   await vi.waitFor(() => expect(other()).toBe(CHART_LEGEND_DIM_OPACITY));
   // 터치 탭 — 터치 브라우저는 탭한 요소에 `:hover` 를 남긴다 (여기서는 마우스가 그대로 위에 있어 `:hover` 가 남는다).

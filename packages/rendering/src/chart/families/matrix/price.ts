@@ -288,10 +288,13 @@ export function candlestickScene(ctx: CategoryContext) {
     const rising = q.c >= q.o;
     const paint = rising ? "accent" : "neutral";
     const xx = cx(k);
+    // 가리킨 봉의 거래량 막대 · 심지 · 몸통이 밝아진다 (사용자 2026-12-01).
+    const brighten = [`candle-${k}`];
     if (showVolume && Number.isFinite(q.v)) {
       const vTop = vy(q.v);
       marks.push({
         kind: "rect",
+        brighten,
         x: r2(xx - bodyW / 2),
         y: r2(vTop),
         w: r2(bodyW),
@@ -303,6 +306,7 @@ export function candlestickScene(ctx: CategoryContext) {
     }
     marks.push({
       kind: "line",
+      brighten,
       x1: r2(xx),
       y1: r2(y(q.h)),
       x2: r2(xx),
@@ -315,6 +319,7 @@ export function candlestickScene(ctx: CategoryContext) {
     const bodyH = Math.max(1, Math.abs(y(q.c) - y(q.o)));
     marks.push({
       kind: "path",
+      brighten,
       d: roundRectPath(
         xx - bodyW / 2,
         bodyTop,

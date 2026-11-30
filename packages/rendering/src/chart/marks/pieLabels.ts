@@ -38,6 +38,8 @@ export interface PieLabelSlice {
   mid: number;
   sweep: number;
   text: string;
+  /** 범례 흐리기 색 번호 (조각 색) — 이름표 선 · 글자에 그대로 싣는다. */
+  colorKey?: number;
 }
 
 /** 각도 → 원 위의 점 (`polar.ts` `polarPoint` 와 같은 규약 — 12 시 0, 시계 방향). */
@@ -140,6 +142,9 @@ export function pieOutsideLabels(input: {
         },
         role: "grid",
         strokeWidth: 1,
+        ...(item.slice.colorKey !== undefined
+          ? { colorKey: item.slice.colorKey }
+          : {}),
       });
       labels.push({
         kind: "text",
@@ -149,6 +154,9 @@ export function pieOutsideLabels(input: {
         anchor: item.right ? "start" : "end",
         baseline: "middle",
         role: "value",
+        ...(item.slice.colorKey !== undefined
+          ? { colorKey: item.slice.colorKey }
+          : {}),
       });
     }
   }

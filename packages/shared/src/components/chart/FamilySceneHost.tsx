@@ -41,6 +41,8 @@ import {
 import {
   brushMarks,
   ChartBrightenFilter,
+  CHART_MARK_LINE,
+  CHART_MARK_LINE_DASH,
   ChartTooltip,
   ChartZoomReset,
   syncCursorMarks,
@@ -54,7 +56,8 @@ import { startChartCount } from "./chartCount";
 /** 채운 모양 히트 (`ChartTarget.path`) — path data 마다 `Path2D` 하나, 판정은 2D context 의 `isPointInPath`. */
 const hitPaths = new Map<string, Path2D>();
 let hitContext: CanvasRenderingContext2D | null | undefined;
-function insidePath(d: string, x: number, y: number): boolean {
+/** `d` 안 (채운 모양) — `stroke` 를 주면 그 굵기의 둥근 끝 선 위. */
+function insidePath(d: string, x: number, y: number, stroke?: number): boolean {
   if (hitContext === undefined)
     hitContext = document.createElement("canvas").getContext("2d");
   if (!hitContext) return false;
@@ -64,8 +67,15 @@ function insidePath(d: string, x: number, y: number): boolean {
     path = new Path2D(d);
     hitPaths.set(d, path);
   }
-  return hitContext.isPointInPath(path, x, y);
+  if (stroke === undefined) return hitContext.isPointInPath(path, x, y);
+  hitContext.lineWidth = stroke;
+  hitContext.lineCap = "round";
+  hitContext.lineJoin = "round";
+  return hitContext.isPointInStroke(path, x, y);
 }
+
+/** 선 판정 굵기 사다리 (px) — 가는 굵기부터 본다 (`hitTarget`). 그린 선 굵기 (≤ 2.8) 가 첫 칸 안이다. */
+const STROKE_LADDER: readonly number[] = [3, 5];
 
 function hitTarget(
   targets: readonly ChartTarget[],
@@ -74,12 +84,27 @@ function hitTarget(
 ): number {
   let best = -1;
   let bestDistance = Infinity;
+  // 선 대상 (`stroke`) 이 여럿 맞으면 더 가는 굵기에서 맞은 선 — 붙은 두 선에서 한 선 위를 가리켜도 판정 굵기가 겹친
+  //   다른 선이 (뒤 대상이라) 이겼다 (Codex 판독 2026-12-01). 채운 모양 · 상자 · 고리 판정이 맞으면 그쪽이 먼저다.
+  let bestLevel = Infinity;
   targets.forEach((target, i) => {
+    if (target.path !== undefined && target.stroke !== undefined) {
+      const level = STROKE_LADDER.filter((w) => w < target.stroke!)
+        .concat(target.stroke)
+        .find((w) => insidePath(target.path!, x, y, w));
+      if (level !== undefined && level <= bestLevel) {
+        best = i;
+        bestDistance = -1;
+        bestLevel = level;
+      }
+      return;
+    }
     if (target.path !== undefined) {
       // 채운 모양 안 (sankey 흐름 띠) — 뒤에 오는 대상 (노드 사각형) 이 겹치면 그쪽이 이긴다.
       if (insidePath(target.path, x, y)) {
         best = i;
         bestDistance = -1;
+        bestLevel = 0;
       }
       return;
     }
@@ -94,6 +119,7 @@ function hitTarget(
       if (d >= r0 && d <= r1 && (within(a) || within(a - tau))) {
         best = i;
         bestDistance = -1;
+        bestLevel = 0;
       }
       return;
     }
@@ -107,6 +133,7 @@ function hitTarget(
       ) {
         best = i;
         bestDistance = -1;
+        bestLevel = 0;
       }
       return;
     }
@@ -145,9 +172,7 @@ function FamilySceneLayer({
   const brightenable = useMemo(
     () =>
       (scene.targets?.length ?? 0) > 0 &&
-      scene.marks.some(
-        (m) => (m.kind === "rect" || m.kind === "path") && m.brighten,
-      ),
+      scene.marks.some((m) => m.kind !== "text" && m.brighten),
     [scene],
   );
   const filterId = `chart-hot-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
@@ -273,6 +298,22 @@ export function FamilySceneHost({
           dragging: brush.dragging,
           formatValue,
         })
+      : []),
+    // 열 대상 (선 · 흐름 종류) 의 점선 안내선 — Recharts 선 · 면의 `cursor` (`CHART_MARK_LINE`) 와 같은 모양
+    //   (사용자 2026-12-01). DOM 만 — scene mark 가 아니다.
+    ...(target?.guide
+      ? [
+          {
+            kind: "line" as const,
+            x1: target.x,
+            y1: target.guide.y0,
+            x2: target.x,
+            y2: target.guide.y1,
+            role: "axis" as const,
+            dash: CHART_MARK_LINE_DASH,
+            width: CHART_MARK_LINE.strokeWidth,
+          },
+        ]
       : []),
     ...(syncIndex >= 0
       ? syncCursorMarks({

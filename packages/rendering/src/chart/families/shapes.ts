@@ -54,6 +54,12 @@ export function roundRectPath(
 }
 
 /** 점 목록 → 닫힌 다각형 path. */
+/**
+ * 선 대상 (`ChartTarget.stroke`) 의 판정 굵기 (px) — 선 양쪽 4px · 둥근 끝 (slope · parallel, 사용자 2026-12-01). 끝의
+ * 점 (반지름 ≤ 4) 이 둥근 끝 안에 든다.
+ */
+export const CHART_LINE_HIT = 8;
+
 export function polygonPathOf(points: readonly [number, number][]): string {
   if (points.length === 0) return "";
   return (

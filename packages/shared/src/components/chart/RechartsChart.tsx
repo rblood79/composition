@@ -113,6 +113,7 @@ import {
   ChartLegendFocusStyle,
   ChartStripesDefs,
   chartKeyClass,
+  keyedNode,
   GradientRect,
   legendFocusKeys,
   markColorKey,
@@ -272,9 +273,12 @@ function PieOutsideLabels({
   leaders,
   labels,
   fadeDelay,
+  keyed,
 }: {
   leaders: readonly PathMark[];
   labels: readonly TextMark[];
+  /** 범례 흐리기 대상 — 선 · 글자를 조각 색 번호 (`colorKey`) 로 감싼다. */
+  keyed: boolean;
   /** 진입 animation 이 켜졌을 때 나타나기까지 ms (`animationBegin + animationDuration`) — 꺼졌으면 null */
   fadeDelay: number | null;
 }) {
@@ -293,8 +297,24 @@ function PieOutsideLabels({
   });
   return (
     <g ref={ref} data-chart-pie-labels="">
-      {leaders.map((mark, i) => renderMark(mark, `pie-leader-${i}`))}
-      {labels.map((mark, i) => renderText(mark, `pie-label-${i}`))}
+      {leaders.map((mark, i) =>
+        keyed
+          ? keyedNode(
+              mark.colorKey,
+              renderMark(mark, `pie-leader-${i}`),
+              `pie-leader-${i}`,
+            )
+          : renderMark(mark, `pie-leader-${i}`),
+      )}
+      {labels.map((mark, i) =>
+        keyed
+          ? keyedNode(
+              mark.colorKey,
+              renderText(mark, `pie-label-${i}`),
+              `pie-label-${i}`,
+            )
+          : renderText(mark, `pie-label-${i}`),
+      )}
     </g>
   );
 }
@@ -1021,7 +1041,21 @@ function SeriesRechartsChart({
       legendBox,
       props,
     );
-    const pointLabel = (entry: LabelProps) => {
+    // 값 라벨의 범례 흐리기 색 번호 (사용자 2026-12-01) — 시리즈 범례면 시리즈 색, 범주 범례면 그 범주 칸의 색
+    //   (`seriesKey` · `cellKey` 와 같은 식). Recharts 3 는 라벨을 시리즈 층 밖 z 층에 그려 라벨마다 감싼다.
+    const labelKey = (si: number, ci: number, byCategory: boolean) =>
+      seriesFocus
+        ? grid.series[si].seriesIndex
+        : cellFocus
+          ? markColorIndex(
+              grid,
+              ci,
+              grid.series[si].seriesIndex,
+              byCategory,
+              metrics.seriesCount,
+            )
+          : undefined;
+    const pointLabel = (entry: LabelProps, si: number) => {
       if (entry.value == null || entry.value === "") return null;
       const box = entry.viewBox;
       if (!box || !("x" in box) || !("y" in box)) return null;
@@ -1031,9 +1065,14 @@ function SeriesRechartsChart({
         props.orientation,
         { plot, box: labelBox, fontSize },
       );
-      return mark ? renderText(mark, `point-label-${entry.index}`) : null;
+      return mark
+        ? keyedNode(
+            labelKey(si, entry.index ?? 0, false),
+            renderText(mark, `point-label-${entry.index}`),
+          )
+        : null;
     };
-    const radarLabel = (entry: LabelProps) => {
+    const radarLabel = (entry: LabelProps, si: number) => {
       const box = entry.viewBox;
       if (
         !box ||
@@ -1046,20 +1085,23 @@ function SeriesRechartsChart({
       const angle = angleScale(n)(entry.index ?? 0);
       const radians = ((angle - 90) * Math.PI) / 180;
       const { anchor, baseline } = polarLabelAnchor(angle);
-      return renderText(
-        {
-          kind: "text",
-          x: Number(box.x) + Math.cos(radians) * fontSize * 0.4,
-          y: Number(box.y) + Math.sin(radians) * fontSize * 0.4,
-          text: String(entry.value),
-          anchor,
-          baseline,
-          role: "value",
-        },
-        `radar-label-${entry.index}`,
+      return keyedNode(
+        labelKey(si, entry.index ?? 0, false),
+        renderText(
+          {
+            kind: "text",
+            x: Number(box.x) + Math.cos(radians) * fontSize * 0.4,
+            y: Number(box.y) + Math.sin(radians) * fontSize * 0.4,
+            text: String(entry.value),
+            anchor,
+            baseline,
+            role: "value",
+          },
+          `radar-label-${entry.index}`,
+        ),
       );
     };
-    const pieLabel = (entry: LabelProps) => {
+    const pieLabel = (entry: LabelProps, colorKey: number | undefined) => {
       const box = entry.viewBox;
       if (
         !box ||
@@ -1075,17 +1117,20 @@ function SeriesRechartsChart({
       const radians =
         ((-(Number(box.startAngle) + Number(box.endAngle)) / 2) * Math.PI) /
         180;
-      return renderText(
-        {
-          kind: "text",
-          x: Number(box.cx) + radius * Math.cos(radians),
-          y: Number(box.cy) + radius * Math.sin(radians),
-          text: String(entry.value),
-          anchor: "middle",
-          baseline: "middle",
-          role: "value",
-        },
-        `pie-label-${entry.index}`,
+      return keyedNode(
+        cellFocus ? colorKey : undefined,
+        renderText(
+          {
+            kind: "text",
+            x: Number(box.cx) + radius * Math.cos(radians),
+            y: Number(box.cy) + radius * Math.sin(radians),
+            text: String(entry.value),
+            anchor: "middle",
+            baseline: "middle",
+            role: "value",
+          },
+          `pie-label-${entry.index}`,
+        ),
       );
     };
     const barLabel = (entry: LabelProps, seriesIndex: number) => {
@@ -1115,7 +1160,16 @@ function SeriesRechartsChart({
         fontSize,
         labelBox,
       );
-      return mark ? renderText(mark, `bar-label-${entry.index}`) : null;
+      return mark
+        ? keyedNode(
+            labelKey(
+              seriesIndex,
+              entry.index ?? 0,
+              props.colorBy === "category",
+            ),
+            renderText(mark, `bar-label-${entry.index}`),
+          )
+        : null;
     };
     const common = {
       ...size,
@@ -1230,7 +1284,15 @@ function SeriesRechartsChart({
                         props.orientation,
                         { plot, box: labelBox, fontSize },
                       );
-                      return mark ? renderText(mark, `${si}-${i}`) : null;
+                      return mark
+                        ? keyedNode(
+                            seriesFocus
+                              ? grid.series[si].seriesIndex
+                              : undefined,
+                            renderText(mark, `${si}-${i}`),
+                            `${si}-${i}`,
+                          )
+                        : null;
                     }),
                   )
                 : null}
@@ -1364,7 +1426,11 @@ function SeriesRechartsChart({
             const labels = props.showValueLabels ? (
               <LabelList
                 dataKey={`label${si}`}
-                content={isBar ? (entry) => barLabel(entry, si) : pointLabel}
+                content={
+                  isBar
+                    ? (entry) => barLabel(entry, si)
+                    : (entry) => pointLabel(entry, si)
+                }
               />
             ) : null;
             if (isBar)
@@ -1593,7 +1659,21 @@ function SeriesRechartsChart({
               );
             })}
             {props.showValueLabels && si > 0 && (
-              <LabelList dataKey="label" content={pieLabel} />
+              <LabelList
+                dataKey="label"
+                content={(entry) =>
+                  pieLabel(
+                    entry,
+                    slices[entry.index ?? -1]
+                      ? categoryColorIndex(
+                          slices[entry.index!].categoryIndex,
+                          metrics.seriesCount,
+                          grid,
+                        )
+                      : undefined,
+                  )
+                }
+              />
             )}
           </Pie>,
         );
@@ -1614,6 +1694,7 @@ function SeriesRechartsChart({
                       ? animation.animationBegin + animation.animationDuration
                       : null
                   }
+                  keyed={cellFocus}
                 />
               }
             />
@@ -1742,7 +1823,10 @@ function SeriesRechartsChart({
                 {...animation}
               >
                 {props.showValueLabels && (
-                  <LabelList dataKey={`label${si}`} content={radarLabel} />
+                  <LabelList
+                    dataKey={`label${si}`}
+                    content={(entry) => radarLabel(entry, si)}
+                  />
                 )}
               </Radar>
             ))}
@@ -1859,21 +1943,24 @@ function SeriesRechartsChart({
                     !("cx" in box)
                   )
                     return null;
-                  return renderText(
-                    {
-                      kind: "text",
-                      x: Number(box.cx),
-                      y:
-                        Number(box.cy) -
-                        (Number(box.outerRadius) + Number(box.innerRadius)) /
-                          2 +
-                        fontSize * 0.35,
-                      text: labelText(ci, range.to - range.from),
-                      anchor: "middle",
-                      baseline: "middle",
-                      role: "value",
-                    },
-                    `radial-label-${ci}`,
+                  return keyedNode(
+                    labelKey(si, ci, keys.length === 1),
+                    renderText(
+                      {
+                        kind: "text",
+                        x: Number(box.cx),
+                        y:
+                          Number(box.cy) -
+                          (Number(box.outerRadius) + Number(box.innerRadius)) /
+                            2 +
+                          fontSize * 0.35,
+                        text: labelText(ci, range.to - range.from),
+                        anchor: "middle",
+                        baseline: "middle",
+                        role: "value",
+                      },
+                      `radial-label-${ci}`,
+                    ),
                   );
                 }}
               />

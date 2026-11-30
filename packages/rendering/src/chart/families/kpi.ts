@@ -288,7 +288,8 @@ function gaugeScene(
         y2: b.y,
         role: "grid",
         width,
-        ...(lit ? { paint: "accent" as const } : {}),
+        // 켜진 눈금 = 값 — 가리키면 값 호처럼 밝아진다 (사용자 2026-12-01).
+        ...(lit ? { paint: "accent" as const, brighten: ["value"] } : {}),
       });
     }
     // 반 굵기 = 둥근 끝 (DOM `strokeLinecap: round`) — 반지름 · 각도 양쪽으로.
@@ -1017,9 +1018,12 @@ function dumbbellScene(
     const cy = r2(yOf(k));
     const xa = r2(x(r.start));
     const xb = r2(x(r.end));
+    // 가리킨 줄의 연결선 · 두 점이 밝아진다 (사용자 2026-12-01).
+    const brighten = [`row-${r.row}`];
     marks.push(
       {
         kind: "line",
+        brighten,
         x1: xa,
         y1: cy,
         x2: xb,
@@ -1030,6 +1034,7 @@ function dumbbellScene(
       },
       {
         kind: "path",
+        brighten,
         d: circlePath(xa, cy, radius * 0.82),
         bbox: {
           x: r2(xa - radius),
@@ -1041,6 +1046,7 @@ function dumbbellScene(
       },
       {
         kind: "path",
+        brighten,
         d: circlePath(xb, cy, radius),
         bbox: {
           x: r2(xb - radius),

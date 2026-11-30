@@ -168,6 +168,12 @@ it("막대 차트 둘 — 한 차트를 가리켜도 다른 차트의 막대는 
     );
   const firstMarks = marks(first);
   expect([...marks(second)].some((m) => firstMarks.has(m))).toBe(false);
+  // 포인터를 두 차트 밖으로 — 앞 파일이 남긴 포인터가 둘째 차트 위에 있으면 Recharts 가 (정상적으로) 그 차트를 밝혀
+  //   전체 실행에서만 실패했다 (2026-12-01 — 이 검사는 키보드로 가리킨 차트만 본다).
+  const away = document.createElement("div");
+  away.style.height = "24px";
+  host.append(away);
+  await userEvent.hover(away);
   first.querySelector<SVGSVGElement>('svg[role="application"]')!.focus();
   await userEvent.keyboard("{ArrowRight}");
   await vi.waitFor(() =>

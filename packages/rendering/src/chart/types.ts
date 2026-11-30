@@ -889,10 +889,20 @@ export interface PathMark {
    * clipPath). Skia 는 `clipRect`, DOM 은 상자 크기의 중첩 `<svg>` (id 없이 자른다).
    */
   clip?: Rect;
+  /**
+   * 범례 hover 흐리기의 색 번호 — 칠 색이 아닌 mark (원형 바깥 이름표 선) 가 속한 범례 색. DOM 범례 흐리기만
+   * 읽는다 (`markColorKey`). Skia 는 읽지 않는다.
+   */
+  colorKey?: number;
 }
 
 export interface TextMark {
   kind: "text";
+  /**
+   * 범례 hover 흐리기의 색 번호 — 이 글자가 속한 범례 색 (값 라벨 · 원형 이름표 — 사용자 2026-12-01). 범례에서 다른
+   * 색을 가리키면 DOM 이 흐린다 (`markColorKey`). Skia 는 읽지 않는다.
+   */
+  colorKey?: number;
   /**
    * 차트 hover 흐리기 (sankey — reaviz 대조, 사용자 2026-11-30) — 이 mark 가 남는 가리킨 대상 (`ChartTarget.id`)
    * 목록. 대상을 가리키는 동안 목록에 없으면 DOM 이 흐린다. 없으면 흐리지 않는다. Skia 는 읽지 않는다 (hover 없음).
@@ -926,6 +936,11 @@ export interface TextMark {
 
 export interface LineMark {
   kind: "line";
+  /**
+   * 차트 hover 강조 (`RectMark.brighten` 과 같다 — 막대선 · 수염 · 심지 · 연결선, 사용자 2026-12-01). DOM 이 같은 밝기
+   * filter 를 건다. Skia 는 읽지 않는다.
+   */
+  brighten?: readonly string[];
   x1: number;
   y1: number;
   x2: number;
@@ -1091,6 +1106,17 @@ export interface ChartTarget {
    * 히트 영역 — 채운 모양 (SVG path data, sankey 흐름 띠). 가운데 점 둘레만으로는 긴 띠의 대부분이 잡히지 않는다.
    */
   path?: string;
+  /**
+   * `path` 를 채운 모양이 아니라 이 굵기 (px) 의 선으로 판정한다 (slope · parallel 의 선 — 둥근 끝). 가운데 점 둘레만
+   * 잡으면 선 끝 · 교차 근처에서 다른 선이 맞았다 (사용자 2026-12-01).
+   */
+  stroke?: number;
+  /**
+   * 가리키면 DOM 이 이 대상의 x 에 세로 점선 안내선을 `y0` ~ `y1` 로 긋는다 (Recharts 선 · 면의 `cursor` —
+   * `CHART_MARK_LINE` 과 같은 모양). 그림 하나가 아니라 범주 열을 가리키는 선 · 흐름 종류 (sparkline · stream · bump).
+   * scene mark 가 아니다 — Canvas 에는 hover 가 없다.
+   */
+  guide?: { y0: number; y1: number };
   rows: readonly number[];
   /**
    * ADR-306 Phase 6 — 범주 축 종류 (candlestick) 의 범주 이름 · 대표 값 (종가). DOM 의 범위 선택 · 동기화가

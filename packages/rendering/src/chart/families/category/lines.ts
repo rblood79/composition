@@ -27,6 +27,7 @@ import {
   fitText,
   insideOut,
   ranks,
+  CHART_LINE_HIT,
   roundRectPath,
   stack,
 } from "../shapes";
@@ -154,6 +155,8 @@ export function sparklineScene(ctx: CategoryContext) {
           : xs(k);
       marks.push({
         kind: "path",
+        // 막대 모양 — 가리킨 점의 막대가 밝아진다 (사용자 2026-12-01).
+        brighten: [`point-${k}`],
         d: roundRectPath(
           bx - bw / 2,
           Math.min(yy, y0),
@@ -243,16 +246,26 @@ export function sparklineScene(ctx: CategoryContext) {
       fontScale: valScale,
     });
   const step = n > 1 ? (x1 - x0) / (n - 1) : x1 - x0;
+  // 히트 띠 = 그 대표가 맡은 묶음 전체 (`per` 점). 대표 점 자리의 한 칸만 잡으면 묶음 가운데에 그린 막대의 가운데가
+  //   어느 띠에도 들지 않았다 (Codex 판독 2026-12-01). `per` = 1 이면 점 한 칸 그대로.
+  const bucketOf = (k: number) => {
+    const from = Math.floor(k / per) * per;
+    return [from, Math.min(n - 1, from + per - 1)] as const;
+  };
   const targets: ChartTarget[] = idx.map((k) => ({
     id: `point-${k}`,
     x: r2(xs(k)),
     y: r2(y(vals[k])),
     rect: {
-      x: r2(xs(k) - step / 2),
+      x: r2(xs(bucketOf(k)[0]) - step / 2),
       y: outer.y,
-      w: r2(Math.max(1, step)),
+      w: r2(Math.max(1, step * (bucketOf(k)[1] - bucketOf(k)[0] + 1))),
       h: outer.h,
     },
+    // 선 · 면 모양은 점 하나의 그림이 없다 — Recharts 선 · 면처럼 그 자리에 점선 안내선 (사용자 2026-12-01).
+    ...(shape === "bar"
+      ? {}
+      : { guide: { y0: outer.y, y1: r2(outer.y + outer.h) } }),
     rows: [model.rows[k]],
     title: model.labels[k],
     entries: [
@@ -430,6 +443,8 @@ export function streamScene(ctx: CategoryContext) {
       w: r2(step),
       h: r2(bottom - top),
     },
+    // 층은 범주 열 전체에 걸친다 — 층을 밝히지 않고 그 열에 점선 안내선 (Recharts 면 차트와 같다, 사용자 2026-12-01).
+    guide: { y0: r2(top), y1: r2(bottom) },
     rows: [],
     title: label,
     entries: table.names
@@ -539,7 +554,12 @@ export function bumpScene(ctx: CategoryContext) {
   const ordered = [...model.lines].sort((a, b) => Number(a.hi) - Number(b.hi));
   for (const l of ordered) {
     const pts = l.ranks
-      .map((r, k) => ({ along: xs(k), across: yr(r), ok: Number.isFinite(r) }))
+      .map((r, k) => ({
+        along: xs(k),
+        across: yr(r),
+        ok: Number.isFinite(r),
+        k,
+      }))
       .filter((p) => p.ok);
     if (pts.length > 1)
       marks.push({
@@ -553,6 +573,8 @@ export function bumpScene(ctx: CategoryContext) {
     for (const p of pts)
       marks.push({
         kind: "path",
+        // 가리킨 열의 점들이 밝아진다 (Recharts 선의 activeDot 자리 — 사용자 2026-12-01).
+        brighten: [`col-${p.k}`],
         d: circlePath(r2(p.along), r2(p.across), rr),
         bbox: {
           x: r2(p.along - rr),
@@ -599,6 +621,7 @@ export function bumpScene(ctx: CategoryContext) {
       w: r2(Math.max(1, step)),
       h: outer.h,
     },
+    guide: { y0: r2(top), y1: r2(bottom) },
     rows: [],
     title: label,
     entries: model.lines
@@ -818,16 +841,19 @@ export function slopeScene(ctx: CategoryContext) {
   const ordered = items
     .map((it, k) => ({ it, k }))
     .sort((p, q) => Number(p.it === hiItem) - Number(q.it === hiItem));
-  for (const { it } of ordered) {
+  for (const { it, k } of ordered) {
     const hi = it === hiItem;
     const ya = r2(y(it.a));
     const yb = r2(y(it.b));
     const rr = hi ? 4 : 3;
+    // 가리킨 항목의 선 · 두 점이 밝아진다 (사용자 2026-12-01).
+    const brighten = [`item-${k}`];
     marks.push(
       // 표에서 색을 정한 항목은 팔레트 색 선 (path — 선 마크는 역할 칠만 받는다).
       it.series?.colored
         ? {
             kind: "path",
+            brighten,
             d: `M${xa},${ya}L${xb},${yb}`,
             bbox: {
               x: Math.min(xa, xb),
@@ -840,6 +866,7 @@ export function slopeScene(ctx: CategoryContext) {
           }
         : {
             kind: "line",
+            brighten,
             x1: xa,
             y1: ya,
             x2: xb,
@@ -850,12 +877,14 @@ export function slopeScene(ctx: CategoryContext) {
           },
       {
         kind: "path",
+        brighten,
         d: circlePath(xa, ya, rr),
         bbox: { x: r2(xa - rr), y: r2(ya - rr), w: rr * 2, h: rr * 2 },
         ...chartSeriesFill(it.series, hi ? "accent" : "neutral"),
       },
       {
         kind: "path",
+        brighten,
         d: circlePath(xb, yb, rr),
         bbox: { x: r2(xb - rr), y: r2(yb - rr), w: rr * 2, h: rr * 2 },
         ...chartSeriesFill(it.series, hi ? "accent" : "neutral"),
@@ -893,6 +922,9 @@ export function slopeScene(ctx: CategoryContext) {
       x: r2((xa + xb) / 2),
       y: r2((y(it.a) + y(it.b)) / 2),
       r: 12,
+      // 히트 = 그린 선 (사용자 2026-12-01) — 가운데 점 둘레만 잡으면 선 끝 · 다른 선의 가운데 근처에서 엇갈렸다.
+      path: `M${xa},${r2(y(it.a))}L${xb},${r2(y(it.b))}`,
+      stroke: CHART_LINE_HIT,
       rows: it.rows,
       title: nameOf(it),
       entries: [

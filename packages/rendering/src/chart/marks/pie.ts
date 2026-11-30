@@ -329,6 +329,8 @@ export function buildPieMarks(input: PieMarkInput): PieMarks {
       }
       angle += sweep;
       if (!d) continue;
+      // 조각 색 — 범례 흐리기 색 번호도 같다 (값 라벨 · 이름표가 범례를 따라 흐린다, 사용자 2026-12-01).
+      const colorKey = categoryColorIndex(slice.categoryIndex, palette, grid);
       marks.push({
         kind: "path",
         d,
@@ -341,7 +343,7 @@ export function buildPieMarks(input: PieMarkInput): PieMarks {
           h: r2(ringOuter * 2),
         },
         // 파이는 시리즈가 아니라 **범주**가 색을 가른다 (조각마다 다른 색).
-        fillSeries: categoryColorIndex(slice.categoryIndex, palette, grid),
+        fillSeries: colorKey,
         // 고리는 바깥/안쪽 두 경로가 겹친다 — evenodd 라야 구멍이 뚫린다.
         ...(ringInner > 0 ? { fillRule: "evenodd" as const } : {}),
       });
@@ -351,6 +353,7 @@ export function buildPieMarks(input: PieMarkInput): PieMarks {
           mid: midAngle,
           sweep,
           text: labelText(slice.categoryIndex, slice.raw),
+          colorKey,
         });
       } else if (showValueLabels) {
         const text = labelText(slice.categoryIndex, slice.raw);
@@ -368,6 +371,7 @@ export function buildPieMarks(input: PieMarkInput): PieMarks {
             anchor: "middle",
             baseline: "middle",
             role: "value",
+            colorKey,
           });
         }
       }
