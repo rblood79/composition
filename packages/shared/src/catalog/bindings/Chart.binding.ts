@@ -229,14 +229,19 @@ export const chartBinding: PrimitiveBinding = {
           { value: "ticks", label: "Ticks", visibleWhen: GAUGE },
           { value: "tall", label: "Tall", visibleWhen: SEGMENTED },
           { value: "thin", label: "Thin", visibleWhen: SEGMENTED },
-          { value: "area", label: "Area", visibleWhen: SPARKLINE },
+          {
+            value: "area",
+            label: "Area",
+            // funnel 은 단계를 한 면으로 (2026-11-30).
+            visibleWhen: { key: "chartType", oneOf: ["sparkline", "funnel"] },
+          },
           { value: "line", label: "Line", visibleWhen: SPARKLINE },
           {
             value: "bar",
             label: "Bar",
             visibleWhen: {
               key: "chartType",
-              oneOf: ["sparkline", "histogram"],
+              oneOf: ["sparkline", "histogram", "funnel"],
             },
           },
           { value: "dots", label: "Dots", visibleWhen: HISTOGRAM },

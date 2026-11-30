@@ -126,6 +126,10 @@ export function sankeyScene(ctx: CategoryContext) {
   );
   const hotLink = (l: (typeof graph.links)[number]) =>
     l.source.index === top || l.target.index === top;
+  // 노드마다 팔레트 색 · 흐름은 출발 → 도착 노드 색 gradient (reaviz `Sankey` — 사용자 결정 2026-11-30, 그전 중립 +
+  //   강조 하나). 강조 (`highlight`) 는 흐름의 불투명도로 남는다.
+  const palette = Math.max(1, ctx.metrics.seriesCount);
+  const nodeColor = (index: number) => index % palette;
   const marks: Mark[] = [];
   const texts: TextMark[] = [];
   const targets: ChartTarget[] = [];
@@ -147,8 +151,25 @@ export function sankeyScene(ctx: CategoryContext) {
         w: r2(l.target.x0 - l.source.x1),
         h: r2(Math.abs(l.y1 - l.y0) + l.width),
       },
-      fillPaint: hot ? "accent" : "neutral",
-      fillOpacity: hot ? 0.55 : 0.32,
+      fillSeries: nodeColor(l.source.index),
+      fillGradient: {
+        x1: r2(l.source.x1),
+        y1: r2((l.y0 + l.y1) / 2),
+        x2: r2(l.target.x0),
+        y2: r2((l.y0 + l.y1) / 2),
+        stops: [
+          {
+            offset: 0,
+            opacity: hot ? 0.55 : 0.32,
+            series: nodeColor(l.source.index),
+          },
+          {
+            offset: 1,
+            opacity: hot ? 0.55 : 0.32,
+            series: nodeColor(l.target.index),
+          },
+        ],
+      },
     };
     marks.push(path);
     targets.push({
@@ -180,8 +201,7 @@ export function sankeyScene(ctx: CategoryContext) {
       y: r2(n.y0),
       w: r2(n.x1 - n.x0),
       h: r2(Math.max(1, h)),
-      seriesIndex: 0,
-      fillPaint: hot ? "accent" : "neutral",
+      seriesIndex: nodeColor(n.index),
     });
     targets.push({
       id: `node-${n.index}`,

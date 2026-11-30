@@ -10,6 +10,7 @@ import {
   CHART_DEFAULT_PROPS,
   resolveChartMetrics,
 } from "../../computeChartScene";
+import { barRectPath } from "../../marks/bar";
 import { CHART_PAINT_FALLBACK_TOKENS } from "../../paint";
 import type { ChartProps } from "../../types";
 import { loadChartFamily } from "../registry";
@@ -63,7 +64,10 @@ describe("ADR-306 G3 — kpi Canvas = scene", () => {
       expect(scene.pending).toBeUndefined();
       expect(scene.diagnostics ?? []).toEqual([]);
       const rects = shapes.filter((s) => s.type === "rect");
-      const sceneRects = scene.marks.filter((m) => m.kind === "rect");
+      // gradient 를 실은 막대 (bullet 값 막대 — 2026-11-30) 는 Skia 가 같은 상자의 path 로 그린다 (`barRectPath`).
+      const sceneRects = scene.marks.filter(
+        (m) => m.kind === "rect" && !m.fillGradient,
+      );
       expect(rects).toHaveLength(
         sceneRects.length + (scene.legend?.items.length ?? 0),
       );
@@ -85,9 +89,15 @@ describe("ADR-306 G3 — kpi Canvas = scene", () => {
           expect(rects[i].fillAlpha).toBe(m.fillOpacity);
       });
       const paths = shapes.filter((s) => s.type === "path");
-      const scenePaths = scene.marks.filter((m) => m.kind === "path");
+      const scenePaths = scene.marks.filter(
+        (m) => m.kind === "path" || (m.kind === "rect" && m.fillGradient),
+      );
       expect(paths.map((p) => p.d)).toEqual(
-        scenePaths.map((m) => m.kind === "path" && m.d),
+        scenePaths.map((m) =>
+          m.kind === "path"
+            ? m.d
+            : m.kind === "rect" && barRectPath(m.x, m.y, m.w, m.h),
+        ),
       );
       for (const p of paths.filter((p) => p.fill === "{color.accent-test}"))
         expect(p.fillAlpha).toBe(1);

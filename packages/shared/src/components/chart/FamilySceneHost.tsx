@@ -38,6 +38,7 @@ import {
   useChartSync,
   useChartZoom,
 } from "./chartInteraction";
+import { useChartInks } from "./useChartInks";
 
 function hitTarget(
   targets: readonly ChartTarget[],
@@ -187,6 +188,18 @@ export function FamilySceneHost({
   const animation = resolveChartAnimation(props);
   const animate = animation.isAnimationActive && !reducedMotion;
   const marksRef = useRef<SVGGElement | null>(null);
+  // 칠 위 글자 (칸 안 이름표) — 렌더 뒤 실제 칠 · 바탕 색으로 검정 · 흰색 (`useChartInks`).
+  const inkIndices = useMemo(
+    () => [
+      ...new Set(
+        scene.marks.flatMap((m) =>
+          m.kind === "text" && m.inkOn !== undefined ? [m.inkOn] : [],
+        ),
+      ),
+    ],
+    [scene],
+  );
+  const inks = useChartInks(marksRef, inkIndices);
   const shownFor = useRef<string | null>(null);
   useEffect(() => {
     // 진입 한 번 — 같은 차트가 다시 그려질 때 (크기 · 값 변경) 는 되풀이하지 않는다.
@@ -222,7 +235,7 @@ export function FamilySceneHost({
             data-chart-family={props.chartType}
             data-chart-mark-count={scene.marks.length}
           >
-            {renderChartScene(scene)}
+            {renderChartScene(scene, (n) => inks.get(n))}
           </g>
         )}
       />

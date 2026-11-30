@@ -7,8 +7,9 @@
  * 색: 하나만 강조하는 종류 (lollipop · funnel · pareto) 는 paint 역할 accent / neutral, 증감은
  * positive / negative, 항목마다 색이 필요한 종류 (segmented · waffle) 는 시리즈 팔레트 (`seriesIndex`).
  */
-import { areaFillGradient } from "../../marks/area";
+import { areaFillGradient, centerFillGradient } from "../../marks/area";
 import { circlePath } from "../../marks/dots";
+import { monotoneTangents } from "../../curves";
 import {
   firstHighlight,
   highlightColor,
@@ -821,11 +822,77 @@ export function funnelScene(ctx: CategoryContext) {
       baseline: "middle",
       role: "tick",
     });
+  // 모양 「Area」 (reaviz `FunnelChart` — 사용자 결정 2026-11-30): 단계 막대 · 이음 대신 한 면. 단계 가운데의
+  //   폭을 잇는 단조 곡선 (위 · 아래 끝은 첫 · 마지막 폭으로 평평하게) 을 가운데 축에 대칭으로, 단계 사이는 얇은
+  //   가로선. 이름 · 값 · 비율 · 툴팁 자리는 막대 모양과 같다.
+  const area = props.shape === "area";
+  if (area) {
+    const yTop = outer.y + top;
+    const yBot = yTop + band * stages.length;
+    const along = [yTop, ...stages.map((_, i) => yMid(i)), yBot];
+    const half = [widths[0], ...widths, widths[widths.length - 1]].map(
+      (w) => w / 2,
+    );
+    const m = monotoneTangents(along, half);
+    let right = `M ${r2(cxm + half[0])} ${r2(along[0])}`;
+    let left = "";
+    for (let k = 0; k + 1 < along.length; k++) {
+      const h = along[k + 1] - along[k];
+      right += ` C ${r2(cxm + half[k] + (m[k] * h) / 3)} ${r2(along[k] + h / 3)} ${r2(cxm + half[k + 1] - (m[k + 1] * h) / 3)} ${r2(along[k + 1] - h / 3)} ${r2(cxm + half[k + 1])} ${r2(along[k + 1])}`;
+    }
+    // 왼쪽 = 오른쪽을 가운데 축으로 뒤집어 아래에서 위로 (구간 순서 · 제어점 순서를 거꾸로).
+    for (let k = along.length - 2; k >= 0; k--) {
+      const h = along[k + 1] - along[k];
+      left += ` C ${r2(cxm - half[k + 1] + (m[k + 1] * h) / 3)} ${r2(along[k + 1] - h / 3)} ${r2(cxm - half[k] - (m[k] * h) / 3)} ${r2(along[k] + h / 3)} ${r2(cxm - half[k])} ${r2(along[k])}`;
+    }
+    const wide = Math.max(...widths);
+    const box = {
+      x: r2(cxm - wide / 2),
+      y: r2(yTop),
+      w: r2(wide),
+      h: r2(yBot - yTop),
+    };
+    const d = `${right} L ${r2(cxm - half[half.length - 1])} ${r2(yBot)}${left} Z`;
+    // 막대 모양과 같은 강조 — 면은 중립, 강조 단계 (`model.hi`) 의 띠만 같은 면을 accent 로 겹친다 (자르기 상자).
+    marks.push({
+      kind: "path",
+      d,
+      // 단조 곡선은 끝 폭 사이에 머문다 — 가장 넓은 폭의 상자가 상위집합.
+      bbox: box,
+      fillPaint: "neutral",
+      fillGradient: centerFillGradient(box),
+    });
+    if (model.hi >= 0 && model.hi < stages.length)
+      marks.push({
+        kind: "path",
+        d,
+        bbox: box,
+        fillPaint: "accent",
+        fillGradient: centerFillGradient(box),
+        clip: {
+          x: box.x,
+          y: r2(yTop + band * model.hi),
+          w: box.w,
+          h: r2(band),
+        },
+      });
+    for (let i = 1; i < stages.length; i++) {
+      const yy = r2(yTop + band * i);
+      marks.push({
+        kind: "line",
+        x1: r2(cxm - wide / 2),
+        y1: yy,
+        x2: r2(cxm + wide / 2),
+        y2: yy,
+        role: "grid",
+      });
+    }
+  }
   stages.forEach((s, i) => {
     const w = widths[i];
     const y = yMid(i);
     const hi = i === model.hi;
-    if (i + 1 < stages.length) {
+    if (!area && i + 1 < stages.length) {
       const nw = widths[i + 1];
       const yb = y + barH / 2;
       const yt = y + band - barH / 2;
@@ -845,18 +912,31 @@ export function funnelScene(ctx: CategoryContext) {
         fillOpacity: 0.55,
       });
     }
-    marks.push({
-      kind: "path",
-      d: roundRectPath(
-        cxm - w / 2,
-        y - barH / 2,
-        w,
-        barH,
-        Math.min(7, barH / 3),
-      ),
-      bbox: { x: r2(cxm - w / 2), y: r2(y - barH / 2), w: r2(w), h: r2(barH) },
-      fillPaint: hi ? "accent" : "neutral",
-    });
+    if (!area)
+      marks.push({
+        kind: "path",
+        d: roundRectPath(
+          cxm - w / 2,
+          y - barH / 2,
+          w,
+          barH,
+          Math.min(7, barH / 3),
+        ),
+        bbox: {
+          x: r2(cxm - w / 2),
+          y: r2(y - barH / 2),
+          w: r2(w),
+          h: r2(barH),
+        },
+        fillPaint: hi ? "accent" : "neutral",
+        // 가운데 축에서 양쪽으로 자라는 막대 — 가운데 0.3 → 끝 쪽 1 (사용자 결정 2026-11-30 family gradient).
+        fillGradient: centerFillGradient({
+          x: r2(cxm - w / 2),
+          y: r2(y - barH / 2),
+          w: r2(w),
+          h: r2(barH),
+        }),
+      });
     // 단계 줄이 글자 두 줄보다 낮으면 이름만 (값은 툴팁) — 두 줄이 이웃 단계와 포개진다.
     const twoLines = band >= fontSize * 2.6;
     labels.push({

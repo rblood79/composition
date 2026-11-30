@@ -14,6 +14,7 @@ import {
   CHART_DEFAULT_PROPS,
 } from "../../computeChartScene";
 import { getChartDescriptor } from "../../authoring";
+import { areaFillGradient } from "../../marks/area";
 import { arcSlicePath } from "../../marks/pie";
 import type { ChartProps, ChartRow } from "../../types";
 import {
@@ -306,5 +307,24 @@ describe("ADR-306 — targets (hover · 키보드 순서)", () => {
         CHART_DEFAULT_METRICS,
       ).targets,
     ).toEqual([]);
+  });
+});
+
+describe("bullet 값 막대 gradient (family gradient — 사용자 결정 2026-11-30)", () => {
+  it("값 막대는 시작 쪽 0.3 → 80 % 지점 1 · 구간 띠는 그대로", () => {
+    const { props: p, rows } = sampled("bullet");
+    const scene = kpiFamily.buildScene(p, rows, size, CHART_DEFAULT_METRICS);
+    const bars = scene.marks.filter(
+      (m): m is Extract<(typeof scene.marks)[number], { kind: "rect" }> =>
+        m.kind === "rect" && m.fillPaint === "accent",
+    );
+    expect(bars).toHaveLength(4);
+    for (const b of bars)
+      expect(b.fillGradient).toEqual(
+        areaFillGradient({ x: b.x, y: b.y, w: b.w, h: b.h }, "horizontal", b.x),
+      );
+    for (const m of scene.marks)
+      if (m.kind === "rect" && m.fillPaint === "neutral" && m.fillOpacity)
+        expect(m.fillGradient).toBeUndefined();
   });
 });

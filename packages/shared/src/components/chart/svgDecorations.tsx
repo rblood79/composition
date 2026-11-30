@@ -5,6 +5,7 @@ import {
   CHART_STRIPE_SPACING,
   CHART_STRIPE_WIDTH,
   barRectPath,
+  chartInkCss,
   chartPaintVar,
 } from "@composition/rendering";
 import type {
@@ -50,7 +51,14 @@ const BASELINE_MAP = {
   bottom: "alphabetic",
 } as const;
 
-export function renderText(mark: TextMark, key: string): React.ReactElement {
+/** 칠 위 글자색 — 시리즈 자리 → 렌더 뒤 실제 계산값으로 고른 색 (`useChartInks`). 없으면 CSS 상대 색. */
+export type ChartInkOf = (seriesIndex: number) => string | undefined;
+
+export function renderText(
+  mark: TextMark,
+  key: string,
+  inkOf?: ChartInkOf,
+): React.ReactElement {
   return (
     <text
       key={key}
@@ -59,7 +67,12 @@ export function renderText(mark: TextMark, key: string): React.ReactElement {
       textAnchor={ANCHOR_MAP[mark.anchor]}
       dominantBaseline={BASELINE_MAP[mark.baseline]}
       fill={
-        mark.paint !== undefined ? paintVar(mark.paint) : ROLE_FILL[mark.role]
+        // 칠 위 글자 — 그 칠의 실제 색에서 검정 · 흰색 (Skia 와 같은 식, `chartInkCss`).
+        mark.inkOn !== undefined
+          ? (inkOf?.(mark.inkOn) ?? chartInkCss(seriesVar(mark.inkOn)))
+          : mark.paint !== undefined
+            ? paintVar(mark.paint)
+            : ROLE_FILL[mark.role]
       }
       // fontScale 은 부모 svg 의 font-size 기준 배율 — em 이라야 Skia 의
       //   metrics.fontSize 곱과 같은 값이 된다.
@@ -84,8 +97,12 @@ export function AreaGradient({
     <stop
       key={i}
       offset={stop.offset}
-      // 색은 CSS 변수라 속성이 아니라 style 로 준다 (속성은 `var()` 를 읽지 않는다).
-      style={{ stopColor: color, stopOpacity: stop.opacity }}
+      // 색은 CSS 변수라 속성이 아니라 style 로 준다 (속성은 `var()` 를 읽지 않는다). stop 이 팔레트 자리를 들면
+      //   (sankey 흐름 — 출발 → 도착 색) 그 색.
+      style={{
+        stopColor: stop.series !== undefined ? seriesVar(stop.series) : color,
+        stopOpacity: stop.opacity,
+      }}
     />
   ));
   // 둥근 gradient (radar 채우기 — 2026-11-30): (`x1`,`y1`) 중심, 반지름 = (`x2`,`y2`) 까지 (Skia `MakeRadialGradient`).
@@ -332,7 +349,11 @@ function GradientPathMark({
   );
 }
 
-export function renderMark(mark: Mark, key: string): React.ReactElement | null {
+export function renderMark(
+  mark: Mark,
+  key: string,
+  inkOf?: ChartInkOf,
+): React.ReactElement | null {
   switch (mark.kind) {
     case "rect":
       if (mark.fillGradient)
@@ -483,14 +504,17 @@ export function renderMark(mark: Mark, key: string): React.ReactElement | null {
         />
       );
     case "text":
-      return renderText(mark, key);
+      return renderText(mark, key, inkOf);
     default:
       return null;
   }
 }
 
 /** scene → SVG 자식 목록. Skia primitive 와 **같은 순서** 로 그린다 (겹침 순서 대칭). */
-export function renderChartScene(scene: ChartScene): React.ReactElement[] {
+export function renderChartScene(
+  scene: ChartScene,
+  inkOf?: ChartInkOf,
+): React.ReactElement[] {
   const nodes: React.ReactElement[] = [];
 
   for (const axis of scene.axes) {
@@ -500,7 +524,7 @@ export function renderChartScene(scene: ChartScene): React.ReactElement[] {
     });
   }
   scene.marks.forEach((mark, i) => {
-    const node = renderMark(mark, `mark-${i}`);
+    const node = renderMark(mark, `mark-${i}`, inkOf);
     if (node) nodes.push(node);
   });
   for (const axis of scene.axes) {

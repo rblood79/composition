@@ -46,11 +46,6 @@ export interface LinearGradientFill {
   repeating?: boolean;
   /** 색상 보간 공간. "oklab"이면 지각적 균일 보간 적용. 기본값: "srgb" */
   interpolation?: "srgb" | "oklab";
-  /**
-   * ADR-258: 색을 premultiplied 로 보간한다 (Skia `kInterpolateColorsInPremul` — CSS gradient 의 보간).
-   * 투명 stop 이 섞인 그라데이션 (RAC Color 조작기의 `transparent`) 이 CSS 와 같아진다.
-   */
-  premul?: boolean;
 }
 
 export interface RadialGradientFill {
@@ -78,8 +73,6 @@ export interface AngularGradientFill {
   repeating?: boolean;
   /** 색상 보간 공간. "oklab"이면 지각적 균일 보간 적용. 기본값: "srgb" */
   interpolation?: "srgb" | "oklab";
-  /** ADR-258: premultiplied 보간 (`LinearGradientFill.premul` 과 같음). */
-  premul?: boolean;
 }
 
 export interface ImageFill {

@@ -10,6 +10,7 @@ import {
   catalogStaticAutoDependents,
   catalogStaticBackdropTone,
 } from "./staticBackdrop";
+import { catalogChartInkBase, catalogChartInkDependents } from "./chartInkBase";
 import { catalogInlineSizeContainment } from "./inlineSizeContainment";
 import { catalogPartConditionProps } from "../document/derivedVariantProps";
 import { CATALOG_LIST_BOX_ITEM_ICON_GRID } from "../document/manualBoxRules";
@@ -5118,7 +5119,7 @@ export class CatalogCompositionRoot {
         },
       );
     const actionBarForeground = actionBarForegroundOf(record);
-    const baseDerived = actionBarForeground?.staticColor
+    const schemeDerived = actionBarForeground?.staticColor
       ? { ...controlDerived, staticColor: actionBarForeground.staticColor }
       : catalogStaticAuto(record, controlDerived)
         ? // (2026-11-14: S2 `staticColor="auto"` — the black or white scheme of its backdrop,
@@ -5131,6 +5132,16 @@ export class CatalogCompositionRoot {
             _staticAuto: true,
           }
         : controlDerived;
+    // (2026-11-30) Chart 칸 안 이름표의 바탕 — 칸 아래 화면 색 (`chartInkBase.ts`, DOM 은 계산값을 읽는다).
+    const baseDerived =
+      this.typeOf(record) === "Chart"
+        ? {
+            ...schemeDerived,
+            _inkBase: catalogChartInkBase(record, get, (ref) =>
+              this.themeColor(ref),
+            ),
+          }
+        : schemeDerived;
     const labelPart = catalogFieldLabelPart(record, get, this.typeOf);
     if (labelPart) {
       const values: Record<string, string | number | boolean> = {
@@ -9199,6 +9210,13 @@ export class CatalogCompositionRoot {
           update.record,
           this.records.get(update.id),
           get,
+        ),
+        // (2026-11-30) the Charts under a changed backdrop — their label ink base (`_inkBase`).
+        ...catalogChartInkDependents(
+          update.record,
+          this.records.get(update.id),
+          get,
+          this.typeOf,
         ),
         // ADR-303 — the readers under a node whose container layer changed (`_containerLayer`).
         ...catalogContainerDependents(

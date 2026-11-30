@@ -17,7 +17,7 @@
  *   (10 − 3 × 3 = 1 — 덜 찬 묶음이 가장 오래된 쪽) · 둘째 [1, 4).
  */
 import { describe, expect, it } from "vitest";
-import { areaFillGradient } from "../../marks/area";
+import { areaFillGradient, centerFillGradient } from "../../marks/area";
 import { r2 } from "../../scales";
 import {
   CHART_DEFAULT_METRICS,
@@ -422,5 +422,92 @@ describe("family 막대 gradient (기본 막대와 같은 값 — 사용자 결�
       expect(b.fillGradient!.y1).toBeCloseTo(expected.y1, 1);
       expect(b.fillGradient!.y2).toBeCloseTo(expected.y2, 1);
     }
+  });
+});
+
+describe("sparkline · funnel gradient (family gradient — 사용자 결정 2026-11-30)", () => {
+  const paths = (scene: ChartScene) =>
+    scene.marks.filter(
+      (m): m is Extract<Mark, { kind: "path" }> => m.kind === "path",
+    );
+
+  it("sparkline 면 — 바닥 0.3 → 80 % 지점 1 (그전 0.18 단색) · 막대 모양도 바닥선 쪽이 옅다", () => {
+    const area = paths(sceneOf("sparkline", { shape: "area" })).find(
+      (m) => m.fillPaint === "accent",
+    )!;
+    expect(area.fillOpacity).toBeUndefined();
+    expect(area.fillGradient?.stops).toEqual([
+      { offset: 0, opacity: 0.3 },
+      { offset: 0.8, opacity: 1 },
+    ]);
+    // 바닥이 아래 (y1 > y2).
+    expect(area.fillGradient!.y1).toBeGreaterThan(area.fillGradient!.y2);
+    const bars = paths(sceneOf("sparkline", { shape: "bar" })).filter(
+      (m) => m.fillPaint !== undefined,
+    );
+    expect(bars.length).toBeGreaterThan(0);
+    for (const b of bars) expect(b.fillGradient).toBeDefined();
+  });
+
+  it("funnel 단계 막대 — 가운데 0.3 · 양쪽 끝 1 (가운데 축에서 자란다)", () => {
+    const stages = paths(sceneOf("funnel")).filter(
+      (m) => m.fillOpacity === undefined && m.fillPaint !== undefined,
+    );
+    expect(stages.length).toBeGreaterThan(0);
+    for (const s of stages) {
+      expect(s.fillGradient).toEqual(centerFillGradient(s.bbox));
+      expect(s.fillGradient!.stops.find((t) => t.offset === 0.5)?.opacity).toBe(
+        0.3,
+      );
+    }
+  });
+});
+
+describe("funnel 모양 Area (reaviz FunnelChart — 사용자 결정 2026-11-30)", () => {
+  it("단계 막대 · 이음 대신 한 면 (가운데 축 대칭 곡선) + 단계 사이 가로선 · 글자는 같다", () => {
+    const bar = sceneOf("funnel");
+    const area = sceneOf("funnel", { shape: "area" });
+    const fills = (s: ChartScene) =>
+      s.marks.filter(
+        (m): m is Extract<Mark, { kind: "path" }> =>
+          m.kind === "path" && m.fillPaint !== undefined,
+      );
+    expect(fills(bar).length).toBeGreaterThan(1);
+    // 면 = 중립 한 장 + 강조 단계의 띠만 같은 면을 accent 로 (막대 모양의 강조와 같은 뜻 — 판독 2026-11-30).
+    const all = fills(area);
+    expect(all).toHaveLength(2);
+    const one = all.filter((m) => m.fillPaint === "neutral");
+    const hot = all.filter((m) => m.fillPaint === "accent");
+    expect(one).toHaveLength(1);
+    expect(hot).toHaveLength(1);
+    expect(hot[0].d).toBe(one[0].d);
+    expect(hot[0].clip).toBeDefined();
+    expect(hot[0].clip!.h).toBeLessThan(one[0].bbox.h);
+    // 막대 모양에서 accent 인 단계와 같은 줄.
+    const barHot = fills(bar).find((m) => m.fillPaint === "accent")!;
+    const mid = barHot.bbox.y + barHot.bbox.h / 2;
+    expect(mid).toBeGreaterThanOrEqual(hot[0].clip!.y);
+    expect(mid).toBeLessThanOrEqual(hot[0].clip!.y + hot[0].clip!.h);
+    expect(one[0].d).toMatch(/ C /);
+    expect(one[0].d.endsWith("Z")).toBe(true);
+    expect(one[0].fillGradient).toEqual(centerFillGradient(one[0].bbox));
+    const stages = bar.marks.filter(
+      (m) => m.kind === "text" && m.role === "legend",
+    ).length;
+    const dividers = area.marks.filter(
+      (m) => m.kind === "line" && m.role === "grid",
+    );
+    expect(dividers).toHaveLength(stages - 1);
+    const texts = (s: ChartScene) =>
+      s.marks
+        .filter((m) => m.kind === "text")
+        .map((m) => m.kind === "text" && m.text);
+    expect(texts(area)).toEqual(texts(bar));
+    // 곡선은 가운데 축 대칭 — 상자 가운데 = 단계 막대 가운데.
+    const barBox = fills(bar)[0].bbox;
+    expect(one[0].bbox.x + one[0].bbox.w / 2).toBeCloseTo(
+      barBox.x + barBox.w / 2,
+      1,
+    );
   });
 });

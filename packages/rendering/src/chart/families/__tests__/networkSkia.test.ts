@@ -155,3 +155,50 @@ describe("ADR-306 Phase 5 — 기존 종류 보강 prop 이 Skia allowlist 를 �
     expect(ticks).toEqual(["Tue", "Mon"]);
   });
 });
+
+// 2026-11-30 판독 — 칸 안 이름표는 그 칸 칠 토큰을 `inkOn` 으로 싣고, 변환기가 해석한 색에서 검정 · 흰색을
+//   고른다 (테마가 칠 토큰을 덮어써도 같은 해석을 거친다).
+describe("treemap 칸 안 이름표 — 칸 칠 토큰을 inkOn 으로", () => {
+  it("칸 안 글자 shape 의 inkOn = 그 칸 rect 의 칠 토큰", () => {
+    const props = {
+      ...CHART_DEFAULT_PROPS,
+      ...getChartDescriptor("treemap").defaults,
+      chartType: "treemap",
+      ...networkFamily.sampleProps("treemap"),
+      data: networkFamily.sample("treemap"),
+    };
+    const shapes = draw(props);
+    const rects = shapes.filter((s) => s.type === "rect");
+    const inCell = shapes.filter((s) => s.type === "text" && s.inkOn);
+    expect(inCell.length).toBeGreaterThan(0);
+    for (const t of inCell) {
+      const cell = rects.find(
+        (r) =>
+          (t.x as number) >= (r.x as number) &&
+          (t.x as number) <= (r.x as number) + (r.width as number) &&
+          (t.y as number) >= (r.y as number) &&
+          (t.y as number) <= (r.y as number) + (r.height as number),
+      )!;
+      expect(t.inkOn).toBe(cell.fill);
+    }
+  });
+
+  it("칸 아래 화면 색 (`_inkBase` — composition root 파생) 이 있으면 그것이 inkBase, 없으면 Chart 상자 바탕", () => {
+    const props = {
+      ...CHART_DEFAULT_PROPS,
+      ...getChartDescriptor("treemap").defaults,
+      chartType: "treemap",
+      ...networkFamily.sampleProps("treemap"),
+      data: networkFamily.sample("treemap"),
+    };
+    const inkBases = (extra: Record<string, unknown>) => [
+      ...new Set(
+        draw({ ...props, ...extra })
+          .filter((s) => s.type === "text" && s.inkOn)
+          .map((s) => s.inkBase),
+      ),
+    ];
+    expect(inkBases({ _inkBase: "#000000" })).toEqual(["#000000"]);
+    expect(inkBases({})).toEqual(["{color.layer-1}"]);
+  });
+});

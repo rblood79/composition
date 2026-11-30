@@ -474,10 +474,14 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     "Funnel Chart",
     "Funnel",
     ["퍼널", "전환", "이탈", "ファネル"],
-    { showRates: true, rateBase: "previous", showLegend: false },
-    [["first", "vs. First Step", { rateBase: "first" }]],
+    { showRates: true, rateBase: "previous", showLegend: false, shape: "bar" },
+    [
+      ["first", "vs. First Step", { rateBase: "first" }],
+      // 한 면으로 잇는 깔때기 (reaviz `FunnelChart` — 사용자 결정 2026-11-30).
+      ["area", "Area", { shape: "area" }],
+    ],
     "Default",
-    ["showRates", "rateBase", "rateLabel"],
+    ["showRates", "rateBase", "rateLabel", "shape"],
   ),
   descriptor(
     "pareto",

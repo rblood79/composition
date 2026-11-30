@@ -11,7 +11,7 @@
 import type { CanvasKit, Canvas } from "canvaskit-wasm";
 import type { FillStyle } from "./types";
 import { maybeAmplifyOklab } from "./oklabInterpolation";
-import { flattenColors } from "./fills";
+import { GRADIENT_PREMUL, flattenColors } from "./fills";
 import { acquirePooledPaint, releasePooledPaint } from "./paints";
 
 // ============================================
@@ -80,6 +80,8 @@ export function buildMaskGradientShader(
           flattenColors(fillColors),
           fillPositions,
           fill.repeating ? ck.TileMode.Repeat : ck.TileMode.Clamp,
+          undefined,
+          GRADIENT_PREMUL,
         ) ?? null
       );
     }
@@ -98,6 +100,7 @@ export function buildMaskGradientShader(
           // localMatrix — 비대칭 radius(타원) y-scale. fills.ts applyFill 와 동일
           // 계약 (누락 시 타원 radial mask 가 원형으로 렌더).
           fill.matrix,
+          GRADIENT_PREMUL,
         ) ?? null
       );
     }
@@ -112,7 +115,7 @@ export function buildMaskGradientShader(
           fillPositions,
           fill.repeating ? ck.TileMode.Repeat : ck.TileMode.Clamp,
           fill.rotationMatrix ?? null,
-          0,
+          GRADIENT_PREMUL,
         ) ?? null
       );
     }

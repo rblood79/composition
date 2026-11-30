@@ -7,7 +7,12 @@
 
 import { cssDashPattern } from "./nodeRendererShapes";
 import type { Shape, ColorValue } from "@composition/rendering";
-import { getIconData, snapBorderWidth } from "@composition/rendering";
+import {
+  chartInkComposite,
+  chartInkIsWhite,
+  getIconData,
+  snapBorderWidth,
+} from "@composition/rendering";
 import { cssCornerGradientLine } from "@composition/shared";
 import type {
   SkiaNodeData,
@@ -143,7 +148,10 @@ function pathFillGradient(
 ): NonNullable<NonNullable<SkiaNodeData["path"]>["fillGradient"]> {
   const colors = new Float32Array(gradient.stops.length * 4);
   gradient.stops.forEach((stop, i) =>
-    colors.set(colorValueToFloat32(fill, theme, fillAlpha * stop.alpha), i * 4),
+    colors.set(
+      colorValueToFloat32(stop.color ?? fill, theme, fillAlpha * stop.alpha),
+      i * 4,
+    ),
   );
   return {
     ...(gradient.shape === "radial" ? { radial: true } : {}),
@@ -862,9 +870,33 @@ export function specShapesToSkia(
         //   항상 number 를 보내므로 본 guard 는 발동 안 함 — 데이터 보강을 대체하지 않는 방어선.
         if (!Number.isFinite(shape.x)) shape.x = 0;
 
-        const fillColor = shape.fill
-          ? colorValueToFloat32(shape.fill, theme)
-          : Float32Array.of(0, 0, 0, 1); // default black
+        // 칠 위 글자 (Chart 칸 안 이름표) — 칠의 해석된 색에서 검정 · 흰색 (DOM 은 같은 식의 CSS 상대 색).
+        //   반투명 칠은 바탕 (`inkBase` — Chart 상자 바탕) 위에 합성한 색으로 판정한다.
+        const inkOn = shape.inkOn
+          ? chartInkComposite(
+              colorValueToFloat32(shape.inkOn, theme) as unknown as [
+                number,
+                number,
+                number,
+                number,
+              ],
+              shape.inkBase
+                ? (colorValueToFloat32(shape.inkBase, theme) as unknown as [
+                    number,
+                    number,
+                    number,
+                    number,
+                  ])
+                : undefined,
+            )
+          : undefined;
+        const fillColor = inkOn
+          ? chartInkIsWhite(inkOn[0], inkOn[1], inkOn[2])
+            ? Float32Array.of(1, 1, 1, 1)
+            : Float32Array.of(0, 0, 0, 1)
+          : shape.fill
+            ? colorValueToFloat32(shape.fill, theme)
+            : Float32Array.of(0, 0, 0, 1); // default black
 
         // Resolve fontSize (might be TokenRef like '{typography.text-md}')
         const fontSize = resolveNum(shape.fontSize, theme, 14);
@@ -1139,7 +1171,6 @@ export function specShapesToSkia(
             end: line.end,
             colors,
             positions,
-            ...(shape.premul ? { premul: true } : {}),
           };
         } else if (shape.gradient.type === "linear") {
           const angle = ((shape.gradient.angle ?? 0) * Math.PI) / 180;
@@ -1155,7 +1186,6 @@ export function specShapesToSkia(
             ],
             colors,
             positions,
-            ...(shape.premul ? { premul: true } : {}),
           };
         } else if (shape.gradient.type === "conic") {
           // CSS conic-gradient 0°=12시 → CanvasKit MakeSweepGradient 0°=3시
@@ -1185,7 +1215,6 @@ export function specShapesToSkia(
             colors,
             positions,
             rotationMatrix,
-            ...(shape.premul ? { premul: true } : {}),
           };
         } else {
           fill = {

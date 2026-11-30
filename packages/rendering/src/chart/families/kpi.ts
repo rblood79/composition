@@ -10,6 +10,7 @@
  * 단계는 검증 → 모델 (`gaugeModel` · `bulletModel` · `dumbbellModel` — 크기 독립, 테스트가 직접 잰다)
  * → 예산 (줄 수) → 기하 (크기 의존) 순서다.
  */
+import { areaFillGradient } from "../marks/area";
 import { highlightSet } from "../highlight";
 import { placeLegend } from "../legend";
 import { chartFrame } from "../frame";
@@ -589,14 +590,19 @@ function bulletScene(
       });
     }
     const end = Number.isFinite(r.value) ? Math.max(x0, sx(r.value)) : x0;
-    marks.push({
-      kind: "rect",
+    const bar = {
       x: x0,
       y: r2(cy - barH / 2),
       w: r2(end - x0),
       h: r2(barH),
+    };
+    marks.push({
+      kind: "rect",
+      ...bar,
       seriesIndex: 0,
       fillPaint: picked && !picked.has(k) ? "neutral" : "accent",
+      // 기본 막대와 같은 gradient (시작 쪽 0.3 → 80 % 지점 1 — 사용자 결정 2026-11-30 family gradient).
+      fillGradient: areaFillGradient(bar, "horizontal", x0),
     });
     if (Number.isFinite(r.target)) {
       const tx = r2(sx(r.target));

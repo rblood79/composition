@@ -1,7 +1,8 @@
 /**
  * ADR-306 Phase 5 — treemap · sunburst (breakdown §2.2 #33 · #34). 뜻은 ztd-charts 0.5.0 (`3c4376c`, MIT —
- * `src/charts/treemap.tsx` · `sunburst.tsx`) 을 따른다: 계층의 비율을 넓이 · 각도로, 가장 큰 잎 강조
- * (accent — sunburst 는 그 조상도), 나머지는 중립. 칸 안 이름은 칠 위의 대비 색 (`on-fill`).
+ * `src/charts/treemap.tsx` · `sunburst.tsx`) 을 따른다: 계층의 비율을 넓이 · 각도로. 칠은 가장 위 묶음마다 팔레트 색
+ * (reaviz — 사용자 결정 2026-11-30, 그전 중립 + 가장 큰 잎 accent), `highlight` 를 주면 고른 잎 밖이 옅다. 칸 안
+ * 이름은 그 칠의 해석된 색에서 대비 큰 쪽 (`TextMark.inkOn` — 검정 · 흰색, `ink.ts`), 옅은 칸은 바탕 글자 색.
  *
  * - treemap: squarify · 형제 사이 틈 2px · 위 단계 머리글 (칸이 충분할 때) · 기본 정렬 큰 순서.
  * - sunburst: 깊이마다 고리 하나 · 가운데 구멍 `innerRadius` % · 바깥 고리 잎은 바깥 이름표 (양쪽으로
@@ -91,6 +92,29 @@ export function treeModel(
   return { root, top };
 }
 
+/**
+ * 칠 — 가장 위 묶음 (깊이 1 조상) 마다 팔레트 색 (reaviz `TreeMap` · `Sunburst` — 사용자 결정 2026-11-30, 그전 중립 +
+ * 강조 하나). 묶음이 없는 평평한 트리는 잎마다 다른 색. `highlight` 를 주면 그 잎 (sunburst 는 조상도) 밖은 옅게.
+ */
+function branchPaint(
+  ctx: CategoryContext,
+  model: { root: TreeNode },
+): {
+  color: (n: TreeNode) => number;
+  dim: (hot: boolean) => number;
+} {
+  const palette = Math.max(1, ctx.metrics.seriesCount);
+  const picked = hasHighlight(ctx.props.highlight);
+  return {
+    color: (n) => {
+      let q = n;
+      while (q.parent && q.parent.depth > 0) q = q.parent;
+      return Math.max(0, model.root.children.indexOf(q)) % palette;
+    },
+    dim: (hot) => (picked && !hot ? 0.35 : 1),
+  };
+}
+
 const titleOf = (n: TreeNode) =>
   n.parent && n.parent.depth > 0 ? `${n.parent.label} › ${n.label}` : n.label;
 
@@ -145,6 +169,7 @@ export function treemapScene(ctx: CategoryContext) {
   const fx = input.formatValue;
   const head = Math.round(fontSize * 1.5);
   const { cells, groups } = treemapLayout(model, outer, head);
+  const paint = branchPaint(ctx, model);
   const marks: Mark[] = [];
   const texts: TextMark[] = [];
   const targets: ChartTarget[] = [];
@@ -165,11 +190,13 @@ export function treemapScene(ctx: CategoryContext) {
       y: r2(c.rect.y),
       w: r2(w),
       h: r2(h),
-      seriesIndex: 0,
-      fillPaint: hot ? "accent" : "neutral",
+      seriesIndex: paint.color(c.node),
+      ...(paint.dim(hot) < 1 ? { fillOpacity: paint.dim(hot) } : {}),
     };
     marks.push(rect);
     const share = pct((c.node.value / total) * 100);
+    // 칸 안 글자 — 팔레트 칠 위 대비 큰 쪽 (흰 · 검정), 흐린 칸은 바탕 글자 색 (흐린 칠은 바탕에 가깝다).
+    const ink = paint.dim(hot) < 1 ? {} : { inkOn: paint.color(c.node) };
     if (labels) {
       const pad = Math.min(7, fontSize * 0.6);
       const room = w - pad * 2;
@@ -185,7 +212,7 @@ export function treemapScene(ctx: CategoryContext) {
           anchor: "start",
           baseline: "middle",
           role: "value",
-          paint: "on-fill",
+          ...ink,
         });
       if (one && two) {
         const second = fitText(share, room, fontSize);
@@ -198,7 +225,7 @@ export function treemapScene(ctx: CategoryContext) {
             anchor: "start",
             baseline: "middle",
             role: "value",
-            paint: "on-fill",
+            ...ink,
           });
       }
     }
@@ -306,6 +333,7 @@ export function sunburstScene(ctx: CategoryContext) {
   // 강조 = 가장 큰 잎과 그 조상.
   const hot = new Set<TreeNode>();
   for (let q = model.top; q && q.depth > 0; q = q.parent) hot.add(q);
+  const paint = branchPaint(ctx, model);
   const labels = props.showValueLabels !== false;
   const outerLeaves = arcs.filter(
     (a) => a.depth === levels && !a.node.children.length && a.node.value > 0,
@@ -362,7 +390,8 @@ export function sunburstScene(ctx: CategoryContext) {
         w: r2(r1 * 2),
         h: r2(r1 * 2),
       },
-      fillPaint: isHot ? "accent" : "neutral",
+      fillSeries: paint.color(a.node),
+      fillOpacity: paint.dim(isHot),
       fillRule: "evenodd",
     });
     const [tx, ty] = polarXY(cx, cy, rm, (a.a0 + a.a1) / 2);
@@ -410,7 +439,7 @@ export function sunburstScene(ctx: CategoryContext) {
       anchor: "middle",
       baseline: "middle",
       role: "value",
-      paint: "on-fill",
+      ...(paint.dim(isHot) < 1 ? {} : { inkOn: paint.color(a.node) }),
     });
   });
   // 바깥 이름표 — 오른쪽 · 왼쪽으로 나눠 세로로 밀어낸다. 이름표 칸이 글자보다 좁으면 내지 않는다.

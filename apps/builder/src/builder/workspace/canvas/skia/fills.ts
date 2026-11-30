@@ -59,6 +59,14 @@ function getMeshGradientEffect(
 }
 
 /**
+ * 그라데이션 셰이더의 flags — Skia `kInterpolateColorsInPremul` (= 1). CSS 그라데이션은 늘 premultiplied 로
+ * 보간한다 (CSS Images 4 §3.5): 투명 stop (`transparent` = 검정 · 알파 0) 의 RGB 가 섞이지 않는다. Skia 기본
+ * (unpremultiplied) 은 그 검정을 섞어 회색 띠를 그려, 같은 칠이 Canvas 와 Preview · Publish 에서 달랐다
+ * (2026-11-30 — 그전에는 Color 조작기만 켜던 opt-in `premul`, ADR-258).
+ */
+export const GRADIENT_PREMUL = 1;
+
+/**
  * FillStyle에 따라 CanvasKit Paint의 색상/셰이더를 설정한다.
  *
  * @param ck - CanvasKit 인스턴스
@@ -91,8 +99,7 @@ export function applyFill(
         fillPositions,
         fill.repeating ? ck.TileMode.Repeat : ck.TileMode.Clamp,
         undefined,
-        // ADR-258: CSS gradient 의 premultiplied 보간 (Skia `kInterpolateColorsInPremul` = 1).
-        fill.premul ? 1 : 0,
+        GRADIENT_PREMUL,
       );
       if (!shader) {
         if (process.env.NODE_ENV === "development") {
@@ -123,6 +130,7 @@ export function applyFill(
         fill.repeating ? ck.TileMode.Repeat : ck.TileMode.Clamp,
         // localMatrix — 비대칭 radius(타원) y-scale (fillToSkia 가 계산)
         fill.matrix,
+        GRADIENT_PREMUL,
       );
       if (!shader) {
         if (process.env.NODE_ENV === "development") {
@@ -156,7 +164,7 @@ export function applyFill(
         fillPositions,
         fill.repeating ? ck.TileMode.Repeat : ck.TileMode.Clamp,
         fill.rotationMatrix ?? null, // localMatrix로 -90° 보정
-        fill.premul ? 1 : 0, // flags — ADR-258: premultiplied 보간
+        GRADIENT_PREMUL,
       );
       if (!shader) {
         if (process.env.NODE_ENV === "development") {

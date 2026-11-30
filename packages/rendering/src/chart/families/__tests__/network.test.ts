@@ -18,6 +18,12 @@ import {
   CHART_DEFAULT_PROPS,
 } from "../../computeChartScene";
 import { getChartDescriptor } from "../../authoring";
+import {
+  chartInkComposite,
+  chartInkGradientMean,
+  chartInkIsWhite,
+} from "../../ink";
+import { CHART_CATEGORICAL_HEX } from "../../../primitives/chartPaletteMap";
 import type { ChartProps, ChartRow, ChartScene, Mark } from "../../types";
 import { categoryContext } from "../category/common";
 import { networkFamily, NETWORK_TYPES } from "../network";
@@ -361,12 +367,63 @@ describe("ADR-306 G4 — network 4 종 scene (표본 · 경계 입력)", () => {
     });
   }
 
-  it("강조 하나 — treemap 가장 큰 잎 · sankey 마지막 열 가장 큰 노드 · chord 가장 큰 마디만 accent", () => {
-    const accentRects = (scene: ChartScene) =>
-      scene.marks.filter((m) => m.kind === "rect" && m.fillPaint === "accent")
-        .length;
-    expect(accentRects(sceneOf("treemap"))).toBe(1);
-    expect(accentRects(sceneOf("sankey"))).toBe(1);
+  // 사용자 결정 2026-11-30 (reaviz 대조) — treemap · sunburst · sankey 는 팔레트 색 (그전 중립 + 강조 하나), chord 는 그대로.
+  it("treemap · sunburst — 가장 위 묶음마다 팔레트 색 · 강조 없으면 흐리지 않는다", () => {
+    const tm = sceneOf("treemap");
+    const rects = tm.marks.filter(
+      (m): m is Extract<Mark, { kind: "rect" }> => m.kind === "rect",
+    );
+    expect(rects.every((m) => m.fillPaint === undefined)).toBe(true);
+    expect(new Set(rects.map((m) => m.seriesIndex)).size).toBeGreaterThan(1);
+    expect(rects.every((m) => m.fillOpacity === undefined)).toBe(true);
+    const sb = sceneOf("sunburst");
+    const arcs = sb.marks.filter(
+      (m): m is Extract<Mark, { kind: "path" }> =>
+        m.kind === "path" && m.fillRule === "evenodd",
+    );
+    expect(arcs.every((m) => m.fillSeries !== undefined)).toBe(true);
+    expect(new Set(arcs.map((m) => m.fillSeries)).size).toBeGreaterThan(1);
+    // 강조가 없으면 모두 불투명 (칸 안 글자 대비가 칠 색만으로 정해진다).
+    expect(arcs.every((m) => m.fillOpacity === 1)).toBe(true);
+  });
+
+  it("highlight 를 주면 그 잎 밖은 옅게 (treemap 0.35)", () => {
+    const rects = sceneOf("treemap", { highlight: "max" }).marks.filter(
+      (m): m is Extract<Mark, { kind: "rect" }> => m.kind === "rect",
+    );
+    expect(rects.filter((m) => m.fillOpacity === undefined)).toHaveLength(1);
+    expect(rects.filter((m) => m.fillOpacity === 0.35).length).toBe(
+      rects.length - 1,
+    );
+  });
+
+  it("sankey — 노드마다 팔레트 색 · 흐름은 출발 → 도착 노드 색 gradient", () => {
+    const scene = sceneOf("sankey");
+    const nodes = scene.marks.filter(
+      (m): m is Extract<Mark, { kind: "rect" }> => m.kind === "rect",
+    );
+    expect(new Set(nodes.map((m) => m.seriesIndex)).size).toBeGreaterThan(1);
+    const links = scene.marks.filter(
+      (m): m is Extract<Mark, { kind: "path" }> =>
+        m.kind === "path" && m.fillGradient !== undefined,
+    );
+    expect(links.length).toBeGreaterThan(0);
+    for (const l of links) {
+      const [from, to] = l.fillGradient!.stops;
+      expect(from.series).toBe(l.fillSeries);
+      expect(to.series).toBeDefined();
+      expect(l.fillGradient!.x2).toBeGreaterThan(l.fillGradient!.x1);
+    }
+    // 출발과 도착 색이 다른 흐름이 있다.
+    expect(
+      links.some(
+        (l) =>
+          l.fillGradient!.stops[0].series !== l.fillGradient!.stops[1].series,
+      ),
+    ).toBe(true);
+  });
+
+  it("chord 는 그대로 — 가장 큰 마디만 accent", () => {
     const chord = sceneOf("chord");
     const groupArcs = chord.marks.filter(
       (m) => m.kind === "path" && m.fillRule === "evenodd",
@@ -376,19 +433,158 @@ describe("ADR-306 G4 — network 4 종 scene (표본 · 경계 입력)", () => {
     ).toHaveLength(1);
   });
 
-  it("칸 안 이름은 대비 색 (on-fill) — treemap · sunburst 안쪽 조각", () => {
-    const inCell = (scene: ChartScene) =>
-      scene.marks.filter((m) => m.kind === "text" && m.paint === "on-fill");
-    expect(inCell(sceneOf("treemap")).length).toBeGreaterThan(0);
-    expect(inCell(sceneOf("sunburst")).length).toBeGreaterThan(0);
+  // 2026-11-30 판독 — 칸 안 이름은 그 칠의 해석된 색에서 검정 · 흰색을 고른다 (`ink.ts`). 미리 정한 역할은 밝은
+  //   범주 칠에서 1.46 : 1, 테마가 mono 칸 색을 바꾸면 1.09 : 1 까지 떨어졌다.
+  it("칸 안 이름 = 그 칸 칠 위 글자 (`inkOn` = 칸의 시리즈 자리) · 흐린 칸 · 이름 끔은 없음", () => {
+    for (const palette of [undefined, "mono"] as const) {
+      const tm = sceneOf("treemap", palette ? { palette } : {});
+      const rects = tm.marks.filter(
+        (m): m is Extract<Mark, { kind: "rect" }> => m.kind === "rect",
+      );
+      const inCell = tm.marks.filter(
+        (m): m is Extract<Mark, { kind: "text" }> =>
+          m.kind === "text" && m.inkOn !== undefined,
+      );
+      expect(inCell.length).toBeGreaterThan(0);
+      for (const t of inCell) {
+        const cell = rects.find(
+          (r) =>
+            t.x >= r.x && t.x <= r.x + r.w && t.y >= r.y && t.y <= r.y + r.h,
+        )!;
+        expect(t.inkOn).toBe(cell.seriesIndex);
+        expect(t.paint).toBeUndefined();
+      }
+    }
+    const sb = sceneOf("sunburst");
+    const sbIn = sb.marks.filter(
+      (m) => m.kind === "text" && m.inkOn !== undefined,
+    );
+    expect(sbIn.length).toBeGreaterThan(0);
     // 이름을 끄면 칸 안 글자 0.
-    expect(inCell(sceneOf("treemap", { showValueLabels: false }))).toEqual([]);
+    expect(
+      sceneOf("treemap", { showValueLabels: false }).marks.filter(
+        (m) => m.kind === "text" && m.inkOn !== undefined,
+      ),
+    ).toEqual([]);
+    // 흐린 칸 (highlight 밖) 은 바탕 글자 색 — inkOn 없음.
+    const dim = sceneOf("treemap", { highlight: "max" });
+    const dimRects = dim.marks.filter(
+      (m): m is Extract<Mark, { kind: "rect" }> =>
+        m.kind === "rect" && m.fillOpacity === 0.35,
+    );
+    for (const t of dim.marks)
+      if (
+        t.kind === "text" &&
+        dimRects.some(
+          (r) =>
+            t.x >= r.x && t.x <= r.x + r.w && t.y >= r.y && t.y <= r.y + r.h,
+        )
+      )
+        expect(t.inkOn).toBeUndefined();
+  });
+
+  it("검정 · 흰색 판정 — 어떤 칠이든 고른 쪽 대비 4.5 이상 (범주 8 · 경계 · 무작위 4,096 색)", () => {
+    const lin = (c: number) =>
+      c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    const check = (r: number, g: number, b: number) => {
+      const y = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+      const white = 1.05 / (y + 0.05);
+      const black = (y + 0.05) / 0.05;
+      const chosen = chartInkIsWhite(r, g, b) ? white : black;
+      expect(chosen).toBeGreaterThanOrEqual(4.5);
+      expect(chosen).toBe(Math.max(white, black));
+    };
+    for (const hex of CHART_CATEGORICAL_HEX)
+      check(
+        parseInt(hex.slice(1, 3), 16) / 255,
+        parseInt(hex.slice(3, 5), 16) / 255,
+        parseInt(hex.slice(5, 7), 16) / 255,
+      );
+    for (let v = 0; v <= 255; v++) check(v / 255, v / 255, v / 255);
+    let seed = 7;
+    const rand = () => (seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31;
+    for (let i = 0; i < 4096; i++) check(rand(), rand(), rand());
+    // 2026-11-30 판독 — 경계 근처 #cf3986 도 검정 · 흰색 중 대비 큰 쪽 하나.
+    check(0xcf / 255, 0x39 / 255, 0x86 / 255);
+  });
+
+  it("그라데이션 평균 = stop 위치로 가중 (위치 없음 · 역순 · 끝 밖은 CSS 처럼)", () => {
+    const K = [0, 0, 0, 1] as const;
+    const W = [1, 1, 1, 1] as const;
+    const close = (got: readonly number[] | undefined, want: number[]) =>
+      want.forEach((v, i) => expect(got![i]).toBeCloseTo(v, 6));
+    // 위치 없음 = 0 · 1 → 반반
+    close(
+      chartInkGradientMean([{ color: K }, { color: W }]),
+      [0.5, 0.5, 0.5, 1],
+    );
+    // 검정 0 ~ 95 % · 흰색 96 % ~ → 흰색 몫 0.045
+    close(
+      chartInkGradientMean([
+        { color: K, position: 0 },
+        { color: K, position: 0.95 },
+        { color: W, position: 0.96 },
+        { color: W, position: 1 },
+      ]),
+      [0.045, 0.045, 0.045, 1],
+    );
+    // 첫 stop 앞 (0 ~ 0.5) 은 그 색 · 사이 위치 없음은 고르게 · 앞보다 작은 위치는 앞 위치로
+    close(
+      chartInkGradientMean([
+        { color: W, position: 0.5 },
+        { color: K, position: 0.2 },
+      ]),
+      [0.5, 0.5, 0.5, 1],
+    );
+    expect(chartInkGradientMean([])).toBeUndefined();
+    // 2026-11-30 판독 — 투명 stop 은 premultiplied 로 (투명 0 ~ 50 % · 흰색 50 % ~ = 흰색 반투명 0.5).
+    const T = [0, 0, 0, 0] as const;
+    close(
+      chartInkGradientMean([
+        { color: T, position: 0 },
+        { color: T, position: 0.5 },
+        { color: W, position: 0.5 },
+      ]),
+      [1, 1, 1, 0.5],
+    );
+    // 흰 바탕 위 그 바탕 + #00000066 칸 = #999999 → 검정 글자.
+    const under = chartInkComposite(
+      chartInkGradientMean([
+        { color: T, position: 0 },
+        { color: T, position: 0.5 },
+        { color: W, position: 0.5 },
+      ])!,
+      [1, 1, 1, 1],
+    );
+    const cell = chartInkComposite([0, 0, 0, 0.4], [...under, 1]);
+    expect(chartInkIsWhite(...cell)).toBe(false);
+    // CSS stop 보정 — 지정 위치는 앞서 지정된 최대 위치로 먼저 (검정 95 % · 흰색 (빈) · 검정 5 % → 셋 다 95 %).
+    close(
+      chartInkGradientMean([
+        { color: K, position: 0.95 },
+        { color: W },
+        { color: K, position: 0.05 },
+      ]),
+      [0, 0, 0, 1],
+    );
+  });
+
+  it("반투명 칠은 바탕 위에 합성한 화면 색으로 판정 (#0000001a → 흰 바탕 위 #e5e5e5 = 검정 글자)", () => {
+    const [r, g, b] = chartInkComposite([0, 0, 0, 0x1a / 255], [1, 1, 1, 1]);
+    expect(Math.round(r * 255)).toBe(0xe5);
+    expect(chartInkIsWhite(r, g, b)).toBe(false);
+    // 어두운 바탕 위 옅은 흰색 = 어두움 → 흰 글자.
+    const dark = chartInkComposite([1, 1, 1, 0.1], [0.1, 0.1, 0.1, 1]);
+    expect(chartInkIsWhite(...dark)).toBe(true);
+    // 바탕이 반투명이면 흰색 위에 먼저 합성한다.
+    expect(chartInkComposite([0, 0, 0, 0], [0, 0, 0, 0])).toEqual([1, 1, 1]);
   });
 
   it("treemap labelKey value — 칸 안에 비율만 (이름 없음)", () => {
     const texts = sceneOf("treemap", { labelKey: "value" }).marks.filter(
-      (m) => m.kind === "text" && m.paint === "on-fill",
+      (m) => m.kind === "text" && m.inkOn !== undefined,
     );
+    expect(texts.length).toBeGreaterThan(0);
     expect(texts.every((m) => m.kind === "text" && /%$/.test(m.text))).toBe(
       true,
     );

@@ -783,7 +783,11 @@ export interface PathFillGradient {
   y1: number;
   x2: number;
   y2: number;
-  stops: readonly { offset: number; opacity: number }[];
+  /**
+   * `series` 가 있으면 그 stop 의 색 = 팔레트 그 자리 (sankey 흐름 — 출발 → 도착 노드 색, 2026-11-30). 없으면 마크의
+   * 채우기 색 (`fillSeries` · `fillPaint`).
+   */
+  stops: readonly { offset: number; opacity: number; series?: number }[];
 }
 
 export interface PathMark {
@@ -857,6 +861,11 @@ export interface TextMark {
   fontScale?: number;
   /** ADR-306 Phase 5 — 있으면 `role` 색 대신 이 역할 색 (칸 안 글자 = `on-fill`). */
   paint?: ChartPaintRole;
+  /**
+   * 글자가 놓인 시리즈 칠 자리 (2026-11-30 — treemap · sunburst 팔레트 칸 안 이름표). 있으면 `paint` · `role`
+   * 대신 그 칠의 해석된 색에서 검정 · 흰색 중 대비가 큰 쪽 (`ink.ts` — Skia · DOM 같은 식).
+   */
+  inkOn?: number;
 }
 
 export interface LineMark {

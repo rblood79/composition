@@ -100,6 +100,26 @@ const AREA_FILL_SOLID_AT = 0.8;
  * 섞인 면) 양쪽으로 짙어지고, 상자 밖 · 끝이면 한쪽이다 (누적 띠 — 양수 띠는 바닥선이 아래 밖이라 아래 끝이
  * 옅고, 음수 띠는 위 끝이 옅다).
  */
+/**
+ * 가운데 축에서 양쪽으로 자라는 막대 (funnel 단계) 의 gradient — 바닥선 = 가운데 세로선이라 `areaFillGradient` 와
+ * 같은 규칙을 양쪽으로: 가운데 0.3 → 반폭의 80 % 지점 1 → 끝까지 1 (사용자 결정 2026-11-30 family gradient).
+ */
+export function centerFillGradient(bbox: Rect): PathFillGradient {
+  return {
+    x1: bbox.x,
+    y1: bbox.y,
+    x2: r2(bbox.x + bbox.w),
+    y2: bbox.y,
+    stops: [
+      { offset: 0, opacity: 1 },
+      { offset: 0.1, opacity: 1 },
+      { offset: 0.5, opacity: AREA_FILL_BASE_OPACITY },
+      { offset: 0.9, opacity: 1 },
+      { offset: 1, opacity: 1 },
+    ],
+  };
+}
+
 export function areaFillGradient(
   bbox: Rect,
   orientation: ChartOrientation,

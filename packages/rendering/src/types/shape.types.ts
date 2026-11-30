@@ -131,6 +131,13 @@ export interface TextShape {
   fontWeight?: string | number;
   fontStyle?: "normal" | "italic";
   fill?: ColorValue;
+  /**
+   * 글자가 놓인 칠 색 (2026-11-30 — Chart 칸 안 이름표). 있으면 `fill` 대신 이 색을 해석해 검정 · 흰색 중
+   * WCAG 대비가 큰 쪽으로 그린다 (`chartInkIsWhite`).
+   */
+  inkOn?: ColorValue;
+  /** `inkOn` 칠 아래 바탕 — 반투명 칠은 이 위에 합성한 색으로 판정한다 (없으면 흰 바탕). */
+  inkBase?: ColorValue;
   align?: "left" | "center" | "right";
   baseline?: "top" | "middle" | "bottom";
 
@@ -385,11 +392,10 @@ export interface GradientShape {
     }>;
   };
   /**
-   * ADR-258 (Color 조작기): premultiplied 보간 (CSS gradient 의 보간 — 투명 stop), 아래 층과의
-   * blend (rgb ColorArea 의 `background-blend-mode: screen`), 고리 clip (ColorWheelTrack — 상자 중앙의
-   * 바깥 · 안 반지름 evenodd).
+   * ADR-258 (Color 조작기): 아래 층과의 blend (rgb ColorArea 의 `background-blend-mode: screen`), 고리 clip
+   * (ColorWheelTrack — 상자 중앙의 바깥 · 안 반지름 evenodd). 보간은 모든 그라데이션이 CSS 처럼 premultiplied
+   * (`fills.ts` `GRADIENT_PREMUL`).
    */
-  premul?: boolean;
   blendMode?: "screen";
   ring?: { outer: number; inner: number };
 }
@@ -465,7 +471,8 @@ export interface PathShape {
     y1: number;
     x2: number;
     y2: number;
-    stops: { offset: number; alpha: number }[];
+    /** `color` 가 있으면 그 stop 은 그 색 (없으면 `fill`) — sankey 흐름의 출발 → 도착 색. */
+    stops: { offset: number; alpha: number; color?: ColorValue }[];
   };
   /**
    * 채우기를 45° 빗금 (원점 기준 `(x + y) / √2` 가 4px 마다 1px — Chart `chartStripeLines`) 에만 남긴다 (Chart

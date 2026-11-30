@@ -456,7 +456,8 @@ describe("ADR-306 Phase 6 — family 강조 (highlight)", () => {
     expect(dashed(last.scene)).toHaveLength(1);
   });
 
-  it("treemap 이름 — 고른 잎이 accent (가장 큰 잎이 아니어도)", async () => {
+  // 2026-11-30 — treemap 은 팔레트 색: 고른 잎은 그대로, 나머지가 옅어진다 (그전 고른 잎 accent).
+  it("treemap 이름 — 고른 잎만 진하게 (가장 큰 잎이 아니어도)", async () => {
     const base = await draw("treemap", {});
     // 가장 작은 잎 (기본 강조 = 가장 큰 잎과 다르다).
     const smallest = [...base.rows]
@@ -464,7 +465,16 @@ describe("ADR-306 Phase 6 — family 강조 (highlight)", () => {
       .sort((a, b) => Number(a.share) - Number(b.share))[0];
     const name = String(smallest.product);
     const picked = await draw("treemap", { highlight: [name] });
-    expect(accentCount(picked.scene.marks)).toBeGreaterThanOrEqual(1);
+    const rects = picked.scene.marks.filter(
+      (
+        m,
+      ): m is Extract<(typeof picked.scene.marks)[number], { kind: "rect" }> =>
+        m.kind === "rect",
+    );
+    expect(rects.filter((m) => m.fillOpacity === undefined)).toHaveLength(1);
+    expect(rects.filter((m) => m.fillOpacity === 0.35).length).toBe(
+      rects.length - 1,
+    );
     expect(JSON.stringify(picked.scene)).not.toBe(JSON.stringify(base.scene));
   });
 

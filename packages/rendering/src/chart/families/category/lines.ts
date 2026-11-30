@@ -4,6 +4,7 @@
  * stream · bump 는 시리즈 격자 (`buildSeriesGrid` — 같은 (범주, 시리즈) 는 합산) 를 지난다
  * (breakdown §4.2 — category family 만 격자를 쓴다).
  */
+import { areaFillGradient } from "../../marks/area";
 import { chartActiveForm } from "../../roles";
 import { highlightColor, highlightIndex, highlightSet } from "../../highlight";
 import { curveCommands } from "../../curves";
@@ -167,6 +168,17 @@ export function sparklineScene(ctx: CategoryContext) {
           h: r2(Math.abs(y0 - yy)),
         },
         fillPaint: k === model.mark ? "accent" : "neutral",
+        // 기본 막대와 같은 gradient (바닥선 쪽 0.3 → 80 % 지점 1 — 사용자 결정 2026-11-30 family gradient).
+        fillGradient: areaFillGradient(
+          {
+            x: r2(bx - bw / 2),
+            y: r2(Math.min(yy, y0)),
+            w: r2(bw),
+            h: r2(Math.abs(y0 - yy)),
+          },
+          "vertical",
+          y0,
+        ),
       });
     }
   } else {
@@ -174,12 +186,18 @@ export function sparklineScene(ctx: CategoryContext) {
     const line = curveCommands(points, "monotone", "vertical", true);
     if (shape === "area" && points.length > 1) {
       const floor = r2(outer.y + outer.h - 2);
+      // 기본 면과 같은 gradient (바닥 0.3 → 80 % 지점 1 — 사용자 결정 2026-11-30 family gradient, 그전 0.18 단색).
+      const peak = Math.min(...points.map((p) => p.across));
       marks.push({
         kind: "path",
         d: `${line} L ${r2(points[points.length - 1].along)} ${floor} L ${r2(points[0].along)} ${floor} Z`,
         bbox,
         fillPaint: "accent",
-        fillOpacity: 0.18,
+        fillGradient: areaFillGradient(
+          { x: bbox.x, y: r2(peak), w: bbox.w, h: r2(floor - peak) },
+          "vertical",
+          floor,
+        ),
       });
     }
     marks.push({

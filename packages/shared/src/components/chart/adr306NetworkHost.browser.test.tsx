@@ -137,7 +137,10 @@ function compare(scene: ChartScene) {
     ...scene.axes.flatMap((a) => [...(a.line ? [a.line] : []), ...a.ticks]),
     ...(scene.legend?.items.flatMap((i) => [i.swatch, i.text]) ?? []),
   ];
-  const elements = Array.from(g.children) as SVGGraphicsElement[];
+  // gradient 칠 (sankey 흐름 — 출발 → 도착 색, 2026-11-30) 은 path 앞에 `defs` 를 둔다 — 마크가 아니라 건너뛴다.
+  const elements = Array.from(g.children).filter(
+    (el) => el.tagName !== "defs",
+  ) as SVGGraphicsElement[];
   expect(elements).toHaveLength(ordered.length);
   ordered.forEach((mark, i) => {
     const el = elements[i];

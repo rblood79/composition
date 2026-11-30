@@ -23,6 +23,13 @@ export {
   chartPaintVar,
 } from "./paint";
 export {
+  CHART_INK_LUMINANCE,
+  chartInkComposite,
+  chartInkGradientMean,
+  chartInkCss,
+  chartInkIsWhite,
+} from "./ink";
+export {
   CHART_NO_DATA_TEXT,
   chartEmptyScene,
   chartPendingScene,
@@ -122,6 +129,7 @@ export {
 export type { AxialSeriesPoint, LineMarks, SeriesPoint } from "./marks/line";
 export {
   areaFillGradient,
+  centerFillGradient,
   buildAreaMarks,
   resolveAreaStack,
 } from "./marks/area";

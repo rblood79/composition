@@ -13,6 +13,35 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > - [CHANGELOG-2026-H1-archived.md](./CHANGELOG-2026-H1-archived.md) — 2026-02-22 ~ 06-30 (209 엔트리)
 > - [CHANGELOG-2025-archived.md](./CHANGELOG-2025-archived.md) — 2025 + 2026-02-15 이전 in-progress mixed 분량 (2026-05-15 아카이빙)
 
+## [Chart family — gradient · sankey · sunburst · treemap 팔레트 · funnel 면 — reaviz 대조 5차] - 2026-11-30
+
+reaviz storybook (Funnel · Sparkline · Linear Gauge · Sankey · Sunburst · TreeMap) 과 우리 family 차트를 같은 표본 데이터로 나란히 비교한 뒤 사용자 결정 「family gradient · Sankey 링크 색 · Sunburst · Treemap 팔레트 색 · Funnel 곡선 면」.
+
+### Added
+
+- **Funnel 모양 「Area」**: 단계 막대 · 이음 대신 한 면 — 단계 가운데 폭을 잇는 단조 곡선을 가운데 축에 대칭으로, 단계 사이는 얇은 가로선 (reaviz `FunnelChart`). 이름 · 값 · 비율 · 툴팁 자리는 막대 모양과 같다. Shape 칸이 funnel 에도 보인다 (Bar · Area, 기본 Bar).
+  - 위치: `families/category/bars.ts` `funnelScene`
+  - 강조 단계 (`highlight`) 는 면 위에 그 단계 띠만 accent 로 다시 칠한다 (같은 면을 단계 높이로 자른 것) — 바탕 면은 중립. **Why**: 한 면을 accent 하나로 칠해 막대 모양에 있던 단계 강조가 사라졌다.
+- **칠 위 글자색 (`TextMark.inkOn`)**: 글자가 놓인 칠의 **화면 색** (해석된 칠 색 — 반투명이면 그 아래 바탕과 합성한 색) 에서 검정 · 흰색 중 WCAG 대비가 큰 쪽. 어떤 색이든 고른 쪽은 4.58 이상이다 (경계 휘도 0.179). scene 은 「시리즈 N 칠 위」 만 싣고 두 consumer 가 같은 식 (`chartInkComposite` · `chartInkIsWhite`) 으로 고른다 — Skia 는 칠 토큰과 칸 아래 화면 색 (`inkBase` — composition root 가 Chart record 에 싣는 `_inkBase`: Chart 의 작성 칠 (층이 rule 바탕을 대신한다) · 없으면 Styles 배경 · 없으면 rule 바탕을 조상의 같은 판정 · 페이지 바탕 위에 합성한 불투명 색, 조상의 칠 · 배경이 바뀌면 다시 파생 — `runtime/chartInkBase.ts`) 을 해석해서 (`specShapeConverter`), DOM 은 렌더 직후 브라우저가 계산한 시리즈 변수 · 조상 바탕 사슬 (`background-color` 위 `background-image` 층 — 작성 칠 여러 층은 DOM 에서 이미지 층) 을 읽어서 (`useChartInks` — 테마 변수가 바뀌면 다시 계산, 첫 프레임은 CSS 상대 색 `chartInkCss` 의 `round(up, …)` 계단, Chromium · WebKit 확인). 팔레트 · 테마 (사용자 토큰) 가 칠을 바꿔도 따라간다.
+  - **Why**: 칠마다 미리 정한 역할은 테마에 따라 틀렸다 — 중립 글자색은 밝은 범주 칠에서 1.46 : 1, 팔레트별 표는 테마가 mono 칸 색을 바꾸면 1.09 : 1. 칠의 RGB 만 보면 반투명 칠 (`#0000001a` → 흰 바탕 위 `#e5e5e5`) 에서 1.26 : 1, CSS `clamp` 식은 경계 근처 색 (`#cf3986`) 에서 중간 회색 (1.06 : 1) 을 냈다. Canvas 는 Chart 상자 바탕까지만 알아, 투명한 Chart 를 검은 부모 위에 두면 흰 바탕을 가정해 1 : 1 이었다. 바탕을 Styles 배경으로 주거나 (Canvas) 칠을 여러 층으로 주면 (DOM) 그 바탕을 읽지 않았고, 그라데이션 바탕은 stop 을 단순 평균해 검정 95 % 그라데이션을 반 흰색으로 봤다 — 이제 stop 위치로 가중한 premultiplied 평균 (`chartInkGradientMean`, 두 consumer 공용 — 위치 보정은 CSS Images 3 순서, 그라데이션은 자리마다 색이 달라 근사다).
+  - 위치: `chart/ink.ts` · `families/network/tree.ts` · `renderers/skiaPrimitives.ts` · `chart/useChartInks.ts` · `svgDecorations.tsx` `renderText`
+
+- **Canvas 그라데이션 칠 = premultiplied 보간**: 작성 칠 (linear · radial · angular) 과 mask 그라데이션을 CSS 처럼 premultiplied 로 보간한다 (Skia `kInterpolateColorsInPremul` — `fills.ts` `GRADIENT_PREMUL`). 투명 stop (`transparent` = 검정 · 알파 0) 이 섞인 그라데이션의 가운데가 Canvas 만 회색 띠였다.
+  - **Why**: Skia 기본은 unpremultiplied 보간이라 투명 stop 의 검정 RGB 를 섞는다 (CSS 는 섞지 않는다). premultiplied 는 RAC Color 조작기만 켜던 opt-in (`premul`, ADR-258) 이었다 — 그 플래그는 지웠다 (모든 그라데이션이 같음).
+  - 위치: `workspace/canvas/skia/fills.ts` · `nodeRendererMask.ts` · `specShapeConverter.ts` · `skiaPrimitives.ts` · `shape.types.ts`
+
+### Changed
+
+- **family gradient**: sparkline 면 (그전 0.18 단색) · 막대, bullet 값 막대, funnel 단계 막대가 기본 면 · 막대와 같은 gradient (바닥선 쪽 0.3 → 80 % 지점 1 — funnel 은 가운데 축에서 양쪽으로 자라 가운데가 옅다, `centerFillGradient`).
+- **Sankey**: 노드마다 팔레트 색, 흐름은 출발 → 도착 노드 색 gradient (그전 중립 + 강조 하나 — 강조는 흐름의 불투명도로 남는다). gradient 의 stop 이 팔레트 자리를 들 수 있다 (`PathFillGradient.stops[].series` — Skia stop 색 · DOM `stop-color`).
+- **Sunburst · Treemap**: 가장 위 묶음마다 팔레트 색 (고리 · 칸 모두 불투명), `highlight` 를 주면 고른 잎 밖이 옅어진다 (0.35 — 그전 중립 + 고른 잎 accent). 칸 안 이름표는 칸 칠 위 글자색 (위 `inkOn`), 옅어진 칸은 보통 글자색. 이름표 자리는 그대로 (Skia 가 글자를 돌리지 못해 sunburst 바깥 고리는 바깥 이름표).
+  - **Why**: 칸 안 이름표가 중립 글자색이라 청록 · 주황 칸에서 대비가 1.46 : 1 까지 떨어졌고, 고리를 옅게 하면 대비를 정할 바탕이 둘이 된다.
+  - 위치: `families/network/tree.ts` `branchPaint` · `families/network/links.ts`
+
+### Tests
+
+- family gradient · funnel 면 (강조 띠 포함) · sankey 흐름 색 · treemap · sunburst 팔레트 · 칸 안 이름표 (`inkOn` = 칸의 시리즈 자리) scene 테스트 (원복하면 실패), 검정 · 흰색 판정 (범주 8 · 회색 256 · 무작위 4,096 색 · 경계 `#cf3986` 모두 4.5 이상) · 반투명 합성 · 그라데이션 가중 평균 (위치 없음 · 역순 · 끝 밖 · 투명 stop · 빈 위치 뒤 역순), Skia 변환기 `specShapeConverterInk.test.ts` (경계 · 반투명 칠) · Chart `_inkBase` 파생 `chartInkBase.test.tsx` (rule 바탕 · 투명 · 반투명 작성 칠 · Styles 배경 · 그라데이션 칠 · 부모 칠 · 배경 변경의 증분 갱신) · Skia 가 `_inkBase` 를 바탕으로 쓰는지 (`networkSkia.test.ts`) · Canvas 그라데이션 premultiplied 픽셀 (`gradientPremul.integration.test.ts` — linear · radial · angular, 원복하면 실패) · DOM `chartInk.browser.test.tsx` (treemap · sunburst × 두 팔레트 × light · dark, 테마가 칸 색을 덮어쓴 5 경우 — 반투명 · 경계 색 포함, 작성 칠 여러 층 · 그라데이션 바탕 위 반투명 칸, 브라우저가 계산한 글자 색과 바탕 위에 합성한 칸 색으로 4.5 이상, 원복하면 실패), family Canvas · DOM host 대조가 gradient 막대 (Skia path) · `defs` 를 맞춘다. ztd 의 「강조 하나」 계약 (treemap · sankey accent) 은 사용자 결정으로 바꿨다 — chord 는 그대로.
+
 ## [Chart radar · radial · 산점도 — reaviz 대조 4차] - 2026-11-30
 
 reaviz 소스 (`RadarChart` · `RadialLine` · `RadialGradient` · `StackedRadialGaugeSeries` · `ScatterPoint`) 와 storybook 화면을 비교한 뒤 사용자 결정 「Radar 옅은 칠 · 꼭짓점 · 곡선 · Radial 얇은 고리 · 트랙 · Scatter 점 크기」.

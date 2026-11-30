@@ -1324,7 +1324,7 @@ const evenStops = (stops: readonly string[]) =>
     color,
   }));
 
-/** CSS `background: <layers…>, <base>` — bottom first; `premul` = CSS's gradient interpolation. */
+/** CSS `background: <layers…>, <base>` — bottom first (every Canvas gradient interpolates premultiplied, as CSS). */
 function colorLayerShapes(
   paint: ColorPaint,
   w: number,
@@ -1378,7 +1378,6 @@ function colorLayerShapes(
           angle: paint.fromDeg,
           stops: evenStops(paint.stops),
         },
-        premul: true,
         ring: { outer: paint.outerRadius, inner: paint.innerRadius },
       },
     ];
@@ -1406,7 +1405,6 @@ function colorLayerShapes(
         angle: LINEAR_ANGLE[layer.to],
         stops: evenStops(layer.stops),
       },
-      premul: true,
       // (rgb: every gradient layer screens the ones below — the base is the bottom layer.)
       ...(paint.blend ? { blendMode: paint.blend } : {}),
     });
@@ -3252,6 +3250,20 @@ const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
             : mark.role === "legend" || mark.role === "value"
               ? textToken
               : axisToken,
+      // 칠 위 글자 — 그 칠 토큰을 넘기면 변환기가 해석한 색에서 검정 · 흰색을 고른다 (`chartInkIsWhite`,
+      //   DOM 은 같은 식의 CSS 상대 색 — `ink.ts`).
+      ...(mark.inkOn !== undefined
+        ? {
+            inkOn: seriesToken(mark.inkOn),
+            // 칠 아래 바탕 — 칸 아래 화면 색 (`_inkBase` — composition root 가 Chart 작성 칠 · rule 바탕 ·
+            //   조상 바탕을 합성한 값), 없으면 Chart 상자 바탕. 반투명 칠은 그 위에 합성한 색으로 판정한다.
+            ...(typeof props._inkBase === "string"
+              ? { inkBase: props._inkBase }
+              : paint.backgroundColor
+                ? { inkBase: paint.backgroundColor as TokenRef }
+                : {}),
+          }
+        : {}),
       align: geometry.align,
       ...(geometry.maxWidth !== undefined
         ? { maxWidth: geometry.maxWidth }
@@ -3294,6 +3306,9 @@ const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
               stops: mark.fillGradient.stops.map((stop) => ({
                 offset: stop.offset,
                 alpha: stop.opacity,
+                ...(stop.series !== undefined
+                  ? { color: seriesToken(stop.series) }
+                  : {}),
               })),
             },
           } satisfies PathShape);
@@ -3395,6 +3410,9 @@ const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
                   stops: mark.fillGradient.stops.map((stop) => ({
                     offset: stop.offset,
                     alpha: stop.opacity,
+                    ...(stop.series !== undefined
+                      ? { color: seriesToken(stop.series) }
+                      : {}),
                   })),
                 },
               }

@@ -980,7 +980,12 @@ function ruleShapes(input: CatalogRuleShapeInput): Shape[] {
     props._containerWidth = rect.width;
     props._containerHeight = rect.height;
   }
-  if (type === "Chart" && rule.chart) props._chartRule = rule.chart;
+  if (type === "Chart" && rule.chart) {
+    props._chartRule = rule.chart;
+    // 칸 안 이름표의 바탕 — 칸 아래 화면 색 (composition root 파생, `chartInkBase.ts`).
+    const inkBase = input.node.derivedProps?._inkBase;
+    if (typeof inkBase === "string") props._inkBase = inkBase;
+  }
   if (
     type === "EventCalendarView" ||
     typeof input.node.props.catalogTimelinePart === "string"
