@@ -98,7 +98,6 @@ const SAMPLE_PROPS: Record<NetworkType, Partial<ChartProps>> = {
   sunburst: {
     pathFields: ["channel", "campaign"],
     metric: "spend",
-    innerRadius: 30,
   },
   sankey: { sourceField: "source", targetField: "target", metric: "value" },
   chord: { sourceField: "from", targetField: "to", metric: "value" },

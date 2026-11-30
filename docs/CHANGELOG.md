@@ -13,6 +13,37 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > - [CHANGELOG-2026-H1-archived.md](./CHANGELOG-2026-H1-archived.md) — 2026-02-22 ~ 06-30 (209 엔트리)
 > - [CHANGELOG-2025-archived.md](./CHANGELOG-2025-archived.md) — 2025 + 2026-02-15 이전 in-progress mixed 분량 (2026-05-15 아카이빙)
 
+## [Chart 호 두께 — Arc Width 하나로 (gauge · pie · radial · sunburst · chord)] - 2026-11-30
+
+reaviz 대조 6차의 11번 (gauge 호 두께) 에서 시작해 호를 그리는 다섯 종류로 넓혔다. 사용자 결정 2026-11-30 — 「기본을 arcWidth 키로 Thin · Medium · Thick 으로 두고 사용자 커스텀 값으로 입력」 → Custom 은 반지름의 %, pie 에 Full 추가, 저장된 구멍 값 (`innerRadius`) 은 초기화.
+
+### Added
+
+- **Chart `arcWidth` · `arcWidthValue` (Design 패널 「Arc Width」 · 「Arc Width (%)」)**: Full · Thin · Medium · Thick · Custom — 다섯 값 모두 다섯 종류가 받는다 (종류를 바꿔도 값은 남으므로 고를 수 없는 값이 남지 않게). Full · Custom 은 **호가 쓸 수 있는 자리의 %** 다 — pie · radial · sunburst 는 반지름 전부 (Full = 구멍 없음), gauge · chord 는 바깥 절반 (안 절반은 가운데 숫자 · 연결 띠 자리라 Full 이어도 남는다 — 그래서 gauge · chord 의 Custom 20 은 반지름의 10 %, 사용자 확정 2026-11-30). Custom 범위 10 ~ 100 (원형 계열 구멍 상한 90 % 와 맞물려 패널 범위의 모든 값을 그대로 그린다) 이고 「Arc Width (%)」 칸은 Custom 일 때만 보인다. 라벨은 같고 실제 두께는 종류가 정한다 (`packages/rendering/src/chart/arcWidth.ts`):
+
+  | 종류                    | Thin                      | Medium                                | Thick                           | 값이 없을 때                              |
+  | ----------------------- | ------------------------- | ------------------------------------- | ------------------------------- | ----------------------------------------- |
+  | gauge                   | 5px (reaviz 기본)         | 10px                                  | 반지름 17 % (상한 20 · Ring 16) | Thin                                      |
+  | pie · radial · sunburst | 반지름 25 % (reaviz 도넛) | 40 %                                  | 60 %                            | pie Full · radial Medium · sunburst Thick |
+  | chord (바깥 고리)       | 기본의 ½                  | 반지름 9 % (4 ~ 14 — 지금까지의 모양) | 기본의 2 배                     | Medium                                    |
+  - gauge 의 Thin · Medium 은 Thick 을 넘지 않아 (작은 게이지 — 반지름 59 미만 — 에서 Medium 10 이 Thick 8 보다 두꺼워지지 않는다) 어느 크기에서도 Thin ≤ Medium ≤ Thick 이다. gauge 의 끝 글자 (min · max) 는 두꺼운 호에서도 아래 남긴 글자 자리 안에 놓인다. gauge 의 Ticks 모양은 눈금 길이가 그대로라 칸이 숨는다.
+  - 이름을 `density` 로 두지 않은 이유: S2 의 `density` 는 항목 사이 간격 · 안쪽 여백이다 (Table · Card · Tabs).
+
+### Changed
+
+- **pie · radial · sunburst 의 가운데 구멍은 호 두께에서만 나온다 (Canvas · Preview · Publish)**: 구멍 = 100 − 두께 %. 「Inner Radius (%)」 칸은 radar (격자 안쪽 경계) 에만 남는다. scene (`computeChartScene` · `resolveChartModel`) 과 Recharts leg (`SeriesRechartsChart`) 가 같은 함수 (`withChartArcHole`) 를 지나 아래 층 (극좌표 중심 · 조각 path · 예산) 은 그대로 `innerRadius` 하나를 읽는다.
+- **이미 만든 차트**: 저장된 `innerRadius` 를 더 읽지 않는다 (마이그레이션 없음 — 개발 단계 원칙). 값이 없는 차트는 종류 기본으로 그린다 — pie 는 구멍 없음 (옛 도넛은 「Donut」 프리셋 · Medium 을 다시 고른다), radial 은 Medium (새로 만든 radial 의 지금 모양과 같다 — 구멍이 없던 옛 radial 은 구멍이 생긴다), sunburst 는 Thick (구멍 30 → 40 %), gauge 는 Thin (얇은 호), chord 는 그대로.
+- 프리셋: pie 「Default」 = Full · 「Donut」 · 「Donut Total」 = Medium, sunburst 「No Hole」 = Full. 값이 없는 차트는 그 종류의 기본 두께로 프리셋을 판정한다 (`getChartPresetId`) — 「Custom」 으로 보이지 않는다. gauge 의 모양 프리셋 (Semicircle · Ring …) 은 두께를 싣지 않아 고른 두께를 덮어쓰지 않는다.
+- 패널: pie 의 Center Label · Show Total 은 구멍이 있을 때 (Arc Width 가 Full 이 아닐 때) 보인다.
+- 위치: `packages/rendering/src/chart/arcWidth.ts` (새 파일 — 해석 · 종류 기본 · 구멍) · `families/kpi.ts` · `families/network/links.ts` (chord) · `families/network/tree.ts` (sunburst) · `computeChartScene.ts` · `model.ts` · `authoring.ts` · `types.ts` · `packages/shared/src/components/chart/RechartsChart.tsx` · `catalog/bindings/Chart.binding.ts` · `Chart.runtime.ts`
+
+### Tests
+
+- `arcWidth.test.ts` (새 파일) — 다섯 종류 × Custom 10 · 25 · 50 · 75 · 100 · Full 이 호 자리의 고른 비율 그대로 그려지는지 · 해석 (종류 기본 · Full · Custom 범위) · 구멍 비율 · pie 는 같은 arcWidth 면 innerRadius 가 달라도 같은 그림 · radial 링 띠 · sunburst 구멍 · chord 고리 · 프리셋 판정 · 새 차트 기본값. `kpi.test.ts` — gauge 세 값 · Custom · 크기 8 ~ 640 전 구간의 두께 순서. `chartVisibleWhen.test.ts` — 다섯 종류 모두 다섯 값을 고를 수 있고 Custom 칸 범위 = 그리는 범위. `kpi.test.ts` — 끝 글자가 어느 두께 · 모양에서도 상자 안, chord Full 에도 연결 띠. RED: scene · Recharts leg · chord · sunburst · 패널 구멍 판정 · 프리셋 판정 (6/6), Custom 하한 1 · Full 을 두 종류만 (2/2), 끝 글자 제한 제거 · gauge · chord 의 호 자리를 반지름 전부로 (3/3) — 각각 되돌리면 실패.
+- 기존 테스트의 도넛 · radial 입력을 `innerRadius` 에서 `arcWidth` 로 (`donut` · `radialAngle` · `tooltip` · `adr210ColumnsModel` · `adr306SeriesEnhancements` · `authoring` · `chartParity` · `rechartsRuntime` · `rechartsSpike` · `chartVisibleWhen`).
+- `chartHoverDesign.browser.test.tsx` 막대 hover — 앞 테스트가 남긴 포인터가 차트 위에 있으면 마운트 때 이미 툴팁이 열려 「가리키기 전」 판정이 전체 실행에서 간헐 실패했다 (3 회 중 2 회). 툴팁이 열려 있으면 그 판정을 건너뛴다.
+- live: `apps/builder/scripts/chart-arc-width-live.mjs` (새 프로젝트 → 다섯 종류 13 개 → Canvas 캡처 → 패널 「Arc Width」 · Custom 일 때만 「Arc Width (%)」 · pie 에 Inner Radius 없음 · Ticks 에서 숨김 → Publish 실측: gauge 5 · 10 · 20, pie 구멍 0 (옛 innerRadius 60 무시) · 0.6 · Custom 70 → 0.3, radial 0.615, sunburst 0.4, chord 14 → Thick 28, Full: gauge 호 = 반지름의 절반 · 끝 글자 상자 안 · chord 연결 띠 유지, 7/7).
+
 ## [Chart 범례 · 툴팁 · hover 안내선 — reaviz 대조 6차] - 2026-11-30
 
 reaviz 16.2.2 소스 (`DiscreteLegend` · `TooltipTemplate` · `MarkLine` · `Bar`) 와 대조한 뒤 사용자 결정 「1 · 2 · 3 · 5 · 6 · 7 · 8」. Recharts 는 그대로이고 (렌더러 교체 없음 — 사용자 2026-11-30) 툴팁 표면은 S2 Tooltip 모양을 유지한다.
@@ -24,7 +55,7 @@ reaviz 16.2.2 소스 (`DiscreteLegend` · `TooltipTemplate` · `MarkLine` · `Ba
 - **선 · 면 hover 안내선**: Recharts 기본 (테마를 따르지 않는 고정 회색 `#ccc` 실선) 대신 점선 `4 4` · 둥근 끝 · 1px, 색은 축 토큰 (`--chart-axis`).
 - **막대 hover**: 범주 뒤 회색 띠를 없애고 가리킨 범주의 막대만 밝게 (밝기 1.2). Recharts `activeBar` 는 막대마다 hook 을 붙여 쓰지 않았다 (ADR-210 P4 가 걷어낸 비용) — 구독 컴포넌트 하나 (`ChartActiveBars`) 가 그 범주의 막대 layer 에 SVG 밝기 filter 규칙 한 줄을 건다. 막대 표시 값 (`data-chart-bar` — `chartBarMark`) 에 차트 고유 id 가 들어 있어 같은 문서의 다른 막대 차트는 밝아지지 않는다.
 - 위치: `packages/rendering/src/chart/legend.ts` (+ `frame.ts` · `layout.ts` · `model.ts` · `computeChartScene.ts` — `legendFontSize` 전달) · `packages/shared/src/components/chart/chartInteraction.tsx` (`ChartTooltip` · `CHART_MARK_LINE` · `ChartActiveBars`) · `RechartsChart.tsx` · `FamilySceneHost.tsx` · rule `Chart.chart` · `CSSGenerator.ts`
-- 대상 밖: 원형 · radar · radial 의 hover 표시 (Recharts 기본 그대로), 범례 항목 hover 로 다른 시리즈 흐리게 (보류), Heatmap 칸 · Gauge 호 두께 (미적용).
+- 대상 밖: 원형 · radar · radial 의 hover 표시 (Recharts 기본 그대로), 범례 항목 hover 로 다른 시리즈 흐리게 (보류), Heatmap 칸 (미적용). Gauge 호 두께는 위 「호 두께」 항목에서 적용.
 
 ### Tests
 

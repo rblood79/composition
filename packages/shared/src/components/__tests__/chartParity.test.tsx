@@ -129,11 +129,16 @@ const CASES: Array<[string, ChartProps]> = [
   ],
   [
     "pie / donut + total",
-    props({ chartType: "pie", innerRadius: 60, showTotal: true }),
+    props({ chartType: "pie", arcWidth: "medium", showTotal: true }),
   ],
   [
     "pie / stacked rings",
-    props({ chartType: "pie", stackType: "stacked", innerRadius: 30 }),
+    props({
+      chartType: "pie",
+      stackType: "stacked",
+      arcWidth: "custom",
+      arcWidthValue: 70,
+    }),
   ],
   // 툴팁은 DOM 전용 축이다 (Skia 는 showTooltip=false 로 고정). 이 케이스가
   //   GREEN 이라는 것은 툴팁이 **정적 마크를 건드리지 않는다**는 뜻이다.
@@ -192,7 +197,7 @@ const CASES: Array<[string, ChartProps]> = [
       color: "",
       startAngle: 0,
       endAngle: 180,
-      innerRadius: 60,
+      arcWidth: "medium",
       showTotal: true,
     }),
   ],
@@ -463,7 +468,7 @@ describe("ADR-194 G3 — DOM SVG ↔ Skia Shape 좌표 대칭", () => {
   it("fontScale 은 DOM em 배율과 Skia fontSize 곱이 같은 값이다", () => {
     const chartProps = props({
       chartType: "pie",
-      innerRadius: 60,
+      arcWidth: "medium",
       showTotal: true,
     });
     const metrics = resolveChartMetrics(CHART_RULE.chart);

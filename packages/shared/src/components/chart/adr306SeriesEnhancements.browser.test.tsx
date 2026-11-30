@@ -190,7 +190,7 @@ describe("ADR-306 G3 — §2.1 보강 DOM = scene", () => {
     const scene = await mount(
       {
         chartType: "pie",
-        innerRadius: 60,
+        arcWidth: "medium",
         centerLabel: "Visits",
         color: undefined,
         showLegend: false,

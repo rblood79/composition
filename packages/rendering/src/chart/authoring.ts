@@ -1,3 +1,4 @@
+import { CHART_ARC_WIDTH_DEFAULT, isChartArcWidthType } from "./arcWidth";
 import { CHART_DEFAULT_PROPS } from "./computeChartScene";
 import type {
   ChartProps,
@@ -118,9 +119,15 @@ const LINE_OPTIONS: readonly (keyof ChartProps & string)[] = [
   "bandFrom",
   "outside",
 ];
+/** 호 두께 (`arcWidth.ts` — gauge · pie · radial · sunburst · chord 공통). */
+const ARC_WIDTH_OPTIONS: readonly (keyof ChartProps & string)[] = [
+  "arcWidth",
+  "arcWidthValue",
+];
 const PIE_OPTIONS: readonly (keyof ChartProps & string)[] = [
   "sort",
   "centerLabel",
+  ...ARC_WIDTH_OPTIONS,
 ];
 const SCATTER_OPTIONS: readonly (keyof ChartProps & string)[] = [
   "sizeRange",
@@ -275,15 +282,16 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     "ChartPie",
     ["원형", "파이", "도넛", "円"],
     {
-      innerRadius: 0,
+      // 호 두께 (`arcWidth.ts`) — Full = 구멍 없음, 도넛 = Medium (반지름의 40 % — 그전 구멍 60 %).
+      arcWidth: "full",
       stackType: "dodged",
       showTotal: false,
       showAxis: false,
       showGrid: false,
     },
     [
-      ["donut", "Donut", { innerRadius: 60 }],
-      ["donut-total", "Donut Total", { innerRadius: 60, showTotal: true }],
+      ["donut", "Donut", { arcWidth: "medium" }],
+      ["donut-total", "Donut Total", { arcWidth: "medium", showTotal: true }],
     ],
     "Default",
     PIE_OPTIONS,
@@ -295,7 +303,7 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     "Donut",
     ["도넛", "도넛 차트", "합계 가운데", "ドーナツ"],
     {
-      innerRadius: 60,
+      arcWidth: "medium",
       stackType: "dodged",
       showTotal: true,
       centerLabel: "Total",
@@ -344,8 +352,9 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       {
         startAngle: 0,
         endAngle: 360,
-        // 링은 바깥쪽 띠에 얇게 (reaviz `StackedRadialGauge` — 사용자 결정 2026-11-30, 그전 20).
-        innerRadius: 60,
+        // 링은 바깥쪽 띠에 얇게 (reaviz `StackedRadialGauge` — 사용자 결정 2026-11-30): 띠 = 반지름의
+        //   40 % (`arcWidth` Medium — 그전 `innerRadius` 60).
+        arcWidth: "medium",
         stackType: "dodged",
         showTotal: false,
         showAxis: false,
@@ -357,7 +366,7 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
         ["total", "Total", { showTotal: true }],
       ],
       "Default",
-      ["valueMax"],
+      ["valueMax", ...ARC_WIDTH_OPTIONS],
     ),
     { valueMax: 100 },
   ),
@@ -390,6 +399,8 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     "Gauge",
     "Gauge",
     ["게이지", "계기", "KPI", "ゲージ"],
+    // `arcWidth` 는 여기 두지 않는다 — 프리셋 patch 에 실리면 모양 프리셋 (Semicircle · Ring) 적용이 고른
+    //   두께를 덮어쓴다. 기본 Thin 은 `arcWidth.ts` 의 종류 기본 (패널 기준값도 같은 표).
     { shape: "arc", showAxis: false, showGrid: false, showLegend: false },
     [
       ["semi", "Semicircle", { shape: "semi" }],
@@ -397,7 +408,14 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       ["ticks", "Ticks", { shape: "ticks" }],
     ],
     "Arc",
-    ["valueMin", "valueMax", "centerLabel", "shape", "bands"],
+    [
+      "valueMin",
+      "valueMax",
+      "centerLabel",
+      "shape",
+      ...ARC_WIDTH_OPTIONS,
+      "bands",
+    ],
   ),
   descriptor(
     "bullet",
@@ -729,13 +747,18 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     "Sunburst",
     "CircleDotDashed",
     ["선버스트", "원형 계층", "고리", "サンバースト"],
-    { sort: "none", innerRadius: 30, showValueLabels: true, showLegend: false },
+    {
+      sort: "none",
+      arcWidth: "thick",
+      showValueLabels: true,
+      showLegend: false,
+    },
     [
-      ["pie", "No Hole", { innerRadius: 0 }],
+      ["pie", "No Hole", { arcWidth: "full" }],
       ["sorted", "Largest First", { sort: "descending" }],
     ],
     "Default",
-    ["innerRadius", "sort"],
+    [...ARC_WIDTH_OPTIONS, "sort"],
   ),
   descriptor(
     "sankey",
@@ -760,7 +783,7 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     { padAngle: 3, showValueLabels: true, showLegend: false },
     [["tight", "No Gaps", { padAngle: 0 }]],
     "Default",
-    ["padAngle"],
+    ["padAngle", ...ARC_WIDTH_OPTIONS],
   ),
 ].map(withCommonOptions);
 
@@ -830,7 +853,15 @@ export function getChartPresetId(
   type: ChartType,
   props: Partial<ChartProps>,
 ): string {
-  const effective = { ...CHART_DEFAULT_PROPS, ...props };
+  // `arcWidth` 가 없는 차트는 그 종류의 기본 두께로 읽는다 (scene 과 같은 표) — 값이 없다는 이유로
+  //   「Custom」 이 되지 않는다.
+  const effective = {
+    ...CHART_DEFAULT_PROPS,
+    ...props,
+    ...(isChartArcWidthType(type)
+      ? { arcWidth: props.arcWidth ?? CHART_ARC_WIDTH_DEFAULT[type] }
+      : {}),
+  };
   return (
     getChartDescriptor(type).presets.find((p) =>
       Object.entries(p.patch).every(

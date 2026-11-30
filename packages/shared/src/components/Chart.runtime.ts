@@ -91,6 +91,8 @@ export interface ChartProps {
   valueMax?: number;
   centerLabel?: string;
   shape?: SpecChartProps["shape"];
+  arcWidth?: SpecChartProps["arcWidth"];
+  arcWidthValue?: number;
   bands?: SpecChartProps["bands"];
   independent?: boolean;
   sort?: SpecChartProps["sort"];

@@ -87,6 +87,7 @@ import type {
 } from "./types";
 import { chartFamilyOf, isFamilyChartType } from "./types";
 import { chartFrame } from "./frame";
+import { withChartArcHole } from "./arcWidth";
 import { resolveChartRoleDefaults, validateChartRoles } from "./roles";
 
 /** 팔레트 소진 시 순환 기준 — rule 의 series 배열 길이가 없을 때의 기본값. */
@@ -340,7 +341,8 @@ export function computeChartScene(
   metrics: ChartMetrics = CHART_DEFAULT_METRICS,
 ): ChartScene {
   // ADR-312 Decision 8 — 값이 없는 역할은 기본 열 이름으로 읽는다 (역할 표 한 곳 — 두 consumer 공통).
-  const props = resolveChartRoleDefaults(inputProps, rows);
+  //   pie · radial 의 구멍은 호 두께 (`arcWidth`) 에서 낸다 — 같은 함수를 Recharts leg 도 지난다.
+  const props = withChartArcHole(resolveChartRoleDefaults(inputProps, rows));
   // ADR-306 — family 종류는 시리즈 격자를 지나지 않는다 (breakdown §4.3). 로드되지 않았으면 상자만
   //   (pending), 이 build 에 chunk 가 없으면 설정 오류. 기존 7 종의 경로는 아래 그대로다.
   if (isFamilyChartType(props.chartType)) {

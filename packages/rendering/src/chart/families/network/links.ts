@@ -3,6 +3,7 @@
  * `src/charts/sankey.tsx` · `chord.tsx`) 을 따른다: 행 = 출발 → 도착 흐름 하나 (같은 쌍은 합산), 강조
  * 하나 (sankey 는 마지막 열의 가장 큰 노드, chord 는 가장 큰 마디) 와 그에 닿는 흐름 (accent), 나머지 중립.
  */
+import { CHART_ARC_ROOM, resolveChartArcWidth } from "../../arcWidth";
 import { highlightIndex } from "../../highlight";
 import { approxTextWidth, r2 } from "../../scales";
 import type { ChartTarget, Mark, PathMark, TextMark } from "../../types";
@@ -328,7 +329,18 @@ export function chordScene(ctx: CategoryContext) {
   );
   const cx = outer.x + outer.w / 2;
   const cy = outer.y + outer.h / 2;
-  const thick = Math.max(4, Math.min(14, R * 0.09));
+  // 고리 두께 — 기본 (Medium) = 반지름의 9 % (4 ~ 14), Thin ½ · Thick 2 배 (반지름의 절반까지), custom ·
+  //   full 은 바깥 절반 (`CHART_ARC_ROOM`) 의 % 그대로 — 안 절반은 연결 띠 자리라 Full 이어도 띠가 남는다.
+  const baseThick = Math.max(4, Math.min(14, R * 0.09));
+  const arc = resolveChartArcWidth("chord", props);
+  const thick =
+    arc.kind === "percent"
+      ? (R * CHART_ARC_ROOM.chord * arc.percent) / 100
+      : arc.preset === "thin"
+        ? Math.max(2, baseThick / 2)
+        : arc.preset === "thick"
+          ? Math.max(baseThick, Math.min(baseThick * 2, R * 0.5))
+          : baseThick;
   const rr = R - thick - 3;
   let top = 0;
   lay.groups.forEach((g) => {

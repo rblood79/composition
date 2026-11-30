@@ -307,6 +307,9 @@ export interface ChartProps {
   /**
    * 안쪽 반지름 비율 (0~90%). pie 는 0 보다 크면 도넛, radial 은 첫 링의 시작
    * 반지름이다 (ADR-207 — 극좌표 두 계열이 같은 prop 을 쓴다).
+   *
+   * 작성값으로 읽는 종류는 radar 뿐이다 (격자 안쪽 경계). pie · radial 은 scene 진입에서 `arcWidth` 가
+   * 낸 구멍으로 바뀐다 (`withChartArcHole` — 사용자 결정 2026-11-30).
    */
   innerRadius: number;
   /** radar 격자 모양 (ADR-207) */
@@ -402,6 +405,13 @@ export interface ChartProps {
   centerLabel?: string;
   /** 종류 안의 모양 (값 집합은 종류마다 — gauge: arc · semi · ring · ticks). */
   shape?: ChartShape;
+  /**
+   * 호 두께 (gauge · pie · radial · sunburst · chord — `arcWidth.ts`). 값이 없으면 종류 기본
+   * (`CHART_ARC_WIDTH_DEFAULT`). gauge 의 `ticks` 모양은 읽지 않는다.
+   */
+  arcWidth?: ChartArcWidth;
+  /** `arcWidth: "custom"` 의 두께 — 반지름의 % (1 ~ 100). */
+  arcWidthValue?: number;
   /** 구간 경계값 (gauge — valueMin 과 valueMax 사이만 쓴다). 패널 목록 칸의 숫자 글자도 받는다. */
   bands?: readonly (number | string)[];
   /** 행마다 축 범위를 따로 (bullet, 기본 true). */
@@ -608,6 +618,12 @@ export type ChartTexture = "front" | "all" | "none";
 /** 막대 · 면 채우기 무늬 (`ChartProps.fillPattern`). */
 export type ChartFillPattern = "solid" | "stripes";
 export type ChartFrontRate = "label" | "strip" | "none";
+
+/**
+ * 호 두께 (`ChartProps.arcWidth` — 사용자 결정 2026-11-30, 값 · 종류별 뜻은 `arcWidth.ts`). `full` = 구멍
+ * 없음 (pie · sunburst), `custom` = `arcWidthValue` (반지름의 %).
+ */
+export type ChartArcWidth = "full" | "thin" | "medium" | "thick" | "custom";
 
 /** ADR-306 — 종류 안의 모양 (`shape`). rule 의 `variant` (상자) 와 다른 축이다. */
 export type ChartShape =

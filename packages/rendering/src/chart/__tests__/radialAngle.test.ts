@@ -99,23 +99,23 @@ describe("startAngle / endAngle — 값이 차지하는 각도 범위", () => {
 
 describe("showTotal — 중앙 합계 (radial-text · radial-shape · radial-stacked)", () => {
   it("radial 에서 showTotal 이 중앙 텍스트 2줄을 낸다", () => {
-    const off = scene({ innerRadius: 60 });
-    const on = scene({ innerRadius: 60, showTotal: true });
+    const off = scene({ arcWidth: "medium" });
+    const on = scene({ arcWidth: "medium", showTotal: true });
     const texts = (s: typeof on) => s.marks.filter((m) => m.kind === "text");
     expect(texts(on).length).toBe(texts(off).length + 2);
   });
 
   it("합계는 모든 링의 값을 더한 값이다", () => {
-    const on = scene({ innerRadius: 60, showTotal: true });
+    const on = scene({ arcWidth: "medium", showTotal: true });
     const texts = on.marks.filter(
       (m): m is Extract<typeof m, { kind: "text" }> => m.kind === "text",
     );
     expect(texts.some((t) => t.text === "150")).toBe(true);
   });
 
-  it("구멍이 없으면(innerRadius 0) 중앙 텍스트를 안 그린다", () => {
-    const off = scene({ innerRadius: 0 });
-    const on = scene({ innerRadius: 0, showTotal: true });
+  it("구멍이 없으면 (호 두께 Full) 중앙 텍스트를 안 그린다", () => {
+    const off = scene({ arcWidth: "full" });
+    const on = scene({ arcWidth: "full", showTotal: true });
     expect(on.marks.length).toBe(off.marks.length);
   });
 });

@@ -400,7 +400,11 @@ describe("ADR-306 §2.1 — 산점도 보강 (bubble · scatter)", () => {
 });
 
 describe("ADR-306 §2.1 — donut 가운데 이름", () => {
-  const pie = { chartType: "pie" as const, innerRadius: 60, color: undefined };
+  const pie = {
+    chartType: "pie" as const,
+    arcWidth: "medium" as const,
+    color: undefined,
+  };
   const rows = ROWS.filter((r) => r.series === "A");
   it("합계를 끈 도넛 — centerLabel 한 줄 · 합계를 켜면 합계 아래 설명", () => {
     expect(

@@ -46,6 +46,7 @@ export type {
   ReferenceLineInput,
   ReferenceLineMarks,
 } from "./marks/referenceLine";
+export * from "./arcWidth";
 export * from "./authoring";
 export * from "./roles";
 export * from "./seriesItems";

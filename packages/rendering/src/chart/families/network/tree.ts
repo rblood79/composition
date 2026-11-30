@@ -5,9 +5,10 @@
  * 이름은 그 칠의 해석된 색에서 대비 큰 쪽 (`TextMark.inkOn` — 검정 · 흰색, `ink.ts`), 옅은 칸은 바탕 글자 색.
  *
  * - treemap: squarify · 형제 사이 틈 2px · 위 단계 머리글 (칸이 충분할 때) · 기본 정렬 큰 순서.
- * - sunburst: 깊이마다 고리 하나 · 가운데 구멍 `innerRadius` % · 바깥 고리 잎은 바깥 이름표 (양쪽으로
+ * - sunburst: 깊이마다 고리 하나 · 가운데 구멍 = 100 − `arcWidth` % · 바깥 고리 잎은 바깥 이름표 (양쪽으로
  *   밀어내기), 안쪽 조각은 이름이 들어갈 때만 · 기본 정렬 데이터 순서.
  */
+import { chartArcHolePercent } from "../../arcWidth";
 import { hasHighlight, highlightIndex } from "../../highlight";
 import { approxTextWidth, r2 } from "../../scales";
 import type {
@@ -352,10 +353,8 @@ export function sunburstScene(ctx: CategoryContext) {
   const R = Math.max(8, Math.min(outer.h / 2 - 4, (outer.w - 2 * labelW) / 2));
   const cx = outer.x + outer.w / 2;
   const cy = outer.y + outer.h / 2;
-  const holeRatio =
-    typeof props.innerRadius === "number" && Number.isFinite(props.innerRadius)
-      ? Math.min(90, Math.max(0, props.innerRadius)) / 100
-      : 0.3;
+  // 가운데 구멍 = 100 − 호 두께 % (`arcWidth.ts` — 기본 Thick 60 %, 「Full」 은 구멍 없음).
+  const holeRatio = chartArcHolePercent("sunburst", props) / 100;
   const hole = R * holeRatio;
   const ring = (R - hole) / levels;
   const radii = (d: number): [number, number] => [

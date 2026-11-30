@@ -1,6 +1,7 @@
 import {
   angleScale,
   resolveChartRoleDefaults,
+  withChartArcHole,
   approxTextWidth,
   buildAxes,
   buildDotMarks,
@@ -348,7 +349,8 @@ function SeriesRechartsChart({
   //   자리도 같은 값을 본다). 행은 내용 (`rowsKey`) 으로 본다 — 같은 내용의 새 배열에 새 props 를 내면 모델 ·
   //   animation 이 다시 돈다 (채울 역할이 있을 때만 드러난다 — 원본 template 이 역할 값을 들지 않는다).
   const props = useMemo(
-    () => resolveChartRoleDefaults(inputProps, rows),
+    //   pie · radial 의 구멍 (`innerRadius`) 은 호 두께 (`arcWidth`) 에서 낸다 — scene 과 같은 함수.
+    () => withChartArcHole(resolveChartRoleDefaults(inputProps, rows)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [inputProps, rowsKey],
   );

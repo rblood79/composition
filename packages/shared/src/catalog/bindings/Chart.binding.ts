@@ -1,4 +1,9 @@
 import {
+  CHART_ARC_WIDTH_CUSTOM_DEFAULT,
+  CHART_ARC_WIDTH_CUSTOM_MAX,
+  CHART_ARC_WIDTH_CUSTOM_MIN,
+  CHART_ARC_WIDTH_DEFAULT,
+  CHART_ARC_WIDTH_TYPES,
   CHART_FAMILY_PROP_KEYS,
   CHART_FORMS,
   CHART_ROLE_DEFS,
@@ -86,7 +91,11 @@ const readingIs = (prop: Parameters<typeof chartTypesReading>[0]) => ({
   key: "chartType",
   oneOf: reading(prop),
 });
-/** pie 가 아니거나, 가운데 구멍이 있는 pie (donut) — pie 는 구멍이 있을 때만 가운데 글자 · 합계를 그린다. */
+/**
+ * pie 가 아니거나, 가운데 구멍이 있는 pie (donut) — pie 는 구멍이 있을 때만 가운데 글자 · 합계를 그린다.
+ * 구멍 = 호 두께 (`arcWidth`) 가 「Full」 이 아닐 때 (값이 없으면 pie 의 기준값 Full). 「Custom」 은 100 % 일
+ * 때만 구멍이 없다 — 조건이 수를 비교하지 못해 Custom 이면 보인다.
+ */
 const NOT_PIE_OR_HOLE = {
   any: [
     {
@@ -95,10 +104,23 @@ const NOT_PIE_OR_HOLE = {
         (type) => type !== "pie",
       ),
     },
-    { key: "innerRadius", truthy: true },
+    { key: "arcWidth", oneOf: ["thin", "medium", "thick", "custom"] },
   ],
 };
 const GAUGE = { key: "chartType", equals: "gauge" };
+/** gauge 의 눈금 모양 (`shape: ticks`) 이 아닌 차트 — 눈금은 호 두께를 읽지 않는다. */
+const NOT_GAUGE_TICKS = {
+  any: [
+    {
+      key: "chartType",
+      oneOf: CHART_TYPE_DESCRIPTORS.map((d) => d.chartType).filter(
+        (type) => type !== "gauge",
+      ),
+    },
+    { key: "shape", oneOf: ["arc", "semi", "ring"] },
+    { key: "shape", truthy: false },
+  ],
+};
 const SEGMENTED = { key: "chartType", equals: "segmented" };
 const SPARKLINE = { key: "chartType", equals: "sparkline" };
 const HISTOGRAM = { key: "chartType", equals: "histogram" };
@@ -251,6 +273,45 @@ export const chartBinding: PrimitiveBinding = {
           { value: "both", label: "Box + Violin", visibleWhen: BOX },
         ],
         visibleWhen: readingIs("shape"),
+      },
+      // 호 두께 (사용자 결정 2026-11-30 — `arcWidth.ts`): 호를 그리는 종류 (gauge · pie · radial · sunburst ·
+      //   chord) 가 같은 선택을 낸다. 기준값은 종류마다 다르다 (`CHART_ARC_WIDTH_DEFAULT` — 해석 props 에
+      //   넣지 않는다, scene 이 같은 표를 읽는다). 다섯 값 모두 다섯 종류가 받는다 — 종류를 바꿔도 (값은
+      //   남는다 — `chartTypeChangePatch`) 고를 수 없는 값이 남지 않는다. gauge 의 눈금 모양은 읽지 않는다.
+      arcWidth: {
+        kind: "enum",
+        label: "Arc Width",
+        section: "appearance",
+        defaultWhen: CHART_ARC_WIDTH_TYPES.map((type) => ({
+          when: { key: "chartType", equals: type },
+          value: CHART_ARC_WIDTH_DEFAULT[type],
+        })),
+        options: [
+          { value: "full", label: "Full" },
+          { value: "thin", label: "Thin" },
+          { value: "medium", label: "Medium" },
+          { value: "thick", label: "Thick" },
+          { value: "custom", label: "Custom" },
+        ],
+        visibleWhen: { all: [readingIs("arcWidth"), NOT_GAUGE_TICKS] },
+      },
+      // 「Custom」 의 두께 — 반지름의 % (종류 공통).
+      arcWidthValue: {
+        kind: "number",
+        label: "Arc Width (%)",
+        section: "appearance",
+        default: CHART_ARC_WIDTH_CUSTOM_DEFAULT,
+        min: CHART_ARC_WIDTH_CUSTOM_MIN,
+        max: CHART_ARC_WIDTH_CUSTOM_MAX,
+        step: 1,
+        unit: "%",
+        visibleWhen: {
+          all: [
+            readingIs("arcWidthValue"),
+            { key: "arcWidth", equals: "custom" },
+            NOT_GAUGE_TICKS,
+          ],
+        },
       },
       bands: {
         kind: "string-array",
@@ -1113,10 +1174,9 @@ export const chartBinding: PrimitiveBinding = {
         // computeChartScene.ts:152,358. radar 도 읽는다 — center.inner 가 결측 꼭짓점을
         //   접는 반지름이자 격자 안쪽 경계다.
         //   ADR-306 — sunburst 는 가운데 구멍.
-        visibleWhen: {
-          key: "chartType",
-          oneOf: ["pie", "radial", "radar", ...reading("innerRadius")],
-        },
+        //   pie · radial · sunburst 의 구멍은 호 두께 (`arcWidth`) 가 정한다 (사용자 결정 2026-11-30) —
+        //   이 칸은 radar 만 낸다.
+        visibleWhen: { key: "chartType", equals: "radar" },
       },
       gridType: {
         kind: "enum",

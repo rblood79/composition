@@ -23,12 +23,14 @@ import {
   CHART_NO_DATA_TEXT,
   chartEmptyScene,
 } from "../sceneStates";
+import { CHART_ARC_ROOM, resolveChartArcWidth } from "../arcWidth";
 import type {
   ChartMetrics,
   ChartPaintRole,
   ChartProps,
   ChartRow,
   ChartScene,
+  ChartArcWidth,
   ChartShape,
   ChartSize,
   ChartSort,
@@ -147,10 +149,18 @@ export interface GaugeGeometry {
   sweep: number;
 }
 
+/**
+ * `arcWidth` 프리셋의 고정 두께 (px) — thin 5 = reaviz `RadialGaugeSeries` `arcWidth` 기본값. thick 은
+ * 반지름에서 정한다 (`gaugeGeometry`).
+ */
+const GAUGE_ARC_WIDTH = { thin: 5, medium: 10 } as const;
+
 export function gaugeGeometry(
   shape: ChartShape,
   outer: Rect,
   fontSize: number,
+  arcWidth?: ChartArcWidth,
+  arcWidthValue?: number,
 ): GaugeGeometry {
   const sweep = shape === "ring" ? 360 : shape === "semi" ? 180 : 240;
   const start = shape === "ring" ? 0 : -sweep / 2;
@@ -168,10 +178,23 @@ export function gaugeGeometry(
     shape === "ring"
       ? outer.y + outer.h / 2
       : outer.y + (room - radius * (1 + down)) / 2 + radius;
-  const thickness = Math.max(
+  // thick = 차트 크기를 따르는 두께 (≤ 반지름의 절반). thin · medium 은 고정 값이되 thick 을 넘지
+  //   않는다 — 작은 게이지 (반지름 < 59) 에서 Medium 10 이 Thick 8 보다 두꺼워지지 않게.
+  //   눈금 모양은 눈금 길이가 이 값에서 나온다 — 얇은 호 값으로 줄이지 않는다.
+  const thick = Math.max(
     Math.min(radius / 2, 8),
     Math.min(shape === "ring" ? 16 : 20, radius * 0.17),
   );
+  //   custom · full 은 바깥 절반 (`CHART_ARC_ROOM`) 의 % 그대로 — 가운데 숫자 자리는 남는다.
+  const arc = resolveChartArcWidth("gauge", { arcWidth, arcWidthValue });
+  const thickness =
+    shape === "ticks"
+      ? thick
+      : arc.kind === "percent"
+        ? (radius * CHART_ARC_ROOM.gauge * arc.percent) / 100
+        : arc.preset === "thick"
+          ? thick
+          : Math.min(thick, GAUGE_ARC_WIDTH[arc.preset]);
   return {
     cx: r2(cx),
     cy: r2(cy),
@@ -206,7 +229,13 @@ function gaugeScene(
       CHART_NO_DATA_TEXT,
       input.diagnostics,
     );
-  const g = gaugeGeometry(model.shape, outer, fontSize);
+  const g = gaugeGeometry(
+    model.shape,
+    outer,
+    fontSize,
+    props.arcWidth,
+    props.arcWidthValue,
+  );
   if (g.radius <= 0)
     return chartEmptyScene(
       frame.size,
@@ -349,11 +378,14 @@ function gaugeScene(
     const a = polarPoint(cx, cy, radius - thickness / 2, start);
     const b = polarPoint(cx, cy, radius - thickness / 2, start + sweep);
     const off = model.shape === "semi" ? fontSize : thickness / 2 + fontSize;
+    // 끝 글자는 아래 남긴 자리 (`labelRoom` — 글자 2 줄) 안에 — 두꺼운 호에서 상자 밖으로 밀리지 않게.
+    const labelY = (y: number) =>
+      r2(Math.min(y + off, outer.y + outer.h - fontSize * 0.6));
     marks.push(
       {
         kind: "text",
         x: a.x,
-        y: r2(a.y + off),
+        y: labelY(a.y),
         text: input.formatValue(model.min),
         anchor: "middle",
         baseline: "middle",
@@ -362,7 +394,7 @@ function gaugeScene(
       {
         kind: "text",
         x: b.x,
-        y: r2(b.y + off),
+        y: labelY(b.y),
         text: input.formatValue(model.max),
         anchor: "middle",
         baseline: "middle",

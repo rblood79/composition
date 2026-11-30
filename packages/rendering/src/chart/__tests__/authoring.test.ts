@@ -39,7 +39,7 @@ describe("ADR-209 공통 저작/데이터 계약", () => {
     ).toBe("default");
     expect(createChartInitialProps("pie", "chart-donut")).toMatchObject({
       chartType: "pie",
-      innerRadius: 60,
+      arcWidth: "medium",
       showTotal: true,
       centerLabel: "Total",
     });

@@ -133,7 +133,7 @@ describe("히트 판정 — 파이 조각", () => {
 
   it("도넛 구멍 안이면 null 이다", () => {
     const donut = computeChartScene(
-      props({ chartType: "pie", innerRadius: 60 }),
+      props({ chartType: "pie", arcWidth: "medium" }),
       ROWS,
       SIZE,
     ).tooltip!;

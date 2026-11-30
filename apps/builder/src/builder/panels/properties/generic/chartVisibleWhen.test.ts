@@ -14,6 +14,10 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
 import {
+  CHART_ARC_WIDTH_CUSTOM_MAX,
+  CHART_ARC_WIDTH_CUSTOM_MIN,
+  CHART_ARC_WIDTH_TYPES,
+  CHART_ARC_WIDTHS,
   CHART_DEFAULT_METRICS,
   CHART_DESCRIPTORS,
   computeChartScene,
@@ -70,12 +74,13 @@ function baseProps(chartType: ChartType): ChartProps {
   }
   // 기본값이 **다른 prop 을 가리는** 자리를 열어 둔다 — 오라클이 안 보고 지나치는 축을
   //   줄이는 것이 목적이다. showGrid=false 면 gridType 이, showLegend=false 면
-  //   legendPosition 이, innerRadius=0 이면 showTotal 이 아무 반응도 안 한다.
+  //   legendPosition 이, 구멍 없는 pie (호 두께 Full — pie 기본) 면 showTotal 이 아무 반응도 안 한다.
   props.color = "series";
   props.showAxis = true;
   props.showGrid = true;
   props.showLegend = true;
   props.innerRadius = 40;
+  props.arcWidth = "medium";
   props.showValueLabels = true;
   return props as unknown as ChartProps;
 }
@@ -92,6 +97,8 @@ const ALTERNATIVES: Record<string, unknown[]> = {
   showValueLabels: [false],
   colorBy: ["category"],
   innerRadius: [0, 70],
+  // 호 두께 (사용자 결정 2026-11-30) — pie · radial 의 구멍은 이 값에서만 나온다.
+  arcWidth: ["thick", "full"],
   gridType: ["circle"],
   // ADR-208 P2 — radar 격자·선 제어. 신규 prop 을 여기 안 넣으면 오라클이 그 축을
   //   아예 못 본다 (조건이 틀려도 조용히 통과).
@@ -164,6 +171,7 @@ function visibleFor(chartType: ChartType): Set<string> {
   conditionValues.showGrid = true;
   conditionValues.showLegend = true;
   conditionValues.innerRadius = 40;
+  conditionValues.arcWidth = "medium";
   conditionValues.showValueLabels = true;
   const visible = new Set<string>();
   for (const [key, contract] of Object.entries(contracts)) {
@@ -236,6 +244,7 @@ const FAMILY_ALTERNATIVES: Record<string, unknown[]> = {
   orientation: ["vertical"],
   sort: ["none", "ascending"],
   shape: ["thin", "line", "bar", "dots", "violin", "semi", "ring"],
+  arcWidth: ["medium", "thick"],
   cells: [50],
   columns: [5],
   // gauge (0 ~ 100) 와 candlestick (가격 6 만 대) 의 범위가 달라 후보를 둘 둔다.
@@ -431,19 +440,44 @@ describe("값에 달린 칸 — 그 값이 있을 때만 보인다", () => {
     );
   };
   it("pie — Center Label · Show Total only with a hole", () => {
-    const solid = shown({ chartType: "pie", innerRadius: 0 });
-    const donut = shown({ chartType: "pie", innerRadius: 60 });
+    // 구멍 = 호 두께 (`arcWidth`) 가 Full 이 아닐 때 — 값이 없으면 pie 기본 Full. 옛 innerRadius 는 읽지 않는다.
+    const solid = shown({ chartType: "pie", innerRadius: 60 });
+    const full = shown({ chartType: "pie", arcWidth: "full" });
+    const donut = shown({ chartType: "pie", arcWidth: "medium" });
+    expect(full.has("centerLabel")).toBe(false);
     expect(solid.has("centerLabel")).toBe(false);
     expect(solid.has("showTotal")).toBe(false);
     expect(donut.has("centerLabel")).toBe(true);
     expect(donut.has("showTotal")).toBe(true);
     // 구멍과 무관한 종류는 그대로 — radial 합계 · gauge 가운데 글자.
-    expect(shown({ chartType: "radial", innerRadius: 0 }).has("showTotal")).toBe(
-      true,
-    );
+    expect(
+      shown({ chartType: "radial", innerRadius: 0 }).has("showTotal"),
+    ).toBe(true);
     expect(
       shown({ chartType: "gauge", innerRadius: 0 }).has("centerLabel"),
     ).toBe(true);
+  });
+  it("Arc Width — every value is pickable on every arc type (a type switch leaves no stranded value)", () => {
+    const contract = acceptsContracts().arcWidth as unknown as {
+      options: { value: string; visibleWhen?: unknown }[];
+    };
+    const value = acceptsContracts().arcWidthValue as unknown as {
+      min: number;
+      max: number;
+    };
+    expect([value.min, value.max]).toEqual([
+      CHART_ARC_WIDTH_CUSTOM_MIN,
+      CHART_ARC_WIDTH_CUSTOM_MAX,
+    ]);
+    for (const chartType of CHART_ARC_WIDTH_TYPES) {
+      const values = { chartType, shape: "arc" };
+      expect(
+        contract.options
+          .filter((o) => evaluateVisibility(o.visibleWhen as never, values))
+          .map((o) => o.value),
+        chartType,
+      ).toEqual([...CHART_ARC_WIDTHS]);
+    }
   });
   it("scatter — Size Range only with a size field", () => {
     expect(shown({ chartType: "scatter" }).has("sizeRange")).toBe(false);
@@ -454,14 +488,14 @@ describe("값에 달린 칸 — 그 값이 있을 때만 보인다", () => {
   it("a solid pie draws the same with or without Center Label · Show Total", () => {
     const base = {
       ...baseProps("pie"),
-      innerRadius: 0,
+      arcWidth: "full",
     } as unknown as Record<string, unknown>;
     const plain = sceneOf(base as unknown as ChartProps);
     expect(
       sceneOf({ ...base, centerLabel: "Center" } as unknown as ChartProps),
     ).toBe(plain);
-    expect(
-      sceneOf({ ...base, showTotal: true } as unknown as ChartProps),
-    ).toBe(plain);
+    expect(sceneOf({ ...base, showTotal: true } as unknown as ChartProps)).toBe(
+      plain,
+    );
   });
 });

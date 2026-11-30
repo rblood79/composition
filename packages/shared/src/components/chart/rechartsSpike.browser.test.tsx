@@ -255,7 +255,9 @@ describe("ADR-209 G0 실제 Recharts 공개 API spike", () => {
     const props = sceneProps({
       chartType: "pie",
       stackType: "stacked",
-      innerRadius: 30,
+      // 구멍 30 % = 호 두께 70 % (pie · radial 의 구멍은 `arcWidth` 에서 — 사용자 결정 2026-11-30).
+      arcWidth: "custom",
+      arcWidthValue: 70,
     });
     const grid = buildSeriesGrid(rows, props, 8);
     const outer = 108,
@@ -331,7 +333,9 @@ describe("ADR-209 G0 실제 Recharts 공개 API spike", () => {
     const props = sceneProps({
       chartType: "radial",
       stackType: "stacked",
-      innerRadius: 20,
+      // 구멍 20 % = 호 두께 80 %.
+      arcWidth: "custom",
+      arcWidthValue: 80,
       endAngle: 180,
     });
     const grid = buildSeriesGrid(rows, props, 8);

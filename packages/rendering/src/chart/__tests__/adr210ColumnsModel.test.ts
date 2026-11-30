@@ -532,7 +532,7 @@ describe("T05 — 형식은 raw 에만, expand 축은 %, 기하 불변", () => {
         dimension: "month",
         metric: "value",
         chartType: "pie",
-        innerRadius: 60,
+        arcWidth: "medium",
         showTotal: true,
         valueFormat: "currency",
         valueCurrency: "KRW",

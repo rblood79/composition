@@ -13,7 +13,7 @@ import {
   CHART_DEFAULT_METRICS,
   CHART_DEFAULT_PROPS,
 } from "../../computeChartScene";
-import { getChartDescriptor } from "../../authoring";
+import { getChartDescriptor, getChartPresetId } from "../../authoring";
 import { areaFillGradient } from "../../marks/area";
 import { arcSlicePath } from "../../marks/pie";
 import type { ChartProps, ChartRow } from "../../types";
@@ -165,6 +165,132 @@ describe("ADR-306 G4 — gauge", () => {
       if (shape === "ticks") expect(ticks.length).toBeGreaterThanOrEqual(24);
       else expect(ticks).toHaveLength(0);
     }
+  });
+});
+
+describe("gauge 호 두께 — arcWidth (사용자 결정 2026-11-30, reaviz `arcWidth`)", () => {
+  const arcOf = (patch: Partial<ChartProps>) => {
+    const { props: p, rows } = sampled("gauge", patch);
+    const scene = kpiFamily.buildScene(p, rows, size, CHART_DEFAULT_METRICS);
+    const g = gaugeGeometry(
+      p.shape ?? "arc",
+      scene.plot,
+      CHART_DEFAULT_METRICS.fontSize,
+      p.arcWidth,
+      p.arcWidthValue,
+    );
+    return { p, scene, g };
+  };
+
+  it("Thin 5 (기본 — reaviz 기본값) · Medium 10 · Thick 은 전의 식 (반지름 17 %, 상한 20 · ring 16)", () => {
+    // prop 이 없는 게이지 (옛 문서 포함) 는 Thin 으로 읽는다.
+    expect(arcOf({}).p.arcWidth).toBeUndefined();
+    expect(arcOf({}).g.thickness).toBe(5);
+    expect(arcOf({ arcWidth: "thin" }).g.thickness).toBe(5);
+    expect(arcOf({ arcWidth: "medium" }).g.thickness).toBe(10);
+    const thick = arcOf({ arcWidth: "thick" }).g;
+    expect(thick.thickness).toBe(
+      Math.min(20, Math.round(thick.radius * 17) / 100),
+    );
+    expect(thick.thickness).toBeGreaterThan(10);
+    const ring = arcOf({ arcWidth: "thick", shape: "ring" }).g;
+    expect(ring.thickness).toBe(16);
+  });
+
+  it("바탕 호 · 값 호가 같은 두께로 그려진다 — 바탕은 전체 범위", () => {
+    for (const arcWidth of ["thin", "medium", "thick"] as const) {
+      const { scene, g } = arcOf({ arcWidth });
+      const inner = g.radius - g.thickness;
+      const track = scene.marks.find(
+        (m) => m.kind === "path" && m.fillRole === "grid",
+      );
+      expect(track && track.kind === "path" && track.d).toBe(
+        arcSlicePath(g.cx, g.cy, g.radius, inner, g.start, g.sweep),
+      );
+      const value = scene.marks.find(
+        (m) => m.kind === "path" && m.fillPaint === "accent",
+      );
+      expect(value && value.kind === "path" && value.d).toBe(
+        arcSlicePath(g.cx, g.cy, g.radius, inner, g.start, g.sweep * 0.73),
+      );
+    }
+  });
+
+  it("Custom · Full = 바깥 절반의 % (가운데 숫자 자리는 남는다)", () => {
+    const g = arcOf({ arcWidth: "custom", arcWidthValue: 20 }).g;
+    expect(g.thickness).toBeCloseTo(g.radius * 0.1, 1);
+    const wide = arcOf({ arcWidth: "custom", arcWidthValue: 90 }).g;
+    expect(wide.thickness).toBeCloseTo(wide.radius * 0.45, 1);
+    expect(arcOf({ arcWidth: "full" }).g.thickness).toBeCloseTo(
+      wide.radius / 2,
+      1,
+    );
+  });
+
+  it("끝 글자 (min · max) 는 어느 두께 · 모양에서도 상자 안", () => {
+    for (const shape of ["arc", "semi"] as const)
+      for (const patch of [
+        {},
+        { arcWidth: "thick" as const },
+        { arcWidth: "full" as const },
+        { arcWidth: "custom" as const, arcWidthValue: 100 },
+      ]) {
+        const { scene } = arcOf({ shape, ...patch });
+        const ends = scene.marks.filter(
+          (m) =>
+            m.kind === "text" && m.role === "tick" && /^(0|100)$/.test(m.text),
+        );
+        const label = `${shape} ${JSON.stringify(patch)}`;
+        expect(ends, label).toHaveLength(2);
+        for (const m of ends)
+          if (m.kind === "text")
+            expect(m.y, label).toBeLessThanOrEqual(scene.plot.y + scene.plot.h);
+      }
+  });
+
+  it("작은 게이지 — 두께는 반지름의 절반을 넘지 않는다", () => {
+    const outer = { x: 0, y: 0, w: 12, h: 40 };
+    for (const arcWidth of ["thin", "medium", "thick"] as const) {
+      const g = gaugeGeometry("ring", outer, 11, arcWidth);
+      expect(g.radius).toBe(6);
+      expect(g.thickness).toBeLessThanOrEqual(3);
+      expect(g.thickness).toBeGreaterThan(0);
+    }
+  });
+
+  it("어느 크기에서도 Thin ≤ Medium ≤ Thick — 작은 게이지에서 순서가 뒤집히지 않는다", () => {
+    for (const shape of ["arc", "semi", "ring"] as const)
+      for (let side = 8; side <= 640; side += 4) {
+        const outer = { x: 0, y: 0, w: side, h: side };
+        const [thin, medium, thick] = (
+          ["thin", "medium", "thick"] as const
+        ).map((arcWidth) => gaugeGeometry(shape, outer, 11, arcWidth));
+        expect(thin.thickness).toBeLessThanOrEqual(medium.thickness);
+        expect(medium.thickness).toBeLessThanOrEqual(thick.thickness);
+      }
+    // 반지름 40 — 전의 식은 8 이라 Medium (10) 이 Thick 보다 두꺼워지던 자리.
+    const small = { x: 0, y: 0, w: 80, h: 80 };
+    expect(gaugeGeometry("ring", small, 11, "thick").thickness).toBe(8);
+    expect(gaugeGeometry("ring", small, 11, "medium").thickness).toBe(8);
+    expect(gaugeGeometry("ring", small, 11, "thin").thickness).toBe(5);
+  });
+
+  it("프리셋 판정은 arcWidth 와 무관하다 — 두께를 골라도 「Custom」 이 되지 않는다", () => {
+    const { props: p } = sampled("gauge");
+    expect(getChartPresetId("gauge", p)).toBe("default");
+    for (const arcWidth of ["thin", "medium", "thick"] as const)
+      expect(getChartPresetId("gauge", { ...p, arcWidth })).toBe("default");
+    for (const preset of getChartDescriptor("gauge").presets)
+      expect(Object.keys(preset.patch)).not.toContain("arcWidth");
+  });
+
+  it("Ticks 모양은 arcWidth 를 읽지 않는다 — 눈금 길이 그대로", () => {
+    const lines = (arcWidth: ChartProps["arcWidth"]) =>
+      arcOf({ shape: "ticks", arcWidth }).scene.marks.filter(
+        (m) => m.kind === "line" && m.role === "grid",
+      );
+    expect(lines("thin")).toEqual(lines("thick"));
+    expect(lines("medium")).toEqual(lines("thick"));
   });
 });
 

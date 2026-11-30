@@ -43,6 +43,7 @@ import {
 } from "./presentation";
 import type { ResolvedChartPresentation } from "./presentation";
 import { buildSeriesGrid, sortCategories } from "./series";
+import { withChartArcHole } from "./arcWidth";
 import { resolveChartRoleDefaults, validateChartRoles } from "./roles";
 import type { SeriesGrid } from "./series";
 import { resolveTimeAxisModel } from "./timeAxis";
@@ -203,7 +204,7 @@ export function resolveChartModel(
   view: ChartModelView,
 ): ChartModel {
   // ADR-312 Decision 8 — DOM leg 도 같은 기본 열 이름을 읽는다 (scene 경로와 같은 함수 — 여러 번 불러도 같다).
-  const props = resolveChartRoleDefaults(inputProps, rows);
+  const props = withChartArcHole(resolveChartRoleDefaults(inputProps, rows));
   const { metrics } = view;
   // ADR-312 — 공통 역할 검증 (`validateChartRoles`) 을 표시 설정 진단에 합친다: 오류면 설정 오류로 (두 leg 가
   //   `presentation.ok` 하나를 읽는다), 경고는 그대로 실린다.

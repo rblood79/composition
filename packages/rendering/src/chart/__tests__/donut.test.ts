@@ -55,14 +55,15 @@ describe("arcSlicePath", () => {
 });
 
 describe("도넛", () => {
-  it("innerRadius 가 0 이면 조각은 중심에서 시작하고 fillRule 이 없다", () => {
+  // pie 의 구멍은 호 두께 (`arcWidth`) 에서 나온다 — 기본 Full = 구멍 없음 (사용자 결정 2026-11-30).
+  it("호 두께 Full (pie 기본) 이면 조각은 중심에서 시작하고 fillRule 이 없다", () => {
     const [slice] = paths();
     expect(slice.d).toContain("L ");
     expect(slice.fillRule).toBeUndefined();
   });
 
-  it("innerRadius > 0 이면 evenodd 고리가 된다", () => {
-    const [slice] = paths({ innerRadius: 50 });
+  it("호 두께가 Full 이 아니면 evenodd 고리가 된다", () => {
+    const [slice] = paths({ arcWidth: "custom", arcWidthValue: 50 });
     expect(slice.fillRule).toBe("evenodd");
     // 바깥 호 + 안쪽 호 = A 명령 2개
     expect((slice.d.match(/ A /g) ?? []).length).toBe(2);
@@ -70,7 +71,7 @@ describe("도넛", () => {
 
   it("구멍 안 합계는 전체 합과 배율을 함께 싣는다", () => {
     const scene = computeChartScene(
-      props({ innerRadius: 60, showTotal: true }),
+      props({ arcWidth: "medium", showTotal: true }),
       ROWS,
       SIZE,
     );
@@ -88,7 +89,7 @@ describe("도넛", () => {
 
   it("구멍이 글자보다 작으면 합계를 그리지 않는다", () => {
     const scene = computeChartScene(
-      props({ innerRadius: 5, showTotal: true }),
+      props({ arcWidth: "custom", arcWidthValue: 95, showTotal: true }),
       ROWS,
       SIZE,
     );

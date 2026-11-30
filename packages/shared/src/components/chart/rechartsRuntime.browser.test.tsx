@@ -21,6 +21,15 @@ afterEach(() => {
   root?.unmount();
   host?.remove();
 });
+/**
+ * 가운데 구멍 30 % — radar 는 `innerRadius` (격자 안쪽 경계), pie · radial 은 호 두께 70 % (`arcWidth` —
+ * 사용자 결정 2026-11-30, `innerRadius` 를 읽지 않는다).
+ */
+const HOLE_30 = {
+  innerRadius: 30,
+  arcWidth: "custom",
+  arcWidthValue: 70,
+} as const;
 const size = { width: 320, height: 240 };
 const rows = [
   { category: "A", value: 10, series: "one" },
@@ -193,7 +202,8 @@ describe("ADR-209 실제 runtime adapter의 최종 기하", () => {
         chartType: "radial",
         startAngle,
         endAngle,
-        innerRadius: 40,
+        arcWidth: "custom",
+        arcWidthValue: 60,
         showValueLabels: true,
         showTotal: true,
       }));
@@ -225,7 +235,7 @@ describe("ADR-209 실제 runtime adapter의 최종 기하", () => {
     for (const orientation of ["vertical", "horizontal"] as const)
       it(`${chartType} ${orientation} 값 레이블`, async () =>
         check(
-          { chartType, orientation, showValueLabels: true, innerRadius: 30 },
+          { chartType, orientation, showValueLabels: true, ...HOLE_30 },
           rows.map((row, i) => ({ ...row, value: i === 2 ? -12 : row.value })),
         ));
   for (const chartType of [
@@ -238,7 +248,7 @@ describe("ADR-209 실제 runtime adapter의 최종 기하", () => {
   ] as const)
     it(`${chartType} 한 범주`, async () =>
       check(
-        { chartType, showValueLabels: true, showTotal: true, innerRadius: 30 },
+        { chartType, showValueLabels: true, showTotal: true, ...HOLE_30 },
         rows.filter((row) => row.category === "A"),
       ));
   // 음수 누적 면 — 선 · 점 · 값 글자가 0 에서 먼 경계 (값이 바뀌는 쪽) 에 놓인다. DOM 은 Recharts 가
@@ -340,7 +350,7 @@ describe("ADR-209 실제 runtime adapter의 최종 기하", () => {
   for (const chartType of ["radar", "radial"] as const)
     it(`${chartType} 전체 음수`, async () =>
       check(
-        { chartType, innerRadius: 30 },
+        { chartType, ...HOLE_30 },
         rows.map((row) => ({ ...row, value: -row.value })),
       ));
   for (const chartType of [
@@ -352,7 +362,7 @@ describe("ADR-209 실제 runtime adapter의 최종 기하", () => {
     "radial",
   ] as const)
     it(`${chartType} 음수·결측·중복`, async () =>
-      check({ chartType, innerRadius: 30, stackType: "stacked" }, [
+      check({ chartType, ...HOLE_30, stackType: "stacked" }, [
         ...rows.filter(
           (row) => !(row.category === "B" && row.series === "two"),
         ),
