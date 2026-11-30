@@ -5303,6 +5303,14 @@ export function catalogDerivedPropsDependents(
         )
       : []),
   ];
+  /** A toggle's label · glyph inside its button — they take the toggle's state color. */
+  const toggleLabels = (toggle: CatalogConsumerNode) =>
+    partChildrenOf(toggle, get, typeOf).flatMap((button) =>
+      partChildrenOf(button, get, typeOf).filter(
+        (label) =>
+          catalogToggleButtonGlyphOwner(label, get, typeOf)?.id === toggle.id,
+      ),
+    );
   return [
     ...items,
     ...partChildrenOf(owner, get, typeOf).filter(
@@ -5312,13 +5320,7 @@ export function catalogDerivedPropsDependents(
     ...[owner, ...items].flatMap((item) => [
       ...catalogItemLabels(item, get, typeOf),
       ...(["Checkbox", "Radio", "Switch"].includes(typeOf(item))
-        ? partChildrenOf(item, get, typeOf).flatMap((button) =>
-            partChildrenOf(button, get, typeOf).filter(
-              (label) =>
-                catalogToggleButtonGlyphOwner(label, get, typeOf)?.id ===
-                item.id,
-            ),
-          )
+        ? toggleLabels(item)
         : []),
       ...(["ToggleButton", "ActionButton", "Button"].includes(typeOf(item))
         ? partChildrenOf(item, get, typeOf).filter(
@@ -5328,8 +5330,13 @@ export function catalogDerivedPropsDependents(
         : []),
       // (its selection indicators — their bar follows the Tab's orientation, ADR-256 Phase 5e)
       ...catalogSelectionIndicators(item, get, typeOf),
-      // (its selection checkboxes — the item's selection and selectability, Phase 5f)
-      ...catalogSelectionCheckboxes(item, get, typeOf),
+      // (its selection checkboxes — the item's selection and selectability, Phase 5f — and each
+      //  one's label after it: a label takes its check box's disabled color, which the list's
+      //  `selectionMode` turns on and off.)
+      ...catalogSelectionCheckboxes(item, get, typeOf).flatMap((box) => [
+        box,
+        ...toggleLabels(box),
+      ]),
       // (a TreeItem's chevron and label — they take a disabled item's color, which its Tree's
       //  `disabledKeys` can turn on: 부록 D.3 2단계)
       ...(item !== owner ? catalogTreeChevrons(item, get, typeOf) : []),
@@ -5381,15 +5388,28 @@ function fieldSubparts(
     (typeOf(owner) === "SearchField" && typeOf(child) === "Button")
       ? [child, ...partChildrenOf(child, get, typeOf).flatMap(inner)]
       : [child];
-  return partChildrenOf(owner, get, typeOf)
-    .flatMap(inner)
-    .filter(
-      (child) =>
-        fieldSubpartProps(child, get, typeOf) !== undefined ||
-        typeOf(child) === "Input" ||
-        // (ADR-259 Phase 2: a prefix box shows its field's quiet · invalid state.)
-        !!catalogFieldBox(child, get, typeOf),
-    );
+  return (
+    partChildrenOf(owner, get, typeOf)
+      .flatMap(inner)
+      .filter(
+        (child) =>
+          fieldSubpartProps(child, get, typeOf) !== undefined ||
+          typeOf(child) === "Input" ||
+          // (A TokenField's input and a field's own button — a ComboBox's · DatePicker's trigger, a
+          //  NumberField's steppers: the field's disabled state. A ComboBox disabled in the panel
+          //  kept an enabled trigger until the document was opened again.)
+          typeOf(child) === "TokenInput" ||
+          typeOf(child) === "Button" ||
+          // (ADR-259 Phase 2: a prefix box shows its field's quiet · invalid state.)
+          !!catalogFieldBox(child, get, typeOf),
+      )
+      // (…and the button's glyph · label after it — they take its state color.)
+      .flatMap((child) =>
+        typeOf(child) === "Button"
+          ? [child, ...childrenOf(child, get)]
+          : [child],
+      )
+  );
 }
 
 function derivedDependents(

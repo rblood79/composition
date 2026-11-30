@@ -165,6 +165,7 @@ import { catalogPickerMenuWidth } from "./pickerMenuWidth";
 import { PICKER_POPOVER_TYPES } from "./pickerSelection";
 import {
   catalogCascaderItemDependents,
+  catalogCascaderList,
   catalogCascaderOfItemsRecord,
   catalogCascaderOpenRecords,
   CASCADER_TREE_INDENT,
@@ -194,6 +195,7 @@ import { catalogVirtualGridStyle } from "./virtualGrid";
 import {
   CATALOG_DRAG_COLUMN_WIDTH,
   catalogCellSpan,
+  catalogTableSelectionColumn,
   catalogTableTrackDependents,
   catalogTrackTableOf,
 } from "./tableTracks";
@@ -956,6 +958,14 @@ function collapsedChildren(
 /** Every graph source a record reads: its own and those of its collapsed layers. */
 /** ADR-326 HC4 — queued records under one record from which they resolve together. */
 const BULK_PRUNED_MIN = 16;
+/** A Table's own parts — a prop of one can change what the Table's column projection draws. */
+const TABLE_PART_TYPES: ReadonlySet<string> = new Set([
+  "TableHeader",
+  "Column",
+  "TableBody",
+  "Row",
+  "Cell",
+]);
 function recordSources(record: CatalogConsumerNode): readonly string[] {
   return record.collapsedSourceIds
     ? [record.sourceId, ...record.collapsedSourceIds]
@@ -4792,6 +4802,11 @@ export class CatalogCompositionRoot {
       const allowed = new Set<string>();
       const ownedNext = new Map<string, NodeId>();
       const scanAll = new Set<string>();
+      // (A node an instance stands at a template position — a `replace` override, an instance
+      //  property's pick: the resolver asks for the position it replaces, at the path it projects
+      //  the template on. 2026-11-29: a Table picked by an instance property was no region —
+      //  `RESOLVED_REGION_MISSING`, its prop write undone.)
+      const replaced = new Map<string, readonly string[]>();
       for (
         let cursor: CatalogConsumerNode | undefined = region;
         cursor;
@@ -4799,6 +4814,18 @@ export class CatalogCompositionRoot {
       ) {
         allowed.add(cursor.id);
         for (const id of cursor.collapsedIds ?? []) allowed.add(id);
+        const holder = this.runtime.graph.ownerOf(cursor.sourceId as NodeId);
+        const held = holder ? this.runtime.graph.getEntry(holder) : undefined;
+        if (held?.kind === "node")
+          for (const override of held.descendantOverrides)
+            if (
+              override.kind === "replace" &&
+              override.replacementId === cursor.sourceId
+            )
+              replaced.set(
+                override.address.templatePath.at(-1)!,
+                cursor.instancePath,
+              );
         const parent = this.records.get(cursor.parentId);
         if (parent) {
           const hop = this.ownedHop(parent, cursor);
@@ -4809,9 +4836,20 @@ export class CatalogCompositionRoot {
       const inside = (path: readonly string[]) =>
         path.length >= region.instancePath.length &&
         region.instancePath.every((id, index) => path[index] === id);
+      const replaces = (id: string, path: readonly string[]) => {
+        const at = replaced.get(id);
+        return (
+          !!at &&
+          path
+            .slice(0, Math.min(path.length, at.length))
+            .every((step, index) => step === at[index])
+        );
+      };
       selection = {
         include: (id, path) =>
-          inside(path) || allowed.has(`${path.join("/")}::${id}`),
+          inside(path) ||
+          allowed.has(`${path.join("/")}::${id}`) ||
+          replaces(id, path),
         ownedChildren: (id, path) => {
           const key = `${path.join("/")}::${id}`;
           if (inside(path) || scanAll.has(key)) return undefined;
@@ -4918,10 +4956,20 @@ export class CatalogCompositionRoot {
     for (const [id, record] of output)
       if (catalogHiddenAtRest(record, get, this.typeOf, this.originBodyOpen))
         output.set(id, { ...record, hidden: true });
-    for (const [id, record] of output) {
+    // (Owner first — `output` holds a record after its children: a part reads its owner's derived
+    //  values (a SelectBox's check box its group's disabled, an ActionButton's badge its bar's
+    //  static scheme), as a step's dependents read the planned owner.)
+    const derived = new Set<string>();
+    const derive = (id: string) => {
+      const record = output.get(id);
+      if (!record || derived.has(id)) return;
+      derived.add(id);
       const derivedProps = this.derivedOf(record, get);
       if (derivedProps) output.set(id, { ...record, derivedProps });
-    }
+      for (const child of record.children) derive(child);
+    };
+    derive(topId);
+    for (const id of [...output.keys()].reverse()) derive(id);
     for (const [id, record] of output) {
       const inheritedText = inheritedTextOf(
         record,
@@ -8447,16 +8495,39 @@ export class CatalogCompositionRoot {
           )
         )
           continue;
-        const stack = [...instance.children];
+        // (ADR-326 후속 3 — a Cascader's rows keep their records: an owned node takes no template
+        //  binding (`resolveOwnedNode` — its props are its own; a nested composite binds its own
+        //  template), so the nodes the instance owns under its list — the items, their parts —
+        //  resolve as they did. Its `label` re-resolved the 27,807 records of 5,000 bound leaves —
+        //  4.3 s a write — for the one Label that reads it. The rows' derived state follows the
+        //  field's own dependents, `catalogCascaderItemDependents`. Every other composite keeps
+        //  every record: its items' derived values lean on this pass — a Menu's check marks, a
+        //  Pagination's parts.)
+        const rows =
+          this.typeOf(instance) === "Cascader"
+            ? catalogCascaderList(
+                instance,
+                (id) => this.records.get(id),
+                this.typeOf,
+              )?.id
+            : undefined;
+        const owned = (record: CatalogConsumerNode): boolean => {
+          const path = record.instancePath as readonly string[];
+          const first = path[path.indexOf(nodeId) + 1];
+          return first !== undefined && graph.ownerOf(first) === nodeId;
+        };
+        const stack = instance.children.map((id) => ({ id, row: false }));
         while (stack.length) {
-          const record = this.records.get(stack.pop()!);
+          const { id, row } = stack.pop()!;
+          const record = this.records.get(id);
           if (
             !record ||
             !(record.instancePath as readonly string[]).includes(nodeId)
           )
             continue;
-          dependents.push(record.id);
-          stack.push(...record.children);
+          if (!row || !owned(record)) dependents.push(record.id);
+          for (const child of record.children)
+            stack.push({ id: child, row: row || id === rows });
         }
       }
     }
@@ -8480,6 +8551,13 @@ export class CatalogCompositionRoot {
      * child scanned): `within` gives a record under it as its own pruned resolution would.
      */
     subtree = false,
+    /**
+     * ADR-326 후속 3 — of the subtree, only these records and the records above them (each on its
+     * own path — a node the document owns under it whole): a bound Cascader's 31 queued parts
+     * projected its 5,000 rows' hierarchy once more — 350 ms of a 390 ms label write. The caller
+     * says where that is safe (`bulkPruned`).
+     */
+    wanted?: ReadonlySet<string>,
   ): {
     top: ResolvedCatalogNode;
     resolved: ResolvedCatalogNode;
@@ -8517,16 +8595,49 @@ export class CatalogCompositionRoot {
       cursor = parent;
     }
     if (subtree) {
-      // (Every record under it is on the path, and each owned child list under it is read whole.)
-      scanAll.add(position(before.id));
+      // (Every record under it is on the path, and each owned child list under it is read whole —
+      //  with `wanted`, the records on a wanted record's path and the child lists that lead to one.)
+      const kept = wanted ? new Set<string>() : undefined;
+      if (kept) {
+        const holds = (id: string): boolean => {
+          const record = this.records.get(id);
+          return !!record && (wanted!.has(id) || record.children.some(holds));
+        };
+        const whole = (id: string) => {
+          const record = this.records.get(id);
+          if (!record) return;
+          kept.add(id);
+          record.children.forEach(whole);
+        };
+        const keep = (id: string): boolean => {
+          const record = this.records.get(id);
+          if (!record) return false;
+          // (A node the document owns — not a library template's position: whole once anything
+          //  in it is wanted. What stands beside a record in it may be read — a Table an author
+          //  put in a Cascader's Popover names its cells by its Columns.)
+          if (!record.sourceId.startsWith("lib:")) {
+            if (!holds(id)) return false;
+            whole(id);
+            return true;
+          }
+          let any = wanted!.has(id);
+          for (const child of record.children) if (keep(child)) any = true;
+          if (any) kept.add(id);
+          return any;
+        };
+        for (const child of before.children) keep(child);
+      }
+      const leads = (record: CatalogConsumerNode) =>
+        !kept || record.children.some((child) => kept.has(child));
+      if (leads(before)) scanAll.add(position(before.id));
       const stack = [...before.children];
       while (stack.length) {
         const record = this.records.get(stack.pop()!);
-        if (!record) continue;
+        if (!record || (kept && !kept.has(record.id))) continue;
         allowed.add(position(record.id));
         for (const layerId of record.collapsedIds ?? [])
           allowed.add(position(layerId));
-        scanAll.add(position(record.id));
+        if (leads(record)) scanAll.add(position(record.id));
         chain.push(record);
         stack.push(...record.children);
       }
@@ -8621,10 +8732,13 @@ export class CatalogCompositionRoot {
     counts: { resolverVisits: number; includeChecks: number },
     // (Records anchored while the step runs — a Cascader's size, below.)
     anchorOf = new Map<string, string>(),
+    /** The queue as it grows (the records an anchor's resolution follows — `wanted`). */
+    queued: ReadonlySet<string> = new Set(queue),
+    /** Whether a record in a Table resolves with its Table (not in a style-only step). */
+    tables = true,
   ): (
     id: string,
   ) => { top: ResolvedCatalogNode; resolved: ResolvedCatalogNode } | undefined {
-    const queued = new Set(queue);
     const under = new Map<string, number>();
     for (const id of queue)
       for (
@@ -8639,34 +8753,81 @@ export class CatalogCompositionRoot {
         count >= BULK_PRUNED_MIN ? [id] : [],
       ),
     );
-    for (const id of queue) {
-      // (The outermost anchor at or above the record.)
-      let anchor: string | undefined;
+    // (A Table projects its Columns onto its header, rows and cells — a Column's place, a cell's
+    //  Column key, the Table's own column list (`catalogProjectTableColumns`): a record in a Table
+    //  resolves with the whole Table. On its own path the Table has no other Column — the third
+    //  Column's align wrote its place as the first's, a cell's opacity dropped its range key.)
+    const tableOf = new Map<string, string | undefined>();
+    /** The outermost anchor — a bulk anchor or a Table — at or above the record. */
+    const anchorAbove = (id: string) => {
+      // (A Table's own parts carry the projection's marks; a record in a cell — its Text — is
+      //  its own on its path.)
+      const type = tables ? this.typeOf(this.records.get(id)!) : "";
+      let anchor =
+        type === "Table" || TABLE_PART_TYPES.has(type)
+          ? this.tableAbove(id, tableOf)
+          : undefined;
       for (
-        let record = this.records.get(id);
+        let record = this.records.get(anchor ?? id);
         record;
         record = this.records.get(record.parentId)
       )
         if (anchors.has(record.id)) anchor = record.id;
+      return anchor;
+    };
+    for (const id of queue) {
+      const anchor = anchorAbove(id);
       if (anchor) anchorOf.set(id, anchor);
     }
     const resolved = new Map<string, ReturnType<typeof this.resolvePruned>>();
+    /** The anchors resolved whole (a record queued after its anchor resolved was not followed). */
+    const whole = new Set<string>();
+    const resolve = (anchor: string, wanted?: ReadonlySet<string>) => {
+      const bulk = this.resolvePruned(
+        this.runtime.graph,
+        anchor,
+        breakpoint,
+        counts,
+        true,
+        wanted,
+      );
+      resolved.set(anchor, bulk);
+      if (!wanted) whole.add(anchor);
+      return bulk;
+    };
+    /**
+     * The records an anchor's resolution may follow alone: a Cascader's own parts — no queued
+     * record under its list. Any other anchor resolves whole: a record may read what stands beside
+     * it (a Table's cells are named by its Columns — `_columnKey`, the cell ranges' key; six
+     * Tables and their cells written in one step lost it on their own paths).
+     */
+    const partsOf = (anchor: string): ReadonlySet<string> | undefined => {
+      const field = this.records.get(anchor);
+      if (!field || this.typeOf(field) !== "Cascader") return undefined;
+      const list = catalogCascaderList(
+        field,
+        (id) => this.records.get(id),
+        this.typeOf,
+      );
+      if (!list) return undefined;
+      for (const stack = [...list.children]; stack.length;) {
+        const id = stack.pop()!;
+        if (queued.has(id)) return undefined;
+        stack.push(...(this.records.get(id)?.children ?? []));
+      }
+      return queued;
+    };
     return (id) => {
-      const anchor = anchorOf.get(id);
+      // (A record queued while the step runs — a Table's density reaches its Columns — is anchored
+      //  as it is asked for.)
+      const anchor = anchorOf.get(id) ?? anchorAbove(id);
       if (!anchor) return undefined;
-      let bulk = resolved.get(anchor);
-      if (!bulk)
-        resolved.set(
-          anchor,
-          (bulk = this.resolvePruned(
-            this.runtime.graph,
-            anchor,
-            breakpoint,
-            counts,
-            true,
-          )),
-        );
-      return bulk.within?.(id);
+      const bulk = resolved.get(anchor) ?? resolve(anchor, partsOf(anchor));
+      return (
+        bulk.within?.(id) ??
+        // (Queued since — a Cascader's size reaches its rows while the step runs: once, whole.)
+        (whole.has(anchor) ? undefined : resolve(anchor).within?.(id))
+      );
     };
   }
 
@@ -8711,10 +8872,82 @@ export class CatalogCompositionRoot {
     });
   }
 
+  /** The outermost Table at or above a record (`memo` — a step's). */
+  private tableAbove(
+    id: string,
+    memo: Map<string, string | undefined>,
+  ): string | undefined {
+    const record = this.records.get(id);
+    if (!record) return undefined;
+    if (memo.has(id)) return memo.get(id);
+    const table =
+      this.tableAbove(record.parentId, memo) ??
+      (this.typeOf(record) === "Table" ? id : undefined);
+    memo.set(id, table);
+    return table;
+  }
+
+  /**
+   * The Table whose column projection reads a record (`catalogProjectTableColumns`): the outermost
+   * Table above a Table, one of its parts (the projection marks them, orders their children) or
+   * anything in a header (a Column's label, its selection Checkbox, a frame holding one). What a
+   * body cell holds is not read — it resolves on its own.
+   */
+  private tableReading(
+    id: string,
+    memo: Map<string, string | undefined>,
+  ): string | undefined {
+    const table = this.tableAbove(id, memo);
+    if (!table) return undefined;
+    const own = this.typeOf(this.records.get(id)!);
+    if (own === "Table" || TABLE_PART_TYPES.has(own)) return table;
+    for (
+      let record = this.records.get(this.records.get(id)!.parentId);
+      record && record.id !== table;
+      record = this.records.get(record.parentId)
+    )
+      if (this.typeOf(record) === "TableHeader") return table;
+    return undefined;
+  }
+
+  /**
+   * Whether what a record holds changed the selection part above it: a Cell · a Column holding
+   * the selection checkbox — in it or one frame down, `catalogTableSelectionColumn` (the Canvas's
+   * own reading) — is its Table's selection part, hidden in a Table that selects no rows. The one
+   * content of a body cell a Table part reads: read on the resolved records, before and `after`
+   * (a slot from a `{{ }}` template · an instance's override is the record's).
+   */
+  private selectionPartChanged(
+    id: string,
+    after: (id: string) => CatalogConsumerNode | undefined,
+  ): boolean {
+    const part = this.records.get(this.records.get(id)?.parentId ?? "");
+    if (!part || !TABLE_PART_TYPES.has(this.typeOf(part))) return false;
+    return (
+      catalogTableSelectionColumn(
+        part,
+        (key) => this.records.get(key),
+        this.typeOf,
+      ) !== catalogTableSelectionColumn(part, after, this.typeOf)
+    );
+  }
+
   private planInstances(
     sourceIds: ReadonlySet<string>,
     extraRecords: readonly string[] = [],
     ownedStructure = false,
+    /**
+     * The step writes styles only (visual · layout · sizing of nodes): no record's props change.
+     * A record in a Table then resolves on its own path and keeps its props — the marks the
+     * Table's column projection wrote on them (a whole Table resolved for one cell's opacity was
+     * 67 ms at 400 rows).
+     */
+    styleOnly = false,
+    /**
+     * The step's Tables resolve again as regions (`tableProjectionWrites`): what this plans in
+     * them is dropped, so their records follow their own paths here — not the whole Table twice.
+     */
+    tableRegions = false,
   ): {
     resolverVisits: number;
     includeChecks: number;
@@ -8727,10 +8960,24 @@ export class CatalogCompositionRoot {
     const queue: string[] = [];
     for (const sourceId of sourceIds)
       queue.push(...(this.sourceInstances.get(sourceId) ?? []));
-    for (const id of extraRecords) if (!queue.includes(id)) queue.push(id);
+    // (A Set, not `queue.includes`: a bound Cascader's 27,807 dependents were 386 M comparisons —
+    //  1.7 s of a 4.3 s label write.)
     const queued = new Set(queue);
+    for (const id of extraRecords)
+      if (!queued.has(id)) {
+        queued.add(id);
+        queue.push(id);
+      }
+    const tableOf = new Map<string, string | undefined>();
     const late = new Map<string, string>();
-    const bulk = this.bulkPruned(queue, this.breakpoint, counts, late);
+    const bulk = this.bulkPruned(
+      queue,
+      this.breakpoint,
+      counts,
+      late,
+      queued,
+      !styleOnly && !tableRegions,
+    );
     for (let index = 0; index < queue.length; index++) {
       const id = queue[index];
       const before = this.records.get(id)!;
@@ -8777,6 +9024,18 @@ export class CatalogCompositionRoot {
         sizing: resolved.sizing,
         ...(resolved.stateVisual ? { stateVisual: resolved.stateVisual } : {}),
         ...authoredFields(resolved),
+        // (A style-only step: a Table's record keeps its props — and what its props are read from.)
+        ...(styleOnly && this.tableAbove(id, tableOf)
+          ? {
+              props: before.props,
+              ...(before.templateProps
+                ? { templateProps: before.templateProps }
+                : {}),
+              ...(before.valueTemplate
+                ? { valueTemplate: before.valueTemplate }
+                : {}),
+            }
+          : {}),
         ...domAttributes(top, resolved),
         slot: top.slot ?? resolved.slot,
         name: top.name ?? resolved.name,
@@ -9183,6 +9442,17 @@ export class CatalogCompositionRoot {
     // reads them): re-plan them against the planned records.
     for (const update of [...updates])
       for (const thumb of [
+        // (Its own derived values first when they changed — its parts read them: a ProgressBar's
+        //  label · value take the bar's static scheme (`catalogStaticScheme`), and a bar turned
+        //  from `auto` to white still held the black `auto` had resolved to. It is derived once
+        //  more after its dependents, below — what it reads of them.)
+        ...(update.record.derivedProps &&
+        !sameFields(
+          update.record.derivedProps,
+          this.derivedOf(update.record, get) ?? {},
+        )
+          ? [update.record]
+          : []),
         ...catalogSliderThumbs(update.record, get, this.typeOf),
         // A TreeItem's chevron button is indented by the item's level.
         ...catalogTreeChevrons(update.record, get, this.typeOf),
@@ -9341,7 +9611,80 @@ export class CatalogCompositionRoot {
    * columns). Those take the structure path — the row records come and go. So does a bound node's
    * own height (a bound list samples its rows only while it grows with them).
    */
-  private touchesTableRows(result: CatalogTransactionResult): boolean {
+  /**
+   * The Tables whose column projection a step's prop writes can change. A Table's own props, its
+   * parts' (TableHeader · Column · TableBody · Row · Cell) and those of anything in its header (a
+   * Column's label Text, its selection Checkbox's slot) decide what the projection draws — the
+   * marks on the header, rows and cells (a Column's place, a cell's Column key, the Table's
+   * column list) and, with pinned Columns · a cell's span, the order of the header's and the rows'
+   * children. Such a Table's subtree resolves again as a region (`plan`).
+   *
+   * `pure`: every write of the step is a node's prop · style in one of those Tables — the regions
+   * are all it changes. A step that also writes outside them resolves its roots.
+   *
+   * Found 2026-11-29: a Table that is not bound lost its column list on its own prop, a later
+   * Column its place on its `align`; a cell's `colSpan` in a Table with a pinned Column left the
+   * header in the old order. A style write changes no prop (`planInstances` `styleOnly`).
+   */
+  private tableProjectionWrites(
+    result: CatalogTransactionResult,
+  ): { tables: ReadonlySet<string>; pure: boolean } | undefined {
+    const tableOf = new Map<string, string | undefined>();
+    const tables = new Set<string>();
+    for (const op of result.forward) {
+      if (op.kind !== "patchNodeProp") continue;
+      for (const recordId of this.sourceInstances.get(op.id) ?? []) {
+        // (A Table in a cell of a Table is a Table too — the region is the outermost one's.)
+        const table = this.tableReading(recordId, tableOf);
+        if (table) tables.add(table);
+      }
+    }
+    if (!tables.size) return undefined;
+    const pure = result.forward.every(
+      (op) =>
+        (op.kind === "patchNodeProp" ||
+          op.kind === "patchNodeVisual" ||
+          op.kind === "patchNodeSizing" ||
+          op.kind === "patchNodeLayout") &&
+        [...(this.sourceInstances.get(op.id) ?? [])].every((recordId) =>
+          tables.has(this.tableAbove(recordId, tableOf) ?? ""),
+        ),
+    );
+    return { tables, pure };
+  }
+
+  /**
+   * The Tables' subtrees resolved again as regions, or `undefined` when one of them is no region
+   * of its root (the resolver did not reach it on its path — the step resolves its root instead).
+   */
+  private planTableRegions(
+    tables: ReadonlySet<string>,
+    result: CatalogTransactionResult,
+  ): ConsumePlan | undefined {
+    try {
+      return this.planBindingOwners(
+        new Set([...tables].map((id) => this.records.get(id)!.sourceId)),
+        result,
+      );
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        error.message.startsWith("RESOLVED_REGION_MISSING")
+      )
+        return undefined;
+      throw error;
+    }
+  }
+
+  private touchesTableRows(
+    result: CatalogTransactionResult,
+    /**
+     * The step's Tables resolve again as regions (`tableProjectionWrites`, pure): what a Column's
+     * projection props · the Table's column menu switches · a hidden Column's mark change is in
+     * those regions — not a reason to resolve the root.
+     */
+    regions = false,
+  ): boolean {
     const graph = this.runtime.graph;
     const boundTable = (id: string | undefined): boolean => {
       const entry = id ? graph.getEntry(id) : undefined;
@@ -9388,11 +9731,12 @@ export class CatalogCompositionRoot {
       // with it (`catalogProjectTableColumns`: a structure change of the Table's subtree). Live
       // (2026-11-20): on a Table that is not bound the Column alone was resolved again, and the
       // Canvas kept drawing a Column 「Hidden by default」.
-      if (CATALOG_COLUMN_PROJECTION_PROPS.has(op.key)) return true;
+      if (!regions && CATALOG_COLUMN_PROJECTION_PROPS.has(op.key)) return true;
       // ADR-315 Phase 4: a Table's column menu switch gives its Columns S2's `isMenu` (the
       // resolver's `applyColumnMenu`) — the Table resolved again, so its column projection stands
       // (live 2026-11-20: resolving the Columns alone drew a Column 「Hidden by default」 again).
-      if (CATALOG_TABLE_COLUMN_MENU_SWITCHES.includes(op.key)) return true;
+      if (!regions && CATALOG_TABLE_COLUMN_MENU_SWITCHES.includes(op.key))
+        return true;
       // Tabs 항목의 수정은 Tab과 TabPanel 두 컬렉션을 함께 다시 투영한다.
       const entry = op.key === "items" ? graph.getEntry(op.id) : undefined;
       if (
@@ -9403,7 +9747,7 @@ export class CatalogCompositionRoot {
     }
     // (A hidden Column · Cell the Builder keeps is marked by the Table's projection: resolved on
     //  its own — an edit of it — the mark would be gone and the Canvas would draw it.)
-    for (const op of result.forward) {
+    for (const op of regions ? [] : result.forward) {
       if (!("id" in op) || typeof op.id !== "string") continue;
       for (const recordId of this.sourceInstances.get(op.id) ?? [])
         if (
@@ -9457,6 +9801,8 @@ export class CatalogCompositionRoot {
   ): ConsumePlan | undefined {
     if (!result.impact.structural || this.definitionView) return undefined;
     const sources = new Set<string>();
+    const tableOf = new Map<string, string | undefined>();
+    const shrunk = new Map<string, CatalogConsumerNode>();
     for (const op of result.forward) {
       if (op.kind === "remove") {
         if (
@@ -9489,17 +9835,35 @@ export class CatalogCompositionRoot {
           record.collapsedIds?.length ||
           record.id.includes(CATALOG_ROW_SEPARATOR) ||
           previous.entry.binding ||
-          previous.entry.descendantOverrides.length
+          previous.entry.descendantOverrides.length ||
+          // (A frame in a Table's header: what leaves it can be what the Table's projection
+          //  reads — the selection Checkbox put in a Column's frame, undone, left the Column a
+          //  selection column 0 wide. The Table's region resolves again — `plan`. A frame in a
+          //  body cell stays its own: one Text undone in a Table of 400 rows was 8,485 resolver
+          //  visits for 9.)
+          this.tableReading(id, tableOf)
         )
           return undefined;
+        const kept = new Set<string>();
         for (const child of op.entry.children) {
           const childId = `${[...record.instancePath, child].join("/")}::${child}`;
           if (this.records.get(childId)?.parentId !== id) return undefined;
+          kept.add(childId);
         }
+        shrunk.set(id, {
+          ...record,
+          children: record.children.filter((child) => kept.has(child)),
+        });
       }
       sources.add(op.entry.id);
     }
     if (!sources.size) return undefined;
+    // (— but for the selection checkbox leaving a frame right in a cell: the cell is the Table's
+    //  selection part no more, `selectionPartChanged` — against every child list of the step:
+    //  two frames of one cell emptied at once left it hidden.)
+    const after = (key: string) => shrunk.get(key) ?? this.records.get(key);
+    for (const id of shrunk.keys())
+      if (this.selectionPartChanged(id, after)) return undefined;
     const planned = this.planInstances(sources, [], true);
     const byRoot = new Map<
       NodeId,
@@ -9689,11 +10053,22 @@ export class CatalogCompositionRoot {
             op.entry.kind === "definitionOverride")),
     );
     // The Components page redraws its root on every step (below).
-    if (
+    const projection = valueOnly
+      ? this.tableProjectionWrites(result)
+      : undefined;
+    const valuePlan =
       valueOnly &&
       !isComponentsView(this.definitionView) &&
-      !this.touchesTableRows(result)
-    ) {
+      (!projection || projection.pure) &&
+      !this.touchesTableRows(result, !!projection);
+    // (The Tables whose projection the step's props can change: their subtrees resolve again as
+    //  regions — children too; the value plan keeps what it planned outside them. A Table that
+    //  is no region resolves with its root, below.)
+    const regions =
+      valuePlan && projection
+        ? this.planTableRegions(projection.tables, result)
+        : undefined;
+    if (valuePlan && (!projection || regions)) {
       const indirect = result.forward.some(
         (op) =>
           op.kind === "patchDefinitionOverride" ||
@@ -9702,38 +10077,69 @@ export class CatalogCompositionRoot {
               op.entry.kind === "definitionOverride")),
       );
       const sources = new Set(indirect ? invalidatedIds : result.changedIds);
-      const planned = this.planInstances(sources, [
-        ...this.bindingDependents(result),
-        ...this.overrideDependents(result),
-      ]);
-      const byRoot = new Map<NodeId, RecordPlan[]>();
-      for (const update of planned.updates) {
-        let list = byRoot.get(update.rootId);
-        if (!list) byRoot.set(update.rootId, (list = []));
-        list.push(update);
+      const planned = this.planInstances(
+        sources,
+        [...this.bindingDependents(result), ...this.overrideDependents(result)],
+        false,
+        !indirect &&
+          result.forward.every(
+            (op) =>
+              op.kind === "patchNodeVisual" ||
+              op.kind === "patchNodeSizing" ||
+              op.kind === "patchNodeLayout",
+          ),
+        !!projection,
+      );
+      const tableOf = new Map<string, string | undefined>();
+      const inRegion = (id: string) =>
+        !!projection &&
+        projection.tables.has(this.tableAbove(id, tableOf) ?? "");
+      const byRoot = new Map<
+        NodeId,
+        { updates: RecordPlan[]; removed: string[] }
+      >();
+      const rootOf = (rootId: NodeId) => {
+        let entry = byRoot.get(rootId);
+        if (!entry) byRoot.set(rootId, (entry = { updates: [], removed: [] }));
+        return entry;
+      };
+      for (const update of planned.updates)
+        if (!inRegion(update.id)) rootOf(update.rootId).updates.push(update);
+      for (const root of regions?.roots ?? []) {
+        const entry = rootOf(root.rootId);
+        entry.updates.push(...root.updates);
+        entry.removed.push(...root.removed);
       }
+      const updateCount = [...byRoot.values()].reduce(
+        (count, root) => count + root.updates.length,
+        0,
+      );
       return {
         result,
-        roots: [...byRoot].map(([rootId, updates]) => ({
+        roots: [...byRoot].map(([rootId, root]) => ({
           rootId,
-          removed: [],
-          updates,
+          removed: root.removed,
+          updates: root.updates,
         })),
         // A transaction's paint-only flag can skip compute, but actual derived box changes
         // still win (presence, owner-composed parts and catalog rules can affect layout).
         computeLayout:
-          planned.roots.size > 0 &&
-          (result.impact.layout ||
-            planned.updates.some((update) => this.layoutPlanChanged(update))),
+          regions?.computeLayout === true ||
+          (planned.roots.size > 0 &&
+            (result.impact.layout ||
+              planned.updates.some((update) =>
+                this.layoutPlanChanged(update),
+              ))),
         metrics: {
           revision: result.revision,
           changedIds: [...result.changedIds],
           removedIds: [...result.removedIds],
-          affectedRootIds: [...planned.roots],
-          layoutInputVisits: planned.updates.length,
-          resolverVisits: planned.resolverVisits,
+          affectedRootIds: [...byRoot.keys()],
+          layoutInputVisits: regions ? updateCount : planned.updates.length,
+          resolverVisits:
+            planned.resolverVisits + (regions?.metrics.resolverVisits ?? 0),
           resolverIncludeChecks: planned.includeChecks,
-          affectedInstanceCount: planned.updates.length,
+          affectedInstanceCount: regions ? updateCount : planned.updates.length,
           traversedWholeInputGraph:
             this.records.size > 0 &&
             planned.updates.length >= this.records.size,
@@ -9818,6 +10224,7 @@ export class CatalogCompositionRoot {
           ),
         );
       const candidates = new Set<string>();
+      const tableOf = new Map<string, string | undefined>();
       if (nodeStructure)
         for (const sourceId of result.impact.affectedParents)
           for (const id of this.sourceInstances.get(sourceId) ?? []) {
@@ -9828,20 +10235,38 @@ export class CatalogCompositionRoot {
             while (region?.id.includes(CATALOG_ROW_SEPARATOR))
               region = this.records.get(region.parentId);
             // (ADR-315 Phase 5 증분 5e — a bound Table's body rows decide its own record too (its
-            //  expandable rows' `treeColumn` · open rows · a detail row's span): its region.)
-            if (region?.ruleId === "TableBody") {
-              const table = this.records.get(region.parentId);
-              if (table?.ruleId === "Table") region = table;
-            }
+            //  expandable rows' `treeColumn` · open rows · a detail row's span): its region.
+            //  2026-11-29: so does every parent the Table's projection reads (`tableReading`) —
+            //  the Table projects its Columns onto its header, rows and cells; a Column · a Cell
+            //  resolved as a region of its own had no other Column: a node put in the last Column
+            //  left it the first place, in a cell left it without its Column key, and the
+            //  selection column lost its pin. A frame in a body cell is its own region.)
+            const table = region && this.tableReading(region.id, tableOf);
+            if (table) region = this.records.get(table);
             if (region) candidates.add(region.id);
           }
       const regions = this.outermostRegions(candidates);
       if (regions.length) {
-        const { before, next, lookup } = this.resolveRegions(
+        let resolved = this.resolveRegions(
           rootId,
           regions,
           () => resolverVisits++,
         );
+        // (— but for the selection checkbox in or out of a frame right in a Cell · a Column: the
+        //  cell is its Table's selection part, or one no more — that Table resolves again.
+        //  Read on the records just resolved, `selectionPartChanged`.)
+        const widened = regions.map((id) =>
+          this.selectionPartChanged(id, resolved.lookup)
+            ? (this.tableAbove(id, tableOf) ?? id)
+            : id,
+        );
+        if (widened.some((id, index) => id !== regions[index]))
+          resolved = this.resolveRegions(
+            rootId,
+            this.outermostRegions(new Set(widened)),
+            () => resolverVisits++,
+          );
+        const { before, next, lookup } = resolved;
         // ADR-257: a structure change inside a Table (a column added · removed · moved, the
         // selection checkbox placed in a Column) re-derives its header row's and Rows' tracks
         // outside the changed region.

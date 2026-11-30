@@ -8,6 +8,7 @@ import {
   setFields,
 } from "../../../../../../packages/shared/src/catalog/commands";
 import { setProjectVariable } from "../../../../../../packages/shared/src/catalog/commands/data";
+import { getPrimitiveBinding } from "../../../../../../packages/shared/src/catalog/bindings";
 import { buildCodeCatalogLibrary } from "../../../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
 import { CatalogGraph } from "../../../../../../packages/shared/src/catalog/document/graph";
 import type {
@@ -222,14 +223,16 @@ async function open(
     );
   }
   write(workspace, props);
-  const fresh = () =>
+  /** A fresh root over the document `of` holds now. */
+  const freshOf = (of: CatalogWorkspace) =>
     open(
       new CatalogGraph(
-        structuredClone(workspace.runtime.graph.exportDocument()),
+        structuredClone(of.runtime.graph.exportDocument()),
         library,
       ),
     );
-  return { workspace, fresh };
+  const fresh = () => freshOf(workspace);
+  return { workspace, fresh, freshOf };
 }
 
 function write(workspace: CatalogWorkspace, props: Record<string, unknown>) {
@@ -779,4 +782,127 @@ describe("ADR-326 후속 — a level table's rows refreshed: the value text, tra
       expect(changed(drawn(workspace), drawn(fresh()))).toEqual([]);
     }
   }, 60000);
+});
+
+// (ADR-326 후속 3 — a prop the Cascader's template binds re-resolved every record under the field:
+//  its `label` on 5,000 bound leaves 27,807 records, 4.3 s a write. Now its rows re-resolve only
+//  when they read the key (`bindingReaders`) and follow the field's own dependents for the rest.)
+describe("ADR-326 후속 3 — a bound Cascader's own props: its rows resolve again only when they read the key", () => {
+  it("5,000 leaves: a label · description write plans a few records, and they are a fresh root's", async () => {
+    const { workspace, fresh } = await open(nested(4, 10).slice(0, 5), {
+      mode: "columns",
+    });
+    const records = workspace.root.canvasInputs.size;
+    expect(records).toBeGreaterThan(25000);
+    for (const props of [
+      { label: "Region" },
+      { description: "Pick one" },
+      { label: "" },
+    ]) {
+      write(workspace, props);
+      expect(workspace.root.metrics.layoutInputVisits).toBeLessThan(100);
+      expect(workspace.root.metrics.resolverVisits).toBeLessThan(200);
+    }
+    expect(drawn(workspace)).toEqual(drawn(fresh()));
+  }, 300000);
+
+  // (Its size reaches every row — queued while the step runs, after the field's parts resolved
+  //  for the label: the rows resolve together once more, not one each.)
+  it("a label and a size in one write: the rows queued late resolve together — records = a fresh root's", async () => {
+    const { workspace, fresh } = await open(nested(3, 6), { mode: "tree" });
+    const records = workspace.root.canvasInputs.size;
+    expect(records).toBeGreaterThan(700);
+    write(workspace, { label: "Region", size: "L" });
+    expect(workspace.root.metrics.layoutInputVisits).toBeGreaterThan(700);
+    expect(workspace.root.metrics.resolverVisits).toBeLessThan(records * 4);
+    expect(drawn(workspace)).toEqual(drawn(fresh()));
+  }, 120000);
+
+  for (const mode of ["columns", "tree", "drill"] as const)
+    for (const isOpen of [true, false])
+      for (const levels of ["nested", "level table"] as const)
+        it(`${mode} · ${isOpen ? "open" : "closed"} · ${levels}: every accepted key written — records = a fresh root's`, async () => {
+          const rows =
+            levels === "nested"
+              ? nested(3, 3)
+              : [0, 1, 2].map((i) => ({ id: `R${i}`, name: `R${i}` }));
+          const opened = await open(
+            rows,
+            {
+              mode,
+              defaultOpen: isOpen,
+              defaultValue: levels === "nested" ? "R1-2-0" : "R1-2",
+            },
+            levels === "nested"
+              ? {}
+              : {
+                  level2: [0, 1, 2].flatMap((i) =>
+                    [0, 1, 2].map((j) => ({
+                      id: `R${i}-${j}`,
+                      name: `R${i}-${j}`,
+                      parent: `R${i}`,
+                    })),
+                  ),
+                },
+          );
+          let workspace = opened.workspace;
+          const graph = workspace.runtime.graph;
+          const definition = graph.getDefinition(
+            (graph.getEntry(PLACED) as NodeEntry).definitionId,
+          )!;
+          // (The keys its template binds — the origin's — and every prop of the type.)
+          const typeProps = getPrimitiveBinding("Cascader")!.props
+            .accepts as Record<string, { kind: string }>;
+          const accepts = Object.entries({
+            ...Object.fromEntries(
+              Object.entries(typeProps).map(([key, prop]) => [key, prop.kind]),
+            ),
+            ...(definition as { accepts: Record<string, string> }).accepts,
+          });
+          expect(accepts.length).toBeGreaterThan(10);
+          const differ: string[] = [];
+          let writes = 0;
+          for (const [key, valueType] of accepts) {
+            // (Its mode · open state are the case's own.)
+            if (["mode", "defaultOpen", "isOpen"].includes(key)) continue;
+            const placed = [...workspace.root.canvasInputs.values()].find(
+              (record) => record.sourceId === PLACED,
+            )!;
+            const current = placed.props[key];
+            const options = (
+              getPrimitiveBinding("Cascader")?.props.accepts[key] as
+                { options?: readonly { value: unknown }[] } | undefined
+            )?.options?.map((option) => option.value);
+            const values: unknown[] = options
+              ? options.filter((value) => value !== current)
+              : valueType === "boolean"
+                ? [current !== true, current === true]
+                : valueType === "number"
+                  ? [3]
+                  : valueType === "string"
+                    ? ["Zz 9", ""]
+                    : [];
+            for (const value of values) {
+              try {
+                write(workspace, { [key]: value });
+              } catch {
+                continue;
+              }
+              writes++;
+              const next = opened.freshOf(workspace);
+              const a = drawn(workspace);
+              const b = drawn(next);
+              const ids = [...new Set([...a.keys(), ...b.keys()])].filter(
+                (id) => a.get(id) !== b.get(id),
+              );
+              if (ids.length)
+                differ.push(
+                  `${key}=${JSON.stringify(value)} — ${ids.length}: ${ids[0]!.split("::").at(-1)}`,
+                );
+              workspace = next;
+            }
+          }
+          expect(writes).toBeGreaterThan(20);
+          expect(differ).toEqual([]);
+        }, 300000);
 });

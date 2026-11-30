@@ -8,6 +8,9 @@
 //   2 쓴 뒤의 Canvas record (항목 · 부품의 숨김 · 파생 값) = 새로고침해 다시 연 문서의 record
 //   3 Canvas 의 보이는 항목: tree 는 고른 값의 조상까지 펼침 (뿌리 5 + 10 × 3 = 35 행) ·
 //     drill 은 고른 값의 단계 10 행 + 경로 조상 3 (`pass` — 상자 없이 서 있음) · columns 는 첫 단계 5 행
+//   4 필드 label 쓰기 1 회 (같은 방식으로 잼) 중앙값 < 1,000 ms — 후속 3 (2026-11-29): 수리 전 같은 하니스 Chrome
+//     3.2 s (template 이 묶은 key 하나에 record 27,807 을 다시 해석), 수리 뒤 0.29 ~ 0.40 s. 2 의 record 대조가
+//     label 쓴 뒤 상태를 본다
 //   page error 0
 //
 //   BROWSER=webkit BUILDER_URL=http://localhost:5173 node apps/builder/scripts/adr326-value-live.mjs <out-dir>
@@ -244,6 +247,42 @@ try {
     MODES.every((mode) => times[mode].median < 1000),
     times,
   );
+  const labelTimes = {};
+  for (const mode of MODES) {
+    const ms = [];
+    for (const label of ["Region", "Area", "Zone", "Place", mode])
+      ms.push(
+        await page.evaluate(
+          ({ mode, label, last }) =>
+            new Promise((done) => {
+              const h = window.__COMPOSITION_CATALOG__;
+              const ws = h.workspace;
+              const r = ws.root;
+              // (The fields are found by their mode — the label is what this writes.)
+              const field = [...r.canvasInputs.values()].find(
+                (x) => r.typeOf(x) === "Cascader" && x.props.mode === mode,
+              );
+              const t = performance.now();
+              ws.execute(
+                h.commands.setFields({
+                  targets: [{ kind: "node", id: field.sourceId }],
+                  props: { label: { kind: "set", value: last ? mode : label } },
+                }),
+              );
+              requestAnimationFrame(() =>
+                requestAnimationFrame(() => done(performance.now() - t)),
+              );
+            }),
+          { mode, label, last: label === mode },
+        ),
+      );
+    await settle(300);
+    const sorted = [...ms].sort((a, b) => a - b);
+    labelTimes[mode] = {
+      median: Math.round(sorted[2]),
+      all: ms.map(Math.round),
+    };
+  }
   const after = await snapshot();
   await settle(1500);
   await page.reload();
@@ -292,6 +331,11 @@ try {
     "3 보이는 항목 — columns 5 · tree 35 (뿌리 5 + 10 × 3) · drill 13 (단계 10 + 경로 조상 3)",
     MODES.every((mode) => after[mode]?.shown === EXPECT_SHOWN[mode]),
     Object.fromEntries(MODES.map((mode) => [mode, after[mode]?.shown])),
+  );
+  record(
+    "4 필드 label 쓰기 1 회 (execute + 다음 그리기) 중앙값 < 1,000 ms — 세 방식",
+    MODES.every((mode) => labelTimes[mode].median < 1000),
+    labelTimes,
   );
   await page.screenshot({ path: `${OUT}/${NAME}-after.png` });
 } catch (error) {

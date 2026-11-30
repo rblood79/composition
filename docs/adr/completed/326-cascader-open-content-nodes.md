@@ -28,6 +28,10 @@ Implemented — 2026-11-29 (G6 — live 전체 Chrome · WebKit 26 / 26 · HC4 �
 
 > **후속 2 — 단계 표 행 갱신 뒤 낡은 값 글자 (2026-11-29, 사용자 「수정해」)** — [breakdown §9 「R4 후속 2」](../design/326-cascader-open-content-nodes-breakdown.md#9-phase-결과): 단계 표의 행이 지워지거나 이름이 바뀌면 여는 Button 의 값 글자 · drill 경로 줄 · 「뒤로」 · 중복 key 알림이 옛 상태로 남던 결함 (ADR-322 부터) 수리 — 데이터 갱신도 Cascader 의 막 연 화면 · 값 글자 · 알림을 다시 파생한다. 원복 RED · live Chrome · WebKit (`adr326-refresh-live.mjs`) 통과, 갱신 비용 수리 전과 같음.
 
+> **후속 3 — 필드 label 쓰기 (2026-11-29, 사용자 「후속 후보 두가지 진행해」)** — [breakdown §9 「R4 후속 3」](../design/326-cascader-open-content-nodes-breakdown.md#9-phase-결과): 5,000 항목 연결 필드의 `label` · `description` · `errorMessage` · `placeholder` 쓰기가 record 27,807 을 다시 해석하던 것을, Cascader 행 (소유 노드 — template 묶음을 받지 않는다) 은 빼고 대기열의 경로만 해석하게. 실제 Builder Chrome 3.2 s → 0.32 ~ 0.40 s · WebKit 0.29 ~ 0.38 s, 쓴 뒤 record = 다시 연 문서. 원복 RED · sweep (library 원본 189 × key, Cascader 모든 prop). 값 쓰기 뒤 Canvas 다시 묶기 (약 320 ms — 행 노드가 생기고 없어질 때 장면 전체) 는 원인만 확인하고 수리하지 않았다 (사용자 결정 「여기서 멈추고 기록」). 모든 행이 바뀌는 쓰기 (`size` · 항목 template · `mode`) 는 1 ~ 6 s 그대로 — 보이지 않는 단계의 record 를 만들지 않는 구조 (새 ADR) 가 필요하다.
+>
+> **후속 4 — sweep 가 찾은 기존 결함 (2026-11-29, 사용자 「남은것 고치고, 기존 결함 수정해」)** — [breakdown §9 「R4 후속 4」](../design/326-cascader-open-content-nodes-breakdown.md#9-phase-결과): 값을 쓴 뒤의 record 가 새로 연 문서와 어긋나던 곳 — 새 root 의 파생 순서 (부품이 주인보다 먼저: 비활성 SelectBoxGroup 의 check box · 강조 ActionBar 의 badge), step 의 파생 순서 (ProgressBar `staticColor` auto → white 의 라벨), 연결하지 않은 Table 의 열 투영 (열 목록 · Column 자리 · 칸의 열 키 — 속성 쓰기와 Table 안의 구조 편집 모두 그 Table 을 영역으로 다시 해석한다), 목록 check box 라벨, 비활성 ComboBox · DatePicker 의 여는 버튼. ADR-326 이전부터 있던 것이고 Cascader 밖이다. 남은 것 하나 — SegmentedControl `orientation` 직후 항목 폭 (레이아웃 증분 결과, 보고).
+
 - **출처**: 사용자 요청 `/create-adr` (2026-11-28). 방향을 정한 사용자 원문 (같은 날):
   - 「category컴퍼넌트도 select컴퍼넌트처럼 프러퍼티패널 value section 에서 value 선택과 open 이 되어야 하지않나?」
   - 「Canvas 에도 펼쳐 그림 — Select 처럼 Open 을 켜면 Canvas 에도 펼친 목록을 그려야 Preview · Publish 와 동일한 동작이지 않나」

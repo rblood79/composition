@@ -447,6 +447,17 @@ Gantt 시간축에 선행 작업·의존 위반과 진행률을 표시한다. �
 
 - Canvas에서 요소를 선택하면 Navigator의 Layers 목록이 위나 아래로 필요한 만큼 스크롤해 선택 행과 펼쳐진 자식 행을 함께 표시한다. 펼친 목록이 패널보다 길면 선택 행부터 보여주고, 이미 모두 보이면 스크롤 위치를 유지한다.
 
+## [ADR-326 후속 — 큰 Cascader 의 label 쓰기 · 값 쓰기 뒤 낡은 record] - 2026-11-29
+
+### Fixed
+
+- 5,000 항목을 연결한 Cascader 의 Label · Description · Error message · Placeholder 를 Design 패널에서 바꾸면 3 초 넘게 멈추던 것을 고쳤다 — 실제 Builder Chrome 3.2 초 → 0.3 ~ 0.4 초 (WebKit 0.3 ~ 0.4 초), 쓴 뒤 Canvas 가 다시 연 문서와 같다.
+- 비활성 (`isDisabled`) SelectBoxGroup 을 다시 열면 Canvas 가 항목 check box 를 활성으로 그리던 것, 강조 (`isEmphasized`) ActionBar 의 버튼 count badge 가 막대의 흰 scheme 을 받지 못하던 것을 고쳤다 — 새로 연 문서가 부품을 주인보다 먼저 계산했다.
+- ProgressBar · Meter 의 `staticColor` 를 `auto` 에서 white 로 바꾸면 라벨 · 값 글자가 검정으로 남던 것을 고쳤다.
+- 데이터에 연결하지 않은 Table 에서 Table 의 style · 속성, 둘째 이후 Column, 칸 범위 선택을 켠 표의 칸을 고친 뒤 새로고침 전까지 열 자리 · 칸의 열 키 · 열 목록이 틀리던 것을 고쳤다 (칸의 Column span 을 바꾼 뒤 이웃 칸의 열 키 · 고정 열이 있는 표의 머리글 순서 포함). Table 과 그 부품 · 머리글 안 요소의 속성 편집은 그 표만 다시 해석한다 (100 행 표에서 약 60 ms, 페이지의 다른 요소는 건드리지 않는다) — style 편집은 표 크기와 무관하다. Column 고정 · 「Hidden by default」 · 열 메뉴 스위치도 페이지 전체가 아니라 그 표만 다시 해석한다. Table 의 Column · 칸 · 머리글 안에 요소를 넣거나 빼거나 그 편집을 되돌린 뒤 마지막 Column 의 자리 · 칸의 열 키 · 선택 열의 고정 표시가 새로고침 전까지 틀리던 것도 고쳤다 (본문 칸 안 frame 의 편집은 전처럼 그 frame 만 다시 계산한다).
+- ListBox 를 `selectionMode: none` 으로 바꾼 뒤 항목 check box 라벨 색이 낡게 남던 것을 고쳤다.
+- ComboBox · DatePicker · DateRangePicker 를 비활성으로 바꿔도 Canvas 의 여는 버튼이, TokenField 는 입력이 새로고침 전까지 활성으로 그려지던 것을 고쳤다.
+
 ## [ADR-326 후속 — 단계 표 행이 바뀐 뒤 Cascader 값 글자] - 2026-11-29
 
 ### Fixed
@@ -469,7 +480,8 @@ ADR-326 종결 (Phase 6). Cascader 의 열린 목록이 Select 와 같은 원본
 ### Verified
 
 - live Chrome · WebKit 26 개 하니스 통과 · 5,000 항목 열기 속도 기준 안 (Select 1,000 대비 — Chrome 1x · 4x ×0.22 ~ 0.38, WebKit 1x ×0.38 ~ 0.45) · 번들 상한 안 · VoiceOver 청취 확인.
-- 알려진 비용: 5,000 항목을 연결한 Cascader 의 항목 label 을 Builder 에서 바꾸면 한 번에 약 4.3 초 걸린다 (항목 수에 비례).
+- 알려진 비용: 5,000 항목을 연결한 Cascader 에서 모든 행이 바뀌는 편집 — Size · Mode · Selection mode, 항목 template 의 label · 상태 — 은 Builder 에서 한 번에 1 ~ 6 초 걸린다 (항목 수에 비례). 값을 바꾼 뒤 열린 목록을 Canvas 가 다시 그리는 데 약 0.3 초가 든다.
+- 알려진 결함: SegmentedControl 의 Orientation 을 바꾼 직후 Canvas 항목 폭이 이전 방향의 값으로 남을 수 있다 (새로고침하면 맞는다 — 레이아웃 증분 계산, 조사 필요).
 
 ## [ADR-326 Phase 5 후속 — Cascader 를 원본 (ReUI) 동작에 맞춤] - 2026-11-29
 
