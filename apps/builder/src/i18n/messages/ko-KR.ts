@@ -4058,8 +4058,7 @@ const formattedMessages: Record<
   "filterBar.conditionActions": (args) => `${String(args?.name ?? "")} 동작`,
   "filterBar.group": (args) =>
     `묶음 (조건 ${String(args?.count ?? "")}) — 조건 빌더에서 고칩니다`,
-  "filterBar.groupName": (args) =>
-    `묶음 (조건 ${String(args?.count ?? "")})`,
+  "filterBar.groupName": (args) => `묶음 (조건 ${String(args?.count ?? "")})`,
   "validationRules.actions": (args) => `${String(args?.name ?? "")} 동작`,
   "dataView.actions": (args) => `${String(args?.name ?? "")} 동작`,
   "dataView.existingControl": (args) => `기존 · ${String(args?.control ?? "")}`,

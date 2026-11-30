@@ -2621,7 +2621,10 @@ function bindInColorMode(
         props: {},
         // (ADR-326 Phase 5 — an open Cascader item's parts sit in its row node.)
         parentId:
-          cascaderRowParent(root, node) || node.parentId || pageShell?.id || null,
+          cascaderRowParent(root, node) ||
+          node.parentId ||
+          pageShell?.id ||
+          null,
         pageId: pageShell?.id ?? null,
         layoutId: node.id,
       } as CanvasSceneNode);
@@ -3558,7 +3561,9 @@ function bindInColorMode(
           if (row)
             childrenMap.set(
               row,
-              cascaderRowParts(root, node).map((child) => sceneNodes.get(child)!),
+              cascaderRowParts(root, node).map((child) =>
+                sceneNodes.get(child)!,
+              ),
             );
         }
         for (const id of previous) {
