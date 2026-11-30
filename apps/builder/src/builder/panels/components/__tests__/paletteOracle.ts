@@ -605,6 +605,13 @@ export const PALETTE_ORACLE: readonly PaletteOracleItem[] = [
     label: "Word Cloud",
     icon: "LetterText",
   },
+  // reaviz 에만 있던 종류 (2026-12-01) — geo family (나라 경계 데이터 chunk).
+  {
+    type: "chart-map",
+    category: "charts",
+    label: "Map",
+    icon: "Earth",
+  },
   // ADR-306 Phase 2 — kpi family.
   {
     type: "chart-gauge",

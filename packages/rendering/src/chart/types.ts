@@ -56,7 +56,8 @@ export type FamilyChartType =
   | "radialArea"
   | "radialScatter"
   | "venn"
-  | "wordCloud";
+  | "wordCloud"
+  | "map";
 export type ChartType = SeriesChartType | FamilyChartType;
 /**
  * ADR-217 P1 — 값 목록 (validator 가 알 수 없는 종류를 진단 `chartType.unsupported` 로 낸다).
@@ -72,9 +73,15 @@ export const SERIES_CHART_TYPES = [
   "scatter",
 ] as const satisfies readonly SeriesChartType[];
 
-/** ADR-306 — family 5 (breakdown §2.2 · §4.2). */
+/** ADR-306 — family 5 (breakdown §2.2 · §4.2) + geo (Map — 2026-12-01). */
 export type ChartFamilyId =
-  "category" | "kpi" | "distribution" | "matrix" | "network";
+  | "category"
+  | "kpi"
+  | "distribution"
+  | "matrix"
+  | "network"
+  // 2026-12-01 — Map (나라 경계 데이터가 큰 chunk 라 따로).
+  | "geo";
 
 /**
  * ADR-306 — 새 종류 → family. 첫 화면 번들에 드는 것은 이 표와 등록 기구뿐이다 (사용자 결정 2 —
@@ -117,6 +124,7 @@ export const CHART_FAMILY_OF = {
   radialScatter: "category",
   venn: "network",
   wordCloud: "network",
+  map: "geo",
 } as const satisfies Record<FamilyChartType, ChartFamilyId>;
 
 export const FAMILY_CHART_TYPES = Object.keys(
@@ -584,6 +592,8 @@ export interface ChartProps {
   barMinHeight?: number;
   /** sankey 흐름 칠 불투명도 % (기본 32 — reaviz `SankeyLink` `opacity`). */
   linkOpacity?: number;
+  /** 지도 투영 (map, 기본 mercator — reaviz `Map` `projection`). */
+  projection?: "mercator" | "naturalEarth";
   /** sankey 열 안 노드 순서 (기본 auto — reaviz `Sankey` `nodeSort`). */
   nodeSort?: "auto" | "input" | "value";
   /** treemap 묶음 머리글 높이 px (기본 글자 1.5 줄 — reaviz `TreeMap` `paddingTop`). */

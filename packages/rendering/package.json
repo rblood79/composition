@@ -15,7 +15,8 @@
     "tsup": "^8.5.1",
     "tsx": "^4.23.12",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "world-atlas": "^2.0.2"
   },
   "peerDependencies": {
     "lucide-react": "catalog:",

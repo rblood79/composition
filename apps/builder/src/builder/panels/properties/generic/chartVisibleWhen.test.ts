@@ -275,7 +275,8 @@ const FAMILY_TYPES = CHART_DESCRIPTORS.filter(
     d.family === "category" ||
     d.family === "distribution" ||
     d.family === "matrix" ||
-    d.family === "network",
+    d.family === "network" ||
+    d.family === "geo",
 ).map((d) => d.chartType as FamilyChartType);
 const FAMILY_ALTERNATIVES: Record<string, unknown[]> = {
   orientation: ["vertical"],
@@ -354,6 +355,8 @@ const FAMILY_ALTERNATIVES: Record<string, unknown[]> = {
   nodeLabelPosition: ["inside"],
   tilePadding: [8],
   tileLabelAlign: ["middle", "end"],
+  // 2026-12-01 — Map 투영 (reaviz `Map` `projection`).
+  projection: ["naturalEarth"],
   // Phase 6 — 강조 · 주석 (candlestick).
   highlight: [["min"], ["last"], ["first"]],
   annotations: [[{ type: "band", y: 5, yEnd: 10 }]],
@@ -371,6 +374,7 @@ describe("ADR-306 G2 ① — category · distribution · matrix family: 소비�
       "distribution",
       "matrix",
       "network",
+      "geo",
     ] as const)
       families.set(id, await loadChartFamily(id));
   });

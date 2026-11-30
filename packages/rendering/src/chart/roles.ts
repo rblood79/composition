@@ -287,6 +287,16 @@ export const CHART_FORMS = {
     sum(group(use("dimension", true, { label: "Sets" }), VALUE), BY_CATEGORY),
   ],
   wordCloud: CATEGORY_VALUE,
+  // reaviz `Map` 의 `MapMarker` (`coordinates` [경도, 위도] · `tooltip`) — 행 = 표시점.
+  map: [
+    each(
+      group(
+        use("dimension", true, { label: "Longitude", accepts: "number" }),
+        use("metric", true, { label: "Latitude" }),
+        use("labelField", false),
+      ),
+    ),
+  ],
   pareto: CATEGORY_VALUE,
   // 행 = 단계 (같은 이름의 단계가 둘이어도 두 단계다).
   waterfall: [each(group(CATEGORY, VALUE, use("kindField", false)))],

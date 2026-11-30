@@ -164,6 +164,8 @@ const NO_HIGHLIGHT: ReadonlySet<ChartType> = new Set([
   "sonar",
   "radialScatter",
   "venn",
+  // 표시점은 한 색 (reaviz `MapMarker` — 강조할 항목 없음).
+  "map",
 ]);
 const BRUSH_TYPES: ReadonlySet<ChartType> = new Set([
   "line",
@@ -471,6 +473,18 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     [],
     "Default",
     [],
+  ),
+  // Map — reaviz 에만 있던 종류 (geo family — 2026-12-01). 나라 경계는 world-atlas 110m (geo chunk).
+  descriptor(
+    "map",
+    "Map",
+    "Earth",
+    ["지도", "세계 지도", "위치", "地図"],
+    { showLegend: false },
+    [["naturalEarth", "Natural Earth", { projection: "naturalEarth" }]],
+    "Mercator",
+    // reaviz `Map` `projection` · `MapMarker` `size`.
+    ["projection", "dotRadius"],
   ),
   // ── ADR-306 kpi family (Phase 2). 계산 · sample 은 family chunk (`families/kpi.ts`). ──
   descriptor(

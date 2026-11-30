@@ -275,6 +275,8 @@ const CURRENT: Record<string, Current> = {
   },
   "chart-venn": { columns: "category value", stored: "", rows: "sum" },
   "chart-wordCloud": { columns: "category value", stored: "", rows: "sum" },
+  // 행 = 표시점 (경도 · 위도 · 이름).
+  "chart-map": { columns: "label category value", stored: "", rows: "row" },
 };
 
 const size = { width: 480, height: 320 };

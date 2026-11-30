@@ -187,6 +187,8 @@ describe("ADR-306 G3 — family prop 전달 목록 하나 (R2)", () => {
         "nodeSort",
         "tilePaddingTop",
         "tilePaddingOuter",
+        // 3번 묶음 — Map 투영 (reaviz `Map` `projection`).
+        "projection",
       ].sort(),
     );
   });

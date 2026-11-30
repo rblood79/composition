@@ -27,6 +27,7 @@ const LOADERS: Partial<Record<ChartFamilyId, Loader>> = {
     import("./distribution").then((module) => module.distributionFamily),
   matrix: () => import("./matrix").then((module) => module.matrixFamily),
   network: () => import("./network").then((module) => module.networkFamily),
+  geo: () => import("./geo").then((module) => module.geoFamily),
 };
 
 const loaded = new Map<ChartFamilyId, ChartFamily>();

@@ -237,6 +237,7 @@ export const chartBinding: PrimitiveBinding = {
           { value: "radialScatter", label: "Radial Scatter" },
           { value: "venn", label: "Venn" },
           { value: "wordCloud", label: "Word Cloud" },
+          { value: "map", label: "Map" },
         ],
       },
       // ADR-312 — 데이터 역할 칸 전부 (36 종 · 기존 9 항목 포함) 은 역할 표 (`CHART_ROLE_DEFS`) 에서 만든다.
@@ -615,6 +616,8 @@ export const chartBinding: PrimitiveBinding = {
         // 산점도 = 점 반지름 (rule `chart.pointRadius` 4 — reaviz `ScatterPoint` `size`, 2026-12-01).
         defaultWhen: [
           { when: { key: "chartType", equals: "scatter" }, value: 4 },
+          // 지도 표시점 (reaviz `MapMarker` `size` 3 — 2026-12-01).
+          { when: { key: "chartType", equals: "map" }, value: 3 },
         ],
         visibleWhen: readingIs("dotRadius"),
       },
@@ -752,6 +755,18 @@ export const chartBinding: PrimitiveBinding = {
         ],
         defaultWhen: [{ when: readingIs("nodeAlign"), value: "justify" }],
         visibleWhen: readingIs("nodeAlign"),
+      },
+      // reaviz `Map` `projection` (2026-12-01 — mercator 는 위도 35° 가운데, natural earth 는 적도 가운데).
+      projection: {
+        kind: "enum",
+        label: "Projection",
+        section: "appearance",
+        options: [
+          { value: "mercator", label: "Mercator" },
+          { value: "naturalEarth", label: "Natural Earth" },
+        ],
+        defaultWhen: [{ when: readingIs("projection"), value: "mercator" }],
+        visibleWhen: readingIs("projection"),
       },
       // reaviz `SankeyLink` `opacity` · `Sankey` `nodeSort` (2026-12-01 2번 묶음 — d3-sankey `nodeSort`: 미지정 =
       //   위치 순, null = 입력 순서, 함수 = 그 순서).

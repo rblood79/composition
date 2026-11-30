@@ -41,7 +41,7 @@ const codes = (d: readonly { code: string }[] | undefined) =>
 describe("ADR-312 G2 — 역할 표 · 형태 (정적)", () => {
   it("제공 항목 전부 형태가 있고 형태마다 역할이 있다 · 역할은 표에 있다", () => {
     // 36 + reaviz 에만 있던 종류 (2026-12-01 — Bar List · Meter · Sonar · Radial Area · Radial Scatter · Venn · Word Cloud).
-    expect(CHART_DESCRIPTORS).toHaveLength(43);
+    expect(CHART_DESCRIPTORS).toHaveLength(44);
     for (const d of CHART_DESCRIPTORS) {
       expect(d.forms.length, d.paletteId).toBeGreaterThan(0);
       for (const form of d.forms) {

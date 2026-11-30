@@ -14,6 +14,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > - [CHANGELOG-2026-H1-archived.md](./CHANGELOG-2026-H1-archived.md) — 2026-02-22 ~ 06-30 (209 엔트리)
 > - [CHANGELOG-2025-archived.md](./CHANGELOG-2025-archived.md) — 2025 + 2026-02-15 이전 in-progress mixed 분량 (2026-05-15 아카이빙)
 
+## [Chart Map — reaviz Map · MapMarker 이식 (world-atlas 110m · mercator · natural earth)] - 2026-12-01
+
+### Added
+
+- **새 차트 종류 Map** (geo family — reaviz `Map` · `MapMarker`, 사용자 「3. 새 종류 추가」 의 마지막 종류):
+  - 나라 = world-atlas 2.0.2 `countries-110m` (reaviz story 와 같은 파일) 의 모든 나라, 남극 제외 (reaviz `renderCountry`), 칠 하나 = 격자 칠 역할 (`--chart-grid` · Skia `grid`).
+  - 투영 = 새 prop `projection` (Mercator 기본 · Natural Earth — reaviz `projection`): d3 `fitSize` + `center([0, 35])` 를 옮겼다. mercator 는 위도 ±85.0511 에서 자르고, 날짜변경선을 넘는 고리 (Fiji · Russia) 는 그 선에서 둘로 나눈다 (d3 `clipAntimeridian` 과 같은 결과).
+  - 행 = 표시점 (`Longitude` · `Latitude` · 이름 `labelField`) — 반지름 = `dotRadius` (기본 3 — reaviz `MapMarker` `size`), 첫 팔레트 색, 툴팁 = 이름 · 경도 · 위도. 범위 밖 좌표는 빼고 진단 (`values.excluded`).
+  - 지도 데이터 (gzip 약 41 KB) 는 geo chunk 에만 든다 — 첫 화면 번들과 다른 family chunk 밖. 해석 · 자르기는 처음 한 번, 크기마다 하는 일은 선형 투영뿐.
+  - 위치: `packages/rendering/src/chart/families/geo/` (`world.ts` · `projection.ts` · `index.ts`)
+- 팔레트 「Map」 (`Earth` 아이콘) · 종류 칸 · 프리셋 (Mercator · Natural Earth) · 패널 칸 Projection · Dot Radius.
+
+### Changed
+
+- reaviz 와 다르게 둔 것: 표시점이 차례로 커지며 나타나는 animation (`delay: index × 0.3`) 은 두지 않는다 (Canvas · DOM 같은 그림). d3 의 큰 원 재표본은 이 데이터 (점 사이 9° 이하) 에서 점을 더하지 않아 두지 않았다 — 결과가 reaviz 와 같다 (아래 Tests).
+- 의존성: `world-atlas@^2.0.2` (rendering devDependency — 사용자가 직접 설치). 설치 때 pnpm 이 lockfile 에서 react 19.2.8 사본 하나와 vitest snapshot 의 esbuild 판을 이미 있는 판으로 합쳤다.
+
+### Tests
+
+- `reavizMap.test.ts` — reaviz story 스냅샷 (500 × 350) 대조: 표시점 cx · cy 3 개 (1e-6), 나라 둘레 상자 · Fiji 세 고리 · Russia 14 고리 · Brazil 첫 점 (두 투영, 0.01 px). scene · 진단 · 지연 chunk 로드.
+- `adr306GeoHost.browser.test.tsx` — DOM host = scene (path `d` · 표시점 자리 · 색, 두 상자 × 두 투영) · 표시점 hover 툴팁. 차등 오라클에 `projection` · geo family.
+- 원복 RED 8/8. live `chart-reaviz-map-live.mjs` 5/5 (팔레트로 Map 넣기 · 종류 칸 · Projection → Natural Earth · Canvas · Publish 나라 path + 표시점 7 · hover 「Seoul」 · page error 0).
+
+### Infrastructure
+
+- **번들**: Builder 첫 화면 JS gzip 1,703,286 B (Map 몫 +276) — 같은 날 사용자 재승인한 상한 1,705,000 안 (`adr201-bundle-gate` pass). 위 「새 종류 7」 엔트리의 「상한은 올리지 않았다 · Map BLOCKED」 는 이 엔트리와 상한 재승인 커밋으로 풀렸다.
+
 ## [Chart 새 종류 7 — reaviz 에만 있던 Bar List · Meter · Sonar · Radial Area · Radial Scatter · Venn · Word Cloud] - 2026-12-01
 
 ### Added
