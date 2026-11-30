@@ -130,13 +130,6 @@ const CURRENT: Record<string, Current> = {
     legend: true,
     seriesConfig: true,
   },
-  "chart-bubble": {
-    columns: "category value size series",
-    stored: "",
-    rows: "row",
-    legend: true,
-    seriesConfig: true,
-  },
   "chart-gauge": {
     columns: "label value goal",
     stored: "",
@@ -256,6 +249,8 @@ const CURRENT: Record<string, Current> = {
     stored: "",
     rows: "sum",
   },
+  // 원 채우기 (reaviz `BubbleChart` — 2026-12-01). 그전 scatter 프리셋 행 (`category value size series` · 행마다).
+  "chart-bubble": { columns: "category value", stored: "", rows: "sum" },
 };
 
 const size = { width: 480, height: 320 };

@@ -12,6 +12,7 @@ import { circlePath } from "../../marks/dots";
 import { monotoneTangents } from "../../curves";
 import {
   firstHighlight,
+  hasHighlight,
   highlightColor,
   highlightIndex,
   highlightSet,
@@ -24,10 +25,11 @@ import type {
   ChartTarget,
   LineMark,
   Mark,
+  Rect,
   TextMark,
 } from "../../types";
 import { fieldKey, readLabel, readNumber, requireField } from "../fields";
-import { fitDomain, ticksFor } from "../niceScale";
+import { fitDomain, niceDomain, ticksFor } from "../niceScale";
 import { allocateCells, fitText, roundRectPath } from "../shapes";
 import {
   argMax,
@@ -787,6 +789,8 @@ export function funnelScene(ctx: CategoryContext) {
   const { outer, fontSize } = ctx.frame;
   if (model.stages.length === 0 || outer.w <= 0 || outer.h <= 0)
     return noDataScene(ctx);
+  if (ctx.props.shape === "area" || ctx.props.shape === "layered")
+    return funnelAreaScene(ctx, model);
   const { props, input } = ctx;
   const showRates = props.showRates !== false;
   const fit = Math.max(0, Math.floor(outer.h / Math.max(20, fontSize * 2.6)));
@@ -833,77 +837,11 @@ export function funnelScene(ctx: CategoryContext) {
       baseline: "middle",
       role: "tick",
     });
-  // 모양 「Area」 (reaviz `FunnelChart` — 사용자 결정 2026-11-30): 단계 막대 · 이음 대신 한 면. 단계 가운데의
-  //   폭을 잇는 단조 곡선 (위 · 아래 끝은 첫 · 마지막 폭으로 평평하게) 을 가운데 축에 대칭으로, 단계 사이는 얇은
-  //   가로선. 이름 · 값 · 비율 · 툴팁 자리는 막대 모양과 같다.
-  const area = props.shape === "area";
-  if (area) {
-    const yTop = outer.y + top;
-    const yBot = yTop + band * stages.length;
-    const along = [yTop, ...stages.map((_, i) => yMid(i)), yBot];
-    const half = [widths[0], ...widths, widths[widths.length - 1]].map(
-      (w) => w / 2,
-    );
-    const m = monotoneTangents(along, half);
-    let right = `M ${r2(cxm + half[0])} ${r2(along[0])}`;
-    let left = "";
-    for (let k = 0; k + 1 < along.length; k++) {
-      const h = along[k + 1] - along[k];
-      right += ` C ${r2(cxm + half[k] + (m[k] * h) / 3)} ${r2(along[k] + h / 3)} ${r2(cxm + half[k + 1] - (m[k + 1] * h) / 3)} ${r2(along[k + 1] - h / 3)} ${r2(cxm + half[k + 1])} ${r2(along[k + 1])}`;
-    }
-    // 왼쪽 = 오른쪽을 가운데 축으로 뒤집어 아래에서 위로 (구간 순서 · 제어점 순서를 거꾸로).
-    for (let k = along.length - 2; k >= 0; k--) {
-      const h = along[k + 1] - along[k];
-      left += ` C ${r2(cxm - half[k + 1] + (m[k + 1] * h) / 3)} ${r2(along[k + 1] - h / 3)} ${r2(cxm - half[k] - (m[k] * h) / 3)} ${r2(along[k] + h / 3)} ${r2(cxm - half[k])} ${r2(along[k])}`;
-    }
-    const wide = Math.max(...widths);
-    const box = {
-      x: r2(cxm - wide / 2),
-      y: r2(yTop),
-      w: r2(wide),
-      h: r2(yBot - yTop),
-    };
-    const d = `${right} L ${r2(cxm - half[half.length - 1])} ${r2(yBot)}${left} Z`;
-    // 막대 모양과 같은 강조 — 면은 중립, 강조 단계 (`model.hi`) 의 띠만 같은 면을 accent 로 겹친다 (자르기 상자).
-    marks.push({
-      kind: "path",
-      d,
-      // 단조 곡선은 끝 폭 사이에 머문다 — 가장 넓은 폭의 상자가 상위집합.
-      bbox: box,
-      fillPaint: "neutral",
-      fillGradient: centerFillGradient(box),
-    });
-    if (model.hi >= 0 && model.hi < stages.length)
-      marks.push({
-        kind: "path",
-        d,
-        bbox: box,
-        fillPaint: "accent",
-        fillGradient: centerFillGradient(box),
-        clip: {
-          x: box.x,
-          y: r2(yTop + band * model.hi),
-          w: box.w,
-          h: r2(band),
-        },
-      });
-    for (let i = 1; i < stages.length; i++) {
-      const yy = r2(yTop + band * i);
-      marks.push({
-        kind: "line",
-        x1: r2(cxm - wide / 2),
-        y1: yy,
-        x2: r2(cxm + wide / 2),
-        y2: yy,
-        role: "grid",
-      });
-    }
-  }
   stages.forEach((s, i) => {
     const w = widths[i];
     const y = yMid(i);
     const hi = i === model.hi;
-    if (!area && i + 1 < stages.length) {
+    if (i + 1 < stages.length) {
       const nw = widths[i + 1];
       const yb = y + barH / 2;
       const yt = y + band - barH / 2;
@@ -923,33 +861,35 @@ export function funnelScene(ctx: CategoryContext) {
         fillOpacity: 0.55,
       });
     }
-    if (!area)
-      marks.push({
-        kind: "path",
-        brighten: [`row-${s.row}`],
-        d: roundRectPath(
-          cxm - w / 2,
-          y - barH / 2,
-          w,
-          barH,
-          Math.min(7, barH / 3),
-        ),
-        bbox: {
-          x: r2(cxm - w / 2),
-          y: r2(y - barH / 2),
-          w: r2(w),
-          h: r2(barH),
-        },
-        fillPaint: hi ? "accent" : "neutral",
-        // 가운데 축에서 양쪽으로 자라는 막대 — 가운데 0.3 → 끝 쪽 1 (사용자 결정 2026-11-30 family gradient).
-        fillGradient: centerFillGradient({
-          x: r2(cxm - w / 2),
-          y: r2(y - barH / 2),
-          w: r2(w),
-          h: r2(barH),
-        }),
-      });
+    marks.push({
+      kind: "path",
+      brighten: [`row-${s.row}`],
+      d: roundRectPath(
+        cxm - w / 2,
+        y - barH / 2,
+        w,
+        barH,
+        Math.min(7, barH / 3),
+      ),
+      bbox: {
+        x: r2(cxm - w / 2),
+        y: r2(y - barH / 2),
+        w: r2(w),
+        h: r2(barH),
+      },
+      fillPaint: hi ? "accent" : "neutral",
+      ...(props.glow === true ? { glow: true } : {}),
+      // 가운데 축에서 양쪽으로 자라는 막대 — 가운데 0.3 → 끝 쪽 1 (사용자 결정 2026-11-30 family gradient).
+      fillGradient: centerFillGradient({
+        x: r2(cxm - w / 2),
+        y: r2(y - barH / 2),
+        w: r2(w),
+        h: r2(barH),
+      }),
+    });
     // 단계 줄이 글자 두 줄보다 낮으면 이름만 (값은 툴팁) — 두 줄이 이웃 단계와 포개진다.
+    // 막대 모양은 `showValueLabels` 를 읽지 않는다 — 그전에 저장된 funnel 은 그 값이 없어 binding 기본 false 가
+    //   해석 props 에 들어와 값 줄이 사라졌다 (Codex 판독 2026-12-01). 값 줄은 단계 줄 높이로만 정한다.
     const twoLines = band >= fontSize * 2.6;
     labels.push({
       kind: "text",
@@ -1008,6 +948,298 @@ export function funnelScene(ctx: CategoryContext) {
     });
   });
   return sceneOf(ctx, { marks: [...marks, ...labels], targets });
+}
+
+/** 깔때기 칠의 가로 gradient (reaviz `FunnelArc` 기본 — 왼끝 1 → 80 % 지점 0.5, 그 뒤 0.5). */
+export const FUNNEL_AREA_STOPS = [
+  { offset: 0, opacity: 1 },
+  { offset: 0.8, opacity: 0.5 },
+] as const;
+/** 단계 칸 안 글자의 안쪽 여백 (reaviz `FunnelAxisLabel` `padding` 10). */
+const FUNNEL_LABEL_PAD = 10;
+/** 단계 경계선 굵기 (reaviz `FunnelAxisLine` `strokeWidth` 2). */
+const FUNNEL_LINE_WIDTH = 2;
+
+/** gradient 상자 [x0, x1] 안 x 자리의 칠 불투명도 (`FUNNEL_AREA_STOPS`). */
+function funnelAlphaAt(x: number, x0: number, x1: number): number {
+  const t = x1 > x0 ? (x - x0) / (x1 - x0) : 0;
+  const [a, b] = FUNNEL_AREA_STOPS;
+  if (t <= a.offset) return a.opacity;
+  if (t >= b.offset) return b.opacity;
+  return (
+    a.opacity +
+    ((b.opacity - a.opacity) * (t - a.offset)) / (b.offset - a.offset)
+  );
+}
+
+/** 겹친 깔때기 (`shape: "layered"`) 의 층 — 높이 배율 (reaviz `FunnelSeries` — 높이에서 ¼ 씩 줄인 셋). */
+const FUNNEL_LAYERS = [1, 0.75, 0.5] as const;
+
+/**
+ * 모양 「Area」 = reaviz `FunnelChart` (사용자 결정 2026-12-01 — 그전 11-30 의 세로 한 면을 대신한다). 단계가 왼쪽에서
+ * 오른쪽으로 같은 폭의 열이고, 면은 가운데 가로축에 대칭 — 열 왼끝의 높이 = 그 단계 값, 마지막 열은 평평하다 (reaviz
+ * 가 마지막 점을 한 번 더 잇는다). 높이 범위 = [−max, max] 를 nice 로 넓힌 것. 칠 = 팔레트 색 + 가로 gradient (1 →
+ * 80 % 0.5), 열 경계마다 세로선 2px, 열마다 값 (글자 두 배) 위 · 이름 아래.
+ *
+ * reaviz 프로퍼티 → 우리 prop (2026-12-01): `FunnelArc.interpolation` (smooth · linear · step) → `curve` (monotone ·
+ * linear · step, 기본 monotone) · `variant: "layered"` → `shape: "layered"` (높이 1 · ¾ · ½ 의 셋을 가운데에 겹친다 —
+ * 팔레트 첫 세 색) · `glow` → `glow` · `FunnelAxis` 의 선 (`line={null}`) → `showGrid` · `FunnelAxisLabel.showValue`
+ * → `showValueLabels` · `position` (top · middle · bottom) → `stageLabelPosition`.
+ *
+ * reaviz 와 다른 것: 면을 열마다 조각으로 낸다 (같은 gradient 상자라 한 면으로 보인다) — 가리킨 단계 조각만 밝아지고
+ * 히트 = 그 조각 (겹친 모양은 바깥 층 — 화면에 보이는 그림, 2026-12-01 규칙). 전환율 (`showRates`) 은 이름 아래 한 줄,
+ * `highlight` 를 주면 그 단계 밖은 옅다 (treemap · bubble 과 같은 0.35). 지정이 없으면 강조하지 않는다 (reaviz — 막대
+ * 모양은 ztd 처럼 전환율이 가장 낮은 단계 accent).
+ */
+function funnelAreaScene(ctx: CategoryContext, model: FunnelModel) {
+  const { outer, fontSize } = ctx.frame;
+  const { props, input } = ctx;
+  const showRates = props.showRates !== false;
+  const showValue = props.showValueLabels !== false;
+  const curve =
+    props.curve === "linear" || props.curve === "step"
+      ? props.curve
+      : "monotone";
+  const layers =
+    props.shape === "layered" ? FUNNEL_LAYERS : FUNNEL_LAYERS.slice(0, 1);
+  const position =
+    props.stageLabelPosition === "top" || props.stageLabelPosition === "bottom"
+      ? props.stageLabelPosition
+      : "middle";
+  const minCol = Math.max(40, fontSize * 3.5);
+  const fit = Math.max(0, Math.floor(outer.w / minCol));
+  const stages = model.stages.slice(0, fit);
+  truncated(ctx, stages.length, model.stages.length);
+  if (stages.length === 0) return sceneOf(ctx, { marks: [] });
+  const n = stages.length;
+  const colW = outer.w / n;
+  const xAt = (i: number) => outer.x + colW * i;
+  const cy = outer.y + outer.h / 2;
+  const top = Math.max(0, ...stages.map((s) => s.value));
+  const [, niceMax] = niceDomain(-top, top, 10);
+  const scale = niceMax > 0 ? outer.h / 2 / niceMax : 0;
+  // 경계 n + 1 개의 반높이 — 마지막 경계는 마지막 단계 값 그대로 (평평한 끝).
+  const along = Array.from({ length: n + 1 }, (_, i) => xAt(i));
+  const half = [...stages.map((s) => s.value), stages[n - 1].value].map(
+    (v) => Math.max(0, v) * scale,
+  );
+  const m = curve === "monotone" ? monotoneTangents(along, half) : [];
+  const picked = hasHighlight(props.highlight) ? model.hi : null;
+  const widest = half.reduce((a, b) => Math.max(a, b), 0);
+  const box: Rect = {
+    x: r2(outer.x),
+    y: r2(cy - widest),
+    w: r2(outer.w),
+    h: r2(2 * widest),
+  };
+  /** 열 i 안 x 자리의 반높이 (배율 1 층) — 곡선 모양마다 그린 경계와 같은 식. */
+  const halfAt = (i: number, x: number) => {
+    const t = Math.min(
+      1,
+      Math.max(0, (x - along[i]) / (along[i + 1] - along[i])),
+    );
+    const a = half[i];
+    const b = half[i + 1];
+    if (curve === "linear") return a + (b - a) * t;
+    if (curve === "step") return t < 0.5 ? a : b;
+    // cubic 의 제어점 x 가 dx/3 간격이라 x 가 t 에 선형이다.
+    const dx = along[i + 1] - along[i];
+    const c1 = a + (m[i] * dx) / 3;
+    const c2 = b - (m[i + 1] * dx) / 3;
+    const u = 1 - t;
+    return (
+      u * u * u * a + 3 * u * u * t * c1 + 3 * u * t * t * c2 + t * t * t * b
+    );
+  };
+  /** 열 i 의 조각 path (배율 f 층) — 위 경계 → 오른 변 → 아래 경계 (뒤집어) → 닫기. */
+  const pieceOf = (i: number, f: number) => {
+    const x0 = along[i];
+    const x1 = along[i + 1];
+    const dx = x1 - x0;
+    const a = half[i] * f;
+    const b = half[i + 1] * f;
+    const up = (h: number) => r2(cy - h);
+    const down = (h: number) => r2(cy + h);
+    if (curve === "step") {
+      const xm = r2(x0 + dx / 2);
+      return (
+        `M ${r2(x0)} ${up(a)} L ${xm} ${up(a)} L ${xm} ${up(b)} L ${r2(x1)} ${up(b)}` +
+        ` L ${r2(x1)} ${down(b)} L ${xm} ${down(b)} L ${xm} ${down(a)} L ${r2(x0)} ${down(a)} Z`
+      );
+    }
+    if (curve === "linear")
+      return `M ${r2(x0)} ${up(a)} L ${r2(x1)} ${up(b)} L ${r2(x1)} ${down(b)} L ${r2(x0)} ${down(a)} Z`;
+    const c1 = (half[i] + (m[i] * dx) / 3) * f;
+    const c2 = (half[i + 1] - (m[i + 1] * dx) / 3) * f;
+    return (
+      `M ${r2(x0)} ${up(a)}` +
+      ` C ${r2(x0 + dx / 3)} ${up(c1)} ${r2(x1 - dx / 3)} ${up(c2)} ${r2(x1)} ${up(b)}` +
+      ` L ${r2(x1)} ${down(b)}` +
+      ` C ${r2(x1 - dx / 3)} ${down(c2)} ${r2(x0 + dx / 3)} ${down(c1)} ${r2(x0)} ${down(a)} Z`
+    );
+  };
+  const rateTitle =
+    props.rateLabel || (model.base === "first" ? "vs. first" : "vs. previous");
+  const effects = props.glow === true ? { glow: true } : {};
+  const marks: Mark[] = [];
+  const lines: Mark[] = [];
+  const labels: TextMark[] = [];
+  const targets: ChartTarget[] = [];
+  // 층은 바깥 (큰 것) 부터 — 안쪽 층이 위에 그려진다 (reaviz 의 그리는 순서).
+  layers.forEach((f, k) => {
+    stages.forEach((s, i) => {
+      const dim = picked !== null && picked !== i ? 0.35 : 1;
+      // 곡선은 끝 높이 사이에 머문다 (단조) — 두 끝 중 큰 반높이의 상자가 상위집합.
+      const hh = Math.max(half[i], half[i + 1]) * f;
+      marks.push({
+        kind: "path",
+        brighten: [`row-${s.row}`],
+        d: pieceOf(i, f),
+        bbox: {
+          x: r2(along[i]),
+          y: r2(cy - hh),
+          w: r2(along[i + 1] - along[i]),
+          h: r2(hh * 2),
+        },
+        fillSeries: k,
+        fillGradient: {
+          x1: box.x,
+          y1: r2(cy),
+          x2: r2(box.x + box.w),
+          y2: r2(cy),
+          stops: FUNNEL_AREA_STOPS.map((stop) => ({
+            offset: stop.offset,
+            opacity: stop.opacity * dim,
+          })),
+        },
+        ...effects,
+      });
+    });
+  });
+  stages.forEach((s, i) => {
+    const x0 = along[i];
+    const x1 = along[i + 1];
+    const dx = x1 - x0;
+    const dim = picked !== null && picked !== i ? 0.35 : 1;
+    const id = `row-${s.row}`;
+    if (i > 0 && props.showGrid !== false)
+      lines.push({
+        kind: "line",
+        x1: r2(x0),
+        y1: r2(outer.y),
+        x2: r2(x0),
+        y2: r2(outer.y + outer.h),
+        role: "grid",
+        width: FUNNEL_LINE_WIDTH,
+      });
+    // 글자 — 열 왼쪽 + 10. 이름이 열에 들어가지 않으면 열 글자를 다 뺀다 (reaviz `labelVisibility: auto`).
+    const lx = x0 + FUNNEL_LABEL_PAD;
+    const room = dx - FUNNEL_LABEL_PAD * 2;
+    const name = fitText(s.label, room, fontSize);
+    if (name) {
+      const valueText = input.formatValue(s.value);
+      const withValue =
+        showValue && approxTextWidth(valueText, fontSize * 2) <= room;
+      const rate =
+        showRates && s.rate !== null ? `${pct(s.rate)} ${rateTitle}` : "";
+      const rateText = rate ? fitText(rate, room, fontSize) : "";
+      const rateGap = fontSize * 1.4;
+      // 이름 줄 자리 (reaviz `FunnelAxisLabel` — top: 글자 세 줄 높이, middle: 가운데 + 10, bottom: 아래 − 10).
+      //   전환율 줄은 이름 아래라 bottom 이면 그만큼 올린다.
+      const nameY =
+        position === "top"
+          ? outer.y + fontSize * 3
+          : position === "bottom"
+            ? outer.y + outer.h - FUNNEL_LABEL_PAD - (rateText ? rateGap : 0)
+            : cy + FUNNEL_LABEL_PAD;
+      const valueY = nameY - (fontSize + FUNNEL_LABEL_PAD);
+      const rateY = nameY + rateGap;
+      // 줄마다 그 줄이 덮는 가로 구간의 실제 칠로 판정한다 — 한 층 안에 다 들면 그 층 칠 위 글자색 (그 줄 오른끝의
+      //   gradient 불투명도로 합성한 색). 층 경계 · 칠 가장자리에 걸치면 바탕 글자색. 곡선은 열 안에서 단조라 구간
+      //   안 최솟값 · 최댓값은 두 끝 중 하나다.
+      const inkFor = (y: number, h: number, w: number) => {
+        const reach = Math.max(cy - (y - h / 2), y + h / 2 - cy);
+        const near = Math.max(0, Math.min(cy - (y - h / 2), y + h / 2 - cy));
+        const ends = [halfAt(i, lx), halfAt(i, lx + w)];
+        const lo = Math.min(...ends);
+        const hi = Math.max(...ends);
+        // 가장 안쪽 층부터 — 줄 전체가 그 층 안이고 더 안쪽 층에 닿지 않으면 그 층이 글자 아래 칠이다.
+        for (let k = layers.length - 1; k >= 0; k--) {
+          const inside = lo * layers[k] >= reach;
+          const inner =
+            k + 1 < layers.length ? hi * layers[k + 1] > near : false;
+          if (inside && !inner)
+            return {
+              inkOn: k,
+              inkAlpha: r2(funnelAlphaAt(lx + w, box.x, box.x + box.w) * dim),
+            };
+          if (inside || hi * layers[k] > near) return {};
+        }
+        return {};
+      };
+      if (withValue)
+        labels.push({
+          kind: "text",
+          x: r2(lx),
+          y: r2(valueY),
+          text: valueText,
+          anchor: "start",
+          baseline: "middle",
+          role: "value",
+          fontScale: 2,
+          ...inkFor(
+            valueY,
+            fontSize * 2,
+            approxTextWidth(valueText, fontSize * 2),
+          ),
+        });
+      labels.push({
+        kind: "text",
+        x: r2(lx),
+        y: r2(nameY),
+        text: name,
+        anchor: "start",
+        baseline: "middle",
+        role: "legend",
+        ...inkFor(nameY, fontSize, approxTextWidth(name, fontSize)),
+      });
+      if (rateText)
+        labels.push({
+          kind: "text",
+          x: r2(lx),
+          y: r2(rateY),
+          text: rateText,
+          anchor: "start",
+          baseline: "middle",
+          role: "tick",
+          ...inkFor(rateY, fontSize, approxTextWidth(rateText, fontSize)),
+        });
+    }
+    const entries: ChartTarget["entries"][number][] = [
+      { label: "Count", text: input.formatValue(s.value), series: 0 },
+    ];
+    if (s.rate !== null)
+      entries.push({
+        label: model.base === "first" ? "vs. first step" : "vs. previous step",
+        text: pct(s.rate),
+      });
+    if (i > 0)
+      entries.push({
+        label: "Drop-off",
+        text: input.formatValue(stages[i - 1].value - s.value),
+      });
+    targets.push({
+      id,
+      x: r2(x0 + dx / 2),
+      y: r2(cy - Math.max(half[i], half[i + 1])),
+      // 히트 = 그린 조각 (겹친 모양은 바깥 층 — 안쪽 층을 덮는다). 열 전체 띠가 아니다 — 칠이 없는 자리는 대상이 없다.
+      path: pieceOf(i, 1),
+      rows: [s.row],
+      title: s.label,
+      entries,
+    });
+  });
+  return sceneOf(ctx, { marks: [...marks, ...lines, ...labels], targets });
 }
 
 // ── pareto ─────────────────────────────────────────────────────────────────

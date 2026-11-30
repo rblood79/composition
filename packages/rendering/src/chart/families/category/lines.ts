@@ -103,6 +103,11 @@ export function sparklineScene(ctx: CategoryContext) {
   const { props, input } = ctx;
   const shape =
     props.shape === "line" || props.shape === "bar" ? props.shape : "area";
+  // reaviz `SparklineChart` 프로퍼티 (2026-12-01): `interpolation` → `curve` (기본 smooth = monotone) · 면 `mask`
+  //   (`AreaSparklineChart` 의 빗금) → `fillPattern` · `glow` → `glow` (선 · 막대).
+  const curve = CURVES.includes(props.curve) ? props.curve : "monotone";
+  const stripes = props.fillPattern === "stripes";
+  const glow = props.glow === true;
   const vals = model.values;
   const n = vals.length;
   const valText =
@@ -171,6 +176,8 @@ export function sparklineScene(ctx: CategoryContext) {
           h: r2(Math.abs(y0 - yy)),
         },
         fillPaint: k === model.mark ? "accent" : "neutral",
+        ...(stripes ? { fillPattern: "stripes" as const } : {}),
+        ...(glow ? { glow: true } : {}),
         // 기본 막대와 같은 gradient (바닥선 쪽 0.3 → 80 % 지점 1 — 사용자 결정 2026-11-30 family gradient).
         fillGradient: areaFillGradient(
           {
@@ -186,7 +193,7 @@ export function sparklineScene(ctx: CategoryContext) {
     }
   } else {
     const points = idx.map((k) => ({ along: xs(k), across: y(vals[k]) }));
-    const line = curveCommands(points, "monotone", "vertical", true);
+    const line = curveCommands(points, curve, "vertical", true);
     if (shape === "area" && points.length > 1) {
       const floor = r2(outer.y + outer.h - 2);
       // 기본 면과 같은 gradient (바닥 0.3 → 80 % 지점 1 — 사용자 결정 2026-11-30 family gradient, 그전 0.18 단색).
@@ -196,6 +203,7 @@ export function sparklineScene(ctx: CategoryContext) {
         d: `${line} L ${r2(points[points.length - 1].along)} ${floor} L ${r2(points[0].along)} ${floor} Z`,
         bbox,
         fillPaint: "accent",
+        ...(stripes ? { fillPattern: "stripes" as const } : {}),
         fillGradient: areaFillGradient(
           { x: bbox.x, y: r2(peak), w: bbox.w, h: r2(floor - peak) },
           "vertical",
@@ -209,6 +217,7 @@ export function sparklineScene(ctx: CategoryContext) {
       bbox,
       strokePaint: "accent",
       strokeWidth: 1.8,
+      ...(glow ? { glow: true } : {}),
     });
   }
   if (props.showExtremes && n > 2)

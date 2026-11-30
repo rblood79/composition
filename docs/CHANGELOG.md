@@ -14,6 +14,114 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > - [CHANGELOG-2026-H1-archived.md](./CHANGELOG-2026-H1-archived.md) — 2026-02-22 ~ 06-30 (209 엔트리)
 > - [CHANGELOG-2025-archived.md](./CHANGELOG-2025-archived.md) — 2025 + 2026-02-15 이전 in-progress mixed 분량 (2026-05-15 아카이빙)
 
+## [Chart 프로퍼티 — 종류에 안 맞는 칸 정리 · 누락된 reaviz prop 추가] - 2026-12-01
+
+### Fixed
+
+- **scatter 의 축 · 격자 칸과 누적 값** (사용자 「각 차트에 맞지 않는 옵션 제거」):
+  - **Why**: 36 종 전부에서 보이는 칸을 하나씩 바꿔 그림이 바뀌는지 잰 감사 (`chartVisibleWhen.test.ts` 의 차등 오라클에 scatter 를 넣고 후보 prop 을 넓힘) 에서 실제 결함은 scatter 둘이었다. 축 · 격자를 그리는데 「Show Axis」 · 「Show Grid」 칸이 없어 끌 수 없었고, 막대에서 바꿔 온 `stackType` 이 숨은 채 값 축만 누적 범위로 늘렸다.
+  - 칸 두 개를 scatter 에도 보이고, scatter 는 `stackType` 을 읽지 않는다 (line · radar 와 같다 — `layout.ts` · `runtimeData.ts`).
+  - 나머지 「보이는데 안 읽힘」 후보는 표본 탓 (box `includeZero` — 표본 최솟값 58 이라 nice 바닥이 이미 0 · waterfall `startTotal` · candlestick `valueMax`) 이거나 전용 컨트롤이 family 에 내지 않는 칸 (예산 · 시간축 · 기준선) 이었다.
+
+### Added
+
+- **reaviz 프로퍼티 대응 — family 6 종** (그리기는 scene 하나 — Canvas · Publish 공용):
+  - gauge `cornerRadius` (reaviz `RadialGaugeArc`) — 트랙 · 값 호 모서리. 둥근 조각 path 는 Recharts `Sector` 의 `getSectorWithCorner` 기하를 옮긴 `roundedSlicePath` (`marks/pie.ts`).
+  - sparkline `curve` (reaviz `interpolation`, 기본 monotone) · `fillPattern` (`AreaSparklineChart` 빗금) · `glow`.
+  - heatmap `cellPadding` (% — reaviz `HeatmapSeries` `padding`, 기본 10) · heatmap · calendar `cellRadius` (reaviz `HeatmapCell` `rx`, 기본 2 · 2.5).
+  - sankey `nodeAlign` (justify · left · center · right — reaviz `justification`, d3-sankey 정의) · `nodeLabelPosition` (outside · inside — reaviz `labelPosition`).
+  - treemap `tilePadding` (px — reaviz `paddingInner`, 기본 2) · `tileLabelAlign` (start · middle · end — reaviz `TreeMapLabel` `placement`).
+- **reaviz 프로퍼티 대응 — 시리즈 종류** (scene 과 Recharts DOM 이 같은 함수를 부른다):
+  - bar `barRadius` (reaviz `Bar` `rx` · `ry`) · `barPadding` (% — `BarSeries` `padding`, 기본 10) · `barGap` (나란히 막대 사이 px) · `guideBar` (`GuideBar` — 막대 자리 전체 배경) · `rangeLines` (값 끝 선 — 나란히 1px · 누적 3px) · `valueLabelPosition` (top · center · bottom — `BarLabel` `position`). 위치: `marks/bar.ts` `chartBarStyle` · `chartBarSlots` · `barRectPath` · `barRangeLinePath`, DOM 은 막대 shape · `Bar` `background` · `barGap`.
+  - pie `padAngle` (Recharts `paddingAngle` 과 같은 분배) · `cornerRadius` · `explode` (조각 바깥 반지름 ∝ 값 — reaviz `PieArcSeries`). DOM 조각은 Recharts 각도로 scene 과 같은 `roundedSlicePath` 를 그린다.
+  - line · area `lineWidth` (reaviz `Line` `strokeWidth` — rule `chart.lineWidth` 대신), scatter `dotRadius` (reaviz `ScatterPoint` `size` — beeswarm 과 같은 키) · `glow`. 두 consumer 가 `withChartPropMetrics` 로 metrics 에 싣는다.
+  - 새 prop 은 binding 기본값 없이 종류별 `??` · 패널 기준값 `defaultWhen` (여러 종류가 나눠 쓰는 키의 기본값이 다른 종류 그림에 새지 않게). pie 와 나눠 쓰는 chord 틈 칸 이름은 「Gap Angle (deg)」.
+- **대응하지 않은 reaviz 프로퍼티**: 색 (`colorScheme` · `emptyColor` — 테마 두 축 결정) · 글자 크기 · 서체 · `format` · gradient 끄기 · animation · tooltip · cursor, 원본이 고정한 것 (radar 축 · sunburst 틈), 같은 것이 이미 있는 것 (radial 트랙 = `RadialGuideBar` · radar 고리 · sankey 노드 폭 · 간격 · gauge 범위), 우리 종류에 없는 것 (radial 직선 막대 `curved` · calendar `view: month` · Sonar · Venn · Word Cloud · Map).
+
+### Changed
+
+- **reaviz `Heatmap` 기본 칸 틈**: reaviz `Heatmap` 이 기본 series 에 주는 값은 `padding={0.3}` 이다. 8 차 (2026-11-30) 에 맞춘 10 % 는 `HeatmapSeries` 자체 기본값이라 그대로 두고, `cellPadding` 으로 고를 수 있게 했다.
+- **저장된 sparkline 의 곡선**: sparkline 이 `curve` 를 읽게 되어, 그전 저장본 (생성 때 `curve: linear` 가 실렸다) 은 직선으로 그린다 — 그전에는 값과 상관없이 늘 monotone 이었다. 새 차트의 monotone 은 새로 만들 때만 싣는 값 (`initial`) 이라 저장본의 프리셋 표시는 「Custom」 으로 바뀌지 않는다. 문서 이전 코드는 두지 않는다.
+
+### Tests
+
+- 원복 RED 19 (scatter 칸 · 누적, sankey 정렬 · 이름표, treemap 틈 · 글자, gauge 모서리, heatmap 틈 · 모서리, sparkline 곡선 · 효과, bar 모서리 · 글자 자리, pie 틈, DOM 배경 막대 · pie shape · 선 두께 · 묶음 틈 · 끝 선) 전부 실패 확인 뒤 복원.
+- `reavizSeriesProps.test.ts` (12) · `reavizSeriesProps.browser.test.tsx` (5 — Recharts DOM path = scene path) · family 테스트 · 차등 오라클 후보 확장.
+- 회귀: rendering 2,040 · chart 브라우저 773 · 패널 generic 131 통과, type-check 통과. builder unit 의 실패 (ADR-323 Column · `schedulePreset` 검증 · capability) 는 차트 밖 경로 — HEAD 대조는 하지 않았다.
+- live (`chart-reaviz-props-live.mjs`, 2026-12-01) 5/5: Components 패널로 9 종을 넣고 종류마다 새 칸이 보이고 다른 종류의 칸은 없음 (scatter Axis · Grid 포함) → 값 넣기 → Canvas → Publish DOM (막대 둥근 모서리 · 배경 막대 8 · 끝 선 8, pie 둥근 조각, 선 두께 1.5, 산점도 번짐, gauge 둥근 호, treemap 가운데 글자, heatmap 둥근 칸, sparkline 빗금 · 번짐) · page error 0.
+
+## [Chart bubble · funnel — reaviz BubbleChart · FunnelChart 로 옮김 (그림 · 프로퍼티)] - 2026-12-01
+
+### Changed
+
+- **bubble = 원 채우기 (reaviz `BubbleChart`)** (사용자 「bubble 이 scatter 와 같다 — reaviz 로」):
+  - **Why**: 그전 bubble 은 scatter 의 프리셋 행 (점 크기 필드) 이라 산점도와 같은 그림이었다.
+  - 새 종류 `bubble` (network family). 항목 하나 = 원 하나이고 넓이가 값에 비례한다. 축 없이 그림 영역에 원을 서로 닿게 채운다 (틈 3px).
+  - 배치는 d3-hierarchy 3.1.2 `pack` 을 옮겼다 (`families/network/pack.ts`, ISC). 결정적 난수 (`lcg`) 까지 옮겨 Canvas 와 DOM 이 같은 배치를 그린다. 원본과 대조한 좌표 · 반지름 차이는 3e-14.
+  - 칠: 항목마다 팔레트 색. 원 안에는 이름 (단어 사이 줄바꿈 — reaviz `BubbleLabel` `wrap`) 과 들어가면 값을, 칠 위 대비 글자색으로 쓴다.
+  - 놓는 순서: 기본은 데이터 순서 (reaviz 의 정렬은 객체끼리 빼 NaN 이라 실제로 데이터 순서다). 「Largest First」 프리셋 · `sort` 로 바꿀 수 있다.
+  - 지원: `highlight` (고른 항목 밖 0.35) · hover 강조 · 히트 = 그린 원.
+  - 이미 저장된 bubble 차트는 scatter 그대로다 (문서 이전 없음).
+- **funnel 기본 = 가로 깔때기 (reaviz `FunnelChart`)**:
+  - 단계가 왼쪽 → 오른쪽 같은 폭의 열이다. 면은 가운데 가로축에 대칭이고, 열 왼끝 높이 = 그 단계 값 (범위 [−max, max] nice), 마지막 열은 평평하다.
+  - 칠: 팔레트 색 + 가로 gradient (1 → 80 % 지점 0.5). 열 경계마다 세로선 2px.
+  - 글자: 열마다 값 (글자 두 배) 위 · 이름 아래, `showRates` 면 그 아래 전환율 한 줄.
+  - reaviz 와 다른 것:
+    - 면을 열마다 조각으로 낸다 (같은 gradient 상자라 한 면으로 보인다) — 가리킨 단계 조각만 밝아지고 히트 = 그 조각. 11-30 에 뺀 funnel Area 강조를 이렇게 살렸다.
+    - `highlight` 를 주면 그 단계 밖이 0.35 다. 지정이 없으면 강조하지 않는다.
+  - 막대 모양 (ztd) 은 프리셋 「Bar」 로 남는다. `shape: "bar"` 로 저장된 차트는 막대 그대로이고, 11-30 의 세로 「Area」 는 이 가로 깔때기로 바뀐다.
+- **reaviz 프로퍼티 → 우리 prop** (사용자 「프로퍼티도 같이 마이그레이션」):
+  - funnel:
+    - `FunnelArc.interpolation` (smooth · linear · step) → `curve` (monotone · linear · step, 기본 monotone).
+    - `variant: "layered"` → `shape: "layered"` (프리셋 「Layered」) — 높이 1 · ¾ · ½ 의 깔때기 셋을 가운데에 겹친다 (팔레트 첫 세 색, 같은 열 조각이 같이 밝아지고 히트 = 바깥 층).
+    - `FunnelAxis` 의 경계선 → `showGrid` · `FunnelAxisLabel.showValue` → `showValueLabels` (막대 모양도 값 줄을 따른다).
+    - `FunnelAxisLabel.position` (top · middle · bottom) → 새 prop `stageLabelPosition` (기본 middle). field 의 `labelPosition` (Top · Side) 과 뜻이 달라 이름을 갈랐다.
+    - `glow` → `glow` (막대 모양 포함).
+  - bubble: `Bubble` 의 `mask` (빗금) · `glow` → `fillPattern` · `glow`. 빗금 원의 글자는 바탕 글자색이다 (칠이 대부분 비어 있다).
+  - 옮기지 않은 것: 색 체계 (`colorScheme` — 「테마 색은 accent · tone 두 축」 결정, 팔레트 prop 이 맡는다), 글자 크기 · 여백 (테마 토큰), `labelVisibility: always` (들어가지 않는 글자는 말줄임 · 생략), `format` (함수 prop), gradient 끄기.
+- **패널 「Show Grid」 칸을 격자를 그리는 family 9 종에도** (lollipop · pareto · waterfall · marimekko · histogram · box · beeswarm · ridgeline · candlestick):
+  - **Why**: 차등 오라클 (`chartVisibleWhen.test.ts`) 후보에 `showGrid` 가 없어, 값을 바꾸면 그림이 달라지는데 칸이 없는 9 종을 놓치고 있었다. 후보에 넣자 9 종이 RED 였다.
+- **옅은 칠 위 글자색** (`TextMark.inkAlpha`):
+  - 깔때기 열 글자는 gradient 로 옅어진 칠 위에 있다. 두 consumer 가 그 자리 불투명도를 칠 알파에 곱해 바탕과 합성한 색으로 검정 · 흰색을 고른다.
+  - 판정은 줄마다 그 줄이 덮는 가로 구간의 실제 칠 높이로 한다. 한 층 안에 다 들면 그 층 칠 위 글자색, 칠 가장자리 · 층 경계에 걸치면 바탕 글자색.
+  - **Why** (검토 지적): 처음에는 열 전체의 최소 높이로 판정해, 값이 줄어드는 열의 왼쪽 (높은 자리) 글자가 칠 위인데 바탕 글자색이었다 (Cart 열 전환율 줄 = 청록 위 회색).
+- **Codex 판독 (2026-12-01) 수리**:
+  - 선 없는 칠 (bubble 원 · funnel 조각) 의 `glow` · 빗금이 Preview · Publish 에서 빠졌다.
+    - **Why**: DOM path mark 는 번짐을 선에만, 빗금을 gradient 칠에만 걸었다. Skia 는 칠에도 건다.
+    - 이제 선이 없으면 칠에 번짐을, 단색 칠에도 빗금을 건다 (`svgDecorations.tsx` `GradientPathMark`).
+  - 저장된 막대 funnel 의 값 줄이 사라졌다.
+    - **Why**: 막대 모양이 `showValueLabels` 를 읽게 했는데, 그전에 저장된 funnel 에는 그 값이 없어 binding 기본 false 가 들어왔다.
+    - 막대 모양은 다시 읽지 않는다 (값 줄은 단계 줄 높이로만).
+    - 같은 이유로 11-30 ~ 12-01 에 「Area」 로 저장된 funnel 은 값 글자 · 경계선이 꺼지고 직선으로 그려진다. 새 깔때기 기본값은 descriptor 가 싣는다 (문서 이전 없음).
+  - 막대 funnel 에서 「Value labels」 를 꺼도 값이 보였다 (판독 둘째).
+    - **Why**: 막대가 읽지 않는 깔때기 전용 칸이 패널에 그대로 보였다.
+    - 이제 funnel 의 Value labels · Curve · Grid · Label position 칸은 깔때기 모양 (`area` · `layered`) 일 때만 보인다 (`Chart.binding.ts` `exceptFunnelBar`). Glow 는 두 모양 모두 읽어 남는다.
+- 위치:
+  - `packages/rendering/src/chart/families/network/{pack.ts,bubble.ts,index.ts}`
+  - `families/category/bars.ts` (`funnelAreaScene`)
+  - `types.ts` (`ChartShape` `layered` · `stageLabelPosition` · `TextMark.inkAlpha`) · `authoring.ts` · `roles.ts`
+  - `Chart.binding.ts`
+  - `useChartInks.ts` · `svgDecorations.tsx` · `FamilySceneHost.tsx`
+  - `skiaPrimitives.ts` · `shape.types.ts` · `specShapeConverter.ts`
+- 검증:
+  - 단위:
+    - `network.test.ts` bubble 4건 (겹침 0 · 상자 안 · 넓이 비 · 결정성 · scene · 빗금 · glow · 줄바꿈).
+    - `category.test.ts` funnel 8건 (프로퍼티 6 종 · layered 글자색 포함).
+    - `specShapeConverterInk` inkAlpha 1건 · `chartInk.browser` inkAlpha 1건.
+    - `chartVisibleWhen` 54건 — 후보에 `stageLabelPosition` · `showGrid` · `glow` · `fillPattern` · `layered` 추가, 막대 모양 칸 숨김 1건.
+  - hover 55건: sweep 에 funnel 깔때기 · funnel Bar · bubble 추가. 맨 위 그림 · 칠 밖 대상 없음 1건 · 선 없는 칠의 glow · 빗금 DOM 1건.
+  - 원복 RED 7가지가 모두 실패했다: funnel 히트 path · funnel 조각 강조 · bubble 히트 path · 줄 구간 글자색 판정 · DOM 칠 번짐 · 빗금 · 막대 값 줄 · 막대 모양의 깔때기 전용 칸 숨김.
+  - 통과한 회귀: rendering 2,017건 · 차트 브라우저 1,016건 (chart + chart-a11y) · `chartParity` 183건 · type-check.
+  - builder unit 의 Column · EventCalendar 5건 실패는 ADR-323 (`94c8fe573`) 영역이다. HEAD 대조는 하지 않았다 — 실패한 테스트가 이 변경의 파일을 읽지 않아 무관으로 판정했다.
+  - live `chart-bubble-funnel-live.mjs` (Components 패널에서 넣기 → Canvas · Properties · Publish 창) — 9/9, page error 0. 다섯 번 돌려 한 번 3단계 (bubble hover) 가 어긋났다 (스크롤 직후 포인터 타이밍으로 보임, 뒤 두 번 PASS):
+    - 넣은 차트 = bubble (정렬 none) · funnel (모양 area), 표본 행으로 Canvas 에 그려진다. 셋째 funnel 은 `layered` · `step` · `top`.
+    - Properties: funnel 에 Label position · Curve · Grid · Value labels · Glow, Bar 로 바꾸면 Glow 만 남음, bubble 에 Fill Pattern · Glow · Sort 칸.
+    - bubble 원 10 · 겹침 0. 가장 큰 원을 가리키면 그 원만 밝아지고, 모서리 빈자리는 대상 없음.
+    - funnel 열 조각 4 · 같은 gradient · 세로선 3 (2px) · 값 22px = 이름 11px × 2. 둘째 열을 가리키면 그 조각만 밝아지고, 얇은 마지막 열 위는 대상 없음.
+    - 두 funnel 의 글자 22줄 모두 양옆 화면 픽셀과 대비 4.5 이상.
+    - glow 를 켠 bubble 원 10 · 겹친 funnel 조각 12 모두 번짐 filter, 끈 funnel 은 0.
+  - 확인 안 한 것: Library 의 Chart 카드 (140 × 78 칸) — 단위의 작은 크기 표본 검사 (160 × 48) 만 했다.
+
 ## [Chart hover 히트 — 화면에 보이는 선 · 점이 맞는다 (남은 LOW 수리)] - 2026-12-01
 
 ### Fixed

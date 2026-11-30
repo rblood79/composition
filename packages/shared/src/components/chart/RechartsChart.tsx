@@ -20,11 +20,22 @@ import {
   markColorIndex,
   centerCaptionLabel,
   buildPieMarks,
+  withChartPropMetrics,
+  barRangeLinePath,
+  barRectPath,
+  CHART_GUIDE_BAR_OPACITY,
+  chartBarPadding,
+  chartBarSlots,
+  chartBarStyle,
+  chartRangeLineWidth,
+  chartPieShape,
   radarFillGradient,
   radarPath,
   radialRingThickness,
   centerTotalLabels,
   pieOuterRadius,
+  pieSliceOuter,
+  roundedSlicePath,
   areaFillGradient,
   barValueLabel,
   buildAreaMarks,
@@ -195,6 +206,105 @@ interface BarShapeProps {
 }
 
 /**
+ * 배경 막대 (reaviz `GuideBar`, 2026-12-01) — Recharts `Bar` `background` 가 막대 자리의 그림 영역 전체 상자를 준다.
+ * scene `buildBarMarks` 의 `guides` 와 같은 칠 (격자 색 `CHART_GUIDE_BAR_OPACITY`) · 같은 모서리 path.
+ */
+function guideBarShape(radius: number) {
+  return function GuideBarShape(props: {
+    x?: number;
+    y?: number;
+    width?: number;
+    height?: number;
+  }) {
+    const { x, y, width, height } = props;
+    if (
+      typeof x !== "number" ||
+      typeof y !== "number" ||
+      typeof width !== "number" ||
+      typeof height !== "number"
+    )
+      return <g />;
+    return (
+      <path
+        className="recharts-bar-background-rectangle"
+        d={barRectPath(r2(x), r2(y), r2(width), r2(height), radius)}
+        fill="var(--chart-grid, currentColor)"
+        fillOpacity={CHART_GUIDE_BAR_OPACITY}
+      />
+    );
+  };
+}
+
+interface PieSliceShapeProps {
+  cx?: number;
+  cy?: number;
+  startAngle?: number;
+  endAngle?: number;
+  fill?: string;
+  fillOpacity?: number | string;
+  className?: string;
+  payload?: { magnitude?: unknown };
+}
+
+/**
+ * pie 조각 shape (reaviz `cornerRadius` · `explode`, 2026-12-01) — Recharts 가 낸 조각 각도 (3 시 = 0°, 반시계) 를
+ * 우리 규약 (12 시 = 0°, 시계) 으로 바꿔 scene `buildPieMarks` 와 같은 `roundedSlicePath` 로 그린다. 반지름은 링의
+ * 바깥 · 안쪽 (explode 면 값 비례 — `pieSliceOuter`).
+ */
+function pieSliceShape(
+  outer: number,
+  inner: number,
+  maxMagnitude: number,
+  shape: { cornerRadius: number; explode: boolean },
+) {
+  return function PieSliceShape(props: PieSliceShapeProps) {
+    const { cx, cy, startAngle, endAngle } = props;
+    if (
+      typeof cx !== "number" ||
+      typeof cy !== "number" ||
+      typeof startAngle !== "number" ||
+      typeof endAngle !== "number"
+    )
+      return null;
+    const magnitude =
+      typeof props.payload?.magnitude === "number"
+        ? props.payload.magnitude
+        : 0;
+    const ro = pieSliceOuter(
+      outer,
+      inner,
+      magnitude,
+      maxMagnitude,
+      shape.explode,
+    );
+    const d = roundedSlicePath(
+      cx,
+      cy,
+      ro,
+      inner,
+      90 - startAngle,
+      startAngle - endAngle,
+      shape.cornerRadius,
+    );
+    if (!d) return null;
+    return (
+      <path
+        className={
+          props.className
+            ? `recharts-sector ${props.className}`
+            : "recharts-sector"
+        }
+        d={d}
+        fill={props.fill}
+        fillOpacity={props.fillOpacity}
+        fillRule={inner > 0 ? "evenodd" : undefined}
+        stroke="none"
+      />
+    );
+  };
+}
+
+/**
  * 막대 shape — 상자 path 하나를 scene `bar.ts` 와 같은 gradient (`areaFillGradient` — 바닥선 쪽 0.3 → 80 %
  * 지점 1, 2026-11-29) 로 채운다. 바닥선 (값 0 의 화면 좌표) 과 방향은 차트마다 달라 shape 를 만들어 쓴다.
  */
@@ -205,7 +315,14 @@ function plainBarShape(
    * 막대 효과 (2026-11-30) — 빗금 mask id (`ChartStripesDefs`) · 번짐. scene `withChartEffects` 와 같은 prop.
    * `scope` = 이 차트의 고유 id (hover 밝히기 표시 — `chartBarMark`).
    */
-  fx: { stripesMask?: string; glow?: boolean; scope?: string } = {},
+  fx: {
+    stripesMask?: string;
+    glow?: boolean;
+    scope?: string;
+    /** 모서리 (`barRadius`) · 값 끝 선 두께 (`rangeLines` — 0 이면 없음). scene `chartBarStyle` 과 같은 값. */
+    radius?: number;
+    rangeLine?: number;
+  } = {},
 ) {
   return function PlainBarShape(props: BarShapeProps) {
     const { x, y, width, height, radius, fill, stroke, strokeWidth } = props;
@@ -235,8 +352,9 @@ function plainBarShape(
       w: Math.abs(width),
       h: Math.abs(height),
     };
-    return (
+    const rect = (
       <GradientRect
+        radius={fx.radius}
         className={
           props.className
             ? `recharts-rectangle ${props.className}`
@@ -257,6 +375,19 @@ function plainBarShape(
           ? { barMark: chartBarMark(fx.scope, props.payload.categoryIndex) }
           : {})}
       />
+    );
+    if (!fx.rangeLine) return rect;
+    // 값 끝 선 (reaviz `RangeLines`) — scene `buildBarMarks` 의 `ranges` 와 같은 path.
+    return (
+      <>
+        {rect}
+        <path
+          d={barRangeLinePath(box, orientation, zero)}
+          fill="none"
+          stroke={fill}
+          strokeWidth={fx.rangeLine}
+        />
+      </>
     );
   };
 }
@@ -365,7 +496,7 @@ function SeriesRechartsChart({
   props: inputProps,
   rows,
   size,
-  metrics,
+  metrics: inputMetrics,
   label,
   renderWindowTrack,
 }: {
@@ -390,6 +521,17 @@ function SeriesRechartsChart({
     () => withChartArcHole(resolveChartRoleDefaults(inputProps, rows)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [inputProps, rowsKey],
+  );
+  // 선 두께 (`lineWidth` — reaviz `Line` `strokeWidth`) 는 scene 과 같은 함수로 metrics 에 싣는다.
+  const metrics = useMemo(
+    () => withChartPropMetrics(inputMetrics, inputProps),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      inputMetrics,
+      inputProps.chartType,
+      inputProps.lineWidth,
+      inputProps.dotRadius,
+    ],
   );
   const reducedMotion = useSyncExternalStore(
     subscribeMotion,
@@ -477,6 +619,7 @@ function SeriesRechartsChart({
       horizontal ? [plot.y, plot.y + plot.h] : [plot.x, plot.x + plot.w],
       model.linear,
       chartEdgeToEdge(props.chartType),
+      chartBarPadding(props),
     );
     const value = linearScale(
       ticks.domain,
@@ -564,6 +707,7 @@ function SeriesRechartsChart({
       horizontal ? [plot.y, plot.y + plot.h] : [plot.x, plot.x + plot.w],
       model.linear,
       chartEdgeToEdge(props.chartType),
+      chartBarPadding(props),
     );
     const value = linearScale(
       ticks.domain,
@@ -787,17 +931,23 @@ function SeriesRechartsChart({
       horizontal ? [plot.y, plot.y + plot.h] : [plot.x, plot.x + plot.w],
       model.linear,
       chartEdgeToEdge(props.chartType),
+      chartBarPadding(props),
     );
     const value = linearScale(
       ticks.domain,
       horizontal ? [plot.x, plot.x + plot.w] : [plot.y + plot.h, plot.y],
     );
     // 막대 shape — scene `bar.ts` 와 같은 바닥선 (값 0) · 방향의 gradient.
+    // 막대 모양 (reaviz `Bar` · `BarSeries` 프로퍼티 — scene `chartBarStyle` 과 같은 값, 2026-12-01).
+    const barStyle = chartBarStyle(props);
     const barShape = plainBarShape(props.orientation, value(0), {
       ...(fxStripes ? { stripesMask: `${fxId}-mask` } : {}),
       glow: fxGlow,
       scope: fxId,
+      radius: barStyle.radius,
+      rangeLine: barStyle.rangeLines ? chartRangeLineWidth(stackMode) : 0,
     });
+    const barSlots = chartBarSlots(band.bandwidth, keys.length, barStyle.gap);
     // ADR-306 Phase 5 — 보강 마크: scene 과 같은 builder · 같은 band · value (범위 띠 · 끝 이름표 · 산점도
     //   크기 · 이름 · 추세선 · 사분면). back 은 격자 다음, front 는 line · area 는 장식 층 · 산점도는 점 위.
     const extras = buildSeriesExtraMarks({
@@ -1159,6 +1309,7 @@ function SeriesRechartsChart({
         isRange,
         fontSize,
         labelBox,
+        chartBarStyle(props).labelPosition,
       );
       return mark
         ? keyedNode(
@@ -1256,9 +1407,27 @@ function SeriesRechartsChart({
           key="scatter"
           component={() => (
             <g data-chart-scatter="">
+              {props.glow === true ? (
+                <defs>
+                  {dotMarks.map((mark, si) => (
+                    <ChartGlowDefs
+                      key={si}
+                      id={`${fxId}-dot-glow-${si}`}
+                      color={seriesVar(mark.fillSeries ?? 0)}
+                      region={{ x: 0, y: 0, w: size.width, h: size.height }}
+                    />
+                  ))}
+                </defs>
+              ) : null}
               {dotMarks.map((mark, si) => (
                 <path
                   key={si}
+                  // 점 번짐 (reaviz `ScatterPoint` `glow`) — scene 의 `glow` 점과 같은 σ.
+                  filter={
+                    props.glow === true
+                      ? `url(#${fxId}-dot-glow-${si})`
+                      : undefined
+                  }
                   data-chart-scatter-series={si}
                   className={
                     seriesFocus && mark.fillSeries !== undefined
@@ -1353,7 +1522,7 @@ function SeriesRechartsChart({
           margin={margin}
           layout={horizontal ? "vertical" : "horizontal"}
           barCategoryGap="5%"
-          barGap={isRange ? -band.bandwidth : 0}
+          barGap={isRange ? -band.bandwidth : barSlots.gap}
         >
           <XAxis
             hide
@@ -1448,10 +1617,14 @@ function SeriesRechartsChart({
                     isRange
                       ? band.bandwidth
                       : band.bandwidth > 0
-                        ? band.bandwidth / Math.max(1, keys.length)
+                        ? barSlots.size
                         : undefined
                   }
                   shape={barShape}
+                  // 배경 막대 (reaviz `GuideBar` — scene `buildBarMarks` 의 `guides`): 누적은 범주마다 하나라 첫 시리즈만.
+                  {...(barStyle.guide && (!isRange || si === 0)
+                    ? { background: guideBarShape(barStyle.radius) }
+                    : {})}
                   {...animation}
                 >
                   {/* 범주별 색일 때만 셀마다 Cell — 시리즈 색이면 Bar 의 fill 하나로 충분하다.
@@ -1580,6 +1753,10 @@ function SeriesRechartsChart({
       //   `pieOutsideLabels`, 2026-11-30). 원을 옮긴 plot 도 scene 과 같은 식 (`computeChartScene` 의 pie 분기).
       const pieY = cy - (plot.y + plot.h / 2);
       const piePlot = pieY === 0 ? plot : { ...plot, y: r2(plot.y + pieY) };
+      // 조각 모양 (reaviz `PieArcSeries` 의 `padAngle` · `cornerRadius` · `explode`, 2026-12-01) — 틈은 Recharts
+      //   `paddingAngle` (scene 과 같은 분배), 모서리 · 값 비례 반지름은 scene 과 같은 path 함수를 그리는 조각 shape.
+      const pieShape = chartPieShape(props);
+      const customSlice = pieShape.cornerRadius > 0 || pieShape.explode;
       const pieScene = buildPieMarks({
         grid,
         plot: piePlot,
@@ -1591,6 +1768,7 @@ function SeriesRechartsChart({
         totalCaption: "",
         stackMode,
         fontSize,
+        shape: pieShape,
       });
       const outer = pieOuterRadius(piePlot, fontSize, props.showValueLabels);
       const inner =
@@ -1627,6 +1805,10 @@ function SeriesRechartsChart({
         const ro = outer - si * ring,
           ri = count > 1 ? ro - ring + 2 : inner;
         if (ro <= ri) continue;
+        const maxMagnitude = Math.max(0, ...slices.map((s) => s.magnitude));
+        const SliceShape = customSlice
+          ? pieSliceShape(ro, ri, maxMagnitude, pieShape)
+          : null;
         pies.push(
           <Pie
             key={keys[si]}
@@ -1641,7 +1823,11 @@ function SeriesRechartsChart({
             endAngle={-270}
             stroke="none"
             fillOpacity={0.85}
-            {...(props.showTooltip ? { activeShape: activeArc(Sector) } : {})}
+            paddingAngle={pieShape.padAngle}
+            {...(SliceShape ? { shape: SliceShape } : {})}
+            {...(props.showTooltip
+              ? { activeShape: activeArc(SliceShape ?? Sector) }
+              : {})}
             {...animation}
           >
             {slices.map((slice) => {

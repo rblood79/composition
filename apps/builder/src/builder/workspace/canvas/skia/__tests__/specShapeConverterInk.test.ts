@@ -9,7 +9,11 @@ import { specShapesToSkia } from "../specShapeConverter";
  * 그린다 (`chartInkIsWhite` — DOM 은 같은 식의 CSS 상대 색). 칠이 테마 (사용자 토큰) 로 바뀌어도 같은 해석을
  * 거치므로 따라간다. `fill` 은 무시된다.
  */
-const textFill = (inkOn: string | undefined, inkBase?: string) =>
+const textFill = (
+  inkOn: string | undefined,
+  inkBase?: string,
+  inkAlpha?: number,
+) =>
   Array.from(
     specShapesToSkia(
       [
@@ -24,6 +28,7 @@ const textFill = (inkOn: string | undefined, inkBase?: string) =>
           fontFamily: "Pretendard",
           ...(inkOn ? { inkOn } : {}),
           ...(inkBase ? { inkBase } : {}),
+          ...(inkAlpha !== undefined ? { inkAlpha } : {}),
         },
       ],
       "light",
@@ -46,6 +51,11 @@ describe("specShapesToSkia — 칠 위 글자 (inkOn)", () => {
     expect(textFill("#ffffff1a", "#000000")).toEqual([1, 1, 1, 1]);
     // 바탕이 없으면 흰 바탕으로 본다.
     expect(textFill("#0000001a")).toEqual([0, 0, 0, 1]);
+  });
+  // 2026-12-01 — gradient 로 옅어진 칠 (funnel 깔때기 열 글자) 은 그 자리 불투명도를 곱해 합성한다 (DOM 과 같은 식).
+  it("inkAlpha — 진한 칠도 0.5 로 옅어진 자리면 흰 바탕 위 밝음 → 검정", () => {
+    expect(textFill("#3c3c3c", "#ffffff")).toEqual([1, 1, 1, 1]);
+    expect(textFill("#3c3c3c", "#ffffff", 0.5)).toEqual([0, 0, 0, 1]);
   });
   it("inkOn 이 없으면 fill 그대로", () => {
     expect(textFill(undefined)).toEqual([1, 0, 0, 1]);

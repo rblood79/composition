@@ -129,15 +129,25 @@ function backdropOf(from: Element): Rgba {
   return base;
 }
 
-/** 시리즈 자리마다 그 칠 위 글자색 (`#ffffff` · `#000000`). */
+/** 칠 위 글자 자리 — 시리즈 칠 + 그 자리 불투명도 (`TextMark.inkAlpha`, 없으면 1). */
+export interface ChartInkSpot {
+  index: number;
+  alpha?: number;
+}
+
+/** 글자색 맵의 키 — 같은 칠이라도 불투명도가 다르면 다른 자리다. */
+export const chartInkKey = (index: number, alpha = 1): string =>
+  `${index}@${alpha}`;
+
+/** 칠 자리마다 그 칠 위 글자색 (`#ffffff` · `#000000`). 키 = `chartInkKey`. */
 export function computeChartInks(
   root: Element,
-  indices: readonly number[],
-): Map<number, string> {
+  spots: readonly ChartInkSpot[],
+): Map<string, string> {
   const style = getComputedStyle(root);
   const base = backdropOf(root);
-  const out = new Map<number, string>();
-  for (const index of indices) {
+  const out = new Map<string, string>();
+  for (const { index, alpha = 1 } of spots) {
     const value = style.getPropertyValue(
       index === CHART_OTHERS_COLOR_INDEX
         ? "--chart-others"
@@ -145,23 +155,33 @@ export function computeChartInks(
     );
     const fill = rgbaOf(value) ?? rgbaOf(style.color);
     if (!fill) continue;
-    const [r, g, b] = chartInkComposite(fill, base);
-    out.set(index, chartInkIsWhite(r, g, b) ? "#ffffff" : "#000000");
+    // gradient 로 옅어진 칠은 그 자리 불투명도를 곱해 합성한다 (Skia 변환기와 같은 식).
+    const seen: Rgba = [
+      fill[0],
+      fill[1],
+      fill[2],
+      fill[3] * Math.min(1, Math.max(0, alpha)),
+    ];
+    const [r, g, b] = chartInkComposite(seen, base);
+    out.set(
+      chartInkKey(index, alpha),
+      chartInkIsWhite(r, g, b) ? "#ffffff" : "#000000",
+    );
   }
   return out;
 }
 
-const sameInks = (a: Map<number, string>, b: Map<number, string>) =>
+const sameInks = (a: Map<string, string>, b: Map<string, string>) =>
   a.size === b.size && [...a].every(([k, v]) => b.get(k) === v);
 
 /** scene 의 `inkOn` 자리들의 글자색 — `root` 는 scene 을 그리는 요소 (시리즈 변수 · 바탕을 그 자리에서 읽는다). */
 export function useChartInks(
   root: RefObject<Element | null>,
-  indices: readonly number[],
-): ReadonlyMap<number, string> {
-  const [inks, setInks] = useState<Map<number, string>>(() => new Map());
+  spots: readonly ChartInkSpot[],
+): ReadonlyMap<string, string> {
+  const [inks, setInks] = useState<Map<string, string>>(() => new Map());
   const [themeTick, setThemeTick] = useState(0);
-  const key = indices.join(",");
+  const key = spots.map((s) => chartInkKey(s.index, s.alpha)).join(",");
   useEffect(() => {
     if (!key || typeof MutationObserver === "undefined") return;
     const observer = new MutationObserver(() => setThemeTick((t) => t + 1));
@@ -177,7 +197,7 @@ export function useChartInks(
   useLayoutEffect(() => {
     const el = root.current;
     if (!el || !key) return;
-    const next = computeChartInks(el, indices);
+    const next = computeChartInks(el, spots);
     setInks((prev) => (sameInks(prev, next) ? prev : next));
   });
   void themeTick;

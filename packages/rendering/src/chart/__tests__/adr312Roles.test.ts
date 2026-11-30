@@ -68,9 +68,10 @@ describe("ADR-312 G2 — 역할 표 · 형태 (정적)", () => {
     expect(new Set(CHART_ROLE_KEYS).size).toBe(CHART_ROLE_KEYS.length);
   });
 
-  it("F2 — 기존 9 항목도 역할 표에 있다 (group 형태에 `dimension` · `metric` 필수 · `color` 선택)", () => {
+  // bubble 은 2026-12-01 부터 family (원 채우기) — 시리즈 경로 항목은 8.
+  it("F2 — 기존 8 항목도 역할 표에 있다 (group 형태에 `dimension` · `metric` 필수 · `color` 선택)", () => {
     const series = CHART_DESCRIPTORS.filter((d) => d.family === null);
-    expect(series).toHaveLength(9);
+    expect(series).toHaveLength(8);
     for (const d of series) {
       const group = d.forms.find((f) => f.id === "group")!;
       const req = (key: string) =>

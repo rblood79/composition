@@ -139,7 +139,9 @@ const BRIGHTENED: readonly [FamilyChartType, Partial<ChartProps>][] = [
   ["lollipop", {}],
   ["segmented", {}],
   ["waffle", {}],
+  // funnel 기본 = reaviz 가로 깔때기 (2026-12-01 — 열마다 면 조각), 막대 모양은 프리셋 Bar.
   ["funnel", {}],
+  ["funnel", { shape: "bar" } as Partial<ChartProps>],
   ["pareto", {}],
   ["waterfall", {}],
   ["marimekko", {}],
@@ -152,6 +154,7 @@ const BRIGHTENED: readonly [FamilyChartType, Partial<ChartProps>][] = [
   ["calendar", {}],
   ["treemap", {}],
   ["sunburst", {}],
+  ["bubble", {}],
   ["sparkline", { shape: "bar" } as Partial<ChartProps>],
   ["bump", {}],
   ["slope", {}],
@@ -202,6 +205,64 @@ it.each(BRIGHTENED)(
     );
   },
 );
+
+it("funnel 깔때기 · bubble — 가리킨 자리의 맨 위 그림이 밝아진 조각 · 원이고, 칠 밖은 아무것도 가리키지 않는다", async () => {
+  for (const type of ["funnel", "bubble"] as const) {
+    const scene = await mount(type);
+    const targets = scene.targets ?? [];
+    for (const t of targets) {
+      const { x, y } = inside(scene, t);
+      await userEvent.hover(surface(), { position: { x, y } });
+      await vi.waitFor(() =>
+        expect(
+          host!
+            .querySelector("[data-chart-target]")
+            ?.getAttribute("data-chart-target"),
+        ).toBe(t.id),
+      );
+      // 포인터 아래 맨 위 그림 = 밝아진 그 대상의 모양 (글자 · 경계선은 건너뛴다).
+      const box = surface().getBoundingClientRect();
+      const under = document
+        .elementsFromPoint(box.left + x, box.top + y)
+        .find((el) => el.tagName !== "text" && el.tagName !== "tspan");
+      expect(
+        under?.closest("[data-chart-hot]") != null,
+        `${type} ${t.id} — ${under?.tagName}`,
+      ).toBe(true);
+    }
+    await leave();
+    // 칠이 없는 자리 (그림 영역 오른쪽 위 모서리 — 깔때기 마지막 열의 얇은 면 위 · 원 밖) 는 대상이 없다 — 열 ·
+    //   원의 둘레 상자로 넓히지 않는다.
+    await userEvent.hover(surface(), {
+      position: { x: scene.plot.x + scene.plot.w - 3, y: scene.plot.y + 3 },
+    });
+    await vi.waitFor(() =>
+      expect(host!.querySelector("[data-chart-target]")).toBeNull(),
+    );
+    root?.unmount();
+    host?.remove();
+  }
+});
+
+it("선 없는 칠 (bubble 원 · funnel 조각) 의 glow · 빗금이 DOM 에도 걸린다 — Skia 는 칠에도 건다 (Codex 판독 2026-12-01)", async () => {
+  const cases: [FamilyChartType, Partial<ChartProps>, "filter" | "mask"][] = [
+    ["bubble", { glow: true }, "filter"],
+    ["bubble", { fillPattern: "stripes" }, "mask"],
+    ["funnel", { glow: true }, "filter"],
+  ];
+  for (const [type, patch, attr] of cases) {
+    const scene = await mount(type, true, patch);
+    const fills = scene.marks.filter(
+      (m) => m.kind === "path" && m.fillSeries !== undefined,
+    ).length;
+    const drawn = [
+      ...host!.querySelectorAll(`g[data-chart-family="${type}"] path`),
+    ].filter((p) => /^url\(#.+\)$/.test(p.getAttribute(attr) ?? ""));
+    expect(drawn.length, `${type} ${attr}`).toBe(fills);
+    root?.unmount();
+    host?.remove();
+  }
+});
 
 it("툴팁을 끄면 강조도 없다 (Recharts 막대와 같다 — 가리킬 대상이 없다)", async () => {
   const scene = await mount("pareto", false);

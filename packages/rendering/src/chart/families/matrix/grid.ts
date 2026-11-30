@@ -247,9 +247,13 @@ export function heatmapScene(ctx: CategoryContext) {
   const ch = plotH / Math.max(1, ny);
   // 칸 모양 = reaviz `HeatmapSeries` (8차 1번): 간격 = 짧은 변의 10 % (`padding 0.1` — 가로 · 세로 같은 값) ·
   //   모서리 2. 5px 이하 칸은 간격 없이 (틈이 화소보다 얇아 번진다).
+  //   간격 · 모서리는 고를 수 있다 (reaviz `HeatmapSeries` `padding` · `HeatmapCell` `rx` → `cellPadding` (%) ·
+  //   `cellRadius` (px) — 2026-12-01). reaviz `Heatmap` 이 기본 series 에 주는 값은 0.3 이다 — 우리 기본 10 % 는
+  //   series 자체의 기본값.
   const short = Math.min(cw, ch);
-  const gap = short > 5 ? short * 0.1 : 0;
-  const rad = Math.min(2, short / 4);
+  const pad = numberOption(props.cellPadding, 10, 0, 50) / 100;
+  const gap = short > 5 ? short * pad : 0;
+  const rad = Math.min(numberOption(props.cellRadius, 2, 0, 20), short / 4);
   const span = Math.max(1e-9, model.top - model.min) || 1;
   const fullW = model.xs.length;
   let hiIdx = -1;
@@ -552,7 +556,8 @@ export function calendarScene(ctx: CategoryContext) {
   // 해 줄마다 남는 높이는 위아래로 나눈다 (ztd 는 높이를 내용에 맞춰 정해 남는 칸이 없다 — 여기서는
   //   상자 크기를 Layout 이 정하므로 칸 묶음을 가운데에 둔다).
   const top0 = outer.y + Math.max(0, (blockH - (topH + 7 * step + 4)) / 2);
-  const rad = Math.min(2.5, cell / 3);
+  // 모서리 = `cellRadius` (reaviz `HeatmapCell` `rx` — 2026-12-01, 기본 2.5 그대로).
+  const rad = Math.min(numberOption(props.cellRadius, 2.5, 0, 20), cell / 3);
   let hiDay: CalendarDay | null = null;
   for (const d of days)
     if (Number.isFinite(d.value) && (!hiDay || d.value > hiDay.value))

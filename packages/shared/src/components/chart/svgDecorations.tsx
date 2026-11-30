@@ -92,7 +92,10 @@ export function chartHotAttrs(
 }
 
 /** 칠 위 글자색 — 시리즈 자리 → 렌더 뒤 실제 계산값으로 고른 색 (`useChartInks`). 없으면 CSS 상대 색. */
-export type ChartInkOf = (seriesIndex: number) => string | undefined;
+export type ChartInkOf = (
+  seriesIndex: number,
+  alpha?: number,
+) => string | undefined;
 
 export function renderText(
   mark: TextMark,
@@ -111,7 +114,8 @@ export function renderText(
       fill={
         // 칠 위 글자 — 그 칠의 실제 색에서 검정 · 흰색 (Skia 와 같은 식, `chartInkCss`).
         mark.inkOn !== undefined
-          ? (inkOf?.(mark.inkOn) ?? chartInkCss(seriesVar(mark.inkOn)))
+          ? (inkOf?.(mark.inkOn, mark.inkAlpha) ??
+            chartInkCss(seriesVar(mark.inkOn)))
           : mark.paint !== undefined
             ? paintVar(mark.paint)
             : ROLE_FILL[mark.role]
@@ -216,6 +220,7 @@ export function GradientRect({
   grow,
   focus,
   hot,
+  radius,
 }: {
   x: number;
   y: number;
@@ -223,6 +228,8 @@ export function GradientRect({
   height: number;
   fill: string;
   gradient: PathFillGradient;
+  /** 모서리 반지름 (막대 `barRadius` — scene `RectMark.radius`, 같은 `barRectPath`). */
+  radius?: number;
   className?: string;
   stroke?: string;
   strokeWidth?: number | string;
@@ -262,7 +269,7 @@ export function GradientRect({
       </defs>
       <path
         className={className}
-        d={barRectPath(x, y, width, height)}
+        d={barRectPath(x, y, width, height, radius)}
         fill={`url(#${id})`}
         stroke={stroke}
         strokeWidth={strokeWidth}
@@ -373,15 +380,19 @@ function GradientPathMark({
   // 채우기 색이 없으면 gradient 도 없다 — 색 없는 stop 은 검정으로 칠해진다 (Skia 도 색이 있을 때만).
   const gradient = fill === "none" ? undefined : mark.fillGradient;
   // 빗금 (`fillPattern` — 2026-11-30) 은 채우기에만 — 선은 따로 긋는다 (mask 가 선까지 자르지 않게, Skia 도
-  //   채우기 그리기에만 빗금). 번짐 (`glow`) 은 선을 긋는 요소에 (Skia `withGlow` 와 같다).
-  const stripes = gradient !== undefined && mark.fillPattern === "stripes";
+  //   채우기 그리기에만 빗금). gradient 없는 단색 칠도 같다 (bubble 원 — 2026-12-01, Skia `withinStripes` 는 칠마다).
+  //   번짐 (`glow`) 은 선을 긋는 요소에, 선이 없으면 칠에 (Skia `withGlow` 는 칠 · 선 그리기 둘 다 — 선 없는
+  //   bubble 원 · funnel 조각이 DOM 에서만 번짐이 빠졌다, Codex 판독 2026-12-01).
+  const stripes = fill !== "none" && mark.fillPattern === "stripes";
   const strokeD =
     mark.strokeD ?? (stripes && stroke !== "none" ? mark.d : undefined);
-  const glow = mark.glow && stroke !== "none" ? `url(#${id}-glow)` : undefined;
+  const glowColor = stroke !== "none" ? stroke : fill;
+  const glow =
+    mark.glow && glowColor !== "none" ? `url(#${id}-glow)` : undefined;
   const half = (mark.strokeWidth ?? 1) / 2;
   return (
     <>
-      {gradient || glow ? (
+      {gradient || glow || stripes ? (
         <defs>
           {gradient ? (
             <AreaGradient id={id} gradient={gradient} color={fill} />
@@ -390,7 +401,7 @@ function GradientPathMark({
           {glow ? (
             <ChartGlowDefs
               id={`${id}-glow`}
-              color={stroke}
+              color={glowColor}
               region={{
                 x: mark.bbox.x - half,
                 y: mark.bbox.y - half,
@@ -474,6 +485,7 @@ export function renderMark(
             grow={mark.grow}
             focus={focus}
             hot={hot}
+            radius={mark.radius}
           />
         );
       return (
@@ -498,7 +510,10 @@ export function renderMark(
       // 면 (gradient 채우기 · 위 경계선만 긋기 — 2026-11-29) 은 요소 둘 + gradient 정의라 컴포넌트로 그린다.
       //   색 우선순위는 아래 일반 path 와 같다. 번짐 (`glow`) 을 실은 선 (나눠 칠한 시리즈) 도 같은 컴포넌트.
       const path =
-        mark.fillGradient || mark.strokeD !== undefined || mark.glow ? (
+        mark.fillGradient ||
+        mark.strokeD !== undefined ||
+        mark.glow ||
+        mark.fillPattern ? (
           <GradientPathMark
             key={key}
             focus={focus}

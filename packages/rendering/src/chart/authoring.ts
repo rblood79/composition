@@ -128,12 +128,19 @@ const PIE_OPTIONS: readonly (keyof ChartProps & string)[] = [
   "sort",
   "centerLabel",
   ...ARC_WIDTH_OPTIONS,
+  // reaviz `PieArcSeries` `padAngle` · `cornerRadius` · `explode` (2026-12-01).
+  "padAngle",
+  "cornerRadius",
+  "explode",
 ];
 const SCATTER_OPTIONS: readonly (keyof ChartProps & string)[] = [
   "sizeRange",
   "includeZero",
   "fit",
   "quadrants",
+  // reaviz `ScatterPoint` `size` · `glow` (2026-12-01).
+  "dotRadius",
+  "glow",
 ];
 
 const cartesian = {
@@ -208,10 +215,30 @@ const VALUE_LABEL_FAMILY: ReadonlySet<ChartType> = new Set([
   "sunburst",
   "sankey",
   "chord",
+  "bubble",
+  // 열 값 글자 (reaviz `FunnelAxisLabel` `showValue`).
+  "funnel",
+]);
+
+/**
+ * 격자 (`showGrid`) 를 읽는 family 종류 — 패널 「Show Grid」 칸이 보인다 (2026-12-01 차등 오라클에 `showGrid` 후보를 넣자
+ * 그리는데 칸이 없던 9 종이 드러났다). funnel 은 자기 options 로 (단계 경계선).
+ */
+const GRID_FAMILY: ReadonlySet<ChartType> = new Set([
+  "lollipop",
+  "pareto",
+  "waterfall",
+  "marimekko",
+  "histogram",
+  "box",
+  "beeswarm",
+  "ridgeline",
+  "candlestick",
 ]);
 
 function withCommonOptions(row: ChartDescriptor): ChartDescriptor {
   const extra: (keyof ChartProps & string)[] = [
+    ...(GRID_FAMILY.has(row.chartType) ? (["showGrid"] as const) : []),
     ...(NO_HIGHLIGHT.has(row.chartType) ? [] : ["highlight" as const]),
     ...(BRUSH_TYPES.has(row.chartType) ? (["brush", "syncId"] as const) : []),
     ...(LEGEND_FAMILY.has(row.chartType)
@@ -244,7 +271,8 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       ["expand", "Stacked 100%", { stackType: "expand" }],
     ],
     "Default",
-    [...LINE_OPTIONS, "fillPattern", "glow"],
+    // reaviz `Line` `strokeWidth` → `lineWidth` (2026-12-01).
+    [...LINE_OPTIONS, "fillPattern", "glow", "lineWidth"],
   ),
   descriptor(
     "bar",
@@ -258,7 +286,19 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       ["expand", "Stacked 100%", { stackType: "expand" }],
     ],
     "Default",
-    ["sort", ...ANNOTATION_OPTIONS, "fillPattern", "glow"],
+    [
+      "sort",
+      ...ANNOTATION_OPTIONS,
+      "fillPattern",
+      "glow",
+      // reaviz `Bar` · `BarSeries` · `BarLabel` (2026-12-01 — `chartBarStyle`).
+      "barRadius",
+      "barPadding",
+      "barGap",
+      "guideBar",
+      "rangeLines",
+      "valueLabelPosition",
+    ],
   ),
   descriptor(
     "line",
@@ -274,7 +314,7 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       ["dots", "Dots", { showDots: true }],
     ],
     "Default",
-    [...LINE_OPTIONS, "glow"],
+    [...LINE_OPTIONS, "glow", "lineWidth"],
   ),
   descriptor(
     "pie",
@@ -381,17 +421,18 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     "Default",
     SCATTER_OPTIONS,
   ),
-  // ADR-306 Phase 5 — 제공 항목 bubble (§2.1 #09): scatter 의 프리셋 행 — 점 크기 필드 지정.
+  // bubble — 원 채우기 (reaviz `BubbleChart` — 사용자 결정 2026-12-01). 그전에는 scatter 의 프리셋 행 (ADR-306
+  //   §2.1 #09 — 점 크기 필드) 이라 산점도와 같은 그림이었다. 저장된 그 차트는 scatter 그대로다.
   descriptor(
-    "scatter",
+    "bubble",
     "Bubble Chart",
     "Bubbles",
-    ["버블", "거품", "세 값 비교", "バブル"],
-    { ...cartesian, showDots: true },
-    [],
-    "Default",
-    SCATTER_OPTIONS,
-    "chart-bubble",
+    ["버블", "거품", "원 채우기", "バブル"],
+    { sort: "none", showValueLabels: true, showLegend: false },
+    [["sorted", "Largest First", { sort: "descending" }]],
+    "Data Order",
+    // reaviz `Bubble` 의 `mask` (빗금) · `glow` → `fillPattern` · `glow`.
+    ["sort", "fillPattern", "glow"],
   ),
   // ── ADR-306 kpi family (Phase 2). 계산 · sample 은 family chunk (`families/kpi.ts`). ──
   descriptor(
@@ -415,6 +456,8 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       "shape",
       ...ARC_WIDTH_OPTIONS,
       "bands",
+      // reaviz `RadialGaugeArc` `cornerRadius` (2026-12-01).
+      "cornerRadius",
     ],
   ),
   descriptor(
@@ -492,14 +535,36 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     "Funnel Chart",
     "Funnel",
     ["퍼널", "전환", "이탈", "ファネル"],
-    { showRates: true, rateBase: "previous", showLegend: false, shape: "bar" },
+    // 기본 = reaviz `FunnelChart` (가로 깔때기 — 사용자 결정 2026-12-01). 막대 모양 (ztd) 은 프리셋 「Bar」 —
+    //   `shape: "bar"` 로 저장된 차트는 막대 그대로다. reaviz 프로퍼티 → prop: `interpolation` → `curve` (smooth =
+    //   monotone) · `variant: "layered"` → `shape: "layered"` · 경계선 → `showGrid` · `showValue` →
+    //   `showValueLabels` · `position` → `stageLabelPosition` · `glow` → `glow` (`funnelAreaScene`).
+    {
+      showRates: true,
+      rateBase: "previous",
+      showLegend: false,
+      shape: "area",
+      curve: "monotone",
+      showGrid: true,
+      showValueLabels: true,
+      stageLabelPosition: "middle",
+    },
     [
       ["first", "vs. First Step", { rateBase: "first" }],
-      // 한 면으로 잇는 깔때기 (reaviz `FunnelChart` — 사용자 결정 2026-11-30).
-      ["area", "Area", { shape: "area" }],
+      ["layered", "Layered", { shape: "layered" }],
+      ["bar", "Bar", { shape: "bar" }],
     ],
     "Default",
-    ["showRates", "rateBase", "rateLabel", "shape"],
+    [
+      "showRates",
+      "rateBase",
+      "rateLabel",
+      "shape",
+      "curve",
+      "showGrid",
+      "stageLabelPosition",
+      "glow",
+    ],
   ),
   descriptor(
     "pareto",
@@ -535,25 +600,31 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     "Default",
     ["startTotal", "endTotal", "connectors"],
   ),
-  descriptor(
-    "sparkline",
-    "Sparkline",
-    "Activity",
-    ["스파크라인", "추세", "작은 선", "スパークライン"],
-    {
-      shape: "area",
-      showTotal: true,
-      showExtremes: false,
-      showAxis: false,
-      showGrid: false,
-      showLegend: false,
-    },
-    [
-      ["line", "Line", { shape: "line" }],
-      ["bar", "Bar", { shape: "bar" }],
-    ],
-    "Area",
-    ["shape", "showTotal", "showExtremes"],
+  // 곡선 기본 (reaviz `SparklineChart` `interpolation="smooth"`) 은 새로 만들 때만 싣는다 (`initial`) — 프리셋 patch 에
+  //   넣으면 `curve` 가 없던 저장본이 모두 「Custom」 으로 보인다.
+  withInitial(
+    descriptor(
+      "sparkline",
+      "Sparkline",
+      "Activity",
+      ["스파크라인", "추세", "작은 선", "スパークライン"],
+      {
+        shape: "area",
+        showTotal: true,
+        showExtremes: false,
+        showAxis: false,
+        showGrid: false,
+        showLegend: false,
+      },
+      [
+        ["line", "Line", { shape: "line" }],
+        ["bar", "Bar", { shape: "bar" }],
+      ],
+      "Area",
+      // reaviz `SparklineChart` · `AreaSparklineChart`: `interpolation` → `curve`, 면 빗금 `mask` → `fillPattern`, `glow`.
+      ["shape", "showTotal", "showExtremes", "curve", "fillPattern", "glow"],
+    ),
+    { curve: "monotone" },
   ),
   descriptor(
     "marimekko",
@@ -691,7 +762,8 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     { showLegend: true, showValueLabels: false },
     [["values", "Values", { showValueLabels: true }]],
     "Default",
-    ["legendLabels"],
+    // reaviz `HeatmapSeries` `padding` · `HeatmapCell` `rx` → `cellPadding` (%) · `cellRadius` (px).
+    ["legendLabels", "cellPadding", "cellRadius"],
   ),
   descriptor(
     "calendar",
@@ -701,7 +773,7 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     { weekStart: 0, cellGap: 2.5, showLegend: false },
     [["monday", "Monday Start", { weekStart: 1 }]],
     "Sunday Start",
-    ["weekStart", "cellGap"],
+    ["weekStart", "cellGap", "cellRadius"],
   ),
   descriptor(
     "candlestick",
@@ -740,7 +812,8 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       ["unsorted", "Data Order", { sort: "none" }],
     ],
     "Default",
-    ["labelKey", "sort"],
+    // reaviz `TreeMap` `paddingInner` · `TreeMapLabel` `placement` → `tilePadding` · `tileLabelAlign`.
+    ["labelKey", "sort", "tilePadding", "tileLabelAlign"],
   ),
   descriptor(
     "sunburst",
@@ -773,7 +846,8 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     },
     [["thin", "Thin Nodes", { nodeWidth: 4 }]],
     "Default",
-    ["nodeWidth", "nodePadding"],
+    // reaviz `Sankey` `justification` · `labelPosition` → `nodeAlign` · `nodeLabelPosition`.
+    ["nodeWidth", "nodePadding", "nodeAlign", "nodeLabelPosition"],
   ),
   descriptor(
     "chord",
@@ -788,7 +862,7 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
 ].map(withCommonOptions);
 
 /**
- * ADR-306 Phase 5 — 종류마다 첫 행 (프리셋 행 donut · bubble 을 뺀 것). 종류 선택지 ·
+ * ADR-306 Phase 5 — 종류마다 첫 행 (프리셋 행 donut 을 뺀 것). 종류 선택지 ·
  * 종류 수를 세는 곳이 읽는다 — 팔레트 · 생성은 `CHART_DESCRIPTORS` (제공 항목 36).
  */
 export const CHART_TYPE_DESCRIPTORS: readonly ChartDescriptor[] =
@@ -897,20 +971,9 @@ const scatterSample: readonly ChartRow[] = [
   { category: 3.5, value: 18, series: "B" },
 ];
 
-/** ADR-306 Phase 5 — bubble 표본 (산점도 표본 + 점 크기). */
-const bubbleSample: readonly ChartRow[] = [
-  { category: 1, value: 12, size: 40, series: "A" },
-  { category: 2, value: 20, size: 120, series: "A" },
-  { category: 3, value: 8, size: 15, series: "A" },
-  { category: 4, value: 25, size: 90, series: "A" },
-  { category: 1.5, value: 6, size: 60, series: "B" },
-  { category: 2.5, value: 14, size: 30, series: "B" },
-  { category: 3.5, value: 18, size: 150, series: "B" },
-];
-
 /**
  * Chart 직접 생성은 기존 bar 기본값, palette 생성은 종류별 기본값을 원자적으로 준다. `paletteId` 는
- * 제공 항목 (ADR-306 Phase 5 — donut · radialBar · bubble 은 같은 chartType 의 다른 기본값 행).
+ * 제공 항목 (ADR-306 Phase 5 — donut · radialBar 는 같은 chartType 의 다른 기본값 행).
  */
 /**
  * 생성 props 의 바탕 — 렌더 기본값에서 역할 값 (`dimension` · `metric`) 을 뺀 것. ADR-312 Decision 8 — 원본
@@ -954,7 +1017,6 @@ export function createChartInitialProps(
   const fresh = chartType !== undefined;
   const single = chartType === "pie" || chartType === "radial";
   const scatter = chartType === "scatter";
-  const bubble = row.paletteId === "chart-bubble";
   return {
     ...chartCreateBase(),
     showLegend: true,
@@ -971,7 +1033,7 @@ export function createChartInitialProps(
           animationEasing: "ease-out" as const,
         }
       : {}),
-    data: (bubble ? bubbleSample : scatter ? scatterSample : legacySample)
+    data: (scatter ? scatterSample : legacySample)
       .filter((row) => !single || row.series === "A")
       .map((row) => ({ ...row })),
   };

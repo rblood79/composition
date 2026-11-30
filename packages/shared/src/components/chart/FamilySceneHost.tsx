@@ -37,6 +37,7 @@ import {
   renderChartScene,
   renderMark,
   seriesVar,
+  type ChartInkOf,
 } from "./svgDecorations";
 import {
   brushMarks,
@@ -50,7 +51,7 @@ import {
   useChartSync,
   useChartZoom,
 } from "./chartInteraction";
-import { useChartInks } from "./useChartInks";
+import { chartInkKey, useChartInks, type ChartInkSpot } from "./useChartInks";
 import { startChartCount } from "./chartCount";
 
 /** 채운 모양 히트 (`ChartTarget.path`) — path data 마다 `Path2D` 하나, 판정은 2D context 의 `isPointInPath`. */
@@ -224,7 +225,7 @@ function FamilySceneLayer({
   attach: (node: SVGGElement | null) => void;
   chartType: string;
   scene: ChartScene;
-  inkOf: (n: number) => string | undefined;
+  inkOf: ChartInkOf;
   /** 가리킨 대상 (target id) — 차트 hover 흐리기 (`Mark.focus`, sankey · chord) · 강조 (`Mark.brighten`). */
   active: string | null;
 }) {
@@ -394,17 +395,17 @@ export function FamilySceneHost({
   const animate = animation.isAnimationActive && !reducedMotion;
   const marksRef = useRef<SVGGElement | null>(null);
   // 칠 위 글자 (칸 안 이름표) — 렌더 뒤 실제 칠 · 바탕 색으로 검정 · 흰색 (`useChartInks`).
-  const inkIndices = useMemo(
-    () => [
-      ...new Set(
-        scene.marks.flatMap((m) =>
-          m.kind === "text" && m.inkOn !== undefined ? [m.inkOn] : [],
-        ),
-      ),
-    ],
-    [scene],
-  );
-  const inks = useChartInks(marksRef, inkIndices);
+  const inkSpots = useMemo(() => {
+    const spots = new Map<string, ChartInkSpot>();
+    for (const m of scene.marks)
+      if (m.kind === "text" && m.inkOn !== undefined)
+        spots.set(chartInkKey(m.inkOn, m.inkAlpha), {
+          index: m.inkOn,
+          alpha: m.inkAlpha,
+        });
+    return [...spots.values()];
+  }, [scene]);
+  const inks = useChartInks(marksRef, inkSpots);
   const shownFor = useRef<string | null>(null);
   const stopCount = useRef<(() => void) | null>(null);
   /** 걸린 진입 animation — 그림 층 fade + 자라는 막대 (`data-chart-grow`). */
@@ -506,7 +507,7 @@ export function FamilySceneHost({
             attach={attachMarks}
             chartType={props.chartType}
             scene={scene}
-            inkOf={(n) => inks.get(n)}
+            inkOf={(n, alpha) => inks.get(chartInkKey(n, alpha))}
             active={target?.id ?? null}
           />
         }

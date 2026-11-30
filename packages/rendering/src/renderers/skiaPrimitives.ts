@@ -3255,6 +3255,7 @@ const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
       ...(mark.inkOn !== undefined
         ? {
             inkOn: seriesToken(mark.inkOn),
+            ...(mark.inkAlpha !== undefined ? { inkAlpha: mark.inkAlpha } : {}),
             // 칠 아래 바탕 — 칸 아래 화면 색 (`_inkBase` — composition root 가 Chart 작성 칠 · rule 바탕 ·
             //   조상 바탕을 합성한 값), 없으면 Chart 상자 바탕. 반투명 칠은 그 위에 합성한 색으로 판정한다.
             ...(typeof props._inkBase === "string"
@@ -3285,7 +3286,7 @@ const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
         if (mark.fillGradient) {
           shapes.push({
             type: "path",
-            d: barRectPath(mark.x, mark.y, mark.w, mark.h),
+            d: barRectPath(mark.x, mark.y, mark.w, mark.h, mark.radius),
             x: 0,
             y: 0,
             // 번짐은 상자 밖으로 번진다 (Gaussian 3σ) — 노드 extent (컬링 · damage) 를 그만큼 넓힌다.

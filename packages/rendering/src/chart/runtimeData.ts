@@ -124,6 +124,7 @@ function radarTicks(grid: SeriesGrid): TickResult {
 function runtimeStackMode(props: ChartProps, grid: SeriesGrid): StackMode {
   return props.chartType !== "radar" &&
     props.chartType !== "line" &&
+    props.chartType !== "scatter" &&
     grid.series.length > 1 &&
     props.stackType !== "dodged"
     ? props.stackType

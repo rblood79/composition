@@ -53,7 +53,16 @@ export interface SankeyGraph {
 }
 
 /** 크기 독립 단계 — 노드 · 연결 · 값 · 열 (같은 출발 · 도착의 행은 한 연결로 합친다). */
-export function sankeyGraph(linksIn: readonly FlowLinkIn[]): SankeyGraph {
+/**
+ * 열 정렬 — reaviz `Sankey` `justification` (d3-sankey `sankeyJustify` · `Left` · `Right` · `Center`, 2026-12-01). 기본
+ * `justify` = 나가는 연결이 없는 노드를 마지막 열로.
+ */
+export type SankeyAlign = "justify" | "left" | "right" | "center";
+
+export function sankeyGraph(
+  linksIn: readonly FlowLinkIn[],
+  align: SankeyAlign = "justify",
+): SankeyGraph {
   const byId = new Map<string, SankeyNode>();
   const nodes: SankeyNode[] = [];
   const ensure = (id: string) => {
@@ -160,7 +169,43 @@ export function sankeyGraph(linksIn: readonly FlowLinkIn[]): SankeyGraph {
     n.depth = depthOf.get(n) ?? 0;
     maxDepth = Math.max(maxDepth, n.depth);
   }
-  for (const n of nodes) n.layer = !n.outLinks.length ? maxDepth : n.depth;
+  // 높이 = 마지막 열까지 가장 긴 경로 (되돌아가는 연결 제외 — d3-sankey `computeNodeHeights`).
+  const heightOf = new Map<SankeyNode, number>();
+  if (align === "right") {
+    changed = true;
+    guard = 0;
+    while (changed && guard++ < nodes.length + 1) {
+      changed = false;
+      for (const l of links) {
+        if (back.has(l)) continue;
+        const h = (heightOf.get(l.target) ?? 0) + 1;
+        if (h > (heightOf.get(l.source) ?? 0) && h <= nodes.length) {
+          heightOf.set(l.source, h);
+          changed = true;
+        }
+      }
+    }
+  }
+  for (const n of nodes) {
+    const forward = n.outLinks.filter((l) => !back.has(l));
+    n.layer =
+      align === "left"
+        ? n.depth
+        : align === "right"
+          ? maxDepth - (heightOf.get(n) ?? 0)
+          : align === "center"
+            ? n.inLinks.some((l) => !back.has(l))
+              ? n.depth
+              : forward.length
+                ? Math.max(
+                    0,
+                    Math.min(...forward.map((l) => l.target.depth)) - 1,
+                  )
+                : 0
+            : !n.outLinks.length
+              ? maxDepth
+              : n.depth;
+  }
   return { nodes, links, back: back.size, dropped };
 }
 

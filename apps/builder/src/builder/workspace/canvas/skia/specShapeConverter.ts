@@ -872,14 +872,20 @@ export function specShapesToSkia(
 
         // 칠 위 글자 (Chart 칸 안 이름표) — 칠의 해석된 색에서 검정 · 흰색 (DOM 은 같은 식의 CSS 상대 색).
         //   반투명 칠은 바탕 (`inkBase` — Chart 상자 바탕) 위에 합성한 색으로 판정한다.
-        const inkOn = shape.inkOn
+        //   gradient 로 옅어진 칠 (`inkAlpha` — funnel 열 글자) 은 그 자리 알파를 곱한다.
+        const inkFill = shape.inkOn
+          ? (Array.from(colorValueToFloat32(shape.inkOn, theme)) as [
+              number,
+              number,
+              number,
+              number,
+            ])
+          : undefined;
+        if (inkFill && shape.inkAlpha !== undefined)
+          inkFill[3] *= Math.min(1, Math.max(0, shape.inkAlpha));
+        const inkOn = inkFill
           ? chartInkComposite(
-              colorValueToFloat32(shape.inkOn, theme) as unknown as [
-                number,
-                number,
-                number,
-                number,
-              ],
+              inkFill,
               shape.inkBase
                 ? (colorValueToFloat32(shape.inkBase, theme) as unknown as [
                     number,

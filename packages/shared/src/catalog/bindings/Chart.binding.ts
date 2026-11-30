@@ -92,6 +92,23 @@ const readingIs = (prop: Parameters<typeof chartTypesReading>[0]) => ({
   oneOf: reading(prop),
 });
 /**
+ * funnel 의 깔때기 전용 칸 (reaviz `FunnelChart` 프로퍼티 — 값 글자 · 곡선 · 경계선 · 글자 자리, 2026-12-01) — 막대
+ * 모양 (`shape: "bar"` · 모양 값이 없는 저장본) 은 읽지 않으니 깔때기 모양일 때만 보인다 (Codex 판독 — 막대에서 「값
+ * 레이블」 을 꺼도 값이 보였다). `types` 의 다른 종류는 그대로.
+ */
+const FUNNEL_AREA = {
+  all: [
+    { key: "chartType", equals: "funnel" },
+    { key: "shape", oneOf: ["area", "layered"] },
+  ],
+};
+const exceptFunnelBar = (types: readonly string[]) => ({
+  any: [
+    { key: "chartType", oneOf: types.filter((t) => t !== "funnel") },
+    FUNNEL_AREA,
+  ],
+});
+/**
  * pie 가 아니거나, 가운데 구멍이 있는 pie (donut) — pie 는 구멍이 있을 때만 가운데 글자 · 합계를 그린다.
  * 구멍 = 호 두께 (`arcWidth`) 가 「Full」 이 아닐 때 (값이 없으면 pie 의 기준값 Full). 「Custom」 은 100 % 일
  * 때만 구멍이 없다 — 조건이 수를 비교하지 못해 Custom 이면 보인다.
@@ -210,6 +227,8 @@ export const chartBinding: PrimitiveBinding = {
           { value: "sunburst", label: "Sunburst" },
           { value: "sankey", label: "Sankey" },
           { value: "chord", label: "Chord" },
+          // 원 채우기 (reaviz `BubbleChart` — 2026-12-01).
+          { value: "bubble", label: "Bubble" },
         ],
       },
       // ADR-312 — 데이터 역할 칸 전부 (36 종 · 기존 9 항목 포함) 은 역할 표 (`CHART_ROLE_DEFS`) 에서 만든다.
@@ -271,6 +290,12 @@ export const chartBinding: PrimitiveBinding = {
           { value: "box", label: "Box", visibleWhen: BOX },
           { value: "violin", label: "Violin", visibleWhen: BOX },
           { value: "both", label: "Box + Violin", visibleWhen: BOX },
+          // funnel — 깔때기 셋을 겹친다 (reaviz `FunnelArc` `variant: "layered"`, 2026-12-01).
+          {
+            value: "layered",
+            label: "Layered",
+            visibleWhen: { key: "chartType", oneOf: ["funnel"] },
+          },
         ],
         visibleWhen: readingIs("shape"),
       },
@@ -398,6 +423,19 @@ export const chartBinding: PrimitiveBinding = {
         label: "Rate Label",
         section: "appearance",
         visibleWhen: readingIs("rateLabel"),
+      },
+      // funnel 열 글자 묶음의 세로 자리 (reaviz `FunnelAxisLabel` `position`, 2026-12-01).
+      stageLabelPosition: {
+        kind: "enum",
+        label: "Label Position",
+        section: "appearance",
+        default: "middle",
+        options: [
+          { value: "top", label: "Top" },
+          { value: "middle", label: "Middle" },
+          { value: "bottom", label: "Bottom" },
+        ],
+        visibleWhen: exceptFunnelBar(reading("stageLabelPosition")),
       },
       // pareto 의 누적 기준 % 와 histogram 의 기준값이 같은 키다 — 값 범위가 종류마다 달라 슬라이더 범위를
       //   두지 않고, 기본값도 두지 않는다 (정의 기본값은 모든 종류의 해석 props 에 들어가 histogram 이 늘
@@ -566,6 +604,10 @@ export const chartBinding: PrimitiveBinding = {
         kind: "number",
         label: "Dot Radius",
         section: "appearance",
+        // 산점도 = 점 반지름 (rule `chart.pointRadius` 4 — reaviz `ScatterPoint` `size`, 2026-12-01).
+        defaultWhen: [
+          { when: { key: "chartType", equals: "scatter" }, value: 4 },
+        ],
         visibleWhen: readingIs("dotRadius"),
       },
       showMedian: {
@@ -647,12 +689,182 @@ export const chartBinding: PrimitiveBinding = {
       },
       padAngle: {
         kind: "number",
-        label: "Group Gap (deg)",
+        // chord 마디 · pie 조각 사이 틈 (pie = reaviz `PieArcSeries` `padAngle`, 2026-12-01).
+        label: "Gap Angle (deg)",
         section: "appearance",
         min: 0,
         max: 20,
         step: 0.5,
         visibleWhen: readingIs("padAngle"),
+      },
+      // ── reaviz 프로퍼티 대응 (2026-12-01). 기본값을 두지 않는다 — 종류마다 그리는 쪽 `??` 가 기본을 준다 (binding
+      //   기본값은 모든 종류의 해석 props 에 들어간다). 패널 기준값은 `defaultWhen`.
+      cornerRadius: {
+        kind: "number",
+        label: "Corner Radius",
+        section: "appearance",
+        min: 0,
+        max: 100,
+        step: 1,
+        defaultWhen: [{ when: readingIs("cornerRadius"), value: 0 }],
+        visibleWhen: { all: [readingIs("cornerRadius"), NOT_GAUGE_TICKS] },
+      },
+      cellPadding: {
+        kind: "number",
+        label: "Cell Padding (%)",
+        section: "appearance",
+        min: 0,
+        max: 50,
+        step: 1,
+        defaultWhen: [{ when: readingIs("cellPadding"), value: 10 }],
+        visibleWhen: readingIs("cellPadding"),
+      },
+      cellRadius: {
+        kind: "number",
+        label: "Cell Radius",
+        section: "appearance",
+        min: 0,
+        max: 20,
+        step: 0.5,
+        defaultWhen: [
+          { when: { key: "chartType", equals: "calendar" }, value: 2.5 },
+          { when: readingIs("cellRadius"), value: 2 },
+        ],
+        visibleWhen: readingIs("cellRadius"),
+      },
+      nodeAlign: {
+        kind: "enum",
+        label: "Node Alignment",
+        section: "appearance",
+        options: [
+          { value: "justify", label: "Justify" },
+          { value: "left", label: "Left" },
+          { value: "center", label: "Center" },
+          { value: "right", label: "Right" },
+        ],
+        defaultWhen: [{ when: readingIs("nodeAlign"), value: "justify" }],
+        visibleWhen: readingIs("nodeAlign"),
+      },
+      nodeLabelPosition: {
+        kind: "enum",
+        label: "Node Label Position",
+        section: "appearance",
+        options: [
+          { value: "outside", label: "Outside" },
+          { value: "inside", label: "Inside" },
+        ],
+        defaultWhen: [
+          { when: readingIs("nodeLabelPosition"), value: "outside" },
+        ],
+        visibleWhen: readingIs("nodeLabelPosition"),
+      },
+      tilePadding: {
+        kind: "number",
+        label: "Tile Padding",
+        section: "appearance",
+        min: 0,
+        max: 20,
+        step: 1,
+        defaultWhen: [{ when: readingIs("tilePadding"), value: 2 }],
+        visibleWhen: readingIs("tilePadding"),
+      },
+      tileLabelAlign: {
+        kind: "enum",
+        label: "Tile Label Alignment",
+        section: "appearance",
+        options: [
+          { value: "start", label: "Start" },
+          { value: "middle", label: "Middle" },
+          { value: "end", label: "End" },
+        ],
+        defaultWhen: [{ when: readingIs("tileLabelAlign"), value: "start" }],
+        visibleWhen: readingIs("tileLabelAlign"),
+      },
+      barRadius: {
+        kind: "number",
+        label: "Bar Radius",
+        section: "appearance",
+        min: 0,
+        max: 50,
+        step: 1,
+        defaultWhen: [{ when: readingIs("barRadius"), value: 0 }],
+        visibleWhen: readingIs("barRadius"),
+      },
+      barPadding: {
+        kind: "number",
+        label: "Bar Padding (%)",
+        section: "appearance",
+        min: 0,
+        max: 90,
+        step: 1,
+        defaultWhen: [{ when: readingIs("barPadding"), value: 10 }],
+        visibleWhen: readingIs("barPadding"),
+      },
+      // 묶음 안 막대 사이 — 나란히 막대만 (누적은 한 막대).
+      barGap: {
+        kind: "number",
+        label: "Bar Gap",
+        section: "appearance",
+        min: 0,
+        max: 40,
+        step: 1,
+        defaultWhen: [{ when: readingIs("barGap"), value: 0 }],
+        visibleWhen: {
+          all: [
+            readingIs("barGap"),
+            {
+              any: [
+                { key: "stackType", equals: "dodged" },
+                { key: "stackType", truthy: false },
+              ],
+            },
+          ],
+        },
+      },
+      guideBar: {
+        kind: "boolean",
+        label: "Guide Bar",
+        section: "appearance",
+        visibleWhen: readingIs("guideBar"),
+      },
+      rangeLines: {
+        kind: "boolean",
+        label: "Range Lines",
+        section: "appearance",
+        visibleWhen: readingIs("rangeLines"),
+      },
+      valueLabelPosition: {
+        kind: "enum",
+        label: "Value Label Position",
+        section: "appearance",
+        options: [
+          { value: "top", label: "Top" },
+          { value: "center", label: "Center" },
+          { value: "bottom", label: "Bottom" },
+        ],
+        defaultWhen: [{ when: readingIs("valueLabelPosition"), value: "top" }],
+        visibleWhen: {
+          all: [
+            readingIs("valueLabelPosition"),
+            { key: "showValueLabels", truthy: true },
+          ],
+        },
+      },
+      explode: {
+        kind: "boolean",
+        label: "Explode",
+        section: "appearance",
+        visibleWhen: readingIs("explode"),
+      },
+      lineWidth: {
+        kind: "number",
+        label: "Line Width",
+        section: "appearance",
+        min: 0.5,
+        max: 12,
+        step: 0.5,
+        defaultWhen: [{ when: readingIs("lineWidth"), value: 3 }],
+        visibleWhen: readingIs("lineWidth"),
       },
       // ── ADR-306 Phase 5 — 기존 종류 보강 (breakdown §2.1) ──
       endLabels: {
@@ -1076,10 +1288,7 @@ export const chartBinding: PrimitiveBinding = {
           { value: "step", label: "Step" },
         ],
         // computeChartScene.ts:505,519.
-        visibleWhen: {
-          key: "chartType",
-          oneOf: ["line", "area", ...reading("curve")],
-        },
+        visibleWhen: exceptFunnelBar(["line", "area", ...reading("curve")]),
       },
       showDots: {
         kind: "boolean",
@@ -1094,10 +1303,10 @@ export const chartBinding: PrimitiveBinding = {
         label: "Show Value Labels",
         section: "appearance",
         default: false,
-        visibleWhen: {
-          key: "chartType",
-          oneOf: [...SERIES_TYPES, ...reading("showValueLabels")],
-        },
+        visibleWhen: exceptFunnelBar([
+          ...SERIES_TYPES,
+          ...reading("showValueLabels"),
+        ]),
       },
       /**
        * 레이블 **내용** (ADR-208 P4) — 켜는 스위치는 `showValueLabels` 가 그대로 갖고
@@ -1300,9 +1509,10 @@ export const chartBinding: PrimitiveBinding = {
         label: "Show Axis",
         section: "appearance",
         default: true,
+        // 산점도도 직교 축을 그린다 (2026-12-01 — 그전 칸이 없어 끌 수 없었다).
         visibleWhen: {
           key: "chartType",
-          oneOf: ["bar", "line", "area", "radar"],
+          oneOf: ["bar", "line", "area", "radar", "scatter"],
         },
       },
       showGrid: {
@@ -1310,10 +1520,15 @@ export const chartBinding: PrimitiveBinding = {
         label: "Show Grid",
         section: "appearance",
         default: false,
-        visibleWhen: {
-          key: "chartType",
-          oneOf: ["bar", "line", "area", "radar"],
-        },
+        // funnel = 단계 경계 세로선 (reaviz `FunnelAxis` `line`, 2026-12-01).
+        visibleWhen: exceptFunnelBar([
+          "bar",
+          "line",
+          "area",
+          "radar",
+          "scatter",
+          ...reading("showGrid"),
+        ]),
       },
       // 시리즈 7 종 + 범례를 그리는 family 종류 (descriptor 옵션 — 나머지 family 는 범례가 없다).
       showLegend: {

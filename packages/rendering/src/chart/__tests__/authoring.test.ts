@@ -30,8 +30,8 @@ describe("ADR-209 공통 저작/데이터 계약", () => {
     });
     expect(createChartInitialProps("pie").data).toHaveLength(4);
     expect(createChartInitialProps("radar").data).toHaveLength(8);
-    // ADR-306 — 제공 항목 36 (기존 7 + 프리셋 행 donut · bubble 2 + kpi 3 + category 12 + distribution 4 +
-    //   matrix 4 + network 4). radialBar 는 radial 행 자체다 (새로 만들 때만 상한 100).
+    // ADR-306 — 제공 항목 36 (기존 7 + 프리셋 행 donut + kpi 3 + category 12 + distribution 4 + matrix 4 +
+    //   network 5 — bubble 은 2026-12-01 부터 원 채우기 종류). radialBar 는 radial 행 자체다 (새로 만들 때만 상한 100).
     expect(new Set(CHART_DESCRIPTORS.map((d) => d.paletteId)).size).toBe(36);
     expect(createChartInitialProps("radial").valueMax).toBe(100);
     expect(
@@ -43,13 +43,10 @@ describe("ADR-209 공통 저작/데이터 계약", () => {
       showTotal: true,
       centerLabel: "Total",
     });
-    // ADR-312 결정 3 — bubble 은 크기 역할 값을 쓰지 않고 표본의 기본 열 이름 (`size`) 으로 읽힌다.
-    const bubble = createChartInitialProps("scatter", "chart-bubble");
-    expect(bubble).toMatchObject({ chartType: "scatter" });
-    expect(bubble.sizeField).toBeUndefined();
-    expect(Object.keys(bubble.data[0]).sort()).toEqual(
-      ["category", "series", "size", "value"].sort(),
-    );
+    // bubble = 원 채우기 종류 (reaviz `BubbleChart` — 2026-12-01). 그전에는 scatter 의 프리셋 행이었다.
+    const bubble = createChartInitialProps("bubble", "chart-bubble");
+    expect(bubble).toMatchObject({ chartType: "bubble", sort: "none" });
+    expect(getChartDescriptor("chart-bubble").chartType).toBe("bubble");
   });
   it("프리셋은 이전 소유 키를 reset하되 데이터와 실행 옵션을 소유하지 않는다", () => {
     const line = getChartDescriptor("line");

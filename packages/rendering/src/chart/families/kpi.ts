@@ -15,7 +15,7 @@ import { highlightSet } from "../highlight";
 import { placeLegend } from "../legend";
 import { chartFrame } from "../frame";
 import { circlePath } from "../marks/dots";
-import { arcSlicePath } from "../marks/pie";
+import { roundedSlicePath } from "../marks/pie";
 import { polarPoint } from "../polar";
 import { approxTextWidth, linearScale, r2, toFiniteNumber } from "../scales";
 import {
@@ -45,6 +45,7 @@ import type { ChartFamily } from "./types";
 import {
   fieldKey,
   familyInput,
+  numberOption,
   readLabel,
   readNumber,
   requireField,
@@ -302,10 +303,12 @@ function gaugeScene(
       a1: at(lastLit >= 0 ? lastLit : 1) + halfDeg,
     };
   } else {
-    // 트랙 = 전체 범위 (radial 트랙과 같은 `fillRole: grid`), 값 = accent 호.
+    // 트랙 = 전체 범위 (radial 트랙과 같은 `fillRole: grid`), 값 = accent 호. 모서리 둥글기 = reaviz
+    //   `RadialGaugeArc` 의 `cornerRadius` (기본 0 — 2026-12-01).
+    const corner = numberOption(props.cornerRadius, 0, 0, 100);
     marks.push({
       kind: "path",
-      d: arcSlicePath(cx, cy, radius, inner, start, sweep),
+      d: roundedSlicePath(cx, cy, radius, inner, start, sweep, corner),
       bbox: box,
       fillRole: "grid",
       fillRule: "evenodd",
@@ -329,7 +332,15 @@ function gaugeScene(
         kind: "path",
         // 값 호 — 차트 전체가 대상 하나 (`value`) 라 가리키면 값 호가 밝아진다 (hover 강조, 2026-11-30).
         brighten: ["value"],
-        d: arcSlicePath(cx, cy, radius, inner, start, sweep * model.frac),
+        d: roundedSlicePath(
+          cx,
+          cy,
+          radius,
+          inner,
+          start,
+          sweep * model.frac,
+          corner,
+        ),
         bbox: box,
         fillPaint: "accent",
         fillRule: "evenodd",

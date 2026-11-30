@@ -228,3 +228,23 @@ describe("칸 안 이름표 = 칠의 실제 색에서 검정 · 흰색 (WCAG 4.5
     expect(tooLow(rows)).toEqual([]);
   });
 });
+
+describe("옅은 칠 위 글자 (`inkAlpha` — funnel 깔때기 열 글자, 2026-12-01)", () => {
+  it("그 자리 불투명도를 곱해 바탕 위에 합성한 색으로 고른다 — 진한 칠 1 = 흰색, 0.5 = 검정", async () => {
+    const { computeChartInks, chartInkKey } = await import("./useChartInks");
+    host = document.createElement("div");
+    host.style.setProperty("--chart-series-1", "rgb(60, 60, 60)");
+    host.style.background = "#ffffff";
+    document.body.append(host);
+    const inks = computeChartInks(host, [
+      { index: 0 },
+      { index: 0, alpha: 0.5 },
+    ]);
+    expect(inks.get(chartInkKey(0))).toBe("#ffffff");
+    expect(inks.get(chartInkKey(0, 0.5))).toBe("#000000");
+    // 고른 쪽의 대비 — 흰 바탕 위 50 % 칠과 검정 글자.
+    expect(
+      contrast("#000000", "rgba(60, 60, 60, 0.5)", "#ffffff"),
+    ).toBeGreaterThan(4.5);
+  });
+});

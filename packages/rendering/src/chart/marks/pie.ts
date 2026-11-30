@@ -38,6 +38,49 @@ export interface PieMarkInput {
   /** 시리즈를 링으로 나눌지 (dodged 면 첫 시리즈만 그린다) */
   stackMode: StackMode;
   fontSize: number;
+  /**
+   * 조각 모양 (reaviz `PieArcSeries` 프로퍼티 — 2026-12-01). DOM 은 Recharts `Pie` 의 `paddingAngle` · `cornerRadius` ·
+   * 조각 shape 로 같은 값을 그린다 (`chartPieShape`).
+   */
+  shape?: ChartPieShape;
+}
+
+/**
+ * 조각 사이 틈 (도) · 모서리 둥글기 (px) · 값에 비례한 바깥 반지름 (reaviz `explode`). 틈 분배는 Recharts `Pie`
+ * (`polar/Pie.js` — 조각이 둘 이상일 때만, 한 바퀴면 조각 수만큼 틈을 빼고 나눈다) 와 같다.
+ */
+export interface ChartPieShape {
+  padAngle: number;
+  cornerRadius: number;
+  explode: boolean;
+}
+
+export function chartPieShape(props: {
+  padAngle?: unknown;
+  cornerRadius?: unknown;
+  explode?: unknown;
+}): ChartPieShape {
+  const num = (v: unknown, max: number) =>
+    typeof v === "number" && Number.isFinite(v)
+      ? Math.min(max, Math.max(0, v))
+      : 0;
+  return {
+    padAngle: num(props.padAngle, 20),
+    cornerRadius: num(props.cornerRadius, 100),
+    explode: props.explode === true,
+  };
+}
+
+/** explode — 조각 바깥 반지름 = 안쪽 + 두께 × 값 / 가장 큰 값 (reaviz `calculateOuterRadius` — 구멍이 있으면 두께 기준). */
+export function pieSliceOuter(
+  outer: number,
+  inner: number,
+  magnitude: number,
+  max: number,
+  explode: boolean,
+): number {
+  if (!explode || !(max > 0)) return outer;
+  return inner + ((outer - inner) * magnitude) / max;
 }
 
 /** 툴팁 히트용 — **바깥 링**의 조각 각도 (marks 와 같은 계산에서 나온 값). */
@@ -197,6 +240,85 @@ export function arcSlicePath(
   return `M ${sx} ${sy} A ${ro} ${ro} 0 ${largeArc} 1 ${ex} ${ey} L ${isx} ${isy} A ${ri} ${ri} 0 ${largeArc} 0 ${iex} ${iey} Z`;
 }
 
+/**
+ * 모서리가 둥근 조각 (reaviz `PieArcSeries` · `RadialGaugeArc` 의 `cornerRadius` — 2026-12-01). DOM 의 Recharts
+ * `Sector` (`getSectorWithCorner` — recharts 3.11.2 `shape/Sector.js`) 와 같은 기하를 옮겼다: 좁은 조각은 d3-shape
+ * 처럼 모서리 반지름을 줄여 맞춘다. 각도는 우리 규약 (12 시 = 0°, 시계 방향) 이고 안에서 Recharts 규약 (3 시 = 0°,
+ * 반시계) 으로 바꾼다. 모서리가 없거나 한 바퀴면 `arcSlicePath`.
+ */
+export function roundedSlicePath(
+  cx: number,
+  cy: number,
+  radius: number,
+  innerRadius: number,
+  startDeg: number,
+  sweepDeg: number,
+  cornerRadius: number,
+): string {
+  const corner = Math.max(
+    0,
+    Math.min(cornerRadius, (radius - innerRadius) / 2),
+  );
+  if (!(corner > 0) || sweepDeg >= 359.999 || sweepDeg <= 0 || radius <= 0)
+    return arcSlicePath(cx, cy, radius, innerRadius, startDeg, sweepDeg);
+  const RAD = Math.PI / 180;
+  const at = (r: number, a: number) => ({
+    x: r2(cx + r * Math.cos(-a * RAD)),
+    y: r2(cy + r * Math.sin(-a * RAD)),
+  });
+  const startAngle = 90 - startDeg;
+  const endAngle = 90 - (startDeg + sweepDeg);
+  const sign = Math.sign(endAngle - startAngle);
+  const delta = Math.abs(startAngle - endAngle);
+  const tangent = (
+    r: number,
+    angle: number,
+    s: number,
+    external: boolean,
+    c: number,
+  ) => {
+    const centerRadius = c * (external ? 1 : -1) + r;
+    const theta = Math.asin(c / centerRadius) / RAD;
+    const centerAngle = angle + s * theta;
+    return {
+      circle: at(r, centerAngle),
+      line: at(centerRadius * Math.cos(theta * RAD), angle),
+      theta,
+    };
+  };
+  const fit = delta < 180;
+  const sinHalf = Math.sin((delta / 2) * RAD);
+  const outerC = fit
+    ? Math.min(corner, (radius * sinHalf) / (1 + sinHalf))
+    : corner;
+  const inner = Math.max(0, Math.min(innerRadius, radius));
+  const innerC = fit
+    ? Math.min(corner, (inner * sinHalf) / (1 - sinHalf))
+    : corner;
+  const so = tangent(radius, startAngle, sign, false, outerC);
+  const eo = tangent(radius, endAngle, -sign, false, outerC);
+  const outerArc = delta - so.theta - eo.theta;
+  const ro = r2(radius);
+  const co = r2(outerC);
+  const ccw = +(sign < 0);
+  let d =
+    `M ${so.line.x} ${so.line.y} A ${co} ${co} 0 0 ${ccw} ${so.circle.x} ${so.circle.y} ` +
+    `A ${ro} ${ro} 0 ${+(outerArc > 180)} ${ccw} ${eo.circle.x} ${eo.circle.y} ` +
+    `A ${co} ${co} 0 0 ${ccw} ${eo.line.x} ${eo.line.y}`;
+  if (inner > 0) {
+    const si = tangent(inner, startAngle, sign, true, innerC);
+    const ei = tangent(inner, endAngle, -sign, true, innerC);
+    const innerArc = delta - si.theta - ei.theta;
+    const ri = r2(inner);
+    const ci = r2(innerC);
+    d +=
+      ` L ${ei.line.x} ${ei.line.y} A ${ci} ${ci} 0 0 ${ccw} ${ei.circle.x} ${ei.circle.y} ` +
+      `A ${ri} ${ri} 0 ${+(innerArc > 180)} ${+(sign > 0)} ${si.circle.x} ${si.circle.y} ` +
+      `A ${ci} ${ci} 0 0 ${ccw} ${si.line.x} ${si.line.y} Z`;
+  } else d += ` L ${r2(cx)} ${r2(cy)} Z`;
+  return d;
+}
+
 /** 구 API — 속이 찬 조각. */
 export function arcPath(
   cx: number,
@@ -314,10 +436,30 @@ export function buildPieMarks(input: PieMarkInput): PieMarks {
       };
     }
 
+    const shape = input.shape ?? chartPieShape({});
+    const pad = slices.length > 1 ? shape.padAngle : 0;
+    const real = 360 - slices.length * pad;
+    const maxMagnitude = Math.max(...slices.map((s) => s.magnitude));
     let angle = 0;
-    for (const slice of slices) {
-      const sweep = (slice.magnitude / total) * 360;
-      const d = arcSlicePath(cx, cy, ringOuter, ringInner, angle, sweep);
+    for (const [k, slice] of slices.entries()) {
+      if (k > 0) angle += pad;
+      const sweep = (slice.magnitude / total) * real;
+      const sliceOuter = pieSliceOuter(
+        ringOuter,
+        ringInner,
+        slice.magnitude,
+        maxMagnitude,
+        shape.explode,
+      );
+      const d = roundedSlicePath(
+        cx,
+        cy,
+        sliceOuter,
+        ringInner,
+        angle,
+        sweep,
+        shape.cornerRadius,
+      );
       const midAngle = angle + sweep / 2;
       if (si === 0 && hit) {
         hit.slices.push({

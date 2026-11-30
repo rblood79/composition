@@ -273,6 +273,7 @@ export const CHART_FORMS = {
   segmented: CATEGORY_VALUE,
   waffle: CATEGORY_VALUE,
   funnel: CATEGORY_VALUE,
+  bubble: CATEGORY_VALUE,
   pareto: CATEGORY_VALUE,
   // 행 = 단계 (같은 이름의 단계가 둘이어도 두 단계다).
   waterfall: [each(group(CATEGORY, VALUE, use("kindField", false)))],

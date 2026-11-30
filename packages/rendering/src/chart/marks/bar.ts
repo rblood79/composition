@@ -23,6 +23,7 @@ import type {
   ChartColorBy,
   ChartLabelFormatter,
   ChartOrientation,
+  PathMark,
   Rect,
   RectMark,
   TextMark,
@@ -44,6 +45,72 @@ export interface BarMarkInput {
   fontSize: number;
   /** 값 라벨이 놓일 수 있는 영역 (`chartValueLabelBox`) — 밖으로 나가는 라벨은 막대 안으로. */
   labelBox?: Rect;
+  /** 막대 모양 (reaviz `BarSeries` · `Bar` 프로퍼티 — `chartBarStyle`). 없으면 그전 그림. */
+  style?: ChartBarStyle;
+}
+
+/**
+ * 막대 모양 — reaviz `Bar` `rx` · `ry` → `radius`, 묶음 안 막대 사이 (`BarSeries` 묶음 `padding` 자리) → `gap` (px),
+ * `guide` (`GuideBar` — 값 축 전체 배경 막대) → `guide`, `rangeLines` (값 끝 선 — 누적은 3px, 아니면 1px) →
+ * `rangeLines`, `BarLabel` `position` (top · center · bottom) → `labelPosition` (2026-12-01). 범주 사이 틈 (`padding`)
+ * 은 band 가 받는다 (`chartBarPadding` → `resolveCategoryBand`).
+ */
+export interface ChartBarStyle {
+  radius: number;
+  gap: number;
+  guide: boolean;
+  rangeLines: boolean;
+  labelPosition: ChartBarLabelPosition;
+}
+
+export type ChartBarLabelPosition = "top" | "center" | "bottom";
+
+const clampNumber = (v: unknown, fallback: number, max: number) =>
+  typeof v === "number" && Number.isFinite(v)
+    ? Math.min(max, Math.max(0, v))
+    : fallback;
+
+export function chartBarStyle(props: {
+  barRadius?: unknown;
+  barGap?: unknown;
+  guideBar?: unknown;
+  rangeLines?: unknown;
+  valueLabelPosition?: unknown;
+}): ChartBarStyle {
+  return {
+    radius: clampNumber(props.barRadius, 0, 50),
+    gap: clampNumber(props.barGap, 0, 40),
+    guide: props.guideBar === true,
+    rangeLines: props.rangeLines === true,
+    labelPosition:
+      props.valueLabelPosition === "center" ||
+      props.valueLabelPosition === "bottom"
+        ? props.valueLabelPosition
+        : "top",
+  };
+}
+
+/** 범주 사이 틈 비율 (reaviz `BarSeries` `padding` — 막대 차트만, 기본 10 % · 0 ~ 90). */
+export function chartBarPadding(props: {
+  chartType?: unknown;
+  barPadding?: unknown;
+}): number {
+  return props.chartType === "bar"
+    ? clampNumber(props.barPadding, 10, 90) / 100
+    : 0.1;
+}
+
+/** 묶음 안 막대 폭 · 간격 — 틈이 막대보다 넓어지면 (1px 미만) 틈을 버린다. scene · DOM (Recharts `barSize` · `barGap`) 공용. */
+export function chartBarSlots(
+  bandwidth: number,
+  count: number,
+  gap: number,
+): { size: number; gap: number } {
+  const n = Math.max(1, count);
+  const size = (bandwidth - gap * (n - 1)) / n;
+  return size >= 1 || gap === 0
+    ? { size, gap }
+    : { size: bandwidth / n, gap: 0 };
 }
 
 /**
@@ -55,13 +122,50 @@ export function barRectPath(
   y: number,
   w: number,
   h: number,
+  radius = 0,
 ): string {
-  return `M ${x},${y} h ${w} v ${h} h ${-w} Z`;
+  const r = Math.min(radius, Math.abs(w) / 2, Math.abs(h) / 2);
+  if (!(r > 0)) return `M ${x},${y} h ${w} v ${h} h ${-w} Z`;
+  // 모서리 둥근 상자 (reaviz `Bar` `rx` · `ry`) — 음수 폭 · 높이 (Recharts 음수 막대) 도 양수 상자로.
+  const x0 = r2(Math.min(x, x + w));
+  const y0 = r2(Math.min(y, y + h));
+  const aw = r2(Math.abs(w));
+  const ah = r2(Math.abs(h));
+  const k = r2(r);
+  return (
+    `M ${r2(x0 + k)},${y0} h ${r2(aw - 2 * k)} a ${k},${k} 0 0 1 ${k},${k} ` +
+    `v ${r2(ah - 2 * k)} a ${k},${k} 0 0 1 ${-k},${k} h ${r2(2 * k - aw)} ` +
+    `a ${k},${k} 0 0 1 ${-k},${-k} v ${r2(2 * k - ah)} a ${k},${k} 0 0 1 ${k},${-k} Z`
+  );
 }
 
 export interface BarMarks {
   marks: RectMark[];
   labels: TextMark[];
+  /** 배경 막대 (`style.guide`) — 막대 아래에 그린다. */
+  guides: PathMark[];
+  /** 값 끝 선 (`style.rangeLines`) — 막대 위에 그린다. */
+  ranges: PathMark[];
+}
+
+/**
+ * 막대 상자의 값 끝 선 — 바닥선 (`zero`) 에서 먼 변. scene · DOM (Recharts 막대 shape) 공용.
+ */
+export function barRangeLinePath(
+  box: { x: number; y: number; w: number; h: number },
+  orientation: ChartOrientation,
+  zero: number,
+): string {
+  const x0 = Math.min(box.x, box.x + box.w);
+  const x1 = Math.max(box.x, box.x + box.w);
+  const y0 = Math.min(box.y, box.y + box.h);
+  const y1 = Math.max(box.y, box.y + box.h);
+  if (orientation === "horizontal") {
+    const x = Math.abs(x1 - zero) >= Math.abs(x0 - zero) ? x1 : x0;
+    return `M ${r2(x)} ${r2(y0)} L ${r2(x)} ${r2(y1)}`;
+  }
+  const y = Math.abs(y0 - zero) >= Math.abs(y1 - zero) ? y0 : y1;
+  return `M ${r2(x0)} ${r2(y)} L ${r2(x1)} ${r2(y)}`;
 }
 
 function rect(
@@ -112,6 +216,8 @@ export function barValueLabel(
   inside: boolean,
   fontSize: number,
   box?: Rect,
+  /** 글자 자리 (reaviz `BarLabel` `position`) — center = 막대 가운데, bottom = 막대 바닥선 쪽 안. 기본 top = 끝 밖. */
+  position: ChartBarLabelPosition = "top",
 ): TextMark | null {
   if (text === "") return null;
   const centerX = r2(mark.x + mark.w / 2);
@@ -131,7 +237,20 @@ export function barValueLabel(
     role: "value",
   });
 
-  if (inside) {
+  if (position === "bottom") {
+    const positive = raw >= 0;
+    if (orientation === "horizontal") {
+      if (mark.w < labelWidthUpper(text, fontSize) + 6) return null;
+      return positive
+        ? label(mark.x + 3, centerY, "start", "middle")
+        : label(mark.x + mark.w - 3, centerY, "end", "middle");
+    }
+    if (mark.h < fontSize + 4) return null;
+    return positive
+      ? label(centerX, mark.y + mark.h - 2, "middle", "bottom")
+      : label(centerX, mark.y + 2, "middle", "top");
+  }
+  if (inside || position === "center") {
     const fits =
       orientation === "horizontal"
         ? mark.w >= approxTextWidth(text, fontSize)
@@ -193,8 +312,26 @@ export function buildBarMarks(input: BarMarkInput): BarMarks {
   } = input;
   const marks: RectMark[] = [];
   const labels: TextMark[] = [];
+  const guides: PathMark[] = [];
+  const ranges: PathMark[] = [];
   const palette = Math.max(1, seriesCount);
   const zero = value(0);
+  const style = input.style ?? chartBarStyle({});
+  const { plot } = input;
+  // 배경 막대 = 막대 자리의 값 축 전체 (reaviz `GuideBar` — 칠 #eee · 0.15, 여기서는 radial 트랙과 같은 격자 색 0.35).
+  const guideAt = (bandStart: number, bandSize: number) => {
+    const box =
+      orientation === "horizontal"
+        ? { x: plot.x, y: bandStart, w: plot.w, h: bandSize }
+        : { x: bandStart, y: plot.y, w: bandSize, h: plot.h };
+    guides.push({
+      kind: "path",
+      d: barRectPath(r2(box.x), r2(box.y), r2(box.w), r2(box.h), style.radius),
+      bbox: { x: r2(box.x), y: r2(box.y), w: r2(box.w), h: r2(box.h) },
+      fillRole: "grid",
+      fillOpacity: CHART_GUIDE_BAR_OPACITY,
+    });
+  };
 
   const push = (
     mark: RectMark,
@@ -209,7 +346,17 @@ export function buildBarMarks(input: BarMarkInput): BarMarks {
       orientation,
       zero,
     );
+    if (style.radius > 0) mark.radius = style.radius;
     marks.push(mark);
+    // 값 끝 선 (reaviz `RangeLines` — 누적 막대 3px, 그 밖 1px) — 막대와 같은 색.
+    if (style.rangeLines)
+      ranges.push({
+        kind: "path",
+        d: barRangeLinePath(mark, orientation, zero),
+        bbox: { x: mark.x, y: mark.y, w: mark.w, h: mark.h },
+        strokeSeries: mark.seriesIndex,
+        strokeWidth: chartRangeLineWidth(stackMode),
+      });
     if (!showValueLabels) return;
     const label = barValueLabel(
       mark,
@@ -219,6 +366,7 @@ export function buildBarMarks(input: BarMarkInput): BarMarks {
       inside,
       fontSize,
       input.labelBox,
+      style.labelPosition,
     );
     if (label) labels.push(label);
   };
@@ -229,6 +377,7 @@ export function buildBarMarks(input: BarMarkInput): BarMarks {
       markColorIndex(grid, ci, seriesIndex, colorBy === "category", palette);
 
     if (stackMode !== "none") {
+      if (style.guide) guideAt(band.at(ci), band.bandwidth);
       for (const { series, from, to } of stackBands(grid, ci, stackMode)) {
         push(
           rect(
@@ -249,16 +398,19 @@ export function buildBarMarks(input: BarMarkInput): BarMarks {
 
     // dodged — 밴드를 시리즈 수로 균등 분할. 값이 없는 시리즈도 자리는 차지한다
     //   (자리를 접으면 같은 범주가 시리즈 유무에 따라 다른 폭이 돼 축이 흔들린다).
-    const n = Math.max(1, grid.series.length);
-    const slot = band.bandwidth / n;
+    //   묶음 안 막대 사이 틈 (`style.gap`) 은 Recharts `barGap` 과 같은 분배 (`chartBarSlots`).
+    const slots = chartBarSlots(band.bandwidth, grid.series.length, style.gap);
+    const slot = slots.size;
     for (let si = 0; si < grid.series.length; si++) {
       const series = grid.series[si];
+      const at = band.at(ci) + (slot + slots.gap) * si;
+      if (style.guide) guideAt(at, slot);
       const v = series.values.get(ci);
       if (v === undefined) continue;
       push(
         rect(
           orientation,
-          band.at(ci) + slot * si,
+          at,
           slot,
           zero,
           value(v),
@@ -271,5 +423,13 @@ export function buildBarMarks(input: BarMarkInput): BarMarks {
     }
   }
 
-  return { marks, labels };
+  return { marks, labels, guides, ranges };
+}
+
+/** 배경 막대 (`guideBar`) 의 칠 불투명도 — radial 트랙 (Recharts `RadialBar` `background`) 과 같은 값. */
+export const CHART_GUIDE_BAR_OPACITY = 0.35;
+
+/** 값 끝 선 두께 — reaviz 누적 막대 (`StackedBarSeries`) 3px, 그 밖 (`RangeLines` 기본) 1px. */
+export function chartRangeLineWidth(stackMode: StackMode): number {
+  return stackMode === "none" ? 1 : 3;
 }

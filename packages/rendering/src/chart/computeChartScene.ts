@@ -38,7 +38,7 @@ import {
 } from "./sceneStates";
 import { chartFamilyAvailable, getChartFamily } from "./families/registry";
 import { buildAreaMarks } from "./marks/area";
-import { buildBarMarks } from "./marks/bar";
+import { buildBarMarks, chartBarPadding, chartBarStyle } from "./marks/bar";
 import { buildWindowTrackMarks } from "./marks/windowTrack";
 import { buildDotMarks, dotRadius } from "./marks/dots";
 import type { ResolvedReferenceLine } from "./presentation";
@@ -53,7 +53,7 @@ import {
   seriesAxialPoints,
 } from "./marks/line";
 import { withChartEffects } from "./marks/effects";
-import { buildPieMarks } from "./marks/pie";
+import { buildPieMarks, chartPieShape } from "./marks/pie";
 import { buildRadarMarks } from "./marks/radar";
 import { buildRadialMarks } from "./marks/radial";
 import type { RadialRing } from "./marks/radial";
@@ -356,12 +356,41 @@ function withRoleWarnings(
   };
 }
 
+/**
+ * 선 · 면 차트의 시리즈 선 두께 (reaviz `Line` `strokeWidth` → `lineWidth`, 2026-12-01) — 값이 있으면 rule 의
+ * `chart.lineWidth` 를 대신한다 (0.5 ~ 12). 없으면 같은 metrics 객체 그대로 (DOM memo 가 바뀌지 않는다).
+ */
+export function withChartPropMetrics(
+  metrics: ChartMetrics,
+  props: Pick<ChartProps, "chartType" | "lineWidth" | "dotRadius">,
+): ChartMetrics {
+  const num = (v: unknown, lo: number, hi: number) =>
+    typeof v === "number" && Number.isFinite(v)
+      ? Math.min(hi, Math.max(lo, v))
+      : null;
+  const line = num(props.lineWidth, 0.5, 12);
+  // 산점도 점 반지름 (reaviz `ScatterPoint` `size` → `dotRadius` — beeswarm 과 같은 키, 2026-12-01).
+  const dot =
+    props.chartType === "scatter" ? num(props.dotRadius, 1, 20) : null;
+  if (
+    (line === null || line === metrics.lineWidth) &&
+    (dot === null || dot === metrics.pointRadius)
+  )
+    return metrics;
+  return {
+    ...metrics,
+    ...(line !== null ? { lineWidth: line } : {}),
+    ...(dot !== null ? { pointRadius: dot } : {}),
+  };
+}
+
 export function computeChartScene(
   inputProps: ChartProps,
   rows: readonly ChartRow[],
   size: ChartSize,
-  metrics: ChartMetrics = CHART_DEFAULT_METRICS,
+  inputMetrics: ChartMetrics = CHART_DEFAULT_METRICS,
 ): ChartScene {
+  const metrics = withChartPropMetrics(inputMetrics, inputProps);
   // ADR-312 Decision 8 — 값이 없는 역할은 기본 열 이름으로 읽는다 (역할 표 한 곳 — 두 consumer 공통).
   //   pie · radial 의 구멍은 호 두께 (`arcWidth`) 에서 낸다 — 같은 함수를 Recharts leg 도 지난다.
   const props = withChartArcHole(resolveChartRoleDefaults(inputProps, rows));
@@ -485,6 +514,7 @@ export function computeChartScene(
       totalCaption: props.centerLabel || props.metric || "",
       centerCaption: props.centerLabel,
       totalText: formatValue,
+      shape: chartPieShape(props),
       // 파이의 링 분할은 값 축이 없어 여기서 따로 판정한다 (bar/area 의 stackMode
       //   는 축 계산 뒤에 나온다 — 파이 분기는 그보다 앞이다).
       stackMode:
@@ -556,6 +586,7 @@ export function computeChartScene(
     horizontal ? [plot.y, r2(plot.y + plot.h)] : [plot.x, r2(plot.x + plot.w)],
     model.linear,
     chartEdgeToEdge(props.chartType),
+    chartBarPadding(props),
   );
   const value = linearScale(
     ticks.domain,
@@ -601,7 +632,8 @@ export function computeChartScene(
         metrics.pointRadius,
         1,
       );
-      if (dot) marks.push(dot);
+      // 점 번짐 (reaviz `ScatterPoint` `glow`, 2026-12-01).
+      if (dot) marks.push(props.glow === true ? { ...dot, glow: true } : dot);
       if (props.showValueLabels) {
         seriesAxialPoints(grid, si, band, value).forEach((point) => {
           const label = pointValueLabel(
@@ -628,8 +660,14 @@ export function computeChartScene(
       labelText,
       labelBox,
       fontSize,
+      style: chartBarStyle(props),
     });
-    marks = withChartEffects(bar.marks, props);
+    // 배경 막대는 막대 아래, 값 끝 선은 위 (효과는 막대에만).
+    marks = [
+      ...bar.guides,
+      ...withChartEffects(bar.marks, props),
+      ...bar.ranges,
+    ];
     labels = bar.labels;
   } else if (cartesianType === "area") {
     const area = buildAreaMarks({
@@ -719,7 +757,11 @@ export function computeChartScene(
     dotRadius: dotRadius(metrics.strokeWidth),
     referenceY: presentation.referenceLines[0]?.value,
   });
-  if (extras.dots) marks = [...extras.dots];
+  if (extras.dots)
+    marks =
+      props.glow === true
+        ? extras.dots.map((dot) => ({ ...dot, glow: true }))
+        : [...extras.dots];
   if (extras.back.length > 0 || extras.front.length > 0)
     marks = [...extras.back, ...marks, ...extras.front];
 
@@ -820,6 +862,8 @@ export function resolveCategoryBand(
   linear?: TickResult,
   /** 선 · 면 (`chartEdgeToEdge`) — 시간 · linear 축이 아닐 때만 읽는다. */
   edge = false,
+  /** 범주 사이 틈 비율 (`chartBarPadding` — 막대의 reaviz `padding`). 등간격 band 만 읽는다. */
+  paddingInner = 0.1,
 ): {
   band: ReturnType<typeof bandScale>;
   timeAxis: {
@@ -850,7 +894,7 @@ export function resolveCategoryBand(
   return {
     band: edge
       ? edgeBand(grid.categories.length, range)
-      : bandScale(grid.categories.length, range),
+      : bandScale(grid.categories.length, range, paddingInner),
     timeAxis: null,
     linearAxis: null,
   };

@@ -15,17 +15,17 @@
 
 ### 2.1 기존 type (9 항목 — 새 chartType 없음)
 
-| #   | 제공 id   | chartType | 방식                      | 추가 역할 · 옵션 (§3 「채택」)                                                                   |
-| --- | --------- | --------- | ------------------------- | ------------------------------------------------------------------------------------------------ |
-| 01  | bar       | bar       | 그대로                    | `sort`                                                                                           |
-| 02  | line      | line      | 그대로                    | `valueMin` · `valueMax` · `connectNulls` · `endLabels` · `lowerFields` · `upperFields` (범위 띠) |
-| 03  | area      | area      | 그대로                    | line 과 같음                                                                                     |
-| 04  | pie       | pie       | 그대로                    | `sort` · `labelKey` 에 percent                                                                   |
-| 05  | donut     | pie       | 기존 프리셋 `donut-total` | `centerLabel`                                                                                    |
-| 06  | radar     | radar     | 그대로                    | `valueMax`                                                                                       |
-| 07  | radialBar | radial    | 프리셋 (`valueMax` 100)   | `valueMax` — 기존 radial 저장본의 자동 domain 은 `valueMax` 미지정으로 유지                      |
-| 08  | scatter   | scatter   | 그대로                    | `labelField` · `fit` (linear) · `quadrants`                                                      |
-| 09  | bubble    | scatter   | 프리셋 (`sizeField` 지정) | `sizeField` · `sizeRange` · `labelField` — 면적 비례 반지름                                      |
+| #   | 제공 id   | chartType | 방식                                                     | 추가 역할 · 옵션 (§3 「채택」)                                                                                                                |
+| --- | --------- | --------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| 01  | bar       | bar       | 그대로                                                   | `sort`                                                                                                                                        |
+| 02  | line      | line      | 그대로                                                   | `valueMin` · `valueMax` · `connectNulls` · `endLabels` · `lowerFields` · `upperFields` (범위 띠)                                              |
+| 03  | area      | area      | 그대로                                                   | line 과 같음                                                                                                                                  |
+| 04  | pie       | pie       | 그대로                                                   | `sort` · `labelKey` 에 percent                                                                                                                |
+| 05  | donut     | pie       | 기존 프리셋 `donut-total`                                | `centerLabel`                                                                                                                                 |
+| 06  | radar     | radar     | 그대로                                                   | `valueMax`                                                                                                                                    |
+| 07  | radialBar | radial    | 프리셋 (`valueMax` 100)                                  | `valueMax` — 기존 radial 저장본의 자동 domain 은 `valueMax` 미지정으로 유지                                                                   |
+| 08  | scatter   | scatter   | 그대로                                                   | `labelField` · `fit` (linear) · `quadrants`                                                                                                   |
+| 09  | bubble    | bubble    | 새 type (2026-12-01 — 그전 scatter 프리셋 · `sizeField`) | 원 채우기 (reaviz `BubbleChart` · d3 `pack`) — `sort` · `highlight`. scatter 의 `sizeField` · `sizeRange` · `labelField` 는 scatter 에 남는다 |
 
 ### 2.2 새 chartType 27 (family 5)
 

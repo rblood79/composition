@@ -15,7 +15,7 @@ import {
 } from "../../computeChartScene";
 import { getChartDescriptor, getChartPresetId } from "../../authoring";
 import { areaFillGradient } from "../../marks/area";
-import { arcSlicePath } from "../../marks/pie";
+import { arcSlicePath, roundedSlicePath } from "../../marks/pie";
 import type { ChartProps, ChartRow, ChartScene } from "../../types";
 import {
   bulletModel,
@@ -589,5 +589,62 @@ describe("bullet 값 막대 gradient (family gradient — 사용자 결정 2026-
     for (const m of scene.marks)
       if (m.kind === "rect" && m.fillPaint === "neutral" && m.fillOpacity)
         expect(m.fillGradient).toBeUndefined();
+  });
+});
+
+describe("reaviz 프로퍼티 — gauge cornerRadius (RadialGaugeArc)", () => {
+  it("모서리 0 = 각진 조각 그대로 · 한 바퀴는 모서리 없음", () => {
+    expect(roundedSlicePath(100, 100, 80, 60, 0, 120, 0)).toBe(
+      arcSlicePath(100, 100, 80, 60, 0, 120),
+    );
+    expect(roundedSlicePath(100, 100, 80, 60, 0, 360, 6)).toBe(
+      arcSlicePath(100, 100, 80, 60, 0, 360),
+    );
+  });
+  it("둥근 모서리 4 개 (반지름 = cornerRadius) · 바깥 · 안쪽 호의 끝점은 원 위 · 두께의 반이 상한", () => {
+    const d = roundedSlicePath(100, 100, 80, 60, -90, 180, 6);
+    const arcs = [...d.matchAll(/A (\S+) (\S+) 0 (\d) (\d) (\S+) (\S+)/g)];
+    expect(arcs).toHaveLength(6);
+    expect(arcs.filter((a) => a[1] === "6")).toHaveLength(4);
+    const big = arcs.filter((a) => a[1] === "80");
+    const small = arcs.filter((a) => a[1] === "60");
+    expect(big).toHaveLength(1);
+    expect(small).toHaveLength(1);
+    const dist = (a: RegExpMatchArray) =>
+      Math.hypot(Number(a[5]) - 100, Number(a[6]) - 100);
+    expect(dist(big[0])).toBeCloseTo(80, 1);
+    expect(dist(small[0])).toBeCloseTo(60, 1);
+    // 두께 20 — 모서리 50 을 줘도 10 으로 묶인다.
+    expect(roundedSlicePath(100, 100, 80, 60, -90, 180, 50)).toBe(
+      roundedSlicePath(100, 100, 80, 60, -90, 180, 10),
+    );
+  });
+  it("scene — 트랙 · 값 호 둘 다 둥근 모서리 (기본 0 은 그대로)", () => {
+    const s = sampled("gauge", { arcWidth: "thick" });
+    const plain = kpiFamily.buildScene(
+      s.props,
+      s.rows,
+      size,
+      CHART_DEFAULT_METRICS,
+    );
+    const s2 = sampled("gauge", { arcWidth: "thick", cornerRadius: 6 });
+    const round = kpiFamily.buildScene(
+      s2.props,
+      s2.rows,
+      size,
+      CHART_DEFAULT_METRICS,
+    );
+    const arcs = (scene: ChartScene) =>
+      scene.marks.filter(
+        (m) =>
+          m.kind === "path" &&
+          (m.fillRole === "grid" || m.fillPaint === "accent"),
+      ) as { d: string }[];
+    expect(arcs(plain)).toHaveLength(2);
+    expect(arcs(round)).toHaveLength(2);
+    for (const [k, a] of arcs(round).entries()) {
+      expect(a.d).not.toBe(arcs(plain)[k].d);
+      expect(a.d.match(/A 6 6 /g)?.length).toBe(4);
+    }
   });
 });

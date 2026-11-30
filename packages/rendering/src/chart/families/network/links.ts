@@ -50,7 +50,13 @@ export function flowLinks(ctx: CategoryContext): FlowLinkIn[] | null {
 export function sankeyModel(ctx: CategoryContext): SankeyGraph | null {
   const links = flowLinks(ctx);
   if (links === null) return null;
-  const graph = sankeyGraph(links);
+  const align = ctx.props.nodeAlign;
+  const graph = sankeyGraph(
+    links,
+    align === "left" || align === "right" || align === "center"
+      ? align
+      : "justify",
+  );
   if (graph.back > 0)
     ctx.input.warning(
       "links.cycle",
@@ -76,8 +82,12 @@ export function sankeyScene(ctx: CategoryContext) {
   const fx = input.formatValue;
   const labels = props.showValueLabels !== false;
   const maxLayer = graph.nodes.reduce((m, n) => Math.max(m, n.layer), 0);
+  // 이름표 자리 — reaviz `Sankey` `labelPosition` (2026-12-01): `outside` (기본 — 첫 열은 왼쪽 밖, 나머지는 노드
+  //   오른쪽, 양 끝 열 자리를 비운다) · `inside` (자리를 비우지 않고 그림 안쪽 — 왼쪽 절반은 노드 오른쪽, 오른쪽 절반은
+  //   노드 왼쪽).
+  const inside = props.nodeLabelPosition === "inside";
   const widthOf = (layer: number) =>
-    labels
+    labels && !inside
       ? Math.min(
           outer.w * 0.22,
           graph.nodes
@@ -250,12 +260,16 @@ export function sankeyScene(ctx: CategoryContext) {
       ],
     });
     if (!labels || !showNames || h < fontSize * 0.8) continue;
-    const first = n.layer === 0;
-    const room = first
-      ? lw - 10
-      : n.layer === maxLayer
-        ? rw - 10
-        : Math.max(40, outer.w * 0.18);
+    const first = inside
+      ? (n.x0 + n.x1) / 2 > outer.x + outer.w / 2
+      : n.layer === 0;
+    const room = inside
+      ? Math.max(40, outer.w * 0.18)
+      : first
+        ? lw - 10
+        : n.layer === maxLayer
+          ? rw - 10
+          : Math.max(40, outer.w * 0.18);
     const name = fitText(n.id, room, fontSize);
     if (!name) continue;
     const x = first ? n.x0 - 6 : n.x1 + 6;

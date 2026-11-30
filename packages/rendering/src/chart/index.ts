@@ -116,7 +116,18 @@ export type {
   ResolvedNumberFormat,
   ResolvedSeriesConfig,
 } from "./presentation";
-export { barRectPath, barValueLabel, buildBarMarks } from "./marks/bar";
+export {
+  barRangeLinePath,
+  barRectPath,
+  barValueLabel,
+  buildBarMarks,
+  CHART_GUIDE_BAR_OPACITY,
+  chartBarPadding,
+  chartBarSlots,
+  chartBarStyle,
+  chartRangeLineWidth,
+} from "./marks/bar";
+export type { ChartBarStyle } from "./marks/bar";
 export {
   CHART_GLOW_SIGMA,
   CHART_STRIPE_SPACING,
@@ -181,7 +192,10 @@ export {
   buildPieMarks,
   centerCaptionLabel,
   centerTotalLabels,
+  chartPieShape,
   pieOuterRadius,
+  pieSliceOuter,
+  roundedSlicePath,
 } from "./marks/pie";
 export {
   buildRadarMarks,
@@ -196,7 +210,7 @@ export {
 } from "./marks/radial";
 export type { RadialMarkInput, RadialMarks, RadialRing } from "./marks/radial";
 export type { RadarMarkInput, RadarMarks } from "./marks/radar";
-export type { PieHit, PieMarks } from "./marks/pie";
+export type { ChartPieShape, PieHit, PieMarks } from "./marks/pie";
 export { buildAxes, labelStride } from "./axes";
 export {
   buildBandTooltip,
@@ -232,6 +246,7 @@ export {
   resolveChartMetrics,
   skiaTextAnchorX,
   toSkiaTextGeometry,
+  withChartPropMetrics,
 } from "./computeChartScene";
 export type {
   ChartLayout,

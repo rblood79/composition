@@ -138,6 +138,8 @@ export interface TextShape {
   inkOn?: ColorValue;
   /** `inkOn` 칠 아래 바탕 — 반투명 칠은 이 위에 합성한 색으로 판정한다 (없으면 흰 바탕). */
   inkBase?: ColorValue;
+  /** `inkOn` 칠의 그 자리 불투명도 (gradient 로 옅어진 칠 — 없으면 1). 칠 알파에 곱한 뒤 합성한다. */
+  inkAlpha?: number;
   align?: "left" | "center" | "right";
   baseline?: "top" | "middle" | "bottom";
 

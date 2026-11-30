@@ -40,6 +40,8 @@ const CHART_TYPES: ChartType[] = [
   "pie",
   "radar",
   "radial",
+  // 2026-12-01 — 산점도도 같은 오라클 (축 · 격자를 그리는데 칸이 없었고, 숨은 누적 값이 값 축을 바꿨다).
+  "scatter",
 ];
 
 /** 값이 갈리기에 충분한 표본 — 시리즈 2 × 범주 4 (기본 fixture 와 같은 모양). */
@@ -52,6 +54,17 @@ const ROWS: ChartRow[] = [
   { category: "Tue", value: 8, series: "B" },
   { category: "Wed", value: 25, series: "B" },
   { category: "Thu", value: 14, series: "B" },
+];
+
+/** 산점도 표본 — x 가 숫자여야 그린다 (범주 표본은 x 파싱에 전부 실패한다). */
+const SCATTER_ROWS: ChartRow[] = [
+  { category: 1, value: 12, series: "A" },
+  { category: 2, value: 20, series: "A" },
+  { category: 3, value: 8, series: "A" },
+  { category: 4, value: 25, series: "A" },
+  { category: 1.5, value: 6, series: "B" },
+  { category: 2.5, value: 14, series: "B" },
+  { category: 3.5, value: 18, series: "B" },
 ];
 
 const SIZE = { width: 400, height: 300 };
@@ -131,6 +144,20 @@ const ALTERNATIVES: Record<string, unknown[]> = {
   signColors: [true],
   // 강조 — 범위 선택 · 동기화는 실행 상태라 scene 이 갈리지 않는다 (DOM 전용 검사).
   highlight: [["min"], ["last"]],
+  // 2026-12-01 — reaviz 프로퍼티 대응 (막대 · 원형 · 선 · 산점도).
+  fillPattern: ["stripes"],
+  glow: [true],
+  barRadius: [6],
+  barPadding: [40],
+  barGap: [4],
+  guideBar: [true],
+  rangeLines: [true],
+  valueLabelPosition: ["center", "bottom"],
+  padAngle: [4],
+  cornerRadius: [6],
+  explode: [true],
+  lineWidth: [1],
+  dotRadius: [8],
 };
 
 /** scene 이 아니라 Preview · Publish 의 실행 상태가 읽는 prop — 「보이는데 안 읽힘」 검사에서 뺀다. */
@@ -138,7 +165,12 @@ const DOM_ONLY: ReadonlySet<string> = new Set(["showTooltip"]);
 
 function sceneOf(props: ChartProps): string {
   return JSON.stringify(
-    computeChartScene(props, ROWS, SIZE, CHART_DEFAULT_METRICS),
+    computeChartScene(
+      props,
+      props.chartType === "scatter" ? SCATTER_ROWS : ROWS,
+      SIZE,
+      CHART_DEFAULT_METRICS,
+    ),
   );
 }
 
@@ -243,7 +275,7 @@ const FAMILY_TYPES = CHART_DESCRIPTORS.filter(
 const FAMILY_ALTERNATIVES: Record<string, unknown[]> = {
   orientation: ["vertical"],
   sort: ["none", "ascending"],
-  shape: ["thin", "line", "bar", "dots", "violin", "semi", "ring"],
+  shape: ["thin", "line", "bar", "dots", "violin", "semi", "ring", "layered"],
   arcWidth: ["medium", "thick"],
   cells: [50],
   columns: [5],
@@ -262,7 +294,7 @@ const FAMILY_ALTERNATIVES: Record<string, unknown[]> = {
   showExtremes: [true],
   streamOffset: ["silhouette"],
   reorder: [false],
-  curve: ["linear"],
+  curve: ["linear", "step"],
   periodLabels: [["From", "To"]],
   depth: [0.1],
   wall: [false],
@@ -295,6 +327,19 @@ const FAMILY_ALTERNATIVES: Record<string, unknown[]> = {
   nodeWidth: [4],
   nodePadding: [40],
   padAngle: [12],
+  // 2026-12-01 — reaviz FunnelChart · BubbleChart 프로퍼티 (funnel `stageLabelPosition` · 경계선 · glow, bubble 빗금 · glow).
+  stageLabelPosition: ["top", "bottom"],
+  showGrid: [false],
+  glow: [true],
+  fillPattern: ["stripes"],
+  // 2026-12-01 — reaviz 프로퍼티 대응 (gauge 모서리 · sparkline 곡선 · heatmap · calendar 칸 · sankey · treemap).
+  cornerRadius: [8],
+  cellPadding: [30],
+  cellRadius: [0, 6],
+  nodeAlign: ["left", "right", "center"],
+  nodeLabelPosition: ["inside"],
+  tilePadding: [8],
+  tileLabelAlign: ["middle", "end"],
   // Phase 6 — 강조 · 주석 (candlestick).
   highlight: [["min"], ["last"], ["first"]],
   annotations: [[{ type: "band", y: 5, yEnd: 10 }]],
@@ -478,6 +523,33 @@ describe("값에 달린 칸 — 그 값이 있을 때만 보인다", () => {
         chartType,
       ).toEqual([...CHART_ARC_WIDTHS]);
     }
+  });
+  // 2026-12-01 Codex 판독 — 막대 funnel 에서 「값 레이블」 을 꺼도 값이 보였다 (막대는 읽지 않는 칸).
+  it("funnel — the funnel-only fields hide for the Bar shape, Glow stays", () => {
+    const areaOnly = [
+      "showValueLabels",
+      "curve",
+      "showGrid",
+      "stageLabelPosition",
+    ];
+    for (const shape of ["area", "layered"]) {
+      const on = shown({ chartType: "funnel", shape });
+      expect(
+        areaOnly.filter((k) => !on.has(k)),
+        shape,
+      ).toEqual([]);
+    }
+    for (const shape of ["bar", undefined]) {
+      const bar = shown({ chartType: "funnel", shape });
+      expect(
+        areaOnly.filter((k) => bar.has(k)),
+        String(shape),
+      ).toEqual([]);
+      expect(bar.has("glow")).toBe(true);
+    }
+    // 다른 종류는 그대로 (막대 차트 · 선 차트의 같은 칸).
+    expect(shown({ chartType: "bar" }).has("showValueLabels")).toBe(true);
+    expect(shown({ chartType: "line" }).has("curve")).toBe(true);
   });
   it("scatter — Size Range only with a size field", () => {
     expect(shown({ chartType: "scatter" }).has("sizeRange")).toBe(false);

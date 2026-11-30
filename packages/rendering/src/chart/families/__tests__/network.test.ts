@@ -18,6 +18,7 @@ import {
   CHART_DEFAULT_PROPS,
 } from "../../computeChartScene";
 import { getChartDescriptor } from "../../authoring";
+import { r2 } from "../../scales";
 import {
   chartInkComposite,
   chartInkGradientMean,
@@ -35,6 +36,7 @@ import {
   squarify,
 } from "../network/hierarchy";
 import { sankeyModel } from "../network/links";
+import { packCircles } from "../network/pack";
 import { treemapLayout, treeModel } from "../network/tree";
 
 type Type = (typeof NETWORK_TYPES)[number];
@@ -668,5 +670,222 @@ describe("hover — 경로 제목 · 강조 목록 · chord 흐리기", () => {
     expect(
       scene.marks.filter((m) => m.kind !== "line" && m.focus === undefined),
     ).toHaveLength(0);
+  });
+});
+
+/**
+ * bubble — 원 채우기 (reaviz `BubbleChart` — 2026-12-01). 배치는 d3-hierarchy 3.1.2 `pack().padding(3)` 를 옮긴 것이다
+ * (scratchpad 에서 원본과 대조 — 좌표 · 반지름 차이 3e-14). 여기서는 배치가 지켜야 할 성질을 본다.
+ */
+describe("bubble — 원 채우기", () => {
+  const VALUES = [4800, 2900, 2400, 1700, 1500, 1100, 900, 700, 450, 300];
+  it("원끼리 겹치지 않고 · 상자 안 · 넓이 ∝ 값 · 같은 입력이면 같은 배치", () => {
+    const circles = packCircles(VALUES, 480, 320, 3);
+    for (let i = 0; i < circles.length; i++) {
+      const a = circles[i];
+      expect(a.x - a.r).toBeGreaterThanOrEqual(-1e-6);
+      expect(a.x + a.r).toBeLessThanOrEqual(480 + 1e-6);
+      expect(a.y - a.r).toBeGreaterThanOrEqual(-1e-6);
+      expect(a.y + a.r).toBeLessThanOrEqual(320 + 1e-6);
+      for (let j = i + 1; j < circles.length; j++) {
+        const b = circles[j];
+        expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(a.r + b.r);
+      }
+      // 반지름² 비 = 값 비.
+      expect(a.r ** 2 / circles[0].r ** 2).toBeCloseTo(
+        VALUES[i] / VALUES[0],
+        6,
+      );
+    }
+    expect(packCircles(VALUES, 480, 320, 3)).toEqual(circles);
+    // 하나도 상자 가운데에 놓인다 (반지름 = 짧은 변 / 2 에서 틈 배율만큼 작다 — d3 와 같다).
+    const one = packCircles([5], 200, 100, 3)[0];
+    expect([one.x, one.y]).toEqual([100, 50]);
+    expect(one.r).toBeGreaterThan(45);
+    expect(one.r).toBeLessThan(50);
+  });
+
+  it("scene — 항목마다 원 하나 · 팔레트 색 · 히트 = 그린 원 · 강조 = 그 원", () => {
+    const scene = sceneOf("bubble");
+    const circles = scene.marks.filter(
+      (m): m is Extract<Mark, { kind: "path" }> => m.kind === "path",
+    );
+    expect(circles).toHaveLength(10);
+    expect(circles.map((c) => c.fillSeries)).toEqual(
+      VALUES.map((_, k) => k % CHART_DEFAULT_METRICS.seriesCount),
+    );
+    expect(circles.every((c) => c.fillOpacity === 1)).toBe(true);
+    const targets = scene.targets ?? [];
+    expect(targets.map((t) => t.id)).toEqual(VALUES.map((_, k) => `item-${k}`));
+    targets.forEach((t, k) => {
+      expect(t.path).toBe(circles[k].d);
+      expect(circles[k].brighten).toEqual([t.id]);
+    });
+    expect(targets[0].title).toBe("United States");
+    // 큰 원은 이름 + 값, 글자는 칠 위 대비 (`inkOn` = 그 원의 색).
+    const texts = scene.marks.filter((m) => m.kind === "text");
+    expect(
+      texts.some((t) => t.kind === "text" && t.text === "United States"),
+    ).toBe(true);
+    for (const t of texts) if (t.kind === "text") expect(t.inkOn).toBeDefined();
+  });
+
+  it("reaviz 프로퍼티 — mask (빗금) · glow → fillPattern · glow, 이름은 단어 사이 줄바꿈", () => {
+    const paths = (s: ChartScene) =>
+      s.marks.filter(
+        (m): m is Extract<Mark, { kind: "path" }> => m.kind === "path",
+      );
+    const striped = sceneOf("bubble", { fillPattern: "stripes" });
+    expect(paths(striped).every((p) => p.fillPattern === "stripes")).toBe(true);
+    // 빗금 칠은 대부분 비어 있다 — 글자는 바탕 글자색.
+    expect(
+      striped.marks.every((m) => m.kind !== "text" || m.inkOn === undefined),
+    ).toBe(true);
+    expect(paths(sceneOf("bubble", { glow: true })).every((p) => p.glow)).toBe(
+      true,
+    );
+    expect(paths(sceneOf("bubble")).some((p) => p.glow || p.fillPattern)).toBe(
+      false,
+    );
+    // 긴 이름 — 큰 원 하나에 단어 사이로 여러 줄 (가운데 정렬 · 줄 간격 같다).
+    const scene = sceneOf(
+      "bubble",
+      {},
+      [{ country: "Republic of the Congo and Friends", visitors: 100 }],
+      { width: 160, height: 140 },
+    );
+    const lines = scene.marks.filter(
+      (m): m is Extract<Mark, { kind: "text" }> => m.kind === "text",
+    );
+    expect(lines.length).toBeGreaterThan(2);
+    expect(
+      lines
+        .slice(0, -1)
+        .map((l) => l.text)
+        .join(" "),
+    ).toBe("Republic of the Congo and Friends");
+    expect(lines.at(-1)!.text).toBe("100");
+    const gaps = lines.slice(1).map((l, j) => r2(l.y - lines[j].y));
+    expect(new Set(gaps).size).toBe(1);
+  });
+
+  it("정렬 · 강조 · 0 이하 값", () => {
+    const sorted = sceneOf("bubble", { sort: "ascending" });
+    expect(sorted.targets?.[0].title).toBe("Mexico");
+    const hi = sceneOf("bubble", { highlight: ["Japan"] });
+    const fills = hi.marks.flatMap((m) =>
+      m.kind === "path" ? [m.fillOpacity] : [],
+    );
+    expect(fills.filter((o) => o === 1)).toHaveLength(1);
+    expect(fills.filter((o) => o === 0.35)).toHaveLength(9);
+    const rows = [
+      { country: "A", visitors: 5 },
+      { country: "B", visitors: 0 },
+      { country: "C", visitors: -2 },
+    ];
+    const scene = sceneOf("bubble", {}, rows);
+    expect(scene.targets).toHaveLength(1);
+    expect(scene.diagnostics?.map((d) => d.code)).toContain("values.excluded");
+  });
+});
+
+/**
+ * reaviz 프로퍼티 대응 (2026-12-01). 열 정렬 손계산 — 연결 A→B · B→C · A→C · D→C (깊이 A 0 · B 1 · C 2 · D 0,
+ * 높이 = 끝까지 가장 긴 경로 A 2 · B 1 · C 0 · D 1, 최대 깊이 2):
+ * - justify: 나가는 연결 없는 C 는 마지막 열 → A 0 · B 1 · C 2 · D 0
+ * - left = 깊이 → 같다 / right = 2 − 높이 → A 0 · B 1 · C 2 · D 1
+ * - center: 들어오는 연결 있으면 깊이, 없으면 (나가는 대상 깊이 최솟값 − 1) → D = 2 − 1 = 1
+ */
+describe("reaviz 프로퍼티 — sankey · treemap", () => {
+  const link = (source: string, target: string, value: number) => ({
+    source,
+    target,
+    value,
+    row: 0,
+  });
+  const links = [
+    link("A", "B", 4),
+    link("B", "C", 4),
+    link("A", "C", 2),
+    link("D", "C", 1),
+  ];
+  const layers = (align: "justify" | "left" | "right" | "center") => {
+    const g = sankeyGraph(links, align);
+    return Object.fromEntries(g.nodes.map((n) => [n.id, n.layer]));
+  };
+  it("nodeAlign — justify · left · right · center (d3-sankey 정의)", () => {
+    expect(layers("justify")).toEqual({ A: 0, B: 1, C: 2, D: 0 });
+    expect(layers("left")).toEqual({ A: 0, B: 1, C: 2, D: 0 });
+    expect(layers("right")).toEqual({ A: 0, B: 1, C: 2, D: 1 });
+    expect(layers("center")).toEqual({ A: 0, B: 1, C: 2, D: 1 });
+    // left 는 끝 노드를 마지막 열로 보내지 않는다 — 짧은 갈래 E 는 깊이 1 그대로.
+    const g = sankeyGraph([...links, link("A", "E", 1)], "left");
+    expect(g.nodes.find((n) => n.id === "E")!.layer).toBe(1);
+    const j = sankeyGraph([...links, link("A", "E", 1)], "justify");
+    expect(j.nodes.find((n) => n.id === "E")!.layer).toBe(2);
+  });
+  it("scene 이 nodeAlign 을 읽는다 (prop → 노드 x)", () => {
+    const rows = links.map((l) => ({
+      from: l.source,
+      to: l.target,
+      value: l.value,
+    }));
+    const p = { sourceField: "from", targetField: "to", metric: "value" };
+    const xOf = (scene: ChartScene, id: string) =>
+      scene.targets!.find((t) => t.title === id)!.x;
+    const justify = sceneOf("sankey", p, rows);
+    const right = sceneOf("sankey", { ...p, nodeAlign: "right" }, rows);
+    expect(xOf(right, "D")).toBeGreaterThan(xOf(justify, "D"));
+  });
+  it("nodeLabelPosition inside — 양 끝 열 자리를 비우지 않고 이름은 그림 안쪽", () => {
+    const outside = sceneOf("sankey");
+    const inside = sceneOf("sankey", { nodeLabelPosition: "inside" });
+    const nodes = (s: ChartScene) =>
+      s.marks.filter((m) => m.kind === "rect") as Extract<
+        Mark,
+        { kind: "rect" }
+      >[];
+    const left = (s: ChartScene) => Math.min(...nodes(s).map((m) => m.x));
+    const right = (s: ChartScene) =>
+      Math.max(...nodes(s).map((m) => m.x + m.w));
+    // 바깥 이름표는 양 끝에 자리를 비운다 — 안쪽이면 노드가 그림 끝까지.
+    expect(left(inside)).toBeLessThan(left(outside));
+    expect(right(inside)).toBeGreaterThan(right(outside));
+    // 이름 글자가 그림 영역 안 (첫 열 이름은 노드 오른쪽).
+    const texts = inside.marks.filter(
+      (m) => m.kind === "text" && m.role === "value",
+    ) as Extract<Mark, { kind: "text" }>[];
+    const l0 = left(inside);
+    const firstCol = texts.filter((t) => t.x > l0 && t.x < l0 + 40);
+    expect(firstCol.length).toBeGreaterThan(0);
+    expect(firstCol.every((t) => t.anchor === "start")).toBe(true);
+  });
+  it("treemap tilePadding · tileLabelAlign — 칸 사이 틈 · 글자 가로 자리", () => {
+    const rects = (s: ChartScene) =>
+      s.marks.filter((m) => m.kind === "rect") as Extract<
+        Mark,
+        { kind: "rect" }
+      >[];
+    const base = sceneOf("treemap");
+    const wide = sceneOf("treemap", { tilePadding: 8 });
+    const area = (s: ChartScene) => rects(s).reduce((a, r) => a + r.w * r.h, 0);
+    // 틈이 넓으면 칠한 넓이가 준다.
+    expect(area(wide)).toBeLessThan(area(base));
+    const names = (s: ChartScene) =>
+      s.marks.filter((m) => m.kind === "text" && m.role === "value") as Extract<
+        Mark,
+        { kind: "text" }
+      >[];
+    expect(names(base).every((t) => t.anchor === "start")).toBe(true);
+    expect(
+      names(sceneOf("treemap", { tileLabelAlign: "middle" })).every(
+        (t) => t.anchor === "middle",
+      ),
+    ).toBe(true);
+    expect(
+      names(sceneOf("treemap", { tileLabelAlign: "end" })).every(
+        (t) => t.anchor === "end",
+      ),
+    ).toBe(true);
   });
 });

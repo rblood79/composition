@@ -668,3 +668,26 @@ describe("histogram 막대 gradient (기본 막대와 같은 값 — 사용자 �
     }
   });
 });
+
+describe("reaviz 프로퍼티 — heatmap · calendar 칸 (HeatmapSeries padding · HeatmapCell rx)", () => {
+  const cells = (scene: ChartScene) =>
+    scene.marks.filter(
+      (m) => m.kind === "path" && "brighten" in m && m.brighten,
+    ) as Extract<ChartScene["marks"][number], { kind: "path" }>[];
+  const radiusOf = (d: string) => Number(/A([^,]+),/.exec(d)?.[1] ?? 0);
+  it("heatmap cellPadding — 틈 % 가 크면 칸이 작다 · 기본 10 % 는 그전 그림 그대로", () => {
+    const base = cells(sceneOf("heatmap"));
+    const ten = cells(sceneOf("heatmap", { cellPadding: 10 }));
+    expect(ten.map((m) => m.d)).toEqual(base.map((m) => m.d));
+    const wide = cells(sceneOf("heatmap", { cellPadding: 40 }));
+    expect(wide[0].bbox.w).toBeLessThan(base[0].bbox.w);
+  });
+  it("cellRadius — heatmap 기본 2 · calendar 기본 2.5 · 0 이면 각진 칸", () => {
+    expect(radiusOf(cells(sceneOf("heatmap"))[0].d)).toBe(2);
+    expect(cells(sceneOf("heatmap", { cellRadius: 0 }))[0].d).not.toMatch(/A/);
+    expect(radiusOf(cells(sceneOf("heatmap", { cellRadius: 5 }))[0].d)).toBe(5);
+    const cal = cells(sceneOf("calendar"));
+    expect(radiusOf(cal[0].d)).toBe(2.5);
+    expect(cells(sceneOf("calendar", { cellRadius: 0 }))[0].d).not.toMatch(/A/);
+  });
+});

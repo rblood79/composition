@@ -48,7 +48,8 @@ export type FamilyChartType =
   | "treemap"
   | "sunburst"
   | "sankey"
-  | "chord";
+  | "chord"
+  | "bubble";
 export type ChartType = SeriesChartType | FamilyChartType;
 /**
  * ADR-217 P1 — 값 목록 (validator 가 알 수 없는 종류를 진단 `chartType.unsupported` 로 낸다).
@@ -100,6 +101,7 @@ export const CHART_FAMILY_OF = {
   sunburst: "network",
   sankey: "network",
   chord: "network",
+  bubble: "network",
 } as const satisfies Record<FamilyChartType, ChartFamilyId>;
 
 export const FAMILY_CHART_TYPES = Object.keys(
@@ -431,6 +433,11 @@ export interface ChartProps {
   rateBase?: ChartRateBase;
   /** 전환율 열 제목 (funnel). */
   rateLabel?: string;
+  /**
+   * 열 글자 묶음 (값 · 이름 · 전환율) 의 세로 자리 (funnel 깔때기, 기본 middle — reaviz `FunnelAxisLabel`
+   * `position`, 2026-12-01).
+   */
+  stageLabelPosition?: ChartStageLabelPosition;
   /** 누적 기준선 % (pareto, 기본 80). */
   threshold?: number;
   /** 범주 대신 순위 「#1」 (pareto). */
@@ -526,6 +533,38 @@ export interface ChartProps {
   nodePadding?: number;
   /** 마디 사이 틈 (도) (chord, 기본 3 · 0 ~ 20 — ztd 는 라디안 0.05). */
   padAngle?: number;
+  // ── reaviz 프로퍼티 대응 (2026-12-01 — 사용자 「누락된 reaviz prop 추가」). 값이 없으면 종류의 기본 (코드 `??` —
+  //   binding 기본값은 모든 종류의 해석 props 에 들어가므로 두지 않는다).
+  /** 호 모서리 둥글기 px (gauge — reaviz `RadialGaugeArc` `cornerRadius`, 기본 0). 두께의 반까지. */
+  cornerRadius?: number;
+  /** 칸 모서리 px (heatmap 기본 2 · calendar 2.5 — reaviz `HeatmapCell` `rx`). */
+  cellRadius?: number;
+  /** 칸 사이 틈 = 칸 짧은 변의 % (heatmap, 기본 10 · 0 ~ 50 — reaviz `HeatmapSeries` `padding`). */
+  cellPadding?: number;
+  /** 노드 열 정렬 (sankey, 기본 justify — reaviz `Sankey` `justification`). */
+  nodeAlign?: ChartSankeyAlign;
+  /** 노드 이름표 자리 (sankey, 기본 outside — reaviz `Sankey` `labelPosition`). */
+  nodeLabelPosition?: ChartNodeLabelPosition;
+  /** 칸 사이 틈 px (treemap, 기본 2 · 0 ~ 20 — reaviz `TreeMap` `paddingInner`). */
+  tilePadding?: number;
+  /** 칸 안 글자 가로 자리 (treemap, 기본 start — reaviz `TreeMapLabel` `placement`). */
+  tileLabelAlign?: ChartTileLabelAlign;
+  /** 막대 모서리 px (bar, 기본 0 — reaviz `Bar` `rx` · `ry`). */
+  barRadius?: number;
+  /** 범주 사이 틈 = 칸의 % (bar, 기본 10 · 0 ~ 90 — reaviz `BarSeries` `padding`). */
+  barPadding?: number;
+  /** 묶음 안 막대 사이 틈 px (bar 나란히, 기본 0 · 0 ~ 40). */
+  barGap?: number;
+  /** 막대 자리의 값 축 전체 배경 막대 (bar, 기본 false — reaviz `Bar` `guide` · `GuideBar`). */
+  guideBar?: boolean;
+  /** 막대 값 끝 선 (bar, 기본 false — reaviz `Bar` `rangeLines` · `RangeLines`). */
+  rangeLines?: boolean;
+  /** 막대 값 글자 자리 (bar, 기본 top — reaviz `BarLabel` `position`). */
+  valueLabelPosition?: "top" | "center" | "bottom";
+  /** 조각 바깥 반지름 ∝ 값 (pie, 기본 false — reaviz `PieArcSeries` `explode`). */
+  explode?: boolean;
+  /** 선 두께 px (line · area, 기본 rule `chart.lineWidth` — reaviz `Line` `strokeWidth`). */
+  lineWidth?: number;
   /** 범위 띠 아래 · 위 경계 필드 (line · area — 값 필드와 같은 순서). */
   lowerFields?: readonly string[];
   upperFields?: readonly string[];
@@ -644,7 +683,14 @@ export type ChartShape =
   // box
   | "box"
   | "violin"
-  | "both";
+  | "both"
+  // funnel — 깔때기 셋을 겹친다 (reaviz `FunnelArc` `variant: "layered"`, 2026-12-01)
+  | "layered";
+/** funnel 열 글자의 세로 자리 (reaviz `FunnelAxisLabel` `position`). */
+export type ChartStageLabelPosition = "top" | "middle" | "bottom";
+export type ChartSankeyAlign = "justify" | "left" | "right" | "center";
+export type ChartNodeLabelPosition = "outside" | "inside";
+export type ChartTileLabelAlign = "start" | "middle" | "end";
 export type ChartSort = "none" | "ascending" | "descending";
 
 /** ADR-217 — RSC `ReferenceLineOptions` 의 채택 부분집합 (`value` · `label` · `lineType` · `layer`). */
@@ -800,6 +846,8 @@ export interface RectMark {
   fillPattern?: "stripes";
   /** 칠 둘레 번짐 (`ChartProps.glow` — `CHART_GLOW_SIGMA`). */
   glow?: boolean;
+  /** 모서리 반지름 px (막대 `barRadius` — Skia · DOM 둘 다 `barRectPath`). */
+  radius?: number;
   /**
    * 진입 animation 에서 왼쪽 끝부터 가로로 자란다 (bullet 값 막대 — reaviz `Bar`, 8차 2번). DOM 만 움직이고
    * (`data-chart-grow` — family 진입 fade 와 같은 시간), Canvas 는 다 자란 모양이다.
@@ -926,6 +974,11 @@ export interface TextMark {
    * 대신 그 칠의 해석된 색에서 검정 · 흰색 중 대비가 큰 쪽 (`ink.ts` — Skia · DOM 같은 식).
    */
   inkOn?: number;
+  /**
+   * `inkOn` 칠의 그 자리 불투명도 (0 ~ 1, 없으면 1) — gradient 로 옅어진 칠 위 글자 (funnel 「Area」 의 열 글자 —
+   * 2026-12-01). 두 consumer 가 칠 색의 알파에 이 값을 곱해 바탕 위에 합성한 화면 색으로 검정 · 흰색을 고른다.
+   */
+  inkAlpha?: number;
   /**
    * 이 글자가 형식화한 수 (gauge 가운데 숫자 — 사용자 결정 2026-11-30 reaviz 대조 7차 3번 `Count`). Preview ·
    * Publish 의 진입 animation 이 `from` 에서 `to` 까지 같은 숫자 형식으로 세어 올린다. Canvas 는 읽지 않는다

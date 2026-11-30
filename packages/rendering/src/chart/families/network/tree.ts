@@ -25,7 +25,13 @@ import {
   sortOf,
   type CategoryContext,
 } from "../category/common";
-import { fieldKey, readLabel, readNumber, requireField } from "../fields";
+import {
+  fieldKey,
+  numberOption,
+  readLabel,
+  readNumber,
+  requireField,
+} from "../fields";
 import { dodgeVertical, fitText } from "../shapes";
 import { polarXY, ringArcPath } from "./flow";
 import {
@@ -124,6 +130,7 @@ const titleOf = (n: TreeNode): string =>
 
 // ── treemap ─────────────────────────────────────────────────────────────
 
+/** 칸 사이 틈 기본 (px) — `tilePadding` (reaviz `TreeMap` `paddingInner`, 2026-12-01) 가 바꾼다. */
 const GAP = 2;
 
 export interface TreemapCell {
@@ -136,6 +143,7 @@ export function treemapLayout(
   model: TreeModel,
   plot: Box,
   head: number,
+  gap = GAP,
 ): { cells: TreemapCell[]; groups: TreemapCell[] } {
   const cells: TreemapCell[] = [];
   const groups: TreemapCell[] = [];
@@ -157,8 +165,8 @@ export function treemapLayout(
   place(model.root, {
     x: plot.x,
     y: plot.y,
-    w: plot.w + GAP,
-    h: plot.h + GAP,
+    w: plot.w + gap,
+    h: plot.h + gap,
   });
   return { cells, groups };
 }
@@ -172,7 +180,13 @@ export function treemapScene(ctx: CategoryContext) {
   const { props, input } = ctx;
   const fx = input.formatValue;
   const head = Math.round(fontSize * 1.5);
-  const { cells, groups } = treemapLayout(model, outer, head);
+  const gap = numberOption(props.tilePadding, GAP, 0, 20);
+  const { cells, groups } = treemapLayout(model, outer, head, gap);
+  // 칸 안 글자 가로 자리 — reaviz `TreeMapLabel` `placement` (start · middle · end, 2026-12-01).
+  const align =
+    props.tileLabelAlign === "middle" || props.tileLabelAlign === "end"
+      ? props.tileLabelAlign
+      : "start";
   const paint = branchPaint(ctx, model);
   const marks: Mark[] = [];
   const texts: TextMark[] = [];
@@ -181,8 +195,8 @@ export function treemapScene(ctx: CategoryContext) {
   const shareOnly = props.labelKey === "value";
   let hidden = 0;
   cells.forEach((c, i) => {
-    const w = c.rect.w - GAP;
-    const h = c.rect.h - GAP;
+    const w = c.rect.w - gap;
+    const h = c.rect.h - gap;
     if (w < 1 || h < 1) {
       if (c.node.value > 0) hidden++;
       return;
@@ -208,13 +222,21 @@ export function treemapScene(ctx: CategoryContext) {
       const one = h >= fontSize + 10 && room >= fontSize * 2;
       const two = !shareOnly && h >= fontSize * 2.6 + 8;
       const first = shareOnly ? share : fitText(c.node.label, room, fontSize);
+      const tx =
+        align === "middle"
+          ? c.rect.x + w / 2
+          : align === "end"
+            ? c.rect.x + w - pad
+            : c.rect.x + pad;
+      const anchor =
+        align === "middle" ? "middle" : align === "end" ? "end" : "start";
       if (one && first)
         texts.push({
           kind: "text",
-          x: r2(c.rect.x + pad),
+          x: r2(tx),
           y: r2(c.rect.y + pad + fontSize / 2),
           text: first,
-          anchor: "start",
+          anchor,
           baseline: "middle",
           role: "value",
           ...ink,
@@ -224,10 +246,10 @@ export function treemapScene(ctx: CategoryContext) {
         if (second)
           texts.push({
             kind: "text",
-            x: r2(c.rect.x + pad),
+            x: r2(tx),
             y: r2(c.rect.y + pad + fontSize * 1.8),
             text: second,
-            anchor: "start",
+            anchor,
             baseline: "middle",
             role: "value",
             ...ink,
@@ -255,7 +277,7 @@ export function treemapScene(ctx: CategoryContext) {
     if (!(g.rect.h > head + 18 && g.rect.w > 40)) continue;
     const text = fitText(
       `${g.node.label} ${pct((g.node.value / total) * 100)}`,
-      g.rect.w - GAP - 2,
+      g.rect.w - gap - 2,
       fontSize,
     );
     if (text)

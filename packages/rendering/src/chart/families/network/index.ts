@@ -1,6 +1,7 @@
 /**
  * ADR-306 Phase 5 — network family (breakdown §2.2 #33 ~ #36): treemap · sunburst · sankey · chord — 행이
- * 계층 경로 · 흐름 관계를 만드는 종류. chunk 하나 (`registry.ts` 의 `import("./network")`).
+ * 계층 경로 · 흐름 관계를 만드는 종류. chunk 하나 (`registry.ts` 의 `import("./network")`). bubble (원 채우기 —
+ * 2026-12-01) 도 여기 — 배치가 d3-hierarchy 의 pack 이다.
  *
  * 계층 합 · 노드 값 · 마디 합은 원본 행 전체로 낸다 (`categoryContext(…, capRows = false)`) — 그리는
  * 칸 · 조각만 1px 미만이면 빼고 진단한다.
@@ -16,6 +17,7 @@ import {
 import type { ChartProps, ChartRow, FamilyChartType } from "../../types";
 import { categoryContext, type CategoryContext } from "../category/common";
 import type { ChartFamily } from "../types";
+import { bubbleScene } from "./bubble";
 import { chordScene, sankeyScene } from "./links";
 import { sunburstScene, treemapScene } from "./tree";
 import { withRowPolicy } from "../rowPolicy";
@@ -25,6 +27,7 @@ export const NETWORK_TYPES = [
   "sunburst",
   "sankey",
   "chord",
+  "bubble",
 ] as const;
 type NetworkType = (typeof NETWORK_TYPES)[number];
 const isNetwork = (type: FamilyChartType): type is NetworkType =>
@@ -38,6 +41,7 @@ const SCENES: Record<
   sunburst: sunburstScene,
   sankey: sankeyScene,
   chord: chordScene,
+  bubble: bubbleScene,
 };
 
 const SAMPLES: Record<NetworkType, () => ChartRow[]> = {
@@ -91,6 +95,19 @@ const SAMPLES: Record<NetworkType, () => ChartRow[]> = {
     { from: "Engineering", to: "Data", value: 16 },
     { from: "Product", to: "Marketing", value: 14 },
   ],
+  // 국가별 방문자 (reaviz `BubbleChart` story 의 항목 수 · 크기 차이).
+  bubble: () => [
+    { country: "United States", visitors: 4800 },
+    { country: "Germany", visitors: 2900 },
+    { country: "Japan", visitors: 2400 },
+    { country: "Brazil", visitors: 1700 },
+    { country: "India", visitors: 1500 },
+    { country: "France", visitors: 1100 },
+    { country: "Korea", visitors: 900 },
+    { country: "Canada", visitors: 700 },
+    { country: "Spain", visitors: 450 },
+    { country: "Mexico", visitors: 300 },
+  ],
 };
 
 const SAMPLE_PROPS: Record<NetworkType, Partial<ChartProps>> = {
@@ -101,6 +118,7 @@ const SAMPLE_PROPS: Record<NetworkType, Partial<ChartProps>> = {
   },
   sankey: { sourceField: "source", targetField: "target", metric: "value" },
   chord: { sourceField: "from", targetField: "to", metric: "value" },
+  bubble: { dimension: "country", metric: "visitors" },
 };
 
 export const networkFamily: ChartFamily = {
