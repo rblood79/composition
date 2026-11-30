@@ -141,6 +141,19 @@ export function AreaGradient({
   );
 }
 
+/** 자라는 막대의 표시 + 기준점 (요소 자기 상자의 왼쪽 가운데 — `transform-box: fill-box`). */
+function growProps(grow: "x" | undefined): {
+  "data-chart-grow"?: "x";
+  style?: React.CSSProperties;
+} {
+  return grow === "x"
+    ? {
+        "data-chart-grow": "x",
+        style: { transformBox: "fill-box", transformOrigin: "left center" },
+      }
+    : {};
+}
+
 /**
  * gradient 로 채운 사각형 (막대 — 2026-11-29). scene `RectMark.fillGradient` 와 Recharts 막대 shape 가 같이
  * 쓴다 — gradient id 는 요소마다 `useId`. 채우기 색이 없으면 gradient 도 없다.
@@ -158,6 +171,7 @@ export function GradientRect({
   stripesMask,
   glow,
   barMark,
+  grow,
 }: {
   x: number;
   y: number;
@@ -177,6 +191,8 @@ export function GradientRect({
    * 가리킨다 (`ChartActiveBars`) — 차트 id 가 들어 있어 같은 문서의 다른 차트 막대는 맞지 않는다.
    */
   barMark?: string;
+  /** 진입 때 왼쪽 끝부터 자란다 (`RectMark.grow` — `FamilySceneHost` 가 `data-chart-grow` 를 찾아 움직인다). */
+  grow?: "x";
 }): React.ReactElement {
   const id = `chart-fill-${React.useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   return (
@@ -205,6 +221,7 @@ export function GradientRect({
         mask={stripesMask ? `url(#${stripesMask})` : undefined}
         filter={glow ? `url(#${id}-glow)` : undefined}
         {...(barMark !== undefined ? { "data-chart-bar": barMark } : {})}
+        {...growProps(grow)}
       />
     </>
   );
@@ -386,10 +403,12 @@ export function renderMark(
                 : seriesVar(mark.seriesIndex)
             }
             gradient={mark.fillGradient}
+            grow={mark.grow}
           />
         );
       return (
         <rect
+          {...growProps(mark.grow)}
           key={key}
           x={mark.x}
           y={mark.y}

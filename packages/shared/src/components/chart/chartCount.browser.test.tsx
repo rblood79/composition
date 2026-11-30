@@ -264,3 +264,55 @@ it("fade 중 같은 family 종류로 바꾼 뒤 animation 을 끄면 fade 가 �
     { timeout: 300 },
   );
 });
+
+// bullet 값 막대 자라기 (reaviz `Bar` — 8차 2번, 사용자 결정 2026-11-30) — 진입 fade 와 같은 시간에 왼쪽 끝부터.
+it("bullet 값 막대는 진입 때 왼쪽 끝부터 자라고, animation 을 끄면 바로 다 자란 모양이다", async () => {
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  const bullet = (animate: boolean) => (
+    <Chart
+      {...createChartInitialProps("bullet")}
+      chartType="bullet"
+      dimension="kpi"
+      metric="value"
+      goalField="target"
+      data={[
+        { kpi: "Sales", value: 73, target: 85 },
+        { kpi: "Profit", value: 40, target: 30 },
+      ]}
+      isAnimationActive={animate}
+      animationBegin={0}
+      animationDuration={3000}
+      style={{ width: 360, height: 200 }}
+    />
+  );
+  root.render(bullet(true));
+  const bars = () => [
+    ...host.querySelectorAll<SVGElement>("[data-chart-grow='x']"),
+  ];
+  await vi.waitFor(() => {
+    expect(bars()).toHaveLength(2);
+    for (const bar of bars()) expect(bar.getAnimations()).toHaveLength(1);
+  });
+  // 자라는 중 — 화면 폭이 다 자란 폭보다 좁고, 기준점은 막대 왼쪽 끝 (왼쪽 끝 자리는 그대로).
+  await new Promise((r) => setTimeout(r, 200));
+  for (const bar of bars()) {
+    const full = (bar as SVGGraphicsElement).getBBox();
+    const shown = bar.getBoundingClientRect();
+    const svg = bar.ownerSVGElement!.getBoundingClientRect();
+    expect(shown.width).toBeLessThan(full.width * 0.9);
+    expect(shown.left - svg.left).toBeCloseTo(full.x, 0);
+  }
+  root.render(bullet(false));
+  await vi.waitFor(
+    () => {
+      for (const bar of bars()) {
+        expect(bar.getAnimations()).toHaveLength(0);
+        const full = (bar as SVGGraphicsElement).getBBox();
+        expect(bar.getBoundingClientRect().width).toBeCloseTo(full.width, 0);
+      }
+    },
+    { timeout: 300 },
+  );
+});

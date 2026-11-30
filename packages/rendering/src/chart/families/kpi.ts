@@ -637,17 +637,39 @@ function bulletScene(
       fillPaint: picked && !picked.has(k) ? "neutral" : "accent",
       // 기본 막대와 같은 gradient (시작 쪽 0.3 → 80 % 지점 1 — 사용자 결정 2026-11-30 family gradient).
       fillGradient: areaFillGradient(bar, "horizontal", x0),
+      grow: "x",
     });
     if (Number.isFinite(r.target)) {
-      const tx = r2(sx(r.target));
+      // 목표 자리 — 값 막대 끝처럼 0 자리 (`x0`) 아래로 내려가지 않는다 (축은 0 부터). 목표선과 차이 띠가 같은
+      //   자리를 쓴다 — 음수 목표의 선이 차트 밖 (이름 칸) 에 남아 0 에서 멈춘 띠와 떨어졌고, 음수 값 · 목표가 같은데
+      //   띠가 0 왼쪽 멀리까지 그려졌다 (Codex 판독 둘).
+      const tx = r2(Math.max(x0, sx(r.target)));
+      // 값 ↔ 목표 차이 띠 (reaviz `BarTargetMarker` 의 delta — 1 px, 막대 가운데). 막대 위에 그려 넘은 몫도
+      //   보인다. 색은 못 미치면 negative · 넘거나 같으면 positive (reaviz 는 목표가 오른쪽이면 초록 — 반대로 읽힌다).
+      //   값 = 목표이거나 두 자리가 같으면 띠가 없다.
+      if (
+        Number.isFinite(r.value) &&
+        r.value !== r.target &&
+        Math.abs(tx - end) >= 0.01
+      )
+        marks.push({
+          kind: "rect",
+          x: r2(Math.min(end, tx)),
+          y: r2(cy - 0.5),
+          w: r2(Math.abs(tx - end)),
+          h: 1,
+          seriesIndex: 0,
+          fillPaint: r.value < r.target ? "negative" : "positive",
+        });
+      // 목표선 — reaviz 와 같은 2 px, 트랙 (구간 띠) 높이만큼.
       marks.push({
         kind: "line",
         x1: tx,
-        y1: r2(cy - rangeH / 2 - 2),
+        y1: r2(cy - rangeH / 2),
         x2: tx,
-        y2: r2(cy + rangeH / 2 + 2),
+        y2: r2(cy + rangeH / 2),
         role: "reference",
-        width: 2.5,
+        width: 2,
       });
     }
     labels.push(

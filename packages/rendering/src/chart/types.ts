@@ -789,6 +789,11 @@ export interface RectMark {
   fillPattern?: "stripes";
   /** 칠 둘레 번짐 (`ChartProps.glow` — `CHART_GLOW_SIGMA`). */
   glow?: boolean;
+  /**
+   * 진입 animation 에서 왼쪽 끝부터 가로로 자란다 (bullet 값 막대 — reaviz `Bar`, 8차 2번). DOM 만 움직이고
+   * (`data-chart-grow` — family 진입 fade 와 같은 시간), Canvas 는 다 자란 모양이다.
+   */
+  grow?: "x";
 }
 
 /**

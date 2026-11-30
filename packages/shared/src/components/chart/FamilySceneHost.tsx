@@ -227,7 +227,8 @@ export function FamilySceneHost({
   const inks = useChartInks(marksRef, inkIndices);
   const shownFor = useRef<string | null>(null);
   const stopCount = useRef<(() => void) | null>(null);
-  const fade = useRef<Animation | null>(null);
+  /** 걸린 진입 animation — 그림 층 fade + 자라는 막대 (`data-chart-grow`). */
+  const fade = useRef<Animation[]>([]);
   // 진입 fade — 그림 층 (`<g>`) 이 붙는 순간 한 번. Recharts 는 `Customized` 를 이 컴포넌트의 effect 뒤 commit
   //   에 붙일 수 있어 effect 만으로는 빈 ref 를 보고 끝났다 (2026-11-30 확인 — gauge 는 한 번도 돌지 않고, 그리기
   //   모듈이 늦은 종류는 빈 장면에 걸렸다). 같은 차트가 다시 그려질 때 (크기 · 값 변경) 는 되풀이하지 않는다.
@@ -250,13 +251,23 @@ export function FamilySceneHost({
     if (shownFor.current === e.key) return;
     shownFor.current = e.key;
     // 같은 family 안 종류 변경은 그림 층이 그대로라 옛 fade 가 남아 있다 — 새 fade 하나만 둔다 (Codex 판독).
-    fade.current?.cancel();
-    fade.current = node.animate([{ opacity: 0 }, { opacity: 1 }], {
+    for (const a of fade.current) a.cancel();
+    const timing: KeyframeAnimationOptions = {
       duration: e.animation.animationDuration,
       delay: e.animation.animationBegin,
       easing: e.animation.animationEasing,
       fill: "backwards",
-    });
+    };
+    fade.current = [node.animate([{ opacity: 0 }, { opacity: 1 }], timing)];
+    // 자라는 막대 (`RectMark.grow` — bullet 값 막대, reaviz `Bar` 8차 2번) — 같은 시간에 왼쪽 끝부터 가로로.
+    //   기준점은 요소 자리 (`transform-box: fill-box` — `svgDecorations` 가 그 요소에 둔다).
+    for (const bar of node.querySelectorAll<SVGElement>("[data-chart-grow]"))
+      fade.current.push(
+        bar.animate(
+          [{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }],
+          timing,
+        ),
+      );
   }, []);
   const attachMarks = useCallback(
     (node: SVGGElement | null) => {
@@ -290,8 +301,8 @@ export function FamilySceneHost({
     if (animate) return;
     stopCount.current?.();
     stopCount.current = null;
-    fade.current?.cancel();
-    fade.current = null;
+    for (const a of fade.current) a.cancel();
+    fade.current = [];
   }, [animate]);
   useEffect(() => () => stopCount.current?.(), []);
 

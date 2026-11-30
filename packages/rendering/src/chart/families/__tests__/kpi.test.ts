@@ -16,7 +16,7 @@ import {
 import { getChartDescriptor, getChartPresetId } from "../../authoring";
 import { areaFillGradient } from "../../marks/area";
 import { arcSlicePath } from "../../marks/pie";
-import type { ChartProps, ChartRow } from "../../types";
+import type { ChartProps, ChartRow, ChartScene } from "../../types";
 import {
   bulletModel,
   dumbbellModel,
@@ -447,6 +447,129 @@ describe("ADR-306 — targets (hover · 키보드 순서)", () => {
         CHART_DEFAULT_METRICS,
       ).targets,
     ).toEqual([]);
+  });
+});
+
+// reaviz 대조 8차 2번 (사용자 결정 2026-11-30 「후보 3 가지 다」) — reaviz `BarTargetMarker` · `Bar`:
+//   목표선 2 px · 트랙 (구간 띠) 높이만큼, 값 ↔ 목표 차이 띠 1 px (막대 가운데), 값 막대는 진입 때 왼쪽 끝에서 자란다.
+//   차이 띠 색은 reaviz 와 반대 — 못 미치면 negative · 넘거나 같으면 positive (reaviz 는 목표가 오른쪽이면 초록).
+describe("bullet 목표선 · 차이 띠 · 막대 자라기 (reaviz 대조 8차 2번)", () => {
+  const scene = () => {
+    const { props: p, rows } = sampled("bullet");
+    return kpiFamily.buildScene(p, rows, size, CHART_DEFAULT_METRICS);
+  };
+  type R = Extract<ChartScene["marks"][number], { kind: "rect" }>;
+  type L = Extract<ChartScene["marks"][number], { kind: "line" }>;
+
+  it("목표선 = 폭 2 · 구간 띠 위아래 끝까지 (넘치지 않는다)", () => {
+    const s = scene();
+    const lines = s.marks.filter(
+      (m): m is L => m.kind === "line" && m.role === "reference",
+    );
+    const bands = s.marks.filter(
+      (m): m is R => m.kind === "rect" && m.fillPaint === "neutral",
+    );
+    expect(lines).toHaveLength(4);
+    const band = bands[0];
+    expect(lines[0].width).toBe(2);
+    expect(lines[0].y1).toBeCloseTo(band.y, 1);
+    expect(lines[0].y2).toBeCloseTo(band.y + band.h, 1);
+  });
+
+  it("차이 띠 — 값 ↔ 목표, 높이 1 · 막대 가운데, 못 미치면 negative · 넘으면 positive", () => {
+    const s = scene();
+    const bars = s.marks.filter(
+      (m): m is R => m.kind === "rect" && m.fillPaint === "accent",
+    );
+    const deltas = s.marks.filter(
+      (m): m is R =>
+        m.kind === "rect" &&
+        (m.fillPaint === "positive" || m.fillPaint === "negative"),
+    );
+    // 표본: Revenue 27.4 / 30 (못 미침) · Profit 4.1 / 3.6 (넘음) · New customers 12.8 / 15 · Satisfaction 4.3 / 4.5.
+    expect(deltas.map((d) => d.fillPaint)).toEqual([
+      "negative",
+      "positive",
+      "negative",
+      "negative",
+    ]);
+    const lines = s.marks.filter(
+      (m): m is L => m.kind === "line" && m.role === "reference",
+    );
+    deltas.forEach((d, k) => {
+      const bar = bars[k];
+      const end = bar.x + bar.w;
+      const tx = lines[k].x1;
+      expect(d.h).toBe(1);
+      expect(d.y + 0.5).toBeCloseTo(bar.y + bar.h / 2, 1);
+      expect(d.x).toBeCloseTo(Math.min(end, tx), 1);
+      expect(d.x + d.w).toBeCloseTo(Math.max(end, tx), 1);
+      // 막대 위에 그린다 (넘은 몫이 막대 밑에 숨지 않게), 목표선은 그 위.
+      expect(s.marks.indexOf(d)).toBeGreaterThan(s.marks.indexOf(bar));
+      expect(s.marks.indexOf(lines[k])).toBeGreaterThan(s.marks.indexOf(d));
+    });
+  });
+
+  // Codex 판독 — 음수 값은 막대 끝이 0 자리에 붙는데 목표는 0 왼쪽에 남아, 값 = 목표 (−5) 에도 긴 초록 띠가 생겼다.
+  it("차이 띠 — 값 = 목표면 없고, 0 아래 값 · 목표는 막대와 같은 자리 (0) 로 읽는다", () => {
+    const deltasOf = (rows: ChartRow[]) =>
+      kpiFamily
+        .buildScene(
+          props({
+            chartType: "bullet",
+            dimension: "kpi",
+            metric: "value",
+            goalField: "target",
+          }),
+          rows,
+          size,
+          CHART_DEFAULT_METRICS,
+        )
+        .marks.filter(
+          (m) =>
+            m.kind === "rect" &&
+            (m.fillPaint === "positive" || m.fillPaint === "negative"),
+        );
+    expect(deltasOf([{ kpi: "A", value: -5, target: -5 }])).toHaveLength(0);
+    expect(deltasOf([{ kpi: "A", value: -5, target: -3 }])).toHaveLength(0);
+    expect(deltasOf([{ kpi: "A", value: 7, target: 7 }])).toHaveLength(0);
+    // 음수 값 · 양수 목표 — 띠는 0 자리 (막대 끝) 에서 목표까지.
+    const [d] = deltasOf([{ kpi: "A", value: -5, target: 10 }]);
+    expect(d?.fillPaint).toBe("negative");
+  });
+
+  // Codex 판독 — 음수 목표의 목표선은 0 왼쪽 (차트 밖) 에 남아 0 자리에서 멈춘 차이 띠와 떨어졌다.
+  it("0 아래 목표 — 목표선도 0 자리 (값 막대 시작) 에 서고 차이 띠가 그 선에 닿는다", () => {
+    const s = kpiFamily.buildScene(
+      props({
+        chartType: "bullet",
+        dimension: "kpi",
+        metric: "value",
+        goalField: "target",
+      }),
+      [{ kpi: "A", value: 5, target: -3 }],
+      size,
+      CHART_DEFAULT_METRICS,
+    );
+    const bar = s.marks.find(
+      (m): m is R => m.kind === "rect" && m.fillPaint === "accent",
+    )!;
+    const line = s.marks.find(
+      (m): m is L => m.kind === "line" && m.role === "reference",
+    )!;
+    const delta = s.marks.find(
+      (m): m is R => m.kind === "rect" && m.fillPaint === "positive",
+    )!;
+    expect(line.x1).toBeCloseTo(bar.x, 1);
+    expect(delta.x).toBeCloseTo(line.x1, 1);
+    expect(delta.x + delta.w).toBeCloseTo(bar.x + bar.w, 1);
+  });
+
+  it('값 막대만 진입 때 자란다 (`grow: "x"`) — 구간 띠 · 차이 띠는 아니다', () => {
+    const s = scene();
+    for (const m of s.marks)
+      if (m.kind === "rect")
+        expect(m.grow).toBe(m.fillPaint === "accent" ? "x" : undefined);
   });
 });
 

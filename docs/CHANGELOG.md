@@ -13,6 +13,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > - [CHANGELOG-2026-H1-archived.md](./CHANGELOG-2026-H1-archived.md) — 2026-02-22 ~ 06-30 (209 엔트리)
 > - [CHANGELOG-2025-archived.md](./CHANGELOG-2025-archived.md) — 2025 + 2026-02-15 이전 in-progress mixed 분량 (2026-05-15 아카이빙)
 
+## [Chart bullet — 목표선 · 차이 띠 · 막대 자라기 (reaviz 대조 8차 2번)] - 2026-11-30
+
+### Changed
+
+- **bullet 을 reaviz LinearGauge (`BarTargetMarker` · `Bar`) 에 맞춤** (사용자 결정 — 8차 2번 후보 셋 전부):
+  - 목표선 두께 2.5 → 2, 길이는 구간 띠 높이만큼 (전에는 위아래로 2 씩 넘쳤다).
+  - 값 ↔ 목표 차이 띠 (1 px, 값 막대 가운데) — 목표에 못 미치면 `negative` (빨강), 넘거나 같으면 `positive` (초록). reaviz 는 목표가 오른쪽이면 초록이라 못 미친 몫이 초록으로 읽혀 색 뜻을 반대로 둔다. 막대 위에 그려 넘은 몫도 보인다. 값 = 목표면 띠가 없고, 0 아래 목표는 막대 끝처럼 0 자리로 읽는다 — 목표선과 차이 띠가 같은 자리를 쓴다 (Codex 판독 둘 — 값 · 목표가 −5 로 같아도 0 왼쪽 멀리까지 초록 띠가 그려졌고, 음수 목표의 선은 차트 밖 이름 칸에 남아 띠와 떨어졌다, 둘 다 수정 전 RED).
+  - 값 막대가 진입 animation 에서 왼쪽 끝부터 자란다 (`RectMark.grow` → DOM `data-chart-grow` · `transform-box: fill-box`, family 진입 fade 와 같은 시간 · easing). animation 끄기 · 동작 줄이기면 바로 다 자란 모양. Canvas 는 다 자란 모양만 그린다.
+  - 위치: `packages/rendering/src/chart/families/kpi.ts` · `chart/types.ts` · `packages/shared/src/components/chart/{svgDecorations.tsx,FamilySceneHost.tsx}`
+  - 검증: `kpi.test.ts` (목표선 · 차이 띠 · grow — 수정 전 RED 3), `chartCount.browser.test.tsx` (자라는 중 폭 < 다 자란 폭 · 왼쪽 끝 고정 · 끄면 바로 다 자람 — 자라기 코드 빼면 RED), live `chart-8th-live.mjs` 3번 (Publish 목표선 2 · 26 = 띠 높이, 차이 띠 rgb(215, 50, 32) · rgb(5, 131, 78), 자라는 중 357 / 1157 px → 끝 1157, Canvas 캡처 같은 모양, page error 0).
+
 ## [Chart heatmap 칸 — reaviz 간격 · 모서리 · 빈 칸 (reaviz 대조 8차)] - 2026-11-30
 
 ### Changed
