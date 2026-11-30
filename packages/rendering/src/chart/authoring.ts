@@ -320,7 +320,9 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       gridRings: 0,
       fillGrid: false,
       fillArea: true,
-      showDots: false,
+      // 꼭짓점 점 · 닫힌 곡선 (reaviz `RadarChart` 기본 — 사용자 결정 2026-11-30, 그전 점 없음 · 다각형).
+      showDots: true,
+      curve: "monotone",
       innerRadius: 0,
     },
     [
@@ -328,7 +330,8 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       ["lines", "Lines Only", { fillArea: false }],
     ],
     "Polygon",
-    ["valueMax"],
+    // Curve — Monotone 이면 닫힌 곡선 (`radarPath`), 그 밖 (Linear · Step) 은 다각형.
+    ["valueMax", "curve"],
   ),
   // ADR-306 Phase 5 — 제공 항목 radialBar (§2.1 #07) 는 이 행이다: 새로 만드는 차트는 상한 100 (진행률 —
   //   `initial`), 기존 저장본은 `valueMax` 가 없어 자동 domain 그대로이고 프리셋 표시도 그대로다.
@@ -341,7 +344,8 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       {
         startAngle: 0,
         endAngle: 360,
-        innerRadius: 20,
+        // 링은 바깥쪽 띠에 얇게 (reaviz `StackedRadialGauge` — 사용자 결정 2026-11-30, 그전 20).
+        innerRadius: 60,
         stackType: "dodged",
         showTotal: false,
         showAxis: false,

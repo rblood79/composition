@@ -17,6 +17,9 @@ import {
   markColorIndex,
   centerCaptionLabel,
   buildPieMarks,
+  radarFillGradient,
+  radarPath,
+  radialRingThickness,
   centerTotalLabels,
   pieOuterRadius,
   areaFillGradient,
@@ -1105,7 +1108,7 @@ function SeriesRechartsChart({
                 toScreen(props.orientation, point),
               ),
               grid.series[si].seriesIndex,
-              dotRadius(metrics.strokeWidth),
+              metrics.pointRadius,
               1,
             ),
           )
@@ -1531,7 +1534,31 @@ function SeriesRechartsChart({
         </PieChart>
       );
     }
-    if (props.chartType === "radar")
+    if (props.chartType === "radar") {
+      // 채우기 = 중심에서 바깥으로 옅게 → 진하게 · 선 = 꼭짓점을 잇는 다각형 또는 닫힌 곡선 — scene 과 같은 함수
+      //   (`radarFillGradient` · `radarPath`, 2026-11-30). 곡선은 Recharts 의 animation 중 점에도 그린다 (shape).
+      const radarGradient = radarFillGradient({
+        x: cx,
+        y: cy,
+        outer: polarRadius,
+        inner: hole,
+      });
+      const radarSmooth = props.curve === "monotone";
+      const radarShape = (shapeProps: {
+        points?: readonly { x: number; y: number }[];
+        fill?: string;
+        stroke?: string;
+        strokeWidth?: number;
+      }) => (
+        <path
+          className="recharts-polygon"
+          d={radarPath(shapeProps.points ?? [], radarSmooth)}
+          fill={shapeProps.fill}
+          stroke={shapeProps.stroke}
+          strokeWidth={shapeProps.strokeWidth}
+          strokeLinejoin="round"
+        />
+      );
       return (
         <RadarChart
           {...common}
@@ -1553,6 +1580,18 @@ function SeriesRechartsChart({
             tick={false}
             axisLine={false}
           />
+          {props.fillArea ? (
+            <defs>
+              {keys.map((key, si) => (
+                <AreaGradient
+                  key={key}
+                  id={`${gradientId}-radar-${si}`}
+                  gradient={radarGradient}
+                  color={seriesVar(grid.series[si].seriesIndex)}
+                />
+              ))}
+            </defs>
+          ) : null}
           {backdrop}
           {n >= 3 &&
             keys.map((key, si) => (
@@ -1561,13 +1600,11 @@ function SeriesRechartsChart({
                 dataKey={key}
                 name={seriesLabel(grid.series[si], "series")}
                 fill={
-                  props.fillArea
-                    ? seriesVar(grid.series[si].seriesIndex)
-                    : "none"
+                  props.fillArea ? `url(#${gradientId}-radar-${si})` : "none"
                 }
-                fillOpacity={0.85}
                 stroke={seriesVar(grid.series[si].seriesIndex)}
                 strokeWidth={metrics.strokeWidth}
+                shape={radarShape}
                 dot={
                   props.showDots
                     ? {
@@ -1590,8 +1627,9 @@ function SeriesRechartsChart({
           {tooltip}
         </RadarChart>
       );
+    }
     const ringSpan = (polarRadius - hole) / n;
-    const thickness = Math.max(1, ringSpan - 3);
+    const thickness = radialRingThickness(ringSpan);
     const gap = ringSpan - thickness;
     const shift = gap - Math.round(gap / 2);
     const start = Number.isFinite(props.startAngle) ? props.startAngle : 0;
@@ -1797,6 +1835,7 @@ function SeriesRechartsChart({
     metrics.gridDash,
     metrics.tickSize,
     metrics.axisOpacity,
+    metrics.pointRadius,
     metrics.seriesCount,
     labelText,
     isBar,
@@ -1880,7 +1919,7 @@ function SeriesRechartsChart({
         ) : null}
       </svg>
     ) : null;
-  const hitRadius = dotRadius(metrics.strokeWidth) + 4;
+  const hitRadius = metrics.pointRadius + 4;
   const scatterHit =
     scatterPoints && props.showTooltip ? (
       <div

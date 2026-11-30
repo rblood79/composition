@@ -80,6 +80,27 @@ export function AreaGradient({
   gradient: PathFillGradient;
   color: string;
 }): React.ReactElement {
+  const stops = gradient.stops.map((stop, i) => (
+    <stop
+      key={i}
+      offset={stop.offset}
+      // 색은 CSS 변수라 속성이 아니라 style 로 준다 (속성은 `var()` 를 읽지 않는다).
+      style={{ stopColor: color, stopOpacity: stop.opacity }}
+    />
+  ));
+  // 둥근 gradient (radar 채우기 — 2026-11-30): (`x1`,`y1`) 중심, 반지름 = (`x2`,`y2`) 까지 (Skia `MakeRadialGradient`).
+  if (gradient.shape === "radial")
+    return (
+      <radialGradient
+        id={id}
+        gradientUnits="userSpaceOnUse"
+        cx={gradient.x1}
+        cy={gradient.y1}
+        r={Math.hypot(gradient.x2 - gradient.x1, gradient.y2 - gradient.y1)}
+      >
+        {stops}
+      </radialGradient>
+    );
   return (
     <linearGradient
       id={id}
@@ -89,14 +110,7 @@ export function AreaGradient({
       x2={gradient.x2}
       y2={gradient.y2}
     >
-      {gradient.stops.map((stop, i) => (
-        <stop
-          key={i}
-          offset={stop.offset}
-          // 색은 CSS 변수라 속성이 아니라 style 로 준다 (속성은 `var()` 를 읽지 않는다).
-          style={{ stopColor: color, stopOpacity: stop.opacity }}
-        />
-      ))}
+      {stops}
     </linearGradient>
   );
 }

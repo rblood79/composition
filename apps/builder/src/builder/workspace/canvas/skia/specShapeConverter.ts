@@ -146,6 +146,7 @@ function pathFillGradient(
     colors.set(colorValueToFloat32(fill, theme, fillAlpha * stop.alpha), i * 4),
   );
   return {
+    ...(gradient.shape === "radial" ? { radial: true } : {}),
     start: [gradient.x1, gradient.y1],
     end: [gradient.x2, gradient.y2],
     colors,

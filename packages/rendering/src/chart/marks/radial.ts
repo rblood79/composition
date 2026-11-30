@@ -17,8 +17,16 @@ import type { SeriesGrid, StackMode } from "../series";
 import type { ChartLabelFormatter, PathMark, TextMark } from "../types";
 import type { PolarCenter } from "../polarAxes";
 
-/** 링 사이 간격 — 붙여 그리면 두 링의 경계가 사라진다 (pie 의 RING_GAP 동형). */
-const RING_GAP = 3;
+/**
+ * 링 사이 간격 = 링 한 칸의 15 % (reaviz `StackedRadialGaugeSeries` `arcPadding` 0.15 — d3 band 안쪽 간격,
+ * 사용자 결정 2026-11-30). 그전에는 3px 고정이라 링이 굵으면 틈이 안 보였다.
+ */
+export const RADIAL_RING_PADDING = 0.15;
+
+/** 링 한 칸 (`ringSpan`) 의 링 두께 — scene 과 DOM (Recharts `RadialBar` `barSize`) 이 같이 쓴다. */
+export function radialRingThickness(ringSpan: number): number {
+  return Math.max(1, ringSpan * (1 - RADIAL_RING_PADDING));
+}
 
 export interface RadialMarkInput {
   grid: SeriesGrid;
@@ -115,7 +123,7 @@ export function buildRadialMarks(input: RadialMarkInput): RadialMarks {
   if (count === 0 || span <= 0) return { marks, labels, rings };
 
   const ringSpan = span / count;
-  const thickness = Math.max(1, ringSpan - RING_GAP);
+  const thickness = radialRingThickness(ringSpan);
   // 값 → 각도. domain 하한은 0 으로 접는다 (`radiusScale` 과 같은 규약 — 극좌표에
   //   "축 아래" 가 없다). 상한이 domain 폭을 다 쓰면 한 바퀴다.
   const d0 = Math.max(0, domain[0]);

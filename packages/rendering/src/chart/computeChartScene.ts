@@ -100,6 +100,7 @@ export const CHART_DEFAULT_METRICS: ChartMetrics = {
   gridDash: [2, 5],
   tickSize: 5,
   axisOpacity: 0.5,
+  pointRadius: 4,
   seriesCount: CHART_DEFAULT_SERIES_COUNT,
   ...CHART_BUDGET_DEFAULTS,
 };
@@ -221,6 +222,8 @@ function computePolarScene(
       center,
       strokeWidth: metrics.strokeWidth,
       fillArea: props.fillArea,
+      // 곡선 = Curve 「Monotone」 (radar 는 닫힌 cardinal — `radarPath`), 그 밖은 다각형.
+      smooth: props.curve === "monotone",
       showValueLabels: props.showValueLabels,
       labelText,
       fontSize,
@@ -567,7 +570,7 @@ export function computeChartScene(
       const dot = buildDotMarks(
         points,
         grid.series[si].seriesIndex,
-        dotRadius(metrics.strokeWidth),
+        metrics.pointRadius,
         1,
       );
       if (dot) marks.push(dot);
@@ -840,6 +843,8 @@ export interface ChartRuleChannel {
   tickSize?: number;
   /** 직교 축 축선 · 눈금 표시 투명도 (`ChartMetrics.axisOpacity`). */
   axisOpacity?: number;
+  /** 산점도 점 반지름 (`ChartMetrics.pointRadius`). */
+  pointRadius?: number;
   /** ADR-306 — 기하 px 한 벌 (공개 size 축 삭제 — S/M/L 별 값 없음). */
   metrics?: Readonly<{ padding: number; fontSize: number | string }>;
   tooltipBackground?: string;
@@ -900,6 +905,7 @@ export function resolveChartMetrics(
     gridDash: channel?.gridDash ?? CHART_DEFAULT_METRICS.gridDash,
     tickSize: channel?.tickSize ?? CHART_DEFAULT_METRICS.tickSize,
     axisOpacity: channel?.axisOpacity ?? CHART_DEFAULT_METRICS.axisOpacity,
+    pointRadius: channel?.pointRadius ?? CHART_DEFAULT_METRICS.pointRadius,
     seriesCount: channel?.series.length ?? CHART_DEFAULT_METRICS.seriesCount,
     ...mergeBudgetMetrics(channel?.budget),
   };

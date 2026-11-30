@@ -25,6 +25,7 @@ import {
   computeChartScene,
   buildSeriesGrid,
   niceTicks,
+  radialRingThickness,
   valueExtent,
   stackRangesBySeries,
 } from "@composition/rendering";
@@ -335,6 +336,11 @@ describe("ADR-209 G0 실제 Recharts 공개 API spike", () => {
     });
     const grid = buildSeriesGrid(rows, props, 8);
     const bands = stackRangesBySeries(grid, "stacked");
+    // 링 칸 · 두께 · 틈 — 실제 adapter (`RechartsChart` radial) 와 같은 식 (`radialRingThickness` — 틈 = 칸의 15 %).
+    const ringSpan = (102.5 - 20.5) / grid.categories.length;
+    const thickness = radialRingThickness(ringSpan);
+    const gap = ringSpan - thickness;
+    const shift = gap - Math.round(gap / 2);
     const data = grid.categories.map((category, ci) => ({
       category,
       ...Object.fromEntries(
@@ -350,11 +356,11 @@ describe("ADR-209 G0 실제 Recharts 공개 API spike", () => {
         data={data}
         cx={160}
         cy={120}
-        innerRadius={20.5 + (3 - Math.round(3 / 2))}
-        outerRadius={102.5 + (3 - Math.round(3 / 2))}
+        innerRadius={20.5 + shift}
+        outerRadius={102.5 + shift}
         startAngle={90}
         endAngle={-90}
-        barGap={-24.33333}
+        barGap={-thickness}
         barCategoryGap={0}
         margin={{ top: 0, right: 0, bottom: 0, left: 0 }}
       >
@@ -375,7 +381,7 @@ describe("ADR-209 G0 실제 Recharts 공개 API spike", () => {
           <RadialBar
             key={si}
             dataKey={"s" + si}
-            barSize={24.33333}
+            barSize={thickness}
             fill="black"
             isAnimationActive={false}
             background={si === 0 ? { fill: "gray" } : false}

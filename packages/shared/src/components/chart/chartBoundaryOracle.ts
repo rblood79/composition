@@ -97,9 +97,26 @@ export function expectSeriesPaint(
     // 막대는 Recharts 가 상자를 놓는다 (경계 대조와 같은 ≤ 1px — 막대 x 가 0.5px 까지 갈린다). 면은 scene
     //   path 의 gradient 를 그대로 싣는다 (소수 둘째 자리).
     const tolerance = mark.kind === "rect" ? 1 : 0.005;
-    for (const name of ["x1", "y1", "x2", "y2"] as const)
+    // radar 채우기 (2026-11-30) 는 둥근 gradient — 중심 (`x1`,`y1`) · 반지름 = (`x2`,`y2`) 까지 거리.
+    const expected =
+      gradient.shape === "radial"
+        ? {
+            cx: gradient.x1,
+            cy: gradient.y1,
+            r: Math.hypot(gradient.x2 - gradient.x1, gradient.y2 - gradient.y1),
+          }
+        : {
+            x1: gradient.x1,
+            y1: gradient.y1,
+            x2: gradient.x2,
+            y2: gradient.y2,
+          };
+    expect(element!.tagName, `${context} gradient kind`).toBe(
+      gradient.shape === "radial" ? "radialGradient" : "linearGradient",
+    );
+    for (const [name, value] of Object.entries(expected))
       expect(
-        Math.abs(Number(element!.getAttribute(name)) - gradient[name]),
+        Math.abs(Number(element!.getAttribute(name)) - value),
         `${context} gradient ${name}`,
       ).toBeLessThanOrEqual(tolerance);
     const stops = Array.from(element!.querySelectorAll("stop"));

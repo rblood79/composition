@@ -13,6 +13,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > - [CHANGELOG-2026-H1-archived.md](./CHANGELOG-2026-H1-archived.md) — 2026-02-22 ~ 06-30 (209 엔트리)
 > - [CHANGELOG-2025-archived.md](./CHANGELOG-2025-archived.md) — 2025 + 2026-02-15 이전 in-progress mixed 분량 (2026-05-15 아카이빙)
 
+## [Chart radar · radial · 산점도 — reaviz 대조 4차] - 2026-11-30
+
+reaviz 소스 (`RadarChart` · `RadialLine` · `RadialGradient` · `StackedRadialGaugeSeries` · `ScatterPoint`) 와 storybook 화면을 비교한 뒤 사용자 결정 「Radar 옅은 칠 · 꼭짓점 · 곡선 · Radial 얇은 고리 · 트랙 · Scatter 점 크기」.
+
+### Changed
+
+- **Radar**: 채우기가 중심에서 바깥으로 옅게 → 진하게 (둥근 gradient 0 % 0.2 → 80 % 0.7 — 그전 0.85 단색이 격자 고리를 가렸다), Curve 「Monotone」 이면 꼭짓점을 닫힌 곡선으로 잇는다 (d3 `curveCardinalClosed`, Linear · Step 은 다각형 — 접선 길이는 가까운 이웃까지 거리의 반까지라 연속된 0 값처럼 같은 자리의 꼭짓점 사이가 부풀지 않는다 — 문턱이 아니라 거리라 0 과 아주 작은 값 · 차트 폭이 바뀌어도 모양이 이어진다, 컬링 상자는 제어점까지), 새 radar 는 꼭짓점 점 · 곡선이 기본. Curve 칸이 radar 에도 보인다.
+  - 위치: `marks/radar.ts` `radarCurve` · `radarFillGradient` — scene 과 DOM (Recharts `Radar` 의 shape — animation 중 점에도) 이 같이 부른다. 둥근 gradient 는 `PathFillGradient.shape: "radial"` (Skia `MakeRadialGradient` · DOM `radialGradient`).
+- **Radial**: 링 사이 틈 = 링 칸의 15 % (그전 3px 고정 — 굵은 링은 틈이 안 보였다), 새 radial 은 안쪽 반지름 60 % (그전 20 %) 라 링이 바깥 띠에 얇게 놓이고 빈 트랙이 보인다.
+  - 위치: `marks/radial.ts` `radialRingThickness` — scene 과 DOM (Recharts `RadialBar` `barSize`) 이 같이 쓴다.
+- **산점도**: 점 반지름 3.2 → 4 (rule `chart.pointRadius` — reaviz `ScatterPoint` size 4, 선 · 면 · radar 의 점은 그대로).
+
+### Tests
+
+- radar 곡선 · 둥근 채우기 · radial 링 틈 · 산점도 점 반지름 scene 테스트, 둥근 gradient CanvasKit 픽셀 테스트. DOM ↔ scene 대조 (`chartBoundaryOracle` · `chartParity`) 가 둥근 gradient (중심 · 반지름) 를 비교한다. radar 의 「curve 무시」 계약 (ADR-207 R8) 은 사용자 결정으로 바꿨다.
+
 ## [Chart 격자 · 축 · 원형 이름표 · 빗금 · 번짐 — reaviz 대조 3차] - 2026-11-30
 
 reaviz 소스 (`GridlineSeries` · `LinearAxisTickLine` · `PieArcLabel` · `Stripes` · `Glow`) 와 비교한 뒤 사용자 결정 「격자 · 축 · 원형 바깥 이름표 · family 막대 gradient · glow · 진입 animation · mask (Stripes)」. 값은 scene 에 싣고 Canvas (Skia) 와 Preview · Publish (Recharts) 가 같이 읽는다.

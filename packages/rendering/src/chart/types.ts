@@ -681,6 +681,8 @@ export interface ChartMetrics {
   tickSize: number;
   /** 직교 축 축선 · 눈금 표시의 투명도 (축 글자는 그대로) — 사용자 결정 2026-11-30 */
   axisOpacity: number;
+  /** 산점도 점 반지름 px — 사용자 결정 2026-11-30 (reaviz `ScatterPoint` size 4) */
+  pointRadius: number;
   /** 팔레트 길이 — series 인덱스 순환(modulo)의 기준 */
   seriesCount: number;
   // ── ADR-211 — 표시 예산 (rule chart 채널, D3 SSOT). 테마 채널이 아니라 상수다 —
@@ -771,8 +773,12 @@ export interface RectMark {
   glow?: boolean;
 }
 
-/** 두 점 사이 linear gradient — `stops[i].offset` 0 (`x1`,`y1`) ~ 1 (`x2`,`y2`), 마지막 stop 뒤는 그 값 그대로. */
+/**
+ * 두 점 사이 linear gradient — `stops[i].offset` 0 (`x1`,`y1`) ~ 1 (`x2`,`y2`), 마지막 stop 뒤는 그 값 그대로.
+ * `shape: "radial"` 이면 (`x1`,`y1`) 중심에서 (`x2`,`y2`) 까지의 거리를 반지름으로 둥글게 (radar 채우기).
+ */
 export interface PathFillGradient {
+  shape?: "radial";
   x1: number;
   y1: number;
   x2: number;

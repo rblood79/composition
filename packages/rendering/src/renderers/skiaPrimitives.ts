@@ -3385,6 +3385,9 @@ const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
           ...(mark.fillGradient
             ? {
                 fillGradient: {
+                  ...(mark.fillGradient.shape
+                    ? { shape: mark.fillGradient.shape }
+                    : {}),
                   x1: mark.fillGradient.x1,
                   y1: mark.fillGradient.y1,
                   x2: mark.fillGradient.x2,

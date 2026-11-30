@@ -417,6 +417,8 @@ export interface ComponentRuleChart {
   tickSize?: number;
   /** 직교 축 축선 · 눈금 표시의 투명도 (0 ~ 1 — 축 글자는 그대로) */
   axisOpacity?: number;
+  /** 산점도 점 반지름 (px) */
+  pointRadius?: number;
   /**
    * 기하 metric 한 벌 (ADR-306 — 공개 size 축 삭제) — **TokenRef 가 아니라 해소된 px**.
    *

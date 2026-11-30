@@ -459,6 +459,8 @@ export interface PathShape {
    * (× `fillAlpha`) 를 준다. 두 점은 `d` 와 같은 좌표계 (노드 로컬 px, offset 전), 마지막 stop 뒤는 그 값.
    */
   fillGradient?: {
+    /** 둥근 gradient — (`x1`,`y1`) 중심, 반지름 = (`x2`,`y2`) 까지의 거리 (Chart radar 채우기). */
+    shape?: "radial";
     x1: number;
     y1: number;
     x2: number;

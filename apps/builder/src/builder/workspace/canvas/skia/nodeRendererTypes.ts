@@ -218,6 +218,8 @@ export interface SkiaNodeData {
      * (offset 전), `colors` 는 stop 마다 RGBA 4 개 (같은 색 · 다른 alpha), `positions` 는 0 ~ 1.
      */
     fillGradient?: {
+      /** 둥근 gradient — `start` 중심, 반지름 = `start` ~ `end` 거리. */
+      radial?: boolean;
       start: [number, number];
       end: [number, number];
       colors: Float32Array;

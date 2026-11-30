@@ -14210,6 +14210,9 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       //   반투명 (축 글자는 그대로) — 사용자 결정 2026-11-30 「격자 · 축」 (범주 방향 격자선은 `axes.ts`).
       tickSize: 5,
       axisOpacity: 0.5,
+      // 산점도 점 반지름 (reaviz `ScatterPoint` size 4 — 사용자 결정 2026-11-30). 선 · 면 · radar 의 점은
+      //   `strokeWidth` 에서 파생 (`dotRadius`).
+      pointRadius: 4,
       // 툴팁 표면 — Tooltip 컴포넌트 rule 과 같은 계열 토큰 (neutral-subtle 면).
       tooltipBackground: "{color.neutral-subtle}",
       tooltipBorder: "{color.border}",

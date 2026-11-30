@@ -501,14 +501,26 @@ export function renderPath(
     paint.setStyle(ck.PaintStyle.Fill);
     // Chart 면의 gradient (2026-11-29) — 같은 색에 stop 마다 다른 alpha. shader 는 그리고 바로 지운다
     //   (pooled paint 에 남기면 다음 사용자가 shader 로 칠한다).
+    // radar 채우기 (2026-11-30) 는 둥근 gradient — 중심 `start`, 반지름 = `start` ~ `end` 거리 (DOM `radialGradient`).
     const shader = gradient
-      ? ck.Shader.MakeLinearGradient(
-          gradient.start,
-          gradient.end,
-          gradient.colors,
-          gradient.positions,
-          ck.TileMode.Clamp,
-        )
+      ? gradient.radial
+        ? ck.Shader.MakeRadialGradient(
+            gradient.start,
+            Math.hypot(
+              gradient.end[0] - gradient.start[0],
+              gradient.end[1] - gradient.start[1],
+            ),
+            gradient.colors,
+            gradient.positions,
+            ck.TileMode.Clamp,
+          )
+        : ck.Shader.MakeLinearGradient(
+            gradient.start,
+            gradient.end,
+            gradient.colors,
+            gradient.positions,
+            ck.TileMode.Clamp,
+          )
       : null;
     if (shader) {
       paint.setColor(ck.Color4f(0, 0, 0, 1));

@@ -272,6 +272,33 @@ describe("renderPath 실제 CanvasKit 렌더 (ADR-194 G1)", () => {
     surface.delete();
   });
 
+  // radar 채우기 (2026-11-30) — 둥근 gradient: 중심 0.2 → 반지름 80 % 0.7, 그 밖은 0.7 (DOM `radialGradient`).
+  it("fillGradient radial — 중심은 옅고 바깥쪽은 진하다", () => {
+    draw(
+      pathNode({
+        d: "M 2 2 L 62 2 L 62 62 L 2 62 Z",
+        offsetX: 0,
+        offsetY: 0,
+        fillGradient: {
+          radial: true,
+          start: [32, 32],
+          end: [62, 32],
+          colors: Float32Array.of(1, 0, 0, 0.2, 1, 0, 0, 0.7),
+          positions: [0, 0.8],
+        },
+        strokeWidth: 0,
+      }),
+    );
+    const alphaAt = (x: number, y: number) => readPixel(ck, surface, x, y)[3];
+    expect(Math.abs(alphaAt(32, 32) - 51)).toBeLessThanOrEqual(6);
+    expect(Math.abs(alphaAt(32 + 24, 32) - 179)).toBeLessThanOrEqual(6);
+    // 같은 반지름이면 방향과 무관하다 (선형이 아니다).
+    expect(
+      Math.abs(alphaAt(32, 32 + 12) - alphaAt(32 + 12, 32)),
+    ).toBeLessThanOrEqual(2);
+    surface.delete();
+  });
+
   it("fillGradient 는 다음 그리기에 남지 않는다 (pooled paint 의 shader 를 지운다)", () => {
     draw(
       pathNode({

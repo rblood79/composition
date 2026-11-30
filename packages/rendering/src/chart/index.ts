@@ -168,8 +168,17 @@ export {
   centerTotalLabels,
   pieOuterRadius,
 } from "./marks/pie";
-export { buildRadarMarks } from "./marks/radar";
-export { buildRadialMarks } from "./marks/radial";
+export {
+  buildRadarMarks,
+  radarCurve,
+  radarFillGradient,
+  radarPath,
+} from "./marks/radar";
+export {
+  buildRadialMarks,
+  RADIAL_RING_PADDING,
+  radialRingThickness,
+} from "./marks/radial";
 export type { RadialMarkInput, RadialMarks, RadialRing } from "./marks/radial";
 export type { RadarMarkInput, RadarMarks } from "./marks/radar";
 export type { PieHit, PieMarks } from "./marks/pie";

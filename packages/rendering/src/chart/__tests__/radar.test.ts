@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildRadarMarks } from "../marks/radar";
+import { buildRadarMarks, radarCurve } from "../marks/radar";
 import { angleScale, radiusScale } from "../polar";
 import { buildSeriesGrid } from "../series";
 import {
@@ -140,11 +140,152 @@ describe("radar scene — R8 무시 계약 · G2 경계", () => {
 
   it.each([
     ["orientation", { orientation: "horizontal" as const }],
-    ["curve", { curve: "monotone" as const }],
     ["colorBy", { colorBy: "category" as const }],
     ["stackType", { stackType: "stacked" as const }],
   ])("%s 는 radar 좌표를 바꾸지 않는다", (_name, patch) => {
     expect(scene(patch).marks).toEqual(scene().marks);
+  });
+
+  // 2026-11-30 사용자 결정 — radar 도 Curve 를 읽는다 (R8 의 「curve 무시」 를 바꿈): Monotone = 닫힌 곡선
+  //   (reaviz `RadialLine` smooth — d3 `curveCardinalClosed`), 그 밖은 다각형. 꼭짓점 (점 · 값 라벨) 은 그대로.
+  it("curve — Monotone 은 닫힌 곡선, Linear 는 다각형 (꼭짓점은 같다)", () => {
+    const series = (m: ReturnType<typeof scene>) =>
+      m.marks.filter(
+        (x): x is Extract<(typeof m.marks)[number], { kind: "path" }> =>
+          x.kind === "path" && x.strokeSeries !== undefined,
+      );
+    const poly = series(scene({ curve: "linear" }));
+    const smooth = series(scene({ curve: "monotone" }));
+    expect(poly).toHaveLength(2);
+    expect(smooth).toHaveLength(2);
+    for (const m of poly) expect(m.d).not.toContain("C");
+    for (const m of smooth) expect(m.d).toMatch(/ C /);
+    // 곡선이 꼭짓점을 지난다 — 첫 점이 같다.
+    poly.forEach((m, i) =>
+      expect(smooth[i].d.split(" C")[0]).toBe(m.d.split(" L")[0]),
+    );
+    const dots = (m: ReturnType<typeof scene>) =>
+      m.marks.filter((x) => x.kind === "path" && x.strokeSeries === undefined);
+    expect(dots(scene({ curve: "monotone", showDots: true }))).toEqual(
+      dots(scene({ curve: "linear", showDots: true })),
+    );
+  });
+
+  it("곡선 — 연속된 0 값 (둘 다 중심) 사이는 부풀지 않는다 · 상자는 곡선 전체를 덮는다", () => {
+    const c = { x: 100, y: 100 };
+    const pts = [
+      { x: 100, y: 20 },
+      c,
+      { x: 100, y: 100 },
+      { x: 30, y: 100 },
+      { x: 60, y: 60 },
+    ];
+    const { d, bbox } = radarCurve(pts, true);
+    // 중심 → 중심 구간: 제어점이 모두 중심 (면적 0).
+    expect(d).toContain(" C 100 100 100 100 100 100");
+    // 곡선 위의 점 (구간마다 t 표본) 이 모두 상자 안.
+    const segs = [...d.matchAll(/C ([-\d. ]+)/g)].map((m) =>
+      m[1].trim().split(" ").map(Number),
+    );
+    let prev = pts[0];
+    for (const [x1, y1, x2, y2, x3, y3] of segs) {
+      for (let k = 0; k <= 20; k++) {
+        const t = k / 20;
+        const u = 1 - t;
+        const x =
+          u * u * u * prev.x +
+          3 * u * u * t * x1 +
+          3 * u * t * t * x2 +
+          t * t * t * x3;
+        const y =
+          u * u * u * prev.y +
+          3 * u * u * t * y1 +
+          3 * u * t * t * y2 +
+          t * t * t * y3;
+        expect(x).toBeGreaterThanOrEqual(bbox.x - 0.01);
+        expect(x).toBeLessThanOrEqual(bbox.x + bbox.w + 0.01);
+        expect(y).toBeGreaterThanOrEqual(bbox.y - 0.01);
+        expect(y).toBeLessThanOrEqual(bbox.y + bbox.h + 0.01);
+      }
+      prev = { x: x3, y: y3 };
+    }
+    // 상자는 제어점까지 — 꼭짓점 범위보다 넓다 (곡선이 꼭짓점 밖으로 나가는 자리를 놓치지 않는다).
+    expect(bbox.y).toBeLessThan(20);
+  });
+
+  it("곡선 — 차트 폭이 1px 늘어도 (같은 반지름) 모양이 같다 (위치만 0.5px 옮겨짐)", () => {
+    const rows0: ChartRow[] = [
+      { category: "A", value: 8, series: "s" },
+      { category: "B", value: 0, series: "s" },
+      { category: "C", value: 0.02, series: "s" },
+      { category: "D", value: 6, series: "s" },
+      { category: "E", value: 3, series: "s" },
+    ];
+    const curveOf = (width: number) => {
+      const out = computeChartScene(
+        { ...base, curve: "monotone", fillArea: false },
+        rows0,
+        { width, height: 240 },
+      );
+      const m = out.marks.find(
+        (x): x is Extract<(typeof out.marks)[number], { kind: "path" }> =>
+          x.kind === "path" && x.strokeSeries !== undefined,
+      )!;
+      return m.d.match(/-?[\d.]+/g)!.map(Number);
+    };
+    const a = curveOf(400);
+    const b = curveOf(401);
+    expect(b).toHaveLength(a.length);
+    // 좌표는 x, y 가 번갈아 — x 는 0.5 옮겨지고 y 는 같다 (반올림 0.01 · 제한 길이의 반올림 흔들림 ≤ 0.03).
+    a.forEach((v, i) =>
+      expect(Math.abs(b[i] - v - (i % 2 === 0 ? 0.5 : 0))).toBeLessThanOrEqual(
+        0.03,
+      ),
+    );
+  });
+
+  it("곡선 — 0 과 아주 작은 값 (0.001) 의 모양이 이어진다 (문턱에서 뛰지 않는다)", () => {
+    const curveOf = (tiny: number) => {
+      const out = computeChartScene(
+        { ...base, curve: "monotone", fillArea: false },
+        [
+          { category: "A", value: 8, series: "s" },
+          { category: "B", value: 0, series: "s" },
+          { category: "C", value: tiny, series: "s" },
+          { category: "D", value: 6, series: "s" },
+          { category: "E", value: 3, series: "s" },
+        ],
+        { width: 400, height: 240 },
+      );
+      const m = out.marks.find(
+        (x): x is Extract<(typeof out.marks)[number], { kind: "path" }> =>
+          x.kind === "path" && x.strokeSeries !== undefined,
+      )!;
+      return m.d.match(/-?[\d.]+/g)!.map(Number);
+    };
+    const zero = curveOf(0);
+    const tiny = curveOf(0.001);
+    expect(tiny).toHaveLength(zero.length);
+    zero.forEach((v, i) =>
+      expect(Math.abs(tiny[i] - v)).toBeLessThanOrEqual(0.05),
+    );
+  });
+
+  it("채우기는 중심에서 바깥으로 옅게 → 진하게 (둥근 gradient 0 · 0.2 → 0.8 · 0.7)", () => {
+    const fills = scene({ fillArea: true }).marks.filter(
+      (x): x is Extract<typeof x, { kind: "path" }> =>
+        x.kind === "path" && x.fillSeries !== undefined,
+    );
+    expect(fills).toHaveLength(2);
+    for (const f of fills) {
+      expect(f.fillGradient?.shape).toBe("radial");
+      expect(f.fillGradient?.stops).toEqual([
+        { offset: 0, opacity: 0.2 },
+        { offset: 0.8, opacity: 0.7 },
+      ]);
+    }
+    for (const x of scene({ fillArea: false }).marks)
+      if (x.kind === "path") expect(x.fillGradient).toBeUndefined();
   });
 
   it("showDots 는 좌표를 바꾸지 않고 마크를 더한다", () => {

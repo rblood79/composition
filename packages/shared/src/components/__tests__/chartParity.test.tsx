@@ -332,10 +332,15 @@ describe("ADR-194 G3 — DOM SVG ↔ Skia Shape 좌표 대칭", () => {
         const domPaths = [...markup.matchAll(/<path\b[^>]*>/g)].map(
           (m) => m[0],
         );
-        // 면 (gradient 채우기 — 2026-11-29) 은 `fill="url(#…)"` 이고 색은 gradient stop 에 있다.
+        // 면 (gradient 채우기 — 2026-11-29) 은 `fill="url(#…)"` 이고 색은 gradient stop 에 있다 (radar 는 둥근
+        //   gradient — 2026-11-30).
         const domSeriesFilled =
           domPaths.filter((p) => /fill="var\(--chart-series-/.test(p)).length +
-          [...markup.matchAll(/<linearGradient\b[^>]*>.*?<\/linearGradient>/g)]
+          [
+            ...markup.matchAll(
+              /<(linear|radial)Gradient\b[^>]*>.*?<\/(linear|radial)Gradient>/g,
+            ),
+          ]
             .map((m) => m[0])
             .filter((g) => /stop-color:var\(--chart-series-/.test(g)).length;
         const seriesTokens = new Set(CHART_RULE.chart?.series ?? []);
@@ -351,15 +356,19 @@ describe("ADR-194 G3 — DOM SVG ↔ Skia Shape 좌표 대칭", () => {
 
       it("면의 gradient · 위 경계선이 두 leg 에서 같다 (두 점 · stop · 선 path)", () => {
         const markup = domMarkup(chartProps);
+        // 직선 gradient = 두 점, 둥근 gradient (radar — 2026-11-30) = 중심 · 반지름.
         const gradients = [
           ...markup.matchAll(
-            /<linearGradient\b([^>]*)>(.*?)<\/linearGradient>/g,
+            /<(linear|radial)Gradient\b([^>]*)>(.*?)<\/(?:linear|radial)Gradient>/g,
           ),
         ].map((m) => ({
-          points: ["x1", "y1", "x2", "y2"].map((name) =>
-            Number(new RegExp(`\\b${name}="([^"]*)"`).exec(m[1])?.[1]),
+          points: (m[1] === "radial"
+            ? ["cx", "cy", "r"]
+            : ["x1", "y1", "x2", "y2"]
+          ).map((name) =>
+            Number(new RegExp(`\\b${name}="([^"]*)"`).exec(m[2])?.[1]),
           ),
-          stops: [...m[2].matchAll(/<stop\b[^>]*>/g)].map((stop) => ({
+          stops: [...m[3].matchAll(/<stop\b[^>]*>/g)].map((stop) => ({
             offset: Number(/offset="([^"]*)"/.exec(stop[0])?.[1]),
             alpha: Number(/stop-opacity:([0-9.]+)/.exec(stop[0])?.[1]),
           })),
@@ -369,15 +378,16 @@ describe("ADR-194 G3 — DOM SVG ↔ Skia Shape 좌표 대칭", () => {
         );
         const skiaGradients = skiaPaths
           .filter((s) => s.fillGradient)
-          .map((s) => ({
-            points: [
-              s.fillGradient!.x1,
-              s.fillGradient!.y1,
-              s.fillGradient!.x2,
-              s.fillGradient!.y2,
-            ],
-            stops: s.fillGradient!.stops,
-          }));
+          .map((s) => {
+            const g = s.fillGradient!;
+            return {
+              points:
+                g.shape === "radial"
+                  ? [g.x1, g.y1, Math.hypot(g.x2 - g.x1, g.y2 - g.y1)]
+                  : [g.x1, g.y1, g.x2, g.y2],
+              stops: g.stops,
+            };
+          });
         expect(skiaGradients).toEqual(gradients);
         // 막대 (2026-11-29) — 막대마다 같은 gradient · 채우기만 (불투명도는 stop).
         if (chartProps.chartType === "bar") {
@@ -386,6 +396,13 @@ describe("ADR-194 G3 — DOM SVG ↔ Skia Shape 좌표 대칭", () => {
             expect(shape.stroke).toBeUndefined();
             expect(shape.fillAlpha).toBe(1);
           }
+          return;
+        }
+        // radar (2026-11-30) — 채우면 시리즈마다 둥근 gradient, 선은 같은 path (Recharts `Radar` shape).
+        if (chartProps.chartType === "radar") {
+          expect(gradients.length).toBe(
+            chartProps.fillArea === false ? 0 : skiaGradients.length,
+          );
           return;
         }
         if (chartProps.chartType !== "area") {

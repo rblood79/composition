@@ -1915,3 +1915,45 @@ describe("원형 바깥 이름표 (reaviz `PieArcLabel` 대조 — 사용자 결
     }
   });
 });
+
+describe("산점도 · radial 그리기 값 (reaviz 대조 — 사용자 결정 2026-11-30)", () => {
+  it("산점도 점 반지름 = chart.pointRadius (4) · 불투명", () => {
+    const rows: ChartRow[] = [
+      { category: "1", value: 3 },
+      { category: "4", value: 8 },
+      { category: "9", value: 5 },
+    ];
+    const scene = computeChartScene(
+      props({ chartType: "scatter", color: undefined }),
+      rows,
+      SIZE,
+    );
+    const dots = scene.marks.filter(
+      (m): m is Extract<Mark, { kind: "path" }> => m.kind === "path",
+    );
+    expect(dots).toHaveLength(1);
+    expect(CHART_DEFAULT_METRICS.pointRadius).toBe(4);
+    // circlePath 의 호 반지름 = pointRadius.
+    expect(dots[0].d).toContain(` A 4 4 `);
+    expect(dots[0].fillOpacity).toBe(1);
+  });
+
+  it("radial — 링 사이 틈 = 링 칸의 15 %", () => {
+    const scene = computeChartScene(
+      props({ chartType: "radial", color: undefined, innerRadius: 60 }),
+      ROWS.filter((r) => r.series === "A"),
+      SIZE,
+    );
+    const tracks = scene.marks.filter(
+      (m): m is Extract<Mark, { kind: "path" }> =>
+        m.kind === "path" && m.fillRole === "grid",
+    );
+    expect(tracks.length).toBeGreaterThan(1);
+    const outer = tracks.map((t) => t.bbox.w / 2);
+    const step = outer[0] - outer[1];
+    // 링 두께 = 칸 × 0.85 → 안쪽 반지름 = 바깥 − 칸 × 0.85 (트랙 path 의 둘째 호 반지름).
+    const innerOf = (d: string) =>
+      Number(/ A ([\d.]+) [\d.]+ 0 [01] 0 /.exec(d)?.[1]);
+    expect(outer[0] - innerOf(tracks[0].d)).toBeCloseTo(step * 0.85, 1);
+  });
+});
