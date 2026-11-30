@@ -159,7 +159,9 @@ describe("computeChartScene — 축이 실제로 좌표를 바꾼다", () => {
       s.marks.filter(
         (m): m is Extract<Mark, { kind: "rect" }> => m.kind === "rect",
       )[0].w;
-    expect(stacked.marks.length).toBe(dodged.marks.length);
+    // 누적은 칸마다 값 끝 선이 기본이라 (reaviz 누적 막대 — 2026-12-01) 막대 개수로 센다.
+    const rects = (s: ChartScene) => s.marks.filter((m) => m.kind === "rect");
+    expect(rects(stacked).length).toBe(rects(dodged).length);
     expect(widthOf(stacked)).toBeGreaterThan(widthOf(dodged));
   });
 
@@ -425,13 +427,39 @@ describe("막대 · 격자의 그리기 값 (reaviz 대조 — 사용자 결정 
     expect(tue.fillGradient?.stops[0]).toEqual({ offset: 0, opacity: 1 });
   });
 
-  it("누적 막대의 칸마다 gradient — 바닥선에 가까운 끝이 옅다", () => {
+  it("누적 막대의 칸마다 gradient — reaviz 누적 막대 (바닥선 쪽 끝 5 % 0.1 → 90 % 0.7) · 값 끝 선 3px 기본", () => {
     const scene = computeChartScene(
       props({ chartType: "bar", stackType: "stacked" }),
       ROWS,
       SIZE,
     );
-    for (const r of rectsOf(scene))
+    const rects = rectsOf(scene);
+    for (const r of rects) {
+      expect(r.fillGradient?.stops).toEqual([
+        { offset: 0.05, opacity: 0.1 },
+        { offset: 0.9, opacity: 0.7 },
+      ]);
+      // 세로 양수 칸 — 아래 끝 (바닥선 쪽) 에서 위로.
+      expect(r.fillGradient?.y1).toBe(r2(r.y + r.h));
+      expect(r.fillGradient?.y2).toBe(r.y);
+    }
+    const ranges = scene.marks.filter(
+      (m) => m.kind === "path" && m.strokeSeries !== undefined,
+    );
+    expect(ranges).toHaveLength(rects.length);
+    expect(ranges.every((m) => m.kind === "path" && m.strokeWidth === 3)).toBe(
+      true,
+    );
+    // 끄면 없다 · 나란히 막대는 그전 그림 (끝 선 없음 · 면 gradient).
+    const off = computeChartScene(
+      props({ chartType: "bar", stackType: "stacked", rangeLines: false }),
+      ROWS,
+      SIZE,
+    );
+    expect(off.marks.some((m) => m.kind === "path" && m.strokeSeries !== undefined)).toBe(false);
+    const dodged = computeChartScene(props({ chartType: "bar" }), ROWS, SIZE);
+    expect(dodged.marks.some((m) => m.kind === "path" && m.strokeSeries !== undefined)).toBe(false);
+    for (const r of rectsOf(dodged))
       expect(r.fillGradient?.stops[0]).toEqual({ offset: 0, opacity: 0.3 });
   });
 

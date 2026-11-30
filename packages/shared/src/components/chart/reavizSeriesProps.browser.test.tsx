@@ -253,3 +253,79 @@ it("선 두께 · 산점도 점 반지름 · 번짐 = scene", async () => {
     ),
   ).toBe(CHART_GLOW_SIGMA);
 });
+
+// reaviz 기본 그리기 대조 (2026-12-01 1번 묶음) — 누적 막대 칸 gradient · 값 끝 선 3px 기본 · 선 · 면 점 자리.
+it("누적 막대 — 칸 gradient (5 % 0.1 → 90 % 0.7) · 값 끝 선 3px 기본 = scene", async () => {
+  const patch = { chartType: "bar" as const, stackType: "stacked" as const };
+  const host = mount(patch);
+  await vi.waitFor(() =>
+    expect(host.querySelectorAll("path.recharts-rectangle").length).toBe(6),
+  );
+  const scene = sceneOf(patch);
+  const rects = scene.marks.filter(
+    (m) => m.kind === "rect" && m.fillGradient,
+  ) as RectMark[];
+  const key = (g: { x1: number; y1: number; x2: number; y2: number }) =>
+    `M ${g.x1},${g.y1} L ${g.x2},${g.y2}`;
+  const expected = rects.map((m) => key(m.fillGradient!));
+  const grads = Array.from(
+    host.querySelectorAll<SVGLinearGradientElement>("linearGradient"),
+  ).filter((g) => g.querySelectorAll("stop").length === 2);
+  const actual = grads
+    .filter((g) =>
+      Array.from(g.querySelectorAll("stop")).every(
+        (s, i) =>
+          Number(s.getAttribute("offset")) === [0.05, 0.9][i] &&
+          Number(s.style.stopOpacity) === [0.1, 0.7][i],
+      ),
+    )
+    .map((g) =>
+      key({
+        x1: Number(g.getAttribute("x1")),
+        y1: Number(g.getAttribute("y1")),
+        x2: Number(g.getAttribute("x2")),
+        y2: Number(g.getAttribute("y2")),
+      }),
+    )
+    .sort((p, q) => sortKey(p) - sortKey(q));
+  expected.sort((p, q) => sortKey(p) - sortKey(q));
+  expect(actual).toHaveLength(expected.length);
+  // Recharts 막대 x 는 scene 과 0.1px 안에서 갈린다 (band 반올림) — 같은 끝점 · 방향.
+  actual.forEach((d, i) => expectSamePath(d, expected[i]));
+  const domRanges = Array.from(
+    host.querySelectorAll<SVGPathElement>(".recharts-bar-rectangle path"),
+  ).filter((p) => p.getAttribute("fill") === "none");
+  expect(domRanges).toHaveLength(6);
+  for (const p of domRanges) expect(p.getAttribute("stroke-width")).toBe("3");
+});
+
+it.each(["line", "area"] as const)(
+  "%s 점 자리 first · last — 보이는 DOM 점 = scene 점",
+  async (chartType) => {
+    for (const dotPosition of ["first", "last"] as const) {
+      const patch = { chartType, showDots: true, dotPosition };
+      const host = mount(patch);
+      await vi.waitFor(() =>
+        expect(host.querySelectorAll(".recharts-dot").length).toBe(6),
+      );
+      const visible = Array.from(
+        host.querySelectorAll<SVGCircleElement>(".recharts-dot"),
+      ).filter((c) => getComputedStyle(c).display !== "none");
+      expect(visible).toHaveLength(2);
+      const expected = (sceneOf(patch).marks as PathMark[])
+        .filter(
+          (m) =>
+            m.kind === "path" &&
+            m.fillSeries !== undefined &&
+            !m.fillGradient &&
+            / A /.test(m.d),
+        )
+        .map((m) => m.bbox.x + m.bbox.w / 2)
+        .sort((a, b) => a - b);
+      expect(expected).toHaveLength(2);
+      const xs = visible.map((c) => Number(c.getAttribute("cx"))).sort((a, b) => a - b);
+      xs.forEach((x, i) => expect(Math.abs(x - expected[i])).toBeLessThanOrEqual(0.6));
+      cleanup?.();
+    }
+  },
+);

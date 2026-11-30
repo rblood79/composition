@@ -18,6 +18,7 @@ import { markColorIndex } from "../budget";
 import type { LinearScale, BandScale } from "../scales";
 import { stackBands } from "../series";
 import { areaFillGradient } from "./area";
+import type { PathFillGradient } from "../types";
 import type { SeriesGrid, StackMode } from "../series";
 import type {
   ChartColorBy,
@@ -76,12 +77,18 @@ export function chartBarStyle(props: {
   guideBar?: unknown;
   rangeLines?: unknown;
   valueLabelPosition?: unknown;
+  stackType?: unknown;
 }): ChartBarStyle {
   return {
     radius: clampNumber(props.barRadius, 0, 50),
     gap: clampNumber(props.barGap, 0, 40),
     guide: props.guideBar === true,
-    rangeLines: props.rangeLines === true,
+    // 누적 막대 (reaviz `StackedBarSeries` · `StackedNormalizedBarSeries`) 는 값 끝 선이 기본 (3px) — 값이 없을
+    //   때만. 패널 기준값은 같은 조건의 `defaultWhen` (2026-12-01 reaviz 기본 그리기 대조).
+    rangeLines:
+      props.rangeLines === undefined
+        ? props.stackType === "stacked" || props.stackType === "expand"
+        : props.rangeLines === true,
     labelPosition:
       props.valueLabelPosition === "center" ||
       props.valueLabelPosition === "bottom"
@@ -111,6 +118,53 @@ export function chartBarSlots(
   return size >= 1 || gap === 0
     ? { size, gap }
     : { size: bandwidth / n, gap: 0 };
+}
+
+/**
+ * 막대 칠 gradient — 나란히 막대는 면과 같은 값 (`areaFillGradient` — 바닥선 쪽 0.3 → 80 % 지점 1), 누적 칸은
+ * reaviz `StackedBarSeries` · `MarimekkoBarSeries` 의 `Gradient` (칸마다 바닥선 쪽 끝 5 % 0.1 → 90 % 0.7 — 위 칸
+ * 경계는 값 끝 선이 긋는다). scene (`buildBarMarks`) · DOM (Recharts 막대 shape) 공용.
+ */
+export function barFillGradient(
+  box: Rect,
+  orientation: ChartOrientation,
+  zero: number,
+  stackMode: StackMode,
+): PathFillGradient {
+  if (stackMode === "none") return areaFillGradient(box, orientation, zero);
+  return stackedBarGradient(box, orientation, zero);
+}
+
+/** 누적 칸 gradient 의 stop (reaviz `STACKED_BAR_SERIES_DEFAULT_PROPS`). */
+export const STACKED_BAR_GRADIENT_STOPS: PathFillGradient["stops"] = [
+  { offset: 0.05, opacity: 0.1 },
+  { offset: 0.9, opacity: 0.7 },
+];
+
+/**
+ * 칸 하나의 gradient — 바닥선 (값 0) 에 가까운 끝이 옅다 (음수 칸은 위 · 오른쪽 끝). marimekko family 도 쓴다
+ * (`zero` = 칸 바닥).
+ */
+export function stackedBarGradient(
+  box: Rect,
+  orientation: ChartOrientation,
+  zero: number,
+): PathFillGradient {
+  const x0 = box.x;
+  const x1 = r2(box.x + box.w);
+  const y0 = box.y;
+  const y1 = r2(box.y + box.h);
+  const stops = STACKED_BAR_GRADIENT_STOPS;
+  if (orientation === "horizontal") {
+    const fromRight = Math.abs(x1 - zero) < Math.abs(x0 - zero);
+    return fromRight
+      ? { x1, y1: y0, x2: x0, y2: y0, stops }
+      : { x1: x0, y1: y0, x2: x1, y2: y0, stops };
+  }
+  const fromTop = Math.abs(y0 - zero) < Math.abs(y1 - zero);
+  return fromTop
+    ? { x1: x0, y1: y0, x2: x0, y2: y1, stops }
+    : { x1: x0, y1: y1, x2: x0, y2: y0, stops };
 }
 
 /**
@@ -341,10 +395,12 @@ export function buildBarMarks(input: BarMarkInput): BarMarks {
   ): void => {
     // 채우기 gradient — 면과 같은 값 (바닥선 쪽 0.3 → 80 % 지점 1, 사용자 결정 2026-11-29). 누적 칸도
     //   바닥선 (값 0) 기준이라 바닥선에 가까운 끝이 옅다.
-    mark.fillGradient = areaFillGradient(
+    //   누적 칸은 reaviz 누적 막대의 칸 gradient (`barFillGradient`).
+    mark.fillGradient = barFillGradient(
       { x: mark.x, y: mark.y, w: mark.w, h: mark.h },
       orientation,
       zero,
+      stackMode,
     );
     if (style.radius > 0) mark.radius = style.radius;
     marks.push(mark);

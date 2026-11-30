@@ -357,7 +357,7 @@ describe("ADR-306 G4 — matrix 모델 (손계산)", () => {
 
   // reaviz 대조 8차 1번 (사용자 결정 2026-11-30) — reaviz `HeatmapSeries` 의 칸: 띠 간격 10 % (`padding 0.1`) ·
   //   모서리 2 (`rx · ry`) · 빈 칸도 옅은 칠 (`emptyColor`). 간격은 칸의 짧은 변 기준 하나로 가로 · 세로가 같다.
-  it("heatmap 칸 — 간격 = 짧은 변의 10 % · 모서리 2 · 빈 칸은 step-0 (대상 없음)", () => {
+  it("heatmap 칸 — 간격 = 짧은 변의 30 % (reaviz `Heatmap` 기본 series — 2026-12-01, 8차 10 % 대체) · 모서리 2 · 빈 칸은 step-0 (대상 없음)", () => {
     const rows = [
       { x: "a", y: "r", v: 1 },
       { x: "b", y: "r", v: 2 },
@@ -382,7 +382,7 @@ describe("ADR-306 G4 — matrix 모델 (손계산)", () => {
     const s = cells.find((c) => c.bbox.y > a.bbox.y)!;
     const cw = b.bbox.x - a.bbox.x;
     const ch = s.bbox.y - a.bbox.y;
-    const gap = Math.min(cw, ch) * 0.1;
+    const gap = Math.min(cw, ch) * 0.3;
     expect(cw - a.bbox.w).toBeCloseTo(gap, 1);
     expect(ch - a.bbox.h).toBeCloseTo(gap, 1);
     for (const c of cells) expect(c.d).toMatch(/A2,2 /);
@@ -675,10 +675,10 @@ describe("reaviz 프로퍼티 — heatmap · calendar 칸 (HeatmapSeries padding
       (m) => m.kind === "path" && "brighten" in m && m.brighten,
     ) as Extract<ChartScene["marks"][number], { kind: "path" }>[];
   const radiusOf = (d: string) => Number(/A([^,]+),/.exec(d)?.[1] ?? 0);
-  it("heatmap cellPadding — 틈 % 가 크면 칸이 작다 · 기본 10 % 는 그전 그림 그대로", () => {
+  it("heatmap cellPadding — 틈 % 가 크면 칸이 작다 · 기본 30 % (reaviz `Heatmap`)", () => {
     const base = cells(sceneOf("heatmap"));
-    const ten = cells(sceneOf("heatmap", { cellPadding: 10 }));
-    expect(ten.map((m) => m.d)).toEqual(base.map((m) => m.d));
+    const thirty = cells(sceneOf("heatmap", { cellPadding: 30 }));
+    expect(thirty.map((m) => m.d)).toEqual(base.map((m) => m.d));
     const wide = cells(sceneOf("heatmap", { cellPadding: 40 }));
     expect(wide[0].bbox.w).toBeLessThan(base[0].bbox.w);
   });

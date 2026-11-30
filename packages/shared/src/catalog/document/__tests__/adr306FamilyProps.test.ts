@@ -161,6 +161,25 @@ describe("ADR-306 G3 — family prop 전달 목록 하나 (R2)", () => {
         // 막대 · 면 · 선 효과 (reaviz `Stripes` · `Glow` — 사용자 결정 2026-11-30).
         "fillPattern",
         "glow",
+        // 2026-12-01 — reaviz 프로퍼티 대응 (funnel · gauge · heatmap · sankey · treemap · 시리즈 종류 옵션 —
+        //   시리즈 종류 키도 descriptor `options` 라 이 목록에 든다) · 기본 그리기 대조 (점 자리).
+        "stageLabelPosition",
+        "cornerRadius",
+        "cellPadding",
+        "cellRadius",
+        "nodeAlign",
+        "nodeLabelPosition",
+        "tilePadding",
+        "tileLabelAlign",
+        "barRadius",
+        "barPadding",
+        "barGap",
+        "guideBar",
+        "rangeLines",
+        "valueLabelPosition",
+        "explode",
+        "lineWidth",
+        "dotPosition",
       ].sort(),
     );
   });

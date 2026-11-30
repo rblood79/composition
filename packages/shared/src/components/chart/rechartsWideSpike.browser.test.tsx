@@ -250,7 +250,12 @@ describe("ADR-210 G0 — pinned Recharts wide(columns) 4종 spike", () => {
   });
 
   it("Bar stacked — Recharts 네이티브 stackId vs Canvas stackBands", async () => {
-    const props = sceneProps({ chartType: "bar", stackType: "stacked" });
+    const props = sceneProps({
+      chartType: "bar",
+      stackType: "stacked",
+      // 쌓기 기하만 잰다 — 누적 막대의 값 끝 선 (2026-12-01 기본 켬) 은 뺀다.
+      rangeLines: false,
+    });
     mount(cartesianWide(props));
     await expectParity(
       ".recharts-bar-rectangle path",
@@ -260,7 +265,12 @@ describe("ADR-210 G0 — pinned Recharts wide(columns) 4종 spike", () => {
   });
 
   it("Bar expand — Recharts stackOffset=expand(0~1) vs Canvas 0~100", async () => {
-    const props = sceneProps({ chartType: "bar", stackType: "expand" });
+    const props = sceneProps({
+      chartType: "bar",
+      stackType: "expand",
+      // 쌓기 기하만 잰다 — 누적 막대의 값 끝 선 (2026-12-01 기본 켬) 은 뺀다.
+      rangeLines: false,
+    });
     mount(cartesianWide(props));
     await expectParity(
       ".recharts-bar-rectangle path",

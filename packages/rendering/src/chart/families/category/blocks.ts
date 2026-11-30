@@ -17,6 +17,7 @@ import type {
 import { fieldKey, readLabel, readNumber, requireField } from "../fields";
 import { fitDomain, niceDomain, ticksFor } from "../niceScale";
 import { polygonPathOf } from "../shapes";
+import { barRangeLinePath, stackedBarGradient } from "../../marks/bar";
 import {
   categoryLabels,
   invalidScene,
@@ -137,7 +138,11 @@ export function marimekkoScene(ctx: CategoryContext) {
     outer.y +
     outer.h -
     (fontSize * (legend?.position === "bottom" ? 2.3 : 2.6) + 6);
-  const gap = 3;
+  // 열 사이 틈 10px · 칸 칠 = 누적 막대 gradient · 칸 위 값 끝 선 3px (reaviz `MarimekkoBarSeries` 기본 —
+  //   2026-12-01 기본 그리기 대조. 그전 ztd 틈 3px · 칸 사이 1px · 단색). 끝 선은 `rangeLines` 로 끈다.
+  const gap = MARIMEKKO_GAP;
+  const rangeLines = ctx.props.rangeLines !== false;
+  const ranges: PathMark[] = [];
   const plotW = outer.x + outer.w - left - 4;
   const y = linearScale([0, 100], [bottom, top]);
   // 예산 — 열 하나가 4px + 틈보다 좁아지면 앞 열만 (폭이 음수가 되어 사라지지 않게).
@@ -164,17 +169,23 @@ export function marimekkoScene(ctx: CategoryContext) {
       const yb = y(ys + share);
       ys += share;
       if (share <= 0) return;
-      // 조각 사이 1px 틈 (ztd 의 바탕색 테두리).
-      const h = Math.max(0, ya - yb - 1);
+      const h = Math.max(0, ya - yb);
+      const box = { x: r2(x0), y: r2(yb), w: r2(w), h: r2(h) };
       marks.push({
         kind: "rect",
         brighten: [`seg-${ci}-${si}`],
-        x: r2(x0),
-        y: r2(yb),
-        w: r2(w),
-        h: r2(h),
+        ...box,
         seriesIndex: colorOf(si),
+        fillGradient: stackedBarGradient(box, "vertical", r2(ya)),
       });
+      if (rangeLines)
+        ranges.push({
+          kind: "path",
+          d: barRangeLinePath(box, "vertical", r2(ya)),
+          bbox: box,
+          strokeSeries: colorOf(si),
+          strokeWidth: MARIMEKKO_RANGE_LINE,
+        });
       targets.push({
         id: `seg-${ci}-${si}`,
         x: r2(x0 + w / 2),
@@ -227,8 +238,18 @@ export function marimekkoScene(ctx: CategoryContext) {
   const axes: AxisScene[] = [
     valueAxisY(ctx, [0, 100], ticks, y, left, outer.x + outer.w, String),
   ];
-  return sceneOf(ctx, { marks: [...marks, ...kept], axes, legend, targets });
+  return sceneOf(ctx, {
+    marks: [...marks, ...ranges, ...kept],
+    axes,
+    legend,
+    targets,
+  });
 }
+
+/** 열 사이 틈 (reaviz `MarimekkoBarSeries` `padding`). */
+export const MARIMEKKO_GAP = 10;
+/** 칸 위 값 끝 선 두께 (reaviz 누적 막대 `RangeLines` `strokeWidth`). */
+export const MARIMEKKO_RANGE_LINE = 3;
 
 // ── skyline ────────────────────────────────────────────────────────────────
 

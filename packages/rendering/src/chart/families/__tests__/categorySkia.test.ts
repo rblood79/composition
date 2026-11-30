@@ -11,6 +11,7 @@ import {
   resolveChartMetrics,
 } from "../../computeChartScene";
 import { CHART_PAINT_FALLBACK_TOKENS } from "../../paint";
+import { barRectPath } from "../../marks/bar";
 import type { ChartProps } from "../../types";
 import { loadChartFamily } from "../registry";
 import { getChartDescriptor } from "../../authoring";
@@ -65,7 +66,10 @@ describe("ADR-306 G3 — category Canvas = scene", () => {
       expect(scene.pending).toBeUndefined();
       expect(scene.diagnostics ?? []).toEqual([]);
       const rects = shapes.filter((s) => s.type === "rect");
-      const sceneRects = scene.marks.filter((m) => m.kind === "rect");
+      // gradient 칸 (marimekko — 2026-12-01) 은 Skia 가 같은 상자의 path 로 그린다 (`barRectPath`).
+      const sceneRects = scene.marks.filter(
+        (m) => m.kind === "rect" && !m.fillGradient,
+      );
       expect(rects).toHaveLength(
         sceneRects.length + (scene.legend?.items.length ?? 0),
       );
@@ -87,9 +91,15 @@ describe("ADR-306 G3 — category Canvas = scene", () => {
           expect(rects[i].fillAlpha).toBe(m.fillOpacity);
       });
       const paths = shapes.filter((s) => s.type === "path");
-      const scenePaths = scene.marks.filter((m) => m.kind === "path");
+      const scenePaths = scene.marks.filter(
+        (m) => m.kind === "path" || (m.kind === "rect" && m.fillGradient),
+      );
       expect(paths.map((p) => p.d)).toEqual(
-        scenePaths.map((m) => m.kind === "path" && m.d),
+        scenePaths.map((m) =>
+          m.kind === "path"
+            ? m.d
+            : m.kind === "rect" && barRectPath(m.x, m.y, m.w, m.h, m.radius),
+        ),
       );
       // paint 역할 칠의 불투명도 = scene 의 fillOpacity (미지정 1 — DOM 과 같은 기본값).
       paths.forEach((p, i) => {

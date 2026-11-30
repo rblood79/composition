@@ -19,6 +19,28 @@ export function circlePath(cx: number, cy: number, radius: number): string {
   return `M ${left} ${y} A ${r} ${r} 0 1 1 ${right} ${y} A ${r} ${r} 0 1 1 ${left} ${y} Z`;
 }
 
+/**
+ * 점 자리 (reaviz `PointSeries` `show` — `true` · `"first"` · `"last"` · `"hover"`, 2026-12-01) — line · area 의
+ * `dotPosition`. `hover` 는 우리 `showDots: false` + 가리킨 점 (Recharts `activeDot`) 과 같아 값으로 두지 않는다.
+ */
+export type ChartDotPosition = "all" | "first" | "last";
+
+export function chartDotPosition(props: {
+  chartType?: unknown;
+  dotPosition?: unknown;
+}): ChartDotPosition {
+  return (props.chartType === "line" || props.chartType === "area") &&
+    (props.dotPosition === "first" || props.dotPosition === "last")
+    ? props.dotPosition
+    : "all";
+}
+
+/** 시리즈의 점 (값 있는 점만, 범주 순서) 중 `position` 이 고른 것 — scene · DOM (CSS 로 나머지를 숨김) 공용 뜻. */
+export function dotsAt<T>(points: readonly T[], position: ChartDotPosition): T[] {
+  if (position === "all" || points.length === 0) return [...points];
+  return [position === "first" ? points[0] : points[points.length - 1]];
+}
+
 /** 선 두께에서 점 반지름 — shadcn 기본(선 2 / 점 r4) 비율. */
 export function dotRadius(strokeWidth: number): number {
   return Math.max(2, r2(strokeWidth * 1.6));

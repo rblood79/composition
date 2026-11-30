@@ -117,6 +117,7 @@ export type {
   ResolvedSeriesConfig,
 } from "./presentation";
 export {
+  barFillGradient,
   barRangeLinePath,
   barRectPath,
   barValueLabel,
@@ -126,6 +127,8 @@ export {
   chartBarSlots,
   chartBarStyle,
   chartRangeLineWidth,
+  STACKED_BAR_GRADIENT_STOPS,
+  stackedBarGradient,
 } from "./marks/bar";
 export type { ChartBarStyle } from "./marks/bar";
 export {
@@ -153,7 +156,14 @@ export {
 } from "./marks/area";
 export type { AreaOutline } from "./marks/area";
 export type { AreaMarks } from "./marks/area";
-export { buildDotMarks, circlePath, dotRadius } from "./marks/dots";
+export {
+  buildDotMarks,
+  chartDotPosition,
+  circlePath,
+  dotRadius,
+  dotsAt,
+} from "./marks/dots";
+export type { ChartDotPosition } from "./marks/dots";
 export {
   buildSeriesExtraMarks,
   SIZE_RANGE_DEFAULT,

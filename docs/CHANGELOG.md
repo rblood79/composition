@@ -14,6 +14,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > - [CHANGELOG-2026-H1-archived.md](./CHANGELOG-2026-H1-archived.md) — 2026-02-22 ~ 06-30 (209 엔트리)
 > - [CHANGELOG-2025-archived.md](./CHANGELOG-2025-archived.md) — 2025 + 2026-02-15 이전 in-progress mixed 분량 (2026-05-15 아카이빙)
 
+## [Chart reaviz 기본 그리기 대조 — 누적 막대 · marimekko · heatmap · 점 자리] - 2026-12-01
+
+### Changed
+
+- **누적 막대 칸 · 값 끝 선** (사용자 「추천 순서대로」 1번 묶음 — reaviz `StackedBarSeries` · `StackedNormalizedBarSeries`):
+  - 누적 · 100 % 누적 막대의 칸 칠이 칸마다 바닥선 쪽 끝 5 % 0.1 → 90 % 0.7 gradient (그전 = 나란히 막대와 같은 0.3 → 80 % 1). 값 끝 선 (`rangeLines`, 3px) 은 값이 없으면 누적일 때 켜져 그린다 — 패널 기준값도 같은 조건 (`defaultWhen`), 끄면 `false` 가 저장된다.
+  - 위치: `marks/bar.ts` `barFillGradient` · `stackedBarGradient` · `chartBarStyle` (scene · Recharts 막대 shape 공용), `Chart.binding.ts` `rangeLines`.
+- **marimekko** (reaviz `MarimekkoBarSeries`): 열 사이 틈 3 → 10 px, 칸 사이 1px 틈 없이 누적 막대와 같은 칸 gradient + 칸 위 값 끝 선 3px. 끝 선은 marimekko 에도 「Range Lines」 칸으로 끈다. 위치: `families/category/blocks.ts`.
+- **heatmap 칸 간격 10 → 30 %** (reaviz `Heatmap` 이 기본 series 에 주는 `padding 0.3`): 8차 (2026-11-30) 의 10 % 는 `HeatmapSeries` 자체 기본값이라 차트로 쓸 때의 그림과 달랐다 — 그 값을 대체한다. calendar 는 자기 px 간격 (`cellGap`) 을 그대로 둔다. 위치: `families/matrix/grid.ts` `HEATMAP_CELL_PADDING`.
+
+### Added
+
+- **선 · 면 점 자리 `dotPosition`** (All · First · Last — reaviz `PointSeries` `show`): 점을 켰을 때만 보이는 칸. 값 있는 점 중 첫 · 끝 하나만 그린다. reaviz 의 `hover` 는 우리 「점 끄기 + 가리킨 점」 과 같아 값으로 두지 않았다.
+  - Canvas 는 scene (`marks/dots.ts` `dotsAt`), Publish 는 Recharts 점 층의 나머지 점을 CSS 로 숨긴다 (`ChartDotPositionStyle` — 객체 점은 점마다 고를 수 없고 함수 점은 축 끝 점을 반쪽으로 자른다).
+
+### Tests
+
+- `reavizDefaults.test.ts` (scene) · `reavizSeriesProps.browser.test.tsx` 누적 막대 gradient · 끝 선, 점 자리 DOM = scene, 차등 오라클 후보 (`rangeLines` 둘 · `dotPosition` · marimekko `rangeLines`), 그전 기본을 잰 테스트 5 곳 갱신 (누적 막대 2 · heatmap 2 · marimekko Skia 대조) · DOM host 대조 2 곳 (marimekko gradient 칸 = path, Recharts spike 는 끝 선 끔).
+- `adr306FamilyProps.test.ts` 의 family prop 목록에 앞 엔트리의 reaviz prop 18 개를 넣었다 (앞 엔트리가 갱신하지 않아 실패하던 것).
+- 원복 RED 8/8 (gradient · 끝 선 기본 · 열 틈 · heatmap 간격 · 점 자리 scene · DOM 숨김 · DOM 쌓기 모드 · marimekko 끝 선). live `chart-reaviz-defaults-live.mjs` 5/5.
+
 ## [Chart 프로퍼티 — 종류에 안 맞는 칸 정리 · 누락된 reaviz prop 추가] - 2026-12-01
 
 ### Fixed

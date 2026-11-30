@@ -151,13 +151,15 @@ const ALTERNATIVES: Record<string, unknown[]> = {
   barPadding: [40],
   barGap: [4],
   guideBar: [true],
-  rangeLines: [true],
+  rangeLines: [true, false],
   valueLabelPosition: ["center", "bottom"],
   padAngle: [4],
   cornerRadius: [6],
   explode: [true],
   lineWidth: [1],
   dotRadius: [8],
+  // 2026-12-01 — reaviz 기본 그리기 대조 (점 자리 — 점을 켰을 때만 보인다).
+  dotPosition: ["first", "last"],
 };
 
 /** scene 이 아니라 Preview · Publish 의 실행 상태가 읽는 prop — 「보이는데 안 읽힘」 검사에서 뺀다. */
@@ -334,7 +336,9 @@ const FAMILY_ALTERNATIVES: Record<string, unknown[]> = {
   fillPattern: ["stripes"],
   // 2026-12-01 — reaviz 프로퍼티 대응 (gauge 모서리 · sparkline 곡선 · heatmap · calendar 칸 · sankey · treemap).
   cornerRadius: [8],
-  cellPadding: [30],
+  cellPadding: [10],
+  // 2026-12-01 — marimekko 값 끝 선 (기본 켬).
+  rangeLines: [false],
   cellRadius: [0, 6],
   nodeAlign: ["left", "right", "center"],
   nodeLabelPosition: ["inside"],

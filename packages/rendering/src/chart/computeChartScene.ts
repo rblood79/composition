@@ -40,7 +40,12 @@ import { chartFamilyAvailable, getChartFamily } from "./families/registry";
 import { buildAreaMarks } from "./marks/area";
 import { buildBarMarks, chartBarPadding, chartBarStyle } from "./marks/bar";
 import { buildWindowTrackMarks } from "./marks/windowTrack";
-import { buildDotMarks, dotRadius } from "./marks/dots";
+import {
+  buildDotMarks,
+  chartDotPosition,
+  dotRadius,
+  dotsAt,
+} from "./marks/dots";
 import type { ResolvedReferenceLine } from "./presentation";
 import {
   buildPolarReferenceLineMarks,
@@ -603,7 +608,7 @@ export function computeChartScene(
     si: number,
   ): void => {
     const dot = buildDotMarks(
-      points,
+      dotsAt(points, chartDotPosition(props)),
       grid.series[si].seriesIndex,
       dotRadius(metrics.strokeWidth),
     );

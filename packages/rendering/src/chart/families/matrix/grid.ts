@@ -245,13 +245,13 @@ export function heatmapScene(ctx: CategoryContext) {
   truncated(ctx, nx * ny, model.xs.length * model.ys.length);
   const cw = plotW / Math.max(1, nx);
   const ch = plotH / Math.max(1, ny);
-  // 칸 모양 = reaviz `HeatmapSeries` (8차 1번): 간격 = 짧은 변의 10 % (`padding 0.1` — 가로 · 세로 같은 값) ·
-  //   모서리 2. 5px 이하 칸은 간격 없이 (틈이 화소보다 얇아 번진다).
+  // 칸 모양 = reaviz `Heatmap` (8차 1번 → 2026-12-01 기본 그리기 대조): 간격 = 짧은 변의 30 % (`Heatmap` 이 기본
+  //   series 에 주는 `<HeatmapSeries padding={0.3} />` — 가로 · 세로 같은 값. 8차의 10 % 는 series 자체 기본값이라
+  //   차트로 쓸 때의 그림과 달랐다) · 모서리 2. 5px 이하 칸은 간격 없이 (틈이 화소보다 얇아 번진다).
   //   간격 · 모서리는 고를 수 있다 (reaviz `HeatmapSeries` `padding` · `HeatmapCell` `rx` → `cellPadding` (%) ·
-  //   `cellRadius` (px) — 2026-12-01). reaviz `Heatmap` 이 기본 series 에 주는 값은 0.3 이다 — 우리 기본 10 % 는
-  //   series 자체의 기본값.
+  //   `cellRadius` (px) — 2026-12-01).
   const short = Math.min(cw, ch);
-  const pad = numberOption(props.cellPadding, 10, 0, 50) / 100;
+  const pad = numberOption(props.cellPadding, HEATMAP_CELL_PADDING, 0, 50) / 100;
   const gap = short > 5 ? short * pad : 0;
   const rad = Math.min(numberOption(props.cellRadius, 2, 0, 20), short / 4);
   const span = Math.max(1e-9, model.top - model.min) || 1;
@@ -389,6 +389,9 @@ export function heatmapScene(ctx: CategoryContext) {
   ];
   return sceneOf(ctx, { marks: [...marks, ...texts], axes, targets });
 }
+
+/** heatmap 칸 간격 기본 (짧은 변의 %, reaviz `Heatmap` 기본 series `padding 0.3`). */
+export const HEATMAP_CELL_PADDING = 30;
 
 // ── calendar ───────────────────────────────────────────────────────────────
 

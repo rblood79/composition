@@ -272,7 +272,7 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     ],
     "Default",
     // reaviz `Line` `strokeWidth` → `lineWidth` (2026-12-01).
-    [...LINE_OPTIONS, "fillPattern", "glow", "lineWidth"],
+    [...LINE_OPTIONS, "fillPattern", "glow", "lineWidth", "dotPosition"],
   ),
   descriptor(
     "bar",
@@ -314,7 +314,7 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       ["dots", "Dots", { showDots: true }],
     ],
     "Default",
-    [...LINE_OPTIONS, "glow", "lineWidth"],
+    [...LINE_OPTIONS, "glow", "lineWidth", "dotPosition"],
   ),
   descriptor(
     "pie",
@@ -634,7 +634,8 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     { showLegend: true, showGrid: true },
     [],
     "Default",
-    [],
+    // reaviz `MarimekkoBarSeries` `rangeLines` (기본 켬 — 값이 없으면 그린다, binding `defaultWhen`).
+    ["rangeLines"],
   ),
   descriptor(
     "stream",

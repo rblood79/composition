@@ -565,6 +565,8 @@ export interface ChartProps {
   explode?: boolean;
   /** 선 두께 px (line · area, 기본 rule `chart.lineWidth` — reaviz `Line` `strokeWidth`). */
   lineWidth?: number;
+  /** 점 자리 (line · area 의 `showDots` — 전부 · 첫 점 · 끝 점, reaviz `PointSeries` `show`). */
+  dotPosition?: "all" | "first" | "last";
   /** 범위 띠 아래 · 위 경계 필드 (line · area — 값 필드와 같은 순서). */
   lowerFields?: readonly string[];
   upperFields?: readonly string[];

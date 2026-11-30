@@ -716,7 +716,7 @@ export const chartBinding: PrimitiveBinding = {
         min: 0,
         max: 50,
         step: 1,
-        defaultWhen: [{ when: readingIs("cellPadding"), value: 10 }],
+        defaultWhen: [{ when: readingIs("cellPadding"), value: 30 }],
         visibleWhen: readingIs("cellPadding"),
       },
       cellRadius: {
@@ -831,6 +831,19 @@ export const chartBinding: PrimitiveBinding = {
         kind: "boolean",
         label: "Range Lines",
         section: "appearance",
+        // 누적 막대는 값이 없으면 켜져 그린다 (reaviz 누적 막대 기본 — `chartBarStyle`).
+        defaultWhen: [
+          { when: { key: "chartType", equals: "marimekko" }, value: true },
+          {
+            when: {
+              all: [
+                { key: "chartType", equals: "bar" },
+                { key: "stackType", oneOf: ["stacked", "expand"] },
+              ],
+            },
+            value: true,
+          },
+        ],
         visibleWhen: readingIs("rangeLines"),
       },
       valueLabelPosition: {
@@ -865,6 +878,21 @@ export const chartBinding: PrimitiveBinding = {
         step: 0.5,
         defaultWhen: [{ when: readingIs("lineWidth"), value: 3 }],
         visibleWhen: readingIs("lineWidth"),
+      },
+      // 점 자리 (reaviz `PointSeries` `show` — first · last, 2026-12-01). 점을 켰을 때만 (`hover` 는 점 끄기와 같다).
+      dotPosition: {
+        kind: "enum",
+        label: "Dot Position",
+        section: "appearance",
+        options: [
+          { value: "all", label: "All" },
+          { value: "first", label: "First" },
+          { value: "last", label: "Last" },
+        ],
+        defaultWhen: [{ when: readingIs("dotPosition"), value: "all" }],
+        visibleWhen: {
+          all: [readingIs("dotPosition"), { key: "showDots", equals: true }],
+        },
       },
       // ── ADR-306 Phase 5 — 기존 종류 보강 (breakdown §2.1) ──
       endLabels: {

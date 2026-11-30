@@ -27,6 +27,8 @@ import {
   chartBarPadding,
   chartBarSlots,
   chartBarStyle,
+  barFillGradient,
+  chartDotPosition,
   chartRangeLineWidth,
   chartPieShape,
   radarFillGradient,
@@ -36,12 +38,12 @@ import {
   pieOuterRadius,
   pieSliceOuter,
   roundedSlicePath,
-  areaFillGradient,
   barValueLabel,
   buildAreaMarks,
   pointValueLabel,
   resolveAreaStack,
   type AreaOutline,
+  type StackMode,
   CHART_INVALID_SETTINGS_TEXT,
   chartEdgeToEdge,
   chartValueLabelBox,
@@ -304,8 +306,24 @@ function pieSliceShape(
   };
 }
 
+/** 점 자리 first · last 의 점 class — 같은 점 층 (`recharts-line-dots` · `recharts-area-dots`) 의 다른 점을 숨긴다. */
+const CHART_DOT_ONLY_CLASS = {
+  first: "chart-dot-only-first",
+  last: "chart-dot-only-last",
+} as const;
+
 /**
- * 막대 shape — 상자 path 하나를 scene `bar.ts` 와 같은 gradient (`areaFillGradient` — 바닥선 쪽 0.3 → 80 %
+ * 점 층에는 값 있는 점만 요소가 된다 (Recharts `Dot` 은 좌표가 없으면 그리지 않는다) — 첫 · 끝 요소 = scene `dotsAt`
+ * 의 첫 · 끝 점.
+ */
+function ChartDotPositionStyle() {
+  return (
+    <style>{`.${CHART_DOT_ONLY_CLASS.first}:not(:first-child),.${CHART_DOT_ONLY_CLASS.last}:not(:last-child){display:none}`}</style>
+  );
+}
+
+/**
+ * 막대 shape — 상자 path 하나를 scene `bar.ts` 와 같은 gradient (`barFillGradient` — 바닥선 쪽 0.3 → 80 %
  * 지점 1, 2026-11-29) 로 채운다. 바닥선 (값 0 의 화면 좌표) 과 방향은 차트마다 달라 shape 를 만들어 쓴다.
  */
 function plainBarShape(
@@ -322,6 +340,8 @@ function plainBarShape(
     /** 모서리 (`barRadius`) · 값 끝 선 두께 (`rangeLines` — 0 이면 없음). scene `chartBarStyle` 과 같은 값. */
     radius?: number;
     rangeLine?: number;
+    /** 누적 칸 gradient (`barFillGradient`) — scene 과 같은 쌓기 모드. */
+    stackMode?: StackMode;
   } = {},
 ) {
   return function PlainBarShape(props: BarShapeProps) {
@@ -365,7 +385,12 @@ function plainBarShape(
         width={width}
         height={height}
         fill={fill}
-        gradient={areaFillGradient(box, orientation, zero)}
+        gradient={barFillGradient(
+          box,
+          orientation,
+          zero,
+          fx.stackMode ?? "none",
+        )}
         stroke={stroke}
         strokeWidth={strokeWidth}
         stripesMask={fx.stripesMask}
@@ -940,12 +965,15 @@ function SeriesRechartsChart({
     // 막대 shape — scene `bar.ts` 와 같은 바닥선 (값 0) · 방향의 gradient.
     // 막대 모양 (reaviz `Bar` · `BarSeries` 프로퍼티 — scene `chartBarStyle` 과 같은 값, 2026-12-01).
     const barStyle = chartBarStyle(props);
+    // 점 자리 (scene `dotsAt` 과 같은 뜻 — 값 있는 점 중 첫 · 끝).
+    const dotPosition = chartDotPosition(props);
     const barShape = plainBarShape(props.orientation, value(0), {
       ...(fxStripes ? { stripesMask: `${fxId}-mask` } : {}),
       glow: fxGlow,
       scope: fxId,
       radius: barStyle.radius,
       rangeLine: barStyle.rangeLines ? chartRangeLineWidth(stackMode) : 0,
+      stackMode,
     });
     const barSlots = chartBarSlots(band.bandwidth, keys.length, barStyle.gap);
     // ADR-306 Phase 5 — 보강 마크: scene 과 같은 builder · 같은 band · value (범위 띠 · 끝 이름표 · 산점도
@@ -1087,6 +1115,7 @@ function SeriesRechartsChart({
               ),
             )}
             <ChartLegendFocusStyle keys={focusKeys} />
+            {dotPosition !== "all" && <ChartDotPositionStyle />}
             {props.chartType === "scatter"
               ? null
               : extras.front.map((mark, i) =>
@@ -1675,7 +1704,12 @@ function SeriesRechartsChart({
                       fillOpacity: 0.85,
                       clipDot: false,
                       // 점은 Recharts 가 시리즈 층 밖 (z 층) 에 그려 층의 흐리기가 닿지 않는다 — 점마다 표시.
-                      className: seriesKey(si),
+                      //   점 자리 first · last (`dotPosition`) 는 나머지를 CSS 로 숨긴다 (`ChartDotPositionStyle` —
+                      //   Recharts 객체 점은 점마다 고를 수 없고, 함수 점은 축 끝 점을 자른다).
+                      className:
+                        dotPosition === "all"
+                          ? seriesKey(si)
+                          : `${seriesKey(si)} ${CHART_DOT_ONLY_CLASS[dotPosition]}`,
                     }
                   : (entry: {
                       cx?: number;

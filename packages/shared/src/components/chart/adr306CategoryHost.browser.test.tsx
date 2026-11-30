@@ -8,6 +8,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { Chart } from "../Chart";
 import {
+  barRectPath,
   CHART_DEFAULT_PROPS,
   CHART_DESCRIPTORS,
   chartPaintVar,
@@ -165,6 +166,14 @@ function compare(scene: ChartScene) {
     const at = (n: number) => n;
     switch (mark.kind) {
       case "rect":
+        // gradient 칸 (marimekko — 2026-12-01) 은 DOM · Skia 모두 같은 상자 path (`GradientRect` · `barRectPath`).
+        if (mark.fillGradient) {
+          expect(el.tagName).toBe("path");
+          expect(el.getAttribute("d")).toBe(
+            barRectPath(mark.x, mark.y, mark.w, mark.h, mark.radius),
+          );
+          break;
+        }
         expect(el.tagName).toBe("rect");
         expect(box.left - origin.left).toBeCloseTo(at(mark.x), 0);
         expect(Math.abs(box.left - origin.left - mark.x)).toBeLessThanOrEqual(
