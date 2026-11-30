@@ -163,8 +163,11 @@ export function resolveChartLayout(
   // 누적은 시리즈가 2개 이상일 때만 의미가 있다 (1개면 expand 가 전부 100% 가 된다).
   //   line 은 `stackType` 을 읽지 않는다 — 선은 쌓지 않아 (Recharts `Line` 에 stackId 없음) 축만 누적
   //   범위가 되면 선 · 값 라벨이 plot 밖에 놓인다 (expand: 원래 값이 0~100 축 위). 사용자 결정 2026-11-29.
+  //   radar 도 읽지 않는다 (ADR-207 R8 — scene `computePolarScene` 과 같다). 누적 막대에서 radar 로 바꾸면
+  //   stackType 이 남아 DOM 만 누적 범위로 다각형 · 기준선 원을 작게 그렸다 (Codex 판독 2026-11-30).
   const stackMode: StackMode =
     props.chartType !== "line" &&
+    props.chartType !== "radar" &&
     grid.series.length > 1 &&
     props.stackType !== "dodged"
       ? props.stackType

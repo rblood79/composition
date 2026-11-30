@@ -11,12 +11,16 @@
  */
 import type { LinearScale } from "../scales";
 import { r2 } from "../scales";
+import { polarPoint, radiusScale } from "../polar";
+import type { PolarCenter } from "../polarAxes";
+import { radialValueAngle } from "./radial";
 import type { ResolvedReferenceLine } from "../presentation";
 import type {
   ChartLineType,
   ChartOrientation,
   LineMark,
   Mark,
+  PathMark,
   Rect,
   TextMark,
 } from "../types";
@@ -89,6 +93,99 @@ export function buildReferenceLineMarks(
           role: "reference",
         };
     bucket.push(label);
+  }
+  return out;
+}
+
+export interface PolarReferenceLineInput {
+  chartType: "radar" | "radial";
+  lines: readonly ResolvedReferenceLine[];
+  center: PolarCenter;
+  /** 값 범위 (눈금 domain — 기준선 값이 이미 들어 있다). */
+  domain: readonly [number, number];
+  /** radial 의 값 각도 범위 (`ChartProps.startAngle` · `endAngle`). radar 는 읽지 않는다. */
+  startAngle: number;
+  endAngle: number;
+  fontSize: number;
+}
+
+/**
+ * radar · radial 기준선 (사용자 결정 2026-11-30 — reaviz 대조 7차 2번, reaviz `RadialValueMarker`). 값 축이
+ * 반지름인 radar 는 그 반지름의 원, 값 축이 각도인 radial 은 그 각도의 방사선 (안쪽 → 바깥 반지름). 위치 식은
+ * 데이터 마크와 같다 — radar `radiusScale` (격자 원과 같은 scale) · radial `radialValueAngle` (호와 같은 식).
+ * 이름표: 원은 안쪽 12 시 바로 아래 오른쪽 (원 밖 12 시는 첫 범주 이름 자리), 방사선은 바깥 끝 (오른쪽 절반이면 오른쪽으로, 왼쪽 절반이면 왼쪽으로).
+ */
+export function buildPolarReferenceLineMarks(
+  input: PolarReferenceLineInput,
+): ReferenceLineMarks {
+  const { lines, center, domain, fontSize } = input;
+  const out: ReferenceLineMarks = { back: [], front: [] };
+  if (lines.length === 0) return out;
+  const gap = r2(fontSize * 0.3);
+  const radius = radiusScale(domain, [center.inner, center.outer]);
+  const angle = radialValueAngle(domain, input.startAngle, input.endAngle);
+  // 값 범위 (극좌표는 0 아래가 없다 — `radiusScale` · `radialValueAngle` 과 같은 접기) 밖의 기준선은 그리지
+  //   않는다. 두 scale 은 끝에 붙이므로 그리면 다른 값 (고정 끝 · 0) 자리에 놓인다 — 고정 `valueMax` 위 값 ·
+  //   음수 (Codex 판독 2026-11-30).
+  const lo = Math.max(0, domain[0]);
+  const hi = Math.max(lo, domain[1]);
+  const eps = (hi - lo) * 1e-9;
+  for (const line of lines) {
+    if (line.value < lo - eps || line.value > hi + eps) continue;
+    const dash = CHART_REFERENCE_DASH[line.lineType];
+    const bucket = line.layer === "back" ? out.back : out.front;
+    let label: TextMark | null = null;
+    if (input.chartType === "radar") {
+      const r = radius(line.value);
+      if (!(r > 0)) continue;
+      const { x, y } = center;
+      const mark: PathMark = {
+        kind: "path",
+        d: `M ${r2(x - r)} ${y} A ${r} ${r} 0 1 0 ${r2(x + r)} ${y} A ${r} ${r} 0 1 0 ${r2(x - r)} ${y} Z`,
+        bbox: { x: r2(x - r), y: r2(y - r), w: r2(r * 2), h: r2(r * 2) },
+        role: "reference",
+      };
+      if (dash) mark.dash = dash;
+      bucket.push(mark);
+      if (line.label !== undefined)
+        // 원 안쪽 12 시 바로 아래 — 원 밖 12 시는 첫 범주 이름 자리다 (live 2026-11-30 겹침).
+        label = {
+          kind: "text",
+          x: r2(x + gap),
+          y: r2(y - r + gap),
+          text: line.label,
+          anchor: "start",
+          baseline: "top",
+          role: "reference",
+        };
+    } else {
+      const at = angle.originAngle + angle.toAngle(line.value);
+      const from = polarPoint(center.x, center.y, center.inner, at);
+      const to = polarPoint(center.x, center.y, center.outer, at);
+      const mark: LineMark = {
+        kind: "line",
+        x1: from.x,
+        y1: from.y,
+        x2: to.x,
+        y2: to.y,
+        role: "reference",
+      };
+      if (dash) mark.dash = dash;
+      bucket.push(mark);
+      if (line.label !== undefined) {
+        const right = Math.sin((at * Math.PI) / 180) >= 0;
+        label = {
+          kind: "text",
+          x: r2(to.x + (right ? gap : -gap)),
+          y: r2(to.y - gap),
+          text: line.label,
+          anchor: right ? "start" : "end",
+          baseline: "bottom",
+          role: "reference",
+        };
+      }
+    }
+    if (label) bucket.push(label);
   }
   return out;
 }

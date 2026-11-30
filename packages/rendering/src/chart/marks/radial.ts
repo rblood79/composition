@@ -98,6 +98,37 @@ function arcMark(
   };
 }
 
+/**
+ * radial 의 값 → 각도 (도, 12시 = 0 시계). 호 (`buildRadialMarks`) 와 기준선
+ * (`buildPolarReferenceLineMarks`) 이 같은 식을 쓴다. `toAngle` 은 `originAngle` 에서 잰 각도다.
+ */
+export function radialValueAngle(
+  domain: readonly [number, number],
+  startAngle: number,
+  endAngle: number,
+): {
+  originAngle: number;
+  totalSweep: number;
+  toAngle: (value: number) => number;
+} {
+  // 값 → 각도. domain 하한은 0 으로 접는다 (`radiusScale` 과 같은 규약 — 극좌표에
+  //   "축 아래" 가 없다). 상한이 domain 폭을 다 쓰면 한 바퀴다.
+  const d0 = Math.max(0, domain[0]);
+  const d1 = Math.max(d0, domain[1]);
+  const width = d1 - d0;
+  // 값이 도는 각도 폭. 뒤집힌 범위·0·한 바퀴 초과는 전부 한 바퀴로 접는다 —
+  //   반원 게이지(0~180) 같은 부분 범위만 그대로 쓴다.
+  const rawSweep = endAngle - startAngle;
+  const totalSweep = rawSweep > 0 && rawSweep < 360 ? rawSweep : 360;
+  const originAngle = Number.isFinite(startAngle) ? startAngle : 0;
+  const toAngle = (value: number): number => {
+    if (!Number.isFinite(value) || width === 0) return 0;
+    const t = Math.min(1, Math.max(0, (value - d0) / width));
+    return r2(t * totalSweep);
+  };
+  return { originAngle, totalSweep, toAngle };
+}
+
 export function buildRadialMarks(input: RadialMarkInput): RadialMarks {
   const {
     grid,
@@ -124,21 +155,11 @@ export function buildRadialMarks(input: RadialMarkInput): RadialMarks {
 
   const ringSpan = span / count;
   const thickness = radialRingThickness(ringSpan);
-  // 값 → 각도. domain 하한은 0 으로 접는다 (`radiusScale` 과 같은 규약 — 극좌표에
-  //   "축 아래" 가 없다). 상한이 domain 폭을 다 쓰면 한 바퀴다.
-  const d0 = Math.max(0, domain[0]);
-  const d1 = Math.max(d0, domain[1]);
-  const width = d1 - d0;
-  // 값이 도는 각도 폭. 뒤집힌 범위·0·한 바퀴 초과는 전부 한 바퀴로 접는다 —
-  //   반원 게이지(0~180) 같은 부분 범위만 그대로 쓴다.
-  const rawSweep = endAngle - startAngle;
-  const totalSweep = rawSweep > 0 && rawSweep < 360 ? rawSweep : 360;
-  const originAngle = Number.isFinite(startAngle) ? startAngle : 0;
-  const toAngle = (value: number): number => {
-    if (!Number.isFinite(value) || width === 0) return 0;
-    const t = Math.min(1, Math.max(0, (value - d0) / width));
-    return r2(t * totalSweep);
-  };
+  const { originAngle, totalSweep, toAngle } = radialValueAngle(
+    domain,
+    startAngle,
+    endAngle,
+  );
   const palette = Math.max(1, seriesCount);
   // 시리즈가 하나면 색을 가르는 축이 **범주**다 (pie 와 같은 규약 — 링 하나에
   //   조각도 하나뿐이라 시리즈 색으로 칠하면 전부 같은 색이 된다).

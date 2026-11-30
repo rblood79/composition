@@ -39,6 +39,7 @@ import {
   useChartZoom,
 } from "./chartInteraction";
 import { useChartInks } from "./useChartInks";
+import { startChartCount } from "./chartCount";
 
 function hitTarget(
   targets: readonly ChartTarget[],
@@ -201,6 +202,7 @@ export function FamilySceneHost({
   );
   const inks = useChartInks(marksRef, inkIndices);
   const shownFor = useRef<string | null>(null);
+  const stopCount = useRef<(() => void) | null>(null);
   useEffect(() => {
     // 진입 한 번 — 같은 차트가 다시 그려질 때 (크기 · 값 변경) 는 되풀이하지 않는다.
     const node = marksRef.current;
@@ -215,6 +217,30 @@ export function FamilySceneHost({
       fill: "backwards",
     });
   });
+  // gauge 가운데 숫자 — 진입 animation 과 같은 시간 동안 세어 올린다 (`TextMark.count`, 7차 3번). 세는 글자가
+  //   처음 그려질 때 한 번 — family 그리기 모듈은 늦게 올 수 있어 (`familyEpoch`) 첫 렌더에는 글자가 없다.
+  const hasCount = useMemo(
+    () => scene.marks.some((m) => m.kind === "text" && m.count !== undefined),
+    [scene],
+  );
+  const countedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!animate || !hasCount || countedFor.current === props.chartType) return;
+    countedFor.current = props.chartType;
+    stopCount.current?.();
+    stopCount.current = startChartCount(() => marksRef.current, {
+      duration: animation.animationDuration,
+      delay: animation.animationBegin,
+      format: formatValue,
+    });
+  });
+  // animation 을 끄면 세던 숫자를 바로 마지막 글자로 멈춘다 (Codex 판독 2026-11-30 — 끈 뒤에도 셌다).
+  useEffect(() => {
+    if (animate) return;
+    stopCount.current?.();
+    stopCount.current = null;
+  }, [animate]);
+  useEffect(() => () => stopCount.current?.(), []);
 
   const chart = (
     <ScatterChart

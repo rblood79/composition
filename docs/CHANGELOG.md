@@ -13,6 +13,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > - [CHANGELOG-2026-H1-archived.md](./CHANGELOG-2026-H1-archived.md) — 2026-02-22 ~ 06-30 (209 엔트리)
 > - [CHANGELOG-2025-archived.md](./CHANGELOG-2025-archived.md) — 2025 + 2026-02-15 이전 in-progress mixed 분량 (2026-05-15 아카이빙)
 
+## [Chart reaviz 대조 7차 — 호 hover · 원형 기준선 · gauge 숫자 세기] - 2026-11-30
+
+reaviz 16.2.2 소스 (`PieArc` · `RadialBar` · `RadialValueMarker` · `Count`) 와 남은 항목을 대조한 뒤 사용자가 고른 1 · 2 · 3번 (2026-11-30 「권장 묶음」). Brush 모양 · Zoom Pan · 고정 hex 팔레트 · 직선 기준선은 대조만 하고 바꾸지 않았다.
+
+### Added
+
+- **radar · radial 기준선 (`referenceLines`)**: 직교 차트만 받던 기준선을 원형 좌표 두 종류에도 그린다 — radar 는 값 = 반지름이라 그 자리의 **원** (reaviz `RadialValueMarker`), radial 은 값 = 각도라 그 각도의 **방사선** (안쪽 → 바깥 반지름). 위치 식은 데이터 마크와 같다 (radar `radiusScale` · radial `radialValueAngle` — 호와 같은 함수로 꺼냄), 데이터 밖 값은 값 범위를 넓힌다, 선 모양 · 층 · 이름표도 직교 차트와 같다. 이름표: 원은 안쪽 12 시 아래 (밖 12 시는 첫 범주 이름 자리), 방사선은 바깥 끝. Canvas · DOM 이 같은 builder (`buildPolarReferenceLineMarks`) 를 부르고, path 의 `reference` 역할 색을 두 consumer 에 더했다. 패널의 기준선 칸도 radar · radial 에서 보인다. pie 는 여전히 받지 않는다.
+
+### Changed
+
+- **원형 · radial 호 hover — 가리킨 호만 밝게**: 6차 막대 hover 와 같은 밝기 filter (1.2 배) 를 Recharts `activeShape` 로 건다 (reaviz `brighten(0.5)`). pie 는 가리킨 조각 하나, radial 은 가리킨 범주의 링. Preview · Publish 만 (Canvas 는 hover 가 없다).
+- **gauge 가운데 숫자 세기 (reaviz `Count`)**: 진입 animation 이 켜져 있으면 숫자가 최솟값에서 값까지 같은 숫자 형식 · 같은 시간으로 세어 올라 마지막 값에서 멈춘다 (ease-out, 소수 자리는 마지막 값의 자리까지). scene 의 글자에 `count` 를 싣고 Preview · Publish 가 React 가 그린 글자 노드의 값만 바꾼다 — Canvas 는 처음부터 마지막 값. family 그리기 모듈이 늦게 오거나 Recharts 가 글자를 다음 commit 에 붙여도 글자가 처음 보인 때부터 센다.
+
+### Fixed
+
+- **누적 설정이 남은 radar — DOM 만 누적 값 범위로 그림**: 누적 막대에서 radar 로 바꾸면 `stackType` 이 남는데 (종류 변경은 값을 보존), DOM layout 만 그것을 읽어 값 범위를 누적 합 (190 → 200) 으로 잡았다. Canvas 는 radar 가 누적을 무시해 (ADR-207 R8) [0, 100] — DOM 의 다각형 · 기준선 원이 Canvas 의 절반 크기였다.
+  - **Why**: `layout.ts` 의 누적 판정이 line 만 빼고 radar 를 빼지 않았다 (scene `computePolarScene` 은 뺐다). Codex 판독 2026-11-30.
+  - 위치: `packages/rendering/src/chart/layout.ts`
+- **원형 기준선의 0 아래 값**: radar 의 음수 기준선이 구멍 (= 0) 자리에, radial 의 음수 기준선이 시작 각도 (= 0) 에 그려졌다 — 두 scale 이 범위 밖 값을 끝에 붙인다. 값 범위 밖 기준선은 그리지 않고, 0 아래 값은 값 범위 계산에도 넣지 않는다 (넣으면 nice 끝 · 눈금이 바뀌어 데이터 축이 달라졌다 — 데이터 최대 37 에 -100 이면 끝 40 → 50). Canvas · DOM 이 같은 `referenceValues(presentation, chartType)` 를 부른다.
+- **gauge 숫자 세기 — 끄면 바로 멈춤**: 세는 도중 animation 을 끄면 (Compare Mode 처럼 편집을 실시간으로 받는 화면) 끝까지 계속 셌다. 끄면 마지막 글자로 바로 멈춘다. 마지막 글자는 처음 본 값이 아니라 React 가 지금 그린 글자 (`data-chart-count-text`) 에서 읽는다 — 세는 중 값이 바뀌어도 새 값으로 끝난다.
+
+### Tests
+
+- `polarReferenceLine.test.ts` (새 — 진단 · radar 원 · 범위 넓힘 · radial 방사선 각도 · 층 · 이름표 자리), `kpi.test.ts` (gauge `count`), `chartHoverDesign.browser.test.tsx` (pie · radial hover), `adr217ReferenceLine.browser.test.tsx` (radar · radial DOM = scene), `chartCount.browser.test.tsx` (새 — 세기 · animation 끔). 원복 RED 6/6 (pie · radial `activeShape`, 지원 목록, DOM 원형 분기, gauge `count`, host 세기 호출) — 모두 바이트 복원.
+- live (`apps/builder/scripts/chart-7th-live.mjs`, headed Chrome): Canvas 여섯 차트 · 패널 기준선 칸 (radar · radial 있음, pie 없음) · Publish pie 조각 hover 1 개 · radial 범주 링 · radar 파선 원 + 이름표 · radial 방사선 + 이름표 · gauge 0 → 151 세기 · animation 을 끄고 연 Publish 의 숫자는 처음부터 151 (2 초 119 표본) · 누적이 남은 radar 의 원 = 누적 없는 radar 의 원 (357.55) · 0 아래 radar 기준선은 그리지 않고 radar 가 기준선 없을 때와 같음 — 9/9, page error 0. 첫 live 캡처에서 radar 이름표가 첫 범주 이름과 겹쳐 원 안쪽으로 옮겼다. 세는 도중 끄기 · 값 바꾸기는 Publish 가 실시간 편집을 받지 않아 `chartCount.browser.test.tsx` 가 실제 다시 그리기로 본다 (수정 전 RED).
+
 ## [Chart 호 두께 — Arc Width 하나로 (gauge · pie · radial · sunburst · chord)] - 2026-11-30
 
 reaviz 대조 6차의 11번 (gauge 호 두께) 에서 시작해 호를 그리는 다섯 종류로 넓혔다. 사용자 결정 2026-11-30 — 「기본을 arcWidth 키로 Thin · Medium · Thick 으로 두고 사용자 커스텀 값으로 입력」 → Custom 은 반지름의 %, pie 에 Full 추가, 저장된 구멍 값 (`innerRadius`) 은 초기화.

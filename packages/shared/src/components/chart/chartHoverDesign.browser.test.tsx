@@ -4,13 +4,18 @@
  * - 툴팁: 값 줄 앞 시리즈 색 띠 · 제목이 값 줄보다 큰 글자 · 15 줄 상한 (`ChartTooltip`)
  * - 선 · 면: 점선 안내선 (`4 4` · 둥근 끝 · 축 색) — Recharts 기본 고정 회색 실선이 아니다
  * - 막대: 띠 없이 가리킨 범주의 막대만 밝게 (`ChartActiveBars`)
+ * - 원형 · radial: 가리킨 호만 같은 배율로 밝게 (`ChartActiveArcs` — 7차 1번)
  */
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { createChartInitialProps } from "@composition/rendering";
 import { Chart } from "../Chart";
-import { CHART_TOOLTIP_MAX_ROWS, ChartTooltip } from "./chartInteraction";
+import {
+  CHART_ACTIVE_BAR_BRIGHTNESS,
+  CHART_TOOLTIP_MAX_ROWS,
+  ChartTooltip,
+} from "./chartInteraction";
 
 let root: Root;
 let host: HTMLDivElement;
@@ -19,7 +24,7 @@ afterEach(() => {
   host?.remove();
 });
 
-function mount(type: "area" | "bar" | "line") {
+function mount(type: "area" | "bar" | "line" | "pie" | "radial") {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -199,3 +204,35 @@ it(`툴팁 줄 수 상한 — ${CHART_TOOLTIP_MAX_ROWS} 줄을 넘으면 나머�
   );
   expect(host.querySelectorAll("[data-chart-tooltip-row]")).toHaveLength(15);
 });
+
+for (const [type, sector] of [
+  ["pie", ".recharts-pie-sector path"],
+  ["radial", "path.recharts-radial-bar-sector"],
+] as const) {
+  it(`${type} hover — 가리킨 호만 막대와 같은 filter 로 밝다`, async () => {
+    mount(type);
+    await vi.waitFor(() =>
+      expect(host.querySelectorAll(sector).length).toBeGreaterThan(1),
+    );
+    const arcs = () =>
+      Array.from(host.querySelectorAll<SVGPathElement>(sector));
+    const brightArcs = () =>
+      arcs().filter((path) => path.closest("[data-chart-active-arc]"));
+    if (!host.querySelector(".react-aria-Chart-tooltip"))
+      expect(brightArcs()).toHaveLength(0);
+    // pie = 조각에 포인터 (항목 툴팁). radial 은 범주 툴팁이고 호의 상자 가운데가 빈 자리라 키보드로 연다.
+    if (type === "pie") await userEvent.hover(arcs()[1]);
+    else await openTooltip();
+    await vi.waitFor(() => expect(brightArcs().length).toBeGreaterThan(0));
+    const g = brightArcs()[0].closest<SVGGElement>("[data-chart-active-arc]")!;
+    const id = /#([^"')]+)/.exec(g.getAttribute("filter") ?? "")?.[1];
+    const filter = document.getElementById(id!)!;
+    expect(filter.tagName.toLowerCase()).toBe("filter");
+    expect(filter.querySelector("feFuncR")?.getAttribute("slope")).toBe(
+      String(CHART_ACTIVE_BAR_BRIGHTNESS),
+    );
+    // pie = 가리킨 조각 하나. radial = 가리킨 범주의 링 (시리즈 수만큼).
+    if (type === "pie") expect(brightArcs()).toHaveLength(1);
+    expect(brightArcs().length).toBeLessThan(arcs().length);
+  });
+}

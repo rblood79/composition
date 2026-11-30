@@ -77,6 +77,15 @@ export function renderText(
       // fontScale 은 부모 svg 의 font-size 기준 배율 — em 이라야 Skia 의
       //   metrics.fontSize 곱과 같은 값이 된다.
       fontSize={mark.fontScale ? `${mark.fontScale}em` : "inherit"}
+      // 세어 올리는 숫자 (`TextMark.count`) — 진입 animation 이 이 표시로 찾는다 (`useChartCount`).
+      {...(mark.count
+        ? {
+            "data-chart-count-from": mark.count.from,
+            "data-chart-count-to": mark.count.to,
+            // 마지막 글자 — 세기가 끝나거나 멈출 때 돌아갈 글자 (React 가 값이 바뀌면 같이 고친다).
+            "data-chart-count-text": mark.text,
+          }
+        : {})}
     >
       {mark.text}
     </text>
@@ -452,7 +461,9 @@ export function renderMark(
                   mark.role !== undefined
                   ? mark.role === "grid"
                     ? "var(--chart-grid, currentColor)"
-                    : "var(--chart-axis, currentColor)"
+                    : mark.role === "reference"
+                      ? "var(--chart-reference, currentColor)"
+                      : "var(--chart-axis, currentColor)"
                   : mark.strokeSeries !== undefined
                     ? seriesVar(mark.strokeSeries)
                     : "none"

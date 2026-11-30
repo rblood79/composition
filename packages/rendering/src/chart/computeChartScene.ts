@@ -41,7 +41,11 @@ import { buildAreaMarks } from "./marks/area";
 import { buildBarMarks } from "./marks/bar";
 import { buildWindowTrackMarks } from "./marks/windowTrack";
 import { buildDotMarks, dotRadius } from "./marks/dots";
-import { buildReferenceLineMarks } from "./marks/referenceLine";
+import type { ResolvedReferenceLine } from "./presentation";
+import {
+  buildPolarReferenceLineMarks,
+  buildReferenceLineMarks,
+} from "./marks/referenceLine";
 import { buildSeriesExtraMarks } from "./marks/seriesExtras";
 import {
   buildLineMarks,
@@ -60,7 +64,7 @@ import {
   linearScale,
   r2,
 } from "./scales";
-import { seriesLabel } from "./series";
+import { referenceValues, seriesLabel } from "./series";
 import type { SeriesGrid } from "./series";
 import { positionBand, timeScaleFor } from "./timeAxis";
 import type { ChartTimeAxisModel } from "./timeAxis";
@@ -161,6 +165,8 @@ interface PolarSceneInput {
   fontSize: number;
   labelText: ChartLabelFormatter;
   formatValue: (raw: number) => string;
+  /** 기준선 (radar = 원 · radial = 방사선) — 값 범위에도 들어간다. */
+  referenceLines: readonly ResolvedReferenceLine[];
 }
 
 /**
@@ -209,7 +215,12 @@ function computePolarScene(
     props.stackType !== "dodged"
       ? props.stackType
       : "none";
-  const ticks = chartValueTicks(props, grid, stackMode);
+  const ticks = chartValueTicks(
+    props,
+    grid,
+    stackMode,
+    referenceValues({ referenceLines: input.referenceLines }, props.chartType),
+  );
   const angle = angleScale(grid.categories.length);
   const value = radiusScale(ticks.domain, [center.inner, center.outer]);
 
@@ -285,10 +296,21 @@ function computePolarScene(
         //   (shadcn `chart-radial-*` 도 PolarGrid 를 쓰지 않는다).
         [];
 
+  // 기준선 — `back` 은 데이터 마크 앞, `front` 는 값 라벨 뒤 (직교 차트와 같은 순서).
+  const reference = buildPolarReferenceLineMarks({
+    chartType: props.chartType === "radar" ? "radar" : "radial",
+    lines: input.referenceLines,
+    center,
+    domain: ticks.domain,
+    startAngle: props.startAngle,
+    endAngle: props.endAngle,
+    fontSize,
+  });
+
   return {
     size,
     plot,
-    marks: [...marks, ...labels],
+    marks: [...reference.back, ...marks, ...labels, ...reference.front],
     axes,
     legend: legendBox
       ? buildLegend({
@@ -521,6 +543,7 @@ export function computeChartScene(
         fontSize,
         labelText,
         formatValue,
+        referenceLines: presentation.referenceLines,
       },
       diagnostics,
     );

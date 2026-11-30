@@ -3359,7 +3359,13 @@ const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
             : {}),
           ...(mark.role !== undefined
             ? {
-                stroke: mark.role === "grid" ? gridToken : axisToken,
+                // 기준선 path (radar 원 — 7차 2번) 는 기준선 토큰 (`LineMark` 와 같다).
+                stroke:
+                  mark.role === "grid"
+                    ? gridToken
+                    : mark.role === "reference"
+                      ? referenceToken
+                      : axisToken,
                 strokeWidth: mark.strokeWidth ?? 1,
               }
             : {}),

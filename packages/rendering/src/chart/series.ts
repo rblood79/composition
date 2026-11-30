@@ -15,7 +15,7 @@ import type {
 } from "./presentation";
 import { parseIsoStrict } from "./budget";
 import { parseTime, resolveTimeLocale } from "./timeFormat";
-import type { ChartProps, ChartRow } from "./types";
+import type { ChartProps, ChartRow, ChartType } from "./types";
 
 export interface SeriesData {
   /**
@@ -539,13 +539,20 @@ export function valueExtent(
     : { min: 0, max: 0 };
 }
 
-/** ADR-217 — 기준선 값 목록 (domain 확장 입력). 미설정이면 빈 배열 (현행 extent 와 같다). */
+/**
+ * ADR-217 — 기준선 값 목록 (domain 확장 입력). 미설정이면 빈 배열 (현행 extent 와 같다). 원형 좌표 (radar ·
+ * radial) 는 0 아래가 없어 그 기준선을 그리지 않으므로 범위에도 넣지 않는다 — 넣으면 nice 끝 · 눈금이 바뀐다
+ * (Codex 판독 2026-11-30). Canvas (`computePolarScene`) 와 DOM (`valueIncludes`) 이 같이 부른다.
+ */
 export function referenceValues(
   presentation: Pick<ResolvedChartPresentation, "referenceLines">,
+  chartType?: ChartType,
 ): readonly number[] {
-  return presentation.referenceLines.length === 0
-    ? EMPTY_VALUES
-    : presentation.referenceLines.map((line) => line.value);
+  if (presentation.referenceLines.length === 0) return EMPTY_VALUES;
+  const values = presentation.referenceLines.map((line) => line.value);
+  return chartType === "radar" || chartType === "radial"
+    ? values.filter((value) => value >= 0)
+    : values;
 }
 const EMPTY_VALUES: readonly number[] = [];
 

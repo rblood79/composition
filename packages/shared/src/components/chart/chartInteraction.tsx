@@ -12,7 +12,12 @@
  *   값 글자 — 차트 종류 (Recharts · family host) 와 무관하게 같은 표시).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { CSSProperties, KeyboardEvent, PointerEvent } from "react";
+import type {
+  ComponentType,
+  CSSProperties,
+  KeyboardEvent,
+  PointerEvent,
+} from "react";
 import { Button as AriaButton } from "react-aria-components";
 import { useActiveTooltipDataPoints, useIsTooltipActive } from "recharts";
 import { plotLine, rowCategoryLabel } from "@composition/rendering";
@@ -479,28 +484,79 @@ export function ChartActiveBars({
   const active = useIsTooltipActive();
   const points = useActiveTooltipDataPoints<{ categoryIndex?: unknown }>();
   const ci = active ? points?.[0]?.categoryIndex : undefined;
-  const slope = CHART_ACTIVE_BAR_BRIGHTNESS;
   return (
     <defs data-chart-active-bars="">
-      <filter
-        id={id}
-        filterUnits="userSpaceOnUse"
-        x={region.x}
-        y={region.y}
-        width={region.w}
-        height={region.h}
-        colorInterpolationFilters="sRGB"
-      >
-        <feComponentTransfer>
-          <feFuncR type="linear" slope={slope} />
-          <feFuncG type="linear" slope={slope} />
-          <feFuncB type="linear" slope={slope} />
-        </feComponentTransfer>
-      </filter>
+      <ChartBrightenFilter id={id} region={region} />
       {typeof ci === "number" ? (
         <style>{`.recharts-bar-rectangle:has([data-chart-bar="${chartBarMark(scope, ci)}"]){filter:url(#${id})}`}</style>
       ) : null}
     </defs>
+  );
+}
+
+/**
+ * hover 밝기 filter (`CHART_ACTIVE_BAR_BRIGHTNESS`) — 막대 (`ChartActiveBars`) 와 원형 · radial 호
+ * (`ChartActiveArcs`) 가 같은 것을 쓴다. 영역은 그림 전체 (`userSpaceOnUse`).
+ */
+function ChartBrightenFilter({
+  id,
+  region,
+}: {
+  id: string;
+  region: { x: number; y: number; w: number; h: number };
+}) {
+  const slope = CHART_ACTIVE_BAR_BRIGHTNESS;
+  return (
+    <filter
+      id={id}
+      filterUnits="userSpaceOnUse"
+      x={region.x}
+      y={region.y}
+      width={region.w}
+      height={region.h}
+      colorInterpolationFilters="sRGB"
+    >
+      <feComponentTransfer>
+        <feFuncR type="linear" slope={slope} />
+        <feFuncG type="linear" slope={slope} />
+        <feFuncB type="linear" slope={slope} />
+      </feComponentTransfer>
+    </filter>
+  );
+}
+
+/**
+ * 원형 · radial 호 hover — 가리킨 호만 막대와 같은 배율로 밝게 (reaviz `PieArc` · `RadialBar` 의
+ * `brighten(0.5)`, 사용자 결정 2026-11-30 7차 1번). 어느 호가 가리켜졌는지는 Recharts 가 정한다 —
+ * `Pie` · `RadialBar` 의 `activeShape` (`chartActiveSector`) 가 이 filter 를 건다. 이 컴포넌트는 filter
+ * 정의만 낸다 (구독 없음).
+ */
+export function ChartActiveArcs({
+  id,
+  region,
+}: {
+  id: string;
+  region: { x: number; y: number; w: number; h: number };
+}) {
+  return (
+    <defs data-chart-active-arcs="">
+      <ChartBrightenFilter id={id} region={region} />
+    </defs>
+  );
+}
+
+/**
+ * 가리킨 호 — 평소 모양 (`Shape`) 을 밝기 filter 를 건 `<g>` 로 감싼다 (`ChartActiveArcs` 의 id). Recharts 는
+ * 함수 `activeShape` 를 컴포넌트가 아니라 함수로 부른다 — 렌더마다 새 함수여도 다시 붙지 않는다.
+ */
+export function chartActiveSector<P extends object>(
+  filterId: string,
+  Shape: ComponentType<P>,
+) {
+  return (props: P) => (
+    <g filter={`url(#${filterId})`} data-chart-active-arc="">
+      <Shape {...props} />
+    </g>
   );
 }
 

@@ -90,6 +90,20 @@ describe("ADR-306 G4 — gauge", () => {
     expect(g.sweep).toBe(240);
   });
 
+  it("가운데 숫자 = 최솟값 → 값으로 세는 표시 (`count` — 7차 3번), 글자는 마지막 값", () => {
+    const { props: p, rows } = sampled("gauge", { valueMin: 10 });
+    const scene = kpiFamily.buildScene(p, rows, size, CHART_DEFAULT_METRICS);
+    const counted = scene.marks.filter(
+      (m) => m.kind === "text" && m.count !== undefined,
+    );
+    expect(counted).toHaveLength(1);
+    const mark = counted[0];
+    if (mark.kind !== "text") throw new Error("text");
+    expect(mark.count).toEqual({ from: 10, to: 73 });
+    expect(mark.role).toBe("value");
+    expect(mark.text).toBe("73");
+  });
+
   it("목표 · 범위 밖 · 구간 · 설정 오류", () => {
     const { props: p, rows } = sampled("gauge");
     const model = gaugeModel(p, rows);

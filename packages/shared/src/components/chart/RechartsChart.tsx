@@ -13,6 +13,7 @@ import {
   chartSyncGroup,
   buildLegend,
   buildPolarAxes,
+  buildPolarReferenceLineMarks,
   buildReferenceLineMarks,
   categoryColorIndex,
   markColorIndex,
@@ -37,6 +38,7 @@ import {
   isFamilyChartType,
   linearScale,
   polarCenterY,
+  polarGeometry,
   r2,
   polarLabelAnchor,
   resolveCategoryBand,
@@ -63,6 +65,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ComponentType,
   type ReactNode,
 } from "react";
 import {
@@ -116,7 +119,9 @@ import {
   brushMarks,
   CHART_MARK_LINE,
   chartBarMark,
+  ChartActiveArcs,
   ChartActiveBars,
+  chartActiveSector,
   ChartTooltip,
   ChartZoomReset,
   syncCursorMarks,
@@ -467,10 +472,35 @@ function SeriesRechartsChart({
   ]);
 
   const reference = useMemo(() => {
-    if (
-      presentation.referenceLines.length === 0 ||
-      !["bar", "line", "area", "scatter"].includes(props.chartType)
-    )
+    if (presentation.referenceLines.length === 0) return null;
+    // radar · radial — 원 · 방사선 (scene `computePolarScene` 과 같은 중심 · 반지름 · 값 범위, 7차 2번).
+    if (props.chartType === "radar" || props.chartType === "radial") {
+      const radius = polarGeometry(props.chartType, plot, fontSize, props);
+      if (radius.outer <= 0) return null;
+      return buildPolarReferenceLineMarks({
+        chartType: props.chartType,
+        lines: presentation.referenceLines,
+        center: {
+          x: r2(plot.x + plot.w / 2),
+          y: r2(
+            polarCenterY(
+              props.chartType,
+              plot,
+              fontSize,
+              props,
+              legendBox !== null,
+            ),
+          ),
+          outer: r2(radius.outer),
+          inner: r2(radius.inner),
+        },
+        domain: ticks.domain,
+        startAngle: props.startAngle,
+        endAngle: props.endAngle,
+        fontSize,
+      });
+    }
+    if (!["bar", "line", "area", "scatter"].includes(props.chartType))
       return null;
     const value = linearScale(
       ticks.domain,
@@ -485,12 +515,12 @@ function SeriesRechartsChart({
     });
   }, [
     presentation.referenceLines,
-    props.chartType,
-    props.orientation,
+    props,
     ticks.domain,
     horizontal,
     plot,
     fontSize,
+    legendBox,
   ]);
   // ADR-306 Phase 6 — 주석 · 손익 색 · 예측 파선: scene 과 같은 builder · 같은 band · value. 나눠 칠한
   //   선 · 면이 있으면 Recharts 선 · 면은 숨기고 (툴팁 · 점은 그대로) 격자 층 끝에 그린다 (점 아래 — scene
@@ -883,7 +913,8 @@ function SeriesRechartsChart({
         key="tooltip"
         isAnimationActive={false}
         // hover 표시 (사용자 결정 2026-11-30, reaviz 대조): 선 · 면 = 점선 안내선 (`MarkLine` — `4 4` · 둥근 끝 ·
-        //   1px, 색은 축 토큰), 막대 = 띠 없이 막대만 밝게 (`ChartActiveBars`). 그 밖 (원형 · radar) 은 Recharts 기본.
+        //   1px, 색은 축 토큰), 막대 = 띠 없이 막대만 밝게 (`ChartActiveBars`), 원형 · radial = 가리킨 호만 밝게
+        //   (`ChartActiveArcs`). radar 는 Recharts 기본.
         {...(isBar
           ? { cursor: false }
           : props.chartType === "line" || props.chartType === "area"
@@ -1421,6 +1452,16 @@ function SeriesRechartsChart({
         </Parent>
       );
     }
+    // 원형 · radial 호 hover = 가리킨 호만 밝게 (reaviz `PieArc` · `RadialBar`, 7차 1번 — 막대와 같은 filter).
+    const activeArc = <P extends object>(Shape: ComponentType<P>) =>
+      chartActiveSector(`${fxId}-active-arc`, Shape);
+    const activeArcDefs = props.showTooltip ? (
+      <ChartActiveArcs
+        key="chart-active-arcs"
+        id={`${fxId}-active-arc`}
+        region={{ x: 0, y: 0, w: size.width, h: size.height }}
+      />
+    ) : null;
     if (props.chartType === "pie") {
       // 값 라벨 = 바깥 링의 원 밖 이름표 — 원 반지름 · 이름표 자리는 scene 과 같은 함수 (`buildPieMarks` →
       //   `pieOutsideLabels`, 2026-11-30). 원을 옮긴 plot 도 scene 과 같은 식 (`computeChartScene` 의 pie 분기).
@@ -1487,6 +1528,7 @@ function SeriesRechartsChart({
             endAngle={-270}
             stroke="none"
             fillOpacity={0.85}
+            {...(props.showTooltip ? { activeShape: activeArc(Sector) } : {})}
             {...animation}
           >
             {slices.map((slice) => (
@@ -1509,6 +1551,7 @@ function SeriesRechartsChart({
       }
       return (
         <PieChart {...common} margin={{ left: 0, right: 0, top: 0, bottom: 0 }}>
+          {activeArcDefs}
           {pies}
           {pieScene.outsideLabels.length > 0 && (
             <Customized
@@ -1713,12 +1756,17 @@ function SeriesRechartsChart({
           tick={false}
           axisLine={false}
         />
+        {activeArcDefs}
+        {backdrop}
         {keys.map((key, si) => (
           <RadialBar
             key={key}
             dataKey={key}
             name={seriesLabel(grid.series[si], "series")}
             shape={<NonEmptyRadialSector />}
+            {...(props.showTooltip
+              ? { activeShape: activeArc(NonEmptyRadialSector) }
+              : {})}
             barSize={thickness}
             fillOpacity={0.85}
             stroke="none"

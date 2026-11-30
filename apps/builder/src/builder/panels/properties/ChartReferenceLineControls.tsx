@@ -39,8 +39,8 @@ function readLines(raw: unknown): ChartReferenceLine[] {
  * - 행 하나 = 기준선 하나 (값 · 라벨 · 선 모양 · 층), 삭제는 행 메뉴, 추가는 아래 버튼 (≤ 4).
  * - 모든 편집은 배열 **전체 교체** 한 번 (`seriesConfig` 와 같은 규약) — 빈 배열은 키를 지운다
  *   (미설정 = 현행, byte 동일 경로).
- * - 값 축이 없는 종류 (pie/radar/radial · family) 는 그리지 않는다 — 기준선을 그리지 않는 종류에 칸을
- *   두지 않는다 (2026-11-16 /fix, 주석 칸과 같은 규칙. 전에는 비활성 버튼 + 안내였다).
+ * - 기준선을 그리지 않는 종류 (pie · family) 는 칸을 두지 않는다 (2026-11-16 /fix, 주석 칸과 같은 규칙. 전에는
+ *   비활성 버튼 + 안내였다). radar · radial 은 원 · 방사선으로 그린다 (2026-11-30 — `CHART_REFERENCE_LINE_TYPES_SUPPORTED`).
  */
 export const ChartReferenceLineControls = memo(
   function ChartReferenceLineControls({

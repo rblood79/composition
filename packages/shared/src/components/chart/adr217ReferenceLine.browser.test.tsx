@@ -14,6 +14,7 @@ import {
   resolveChartMetrics,
   type ChartProps,
   type LineMark,
+  type PathMark,
   type TextMark,
 } from "@composition/rendering";
 import { resolveComponentRule } from "../../catalog/resolvers/resolveComponentRule";
@@ -36,7 +37,10 @@ const REFS: ChartProps["referenceLines"] = [
   { value: 30, layer: "back", lineType: "dotted" },
 ];
 
-function mount(extra: Partial<ChartProps> = {}) {
+function mount(
+  extra: Partial<ChartProps> = {},
+  type: "bar" | "radar" | "radial" = "bar",
+) {
   if (!host) {
     host = document.createElement("div");
     document.body.append(host);
@@ -44,7 +48,7 @@ function mount(extra: Partial<ChartProps> = {}) {
   }
   root.render(
     <Chart
-      {...createChartInitialProps("bar")}
+      {...createChartInitialProps(type)}
       data={rows}
       dimension="category"
       metric="value"
@@ -64,10 +68,13 @@ const wait = () =>
       ).toBeTruthy(),
     { timeout: 5000 },
   );
-const sceneProps = (extra: Partial<ChartProps> = {}): ChartProps => ({
+const sceneProps = (
+  extra: Partial<ChartProps> = {},
+  type: "bar" | "radar" | "radial" = "bar",
+): ChartProps => ({
   ...CHART_DEFAULT_PROPS,
-  ...createChartInitialProps("bar"),
-  chartType: "bar",
+  ...createChartInitialProps(type),
+  chartType: type,
   dimension: "category",
   metric: "value",
   showLegend: false,
@@ -170,5 +177,99 @@ describe("ADR-217 P3 — DOM leg 기준선", () => {
           ?.getAttribute("data-chart-diagnostics"),
       ).toContain("referenceLines.unsupportedChartType"),
     );
+  });
+
+  // 7차 2번 (사용자 결정 2026-11-30) — radar = 원 · radial = 방사선. DOM 이 scene 과 같은 builder · 같은
+  //   중심 · 반지름 · 값 범위로 그린다.
+  it("radar — 기준선 원 (back · front) 의 path = scene, 색은 기준선 토큰", async () => {
+    mount({ referenceLines: REFS }, "radar");
+    await vi.waitFor(() =>
+      expect(
+        host.querySelector("[data-chart-reference-front] path"),
+      ).toBeTruthy(),
+    );
+    const metrics = resolveChartMetrics(resolveComponentRule("Chart")?.chart);
+    const scene = computeChartScene(
+      sceneProps({ referenceLines: REFS }, "radar"),
+      rows,
+      SIZE,
+      metrics,
+    );
+    const circles = scene.marks.filter(
+      (m): m is PathMark => m.kind === "path" && m.role === "reference",
+    );
+    expect(circles).toHaveLength(2);
+    const front = host.querySelector<SVGPathElement>(
+      "[data-chart-reference-front] path",
+    )!;
+    const back = host.querySelector<SVGPathElement>(
+      "[data-chart-grid] path[stroke*='--chart-reference']",
+    )!;
+    expect(back).not.toBeNull();
+    expect(front.getAttribute("d")).toBe(
+      circles.find((c) => c.dash?.[0] === 6)!.d,
+    );
+    expect(back.getAttribute("d")).toBe(
+      circles.find((c) => c.dash?.[0] === 2)!.d,
+    );
+    expect(front.getAttribute("stroke")).toContain("--chart-reference");
+    expect(front.getAttribute("fill")).toBe("none");
+    expect(
+      host.querySelector("[data-chart-reference-front] text")?.textContent,
+    ).toBe("Target");
+  });
+
+  it("radial — 기준선 방사선 좌표 = scene", async () => {
+    mount({ referenceLines: [{ value: 50, label: "Half" }] }, "radial");
+    await vi.waitFor(() =>
+      expect(
+        host.querySelector("[data-chart-reference-front] line"),
+      ).toBeTruthy(),
+    );
+    const metrics = resolveChartMetrics(resolveComponentRule("Chart")?.chart);
+    const scene = computeChartScene(
+      sceneProps({ referenceLines: [{ value: 50, label: "Half" }] }, "radial"),
+      rows,
+      SIZE,
+      metrics,
+    );
+    const line = scene.marks.find(
+      (m): m is LineMark => m.kind === "line" && m.role === "reference",
+    )!;
+    const el = host.querySelector("[data-chart-reference-front] line")!;
+    expect([
+      num(el, "x1"),
+      num(el, "y1"),
+      num(el, "x2"),
+      num(el, "y2"),
+    ]).toEqual([line.x1, line.y1, line.x2, line.y2]);
+  });
+
+  it("0 아래 기준선 — radar (구멍 있음) · radial 모두 그리지 않는다 (0 자리에 붙지 않는다, Codex 판독)", async () => {
+    for (const [type, extra] of [
+      ["radar", { innerRadius: 30 }],
+      ["radial", {}],
+    ] as const) {
+      mount(
+        {
+          ...extra,
+          referenceLines: [{ value: -10, label: "Neg" }, { value: -0.001 }],
+        },
+        type,
+      );
+      await vi.waitFor(() =>
+        expect(host.querySelector(".recharts-surface")).toBeTruthy(),
+      );
+      await new Promise((r) => setTimeout(r, 200));
+      expect(
+        host.querySelectorAll("[stroke*='--chart-reference']"),
+      ).toHaveLength(0);
+      expect(
+        [...host.querySelectorAll("text")].some((t) => t.textContent === "Neg"),
+      ).toBe(false);
+      root.unmount();
+      host.remove();
+      host = undefined!;
+    }
   });
 });

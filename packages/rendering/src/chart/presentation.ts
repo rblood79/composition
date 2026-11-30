@@ -213,12 +213,17 @@ export const CHART_REFERENCE_LAYERS: readonly ChartReferenceLayer[] = [
 ];
 /** 기준선 상한 — 마크 2/개 (선 + 라벨) 라 M 과 무관, 읽히는 수의 상한. */
 export const CHART_REFERENCE_LINES_MAX = 4;
-/** 기준선을 받는 종류 (값 축이 있는 직교 차트). */
+/**
+ * 기준선을 받는 종류 — 값 축이 있는 직교 차트 + 원형 좌표 둘 (radar = 원, radial = 방사선 — 사용자 결정
+ * 2026-11-30 reaviz 대조 7차 2번, `buildPolarReferenceLineMarks`).
+ */
 export const CHART_REFERENCE_LINE_TYPES_SUPPORTED: readonly ChartType[] = [
   "bar",
   "line",
   "area",
   "scatter",
+  "radar",
+  "radial",
 ];
 
 export interface ResolvedBudgetSettings {

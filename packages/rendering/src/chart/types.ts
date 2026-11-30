@@ -884,6 +884,12 @@ export interface TextMark {
    * 대신 그 칠의 해석된 색에서 검정 · 흰색 중 대비가 큰 쪽 (`ink.ts` — Skia · DOM 같은 식).
    */
   inkOn?: number;
+  /**
+   * 이 글자가 형식화한 수 (gauge 가운데 숫자 — 사용자 결정 2026-11-30 reaviz 대조 7차 3번 `Count`). Preview ·
+   * Publish 의 진입 animation 이 `from` 에서 `to` 까지 같은 숫자 형식으로 세어 올린다. Canvas 는 읽지 않는다
+   * (`text` = 마지막 값 그대로).
+   */
+  count?: { from: number; to: number };
 }
 
 export interface LineMark {

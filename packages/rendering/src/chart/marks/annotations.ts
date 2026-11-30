@@ -90,7 +90,7 @@ export function valueIncludes(
   >,
   stackMode: StackMode,
 ): readonly number[] {
-  const base = referenceValues(presentation);
+  const base = referenceValues(presentation, props.chartType);
   if (!isAnnotatedType(props.chartType)) return base;
   const extra = annotationValues(resolveAnnotations(props.annotations));
   if (signColorsOn(props, stackMode)) extra.push(signBaseline(props));

@@ -363,6 +363,8 @@ function gaugeScene(
     baseline: "middle",
     role: "value",
     fontScale: scale,
+    // 진입 때 최솟값에서 값까지 세어 올린다 (DOM 만 — reaviz `Count`, 7차 3번). 호가 최솟값에서 차므로 같은 시작점.
+    count: { from: model.min, to: model.value },
   });
   if (label)
     marks.push({

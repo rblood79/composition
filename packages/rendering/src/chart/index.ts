@@ -40,9 +40,11 @@ export type { ChartFrame } from "./frame";
 export {
   CHART_REFERENCE_DASH,
   CHART_REFERENCE_FALLBACK_TOKEN,
+  buildPolarReferenceLineMarks,
   buildReferenceLineMarks,
 } from "./marks/referenceLine";
 export type {
+  PolarReferenceLineInput,
   ReferenceLineInput,
   ReferenceLineMarks,
 } from "./marks/referenceLine";
