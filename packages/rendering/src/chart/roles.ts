@@ -70,6 +70,11 @@ export interface ChartForm {
    * 를 다시 지나지 않는다 (HC6). 같은 정책임은 손계산 fixture 가 고정한다 (`adr312RowPolicy.test.ts`).
    */
   grouped?: true;
+  /**
+   * 키 역할에 값이 없으면 묶지 않는 대신 모든 행을 한 항목으로 (gauge — 범주가 없으면 게이지 하나, 사용자 결정 4 ·
+   * 4단계 D4d).
+   */
+  wholeWithoutKey?: true;
 }
 
 const role = (
@@ -255,8 +260,16 @@ export const CHART_FORMS = {
     each(group(X, Y, SERIES, ...SCATTER_EXTRA)),
     each(columns(X, VALUES, ...SCATTER_EXTRA)),
   ],
-  // 여러 행이면 합 (지금은 첫 행만 읽었다 — 사용자 결정 4).
-  gauge: [sum(group(VALUE, use("goalField", false)), [])],
+  // 여러 행이면 합 (지금은 첫 행만 읽었다 — 사용자 결정 4). 범주가 있으면 범주마다 합한 게이지 하나 (reaviz
+  //   `RadialGauge` 의 data 배열 — 4단계 D4d), 범주가 없으면 그전대로 모든 행이 한 항목 (`wholeWithoutKey`).
+  gauge: [
+    {
+      ...sum(group(use("dimension", false), VALUE, use("goalField", false)), [
+        "dimension",
+      ]),
+      wholeWithoutKey: true,
+    },
+  ],
   // 구간 경계 (`rangeFields`) 는 가산이 아니다 — 같은 범주에서 갈리면 첫 행 + `rows.duplicate`.
   bullet: [
     sum(

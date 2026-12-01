@@ -247,7 +247,8 @@ export function useChartPropertyExtras({
   );
   if (!isChart) return { fields: semanticFields, contentExtras };
   // ADR-306 — family 종류 (gauge · bullet · dumbbell …) 는 시리즈 격자를 지나지 않는다: 시리즈 원천 ·
-  //   값 필드 · 범주 간격 · 기준선 · 표시 예산은 읽지 않으니 내지 않는다 (숫자 형식 · 시리즈 표만 공유).
+  //   값 필드 · 범주 간격 · 표시 예산은 읽지 않으니 내지 않는다 (숫자 형식 · 시리즈 표만 공유). 기준선은 받는 family
+  //   (radial area · scatter — 4단계 D4c) 만 — 컨트롤이 `CHART_REFERENCE_LINE_TYPES_SUPPORTED` 로 스스로 거른다.
   //   값 필드 목록 (columns 모드) 을 읽는 family (stream · slope · skyline) 만 원천 모드 · 값 필드를 낸다.
   // ADR-312 — 형태가 둘 이상이거나 값 열 목록을 읽는 종류 (parallel) 만 원천 모드 · 값 열 컨트롤, 범주가 날짜인
   //   종류 (calendar · candlestick) 는 날짜 입력 형식 (Decision 9 — 시간 축과 같은 parser).
@@ -262,6 +263,10 @@ export function useChartPropertyExtras({
         <>
           {contentExtras}
           <ChartAuthoringControls fields={semanticFields} onPatch={onPatch} />
+          <ChartReferenceLineControls
+            fields={chartControlFields}
+            onPatch={handleChartPatch}
+          />
         </>
       ),
       ...(showMapping || showDateFormat

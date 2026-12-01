@@ -52,6 +52,7 @@ import {
   type FamilyInput,
 } from "./fields";
 import { fitDomain, niceDomain, ticksFor } from "./niceScale";
+import { fitText } from "./shapes";
 import { withRowPolicy } from "./rowPolicy";
 import { meterScene } from "./meter";
 import {
@@ -69,11 +70,14 @@ export const GAUGE_SHAPES: readonly ChartShape[] = [
   "semi",
   "ring",
   "ticks",
+  "custom",
 ];
 
 export interface GaugeModel {
-  /** 값을 읽은 원본 행 (첫 행) */
+  /** 값을 읽은 원본 행 */
   row: number;
+  /** 범주 이름 (Category 역할 — 없으면 빈 글자) */
+  label: string;
   value: number;
   /** NaN = 목표 없음 */
   target: number;
@@ -95,6 +99,8 @@ export function gaugeModel(
   props: ChartProps,
   rows: readonly ChartRow[],
   input: FamilyInput = familyInput(props),
+  /** 읽을 행 (게이지 여럿 — 범주마다 한 행, 4단계 D4d) */
+  index = 0,
 ): GaugeModel | "empty" | null {
   const metric = requireField(input, "Value", props.metric);
   const goal = fieldKey(props.goalField);
@@ -121,13 +127,15 @@ export function gaugeModel(
   if (parsedBands.some((b) => b === null))
     input.error("bands.invalid", "bands must be numbers");
   if (!input.ok || metric === null) return null;
-  if (rows.length === 0) return "empty";
-  const value = readNumber(rows[0], metric);
+  if (rows.length <= index) return "empty";
+  const value = readNumber(rows[index], metric);
   if (!Number.isFinite(value)) return "empty";
-  const target = goal === null ? NaN : readNumber(rows[0], goal);
+  const target = goal === null ? NaN : readNumber(rows[index], goal);
+  const dimension = fieldKey(props.dimension);
   const span = max - min;
   return {
-    row: 0,
+    row: index,
+    label: dimension === null ? "" : readLabel(rows[index], dimension),
     value,
     target,
     min,
@@ -159,13 +167,60 @@ export interface GaugeGeometry {
  */
 const GAUGE_ARC_WIDTH = { thin: 5, medium: 10 } as const;
 
+/**
+ * 자유 각도 (shape `custom` — reaviz `RadialGauge` `startAngle` · `endAngle`, 4단계 D4d). 칸 값은 도 (0 ~ 360) — 끝이 시작보다
+ * 작거나 같으면 한 바퀴를 더한다 (240 → 120 = 아래가 열린 240° 호). 같으면 한 바퀴.
+ */
+export function gaugeAngles(props: {
+  startAngle?: unknown;
+  endAngle?: unknown;
+}): { start: number; sweep: number } {
+  const num = (v: unknown, d: number) =>
+    typeof v === "number" && Number.isFinite(v) ? v : d;
+  const start = num(props.startAngle, 0);
+  const end = num(props.endAngle, 360);
+  const raw = end - start;
+  const sweep = raw > 0 ? Math.min(360, raw) : ((raw % 360) + 360) % 360 || 360;
+  return { start, sweep };
+}
+
+/** 단위 반지름 호 (중심 포함 — 가운데 숫자 자리) 의 상자 — 12 시 = 0°, 시계 방향. */
+function unitArcBox(start: number, sweep: number) {
+  const pts: [number, number][] = [[0, 0]];
+  const at = (deg: number) => {
+    const r = (deg * Math.PI) / 180;
+    pts.push([Math.sin(r), -Math.cos(r)]);
+  };
+  at(start);
+  at(start + sweep);
+  for (let k = Math.ceil(start / 90); k * 90 <= start + sweep; k++) at(k * 90);
+  const xs = pts.map((p) => p[0]);
+  const ys = pts.map((p) => p[1]);
+  return {
+    x0: Math.min(...xs),
+    x1: Math.max(...xs),
+    y0: Math.min(...ys),
+    y1: Math.max(...ys),
+  };
+}
+
 export function gaugeGeometry(
   shape: ChartShape,
   outer: Rect,
   fontSize: number,
   arcWidth?: ChartArcWidth,
   arcWidthValue?: number,
+  /** shape `custom` 의 각도 (`gaugeAngles`) */
+  angles?: { start: number; sweep: number },
 ): GaugeGeometry {
+  if (shape === "custom")
+    return gaugeCustomGeometry(
+      outer,
+      fontSize,
+      angles ?? { start: 0, sweep: 360 },
+      arcWidth,
+      arcWidthValue,
+    );
   const sweep = shape === "ring" ? 360 : shape === "semi" ? 180 : 240;
   const start = shape === "ring" ? 0 : -sweep / 2;
   // min · max 글자 자리 (ring 은 없다).
@@ -209,45 +264,88 @@ export function gaugeGeometry(
   };
 }
 
-function gaugeScene(
+/** 호 두께 (`gaugeGeometry` 와 같은 식 — 모양이 아닌 반지름과 두께 칸에서). */
+function gaugeThickness(
+  shape: ChartShape,
+  radius: number,
+  full: boolean,
+  arcWidth?: ChartArcWidth,
+  arcWidthValue?: number,
+): number {
+  const thick = Math.max(
+    Math.min(radius / 2, 8),
+    Math.min(full ? 16 : 20, radius * 0.17),
+  );
+  const arc = resolveChartArcWidth("gauge", { arcWidth, arcWidthValue });
+  return shape === "ticks"
+    ? thick
+    : arc.kind === "percent"
+      ? (radius * CHART_ARC_ROOM.gauge * arc.percent) / 100
+      : arc.preset === "thick"
+        ? thick
+        : Math.min(thick, GAUGE_ARC_WIDTH[arc.preset]);
+}
+
+/**
+ * 자유 각도 기하 — 호 (와 가운데 숫자 자리) 가 상자에 가장 크게 들어가는 반지름 · 중심. 한 바퀴가 아니면 아래에 끝 글자 두
+ * 줄 자리 (arc 와 같다).
+ */
+function gaugeCustomGeometry(
+  outer: Rect,
+  fontSize: number,
+  angles: { start: number; sweep: number },
+  arcWidth?: ChartArcWidth,
+  arcWidthValue?: number,
+): GaugeGeometry {
+  const { start, sweep } = angles;
+  const full = sweep >= 360;
+  const box = full
+    ? { x0: -1, x1: 1, y0: -1, y1: 1 }
+    : unitArcBox(start, sweep);
+  const labelRoom = full ? 0 : fontSize * 2;
+  const room = Math.max(0, outer.h - labelRoom);
+  const bw = Math.max(1e-9, box.x1 - box.x0);
+  const bh = Math.max(1e-9, box.y1 - box.y0);
+  const radius = Math.max(0, Math.min(outer.w / bw, room / bh));
+  const cx = outer.x + outer.w / 2 - ((box.x0 + box.x1) / 2) * radius;
+  const cy = outer.y + (room - bh * radius) / 2 - box.y0 * radius;
+  return {
+    cx: r2(cx),
+    cy: r2(cy),
+    radius: r2(radius),
+    thickness: r2(
+      gaugeThickness("custom", radius, full, arcWidth, arcWidthValue),
+    ),
+    start,
+    sweep,
+  };
+}
+
+/**
+ * 게이지 하나 — 상자 `outer` 안의 호 · 눈금 · 목표 · 가운데 숫자 · 끝 글자와 툴팁 대상 (`id`). 반지름이 0 이면 null.
+ */
+function drawGauge(
   props: ChartProps,
-  rows: readonly ChartRow[],
-  size: ChartSize,
-  metrics: ChartMetrics,
-): ChartScene {
-  const frame = chartFrame(size, metrics);
-  const { outer, fontSize } = frame;
-  const input = familyInput(props);
-  const model = gaugeModel(props, rows, input);
-  if (model === null)
-    return chartEmptyScene(
-      frame.size,
-      outer,
-      CHART_INVALID_SETTINGS_TEXT,
-      input.diagnostics,
-    );
-  if (model === "empty" || outer.w <= 0 || outer.h <= 0)
-    return chartEmptyScene(
-      frame.size,
-      outer,
-      CHART_NO_DATA_TEXT,
-      input.diagnostics,
-    );
+  model: GaugeModel,
+  outer: Rect,
+  fontSize: number,
+  input: FamilyInput,
+  id: string,
+  /** 툴팁 제목 (여럿이면 범주 이름 — 없으면 가운데 설명 · 값 필드) */
+  title?: string,
+): { marks: Mark[]; target: ChartTarget } | null {
   const g = gaugeGeometry(
     model.shape,
     outer,
     fontSize,
     props.arcWidth,
     props.arcWidthValue,
+    gaugeAngles(props),
   );
-  if (g.radius <= 0)
-    return chartEmptyScene(
-      frame.size,
-      outer,
-      CHART_NO_DATA_TEXT,
-      input.diagnostics,
-    );
+  if (g.radius <= 0) return null;
   const { cx, cy, radius, thickness, start, sweep } = g;
+  // 한 바퀴 (ring · 한 바퀴 custom) — 끝 글자 · 목표 글자 없음, 가운데 숫자는 원 가운데.
+  const full = sweep >= 360;
   const inner = Math.max(0, radius - thickness);
   const at = (frac: number) => start + sweep * frac;
   const marks: Mark[] = [];
@@ -293,7 +391,7 @@ function gaugeScene(
         role: "grid",
         width,
         // 켜진 눈금 = 값 — 가리키면 값 호처럼 밝아진다 (사용자 2026-12-01).
-        ...(lit ? { paint: "accent" as const, brighten: ["value"] } : {}),
+        ...(lit ? { paint: "accent" as const, brighten: [id] } : {}),
       });
     }
     // 반 굵기 = 둥근 끝 (DOM `strokeLinecap: round`) — 반지름 · 각도 양쪽으로.
@@ -334,7 +432,7 @@ function gaugeScene(
       marks.push({
         kind: "path",
         // 값 호 — 차트 전체가 대상 하나 (`value`) 라 가리키면 값 호가 밝아진다 (hover 강조, 2026-11-30).
-        brighten: ["value"],
+        brighten: [id],
         d: roundedSlicePath(
           cx,
           cy,
@@ -361,7 +459,7 @@ function gaugeScene(
       role: "reference",
       width: 2.5,
     });
-    if (props.showValueLabels && model.shape !== "ring") {
+    if (props.showValueLabels && !full) {
       const p = polarPoint(
         cx,
         cy,
@@ -384,11 +482,13 @@ function gaugeScene(
   // 가운데 숫자 (+ 설명), 끝 글자 min · max.
   const big = Math.max(18, Math.min(42, radius * 0.42));
   const scale = r2(big / fontSize);
-  const label = props.centerLabel ?? "";
+  // 가운데 설명 — 게이지가 여럿이면 범주 이름이 아래에 붙어 (reaviz `RadialGaugeLabel`) 같은 설명을 게이지마다 겹쳐
+  //   싣지 않는다 (4단계 D4d — `title` 이 있으면 여럿).
+  const label = title ? "" : (props.centerLabel ?? "");
   const valueY =
     model.shape === "semi"
       ? cy - big * 0.55
-      : model.shape === "ring"
+      : full
         ? cy - (label ? big * 0.18 : 0)
         : cy - (label ? big * 0.18 : 0);
   marks.push({
@@ -413,7 +513,7 @@ function gaugeScene(
       baseline: "middle",
       role: "tick",
     });
-  if (model.shape !== "ring") {
+  if (!full) {
     const a = polarPoint(cx, cy, radius - thickness / 2, start);
     const b = polarPoint(cx, cy, radius - thickness / 2, start + sweep);
     const off = model.shape === "semi" ? fontSize : thickness / 2 + fontSize;
@@ -442,7 +542,7 @@ function gaugeScene(
     );
   }
 
-  const name = label || (fieldKey(props.metric) ?? "Value");
+  const name = title || label || (fieldKey(props.metric) ?? "Value");
   const entries: ChartTarget["entries"][number][] = [
     { label: "Current", text: input.formatValue(model.value), paint: "accent" },
   ];
@@ -459,36 +559,161 @@ function gaugeScene(
     text: `${input.formatValue(model.min)} – ${input.formatValue(model.max)}`,
   });
   return {
+    marks,
+    target: {
+      id,
+      x: cx,
+      y: r2(cy - radius),
+      r: radius,
+      // 히트 = 그린 모양 (`hit` — Codex 판독: 위 점 둘레 원이라 값 호 시작 쪽은 잡히지 않고 트랙 · 가운데가 값
+      //   호를 밝혔다).
+      arc: {
+        cx,
+        cy,
+        r0: r2(hit.r0),
+        r1: r2(hit.r1),
+        a0: (hit.a0 * Math.PI) / 180,
+        a1: (hit.a1 * Math.PI) / 180,
+      },
+      rows: [model.row],
+      title: name,
+      entries,
+    },
+  };
+}
+
+/** 게이지 칸 최소 폭 · 칸 여백 (reaviz `RadialGaugeSeries` `minGaugeWidth` 50 · `padding` 20, 4단계 D4d). */
+export const GAUGE_MIN_WIDTH = 50;
+export const GAUGE_PADDING = 20;
+/** 그리는 게이지 수 상한 (넘으면 앞 범주만 + `budget.rowsTruncated`). */
+export const GAUGE_MAX_COUNT = 24;
+
+/**
+ * 게이지 칸 — 한 줄에 모두, 칸 폭이 `GAUGE_MIN_WIDTH` 보다 좁으면 줄을 늘린다 (reaviz `RadialGaugeSeries` — `scaleBand`
+ * `rangeRound`: 칸 폭 = 내림, 남는 폭은 양쪽에 반씩).
+ */
+export function gaugeCells(n: number, outer: Rect): Rect[] {
+  let rows = 1;
+  let columns = n;
+  while (rows < n && outer.w / columns < GAUGE_MIN_WIDTH) {
+    rows += 1;
+    columns = Math.ceil(n / rows);
+  }
+  const w = Math.floor(outer.w / columns);
+  const h = Math.floor(outer.h / rows);
+  const x0 = outer.x + Math.round((outer.w - w * columns) / 2);
+  const y0 = outer.y + Math.round((outer.h - h * rows) / 2);
+  return Array.from({ length: n }, (_, i) => ({
+    x: x0 + (i % columns) * w,
+    y: y0 + Math.floor(i / columns) * h,
+    w,
+    h,
+  }));
+}
+
+function gaugeScene(
+  props: ChartProps,
+  rows: readonly ChartRow[],
+  size: ChartSize,
+  metrics: ChartMetrics,
+): ChartScene {
+  const frame = chartFrame(size, metrics);
+  const { outer, fontSize } = frame;
+  const input = familyInput(props);
+  const model = gaugeModel(props, rows, input);
+  if (model === null)
+    return chartEmptyScene(
+      frame.size,
+      outer,
+      CHART_INVALID_SETTINGS_TEXT,
+      input.diagnostics,
+    );
+  // 범주 (Category 역할) 가 있으면 범주마다 게이지 하나 (reaviz `RadialGauge` 의 data 배열 — 4단계 D4d). 행 정책이
+  //   범주마다 한 행으로 합쳐 둔다 (`roles.ts` — 범주가 없으면 모든 행이 한 항목). 값이 빈 범주만 빼고 나머지는 그린다 —
+  //   첫 범주가 비어도 뒤 범주를 버리지 않는다 (Codex 종료 판독 2026-12-01).
+  const models: GaugeModel[] = model === "empty" ? [] : [model];
+  if (fieldKey(props.dimension) !== null) {
+    // 한도는 그리는 게이지 수 — 빈 범주는 세지 않는다 (Codex 종료 판독 2026-12-01: 행 번호로 세면 빈 범주 24 개 뒤의
+    //   값이 「No data」 였다).
+    let drawable = models.length;
+    for (let i = 1; i < rows.length; i++) {
+      const next = gaugeModel(props, rows, familyInput(props), i);
+      if (next === null || next === "empty") continue;
+      drawable++;
+      if (models.length < GAUGE_MAX_COUNT) models.push(next);
+    }
+    if (drawable > GAUGE_MAX_COUNT)
+      input.warning(
+        "budget.rowsTruncated",
+        `only the first ${GAUGE_MAX_COUNT} gauges are drawn (${drawable})`,
+        String(drawable),
+      );
+  }
+  if (models.length === 0 || outer.w <= 0 || outer.h <= 0)
+    return chartEmptyScene(
+      frame.size,
+      outer,
+      CHART_NO_DATA_TEXT,
+      input.diagnostics,
+    );
+  const multi = models.length > 1;
+  const cells = multi ? gaugeCells(models.length, outer) : [outer];
+  const marks: Mark[] = [];
+  const names: Mark[] = [];
+  const targets: ChartTarget[] = [];
+  models.forEach((m, i) => {
+    const cell = cells[i];
+    // 여럿이면 칸 여백 (reaviz `padding` 20 — 칸의 ¼ 을 넘으면 ¼) · 아래 이름 한 줄 (`RadialGaugeLabel` — 칸 아래 끝).
+    const pad = multi ? Math.min(GAUGE_PADDING, cell.w / 4, cell.h / 4) : 0;
+    const nameH = multi && m.label ? fontSize * 1.4 : 0;
+    const rect: Rect = {
+      x: cell.x + pad,
+      y: cell.y + pad,
+      w: Math.max(0, cell.w - pad * 2),
+      h: Math.max(0, cell.h - pad * 2 - nameH),
+    };
+    const drawn = drawGauge(
+      props,
+      m,
+      rect,
+      fontSize,
+      input,
+      multi ? `value-${i}` : "value",
+      multi ? m.label : undefined,
+    );
+    if (drawn === null) return;
+    marks.push(...drawn.marks);
+    targets.push(drawn.target);
+    if (nameH > 0) {
+      const text = fitText(m.label, cell.w, fontSize);
+      if (text)
+        names.push({
+          kind: "text",
+          x: r2(cell.x + cell.w / 2),
+          y: r2(cell.y + cell.h - pad),
+          text,
+          anchor: "middle",
+          baseline: "bottom",
+          role: "tick",
+        });
+    }
+  });
+  if (marks.length === 0)
+    return chartEmptyScene(
+      frame.size,
+      outer,
+      CHART_NO_DATA_TEXT,
+      input.diagnostics,
+    );
+  return {
     size: frame.size,
     plot: outer,
-    marks,
+    marks: [...marks, ...names],
     axes: [],
     legend: null,
     tooltip: null,
     empty: false,
-    targets: props.showTooltip
-      ? [
-          {
-            id: "value",
-            x: cx,
-            y: r2(cy - radius),
-            r: radius,
-            // 히트 = 그린 모양 (`hit` — Codex 판독: 위 점 둘레 원이라 값 호 시작 쪽은 잡히지 않고 트랙 · 가운데가 값
-            //   호를 밝혔다).
-            arc: {
-              cx,
-              cy,
-              r0: r2(hit.r0),
-              r1: r2(hit.r1),
-              a0: (hit.a0 * Math.PI) / 180,
-              a1: (hit.a1 * Math.PI) / 180,
-            },
-            rows: [model.row],
-            title: name,
-            entries,
-          },
-        ]
-      : [],
+    targets: props.showTooltip ? targets : [],
     ...(input.diagnostics.length > 0 ? { diagnostics: input.diagnostics } : {}),
   };
 }

@@ -51,7 +51,7 @@ const catalog: TranslationKeys = {
     showSpokes: "중심 연결선 표시",
     gridRings: "동심 격자 수 (0=자동)",
     fillGrid: "격자 채우기",
-    fillArea: "영역 채우기 (레이더)",
+    fillArea: "모양 채우기",
     showTooltip: "툴팁 표시",
     showAxis: "축 표시",
     showGrid: "격자 표시",

@@ -166,6 +166,8 @@ const PIE_OPTIONS: readonly (keyof ChartProps & string)[] = [
   ...ARC_WIDTH_OPTIONS,
   // reaviz `PieArcSeries` `padAngle` · `cornerRadius` · `explode` (2026-12-01).
   "padAngle",
+  // reaviz `PieArcSeries` `padRadius` (3단계 D4a).
+  "padRadius",
   "cornerRadius",
   "explode",
   // reaviz `PieArcSeries` `displayAllLabels` (2026-12-01 2번 묶음).
@@ -525,7 +527,9 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     { showValueLabels: true, showLegend: false },
     [["plain", "No Values", { showValueLabels: false }]],
     "Default",
-    [],
+    // reaviz `VennDiagram` `type` (venn · starEuler) → `vennLayout`, `VennLabel` `labelType` · `showAll` → `vennLabel` ·
+    //   `displayAllLabels`, `VennArc` `mask` · `glow` → `fillPattern` · `glow` (4단계 D4b).
+    ["vennLayout", "vennLabel", "displayAllLabels", "fillPattern", "glow"],
   ),
   descriptor(
     "wordCloud",
@@ -579,6 +583,9 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
         "bands",
         // reaviz `RadialGaugeArc` `cornerRadius` (2026-12-01).
         "cornerRadius",
+        // reaviz `RadialGauge` `startAngle` · `endAngle` — 모양 Custom Angle 일 때 (4단계 D4d).
+        "startAngle",
+        "endAngle",
       ],
     ),
     { animationDuration: 1000 },
@@ -793,8 +800,9 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       ["unsorted", "Data Order", { sort: "none" }],
     ],
     "Default",
-    // reaviz `BarList` `sortDirection` → `sort`, `BarListSeries` `valuePosition` (none · end) → `showValueLabels`.
-    ["sort"],
+    // reaviz `BarList` `sortDirection` → `sort` · `type` → `barListType`, `BarListSeries` `labelPosition` →
+    //   `itemLabelPosition` · `valuePosition` (none = `showValueLabels` 꺼짐) → `itemValuePosition` (3단계 D4a).
+    ["sort", "barListType", "itemLabelPosition", "itemValuePosition"],
   ),
   // Radial Area · Radial Scatter — 원 둘레가 범주 축 (reaviz `RadialAreaChart` · `RadialScatterPlot` — 2026-12-01).
   descriptor(
@@ -805,8 +813,21 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     { curve: "monotone", showAxis: true, showLegend: true },
     [["linear", "Linear", { curve: "linear" }]],
     "Smooth",
-    // reaviz `interpolation` (smooth · linear) → `curve`.
-    ["curve"],
+    // reaviz `interpolation` (smooth · linear) → `curve`, `startAngle` · `endAngle` · `innerRadius`, `RadialAreaSeries` 의
+    //   `area` · `line` · `symbols` · `valueMarkers` → `fillArea` · `showLine` · `lineWidth` · `showDots` · `dotPosition` ·
+    //   `referenceLines` (4단계 D4c).
+    [
+      "curve",
+      "startAngle",
+      "endAngle",
+      "innerRadius",
+      "fillArea",
+      "showLine",
+      "lineWidth",
+      "showDots",
+      "dotPosition",
+      "referenceLines",
+    ],
   ),
   descriptor(
     "radialScatter",
@@ -816,7 +837,8 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     { showAxis: true, showLegend: true },
     [],
     "Default",
-    [],
+    // reaviz `RadialScatterPlot` `innerRadius` · `RadialScatterPoint` `size` · `valueMarkers` (4단계 D4c).
+    ["innerRadius", "dotRadius", "referenceLines"],
   ),
   // Sonar — 가운데에서 위 · 아래로 갈라지는 얇은 막대 (reaviz `SonarChart` — 2026-12-01).
   descriptor(

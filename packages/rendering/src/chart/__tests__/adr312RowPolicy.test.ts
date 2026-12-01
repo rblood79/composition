@@ -219,11 +219,25 @@ describe("ADR-312 G3 — 종류마다 중복 키 fixture (scene, 손계산)", ()
     },
   );
 
-  it("gauge — 여러 행이면 합 (값 2 + 5 + 3 = 10, 목표 3 + 1 + 2 = 6)", () => {
-    const t = Object.values(targets(scene("gauge", AB, { goalField: "goal" })));
+  it("gauge — 범주가 없으면 여러 행이 합 (값 2 + 5 + 3 = 10, 목표 3 + 1 + 2 = 6)", () => {
+    const t = Object.values(
+      targets(scene("gauge", AB, { goalField: "goal", dimension: "" })),
+    );
     expect(t).toHaveLength(1);
     expect(t[0].rows).toEqual([0, 1, 2]);
     expect(t[0].entries).toMatchObject({ Current: "10", Target: "6" });
+  });
+
+  it("gauge — 범주가 있으면 범주마다 합한 게이지 (A 2 + 3 = 5 · 목표 5, B 5 · 목표 1 — 4단계 D4d)", () => {
+    const t = targets(scene("gauge", AB, { goalField: "goal" }));
+    expect(t.A).toMatchObject({
+      rows: [0, 2],
+      entries: { Current: "5", Target: "5" },
+    });
+    expect(t.B).toMatchObject({
+      rows: [1],
+      entries: { Current: "5", Target: "1" },
+    });
   });
 
   it("bullet — 같은 범주의 실적 · 목표를 합친다 (A 실적 5 · 목표 5)", () => {

@@ -224,6 +224,9 @@ export const CHART_REFERENCE_LINE_TYPES_SUPPORTED: readonly ChartType[] = [
   "scatter",
   "radar",
   "radial",
+  // 4단계 D4c — reaviz `RadialValueMarker` (값 반지름의 원, `radialReferenceLines`).
+  "radialArea",
+  "radialScatter",
 ];
 
 export interface ResolvedBudgetSettings {

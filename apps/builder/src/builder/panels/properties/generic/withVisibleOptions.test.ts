@@ -25,7 +25,7 @@ const shapeField = (): ResolvedField => {
 
 describe("withVisibleOptions — Chart shape 의 종류별 값", () => {
   it.each([
-    ["gauge", ["arc", "semi", "ring", "ticks"]],
+    ["gauge", ["arc", "semi", "ring", "ticks", "custom"]],
     ["segmented", ["tall", "thin"]],
     ["sparkline", ["area", "line", "bar"]],
   ])("%s", (chartType, values) => {

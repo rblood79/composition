@@ -96,7 +96,7 @@ export const semanticLabelKeys: Record<string, string> = {
   "Show Spokes": "chart.showSpokes",
   "Grid Rings (0=auto)": "chart.gridRings",
   "Fill Grid": "chart.fillGrid",
-  "Fill Area (radar)": "chart.fillArea",
+  "Fill Shape": "chart.fillArea",
   "Show Tooltip": "chart.showTooltip",
   "Show Axis": "chart.showAxis",
   "Show Grid": "chart.showGrid",

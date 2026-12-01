@@ -451,6 +451,9 @@ importers:
       '@composition/config':
         specifier: workspace:*
         version: link:../config
+      '@types/d3-shape':
+        specifier: ^3.1.7
+        version: 3.2.0
       '@types/d3-time':
         specifier: ^3.0.4
         version: 3.0.4
@@ -466,6 +469,9 @@ importers:
       '@vitest/coverage-v8':
         specifier: ^5.1.0
         version: 5.1.0(@vitest/browser@5.1.0)(vitest@5.1.0)
+      d3-shape:
+        specifier: ^3.2.0
+        version: 3.2.0
       d3-time:
         specifier: ^3.1.0
         version: 3.1.0

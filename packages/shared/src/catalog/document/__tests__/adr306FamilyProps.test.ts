@@ -206,6 +206,18 @@ describe("ADR-306 G3 — family prop 전달 목록 하나 (R2)", () => {
         "groupPadding",
         "rangeLineWidth",
         "rangeLinePosition",
+        // 4단계 D4a — pie 틈 반지름 (reaviz `PieArcSeries` `padRadius`) · Bar List (reaviz `BarList` `type` ·
+        //   `BarListSeries` `labelPosition` · `valuePosition`).
+        "padRadius",
+        "barListType",
+        "itemLabelPosition",
+        "itemValuePosition",
+        // 4단계 D4b — Venn (reaviz `VennDiagram` `type` · `VennLabel` `labelType`).
+        "vennLayout",
+        "vennLabel",
+        // 4단계 D4c — Radial Area 선 끄기 (reaviz `RadialAreaSeries` `line`) · radial 기준선 (`RadialValueMarker`).
+        "showLine",
+        "referenceLines",
       ].sort(),
     );
   });

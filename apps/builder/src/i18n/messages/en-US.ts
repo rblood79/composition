@@ -51,7 +51,7 @@ const catalog: TranslationKeys = {
     showSpokes: "Show spokes",
     gridRings: "Grid rings (0=auto)",
     fillGrid: "Fill grid",
-    fillArea: "Fill area (radar)",
+    fillArea: "Fill shape",
     showTooltip: "Show tooltip",
     showAxis: "Show axis",
     showGrid: "Show grid",

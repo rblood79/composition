@@ -17,10 +17,18 @@
  */
 import { radarCurve } from "../../marks/radar";
 import { circlePath } from "../../marks/dots";
+import { CHART_REFERENCE_DASH } from "../../marks/referenceLine";
+import {
+  CHART_REFERENCE_LAYERS,
+  CHART_REFERENCE_LINE_TYPES,
+  CHART_REFERENCE_LINES_MAX,
+  type ResolvedReferenceLine,
+} from "../../presentation";
 import { polarPoint } from "../../polar";
 import { approxTextWidth, r2 } from "../../scales";
 import { fitText } from "../shapes";
 import type {
+  ChartProps,
   ChartTarget,
   LineMark,
   Mark,
@@ -91,6 +99,8 @@ interface RadialFrame {
   cx: number;
   cy: number;
   outer: number;
+  /** 이웃 범주 사이 각도 (도) — 툴팁 칸의 폭. */
+  step: number;
   /** 범주 k 의 각도 (도 — 12 시 0, 시계 방향) */
   angleOf: (k: number) => number;
   marks: Mark[];
@@ -102,6 +112,8 @@ function radialFrame(
   categories: readonly string[],
   /** 범례를 떼기 전 상자 — 좌우 범례여도 원은 이 상자의 가로 가운데 (원형 차트 범례 규칙 — 사용자 결정 2026-11-16). */
   full: Rect,
+  /** 범주 각도 범위 (radial area — 비면 한 바퀴). */
+  angles?: { start: number; end: number },
 ): RadialFrame | null {
   const { outer: box, fontSize } = ctx.frame;
   const n = categories.length;
@@ -138,7 +150,7 @@ function radialFrame(
       : placed && side === "bottom"
         ? middle + slack
         : middle;
-  const angleOf = (k: number) => (360 * k) / Math.max(1, n);
+  const { angleOf, step } = radialAngles(n, angles);
   const marks: Mark[] = [];
   if (showAxis) {
     for (const r of radialAxisRings(outer))
@@ -183,7 +195,110 @@ function radialFrame(
       } satisfies TextMark);
     });
   }
-  return { cx, cy, outer, angleOf, marks };
+  return { cx, cy, outer, step, angleOf, marks };
+}
+
+/**
+ * 범주 각도 (reaviz `RadialAreaChart` `getXScale`): 한 바퀴면 `scaleBand().range([0, 2π])` (칸의 시작 — 시작 각도를
+ * 읽지 않는다), 아니면 `scalePoint().range([start, end])` (양 끝 범주가 두 각도 위, 하나면 가운데). 도 — 12 시 0 · 시계 방향.
+ */
+export function radialAngles(
+  n: number,
+  angles: { start: number; end: number } = { start: 0, end: 360 },
+): { angleOf: (k: number) => number; step: number } {
+  const span = angles.end - angles.start;
+  if (Math.abs(span) >= 360 || n <= 0) {
+    const step = 360 / Math.max(1, n);
+    return { angleOf: (k) => step * k, step };
+  }
+  if (n === 1) return { angleOf: () => angles.start + span / 2, step: span };
+  const step = span / (n - 1);
+  return { angleOf: (k) => angles.start + step * k, step };
+}
+
+/** 각도 범위 (radial area — 기존 `startAngle` · `endAngle` 칸, 비면 한 바퀴). */
+function radialAngleProps(props: ChartProps): { start: number; end: number } {
+  const num = (v: unknown, d: number) =>
+    typeof v === "number" && Number.isFinite(v) ? v : d;
+  return { start: num(props.startAngle, 0), end: num(props.endAngle, 360) };
+}
+
+/** 그림 안 반지름 — `innerRadius` (반지름의 %, 0 ~ 90) 와 reaviz 기본 0.1px 중 큰 것. */
+export function radialInner(props: ChartProps, outer: number): number {
+  const pct =
+    typeof props.innerRadius === "number" && Number.isFinite(props.innerRadius)
+      ? Math.min(90, Math.max(0, props.innerRadius))
+      : 0;
+  return Math.max(RADIAL_INNER, (outer * pct) / 100);
+}
+
+/**
+ * 기준선 (reaviz `RadialValueMarker` — `valueMarkers`, 4단계 D4c): 값 반지름의 원 (데이터와 같은 넓이 비례 척도),
+ * 이름표는 원 안쪽 12 시 바로 아래 오른쪽 (radar 기준선과 같은 자리). 값 범위 밖은 그리지 않는다. 읽기 규칙은 직교 ·
+ * radar 기준선과 같다 (`presentation.ts` — 값이 유한한 수, 최대 4 개, 선 모양 · 층 기본 solid · front).
+ */
+export function radialReferenceLines(
+  props: ChartProps,
+): ResolvedReferenceLine[] {
+  const raw = Array.isArray(props.referenceLines) ? props.referenceLines : [];
+  const out: ResolvedReferenceLine[] = [];
+  for (const item of raw.slice(0, CHART_REFERENCE_LINES_MAX)) {
+    if (typeof item?.value !== "number" || !Number.isFinite(item.value))
+      continue;
+    const lineType = item.lineType ?? "solid";
+    const layer = item.layer ?? "front";
+    if (!CHART_REFERENCE_LINE_TYPES.includes(lineType)) continue;
+    if (!CHART_REFERENCE_LAYERS.includes(layer)) continue;
+    out.push({
+      value: item.value,
+      ...(typeof item.label === "string" && item.label !== ""
+        ? { label: item.label }
+        : {}),
+      lineType,
+      layer,
+    });
+  }
+  return out;
+}
+
+function radialReferenceMarks(
+  lines: readonly ResolvedReferenceLine[],
+  layer: "back" | "front",
+  cx: number,
+  cy: number,
+  radius: (v: number) => number,
+  domain: [number, number],
+  fontSize: number,
+): Mark[] {
+  const out: Mark[] = [];
+  const gap = r2(fontSize * 0.3);
+  const eps = Math.abs(domain[1] - domain[0]) * 1e-9;
+  for (const line of lines) {
+    if (line.layer !== layer) continue;
+    if (line.value < domain[0] - eps || line.value > domain[1] + eps) continue;
+    const r = r2(radius(line.value));
+    if (!(r > 0)) continue;
+    const mark: PathMark = {
+      kind: "path",
+      d: circlePath(cx, cy, r),
+      bbox: { x: r2(cx - r), y: r2(cy - r), w: r2(r * 2), h: r2(r * 2) },
+      role: "reference",
+    };
+    const dash = CHART_REFERENCE_DASH[line.lineType];
+    if (dash) mark.dash = dash;
+    out.push(mark);
+    if (line.label !== undefined)
+      out.push({
+        kind: "text",
+        x: r2(cx + gap),
+        y: r2(cy - r + gap),
+        text: line.label,
+        anchor: "start",
+        baseline: "top",
+        role: "reference",
+      } satisfies TextMark);
+  }
+  return out;
 }
 
 // ── Radial Area ─────────────────────────────────────────────────────────
@@ -216,15 +331,30 @@ export function radialAreaScene(ctx: CategoryContext) {
   );
   const full = ctx.frame.outer;
   ctx = placed.ctx;
-  const frame = radialFrame(ctx, categories, full);
+  const frame = radialFrame(ctx, categories, full, radialAngleProps(props));
   if (frame === null) return sceneOf(ctx, { marks: [], legend: placed.legend });
   const { cx, cy, outer, angleOf } = frame;
-  const y = radialValueScale(
-    radialDomain(table.values.flat()),
-    RADIAL_INNER,
-    outer,
-  );
-  const marks: Mark[] = [...frame.marks];
+  const refs = radialReferenceLines(props);
+  const domain = radialDomain([
+    ...table.values.flat(),
+    ...refs.map((r) => r.value),
+  ]);
+  const y = radialValueScale(domain, radialInner(props, outer), outer);
+  const fontSize = ctx.frame.fontSize;
+  const marks: Mark[] = [
+    ...frame.marks,
+    ...radialReferenceMarks(refs, "back", cx, cy, y, domain, fontSize),
+  ];
+  // reaviz `RadialAreaSeries` 의 `area` · `line` · `symbols` 부품 (4단계 D4c): 면 끄기 = 기존 `fillArea` (radar 와 같은
+  //   칸), 선 끄기 = `showLine`, 선 두께 = `lineWidth` (기본 2 — `RadialLine` `strokeWidth`), 점 = `showDots` · `dotPosition`
+  //   (reaviz `RadialPointSeries` `show` — true · first · last. 기본 hover 점은 옮기지 않았다).
+  const fill = props.fillArea !== false;
+  const line = props.showLine !== false;
+  const width =
+    typeof props.lineWidth === "number" && Number.isFinite(props.lineWidth)
+      ? Math.max(0, props.lineWidth)
+      : 2;
+  const dots: Mark[] = [];
   table.values.forEach((vals, s) => {
     const pts = vals.map((v, k) =>
       polarPoint(cx, cy, y(Number.isFinite(v) ? v : 0), angleOf(k)),
@@ -234,30 +364,61 @@ export function radialAreaScene(ctx: CategoryContext) {
       pts,
       props.curve !== "linear" && props.curve !== "step",
     );
-    marks.push({
-      kind: "path",
-      d: `${curve.d} Z`,
-      bbox: curve.bbox,
-      fillSeries: table.colors[s],
-      fillGradient: {
-        shape: "radial",
-        x1: r2(cx),
-        y1: r2(cy),
-        x2: r2(cx + outer),
-        y2: r2(cy),
-        stops: [
-          { offset: 0, opacity: 0.2 },
-          { offset: 0.8, opacity: 0.7 },
-        ],
-      },
-      strokeSeries: table.colors[s],
-      strokeWidth: 2,
-      colorKey: table.colors[s],
-    });
+    if (fill || (line && width > 0))
+      marks.push({
+        kind: "path",
+        d: `${curve.d} Z`,
+        bbox: curve.bbox,
+        ...(fill
+          ? {
+              fillSeries: table.colors[s],
+              fillGradient: {
+                shape: "radial" as const,
+                x1: r2(cx),
+                y1: r2(cy),
+                x2: r2(cx + outer),
+                y2: r2(cy),
+                stops: [
+                  { offset: 0, opacity: 0.2 },
+                  { offset: 0.8, opacity: 0.7 },
+                ],
+              },
+            }
+          : {}),
+        ...(line && width > 0
+          ? { strokeSeries: table.colors[s], strokeWidth: width }
+          : {}),
+        colorKey: table.colors[s],
+      });
+    if (props.showDots === true) {
+      const last = vals.length - 1;
+      vals.forEach((v, k) => {
+        if (!Number.isFinite(v)) return;
+        if (props.dotPosition === "first" && k !== 0) return;
+        if (props.dotPosition === "last" && k !== last) return;
+        const p = pts[k];
+        dots.push({
+          kind: "path",
+          d: circlePath(p.x, p.y, RADIAL_POINT_RADIUS),
+          bbox: {
+            x: r2(p.x - RADIAL_POINT_RADIUS),
+            y: r2(p.y - RADIAL_POINT_RADIUS),
+            w: RADIAL_POINT_RADIUS * 2,
+            h: RADIAL_POINT_RADIUS * 2,
+          },
+          fillSeries: table.colors[s],
+          fillOpacity: 1,
+          colorKey: table.colors[s],
+        });
+      });
+    }
   });
+  marks.push(
+    ...dots,
+    ...radialReferenceMarks(refs, "front", cx, cy, y, domain, fontSize),
+  );
   // 툴팁 = 범주마다 칸 (그 각도 앞뒤 반 칸의 부채꼴).
-  const n = categories.length;
-  const half = 180 / n;
+  const half = Math.abs(frame.step) / 2;
   const targets: ChartTarget[] = categories.map((c, k) => {
     const p = polarPoint(cx, cy, outer, angleOf(k));
     return {
@@ -360,26 +521,39 @@ export function radialScatterScene(ctx: CategoryContext) {
   const frame = radialFrame(ctx, categories, full);
   if (frame === null) return sceneOf(ctx, { marks: [], legend: placed.legend });
   const { cx, cy, outer, angleOf } = frame;
-  const y = radialValueScale(
-    radialDomain(points.map((p) => p.value)),
-    RADIAL_INNER,
-    outer,
-  );
-  const marks: Mark[] = [...frame.marks];
+  // reaviz `RadialScatterPlot` `innerRadius` · `RadialScatterPoint` `size` · `valueMarkers` (4단계 D4c) → 기존
+  //   `innerRadius` · `dotRadius` · `referenceLines`.
+  const refs = radialReferenceLines(props);
+  const domain = radialDomain([
+    ...points.map((p) => p.value),
+    ...refs.map((r) => r.value),
+  ]);
+  const y = radialValueScale(domain, radialInner(props, outer), outer);
+  const fontSize = ctx.frame.fontSize;
+  const dotR =
+    typeof props.dotRadius === "number" &&
+    Number.isFinite(props.dotRadius) &&
+    props.dotRadius > 0
+      ? props.dotRadius
+      : RADIAL_POINT_RADIUS;
+  const marks: Mark[] = [
+    ...frame.marks,
+    ...radialReferenceMarks(refs, "back", cx, cy, y, domain, fontSize),
+  ];
   const targets: ChartTarget[] = [];
   points.forEach((p, i) => {
     const at = polarPoint(cx, cy, y(p.value), angleOf(p.categoryIndex));
     const id = `pt-${i}`;
-    const d = circlePath(at.x, at.y, RADIAL_POINT_RADIUS);
+    const d = circlePath(at.x, at.y, dotR);
     marks.push({
       kind: "path",
       brighten: [id],
       d,
       bbox: {
-        x: r2(at.x - RADIAL_POINT_RADIUS),
-        y: r2(at.y - RADIAL_POINT_RADIUS),
-        w: RADIAL_POINT_RADIUS * 2,
-        h: RADIAL_POINT_RADIUS * 2,
+        x: r2(at.x - dotR),
+        y: r2(at.y - dotR),
+        w: r2(dotR * 2),
+        h: r2(dotR * 2),
       },
       fillSeries: colorOf(p.series),
       fillOpacity: 1,
@@ -389,8 +563,8 @@ export function radialScatterScene(ctx: CategoryContext) {
       id,
       x: at.x,
       y: at.y,
-      // 히트 = 그린 점 (반지름 3) — 점이 겹치면 위 (뒤에 그린) 점.
-      dotR: RADIAL_POINT_RADIUS,
+      // 히트 = 그린 점 — 점이 겹치면 위 (뒤에 그린) 점.
+      dotR,
       z: i,
       rows: [p.row],
       title: categories[p.categoryIndex],
@@ -403,5 +577,8 @@ export function radialScatterScene(ctx: CategoryContext) {
       ],
     });
   });
+  marks.push(
+    ...radialReferenceMarks(refs, "front", cx, cy, y, domain, fontSize),
+  );
   return sceneOf(ctx, { marks, legend: placed.legend, targets });
 }

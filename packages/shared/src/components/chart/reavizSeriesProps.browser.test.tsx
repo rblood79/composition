@@ -216,6 +216,44 @@ it("원형 — 조각 틈 · 모서리 · 값 비례 반지름: DOM 조각 path 
     ).toBe(true);
 });
 
+it("pie 틈 반지름 (padRadius, 3단계 D4a) — DOM 조각 = scene 조각 (변이 나란한 틈)", async () => {
+  const pieRows = rows.filter((r) => r.series === "A");
+  const patch = {
+    chartType: "pie" as const,
+    padAngle: 4,
+    padRadius: 120,
+    cornerRadius: 3,
+  };
+  const host = mount(patch, pieRows);
+  const sectors = () =>
+    Array.from(host.querySelectorAll<SVGPathElement>("path.recharts-sector"));
+  await vi.waitFor(() => expect(sectors().length).toBe(3));
+  const expected = (sceneOf(patch, pieRows).marks as PathMark[])
+    .filter((m) => m.kind === "path" && m.fillSeries !== undefined)
+    .map((m) => m.d);
+  expect(expected).toHaveLength(3);
+  // 각도 틈 (padRadius 없음) 과 다른 모양이어야 한다 — 같은 path 면 이 대조가 아무것도 잡지 않는다.
+  const angular = (
+    sceneOf({ ...patch, padRadius: 0 }, pieRows).marks as PathMark[]
+  )
+    .filter((m) => m.kind === "path" && m.fillSeries !== undefined)
+    .map((m) => m.d);
+  expect(angular).not.toEqual(expected);
+  const actual = sectors().map((s) => s.getAttribute("d")!);
+  for (const d of actual)
+    expect(
+      expected.some((e) => {
+        try {
+          expectSamePath(d, e, 0.05);
+          return true;
+        } catch {
+          return false;
+        }
+      }),
+      d,
+    ).toBe(true);
+});
+
 it("선 두께 · 산점도 점 반지름 · 번짐 = scene", async () => {
   const host = mount({ chartType: "line", lineWidth: 1.5 });
   await vi.waitFor(() =>

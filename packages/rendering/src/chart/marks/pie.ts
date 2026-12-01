@@ -10,6 +10,7 @@
  * 크면 도넛이고, 그 구멍에 합계를 적을 수 있다 (`chart-pie-donut-text`).
  */
 import { polarPoint } from "../polar";
+import { d3ArcPath } from "./d3Arc";
 import { categoryColorIndex } from "../budget";
 import { formatTick, r2 } from "../scales";
 import type { SeriesGrid, StackMode } from "../series";
@@ -51,6 +52,12 @@ export interface PieMarkInput {
  */
 export interface ChartPieShape {
   padAngle: number;
+  /**
+   * 틈 반지름 px (reaviz `padRadius`, 3단계 D4a). 0 이면 Recharts 식 각도 틈 (조각 각도에서 틈을 빼 나눈다), 0 보다
+   * 크면 reaviz 식 — 조각 각도는 틈 없이 나누고 d3 `arc` 가 변을 `padRadius × sin(padAngle / 2)` 만큼 안으로 민다
+   * (변이 나란한 틈, `paddedSlicePath`).
+   */
+  padRadius: number;
   cornerRadius: number;
   explode: boolean;
   /** 작은 조각에도 바깥 이름표 (reaviz `PieArcSeries` `displayAllLabels` — 기본 6° 미만 조각은 뺀다). */
@@ -59,6 +66,7 @@ export interface ChartPieShape {
 
 export function chartPieShape(props: {
   padAngle?: unknown;
+  padRadius?: unknown;
   cornerRadius?: unknown;
   explode?: unknown;
   displayAllLabels?: unknown;
@@ -69,6 +77,7 @@ export function chartPieShape(props: {
       : 0;
   return {
     padAngle: num(props.padAngle, 20),
+    padRadius: num(props.padRadius, 1000),
     cornerRadius: num(props.cornerRadius, 100),
     explode: props.explode === true,
     allLabels: props.displayAllLabels === true,
@@ -242,6 +251,37 @@ export function arcSlicePath(
   const [iex, iey] = polar(cx, cy, inner, startDeg);
   const ri = r2(inner);
   return `M ${sx} ${sy} A ${ro} ${ro} 0 ${largeArc} 1 ${ex} ${ey} L ${isx} ${isy} A ${ri} ${ri} 0 ${largeArc} 0 ${iex} ${iey} Z`;
+}
+
+/**
+ * 변이 나란한 틈의 조각 (reaviz `PieArcSeries` `padAngle` + `padRadius` — `calculateInnerArc` 의 d3 `arc` 를 옮긴
+ * `arcPath`, 3단계 D4a). 각도는 우리 규약 (12 시 = 0°, 시계 방향) 이고 d3 `arc` 의 규약과 같다. 틈이 조각보다 넓으면 그
+ * 반지름의 변이 가운데 한 점으로 모인다 (d3).
+ */
+export function paddedSlicePath(
+  cx: number,
+  cy: number,
+  radius: number,
+  innerRadius: number,
+  startDeg: number,
+  sweepDeg: number,
+  padDeg: number,
+  padRadius: number,
+  cornerRadius: number,
+): string {
+  if (!(radius > 0) || !(sweepDeg > 0)) return "";
+  const RAD = Math.PI / 180;
+  return d3ArcPath({
+    cx,
+    cy,
+    innerRadius: Math.max(0, Math.min(innerRadius, radius)),
+    outerRadius: radius,
+    startAngle: startDeg * RAD,
+    endAngle: (startDeg + sweepDeg) * RAD,
+    padAngle: Math.max(0, padDeg) * RAD,
+    padRadius,
+    cornerRadius: Math.max(0, cornerRadius),
+  });
 }
 
 /**
@@ -441,7 +481,9 @@ export function buildPieMarks(input: PieMarkInput): PieMarks {
     }
 
     const shape = input.shape ?? chartPieShape({});
-    const pad = slices.length > 1 ? shape.padAngle : 0;
+    // 틈 반지름이 있으면 각도는 틈 없이 나누고 (reaviz 의 d3 `pie` 는 padAngle 을 받지 않는다) 조각 path 가 변을 민다.
+    const radial = slices.length > 1 && shape.padRadius > 0;
+    const pad = slices.length > 1 && !radial ? shape.padAngle : 0;
     const real = 360 - slices.length * pad;
     const maxMagnitude = Math.max(...slices.map((s) => s.magnitude));
     let angle = 0;
@@ -455,15 +497,27 @@ export function buildPieMarks(input: PieMarkInput): PieMarks {
         maxMagnitude,
         shape.explode,
       );
-      const d = roundedSlicePath(
-        cx,
-        cy,
-        sliceOuter,
-        ringInner,
-        angle,
-        sweep,
-        shape.cornerRadius,
-      );
+      const d = radial
+        ? paddedSlicePath(
+            cx,
+            cy,
+            sliceOuter,
+            ringInner,
+            angle,
+            sweep,
+            shape.padAngle,
+            shape.padRadius,
+            shape.cornerRadius,
+          )
+        : roundedSlicePath(
+            cx,
+            cy,
+            sliceOuter,
+            ringInner,
+            angle,
+            sweep,
+            shape.cornerRadius,
+          );
       const midAngle = angle + sweep / 2;
       if (si === 0 && hit) {
         hit.slices.push({

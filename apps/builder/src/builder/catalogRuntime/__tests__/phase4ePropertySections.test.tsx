@@ -228,6 +228,24 @@ describe("ADR-248 Phase 4e-4 Properties sections", () => {
         selector: ".section-title, .section-title *",
       }).length,
     ).toBeGreaterThan(0);
+    // 4단계 D4c — 기준선을 그리는 family (radial area · scatter) 도 기준선 컨트롤을 낸다, 그리지 않는 family 는 없다.
+    const setType = (chartType: string) =>
+      act(() => {
+        workspace.execute(
+          setFields({
+            targets: [{ kind: "node", id: id("chart") }],
+            props: { chartType: { kind: "set", value: chartType } },
+          }),
+        );
+      });
+    setType("radialArea");
+    expect(
+      screen.getByRole("button", { name: /reference line/i }),
+    ).toBeTruthy();
+    setType("gauge");
+    expect(
+      screen.queryByRole("button", { name: /reference line/i }),
+    ).toBeNull();
   });
 
   it("the State section adds a variable, refuses a name taken on the chain and writes a free one", async () => {

@@ -14,6 +14,100 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > - [CHANGELOG-2026-H1-archived.md](./CHANGELOG-2026-H1-archived.md) — 2026-02-22 ~ 06-30 (209 엔트리)
 > - [CHANGELOG-2025-archived.md](./CHANGELOG-2025-archived.md) — 2025 + 2026-02-15 이전 in-progress mixed 분량 (2026-05-15 아카이빙)
 
+## [Chart gauge 자유 각도 · 여러 게이지 · 아래 이름표 — reaviz `RadialGauge` `startAngle` · `endAngle` · data 배열 · `RadialGaugeLabel`] - 2026-12-01
+
+사용자 「기본값과 옵션까지 둘다」 의 4단계 넷째 묶음 (D4d) — D4 의 마지막.
+
+### Added
+
+- **gauge 모양 Custom Angle** — Start · End Angle 칸 (radial 과 같은 칸, 도) 으로 호를 정한다 (reaviz `startAngle` · `endAngle`). 끝이 시작보다 작거나 같으면 한 바퀴를 더한다 (240° → 120° = 아래가 열린 240° 호, 같으면 한 바퀴). 호 (와 가운데 숫자) 가 상자에 가장 크게 들어가는 반지름 · 중심 (270° → 90° = Semicircle 과 같은 기하, 0° → 360° = Ring 과 같은 기하), 한 바퀴가 아니면 끝 글자 min · max. 각도 칸은 Custom Angle 일 때만 보인다.
+- **gauge Category 역할 (선택) — 범주마다 게이지 하나** (reaviz `RadialGauge` 의 data 배열 · `RadialGaugeSeries`): 같은 범주의 행은 합하고, 게이지는 한 줄에 나란히 — 칸이 50px 보다 좁으면 줄을 늘린다 (`minGaugeWidth`), 칸 여백 20 (`padding`, 칸의 ¼ 까지). 범주 이름은 칸 아래 끝 (`RadialGaugeLabel`), 툴팁 제목도 범주. 게이지는 24 개까지 (넘으면 진단). 범주가 없으면 그전대로 모든 행을 합한 게이지 하나 (사용자 결정 4 — `wholeWithoutKey`).
+
+### Changed
+
+- **게이지가 여럿이면 가운데 설명 (Center Label) 을 싣지 않는다** — 범주 이름이 아래에 붙어 같은 설명을 게이지마다 겹쳐 싣지 않는다. 게이지 하나 (범주 하나 · 범주 없음) 는 그대로 가운데 설명, 아래 이름표 없음 (reaviz 는 하나여도 이름을 붙인다).
+- **새 gauge 표본의 이름 열이 `label` 에서 `category` 로** — gauge 가 범주 역할을 읽어 표본 열이 역할 기본 이름이 됐다 (표본은 한 행 — 그림은 그대로).
+- **저장된 gauge 도 바뀔 수 있다** — Category 는 선택 역할이라 원천에 `category` 열이 있으면 비워 둬도 그 열을 읽는다. 그런 데이터에 연결된 gauge 는 범주마다 게이지로 나뉜다 (전에는 모든 행 합 하나). 하나로 되돌리려면 Collection 의 Category 를 해제한다. 표본 행 그대로인 gauge (열 `label`) 는 그대로 하나다.
+
+### Fixed
+
+- **범주별 게이지에서 첫 범주의 값이 비어도 뒤 범주는 그린다** — 값이 빈 범주만 빠지고, 모두 비면 빈 화면.
+  - **Why** (Codex 종료 판독 2026-12-01): 첫 행으로 검증 · 빈 값을 함께 판정해, 첫 범주가 비면 뒤의 유효한 범주까지 「No data」 가 됐다.
+- **게이지 24 개 한도는 그리는 게이지 수로 센다** — 빈 범주는 한도를 차지하지 않는다.
+  - **Why** (Codex 종료 판독 2026-12-01): 한도를 행 번호로 세어, 앞에 빈 범주가 24 개 넘게 있으면 뒤의 값이 있어도 「No data」 였다.
+
+- 위치: `packages/rendering/src/chart/families/kpi.ts` (`gaugeAngles` · `gaugeCustomGeometry` · `gaugeCells` · `drawGauge`) · `roles.ts` (gauge 형태 · `wholeWithoutKey`) · `families/rowPolicy.ts` · `types.ts` (`ChartShape` `custom`) · `authoring.ts` · `Chart.binding.ts`.
+
+### Tests
+
+- `reavizD4d.test.ts` 10 · `adr312RowPolicy.test.ts` (범주 없음 합 · 범주마다 합) · `adr312Inventory.test.ts` · `adr312Roles.test.ts` · `withVisibleOptions.test.ts` 기대값 갱신.
+- 확인: 원복 RED 14 / 14 + 1 / 1 (처음 GREEN 하나 — 범주 열이 없는 행의 분기 — 는 테스트를 보강해 RED), 복원 바이트 대조, rendering 2,406 · 차트 브라우저 · 패널 · i18n 1,573 · shared 224 · preflight FAIL 0 · headed Chrome `apps/builder/scripts/chart-reaviz-d4d-live.mjs` 8/8 — Components 패널로 Gauge 를 넣고, Design 패널 Collection 에 Category, Ring 이면 Start Angle 숨김 · Custom Angle 이면 보임, 240° → 120° + 범주 셋 행, Canvas 화면 (게이지 셋 · 아래 이름), Publish 에서 트랙 셋 · 숫자 72 · 45 · 88 · 이름 North · South · West 가 각 게이지 아래 왼쪽부터 · 끝 글자 0 · 100 셋씩, 첫 값 호를 가리키면 툴팁 North (가운데 설명 반복 없음), page error 0.
+
+## [Chart Radial Area · Radial Scatter 옵션 — reaviz `RadialAreaChart` · `RadialScatterPlot` 각도 · 안 반지름 · 면 · 선 · 점 · 기준선] - 2026-12-01
+
+사용자 「기본값과 옵션까지 둘다」 의 4단계 셋째 묶음 (D4c).
+
+### Added
+
+- **Radial Area — Start · End Angle** (기존 radial 칸 — reaviz `startAngle` · `endAngle`): 한 바퀴면 그전처럼 범주 칸 시작 (`scaleBand([0, 2π])` — 시작 각도를 읽지 않는 reaviz 그대로), 아니면 양 끝 범주가 두 각도 위 (`scalePoint`, 하나면 가운데). 툴팁 칸 폭도 이웃 간격.
+- **Radial Area · Scatter — Inner Radius (%)** (기존 radar 칸 — reaviz `innerRadius`): 값 반지름의 시작이 바깥 반지름의 그 %. 비면 그전처럼 거의 중심 (0.1px).
+- **Radial Area — Fill Shape · Show Outline · Line Width · Show Dots (Dot Position)** (reaviz `RadialAreaSeries` 의 `area` · `line` · `symbols`, `RadialLine` `strokeWidth` 기본 2): 면만 · 선만 · 점 (반지름 3 — 전부 · 첫 · 끝). reaviz 기본 hover 점은 옮기지 않았다.
+- **Radial Area · Scatter — 기준선** (reaviz `valueMarkers` → Reference Lines): 값 반지름의 원 (데이터와 같은 넓이 비례), 이름표는 원 안쪽 12 시 아래 (radar 기준선과 같은 자리), 값이 범위 밖이면 범위를 넓힌다 (radar 와 같은 규칙 — reaviz 는 넓히지 않는다). 패널의 「Add reference line」 이 family 종류 중 이 둘에도 나온다.
+- **Radial Scatter — Dot Radius** (reaviz `RadialScatterPoint` `size`, 기본 3).
+
+### Changed
+
+- **radar 의 「Fill Area (radar)」 칸 이름을 「Fill Shape」 로** (radial area 도 쓴다). 칩 글자를 「Area」 로 두면 번역 표의 차트 종류 「Area chart」 로 보인다 — 선 끄기 칸도 같은 이유로 「Show Outline」 (칩 「Outline」).
+- **Chart 전달 prop 목록에서 중복 제거** — 시리즈 종류의 `referenceLines` 를 family 도 옵션으로 읽게 되어 두 목록에 같이 있었다 (`Chart.binding.ts` `propPassthrough`).
+- 위치: `packages/rendering/src/chart/families/category/radial.ts` (`radialAngles` · `radialInner` · `radialReferenceLines`) · `presentation.ts` (`CHART_REFERENCE_LINE_TYPES_SUPPORTED`) · `authoring.ts` · `types.ts` · `Chart.binding.ts` · `apps/builder/src/builder/panels/properties/useChartPropertyExtras.tsx` · `apps/builder/src/i18n/`.
+
+### Tests
+
+- `reavizD4c.test.ts` 10 · `phase4ePropertySections.test.tsx` (radial area 는 기준선 컨트롤, gauge 는 없음) · 패널 오라클 후보 6 키 + `innerRadius` 대체값 40.
+- 확인: 원복 RED 16 / 16 + 패널 2 / 2, 복원 바이트 대조, rendering 2,395 · 차트 브라우저 · 패널 · i18n 1,554 · shared 224 · preflight FAIL 0 · headed Chrome `apps/builder/scripts/chart-reaviz-d4c-live.mjs` 8/8 — Components 패널로 Radial Area · Radial Scatter 를 넣고, Design 패널에 각도 · 안 반지름 · 선 두께 · 「Dots」 · 「Outline」 · 「Shape」 칩 · 「Add reference line」 (scatter 는 안 반지름 · 점 크기 · 기준선), Canvas 화면 (반원 · 칠 없는 선 · 점 · Goal 원), Publish 에서 범주 이름이 원 가운데 높이 아래 반원 · 4px 선 칠 없음 · 점 48 · Goal 기준선, scatter 점 지름 12 · 가장 안쪽 점이 반지름 40 % 밖 · SLA 기준선, page error 0.
+
+## [Chart Venn 영역 글자 · 전체 표시 · 빗금 · hover 흐리기 · 고정 모양 배치 — reaviz `VennLabel` · `VennArc` · `starEuler`] - 2026-12-01
+
+사용자 「기본값과 옵션까지 둘다」 의 4단계 둘째 묶음 (D4b) — reaviz 16.2.2 전수 대조의 Venn 항목.
+
+### Added
+
+- **Venn Area Label (Value · Set Names)** — 영역 글자 종류 (reaviz `VennLabel` `labelType` — key = 「A | B」, value = 크기). 기본은 그전대로 값 (reaviz 기본은 이름). 이름은 그 영역 첫 원의 반지름 폭에서 이름 사이로 줄을 바꾸고 (최대 3 줄, 넘치면 말줄임), 「|」 는 앞 이름 끝에 붙는다 (reaviz 는 공백마다 끊어 「|」 가 혼자 줄이 될 수 있다).
+- **Venn All Labels** — 작은 영역에도 글자 (reaviz `showAll`, pie 와 같은 「All Labels」 칸). 끄면 비례 배치는 글자 자리 여유가 글자 반 크기 이상인 영역만, 고정 배치는 큰 호가 있는 영역만 (reaviz 규칙).
+- **Venn Fill Pattern · Glow** — 빗금 · 번짐 (reaviz `VennArc` `mask` · `glow`, bubble 과 같은 칸).
+- **Venn Layout (By Size · Fixed Shapes)** — Fixed 는 reaviz `type: "starEuler"`: 크기와 무관한 집합 1 ~ 5 개 틀 (원 · 넷부터 45° 타원 — upsetjs `chartjs-chart-venn` 모양, `vennShapes.ts`) 을 상자에 맞춰 가운데에 두고, 집합은 크기 큰 순으로 틀 자리에, 모든 영역 (없는 영역은 값 0) 에 툴팁 · 글자 자리가 있다. 집합이 다섯을 넘으면 큰 다섯만 (진단). reaviz 는 영역 조각을 영역마다 다른 색으로 칠하고, 우리는 비례 배치와 같이 집합 모양을 집합 색으로 반투명하게 겹친다. 고정 배치의 영역 글자는 줄을 바꾸지 않는다 (reaviz 도 폭이 없어 한 줄).
+
+### Changed
+
+- **Venn hover 때 나머지 흐리기** (reaviz `VennSeries` — 늘 켜짐이라 칸 없음): 가리킨 대상의 집합이 든 원과, 가리킨 집합을 모두 품은 영역 글자만 남고 나머지는 0.3 (sankey · chord 와 같은 `Mark.focus`). reaviz 는 영역 조각이라 교집합을 가리키면 두 집합의 나머지 조각도 흐리지만, 우리 원은 교집합을 덮고 있어 흐리면 교집합이 사라진다 — 그래서 원은 남긴다.
+- 위치: `packages/rendering/src/chart/families/network/venn.ts` (`vennFixedScene` · `vennShapePath` · `vennLabelMarks`) · `vennShapes.ts` · `authoring.ts` · `types.ts` · `Chart.binding.ts`.
+
+### Tests
+
+- `reavizD4b.test.ts` 12 · `chartFamilyHover.browser.test.tsx` Venn 2 (비례 · 고정 — 「Chat」 을 가리키면 흐리고 벗어나면 돌아온다) · 패널 오라클 후보 2 키.
+- 확인: 원복 RED 14 / 14 + 줄바꿈 3 / 3 (처음 GREEN 둘 — 고정 모양 흐리기 · 「|」 붙이기 — 은 테스트를 보강해 RED), 복원 바이트 대조, rendering 2,385 · 차트 브라우저 · 패널 1,533 · shared 224 · preflight FAIL 0 · headed Chrome `apps/builder/scripts/chart-reaviz-d4b-live.mjs` 8/8 — Components 패널로 Venn 을 넣고 Design 패널에 Venn Layout · Area Label · All Labels · Fill Pattern · Glow, Fixed Shapes + Set Names + Stripes + All Labels, Canvas 화면 (같은 크기 원 셋 · 빗금 · 영역 이름), Publish 에서 같은 크기 모양 셋 · 영역 글자 「Email | Chat」 … · pattern 칠, 「Chat」 을 가리키면 흐린 요소 (0.3) · 벗어나면 0, page error 0.
+
+## [Chart Bar List 이름 · 값 자리 · 길이 기준과 pie 틈 반지름 — reaviz `BarListSeries` · `PieArcSeries` `padRadius`] - 2026-12-01
+
+사용자 「기본값과 옵션까지 둘다」 의 4단계 첫 묶음 (D4a) — reaviz 16.2.2 전수 대조의 Bar List 자리 · 퍼센트와 pie `padRadius` 를 넣었다.
+
+### Added
+
+- **Bar List Name Position (Top · Start · End · Bottom · None)** — 항목 이름 자리 (reaviz `BarListSeries` `labelPosition`, 기본 Top). Start · End 는 막대와 같은 줄의 칸, Bottom 은 막대 아래 줄.
+- **Bar List Value Position (Start · End · Bottom)** — 「Show Value Labels」 를 켰을 때 값 글자 자리 (reaviz `valuePosition`, 기본 End = 막대 오른쪽 50px 칸 — 그전 자리 그대로). 칸 폭은 reaviz CSS 의 grid 를 옮겼다: 이름 Start + 값 End = 2 : 2 : 1, 이름 End + 값 Start = 50px · 1 : 1, 나머지 값 칸 50px. reaviz 가 정하지 않은 조합 (이름 · 값이 같은 쪽 등) 은 같은 칸 순서 규칙을 이어 쓴다.
+- **Bar List Bar Length (Relative to Max · Value as Percent)** — reaviz `BarList` `type`. Percent 면 값이 곧 막대 % — 100 을 넘는 값은 칸 끝에서 멈춘다 (reaviz 는 칸 밖까지 그린다).
+- **pie · donut Gap Radius** — 조각 틈의 반지름 px (reaviz `PieArcSeries` `padRadius`, 0 ~ 1000). 0 보다 크면 조각 각도는 틈 없이 나누고 조각 변을 `반지름 × sin(틈 각도 / 2)` 만큼 안으로 밀어 바깥 · 안쪽 틈 너비가 같다 (나란한 틈). 비거나 0 이면 그전처럼 각도 틈. 「Gap Angle」 이 0 이면 칸이 숨는다.
+
+### Changed
+
+- **pie 조각 path 를 d3-shape `arc` 와 같게 그리는 함수 `d3ArcPath`** (틈 · 틈 반지름 · 모서리 — d3-shape 3.2.0 `arc.js` · d3-path 3.1.0 `path.js` 를 옮김). 차트 런타임은 d3 를 import 하지 않는다 (ADR-216 HC3 정적 가드) — d3-shape 는 `packages/rendering` 의 devDependency 로 테스트 대조에만 쓴다 (d3-time 과 같은 자리).
+- 위치: `packages/rendering/src/chart/families/category/barList.ts` (`barListItemLayout` · `barListLength`) · `marks/pie.ts` (`paddedSlicePath`) · `marks/d3Arc.ts` · `authoring.ts` · `packages/shared/src/components/chart/RechartsChart.tsx` (조각 shape · Recharts 틈 0) · `Chart.binding.ts`.
+
+### Tests
+
+- `reavizD4a.test.ts` 15 — Bar List 칸 조합 · scene (이름 Start · None, 값 Bottom, Percent, 히트 높이) · pie 틈 반지름 (나란한 틈 · 각도 합 360) · `d3ArcPath` = d3-shape `arc` 1,080 조합 (명령 같고 좌표 ±0.01). `reavizSeriesProps.browser.test.tsx` — DOM 조각 path = scene (틈 반지름 + 모서리). 패널 오라클 후보 4 키.
+- 확인: 원복 RED 13 / 13 + d3 이식 뒤 pie 7 / 7 (복원 바이트 대조), rendering 2,373 · 차트 브라우저 · 패널 391 · shared 224 · preflight FAIL 0 · headed Chrome `apps/builder/scripts/chart-reaviz-d4a-live.mjs` 9/9 — Components 패널로 Bar List · Pie 를 넣고, Design 패널에 Bar Length · Name Position (Value Position 은 값 글자를 켜야 보임), Pie 는 Gap Angle 0 이면 Gap Radius 숨김 · 4 면 보임, Publish 에서 Bar List 이름이 막대 왼쪽 같은 줄 · 값이 오른쪽, Percent 막대가 칸 끝에서 멈춤, donut 조각 사이 틈이 바깥 · 안쪽 모두 10.47 px (= 2 × 150 × sin 2°), 항목 hover 툴팁, page error 0.
+
 ## [Chart waterfall 가로 방향 — reaviz `Bar` `layout` · Orientation 칸] - 2026-12-01
 
 사용자 「기본값과 옵션까지 둘다」 의 3단계 넷째 묶음 (D3d) — reaviz 16.2.2 전수 대조 항목 13 의 waterfall `layout` 을 넣었다.

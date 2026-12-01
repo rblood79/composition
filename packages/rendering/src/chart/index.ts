@@ -213,6 +213,7 @@ export {
   pieOuterRadius,
   pieSliceOuter,
   roundedSlicePath,
+  paddedSlicePath,
 } from "./marks/pie";
 export {
   buildRadarMarks,

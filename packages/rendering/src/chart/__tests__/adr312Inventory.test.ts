@@ -131,7 +131,8 @@ const CURRENT: Record<string, Current> = {
     seriesConfig: true,
   },
   "chart-gauge": {
-    columns: "label value goal",
+    // 4단계 D4d — gauge 가 범주 역할 (선택) 을 읽어 표본 이름 열이 역할 기본 이름 `category` 로 (표본은 한 행 — 게이지 하나).
+    columns: "category value goal",
     stored: "",
     rows: "sum",
   },

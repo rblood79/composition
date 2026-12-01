@@ -13,7 +13,7 @@
  * 겹친다 — 겹친 곳이 더 진해 교집합이 보인다. 영역 글자 자리는 영역 안 격자 점 중 경계에서 가장 먼 점 (venn.js
  * `computeTextCentre` 와 같은 뜻 — 격자 탐색).
  */
-import { r2 } from "../../scales";
+import { approxTextWidth, r2 } from "../../scales";
 import { circlePath } from "../../marks/dots";
 import type { ChartTarget, Mark, TextMark } from "../../types";
 import {
@@ -23,6 +23,8 @@ import {
   type CategoryContext,
 } from "../category/common";
 import { readLabel, readNumber, requireField } from "../fields";
+import { fitText } from "../shapes";
+import { VENN_SHAPES, type VennShapeSet } from "./vennShapes";
 
 /** 집합 이름을 가르는 글자 — 「A|B」 · 「A & B」 · 「A ∩ B」 · 「A,B」. */
 export const VENN_SEPARATOR = /\s*(?:\||&|∩|,)\s*/;
@@ -301,6 +303,56 @@ export function vennModel(ctx: CategoryContext): VennModel | null {
   return { sets: shown, areas: kept, size, pairs };
 }
 
+/** 영역 글자 줄 수 상한 (집합 이름 「A | B | C」 의 줄바꿈). */
+export const VENN_LABEL_LINES = 3;
+
+/**
+ * 영역 글자 — 값 · 고정 배치는 한 줄, 비례 배치의 집합 이름은 폭 `width` 안에서 이름 사이 줄바꿈 (reaviz `VennLabel` `wrap`
+ * — `wrapText` 의 폭 = 그 영역 첫 원의 반지름. 고정 배치는 원이 없어 reaviz 도 한 줄). reaviz 는 공백마다 끊어 「|」 가
+ * 혼자 한 줄이 될 수 있다 — 우리는 「|」 를 앞 이름 끝에 붙인다. 넘치는 마지막 줄은 말줄임. 줄들의 가운데가 (x, y).
+ */
+export function vennLabelMarks(
+  x: number,
+  y: number,
+  parts: readonly string[],
+  width: number,
+  fontSize: number,
+  wrap: boolean,
+): TextMark[] {
+  const tokens = parts.map((p, k) => (k < parts.length - 1 ? `${p} |` : p));
+  let lines: string[];
+  if (!wrap) lines = [tokens.join(" ")];
+  else {
+    lines = [];
+    let k = 0;
+    while (k < tokens.length && lines.length < VENN_LABEL_LINES) {
+      let line = tokens[k++];
+      if (lines.length + 1 === VENN_LABEL_LINES) {
+        line = [line, ...tokens.slice(k)].join(" ");
+        k = tokens.length;
+      } else
+        while (
+          k < tokens.length &&
+          approxTextWidth(`${line} ${tokens[k]}`, fontSize) <= width
+        )
+          line += ` ${tokens[k++]}`;
+      const fitted = fitText(line, width, fontSize);
+      if (!fitted) break;
+      lines.push(fitted);
+    }
+  }
+  const lineH = fontSize * 1.2;
+  return lines.map((line, k) => ({
+    kind: "text" as const,
+    x: r2(x),
+    y: r2(y + (k - (lines.length - 1) / 2) * lineH),
+    text: line,
+    anchor: "middle" as const,
+    baseline: "middle" as const,
+    role: "value" as const,
+  }));
+}
+
 export function vennScene(ctx: CategoryContext) {
   const model = vennModel(ctx);
   if (model === null) return invalidScene(ctx);
@@ -313,6 +365,7 @@ export function vennScene(ctx: CategoryContext) {
   )
     return noDataScene(ctx);
   const { input, props } = ctx;
+  if (props.vennLayout === "fixed") return vennFixedScene(ctx, model);
   const raw = vennLayout(model.sets, model.size, model.pairs);
   // 그림 영역에 맞춘다 — 이름 줄 (원 위 · 아래 바깥) 자리를 남긴다.
   const room = fontSize * 1.6 + 6;
@@ -334,6 +387,14 @@ export function vennScene(ctx: CategoryContext) {
     r: c.r * k,
   }));
   const palette = Math.max(1, ctx.metrics.seriesCount);
+  // reaviz `VennArc` 의 `mask` (빗금) · `glow` → `fillPattern` · `glow` (4단계 D4b — bubble 과 같은 키).
+  const effects = {
+    ...(props.fillPattern === "stripes"
+      ? { fillPattern: "stripes" as const }
+      : {}),
+    ...(props.glow === true ? { glow: true } : {}),
+  };
+  const circleMarks: (Mark & { kind: "path" })[] = [];
   const cx = circles.reduce((s, c) => s + c.x, 0) / circles.length;
   const cy = circles.reduce((s, c) => s + c.y, 0) / circles.length;
   const marks: Mark[] = [];
@@ -344,7 +405,7 @@ export function vennScene(ctx: CategoryContext) {
     const color = i % palette;
     const d = circlePath(c.x, c.y, c.r);
     const id = `set-${i}`;
-    marks.push({
+    const mark: Mark & { kind: "path" } = {
       kind: "path",
       brighten: [id],
       d,
@@ -369,7 +430,10 @@ export function vennScene(ctx: CategoryContext) {
       strokeSeries: color,
       strokeWidth: VENN_STROKE,
       colorKey: color,
-    });
+      ...effects,
+    };
+    marks.push(mark);
+    circleMarks[i] = mark;
     // 이름 — 무리 가운데에서 이 원 쪽 바깥 (`VennOuterLabel`), 가운데 원은 위.
     const dx = c.x - cx;
     const dy = c.y - cy;
@@ -393,6 +457,13 @@ export function vennScene(ctx: CategoryContext) {
   //   모양이 겹치면 뒤 대상이 이기므로 교집합을 집합 뒤에 (집합 수가 많은 영역일수록 뒤) 싣는다 — 교집합 값 위를
   //   가리키면 그 교집합 툴팁 (Codex 판독 2026-12-01).
   const labels = props.showValueLabels !== false;
+  // reaviz `VennLabel` `labelType` (key = 집합 이름 「A | B」 · value = 크기) · `showAll` (작은 영역에도 글자 —
+  //   우리 판정은 글자 자리의 여유 ≥ 글자 반 크기) → `vennLabel` · `displayAllLabels` (4단계 D4b).
+  const byName = props.vennLabel === "sets";
+  const showAll = props.displayAllLabels === true;
+  const valueTexts: { mark: TextMark; sets: readonly string[] }[] = [];
+  /** 대상 id → 그 대상이 가리키는 영역들의 집합 이름 (같은 자리로 합친 교집합은 여럿). */
+  const setsOf = new Map<string, (readonly string[])[]>();
   const areaTargets: { order: number; target: ChartTarget }[] = [];
   let approximate = 0;
   // 영역마다 글자 자리 먼저 — 교집합 히트 원이 다른 영역의 글자 자리를 덮지 않게 반지름을 가장 가까운 다른 자리까지
@@ -429,17 +500,20 @@ export function vennScene(ctx: CategoryContext) {
     const inside = insides[a];
     const centre = centres[a];
     const text = input.formatValue(area.value);
-    if (labels && centre && centre.margin >= fontSize * 0.5)
-      texts.push({
-        kind: "text",
-        x: r2(centre.x),
-        y: r2(centre.y),
-        text,
-        anchor: "middle",
-        baseline: "middle",
-        role: "value",
-      });
+    if (labels && centre && (showAll || centre.margin >= fontSize * 0.5)) {
+      const lines = vennLabelMarks(
+        centre.x,
+        centre.y,
+        byName ? area.sets : [text],
+        inside[0]?.r ?? fontSize * 4,
+        fontSize,
+        byName,
+      );
+      texts.push(...lines);
+      for (const mark of lines) valueTexts.push({ mark, sets: area.sets });
+    }
     const single = area.sets.length === 1 ? circles.indexOf(inside[0]) : -1;
+    if (single >= 0) setsOf.set(`set-${single}`, [area.sets]);
     if (single >= 0)
       areaTargets.push({
         order: area.sets.length,
@@ -475,6 +549,7 @@ export function vennScene(ctx: CategoryContext) {
         same.entries = [...prior, { label: title, text }];
         same.title = `${same.title} · ${title}`;
         same.rows = [...same.rows, ...area.rows];
+        setsOf.get(same.id)?.push(area.sets);
         return;
       }
       const target: ChartTarget = {
@@ -487,6 +562,7 @@ export function vennScene(ctx: CategoryContext) {
         entries: [{ label: "Value", text }],
       };
       placed.push(target);
+      setsOf.set(target.id, [area.sets]);
       areaTargets.push({ order: area.sets.length, target });
     }
   });
@@ -499,5 +575,215 @@ export function vennScene(ctx: CategoryContext) {
   // 안정 정렬 — 같은 집합 수는 행 순서 그대로.
   areaTargets.sort((p, q) => p.order - q.order);
   for (const t of areaTargets) targets.push(t.target);
+  // hover 때 나머지 흐리기 (reaviz `VennSeries` — 가리킨 영역의 key 를 품은 영역만 남고 나머지는 `inactiveStyle`,
+  //   4단계 D4b). 원은 그 집합이 든 대상 (집합 · 교집합) 을 가리킬 때 남는다 — reaviz 는 영역 조각이라 교집합을
+  //   가리키면 두 집합의 나머지 조각이 흐리지만, 우리 원은 교집합을 덮고 있어 흐리면 교집합이 사라진다. 영역 글자는
+  //   가리킨 대상의 집합을 모두 품을 때 남는다 (reaviz key `indexOf`).
+  circles.forEach((c, i) => {
+    const mark = circleMarks[i];
+    if (!mark) return;
+    mark.focus = [...setsOf]
+      .filter(([, groups]) => groups.some((g) => g.includes(c.set)))
+      .map(([id]) => id);
+  });
+  for (const { mark, sets } of valueTexts)
+    mark.focus = [...setsOf]
+      .filter(([, groups]) =>
+        groups.some((g) => g.every((x) => sets.includes(x))),
+      )
+      .map(([id]) => id);
+  return sceneOf(ctx, { marks: [...marks, ...texts], targets });
+}
+
+/** 고정 틀로 그릴 수 있는 집합 수 (reaviz `starEuler` 의 `venn1 ~ 5`). */
+export const VENN_FIXED_MAX_SETS = 5;
+
+/** 틀 집합 하나의 path — 원 또는 회전한 타원 (SVG `A` 두 번). */
+export function vennShapePath(s: {
+  cx: number;
+  cy: number;
+  rx: number;
+  ry: number;
+  rotation: number;
+}): string {
+  const a = (s.rotation * Math.PI) / 180;
+  const ux = Math.cos(a) * s.rx;
+  const uy = Math.sin(a) * s.rx;
+  const p0 = `${r2(s.cx + ux)} ${r2(s.cy + uy)}`;
+  const p1 = `${r2(s.cx - ux)} ${r2(s.cy - uy)}`;
+  const arc = `A ${r2(s.rx)} ${r2(s.ry)} ${s.rotation} 1 0`;
+  return `M ${p0} ${arc} ${p1} ${arc} ${p0} Z`;
+}
+
+/**
+ * 고정 모양 배치 (reaviz `VennDiagram` `type: "starEuler"` — `starEulerLayout`, 4단계 D4b). 집합 = 크기 큰 순 (reaviz
+ * `buildData` — 혼자인 행의 크기, 없으면 우리 `size` 의 대신 값), 틀 = 집합 수의 원 · 타원 (상자에 맞춰 가운데), 영역 값 =
+ * 같은 집합의 행 (없으면 0). 영역 글자는 「큰 호가 있는 영역」 만 (reaviz `VennLabel` — `showAll` 이면 전부). reaviz 는
+ * 영역 조각을 영역마다 다른 색으로 칠하고, 우리는 집합 모양을 집합 색으로 반투명하게 겹친다 (비례 배치와 같은 그림 규칙).
+ */
+function vennFixedScene(ctx: CategoryContext, model: VennModel) {
+  const { input, props } = ctx;
+  const { outer, fontSize } = ctx.frame;
+  const sets = model.sets
+    .map((set, i) => ({ set, i, size: model.size.get(set) ?? 0 }))
+    .sort((a, b) => b.size - a.size || a.i - b.i)
+    .map((x) => x.set);
+  if (sets.length > VENN_FIXED_MAX_SETS)
+    input.warning(
+      "budget.tooManySeries",
+      `the fixed layout draws only the ${VENN_FIXED_MAX_SETS} largest sets (${sets.length})`,
+      String(sets.length),
+    );
+  const shown = sets.slice(0, VENN_FIXED_MAX_SETS);
+  const shape = VENN_SHAPES[shown.length - 1];
+  const [bx, by, bw, bh] = shape.bb;
+  const f = Math.min(outer.w / bw, outer.h / bh);
+  if (!(f > 0)) return sceneOf(ctx, { marks: [] });
+  const ox = outer.x + (outer.w - f * bw) / 2 - f * bx;
+  const oy = outer.y + (outer.h - f * bh) / 2 - f * by;
+  const mx = (v: number) => ox + f * v;
+  const my = (v: number) => oy + f * v;
+  const geom = (c: VennShapeSet) => ({
+    cx: mx(c.cx),
+    cy: my(c.cy),
+    rx: (c.r ?? c.rx ?? 0) * f,
+    ry: (c.r ?? c.ry ?? 0) * f,
+    rotation: c.r !== undefined ? 0 : (c.rotation ?? 0),
+  });
+  const areaOf = new Map(model.areas.map((a) => [setsKey(a.sets), a]));
+  const palette = Math.max(1, ctx.metrics.seriesCount);
+  const effects = {
+    ...(props.fillPattern === "stripes"
+      ? { fillPattern: "stripes" as const }
+      : {}),
+    ...(props.glow === true ? { glow: true } : {}),
+  };
+  const marks: Mark[] = [];
+  const texts: TextMark[] = [];
+  const targets: ChartTarget[] = [];
+  const setMarks: (Mark & { kind: "path" })[] = [];
+  shape.sets.forEach((c, i) => {
+    const g = geom(c);
+    const color = i % palette;
+    const d = vennShapePath(g);
+    const reach = Math.max(g.rx, g.ry);
+    const mark: Mark & { kind: "path" } = {
+      kind: "path",
+      brighten: [`set-${i}`],
+      d,
+      bbox: {
+        x: r2(g.cx - reach),
+        y: r2(g.cy - reach),
+        w: r2(reach * 2),
+        h: r2(reach * 2),
+      },
+      fillSeries: color,
+      fillGradient: {
+        x1: r2(g.cx),
+        y1: r2(g.cy + reach),
+        x2: r2(g.cx),
+        y2: r2(g.cy - reach),
+        stops: [
+          { offset: 0, opacity: r2(0.3 * VENN_OPACITY) },
+          { offset: 0.8, opacity: VENN_OPACITY },
+        ],
+      },
+      strokeSeries: color,
+      strokeWidth: VENN_STROKE,
+      colorKey: color,
+      ...effects,
+    };
+    marks.push(mark);
+    setMarks.push(mark);
+    // 집합 이름 (reaviz `VennOuterLabel` — 틀의 글자 자리 · 정렬).
+    texts.push({
+      kind: "text",
+      x: r2(mx(c.text[0])),
+      y: r2(my(c.text[1])),
+      text: shown[i],
+      anchor: c.align,
+      baseline:
+        c.verticalAlign === "top"
+          ? "top"
+          : c.verticalAlign === "bottom"
+            ? "bottom"
+            : "middle",
+      role: "legend",
+      colorKey: color,
+    });
+  });
+  const labels = props.showValueLabels !== false;
+  const byName = props.vennLabel === "sets";
+  const showAll = props.displayAllLabels === true;
+  const points = shape.intersections.map((a) => ({
+    x: mx(a.text[0]),
+    y: my(a.text[1]),
+  }));
+  const valueTexts: { mark: TextMark; sets: readonly number[] }[] = [];
+  const areaTargets: { order: number; target: ChartTarget }[] = [];
+  shape.intersections.forEach((region, k) => {
+    const names = region.sets.map((n) => shown[n]);
+    const area = areaOf.get(setsKey(names));
+    const value = area?.value ?? 0;
+    const text = input.formatValue(value);
+    const at = points[k];
+    let room = fontSize * 1.5;
+    points.forEach((o, j) => {
+      if (j !== k)
+        room = Math.min(room, Math.hypot(o.x - at.x, o.y - at.y) / 2);
+    });
+    if (labels && (showAll || region.large)) {
+      const lines = vennLabelMarks(
+        at.x,
+        at.y,
+        byName ? names : [text],
+        Infinity,
+        fontSize,
+        false,
+      );
+      texts.push(...lines);
+      for (const mark of lines) valueTexts.push({ mark, sets: region.sets });
+    }
+    const single = region.sets.length === 1 ? region.sets[0] : -1;
+    const g = single >= 0 ? geom(shape.sets[single]) : null;
+    areaTargets.push({
+      order: region.sets.length,
+      target: {
+        id: single >= 0 ? `set-${single}` : `area-${k}`,
+        x: r2(at.x),
+        y: r2(at.y),
+        path: g
+          ? vennShapePath(g)
+          : circlePath(at.x, at.y, Math.floor(room * 100) / 100),
+        rows: area?.rows ?? [],
+        title: names.join(" ∩ "),
+        entries: [
+          {
+            label: "Value",
+            text,
+            ...(single >= 0 ? { series: single % palette } : {}),
+          },
+        ],
+      },
+    });
+  });
+  areaTargets.sort((p, q) => p.order - q.order);
+  for (const t of areaTargets) targets.push(t.target);
+  // hover 흐리기 — 비례 배치와 같은 규칙 (집합 모양은 그 집합이 든 대상, 영역 글자는 가리킨 집합을 모두 품을 때).
+  const regionSets = new Map(
+    shape.intersections.map((r, k) => [
+      r.sets.length === 1 ? `set-${r.sets[0]}` : `area-${k}`,
+      r.sets,
+    ]),
+  );
+  setMarks.forEach((mark, i) => {
+    mark.focus = [...regionSets]
+      .filter(([, s]) => s.includes(i))
+      .map(([id]) => id);
+  });
+  for (const { mark, sets: own } of valueTexts)
+    mark.focus = [...regionSets]
+      .filter(([, s]) => s.every((x) => own.includes(x)))
+      .map(([id]) => id);
   return sceneOf(ctx, { marks: [...marks, ...texts], targets });
 }

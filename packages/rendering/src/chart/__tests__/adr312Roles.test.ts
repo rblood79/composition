@@ -132,7 +132,9 @@ describe("ADR-312 G2 — 역할 표 · 형태 (정적)", () => {
     expect(chartTypesReading("dimension")).toEqual(
       expect.arrayContaining([...SERIES_CHART_TYPES, "calendar", "box"]),
     );
-    expect(chartTypesReading("dimension")).not.toContain("gauge");
+    // gauge 는 범주가 있으면 범주마다 게이지 (4단계 D4d) — 범주를 읽는다. meter 는 값 하나.
+    expect(chartTypesReading("dimension")).toContain("gauge");
+    expect(chartTypesReading("dimension")).not.toContain("meter");
     expect(chartTypesReading("metric")).not.toContain("dumbbell");
     expect(chartTypesReading("sizeField")).toEqual(["scatter"]);
   });

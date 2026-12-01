@@ -564,6 +564,24 @@ export interface ChartProps {
   nodePadding?: number;
   /** 마디 사이 틈 (도) (chord, 기본 3 · 0 ~ 20 — ztd 는 라디안 0.05). */
   padAngle?: number;
+  /**
+   * 조각 틈의 반지름 px (pie · donut — reaviz `PieArcSeries` `padRadius`, d3 `arc.padRadius`, 3단계 D4a). 0 보다 크면 틈이
+   * 각도가 아니라 너비 (= 2 × 이 값 × sin(틈 각도 / 2)) 로 고정돼 조각 변이 나란하다. 비면 그전처럼 각도 틈.
+   */
+  padRadius?: number;
+  /** 막대 길이 기준 (barList — reaviz `BarList` `type`, 기본 count = 가장 큰 값, percent = 값이 곧 %). */
+  barListType?: "count" | "percent";
+  /** 이름 자리 (barList — reaviz `BarListSeries` `labelPosition`, 기본 top). */
+  itemLabelPosition?: "top" | "start" | "end" | "bottom" | "none";
+  /** 값 글자 자리 (barList, 「Show Value Labels」 를 켰을 때 — reaviz `BarListSeries` `valuePosition`, 기본 end). */
+  itemValuePosition?: "start" | "end" | "bottom";
+  /** 영역 글자 (venn — reaviz `VennLabel` `labelType`: key → sets 「A | B」, value → 크기. 기본 value). */
+  vennLabel?: "value" | "sets";
+  /**
+   * 원 배치 (venn — reaviz `VennDiagram` `type`): size = 넓이 ∝ 크기 (venn.js `layout`, 기본), fixed = 크기와 무관한 고정
+   * 모양 (`starEuler` — 집합 1 ~ 5 의 원 · 타원 틀, 모든 영역이 보인다).
+   */
+  vennLayout?: "size" | "fixed";
   // ── reaviz 프로퍼티 대응 (2026-12-01 — 사용자 「누락된 reaviz prop 추가」). 값이 없으면 종류의 기본 (코드 `??` —
   //   binding 기본값은 모든 종류의 해석 props 에 들어가므로 두지 않는다).
   /** 호 모서리 둥글기 px (gauge — reaviz `RadialGaugeArc` `cornerRadius`, 기본 0). 두께의 반까지. */
@@ -648,6 +666,8 @@ export interface ChartProps {
   tilePaddingOuter?: number;
   /** 선 두께 px (line · area, 기본 rule `chart.lineWidth` — reaviz `Line` `strokeWidth`). */
   lineWidth?: number;
+  /** 선을 그린다 (radialArea, 기본 true — reaviz `RadialAreaSeries` `line`, null = 끔). */
+  showLine?: boolean;
   /** 점 자리 (line · area 의 `showDots` — 전부 · 첫 점 · 끝 점, reaviz `PointSeries` `show`). */
   dotPosition?: "all" | "first" | "last";
   /** 범위 띠 아래 · 위 경계 필드 (line · area — 값 필드와 같은 순서). */
@@ -755,6 +775,8 @@ export type ChartShape =
   | "semi"
   | "ring"
   | "ticks"
+  // gauge 자유 각도 (`startAngle` · `endAngle` — reaviz `RadialGauge`, 4단계 D4d)
+  | "custom"
   // segmented
   | "tall"
   | "thin"

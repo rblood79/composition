@@ -330,6 +330,8 @@ export const chartBinding: PrimitiveBinding = {
           { value: "semi", label: "Semicircle", visibleWhen: GAUGE },
           { value: "ring", label: "Ring", visibleWhen: GAUGE },
           { value: "ticks", label: "Ticks", visibleWhen: GAUGE },
+          // 자유 각도 (reaviz `RadialGauge` `startAngle` · `endAngle`, 4단계 D4d) — Start · End Angle 칸.
+          { value: "custom", label: "Custom Angle", visibleWhen: GAUGE },
           { value: "tall", label: "Tall", visibleWhen: SEGMENTED },
           { value: "thin", label: "Thin", visibleWhen: SEGMENTED },
           {
@@ -691,6 +693,8 @@ export const chartBinding: PrimitiveBinding = {
           { when: { key: "chartType", equals: "scatter" }, value: 4 },
           // 지도 표시점 (reaviz `MapMarker` `size` 3 — 2026-12-01).
           { when: { key: "chartType", equals: "map" }, value: 3 },
+          // radial scatter 점 (reaviz `RadialScatterPoint` `size` 3 — 4단계 D4c).
+          { when: { key: "chartType", equals: "radialScatter" }, value: 3 },
         ],
         visibleWhen: readingIs("dotRadius"),
       },
@@ -781,6 +785,20 @@ export const chartBinding: PrimitiveBinding = {
         max: 20,
         step: 0.5,
         visibleWhen: readingIs("padAngle"),
+      },
+      // pie 조각 틈의 반지름 (reaviz `PieArcSeries` `padRadius`, 3단계 D4a) — 0 보다 크면 틈 너비가 고정되고 조각 변이
+      //   나란하다. 틈 각도가 있어야 뜻이 있다 (d3 `arc` — 너비 = 2 × 반지름 × sin(각도 / 2)).
+      padRadius: {
+        kind: "number",
+        label: "Gap Radius",
+        section: "appearance",
+        min: 0,
+        max: 1000,
+        step: 10,
+        defaultWhen: [{ when: readingIs("padRadius"), value: 0 }],
+        visibleWhen: {
+          all: [readingIs("padRadius"), { key: "padAngle", truthy: true }],
+        },
       },
       // ── reaviz 프로퍼티 대응 (2026-12-01). 기본값을 두지 않는다 — 종류마다 그리는 쪽 `??` 가 기본을 준다 (binding
       //   기본값은 모든 종류의 해석 props 에 들어간다). 패널 기준값은 `defaultWhen`.
@@ -1043,6 +1061,49 @@ export const chartBinding: PrimitiveBinding = {
         step: 1,
         visibleWhen: { all: [readingIs("groupPadding"), DODGED] },
       },
+      // Bar List (reaviz `BarList` `type` · `BarListSeries` `labelPosition` · `valuePosition`, 3단계 D4a).
+      barListType: {
+        kind: "enum",
+        label: "Bar Length",
+        section: "appearance",
+        options: [
+          { value: "count", label: "Relative to Max" },
+          { value: "percent", label: "Value as Percent" },
+        ],
+        defaultWhen: [{ when: readingIs("barListType"), value: "count" }],
+        visibleWhen: readingIs("barListType"),
+      },
+      itemLabelPosition: {
+        kind: "enum",
+        label: "Name Position",
+        section: "appearance",
+        options: [
+          { value: "top", label: "Top" },
+          { value: "start", label: "Start" },
+          { value: "end", label: "End" },
+          { value: "bottom", label: "Bottom" },
+          { value: "none", label: "None" },
+        ],
+        defaultWhen: [{ when: readingIs("itemLabelPosition"), value: "top" }],
+        visibleWhen: readingIs("itemLabelPosition"),
+      },
+      itemValuePosition: {
+        kind: "enum",
+        label: "Value Position",
+        section: "appearance",
+        options: [
+          { value: "start", label: "Start" },
+          { value: "end", label: "End" },
+          { value: "bottom", label: "Bottom" },
+        ],
+        defaultWhen: [{ when: readingIs("itemValuePosition"), value: "end" }],
+        visibleWhen: {
+          all: [
+            readingIs("itemValuePosition"),
+            { key: "showValueLabels", truthy: true },
+          ],
+        },
+      },
       valueLabelPosition: {
         kind: "enum",
         label: "Value Label Position",
@@ -1067,6 +1128,34 @@ export const chartBinding: PrimitiveBinding = {
         visibleWhen: readingIs("explode"),
       },
       // reaviz `PieArcSeries` `displayAllLabels` · `Bar` `minHeight` (2026-12-01 2번 묶음).
+      // Venn (reaviz `VennDiagram` `type` · `VennLabel` `labelType`, 4단계 D4b).
+      vennLayout: {
+        kind: "enum",
+        label: "Venn Layout",
+        section: "appearance",
+        options: [
+          { value: "size", label: "By Size" },
+          { value: "fixed", label: "Fixed Shapes" },
+        ],
+        defaultWhen: [{ when: readingIs("vennLayout"), value: "size" }],
+        visibleWhen: readingIs("vennLayout"),
+      },
+      vennLabel: {
+        kind: "enum",
+        label: "Area Label",
+        section: "appearance",
+        options: [
+          { value: "value", label: "Value" },
+          { value: "sets", label: "Set Names" },
+        ],
+        defaultWhen: [{ when: readingIs("vennLabel"), value: "value" }],
+        visibleWhen: {
+          all: [
+            readingIs("vennLabel"),
+            { key: "showValueLabels", equals: true },
+          ],
+        },
+      },
       displayAllLabels: {
         kind: "boolean",
         label: "All Labels",
@@ -1563,8 +1652,12 @@ export const chartBinding: PrimitiveBinding = {
         label: "Show Dots",
         section: "appearance",
         default: false,
-        // computeChartScene.ts:184,510,525 (radar 는 꼭짓점에 찍는다).
-        visibleWhen: { key: "chartType", oneOf: ["line", "area", "radar"] },
+        // computeChartScene.ts:184,510,525 (radar 는 꼭짓점에 찍는다). radial area 는 reaviz `RadialPointSeries`
+        //   `show` (4단계 D4c).
+        visibleWhen: {
+          key: "chartType",
+          oneOf: ["line", "area", "radar", "radialArea"],
+        },
       },
       showValueLabels: {
         kind: "boolean",
@@ -1658,8 +1751,11 @@ export const chartBinding: PrimitiveBinding = {
         //   접는 반지름이자 격자 안쪽 경계다.
         //   ADR-306 — sunburst 는 가운데 구멍.
         //   pie · radial · sunburst 의 구멍은 호 두께 (`arcWidth`) 가 정한다 (사용자 결정 2026-11-30) —
-        //   이 칸은 radar 만 낸다.
-        visibleWhen: { key: "chartType", equals: "radar" },
+        //   이 칸은 radar 와 radial area · scatter (reaviz `innerRadius`, 4단계 D4c) 가 낸다.
+        visibleWhen: {
+          key: "chartType",
+          oneOf: ["radar", "radialArea", "radialScatter"],
+        },
       },
       gridType: {
         kind: "enum",
@@ -1693,7 +1789,19 @@ export const chartBinding: PrimitiveBinding = {
         max: 360,
         step: 1,
         unit: "°",
-        visibleWhen: { key: "chartType", equals: "radial" },
+        // radial area — 범주가 도는 각도 범위 (reaviz `RadialAreaChart` `startAngle` · `endAngle`, 4단계 D4c), gauge 는
+        //   모양 Custom Angle 일 때 (reaviz `RadialGauge` — 4단계 D4d).
+        visibleWhen: {
+          any: [
+            { key: "chartType", oneOf: ["radial", "radialArea"] },
+            {
+              all: [
+                { key: "chartType", equals: "gauge" },
+                { key: "shape", equals: "custom" },
+              ],
+            },
+          ],
+        },
       },
       endAngle: {
         kind: "number",
@@ -1704,7 +1812,19 @@ export const chartBinding: PrimitiveBinding = {
         max: 360,
         step: 1,
         unit: "°",
-        visibleWhen: { key: "chartType", equals: "radial" },
+        // radial area — 범주가 도는 각도 범위 (reaviz `RadialAreaChart` `startAngle` · `endAngle`, 4단계 D4c), gauge 는
+        //   모양 Custom Angle 일 때 (reaviz `RadialGauge` — 4단계 D4d).
+        visibleWhen: {
+          any: [
+            { key: "chartType", oneOf: ["radial", "radialArea"] },
+            {
+              all: [
+                { key: "chartType", equals: "gauge" },
+                { key: "shape", equals: "custom" },
+              ],
+            },
+          ],
+        },
       },
       showTotal: {
         kind: "boolean",
@@ -1765,12 +1885,23 @@ export const chartBinding: PrimitiveBinding = {
           ],
         },
       },
+      // radial area 의 선 끄기 (reaviz `RadialAreaSeries` `line={null}`, 4단계 D4c).
+      showLine: {
+        kind: "boolean",
+        // 칩 글자 「Outline」 — 「Line」 은 번역 표에서 차트 종류 「Line chart」 다.
+        label: "Show Outline",
+        section: "appearance",
+        defaultWhen: [{ when: readingIs("showLine"), value: true }],
+        visibleWhen: readingIs("showLine"),
+      },
       fillArea: {
         kind: "boolean",
-        label: "Fill Area (radar)",
+        // 칩 글자 「Shape」 — 「Area」 는 번역 표에서 차트 종류 「Area chart」 다.
+        label: "Fill Shape",
         section: "appearance",
         default: true,
-        visibleWhen: { key: "chartType", equals: "radar" },
+        // radial area 의 면 끄기 (reaviz `RadialAreaSeries` `area={null}`, 4단계 D4c).
+        visibleWhen: { key: "chartType", oneOf: ["radar", "radialArea"] },
       },
       showTooltip: {
         kind: "boolean",
@@ -2055,53 +2186,59 @@ export const chartBinding: PrimitiveBinding = {
       },
     },
     toRacProps: "default",
+    // 중복 없이 — 시리즈 종류의 prop 을 family 종류도 옵션으로 읽으면 (radial area · scatter 의 `referenceLines` —
+    //   4단계 D4c) 두 목록에 같이 있다.
     propPassthrough: [
-      "chartType",
-      // ADR-312 — 역할 prop 전부 (역할 표 — 손 목록 없음).
-      ...CHART_ROLE_KEYS,
-      "dataMode",
-      "seriesConfig",
-      "valueFormat",
-      "valueLocale",
-      "valueFractionDigits",
-      "valueCurrency",
-      "valuePercentUnit",
-      "budgetOverflow",
-      "budgetAggregate",
-      "budgetAxis",
-      "budgetOthersLabel",
-      "dimensionScale",
-      "dimensionFormat",
-      "dimensionLabelFormat",
-      "referenceLines",
-      "orientation",
-      "stackType",
-      "curve",
-      "showDots",
-      "showValueLabels",
-      "labelKey",
-      "colorBy",
-      "innerRadius",
-      "gridType",
-      "showTotal",
-      "startAngle",
-      "endAngle",
-      "showSpokes",
-      "gridRings",
-      "fillGrid",
-      "fillArea",
-      "showTooltip",
-      "showAxis",
-      "showGrid",
-      "showLegend",
-      "legendPosition",
-      "isAnimationActive",
-      "animationBegin",
-      "animationDuration",
-      "animationEasing",
-      "palette",
-      // ADR-306 — family 역할 · 옵션 (목록 하나 — DOM · Skia 와 같은 `CHART_FAMILY_PROP_KEYS`).
-      ...CHART_FAMILY_PROP_KEYS.filter((key) => !CHART_ROLE_KEYS.includes(key)),
+      ...new Set([
+        "chartType",
+        // ADR-312 — 역할 prop 전부 (역할 표 — 손 목록 없음).
+        ...CHART_ROLE_KEYS,
+        "dataMode",
+        "seriesConfig",
+        "valueFormat",
+        "valueLocale",
+        "valueFractionDigits",
+        "valueCurrency",
+        "valuePercentUnit",
+        "budgetOverflow",
+        "budgetAggregate",
+        "budgetAxis",
+        "budgetOthersLabel",
+        "dimensionScale",
+        "dimensionFormat",
+        "dimensionLabelFormat",
+        "referenceLines",
+        "orientation",
+        "stackType",
+        "curve",
+        "showDots",
+        "showValueLabels",
+        "labelKey",
+        "colorBy",
+        "innerRadius",
+        "gridType",
+        "showTotal",
+        "startAngle",
+        "endAngle",
+        "showSpokes",
+        "gridRings",
+        "fillGrid",
+        "fillArea",
+        "showTooltip",
+        "showAxis",
+        "showGrid",
+        "showLegend",
+        "legendPosition",
+        "isAnimationActive",
+        "animationBegin",
+        "animationDuration",
+        "animationEasing",
+        "palette",
+        // ADR-306 — family 역할 · 옵션 (목록 하나 — DOM · Skia 와 같은 `CHART_FAMILY_PROP_KEYS`).
+        ...CHART_FAMILY_PROP_KEYS.filter(
+          (key) => !CHART_ROLE_KEYS.includes(key),
+        ),
+      ]),
     ],
   },
   skiaPrimitive: "chart_scene",

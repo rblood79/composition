@@ -1003,3 +1003,20 @@ it.each(["pareto", "waterfall", "histogram", "marimekko"] as const)(
     expect(guide()).toBeNull();
   },
 );
+
+// 4단계 D4b — Venn hover 흐리기 (reaviz `VennSeries` — 가리킨 영역을 품은 영역만 남고 나머지는 흐린다).
+for (const vennLayout of ["size", "fixed"] as const)
+  it(`venn (${vennLayout}) — 집합을 가리키면 그 집합이 든 원 · 영역 글자만 남는다, 벗어나면 돌아온다`, async () => {
+    const scene = await mount("venn", true, { vennLayout });
+    // 「Chat」 만의 영역 글자 자리 (값 90) — 교집합 히트 밖.
+    const chat = (scene.targets ?? []).find((t) => t.title === "Chat")!;
+    const at = scene.marks.find(
+      (m) => m.kind === "text" && m.role === "value" && m.text === "90",
+    ) as { x: number; y: number };
+    await userEvent.hover(surface(), { position: { x: at.x, y: at.y } });
+    await expectChordFocus(scene, chat.id);
+    await leave();
+    await vi.waitFor(() =>
+      expect(host!.querySelectorAll("[data-chart-dim]")).toHaveLength(0),
+    );
+  });

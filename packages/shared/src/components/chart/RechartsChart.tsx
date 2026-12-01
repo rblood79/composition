@@ -39,6 +39,7 @@ import {
   pieOuterRadius,
   pieSliceOuter,
   roundedSlicePath,
+  paddedSlicePath,
   barValueLabel,
   buildAreaMarks,
   pointValueLabel,
@@ -265,7 +266,14 @@ function pieSliceShape(
   outer: number,
   inner: number,
   maxMagnitude: number,
-  shape: { cornerRadius: number; explode: boolean },
+  shape: {
+    cornerRadius: number;
+    explode: boolean;
+    padAngle: number;
+    padRadius: number;
+  },
+  /** 틈 반지름 식 (조각 둘 이상 · `padRadius` > 0) — 각도는 틈 없이 받고 변을 path 가 민다 (scene 과 같은 함수). */
+  radial: boolean,
 ) {
   return function PieSliceShape(props: PieSliceShapeProps) {
     const { cx, cy, startAngle, endAngle } = props;
@@ -287,15 +295,27 @@ function pieSliceShape(
       maxMagnitude,
       shape.explode,
     );
-    const d = roundedSlicePath(
-      cx,
-      cy,
-      ro,
-      inner,
-      90 - startAngle,
-      startAngle - endAngle,
-      shape.cornerRadius,
-    );
+    const d = radial
+      ? paddedSlicePath(
+          cx,
+          cy,
+          ro,
+          inner,
+          90 - startAngle,
+          startAngle - endAngle,
+          shape.padAngle,
+          shape.padRadius,
+          shape.cornerRadius,
+        )
+      : roundedSlicePath(
+          cx,
+          cy,
+          ro,
+          inner,
+          90 - startAngle,
+          startAngle - endAngle,
+          shape.cornerRadius,
+        );
     if (!d) return null;
     return (
       <path
@@ -1856,10 +1876,12 @@ function SeriesRechartsChart({
       //   `pieOutsideLabels`, 2026-11-30). 원을 옮긴 plot 도 scene 과 같은 식 (`computeChartScene` 의 pie 분기).
       const pieY = cy - (plot.y + plot.h / 2);
       const piePlot = pieY === 0 ? plot : { ...plot, y: r2(plot.y + pieY) };
-      // 조각 모양 (reaviz `PieArcSeries` 의 `padAngle` · `cornerRadius` · `explode`, 2026-12-01) — 틈은 Recharts
-      //   `paddingAngle` (scene 과 같은 분배), 모서리 · 값 비례 반지름은 scene 과 같은 path 함수를 그리는 조각 shape.
+      // 조각 모양 (reaviz `PieArcSeries` 의 `padAngle` · `padRadius` · `cornerRadius` · `explode`, 2026-12-01) — 각도 틈은
+      //   Recharts `paddingAngle` (scene 과 같은 분배), 틈 반지름 · 모서리 · 값 비례 반지름은 scene 과 같은 path 함수를
+      //   그리는 조각 shape.
       const pieShape = chartPieShape(props);
-      const customSlice = pieShape.cornerRadius > 0 || pieShape.explode;
+      const customSlice =
+        pieShape.cornerRadius > 0 || pieShape.explode || pieShape.padRadius > 0;
       const pieScene = buildPieMarks({
         grid,
         plot: piePlot,
@@ -1909,8 +1931,10 @@ function SeriesRechartsChart({
           ri = count > 1 ? ro - ring + 2 : inner;
         if (ro <= ri) continue;
         const maxMagnitude = Math.max(0, ...slices.map((s) => s.magnitude));
+        // 틈 반지름 (reaviz `padRadius`, 3단계 D4a) — Recharts 틈은 0, 변은 조각 shape 가 민다 (scene `buildPieMarks`).
+        const radial = pieShape.padRadius > 0 && slices.length > 1;
         const SliceShape = customSlice
-          ? pieSliceShape(ro, ri, maxMagnitude, pieShape)
+          ? pieSliceShape(ro, ri, maxMagnitude, pieShape, radial)
           : null;
         pies.push(
           <Pie
@@ -1926,7 +1950,7 @@ function SeriesRechartsChart({
             endAngle={-270}
             stroke="none"
             fillOpacity={0.85}
-            paddingAngle={pieShape.padAngle}
+            paddingAngle={radial ? 0 : pieShape.padAngle}
             {...(SliceShape ? { shape: SliceShape } : {})}
             {...(props.showTooltip
               ? { activeShape: activeArc(SliceShape ?? Sector) }

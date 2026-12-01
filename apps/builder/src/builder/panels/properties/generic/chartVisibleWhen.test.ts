@@ -154,6 +154,8 @@ const ALTERNATIVES: Record<string, unknown[]> = {
   rangeLines: [true, false],
   valueLabelPosition: ["center", "bottom"],
   padAngle: [4],
+  // 3단계 D4a — pie 틈 반지름 (틈 각도가 있어야 읽힌다 — 기본 틈 0 이면 칸도 숨는다).
+  padRadius: [200],
   cornerRadius: [6],
   explode: [true],
   lineWidth: [1],
@@ -347,10 +349,25 @@ const FAMILY_ALTERNATIVES: Record<string, unknown[]> = {
   invertFields: [[]],
   // Phase 5 — network.
   labelKey: ["value"],
-  innerRadius: [0],
+  // radial area · scatter 의 안 반지름은 기본 0 이라 0 만으로는 갈리지 않는다 (4단계 D4c).
+  innerRadius: [0, 40],
   nodeWidth: [4],
   nodePadding: [40],
   padAngle: [12],
+  // 3단계 D4a — Bar List 길이 기준 · 이름 자리 · 값 자리 (값 자리는 「Show Value Labels」 를 켜야 보인다).
+  barListType: ["percent"],
+  itemLabelPosition: ["start", "none"],
+  itemValuePosition: ["bottom", "start"],
+  // 4단계 D4b — Venn 배치 · 영역 글자 (작은 영역 글자 `displayAllLabels` 는 표본에서 갈리지 않을 수 있어 전용 행으로 잰다).
+  vennLayout: ["fixed"],
+  vennLabel: ["sets"],
+  // 4단계 D4c — Radial Area 각도 · 면 · 선 · 두께 · 점.
+  startAngle: [90],
+  endAngle: [180],
+  fillArea: [false],
+  showLine: [false],
+  lineWidth: [4],
+  showDots: [true],
   // 2026-12-01 — reaviz FunnelChart · BubbleChart 프로퍼티 (funnel `stageLabelPosition` · 경계선 · glow, bubble 빗금 · glow).
   stageLabelPosition: ["top", "bottom"],
   showGrid: [false],

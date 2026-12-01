@@ -40,15 +40,24 @@ export function applyChartRowPolicy(
   const form = chartActiveForm(props);
   if (form.rows !== "sum" || form.grouped || rows.length < 2) return same;
   const record = props as unknown as Record<string, unknown>;
-  const keyCols: string[] = [];
-  for (const role of form.key) {
+  let keyCols: string[] = [];
+  keys: for (const role of form.key) {
     const refs = refsOf(record[role]);
-    if (refs.length === 0) return same; // 키 역할에 값이 없다 (선택 역할) — 묶지 않는다
+    // 키 역할에 값이 없다 (선택 역할) — 묶지 않는다. `wholeWithoutKey` (gauge) 면 모든 행이 한 항목.
+    if (refs.length === 0) {
+      if (!form.wholeWithoutKey) return same;
+      keyCols = [];
+      break;
+    }
     for (const ref of refs) {
       const col = fieldKey(ref as string);
       // 해제 (`""`) · 풀리지 않는 참조 — 묶지 않는다 (검증은 그 종류가 맡는다). 어느 행에도 없는 열을
       //   가리키는 선택 키 역할은 이 앞 (`resolveChartRoleDefaults`) 에서 해제로 읽힌다.
-      if (col === null) return same;
+      if (col === null) {
+        if (!form.wholeWithoutKey) return same;
+        keyCols = [];
+        break keys;
+      }
       keyCols.push(col);
     }
   }
