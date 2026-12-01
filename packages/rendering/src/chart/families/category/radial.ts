@@ -19,6 +19,7 @@ import { radarCurve } from "../../marks/radar";
 import { circlePath } from "../../marks/dots";
 import { polarPoint } from "../../polar";
 import { approxTextWidth, r2 } from "../../scales";
+import { fitText } from "../shapes";
 import type {
   ChartTarget,
   LineMark,
@@ -107,22 +108,24 @@ function radialFrame(
   const showAxis = ctx.props.showAxis !== false;
   // 이름이 12 개를 넘으면 고르게 12 개 (reaviz `count: 12`).
   const labelEvery = Math.max(1, Math.ceil(n / RADIAL_AXIS_RINGS));
-  const labeled = showAxis
+  const raw = showAxis
     ? categories.map((c, k) => (k % labelEvery === 0 ? c : ""))
     : categories.map(() => "");
+  const room = showAxis ? RADIAL_LABEL_PADDING + 2 : 0;
+  // 위 · 아래로 원 밖에 나가는 이름 높이 (이름 거리 + 글자 반 줄).
+  const overhang = raw.some(Boolean) ? RADIAL_LABEL_PADDING + fontSize / 2 : 0;
+  const cx = full.x + full.w / 2;
+  const halfW = Math.min(cx - box.x, box.x + box.w - cx);
+  const halfH = box.h / 2 - overhang;
+  // 원은 이름 없이 들어가는 반지름의 절반을 늘 남긴다 — 그보다 넓은 이름은 남는 폭에 맞춰 줄인다 (긴 이름 하나가
+  //   그림 전체를 지우지 않게 — Codex 판독 2026-12-01).
+  const labelRoom = Math.max(0, halfW - room - Math.min(halfW, halfH) / 2);
+  const labeled = raw.map((c) => (c ? fitText(c, labelRoom, fontSize) : ""));
   const widest = Math.max(
     0,
     ...labeled.map((c) => (c ? approxTextWidth(c, fontSize) : 0)),
   );
-  const room = showAxis ? RADIAL_LABEL_PADDING + 2 : 0;
-  // 위 · 아래로 원 밖에 나가는 이름 높이 (이름 거리 + 글자 반 줄).
-  const overhang = widest > 0 ? RADIAL_LABEL_PADDING + fontSize / 2 : 0;
-  const cx = full.x + full.w / 2;
-  const halfW = Math.min(cx - box.x, box.x + box.w - cx);
-  const outer = Math.min(
-    halfW - (widest > 0 ? widest + room : 0),
-    box.h / 2 - overhang,
-  );
+  const outer = Math.min(halfW - (widest > 0 ? widest + room : 0), halfH);
   if (!(outer > RADIAL_AXIS_INNER + 4)) return null;
   // 위 · 아래 범례면 원 (이름 포함) 의 끝이 범례에서 `LEGEND_CHART_GAP` — 남는 높이는 반대쪽으로 (`polarCenterY`).
   const middle = box.y + box.h / 2;
@@ -190,9 +193,22 @@ export function radialAreaScene(ctx: CategoryContext) {
   requireField(input, "Category", props.dimension);
   if (!columnsMode(ctx)) requireField(input, "Value", props.metric);
   if (!input.ok) return invalidScene(ctx);
-  const table = seriesTable(ctx);
+  // 곡선 점 (시리즈 × 범주) 은 점 예산 안 — 범주는 원 둘레에 맞춰 구간 평균, 시리즈는 묶은 뒤 범주 수로 예산을
+  //   나눠 자른다. 둘 다 격자를 펼치기 전에 (행마다 다른 범주 · 시리즈면 N × N — Codex 판독).
+  const { outer: box } = ctx.frame;
+  const table = seriesTable(ctx, props.metric, {
+    pointBudget: ctx.metrics.pointBudget,
+    categoryBudget: Math.max(24, Math.round(Math.min(box.w, box.h))),
+    preferValues: true,
+  });
+  if (table.total > table.values.length)
+    input.warning(
+      "budget.tooManySeries",
+      `only the first ${table.values.length} series are drawn (${table.total})`,
+      String(table.total),
+    );
   const categories = table.categories.map(String);
-  if (categories.length === 0 || table.values.length === 0)
+  if (!table.hasValues || categories.length === 0 || table.values.length === 0)
     return noDataScene(ctx);
   // 범례는 시리즈가 둘 이상일 때 (radar 와 같은 자리 규칙).
   const placed = seriesLegend(
@@ -254,11 +270,16 @@ export function radialAreaScene(ctx: CategoryContext) {
         cy: r2(cy),
         r0: 0,
         r1: r2(outer),
-        a0: angleOf(k) - half,
-        a1: angleOf(k) + half,
+        // `ChartTarget.arc` 는 라디안 (12 시 0 · 시계 방향) — 그리기 각도 (도) 를 바꿔 싣는다.
+        a0: ((angleOf(k) - half) * Math.PI) / 180,
+        a1: ((angleOf(k) + half) * Math.PI) / 180,
       },
       rows: [],
-      title: c,
+      // 묶은 구간이면 제목이 그 범위 (값은 구간 평균 — 첫 범주의 값으로 읽히지 않게, Codex 수리 검증).
+      title:
+        table.spans && table.spans[k][0] !== table.spans[k][1]
+          ? `${table.spans[k][0]} – ${table.spans[k][1]} (avg)`
+          : c,
       entries: table.values.map((vals, s) => ({
         label: table.names[s],
         text: Number.isFinite(vals[k]) ? input.formatValue(vals[k]) : "–",
@@ -274,6 +295,8 @@ export function radialAreaScene(ctx: CategoryContext) {
 export interface RadialScatterPoint {
   row: number;
   category: string;
+  /** `categories` 안 자리 (수집 때 기록 — 그릴 때 다시 찾지 않는다). */
+  categoryIndex: number;
   series: string;
   value: number;
 }
@@ -286,7 +309,9 @@ export function radialScatterScene(ctx: CategoryContext) {
     return invalidScene(ctx);
   const color = fieldKey(props.color);
   const categories: string[] = [];
+  const categoryIndex = new Map<string, number>();
   const seriesNames: string[] = [];
+  const seen = new Set<string>();
   const points: RadialScatterPoint[] = [];
   let excluded = 0;
   rows.forEach((row, i) => {
@@ -297,9 +322,17 @@ export function radialScatterScene(ctx: CategoryContext) {
     }
     const category = readLabel(row, dimension);
     const series = color ? readLabel(row, color) : "";
-    if (!categories.includes(category)) categories.push(category);
-    if (!seriesNames.includes(series)) seriesNames.push(series);
-    points.push({ row: i, category, series, value });
+    let k = categoryIndex.get(category);
+    if (k === undefined) {
+      k = categories.length;
+      categoryIndex.set(category, k);
+      categories.push(category);
+    }
+    if (!seen.has(series)) {
+      seen.add(series);
+      seriesNames.push(series);
+    }
+    points.push({ row: i, category, categoryIndex: k, series, value });
   });
   if (excluded > 0)
     input.warning(
@@ -316,9 +349,9 @@ export function radialScatterScene(ctx: CategoryContext) {
     }),
   );
   seriesNames.sort(lookup.compare);
+  const rank = new Map(seriesNames.map((name, i) => [name, i]));
   const colorOf = (series: string) =>
-    lookup.get(series)?.seriesIndex ??
-    Math.max(0, seriesNames.indexOf(series)) % palette;
+    lookup.get(series)?.seriesIndex ?? (rank.get(series) ?? 0) % palette;
   const placed = seriesLegend(
     ctx,
     color
@@ -341,12 +374,7 @@ export function radialScatterScene(ctx: CategoryContext) {
   const marks: Mark[] = [...frame.marks];
   const targets: ChartTarget[] = [];
   points.forEach((p, i) => {
-    const at = polarPoint(
-      cx,
-      cy,
-      y(p.value),
-      angleOf(categories.indexOf(p.category)),
-    );
+    const at = polarPoint(cx, cy, y(p.value), angleOf(p.categoryIndex));
     const id = `pt-${i}`;
     const d = circlePath(at.x, at.y, RADIAL_POINT_RADIUS);
     marks.push({

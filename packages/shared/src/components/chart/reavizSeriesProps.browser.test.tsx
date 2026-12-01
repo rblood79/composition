@@ -414,3 +414,71 @@ it("원형 displayAllLabels — 작은 조각 이름표가 DOM 에도 (scene 글
     cleanup?.();
   }
 });
+
+// Codex 종료 판독 (2026-12-01) — 누적 막대의 음수 칸 최소 길이 · 길이 0 칸의 값 끝 선.
+const stackedRows: ChartRow[] = [
+  { category: "Mon", value: 30, series: "A" },
+  { category: "Mon", value: -0.1, series: "B" },
+  { category: "Tue", value: 10, series: "A" },
+  { category: "Tue", value: 0, series: "B" },
+  { category: "Wed", value: 20, series: "A" },
+  { category: "Wed", value: -5, series: "B" },
+];
+const domBox = (d: string) => {
+  const [x, y, w, h] = numbers(d);
+  return [Math.min(x, x + w), Math.min(y, y + h), Math.abs(w), Math.abs(h)];
+};
+
+it("누적 막대 최소 길이 — 음수 칸은 0 선 아래로 (DOM 막대 상자 = scene)", async () => {
+  const patch = {
+    chartType: "bar" as const,
+    stackType: "stacked" as const,
+    barMinHeight: 14,
+  };
+  const host = mount(patch, stackedRows);
+  const bars = () =>
+    Array.from(
+      host.querySelectorAll<SVGPathElement>("path.recharts-rectangle"),
+    );
+  await vi.waitFor(() => expect(bars().length).toBe(6));
+  const key = (b: number[]) => b[0] * 1e4 + b[1];
+  const sceneBoxes = (
+    sceneOf(patch, stackedRows).marks.filter(
+      (m) => m.kind === "rect" && m.fillGradient,
+    ) as RectMark[]
+  )
+    .map((m) => [m.x, m.y, m.w, m.h])
+    .sort((a, b) => key(a) - key(b));
+  const domBoxes = bars()
+    .map((b) => domBox(b.getAttribute("d")!))
+    .sort((a, b) => key(a) - key(b));
+  domBoxes.forEach((b, i) =>
+    b.forEach((v, k) =>
+      expect(
+        Math.abs(v - sceneBoxes[i][k]),
+        `${b} vs ${sceneBoxes[i]}`,
+      ).toBeLessThanOrEqual(0.6),
+    ),
+  );
+});
+
+it("누적 막대 값 끝 선 — 길이 0 칸에는 Canvas · DOM 모두 선이 없다", async () => {
+  const patch = { chartType: "bar" as const, stackType: "stacked" as const };
+  const host = mount(patch, stackedRows);
+  await vi.waitFor(() =>
+    expect(
+      host.querySelectorAll("path.recharts-rectangle").length,
+    ).toBeGreaterThan(0),
+  );
+  const sceneLines = (sceneOf(patch, stackedRows).marks as Mark[]).filter(
+    (m) => m.kind === "path" && m.strokeWidth === 3 && !m.fillSeries,
+  );
+  const domLines = Array.from(
+    host.querySelectorAll<SVGPathElement>(
+      'path[fill="none"][stroke-width="3"]',
+    ),
+  );
+  // 값 0 인 Tue · B 칸만 빠진다 — 5 칸.
+  expect(sceneLines).toHaveLength(5);
+  expect(domLines).toHaveLength(5);
+});

@@ -881,11 +881,14 @@ export const chartBinding: PrimitiveBinding = {
           { when: { key: "chartType", equals: "meter" }, value: 15 },
           { when: readingIs("barGap"), value: 0 },
         ],
+        // 쌓기 조건은 막대에만 — meter 는 `stackType` 을 읽지 않는다 (누적 막대에서 바꾸면 남은 `stacked` 가
+        //   meter 의 간격 칸을 숨겼다 — Codex 판독 2026-12-01).
         visibleWhen: {
           all: [
             readingIs("barGap"),
             {
               any: [
+                { key: "chartType", equals: "meter" },
                 { key: "stackType", equals: "dodged" },
                 { key: "stackType", truthy: false },
               ],

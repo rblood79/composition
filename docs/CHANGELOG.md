@@ -14,6 +14,48 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > - [CHANGELOG-2026-H1-archived.md](./CHANGELOG-2026-H1-archived.md) — 2026-02-22 ~ 06-30 (209 엔트리)
 > - [CHANGELOG-2025-archived.md](./CHANGELOG-2025-archived.md) — 2025 + 2026-02-15 이전 in-progress mixed 분량 (2026-05-15 아카이빙)
 
+## [Chart reaviz 새 종류 판독 수리 — Radial · Sonar · Venn · Word Cloud · Meter · 누적 막대 · 프리셋] - 2026-12-01
+
+### Fixed
+
+- **Radial Area 툴팁이 늘 첫 범주 (00:00)**:
+  - **Why**: 고리 히트 각도를 도 단위로 실었는데 `ChartTarget.arc` · `FamilySceneHost` 판정은 라디안이라, 첫 칸 `[-7.5, 7.5]` 가 한 바퀴 전체를 덮었다. 그리기 각도는 그대로 두고 실을 때 라디안으로 바꾼다.
+  - 위치: `families/category/radial.ts`
+- **행마다 범주 · 시리즈가 다른 표에서 Radial Area · Sonar 가 N × N 격자를 만듦** (400 행 → 경로 670 만 자):
+  - **Why**: `seriesTable` 이 모든 시리즈를 밀집 배열로 펼친 뒤에 버렸다. 펼치기 전에 자른다 — Radial Area 는 점 예산 (`pointBudget`) 안의 시리즈 + 원 둘레에 맞춘 범주 구간 평균 + `budget.tooManySeries`, Sonar 는 두 시리즈만.
+  - 위치: `families/category/lines.ts` (`SeriesTableLimit` · `bucketSeriesTable`) · `radial.ts` · `sonar.ts`
+  - 수리 검증 (Codex): 범주는 펼치기 전에 희소 값에서 구간 평균으로 묶고, 시리즈 예산은 묶은 뒤 범주 수로 나누며, 잘라야 하면 값이 있는 시리즈를 먼저 남긴다 (빈 앞 시리즈가 값을 밀어내던 것 — Radial Area 만, Sonar 는 자리 순서 그대로 첫 두 시리즈). 묶은 구간의 툴팁 제목은 「h0 – h1 (avg)」 (평균을 첫 범주의 값처럼 보이던 것). No data 판정은 그릴 시리즈의 값으로.
+- **Radial Area · Radial Scatter — 긴 범주 이름 하나가 차트 전체를 지움**: 원은 이름 없이 들어가는 반지름의 절반을 늘 남기고, 넘는 이름은 남는 폭에 맞춰 줄인다 (`fitText`).
+- **Radial Area · Sonar — 값이 전부 결측이면 No data** (0 면 · 빈 막대를 그리지 않는다). **Sonar** — 한쪽 시리즈의 최댓값이 0 이면 그쪽 범위를 0 에서 끝낸다 (`bottom || 1` 이 없는 범위를 만들어 위 막대가 2.73 px 이던 것).
+- **Venn**:
+  - 넷 이상 배치에서 교집합 없는 쌍을 정확히 닿는 거리로 끌어당겨 없는 교집합이 생기던 것 — 닿는 거리보다 가까울 때만 벌점 (venn.js `lossFunction` 과 같다).
+  - 셋 이상의 교집합 (`A|B|C`) 이 두 집합 겹침에 반영되지 않던 것 — 그 안의 두 집합 교집합을 적어도 그 크기로.
+  - 「A|B」 · 「B & A」 를 한 영역으로 합친다 (값 합 · 행 목록 하나 — 같은 자리에 값 둘 · 대상 둘이던 것).
+  - 배치에 공통 영역이 없는 교집합 (`A=B=C=100 · A|B|C=1`) 의 값 · 툴팁이 사라지던 것 — 그 원들에 가장 가까운 자리에 두고 진단 `venn.areaApproximate`. 교집합 히트 원은 다른 영역의 값 자리까지 거리의 반을 넘지 않는다 (하한 없음 — 덮으면 「2」 위에서 「1」 의 툴팁이 떴다). 같은 자리 (반 px 안) 의 교집합 둘은 툴팁 하나에 두 값으로 합친다.
+  - 교집합 값 위를 가리키면 단일 집합 툴팁이 뜨던 것 — 교집합 대상도 채운 모양으로 집합 뒤에 싣는다 (히트는 뒤 대상이 이긴다).
+  - 위치: `families/network/venn.ts`
+- **누적 막대 최소 길이 — DOM 의 음수 칸이 0 선을 넘어 양수 쪽으로 늘던 것**: Recharts 에 [0 쪽, 먼 쪽] 순서로 넘긴다 (`stackRangeEdges` — `minPointSize` 가 그 순서로 방향을 정한다). 위치: `shared/components/chart/RechartsChart.tsx`
+- **누적 막대 값 끝 선 — 길이 0 칸에 Canvas 만 3 px 선**: 값 0 인 칸 (최소 길이도 없을 때) 은 선도 없다 (DOM `plainBarShape` 와 같게). 판정은 반올림한 상자가 아니라 반올림 전 길이 (Recharts 와 같은 `value(to) − value(from)`) 로 — 0.0002 px 막대엔 선이 있고, 부동소수로 시작 = 끝인 칸 (10¹⁶ 위의 1) 엔 없다. 위치: `marks/bar.ts`
+- **Map · Meter 프리셋**: 기본 프리셋에 `projection: "mercator"` · `columns: 10` 을 싣는다 — Natural Earth · Fine 이 Default 로 판정되고 Default 를 다시 골라도 값이 돌아오지 않던 것. 위치: `authoring.ts`
+- **Meter**:
+  - `columns: 1` · 좁은 범위에서 칸 0 · 툴팁 NaN — d3-array `ticks` 의 한 눈금 재시도 (count < 2 면 × 2) + 범위 시작 한 칸.
+  - 누적 Bar 에서 바꾸면 Bar Gap 칸이 숨던 것 — 쌓기 조건은 막대에만 (`Chart.binding.ts`).
+  - 툴팁 제목이 표본 문구 「Storage used」 로 고정되던 것 — 표본 props 에서 `centerLabel` 을 빼고 제목 = 연결한 값 필드 이름 (다른 종류에서 남은 `dimension` 도 읽지 않는다).
+- **Word Cloud**:
+  - Share 분모 = 유효한 모든 행 (상위 200 개 합이던 것 — 값 1,000 + 값 10 × 999 에서 33.4 % → 9.1 %).
+  - 충돌 상자 폭이 한글 · CJK 를 1em 으로 잰다 (새 `approxTextWidthWide` — 0.55em 하나로 재 겹치거나 잘리던 것).
+- **Word Cloud · Bar List — 강조 둘 이상이면 모두 강조** (`highlightSet` — 하나만 남던 것).
+
+### Changed
+
+- **Radial Scatter · Venn — 큰 표 계산**: 범주 · 집합 번호를 수집 때 Map · Set 으로 기록 (행마다 `indexOf` · `includes` 를 다시 훑던 것).
+- **live 하니스 인증 — 다른 주소에 세션을 옮기지 않는다**: `chart-reaviz-*-live.mjs` 4 개가 `perf-baseline.mjs` `loadStorageState` 를 쓴다 (프로토콜 · 호스트가 같은 주소의 포트만 바꾼다). 「Canvas draws」 기록은 픽셀을 판정하지 않으므로 「Canvas captured … pixels not judged」 로 이름을 바로잡았다.
+
+### Tests
+
+- `reavizReviewFixes.test.ts` 26 (수리 검증 6 + 그 회귀 5 — 변이 RED 10/10) · `reavizSeriesProps.browser.test.tsx` 2 (누적 음수 칸 상자 · 길이 0 칸 끝 선 — DOM = scene) · `chartVisibleWhen.test.ts` 1 (meter Bar Gap). 원복 RED 18/18.
+- live `chart-reaviz-review-fixes-live.mjs` 7/7 (Map Natural Earth → Preset 「Natural Earth」 · 누적이 남은 Meter 의 Bar Gap 칸 · Publish Radial Area 18 시 hover → 「18:00」 · Venn 교집합 값 hover → 「Email ∩ Chat 35」 · Meter 제목 = 값 필드 · page error 0). `chart-reaviz-new-types-live.mjs` 5/5 · `chart-reaviz-map-live.mjs` 5/5 재실행.
+
 ## [Chart Map — reaviz Map · MapMarker 이식 (world-atlas 110m · mercator · natural earth)] - 2026-12-01
 
 ### Added

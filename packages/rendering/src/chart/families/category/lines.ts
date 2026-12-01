@@ -293,6 +293,26 @@ export interface SeriesTable {
   colors: number[];
   /** `[계열][범주]` — 없으면 NaN */
   values: number[][];
+  /** 자르기 전 시리즈 수 (`maxSeries` · `pointBudget` 로 앞 시리즈만 펼쳤을 때 진단용) */
+  total: number;
+  /** 펼친 시리즈에 유한한 값이 하나라도 있는가 (전부 결측이면 No data — 0 과 구분) */
+  hasValues: boolean;
+  /** 범주를 구간으로 묶었으면 구간마다 [첫 범주, 끝 범주] 이름 (`categoryBudget`) — 값은 구간 평균 */
+  spans?: [string, string][];
+}
+
+export interface SeriesTableLimit {
+  /** 펼칠 시리즈 수 상한 */
+  maxSeries?: number;
+  /** 시리즈 × (묶은 뒤) 범주 상한 — 넘으면 `floor(budget / 범주)` 시리즈만 (적어도 하나, 값이 있는 시리즈 먼저) */
+  pointBudget?: number;
+  /** 범주 수 상한 — 넘으면 연속 구간 평균 (펼치기 전에 희소 값에서 묶는다) */
+  categoryBudget?: number;
+  /**
+   * 점 예산으로 잘라야 할 때 값이 있는 시리즈를 먼저 남긴다 (Radial Area). 자리가 뜻인 종류 (Sonar — 첫 시리즈 위 ·
+   * 둘째 아래) 는 끄고 원래 순서의 앞 시리즈를 쓴다.
+   */
+  preferValues?: boolean;
 }
 
 /**
@@ -302,6 +322,7 @@ export interface SeriesTable {
 export function seriesTable(
   ctx: CategoryContext,
   metricKey: string | undefined = ctx.props.metric,
+  limit: SeriesTableLimit = {},
 ): SeriesTable {
   const { props, rows, metrics } = ctx;
   const grid = buildSeriesGrid(
@@ -321,13 +342,65 @@ export function seriesTable(
   const names = grid.series.map((s) => seriesLabel(s, "Value"));
   // ADR-306 Phase 6 — `highlight` 를 주면 강조 밖 시리즈는 neutral (others 색 index — stream · skyline 뒷 계열).
   const picked = highlightSet(props.highlight, names, seriesTotals(grid));
+  // 펼치기 (`[계열][범주]` 밀집 배열) 전에 범주를 묶고 시리즈를 자른다 — 희소 격자 (행마다 다른 범주 · 시리즈) 가
+  //   N × N 으로 커지지 않게 (Codex 판독 2026-12-01). 시리즈 예산은 묶은 뒤 범주 수로 나눈다.
+  const per =
+    limit.categoryBudget !== undefined && nk > limit.categoryBudget
+      ? Math.ceil(nk / Math.max(1, limit.categoryBudget))
+      : 1;
+  const groups = Math.ceil(nk / per);
+  const keep = Math.min(
+    grid.series.length,
+    limit.maxSeries ?? Infinity,
+    limit.pointBudget !== undefined
+      ? Math.max(1, Math.floor(limit.pointBudget / Math.max(1, groups)))
+      : Infinity,
+  );
+  // 잘라야 하면 값이 있는 시리즈 먼저 (순서는 원래대로) — 빈 시리즈가 자리를 차지해 값이 사라지지 않게.
+  const order = grid.series.map((_, i) => i);
+  const chosen =
+    keep < grid.series.length && limit.preferValues
+      ? [
+          ...order.filter((i) => grid.series[i].values.size > 0),
+          ...order.filter((i) => grid.series[i].values.size === 0),
+        ]
+          .slice(0, keep)
+          .sort((a, b) => a - b)
+      : order.slice(0, keep);
+  const values = chosen.map((i) => {
+    const s = grid.series[i];
+    if (per === 1)
+      return Array.from({ length: nk }, (_, k) => s.values.get(k) ?? NaN);
+    const sum = new Array<number>(groups).fill(0);
+    const count = new Array<number>(groups).fill(0);
+    for (const [k, v] of s.values)
+      if (Number.isFinite(v)) {
+        const g = Math.floor(k / per);
+        sum[g] += v;
+        count[g]++;
+      }
+    return sum.map((v, g) => (count[g] > 0 ? v / count[g] : NaN));
+  });
   return {
-    categories: grid.categories,
-    names,
-    colors: grid.series.map((s, i) => highlightColor(picked, i, s.seriesIndex)),
-    values: grid.series.map((s) =>
-      Array.from({ length: nk }, (_, k) => s.values.get(k) ?? NaN),
+    categories:
+      per === 1
+        ? grid.categories
+        : Array.from({ length: groups }, (_, g) => grid.categories[g * per]),
+    names: chosen.map((i) => names[i]),
+    colors: chosen.map((i) =>
+      highlightColor(picked, i, grid.series[i].seriesIndex),
     ),
+    values,
+    total: grid.series.length,
+    hasValues: values.some((row) => row.some(Number.isFinite)),
+    ...(per === 1
+      ? {}
+      : {
+          spans: Array.from({ length: groups }, (_, g): [string, string] => [
+            String(grid.categories[g * per]),
+            String(grid.categories[Math.min(nk, (g + 1) * per) - 1]),
+          ]),
+        }),
   };
 }
 

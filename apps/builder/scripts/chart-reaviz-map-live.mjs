@@ -7,8 +7,9 @@
 //   5. page error 0
 //
 //   BUILDER_URL=http://localhost:5173 node apps/builder/scripts/chart-reaviz-map-live.mjs <out-dir>
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
+import { loadStorageState } from "./perf-baseline.mjs";
 
 const OUT = process.argv[2] ?? "/private/tmp/chart-reaviz-map-live";
 mkdirSync(OUT, { recursive: true });
@@ -23,10 +24,12 @@ const record = (id, pass, detail) => {
   );
 };
 
-const state = JSON.parse(
-  readFileSync(`${REPO}/apps/builder/scripts/.auth-session.json`, "utf8"),
+// 저장된 세션은 발급한 주소와 프로토콜 · 호스트가 같은 주소 (포트만 다른 병렬 서버) 에만 옮긴다 — 다른 배포본에
+//   라이선스 토큰을 넣지 않는다 (Codex 판독 2026-12-01). 맞는 세션이 없으면 /signin 으로 가 하니스가 실패한다.
+const state = loadStorageState(
+  `${REPO}/apps/builder/scripts/.auth-session.json`,
+  new URL(BASE).origin,
 );
-state.origins = (state.origins ?? []).map((o) => ({ ...o, origin: BASE }));
 const browser = await chromium.launch({ headless: false, channel: "chrome" });
 const context = await browser.newContext({
   storageState: state,
@@ -129,7 +132,11 @@ try {
   );
   await page.waitForTimeout(2500);
   await page.screenshot({ path: `${OUT}/3-canvas.png` });
-  record("3. Canvas draws (3-canvas.png)", errors.length === 0, { errors });
+  record(
+    "3. Canvas captured (3-canvas.png — screenshot only, pixels not judged; page errors 0)",
+    errors.length === 0,
+    { errors },
+  );
 
   // 4. Publish.
   const popup = context.waitForEvent("page", { timeout: 30000 });

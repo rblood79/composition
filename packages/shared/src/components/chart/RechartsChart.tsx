@@ -900,14 +900,15 @@ function SeriesRechartsChart({
                   : raw === undefined
                     ? null
                     : isRange && range
-                      ? // 면은 [0 쪽, 0 에서 먼 쪽] — Recharts 는 둘째 값에 곡선 · 점 · 값 글자를 둔다
-                        //   (scene 의 위 경계 = 먼 쪽, `stackRangeEdges`). 막대는 순서를 읽지 않는다.
-                        props.chartType === "area"
-                        ? [
+                      ? // [0 쪽, 0 에서 먼 쪽] — 면은 Recharts 가 둘째 값에 곡선 · 점 · 값 글자를 두고 (scene 의
+                        //   위 경계 = 먼 쪽, `stackRangeEdges`), 막대는 `minPointSize` 가 이 순서로 늘릴 방향을 정한다
+                        //   (음수 칸을 오름차순으로 주면 0 선을 넘어 양수 쪽으로 늘었다 — Codex 판독 2026-12-01).
+                        props.chartType === "radial"
+                        ? [range.from, range.to]
+                        : [
                             stackRangeEdges(range).near,
                             stackRangeEdges(range).far,
                           ]
-                        : [range.from, range.to]
                       : raw,
               ],
               [`label${si}`, raw === undefined ? "" : labelText(ci, raw)],

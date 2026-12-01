@@ -569,6 +569,15 @@ describe("값에 달린 칸 — 그 값이 있을 때만 보인다", () => {
     expect(shown({ chartType: "bar" }).has("showValueLabels")).toBe(true);
     expect(shown({ chartType: "line" }).has("curve")).toBe(true);
   });
+  it("meter — Bar Gap stays editable when a stacked Bar's stackType is left behind", () => {
+    // 누적 Bar → Meter 로 바꾸면 `stackType: stacked` 가 남는다 — meter 는 그 값을 읽지 않는다 (Codex 판독 2026-12-01).
+    expect(
+      shown({ chartType: "meter", stackType: "stacked" }).has("barGap"),
+    ).toBe(true);
+    expect(
+      shown({ chartType: "bar", stackType: "stacked" }).has("barGap"),
+    ).toBe(false);
+  });
   it("scatter — Size Range only with a size field", () => {
     expect(shown({ chartType: "scatter" }).has("sizeRange")).toBe(false);
     expect(

@@ -28,7 +28,7 @@ import type {
   ChartSize,
   Mark,
 } from "../types";
-import { familyInput, numberOption } from "./fields";
+import { familyInput, fieldKey, numberOption } from "./fields";
 import { gaugeModel } from "./kpi";
 import { ticksFor } from "./niceScale";
 
@@ -42,7 +42,13 @@ export function meterTicks(
   max: number,
   columns: number,
 ): number[] {
-  return ticksFor(min, max, Math.max(1, Math.round(columns)));
+  const count = Math.max(1, Math.round(columns));
+  const ticks = ticksFor(min, max, count);
+  if (ticks.length > 0) return ticks;
+  // d3-array `ticks` 의 재시도 — 눈금이 없고 count < 2 면 count × 2 로 한 번 더 (`[11, 19]` · 1 → `[15]`). 그래도 없으면
+  //   범위 시작 하나 (칸 0 개 · 툴팁 NaN 이 되지 않게 — Codex 판독 2026-12-01).
+  const retry = count < 2 ? ticksFor(min, max, count * 2) : [];
+  return retry.length > 0 ? retry : [min];
 }
 
 export function meterScene(
@@ -116,7 +122,10 @@ export function meterScene(
             // 히트 = 켜진 칸 띠 (없으면 전체 — 값이 범위 아래).
             rect: { x: r2(outer.x), y: r2(y), w: r2(litW), h: r2(h) },
             rows: [model.row],
-            title: props.centerLabel || props.metric || "",
+            // 제목 = 연결한 값 필드 이름. meter 는 `centerLabel` 을 읽지 않고 (편집 칸이 없어, 표본 문구가 저장되면 다른
+            //   지표를 연결해도 「Storage used」 로 남았다 — Codex 판독 2026-12-01) 이름 칸 역할도 없다 (종류를 바꾸면
+            //   남는 `dimension` 을 읽지 않는다).
+            title: fieldKey(props.metric) ?? "",
             entries: [
               {
                 label: "Value",

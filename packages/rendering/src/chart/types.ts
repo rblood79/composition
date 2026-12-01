@@ -290,6 +290,8 @@ export type ChartDiagnosticCode =
   // ADR-306 Phase 4 — 그리는 그룹 수 상한 (histogram 2) · 그리지 않은 값 (경계 밖 · log 의 0 이하).
   | "budget.groupsTruncated"
   | "values.excluded"
+  // reaviz Venn (2026-12-01) — 배치에 공통 영역이 없는 교집합 (값은 그 원들에 가장 가까운 자리).
+  | "venn.areaApproximate"
   // ADR-306 Phase 5 — 흐름의 순환 (sankey — 되돌아가는 연결은 열 계산에서 뺀다).
   | "links.cycle";
 

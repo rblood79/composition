@@ -1217,7 +1217,6 @@ const SAMPLE_PROPS: Record<KpiType, Partial<ChartProps>> = {
   meter: {
     dimension: "label",
     metric: "value",
-    centerLabel: "Storage used",
     valueMin: 0,
     valueMax: 100,
   },

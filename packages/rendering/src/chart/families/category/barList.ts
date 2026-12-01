@@ -11,7 +11,7 @@
  * 우리가 더한 것: 막대가 0 에서 자라는 진입 animation 은 DOM 만 (`RectMark.grow`, bullet 과 같은 장치) — Canvas 는 다
  * 자란 모양. 넘치는 항목은 앞 항목만 + `budget.rowsTruncated`.
  */
-import { hasHighlight, highlightIndex } from "../../highlight";
+import { highlightSet } from "../../highlight";
 import { r2 } from "../../scales";
 import type { ChartTarget, Mark, TextMark } from "../../types";
 import { readLabel, readNumber, requireField } from "../fields";
@@ -92,14 +92,12 @@ export function barListScene(ctx: CategoryContext) {
     outer.w - (values ? BAR_LIST_VALUE_COLUMN + BAR_LIST_COLUMN_GAP : 0),
   );
   const palette = Math.max(1, ctx.metrics.seriesCount);
-  const picked = hasHighlight(props.highlight)
-    ? highlightIndex(
-        props.highlight,
-        shown.map((item) => item.label),
-        shown.map((item) => item.value),
-        -1,
-      )
-    : null;
+  // 강조 = 고른 항목 전부 (`highlightSet` — 둘 이상 골라도 하나만 남던 것, Codex 판독 2026-12-01).
+  const picked = highlightSet(
+    props.highlight,
+    shown.map((item) => item.label),
+    shown.map((item) => item.value),
+  );
   const marks: Mark[] = [];
   const texts: TextMark[] = [];
   const targets: ChartTarget[] = [];
@@ -109,7 +107,7 @@ export function barListScene(ctx: CategoryContext) {
     const barY = trackY + (BAR_LIST_TRACK - BAR_LIST_BAR) / 2;
     const w = (barListPercent(item.value, max) / 100) * barW;
     const color = k % palette;
-    const dim = picked !== null && picked !== k ? 0.35 : 1;
+    const dim = picked !== null && !picked.has(k) ? 0.35 : 1;
     const id = `item-${k}`;
     if (w > 0)
       marks.push({

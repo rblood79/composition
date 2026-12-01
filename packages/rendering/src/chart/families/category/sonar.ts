@@ -46,12 +46,13 @@ export function sonarModel(ctx: CategoryContext): SonarModel | null {
   requireField(input, "Category", props.dimension);
   if (!columnsMode(ctx)) requireField(input, "Value", props.metric);
   if (!input.ok) return null;
-  const table = seriesTable(ctx);
-  if (table.values.length > 2)
+  // 두 시리즈만 그린다 — 펼치기 전에 자른다 (희소 격자가 N × N 이 되지 않게).
+  const table = seriesTable(ctx, ctx.props.metric, { maxSeries: 2 });
+  if (table.total > 2)
     input.warning(
       "budget.tooManySeries",
-      `only the first two series are drawn (${table.values.length})`,
-      String(table.values.length),
+      `only the first two series are drawn (${table.total})`,
+      String(table.total),
     );
   const nk = table.categories.length;
   const at = (s: number) =>
@@ -72,13 +73,23 @@ export function sonarScene(ctx: CategoryContext) {
   if (model === null) return invalidScene(ctx);
   const { outer } = ctx.frame;
   const n = model.categories.length;
-  if (n === 0 || outer.w <= 0 || outer.h <= 0) return noDataScene(ctx);
+  // 두 시리즈 모두 유한한 값이 없으면 No data (결측을 0 막대로 그리지 않는다).
+  const any = (vals: readonly number[]) => vals.some(Number.isFinite);
+  if (
+    n === 0 ||
+    outer.w <= 0 ||
+    outer.h <= 0 ||
+    !(any(model.up) || any(model.down))
+  )
+    return noDataScene(ctx);
   const { input } = ctx;
-  const finite = (v: number) => (Number.isFinite(v) ? v : 0);
-  const top = Math.max(0, ...model.up.map(finite));
-  const bottom = Math.max(0, ...model.down.map(finite));
-  // 둘 다 0 이면 가운데 선 하나 (위 · 아래 1px).
-  const domain: [number, number] = [-(bottom || 1), top || 1];
+  let top = 0;
+  let bottom = 0;
+  for (const v of model.up) if (Number.isFinite(v) && v > top) top = v;
+  for (const v of model.down) if (Number.isFinite(v) && v > bottom) bottom = v;
+  // 실제 범위 — 한쪽만 0 이면 그쪽은 0 에서 끝 (없는 범위를 만들지 않는다), 둘 다 0 일 때만 가운데 선 (± 1).
+  const domain: [number, number] =
+    top === 0 && bottom === 0 ? [-1, 1] : [-bottom, top];
   const y = linearScale(domain, [outer.y + outer.h, outer.y]);
   const zero = y(0);
   // band — 안쪽 틈 10 % (reaviz `BarSeries` `padding` 기본), 막대는 칸 가운데 1px.

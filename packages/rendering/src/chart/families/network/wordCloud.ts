@@ -6,13 +6,13 @@
  * (`padding`), 큰 낱말부터 가운데에서 아르키메데스 나선 (d3-cloud `archimedeanSpiral` — 그림 비율 `e = w / h`,
  * `t × 0.1`) 으로 빈자리를 찾고 자리가 없으면 뺀다, 낱말마다 팔레트 색 (`colorScheme` 의 `getColor(index)`).
  *
- * 다르게 둔 것 (Canvas · DOM 이 같은 배치를 내야 한다): 충돌은 글자 화소가 아니라 글자 상자 (`approxTextWidth` ×
+ * 다르게 둔 것 (Canvas · DOM 이 같은 배치를 내야 한다): 충돌은 글자 화소가 아니라 글자 상자 (`approxTextWidthWide` ×
  * 글자 높이) 로, 시작점은 가운데 · 나선 방향은 늘 같게 (무작위 없음), 회전은 없음 (reaviz `rotations={0}` 과 같다 —
  * Canvas 글자 shape 에 회전이 없다). 가장 큰 글자는 그림 높이의 1/3 을 넘지 않는다 (작은 상자에서 한 낱말이 다 차지하지
  * 않게).
  */
-import { hasHighlight, highlightIndex } from "../../highlight";
-import { approxTextWidth, r2 } from "../../scales";
+import { highlightSet } from "../../highlight";
+import { approxTextWidthWide, r2 } from "../../scales";
 import type { ChartTarget, Mark, TextMark } from "../../types";
 import {
   invalidScene,
@@ -69,7 +69,9 @@ export function layoutWords(
     );
   for (const { item, index } of order) {
     const size = fontSize(item.value);
-    const w = approxTextWidth(item.text, size) + WORD_CLOUD_PADDING * 2;
+    // 한글 · CJK 는 1em (`approxTextWidthWide`). 0.55em 하나로 재면 50px 한글 여덟 자 (실제 ≈ 400px) 가 226px 상자에
+    //   들어간다고 판정해 잘리거나 겹쳤다 (Codex 판독 2026-12-01).
+    const w = approxTextWidthWide(item.text, size) + WORD_CLOUD_PADDING * 2;
     const h = size * LINE + WORD_CLOUD_PADDING * 2;
     if (w > width || h > height) continue;
     for (let t = 0; t < maxT; t += 1) {
@@ -97,7 +99,14 @@ export function layoutWords(
  *  큰 표에서 Canvas 를 멈추지 않게 한다. */
 export const WORD_CLOUD_MAX_WORDS = 200;
 
-export function wordCloudModel(ctx: CategoryContext): WordItem[] | null {
+export interface WordCloudModel {
+  /** 놓아 볼 낱말 (큰 값부터 상한 — 원래 순서) */
+  items: WordItem[];
+  /** 유효한 모든 행의 합 — Share 의 분모 (상한으로 자르기 전) */
+  total: number;
+}
+
+export function wordCloudModel(ctx: CategoryContext): WordCloudModel | null {
   const { props, rows, input } = ctx;
   const dimension = requireField(input, "Category", props.dimension);
   const metric = requireField(input, "Value", props.metric);
@@ -119,7 +128,8 @@ export function wordCloudModel(ctx: CategoryContext): WordItem[] | null {
       `${excluded} rows have no word or a value of 0 or less`,
       String(excluded),
     );
-  if (items.length <= WORD_CLOUD_MAX_WORDS) return items;
+  const total = items.reduce((sum, item) => sum + item.value, 0);
+  if (items.length <= WORD_CLOUD_MAX_WORDS) return { items, total };
   input.warning(
     "budget.rowsTruncated",
     `showing the ${WORD_CLOUD_MAX_WORDS} largest of ${items.length} words`,
@@ -133,12 +143,13 @@ export function wordCloudModel(ctx: CategoryContext): WordItem[] | null {
       .slice(0, WORD_CLOUD_MAX_WORDS)
       .map((x) => x.i),
   );
-  return items.filter((_, i) => keep.has(i));
+  return { items: items.filter((_, i) => keep.has(i)), total };
 }
 
 export function wordCloudScene(ctx: CategoryContext) {
-  const items = wordCloudModel(ctx);
-  if (items === null) return invalidScene(ctx);
+  const model = wordCloudModel(ctx);
+  if (model === null) return invalidScene(ctx);
+  const { items, total } = model;
   const { outer, fontSize } = ctx.frame;
   if (items.length === 0 || outer.w <= 0 || outer.h <= 0)
     return noDataScene(ctx);
@@ -154,22 +165,19 @@ export function wordCloudScene(ctx: CategoryContext) {
       `${items.length - placed.length} words do not fit`,
       String(items.length - placed.length),
     );
-  const total = items.reduce((s, item) => s + item.value, 0);
   const palette = Math.max(1, ctx.metrics.seriesCount);
-  const picked = hasHighlight(props.highlight)
-    ? highlightIndex(
-        props.highlight,
-        items.map((item) => item.text),
-        items.map((item) => item.value),
-        -1,
-      )
-    : null;
+  // 강조 = 고른 낱말 전부 (`highlightSet`).
+  const picked = highlightSet(
+    props.highlight,
+    items.map((item) => item.text),
+    items.map((item) => item.value),
+  );
   const marks: Mark[] = [];
   const targets: ChartTarget[] = [];
   for (const word of placed) {
     const id = `word-${word.index}`;
     const color = word.index % palette;
-    const dim = picked !== null && picked !== word.index;
+    const dim = picked !== null && !picked.has(word.index);
     const cx = outer.x + word.x;
     const cy = outer.y + word.y;
     marks.push({

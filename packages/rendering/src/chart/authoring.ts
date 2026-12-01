@@ -480,7 +480,9 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     "Map",
     "Earth",
     ["지도", "세계 지도", "위치", "地図"],
-    { showLegend: false },
+    // 기본 프리셋도 투영을 싣는다 — 없으면 Natural Earth 가 Mercator (기본) 로 판정되고 기본을 다시 골라도 돌아오지
+    //   않는다 (Codex 판독 2026-12-01).
+    { showLegend: false, projection: "mercator" },
     [["naturalEarth", "Natural Earth", { projection: "naturalEarth" }]],
     "Mercator",
     // reaviz `Map` `projection` · `MapMarker` `size`.
@@ -544,7 +546,8 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     "Meter",
     "BatteryMedium",
     ["미터", "진행", "칸 막대", "メーター"],
-    { showAxis: false, showGrid: false, showLegend: false },
+    // 칸 수 10 = reaviz `Meter` `columns` 기본 — 기본 프리셋에 실어야 Fine (20) 과 갈린다.
+    { showAxis: false, showGrid: false, showLegend: false, columns: 10 },
     [["fine", "Fine", { columns: 20 }]],
     "Default",
     // reaviz `Meter` `min` · `max` · `columns` · `gap` → `valueMin` · `valueMax` · `columns` · `barGap`.

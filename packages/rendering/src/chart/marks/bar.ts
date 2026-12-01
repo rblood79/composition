@@ -419,6 +419,8 @@ export function buildBarMarks(input: BarMarkInput): BarMarks {
     raw: number,
     inside: boolean,
     categoryIndex: number,
+    /** 반올림 전 막대 길이 (px) — Recharts 가 그리는 높이와 같은 식 (값 끝 선 판정) */
+    span: number,
   ): void => {
     applyBarMinLength(mark, raw, orientation, style.minHeight);
     // 채우기 gradient — 면과 같은 값 (바닥선 쪽 0.3 → 80 % 지점 1, 사용자 결정 2026-11-29). 누적 칸도
@@ -432,8 +434,11 @@ export function buildBarMarks(input: BarMarkInput): BarMarks {
     );
     if (style.radius > 0) mark.radius = style.radius;
     marks.push(mark);
-    // 값 끝 선 (reaviz `RangeLines` — 누적 막대 3px, 그 밖 1px) — 막대와 같은 색.
-    if (style.rangeLines)
+    // 값 끝 선 (reaviz `RangeLines` — 누적 막대 3px, 그 밖 1px) — 막대와 같은 색. 길이 0 인 칸 (최소 길이도 없을 때) 은
+    //   선도 없다 — DOM `plainBarShape` 가 높이 0 이면 그리지 않는 것과 같다. 판정은 반올림한 상자가 아니라 반올림 전
+    //   길이로 (Recharts 와 같은 `value(to) − value(from)`): 0.0002 px 막대는 선이 있고, 부동소수 정밀도로 시작 = 끝이
+    //   된 칸 (10¹⁶ 위의 1) 은 없다 (Codex 수리 검증 2026-12-01).
+    if (style.rangeLines && (span !== 0 || (mark.w > 0 && mark.h > 0)))
       ranges.push({
         kind: "path",
         d: barRangeLinePath(mark, orientation, zero),
@@ -475,6 +480,7 @@ export function buildBarMarks(input: BarMarkInput): BarMarks {
           series.values.get(ci) ?? 0,
           true,
           ci,
+          value(to) - value(from),
         );
       }
       continue;
@@ -503,6 +509,7 @@ export function buildBarMarks(input: BarMarkInput): BarMarks {
         v,
         false,
         ci,
+        value(v) - zero,
       );
     }
   }

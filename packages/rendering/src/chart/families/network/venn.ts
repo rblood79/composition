@@ -28,12 +28,16 @@ import { readLabel, readNumber, requireField } from "../fields";
 export const VENN_SEPARATOR = /\s*(?:\||&|∩|,)\s*/;
 /** 그릴 수 있는 집합 수 (넘으면 앞 집합만). */
 export const VENN_MAX_SETS = 6;
+/** 같은 자리로 보는 두 값 자리의 거리 (px). */
+const COINCIDENT = 0.5;
 /** 칠 · 테두리 (reaviz `VennArc` `initialStyle.opacity` · `strokeWidth`). */
 export const VENN_OPACITY = 0.6;
 export const VENN_STROKE = 3;
 
 export interface VennArea {
-  row: number;
+  /** 이 영역을 이룬 원본 행 (표기만 다른 같은 영역 — 「A|B」 · 「B & A」 — 은 한 영역으로 합친다) */
+  rows: number[];
+  /** 집합 이름 (처음 나온 행의 순서) */
   sets: string[];
   value: number;
 }
@@ -83,8 +87,10 @@ export function vennLayout(
   const n = sets.length;
   const r = sets.map((s) => Math.sqrt(Math.max(0, size.get(s) ?? 0) / Math.PI));
   const key = (a: string, b: string) => [a, b].sort().join("\u0000");
+  const overlapOf = (i: number, j: number) =>
+    pairs.get(key(sets[i], sets[j])) ?? 0;
   const dist = (i: number, j: number) =>
-    distanceForOverlap(r[i], r[j], pairs.get(key(sets[i], sets[j])) ?? 0);
+    distanceForOverlap(r[i], r[j], overlapOf(i, j));
   const pos: [number, number][] = [];
   if (n >= 1) pos.push([0, 0]);
   if (n >= 2) pos.push([dist(0, 1), 0]);
@@ -110,6 +116,11 @@ export function vennLayout(
     const target = Array.from({ length: n }, (_, i) =>
       Array.from({ length: n }, (_, j) => (i === j ? 0 : dist(i, j))),
     );
+    // 교집합이 없는 쌍은 「닿는 거리 이상」 이면 된다 — 더 가까울 때만 벌점 (venn.js `lossFunction` 과 같다). 정확히
+    //   닿는 거리로 끌어당기면 떨어져 있던 원이 다른 원과 겹쳐 없는 교집합이 생긴다 (Codex 판독 2026-12-01).
+    const disjoint = Array.from({ length: n }, (_, i) =>
+      Array.from({ length: n }, (_, j) => i !== j && overlapOf(i, j) <= 0),
+    );
     const scale = Math.max(...r) || 1;
     for (let it = 0; it < 400; it++) {
       const step = 0.1 * (1 - it / 400) + 0.01;
@@ -120,6 +131,7 @@ export function vennLayout(
           const dx = pos[i][0] - pos[j][0];
           const dy = pos[i][1] - pos[j][1];
           const d = Math.hypot(dx, dy) || 1e-9;
+          if (disjoint[i][j] && d >= target[i][j]) continue;
           const e = (d - target[i][j]) / scale;
           grad[i][0] += (e * dx) / d;
           grad[i][1] += (e * dy) / d;
@@ -161,6 +173,36 @@ export function vennTextCentre(
   return best;
 }
 
+/**
+ * 배치에 공통 영역이 없는 교집합 (넓이 근사로는 셋 이상이 한 곳에서 만나지 않을 수 있다) 의 자리 — 그 원들 모두에
+ * 가장 가까운 점 (원 안쪽 여유의 최솟값이 가장 큰 격자 점 — 음수여도). 값을 버리지 않고 그 자리에 둔다.
+ */
+export function vennNearestCentre(inside: readonly VennCircle[]): {
+  x: number;
+  y: number;
+} {
+  const x0 = Math.min(...inside.map((c) => c.x - c.r));
+  const x1 = Math.max(...inside.map((c) => c.x + c.r));
+  const y0 = Math.min(...inside.map((c) => c.y - c.r));
+  const y1 = Math.max(...inside.map((c) => c.y + c.r));
+  const steps = 40;
+  let best = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
+  let bestMargin = -Infinity;
+  for (let i = 0; i <= steps; i++)
+    for (let j = 0; j <= steps; j++) {
+      const x = x0 + ((x1 - x0) * i) / steps;
+      const y = y0 + ((y1 - y0) * j) / steps;
+      let margin = Infinity;
+      for (const c of inside)
+        margin = Math.min(margin, c.r - Math.hypot(x - c.x, y - c.y));
+      if (margin > bestMargin + 1e-9) {
+        bestMargin = margin;
+        best = { x, y };
+      }
+    }
+  return best;
+}
+
 export interface VennModel {
   sets: string[];
   areas: VennArea[];
@@ -174,7 +216,10 @@ export function vennModel(ctx: CategoryContext): VennModel | null {
   const metric = requireField(input, "Value", props.metric);
   if (!input.ok || dimension === null || metric === null) return null;
   const areas: VennArea[] = [];
+  // 표기 정규화 — 이름을 정렬한 key 로 영역을 하나로 묶는다 (값 · 행 합침).
+  const areaByKey = new Map<string, VennArea>();
   const sets: string[] = [];
+  const setIndex = new Set<string>();
   let excluded = 0;
   rows.forEach((row, i) => {
     const value = readNumber(row, metric);
@@ -190,8 +235,21 @@ export function vennModel(ctx: CategoryContext): VennModel | null {
       excluded++;
       return;
     }
-    for (const s of names) if (!sets.includes(s)) sets.push(s);
-    areas.push({ row: i, sets: names, value });
+    for (const s of names)
+      if (!setIndex.has(s)) {
+        setIndex.add(s);
+        sets.push(s);
+      }
+    const k = [...names].sort().join("\u0000");
+    const prev = areaByKey.get(k);
+    if (prev) {
+      prev.value += value;
+      prev.rows.push(i);
+    } else {
+      const area: VennArea = { rows: [i], sets: names, value };
+      areaByKey.set(k, area);
+      areas.push(area);
+    }
   });
   if (excluded > 0)
     input.warning(
@@ -206,16 +264,24 @@ export function vennModel(ctx: CategoryContext): VennModel | null {
       String(sets.length),
     );
   const shown = sets.slice(0, VENN_MAX_SETS);
-  const kept = areas.filter((a) => a.sets.every((s) => shown.includes(s)));
+  const shownSet = new Set(shown);
+  const kept = areas.filter((a) => a.sets.every((s) => shownSet.has(s)));
   const size = new Map<string, number>();
   const pairs = new Map<string, number>();
+  const pairKey = (a: string, b: string) => [a, b].sort().join("\u0000");
   for (const a of kept) {
-    if (a.sets.length === 1)
-      size.set(a.sets[0], (size.get(a.sets[0]) ?? 0) + a.value);
-    if (a.sets.length === 2) {
-      const k = [...a.sets].sort().join("\u0000");
-      pairs.set(k, (pairs.get(k) ?? 0) + a.value);
-    }
+    if (a.sets.length === 1) size.set(a.sets[0], a.value);
+    if (a.sets.length === 2) pairs.set(pairKey(a.sets[0], a.sets[1]), a.value);
+  }
+  // 셋 이상의 교집합은 그 안의 모든 두 집합 교집합이 적어도 그 크기라는 뜻 (venn.js 의 크기는 포함 크기) — 두 집합
+  //   행이 없거나 더 작으면 그 값으로 올린다 (A|B|C 한 행이 서로 닿기만 하는 원 셋이 되던 것 — Codex 판독).
+  for (const a of kept) {
+    if (a.sets.length < 3) continue;
+    for (let i = 0; i < a.sets.length; i++)
+      for (let j = i + 1; j < a.sets.length; j++) {
+        const k = pairKey(a.sets[i], a.sets[j]);
+        pairs.set(k, Math.max(pairs.get(k) ?? 0, a.value));
+      }
   }
   // 혼자인 행이 없는 집합은 그 집합이 든 가장 큰 교집합 크기로 (원이 사라지지 않게).
   for (const s of shown)
@@ -318,12 +384,42 @@ export function vennScene(ctx: CategoryContext) {
       colorKey: color,
     });
   });
-  // 영역마다 값 — 그 영역 가운데 (`VennLabel`). 히트 = 집합은 원, 교집합은 글자 둘레 (위에 놓인다).
+  // 영역마다 값 — 그 영역 가운데 (`VennLabel`). 히트 = 집합은 원, 교집합은 글자 둘레의 작은 원. 히트 판정은 채운
+  //   모양이 겹치면 뒤 대상이 이기므로 교집합을 집합 뒤에 (집합 수가 많은 영역일수록 뒤) 싣는다 — 교집합 값 위를
+  //   가리키면 그 교집합 툴팁 (Codex 판독 2026-12-01).
   const labels = props.showValueLabels !== false;
-  model.areas.forEach((area, a) => {
+  const areaTargets: { order: number; target: ChartTarget }[] = [];
+  let approximate = 0;
+  // 영역마다 글자 자리 먼저 — 교집합 히트 원이 다른 영역의 글자 자리를 덮지 않게 반지름을 가장 가까운 다른 자리까지
+  //   거리의 반으로 줄인다 (덮으면 뒤 대상이 이겨 「2」 위에서 「1」 의 툴팁이 떴다 — Codex 수리 검증 2026-12-01).
+  const centres = model.areas.map((area) => {
     const inside = circles.filter((c) => area.sets.includes(c.set));
     const outside = circles.filter((c) => !area.sets.includes(c.set));
     const centre = vennTextCentre(inside, outside);
+    // 배치에 공통 영역이 없는 교집합 (`A|B|C` 가 쌍 겹침보다 작으면 세 원이 한 곳에서 만나지 않을 수 있다) — 값을
+    //   버리지 않고 그 원들에 가장 가까운 자리에 값 · 툴팁을 두고 진단한다.
+    if (centre === null && area.sets.length >= 2 && inside.length >= 2) {
+      approximate++;
+      return { ...vennNearestCentre(inside), margin: fontSize };
+    }
+    return centre;
+  });
+  const roomOf = (a: number): number => {
+    const own = centres[a]!;
+    let room = Infinity;
+    centres.forEach((other, b) => {
+      if (b === a || !other) return;
+      const d = Math.hypot(other.x - own.x, other.y - own.y);
+      // 같은 자리 (반 px 안) 의 교집합은 한 대상으로 합친다 (아래) — 반지름을 0 으로 만들지 않는다.
+      if (d >= COINCIDENT) room = Math.min(room, d / 2);
+    });
+    return room;
+  };
+  // 같은 자리에 놓인 교집합 대상 — 툴팁 하나에 두 영역의 값을 함께 (둘 다 반지름 0 이 되어 어느 쪽도 잡히지 않던 것).
+  const placed: ChartTarget[] = [];
+  model.areas.forEach((area, a) => {
+    const inside = circles.filter((c) => area.sets.includes(c.set));
+    const centre = centres[a];
     const text = input.formatValue(area.value);
     if (labels && centre && centre.margin >= fontSize * 0.5)
       texts.push({
@@ -337,27 +433,63 @@ export function vennScene(ctx: CategoryContext) {
       });
     const single = area.sets.length === 1 ? circles.indexOf(inside[0]) : -1;
     if (single >= 0)
-      targets.push({
-        id: `set-${single}`,
-        x: r2(inside[0].x),
-        y: r2(inside[0].y - inside[0].r),
-        path: circlePath(inside[0].x, inside[0].y, inside[0].r),
-        z: a,
-        rows: [area.row],
-        title: area.sets[0],
-        entries: [{ label: "Value", text, series: single % palette }],
+      areaTargets.push({
+        order: 1,
+        target: {
+          id: `set-${single}`,
+          x: r2(inside[0].x),
+          y: r2(inside[0].y - inside[0].r),
+          path: circlePath(inside[0].x, inside[0].y, inside[0].r),
+          rows: area.rows,
+          title: area.sets[0],
+          entries: [{ label: "Value", text, series: single % palette }],
+        },
       });
-    else if (centre)
-      targets.push({
+    else if (centre) {
+      // 하한 없음 — 다른 값 자리가 아주 가까우면 (1.57 px) 반지름도 그 반 아래로 (하한 2 px 가 다시 덮었다 — Codex).
+      //   반올림이 거리의 반을 넘지 않게 내림.
+      const reach =
+        Math.floor(
+          Math.min(
+            Math.max(6, Math.min(centre.margin, fontSize * 1.5)),
+            roomOf(a),
+          ) * 100,
+        ) / 100;
+      const title = area.sets.join(" ∩ ");
+      const same = placed.find(
+        (t) => Math.hypot(t.x - centre.x, t.y - centre.y) < COINCIDENT,
+      );
+      if (same) {
+        const prior =
+          same.entries.length === 1 && same.entries[0].label === "Value"
+            ? [{ label: same.title, text: same.entries[0].text }]
+            : same.entries;
+        same.entries = [...prior, { label: title, text }];
+        same.title = `${same.title} · ${title}`;
+        same.rows = [...same.rows, ...area.rows];
+        return;
+      }
+      const target: ChartTarget = {
         id: `area-${a}`,
         x: r2(centre.x),
         y: r2(centre.y),
-        dotR: r2(Math.max(6, Math.min(centre.margin, fontSize * 1.5))),
-        z: model.areas.length + a,
-        rows: [area.row],
-        title: area.sets.join(" ∩ "),
+        path: circlePath(centre.x, centre.y, reach),
+        rows: area.rows,
+        title,
         entries: [{ label: "Value", text }],
-      });
+      };
+      placed.push(target);
+      areaTargets.push({ order: area.sets.length, target });
+    }
   });
+  if (approximate > 0)
+    input.warning(
+      "venn.areaApproximate",
+      `${approximate} intersections have no shared region in the layout — their values sit nearest to their sets`,
+      String(approximate),
+    );
+  // 안정 정렬 — 같은 집합 수는 행 순서 그대로.
+  areaTargets.sort((p, q) => p.order - q.order);
+  for (const t of areaTargets) targets.push(t.target);
   return sceneOf(ctx, { marks: [...marks, ...texts], targets });
 }

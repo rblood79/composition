@@ -249,3 +249,14 @@ export function formatTick(value: number): string {
 export function approxTextWidth(text: string, fontSize: number): number {
   return r2(text.length * fontSize * 0.55);
 }
+
+/**
+ * `approxTextWidth` 의 넓은 글자 판 — 한글 · CJK · 전각은 1em, 이모지 1.4em, 그 밖은 0.55em (글자 묶음마다). 글자
+ * 크기가 커서 근사 오차가 겹침 · 잘림으로 보이는 자리 (Word Cloud 충돌 상자) 에 쓴다.
+ */
+export function approxTextWidthWide(text: string, fontSize: number): number {
+  let em = 0;
+  for (const { segment } of graphemes(text))
+    em += EMOJI.test(segment) ? 1.4 : WIDE_CHAR.test(segment) ? 1 : 0.55;
+  return r2(em * fontSize);
+}
