@@ -200,6 +200,8 @@ describe("ADR-306 G3 — family prop 전달 목록 하나 (R2)", () => {
         "xAxisPosition",
         "yAxisPosition",
         "tickSpacing",
+        "tickRotation",
+        "secondaryAxis",
       ].sort(),
     );
   });

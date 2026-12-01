@@ -1103,6 +1103,8 @@ export function specShapesToSkia(
                 }
               : {}),
             autoCenter: false,
+            // 돌린 글자 (Chart 범주 X 축 — 2단계 D2b) — 노드 상자 좌표 = 컨테이너 좌표 (노드 x · y 0).
+            ...(shape.rotate ? { rotate: { ...shape.rotate } } : {}),
           },
         };
 

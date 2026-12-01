@@ -139,6 +139,10 @@ const AXIS_OPTIONS: readonly (keyof ChartProps & string)[] = [
   "xAxisPosition",
   "yAxisPosition",
   "tickSpacing",
+  // reaviz `LinearAxisTickLabel` `rotation` (2단계 D2b) — 범주 X 축 글자.
+  "tickRotation",
+  // reaviz `secondaryAxis` (2단계 D2c) — 같은 축을 반대쪽 변에 하나 더.
+  "secondaryAxis",
 ];
 /** 호 두께 (`arcWidth.ts` — gauge · pie · radial · sunburst · chord 공통). */
 const ARC_WIDTH_OPTIONS: readonly (keyof ChartProps & string)[] = [
@@ -164,8 +168,10 @@ const SCATTER_OPTIONS: readonly (keyof ChartProps & string)[] = [
   // reaviz `ScatterPoint` `size` · `glow` (2026-12-01).
   "dotRadius",
   "glow",
-  // 말줄임은 범주 글자만 — 산점도 x 는 늘 숫자 · 시간 축이다 (`presentation.ts` 범주 → linear).
-  ...AXIS_OPTIONS.filter((key) => key !== "ellipsisLength"),
+  // 말줄임 · 회전은 범주 글자만 — 산점도 x 는 늘 숫자 · 시간 축이다 (`presentation.ts` 범주 → linear).
+  ...AXIS_OPTIONS.filter(
+    (key) => key !== "ellipsisLength" && key !== "tickRotation",
+  ),
 ];
 
 const cartesian = {

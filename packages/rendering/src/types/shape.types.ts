@@ -142,6 +142,11 @@ export interface TextShape {
   inkAlpha?: number;
   align?: "left" | "center" | "right";
   baseline?: "top" | "middle" | "bottom";
+  /**
+   * 글자를 돌려 그린다 — 도 (양수 = 시계 방향) · 중심점 `(x, y)` 는 상자 좌표 (Chart 범주 X 축 글자, 2단계 D2b —
+   * DOM `rotate(angle x y)` 와 같은 뜻). 문단 배치는 그대로, 그리기만 돈다.
+   */
+  rotate?: { angle: number; x: number; y: number };
 
   /**
    * 텍스트 glyph 세로 정렬 (CSS `vertical-align` 대응, nodeRendererText computeDrawY 소비).

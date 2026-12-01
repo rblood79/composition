@@ -109,6 +109,10 @@ export function renderText(
       key={key}
       x={mark.x}
       y={mark.y}
+      // 돌린 눈금 글자 (2단계 D2b) — 앵커 점에서 돈다 (Skia 는 같은 점에서 문단을 돌린다).
+      {...(mark.angle
+        ? { transform: `rotate(${mark.angle} ${mark.x} ${mark.y})` }
+        : {})}
       textAnchor={ANCHOR_MAP[mark.anchor]}
       dominantBaseline={BASELINE_MAP[mark.baseline]}
       fill={

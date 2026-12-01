@@ -10,6 +10,7 @@ import { carveLegend, legendExtent } from "./legend";
 import { categoryColorIndex } from "./budget";
 import type { LegendEntry } from "./legend";
 import { ellipsizeTick, resolveAxisOptions } from "./axes";
+import type { AxisOptions } from "./axes";
 import {
   approxTextWidth,
   formatTick,
@@ -109,6 +110,16 @@ export interface ChartLayout {
    * 축은 그 변에 그려진다). 값 라벨 영역 (`chartValueLabelBox`) 이 읽는다.
    */
   axisSides: { top: boolean; right: boolean };
+  /**
+   * 범주 X 축 글자 회전 각도의 크기 (도, 0 = 수평 — 2단계 D2b `chartTickAngle`). 아래 여백 · 옆 넘침을 이 각도로
+   * 잡았으므로 축 (`buildAxes` `tickAngle`) 은 이 값을 그대로 읽는다.
+   */
+  tickAngle: number;
+  /**
+   * 축 옵션 (`resolveAxisOptions`) — 보조 축은 여백을 잡은 판 (좁아서 뺐으면 false). 두 축 입력 (scene · DOM) 이
+   * 이 값을 넘긴다 — props 로 다시 풀면 여백 없는 보조 축을 그린다.
+   */
+  axisOptions: AxisOptions;
 }
 
 export interface ChartLayoutOptions {
@@ -263,93 +274,193 @@ export function resolveChartLayout(
   //   (axes.ts `tickGap`) 에 놓이고, 그 바깥 0.4 자 여유는 범례가 그 변에 있으면 뺀다 — 범례 간격 (`LEGEND_CHART_GAP`)
   //   에 더해지지 않게. 글자를 끄면 눈금 길이만, 눈금선도 끄면 0. center 는 그림 안이라 여백이 없다.
   const tickLen = axisOptions.tickLines ? metrics.tickSize : 0;
-  const yEdge = axisOptions.yPosition === "end" ? "right" : "left";
-  const xEdge = axisOptions.xPosition === "start" ? "top" : "bottom";
-  const verticalGutter = (labelWidth: number): number =>
-    axisOptions.yPosition === "center"
-      ? 0
-      : axisOptions.tickLabels
-        ? labelWidth + fontSize * (legendSide === yEdge ? 0.4 : 0.8) + tickLen
-        : tickLen;
-  // 가로 축 글자 높이 — 한 줄 (두 단 시간축이면 두 줄) + 0.4 자 간격 + 0.2 자 여유 (범례가 붙으면 0.1 자 덜).
-  const horizontalGutter =
-    axisOptions.xPosition === "center"
-      ? 0
-      : axisOptions.tickLabels
-        ? fontSize *
-            (twoTier && !horizontal
-              ? legendSide === xEdge
-                ? 2.7
-                : 2.8
-              : legendSide === xEdge
-                ? 1.4
-                : 1.6) +
-          tickLen
-        : tickLen;
-  // 세로 값 축의 끝 눈금 글자는 그림 위 · 아래 끝에 가운데 맞춰 글자 반 높이만큼 나온다 — 그쪽에 범례가 있고 가로 축
-  //   여백이 없으면 그만큼 비워 범례와의 간격 (`LEGEND_CHART_GAP`) 이 글자에서도 지켜진다 (2026-11-16 사용자 결정 16px).
+  const xPos = axisOptions.xPosition;
+  const yPos = axisOptions.yPosition;
   const valueLabelsVertical = !horizontal && axisOptions.tickLabels;
-  const topGutter =
-    valueLabelsVertical && legendSide === "top" && xEdge !== "top"
-      ? fontSize / 2
-      : 0;
-  const bottomOverhang =
-    valueLabelsVertical &&
-    legendSide === "bottom" &&
-    (xEdge !== "bottom" || axisOptions.xPosition === "center")
-      ? fontSize / 2
-      : 0;
-  // 가로 막대의 세로 축 = 범주 칸 (눈금과 무관).
-  const categoryGutter = verticalGutter(
-    timeScale ? fontSize * 0.55 * 8 : widestCategory,
-  );
-  const xGutter = horizontalGutter;
-  const valueAxisLength = horizontal
-    ? plot.w - (axes ? categoryGutter : 0)
-    : plot.h - (axes ? xGutter + topGutter + bottomOverhang : 0);
-  // 원형 (pie · radar · radial) 은 축 길이가 없다 — 그전 고정 수 그대로.
-  const tickCount = cartesian
-    ? chartTickCount(valueAxisLength, horizontal, props.tickSpacing)
-    : CHART_TICK_COUNT;
-  const ticks = chartValueTicks(
-    props,
-    grid,
-    stackMode,
-    valueIncludes(presentation, props, stackMode),
-    tickCount,
-  );
-  // expand 축만 정규화 단위다 — opt-in 형식이면 항상 퍼센트, auto 면 기존 문자열.
-  numberText = chartNumberText(numberFormat, stackMode, ticks.ticks);
+  // 축 여백 한 벌 — 보조 축 (2단계 D2c — `secondaryAxis`) 은 반대쪽 변에 같은 축을 하나 더 그리므로 그 변에도 같은
+  //   여백을 잡는다. 켠 판이 그림 영역을 남기지 못하면 (좁은 차트 · 긴 범주 — 두 변 여백이 폭을 넘는다) 보조 축을 빼고
+  //   다시 잡는다 — 둘 다 못 잡으면 축이 하나도 여백을 얻지 못해 모든 글자가 상자 밖으로 나갔다 (크기 훑기 240 폭).
+  const carveAxes = (mirror: { x: boolean; y: boolean }) => {
+    const xSides = {
+      top: xPos === "start" || (mirror.x && xPos === "end"),
+      bottom: xPos === "end" || (mirror.x && xPos === "start"),
+    };
+    const ySides = {
+      left: yPos === "start" || (mirror.y && yPos === "end"),
+      right: yPos === "end" || (mirror.y && yPos === "start"),
+    };
+    const verticalGutterOn = (side: "left" | "right", labelWidth: number) =>
+      !ySides[side]
+        ? 0
+        : axisOptions.tickLabels
+          ? labelWidth + fontSize * (legendSide === side ? 0.4 : 0.8) + tickLen
+          : tickLen;
+    const verticalGutters = (labelWidth: number) => ({
+      left: verticalGutterOn("left", labelWidth),
+      right: verticalGutterOn("right", labelWidth),
+    });
+    // 가로 축 글자 높이 — 한 줄 (두 단 시간축이면 두 줄) + 0.4 자 간격 + 0.2 자 여유 (범례가 붙으면 0.1 자 덜).
+    const horizontalGutterOn = (side: "top" | "bottom"): number =>
+      !xSides[side]
+        ? 0
+        : axisOptions.tickLabels
+          ? fontSize *
+              (twoTier && !horizontal
+                ? legendSide === side
+                  ? 2.7
+                  : 2.8
+                : legendSide === side
+                  ? 1.4
+                  : 1.6) +
+            tickLen
+          : tickLen;
+    // 세로 값 축의 끝 눈금 글자는 그림 위 · 아래 끝에 가운데 맞춰 글자 반 높이만큼 나온다 — 그쪽에 범례가 있고 가로
+    //   축 여백이 없으면 그만큼 비워 범례와의 간격 (`LEGEND_CHART_GAP`) 이 글자에서도 지켜진다 (2026-11-16 사용자 결정 16px).
+    const topGutter =
+      valueLabelsVertical && legendSide === "top" && !xSides.top
+        ? fontSize / 2
+        : 0;
+    const bottomOverhang =
+      valueLabelsVertical && legendSide === "bottom" && !xSides.bottom
+        ? fontSize / 2
+        : 0;
+    // 가로 막대의 세로 축 = 범주 칸 (눈금과 무관).
+    const categoryGutters = verticalGutters(
+      timeScale ? fontSize * 0.55 * 8 : widestCategory,
+    );
+    // 값 축 눈금 — 가로 축 여백이 세로 막대의 값 축 길이를 정한다 (글자를 돌리면 여백이 바뀌어 한 번 더 낸다).
+    const valueTicksFor = (xg: { top: number; bottom: number }) => {
+      const valueAxisLength = horizontal
+        ? plot.w - (axes ? categoryGutters.left + categoryGutters.right : 0)
+        : plot.h - (axes ? xg.top + xg.bottom + topGutter + bottomOverhang : 0);
+      // 원형 (pie · radar · radial) 은 축 길이가 없다 — 그전 고정 수 그대로.
+      const tickCount = cartesian
+        ? chartTickCount(valueAxisLength, horizontal, props.tickSpacing)
+        : CHART_TICK_COUNT;
+      const ticks = chartValueTicks(
+        props,
+        grid,
+        stackMode,
+        valueIncludes(presentation, props, stackMode),
+        tickCount,
+      );
+      // expand 축만 정규화 단위다 — opt-in 형식이면 항상 퍼센트, auto 면 기존 문자열.
+      const text = chartNumberText(numberFormat, stackMode, ticks.ticks);
+      // 값 축 레이블이 차지하는 폭 — tick 문자열 길이로 정한다.
+      let widestTick = options.valueTickWidth ?? 0;
+      for (const tick of ticks.ticks) {
+        const w = approxTextWidth(text.tickText(tick), fontSize);
+        if (w > widestTick) widestTick = w;
+      }
+      return { tickCount, ticks, text, widestTick };
+    };
+    // 세로 막대: 세로 축 = 값 레이블, 가로 축 = 범주 레이블. 가로 막대: 세로 축 = 범주 레이블, 가로 축 = 값 레이블.
+    const yGuttersOf = (widestTick: number) =>
+      horizontal ? categoryGutters : verticalGutters(widestTick);
+    let xGutters = {
+      top: horizontalGutterOn("top"),
+      bottom: horizontalGutterOn("bottom"),
+    };
+    let values = valueTicksFor(xGutters);
+    // 범주 X 축 글자 회전 (2단계 D2b) — 각도는 회전 전 여백으로 잡은 범주 축 길이로 한 번 정하고, 돌린 글자의 높이로
+    //   아래 (위) 여백을 다시 잡은 뒤 값 눈금을 한 번 더 낸다. 거기서 멈춘다 (축 길이 → 각도 → 여백 → 눈금 한 방향).
+    //   시간 · 산점도 x (숫자) 축은 눈금 수가 축 길이로 정해져 돌리지 않는다 — 가로 막대의 X 는 값 축이다.
+    let tickAngle = 0;
+    if (
+      axes &&
+      !horizontal &&
+      !timeScale &&
+      props.chartType !== "scatter" &&
+      axisOptions.tickLabels &&
+      grid.categories.length > 0
+    ) {
+      const yg = yGuttersOf(values.widestTick);
+      tickAngle = chartTickAngle(
+        axisOptions.tickRotation,
+        widestCategory,
+        plot.w - yg.left - yg.right,
+        grid.categories.length,
+      );
+      if (tickAngle > 0) {
+        const rad = (tickAngle * Math.PI) / 180;
+        const rotatedOn = (side: "top" | "bottom"): number =>
+          !xSides[side]
+            ? 0
+            : tickLen +
+              fontSize * (legendSide === side ? 0.4 : 0.6) +
+              fontSize * Math.cos(rad) +
+              widestCategory * Math.sin(rad);
+        xGutters = { top: rotatedOn("top"), bottom: rotatedOn("bottom") };
+        values = valueTicksFor(xGutters);
+      }
+    }
+    // ADR-217 — scatter 도 직교 축 (linear x 라벨은 숫자 — 폭은 범주 문자열 (= x 값) 로 근사한다).
+    const yGutters = yGuttersOf(values.widestTick);
+    let left = yGutters.left;
+    let right = yGutters.right;
+    // 돌린 글자는 눈금 자리에서 왼쪽으로 뻗는다 — 그만큼 옆 여백을 더 잡는다 (2단계 D2b).
+    if (tickAngle > 0) {
+      // 창 (ADR-211 — 트랙을 예약한 차트) 은 Preview · Publish 에서 창을 옮기면 어느 범주든 첫 자리에 온다 — 모든
+      //   자리를 가장 넓은 글자로 잡는다 (입력 자리로 잡으면 뒤쪽 긴 이름이 첫 자리로 와 왼쪽 밖으로 14 px 나갔다).
+      const over = rotatedLabelOverhang(
+        grid.categories.map((c) =>
+          options.windowTrack
+            ? widestCategory
+            : approxTextWidth(
+                ellipsizeTick(c, axisOptions.ellipsisLength),
+                fontSize,
+              ),
+        ),
+        // 선 · 면은 끝에서 끝 (`chartEdgeToEdge` — computeChartScene 이 이 파일을 읽어 여기선 같은 판정을 적는다).
+        props.chartType === "line" || props.chartType === "area",
+        plot.w - left - right,
+        left,
+        right,
+        fontSize,
+        tickAngle,
+      );
+      left += over.left;
+      right += over.right;
+    }
+    const gutters = {
+      left,
+      right,
+      top: xGutters.top + topGutter,
+      bottom: xGutters.bottom + bottomOverhang,
+    };
+    return {
+      values,
+      tickAngle,
+      xSides,
+      ySides,
+      gutters,
+      fits:
+        plot.w - gutters.left - gutters.right > 0 &&
+        plot.h - gutters.top - gutters.bottom > 0,
+    };
+  };
+  let secondary = axisOptions.secondary;
+  let carved = carveAxes(secondary);
+  if (axes && !carved.fits && (secondary.x || secondary.y)) {
+    secondary = { x: false, y: false };
+    carved = carveAxes(secondary);
+  }
+  const { values, tickAngle, xSides, ySides } = carved;
+  const { tickCount, ticks } = values;
+  numberText = values.text;
   const tickText = numberText.tickText;
 
   // 축 여백 네 변 (선 끝 이름표가 오른쪽 축 바깥에 놓이도록 — `axisGutters.right`).
   const axisGutters = { left: 0, right: 0, top: 0, bottom: 0 };
-  // ADR-217 — scatter 도 직교 축 (linear x 라벨은 숫자 — 폭은 범주 문자열 (= x 값) 로 근사한다).
-  if (axes) {
-    // 값 축 레이블이 차지하는 폭 — tick 문자열 길이로 정한다.
-    let widestTick = options.valueTickWidth ?? 0;
-    for (const tick of ticks.ticks) {
-      const w = approxTextWidth(tickText(tick), fontSize);
-      if (w > widestTick) widestTick = w;
-    }
-    // 세로 막대: 세로 축 = 값 레이블, 가로 축 = 범주 레이블
-    // 가로 막대: 세로 축 = 범주 레이블, 가로 축 = 값 레이블
-    const yGutter = horizontal ? categoryGutter : verticalGutter(widestTick);
-    const left = yEdge === "left" ? yGutter : 0;
-    const right = yEdge === "right" ? yGutter : 0;
-    const top = (xEdge === "top" ? xGutter : 0) + topGutter;
-    const bottom = (xEdge === "bottom" ? xGutter : 0) + bottomOverhang;
-    const nextW = plot.w - left - right;
-    const nextH = plot.h - top - bottom;
-    if (nextW > 0 && nextH > 0) {
-      plot = {
-        x: r2(plot.x + left),
-        y: r2(plot.y + top),
-        w: r2(nextW),
-        h: r2(nextH),
-      };
-      Object.assign(axisGutters, { left, right, top, bottom });
-    }
+  if (axes && carved.fits) {
+    const { left, right, top, bottom } = carved.gutters;
+    plot = {
+      x: r2(plot.x + left),
+      y: r2(plot.y + top),
+      w: r2(plot.w - left - right),
+      h: r2(plot.h - top - bottom),
+    };
+    Object.assign(axisGutters, carved.gutters);
   }
 
   // ADR-306 Phase 5 — 크기 점 (scatter `sizeField`) 은 가장 큰 반지름만큼 그림을 안으로 — 축 끝의 점이
@@ -404,14 +515,83 @@ export function resolveChartLayout(
     formatValue,
     axisGutters,
     axisSides: {
-      top: axes && axisOptions.xPosition === "start",
-      right: axes && axisOptions.yPosition === "end",
+      top: axes && xSides.top,
+      right: axes && ySides.right,
     },
+    axisOptions: { ...axisOptions, secondary },
+    tickAngle,
     windowTrack:
       trackY === null
         ? null
         : { x: plot.x, y: trackY, w: plot.w, h: r2(trackH) },
   };
+}
+
+/**
+ * 범주 X 축 글자 회전 각도의 크기 (도) — reaviz `LinearAxisTickSeries` 의 `angle` (rotation true): X 눈금 수를
+ * `tickSize` 75 px 당 하나로 줄이고 (`getMaxTicks` · `reduceTicks` — 나머지 = `floor(수 / 최대)` 걸러 하나), 칸 =
+ * `floor(축 길이 / 줄인 수)`. 가장 넓은 글자 × cos(각도) 가 칸을 넘는 동안 30° 씩 돌린다 (90° 까지). 고른 각도는 그대로,
+ * 0 = 돌리지 않음.
+ */
+export function chartTickAngle(
+  rotation: "auto" | number,
+  widest: number,
+  axisLength: number,
+  count: number,
+): number {
+  if (rotation !== "auto") return rotation;
+  if (count <= 0 || !(axisLength > 0)) return 0;
+  const maxTicks = Math.max(
+    1,
+    Math.floor(axisLength / CHART_TICK_SPACING.horizontal),
+  );
+  const shown =
+    count > maxTicks ? Math.ceil(count / Math.floor(count / maxTicks)) : count;
+  const slot = Math.floor(axisLength / shown);
+  let angle = 0;
+  let base = widest;
+  while (base > slot && angle < 90) {
+    angle += 30;
+    base = Math.cos((angle * Math.PI) / 180) * widest;
+  }
+  return angle;
+}
+
+/**
+ * 돌린 범주 글자가 축 양 끝 너머로 뻗는 만큼의 옆 여백 (2단계 D2b). 글자 i 는 눈금 자리에서 왼쪽으로 `폭 × cos +
+ * 반 줄 × sin`, 오른쪽으로 `반 줄 × sin` 뻗는다. 눈금 자리는 축 길이의 비율 (막대 칸 가운데 `(i + ½) / n` · 선 · 면
+ * 끝에서 끝 `i / (n - 1)`) 이라, 왼쪽 여백 e 를 더하면 축이 e 만큼 줄어 자리도 옮겨 간다 — 그 식을 풀어 잡는다.
+ * 솎인 글자도 센다 (솎기 간격은 축이 최종 칸 폭으로 정한다). 축의 반을 넘게 잡지 않는다.
+ */
+function rotatedLabelOverhang(
+  widths: readonly number[],
+  edge: boolean,
+  axisLength: number,
+  leftRoom: number,
+  rightRoom: number,
+  fontSize: number,
+  angle: number,
+): { left: number; right: number } {
+  const n = widths.length;
+  if (n === 0 || !(axisLength > 0)) return { left: 0, right: 0 };
+  const rad = (angle * Math.PI) / 180;
+  const half = (fontSize / 2) * Math.sin(rad);
+  const at = (i: number): number =>
+    edge ? (n === 1 ? 0.5 : i / (n - 1)) : (i + 0.5) / n;
+  let left = 0;
+  for (let i = 0; i < n; i++) {
+    const f = at(i);
+    if (f >= 1) continue;
+    const need =
+      (widths[i] * Math.cos(rad) + half - leftRoom - f * axisLength) / (1 - f);
+    if (need > left) left = need;
+  }
+  left = Math.min(left, axisLength / 2);
+  const right = Math.max(
+    0,
+    half - rightRoom - (1 - at(n - 1)) * (axisLength - left),
+  );
+  return { left: r2(left), right: r2(right) };
 }
 
 /**

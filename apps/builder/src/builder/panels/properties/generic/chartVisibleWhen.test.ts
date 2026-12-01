@@ -173,6 +173,8 @@ const ALTERNATIVES: Record<string, unknown[]> = {
   xAxisPosition: ["start", "center"],
   yAxisPosition: ["end", "center"],
   tickSpacing: [120],
+  tickRotation: ["90"],
+  secondaryAxis: ["x", "y", "both"],
 };
 
 /** scene 이 아니라 Preview · Publish 의 실행 상태가 읽는 prop — 「보이는데 안 읽힘」 검사에서 뺀다. */
@@ -618,5 +620,35 @@ describe("값에 달린 칸 — 그 값이 있을 때만 보인다", () => {
     expect(sceneOf({ ...base, showTotal: true } as unknown as ChartProps)).toBe(
       plain,
     );
+  });
+});
+
+// 2단계 D2b — 「Label Rotation」 은 범주 X 축만 읽는다. 시간축 (line · area `dimensionScale: time`) · 가로 방향은
+//   그림이 바뀌지 않으므로 칸도 숨는다 (위 오라클의 표본은 시간축을 고르지 않아 따로 잰다).
+describe("Label Rotation — 범주 X 축에서만 보인다", () => {
+  const contract = () => acceptsContracts().tickRotation;
+  it("세로 범주 축 = 보임 · 시간축 · 가로 방향 = 숨음", () => {
+    const base = { chartType: "line", showAxis: true };
+    expect(evaluateVisibility(contract().visibleWhen as never, base)).toBe(
+      true,
+    );
+    expect(
+      evaluateVisibility(contract().visibleWhen as never, {
+        ...base,
+        dimensionScale: "category",
+      }),
+    ).toBe(true);
+    expect(
+      evaluateVisibility(contract().visibleWhen as never, {
+        ...base,
+        dimensionScale: "time",
+      }),
+    ).toBe(false);
+    expect(
+      evaluateVisibility(contract().visibleWhen as never, {
+        ...base,
+        orientation: "horizontal",
+      }),
+    ).toBe(false);
   });
 });

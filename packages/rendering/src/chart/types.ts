@@ -617,6 +617,16 @@ export interface ChartProps {
   yAxisPosition?: ChartAxisPosition;
   /** 값 축 눈금 하나당 px (기본 0 = 세로 30 · 가로 75 — reaviz `LinearAxisTickSeries` `tickSize`). */
   tickSpacing?: number;
+  /**
+   * 범주 X 축 눈금 글자 회전 (기본 auto — reaviz `LinearAxisTickLabel` `rotation`: true = 가장 넓은 글자가 칸을 넘으면
+   * -30° 씩, 숫자 = 그 각도). none = 돌리지 않는다 (솎기만), 각도 = 늘 그만큼. 세로 방향 범주 축만 읽는다 (2단계 D2b).
+   */
+  tickRotation?: ChartTickRotation;
+  /**
+   * 보조 축 (기본 none — reaviz `secondaryAxis`, 2단계 D2c). 같은 scale 의 축을 반대쪽 변에 하나 더 그린다 (격자
+   * 없음): x = 가로 축, y = 세로 축, both = 둘 다. 축 자리가 center 면 반대쪽이 없어 그리지 않는다.
+   */
+  secondaryAxis?: ChartSecondaryAxis;
   /** sankey 흐름 칠 불투명도 % (기본 32 — reaviz `SankeyLink` `opacity`). */
   linkOpacity?: number;
   /** 지도 투영 (map, 기본 mercator — reaviz `Map` `projection`). */
@@ -852,6 +862,10 @@ export type TextRole = "tick" | "legend" | "empty" | "value" | "reference";
 export type ChartGridDirection = "all" | "x" | "y";
 /** 직교 축 자리 — reaviz `LinearAxis` `position` (가로 축: start 위 · end 아래, 세로 축: start 왼쪽 · end 오른쪽). */
 export type ChartAxisPosition = "start" | "end" | "center";
+/** 범주 X 축 눈금 글자 회전 — reaviz `LinearAxisTickLabel` `rotation` (auto = true, none = false, 각도 = 숫자). */
+export type ChartTickRotation = "auto" | "none" | "30" | "45" | "60" | "90";
+/** 보조 축 — reaviz `secondaryAxis` 를 같은 scale 의 반대쪽 축으로 (none · x · y · both). */
+export type ChartSecondaryAxis = "none" | "x" | "y" | "both";
 /** `reference` (ADR-217) 는 기준선 — `--chart-reference` / rule `chart.reference` 토큰. */
 export type LineRole = "axis" | "grid" | "reference";
 
@@ -1033,6 +1047,12 @@ export interface TextMark {
    */
   title?: string;
   /**
+   * 회전 각도 (도, SVG `rotate` 와 같은 뜻 — 양수 = 시계 방향). 글자는 `(x, y)` 를 중심으로 돈다 — 범주 X 축 글자
+   * (2단계 D2b, reaviz `LinearAxisTickLabel` `angle`). DOM 은 `transform="rotate(angle x y)"`, Skia 는 글자 문단을
+   * 같은 점에서 돌려 그린다. 없으면 수평.
+   */
+  angle?: number;
+  /**
    * 범례 hover 흐리기의 색 번호 — 이 글자가 속한 범례 색 (값 라벨 · 원형 이름표 — 사용자 2026-12-01). 범례에서 다른
    * 색을 가리키면 DOM 이 흐린다 (`markColorKey`). Skia 는 읽지 않는다.
    */
@@ -1110,6 +1130,8 @@ export type AxisKind = "x" | "y" | "angular" | "radial";
 
 export interface AxisScene {
   axis: AxisKind;
+  /** 보조 축 (2단계 D2c — `secondaryAxis`) — 주 축과 같은 눈금을 반대쪽 변에, 격자 없이. 주 축은 없음. */
+  secondary?: true;
   /** 축선 (showAxis=false 면 null) */
   line: LineMark | null;
   /**

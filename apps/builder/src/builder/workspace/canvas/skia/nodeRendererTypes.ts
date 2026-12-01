@@ -118,6 +118,11 @@ export interface SkiaNodeData {
     color: Float32Array;
     /** Continuous presentation override; paragraph layout/style remains canonical. */
     presentationColor?: Float32Array;
+    /**
+     * Draw the paragraph rotated — degrees (positive = clockwise) about `(x, y)` in this node's box (Chart
+     * category X-axis labels, D2b — the DOM's `rotate(angle x y)`). Layout is unchanged; only the draw turns.
+     */
+    rotate?: { angle: number; x: number; y: number };
     align?: EmbindEnumEntity | "left" | "center" | "right";
     letterSpacing?: number;
     wordSpacing?: number;

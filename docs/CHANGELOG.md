@@ -14,6 +14,44 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > - [CHANGELOG-2026-H1-archived.md](./CHANGELOG-2026-H1-archived.md) — 2026-02-22 ~ 06-30 (209 엔트리)
 > - [CHANGELOG-2025-archived.md](./CHANGELOG-2025-archived.md) — 2025 + 2026-02-15 이전 in-progress mixed 분량 (2026-05-15 아카이빙)
 
+## [Chart 보조 축 — reaviz `secondaryAxis` · Secondary Axis 칸 (반대쪽 같은 축)] - 2026-12-01
+
+사용자 「기본값과 옵션까지 둘다」 의 2단계 셋째 묶음 (D2c) — reaviz 16.2.2 `BarChart` · `AreaChart` · `ScatterPlot` 의 `secondaryAxis` (story 「Top + Bottom Axis」 · 「Left + Right Axis」) 를 공용 직교 축 (bar · line · area · scatter) 에 넣었다.
+
+### Added
+
+- **Secondary Axis (None · X · Y · Both)** — 같은 scale 의 축을 반대쪽 변에 하나 더 그린다: X = 가로 축 (아래면 위에, 위면 아래에), Y = 세로 축 (왼쪽이면 오른쪽에). 눈금 · 솎기 · 말줄임 · 글자 회전 (D2b — 위 보조 축 글자는 위 왼쪽으로) 은 주 축과 같고, 격자 (선 · 줄무늬) 는 주 축만 깐다. 축 자리가 Center 면 반대쪽이 없어 그리지 않는다. 「Show Axis」 를 켰을 때만 보인다.
+  - reaviz 의 `secondaryAxis` 는 따로 만든 scale 의 축 (story 는 「Before · After」 · 「Low · High」 같은 이름 축) 을 받는 칸이다 — 노코드 칸으로는 같은 scale 의 거울 축으로 옮겼다 (다른 값 축 · 이름 축은 범위 밖).
+
+### Changed
+
+- **축 여백은 변마다** — 보조 축이 놓이는 변도 같은 여백을 잡고, 값 라벨 영역 (`chartValueLabelBox`) 은 보조 위 · 오른쪽 축도 그 변의 축으로 본다 (라벨이 축 글자 자리로 나가면 막대 안으로).
+- **좁아서 두 변 여백이 그림 영역을 남기지 못하면 보조 축을 빼고 다시 잡는다** — 축 입력은 layout 이 정한 옵션 (`ChartLayout.axisOptions`) 을 받는다 (scene · DOM 둘 다).
+  - **Why** (크기 훑기): 240 폭 가로 막대 · 18 자 범주에서 양쪽 범주 여백 (각 123) 이 폭을 넘어 축 여백이 하나도 잡히지 않았고, 모든 축 글자가 상자 밖으로 나갔다.
+- 위치: `packages/rendering/src/chart/axes.ts` (`buildAxes` 보조 축 · `AxisOptions.secondary`) · `layout.ts` (`carveAxes` — 변마다 여백 · 보조 축 빼기) · `types.ts` (`AxisScene.secondary`) · `authoring.ts` · `computeChartScene.ts` · `packages/shared/src/components/chart/RechartsChart.tsx` · `packages/shared/src/catalog/bindings/Chart.binding.ts`.
+- 확인: 원복 RED 10 / 10 (rendering 9 · 차트 브라우저 1), 복원 바이트 대조 · 크기 훑기 (폭 240 ~ 1400 × 글자 3 ~ 40 자 × 방향 × 자리 · 회전 160 경우 — 모든 축 글자와 그림 영역이 상자 안) · rendering 2,274 · 차트 브라우저 878 · chart parity (보조 축 두 경우 추가) · 패널 · Skia 794 · type-check · `codex:preflight` 0 · headed Chrome `apps/builder/scripts/chart-reaviz-secondary-live.mjs` 7/7 — Components 패널로 Bar 를 넣고 Design 패널에 「Secondary Axis」 (Show Axis 를 끄면 숨음), Both 로 Canvas 에 위 X · 오른쪽 Y 축이 그려짐 (화면), Publish 에서 축선 넷, 위 X 축 글자 = 아래 글자 (위 축선 위), 오른쪽 Y 축 글자 = 왼쪽 글자 (시작 정렬), 모든 축 글자가 상자 안, page error 0. D2b live (`chart-reaviz-rotation-live.mjs`) 도 여백 정리 뒤 다시 7/7.
+
+## [Chart X 눈금 글자 회전 — reaviz `rotation` · Label Rotation 칸 · Skia 글자 회전] - 2026-12-01
+
+사용자 「기본값과 옵션까지 둘다」 의 2단계 둘째 묶음 (D2b) — reaviz 16.2.2 `LinearAxisTickSeries` 의 자동 회전 (`LinearXAxis` 기본 `rotation: true`) 과 `LinearAxisTickLabel` `rotation` 옵션을 공용 직교 축의 범주 X 축 (bar · line · area 세로 방향) 에 넣었다.
+
+### Added
+
+- **긴 범주 글자가 돈다** — reaviz 식 그대로: X 눈금 수를 75 px 당 하나로 줄이고 (`getMaxTicks` · `reduceTicks`), 칸 = `floor(축 길이 / 줄인 수)` 에 가장 넓은 글자 × cos(각도) 가 들어갈 때까지 -30° 씩 (90° 까지) 돌린다. 짧은 글자는 그대로 (D2a 의 솎기). 글자는 오른쪽 끝 · 가운데 줄이 눈금 자리이고 아래 축은 아래 왼쪽, 위 축 (X Axis Position Top) 은 위 왼쪽으로 돈다.
+- **Label Rotation (Auto · None · 30° · 45° · 60° · 90°)** — reaviz `rotation` (true · false · 숫자). None 은 돌리지 않고 솎기만, 각도는 짧은 글자도 그만큼. 세로 방향 · 범주 축 · 축을 켰을 때만 보인다 (가로 막대의 X 는 값 축, 시간축은 돌리지 않는다).
+- **Canvas (Skia) 글자 회전** — `TextMark.angle` 을 DOM 은 `rotate(angle x y)`, Skia 는 같은 점에서 문단을 돌려 그린다 (`TextShape.rotate` → 노드 `text.rotate` → `renderText` 의 `save · rotate`). 노드 `transform` 은 쓰지 않는다 — 부분 다시 그리기가 꺼진다 (`hasSparseDamageUnsafePaint`).
+
+### Changed
+
+- **ADR-194 breakdown §2 · §7 의 「회전 없음 · 텍스트 회전 v1 비스코프」 를 뒤집는다** — 그때 막은 이유 (Skia shape 에 글자 회전이 없음) 를 위 Skia 경로로 풀었다.
+- **돌린 글자의 자리는 layout 이 잡는다** — 각도는 `resolveChartLayout` 이 한 번 정해 (`ChartLayout.tickAngle`) 축 (`buildAxes` `tickAngle`, scene · DOM 둘 다 필수 인자) 이 그대로 읽는다. 아래 여백 = 눈금 + 0.4 자 + 줄 × cos + 가장 넓은 글자 × sin, 왼쪽으로 뻗는 글자만큼 옆 여백을 더 잡는다 (축이 줄면 눈금 자리도 옮겨 가는 식을 풀어서). 여백이 바뀌면 값 눈금을 한 번 더 내고 멈춘다 (축 길이 → 각도 → 여백 → 눈금 한 방향).
+- **돈 글자끼리는 나란한 띠** — 이웃 간격 × sin(각도) 가 1.2 줄이 될 때까지 솎는다. reaviz 는 75 px 간격으로만 솎고 (`reduceTicks`) 돈 글자끼리 겹치는지는 보지 않는다.
+- **창 (ADR-211 — 범주가 넘쳐 트랙을 단 차트) 은 옆 여백을 가장 넓은 글자로 잡는다** — Preview · Publish 에서 창을 옮기면 어느 범주든 첫 자리에 온다.
+  - **Why** (반증 1 건): 앞 60 개는 짧고 뒤 60 개는 긴 120 범주 막대에서 창을 60 으로 옮기면 첫 글자 「Region number 60…」 이 상자 왼쪽 밖으로 14 px 나갔다 — 여백을 입력 자리 (긴 이름은 축 가운데) 로 잡았다.
+- 범위 밖: 시간축 · 산점도 x (숫자) 축 — 눈금 수가 축 길이로 정해져 글자가 칸에 들어간다 (시간축 두 줄 글자는 돌리지 않는다). Y 축 · 가로 막대 — reaviz `LinearYAxis` 도 `rotation: false`.
+- 위치: `packages/rendering/src/chart/layout.ts` (`chartTickAngle` · `rotatedLabelOverhang`) · `axes.ts` (돌린 범주 축) · `computeChartScene.ts` (`toSkiaTextGeometry` 의 돌린 글자 상자 — 앵커 왼쪽에 글자보다 넓은 폭, 줄바꿈 방지) · `renderers/skiaPrimitives.ts` · `types/shape.types.ts` · `types.ts` · `authoring.ts` · `apps/builder/src/builder/workspace/canvas/skia/{specShapeConverter.ts, nodeRendererText.ts, nodeRendererTypes.ts}` · `packages/shared/src/components/chart/{RechartsChart.tsx, svgDecorations.tsx}` · `packages/shared/src/catalog/bindings/Chart.binding.ts`.
+- 확인: 원복 RED 20 / 20 (rendering 13 · parity 4 · 차트 브라우저 1 · 패널 표시 1 — 시간축 · 산점도 제외 가드 둘은 처음에 GREEN 이라 「여백이 None 과 같다」 단언을 더해 RED), 복원 바이트 대조 · 크기 훑기 (폭 240 ~ 1400 × 범주 3 · 8 · 20 × 글자 3 ~ 40 자 × 자리 (가운데 포함) · 범례 · 고른 각도 9 조합 — 810 경우 — 돈 상자가 차트 안 · 축선 너머로 안 넘음 · 겹침 없음. 범주 축 기본 조합 180 경우 중 78 경우가 돈다) · rendering 2,265 · 차트 브라우저 877 · chart parity 193 · Skia 425 · 패널 표시 67 · type-check · headed Chrome `apps/builder/scripts/chart-reaviz-rotation-live.mjs` 7/7 — Components 패널로 Bar 둘을 넣고 Design 패널에 「Label Rotation」 (가로 방향이면 숨음), 30 범주 긴 이름으로 Canvas 가 X 글자를 돌려 그림 (화면 확인), Publish 는 -90° (`rotate(-90 x y)` · 오른쪽 끝 정렬 · 줄인 글자 `<title>`) · 돈 상자가 차트 안 · 축선 아래 · 겹침 없음, None 차트는 돌지 않음, page error 0. Canvas 는 데스크톱 페이지 (1920) 폭이라 Publish 창 (1400) 과 각도가 다를 수 있다 — 같은 크기의 두 leg 는 parity 가 같다고 잰다. shared catalog 의 `propSectionConsistency` · `fieldSource` (Gantt · EventCalendar) 와 builder `libraryChartSamples` (시간 초과 · `schedulePreset` 검증) 실패와 `d2S2Alignment` 의 Column 키 10 개 (ADR-323) 는 HEAD 에서도 같다 (임시 worktree 대조).
+
 ## [Chart reaviz 축 · 격자 옵션 — 범주 글자 말줄임 · 축선 / 눈금선 / 눈금 글자 · 축 자리 · 격자 방향 · 줄무늬 · 눈금 간격] - 2026-12-01
 
 ### Added

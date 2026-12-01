@@ -3224,7 +3224,7 @@ const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
   }
 
   const pushText = (mark: TextMark): void => {
-    // Skia TextShape 는 회전이 없다 (v1 비스코프) — 수평 고정.
+    // 회전은 `rotate` (범주 X 축 글자 — 2단계 D2b) 만, 나머지는 수평.
     //   `as Shape` 캐스팅을 쓰지 않는다: 초안이 필드명을 `content` 로 잘못 써도 캐스팅이
     //   타입 오류를 삼켜 **텍스트가 통째로 안 그려지는** 상태로 통과했다 (2026-09-08,
     //   parity 테스트의 type-check 가 잡음). 필드는 `text` 다.
@@ -3270,6 +3270,10 @@ const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
       align: geometry.align,
       ...(geometry.maxWidth !== undefined
         ? { maxWidth: geometry.maxWidth }
+        : {}),
+      // 돌린 눈금 글자 (2단계 D2b) — 앵커 점 (DOM `rotate(angle x y)` 의 점) 에서 돈다.
+      ...(mark.angle
+        ? { rotate: { angle: mark.angle, x: mark.x, y: mark.y } }
         : {}),
       baseline:
         mark.baseline === "top"

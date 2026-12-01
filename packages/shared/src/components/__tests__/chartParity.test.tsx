@@ -59,14 +59,14 @@ function barFillShape(s: Shape): boolean {
   );
 }
 
-function skiaShapes(chartProps: ChartProps): Shape[] {
+function skiaShapes(chartProps: ChartProps, rows: ChartRow[] = ROWS): Shape[] {
   const draw = SKIA_PRIMITIVES.chart_scene;
   expect(draw, "chart_scene primitive 가 등록돼 있다").toBeTypeOf("function");
   const shapes = draw({
     props: {
       ...chartProps,
       size: "M",
-      data: ROWS,
+      data: rows,
       _containerWidth: SIZE.width,
       _containerHeight: SIZE.height,
       _chartRule: CHART_RULE.chart,
@@ -106,6 +106,17 @@ function attr(markup: string, tag: string, name: string): string[] {
 
 const CASES: Array<[string, ChartProps]> = [
   ["bar / vertical / dodged", props()],
+  // 2단계 D2b — 돌린 범주 X 축 글자 (고른 각도는 짧은 글자도 돌린다).
+  ["bar / rotated x labels", props({ tickRotation: "60" })],
+  // 2단계 D2c — 보조 축 (위 X · 오른쪽 Y — 돌린 글자도 위로).
+  [
+    "bar / secondary axes + rotated",
+    props({ secondaryAxis: "both", tickRotation: "60" }),
+  ],
+  [
+    "bar / horizontal / secondary axes",
+    props({ orientation: "horizontal", secondaryAxis: "both" }),
+  ],
   [
     "bar / horizontal / stacked",
     props({ orientation: "horizontal", stackType: "stacked" }),
@@ -525,6 +536,43 @@ describe("ADR-194 G3 — DOM SVG ↔ Skia Shape 좌표 대칭", () => {
     // DOM 은 scene 이 아니라 wrapper 의 `data-palette` 로 블록을 고른다 — scene markup 은 팔레트 무관
     //   (`var(--chart-series-N)` 그대로). wrapper 속성은 chartPalette.browser.test 가 본다.
     expect(domMarkup(mono)).toBe(domMarkup(props()));
+  });
+});
+
+describe("2단계 D2b — 돌린 범주 X 축 글자 두 leg", () => {
+  it("Skia 글자의 `rotate` 가 DOM `transform` 의 각도 · 점과 같다", () => {
+    for (const rotation of ["60", "90"] as const) {
+      const chartProps = props({ tickRotation: rotation });
+      const dom = attr(domMarkup(chartProps), "text", "transform");
+      const skia = skiaShapes(chartProps)
+        .filter(
+          (s): s is Extract<Shape, { type: "text" }> =>
+            s.type === "text" && s.rotate !== undefined,
+        )
+        .map((s) => `rotate(${s.rotate!.angle} ${s.rotate!.x} ${s.rotate!.y})`);
+      expect(dom.length).toBe(3);
+      expect(skia).toEqual(dom);
+    }
+  });
+
+  it("돌린 글자의 Skia 문단 상자는 앵커 왼쪽에 글자보다 넓다 — 축 왼쪽 끝 근처 글자가 줄바꿈되지 않는다", () => {
+    // 긴 첫 범주 (앵커 x ≈ 60) — 기본 「end」 상자 (폭 = 앵커 x) 는 글자 (≈ 100 px) 보다 좁아 두 줄이 된다.
+    const rows: ChartRow[] = [
+      { category: "Quarterly revenue", value: 12, series: "A" },
+      { category: "Tue", value: 30, series: "A" },
+      { category: "Wed", value: 18, series: "A" },
+    ];
+    const shapes = skiaShapes(props({ tickRotation: "60" }), rows);
+    const rotated = shapes.filter(
+      (s): s is Extract<Shape, { type: "text" }> =>
+        s.type === "text" && s.rotate !== undefined,
+    );
+    expect(rotated.length).toBe(3);
+    for (const s of rotated) {
+      expect(s.align).toBe("right");
+      expect(s.x + (s.maxWidth ?? 0)).toBeCloseTo(s.rotate!.x, 1);
+      expect(s.maxWidth ?? 0).toBeGreaterThan(s.text.length * 11 * 0.55);
+    }
   });
 });
 

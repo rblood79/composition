@@ -7,7 +7,7 @@
  */
 import { buildSeriesDecor } from "./marks/seriesDecor";
 import type { SeriesPaths } from "./marks/seriesDecor";
-import { buildAxes, resolveAxisOptions } from "./axes";
+import { buildAxes } from "./axes";
 import { parsePadding4Way } from "../primitives/cssValueParser";
 import { resolveToken } from "../renderers/utils/tokenResolver";
 import type { TokenRef } from "../types/token.types";
@@ -832,7 +832,8 @@ export function computeChartScene(
       gridDash: metrics.gridDash,
       tickSize: metrics.tickSize,
       axisOpacity: metrics.axisOpacity,
-      options: resolveAxisOptions(props),
+      options: model.layout.axisOptions,
+      tickAngle: model.layout.tickAngle,
       tickText,
       ...(timeAxis ? { time: timeAxis } : {}),
       ...(linearAxis ? { linear: linearAxis } : {}),
@@ -1037,9 +1038,21 @@ export interface SkiaTextGeometry {
 }
 
 export function toSkiaTextGeometry(
-  mark: { x: number; anchor: "start" | "middle" | "end"; text: string },
+  mark: {
+    x: number;
+    anchor: "start" | "middle" | "end";
+    text: string;
+    angle?: number;
+  },
   fontSize: number,
 ): SkiaTextGeometry {
+  // 돌린 글자 (2단계 D2b — 범주 X 축) — 오른쪽 끝이 앵커. 상자 왼쪽이 앵커인 기본 「end」 (`maxWidth` = x) 는
+  //   앵커가 상자 왼쪽에 가까우면 글자를 줄바꿈한다 (돌린 첫 글자는 축 왼쪽 끝 근처) — 글자보다 넉넉한 폭을 앵커
+  //   왼쪽에 둔다 (상자 밖 음수 x 도 된다 — 문단은 돌려 그린 뒤 상자 안에 든다).
+  if (mark.angle && mark.anchor === "end") {
+    const width = r2(approxTextWidth(mark.text, fontSize) * 2 + fontSize * 2);
+    return { x: r2(mark.x - width), align: "right", maxWidth: width };
+  }
   if (mark.anchor === "start") return { x: r2(mark.x), align: "left" };
   if (mark.anchor === "end") return { x: r2(mark.x), align: "right" };
   const needed = approxTextWidth(mark.text, fontSize) + fontSize;
@@ -1058,5 +1071,7 @@ export function skiaTextAnchorX(geometry: SkiaTextGeometry): number {
   if (geometry.align === "center") {
     return r2(geometry.x + (geometry.maxWidth ?? 0) / 2);
   }
+  if (geometry.align === "right" && geometry.maxWidth !== undefined)
+    return r2(geometry.x + geometry.maxWidth);
   return geometry.x;
 }

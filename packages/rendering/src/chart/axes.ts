@@ -1,9 +1,12 @@
 /**
  * ADR-194 — 축·grid·tick 레이블.
  *
- * **회전 없음** (Skia 가 shape 레벨 텍스트 회전을 지원하지 않는다 — breakdown §2).
  * 범주 레이블이 밴드 폭을 넘으면 every-nth 로 솎아낸다 (R3): 겹쳐 그리는 대신
  * 일부를 안 그린다 — 두 consumer 가 같은 판정을 하도록 솎아내기도 기하가 정한다.
+ *
+ * 범주 X 축 글자 회전 (2단계 D2b 2026-12-01 — breakdown §2 · §7 의 「회전 없음 · v1 비스코프」 를 뒤집는다): 가장 넓은
+ * 글자가 칸을 넘으면 reaviz 처럼 -30° 씩 돌린다. 각도는 `layout.ts` 가 한 번 정해 (`ChartLayout.tickAngle`) 여백과
+ * 축이 같이 읽는다. 글자는 `TextMark.angle` — DOM `rotate`, Skia 는 문단을 같은 점에서 돌린다.
  *
  * 격자선은 두 방향 (값 눈금 · 범주 눈금 — reaviz `Gridline direction="all"`), 눈금 자리마다 축선 바깥으로
  * 눈금 표시 (`tickSize`), 축선 · 눈금 표시는 연하게 (`axisOpacity`) — 사용자 결정 2026-11-30.
@@ -75,6 +78,11 @@ export interface AxesInput {
    * (`RechartsChart`) 이 이 입력을 따로 만들므로 한쪽이 빠뜨리면 컴파일이 막는다.
    */
   options: AxisOptions;
+  /**
+   * 범주 X 축 글자 회전 각도의 크기 (도, 0 = 수평 — `ChartLayout.tickAngle`). 여백을 잡은 layout 이 정한 값을 그대로
+   * 받는다 — 축이 따로 정하면 여백과 갈린다. 필수다 (scene · DOM 이 축 입력을 따로 만든다).
+   */
+  tickAngle: number;
 }
 
 /**
@@ -93,6 +101,13 @@ export interface AxisOptions {
   xPosition: ChartAxisPosition;
   /** 세로 축 자리 (start 왼쪽 · end 오른쪽 · center 그림 가운데). */
   yPosition: ChartAxisPosition;
+  /** 범주 X 축 글자 회전 — auto (reaviz `rotation` true) · 각도 크기 (0 = 돌리지 않음). */
+  tickRotation: "auto" | number;
+  /**
+   * 보조 축 (reaviz `secondaryAxis` — 2단계 D2c) — 가로 (x) · 세로 (y) 축을 반대쪽 변에 하나 더. 자리가 center 면
+   * 반대쪽이 없어 false 로 푼다 (여백 · 축 둘 다 이 값을 읽는다).
+   */
+  secondary: { x: boolean; y: boolean };
 }
 
 /** reaviz `LINEAR_AXIS_TICK_SERIES_DEFAULT_PROPS.ellipsisLength`. */
@@ -118,9 +133,16 @@ export function resolveAxisOptions(
     | "gridStripes"
     | "xAxisPosition"
     | "yAxisPosition"
+    | "tickRotation"
+    | "secondaryAxis"
   >,
 ): AxisOptions {
   const len = props.ellipsisLength;
+  const rotation = props.tickRotation as unknown;
+  const fixed =
+    typeof rotation === "number" || typeof rotation === "string"
+      ? Number(rotation)
+      : NaN;
   return {
     ellipsisLength:
       typeof len === "number" && Number.isFinite(len) && len >= 0
@@ -139,6 +161,20 @@ export function resolveAxisOptions(
     yPosition: POSITIONS.has(props.yAxisPosition as string)
       ? (props.yAxisPosition as ChartAxisPosition)
       : "start",
+    tickRotation:
+      rotation === "none"
+        ? 0
+        : Number.isFinite(fixed) && fixed !== 0
+          ? Math.min(90, Math.abs(fixed))
+          : "auto",
+    secondary: {
+      x:
+        (props.secondaryAxis === "x" || props.secondaryAxis === "both") &&
+        props.xAxisPosition !== "center",
+      y:
+        (props.secondaryAxis === "y" || props.secondaryAxis === "both") &&
+        props.yAxisPosition !== "center",
+    },
   };
 }
 
@@ -449,6 +485,45 @@ function categoryAxis(input: AxesInput): AxisScene {
       ? center
       : r2(clampLabelCenter(center, shown[ci], fontSize, lo, hi));
   };
+  // 회전 (2단계 D2b) — 글자 오른쪽 끝 · 가운데 줄이 눈금 자리, 아래 축은 아래 왼쪽 (-각도) · 위 축은 위 왼쪽 (+각도).
+  //   기준점을 축 바깥으로 반 줄 × cos 만큼 더 밀어 돈 글자의 축 쪽 끝이 눈금 + 0.4 자 자리에 닿는다. 이웃 글자는
+  //   나란한 띠라 수직 거리 (간격 × sin) 가 1.2 줄이 될 때까지 솎는다. 상자 안으로 밀지 않는다 (여백은 layout 이 잡았다).
+  const angle = !horizontal && input.tickAngle > 0 ? input.tickAngle : 0;
+  if (angle > 0) {
+    const rad = (angle * Math.PI) / 180;
+    const stride = Math.max(
+      1,
+      Math.ceil((fontSize * 1.2) / Math.max(band.step * Math.sin(rad), 0.01)),
+    );
+    const y = r2(
+      place.at + place.out * (tickGap(input) + (fontSize / 2) * Math.cos(rad)),
+    );
+    for (let ci = 0; ci < categories.length; ci += stride) {
+      const center = r2(bandCenter(band, ci));
+      pushGuides(input, place, center, grid, tickMarks);
+      if (!drawsLabels(input)) continue;
+      const full = categories[ci];
+      ticks.push({
+        kind: "text",
+        x: center,
+        y,
+        text: shown[ci],
+        ...(shown[ci] === full ? {} : { title: full }),
+        angle: place.out > 0 ? -angle : angle,
+        anchor: "end",
+        baseline: "middle",
+        role: "tick",
+      });
+    }
+    return {
+      axis: "x",
+      line: edgeLine(input, place),
+      grid,
+      ticks,
+      tickMarks,
+    };
+  }
+
   const stride = horizontal
     ? // 가로 막대는 레이블이 세로로 쌓이므로 폭이 아니라 높이가 제약이다.
       band.step >= fontSize * 1.2
@@ -558,8 +633,8 @@ function linearAxis(
   return timeAxis(input, { scale: linear.scale, labels });
 }
 
-/** [범주 축, 값 축] 순. 축 배열 순서는 scene 계약이라 orientation 과 무관하게 고정. */
-export function buildAxes(input: AxesInput): AxisScene[] {
+/** [범주 축, 값 축] — 범주 축은 시간 · 숫자 · 범주 중 하나. */
+function axisPair(input: AxesInput): [AxisScene, AxisScene] {
   return [
     input.time
       ? timeAxis(input, input.time)
@@ -568,4 +643,37 @@ export function buildAxes(input: AxesInput): AxisScene[] {
         : categoryAxis(input),
     valueAxis(input),
   ];
+}
+
+const OPPOSITE: Record<ChartAxisPosition, ChartAxisPosition> = {
+  start: "end",
+  end: "start",
+  center: "center",
+};
+
+/**
+ * [범주 축, 값 축] 순 (+ 보조 축 — 가로, 세로 순). 축 배열 순서는 scene 계약이라 orientation 과 무관하게 고정.
+ *
+ * 보조 축 (2단계 D2c — reaviz `secondaryAxis`): 주 축 자리를 반대쪽 (start ↔ end) 으로 바꾼 같은 축을 하나 더
+ * 만들고 격자 (선 · 줄무늬) 는 뺀다 — 격자는 주 축이 이미 깔았다. 눈금 · 솎기 · 글자 회전은 같은 입력이라 같다.
+ */
+export function buildAxes(input: AxesInput): AxisScene[] {
+  const axes: AxisScene[] = axisPair(input);
+  const { secondary, xPosition, yPosition } = input.options;
+  if (secondary.x || secondary.y) {
+    const mirrored = axisPair({
+      ...input,
+      options: {
+        ...input.options,
+        xPosition: OPPOSITE[xPosition],
+        yPosition: OPPOSITE[yPosition],
+      },
+    });
+    for (const kind of ["x", "y"] as const) {
+      if (!secondary[kind]) continue;
+      const axis = mirrored.find((a) => a.axis === kind)!;
+      axes.push({ ...axis, grid: [], secondary: true });
+    }
+  }
+  return axes;
 }

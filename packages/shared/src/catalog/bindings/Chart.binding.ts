@@ -1779,6 +1779,59 @@ export const chartBinding: PrimitiveBinding = {
           all: [readingIs("yAxisPosition"), { key: "showAxis", truthy: true }],
         },
       },
+      // 범주 X 축 글자 회전 (2단계 D2b — reaviz `LinearAxisTickLabel` `rotation`). Auto = 가장 넓은 글자가 칸을
+      //   넘으면 -30° 씩, None = 솎기만, 각도 = 늘 그만큼. 가로 방향은 X 가 값 축이라 읽지 않는다.
+      tickRotation: {
+        kind: "enum",
+        label: "Label Rotation",
+        section: "appearance",
+        options: [
+          { value: "auto", label: "Auto" },
+          { value: "none", label: "None" },
+          { value: "30", label: "30°" },
+          { value: "45", label: "45°" },
+          { value: "60", label: "60°" },
+          { value: "90", label: "90°" },
+        ],
+        defaultWhen: [{ when: readingIs("tickRotation"), value: "auto" }],
+        visibleWhen: {
+          all: [
+            readingIs("tickRotation"),
+            { key: "showAxis", truthy: true },
+            // 세로 방향 (값 없음 = 기본 vertical).
+            {
+              any: [
+                { key: "orientation", equals: "vertical" },
+                { key: "orientation", truthy: false },
+              ],
+            },
+            // 범주 축 — 시간축 (line · area `dimensionScale: time`) 은 눈금 수가 축 길이로 정해져 돌리지 않는다.
+            {
+              any: [
+                { key: "dimensionScale", equals: "category" },
+                { key: "dimensionScale", truthy: false },
+              ],
+            },
+          ],
+        },
+      },
+      // 보조 축 (2단계 D2c — reaviz `secondaryAxis`) — 같은 축을 반대쪽 변에 하나 더 (격자 없음). 축 자리가 Center 면
+      //   반대쪽이 없어 그리지 않는다.
+      secondaryAxis: {
+        kind: "enum",
+        label: "Secondary Axis",
+        section: "appearance",
+        options: [
+          { value: "none", label: "None" },
+          { value: "x", label: "X" },
+          { value: "y", label: "Y" },
+          { value: "both", label: "Both" },
+        ],
+        defaultWhen: [{ when: readingIs("secondaryAxis"), value: "none" }],
+        visibleWhen: {
+          all: [readingIs("secondaryAxis"), { key: "showAxis", truthy: true }],
+        },
+      },
       // 값 축 눈금 하나당 px — 0 = reaviz 기본 (세로 축 30 · 가로 축 75). 눈금 수와 격자선 수가 같이 바뀐다.
       tickSpacing: {
         kind: "number",

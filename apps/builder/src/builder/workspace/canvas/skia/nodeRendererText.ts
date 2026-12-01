@@ -563,6 +563,13 @@ export function renderText(
     drawY: number,
   ): void => {
     const shouldClip = node.text?.clipText === true && !isEllipsis;
+    // A rotated label (Chart category X axis — D2b) turns the whole draw (shadows, glyphs, decorations) about
+    //   its anchor, as the DOM `rotate(angle x y)` does.
+    const rotate = node.text?.rotate;
+    if (rotate) {
+      canvas.save();
+      canvas.rotate(rotate.angle, rotate.x, rotate.y);
+    }
     if (shouldClip) {
       canvas.save();
       canvas.clipRect(
@@ -589,6 +596,7 @@ export function renderText(
         ...(isEllipsis ? { ellipsisRight: node.width - border - glyphX } : {}),
       });
       if (shouldClip) canvas.restore();
+      if (rotate) canvas.restore();
       return;
     }
     if (toParagraph && alignedRuns)
@@ -598,8 +606,7 @@ export function renderText(
         paragraph,
         node.text!,
         alignedRuns,
-        (run) =>
-          chipTextParagraph(run, richText.slice(run.start, run.end)),
+        (run) => chipTextParagraph(run, richText.slice(run.start, run.end)),
         glyphX,
         drawY,
       );
@@ -609,6 +616,7 @@ export function renderText(
     //   of the spacing, so the line spans the CSS advance (live Compare Mode 2026-11-02).
     drawCssDecorations(paragraph, glyphX, drawY);
     if (shouldClip) canvas.restore();
+    if (rotate) canvas.restore();
   };
 
   observeParagraphDraw(key, node.elementId);
