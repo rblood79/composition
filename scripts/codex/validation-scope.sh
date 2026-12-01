@@ -11,7 +11,8 @@ codex_instruction_checks() {
   if printf '%s\n' "$files" | grep -qE '^(\.claude/skills/|\.agents/skills/|scripts/codex/(validate-skills\.mjs|skills\.test\.mjs|skills-gate\.sh|validation-scope\.sh|route-prompt\.sh|agent-catalog-gate\.sh)$|package\.json$)'; then
     echo skills-validate
   fi
-  if printf '%s\n' "$files" | grep -qE '^(scripts/codex/(validate-skills\.mjs|skills\.test\.mjs|skills-gate\.sh|validation-scope\.sh|route-prompt\.sh|agent-catalog-gate\.sh)$|\.codex/hooks\.json$|package\.json$)'; then
+  # 뒤의 넷 = 판독 필수 문구의 정본과 사본 (skills.test.mjs 가 대조한다).
+  if printf '%s\n' "$files" | grep -qE '^(scripts/codex/(validate-skills\.mjs|skills\.test\.mjs|skills-gate\.sh|validation-scope\.sh|route-prompt\.sh|agent-catalog-gate\.sh)$|\.codex/hooks\.json$|package\.json$|\.claude/rules/review-loop-closure\.md$|\.claude/skills/(review|review-adr)/SKILL\.md$|scripts/agent/adr-autorun\.sh$)'; then
     echo skills-test
   fi
   if printf '%s\n' "$files" | grep -qE '^(scripts/(codex|agent)/|\.codex/(hooks/|tests/|hooks\.json$)|\.prettierignore$|package\.json$)'; then

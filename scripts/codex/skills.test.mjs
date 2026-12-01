@@ -234,3 +234,59 @@ test("catalog 집계가 실제 review·evaluate 힌트를 포함하고 부분 �
   assert.equal(actual.has("review"), true);
   assert.equal(actual.has("evaluate"), true);
 });
+
+// 판독 프롬프트 필수 문구 (review-loop-closure.md §4) 는 손으로 복사한 사본이 셋이다 — 정본을
+// 고치고 사본을 잊으면 판독자 (Codex · reviewer) 가 옛 종결 기준으로 돈다.
+test("판독 필수 문구 사본이 review-loop-closure §4 정본과 어긋나지 않는다", () => {
+  const read = (rel) => fs.readFileSync(path.join(repoRoot, rel), "utf8");
+  const flat = (text) => text.replace(/\s+/g, " ");
+  const rule = read(".claude/rules/review-loop-closure.md");
+  const section = rule.split(/^## 4\. [^\n]*\n/m)[1]?.split(/^## /m)[0] ?? "";
+  const source = section
+    .split("\n")
+    .filter((line) => line.startsWith("> "))
+    .map((line) => line.slice(2))
+    .join(" ")
+    .trim();
+  assert.ok(source, "review-loop-closure.md §4 의 인용 블록을 찾지 못했다");
+
+  // Codex 판독 프롬프트는 정본 그대로 넣는다.
+  assert.ok(
+    read("scripts/agent/adr-autorun.sh").includes(source),
+    "scripts/agent/adr-autorun.sh 의 판독 프롬프트가 §4 정본과 다르다",
+  );
+
+  // skill 본문은 어미 · 줄바꿈이 달라 문장 단위로 대조한다. 문장은 서술어와 마침표까지 적는다 —
+  // 「실행자가」 에서 끊으면 「실행자가 하지 않습니다」 로 뒤집어도 통과한다. 정본은 이 네 문장의
+  // 이음과 같아야 하므로, 정본 문구를 바꾸면 이 표와 사본을 같이 고친다.
+  const closure = "([판독 루프 종결](../../rules/review-loop-closure.md)).";
+  const sentences = [
+    ["merge 를 막을 문제만 나열한다.", "merge 를 막을 문제만 이슈로 올립니다."],
+    [
+      "각 문제에 파일·라인, 왜 틀렸는지, 실패를 보이는 방법 (입력·상태 → 잘못된 결과) 을 적는다.",
+      "각 이슈에 파일·라인, 왜 틀렸는지, 실패를 보이는 방법 (입력·상태 → 잘못된 결과) 을 적습니다.",
+    ],
+    [
+      "production 재현 시나리오가 없는 커버리지 지적은 LOW deferred 로 분류하고 라운드 재개 사유로 삼지 않는다.",
+      "production 재현 시나리오가 없는 커버리지 지적은 LOW deferred 로 분류하고 라운드 재개 사유로 삼지 않습니다.",
+    ],
+    [
+      "phase · 후속 항목의 닫힘 판정은 실행자가 한다.",
+      `phase · 후속 항목의 닫힘 판정은 실행자가 합니다 ${closure}`,
+    ],
+  ];
+  assert.equal(
+    source,
+    sentences.map(([plain]) => plain).join(" "),
+    "§4 정본이 대조 표의 네 문장과 다르다",
+  );
+  for (const rel of [
+    ".claude/skills/review/SKILL.md",
+    ".claude/skills/review-adr/SKILL.md",
+  ]) {
+    const body = flat(read(rel));
+    for (const [, polite] of sentences) {
+      assert.ok(body.includes(polite), `${rel} 에 필수 문장이 없다: ${polite}`);
+    }
+  }
+});
