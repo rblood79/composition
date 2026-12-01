@@ -68,6 +68,43 @@ Markdown 링크·reference 정의의 로컬 대상 존재를 검사합니다. �
 참조 문서의 재귀 검사·지침의 의미 정확성은 검사하지 않으므로, 경로 검사 통과를
 실제 구현 행동이나 브라우저 검증 완료로 해석하지 않습니다.
 
+### 스킬 지침의 블라인드 비교
+
+버그 진단이나 ADR 판독처럼 지침 변경이 실제 결함 탐지에 영향을 줄 때 선택해서 실행합니다.
+각 사례에는 독립적으로 읽을 수 있는 `task.*`, 실제 결함을 재현하는 `before.*`,
+같은 조건의 수리본 `after.*`, 기대 결과와 재현 방법을 담은 `oracle.*` 파일을 하나씩 둡니다.
+과제와 두 입력에서는 커밋 메시지·수리 주석·정답을 제거합니다. 공통 과제에 후보 지침이
+추가한 행동을 요구하면 두 지침의 차이를 측정하기 어렵습니다.
+
+아래 예시는 HEAD의 지침과 작업 트리에서 수정한 지침을 Stop 직후 재전송 사례에 적용합니다.
+다른 사례 폴더도 마지막 인자로 함께 전달할 수 있습니다.
+
+```bash
+old_skill=$(mktemp)
+git show HEAD:.claude/skills/review-adr/SKILL.md > "$old_skill"
+run_dir=$(pnpm --silent run codex:skills:compare prepare "$old_skill" \
+  .claude/skills/review-adr/SKILL.md scripts/codex/skill-cases/stop-resubmit)
+pnpm run codex:skills:compare run "$run_dir"
+node "$run_dir/cases/stop-resubmit/oracle.mjs" > "$run_dir/evidence/stop-resubmit.log"
+```
+
+`prepare`는 입력과 호출 수를 고정합니다. `run`을 실행하면 로그인된 로컬 Claude CLI가
+사례당 4회 호출됩니다. 같은 모델·effort를 지정한 새 세션마다 같은 과제와 해당 소스를 전달하며
+도구는 끕니다. 중단 후에는 같은 run 경로로 재개합니다. 모델은 `prepare --model <모델>`로 지정합니다.
+
+`private.json`은 정답 키입니다. 채점자는 `answers/`의 익명 응답을 읽고 그 응답이 제시한
+조작과 예측을 `cases/`의 **두 버전 모두**에서 확인합니다. 예제 oracle은 알려진 결함의
+기준선입니다. 응답이 다른 조작을 제시하면 그것도 재생한 뒤 근거를 `evidence/`에 남깁니다.
+`grades.json`의 각 ID에 `before`·`after`를 `confirmed`(예측·판정이 해당 버전에서 확인됨),
+`refuted`(재현 결과가 다름), `unverified` 중 하나로 적고 `evidence`에 run 상대 경로를 씁니다.
+결함본의 이슈는 지정한 결함의 원인과 실패 동작이 맞아야 탐지로 셉니다.
+
+`pnpm run codex:skills:compare report "$run_dir"`는 채점이 끝난 뒤 지침 이름을 공개하고
+탐지·누락·수리본 오탐·보류를 `report.json`에 기록합니다. 수리본에서도 지적한 문제가
+재현되면 대조군을 재검토합니다. CLI 사용 기록에서 모든 호출이 동일한 단일 모델로 확인돼야
+우열을 판정합니다. 비교 가능한 표본에서 동률이면 기존 지침을 유지합니다.
+도구가 없는 판독 조건에서 측정하므로 제품 수정 능력이나 실제 브라우저 검증은 별도로 확인합니다.
+
 이 저장소는 Claude/Codex가 `.claude/skills` 정본을 공유합니다. 범용 skill-creator의
 검증기가 거부하는 `user-invocable`·`argument-hint`도 공용 확장으로 보존합니다.
 `user-invocable`·`disable-model-invocation`은 boolean,

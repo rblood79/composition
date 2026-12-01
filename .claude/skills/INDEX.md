@@ -4,6 +4,8 @@ skill 은 자연어 발동 + `/name` 직접 호출이 가능하다 — create-ad
 
 ## composition 전용 (프로젝트)
 
+중요한 진단·판독 지침 변경에는 [실제 결함본과 수리본을 이용한 블라인드 비교](../../.agents/README.md#스킬-지침의-블라인드-비교)를 사용할 수 있습니다.
+
 > **호출 정책**: `disable-model-invocation: true` 스킬 (execute-adr / create-adr) 은 모델이 자동 호출할 수 없고 사용자가 `/name` 을 직접 입력해야 실행된다 — 자율 실행 표면 최소화. subagent 정책은 호스트별로 다르다: Claude = CLAUDE.md §작업 워크플로 의 완료 직전 `/review` · `/evaluate` (메인 세션에서 절차 실행 — SKILL.md 에 `context: fork` 없음, 위임은 사용자 요청 시에만 `reviewer` · `debugger` agent), Codex = AGENTS.md "사용자 명시 시에만". 정책 열 ↔ frontmatter ↔ roster 일치는 `pnpm codex:agent-catalog` 가 검사한다.
 
 | Skill                                                 | 용도                                                                                                                                                        | 발동 키워드                              | 권장 시점                            | 호출 정책 (Claude / Codex)                                                                        |

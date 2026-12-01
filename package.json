@@ -59,6 +59,7 @@
     "gate:catalog-runtime": "pnpm -F @composition/builder exec node scripts/adr248-runtime-boundary.mjs",
     "codex:skills:validate": "node scripts/codex/validate-skills.mjs",
     "codex:skills:test": "node --test scripts/codex/skills.test.mjs",
+    "codex:skills:compare": "python3 -I scripts/codex/compare-skills.py",
     "codex:skills:gate": "bash scripts/codex/skills-gate.sh",
     "codex:workflow:test": "node --test .codex/tests/*.test.mjs",
     "skills:adobe-refresh": "node scripts/adobe-skills-refresh.mjs"

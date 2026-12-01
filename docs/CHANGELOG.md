@@ -14,6 +14,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > - [CHANGELOG-2026-H1-archived.md](./CHANGELOG-2026-H1-archived.md) — 2026-02-22 ~ 06-30 (209 엔트리)
 > - [CHANGELOG-2025-archived.md](./CHANGELOG-2025-archived.md) — 2025 + 2026-02-15 이전 in-progress mixed 분량 (2026-05-15 아카이빙)
 
+## [스킬 지침 블라인드 비교] - 2026-12-01
+
+### Infrastructure
+
+- `codex:skills:compare`로 기존 지침과 수정 지침을 같은 결함본·수리본에 적용하고, 익명 응답의 재현 근거를 기록한 뒤 탐지와 오탐을 비교할 수 있다. Stop 직후 재전송 사례와 실행 절차를 포함한다.
+
 ## [Funnel — 방향 (가로 · 세로) 과 모양 (Area · Layered) 분리] - 2026-12-01
 
 ### Changed
