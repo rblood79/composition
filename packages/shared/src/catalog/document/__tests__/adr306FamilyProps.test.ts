@@ -164,6 +164,7 @@ describe("ADR-306 G3 — family prop 전달 목록 하나 (R2)", () => {
         // 2026-12-01 — reaviz 프로퍼티 대응 (funnel · gauge · heatmap · sankey · treemap · 시리즈 종류 옵션 —
         //   시리즈 종류 키도 descriptor `options` 라 이 목록에 든다) · 기본 그리기 대조 (점 자리).
         "stageLabelPosition",
+        "funnelOrientation",
         "cornerRadius",
         "cellPadding",
         "cellRadius",

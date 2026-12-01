@@ -11,6 +11,7 @@ import {
 } from "./CatalogFilterSection";
 /** ADR-320 — a filter bar's lists and fields (lazy: a bar's panel only). */
 const CatalogFilterBarSection = lazy(() => import("./CatalogFilterBarSection"));
+import { pinFunnelOrientation } from "@composition/rendering";
 import { Settings2 } from "lucide-react";
 
 import {
@@ -418,18 +419,40 @@ const CatalogFields = memo(function CatalogFields({
         return;
       }
       const written = patch;
-      const command = Object.keys(written).length
-        ? catalogPropertiesPatchCommand(
-            workspace.runtime.graph,
-            targets,
-            written,
-            (changed) => workspace.readModel.propSource(first, changed).value,
-            bindingKeys,
-            workspace.newId,
-            (target, changed) =>
-              workspace.readModel.propSource(target, changed).value,
-          )
-        : undefined;
+      const patchCommand = (
+        to: typeof targets,
+        values: Record<string, unknown>,
+        lead: (typeof targets)[number],
+      ) =>
+        catalogPropertiesPatchCommand(
+          workspace.runtime.graph,
+          to,
+          values,
+          (changed) => workspace.readModel.propSource(lead, changed).value,
+          bindingKeys,
+          workspace.newId,
+          (target, changed) =>
+            workspace.readModel.propSource(target, changed).value,
+        );
+      // A funnel's Shape write keeps the direction each chart is drawn in (`pinFunnelOrientation`) —
+      // read per target: a multi-selection would otherwise give every chart the first one's direction.
+      const pinned =
+        contract.type === "Chart" && "shape" in written
+          ? targets.map((target) =>
+              pinFunnelOrientation(
+                written,
+                (key) => workspace.readModel.propSource(target, key).value,
+              ),
+            )
+          : undefined;
+      const perTarget = pinned?.some((values) => "funnelOrientation" in values);
+      const commands = !Object.keys(written).length
+        ? []
+        : perTarget
+          ? targets.map((target, i) =>
+              patchCommand([target], pinned![i]!, target),
+            )
+          : [patchCommand(targets, written, first)];
       // ADR-308 Decision 7 — an item's key edit moves the keys that name it (its group's selection ·
       // expansion, a Tab's TabPanel) in the same step. (ADR-310 Phase 1: a group Radio's ·
       // Checkbox's key is its `value`.)
@@ -456,7 +479,11 @@ const CatalogFields = memo(function CatalogFields({
               }),
             ]
           : [];
-      const all = [...(command ? [command] : []), ...keep, ...glyphStep];
+      const all = [
+        ...commands.filter((c): c is NonNullable<typeof c> => c !== undefined),
+        ...keep,
+        ...glyphStep,
+      ];
       if (!all.length) return;
       run(
         all.length > 1

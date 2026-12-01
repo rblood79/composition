@@ -139,9 +139,13 @@ const BRIGHTENED: readonly [FamilyChartType, Partial<ChartProps>][] = [
   ["lollipop", {}],
   ["segmented", {}],
   ["waffle", {}],
-  // funnel 기본 = reaviz 가로 깔때기 (2026-12-01 — 열마다 면 조각), 막대 모양은 프리셋 Bar.
+  // funnel 기본 = reaviz 가로 깔때기 (2026-12-01 — 단계마다 면 조각), 세로 (역삼각형) · 세로 겹침도 같은 조각.
   ["funnel", {}],
-  ["funnel", { shape: "bar" } as Partial<ChartProps>],
+  ["funnel", { funnelOrientation: "vertical" } as Partial<ChartProps>],
+  [
+    "funnel",
+    { funnelOrientation: "vertical", shape: "layered" } as Partial<ChartProps>,
+  ],
   ["pareto", {}],
   ["waterfall", {}],
   ["marimekko", {}],

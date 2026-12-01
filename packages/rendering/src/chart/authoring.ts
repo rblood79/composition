@@ -6,6 +6,7 @@ import type {
   ChartRow,
   ChartAnimationEasing,
   ChartFamilyId,
+  ChartOrientation,
 } from "./types";
 import { chartFamilyOf, isFamilyChartType } from "./types";
 import { getChartFamily, loadChartFamily } from "./families/registry";
@@ -602,14 +603,17 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     "Funnel Chart",
     "Funnel",
     ["퍼널", "전환", "이탈", "ファネル"],
-    // 기본 = reaviz `FunnelChart` (가로 깔때기 — 사용자 결정 2026-12-01). 막대 모양 (ztd) 은 프리셋 「Bar」 —
-    //   `shape: "bar"` 로 저장된 차트는 막대 그대로다. reaviz 프로퍼티 → prop: `interpolation` → `curve` (smooth =
-    //   monotone) · `variant: "layered"` → `shape: "layered"` · 경계선 → `showGrid` · `showValue` →
-    //   `showValueLabels` · `position` → `stageLabelPosition` · `glow` → `glow` (`funnelAreaScene`).
+    // 기본 = reaviz `FunnelChart` (가로 깔때기 — 사용자 결정 2026-12-01). 방향 (`funnelOrientation`) 과 모양
+    //   (`shape` — Area · Layered) 은 따로 고른다 (사용자 2026-12-01 「layered 도 분리해서 양쪽 다」): 세로 = 같은 면을
+    //   돌린 역삼각형 (프리셋 「Vertical」 — lollipop 과 같은 방식). 방향 값이 없는 저장본은 모양으로 (Area ·
+    //   Layered 가로, 그전 막대 깔때기 세로) — 공용 `orientation` 은 binding 기본값이 있어 쓰지 않는다. reaviz 프로퍼티 → prop: `interpolation` → `curve` (smooth = monotone) ·
+    //   `variant: "layered"` → `shape: "layered"` · 경계선 → `showGrid` · `showValue` → `showValueLabels` ·
+    //   `position` → `stageLabelPosition` · `glow` → `glow` (`funnelFlowScene`).
     {
       showRates: true,
       rateBase: "previous",
       showLegend: false,
+      funnelOrientation: "horizontal",
       shape: "area",
       curve: "monotone",
       showGrid: true,
@@ -619,13 +623,14 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     [
       ["first", "vs. First Step", { rateBase: "first" }],
       ["layered", "Layered", { shape: "layered" }],
-      ["bar", "Bar", { shape: "bar" }],
+      ["vertical", "Vertical", { funnelOrientation: "vertical" }],
     ],
     "Default",
     [
       "showRates",
       "rateBase",
       "rateLabel",
+      "funnelOrientation",
       "shape",
       "curve",
       "showGrid",
@@ -1051,6 +1056,46 @@ export function pickChartFamilyProps(
   for (const key of CHART_FAMILY_PROP_KEYS)
     if (props[key] !== undefined) out[key] = props[key];
   return out as Partial<ChartProps>;
+}
+
+/**
+ * funnel 의 그려지는 방향 — `funnelOrientation` 이 있으면 그 값, 없으면 저장본의 모양으로 (Area · Layered 가로,
+ * 그 밖 — 모양 값 없음 · 그전 막대 — 세로). 그리기 (`funnelFlowScene`) 와 패널 쓰기 (`pinFunnelOrientation`) 가
+ * 같이 읽는다.
+ */
+export function chartFunnelOrientation(
+  props: Readonly<{ shape?: unknown; funnelOrientation?: unknown }>,
+): ChartOrientation {
+  if (
+    props.funnelOrientation === "horizontal" ||
+    props.funnelOrientation === "vertical"
+  )
+    return props.funnelOrientation;
+  return props.shape === "area" || props.shape === "layered"
+    ? "horizontal"
+    : "vertical";
+}
+
+/**
+ * Shape 를 쓰는 patch 에 지금 그려진 방향을 같이 싣는다 — 방향 값이 없는 funnel 은 방향을 모양에서 읽어, 세로
+ * 저장본의 Shape 만 Layered 로 바꿔도 가로로 누웠다 (Codex 판독 2026-12-01). 방향이 이미 있거나 patch 가 방향을
+ * 쓰면 그대로.
+ */
+export function pinFunnelOrientation(
+  patch: Readonly<Record<string, unknown>>,
+  read: (key: string) => unknown,
+): Record<string, unknown> {
+  if (
+    !("shape" in patch) ||
+    "funnelOrientation" in patch ||
+    read("chartType") !== "funnel" ||
+    read("funnelOrientation") !== undefined
+  )
+    return { ...patch };
+  return {
+    ...patch,
+    funnelOrientation: chartFunnelOrientation({ shape: read("shape") }),
+  };
 }
 
 export function getChartDescriptor(type: unknown): ChartDescriptor {

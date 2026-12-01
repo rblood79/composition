@@ -14,6 +14,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > - [CHANGELOG-2026-H1-archived.md](./CHANGELOG-2026-H1-archived.md) — 2026-02-22 ~ 06-30 (209 엔트리)
 > - [CHANGELOG-2025-archived.md](./CHANGELOG-2025-archived.md) — 2025 + 2026-02-15 이전 in-progress mixed 분량 (2026-05-15 아카이빙)
 
+## [Funnel — 방향 (가로 · 세로) 과 모양 (Area · Layered) 분리] - 2026-12-01
+
+### Changed
+
+- **세로 깔때기 = Area 를 세로로 돌린 역삼각형** (사용자 「디자인 스타일이 일관성이 없다」 → 「area 를 그대로 역삼각형으로 방향 바꾸는 것이 더 간단」): 그전 Shape 「Bar」 (회색 막대 + 금속 같은 가운데 gradient + 단계 사이 이음 + 가장 낮은 전환 단계만 파랑 + 오른쪽 전환율 열) 를 없애고, 가로 깔때기와 같은 그리기 함수 하나 (`funnelFlowScene`) 가 흐름 축만 바꿔 그린다. 칠 · 흐름 gradient · 경계선 · 값 (두 배) · 이름 · 「62% vs. previous」 · 강조 규칙이 두 방향에서 같다.
+- **방향과 모양을 따로 고른다** (사용자 「layered 도 분리해서 양쪽 다」): 방향 = funnel 의 「Direction」 칸 (`funnelOrientation` — 새 차트 기본 Horizontal, 프리셋 「Vertical」 — lollipop 과 같은 방식), 모양 = Area · Layered. 세로 Layered 도 된다. Curve · Grid · Value labels · Label position 칸은 모든 조합에서 보인다 (Bar 일 때 숨기던 예외 삭제). 세로의 Label position 은 단계 줄 안 위 · 가운데 · 아래 (글자는 가로 가운데).
+- 방향 값이 없는 저장본은 모양으로 정한다 — Area · Layered 는 가로 그대로, 그전 막대 깔때기 (모양 값 없음 · Bar) 는 세로 깔때기 (마이그레이션 없음). 공용 `Orientation` 칸을 쓰지 않는 이유: 그 칸의 binding 기본 Vertical 이 모든 차트의 해석 props 에 들어가 방향 없이 저장된 가로 깔때기가 세로로 바뀌었다 (Codex 종료 판독). 그전 막대 깔때기는 Value labels 값이 없어 두 배 값 글자 없이 그려진다 — 켜면 보인다.
+
+### Fixed
+
+- **Funnel `highlight` 가 단계를 고르지 않으면 (`none` · 없는 이름) 모든 단계가 0.35 로 흐려지던 것** — 고른 단계가 없으면 흐리지 않는다 (Codex 종료 판독).
+- **방향 값 없는 세로 funnel 에서 Shape 만 바꿔도 가로로 눕던 것** — Shape 를 쓸 때 차트마다 지금 그려진 방향을 같이 저장한다 (`pinFunnelOrientation`, 그리기와 같은 판정 `chartFunnelOrientation` — 다중 선택은 차트마다 읽어 다른 차트의 저장된 방향을 덮지 않는다). 세로 Label Position 은 줄이 낮으면 위 · 아래 여백을 줄여 Top ≤ Middle ≤ Bottom 순서를 지킨다 (Codex 종료 판독).
+- 세로 깔때기의 글자 — 줄이 낮으면 이름 + 「값 · 전환율」 한 줄로 (전환율이 사라지지 않는다), 두 배 값 글자는 폭이 들어갈 때만 (큰 값이 차트 밖으로 넘치지 않는다) (Codex 종료 판독 — 고치는 중간 판의 결함).
+
+- 위치: `packages/rendering/src/chart/families/category/bars.ts` (`funnelFlowScene`) · `types.ts` (`funnelOrientation`) · `authoring.ts` (funnel descriptor) · `packages/shared/src/catalog/bindings/Chart.binding.ts`
+- 확인: 원복 RED 5 + 변이 RED 4 (방향 판정 · 세로 글자 자리 · 낮은 줄 여백 — 나머지 지킴 테스트 3 은 중간 판 결함이라 HEAD 에서 GREEN) · rendering 2,195 · 차트 브라우저 874 · 패널 367 · type-check · headed Chrome 에서 가로 · 세로 × Area · Layered 넷을 넣고 Canvas · Publish 화면 대조 + 방향 값 없는 세로 funnel 의 Design 패널 Shape 를 Layered 로 눌러 세로 유지 (저장 `funnelOrientation: vertical`) · 그 funnel 과 가로로 저장된 funnel 을 같이 골라 Shape 를 바꿔도 각자 방향 유지.
+
 ## [Chart reaviz 새 종류 판독 수리 — Radial · Sonar · Venn · Word Cloud · Meter · 누적 막대 · 프리셋] - 2026-12-01
 
 ### Fixed

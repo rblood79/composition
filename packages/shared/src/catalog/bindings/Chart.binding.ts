@@ -92,23 +92,6 @@ const readingIs = (prop: Parameters<typeof chartTypesReading>[0]) => ({
   oneOf: reading(prop),
 });
 /**
- * funnel 의 깔때기 전용 칸 (reaviz `FunnelChart` 프로퍼티 — 값 글자 · 곡선 · 경계선 · 글자 자리, 2026-12-01) — 막대
- * 모양 (`shape: "bar"` · 모양 값이 없는 저장본) 은 읽지 않으니 깔때기 모양일 때만 보인다 (Codex 판독 — 막대에서 「값
- * 레이블」 을 꺼도 값이 보였다). `types` 의 다른 종류는 그대로.
- */
-const FUNNEL_AREA = {
-  all: [
-    { key: "chartType", equals: "funnel" },
-    { key: "shape", oneOf: ["area", "layered"] },
-  ],
-};
-const exceptFunnelBar = (types: readonly string[]) => ({
-  any: [
-    { key: "chartType", oneOf: types.filter((t) => t !== "funnel") },
-    FUNNEL_AREA,
-  ],
-});
-/**
  * pie 가 아니거나, 가운데 구멍이 있는 pie (donut) — pie 는 구멍이 있을 때만 가운데 글자 · 합계를 그린다.
  * 구멍 = 호 두께 (`arcWidth`) 가 「Full」 이 아닐 때 (값이 없으면 pie 의 기준값 Full). 「Custom」 은 100 % 일
  * 때만 구멍이 없다 — 조건이 수를 비교하지 못해 Custom 이면 보인다.
@@ -291,7 +274,7 @@ export const chartBinding: PrimitiveBinding = {
             label: "Bar",
             visibleWhen: {
               key: "chartType",
-              oneOf: ["sparkline", "histogram", "funnel"],
+              oneOf: ["sparkline", "histogram"],
             },
           },
           { value: "dots", label: "Dots", visibleWhen: HISTOGRAM },
@@ -433,7 +416,27 @@ export const chartBinding: PrimitiveBinding = {
         section: "appearance",
         visibleWhen: readingIs("rateLabel"),
       },
-      // funnel 열 글자 묶음의 세로 자리 (reaviz `FunnelAxisLabel` `position`, 2026-12-01).
+      // funnel 방향 (사용자 2026-12-01 「layered 도 분리해서 양쪽 다」 — 가로 = reaviz, 세로 = 역삼각형). 기본값을
+      //   두지 않는다 — 값이 없는 저장본은 모양으로 정한다 (`funnelFlowScene`). 패널 기준값은 같은 뜻 (`defaultWhen`).
+      funnelOrientation: {
+        kind: "enum",
+        label: "Direction",
+        section: "appearance",
+        defaultWhen: [
+          {
+            when: { key: "shape", oneOf: ["area", "layered"] },
+            value: "horizontal",
+          },
+          { when: readingIs("funnelOrientation"), value: "vertical" },
+        ],
+        options: [
+          { value: "horizontal", label: "Horizontal" },
+          { value: "vertical", label: "Vertical" },
+        ],
+        visibleWhen: readingIs("funnelOrientation"),
+      },
+      // funnel 글자 묶음의 자리 (reaviz `FunnelAxisLabel` `position`, 2026-12-01) — 가로 깔때기는 열 안 세로 자리,
+      //   세로 깔때기는 단계 줄 안 세로 자리.
       stageLabelPosition: {
         kind: "enum",
         label: "Label Position",
@@ -444,7 +447,7 @@ export const chartBinding: PrimitiveBinding = {
           { value: "middle", label: "Middle" },
           { value: "bottom", label: "Bottom" },
         ],
-        visibleWhen: exceptFunnelBar(reading("stageLabelPosition")),
+        visibleWhen: readingIs("stageLabelPosition"),
       },
       // pareto 의 누적 기준 % 와 histogram 의 기준값이 같은 키다 — 값 범위가 종류마다 달라 슬라이더 범위를
       //   두지 않고, 기본값도 두지 않는다 (정의 기본값은 모든 종류의 해석 props 에 들어가 histogram 이 늘
@@ -1413,7 +1416,10 @@ export const chartBinding: PrimitiveBinding = {
           { value: "step", label: "Step" },
         ],
         // computeChartScene.ts:505,519.
-        visibleWhen: exceptFunnelBar(["line", "area", ...reading("curve")]),
+        visibleWhen: {
+          key: "chartType",
+          oneOf: ["line", "area", ...reading("curve")],
+        },
       },
       showDots: {
         kind: "boolean",
@@ -1428,10 +1434,10 @@ export const chartBinding: PrimitiveBinding = {
         label: "Show Value Labels",
         section: "appearance",
         default: false,
-        visibleWhen: exceptFunnelBar([
-          ...SERIES_TYPES,
-          ...reading("showValueLabels"),
-        ]),
+        visibleWhen: {
+          key: "chartType",
+          oneOf: [...SERIES_TYPES, ...reading("showValueLabels")],
+        },
       },
       /**
        * 레이블 **내용** (ADR-208 P4) — 켜는 스위치는 `showValueLabels` 가 그대로 갖고
@@ -1655,14 +1661,17 @@ export const chartBinding: PrimitiveBinding = {
         section: "appearance",
         default: false,
         // funnel = 단계 경계 세로선 (reaviz `FunnelAxis` `line`, 2026-12-01).
-        visibleWhen: exceptFunnelBar([
-          "bar",
-          "line",
-          "area",
-          "radar",
-          "scatter",
-          ...reading("showGrid"),
-        ]),
+        visibleWhen: {
+          key: "chartType",
+          oneOf: [
+            "bar",
+            "line",
+            "area",
+            "radar",
+            "scatter",
+            ...reading("showGrid"),
+          ],
+        },
       },
       // 시리즈 7 종 + 범례를 그리는 family 종류 (descriptor 옵션 — 나머지 family 는 범례가 없다).
       showLegend: {

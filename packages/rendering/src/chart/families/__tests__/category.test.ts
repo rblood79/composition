@@ -17,13 +17,17 @@
  *   (10 − 3 × 3 = 1 — 덜 찬 묶음이 가장 오래된 쪽) · 둘째 [1, 4).
  */
 import { describe, expect, it } from "vitest";
-import { areaFillGradient, centerFillGradient } from "../../marks/area";
-import { r2 } from "../../scales";
+import { areaFillGradient } from "../../marks/area";
+import { approxTextWidth, r2 } from "../../scales";
 import {
   CHART_DEFAULT_METRICS,
   CHART_DEFAULT_PROPS,
 } from "../../computeChartScene";
-import { getChartDescriptor } from "../../authoring";
+import {
+  chartFunnelOrientation,
+  getChartDescriptor,
+  pinFunnelOrientation,
+} from "../../authoring";
 import type { ChartProps, ChartRow, ChartScene, Mark } from "../../types";
 import { categoryFamily, CATEGORY_TYPES } from "../category";
 import {
@@ -451,17 +455,48 @@ describe("sparkline · funnel gradient (family gradient — 사용자 결정 202
     for (const b of bars) expect(b.fillGradient).toBeDefined();
   });
 
-  it("funnel 단계 막대 — 가운데 0.3 · 양쪽 끝 1 (가운데 축에서 자란다)", () => {
-    const stages = paths(sceneOf("funnel", { shape: "bar" })).filter(
-      (m) => m.fillOpacity === undefined && m.fillPaint !== undefined,
-    );
-    expect(stages.length).toBeGreaterThan(0);
-    for (const s of stages) {
-      expect(s.fillGradient).toEqual(centerFillGradient(s.bbox));
-      expect(s.fillGradient!.stops.find((t) => t.offset === 0.5)?.opacity).toBe(
-        0.3,
-      );
+  it("funnel Bar = Area 를 세로로 돌린 역삼각형 — 단계 조각 4 (이음 없음) · 팔레트 첫 색 · 세로 흐름 gradient · 경계선 가로 · curve 그대로 (사용자 2026-12-01)", () => {
+    const bar = sceneOf("funnel", { funnelOrientation: "vertical" });
+    const pieces = paths(bar);
+    expect(pieces).toHaveLength(4);
+    for (const m of pieces) {
+      expect(m.brighten).toBeDefined();
+      expect(m.fillSeries).toBe(0);
+      expect(m.fillPaint).toBeUndefined();
+      // 세로 흐름 — 위가 진하다.
+      expect(m.fillGradient!.x1).toBe(m.fillGradient!.x2);
+      expect(m.fillGradient!.y2).toBeGreaterThan(m.fillGradient!.y1);
+      expect(m.fillGradient!.stops).toEqual([
+        { offset: 0, opacity: 1 },
+        { offset: 0.8, opacity: 0.5 },
+      ]);
     }
+    // 위 단계가 넓다 (역삼각형).
+    expect(pieces[0].bbox.w).toBeGreaterThan(pieces[3].bbox.w);
+    expect(pieces[0].bbox.y).toBeLessThan(pieces[3].bbox.y);
+    const grid = bar.marks.filter(
+      (m): m is Extract<Mark, { kind: "line" }> =>
+        m.kind === "line" && m.role === "grid",
+    );
+    expect(grid).toHaveLength(3);
+    for (const g of grid) expect(g.y1).toBe(g.y2);
+    expect(pieces[0].d).toMatch(/ C /);
+    expect(
+      paths(
+        sceneOf("funnel", { funnelOrientation: "vertical", curve: "linear" }),
+      )[0].d,
+    ).not.toMatch(/ C /);
+  });
+
+  it("funnel 막대 모양 글자 = Area 의 묶음 — 값 두 배 · 이름 · 「62% vs. previous」 (오른쪽 전환율 열 없음)", () => {
+    const texts = sceneOf("funnel", {
+      funnelOrientation: "vertical",
+    }).marks.filter(
+      (m): m is Extract<Mark, { kind: "text" }> => m.kind === "text",
+    );
+    expect(texts.find((t) => t.text === "10,000")?.fontScale).toBe(2);
+    expect(texts.some((t) => t.text === "62% vs. previous")).toBe(true);
+    expect(texts.some((t) => t.text === "vs. previous")).toBe(false);
   });
 });
 
@@ -472,12 +507,122 @@ describe("funnel 기본 = reaviz FunnelChart (가로 깔때기 — 사용자 결
       (m): m is Extract<Mark, { kind: "path" }> =>
         m.kind === "path" && m.fillSeries !== undefined,
     );
-  it("새 차트의 모양 = Area · 막대는 프리셋 Bar", () => {
+  it("새 차트 = 가로 Area · 세로는 프리셋 Vertical (방향과 모양은 따로 — funnel 전용 방향 칸)", () => {
     const d = getChartDescriptor("funnel");
     expect(d.defaults.shape).toBe("area");
-    expect(d.presets.find((p) => p.id === "bar")?.patch).toMatchObject({
-      shape: "bar",
+    expect(d.defaults.funnelOrientation).toBe("horizontal");
+    expect(d.presets.find((p) => p.id === "vertical")?.patch).toMatchObject({
+      funnelOrientation: "vertical",
+      shape: "area",
     });
+    expect(d.options).toContain("funnelOrientation");
+    expect(d.options).not.toContain("orientation");
+  });
+
+  // Codex 종료 판독 2026-12-01 — 공용 `orientation` 의 binding 기본 vertical 이 해석 props 에 들어와 방향 없이 저장된
+  //   가로 Area · Layered 가 세로로 바뀌고 (640 × 120 에서 마지막 단계가 잘렸다), 그 칸을 쓰면 알 수 없다.
+  it.each(["area", "layered"])(
+    "방향 없이 저장된 %s 는 가로 그대로 (공용 orientation: vertical 이 들어와도) · 단계 넷",
+    (shape) => {
+      const scene = sceneOf(
+        "funnel",
+        { shape, orientation: "vertical", funnelOrientation: undefined },
+        undefined,
+        { width: 640, height: 120 },
+      );
+      const pieces = fills(scene);
+      expect(pieces.length).toBe(shape === "layered" ? 12 : 4);
+      // 가로 — gradient 가 왼쪽 → 오른쪽.
+      expect(pieces[0].fillGradient!.y1).toBe(pieces[0].fillGradient!.y2);
+    },
+  );
+  it("방향 없이 저장된 그전 막대 깔때기 (모양 값 없음) 는 세로", () => {
+    const pieces = fills(
+      sceneOf("funnel", { shape: undefined, funnelOrientation: undefined }),
+    );
+    expect(pieces[0].fillGradient!.x1).toBe(pieces[0].fillGradient!.x2);
+  });
+
+  // Codex 종료 판독 2026-12-01 — 둘째.
+  it("세로 Label Position — 낮은 줄 (640 × 140) 에서도 Top ≤ Middle ≤ Bottom", () => {
+    const nameY = (stageLabelPosition: "top" | "middle" | "bottom") =>
+      sceneOf(
+        "funnel",
+        { funnelOrientation: "vertical", stageLabelPosition },
+        undefined,
+        { width: 640, height: 140 },
+      ).marks.find(
+        (m): m is Extract<Mark, { kind: "text" }> =>
+          m.kind === "text" && m.text === "Cart",
+      )!.y;
+    expect(nameY("top")).toBeLessThanOrEqual(nameY("middle"));
+    expect(nameY("middle")).toBeLessThanOrEqual(nameY("bottom"));
+  });
+
+  it("Shape 쓰기는 방향 값이 없는 funnel 의 지금 방향을 같이 싣는다 (세로 저장본이 Layered 로 눕지 않는다)", () => {
+    const reader =
+      (props: Record<string, unknown>) =>
+      (key: string): unknown =>
+        props[key];
+    // 그전 막대 깔때기 (모양 값 없음) → 세로를 싣는다.
+    expect(
+      pinFunnelOrientation(
+        { shape: "layered" },
+        reader({ chartType: "funnel" }),
+      ),
+    ).toEqual({ shape: "layered", funnelOrientation: "vertical" });
+    // 방향 없이 저장된 가로 Area → 가로를 싣는다.
+    expect(
+      pinFunnelOrientation(
+        { shape: "layered" },
+        reader({ chartType: "funnel", shape: "area" }),
+      ),
+    ).toEqual({ shape: "layered", funnelOrientation: "horizontal" });
+    // 방향이 이미 있거나 다른 종류 · 다른 칸이면 그대로.
+    for (const [patch, props] of [
+      [
+        { shape: "layered" },
+        { chartType: "funnel", funnelOrientation: "vertical" },
+      ],
+      [{ shape: "bar" }, { chartType: "sparkline" }],
+      [{ curve: "step" }, { chartType: "funnel" }],
+    ] as const)
+      expect(pinFunnelOrientation(patch, reader(props))).toEqual(patch);
+    // 실은 방향은 그리기 판정과 같다.
+    const pinned = pinFunnelOrientation(
+      { shape: "layered" },
+      reader({ chartType: "funnel" }),
+    );
+    expect(chartFunnelOrientation(pinned)).toBe("vertical");
+  });
+
+  it("세로 Label Position — 단계 줄 안 위 · 가운데 · 아래 (칸 이름 그대로, 가로 자리는 가운데)", () => {
+    const nameY = (stageLabelPosition: "top" | "middle" | "bottom") => {
+      const t = sceneOf("funnel", {
+        funnelOrientation: "vertical",
+        stageLabelPosition,
+      }).marks.find(
+        (m): m is Extract<Mark, { kind: "text" }> =>
+          m.kind === "text" && m.text === "Cart",
+      )!;
+      expect(t.anchor).toBe("middle");
+      return t.y;
+    };
+    expect(nameY("top")).toBeLessThan(nameY("middle"));
+    expect(nameY("middle")).toBeLessThan(nameY("bottom"));
+  });
+
+  it("세로 Layered — 층 셋이 세로로도 겹친다 (사용자 2026-12-01 「layered 도 분리해서 양쪽 다」)", () => {
+    const pieces = fills(
+      sceneOf("funnel", { funnelOrientation: "vertical", shape: "layered" }),
+    );
+    expect(pieces).toHaveLength(12);
+    expect(new Set(pieces.map((p) => p.fillSeries))).toEqual(
+      new Set([0, 1, 2]),
+    );
+    // 안쪽 층은 같은 단계의 바깥 층보다 좁다 (세로 — 단면은 가로 폭).
+    expect(pieces[4].bbox.w).toBeLessThan(pieces[0].bbox.w);
+    expect(pieces[4].fillGradient!.x1).toBe(pieces[4].fillGradient!.x2);
   });
 
   it("열마다 면 조각 하나 · 같은 가로 gradient (1 → 80 % 0.5) · 열 경계 세로선 2px", () => {
@@ -632,12 +777,73 @@ describe("funnel 기본 = reaviz FunnelChart (가로 깔때기 — 사용자 결
       if (t.inkOn !== undefined) expect([0, 1, 2]).toContain(t.inkOn);
   });
 
-  it("막대 모양은 showValueLabels 를 읽지 않는다 — 저장된 막대 funnel (값 없음 → binding 기본 false) 의 값 줄이 남는다 (Codex 판독)", () => {
-    const bar = sceneOf("funnel", { shape: "bar", showValueLabels: false });
+  it("Bar 도 Area 처럼 showValueLabels 를 읽는다 — 끄면 두 배 값 글자가 없다", () => {
+    const big = (s: ChartScene) =>
+      s.marks.filter((m) => m.kind === "text" && m.fontScale === 2).length;
+    expect(big(sceneOf("funnel", { funnelOrientation: "vertical" }))).toBe(4);
     expect(
-      bar.marks.some((m) => m.kind === "text" && /^10(,000|K)$/.test(m.text)),
-    ).toBe(true);
+      big(
+        sceneOf("funnel", {
+          funnelOrientation: "vertical",
+          showValueLabels: false,
+        }),
+      ),
+    ).toBe(0);
   });
+
+  // Codex 종료 판독 2026-12-01 — 세 결함의 반례.
+  it.each(["horizontal", "vertical"] as const)(
+    "%s — highlight 가 단계를 고르지 않으면 (none · 없는 이름) 흐리지 않는다",
+    (funnelOrientation) => {
+      for (const highlight of [["none"], ["Gone"]]) {
+        const pieces = fills(
+          sceneOf("funnel", { funnelOrientation, highlight }),
+        );
+        expect(pieces.map((p) => p.fillGradient!.stops[0].opacity)).toEqual([
+          1, 1, 1, 1,
+        ]);
+      }
+    },
+  );
+
+  it("Bar — 낮은 줄 (640×240) 에서도 전환율이 남는다", () => {
+    const texts = sceneOf(
+      "funnel",
+      { funnelOrientation: "vertical" },
+      undefined,
+      {
+        width: 640,
+        height: 240,
+      },
+    ).marks.filter(
+      (m): m is Extract<Mark, { kind: "text" }> => m.kind === "text",
+    );
+    for (const r of ["62%", "30.6%", "40%"])
+      expect(texts.some((t) => t.text.includes(r))).toBe(true);
+  });
+
+  it.each(["horizontal", "vertical"] as const)(
+    "%s — 큰 값의 두 배 글자는 그 폭이 들어갈 때만 (차트 밖으로 넘치지 않는다)",
+    (funnelOrientation) => {
+      const rows = sampled("funnel", {}).rows.map((r, i) =>
+        i === 0 ? { ...r, users: 12345678901234 } : r,
+      );
+      const size = { width: 640, height: 360 };
+      const scene = sceneOf("funnel", { funnelOrientation }, rows, size);
+      for (const t of scene.marks) {
+        if (t.kind !== "text" || t.fontScale !== 2) continue;
+        const w = approxTextWidth(t.text, ctxOf("funnel").frame.fontSize * 2);
+        const x0 =
+          t.anchor === "start"
+            ? t.x
+            : t.anchor === "end"
+              ? t.x - w
+              : t.x - w / 2;
+        expect(x0).toBeGreaterThanOrEqual(0);
+        expect(x0 + w).toBeLessThanOrEqual(size.width);
+      }
+    },
+  );
 
   it("좁으면 앞 단계만 + 진단 · 막대 모양은 그대로 (단계 막대 + 이음)", () => {
     const narrow = sceneOf("funnel", {}, undefined, {
@@ -648,10 +854,10 @@ describe("funnel 기본 = reaviz FunnelChart (가로 깔때기 — 사용자 결
     expect(narrow.diagnostics?.map((d) => d.code)).toContain(
       "budget.rowsTruncated",
     );
-    const bar = sceneOf("funnel", { shape: "bar" });
+    const bar = sceneOf("funnel", { funnelOrientation: "vertical" });
     expect(
       bar.marks.filter((m) => m.kind === "path" && m.fillPaint === "accent"),
-    ).toHaveLength(1);
+    ).toHaveLength(0);
   });
 });
 

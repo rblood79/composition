@@ -542,30 +542,28 @@ describe("값에 달린 칸 — 그 값이 있을 때만 보인다", () => {
       ).toEqual([...CHART_ARC_WIDTHS]);
     }
   });
-  // 2026-12-01 Codex 판독 — 막대 funnel 에서 「값 레이블」 을 꺼도 값이 보였다 (막대는 읽지 않는 칸).
-  it("funnel — the funnel-only fields hide for the Bar shape, Glow stays", () => {
-    const areaOnly = [
+  // 2026-12-01 — 방향 (funnel 전용 Orientation 칸 `funnelOrientation`) 과 모양 (Area · Layered) 이 따로라 (사용자 「layered 도 분리해서 양쪽 다」) 어느
+  //   조합이든 깔때기 칸이 모두 보인다. 모양 칸에 Bar 는 없다 (세로는 Orientation).
+  it("funnel — every orientation × shape shows the funnel fields", () => {
+    const funnelFields = [
+      "funnelOrientation",
+      "shape",
       "showValueLabels",
       "curve",
       "showGrid",
       "stageLabelPosition",
+      "glow",
     ];
-    for (const shape of ["area", "layered"]) {
-      const on = shown({ chartType: "funnel", shape });
-      expect(
-        areaOnly.filter((k) => !on.has(k)),
-        shape,
-      ).toEqual([]);
-    }
-    for (const shape of ["bar", undefined]) {
-      const bar = shown({ chartType: "funnel", shape });
-      expect(
-        areaOnly.filter((k) => bar.has(k)),
-        String(shape),
-      ).toEqual([]);
-      expect(bar.has("glow")).toBe(true);
-    }
-    // 다른 종류는 그대로 (막대 차트 · 선 차트의 같은 칸).
+    for (const funnelOrientation of ["horizontal", "vertical", undefined])
+      for (const shape of ["area", "layered", undefined]) {
+        const on = shown({ chartType: "funnel", funnelOrientation, shape });
+        expect(
+          funnelFields.filter((k) => !on.has(k)),
+          `${funnelOrientation} ${shape}`,
+        ).toEqual([]);
+        // 공용 Orientation 칸은 funnel 에 없다 (binding 기본값이 방향을 덮는다).
+        expect(on.has("orientation")).toBe(false);
+      }
     expect(shown({ chartType: "bar" }).has("showValueLabels")).toBe(true);
     expect(shown({ chartType: "line" }).has("curve")).toBe(true);
   });

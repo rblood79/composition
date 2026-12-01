@@ -463,6 +463,12 @@ export interface ChartProps {
    * `position`, 2026-12-01).
    */
   stageLabelPosition?: ChartStageLabelPosition;
+  /**
+   * 깔때기 방향 (funnel — horizontal = reaviz 의 왼쪽 → 오른쪽, vertical = 위 → 아래 역삼각형, 사용자 2026-12-01).
+   * 공용 `orientation` 과 따로다 — 그 칸은 binding 기본값 (vertical) 이 모든 종류의 해석 props 에 들어가 방향 없이
+   * 저장된 깔때기의 방향을 알 수 없다. 값이 없으면 모양으로 (Area · Layered 가로, 그 밖 세로).
+   */
+  funnelOrientation?: ChartOrientation;
   /** 누적 기준선 % (pareto, 기본 80). */
   threshold?: number;
   /** 범주 대신 순위 「#1」 (pareto). */
