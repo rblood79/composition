@@ -118,7 +118,8 @@ export type {
 } from "./presentation";
 export {
   barFillGradient,
-  barRangeLinePath,
+  barRangeLine,
+  chartBarBase,
   barRectPath,
   barValueLabel,
   buildBarMarks,
@@ -126,11 +127,14 @@ export {
   chartBarPadding,
   chartBarSlots,
   chartBarStyle,
-  chartRangeLineWidth,
   STACKED_BAR_GRADIENT_STOPS,
   stackedBarGradient,
 } from "./marks/bar";
-export type { ChartBarStyle } from "./marks/bar";
+export type {
+  ChartBandPadding,
+  ChartBarStyle,
+  ChartRangeLinePosition,
+} from "./marks/bar";
 export {
   CHART_GLOW_SIGMA,
   CHART_STRIPE_SPACING,
@@ -239,6 +243,7 @@ export {
   buildRadialTooltip,
   buildRingTooltip,
   hitTooltipBand,
+  seriesGoalEntry,
 } from "./tooltip";
 export type { LegendEntry } from "./legend";
 export type { TooltipValueFormatter } from "./tooltip";

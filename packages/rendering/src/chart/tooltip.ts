@@ -11,7 +11,7 @@ import { formatTick, r2 } from "./scales";
 import { categoryColorIndex } from "./budget";
 import type { BandScale } from "./scales";
 import { seriesLabel } from "./series";
-import type { SeriesGrid } from "./series";
+import type { SeriesGrid, StackMode } from "./series";
 import { bandCenter } from "./marks/line";
 import type {
   ChartOrientation,
@@ -29,6 +29,8 @@ export type TooltipValueFormatter = (raw: number) => string;
 
 export interface BandTooltipInput {
   grid: SeriesGrid;
+  /** 쌓기 모드 — 목표 줄 (`seriesGoalEntry`) 은 나란히일 때만. */
+  stackMode: StackMode;
   band: BandScale;
   plot: Rect;
   orientation: ChartOrientation;
@@ -36,22 +38,61 @@ export interface BandTooltipInput {
   formatValue?: TooltipValueFormatter;
 }
 
+/**
+ * 막대 목표 줄 (3단계 D3b — `goalField`) — 시리즈 줄 바로 뒤. 시리즈가 하나면 「Target」, 여럿이면 「이름 · Target」.
+ * scene 툴팁과 DOM (Recharts 툴팁 줄) 이 같이 부른다.
+ */
+export function seriesGoalEntry(
+  grid: Pick<SeriesGrid, "series">,
+  seriesPosition: number,
+  categoryIndex: number,
+  fallbackLabel: string,
+  /** 목표 표시는 나란히 막대만 그린다 (`barTargetMarks`) — 누적이면 툴팁 줄도 없다 (Codex 판독 2026-12-01). */
+  stackMode: StackMode,
+): { label: string; raw: number } | null {
+  if (stackMode !== "none") return null;
+  const series = grid.series[seriesPosition];
+  const goal = series?.extras?.goal?.get(categoryIndex);
+  if (goal === undefined) return null;
+  return {
+    label:
+      grid.series.length > 1
+        ? `${seriesLabel(series, fallbackLabel)} · Target`
+        : "Target",
+    raw: goal,
+  };
+}
+
 function entriesOf(
   grid: SeriesGrid,
   categoryIndex: number,
   fallbackLabel: string,
   formatValue: TooltipValueFormatter,
+  stackMode: StackMode,
 ): TooltipEntry[] {
   const entries: TooltipEntry[] = [];
-  for (const series of grid.series) {
+  grid.series.forEach((series, si) => {
     const v = series.values.get(categoryIndex);
-    if (v === undefined) continue;
+    if (v === undefined) return;
     entries.push({
       label: seriesLabel(series, fallbackLabel),
       colorIndex: series.seriesIndex,
       text: formatValue(v),
     });
-  }
+    const goal = seriesGoalEntry(
+      grid,
+      si,
+      categoryIndex,
+      fallbackLabel,
+      stackMode,
+    );
+    if (goal)
+      entries.push({
+        label: goal.label,
+        colorIndex: series.seriesIndex,
+        text: formatValue(goal.raw),
+      });
+  });
   return entries;
 }
 
@@ -66,7 +107,7 @@ export function buildBandTooltip(input: BandTooltipInput): TooltipScene | null {
 
   const bands: TooltipBand[] = [];
   for (let ci = 0; ci < grid.categories.length; ci++) {
-    const entries = entriesOf(grid, ci, "value", formatValue);
+    const entries = entriesOf(grid, ci, "value", formatValue, input.stackMode);
     if (entries.length === 0) continue;
     const start = band.at(ci) - (band.step - band.bandwidth) / 2;
     const center = bandCenter(band, ci);

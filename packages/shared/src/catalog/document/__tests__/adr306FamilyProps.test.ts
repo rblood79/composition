@@ -202,6 +202,10 @@ describe("ADR-306 G3 — family prop 전달 목록 하나 (R2)", () => {
         "tickSpacing",
         "tickRotation",
         "secondaryAxis",
+        // 3단계 D3a — 막대 (reaviz `BarSeries` `groupPadding` · `RangeLines` `strokeWidth` · `position`).
+        "groupPadding",
+        "rangeLineWidth",
+        "rangeLinePosition",
       ].sort(),
     );
   });

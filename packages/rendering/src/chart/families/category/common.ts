@@ -29,6 +29,7 @@ import { placeLegend } from "../../legend";
 import { familyInput, type FamilyInput } from "../fields";
 import { thinCentered } from "../shapes";
 import { ticksFor } from "../niceScale";
+import { barRectPath, chartBarStyle } from "../../marks/bar";
 
 export interface CategoryContext {
   props: ChartProps;
@@ -246,9 +247,17 @@ export function valueAxisX(
   count: number,
 ): AxisScene {
   const grid: LineMark[] = [];
-  const marks: TextMark[] = [];
-  for (const t of ticksFor(domain[0], domain[1], count)) {
+  // 눈금 글자가 겹치면 솎는다 (격자선은 둔다) — 값 축이 좁으면 (가로 waterfall 의 값 글자 자리 · 좁은 차트) 눈금 수가
+  //   그대로라 글자가 포개졌다. 양 끝 눈금을 먼저 두고 (서로 겹치면 처음 하나), 그 사이에서 앞 · 끝 글자와 겹치지 않는
+  //   것만 고른다 — 앞에서부터 고르면 가운데 글자가 끝 글자를 밀어냈다 (Codex 판독 2026-12-01).
+  const fontSize = ctx.frame.fontSize;
+  const all = ticksFor(domain[0], domain[1], count).map((t) => {
     const tx = r2(x(t));
+    const text = ctx.input.formatValue(t);
+    const half = approxTextWidth(text, fontSize) / 2;
+    return { tx, text, lo: tx - half, hi: tx + half };
+  });
+  for (const { tx } of all)
     if (ctx.props.showGrid !== false)
       grid.push({
         kind: "line",
@@ -258,16 +267,30 @@ export function valueAxisX(
         y2: r2(y1),
         role: "grid",
       });
-    marks.push({
-      kind: "text",
-      x: tx,
-      y: r2(y1 + ctx.frame.fontSize * 0.5 + 5),
-      text: ctx.input.formatValue(t),
-      anchor: "middle",
-      baseline: "middle",
-      role: "tick",
-    });
+  // 이웃 글자 사이 0.5 자 — 시리즈 막대 축의 솎기 (`axes.ts` `clampedStride`) 와 같은 규칙. 글자 폭은 어림
+  //   (`approxTextWidth`) 이라 여유 없이 붙이면 실제 글자 (통화 기호 등) 가 겹쳤다 (Codex 판독 2026-12-01).
+  const apart = (a: { hi: number }, b: { lo: number }) =>
+    b.lo >= a.hi + fontSize * 0.5 - 0.01;
+  const kept: typeof all = [];
+  if (all.length > 0) {
+    const first = all[0];
+    const last = all.length > 1 ? all[all.length - 1] : null;
+    const tail = last && apart(first, last) ? last : null;
+    kept.push(first);
+    for (const t of all.slice(1, -1))
+      if (apart(kept[kept.length - 1], t) && (!tail || apart(t, tail)))
+        kept.push(t);
+    if (tail) kept.push(tail);
   }
+  const marks: TextMark[] = kept.map(({ tx, text }) => ({
+    kind: "text",
+    x: tx,
+    y: r2(y1 + ctx.frame.fontSize * 0.5 + 5),
+    text,
+    anchor: "middle",
+    baseline: "middle",
+    role: "tick",
+  }));
   return { axis: "x", line: null, grid, ticks: marks };
 }
 
@@ -327,6 +350,49 @@ export function withPlot(ctx: CategoryContext, outer: Rect): CategoryContext {
 /** 범주 band — 칸 수 · 칸 안 막대 비율 (ztd `scaleBand(paddingInner, paddingOuter)`). */
 /** family 막대 (pareto · waterfall) 의 범주 틈 비율 — reaviz `BarSeries` `padding` 0.1 (2026-12-01). */
 export const FAMILY_BAR_PADDING = 0.1;
+
+/**
+ * family 막대 종류 (pareto · waterfall · histogram · marimekko) 의 공용 Bar 옵션 — reaviz 는 이 종류들도 같은 `Bar` 를
+ * 쓴다 (`HistogramBarSeries` · `MarimekkoBarSeries`, 3단계 D3c — 전수 대조 항목 13). 값이 없으면 그전 그림 (모서리 0 ·
+ * 틈 10 % · 최소 길이 0 · 효과 없음 · 배경 막대 없음). 시리즈 막대와 같은 해석 (`chartBarStyle`).
+ */
+export interface FamilyBarStyle {
+  radius: number;
+  /** 범주 틈 비율 (`barPadding` %). */
+  padding: number;
+  minHeight: number;
+  guide: boolean;
+  /** 막대 path 에 싣는 효과 (`fillPattern` 빗금 · `glow` 번짐 — family host · Skia 가 path 에서 읽는다). */
+  effects: { fillPattern?: "stripes"; glow?: boolean };
+}
+
+export function familyBarStyle(props: ChartProps): FamilyBarStyle {
+  const style = chartBarStyle(props);
+  return {
+    radius: style.radius,
+    padding:
+      typeof props.barPadding === "number" && Number.isFinite(props.barPadding)
+        ? Math.min(90, Math.max(0, props.barPadding)) / 100
+        : FAMILY_BAR_PADDING,
+    minHeight: style.minHeight,
+    guide: style.guide,
+    effects: {
+      ...(props.fillPattern === "stripes"
+        ? { fillPattern: "stripes" as const }
+        : {}),
+      ...(props.glow === true ? { glow: true } : {}),
+    },
+  };
+}
+
+/** 가리킨 막대의 배경 막대 (`ChartTarget.guideBar`) — 막대 자리의 값 축 전체, 막대와 같은 모서리. */
+export function familyGuideBar(
+  box: Rect,
+  radius: number,
+): NonNullable<ChartTarget["guideBar"]> {
+  const bbox = { x: r2(box.x), y: r2(box.y), w: r2(box.w), h: r2(box.h) };
+  return { d: barRectPath(bbox.x, bbox.y, bbox.w, bbox.h, radius), bbox };
+}
 
 export function bandLayout(
   count: number,

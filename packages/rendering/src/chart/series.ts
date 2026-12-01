@@ -85,6 +85,8 @@ function toLabel(value: unknown): string {
 }
 
 export interface SeriesExtras {
+  /** 막대 목표 (`goalField` — bar group 형태, 3단계 D3b). */
+  goal?: Map<number, number>;
   lower?: Map<number, number>;
   upper?: Map<number, number>;
   size?: Map<number, number>;
@@ -98,7 +100,7 @@ export function remapExtras(
 ): SeriesExtras | undefined {
   if (!extras) return undefined;
   const out: SeriesExtras = {};
-  for (const key of ["lower", "upper", "size", "label"] as const) {
+  for (const key of ["goal", "lower", "upper", "size", "label"] as const) {
     const src = extras[key] as Map<number, number | string> | undefined;
     if (!src) continue;
     const dst = new Map<number, number | string>();
@@ -131,6 +133,7 @@ export type SeriesGridProps = Pick<
       | "upperFields"
       | "sizeField"
       | "labelField"
+      | "goalField"
     >
   >;
 
@@ -268,13 +271,16 @@ export function buildSeriesGrid(
   const lowerRefs = lineLike ? (props.lowerFields ?? []) : [];
   const upperRefs = lineLike ? (props.upperFields ?? []) : [];
   const banded = lowerRefs.length > 0 && upperRefs.length > 0;
+  // 막대 목표 — group 형태만 (`roles.ts` BAR_FORMS), 같은 범주 × 시리즈의 행은 값처럼 더한다 (가산 역할).
+  const goalRef =
+    props.chartType === "bar" && !columns ? props.goalField : undefined;
   const sizeRef = pointPerRow ? props.sizeField : undefined;
   const labelRef = pointPerRow ? props.labelField : undefined;
   const fieldOf = (refs: readonly string[], series: SeriesData) =>
     columns ? refs[columnIndex.get(series) ?? -1] : refs[0];
   const addExtra = (
     series: SeriesData,
-    key: "lower" | "upper" | "size",
+    key: "goal" | "lower" | "upper" | "size",
     ci: number,
     raw: unknown,
   ): void => {
@@ -293,13 +299,14 @@ export function buildSeriesGrid(
         addExtra(series, "upper", ci, readField(row, hi));
       }
     }
+    if (goalRef) addExtra(series, "goal", ci, readField(row, goalRef));
     if (sizeRef) addExtra(series, "size", ci, readField(row, sizeRef));
     if (labelRef) {
       const text = toLabel(readField(row, labelRef));
       if (text) ((series.extras ??= {}).label ??= new Map()).set(ci, text);
     }
   };
-  const withExtras = banded || !!sizeRef || !!labelRef;
+  const withExtras = banded || !!goalRef || !!sizeRef || !!labelRef;
 
   for (const row of rows) {
     if (!row || typeof row !== "object") continue;

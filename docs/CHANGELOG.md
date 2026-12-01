@@ -14,6 +14,77 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > - [CHANGELOG-2026-H1-archived.md](./CHANGELOG-2026-H1-archived.md) — 2026-02-22 ~ 06-30 (209 엔트리)
 > - [CHANGELOG-2025-archived.md](./CHANGELOG-2025-archived.md) — 2025 + 2026-02-15 이전 in-progress mixed 분량 (2026-05-15 아카이빙)
 
+## [Chart waterfall 가로 방향 — reaviz `Bar` `layout` · Orientation 칸] - 2026-12-01
+
+사용자 「기본값과 옵션까지 둘다」 의 3단계 넷째 묶음 (D3d) — reaviz 16.2.2 전수 대조 항목 13 의 waterfall `layout` 을 넣었다.
+
+### Added
+
+- **waterfall Orientation (Vertical · Horizontal)** — 가로면 단계가 위에서 아래로, 값 축은 아래, 단계 이름은 왼쪽 열 (lollipop 가로와 같은 자리). 증가는 오른쪽 · 감소는 왼쪽으로, 연결선은 앞 단계의 끝 값에서 세로 점선, 값 글자 Top 은 끝 밖 (증가 오른쪽 · 감소 왼쪽) · Center · Bottom (출발 쪽 안), 최소 길이 · 배경 막대 (줄의 값 축 전체) 는 세로와 같은 규칙. 기본값에 넣지 않아 저장본 · 새 차트 모두 세로다.
+
+### Fixed
+
+- **음수 합계 막대의 값 글자** — 합계 막대도 값의 부호로 방향을 본다: 음수 합계 글자는 막대 끝 밖 (세로 아래 · 가로 왼쪽).
+  - **Why** (Codex 종료 판독 2026-12-01): 합계는 늘 「위로」 로 봐 음수 합계 글자가 0 쪽 (막대 시작) 에 붙었다 — 세로는 D3 전부터, 가로는 그 판정을 그대로 옮겨 같았다.
+- **세로 waterfall 의 아래로 가는 막대 (감소 · 음수 합계) 가 값 축 최솟값에 닿으면 값 글자를 막대 끝 안쪽으로** (막대가 글자보다 낮으면 막대 위) — 시리즈 막대 값 글자 (`barValueLabel`) 의 안으로 뒤집기와 같은 규칙.
+  - **Why** (Codex 종료 판독 2026-12-01): 끝 밖 글자가 그림 바닥 아래 범주 이름 줄에 놓여 이름과 1.6 px 차이로 겹쳤다 (감소 막대는 D3 전부터).
+- **좁은 가로 waterfall** — 끝 밖 값 글자 자리는 값 축 폭의 40 % 까지, 그래도 글자가 차트 오른쪽 · 이름 열을 넘으면 막대 끝 안쪽 (막대가 좁으면 경계에 붙임), 값 축이 글자보다 좁으면 그 글자는 내지 않는다 (툴팁에 남음 — 세로의 좁은 칸과 같다) (`waterfallHorizontalScene`).
+  - **Why** (Codex 종료 판독 2026-12-01): 폭 100 ~ 120 에서 양쪽 글자 자리가 값 축보다 넓어 범위가 뒤집혔고 최소 길이로 늘린 합계 막대가 차트 밖으로 나갔다. 첫 수리 (글자 자리 ¼) 는 그전에 들어가던 글자를 밖으로 밀었다. 폭 60 ~ 400 훑기 — 막대 14,490 · 끝 밖 글자 전부 차트 · 이름 열 안.
+- **family 가로 값 축 (waterfall 가로 · lollipop 가로 · spread 종류) 의 눈금 글자가 겹치면 솎는다** (격자선은 그대로 — `valueAxisX`): 양 끝 눈금을 먼저 두고 (서로 겹치면 처음 하나), 그 사이에서 이웃과 떨어진 것만 — 이웃 글자 사이 0.5 자 (시리즈 막대 축의 솎기 `clampedStride` 와 같은 규칙. 글자 폭은 어림이라 여유 없이 붙이면 통화 기호 같은 실제 글자가 겹쳤다 — 폭 98 가로 lollipop 의 통화 눈금 약 4.5px).
+  - **Why** (Codex 종료 판독 2026-12-01): 가로 waterfall 의 값 글자 자리로 값 축이 좁아져도 눈금 수가 그대로라 「0」 · 「2,000」 이 포개졌다. 첫 수리 (앞에서부터 고르기) 는 가운데 글자가 끝 글자를 밀어냈다. 폭 60 ~ 400 훑기 (waterfall · lollipop) 에서 겹침 0, 양 끝 유지는 단위 검사.
+- **waterfall 최소 길이 (`barMinHeight`) 로 늘린 끝은 그림 영역 안까지** (세로 위 · 아래, 가로는 끝 밖 값 글자 자리를 뺀 값 축 범위) — 늘린 막대 · 글자가 범주 이름 줄 · 이름 열 · 차트 밖으로 나가지 않는다.
+  - **Why** (Codex 종료 판독 2026-12-01): 값 축 최솟값 근처의 감소 막대를 100 px 로 늘리면 그림 바닥 밖 72 px 까지 내려가 이름과 겹쳤다.
+- 위치: `packages/rendering/src/chart/families/category/bars.ts` (`waterfallHorizontalScene`) · `authoring.ts`.
+- 확인: 원복 RED 6 / 6 (rendering 5 · 패널 1), 복원 바이트 대조 · family scene 20 · 패널 오라클 · headed Chrome `apps/builder/scripts/chart-reaviz-d3d-live.mjs` 7/7 — Components 패널로 Waterfall 을 넣고 Design 패널에 「Orientation」, Horizontal + 값 글자, Canvas 화면, Publish 에서 막대가 위 → 아래 같은 높이 · 가로로 긴 막대, 연결선 5 개 세로 점선, 막대를 가리키면 툴팁 (Increase · Cumulative), page error 0.
+
+## [Chart family 막대 종류의 공용 Bar 옵션 — pareto · waterfall · histogram · marimekko] - 2026-12-01
+
+사용자 「기본값과 옵션까지 둘다」 의 3단계 셋째 묶음 (D3c) — reaviz 16.2.2 전수 대조 항목 13 (family 종류에 공용 Bar 옵션 없음 — reaviz 는 `HistogramBarSeries` · `MarimekkoBarSeries` 도 같은 `Bar` 를 쓴다). 막대 사각형을 그리는 family 네 종류에 넣었다 (lollipop 은 사각형 막대가 없어 대상이 아니다).
+
+### Added
+
+- **Bar Radius · Bar Min Height · Fill Pattern · Glow · Guide Bar** — pareto · waterfall · histogram (막대 모양일 때만 — 점 · 계단 모양은 읽지 않고 패널도 숨김) · marimekko (최소 길이 제외 — 칸이 비율이다). 값이 없으면 그전 그림이다.
+  - 모서리는 네 귀퉁이 모두 (시리즈 막대 `barRectPath` 와 같다 — 그전 pareto · waterfall · histogram 은 값 쪽 두 귀퉁이 코드). marimekko 의 둥근 칸은 히트도 같은 둥근 path (모서리 밖은 이웃 칸).
+  - 최소 길이: pareto · histogram 은 바닥에서, waterfall 은 출발 값 (`start`) 에서 값 쪽으로 늘린다. histogram 의 0 개 구간도 최소 길이가 있으면 그린다 (시리즈 막대의 값 0 과 같다).
+  - 배경 막대 (reaviz `GuideBar`): 가리킨 막대 자리의 값 축 전체를 격자 색 0.15 로 그림 아래에 (`ChartTarget.guideBar` → family host 가 그림 층 앞 형제로) — 시리즈 막대와 같은 칠.
+- **Bar Padding (%)** — pareto · waterfall 의 범주 틈 (기본 10 %). histogram 은 구간이 값 축에 붙어 있어 읽지 않는다.
+- **Value Label Position** — waterfall 값 글자 (Top = 그전 · Center · Bottom = 출발 쪽 안).
+- **marimekko Bar Gap · Range Line Width · Range Line Position** — 열 사이 px (reaviz `MarimekkoBarSeries` `padding` — 기본 10, 패널 기준값도 10, 남은 `stackType` 으로 숨지 않는다), 칸 위 끝 선 두께 (기본 3) · 자리.
+- 위치: `packages/rendering/src/chart/families/category/common.ts` (`familyBarStyle` · `familyGuideBar`) · `families/category/bars.ts` (pareto · waterfall) · `families/category/blocks.ts` (marimekko) · `families/distribution/histogram.ts` · `authoring.ts` (`FAMILY_BAR_OPTIONS`) · `types.ts` (`ChartTarget.guideBar`) · `packages/shared/src/catalog/bindings/Chart.binding.ts` (`barShaped`) · `packages/shared/src/components/chart/FamilySceneHost.tsx`.
+- 확인: 원복 RED 15 / 15 (rendering 12 · 패널 2 · 차트 브라우저 1 — 처음 「효과」 변이는 동등 변이로 잘못 만들어 다시 잼, marimekko Bar Gap 은 직접 검사를 더한 뒤), 복원 바이트 대조 · family scene 15 · 차트 브라우저 890 (네 종류 hover 배경 막대 — 경로 · 0.15 · 그림 층 앞) · 패널 오라클 67 · headed Chrome `apps/builder/scripts/chart-reaviz-d3c-live.mjs` 7/7 — Components 패널로 Pareto · Marimekko 를 넣고 Design 패널에 Bar Radius · Bar Padding (%) · Guide Bar · Fill Pattern (Pareto) · Bar Gap (Marimekko), Canvas 에 빗금 Pareto 막대 · 붙은 Marimekko 열 (화면), Publish 에서 Pareto 막대 path 가 둥근 모서리 · 빗금 mask, 막대를 가리키면 배경 막대 하나 (0.15), Marimekko 열 사이 0, page error 0.
+
+## [Chart 막대 목표 표시 — reaviz `BarTargetMarker` · Goal 역할] - 2026-12-01
+
+사용자 「기본값과 옵션까지 둘다」 의 3단계 둘째 묶음 (D3b) — reaviz 16.2.2 전수 대조의 막대 누락 항목 10 (`Bar` `targetMarker` · `BarTargetMarker` — 데이터의 `target`) 을 막대 차트에 넣었다.
+
+### Added
+
+- **막대의 Goal 칸 (데이터 역할 `goalField`)** — 고른 열의 값이 그 막대의 목표다. 목표 자리에 막대 폭의 2 px 선 (기준선 색 — reaviz 는 흰색 고정), 값 끝 ↔ 목표 사이 막대 가운데 1 px 띠 (못 미치면 negative · 넘거나 같으면 positive — bullet 과 같은 뜻, 같으면 띠 없음). 값 축은 목표까지 넓어지고, 툴팁은 시리즈 줄 뒤에 「Target」 (시리즈가 여럿이면 「이름 · Target」) 줄을 낸다.
+  - 나란히 막대만 그린다 (누적 칸에는 목표 뜻이 없다). 형태는 group 만 — columns 는 값 열마다 목표 열을 짝지을 칸이 없다. 막대는 radar 와 나눠 쓰던 역할 형태에서 갈라졌다 (`roles.ts` `BAR_FORMS`).
+  - ADR-312 Decision 8 그대로 값이 없으면 기본 열 이름 `goal` 을 읽는다 — 원천에 그 열이 있을 때만 (선택 역할). 막대 표본 행에는 그 열이 없어 새 차트는 그대로다.
+- **많은 범주를 합칠 때도 목표가 남는다** — 구간 집계는 값과 같은 통계로 (sum · mean …), 「기타」 범주는 더해서 (`budget.ts` `aggregateBuckets` · `groupOthers`). 누적 막대는 목표를 그리지 않으므로 툴팁의 목표 줄도 없다 (`seriesGoalEntry` 가 쌓기 모드를 받는다).
+  - **Why** (Codex 종료 판독 2026-12-01): 집계가 보조 값을 통째로 버려 합친 막대의 목표가 사라졌고, scene 툴팁은 누적에서도 목표 줄을 냈다.
+- **범례 항목을 가리키면 다른 시리즈의 목표선 · 차이 띠도 흐려진다** — 목표 mark 에 그 막대와 같은 색 번호 (`RectMark.colorKey` · `LineMark.colorKey` — DOM 만 읽는다) 를 싣고 DOM 장식 층이 그 번호로 감싼다.
+- 위치: `packages/rendering/src/chart/roles.ts` · `series.ts` (`SeriesExtras.goal`) · `layout.ts` (`chartValueTicks` 목표 포함) · `marks/seriesExtras.ts` (`barTargetMarks` — scene · DOM 이 같이 부르는 보강 마크) · `tooltip.ts` (`seriesGoalEntry`) · `packages/shared/src/components/chart/RechartsChart.tsx` (툴팁 줄).
+- 확인: 원복 RED 11 / 11 (rendering 10 · 차트 브라우저 1) + 범례 흐리기는 고치기 전 실패 확인, 복원 바이트 대조 · 차트 브라우저 (목표선 · 차이 띠 DOM = scene 세로 · 가로, 툴팁 목표 줄, 범례 hover 흐리기 넷 · 넷) · headed Chrome `apps/builder/scripts/chart-reaviz-d3b-live.mjs` 7/7 — Components 패널로 Bar 를 넣고 goal 열을 주자 Design 패널에 「Goal」, Canvas 에 막대마다 목표선 · 차이 띠 (화면), Publish 에서 목표선 6 개가 막대 폭 · 목표 값 자리, 같은 값 하나를 뺀 차이 띠 5 개, 툴팁 「A · Target」 · 「B · Target」, page error 0.
+
+## [Chart 막대 값 축 범위 · 묶음 사이 px · 값 끝 선 두께 · 자리 — reaviz `domain` · `groupPadding` · `RangeLines`] - 2026-12-01
+
+사용자 「기본값과 옵션까지 둘다」 의 3단계 첫 묶음 (D3a) — reaviz 16.2.2 전수 대조의 막대 누락 항목 6 (`LinearAxis` `domain`) · 8 (`BarSeries` `groupPadding`) · 9 (`RangeLines` `position` · `strokeWidth`) 을 막대 차트에 넣었다.
+
+### Added
+
+- **막대의 Min value · Max value** — line · area 에 있던 값 축 범위 칸을 막대도 읽는다. 데이터를 자르는 값은 무시하고 (line 과 같다), 0 이 범위 밖이면 막대는 가까운 축 끝에서 선다 (Recharts `getBaseValueOfBar` 와 같은 바닥선 — `chartBarBase`). 하한은 나란히 막대만 (누적은 칸이 0 에서 쌓인다), 상한은 100 % 누적이 아닐 때만 — 패널도 그때만 보인다.
+- **Group Gap (px)** — 나란히 막대에 시리즈가 둘 이상이면 묶음 사이를 그 px 로 둔다 (reaviz 다중 시리즈의 `groupPadding` — 칸 비율이 아니라 px, 양 끝은 반씩). 값이 없으면 Bar Padding (%) 그대로라 저장된 차트는 달라지지 않는다 (reaviz 기본 16 은 넣지 않았다 — 넣으면 다중 시리즈에서 Bar Padding 이 읽히지 않는 칸이 된다).
+- **Range Line Width (1 ~ 10) · Range Line Position (Top · Bottom)** — 값 끝 선이 켜졌을 때 (누적은 기본으로 켜짐) 두께와 자리. Bottom = 바닥선 쪽 끝 (reaviz 는 음수 막대에서 bottom 도 먼 끝으로 바꾸지만 여기서는 늘 바닥선 쪽).
+
+### Changed
+
+- **값 끝 선은 막대 안쪽 띠** — reaviz `RangeLines` 처럼 두께 `min(두께, 막대 길이)` 의 띠가 막대 끝 안쪽에 놓인다. 누적 막대 · marimekko 의 기본 선도 같다.
+  - **Why**: 그전에는 끝 변 위 가운데 stroke 라 누적 3px 선이 막대 밖으로 1.5px 나가 이웃 칸 · 축선과 겹쳤다.
+- 위치: `packages/rendering/src/chart/marks/bar.ts` (`chartBarStyle` · `barRangeLine` · `chartBarBase` · `chartBarPadding`) · `scales.ts` (`bandScale` px 틈) · `layout.ts` (`chartValueTicks`) · `families/category/blocks.ts` · `authoring.ts` · `types.ts` · `packages/shared/src/components/chart/RechartsChart.tsx` · `packages/shared/src/catalog/bindings/Chart.binding.ts`.
+- 확인: 원복 RED 16 중 15 RED (남은 1 = DOM 바닥선 — gradient · 끝 선 방향 판정에만 쓰여 0 이 축 밖이면 클램프한 끝과 같은 쪽이라 결과가 같은 동등 변이), 복원 바이트 대조 · rendering 2,288 · 차트 브라우저 882 (DOM 막대 · 끝 선 path · 두께 = scene 네 경우 추가) · chart parity 217 (경우 추가) · 패널 오라클 67 · type-check · headed Chrome `apps/builder/scripts/chart-reaviz-d3a-live.mjs` 7/7 — Components 패널로 Bar 를 넣고 Design 패널에 Min value · Max value · Group Gap (누적이면 Min value · Group Gap 숨김), Range Lines 를 켜야 두께 · 자리 칸, Canvas 가 50 부터 그린 막대 (화면), Publish 에서 눈금 50 ~ 120 (0 없음) · 모든 막대가 같은 바닥 · 묶음 사이 24px · 끝 선 4px 가 막대 아래 끝 안쪽 (가운데 = 바닥 − 2), page error 0.
+
 ## [Chart 보조 축 — reaviz `secondaryAxis` · Secondary Axis 칸 (반대쪽 같은 축)] - 2026-12-01
 
 사용자 「기본값과 옵션까지 둘다」 의 2단계 셋째 묶음 (D2c) — reaviz 16.2.2 `BarChart` · `AreaChart` · `ScatterPlot` 의 `secondaryAxis` (story 「Top + Bottom Axis」 · 「Left + Right Axis」) 를 공용 직교 축 (bar · line · area · scatter) 에 넣었다.

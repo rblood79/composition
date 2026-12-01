@@ -114,6 +114,17 @@ function descriptor(
 const ANNOTATION_OPTIONS: readonly (keyof ChartProps & string)[] = [
   "annotations",
 ];
+/**
+ * family 막대 종류 (pareto · waterfall · histogram · marimekko) 의 공용 Bar 옵션 (3단계 D3c — reaviz 는 이 종류들도 같은
+ * `Bar` 를 쓴다: `rx` · `minHeight` · `mask` · `glow` · `guide`). 범주 틈 · 값 글자 자리는 그 종류가 그리는 것만 따로.
+ */
+const FAMILY_BAR_OPTIONS: readonly (keyof ChartProps & string)[] = [
+  "barRadius",
+  "barMinHeight",
+  "fillPattern",
+  "glow",
+  "guideBar",
+];
 const LINE_OPTIONS: readonly (keyof ChartProps & string)[] = [
   "valueMin",
   "valueMax",
@@ -353,6 +364,12 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       "valueLabelPosition",
       // reaviz `Bar` `minHeight` (2026-12-01 2번 묶음 — Recharts `minPointSize`).
       "barMinHeight",
+      // 3단계 D3a — reaviz `LinearAxis` `domain` · `BarSeries` `groupPadding` · `RangeLines` `strokeWidth` · `position`.
+      "valueMin",
+      "valueMax",
+      "groupPadding",
+      "rangeLineWidth",
+      "rangeLinePosition",
       ...AXIS_OPTIONS,
       "gridStripes",
     ],
@@ -704,7 +721,7 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     },
     [["ranks", "Rank Labels", { rankLabels: true }]],
     "Default",
-    ["threshold", "sort", "rankLabels"],
+    ["threshold", "sort", "rankLabels", ...FAMILY_BAR_OPTIONS, "barPadding"],
   ),
   descriptor(
     "waterfall",
@@ -721,7 +738,16 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     },
     [["end-total", "End Total", { endTotal: true }]],
     "Default",
-    ["startTotal", "endTotal", "connectors"],
+    [
+      "startTotal",
+      "endTotal",
+      "connectors",
+      ...FAMILY_BAR_OPTIONS,
+      "barPadding",
+      "valueLabelPosition",
+      // 3단계 D3d — 가로 방향 (reaviz `Bar` `layout`). 기본값에 넣지 않는다 — 저장본 · 새 차트 모두 세로.
+      "orientation",
+    ],
   ),
   // 곡선 기본 (reaviz `SparklineChart` `interpolation="smooth"`) 은 새로 만들 때만 싣는다 (`initial`) — 프리셋 patch 에
   //   넣으면 `curve` 가 없던 저장본이 모두 「Custom」 으로 보인다.
@@ -812,7 +838,13 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     [],
     "Default",
     // reaviz `MarimekkoBarSeries` `rangeLines` (기본 켬 — 값이 없으면 그린다, binding `defaultWhen`).
-    ["rangeLines"],
+    [
+      "rangeLines",
+      "rangeLineWidth",
+      "rangeLinePosition",
+      ...FAMILY_BAR_OPTIONS.filter((k) => k !== "barMinHeight"),
+      "barGap",
+    ],
   ),
   descriptor(
     "stream",
@@ -896,6 +928,7 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       "bins",
       "log",
       "kde",
+      ...FAMILY_BAR_OPTIONS,
     ],
   ),
   descriptor(

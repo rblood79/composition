@@ -967,3 +967,39 @@ it("slope — 두 항목의 끝점이 포개지면 위에 그린 점의 항목�
   expect(hotAt(p!.x, p!.y)).toBe(true);
   await leave();
 });
+
+// 3단계 D3c (2026-12-01) — family 막대 종류의 배경 막대 (reaviz `GuideBar` — `guideBar`): 가리킨 막대에만, 그림 층
+//   아래 (앞 형제), 격자 색 0.15 · scene 대상의 path 그대로.
+it.each(["pareto", "waterfall", "histogram", "marimekko"] as const)(
+  "%s — guideBar: 가리킨 막대 자리에만 그림 아래 배경 막대",
+  async (type) => {
+    const scene = await mount(type, true, { guideBar: true, barRadius: 4 });
+    const targets = scene.targets ?? [];
+    expect(targets.length).toBeGreaterThan(1);
+    const guide = () =>
+      host!.querySelector<SVGPathElement>("[data-chart-guide-bar] path");
+    expect(guide()).toBeNull();
+    const t = targets[1];
+    const { x, y } = inside(scene, t);
+    await userEvent.hover(surface(), { position: { x, y } });
+    await vi.waitFor(() => expect(guide()).toBeTruthy());
+    expect(guide()!.getAttribute("d")).toBe(t.guideBar!.d);
+    expect(Number(guide()!.getAttribute("fill-opacity"))).toBeCloseTo(0.15, 3);
+    // 그림 층 (`data-chart-family`) 보다 앞 — 막대를 덮지 않는다.
+    const layer = host!.querySelector(`[data-chart-family="${type}"]`)!;
+    expect(
+      guide()!
+        .closest("[data-chart-guide-bar]")!
+        .compareDocumentPosition(layer) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    // 끄면 없다.
+    root?.unmount();
+    host?.remove();
+    const off = await mount(type, true, { barRadius: 4 });
+    const t2 = (off.targets ?? [])[1];
+    const p = inside(off, t2);
+    await userEvent.hover(surface(), { position: p });
+    await new Promise((r) => setTimeout(r, 200));
+    expect(guide()).toBeNull();
+  },
+);

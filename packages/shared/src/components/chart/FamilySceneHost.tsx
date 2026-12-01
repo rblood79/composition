@@ -9,6 +9,7 @@
  * `prefers-reduced-motion` 에서 끈다.
  */
 import {
+  CHART_GUIDE_BAR_OPACITY,
   computeChartScene,
   resolveChartAnimation,
   chartBrushMode,
@@ -221,6 +222,7 @@ function FamilySceneLayer({
   scene,
   inkOf,
   active,
+  guide,
 }: {
   attach: (node: SVGGElement | null) => void;
   chartType: string;
@@ -228,6 +230,11 @@ function FamilySceneLayer({
   inkOf: ChartInkOf;
   /** 가리킨 대상 (target id) — 차트 hover 흐리기 (`Mark.focus`, sankey · chord) · 강조 (`Mark.brighten`). */
   active: string | null;
+  /**
+   * 가리킨 막대의 배경 막대 (`ChartTarget.guideBar` — reaviz `GuideBar`, 3단계 D3c). 그림 층 앞 형제로 — 그림 위에
+   * 두면 막대를 덮어 흐리게 한다. 층의 자식은 scene mark 와 1:1 그대로 (G3 host 대조).
+   */
+  guide: ChartTarget["guideBar"] | null;
 }) {
   // 흐리기 규칙 · 밝기 filter 는 그림 층 밖 형제 — 층의 자식은 scene mark 와 1:1 (G3 host 대조).
   const focusable = useMemo(
@@ -244,6 +251,16 @@ function FamilySceneLayer({
   const filterId = `chart-hot-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   return (
     <>
+      {guide ? (
+        <g data-chart-guide-bar="">
+          {/* 시리즈 막대의 배경 막대 (`RechartsChart` `guideBarShape`) 와 같은 칠 — 격자 색 0.15. */}
+          <path
+            d={guide.d}
+            fill="var(--chart-grid, currentColor)"
+            fillOpacity={CHART_GUIDE_BAR_OPACITY}
+          />
+        </g>
+      ) : null}
       <g
         ref={attach}
         data-chart-family={chartType}
@@ -509,6 +526,7 @@ export function FamilySceneHost({
             scene={scene}
             inkOf={(n, alpha) => inks.get(chartInkKey(n, alpha))}
             active={target?.id ?? null}
+            guide={target?.guideBar ?? null}
           />
         }
       />

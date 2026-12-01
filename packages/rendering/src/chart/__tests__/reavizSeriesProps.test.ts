@@ -51,6 +51,8 @@ describe("bar — reaviz Bar · BarSeries · BarLabel", () => {
       gap: 0,
       guide: false,
       rangeLines: false,
+      rangeLineWidth: 1,
+      rangeLinePosition: "top",
       labelPosition: "top",
       minHeight: 0,
     });
@@ -94,9 +96,11 @@ describe("bar — reaviz Bar · BarSeries · BarLabel", () => {
     const lines = paths(s).filter((m) => m.strokeSeries !== undefined);
     expect(lines).toHaveLength(6);
     expect(lines.every((m) => m.strokeWidth === 1)).toBe(true);
-    // 세로 양수 막대의 끝 = 막대 위 변.
+    // 세로 양수 막대의 끝 = 막대 위 변 안쪽 띠 (reaviz `RangeLines` — 두께 1 의 가운데 = 위 변 + 0.5, 3단계 D3a).
     const b = bars(s)[0];
-    expect(lines[0].d).toBe(`M ${b.x} ${b.y} L ${b.x + b.w} ${b.y}`);
+    expect(lines[0].d).toBe(
+      `M ${b.x} ${b.y + 0.5} L ${b.x + b.w} ${b.y + 0.5}`,
+    );
     const st = paths(
       scene({ chartType: "bar", stackType: "stacked", rangeLines: true }),
     ).filter((m) => m.strokeSeries !== undefined);

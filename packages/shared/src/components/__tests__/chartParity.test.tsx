@@ -117,6 +117,18 @@ const CASES: Array<[string, ChartProps]> = [
     "bar / horizontal / secondary axes",
     props({ orientation: "horizontal", secondaryAxis: "both" }),
   ],
+  // 3단계 D3a — 값 축 범위 · 묶음 사이 px · 값 끝 선 두께 · 자리.
+  [
+    "bar / value range + group padding + range line",
+    props({
+      valueMin: -10,
+      valueMax: 60,
+      groupPadding: 20,
+      rangeLines: true,
+      rangeLineWidth: 4,
+      rangeLinePosition: "bottom",
+    }),
+  ],
   [
     "bar / horizontal / stacked",
     props({ orientation: "horizontal", stackType: "stacked" }),

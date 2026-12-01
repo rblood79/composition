@@ -138,8 +138,9 @@ export function bandScale(
   count: number,
   range: readonly [number, number],
   // 범주 사이 간격 = 칸의 10 % (reaviz `BarSeries.padding` 0.1 — 사용자 결정 2026-11-29). DOM 막대는
-  //   Recharts `barCategoryGap` (한쪽 몫) 5 % 가 같은 폭을 낸다.
-  paddingInner = 0.1,
+  //   Recharts `barCategoryGap` (한쪽 몫) 5 % 가 같은 폭을 낸다. `{ px }` 는 칸 사이 px (reaviz 다중 시리즈 막대의
+  //   `groupPadding` — 앞뒤 끝은 반씩, d3 `paddingOuter(spacing / 2)` 와 같다).
+  paddingInner: number | { px: number } = 0.1,
 ): BandScale {
   const [r0, r1] = range;
   const width = r1 - r0;
@@ -148,7 +149,13 @@ export function bandScale(
     return { at: () => r0, bandwidth: 0, step: 0, count: 0 };
   }
   const step = width / n;
-  const pad = Math.min(Math.max(paddingInner, 0), 0.95);
+  const ratio =
+    typeof paddingInner === "number"
+      ? paddingInner
+      : step > 0
+        ? paddingInner.px / Math.abs(step)
+        : 0;
+  const pad = Math.min(Math.max(ratio, 0), 0.95);
   const bandwidth = step * (1 - pad);
   const offset = (step - bandwidth) / 2;
   return {

@@ -119,7 +119,7 @@ describe("ADR-306 §2.1 — 값 축 (0 포함 · 하한 · 상한)", () => {
     ).toEqual([0, 30]);
   });
 
-  it("valueMin −20 → 하한 −20 · bar 는 valueMin 을 읽지 않는다", () => {
+  it("valueMin −20 → 하한 −20 · bar 는 나란히일 때만 읽는다 (3단계 D3a)", () => {
     expect(
       chartValueTicks(
         props({ chartType: "area", valueMin: -20 }),
@@ -132,6 +132,13 @@ describe("ADR-306 §2.1 — 값 축 (0 포함 · 하한 · 상한)", () => {
         props({ chartType: "bar", valueMin: -20 }),
         grid("bar"),
         "none",
+      ).domain[0],
+    ).toBe(-20);
+    expect(
+      chartValueTicks(
+        props({ chartType: "bar", valueMin: -20 }),
+        grid("bar"),
+        "stacked",
       ).domain[0],
     ).toBe(0);
   });

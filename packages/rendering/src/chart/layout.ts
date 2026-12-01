@@ -634,10 +634,13 @@ export function chartValueLabelBox(
 }
 
 /** ADR-306 Phase 5 — 값 범위 옵션을 읽는 종류 (breakdown §2.1 — descriptor 옵션 표와 같다). */
-const RANGE_MIN_TYPES: ReadonlySet<string> = new Set(["line", "area"]);
+//   bar (3단계 D3a — reaviz `LinearAxis` `domain`): 하한은 나란히 막대만 (누적은 칸이 0 에서 쌓인다), 상한은 100 %
+//   누적이 아닐 때만 (비율 축).
+const RANGE_MIN_TYPES: ReadonlySet<string> = new Set(["line", "area", "bar"]);
 const RANGE_MAX_TYPES: ReadonlySet<string> = new Set([
   "line",
   "area",
+  "bar",
   "radar",
   "radial",
 ]);
@@ -652,7 +655,7 @@ const ZERO_TYPES: ReadonlySet<string> = new Set(CHART_ZERO_BY_DEFAULT_TYPES);
  * 값 축 눈금 — 시리즈 경로의 domain 한 곳 (layout · model · 극좌표 scene 이 같이 부른다 — 두 consumer
  * 가 같은 축을 읽는다). ADR-306 Phase 5:
  * - `includeZero: false` (line · area · scatter) — 0 을 넣지 않는다 (누적은 무시). 비면 지금처럼 0 포함.
- * - `valueMin` (line · area) · `valueMax` (line · area · radar · radial) — 축 끝을 그 값으로. 데이터를
+ * - `valueMin` (line · area · 나란히 bar) · `valueMax` (line · area · bar (100 % 누적 제외) · radar · radial) — 축 끝을 그 값으로. 데이터를
  *   자르지 않는다: 값이 그 밖이면 데이터 쪽 끝을 쓴다 (마크가 plot 밖으로 나가지 않게 — Recharts 의
  *   `allowDataOverflow` 잘라내기와 Canvas 가 갈리지 않는다). 끝 눈금은 그 값, 안쪽 눈금은 nice 그대로.
  */
@@ -672,7 +675,15 @@ export function chartValueTicks(
     props.chartType === "area"
       ? stackedAreaExtent(grid, stackMode, props.curve ?? "linear")
       : [];
-  const include = area.length > 0 ? [...includeIn, ...area] : includeIn;
+  // 막대 목표 (3단계 D3b) — 나란히 막대는 목표 자리도 축 안에 (그리는 곳이 나란히뿐이다 — `barTargetMarks`).
+  const goals =
+    props.chartType === "bar" && stackMode === "none"
+      ? grid.series.flatMap((s) => [...(s.extras?.goal?.values() ?? [])])
+      : [];
+  const include =
+    area.length > 0 || goals.length > 0
+      ? [...includeIn, ...area, ...goals]
+      : includeIn;
   const extent = valueExtent(
     grid,
     stackMode,
@@ -687,14 +698,18 @@ export function chartValueTicks(
     fixed(props.valueMin) || fixed(props.valueMax)
       ? valueExtent(grid, stackMode, include, false)
       : extent;
+  const barMin = props.chartType !== "bar" || stackMode === "none";
+  const barMax = props.chartType !== "bar" || stackMode !== "expand";
   const lo =
     RANGE_MIN_TYPES.has(props.chartType) &&
+    barMin &&
     fixed(props.valueMin) &&
     props.valueMin <= data.min
       ? props.valueMin
       : null;
   const hi =
     RANGE_MAX_TYPES.has(props.chartType) &&
+    barMax &&
     fixed(props.valueMax) &&
     props.valueMax >= data.max
       ? props.valueMax

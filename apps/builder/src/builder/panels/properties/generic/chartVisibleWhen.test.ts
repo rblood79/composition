@@ -175,6 +175,10 @@ const ALTERNATIVES: Record<string, unknown[]> = {
   tickSpacing: [120],
   tickRotation: ["90"],
   secondaryAxis: ["x", "y", "both"],
+  // 3단계 D3a — 막대 묶음 사이 px · 값 끝 선 두께 · 자리 (선이 켜졌을 때만 — 누적 막대는 기본으로 켜짐).
+  groupPadding: [24],
+  rangeLineWidth: [4],
+  rangeLinePosition: ["bottom"],
 };
 
 /** scene 이 아니라 Preview · Publish 의 실행 상태가 읽는 prop — 「보이는데 안 읽힘」 검사에서 뺀다. */
@@ -293,7 +297,7 @@ const FAMILY_TYPES = CHART_DESCRIPTORS.filter(
     d.family === "geo",
 ).map((d) => d.chartType as FamilyChartType);
 const FAMILY_ALTERNATIVES: Record<string, unknown[]> = {
-  orientation: ["vertical"],
+  orientation: ["vertical", "horizontal"],
   sort: ["none", "ascending"],
   shape: ["thin", "line", "bar", "dots", "violin", "semi", "ring", "layered"],
   arcWidth: ["medium", "thick"],
@@ -377,6 +381,14 @@ const FAMILY_ALTERNATIVES: Record<string, unknown[]> = {
   // Phase 6 — 강조 · 주석 (candlestick).
   highlight: [["min"], ["last"], ["first"]],
   annotations: [[{ type: "band", y: 5, yEnd: 10 }]],
+  // 3단계 D3c — family 막대 종류의 공용 Bar 옵션 (pareto · waterfall · histogram · marimekko). 모서리는 얇은 구간에도
+  //   깎이지 않게 크게, 최소 길이는 가장 높은 막대보다 길게.
+  barRadius: [40],
+  barPadding: [60],
+  barMinHeight: [400],
+  valueLabelPosition: ["center", "bottom"],
+  rangeLineWidth: [8],
+  rangeLinePosition: ["bottom"],
 };
 
 describe("ADR-306 G2 ① — category · distribution · matrix family: 소비되는 prop 은 보이고, 보이는 조건 prop 은 읽힌다", () => {
@@ -601,6 +613,10 @@ describe("값에 달린 칸 — 그 값이 있을 때만 보인다", () => {
     expect(
       shown({ chartType: "bar", stackType: "stacked" }).has("barGap"),
     ).toBe(false);
+    // marimekko 열 사이 (3단계 D3c) 도 같은 함정 — marimekko 는 `stackType` 을 읽지 않는다.
+    expect(
+      shown({ chartType: "marimekko", stackType: "stacked" }).has("barGap"),
+    ).toBe(true);
   });
   it("scatter — Size Range only with a size field", () => {
     expect(shown({ chartType: "scatter" }).has("sizeRange")).toBe(false);

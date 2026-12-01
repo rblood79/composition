@@ -710,7 +710,12 @@ export function keyedNode(
  */
 export function markColorKey(mark: Mark): number | undefined {
   if (mark.kind === "rect")
-    return mark.fillPaint === undefined ? mark.seriesIndex : undefined;
+    return mark.colorKey !== undefined
+      ? mark.colorKey
+      : mark.fillPaint === undefined
+        ? mark.seriesIndex
+        : undefined;
+  if (mark.kind === "line") return mark.colorKey;
   if (mark.kind === "text") return mark.colorKey;
   if (mark.kind !== "path") return undefined;
   if (mark.colorKey !== undefined) return mark.colorKey;

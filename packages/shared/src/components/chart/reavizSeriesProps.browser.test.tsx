@@ -467,15 +467,222 @@ it("누적 막대 값 끝 선 — 길이 0 칸에는 Canvas · DOM 모두 선이
       host.querySelectorAll("path.recharts-rectangle").length,
     ).toBeGreaterThan(0),
   );
+  // 두께는 min(3, 칸 길이) (3단계 D3a — reaviz `RangeLines` 안쪽 띠) 라 작은 칸은 3 보다 얇다 — 선 mark 로 센다.
   const sceneLines = (sceneOf(patch, stackedRows).marks as Mark[]).filter(
-    (m) => m.kind === "path" && m.strokeWidth === 3 && !m.fillSeries,
+    (m) => m.kind === "path" && m.strokeSeries !== undefined && !m.fillSeries,
   );
   const domLines = Array.from(
     host.querySelectorAll<SVGPathElement>(
-      'path[fill="none"][stroke-width="3"]',
+      '.recharts-bar-rectangle path[fill="none"][stroke-width]',
     ),
   );
   // 값 0 인 Tue · B 칸만 빠진다 — 5 칸.
   expect(sceneLines).toHaveLength(5);
   expect(domLines).toHaveLength(5);
+});
+
+// 3단계 D3a (2026-12-01) — 값 축 범위 · 묶음 사이 px · 값 끝 선 두께 · 자리: DOM 막대 · 값 끝 선 = scene.
+it.each([
+  {
+    name: "값 축 범위 (valueMin 5 · valueMax 40) — 막대가 그림 바닥에서",
+    patch: { valueMin: 5, valueMax: 40 },
+    data: rows.map((r) => ({ ...r, value: Number(r.value) + 10 })),
+  },
+  { name: "묶음 사이 24px", patch: { groupPadding: 24 }, data: rows },
+  {
+    name: "값 끝 선 4px · bottom",
+    patch: {
+      rangeLines: true,
+      rangeLineWidth: 4,
+      rangeLinePosition: "bottom" as const,
+    },
+    data: rows,
+  },
+  {
+    name: "가로 · 누적 값 끝 선 (기본 3px)",
+    patch: {
+      orientation: "horizontal" as const,
+      stackType: "stacked" as const,
+    },
+    data: rows,
+  },
+])("막대 D3a — $name: DOM = scene", async ({ patch, data }) => {
+  const full = { chartType: "bar" as const, ...patch };
+  const host = mount(full, data);
+  const bars = () =>
+    Array.from(
+      host.querySelectorAll<SVGPathElement>("path.recharts-rectangle"),
+    );
+  await vi.waitFor(() => expect(bars().length).toBe(6));
+  const scene = sceneOf(full, data);
+  const expected = (
+    scene.marks.filter((m) => m.kind === "rect" && m.fillGradient) as RectMark[]
+  )
+    .map((m) => barRectPath(m.x, m.y, m.w, m.h, m.radius))
+    .sort((p, q) => sortKey(p) - sortKey(q));
+  bars()
+    .map((b) => b.getAttribute("d")!)
+    .sort((p, q) => sortKey(p) - sortKey(q))
+    .forEach((d, i) => expectSamePath(d, expected[i]));
+  const sceneRanges = (scene.marks as PathMark[])
+    .filter((m) => m.kind === "path" && m.strokeSeries !== undefined)
+    .sort((p, q) => sortKey(p.d) - sortKey(q.d));
+  const domRanges = Array.from(
+    host.querySelectorAll<SVGPathElement>(
+      ".recharts-bar-rectangle path[stroke-width]",
+    ),
+  )
+    .filter((p) => p.getAttribute("fill") === "none")
+    .sort(
+      (p, q) => sortKey(p.getAttribute("d")!) - sortKey(q.getAttribute("d")!),
+    );
+  expect(domRanges.length).toBe(sceneRanges.length);
+  domRanges.forEach((p, i) => {
+    expectSamePath(p.getAttribute("d")!, sceneRanges[i].d);
+    expect(
+      Math.abs(
+        Number(p.getAttribute("stroke-width")) -
+          (sceneRanges[i].strokeWidth ?? 0),
+      ),
+    ).toBeLessThanOrEqual(0.05);
+  });
+});
+
+// 3단계 D3b (2026-12-01) — 막대 목표 표시 (`goalField`): DOM 목표선 · 차이 띠 = scene, 툴팁 Target 줄.
+it.each([
+  { name: "세로", patch: {} },
+  { name: "가로", patch: { orientation: "horizontal" as const } },
+])("막대 D3b — 목표 표시 $name: DOM = scene", async ({ patch }) => {
+  const goalRows: ChartRow[] = [
+    { category: "Mon", value: 12, goal: 20, series: "A" },
+    { category: "Tue", value: 30, goal: 24, series: "A" },
+    { category: "Mon", value: 20, goal: 20, series: "B" },
+    { category: "Tue", value: 8, goal: 14, series: "B" },
+  ];
+  const full = { chartType: "bar" as const, goalField: "goal", ...patch };
+  const host = mount(full, goalRows);
+  await vi.waitFor(() =>
+    expect(host.querySelectorAll("path.recharts-rectangle").length).toBe(4),
+  );
+  const scene = sceneOf(full, goalRows);
+  const sceneLines = (scene.marks as Mark[]).filter(
+    (m) => m.kind === "line" && m.role === "reference" && m.width === 2,
+  ) as Extract<Mark, { kind: "line" }>[];
+  const sceneDeltas = (scene.marks as Mark[]).filter(
+    (m) => m.kind === "rect" && m.fillPaint !== undefined && !m.fillGradient,
+  ) as RectMark[];
+  expect(sceneLines).toHaveLength(4);
+  expect(sceneDeltas).toHaveLength(3);
+  const domLines = Array.from(
+    host.querySelectorAll<SVGLineElement>(
+      '[data-chart-decoration] line[stroke-width="2"]',
+    ),
+  ).map((l) => ["x1", "y1", "x2", "y2"].map((k) => Number(l.getAttribute(k))));
+  const domRects = Array.from(
+    host.querySelectorAll<SVGRectElement>("[data-chart-decoration] rect"),
+  ).map((r) =>
+    ["x", "y", "width", "height"].map((k) => Number(r.getAttribute(k))),
+  );
+  for (const m of sceneLines)
+    expect(
+      domLines.some((d) =>
+        [m.x1, m.y1, m.x2, m.y2].every((v, i) => Math.abs(v - d[i]) <= 0.6),
+      ),
+      JSON.stringify(m),
+    ).toBe(true);
+  for (const m of sceneDeltas)
+    expect(
+      domRects.some((d) =>
+        [m.x, m.y, m.w, m.h].every((v, i) => Math.abs(v - d[i]) <= 0.6),
+      ),
+      JSON.stringify(m),
+    ).toBe(true);
+});
+
+it("막대 D3b — 툴팁에 시리즈 줄마다 목표 줄", async () => {
+  const goalRows: ChartRow[] = [
+    { category: "Mon", value: 12, goal: 20, series: "A" },
+    { category: "Mon", value: 20, goal: 25, series: "B" },
+  ];
+  const host = mount(
+    { chartType: "bar", goalField: "goal", showTooltip: true },
+    goalRows,
+  );
+  await vi.waitFor(() =>
+    expect(host.querySelectorAll("path.recharts-rectangle").length).toBe(2),
+  );
+  await userEvent.hover(host.querySelector("path.recharts-rectangle")!);
+  await vi.waitFor(() => {
+    const text = document.body.textContent ?? "";
+    expect(text).toContain("A · Target");
+    expect(text).toContain("B · Target");
+    expect(text).toContain("25");
+  });
+});
+
+it("막대 D3b — 범례 항목을 가리키면 다른 시리즈의 목표선 · 차이 띠도 흐려진다", async () => {
+  const goalRows: ChartRow[] = [
+    { category: "Mon", value: 12, goal: 20, series: "A" },
+    { category: "Tue", value: 30, goal: 24, series: "A" },
+    { category: "Mon", value: 20, goal: 26, series: "B" },
+    { category: "Tue", value: 8, goal: 14, series: "B" },
+  ];
+  const host = mount(
+    { chartType: "bar", goalField: "goal", showLegend: true },
+    goalRows,
+  );
+  await vi.waitFor(() =>
+    expect(
+      host.querySelectorAll("[data-chart-legend-key]").length,
+    ).toBeGreaterThanOrEqual(2),
+  );
+  const shown = (el: Element) => {
+    let o = 1;
+    for (let e: Element | null = el; e && e !== host; e = e.parentElement)
+      o *= Number(getComputedStyle(e).opacity);
+    return o;
+  };
+  const marks = () => [
+    ...host.querySelectorAll('[data-chart-decoration] line[stroke-width="2"]'),
+    ...Array.from(host.querySelectorAll("[data-chart-decoration] rect")).filter(
+      (r) => r.getAttribute("width") === "1",
+    ),
+  ];
+  expect(marks()).toHaveLength(8);
+  const legend = host.querySelectorAll("[data-chart-legend-key]")[1];
+  await userEvent.hover(legend);
+  // 가리킨 B 의 넷은 그대로, A 의 넷은 흐림.
+  await vi.waitFor(() => {
+    const o = marks().map(shown);
+    expect(o.filter((v) => v < 0.5)).toHaveLength(4);
+    expect(o.filter((v) => v === 1)).toHaveLength(4);
+  });
+});
+
+it("막대 D3b — 누적 막대는 목표 표시가 없으니 툴팁 목표 줄도 없다 (Codex 판독)", async () => {
+  const goalRows: ChartRow[] = [
+    { category: "Mon", value: 12, goal: 20, series: "A" },
+    { category: "Mon", value: 20, goal: 25, series: "B" },
+  ];
+  const host = mount(
+    {
+      chartType: "bar",
+      goalField: "goal",
+      showTooltip: true,
+      stackType: "stacked",
+    },
+    goalRows,
+  );
+  await vi.waitFor(() =>
+    expect(host.querySelectorAll("path.recharts-rectangle").length).toBe(2),
+  );
+  await userEvent.hover(host.querySelector("path.recharts-rectangle")!);
+  // 툴팁이 뜬 뒤 (시리즈 두 줄) 에 목표 줄이 없는지 본다.
+  const tip = () =>
+    document.querySelector<HTMLElement>(".react-aria-Chart-tooltip");
+  await vi.waitFor(() => {
+    expect(tip()?.textContent ?? "").toContain("12");
+    expect(tip()?.textContent ?? "").toContain("20");
+  });
+  expect(tip()!.textContent).not.toContain("Target");
 });

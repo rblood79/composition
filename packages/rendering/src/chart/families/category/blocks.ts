@@ -17,9 +17,16 @@ import type {
 import { fieldKey, readLabel, readNumber, requireField } from "../fields";
 import { fitDomain, niceDomain, ticksFor } from "../niceScale";
 import { polygonPathOf } from "../shapes";
-import { barRangeLinePath, stackedBarGradient } from "../../marks/bar";
+import {
+  barRangeLine,
+  barRectPath,
+  chartBarStyle,
+  stackedBarGradient,
+} from "../../marks/bar";
 import {
   categoryLabels,
+  familyBarStyle,
+  familyGuideBar,
   invalidScene,
   noDataScene,
   sceneOf,
@@ -140,8 +147,16 @@ export function marimekkoScene(ctx: CategoryContext) {
     (fontSize * (legend?.position === "bottom" ? 2.3 : 2.6) + 6);
   // 열 사이 틈 10px · 칸 칠 = 누적 막대 gradient · 칸 위 값 끝 선 3px (reaviz `MarimekkoBarSeries` 기본 —
   //   2026-12-01 기본 그리기 대조. 그전 ztd 틈 3px · 칸 사이 1px · 단색). 끝 선은 `rangeLines` 로 끈다.
-  const gap = MARIMEKKO_GAP;
+  //   3단계 D3c — 열 사이 = `barGap` (reaviz `MarimekkoBarSeries` `padding` — px), 칸 모서리 · 빗금 · 번짐 · 배경 막대
+  //   (`familyBarStyle`), 끝 선 두께 · 자리 (`rangeLineWidth` · `rangeLinePosition`). 값이 없으면 그전 그림.
+  const style = familyBarStyle(ctx.props);
+  const bar = chartBarStyle(ctx.props);
+  const gap = ctx.props.barGap === undefined ? MARIMEKKO_GAP : bar.gap;
   const rangeLines = ctx.props.rangeLines !== false;
+  const rangeWidth =
+    typeof ctx.props.rangeLineWidth === "number"
+      ? bar.rangeLineWidth
+      : MARIMEKKO_RANGE_LINE;
   const ranges: PathMark[] = [];
   const plotW = outer.x + outer.w - left - 4;
   const y = linearScale([0, 100], [bottom, top]);
@@ -177,16 +192,38 @@ export function marimekkoScene(ctx: CategoryContext) {
         ...box,
         seriesIndex: colorOf(si),
         fillGradient: stackedBarGradient(box, "vertical", r2(ya)),
+        ...(style.radius > 0 ? { radius: style.radius } : {}),
+        ...style.effects,
       });
-      if (rangeLines)
+      if (rangeLines) {
+        const line = barRangeLine(
+          box,
+          "vertical",
+          r2(ya),
+          rangeWidth,
+          bar.rangeLinePosition,
+        );
         ranges.push({
           kind: "path",
-          d: barRangeLinePath(box, "vertical", r2(ya)),
+          d: line.d,
           bbox: box,
           strokeSeries: colorOf(si),
-          strokeWidth: MARIMEKKO_RANGE_LINE,
+          strokeWidth: line.width,
         });
+      }
       targets.push({
+        // 둥근 칸은 히트도 그린 모양 (waffle 과 같다 — 모서리 밖은 이웃 칸 · 바탕).
+        ...(style.radius > 0
+          ? { path: barRectPath(box.x, box.y, box.w, box.h, style.radius) }
+          : {}),
+        ...(style.guide
+          ? {
+              guideBar: familyGuideBar(
+                { x: x0, y: top, w, h: bottom - top },
+                style.radius,
+              ),
+            }
+          : {}),
         id: `seg-${ci}-${si}`,
         x: r2(x0 + w / 2),
         y: r2(yb),

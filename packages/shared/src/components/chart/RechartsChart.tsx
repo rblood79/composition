@@ -21,7 +21,9 @@ import {
   centerCaptionLabel,
   buildPieMarks,
   withChartPropMetrics,
-  barRangeLinePath,
+  barRangeLine,
+  chartBarBase,
+  seriesGoalEntry,
   barRectPath,
   CHART_GUIDE_BAR_OPACITY,
   chartBarPadding,
@@ -29,7 +31,6 @@ import {
   chartBarStyle,
   barFillGradient,
   chartDotPosition,
-  chartRangeLineWidth,
   chartPieShape,
   radarFillGradient,
   radarPath,
@@ -43,6 +44,7 @@ import {
   pointValueLabel,
   resolveAreaStack,
   type AreaOutline,
+  type ChartRangeLinePosition,
   type StackMode,
   CHART_INVALID_SETTINGS_TEXT,
   chartEdgeToEdge,
@@ -350,9 +352,9 @@ function plainBarShape(
     stripesMask?: string;
     glow?: boolean;
     scope?: string;
-    /** 모서리 (`barRadius`) · 값 끝 선 두께 (`rangeLines` — 0 이면 없음). scene `chartBarStyle` 과 같은 값. */
+    /** 모서리 (`barRadius`) · 값 끝 선 (`rangeLines` — 없으면 안 그림). scene `chartBarStyle` 과 같은 값. */
     radius?: number;
-    rangeLine?: number;
+    rangeLine?: { width: number; position: ChartRangeLinePosition };
     /** 누적 칸 gradient (`barFillGradient`) — scene 과 같은 쌓기 모드. */
     stackMode?: StackMode;
   } = {},
@@ -415,16 +417,18 @@ function plainBarShape(
       />
     );
     if (!fx.rangeLine) return rect;
-    // 값 끝 선 (reaviz `RangeLines`) — scene `buildBarMarks` 의 `ranges` 와 같은 path.
+    // 값 끝 선 (reaviz `RangeLines`) — scene `buildBarMarks` 의 `ranges` 와 같은 path · 두께.
+    const line = barRangeLine(
+      box,
+      orientation,
+      zero,
+      fx.rangeLine.width,
+      fx.rangeLine.position,
+    );
     return (
       <>
         {rect}
-        <path
-          d={barRangeLinePath(box, orientation, zero)}
-          fill="none"
-          stroke={fill}
-          strokeWidth={fx.rangeLine}
-        />
+        <path d={line.d} fill="none" stroke={fill} strokeWidth={line.width} />
       </>
     );
   };
@@ -657,7 +661,7 @@ function SeriesRechartsChart({
       horizontal ? [plot.y, plot.y + plot.h] : [plot.x, plot.x + plot.w],
       model.linear,
       chartEdgeToEdge(props.chartType),
-      chartBarPadding(props),
+      chartBarPadding(props, grid.series.length),
     );
     const value = linearScale(
       ticks.domain,
@@ -745,7 +749,7 @@ function SeriesRechartsChart({
       horizontal ? [plot.y, plot.y + plot.h] : [plot.x, plot.x + plot.w],
       model.linear,
       chartEdgeToEdge(props.chartType),
-      chartBarPadding(props),
+      chartBarPadding(props, grid.series.length),
     );
     const value = linearScale(
       ticks.domain,
@@ -985,7 +989,7 @@ function SeriesRechartsChart({
       horizontal ? [plot.y, plot.y + plot.h] : [plot.x, plot.x + plot.w],
       model.linear,
       chartEdgeToEdge(props.chartType),
-      chartBarPadding(props),
+      chartBarPadding(props, grid.series.length),
     );
     const value = linearScale(
       ticks.domain,
@@ -996,12 +1000,19 @@ function SeriesRechartsChart({
     const barStyle = chartBarStyle(props);
     // 점 자리 (scene `dotsAt` 과 같은 뜻 — 값 있는 점 중 첫 · 끝).
     const dotPosition = chartDotPosition(props);
-    const barShape = plainBarShape(props.orientation, value(0), {
+    const barShape = plainBarShape(props.orientation, chartBarBase(value), {
       ...(fxStripes ? { stripesMask: `${fxId}-mask` } : {}),
       glow: fxGlow,
       scope: fxId,
       radius: barStyle.radius,
-      rangeLine: barStyle.rangeLines ? chartRangeLineWidth(stackMode) : 0,
+      ...(barStyle.rangeLines
+        ? {
+            rangeLine: {
+              width: barStyle.rangeLineWidth,
+              position: barStyle.rangeLinePosition,
+            },
+          }
+        : {}),
       stackMode,
     });
     const barSlots = chartBarSlots(band.bandwidth, keys.length, barStyle.gap);
@@ -1016,6 +1027,7 @@ function SeriesRechartsChart({
       axisRight: layout.axisGutters.right,
       stackMode,
       fontSize,
+      seriesCount: metrics.seriesCount,
       dotRadius: metrics.pointRadius,
       referenceY: presentation.referenceLines[0]?.value,
     });
@@ -1146,9 +1158,18 @@ function SeriesRechartsChart({
             {dotPosition !== "all" && <ChartDotPositionStyle />}
             {props.chartType === "scatter"
               ? null
-              : extras.front.map((mark, i) =>
-                  renderMark(mark, `extra-front-${i}`),
-                )}
+              : extras.front.map((mark, i) => {
+                  // 범례 hover 흐리기 — 시리즈를 따르는 보강 mark (막대 목표) 도 그 색 번호로 감싼다.
+                  const k = markColorKey(mark);
+                  const node = renderMark(mark, `extra-front-${i}`);
+                  return k !== undefined && seriesFocus ? (
+                    <g key={`extra-front-${i}`} className={chartKeyClass(k)}>
+                      {node}
+                    </g>
+                  ) : (
+                    node
+                  );
+                })}
           </g>
         )}
       />
@@ -1204,16 +1225,17 @@ function SeriesRechartsChart({
                         },
                       ];
                     })()
-                  : payload.map((entry) => {
+                  : payload.flatMap((entry) => {
                       const si = keys.indexOf(String(entry.dataKey));
                       const ci = Number(entry.payload?.categoryIndex ?? 0);
                       const raw =
                         si >= 0
                           ? grid.series[si].values.get(ci)
                           : entry.payload?.raw;
-                      return {
-                        // 줄의 색 = 그 줄이 가리키는 mark 의 색 (범주색 · 강조 밖 중립 포함 — 그림과 같은 식).
-                        color: seriesVar(tooltipColorIndex(si, ci)),
+                      // 줄의 색 = 그 줄이 가리키는 mark 의 색 (범주색 · 강조 밖 중립 포함 — 그림과 같은 식).
+                      const color = seriesVar(tooltipColorIndex(si, ci));
+                      const row = {
+                        color,
                         label:
                           si >= 0
                             ? seriesLabel(grid.series[si], "series")
@@ -1223,6 +1245,21 @@ function SeriesRechartsChart({
                             ? formatValue(raw)
                             : String(raw ?? ""),
                       };
+                      // 막대 목표 줄 (3단계 D3b — scene 툴팁과 같은 helper).
+                      const goal =
+                        si >= 0
+                          ? seriesGoalEntry(grid, si, ci, "series", stackMode)
+                          : null;
+                      return goal
+                        ? [
+                            row,
+                            {
+                              color,
+                              label: goal.label,
+                              text: formatValue(goal.raw),
+                            },
+                          ]
+                        : [row];
                     })
               }
             />

@@ -598,7 +598,7 @@ export function computeChartScene(
     horizontal ? [plot.y, r2(plot.y + plot.h)] : [plot.x, r2(plot.x + plot.w)],
     model.linear,
     chartEdgeToEdge(props.chartType),
-    chartBarPadding(props),
+    chartBarPadding(props, grid.series.length),
   );
   const value = linearScale(
     ticks.domain,
@@ -772,6 +772,7 @@ export function computeChartScene(
     axisRight: axisGutters.right,
     stackMode,
     fontSize,
+    seriesCount: metrics.seriesCount,
     dotRadius: metrics.pointRadius,
     referenceY: presentation.referenceLines[0]?.value,
   });
@@ -852,6 +853,7 @@ export function computeChartScene(
       props.showTooltip && props.chartType !== "scatter"
         ? buildBandTooltip({
             grid,
+            stackMode,
             band,
             plot,
             orientation: props.orientation,
@@ -883,8 +885,8 @@ export function resolveCategoryBand(
   linear?: TickResult,
   /** 선 · 면 (`chartEdgeToEdge`) — 시간 · linear 축이 아닐 때만 읽는다. */
   edge = false,
-  /** 범주 사이 틈 비율 (`chartBarPadding` — 막대의 reaviz `padding`). 등간격 band 만 읽는다. */
-  paddingInner = 0.1,
+  /** 범주 사이 틈 (`chartBarPadding` — 막대의 reaviz `padding` · `groupPadding`). 등간격 band 만 읽는다. */
+  paddingInner: number | { px: number } = 0.1,
 ): {
   band: ReturnType<typeof bandScale>;
   timeAxis: {

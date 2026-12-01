@@ -399,8 +399,9 @@ describe("수리 검증", () => {
       { width: 360, height: 260 },
       CHART_DEFAULT_METRICS,
     );
+    // 두께 = min(3, 칸 길이) (reaviz `RangeLines` 안쪽 띠 — 3단계 D3a) — 0 으로 반올림된 칸도 선 mark 는 있다.
     const lines = (s.marks as PathMark[]).filter(
-      (m) => m.kind === "path" && m.strokeWidth === 3 && !m.fillSeries,
+      (m) => m.kind === "path" && m.strokeSeries !== undefined && !m.fillSeries,
     );
     expect(lines).toHaveLength(3);
   });

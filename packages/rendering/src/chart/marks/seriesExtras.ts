@@ -29,6 +29,8 @@ export { SIZE_RANGE_DEFAULT } from "./sizeRange";
 import { linearFit } from "./fit";
 import { bandCenter, seriesAxialPoints, splitRuns } from "./line";
 import { forecastFrom, resolveAnnotations } from "./annotations";
+import { chartBarSlots, chartBarStyle } from "./bar";
+import { markColorIndex } from "../budget";
 
 /**
  * ADR-306 Phase 6 — 범위 띠를 그리기 시작하는 범주 (ztd `bandStartIndex`). `forecast` 면 예측 주석의 시작
@@ -59,6 +61,8 @@ export interface SeriesExtraInput {
     ChartProps,
     | "chartType"
     | "orientation"
+    | "barGap"
+    | "colorBy"
     | "curve"
     | "endLabels"
     | "sizeField"
@@ -83,6 +87,8 @@ export interface SeriesExtraInput {
   axisRight: number;
   stackMode: StackMode;
   fontSize: number;
+  /** 팔레트 길이 (`metrics.seriesCount`) — 막대 목표의 범례 색 번호 (`markColorIndex`, 막대와 같은 식). */
+  seriesCount: number;
   /** 산점도 점 기본 반지름 (`dotRadius`). */
   dotRadius: number;
   /** 사분면 가로 기준 — 값 축 기준선의 첫 값 (없으면 y 평균). */
@@ -119,7 +125,77 @@ export function buildSeriesExtraMarks(
   const t = input.props.chartType;
   if (t === "line" || t === "area") return lineExtras(input);
   if (t === "scatter") return scatterExtras(input);
+  if (t === "bar") return barTargetMarks(input);
   return EMPTY;
+}
+
+/** 목표선 두께 — reaviz `BarTargetMarker` `targetStrokeWidth` 2 (bullet 과 같다). */
+const BAR_TARGET_WIDTH = 2;
+/** 값 ↔ 목표 차이 띠 두께 — reaviz `deltaStrokeWidth` 1. */
+const BAR_TARGET_DELTA = 1;
+
+/**
+ * 막대 목표 표시 (3단계 D3b — reaviz `Bar` `targetMarker` · `BarTargetMarker`): 목표 자리에 막대 폭의 2 px 선 (색은
+ * 기준선 역할 — reaviz 는 `#fff` 고정), 값 끝 ↔ 목표 사이 막대 가운데 1 px 띠. 띠 색은 bullet 과 같은 뜻 — 못 미치면
+ * negative · 넘거나 같으면 positive (reaviz 는 세로 · 가로에서 뜻이 반대로 읽힌다 — 화면 좌표 비교). 나란히 막대만
+ * (누적 칸에는 목표 뜻이 없다). 막대 자리는 `buildBarMarks` 와 같은 칸 나눔 (`chartBarSlots`).
+ */
+function barTargetMarks(input: SeriesExtraInput): SeriesExtraMarks {
+  const { props, grid, band, value, stackMode } = input;
+  if (stackMode !== "none") return EMPTY;
+  const horizontal = props.orientation === "horizontal";
+  const slots = chartBarSlots(
+    band.bandwidth,
+    grid.series.length,
+    chartBarStyle(props).gap,
+  );
+  const front: Mark[] = [];
+  grid.series.forEach((series, si) => {
+    const goals = series.extras?.goal;
+    if (!goals) return;
+    for (const [ci, goal] of goals) {
+      const at = band.at(ci) + (slots.size + slots.gap) * si;
+      // 범례 hover 흐리기 — 그 막대와 같은 색 번호 (`buildBarMarks` 의 `colorOf`).
+      const colorKey = markColorIndex(
+        grid,
+        ci,
+        series.seriesIndex,
+        props.colorBy === "category",
+        Math.max(1, input.seriesCount),
+      );
+      const g = r2(value(goal));
+      const v = series.values.get(ci);
+      if (v !== undefined && v !== goal) {
+        const end = r2(value(v));
+        if (Math.abs(end - g) >= 0.01) {
+          const mid = r2(at + slots.size / 2 - BAR_TARGET_DELTA / 2);
+          const lo = Math.min(end, g);
+          const len = r2(Math.abs(end - g));
+          front.push({
+            kind: "rect",
+            ...(horizontal
+              ? { x: lo, y: mid, w: len, h: BAR_TARGET_DELTA }
+              : { x: mid, y: lo, w: BAR_TARGET_DELTA, h: len }),
+            seriesIndex: series.seriesIndex,
+            colorKey,
+            fillPaint: v < goal ? "negative" : "positive",
+          });
+        }
+      }
+      const a = r2(at);
+      const b = r2(at + slots.size);
+      front.push({
+        kind: "line",
+        ...(horizontal
+          ? { x1: g, y1: a, x2: g, y2: b }
+          : { x1: a, y1: g, x2: b, y2: g }),
+        role: "reference",
+        width: BAR_TARGET_WIDTH,
+        colorKey,
+      });
+    }
+  });
+  return front.length > 0 ? { back: [], dots: null, front } : EMPTY;
 }
 
 function lineExtras(input: SeriesExtraInput): SeriesExtraMarks {

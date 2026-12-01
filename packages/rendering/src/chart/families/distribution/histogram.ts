@@ -40,6 +40,8 @@ import {
   percentile,
 } from "../stats";
 import {
+  familyBarStyle,
+  familyGuideBar,
   invalidScene,
   noDataScene,
   sceneOf,
@@ -541,16 +543,21 @@ export function histogramScene(ctx: CategoryContext) {
     axes.push(valueAxisY(ctx, dom, yTicks, yv, outer.x + left, xr, fx));
 
   // 막대 (step 이 아니면) — 그룹이 있으면 채움 그룹 하나, 없으면 기준이 걸친 구간을 두 색으로.
+  // 3단계 D3c — 공용 Bar 옵션 (`familyBarStyle` — 모서리 · 최소 길이 · 빗금 · 번짐 · 배경 막대). 구간은 값 축 위에 붙어
+  //   있어 범주 틈 (`barPadding`) 은 읽지 않는다.
+  const barStyle = familyBarStyle(props);
   if (!step && !dots)
     bins.forEach((b, i) => {
       const xa = X(b.x0) + 0.5;
       const xb = X(b.x1) - 0.5;
       const w = xb - xa;
       const cnt = b.counts[fillK];
-      if (w <= 0 || cnt <= 0) return;
-      const at = yTop(cnt, y(cnt));
+      // 0 개 구간도 최소 길이가 있으면 그린다 (시리즈 막대의 값 0 과 같다 — Recharts `minPointSize`).
+      if (w <= 0 || (cnt <= 0 && !(barStyle.minHeight > 0))) return;
+      let at = yTop(cnt, y(cnt));
+      if (!(base - at >= barStyle.minHeight)) at = base - barStyle.minHeight;
       // 모서리 0 — reaviz `Bar` `rx` 0 (2026-12-01 기본값 맞추기, 그전 2). 구간 사이 1px 은 reaviz 와 같다.
-      const r = 0;
+      const r = barStyle.radius;
       const sh = th !== null && !grouped && !picked ? pastShare(b, th, log) : 0;
       const bbox = (x: number, ww: number) => ({
         x: r2(x),
@@ -567,9 +574,10 @@ export function histogramScene(ctx: CategoryContext) {
         marks.push({
           kind: "path",
           brighten: [`bin-${i}`],
-          d: roundRectPath(xa, at, w, base - at, { tl: r, tr: r }),
+          d: roundRectPath(xa, at, w, base - at, r),
           bbox: bbox(xa, w),
           ...gradient(xa, w),
+          ...barStyle.effects,
           ...chartSeriesFill(
             groupItem(fillK),
             sh >= 1 || hiBins.has(i) ? "accent" : "neutral",
@@ -582,17 +590,19 @@ export function histogramScene(ctx: CategoryContext) {
         {
           kind: "path",
           brighten: [`bin-${i}`],
-          d: roundRectPath(xa, at, cut - xa, base - at, { tl: r }),
+          d: roundRectPath(xa, at, cut - xa, base - at, { tl: r, bl: r }),
           bbox: bbox(xa, cut - xa),
           ...gradient(xa, cut - xa),
+          ...barStyle.effects,
           fillPaint: "neutral",
         },
         {
           kind: "path",
           brighten: [`bin-${i}`],
-          d: roundRectPath(cut, at, xb - cut, base - at, { tr: r }),
+          d: roundRectPath(cut, at, xb - cut, base - at, { tr: r, br: r }),
           bbox: bbox(cut, xb - cut),
           ...gradient(cut, xb - cut),
+          ...barStyle.effects,
           fillPaint: "accent",
         },
       );
@@ -797,7 +807,17 @@ export function histogramScene(ctx: CategoryContext) {
     samples[k].n ? `${Math.round((v / samples[k].n) * 1000) / 10}%` : "0%";
   const targets: ChartTarget[] = bins.map((b, i) => {
     const tallest = Math.max(...b.counts);
+    const xa = X(b.x0) + 0.5;
+    const xw = X(b.x1) - 0.5 - xa;
     return {
+      ...(barStyle.guide && !step && !dots && xw > 0
+        ? {
+            guideBar: familyGuideBar(
+              { x: xa, y: top, w: xw, h: base - top },
+              barStyle.radius,
+            ),
+          }
+        : {}),
       id: `bin-${i}`,
       x: r2((X(b.x0) + X(b.x1)) / 2),
       y: r2(dots ? base - Math.ceil(tallest / unit) * pitch : y(tallest)),

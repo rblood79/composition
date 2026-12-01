@@ -216,6 +216,12 @@ const CARTESIAN: readonly ChartForm[] = [
   summed(group(CATEGORY, VALUE, SERIES), BY_SERIES),
   summed(columns(CATEGORY, VALUES), BY_CATEGORY),
 ];
+// 막대 — 목표 (3단계 D3b · reaviz `BarTargetMarker` 의 `data.target`). group 형태만 (columns 는 값 열마다 목표 열을 짝지을
+//   칸이 없다). radar 와 나눠 쓰던 `CARTESIAN` 에 넣으면 radar 패널에도 칸이 생긴다.
+const BAR_FORMS: readonly ChartForm[] = [
+  summed(group(CATEGORY, VALUE, SERIES, use("goalField", false)), BY_SERIES),
+  summed(columns(CATEGORY, VALUES), BY_CATEGORY),
+];
 const CARTESIAN_BANDS: readonly ChartForm[] = [
   summed(group(CATEGORY, VALUE, SERIES, ...BANDS), BY_SERIES),
   summed(columns(CATEGORY, VALUES, ...BANDS), BY_CATEGORY),
@@ -238,7 +244,7 @@ const FLOW = [use("sourceField", true), use("targetField", true), VALUE];
  * 않는다 — Phase 2). 행 정책은 같은 모양의 종류가 같은 정책이다 (범주 × 값은 bar 와 같이 합산 — Phase 3).
  */
 export const CHART_FORMS = {
-  bar: CARTESIAN,
+  bar: BAR_FORMS,
   line: CARTESIAN_BANDS,
   area: CARTESIAN_BANDS,
   radar: CARTESIAN,

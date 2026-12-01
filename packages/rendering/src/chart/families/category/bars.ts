@@ -9,6 +9,7 @@
  */
 import { chartFunnelOrientation } from "../../authoring";
 import { areaFillGradient } from "../../marks/area";
+import { applyBarMinLength, chartBarStyle } from "../../marks/bar";
 import { circlePath } from "../../marks/dots";
 import { monotoneTangents } from "../../curves";
 import {
@@ -36,7 +37,8 @@ import {
   argMax,
   argMin,
   bandLayout,
-  FAMILY_BAR_PADDING,
+  familyBarStyle,
+  familyGuideBar,
   categoryLabels,
   finiteExtent,
   invalidScene,
@@ -1279,15 +1281,17 @@ export function paretoScene(ctx: CategoryContext) {
   const bottom = outer.y + outer.h - (fontSize + 10);
   const y = linearScale([0, 100], [bottom, top]);
   // 막대 틈 · 모서리 = reaviz `BarSeries` `padding` 0.1 · `Bar` `rx` 0 (2026-12-01 기본값 맞추기 — 그전 28 % · 4).
+  //   3단계 D3c — `barPadding` · `barRadius` · `barMinHeight` · `fillPattern` · `glow` · `guideBar` (`familyBarStyle`).
+  const style = familyBarStyle(props);
   const band = bandLayout(
     bars.length,
     left + 4,
     right,
-    FAMILY_BAR_PADDING,
-    FAMILY_BAR_PADDING,
+    style.padding,
+    style.padding,
   );
   const bw = band.bandwidth;
-  const radius = 0;
+  const radius = style.radius;
   const marks: Mark[] = [];
   const overlay: Mark[] = [];
   const targets: ChartTarget[] = [];
@@ -1314,29 +1318,36 @@ export function paretoScene(ctx: CategoryContext) {
     },
   );
   bars.forEach((b, k) => {
-    const yy = y(b.share);
-    const bbox = {
-      x: r2(band.at(k)),
-      y: r2(yy),
-      w: r2(bw),
-      h: r2(Math.max(0, bottom - yy)),
+    const box = {
+      x: band.at(k),
+      y: y(b.share),
+      w: bw,
+      h: Math.max(0, bottom - y(b.share)),
     };
+    applyBarMinLength(box, b.value, "vertical", style.minHeight);
+    const bbox = { x: r2(box.x), y: r2(box.y), w: r2(box.w), h: r2(box.h) };
     marks.push({
       kind: "path",
       brighten: [`row-${b.row}`],
-      d: roundRectPath(band.at(k), yy, bw, Math.max(0, bottom - yy), {
-        tl: radius,
-        tr: radius,
-      }),
+      d: roundRectPath(box.x, box.y, box.w, box.h, radius),
       bbox,
       fillPaint: b.hi ? "accent" : "neutral",
       // 기본 막대와 같은 gradient (바닥선 쪽 0.3 → 80 % 지점 1 — 사용자 결정 2026-11-30).
       fillGradient: areaFillGradient(bbox, "vertical", bottom),
+      ...style.effects,
     });
     targets.push({
+      ...(style.guide
+        ? {
+            guideBar: familyGuideBar(
+              { x: band.at(k), y: top, w: bw, h: bottom - top },
+              radius,
+            ),
+          }
+        : {}),
       id: `row-${b.row}`,
       x: centers[k],
-      y: r2(Math.min(yy, y(b.cum))),
+      y: r2(Math.min(y(b.share), y(b.cum))),
       rect: {
         x: r2(band.at(k) - (band.step - bw) / 2),
         y: r2(top),
@@ -1482,6 +1493,9 @@ export function waterfallScene(ctx: CategoryContext) {
   const { outer, fontSize } = ctx.frame;
   if (model.steps.length === 0 || outer.w <= 0 || outer.h <= 0)
     return noDataScene(ctx);
+  // 3단계 D3d — 가로 방향 (reaviz `Bar` `layout` — 전수 대조 항목 13). 값이 없으면 세로 (그전 그대로).
+  if (ctx.props.orientation === "horizontal")
+    return waterfallHorizontalScene(ctx, model);
   const { props, input } = ctx;
   const fx = input.formatValue;
   const signed = (v: number) =>
@@ -1499,15 +1513,18 @@ export function waterfallScene(ctx: CategoryContext) {
   const bottom = outer.y + outer.h - (fontSize + 10);
   const y = linearScale(model.domain, [bottom, top]);
   // 막대 틈 · 모서리 = reaviz `BarSeries` `padding` 0.1 · `Bar` `rx` 0 (2026-12-01 기본값 맞추기 — 그전 34 % · 4).
+  //   3단계 D3c — 공용 Bar 옵션 (`familyBarStyle`) · 값 글자 자리 (`valueLabelPosition`).
+  const style = familyBarStyle(props);
+  const labelAt = chartBarStyle(props).labelPosition;
   const band = bandLayout(
     steps.length,
     left + 4,
     right,
-    FAMILY_BAR_PADDING,
-    FAMILY_BAR_PADDING,
+    style.padding,
+    style.padding,
   );
   const bw = band.bandwidth;
-  const radius = 0;
+  const radius = style.radius;
   const marks: Mark[] = [];
   const lines: LineMark[] = [];
   const labels: TextMark[] = [];
@@ -1522,9 +1539,24 @@ export function waterfallScene(ctx: CategoryContext) {
     const bx = band.at(k);
     const ya = y(s.start);
     const yb = y(s.end);
-    const top0 = Math.min(ya, yb);
-    const h = Math.max(Math.abs(yb - ya), 1);
-    const up = s.total || s.value >= 0;
+    let top0 = Math.min(ya, yb);
+    let h = Math.max(Math.abs(yb - ya), 1);
+    // 막대가 출발 값에서 어느 쪽으로 가는가 — 합계도 값의 부호 (음수 합계는 0 아래로 — 글자를 그 끝 밖에, Codex 판독
+    //   2026-12-01. 그전 합계는 늘 위로 봐 음수 합계 글자가 0 쪽에 붙었다).
+    const up = s.value >= 0;
+    // 최소 길이 (`barMinHeight`) — 떠 있는 막대는 출발 값 (`start`) 에서 값 쪽으로 늘린다 (시리즈 막대의 바닥선 쪽
+    //   끝을 두는 규칙 — `applyBarMinLength`).
+    //   늘린 끝은 그림 영역 안까지 (`top` ~ `bottom`) — 넘기면 막대 · 값 글자가 범주 이름 줄을 덮는다 (Codex 판독
+    //   2026-12-01).
+    if (style.minHeight > Math.abs(yb - ya)) {
+      if (s.value >= 0) {
+        top0 = Math.max(top, ya - style.minHeight);
+        h = Math.max(h, ya - top0);
+      } else {
+        top0 = ya;
+        h = Math.max(h, Math.min(style.minHeight, bottom - ya));
+      }
+    }
     const paint =
       s.total || picked?.has(k)
         ? "accent"
@@ -1534,13 +1566,7 @@ export function waterfallScene(ctx: CategoryContext) {
     marks.push({
       kind: "path",
       brighten: [`step-${k}`],
-      d: roundRectPath(
-        bx,
-        top0,
-        bw,
-        h,
-        up ? { tl: radius, tr: radius } : { bl: radius, br: radius },
-      ),
+      d: roundRectPath(bx, top0, bw, h, radius),
       bbox: { x: r2(bx), y: r2(top0), w: r2(bw), h: r2(h) },
       fillPaint: paint,
       // 기본 막대와 같은 gradient — 떠 있는 막대는 출발 값 (`start`) 쪽이 옅다 (사용자 결정 2026-11-30).
@@ -1549,6 +1575,7 @@ export function waterfallScene(ctx: CategoryContext) {
         "vertical",
         ya,
       ),
+      ...style.effects,
     });
     if (props.connectors !== false && k + 1 < steps.length) {
       const lvl = r2(Math.round(y(s.end)) + 0.5);
@@ -1567,13 +1594,38 @@ export function waterfallScene(ctx: CategoryContext) {
       labels.push({
         kind: "text",
         x: r2(bx + bw / 2),
-        y: r2(up ? top0 - fontSize * 0.8 : top0 + h + fontSize * 0.9),
+        // 자리 (reaviz `BarLabel` `position`): top = 값 끝 밖 (그전 그대로), center = 막대 가운데, bottom = 출발 쪽 안.
+        //   아래로 가는 막대의 끝 밖 글자가 그림 바닥을 넘으면 (값 축 최솟값 — 범주 이름 줄과 겹친다) 막대 끝 안쪽, 막대가
+        //   글자보다 낮으면 막대 위 (Codex 판독 2026-12-01 — `barValueLabel` 의 안으로 뒤집기와 같은 규칙).
+        y: r2(
+          labelAt === "center"
+            ? top0 + h / 2
+            : labelAt === "bottom"
+              ? up
+                ? top0 + h - fontSize * 0.8
+                : top0 + fontSize * 0.8
+              : up
+                ? top0 - fontSize * 0.8
+                : top0 + h + fontSize * 1.4 <= bottom
+                  ? top0 + h + fontSize * 0.9
+                  : h >= fontSize * 1.8
+                    ? top0 + h - fontSize * 0.8
+                    : top0 - fontSize * 0.8,
+        ),
         text: s.total ? fx(s.value) : signed(s.value),
         anchor: "middle",
         baseline: "middle",
         role: s.total ? "value" : "tick",
       });
     targets.push({
+      ...(style.guide
+        ? {
+            guideBar: familyGuideBar(
+              { x: bx, y: top, w: bw, h: bottom - top },
+              radius,
+            ),
+          }
+        : {}),
       id: `step-${k}`,
       x: r2(bx + bw / 2),
       y: r2(top0),
@@ -1604,6 +1656,216 @@ export function waterfallScene(ctx: CategoryContext) {
       steps.map((s) => s.label),
       steps.map((_, k) => band.at(k) + bw / 2),
       bottom + fontSize * 0.5 + 6,
+    ),
+  ];
+  return sceneOf(ctx, {
+    marks: [...lines, ...marks, ...labels],
+    axes,
+    targets,
+  });
+}
+
+/**
+ * waterfall 가로 (3단계 D3d) — 단계가 위에서 아래로, 값 축은 아래 (`valueAxisX`), 단계 이름은 왼쪽 열 (lollipop 가로와
+ * 같은 자리). 막대 · 연결선 · 값 글자 · 최소 길이 · 배경 막대는 세로와 같은 규칙을 축만 바꿔 쓴다: 증가는 오른쪽으로,
+ * 감소는 왼쪽으로, 연결선은 앞 단계의 끝 값에서 세로 점선.
+ */
+function waterfallHorizontalScene(
+  ctx: CategoryContext,
+  model: NonNullable<ReturnType<typeof waterfallModel>>,
+) {
+  const { outer, fontSize } = ctx.frame;
+  const { props, input } = ctx;
+  const fx = input.formatValue;
+  const signed = (v: number) =>
+    v > 0 ? `+${fx(v)}` : v < 0 ? `−${fx(-v)}` : fx(0);
+  const style = familyBarStyle(props);
+  const labelAt = chartBarStyle(props).labelPosition;
+  const bottomRoom = fontSize + 8;
+  const top = outer.y + 4;
+  const bottom = outer.y + outer.h - bottomRoom;
+  const minStep = Math.max(8, ctx.metrics.minSlot);
+  const fit = Math.max(1, Math.floor((bottom - top) / minStep));
+  const steps = model.steps.slice(0, fit);
+  truncated(ctx, steps.length, model.steps.length);
+  const textOf = (st: WaterfallStep) =>
+    st.total ? fx(st.value) : signed(st.value);
+  const labelW = Math.min(
+    outer.w * 0.32,
+    Math.max(...steps.map((st) => approxTextWidth(st.label, fontSize)), 24) +
+      10,
+  );
+  // 값 글자가 막대 끝 밖 (Top) 이면 양쪽에 그 폭을 비운다 — 감소는 왼쪽 밖. 좁은 차트에서는 값 축 폭의 40 % 까지만
+  //   (양쪽 글자 자리가 값 축보다 넓으면 범위가 뒤집혀 막대가 차트 밖으로 나갔다 — Codex 판독 2026-12-01). 그래도
+  //   글자가 밖으로 나가면 아래에서 막대 안으로 뒤집는다.
+  const left = outer.x + labelW + 6;
+  const right = outer.x + outer.w;
+  const pad = Math.min(
+    props.showValueLabels && labelAt === "top"
+      ? Math.max(
+          ...steps.map((st) => approxTextWidth(textOf(st), fontSize)),
+          10,
+        ) + 10
+      : 8,
+    Math.max(0, (right - left) * 0.4),
+  );
+  const x = linearScale(model.domain, [left + pad, right - pad]);
+  const band = bandLayout(
+    steps.length,
+    top,
+    bottom,
+    style.padding,
+    style.padding,
+  );
+  const bh = band.bandwidth;
+  const radius = style.radius;
+  const marks: Mark[] = [];
+  const lines: LineMark[] = [];
+  const labels: TextMark[] = [];
+  const targets: ChartTarget[] = [];
+  const picked = highlightSet(
+    props.highlight,
+    steps.map((st) => st.label),
+    steps.map((st) => (st.total ? -Infinity : st.value)),
+  );
+  steps.forEach((st, k) => {
+    const by = band.at(k);
+    const xa = x(st.start);
+    const xb = x(st.end);
+    let left0 = Math.min(xa, xb);
+    let w = Math.max(Math.abs(xb - xa), 1);
+    const up = st.value >= 0;
+    // 늘린 끝은 값 축 범위 안까지 (세로와 같다) — 양 끝 `pad` 는 끝 밖 값 글자 자리라 막대가 들어가면 글자가 이름 열
+    //   · 차트 밖으로 밀린다 (Codex 판독 2026-12-01).
+    if (style.minHeight > Math.abs(xb - xa)) {
+      if (st.value >= 0) {
+        left0 = xa;
+        w = Math.max(w, Math.min(style.minHeight, right - pad - xa));
+      } else {
+        left0 = Math.max(left + pad, xa - style.minHeight);
+        w = Math.max(w, xa - left0);
+      }
+    }
+    const paint =
+      st.total || picked?.has(k)
+        ? "accent"
+        : st.value >= 0
+          ? "positive"
+          : "negative";
+    const bbox = { x: r2(left0), y: r2(by), w: r2(w), h: r2(bh) };
+    marks.push({
+      kind: "path",
+      brighten: [`step-${k}`],
+      d: roundRectPath(left0, by, w, bh, radius),
+      bbox,
+      fillPaint: paint,
+      fillGradient: areaFillGradient(bbox, "horizontal", xa),
+      ...style.effects,
+    });
+    if (props.connectors !== false && k + 1 < steps.length) {
+      const lvl = r2(Math.round(x(st.end)) + 0.5);
+      lines.push({
+        kind: "line",
+        x1: lvl,
+        y1: r2(by + bh),
+        x2: lvl,
+        y2: r2(band.at(k + 1)),
+        role: "grid",
+        dash: [2, 3],
+      });
+    }
+    labels.push({
+      kind: "text",
+      x: r2(outer.x + labelW),
+      y: r2(by + bh / 2),
+      text: fitText(st.label, labelW - 4, fontSize),
+      anchor: "end",
+      baseline: "middle",
+      role: "legend",
+    });
+    // 막대가 글자 줄보다 낮으면 값 글자가 이웃과 포개진다 — 내지 않는다 (툴팁에 남는다).
+    if (props.showValueLabels && band.step >= fontSize * 1.2) {
+      const end = left0 + w;
+      const tw = approxTextWidth(textOf(st), fontSize);
+      // 끝 밖 (Top) 글자가 차트 오른쪽 · 이름 열을 넘으면 막대 끝 안쪽, 막대가 글자보다 좁으면 경계에 붙인다
+      //   (시리즈 막대 `barValueLabel` 의 안으로 뒤집기와 같은 규칙 — Codex 판독 2026-12-01).
+      //   값 축이 글자보다 좁으면 어디에도 들어가지 않는다 — 내지 않는다 (툴팁에 남는다 — 세로의 좁은 칸과 같다).
+      const fits = right - left >= tw;
+      const outside = (): [number, "start" | "end"] | null =>
+        up
+          ? end + 6 + tw <= right
+            ? [end + 6, "start"]
+            : w >= tw + 8
+              ? [end - 4, "end"]
+              : fits
+                ? [right, "end"]
+                : null
+          : left0 - 6 - tw >= left
+            ? [left0 - 6, "end"]
+            : w >= tw + 8
+              ? [left0 + 4, "start"]
+              : fits
+                ? [left, "start"]
+                : null;
+      const place: [number, "start" | "middle" | "end"] | null =
+        labelAt === "center"
+          ? [left0 + w / 2, "middle"]
+          : labelAt === "bottom"
+            ? up
+              ? [left0 + 4, "start"]
+              : [end - 4, "end"]
+            : outside();
+      if (place !== null)
+        labels.push({
+          kind: "text",
+          x: r2(place[0]),
+          y: r2(by + bh / 2),
+          text: textOf(st),
+          anchor: place[1],
+          baseline: "middle",
+          role: st.total ? "value" : "tick",
+        });
+    }
+    targets.push({
+      ...(style.guide
+        ? {
+            guideBar: familyGuideBar(
+              { x: left, y: by, w: right - left, h: bh },
+              radius,
+            ),
+          }
+        : {}),
+      id: `step-${k}`,
+      x: r2(up ? left0 + w : left0),
+      y: r2(by),
+      rect: {
+        x: r2(left),
+        y: r2(by - (band.step - bh) / 2),
+        w: r2(right - left),
+        h: r2(band.step),
+      },
+      rows: st.row >= 0 ? [st.row] : [],
+      title: st.label,
+      entries: st.total
+        ? [{ label: "Total", text: fx(st.value), paint }]
+        : [
+            {
+              label: st.value >= 0 ? "Increase" : "Decrease",
+              text: signed(st.value),
+              paint,
+            },
+            { label: "Cumulative", text: fx(st.end) },
+          ],
+    });
+  });
+  const axes: AxisScene[] = [
+    valueAxisX(
+      ctx,
+      model.domain,
+      x,
+      top,
+      bottom,
+      Math.max(2, Math.round((right - left) / 120)),
     ),
   ];
   return sceneOf(ctx, {

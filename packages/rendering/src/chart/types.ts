@@ -590,6 +590,15 @@ export interface ChartProps {
   guideBar?: boolean;
   /** 막대 값 끝 선 (bar, 기본 false — reaviz `Bar` `rangeLines` · `RangeLines`). */
   rangeLines?: boolean;
+  /** 값 끝 선 두께 px (bar, 기본 누적 3 · 그 밖 1 · 1 ~ 10 — reaviz `RangeLines` `strokeWidth`, 3단계 D3a). */
+  rangeLineWidth?: number;
+  /** 값 끝 선 자리 (bar, 기본 top = 값 쪽 끝 · bottom = 바닥선 쪽 — reaviz `RangeLines` `position`). */
+  rangeLinePosition?: "top" | "bottom";
+  /**
+   * 묶음 사이 틈 px (bar 나란히 · 시리즈 둘 이상, 0 ~ 100 — reaviz `BarSeries` `groupPadding`, 3단계 D3a). 없으면
+   * `barPadding` (칸의 %).
+   */
+  groupPadding?: number;
   /** 막대 값 글자 자리 (bar, 기본 top — reaviz `BarLabel` `position`). */
   valueLabelPosition?: "top" | "center" | "bottom";
   /** 조각 바깥 반지름 ∝ 값 (pie, 기본 false — reaviz `PieArcSeries` `explode`). */
@@ -904,6 +913,11 @@ export const CHART_PAINT_ROLES: readonly ChartPaintRole[] = [
 export interface RectMark {
   kind: "rect";
   /**
+   * 범례 hover 흐리기의 색 번호 (DOM `chart-key-N` — `markColorKey`). 역할 색 (`fillPaint`) 칠이라도 시리즈를 따르는 mark
+   * (막대 목표의 차이 띠 — 3단계 D3b). Skia 는 읽지 않는다.
+   */
+  colorKey?: number;
+  /**
    * 차트 hover 강조 (reaviz `Bar` · `PieArc` · `TreeMapRect` · `HeatmapCell` 대조, 사용자 2026-11-30) — 이 mark 가
    * 밝아지는 가리킨 대상 (`ChartTarget.id`) 목록. 대상을 가리키는 동안 DOM 이 Recharts 막대 · 호와 같은 밝기 filter
    * (`CHART_ACTIVE_BAR_BRIGHTNESS`) 를 건다. Skia 는 읽지 않는다 (hover 없음).
@@ -1100,6 +1114,8 @@ export interface TextMark {
 
 export interface LineMark {
   kind: "line";
+  /** 범례 hover 흐리기의 색 번호 (`RectMark.colorKey` 와 같다 — 막대 목표선). Skia 는 읽지 않는다. */
+  colorKey?: number;
   /**
    * 차트 hover 강조 (`RectMark.brighten` 과 같다 — 막대선 · 수염 · 심지 · 연결선, 사용자 2026-12-01). DOM 이 같은 밝기
    * filter 를 건다. Skia 는 읽지 않는다.
@@ -1295,6 +1311,11 @@ export interface ChartTarget {
    * scene mark 가 아니다 — Canvas 에는 hover 가 없다.
    */
   guide?: { y0: number; y1: number };
+  /**
+   * 가리키면 DOM 이 이 path 를 그림 아래에 격자 색 0.15 로 칠한다 (reaviz `GuideBar` — family 막대 종류의 `guideBar`,
+   * 3단계 D3c). 막대 자리의 값 축 전체. scene mark 가 아니다 — Canvas 에는 hover 가 없다.
+   */
+  guideBar?: { d: string; bbox: Rect };
   rows: readonly number[];
   /**
    * ADR-306 Phase 6 — 범주 축 종류 (candlestick) 의 범주 이름 · 대표 값 (종가). DOM 의 범위 선택 · 동기화가

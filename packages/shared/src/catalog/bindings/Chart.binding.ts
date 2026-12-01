@@ -108,6 +108,41 @@ const NOT_PIE_OR_HOLE = {
   ],
 };
 const GAUGE = { key: "chartType", equals: "gauge" };
+/** 값 끝 선이 켜짐 — 켰거나, 값이 없어도 켜지는 누적 막대 (`chartBarStyle`). */
+const RANGE_LINES_ON = {
+  any: [
+    { key: "rangeLines", truthy: true },
+    { key: "stackType", oneOf: ["stacked", "expand"] },
+    { key: "chartType", equals: "marimekko" },
+  ],
+};
+/**
+ * 막대 모양 옵션 (모서리 · 최소 길이 · 빗금 · 번짐 · 배경 막대) — histogram 은 막대 모양 (`shape` bar) 일 때만 막대를
+ * 그린다 (3단계 D3c). 나머지 종류는 읽는 종류면 보인다.
+ */
+const barShaped = (prop: Parameters<typeof chartTypesReading>[0]) => ({
+  all: [
+    readingIs(prop),
+    {
+      any: [
+        {
+          key: "chartType",
+          oneOf: reading(prop).filter((t) => t !== "histogram"),
+        },
+        { key: "shape", equals: "bar" },
+        { key: "shape", truthy: false },
+      ],
+    },
+  ],
+});
+const notBar = (types: string[]): string[] => types.filter((t) => t !== "bar");
+/** 나란히 막대 (누적 · 100 % 누적이 아님). */
+const DODGED = {
+  any: [
+    { key: "stackType", equals: "dodged" },
+    { key: "stackType", truthy: false },
+  ],
+};
 /** ring 모양이 아닌 gauge 또는 gauge 가 아닌 차트 — ring 은 끝 값 글자가 없다 (모양 없는 gauge = ring). */
 const NOT_GAUGE_RING = {
   any: [
@@ -240,17 +275,40 @@ export const chartBinding: PrimitiveBinding = {
       ...CHART_ROLE_ACCEPTS,
       // 기본값을 두지 않는다 — gauge 는 비면 0 (`kpi.ts`), candlestick 은 비면 자동 범위다. 0 을 기본값으로
       //   적으면 Library 표본 · 패널이 candlestick 가격 축을 0 부터 그린다 (ADR-306 Phase 4 live).
+      // bar (3단계 D3a): 하한은 나란히 막대만, 상한은 100 % 누적이 아닐 때만 (`chartValueTicks`).
       valueMin: {
         kind: "number",
         label: "Min Value",
         section: "appearance",
-        visibleWhen: readingIs("valueMin"),
+        visibleWhen: {
+          all: [
+            readingIs("valueMin"),
+            {
+              any: [
+                { key: "chartType", oneOf: notBar(reading("valueMin")) },
+                { key: "stackType", equals: "dodged" },
+                { key: "stackType", truthy: false },
+              ],
+            },
+          ],
+        },
       },
       valueMax: {
         kind: "number",
         label: "Max Value",
         section: "appearance",
-        visibleWhen: readingIs("valueMax"),
+        visibleWhen: {
+          all: [
+            readingIs("valueMax"),
+            {
+              any: [
+                { key: "chartType", oneOf: notBar(reading("valueMax")) },
+                { key: "stackType", oneOf: ["dodged", "stacked"] },
+                { key: "stackType", truthy: false },
+              ],
+            },
+          ],
+        },
       },
       centerLabel: {
         kind: "string",
@@ -870,7 +928,7 @@ export const chartBinding: PrimitiveBinding = {
         max: 50,
         step: 1,
         defaultWhen: [{ when: readingIs("barRadius"), value: 0 }],
-        visibleWhen: readingIs("barRadius"),
+        visibleWhen: barShaped("barRadius"),
       },
       barPadding: {
         kind: "number",
@@ -890,9 +948,11 @@ export const chartBinding: PrimitiveBinding = {
         min: 0,
         max: 40,
         step: 1,
-        // meter 칸 사이 기본 15 (reaviz `Meter` `gap`) · 막대는 0.
+        // meter 칸 사이 기본 15 (reaviz `Meter` `gap`) · marimekko 열 사이 10 (reaviz `MarimekkoBarSeries` `padding`,
+        //   3단계 D3c) · 막대는 0.
         defaultWhen: [
           { when: { key: "chartType", equals: "meter" }, value: 15 },
+          { when: { key: "chartType", equals: "marimekko" }, value: 10 },
           { when: readingIs("barGap"), value: 0 },
         ],
         // 쌓기 조건은 막대에만 — meter 는 `stackType` 을 읽지 않는다 (누적 막대에서 바꾸면 남은 `stacked` 가
@@ -902,7 +962,7 @@ export const chartBinding: PrimitiveBinding = {
             readingIs("barGap"),
             {
               any: [
-                { key: "chartType", equals: "meter" },
+                { key: "chartType", oneOf: ["meter", "marimekko"] },
                 { key: "stackType", equals: "dodged" },
                 { key: "stackType", truthy: false },
               ],
@@ -914,7 +974,7 @@ export const chartBinding: PrimitiveBinding = {
         kind: "boolean",
         label: "Guide Bar",
         section: "appearance",
-        visibleWhen: readingIs("guideBar"),
+        visibleWhen: barShaped("guideBar"),
       },
       rangeLines: {
         kind: "boolean",
@@ -934,6 +994,54 @@ export const chartBinding: PrimitiveBinding = {
           },
         ],
         visibleWhen: readingIs("rangeLines"),
+      },
+      // 값 끝 선 두께 · 자리 (3단계 D3a — reaviz `RangeLines` `strokeWidth` · `position`). 선이 켜졌을 때 — 누적은
+      //   값이 없어도 켜져 있다 (`chartBarStyle`).
+      rangeLineWidth: {
+        kind: "number",
+        label: "Range Line Width",
+        section: "appearance",
+        min: 1,
+        max: 10,
+        step: 1,
+        defaultWhen: [
+          {
+            when: {
+              all: [
+                { key: "chartType", equals: "bar" },
+                { key: "stackType", oneOf: ["stacked", "expand"] },
+              ],
+            },
+            value: 3,
+          },
+          // marimekko 칸 위 끝 선 3 (reaviz `MarimekkoBarSeries` `RangeLines strokeWidth={3}`).
+          { when: { key: "chartType", equals: "marimekko" }, value: 3 },
+          { when: readingIs("rangeLineWidth"), value: 1 },
+        ],
+        visibleWhen: { all: [readingIs("rangeLineWidth"), RANGE_LINES_ON] },
+      },
+      rangeLinePosition: {
+        kind: "enum",
+        label: "Range Line Position",
+        section: "appearance",
+        options: [
+          { value: "top", label: "Top" },
+          { value: "bottom", label: "Bottom" },
+        ],
+        defaultWhen: [{ when: readingIs("rangeLinePosition"), value: "top" }],
+        visibleWhen: { all: [readingIs("rangeLinePosition"), RANGE_LINES_ON] },
+      },
+      // 묶음 사이 px (3단계 D3a — reaviz `BarSeries` `groupPadding`, 칸 이름은 treemap 「Group Padding」 과 겹치지 않게
+      //   「Group Gap」). 기본값 없음 — 비면 Bar Padding (%) 이 정한다.
+      //   나란히 막대에 시리즈가 둘 이상일 때만 읽는다 (시리즈 수는 조건이 볼 수 없다).
+      groupPadding: {
+        kind: "number",
+        label: "Group Gap",
+        section: "appearance",
+        min: 0,
+        max: 100,
+        step: 1,
+        visibleWhen: { all: [readingIs("groupPadding"), DODGED] },
       },
       valueLabelPosition: {
         kind: "enum",
@@ -978,7 +1086,7 @@ export const chartBinding: PrimitiveBinding = {
         max: 100,
         step: 1,
         defaultWhen: [{ when: readingIs("barMinHeight"), value: 0 }],
-        visibleWhen: readingIs("barMinHeight"),
+        visibleWhen: barShaped("barMinHeight"),
       },
       lineWidth: {
         kind: "number",
@@ -1040,14 +1148,14 @@ export const chartBinding: PrimitiveBinding = {
           },
           { when: readingIs("fillPattern"), value: "solid" },
         ],
-        visibleWhen: readingIs("fillPattern"),
+        visibleWhen: barShaped("fillPattern"),
       },
       glow: {
         kind: "boolean",
         label: "Glow",
         section: "appearance",
         default: false,
-        visibleWhen: readingIs("glow"),
+        visibleWhen: barShaped("glow"),
       },
       connectNulls: {
         kind: "boolean",

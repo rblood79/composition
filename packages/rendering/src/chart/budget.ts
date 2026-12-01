@@ -454,9 +454,22 @@ export function aggregateBuckets(
       if (r !== undefined) values.set(bi, r);
     });
     // ADR-306 Phase 5 — 띠 · 크기는 집계 뜻이 없어 버린다 (bucket 하나에 경계 하나를 만들지 않는다).
+    //   막대 목표 (3단계 D3b) 는 값과 같은 통계로 합친다 — 합산한 막대의 목표가 사라지지 않게 (Codex 판독 2026-12-01).
     const { extras: _dropped, ...rest } = sd;
     void _dropped;
-    return { ...rest, values };
+    const goal = sd.extras?.goal;
+    if (!goal) return { ...rest, values };
+    const goals = new Map<number, number>();
+    bounds.forEach(([a, b], bi) => {
+      const gs: number[] = [];
+      for (let ci = a; ci < b; ci++) {
+        const g = goal.get(ci);
+        if (g !== undefined) gs.push(g);
+      }
+      const r = statOf(gs, stat);
+      if (r !== undefined) goals.set(bi, r);
+    });
+    return { ...rest, values, extras: { goal: goals } };
   });
   return {
     categories,
@@ -674,16 +687,28 @@ export function groupOthers(
   const series = base.series.map((sd, si) => {
     let sum = 0;
     let any = false;
+    // 막대 목표 (3단계 D3b) 도 값처럼 「기타」 에 더한다 (가산 역할 — Codex 판독 2026-12-01).
+    const goal = grid.series[si].extras?.goal;
+    let goalSum = 0;
+    let anyGoal = false;
     for (const ci of rest) {
       const v = grid.series[si].values.get(ci);
       if (v !== undefined) {
         sum += v;
         any = true;
       }
+      const g = goal?.get(ci);
+      if (g !== undefined) {
+        goalSum += g;
+        anyGoal = true;
+      }
     }
     const values = new Map(sd.values);
     if (any) values.set(othersIndex, sum);
-    return { ...sd, values };
+    if (!anyGoal) return { ...sd, values };
+    const goals = new Map(sd.extras?.goal ?? []);
+    goals.set(othersIndex, goalSum);
+    return { ...sd, values, extras: { ...sd.extras, goal: goals } };
   });
   // others synthetic 범주는 epoch 이 없다 — 시간 스케일은 others 를 받지 않으므로 (지원표) 위치를 싣지 않는다.
   return {

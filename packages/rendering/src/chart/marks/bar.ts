@@ -61,12 +61,20 @@ export interface ChartBarStyle {
   gap: number;
   guide: boolean;
   rangeLines: boolean;
+  /**
+   * 값 끝 선 두께 px (reaviz `RangeLines` `strokeWidth` — 누적은 3, 그 밖 1 · 1 ~ 10, 3단계 D3a). 막대 길이보다
+   * 두껍지 않다 (`barRangeLine`).
+   */
+  rangeLineWidth: number;
+  /** 값 끝 선 자리 (reaviz `RangeLines` `position` — top = 값 쪽 끝 · bottom = 바닥선 쪽 끝, 기본 top). */
+  rangeLinePosition: ChartRangeLinePosition;
   labelPosition: ChartBarLabelPosition;
   /** 막대 최소 길이 px (reaviz `Bar` `minHeight` = Recharts `minPointSize`, 0 = 없음). */
   minHeight: number;
 }
 
 export type ChartBarLabelPosition = "top" | "center" | "bottom";
+export type ChartRangeLinePosition = "top" | "bottom";
 
 const clampNumber = (v: unknown, fallback: number, max: number) =>
   typeof v === "number" && Number.isFinite(v)
@@ -78,10 +86,13 @@ export function chartBarStyle(props: {
   barGap?: unknown;
   guideBar?: unknown;
   rangeLines?: unknown;
+  rangeLineWidth?: unknown;
+  rangeLinePosition?: unknown;
   valueLabelPosition?: unknown;
   stackType?: unknown;
   barMinHeight?: unknown;
 }): ChartBarStyle {
+  const stacked = props.stackType === "stacked" || props.stackType === "expand";
   return {
     radius: clampNumber(props.barRadius, 0, 50),
     gap: clampNumber(props.barGap, 0, 40),
@@ -89,9 +100,17 @@ export function chartBarStyle(props: {
     // 누적 막대 (reaviz `StackedBarSeries` · `StackedNormalizedBarSeries`) 는 값 끝 선이 기본 (3px) — 값이 없을
     //   때만. 패널 기준값은 같은 조건의 `defaultWhen` (2026-12-01 reaviz 기본 그리기 대조).
     rangeLines:
-      props.rangeLines === undefined
-        ? props.stackType === "stacked" || props.stackType === "expand"
-        : props.rangeLines === true,
+      props.rangeLines === undefined ? stacked : props.rangeLines === true,
+    // 두께 — 값이 없으면 reaviz 누적 막대 (`StackedBarSeries` 의 `RangeLines strokeWidth={3}`) 3, 그 밖은
+    //   `RangeLines` 기본 1. 0 은 받지 않는다 (끄기는 `rangeLines`).
+    rangeLineWidth:
+      typeof props.rangeLineWidth === "number" &&
+      Number.isFinite(props.rangeLineWidth)
+        ? Math.min(10, Math.max(1, props.rangeLineWidth))
+        : stacked
+          ? 3
+          : 1,
+    rangeLinePosition: props.rangeLinePosition === "bottom" ? "bottom" : "top",
     labelPosition:
       props.valueLabelPosition === "center" ||
       props.valueLabelPosition === "bottom"
@@ -124,15 +143,35 @@ export function applyBarMinLength(
   mark.h = r2(min);
 }
 
-/** 범주 사이 틈 비율 (reaviz `BarSeries` `padding` — 막대 차트만, 기본 10 % · 0 ~ 90). */
-export function chartBarPadding(props: {
-  chartType?: unknown;
-  barPadding?: unknown;
-}): number {
-  return props.chartType === "bar"
-    ? clampNumber(props.barPadding, 10, 90) / 100
-    : 0.1;
+/**
+ * 범주 사이 틈 — 비율 (reaviz `BarSeries` `padding` — 막대 차트만, 기본 10 % · 0 ~ 90) 또는 px. 나란히 막대에 시리즈가
+ * 둘 이상이고 `groupPadding` (px, 0 ~ 100) 이 있으면 묶음 사이를 그 px 로 둔다 — reaviz 다중 시리즈 (`getGroupScale`
+ * 의 `groupPadding` — 칸 비율이 아니라 px, 3단계 D3a). 값이 없으면 비율 그대로라 저장된 차트는 달라지지 않는다.
+ */
+export function chartBarPadding(
+  props: {
+    chartType?: unknown;
+    barPadding?: unknown;
+    groupPadding?: unknown;
+    stackType?: unknown;
+  },
+  /** 시리즈 수 (`grid.series.length`) — 묶음 간격은 둘 이상일 때만. */
+  seriesCount = 1,
+): ChartBandPadding {
+  if (props.chartType !== "bar") return 0.1;
+  if (
+    seriesCount > 1 &&
+    props.stackType !== "stacked" &&
+    props.stackType !== "expand" &&
+    typeof props.groupPadding === "number" &&
+    Number.isFinite(props.groupPadding)
+  )
+    return { px: Math.min(100, Math.max(0, props.groupPadding)) };
+  return clampNumber(props.barPadding, 10, 90) / 100;
 }
+
+/** 범주 사이 틈 — step 대비 비율, 또는 px (`bandScale` 이 비율로 바꾼다). */
+export type ChartBandPadding = number | { px: number };
 
 /** 묶음 안 막대 폭 · 간격 — 틈이 막대보다 넓어지면 (1px 미만) 틈을 버린다. scene · DOM (Recharts `barSize` · `barGap`) 공용. */
 export function chartBarSlots(
@@ -230,23 +269,47 @@ export interface BarMarks {
 }
 
 /**
- * 막대 상자의 값 끝 선 — 바닥선 (`zero`) 에서 먼 변. scene · DOM (Recharts 막대 shape) 공용.
+ * 막대 상자의 값 끝 선 — reaviz `RangeLines` 와 같이 막대 **안쪽** 띠 (두께 = `min(width, 막대 길이)`). `top` 은
+ * 바닥선 (`base` — 값 축의 막대 시작 화면 좌표) 에서 먼 변, `bottom` 은 가까운 변. 선 하나 (stroke) 로 그려 띠 가운데에
+ * 둔다. scene · DOM (Recharts 막대 shape) · marimekko 공용.
+ *
+ * reaviz 는 음수 막대에서 `bottom` 도 먼 변으로 바꾸지만 (`RangeLines` 의 `direction`) 여기서는 늘 바닥선 쪽이다 —
+ * 「top = 값 끝 · bottom = 시작」 한 뜻으로 둔다 (3단계 D3a). 2026-12-01 그전에는 변 위 가운데 stroke 라 3px 선이
+ * 막대 밖으로 1.5px 나갔다.
  */
-export function barRangeLinePath(
+export function barRangeLine(
   box: { x: number; y: number; w: number; h: number },
   orientation: ChartOrientation,
-  zero: number,
-): string {
+  base: number,
+  width: number,
+  position: ChartRangeLinePosition = "top",
+): { d: string; width: number } {
   const x0 = Math.min(box.x, box.x + box.w);
   const x1 = Math.max(box.x, box.x + box.w);
   const y0 = Math.min(box.y, box.y + box.h);
   const y1 = Math.max(box.y, box.y + box.h);
+  const far = position === "top";
   if (orientation === "horizontal") {
-    const x = Math.abs(x1 - zero) >= Math.abs(x0 - zero) ? x1 : x0;
-    return `M ${r2(x)} ${r2(y0)} L ${r2(x)} ${r2(y1)}`;
+    const t = Math.min(width, x1 - x0);
+    const leftFar = Math.abs(x0 - base) > Math.abs(x1 - base);
+    const atLeft = leftFar === far;
+    const x = atLeft ? x0 + t / 2 : x1 - t / 2;
+    return { d: `M ${r2(x)} ${r2(y0)} L ${r2(x)} ${r2(y1)}`, width: r2(t) };
   }
-  const y = Math.abs(y0 - zero) >= Math.abs(y1 - zero) ? y0 : y1;
-  return `M ${r2(x0)} ${r2(y)} L ${r2(x1)} ${r2(y)}`;
+  const t = Math.min(width, y1 - y0);
+  const topFar = Math.abs(y0 - base) >= Math.abs(y1 - base);
+  const atTop = topFar === far;
+  const y = atTop ? y0 + t / 2 : y1 - t / 2;
+  return { d: `M ${r2(x0)} ${r2(y)} L ${r2(x1)} ${r2(y)}`, width: r2(t) };
+}
+
+/**
+ * 막대의 바닥선 값 — 0 이 값 축 안이면 0, 밖이면 가까운 끝 (Recharts `getBaseValueOfBar` 와 같다 — 값 축 범위
+ * `valueMin` · `valueMax` 로 0 이 빠질 때, 3단계 D3a). scene · DOM 공용.
+ */
+export function chartBarBase(value: LinearScale): number {
+  const [d0, d1] = value.domain;
+  return value(Math.min(Math.max(0, Math.min(d0, d1)), Math.max(d0, d1)));
 }
 
 function rect(
@@ -409,7 +472,8 @@ export function buildBarMarks(input: BarMarkInput): BarMarks {
   const guides: PathMark[] = [];
   const ranges: PathMark[] = [];
   const palette = Math.max(1, seriesCount);
-  const zero = value(0);
+  // 바닥선 — 값 축 범위가 0 을 빼면 가까운 끝 (`chartBarBase`, Recharts 와 같다).
+  const zero = chartBarBase(value);
   const style = input.style ?? chartBarStyle({});
   const { plot } = input;
   // 배경 막대 = 막대 자리의 값 축 전체 (reaviz `GuideBar` — 가리킨 범주만 · 불투명도 0.15, 색은 격자 색).
@@ -451,14 +515,22 @@ export function buildBarMarks(input: BarMarkInput): BarMarks {
     //   선도 없다 — DOM `plainBarShape` 가 높이 0 이면 그리지 않는 것과 같다. 판정은 반올림한 상자가 아니라 반올림 전
     //   길이로 (Recharts 와 같은 `value(to) − value(from)`): 0.0002 px 막대는 선이 있고, 부동소수 정밀도로 시작 = 끝이
     //   된 칸 (10¹⁶ 위의 1) 은 없다 (Codex 수리 검증 2026-12-01).
-    if (style.rangeLines && (span !== 0 || (mark.w > 0 && mark.h > 0)))
+    if (style.rangeLines && (span !== 0 || (mark.w > 0 && mark.h > 0))) {
+      const line = barRangeLine(
+        mark,
+        orientation,
+        zero,
+        style.rangeLineWidth,
+        style.rangeLinePosition,
+      );
       ranges.push({
         kind: "path",
-        d: barRangeLinePath(mark, orientation, zero),
+        d: line.d,
         bbox: { x: mark.x, y: mark.y, w: mark.w, h: mark.h },
         strokeSeries: mark.seriesIndex,
-        strokeWidth: chartRangeLineWidth(stackMode),
+        strokeWidth: line.width,
       });
+    }
     if (!showValueLabels) return;
     const label = barValueLabel(
       mark,
@@ -528,8 +600,3 @@ export function buildBarMarks(input: BarMarkInput): BarMarks {
 
 /** 배경 막대 (`guideBar`) 의 칠 불투명도 — reaviz `GuideBar` `opacity` 0.15 (2026-12-01 기본값 맞추기, 그전 0.35). */
 export const CHART_GUIDE_BAR_OPACITY = 0.15;
-
-/** 값 끝 선 두께 — reaviz 누적 막대 (`StackedBarSeries`) 3px, 그 밖 (`RangeLines` 기본) 1px. */
-export function chartRangeLineWidth(stackMode: StackMode): number {
-  return stackMode === "none" ? 1 : 3;
-}
