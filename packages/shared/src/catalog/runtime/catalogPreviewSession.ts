@@ -2982,7 +2982,7 @@ export class CatalogPreviewSession {
     };
     const overCap = () =>
       Math.max(loadedCount(), this.loadTotals.get(collectionId) ?? 0);
-    const cursors = new Set<string>();
+    const visited = this.visitedCursors(collectionId);
     if (overCap() > VIEW_LOCAL_LOAD_CAP) {
       refuseView(overCap());
       return;
@@ -3023,12 +3023,9 @@ export class CatalogPreviewSession {
       }
       // (A load in flight — `loadMore` does nothing then — or a request another replaced: stop;
       //  the load that runs finishes the whole · its own reload calls this again.)
-      if (before !== undefined) {
-        if (cursors.has(before)) {
-          failView(collectionId, "noProgress");
-          return;
-        }
-        cursors.add(before);
+      if (before !== undefined && visited.has(before)) {
+        failView(collectionId, "noProgress");
+        return;
       }
       try {
         if (!(await this.loadMorePage(collectionId))) return;
@@ -3043,9 +3040,10 @@ export class CatalogPreviewSession {
         return;
       }
       const after = this.loadArguments.get(collectionId)?.cursor;
+      // (A cursor gone through since the first page — this load's or a 「더 보기」 before it.)
       if (
         after === before ||
-        (after !== undefined && loadedCount() === shown)
+        (after !== undefined && (visited.has(after) || loadedCount() === shown))
       ) {
         failView(collectionId, "noProgress");
         return;
@@ -3130,6 +3128,17 @@ export class CatalogPreviewSession {
   /** ADR-291 — collections whose view was refused for the row cap, with the count that was too many. */
   readonly viewRefusals = new Map<string, number>();
   /**
+   * ADR-327 종료 판독 — the cursors a collection's own list asked with since its first page (a
+   * whole read's and 「더 보기」's alike): a page naming one of them again is the server going round —
+   * its rows may be some already here, so a count reaching the total proves nothing.
+   */
+  private readonly cursorsVisited = new Map<string, Set<string>>();
+  private visitedCursors(collectionId: string): Set<string> {
+    let visited = this.cursorsVisited.get(collectionId);
+    if (!visited) this.cursorsVisited.set(collectionId, (visited = new Set()));
+    return visited;
+  }
+  /**
    * ADR-325 Decision 5 — show a collection's loaded page: its rows go into the store (a later
    * request's values win) and its list — a first page starts the list over, a next page joins it.
    * The changes stay over whatever comes; the list stands for the Builder's API rows.
@@ -3156,6 +3165,8 @@ export class CatalogPreviewSession {
     });
     const held = this.mainLists.get(collectionId);
     if (!join) {
+      // (A first page: the cursors gone through start over.)
+      this.cursorsVisited.delete(collectionId);
       if (page.viewless) this.viewlessLoads.add(collectionId);
       else this.viewlessLoads.delete(collectionId);
       // (ADR-322 Phase 6 — the first level again: the levels opened before are asked again.)
@@ -3278,10 +3289,14 @@ export class CatalogPreviewSession {
     // (종료 판독 — only a page that did not come is fixed by its coming: a server going round
     //  (`noProgress`) gives the same rows again — their count reaching the total proves nothing —
     //  and a cursor with no place in the request stays without one.)
-    //  The page must go on, too: one that names the cursor it was asked with is the server going
+    //  The page must go on, too: one that names a cursor already gone through is the server going
     //  round — the refusal becomes that.)
+    // (Any cursor gone through since the first page, not only the one asked with — 종료 판독.)
+    const visited = this.visitedCursors(collectionId);
+    visited.add(cursor);
     const failed = this.chartRefusals.get(collectionId) === "incomplete";
-    const resumed = failed && page.cursor !== cursor;
+    const resumed =
+      failed && (page.cursor === undefined || !visited.has(page.cursor));
     if (resumed) this.chartRefusals.delete(collectionId);
     else if (failed) this.chartRefusals.set(collectionId, "noProgress");
     this.showLoaded(collectionId, page, true);

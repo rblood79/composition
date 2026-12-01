@@ -28,7 +28,7 @@ Chart 가 읽는 행을 같은 화면의 Table · 원천과 맞췄다 (ADR-327 P
   - Why: 보기가 없으면 요청에 쪽 정보를 싣는 길이 없었고, 「더 보기」 는 cursor 선언만 쪽으로 셌다.
 - **API 첫 요청이 실패하거나 아직 오지 않은 동안의 Chart**: 실패하면 Builder 의 표본 행을 조회 결과처럼 그리지 않고 「Could not load every row」 를 알린다. 표본 행이 상한을 넘으면 「Too many rows to chart」. 같은 계산 필드 보기를 다른 목록과 읽다 상한을 넘으면 「May show part」 가 아니라 「Too many rows」.
 - **실패한 쪽이 「더 보기」 로 온 뒤에도 Chart 가 「Could not load every row」 로 남던 것** (마지막 쪽 · 나뉜 보기 목록): 실패를 지우고 나머지를 다시 읽는다. 이미 첫 쪽이 있는 보기에 연결한 Chart 는 남은 쪽을 받는 동안 「Loading every row…」.
-- **같은 cursor 를 다시 내는 서버**: 같은 쪽을 두 번 받아 행 수가 total 에 닿아도 완성으로 그리지 않는다 (서울을 두 번 그리던 것) — 「Could not load every row」. 「더 보기」 로 같은 쪽이 다시 와도 거부는 그대로다 (재시도로 푸는 것은 받지 못한 쪽이 다음 cursor 와 함께 왔을 때뿐).
+- **같은 cursor 를 다시 내는 서버**: 같은 쪽을 두 번 받아 행 수가 total 에 닿아도 완성으로 그리지 않는다 (서울을 두 번 그리던 것) — 「Could not load every row」. 「더 보기」 로 같은 쪽이 다시 와도 거부는 그대로다 (재시도로 푸는 것은 받지 못한 쪽이 아직 거치지 않은 cursor 와 함께 왔을 때뿐 — 첫 쪽부터 거친 cursor 를 기억한다).
   - Why: 반복 쪽의 행도 행 수에 들어가, total 에 닿은 것만으로는 완성을 알 수 없다.
 - 묶은 보기를 읽는 Chart 의 행 key 가 응답 순서 (`row-1`) 이던 것 → 묶음 열 값 — 묶은 뒤 거르기 · 정렬하는 보기를 이어 붙이거나 참조 경로 (`team.name`) 로 묶어도. 시리즈를 비운 단일 시리즈 Chart 의 `!item` 이 비던 것. 점을 하나도 그리지 못한 지도의 `!item` 에 그 행이 들어가던 것.
 
@@ -36,7 +36,7 @@ Chart 가 읽는 행을 같은 화면의 Table · 원천과 맞췄다 (ADR-327 P
 
 - **Chart 행 key** (`idKey` — React Spectrum Charts 이름, 패널 칸은 Phase 3): 행 하나가 표식인 Chart 의 key 는 key 열의 값 그대로 — 비면 Table 과 같은 순서 (collection 의 key 필드 → `id` · `key` · `value` → 행 번호). 같은 값의 행은 key 를 같이 쓰고, key 열을 고른 Chart 는 경고 `rows.duplicateKey` 를 낸다. Table 의 key 는 바뀌지 않는다.
 - **표식의 key · 항목** (`packages/rendering/src/chart/selection.ts`): 형태마다 행 · 묶음 · 계산 · 대상 하나로 key 와 항목 (`!item`) 을 정한다 (breakdown §3). 규칙의 `!item` 은 Chart 가 그린 표식의 항목이다 — 묶은 범주는 키 열 + 더한 값, histogram 구간은 시작 · 끝 · 개수, 대상이 하나인 gauge · meter 의 `onAction` 은 합친 행. 선택을 켠 Chart 만 scene 대상에 선택 key 를 싣는다 (켜지 않은 Chart 의 scene 은 그대로).
-- 테스트 · 확인: 원복 RED 35/35 (범위 조건 · key · 전체 읽기 넷 · 판독 수리 11 · 종료 판독 수리 4 · 수리 검증 14) · 단위 표 fixture 147 · Chart browser · live `apps/builder/scripts/adr327-p1-live.mjs` 6/6 (Publish — 범위 Chart = Table 의 2 행 · 쪽 endpoint 5 행 요청 3 · 끝 모름 2 행 + 알림 · page error 0 · 쪽 번호 endpoint 첫 요청 `_limit=2` · 실패 endpoint 알림).
+- 테스트 · 확인: 원복 RED 36/36 (범위 조건 · key · 전체 읽기 넷 · 판독 수리 11 · 종료 판독 수리 5 · 수리 검증 14) · 단위 표 fixture 147 · Chart browser · live `apps/builder/scripts/adr327-p1-live.mjs` 6/6 (Publish — 범위 Chart = Table 의 2 행 · 쪽 endpoint 5 행 요청 3 · 끝 모름 2 행 + 알림 · page error 0 · 쪽 번호 endpoint 첫 요청 `_limit=2` · 실패 endpoint 알림).
 
 ## [Chart Calendar 월 보기 — reaviz `CalendarHeatmap` `view="month"`] - 2026-12-02
 

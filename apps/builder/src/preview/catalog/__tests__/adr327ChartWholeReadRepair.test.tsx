@@ -91,6 +91,8 @@ interface ServeOptions {
   defaultSize?: number;
   /** A server going round: from this page on it answers the page before again, with the same cursor. */
   repeatFrom?: number;
+  /** The page a request is answered as (by the page asked) — a server going back. */
+  answerAs?: (asked: number) => number;
 }
 
 function serve(options: ServeOptions) {
@@ -110,8 +112,9 @@ function serve(options: ServeOptions) {
         options.endpoint === "numbered" ? "_page" : "page",
       ) || 1,
     );
-    const page =
-      options.repeatFrom !== undefined && asked >= options.repeatFrom
+    const page = options.answerAs
+      ? options.answerAs(asked)
+      : options.repeatFrom !== undefined && asked >= options.repeatFrom
         ? options.repeatFrom - 1
         : asked;
     requests.push({ url, page: asked, ...(body ? { body } : {}) });
@@ -505,6 +508,23 @@ describe("ADR-327 수리 검증 2 — the whole read (Codex 수리 검증 2026-1
 
   it("종료 판독 — a page that failed, then came by 「더 보기」 as the page before again (the same cursor): the Chart stays refused", async () => {
     serve({ size: 2, rows: ROWS.slice(0, 4), failOnce: 2, repeatFrom: 2 });
+    const h = await open("cursor", [{ type: "Chart" }, { type: "ListBox" }]);
+    expect(h.notice()).toBe("failed");
+    await act(() => h.session.loadMore("orders"));
+    await settle();
+    await settle();
+    expect(h.data()).toEqual([]);
+    expect(h.notice()).toBe("failed");
+    h.view.unmount();
+  });
+
+  it("종료 판독 — a page that failed, then came by 「더 보기」 as page one again (a cursor already gone through): the Chart stays refused", async () => {
+    serve({
+      size: 2,
+      claimedTotal: 6,
+      failOnce: 3,
+      answerAs: (asked) => (asked >= 3 ? 1 : asked),
+    });
     const h = await open("cursor", [{ type: "Chart" }, { type: "ListBox" }]);
     expect(h.notice()).toBe("failed");
     await act(() => h.session.loadMore("orders"));
