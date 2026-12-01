@@ -12,6 +12,7 @@ import {
   formatTick,
   linearScale,
   niceTicks,
+  tickFractionDigits,
   r2,
   toFiniteNumber,
   clampLabelCenter,
@@ -52,6 +53,105 @@ describe("bandScale", () => {
     const b = bandScale(0, [0, 400]);
     expect(b.bandwidth).toBe(0);
     expect(b.count).toBe(0);
+  });
+});
+
+describe("niceTicks — 값은 단계의 자리까지 반올림한다 (Codex 판독 2026-12-01 — 그전 늘 소수 둘째 자리)", () => {
+  it("단계 0.002 — 상한이 데이터를 덮는다 (0.053 · 23 개 → 0.054, 그전 0.05)", () => {
+    const { domain, ticks } = niceTicks(0, 0.053, 23);
+    expect(domain).toEqual([0, 0.054]);
+    expect(ticks).toHaveLength(28);
+    expect(ticks.slice(0, 3)).toEqual([0, 0.002, 0.004]);
+    expect(new Set(ticks).size).toBe(ticks.length);
+  });
+
+  it("값이 0.005 아래 — domain 이 [0, 0] 이 되지 않는다 (눈금 수와 무관한 기존 결함)", () => {
+    expect(niceTicks(0, 0.003, 5).domain).toEqual([0, 0.003]);
+    expect(niceTicks(0, 0.003, 23).domain).toEqual([0, 0.003]);
+    expect(niceTicks(-0.003, 0.002, 5).domain).toEqual([-0.003, 0.002]);
+  });
+
+  it("아주 작은 값 (1e-7) 도 같다 — 눈금이 서로 다른 값", () => {
+    const { domain, ticks } = niceTicks(0, 1e-7, 5);
+    expect(domain).toEqual([0, 1e-7]);
+    expect(ticks).toEqual([0, 2e-8, 4e-8, 6e-8, 8e-8, 1e-7]);
+  });
+
+  it("소수 자리 수로 자르지 않는다 — 1e-16 · 1e-30 도 domain 이 값을 덮는다", () => {
+    expect(niceTicks(0, 1e-16, 5).domain).toEqual([0, 1e-16]);
+    expect(niceTicks(0, 3e-30, 5).domain).toEqual([0, 3e-30]);
+    // 부동소수 누적 오차는 지운다 (0.1 + 0.2 = 0.30000000000000004).
+    expect(niceTicks(0, 0.3, 3).ticks).toEqual([0, 0.1, 0.2, 0.3]);
+  });
+
+  it("큰 수의 작은 차이도 남는다 — 1e15 · 1e15 + 2 (유효 숫자로 다듬으면 양 끝이 같아졌다)", () => {
+    const { domain, ticks } = niceTicks(1e15, 1e15 + 2, 5);
+    expect(domain).toEqual([1e15, 1e15 + 2]);
+    expect(ticks).toEqual([1e15, 1e15 + 0.5, 1e15 + 1, 1e15 + 1.5, 1e15 + 2]);
+  });
+
+  // Codex 판독 여섯째 — 배수 번호 (1e16) 에서는 +1 이 같은 수라 번호로 도는 반복이 끝나지 않았다.
+  it("배수 번호가 2⁵³ 을 넘는 범위 — 끝나고, 양 끝 둘을 낸다 (1e15 · 1e15 + 0.5)", () => {
+    const { domain, ticks } = niceTicks(1e15, 1e15 + 0.5, 5);
+    expect(domain).toEqual([1e15, 1e15 + 0.5]);
+    expect(ticks).toEqual([1e15, 1e15 + 0.5]);
+  });
+
+  it("어떤 크기 · 눈금 수에서도 끝난다 — 유한한 개수 · 오름차순 · domain 이 값을 덮는다", () => {
+    const spans = [
+      5e-324, 1e-300, 1e-16, 1e-7, 0.003, 0.5, 1, 7, 1e6, 1e15, 1e300,
+    ];
+    const bases = [0, 1, -1, 1e-9, 123.456, -9.87e5, 1e15, -1e15, 1e16, 1e300];
+    for (const base of bases)
+      for (const span of spans)
+        for (const count of [1, 2, 5, 23, 200]) {
+          const lo = base;
+          const hi = base + span;
+          const { domain, ticks } = niceTicks(lo, hi, count);
+          const label = `${lo} ~ ${hi} / ${count}`;
+          expect(ticks.length, label).toBeGreaterThanOrEqual(2);
+          expect(ticks.length, label).toBeLessThanOrEqual(2001);
+          expect(ticks.every(Number.isFinite), label).toBe(true);
+          for (let i = 1; i < ticks.length; i++)
+            expect(ticks[i], label).toBeGreaterThan(ticks[i - 1]);
+          expect(domain[0], label).toBeLessThanOrEqual(Math.min(lo, hi));
+          expect(domain[1], label).toBeGreaterThanOrEqual(Math.max(lo, hi));
+        }
+  });
+
+  it("음수 범위의 0 은 +0 이다", () => {
+    expect(Object.is(niceTicks(-30, 0, 5).domain[1], 0)).toBe(true);
+    expect(niceTicks(-0.3, 0, 3).ticks).toEqual([-0.3, -0.2, -0.1, 0]);
+  });
+
+  it("단계가 0.01 이상이면 그전 결과 그대로 (둘째 자리 반올림과 같다)", () => {
+    expect(niceTicks(0, 30, 23).ticks).toHaveLength(31);
+    expect(niceTicks(0, 0.5, 10).ticks).toEqual([
+      0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5,
+    ]);
+    expect(niceTicks(0, 0.25, 5).ticks).toEqual([
+      0, 0.05, 0.1, 0.15, 0.2, 0.25,
+    ]);
+  });
+});
+
+describe("formatTick · tickFractionDigits — 눈금 단계가 잘면 글자 자리도 넓힌다", () => {
+  it("기본은 소수 둘째 자리 (그전 그대로)", () => {
+    expect(formatTick(0.052)).toBe("0.05");
+    expect(formatTick(1234.5)).toBe("1,234.5");
+    expect(tickFractionDigits([0, 20, 40])).toBe(2);
+    expect(tickFractionDigits([0, 0.05, 0.1])).toBe(2);
+  });
+
+  it("단계 0.002 → 3 자리 · 2e-8 → 8 자리 — 눈금 글자가 겹치지 않는다", () => {
+    const fine = niceTicks(0, 0.053, 23).ticks;
+    expect(tickFractionDigits(fine)).toBe(3);
+    const texts = fine.map((t) => formatTick(t, tickFractionDigits(fine)));
+    expect(new Set(texts).size).toBe(texts.length);
+    expect(texts.at(-1)).toBe("0.054");
+    const tiny = niceTicks(0, 1e-7, 5).ticks;
+    expect(tickFractionDigits(tiny)).toBe(8);
+    expect(formatTick(tiny[1], 8)).toBe("0.00000002");
   });
 });
 

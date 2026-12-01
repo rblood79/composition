@@ -392,6 +392,73 @@ describe("ADR-306 G4 — matrix 모델 (손계산)", () => {
     expect(empty.bbox.y).toBeCloseTo(s.bbox.y, 1);
   });
 
+  it("heatmap 범례 — 색 단계를 잇는 gradient 띠 하나 · 양 끝 글자 = 색 범위의 최솟값 · 최댓값 (reaviz `SequentialLegend`, 2026-12-01)", () => {
+    const rows = [
+      { x: "a", y: "r", v: 3 },
+      { x: "b", y: "r", v: 12 },
+      { x: "a", y: "s", v: 40 },
+      { x: "b", y: "s", v: 25 },
+    ];
+    const read = (patch: Partial<ChartProps>) => {
+      const scene = sceneOf(
+        "heatmap",
+        { dimension: "x", rowField: "y", metric: "v", ...patch },
+        rows,
+      );
+      const bands = scene.marks.filter(
+        (m): m is Extract<Mark, { kind: "path" }> =>
+          m.kind === "path" &&
+          m.fillGradient?.stops.some((stop) => stop.paint) === true,
+      );
+      const labels = scene.marks.filter(
+        (m): m is Extract<Mark, { kind: "text" }> =>
+          m.kind === "text" && m.role === "legend",
+      );
+      return { scene, bands, labels };
+    };
+    // 세로 (오른쪽) — 띠 폭 25 · 모서리 2 · 위가 많음 (단계 4 → 1), 범례 자리 높이를 글자 두 줄만 빼고 다 쓴다.
+    const side = read({ legendPosition: "right" });
+    expect(side.bands).toHaveLength(1);
+    const [v] = side.bands;
+    expect(v.bbox.w).toBe(25);
+    expect(v.d).toMatch(/A2,2 /);
+    expect(v.fillGradient!.stops.map((stop) => stop.paint)).toEqual([
+      "step-4",
+      "step-3",
+      "step-2",
+      "step-1",
+    ]);
+    expect(v.fillGradient!.stops.map((stop) => stop.offset)).toEqual([
+      0, 0.33, 0.67, 1,
+    ]);
+    expect(v.fillGradient!.x1).toBe(v.fillGradient!.x2);
+    expect(v.fillGradient!.y1).toBe(v.bbox.y);
+    expect(v.fillGradient!.y2).toBeCloseTo(v.bbox.y + v.bbox.h, 1);
+    // SIZE 높이 − 위아래 여백 12 − 글자 줄 (11 + 10) 둘.
+    expect(v.bbox.h).toBeCloseTo(SIZE.height - 24 - 42, 1);
+    // 그전 견본 4 칸 (rect) 은 없다.
+    expect(side.scene.marks.filter((m) => m.kind === "rect")).toHaveLength(0);
+    // 글자 — 위 = 최댓값, 아래 = 최솟값 (그전 High · Low).
+    const [top, bottom] = [...side.labels].sort((a, b) => a.y - b.y);
+    expect([top.text, bottom.text]).toEqual(["40", "3"]);
+    // 가로 (위) — 띠가 두 글자 사이 폭을 채우고 오른쪽이 많음.
+    const above = read({ legendPosition: "top" });
+    const [h] = above.bands;
+    const [lo, hi] = [...above.labels].sort((a, b) => a.x - b.x);
+    expect([lo.text, hi.text]).toEqual(["3", "40"]);
+    expect(h.bbox.h).toBe(11);
+    expect(h.fillGradient!.y1).toBe(h.fillGradient!.y2);
+    expect(h.fillGradient!.x1).toBeCloseTo(h.bbox.x + h.bbox.w, 1);
+    expect(h.fillGradient!.x2).toBe(h.bbox.x);
+    expect(h.bbox.w).toBeGreaterThan(SIZE.width * 0.6);
+    // 작성한 이름이 있으면 그 이름.
+    expect(
+      read({ legendLabels: ["Few", "Many"] })
+        .labels.map((t) => t.text)
+        .sort(),
+    ).toEqual(["Few", "Many"]);
+  });
+
   // Codex 판독 — 희소한 표 (이름 수백 × 수백, 값은 대각선만) 에서 빈 칸마다 path 를 만들면 그림이 수만 개로 늘었다.
   it("heatmap 빈 칸 — 값 있는 칸보다 많으면 (상한 400) 그리지 않는다 · 그림 수가 값 칸 수를 따라간다", () => {
     const diagonal = Array.from({ length: 200 }, (_, i) => ({

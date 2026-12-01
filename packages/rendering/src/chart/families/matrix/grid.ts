@@ -52,26 +52,52 @@ export function stepOf(t: number): ChartPaintRole {
   return `step-${k}` as ChartPaintRole;
 }
 
-function swatchLegend(
+/** 색 범례 띠의 굵기 — 세로 띠 폭 (reaviz `SequentialLegend` `.vertical .gradient` 25px) · 모서리 (2px). */
+const LEGEND_BAND = 25;
+const LEGEND_BAND_RADIUS = 2;
+/** 띠 ↔ 양 끝 글자 (reaviz `.start` · `.end` padding 5px). */
+const LEGEND_BAND_GAP = 5;
+
+/**
+ * 색 범례 — 색 단계 1 → 4 를 잇는 gradient 띠 하나 + 양 끝 글자 (reaviz `SequentialLegend`, 사용자 결정
+ * 2026-12-01 — 그전 끊어진 견본 4 칸). 세로 (왼쪽 · 오른쪽) 는 범례 자리 높이 전체, 위가 많음. 가로 (위 · 아래) 는
+ * 자리 폭 전체, 오른쪽이 많음.
+ */
+function bandLegend(
   ctx: CategoryContext,
   labels: readonly [string, string],
   box: Rect,
   position: ChartLegendPosition,
 ): Mark[] {
   const { fontSize } = ctx.frame;
-  const sw = 12;
-  const gap = 2;
   const out: Mark[] = [];
-  const step = (k: number, x: number, y: number, w: number, h: number) =>
+  const band = (
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    vertical: boolean,
+  ) => {
+    if (w <= 0 || h <= 0) return;
     out.push({
-      kind: "rect",
-      x: r2(x),
-      y: r2(y),
-      w,
-      h,
-      seriesIndex: 0,
-      fillPaint: `step-${k + 1}` as ChartPaintRole,
+      kind: "path",
+      d: roundRectPath(x, y, w, h, Math.min(LEGEND_BAND_RADIUS, w / 2, h / 2)),
+      bbox: { x: r2(x), y: r2(y), w: r2(w), h: r2(h) },
+      fillPaint: "step-4",
+      // 많음 (단계 4) 쪽이 offset 0 — 세로는 위, 가로는 오른쪽.
+      fillGradient: {
+        x1: r2(vertical ? x : x + w),
+        y1: r2(y),
+        x2: r2(x),
+        y2: r2(vertical ? y + h : y),
+        stops: [4, 3, 2, 1].map((k, i) => ({
+          offset: r2(i / 3),
+          opacity: 1,
+          paint: `step-${k}` as ChartPaintRole,
+        })),
+      },
     });
+  };
   const text = (
     value: string,
     x: number,
@@ -88,44 +114,63 @@ function swatchLegend(
       role: "legend",
     });
   if (position === "left" || position === "right") {
-    // 세로 띠 — 위가 많음 (단계 4), 아래가 적음. 띠 열 (글자 · 견본 중 넓은 폭) 은 격자 반대쪽에 붙고 격자 쪽에
-    //   `LEGEND_CHART_GAP` 이 남는다.
+    // 띠 열 (글자 · 띠 중 넓은 폭) 은 격자 반대쪽에 붙고 격자 쪽에 `LEGEND_CHART_GAP` 이 남는다.
     const colW = Math.max(
-      sw,
+      LEGEND_BAND,
       ...labels.map((l) => approxTextWidth(l, fontSize)),
     );
     const cx =
       position === "right"
         ? box.x + LEGEND_CHART_GAP + colW / 2
         : box.x + colW / 2;
-    const lineH = fontSize * 1.4;
-    const stripH = 4 * (9 + gap) - gap;
-    const y0 = box.y + lineH;
+    const lineH = fontSize + LEGEND_BAND_GAP * 2;
     text(labels[1], cx, box.y + lineH / 2, "middle");
-    for (let k = 0; k < 4; k++)
-      step(3 - k, cx - sw / 2, y0 + k * (9 + gap), sw, 9);
-    text(labels[0], cx, y0 + stripH + lineH / 2, "middle");
+    band(
+      cx - LEGEND_BAND / 2,
+      box.y + lineH,
+      LEGEND_BAND,
+      box.h - lineH * 2,
+      true,
+    );
+    text(labels[0], cx, box.y + box.h - lineH / 2, "middle");
     return out;
   }
-  // 가로 띠 — 오른쪽 끝 정렬. 띠 줄 (글자 한 줄 높이) 은 격자 반대쪽에 붙고 격자 쪽에 `LEGEND_CHART_GAP` 이 남는다.
+  // 가로 띠 — 띠 줄 (글자 한 줄 높이) 은 격자 반대쪽에 붙고 격자 쪽에 `LEGEND_CHART_GAP` 이 남는다. 양 끝 글자는
+  //   자리 폭의 20 % 까지 (reaviz `.horizontal .start` · `.end` max-width).
   const y =
     box.y + (position === "bottom" ? LEGEND_CHART_GAP : 0) + fontSize / 2;
+  const cap = box.w * 0.2;
+  const lo = fitText(labels[0], cap, fontSize);
+  const hi = fitText(labels[1], cap, fontSize);
+  const loW = approxTextWidth(lo, fontSize);
+  const hiW = approxTextWidth(hi, fontSize);
   const right = box.x + box.w;
-  const hiW = approxTextWidth(labels[1], fontSize);
-  const startX = right - hiW - 6 - 4 * (sw + gap);
-  for (let k = 0; k < 4; k++) step(k, startX + k * (sw + gap), y - 4.5, sw, 9);
-  text(labels[0], startX - 4, y, "end");
-  text(labels[1], right, y, "end");
+  text(lo, box.x, y, "start");
+  band(
+    box.x + loW + LEGEND_BAND_GAP,
+    y - fontSize / 2,
+    box.w - loW - hiW - LEGEND_BAND_GAP * 2,
+    fontSize,
+    false,
+  );
+  text(hi, right, y, "end");
   return out;
 }
 
-function legendLabels(ctx: CategoryContext): [string, string] {
+/**
+ * 범례 양 끝 글자 — 작성한 `legendLabels` 둘, 없으면 색 범위의 양 끝 값 (reaviz `SequentialLegend` 는 데이터의
+ * 최솟값 · 최댓값 — 여기서는 칸 색이 실제로 닿는 범위: 최솟값 ~ `robustMax`. 그전 「Low」 · 「High」).
+ */
+function legendLabels(
+  ctx: CategoryContext,
+  model: Pick<HeatmapModel, "min" | "top">,
+): [string, string] {
   const given = ctx.props.legendLabels;
   return Array.isArray(given) &&
     typeof given[0] === "string" &&
     typeof given[1] === "string"
     ? [given[0], given[1]]
-    : ["Low", "High"];
+    : [ctx.input.formatValue(model.min), ctx.input.formatValue(model.top)];
 }
 
 // ── heatmap ────────────────────────────────────────────────────────────────
@@ -207,14 +252,14 @@ export function heatmapScene(ctx: CategoryContext) {
   const fx = input.formatValue;
   // 색 단계 범례 — 범례 자리 (`legendPosition`) 에서 떼고 남은 영역에 격자를 그린다.
   const legendPos = legendPositionOf(props.legendPosition);
-  const legendText = legendLabels(ctx);
+  const legendText = legendLabels(ctx, model);
   const legendSide = legendPos === "left" || legendPos === "right";
   const legendExtent =
     props.showLegend === false
       ? 0
       : legendSide
         ? Math.max(
-            12,
+            LEGEND_BAND,
             ...legendText.map((label) => approxTextWidth(label, fontSize)),
           ) + LEGEND_CHART_GAP
         : fontSize + LEGEND_CHART_GAP;
@@ -363,7 +408,7 @@ export function heatmapScene(ctx: CategoryContext) {
       });
     }
   if (legendCarve)
-    marks.push(...swatchLegend(ctx, legendText, legendCarve.box, legendPos));
+    marks.push(...bandLegend(ctx, legendText, legendCarve.box, legendPos));
   const every =
     ch >= fontSize ? 1 : Math.ceil((fontSize + 1) / Math.max(1, ch));
   for (let row = 0; row < ny; row += every)

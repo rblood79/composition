@@ -221,27 +221,102 @@ export function niceTicks(min: number, max: number, count = 5): TickResult {
 
   const n = Math.max(1, Math.floor(count));
   const step = tickIncrement(lo, hi, n);
+  // 눈금 = 정수 × 단계 (단계가 1 보다 작으면 정수 ÷ 분모 — `tickIncrement` 의 음수 표기) — d3 `ticks` 와 같은 식이다.
+  //   더하기를 쌓지 않으므로 반올림이 필요 없고, 값은 그 크기와 무관하게 double 이 담는 가장 가까운 수다. 그전에는
+  //   늘 소수 둘째 자리 (`r2`) 로 반올림해 단계가 0.01 보다 잘면 끝 값이 깎였다 — 0.053 · 눈금 23 개 → 상한 0.054 →
+  //   0.05 (막대가 그림 위로), 값이 0.005 아래 · 1e-7 · 1e-16 은 domain [0, 0] (막대 높이 0 — 눈금 수 5 고정이던
+  //   때부터). 자리 수 · 유효 숫자로 다듬는 방식은 그 한계 밖 (1e-16 · 1e15 + 2) 에서 같은 일이 또 났다 (Codex 판독
+  //   2026-12-01 다섯 번). 단계가 0.01 이상이면 결과는 `r2` 와 같다.
   const inc = step > 0 ? step : -1 / step;
-  const niceLo = Math.floor(lo / inc) * inc;
-  const niceHi = Math.ceil(hi / inc) * inc;
+  const at = (k: number) => (step > 0 ? k * step : k / -step) + 0;
+  const first = Math.floor(lo / inc);
+  const last = Math.ceil(hi / inc);
+  const steps = last - first;
+  // 정수 배수로 셀 수 없는 범위 — 배수 번호가 2⁵³ 을 넘거나 (1e15 과 1e15 + 0.5: 번호 1e16 에서는 +1 이 같은 수라
+  //   번호로 도는 반복이 끝나지 않았다, Codex 판독 2026-12-01) 단계가 0 · 무한 (double 이 담지 못하는 간격) 이면
+  //   양 끝 둘만 낸다. 반복은 늘 눈금 개수 (작은 정수) 로 돈다.
+  if (
+    !(inc > 0) ||
+    !Number.isFinite(inc) ||
+    !Number.isSafeInteger(first) ||
+    !Number.isSafeInteger(last) ||
+    steps < 1 ||
+    steps > MAX_TICKS
+  )
+    return { domain: [lo, hi], ticks: [lo, hi] };
 
   const ticks: number[] = [];
-  // 부동소수 누적 오차로 마지막 눈금이 빠지는 것을 막으려 인덱스로 곱한다.
-  const steps = Math.round((niceHi - niceLo) / inc);
-  for (let i = 0; i <= steps; i++) {
-    ticks.push(r2(niceLo + i * inc));
-  }
-  return { domain: [r2(niceLo), r2(niceHi)], ticks };
+  for (let i = 0; i <= steps; i++) ticks.push(at(first + i));
+  // 양 끝은 값을 덮는다 — 정수 ÷ 분모가 값보다 1 ulp 작게 나오는 크기 (1e-300) 에서도 (끝 눈금 = domain 끝).
+  ticks[0] = Math.min(ticks[0], lo);
+  ticks[steps] = Math.max(ticks[steps], hi);
+  return { domain: [ticks[0], ticks[steps]], ticks };
 }
 
-const TICK_FORMAT = new Intl.NumberFormat("en-US", {
-  maximumFractionDigits: 2,
-});
+/** 눈금 개수의 상한 — 목표 수 (축 길이 ÷ 간격) 의 두세 배를 넘지 않는 값이라 닿지 않는다. 반복의 안전판. */
+const MAX_TICKS = 2000;
 
-/** 눈금 레이블 — locale 흔들림 없이 두 consumer 가 같은 문자열을 쓰도록 en-US 고정. */
-export function formatTick(value: number): string {
+/** 눈금 글자의 소수 자리 상한 — 그전 고정값 (단계가 0.01 이상인 모든 축). */
+const TICK_FRACTION_DIGITS = 2;
+/** `Intl.NumberFormat` 이 받는 소수 자리 상한 — 글자에만 쓴다 (축 범위는 자르지 않는다). */
+const MAX_FRACTION_DIGITS = 100;
+
+/** 단계 `inc` 의 배수를 적는 데 필요한 소수 자리 (2 이상 — 단계는 1 · 2 · 5 × 10ᵏ 이다). */
+function stepFractionDigits(inc: number): number {
+  if (!(inc > 0) || !Number.isFinite(inc)) return TICK_FRACTION_DIGITS;
+  return Math.min(
+    MAX_FRACTION_DIGITS,
+    Math.max(TICK_FRACTION_DIGITS, Math.ceil(-Math.log10(inc) - 1e-9)),
+  );
+}
+
+/**
+ * 눈금 목록을 서로 다른 글자로 적는 데 필요한 소수 자리 — 가장 좁은 눈금 사이 간격의 자리 (2 이상). 축 글자와
+ * 그 축의 값 글자 (`formatTick` 둘째 인자) 가 같이 쓴다.
+ */
+export function tickFractionDigits(ticks: readonly number[]): number {
+  let gap = Infinity;
+  for (let i = 1; i < ticks.length; i++) {
+    const d = Math.abs(ticks[i] - ticks[i - 1]);
+    if (d > 0 && d < gap) gap = d;
+  }
+  return stepFractionDigits(gap);
+}
+
+const TICK_FORMATS = new Map<number, Intl.NumberFormat>();
+function tickFormat(digits: number): Intl.NumberFormat {
+  let format = TICK_FORMATS.get(digits);
+  if (!format) {
+    try {
+      format = new Intl.NumberFormat("en-US", {
+        maximumFractionDigits: digits,
+      });
+    } catch {
+      // 옛 엔진은 20 자리까지만 받는다 (RangeError) — 그 안에서 적는다.
+      format = new Intl.NumberFormat("en-US", {
+        maximumFractionDigits: Math.min(20, digits),
+      });
+    }
+    TICK_FORMATS.set(digits, format);
+  }
+  return format;
+}
+
+/**
+ * 눈금 레이블 — locale 흔들림 없이 두 consumer 가 같은 문자열을 쓰도록 en-US 고정. 소수 자리 상한은 2, 눈금 단계가
+ * 그보다 잔 축은 `fractionDigits` (`tickFractionDigits`) 로 넓힌다 — 0.052 와 0.054 가 둘 다 「0.05」 가 되지 않게.
+ */
+export function formatTick(
+  value: number,
+  fractionDigits = TICK_FRACTION_DIGITS,
+): string {
   if (!Number.isFinite(value)) return "";
-  return TICK_FORMAT.format(value);
+  return tickFormat(
+    Math.min(
+      MAX_FRACTION_DIGITS,
+      Math.max(TICK_FRACTION_DIGITS, Math.floor(fractionDigits)),
+    ),
+  ).format(value);
 }
 
 /**

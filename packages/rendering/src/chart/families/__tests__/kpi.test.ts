@@ -13,7 +13,11 @@ import {
   CHART_DEFAULT_METRICS,
   CHART_DEFAULT_PROPS,
 } from "../../computeChartScene";
-import { getChartDescriptor, getChartPresetId } from "../../authoring";
+import {
+  createChartInitialProps,
+  getChartDescriptor,
+  getChartPresetId,
+} from "../../authoring";
 import { areaFillGradient } from "../../marks/area";
 import { arcSlicePath, roundedSlicePath } from "../../marks/pie";
 import type { ChartProps, ChartRow, ChartScene } from "../../types";
@@ -589,6 +593,29 @@ describe("bullet 값 막대 gradient (family gradient — 사용자 결정 2026-
     for (const m of scene.marks)
       if (m.kind === "rect" && m.fillPaint === "neutral" && m.fillOpacity)
         expect(m.fillGradient).toBeUndefined();
+  });
+});
+
+describe("gauge 숫자 세기 시간 (reaviz `Count` `duration` 1 초 — 사용자 결정 2026-12-01)", () => {
+  it("새 gauge 는 animation 1000 ms — 세기가 그 시간을 따른다. 다른 종류는 600 그대로", () => {
+    expect(createChartInitialProps("gauge").animationDuration).toBe(1000);
+    expect(createChartInitialProps("bullet").animationDuration).toBe(600);
+    expect(createChartInitialProps("bar").animationDuration).toBe(600);
+  });
+
+  it("프리셋 판정에는 들어가지 않는다 — 시간이 600 인 저장본도 「Arc」 그대로", () => {
+    const stored = {
+      ...createChartInitialProps("gauge"),
+      animationDuration: 600,
+    };
+    expect(getChartPresetId(stored as ChartProps)).toBe(
+      getChartPresetId(createChartInitialProps("gauge") as ChartProps),
+    );
+  });
+
+  it("새 차트 전용 값 (`initial`) 이 공통 animation 값 뒤에 실린다 — sparkline 곡선도 그대로", () => {
+    expect(createChartInitialProps("sparkline").curve).toBe("monotone");
+    expect(createChartInitialProps("sparkline").isAnimationActive).toBe(true);
   });
 });
 

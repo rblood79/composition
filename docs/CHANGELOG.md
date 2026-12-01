@@ -20,6 +20,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - `codex:skills:compare`로 기존 지침과 수정 지침을 같은 결함본·수리본에 적용하고, 익명 응답의 재현 근거를 기록한 뒤 탐지와 오탐을 비교할 수 있다. Stop 직후 재전송 사례와 실행 절차를 포함한다.
 
+## [Chart reaviz utils 대조 — 값 눈금 수 · 이름 줄바꿈 · 연속 색 범례 · 숫자 세기] - 2026-12-01
+
+### Changed
+
+- **값 축 눈금 수가 축 길이를 따른다** (bar · line · area · scatter — reaviz `getMaxTicks`: 세로 축 30px · 가로 축 75px 마다 하나, 그전 고정 5): 높은 차트는 눈금이 늘고 낮은 차트 · 가로 막대는 준다. 산점도의 x 축도 같은 식. 수는 목표값이라 실제 눈금은 1 · 2 · 5 단계로 맞춘 결과다 (240 높이 → 6 개, 790 높이 → 31 개). 원형 (radar · radial) 과 family 종류의 축은 그대로다. 값 범위 끝도 그 단계로 맞추므로 축 끝 값이 달라질 수 있다 (가로 막대 320 폭: 0 ~ 120 → 0 ~ 150).
+- **Treemap 칸 이름 · 가로 Funnel 단계 이름이 단어 사이에서 줄을 바꾼다** (reaviz `wrapText` — 그전 한 줄 말줄임): 칸 · 열에 들어가는 줄 수까지 쌓고 넘치면 마지막 줄만 말줄임한다 (reaviz 는 글자를 다 뺀다). treemap 비율 줄 · funnel 전환율 줄은 이름 아래로 밀린다. funnel 「Bottom」 은 마지막 이름 줄이 그 자리라 위로 쌓는다. 세로 funnel 은 줄 폭이 차트 전체라 그대로다.
+- **Heatmap 범례 = 색 단계를 잇는 gradient 띠 하나** (reaviz `SequentialLegend` — 그전 끊어진 견본 4 칸): 세로 (왼쪽 · 오른쪽) 는 폭 25 · 범례 자리 높이 전체, 가로 (위 · 아래) 는 자리 폭 전체, 모서리 2. 양 끝 글자는 색 범위의 최솟값 · 최댓값 (그전 「Low」 · 「High」 — 「Legend Labels」 를 적으면 그 이름). 최댓값은 칸 색이 실제로 닿는 상한 (24 칸 이상이면 95 번째 백분위) 이다.
+- **새 Gauge 의 숫자 세기 = 1 초** (reaviz `Count` `duration` 1 — 그전 0.6 초): 세기는 「Animation Duration」 을 따르므로 새 gauge 의 그 값만 1000 ms 로 싣는다. 저장된 gauge 는 저장값 그대로다 (마이그레이션 없음 — 패널에서 바꾼다).
+
+### Fixed
+
+- **작은 소수 값 차트에서 막대가 잘리거나 사라지던 것** (bar · line · area · scatter · radar · radial 의 값 축):
+  - **Why**: 눈금 값 · 축 끝을 늘 소수 둘째 자리로 반올림했다 (`r2`). 단계가 0.01 보다 잘면 끝 값이 깎였다 — 값 0.053 · 눈금 23 개는 상한 0.054 → 0.05 (막대가 그림 위로 44px), 값이 0.005 아래 · 1e-7 · 1e-16 은 범위 [0, 0] (막대 높이 0 — 눈금 수 5 고정이던 때부터). 눈금을 정수 × 단계 (1 보다 작은 단계는 정수 ÷ 분모 — d3 `ticks` 와 같은 식) 로 내서 반올림 자체를 없앴다: 값의 크기 (1e-16 ~ 1e15 + 2) 와 무관하고, 단계가 0.01 이상이면 결과는 그전과 같다. 반복은 눈금 개수로 돌고, 배수 번호가 2⁵³ 을 넘는 범위 (1e15 과 1e15 + 0.5 — double 이 그 간격의 눈금을 담지 못한다) 는 양 끝 둘만 낸다.
+  - 축 글자 · 그 축의 값 글자 (값 라벨 · 툴팁, 형식 「Auto」) 의 소수 자리는 **최종 눈금**의 단계를 따른다 — 0.052 와 0.054 가 둘 다 「0.05」, 1e-7 이 「0」 이 되지 않는다. 집계 · others 로 눈금을 다시 내면 글자 자리도 그 눈금으로 다시 정하고 (1 과 0.0001 을 최솟값으로 묶은 축이 전부 「0」 이던 것), 글자가 길어지면 세로 값 축의 왼쪽 여백도 그 폭으로 다시 잡는다 (글자가 상자 왼쪽 밖으로 나가지 않는다). 산점도 x 축은 자기 눈금의 자리.
+  - 위치: `packages/rendering/src/chart/scales.ts` (`niceTicks` · `tickFractionDigits` · `formatTick`) · `layout.ts` (`chartNumberText` · `valueTickWidth`) · `model.ts` · `axes.ts` (Codex 종료 판독 여섯 번 — 첫째는 눈금 수 변경으로 드러난 것, 나머지는 기존 결함과 고치는 중간 판의 빈틈)
+
+- 위치: `packages/rendering/src/chart/layout.ts` (`chartTickCount`) · `model.ts` · `families/shapes.ts` (`wrapWords`) · `families/network/tree.ts` · `families/category/bars.ts` · `families/matrix/grid.ts` (`bandLegend`) · `types.ts` (gradient stop `paint`) · `authoring.ts` (gauge `initial`) · `renderers/skiaPrimitives.ts` · `packages/shared/src/components/chart/svgDecorations.tsx`
+- 확인: 원복 RED 16 + 4 · 변이 RED 3 + 3 + 3 (소스만 HEAD 로 — rendering 15 + DOM 1, 반올림만 되돌려 소수 값 4, 자리 상한 · 집계 글자 · 유효 숫자 · 여백 · 배수 번호 변이 9 · 복원 바이트 대조 · 크기 1e-300 ~ 1e300 × 눈금 수 1 ~ 200 훑기) · rendering 2,227 · 차트 브라우저 875 · type-check · headed Chrome `apps/builder/scripts/chart-reaviz-utils-live.mjs` 14/14 — Components 패널로 열 차트를 넣고 Canvas 화면 + Publish 에서 가로 막대 눈금 (창 1400 → 16 개 · 520 → 7 개) · 세로 눈금 간격 · 좁은 창의 treemap / funnel 두 줄 이름 · heatmap 띠 (stop 색 넷 · 폭 25 · 글자 40 / 1) · gauge 세기 시간 (771 ms 에 마지막 글자 = 1 초의 81 %) · 소수 값 막대 넷 (0.053 → 눈금 0 ~ 0.054 · 0.005 아래 → 0 ~ 0.0042 · 1e-7 → 0 ~ 0.0000001 · 400 행 최솟값 집계 → 0 ~ 0.0001: 막대가 모두 그려지고 맨 위 눈금 아래, 축 글자가 서로 다르고 차트 상자 안)
+
 ## [Funnel — 방향 (가로 · 세로) 과 모양 (Area · Layered) 분리] - 2026-12-01
 
 ### Changed

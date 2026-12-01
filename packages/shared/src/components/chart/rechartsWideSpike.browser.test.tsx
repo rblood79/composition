@@ -31,10 +31,12 @@ import {
   YAxis,
 } from "recharts";
 import {
+  CHART_DEFAULT_METRICS,
   CHART_DEFAULT_PROPS,
   buildSeriesGrid,
   computeChartScene,
   niceTicks,
+  resolveChartModel,
   valueExtent,
 } from "@composition/rendering";
 import type {
@@ -94,6 +96,13 @@ function canvasMarks(props: ChartProps): Array<PathMark | RectMark> {
 /** 값 축 domain — Canvas 와 같은 niceTicks (expand 는 Recharts stackOffset 이 0~1 이라 [0,1]). */
 function domainFor(props: ChartProps): [number, number] {
   if (props.stackType === "expand") return [0, 1];
+  // 직교 축은 scene 이 쓰는 모델의 domain 그대로 — 눈금 수가 축 길이를 따라 (2026-12-01) 고정 5 로 다시 재면
+  //   가로 막대처럼 축이 짧은 쪽에서 범위가 갈린다. 원형 (radar) 은 고정 수 그대로.
+  if (props.chartType !== "radar")
+    return resolveChartModel(long, props, {
+      size,
+      metrics: CHART_DEFAULT_METRICS,
+    }).ticks.domain as [number, number];
   const grid = buildSeriesGrid(long, props, 8);
   const mode = props.stackType === "dodged" ? "none" : props.stackType;
   const extent = valueExtent(grid, mode);

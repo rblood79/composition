@@ -205,9 +205,11 @@ describe("legend keeps 16px from the chart on every side", () => {
     if (type === "heatmap") {
       const legend = (m: Record<string, unknown>) =>
         m.role === "legend" ||
-        (m.kind === "rect" &&
-          String(m.fillPaint ?? "").startsWith("step-") &&
-          m.h === 9);
+        // 색 단계 띠 — 단계 색을 잇는 gradient path 하나 (2026-12-01, 그전 견본 4 칸).
+        (m.kind === "path" &&
+          (
+            m.fillGradient as { stops?: { paint?: string }[] } | undefined
+          )?.stops?.some((stop) => stop.paint !== undefined) === true);
       return {
         legend: all.filter(legend),
         chart: all.filter((m) => !legend(m)),

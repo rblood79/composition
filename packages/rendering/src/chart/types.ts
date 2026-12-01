@@ -913,10 +913,16 @@ export interface PathFillGradient {
   x2: number;
   y2: number;
   /**
-   * `series` 가 있으면 그 stop 의 색 = 팔레트 그 자리 (sankey 흐름 — 출발 → 도착 노드 색, 2026-11-30). 없으면 마크의
-   * 채우기 색 (`fillSeries` · `fillPaint`).
+   * `series` 가 있으면 그 stop 의 색 = 팔레트 그 자리 (sankey 흐름 — 출발 → 도착 노드 색, 2026-11-30), `paint` 가
+   * 있으면 그 역할 색 (heatmap 범례 띠 — 색 단계 1 → 4, 2026-12-01). 둘 다 없으면 마크의 채우기 색
+   * (`fillSeries` · `fillPaint`).
    */
-  stops: readonly { offset: number; opacity: number; series?: number }[];
+  stops: readonly {
+    offset: number;
+    opacity: number;
+    series?: number;
+    paint?: ChartPaintRole;
+  }[];
 }
 
 export interface PathMark {

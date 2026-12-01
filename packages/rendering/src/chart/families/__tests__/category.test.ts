@@ -596,6 +596,41 @@ describe("funnel 기본 = reaviz FunnelChart (가로 깔때기 — 사용자 결
     expect(chartFunnelOrientation(pinned)).toBe("vertical");
   });
 
+  it("가로 이름 줄바꿈 — 열보다 긴 이름은 단어 사이에서 아래로 쌓고 전환율은 그 아래 (reaviz `wrapText`, 2026-12-01)", () => {
+    const LONG = "Checkout payment details confirmed";
+    const rows = [
+      { stage: "Visit", users: 4000 },
+      { stage: LONG, users: 1900 },
+      { stage: "Purchase", users: 800 },
+    ];
+    const read = (stageLabelPosition: "top" | "middle" | "bottom") => {
+      const texts = sceneOf("funnel", { stageLabelPosition }, rows, {
+        width: 420,
+        height: 360,
+      }).marks.filter(
+        (m): m is Extract<Mark, { kind: "text" }> => m.kind === "text",
+      );
+      const first = texts.find((t) => t.text.startsWith("Checkout"))!;
+      const names = texts.filter((t) => t.role === "legend" && t.x === first.x);
+      const rate = texts.find((t) => t.role === "tick" && t.x === first.x)!;
+      return { names, rate };
+    };
+    const middle = read("middle");
+    expect(middle.names.length).toBeGreaterThan(1);
+    expect(middle.names.map((t) => t.text).join(" ")).toBe(LONG);
+    expect(middle.names.every((t) => !t.text.includes("…"))).toBe(true);
+    // 줄 간격 = 글자 1.25, 전환율은 마지막 이름 줄 아래 (글자 1.4).
+    const ys = middle.names.map((t) => t.y);
+    for (let k = 1; k < ys.length; k++)
+      expect(ys[k] - ys[k - 1]).toBeCloseTo(13.75, 1);
+    expect(middle.rate.y - ys[ys.length - 1]).toBeCloseTo(15.4, 1);
+    // bottom — 마지막 이름 줄이 한 줄일 때의 자리 (전환율 줄 위), 첫 줄이 위로 올라간다.
+    const bottom = read("bottom");
+    expect(bottom.rate.y - bottom.names.at(-1)!.y).toBeCloseTo(15.4, 1);
+    expect(bottom.rate.y).toBeCloseTo(360 - 12 - 10, 0);
+    expect(bottom.names[0].y).toBeGreaterThan(middle.names[0].y);
+  });
+
   it("세로 Label Position — 단계 줄 안 위 · 가운데 · 아래 (칸 이름 그대로, 가로 자리는 가운데)", () => {
     const nameY = (stageLabelPosition: "top" | "middle" | "bottom") => {
       const t = sceneOf("funnel", {

@@ -22,6 +22,7 @@ import {
   type FamilyChartType,
 } from "@composition/rendering";
 import { resolveComponentRule } from "../../catalog/resolvers/resolveComponentRule";
+import { paintVar } from "./svgDecorations";
 
 let root: Root | undefined;
 let host: HTMLDivElement | undefined;
@@ -220,6 +221,32 @@ describe("ADR-306 G3 — distribution · matrix DOM host = scene", () => {
           expect(scene.pending).toBeUndefined();
           compare(scene);
         });
+
+  // heatmap 범례 띠 (reaviz `SequentialLegend` — 사용자 결정 2026-12-01): gradient stop 마다 색 단계 변수.
+  it("heatmap 범례 띠 — DOM gradient 의 stop 색 = 색 단계 4 → 1", async () => {
+    mount("heatmap", [...familyOf("heatmap").sample("heatmap")], SIZES[1]);
+    await vi.waitFor(
+      () => expect(host!.querySelector("[data-chart-family]")).not.toBeNull(),
+      { timeout: 5000 },
+    );
+    const bands = Array.from(
+      host!.querySelectorAll<SVGLinearGradientElement>("linearGradient"),
+    ).filter((g) =>
+      Array.from(g.querySelectorAll("stop")).some((stop) =>
+        (stop as SVGStopElement).style.stopColor.includes("--chart-paint-step"),
+      ),
+    );
+    expect(bands).toHaveLength(1);
+    expect(
+      Array.from(bands[0].querySelectorAll("stop")).map(
+        (stop) => (stop as SVGStopElement).style.stopColor,
+      ),
+    ).toEqual(([4, 3, 2, 1] as const).map((k) => paintVar(`step-${k}`)));
+    // 띠를 그리는 path 가 그 gradient 를 칠로 쓴다.
+    expect(
+      host!.querySelector(`path[fill="url(#${bands[0].id})"]`),
+    ).not.toBeNull();
+  });
 
   it("hover · 키보드 — targets 순서로 툴팁 (box 그룹 이름)", async () => {
     mount("box", [...familyOf("box").sample("box")], SIZES[1]);

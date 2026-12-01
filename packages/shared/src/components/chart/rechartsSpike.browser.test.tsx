@@ -21,12 +21,12 @@ import {
   YAxis,
 } from "recharts";
 import {
+  CHART_DEFAULT_METRICS,
   CHART_DEFAULT_PROPS,
   computeChartScene,
   buildSeriesGrid,
-  niceTicks,
   radialRingThickness,
-  valueExtent,
+  resolveChartModel,
   stackRangesBySeries,
 } from "@composition/rendering";
 import type {
@@ -102,8 +102,11 @@ async function check(
 function cartesian(props: ChartProps, nativeMonotone = false): ReactElement {
   const grid = buildSeriesGrid(rows, props, 8);
   const mode = props.stackType === "dodged" ? "none" : props.stackType;
-  const extent = valueExtent(grid, mode);
-  const domain = niceTicks(extent.min, extent.max, 5).domain;
+  // scene 이 쓰는 모델의 domain 그대로 (눈금 수 = 축 길이 ÷ 간격, 2026-12-01 — 고정 5 로 다시 재지 않는다).
+  const domain = resolveChartModel(rows, props, {
+    size,
+    metrics: CHART_DEFAULT_METRICS,
+  }).ticks.domain;
   const bands = stackRangesBySeries(grid, mode);
   // 선 · 면은 범주 축 끝에서 끝까지 (`edgeBand` — 점 i 는 자리 i, domain [0, n − 1]), 막대는 칸 가운데.
   const edge = props.chartType !== "bar";

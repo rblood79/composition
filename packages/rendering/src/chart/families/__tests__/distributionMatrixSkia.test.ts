@@ -52,6 +52,36 @@ const draw = (props: Record<string, unknown>, w = 480, h = 270) =>
     style: undefined,
   }) as Array<Record<string, unknown>>;
 
+describe("heatmap 범례 띠 — gradient stop 의 역할 색 (2026-12-01)", () => {
+  it("Canvas 는 stop 마다 색 단계 토큰으로 칠한다 (단계 4 → 1)", () => {
+    const shapes = draw({
+      ...CHART_DEFAULT_PROPS,
+      ...getChartDescriptor("heatmap").defaults,
+      chartType: "heatmap",
+      ...matrixFamily.sampleProps("heatmap"),
+      data: matrixFamily.sample("heatmap"),
+    } as never);
+    const bands = shapes.filter(
+      (s) =>
+        s.type === "path" &&
+        (
+          s.fillGradient as { stops: { color?: unknown }[] } | undefined
+        )?.stops.some((stop) => stop.color !== undefined),
+    );
+    expect(bands).toHaveLength(1);
+    expect(
+      (bands[0].fillGradient as { stops: { color?: unknown }[] }).stops.map(
+        (stop) => stop.color,
+      ),
+    ).toEqual([
+      CHART_PAINT_FALLBACK_TOKENS["step-4"],
+      CHART_PAINT_FALLBACK_TOKENS["step-3"],
+      CHART_PAINT_FALLBACK_TOKENS["step-2"],
+      CHART_PAINT_FALLBACK_TOKENS["step-1"],
+    ]);
+  });
+});
+
 describe("ADR-306 G3 — distribution · matrix Canvas = scene", () => {
   for (const type of TYPES)
     it(`${type} — rect · line · path 좌표와 paint 토큰`, () => {

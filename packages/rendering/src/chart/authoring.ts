@@ -490,30 +490,35 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     ["projection", "dotRadius"],
   ),
   // ── ADR-306 kpi family (Phase 2). 계산 · sample 은 family chunk (`families/kpi.ts`). ──
-  descriptor(
-    "gauge",
-    "Gauge",
-    "Gauge",
-    ["게이지", "계기", "KPI", "ゲージ"],
-    // `arcWidth` 는 여기 두지 않는다 — 프리셋 patch 에 실리면 모양 프리셋 (Semicircle · Ring) 적용이 고른
-    //   두께를 덮어쓴다. 기본 Thin 은 `arcWidth.ts` 의 종류 기본 (패널 기준값도 같은 표).
-    { shape: "arc", showAxis: false, showGrid: false, showLegend: false },
-    [
-      ["semi", "Semicircle", { shape: "semi" }],
-      ["ring", "Ring", { shape: "ring" }],
-      ["ticks", "Ticks", { shape: "ticks" }],
-    ],
-    "Arc",
-    [
-      "valueMin",
-      "valueMax",
-      "centerLabel",
-      "shape",
-      ...ARC_WIDTH_OPTIONS,
-      "bands",
-      // reaviz `RadialGaugeArc` `cornerRadius` (2026-12-01).
-      "cornerRadius",
-    ],
+  // 가운데 숫자 세기 = 1 초 (reaviz `Count` `duration` 1 — 사용자 결정 2026-12-01). 세기는 진입 animation 시간을
+  //   따르므로 새 gauge 의 시간만 1000 으로 싣는다 (`initial` — 저장된 gauge 는 저장값 그대로, 패널에서 바꾼다).
+  withInitial(
+    descriptor(
+      "gauge",
+      "Gauge",
+      "Gauge",
+      ["게이지", "계기", "KPI", "ゲージ"],
+      // `arcWidth` 는 여기 두지 않는다 — 프리셋 patch 에 실리면 모양 프리셋 (Semicircle · Ring) 적용이 고른
+      //   두께를 덮어쓴다. 기본 Thin 은 `arcWidth.ts` 의 종류 기본 (패널 기준값도 같은 표).
+      { shape: "arc", showAxis: false, showGrid: false, showLegend: false },
+      [
+        ["semi", "Semicircle", { shape: "semi" }],
+        ["ring", "Ring", { shape: "ring" }],
+        ["ticks", "Ticks", { shape: "ticks" }],
+      ],
+      "Arc",
+      [
+        "valueMin",
+        "valueMax",
+        "centerLabel",
+        "shape",
+        ...ARC_WIDTH_OPTIONS,
+        "bands",
+        // reaviz `RadialGaugeArc` `cornerRadius` (2026-12-01).
+        "cornerRadius",
+      ],
+    ),
+    { animationDuration: 1000 },
   ),
   descriptor(
     "bullet",
@@ -1187,14 +1192,15 @@ export function createChartInitialProps(
   if (isFamilyChartType(chartType))
     return {
       ...chartCreateBase(),
-      ...row.defaults,
-      ...row.initial,
-      chartType,
       showTooltip: true,
       isAnimationActive: true,
       animationBegin: 0,
       animationDuration: 600,
       animationEasing: "ease-out" as const,
+      // 종류의 새 차트 전용 값이 위 공통 값을 이긴다 (gauge 의 `animationDuration` 1000).
+      ...row.defaults,
+      ...row.initial,
+      chartType,
       data: [],
     };
   const fresh = chartType !== undefined;

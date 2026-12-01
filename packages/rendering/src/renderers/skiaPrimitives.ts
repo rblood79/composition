@@ -3309,9 +3309,11 @@ const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
               stops: mark.fillGradient.stops.map((stop) => ({
                 offset: stop.offset,
                 alpha: stop.opacity,
-                ...(stop.series !== undefined
-                  ? { color: seriesToken(stop.series) }
-                  : {}),
+                ...(stop.paint !== undefined
+                  ? { color: paintToken(stop.paint) }
+                  : stop.series !== undefined
+                    ? { color: seriesToken(stop.series) }
+                    : {}),
               })),
             },
           } satisfies PathShape);
@@ -3419,9 +3421,11 @@ const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
                   stops: mark.fillGradient.stops.map((stop) => ({
                     offset: stop.offset,
                     alpha: stop.opacity,
-                    ...(stop.series !== undefined
-                      ? { color: seriesToken(stop.series) }
-                      : {}),
+                    ...(stop.paint !== undefined
+                      ? { color: paintToken(stop.paint) }
+                      : stop.series !== undefined
+                        ? { color: seriesToken(stop.series) }
+                        : {}),
                   })),
                 },
               }

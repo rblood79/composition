@@ -203,6 +203,43 @@ describe("ADR-306 G4 — 계층 (손계산)", () => {
   });
 });
 
+describe("treemap 칸 이름 줄바꿈 (reaviz `TreeMapLabel` `wrap` — 사용자 결정 2026-12-01)", () => {
+  const LONG = "Enterprise annual subscription renewals";
+  const texts = (rows: ChartRow[], size = { width: 240, height: 360 }) =>
+    sceneOf("treemap", { showValueLabels: true }, rows, size).marks.filter(
+      (m): m is Extract<Mark, { kind: "text" }> => m.kind === "text",
+    );
+
+  it("칸보다 긴 이름은 단어 사이에서 줄을 바꾼다 — 말줄임 없이 이름 전체 · 비율은 그 아래 줄", () => {
+    const all = texts([{ category: "A", product: LONG, share: 100 }]);
+    const share = all.find((t) => t.text === "100%" && t.role === "value")!;
+    const lines = all.filter(
+      (t) => t.role === "value" && t.x === share.x && t.y < share.y,
+    );
+    expect(lines.length).toBeGreaterThan(1);
+    expect(lines.map((t) => t.text).join(" ")).toBe(LONG);
+    // 줄 간격 = 글자 1.3 (11 × 1.3), 비율 줄도 같은 간격으로 이어진다.
+    const ys = [...lines.map((t) => t.y), share.y];
+    for (let k = 1; k < ys.length; k++)
+      expect(ys[k] - ys[k - 1]).toBeCloseTo(14.3, 1);
+  });
+
+  it("줄이 다 들어가지 않는 낮은 칸은 마지막 줄을 말줄임한다", () => {
+    const all = texts([{ category: "A", product: LONG, share: 100 }], {
+      width: 240,
+      height: 72,
+    });
+    const names = all.filter((t) => t.text.startsWith("Enterprise"));
+    expect(names).toHaveLength(1);
+    expect(all.some((t) => t.text.endsWith("…"))).toBe(true);
+  });
+
+  it("칸에 들어가는 이름은 그전처럼 한 줄", () => {
+    const all = texts([{ category: "A", product: "Short", share: 100 }]);
+    expect(all.filter((t) => t.text === "Short")).toHaveLength(1);
+  });
+});
+
 describe("ADR-306 G4 — 흐름 (손계산)", () => {
   const link = (source: string, target: string, value: number, row = 0) => ({
     source,

@@ -101,7 +101,8 @@ describe("ADR-217 G2 — 산점도 격자 · 스케일 · 마크", () => {
     const xTicks = scene.axes
       .find((a) => a.axis === "x")!
       .ticks.map((t) => t.text);
-    expect(xTicks).toEqual(niceTicks(1, 4, 5).ticks.map(String));
+    // 눈금 수 = x 축 길이 ÷ 75 (2026-12-01) — 이 크기에서 정수 단계.
+    expect(xTicks).toEqual(["1", "2", "3", "4"]);
     expect(scene.tooltip).toBeNull();
   });
 

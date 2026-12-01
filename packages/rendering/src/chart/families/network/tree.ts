@@ -32,7 +32,7 @@ import {
   readNumber,
   requireField,
 } from "../fields";
-import { dodgeVertical, fitText } from "../shapes";
+import { dodgeVertical, fitText, wrapWords } from "../shapes";
 import { polarXY, ringArcPath } from "./flow";
 import {
   buildTree,
@@ -237,8 +237,16 @@ export function treemapScene(ctx: CategoryContext) {
       const pad = Math.min(7, fontSize * 0.6);
       const room = w - pad * 2;
       const one = h >= fontSize + 10 && room >= fontSize * 2;
-      const two = !shareOnly && h >= fontSize * 2.6 + 8;
-      const first = shareOnly ? share : fitText(c.node.label, room, fontSize);
+      // 칸에 들어가는 줄 수 — 줄 간격 1.3 글자 (두 줄 = 2.6 글자 + 8, 그전 값 그대로).
+      const lineH = fontSize * 1.3;
+      const fits = one ? Math.max(1, Math.floor((h - 8) / lineH)) : 0;
+      // 이름은 단어 사이에서 줄을 바꾼다 (reaviz `TreeMapLabel` `wrap` 기본 true — `wrapText`, 2026-12-01). 비율
+      //   한 줄 자리를 남기고, 넘치면 마지막 줄을 말줄임한다 (reaviz 는 글자를 다 뺀다 — 여기서는 남긴다).
+      const lines = !one
+        ? []
+        : shareOnly
+          ? [share]
+          : wrapWords(c.node.label, room, fontSize, Math.max(1, fits - 1));
       const tx =
         align === "middle"
           ? c.rect.x + w / 2
@@ -247,30 +255,21 @@ export function treemapScene(ctx: CategoryContext) {
             : c.rect.x + pad;
       const anchor =
         align === "middle" ? "middle" : align === "end" ? "end" : "start";
-      if (one && first)
+      const line = (text: string, k: number) =>
         texts.push({
           kind: "text",
           x: r2(tx),
-          y: r2(c.rect.y + pad + fontSize / 2),
-          text: first,
+          y: r2(c.rect.y + pad + fontSize / 2 + k * lineH),
+          text,
           anchor,
           baseline: "middle",
           role: "value",
           ...ink,
         });
-      if (one && two) {
+      lines.forEach(line);
+      if (!shareOnly && lines.length > 0 && lines.length + 1 <= fits) {
         const second = fitText(share, room, fontSize);
-        if (second)
-          texts.push({
-            kind: "text",
-            x: r2(tx),
-            y: r2(c.rect.y + pad + fontSize * 1.8),
-            text: second,
-            anchor,
-            baseline: "middle",
-            role: "value",
-            ...ink,
-          });
+        if (second) line(second, lines.length);
       }
     }
     targets.push({

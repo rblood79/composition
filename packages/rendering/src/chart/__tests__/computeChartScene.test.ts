@@ -1843,6 +1843,309 @@ describe("격자 · 축 (reaviz 대조 — 사용자 결정 2026-11-30)", () => 
   });
 });
 
+describe("값 축 눈금 수 = 축 길이 ÷ 간격 (reaviz `getMaxTicks` — 사용자 결정 2026-12-01)", () => {
+  const HUNDRED: ChartRow[] = [
+    { category: "A", value: 100, series: "S" },
+    { category: "B", value: 40, series: "S" },
+  ];
+  const valueTicks = (
+    overrides: Partial<ChartProps>,
+    size: { width: number; height: number },
+  ) => {
+    const horizontal = overrides.orientation === "horizontal";
+    return computeChartScene(
+      props({ showAxis: true, showLegend: false, ...overrides }),
+      HUNDRED,
+      size,
+    )
+      .axes.find((a) => a.axis === (horizontal ? "x" : "y"))!
+      .ticks.filter((t) => t.role === "tick")
+      .map((t) => t.text);
+  };
+
+  it("세로 값 축 — 30px 마다 하나: 낮은 차트는 눈금이 줄고 높은 차트는 는다", () => {
+    expect(valueTicks({}, { width: 320, height: 120 })).toEqual([
+      "0",
+      "50",
+      "100",
+    ]);
+    expect(valueTicks({}, { width: 320, height: 240 })).toEqual([
+      "0",
+      "20",
+      "40",
+      "60",
+      "80",
+      "100",
+    ]);
+    expect(valueTicks({}, { width: 320, height: 600 })).toHaveLength(21);
+  });
+
+  it("가로 값 축 — 75px 마다 하나", () => {
+    const narrow = valueTicks(
+      { orientation: "horizontal" },
+      { width: 320, height: 240 },
+    );
+    expect(narrow).toEqual(["0", "50", "100"]);
+    expect(
+      valueTicks({ orientation: "horizontal" }, { width: 900, height: 240 }),
+    ).toEqual([
+      "0",
+      "10",
+      "20",
+      "30",
+      "40",
+      "50",
+      "60",
+      "70",
+      "80",
+      "90",
+      "100",
+    ]);
+  });
+
+  // Codex 판독 2026-12-01 — 눈금이 많아져 단계가 0.01 보다 잘게 나뉘면 상한이 둘째 자리 반올림에 깎였다 (0.054 →
+  //   0.05): 0.053 막대가 그림 위로 44.6px 나갔다.
+  it("소수 값 · 높은 차트 — 막대가 그림 영역을 넘지 않는다", () => {
+    const scene = computeChartScene(
+      props({ showAxis: true, showLegend: false }),
+      [
+        { category: "A", value: 0.02, series: "S" },
+        { category: "B", value: 0.053, series: "S" },
+      ],
+      { width: 320, height: 790 },
+    );
+    const bars = scene.marks.filter(
+      (m): m is Extract<Mark, { kind: "rect" }> => m.kind === "rect",
+    );
+    expect(bars.length).toBeGreaterThan(0);
+    for (const bar of bars)
+      expect(bar.y).toBeGreaterThanOrEqual(scene.plot.y - 0.01);
+    const ticks = scene.axes
+      .find((a) => a.axis === "y")!
+      .ticks.filter((t) => t.role === "tick")
+      .map((t) => t.text);
+    // 축 글자는 단계의 자리 (0.002 → 3 자리) — 서로 다른 글자, 맨 위는 0.054.
+    expect(ticks.at(-1)).toBe("0.054");
+    expect(new Set(ticks).size).toBe(ticks.length);
+  });
+
+  // Codex 수리 검증 2026-12-01 — 값이 0.005 아래면 축 범위가 [0, 0] 이 돼 막대 높이가 0 이었다 (크기와 무관한
+  //   기존 결함 — 눈금 수 5 고정이던 때도 같다).
+  it.each([
+    { width: 320, height: 790 },
+    { width: 320, height: 240 },
+  ])("아주 작은 소수 값 — 막대가 보인다 (%j)", (size) => {
+    const scene = computeChartScene(
+      props({ showAxis: true, showLegend: false }),
+      [
+        { category: "A", value: 0.0015, series: "S" },
+        { category: "B", value: 0.003, series: "S" },
+      ],
+      size,
+    );
+    const bars = scene.marks.filter(
+      (m): m is Extract<Mark, { kind: "rect" }> => m.kind === "rect",
+    );
+    expect(bars).toHaveLength(2);
+    for (const bar of bars) {
+      expect(bar.h).toBeGreaterThan(1);
+      expect(bar.y).toBeGreaterThanOrEqual(scene.plot.y - 0.01);
+    }
+    // 값 비 2 : 1 이 높이에 남는다.
+    expect(bars[1].h / bars[0].h).toBeCloseTo(2, 1);
+  });
+
+  // Codex 판독 셋째 — 5e-8 · 1e-7 도 같은 뿌리 (늘 소수 둘째 자리 반올림).
+  it("값 5e-8 · 1e-7 — 막대가 보이고 축 글자가 서로 다르다 · 값 글자도 0 이 아니다", () => {
+    const scene = computeChartScene(
+      props({ showAxis: true, showLegend: false, showValueLabels: true }),
+      [
+        { category: "A", value: 5e-8, series: "S" },
+        { category: "B", value: 1e-7, series: "S" },
+      ],
+      { width: 320, height: 240 },
+    );
+    const bars = scene.marks.filter(
+      (m): m is Extract<Mark, { kind: "rect" }> => m.kind === "rect",
+    );
+    expect(bars).toHaveLength(2);
+    for (const bar of bars) expect(bar.h).toBeGreaterThan(1);
+    expect(bars[1].h / bars[0].h).toBeCloseTo(2, 1);
+    const ticks = scene.axes
+      .find((a) => a.axis === "y")!
+      .ticks.filter((t) => t.role === "tick")
+      .map((t) => t.text);
+    expect(new Set(ticks).size).toBe(ticks.length);
+    expect(ticks.at(-1)).toBe("0.0000001");
+    const values = scene.marks
+      .filter((m): m is Extract<Mark, { kind: "text" }> => m.kind === "text")
+      .map((t) => t.text);
+    expect(values).toContain("0.0000001");
+    expect(values).not.toContain("0");
+  });
+
+  // Codex 판독 넷째 — 소수 자리 수 (15) 로 자르면 그보다 작은 값에서 같은 일이 난다: 축 범위는 글자 자리와 무관.
+  it("값 5e-17 · 1e-16 — 막대가 보이고 축 글자가 서로 다르다", () => {
+    const scene = computeChartScene(
+      props({ showAxis: true, showLegend: false }),
+      [
+        { category: "A", value: 5e-17, series: "S" },
+        { category: "B", value: 1e-16, series: "S" },
+      ],
+      { width: 320, height: 240 },
+    );
+    const bars = scene.marks.filter(
+      (m): m is Extract<Mark, { kind: "rect" }> => m.kind === "rect",
+    );
+    expect(bars).toHaveLength(2);
+    for (const bar of bars) expect(bar.h).toBeGreaterThan(1);
+    expect(bars[1].h / bars[0].h).toBeCloseTo(2, 1);
+    const ticks = scene.axes
+      .find((a) => a.axis === "y")!
+      .ticks.filter((t) => t.role === "tick")
+      .map((t) => t.text);
+    expect(new Set(ticks).size).toBe(ticks.length);
+    expect(ticks.at(-1)).toBe("0.0000000000000001");
+  });
+
+  // Codex 판독 넷째 — 집계 뒤 눈금은 다시 내는데 글자 자리는 원본 축 (0 ~ 1 · 둘째 자리) 에서 가져와, 최솟값
+  //   0.0001 로 묶인 축의 눈금 · 값 글자가 전부 「0」 이었다.
+  it("집계 (최솟값) 로 값이 작아진 축 — 눈금 · 값 글자가 0 이 아니다", () => {
+    const day = (i: number) =>
+      new Date(Date.UTC(2025, 0, 1 + i)).toISOString().slice(0, 10);
+    const rows: ChartRow[] = Array.from({ length: 400 }, (_, i) => ({
+      category: day(i),
+      value: i % 2 ? 0.0001 : 1,
+      series: "S",
+    }));
+    const scene = computeChartScene(
+      props({
+        showAxis: true,
+        showLegend: false,
+        showValueLabels: true,
+        budgetOverflow: "aggregate",
+        budgetAggregate: "min",
+      }),
+      rows,
+      { width: 320, height: 240 },
+    );
+    const ticks = scene.axes
+      .find((a) => a.axis === "y")!
+      .ticks.filter((t) => t.role === "tick")
+      .map((t) => t.text);
+    expect(ticks.length).toBeGreaterThan(2);
+    expect(new Set(ticks).size).toBe(ticks.length);
+    expect(ticks.at(-1)).toBe("0.0001");
+    const texts = scene.marks
+      .filter((m): m is Extract<Mark, { kind: "text" }> => m.kind === "text")
+      .map((t) => t.text);
+    expect(texts.some((t) => t.startsWith("0.0001"))).toBe(true);
+    expect(texts.some((t) => /^0( |$)/.test(t))).toBe(false);
+    // 길어진 눈금 글자가 상자 왼쪽 밖으로 나가지 않는다 — 왼쪽 여백을 최종 눈금의 글자 폭으로 다시 잡는다
+    //   (Codex 판독 다섯째: 「0.00002」 의 왼끝이 −7.8px 였다).
+    const yTicks = scene.axes
+      .find((a) => a.axis === "y")!
+      .ticks.filter((t) => t.role === "tick");
+    for (const t of yTicks) {
+      expect(t.anchor).toBe("end");
+      expect(t.x - approxTextWidth(t.text, 11)).toBeGreaterThanOrEqual(0);
+    }
+    // 막대는 줄어든 그림 영역 안에 있다.
+    for (const m of scene.marks)
+      if (m.kind === "rect") {
+        expect(m.x).toBeGreaterThanOrEqual(scene.plot.x - 0.01);
+        expect(m.x + m.w).toBeLessThanOrEqual(
+          scene.plot.x + scene.plot.w + 0.01,
+        );
+      }
+  });
+
+  // Codex 판독 다섯째 — 유효 숫자 15 자리로 다듬으면 1e15 와 1e15 + 2 의 축 양 끝이 같은 수가 됐다.
+  it("큰 수의 작은 차이 (1e15 · 1e15 + 2, includeZero false) — 선이 오르고 눈금이 서로 다른 자리", () => {
+    const scene = computeChartScene(
+      props({
+        chartType: "line",
+        includeZero: false,
+        showAxis: true,
+        showLegend: false,
+        showDots: true,
+      }),
+      [
+        { category: "A", value: 1e15, series: "S" },
+        { category: "B", value: 1e15 + 2, series: "S" },
+      ],
+      { width: 320, height: 240 },
+    );
+    const yTicks = scene.axes
+      .find((a) => a.axis === "y")!
+      .ticks.filter((t) => t.role === "tick");
+    expect(new Set(yTicks.map((t) => t.y)).size).toBe(yTicks.length);
+    expect(yTicks.length).toBeGreaterThan(2);
+    const line = scene.marks.find(
+      (m): m is Extract<Mark, { kind: "path" }> =>
+        m.kind === "path" && m.strokeSeries !== undefined,
+    )!;
+    const ys = [...line.d.matchAll(/[ML] ?(-?[\d.]+)[ ,](-?[\d.]+)/g)].map(
+      (m) => Number(m[2]),
+    );
+    expect(ys.length).toBeGreaterThanOrEqual(2);
+    expect(ys[0] - ys.at(-1)!).toBeGreaterThan(50);
+  });
+
+  // Codex 판독 여섯째 — 눈금 배수 번호가 2⁵³ 을 넘으면 번호로 도는 반복이 끝나지 않았다 (렌더링 멈춤).
+  it("1e15 · 1e15 + 0.5 (includeZero false) — 그려지고 선이 오른다", () => {
+    const scene = computeChartScene(
+      props({
+        chartType: "line",
+        includeZero: false,
+        showAxis: true,
+        showLegend: false,
+      }),
+      [
+        { category: "A", value: 1e15, series: "S" },
+        { category: "B", value: 1e15 + 0.5, series: "S" },
+      ],
+      { width: 320, height: 240 },
+    );
+    const yTicks = scene.axes
+      .find((a) => a.axis === "y")!
+      .ticks.filter((t) => t.role === "tick");
+    expect(yTicks.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(yTicks.map((t) => t.y)).size).toBe(yTicks.length);
+    const line = scene.marks.find(
+      (m): m is Extract<Mark, { kind: "path" }> =>
+        m.kind === "path" && m.strokeSeries !== undefined,
+    )!;
+    const ys = [...line.d.matchAll(/[ML] ?(-?[\d.]+)[ ,](-?[\d.]+)/g)].map(
+      (m) => Number(m[2]),
+    );
+    expect(ys[0] - ys.at(-1)!).toBeGreaterThan(50);
+  });
+
+  it("원형 (radar) 은 그전 눈금 수 그대로 — 크기를 키워도 같다", () => {
+    const rings = (size: { width: number; height: number }) =>
+      resolveChartData(HUNDRED, props({ chartType: "radar" }), 8, {
+        size,
+        metrics: CHART_DEFAULT_METRICS,
+      }).ticks;
+    expect(rings({ width: 900, height: 900 })).toEqual(
+      rings({ width: 320, height: 240 }),
+    );
+  });
+
+  it("DOM 모델과 scene 이 같은 눈금을 읽는다 (큰 차트)", () => {
+    const size = { width: 640, height: 600 };
+    const model = resolveChartData(HUNDRED, props({ showAxis: true }), 8, {
+      size,
+      metrics: CHART_DEFAULT_METRICS,
+    });
+    expect(model.ticks.ticks.map(String)).toEqual(
+      valueTicks({ showLegend: true }, size),
+    );
+    expect(model.ticks.ticks.length).toBeGreaterThan(6);
+  });
+});
+
 describe("원형 바깥 이름표 (reaviz `PieArcLabel` 대조 — 사용자 결정 2026-11-30)", () => {
   const PIE_ROWS: ChartRow[] = [
     { category: "North", value: 40 },

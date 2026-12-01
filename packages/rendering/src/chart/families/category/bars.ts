@@ -31,7 +31,7 @@ import type {
 } from "../../types";
 import { fieldKey, readLabel, readNumber, requireField } from "../fields";
 import { fitDomain, niceDomain, ticksFor } from "../niceScale";
-import { allocateCells, fitText, roundRectPath } from "../shapes";
+import { allocateCells, fitText, roundRectPath, wrapWords } from "../shapes";
 import {
   argMax,
   argMin,
@@ -1105,22 +1105,36 @@ function funnelFlowScene(ctx: CategoryContext, model: FunnelModel) {
       // 글자 — 열 왼쪽 + 10. 이름이 열에 들어가지 않으면 열 글자를 다 뺀다 (reaviz `labelVisibility: auto`).
       const lx = u0 + FUNNEL_LABEL_PAD;
       const room = du - FUNNEL_LABEL_PAD * 2;
-      const name = fitText(s.label, room, fontSize);
-      if (name) {
-        const withValue =
-          showValue && approxTextWidth(valueText, fontSize * 2) <= room;
-        const rateText = rate ? fitText(rate, room, fontSize) : "";
-        const rateGap = fontSize * 1.4;
-        // 이름 줄 자리 (reaviz `FunnelAxisLabel` — top: 글자 세 줄 높이, middle: 가운데 + 10, bottom: 아래 − 10).
-        //   전환율 줄은 이름 아래라 bottom 이면 그만큼 올린다.
+      const withValue =
+        showValue && approxTextWidth(valueText, fontSize * 2) <= room;
+      const rateText = rate ? fitText(rate, room, fontSize) : "";
+      const rateGap = fontSize * 1.4;
+      const nameGap = fontSize * 1.25;
+      // 이름 첫 줄 자리 (reaviz `FunnelAxisLabel` — top: 글자 세 줄 높이, middle: 가운데 + 10, bottom: 아래 − 10).
+      //   이름은 단어 사이에서 줄을 바꿔 아래로 쌓는다 (reaviz `wrapText`, 2026-12-01) — 그 아래 전환율 줄까지
+      //   그림 영역 안에 드는 줄 수만, 넘치면 마지막 줄 말줄임. bottom 은 마지막 줄이 그 자리라 위로 쌓는다.
+      const below = rateText ? rateGap : 0;
+      const firstY =
+        position === "top" ? outer.y + fontSize * 3 : mid + FUNNEL_LABEL_PAD;
+      const lastY = outer.y + outer.h - FUNNEL_LABEL_PAD - below;
+      const maxLines =
+        position === "bottom"
+          ? Math.max(
+              1,
+              1 +
+                Math.floor(
+                  (lastY -
+                    (outer.y + (withValue ? fontSize * 3 : fontSize / 2))) /
+                    nameGap,
+                ),
+            )
+          : Math.max(1, 1 + Math.floor((lastY - firstY) / nameGap));
+      const names = wrapWords(s.label, room, fontSize, maxLines);
+      if (names.length > 0) {
         const nameY =
-          position === "top"
-            ? outer.y + fontSize * 3
-            : position === "bottom"
-              ? outer.y + outer.h - FUNNEL_LABEL_PAD - (rateText ? rateGap : 0)
-              : mid + FUNNEL_LABEL_PAD;
+          position === "bottom" ? lastY - (names.length - 1) * nameGap : firstY;
         const valueY = nameY - (fontSize + FUNNEL_LABEL_PAD);
-        const rateY = nameY + rateGap;
+        const rateY = nameY + (names.length - 1) * nameGap + rateGap;
         const ink = (y: number, h: number, w: number) =>
           inkFor(
             lx,
@@ -1144,15 +1158,18 @@ function funnelFlowScene(ctx: CategoryContext, model: FunnelModel) {
               approxTextWidth(valueText, fontSize * 2),
             ),
           });
-        labels.push({
-          kind: "text",
-          x: r2(lx),
-          y: r2(nameY),
-          text: name,
-          anchor: "start",
-          baseline: "middle",
-          role: "legend",
-          ...ink(nameY, fontSize, approxTextWidth(name, fontSize)),
+        names.forEach((name, k) => {
+          const y = nameY + k * nameGap;
+          labels.push({
+            kind: "text",
+            x: r2(lx),
+            y: r2(y),
+            text: name,
+            anchor: "start",
+            baseline: "middle",
+            role: "legend",
+            ...ink(y, fontSize, approxTextWidth(name, fontSize)),
+          });
         });
         if (rateText)
           labels.push({

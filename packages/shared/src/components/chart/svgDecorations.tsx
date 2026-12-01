@@ -155,9 +155,14 @@ export function AreaGradient({
       key={i}
       offset={stop.offset}
       // 색은 CSS 변수라 속성이 아니라 style 로 준다 (속성은 `var()` 를 읽지 않는다). stop 이 팔레트 자리를 들면
-      //   (sankey 흐름 — 출발 → 도착 색) 그 색.
+      //   (sankey 흐름 — 출발 → 도착 색) 그 색, 역할 색을 들면 (heatmap 범례 띠) 그 색.
       style={{
-        stopColor: stop.series !== undefined ? seriesVar(stop.series) : color,
+        stopColor:
+          stop.paint !== undefined
+            ? paintVar(stop.paint)
+            : stop.series !== undefined
+              ? seriesVar(stop.series)
+              : color,
         stopOpacity: stop.opacity,
       }}
     />

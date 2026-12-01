@@ -28,13 +28,14 @@ import type {
   DisplayBudget,
 } from "./budget";
 import {
-  CHART_TICK_COUNT,
+  chartNumberText,
+  chartTickCount,
   chartValueTicks,
   legendColorsByCategory,
   resolveChartLayout,
 } from "./layout";
 import type { ChartLayout } from "./layout";
-import { niceTicks, r2 } from "./scales";
+import { approxTextWidth, niceTicks, r2 } from "./scales";
 import type { TickResult } from "./scales";
 import { legendExtent } from "./legend";
 import type { LegendEntry } from "./legend";
@@ -143,7 +144,10 @@ function budgetGeometry(
 }
 
 /** ADR-217 — linear x 축 모델: positions 의 [min, max] 를 `niceTicks` 로 (단일 값은 ±1). */
-function linearAxisModel(positions: readonly number[]): TickResult | undefined {
+function linearAxisModel(
+  positions: readonly number[],
+  count: number,
+): TickResult | undefined {
   if (positions.length === 0) return undefined;
   let min = Number.POSITIVE_INFINITY;
   let max = Number.NEGATIVE_INFINITY;
@@ -155,7 +159,7 @@ function linearAxisModel(positions: readonly number[]): TickResult | undefined {
     min -= 1;
     max += 1;
   }
-  return niceTicks(min, max, CHART_TICK_COUNT);
+  return niceTicks(min, max, count);
 }
 
 /** ADR-217 P1 — 설정 오류 모델의 budget: 넘침 없음 · 변환 없음 (`resolveDisplayBudget` 을 거치지 않는다). */
@@ -329,9 +333,54 @@ export function resolveChartModel(
       : "";
   // 값 문자열 — 집계면 접미 (`합계`/`평균`…) 로 통계를 밝힌다 (tooltip · 값 라벨 · 합계; 눈금은
   //   숫자 그대로). 라벨 텍스트는 visible 격자를 읽는다 (창 offset · 집계 라벨 `첫 ~ 끝` · others).
+  // domain 은 transformed 전체 — 창은 input 과 같아 `layout.ticks` 와 값이 같고, 집계/others/
+  //   극값은 여기서 갈린다 (여백 폭은 input 눈금 기준 그대로 — 두 leg 같은 값).
+  const ticks =
+    transformed === input
+      ? baseLayout.ticks
+      : chartValueTicks(
+          props,
+          transformed,
+          baseLayout.stackMode,
+          valueIncludes(presentation, props, baseLayout.stackMode),
+          baseLayout.tickCount,
+        );
+  // 숫자 글자의 소수 자리는 **최종 눈금**의 자리다 — 원본 축의 자리로 적으면 집계 뒤 작은 값 (1 과 0.0001 을
+  //   최솟값으로 묶은 축) 의 눈금 · 툴팁이 전부 「0」 이 된다 (Codex 판독 2026-12-01).
+  const numberText =
+    transformed === input
+      ? baseLayout
+      : chartNumberText(
+          presentation.numberFormat,
+          baseLayout.stackMode,
+          ticks.ticks,
+        );
   const formatValue = suffix
-    ? (raw: number) => `${baseLayout.formatValue(raw)}${suffix}`
-    : baseLayout.formatValue;
+    ? (raw: number) => `${numberText.formatValue(raw)}${suffix}`
+    : numberText.formatValue;
+  // 값 축 글자 자리 — 왼쪽 여백은 input 눈금의 글자 폭으로 잡혔다. 최종 눈금의 글자가 더 넓으면 (집계로 값이
+  //   작아져 소수 자리가 늘어난 축 — 글자가 상자 왼쪽 밖으로 나갔다, Codex 판독 2026-12-01) 그 폭으로 여백만 한 번
+  //   더 푼다. 예산 (`decided` · transformed) 은 다시 정하지 않는다 — 순환 0: 세로 값 축의 여백은 가로라 눈금 수
+  //   (세로 길이) 와 눈금 값이 그대로다. 가로 값 축은 글자가 아래라 해당 없음.
+  const tickWidth = (
+    text: ChartLayout["tickText"],
+    list: readonly number[],
+  ): number =>
+    list.reduce(
+      (w, t) => Math.max(w, approxTextWidth(text(t), baseLayout.fontSize)),
+      0,
+    );
+  const finalTickWidth =
+    transformed === input || baseLayout.horizontal
+      ? 0
+      : tickWidth(numberText.tickText, ticks.ticks);
+  const geometry =
+    finalTickWidth > tickWidth(baseLayout.tickText, baseLayout.ticks.ticks)
+      ? resolveChartLayout(props, input, view.size, metrics, presentation, {
+          windowTrack: baseLayout.windowTrack !== null,
+          valueTickWidth: finalTickWidth,
+        })
+      : baseLayout;
   const labelText =
     props.labelKey === "category"
       ? (ci: number) => visible.categories[ci] ?? ""
@@ -365,25 +414,21 @@ export function resolveChartModel(
     legendEntries === baseLayout.legendEntries &&
     transformed === input
       ? baseLayout
-      : { ...baseLayout, formatValue, labelText, legendEntries, legendBox };
-  // domain 은 transformed 전체 — 창은 input 과 같아 `layout.ticks` 와 값이 같고, 집계/others/
-  //   극값은 여기서 갈린다 (여백 폭은 input 눈금 기준 그대로 — 두 leg 같은 값).
-  const ticks =
-    transformed === input
-      ? baseLayout.ticks
-      : chartValueTicks(
-          props,
-          transformed,
-          baseLayout.stackMode,
-          valueIncludes(presentation, props, baseLayout.stackMode),
-        );
+      : {
+          ...geometry,
+          formatValue,
+          tickText: numberText.tickText,
+          labelText,
+          legendEntries,
+          legendBox,
+        };
   // ADR-216 — 시간 축: transformed 의 epoch 범위 (집계는 `t1` 까지) → domain · 눈금 · 라벨. 축 픽셀은
   //   최종 plot (트랙 예약 뒤) — 두 leg 가 같은 plot 을 보므로 같은 눈금 수에 이른다.
   const time =
     presentation.dimension.scale === "time"
       ? (resolveTimeAxisModel(
           transformed,
-          baseLayout.horizontal ? baseLayout.plot.h : baseLayout.plot.w,
+          geometry.horizontal ? geometry.plot.h : geometry.plot.w,
           baseLayout.fontSize,
           presentation,
         ) ?? undefined)
@@ -391,7 +436,14 @@ export function resolveChartModel(
   // ADR-217 — 산점도 linear x: transformed `positions` 의 [min, max] → niceTicks (값 축과 같은 규칙).
   const linear =
     presentation.dimension.scale === "linear" && transformed.positions
-      ? linearAxisModel(transformed.positions)
+      ? linearAxisModel(
+          transformed.positions,
+          // 범주 축 길이 — 값 축과 같은 식 (reaviz `LinearXAxis` 75 · 가로면 세로 축 30).
+          chartTickCount(
+            geometry.horizontal ? geometry.plot.h : geometry.plot.w,
+            !baseLayout.horizontal,
+          ),
+        )
       : undefined;
   const parseFailed = input.parseFailures ?? 0;
   return {

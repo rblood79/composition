@@ -118,6 +118,38 @@ export function fitText(
 }
 
 /**
+ * 단어 사이에서 줄을 바꾼다 — 한 줄 폭 `room` 안, 최대 `max` 줄. 넘치는 단어 · 마지막 줄은 말줄임 (`fitText`). 한
+ * 줄도 들어가지 않으면 빈 목록.
+ */
+export function wrapWords(
+  text: string,
+  room: number,
+  fontSize: number,
+  max: number,
+): string[] {
+  const words = text.split(/\s+/).filter(Boolean);
+  const lines: string[] = [];
+  let w = 0;
+  while (w < words.length && lines.length < max) {
+    let line = words[w++];
+    while (
+      w < words.length &&
+      approxTextWidth(`${line} ${words[w]}`, fontSize) <= room
+    )
+      line += ` ${words[w++]}`;
+    // 마지막 줄이면 남은 단어를 다 붙여 말줄임한다.
+    if (lines.length + 1 === max && w < words.length) {
+      line = [line, ...words.slice(w)].join(" ");
+      w = words.length;
+    }
+    const fitted = fitText(line, room, fontSize);
+    if (!fitted) break;
+    lines.push(fitted);
+  }
+  return lines;
+}
+
+/**
  * 가로로 놓인 가운데 정렬 라벨을 겹치지 않게 솎는다 — 첫 라벨부터 앞 라벨과 `gap` 이상 떨어진
  * 것만 남긴다 (ADR-194 R3 의 every-nth 와 같은 뜻).
  */

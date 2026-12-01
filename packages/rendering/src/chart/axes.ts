@@ -8,7 +8,13 @@
  * 격자선은 두 방향 (값 눈금 · 범주 눈금 — reaviz `Gridline direction="all"`), 눈금 자리마다 축선 바깥으로
  * 눈금 표시 (`tickSize`), 축선 · 눈금 표시는 연하게 (`axisOpacity`) — 사용자 결정 2026-11-30.
  */
-import { approxTextWidth, clampLabelCenter, formatTick, r2 } from "./scales";
+import {
+  approxTextWidth,
+  clampLabelCenter,
+  formatTick,
+  r2,
+  tickFractionDigits,
+} from "./scales";
 import type { BandScale, LinearScale, TickResult } from "./scales";
 import { bandCenter } from "./marks/line";
 import type { TimeTickLabel } from "./timeAxis";
@@ -31,7 +37,7 @@ export interface AxesInput {
   showAxis: boolean;
   showGrid: boolean;
   /** 값 눈금 문자열 (ADR-210). 미지정이면 기존 `formatTick`. */
-  tickText?: (tick: number) => string;
+  tickText?: (tick: number, digits?: number) => string;
   /**
    * ADR-216 — 시간 스케일이면 범주 축을 눈금 (epoch → `scale`) + 2단 라벨로 그린다.
    * `categories` 는 읽지 않는다 (라벨은 눈금에서 나온다).
@@ -320,9 +326,11 @@ function linearAxis(
   linear: NonNullable<AxesInput["linear"]>,
 ): AxisScene {
   const tickText = input.tickText ?? formatTick;
+  // 이 축의 눈금 자리 — 값 축과 단계가 다르다 (x 값이 아주 작은 산점도에서 글자가 겹치지 않게).
+  const digits = tickFractionDigits(linear.ticks.ticks);
   const labels: TimeTickLabel[] = linear.ticks.ticks.map((t) => ({
     t,
-    tick: tickText(t),
+    tick: tickText(t, digits),
     boundary: null,
   }));
   return timeAxis(input, { scale: linear.scale, labels });

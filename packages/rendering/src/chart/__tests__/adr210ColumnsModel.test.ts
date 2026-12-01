@@ -464,7 +464,18 @@ describe("T05 — 형식은 raw 에만, expand 축은 %, 기하 불변", () => {
       valuePercentUnit: "ratio",
     });
     expect(valueLabels(props, rows).sort()).toEqual(["25%", "50%"]);
-    expect(axisTicks(props, rows)).toEqual(["0%", "20%", "40%", "60%", "80%"]);
+    // 눈금 수 = 값 축 길이 ÷ 30 (2026-12-01) — 240 높이에서 10 % 단계.
+    expect(axisTicks(props, rows)).toEqual([
+      "0%",
+      "10%",
+      "20%",
+      "30%",
+      "40%",
+      "50%",
+      "60%",
+      "70%",
+      "80%",
+    ]);
     expect(
       valueLabels({ ...props, valueFractionDigits: 2 }, rows).sort(),
     ).toEqual(["25.00%", "50.00%"]);

@@ -9,7 +9,13 @@ import { valueIncludes } from "./marks/annotations";
 import { carveLegend, legendExtent } from "./legend";
 import { categoryColorIndex } from "./budget";
 import type { LegendEntry } from "./legend";
-import { approxTextWidth, formatTick, niceTicks, r2 } from "./scales";
+import {
+  approxTextWidth,
+  formatTick,
+  niceTicks,
+  r2,
+  tickFractionDigits,
+} from "./scales";
 import { formatChartNumber } from "./presentation";
 import type { ResolvedChartPresentation } from "./presentation";
 import { timeAxisTwoTier } from "./timeAxis";
@@ -25,6 +31,24 @@ import type {
 } from "./types";
 
 export const CHART_TICK_COUNT = 5;
+
+/**
+ * 직교 축 (bar · line · area · scatter) 의 값 눈금 수 — 축 길이 ÷ 눈금 간격 (reaviz `getMaxTicks`:
+ * `LinearYAxis` `tickSize` 30 · `LinearXAxis` 75, 사용자 결정 2026-12-01). 큰 차트는 눈금이 늘고 작은 차트는 준다.
+ * 수는 `niceTicks` 의 목표값이다 — 실제 눈금은 1 · 2 · 5 단계로 맞춘 결과라 한두 개 다를 수 있다.
+ */
+export const CHART_TICK_SPACING = { vertical: 30, horizontal: 75 } as const;
+export function chartTickCount(
+  axisLength: number,
+  horizontal: boolean,
+): number {
+  const spacing = horizontal
+    ? CHART_TICK_SPACING.horizontal
+    : CHART_TICK_SPACING.vertical;
+  return Number.isFinite(axisLength)
+    ? Math.max(1, Math.floor(axisLength / spacing))
+    : CHART_TICK_COUNT;
+}
 
 /**
  * 범례가 범주를 나열하는가 (아니면 시리즈) — 색을 가르는 축. pie 는 조각, bar 범주색은 막대, radial 은 링이
@@ -54,11 +78,13 @@ export interface ChartLayout {
   legendFontSize: number;
   stackMode: StackMode;
   ticks: ReturnType<typeof niceTicks>;
+  /** `ticks` 를 낸 눈금 목표 수 (`chartTickCount`) — 변환된 격자의 눈금을 같은 수로 다시 잰다 (`model`). */
+  tickCount: number;
   horizontal: boolean;
   /** ADR-210 — 정규화된 표시 설정 (두 consumer 가 같은 것을 본다). */
   presentation: ResolvedChartPresentation;
   /** 값 축 눈금 문자열 — expand 면 정규화 퍼센트 context, 아니면 raw. */
-  tickText: (tick: number) => string;
+  tickText: (tick: number, digits?: number) => string;
   /** raw 값 문자열 — 값 라벨·tooltip·합계. */
   formatValue: (raw: number) => string;
   /**
@@ -72,6 +98,11 @@ export interface ChartLayout {
 export interface ChartLayoutOptions {
   /** 창 트랙 예약 (모델이 창 판정 뒤 두 번째 호출에서 켠다) */
   windowTrack?: boolean;
+  /**
+   * 값 축 글자 폭의 하한 (세로 값 축의 왼쪽 여백) — 모델이 변환 (집계 · others) 뒤 눈금을 다시 내서 글자가
+   * 길어지면 그 폭으로 한 번 더 푼다 (여기서는 input 눈금의 글자 폭만 안다).
+   */
+  valueTickWidth?: number;
 }
 
 /** 공유하는 것은 여백·축 단위·표시 정책이며, 마크 path는 각 렌더러가 생성한다. */
@@ -128,10 +159,10 @@ export function resolveChartLayout(
   // 값 문자열은 **raw** 하나뿐이다 (값 라벨·tooltip·합계 — expand 에서도 정규화하지
   //   않는다, breakdown §3.1). `auto` 면 기존 `formatTick` 과 같은 문자열이다.
   const numberFormat = presentation.numberFormat;
-  const formatValue = (raw: number): string =>
-    numberFormat.format === "auto"
-      ? formatTick(raw)
-      : formatChartNumber(raw, numberFormat, "raw");
+  // 숫자 글자 — 눈금을 낸 뒤 그 눈금의 자리로 정한다 (`chartNumberText`). 그 전에 부르는 곳은 없다 (아래 라벨
+  //   규칙은 그릴 때 부른다).
+  let numberText = chartNumberText(numberFormat, "none", []);
+  const formatValue = (raw: number): string => numberText.formatValue(raw);
 
   // 레이블 내용 규칙은 **여기 한 곳**이다 — 마크 빌더 6개는 자리만 정하고 무엇을
   //   적을지는 모른다 (빌더마다 분기를 두면 타입별로 규칙이 갈린다).
@@ -187,79 +218,81 @@ export function resolveChartLayout(
     props.stackType !== "dodged"
       ? props.stackType
       : "none";
+  const horizontal = props.orientation === "horizontal";
+  const cartesian = ["bar", "line", "area", "scatter"].includes(
+    props.chartType,
+  );
+  const axes = props.showAxis && cartesian;
+
+  // 축 여백 가운데 값 눈금과 무관한 것 (아래 · 위 · 가로 막대의 범주 칸) 을 먼저 잰다 — 값 축 길이가 눈금 수를
+  //   정하고 (`chartTickCount`), 눈금 글자 폭이 세로 막대의 왼쪽 여백을 정한다 (길이 → 수 → 폭 한 방향).
+  let widestCategory = 0;
+  for (const label of grid.categories) {
+    const w = approxTextWidth(label, fontSize);
+    if (w > widestCategory) widestCategory = w;
+  }
+  // ADR-216 시간축 — 라벨은 범주 문자열이 아니라 눈금 (plot 을 알아야 정해진다) 이라 여백을 눈금
+  //   전에 상수로 둔다 (plot → count → 눈금 → 여백의 순환 차단): 세로는 2단이면 두 줄, 가로는
+  //   라벨 8 글자 폭. `dimensionLabelFormat` 이면 1단 (현행과 같은 한 줄).
+  const timeScale = presentation.dimension.scale === "time";
+  const twoTier = timeAxisTwoTier(presentation);
+  // 왼쪽 범례면 축 글자 왼끝이 영역 경계 (글자는 plot 왼쪽 0.4 글자에 끝 정렬 — axes.ts) — 남는 0.4 글자가
+  //   범례 간격 (`LEGEND_CHART_GAP`) 에 더해지지 않게.
+  const legendLeft = wantsLegend && props.legendPosition === "left";
+  // 눈금 표시 (`tickSize` — axes.ts) 만큼 글자가 바깥으로 밀리므로 두 축 여백에 같이 더한다.
+  const tickSize = metrics.tickSize;
+  const sideGutter = fontSize * (legendLeft ? 0.4 : 0.8) + tickSize;
+  // 범례가 아래면 축 글자 끝 (눈금 글자 위끝 0.4 · 두 단이면 1.7 + 글자 한 줄 — axes.ts) 까지만 — 남는 여유가
+  //   범례 간격 (`LEGEND_CHART_GAP`) 에 더해지지 않게.
+  const legendBelow = wantsLegend && props.legendPosition === "bottom";
+  const bottomGutter =
+    fontSize *
+      (twoTier && !horizontal
+        ? legendBelow
+          ? 2.7
+          : 2.8
+        : legendBelow
+          ? 1.4
+          : 1.6) +
+    tickSize;
+  // 세로 값 축의 맨 위 눈금 글자는 plot 위끝에 가운데 맞춰 글자 반 높이만큼 위로 나온다 — 범례가 위에 있으면
+  //   그만큼 내려 범례와의 간격 (`LEGEND_CHART_GAP`) 이 글자에서도 지켜진다 (2026-11-16 사용자 결정 16px).
+  const topGutter =
+    wantsLegend && props.legendPosition === "top" && !horizontal
+      ? fontSize / 2
+      : 0;
+  // 가로 막대의 왼쪽 = 범주 칸 (눈금과 무관).
+  const categoryGutter =
+    (timeScale ? fontSize * 0.55 * 8 : widestCategory) + sideGutter;
+  const valueAxisLength = horizontal
+    ? plot.w - (axes ? categoryGutter : 0)
+    : plot.h - (axes ? bottomGutter + topGutter : 0);
+  // 원형 (pie · radar · radial) 은 축 길이가 없다 — 그전 고정 수 그대로.
+  const tickCount = cartesian
+    ? chartTickCount(valueAxisLength, horizontal)
+    : CHART_TICK_COUNT;
   const ticks = chartValueTicks(
     props,
     grid,
     stackMode,
     valueIncludes(presentation, props, stackMode),
+    tickCount,
   );
-  const horizontal = props.orientation === "horizontal";
   // expand 축만 정규화 단위다 — opt-in 형식이면 항상 퍼센트, auto 면 기존 문자열.
-  const tickText = (tick: number): string =>
-    numberFormat.format === "auto"
-      ? formatTick(tick)
-      : formatChartNumber(
-          tick,
-          numberFormat,
-          stackMode === "expand" ? "normalizedPercent" : "raw",
-        );
+  numberText = chartNumberText(numberFormat, stackMode, ticks.ticks);
+  const tickText = numberText.tickText;
 
   // ADR-217 — scatter 도 직교 축 (linear x 라벨은 숫자 — 폭은 범주 문자열 (= x 값) 로 근사한다).
-  if (
-    props.showAxis &&
-    ["bar", "line", "area", "scatter"].includes(props.chartType)
-  ) {
-    // 값 축 레이블이 차지하는 폭/높이 — tick 문자열 길이로 정한다.
-    let widestTick = 0;
+  if (axes) {
+    // 값 축 레이블이 차지하는 폭 — tick 문자열 길이로 정한다.
+    let widestTick = options.valueTickWidth ?? 0;
     for (const tick of ticks.ticks) {
       const w = approxTextWidth(tickText(tick), fontSize);
       if (w > widestTick) widestTick = w;
     }
-    let widestCategory = 0;
-    for (const label of grid.categories) {
-      const w = approxTextWidth(label, fontSize);
-      if (w > widestCategory) widestCategory = w;
-    }
-
-    // ADR-216 시간축 — 라벨은 범주 문자열이 아니라 눈금 (plot 을 알아야 정해진다) 이라 여백을 눈금
-    //   전에 상수로 둔다 (plot → count → 눈금 → 여백의 순환 차단): 세로는 2단이면 두 줄, 가로는
-    //   라벨 8 글자 폭. `dimensionLabelFormat` 이면 1단 (현행과 같은 한 줄).
-    const timeScale = presentation.dimension.scale === "time";
-    const twoTier = timeAxisTwoTier(presentation);
     // 세로 막대: 좌측 = 값 레이블, 하단 = 범주 레이블
     // 가로 막대: 좌측 = 범주 레이블, 하단 = 값 레이블
-    // 왼쪽 범례면 축 글자 왼끝이 영역 경계 (글자는 plot 왼쪽 0.4 글자에 끝 정렬 — axes.ts) — 남는 0.4 글자가
-    //   범례 간격 (`LEGEND_CHART_GAP`) 에 더해지지 않게.
-    const legendLeft = wantsLegend && props.legendPosition === "left";
-    // 눈금 표시 (`tickSize` — axes.ts) 만큼 글자가 바깥으로 밀리므로 두 축 여백에 같이 더한다.
-    const tickSize = metrics.tickSize;
-    const leftGutter =
-      (horizontal
-        ? timeScale
-          ? fontSize * 0.55 * 8
-          : widestCategory
-        : widestTick) +
-      fontSize * (legendLeft ? 0.4 : 0.8) +
-      tickSize;
-    // 범례가 아래면 축 글자 끝 (눈금 글자 위끝 0.4 · 두 단이면 1.7 + 글자 한 줄 — axes.ts) 까지만 — 남는 여유가
-    //   범례 간격 (`LEGEND_CHART_GAP`) 에 더해지지 않게.
-    const legendBelow = wantsLegend && props.legendPosition === "bottom";
-    const bottomGutter =
-      fontSize *
-        (twoTier && !horizontal
-          ? legendBelow
-            ? 2.7
-            : 2.8
-          : legendBelow
-            ? 1.4
-            : 1.6) +
-      tickSize;
-    // 세로 값 축의 맨 위 눈금 글자는 plot 위끝에 가운데 맞춰 글자 반 높이만큼 위로 나온다 — 범례가 위에 있으면
-    //   그만큼 내려 범례와의 간격 (`LEGEND_CHART_GAP`) 이 글자에서도 지켜진다 (2026-11-16 사용자 결정 16px).
-    const topGutter =
-      wantsLegend && props.legendPosition === "top" && !horizontal
-        ? fontSize / 2
-        : 0;
+    const leftGutter = horizontal ? categoryGutter : widestTick + sideGutter;
     const nextW = plot.w - leftGutter;
     const nextH = plot.h - bottomGutter - topGutter;
     if (nextW > 0 && nextH > 0) {
@@ -317,6 +350,7 @@ export function resolveChartLayout(
     legendFontSize: metrics.legendFontSize,
     stackMode,
     ticks,
+    tickCount,
     horizontal,
     presentation,
     tickText,
@@ -436,6 +470,36 @@ export function chartValueTicks(
     (t) => t > d0 + step / 2 - 1e-9 && t < d1 - step / 2 + 1e-9,
   );
   return { domain: [r2(d0), r2(d1)], ticks: [r2(d0), ...inner, r2(d1)] };
+}
+
+/**
+ * 숫자 글자 둘 — 값 (값 라벨 · tooltip · 합계, raw) 과 값 축 눈금. `auto` 형식의 소수 자리는 그 눈금 목록의 자리다
+ * (`tickFractionDigits` — 2 이상): 단계가 0.01 보다 잔 축에서 눈금 글자가 겹치거나 값이 「0」 으로 적히지 않는다.
+ * 눈금을 다시 내면 (모델의 집계 · others) 이 함수도 그 눈금으로 다시 부른다 — 원본 축의 자리로 적으면 집계 뒤
+ * 작은 값이 전부 「0」 이 된다 (Codex 판독 2026-12-01).
+ */
+export function chartNumberText(
+  numberFormat: ResolvedChartPresentation["numberFormat"],
+  stackMode: StackMode,
+  ticks: readonly number[],
+): Pick<ChartLayout, "formatValue" | "tickText"> {
+  const autoDigits = tickFractionDigits(ticks);
+  return {
+    formatValue: (raw) =>
+      numberFormat.format === "auto"
+        ? formatTick(raw, autoDigits)
+        : formatChartNumber(raw, numberFormat, "raw"),
+    // expand 축만 정규화 단위다 — opt-in 형식이면 항상 퍼센트, auto 면 기존 문자열. `digits` — 값 축이 아닌
+    //   숫자 축 (산점도 linear x) 이 자기 눈금의 자리를 넘긴다.
+    tickText: (tick, digits = autoDigits) =>
+      numberFormat.format === "auto"
+        ? formatTick(tick, digits)
+        : formatChartNumber(
+            tick,
+            numberFormat,
+            stackMode === "expand" ? "normalizedPercent" : "raw",
+          ),
+  };
 }
 
 /** ADR-306 Phase 5 — 끝 이름표가 차지하는 폭 (없으면 0 — 그림이 그 폭을 못 받을 만큼 좁아도 0). */
