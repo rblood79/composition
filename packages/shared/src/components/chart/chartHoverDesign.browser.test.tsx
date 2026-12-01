@@ -36,6 +36,9 @@ function mount(type: "area" | "bar" | "line" | "pie" | "radial") {
   root.render(
     <Chart
       {...createChartInitialProps(type)}
+      // 새 pie 의 바깥 이름표 (2026-12-01) 는 원을 줄여 `userEvent.hover` 가 겨누는 조각 상자 가운데가 옆 조각에
+      //   떨어진다 — 여기는 hover 모양만 잰다 (이름표 + hover 는 live 하니스).
+      {...(type === "pie" ? { showValueLabels: false } : {})}
       showTooltip
       isAnimationActive={false}
       variant="default"

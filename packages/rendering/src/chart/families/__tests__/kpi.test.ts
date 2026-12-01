@@ -39,11 +39,13 @@ const sampled = (
   type: "gauge" | "bullet" | "dumbbell",
   patch: Partial<ChartProps> = {},
 ) => ({
-  // 팔레트 생성과 같은 순서 — descriptor 기본값 (dumbbell 범례 on …) 위에 family 의 역할 이름.
+  // 팔레트 생성과 같은 순서 — descriptor 기본값 (dumbbell 범례 on …) 위에 family 의 역할 이름. gauge 의 호
+  //   기하 테스트는 240° Arc 로 잰다 (새 gauge 기본은 Ring — 2026-12-01, 아래 「새 gauge 는 Ring」).
   props: props({
     ...getChartDescriptor(type).defaults,
     chartType: type,
     ...kpiFamily.sampleProps(type),
+    ...(type === "gauge" ? { shape: "arc" as const } : {}),
     ...patch,
   }),
   rows: kpiFamily.sample(type),
@@ -63,6 +65,22 @@ describe("ADR-306 G4 — ztd 축 범위 함수 (손계산)", () => {
 });
 
 describe("ADR-306 G4 — gauge", () => {
+  it("새 gauge 는 Ring (한 바퀴 — reaviz `RadialGauge` 0 ~ 2π, 2026-12-01) · 모양 없는 gauge 도 Ring", () => {
+    const fresh = {
+      ...CHART_DEFAULT_PROPS,
+      ...getChartDescriptor("gauge").defaults,
+      chartType: "gauge" as const,
+      ...kpiFamily.sampleProps("gauge"),
+    } as ChartProps;
+    expect(fresh.shape).toBe("ring");
+    expect(getChartPresetId("gauge", fresh)).toBe("default");
+    expect(
+      gaugeModel({ ...fresh, shape: undefined }, [{ value: 42 }]),
+    ).toMatchObject({
+      shape: "ring",
+    });
+  });
+
   it("값 42 · valueMax 100 → 42 % (자동 domain 이면 84 %)", () => {
     const { props: p } = sampled("gauge", { goalField: undefined });
     const model = gaugeModel(p, [{ value: 42 }]);
@@ -294,7 +312,7 @@ describe("gauge 호 두께 — arcWidth (사용자 결정 2026-11-30, reaviz `ar
   });
 
   it("프리셋 판정은 arcWidth 와 무관하다 — 두께를 골라도 「Custom」 이 되지 않는다", () => {
-    const { props: p } = sampled("gauge");
+    const { props: p } = sampled("gauge", { shape: "ring" });
     expect(getChartPresetId("gauge", p)).toBe("default");
     for (const arcWidth of ["thin", "medium", "thick"] as const)
       expect(getChartPresetId("gauge", { ...p, arcWidth })).toBe("default");

@@ -70,6 +70,12 @@ function withInitial(
   return { ...row, initial };
 }
 
+/** pie · donut 새 차트 — 바깥 이름표 켜기 · 조각 이름 (reaviz `PieChart` 기본, 2026-12-01). */
+const PIE_INITIAL: VisualPatch = {
+  showValueLabels: true,
+  labelKey: "category",
+};
+
 function descriptor(
   chartType: ChartType,
   label: string,
@@ -336,44 +342,52 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     "Default",
     [...LINE_OPTIONS, "glow", "lineWidth", "dotPosition"],
   ),
-  descriptor(
-    "pie",
-    "Pie Chart",
-    "ChartPie",
-    ["원형", "파이", "도넛", "円"],
-    {
-      // 호 두께 (`arcWidth.ts`) — Full = 구멍 없음, 도넛 = Medium (반지름의 40 % — 그전 구멍 60 %).
-      arcWidth: "full",
-      stackType: "dodged",
-      showTotal: false,
-      showAxis: false,
-      showGrid: false,
-    },
-    [
-      ["donut", "Donut", { arcWidth: "medium" }],
-      ["donut-total", "Donut Total", { arcWidth: "medium", showTotal: true }],
-    ],
-    "Default",
-    PIE_OPTIONS,
+  // 바깥 이름표 = 조각 이름 (reaviz `PieArcSeries` `label={<PieArcLabel />}` · 글자 = key — 2026-12-01 기본값
+  //   맞추기). 켜기 · 내용의 기본값은 모든 종류가 같이 쓰므로 (binding) 새 차트에만 싣는다 (`initial`).
+  withInitial(
+    descriptor(
+      "pie",
+      "Pie Chart",
+      "ChartPie",
+      ["원형", "파이", "도넛", "円"],
+      {
+        // 호 두께 (`arcWidth.ts`) — Full = 구멍 없음, 도넛 = Medium (반지름의 40 % — 그전 구멍 60 %).
+        arcWidth: "full",
+        stackType: "dodged",
+        showTotal: false,
+        showAxis: false,
+        showGrid: false,
+      },
+      [
+        ["donut", "Donut", { arcWidth: "medium" }],
+        ["donut-total", "Donut Total", { arcWidth: "medium", showTotal: true }],
+      ],
+      "Default",
+      PIE_OPTIONS,
+    ),
+    PIE_INITIAL,
   ),
   // ADR-306 Phase 5 — 제공 항목 donut (§2.1 #05): pie 의 프리셋 행 (같은 chartType · 다른 기본값).
-  descriptor(
-    "pie",
-    "Donut Chart",
-    "Donut",
-    ["도넛", "도넛 차트", "합계 가운데", "ドーナツ"],
-    {
-      arcWidth: "medium",
-      stackType: "dodged",
-      showTotal: true,
-      centerLabel: "Total",
-      showAxis: false,
-      showGrid: false,
-    },
-    [],
-    "Default",
-    PIE_OPTIONS,
-    "chart-donut",
+  withInitial(
+    descriptor(
+      "pie",
+      "Donut Chart",
+      "Donut",
+      ["도넛", "도넛 차트", "합계 가운데", "ドーナツ"],
+      {
+        arcWidth: "medium",
+        stackType: "dodged",
+        showTotal: true,
+        centerLabel: "Total",
+        showAxis: false,
+        showGrid: false,
+      },
+      [],
+      "Default",
+      PIE_OPTIONS,
+      "chart-donut",
+    ),
+    PIE_INITIAL,
   ),
   descriptor(
     "radar",
@@ -500,13 +514,14 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       ["게이지", "계기", "KPI", "ゲージ"],
       // `arcWidth` 는 여기 두지 않는다 — 프리셋 patch 에 실리면 모양 프리셋 (Semicircle · Ring) 적용이 고른
       //   두께를 덮어쓴다. 기본 Thin 은 `arcWidth.ts` 의 종류 기본 (패널 기준값도 같은 표).
-      { shape: "arc", showAxis: false, showGrid: false, showLegend: false },
+      // 기본 모양 = Ring (reaviz `RadialGauge` 한 바퀴 — 2026-12-01 기본값 맞추기, 그전 Arc 240°).
+      { shape: "ring", showAxis: false, showGrid: false, showLegend: false },
       [
+        ["arc", "Arc", { shape: "arc" }],
         ["semi", "Semicircle", { shape: "semi" }],
-        ["ring", "Ring", { shape: "ring" }],
         ["ticks", "Ticks", { shape: "ticks" }],
       ],
-      "Arc",
+      "Ring",
       [
         "valueMin",
         "valueMax",
@@ -902,10 +917,12 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     "Calendar Heatmap",
     "CalendarDays",
     ["캘린더 히트맵", "잔디", "일별 활동", "カレンダー"],
-    { weekStart: 0, cellGap: 2.5, showLegend: false },
+    { weekStart: 0, showLegend: false },
     [["monday", "Monday Start", { weekStart: 1 }]],
     "Sunday Start",
-    ["weekStart", "cellGap", "cellRadius"],
+    // 칸 간격 = `cellPadding` (%) — reaviz `CalendarHeatmap` `padding` 0.3 (2026-12-01). 그전 px `cellGap` 은 그리지
+    //   않는다 — 목록에 남기는 것은 저장된 문서가 그 키로 열리게 하려는 것 (binding accepts = 이 목록, 칸은 숨김).
+    ["weekStart", "cellPadding", "cellRadius", "cellGap"],
   ),
   descriptor(
     "candlestick",
@@ -979,8 +996,9 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     "GitFork",
     ["생키", "흐름", "유입 경로", "サンキー"],
     {
-      nodeWidth: 10,
-      nodePadding: 14,
+      // reaviz `Sankey` 기본 (2026-12-01 기본값 맞추기 — `links.ts` `SANKEY_NODE_*` 와 같은 값).
+      nodeWidth: 15,
+      nodePadding: 10,
       showValueLabels: true,
       showLegend: false,
     },

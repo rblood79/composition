@@ -165,10 +165,11 @@ describe("radar · radial 기준선 (7차 2번)", () => {
     const spoke = wide.axes
       .flatMap((a) => a.grid)
       .find((m): m is LineMark => m.kind === "line")!;
-    // 값 범위 = nice [0, 150 포함] — 원 = 바깥 반지름 × 150 / 범위 끝.
+    // 값 범위 = nice [0, 150 포함] — 원 = 바깥 반지름 × √(150 / 범위 끝) (넓이 비례 — 데이터와 같은 scale,
+    //   2026-12-01).
     const outer = Math.hypot(spoke.x2 - spoke.x1, spoke.y2 - spoke.y1);
     const end = niceTicks(0, 150).domain[1];
-    expect(ring.bbox.w / 2).toBeCloseTo((outer * 150) / end, 0);
+    expect(ring.bbox.w / 2).toBeCloseTo(outer * Math.sqrt(150 / end), 0);
     expect(ring.bbox.w / 2).toBeLessThan(outer);
   });
 
@@ -219,7 +220,7 @@ describe("radar · radial 기준선 (7차 2번)", () => {
     expect(model.ticks.domain[1]).toBe(niceTicks(0, 100).domain[1]);
   });
 
-  it("builder — radar 반지름은 radiusScale, layer 는 back · front 로 나뉜다", () => {
+  it("builder — radar 반지름은 넓이 비례 radiusScale (데이터와 같은 scale), layer 는 back · front 로 나뉜다", () => {
     const center = { x: 100, y: 100, outer: 80, inner: 0 };
     const out = buildPolarReferenceLineMarks({
       chartType: "radar",
@@ -235,7 +236,8 @@ describe("radar · radial 기준선 (7차 2번)", () => {
     });
     expect(out.back).toHaveLength(1);
     expect(out.front).toHaveLength(1);
-    const r = radiusScale([0, 100], [0, 80])(25);
+    const r = radiusScale([0, 100], [0, 80], "area")(25);
+    expect(r).toBe(40);
     expect((out.back[0] as PathMark).bbox).toEqual({
       x: 100 - r,
       y: 100 - r,

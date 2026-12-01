@@ -438,6 +438,8 @@ export function heatmapScene(ctx: CategoryContext) {
 
 /** heatmap 칸 간격 기본 (짧은 변의 %, reaviz `Heatmap` 기본 series `padding 0.3`). */
 export const HEATMAP_CELL_PADDING = 30;
+/** calendar 칸 간격 (칸 자리의 %) — reaviz `CalendarHeatmap` `padding={0.3}`. */
+export const CALENDAR_CELL_PADDING = 30;
 
 // ── calendar ───────────────────────────────────────────────────────────────
 
@@ -590,13 +592,17 @@ export function calendarScene(ctx: CategoryContext) {
       10 +
       (multi ? approxTextWidth("2025", fontSize) + 6 : 0),
   );
-  const maxGap = numberOption(props.cellGap, 2.5, 0, 12);
   const blockH = (outer.h - (multi ? 4 : 0)) / nYears;
   const room = Math.max(
     0,
     Math.min((outer.w - leftW - 2) / model.weeks, (blockH - topH - 4) / 7),
   );
-  const gap = room - maxGap >= 2 ? maxGap : (room * maxGap) / (maxGap + 2);
+  // 칸 간격 — reaviz `CalendarHeatmap` 의 `HeatmapSeries padding={0.3}` (칸 자리의 30 %, 2026-12-01 기본값 맞추기 —
+  //   그전 2.5px). `cellPadding` (%) 가 바꾼다. 그전 px 간격 (`cellGap`) 은 읽지 않는다 (사용자 결정 — 칸을 붙이려면
+  //   `cellPadding` 0).
+  const gap =
+    (room * numberOption(props.cellPadding, CALENDAR_CELL_PADDING, 0, 50)) /
+    100;
   const cell = room - gap;
   if (cell <= 0.5) return sceneOf(ctx, { marks: [] });
   const step = cell + gap;
@@ -605,8 +611,8 @@ export function calendarScene(ctx: CategoryContext) {
   // 해 줄마다 남는 높이는 위아래로 나눈다 (ztd 는 높이를 내용에 맞춰 정해 남는 칸이 없다 — 여기서는
   //   상자 크기를 Layout 이 정하므로 칸 묶음을 가운데에 둔다).
   const top0 = outer.y + Math.max(0, (blockH - (topH + 7 * step + 4)) / 2);
-  // 모서리 = `cellRadius` (reaviz `HeatmapCell` `rx` — 2026-12-01, 기본 2.5 그대로).
-  const rad = Math.min(numberOption(props.cellRadius, 2.5, 0, 20), cell / 3);
+  // 모서리 = `cellRadius` (reaviz `HeatmapCell` `rx` 2 — 2026-12-01 기본값 맞추기, 그전 2.5).
+  const rad = Math.min(numberOption(props.cellRadius, 2, 0, 20), cell / 3);
   let hiDay: CalendarDay | null = null;
   for (const d of days)
     if (Number.isFinite(d.value) && (!hiDay || d.value > hiDay.value))
@@ -632,13 +638,16 @@ export function calendarScene(ctx: CategoryContext) {
     const q = pos(d);
     const bbox = { x: r2(q.x), y: r2(q.y), w: r2(cell), h: r2(cell) };
     const paint = calendarStep(model, d.value);
-    marks.push({
-      kind: "path",
-      brighten: [`day-${isoDay(d.t)}`],
-      d: roundRectPath(q.x, q.y, cell, cell, rad),
-      bbox,
-      fillPaint: paint,
-    });
+    // 0 · 빈 날은 칠하지 않는다 — reaviz `CalendarHeatmap` `emptyColor="transparent"` (2026-12-01 기본값 맞추기,
+    //   그전 `step-0` 옅은 칠). 가리키기 대상은 남는다.
+    if (paint !== "step-0")
+      marks.push({
+        kind: "path",
+        brighten: [`day-${isoDay(d.t)}`],
+        d: roundRectPath(q.x, q.y, cell, cell, rad),
+        bbox,
+        fillPaint: paint,
+      });
     targets.push({
       id: `day-${isoDay(d.t)}`,
       x: r2(q.x + cell / 2),

@@ -36,6 +36,7 @@ import {
   buildSeriesGrid,
   computeChartScene,
   niceTicks,
+  radarLinearValue,
   resolveChartModel,
   valueExtent,
 } from "@composition/rendering";
@@ -315,10 +316,23 @@ describe("ADR-210 G0 — pinned Recharts wide(columns) 4종 spike", () => {
     const domain = domainFor(props);
     // plot = 320×240 − padding 12 → 반지름 108 − fontSize 11 × 0.5 (showAxis=false)
     const outer = 102.5;
+    // 반지름 = 넓이 비례 (scene `radiusScale(…, "area")`) — adapter 와 같은 선형 축 값으로 (2026-12-01).
+    const linear = wide.map((row) => ({
+      ...row,
+      ...Object.fromEntries(
+        valueFields.map((f) => [
+          f,
+          radarLinearValue(Math.max(0, Number(row[f] ?? 0)), domain, [
+            0,
+            outer,
+          ]),
+        ]),
+      ),
+    }));
     mount(
       <RadarChart
         {...size}
-        data={wide}
+        data={linear}
         cx={160}
         cy={120}
         outerRadius={outer}

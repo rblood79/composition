@@ -28,6 +28,10 @@ import {
 } from "./flow";
 import { pct } from "./tree";
 
+/** reaviz `Sankey` 기본 노드 폭 · 같은 열 노드 간격 (px — 2026-12-01 기본값 맞추기). 새 차트 기본값도 이 값. */
+export const SANKEY_NODE_WIDTH = 15;
+export const SANKEY_NODE_PADDING = 10;
+
 /** 흐름 입력 — 출발 · 도착 · 값 역할 (셋 다 필수). */
 export function flowLinks(ctx: CategoryContext): FlowLinkIn[] | null {
   const { props, rows, input } = ctx;
@@ -85,10 +89,11 @@ export function sankeyScene(ctx: CategoryContext) {
   const fx = input.formatValue;
   const labels = props.showValueLabels !== false;
   const maxLayer = graph.nodes.reduce((m, n) => Math.max(m, n.layer), 0);
-  // 이름표 자리 — reaviz `Sankey` `labelPosition` (2026-12-01): `outside` (기본 — 첫 열은 왼쪽 밖, 나머지는 노드
+  // 이름표 자리 — reaviz `Sankey` `labelPosition` (2026-12-01): `outside` (첫 열은 왼쪽 밖, 나머지는 노드
   //   오른쪽, 양 끝 열 자리를 비운다) · `inside` (자리를 비우지 않고 그림 안쪽 — 왼쪽 절반은 노드 오른쪽, 오른쪽 절반은
   //   노드 왼쪽).
-  const inside = props.nodeLabelPosition === "inside";
+  //   기본 = inside (reaviz `Sankey` `labelPosition = 'inside'`, 2026-12-01 기본값 맞추기 — 그전 outside).
+  const inside = props.nodeLabelPosition !== "outside";
   const widthOf = (layer: number) =>
     labels && !inside
       ? Math.min(
@@ -109,7 +114,8 @@ export function sankeyScene(ctx: CategoryContext) {
   // 열마다 노드 폭 두 배는 남아야 띠가 거꾸로 서지 않는다 — 이름 칸까지 들어가지 않으면 이름을 빼고
   //   (툴팁에 남는다), 그래도 좁으면 노드 폭을 줄인다 (Library 칸 · 작은 카드).
   const nLayers = maxLayer + 1;
-  let nodeWidth = numberOption(props.nodeWidth, 10, 2, 40);
+  // 노드 폭 15 · 간격 10 — reaviz `Sankey` `nodeWidth` · `nodePadding` (2026-12-01 기본값 맞추기, 그전 10 · 14).
+  let nodeWidth = numberOption(props.nodeWidth, SANKEY_NODE_WIDTH, 2, 40);
   let lw = widthOf(0);
   let rw = maxLayer > 0 ? widthOf(maxLayer) : 0;
   const showNames = outer.w - lw - rw >= nLayers * nodeWidth * 2;
@@ -124,7 +130,7 @@ export function sankeyScene(ctx: CategoryContext) {
     width: outer.w - lw - rw,
     height: Math.max(1, outer.h - 8),
     nodeWidth,
-    nodePadding: numberOption(props.nodePadding, 14, 0, 60),
+    nodePadding: numberOption(props.nodePadding, SANKEY_NODE_PADDING, 0, 60),
     order:
       props.nodeSort === "input" || props.nodeSort === "value"
         ? props.nodeSort

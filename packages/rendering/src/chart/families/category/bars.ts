@@ -36,6 +36,7 @@ import {
   argMax,
   argMin,
   bandLayout,
+  FAMILY_BAR_PADDING,
   categoryLabels,
   finiteExtent,
   invalidScene,
@@ -1277,9 +1278,16 @@ export function paretoScene(ctx: CategoryContext) {
   const top = outer.y + fontSize;
   const bottom = outer.y + outer.h - (fontSize + 10);
   const y = linearScale([0, 100], [bottom, top]);
-  const band = bandLayout(bars.length, left + 4, right, 0.28, 0.1);
+  // 막대 틈 · 모서리 = reaviz `BarSeries` `padding` 0.1 · `Bar` `rx` 0 (2026-12-01 기본값 맞추기 — 그전 28 % · 4).
+  const band = bandLayout(
+    bars.length,
+    left + 4,
+    right,
+    FAMILY_BAR_PADDING,
+    FAMILY_BAR_PADDING,
+  );
   const bw = band.bandwidth;
-  const radius = Math.min(4, bw / 4);
+  const radius = 0;
   const marks: Mark[] = [];
   const overlay: Mark[] = [];
   const targets: ChartTarget[] = [];
@@ -1490,9 +1498,16 @@ export function waterfallScene(ctx: CategoryContext) {
   const top = outer.y + fontSize * 1.8;
   const bottom = outer.y + outer.h - (fontSize + 10);
   const y = linearScale(model.domain, [bottom, top]);
-  const band = bandLayout(steps.length, left + 4, right, 0.34, 0.12);
+  // 막대 틈 · 모서리 = reaviz `BarSeries` `padding` 0.1 · `Bar` `rx` 0 (2026-12-01 기본값 맞추기 — 그전 34 % · 4).
+  const band = bandLayout(
+    steps.length,
+    left + 4,
+    right,
+    FAMILY_BAR_PADDING,
+    FAMILY_BAR_PADDING,
+  );
   const bw = band.bandwidth;
-  const radius = Math.min(4, bw / 4);
+  const radius = 0;
   const marks: Mark[] = [];
   const lines: LineMark[] = [];
   const labels: TextMark[] = [];

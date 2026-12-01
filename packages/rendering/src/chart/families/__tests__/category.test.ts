@@ -437,15 +437,25 @@ describe("sparkline · funnel gradient (family gradient — 사용자 결정 202
       (m): m is Extract<Mark, { kind: "path" }> => m.kind === "path",
     );
 
-  it("sparkline 면 — 바닥 0.3 → 80 % 지점 1 (그전 0.18 단색) · 막대 모양도 바닥선 쪽이 옅다", () => {
-    const area = paths(sceneOf("sparkline", { shape: "area" })).find(
-      (m) => m.fillPaint === "accent",
-    )!;
+  it("sparkline 면 — reaviz `AreaSparklineChart` 바닥 10 % 지점 0 → 80 % 지점 1 · 빗금 기본 · 선 3 (선 모양은 2)", () => {
+    const all = paths(sceneOf("sparkline", { shape: "area" }));
+    const area = all.find((m) => m.fillPaint === "accent")!;
     expect(area.fillOpacity).toBeUndefined();
     expect(area.fillGradient?.stops).toEqual([
-      { offset: 0, opacity: 0.3 },
+      { offset: 0.1, opacity: 0 },
       { offset: 0.8, opacity: 1 },
     ]);
+    expect(area.fillPattern).toBe("stripes");
+    expect(all.find((m) => m.strokePaint === "accent")!.strokeWidth).toBe(3);
+    const line = paths(sceneOf("sparkline", { shape: "line" }));
+    expect(line.find((m) => m.strokePaint === "accent")!.strokeWidth).toBe(2);
+    expect(line.some((m) => m.fillPattern)).toBe(false);
+    // 단색을 고르면 빗금 없음.
+    expect(
+      paths(sceneOf("sparkline", { shape: "area", fillPattern: "solid" })).some(
+        (m) => m.fillPattern,
+      ),
+    ).toBe(false);
     // 바닥이 아래 (y1 > y2).
     expect(area.fillGradient!.y1).toBeGreaterThan(area.fillGradient!.y2);
     const bars = paths(sceneOf("sparkline", { shape: "bar" })).filter(
@@ -928,9 +938,7 @@ describe("reaviz 프로퍼티 — sparkline (SparklineChart · AreaSparklineChar
     ).filter((m) => m.fillGradient);
     expect(bars.length).toBeGreaterThan(0);
     expect(bars.every((m) => m.fillPattern === "stripes" && m.glow)).toBe(true);
-    // 기본은 효과 없음.
-    expect(
-      paths(sceneOf("sparkline")).some((m) => m.glow || m.fillPattern),
-    ).toBe(false);
+    // 기본은 번짐 없음 (면 모양의 빗금은 reaviz 기본 — 위 테스트).
+    expect(paths(sceneOf("sparkline")).some((m) => m.glow)).toBe(false);
   });
 });

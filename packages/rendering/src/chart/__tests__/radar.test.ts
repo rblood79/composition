@@ -263,8 +263,9 @@ describe("radar scene — R8 무시 계약 · G2 경계", () => {
       )!;
       return m.d.match(/-?[\d.]+/g)!.map(Number);
     };
+    // 반지름은 넓이 비례 (√ — reaviz `getRadialYScale`, 2026-12-01) 라 0 가까이에서 가파르다 — 1e-9 는 0.001px 안.
     const zero = curveOf(0);
-    const tiny = curveOf(0.001);
+    const tiny = curveOf(1e-9);
     expect(tiny).toHaveLength(zero.length);
     zero.forEach((v, i) =>
       expect(Math.abs(tiny[i] - v)).toBeLessThanOrEqual(0.05),

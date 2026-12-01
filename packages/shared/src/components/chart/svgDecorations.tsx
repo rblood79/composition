@@ -590,6 +590,7 @@ export function renderMark(
                 ? (mark.strokeWidth ?? 1)
                 : mark.strokeWidth
             }
+            strokeOpacity={mark.strokeOpacity}
             strokeLinejoin="round"
             strokeLinecap="round"
             // ADR-306 Phase 6 — 파선 (Skia `strokeDasharray` 와 같은 값).

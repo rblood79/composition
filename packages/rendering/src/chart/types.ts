@@ -847,7 +847,9 @@ export type ChartPaintRole =
   | "step-3"
   | "step-4"
   /** 칸 안 글자 — accent · neutral 칠 위에서 읽히는 대비 색 (treemap · sunburst). */
-  | "on-fill";
+  | "on-fill"
+  /** 점 둘레 고리 — 선 · 면의 점 테두리 (reaviz `PointSeries` `stroke: rgba(255,255,255,0.5)`, 2026-12-01). */
+  | "halo";
 export const CHART_PAINT_ROLES: readonly ChartPaintRole[] = [
   "accent",
   "neutral",
@@ -859,6 +861,7 @@ export const CHART_PAINT_ROLES: readonly ChartPaintRole[] = [
   "step-3",
   "step-4",
   "on-fill",
+  "halo",
 ];
 
 export interface RectMark {
@@ -983,6 +986,8 @@ export interface PathMark {
   fillPaint?: ChartPaintRole;
   /** ADR-306 — 역할 색으로 긋는다 (`strokeSeries` 대신, 두께는 `strokeWidth` · 미지정 metrics). */
   strokePaint?: ChartPaintRole;
+  /** 선 불투명도 (0 ~ 1, 미지정 1) — 점 고리 (`halo` 0.5). Skia `strokeAlpha` · DOM `stroke-opacity`. */
+  strokeOpacity?: number;
   /** ADR-306 Phase 6 — 선 파선 (Skia `strokeDasharray` · DOM `stroke-dasharray` 같은 배열). */
   dash?: readonly number[];
   /**

@@ -72,7 +72,7 @@ const SIZE = { width: 400, height: 300 };
 /** binding accepts 의 기본값 = 패널이 보여 주는 baseValue (resolveEditContract.ts:343). */
 function acceptsContracts(): Record<
   string,
-  { default?: unknown; visibleWhen?: unknown }
+  { default?: unknown; visibleWhen?: unknown; editorHidden?: boolean }
 > {
   const entry = getCatalogEntry("Chart");
   if (entry?.kind !== "primitive") throw new Error("Chart binding 없음");
@@ -166,7 +166,9 @@ const ALTERNATIVES: Record<string, unknown[]> = {
 };
 
 /** scene 이 아니라 Preview · Publish 의 실행 상태가 읽는 prop — 「보이는데 안 읽힘」 검사에서 뺀다. */
-const DOM_ONLY: ReadonlySet<string> = new Set(["showTooltip"]);
+//   배경 막대 (`guideBar`) 는 가리킨 범주에만 그린다 (reaviz `GuideBar` `active`, 2026-12-01) — hover 없는 scene 에는
+//   없고 DOM 검사가 잰다 (`reavizSeriesProps.browser.test.tsx`).
+const DOM_ONLY: ReadonlySet<string> = new Set(["showTooltip", "guideBar"]);
 
 function sceneOf(props: ChartProps): string {
   return JSON.stringify(
@@ -324,7 +326,7 @@ const FAMILY_ALTERNATIVES: Record<string, unknown[]> = {
   bandwidth: [5],
   legendLabels: [["Few", "Many"]],
   weekStart: [1],
-  cellGap: [6],
+  // `cellGap` (calendar px 간격) 은 2026-12-01 칸에서 내렸다 — 그리지 않고 받는 키로만 남긴다 (칸 = % `cellPadding`).
   movingAverages: [[10]],
   invertFields: [[]],
   // Phase 5 — network.
@@ -337,7 +339,8 @@ const FAMILY_ALTERNATIVES: Record<string, unknown[]> = {
   stageLabelPosition: ["top", "bottom"],
   showGrid: [false],
   glow: [true],
-  fillPattern: ["stripes"],
+  // sparkline 면 모양은 빗금이 기본 (reaviz `AreaSparklineChart`, 2026-12-01) — 단색도 본다.
+  fillPattern: ["stripes", "solid"],
   // 2026-12-01 — reaviz 프로퍼티 대응 (gauge 모서리 · sparkline 곡선 · heatmap · calendar 칸 · sankey · treemap).
   cornerRadius: [8],
   cellPadding: [10],
@@ -346,13 +349,15 @@ const FAMILY_ALTERNATIVES: Record<string, unknown[]> = {
   // 2026-12-01 2번 묶음 — sankey 흐름 불투명도 · treemap 머리글 · 여백. sankey `nodeSort` 는 표본 행의 세 순서가
   //   같아 (입력 순서 = 큰 값 순서 = 이완 순서) 갈리지 않는다 (`reavizRound2.test.ts` 가 다른 행으로 잰다).
   linkOpacity: [60],
-  tilePaddingTop: [30],
+  // 기본 30 (reaviz `TreeMap` `paddingTop`, 2026-12-01).
+  tilePaddingTop: [50],
   tilePaddingOuter: [6],
   // 2026-12-01 3번 묶음 — meter 칸 사이 (막대와 나눠 쓰는 키).
   barGap: [4],
   cellRadius: [0, 6],
   nodeAlign: ["left", "right", "center"],
-  nodeLabelPosition: ["inside"],
+  // 기본 inside (reaviz `Sankey` `labelPosition`, 2026-12-01).
+  nodeLabelPosition: ["outside"],
   tilePadding: [8],
   tileLabelAlign: ["middle", "end"],
   // 2026-12-01 — Map 투영 (reaviz `Map` `projection`).
@@ -566,6 +571,15 @@ describe("값에 달린 칸 — 그 값이 있을 때만 보인다", () => {
       }
     expect(shown({ chartType: "bar" }).has("showValueLabels")).toBe(true);
     expect(shown({ chartType: "line" }).has("curve")).toBe(true);
+  });
+  it("calendar — Cell Gap (px, 2026-12-01 내린 칸) 은 값이 적혀 있어도 숨김 · Cell Padding (%) 은 늘 보인다", () => {
+    // 받는 키로만 남는다 — 패널 (GenericFieldRenderer) 은 `editorHidden` 칸을 그리지 않는다.
+    expect(acceptsContracts().cellGap.editorHidden).toBe(true);
+    for (const cellGap of [undefined, 0, 3])
+      expect(
+        shown({ chartType: "calendar", cellGap }).has("cellPadding"),
+        String(cellGap),
+      ).toBe(true);
   });
   it("meter — Bar Gap stays editable when a stacked Bar's stackType is left behind", () => {
     // 누적 Bar → Meter 로 바꾸면 `stackType: stacked` 가 남는다 — meter 는 그 값을 읽지 않는다 (Codex 판독 2026-12-01).

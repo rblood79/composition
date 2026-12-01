@@ -14248,6 +14248,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         "step-4": "{color.chart-accent-1}",
         // ADR-306 Phase 5 — 칸 안 글자 (treemap · sunburst). accent-1 · neutral-subdued 위 대비 짝.
         "on-fill": "{color.on-neutral}",
+        // 선 · 면 점 고리 — reaviz `PointSeries` 흰 0.5 테두리 (2026-12-01, 불투명도는 mark).
+        halo: "{color.white}",
       },
       // 기하가 쓰는 값 — sizes[*].fontSize 와 별개 채널이다. 두 consumer 가 같은 숫자로 축 여백·레이블
       //   솎아내기를 판정해야 좌표가 갈리지 않는다 — 글자는 토큰 (S2 `ui-xs` 11 · 터치 13) 이고

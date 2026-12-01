@@ -59,6 +59,11 @@ export interface RadiusScale {
 export function radiusScale(
   domain: readonly [number, number],
   range: readonly [number, number],
+  /**
+   * `area` = 넓이 비례 (반지름² 이 값에 선형 — reaviz `getRadialYScale`, radar 2026-12-01 기본값 맞추기). 미지정 =
+   * 선형.
+   */
+  mode: "linear" | "area" = "linear",
 ): RadiusScale {
   // **domain 하한을 0 으로 clamp** (R2). 극좌표에는 "축 아래" 가 없다 — 음수 값을
   //   domain 에 남겨 두면 0 이 안쪽 반지름이 아닌 자리에 놓여 도형이 중심을 비운다.
@@ -71,8 +76,12 @@ export function radiusScale(
   const fn = ((value: number) => {
     if (!Number.isFinite(value)) return r2(lo);
     if (span === 0) return r2(hi);
-    const t = (value - d0) / span;
-    return r2(lo + Math.min(1, Math.max(0, t)) * (hi - lo));
+    const t = Math.min(1, Math.max(0, (value - d0) / span));
+    return r2(
+      mode === "area"
+        ? Math.sqrt(lo * lo + t * (hi * hi - lo * lo))
+        : lo + t * (hi - lo),
+    );
   }) as { (v: number): number; domain?: unknown; range?: unknown };
   Object.defineProperty(fn, "domain", { value: domain, enumerable: true });
   Object.defineProperty(fn, "range", { value: range, enumerable: true });
@@ -128,4 +137,23 @@ export function circlePathAt(cx: number, cy: number, radius: number): string {
   const top = polarPoint(cx, cy, radius, 0);
   const bottom = polarPoint(cx, cy, radius, 180);
   return `M ${top.x} ${top.y} A ${r} ${r} 0 1 1 ${bottom.x} ${bottom.y} A ${r} ${r} 0 1 1 ${top.x} ${top.y} Z`;
+}
+
+/**
+ * radar 값을 선형 반지름 축 위의 같은 자리 값으로 — Recharts `PolarRadiusAxis` (선형) 가 넓이 비례 반지름
+ * (`radiusScale(…, "area")`) 에 점을 놓게 한다. 다각형 · 점 · 값 글자 · animation 이 모두 그 값을 따른다.
+ */
+export function radarLinearValue(
+  value: number,
+  domain: readonly [number, number],
+  range: readonly [number, number],
+): number {
+  const d0 = Math.max(0, domain[0]);
+  const d1 = Math.max(d0, domain[1]);
+  const lo = Math.max(0, Math.min(range[0], range[1]));
+  const hi = Math.max(0, Math.max(range[0], range[1]));
+  if (!Number.isFinite(value) || d1 === d0 || hi === lo) return value;
+  const t = Math.min(1, Math.max(0, (value - d0) / (d1 - d0)));
+  const r = Math.sqrt(lo * lo + t * (hi * hi - lo * lo));
+  return d0 + ((r - lo) / (hi - lo)) * (d1 - d0);
 }

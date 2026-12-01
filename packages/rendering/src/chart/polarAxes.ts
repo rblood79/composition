@@ -22,6 +22,9 @@ import type {
   TextMark,
 } from "./types";
 
+/** radar 격자 고리 기본 수 — reaviz `RadarChart` (`RadialAxisArcSeries count={5}`). */
+export const RADAR_RINGS = 5;
+
 export interface PolarCenter {
   x: number;
   y: number;
@@ -139,7 +142,6 @@ export function buildPolarAxes(input: PolarAxesInput): AxisScene[] {
     categories,
     angle,
     center,
-    ticks,
     gridType,
     fontSize,
     showAxis,
@@ -190,21 +192,14 @@ export function buildPolarAxes(input: PolarAxesInput): AxisScene[] {
   // ── 반지름 축 — 동심 격자 + 값 눈금 ──────────────────────────────────────
   const rings: PathMark[] = [];
   if (showGrid) {
-    // 링 반지름 비율 목록 — **안쪽에서 바깥 순서**를 유지한다 (기존 규약).
-    //   `gridRings` 가 있으면 균등 N 개, 없으면 값 눈금을 따른다.
+    // 링 반지름 비율 목록 — **안쪽에서 바깥 순서**를 유지한다 (기존 규약). 반지름을 균등 N 개로 나눈다 —
+    //   `gridRings` 0 (auto) 은 5 (reaviz `RadarChart` `RadialAxisArcSeries count={5}`, 2026-12-01 기본값 맞추기 —
+    //   그전 값 눈금 자리). 값은 넓이 비례 (`radiusScale` `area`) 라 값 눈금 자리는 고르게 놓이지 않고, 고리에 값
+    //   글자도 없다.
     const fractions: number[] = [];
-    const count = Math.floor(gridRings);
-    if (count > 0) {
-      for (let i = 1; i <= count; i++) fractions.push(i / count);
-    } else {
-      const [d0, d1] = ticks.domain;
-      const span = d1 - d0;
-      for (const tick of ticks.ticks) {
-        // 눈금 값 → 반지름 비율. 중심(값 = domain 하한)은 격자가 없다.
-        const t = span === 0 ? 1 : (tick - d0) / span;
-        if (t > 0) fractions.push(t);
-      }
-    }
+    const count =
+      Math.floor(gridRings) > 0 ? Math.floor(gridRings) : RADAR_RINGS;
+    for (let i = 1; i <= count; i++) fractions.push(i / count);
     for (const t of fractions) {
       const radius = center.inner + (center.outer - center.inner) * t;
       const ring = gridRing(

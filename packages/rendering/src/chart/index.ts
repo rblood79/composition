@@ -162,6 +162,8 @@ export {
   circlePath,
   dotRadius,
   dotsAt,
+  CHART_DOT_HALO,
+  withDotHalo,
 } from "./marks/dots";
 export type { ChartDotPosition } from "./marks/dots";
 export {
@@ -188,6 +190,7 @@ export {
   polarPoint,
   polygonPath,
   radiusScale,
+  radarLinearValue,
 } from "./polar";
 export type { AngleScale, PolarPoint, RadiusScale } from "./polar";
 export {

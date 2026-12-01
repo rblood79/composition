@@ -3,6 +3,7 @@
 //   값 비례 반지름, 선 두께, 산점도 점 반지름 · 번짐. 기준은 같은 props 의 `computeChartScene`.
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import {
   CHART_DEFAULT_METRICS,
   CHART_DEFAULT_PROPS,
@@ -112,25 +113,17 @@ it("막대 — 모서리 · 범주 틈 · 묶음 안 틈: DOM 막대 path = scen
   actual.forEach((d, i) => expectSamePath(d, expected[i]));
 });
 
-it("막대 — 배경 막대 (나란히 막대마다 · 누적은 범주마다) · 값 끝 선 = scene", async () => {
+it("막대 — 배경 막대는 가리킨 범주에만 (reaviz `GuideBar` `active` · 0.15) · 값 끝 선 = scene", async () => {
   const patch = { chartType: "bar" as const, guideBar: true, rangeLines: true };
   const host = mount(patch);
   await vi.waitFor(() =>
-    expect(
-      host.querySelectorAll(".recharts-bar-background-rectangle").length,
-    ).toBe(6),
+    expect(host.querySelectorAll("path.recharts-rectangle").length).toBe(6),
   );
+  // 가리키기 전에는 없다 (2026-12-01 — 그전 늘 보였다).
+  expect(
+    host.querySelectorAll(".recharts-bar-background-rectangle").length,
+  ).toBe(0);
   const scene = sceneOf(patch);
-  const guides = (scene.marks as PathMark[])
-    .filter((m) => m.kind === "path" && m.fillRole === "grid")
-    .map((m) => m.d)
-    .sort((p, q) => sortKey(p) - sortKey(q));
-  const domGuides = Array.from(
-    host.querySelectorAll(".recharts-bar-background-rectangle"),
-  )
-    .map((p) => p.getAttribute("d")!)
-    .sort((p, q) => sortKey(p) - sortKey(q));
-  domGuides.forEach((d, i) => expectSamePath(d, guides[i]));
   const ranges = (scene.marks as PathMark[])
     .filter((m) => m.kind === "path" && m.strokeSeries !== undefined)
     .map((m) => m.d)
@@ -145,14 +138,18 @@ it("막대 — 배경 막대 (나란히 막대마다 · 누적은 범주마다) 
     .sort((p, q) => sortKey(p) - sortKey(q));
   expect(domRanges).toHaveLength(6);
   domRanges.forEach((d, i) => expectSamePath(d, ranges[i]));
-  cleanup?.();
-  const stacked = mount({ ...patch, stackType: "stacked" });
+  // 첫 막대를 가리키면 그 범주의 배경 막대 (나란히 두 시리즈) 가 0.15 로.
+  await userEvent.hover(host.querySelector("path.recharts-rectangle")!);
   await vi.waitFor(() =>
-    expect(stacked.querySelectorAll("path.recharts-rectangle").length).toBe(6),
+    expect(
+      host.querySelectorAll(".recharts-bar-background-rectangle").length,
+    ).toBe(2),
   );
-  expect(
-    stacked.querySelectorAll(".recharts-bar-background-rectangle").length,
-  ).toBe(3);
+  for (const guide of host.querySelectorAll(
+    ".recharts-bar-background-rectangle",
+  ))
+    expect(guide.getAttribute("fill-opacity")).toBe("0.15");
+  cleanup?.();
 });
 
 it("막대 — 값 글자 자리 center · bottom = scene 글자 자리", async () => {

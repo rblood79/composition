@@ -549,7 +549,8 @@ export function histogramScene(ctx: CategoryContext) {
       const cnt = b.counts[fillK];
       if (w <= 0 || cnt <= 0) return;
       const at = yTop(cnt, y(cnt));
-      const r = Math.min(2, w / 4);
+      // 모서리 0 — reaviz `Bar` `rx` 0 (2026-12-01 기본값 맞추기, 그전 2). 구간 사이 1px 은 reaviz 와 같다.
+      const r = 0;
       const sh = th !== null && !grouped && !picked ? pastShare(b, th, log) : 0;
       const bbox = (x: number, ww: number) => ({
         x: r2(x),

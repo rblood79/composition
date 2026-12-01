@@ -108,6 +108,18 @@ const NOT_PIE_OR_HOLE = {
   ],
 };
 const GAUGE = { key: "chartType", equals: "gauge" };
+/** ring 모양이 아닌 gauge 또는 gauge 가 아닌 차트 — ring 은 끝 값 글자가 없다 (모양 없는 gauge = ring). */
+const NOT_GAUGE_RING = {
+  any: [
+    {
+      key: "chartType",
+      oneOf: CHART_TYPE_DESCRIPTORS.map((d) => d.chartType).filter(
+        (type) => type !== "gauge",
+      ),
+    },
+    { key: "shape", oneOf: ["arc", "semi", "ticks"] },
+  ],
+};
 /** gauge 의 눈금 모양 (`shape: ticks`) 이 아닌 차트 — 눈금은 호 두께를 읽지 않는다. */
 const NOT_GAUGE_TICKS = {
   any: [
@@ -668,11 +680,12 @@ export const chartBinding: PrimitiveBinding = {
         kind: "number",
         label: "Cell Gap",
         section: "appearance",
-        default: 2.5,
+        // 2026-12-01 — calendar 간격은 `cellPadding` (%) 로 옮겼다. 그전 px 값은 그리지도 보이지도 않는다 — 저장된
+        //   문서가 열리도록 받는 키로만 남긴다 (사용자 결정).
+        editorHidden: true,
         min: 0,
         max: 12,
         step: 0.5,
-        visibleWhen: readingIs("cellGap"),
       },
       movingAverages: {
         kind: "string-array",
@@ -740,10 +753,7 @@ export const chartBinding: PrimitiveBinding = {
         min: 0,
         max: 20,
         step: 0.5,
-        defaultWhen: [
-          { when: { key: "chartType", equals: "calendar" }, value: 2.5 },
-          { when: readingIs("cellRadius"), value: 2 },
-        ],
+        defaultWhen: [{ when: readingIs("cellRadius"), value: 2 }],
         visibleWhen: readingIs("cellRadius"),
       },
       nodeAlign: {
@@ -804,7 +814,7 @@ export const chartBinding: PrimitiveBinding = {
           { value: "inside", label: "Inside" },
         ],
         defaultWhen: [
-          { when: readingIs("nodeLabelPosition"), value: "outside" },
+          { when: readingIs("nodeLabelPosition"), value: "inside" },
         ],
         visibleWhen: readingIs("nodeLabelPosition"),
       },
@@ -815,11 +825,11 @@ export const chartBinding: PrimitiveBinding = {
         min: 0,
         max: 20,
         step: 1,
-        defaultWhen: [{ when: readingIs("tilePadding"), value: 2 }],
+        defaultWhen: [{ when: readingIs("tilePadding"), value: 5 }],
         visibleWhen: readingIs("tilePadding"),
       },
-      // reaviz `TreeMap` `paddingTop` · `paddingOuter` (2026-12-01 2번 묶음). 머리글 높이는 비우면 글자 1.5 줄
-      //   (글자 크기를 따른다 — 패널 기준값 없음), 글자보다 낮으면 머리글 이름을 쓰지 않는다.
+      // reaviz `TreeMap` `paddingTop` · `paddingOuter` (2026-12-01 2번 묶음 · 기본값 맞추기 30 · 5). 머리글이
+      //   글자보다 낮으면 머리글 이름을 쓰지 않는다.
       tilePaddingTop: {
         kind: "number",
         label: "Group Header Height",
@@ -827,6 +837,7 @@ export const chartBinding: PrimitiveBinding = {
         min: 0,
         max: 60,
         step: 1,
+        defaultWhen: [{ when: readingIs("tilePaddingTop"), value: 30 }],
         visibleWhen: readingIs("tilePaddingTop"),
       },
       tilePaddingOuter: {
@@ -836,7 +847,7 @@ export const chartBinding: PrimitiveBinding = {
         min: 0,
         max: 20,
         step: 1,
-        defaultWhen: [{ when: readingIs("tilePaddingOuter"), value: 0 }],
+        defaultWhen: [{ when: readingIs("tilePaddingOuter"), value: 5 }],
         visibleWhen: readingIs("tilePaddingOuter"),
       },
       tileLabelAlign: {
@@ -1006,10 +1017,28 @@ export const chartBinding: PrimitiveBinding = {
         kind: "enum",
         label: "Fill Pattern",
         section: "appearance",
-        default: "solid",
         options: [
           { value: "solid", label: "Solid" },
           { value: "stripes", label: "Stripes" },
+        ],
+        // 기본값을 두지 않는다 (binding 기본값은 모든 종류의 해석 props 에 들어간다) — sparkline 면 모양은 빗금이
+        //   기본 (reaviz `AreaSparklineChart`, 2026-12-01), 나머지는 단색. 그리는 쪽이 같은 규칙.
+        defaultWhen: [
+          {
+            when: {
+              all: [
+                { key: "chartType", equals: "sparkline" },
+                {
+                  any: [
+                    { key: "shape", equals: "area" },
+                    { key: "shape", truthy: false },
+                  ],
+                },
+              ],
+            },
+            value: "stripes",
+          },
+          { when: readingIs("fillPattern"), value: "solid" },
         ],
         visibleWhen: readingIs("fillPattern"),
       },
@@ -1435,8 +1464,14 @@ export const chartBinding: PrimitiveBinding = {
         section: "appearance",
         default: false,
         visibleWhen: {
-          key: "chartType",
-          oneOf: [...SERIES_TYPES, ...reading("showValueLabels")],
+          all: [
+            {
+              key: "chartType",
+              oneOf: [...SERIES_TYPES, ...reading("showValueLabels")],
+            },
+            // ring gauge 는 끝 값 글자 (min · max) 자리가 없다 — 모양 없는 gauge 도 ring (2026-12-01 기본값 맞추기).
+            NOT_GAUGE_RING,
+          ],
         },
       },
       /**

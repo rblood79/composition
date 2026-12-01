@@ -49,6 +49,9 @@ import {
   chartValueLabelBox,
   clampWindowRange,
   dotRadius,
+  radarLinearValue,
+  CHART_DOT_HALO,
+  chartPaintVar,
   isFamilyChartType,
   linearScale,
   polarCenterY,
@@ -209,7 +212,8 @@ interface BarShapeProps {
 
 /**
  * 배경 막대 (reaviz `GuideBar`, 2026-12-01) — Recharts `Bar` `background` 가 막대 자리의 그림 영역 전체 상자를 준다.
- * scene `buildBarMarks` 의 `guides` 와 같은 칠 (격자 색 `CHART_GUIDE_BAR_OPACITY`) · 같은 모서리 path.
+ * scene `buildBarMarks` 의 `guides` 와 같은 칠 (격자 색 `CHART_GUIDE_BAR_OPACITY`) · 같은 모서리 path. 가리킨 범주만
+ * (reaviz `GuideBar` `active` — Recharts 가 그 상자에 `isActive` 를 준다).
  */
 function guideBarShape(radius: number) {
   return function GuideBarShape(props: {
@@ -217,9 +221,11 @@ function guideBarShape(radius: number) {
     y?: number;
     width?: number;
     height?: number;
+    isActive?: boolean;
   }) {
     const { x, y, width, height } = props;
     if (
+      props.isActive !== true ||
       typeof x !== "number" ||
       typeof y !== "number" ||
       typeof width !== "number" ||
@@ -305,6 +311,13 @@ function pieSliceShape(
     );
   };
 }
+
+/** 선 · 면 점 고리 — scene `withDotHalo` 와 같은 값 (reaviz `PointSeries`, 2026-12-01). */
+const DOT_HALO_ATTRS = {
+  stroke: chartPaintVar("halo"),
+  strokeWidth: CHART_DOT_HALO.width,
+  strokeOpacity: CHART_DOT_HALO.opacity,
+} as const;
 
 /** 점 자리 first · last 의 점 class — 같은 점 층 (`recharts-line-dots` · `recharts-area-dots`) 의 다른 점을 숨긴다. */
 const CHART_DOT_ONLY_CLASS = {
@@ -878,6 +891,14 @@ function SeriesRechartsChart({
         : null,
     [props.chartType, props.curve, grid, stackMode],
   );
+  // radar 반지름 — 아래 `RadarChart` 의 `outerRadius` · `innerRadius` 와 같은 식 (넓이 비례 값 변환이 읽는다).
+  const radarOuter =
+    Math.min(plot.w, plot.h) / 2 -
+    (props.chartType === "radar" && props.showAxis
+      ? fontSize * 2.2
+      : fontSize * 0.5);
+  const radarHole =
+    (radarOuter * Math.min(90, Math.max(0, props.innerRadius))) / 100;
   const data = useMemo(
     () =>
       model.rows.map((row, ci) => ({
@@ -896,7 +917,12 @@ function SeriesRechartsChart({
                     ? 0
                     : radarFlatDomain
                       ? 1
-                      : Math.max(0, raw)
+                      : // 넓이 비례 반지름 (scene `radiusScale(…, "area")`) 을 Recharts 선형 축 위 같은 자리 값으로.
+                        radarLinearValue(
+                          Math.max(0, raw),
+                          [Math.max(0, ticks.domain[0]), ticks.domain[1]],
+                          [radarHole, radarOuter],
+                        )
                   : raw === undefined
                     ? null
                     : isRange && range
@@ -927,6 +953,9 @@ function SeriesRechartsChart({
       labelText,
       radarFlatDomain,
       positions,
+      ticks.domain,
+      radarHole,
+      radarOuter,
     ],
   );
   const chart = useMemo(() => {
@@ -986,7 +1015,7 @@ function SeriesRechartsChart({
       plot,
       stackMode,
       fontSize,
-      dotRadius: dotRadius(metrics.strokeWidth),
+      dotRadius: metrics.pointRadius,
       referenceY: presentation.referenceLines[0]?.value,
     });
     const cx = plot.x + plot.w / 2,
@@ -997,13 +1026,8 @@ function SeriesRechartsChart({
         props,
         legendBox !== null,
       );
-    const polarRadius =
-      Math.min(plot.w, plot.h) / 2 -
-      (props.chartType === "radar" && props.showAxis
-        ? fontSize * 2.2
-        : fontSize * 0.5);
-    const hole =
-      (polarRadius * Math.min(90, Math.max(0, props.innerRadius))) / 100;
+    const polarRadius = radarOuter;
+    const hole = radarHole;
     const axes: AxisScene[] =
       props.chartType === "radar"
         ? buildPolarAxes({
@@ -1701,10 +1725,10 @@ function SeriesRechartsChart({
                 ? false
                 : n > 1
                   ? {
-                      r: dotRadius(metrics.strokeWidth),
+                      // reaviz `PointSeries` — 반지름 4 + 흰 0.5 고리 (scene `withDotHalo` 와 같은 값).
+                      r: metrics.pointRadius,
                       fill: paint,
-                      stroke: "none",
-                      style: { stroke: "none" },
+                      ...DOT_HALO_ATTRS,
                       fillOpacity: 0.85,
                       clipDot: false,
                       // 점은 Recharts 가 시리즈 층 밖 (z 층) 에 그려 층의 흐리기가 닿지 않는다 — 점마다 표시.
@@ -1727,10 +1751,9 @@ function SeriesRechartsChart({
                           className={seriesKey(si)}
                           cx={entry.cx}
                           cy={entry.cy}
-                          r={dotRadius(metrics.strokeWidth)}
+                          r={metrics.pointRadius}
                           fill={paint}
-                          stroke="none"
-                          style={{ stroke: "none" }}
+                          {...DOT_HALO_ATTRS}
                           fillOpacity={0.85}
                         />
                       ),

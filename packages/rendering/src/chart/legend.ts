@@ -41,12 +41,13 @@ export interface LegendInput {
 
 /**
  * 색 표시 = 15×3 가로 띠 · 띠 ↔ 글자 8 · 가로 항목 사이 16 (reaviz `DiscreteLegendSymbol` · `DiscreteLegendEntry`
- * — 사용자 결정 2026-11-30, 그전 10×10 사각 · 6 · 14). 줄 사이는 그대로 6.
+ * — 사용자 결정 2026-11-30, 그전 10×10 사각 · 6 · 14). 줄 사이 16 (reaviz `.entry { padding: 8px }` 위아래 합 —
+ * 2026-12-01 기본값 맞추기, 그전 6).
  */
 export const LEGEND_SWATCH_W = 15;
 export const LEGEND_SWATCH_H = 3;
 export const LEGEND_LABEL_GAP = 8;
-export const LEGEND_ROW_GAP = 6;
+export const LEGEND_ROW_GAP = 16;
 export const LEGEND_ITEM_GAP = 16;
 /**
  * 범례와 차트 사이 (범례 내용 ↔ 차트 내용) — 사용자 결정 2026-11-16 「차트 기준 범례와 간격 위 · 아래 8px」 → 같은 날

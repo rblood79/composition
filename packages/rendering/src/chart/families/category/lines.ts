@@ -54,6 +54,12 @@ import {
   type ChartSeriesItem,
 } from "../../seriesItems";
 
+/** reaviz `AreaSparklineChart` 면 gradient stop (바닥 → 위, 2026-12-01). */
+const SPARKLINE_AREA_STOPS = [
+  { offset: 0.1, opacity: 0 },
+  { offset: 0.8, opacity: 1 },
+] as const;
+
 const CURVES: readonly ChartCurve[] = ["linear", "monotone", "step"];
 
 // ── sparkline ──────────────────────────────────────────────────────────────
@@ -106,7 +112,10 @@ export function sparklineScene(ctx: CategoryContext) {
   // reaviz `SparklineChart` 프로퍼티 (2026-12-01): `interpolation` → `curve` (기본 smooth = monotone) · 면 `mask`
   //   (`AreaSparklineChart` 의 빗금) → `fillPattern` · `glow` → `glow` (선 · 막대).
   const curve = CURVES.includes(props.curve) ? props.curve : "monotone";
-  const stripes = props.fillPattern === "stripes";
+  // 면 모양은 빗금이 기본 — reaviz `AreaSparklineChart` 의 `mask={<Stripes />}` (2026-12-01 기본값 맞추기).
+  const stripes =
+    props.fillPattern === "stripes" ||
+    (shape === "area" && props.fillPattern === undefined);
   const glow = props.glow === true;
   const vals = model.values;
   const n = vals.length;
@@ -196,7 +205,8 @@ export function sparklineScene(ctx: CategoryContext) {
     const line = curveCommands(points, curve, "vertical", true);
     if (shape === "area" && points.length > 1) {
       const floor = r2(outer.y + outer.h - 2);
-      // 기본 면과 같은 gradient (바닥 0.3 → 80 % 지점 1 — 사용자 결정 2026-11-30 family gradient, 그전 0.18 단색).
+      // reaviz `AreaSparklineChart` gradient — 바닥 10 % 지점 0 → 80 % 지점 1 (2026-12-01 기본값 맞추기, 그전 기본
+      //   면과 같은 0.3 → 1).
       const peak = Math.min(...points.map((p) => p.across));
       marks.push({
         kind: "path",
@@ -204,11 +214,14 @@ export function sparklineScene(ctx: CategoryContext) {
         bbox,
         fillPaint: "accent",
         ...(stripes ? { fillPattern: "stripes" as const } : {}),
-        fillGradient: areaFillGradient(
-          { x: bbox.x, y: r2(peak), w: bbox.w, h: r2(floor - peak) },
-          "vertical",
-          floor,
-        ),
+        fillGradient: {
+          ...areaFillGradient(
+            { x: bbox.x, y: r2(peak), w: bbox.w, h: r2(floor - peak) },
+            "vertical",
+            floor,
+          ),
+          stops: SPARKLINE_AREA_STOPS,
+        },
       });
     }
     marks.push({
@@ -216,7 +229,8 @@ export function sparklineScene(ctx: CategoryContext) {
       d: line,
       bbox,
       strokePaint: "accent",
-      strokeWidth: 1.8,
+      // 선 두께 — reaviz `SparklineChart` `Line strokeWidth={2}` · `AreaSparklineChart` 3 (2026-12-01, 그전 1.8).
+      strokeWidth: shape === "area" ? 3 : 2,
       ...(glow ? { glow: true } : {}),
     });
   }

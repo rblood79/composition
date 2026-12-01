@@ -14,6 +14,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > - [CHANGELOG-2026-H1-archived.md](./CHANGELOG-2026-H1-archived.md) — 2026-02-22 ~ 06-30 (209 엔트리)
 > - [CHANGELOG-2025-archived.md](./CHANGELOG-2025-archived.md) — 2025 + 2026-02-15 이전 in-progress mixed 분량 (2026-05-15 아카이빙)
 
+## [Chart reaviz 기본값 맞추기 — 점 · radar · gauge · sankey · treemap · calendar · sparkline · 배경 막대 · 라벨 여백 · 범례 줄 간격] - 2026-12-01
+
+### Changed
+
+사용자 「기본값과 옵션까지 둘다」 의 1단계 — reaviz 16.2.2 원본과 다르던 기본값을 원본 값으로 바꿨다. 값을 따로 적지 않은 차트는 저장된 것도 바뀐다 (마이그레이션 없음). 새 차트가 저장하는 값만 바꾼 행은 따로 적었다.
+
+- **선 · 면의 점** = 반지름 4 + 흰 고리 1px · 불투명도 0.5 (reaviz `PointSeries` — 그전 3.2 · 테두리 없음). 새 칠 역할 `halo` (`{color.white}`, 생성 CSS `--chart-paint-halo`) 와 path mark `strokeOpacity` 를 Canvas (`strokeAlpha`) · DOM (`stroke-opacity`) 이 같이 읽는다. 산점도 값 라벨의 점 둘레 간격도 같은 반지름 4 를 쓴다.
+- **radar 값 = 넓이 비례 반지름** (reaviz `getRadialYScale` — 반지름² 이 값에 선형, 그전 선형): 값 25 / 100 이 반지름 절반에 놓인다. 기준선 원도 같은 축척. DOM 은 Recharts 선형 축에 같은 자리 값을 넘긴다 (`radarLinearValue` — 다각형 · 점 · 값 글자 · animation 이 따라온다). **격자 고리 = 반지름 5 등분** (reaviz `RadialAxisArcSeries count={5}`) — 「Grid Rings」 0 (auto) 이 그전 값 눈금 자리에서 5 등분으로. 고리에는 값 글자가 없다.
+- **gauge 기본 모양 = Ring (한 바퀴)** (reaviz `RadialGauge` 0 ~ 2π — 그전 Arc 240°): 모양 값이 없는 gauge 도 Ring. Arc 는 프리셋으로 남는다. Ring 은 끝 값 글자 (min · max) 가 없으므로 그때 「Show Value Labels」 칸을 숨긴다.
+- **Sankey** 노드 폭 15 · 같은 열 간격 10 · 이름 안쪽 (reaviz `Sankey` — 그전 10 · 14 · 바깥). 폭 · 간격은 새 차트가 저장하는 값이고, 저장값이 없을 때의 값도 같다.
+- **Treemap** 칸 사이 5 · 묶음 머리글 30 · 묶음 안 여백 5 (reaviz `TreeMap` — 그전 2 · 글자 1.5 줄 · 0). 맨 바깥 (뿌리) 에는 머리글 · 여백을 두지 않는다 — reaviz 는 뿌리에도 30 을 비운다.
+- **Calendar** 칸 간격 = 칸 자리의 30 % · 모서리 2 · 0 · 빈 날은 칠하지 않음 (reaviz `CalendarHeatmap` `padding={0.3}` · `emptyColor="transparent"` — 그전 2.5px · 2.5 · 옅은 칠). 간격 칸은 px 「Cell Gap」 에서 % 「Cell Padding」 으로 바뀌었다. 그전에 px 값을 저장한 calendar 도 % 간격으로 그린다 (0px 로 칸을 붙인 차트 포함 — 붙이려면 Cell Padding 0). `cellGap` 은 저장된 문서가 열리도록 받는 키로만 남고 패널 칸은 없다 (사용자 결정 — px 값을 계속 읽으면 패널에서 그 값을 지울 길이 없어 % 칸을 쓸 수 없었다).
+- **Sparkline** 선 두께 = 선 모양 2 · 면 모양 3 (그전 1.8). 면 모양은 빗금 + 바닥 10 % 지점 0 → 80 % 지점 1 gradient 가 기본 (reaviz `AreaSparklineChart` — 그전 단색 0.3 → 1). 「Fill Pattern」 Solid 로 끈다. 그래서 「Fill Pattern」 의 binding 기본값 (Solid) 을 없앴다 — 모든 종류의 해석 props 에 들어가 sparkline 이 기본인지 고른 것인지 가를 수 없었다.
+- **배경 막대 (Guide Bar)** = 가리킨 범주에만 · 불투명도 0.15 (reaviz `GuideBar` `active` — 그전 늘 · 0.35). hover 가 없는 Canvas 에는 그리지 않는다.
+- **pie · donut 새 차트** = 바깥 이름표 켜짐 · 조각 이름 (reaviz `PieArcLabel` — key). 새 차트만 (`initial`) — 이름표 켜기 · 내용의 기본값은 모든 차트가 같이 써서 저장된 pie 는 그대로 꺼져 있다.
+- **막대 끝 밖 값 라벨 ↔ 막대 5** (reaviz `BarLabel` `padding` — 그전 2 · 3) · **범례 줄 사이 16** (reaviz `.entry { padding: 8px }` 위아래 합 — 그전 6).
+- **pareto · waterfall 막대** 모서리 0 · 범주 틈 10 % (reaviz `Bar` `rx` 0 · `BarSeries` `padding` 0.1 — 그전 4 · 28 · 34 %). **histogram** 모서리 0 (구간 사이 1px 은 reaviz 와 같았다).
+
+- 위치: `packages/rendering/src/chart/marks/dots.ts` (`withDotHalo`) · `paint.ts` · `types.ts` · `polar.ts` (`radiusScale` `area` · `radarLinearValue`) · `polarAxes.ts` · `marks/referenceLine.ts` · `legend.ts` · `marks/bar.ts` · `computeChartScene.ts` · `authoring.ts` · `families/{kpi.ts, network/links.ts, network/tree.ts, matrix/grid.ts, category/lines.ts, category/bars.ts, category/common.ts, distribution/histogram.ts}` · `renderers/skiaPrimitives.ts` · `packages/shared/src/components/chart/{RechartsChart.tsx, svgDecorations.tsx}` · `packages/shared/src/catalog/bindings/Chart.binding.ts` · `componentRulesTable.ts` (Chart `paint.halo`) · 생성 `Chart.css`
+- 확인: 원복 RED 30 / 30 (rendering · 패널 · family 전달 목록) + DOM 원복 RED 3 / 3 (점 고리 · radar 선형 축 값 · 배경 막대 `isActive` — 차트 브라우저 1 · 20 · 1 실패), 복원 바이트 대조 · rendering 2,232 · 차트 브라우저 875 · 패널 367 · type-check · headed Chrome `apps/builder/scripts/chart-reaviz-defaults-live.mjs` 13/13 — Components 패널로 열한 차트를 넣고 Canvas 화면 + Publish 에서 선 점 (r 4 · 흰 고리 1px · 0.5) · radar 격자 고리 5 · 새 pie 의 바깥 이름표 = 조각 이름 + 이름표가 켜진 채 조각 hover 밝기 · 새 gauge Ring (트랙 상자 가로 = 세로, 끝 값 글자 없음) · sankey 노드 폭 15 · treemap 칸 사이 5 · calendar 빈 날 칠 0 · sparkline 빗금 + 선 3 · 배경 막대 평소 0 → 막대 hover 때 그 범주 0.15 · pareto / waterfall 모서리 0 · page error 0. shared catalog 의 기존 실패 2 (Column · EventCalendar 칸 분류 · Gantt 템플릿) 는 HEAD 에서도 같다.
+
 ## [스킬 지침 블라인드 비교] - 2026-12-01
 
 ### Infrastructure

@@ -44,7 +44,23 @@ export function dotsAt<T>(
   return [position === "first" ? points[0] : points[points.length - 1]];
 }
 
-/** 선 두께에서 점 반지름 — shadcn 기본(선 2 / 점 r4) 비율. */
+/**
+ * 선 · 면의 점 고리 — reaviz `PointSeries` (`size` 4 · `.point { stroke: rgba(255,255,255,0.5); stroke-width: 1px }`,
+ * 2026-12-01 기본값 맞추기). 반지름은 `ChartMetrics.pointRadius` (4 — 산점도와 같은 값).
+ */
+export const CHART_DOT_HALO = { width: 1, opacity: 0.5 } as const;
+
+/** 점 mark 에 고리를 얹는다 (scene — Recharts 점은 같은 값을 `stroke` 속성으로). */
+export function withDotHalo(mark: PathMark): PathMark {
+  return {
+    ...mark,
+    strokePaint: "halo",
+    strokeWidth: CHART_DOT_HALO.width,
+    strokeOpacity: CHART_DOT_HALO.opacity,
+  };
+}
+
+/** 선 두께에서 점 반지름 — shadcn 기본(선 2 / 점 r4) 비율 (radar · family 선의 점). */
 export function dotRadius(strokeWidth: number): number {
   return Math.max(2, r2(strokeWidth * 1.6));
 }

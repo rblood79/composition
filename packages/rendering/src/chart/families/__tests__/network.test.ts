@@ -181,10 +181,11 @@ describe("ADR-306 G4 — 계층 (손계산)", () => {
     );
     const model = treeModel(ctx, "descending")!;
     const plot = { x: 0, y: 0, w: 300, h: 200 };
+    // 틈 기본 5 (reaviz `TreeMap` `paddingInner`, 2026-12-01) — 칸마다 오른쪽 · 아래 틈을 넣어 나눈다.
     const { cells } = treemapLayout(model, plot, 0);
     expect(cells.length).toBe(leaves(model.root).length);
     expect(cells.reduce((s, c) => s + c.rect.w * c.rect.h, 0)).toBeCloseTo(
-      302 * 202,
+      305 * 205,
       6,
     );
   });
@@ -225,9 +226,10 @@ describe("treemap 칸 이름 줄바꿈 (reaviz `TreeMapLabel` `wrap` — 사용�
   });
 
   it("줄이 다 들어가지 않는 낮은 칸은 마지막 줄을 말줄임한다", () => {
+    // 칸 높이 ≈ 55 — 머리글 30 · 묶음 여백 5 (reaviz `TreeMap` 기본, 2026-12-01) 를 뺀 자리.
     const all = texts([{ category: "A", product: LONG, share: 100 }], {
       width: 240,
-      height: 72,
+      height: 95,
     });
     const names = all.filter((t) => t.text.startsWith("Enterprise"));
     expect(names).toHaveLength(1);
@@ -874,9 +876,10 @@ describe("reaviz 프로퍼티 — sankey · treemap", () => {
     const right = sceneOf("sankey", { ...p, nodeAlign: "right" }, rows);
     expect(xOf(right, "D")).toBeGreaterThan(xOf(justify, "D"));
   });
-  it("nodeLabelPosition inside — 양 끝 열 자리를 비우지 않고 이름은 그림 안쪽", () => {
-    const outside = sceneOf("sankey");
-    const inside = sceneOf("sankey", { nodeLabelPosition: "inside" });
+  it("nodeLabelPosition inside (기본) — 양 끝 열 자리를 비우지 않고 이름은 그림 안쪽", () => {
+    const outside = sceneOf("sankey", { nodeLabelPosition: "outside" });
+    // 기본 = inside (reaviz `Sankey` `labelPosition`, 2026-12-01).
+    const inside = sceneOf("sankey");
     const nodes = (s: ChartScene) =>
       s.marks.filter((m) => m.kind === "rect") as Extract<
         Mark,

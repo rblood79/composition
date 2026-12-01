@@ -474,7 +474,9 @@ export interface ComponentRuleChart {
       | "step-3"
       | "step-4"
       // ADR-306 Phase 5 — 칸 안 글자 (treemap · sunburst).
-      | "on-fill",
+      | "on-fill"
+      // 점 고리 (reaviz `PointSeries`, 2026-12-01).
+      | "halo",
       string
     >
   >;

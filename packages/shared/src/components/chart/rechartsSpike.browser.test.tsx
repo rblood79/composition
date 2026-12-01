@@ -25,6 +25,7 @@ import {
   CHART_DEFAULT_PROPS,
   computeChartScene,
   buildSeriesGrid,
+  radarLinearValue,
   radialRingThickness,
   resolveChartModel,
   stackRangesBySeries,
@@ -301,7 +302,12 @@ describe("ADR-209 G0 실제 Recharts 공개 API spike", () => {
       ...Object.fromEntries(
         grid.series.map((s, si) => [
           "s" + si,
-          Math.max(0, s.values.get(ci) ?? 0),
+          // 반지름 = 넓이 비례 (scene `radiusScale(…, "area")`) — adapter 와 같은 선형 축 값으로 (2026-12-01).
+          radarLinearValue(
+            Math.max(0, s.values.get(ci) ?? 0),
+            [0, 30],
+            [30.75, 102.5],
+          ),
         ]),
       ),
     }));

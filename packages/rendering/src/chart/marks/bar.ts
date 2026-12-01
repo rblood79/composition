@@ -288,6 +288,9 @@ function rect(
  * 가장 긴 가로 막대 · 음수 막대의 라벨이 차트 상자 · 축 글자 쪽으로 나갔다). 안에도 안 들어가면 밖 그대로.
  * scene (`buildBarMarks`) 과 DOM (Recharts 막대 라벨) 이 같이 부른다.
  */
+/** 막대 끝 밖 값 라벨과 막대 사이 (px) — reaviz `BarLabel` `padding` 5 (2026-12-01 기본값 맞추기, 그전 2 · 3). */
+export const BAR_LABEL_PADDING = 5;
+
 export function barValueLabel(
   mark: { x: number; y: number; w: number; h: number },
   text: string,
@@ -347,16 +350,23 @@ export function barValueLabel(
   if (orientation === "horizontal") {
     const fitsInside = mark.w >= width + 6;
     if (positive) {
-      const outside = box && mark.x + mark.w + 3 + width > box.x + box.w;
+      const outside =
+        box && mark.x + mark.w + BAR_LABEL_PADDING + width > box.x + box.w;
       if (!outside)
-        return label(mark.x + mark.w + 3, centerY, "start", "middle");
+        return label(
+          mark.x + mark.w + BAR_LABEL_PADDING,
+          centerY,
+          "start",
+          "middle",
+        );
       if (fitsInside)
         return label(mark.x + mark.w - 3, centerY, "end", "middle");
       // 안 · 밖 어디에도 안 들어가면 상자 끝에 붙인다 (막대와 겹쳐도 상자 밖보다 낫다).
       return label(box!.x + box!.w, centerY, "end", "middle");
     }
-    const outside = box && mark.x - 3 - width < box.x;
-    if (!outside) return label(mark.x - 3, centerY, "end", "middle");
+    const outside = box && mark.x - BAR_LABEL_PADDING - width < box.x;
+    if (!outside)
+      return label(mark.x - BAR_LABEL_PADDING, centerY, "end", "middle");
     if (fitsInside) return label(mark.x + 3, centerY, "start", "middle");
     return label(box!.x, centerY, "start", "middle");
   }
@@ -367,13 +377,16 @@ export function barValueLabel(
     : centerX;
   const fitsInside = mark.h >= fontSize + 4;
   if (positive) {
-    const outside = box && mark.y - 2 - fontSize < box.y;
-    if (!outside) return label(x, mark.y - 2, "middle", "bottom");
+    const outside = box && mark.y - BAR_LABEL_PADDING - fontSize < box.y;
+    if (!outside)
+      return label(x, mark.y - BAR_LABEL_PADDING, "middle", "bottom");
     if (fitsInside) return label(x, mark.y + 2, "middle", "top");
     return label(x, box!.y, "middle", "top");
   }
-  const outside = box && mark.y + mark.h + 2 + fontSize > box.y + box.h;
-  if (!outside) return label(x, mark.y + mark.h + 2, "middle", "top");
+  const outside =
+    box && mark.y + mark.h + BAR_LABEL_PADDING + fontSize > box.y + box.h;
+  if (!outside)
+    return label(x, mark.y + mark.h + BAR_LABEL_PADDING, "middle", "top");
   if (fitsInside) return label(x, mark.y + mark.h - 2, "middle", "bottom");
   return label(x, box!.y + box!.h, "middle", "bottom");
 }
@@ -399,7 +412,7 @@ export function buildBarMarks(input: BarMarkInput): BarMarks {
   const zero = value(0);
   const style = input.style ?? chartBarStyle({});
   const { plot } = input;
-  // 배경 막대 = 막대 자리의 값 축 전체 (reaviz `GuideBar` — 칠 #eee · 0.15, 여기서는 radial 트랙과 같은 격자 색 0.35).
+  // 배경 막대 = 막대 자리의 값 축 전체 (reaviz `GuideBar` — 가리킨 범주만 · 불투명도 0.15, 색은 격자 색).
   const guideAt = (bandStart: number, bandSize: number) => {
     const box =
       orientation === "horizontal"
@@ -513,8 +526,8 @@ export function buildBarMarks(input: BarMarkInput): BarMarks {
   return { marks, labels, guides, ranges };
 }
 
-/** 배경 막대 (`guideBar`) 의 칠 불투명도 — radial 트랙 (Recharts `RadialBar` `background`) 과 같은 값. */
-export const CHART_GUIDE_BAR_OPACITY = 0.35;
+/** 배경 막대 (`guideBar`) 의 칠 불투명도 — reaviz `GuideBar` `opacity` 0.15 (2026-12-01 기본값 맞추기, 그전 0.35). */
+export const CHART_GUIDE_BAR_OPACITY = 0.15;
 
 /** 값 끝 선 두께 — reaviz 누적 막대 (`StackedBarSeries`) 3px, 그 밖 (`RangeLines` 기본) 1px. */
 export function chartRangeLineWidth(stackMode: StackMode): number {

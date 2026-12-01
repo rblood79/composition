@@ -24,6 +24,7 @@ import {
   type ChartScene,
   type FamilyChartType,
 } from "../../index";
+import { pieLabelOverhang } from "../../marks/pieLabels";
 
 const SIZE = { width: 640, height: 420 };
 const families = new Map<string, ChartFamily>();
@@ -280,6 +281,13 @@ describe("legend keeps 16px from the chart on every side", () => {
         //   「범례로 차트가 좌우로 이동되면 안 된다」 · 「범례는 부모 상자의 left · right」).
         if (POLAR.has(type) && (position === "left" || position === "right"))
           expect(gap).toBeGreaterThanOrEqual(LEGEND_CHART_GAP - 0.5);
+        // 새 pie 는 바깥 이름표가 켜져 있다 (reaviz `PieChart`, 2026-12-01) — 위 · 아래 범례와 원 사이에 이름표가
+        //   원 밖으로 나가는 높이 (`pieLabelOverhang`) 를 더 둔다.
+        else if (type === "pie")
+          expect(gap).toBeCloseTo(
+            LEGEND_CHART_GAP + pieLabelOverhang(CHART_DEFAULT_METRICS.fontSize),
+            0,
+          );
         else expect(gap).toBeCloseTo(LEGEND_CHART_GAP, 0);
         // 왼쪽 · 오른쪽 범례는 차트 부모 상자의 그 쪽 끝에 붙는다.
         const frame = chartFrame(SIZE, CHART_DEFAULT_METRICS).outer;

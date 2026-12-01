@@ -122,7 +122,12 @@ export function buildPolarReferenceLineMarks(
   const out: ReferenceLineMarks = { back: [], front: [] };
   if (lines.length === 0) return out;
   const gap = r2(fontSize * 0.3);
-  const radius = radiusScale(domain, [center.inner, center.outer]);
+  // radar 원은 데이터와 같은 넓이 비례 반지름 (2026-12-01).
+  const radius = radiusScale(
+    domain,
+    [center.inner, center.outer],
+    input.chartType === "radar" ? "area" : "linear",
+  );
   const angle = radialValueAngle(domain, input.startAngle, input.endAngle);
   // 값 범위 (극좌표는 0 아래가 없다 — `radiusScale` · `radialValueAngle` 과 같은 접기) 밖의 기준선은 그리지
   //   않는다. 두 scale 은 끝에 붙이므로 그리면 다른 값 (고정 끝 · 0) 자리에 놓인다 — 고정 `valueMax` 위 값 ·

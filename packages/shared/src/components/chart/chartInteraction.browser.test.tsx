@@ -157,8 +157,13 @@ it("wrapper, Area 외곽/점 토큰과 native 키보드 tooltip", async () => {
   expect(
     getComputedStyle(host.querySelector(".recharts-area-curve")!).stroke,
   ).toBe("rgb(201, 10, 20)");
+  // 점 = 흰 0.5 고리 1px (reaviz `PointSeries`, 2026-12-01) — 색은 `--chart-paint-halo` (여기는 생성 CSS 가 없어
+  //   대체 색 `currentColor`).
   const dot = host.querySelector(".recharts-area-dots circle")!;
-  expect(getComputedStyle(dot).stroke).toBe("none");
+  expect(dot.getAttribute("stroke")).toBe("var(--chart-paint-halo, currentColor)");
+  expect(dot.getAttribute("stroke-opacity")).toBe("0.5");
+  expect(dot.getAttribute("stroke-width")).toBe("1");
+  expect(dot.getAttribute("r")).toBe("4");
   expect(getComputedStyle(dot).fontFamily).toBe("monospace");
   const application = host.querySelector<SVGSVGElement>(
     'svg[role="application"]',

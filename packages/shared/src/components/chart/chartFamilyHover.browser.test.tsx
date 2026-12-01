@@ -416,8 +416,8 @@ it("gauge — 값 호 어디를 가리켜도 값 호가 밝아지고, 값 밖 �
     const rad = (deg * Math.PI) / 180;
     return { x: cx + r * Math.sin(rad), y: cy - r * Math.cos(rad) };
   };
-  // 기본 gauge (240° 호, 시작 −120°) 의 값 호 시작 바로 뒤 — 12 시에서 먼 아래 왼쪽.
-  const start = inRing(-110);
+  // 기본 gauge (Ring — 한 바퀴, 12 시에서 시작, 2026-12-01) 의 값 호 시작 바로 뒤.
+  const start = inRing(10);
   await userEvent.hover(surface(), { position: start });
   await vi.waitFor(() =>
     expect(
@@ -429,7 +429,7 @@ it("gauge — 값 호 어디를 가리켜도 값 호가 밝아지고, 값 밖 �
   expect(hotAt(start.x, start.y)).toBe(true);
   await leave();
   // 값 밖 트랙 (끝 바로 앞 — 표본 값은 끝까지 차지 않는다) · 가운데 — 강조 없음.
-  for (const p of [inRing(115), { x: cx, y: cy }]) {
+  for (const p of [inRing(-10), { x: cx, y: cy }]) {
     await userEvent.hover(surface(), { position: p });
     await new Promise((r) => setTimeout(r, 120));
     expect(host!.querySelectorAll("[data-chart-hot]")).toHaveLength(0);

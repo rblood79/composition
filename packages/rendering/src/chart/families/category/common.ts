@@ -325,6 +325,9 @@ export function withPlot(ctx: CategoryContext, outer: Rect): CategoryContext {
 }
 
 /** 범주 band — 칸 수 · 칸 안 막대 비율 (ztd `scaleBand(paddingInner, paddingOuter)`). */
+/** family 막대 (pareto · waterfall) 의 범주 틈 비율 — reaviz `BarSeries` `padding` 0.1 (2026-12-01). */
+export const FAMILY_BAR_PADDING = 0.1;
+
 export function bandLayout(
   count: number,
   from: number,

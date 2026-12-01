@@ -130,8 +130,15 @@ const titleOf = (n: TreeNode): string =>
 
 // ── treemap ─────────────────────────────────────────────────────────────
 
-/** 칸 사이 틈 기본 (px) — `tilePadding` (reaviz `TreeMap` `paddingInner`, 2026-12-01) 가 바꾼다. */
-const GAP = 2;
+/**
+ * 칸 사이 틈 · 묶음 머리글 높이 · 묶음 안쪽 여백 기본 (px) — reaviz `TreeMap` `paddingInner` 5 · `paddingTop` 30 ·
+ * `paddingOuter` 5 (2026-12-01 기본값 맞추기 — 그전 2 · 글자 1.5 줄 · 0). `tilePadding` · `tilePaddingTop` ·
+ * `tilePaddingOuter` 가 바꾼다. 맨 바깥 (뿌리) 에는 머리글 · 여백을 두지 않는다 — 차트 상자가 그 자리다.
+ */
+export const TREEMAP_TILE_PADDING = 5;
+export const TREEMAP_HEADER_HEIGHT = 30;
+export const TREEMAP_GROUP_PADDING = 5;
+const GAP = TREEMAP_TILE_PADDING;
 
 export interface TreemapCell {
   node: TreeNode;
@@ -188,16 +195,15 @@ export function treemapScene(ctx: CategoryContext) {
   if (!(total > 0) || outer.w <= 0 || outer.h <= 0) return noDataScene(ctx);
   const { props, input } = ctx;
   const fx = input.formatValue;
-  // 묶음 머리글 높이 · 안쪽 여백 — reaviz `TreeMap` `paddingTop` · `paddingOuter` (2026-12-01). 기본 = 그전 그림
-  //   (머리글 글자 1.5 줄 · 여백 0).
-  const head = numberOption(
-    props.tilePaddingTop,
-    Math.round(fontSize * 1.5),
-    0,
-    60,
-  );
+  // 묶음 머리글 높이 · 안쪽 여백 — reaviz `TreeMap` `paddingTop` · `paddingOuter` (2026-12-01).
+  const head = numberOption(props.tilePaddingTop, TREEMAP_HEADER_HEIGHT, 0, 60);
   const gap = numberOption(props.tilePadding, GAP, 0, 20);
-  const inset = numberOption(props.tilePaddingOuter, 0, 0, 20);
+  const inset = numberOption(
+    props.tilePaddingOuter,
+    TREEMAP_GROUP_PADDING,
+    0,
+    20,
+  );
   const { cells, groups } = treemapLayout(model, outer, head, gap, inset);
   // 칸 안 글자 가로 자리 — reaviz `TreeMapLabel` `placement` (start · middle · end, 2026-12-01).
   const align =

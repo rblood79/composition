@@ -106,9 +106,11 @@ export function gaugeModel(
       "valueMax must be greater than valueMin",
       `${min}..${max}`,
     );
+  // 모양 기본 = ring (한 바퀴 — reaviz `RadialGauge` `startAngle 0` · `endAngle 2π`, 2026-12-01 기본값 맞추기 —
+  //   그전 240° arc).
   const shape: ChartShape = GAUGE_SHAPES.includes(props.shape as ChartShape)
     ? (props.shape as ChartShape)
-    : "arc";
+    : "ring";
   // 패널의 목록 칸은 글자로 쓴다 (`string-array`) — 숫자 글자는 숫자로 읽고, 아닌 값은 진단.
   const rawBands: readonly unknown[] = Array.isArray(props.bands)
     ? props.bands
@@ -1200,7 +1202,8 @@ const SAMPLE_PROPS: Record<KpiType, Partial<ChartProps>> = {
     centerLabel: "Goal reached",
     valueMin: 0,
     valueMax: 100,
-    shape: "arc",
+    // 새 gauge = 한 바퀴 (reaviz `RadialGauge`, 2026-12-01 기본값 맞추기 — 그전 arc).
+    shape: "ring",
   },
   bullet: {
     dimension: "kpi",

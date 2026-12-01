@@ -749,12 +749,51 @@ describe("reaviz 프로퍼티 — heatmap · calendar 칸 (HeatmapSeries padding
     const wide = cells(sceneOf("heatmap", { cellPadding: 40 }));
     expect(wide[0].bbox.w).toBeLessThan(base[0].bbox.w);
   });
-  it("cellRadius — heatmap 기본 2 · calendar 기본 2.5 · 0 이면 각진 칸", () => {
+  it("cellRadius — heatmap · calendar 기본 2 (reaviz `HeatmapCell` `rx`) · 0 이면 각진 칸", () => {
     expect(radiusOf(cells(sceneOf("heatmap"))[0].d)).toBe(2);
     expect(cells(sceneOf("heatmap", { cellRadius: 0 }))[0].d).not.toMatch(/A/);
     expect(radiusOf(cells(sceneOf("heatmap", { cellRadius: 5 }))[0].d)).toBe(5);
     const cal = cells(sceneOf("calendar"));
-    expect(radiusOf(cal[0].d)).toBe(2.5);
+    expect(radiusOf(cal[0].d)).toBe(2);
     expect(cells(sceneOf("calendar", { cellRadius: 0 }))[0].d).not.toMatch(/A/);
+  });
+});
+
+describe("calendar — reaviz `CalendarHeatmap` 기본 (2026-12-01 기본값 맞추기)", () => {
+  const filled = (scene: ChartScene) =>
+    scene.marks.filter(
+      (m) => m.kind === "path" && "fillPaint" in m && m.fillPaint,
+    ) as Extract<ChartScene["marks"][number], { kind: "path" }>[];
+  const day = (iso: string, value: number) => ({ date: iso, commits: value });
+  const rows = [
+    day("2024-01-01", 3),
+    day("2024-01-02", 0),
+    day("2024-01-03", 5),
+    day("2024-01-04", 1),
+  ] as ChartRow[];
+  it("칸 간격 = 칸 자리의 30 % (`padding={0.3}`) · `cellPadding` 이 바꾼다 · 그전 px `cellGap` 은 읽지 않는다", () => {
+    const a = filled(sceneOf("calendar", {}, rows));
+    // 1 일 (월) · 3 일 (수) — 같은 주 열, 두 칸 아래.
+    const [d1, d3] = [a[0], a[1]];
+    const step = (d3.bbox.y - d1.bbox.y) / 2;
+    expect(d1.bbox.h / step).toBeCloseTo(0.7, 2);
+    const p10 = filled(sceneOf("calendar", { cellPadding: 10 }, rows));
+    expect(p10[0].bbox.h / ((p10[1].bbox.y - p10[0].bbox.y) / 2)).toBeCloseTo(
+      0.9,
+      2,
+    );
+    // 칸을 붙이려면 `cellPadding` 0 — 그전 px `cellGap` (0 포함) 은 그림을 바꾸지 않는다 (사용자 결정).
+    const p0 = filled(sceneOf("calendar", { cellPadding: 0 }, rows));
+    expect((p0[1].bbox.y - p0[0].bbox.y) / 2 - p0[0].bbox.h).toBeCloseTo(0, 1);
+    for (const cellGap of [0, 2])
+      expect(
+        JSON.stringify(sceneOf("calendar", { cellGap }, rows).marks),
+      ).toBe(JSON.stringify(sceneOf("calendar", {}, rows).marks));
+  });
+  it("0 · 빈 날은 칠하지 않는다 (`emptyColor=\"transparent\"`) — 가리키기 대상은 남는다", () => {
+    const scene = sceneOf("calendar", {}, rows);
+    expect(filled(scene).some((m) => m.fillPaint === "step-0")).toBe(false);
+    expect(filled(scene)).toHaveLength(3);
+    expect(scene.targets!.some((t) => t.title === "2024-01-02")).toBe(true);
   });
 });

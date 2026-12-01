@@ -12,6 +12,7 @@ import {
   withChartPropMetrics,
 } from "../computeChartScene";
 import {
+  CHART_GUIDE_BAR_OPACITY,
   barRectPath,
   chartBarPadding,
   chartBarSlots,
@@ -83,18 +84,10 @@ describe("bar — reaviz Bar · BarSeries · BarLabel", () => {
     const mon = b.slice(0, 2).sort((p, q) => p.x - q.x);
     expect(mon[1].x - (mon[0].x + mon[0].w)).toBeCloseTo(6, 1);
   });
-  it("guideBar — 막대 자리마다 값 축 전체 배경 (격자 칠 · 막대 아래) · 누적은 범주마다 하나", () => {
+  it("guideBar — 가리킨 범주에만 (reaviz `GuideBar` `active`, 2026-12-01) — hover 없는 Canvas scene 에는 없다", () => {
     const s = scene({ chartType: "bar", guideBar: true });
-    const guides = paths(s).filter((m) => m.fillRole === "grid");
-    expect(guides).toHaveLength(6);
-    const firstBar = s.marks.findIndex((m) => m.kind === "rect");
-    expect(s.marks.indexOf(guides[guides.length - 1])).toBeLessThan(firstBar);
-    const stacked = scene({
-      chartType: "bar",
-      stackType: "stacked",
-      guideBar: true,
-    });
-    expect(paths(stacked).filter((m) => m.fillRole === "grid")).toHaveLength(3);
+    expect(paths(s).filter((m) => m.fillRole === "grid")).toHaveLength(0);
+    expect(CHART_GUIDE_BAR_OPACITY).toBe(0.15);
   });
   it("rangeLines — 값 끝 선 (막대 색 · 나란히 1px · 누적 3px)", () => {
     const s = scene({ chartType: "bar", rangeLines: true });

@@ -183,7 +183,9 @@ describe("treemap — reaviz TreeMap paddingTop · paddingOuter", () => {
   const leaves = (s: ChartScene) =>
     s.marks.filter((m) => m.kind === "rect") as RectMark[];
   it("tilePaddingOuter — 묶음 안 칸이 네 변에서 여백만큼 안쪽", () => {
-    const base = leaves(family("treemap"));
+    // 기본 5 (reaviz `TreeMap` `paddingOuter`, 2026-12-01) — 0 과 비교한다.
+    const base = leaves(family("treemap", { tilePaddingOuter: 0 }));
+    expect(leaves(family("treemap"))[0].x).toBeCloseTo(base[0].x + 5, 1);
     const padded = leaves(family("treemap", { tilePaddingOuter: 6 }));
     expect(padded).toHaveLength(base.length);
     // 첫 칸 (첫 묶음 왼쪽 위) 이 오른쪽 · 아래로 6 밀린다.
@@ -195,8 +197,9 @@ describe("treemap — reaviz TreeMap paddingTop · paddingOuter", () => {
       (s.marks as TextMark[]).filter(
         (m) => m.kind === "text" && m.role === "tick",
       );
+    // 기본 30 (reaviz `TreeMap` `paddingTop`, 2026-12-01).
     const base = family("treemap");
-    const tall = family("treemap", { tilePaddingTop: 30 });
+    const tall = family("treemap", { tilePaddingTop: 50 });
     expect(leaves(tall)[0].y).toBeGreaterThan(leaves(base)[0].y);
     expect(heads(base).length).toBeGreaterThan(0);
     const none = family("treemap", { tilePaddingTop: 0 });

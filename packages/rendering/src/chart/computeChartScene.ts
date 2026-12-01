@@ -45,6 +45,7 @@ import {
   chartDotPosition,
   dotRadius,
   dotsAt,
+  withDotHalo,
 } from "./marks/dots";
 import type { ResolvedReferenceLine } from "./presentation";
 import {
@@ -227,7 +228,12 @@ function computePolarScene(
     referenceValues({ referenceLines: input.referenceLines }, props.chartType),
   );
   const angle = angleScale(grid.categories.length);
-  const value = radiusScale(ticks.domain, [center.inner, center.outer]);
+  // radar 반지름 = 넓이 비례 (reaviz `getRadialYScale`, 2026-12-01 기본값 맞추기 — 그전 선형).
+  const value = radiusScale(
+    ticks.domain,
+    [center.inner, center.outer],
+    props.chartType === "radar" ? "area" : "linear",
+  );
 
   const marks: Mark[] = [];
   const labels: Mark[] = [];
@@ -607,12 +613,13 @@ export function computeChartScene(
     points: readonly { x: number; y: number }[],
     si: number,
   ): void => {
+    // reaviz `PointSeries` — 반지름 4 + 흰 0.5 고리 (2026-12-01 기본값 맞추기).
     const dot = buildDotMarks(
       dotsAt(points, chartDotPosition(props)),
       grid.series[si].seriesIndex,
-      dotRadius(metrics.strokeWidth),
+      metrics.pointRadius,
     );
-    if (dot) marks.push(dot);
+    if (dot) marks.push(withDotHalo(dot));
   };
 
   let marks: Mark[];
@@ -667,12 +674,10 @@ export function computeChartScene(
       fontSize,
       style: chartBarStyle(props),
     });
-    // 배경 막대는 막대 아래, 값 끝 선은 위 (효과는 막대에만).
-    marks = [
-      ...bar.guides,
-      ...withChartEffects(bar.marks, props),
-      ...bar.ranges,
-    ];
+    // 값 끝 선은 막대 위 (효과는 막대에만). 배경 막대 (`bar.guides`) 는 가리킨 범주에만 보인다 (reaviz `GuideBar`
+    //   `active` — 2026-12-01 기본값 맞추기) — hover 가 없는 Canvas 는 그리지 않고, DOM 은 Recharts `background` 의
+    //   `isActive` 로 그 범주만 그린다.
+    marks = [...withChartEffects(bar.marks, props), ...bar.ranges];
     labels = bar.labels;
   } else if (cartesianType === "area") {
     const area = buildAreaMarks({
@@ -759,7 +764,7 @@ export function computeChartScene(
     plot,
     stackMode,
     fontSize,
-    dotRadius: dotRadius(metrics.strokeWidth),
+    dotRadius: metrics.pointRadius,
     referenceY: presentation.referenceLines[0]?.value,
   });
   if (extras.dots)

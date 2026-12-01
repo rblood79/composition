@@ -1,11 +1,21 @@
 #!/usr/bin/env node
-// Chart reaviz 기본 그리기 대조 live (사용자 2026-12-01 「추천 순서대로」 1번 묶음, headed Chrome).
-//   1. Components 패널에서 Bar · Marimekko · Heatmap · Line 을 넣는다
-//   2. Bar 를 누적으로 바꾸면 Properties 의 Range Lines 가 켜져 보인다 · Line 에 점을 켜면 Dot Position 칸이 생긴다
-//   3. Line 의 Dot Position = Last · Canvas 를 찍는다 (3-canvas*.png)
-//   4. Publish — 누적 막대 칸 gradient (5 % 0.1 → 90 % 0.7) · 값 끝 선 3px, marimekko 칸 gradient · 끝 선 3px · 열
-//      틈 10, heatmap 칸 틈 = 짧은 변의 30 %, 선의 보이는 점 = 시리즈마다 끝 점 하나
-//   5. page error 0
+// Chart reaviz 기본값 맞추기 live (사용자 2026-12-01 「기본값과 옵션까지 둘다」 1단계, headed Chrome).
+//   1. Components 패널에서 Line · Radar · Pie · Gauge · Sankey · Treemap · Calendar · Sparkline · Bar · Pareto ·
+//      Waterfall 을 넣는다 (Line 은 점 켜기, Bar 는 배경 막대 켜기)
+//   2. Canvas 를 찍는다 (2-canvas*.png — 눈으로 보는 용도)
+//   3. Publish
+//      a. 선 점 — 반지름 4 · 흰 고리 1px · 0.5
+//      b. radar — 격자 고리 5
+//      c. pie — 새 차트 바깥 이름표 = 조각 이름 · 조각을 가리키면 그 조각이 밝다
+//      d. gauge — 한 바퀴 (트랙 상자 가로 = 세로) · 끝 값 글자 없음
+//      e. sankey — 노드 폭 15
+//      f. treemap — 칸 사이 5
+//      g. calendar — 빈 날 칠 (step-0) 없음 · 그전 px 간격 (`cellGap: 0`) 을 적어 둔 calendar 도 칸 자리의 30 % 간격
+//         (그 전에 Design 패널 — 「Cell Padding」 칸만 보이고 「Cell Gap」 칸은 없다)
+//      h. sparkline — 면 빗금 (mask) · 선 두께 3
+//      i. bar 배경 막대 — 평소 0 · 막대를 가리키면 그 범주 0.15
+//      j. pareto · waterfall — 막대 모서리 0
+//   4. page error 0
 //
 //   BUILDER_URL=http://localhost:5173 node apps/builder/scripts/chart-reaviz-defaults-live.mjs <out-dir>
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -21,7 +31,7 @@ const results = [];
 const record = (id, pass, detail) => {
   results.push({ id, pass, detail });
   process.stdout.write(
-    `${pass ? "PASS" : "FAIL"} ${id} — ${JSON.stringify(detail).slice(0, 1600)}\n`,
+    `${pass ? "PASS" : "FAIL"} ${id} — ${JSON.stringify(detail).slice(0, 1800)}\n`,
   );
 };
 
@@ -38,11 +48,18 @@ const errors = [];
 const page = await context.newPage();
 page.on("pageerror", (e) => errors.push(`builder: ${e.message}`));
 
-const CHARTS = [
-  ["bar", /^Bar chart$/i, "bar"],
-  ["marimekko", /^Marimekko Chart$/i, "marimekko"],
-  ["heatmap", /^Heatmap$/, "heatmap"],
-  ["line", /^Line chart$/i, "line"],
+const INSERTS = [
+  ["line chart", /^Line Chart$/i, "line"],
+  ["radar", /^Radar Chart$/i, "radar"],
+  ["pie chart", /^Pie Chart$/i, "pie"],
+  ["gauge", /^Gauge$/i, "gauge"],
+  ["sankey", /^Sankey Diagram$/i, "sankey"],
+  ["treemap", /^Treemap$/i, "treemap"],
+  ["calendar", /^Calendar Heatmap$/i, "calendar"],
+  ["sparkline", /^Sparkline$/i, "sparkline"],
+  ["bar chart", /^Bar Chart$/i, "bar"],
+  ["pareto", /^Pareto Chart$/i, "pareto"],
+  ["waterfall", /^Waterfall Chart$/i, "waterfall"],
 ];
 
 try {
@@ -61,7 +78,6 @@ try {
     { timeout: 30000 },
   );
   await page.waitForTimeout(1500);
-
   const search = page.getByRole("searchbox", { name: "Search components" });
   if (!(await search.isVisible().catch(() => false))) {
     await page.keyboard.press("Alt+Digit2");
@@ -72,9 +88,16 @@ try {
       const ws = window.__COMPOSITION_CATALOG__.workspace;
       return [...ws.root.domInputs.values()]
         .filter((r) => ws.root.typeOf(r) === "Chart")
-        .map((r) => ({ id: r.id, chartType: r.props.chartType }));
+        .map((r) => ({
+          id: r.id,
+          chartType: r.props.chartType,
+          shape: r.props.shape,
+          showValueLabels: r.props.showValueLabels,
+          labelKey: r.props.labelKey,
+          nodeWidth: r.props.nodeWidth,
+        }));
     });
-  for (const [query, name] of CHARTS) {
+  for (const [query, name] of INSERTS) {
     await page.evaluate(() =>
       window.__COMPOSITION_CATALOG__.workspace.selectRecords([]),
     );
@@ -100,132 +123,97 @@ try {
     );
   }
   const made = await charts();
+  const of = (t) => made.find((c) => c.chartType === t);
   record(
-    "1. Components panel → bar · marimekko · heatmap · line insert",
-    CHARTS.every(([, , type]) => made.some((c) => c.chartType === type)) &&
+    "1. Components panel → 11 charts · new gauge = ring · new pie = labels on (names) · new sankey node 15",
+    INSERTS.every(([, , t]) => of(t)) &&
+      of("gauge")?.shape === "ring" &&
+      of("pie")?.showValueLabels === true &&
+      of("pie")?.labelKey === "category" &&
+      of("sankey")?.nodeWidth === 15 &&
       errors.length === 0,
-    { made: made.map((c) => c.chartType) },
+    { made },
   );
-  const idOf = (type) => made.find((c) => c.chartType === type).id;
-  const setProps = (type, values) =>
-    page.evaluate(
-      ([id, vals]) => {
-        const h = window.__COMPOSITION_CATALOG__;
-        const rec = h.workspace.root.domInputs.get(id);
-        h.workspace.execute(
-          h.commands.setFields({
-            targets: [{ kind: "node", id: rec.sourceId }],
-            props: Object.fromEntries(
-              Object.entries(vals).map(([k, v]) => [
-                k,
-                { kind: "set", value: v },
-              ]),
-            ),
-          }),
-        );
-      },
-      [idOf(type), values],
+  await page.evaluate(() => {
+    const h = window.__COMPOSITION_CATALOG__;
+    const ws = h.workspace;
+    const all = [...ws.root.domInputs.values()].filter(
+      (r) => ws.root.typeOf(r) === "Chart",
     );
-  const openProps = async (type) => {
-    await page.evaluate(
-      (rid) => window.__COMPOSITION_CATALOG__.workspace.selectRecords([rid]),
-      idOf(type),
-    );
-    await page.waitForTimeout(800);
-    if (
-      !(await page
-        .getByText(/^Chart type$/i)
-        .first()
-        .isVisible()
-        .catch(() => false))
-    ) {
-      await page.keyboard.press("Alt+Digit5");
-      await page.waitForTimeout(800);
-    }
-  };
-  const lineOf = (text, label) =>
-    text
-      .split("\n")
-      .some((line) => line.trim().toLowerCase() === label.toLowerCase());
-
-  // 2. 누적 → Range Lines 켜짐 (값 없음 — 패널 기준값) · 점 켬 → Dot Position 칸.
-  await setProps("bar", { stackType: "stacked" });
-  await openProps("bar");
-  // 패널의 Range Lines 스위치 (RAC Switch — 숨은 checkbox input 의 checked).
-  const rangeProbe = await page.evaluate(() => {
-    const el = [...document.querySelectorAll("*")].find(
-      (e) => e.children.length === 0 && e.textContent?.trim() === "Range Lines",
-    );
-    if (!el) return { found: false };
-    el.scrollIntoView({ block: "center" });
-    const ctl = el.closest("button, label, [role='switch'], [role='checkbox']");
-    const input = ctl?.querySelector("input[type='checkbox']");
-    return {
-      found: true,
-      tag: ctl?.tagName ?? null,
-      html: (ctl ?? el.parentElement).outerHTML.slice(0, 400),
-      on: input
-        ? input.checked
-        : ctl?.getAttribute("aria-pressed") === "true" ||
-          ctl?.hasAttribute("data-selected") ||
-          ctl?.getAttribute("aria-checked") === "true",
-    };
+    const set = (type, values) =>
+      ws.execute(
+        h.commands.setFields({
+          targets: [
+            {
+              kind: "node",
+              id: all.find((r) => r.props.chartType === type).sourceId,
+            },
+          ],
+          props: Object.fromEntries(
+            Object.entries(values).map(([k, v]) => [
+              k,
+              { kind: "set", value: v },
+            ]),
+          ),
+        }),
+      );
+    set("line", { showDots: true });
+    set("bar", { guideBar: true, showTooltip: true });
+    // 그전 판에서 칸을 붙여 저장한 calendar 를 흉내 낸다 — 이제 읽지 않는다 (사용자 결정 2026-12-01).
+    set("calendar", { cellGap: 0 });
   });
-  writeFileSync(
-    `${OUT}/2-range-probe.json`,
-    JSON.stringify(rangeProbe, null, 2),
-  );
-  const rangeOn = rangeProbe.found ? rangeProbe.on : null;
-  await page.waitForTimeout(400);
-  await page.screenshot({ path: `${OUT}/2-panel-bar.png` });
-  const barStored = await page.evaluate(
-    (id) =>
-      window.__COMPOSITION_CATALOG__.workspace.root.domInputs.get(id).props,
-    idOf("bar"),
-  );
-  await openProps("line");
-  const lineBefore = await page.evaluate(() => document.body.innerText);
-  await setProps("line", { showDots: true });
-  await page.waitForTimeout(800);
-  const lineAfter = await page.evaluate(() => document.body.innerText);
-  await page.screenshot({ path: `${OUT}/2-panel-line.png` });
-  writeFileSync(`${OUT}/2-panel-line.txt`, lineAfter);
+  // Design 패널 — 그 calendar 를 고르면 「Cell Padding」 칸만 있다.
+  await page.evaluate(() => {
+    const ws = window.__COMPOSITION_CATALOG__.workspace;
+    const cal = [...ws.root.domInputs.values()].find(
+      (r) => ws.root.typeOf(r) === "Chart" && r.props.chartType === "calendar",
+    );
+    ws.selectRecords([cal.id]);
+  });
+  const chartTypeShown = () =>
+    page
+      .getByText(/^Chart type$/i)
+      .first()
+      .isVisible()
+      .catch(() => false);
+  if (!(await chartTypeShown())) {
+    // 검색 칸에서 focus 를 뺀다 (Escape 는 선택을 푼다).
+    await page.evaluate(() => document.activeElement?.blur());
+    await page.keyboard.press("Alt+Digit5");
+    await page.waitForTimeout(1200);
+  }
+  const panelHas = (re) =>
+    page
+      .getByText(re)
+      .first()
+      .isVisible()
+      .catch(() => false);
+  const panel = {
+    chartType: await chartTypeShown(),
+    cellPadding: await panelHas(/^Cell Padding/),
+    cellGap: await panelHas(/^Cell Gap$/),
+  };
+  await page.screenshot({ path: `${OUT}/1-calendar-panel.png` });
   record(
-    "2. Properties — stacked bar shows Range Lines on (value unset) · Dot Position appears only with dots on",
-    rangeOn === true &&
-      barStored.rangeLines === undefined &&
-      !lineOf(lineBefore, "Dot Position") &&
-      lineOf(lineAfter, "Dot Position"),
-    {
-      rangeOn,
-      storedRangeLines: barStored.rangeLines ?? null,
-      dotBefore: lineOf(lineBefore, "Dot Position"),
-      dotAfter: lineOf(lineAfter, "Dot Position"),
-    },
+    "1b. calendar with a saved px gap — panel shows Cell Padding, no Cell Gap",
+    panel.chartType && panel.cellPadding && !panel.cellGap,
+    panel,
   );
 
-  // 3. 점 자리 = Last → Canvas.
-  await setProps("line", { dotPosition: "last" });
+  // 2. Canvas.
   await page.evaluate(() =>
     window.__COMPOSITION_CATALOG__.workspace.selectRecords([]),
   );
   await page.waitForTimeout(2500);
-  await page.screenshot({ path: `${OUT}/3-canvas.png` });
+  await page.screenshot({ path: `${OUT}/2-canvas.png` });
   await page.mouse.move(800, 500);
-  for (let k = 1; k <= 3; k++) {
-    await page.mouse.wheel(0, 360);
-    await page.waitForTimeout(1000);
-    await page.screenshot({ path: `${OUT}/3-canvas-${k}.png` });
+  for (let k = 1; k <= 8; k++) {
+    await page.mouse.wheel(0, 380);
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: `${OUT}/2-canvas-${k}.png` });
   }
-  record(
-    "3. Canvas captured after the edits (3-canvas*.png — screenshot only, pixels not judged; page errors 0)",
-    errors.length === 0,
-    {
-      errors,
-    },
-  );
 
-  // 4. Publish.
+  // 3. Publish.
   const popup = context.waitForEvent("page", { timeout: 30000 });
   await page.evaluate(() =>
     [...document.querySelectorAll("button")]
@@ -242,115 +230,249 @@ try {
   });
   await pub.waitForFunction(
     () =>
-      document.querySelectorAll(".react-aria-Chart").length >= 4 &&
-      document.querySelector("g[data-chart-family='marimekko']") &&
-      document.querySelector("g[data-chart-family='heatmap']") &&
-      document.querySelector("path.recharts-rectangle") &&
-      document.querySelector(".recharts-line-curve"),
+      ["gauge", "sankey", "treemap", "calendar", "sparkline"].every((t) =>
+        document.querySelector(`g[data-chart-family='${t}']`),
+      ) &&
+      document.querySelector(".recharts-line-dots circle") &&
+      document.querySelector(".recharts-pie-sector"),
     null,
     { timeout: 60000 },
   );
-  await pub.waitForTimeout(2000);
+  await pub.waitForTimeout(2500);
   const cdp = await context.newCDPSession(pub);
   const all = pub.locator(".react-aria-Chart");
   for (let i = 0; i < (await all.count()); i++) {
     const c = all.nth(i);
     await c.scrollIntoViewIfNeeded();
-    await pub.waitForTimeout(300);
+    await pub.waitForTimeout(250);
     const box = await c.boundingBox();
     const shot = await cdp.send("Page.captureScreenshot", {
       format: "png",
       clip: { ...box, scale: 1 },
     });
     writeFileSync(
-      `${OUT}/4-publish-${i}.png`,
+      `${OUT}/3-publish-${i}.png`,
       Buffer.from(shot.data, "base64"),
     );
   }
   const dom = await pub.evaluate(() => {
-    const charts = [...document.querySelectorAll(".react-aria-Chart")];
-    const has = (sel) => charts.find((c) => c.querySelector(sel));
-    const family = (t) => has(`g[data-chart-family='${t}']`);
-    // 칠이 gradient 인 요소의 stop (offset · 불투명도).
-    const stopsOf = (root, el) => {
-      const id = (el.getAttribute("fill") ?? "").match(/url\(#(.+)\)/)?.[1];
-      if (!id) return null;
-      return [...root.querySelectorAll(`[id="${id}"] stop`)].map(
-        (s) => `${s.getAttribute("offset")}:${s.style.stopOpacity}`,
-      );
-    };
-    const reavizStacked = (s) =>
-      JSON.stringify(s) === JSON.stringify(["0.05:0.1", "0.9:0.7"]);
-    const bar = has("path.recharts-rectangle");
-    const barCells = [...bar.querySelectorAll("path.recharts-rectangle")];
-    const barRanges = [
-      ...bar.querySelectorAll(".recharts-bar-rectangle path[fill='none']"),
-    ].map((p) => p.getAttribute("stroke-width"));
-    const mari = family("marimekko");
-    const mariG = mari.querySelector("g[data-chart-family='marimekko']");
-    const mariCells = [...mariG.querySelectorAll("path")].filter((p) =>
-      /url\(#/.test(p.getAttribute("fill") ?? ""),
-    );
-    const mariRanges = [...mariG.querySelectorAll("path")].filter(
-      (p) => p.getAttribute("stroke-width") === "3",
-    );
-    const mariBoxes = mariCells.map((p) => p.getBBox());
-    const xs = [
-      ...new Set(mariBoxes.map((b) => Math.round(b.x * 100) / 100)),
-    ].sort((a, b) => a - b);
-    const first = mariBoxes.find((b) => Math.round(b.x * 100) / 100 === xs[0]);
-    const heat = family("heatmap").querySelector(
-      "g[data-chart-family='heatmap']",
-    );
-    // 칸 = 모서리 둥근 path (빈 칸 포함) — 같은 행 두 칸 사이 틈 / 칸 걸음.
-    const cells = [...heat.querySelectorAll("path")]
+    const fam = (t) => document.querySelector(`g[data-chart-family='${t}']`);
+    const chartOf = (sel) =>
+      document.querySelector(sel)?.closest(".react-aria-Chart");
+    // a. 선 점.
+    const dot = document.querySelector(".recharts-line-dots circle");
+    const dotStyle = dot && getComputedStyle(dot);
+    // b. radar 격자 고리 — 장식 층의 닫힌 path (방사선은 line).
+    const radar = chartOf(".recharts-radar");
+    const rings = radar
+      ? [...radar.querySelectorAll("[data-chart-grid] path")].filter((p) =>
+          /Z\s*$/.test(p.getAttribute("d") ?? ""),
+        ).length
+      : -1;
+    // c. pie 이름표.
+    const pie = chartOf(".recharts-pie");
+    const pieLabels = pie
+      ? [...pie.querySelectorAll("[data-chart-pie-labels] text")].map(
+          (t) => t.textContent,
+        )
+      : [];
+    // d. gauge 트랙 상자.
+    const track = [...(fam("gauge")?.querySelectorAll("path") ?? [])]
       .map((p) => p.getBBox())
-      .filter((b) => b.width > 4 && b.height > 4 && b.width < 200);
-    const row = cells
-      .filter((b) => Math.abs(b.y - cells[0].y) < 0.5)
-      .sort((a, b) => a.x - b.x);
-    const step = row[1].x - row[0].x;
-    const gap = step - row[0].width;
-    const line = has(".recharts-line-curve");
-    const dots = [...line.querySelectorAll(".recharts-dot")];
-    const shown = dots.filter((d) => getComputedStyle(d).display !== "none");
-    const curves = line.querySelectorAll(".recharts-line-curve").length;
-    const xsDots = dots.map((d) => Number(d.getAttribute("cx")));
-    return {
-      barCells: barCells.length,
-      barStacked: barCells.filter((c) => reavizStacked(stopsOf(bar, c))).length,
-      barRanges,
-      mariCells: mariCells.length,
-      mariStacked: mariCells.filter((c) => reavizStacked(stopsOf(mari, c)))
-        .length,
-      mariRanges: mariRanges.length,
-      mariGap: xs.length > 1 ? xs[1] - (first.x + first.width) : null,
-      heatGapRatio: gap / Math.min(row[0].width + gap, cells[0].height + gap),
-      dots: dots.length,
-      shown: shown.length,
-      curves,
-      shownAtLast: shown.every(
-        (d) => Number(d.getAttribute("cx")) === Math.max(...xsDots),
+      .sort((a, b) => b.width * b.height - a.width * a.height)[0];
+    const gaugeTexts = [...(fam("gauge")?.querySelectorAll("text") ?? [])].map(
+      (t) => t.textContent,
+    );
+    // e. sankey 노드 폭.
+    const nodeWidths = [
+      ...new Set(
+        [...(fam("sankey")?.querySelectorAll("rect") ?? [])].map(
+          (r) => Math.round(Number(r.getAttribute("width")) * 100) / 100,
+        ),
       ),
+    ];
+    // f. treemap — 같은 줄의 이웃 칸 사이.
+    const tiles = [...(fam("treemap")?.querySelectorAll("rect") ?? [])].map(
+      (r) => ({
+        x: Number(r.getAttribute("x")),
+        y: Number(r.getAttribute("y")),
+        w: Number(r.getAttribute("width")),
+      }),
+    );
+    const gaps = [];
+    for (const a of tiles)
+      for (const b of tiles)
+        if (Math.abs(a.y - b.y) < 0.01 && b.x > a.x + a.w - 0.01) {
+          const g = b.x - (a.x + a.w);
+          if (g < 12) gaps.push(Math.round(g * 100) / 100);
+        }
+    // g. calendar 빈 날 칠.
+    const calendar = fam("calendar");
+    const emptyFills = calendar
+      ? [...calendar.querySelectorAll("path")].filter((p) =>
+          /step-0/.test(p.getAttribute("fill") ?? ""),
+        ).length
+      : -1;
+    const dayFills = calendar
+      ? [...calendar.querySelectorAll("path")].filter((p) =>
+          /step-[1-4]/.test(p.getAttribute("fill") ?? ""),
+        ).length
+      : -1;
+    // 칸 간격 — 같은 열에서 바로 아래 칸까지 (칸 높이 / 한 칸 걸음 = 0.7).
+    const cells = calendar
+      ? [...calendar.querySelectorAll("path")]
+          .filter((p) => /step-[1-4]/.test(p.getAttribute("fill") ?? ""))
+          .map((p) => p.getBBox())
+      : [];
+    const ratios = [];
+    for (const a of cells) {
+      const below = cells
+        .filter((b) => Math.abs(b.x - a.x) < 0.01 && b.y > a.y + 0.01)
+        .sort((p, q) => p.y - q.y)[0];
+      if (below && below.y - a.y < a.height * 2)
+        ratios.push(Math.round((a.height / (below.y - a.y)) * 1000) / 1000);
+    }
+    // h. sparkline.
+    const spark = fam("sparkline");
+    const sparkMask = spark ? spark.querySelectorAll("[mask]").length : -1;
+    const sparkWidths = spark
+      ? [...spark.querySelectorAll("path[stroke-width]")].map((p) =>
+          p.getAttribute("stroke-width"),
+        )
+      : [];
+    // j. pareto · waterfall 막대 모서리.
+    const rounded = (t) =>
+      [...(fam(t)?.querySelectorAll("path") ?? [])].filter(
+        (p) =>
+          /url\(/.test(p.getAttribute("fill") ?? "") &&
+          /A/.test(p.getAttribute("d") ?? ""),
+      ).length;
+    return {
+      dot: dot && {
+        r: dot.getAttribute("r"),
+        stroke: dotStyle.stroke,
+        strokeOpacity: dotStyle.strokeOpacity,
+        strokeWidth: dotStyle.strokeWidth,
+      },
+      rings,
+      pieLabels,
+      track: track && { w: track.width, h: track.height },
+      gaugeTexts,
+      nodeWidths,
+      treemapGaps: [...new Set(gaps)],
+      emptyFills,
+      dayFills,
+      cellRatios: [...new Set(ratios)],
+      sparkMask,
+      sparkWidths,
+      paretoRounded: rounded("pareto"),
+      waterfallRounded: rounded("waterfall"),
     };
   });
   record(
-    "4. Publish — stacked bar cells reaviz gradient + 3px range lines, marimekko gradient · 3px lines · gap 10, heatmap gap 30 %, line shows only the last dot per series",
-    dom.barCells > 0 &&
-      dom.barStacked === dom.barCells &&
-      dom.barRanges.length === dom.barCells &&
-      dom.barRanges.every((w) => w === "3") &&
-      dom.mariCells > 0 &&
-      dom.mariStacked === dom.mariCells &&
-      dom.mariRanges === dom.mariCells &&
-      Math.abs(dom.mariGap - 10) < 0.6 &&
-      Math.abs(dom.heatGapRatio - 0.3) < 0.03 &&
-      dom.shown === dom.curves &&
-      dom.dots > dom.shown &&
-      dom.shownAtLast,
-    dom,
+    "3a. line dots — r 4 · white ring 1px · 0.5",
+    dom.dot?.r === "4" &&
+      dom.dot.stroke === "rgb(255, 255, 255)" &&
+      dom.dot.strokeOpacity === "0.5" &&
+      dom.dot.strokeWidth === "1px",
+    dom.dot,
   );
-  record("5. no page errors", errors.length === 0, errors);
+  record("3b. radar — 5 grid rings", dom.rings === 5, { rings: dom.rings });
+  record(
+    "3c. pie — outside labels show slice names",
+    dom.pieLabels.length >= 3 &&
+      dom.pieLabels.every((t) => t && !/^\d/.test(t)),
+    { pieLabels: dom.pieLabels },
+  );
+  record(
+    "3d. gauge — full ring (track box square) · no end-value labels",
+    dom.track &&
+      Math.abs(dom.track.w - dom.track.h) < 1 &&
+      !dom.gaugeTexts.includes("0") &&
+      !dom.gaugeTexts.includes("100"),
+    { track: dom.track, gaugeTexts: dom.gaugeTexts },
+  );
+  record(
+    "3e. sankey — node width 15",
+    dom.nodeWidths.length > 0 && dom.nodeWidths.every((w) => w === 15),
+    { nodeWidths: dom.nodeWidths },
+  );
+  record(
+    "3f. treemap — gap between neighbour tiles 5",
+    dom.treemapGaps.length > 0 &&
+      dom.treemapGaps.every((g) => Math.abs(g - 5) < 0.6),
+    { gaps: dom.treemapGaps },
+  );
+  record(
+    "3g. calendar — empty days not painted",
+    dom.emptyFills === 0 && dom.dayFills > 0,
+    { emptyFills: dom.emptyFills, dayFills: dom.dayFills },
+  );
+  record(
+    "3g'. calendar with a saved 0px gap — cell / step = 0.7 (30 % gap)",
+    dom.cellRatios.length > 0 &&
+      dom.cellRatios.every((r) => Math.abs(r - 0.7) < 0.02),
+    { ratios: dom.cellRatios },
+  );
+  record(
+    "3h. sparkline — stripes on the area · line width 3",
+    dom.sparkMask > 0 && dom.sparkWidths.includes("3"),
+    { sparkMask: dom.sparkMask, widths: dom.sparkWidths },
+  );
+  // i. 배경 막대 hover · pie hover.
+  const bar = pub.locator(".react-aria-Chart", {
+    has: pub.locator(".recharts-bar"),
+  });
+  await bar.scrollIntoViewIfNeeded();
+  const guidesAtRest = await bar
+    .locator(".recharts-bar-background-rectangle")
+    .count();
+  await bar.locator("path.recharts-rectangle").first().hover();
+  await pub.waitForTimeout(400);
+  const guides = await bar
+    .locator(".recharts-bar-background-rectangle")
+    .evaluateAll((els) => els.map((e) => e.getAttribute("fill-opacity")));
+  record(
+    "3i. bar guide bar — none at rest · hovered category at 0.15",
+    guidesAtRest === 0 &&
+      guides.length > 0 &&
+      guides.every((o) => o === "0.15"),
+    { guidesAtRest, guides },
+  );
+  const pie = pub.locator(".react-aria-Chart", {
+    has: pub.locator(".recharts-pie"),
+  });
+  await pie.scrollIntoViewIfNeeded();
+  // 가장 큰 조각의 가운데 각도 · 반지름 절반 자리를 가리킨다 (상자 가운데는 옆 조각일 수 있다).
+  const target = await pie.evaluate((el) => {
+    const paths = [...el.querySelectorAll(".recharts-pie-sector path")];
+    const big = paths
+      .map((p) => ({ p, len: p.getTotalLength() }))
+      .sort((a, b) => b.len - a.len)[0].p;
+    const len = big.getTotalLength();
+    const svg = big.ownerSVGElement;
+    const m = big.getScreenCTM();
+    const mid = big.getPointAtLength(len * 0.25);
+    const box = big.getBBox();
+    const c = svg.createSVGPoint();
+    c.x = (mid.x + (box.x + box.width / 2)) / 2;
+    c.y = (mid.y + (box.y + box.height / 2)) / 2;
+    const s = c.matrixTransform(m);
+    return { x: s.x, y: s.y };
+  });
+  await pub.mouse.move(target.x, target.y);
+  await pub.waitForTimeout(400);
+  const brightArcs = await pie.locator("[data-chart-active-arc] path").count();
+  record("3c'. pie — hovering a slice with labels on brightens it", brightArcs > 0, {
+    brightArcs,
+    target,
+  });
+  record(
+    "3j. pareto · waterfall bars — square corners",
+    dom.paretoRounded === 0 && dom.waterfallRounded === 0,
+    { pareto: dom.paretoRounded, waterfall: dom.waterfallRounded },
+  );
+  record("4. no page errors", errors.length === 0, errors);
 } catch (e) {
   record("harness", false, String(e?.stack ?? e));
 } finally {
