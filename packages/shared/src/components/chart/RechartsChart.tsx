@@ -4,6 +4,7 @@ import {
   withChartArcHole,
   approxTextWidth,
   buildAxes,
+  resolveAxisOptions,
   buildDotMarks,
   buildSeriesExtraMarks,
   bandCenter,
@@ -1013,6 +1014,7 @@ function SeriesRechartsChart({
       band,
       value,
       plot,
+      axisRight: layout.axisGutters.right,
       stackMode,
       fontSize,
       dotRadius: metrics.pointRadius,
@@ -1047,6 +1049,7 @@ function SeriesRechartsChart({
           ? buildAxes({
               categories: grid.categories,
               band,
+              box: layout.outer,
               value,
               ticks,
               plot,
@@ -1057,6 +1060,7 @@ function SeriesRechartsChart({
               gridDash: metrics.gridDash,
               tickSize: metrics.tickSize,
               axisOpacity: metrics.axisOpacity,
+              options: resolveAxisOptions(props),
               tickText,
               ...(timeAxis ? { time: timeAxis } : {}),
               ...(linearAxis ? { linear: linearAxis } : {}),
@@ -1243,6 +1247,7 @@ function SeriesRechartsChart({
       plot,
       legendBox,
       props,
+      layout.axisSides,
     );
     // 값 라벨의 범례 흐리기 색 번호 (사용자 2026-12-01) — 시리즈 범례면 시리즈 색, 범주 범례면 그 범주 칸의 색
     //   (`seriesKey` · `cellKey` 와 같은 식). Recharts 3 는 라벨을 시리즈 층 밖 z 층에 그려 라벨마다 감싼다.

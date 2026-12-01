@@ -14,6 +14,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > - [CHANGELOG-2026-H1-archived.md](./CHANGELOG-2026-H1-archived.md) — 2026-02-22 ~ 06-30 (209 엔트리)
 > - [CHANGELOG-2025-archived.md](./CHANGELOG-2025-archived.md) — 2025 + 2026-02-15 이전 in-progress mixed 분량 (2026-05-15 아카이빙)
 
+## [Chart reaviz 축 · 격자 옵션 — 범주 글자 말줄임 · 축선 / 눈금선 / 눈금 글자 · 축 자리 · 격자 방향 · 줄무늬 · 눈금 간격] - 2026-12-01
+
+### Added
+
+사용자 「기본값과 옵션까지 둘다」 의 2단계 첫 묶음 (D2a) — reaviz 16.2.2 `LinearAxis` · `LinearAxisTickSeries` · `GridlineSeries` 의 옵션을 공용 직교 축을 쓰는 bar · line · area · scatter 에 넣었다. 패널 칸 9 개 (Design · appearance).
+
+- **Axis Line · Tick Lines · Tick Labels** — 축선 · 눈금선 · 눈금 글자를 따로 끈다 (reaviz `axisLine={null}` · `tickSeries line / label={null}`). 「Show Axis」 를 끄면 셋 다 꺼진다. 눈금선을 끄면 글자가 눈금 길이만큼 축에 붙고, 글자를 끄면 그 여백도 없다.
+- **X Axis Position (Bottom · Top · Center) · Y Axis Position (Left · Right · Center)** — reaviz `LinearAxis` `position`. 위 · 오른쪽이면 축 여백이 그쪽으로 옮겨 가고 글자는 그림 바깥에 놓인다 (reaviz 는 위 축의 글자 자리를 따로 정해야 한다 — 여기서는 바깥으로 정했다). Center 는 그림 가운데에 축을 두고 여백을 잡지 않는다. 가로 막대에서도 X = 가로 축 (값), Y = 세로 축 (범주) 이다. 선 끝 이름표 (`endLabels`) 는 오른쪽 축 글자 바깥에 놓인다.
+- **Grid Direction (All · X · Y)** — reaviz `Gridline` `direction`: X = 가로 축 눈금의 세로선, Y = 세로 축 눈금의 가로선. 「Show Grid」 를 켜야 보인다.
+- **Grid Stripes** (bar 만) — 범주 칸 하나 걸러 (0 · 2 · 4 …) 막대 칸 폭의 띠 (reaviz `GridStripe`). 칠은 reaviz 고정 색 (#393c3e) 대신 중립 역할 색 8 % (테마 두 축 결정). 「Show Grid」 와 따로 켠다.
+- **Tick Spacing** — 값 축 눈금 하나당 px (reaviz `tickSize`, 0 = 기본 세로 30 · 가로 75).
+- **Label Max Length** — 범주 눈금 글자 최대 글자 수 (reaviz `ellipsisLength`, 기본 18 · 0 = 줄이지 않음). 산점도에는 없다 — 산점도 x 는 늘 숫자 · 시간 축이라 줄일 범주 글자가 없다 (패널 표시 오라클이 「보이는데 그림이 안 바뀜」 으로 잡았다).
+
+### Changed
+
+- **긴 범주 이름이 18 자로 줄어든다** (reaviz `ellipsize` 0.7.0 그대로 — 17 자 안의 마지막 공백 · `-` 에서 끊고 「…」, 끊을 자리가 없으면 17 자). 저장된 차트도 바뀐다. 전체 이름은 Publish 의 글자 `<title>` 에 남는다. 숫자 · 시간 눈금은 줄이지 않는다 — reaviz 는 모든 눈금을 줄이지만 숫자를 자르면 다른 값이 된다 (`5e-17` 축의 두 눈금이 같은 글자가 됐다). 가로 막대의 왼쪽 여백 · 솎기 간격도 줄인 글자 폭으로 잰다.
+- **막대 범주 글자가 차트 상자 밖으로 나가지 않는다** — 좁은 차트의 첫 · 끝 범주 글자를 상자 안으로 밀고, 민 글자가 이웃과 겹치면 솎는 간격을 늘린다.
+  - **Why**: 크기 훑기 (폭 240 ~ 1400 · 이름 3 ~ 40 자 · 축 자리 조합) 에서 폭 240 · 18 자 이름의 첫 글자가 상자 왼쪽 밖에서 잘렸다 (그전에도 긴 이름이면 같았다). 점 band (선 · 면) 는 그전처럼 그림 영역 안으로 민다.
+- **위 · 오른쪽 축이면 값 라벨이 그 축 글자 자리로 나가지 않는다** — 값 라벨이 놓일 영역 (`chartValueLabelBox`) 의 위 · 오른쪽 끝이 그 변에 축이 있으면 그림 영역이다. 넘는 라벨은 막대 안으로 뒤집힌다.
+  - **Why** (Codex 종료 판독): 가로 막대 + 오른쪽 Y 축에서 「Sales」 축 글자와 값 「100」 이 같은 높이에 겹쳤고, 세로 막대 + 위 X 축에서도 같았다 — 영역이 축 여백을 몰랐다. 첫 수리는 여백 크기로 판정해, 좁아서 여백을 잡지 못한 차트 (240 폭 · 긴 범주) 에서는 축이 오른쪽에 그려지는데도 겹쳤다 (수리 검증 판독) — 여백이 아니라 그 변에 축이 있는지 (`ChartLayout.axisSides`) 로 본다.
+- **말줄임은 보이는 글자 (grapheme) 로 센다** — reaviz `ellipsize` 는 UTF-16 단위라 `1234567890123456🚀Q4` 가 이모지 반쪽 (`…6�…`) 이 됐다 (Codex 종료 판독). 영문 · 한글은 reaviz 와 같은 결과다.
+
+- 위치: `packages/rendering/src/chart/axes.ts` (`resolveAxisOptions` · `ellipsizeTick` · 축 자리 `axisPlace` · `clampedStride`) · `layout.ts` (네 변 축 여백 `axisGutters` · `chartTickCount` 간격) · `marks/seriesExtras.ts` (`axisRight`) · `types.ts` · `authoring.ts` (`AXIS_OPTIONS`) · `computeChartScene.ts` · `packages/shared/src/components/chart/{RechartsChart.tsx, svgDecorations.tsx}` · `packages/shared/src/catalog/bindings/Chart.binding.ts`. 축 옵션 · 끝 이름표 여백은 scene 과 DOM 이 따로 만드는 입력이라 필수 인자로 두었다 (한쪽이 빠뜨리면 컴파일이 막는다).
+- 범위 밖: waterfall · histogram 같은 family 종류의 축은 따로 그리는 코드라 이번 옵션이 닿지 않는다. 눈금 글자 회전 (D2b) · 반대쪽 보조 축 (D2c) 은 다음 묶음.
+- 확인: 원복 RED 22 / 22 (rendering 16 + 판독 수리 4 · 차트 브라우저 1 — `<title>` · 패널 오라클 1 — 산점도 Label Max Length), 복원 바이트 대조 · rendering chart 1,433 · 차트 브라우저 876 · 패널 141 (새 9 키를 패널 표시 오라클에 넣음) · shared catalog 446 · type-check · headed Chrome `apps/builder/scripts/chart-reaviz-axes-live.mjs` 10/10 — Components 패널로 Bar · Line 을 넣고 Design 패널에 새 칸 9 개 (line 에는 Grid Stripes 없음), Publish 에서 긴 이름 「Quarterly revenue…」 + `<title>`, X 축선이 막대 위 · 글자는 그 위, Y 축선이 막대 오른쪽 · 글자는 그 오른쪽, 축 끝까지 닿는 막대의 값 라벨도 위 축선 아래, 눈금선 0, 격자 가로선만 + 띠 2, 선 끝 이름표 두 개가 오른쪽 축 글자 바깥 · 상자 안, Canvas 화면도 같은 배치, page error 0. builder 의 `d2S2Alignment` 실패 (Column 키 10 — ADR-323) 는 HEAD 에서도 같은 10 개로 실패한다 (임시 worktree 대조).
+
 ## [Chart reaviz 기본값 맞추기 — 점 · radar · gauge · sankey · treemap · calendar · sparkline · 배경 막대 · 라벨 여백 · 범례 줄 간격] - 2026-12-01
 
 ### Changed

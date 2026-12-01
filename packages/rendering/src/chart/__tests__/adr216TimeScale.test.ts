@@ -14,7 +14,7 @@ import {
   CHART_DEFAULT_PROPS,
 } from "../computeChartScene";
 import { computeChartScene, resolveCategoryBand } from "../computeChartScene";
-import { buildAxes } from "../axes";
+import { buildAxes, resolveAxisOptions } from "../axes";
 import {
   aggregateBuckets,
   selectExtrema,
@@ -203,6 +203,7 @@ describe("ADR-216 G2 (b) — 두 leg 동일 (같은 입력의 visible · 눈금 
     const axes = buildAxes({
       categories: dom.grid.categories,
       band,
+      box: dom.layout.outer,
       value,
       ticks: dom.ticks,
       plot,
@@ -213,6 +214,7 @@ describe("ADR-216 G2 (b) — 두 leg 동일 (같은 입력의 visible · 눈금 
       gridDash: metrics.gridDash,
       tickSize: metrics.tickSize,
       axisOpacity: metrics.axisOpacity,
+      options: resolveAxisOptions(props),
       tickText: dom.layout.tickText,
       ...(timeAxis ? { time: timeAxis } : {}),
     });

@@ -135,6 +135,8 @@ export function renderText(
           }
         : {})}
     >
+      {/* 줄인 눈금 글자의 전체 글자 (reaviz `LinearAxisTickLabel` 의 `<title>{fullText}</title>`, 2단계 D2a). */}
+      {mark.title !== undefined ? <title>{mark.title}</title> : null}
       {mark.text}
     </text>
   );

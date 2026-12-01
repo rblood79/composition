@@ -224,7 +224,15 @@ export {
 export type { RadialMarkInput, RadialMarks, RadialRing } from "./marks/radial";
 export type { RadarMarkInput, RadarMarks } from "./marks/radar";
 export type { ChartPieShape, PieHit, PieMarks } from "./marks/pie";
-export { buildAxes, labelStride } from "./axes";
+export {
+  buildAxes,
+  CHART_GRID_STRIPE_OPACITY,
+  CHART_TICK_ELLIPSIS_LENGTH,
+  ellipsizeTick,
+  labelStride,
+  resolveAxisOptions,
+} from "./axes";
+export type { AxisOptions } from "./axes";
 export {
   buildBandTooltip,
   buildPolarBandTooltip,

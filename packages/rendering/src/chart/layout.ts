@@ -9,6 +9,7 @@ import { valueIncludes } from "./marks/annotations";
 import { carveLegend, legendExtent } from "./legend";
 import { categoryColorIndex } from "./budget";
 import type { LegendEntry } from "./legend";
+import { ellipsizeTick, resolveAxisOptions } from "./axes";
 import {
   approxTextWidth,
   formatTick,
@@ -41,10 +42,15 @@ export const CHART_TICK_SPACING = { vertical: 30, horizontal: 75 } as const;
 export function chartTickCount(
   axisLength: number,
   horizontal: boolean,
+  /** 작성한 눈금 간격 px (`tickSpacing` — 0 · 없음 = 위 기본). */
+  spacing0?: number,
 ): number {
-  const spacing = horizontal
-    ? CHART_TICK_SPACING.horizontal
-    : CHART_TICK_SPACING.vertical;
+  const spacing =
+    typeof spacing0 === "number" && Number.isFinite(spacing0) && spacing0 > 0
+      ? spacing0
+      : horizontal
+        ? CHART_TICK_SPACING.horizontal
+        : CHART_TICK_SPACING.vertical;
   return Number.isFinite(axisLength)
     ? Math.max(1, Math.floor(axisLength / spacing))
     : CHART_TICK_COUNT;
@@ -93,6 +99,16 @@ export interface ChartLayout {
    * DOM 은 여기에 뷰 상태 Slider 를 얹고 Canvas 는 비활성 트랙을 그린다.
    */
   windowTrack: Rect | null;
+  /**
+   * 직교 축이 그림 영역 네 변에서 잡은 여백 (2단계 D2a — 축 자리 `xAxisPosition` · `yAxisPosition`). 선 끝 이름표
+   * (`endLabels`) 는 오른쪽 축 글자 바깥 (`plot` 오른쪽 + `right`) 에 놓인다.
+   */
+  axisGutters: { left: number; right: number; top: number; bottom: number };
+  /**
+   * 위 · 오른쪽 변에 직교 축이 놓이는가 (`xAxisPosition` start · `yAxisPosition` end — 여백을 잡지 못한 좁은 차트도
+   * 축은 그 변에 그려진다). 값 라벨 영역 (`chartValueLabelBox`) 이 읽는다.
+   */
+  axisSides: { top: boolean; right: boolean };
 }
 
 export interface ChartLayoutOptions {
@@ -224,11 +240,17 @@ export function resolveChartLayout(
   );
   const axes = props.showAxis && cartesian;
 
-  // 축 여백 가운데 값 눈금과 무관한 것 (아래 · 위 · 가로 막대의 범주 칸) 을 먼저 잰다 — 값 축 길이가 눈금 수를
-  //   정하고 (`chartTickCount`), 눈금 글자 폭이 세로 막대의 왼쪽 여백을 정한다 (길이 → 수 → 폭 한 방향).
+  // 축 옵션 (2단계 D2a — 말줄임 · 축 부품 · 자리) — scene 의 축 (`buildAxes`) 과 같은 해석.
+  const axisOptions = resolveAxisOptions(props);
+  // 축 여백 가운데 값 눈금과 무관한 것 (가로 축 · 가로 막대의 범주 칸) 을 먼저 잰다 — 값 축 길이가 눈금 수를
+  //   정하고 (`chartTickCount`), 눈금 글자 폭이 세로 막대의 세로 축 여백을 정한다 (길이 → 수 → 폭 한 방향).
+  //   범주 글자는 줄인 글자 (`ellipsisLength`) 로 잰다 — 축이 그리는 것이 줄인 글자다.
   let widestCategory = 0;
   for (const label of grid.categories) {
-    const w = approxTextWidth(label, fontSize);
+    const w = approxTextWidth(
+      ellipsizeTick(label, axisOptions.ellipsisLength),
+      fontSize,
+    );
     if (w > widestCategory) widestCategory = w;
   }
   // ADR-216 시간축 — 라벨은 범주 문자열이 아니라 눈금 (plot 을 알아야 정해진다) 이라 여백을 눈금
@@ -236,40 +258,58 @@ export function resolveChartLayout(
   //   라벨 8 글자 폭. `dimensionLabelFormat` 이면 1단 (현행과 같은 한 줄).
   const timeScale = presentation.dimension.scale === "time";
   const twoTier = timeAxisTwoTier(presentation);
-  // 왼쪽 범례면 축 글자 왼끝이 영역 경계 (글자는 plot 왼쪽 0.4 글자에 끝 정렬 — axes.ts) — 남는 0.4 글자가
-  //   범례 간격 (`LEGEND_CHART_GAP`) 에 더해지지 않게.
-  const legendLeft = wantsLegend && props.legendPosition === "left";
-  // 눈금 표시 (`tickSize` — axes.ts) 만큼 글자가 바깥으로 밀리므로 두 축 여백에 같이 더한다.
-  const tickSize = metrics.tickSize;
-  const sideGutter = fontSize * (legendLeft ? 0.4 : 0.8) + tickSize;
-  // 범례가 아래면 축 글자 끝 (눈금 글자 위끝 0.4 · 두 단이면 1.7 + 글자 한 줄 — axes.ts) 까지만 — 남는 여유가
-  //   범례 간격 (`LEGEND_CHART_GAP`) 에 더해지지 않게.
-  const legendBelow = wantsLegend && props.legendPosition === "bottom";
-  const bottomGutter =
-    fontSize *
-      (twoTier && !horizontal
-        ? legendBelow
-          ? 2.7
-          : 2.8
-        : legendBelow
-          ? 1.4
-          : 1.6) +
-    tickSize;
-  // 세로 값 축의 맨 위 눈금 글자는 plot 위끝에 가운데 맞춰 글자 반 높이만큼 위로 나온다 — 범례가 위에 있으면
-  //   그만큼 내려 범례와의 간격 (`LEGEND_CHART_GAP`) 이 글자에서도 지켜진다 (2026-11-16 사용자 결정 16px).
+  const legendSide = wantsLegend ? props.legendPosition : null;
+  // 세로 축 (세로 막대 = 값 · 가로 막대 = 범주) 과 가로 축의 자리 · 여백. 축 글자는 축선에서 눈금 + 0.4 자 바깥
+  //   (axes.ts `tickGap`) 에 놓이고, 그 바깥 0.4 자 여유는 범례가 그 변에 있으면 뺀다 — 범례 간격 (`LEGEND_CHART_GAP`)
+  //   에 더해지지 않게. 글자를 끄면 눈금 길이만, 눈금선도 끄면 0. center 는 그림 안이라 여백이 없다.
+  const tickLen = axisOptions.tickLines ? metrics.tickSize : 0;
+  const yEdge = axisOptions.yPosition === "end" ? "right" : "left";
+  const xEdge = axisOptions.xPosition === "start" ? "top" : "bottom";
+  const verticalGutter = (labelWidth: number): number =>
+    axisOptions.yPosition === "center"
+      ? 0
+      : axisOptions.tickLabels
+        ? labelWidth + fontSize * (legendSide === yEdge ? 0.4 : 0.8) + tickLen
+        : tickLen;
+  // 가로 축 글자 높이 — 한 줄 (두 단 시간축이면 두 줄) + 0.4 자 간격 + 0.2 자 여유 (범례가 붙으면 0.1 자 덜).
+  const horizontalGutter =
+    axisOptions.xPosition === "center"
+      ? 0
+      : axisOptions.tickLabels
+        ? fontSize *
+            (twoTier && !horizontal
+              ? legendSide === xEdge
+                ? 2.7
+                : 2.8
+              : legendSide === xEdge
+                ? 1.4
+                : 1.6) +
+          tickLen
+        : tickLen;
+  // 세로 값 축의 끝 눈금 글자는 그림 위 · 아래 끝에 가운데 맞춰 글자 반 높이만큼 나온다 — 그쪽에 범례가 있고 가로 축
+  //   여백이 없으면 그만큼 비워 범례와의 간격 (`LEGEND_CHART_GAP`) 이 글자에서도 지켜진다 (2026-11-16 사용자 결정 16px).
+  const valueLabelsVertical = !horizontal && axisOptions.tickLabels;
   const topGutter =
-    wantsLegend && props.legendPosition === "top" && !horizontal
+    valueLabelsVertical && legendSide === "top" && xEdge !== "top"
       ? fontSize / 2
       : 0;
-  // 가로 막대의 왼쪽 = 범주 칸 (눈금과 무관).
-  const categoryGutter =
-    (timeScale ? fontSize * 0.55 * 8 : widestCategory) + sideGutter;
+  const bottomOverhang =
+    valueLabelsVertical &&
+    legendSide === "bottom" &&
+    (xEdge !== "bottom" || axisOptions.xPosition === "center")
+      ? fontSize / 2
+      : 0;
+  // 가로 막대의 세로 축 = 범주 칸 (눈금과 무관).
+  const categoryGutter = verticalGutter(
+    timeScale ? fontSize * 0.55 * 8 : widestCategory,
+  );
+  const xGutter = horizontalGutter;
   const valueAxisLength = horizontal
     ? plot.w - (axes ? categoryGutter : 0)
-    : plot.h - (axes ? bottomGutter + topGutter : 0);
+    : plot.h - (axes ? xGutter + topGutter + bottomOverhang : 0);
   // 원형 (pie · radar · radial) 은 축 길이가 없다 — 그전 고정 수 그대로.
   const tickCount = cartesian
-    ? chartTickCount(valueAxisLength, horizontal)
+    ? chartTickCount(valueAxisLength, horizontal, props.tickSpacing)
     : CHART_TICK_COUNT;
   const ticks = chartValueTicks(
     props,
@@ -282,6 +322,8 @@ export function resolveChartLayout(
   numberText = chartNumberText(numberFormat, stackMode, ticks.ticks);
   const tickText = numberText.tickText;
 
+  // 축 여백 네 변 (선 끝 이름표가 오른쪽 축 바깥에 놓이도록 — `axisGutters.right`).
+  const axisGutters = { left: 0, right: 0, top: 0, bottom: 0 };
   // ADR-217 — scatter 도 직교 축 (linear x 라벨은 숫자 — 폭은 범주 문자열 (= x 값) 로 근사한다).
   if (axes) {
     // 값 축 레이블이 차지하는 폭 — tick 문자열 길이로 정한다.
@@ -290,18 +332,23 @@ export function resolveChartLayout(
       const w = approxTextWidth(tickText(tick), fontSize);
       if (w > widestTick) widestTick = w;
     }
-    // 세로 막대: 좌측 = 값 레이블, 하단 = 범주 레이블
-    // 가로 막대: 좌측 = 범주 레이블, 하단 = 값 레이블
-    const leftGutter = horizontal ? categoryGutter : widestTick + sideGutter;
-    const nextW = plot.w - leftGutter;
-    const nextH = plot.h - bottomGutter - topGutter;
+    // 세로 막대: 세로 축 = 값 레이블, 가로 축 = 범주 레이블
+    // 가로 막대: 세로 축 = 범주 레이블, 가로 축 = 값 레이블
+    const yGutter = horizontal ? categoryGutter : verticalGutter(widestTick);
+    const left = yEdge === "left" ? yGutter : 0;
+    const right = yEdge === "right" ? yGutter : 0;
+    const top = (xEdge === "top" ? xGutter : 0) + topGutter;
+    const bottom = (xEdge === "bottom" ? xGutter : 0) + bottomOverhang;
+    const nextW = plot.w - left - right;
+    const nextH = plot.h - top - bottom;
     if (nextW > 0 && nextH > 0) {
       plot = {
-        x: r2(plot.x + leftGutter),
-        y: r2(plot.y + topGutter),
+        x: r2(plot.x + left),
+        y: r2(plot.y + top),
         w: r2(nextW),
         h: r2(nextH),
       };
+      Object.assign(axisGutters, { left, right, top, bottom });
     }
   }
 
@@ -355,6 +402,11 @@ export function resolveChartLayout(
     presentation,
     tickText,
     formatValue,
+    axisGutters,
+    axisSides: {
+      top: axes && axisOptions.xPosition === "start",
+      right: axes && axisOptions.yPosition === "end",
+    },
     windowTrack:
       trackY === null
         ? null
@@ -364,8 +416,9 @@ export function resolveChartLayout(
 
 /**
  * 값 라벨이 놓일 수 있는 영역 (2026-11-30) — 이 밖으로 나가는 라벨은 놓는 쪽을 뒤집는다 (막대 → 막대 안, 점 위 →
- * 점 아래 · 점 오른쪽 → 왼쪽: `barValueLabel` · `pointValueLabel`). 위 = 차트 상자 (위 범례면 그 아래),
- * 오른쪽 = 차트 상자 (오른쪽 범례 · 끝 이름표면 그 앞), 왼쪽 · 아래 = 그림 영역 (축 글자와 겹치지 않게).
+ * 점 아래 · 점 오른쪽 → 왼쪽: `barValueLabel` · `pointValueLabel`). 위 = 차트 상자 (위 범례면 그 아래, 위 축이면
+ * 그림 영역), 오른쪽 = 차트 상자 (오른쪽 범례 · 끝 이름표면 그 앞, 오른쪽 축이면 그림 영역), 왼쪽 · 아래 = 그림 영역
+ * (축 글자와 겹치지 않게).
  * scene 과 DOM (Recharts 라벨) 이 같이 부른다.
  */
 export function chartValueLabelBox(
@@ -373,11 +426,21 @@ export function chartValueLabelBox(
   plot: Rect,
   legendBox: Rect | null,
   props: Pick<ChartProps, "legendPosition" | "endLabels">,
+  /**
+   * 위 · 오른쪽 변의 축 (`ChartLayout.axisSides`) — 축이 있으면 그 변은 그림 영역까지 (축 글자와 겹치지 않게 —
+   * 2단계 D2a, Codex 판독: 오른쪽 Y 축의 「Sales」 와 가로 막대 값 「100」 이 같은 자리). 여백 크기가 아니라 축이
+   * 있는지로 본다 — 좁아서 여백을 잡지 못해도 축은 그 변에 그려진다 (수리 검증 판독). 필수다 — scene 과 DOM 이
+   * 따로 부른다.
+   */
+  sides: { top: boolean; right: boolean },
 ): Rect {
-  const top =
-    legendBox && props.legendPosition === "top" ? legendBox.y + legendBox.h : 0;
+  const top = sides.top
+    ? plot.y
+    : legendBox && props.legendPosition === "top"
+      ? legendBox.y + legendBox.h
+      : 0;
   const right =
-    props.endLabels === true
+    props.endLabels === true || sides.right
       ? plot.x + plot.w
       : legendBox && props.legendPosition === "right"
         ? legendBox.x

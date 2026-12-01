@@ -76,6 +76,11 @@ export interface SeriesExtraInput {
   band: BandScale;
   value: LinearScale;
   plot: Rect;
+  /**
+   * 그림 오른쪽 축 여백 (`ChartLayout.axisGutters.right` — 세로 축이 오른쪽일 때, 2단계 D2a). 선 끝 이름표는 그
+   * 축 글자 바깥에 놓인다. 필수다 — scene 과 DOM 이 이 입력을 따로 만든다.
+   */
+  axisRight: number;
   stackMode: StackMode;
   fontSize: number;
   /** 산점도 점 기본 반지름 (`dotRadius`). */
@@ -215,7 +220,7 @@ function lineExtras(input: SeriesExtraInput): SeriesExtraMarks {
       plot.y + fontSize / 2,
       plot.y + plot.h - fontSize / 2,
     );
-    const x = plot.x + plot.w + 6;
+    const x = plot.x + plot.w + input.axisRight + 6;
     ends.forEach((e, k) =>
       front.push({
         kind: "text",

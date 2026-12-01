@@ -1708,6 +1708,120 @@ export const chartBinding: PrimitiveBinding = {
           ],
         },
       },
+      // ── 직교 축 · 격자 (2단계 D2a 2026-12-01 — reaviz `LinearAxis` · `LinearAxisTickSeries` · `GridlineSeries`).
+      //   공용 축을 쓰는 bar · line · area · scatter 만 (descriptor `AXIS_OPTIONS`). 기본값은 종류마다 같지만
+      //   다른 종류가 나눠 쓰지 않게 `defaultWhen` 으로 둔다 (메모리 shared-prop-key-binding-default).
+      axisLine: {
+        kind: "boolean",
+        label: "Axis Line",
+        section: "appearance",
+        defaultWhen: [{ when: readingIs("axisLine"), value: true }],
+        visibleWhen: {
+          all: [readingIs("axisLine"), { key: "showAxis", truthy: true }],
+        },
+      },
+      tickLines: {
+        kind: "boolean",
+        label: "Tick Lines",
+        section: "appearance",
+        defaultWhen: [{ when: readingIs("tickLines"), value: true }],
+        visibleWhen: {
+          all: [readingIs("tickLines"), { key: "showAxis", truthy: true }],
+        },
+      },
+      tickLabels: {
+        kind: "boolean",
+        label: "Tick Labels",
+        section: "appearance",
+        defaultWhen: [{ when: readingIs("tickLabels"), value: true }],
+        visibleWhen: {
+          all: [readingIs("tickLabels"), { key: "showAxis", truthy: true }],
+        },
+      },
+      // 범주 글자만 줄인다 (숫자 · 시간 눈금은 그대로 — axes.ts `tickLabel`). 0 = 줄이지 않음.
+      ellipsisLength: {
+        kind: "number",
+        label: "Label Max Length",
+        section: "appearance",
+        min: 0,
+        max: 60,
+        step: 1,
+        defaultWhen: [{ when: readingIs("ellipsisLength"), value: 18 }],
+        visibleWhen: {
+          all: [readingIs("ellipsisLength"), { key: "showAxis", truthy: true }],
+        },
+      },
+      xAxisPosition: {
+        kind: "enum",
+        label: "X Axis Position",
+        section: "appearance",
+        options: [
+          { value: "end", label: "Bottom" },
+          { value: "start", label: "Top" },
+          { value: "center", label: "Center" },
+        ],
+        defaultWhen: [{ when: readingIs("xAxisPosition"), value: "end" }],
+        visibleWhen: {
+          all: [readingIs("xAxisPosition"), { key: "showAxis", truthy: true }],
+        },
+      },
+      yAxisPosition: {
+        kind: "enum",
+        label: "Y Axis Position",
+        section: "appearance",
+        options: [
+          { value: "start", label: "Left" },
+          { value: "end", label: "Right" },
+          { value: "center", label: "Center" },
+        ],
+        defaultWhen: [{ when: readingIs("yAxisPosition"), value: "start" }],
+        visibleWhen: {
+          all: [readingIs("yAxisPosition"), { key: "showAxis", truthy: true }],
+        },
+      },
+      // 값 축 눈금 하나당 px — 0 = reaviz 기본 (세로 축 30 · 가로 축 75). 눈금 수와 격자선 수가 같이 바뀐다.
+      tickSpacing: {
+        kind: "number",
+        label: "Tick Spacing",
+        section: "appearance",
+        min: 0,
+        max: 300,
+        step: 5,
+        defaultWhen: [{ when: readingIs("tickSpacing"), value: 0 }],
+        visibleWhen: {
+          all: [
+            readingIs("tickSpacing"),
+            {
+              any: [
+                { key: "showAxis", truthy: true },
+                { key: "showGrid", truthy: true },
+              ],
+            },
+          ],
+        },
+      },
+      gridDirection: {
+        kind: "enum",
+        label: "Grid Direction",
+        section: "appearance",
+        options: [
+          { value: "all", label: "All" },
+          { value: "x", label: "X" },
+          { value: "y", label: "Y" },
+        ],
+        defaultWhen: [{ when: readingIs("gridDirection"), value: "all" }],
+        visibleWhen: {
+          all: [readingIs("gridDirection"), { key: "showGrid", truthy: true }],
+        },
+      },
+      // 범주 칸 하나 걸러 칠한 띠 — 칸 폭이 있는 bar 만 (격자선 켬과 따로).
+      gridStripes: {
+        kind: "boolean",
+        label: "Grid Stripes",
+        section: "appearance",
+        defaultWhen: [{ when: readingIs("gridStripes"), value: false }],
+        visibleWhen: readingIs("gridStripes"),
+      },
       // 시리즈 7 종 + 범례를 그리는 family 종류 (descriptor 옵션 — 나머지 family 는 범례가 없다).
       showLegend: {
         kind: "boolean",

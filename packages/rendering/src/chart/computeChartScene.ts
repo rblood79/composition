@@ -7,7 +7,7 @@
  */
 import { buildSeriesDecor } from "./marks/seriesDecor";
 import type { SeriesPaths } from "./marks/seriesDecor";
-import { buildAxes } from "./axes";
+import { buildAxes, resolveAxisOptions } from "./axes";
 import { parsePadding4Way } from "../primitives/cssValueParser";
 import { resolveToken } from "../renderers/utils/tokenResolver";
 import type { TokenRef } from "../types/token.types";
@@ -469,6 +469,7 @@ export function computeChartScene(
     tickText,
     formatValue,
     windowTrack,
+    axisGutters,
   } = model.layout;
   const { ticks } = model;
   const withDiagnostics = diagnostics.length > 0 ? { diagnostics } : {};
@@ -605,7 +606,13 @@ export function computeChartScene(
   );
 
   // 값 라벨이 놓일 수 있는 영역 — 밖으로 나가는 라벨은 막대 안 · 점 반대쪽으로 (두 consumer 같은 함수).
-  const labelBox = chartValueLabelBox(normalizedSize, plot, legendBox, props);
+  const labelBox = chartValueLabelBox(
+    normalizedSize,
+    plot,
+    legendBox,
+    props,
+    model.layout.axisSides,
+  );
 
   // 점은 선/띠 **뒤에** 밀어 넣는다 — 두 consumer 가 같은 순서로 그리므로 겹치는
   //   자리에서 점이 항상 위에 온다 (순서가 갈리면 그 자리에서만 화면이 다르다).
@@ -762,6 +769,7 @@ export function computeChartScene(
     band,
     value,
     plot,
+    axisRight: axisGutters.right,
     stackMode,
     fontSize,
     dotRadius: metrics.pointRadius,
@@ -813,6 +821,7 @@ export function computeChartScene(
     axes: buildAxes({
       categories: grid.categories,
       band,
+      box: outer,
       value,
       ticks,
       plot,
@@ -823,6 +832,7 @@ export function computeChartScene(
       gridDash: metrics.gridDash,
       tickSize: metrics.tickSize,
       axisOpacity: metrics.axisOpacity,
+      options: resolveAxisOptions(props),
       tickText,
       ...(timeAxis ? { time: timeAxis } : {}),
       ...(linearAxis ? { linear: linearAxis } : {}),

@@ -126,6 +126,20 @@ const LINE_OPTIONS: readonly (keyof ChartProps & string)[] = [
   "bandFrom",
   "outside",
 ];
+/**
+ * 직교 축 · 격자 (2단계 D2a 2026-12-01 — reaviz `LinearAxis` · `LinearAxisTickSeries` · `GridlineSeries`). 공용 축
+ * (`axes.ts` · `layout.ts`) 을 쓰는 4 종 (bar · line · area · scatter). 줄무늬 (`gridStripes`) 는 칸 폭이 있는 bar 만.
+ */
+const AXIS_OPTIONS: readonly (keyof ChartProps & string)[] = [
+  "ellipsisLength",
+  "axisLine",
+  "tickLines",
+  "tickLabels",
+  "gridDirection",
+  "xAxisPosition",
+  "yAxisPosition",
+  "tickSpacing",
+];
 /** 호 두께 (`arcWidth.ts` — gauge · pie · radial · sunburst · chord 공통). */
 const ARC_WIDTH_OPTIONS: readonly (keyof ChartProps & string)[] = [
   "arcWidth",
@@ -150,6 +164,8 @@ const SCATTER_OPTIONS: readonly (keyof ChartProps & string)[] = [
   // reaviz `ScatterPoint` `size` · `glow` (2026-12-01).
   "dotRadius",
   "glow",
+  // 말줄임은 범주 글자만 — 산점도 x 는 늘 숫자 · 시간 축이다 (`presentation.ts` 범주 → linear).
+  ...AXIS_OPTIONS.filter((key) => key !== "ellipsisLength"),
 ];
 
 const cartesian = {
@@ -296,7 +312,14 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     ],
     "Default",
     // reaviz `Line` `strokeWidth` → `lineWidth` (2026-12-01).
-    [...LINE_OPTIONS, "fillPattern", "glow", "lineWidth", "dotPosition"],
+    [
+      ...LINE_OPTIONS,
+      "fillPattern",
+      "glow",
+      "lineWidth",
+      "dotPosition",
+      ...AXIS_OPTIONS,
+    ],
   ),
   descriptor(
     "bar",
@@ -324,6 +347,8 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       "valueLabelPosition",
       // reaviz `Bar` `minHeight` (2026-12-01 2번 묶음 — Recharts `minPointSize`).
       "barMinHeight",
+      ...AXIS_OPTIONS,
+      "gridStripes",
     ],
   ),
   descriptor(
@@ -340,7 +365,7 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       ["dots", "Dots", { showDots: true }],
     ],
     "Default",
-    [...LINE_OPTIONS, "glow", "lineWidth", "dotPosition"],
+    [...LINE_OPTIONS, "glow", "lineWidth", "dotPosition", ...AXIS_OPTIONS],
   ),
   // 바깥 이름표 = 조각 이름 (reaviz `PieArcSeries` `label={<PieArcLabel />}` · 글자 = key — 2026-12-01 기본값
   //   맞추기). 켜기 · 내용의 기본값은 모든 종류가 같이 쓰므로 (binding) 새 차트에만 싣는다 (`initial`).

@@ -190,6 +190,16 @@ describe("ADR-306 G3 — family prop 전달 목록 하나 (R2)", () => {
         "tilePaddingOuter",
         // 3번 묶음 — Map 투영 (reaviz `Map` `projection`).
         "projection",
+        // 2단계 D2a — 직교 축 · 격자 (reaviz `LinearAxis` · `GridlineSeries`, 2026-12-01).
+        "ellipsisLength",
+        "axisLine",
+        "tickLines",
+        "tickLabels",
+        "gridDirection",
+        "gridStripes",
+        "xAxisPosition",
+        "yAxisPosition",
+        "tickSpacing",
       ].sort(),
     );
   });

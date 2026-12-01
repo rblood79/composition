@@ -598,6 +598,25 @@ export interface ChartProps {
   displayAllLabels?: boolean;
   /** 막대 최소 길이 px (bar, 기본 0 — reaviz `Bar` `minHeight` · Recharts `minPointSize`). */
   barMinHeight?: number;
+  // ── 직교 축 · 격자 (reaviz `LinearAxis` · `GridlineSeries`, 2단계 D2a 2026-12-01) — bar · line · area · scatter.
+  /** 눈금 글자 최대 글자 수 (기본 18 · 0 = 줄이지 않음 — reaviz `LinearAxisTickSeries` `ellipsisLength`). */
+  ellipsisLength?: number;
+  /** 축선 (기본 true — reaviz `LinearAxis` `axisLine`). `showAxis` 가 꺼지면 같이 꺼진다. */
+  axisLine?: boolean;
+  /** 눈금선 (기본 true — reaviz `LinearAxisTickSeries` `line`). */
+  tickLines?: boolean;
+  /** 눈금 글자 (기본 true — reaviz `LinearAxisTickSeries` `label`). 끄면 그 여백도 없다. */
+  tickLabels?: boolean;
+  /** 격자선 방향 (기본 all — reaviz `Gridline` `direction`: x = x 눈금의 세로선, y = y 눈금의 가로선). */
+  gridDirection?: ChartGridDirection;
+  /** 범주 칸 하나 걸러 칠한 띠 (bar, 기본 false — reaviz `GridStripe`). */
+  gridStripes?: boolean;
+  /** 가로 축 자리 (기본 end = 아래 — reaviz `LinearXAxis` `position`). */
+  xAxisPosition?: ChartAxisPosition;
+  /** 세로 축 자리 (기본 start = 왼쪽 — reaviz `LinearYAxis` `position`). */
+  yAxisPosition?: ChartAxisPosition;
+  /** 값 축 눈금 하나당 px (기본 0 = 세로 30 · 가로 75 — reaviz `LinearAxisTickSeries` `tickSize`). */
+  tickSpacing?: number;
   /** sankey 흐름 칠 불투명도 % (기본 32 — reaviz `SankeyLink` `opacity`). */
   linkOpacity?: number;
   /** 지도 투영 (map, 기본 mercator — reaviz `Map` `projection`). */
@@ -829,6 +848,10 @@ export type TextAnchor = "start" | "middle" | "end";
 export type TextBaseline = "top" | "middle" | "bottom";
 /** `reference` (ADR-217) 는 기준선 라벨 — 두 consumer 가 `chart.reference` 토큰으로 쓴다. */
 export type TextRole = "tick" | "legend" | "empty" | "value" | "reference";
+/** 격자선 방향 — reaviz `Gridline` `direction`. */
+export type ChartGridDirection = "all" | "x" | "y";
+/** 직교 축 자리 — reaviz `LinearAxis` `position` (가로 축: start 위 · end 아래, 세로 축: start 왼쪽 · end 오른쪽). */
+export type ChartAxisPosition = "start" | "end" | "center";
 /** `reference` (ADR-217) 는 기준선 — `--chart-reference` / rule `chart.reference` 토큰. */
 export type LineRole = "axis" | "grid" | "reference";
 
@@ -1005,6 +1028,11 @@ export interface PathMark {
 export interface TextMark {
   kind: "text";
   /**
+   * 줄이기 전 글자 (눈금 글자 말줄임 — reaviz `LinearAxisTickLabel` 의 `<title>{fullText}</title>`). 줄였을 때만 있다.
+   * DOM 은 `<title>` 로 싣고, Skia 는 읽지 않는다 (hover 없음).
+   */
+  title?: string;
+  /**
    * 범례 hover 흐리기의 색 번호 — 이 글자가 속한 범례 색 (값 라벨 · 원형 이름표 — 사용자 2026-12-01). 범례에서 다른
    * 색을 가리키면 DOM 이 흐린다 (`markColorKey`). Skia 는 읽지 않는다.
    */
@@ -1087,12 +1115,12 @@ export interface AxisScene {
   /**
    * grid 원소 (showGrid=false 면 빈 배열).
    *
-   * 직교 축은 `LineMark` 만 넣는다. 극좌표 축은 동심 다각형·원을 `PathMark` 로
+   * 직교 축은 `LineMark` 와 줄무늬 `RectMark` (`gridStripes`) 를 넣는다. 극좌표 축은 동심 다각형·원을 `PathMark` 로
    * 넣는다 — 이 유니온이 ADR-207 의 존재 이유다 (`LineMark[]` 로는 원을 못 담는다).
    * **유니온을 넓혀도 컴파일러는 소비처 갱신을 요구하지 않는다** (두 consumer 가
    * generic mark 렌더러로 넘긴다 — breakdown F15). 감시자는 스냅샷·parity 다.
    */
-  grid: Array<LineMark | PathMark>;
+  grid: Array<LineMark | PathMark | RectMark>;
   /** tick 레이블 — 폭 초과 시 every-nth 로 솎아낸 뒤의 잔여 (ADR-194 R3) */
   ticks: TextMark[];
   /** 눈금 표시 — 눈금 자리마다 축선 바깥으로 짧은 선 (직교 축만 · 없으면 비어 있거나 미지정). 축선과 같이 그린다. */

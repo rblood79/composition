@@ -7,11 +7,16 @@
  *
  * 격자선은 두 방향 (값 눈금 · 범주 눈금 — reaviz `Gridline direction="all"`), 눈금 자리마다 축선 바깥으로
  * 눈금 표시 (`tickSize`), 축선 · 눈금 표시는 연하게 (`axisOpacity`) — 사용자 결정 2026-11-30.
+ *
+ * 2단계 D2a (2026-12-01, reaviz `LinearAxis` · `GridlineSeries`): 눈금 글자 말줄임 (18 자), 축선 · 눈금선 · 눈금
+ * 글자 따로 끄기, 격자 방향 · 줄무늬, 축 자리 (start · end · center) — `AxisOptions`. 여백은 `layout.ts`
+ * `axisGutters` 가 같은 옵션으로 잡는다.
  */
 import {
   approxTextWidth,
   clampLabelCenter,
   formatTick,
+  graphemeList,
   r2,
   tickFractionDigits,
 } from "./scales";
@@ -20,7 +25,10 @@ import { bandCenter } from "./marks/line";
 import type { TimeTickLabel } from "./timeAxis";
 import type {
   AxisScene,
+  ChartAxisPosition,
+  ChartGridDirection,
   ChartOrientation,
+  ChartProps,
   LineMark,
   Rect,
   TextMark,
@@ -29,6 +37,11 @@ import type {
 export interface AxesInput {
   categories: readonly string[];
   band: BandScale;
+  /**
+   * 차트 상자 안쪽 (`ChartLayout.outer` — 여백 안). 막대 범주 글자가 상자 밖으로 나가면 상자 끝까지 민다 (2단계
+   * D2a 크기 훑기 — 좁은 차트의 첫 · 끝 범주 글자가 잘렸다).
+   */
+  box: Rect;
   value: LinearScale;
   ticks: TickResult;
   plot: Rect;
@@ -57,10 +70,125 @@ export interface AxesInput {
   tickSize?: number;
   /** 축선 · 눈금 표시의 투명도 (`ChartMetrics.axisOpacity` — 미지정 = 1). 눈금 글자는 그대로다. */
   axisOpacity?: number;
+  /**
+   * 축 부품 · 격자 · 자리 (2단계 D2a — `resolveAxisOptions(props)`). 필수다 — scene (`computeChartScene`) 과 DOM
+   * (`RechartsChart`) 이 이 입력을 따로 만들므로 한쪽이 빠뜨리면 컴파일이 막는다.
+   */
+  options: AxisOptions;
 }
 
-/** 축이 붙는 그림 영역 변 — 왼쪽 (세로 축) · 아래 (가로 축). */
-type AxisSide = "left" | "bottom";
+/**
+ * 직교 축 옵션 (reaviz `LinearAxis` · `LinearAxisTickSeries` · `GridlineSeries` — 2단계 D2a 2026-12-01). scene 의
+ * 축 (`buildAxes`) 과 여백 (`layout.ts`) 이 같은 해석을 읽는다.
+ */
+export interface AxisOptions {
+  /** 눈금 글자 최대 글자 수 (0 = 줄이지 않음). */
+  ellipsisLength: number;
+  axisLine: boolean;
+  tickLines: boolean;
+  tickLabels: boolean;
+  gridDirection: ChartGridDirection;
+  gridStripes: boolean;
+  /** 가로 축 자리 (start 위 · end 아래 · center 그림 가운데). */
+  xPosition: ChartAxisPosition;
+  /** 세로 축 자리 (start 왼쪽 · end 오른쪽 · center 그림 가운데). */
+  yPosition: ChartAxisPosition;
+}
+
+/** reaviz `LINEAR_AXIS_TICK_SERIES_DEFAULT_PROPS.ellipsisLength`. */
+export const CHART_TICK_ELLIPSIS_LENGTH = 18;
+/**
+ * 격자 줄무늬 칠의 불투명도 — reaviz `GRID_STRIPE_DEFAULT_PROPS.fill` (#393c3e, 어두운 바탕 위 옅은 회색) 을 테마 두
+ * 축 (accent · tone) 결정대로 고정 색 대신 중립 역할 색 (`neutral`) 의 옅은 칠로.
+ */
+export const CHART_GRID_STRIPE_OPACITY = 0.08;
+
+const POSITIONS = new Set(["start", "end", "center"]);
+const DIRECTIONS = new Set(["all", "x", "y"]);
+
+/** 저장 값 → 축 옵션 (잘못된 값 · 없음 = reaviz 기본). */
+export function resolveAxisOptions(
+  props: Pick<
+    ChartProps,
+    | "ellipsisLength"
+    | "axisLine"
+    | "tickLines"
+    | "tickLabels"
+    | "gridDirection"
+    | "gridStripes"
+    | "xAxisPosition"
+    | "yAxisPosition"
+  >,
+): AxisOptions {
+  const len = props.ellipsisLength;
+  return {
+    ellipsisLength:
+      typeof len === "number" && Number.isFinite(len) && len >= 0
+        ? Math.floor(len)
+        : CHART_TICK_ELLIPSIS_LENGTH,
+    axisLine: props.axisLine !== false,
+    tickLines: props.tickLines !== false,
+    tickLabels: props.tickLabels !== false,
+    gridDirection: DIRECTIONS.has(props.gridDirection as string)
+      ? (props.gridDirection as ChartGridDirection)
+      : "all",
+    gridStripes: props.gridStripes === true,
+    xPosition: POSITIONS.has(props.xAxisPosition as string)
+      ? (props.xAxisPosition as ChartAxisPosition)
+      : "end",
+    yPosition: POSITIONS.has(props.yAxisPosition as string)
+      ? (props.yAxisPosition as ChartAxisPosition)
+      : "start",
+  };
+}
+
+/**
+ * reaviz 눈금 글자 말줄임 — `ellipsize` 0.7.0 (`ellipsize(str, max)` · 끊는 자리 공백 · `-` · 표시 `…`) 의 규칙.
+ * `max` 를 넘으면 앞 `max - 1` 자 안의 마지막 끊는 자리 (없으면 `max - 1` 자) 에서 자르고 `…` 를 붙인다.
+ * `max` 0 = 줄이지 않음 (우리 칸의 「끔」 — 원본은 빈 글자). 글자 수는 보이는 글자 (grapheme) 로 센다 — 원본은
+ * UTF-16 단위라 이모지를 반으로 잘라 깨진 글자를 냈다 (`1234567890123456🚀Q4` → `…6�…`, Codex 판독 2026-12-01).
+ */
+export function ellipsizeTick(text: string, max: number): string {
+  if (max <= 0 || text.length <= max) return text;
+  const chars = graphemeList(text);
+  if (chars.length <= max) return text;
+  const maxLen = max - 1;
+  let end = maxLen;
+  for (let i = 0; i <= maxLen; i++) {
+    const ch = chars[i];
+    if (ch === " " || ch === "-") end = i;
+  }
+  return chars.slice(0, end).join("") + "…";
+}
+
+/**
+ * 축 하나의 자리 — 축선이 놓이는 좌표 (`at`) 와 글자 · 눈금이 뻗는 쪽 (`out` — 세로 축 -1 왼쪽 · +1 오른쪽, 가로 축
+ * -1 위 · +1 아래). start · end 는 그림 바깥쪽, center 는 reaviz 기본 글자 쪽 (세로 축 왼쪽 · 가로 축 아래).
+ */
+interface AxisPlace {
+  vertical: boolean;
+  at: number;
+  out: -1 | 1;
+}
+
+function axisPlace(input: AxesInput, vertical: boolean): AxisPlace {
+  const { plot } = input;
+  const o = input.options;
+  if (vertical) {
+    const pos = o.yPosition;
+    return pos === "end"
+      ? { vertical, at: plot.x + plot.w, out: 1 }
+      : pos === "center"
+        ? { vertical, at: plot.x + plot.w / 2, out: -1 }
+        : { vertical, at: plot.x, out: -1 };
+  }
+  const pos = o.xPosition;
+  return pos === "start"
+    ? { vertical, at: plot.y, out: -1 }
+    : pos === "center"
+      ? { vertical, at: plot.y + plot.h / 2, out: 1 }
+      : { vertical, at: plot.y + plot.h, out: 1 };
+}
 
 /** 축선 · 눈금 표시 공통 — 투명도 (1 이면 싣지 않는다). */
 function axisLineStyle(input: AxesInput): { opacity?: number } {
@@ -68,21 +196,27 @@ function axisLineStyle(input: AxesInput): { opacity?: number } {
   return o !== undefined && o < 1 ? { opacity: o } : {};
 }
 
-/** 축 글자와 그림 영역 변 사이 — 눈금 표시 + 글자 0.4 자. */
-function tickGap(input: AxesInput): number {
-  return (input.tickSize ?? 0) + input.fontSize * 0.4;
+/** 눈금 표시 길이 — 눈금선을 끄면 0 (reaviz `getTickLineSpacing` 은 `line` 이 없으면 [0, 0]). */
+function tickLength(input: AxesInput): number {
+  return input.options.tickLines ? (input.tickSize ?? 0) : 0;
 }
 
-/** 그림 영역 변 하나의 축선. */
-function edgeLine(input: AxesInput, side: AxisSide): LineMark | null {
-  if (!input.showAxis) return null;
+/** 축 글자와 축선 사이 — 눈금 표시 + 글자 0.4 자. 여백 (`layout.ts` `axisGutters`) 과 같은 식. */
+function tickGap(input: AxesInput): number {
+  return tickLength(input) + input.fontSize * 0.4;
+}
+
+/** 축선 하나. */
+function edgeLine(input: AxesInput, place: AxisPlace): LineMark | null {
+  if (!input.showAxis || !input.options.axisLine) return null;
   const { plot } = input;
-  return side === "left"
+  const at = r2(place.at);
+  return place.vertical
     ? {
         kind: "line",
-        x1: r2(plot.x),
+        x1: at,
         y1: r2(plot.y),
-        x2: r2(plot.x),
+        x2: at,
         y2: r2(plot.y + plot.h),
         role: "axis",
         ...axisLineStyle(input),
@@ -90,34 +224,35 @@ function edgeLine(input: AxesInput, side: AxisSide): LineMark | null {
     : {
         kind: "line",
         x1: r2(plot.x),
-        y1: r2(plot.y + plot.h),
+        y1: at,
         x2: r2(plot.x + plot.w),
-        y2: r2(plot.y + plot.h),
+        y2: at,
         role: "axis",
         ...axisLineStyle(input),
       };
 }
 
 /**
- * 눈금 자리 하나의 격자선 · 눈금 표시. 격자선은 그림 영역을 가로지르고 (`showGrid`), 눈금 표시는 축선
- * 바깥으로 `tickSize` 만큼 (`showAxis`). `side` 는 눈금이 놓이는 축의 변 — 왼쪽 축이면 가로선, 아래 축이면 세로선.
+ * 눈금 자리 하나의 격자선 · 눈금 표시. 격자선은 그림 영역을 가로지르고 (`showGrid` · 방향 — 세로 축 눈금 = 가로선
+ * `y`, 가로 축 눈금 = 세로선 `x`), 눈금 표시는 축선에서 바깥으로 `tickSize` 만큼 (`showAxis` · `tickLines`).
  */
 function pushGuides(
   input: AxesInput,
-  side: AxisSide,
+  place: AxisPlace,
   pos: number,
-  grid: LineMark[],
+  grid: AxisScene["grid"],
   tickMarks: LineMark[],
 ): void {
   const { plot, showGrid, showAxis } = input;
-  const size = input.tickSize ?? 0;
-  if (showGrid) {
+  const direction = input.options.gridDirection;
+  const size = tickLength(input);
+  if (showGrid && direction !== (place.vertical ? "x" : "y")) {
     const dash =
       input.gridDash && input.gridDash.length > 0
         ? { dash: [...input.gridDash] }
         : {};
     grid.push(
-      side === "left"
+      place.vertical
         ? {
             kind: "line",
             x1: r2(plot.x),
@@ -138,14 +273,16 @@ function pushGuides(
           },
     );
   }
-  if (showAxis && size > 0)
+  if (showAxis && size > 0) {
+    const a = r2(place.at);
+    const b = r2(place.at + place.out * size);
     tickMarks.push(
-      side === "left"
+      place.vertical
         ? {
             kind: "line",
-            x1: r2(plot.x - size),
+            x1: Math.min(a, b),
             y1: pos,
-            x2: r2(plot.x),
+            x2: Math.max(a, b),
             y2: pos,
             role: "axis",
             ...axisLineStyle(input),
@@ -153,42 +290,63 @@ function pushGuides(
         : {
             kind: "line",
             x1: pos,
-            y1: r2(plot.y + plot.h),
+            y1: Math.min(a, b),
             x2: pos,
-            y2: r2(plot.y + plot.h + size),
+            y2: Math.max(a, b),
             role: "axis",
             ...axisLineStyle(input),
           },
     );
+  }
 }
 
-/** 눈금 글자 하나 — 왼쪽 축은 변 왼쪽에 끝 정렬, 아래 축은 변 아래에 가운데 정렬. */
+/** 눈금 글자를 그리는가 — 축이 켜져 있고 글자를 끄지 않았을 때. */
+function drawsLabels(input: AxesInput): boolean {
+  return input.showAxis && input.options.tickLabels;
+}
+
+/** 줄인 범주 글자 (`ellipsisLength`). */
+function tickTextOf(input: AxesInput, text: string): string {
+  return ellipsizeTick(text, input.options.ellipsisLength);
+}
+
+/**
+ * 눈금 글자 하나 — 세로 축은 축선 바깥쪽 (왼쪽 끝 정렬 · 오른쪽 시작 정렬), 가로 축은 축선 아래 (위면 위) 가운데 정렬.
+ * 범주 글자 (`shown` 을 넘긴 것) 는 줄인 글자를 싣고, 줄였으면 전체 글자를 `title` 에. 숫자 · 시간 눈금은 줄이지
+ * 않는다 — reaviz 는 모든 눈금을 줄이지만 숫자를 자르면 다른 값이 된다 (`5e-17` 의 두 눈금이 같은 글자가 됐다).
+ */
 function tickLabel(
   input: AxesInput,
-  side: AxisSide,
+  place: AxisPlace,
   pos: number,
-  text: string,
-  /** 아래 축의 줄 (0 = 첫 줄, 시간축 큰 단위는 1). */
+  full: string,
+  /** 가로 축의 줄 (0 = 첫 줄, 시간축 큰 단위는 1). */
   row = 0,
+  /** 줄인 범주 글자 (`tickTextOf`) — 없으면 `full` 그대로. */
+  shown = full,
 ): TextMark {
-  const { plot, fontSize } = input;
-  return side === "left"
+  const { fontSize } = input;
+  const text = shown;
+  const title = text === full ? {} : { title: full };
+  return place.vertical
     ? {
         kind: "text",
-        x: r2(plot.x - tickGap(input)),
+        x: r2(place.at + place.out * tickGap(input)),
         y: pos,
         text,
-        anchor: "end",
+        ...title,
+        anchor: place.out < 0 ? "end" : "start",
         baseline: "middle",
         role: "tick",
       }
     : {
         kind: "text",
         x: pos,
-        y: r2(plot.y + plot.h + tickGap(input) + row * fontSize * 1.3),
+        y: r2(place.at + place.out * (tickGap(input) + row * fontSize * 1.3)),
         text,
+        ...title,
         anchor: "middle",
-        baseline: "top",
+        baseline: place.out > 0 ? "top" : "bottom",
         role: "tick",
       };
 }
@@ -213,47 +371,110 @@ export function labelStride(
   return Math.min(labels.length, Math.ceil(needed / slot));
 }
 
-function categoryAxis(input: AxesInput): AxisScene {
-  const { categories, band, plot, orientation, fontSize, showAxis } = input;
-  const horizontal = orientation === "horizontal";
-  const side: AxisSide = horizontal ? "left" : "bottom";
-  const ticks: TextMark[] = [];
-  const grid: LineMark[] = [];
-  const tickMarks: LineMark[] = [];
+/**
+ * 가로 범주 축의 솎는 간격 — `labelStride` (가장 넓은 글자 + 0.5 자가 칸에 들어갈 때까지) 에서 시작해, 상자 안으로
+ * 민 글자 (`labelAt`) 까지 이웃과 0.5 자 띄워지지 않으면 늘린다. 첫 · 끝 글자를 밀면 이웃과 겹쳤다 (2단계 D2a
+ * 크기 훑기).
+ */
+function clampedStride(
+  shown: readonly string[],
+  labelAt: (ci: number) => number,
+  start: number,
+  fontSize: number,
+): number {
+  const fits = (stride: number): boolean => {
+    let prevEnd = -Infinity;
+    for (let ci = 0; ci < shown.length; ci += stride) {
+      const half = approxTextWidth(shown[ci], fontSize) / 2;
+      const at = labelAt(ci);
+      if (at - half < prevEnd + fontSize * 0.5 - 0.01) return false;
+      prevEnd = at + half;
+    }
+    return true;
+  };
+  let stride = Math.max(1, start);
+  while (stride < shown.length && !fits(stride)) stride++;
+  return stride;
+}
 
+function categoryAxis(input: AxesInput): AxisScene {
+  const { categories, band, plot, orientation, fontSize } = input;
+  const horizontal = orientation === "horizontal";
+  const place = axisPlace(input, horizontal);
+  const ticks: TextMark[] = [];
+  const grid: AxisScene["grid"] = [];
+  const tickMarks: LineMark[] = [];
+  const shown = categories.map((c) => tickTextOf(input, c));
+
+  // 줄무늬 (reaviz `GridStripe`) — 범주 칸 하나 걸러 (0 · 2 · 4 …) 칸 폭 (`bandwidth`) 의 띠. 점 band (선 · 면 —
+  //   bandwidth 0) 는 띠가 없다 (reaviz 도 `scale.bandwidth()` 0 폭). 격자선보다 먼저 (뒤에) 깐다.
+  if (input.options.gridStripes && band.bandwidth > 0)
+    for (let ci = 0; ci < categories.length; ci += 2) {
+      const start = r2(band.at(ci));
+      grid.push(
+        horizontal
+          ? {
+              kind: "rect",
+              x: r2(plot.x),
+              y: start,
+              w: r2(plot.w),
+              h: r2(band.bandwidth),
+              seriesIndex: 0,
+              fillPaint: "neutral",
+              fillOpacity: CHART_GRID_STRIPE_OPACITY,
+            }
+          : {
+              kind: "rect",
+              x: start,
+              y: r2(plot.y),
+              w: r2(band.bandwidth),
+              h: r2(plot.h),
+              seriesIndex: 0,
+              fillPaint: "neutral",
+              fillOpacity: CHART_GRID_STRIPE_OPACITY,
+            },
+      );
+    }
+
+  // 점이 축 끝에 놓이는 band (bandwidth 0 — `edgeBand`) 는 글자를 그림 안으로, 막대 칸은 차트 상자 안으로
+  //   민다 — 막대 글자는 칸 가운데라 보통 넘지 않고, 상자 밖이면 잘리므로 그때만 민다. 눈금 표시 · 격자선은
+  //   제자리다.
+  const [lo, hi] =
+    band.bandwidth === 0
+      ? [plot.x, plot.x + plot.w]
+      : [input.box.x, input.box.x + input.box.w];
+  const labelAt = (ci: number): number => {
+    const center = r2(bandCenter(band, ci));
+    return horizontal
+      ? center
+      : r2(clampLabelCenter(center, shown[ci], fontSize, lo, hi));
+  };
   const stride = horizontal
     ? // 가로 막대는 레이블이 세로로 쌓이므로 폭이 아니라 높이가 제약이다.
       band.step >= fontSize * 1.2
       ? 1
       : Math.ceil((fontSize * 1.2) / Math.max(band.step, 0.01))
-    : labelStride(categories, band.step, fontSize);
+    : clampedStride(
+        shown,
+        labelAt,
+        labelStride(shown, band.step, fontSize),
+        fontSize,
+      );
 
   for (let ci = 0; ci < categories.length; ci++) {
     if (ci % stride !== 0) continue;
     const center = r2(bandCenter(band, ci));
     // 격자선 · 눈금 표시는 글자가 놓이는 범주에만 (솎아낸 범주는 선도 없다 — 촘촘한 축에서 선이 면이 된다).
-    pushGuides(input, side, center, grid, tickMarks);
-    if (!showAxis) continue;
-    // 점이 축 끝에 놓이는 band (bandwidth 0 — `edgeBand`) 만 글자를 축 안으로 민다. 막대는 칸 가운데라
-    //   넘지 않고, 밀면 막대와 어긋난다. 눈금 표시 · 격자선은 점 자리 그대로다.
-    const labelPos =
-      !horizontal && band.bandwidth === 0
-        ? r2(
-            clampLabelCenter(
-              center,
-              categories[ci],
-              fontSize,
-              plot.x,
-              plot.x + plot.w,
-            ),
-          )
-        : center;
-    ticks.push(tickLabel(input, side, labelPos, categories[ci]));
+    pushGuides(input, place, center, grid, tickMarks);
+    if (!drawsLabels(input)) continue;
+    ticks.push(
+      tickLabel(input, place, labelAt(ci), categories[ci], 0, shown[ci]),
+    );
   }
 
   return {
     axis: horizontal ? "y" : "x",
-    line: edgeLine(input, side),
+    line: edgeLine(input, place),
     grid,
     ticks,
     tickMarks,
@@ -262,18 +483,18 @@ function categoryAxis(input: AxesInput): AxisScene {
 
 /**
  * ADR-216 — 시간축. 눈금마다 secondary 라벨 (첫 줄), 큰 단위 경계에만 primary 라벨 (둘째 줄,
- * `fontSize × 1.3` 아래). 가로 방향은 한 줄 (secondary 만 — 왼쪽 여백은 8 글자 폭). 눈금이 plot
+ * `fontSize × 1.3` 바깥). 가로 방향은 한 줄 (secondary 만 — 왼쪽 여백은 8 글자 폭). 눈금이 plot
  * 밖 (nice 로 넓힌 domain 은 plot 안이지만 방어) 이면 건너뛴다.
  */
 function timeAxis(
   input: AxesInput,
   time: NonNullable<AxesInput["time"]>,
 ): AxisScene {
-  const { plot, orientation, showAxis } = input;
+  const { plot, orientation } = input;
   const horizontal = orientation === "horizontal";
-  const side: AxisSide = horizontal ? "left" : "bottom";
+  const place = axisPlace(input, horizontal);
   const ticks: TextMark[] = [];
-  const grid: LineMark[] = [];
+  const grid: AxisScene["grid"] = [];
   const tickMarks: LineMark[] = [];
   const [lo, hi] = horizontal
     ? [plot.y, plot.y + plot.h]
@@ -281,15 +502,15 @@ function timeAxis(
   for (const label of time.labels) {
     const pos = r2(time.scale(label.t));
     if (pos < lo - 0.01 || pos > hi + 0.01) continue;
-    pushGuides(input, side, pos, grid, tickMarks);
-    if (!showAxis) continue;
-    ticks.push(tickLabel(input, side, pos, label.tick));
+    pushGuides(input, place, pos, grid, tickMarks);
+    if (!drawsLabels(input)) continue;
+    ticks.push(tickLabel(input, place, pos, label.tick));
     if (!horizontal && label.boundary !== null)
-      ticks.push(tickLabel(input, side, pos, label.boundary, 1));
+      ticks.push(tickLabel(input, place, pos, label.boundary, 1));
   }
   return {
     axis: horizontal ? "y" : "x",
-    line: edgeLine(input, side),
+    line: edgeLine(input, place),
     grid,
     ticks,
     tickMarks,
@@ -297,23 +518,24 @@ function timeAxis(
 }
 
 function valueAxis(input: AxesInput): AxisScene {
-  const { value, ticks, orientation, showAxis } = input;
+  const { value, ticks, orientation } = input;
   const tickText = input.tickText ?? formatTick;
   const horizontal = orientation === "horizontal";
-  const side: AxisSide = horizontal ? "bottom" : "left";
+  const place = axisPlace(input, !horizontal);
   const labels: TextMark[] = [];
-  const grid: LineMark[] = [];
+  const grid: AxisScene["grid"] = [];
   const tickMarks: LineMark[] = [];
 
   for (const tick of ticks.ticks) {
     const pos = r2(value(tick));
-    pushGuides(input, side, pos, grid, tickMarks);
-    if (showAxis) labels.push(tickLabel(input, side, pos, tickText(tick)));
+    pushGuides(input, place, pos, grid, tickMarks);
+    if (drawsLabels(input))
+      labels.push(tickLabel(input, place, pos, tickText(tick)));
   }
 
   return {
     axis: horizontal ? "x" : "y",
-    line: edgeLine(input, side),
+    line: edgeLine(input, place),
     grid,
     ticks: labels,
     tickMarks,

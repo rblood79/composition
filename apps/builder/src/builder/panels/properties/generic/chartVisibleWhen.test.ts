@@ -163,6 +163,16 @@ const ALTERNATIVES: Record<string, unknown[]> = {
   // 2번 묶음 — 막대 최소 길이. pie `displayAllLabels` 는 이 표본에 6° 미만 조각이 없어 갈리지 않는다
   //   (`reavizRound2.test.ts` 가 작은 조각 행으로 잰다).
   barMinHeight: [100],
+  // 2단계 D2a — 직교 축 · 격자 (reaviz `LinearAxis` · `GridlineSeries`). 표본 범주 이름이 짧아 말줄임은 2 자로.
+  ellipsisLength: [2],
+  axisLine: [false],
+  tickLines: [false],
+  tickLabels: [false],
+  gridDirection: ["x", "y"],
+  gridStripes: [true],
+  xAxisPosition: ["start", "center"],
+  yAxisPosition: ["end", "center"],
+  tickSpacing: [120],
 };
 
 /** scene 이 아니라 Preview · Publish 의 실행 상태가 읽는 prop — 「보이는데 안 읽힘」 검사에서 뺀다. */

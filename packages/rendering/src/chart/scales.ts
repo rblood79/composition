@@ -104,6 +104,11 @@ function graphemes(text: string): Iterable<{ segment: string }> {
     : Array.from(text, (segment) => ({ segment }));
 }
 
+/** 사용자에게 한 글자로 보이는 단위 (grapheme) 목록 — 이모지 · 결합 문자를 쪼개지 않는다. */
+export function graphemeList(text: string): string[] {
+  return Array.from(graphemes(text), (g) => g.segment);
+}
+
 /**
  * 가운데 정렬 라벨의 중심을 [lo, hi] 안으로 민다 (라벨이 범위보다 넓으면 그대로). 선 · 면은 첫 · 마지막 점이
  * 축 끝에 놓여 (`edgeBand`) 끝 눈금 글자 · 값 라벨이 축 밖으로 반쯤 나간다 — 안쪽으로 붙여 축 글자 · 차트
