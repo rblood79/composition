@@ -1068,12 +1068,18 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     "Calendar Heatmap",
     "CalendarDays",
     ["캘린더 히트맵", "잔디", "일별 활동", "カレンダー"],
-    { weekStart: 0, showLegend: false },
-    [["monday", "Monday Start", { weekStart: 1 }]],
+    // `calendarView` 를 defaults 에 둬야 프리셋이 서로 배타다 (없으면 월 보기 차트가 「Sunday Start」 로 읽히고, 그 프리셋을
+    //   골라도 해 보기로 돌아오지 않는다). 키가 없는 저장 차트는 `getChartPresetId` 가 year 로 읽는다.
+    { weekStart: 0, calendarView: "year", showLegend: false },
+    [
+      ["monday", "Monday Start", { weekStart: 1 }],
+      // reaviz `CalendarHeatmap` `view="month"` (7단계 D7).
+      ["month", "Month", { calendarView: "month" }],
+    ],
     "Sunday Start",
     // 칸 간격 = `cellPadding` (%) — reaviz `CalendarHeatmap` `padding` 0.3 (2026-12-01). 그전 px `cellGap` 은 그리지
     //   않는다 — 목록에 남기는 것은 저장된 문서가 그 키로 열리게 하려는 것 (binding accepts = 이 목록, 칸은 숨김).
-    ["weekStart", "cellPadding", "cellRadius", "cellGap"],
+    ["weekStart", "calendarView", "cellPadding", "cellRadius", "cellGap"],
   ),
   descriptor(
     "candlestick",
@@ -1292,6 +1298,10 @@ export function getChartPresetId(
     ...props,
     ...(isChartArcWidthType(type)
       ? { arcWidth: props.arcWidth ?? CHART_ARC_WIDTH_DEFAULT[type] }
+      : {}),
+    // calendar 보기 — 7단계 D7 전에 저장된 차트는 키가 없다 (scene 은 `"month"` 가 아니면 해 보기).
+    ...(type === "calendar"
+      ? { calendarView: props.calendarView ?? "year" }
       : {}),
   };
   return (

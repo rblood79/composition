@@ -362,6 +362,7 @@ const FAMILY_ALTERNATIVES: Record<string, unknown[]> = {
   itemValuePosition: ["bottom", "start"],
   // 4단계 D4b — Venn 배치 · 영역 글자 (작은 영역 글자 `displayAllLabels` 는 표본에서 갈리지 않을 수 있어 전용 행으로 잰다).
   vennLayout: ["fixed"],
+  calendarView: ["month"],
   vennLabel: ["sets"],
   // 4단계 D4c — Radial Area 각도 · 면 · 선 · 두께 · 점.
   startAngle: [90],

@@ -459,6 +459,21 @@ const MONTHS = [
   "Nov",
   "Dec",
 ];
+/** 월 보기의 달 이름 — reaviz `CalendarHeatmap` 은 `toLocaleString(…, { month: "long" })`. 여기는 해 보기 (`MONTHS`) 처럼 영어 고정. */
+const MONTHS_LONG = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
 
 /**
  * 날짜 값 → 그날 0 시 (UTC). ADR-312 Decision 9 — 해석은 시간 축과 같은 `chartTimeParser` (`dimensionFormat` ·
@@ -486,6 +501,8 @@ export interface CalendarDay {
 }
 
 export interface CalendarModel {
+  /** 해 보기 (기본) · 월 보기 (reaviz `CalendarHeatmap` `view`, 7단계 D7). */
+  view: "year" | "month";
   days: CalendarDay[];
   weeks: number;
   years: number[];
@@ -494,12 +511,25 @@ export interface CalendarModel {
   weekStart: number;
 }
 
+/**
+ * 날을 주 (열) × 요일 (행) 칸으로 놓는다. `calendarView: "month"` (reaviz `CalendarHeatmap` `view="month"`, 7단계 D7) 는
+ * 같은 칸 배치 (주 = 열) 에 가장 이른 날의 달 하나만 둔다 — reaviz `buildDataScales` 의 `getFirstOfMonth(min)`. reaviz 와
+ * 다르게 둔 것:
+ * - 주 수 = 그 달을 덮는 만큼 (4 ~ 6). reaviz 는 늘 5 주라 6 주에 걸치는 달 (일요일 시작의 2025-03 · 2025-08) 의 끝 날이
+ *   빠진다.
+ * - 앞뒤 달의 날은 그리지도 가리키지도 않는다. reaviz 는 날짜 거르기가 `||` 라 아무것도 거르지 않아 5 주 칸에 든 이웃
+ *   달 날의 값까지 칠한다.
+ * - 색 단계의 폭은 보이는 날 (그 달) 의 값으로 — reaviz 도 넘겨받은 칸 (그 달) 으로 잰다. 전체 데이터로 재면 조용한 달이
+ *   해 전체에 견주어 옅어진다.
+ * - `weekStart` 를 따른다 (reaviz 는 일요일 고정).
+ */
 export function calendarModel(ctx: CategoryContext): CalendarModel | null {
   const { props, rows, input } = ctx;
   const dimension = requireField(input, "Date", props.dimension);
   const metric = requireField(input, "Value", props.metric);
   if (!input.ok || dimension === null || metric === null) return null;
   const ws = Math.round(numberOption(props.weekStart, 0, 0, 1));
+  const view = props.calendarView === "month" ? "month" : "year";
   const byDay = new Map<number, { v: number; rows: number[] }>();
   const parse = chartTimeParser(props);
   rows.forEach((row, i) => {
@@ -516,15 +546,29 @@ export function calendarModel(ctx: CategoryContext): CalendarModel | null {
     prev.rows.push(i);
   });
   const keys = [...byDay.keys()].sort((a, b) => a - b);
-  const years = [
-    ...new Set(keys.map((k) => new Date(k).getUTCFullYear())),
-  ].sort((a, b) => a - b);
+  const first = keys.length ? new Date(keys[0]) : null;
+  const years =
+    view === "month"
+      ? first
+        ? [first.getUTCFullYear()]
+        : []
+      : [...new Set(keys.map((k) => new Date(k).getUTCFullYear()))].sort(
+          (a, b) => a - b,
+        );
   const multi = years.length > 1;
   const days: CalendarDay[] = [];
-  if (keys.length) {
-    const ranges: [number, number][] = multi
-      ? years.map((y) => [Date.UTC(y, 0, 1), Date.UTC(y, 11, 31)])
-      : [[keys[0], keys[keys.length - 1]]];
+  if (first) {
+    const ranges: [number, number][] =
+      view === "month"
+        ? [
+            [
+              Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), 1),
+              Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0),
+            ],
+          ]
+        : multi
+          ? years.map((y) => [Date.UTC(y, 0, 1), Date.UTC(y, 11, 31)])
+          : [[keys[0], keys[keys.length - 1]]];
     ranges.forEach(([a, b], yi) => {
       const start = a - ((new Date(a).getUTCDay() - ws + 7) % 7) * DAY;
       for (let t = a; t <= b; t += DAY) {
@@ -544,6 +588,7 @@ export function calendarModel(ctx: CategoryContext): CalendarModel | null {
   for (const d of days) weeks = Math.max(weeks, d.week + 1);
   const vals = days.map((d) => d.value).filter(Number.isFinite);
   return {
+    view,
     days,
     weeks,
     years,
@@ -582,16 +627,20 @@ export function calendarScene(ctx: CategoryContext) {
   const multi = model.years.length > 1;
   const days = model.days.filter((d) => d.year >= firstYear);
   const nYears = Math.max(1, yearsShown);
-  const leftW = Math.max(
-    22,
-    Math.max(
-      ...[1, 3, 5].map((r) =>
-        approxTextWidth(WEEKDAYS[(r + ws) % 7], fontSize),
-      ),
-    ) +
-      10 +
-      (multi ? approxTextWidth("2025", fontSize) + 6 : 0),
-  );
+  const month = model.view === "month";
+  // 월 보기는 요일 이름이 없다 — reaviz `CalendarHeatmap` 의 y 축 글자 `format` 이 month 에서 `() => null`.
+  const leftW = month
+    ? 0
+    : Math.max(
+        22,
+        Math.max(
+          ...[1, 3, 5].map((r) =>
+            approxTextWidth(WEEKDAYS[(r + ws) % 7], fontSize),
+          ),
+        ) +
+          10 +
+          (multi ? approxTextWidth("2025", fontSize) + 6 : 0),
+      );
   const blockH = (outer.h - (multi ? 4 : 0)) / nYears;
   const room = Math.max(
     0,
@@ -687,11 +736,12 @@ export function calendarScene(ctx: CategoryContext) {
     const y = top0 + (d.year - firstYear) * blockH + topH / 2;
     if (prev && prev.y === y && x - prev.x < monthW) continue;
     prev = { x, y };
+    // 월 보기 = 긴 이름 하나 (reaviz 는 x 축 눈금 1 개 · `month: "long"`). 자리는 해 보기처럼 위 줄 — reaviz 는 아래 축.
     texts.push({
       kind: "text",
       x: r2(x),
       y: r2(y),
-      text: MONTHS[dt.getUTCMonth()],
+      text: (month ? MONTHS_LONG : MONTHS)[dt.getUTCMonth()],
       anchor: "start",
       baseline: "middle",
       role: "tick",
@@ -699,7 +749,7 @@ export function calendarScene(ctx: CategoryContext) {
   }
   for (let yi = 0; yi < nYears; yi++) {
     const blockTop = top0 + yi * blockH;
-    if (step >= fontSize * 0.55)
+    if (!month && step >= fontSize * 0.55)
       for (const r of [1, 3, 5])
         texts.push({
           kind: "text",

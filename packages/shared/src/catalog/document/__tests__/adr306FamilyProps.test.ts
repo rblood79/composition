@@ -223,6 +223,10 @@ describe("ADR-306 G3 — family prop 전달 목록 하나 (R2)", () => {
         // 4단계 D4b — Venn (reaviz `VennDiagram` `type` · `VennLabel` `labelType`).
         "vennLayout",
         "vennLabel",
+        // 6단계 D6 — Radial Bar 둥근 막대 (reaviz `RadialBar` `curved`).
+        "curvedBars",
+        // 7단계 D7 — Calendar 월 보기 (reaviz `CalendarHeatmap` `view`).
+        "calendarView",
         // 4단계 D4c — Radial Area 선 끄기 (reaviz `RadialAreaSeries` `line`) · radial 기준선 (`RadialValueMarker`).
         "showLine",
         "referenceLines",

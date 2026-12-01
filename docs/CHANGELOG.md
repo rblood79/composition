@@ -14,6 +14,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > - [CHANGELOG-2026-H1-archived.md](./CHANGELOG-2026-H1-archived.md) — 2026-02-22 ~ 06-30 (209 엔트리)
 > - [CHANGELOG-2025-archived.md](./CHANGELOG-2025-archived.md) — 2025 + 2026-02-15 이전 in-progress mixed 분량 (2026-05-15 아카이빙)
 
+## [Chart Calendar 월 보기 — reaviz `CalendarHeatmap` `view="month"`] - 2026-12-02
+
+사용자 「기본값과 옵션까지 둘다」 의 마지막 단계 (D7). D1 ~ D7 이 모두 반영됐다.
+
+### Added
+
+- **Calendar Heatmap 「Calendar View」 칸** (`calendarView`: Year · Month, 프리셋 「Month」): 월 보기는 해 보기와 같은 칸 배치 (주 = 열 · 요일 = 행) 에 가장 이른 날의 달 하나를 둔다. 요일 이름은 없고, 위에 달 이름 하나 (「January」) 가 있다 (reaviz 처럼).
+  - 다르게 둔 것: 주 수는 그 달을 덮는 만큼 (4 ~ 6). reaviz 는 5 주 고정이라 6 주에 걸치는 달 (일요일 시작의 2025-03) 의 30 · 31 일이 빠진다. 앞뒤 달의 날은 그리지도 가리키지도 않는다 (reaviz 는 같은 주 칸이면 이웃 달 값도 칠한다). 색 단계는 그 달 값으로 잰다. 「Week Start」 를 따른다 (reaviz 는 일요일 고정). 달 이름은 해 보기처럼 위 줄에 둔다 (reaviz 는 아래 축).
+  - 프리셋이 서로 배타가 되도록 `calendarView: "year"` 를 종류 기본값에 둔다. 키가 없는 저장 차트는 Year (「Sunday Start」) 로 읽는다.
+  - 위치: `families/matrix/grid.ts` (`calendarModel` · `calendarScene`) · `authoring.ts` (프리셋 · `getChartPresetId`) · `types.ts` · `Chart.binding.ts`
+
 ## [Chart Radial Bar 새 종류 — reaviz `RadialBarChart` (`radialColumn`)] - 2026-12-02
 
 사용자 「기본값과 옵션까지 둘다」 의 6단계 (D6) — 범주 = 원 둘레 칸, 값 = 안 반지름에서 바깥으로 뻗는 막대. 기존 `radial` (Recharts `RadialBar` — 범주 = 고리, 값 = 호 길이) 과 축이 반대라 새 종류다.

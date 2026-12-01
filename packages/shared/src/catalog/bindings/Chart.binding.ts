@@ -740,6 +740,18 @@ export const chartBinding: PrimitiveBinding = {
         step: 1,
         visibleWhen: readingIs("weekStart"),
       },
+      // reaviz `CalendarHeatmap` `view` (7단계 D7) — `view` 는 뜻이 넓어 종류 이름을 붙인 키.
+      calendarView: {
+        kind: "enum",
+        label: "Calendar View",
+        section: "appearance",
+        options: [
+          { value: "year", label: "Year" },
+          { value: "month", label: "Month" },
+        ],
+        defaultWhen: [{ when: readingIs("calendarView"), value: "year" }],
+        visibleWhen: readingIs("calendarView"),
+      },
       cellGap: {
         kind: "number",
         label: "Cell Gap",

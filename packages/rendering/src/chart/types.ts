@@ -544,6 +544,11 @@ export interface ChartProps {
   legendLabels?: readonly string[];
   /** 주 시작 요일 (calendar — 0 일요일 · 1 월요일, 기본 0). */
   weekStart?: number;
+  /**
+   * 보기 (calendar — reaviz `CalendarHeatmap` `view`, 7단계 D7): year = 날짜 범위 전체 (기본), month = 가장 이른 날의
+   * 달 하나 (요일 이름 없음 · 달 긴 이름). 값이 없으면 year (코드 `??` — binding 기본값은 모든 종류에 들어간다).
+   */
+  calendarView?: "year" | "month";
   /** 칸 사이 틈 px (calendar, 기본 2.5). */
   cellGap?: number;
   /** 시가 · 고가 · 저가 · 종가 · 거래량 필드 (candlestick — 종가 필수). */
