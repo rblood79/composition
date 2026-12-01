@@ -428,6 +428,13 @@ export type CatalogBoundRows = readonly CatalogBoundRow[] & {
    * the rows whose field is that item's key.
    */
   readonly levelParent?: string;
+  /**
+   * ADR-327 Decision 9 · 사용자 결정 2 — a Chart's rows that are not its query's whole: `refused`
+   * (past the row cap — no rows, as a Table), `failed` (a page did not come · did not go on — no
+   * rows), `loading` (the next pages are coming — the rows so far, marked), `incomplete` (an
+   * answer with no total and no pages declared — the rows that came, marked as maybe part).
+   */
+  readonly notice?: "refused" | "failed" | "loading" | "incomplete";
   /** ADR-284 — the binding's view result (absent = no view). */
   readonly view?: CatalogViewResultMeta;
   /** The Table sort the rows are already in (the row source ordered them before its window). */
@@ -4448,7 +4455,7 @@ export function resolveCatalogNode(
       row?: CatalogBoundRow;
       rowStart?: boolean;
       rowLabel?: CatalogRowLabel;
-      records?: readonly CatalogBoundRow[];
+      records?: CatalogBoundRows;
       /**
        * The owned row template (a bound collection's first own item, 2026-10-14) whose positions
        * this projects: its literal content writes are its sample content, not the row's.
@@ -4716,10 +4723,18 @@ export function resolveCatalogNode(
       if (loading !== undefined) props.isLoading = loading;
     } else if (ownLoading && LOADING_STATE_TYPES.has(templateType))
       props.loadingState = ownLoading;
-    if (rowing?.records)
+    if (rowing?.records) {
       props.data = rowing.records.map(
         (record) => record.values,
       ) as unknown as PropValue;
+      // (ADR-327 Decision 4 — each row's key as a Table of the collection reads it, beside the rows:
+      //  the Chart's selection · `!item` read it — `chartRowKeys`. Run time only, not the document.)
+      props.dataKeys = rowing.records.map(
+        (record) => record.key,
+      ) as unknown as PropValue;
+      // (ADR-327 Decision 9 — rows not known to be the query's whole: the Chart says so.)
+      if (rowing.records.notice) props.dataNotice = rowing.records.notice;
+    }
     // (ADR-278: a path patch's display state sits between the instance root layer's and the
     // template node's — the Components page opens an overlay origin's body with `open`.)
     const shownState =

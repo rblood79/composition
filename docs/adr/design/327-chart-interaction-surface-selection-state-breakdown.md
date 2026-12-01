@@ -1,6 +1,6 @@
 # ADR-327 breakdown — Chart 상호작용 표면
 
-> 본문: [327-chart-interaction-surface-selection-state.md](../327-chart-interaction-surface-selection-state.md). 실측 기준 HEAD `eb998fd29` (2026-12-01). 줄 번호는 Phase 0 에서 다시 대조한다 — 다른 세션의 reaviz 작업이 같은 파일을 고치는 중이다.
+> 본문: [327-chart-interaction-surface-selection-state.md](../327-chart-interaction-surface-selection-state.md). 실측 기준 HEAD `eb998fd29` (2026-12-01), Phase 0 재대조 HEAD `2f8b1a068` (2026-12-02 — reaviz D7 뒤, §2 의 줄 번호는 이 기준).
 
 ## 1. 전제 점검 (fork 4 질문)
 
@@ -13,25 +13,26 @@
 
 ## 2. 코드 사실 → 바꿀 자리
 
-| 사실 | 지금                                                                                                             | 바꿀 것                                                                                | Phase |
-| ---- | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | :---: |
-| F6   | `componentInteractionSpecs.ts` 에 Chart 없음                                                                     | `Chart: { concepts: [multiSelection, action, chartSeriesVisibility, chartHighlight] }` |   3   |
-| F7   | `boundRowsOf` 의 `"records"` 가지 — `key: String(index)` (`dataBinding.ts:1211-1213`)                            | key = key 열의 값 그대로 — `idKey` → Table 과 같은 기본 순서 (§4.1)                    |   1   |
-| F8   | `itemsContext` → `itemsByKeys(collectionId, keys)` (`catalogPreviewInteractions.ts:1342`)                        | owner 가 Chart 면 그 Chart 의 표식 항목 provider                                       |   1   |
-| F9   | 숨김 prop 없음 · `highlight` 는 작성값                                                                           | `hiddenSeries` · `defaultHiddenSeries` · `legendToggle` · `highlight` state            |   4   |
-| F10  | 기존 7 종류 = `TooltipScene.bands` (범주 띠), family = `ChartScene.targets`                                      | 기존 7 종류도 `targets` 를 낸다. DOM host 둘이 같은 hook 으로 hover · 키보드 · 선택    |   2   |
-| F11  | `loadsWhole` 에 Chart 없음 (`catalogPreviewSession.ts:2681`) · 재현됨                                            | Chart 가 읽는 조회의 완료 여부로 판정 (§4.3)                                           |   1   |
-| F12  | 검색 = Table 자기 조건 (`tableStateQuery.ts:68-75`)                                                              | 범위에 든 Table 은 범위 트리 root 조건으로 (`filterScopeSession.ts` `assign`)          |   5   |
-| F4   | 로컬 `"records"` 읽기가 범위 조건을 건너뜀 (`dataBinding.ts:1211`)                                               | 조건 적용 뒤 돌려준다 — 서버가 적용한 응답은 다시 거르지 않는다 (§4.4)                 |   1   |
-| F13  | 범례가 범주인 종류의 시리즈 identity 는 하나 (`layout.ts:65`)                                                    | 숨김 값 = 범례 항목 identity (§5)                                                      |   4   |
-| F14  | 대상 생성이 `showTooltip` 에 묶임 (`families/kpi.ts:716` · `category/common.ts:120` · `FamilySceneHost.tsx:536`) | 선택 · 실행이 있으면 대상을 낸다 (§5)                                                  |   2   |
-| F15  | 로컬 검색의 일치 방식 · 순위 (`dataBinding.ts:884-892`)                                                          | 범위 검색 조건이 일치 방식을 싣는다 (§4.4)                                             |   5   |
-| F16  | 범위 트리를 주소 · 저장소에 통째로 기록 (`filterScopeSession.ts:370-380`)                                        | 검색 조건은 기록 · 복원에서 뺀다 (§4.4)                                                |   5   |
-| F17  | 패널 값 고르기의 `!item` 필드 = 원본 schema (`CatalogInteractionsPanel.tsx:136-148`)                             | 항목 필드 함수 하나를 runtime 과 패널이 읽는다 (§4.2)                                  |   3   |
+| 사실 | 지금                                                                                                                                                                                                                                                              | 바꿀 것                                                                                | Phase |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | :---: |
+| F6   | `componentInteractionSpecs.ts` 에 Chart 없음                                                                                                                                                                                                                      | `Chart: { concepts: [multiSelection, action, chartSeriesVisibility, chartHighlight] }` |   3   |
+| F7   | `boundRowsOf` 의 `"records"` 가지 — `key: String(index)` (`dataBinding.ts:1213`) · 중복 번호 `"items"` 가지 `1432`                                                                                                                                                | key = key 열의 값 그대로 — `idKey` → Table 과 같은 기본 순서 (§4.1)                    |   1   |
+| F8   | `itemsContext` → `itemsByKeys(collectionId, keys)` (`catalogPreviewInteractions.ts:1342`)                                                                                                                                                                         | owner 가 Chart 면 그 Chart 의 표식 항목 provider                                       |   1   |
+| F9   | 숨김 prop 없음 · `highlight` 는 작성값                                                                                                                                                                                                                            | `hiddenSeries` · `defaultHiddenSeries` · `legendToggle` · `highlight` state            |   4   |
+| F10  | 기존 7 종류 = Recharts `Tooltip` · `accessibilityLayer` (`RechartsChart.tsx:1238` · `1468`) — scene 의 띠는 `TooltipScene.bands` (`types.ts:1299`), family = `ChartScene.targets` (`types.ts:1343`)                                                               | 기존 7 종류도 `targets` 를 낸다. DOM host 둘이 같은 hook 으로 hover · 키보드 · 선택    |   2   |
+| F11  | `loadsWhole` 에 Chart 없음 (`catalogPreviewSession.ts:2681`) · 재현됨                                                                                                                                                                                             | Chart 가 읽는 조회의 완료 여부로 판정 (§4.3)                                           |   1   |
+| F12  | 검색 = Table 자기 조건 (`tableStateQuery.ts:68-75`)                                                                                                                                                                                                               | 범위에 든 Table 은 범위 트리 root 조건으로 (`filterScopeSession.ts` `assign`)          |   5   |
+| F4   | 로컬 `"records"` 읽기가 범위 조건을 건너뜀 (`dataBinding.ts:1211`)                                                                                                                                                                                                | 조건 적용 뒤 돌려준다 — 서버가 적용한 응답은 다시 거르지 않는다 (§4.4)                 |   1   |
+| F13  | 범례가 범주인 종류의 시리즈 identity 는 하나 (`layout.ts:65`)                                                                                                                                                                                                     | 숨김 값 = 범례 항목 identity (§5)                                                      |   4   |
+| F14  | 대상 생성이 `showTooltip` 에 묶임 (`families/kpi.ts:716` · `1013` · `1358` · `category/common.ts:120` · `FamilySceneHost.tsx:537`)                                                                                                                                | 선택 · 실행이 있으면 대상을 낸다 (§5)                                                  |   2   |
+| F15  | 로컬 검색의 일치 방식 · 순위 (`dataBinding.ts:884-892`)                                                                                                                                                                                                           | 범위 검색 조건이 일치 방식을 싣는다 (§4.4)                                             |   5   |
+| F16  | 범위 트리를 주소 · 저장소에 통째로 기록 (`filterScopeSession.ts:370-380`)                                                                                                                                                                                         | 검색 조건은 기록 · 복원에서 뺀다 (§4.4)                                                |   5   |
+| F17  | 패널 값 고르기의 `!item` 필드 = 원본 schema (`CatalogInteractionsPanel.tsx:136-148`)                                                                                                                                                                              | 항목 필드 함수 하나를 runtime 과 패널이 읽는다 (§4.2)                                  |   3   |
+| F18  | (Phase 0 발견) 다중 시리즈 family 의 `targets` 도 범주 열 단위 (`category/lines.ts:515` stream `col-k` · `category/sonar.ts:144`) · bar scene 의 rect 는 시리즈 팔레트 번호 (`seriesIndex` — modulo) 만 들고 범주 · 시리즈 identity 가 없다 (`types.ts:983-1006`) | 대상 = 띠, 선택 = 띠 안 표식 부분 (§3.1) · mark identity (Phase 2)                     |   2   |
 
 ## 3. 선택 단위 · key · 항목 (형태별 — 43 종류)
 
-key 종류는 Chart 종류가 아니라 **형태 + 키 역할이 채워졌는가** 로 정한다 (리뷰 m3). 행 정책 (`CHART_FORMS` — `roles.ts:246`, 2026-12-01 출력) 이 기본이고 이 표가 정본이다. Phase 0 이 fixture (`adr327SelectionUnits.test.ts`) 로 고정한다 — 종류 · 형태를 더하면 표도 고쳐야 통과한다.
+key 종류는 Chart 종류가 아니라 **형태 + 키 역할이 채워졌는가** 로 정한다 (리뷰 m3). 행 정책 (`CHART_FORMS` — `roles.ts:251`) 이 기본이고 이 표가 정본이다 — 44 종류 (2026-12-02 재대조, D6 `radialColumn` 포함). Phase 0 fixture (`packages/rendering/src/chart/__tests__/adr327SelectionUnits.test.ts`) 가 같은 표를 코드로 들고 종류 · 형태 · 정책이 `CHART_FORMS` 와 같은지 본다 — 종류 · 형태를 더하면 표도 고쳐야 통과한다.
 
 key 종류:
 
@@ -39,34 +40,51 @@ key 종류:
 - **group** — 같은 키 역할 값의 행을 합친 표식. key = 키 역할 값의 JSON 배열 (`seriesIdentity()` 와 같은 방식). 항목 = 키 역할 열 + 더한 값.
 - **derived** — 계산 표식. key = 표식 id. 항목 = 계산 값. 원본 행은 `ChartTarget.rows`.
 
-| 종류                                                                                  | 형태 · 정책                                                                                 | 선택 단위                                                  | key                                 |
-| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ----------------------------------- |
-| bar · line · area · radar · sonar · radialArea · stream · skyline · marimekko         | group: sum [dimension, color]                                                               | 표식 하나 (범주 × 시리즈) — 결정 1                         | group                               |
-| 위 종류의 columns 형태                                                                | columns: sum [dimension]                                                                    | 표식 하나 (범주 × 값 열)                                   | group — [범주, 열 이름]             |
-| pie · radial                                                                          | sum [dimension, color]                                                                      | 조각 · 고리                                                | group                               |
-| scatter · radialScatter · map · waterfall · candlestick · parallel                    | row                                                                                         | 점 · 단계 · 봉 · 선                                        | row                                 |
-| beeswarm                                                                              | sample (점 = 행)                                                                            | 점                                                         | row                                 |
-| lollipop · segmented · waffle · funnel · bubble · barList · pareto · venn · wordCloud | sum [dimension]                                                                             | 항목                                                       | group                               |
-| bullet · dumbbell                                                                     | sum [dimension]                                                                             | 항목 (행 띠)                                               | group                               |
-| sparkline                                                                             | sum [dimension] — 범주 있음 / 범주 없음 (묶지 않음 — `roles.ts:322-325`)                    | 점                                                         | 범주 있음 = group · 범주 없음 = row |
-| bump · slope                                                                          | sum [dimension, color] · pair [color]                                                       | 선 (항목) — 점이 아니라 선                                 | group — [color]                     |
-| heatmap                                                                               | sum [dimension, rowField]                                                                   | 칸                                                         | group                               |
-| calendar                                                                              | sum [dimension]                                                                             | 날짜 칸                                                    | group                               |
-| histogram                                                                             | sample · binned                                                                             | 구간 막대                                                  | derived (구간 시작 · 끝)            |
-| box · ridgeline                                                                       | sample                                                                                      | 상자 · 능선 (범주)                                         | group — [범주]                      |
-| treemap · sunburst                                                                    | sum [pathFields]                                                                            | 노드                                                       | group — 경로 값                     |
-| sankey · chord                                                                        | sum [sourceField, targetField]                                                              | 노드 + 흐름 (두 종류의 대상)                               | group — [이름] · [출발, 도착]       |
-| gauge                                                                                 | sum [dimension] — 범주 있음 (대상 여럿 — `families/kpi.ts`) / 범주 없음 (모든 행이 한 항목) | 범주 있음 = 게이지 하나 · 범주 없음 = 없음 (`onAction` 만) | 범주 있음 = group · 범주 없음 = —   |
-| meter                                                                                 | sum []                                                                                      | 없음 — `onAction` 만                                       | —                                   |
+| 종류                                                                                         | 형태 · 정책                                                                                 | 선택 단위                                                  | key                                                                                                    |
+| -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| bar · line · area · radar · sonar · radialArea · radialColumn · stream · skyline · marimekko | group: sum [dimension, color]                                                               | 표식 하나 (범주 × 시리즈) — 결정 1 (확정 2026-12-02)       | group                                                                                                  |
+| 위 종류의 columns 형태                                                                       | columns: sum [dimension]                                                                    | 표식 하나 (범주 × 값 열)                                   | group — [범주, 열 이름]                                                                                |
+| pie · radial                                                                                 | sum [dimension, color]                                                                      | 조각 · 고리                                                | group                                                                                                  |
+| scatter · radialScatter · map · waterfall · candlestick · parallel                           | row                                                                                         | 점 · 단계 · 봉 · 선                                        | row                                                                                                    |
+| scatter 의 columns 형태                                                                      | row (행 × 값 열)                                                                            | 점                                                         | row — [행 key, 열 이름]                                                                                |
+| beeswarm                                                                                     | sample (점 = 행)                                                                            | 점                                                         | row                                                                                                    |
+| lollipop · segmented · waffle · funnel · bubble · barList · pareto · venn · wordCloud        | sum [dimension]                                                                             | 항목                                                       | group                                                                                                  |
+| bullet · dumbbell                                                                            | sum [dimension]                                                                             | 항목 (행 띠)                                               | group                                                                                                  |
+| sparkline                                                                                    | sum [dimension] — 범주 있음 / 범주 없음 (묶지 않음 — `roles.ts:322-325`)                    | 점                                                         | 범주 있음 = group · 범주 없음 = row                                                                    |
+| bump · slope                                                                                 | sum [dimension, color] · pair [color]                                                       | 선 (항목) — 점이 아니라 선                                 | group — [color]                                                                                        |
+| heatmap                                                                                      | sum [dimension, rowField]                                                                   | 칸                                                         | group                                                                                                  |
+| calendar                                                                                     | sum [dimension]                                                                             | 날짜 칸                                                    | group                                                                                                  |
+| histogram                                                                                    | sample (값 = 표본) · binned (summed [binStart, binEnd, color])                              | 구간 막대                                                  | sample = derived · binned = group                                                                      |
+| box · ridgeline                                                                              | sample                                                                                      | 상자 · 능선 (범주)                                         | group — [범주]                                                                                         |
+| treemap · sunburst                                                                           | sum [pathFields]                                                                            | 노드                                                       | group — 경로 값                                                                                        |
+| sankey · chord                                                                               | sum [sourceField, targetField]                                                              | 노드 + 흐름 (두 종류의 대상)                               | 노드 = [노드 이름] (출발 · 도착 어느 열이든 — 도착으로만 나오는 노드 포함) · 흐름 = group [출발, 도착] |
+| gauge                                                                                        | sum [dimension] — 범주 있음 (대상 여럿 — `families/kpi.ts`) / 범주 없음 (모든 행이 한 항목) | 범주 있음 = 게이지 하나 · 범주 없음 = 없음 (`onAction` 만) | 범주 있음 = group · 범주 없음 = —                                                                      |
+| meter                                                                                        | sum []                                                                                      | 없음 — `onAction` 만                                       | —                                                                                                      |
 
 규칙:
 
-- 키 역할이 비어 행 정책이 묶지 않는 형태 (`applyChartRowPolicy` 가 입력 그대로 돌려주는 경우) 는 행 하나가 대상 하나다 — key 는 row.
+- 키 역할이 비어 행 정책이 묶지 않는 형태 (`applyChartRowPolicy` 가 입력 그대로 돌려주는 경우) 는 행 하나가 대상 하나다 — key 는 row. 이 경우는 스스로 합치지 않는 (`grouped` 아닌) `sum` 형태에서 선택 키 역할이 빌 때뿐이다 (sparkline · gauge — `families/rowPolicy.ts` 가 키 하나라도 비면 그대로 돌려준다). 스스로 합치는 형태 (시리즈 격자 · histogram binned) 는 빈 시리즈도 한 값으로 묶는다 — 단위가 그대로다 (fixture 의 손계산 행 3 이 고정).
 - 대상이 하나뿐인 형태는 선택 대상이 아니다 — `onAction` 의 key 는 빈 문자열, 항목은 그 대상의 합친 행.
 
 - 예산이 만든 「기타」 묶음 (`CHART_OTHERS_COLOR_INDEX`) 과 집계 bucket 은 선택 대상이 아니다 (R4).
 - 창 (window) 밖 표식의 key 는 선택에 남는다 — 그리지만 않는다.
 - `selectionMode: "none"` 이면 대상은 hover · 키보드만 한다 (지금과 같다).
+
+### 3.1 대상과 선택 단위 (Phase 0 R1 — F18)
+
+R1 시제품 (2026-12-02) 의 발견: 다중 시리즈 종류의 hover · 키보드 대상은 family 에서도 **범주 띠** 다 (stream `col-k` · sonar 의 칸 — 툴팁이 그 범주의 시리즈를 모두 나열). bar 의 scene 도 띠 (`tooltip.bands` — 범주 · 띠 rect · 시리즈별 entries) 와 그 안 rect mark 를 낸다. 결정 1 (표식 하나) 을 「대상 = 표식」 으로 옮기면 지금 툴팁 · 방향키가 바뀐다 (HC1 위반). 그래서:
+
+- **대상 (`ChartTarget`) = 그 종류의 지금 hover 단위 그대로** — 히트 모양도 지금 scene 의 것 (`tooltip.ts`):
+  - bar · line · area = 직교 범주 띠 (`buildBandTooltip` — 히트 rect, entries = 그 범주의 시리즈 전부).
+  - radar = 범주 하나의 **각도 부채꼴** (`buildPolarBandTooltip` — rect 없음 · `arc` 로 히트, entries = 시리즈 전부). 직사각 띠가 아니다.
+  - radial = **고리 하나** (`buildRingTooltip` — 반지름 `ring` 으로 히트, 누적이면 고리 안에 시리즈가 각도로 쌓인다).
+  - pie = 조각 (각도 `arc`).
+  - scatter = 점 하나 = 행 하나 (Recharts `ScatterChart` 의 점 툴팁 — ADR-217).
+  - 방향키는 대상 사이를 옮긴다 (지금과 같다). Phase 2 의 G2 는 종류마다 이 단위 · 히트 모양이 그대로인지 본다.
+- **선택 단위 = 대상 안의 표식 부분.** 시리즈가 둘 이상인 대상 — bar · line · area 의 띠, radar 의 부채꼴, 다중 시리즈 radial 의 고리, family 의 stream · sonar 열 · bump 의 시점 열 (Phase 1 실측) — 은 `parts` (표식마다 `selectKey` · 히트 모양: 막대 rect · 선 · 면의 점 · radar 꼭짓점 · radial 고리 안 시리즈 호) 를 든다. 포인터 클릭은 누른 자리의 부분을 고르고 (대상 안이지만 표식 밖이면 아무것도 고르지 않는다), 키보드는 대상 안에서 부분을 옮긴다 (§6 초안). 시리즈 하나인 대상 · pie 조각 · scatter 의 점 (row) 은 대상 = 부분 하나라 차이가 없다.
+- **툴팁은 대상 단위 그대로**, 가리킨 · 고른 부분의 줄만 강조한다 — `selectionMode: "none"` 이면 지금과 같다 (HC1).
+- mark 의 identity (범주 · 시리즈) 는 지금 scene 에 없다 — rect 의 `seriesIndex` 는 팔레트 번호 (modulo) 다. Phase 2 가 mark · 부분에 identity 를 싣는다.
+- go 판정: scene 수준 (띠 ↔ rect 포함 관계 — 2 시리즈 bar, 띠 3 · rect 5 — `adr327SelectionUnits.test.ts` 「§3.1 R1」 이 고정) 까지. host 교체 (Recharts `Tooltip` · `accessibilityLayer` 를 끄고 공용 대상 hook — 대상을 늘 내므로 선택을 켜지 않은 Chart 도 바뀐다) 의 브라우저 확인은 G2 의 항목이고, 다르면 G0 의 no-go 대안 (Decision 2 를 host 별 단위로) 을 G2 가 이어받는다 (본문 Gates).
 
 ## 4. 데이터 경로
 
@@ -101,6 +119,7 @@ key 종류:
   - **더 읽을 수 있음** — 다음 cursor · 페이지가 있다. 상한까지 다음 페이지를 읽는다 (`loadAll` 의 상한). 상한을 넘으면 사용자 결정 2 (권장 — 거부 + 알림).
   - **끝을 알 수 없음** — total 도 페이지 선언도 없다. 다음 페이지를 요청할 수 없다. 전체로 읽지 않는다 (ADR-325 사용자 결정 2026-11-27): 사용자 결정 2 (권장 — 받은 행을 그리고 진단 `rows.incomplete` 로 「일부만일 수 있음」 을 Builder 패널과 실행 화면에 표시). Table 이 같은 응답에서 하는 처리를 Phase 0 에서 확인해 맞춘다.
 - HC5: 후속 페이지 요청은 필요한 요청이다. 중복 (같은 조회 · 같은 cursor 를 두 번) 만 0 으로 센다.
+- Phase 0 실측 (2026-12-02): 「끝을 알 수 없음」 은 endpoint 경로에 템플릿 (`{{ filterText }}` 등) 이 있을 때만 재현된다 — 템플릿 없는 `/orders` 는 열 때 요청되지 않아 Chart 가 Builder 의 행 (5) 을 그렸다. 프로브는 요청이 나갔음을 같이 본다 (`adr327ChartWholeRead.test.tsx`).
 
 ### 4.4 범위 조건 · 검색 (Decision 10)
 
@@ -135,7 +154,7 @@ key 종류:
 Chart 의 그림 영역 요소 하나 (family host 의 `div[data-chart-targets]` · 기존 7 종류의 host) 만 직접 다룬다.
 
 1. **속성**: `tabIndex="0"` (이미 있음) · `aria-label` (이미 있음) · 선택이 켜진 Chart 에서 `role="listbox"` · `aria-multiselectable` (`multiple` 일 때) · `aria-activedescendant` (가리킨 대상의 option id). 가리킨 대상과 고른 대상만 화면 낭독 전용 `role="option"` 요소로 낸다 (`aria-selected` · 이름 = 툴팁 제목 + 줄). 결정 4 가 「알림 영역만」 이면 이 줄은 `role="status"` 하나로 줄어든다.
-2. **키** (그림 영역에 focus 가 있을 때): 방향키 (대상 이동 — 이미 있음) · Enter (`onAction`) · Space (선택 토글) · Esc (선택 지우기 — `disallowEmptySelection` 이면 무시). 범위 선택 (brush) 이 켜져 있고 범위가 잡혀 있으면 Enter · Esc 는 범위가 먼저 받는다 (지금 순서 — `FamilySceneHost.tsx:559-570`). Shift + 방향키는 범위 선택의 것.
+2. **키** (그림 영역에 focus 가 있을 때): 방향키 (대상 이동 — 이미 있음) · 다중 시리즈 대상 안의 부분 이동 (§3.1, Phase 0 추가 — 키는 Phase 3 에서 정한다: 지금 `FamilySceneHost.tsx:576` 은 아래 · 오른쪽을 같은 「다음 대상」 으로 읽어, 위 · 아래를 부분 이동에 쓰면 `selectionMode` 에 따라 키 뜻이 바뀐다. 대상 = 띠 · 부분 = 표식은 2 차원이라 사용자 결정 4 의 listbox (1 차원) 와 맞추려면 부분을 한 줄 순서로 두거나 grid 패턴을 쓴다 — 결정 4 를 이 모양으로 묻는다) · Enter (`onAction`) · Space (선택 토글) · Esc (선택 지우기 — `disallowEmptySelection` 이면 무시). 범위 선택 (brush) 이 켜져 있고 범위가 잡혀 있으면 Enter · Esc 는 범위가 먼저 받는다 (지금 순서 — `FamilySceneHost.tsx:559-570`). Shift + 방향키는 범위 선택의 것.
 3. **포인터**: 클릭 (누른 대상 선택 · `single` 은 바꿈, `multiple` 은 토글) · 더블클릭 또는 `selectionMode: "none"` 의 클릭 (`onAction`). 범위 선택의 끌기 (4 px 넘게 움직임) 와 구분한다 — 움직이지 않은 pointerup 만 클릭이다. 범위가 잡혀 있는 동안의 클릭은 범위를 지운다 (지금 동작).
 4. **범례**: 토글이 켜지면 범례 항목은 RAC `ToggleButton` 으로 그린다 — 직접 다루는 속성 없음 (예외 아님).
 
@@ -145,7 +164,7 @@ Chart 의 그림 영역 요소 하나 (family host 의 `div[data-chart-targets]`
 
 ## 7. Phase
 
-### Phase 0 — 재현 · 단위 표 · 시제품 (G0)
+### Phase 0 — 재현 · 단위 표 · 시제품 (G0) — 닫힘 2026-12-02 (§10)
 
 - F1 ~ F17 줄 번호 재대조 (reaviz 작업 커밋 뒤).
 - live: 「Table 행 선택 → 변수 → Chart 의 보기 조건」 을 지금 어휘로 만들어 실행 (F2 · F3 의 조합 확인).
@@ -157,7 +176,7 @@ Chart 의 그림 영역 요소 하나 (family host 의 `div[data-chart-targets]`
 - 코드 뷰 (ADR-285) · 패널이 새 prop · handler 를 받는 자리 조사.
 - 사용자 결정 1.
 
-### Phase 1 — 데이터 (G1)
+### Phase 1 — 데이터 (G1) — 닫힘 2026-12-02 (§10)
 
 | 파일                                                                           | 변경                                                        |
 | ------------------------------------------------------------------------------ | ----------------------------------------------------------- |
@@ -169,7 +188,7 @@ Chart 의 그림 영역 요소 하나 (family host 의 `div[data-chart-targets]`
 
 - 회귀: 행 key 원복 RED · 뷰 상태 (창 · 확대) 테스트 그대로. HC1 은 같은 유효 행 입력으로 잰다 — 기존 Chart fixture 에 같은 행을 직접 주고 snapshot 차이 0.
 - 유효 행이 바뀌는 두 수리 (수리 검증 m2) 는 수리된 결과가 기대값이다 — 범위 조건: 같은 범위의 Table 이 보이는 행과 Chart 가 받는 행이 같다 (프로브: 6 → 1, Bar 표식 6 → 1). 조회 상태: cursor 있는 집계 조회는 모든 페이지의 행, 끝을 알 수 없는 응답은 진단. oracle 은 Table 의 행 · 원본 전체 행의 합 (Chart 자신의 출력이 아니다).
-- 사용자 결정 2.
+- 사용자 결정 2 — 확정 2026-12-02 「권장안」: 상한 초과 = 그 Chart 만 거부 + 알림, 끝을 알 수 없음 = 받은 행 + 「일부만일 수 있음」 알림.
 
 ### Phase 2 — scene · 대상 통일 · 칠 (G2)
 
@@ -182,6 +201,7 @@ Chart 의 그림 영역 요소 하나 (family host 의 `div[data-chart-targets]`
 
 - parity: 선택 기본값 · 숨김 기본값 fixture (HC2). HC3 측정.
 - 사용자 결정 3.
+- Phase 1 이 넘긴 것 (§10 Phase 1): 띠 대상 안 부분의 key (bar · line · area · radar · 다중 시리즈 radial 에 더해 family 의 stream · sonar 열과 **bump 의 시점 열** — bump 의 대상은 시점 열이고 항목 선이 부분이다) · sankey 노드 · chord 마디의 노드 이름 key · treemap · sunburst 가지의 경로 key · columns 형태의 `[…, 열 이름]` key · Recharts host 의 확대 (zoom) 아래 `dataKeys` 맞춤.
 
 ### Phase 3 — 규칙 runtime · 키보드 · D1 (G3)
 
@@ -198,6 +218,7 @@ Chart 의 그림 영역 요소 하나 (family host 의 `div[data-chart-targets]`
 - live: Chart 선택 → 변수 → Table 거르기, Table 선택 → 변수 → Chart 선택 (row 종류 — key 열이 같은 경우와 Table 이 `fieldMap.value` 로 다른 열을 쓰는 경우 + `idKey` 맞춤 · key 열 값이 중복인 collection 에서 같은 값의 행이 같이 선택되고 진단이 나오는 것), `onAction` → 페이지 이동, 툴팁을 끈 Chart 의 클릭 · Enter, 패널 값 고르기에서 histogram 의 `count` 를 골라 규칙 실행.
 - 대상이 하나뿐인 형태의 `onAction`: key 는 빈 문자열이고 지금 `keysOf("")` 는 빈 배열을 준다 — provider 가 그 대상의 합친 행을 돌려주는지 확인한다 (수리 검증 대조 메모).
 - 사용자 결정 4 + VoiceOver 청취 확인.
+- Phase 1 이 넘긴 것: 대상 · 선택 key · 계산 항목 (`ChartTarget.item`) 을 내는 조건에 「`onAction` 규칙이 있다」 를 더한다 (Decision 13 — 지금은 `selectionMode` 만). `idKey` 패널 칸 (선택을 켠 Chart).
 
 ### Phase 4 — 시리즈 숨김 · 강조 state (G4)
 
@@ -224,6 +245,7 @@ Chart 의 그림 영역 요소 하나 (family host 의 `div[data-chart-targets]`
 - 코드 뷰: 새 prop · handler 가 Chart 속성으로 나오는지.
 - 번들 (HC4) · CHANGELOG · README · 규칙 문서 (`catalog-subparts.md` 해당 없음 확인).
 - live 종결: 대시보드 페이지 하나 + 그렇지 않은 페이지 하나 (목록 상세) 에서 양방향. 결정 6.
+- Phase 1 이 넘긴 것: Builder 패널의 「일부만일 수 있음 · 거부」 안내 (실행 화면 알림은 Phase 1) · 실행 화면 알림 글자의 번역 (en · ko).
 
 ## 8. 측정 조건 (measurement-validity §1)
 
@@ -242,3 +264,59 @@ Chart 의 그림 영역 요소 하나 (family host 의 `div[data-chart-targets]`
 - `ChartPopover` (표식 선택 시 뜨는 popover) — 선택 → 변수 → Popover 를 규칙으로 만든다.
 - brush 범위를 변수로 내보내기 — 범위 선택은 실행 상태로 남는다 (ADR-306 Phase 6).
 - Chart 안 집계 종류 추가 (count · 평균) — 보기 (ADR-284) 의 것.
+
+## 10. 기록
+
+### Phase 0 (2026-12-02, G0 닫힘)
+
+- Accepted 승격 — `/execute-adr 327` + [reviews/327](../reviews/327.md) pending 0. 착수 조건 (reaviz 작업 커밋) 충족 — HEAD `2f8b1a068`.
+- 사용자 결정 1 = **표식 하나** (AskUserQuestion 2026-12-02).
+- F1 ~ F17 재대조 — 근거 모두 남음, 줄 번호 §2 갱신. M3 inventory 보강: 종류 44 (D6 `radialColumn`) · §3 에 radialColumn · scatter columns · histogram binned 행 · F14 kpi 세 곳 · F18 (아래).
+- 프로브 → 저장소 테스트 (지금 결함을 기대값으로 — 뒤집는 Phase 를 각 describe 에 적음):
+  - `apps/builder/src/preview/catalog/__tests__/adr327Contracts.test.ts` 9 — F7 · h3 key · round 2 h2 중복 번호 · F15 fuzzy · round 2 m1 정규화 · F13 범례 · F14 대상 · m3 sparkline · F17 값 고르기 · 대상 하나 `onAction`.
+  - `adr327ChartWholeRead.test.tsx` 3 — F11 (서버 묶음 두 페이지 → 1 · 보기 없음 → 2 / 5 · total · 페이지 선언 없음 → 21 / 34, 요청 발생 확인).
+  - `adr327ScopeConditions.test.tsx` 3 — F16 (주소 · 저장소 기록 · 복원) · F4 (Table 1 행 · Chart 6 행) · R5.
+- 단위 표 fixture `packages/rendering/src/chart/__tests__/adr327SelectionUnits.test.ts` 94 (R1 띠 · rect 1 · sankey 도착 전용 노드 1 포함) — 원복 RED 3/3 (`roles.ts`: waterfall 을 sum 으로 · gauge `wholeWithoutKey` 삭제 · sparkline 키 필수 — 바이트 복원 `cmp` 확인). key 종류 규칙은 행 정책 소스 대로 (처음 「키 하나라도 선택이면」 으로 쓴 규칙이 시리즈 격자에서 RED → 소스를 읽고 「스스로 합치지 않는 `sum` 형태만」 으로 맞춤 + 손계산 행 3).
+- **R1 go (기준 변경)** — §3.1. F18: 다중 시리즈 family 의 대상도 범주 띠, bar rect 에 identity 없음 → 대상 = 띠 · 선택 = 띠 안 부분 · 툴팁 그대로. scene 수준 확인 (2 시리즈 bar — 띠 3 · rect 5, 각 rect 가 자기 띠 안 — 테스트로 고정). host 교체의 브라우저 확인 · no-go 대안은 G2 로 넘김 (본문 Gates). 결정 4 는 2 차원 모양 (§6) 으로 묻는다.
+- **R5 실측** — 묶은 보기 (`type` 별 count) Chart 와 Table 이 한 범위일 때 `table-search` (name) 를 `assign` 하면 그 항목 전체가 빠진다 (`refusedOf` 1 · 트리 비움 · Table 6 행 · Chart 그대로). ADR-320 §5.8 「범위의 한 assignment」 이라 Table 만 좁히는 길이 없다 — Phase 5 는 판정 먼저, 거부면 Table 자기 조건 (R5 대응 그대로, 필수 경로).
+- live `apps/builder/scripts/adr327-g0-live.mjs` 4/4 — Playwright Chrome headless · CPU throttle 없음 · DPR 1 · dev 5173. Users (type A A B B C C) 에 연결한 Table (single) · Chart (bar, 내장 보기 `type = !var.picked`) · page 변수 `picked` · Table 규칙 「선택 변경 → Set state `!item.keys.type`」. Publish: 시작 6 범주 → User 3 행 → User 3 · 4 → User 5 행 → User 5 · 6 · page error 0. (부수 관찰: 선택 행의 글자가 파란 바탕에 검정 — 이 ADR 밖.)
+- 코드 뷰 · 패널: 코드 뷰 handler = `CAPABILITY_REGISTRY` (`codeView.ts` `resolveTriggers`), prop = binding `accepts` — Chart spec (Phase 3) 과 `accepts` 추가 외 작업 없음. 패널 When · Do = `exposure.ts` (registry), 값 고르기 = `CatalogInteractionsPanel.tsx:136` `ownerItemsOf` (F17, Phase 3), Design 칸 = `Chart.binding.ts` `accepts` · `ChartDataMappingControls`.
+- 동작 변경 0 — CHANGELOG 면제 (테스트 · 문서 · live 스크립트). 판독 없음 (동작 변경 0 커밋 — review-loop-closure §3).
+- 종료 판독 (Codex stop-time, 같은 날) 2 건 반영: (a) sankey · chord 노드 key 를 `sourceField` 로 적었던 것 → 노드 이름 (`$node` — 도착으로만 나오는 노드는 출발 열 값이 없다, 손계산 행 A → B · A → C 의 노드 A · B · C 고정). (b) §3.1 이 「기존 7 종류 = `tooltip.bands`」 로 scatter 의 점 hover 를 띠로 바꾸게 적혀 있던 것 → 대상 = 종류마다 지금 hover 단위 (띠 · 조각 · 고리 · 점), G2 가 종류별로 본다. 같은 날 두 번째 종료 판독: radar 는 직사각 띠가 아니라 각도 부채꼴 (`buildPolarBandTooltip`), 다중 시리즈 radial 은 고리 안에 시리즈가 쌓여 부분이 있다 (`buildRingTooltip`) → §3.1 을 종류별 히트 모양 목록으로 고치고 radar · 다중 시리즈 radial 을 부분이 있는 대상에 넣었다.
+
+### Phase 1 (2026-12-02, G1 닫힘)
+
+- 사용자 결정 2 = **권장안** (AskUserQuestion 2026-12-02). 묻기 전 Table 의 같은 경우를 확인했다 (`loadAll`): 상한 초과 = 행 0 + 알림, 끝을 알 수 없음 = 받은 행을 알림 없이.
+- **범위 조건 (Decision 10a · F4)**: `dataBinding.ts` `recordRowsOf` — `"records"` 읽기가 범위의 `where` · `search` 를 `"items"` 와 같은 평가 (`keptRowOrder`) 로 거르고 원본 순서를 지킨다 (정렬 · fuzzy 순위는 Chart 에 적용하지 않음). 서버가 상태를 받아 답한 행은 조각이 이미 빠져 온다 (`servedSlicesOf`).
+- **행 key (Decision 4 · F7)**: 같은 함수가 행마다 collection 기본 key (`getItemKey` + key 필드, 번호 없음) 를 낸다 → resolver 가 `props.dataKeys` 로 싣는다 → `selection.ts` `chartRowKeys` 가 `idKey` 열 → `dataKeys` → `id` · `key` · `value` → `row-N`. 중복 진단 `rows.duplicateKey` 는 `idKey` 를 고르거나 선택을 켠 Chart 만 (HC1). 역할 `idKey` 는 어느 형태의 역할도 아니고 패널 칸은 감춰져 있다 (`visibleWhen` 의 형태 목록이 빔 — Phase 3 이 선택과 같이 연다). ADR-312 의 역할 이름 문법에서 `idKey` 는 핵심 넷처럼 RSC 이름이라 예외 (`adr312Roles.test.ts`).
+- **key · 항목 (Decision 3 · 5)**: `packages/rendering/src/chart/selection.ts` — `chartSelectSpec` (단위 표 §3 을 코드로 — fixture 가 44 종류 × 형태마다 대조), `chartTargetSelectKey` (대상의 원본 행이 한 표식일 때만 — 띠 · 노드 · 가지는 없음), `chartItemsOf` · `chartItemFields`. 대상의 `selectKey` 와 histogram 구간의 `item` 은 `selectionMode` single · multiple 일 때만 싣는다 (HC1 — `onAction` 조건은 Phase 3). `!item` provider = `catalogPreviewInteractions.ts` `itemsContext` 의 Chart 가지 → `chartItems.ts` (record 의 `data` + `drawnTargets.ts` — DOM host 가 그린 대상을 행 배열로 기억). 대상 하나 형태의 `onAction` (key `""` → 빈 key 목록) 은 합친 행 하나.
+- **전체 읽기 (Decision 9 · F11)**: `catalogPreviewSession.ts` — 그려진 Chart 가 collection 자기 목록을 읽으면 `loadsWhole` (`chartReadsWhole`). Chart 만 전체가 필요하면 상한 초과 · 진행 안 됨을 collection 전체가 아니라 Chart 만 거부 (`refuseCharts` — 다른 목록의 첫 쪽 · cursor 유지, reload 때 지움). 다른 보기와 나뉜 Chart 의 보기 목록은 모든 쪽을 받아 한 번에 게시 (`wholePages.ts` `catalogCompletePages` — `eventCalendarQuery.ts` 의 일정 완결 함수를 중립 모듈로 옮겨 같이 씀, 일정 쪽 동작 · 문구 그대로). 「끝을 알 수 없음」 · 거부는 `CatalogBoundRows.notice` → `props.dataNotice` → Chart DOM 의 `role="status"` 글자 (Chart 의 글자색 · 축 글자 크기, 오른쪽 아래 — 처음 오른쪽 위에 두어 막대와 겹친 것을 live 스크린샷으로 보고 옮김). Canvas 는 작성 행을 그린다 (로딩 상태와 같은 설계된 비대칭).
+- 실행 전용 prop 의 함정: `toRacProps` 는 `accepts` 키만 DOM 에 넘긴다 — `dataKeys` · `dataNotice` 를 `editorHidden` accepts 로 두었다 (live 1 회차에서 알림이 record 에만 있고 DOM 에 없어 발견 — jsdom 테스트는 record 만 봤다).
+- 범위 1.5 배 이상 · 넘긴 것 (사후 보고 — adr-writing): 파일 표의 5 자리 외에 resolver · Chart DOM 셋 · binding · `wholePages.ts` · `drawnTargets.ts` · histogram 을 고쳤다. `ChartTarget.selectKey` 는 대상이 한 표식인 종류만 — 띠의 부분 · 노드 · 가지 · columns key 는 Phase 2, `onAction` 조건 · `idKey` 칸은 Phase 3, Builder 패널 안내 · 알림 번역은 Phase 6 (§7 각 Phase 에 적음).
+- 확인: 원복 RED 6/6 (`red327p1.sh` 범위 조건 · key, `red327p1b.sh` Chart 전체 읽기 · Chart 한정 거부 · 알림 · 보기 목록 완결 — 각각 `cmp` 바이트 복원). fixture `adr327SelectionUnits.test.ts` 147 · `adr327Contracts.test.ts` 14 · `adr327ChartWholeRead.test.tsx` 5 · `adr327ScopeConditions.test.tsx` 3 · browser `adr327ChartItems.browser.test.tsx` 1 (그린 histogram 구간 = `!item`, oracle 손계산) · Chart browser 묶음 915/915 (HC1 — DOM host = scene) · rendering 2,628 · `codex:preflight` 통과 · type-check 6/6. builder unit 의 실패 31 은 이번 변경 전부터 있던 일정 · Gantt (`schedulePreset` `PROP_NOT_ACCEPTED`, Column 시간축 provenance) · Library 경로 — 변경 파일과 겹치지 않음.
+- **판독 1 (Codex, 2026-12-02) — HIGH 7 · MEDIUM 3, 모두 재현 → 수리** (`adr327ChartWholeReadRepair.test.tsx` 8 · `adr327Contracts.test.ts` 3, 원복 RED 11/11 — `red327p1d.sh`, 바이트 복원 확인):
+  - H1 Chart 자신의 보기가 로컬 실행 (계산 필드) 이면 「다른 목록의 전체 읽기」 로 분류돼 상한 초과에 옆 목록까지 비웠다 → 보기마다 Chart 아닌 독자 표시 (`others`) — `viewLoadsAll(…, forOthers)` 가 Chart 만 읽는 보기를 Chart 의 전체 읽기로.
+  - H2 보기 없는 쪽 번호 endpoint (`suffix` · `pageSize`) 가 다음 쪽 번호를 싣지 않아 첫 쪽만 반복 요청 (Table 의 「더 보기」 도 같은 길 — 그전부터 있던 결함) → `pageOnlyRequest`.
+  - H3 다른 목록이 한 응답으로 받은 10,001 행을 나중에 연결한 Chart 가 그대로 그렸다 → 행 수가 상한을 넘으면 늘 거부.
+  - H4 실패한 쪽을 「더 보기」 가 다시 받아도 Chart 는 거부로 남았고, 네트워크 오류를 「Too many rows」 로 말했다 → 알림을 넷으로 (`refused` 상한 · `failed` 쪽 실패 · `loading` 읽는 중 · `incomplete` 끝 모름), 쪽이 오면 실패 거부를 지우고 나머지를 다시 읽는다.
+  - H5 다음 쪽을 기다리는 동안 부분 합이 완성처럼 보였다 → 남은 쪽이 있으면 `loading` (「Loading every row…」), 아직 게시 전인 보기 목록도.
+  - H6 묶은 보기 결과 행의 key 가 `row-N` (응답 순서) → 묶음 열 값의 JSON (Decision 4 — 수리 검증에서 `groupedRowKey` 로 다시 고침, 아래).
+  - H7 시리즈를 비운 단일 시리즈 Chart 의 `!item` 이 비었다 → group key 는 채운 역할의 열만 (`groupColumns`).
+  - M1 total 과 같은 행 수 (꽉 찬 마지막 번호 쪽) 를 상한 초과 · 진행 없음으로 거부 → total 에 닿으면 끝 (`loadAll` · `catalogCompletePages`).
+  - M2 Chart 의 보기 목록을 읽는 중 무관한 편집이 같은 조회를 처음부터 다시 보냈다 (HC5) → 시작 때 `whole` 표시.
+  - M3 행 단위 Chart 의 `!item("all")` 에 그리지 않은 행 (지도 밖 점) → 그린 대상의 행만.
+- **종료 판독 (Codex stop-time)**: 같은 보기를 Chart 와 ListBox 가 공유하고 보기가 나뉘면 Chart 의 상한이 공유 목록을 실패시켜 ListBox 까지 비웠고, ListBox 가 먼저 받은 보기에 나중에 연결한 Chart 는 첫 쪽만 그렸다 → 완결 실패는 Chart 만 (`chartRefused`, 첫 쪽은 다른 독자에게), Chart 가 합류하면 다시 요청 (`whole`). `adr327ChartWholeRead.test.tsx` 7 (원복 RED 2/2 — 첫 시도는 빈 목록의 「No results」 도 `role="option"` 이라 oracle 이 가리지 못해 글자로 판정하도록 고침).
+- **수리 검증 1 (Codex, 2026-12-02) — HIGH 7 · MEDIUM 4 재현. HIGH 7 · MEDIUM 3 수리, MEDIUM 1 기각** (판독 상한에 닿아 다음 판독 없이 원복 RED + live 로 닫음 — review-loop-closure §1). `adr327ChartWholeReadRepair.test.tsx` 8 · `adr327Contracts.test.ts` 4 · browser 1, 원복 RED 14/14 (`red327p2.sh`, 바이트 복원 확인):
+  - HIGH (M1 수리의 구멍) 이미 요청한 cursor 를 다시 내는 쪽이 같은 행을 반복해도 행 수가 total 에 닿으면 완성으로 게시했다 (서울 두 번) → `catalogCompletePages` 는 반복 cursor 를 total 판정 전에 실패로.
+  - HIGH (H2 수리의 구멍) 보기 없는 쪽 번호 endpoint 의 **첫** 요청에 `_limit` 이 없어 서버 기본 크기로 답하고 다음 쪽 판정이 틀렸다 → `pageOnlyRequest` 가 첫 쪽에도 `_page=1&_limit=N`.
+  - HIGH (H3 · H4) 세션 자기 목록이 없을 때 (첫 응답 전) Builder 의 행 10,001 을 알림 없이 그렸고, 첫 요청이 실패해도 Builder 행을 조회 결과처럼 그렸다 → 자기 목록이 없어도 상한 검사, 불러오기 오류 (`loadingState error`) · 공유 보기의 실패는 `failed`.
+  - HIGH (H4) 마지막 쪽이 실패한 뒤 「더 보기」 로 온 경우 거부를 지우기 전에 화면을 갱신해 Chart 가 `failed` 로 남았다 → 지우고 나서 게시.
+  - HIGH (H4 · 종료 판독) 나뉜 보기 목록의 쪽 실패 뒤 ListBox 의 「더 보기」 가 쪽을 받아도 `chartRefused` 가 남았다 → `loadMoreView` 성공이 실패 거부를 지우고 그 목록을 다시 전체로 읽는다 (그동안 행 유지 · 「loading」).
+  - HIGH (H5 · 종료 판독) 이미 첫 쪽이 있는 보기에 Chart 가 합류하면 남은 쪽을 받는 동안 첫 쪽을 알림 없이 그렸다 → 합류 때 Chart 를 다시 읽어 「loading」.
+  - HIGH (H6) 묶은 뒤 거르기 · 정렬만 하는 보기를 이어 붙이거나 참조 경로 (`teamId.name`) 로 묶으면 key 가 `row-N` 으로 떨어졌다 → `groupedRowKey`: 사슬에서 마지막으로 묶는 보기의 묶음 열, 열 이름은 원본 schema 의 id (서버 응답) 또는 결과 schema 의 묶음 필드 순서 (여기서 실행 — 참조 경로는 `teamId.name`).
+  - MEDIUM 쪽 번호 endpoint 의 「더 보기」 가 다음 쪽을 묻지 않았다 (`pages()` 가 `pageSize` 를 쪽 선언으로 안 셈) → 셈.
+  - MEDIUM Chart 와 ListBox 가 같은 계산 필드 보기를 읽어 상한을 넘으면 Chart 가 「May show part」 → collection 의 `viewRefusals` 를 Chart 알림도 읽어 「refused」.
+  - MEDIUM 표식을 하나도 못 그린 지도 (모든 점이 범위 밖) 의 `!item("all")` 이 그 행을 냈다 → host 가 빈 scene 을 「대상 없음」 으로 기억, 툴팁을 켠 Chart 는 빈 대상이면 항목 없음. 툴팁을 끈 Chart 는 대상을 만들지 않으므로 지금처럼 모든 행 — Phase 2 (선택용 대상) 로 넘김.
+  - **기각** MEDIUM (loadAll M1) 마지막 응답이 요청한 cursor 를 그대로 돌려주면 서로 다른 4 행을 다 받아도 `failed`. 같은 모양 (요청 cursor 반복 · total 도달) 이 위 HIGH 의 중복 쪽과 구별되지 않는다 — 중복 행을 완성으로 그리는 것보다 실패를 알리는 쪽을 택했다 (`catalogCompletePages` 도 같은 규칙).
+- **종료 판독 2 (Codex stop-time)**: 같은 cursor 를 반복하는 서버로 Chart 가 거부된 뒤 「더 보기」 가 같은 쪽을 다시 붙이면, 거부를 지우고 다시 시작한 전체 읽기가 중복 행 수로 total 에 닿아 완성으로 그렸다 → 「더 보기」 가 거부를 푸는 것은 쪽을 받지 못한 경우 (`incomplete`) 만 — 진행 없음 (`noProgress`) · cursor 를 실을 자리 없음은 다시 받아도 고쳐지지 않는다. 이어서 (종료 판독 3) 받지 못한 쪽이 「더 보기」 로 오면서 요청한 cursor 를 그대로 내면 (같은 쪽 반복) 거부를 풀지 않고 `noProgress` 로 바꾼다 — 재시도로 푸는 조건은 「받지 못한 쪽 + cursor 가 나아감」. 테스트 2 (원복 RED 2/2 — `red327p3.sh` · `red327p4.sh`, 바이트 복원). 나뉜 보기 목록은 「더 보기」 뒤 목록 전체를 다시 읽고 `catalogCompletePages` 가 반복 cursor 를 다시 잡아 중복이 게시되지 않는다.
+- live `apps/builder/scripts/adr327-p1-live.mjs` 6/6 (수리 검증 뒤 5 · 6 추가, 종료 판독 2 수리 뒤 다시 6/6) — Playwright Chrome headless · throttle 없음 · DPR 1 · dev 5173, 로컬 http 서버 (CORS). Publish: FilterBar 시작 조건 type = B → Table User 3 · 4 = Chart 범주 User 3 · 4 (oracle = Table) · cursor endpoint (2 행씩 · total 5) → Chart 범주 5 · 요청 `/orders` · `?page=2` · `?page=3` · 끝 모름 endpoint → 범주 2 + 「May show part of the data」 · page error 0 · 쪽 번호 endpoint (Page size 2, 서버 기본 1) → 범주 5 · 요청 `?_page=1&_limit=2` · `2` · `3` · 늘 500 인 endpoint → 「Could not load every row」.

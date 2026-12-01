@@ -37,6 +37,9 @@ const BEFORE = [
   "dimensionLabelFormat",
   "referenceLines",
   "dataBinding",
+  // ADR-327 Decision 4 · 9 — 실행 전용 (resolver 가 싣는 행 key · 「전부 아님」 알림, `editorHidden`).
+  "dataKeys",
+  "dataNotice",
   "data",
   "orientation",
   "stackType",
@@ -146,6 +149,8 @@ describe("ADR-306 G3 — family prop 전달 목록 하나 (R2)", () => {
         "endLabels",
         "connectNulls",
         "sizeField",
+        // ADR-327 Decision 4 — 행 key 열 (역할 표의 마지막 칸).
+        "idKey",
         "sizeRange",
         "fit",
         "quadrants",

@@ -55,6 +55,7 @@ export type {
 export * from "./arcWidth";
 export * from "./authoring";
 export * from "./roles";
+export * from "./selection";
 export * from "./seriesItems";
 export * from "./runtimeData";
 export {

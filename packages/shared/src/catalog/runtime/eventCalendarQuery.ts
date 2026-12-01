@@ -3,6 +3,7 @@ export {
   forgetLocalCalendar,
   localCalendarRows,
 } from "./eventCalendarLocal";
+import { catalogCompletePages, type CatalogQueryPage } from "./wholePages";
 import type { DataBindingRef } from "../document/types";
 import {
   catalogEventCalendarInput,
@@ -77,41 +78,13 @@ export function localWindowCovers(
   );
 }
 
-type SchedulePage = { items: unknown; cursor?: string; total?: number };
+type SchedulePage = CatalogQueryPage;
 
-/** 서로 다른 기간의 응답을 섞지 않고 마지막 쪽까지 받은 뒤 한 번에 게시한다. */
-export async function completeSchedulePages(
+/** 서로 다른 기간의 응답을 섞지 않고 마지막 쪽까지 받은 뒤 한 번에 게시한다 (`catalogCompletePages`). */
+export function completeSchedulePages(
   first: SchedulePage,
   cap: number,
   load: (cursor: string) => Promise<SchedulePage>,
 ): Promise<SchedulePage> {
-  const cursors = new Set<string>();
-  const rows: unknown[] = [];
-  let page = first;
-  let total = first.total;
-  for (;;) {
-    const items = Array.isArray(page.items)
-      ? page.items
-      : page.items == null
-        ? []
-        : [page.items];
-    const count = rows.length + items.length;
-    total = page.total ?? total;
-    if (
-      count > cap ||
-      (total ?? 0) > cap ||
-      (count === cap && page.cursor !== undefined)
-    )
-      throw new Error(`일정 조회가 ${cap}행을 초과했습니다.`);
-    rows.push(...items);
-    if (page.cursor === undefined) {
-      if (total !== undefined && rows.length < total)
-        throw new Error("일정 조회가 모든 행을 반환하지 않았습니다.");
-      return { items: rows, total };
-    }
-    if (cursors.has(page.cursor) || (!items.length && cursors.size > 0))
-      throw new Error("일정 조회의 다음 쪽이 진행되지 않습니다.");
-    cursors.add(page.cursor);
-    page = await load(page.cursor);
-  }
+  return catalogCompletePages(first, cap, load, "일정 조회");
 }

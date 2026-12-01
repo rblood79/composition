@@ -1677,6 +1677,21 @@ export const chartBinding: PrimitiveBinding = {
        * 사라지고 Preview 가 "No data" 만 그린다 (2026-09-08 live 에서 실제로 그랬다.
        * Skia 는 scene-node props 를 직접 읽어 멀쩡했던 **한쪽만 깨지는** 형태).
        */
+      // ADR-327 Decision 4 · 9 — 실행 전용: resolver 가 연결된 행과 나란히 싣는 행 key (Table 과 같은 기본 순서)
+      //   와 「전부 아님」 알림. `toRacProps` 가 accepts 키만 DOM 에 넘겨 여기 둔다 (`data` 와 같은 함정) — 패널 칸 ·
+      //   Do 는 없다 (`editorHidden`).
+      dataKeys: {
+        kind: "string-array",
+        label: "Row Keys",
+        section: "collection",
+        editorHidden: true,
+      },
+      dataNotice: {
+        kind: "string",
+        label: "Data Notice",
+        section: "collection",
+        editorHidden: true,
+      },
       data: {
         kind: "items-manager",
         label: "Sample Rows",

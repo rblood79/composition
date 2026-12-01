@@ -1,4 +1,5 @@
 import { scheduleToday } from "../../collections/scheduleTimeZone";
+import { catalogChartItems } from "./chartItems";
 import { eventCalendarSelectedView } from "./eventCalendarSource";
 import type { CatalogCellWrite } from "./tableCellSelection";
 import {
@@ -1349,6 +1350,9 @@ export class CatalogPreviewInteractions implements CatalogDomRuntime {
         const graph = this.options.graph();
         const record = this.options.root()?.domInputs.get(id);
         if (!graph || !record) return undefined;
+        // (ADR-327 Decision 5 — a Chart's items are its drawn marks', not the collection's rows.)
+        if (record.ruleId === "Chart")
+          return catalogChartItems(record.props, keys);
         for (const sourceId of [
           record.sourceId,
           ...(record.collapsedSourceIds ?? []),

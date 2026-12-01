@@ -81,6 +81,16 @@ export interface ChartProps {
   dimensionLabelFormat?: string;
   // ── ADR-217 — 값 축 기준선 (선택적 배열, bar/line/area). 미설정 = 현행.
   referenceLines?: SpecChartProps["referenceLines"];
+  // ── ADR-327 — 행 key 열 (family 역할 목록에 든다 — `CHART_ROLE_KEYS`) · 원천의 행 key (실행 전용, resolver 가
+  //   싣는다) · 표식 선택. 명시 destructure — `<div>` 속성으로 새지 않게.
+  idKey?: string;
+  dataKeys?: readonly string[];
+  /**
+   * ADR-327 Decision 9 · 사용자 결정 2 — the rows are not the query's whole (실행 전용, resolver 가 싣는다):
+   * `refused` (past the row cap — no rows) · `incomplete` (no total · no pages — maybe part).
+   */
+  dataNotice?: "refused" | "failed" | "loading" | "incomplete";
+  selectionMode?: SpecChartProps["selectionMode"];
   // ── ADR-306 — family 종류의 역할 · 옵션 (`CHART_FAMILY_PROP_KEYS` 와 같은 목록 — 컴포넌트는 그
   //   목록으로 골라 `...rest` 에서 뺀다, `<div>` 속성으로 새지 않게).
   goalField?: string;

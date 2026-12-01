@@ -32,6 +32,7 @@ import {
   useState,
 } from "react";
 import { Customized, ScatterChart, XAxis, YAxis } from "recharts";
+import { rememberChartTargets } from "./drawnTargets";
 import {
   ChartFocusStyle,
   paintVar,
@@ -315,12 +316,25 @@ export function FamilySceneHost({
   // ADR-306 Phase 6 — candlestick 의 범위 선택 확대 (고른 봉의 행만 — 뷰 상태, 데이터가 바뀌면 풀린다).
   const zoom = useChartZoom(rows, rowsKey, rowsKey, props);
   const { viewRows, zoomKey } = zoom;
+  // (ADR-327 Decision 4 — the source's row keys follow the rows a zoom keeps: they are parallel.)
+  const viewProps = useMemo(() => {
+    if (viewRows === rows || !props.dataKeys) return props;
+    const keys = props.dataKeys;
+    const keyOf = new Map(rows.map((row, i) => [row, keys[i]!]));
+    return { ...props, dataKeys: viewRows.map((row) => keyOf.get(row)!) };
+  }, [props, rows, viewRows]);
   const scene = useMemo(
-    () => computeChartScene(props, viewRows, size, metrics),
+    () => computeChartScene(viewProps, viewRows, size, metrics),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [props, rowsKey, zoomKey, size, metrics, familyEpoch],
+    [viewProps, rowsKey, zoomKey, size, metrics, familyEpoch],
   );
   const targets = scene.targets ?? [];
+  // (ADR-327 Decision 5 — the drawn targets for `!item` — a computed mark's item. A scene that
+  //  drew nothing (수리 검증 2 — every row unplaceable) drew no target.)
+  useEffect(
+    () => rememberChartTargets(rows, scene.empty ? [] : scene.targets),
+    [rows, scene],
+  );
   const [active, setActive] = useState<number | null>(null);
   const live = active !== null && active < targets.length ? active : null;
   const target = live !== null ? targets[live] : null;

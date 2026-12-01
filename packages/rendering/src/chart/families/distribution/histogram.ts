@@ -799,6 +799,8 @@ export function histogramScene(ctx: CategoryContext) {
   });
 
   // hover 대상 — 구간 기둥.
+  const selecting =
+    props.selectionMode === "single" || props.selectionMode === "multiple";
   const cums = samples.map((_, k) => {
     let acc = 0;
     return bins.map((b) => (acc += b.counts[k]));
@@ -828,6 +830,16 @@ export function histogramScene(ctx: CategoryContext) {
         h: r2(base - top),
       },
       rows: b.rows,
+      // ADR-327 Decision 3 — 계산 표식의 항목 (`!item` — 구간 시작 · 끝 · 개수). 선택을 켠 Chart 만 (HC1).
+      ...(selecting
+        ? {
+            item: {
+              binStart: b.x0,
+              binEnd: b.x1,
+              count: b.counts.reduce((a, c) => a + c, 0),
+            },
+          }
+        : {}),
       title: `${fx(b.x0)} – ${fx(b.x1)}`,
       entries: samples.flatMap((s, k) => [
         {

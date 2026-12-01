@@ -41,6 +41,14 @@ const RechartsRuntime = React.lazy(() =>
   })),
 );
 
+/** ADR-327 사용자 결정 2 — what the run screen says of rows short of the query's whole (번역은 Phase 6). */
+const CHART_DATA_NOTICES = {
+  refused: "Too many rows to chart",
+  failed: "Could not load every row",
+  loading: "Loading every row…",
+  incomplete: "May show part of the data",
+} as const;
+
 export function Chart({
   isAnimationActive,
   animationBegin,
@@ -88,6 +96,9 @@ export function Chart({
   dimensionLabelFormat,
   referenceLines,
   palette,
+  dataKeys,
+  dataNotice,
+  selectionMode,
   variant = "default",
   data,
   dataBinding,
@@ -132,6 +143,8 @@ export function Chart({
   //   재전송해도 model·animation 이 재시작하지 않는다 (`rowsKey` 선례, breakdown §2.2).
   const valueFieldsKey = JSON.stringify(valueFields ?? null);
   const seriesConfigKey = JSON.stringify(seriesConfig ?? null);
+  // (ADR-327 — 원천의 행 key: resolver 가 해석마다 새 배열을 준다 — 같은 내용이면 같은 props.)
+  const dataKeysKey = JSON.stringify(dataKeys ?? null);
   const chartProps = React.useMemo(
     () => ({
       isAnimationActive,
@@ -191,6 +204,11 @@ export function Chart({
       ...(dimensionLabelFormat !== undefined ? { dimensionLabelFormat } : {}),
       // ADR-217 — 기준선 (배열 identity 가 memo 키 — 편집기가 새 배열을 줄 때만 다시 푼다).
       ...(referenceLines !== undefined ? { referenceLines } : {}),
+      // ADR-327 — 원천의 행 key · 표식 선택 (미설정은 싣지 않는다 — scene 은 지금과 같다, HC1).
+      ...(dataKeysKey !== "null"
+        ? { dataKeys: JSON.parse(dataKeysKey) as string[] }
+        : {}),
+      ...(selectionMode !== undefined ? { selectionMode } : {}),
       // ADR-306 — family 역할 · 옵션 (미설정 키는 싣지 않는다).
       ...(JSON.parse(familyKey) as Partial<SpecChartProps>),
     }),
@@ -242,6 +260,8 @@ export function Chart({
       dimensionFormat,
       dimensionLabelFormat,
       referenceLines,
+      dataKeysKey,
+      selectionMode,
       familyKey,
     ],
   );
@@ -304,8 +324,29 @@ export function Chart({
       data-palette={palette && palette !== "categorical" ? palette : undefined}
       data-chart-status={status}
       data-chart-row-count={rows.length}
+      data-chart-notice={dataNotice}
       style={{ position: "relative", ...style }}
     >
+      {dataNotice && (
+        // ADR-327 사용자 결정 2 — rows short of the query's whole, said on the run screen (the Canvas
+        //   draws the authored rows — as the loading state, a designed asymmetry). The Chart's own
+        //   text colour and axis size (rule `chart.metrics.fontSize`).
+        <div
+          role="status"
+          className="react-aria-ChartNotice"
+          style={{
+            position: "absolute",
+            // (The legend row's free end — the plot's marks start above it.)
+            insetInlineEnd: 8,
+            insetBlockEnd: 4,
+            fontSize: axisFontSize,
+            pointerEvents: "none",
+            zIndex: 1,
+          }}
+        >
+          {CHART_DATA_NOTICES[dataNotice]}
+        </div>
+      )}
       {status === "error" ? (
         <div role="alert">
           {error}

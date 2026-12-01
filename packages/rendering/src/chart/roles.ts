@@ -157,6 +157,9 @@ export const CHART_ROLE_DEFS: readonly ChartRoleDef[] = [
   }),
   // 값 열 목록 — 패널은 원천 모드 컨트롤 (`ChartDataMappingControls`) 이 편집한다 (generic 칸 아님).
   role("valueFields", "fields", "number", true, "Value Fields"),
+  // ADR-327 Decision 4 — 행 key 열 (React Spectrum Charts `Chart.idKey`). 어느 형태의 역할도 아니다 — 선택 · `!item`
+  //   이 행을 가리키는 열 (`chartRowKeys`). 패널 칸은 선택을 켠 Chart 에만 (Phase 3).
+  role("idKey", "field", "any", false, "Key"),
 ];
 
 /** 역할 key 전부 (표 순서). */
@@ -801,6 +804,8 @@ export function reconcileChartRoles(input: {
           ? undefined
           : values[0];
   }
+  // ADR-327 §4.1 — 행 key 열은 어느 형태의 역할도 아니다: 새 원천에 그 열이 없으면 비운다 (자동 지정은 없다).
+  if (props.idKey !== undefined && !byRef(props.idKey)) patch.idKey = undefined;
   // 이미 원하는 값이면 patch 에 싣지 않는다.
   for (const [key, value] of Object.entries(patch))
     if (JSON.stringify(props[key]) === JSON.stringify(value)) delete patch[key];

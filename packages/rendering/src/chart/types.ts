@@ -286,6 +286,10 @@ export type ChartDiagnosticCode =
   | "role.notNumeric"
   // ADR-312 Phase 3 — 같은 키의 행에서 합칠 수 없는 역할 (순위 · 구간 경계) 이 갈린다 — 첫 행 값을 쓴다.
   | "rows.duplicate"
+  // ADR-327 Decision 4 — 행 key 열 (`idKey`) 의 값이 겹친다: 같은 값의 행은 같이 선택된다 (행 단위 연동 보장 밖).
+  | "rows.duplicateKey"
+  // ADR-327 Decision 9 · 사용자 결정 2 — 끝을 알 수 없는 응답 (total · 페이지 선언 없음): 받은 행만 그렸다.
+  | "rows.incomplete"
   | "valueRange.invalid"
   | "bands.invalid"
   | "rangeFields.invalid"
@@ -324,6 +328,21 @@ export interface ChartProps {
   metric?: string;
   /** 시리즈 분할 필드 키 (RSC `Bar.color`). 없으면 단일 시리즈. */
   color?: string;
+  /**
+   * ADR-327 Decision 4 — 행 key 열 (React Spectrum Charts `Chart.idKey`). 행 하나가 표식인 형태의 선택 · `!item` 이
+   * 이 열의 값을 key 로 읽는다. 없으면 원천의 기본 key (`dataKeys`) → `id` · `key` · `value` 열 → `row-N`.
+   */
+  idKey?: string;
+  /**
+   * ADR-327 Decision 4 — 연결된 원천의 행 key (실행 전용 — 문서에 없다): Table 과 같은 기본 순서 (collection 의 key
+   * 필드 → `id` · `key` · `value` → `row-N`) 를 행과 나란히. resolver 가 싣는다.
+   */
+  dataKeys?: readonly string[];
+  /**
+   * ADR-327 Decision 1 · 13 — 표식 선택 (RAC `selectionMode`). `single` · `multiple` 일 때만 scene 의 대상이 선택
+   * key (`ChartTarget.selectKey`) 를 든다 — 없으면 scene 은 지금과 같다 (HC1).
+   */
+  selectionMode?: "none" | "single" | "multiple";
   orientation: ChartOrientation;
   stackType: ChartStackType;
   /** line/area 보간 */
@@ -1408,6 +1427,13 @@ export interface ChartTarget {
    */
   key?: string;
   value?: number;
+  /**
+   * ADR-327 Decision 3 — 이 대상을 고르는 key (breakdown §3 — 행 · 묶음 · 계산). 없으면 선택 대상이 아니다 (시리즈가
+   * 여럿인 띠는 안의 부분이 고른다 — Phase 2). `selectionMode` 가 켜졌을 때만 싣는다 (HC1).
+   */
+  selectKey?: string;
+  /** ADR-327 Decision 3 — 계산 표식 (histogram 구간) 의 항목 값 — `!item` 이 읽는다. */
+  item?: Readonly<Record<string, unknown>>;
   /** 툴팁 제목 + 줄 (`label: text`). */
   title: string;
   entries: readonly {

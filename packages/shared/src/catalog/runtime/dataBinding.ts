@@ -1195,6 +1195,94 @@ export function catalogRowListMeta(
   return meta;
 }
 
+/**
+ * `kind: "records"` — a Chart's rows (and a Column facet's): the collection's own records, raw.
+ * - ADR-327 Decision 10a (F4) — the slices' `where` · `search` (a filter bar's scope tree) keep
+ *   some of them, the same tests as the `"items"` reading (`keptRowOrder`). A sort is not a
+ *   Chart's (its roles · budget order its marks), and a fuzzy search's ranking is the Table's
+ *   only: the kept rows stay in their source order. Rows a server answered with the state in the
+ *   request reach here without those slices (`servedSlicesOf`).
+ * - ADR-327 Decision 4 (F7) — each row's key is the collection's default item key as a Table
+ *   reads it (the collection's key field → `id` · `key` · `value` → `row-N` by its source row),
+ *   the value as it is: rows with the same value share it (no `~N` — that mark depends on which
+ *   rows were read). A Chart's own key column (`idKey`) is the Chart's to apply.
+ */
+function recordRowsOf(
+  dataBinding: DataBindingValue,
+  collections: readonly CollectionDataSource[],
+  slices?: CatalogRowSlices,
+  /** A grouped view's result: a row's key from its group values (Decision 4). */
+  groupKey?: (values: Record<string, unknown>) => string,
+): CatalogBoundRows {
+  const source = readDataBindingRows(dataBinding, collections);
+  const bound = resolveBoundCollection(dataBinding, collections);
+  const roles = resolveFieldRoles({}, bound?.schema, bound?.keyField);
+  const kept =
+    slices?.search || slices?.where
+      ? keptRowOrder(
+          source,
+          undefined,
+          { search: slices.search, where: slices.where },
+          roles,
+          bound?.schema,
+          viewRunReferences(collections),
+        )
+      : undefined;
+  const record = (index: number): CatalogBoundRow => {
+    const item = source[index];
+    const values =
+      item !== null && typeof item === "object" && !Array.isArray(item)
+        ? (item as Record<string, unknown>)
+        : {};
+    return {
+      // (ADR-327 수리 검증 H6 — a group row is its group values, not its place in the answer.)
+      key: groupKey ? groupKey(values) : getItemKey(item, index, roles),
+      values,
+    };
+  };
+  if (!kept) return source.map((_, index) => record(index));
+  // (A copy — the kept order is held for the next reading — in the source order.)
+  return Array.from(Uint32Array.from(kept).sort(), record);
+}
+
+/**
+ * ADR-327 Decision 4 — a grouped view's row key: its group values. The last view that groups in
+ * the binding's chain decides (a view after it that only filters · sorts keeps its rows' shape); a
+ * group row holds each group value under its group field (a reference path's `team.name` as
+ * `teamId.name`).
+ * Undefined when the rows are not grouped (수리 검증 2 — the last view only, read by the whole
+ * path's field, missed a view after the grouping and a reference path: those were keyed by their
+ * place in the answer).
+ */
+function groupedRowKey(
+  ref: DataBindingRef,
+  collections: readonly CollectionDataSource[],
+  dataBinding: DataBindingValue,
+): ((values: Record<string, unknown>) => string) | undefined {
+  const queries = (ref as CatalogRowBinding).query?.queries ?? [];
+  const grouping = [...queries]
+    .reverse()
+    .find((query) => query.groupBy || query.aggregates);
+  if (!grouping?.groupBy?.length) return undefined;
+  const schema = resolveBoundCollection(dataBinding, collections)?.schema;
+  // (A result run here: its schema is the grouping's — the group fields in `groupBy` order, then the
+  //  aggregates. A server's answer: the collection's own schema — a group field by its id.)
+  const aggregates = new Set((grouping.aggregates ?? []).map((a) => a.as));
+  const groupFields = (schema ?? []).filter(
+    (field) => field.id === undefined || !aggregates.has(field.id),
+  );
+  const columns = grouping.groupBy.map((path, index) => {
+    const id = String(path[0] ?? "").replace(/^data:field:/, "");
+    return (
+      schema?.find((field) => field.id === id)?.key ??
+      groupFields[index]?.key ??
+      id
+    );
+  });
+  return (values) =>
+    JSON.stringify(columns.map((column) => values[column] ?? null));
+}
+
 function boundRowsOf(
   ref: DataBindingRef,
   dataBinding: DataBindingValue,
@@ -1209,13 +1297,12 @@ function boundRowsOf(
   const sort = slices?.sorts?.length ? slices.sorts : undefined;
   const tested = !!slices?.search || !!slices?.where;
   if (kind === "records")
-    return readDataBindingRows(dataBinding, collections).map((item, index) => ({
-      key: String(index),
-      values:
-        item !== null && typeof item === "object" && !Array.isArray(item)
-          ? (item as Record<string, unknown>)
-          : {},
-    }));
+    return recordRowsOf(
+      dataBinding,
+      collections,
+      slices,
+      groupedRowKey(ref, collections, dataBinding),
+    );
   const seen = new Set<string>();
   // (`useTreeData.getChildren` — the binding's children field: each row carries its child rows.)
   const bound = resolveBoundCollection(dataBinding, collections);
@@ -1401,8 +1488,7 @@ function boundRowsOf(
       : undefined;
   const whole = slices?.whole === true && ref.key === undefined;
   const keeps = (row: CatalogBoundRow): boolean =>
-    !!keep &&
-    (keep.has(row.itemKey ?? row.key) || !!row.children?.some(keeps));
+    !!keep && (keep.has(row.itemKey ?? row.key) || !!row.children?.some(keeps));
   const windowed = (all: CatalogBoundRow[]): CatalogBoundRow[] =>
     whole
       ? all

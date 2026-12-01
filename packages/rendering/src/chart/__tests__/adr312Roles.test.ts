@@ -60,7 +60,14 @@ describe("ADR-312 G2 — 역할 표 · 형태 (정적)", () => {
   });
 
   it("key 문법 — 핵심 넷이 아니면 `Field` · `Fields` 로 끝난다 (본문 Decision 3)", () => {
-    const core = new Set(["dimension", "metric", "color", "valueFields"]);
+    // (ADR-327 Decision 4 — `idKey` is React Spectrum Charts' own name (`Chart.idKey`), as the core four.)
+    const core = new Set([
+      "dimension",
+      "metric",
+      "color",
+      "valueFields",
+      "idKey",
+    ]);
     for (const def of CHART_ROLE_DEFS) {
       if (core.has(def.key)) continue;
       expect(def.key, def.key).toMatch(

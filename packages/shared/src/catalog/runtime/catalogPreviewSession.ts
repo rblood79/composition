@@ -1,4 +1,5 @@
 import { eventCalendarSelectedView } from "./eventCalendarSource";
+import { CatalogPagesOverCapError, catalogCompletePages } from "./wholePages";
 import type { ScheduleRuntimeReader } from "./eventCalendarQuery";
 import type { DataBindingRef } from "../document/types";
 import { RESIZABLE_PANEL_TYPE } from "./resizablePanels";
@@ -2252,6 +2253,8 @@ export class CatalogPreviewSession {
             nodeId: string;
             keys?: SerializedKeyRows;
             schedule?: boolean;
+            chart?: boolean;
+            others?: boolean;
           }
         >;
         collection: CollectionDataSource;
@@ -2276,6 +2279,10 @@ export class CatalogPreviewSession {
         nodeId: string;
         keys?: SerializedKeyRows;
         schedule?: boolean;
+        /** ADR-327 Decision 9 — a drawn Chart reads it: its pages all load (`syncViewLists`). */
+        chart?: boolean;
+        /** A list that is not a Chart reads it too. */
+        others?: boolean;
       }
     >();
     let plain = false;
@@ -2336,6 +2343,12 @@ export class CatalogPreviewSession {
           ...(period?.request === "send" || views.get(key)?.schedule
             ? { schedule: true }
             : {}),
+          ...(this.ownerTypeName(nodeId) === "Chart" || views.get(key)?.chart
+            ? { chart: true }
+            : {}),
+          ...(this.ownerTypeName(nodeId) !== "Chart" || views.get(key)?.others
+            ? { others: true }
+            : {}),
         });
       }
     }
@@ -2395,6 +2408,7 @@ export class CatalogPreviewSession {
         query: CatalogRowQuery;
         serialized: SerializedViewQuery;
         nodeId: string;
+        others?: boolean;
       }
     | undefined {
     const read = this.bindingViews(collectionId);
@@ -2404,6 +2418,7 @@ export class CatalogPreviewSession {
     return {
       query: view!.query,
       nodeId: view!.nodeId,
+      ...(view!.others ? { others: true } : {}),
       serialized: this.serializedView(collectionId, read, view!, page),
     };
   }
@@ -2423,6 +2438,8 @@ export class CatalogPreviewSession {
           serialized: SerializedViewQuery;
           nodeId: string;
           schedule?: boolean;
+          chart?: boolean;
+          others?: boolean;
         }
       >
     | undefined {
@@ -2435,6 +2452,8 @@ export class CatalogPreviewSession {
           query: view.query,
           nodeId: view.nodeId,
           schedule: view.schedule,
+          chart: view.chart,
+          others: view.others,
           serialized: this.serializedView(collectionId, read, view, page),
         },
       ]),
@@ -2446,18 +2465,55 @@ export class CatalogPreviewSession {
    */
   private viewRequest(collectionId: string, page?: { cursor?: string }) {
     const view = this.uniqueView(collectionId, page);
-    if (!view) return undefined;
+    if (!view) return this.pageOnlyRequest(collectionId, page);
     const { params, body } = view.serialized;
     if (!params.length && !body) return undefined;
     return { query: params, ...(body ? { body } : {}) };
   }
   /** ADR-291 — whether a collection's view must see every row before it can be right. */
-  private viewLoadsAll(collectionId: string): boolean {
-    if (this.uniqueView(collectionId)?.serialized.load === "all") return true;
+  /**
+   * ADR-327 수리 검증 (Codex 판독 H2) — a numbered page of a collection read with no view: a
+   * `suffix` format that declares its page size carries the page number even with no condition to
+   * send (it did not — every page asked for page one, a Chart · a Table reading every row stopped
+   * at the first). A cursor format's page goes by `{{ cursor }}` · the address, not here.
+   */
+  private pageOnlyRequest(
+    collectionId: string,
+    page: { cursor?: string } | undefined,
+  ) {
+    // (수리 검증 2 — the first page too: its size says whether a next one follows.)
+    const collection = this.collections.find(
+      (item) => item.id === collectionId,
+    );
+    const endpoint = collection ? this.endpointFilling(collection) : undefined;
+    const format = endpoint?.querySerialization;
+    if (!endpoint || format?.kind !== "suffix" || format.pageSize === undefined)
+      return undefined;
+    const { params } = serializeViewQueries(
+      format,
+      { queries: [], schema: [], resolve: () => undefined } as never,
+      endpoint.method,
+      page,
+      undefined,
+      endpointUrlKeys(endpoint),
+    );
+    return params.length ? { query: params } : undefined;
+  }
+  /**
+   * ADR-291 — whether a collection's view must see every row before it can be right. `forOthers`
+   * (ADR-327 수리 검증 H1): only a view some list other than a Chart reads — a Chart's own view
+   * needing every row is the Charts' whole read (its refusal is theirs, `refuseCharts`).
+   */
+  private viewLoadsAll(collectionId: string, forOthers = false): boolean {
+    const unique = this.uniqueView(collectionId);
+    if (unique?.serialized.load === "all" && (!forOthers || unique.others))
+      return true;
     const split = this.splitViews(collectionId);
     return (
       !!split &&
-      [...split.values()].some((view) => view.serialized.load === "all")
+      [...split.values()].some(
+        (view) => view.serialized.load === "all" && (!forOthers || view.others),
+      )
     );
   }
   /**
@@ -2539,6 +2595,7 @@ export class CatalogPreviewSession {
     }
     this.viewLists.set(collectionId, held);
     const endpoint = this.queryEndpoint(collectionId);
+    let rowsShown = false;
     for (const [key, view] of split) {
       if (view.serialized.load === "all") continue;
       const { params, body } = view.serialized;
@@ -2555,11 +2612,19 @@ export class CatalogPreviewSession {
       );
       if (!requestKey) continue;
       const entry = held.get(key);
-      if (!again && entry?.requestKey === requestKey) continue;
+      // (ADR-327 — a list another reader asked for page by page: a Chart reading it now needs all.)
+      if (
+        !again &&
+        entry?.requestKey === requestKey &&
+        (!view.chart || entry.whole)
+      )
+        continue;
       entry?.controller.abort();
       const next: CatalogViewList = {
         key,
         requestKey,
+        // (수리 검증 M2 — the whole read starts now: a sync meanwhile does not ask again.)
+        ...(view.chart ? { whole: true, completing: true } : {}),
         query: view.query,
         mode: view.serialized.body?.group ? "aggregate" : "rows",
         warnings: view.serialized.warnings.length,
@@ -2567,6 +2632,9 @@ export class CatalogPreviewSession {
         ...(entry?.listKey ? { listKey: entry.listKey } : {}),
       };
       held.set(key, next);
+      // (수리 검증 2 — a list with rows that a Chart now reads whole: the Chart drew its first page;
+      //  it reads again — marked 「loading」 until the rest comes.)
+      if (view.chart && entry?.listKey) rowsShown = true;
       // (A view list dropped meanwhile — another sync, the whole rows here — takes no answer.)
       const current = () =>
         this.viewLists.get(collectionId) === held && held.get(key) === next;
@@ -2582,27 +2650,48 @@ export class CatalogPreviewSession {
             undefined,
             extra,
           );
-          const page =
+          // (ADR-327 Decision 9 — a view a drawn Chart reads is its query: every page, as a
+          //  schedule's period — past the cap the list fails and its readers show nothing.)
+          const complete =
             view.schedule && this.calendarQuery
-              ? await this.calendarQuery.completeSchedulePages(
-                  first,
-                  VIEW_LOCAL_LOAD_CAP,
-                  (cursor) => {
-                    const serial = this.splitViews(collectionId, {
-                      cursor,
-                    })?.get(key)?.serialized;
-                    if (!current() || !serial)
-                      throw new Error("일정 조회가 교체됐습니다.");
-                    return loadCollectionEndpoint(
-                      endpoint,
-                      next.controller.signal,
-                      this.endpointTemplateFor(collectionId, cursor),
-                      cursor,
-                      { query: serial.params, body: serial.body },
-                    );
-                  },
-                )
-              : first;
+              ? this.calendarQuery.completeSchedulePages
+              : view.chart
+                ? catalogCompletePages
+                : undefined;
+          const whole = () =>
+            complete!(first, VIEW_LOCAL_LOAD_CAP, (cursor) => {
+              const serial = this.splitViews(collectionId, {
+                cursor,
+              })?.get(key)?.serialized;
+              if (!current() || !serial)
+                throw new Error("일정 조회가 교체됐습니다.");
+              return loadCollectionEndpoint(
+                endpoint,
+                next.controller.signal,
+                this.endpointTemplateFor(collectionId, cursor),
+                cursor,
+                { query: serial.params, body: serial.body },
+              );
+            });
+          let page = first;
+          let chartRefused: "refused" | "failed" | undefined;
+          if (complete && !view.schedule)
+            try {
+              page = await whole();
+            } catch (error) {
+              if (!current()) return;
+              // (ADR-327 사용자 결정 2 — the Charts are refused; the first page stays for the
+              //  list's other readers, a ListBox reading the same view.)
+              chartRefused =
+                error instanceof CatalogPagesOverCapError
+                  ? "refused"
+                  : "failed";
+              console.warn(
+                `[CatalogPreview] ${collectionId}: a Chart draws every row of its view — the pages did not all come; the Chart shows nothing.`,
+                error,
+              );
+            }
+          else if (complete) page = await whole();
           if (!current()) return;
           const intake = intakeQueryItems(
             page.items,
@@ -2631,6 +2720,8 @@ export class CatalogPreviewSession {
           next.cursor = page.cursor;
           next.total = page.total;
           next.count = items.length;
+          next.completing = false;
+          if (chartRefused) next.chartRefused = chartRefused;
           const errors =
             this.currentRoot?.refreshRows(
               new Set([`data:collection:${collectionId}`]),
@@ -2658,6 +2749,16 @@ export class CatalogPreviewSession {
         }
       });
     }
+    if (rowsShown)
+      queueMicrotask(() => {
+        if (this.viewLists.get(collectionId) !== held) return;
+        const errors =
+          this.currentRoot?.refreshRows(
+            new Set([`data:collection:${collectionId}`]),
+          ) ?? [];
+        if (errors.length) console.error("[CatalogPreview] views:", ...errors);
+        this.changed();
+      });
   }
   /** The view list (`syncViewLists`) that answers a binding's query, else undefined. */
   private viewListOf(
@@ -2680,10 +2781,132 @@ export class CatalogPreviewSession {
    */
   private loadsWhole(collectionId: string): boolean {
     return (
+      this.wholeForOthers(collectionId) ||
       this.viewLoadsAll(collectionId) ||
+      this.chartReadsWhole(collectionId)
+    );
+  }
+  /** The whole rows are needed by a view here, a Table or a schedule — not only by Charts. */
+  private wholeForOthers(collectionId: string): boolean {
+    return (
+      this.viewLoadsAll(collectionId, true) ||
       this.tables.collectionTablesReadWhole(collectionId) ||
       this.scheduleReadsWhole(collectionId)
     );
+  }
+  /**
+   * ADR-327 Decision 9 (F11) — a drawn Chart reading the collection's own list (no view list of
+   * its own — those page themselves, `syncViewLists`): a Chart draws every row of its query, so its
+   * pages load — up to the local cap, past it the Chart is refused (사용자 결정 2), not its
+   * neighbours (`refuseCharts`).
+   */
+  private chartReadsWhole(collectionId: string): boolean {
+    const graph = this.graph;
+    const root = this.currentRoot;
+    if (!graph || !root) return false;
+    const split = this.splitViews(collectionId);
+    for (const nodeId of graph.bindingsOf(`data:collection:${collectionId}`)) {
+      if (this.ownerTypeName(nodeId) !== "Chart") continue;
+      if (!root.recordsOfSource(nodeId).length) continue;
+      const entry = graph.getEntry(nodeId as never);
+      const binding = entry?.kind === "node" ? entry.binding : undefined;
+      if (split && (binding?.view || binding?.viewId)) continue;
+      return true;
+    }
+    return false;
+  }
+  /**
+   * ADR-327 사용자 결정 2 — a whole read only Charts need, past the cap or not going on: the Charts
+   * show nothing and say so (`notice: "refused"`); the collection's loaded rows · next cursor stay
+   * for its other lists (a Table's first page and 「더 보기」).
+   */
+  private refuseCharts(
+    collectionId: string,
+    why: number | "cursorUnsendable" | "noProgress" | "incomplete",
+  ): void {
+    this.chartRefusals.set(collectionId, why);
+    console.warn(
+      `[CatalogPreview] ${collectionId}: a Chart draws every row of its query — ${
+        typeof why === "number"
+          ? `${why} rows is past the ${VIEW_LOCAL_LOAD_CAP} cap`
+          : "the pages did not all come"
+      }; the Chart shows nothing.`,
+    );
+    const errors =
+      this.currentRoot?.refreshRows(
+        new Set([`data:collection:${collectionId}`]),
+      ) ?? [];
+    if (errors.length) console.error("[CatalogPreview] charts:", ...errors);
+    this.changed();
+  }
+  /** ADR-327 — collections whose whole read only Charts needed and that was refused, with why. */
+  readonly chartRefusals = new Map<
+    string,
+    number | "cursorUnsendable" | "noProgress" | "incomplete"
+  >();
+  /**
+   * ADR-327 Decision 9 · 사용자 결정 2 — what a Chart's rows of `collectionId` are short of: refused
+   * (`refuseCharts`), or an answer that cannot tell its end (no total · no pages declared — the
+   * rows that came are drawn, marked). Undefined = the rows are the query's whole.
+   */
+  private chartRowsNotice(
+    collectionId: string,
+    split: CatalogViewList | undefined,
+  ): CatalogChartNotice | undefined {
+    const collection = this.collections.find(
+      (item) => item.id === collectionId,
+    );
+    if (
+      !collection ||
+      collection.useMockData ||
+      !this.endpointFilling(collection)
+    )
+      return undefined;
+    if (split) {
+      // (수리 검증 H3 · H5 · M2 — past the cap however it came; its pages still coming.)
+      if ((split.count ?? 0) > VIEW_LOCAL_LOAD_CAP) return "refused";
+      if (split.completing || split.loadingMore) return "loading";
+      return split.cursor === undefined &&
+        !this.answerComplete(
+          collectionId,
+          undefined,
+          split.total,
+          split.count ?? 0,
+        )
+        ? "incomplete"
+        : undefined;
+    }
+    const refusal = this.chartRefusals.get(collectionId);
+    if (refusal !== undefined)
+      return typeof refusal === "number" ? "refused" : "failed";
+    // (수리 검증 2 — a refusal · failure the collection's other readers share is the Chart's too; a
+    //  load that failed leaves rows that are not the query's answer.)
+    if (this.viewRefusals.has(collectionId)) return "refused";
+    if (
+      this.viewFailures.has(collectionId) ||
+      this.loadingStates.get(collectionId) === "error"
+    )
+      return "failed";
+    const main = this.mainLists.get(collectionId);
+    // (수리 검증 2 — rows that came some other way, past the cap: past it.)
+    if (!main)
+      return this.collectionItems(collectionId).length > VIEW_LOCAL_LOAD_CAP
+        ? "refused"
+        : undefined;
+    const count = this.storeOf(collectionId).listLength(main);
+    // (수리 검증 H3 — rows another list loaded in one answer: past the cap is past it.)
+    if (count > VIEW_LOCAL_LOAD_CAP) return "refused";
+    // (수리 검증 H5 — the next pages are coming: the rows so far are marked, not drawn as whole.)
+    if (this.loadArguments.get(collectionId)?.cursor !== undefined)
+      return "loading";
+    return this.answerComplete(
+      collectionId,
+      undefined,
+      this.loadTotals.get(collectionId),
+      count,
+    )
+      ? undefined
+      : "incomplete";
   }
   /** The drawn EventCalendar · Timeline nodes bound to the collection, with their records. */
   private *drawnScheduleOwners(collectionId: string) {
@@ -2739,6 +2962,20 @@ export class CatalogPreviewSession {
    * partial result.
    */
   private async loadAll(collectionId: string): Promise<void> {
+    // (ADR-327 사용자 결정 2 — only Charts need the whole: a refusal is theirs, not the collection's.)
+    const chartsOnly = !this.wholeForOthers(collectionId);
+    const refuseView = (count: number) =>
+      chartsOnly
+        ? this.refuseCharts(collectionId, count)
+        : this.refuseView(collectionId, count);
+    const failView = (
+      _id: string,
+      reason: "cursorUnsendable" | "noProgress" | "incomplete",
+    ) =>
+      chartsOnly
+        ? this.refuseCharts(collectionId, reason)
+        : this.failView(collectionId, reason);
+    this.chartRefusals.delete(collectionId);
     const loadedCount = () => {
       const list = this.mainLists.get(collectionId);
       return list ? this.storeOf(collectionId).listLength(list) : 0;
@@ -2747,17 +2984,32 @@ export class CatalogPreviewSession {
       Math.max(loadedCount(), this.loadTotals.get(collectionId) ?? 0);
     const cursors = new Set<string>();
     if (overCap() > VIEW_LOCAL_LOAD_CAP) {
-      this.refuseView(collectionId, overCap());
+      refuseView(overCap());
       return;
     }
     while (this.loadArguments.get(collectionId)?.cursor !== undefined) {
       const shown = loadedCount();
       const total = this.loadTotals.get(collectionId);
+      // (ADR-327 수리 검증 M1 — the total is here: a numbered page format still names a next page
+      //  after a full last one. Exactly the cap is within it.)
+      if (total !== undefined && shown >= total) {
+        const { cursor: _done, ...rest } =
+          this.loadArguments.get(collectionId) ?? {};
+        this.loadArguments.set(collectionId, rest);
+        // (The readers last read the rows with a next page named — they read again, whole.)
+        const errors =
+          this.currentRoot?.refreshRows(
+            new Set([`data:collection:${collectionId}`]),
+          ) ?? [];
+        if (errors.length) console.error("[CatalogPreview] rows:", ...errors);
+        this.changed();
+        break;
+      }
       if (
         (total !== undefined && total > VIEW_LOCAL_LOAD_CAP) ||
         shown >= VIEW_LOCAL_LOAD_CAP
       ) {
-        this.refuseView(collectionId, total ?? shown);
+        refuseView(total ?? shown);
         return;
       }
       const before = this.loadArguments.get(collectionId)?.cursor;
@@ -2766,14 +3018,14 @@ export class CatalogPreviewSession {
       //  no body, no `{{ cursor }}` template, not an address to follow — never reaches the next
       //  page.)
       if (this.cursorUnsendable(collectionId, before)) {
-        this.failView(collectionId, "cursorUnsendable");
+        failView(collectionId, "cursorUnsendable");
         return;
       }
       // (A load in flight — `loadMore` does nothing then — or a request another replaced: stop;
       //  the load that runs finishes the whole · its own reload calls this again.)
       if (before !== undefined) {
         if (cursors.has(before)) {
-          this.failView(collectionId, "noProgress");
+          failView(collectionId, "noProgress");
           return;
         }
         cursors.add(before);
@@ -2781,13 +3033,13 @@ export class CatalogPreviewSession {
       try {
         if (!(await this.loadMorePage(collectionId))) return;
       } catch (error) {
-        this.failView(collectionId, "incomplete");
+        failView(collectionId, "incomplete");
         throw error;
       }
       // (A next page that gave the same cursor again, or no row the pages before did not: the
       //  load does not advance — the rows here are not known to be all of them.)
       if (overCap() > VIEW_LOCAL_LOAD_CAP) {
-        this.refuseView(collectionId, overCap());
+        refuseView(overCap());
         return;
       }
       const after = this.loadArguments.get(collectionId)?.cursor;
@@ -2795,12 +3047,12 @@ export class CatalogPreviewSession {
         after === before ||
         (after !== undefined && loadedCount() === shown)
       ) {
-        this.failView(collectionId, "noProgress");
+        failView(collectionId, "noProgress");
         return;
       }
     }
     if (loadedCount() < (this.loadTotals.get(collectionId) ?? 0))
-      this.failView(collectionId, "incomplete");
+      failView(collectionId, "incomplete");
   }
   /**
    * ADR-320 Decision 4 — whether a next page's cursor has no way into the request: the endpoint's
@@ -2951,6 +3203,7 @@ export class CatalogPreviewSession {
     if (!page) return;
     this.viewRefusals.delete(collectionId);
     this.viewFailures.delete(collectionId);
+    this.chartRefusals.delete(collectionId);
     // (A first page again — its lists show from the top, one window; paged lists at page 1.)
     const prefix = displayWindowKey(collectionId, "");
     for (const key of [...this.displayWindows.keys()])
@@ -3019,7 +3272,25 @@ export class CatalogPreviewSession {
       return false;
     const page = await this.loadPage(collectionId, "loadingMore", cursor);
     if (!page) return false;
+    // (ADR-327 수리 검증 H4 — a page came after a Chart's whole read stopped on a failed page: the
+    //  failure is over (before the rows show — 수리 검증 2: the last page has no later refresh); the
+    //  rest of the pages are asked for again — a refusal by count stays.)
+    // (종료 판독 — only a page that did not come is fixed by its coming: a server going round
+    //  (`noProgress`) gives the same rows again — their count reaching the total proves nothing —
+    //  and a cursor with no place in the request stays without one.)
+    //  The page must go on, too: one that names the cursor it was asked with is the server going
+    //  round — the refusal becomes that.)
+    const failed = this.chartRefusals.get(collectionId) === "incomplete";
+    const resumed = failed && page.cursor !== cursor;
+    if (resumed) this.chartRefusals.delete(collectionId);
+    else if (failed) this.chartRefusals.set(collectionId, "noProgress");
     this.showLoaded(collectionId, page, true);
+    if (
+      resumed &&
+      this.loadArguments.get(collectionId)?.cursor !== undefined &&
+      this.loadsWhole(collectionId)
+    )
+      void this.loadAll(collectionId).catch(() => undefined);
     // (ADR-315 Phase 5 증분 5g — a server's next group rows: the open ones' rows.)
     void this.syncGroupRows(collectionId);
     if (page.selectedKeys !== undefined)
@@ -3143,6 +3414,14 @@ export class CatalogPreviewSession {
       entry.cursor = page.cursor === cursor ? undefined : page.cursor;
       if (page.total !== undefined) entry.total = page.total;
       entry.count = (entry.count ?? 0) + items.length;
+      // (ADR-327 수리 검증 2 — a Chart's view list whose whole read failed on a page that came now:
+      //  the failure is over — the list is read whole again (its rows stay meanwhile, the Chart
+      //  says 「loading」). A refusal by count stays.)
+      if (entry.chartRefused === "failed") {
+        delete entry.chartRefused;
+        entry.whole = false;
+        queueMicrotask(() => this.syncViewLists(collectionId));
+      }
       return items.length > 0;
     } catch (error) {
       if (!entry.controller.signal.aborted)
@@ -3180,10 +3459,13 @@ export class CatalogPreviewSession {
       collection && !collection.useMockData
         ? this.endpointFilling(collection)
         : undefined;
+    // (ADR-327 수리 검증 2 — a numbered page format pages too: its page size is the declaration.)
+    const format = endpoint?.querySerialization;
     return (
       !!endpoint &&
       (!!endpoint.responseMapping?.cursorPath ||
-        endpointReadsTemplate(endpoint, "cursor"))
+        endpointReadsTemplate(endpoint, "cursor") ||
+        (format?.kind === "suffix" && format.pageSize !== undefined))
     );
   }
   /**
@@ -3572,6 +3854,21 @@ export class CatalogPreviewSession {
           loadingState: split.failed
             ? ("error" as const)
             : ("loading" as const),
+          // (ADR-327 사용자 결정 2 — a Chart's view whose pages did not all come: refused, said so.)
+          // (ADR-327 — a Chart's view list not here yet: its pages are coming · did not come.)
+          ...(kind === "records"
+            ? {
+                notice: split.failed
+                  ? ("failed" as const)
+                  : ("loading" as const),
+              }
+            : {}),
+        }) as CatalogBoundRows;
+      // (ADR-327 사용자 결정 2 — a Chart's view whose pages did not all come: it shows nothing, says so.)
+      if (split.chartRefused && kind === "records")
+        return Object.assign([] as CatalogBoundRow[], {
+          loadingState: "idle" as const,
+          notice: split.chartRefused,
         }) as CatalogBoundRows;
       const depth = split.query.queries.length;
       binding = {
@@ -3743,11 +4040,18 @@ export class CatalogPreviewSession {
       else this.windowsCut.delete(key);
     }
     const collectionId = dataCollectionIdOf(binding.collectionId);
-    return marked(
-      Object.assign(rows, {
-        loadingState: this.loadingStates.get(collectionId) ?? "idle",
-      }),
-    );
+    const loadingState = this.loadingStates.get(collectionId) ?? "idle";
+    // (ADR-327 Decision 9 · 사용자 결정 2 — a Chart's rows short of its query's whole.)
+    if (kind === "records") {
+      const notice = this.chartRowsNotice(collectionId, split);
+      if (notice === "refused" || notice === "failed")
+        return Object.assign([] as CatalogBoundRow[], {
+          loadingState,
+          notice,
+        }) as CatalogBoundRows;
+      if (notice) Object.assign(rows, { notice });
+    }
+    return marked(Object.assign(rows, { loadingState }));
   }
   /**
    * ADR-325 Decision 8 (사용자 결정 3) — a list the server answered for a view, as a binding reads
@@ -5603,7 +5907,19 @@ interface CatalogViewList {
   loadingMore?: boolean;
   /** Its first request failed (the list shows the error, not a load). */
   failed?: boolean;
+  /**
+   * ADR-327 Decision 9 — a Chart reads it: every page was asked for (`whole`), and whether that
+   * was refused (past the cap · not going on). A refusal is the Charts' — the list keeps its first
+   * page for its other readers (사용자 결정 2).
+   */
+  whole?: boolean;
+  chartRefused?: "refused" | "failed";
+  /** Its pages are being read for a Chart — the rows so far are not its query's whole. */
+  completing?: boolean;
 }
+
+/** ADR-327 — what a Chart's rows are short of (`chartRowsNotice`). */
+type CatalogChartNotice = "refused" | "failed" | "loading" | "incomplete";
 
 /** ADR-325 — a page a collection's own load brought (`loadPage`). */
 interface CatalogLoadedPage {

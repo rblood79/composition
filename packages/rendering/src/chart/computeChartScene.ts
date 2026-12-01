@@ -5,6 +5,7 @@
  * Preview/Publish(SVG) 가 이 하나를 호출하고, 좌표를 복사만 한다 — "CSS 가 기준"
  * 도 "Skia 가 기준" 도 아니고 이 함수가 기준이다 (ssot-hierarchy §1 D3 대칭).
  */
+import { chartRowKeyDiagnostics, withChartSelectKeys } from "./selection";
 import { buildSeriesDecor } from "./marks/seriesDecor";
 import type { SeriesPaths } from "./marks/seriesDecor";
 import { buildAxes } from "./axes";
@@ -405,6 +406,29 @@ export function computeChartScene(
   rows: readonly ChartRow[],
   size: ChartSize,
   inputMetrics: ChartMetrics = CHART_DEFAULT_METRICS,
+): ChartScene {
+  const scene = computeSceneOf(inputProps, rows, size, inputMetrics);
+  // ADR-327 Decision 3 · 4 — key 열 (`idKey`) 을 고르거나 선택을 켠 Chart 만: 행 key 중복 진단 · 대상의 선택 key.
+  //   둘 다 없으면 scene 그대로 (HC1).
+  if (
+    !inputProps.idKey &&
+    inputProps.selectionMode !== "single" &&
+    inputProps.selectionMode !== "multiple"
+  )
+    return scene;
+  const props = resolveChartRoleDefaults(inputProps, rows);
+  return withChartSelectKeys(
+    props,
+    rows,
+    withRoleWarnings(scene, chartRowKeyDiagnostics(props, rows)),
+  );
+}
+
+function computeSceneOf(
+  inputProps: ChartProps,
+  rows: readonly ChartRow[],
+  size: ChartSize,
+  inputMetrics: ChartMetrics,
 ): ChartScene {
   const metrics = withChartPropMetrics(inputMetrics, inputProps);
   // ADR-312 Decision 8 — 값이 없는 역할은 기본 열 이름으로 읽는다 (역할 표 한 곳 — 두 consumer 공통).
