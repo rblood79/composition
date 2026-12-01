@@ -1,5 +1,7 @@
 # ADR (Architecture Decision Records) 관리 대시보드
 
+> **2026-12-01 ADR-327 Proposed 추가** (사용자 `/create-adr` — 「Table ↔ Chart 연동은 state 상태값으로 하면 되지않나」 · 확인 4 답: 새 ADR · RAC 선택 이름 · 표 검색을 FilterBar 범위로 · Chart D1 예외): Chart 상호작용 표면. 실측 (HEAD `eb998fd29`) — Table 은 선택 · 정렬의 When 과 변수 쓰기가 있고 보기 조건이 변수를 읽어 Chart 까지 닿지만, Chart 에는 When · state 가 없고 (`componentInteractionSpecs.ts` 에 항목 없음) 받는 행의 key 가 행 번호라 Table 과 같은 행을 가리킬 수 없다. 채택 대안 B — RAC 선택 concept 재사용 (`selectedKeys` · `onSelectionChange` · `onAction`, 표식 = 항목 · key 는 표식 종류가 정함) + `hiddenSeries` state · 범례 토글 + 행 key = collection key + 범위에 든 Table 의 검색을 범위 트리 조건으로 (ADR-315 · 320 개정). 기각: React Spectrum Charts 식 `onClick` (어휘 분리) · 범위 조건만 (FilterBar 없는 화면 불가) · 표식을 노드로 (성능). 사용자 결정 6 (선택 단위 · 전체 읽기 상한 · 선택 칠 · 보조기기 표현 · 검색 열 · live 범위). Phase 0 ~ 6 · G0 ~ G6. 구현은 다른 세션의 reaviz 작업 뒤. 열림 4 (245 · 304 · 311 · 327).
+
 > **2026-11-29 ADR-323 Implemented** (사용자 `/execute-adr 323` — Phase 0 ~ 8 · G0 ~ G8, G8 의 HC5 는 사용자 결정 「A」 · VoiceOver 청취 사용자 「확인」): Timeline · Event Calendar · Gantt — 날짜 축 위에 이력 · 일정 · 공정을 보여 주는 컴포넌트 셋. Timeline (`Timeline > TimelineItem`, 항목마다 상태 · 연결하면 행마다 반복) · Event Calendar (월 · 주 · 일 · 일정 목록, 보이는 기간만 조회 · 키보드로 만들기 · 고치기 · 포인터로 끌어 만들기 · 옮기기 · 길이 조절) · Gantt (Table 의 시간축 열 — 눈금 · 막대 · 요약 · 마일스톤 · 의존선 · 진행률 · 확대). 조작과 낭독은 RAC 부품이고 시간 격자 · 막대는 Canvas 와 DOM 이 같이 읽는 기하 모듈의 그림이다 (닫힌 D1 예외 셋). contract 89 · 90. HC5 — 일정 1,000건의 주 넘기기 · 보기 전환 · 끌기와 Gantt 5,000행 스크롤이 1× 에서 입력 없는 프레임과 같은 범위, 한계 = CPU 4× 의 주 넘기기 66–84ms. 본문을 `completed/` 로 옮기고 열림 · 순서 표 · 완료 표 · 링크를 맞췄다. 열림 3 (Proposed 3 — 311 · 304 · 245 보류), 완료 345, 합계 348. [본문](completed/323-timeline-event-calendar-gantt.md) · [breakdown](design/323-timeline-event-calendar-gantt-breakdown.md).
 
 > **2026-11-29 ADR-323 G8 닫힘** (사용자 결정 「A」 — 1× 통과로 닫고 4× 는 한계로 기록): 일정 1,000건의 주 넘기기 · 보기 전환 1× 프레임 p95 16.8–17.6ms = 입력 없는 프레임 (17.1–17.4ms) 과 같은 범위, 끌기 · Gantt 5,000행 스크롤도 같다. 한계 — CPU 4× 에서 66–84ms. 시간 격자의 일정 Button 을 주를 넘길 때 다시 쓴다 (`619436814`). Phase 0 ~ 8 이 모두 닫혔다. [판정](design/323-timeline-event-calendar-gantt-breakdown.md#g8-판정-2026-11-29)
@@ -914,6 +916,11 @@
 
 ### 진행 중 / 미구현 (Proposed / Accepted / In Progress)
 
+#### [327](327-chart-interaction-surface-selection-state.md) — Chart 상호작용 표면 — 선택 · 실행 · 시리즈 숨김을 state 로, 행 key · 전체 읽기 · 범위 검색
+
+- **상태**: Proposed 2026-12-01 (사용자 `/create-adr` — 방향 · 확인 4 답 본문 Status). 리뷰 전. 구현 착수는 다른 세션의 reaviz 작업 커밋 뒤.
+- **규모**: Chart spec 등록 (기존 `multiSelection` · `action` concept) · 새 concept 2 (`hiddenSeries` · `highlight`) · 행 key · `!item` provider · 기존 7 종류의 대상 통일 · 선택 칠 (scene 입력) · D1 예외 목록 · 범위 검색 (ADR-315 · 320 개정) · 전체 읽기 (재현 시). 추정 ≈ 25 파일, Phase 0 ~ 6, G0 ~ G6, contract +1. 사용자 결정 6. [breakdown](design/327-chart-interaction-surface-selection-state-breakdown.md)
+
 #### [311](311-catalog-anatomy-svg-asset-previews.md) — RAC anatomy와 catalog 기반 SVG 자산 미리보기
 
 - **상태**: Proposed 2026-11-15. 사용자 방향 확정 (RAC anatomy · catalog 기하 · 자체 가이드/hover · 네 kind · 버전관리) · 시안 판정 반영 (최소 카드 폭 160px · 가이드는 Canvas 선택 파랑 · 치수선은 숫자와 함께만 · 내용 글자 막대 유지 · 목표 = 사용자 지정 Nexvyn 구조 분석), 제품 구현·설계 리뷰 전.
@@ -945,7 +952,7 @@
 
 > **참고**: ADR-029에 동일 번호의 [Text Edit Overlay UX 개선](completed/029-text-edit-overlay-improvements.md) 문서가 존재하며, ADR-027의 후속 개선으로 Phase 1-2 모두 구현 완료 (Accepted).
 
-### 권장 착수 순서 — 2026-11-29 갱신
+### 권장 착수 순서 — 2026-12-01 갱신
 
 > **완료 이력** (execute-adr): 915(2026-07-16) → 151(07-17) → 148(07-17) → 149(07-19) → 150-A1(07-19, 이후 07-20 철회) → 154(07-19) → 153(07-27~~28, P4 는 G4 미달 미도입 종결) → 이후 155~~193 순차 종결 → 117(2026-08-28, Phase 0~~4 / G0~~G5 종결) → 195(2026-08-27) → 196(2026-08-28, Phase 0~~4 / G0~~G4 종결) → 206(09-07) → 194(09-08) → 209·210(09-10) → 211·215(09-11) → 212·213·216·217(09-12) → 218(09-13) → 214·219(09-14) → 202(09-16) → 013(09-17, Phase 0~~3 / G0~~G3 종결) → 221(09-17, Phase 0~~4) → 201(09-17, worktree 3 병렬 Phase 0~~4 / G0~~G5 종결 + 후속 2 같은 날) → 222(09-17, Phase 0~~3 / G0~~G5 종결 같은 날) → 223(09-18, Phase 0~~3 / G0~~G5 종결 같은 날) → 225(09-19, Phase 0~~4 / G0~~G6 종결 같은 날) → 224(09-19, G5 소유자 확인으로 종결) → 226(09-19, Phase 0~~3 / G0~~G4 종결 같은 날 + ADR-221 잔존 gesture session 결함 수리) → 228(09-21, Phase 0~~4 / G0~~G4 종결 같은 날 — live 가 잡은 결함 3 수리: chartType canonical diff · scene origin props · ref resolve O(n²); codex round 3 같은 날 — Button 안 Button · origin 재정렬 보존 · parity 56 pair Skia 픽셀 · scene.build 계측) → 229(09-21, Phase 0~~4 / G0~~G4 종결 같은 날 — live 가 잡은 결함 9 + 사용자 지적 3 수리).
 >
@@ -955,6 +962,7 @@
 | :--: | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 |  1   | [304](304-app-frame-layout-presets.md)                                                         | Proposed 2026-11-08 · 리뷰 전 · 문서 스키마 · 명령 신설 0                         | 리뷰 (`/review-adr 304`) pending 0 뒤 · 사용자 결정 6 (흡수 · 사이드 폭 · 랜드마크 · 콘텐츠 집합 · 번들 · tablet 판정) · 번들 여유 G0 재측정 (Builder ≈ 1.5 KB · Preview ≈ 1.9 KB 추정) |
 |  2   | [311](311-catalog-anatomy-svg-asset-previews.md)                                               | Proposed 2026-11-15 · 방향 확정 · 리뷰 전                                         | G0에서 inventory·후처리 경계·기준선 확정. 304/306은 착수 선행 조건 아님; Blocks/Templates 활성화 결정 2건은 해당 시점에 확정                                                            |
+|  3   | [327](327-chart-interaction-surface-selection-state.md)                                        | Proposed 2026-12-01 · 방향 · 확인 4 답 확정 · 리뷰 전                             | 다른 세션의 reaviz 작업 커밋 뒤 · 리뷰 (`/review-adr 327`) pending 0 · 사용자 결정 6 · contract +1 (다른 세션과 번호 대조)                                                              |
 |  —   | [245](245-ai-panel-on-device-model-path.md)                                                    | **사용자 보류 2026-10-16** 「adr 245는 미뤄졌다」 — 선택 경로 (no-go 종결도 정상) | 재개는 사용자 지시 · 사용자 결정 5건 (G0 절대 목표 · 요청 세트 · 소속 · 채택 근거 · 자격 기기)                                                                                          |
 |  —   | [921](completed/921-render-scene-backend-integration.md)                                       | **Deprecated 2026-10-07** (사용자 결정)                                           | 재개 = native · SDK · Rust compile 요구 확정 시 새 ADR                                                                                                                                  |
 |  —   | 부분 완료 [019](completed/019-icon-system.md) · [025](completed/025-s2-named-color-palette.md) | P4                                                                                | 각 항목의 재개 조건 발생 시                                                                                                                                                             |
