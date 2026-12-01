@@ -93,6 +93,8 @@ export interface SeriesExtraInput {
   dotRadius: number;
   /** 사분면 가로 기준 — 값 축 기준선의 첫 값 (없으면 y 평균). */
   referenceY?: number;
+  /** 사분면 세로 기준 px — x 세로선의 첫 값 자리 (5단계 D5a, 없으면 x 평균). */
+  referenceXAt?: number;
 }
 
 export interface SeriesExtraMarks {
@@ -367,15 +369,16 @@ function scatterExtras(input: SeriesExtraInput): SeriesExtraMarks {
   }
   const back: Mark[] = [];
   const front: Mark[] = [];
-  // 사분면 — 기준 x 는 점 x 평균 (화면 좌표의 평균 = 데이터 평균 — 스케일이 선형), 기준 y 는 기준선의 첫
-  //   값이 있으면 그 값, 없으면 y 평균. 선 둘 + 각 칸 모서리 이름 (왼쪽 위 · 오른쪽 위 · 왼쪽 아래 ·
+  // 사분면 — 기준 x 는 x 세로선 (5단계 D5a) 의 첫 값이 있으면 그 자리, 없으면 점 x 평균 (화면 좌표의 평균 =
+  //   데이터 평균 — 스케일이 선형), 기준 y 는 값 축 기준선의 첫 값이 있으면 그 값, 없으면 y 평균. 선 둘 + 각 칸 모서리 이름 (왼쪽 위 · 오른쪽 위 · 왼쪽 아래 ·
   //   오른쪽 아래 — ztd 순서).
   const names = Array.isArray(props.quadrants)
     ? props.quadrants.map((q) => String(q).trim())
     : [];
   const flat = all.flat();
   if (names.some(Boolean) && flat.length > 0 && orientation !== "horizontal") {
-    const xr = flat.reduce((s, p) => s + p.x, 0) / flat.length;
+    const xr =
+      input.referenceXAt ?? flat.reduce((s, p) => s + p.x, 0) / flat.length;
     const yr =
       input.referenceY !== undefined
         ? value(input.referenceY)

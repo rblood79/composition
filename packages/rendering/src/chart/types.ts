@@ -682,8 +682,32 @@ export interface ChartProps {
   fillPattern?: ChartFillPattern;
   /** 선 · 막대 둘레의 같은 색 번짐 (bar · line · area, 기본 false — reaviz `glow` blur 5). */
   glow?: boolean;
+  /** 번짐 세기 — Gaussian σ px (기본 5 · 0 ~ 20 — reaviz `Glow` `blur`, 5단계 D5b). */
+  glowBlur?: number;
+  /** 번짐 가로 · 세로 자리 px (기본 0 · −20 ~ 20 — reaviz `Glow` `x` · `y`, 5단계 D5b). */
+  glowX?: number;
+  glowY?: number;
+  /** 번짐 불투명도 % (기본 100 · 0 ~ 100 — reaviz `Glow` `opacity`, 5단계 D5b). */
+  glowOpacity?: number;
   /** 결측 값 너머로 선을 잇는다 (line · area, 기본 false). */
   connectNulls?: boolean;
+  /**
+   * 선 색을 세로 gradient 로 (line · area 의 선, 기본 false — reaviz `Line` `gradient`: 선 상자 아래 0.3 → 80 % 지점
+   * 1, 5단계 D5c).
+   */
+  lineGradient?: boolean;
+  /**
+   * 값 0 이 이어지는 구간에도 선을 긋는다 (line · 누적 아닌 area 의 선, 기본 true — reaviz `Line` `showZeroStroke`).
+   * false 면 그 점 · 앞 점 · 뒤 점이 모두 0 인 점에서 선을 끊는다 (`calculateShowStroke`, 5단계 D5c).
+   */
+  showZeroStroke?: boolean;
+  /**
+   * 모양 채우기를 세로 gradient 로 (sunburst · bubble, 기본 false — reaviz `SunburstArc` · `Bubble` `gradient`: 모양
+   * 상자 아래 0.3 → 80 % 지점 1, 5단계 D5d).
+   */
+  shapeGradient?: boolean;
+  /** 낱말 사이 여백 px (word cloud, 기본 3 · 0 ~ 20 — reaviz `WordCloud` `padding`, 5단계 D5d). */
+  wordPadding?: number;
   /** 점 크기 필드 (scatter — 면적이 값에 비례). */
   sizeField?: string;
   /** 점 반지름 범위 px [작은, 큰] (scatter 의 sizeField, 기본 [3, 18]). */
@@ -810,7 +834,15 @@ export interface ChartReferenceLine {
   lineType?: ChartLineType;
   /** `back` 은 격자 뒤 · 데이터 마크 앞, `front` (기본) 는 데이터 마크 뒤 · 축선 앞. */
   layer?: ChartReferenceLayer;
+  /** 선 두께 px (기본 1 · 1 ~ 10 — reaviz `LinearValueMarker` · `RadialValueMarker` `thickness`, 5단계 D5a). */
+  thickness?: number;
+  /**
+   * 어느 축의 값인가 — `y` (기본) 는 값 축 선, `x` 는 x 값의 세로선 (scatter 의 숫자 x 축만 — reaviz
+   * `LinearValueMarker` `direction: "vertical"`, 5단계 D5a).
+   */
+  axis?: ChartReferenceAxis;
 }
+export type ChartReferenceAxis = "y" | "x";
 export type ChartLineType = "solid" | "dashed" | "dotted";
 export type ChartReferenceLayer = "back" | "front";
 
@@ -959,6 +991,11 @@ export interface RectMark {
   /** ADR-306 — 있으면 시리즈 팔레트 대신 이 역할 색으로 채운다. */
   fillPaint?: ChartPaintRole;
   /** ADR-306 — 채우기 불투명도 (미지정 1). */
+  /**
+   * 가리킨 대상 (target id) 이 `focus` 목록에 있을 때의 칠 불투명도 (DOM hover — sankey 노드 0.9 → 1, reaviz `SankeyNode`
+   * `opacity(active)`, 5단계 D5d). Skia 는 읽지 않는다 (Canvas 에는 hover 가 없다).
+   */
+  activeFillOpacity?: number;
   fillOpacity?: number;
   /**
    * 채우기 gradient (막대 — 사용자 결정 2026-11-29, 면과 같은 값). 있으면 `fillOpacity` 대신 stop 의
@@ -1033,6 +1070,11 @@ export interface PathMark {
   fillGradient?: PathFillGradient;
   /** 채우기를 45° 빗금에만 남긴다 (`RectMark.fillPattern` 과 같다 — 면 차트). */
   fillPattern?: "stripes";
+  /**
+   * 선 gradient (`ChartProps.lineGradient` — 5단계 D5c) — 선 색 (`strokeSeries` · `strokePaint`) 에 stop 의 불투명도.
+   * 좌표는 scene px (DOM `userSpaceOnUse` · Skia linear gradient shader). 면이면 위 경계선 (`strokeD`) 에만.
+   */
+  strokeGradient?: PathFillGradient;
   /** 선 둘레 번짐 (`ChartProps.glow` — 선 · 면의 위 경계선, `CHART_GLOW_SIGMA`). */
   glow?: boolean;
   /** 선 팔레트 인덱스 (없으면 긋지 않음) */

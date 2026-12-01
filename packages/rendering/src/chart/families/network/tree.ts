@@ -34,6 +34,7 @@ import {
 } from "../fields";
 import { dodgeVertical, fitText, wrapWords } from "../shapes";
 import { polarXY, ringArcPath } from "./flow";
+import { gradientAlphaAt, shapeFillGradient } from "../../marks/gradientStops";
 import {
   buildTree,
   leaves,
@@ -370,6 +371,39 @@ export function labelRoom(
   return lo;
 }
 
+/**
+ * 고리 조각 (중심 `cx`,`cy` · 반지름 `r0` ~ `r1` · 각 `a0` ~ `a1`, 12 시 = 0 시계 방향 — `polarXY`) 의 상자. 끝은
+ * 두 끝 각의 네 꼭짓점과 사이에 든 3 · 6 · 9 · 12 시 방향의 바깥 점.
+ */
+export function sectorBounds(
+  cx: number,
+  cy: number,
+  r0: number,
+  r1: number,
+  a0: number,
+  a1: number,
+): { x: number; y: number; w: number; h: number } {
+  const pts: [number, number][] = [
+    polarXY(cx, cy, r0, a0),
+    polarXY(cx, cy, r0, a1),
+    polarXY(cx, cy, r1, a0),
+    polarXY(cx, cy, r1, a1),
+  ];
+  const quarter = Math.PI / 2;
+  for (let k = Math.ceil(a0 / quarter); k * quarter <= a1; k++)
+    pts.push(polarXY(cx, cy, r1, k * quarter));
+  const xs = pts.map((p) => p[0]);
+  const ys = pts.map((p) => p[1]);
+  const x = Math.min(...xs);
+  const y = Math.min(...ys);
+  return {
+    x: r2(x),
+    y: r2(y),
+    w: r2(Math.max(...xs) - x),
+    h: r2(Math.max(...ys) - y),
+  };
+}
+
 export function sunburstScene(ctx: CategoryContext) {
   const model = treeModel(ctx, "none");
   if (model === null) return invalidScene(ctx);
@@ -429,6 +463,14 @@ export function sunburstScene(ctx: CategoryContext) {
     const d = ringArcPath(cx, cy, r0, r1, a0, a1);
     if (!d) return;
     const isHot = hot.has(a.node);
+    // 세로 gradient (reaviz `SunburstArc` `gradient` — 5단계 D5d, 기본 꺼짐) — 조각 자기 상자 기준 (reaviz
+    //   `objectBoundingBox`), 강조 밖 흐리기는 stop 에 곱한다.
+    const fillGradient = props.shapeGradient
+      ? shapeFillGradient(
+          sectorBounds(cx, cy, r0, r1, a0, a1),
+          paint.dim(isHot),
+        )
+      : undefined;
     marks.push({
       kind: "path",
       brighten: [`arc-${i}`],
@@ -440,7 +482,7 @@ export function sunburstScene(ctx: CategoryContext) {
         h: r2(r1 * 2),
       },
       fillSeries: paint.color(a.node),
-      fillOpacity: paint.dim(isHot),
+      ...(fillGradient ? { fillGradient } : { fillOpacity: paint.dim(isHot) }),
       fillRule: "evenodd",
     });
     const [tx, ty] = polarXY(cx, cy, rm, (a.a0 + a.a1) / 2);
@@ -489,6 +531,9 @@ export function sunburstScene(ctx: CategoryContext) {
       baseline: "middle",
       role: "value",
       ...(paint.dim(isHot) < 1 ? {} : { inkOn: paint.color(a.node) }),
+      ...(paint.dim(isHot) >= 1 && fillGradient
+        ? { inkAlpha: r2(gradientAlphaAt(fillGradient, tx, ty)) }
+        : {}),
     });
   });
   // 바깥 이름표 — 오른쪽 · 왼쪽으로 나눠 세로로 밀어낸다. 이름표 칸이 글자보다 좁으면 내지 않는다.

@@ -68,6 +68,9 @@ function pathNode(path: NonNullable<SkiaNodeData["path"]>): SkiaNodeData {
   };
 }
 
+/** reaviz `Glow` 기본 (`chartGlow({})`) — σ 5 · 자리 0 · 불투명도 1. */
+const GLOW_5 = { sigma: 5, dx: 0, dy: 0, opacity: 1 };
+
 describe("renderPath 실제 CanvasKit 렌더 (ADR-194 G1)", () => {
   let ck: CanvasKit;
   let surface: Surface;
@@ -174,7 +177,7 @@ describe("renderPath 실제 CanvasKit 렌더 (ADR-194 G1)", () => {
 
   // Chart 번짐 (2026-11-30) — CSS `drop-shadow(0 0 5px)` 와 같은 흐린 사본이 선 둘레에 남는다.
   it("glow — 선 둘레 몇 px 에 같은 색 번짐이 있고, 없으면 비어 있다", () => {
-    const line = (glow?: number) =>
+    const line = (glow?: typeof GLOW_5) =>
       pathNode({
         d: "M 8 32 L 56 32",
         offsetX: 0,
@@ -183,13 +186,73 @@ describe("renderPath 실제 CanvasKit 렌더 (ADR-194 G1)", () => {
         strokeWidth: 2,
         ...(glow ? { glow } : {}),
       });
-    draw(line(5));
+    draw(line(GLOW_5));
     const near = readPixel(ck, surface, 32, 36);
     expect(near[3]).toBeGreaterThan(0);
     expect(near.slice(0, 3)).toEqual([255, 0, 0]);
     surface.delete();
     draw(line());
     expect(readPixel(ck, surface, 32, 36)[3]).toBe(0);
+    surface.delete();
+  });
+
+  // 5단계 D5c — 선 gradient: 같은 색에 stop 마다 alpha (아래 0.3 → 80 % 1). 세로선의 아래 끝이 위 끝보다 옅다.
+  it("선 gradient — 세로선 아래가 옅고 위가 진하다, 없으면 같은 진하기", () => {
+    const line = (gradient: boolean) =>
+      pathNode({
+        d: "M 32 56 L 32 8",
+        offsetX: 0,
+        offsetY: 0,
+        strokeColor: Float32Array.of(0, 0, 1, 1),
+        strokeWidth: 4,
+        ...(gradient
+          ? {
+              strokeGradient: {
+                start: [32, 56] as [number, number],
+                end: [32, 8] as [number, number],
+                colors: Float32Array.of(0, 0, 1, 0.3, 0, 0, 1, 1),
+                positions: [0, 0.8],
+              },
+            }
+          : {}),
+      });
+    draw(line(true));
+    const bottom = readPixel(ck, surface, 32, 54)[3];
+    const top = readPixel(ck, surface, 32, 12)[3];
+    expect(bottom).toBeLessThan(110);
+    expect(top).toBe(255);
+    surface.delete();
+    draw(line(false));
+    expect(readPixel(ck, surface, 32, 54)[3]).toBe(255);
+    surface.delete();
+  });
+
+  // 5단계 D5b — 번짐 자리 (`glowX` · `glowY`) · 불투명도 (`glowOpacity`) · σ 0 = 번짐 없음.
+  it("glow 자리 · 불투명도 — 아래로 6px 옮기면 아래가 위보다 진하고, 50 % 면 alpha 가 반쯤, σ 0 이면 없다", () => {
+    const line = (glow: typeof GLOW_5) =>
+      pathNode({
+        d: "M 8 32 L 56 32",
+        offsetX: 0,
+        offsetY: 0,
+        strokeColor: Float32Array.of(1, 0, 0, 1),
+        strokeWidth: 2,
+        glow,
+      });
+    draw(line({ ...GLOW_5, dy: 6 }));
+    const below = readPixel(ck, surface, 32, 38)[3];
+    const above = readPixel(ck, surface, 32, 26)[3];
+    expect(below).toBeGreaterThan(above + 20);
+    surface.delete();
+    draw(line(GLOW_5));
+    const full = readPixel(ck, surface, 32, 36)[3];
+    surface.delete();
+    draw(line({ ...GLOW_5, opacity: 0.5 }));
+    const half = readPixel(ck, surface, 32, 36)[3];
+    surface.delete();
+    expect(half).toBeGreaterThan(full * 0.35);
+    expect(half).toBeLessThan(full * 0.65);
+    draw(line({ ...GLOW_5, sigma: 0, dy: 6 }));
+    expect(readPixel(ck, surface, 32, 38)[3]).toBe(0);
     surface.delete();
   });
 
@@ -204,7 +267,7 @@ describe("renderPath 실제 CanvasKit 렌더 (ADR-194 G1)", () => {
         strokeColor: Float32Array.of(1, 0, 0, 1),
         strokeWidth: 3,
         strokeDasharray: [5, 4],
-        glow: 5,
+        glow: GLOW_5,
       }),
     );
     const DOM = [255, 142, 27, 24, 20, 16, 12, 9, 6, 4, 2, 1];
@@ -227,7 +290,7 @@ describe("renderPath 실제 CanvasKit 렌더 (ADR-194 G1)", () => {
         offsetY: 0,
         fillColor: Float32Array.of(1, 0, 0, 1),
         fillPattern: "stripes",
-        glow: 5,
+        glow: GLOW_5,
         strokeWidth: 0,
       }),
     );
@@ -258,7 +321,7 @@ describe("renderPath 실제 CanvasKit 렌더 (ADR-194 G1)", () => {
           colors: Float32Array.of(1, 0, 0, 0.3, 1, 0, 0, 1),
           positions: [0, 0.8],
         },
-        glow: 5,
+        glow: GLOW_5,
         strokeWidth: 0,
       }),
     );

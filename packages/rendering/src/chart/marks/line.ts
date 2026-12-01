@@ -5,6 +5,7 @@
  * 데이터를 통과하는 선분이 생겨 사용자가 준 적 없는 추세가 화면에 나온다.
  */
 import { boundsOfPoints } from "../geometry";
+import { lineStrokeGradient } from "./gradientStops";
 import { curveCommands, toScreen } from "../curves";
 import type { AxialPoint, ScreenPoint } from "../curves";
 import { clampLabelCenter, labelWidthUpper, r2 } from "../scales";
@@ -34,6 +35,10 @@ export interface LineMarkInput {
   /** ADR-306 Phase 5 — 값 없는 범주 너머로 잇는다 (기본 끊음 — Recharts `connectNulls` 와 같다). */
   connectNulls?: boolean; /** 값 라벨이 놓일 수 있는 영역 (`chartValueLabelBox`) — 밖으로 나가는 라벨은 점 반대쪽으로. */
   labelBox?: Rect;
+  /** 5단계 D5c — false 면 값 0 이 이어지는 구간에서 선을 끊는다 (`zeroStrokeRuns`). */
+  showZeroStroke?: boolean;
+  /** 5단계 D5c — 선을 세로 gradient 로 (`lineStrokeGradient`). */
+  lineGradient?: boolean;
 }
 
 export interface LineMarks {
@@ -95,6 +100,31 @@ export function splitRuns<T extends { categoryIndex: number }>(
   }
   if (current.length > 0) runs.push(current);
   return runs;
+}
+
+/**
+ * 값 0 구간 끊기 (5단계 D5c — reaviz `calculateShowStroke` 그대로): 그 점 · 앞 점 · 뒤 점 중 하나라도 값이 0 이
+ * 아니면 선을 긋는 점이다. 긋지 않는 점에서 구간을 나눈다 — `[5, 0, 0, 5]` 는 이어지고 `[5, 0, 0, 0, 5]` 는 가운데
+ * 0 에서 끊긴다. 앞뒤는 한 구간 (`splitRuns` 의 run) 안에서 본다.
+ */
+export function zeroStrokeRuns<T extends { raw: number }>(
+  run: readonly T[],
+): T[][] {
+  const out: T[][] = [];
+  let current: T[] = [];
+  run.forEach((point, i) => {
+    const drawn =
+      Boolean(point.raw) ||
+      (i > 0 && Boolean(run[i - 1].raw)) ||
+      (i < run.length - 1 && Boolean(run[i + 1].raw));
+    if (drawn) current.push(point);
+    else if (current.length > 0) {
+      out.push(current);
+      current = [];
+    }
+  });
+  if (current.length > 0) out.push(current);
+  return out;
 }
 
 /** 화면 좌표 + 끊김 표시 — 외부 소비자용 (기하 내부는 axial 을 쓴다). */
@@ -218,13 +248,20 @@ export function buildLineMarks(input: LineMarkInput): LineMarks {
       points.length === 1
         ? `M ${screen[0].x} ${screen[0].y} L ${screen[0].x} ${screen[0].y}`
         : (input.connectNulls ? [points] : splitRuns(points))
+            .flatMap((run) =>
+              input.showZeroStroke === false ? zeroStrokeRuns(run) : [run],
+            )
             .map((run) => curveCommands(run, curve, orientation, true))
             .join(" ");
+    const bbox = boundsOfPoints(screen);
     marks.push({
       kind: "path",
       d,
-      bbox: boundsOfPoints(screen),
+      bbox,
       strokeSeries: grid.series[si].seriesIndex,
+      ...(input.lineGradient
+        ? { strokeGradient: lineStrokeGradient(bbox, input.plot) }
+        : {}),
       strokeWidth,
     });
     seriesOf.push(si);

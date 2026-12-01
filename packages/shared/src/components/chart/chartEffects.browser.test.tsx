@@ -11,6 +11,7 @@ import {
   CHART_STRIPE_SPACING,
   CHART_STRIPE_WIDTH,
   computeChartScene,
+  loadChartFamily,
   type ChartProps,
   type Mark,
 } from "@composition/rendering";
@@ -31,7 +32,10 @@ afterEach(() => {
   cleanup = null;
 });
 
-function mount(patch: Partial<ChartProps>): HTMLElement {
+function mount(
+  patch: Partial<ChartProps>,
+  data: typeof rows = rows,
+): HTMLElement {
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
@@ -46,7 +50,7 @@ function mount(patch: Partial<ChartProps>): HTMLElement {
           ...patch,
         } as ChartProps
       }
-      rows={rows}
+      rows={data}
       size={{ width: 320, height: 240 }}
       metrics={CHART_DEFAULT_METRICS}
       label="t"
@@ -106,6 +110,158 @@ it("막대 — 빗금 mask · 번짐 filter 가 막대마다, 끄면 없다", as
     expect(bar.getAttribute("mask")).toBeNull();
     expect(bar.getAttribute("filter")).toBeNull();
   }
+});
+
+// 5단계 D5b — 번짐 세기 · 자리 · 불투명도가 Publish 의 filter 에 (Skia `chartGlow` 와 같은 값) — Recharts 막대 ·
+//   선 · family (pareto) 셋 다, 영역은 3σ + 자리만큼 넓다.
+it("번짐 값 — glowBlur · glowX · glowY · glowOpacity = feDropShadow (Recharts · family)", async () => {
+  const glow = {
+    glow: true,
+    glowBlur: 8,
+    glowX: 3,
+    glowY: -4,
+    glowOpacity: 40,
+  } as const;
+  const check = (host: HTMLElement, ref: string | null) => {
+    const id = /url\(["']?#([^)"']+)/.exec(ref ?? "")?.[1];
+    expect(id, String(ref)).toBeTruthy();
+    const filter = host.querySelector(`filter[id="${id}"]`)!;
+    const shadow = filter.querySelector("feDropShadow")!;
+    expect(
+      ["stdDeviation", "dx", "dy"].map((a) => Number(shadow.getAttribute(a))),
+    ).toEqual([8, 3, -4]);
+    expect(getComputedStyle(shadow).floodOpacity).toBe("0.4");
+    return filter;
+  };
+  const bar = mount({ chartType: "bar", ...glow });
+  await vi.waitFor(() =>
+    expect(bar.querySelectorAll(".recharts-rectangle").length).toBe(6),
+  );
+  const rect = bar.querySelector<SVGPathElement>(".recharts-rectangle")!;
+  const filter = check(bar, rect.getAttribute("filter"));
+  // 영역 = 막대 상자를 8 · 3 + 4 = 28 넓힌 것.
+  const box = rect.getBBox();
+  expect(Number(filter.getAttribute("x"))).toBeCloseTo(box.x - 28, 0);
+  cleanup?.();
+  const line = mount({ chartType: "line", ...glow });
+  await vi.waitFor(() =>
+    expect(line.querySelectorAll(".recharts-line-curve").length).toBe(2),
+  );
+  check(
+    line,
+    getComputedStyle(line.querySelector(".recharts-line-curve")!).filter,
+  );
+  cleanup?.();
+  await loadChartFamily("category");
+  const pareto = mount({
+    chartType: "pareto",
+    dimension: "category",
+    metric: "value",
+    ...glow,
+  });
+  await vi.waitFor(() => expect(pareto.querySelector("[filter]")).toBeTruthy());
+  check(pareto, pareto.querySelector("[filter]")!.getAttribute("filter"));
+});
+
+// 5단계 D5c — 선 gradient · 값 0 구간 끊기는 Recharts 가 못 그린다: DOM 이 scene 과 같은 builder 의 path 를 그리고
+//   (나눠 칠한 시리즈 층) Recharts 선은 숨는다. 점 (Recharts) 은 그대로 — 끊긴 0 구간에도 점이 남는다 (reaviz 도 같다).
+it("선 gradient · 0 구간 끊기 — DOM path d · gradient = scene, Recharts 선은 숨고 점 수는 scene 과 같다", async () => {
+  const zeros = [5, 0, 0, 0, 5, 0, 0, 5].map((value, i) => ({
+    category: `c${i}`,
+    value,
+    series: "A",
+  }));
+  const patch: Partial<ChartProps> = {
+    chartType: "line",
+    showDots: true,
+    showZeroStroke: false,
+    lineGradient: true,
+  };
+  const host = mount(patch, zeros);
+  await vi.waitFor(() =>
+    expect(host.querySelector("[data-chart-series-style] path")).toBeTruthy(),
+  );
+  const scene = computeChartScene(
+    {
+      ...CHART_DEFAULT_PROPS,
+      color: "series",
+      isAnimationActive: false,
+      ...patch,
+    } as ChartProps,
+    zeros,
+    { width: 320, height: 240 },
+    CHART_DEFAULT_METRICS,
+  );
+  const line = scene.marks.find(
+    (m): m is Extract<Mark, { kind: "path" }> =>
+      m.kind === "path" && m.strokeGradient !== undefined,
+  )!;
+  const path = host.querySelector<SVGPathElement>(
+    "[data-chart-series-style] path[stroke^='url(']",
+  )!;
+  expect(path.getAttribute("d")).toBe(line.d);
+  expect((line.d.match(/M/g) ?? []).length).toBe(2);
+  const gid = /url\(#([^)]+)\)/.exec(path.getAttribute("stroke")!)![1];
+  const grad = host.querySelector(`linearGradient[id="${gid}"]`)!;
+  expect(
+    ["x1", "y1", "x2", "y2"].map((a) => Number(grad.getAttribute(a))),
+  ).toEqual([
+    line.strokeGradient!.x1,
+    line.strokeGradient!.y1,
+    line.strokeGradient!.x2,
+    line.strokeGradient!.y2,
+  ]);
+  expect(
+    [...grad.querySelectorAll("stop")].map((s) => [
+      Number(s.getAttribute("offset")),
+      Number(getComputedStyle(s).stopOpacity),
+    ]),
+  ).toEqual([
+    [0, 0.3],
+    [0.8, 1],
+  ]);
+  for (const curve of host.querySelectorAll(".recharts-line-curve"))
+    expect(curve.getAttribute("stroke")).toBe("none");
+  await vi.waitFor(() =>
+    expect(host.querySelectorAll(".recharts-line-dot").length).toBe(8),
+  );
+  // 누적 면 + 선 gradient — DOM 이 그리는 면 path 도 scene 의 누적 모양 (누적 아닌 path 가 아니다).
+  cleanup?.();
+  const stackedPatch: Partial<ChartProps> = {
+    chartType: "area",
+    stackType: "stacked",
+    lineGradient: true,
+  };
+  const area = mount(stackedPatch);
+  await vi.waitFor(() =>
+    expect(
+      area.querySelectorAll("[data-chart-series-style] path[d]").length,
+    ).toBeGreaterThan(0),
+  );
+  const areaScene = computeChartScene(
+    {
+      ...CHART_DEFAULT_PROPS,
+      color: "series",
+      isAnimationActive: false,
+      ...stackedPatch,
+    } as ChartProps,
+    rows,
+    { width: 320, height: 240 },
+    CHART_DEFAULT_METRICS,
+  );
+  const sceneFills = areaScene.marks
+    .filter(
+      (m): m is Extract<Mark, { kind: "path" }> =>
+        m.kind === "path" && m.fillGradient !== undefined,
+    )
+    .map((m) => m.d);
+  const domFills = [
+    ...area.querySelectorAll<SVGPathElement>(
+      "[data-chart-series-style] path[fill^='url(']",
+    ),
+  ].map((p) => p.getAttribute("d"));
+  expect(sceneFills).toHaveLength(2);
+  expect(domFills).toEqual(sceneFills);
 });
 
 it("면 — 채우기에 빗금 mask, 위 경계선에 번짐 (채우기에는 번짐 없음)", async () => {

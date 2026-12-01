@@ -230,10 +230,19 @@ export interface SkiaNodeData {
       colors: Float32Array;
       positions: number[];
     };
+    /** 선 linear gradient (Chart 선 gradient — 5단계 D5c, `fillGradient` 와 같은 모양). */
+    strokeGradient?: {
+      start: [number, number];
+      end: [number, number];
+      colors: Float32Array;
+      positions: number[];
+    };
     /** 채우기를 45° 빗금에만 (PathShape `fillPattern` — `d` 를 자르고 빗금 선을 긋는다). */
     fillPattern?: "stripes";
-    /** 둘레 번짐 σ px (PathShape `glow` — 같은 칠 · 선을 그 σ 로 흐려 먼저 그린다). */
-    glow?: number;
+    /**
+     * 둘레 번짐 (PathShape `glow` — 같은 칠 · 선을 σ 로 흐려 dx · dy 만큼 옮기고 불투명도를 곱해 먼저 그린다).
+     */
+    glow?: { sigma: number; dx: number; dy: number; opacity: number };
     strokeColor?: Float32Array;
     strokeWidth: number;
     strokeCap?: "butt" | "round" | "square";

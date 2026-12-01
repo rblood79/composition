@@ -139,9 +139,12 @@ export {
   CHART_GLOW_SIGMA,
   CHART_STRIPE_SPACING,
   CHART_STRIPE_WIDTH,
+  chartGlow,
+  chartGlowPad,
   chartStripeLines,
   withChartEffects,
 } from "./marks/effects";
+export type { ChartGlowSpec } from "./marks/effects";
 export type { BarMarks } from "./marks/bar";
 export {
   bandCenter,
@@ -383,4 +386,4 @@ export {
   CHART_REFERENCE_LINE_TYPES_SUPPORTED,
 } from "./presentation";
 export type { ResolvedReferenceLine } from "./presentation";
-export { referenceValues } from "./series";
+export { firstReferenceValue, referenceValues, referenceXAt } from "./series";

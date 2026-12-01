@@ -63,7 +63,8 @@ import {
   r2,
   resolveChartMetrics,
   barRectPath,
-  CHART_GLOW_SIGMA,
+  chartGlow,
+  chartGlowPad,
   resolveChartPalette,
   toSkiaTextGeometry,
 } from "../chart";
@@ -3284,6 +3285,9 @@ const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
     });
   };
 
+  // 번짐 한 벌 (5단계 D5b — `glowBlur` · `glowX` · `glowY` · `glowOpacity`, DOM `ChartGlowDefs` 와 같은 값).
+  const glow = chartGlow(props as Partial<ChartProps>);
+  const glowPad = chartGlowPad(glow);
   const pushMark = (mark: Mark): void => {
     switch (mark.kind) {
       case "rect":
@@ -3296,10 +3300,10 @@ const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
             x: 0,
             y: 0,
             // 번짐은 상자 밖으로 번진다 (Gaussian 3σ) — 노드 extent (컬링 · damage) 를 그만큼 넓힌다.
-            width: mark.x + mark.w + (mark.glow ? CHART_GLOW_SIGMA * 3 : 0),
-            height: mark.y + mark.h + (mark.glow ? CHART_GLOW_SIGMA * 3 : 0),
+            width: mark.x + mark.w + (mark.glow ? glowPad : 0),
+            height: mark.y + mark.h + (mark.glow ? glowPad : 0),
             ...(mark.fillPattern ? { fillPattern: mark.fillPattern } : {}),
-            ...(mark.glow ? { glow: CHART_GLOW_SIGMA } : {}),
+            ...(mark.glow ? { glow } : {}),
             fill:
               mark.fillPaint !== undefined
                 ? paintToken(mark.fillPaint)
@@ -3344,12 +3348,10 @@ const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
           d: mark.d,
           x: 0,
           y: 0,
-          width:
-            mark.bbox.x + mark.bbox.w + (mark.glow ? CHART_GLOW_SIGMA * 3 : 0),
-          height:
-            mark.bbox.y + mark.bbox.h + (mark.glow ? CHART_GLOW_SIGMA * 3 : 0),
+          width: mark.bbox.x + mark.bbox.w + (mark.glow ? glowPad : 0),
+          height: mark.bbox.y + mark.bbox.h + (mark.glow ? glowPad : 0),
           ...(mark.fillPattern ? { fillPattern: mark.fillPattern } : {}),
-          ...(mark.glow ? { glow: CHART_GLOW_SIGMA } : {}),
+          ...(mark.glow ? { glow } : {}),
           // ADR-217 — 마크가 불투명도를 실으면 (산점도 1) 그대로, 아니면 현행 0.85 (DOM 과 같은 기본값).
           //   gradient 를 실은 면 (2026-11-29) 은 stop 의 불투명도로 채운다 (`fillAlpha` 1).
           ...(mark.fillSeries !== undefined
@@ -3395,6 +3397,22 @@ const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
             ? {
                 stroke: paintToken(mark.strokePaint),
                 strokeWidth: mark.strokeWidth ?? metrics.strokeWidth,
+              }
+            : {}),
+          // 선 gradient (5단계 D5c — 선 색에 stop 의 불투명도, DOM `stroke="url(#…)"` 와 같은 두 점).
+          ...(mark.strokeGradient &&
+          (mark.strokeSeries !== undefined || mark.strokePaint !== undefined)
+            ? {
+                strokeGradient: {
+                  x1: mark.strokeGradient.x1,
+                  y1: mark.strokeGradient.y1,
+                  x2: mark.strokeGradient.x2,
+                  y2: mark.strokeGradient.y2,
+                  stops: mark.strokeGradient.stops.map((stop) => ({
+                    offset: stop.offset,
+                    alpha: stop.opacity,
+                  })),
+                },
               }
             : {}),
           // 선 불투명도 (점 고리 0.5 — DOM `stroke-opacity` 와 같은 값).
@@ -3446,6 +3464,7 @@ const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
             stroke,
             strokeWidth,
             strokeDasharray,
+            strokeGradient,
             fill: _fill,
             fillAlpha: _fillAlpha,
             fillGradient: _fillGradient,
@@ -3458,6 +3477,7 @@ const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
             stroke: _stroke,
             strokeWidth: _strokeWidth,
             strokeDasharray: _dash,
+            strokeGradient: _strokeGradient,
             glow: _glow,
             ...fillOnly
           } = shape;
@@ -3467,6 +3487,7 @@ const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
             stroke,
             ...(strokeWidth !== undefined ? { strokeWidth } : {}),
             ...(strokeDasharray ? { strokeDasharray } : {}),
+            ...(strokeGradient ? { strokeGradient } : {}),
           });
           return;
         }

@@ -21,6 +21,44 @@ export const CHART_STRIPE_WIDTH = 1;
  */
 export const CHART_GLOW_SIGMA = 5;
 
+/** 번짐 한 벌 (차트 하나에 하나 — 마크의 `glow` 는 켜짐만 싣는다). 두 consumer 가 같은 값을 읽는다. */
+export interface ChartGlowSpec {
+  /** Gaussian σ px (Skia `ImageFilter.MakeBlur` · DOM `feDropShadow` `stdDeviation`). */
+  sigma: number;
+  /** 번짐 자리 px (Skia `ImageFilter.MakeOffset` · DOM `dx` · `dy`). */
+  dx: number;
+  dy: number;
+  /** 불투명도 0 ~ 1 (Skia 색 행렬 alpha · DOM `flood-opacity`). */
+  opacity: number;
+}
+
+const clampNumber = (raw: unknown, fallback: number, lo: number, hi: number) =>
+  typeof raw === "number" && Number.isFinite(raw)
+    ? Math.min(hi, Math.max(lo, raw))
+    : fallback;
+
+/**
+ * 차트의 번짐 값 (5단계 D5b — reaviz `Glow` 의 `blur` · `x` · `y` · `opacity`, 기본 5 · 0 · 0 · 1). σ 는 reaviz
+ * `blur` 값 그대로 — Chromium 의 `drop-shadow(… 5px)` 단면과 σ 5 가 같다 (`CHART_GLOW_SIGMA` 실측).
+ */
+export function chartGlow(
+  props: Partial<
+    Pick<ChartProps, "glowBlur" | "glowX" | "glowY" | "glowOpacity">
+  >,
+): ChartGlowSpec {
+  return {
+    sigma: clampNumber(props.glowBlur, CHART_GLOW_SIGMA, 0, 20),
+    dx: clampNumber(props.glowX, 0, -20, 20),
+    dy: clampNumber(props.glowY, 0, -20, 20),
+    opacity: clampNumber(props.glowOpacity, 100, 0, 100) / 100,
+  };
+}
+
+/** 번짐이 상자 밖으로 나가는 폭 px — Gaussian 3σ + 자리 이동 (filter 영역 · 노드 extent). */
+export function chartGlowPad(glow: ChartGlowSpec): number {
+  return glow.sigma * 3 + Math.max(Math.abs(glow.dx), Math.abs(glow.dy));
+}
+
 /**
  * 상자를 덮는 빗금 선들 (scene px) — Skia 가 칠할 모양으로 자른 뒤 긋는다. 각 선은 `[x1, y1, x2, y2]`, 굵기
  * `CHART_STRIPE_WIDTH`.

@@ -468,7 +468,10 @@ export function renderPath(
 
   const gradient = node.path.fillGradient;
   const hasFill = !!gradient || (!!fillColor && fillColor[3] > 0);
-  const hasStroke = !!strokeColor && strokeColor[3] > 0 && strokeWidth > 0;
+  const hasStroke =
+    !!strokeColor &&
+    (strokeColor[3] > 0 || !!node.path.strokeGradient) &&
+    strokeWidth > 0;
   if (!hasFill && !hasStroke) return;
 
   const path = acquireSvgPath(ck, d, node.path.fillRule);
@@ -532,7 +535,7 @@ export function renderPath(
           canvas.drawPath(path, paint),
         );
       if (node.path.fillPattern === "stripes")
-        withinStripes(ck, canvas, path, node.path.glow ?? 0, draw);
+        withinStripes(ck, canvas, path, node.path.glow, draw);
       else draw();
     }
     if (shader) {
@@ -564,6 +567,21 @@ export function renderPath(
           : ck.StrokeJoin.Miter,
     );
     paint.setColor(strokeColor!);
+    // 선 gradient (5단계 D5c — 같은 색에 stop 마다 다른 alpha, 채우기 gradient 와 같은 shader). 그리고 바로 지운다.
+    const strokeGradient = node.path.strokeGradient;
+    const strokeShader = strokeGradient
+      ? ck.Shader.MakeLinearGradient(
+          strokeGradient.start,
+          strokeGradient.end,
+          strokeGradient.colors,
+          strokeGradient.positions,
+          ck.TileMode.Clamp,
+        )
+      : null;
+    if (strokeShader) {
+      paint.setColor(ck.Color4f(0, 0, 0, 1));
+      paint.setShader(strokeShader);
+    }
     const dashes = node.path.strokeDasharray;
     const dashEffect =
       dashes && dashes.length >= 2 ? ck.PathEffect.MakeDash(dashes) : null;
@@ -572,6 +590,10 @@ export function renderPath(
     if (dashEffect) {
       paint.setPathEffect(null);
       dashEffect.delete();
+    }
+    if (strokeShader) {
+      paint.setShader(null);
+      strokeShader.delete();
     }
     releasePooledPaint(paint);
   }
@@ -588,14 +610,57 @@ export function renderPath(
 function withGlow(
   ck: CanvasKit,
   paint: Paint,
-  glow: number | undefined,
+  glow: NonNullable<SkiaNodeData["path"]>["glow"],
   draw: () => void,
 ): void {
-  if (glow && glow > 0) {
-    const blur = ck.ImageFilter.MakeBlur(glow, glow, ck.TileMode.Decal, null);
-    paint.setImageFilter(blur);
+  // σ 0 = 번짐 없음 (reaviz `generateGlowStyles` — `blur` 가 0 이면 filter 를 걸지 않는다).
+  if (glow && glow.sigma > 0) {
+    // 흐림 → 자리 이동 (`glowX` · `glowY`) → 불투명도 (`glowOpacity` — alpha 행에 곱한다). DOM `feDropShadow` 의
+    //   `dx` · `dy` · `flood-opacity` 와 같은 순서 (5단계 D5b).
+    const blur = ck.ImageFilter.MakeBlur(
+      glow.sigma,
+      glow.sigma,
+      ck.TileMode.Decal,
+      null,
+    );
+    const moved =
+      glow.dx !== 0 || glow.dy !== 0
+        ? ck.ImageFilter.MakeOffset(glow.dx, glow.dy, blur)
+        : null;
+    const alpha =
+      glow.opacity < 1
+        ? ck.ColorFilter.MakeMatrix([
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            glow.opacity,
+            0,
+          ])
+        : null;
+    const faded = alpha
+      ? ck.ImageFilter.MakeColorFilter(alpha, moved ?? blur)
+      : null;
+    paint.setImageFilter(faded ?? moved ?? blur);
     draw();
     paint.setImageFilter(null);
+    faded?.delete();
+    alpha?.delete();
+    moved?.delete();
     blur.delete();
   }
   draw();
@@ -613,11 +678,13 @@ function withinStripes(
   ck: CanvasKit,
   canvas: Canvas,
   path: Path,
-  glow: number,
+  glow: NonNullable<SkiaNodeData["path"]>["glow"],
   draw: () => void,
 ): void {
   const b = path.getBounds();
-  const pad = glow * 3 + 1;
+  const pad = glow
+    ? glow.sigma * 3 + Math.max(Math.abs(glow.dx), Math.abs(glow.dy)) + 1
+    : 1;
   const box = {
     x: b[0] - pad,
     y: b[1] - pad,

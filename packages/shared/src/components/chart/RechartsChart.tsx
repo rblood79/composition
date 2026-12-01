@@ -15,6 +15,9 @@ import {
   buildPolarAxes,
   buildPolarReferenceLineMarks,
   buildReferenceLineMarks,
+  chartGlow,
+  firstReferenceValue,
+  referenceXAt,
   categoryColorIndex,
   legendColorsByCategory,
   markColorIndex,
@@ -128,6 +131,7 @@ import {
 import { FamilySceneHost } from "./FamilySceneHost";
 import {
   AreaGradient,
+  ChartGlowContext,
   ChartGlowDefs,
   ChartLegendFocusStyle,
   ChartStripesDefs,
@@ -539,19 +543,29 @@ export function RechartsChart(
     readMotion,
     () => true,
   );
-  if (isFamilyChartType(input.props.chartType))
-    return (
-      <FamilySceneHost
-        props={input.props}
-        rows={input.rows}
-        size={input.size}
-        metrics={input.metrics}
-        label={input.label}
-        familyEpoch={input.familyEpoch ?? 0}
-        reducedMotion={reducedMotion}
-      />
-    );
-  return <SeriesRechartsChart {...input} />;
+  // 번짐 한 벌 (5단계 D5b) — 두 경로의 `ChartGlowDefs` 가 읽는다 (Skia `chartScene` 과 같은 `chartGlow`).
+  const { glowBlur, glowX, glowY, glowOpacity } = input.props;
+  const glow = useMemo(
+    () => chartGlow({ glowBlur, glowX, glowY, glowOpacity }),
+    [glowBlur, glowX, glowY, glowOpacity],
+  );
+  return (
+    <ChartGlowContext.Provider value={glow}>
+      {isFamilyChartType(input.props.chartType) ? (
+        <FamilySceneHost
+          props={input.props}
+          rows={input.rows}
+          size={input.size}
+          metrics={input.metrics}
+          label={input.label}
+          familyEpoch={input.familyEpoch ?? 0}
+          reducedMotion={reducedMotion}
+        />
+      ) : (
+        <SeriesRechartsChart {...input} />
+      )}
+    </ChartGlowContext.Provider>
+  );
 }
 
 function SeriesRechartsChart({
@@ -743,9 +757,17 @@ function SeriesRechartsChart({
       ticks.domain,
       horizontal ? [plot.x, plot.x + plot.w] : [plot.y + plot.h, plot.y],
     );
+    // scatter 의 x 선 (5단계 D5a) — scene 과 같은 숫자 x 축 스케일 (`resolveCategoryBand` 의 linear).
+    const { linearAxis } = resolveCategoryBand(
+      model.time,
+      grid,
+      horizontal ? [plot.y, plot.y + plot.h] : [plot.x, plot.x + plot.w],
+      model.linear,
+    );
     return buildReferenceLineMarks({
       lines: presentation.referenceLines,
       value,
+      ...(linearAxis ? { position: linearAxis.scale } : {}),
       plot,
       orientation: props.orientation,
       fontSize,
@@ -758,6 +780,9 @@ function SeriesRechartsChart({
     plot,
     fontSize,
     legendBox,
+    model.time,
+    model.linear,
+    grid,
   ]);
   // ADR-306 Phase 6 — 주석 · 손익 색 · 예측 파선: scene 과 같은 builder · 같은 band · value. 나눠 칠한
   //   선 · 면이 있으면 Recharts 선 · 면은 숨기고 (툴팁 · 점은 그대로) 격자 층 끝에 그린다 (점 아래 — scene
@@ -1049,7 +1074,8 @@ function SeriesRechartsChart({
       fontSize,
       seriesCount: metrics.seriesCount,
       dotRadius: metrics.pointRadius,
-      referenceY: presentation.referenceLines[0]?.value,
+      referenceY: firstReferenceValue(presentation, "y"),
+      ...referenceXAt(presentation, linearAxis?.scale),
     });
     const cx = plot.x + plot.w / 2,
       cy = polarCenterY(

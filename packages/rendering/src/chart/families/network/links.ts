@@ -49,6 +49,8 @@ export function flowLinks(ctx: CategoryContext): FlowLinkIn[] | null {
   return out;
 }
 
+/** sankey 노드 칠 불투명도 (reaviz `SankeyNode` `opacity` 의 쉬는 값 0.9 — 5단계 D5d). */
+export const SANKEY_NODE_OPACITY = 0.9;
 /** sankey 흐름 칠 불투명도 기본 (%) — `linkOpacity`. */
 export const SANKEY_LINK_OPACITY = 32;
 
@@ -255,6 +257,9 @@ export function sankeyScene(ctx: CategoryContext) {
       w: r2(n.x1 - n.x0),
       h: r2(Math.max(1, h)),
       seriesIndex: nodeColor(n.index),
+      // reaviz `SankeyNode` `opacity` — 쉴 때 0.9, 가리킨 노드 · 그 노드에 닿는 흐름을 가리킬 때 1 (5단계 D5d).
+      fillOpacity: SANKEY_NODE_OPACITY,
+      activeFillOpacity: 1,
     });
     targets.push({
       id: `node-${n.index}`,

@@ -10,6 +10,7 @@ import {
 } from "@composition/rendering";
 import type {
   ChartLineType,
+  ChartReferenceAxis,
   ChartReferenceLayer,
   ChartReferenceLine,
   ChartType,
@@ -23,6 +24,7 @@ import { useI18n } from "@/i18n";
 
 const LINE_TYPES: readonly ChartLineType[] = ["solid", "dashed", "dotted"];
 const LAYERS: readonly ChartReferenceLayer[] = ["back", "front"];
+const AXES: readonly ChartReferenceAxis[] = ["y", "x"];
 
 /** 저장 배열을 읽는다 — 형식이 아니면 빈 목록 (validator 가 진단으로 알린다). */
 function readLines(raw: unknown): ChartReferenceLine[] {
@@ -36,7 +38,8 @@ function readLines(raw: unknown): ChartReferenceLine[] {
 /**
  * ADR-217 P3 — 값 축 기준선 (`referenceLines[]`) 편집. 자리는 Content 섹션의 시간축 컨트롤 아래.
  *
- * - 행 하나 = 기준선 하나 (값 · 라벨 · 선 모양 · 층), 삭제는 행 메뉴, 추가는 아래 버튼 (≤ 4).
+ * - 행 하나 = 기준선 하나 (값 · 라벨 · 선 모양 · 층 · 두께, scatter 는 축 — 5단계 D5a), 삭제는 행 메뉴, 추가는
+ *   아래 버튼 (≤ 4).
  * - 모든 편집은 배열 **전체 교체** 한 번 (`seriesConfig` 와 같은 규약) — 빈 배열은 키를 지운다
  *   (미설정 = 현행, byte 동일 경로).
  * - 기준선을 그리지 않는 종류 (pie · family) 는 칸을 두지 않는다 (2026-11-16 /fix, 주석 칸과 같은 규칙. 전에는
@@ -70,6 +73,9 @@ export const ChartReferenceLineControls = memo(
           if (merged.label === "") delete merged.label;
           if (merged.lineType === "solid") delete merged.lineType;
           if (merged.layer === "front") delete merged.layer;
+          if (merged.thickness === undefined || merged.thickness === 1)
+            delete merged.thickness;
+          if (merged.axis === "y") delete merged.axis;
           return merged;
         }),
       );
@@ -87,6 +93,15 @@ export const ChartReferenceLineControls = memo(
       value,
       label: value === "back" ? t("chart.layerBack") : t("chart.layerFront"),
     }));
+    // x 세로선은 scatter 의 숫자 x 축만 (reaviz `LinearValueMarker` `direction` — 5단계 D5a). 다른 종류로 바꿔
+    //   x 선이 쉬고 있으면 그 행에는 칸을 남긴다 — Y 로 되돌릴 길 (종류 변경은 값을 보존한다).
+    const axisOptions = AXES.map((value) => ({
+      value,
+      label:
+        value === "x" ? t("chart.referenceAxisX") : t("chart.referenceAxisY"),
+    }));
+    const showAxis = (line: ChartReferenceLine) =>
+      chartType === "scatter" || line.axis === "x";
     return (
       <div
         className="chart-reference-lines"
@@ -125,6 +140,26 @@ export const ChartReferenceLineControls = memo(
                   update(index, { layer: value as ChartReferenceLayer })
                 }
               />
+              <PropertyNumberInput
+                label={t("chart.referenceThickness")}
+                value={line.thickness ?? 1}
+                min={1}
+                max={10}
+                onChange={(value) =>
+                  update(index, { thickness: value ?? undefined })
+                }
+              />
+              {showAxis(line) ? (
+                <PropertySelect
+                  label={t("chart.referenceAxis")}
+                  value={line.axis ?? "y"}
+                  options={axisOptions}
+                  translateOptions={false}
+                  onChange={(value) =>
+                    update(index, { axis: value as ChartReferenceAxis })
+                  }
+                />
+              ) : null}
               <div className="fieldset-actions actions-chart-reference">
                 <PropertyRowMenu
                   label={`${name} ${t("chart.rowActions")}`}

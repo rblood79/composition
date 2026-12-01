@@ -8,6 +8,8 @@ import { SKIA_PRIMITIVES } from "../../renderers/skiaPrimitives";
 import { CHART_DEFAULT_PROPS, computeChartScene } from "../computeChartScene";
 import {
   CHART_GLOW_SIGMA,
+  chartGlow,
+  chartGlowPad,
   CHART_STRIPE_SPACING,
   CHART_STRIPE_WIDTH,
   chartStripeLines,
@@ -28,6 +30,9 @@ const props = (patch: Partial<ChartProps>): ChartProps => ({
   color: "series",
   ...patch,
 });
+
+/** reaviz `Glow` 기본 — σ `CHART_GLOW_SIGMA` · 자리 0 · 불투명도 1. */
+const GLOW_DEFAULT = { sigma: CHART_GLOW_SIGMA, dx: 0, dy: 0, opacity: 1 };
 
 describe("scene — 효과는 시리즈 마크에만", () => {
   it("막대: 빗금 · 번짐이 gradient 막대 전부에, 끄면 어디에도 없다", () => {
@@ -166,8 +171,38 @@ describe("Skia — PathShape 의 빗금 · 번짐", () => {
     expect(bars).toHaveLength(6);
     for (const b of bars) {
       expect(b.fillPattern).toBe("stripes");
-      expect(b.glow).toBe(CHART_GLOW_SIGMA);
+      expect(b.glow).toEqual(GLOW_DEFAULT);
     }
+  });
+
+  // 5단계 D5b — 번짐 세기 · 자리 · 불투명도 (reaviz `Glow` `blur` · `x` · `y` · `opacity`).
+  it("번짐 값 — glowBlur · glowX · glowY · glowOpacity 가 shape 에, 노드 extent 는 3σ + 자리만큼 넓다", () => {
+    const shapes = draw({
+      chartType: "bar",
+      glow: true,
+      glowBlur: 8,
+      glowX: 3,
+      glowY: -4,
+      glowOpacity: 40,
+    }).filter((s) => s.type === "path" && s.fillGradient);
+    expect(shapes).toHaveLength(6);
+    for (const b of shapes)
+      expect(b.glow).toEqual({ sigma: 8, dx: 3, dy: -4, opacity: 0.4 });
+    const plain = draw({ chartType: "bar", glow: true }).filter(
+      (s) => s.type === "path" && s.fillGradient,
+    );
+    // 같은 막대의 extent 차이 = (8 · 3 + 4) − 5 · 3 = 13.
+    expect(
+      (shapes[0].width as number) - (plain[0].width as number),
+    ).toBeCloseTo(13, 5);
+  });
+
+  it("chartGlow — 기본 reaviz (5 · 0 · 0 · 1), 범위를 자른다", () => {
+    expect(chartGlow({})).toEqual(GLOW_DEFAULT);
+    expect(
+      chartGlow({ glowBlur: 99, glowX: -50, glowY: 50, glowOpacity: 150 }),
+    ).toEqual({ sigma: 20, dx: -20, dy: 20, opacity: 1 });
+    expect(chartGlowPad({ sigma: 4, dx: -6, dy: 2, opacity: 1 })).toBe(18);
   });
 
   it("면은 채우기 shape 에 빗금만, 위 경계선 shape 에 번짐만", () => {
@@ -185,7 +220,7 @@ describe("Skia — PathShape 의 빗금 · 번짐", () => {
       expect(f).not.toHaveProperty("glow");
     }
     for (const s of strokes.slice(0, 2)) {
-      expect(s.glow).toBe(CHART_GLOW_SIGMA);
+      expect(s.glow).toEqual(GLOW_DEFAULT);
       expect(s).not.toHaveProperty("fillPattern");
     }
   });

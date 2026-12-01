@@ -35,7 +35,12 @@ import type {
   Rect,
   TextMark,
 } from "../types";
-import { bandCenter, pointValueLabel, splitRuns } from "./line";
+import {
+  AREA_FILL_BASE_OPACITY,
+  AREA_FILL_SOLID_AT,
+  lineStrokeGradient,
+} from "./gradientStops";
+import { bandCenter, pointValueLabel, splitRuns, zeroStrokeRuns } from "./line";
 
 export interface AreaMarkInput {
   grid: SeriesGrid;
@@ -51,6 +56,10 @@ export interface AreaMarkInput {
   labelText: ChartLabelFormatter;
   /** ADR-306 Phase 5 — 값 없는 범주 너머로 잇는다 (누적은 늘 잇지 않는다 — 구간이 없다). */
   connectNulls?: boolean;
+  /** 5단계 D5c — false 면 값 0 이 이어지는 구간의 위 경계선을 끊는다 (누적은 읽지 않는다 — 점마다 제 값이 없다). */
+  showZeroStroke?: boolean;
+  /** 5단계 D5c — 위 경계선을 세로 gradient 로 (`lineStrokeGradient`). */
+  lineGradient?: boolean;
   /** 값 라벨 글자 크기 · 놓일 수 있는 영역 (`chartValueLabelBox`) — 둘 다 있으면 `pointValueLabel` 이 자리를 잡는다. */
   fontSize?: number;
   labelBox?: Rect;
@@ -86,10 +95,6 @@ interface AreaBand {
   /** 원래 데이터 값 (누적 좌표가 아니라) — 값 레이블이 읽는다 */
   raw: number;
 }
-
-/** 면 채우기 gradient — 바닥선의 불투명도, 짙어지기를 마치는 지점 (바닥선 → 끝의 비율). */
-const AREA_FILL_BASE_OPACITY = 0.3;
-const AREA_FILL_SOLID_AT = 0.8;
 
 /**
  * 면 · 막대 하나의 채우기 gradient (사용자 결정 2026-11-29 — 단색 0.85 는 큰 색 덩어리로 보이고 겹친 면을
@@ -312,6 +317,23 @@ export function buildAreaMarks(input: AreaMarkInput): AreaMarks {
         true,
       ),
     );
+    // 위 경계선만 0 구간에서 끊는다 (채우기는 그대로 — reaviz `Area` 는 따로, `Line` 만 `showZeroStroke`).
+    const strokeRuns =
+      input.showZeroStroke === false && input.stackMode === "none"
+        ? runs.flatMap((run) => zeroStrokeRuns(run))
+        : null;
+    const strokeD = strokeRuns
+      ? strokeRuns
+          .map((run) =>
+            curveCommands(
+              run.map((b) => b.upper),
+              drawCurve,
+              orientation,
+              true,
+            ),
+          )
+          .join(" ")
+      : upperCommands.join(" ");
     const d = runs
       .map((run, i) => {
         const lower = run.map((b) => b.lower).reverse();
@@ -344,7 +366,21 @@ export function buildAreaMarks(input: AreaMarkInput): AreaMarks {
       fillGradient: areaFillGradient(bbox, orientation, baseline),
       strokeSeries: series.seriesIndex,
       // 선은 위 경계에만 긋는다 — 닫힌 `d` 를 그으면 옅어진 바닥 · 옆 변에 선이 남는다.
-      strokeD: upperCommands.join(" "),
+      strokeD,
+      ...(input.lineGradient
+        ? {
+            // 선 상자 = 위 경계선의 점 (reaviz `Line` 의 gradient 는 선 path 자기 상자) — 면 상자 (바닥선 포함) 로
+            //   잡으면 값이 몰린 면 ([90, 100]) 의 선 전체가 마지막 stop (1) 에 든다 (Codex 종료 판독 2026-12-02).
+            strokeGradient: lineStrokeGradient(
+              boundsOfPoints(
+                (strokeRuns ?? runs).flatMap((run) =>
+                  run.map((b) => toScreen(orientation, b.upper)),
+                ),
+              ),
+              input.plot,
+            ),
+          }
+        : {}),
       strokeWidth,
     });
     seriesOf.push(si);

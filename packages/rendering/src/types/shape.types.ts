@@ -486,10 +486,23 @@ export interface PathShape {
    * 막대 · 면 — 2026-11-30). 좌표는 `d` 와 같다 (offset 전).
    */
   fillPattern?: "stripes";
-  /** 칠 · 선 둘레 번짐의 Gaussian σ px (Chart `glow` — `CHART_GLOW_SIGMA`, DOM `feDropShadow` 와 같은 값). */
-  glow?: number;
+  /**
+   * 칠 · 선 둘레 번짐 (Chart `glow` — `chartGlow`, DOM `feDropShadow` 와 같은 값): Gaussian σ · 자리 · 불투명도.
+   */
+  glow?: { sigma: number; dx: number; dy: number; opacity: number };
   /** 선 색 (미지정 시 stroke 안 함) */
   stroke?: ColorValue;
+  /**
+   * 선 linear gradient (Chart 선 gradient — 5단계 D5c). `stroke` 색 하나에 stop 마다 다른 투명도 (× `strokeAlpha`) —
+   * `fillGradient` 와 같은 모양 · 좌표계.
+   */
+  strokeGradient?: {
+    x1: number;
+    y1: number;
+    x2: number;
+    y2: number;
+    stops: { offset: number; alpha: number; color?: ColorValue }[];
+  };
   /** 선 투명도 0-1 */
   strokeAlpha?: number;
   /** 선 두께 (기본 1) */

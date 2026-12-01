@@ -1020,3 +1020,35 @@ for (const vennLayout of ["size", "fixed"] as const)
       expect(host!.querySelectorAll("[data-chart-dim]")).toHaveLength(0),
     );
   });
+
+// 5단계 D5d — sunburst · bubble 의 모양 gradient (reaviz `SunburstArc` · `Bubble` `gradient`) 가 Publish 에서 scene 과 같은
+//   두 점 · stop 으로 칠한다 (`AreaGradient` — `userSpaceOnUse`).
+it("sunburst · bubble gradient — DOM linearGradient = scene fillGradient", async () => {
+  for (const type of ["sunburst", "bubble"] as const) {
+    const scene = await mount(type, false, { shapeGradient: true });
+    const want = scene.marks
+      .filter(
+        (m): m is Extract<ChartScene["marks"][number], { kind: "path" }> =>
+          m.kind === "path" && m.fillGradient !== undefined,
+      )
+      .map((m) => [
+        m.fillGradient!.x1,
+        m.fillGradient!.y1,
+        m.fillGradient!.x2,
+        m.fillGradient!.y2,
+      ]);
+    expect(want.length, type).toBeGreaterThan(2);
+    const got = [
+      ...host!.querySelectorAll<SVGPathElement>(
+        `[data-chart-family="${type}"] path[fill^='url(']`,
+      ),
+    ].map((p) => {
+      const id = /url\(#([^)]+)\)/.exec(p.getAttribute("fill")!)![1];
+      const g = host!.querySelector(`linearGradient[id="${id}"]`)!;
+      return ["x1", "y1", "x2", "y2"].map((a) => Number(g.getAttribute(a)));
+    });
+    expect(got, type).toEqual(want);
+    root!.unmount();
+    host!.remove();
+  }
+});

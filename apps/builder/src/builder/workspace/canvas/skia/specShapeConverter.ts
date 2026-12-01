@@ -589,6 +589,16 @@ export function specShapesToSkia(
                   ),
                 }
               : {}),
+            ...(shape.stroke !== undefined && shape.strokeGradient
+              ? {
+                  strokeGradient: pathFillGradient(
+                    shape.stroke,
+                    shape.strokeAlpha ?? 1,
+                    shape.strokeGradient,
+                    theme,
+                  ),
+                }
+              : {}),
             ...(shape.fillPattern ? { fillPattern: shape.fillPattern } : {}),
             ...(shape.glow ? { glow: shape.glow } : {}),
             strokeWidth: shape.strokeWidth ?? 1,

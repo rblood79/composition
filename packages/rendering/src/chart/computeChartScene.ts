@@ -70,7 +70,12 @@ import {
   linearScale,
   r2,
 } from "./scales";
-import { referenceValues, seriesLabel } from "./series";
+import {
+  firstReferenceValue,
+  referenceValues,
+  referenceXAt,
+  seriesLabel,
+} from "./series";
 import type { SeriesGrid } from "./series";
 import { positionBand, timeScaleFor } from "./timeAxis";
 import type { ChartTimeAxisModel } from "./timeAxis";
@@ -701,6 +706,8 @@ export function computeChartScene(
       labelBox,
       fontSize,
       connectNulls: props.connectNulls === true,
+      showZeroStroke: props.showZeroStroke !== false,
+      lineGradient: props.lineGradient === true,
     });
     marks = withChartEffects(area.marks, props);
     seriesPaths = area;
@@ -721,6 +728,8 @@ export function computeChartScene(
       labelBox,
       fontSize,
       connectNulls: props.connectNulls === true,
+      showZeroStroke: props.showZeroStroke !== false,
+      lineGradient: props.lineGradient === true,
     });
     marks = withChartEffects(line.marks, props);
     seriesPaths = line;
@@ -774,7 +783,8 @@ export function computeChartScene(
     fontSize,
     seriesCount: metrics.seriesCount,
     dotRadius: metrics.pointRadius,
-    referenceY: presentation.referenceLines[0]?.value,
+    referenceY: firstReferenceValue(presentation, "y"),
+    ...referenceXAt(presentation, linearAxis?.scale),
   });
   if (extras.dots)
     marks =
@@ -794,6 +804,7 @@ export function computeChartScene(
   const reference = buildReferenceLineMarks({
     lines: presentation.referenceLines,
     value,
+    ...(linearAxis ? { position: linearAxis.scale } : {}),
     plot,
     orientation: props.orientation,
     fontSize,

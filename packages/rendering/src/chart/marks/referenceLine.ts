@@ -41,6 +41,10 @@ export interface ReferenceLineInput {
   lines: readonly ResolvedReferenceLine[];
   /** 값 축 스케일 — 세로 차트는 y, 수평 차트는 x 로 푼다. */
   value: LinearScale;
+  /**
+   * scatter 의 숫자 x 축 스케일 (`axis: "x"` 세로선 — 5단계 D5a). 없으면 x 선은 그리지 않는다 (범주 · 시간 축).
+   */
+  position?: LinearScale;
   plot: Rect;
   orientation: ChartOrientation;
   fontSize: number;
@@ -64,16 +68,21 @@ export function buildReferenceLineMarks(
   const y0 = plot.y;
   const y1 = r2(plot.y + plot.h);
   for (const line of lines) {
-    const at = r2(value(line.value));
+    // x 선 (scatter) 은 x 스케일로 — 값 축 선과 직각 (세로 차트면 세로선, 수평 차트면 가로선).
+    const xLine = line.axis === "x";
+    if (xLine && !input.position) continue;
+    const vertical = xLine !== horizontal;
+    const at = r2(xLine ? input.position!(line.value) : value(line.value));
     const dash = CHART_REFERENCE_DASH[line.lineType];
-    const mark: LineMark = horizontal
+    const mark: LineMark = vertical
       ? { kind: "line", x1: at, y1: y0, x2: at, y2: y1, role: "reference" }
       : { kind: "line", x1: x0, y1: at, x2: x1, y2: at, role: "reference" };
     if (dash) mark.dash = dash;
+    if (line.thickness !== undefined) mark.width = line.thickness;
     const bucket = line.layer === "back" ? out.back : out.front;
     bucket.push(mark);
     if (line.label === undefined) continue;
-    const label: TextMark = horizontal
+    const label: TextMark = vertical
       ? {
           kind: "text",
           x: r2(at + gap),
@@ -151,6 +160,7 @@ export function buildPolarReferenceLineMarks(
         role: "reference",
       };
       if (dash) mark.dash = dash;
+      if (line.thickness !== undefined) mark.strokeWidth = line.thickness;
       bucket.push(mark);
       if (line.label !== undefined)
         // 원 안쪽 12 시 바로 아래 — 원 밖 12 시는 첫 범주 이름 자리다 (live 2026-11-30 겹침).
@@ -176,6 +186,7 @@ export function buildPolarReferenceLineMarks(
         role: "reference",
       };
       if (dash) mark.dash = dash;
+      if (line.thickness !== undefined) mark.width = line.thickness;
       bucket.push(mark);
       if (line.label !== undefined) {
         const right = Math.sin((at * Math.PI) / 180) >= 0;

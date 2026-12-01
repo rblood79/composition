@@ -115,6 +115,17 @@ const ANNOTATION_OPTIONS: readonly (keyof ChartProps & string)[] = [
   "annotations",
 ];
 /**
+ * 번짐 켜짐 + 세기 · 자리 · 불투명도 (5단계 D5b — reaviz `Glow` 의 `blur` · `x` · `y` · `opacity`). 번짐을 받는 종류는
+ * 넷을 같이 읽는다 (Skia `chartScene` · DOM `ChartGlowDefs` 가 `chartGlow` 하나로).
+ */
+const GLOW_OPTIONS: readonly (keyof ChartProps & string)[] = [
+  "glow",
+  "glowBlur",
+  "glowX",
+  "glowY",
+  "glowOpacity",
+];
+/**
  * family 막대 종류 (pareto · waterfall · histogram · marimekko) 의 공용 Bar 옵션 (3단계 D3c — reaviz 는 이 종류들도 같은
  * `Bar` 를 쓴다: `rx` · `minHeight` · `mask` · `glow` · `guide`). 범주 틈 · 값 글자 자리는 그 종류가 그리는 것만 따로.
  */
@@ -122,7 +133,7 @@ const FAMILY_BAR_OPTIONS: readonly (keyof ChartProps & string)[] = [
   "barRadius",
   "barMinHeight",
   "fillPattern",
-  "glow",
+  ...GLOW_OPTIONS,
   "guideBar",
 ];
 const LINE_OPTIONS: readonly (keyof ChartProps & string)[] = [
@@ -180,7 +191,7 @@ const SCATTER_OPTIONS: readonly (keyof ChartProps & string)[] = [
   "quadrants",
   // reaviz `ScatterPoint` `size` · `glow` (2026-12-01).
   "dotRadius",
-  "glow",
+  ...GLOW_OPTIONS,
   // 말줄임 · 회전은 범주 글자만 — 산점도 x 는 늘 숫자 · 시간 축이다 (`presentation.ts` 범주 → linear).
   ...AXIS_OPTIONS.filter(
     (key) => key !== "ellipsisLength" && key !== "tickRotation",
@@ -334,9 +345,12 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     [
       ...LINE_OPTIONS,
       "fillPattern",
-      "glow",
+      ...GLOW_OPTIONS,
       "lineWidth",
       "dotPosition",
+      // 5단계 D5c — reaviz `Line` `gradient` · `showZeroStroke`.
+      "lineGradient",
+      "showZeroStroke",
       ...AXIS_OPTIONS,
     ],
   ),
@@ -356,7 +370,7 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       "sort",
       ...ANNOTATION_OPTIONS,
       "fillPattern",
-      "glow",
+      ...GLOW_OPTIONS,
       // reaviz `Bar` · `BarSeries` · `BarLabel` (2026-12-01 — `chartBarStyle`).
       "barRadius",
       "barPadding",
@@ -390,7 +404,16 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       ["dots", "Dots", { showDots: true }],
     ],
     "Default",
-    [...LINE_OPTIONS, "glow", "lineWidth", "dotPosition", ...AXIS_OPTIONS],
+    [
+      ...LINE_OPTIONS,
+      ...GLOW_OPTIONS,
+      "lineWidth",
+      "dotPosition",
+      // 5단계 D5c — reaviz `Line` `gradient` · `showZeroStroke`.
+      "lineGradient",
+      "showZeroStroke",
+      ...AXIS_OPTIONS,
+    ],
   ),
   // 바깥 이름표 = 조각 이름 (reaviz `PieArcSeries` `label={<PieArcLabel />}` · 글자 = key — 2026-12-01 기본값
   //   맞추기). 켜기 · 내용의 기본값은 모든 종류가 같이 쓰므로 (binding) 새 차트에만 싣는다 (`initial`).
@@ -516,7 +539,8 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     [["sorted", "Largest First", { sort: "descending" }]],
     "Data Order",
     // reaviz `Bubble` 의 `mask` (빗금) · `glow` → `fillPattern` · `glow`.
-    ["sort", "fillPattern", "glow"],
+    // reaviz `Bubble` `gradient` (5단계 D5d).
+    ["sort", "fillPattern", ...GLOW_OPTIONS, "shapeGradient"],
   ),
   // Venn · Word Cloud — reaviz 에만 있던 종류 (network family — 2026-12-01).
   descriptor(
@@ -529,7 +553,13 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     "Default",
     // reaviz `VennDiagram` `type` (venn · starEuler) → `vennLayout`, `VennLabel` `labelType` · `showAll` → `vennLabel` ·
     //   `displayAllLabels`, `VennArc` `mask` · `glow` → `fillPattern` · `glow` (4단계 D4b).
-    ["vennLayout", "vennLabel", "displayAllLabels", "fillPattern", "glow"],
+    [
+      "vennLayout",
+      "vennLabel",
+      "displayAllLabels",
+      "fillPattern",
+      ...GLOW_OPTIONS,
+    ],
   ),
   descriptor(
     "wordCloud",
@@ -539,7 +569,8 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     { showLegend: false },
     [],
     "Default",
-    [],
+    // reaviz `WordCloud` `padding` (5단계 D5d).
+    ["wordPadding"],
   ),
   // Map — reaviz 에만 있던 종류 (geo family — 2026-12-01). 나라 경계는 world-atlas 110m (geo chunk).
   descriptor(
@@ -710,7 +741,7 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       "curve",
       "showGrid",
       "stageLabelPosition",
-      "glow",
+      ...GLOW_OPTIONS,
     ],
   ),
   descriptor(
@@ -778,7 +809,14 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       ],
       "Area",
       // reaviz `SparklineChart` · `AreaSparklineChart`: `interpolation` → `curve`, 면 빗금 `mask` → `fillPattern`, `glow`.
-      ["shape", "showTotal", "showExtremes", "curve", "fillPattern", "glow"],
+      [
+        "shape",
+        "showTotal",
+        "showExtremes",
+        "curve",
+        "fillPattern",
+        ...GLOW_OPTIONS,
+      ],
     ),
     { curve: "monotone" },
   ),
@@ -1074,7 +1112,8 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       ["sorted", "Largest First", { sort: "descending" }],
     ],
     "Default",
-    [...ARC_WIDTH_OPTIONS, "sort"],
+    // reaviz `SunburstArc` `gradient` (5단계 D5d).
+    [...ARC_WIDTH_OPTIONS, "sort", "shapeGradient"],
   ),
   descriptor(
     "sankey",

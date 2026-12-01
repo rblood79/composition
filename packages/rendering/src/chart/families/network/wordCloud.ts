@@ -52,6 +52,8 @@ export function layoutWords(
   width: number,
   height: number,
   fontSize: (value: number) => number,
+  /** 낱말 사이 여백 px (`wordPadding` — reaviz `WordCloud` `padding`, 5단계 D5d). */
+  padding = WORD_CLOUD_PADDING,
 ): PlacedWord[] {
   const order = items
     .map((item, index) => ({ item, index }))
@@ -71,8 +73,8 @@ export function layoutWords(
     const size = fontSize(item.value);
     // 한글 · CJK 는 1em (`approxTextWidthWide`). 0.55em 하나로 재면 50px 한글 여덟 자 (실제 ≈ 400px) 가 226px 상자에
     //   들어간다고 판정해 잘리거나 겹쳤다 (Codex 판독 2026-12-01).
-    const w = approxTextWidthWide(item.text, size) + WORD_CLOUD_PADDING * 2;
-    const h = size * LINE + WORD_CLOUD_PADDING * 2;
+    const w = approxTextWidthWide(item.text, size) + padding * 2;
+    const h = size * LINE + padding * 2;
     if (w > width || h > height) continue;
     for (let t = 0; t < maxT; t += 1) {
       // d3-cloud `archimedeanSpiral(size)(t)` — `[e * t * cos t, t * sin t]` (t × 0.1).
@@ -158,7 +160,11 @@ export function wordCloudScene(ctx: CategoryContext) {
   const [lo, hi0] = WORD_CLOUD_FONT_RANGE;
   const hi = Math.max(lo, Math.min(hi0, outer.h / 3));
   const sizeOf = (v: number) => lo + ((hi - lo) * v) / (max || 1);
-  const placed = layoutWords(items, outer.w, outer.h, sizeOf);
+  const wordPadding =
+    typeof props.wordPadding === "number" && Number.isFinite(props.wordPadding)
+      ? Math.min(20, Math.max(0, props.wordPadding))
+      : WORD_CLOUD_PADDING;
+  const placed = layoutWords(items, outer.w, outer.h, sizeOf, wordPadding);
   if (placed.length < items.length)
     input.warning(
       "budget.rowsTruncated",

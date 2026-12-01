@@ -556,12 +556,49 @@ export function referenceValues(
   chartType?: ChartType,
 ): readonly number[] {
   if (presentation.referenceLines.length === 0) return EMPTY_VALUES;
-  const values = presentation.referenceLines.map((line) => line.value);
+  // x 세로선 (scatter — 5단계 D5a) 은 x 범위에 들어간다 (`referenceXValues`).
+  const values = presentation.referenceLines
+    .filter((line) => line.axis !== "x")
+    .map((line) => line.value);
   return chartType === "radar" || chartType === "radial"
     ? values.filter((value) => value >= 0)
     : values;
 }
 const EMPTY_VALUES: readonly number[] = [];
+
+/** scatter 의 x 세로선 값 (5단계 D5a) — 숫자 x 축 범위 확장 입력 (`model.linear`, 두 consumer 공용). */
+export function referenceXValues(
+  presentation: Pick<ResolvedChartPresentation, "referenceLines">,
+): readonly number[] {
+  const values = presentation.referenceLines
+    .filter((line) => line.axis === "x")
+    .map((line) => line.value);
+  return values.length === 0 ? EMPTY_VALUES : values;
+}
+
+/**
+ * scatter 사분면의 세로 기준 px — x 세로선의 첫 값을 숫자 x 축 스케일로 (5단계 D5a). 선 · 축이 없으면 빈 객체
+ * (`buildSeriesExtraMarks` 가 x 평균을 쓴다). 두 consumer 가 같이 부른다.
+ */
+export function referenceXAt(
+  presentation: Pick<ResolvedChartPresentation, "referenceLines">,
+  scale: ((v: number) => number) | undefined,
+): { referenceXAt?: number } {
+  const x = firstReferenceValue(presentation, "x");
+  return x === undefined || scale === undefined
+    ? {}
+    : { referenceXAt: scale(x) };
+}
+
+/** 값 축 기준선의 첫 값 (scatter 사분면의 y 기준 — x 세로선은 건너뛴다). */
+export function firstReferenceValue(
+  presentation: Pick<ResolvedChartPresentation, "referenceLines">,
+  axis: "x" | "y",
+): number | undefined {
+  return presentation.referenceLines.find(
+    (line) => (line.axis === "x") === (axis === "x"),
+  )?.value;
+}
 
 /** 누적 — 한 범주 안의 시리즈 순서대로 [시작, 끝] 구간을 만든다. */
 export function stackBands(

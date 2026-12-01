@@ -1194,6 +1194,10 @@ export interface TranslationKeys {
     referenceLabelPlaceholder: string;
     referenceLineType: string;
     referenceLayer: string;
+    referenceThickness: string;
+    referenceAxis: string;
+    referenceAxisY: string;
+    referenceAxisX: string;
     lineSolid: string;
     lineDashed: string;
     lineDotted: string;

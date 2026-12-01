@@ -19,9 +19,8 @@ import { radarCurve } from "../../marks/radar";
 import { circlePath } from "../../marks/dots";
 import { CHART_REFERENCE_DASH } from "../../marks/referenceLine";
 import {
-  CHART_REFERENCE_LAYERS,
-  CHART_REFERENCE_LINE_TYPES,
   CHART_REFERENCE_LINES_MAX,
+  resolveReferenceLineItem,
   type ResolvedReferenceLine,
 } from "../../presentation";
 import { polarPoint } from "../../polar";
@@ -242,22 +241,12 @@ export function radialReferenceLines(
 ): ResolvedReferenceLine[] {
   const raw = Array.isArray(props.referenceLines) ? props.referenceLines : [];
   const out: ResolvedReferenceLine[] = [];
-  for (const item of raw.slice(0, CHART_REFERENCE_LINES_MAX)) {
-    if (typeof item?.value !== "number" || !Number.isFinite(item.value))
-      continue;
-    const lineType = item.lineType ?? "solid";
-    const layer = item.layer ?? "front";
-    if (!CHART_REFERENCE_LINE_TYPES.includes(lineType)) continue;
-    if (!CHART_REFERENCE_LAYERS.includes(layer)) continue;
-    out.push({
-      value: item.value,
-      ...(typeof item.label === "string" && item.label !== ""
-        ? { label: item.label }
-        : {}),
-      lineType,
-      layer,
-    });
-  }
+  raw.slice(0, CHART_REFERENCE_LINES_MAX).forEach((item, index) => {
+    const resolved = resolveReferenceLineItem(item, index);
+    // x 세로선은 scatter 만 — 원형 좌표는 값 축 원만 그린다.
+    if ("line" in resolved && resolved.line.axis !== "x")
+      out.push(resolved.line);
+  });
   return out;
 }
 
@@ -284,6 +273,7 @@ function radialReferenceMarks(
       bbox: { x: r2(cx - r), y: r2(cy - r), w: r2(r * 2), h: r2(r * 2) },
       role: "reference",
     };
+    if (line.thickness !== undefined) mark.strokeWidth = line.thickness;
     const dash = CHART_REFERENCE_DASH[line.lineType];
     if (dash) mark.dash = dash;
     out.push(mark);

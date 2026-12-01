@@ -29,6 +29,8 @@ export interface SeriesDecorInput {
     | "orientation"
     | "curve"
     | "connectNulls"
+    | "showZeroStroke"
+    | "lineGradient"
     | "annotations"
     | "highlight"
     | "signColors"
@@ -88,10 +90,25 @@ function seriesPaths(input: SeriesDecorInput): SeriesPaths {
     showValueLabels: false,
     labelText: () => "",
     connectNulls: props.connectNulls === true,
+    showZeroStroke: props.showZeroStroke !== false,
+    lineGradient: props.lineGradient === true,
   };
   return props.chartType === "line"
     ? buildLineMarks({ ...common, fontSize: input.fontSize })
-    : buildAreaMarks({ ...common, stackMode: "none" });
+    : buildAreaMarks({ ...common, stackMode: input.stackMode });
+}
+
+/**
+ * 시리즈 선을 Recharts 가 그릴 수 없는 모양 — 선 gradient · 값 0 구간 끊기 (5단계 D5c). 그러면 DOM 도 scene 과 같은
+ * builder 의 path 를 그린다 (나눠 칠한 시리즈와 같은 길 — Recharts 선 · 면은 숨고 툴팁 · 점은 그대로).
+ */
+export function seriesOwnStroke(
+  props: Pick<ChartProps, "chartType" | "lineGradient" | "showZeroStroke">,
+): boolean {
+  return (
+    (props.chartType === "line" || props.chartType === "area") &&
+    (props.lineGradient === true || props.showZeroStroke === false)
+  );
 }
 
 export function buildSeriesDecor(input: SeriesDecorInput): SeriesDecorMarks {
@@ -100,7 +117,8 @@ export function buildSeriesDecor(input: SeriesDecorInput): SeriesDecorMarks {
   if (!isAnnotatedType(t)) return EMPTY;
   const list = resolveAnnotations(props.annotations);
   const signOn = signColorsOn(props, stackMode);
-  if (list.length === 0 && !signOn) return EMPTY;
+  const own = seriesOwnStroke(props);
+  if (list.length === 0 && !signOn && !own) return EMPTY;
   const horizontal = props.orientation === "horizontal";
   const axis = annotationAxis({
     categories: grid.categories,
@@ -148,5 +166,8 @@ export function buildSeriesDecor(input: SeriesDecorInput): SeriesDecorMarks {
       under.push(...styled.under);
     }
   }
+  // 선 gradient · 0 구간 끊기 — 나눈 것이 없어도 scene 의 시리즈 path 를 그대로 쓴다 (누적 포함).
+  if (series === null && own)
+    series = [...(input.paths ?? seriesPaths(input)).marks];
   return { under, series, over: notes.over };
 }

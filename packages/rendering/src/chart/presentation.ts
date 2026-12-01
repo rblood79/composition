@@ -201,6 +201,70 @@ export interface ResolvedReferenceLine {
   label?: string;
   lineType: ChartLineType;
   layer: ChartReferenceLayer;
+  /** 선 두께 px (작성값이 있을 때만 — 없으면 마크가 1 로 긋는다, 5단계 D5a). */
+  thickness?: number;
+  /** x 값의 세로선 (scatter 의 숫자 x 축만 — 5단계 D5a). 없으면 값 축 선. */
+  axis?: "x";
+}
+/** 기준선 두께 범위 px (reaviz `thickness` 기본 1). */
+export const CHART_REFERENCE_THICKNESS_RANGE = [1, 10] as const;
+
+/**
+ * 기준선 항목 하나를 푼다 — 직교 (`resolveChartPresentation`) · 원형 (`radialReferenceLines`) 이 같이 부른다.
+ * 실패면 진단 문구와 값.
+ */
+export function resolveReferenceLineItem(
+  raw: unknown,
+  index: number,
+): { line: ResolvedReferenceLine } | { message: string; value: string } {
+  const item = (raw ?? {}) as Partial<ChartReferenceLine>;
+  if (typeof item.value !== "number" || !Number.isFinite(item.value))
+    return {
+      message: `referenceLines[${index}].value must be a finite number`,
+      value: String(item.value),
+    };
+  const lineType = item.lineType ?? "solid";
+  if (!CHART_REFERENCE_LINE_TYPES.includes(lineType))
+    return {
+      message: `referenceLines[${index}].lineType must be solid, dashed or dotted`,
+      value: String(lineType),
+    };
+  const layer = item.layer ?? "front";
+  if (!CHART_REFERENCE_LAYERS.includes(layer))
+    return {
+      message: `referenceLines[${index}].layer must be back or front`,
+      value: String(layer),
+    };
+  const axis = item.axis ?? "y";
+  if (axis !== "y" && axis !== "x")
+    return {
+      message: `referenceLines[${index}].axis must be y or x`,
+      value: String(axis),
+    };
+  const rawThickness = item.thickness as unknown;
+  if (
+    rawThickness !== undefined &&
+    (typeof rawThickness !== "number" || !Number.isFinite(rawThickness))
+  )
+    return {
+      message: `referenceLines[${index}].thickness must be a finite number`,
+      value: String(rawThickness),
+    };
+  const [lo, hi] = CHART_REFERENCE_THICKNESS_RANGE;
+  return {
+    line: {
+      value: item.value,
+      ...(typeof item.label === "string" && item.label !== ""
+        ? { label: item.label }
+        : {}),
+      lineType,
+      layer,
+      ...(typeof rawThickness === "number"
+        ? { thickness: Math.min(hi, Math.max(lo, rawThickness)) }
+        : {}),
+      ...(axis === "x" ? { axis: "x" as const } : {}),
+    },
+  };
 }
 export const CHART_REFERENCE_LINE_TYPES: readonly ChartLineType[] = [
   "solid",
@@ -751,8 +815,12 @@ export function resolveChartPresentation(
     if (!Array.isArray(rawRefs)) {
       error("referenceLines.invalid", "referenceLines must be an array");
     } else {
+      // x 세로선 (5단계 D5a) 은 이 검사에서 뺀다 — scatter 밖에서는 아래에서 경고 · 쉼이라, x 선만 둔 scatter 를 pie 로
+      //   바꿔도 차트가 설정 오류가 되지 않는다 (Codex 종료 판독 2026-12-02).
       if (
-        rawRefs.length > 0 &&
+        rawRefs.some(
+          (raw) => (raw as Partial<ChartReferenceLine> | null)?.axis !== "x",
+        ) &&
         props.chartType !== undefined &&
         !CHART_REFERENCE_LINE_TYPES_SUPPORTED.includes(props.chartType)
       ) {
@@ -770,41 +838,34 @@ export function resolveChartPresentation(
         );
       }
       rawRefs.forEach((raw, index) => {
-        const item = (raw ?? {}) as Partial<ChartReferenceLine>;
-        if (typeof item.value !== "number" || !Number.isFinite(item.value)) {
-          error(
-            "referenceLines.invalid",
-            `referenceLines[${index}].value must be a finite number`,
-            String(item.value),
-          );
+        const resolved = resolveReferenceLineItem(raw, index);
+        if ("message" in resolved) {
+          error("referenceLines.invalid", resolved.message, resolved.value);
           return;
         }
-        const lineType = item.lineType ?? "solid";
-        if (!CHART_REFERENCE_LINE_TYPES.includes(lineType)) {
-          error(
-            "referenceLines.invalid",
-            `referenceLines[${index}].lineType must be solid, dashed or dotted`,
-            String(lineType),
-          );
-          return;
+        const { line } = resolved;
+        if (line.axis === "x") {
+          // x 세로선은 scatter 의 숫자 x 축만 — 다른 종류는 그릴 x 값 축이 없다. 오류가 아니라 쉬는 값 (경고 · 선
+          //   없음): 종류 변경은 `{chartType}` 만 바꾸고 값을 보존한다 (scatter 로 돌아오면 다시 그린다) — 오류면
+          //   scatter 에서 x 선을 둔 차트를 Line 으로 바꾸는 순간 차트 전체가 설정 오류가 된다 (판독 2026-12-02).
+          if (props.chartType !== undefined && props.chartType !== "scatter") {
+            warning(
+              "referenceLines.invalid",
+              `referenceLines[${index}].axis x is only drawn on scatter charts`,
+              props.chartType,
+            );
+            return;
+          }
+          if (dimension.scale !== "linear") {
+            warning(
+              "referenceLines.invalid",
+              `referenceLines[${index}].axis x needs a numeric x axis`,
+              dimension.scale,
+            );
+            return;
+          }
         }
-        const layer = item.layer ?? "front";
-        if (!CHART_REFERENCE_LAYERS.includes(layer)) {
-          error(
-            "referenceLines.invalid",
-            `referenceLines[${index}].layer must be back or front`,
-            String(layer),
-          );
-          return;
-        }
-        referenceLines.push({
-          value: item.value,
-          ...(typeof item.label === "string" && item.label !== ""
-            ? { label: item.label }
-            : {}),
-          lineType,
-          layer,
-        });
+        referenceLines.push(line);
       });
     }
   }

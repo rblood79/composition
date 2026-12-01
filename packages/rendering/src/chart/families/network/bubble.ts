@@ -12,6 +12,7 @@
  */
 import { hasHighlight, highlightIndex } from "../../highlight";
 import { circlePath } from "../../marks/dots";
+import { gradientAlphaAt, shapeFillGradient } from "../../marks/gradientStops";
 import { r2 } from "../../scales";
 import type { ChartTarget, Mark, TextMark } from "../../types";
 import {
@@ -107,13 +108,23 @@ export function bubbleScene(ctx: CategoryContext) {
     const dim = picked !== null && picked !== k ? 0.35 : 1;
     const id = `item-${k}`;
     const d = circlePath(cx, cy, r);
+    const bbox = {
+      x: r2(cx - r),
+      y: r2(cy - r),
+      w: r2(r * 2),
+      h: r2(r * 2),
+    };
+    // 세로 gradient (reaviz `Bubble` `gradient` — 5단계 D5d, 기본 꺼짐) — 흐리기는 stop 에 곱한다.
+    const fillGradient = props.shapeGradient
+      ? shapeFillGradient(bbox, dim)
+      : undefined;
     marks.push({
       kind: "path",
       brighten: [id],
       d,
-      bbox: { x: r2(cx - r), y: r2(cy - r), w: r2(r * 2), h: r2(r * 2) },
+      bbox,
       fillSeries: color,
-      fillOpacity: dim,
+      ...(fillGradient ? { fillGradient } : { fillOpacity: dim }),
       ...effects,
     });
     const share = pct(total > 0 ? (item.value / total) * 100 : 0);
@@ -147,6 +158,18 @@ export function bubbleScene(ctx: CategoryContext) {
           baseline: "middle",
           role: "value",
           ...ink,
+          // gradient 칠 위 글자 — 그 자리의 칠 불투명도로 대비를 고른다.
+          ...("inkOn" in ink && fillGradient
+            ? {
+                inkAlpha: r2(
+                  gradientAlphaAt(
+                    fillGradient,
+                    cx,
+                    cy + (j - (rows.length - 1) / 2) * lineH,
+                  ),
+                ),
+              }
+            : {}),
         }),
       );
     }

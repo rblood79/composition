@@ -14,6 +14,95 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > - [CHANGELOG-2026-H1-archived.md](./CHANGELOG-2026-H1-archived.md) — 2026-02-22 ~ 06-30 (209 엔트리)
 > - [CHANGELOG-2025-archived.md](./CHANGELOG-2025-archived.md) — 2025 + 2026-02-15 이전 in-progress mixed 분량 (2026-05-15 아카이빙)
 
+## [Chart sunburst · bubble gradient · sankey 노드 0.9 · word cloud 여백 — reaviz `SunburstArc` · `Bubble` `gradient` · `SankeyNode` `opacity` · `WordCloud` `padding`] - 2026-12-02
+
+사용자 「기본값과 옵션까지 둘다」 의 5단계 넷째 묶음 (D5d) — D5 의 마지막.
+
+### Added
+
+- **Gradient Fill** (sunburst · bubble — reaviz `SunburstArc` · `Bubble` `gradient={<Gradient />}`, 기본 꺼짐): 모양마다 자기 상자의 세로 gradient (아래 0.3 → 80 % 1 — reaviz `objectBoundingBox`, sunburst 는 조각의 상자). 강조 밖 흐리기는 stop 에 곱하고, 칠 위 글자는 그 자리 gradient 불투명도로 검정 · 흰색을 고른다.
+- **Word Spacing** (word cloud — reaviz `WordCloud` `padding`, 기본 3 · 0 ~ 20): 낱말 상자 둘레 여백.
+
+### Changed
+
+- **sankey 노드 불투명도 0.9, 가리키면 1** (reaviz `SankeyNode` `opacity` — 그전 1): 노드를 가리키면 그 노드와 흐름으로 이어진 노드, 흐름을 가리키면 양 끝 노드가 1 (reaviz `onNodeActive` · `onLinkActive` 와 같은 노드들 — 흐린 것은 그전처럼 0.3). Canvas 는 hover 가 없어 0.9. 저장된 차트도 바뀐다 (사용자 결정 — 값 없는 저장 차트의 그림 변화 수용).
+- RectMark `activeFillOpacity` — 가리킨 대상이 mark 의 `focus` 목록에 있을 때의 칠 불투명도 (DOM `renderMark`).
+- 위치: `packages/rendering/src/chart/families/network/tree.ts` (`sectorBounds`) · `bubble.ts` · `links.ts` (`SANKEY_NODE_OPACITY`) · `wordCloud.ts` · `marks/gradientStops.ts` (`shapeFillGradient` · `gradientAlphaAt`) · `types.ts` · `authoring.ts` · `packages/shared/src/components/chart/svgDecorations.tsx` · `catalog/bindings/Chart.binding.ts`.
+
+### Tests
+
+- `reavizD5d.test.ts` 10 · `chartSankeyFocus.browser.test.tsx` (쉬면 0.9 · 가리킨 노드 1 · 흐린 노드 0.9) · `chartFamilyHover.browser.test.tsx` (sunburst · bubble DOM gradient = scene) · `chartVisibleWhen.test.ts` (칸 조건 · Word Spacing 기준값 3 · family 오라클 후보 2) · `adr306FamilyProps.test.ts` 키 2.
+- 확인: 원복 RED 14 / 14, 복원 바이트 대조, headed Chrome `apps/builder/scripts/chart-reaviz-d5d-live.mjs` 7/7 (두 번) — Components 패널로 Sunburst · Bubble · Sankey · Word Cloud 를 넣고, 「Gradient Fill」 칩 (꺼짐) 을 누르면 문서 true, 「Word Spacing」 3 에 10 을 치면 문서 10, Canvas 화면, Publish 에서 sunburst 9 · bubble 10 모양이 아래 → 위 0.3 → 1 gradient, sankey 노드 0.9 · 가리킨 노드와 이웃 1, word cloud 낱말 18, page error 0.
+
+## [Chart 선 gradient · 값 0 구간 끊기 — reaviz `Line` `gradient` · `showZeroStroke`] - 2026-12-02
+
+사용자 「기본값과 옵션까지 둘다」 의 5단계 셋째 묶음 (D5c).
+
+### Added
+
+- **Line Gradient** (line · area 의 선 — reaviz `Line` `gradient` 에 `<Gradient />` 기본, 기본 꺼짐): 선 색을 세로로 아래 0.3 → 80 % 지점 1. 선 상자 기준이고, 납작한 선 (값이 모두 같아 높이 0) 은 그림 영역 높이를 쓴다 — reaviz 는 그 선을 그리지 못한다 (SVG `objectBoundingBox`).
+- **Line Through Zeros** (line · 누적 아닌 area 의 선 — reaviz `Line` `showZeroStroke`, 기본 켜짐): 끄면 그 점 · 앞 점 · 뒤 점이 모두 0 인 점에서 선을 끊는다 (`calculateShowStroke` 그대로 — 0 이 둘 이어지면 잇고 셋이면 끊는다). 면 채우기 · 점은 그대로, 값 없는 칸을 잇는 「Connect Gaps」 를 켜도 0 구간은 끊긴다. 누적 면은 읽지 않는다 (점마다 제 값이 아니라 쌓인 윗선이다).
+
+### Changed
+
+- **Publish 의 선 · 면이 scene path 를 그리는 경우 하나 추가** — Recharts 는 선 gradient · 0 구간 끊기를 못 그려, 둘 중 하나가 켜지면 나눠 칠한 시리즈 (예측 · 손익 색) 와 같은 길로 scene 과 같은 builder 의 path 를 그린다 (`seriesOwnStroke`). Recharts 선 · 면은 숨고 툴팁 · 점은 그대로. 그 path 는 누적 면이면 누적 모양이다 (DOM 이 만들 때도 차트의 누적 방식).
+- **gradient stop 상수를 한 모듈로** (`marks/gradientStops.ts` — 면 · 막대 · 선이 같이 쓴다).
+- Skia: PathShape `strokeGradient` → 선 paint 의 linear gradient shader (`nodeRendererShapes.ts`), 면은 위 경계선 shape 에만.
+- 위치: `packages/rendering/src/chart/marks/line.ts` (`zeroStrokeRuns`) · `area.ts` · `gradientStops.ts` · `seriesDecor.ts` · `computeChartScene.ts` · `renderers/skiaPrimitives.ts` · `types/shape.types.ts` · `chart/types.ts` · `authoring.ts` · `packages/shared/src/components/chart/svgDecorations.tsx` · `catalog/bindings/Chart.binding.ts` · `apps/builder/src/builder/workspace/canvas/skia/` (`nodeRendererShapes.ts` · `nodeRendererTypes.ts` · `specShapeConverter.ts`).
+
+### Fixed
+
+- **Area 의 선 gradient 가 면 상자 (바닥선 포함) 기준이라 값이 몰린 면 (90 ~ 100) 의 선 전체가 진했다**.
+  - **Why**: reaviz `Line` 의 gradient 는 선 path 자기 상자다 — 이제 위 경계선 점의 상자 (`lineStrokeGradient`). Codex 종료 판독 2026-12-02.
+
+### Tests
+
+- `reavizD5c.test.ts` 9 · `chartEffects.browser.test.tsx` (DOM path d · gradient = scene, Recharts 선 숨김 · 점 8, 누적 면 path = scene) · `nodeRendererPath.integration.test.ts` (CanvasKit — 세로선 아래가 옅다) · `chartVisibleWhen.test.ts` (두 칸은 line · area 만, Line Through Zeros 기준값 켬).
+- 확인: 원복 RED 15 / 15, 복원 바이트 대조, rendering 2,429 · 차트 브라우저 1,167 · 패널 · i18n · Skia 821 · headed Chrome `apps/builder/scripts/chart-reaviz-d5c-live.mjs` 8/8 — Components 패널로 Line · Area 를 넣고, Design 패널의 「Line Gradient」 · 「Line Through Zeros」 (켜짐) 칩, 칩을 눌러 끄면 문서 false, Canvas 화면 (0 셋 구간이 비고 둘은 이어짐 · 아래로 옅어지는 선 · 점 그대로), Publish 에서 선 path 둘로 끊김 · gradient 0.3 → 1 · Recharts 선 숨김 · 점 8, 면은 채우기 한 덩어리 · 위 경계선 둘, 값 90 ~ 100 면의 선 gradient 가 선의 위 · 아래 끝에 맞음, page error 0.
+
+## [Chart 번짐 세기 · 자리 · 불투명도 — reaviz `Glow` `blur` · `x` · `y` · `opacity`] - 2026-12-02
+
+사용자 「기본값과 옵션까지 둘다」 의 5단계 둘째 묶음 (D5b).
+
+### Added
+
+- **Glow Blur · Glow X · Glow Y · Glow Opacity (%)** (reaviz `Glow` — 기본 5 · 0 · 0 · 100): Glow 를 켜면 서는 네 칸. 번짐을 받는 모든 종류 (막대 · 선 · 면 · 산점도 · funnel · sparkline · bubble · venn · family 막대) 가 같이 읽는다. Blur 0 이면 번짐 없음 (reaviz 와 같다). 비우면 그전 그림 그대로.
+
+### Changed
+
+- **번짐 값은 차트 하나에 한 벌** — 마크의 `glow` 는 켜짐만 싣고, 세기 · 자리 · 불투명도는 `chartGlow(props)` 하나를 Skia (`chartScene` → PathShape `glow` `{ sigma, dx, dy, opacity }` → `ImageFilter` 흐림 · `MakeOffset` · 색 행렬 alpha) 와 DOM (`ChartGlowContext` → `ChartGlowDefs` 의 `feDropShadow` `stdDeviation` · `dx` · `dy` · `flood-opacity`) 이 같이 읽는다. filter 영역 · 노드 extent 는 3σ + 자리 이동만큼 넓다 (`chartGlowPad`).
+- 위치: `packages/rendering/src/chart/marks/effects.ts` · `renderers/skiaPrimitives.ts` · `types/shape.types.ts` · `chart/authoring.ts` (`GLOW_OPTIONS`) · `chart/types.ts` · `packages/shared/src/components/chart/svgDecorations.tsx` · `RechartsChart.tsx` · `catalog/bindings/Chart.binding.ts` · `apps/builder/src/builder/workspace/canvas/skia/nodeRendererShapes.ts` · `nodeRendererTypes.ts`.
+
+### Tests
+
+- `chartEffects.test.ts` 2 (shape 의 번짐 값 · extent, `chartGlow` 기본 · 자르기) · `nodeRendererPath.integration.test.ts` (CanvasKit 픽셀 — 아래로 옮기면 아래가 진하고 50 % 면 alpha 반쯤, σ 0 이면 없음) · `chartEffects.browser.test.tsx` (Recharts 막대 · 선 · family pareto 의 `feDropShadow` 값 · 영역) · `chartVisibleWhen.test.ts` (네 칸은 번짐을 읽는 종류에서 켰을 때만) · `adr306FamilyProps.test.ts` 키 4.
+- 확인: 원복 RED 12 / 12, 복원 바이트 대조, rendering 2,420 · headed Chrome `apps/builder/scripts/chart-reaviz-d5b-live.mjs` 7/7 — Components 패널로 Bar · Bubble 을 넣고, Glow 를 켜기 전엔 네 칸 없음 · 켜면 5 · 0 · 0 · 100, Glow Y 에 6 을 치면 문서 6, Canvas 화면, Publish 에서 막대 `feDropShadow` σ 8 · dy 6 · 0.5 · bubble σ 3 · dx 4 · 1, page error 0.
+
+## [Chart 기준선 두께 · scatter x 세로선 — reaviz `LinearValueMarker` · `RadialValueMarker` `thickness` · `direction`] - 2026-12-02
+
+사용자 「기본값과 옵션까지 둘다」 의 5단계 첫 묶음 (D5a).
+
+### Added
+
+- **기준선 Thickness** (reaviz `thickness`, 기본 1 · 1 ~ 10): 기준선 행마다 두께 칸. 직교 선 · radar 원 · radial 방사선 · Radial Area · Scatter 원이 같은 두께로 그린다. 비우면 그전처럼 1 (저장 문서에 키를 남기지 않는다).
+- **scatter 의 x 세로선 — Axis 「X (vertical line)」** (reaviz `LinearValueMarker` `direction: "vertical"`): scatter 기준선 행에만 Axis 칸이 서고, X 를 고르면 그 x 값 자리의 세로선 (가로 방향 scatter 면 가로선). 값이 범위 밖이면 숫자 x 축 범위를 넓히고 값 축 범위에는 들어가지 않는다. 시간 x 축이거나 scatter 가 아닌 종류면 그리지 않고 경고만 낸다 — 종류 변경은 값을 보존하므로 x 선을 둔 scatter 를 Line 으로 바꿔도 차트는 그대로 그리고, 그 행에는 Axis 칸이 남아 Y 로 되돌릴 수 있다 (scatter 로 돌아오면 다시 그린다).
+- **사분면 세로 기준 = 첫 x 세로선** (없으면 그전처럼 x 평균). 사분면 가로 기준은 x 선을 건너뛴 첫 값 축 기준선 — 그전에는 배열의 첫 항목이라 x 선이 앞이면 x 값을 y 로 읽었다.
+
+### Changed
+
+- **기준선 항목 풀기를 한 함수로** (`resolveReferenceLineItem`) — 직교 (`resolveChartPresentation`) 와 원형 family (`radialReferenceLines`) 가 같은 검사 · 기본값을 쓴다 (그전에는 두 벌).
+- 위치: `packages/rendering/src/chart/presentation.ts` · `marks/referenceLine.ts` · `series.ts` (`referenceXValues` · `referenceXAt` · `firstReferenceValue`) · `model.ts` · `computeChartScene.ts` · `families/category/radial.ts` · `types.ts` · `packages/shared/src/components/chart/RechartsChart.tsx` · `apps/builder/src/builder/panels/properties/ChartReferenceLineControls.tsx` · `apps/builder/src/i18n/`.
+
+### Fixed
+
+- **x 선만 둔 scatter 를 Pie (기준선을 받지 않는 종류) 로 바꾸면 차트 전체가 「Check chart settings」** 가 됐다.
+  - **Why**: 종류 검사 (`referenceLines.unsupportedChartType`) 가 x 선을 쉬게 하기 전에 배열 전체로 오류를 냈다 — 이제 x 선은 그 검사에서 빠진다. 값 축 선을 둔 차트를 Pie 로 바꾸면 그전처럼 오류다 (D5 전부터의 동작). Codex 종료 판독 2026-12-02.
+
+### Tests
+
+- `reavizD5a.test.ts` 10 · `adr217ReferenceLine.browser.test.tsx` (scatter x 선 · 두께 DOM = scene) · `chartReferenceLineD5a.test.tsx` 3 (두께 칸 · 축 칸은 scatter 만 · 쉬는 x 선 행에는 남는다).
+- 확인: 원복 RED 18 / 18, 복원 바이트 대조, rendering 2,418 · 패널 · i18n 392 · headed Chrome `apps/builder/scripts/chart-reaviz-d5a-live.mjs` 10/10 — Components 패널로 Scatter · Bar 를 넣고, 「Add reference line」 행에 Thickness (1) · Axis (Y) 칸, Thickness 에 3 을 치면 문서 두께 3, Bar 행은 Thickness 만, Canvas 화면 (x 2 의 굵은 세로선 「Mid」 · y 5 의 가는 선), Publish 에서 scatter 세로선 3px + 「Mid」 + 가로선 1px · bar 기준선 4px + 「Base」, x 선을 둔 scatter 를 Line 으로 바꾸면 새 Publish 가 선을 그리고 (설정 오류 아님) 패널 행에 Axis 칸 (X) 이 남는다, x 선만 남긴 채 Pie 로 바꾸면 새 Publish 가 원을 그린다, page error 0.
+
 ## [Chart gauge 자유 각도 · 여러 게이지 · 아래 이름표 — reaviz `RadialGauge` `startAngle` · `endAngle` · data 배열 · `RadialGaugeLabel`] - 2026-12-01
 
 사용자 「기본값과 옵션까지 둘다」 의 4단계 넷째 묶음 (D4d) — D4 의 마지막.

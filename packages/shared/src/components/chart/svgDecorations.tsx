@@ -1,14 +1,16 @@
 import React from "react";
 import {
-  CHART_GLOW_SIGMA,
   CHART_OTHERS_COLOR_INDEX,
   CHART_STRIPE_SPACING,
   CHART_STRIPE_WIDTH,
   barRectPath,
+  chartGlow,
+  chartGlowPad,
   chartInkCss,
   chartPaintVar,
 } from "@composition/rendering";
 import type {
+  ChartGlowSpec,
   ChartPaintRole,
   ChartScene,
   LegendItem,
@@ -298,9 +300,18 @@ export function GradientRect({
 }
 
 /**
- * 번짐 filter (`<filter id>`) — SVG `feDropShadow` (σ `CHART_GLOW_SIGMA`, 색 = 칠의 색, sRGB — Skia `withGlow` 의
- * 흐린 사본과 같은 단면). CSS `filter: drop-shadow()` 를 쓰지 않는다 — WebKit 은 SVG 요소에 그것을 그리지 않는다.
- * 영역은 `region` (scene px) 을 3σ 넓힌 상자 (`userSpaceOnUse` — 기본 영역은 bbox 의 10 % 라 납작한 선의 번짐이 잘린다).
+ * 차트의 번짐 값 (5단계 D5b — `chartGlow(props)`). 차트 host (`RechartsChart`) 가 차트마다 준다 — 마크의 `glow` 는
+ * 켜짐만 싣고, 세기 · 자리 · 불투명도는 차트 하나에 한 벌이다 (Skia `chartScene` 이 같은 함수를 부른다).
+ */
+export const ChartGlowContext = React.createContext<ChartGlowSpec>(
+  chartGlow({}),
+);
+
+/**
+ * 번짐 filter (`<filter id>`) — SVG `feDropShadow` (σ · `dx` · `dy` · `flood-opacity` = `ChartGlowContext`, 색 = 칠의
+ * 색, sRGB — Skia `withGlow` 의 흐린 사본과 같은 단면). CSS `filter: drop-shadow()` 를 쓰지 않는다 — WebKit 은 SVG
+ * 요소에 그것을 그리지 않는다. 영역은 `region` (scene px) 을 3σ + 자리 이동만큼 넓힌 상자 (`userSpaceOnUse` —
+ * 기본 영역은 bbox 의 10 % 라 납작한 선의 번짐이 잘린다).
  */
 export function ChartGlowDefs({
   id,
@@ -311,7 +322,8 @@ export function ChartGlowDefs({
   color: string;
   region: { x: number; y: number; w: number; h: number };
 }): React.ReactElement {
-  const pad = CHART_GLOW_SIGMA * 3;
+  const glow = React.useContext(ChartGlowContext);
+  const pad = chartGlowPad(glow);
   return (
     <filter
       id={id}
@@ -322,13 +334,18 @@ export function ChartGlowDefs({
       height={region.h + pad * 2}
       colorInterpolationFilters="sRGB"
     >
-      <feDropShadow
-        dx={0}
-        dy={0}
-        stdDeviation={CHART_GLOW_SIGMA}
-        // 색은 CSS 변수라 속성이 아니라 style 로 준다 (`AreaGradient` 의 stop 색과 같은 이유).
-        style={{ floodColor: color }}
-      />
+      {glow.sigma > 0 ? (
+        <feDropShadow
+          dx={glow.dx}
+          dy={glow.dy}
+          stdDeviation={glow.sigma}
+          // 색은 CSS 변수라 속성이 아니라 style 로 준다 (`AreaGradient` 의 stop 색과 같은 이유).
+          style={{ floodColor: color, floodOpacity: glow.opacity }}
+        />
+      ) : (
+        // σ 0 = 번짐 없음 (reaviz — `blur` 가 0 이면 filter 를 걸지 않는다) — 원래 그림 그대로.
+        <feOffset dx={0} dy={0} />
+      )}
     </filter>
   );
 }
@@ -403,12 +420,22 @@ function GradientPathMark({
   const glow =
     mark.glow && glowColor !== "none" ? `url(#${id}-glow)` : undefined;
   const half = (mark.strokeWidth ?? 1) / 2;
+  // 선 gradient (5단계 D5c) — 선 색에 stop 의 불투명도 (Skia 의 선 shader 와 같은 두 점).
+  const lineFade = stroke === "none" ? undefined : mark.strokeGradient;
+  const strokeFill = lineFade ? `url(#${id}-stroke)` : stroke;
   return (
     <>
-      {gradient || glow || stripes ? (
+      {gradient || glow || stripes || lineFade ? (
         <defs>
           {gradient ? (
             <AreaGradient id={id} gradient={gradient} color={fill} />
+          ) : null}
+          {lineFade ? (
+            <AreaGradient
+              id={`${id}-stroke`}
+              gradient={lineFade}
+              color={stroke}
+            />
           ) : null}
           {stripes ? <ChartStripesDefs id={`${id}-mask`} /> : null}
           {glow ? (
@@ -437,7 +464,7 @@ function GradientPathMark({
               : (mark.fillOpacity ?? 0.85)
         }
         fillRule={mark.fillRule}
-        stroke={strokeD === undefined ? stroke : "none"}
+        stroke={strokeD === undefined ? strokeFill : "none"}
         strokeWidth={mark.strokeWidth}
         strokeLinejoin="round"
         strokeLinecap="round"
@@ -451,7 +478,7 @@ function GradientPathMark({
           {...focus}
           d={strokeD}
           fill="none"
-          stroke={stroke}
+          stroke={strokeFill}
           strokeWidth={mark.strokeWidth}
           strokeLinejoin="round"
           strokeLinecap="round"
@@ -516,7 +543,15 @@ export function renderMark(
               ? paintVar(mark.fillPaint)
               : seriesVar(mark.seriesIndex)
           }
-          fillOpacity={mark.fillOpacity}
+          fillOpacity={
+            // 가리킨 대상이 이 mark 의 focus 목록에 있으면 그때의 불투명도 (sankey 노드 0.9 → 1 — reaviz `SankeyNode`
+            //   `opacity(active)`, 5단계 D5d). Canvas 는 hover 가 없어 쉬는 값.
+            mark.activeFillOpacity !== undefined &&
+            active &&
+            mark.focus?.includes(active)
+              ? mark.activeFillOpacity
+              : mark.fillOpacity
+          }
         />
       );
     case "path": {
@@ -524,6 +559,7 @@ export function renderMark(
       //   색 우선순위는 아래 일반 path 와 같다. 번짐 (`glow`) 을 실은 선 (나눠 칠한 시리즈) 도 같은 컴포넌트.
       const path =
         mark.fillGradient ||
+        mark.strokeGradient ||
         mark.strokeD !== undefined ||
         mark.glow ||
         mark.fillPattern ? (

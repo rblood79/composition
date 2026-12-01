@@ -44,7 +44,7 @@ import {
   resolveChartPresentation,
 } from "./presentation";
 import type { ResolvedChartPresentation } from "./presentation";
-import { buildSeriesGrid, sortCategories } from "./series";
+import { buildSeriesGrid, referenceXValues, sortCategories } from "./series";
 import { withChartArcHole } from "./arcWidth";
 import { resolveChartRoleDefaults, validateChartRoles } from "./roles";
 import type { SeriesGrid } from "./series";
@@ -147,11 +147,13 @@ function budgetGeometry(
 function linearAxisModel(
   positions: readonly number[],
   count: number,
+  /** x 세로선 값 (5단계 D5a) — 선이 늘 plot 안에 오도록 범위에 넣는다. */
+  includes: readonly number[] = [],
 ): TickResult | undefined {
   if (positions.length === 0) return undefined;
   let min = Number.POSITIVE_INFINITY;
   let max = Number.NEGATIVE_INFINITY;
-  for (const p of positions) {
+  for (const p of [...positions, ...includes]) {
     if (p < min) min = p;
     if (p > max) max = p;
   }
@@ -443,6 +445,7 @@ export function resolveChartModel(
             geometry.horizontal ? geometry.plot.h : geometry.plot.w,
             !baseLayout.horizontal,
           ),
+          referenceXValues(presentation),
         )
       : undefined;
   const parseFailed = input.parseFailures ?? 0;

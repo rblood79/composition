@@ -147,6 +147,8 @@ const ALTERNATIVES: Record<string, unknown[]> = {
   // 2026-12-01 — reaviz 프로퍼티 대응 (막대 · 원형 · 선 · 산점도).
   fillPattern: ["stripes"],
   glow: [true],
+  // 5단계 D5c — 선 gradient (scene 표본에 0 구간이 없어 `showZeroStroke` 는 아래 따로 본다).
+  lineGradient: [true],
   barRadius: [6],
   barPadding: [40],
   barGap: [4],
@@ -372,6 +374,9 @@ const FAMILY_ALTERNATIVES: Record<string, unknown[]> = {
   stageLabelPosition: ["top", "bottom"],
   showGrid: [false],
   glow: [true],
+  // 5단계 D5d — sunburst · bubble 모양 gradient · word cloud 낱말 여백.
+  shapeGradient: [true],
+  wordPadding: [12],
   // sparkline 면 모양은 빗금이 기본 (reaviz `AreaSparklineChart`, 2026-12-01) — 단색도 본다.
   fillPattern: ["stripes", "solid"],
   // 2026-12-01 — reaviz 프로퍼티 대응 (gauge 모서리 · sparkline 곡선 · heatmap · calendar 칸 · sankey · treemap).
@@ -634,6 +639,63 @@ describe("값에 달린 칸 — 그 값이 있을 때만 보인다", () => {
     expect(
       shown({ chartType: "marimekko", stackType: "stacked" }).has("barGap"),
     ).toBe(true);
+  });
+  // 5단계 D5b — 번짐 세기 · 자리 · 불투명도는 scene 이 아니라 그리기 (Skia `chartScene` · DOM `ChartGlowDefs`) 가 읽어
+  //   위 오라클이 잴 수 없다 — 칸 조건을 직접 본다: 번짐을 읽는 종류 · 켰을 때만.
+  it("Glow Blur · X · Y · Opacity — only with Glow on, on the types that glow", () => {
+    const keys = ["glowBlur", "glowX", "glowY", "glowOpacity"];
+    const has = (v: Record<string, unknown>) =>
+      keys.map((k) => shown(v).has(k));
+    expect(has({ chartType: "bar" })).toEqual([false, false, false, false]);
+    expect(has({ chartType: "bar", glow: true })).toEqual([
+      true,
+      true,
+      true,
+      true,
+    ]);
+    expect(has({ chartType: "bubble", glow: true })).toEqual([
+      true,
+      true,
+      true,
+      true,
+    ]);
+    expect(has({ chartType: "pie", glow: true })).toEqual([
+      false,
+      false,
+      false,
+      false,
+    ]);
+  });
+  it("Line Gradient · Line Through Zeros — line · area only (Line Through Zeros reads on by default)", () => {
+    for (const chartType of ["line", "area"])
+      expect(
+        ["lineGradient", "showZeroStroke"].map((k) =>
+          shown({ chartType }).has(k),
+        ),
+      ).toEqual([true, true]);
+    for (const chartType of ["bar", "scatter", "pie"])
+      expect(
+        ["lineGradient", "showZeroStroke"].map((k) =>
+          shown({ chartType }).has(k),
+        ),
+      ).toEqual([false, false]);
+    const contract = acceptsContracts().showZeroStroke;
+    expect(contractDefault(contract as never, { chartType: "line" })).toBe(
+      true,
+    );
+  });
+  it("Gradient Fill — sunburst · bubble, Word Spacing — word cloud (기준값 3)", () => {
+    for (const chartType of ["sunburst", "bubble"])
+      expect(shown({ chartType }).has("shapeGradient"), chartType).toBe(true);
+    for (const chartType of ["pie", "treemap", "wordCloud"])
+      expect(shown({ chartType }).has("shapeGradient"), chartType).toBe(false);
+    expect(shown({ chartType: "wordCloud" }).has("wordPadding")).toBe(true);
+    expect(shown({ chartType: "bubble" }).has("wordPadding")).toBe(false);
+    expect(
+      contractDefault(acceptsContracts().wordPadding as never, {
+        chartType: "wordCloud",
+      }),
+    ).toBe(3);
   });
   it("scatter — Size Range only with a size field", () => {
     expect(shown({ chartType: "scatter" }).has("sizeRange")).toBe(false);

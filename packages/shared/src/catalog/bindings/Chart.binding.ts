@@ -1246,11 +1246,92 @@ export const chartBinding: PrimitiveBinding = {
         default: false,
         visibleWhen: barShaped("glow"),
       },
+      // 번짐 세기 · 자리 · 불투명도 (reaviz `Glow` `blur` 5 · `x` · `y` 0 · `opacity` 1, 5단계 D5b) — 번짐을 켰을 때만.
+      //   기본값은 그리는 쪽 `chartGlow` 의 `??` (binding 기본값은 모든 종류의 해석 props 에 들어간다).
+      glowBlur: {
+        kind: "number",
+        label: "Glow Blur",
+        section: "appearance",
+        min: 0,
+        max: 20,
+        step: 1,
+        defaultWhen: [{ when: readingIs("glowBlur"), value: 5 }],
+        visibleWhen: {
+          all: [barShaped("glowBlur"), { key: "glow", truthy: true }],
+        },
+      },
+      glowX: {
+        kind: "number",
+        label: "Glow X",
+        section: "appearance",
+        min: -20,
+        max: 20,
+        step: 1,
+        defaultWhen: [{ when: readingIs("glowX"), value: 0 }],
+        visibleWhen: {
+          all: [barShaped("glowX"), { key: "glow", truthy: true }],
+        },
+      },
+      glowY: {
+        kind: "number",
+        label: "Glow Y",
+        section: "appearance",
+        min: -20,
+        max: 20,
+        step: 1,
+        defaultWhen: [{ when: readingIs("glowY"), value: 0 }],
+        visibleWhen: {
+          all: [barShaped("glowY"), { key: "glow", truthy: true }],
+        },
+      },
+      glowOpacity: {
+        kind: "number",
+        label: "Glow Opacity (%)",
+        section: "appearance",
+        min: 0,
+        max: 100,
+        step: 5,
+        defaultWhen: [{ when: readingIs("glowOpacity"), value: 100 }],
+        visibleWhen: {
+          all: [barShaped("glowOpacity"), { key: "glow", truthy: true }],
+        },
+      },
       connectNulls: {
         kind: "boolean",
         label: "Connect Gaps",
         section: "appearance",
         visibleWhen: readingIs("connectNulls"),
+      },
+      // 선 gradient · 값 0 구간 끊기 (reaviz `Line` `gradient` · `showZeroStroke`, 5단계 D5c — line · area 의 선).
+      lineGradient: {
+        kind: "boolean",
+        label: "Line Gradient",
+        section: "appearance",
+        visibleWhen: readingIs("lineGradient"),
+      },
+      // 모양 채우기 gradient · 낱말 여백 (reaviz `SunburstArc` · `Bubble` `gradient`, `WordCloud` `padding` — 5단계 D5d).
+      shapeGradient: {
+        kind: "boolean",
+        label: "Gradient Fill",
+        section: "appearance",
+        visibleWhen: readingIs("shapeGradient"),
+      },
+      wordPadding: {
+        kind: "number",
+        label: "Word Spacing",
+        section: "appearance",
+        min: 0,
+        max: 20,
+        step: 1,
+        defaultWhen: [{ when: readingIs("wordPadding"), value: 3 }],
+        visibleWhen: readingIs("wordPadding"),
+      },
+      showZeroStroke: {
+        kind: "boolean",
+        label: "Line Through Zeros",
+        section: "appearance",
+        defaultWhen: [{ when: readingIs("showZeroStroke"), value: true }],
+        visibleWhen: readingIs("showZeroStroke"),
       },
       sizeRange: {
         kind: "string-array",

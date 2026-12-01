@@ -150,7 +150,9 @@ it("흐름 띠의 시작 쪽 (가운데 점에서 먼 곳) 을 가리켜도 그 
   expect(link.far).toBeGreaterThan(12);
   await pointAt(link.x, link.y);
   await expectFocus(scene, link.t.id);
-  expect(host!.querySelector(`[data-chart-target="${link.t.id}"]`)).toBeTruthy();
+  expect(
+    host!.querySelector(`[data-chart-target="${link.t.id}"]`),
+  ).toBeTruthy();
   // 남는 그림 = 흐름 하나 + 양 끝 노드 사각형 둘 (+ 그 두 노드의 이름 · 값 글자).
   const kept = scene.marks.filter(
     (m) => m.kind !== "line" && m.focus?.includes(link.t.id),
@@ -176,4 +178,32 @@ it("Show Tooltip 을 꺼도 hover · 방향키 흐리기는 남는다 (툴팁 �
   await userEvent.keyboard("{ArrowRight}");
   await expectFocus(scene, scene.targets![0].id);
   expect(host!.querySelector("[data-chart-target]")).toBeNull();
+});
+
+// 5단계 D5d — reaviz `SankeyNode` `opacity`: 쉬면 0.9, 가리킨 노드 (와 그 노드를 focus 에 둔 이웃 노드) 는 1.
+it("노드 불투명도 — 쉬면 0.9, 가리키면 그 노드 1 (흐린 노드는 0.9 그대로)", async () => {
+  const scene = await mount();
+  const nodeRects = () => [
+    ...host!.querySelectorAll<SVGRectElement>("rect[data-chart-focus]"),
+  ];
+  expect(nodeRects().length).toBeGreaterThan(3);
+  for (const r of nodeRects())
+    expect(r.getAttribute("fill-opacity")).toBe("0.9");
+  const node = scene.targets!.find((t) => t.id.startsWith("node-") && t.rect)!;
+  const rect = node.rect!;
+  await pointAt(rect.x + rect.w / 2, rect.y + rect.h / 2);
+  await vi.waitFor(() => {
+    const hot = nodeRects().filter(
+      (r) =>
+        Math.abs(Number(r.getAttribute("x")) - rect.x) < 0.01 &&
+        Math.abs(Number(r.getAttribute("y")) - rect.y) < 0.01,
+    );
+    expect(hot).toHaveLength(1);
+    expect(hot[0].getAttribute("fill-opacity")).toBe("1");
+    for (const r of nodeRects().filter((r) => r.hasAttribute("data-chart-dim")))
+      expect(r.getAttribute("fill-opacity")).toBe("0.9");
+  });
+  await expectRestored();
+  for (const r of nodeRects())
+    expect(r.getAttribute("fill-opacity")).toBe("0.9");
 });

@@ -273,3 +273,82 @@ describe("ADR-217 P3 — DOM leg 기준선", () => {
     }
   });
 });
+
+// 5단계 D5a (사용자 2026-12-01) — 기준선 두께 · scatter x 세로선이 DOM 에서도 scene 과 같은 자리 · 폭.
+describe("D5a — DOM 기준선 두께 · scatter x 세로선 = scene", () => {
+  it("scatter — x 선 (두께 3) 과 값 축 선이 scene 과 같은 좌표 · 폭", async () => {
+    const pts = [
+      { x: 1, y: 10 },
+      { x: 2, y: 20 },
+      { x: 4, y: 40 },
+    ];
+    const refs: ChartProps["referenceLines"] = [
+      { value: 6, axis: "x", thickness: 3 },
+      { value: 25 },
+    ];
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    root.render(
+      <Chart
+        {...createChartInitialProps("scatter")}
+        data={pts}
+        dimension="x"
+        metric="y"
+        showLegend={false}
+        showTooltip={false}
+        isAnimationActive={false}
+        referenceLines={refs}
+        style={{ width: SIZE.width, height: SIZE.height }}
+      />,
+    );
+    await vi.waitFor(
+      () =>
+        expect(
+          host.querySelectorAll("[data-chart-reference-front] line"),
+        ).toHaveLength(2),
+      { timeout: 5000 },
+    );
+    const metrics = resolveChartMetrics(resolveComponentRule("Chart")?.chart);
+    const scene = computeChartScene(
+      {
+        ...CHART_DEFAULT_PROPS,
+        ...createChartInitialProps("scatter"),
+        chartType: "scatter",
+        dimension: "x",
+        metric: "y",
+        showLegend: false,
+        showTooltip: false,
+        referenceLines: refs,
+      },
+      pts,
+      SIZE,
+      metrics,
+    );
+    const sceneLines = scene.marks.filter(
+      (m): m is LineMark => m.kind === "line" && m.role === "reference",
+    );
+    const dom = [
+      ...host.querySelectorAll<SVGLineElement>(
+        "[data-chart-reference-front] line",
+      ),
+    ];
+    const coords = (l: { x1: number; y1: number; x2: number; y2: number }) =>
+      [l.x1, l.y1, l.x2, l.y2].map((v) => Math.round(v * 10) / 10);
+    expect(
+      dom.map((l) =>
+        coords({
+          x1: num(l, "x1"),
+          y1: num(l, "y1"),
+          x2: num(l, "x2"),
+          y2: num(l, "y2"),
+        }),
+      ),
+    ).toEqual(sceneLines.map(coords));
+    const vertical = dom.find((l) => num(l, "x1") === num(l, "x2"))!;
+    expect(vertical.getAttribute("stroke-width")).toBe("3");
+    expect(dom.find((l) => l !== vertical)!.getAttribute("stroke-width")).toBe(
+      "1",
+    );
+  });
+});
