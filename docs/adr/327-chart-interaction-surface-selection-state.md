@@ -14,7 +14,13 @@ Proposed — 2026-12-01
   3. 표 검색 — FilterBar 범위의 조건으로 올려 Chart 도 따라가게 한다.
   4. Chart 에 D1 예외 목록을 둔다.
   5. 구현은 다른 세션의 reaviz 작업이 끝난 뒤. 지금은 설계만.
-- 리뷰 전. 구현 착수 조건: reaviz 작업 커밋 완료 + `/review-adr 327` pending 0.
+- 구현 착수 조건: reaviz 작업 커밋 완료. 설계 리뷰는 pending 0 으로 닫혔다 (아래).
+
+> **설계 리뷰 round 1 반영 (2026-12-01, [reviews/327](reviews/327.md) — reviewer codex, HIGH 5 · MEDIUM 4)**. 아홉 반례를 코드로 대조해 모두 받아들였다. 방향 (대안 B · state 로 연결) 은 그대로다. **h1** (로컬 행을 읽는 Chart 는 범위 조건을 건너뛴다 — Table 6 → 1 행, Chart 6 행) → F4 를 고치고 `"records"` 읽기에 범위 조건을 적용 (Decision 10). **h2** (서버가 집계를 끝내도 응답이 페이지로 나뉜다) → 전체 읽기를 「집계 여부」 가 아니라 Chart 가 읽는 조회의 완료 여부로 판정, F11 은 재현됨 (Decision 9). **h3** (Table 의 `fieldMap.value` key 와 collection 기본 key 가 다르다) → Chart 에 key 열 역할 `idKey` (Decision 4). **h4** (pie 범례는 범주, 시리즈 identity 는 하나) → 숨김 값 = 범례 항목의 identity (Decision 6). **h5** (툴팁을 끄면 대상이 0) → 대상 생성 조건에 선택 · 실행을 넣는다 (Decision 13). **m1** (fuzzy · 순위) · **m2** (주소 · 저장소 복원) → 검색 조건이 Table 의 일치 방식을 싣고, 기록 · 복원에서 뺀다 (Decision 10). **m3** (범주 유무로 단위가 갈린다) → key 종류를 「종류」 가 아니라 「형태 + 키 역할이 채워졌는가」 로 정한다 (Decision 3). **m4** (패널에서 계산 표식의 `!item` 필드를 고를 수 없다) → 항목 필드 목록을 runtime 과 패널이 같이 읽는다 (Decision 5).
+>
+> **수리 검증 round 2 반영 (2026-12-01 — HIGH 2 · MEDIUM 2)**. 네 반례를 코드로 대조해 모두 받아들였다. **h1** (total · 페이지 선언이 없는 응답은 `answerComplete=false` — 받은 2 행을 전체로 읽으면 합 34 → 21) → 조회 상태를 셋 (끝남 · 더 읽을 수 있음 · 끝을 알 수 없음) 으로 나누고 「알 수 없음」 을 전체로 읽지 않는다 (Decision 9 — ADR-325 사용자 결정 2026-11-27 과 같다). **h2** (key 열 값이 중복이면 붙는 번호가 읽은 행 집합에 따라 달라 Table 의 `A` 가 Chart 에서 다른 행) → Chart 의 행 key 는 key 열의 값 그대로 (번호를 붙이지 않는다) · 같은 값의 행은 같이 선택 · 중복이면 진단, 기본 key 는 Table 과 같은 순서 (Decision 4). **m1** (`search="fuzzy"` 가 범위 트리를 읽는 단계 · 행 테스트로 옮기는 단계에서 빠진다) → 일치 방식의 타입 · 정규화 · 평가 경로를 정한다 (Decision 10c). **m2** (범위 조건 수리로 표식 6 → 1 인데 HC1 은 차이 0) → HC1 을 「같은 유효 행 입력」 으로 고치고 G1 의 두 경우는 수리된 결과를 기대값으로 둔다. 판독 상한 (설계 리뷰 1 + 수리 검증 1) 에 닿았다 — 다음 판정은 구현 Gate 에서 실제 동작으로 한다.
+>
+> **사용자 결정 (2026-12-02) 「여기서 닫기」** — round 3 는 열지 않는다. 리뷰 pending 0 (round 1 아홉 · round 2 넷 모두 `fixed`) 으로 설계 리뷰를 닫는다. round 2 의 네 반영은 판독으로 다시 확인하지 않았다 — G1 (행 key · 조회 상태 · 범위 조건) · G3 (key 열이 다르거나 중복인 연동) · G5 (fuzzy 전달) 가 실제 동작으로 판정한다. 두 round 의 프로브는 Phase 0 에서 저장소 테스트로 옮긴다.
 
 ## Context
 
@@ -36,18 +42,23 @@ Proposed — 2026-12-01
 - **F1** 행을 읽는 길은 하나다. Table · Chart 모두 `catalogBoundRows` (`packages/shared/src/catalog/runtime/dataBinding.ts:213`) 를 지나고, 보기 (ADR-284) 와 계산 열 (ADR-291) 이 먼저 돈다.
 - **F2** 보기 조건의 값 · 켜짐은 `!var.<id>` 를 받는다 (`packages/shared/src/catalog/document/types.ts:866-881`). 변수가 바뀌면 Chart 가 다시 읽는다.
 - **F3** Table 은 선택 · 정렬 · 행 동작의 When 과 `setState` 로 변수에 쓴다 (`packages/shared/src/interactions/componentInteractionSpecs.ts:325`). 값은 `!item.keys.<열>` 로 고른 행의 열 값이다 (`packages/shared/src/interactions/valueRef.ts`).
-- **F4** FilterBar 의 실행 중 조건 트리는 범위 안 모든 목록이 읽는다. Chart 도 대상 종류이고 (`packages/shared/src/catalog/runtime/filterBar.ts:143-161`), Table 의 열 메뉴 필터도 같은 트리에 쓴다 (`filterScopeSession.ts:1-15`).
+- **F4** FilterBar 의 실행 중 조건 트리는 범위 안 목록을 대상으로 하고 Chart 도 대상 종류다 (`packages/shared/src/catalog/runtime/filterBar.ts:143-161`). Table 의 열 메뉴 필터도 같은 트리에 쓴다 (`filterScopeSession.ts:1-15`). 다만 로컬 행을 읽는 Chart 에는 조건이 적용되지 않는다 — `"records"` 읽기가 조건을 거르기 전에 원본 행을 돌려준다 (`dataBinding.ts:1211`, 리뷰 h1 재현). 서버가 조건을 받는 조회에서만 따라간다.
 - **F5** Chart 에는 hover · 키보드 대상 모델이 있다. family 종류는 `ChartScene.targets` (`packages/rendering/src/chart/types.ts:1285` — `id` · 히트 영역 · 원본 행 번호 `rows`) 를 방향키로 옮긴다 (`FamilySceneHost.tsx:538-570`). 합친 행은 원본 행 번호로 되돌린다 (`families/rowPolicy.ts` `sources`).
 
 비어 있는 것:
 
 - **F6** Chart 에 When · state 가 없다. `componentInteractionSpecs.ts` 에 Chart 항목이 없고, DOM 쪽에는 brush · zoom 처리만 있다 (`FamilySceneHost.tsx:544`, `RechartsChart.tsx:2523-2540`).
-- **F7** Chart 가 받는 행의 key 는 행 번호다 (`dataBinding.ts:1211-1213` — `key: String(index)`). Table 은 collection 의 행 key 를 쓴다. 두 컴포넌트가 같은 key 로 한 행을 가리킬 수 없다.
+- **F7** Chart 가 받는 행의 key 는 행 번호다 (`dataBinding.ts:1211-1213` — `key: String(index)`). Table 의 key 는 binding 의 `fieldMap.value`, 없으면 collection 의 key 필드다 (`packages/shared/src/collections/resolveCollectionItems.ts:284-296`) — Table 마다 key 열이 다를 수 있다 (리뷰 h3). 두 컴포넌트가 같은 key 로 한 행을 가리킬 수 없다.
 - **F8** `!item` 은 owner 가 연결한 collection 에서 key 로 행을 찾는다 (`catalogPreviewInteractions.ts:1342-1366` → `catalogPreviewSession.ts:1284` `itemsByKeys`). 여러 행을 합친 표식 (범주 막대) 은 행 key 가 없어 이 길로 못 읽는다.
 - **F9** 시리즈 숨김 · 범례 클릭이 없다 (`types.ts` · `Chart.binding.ts` 에 `hiddenSeries` 류 없음). 강조 `highlight` 는 작성값만 받는다 (`highlight.ts`).
 - **F10** 기존 7 종류 (bar · line · area · pie · radar · radial · scatter) 의 DOM 은 Recharts 의 범주 띠 hover 다 (`TooltipScene.bands` — `types.ts:1222`, `accessibilityLayer: true` `RechartsChart.tsx:1442`). family 종류의 `targets` 와 단위가 다르다.
-- **F11** 페이지로 나눠 오는 API collection 을 전부 받게 하는 조건에 Chart 가 없다 (`catalogPreviewSession.ts:2681-2686` `loadsWhole` — 보기 · Table · 일정 컴포넌트만). 보기 없이 연결한 Chart 가 받아 온 행만 합치는지는 **실행 미확인** — Phase 0 에서 재현한다.
+- **F11** 페이지로 나눠 오는 API collection 을 전부 받게 하는 조건에 Chart 가 없다 (`catalogPreviewSession.ts:2681-2686` `loadsWhole` — 보기 · Table · 일정 컴포넌트만). 재현됨 (리뷰 h2): 보기 없는 Chart 는 5 행 중 2 행만 받았고, 서버가 도시별 집계를 끝낸 조회도 응답이 두 페이지면 첫 페이지만 왔다 (`served.complete=false` — `catalogPreviewSession.ts:3620`).
 - **F12** 표 검색은 Table 상태의 조각이고 (`tableState.ts:65`), 조회할 때 Table 자기 조건으로만 붙는다 (`tableStateQuery.ts:68-75` `VIEW_SEARCH_CONDITION`). 범위 트리에 들지 않아 같은 범위의 Chart 가 따라가지 않는다.
+- **F13** 범례가 시리즈가 아니라 범주를 나열하는 종류가 있다 — pie · 시리즈 하나인 radial · 범주색 bar (`packages/rendering/src/chart/layout.ts:65` `legendColorsByCategory`). 이때 시리즈 identity 는 하나뿐이다 (리뷰 h4).
+- **F14** 대상 생성이 툴팁 설정에 묶여 있다 — `families/kpi.ts:716` 은 `showTooltip` 이 꺼지면 대상 0, `families/category/common.ts:120` 은 툴팁 · 범위 선택 · 동기화만 본다. host 는 대상이 없으면 키 · 포인터를 받는 요소를 만들지 않는다 (`FamilySceneHost.tsx:536`, 리뷰 h5).
+- **F15** Table 의 로컬 검색은 일치 방식 (`searchMatch` — `contains` · `fuzzy`) 과 순위를 가진다 (`dataBinding.ts:884-892`). 범위 트리의 조건에는 그 자리가 없다 (리뷰 m1).
+- **F16** 범위 트리는 주소와 브라우저 저장소에 통째로 기록되고 복원된다 (`filterScopeSession.ts:370-380`). Table 의 검색은 기억하지 않는 조각이다 (`tableState.ts:123` `REMEMBERED_SLICES`, 리뷰 m2).
+- **F17** Interactions 패널의 값 고르기는 `!item` 필드 목록을 연결한 collection 의 schema 로 만든다 (`apps/builder/src/builder/panels/interactions/catalog/CatalogInteractionsPanel.tsx:136-148`). 합친 표식 · 계산 표식의 필드는 나오지 않는다 (리뷰 m4).
 
 ### 선행 결정과의 관계
 
@@ -69,18 +80,18 @@ Proposed — 2026-12-01
 
 ### Hard constraints
 
-- **HC1 무변경**: 새 prop 이 모두 비어 있으면 기존 Chart 의 scene · DOM · Canvas 가 지금과 같다 (snapshot · parity 차이 0).
+- **HC1 무변경**: 같은 유효 행 입력에서 새 prop 이 모두 비어 있으면 기존 Chart 의 scene · DOM · Canvas 가 지금과 같다 (snapshot · parity 차이 0). 유효 행 = 범위 조건과 전체 읽기를 적용한 뒤 Chart 가 받는 행. 그 행 자체가 바뀌는 두 수리 (Decision 9 · 10a) 는 HC1 의 대상이 아니고 G1 이 수리된 결과를 기대값으로 검사한다.
 - **HC2 대칭**: 선택 기본값 · 숨김 기본값을 준 Chart 의 Canvas ↔ DOM 좌표 차이가 기존 parity 허용 범위 안.
 - **HC3 프레임**: 표식 1,000 개 (scatter) 에서 선택 한 번이 layout 을 다시 풀지 않는다. 1× 에서 선택 프레임 p95 가 60Hz floor (16.7 ms) 안.
 - **HC4 번들**: Builder · Preview initial 이 ADR-201 의 현재 상한 안. 선택 · 범례 토글 코드는 Chart 의 lazy chunk 에 둔다.
-- **HC5 요청 수**: 범위 검색 한 번이 보기마다 요청 하나 (ADR-325) 를 넘지 않는다.
+- **HC5 요청 수**: 범위 검색 한 번이 같은 조회를 두 번 보내지 않는다 (중복 요청 0 — ADR-325 의 보기마다 요청 하나). 전체 읽기에 필요한 후속 페이지 요청은 따로 센다.
 - **HC6 D1 목록 고정**: 직접 다루는 속성 · 키 · 이벤트가 닫힌 목록과 일치함을 static test 가 대조한다.
 - **HC7 마이그레이션 코드 0** (개발 단계 사용자 결정). 저장 계약 변경은 contract 한 번.
 
 ### Soft constraints
 
 - 다른 세션의 reaviz 작업이 Chart 파일을 고치는 중이다. 구현은 그 뒤.
-- Chart 종류 43 (기존 7 + family 36). 종류마다 표식 단위가 다르다.
+- Chart 종류 43 (기존 7 + family 36). 형태 · 범주 유무마다 표식 단위가 다르다.
 
 ## Alternatives Considered
 
@@ -124,20 +135,22 @@ HIGH 없는 대안이 있어 루프 추가 없음.
 **대안 B** 를 채택한다. 잔존 위험 (MEDIUM 셋) 은 Phase 0 의 종류별 단위 표 · 재계산 범위 측정 · contract 한 번으로 관리할 수 있다.
 
 1. **선택 = RAC 이름.** Chart 에 `selectedKeys` · `defaultSelectedKeys` · `onSelectionChange` · `selectionMode` (`none` 기본 · `single` · `multiple`) · `disallowEmptySelection` · `onAction` 을 준다. 기존 `multiSelection` · `action` concept 를 Chart spec 에 등록한다 — 새 concept 를 만들지 않는다. 이름은 `ChartSelectionProps` 인터페이스에 고정한다 (Cascader · StepList 와 같은 방식).
-2. **선택 단위 = 표식 대상 하나.** family 종류의 `ChartScene.targets` 를 기존 7 종류에도 낸다 (F10). 두 DOM host 가 같은 대상 모델로 hover · 키보드 · 선택을 한다. 종류별 단위는 breakdown §3 의 표가 정본이다. 표식이 하나뿐인 종류 (gauge · meter) 는 `onAction` 만 받는다.
-3. **key 와 항목은 표식의 종류가 정한다.** 기본은 행 정책 (ADR-312 `ChartForm.rows`) 이고 종류별 표 (breakdown §3) 가 정본이다 — beeswarm 은 `sample` 이지만 점 하나가 행 하나다.
-   - `row` (행 = 표식): key = collection 의 행 key. 항목 = 그 행. Table 의 `selectedKeys` 와 같은 값이라 변수 하나를 같이 쓴다.
-   - `sum` (같은 key 의 행을 합침): key = 형태의 키 역할 값 (범주 · 시리즈). 항목 = 합친 행 (키 역할 열 + 더한 값). `!item.keys.<범주 열>` 이 값 하나를 준다.
-   - `sample` (통계 표식 — 구간 · 상자): key = 표식 id. 항목 = 그 표식의 계산 값 (구간 시작 · 끝 · 개수 등). 원본 행은 `rows` 로 따라간다.
-4. **Chart 행의 key 를 collection 의 key 로** (F7). `"records"` 읽기가 `"items"` 와 같은 key 함수를 쓴다. 묶은 보기의 결과 행은 묶음 열 값이 key 다.
-5. **`!item` 은 Chart 의 모델에서 읽는다** (F8). collection 저장소가 아니라 그 Chart 가 그린 표식의 항목을 준다 — 표본 행으로 그린 (연결 안 한) Chart 에서도 같다.
-6. **시리즈 숨김 = `hiddenSeries` state.** `hiddenSeries` · `defaultHiddenSeries` · `onHiddenSeriesChange` 와 범례 토글 `legendToggle` (기본 꺼짐). 값은 시리즈 identity (`seriesIdentity()` — `seriesConfig.key` 와 같다). 이름은 React Spectrum Charts 를 따르고, 변경 callback 은 그쪽에 없어 composition 확장이다. Do 「시리즈 숨기기 · 보이기 · 모두 보이기」.
+2. **선택 단위 = 표식 대상 하나.** family 종류의 `ChartScene.targets` 를 기존 7 종류에도 낸다 (F10). 두 DOM host 가 같은 대상 모델로 hover · 키보드 · 선택을 한다. 형태별 단위는 breakdown §3 의 표가 정본이다.
+3. **key 와 항목은 표식의 종류가 정한다.** 종류는 Chart 종류가 아니라 「지금 형태 (ADR-312 `ChartForm`) + 키 역할이 채워졌는가」 로 정한다 — 행 정책이 묶는 조건 (`families/rowPolicy.ts`) 과 같다. 형태별 표 (breakdown §3) 가 정본이다.
+   - **row** (행 = 표식 — `row` 형태, 그리고 키 역할이 비어 묶지 않는 형태: 범주 없는 sparkline · beeswarm 의 점): key = 행 key (Decision 4). 항목 = 그 행.
+   - **group** (같은 키 역할 값의 행을 합침 — 범주 있는 gauge 처럼 대상이 여럿인 경우 포함): key = 키 역할 값 (범주 · 시리즈). 항목 = 합친 행 (키 역할 열 + 더한 값). `!item.keys.<범주 열>` 이 값 하나를 준다.
+   - **derived** (통계 표식 — 구간 막대): key = 표식 id. 항목 = 그 표식의 계산 값 (구간 시작 · 끝 · 개수). 원본 행은 `rows` 로 따라간다.
+   - 대상이 하나뿐인 형태 (범주 없는 gauge · meter) 는 선택 없이 `onAction` 만 받는다.
+4. **Chart 행의 key = key 열의 값 그대로** (F7). key 열은 `idKey` 역할 (이름은 React Spectrum Charts `Chart.idKey`), 비면 Table 과 같은 순서 — collection 의 key 필드 → `id` · `key` · `value` 열 → 행 번호 (`getItemKey`). Chart 는 중복 값에 번호를 붙이지 않는다 — 번호는 읽은 행 집합에 따라 달라져 같은 행을 가리키지 못한다. 같은 값의 행은 key 가 같고 같이 선택된다. 행 단위 연동은 key 열 값이 유일할 때만 보장한다: 중복이 있으면 Chart 가 진단 (warning) 을 내고, 행 번호만 key 인 경우도 보장 대상이 아니다. Table 과 변수를 같이 쓰려면 두 컴포넌트의 key 열이 같아야 한다 — Table 이 `fieldMap.value` 로 다른 열을 쓰면 Chart 의 `idKey` 를 그 열로 맞춘다. Table 의 key 계산과 기존 선택값은 바꾸지 않는다. key 열이 다르거나 유일하지 않으면 Chart 패널이 알린다. 묶은 보기의 결과 행은 묶음 열 값이 key 다.
+5. **`!item` 은 Chart 의 모델에서 읽는다** (F8). collection 저장소가 아니라 그 Chart 가 그린 표식의 항목을 준다 — 표본 행으로 그린 (연결 안 한) Chart 에서도 같다. 항목의 필드 목록은 함수 하나 (역할 표에서 계산) 가 내고 runtime 과 패널의 값 고르기가 같이 읽는다 (F17).
+6. **숨김 = `hiddenSeries` state, 값은 범례 항목의 identity.** `hiddenSeries` · `defaultHiddenSeries` · `onHiddenSeriesChange` 와 범례 토글 `legendToggle` (기본 꺼짐). 범례가 시리즈를 나열하면 값은 `seriesIdentity()` (`seriesConfig.key` 와 같다), 범주를 나열하면 (F13 — pie 조각 등) `["category", 범주 값]` 이고 그 범주를 격자에서 뺀다. 판정은 범례가 쓰는 함수 그대로다 (`legendColorsByCategory`). 연속 색 범례에는 토글이 없다. 이름은 React Spectrum Charts 를 따른다 (그쪽 Donut 도 조각이 series 다). 변경 callback 은 그쪽에 없어 composition 확장이다. Do 「숨기기 · 보이기 · 모두 보이기」.
 7. **`highlight` 를 state 로.** 기존 prop 그대로, concept 의 state 로 올려 Do 가 쓴다 (「강조 · 강조 지우기」). 이벤트는 없다.
 8. **칠은 scene 입력 하나.** 선택이 비어 있지 않으면 선택 밖 표식을 기존 neutral 색 자리 (`CHART_OTHERS_COLOR_INDEX` — `highlightGrid.ts`) 로 칠한다. 두 번째 파생식 (opacity · color-mix) 을 만들지 않는다 (ADR-297). 숨긴 시리즈는 격자에서 뺀다 (범례 항목은 흐리게 남긴다). Canvas 는 `defaultSelectedKeys` · `defaultHiddenSeries` 를 그리고, 실행 중 변화는 Preview · Publish 의 것이다.
-9. **전체 읽기.** F11 이 Phase 0 에서 재현되면 Chart 를 `loadsWhole` 에 더한다 — Table 과 같은 상한 · 알림. 재현되지 않으면 넣지 않고 그 사실을 기록한다.
-10. **범위 검색 (ADR-315 · 320 개정).** FilterBar 범위에 든 Table 의 검색은 범위 트리의 root 조건 (`table-search`) 이 된다. 같은 범위의 Chart · 목록이 따라간다. 범위에 들지 않은 Table 은 지금대로 자기 상태에 둔다. 「모든 목록이 받는 항목만」 판정 (`catalogJudgeFilterItems`) 을 그대로 지난다 — 검색 열이 없는 목록 (묶은 보기의 Chart) 이 범위에 있으면 「적용하지 못한 조건」 으로 센다.
+9. **전체 읽기는 조회의 상태로 판정한다** (F11). Chart 가 읽는 조회마다 셋 중 하나다 — 끝남 (`answerComplete` — total 충족 · 선언한 페이지의 마지막), 더 읽을 수 있음 (다음 cursor · 페이지가 있다 — 상한까지 읽는다), 끝을 알 수 없음 (total 도 페이지 선언도 없다). 서버가 묶기 · 집계를 끝냈는지와 무관하다. 「끝을 알 수 없음」 을 전체로 읽지 않는다 (ADR-325 사용자 결정 2026-11-27 「근거가 없으면 `complete` 이 아니다」) — 상한을 넘은 경우와 함께 사용자 결정 2 를 따른다.
+10. **범위 조건과 검색 (ADR-315 · 320 개정).** (a) 로컬 행을 읽는 Chart 의 `"records"` 읽기에 범위 조건을 적용한다 (F4) — 서버가 이미 조건을 적용한 응답 (`served.state`) 은 다시 거르지 않는다. 검색만이 아니라 범위의 모든 조건에 해당한다. (b) FilterBar 범위에 든 Table 의 검색은 범위 트리의 root 조건 (`table-search`) 이 되어 같은 범위의 Chart · 목록이 따라간다. 범위에 들지 않은 Table 은 지금대로 자기 상태에 둔다. (c) 그 조건은 Table 의 일치 방식 (`searchMatch`) 을 실행 전용 필드로 싣는다 — 범위 트리를 읽는 정규화 (`filterScope.ts` `conditionOf`) 가 `table-search` 조건에서만 그 필드를 남기고, 행 테스트로 옮기는 단계 (`rowTests.ts`) 가 `ViewRowTest.search` 로 넘긴다. `ndl` 이 `needle` 을 찾는 동작이 남는다. 서버 요청에는 싣지 않는다 (지금의 `searchParam` 정책). 순위 정렬은 Table 만 한다 (F15). (d) 검색 조건은 주소 · 저장소에 기록하지 않고 복원하지 않는다 — 「검색은 기억하지 않는다」 를 유지한다 (F16). (e) 「모든 목록이 받는 항목만」 판정 (`catalogJudgeFilterItems`) 을 그대로 지난다 — 검색 열이 없는 목록 (묶은 보기의 Chart) 이 범위에 있으면 「적용하지 못한 조건」 으로 센다.
 11. **D1 예외 목록.** 직접 다루는 것은 breakdown §6 의 목록으로 닫는다 — 대상 이동 (이미 있음) · Enter (실행) · Space (선택) · Esc (선택 지우기 — 범위 선택이 먼저) · 포인터 클릭 · 선택 상태의 ARIA. 구현 Phase 끝에 `ssot-hierarchy.md` §1 에 적고 static test (`adr327D1List.static.test.ts`) 가 대조한다.
 12. **그대로 두는 것.** brush · zoom · `syncId` (ADR-306 Phase 6), 데이터 모양 (행 + 역할), 보기 · 계산 열 경로, Table 의 정렬 · 열 조각.
+13. **대상은 툴팁과 따로 만든다** (F14). 선택이 켜져 있거나 (`selectionMode` ≠ `none`) `onAction` 규칙이 있으면 `showTooltip` 이 꺼져도 대상을 낸다 — DOM host 가 scene 계산에 그 사실을 입력으로 준다. 툴팁 상자를 그릴지는 host 가 `showTooltip` 으로 따로 가른다.
 
 기각 사유:
 
@@ -149,27 +162,29 @@ HIGH 없는 대안이 있어 루프 추가 없음.
 
 ### 사용자 결정 (6건 — 그 Phase 에 닿을 때 묻는다)
 
-| #   | 결정                                                                                               | 권장                                                        | Phase |
-| --- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | :---: |
-| 1   | 다중 시리즈 종류의 선택 단위 — 표식 하나 (범주 × 시리즈) / 범주 띠 전체                            | 표식 하나 — 「영업 · 2분기」 를 가리킬 수 있다              |   0   |
-| 2   | 전체 읽기 상한을 넘는 collection 의 Chart — 거부 + 알림 (Table 과 같음) / 받은 행만 + 경고         | 거부 + 알림 — 틀린 합계를 조용히 보여 주지 않는다           |   1   |
-| 3   | 선택의 칠 — 선택 밖을 neutral 로 (강조와 같은 자리) / 선택 표식에 테두리                           | neutral — 새 칠 규칙 0                                      |   2   |
-| 4   | 보조기기 표현 — listbox 패턴 (`aria-activedescendant` + 가리킨 · 고른 항목만 option) / 알림 영역만 | listbox 패턴 — 선택 상태가 읽힌다. VoiceOver 청취 확인 포함 |   3   |
-| 5   | 범위 검색의 대상 열 — Table 의 검색 열 그대로 / 범위 안 모든 목록의 공통 열                        | Table 의 검색 열 그대로 — 판정은 기존 규칙이 한다           |   5   |
-| 6   | live 확인 범위 — 43 종류 전부 / family 마다 대표 + 행 정책 셋                                      | 대표 — 단위 표는 fixture 가 전 종류를 고정한다              |   6   |
+| #   | 결정                                                                                                            | 권장                                                                                                                                                                                             | Phase |
+| --- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :---: |
+| 1   | 다중 시리즈 종류의 선택 단위 — 표식 하나 (범주 × 시리즈) / 범주 띠 전체                                         | 표식 하나 — 「영업 · 2분기」 를 가리킬 수 있다                                                                                                                                                   |   0   |
+| 2   | 전부 읽지 못한 조회의 Chart (상한 초과 · 끝을 알 수 없는 응답) — 거부 + 알림 / 받은 행을 그리고 「일부만」 표시 | 상한 초과 = 거부 + 알림 (Table 과 같음). 끝을 알 수 없음 = 받은 행 + 「일부만일 수 있음」 표시 — total 없는 단순 endpoint 가 흔해 거부하면 Chart 를 쓸 수 없다. Table 의 같은 경우 처리와 맞춘다 |   1   |
+| 3   | 선택의 칠 — 선택 밖을 neutral 로 (강조와 같은 자리) / 선택 표식에 테두리                                        | neutral — 새 칠 규칙 0                                                                                                                                                                           |   2   |
+| 4   | 보조기기 표현 — listbox 패턴 (`aria-activedescendant` + 가리킨 · 고른 항목만 option) / 알림 영역만              | listbox 패턴 — 선택 상태가 읽힌다. VoiceOver 청취 확인 포함                                                                                                                                      |   3   |
+| 5   | 범위 검색의 대상 열 — Table 의 검색 열 그대로 / 범위 안 모든 목록의 공통 열                                     | Table 의 검색 열 그대로 — 판정은 기존 규칙이 한다                                                                                                                                                |   5   |
+| 6   | live 확인 범위 — 43 종류 전부 / family 마다 대표 + 행 정책 셋                                                   | 대표 — 단위 표는 fixture 가 전 종류를 고정한다                                                                                                                                                   |   6   |
 
 ## Risks
 
-| ID  | 위험                                                                                                       | 심각도 | 대응                                                                                                 |
-| --- | ---------------------------------------------------------------------------------------------------------- | :----: | ---------------------------------------------------------------------------------------------------- |
-| R1  | 기존 7 종류의 대상 통일이 Recharts hover · 키보드 (`accessibilityLayer`) 와 겹쳐 가리키는 대상이 둘이 된다 |  MED   | Phase 0 시제품 — 한 host 에서 대상 모델 하나만 켠다. G2                                              |
-| R2  | 선택마다 scene 전체를 다시 계산해 표식이 많은 종류에서 프레임이 밀린다                                     |  MED   | 선택 · 숨김은 layout 뒤 단계의 입력. HC3 측정 G2                                                     |
-| R3  | 행 key 변경이 Chart 뷰 상태 (창 · 확대) · `ChartTarget.rows` · 테스트 fixture 를 깬다                      |  MED   | `rows` 는 행 번호 그대로, key 는 새 필드. HC1 snapshot G1                                            |
-| R4  | `sum` 표식의 key (키 역할 값) 가 데이터 갱신 · 예산 (others 묶음 · 창) 뒤에 사라져 선택이 떠 있다          |  MED   | 사라진 key 는 선택에서 빼지 않고 그리지만 않는다 (RAC 와 같다). others 묶음은 선택 대상에서 뺀다. G2 |
-| R5  | 범위 검색으로 옮기면 서버가 검색을 못 받는 목록이 범위에 있을 때 Table 검색까지 막힌다                     |  MED   | 판정이 거부하면 지금처럼 Table 자기 조건으로 남긴다 (범위에 올리지 않음) + 알림. G5                  |
-| R6  | brush 의 클릭 (범위 지우기) · Esc 와 선택의 클릭 · Esc 가 겹친다                                           |  LOW   | 순서 고정 — 범위가 있으면 범위가 먼저. breakdown §6                                                  |
-| R7  | D1 목록 밖 속성이 구현 중 늘어난다                                                                         |  LOW   | HC6 static test                                                                                      |
-| R8  | 다른 세션의 reaviz 작업과 같은 파일 (`types.ts` · `Chart.binding.ts` · host) 충돌                          |  LOW   | 착수 조건 — 그 작업 커밋 뒤                                                                          |
+| ID  | 위험                                                                                                          | 심각도 | 대응                                                                                                                    |
+| --- | ------------------------------------------------------------------------------------------------------------- | :----: | ----------------------------------------------------------------------------------------------------------------------- |
+| R1  | 기존 7 종류의 대상 통일이 Recharts hover · 키보드 (`accessibilityLayer`) 와 겹쳐 가리키는 대상이 둘이 된다    |  MED   | Phase 0 시제품 — 한 host 에서 대상 모델 하나만 켠다. G2                                                                 |
+| R2  | 선택마다 scene 전체를 다시 계산해 표식이 많은 종류에서 프레임이 밀린다                                        |  MED   | 선택 · 숨김은 layout 뒤 단계의 입력. HC3 측정 G2                                                                        |
+| R3  | 행 key 변경이 Chart 뷰 상태 (창 · 확대) · `ChartTarget.rows` · 테스트 fixture 를 깬다                         |  MED   | `rows` 는 행 번호 그대로, key 는 새 필드. HC1 snapshot G1                                                               |
+| R4  | `sum` 표식의 key (키 역할 값) 가 데이터 갱신 · 예산 (others 묶음 · 창) 뒤에 사라져 선택이 떠 있다             |  MED   | 사라진 key 는 선택에서 빼지 않고 그리지만 않는다 (RAC 와 같다). others 묶음은 선택 대상에서 뺀다. G2                    |
+| R5  | 범위 검색으로 옮기면 서버가 검색을 못 받는 목록이 범위에 있을 때 Table 검색까지 막힌다                        |  MED   | 판정이 거부하면 지금처럼 Table 자기 조건으로 남긴다 (범위에 올리지 않음) + 알림. G5                                     |
+| R6  | brush 의 클릭 (범위 지우기) · Esc 와 선택의 클릭 · Esc 가 겹친다                                              |  LOW   | 순서 고정 — 범위가 있으면 범위가 먼저. breakdown §6                                                                     |
+| R7  | D1 목록 밖 속성이 구현 중 늘어난다                                                                            |  LOW   | HC6 static test                                                                                                         |
+| R8  | 다른 세션의 reaviz 작업과 같은 파일 (`types.ts` · `Chart.binding.ts` · host) 충돌                             |  LOW   | 착수 조건 — 그 작업 커밋 뒤                                                                                             |
+| R9  | Table 과 Chart 의 key 열이 다르거나 (`fieldMap.value` ≠ `idKey`) key 열 값이 유일하지 않아 선택이 맞지 않는다 |  MED   | 값 그대로의 key (번호 없음) · 중복 진단 · Chart 패널 안내 (Decision 4) · G3 live 에 key 열이 다른 Table 과 중복 값 사례 |
+| R10 | 로컬 Chart 에 범위 조건을 적용하면 (Decision 10a) 지금 FilterBar 를 쓰는 화면의 Chart 그림이 바뀐다           |  MED   | ADR-320 이 뜻한 동작으로 고치는 것 — CHANGELOG Fixed 에 적고 G1 프로브로 고정                                           |
 
 잔존 HIGH 위험 없음.
 
@@ -177,15 +192,15 @@ HIGH 없는 대안이 있어 루프 추가 없음.
 
 잔존 HIGH 위험 없음. Phase 종결 조건은 아래 표로 둔다 (집행 = 로컬 테스트 · pre-push). 측정 조건 (대상 출처 · 불리한 경우 · 대조군 · oracle) 은 breakdown §8 이 정한다.
 
-| Gate | 시점    | 통과 조건                                                                                         | 실패 시 대안                                      |
-| ---- | ------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| G0   | Phase 0 | F1 ~ F12 재대조 · F11 재현 판정 · 43 종류 단위 표 fixture · R1 시제품 go                          | no-go 면 Decision 2 를 host 별 단위로 좁혀 재검토 |
-| G1   | Phase 1 | 행 key = collection key (원복 RED) · `!item` Chart 모델 · HC1 snapshot 차이 0                     | key 를 새 필드로만 추가                           |
-| G2   | Phase 2 | 선택 · 숨김 scene 입력 · parity (HC2) · HC3 p95                                                   | 재계산 범위 축소 (표식 칠만 갱신)                 |
-| G3   | Phase 3 | When · Do live (선택 → 변수 → Table, Table → 변수 → Chart) · 키보드 · HC6 · VoiceOver 사용자 확인 | 보조기기 표현을 알림 영역으로                     |
-| G4   | Phase 4 | 범례 토글 · `hiddenSeries` · `highlight` Do live · parity                                         | —                                                 |
-| G5   | Phase 5 | 범위 검색 — Table 검색이 같은 범위 Chart 에 적용 · HC5 요청 수 · R5 거부 경로                     | 범위에 올리지 않고 Table 조건 유지                |
-| G6   | Phase 6 | 패널 · 코드 뷰 · HC4 번들 · 규칙 문서 (D1 예외) · 대시보드 밖 페이지 포함 양방향 live             | —                                                 |
+| Gate | 시점    | 통과 조건                                                                                                                                                                                                                                                                                                                                                                           | 실패 시 대안                                      |
+| ---- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| G0   | Phase 0 | F1 ~ F17 재대조 · 리뷰 round 1 프로브 4 를 저장소 테스트로 · 43 종류 단위 표 fixture · R1 시제품 go                                                                                                                                                                                                                                                                                 | no-go 면 Decision 2 를 host 별 단위로 좁혀 재검토 |
+| G1   | Phase 1 | 행 key (원복 RED — `idKey` · 기본 순서 · 중복 값은 번호 없이 같은 key + 진단) · `!item` Chart 모델 · HC1 (같은 유효 행 입력에서 snapshot 차이 0). 유효 행이 바뀌는 두 수리는 수리된 결과가 기대값이다: 로컬 Chart 의 범위 조건 (같은 범위 Table 이 보이는 행과 같은 행 — 6 → 1) · 조회 상태 (cursor 있는 집계 조회는 두 페이지 모두 · 끝을 알 수 없는 응답은 전체로 읽지 않고 표시) | key 를 새 필드로만 추가                           |
+| G2   | Phase 2 | 선택 · 숨김 scene 입력 · parity (HC2) · HC3 p95                                                                                                                                                                                                                                                                                                                                     | 재계산 범위 축소 (표식 칠만 갱신)                 |
+| G3   | Phase 3 | When · Do live (선택 → 변수 → Table, Table → 변수 → Chart — key 열이 다른 Table · key 열 값이 중복인 collection 포함) · 툴팁을 끈 Chart 의 클릭 · Enter · 패널에서 계산 표식의 `!item` 필드를 골라 실행 · 키보드 · HC6 · VoiceOver 사용자 확인                                                                                                                                      | 보조기기 표현을 알림 영역으로                     |
+| G4   | Phase 4 | 범례 토글 · `hiddenSeries` · `highlight` Do live · pie 에서 한 조각만 숨김 (나머지 유지) · parity                                                                                                                                                                                                                                                                                   | —                                                 |
+| G5   | Phase 5 | 범위 검색 — Table 검색이 같은 범위 Chart 에 적용 · fuzzy 일치 유지 (실제 `assign` 을 거친 트리로 비교) · 검색어가 주소 · 저장소에서 복원되지 않음 · HC5 중복 요청 0 · R5 거부 경로                                                                                                                                                                                                  | 범위에 올리지 않고 Table 조건 유지                |
+| G6   | Phase 6 | 패널 · 코드 뷰 · HC4 번들 · 규칙 문서 (D1 예외) · 대시보드 밖 페이지 포함 양방향 live                                                                                                                                                                                                                                                                                               | —                                                 |
 
 ### Live Exercise
 
