@@ -24,8 +24,6 @@ const record = (id, pass, detail) => {
   );
 };
 
-// 저장된 세션은 발급한 주소와 프로토콜 · 호스트가 같은 주소 (포트만 다른 병렬 서버) 에만 옮긴다 — 다른 배포본에
-//   라이선스 토큰을 넣지 않는다 (Codex 판독 2026-12-01). 맞는 세션이 없으면 /signin 으로 가 하니스가 실패한다.
 const state = loadStorageState(
   `${REPO}/apps/builder/scripts/.auth-session.json`,
   new URL(BASE).origin,

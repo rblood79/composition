@@ -468,19 +468,21 @@ export function buildBarMarks(input: BarMarkInput): BarMarks {
     if (stackMode !== "none") {
       if (style.guide) guideAt(band.at(ci), band.bandwidth);
       for (const { series, from, to } of stackBands(grid, ci, stackMode)) {
+        const start = value(from);
+        const end = value(to);
         push(
           rect(
             orientation,
             band.at(ci),
             band.bandwidth,
-            value(from),
-            value(to),
+            start,
+            end,
             colorOf(series.seriesIndex),
           ),
           series.values.get(ci) ?? 0,
           true,
           ci,
-          value(to) - value(from),
+          end - start,
         );
       }
       continue;
@@ -497,19 +499,13 @@ export function buildBarMarks(input: BarMarkInput): BarMarks {
       if (style.guide) guideAt(at, slot);
       const v = series.values.get(ci);
       if (v === undefined) continue;
+      const end = value(v);
       push(
-        rect(
-          orientation,
-          at,
-          slot,
-          zero,
-          value(v),
-          colorOf(series.seriesIndex),
-        ),
+        rect(orientation, at, slot, zero, end, colorOf(series.seriesIndex)),
         v,
         false,
         ci,
-        value(v) - zero,
+        end - zero,
       );
     }
   }

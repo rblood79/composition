@@ -199,7 +199,6 @@ export function radialAreaScene(ctx: CategoryContext) {
   const table = seriesTable(ctx, props.metric, {
     pointBudget: ctx.metrics.pointBudget,
     categoryBudget: Math.max(24, Math.round(Math.min(box.w, box.h))),
-    preferValues: true,
   });
   if (table.total > table.values.length)
     input.warning(
@@ -294,7 +293,6 @@ export function radialAreaScene(ctx: CategoryContext) {
 
 export interface RadialScatterPoint {
   row: number;
-  category: string;
   /** `categories` 안 자리 (수집 때 기록 — 그릴 때 다시 찾지 않는다). */
   categoryIndex: number;
   series: string;
@@ -308,9 +306,8 @@ export function radialScatterScene(ctx: CategoryContext) {
   if (!input.ok || dimension === null || metric === null)
     return invalidScene(ctx);
   const color = fieldKey(props.color);
-  const categories: string[] = [];
+  // 처음 본 순서 — Map · Set 이 순서를 지킨다.
   const categoryIndex = new Map<string, number>();
-  const seriesNames: string[] = [];
   const seen = new Set<string>();
   const points: RadialScatterPoint[] = [];
   let excluded = 0;
@@ -324,15 +321,11 @@ export function radialScatterScene(ctx: CategoryContext) {
     const series = color ? readLabel(row, color) : "";
     let k = categoryIndex.get(category);
     if (k === undefined) {
-      k = categories.length;
+      k = categoryIndex.size;
       categoryIndex.set(category, k);
-      categories.push(category);
     }
-    if (!seen.has(series)) {
-      seen.add(series);
-      seriesNames.push(series);
-    }
-    points.push({ row: i, category, categoryIndex: k, series, value });
+    seen.add(series);
+    points.push({ row: i, categoryIndex: k, series, value });
   });
   if (excluded > 0)
     input.warning(
@@ -341,6 +334,7 @@ export function radialScatterScene(ctx: CategoryContext) {
       String(excluded),
     );
   if (points.length === 0) return noDataScene(ctx);
+  const categories = [...categoryIndex.keys()];
   const palette = Math.max(1, ctx.metrics.seriesCount);
   // 시리즈 순서 · 이름 · 색은 시리즈 표시 표 (`seriesConfig` — marimekko · 시리즈 경로와 같은 규칙).
   const lookup = chartSeriesLookup(
@@ -348,7 +342,7 @@ export function radialScatterScene(ctx: CategoryContext) {
       diagnostics: input.diagnostics,
     }),
   );
-  seriesNames.sort(lookup.compare);
+  const seriesNames = [...seen].sort(lookup.compare);
   const rank = new Map(seriesNames.map((name, i) => [name, i]));
   const colorOf = (series: string) =>
     lookup.get(series)?.seriesIndex ?? (rank.get(series) ?? 0) % palette;
@@ -399,7 +393,7 @@ export function radialScatterScene(ctx: CategoryContext) {
       dotR: RADIAL_POINT_RADIUS,
       z: i,
       rows: [p.row],
-      title: p.category,
+      title: categories[p.categoryIndex],
       entries: [
         {
           label: p.series ? lookup.nameOf(p.series) : "Value",

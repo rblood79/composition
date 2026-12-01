@@ -39,6 +39,8 @@ export interface SonarModel {
   names: [string, string];
   up: number[];
   down: number[];
+  /** 두 시리즈에 유한한 값이 하나라도 있는가 (전부 결측이면 No data — 0 막대로 그리지 않는다) */
+  hasValues: boolean;
 }
 
 export function sonarModel(ctx: CategoryContext): SonarModel | null {
@@ -65,6 +67,7 @@ export function sonarModel(ctx: CategoryContext): SonarModel | null {
     names: [table.names[0] ?? "", table.names[1] ?? ""],
     up: at(0),
     down: at(1),
+    hasValues: table.hasValues,
   };
 }
 
@@ -73,14 +76,7 @@ export function sonarScene(ctx: CategoryContext) {
   if (model === null) return invalidScene(ctx);
   const { outer } = ctx.frame;
   const n = model.categories.length;
-  // 두 시리즈 모두 유한한 값이 없으면 No data (결측을 0 막대로 그리지 않는다).
-  const any = (vals: readonly number[]) => vals.some(Number.isFinite);
-  if (
-    n === 0 ||
-    outer.w <= 0 ||
-    outer.h <= 0 ||
-    !(any(model.up) || any(model.down))
-  )
+  if (n === 0 || outer.w <= 0 || outer.h <= 0 || !model.hasValues)
     return noDataScene(ctx);
   const { input } = ctx;
   let top = 0;

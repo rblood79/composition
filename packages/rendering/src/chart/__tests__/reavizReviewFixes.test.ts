@@ -514,3 +514,53 @@ it("Venn — 같은 자리의 두 교집합은 툴팁 하나에 두 값 (둘 다
   );
   expect(r).toBeGreaterThan(1);
 });
+
+// Codex 종료 리뷰 (/simplify 뒤, 2026-12-01) — 구간 평균을 행 순서 (Map 삽입 순서) 로 더하면 같은 데이터의 행만
+//   재배열해도 부동소수 합이 달라져 툴팁 값이 바뀌었다 (0.01 · 0.01 · 0.02 · 0.06 → 0.03 / 0.02). 범주 순서로 더한다.
+describe("구간 평균 = 범주 순서 합", () => {
+  const PATTERN = [0.01, 0.01, 0.02, 0.06];
+  const rowsOf = (
+    keys: [string, string, string],
+    n: number,
+    reverseSecond: boolean,
+  ) => {
+    const [dim, color, metric] = keys;
+    const first = Array.from({ length: n }, (_, k) => ({
+      [dim]: `c${k}`,
+      [color]: "A",
+      [metric]: 1,
+    }));
+    const second = Array.from({ length: n }, (_, k) => ({
+      [dim]: `c${k}`,
+      [color]: "B",
+      [metric]: PATTERN[k % PATTERN.length],
+    }));
+    return [...first, ...(reverseSecond ? second.reverse() : second)];
+  };
+  const shown = (s: ChartScene) =>
+    (s.targets ?? []).map((t) => [
+      t.title,
+      ...t.entries.map((e) => `${e.label}=${e.text}`),
+    ]);
+  it.each([
+    ["stream", ["week", "genre", "hours"]],
+    ["radialArea", ["hour", "device", "visits"]],
+  ] as const)(
+    "%s — 둘째 시리즈 행 순서만 바꿔도 툴팁 값이 같다",
+    (type, keys) => {
+      const forward = sceneOf(
+        categoryFamily,
+        type,
+        rowsOf([...keys], 880, false),
+      );
+      const reversed = sceneOf(
+        categoryFamily,
+        type,
+        rowsOf([...keys], 880, true),
+      );
+      // 880 범주 → 구간 4 개씩 (stream · radial 예산 모두) — 구간 평균 0.025 가 합 순서에 따라 0.03 / 0.02 로 갈린다.
+      expect(shown(forward).flat()).toContain("B=0.03");
+      expect(shown(reversed)).toEqual(shown(forward));
+    },
+  );
+});

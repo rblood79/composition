@@ -905,10 +905,9 @@ function SeriesRechartsChart({
                         //   (음수 칸을 오름차순으로 주면 0 선을 넘어 양수 쪽으로 늘었다 — Codex 판독 2026-12-01).
                         props.chartType === "radial"
                         ? [range.from, range.to]
-                        : [
-                            stackRangeEdges(range).near,
-                            stackRangeEdges(range).far,
-                          ]
+                        : (({ near, far }) => [near, far])(
+                            stackRangeEdges(range),
+                          )
                       : raw,
               ],
               [`label${si}`, raw === undefined ? "" : labelText(ci, raw)],

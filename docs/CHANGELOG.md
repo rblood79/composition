@@ -23,8 +23,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - 위치: `families/category/radial.ts`
 - **행마다 범주 · 시리즈가 다른 표에서 Radial Area · Sonar 가 N × N 격자를 만듦** (400 행 → 경로 670 만 자):
   - **Why**: `seriesTable` 이 모든 시리즈를 밀집 배열로 펼친 뒤에 버렸다. 펼치기 전에 자른다 — Radial Area 는 점 예산 (`pointBudget`) 안의 시리즈 + 원 둘레에 맞춘 범주 구간 평균 + `budget.tooManySeries`, Sonar 는 두 시리즈만.
-  - 위치: `families/category/lines.ts` (`SeriesTableLimit` · `bucketSeriesTable`) · `radial.ts` · `sonar.ts`
+  - 위치: `families/category/lines.ts` (`seriesTable` · `SeriesTableLimit`) · `radial.ts` · `sonar.ts`
   - 수리 검증 (Codex): 범주는 펼치기 전에 희소 값에서 구간 평균으로 묶고, 시리즈 예산은 묶은 뒤 범주 수로 나누며, 잘라야 하면 값이 있는 시리즈를 먼저 남긴다 (빈 앞 시리즈가 값을 밀어내던 것 — Radial Area 만, Sonar 는 자리 순서 그대로 첫 두 시리즈). 묶은 구간의 툴팁 제목은 「h0 – h1 (avg)」 (평균을 첫 범주의 값처럼 보이던 것). No data 판정은 그릴 시리즈의 값으로.
+  - 구간 평균은 범주 순서로 더한다 — 같은 데이터의 행 순서만 바꿔도 부동소수 합이 달라져 툴팁 값이 0.03 / 0.02 로 갈리던 것 (Stream 도 같은 `seriesTable` 묶음을 쓴다).
 - **Radial Area · Radial Scatter — 긴 범주 이름 하나가 차트 전체를 지움**: 원은 이름 없이 들어가는 반지름의 절반을 늘 남기고, 넘는 이름은 남는 폭에 맞춰 줄인다 (`fitText`).
 - **Radial Area · Sonar — 값이 전부 결측이면 No data** (0 면 · 빈 막대를 그리지 않는다). **Sonar** — 한쪽 시리즈의 최댓값이 0 이면 그쪽 범위를 0 에서 끝낸다 (`bottom || 1` 이 없는 범위를 만들어 위 막대가 2.73 px 이던 것).
 - **Venn**:

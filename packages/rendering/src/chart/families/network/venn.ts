@@ -78,6 +78,9 @@ export function distanceForOverlap(
   return (lo + hi) / 2;
 }
 
+/** 집합 이름 목록의 key — 표기 순서와 무관 (`A|B` = `B|A`). 영역 합치기 · 두 집합 겹침 표가 같은 key 를 쓴다. */
+const setsKey = (names: readonly string[]) => [...names].sort().join("\u0000");
+
 /** 원 배치 (크기 단위 — 그림 영역에 맞추는 것은 호출부). 셋까지는 거리로 바로, 넷 이상은 경사 하강. */
 export function vennLayout(
   sets: readonly string[],
@@ -86,9 +89,8 @@ export function vennLayout(
 ): VennCircle[] {
   const n = sets.length;
   const r = sets.map((s) => Math.sqrt(Math.max(0, size.get(s) ?? 0) / Math.PI));
-  const key = (a: string, b: string) => [a, b].sort().join("\u0000");
   const overlapOf = (i: number, j: number) =>
-    pairs.get(key(sets[i], sets[j])) ?? 0;
+    pairs.get(setsKey([sets[i], sets[j]])) ?? 0;
   const dist = (i: number, j: number) =>
     distanceForOverlap(r[i], r[j], overlapOf(i, j));
   const pos: [number, number][] = [];
@@ -145,6 +147,36 @@ export function vennLayout(
   return sets.map((set, i) => ({ set, x: pos[i][0], y: pos[i][1], r: r[i] }));
 }
 
+/** 상자 안 41 × 41 격자에서 `marginOf` 가 가장 큰 점 (`floor` 를 넘는 것만, 1e-9 안의 차이는 먼저 본 점). */
+function bestGridPoint(
+  x0: number,
+  x1: number,
+  y0: number,
+  y1: number,
+  floor: number,
+  marginOf: (x: number, y: number) => number,
+): { x: number; y: number; margin: number } | null {
+  const steps = 40;
+  let best: { x: number; y: number; margin: number } | null = null;
+  for (let i = 0; i <= steps; i++)
+    for (let j = 0; j <= steps; j++) {
+      const x = x0 + ((x1 - x0) * i) / steps;
+      const y = y0 + ((y1 - y0) * j) / steps;
+      const margin = marginOf(x, y);
+      if (margin > floor && (best === null || margin > best.margin + 1e-9))
+        best = { x, y, margin };
+    }
+  return best;
+}
+
+/** 원들 안쪽 여유의 최솟값 (모든 원 안이면 양수). */
+const insideMargin = (inside: readonly VennCircle[], x: number, y: number) => {
+  let margin = Infinity;
+  for (const c of inside)
+    margin = Math.min(margin, c.r - Math.hypot(x - c.x, y - c.y));
+  return margin;
+};
+
 /** 영역 (이 원들 안 · 나머지 밖) 의 글자 자리 — 경계에서 가장 먼 격자 점. 없으면 null. */
 export function vennTextCentre(
   inside: readonly VennCircle[],
@@ -156,21 +188,12 @@ export function vennTextCentre(
   const y0 = Math.max(...inside.map((c) => c.y - c.r));
   const y1 = Math.min(...inside.map((c) => c.y + c.r));
   if (!(x1 > x0 && y1 > y0)) return null;
-  const steps = 40;
-  let best: { x: number; y: number; margin: number } | null = null;
-  for (let i = 0; i <= steps; i++)
-    for (let j = 0; j <= steps; j++) {
-      const x = x0 + ((x1 - x0) * i) / steps;
-      const y = y0 + ((y1 - y0) * j) / steps;
-      let margin = Infinity;
-      for (const c of inside)
-        margin = Math.min(margin, c.r - Math.hypot(x - c.x, y - c.y));
-      for (const c of outside)
-        margin = Math.min(margin, Math.hypot(x - c.x, y - c.y) - c.r);
-      if (margin > 0 && (best === null || margin > best.margin + 1e-9))
-        best = { x, y, margin };
-    }
-  return best;
+  return bestGridPoint(x0, x1, y0, y1, 0, (x, y) => {
+    let margin = insideMargin(inside, x, y);
+    for (const c of outside)
+      margin = Math.min(margin, Math.hypot(x - c.x, y - c.y) - c.r);
+    return margin;
+  });
 }
 
 /**
@@ -185,22 +208,12 @@ export function vennNearestCentre(inside: readonly VennCircle[]): {
   const x1 = Math.max(...inside.map((c) => c.x + c.r));
   const y0 = Math.min(...inside.map((c) => c.y - c.r));
   const y1 = Math.max(...inside.map((c) => c.y + c.r));
-  const steps = 40;
-  let best = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
-  let bestMargin = -Infinity;
-  for (let i = 0; i <= steps; i++)
-    for (let j = 0; j <= steps; j++) {
-      const x = x0 + ((x1 - x0) * i) / steps;
-      const y = y0 + ((y1 - y0) * j) / steps;
-      let margin = Infinity;
-      for (const c of inside)
-        margin = Math.min(margin, c.r - Math.hypot(x - c.x, y - c.y));
-      if (margin > bestMargin + 1e-9) {
-        bestMargin = margin;
-        best = { x, y };
-      }
-    }
-  return best;
+  const best = bestGridPoint(x0, x1, y0, y1, -Infinity, (x, y) =>
+    insideMargin(inside, x, y),
+  );
+  return best
+    ? { x: best.x, y: best.y }
+    : { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
 }
 
 export interface VennModel {
@@ -215,10 +228,9 @@ export function vennModel(ctx: CategoryContext): VennModel | null {
   const dimension = requireField(input, "Category", props.dimension);
   const metric = requireField(input, "Value", props.metric);
   if (!input.ok || dimension === null || metric === null) return null;
-  const areas: VennArea[] = [];
-  // 표기 정규화 — 이름을 정렬한 key 로 영역을 하나로 묶는다 (값 · 행 합침).
+  // 표기 정규화 — 이름을 정렬한 key 로 영역을 하나로 묶는다 (값 · 행 합침). 집합 · 영역 순서 = 처음 본 순서
+  //   (Map · Set 이 지킨다).
   const areaByKey = new Map<string, VennArea>();
-  const sets: string[] = [];
   const setIndex = new Set<string>();
   let excluded = 0;
   rows.forEach((row, i) => {
@@ -235,22 +247,16 @@ export function vennModel(ctx: CategoryContext): VennModel | null {
       excluded++;
       return;
     }
-    for (const s of names)
-      if (!setIndex.has(s)) {
-        setIndex.add(s);
-        sets.push(s);
-      }
-    const k = [...names].sort().join("\u0000");
+    for (const s of names) setIndex.add(s);
+    const k = setsKey(names);
     const prev = areaByKey.get(k);
     if (prev) {
       prev.value += value;
       prev.rows.push(i);
-    } else {
-      const area: VennArea = { rows: [i], sets: names, value };
-      areaByKey.set(k, area);
-      areas.push(area);
-    }
+    } else areaByKey.set(k, { rows: [i], sets: names, value });
   });
+  const sets = [...setIndex];
+  const areas = [...areaByKey.values()];
   if (excluded > 0)
     input.warning(
       "values.excluded",
@@ -268,10 +274,9 @@ export function vennModel(ctx: CategoryContext): VennModel | null {
   const kept = areas.filter((a) => a.sets.every((s) => shownSet.has(s)));
   const size = new Map<string, number>();
   const pairs = new Map<string, number>();
-  const pairKey = (a: string, b: string) => [a, b].sort().join("\u0000");
   for (const a of kept) {
     if (a.sets.length === 1) size.set(a.sets[0], a.value);
-    if (a.sets.length === 2) pairs.set(pairKey(a.sets[0], a.sets[1]), a.value);
+    if (a.sets.length === 2) pairs.set(setsKey(a.sets), a.value);
   }
   // 셋 이상의 교집합은 그 안의 모든 두 집합 교집합이 적어도 그 크기라는 뜻 (venn.js 의 크기는 포함 크기) — 두 집합
   //   행이 없거나 더 작으면 그 값으로 올린다 (A|B|C 한 행이 서로 닿기만 하는 원 셋이 되던 것 — Codex 판독).
@@ -279,7 +284,7 @@ export function vennModel(ctx: CategoryContext): VennModel | null {
     if (a.sets.length < 3) continue;
     for (let i = 0; i < a.sets.length; i++)
       for (let j = i + 1; j < a.sets.length; j++) {
-        const k = pairKey(a.sets[i], a.sets[j]);
+        const k = setsKey([a.sets[i], a.sets[j]]);
         pairs.set(k, Math.max(pairs.get(k) ?? 0, a.value));
       }
   }
@@ -392,8 +397,11 @@ export function vennScene(ctx: CategoryContext) {
   let approximate = 0;
   // 영역마다 글자 자리 먼저 — 교집합 히트 원이 다른 영역의 글자 자리를 덮지 않게 반지름을 가장 가까운 다른 자리까지
   //   거리의 반으로 줄인다 (덮으면 뒤 대상이 이겨 「2」 위에서 「1」 의 툴팁이 떴다 — Codex 수리 검증 2026-12-01).
-  const centres = model.areas.map((area) => {
-    const inside = circles.filter((c) => area.sets.includes(c.set));
+  const insides = model.areas.map((area) =>
+    circles.filter((c) => area.sets.includes(c.set)),
+  );
+  const centres = model.areas.map((area, a) => {
+    const inside = insides[a];
     const outside = circles.filter((c) => !area.sets.includes(c.set));
     const centre = vennTextCentre(inside, outside);
     // 배치에 공통 영역이 없는 교집합 (`A|B|C` 가 쌍 겹침보다 작으면 세 원이 한 곳에서 만나지 않을 수 있다) — 값을
@@ -418,7 +426,7 @@ export function vennScene(ctx: CategoryContext) {
   // 같은 자리에 놓인 교집합 대상 — 툴팁 하나에 두 영역의 값을 함께 (둘 다 반지름 0 이 되어 어느 쪽도 잡히지 않던 것).
   const placed: ChartTarget[] = [];
   model.areas.forEach((area, a) => {
-    const inside = circles.filter((c) => area.sets.includes(c.set));
+    const inside = insides[a];
     const centre = centres[a];
     const text = input.formatValue(area.value);
     if (labels && centre && centre.margin >= fontSize * 0.5)
@@ -434,7 +442,7 @@ export function vennScene(ctx: CategoryContext) {
     const single = area.sets.length === 1 ? circles.indexOf(inside[0]) : -1;
     if (single >= 0)
       areaTargets.push({
-        order: 1,
+        order: area.sets.length,
         target: {
           id: `set-${single}`,
           x: r2(inside[0].x),

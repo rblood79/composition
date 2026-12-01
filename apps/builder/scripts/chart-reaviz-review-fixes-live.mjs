@@ -217,19 +217,16 @@ try {
     { timeout: 60000 },
   );
   await pub.waitForTimeout(1500);
-  // 차트 하나의 툴팁 표면 위 자리 (surface 원점 + scene 좌표) 로 몇 걸음에 나눠 움직인 뒤 툴팁 글자.
-  const hover = async (type, at) => {
+  // 차트 하나를 화면에 보이게 한 뒤 `pick` (차트 요소 안에서 도는 함수 — 화면 좌표를 돌려준다) 이 고른 자리로 몇
+  //   걸음에 나눠 움직이고 툴팁 글자를 읽는다. 좌표는 스크롤한 뒤에 잰다.
+  const hover = async (type, pick) => {
     const chart = pub
       .locator(".react-aria-Chart")
       .filter({ has: pub.locator(`g[data-chart-family='${type}']`) })
       .first();
     await chart.scrollIntoViewIfNeeded();
     await pub.waitForTimeout(400);
-    const point = await chart.evaluate((el, p) => {
-      const surface = el.querySelector("[data-chart-targets]");
-      const r = surface.getBoundingClientRect();
-      return { x: r.left + p.x, y: r.top + p.y };
-    }, at);
+    const point = await chart.evaluate(pick);
     await pub.mouse.move(point.x - 30, point.y - 30);
     await pub.mouse.move(point.x, point.y, { steps: 10 });
     await pub.waitForTimeout(700);
@@ -238,20 +235,16 @@ try {
     );
   };
   // 18 시 바큇살 (각도 270° — 12 시 0 · 시계 방향) 의 반지름 중간 = 원 가운데에서 왼쪽.
-  const radial = await pub.evaluate(() => {
-    const g = document.querySelector("g[data-chart-family='radialArea']");
+  const radialTip = await hover("radialArea", (el) => {
+    const g = el.querySelector("g[data-chart-family='radialArea']");
     const rings = [...g.querySelectorAll("path[stroke-dasharray]")];
     const outer = rings.at(-1).getBBox();
     const svg = g.ownerSVGElement.getBoundingClientRect();
-    const surface = g
-      .closest(".react-aria-Chart")
-      .querySelector("[data-chart-targets]")
-      .getBoundingClientRect();
-    const cx = outer.x + outer.width / 2 + svg.left - surface.left;
-    const cy = outer.y + outer.height / 2 + svg.top - surface.top;
-    return { x: cx - outer.width / 4, y: cy };
+    return {
+      x: outer.x + outer.width / 4 + svg.left,
+      y: outer.y + outer.height / 2 + svg.top,
+    };
   });
-  const radialTip = await hover("radialArea", radial);
   await pub.screenshot({ path: `${OUT}/4-radial-hover.png` });
   record(
     "4. Publish — Radial Area hover on the 18:00 spoke shows 18:00 (not 00:00)",
@@ -259,41 +252,25 @@ try {
     { tip: radialTip.slice(0, 80) },
   );
   // Email ∩ Chat 값 글자 (35) 의 자리.
-  const vennAt = await pub.evaluate(() => {
-    const g = document.querySelector("g[data-chart-family='venn']");
-    const t = [...g.querySelectorAll("text")].find(
+  const vennTip = await hover("venn", (el) => {
+    const t = [...el.querySelectorAll("g[data-chart-family='venn'] text")].find(
       (e) => e.textContent?.trim() === "35",
     );
     const b = t.getBoundingClientRect();
-    const surface = g
-      .closest(".react-aria-Chart")
-      .querySelector("[data-chart-targets]")
-      .getBoundingClientRect();
-    return {
-      x: b.left + b.width / 2 - surface.left,
-      y: b.top + b.height / 2 - surface.top,
-    };
+    return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
   });
-  const vennTip = await hover("venn", vennAt);
   await pub.screenshot({ path: `${OUT}/5-venn-hover.png` });
   record(
     "5. Publish — Venn hover on the Email ∩ Chat value shows that intersection",
     /Email ∩ Chat/.test(vennTip) && /35/.test(vennTip),
     { tip: vennTip.slice(0, 80) },
   );
-  const meterAt = await pub.evaluate(() => {
-    const g = document.querySelector("g[data-chart-family='meter']");
-    const p = g.querySelector("path").getBoundingClientRect();
-    const surface = g
-      .closest(".react-aria-Chart")
-      .querySelector("[data-chart-targets]")
+  const meterTip = await hover("meter", (el) => {
+    const p = el
+      .querySelector("g[data-chart-family='meter'] path")
       .getBoundingClientRect();
-    return {
-      x: p.left + p.width / 2 - surface.left,
-      y: p.top + p.height / 2 - surface.top,
-    };
+    return { x: p.left + p.width / 2, y: p.top + p.height / 2 };
   });
-  const meterTip = await hover("meter", meterAt);
   await pub.screenshot({ path: `${OUT}/6-meter-hover.png` });
   const meterProps = await page.evaluate((rid) => {
     const r = window.__COMPOSITION_CATALOG__.workspace.root.domInputs.get(rid);

@@ -304,15 +304,14 @@ export interface SeriesTable {
 export interface SeriesTableLimit {
   /** 펼칠 시리즈 수 상한 */
   maxSeries?: number;
-  /** 시리즈 × (묶은 뒤) 범주 상한 — 넘으면 `floor(budget / 범주)` 시리즈만 (적어도 하나, 값이 있는 시리즈 먼저) */
+  /**
+   * 시리즈 × (묶은 뒤) 범주 상한 — 넘으면 `floor(budget / 범주)` 시리즈만 (적어도 하나). 이 예산으로 자를 때는 값이
+   * 있는 시리즈를 먼저 남긴다 (순서는 원래대로). `maxSeries` 는 자리가 뜻이라 (Sonar — 첫 시리즈 위 · 둘째 아래)
+   * 원래 순서의 앞 시리즈를 쓴다.
+   */
   pointBudget?: number;
   /** 범주 수 상한 — 넘으면 연속 구간 평균 (펼치기 전에 희소 값에서 묶는다) */
   categoryBudget?: number;
-  /**
-   * 점 예산으로 잘라야 할 때 값이 있는 시리즈를 먼저 남긴다 (Radial Area). 자리가 뜻인 종류 (Sonar — 첫 시리즈 위 ·
-   * 둘째 아래) 는 끄고 원래 순서의 앞 시리즈를 쓴다.
-   */
-  preferValues?: boolean;
 }
 
 /**
@@ -349,17 +348,19 @@ export function seriesTable(
       ? Math.ceil(nk / Math.max(1, limit.categoryBudget))
       : 1;
   const groups = Math.ceil(nk / per);
+  const byPoints =
+    limit.pointBudget !== undefined
+      ? Math.max(1, Math.floor(limit.pointBudget / Math.max(1, groups)))
+      : Infinity;
   const keep = Math.min(
     grid.series.length,
     limit.maxSeries ?? Infinity,
-    limit.pointBudget !== undefined
-      ? Math.max(1, Math.floor(limit.pointBudget / Math.max(1, groups)))
-      : Infinity,
+    byPoints,
   );
-  // 잘라야 하면 값이 있는 시리즈 먼저 (순서는 원래대로) — 빈 시리즈가 자리를 차지해 값이 사라지지 않게.
+  // 점 예산으로 자르면 값이 있는 시리즈 먼저 (순서는 원래대로) — 빈 시리즈가 자리를 차지해 값이 사라지지 않게.
   const order = grid.series.map((_, i) => i);
   const chosen =
-    keep < grid.series.length && limit.preferValues
+    keep < grid.series.length && keep === byPoints
       ? [
           ...order.filter((i) => grid.series[i].values.size > 0),
           ...order.filter((i) => grid.series[i].values.size === 0),
@@ -373,12 +374,16 @@ export function seriesTable(
       return Array.from({ length: nk }, (_, k) => s.values.get(k) ?? NaN);
     const sum = new Array<number>(groups).fill(0);
     const count = new Array<number>(groups).fill(0);
-    for (const [k, v] of s.values)
+    // 범주 순서로 더한다 — 희소 Map 은 행 순서라, 같은 데이터의 행만 재배열해도 부동소수 합이 달라져 툴팁 값이
+    //   바뀌었다 (0.025 → 0.03 / 0.02 — Codex 판독 2026-12-01).
+    for (const k of [...s.values.keys()].sort((a, b) => a - b)) {
+      const v = s.values.get(k)!;
       if (Number.isFinite(v)) {
         const g = Math.floor(k / per);
         sum[g] += v;
         count[g]++;
       }
+    }
     return sum.map((v, g) => (count[g] > 0 ? v / count[g] : NaN));
   });
   return {
@@ -413,28 +418,6 @@ export function columnsMode(ctx: CategoryContext): boolean {
   );
 }
 
-/** 범주가 예산보다 많으면 구간 평균으로 줄인다 (층마다 같은 구간). */
-function bucket(table: SeriesTable, budget: number): SeriesTable {
-  const nk = table.categories.length;
-  if (nk <= budget) return table;
-  const per = Math.ceil(nk / budget);
-  const groups = Math.ceil(nk / per);
-  const mean = (row: readonly number[], g: number) => {
-    const part = row.slice(g * per, (g + 1) * per).filter(Number.isFinite);
-    return part.length ? part.reduce((a, b) => a + b, 0) / part.length : NaN;
-  };
-  return {
-    ...table,
-    categories: Array.from(
-      { length: groups },
-      (_, g) => table.categories[g * per],
-    ),
-    values: table.values.map((row) =>
-      Array.from({ length: groups }, (_, g) => mean(row, g)),
-    ),
-  };
-}
-
 // ── stream ─────────────────────────────────────────────────────────────────
 
 export interface StreamModel {
@@ -453,7 +436,7 @@ export function streamModel(
   requireField(input, "Category", props.dimension);
   if (!columnsMode(ctx)) requireField(input, "Value", props.metric);
   if (!input.ok) return null;
-  const table = bucket(seriesTable(ctx), budget);
+  const table = seriesTable(ctx, props.metric, { categoryBudget: budget });
   const order =
     props.reorder === false
       ? table.values.map((_, i) => i)

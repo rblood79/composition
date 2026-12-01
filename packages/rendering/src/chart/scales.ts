@@ -69,10 +69,15 @@ export interface BandScale {
  * 숫자 라벨이 상자 끝에서 1px, 한글 범주명 라벨 (집계 접미 「합계」 포함) 은 6px 넘쳤다 (live 2026-11-29 · 30).
  */
 export function labelWidthUpper(text: string, fontSize: number): number {
+  return graphemeWidth(text, fontSize, 0.65);
+}
+
+/** 글자 묶음마다 폭 — 이모지 1.4em, 넓은 글자 1em, 그 밖은 `narrowEm`. */
+function graphemeWidth(text: string, fontSize: number, narrowEm: number) {
   let em = 0;
   // 보이는 글자 묶음 (grapheme) 마다 센다 — 조합 이모지 (ZWJ · 피부색 · 국기) 는 코드 포인트 여럿이 한 글자다.
   for (const { segment } of graphemes(text))
-    em += EMOJI.test(segment) ? 1.4 : WIDE_CHAR.test(segment) ? 1 : 0.65;
+    em += EMOJI.test(segment) ? 1.4 : WIDE_CHAR.test(segment) ? 1 : narrowEm;
   return r2(em * fontSize);
 }
 
@@ -255,8 +260,5 @@ export function approxTextWidth(text: string, fontSize: number): number {
  * 크기가 커서 근사 오차가 겹침 · 잘림으로 보이는 자리 (Word Cloud 충돌 상자) 에 쓴다.
  */
 export function approxTextWidthWide(text: string, fontSize: number): number {
-  let em = 0;
-  for (const { segment } of graphemes(text))
-    em += EMOJI.test(segment) ? 1.4 : WIDE_CHAR.test(segment) ? 1 : 0.55;
-  return r2(em * fontSize);
+  return graphemeWidth(text, fontSize, 0.55);
 }
