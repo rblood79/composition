@@ -73,6 +73,19 @@ shape 생성기가 상자 크기를 필요로 할 때:
 - **post-layout 교정**: `paragraph.layout()` 뒤 `\n` 없는 단일줄이 줄바꿈되면 `getMaxIntrinsicWidth() + 1` 로 재layout. 상세는 [child-composition.md](child-composition.md) §4.
 - `getMaxIntrinsicWidth()` 는 반드시 `layout()` 이후에 부른다 (이전이면 0).
 
+## 사건 기록 — 규칙 파일에서 옮긴 Why
+
+`.claude/rules/canvas-rendering.md` 의 지금 규칙에 붙어 있던 실측 Why 원문이다 (2026-12-01 `pnpm docs:rule-size` 상한으로 옮김). 규칙 문장은 규칙 파일에 있다.
+
+- **칠 메모 (§2, ADR-319)** — **Why (2026-11-26)**: 크기 끌기 한 프레임에 바뀌지 않은 글자 1,000 개의 정의 값을 노드마다 5 ~ 6 번 다시 풀었다 (dev 프로파일 `paintedNodeData` 803 ms).
+- **공간 인덱스 조회 (§대량 페이지 작업 범위)** — **Why (2026-11-04):** 비중첩 300페이지 테두리에 매 프레임 수행되던 불필요한 가림 clip 44,850회가 0회가 됐다.
+- **page root 필터 (§대량 페이지 작업 범위)** — **Why (2026-11-04):** 50페이지/7,050 record에서 한 페이지만 그리면서도 전체를 구독하던 비용이 해당 페이지 141개로 줄었다.
+- **binding 인덱스 갱신 (§대량 페이지 작업 범위)** — **Why (2026-11-04):** API 행 한 셀 변경이 무관한 형제 5,000개까지 다시 해석했다. owner 범위 적용 후 layout 입력은 13개로 일정했다.
+- **drag top-layer 재구성 (§대량 페이지 작업 범위)** — **Why (2026-11-04):** 30페이지 production에서 시작·끝 전체 rebind가 picture를 폐기했다. 재사용 후 단일 비교의 drag long task는 2회→0회였으며 command 생성 자체는 아직 선형이다.
+- **page 원점 이동 (§대량 페이지 작업 범위)** — **Why (2026-11-19 · 22):** 카드 하나의 높이가 22 page 를 다시 묶었고, 옮긴 page 마다 요소별 맵 · 색인을 다시 썼다 (`subtreeTranslate.test.ts` 「page 원점 이동」, 수치는 CHANGELOG).
+- **seed 서브트리 재기록 (§대량 페이지 작업 범위)** — **Why (2026-11-22):** 내용만큼 자라는 page 프레임 (overflow clip) 의 높이가 바뀌면 모든 자손의 clip 문맥이 바뀌어, 편집 하나가 page 전체를 다시 기록했고 (그 안 넘친 글자 하나로 full) 머리 경로가 또 full 로 그렸다 (ratchet nested-flex edit `patchWrites` 14,679 → 1,155, 프레임만 자라는 편집 full 5/5 → 0/5).
+- **idle 준비 예산 (§대량 페이지 작업 범위)** — **Why (2026-11-04):** 기존 경로는 예산 0에서도 30,000개 후보를 조회했다.
+
 ## 옛 규칙 기록
 
 `.claude/rules/canvas-rendering.md` 에서 뺀 규칙의 원문이다. 가리키는 장치 (`scale: 1.2 1` thumb · `mixWithBlackSrgb` · `parseLineHeight`) 는 지금 코드에 없다 — Switch 는 S2 치수 (`SWITCH_INDICATOR_SELECTORS`, ADR-295), color-mix 헬퍼는 ADR-302 에서 삭제, Label lineHeight 는 비율 숫자 (`visual.lineHeight`).
