@@ -291,6 +291,8 @@ export const CHART_REFERENCE_LINE_TYPES_SUPPORTED: readonly ChartType[] = [
   // 4단계 D4c — reaviz `RadialValueMarker` (값 반지름의 원, `radialReferenceLines`).
   "radialArea",
   "radialScatter",
+  // 5단계 D6 — reaviz `RadialBarSeries` `valueMarkers` (값 반지름의 원).
+  "radialColumn",
 ];
 
 export interface ResolvedBudgetSettings {
@@ -815,16 +817,20 @@ export function resolveChartPresentation(
     if (!Array.isArray(rawRefs)) {
       error("referenceLines.invalid", "referenceLines must be an array");
     } else {
-      // x 세로선 (5단계 D5a) 은 이 검사에서 뺀다 — scatter 밖에서는 아래에서 경고 · 쉼이라, x 선만 둔 scatter 를 pie 로
-      //   바꿔도 차트가 설정 오류가 되지 않는다 (Codex 종료 판독 2026-12-02).
+      // 기준선을 그리지 않는 종류 (pie 등) 는 오류가 아니라 경고 · 쉼 — 종류 변경은 `{chartType}` 만 바꾸고 값을
+      //   보존하므로, 오류면 기준선을 둔 막대를 Pie 로 바꾸는 순간 차트 전체가 「Check chart settings」 가 된다
+      //   (사용자 2026-12-02 「d5 전부터 있던 문제 수정해」). 돌아오면 다시 그린다. x 세로선 (5단계 D5a) 은 아래에서
+      //   따로 경고하므로 이 경고에서 뺀다.
+      const unsupported =
+        props.chartType !== undefined &&
+        !CHART_REFERENCE_LINE_TYPES_SUPPORTED.includes(props.chartType);
       if (
+        unsupported &&
         rawRefs.some(
           (raw) => (raw as Partial<ChartReferenceLine> | null)?.axis !== "x",
-        ) &&
-        props.chartType !== undefined &&
-        !CHART_REFERENCE_LINE_TYPES_SUPPORTED.includes(props.chartType)
+        )
       ) {
-        error(
+        warning(
           "referenceLines.unsupportedChartType",
           `reference lines are not supported for ${props.chartType} charts`,
           props.chartType,
@@ -844,6 +850,7 @@ export function resolveChartPresentation(
           return;
         }
         const { line } = resolved;
+        if (unsupported && line.axis !== "x") return;
         if (line.axis === "x") {
           // x 세로선은 scatter 의 숫자 x 축만 — 다른 종류는 그릴 x 값 축이 없다. 오류가 아니라 쉬는 값 (경고 · 선
           //   없음): 종류 변경은 `{chartType}` 만 바꾸고 값을 보존한다 (scatter 로 돌아오면 다시 그린다) — 오류면

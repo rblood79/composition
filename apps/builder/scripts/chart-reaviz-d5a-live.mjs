@@ -386,6 +386,58 @@ try {
     pieDrawn && !pieInvalid,
     { pieDrawn, pieInvalid },
   );
+  // 11. 값 축 (y) 기준선이 있는 차트를 Pie 로 (사용자 2026-12-02 「d5 전부터 있던 문제 수정해」) — 경고 · 쉼이라
+  //     원형은 그리고, 기준선은 그리지 않는다.
+  await setProps(sc.sourceId, {
+    chartType: "pie",
+    referenceLines: [
+      { value: 20, label: "Goal" },
+      { value: 2, axis: "x", label: "Mid" },
+    ],
+  });
+  await page.waitForTimeout(800);
+  const popup4 = context.waitForEvent("page", { timeout: 30000 });
+  await page.evaluate(() =>
+    [...document.querySelectorAll("button")]
+      .find((b) =>
+        ["Preview", "미리보기"].includes(b.getAttribute("aria-label")),
+      )
+      ?.click(),
+  );
+  const pub4 = await popup4;
+  pub4.on("pageerror", (e) => errors.push(`publish 4: ${e.message}`));
+  await pub4.waitForURL((url) => String(url) !== "about:blank", {
+    timeout: 30000,
+  });
+  const yPieDrawn = await pub4
+    .waitForFunction(
+      () => document.querySelectorAll(".recharts-pie-sector").length > 0,
+      null,
+      { timeout: 30000 },
+    )
+    .then(() => true)
+    .catch(() => false);
+  const yPie = await pub4.evaluate(() => ({
+    invalid: [...document.querySelectorAll(".react-aria-Chart")].some((c) =>
+      (c.textContent ?? "").includes("Check chart settings"),
+    ),
+    // Pie 차트 안만 — 같은 페이지의 Bar 는 자기 기준선을 그린다.
+    refs: [...document.querySelectorAll(".react-aria-Chart")]
+      .filter((c) => c.querySelector(".recharts-pie-sector"))
+      .reduce(
+        (n, c) => n + c.querySelectorAll("[data-chart-reference-front]").length,
+        0,
+      ),
+  }));
+  // 원형 등장 애니메이션이 끝난 뒤 찍는다.
+  await pub4.waitForTimeout(2000);
+  await pub4.screenshot({ path: `${OUT}/11-y-line-pie.png` });
+  await page.bringToFront();
+  record(
+    "11. chart with a y (value) line → Pie: pie draws, no reference line, no Check chart settings",
+    yPieDrawn && !yPie.invalid && yPie.refs === 0,
+    { yPieDrawn, ...yPie },
+  );
   record("8. page errors 0", errors.length === 0, { errors });
 } catch (e) {
   record("harness", false, { error: String(e?.stack ?? e) });

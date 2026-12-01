@@ -39,6 +39,7 @@ const GRID_FAMILY: readonly ChartType[] = [
   "bump",
   "skyline",
   "radialArea",
+  "radialColumn",
 ];
 
 const CHART_SERIES_KIND: Partial<Record<ChartType, ChartSeriesKind>> = {

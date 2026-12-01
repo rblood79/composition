@@ -66,6 +66,8 @@ import {
   AudioWaveform,
   Sun,
   Target,
+  // 5단계 D6 — Radial Bar (reaviz `RadialBarChart`).
+  Flower,
   LetterText,
   Earth,
   ChartPie,
@@ -227,6 +229,8 @@ export const ICON_MAP: Record<
   AudioWaveform,
   Sun,
   Target,
+  // 5단계 D6 — Radial Bar (reaviz `RadialBarChart`).
+  Flower,
   LetterText,
   Earth,
   ChartPie,

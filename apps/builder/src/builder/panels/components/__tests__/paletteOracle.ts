@@ -701,6 +701,12 @@ export const PALETTE_ORACLE: readonly PaletteOracleItem[] = [
     icon: "Target",
   },
   {
+    type: "chart-radialColumn",
+    category: "charts",
+    label: "Radial Bar Chart",
+    icon: "Flower",
+  },
+  {
     type: "chart-sonar",
     category: "charts",
     label: "Sonar Chart",

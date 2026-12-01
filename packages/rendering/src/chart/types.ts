@@ -55,6 +55,7 @@ export type FamilyChartType =
   | "meter"
   | "radialArea"
   | "radialScatter"
+  | "radialColumn"
   | "venn"
   | "wordCloud"
   | "map";
@@ -122,6 +123,8 @@ export const CHART_FAMILY_OF = {
   meter: "kpi",
   radialArea: "category",
   radialScatter: "category",
+  // 5단계 D6 — reaviz `RadialBarChart` (범주 = 원 둘레 칸, 값 = 바깥으로 뻗는 막대 — 우리 radial 과 축이 반대).
+  radialColumn: "category",
   venn: "network",
   wordCloud: "network",
   map: "geo",
@@ -604,8 +607,16 @@ export interface ChartProps {
   barPadding?: number;
   /** 묶음 안 막대 사이 틈 px (bar 나란히, 기본 0 · 0 ~ 40). */
   barGap?: number;
-  /** 막대 자리의 값 축 전체 배경 막대 (bar, 기본 false — reaviz `Bar` `guide` · `GuideBar`). */
+  /**
+   * 막대 자리의 값 축 전체 배경 막대 (bar, 기본 false — reaviz `Bar` `guide` · `GuideBar`). radial column 은 기본
+   * true (reaviz `RadialBar` `guide` — `RadialGuideBar`, 가리킬 때만 0.2, 5단계 D6).
+   */
   guideBar?: boolean;
+  /**
+   * radial column 막대를 고리 조각으로 (기본 false — reaviz `RadialBar` `curved`: 안 · 바깥 호가 같은 각도, 칸 사이
+   * `padAngle` 0.01). 끄면 폭이 일정한 바큇살 (안 호 길이 = 바깥 호 길이, 5단계 D6).
+   */
+  curvedBars?: boolean;
   /** 막대 값 끝 선 (bar, 기본 false — reaviz `Bar` `rangeLines` · `RangeLines`). */
   rangeLines?: boolean;
   /** 값 끝 선 두께 px (bar, 기본 누적 3 · 그 밖 1 · 1 ~ 10 — reaviz `RangeLines` `strokeWidth`, 3단계 D3a). */
@@ -703,7 +714,7 @@ export interface ChartProps {
   showZeroStroke?: boolean;
   /**
    * 모양 채우기를 세로 gradient 로 (sunburst · bubble, 기본 false — reaviz `SunburstArc` · `Bubble` `gradient`: 모양
-   * 상자 아래 0.3 → 80 % 지점 1, 5단계 D5d).
+   * 상자 아래 0.3 → 80 % 지점 1, 5단계 D5d). radial column 은 기본 true (reaviz `RadialBar` `gradient`, 5단계 D6).
    */
   shapeGradient?: boolean;
   /** 낱말 사이 여백 px (word cloud, 기본 3 · 0 ~ 20 — reaviz `WordCloud` `padding`, 5단계 D5d). */
@@ -1379,7 +1390,12 @@ export interface ChartTarget {
    * 가리키면 DOM 이 이 path 를 그림 아래에 격자 색 0.15 로 칠한다 (reaviz `GuideBar` — family 막대 종류의 `guideBar`,
    * 3단계 D3c). 막대 자리의 값 축 전체. scene mark 가 아니다 — Canvas 에는 hover 가 없다.
    */
-  guideBar?: { d: string; bbox: Rect };
+  guideBar?: {
+    d: string;
+    bbox: Rect;
+    /** 칠 불투명도 (없으면 `CHART_GUIDE_BAR_OPACITY` 0.15 — radial column 은 0.2, reaviz `RadialGuideBar` `opacity`). */
+    opacity?: number;
+  };
   rows: readonly number[];
   /**
    * ADR-306 Phase 6 — 범주 축 종류 (candlestick) 의 범주 이름 · 대표 값 (종가). DOM 의 범위 선택 · 동기화가

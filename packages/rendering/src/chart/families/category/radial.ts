@@ -45,6 +45,7 @@ import {
 } from "./common";
 import { columnsMode, seriesTable } from "./lines";
 import { chartSeriesItems, chartSeriesLookup } from "../../seriesItems";
+import { shapeFillGradient } from "../../marks/gradientStops";
 
 /** 축 고리 수 · 안쪽 반지름 · 눈금 선 길이 · 이름 거리 (reaviz `RadialAxis` 기본). */
 export const RADIAL_AXIS_RINGS = 12;
@@ -113,6 +114,8 @@ function radialFrame(
   full: Rect,
   /** 범주 각도 범위 (radial area — 비면 한 바퀴). */
   angles?: { start: number; end: number },
+  /** 범주 각도를 직접 준다 (radial column — 각도 범위 안 `scaleBand`, 없으면 `radialAngles`). */
+  layout?: { angleOf: (k: number) => number; step: number },
 ): RadialFrame | null {
   const { outer: box, fontSize } = ctx.frame;
   const n = categories.length;
@@ -149,7 +152,7 @@ function radialFrame(
       : placed && side === "bottom"
         ? middle + slack
         : middle;
-  const { angleOf, step } = radialAngles(n, angles);
+  const { angleOf, step } = layout ?? radialAngles(n, angles);
   const marks: Mark[] = [];
   if (showAxis) {
     for (const r of radialAxisRings(outer))
@@ -222,13 +225,20 @@ function radialAngleProps(props: ChartProps): { start: number; end: number } {
   return { start: num(props.startAngle, 0), end: num(props.endAngle, 360) };
 }
 
-/** 그림 안 반지름 — `innerRadius` (반지름의 %, 0 ~ 90) 와 reaviz 기본 0.1px 중 큰 것. */
-export function radialInner(props: ChartProps, outer: number): number {
+/**
+ * 그림 안 반지름 — `innerRadius` (반지름의 %, 0 ~ 90) 와 reaviz 기본 (`floor` — radial area · scatter 0.1px, radial
+ * column 10px) 중 큰 것.
+ */
+export function radialInner(
+  props: ChartProps,
+  outer: number,
+  floor = RADIAL_INNER,
+): number {
   const pct =
     typeof props.innerRadius === "number" && Number.isFinite(props.innerRadius)
       ? Math.min(90, Math.max(0, props.innerRadius))
       : 0;
-  return Math.max(RADIAL_INNER, (outer * pct) / 100);
+  return Math.max(floor, (outer * pct) / 100);
 }
 
 /**
@@ -571,4 +581,325 @@ export function radialScatterScene(ctx: CategoryContext) {
     ...radialReferenceMarks(refs, "front", cx, cy, y, domain, fontSize),
   );
   return sceneOf(ctx, { marks, legend: placed.legend, targets });
+}
+
+// ── Radial Column ───────────────────────────────────────────────────────
+//
+// reaviz `RadialBarChart` (5단계 D6 — 사용자 「Radial Bar 새 종류」): 범주 = 원 둘레의 칸, 값 = 안 반지름에서 바깥으로
+//   뻗는 막대. 우리 `radial` (Recharts `RadialBar` — 범주 = 고리, 값 = 호 길이) 과 축이 반대라 새 종류다.
+//
+// reaviz 그대로 옮긴 것:
+// - 칸 각도 = `scaleBand().range([startAngle, endAngle])` (기본 축 `RadialAxis` 의 `type: 'value'` 갈래 — 한 바퀴가
+//   아니어도 band), 축 눈금 · 이름은 칸의 시작 (`RadialAxisTick` `scale(data)`).
+// - 막대 (`curved` 끔, 기본): 안 호 = 칸 전체, 바깥 호 각도 = 안 호 길이 / 바깥 반지름 — 폭이 일정한 바큇살.
+//   켜면 d3 `arc()` 고리 조각 (`padAngle` 0.01 · `padRadius` = 안 반지름).
+// - 시리즈가 둘 이상이면 `grouped` — 칸을 범주 각도 가운데로 옮기고 (`rotateMid` 반 칸) 시리즈 수로 나눈다.
+// - 반지름 = 넓이 비례 (`getRadialYScale`), 안 반지름 기본 10px (`innerRadius`), 막대는 늘 안 반지름에서 시작 (음수가
+//   있어 값 범위가 [−m, m] 이어도).
+// - 칠 = 막대 상자의 세로 gradient (`gradient` 기본 true — `<Gradient />` 0.3 → 80 % 1), 가리키면 그 칸의 막대가
+//   밝아지고 (`brighten(0.5)`) 값 끝까지의 안내 막대 (`RadialGuideBar` 격자 색 0.2) 가 뒤에 보인다.
+//
+// 다르게 둔 것: `curved` 막대도 시리즈 수로 나눈다 (reaviz 는 나누지 않아 grouped 에서 겹친다). 한 바퀴가 아닌
+//   grouped 는 칸을 옮기지 않는다 — reaviz `getArc` 의 첫 · 끝 갈래를 band 자리에 그대로 쓰면 첫 묶음이 반 칸으로
+//   줄고 끝 묶음 앞에 한 칸 빈자리가 생긴다 (가운데로 옮기면 첫 묶음이 범위 밖으로 나간다).
+
+/** radial column 안 반지름 기본 (reaviz `RadialBarChart` `innerRadius` 10). */
+export const RADIAL_COLUMN_INNER = 10;
+/** 고리 조각 막대의 칸 사이 각 (라디안 — reaviz `RadialBar` `padAngle` 0.01). */
+export const RADIAL_COLUMN_PAD_ANGLE = 0.01;
+/** 안내 막대 불투명도 (reaviz `RadialGuideBar` `opacity`). */
+export const RADIAL_GUIDE_OPACITY = 0.2;
+
+/**
+ * 범주 각도 (도) — `scaleBand().range([start, end])` 의 칸 시작 (작은 쪽 끝) · 칸 폭 (양수). 한 바퀴를 넘는 범위는
+ * 한 바퀴. 끝이 시작보다 작으면 (180 → 0) d3 처럼 칸이 반시계로 놓이고 각 칸의 자리는 여전히 작은 쪽 끝이다 —
+ * 축 눈금 (`RadialAxisTick` `scale(data)`) 도 그 자리. 폭이 음수면 고리 조각의 칸 사이 각을 뺄 자리가 없어 막대가
+ * 사라지고 가리킴 부채꼴도 거꾸로라 맞지 않았다 (Codex 종료 판독 2026-12-02).
+ */
+export function radialColumnAngles(
+  n: number,
+  angles: { start: number; end: number },
+): { angleOf: (k: number) => number; step: number } {
+  const span = angles.end - angles.start;
+  // 한 바퀴를 넘는 범위는 한 바퀴로 자르되 방향 (부호) 은 지킨다 — 360 → 0 도 반시계 (Codex 종료 판독 2026-12-02).
+  const signed =
+    (Math.sign(span) * Math.min(Math.abs(span), 360)) / Math.max(1, n);
+  const step = Math.abs(signed);
+  return {
+    angleOf: (k) => angles.start + signed * k + Math.min(0, signed),
+    step,
+  };
+}
+
+/**
+ * 범주 k 막대 칸의 각도 [a0, a1] (도 — 12 시 0, 시계 방향, a0 < a1). 한 바퀴의 `grouped` 는 범주 각도를 가운데로
+ * (reaviz `rotateMid` — 시리즈가 나눠 쓴다).
+ */
+export function radialColumnWindows(
+  n: number,
+  angles: { start: number; end: number },
+  grouped: boolean,
+): [number, number][] {
+  const { angleOf, step } = radialColumnAngles(n, angles);
+  const full = Math.abs(angles.end - angles.start) >= 360;
+  const mid = grouped && full ? step / 2 : 0;
+  return Array.from({ length: n }, (_, k) => [
+    angleOf(k) - mid,
+    angleOf(k) - mid + step,
+  ]);
+}
+
+const DEG = Math.PI / 180;
+
+/** 원 위 점 (라디안 — 12 시 0, 시계 방향), 반올림 없음. */
+function onCircle(cx: number, cy: number, r: number, a: number) {
+  return { x: cx + r * Math.sin(a), y: cy - r * Math.cos(a) };
+}
+
+/** 호 명령 — 반 바퀴씩 나눠 큰 호 깃발이 필요 없게 (한 칸이 한 바퀴여도 그린다). */
+function arcCommands(
+  cx: number,
+  cy: number,
+  r: number,
+  from: number,
+  to: number,
+): string {
+  const parts = Math.max(1, Math.ceil(Math.abs(to - from) / Math.PI - 1e-9));
+  const sweep = to >= from ? 1 : 0;
+  const rr = r2(r);
+  let d = "";
+  for (let i = 1; i <= parts; i++) {
+    const p = onCircle(cx, cy, r, from + ((to - from) * i) / parts);
+    d += ` A ${rr} ${rr} 0 0 ${sweep} ${r2(p.x)} ${r2(p.y)}`;
+  }
+  return d;
+}
+
+/** 호들의 상자 — 끝점과 범위 안의 3 · 6 · 9 · 12 시 점. */
+function arcsBounds(
+  cx: number,
+  cy: number,
+  arcs: readonly [r: number, a0: number, a1: number][],
+): Rect {
+  const xs: number[] = [];
+  const ys: number[] = [];
+  const add = (r: number, a: number) => {
+    const p = onCircle(cx, cy, r, a);
+    xs.push(p.x);
+    ys.push(p.y);
+  };
+  for (const [r, a0, a1] of arcs) {
+    const lo = Math.min(a0, a1);
+    const hi = Math.max(a0, a1);
+    add(r, lo);
+    add(r, hi);
+    for (let k = Math.ceil(lo / (Math.PI / 2)); k * (Math.PI / 2) <= hi; k++)
+      add(r, k * (Math.PI / 2));
+  }
+  const x = Math.min(...xs);
+  const y = Math.min(...ys);
+  return {
+    x: r2(x),
+    y: r2(y),
+    w: r2(Math.max(...xs) - x),
+    h: r2(Math.max(...ys) - y),
+  };
+}
+
+/**
+ * 막대 하나 — 각도 [a0, a1] (도), 안 반지름 `inner` → 바깥 `outer`. 바큇살 (기본): 안 호 전체 → 바깥 호는 안 호 길이
+ * 만큼 가운데 (reaviz `getArc` 의 `path().arc` 둘). 고리 조각 (`curved`): d3 `arc()` 의 `padAngle` · `padRadius` 처리.
+ */
+export function radialColumnPath(
+  cx: number,
+  cy: number,
+  inner: number,
+  outer: number,
+  a0deg: number,
+  a1deg: number,
+  curved: boolean,
+): { d: string; bbox: Rect } {
+  const a0 = a0deg * DEG;
+  const a1 = a1deg * DEG;
+  if (!curved) {
+    const span = a1 - a0;
+    const half = outer > 0 ? (span - (inner * span) / outer) / 2 : 0;
+    const p = onCircle(cx, cy, inner, a0);
+    const q = onCircle(cx, cy, outer, a1 - half);
+    const d =
+      `M ${r2(p.x)} ${r2(p.y)}` +
+      arcCommands(cx, cy, inner, a0, a1) +
+      ` L ${r2(q.x)} ${r2(q.y)}` +
+      arcCommands(cx, cy, outer, a1 - half, a0 + half) +
+      " Z";
+    return {
+      d,
+      bbox: arcsBounds(cx, cy, [
+        [inner, a0, a1],
+        [outer, a0 + half, a1 - half],
+      ]),
+    };
+  }
+  // d3 `arc()` — 반지름마다 칸 사이 각을 `asin(padRadius / r · sin(padAngle / 2))` 만큼 양쪽에서 뺀다.
+  const ap = RADIAL_COLUMN_PAD_ANGLE / 2;
+  const inset = (r: number): [number, number] => {
+    if (!(r > 0)) return [(a0 + a1) / 2, (a0 + a1) / 2];
+    const p = Math.asin(Math.min(1, (inner / r) * Math.sin(ap)));
+    return a1 - a0 - p * 2 > 1e-12
+      ? [a0 + p, a1 - p]
+      : [(a0 + a1) / 2, (a0 + a1) / 2];
+  };
+  const [o0, o1] = inset(outer);
+  const [i0, i1] = inset(inner);
+  const start = onCircle(cx, cy, outer, o0);
+  const corner = onCircle(cx, cy, inner, i1);
+  const d =
+    `M ${r2(start.x)} ${r2(start.y)}` +
+    arcCommands(cx, cy, outer, o0, o1) +
+    ` L ${r2(corner.x)} ${r2(corner.y)}` +
+    arcCommands(cx, cy, inner, i1, i0) +
+    " Z";
+  return {
+    d,
+    bbox: arcsBounds(cx, cy, [
+      [outer, o0, o1],
+      [inner, i0, i1],
+    ]),
+  };
+}
+
+export function radialColumnScene(ctx: CategoryContext) {
+  const { props, input } = ctx;
+  requireField(input, "Category", props.dimension);
+  if (!columnsMode(ctx)) requireField(input, "Value", props.metric);
+  if (!input.ok) return invalidScene(ctx);
+  // 막대 수 (범주 × 시리즈) 는 점 예산 안 — radial area 와 같은 규칙 (범주는 원 둘레에 맞춰 구간 평균).
+  const { outer: box } = ctx.frame;
+  const table = seriesTable(ctx, props.metric, {
+    pointBudget: ctx.metrics.pointBudget,
+    categoryBudget: Math.max(24, Math.round(Math.min(box.w, box.h))),
+  });
+  if (table.total > table.values.length)
+    input.warning(
+      "budget.tooManySeries",
+      `only the first ${table.values.length} series are drawn (${table.total})`,
+      String(table.total),
+    );
+  const categories = table.categories.map(String);
+  if (!table.hasValues || categories.length === 0 || table.values.length === 0)
+    return noDataScene(ctx);
+  const m = table.values.length;
+  const grouped = m > 1;
+  // 범례 — radial area 와 같은 규칙 (켜면 시리즈마다). reaviz 는 범례가 없어 기본은 끔 (descriptor).
+  const placed = seriesLegend(
+    ctx,
+    table.names.map((label, s) => ({ label, seriesIndex: table.colors[s] })),
+  );
+  const full = ctx.frame.outer;
+  ctx = placed.ctx;
+  const angles = radialAngleProps(props);
+  const frame = radialFrame(
+    ctx,
+    categories,
+    full,
+    angles,
+    radialColumnAngles(categories.length, angles),
+  );
+  if (frame === null) return sceneOf(ctx, { marks: [], legend: placed.legend });
+  const { cx, cy, outer } = frame;
+  const refs = radialReferenceLines(props);
+  const domain = radialDomain([
+    ...table.values.flat(),
+    ...refs.map((r) => r.value),
+  ]);
+  const inner = radialInner(props, outer, RADIAL_COLUMN_INNER);
+  const y = radialValueScale(domain, inner, outer);
+  const fontSize = ctx.frame.fontSize;
+  // reaviz `RadialBar` 기본 — gradient · guide 켬, curved 끔 (binding `defaultWhen` 이 패널에 같은 값을 보인다).
+  const gradient = props.shapeGradient !== false;
+  const guide = props.guideBar !== false;
+  const curved = props.curvedBars === true;
+  const windows = radialColumnWindows(categories.length, angles, grouped);
+  const top = y(domain[1]);
+  const marks: Mark[] = [
+    ...frame.marks,
+    ...radialReferenceMarks(refs, "back", cx, cy, y, domain, fontSize),
+  ];
+  const targets: ChartTarget[] = [];
+  windows.forEach(([w0, w1], k) => {
+    const id = `cat-${k}`;
+    const part = (w1 - w0) / m;
+    const guides: string[] = [];
+    const guideBoxes: Rect[] = [];
+    table.values.forEach((vals, s) => {
+      const a0 = w0 + part * s;
+      const a1 = a0 + part;
+      if (guide) {
+        const g = radialColumnPath(cx, cy, inner, top, a0, a1, curved);
+        guides.push(g.d);
+        guideBoxes.push(g.bbox);
+      }
+      const v = vals[k];
+      if (!Number.isFinite(v)) return;
+      const bar = radialColumnPath(cx, cy, inner, y(v), a0, a1, curved);
+      marks.push({
+        kind: "path",
+        brighten: [id],
+        d: bar.d,
+        bbox: bar.bbox,
+        fillSeries: table.colors[s],
+        ...(gradient ? { fillGradient: shapeFillGradient(bar.bbox) } : {}),
+        colorKey: table.colors[s],
+      } satisfies PathMark);
+    });
+    const tip = polarPoint(cx, cy, outer, (w0 + w1) / 2);
+    targets.push({
+      id,
+      x: tip.x,
+      y: tip.y,
+      // 히트 = 그 칸의 부채꼴 전체 (reaviz `TooltipArea` `isRadial` — 원 안 어디든 그 각도의 범주).
+      arc: {
+        cx: r2(cx),
+        cy: r2(cy),
+        r0: 0,
+        r1: r2(outer),
+        a0: w0 * DEG,
+        a1: w1 * DEG,
+      },
+      ...(guides.length > 0
+        ? {
+            guideBar: {
+              d: guides.join(" "),
+              bbox: unionRect(guideBoxes),
+              opacity: RADIAL_GUIDE_OPACITY,
+            },
+          }
+        : {}),
+      rows: [],
+      title:
+        table.spans && table.spans[k][0] !== table.spans[k][1]
+          ? `${table.spans[k][0]} – ${table.spans[k][1]} (avg)`
+          : categories[k],
+      entries: table.values.map((vals, s) => ({
+        label: table.names[s],
+        text: Number.isFinite(vals[k]) ? input.formatValue(vals[k]) : "–",
+        series: table.colors[s],
+      })),
+    });
+  });
+  marks.push(
+    ...radialReferenceMarks(refs, "front", cx, cy, y, domain, fontSize),
+  );
+  return sceneOf(ctx, { marks, legend: placed.legend, targets });
+}
+
+function unionRect(boxes: readonly Rect[]): Rect {
+  const x = Math.min(...boxes.map((b) => b.x));
+  const y = Math.min(...boxes.map((b) => b.y));
+  return {
+    x,
+    y,
+    w: r2(Math.max(...boxes.map((b) => b.x + b.w)) - x),
+    h: r2(Math.max(...boxes.map((b) => b.y + b.h)) - y),
+  };
 }

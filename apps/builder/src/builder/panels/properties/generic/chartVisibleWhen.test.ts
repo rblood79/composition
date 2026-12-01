@@ -375,7 +375,10 @@ const FAMILY_ALTERNATIVES: Record<string, unknown[]> = {
   showGrid: [false],
   glow: [true],
   // 5단계 D5d — sunburst · bubble 모양 gradient · word cloud 낱말 여백.
-  shapeGradient: [true],
+  // radial column 은 기본 켬 (5단계 D6) — 끄는 값도 본다.
+  shapeGradient: [true, false],
+  // 5단계 D6 — radial column 막대 모양 (reaviz `RadialBar` `curved`).
+  curvedBars: [true],
   wordPadding: [12],
   // sparkline 면 모양은 빗금이 기본 (reaviz `AreaSparklineChart`, 2026-12-01) — 단색도 본다.
   fillPattern: ["stripes", "solid"],

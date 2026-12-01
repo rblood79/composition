@@ -1004,6 +1004,29 @@ it.each(["pareto", "waterfall", "histogram", "marimekko"] as const)(
   },
 );
 
+// 5단계 D6 — Radial Bar (reaviz `RadialBar` — `guide` 기본 켬 · `RadialGuideBar` 0.2, 가리키면 `brighten`): 칸 부채꼴
+//   어디든 그 범주 — 값 끝까지의 안내 막대가 그림 아래에, 막대는 밝아진다. 끄면 안내 막대가 없다.
+it("radialColumn — 가리킨 칸의 안내 막대 (0.2 · scene path) 와 막대 밝힘, guideBar 끄면 없음", async () => {
+  const scene = await mount("radialColumn");
+  const t = (scene.targets ?? [])[0];
+  expect(t?.guideBar).toBeTruthy();
+  const guide = () =>
+    host!.querySelector<SVGPathElement>("[data-chart-guide-bar] path");
+  expect(guide()).toBeNull();
+  const p = inside(scene, t);
+  await userEvent.hover(surface(), { position: p });
+  await vi.waitFor(() => expect(guide()).toBeTruthy());
+  expect(guide()!.getAttribute("d")).toBe(t.guideBar!.d);
+  expect(Number(guide()!.getAttribute("fill-opacity"))).toBeCloseTo(0.2, 3);
+  expect(hotAt(p.x, p.y)).toBe(true);
+  root?.unmount();
+  host?.remove();
+  const off = await mount("radialColumn", true, { guideBar: false });
+  await userEvent.hover(surface(), { position: inside(off, off.targets![0]) });
+  await new Promise((r) => setTimeout(r, 200));
+  expect(guide()).toBeNull();
+});
+
 // 4단계 D4b — Venn hover 흐리기 (reaviz `VennSeries` — 가리킨 영역을 품은 영역만 남고 나머지는 흐린다).
 for (const vennLayout of ["size", "fixed"] as const)
   it(`venn (${vennLayout}) — 집합을 가리키면 그 집합이 든 원 · 영역 글자만 남는다, 벗어나면 돌아온다`, async () => {

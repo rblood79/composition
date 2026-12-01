@@ -22,7 +22,11 @@ import {
 import { marimekkoScene, skylineScene } from "./blocks";
 import { barListScene } from "./barList";
 import { sonarScene } from "./sonar";
-import { radialAreaScene, radialScatterScene } from "./radial";
+import {
+  radialAreaScene,
+  radialColumnScene,
+  radialScatterScene,
+} from "./radial";
 import { categoryContext, type CategoryContext } from "./common";
 import { bumpScene, slopeScene, sparklineScene, streamScene } from "./lines";
 import { withRowPolicy } from "../rowPolicy";
@@ -44,6 +48,7 @@ export const CATEGORY_TYPES = [
   "sonar",
   "radialArea",
   "radialScatter",
+  "radialColumn",
 ] as const;
 type CategoryType = (typeof CATEGORY_TYPES)[number];
 const isCategory = (type: FamilyChartType): type is CategoryType =>
@@ -69,6 +74,7 @@ const SCENES: Record<
   sonar: sonarScene,
   radialArea: radialAreaScene,
   radialScatter: radialScatterScene,
+  radialColumn: radialColumnScene,
 };
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul"];
@@ -254,6 +260,18 @@ const SAMPLES: Record<CategoryType, () => ChartRow[]> = {
       region: i % 3 === 0 ? "EU" : "US",
       latency: Math.round(120 + 80 * Math.sin(i * 0.7) ** 2 + ((i * 37) % 50)),
     })),
+  // 위협 종류별 경보 수 (reaviz `RadialBarChart` story 의 `categoryData` 꼴 — 범주 하나에 값 하나).
+  radialColumn: () =>
+    [
+      ["Phishing", 42],
+      ["IDS", 28],
+      ["Malware", 35],
+      ["DLP", 18],
+      ["Ransomware", 24],
+      ["DDoS", 31],
+      ["Spyware", 12],
+      ["Botnet", 22],
+    ].map(([threat, alerts]) => ({ threat, alerts })),
 };
 
 const SAMPLE_PROPS: Record<CategoryType, Partial<ChartProps>> = {
@@ -278,6 +296,7 @@ const SAMPLE_PROPS: Record<CategoryType, Partial<ChartProps>> = {
   sonar: { dimension: "minute", color: "direction", metric: "requests" },
   radialArea: { dimension: "hour", color: "device", metric: "visits" },
   radialScatter: { dimension: "hour", color: "region", metric: "latency" },
+  radialColumn: { dimension: "threat", metric: "alerts" },
 };
 
 export const categoryFamily: ChartFamily = {

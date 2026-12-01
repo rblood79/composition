@@ -253,11 +253,12 @@ function FamilySceneLayer({
     <>
       {guide ? (
         <g data-chart-guide-bar="">
-          {/* 시리즈 막대의 배경 막대 (`RechartsChart` `guideBarShape`) 와 같은 칠 — 격자 색 0.15. */}
+          {/* 시리즈 막대의 배경 막대 (`RechartsChart` `guideBarShape`) 와 같은 칠 — 격자 색 0.15 (radial column 은
+              대상이 준 0.2 — reaviz `RadialGuideBar`). */}
           <path
             d={guide.d}
             fill="var(--chart-grid, currentColor)"
-            fillOpacity={CHART_GUIDE_BAR_OPACITY}
+            fillOpacity={guide.opacity ?? CHART_GUIDE_BAR_OPACITY}
           />
         </g>
       ) : null}

@@ -44,6 +44,8 @@ const LEGEND_TYPES: FamilyChartType[] = [
   // reaviz 에만 있던 종류 (2026-12-01).
   "radialArea",
   "radialScatter",
+  // 5단계 D6 — 시리즈가 둘 이상일 때 범례.
+  "radialColumn",
 ];
 
 function sceneAt(
@@ -237,6 +239,7 @@ describe("legend keeps 16px from the chart on every side", () => {
     "radial",
     "radialArea",
     "radialScatter",
+    "radialColumn",
   ]);
   type Series = (typeof SERIES)[number];
   const isSeries = (type: string): type is Series =>

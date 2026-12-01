@@ -14,6 +14,37 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > - [CHANGELOG-2026-H1-archived.md](./CHANGELOG-2026-H1-archived.md) — 2026-02-22 ~ 06-30 (209 엔트리)
 > - [CHANGELOG-2025-archived.md](./CHANGELOG-2025-archived.md) — 2025 + 2026-02-15 이전 in-progress mixed 분량 (2026-05-15 아카이빙)
 
+## [Chart Radial Bar 새 종류 — reaviz `RadialBarChart` (`radialColumn`)] - 2026-12-02
+
+사용자 「기본값과 옵션까지 둘다」 의 6단계 (D6) — 범주 = 원 둘레 칸, 값 = 안 반지름에서 바깥으로 뻗는 막대. 기존 `radial` (Recharts `RadialBar` — 범주 = 고리, 값 = 호 길이) 과 축이 반대라 새 종류다.
+
+### Added
+
+- **Radial Bar Chart** (팔레트 · 종류 칸 「Radial Bar」, chartType `radialColumn`): reaviz 기본을 그대로 옮겼다.
+  - 막대는 폭이 일정한 바큇살 (안 호 길이 = 바깥 호 길이), 안 반지름 기본 10px · 반지름은 넓이 비례, 칠은 막대 상자의 세로 gradient (0.3 → 80 % 1), 축은 radial area 와 같은 점선 고리 · 눈금 · 이름.
+  - 가리키면 그 칸의 막대가 밝아지고 값 끝까지의 안내 막대가 격자 색 0.2 로 뒤에 보인다 (reaviz `RadialGuideBar`).
+  - 칸 각도는 각도 범위 안 band (reaviz 기본 축 `type: 'value'` → `scaleBand`), 이름은 칸의 시작. 끝이 시작보다 작으면 (180 → 0) d3 처럼 칸이 반시계로 놓인다. 시리즈 필드를 주면 grouped — 한 바퀴면 칸을 범주 각도 가운데로 옮겨 시리즈 수로 나눈다.
+  - 옵션: `curvedBars` (새 prop — 고리 조각, d3 `padAngle` 0.01) · `shapeGradient` · `guideBar` (이 종류만 기본 켬 — 코드 `!== false` + binding `defaultWhen`) · `innerRadius` · `startAngle` · `endAngle` · `referenceLines` (값 반지름의 원) · 프리셋 「Curved」.
+  - **Fixed (Codex 종료 판독)**: 시작 180 · 끝 0 처럼 거꾸로 범위면 칸 폭이 음수가 되어 둥근 막대가 사라지고 가리킴 부채꼴이 거꾸로라 맞지 않았다 — 칸은 늘 [작은 각, 큰 각], 자리는 d3 `scaleBand` 처럼 칸의 작은 쪽 끝. 시작 360 · 끝 0 은 한 바퀴로 자르며 방향을 잃어 시계 방향이 됐다 — 부호를 지켜 반시계.
+  - 다르게 둔 것: curved 막대도 시리즈 수로 나눈다 (reaviz 는 나누지 않아 겹친다). 한 바퀴가 아닌 grouped 는 칸을 옮기지 않는다 (reaviz 식이면 첫 묶음이 반 칸으로 줄고 끝 묶음 앞에 빈 칸이 생긴다). 범례는 reaviz 처럼 기본 끔, 켜면 시리즈마다.
+  - 위치: `families/category/radial.ts` (`radialColumnWindows` · `radialColumnPath` · `radialColumnScene`) · `authoring.ts` · `types.ts` (`ChartTarget.guideBar.opacity`) · `Chart.binding.ts` · `FamilySceneHost.tsx` · `paletteItems.ts`
+
+### Tests
+
+- `reavizD6.test.ts` 17 (칸 각도 · 범위 안 · 겹침 없음 · 거꾸로 범위 · 바큇살 · 고리 조각 path 리터럴 · scene · Skia) · `chartFamilyHover.browser.test.tsx` (안내 막대 0.2 = scene path · 밝힘 · 끄면 없음) · 목록 테스트 (인벤토리 · 역할 · 범례 · 팔레트 · 칸 조건). 원복 RED 7/7. live `chart-reaviz-d6-live.mjs` 9/9 (팔레트로 심기 → 패널 → Canvas · Publish · hover · 옵션 · 거꾸로 범위 · grouped · Pie → Radial → Radial Bar 왕복).
+
+## [Chart 기준선을 둔 차트를 Pie 로 바꿔도 설정 오류가 아님 — `referenceLines.unsupportedChartType` 경고 · 쉼] - 2026-12-02
+
+### Fixed
+
+- **값 축 기준선이 있는 차트를 Pie 등으로 바꾸면 「Check chart settings」**: 기준선을 그리지 않는 종류는 이제 경고만 남기고 기준선을 쉬게 한다 — 차트는 그대로 그리고, 기준선 값은 보존돼 Bar · Line 으로 돌아오면 다시 그린다.
+  - **Why**: 종류 변경은 `chartType` 만 바꾸고 다른 값을 보존하는데, 지원 밖 종류의 기준선이 오류 (ADR-217) 라 차트 전체가 설정 오류가 됐다. x 세로선 (5단계 D5a) 과 같은 원칙으로 맞춘다.
+  - 위치: `packages/rendering/src/chart/presentation.ts` (`referenceLines` 읽기)
+
+### Tests
+
+- `adr217ReferenceLine.test.ts` (pie = 경고 · 선 0 · scene 그림) · `adr217ReferenceLine.browser.test.tsx` (원형 그림 · 진단 상태 없음 · 기준선 없음) — 수정을 되돌리면 둘 다 실패. live `chart-reaviz-d5a-live.mjs` 11 번 (y · x 선을 둔 차트 → Pie).
+
 ## [Chart sunburst · bubble gradient · sankey 노드 0.9 · word cloud 여백 — reaviz `SunburstArc` · `Bubble` `gradient` · `SankeyNode` `opacity` · `WordCloud` `padding`] - 2026-12-02
 
 사용자 「기본값과 옵션까지 둘다」 의 5단계 넷째 묶음 (D5d) — D5 의 마지막.

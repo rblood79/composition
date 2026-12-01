@@ -274,6 +274,14 @@ const CURRENT: Record<string, Current> = {
     legend: true,
     seriesConfig: true,
   },
+  // 5단계 D6 — Radial Bar (radial area 와 같은 격자 — 시리즈 둘 이상 = grouped). 표본은 reaviz story 처럼 시리즈
+  //   하나라 시리즈 열 · seriesConfig 가 그림을 바꾸지 않는다.
+  "chart-radialColumn": {
+    columns: "category value",
+    stored: "",
+    rows: "sum",
+    legend: true,
+  },
   "chart-venn": { columns: "category value", stored: "", rows: "sum" },
   "chart-wordCloud": { columns: "category value", stored: "", rows: "sum" },
   // 행 = 표시점 (경도 · 위도 · 이름).

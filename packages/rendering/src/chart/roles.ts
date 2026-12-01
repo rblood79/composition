@@ -301,6 +301,8 @@ export const CHART_FORMS = {
   // reaviz `RadialAreaChart` (범주 × 시리즈 면 — radar 와 같은 격자) · `RadialScatterPlot` (행 = 점).
   radialArea: [summed(group(CATEGORY, VALUE, SERIES), BY_SERIES)],
   radialScatter: [each(group(CATEGORY, VALUE, SERIES))],
+  // 5단계 D6 — reaviz `RadialBarChart` (범주 × 시리즈 막대 — radial area 와 같은 격자, 시리즈 둘 이상 = grouped).
+  radialColumn: [summed(group(CATEGORY, VALUE, SERIES), BY_SERIES)],
   // reaviz `VennDiagram` (집합 이름 목록 「A|B」 · 크기 — 같은 집합 목록은 합친다) · `WordCloud` (낱말 · 값).
   venn: [
     sum(group(use("dimension", true, { label: "Sets" }), VALUE), BY_CATEGORY),

@@ -120,7 +120,7 @@ describe("ADR-217 G1 — 기준선 domain 확장 (scene 이 정한다)", () => {
     ).toBe(a);
   });
 
-  it("진단 — pie 거부 · 5개 초과 · 비유한 값 · 잘못된 lineType", () => {
+  it("진단 — pie 경고 · 쉼 · 5개 초과 · 비유한 값 · 잘못된 lineType", () => {
     const codes = (props: Partial<ChartProps>) =>
       resolveChartPresentation(P(props), 8).diagnostics.map((d) => d.code);
     expect(
@@ -138,13 +138,25 @@ describe("ADR-217 G1 — 기준선 domain 확장 (scene 이 정한다)", () => {
     expect(
       resolveChartPresentation(P({ referenceLines: [{ value: 1 }] }), 8).ok,
     ).toBe(true);
-    // 설정 오류면 scene 은 "Check chart settings".
+    // pie 는 경고 · 쉼 (사용자 2026-12-02) — 종류 변경이 값을 보존하므로 오류면 막대 → Pie 가 「Check chart
+    //   settings」 가 된다. 차트는 그려지고 기준선만 없다.
+    const pie = resolveChartPresentation(
+      P({ chartType: "pie", referenceLines: [{ value: 1 }] }),
+      8,
+    );
+    expect(pie.ok).toBe(true);
+    expect(
+      pie.diagnostics.find(
+        (d) => d.code === "referenceLines.unsupportedChartType",
+      )?.severity,
+    ).toBe("warning");
+    expect(pie.referenceLines).toEqual([]);
     expect(
       computeChartScene(
         P({ chartType: "pie", referenceLines: [{ value: 1 }] }),
         rows,
         size,
       ).empty,
-    ).toBe(true);
+    ).toBe(false);
   });
 });

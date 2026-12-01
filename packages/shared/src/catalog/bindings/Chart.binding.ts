@@ -265,6 +265,8 @@ export const chartBinding: PrimitiveBinding = {
           { value: "sonar", label: "Sonar" },
           { value: "radialArea", label: "Radial Area" },
           { value: "radialScatter", label: "Radial Scatter" },
+          // 5단계 D6 — reaviz `RadialBarChart` (범주 = 원 둘레 칸, 값 = 바깥으로 뻗는 막대).
+          { value: "radialColumn", label: "Radial Bar" },
           { value: "venn", label: "Venn" },
           { value: "wordCloud", label: "Word Cloud" },
           { value: "map", label: "Map" },
@@ -992,6 +994,11 @@ export const chartBinding: PrimitiveBinding = {
         kind: "boolean",
         label: "Guide Bar",
         section: "appearance",
+        // radial column 은 기본 켬 (reaviz `RadialBar` `guide` — 가리킬 때만 보이는 안내 막대, 5단계 D6). 코드가
+        //   `!== false` 로 읽으니 패널 기준값도 그 종류에서만 true — binding `default` 는 모든 종류에 샌다.
+        defaultWhen: [
+          { when: { key: "chartType", equals: "radialColumn" }, value: true },
+        ],
         visibleWhen: barShaped("guideBar"),
       },
       rangeLines: {
@@ -1314,7 +1321,18 @@ export const chartBinding: PrimitiveBinding = {
         kind: "boolean",
         label: "Gradient Fill",
         section: "appearance",
+        // radial column 은 기본 켬 (reaviz `RadialBar` `gradient`, 5단계 D6) — sunburst · bubble 은 기본 끔.
+        defaultWhen: [
+          { when: { key: "chartType", equals: "radialColumn" }, value: true },
+        ],
         visibleWhen: readingIs("shapeGradient"),
+      },
+      // radial column 막대 모양 (reaviz `RadialBar` `curved` — 끄면 폭이 일정한 바큇살, 켜면 고리 조각, 5단계 D6).
+      curvedBars: {
+        kind: "boolean",
+        label: "Curved Bars",
+        section: "appearance",
+        visibleWhen: readingIs("curvedBars"),
       },
       wordPadding: {
         kind: "number",
@@ -1835,7 +1853,7 @@ export const chartBinding: PrimitiveBinding = {
         //   이 칸은 radar 와 radial area · scatter (reaviz `innerRadius`, 4단계 D4c) 가 낸다.
         visibleWhen: {
           key: "chartType",
-          oneOf: ["radar", "radialArea", "radialScatter"],
+          oneOf: ["radar", "radialArea", "radialScatter", "radialColumn"],
         },
       },
       gridType: {
@@ -1874,7 +1892,10 @@ export const chartBinding: PrimitiveBinding = {
         //   모양 Custom Angle 일 때 (reaviz `RadialGauge` — 4단계 D4d).
         visibleWhen: {
           any: [
-            { key: "chartType", oneOf: ["radial", "radialArea"] },
+            {
+              key: "chartType",
+              oneOf: ["radial", "radialArea", "radialColumn"],
+            },
             {
               all: [
                 { key: "chartType", equals: "gauge" },
@@ -1897,7 +1918,10 @@ export const chartBinding: PrimitiveBinding = {
         //   모양 Custom Angle 일 때 (reaviz `RadialGauge` — 4단계 D4d).
         visibleWhen: {
           any: [
-            { key: "chartType", oneOf: ["radial", "radialArea"] },
+            {
+              key: "chartType",
+              oneOf: ["radial", "radialArea", "radialColumn"],
+            },
             {
               all: [
                 { key: "chartType", equals: "gauge" },
@@ -2007,6 +2031,7 @@ export const chartBinding: PrimitiveBinding = {
             "scatter",
             "radialArea",
             "radialScatter",
+            "radialColumn",
           ],
         },
       },

@@ -168,15 +168,14 @@ describe("ADR-217 P3 — DOM leg 기준선", () => {
     ).toBeNull();
   });
 
-  it("pie 에 기준선을 주면 설정 오류 상태 (데이터 보존)", async () => {
+  // 사용자 2026-12-02 — 기준선을 둔 차트를 Pie 로 바꿔도 설정 오류가 아니다 (경고 · 쉼). 원형은 그리고 기준선은 없다.
+  it("pie 에 기준선을 주면 원형은 그리고 기준선만 쉰다 (설정 오류 아님)", async () => {
     mount({ chartType: "pie", referenceLines: REFS });
     await vi.waitFor(() =>
-      expect(
-        host
-          .querySelector("[data-chart-diagnostics]")
-          ?.getAttribute("data-chart-diagnostics"),
-      ).toContain("referenceLines.unsupportedChartType"),
+      expect(host.querySelector(".recharts-pie-sector")).toBeTruthy(),
     );
+    expect(host.querySelector("[data-chart-diagnostics]")).toBeNull();
+    expect(host.querySelector("[data-chart-reference-front]")).toBeNull();
   });
 
   // 7차 2번 (사용자 결정 2026-11-30) — radar = 원 · radial = 방사선. DOM 이 scene 과 같은 builder · 같은

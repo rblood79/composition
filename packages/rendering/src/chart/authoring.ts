@@ -216,6 +216,8 @@ const NO_HIGHLIGHT: ReadonlySet<ChartType> = new Set([
   "meter",
   "sonar",
   "radialScatter",
+  // reaviz `RadialBarSeries` 도 강조가 없다 (한 시리즈 = 한 색, 5단계 D6).
+  "radialColumn",
   "venn",
   // 표시점은 한 색 (reaviz `MapMarker` — 강조할 항목 없음).
   "map",
@@ -255,6 +257,7 @@ export function chartSyncGroup(
 const LEGEND_FAMILY: ReadonlySet<ChartType> = new Set([
   "radialArea",
   "radialScatter",
+  "radialColumn",
   "dumbbell",
   "segmented",
   "marimekko",
@@ -877,6 +880,30 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     "Default",
     // reaviz `RadialScatterPlot` `innerRadius` · `RadialScatterPoint` `size` · `valueMarkers` (4단계 D4c).
     ["innerRadius", "dotRadius", "referenceLines"],
+  ),
+  // Radial Column — 범주 = 원 둘레 칸, 값 = 바깥으로 뻗는 막대 (reaviz `RadialBarChart` — 5단계 D6). 우리 `radial`
+  //   (값 = 고리의 호) 과 축이 반대다.
+  descriptor(
+    "radialColumn",
+    "Radial Bar Chart",
+    "Flower",
+    ["방사형 막대", "원형 막대", "바큇살", "ラジアルバー"],
+    // reaviz `RadialBarChart` 는 범례가 없다 — 켜면 시리즈마다 (radial area 와 같은 자리 규칙).
+    { showAxis: true, showLegend: false },
+    [["curved", "Curved", { curvedBars: true }]],
+    "Default",
+    // reaviz `RadialBarChart` `innerRadius` · `startAngle` · `endAngle`, `RadialBar` `curved` · `gradient` · `guide`,
+    //   `RadialBarSeries` `valueMarkers` → `innerRadius` · `startAngle` · `endAngle` · `curvedBars` · `shapeGradient` ·
+    //   `guideBar` · `referenceLines`.
+    [
+      "innerRadius",
+      "startAngle",
+      "endAngle",
+      "curvedBars",
+      "shapeGradient",
+      "guideBar",
+      "referenceLines",
+    ],
   ),
   // Sonar — 가운데에서 위 · 아래로 갈라지는 얇은 막대 (reaviz `SonarChart` — 2026-12-01).
   descriptor(
