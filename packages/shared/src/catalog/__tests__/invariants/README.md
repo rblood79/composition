@@ -20,7 +20,7 @@
 | ID  | 불변식                                                                                                         | 방법                                                                                                                                                                                                                                                                             | 결과                                         |
 | --- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
 | I1  | 거부된 transaction 은 문서 · revision · 색인을 바꾸지 않는다                                                   | 경계 탐색 — 120 seed × 40 step (약 2,400 커밋 · 비슷한 수의 거부 — 탐색 중 거부 사유 28종을 모두 만났다) + 깊이 1 구조 op 전수                                                                                                                                                   | 성립                                         |
-| I2  | 커밋한 transaction 의 `inverse` 가 문서와 모든 색인을 되돌린다 (undo)                                          | 경계 탐색                                                                                                                                                                                                                                                                        | **반례 F1 · F2** — 둘을 뺀 생성기에서는 성립 |
+| I2  | 커밋한 transaction 의 `inverse` 가 문서와 모든 색인을 되돌린다 (undo)                                          | 경계 탐색                                                                                                                                                                                                                                                                        | **반례 F1 · F2** — F1 수정 뒤 F2 를 뺀 생성기에서 성립 |
 | I3  | undo 뒤 `forward` 가 커밋 상태를 되돌린다 (redo)                                                               | 경계 탐색                                                                                                                                                                                                                                                                        | 성립                                         |
 | I4  | 증분으로 고친 색인 (owner · definition · template · token · ref · collection) = 처음부터 만든 색인             | 경계 탐색 + 깊이 1 전수                                                                                                                                                                                                                                                          | 성립                                         |
 | I5  | 커밋된 문서는 전체 로드 검증 (`new CatalogGraph`) 을 통과한다 — 증분 구조 검증이 전체 검증보다 약하지 않다     | 경계 탐색 + 깊이 1 전수                                                                                                                                                                                                                                                          | 성립                                         |
@@ -30,21 +30,21 @@
 | L2  | 저장 → 다시 열기가 항등이다 (커밋된 값은 다시 열어도 같다)                                                     | 반례 탐색 — 실제 라이브러리로 3,024 조합                                                                                                                                                                                                                                         | **반례 F3**                                  |
 | J1  | 큰 정수 JSON 읽기: 원문 훑기 경로 = reviver (`context.source`) 경로                                            | 경계 탐색 — 무작위 JSON 4,000 개 (이스케이프 · 지수 · 16 자리 이상 key 포함)                                                                                                                                                                                                     | 성립                                         |
 | J2  | `stringifyJsonLossless` 의 `JSON.rawJSON` 경로 = 대체 경로                                                     | 경계 탐색 — 2,000 개                                                                                                                                                                                                                                                             | 성립                                         |
-| J3  | 저장된 `bigInt` 값은 유효한 JSON 으로 나가 같은 값으로 돌아오고, JSON · 글자 두 진입 경로가 같은 값을 저장한다 | 반례                                                                                                                                                                                                                                                                             | **반례 F4**                                  |
-| W1  | waterfall 의 열 선택이 DOM (`catalogWaterfallLanes`, f64) 과 엔진 (`masonry_lanes`, Rust f32) 에서 같다        | 정수 높이: **증명** (아래). 소수 높이: 컴파일한 Rust 함수와 차등 탐색 20,000 건                                                                                                                                                                                                  | 정수는 성립, 소수는 **반례 F5**              |
+| J3  | 저장된 `bigInt` 값은 유효한 JSON 으로 나가 같은 값으로 돌아오고, JSON · 글자 두 진입 경로가 같은 값을 저장한다 | 반례                                                                                                                                                                                                                                                                             | **반례 F4** → 수정                           |
+| W1  | waterfall 의 열 선택이 DOM (`catalogWaterfallLanes`, f64) 과 엔진 (`masonry_lanes`, Rust f32) 에서 같다        | 정수 높이: **증명** (아래). 소수 높이: 컴파일한 Rust 함수와 차등 탐색 20,000 건                                                                                                                                                                                                  | 정수는 성립, 소수는 **반례 F5** → 수정        |
 
 W1 정수 경우의 증명: 입력이 모두 정수이고 열 높이 합이 2^24 미만이면 f32 · f64 의 모든 덧셈과 비교가 정확하다. 두 구현은 같은 연산을 같은 순서로 하므로 같은 열을 고른다. 테스트의 f32 이식 (`engineLanes`) 은 Rust 함수와 20,000 건에서 모두 같았다.
 
 ## 반례
 
-### F1 — `Object.prototype` 이름의 키를 지우는 op 의 undo 가 던진다
+### F1 — `Object.prototype` 이름의 키를 지우는 op 의 undo 가 던진다 (수정됨)
 
 `transaction.ts` 의 patch 경로가 이전 값을 `prior[op.key]` 로 읽는다. 키가 `constructor` · `toString` · `hasOwnProperty` 같은 이름이면 상속된 함수를 이전 write 로 읽는다.
 
 - `patchNodeProp { key: "constructor", write: remove }` 는 바뀌는 것이 없는데 커밋되고 (revision · History 한 줄), inverse 의 write 가 `Object` 함수다. 그 undo 는 `OBJECT_REQUIRED` 로 거부된다. `toString` 이면 `structuredClone` 이 `DataCloneError` 를 던진다.
 - 같은 이유로 `__proto__` 에 값을 쓰면 props 의 prototype 이 바뀌고 키는 저장되지 않는다. 검증도 `accepts[key]` 를 같은 방식으로 읽어, 이런 키는 `PROP_NOT_ACCEPTED` 가 아니라 `PROP_TYPE_MISMATCH` 로 거부된다.
 - 영향: undo 가 던지면 그 항목이 undo 스택 맨 위에 남아, 그 뒤의 undo 가 모두 막힌다. 패널은 이런 키를 쓰지 않는다 — 임의 키를 넘기는 경로 (Code 보기 · AI 편집) 에서만 닿는다. 실제 화면에서 재현하지는 않았다.
-- 고치는 방향: `Object.hasOwn(prior, key)` 로 읽고, 쓰기는 `Object.create(null)` 또는 own 키만 다루는 방식으로.
+- 수정 (2026-12-02): patch op 는 이전 값을 own 키로만 읽고 (`transaction.ts` `ownWrite`), `__proto__` 키는 `UNKNOWN_FIELD` 로 거부한다. 검증의 `accepts` 조회도 own 키만 본다 (`graph.ts`). 무작위 탐색이 이제 이런 키를 늘 만든다.
 
 ### F2 — 같은 transaction 의 뒤 op 가 덮어쓴 앞 op 의 값이 inverse 에 남는다
 
@@ -68,18 +68,18 @@ W1 정수 경우의 증명: 입력이 모두 정수이고 열 높이 합이 2^24
 - 추가 (F3d): 마이그레이션 주석은 「export 한 문서는 graph 의 frozen record 이고 Publish 가 그것을 다시 연다」 를 전제로 한다. 위 값이 든 graph 의 `exportDocument()` 를 그대로 다시 열면 frozen 객체의 키를 지우다 `TypeError` 가 난다. 지금 호출처는 모두 JSON 을 거쳐 이 경로를 타지 않는 것을 확인했다 (snapshot · 파일 · preview · storage).
 - 고치는 방향: 마이그레이션이 지우는 값은 검증에서 거부하거나, 패널 · 명령이 쓸 때 같은 변환을 한다.
 
-### F4 — `bigInt` 필드의 `"007"`
+### F4 — `bigInt` 필드의 `"007"` (수정됨)
 
 JSON 진입 (`readEncoded`) 은 `/^-?\d+$/` 에 맞는 글자를 이미 정규 값으로 보고 그대로 저장한다. 글자 진입 (`readEncodedText`) 은 `BigInt` 로 정규화해 `"7"` 을 저장한다 — 같은 입력이 진입 경로에 따라 다른 값이 된다 (ADR-313 은 진입 경로가 같은 변환기를 지난다고 정한다). 저장된 `"007"` 이 나갈 때 `rawJsonNumber("007")` 은 유효하지 않은 JSON literal 이라, Node 24 · 최신 브라우저에서는 `JSON.rawJSON` 이 `SyntaxError` 를 던지고 그 밖에서는 잘못된 body 를 보낸다.
 
-- 고치는 방향: `isCanonical` 의 `bigInt` 를 `BigInt(value).toString() === value` 로 (선행 0 과 `-0` 제외).
+- 수정 (2026-12-02): `isCanonical` 은 `BigInt` 정규형만 정규 값으로 본다 — `"007"` 은 두 경로 모두 `"7"` 로 저장된다. 이미 `"007"` 로 저장된 값도 나갈 때 정규형 literal 로 쓴다 (`writeEncoded`).
 
-### F5 — waterfall 열 선택이 Canvas 와 Preview 에서 갈린다 (1px 경계)
+### F5 — waterfall 열 선택이 Canvas 와 Preview 에서 갈린다 (1px 경계, 수정됨)
 
 두 구현은 「1px 안의 동률은 왼쪽 열」 이라는 같은 규칙이지만, 엔진은 f32, DOM 은 f64 로 열 높이를 더한다. 높이 차가 정확히 1px 근처면 한쪽은 동률, 다른 쪽은 아니라고 본다. 무작위 20,000 건 중 3 건이 갈렸고, 줄인 예는 열 4 · 간격 16 · 카드 8 장 (높이 99.9 · 1.3 · 120.7 · 100) 에서 마지막 카드가 Canvas 는 2 열, Preview 는 3 열에 놓인다.
 
 - 영향: 소수 높이 카드가 쌓인 CardView · GridList waterfall 에서 드물게 한 카드가 다른 열에 놓인다. 실제 화면에서 재현하지는 않았다.
-- 고치는 방향: TS 쪽 누적을 `Math.fround` 로 맞추거나, 두 쪽 모두 허용 오차에 작은 여유 (예: `1 + 1e-3`) 를 둔다.
+- 수정 (2026-12-02): `catalogWaterfallLanes` 가 엔진처럼 f32 로 더한다 (`Math.fround`). 위 예에서 두 쪽 모두 2 열이다.
 
 ## 다루지 않은 것
 

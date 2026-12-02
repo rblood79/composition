@@ -169,37 +169,35 @@ describe("transaction invariants (random search)", () => {
 });
 
 /**
- * Counterexamples to I2 (undo restores the document). `it.fails`: each passes while the defect is
+ * Counterexamples to I2 (undo restores the document). F1 is fixed (own keys only); F2 is still
+ * open. `it.fails`: each passes while the defect is
  * there and turns red once fixed — then flip it to `it`.
  */
 describe("I2 counterexamples", () => {
   const text = "project:node:leafA1" as const;
 
-  it.fails(
-    "F1 a remove of a prop named after an Object.prototype member: its undo throws",
-    () => {
-      const graph = freshGraph();
-      const before = documentState(graph);
-      // Commits (nothing to remove) — but the inverse reads `props["constructor"]`, the inherited
-      // `Object` function, as the previous write.
-      const result = applyCatalogTransaction(
-        graph,
-        request(graph, [
-          {
-            kind: "patchNodeProp",
-            id: text,
-            key: "constructor",
-            write: { kind: "remove" },
-          },
-        ]),
-      );
-      expect(typeof (result.inverse[0] as { write: unknown }).write).toBe(
-        "object",
-      );
-      applyCatalogTransaction(graph, request(graph, result.inverse, "undo"));
-      expect(documentState(graph)).toBe(before);
-    },
-  );
+  it("F1 (fixed) a remove of a prop named after an Object.prototype member: its undo restores", () => {
+    const graph = freshGraph();
+    const before = documentState(graph);
+    // Commits (nothing to remove). Before the fix the inverse read `props["constructor"]` — the
+    // inherited `Object` function — as the previous write, and the undo was refused.
+    const result = applyCatalogTransaction(
+      graph,
+      request(graph, [
+        {
+          kind: "patchNodeProp",
+          id: text,
+          key: "constructor",
+          write: { kind: "remove" },
+        },
+      ]),
+    );
+    expect(typeof (result.inverse[0] as { write: unknown }).write).toBe(
+      "object",
+    );
+    applyCatalogTransaction(graph, request(graph, result.inverse, "undo"));
+    expect(documentState(graph)).toBe(before);
+  });
 
   it.fails(
     "F2 an op the same transaction later overwrites leaves an invalid record in the inverse",

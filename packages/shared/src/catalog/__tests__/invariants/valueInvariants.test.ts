@@ -19,9 +19,9 @@ import { rng, seeds, type Rng } from "./rng";
  * J1 the scanning big-integer JSON parse equals the reviver (`context.source`) parse on any JSON
  * J2 `stringifyJsonLossless` writes the same text with and without `JSON.rawJSON`
  * J3 a stored `bigInt` value goes out as valid JSON that reads back to the same stored value,
- *    and the JSON and text intake paths store the same value. REFUTED (F4).
+ *    and the JSON and text intake paths store the same value. Was REFUTED (F4) — fixed.
  * W1 the DOM waterfall (`catalogWaterfallLanes`, f64) puts every item in the same column as the
- *    engine's `masonry_lanes` (Rust, f32). REFUTED (F5) — at the 1px tie tolerance.
+ *    engine's `masonry_lanes` (Rust, f32). Was REFUTED (F5) at the 1px tie — fixed (f32 sums).
  */
 
 const BIG = [
@@ -105,19 +105,15 @@ describe("J — big-integer JSON", () => {
     }
   });
 
-  it.fails(
-    'F4a a JSON bigInt "007" is stored as is, then its outgoing body throws',
-    () => {
-      const encoding = { kind: "bigInt" } as const;
-      const stored = readEncoded(encoding, "007");
-      expect(stored).toEqual({ ok: true, value: "007" });
-      expect(() =>
-        stringifyJsonLossless({ id: writeEncoded(encoding, "007") }),
-      ).not.toThrow();
-    },
-  );
+  it('F4a (fixed) a JSON bigInt "007" is stored as "7", and an old stored "007" leaves as valid JSON', () => {
+    const encoding = { kind: "bigInt" } as const;
+    expect(readEncoded(encoding, "007")).toEqual({ ok: true, value: "7" });
+    expect(readEncoded(encoding, "-0")).toEqual({ ok: true, value: "0" });
+    const body = stringifyJsonLossless({ id: writeEncoded(encoding, "007") });
+    expect(JSON.parse(body)).toEqual({ id: 7 });
+  });
 
-  it.fails('F4b the JSON and text intake paths store "007" differently', () => {
+  it('F4b (fixed) the JSON and text intake paths store "007" alike', () => {
     const encoding = { kind: "bigInt" } as const;
     expect(readEncoded(encoding, "007")).toEqual(
       readEncodedText(encoding, "007"),
@@ -166,26 +162,24 @@ describe("W — waterfall columns, DOM vs engine", () => {
     }
   });
 
-  it.fails(
-    "F5 disagree on sub-pixel heights at the 1px tie (shrunk from a random search)",
-    () => {
-      // Before the last card: column 1 = 137.7 (17.8 + 119.9), column 2 = 136.7 — 1px apart, the
-      // tie tolerance. f64 sums column 1 to 137.70000000000002 (> 136.7 + 1, not a tie → column 2);
-      // f32 rounds it to the tie → column 1 (leftmost). Canvas and Preview place the card apart.
-      const extents = [
-        [0, 99.9, 0],
-        [0.5, 1.3, 0],
-        [0, 120.7, 0],
-        [0, 99.9, 0],
-        [4, 99.9, 0],
-        [0, 100, 0],
-        [0, 120.7, 0],
-        [0, 99.9, 0],
-      ] as const;
-      expect(engineLanes(extents, 4, 16)).toEqual([0, 1, 2, 3, 1, 0, 3, 1]);
-      expect(catalogWaterfallLanes(extents, 4, 16)).toEqual(
-        engineLanes(extents, 4, 16),
-      );
-    },
-  );
+  it("F5 (fixed) agree on sub-pixel heights at the 1px tie (shrunk from a random search)", () => {
+    // Before the last card: column 1 = 137.7 (17.8 + 119.9), column 2 = 136.7 — 1px apart, the
+    // tie tolerance. f64 sums column 1 to 137.70000000000002 (> 136.7 + 1, not a tie → column 2);
+    // f32 rounds it to the tie → column 1 (leftmost). Before the fix the DOM summed in f64 and put
+    // the card in column 2 while the Canvas put it in column 1.
+    const extents = [
+      [0, 99.9, 0],
+      [0.5, 1.3, 0],
+      [0, 120.7, 0],
+      [0, 99.9, 0],
+      [4, 99.9, 0],
+      [0, 100, 0],
+      [0, 120.7, 0],
+      [0, 99.9, 0],
+    ] as const;
+    expect(engineLanes(extents, 4, 16)).toEqual([0, 1, 2, 3, 1, 0, 3, 1]);
+    expect(catalogWaterfallLanes(extents, 4, 16)).toEqual(
+      engineLanes(extents, 4, 16),
+    );
+  });
 });

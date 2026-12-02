@@ -48,7 +48,14 @@ const VISUAL_KEYS = [
   "opacity",
   "width",
 ];
-const PROP_KEYS = ["children", "children", "label", "constructor", "toString"];
+const PROP_KEYS = [
+  "children",
+  "children",
+  "label",
+  "constructor",
+  "toString",
+  "__proto__",
+];
 const TOKEN_WRITE = {
   kind: "set",
   value: { kind: "token", tokenId: "project:token:brand" },
@@ -56,8 +63,9 @@ const TOKEN_WRITE = {
 
 export interface GeneratorOptions {
   /**
-   * Include the two known undo hazards (findings F1 · F2 in README.md): prop / visual keys that
-   * name `Object.prototype` members, and more than one op on the same entry in one transaction.
+   * Include the known open undo hazard (finding F2 in README.md): more than one op on the same
+   * entry in one transaction. (Keys named after `Object.prototype` members — F1, fixed — are
+   * always generated.)
    */
   readonly knownHazards: boolean;
 }
@@ -162,7 +170,7 @@ export function randomOp(
         {
           kind: "patchNodeProp",
           id: n.id,
-          key: r.pick(options.knownHazards ? PROP_KEYS : PROP_KEYS.slice(0, 3)),
+          key: r.pick(PROP_KEYS),
           write: r.chance(0.3)
             ? { kind: "remove" }
             : { kind: "set", value: r.pick(["a", "bb", "", 3]) },
