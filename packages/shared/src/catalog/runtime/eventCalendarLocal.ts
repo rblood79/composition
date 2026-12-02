@@ -1,3 +1,4 @@
+import { storeKeyOf } from "./collectionStore";
 import {
   getItemKey,
   getItemLabel,
@@ -196,6 +197,7 @@ export function bindLocalCalendar(
   const keep = (
     key: string,
     source: unknown,
+    storeKey: string | undefined,
     fields: Readonly<Record<string, unknown>>,
   ) => {
     const { label, start, end, allDay, color, resource } = fields;
@@ -207,6 +209,7 @@ export function bindLocalCalendar(
     if (
       old &&
       before &&
+      before.storeKey === storeKey &&
       before.start === start &&
       before.end === end &&
       before.label === text &&
@@ -220,6 +223,7 @@ export function bindLocalCalendar(
     const row: CalendarEventRow = {
       key: JSON.stringify([sample.id, key]),
       collectionKey: key,
+      storeKey,
       label: text,
       start,
       end,
@@ -245,7 +249,7 @@ export function bindLocalCalendar(
     for (const row of bound) {
       const props: Record<string, unknown> = { ...templates };
       applyCalendarRow(props, row);
-      keep(row.key, row.values, props);
+      keep(row.key, row.values, row.scheduleStoreKey, props);
     }
   } else {
     for (const [i, value] of items.entries()) {
@@ -262,7 +266,7 @@ export function bindLocalCalendar(
           : undefined;
       const read = (field?: string) =>
         field === undefined ? undefined : item?.[field];
-      keep(key, value, {
+      keep(key, value, item && storeKeyOf(item), {
         label: read(axis.title) ?? getItemLabel(value, key, i),
         start: read(axis.start),
         end: read(axis.end),

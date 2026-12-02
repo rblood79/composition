@@ -32,6 +32,7 @@ import { resolveInputVariableAt } from "./inputVariable";
 import type { CatalogGraph } from "../document/graph";
 import {
   catalogRowDisplaySize,
+  catalogRowDisplay,
   type BreakpointName,
   type CatalogLibrary,
   type CatalogRowDisplay,
@@ -237,8 +238,9 @@ type CatalogItemEdit =
   | {
       kind: "updateMany";
       patches: readonly { key: string; patch: Record<string, unknown> }[];
+      storeKeys?: boolean;
     }
-  | { kind: "remove"; keys: readonly string[] | "all" }
+  | { kind: "remove"; keys: readonly string[] | "all"; storeKeys?: boolean }
   | {
       kind: "move";
       keys: readonly string[];
@@ -1299,7 +1301,10 @@ export class CatalogPreviewSession {
    * store key. R2: a list keyed by another value field (a binding's `fieldMap.value`) finds its
    * items by that field too.
    */
-  private shownIndex(collectionId: string): Map<string, CatalogShownItem> {
+  private shownIndex(
+    collectionId: string,
+    storeKeys = false,
+  ): Map<string, CatalogShownItem> {
     this.takeSource(collectionId);
     const items = this.collectionItems(collectionId) as CatalogItems;
     const keyField = this.treeFieldKeyOf(collectionId, "value");
@@ -1312,12 +1317,13 @@ export class CatalogPreviewSession {
         const key = levelKey(row, at, parent, shape);
         const shown = { key, row, parent };
         all.push(shown);
-        const own = itemKey(row, at, keyField);
+        const own = storeKeys ? key : itemKey(row, at, keyField);
         if (!index.has(own)) index.set(own, shown);
         const children = childItemsOf(row, childrenKey);
         if (children) visit(children, key);
       });
     visit(items, null);
+    if (storeKeys) return index;
     for (const field of this.listValueFields(collectionId)) {
       if (field === keyField) continue;
       for (const shown of all) {
@@ -1332,6 +1338,14 @@ export class CatalogPreviewSession {
       }
     }
     return index;
+  }
+  /** 편집을 시작한 행의 최신 값. 다른 행의 표시 key와 겹쳐도 원본으로 찾는다. */
+  itemByStoreKey(collectionId: string, key: string) {
+    this.takeSource(collectionId);
+    return (
+      this.stores.get(collectionId)?.knownRow(key) ??
+      this.shownIndex(collectionId, true).get(key)?.row
+    );
   }
   /** The value fields (`fieldMap.value`) the lists bound to a collection key their items by. */
   private listValueFields(collectionId: string): string[] {
@@ -1450,7 +1464,10 @@ export class CatalogPreviewSession {
     seq: number,
   ): string | undefined {
     const store = this.storeOf(collectionId);
-    const index = this.shownIndex(collectionId);
+    const index = this.shownIndex(
+      collectionId,
+      "storeKeys" in edit && edit.storeKeys,
+    );
     // (A row another list shows — a page list's, a pinned row — by its own key.)
     const find = (key: string): CatalogShownItem | undefined => {
       const shown = index.get(key);
@@ -1812,7 +1829,7 @@ export class CatalogPreviewSession {
       readonly key: string;
       readonly fields: Readonly<Record<string, unknown>>;
     }[],
-    options: { readonly atomic?: boolean } = {},
+    options: { readonly atomic?: boolean; readonly storeKeys?: boolean } = {},
   ): CatalogItemsWrite {
     const skipped: Partial<Record<CatalogItemsWriteSkip, number>> = {};
     const skip = (reason: CatalogItemsWriteSkip, count = 1) => {
@@ -1821,7 +1838,7 @@ export class CatalogPreviewSession {
     const merged = new Map<string, Record<string, unknown>>();
     let empty = false;
     const result = this.edit(collectionId, (collection, items) => {
-      const keys = this.keysOf(collectionId, items);
+      const keys = this.keysOf(collectionId, items, options.storeKeys);
       const valueField = this.treeFieldKeyOf(collectionId, "value");
       const keyFields = new Set<string>([
         ...ITEM_KEY_FIELDS,
@@ -1851,6 +1868,7 @@ export class CatalogPreviewSession {
       if (empty) return { reason: "쓸 칸 없음" };
       return {
         kind: "updateMany",
+        storeKeys: options.storeKeys,
         patches: [...merged].map(([key, patch]) => ({ key, patch })),
       };
     });
@@ -1869,16 +1887,17 @@ export class CatalogPreviewSession {
   remove(
     collectionId: string,
     keys: readonly string[] | "all",
+    options: { readonly storeKeys?: boolean } = {},
   ): { ok: boolean; reason?: string } {
     return this.edit(collectionId, (_collection, items) => {
       if (keys !== "all") {
-        const present = this.keysOf(collectionId, items);
+        const present = this.keysOf(collectionId, items, options.storeKeys);
         const missing = keys.filter((key) => !present.has(key));
         if (!keys.length) return { reason: "삭제할 항목의 key 가 없다" };
         if (missing.length)
           return { reason: `항목 없음: ${missing.join(", ")}` };
       }
-      return { kind: "remove", keys };
+      return { kind: "remove", keys, storeKeys: options.storeKeys };
     });
   }
   private itemSerial = 0;
@@ -1924,8 +1943,9 @@ export class CatalogPreviewSession {
   private keysOf(
     collectionId: string,
     _items: readonly unknown[],
+    storeKeys = false,
   ): { has(key: string): boolean } {
-    const keys = this.shownIndex(collectionId);
+    const keys = this.shownIndex(collectionId, storeKeys);
     const store = this.stores.get(collectionId);
     return { has: (key) => keys.has(key) || !!store?.knownRow(key) };
   }
@@ -3791,6 +3811,8 @@ export class CatalogPreviewSession {
     // view does not run on them again; the total is the server's for that query.
     let binding = authored;
     const id = dataCollectionIdOf(authored.collectionId);
+    // 필터·정렬 전의 행에 저장 key를 부여해 일정 편집이 같은 원본을 가리키게 한다.
+    if (kind === "items" && authored.fieldMap.start) this.takeSource(id);
     // 기간 모듈이 준비되면 loadRouted가 다시 읽는다. 첫 화면에서 전체 일정 노드를 미리 만들지 않는다.
     if (
       !this.calendarQuery &&
@@ -5605,7 +5627,7 @@ export class CatalogPreviewSession {
   /** ADR-310 Phase 7 — a list node's row display (its document `rowDisplay`). */
   private rowDisplayOf(ownerId: string): CatalogRowDisplay | undefined {
     const entry = this.graph?.getEntry(ownerId as never);
-    return entry?.kind === "node" ? entry.rowDisplay : undefined;
+    return entry?.kind === "node" ? catalogRowDisplay(entry) : undefined;
   }
   /** A paged list's query unit (created at page 1). */
   private pageUnit(collectionId: string, ownerId: string): CatalogPageUnit {

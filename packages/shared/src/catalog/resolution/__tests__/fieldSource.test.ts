@@ -13,6 +13,7 @@ import type {
 } from "../../document/types";
 import { applyCatalogTransaction } from "../../transactions/transaction";
 import { CATALOG_COLUMN_PLACE_PROP } from "../../../collections/resolveCollectionItems";
+import { catalogColumnHasMenu } from "../tableColumns";
 import { readPropSource } from "../fieldSource";
 import {
   childPositions,
@@ -102,6 +103,16 @@ describe("ADR-248 Phase 4c prop sources", () => {
     const mismatches: string[] = [];
     const sources = new Set<string>();
     let compared = 0;
+    const projectedTableProps = new Set([
+      "_pinnedColumns",
+      "_pinned",
+      "_pinnedAt",
+      "_pinnedEdge",
+      "_columnHidden",
+      "catalogTimelinePart",
+      "catalogGanttTreeRow",
+      "catalogGanttSplitter",
+    ]);
     const compare = (
       target: EditTarget,
       record: ResolvedCatalogNode,
@@ -135,6 +146,15 @@ describe("ADR-248 Phase 4c prop sources", () => {
         )
           continue;
         const reading = readPropSource(graph, target, key);
+        // Table projection marks are generated after authored properties have resolved.
+        if (
+          !reading.source &&
+          (projectedTableProps.has(key) ||
+            (typeName === "Column" &&
+              key === "isMenu" &&
+              catalogColumnHasMenu(record.props, undefined)))
+        )
+          continue;
         // (A binding the reading cannot follow — a `{field}` row template — and a resolved
         // placeholder — a `{icon}` no instance value fills, which hides the part — are not values.)
         if (

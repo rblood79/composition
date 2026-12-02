@@ -12,6 +12,11 @@
     box-sizing: border-box;
     font-family: var(--font-sans);
 
+  /* Container styles (ADR-071 + ADR-083 Phase 1) */
+  gap: 8px;
+  display: flex;
+  flex-direction: column;
+
   /* Default variant */
   color: var(--fg);
   border: none;

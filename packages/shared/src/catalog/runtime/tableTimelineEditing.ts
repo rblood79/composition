@@ -1,3 +1,4 @@
+import { ganttDropRange, workingDayMove } from "./ganttDropPolicy";
 import { catalogTableColumnEntries } from "../resolution/tableColumns";
 import type { CatalogConsumerNode } from "./compositionRoot";
 import type { CatalogCompositionRoot } from "./compositionRoot";
@@ -6,22 +7,30 @@ import type { TimelineTask } from "../resolution/tableTimelineSource";
 import {
   readScheduleInstant,
   readScheduleSpan,
+  scheduleWallOf,
+  scheduleWallDay,
+  scheduleWallDayStart,
+  SCHEDULE_DAY_MS,
 } from "../../collections/scheduleSpan";
 import {
   sameScheduleBinding,
   scheduleBinding,
   wallText,
 } from "./scheduleEditing";
-import { shiftTimelineWall } from "./tableTimelineDates";
 import { tableTimelineScene, type GanttEdits } from "./tableTimelineScene";
 
 export type GanttScene = NonNullable<ReturnType<typeof tableTimelineScene>>;
 export type GanttBar = NonNullable<ReturnType<GanttScene["bars"]["get"]>>;
 export interface GanttDraft {
+  resource?: string;
+  storeKey?: string;
+  /** Exact instants distinguish the two occurrences of a repeated local hour. */
+  instants?: Partial<Record<"start" | "end", number>>;
   title: string;
   start: string;
   end: string;
   progress: number;
+  rejected?: boolean;
 }
 export type GanttGesture = "move" | "start" | "end" | "progress";
 export const ganttEdits = (
@@ -37,6 +46,9 @@ export function ganttDraft(
     end = readScheduleInstant(task.end, zone);
   if (!start) return;
   return {
+    storeKey: task.storeKey,
+    resource: task.resource,
+    instants: { start: start.instant, end: end?.instant },
     title: task.title,
     start: wallText(start.wall, start.dateOnly),
     end: end ? wallText(end.wall, end.dateOnly) : "",
@@ -59,8 +71,18 @@ export function ganttAccess(
   bar: GanttBar,
 ) {
   const dates = !binding || binding.datesWritable;
-  const editable = !scene.readOnly && bar.kind !== "summary";
+  const editable =
+    !scene.readOnly &&
+    !bar.task.readOnly &&
+    (!bar.task.series ||
+      !!(
+        binding?.writable(binding.roles?.recurringEventId) &&
+        binding.writable(binding.roles?.originalStart)
+      )) &&
+    bar.kind !== "summary" &&
+    (!binding || bar.task.storeKey !== undefined);
   return {
+    resource: editable && !!binding?.writable(binding.roles?.resource),
     start: editable && dates,
     end: editable && dates && (!binding || !!binding.roles?.end),
     title: editable && (!binding || binding.writable(binding.roles?.title)),
@@ -75,6 +97,7 @@ export function dragGanttDraft(
   mode: GanttGesture,
   dx: number,
   width: number,
+  targetTrack = bar.task.track,
 ): GanttDraft {
   if (mode === "progress")
     return {
@@ -84,31 +107,104 @@ export function dragGanttDraft(
           100,
           Math.max(
             0,
-            original.progress + (100 * dx) / Math.max(1, width * bar.width),
+            original.progress + (100 * dx) / Math.max(1, width * bar.fullWidth),
           ),
         ),
       ),
     };
-  const units =
-    Math.round((dx * scene.axis.width) / (Math.max(1, width) * scene.snap)) *
-    scene.snap;
-  const shifted = (text: string, amount: number) => {
-    const value = readScheduleInstant(text, scene.zone);
-    return value
-      ? wallText(
-          shiftTimelineWall(value.wall, scene.scale, amount),
-          value.dateOnly,
+  const start = readScheduleInstant(bar.task.start, scene.zone);
+  if (!start || dx === 0) return original;
+  const end = readScheduleInstant(bar.task.end, scene.zone);
+  const edge = mode === "end" && end ? end : start;
+  const delta = (dx * (scene.axis.end - scene.axis.start)) / Math.max(1, width);
+  const dayGrid = scene.scale !== "day";
+  const steps = scene.snap;
+  const increment = steps * (dayGrid ? SCHEDULE_DAY_MS : 15 * 60_000);
+  const midnight = (wall: number) => scheduleWallDayStart(wall, scene.zone);
+  const wall = (instant: number) => scheduleWallOf(instant, scene.zone);
+  const target = edge.instant + delta;
+  // Anchor custom multi-day increments on the active period, so scrolling cannot move the grid.
+  const origin = scene.axis.start - scene.view.offset;
+  const originDay = scheduleWallDay(wall(origin));
+  function snap(instant: number) {
+    if (!dayGrid)
+      return origin + Math.round((instant - origin) / increment) * increment;
+    const day = scheduleWallDay(wall(instant));
+    const floor =
+      originDay + Math.floor((day - originDay) / increment) * increment;
+    const left = midnight(floor),
+      right = midnight(floor + increment);
+    return instant - left < right - instant ? left : right;
+  }
+  const instant = snap(target);
+  const draft: GanttDraft = { ...original, instants: {} };
+  function set(key: "start" | "end", value: number, dayOnly: boolean) {
+    const local = wall(value);
+    draft[key] = wallText(
+      local,
+      dayOnly && value === midnight(scheduleWallDay(local)),
+    );
+    draft.instants![key] = value;
+  }
+  if (mode === "move") {
+    set("start", instant, start.dateOnly);
+    if (end) {
+      const dayAligned =
+        start.wall === scheduleWallDay(start.wall) &&
+        end.wall === scheduleWallDay(end.wall);
+      let until = instant + end.instant - start.instant;
+      if (dayGrid && dayAligned)
+        until = midnight(
+          scheduleWallDay(wall(instant)) + end.wall - start.wall,
+        );
+      else if (dayGrid && start.dateOnly && !end.dateOnly) {
+        // Mixed legacy data uses an exclusive end within a civil day. Keep its local wall time.
+        const endWall = end.wall + scheduleWallDay(wall(instant)) - start.wall;
+        until = readScheduleInstant(
+          new Date(endWall).toISOString().slice(0, -1),
+          scene.zone,
+        )!.instant;
+      }
+      set("end", until, end.dateOnly);
+    }
+  } else if (mode === "start" && end) {
+    const last = dayGrid
+      ? midnight(scheduleWallDay(end.wall - 1) - (steps - 1) * SCHEDULE_DAY_MS)
+      : end.instant - increment;
+    set("start", Math.min(instant, last), start.dateOnly);
+  } else if (mode === "end" && end) {
+    const first = dayGrid
+      ? midnight(scheduleWallDay(start.wall) + increment)
+      : start.instant + increment;
+    set("end", Math.max(instant, first), end.dateOnly);
+  }
+  const proposedStart = draft.instants?.start ?? start.instant;
+  const proposedEnd = draft.instants?.end ?? end?.instant ?? proposedStart;
+  if (proposedStart === undefined || proposedEnd === undefined) return draft;
+  const proposal =
+    mode === "move" &&
+    dayGrid &&
+    scene.workingDayMoves &&
+    start.dateOnly &&
+    end?.dateOnly
+      ? workingDayMove(
+          scene,
+          { start: start.instant, end: end.instant },
+          proposedStart,
         )
-      : text;
-  };
-  const draft = { ...original };
-  if (mode !== "end") draft.start = shifted(original.start, units);
-  if (mode !== "start" && original.end)
-    draft.end = shifted(original.end, units);
-  if (mode === "start" && draft.end && draft.start >= draft.end)
-    draft.start = shifted(draft.end, -scene.snap);
-  if (mode === "end" && draft.end <= draft.start)
-    draft.end = shifted(draft.start, scene.snap);
+      : { start: proposedStart, end: proposedEnd };
+  const permitted = ganttDropRange(
+    scene,
+    targetTrack,
+    targetTrack === bar.task.track ? bar.key : undefined,
+    proposal,
+    mode,
+  );
+  if (!permitted) return { ...draft, rejected: true };
+  if (permitted.start !== proposedStart)
+    set("start", permitted.start, start.dateOnly);
+  if (end && permitted.end !== proposedEnd)
+    set("end", permitted.end, end.dateOnly);
   return draft;
 }
 
@@ -171,12 +267,21 @@ export function saveGanttTask(
       local,
     );
   const bar = scene?.bars.get(key);
-  if (!scene || !bar || !runtime || scene.readOnly) return false;
+  if (draft.rejected || !scene || !bar || !runtime || scene.readOnly)
+    return false;
   const binding = ganttBinding(root, owner, runtime);
   if (!sameScheduleBinding(opened, binding)) return false;
   const access = ganttAccess(binding, scene, bar);
-  const changed = (Object.keys(draft) as (keyof GanttDraft)[]).filter(
-    (k) => draft[k] !== original[k],
+  const movedInstant = (key: "start" | "end") =>
+    draft.instants?.[key] !== original.instants?.[key]
+      ? draft.instants?.[key]
+      : undefined;
+  const changed = (
+    ["start", "end", "title", "progress", "resource"] as const
+  ).filter(
+    (k) =>
+      draft[k] !== original[k] ||
+      ((k === "start" || k === "end") && movedInstant(k) !== undefined),
   );
   if (!changed.length) return true;
   if (
@@ -186,23 +291,37 @@ export function saveGanttTask(
     draft.progress > 100
   )
     return false;
-  const date = (text: string, before: string, value: unknown) =>
-    text === before
-      ? value
-      : !text
-        ? null
-        : text.length === 10
-          ? text
-          : new Date(
-              readScheduleInstant(text, scene.zone)?.instant ?? NaN,
-            ).toJSON();
+  const date = (key: "start" | "end") => {
+    if (!changed.includes(key)) return bar.task[key];
+    const text = draft[key];
+    if (!text) return null;
+    if (text.length === 10) return text;
+    return new Date(
+      movedInstant(key) ??
+        readScheduleInstant(text, scene.zone)?.instant ??
+        NaN,
+    ).toJSON();
+  };
   const next = {
     ...bar.task,
+    resource: changed.includes("resource") ? draft.resource : bar.task.resource,
     title: draft.title,
-    start: date(draft.start, original.start, bar.task.start),
-    end: date(draft.end, original.end, bar.task.end),
+    start: date("start"),
+    end: date("end"),
     progress: draft.progress,
   };
+  // A date-only start widens a timed end to the next midnight. When an hour edit needs
+  // finer precision, represent the latest start at its actual midnight in the same write.
+  if (
+    scene.scale === "day" &&
+    changed.includes("end") &&
+    movedInstant("end") !== undefined
+  ) {
+    const start = readScheduleInstant(next.start, scene.zone);
+    const end = readScheduleInstant(next.end, scene.zone);
+    if (start?.dateOnly && end && !end.dateOnly)
+      next.start = new Date(start.instant).toISOString();
+  }
   if (
     !readScheduleSpan(next, {
       timeZone: scene.zone,
@@ -212,9 +331,55 @@ export function saveGanttTask(
     (draft.end && !next.end)
   )
     return false;
+  if (
+    changed.includes("start") ||
+    changed.includes("end") ||
+    changed.includes("resource")
+  ) {
+    const target = changed.includes("resource")
+      ? [...scene.trackOf.values()].find(
+          (track) => track.events && track.resource === draft.resource,
+        )
+      : scene.trackOf.get(bar.task.track);
+    if (
+      changed.includes("resource") &&
+      scene.scheduleMode === "single" &&
+      target?.events?.some((event) => event.start)
+    )
+      return false;
+    if (
+      !target ||
+      target.readOnly ||
+      (changed.includes("resource") && (target.summary || !target.resource))
+    )
+      return false;
+    const from = readScheduleInstant(next.start, scene.zone)?.instant;
+    const to = readScheduleInstant(next.end, scene.zone)?.instant ?? from;
+    if (from == null || to == null) return false;
+    const editMode =
+      changed.includes("start") && !changed.includes("end")
+        ? "start"
+        : changed.includes("end") && !changed.includes("start")
+          ? "end"
+          : "move";
+    const permitted = ganttDropRange(
+      scene,
+      target.key,
+      target.key === bar.task.track ? bar.key : undefined,
+      { start: from, end: to },
+      editMode,
+    );
+    if (!permitted || permitted.start !== from || permitted.end !== to)
+      return false;
+  }
   if (binding) {
     const roles = binding.roles;
-    if (!roles) return false;
+    if (
+      !roles ||
+      bar.task.storeKey === undefined ||
+      original.storeKey !== bar.task.storeKey
+    )
+      return false;
     const fields = Object.fromEntries(changed.map((k) => [roles[k], next[k]]));
     // 기간 변경은 양쪽 필드를 같은 쓰기로 판정한다. 끄는 도중 한쪽이 삭제되거나 계산식이 되면 전부 거절된다.
     if (changed.includes("start") || changed.includes("end")) {
@@ -222,17 +387,299 @@ export function saveGanttTask(
       fields[roles.start] = next.start;
       if (roles.end) fields[roles.end] = next.end;
     }
+    if (bar.task.series) {
+      const series = roles.recurringEventId,
+        originalStart = roles.originalStart;
+      if (
+        !series ||
+        !originalStart ||
+        !runtime.schedule ||
+        !roles.start ||
+        !bar.task.occurrenceStart
+      )
+        return false;
+      const exception: Record<string, unknown> = {
+        [series]: bar.task.series,
+        [originalStart]: bar.task.occurrenceStart,
+        [roles.start]: next.start,
+      };
+      for (const role of [
+        "end",
+        "title",
+        "progress",
+        "resource",
+        "color",
+      ] as const) {
+        const field = roles[role];
+        if (field && next[role] != null && binding.writable(field))
+          exception[field] = next[role];
+      }
+      if (
+        !runtime.schedule.append(binding.collectionId, exception, undefined, {
+          atomic: true,
+        }).ok
+      )
+        return false;
+    } else if (
+      !runtime.schedule?.updateMany(
+        binding.collectionId,
+        [{ key: bar.task.storeKey, fields }],
+        {
+          storeKeys: true,
+          atomic: true,
+        },
+      ).ok
+    )
+      return false;
+  } else {
+    if (!runtime.setRuntimeProps) return false;
+    const track = scene.trackOf.get(bar.task.track);
+    if (track?.events) {
+      const events = track.events.map((event) =>
+        event.key === key ? next : event,
+      );
+      runtime.setRuntimeProps(owner, {
+        ganttEdits: { ...local, [track.key]: { ...track, events } },
+      });
+    } else {
+      runtime.setRuntimeProps(owner, { ganttEdits: { ...local, [key]: next } });
+      if (ownerNode) updateSampleCells(root, ownerNode, runtime, key, next);
+    }
+  }
+  runtime.handlersOf(owner).onEventChange?.(key, next.start, next.end);
+  return true;
+}
+
+/** Derive both endpoints from the same local calendar and snap interval as the time axis. */
+export function ganttSlot(
+  scene: GanttScene,
+  first: number,
+  last: number,
+  title: string,
+): GanttDraft {
+  const wholeDay = scene.scale !== "day";
+  const origin = scene.axis.start - scene.view.offset;
+  const interval = scene.snap * (wholeDay ? SCHEDULE_DAY_MS : 15 * 60_000);
+  // Timed slots use elapsed instants so the two repeated hours at a DST fold stay distinct.
+  const coordinate = (instant: number) =>
+    wholeDay ? scheduleWallDay(scheduleWallOf(instant, scene.zone)) : instant;
+  const base = coordinate(origin);
+  const slot = (fraction: number) => {
+    const position =
+      scene.axis.start +
+      Math.min(0.999999, Math.max(0, fraction)) *
+        (scene.axis.end - scene.axis.start);
+    return (
+      base + Math.floor((coordinate(position) - base) / interval) * interval
+    );
+  };
+  const instant = (position: number) =>
+    wholeDay ? scheduleWallDayStart(position, scene.zone) : position;
+  const start = instant(slot(Math.min(first, last))),
+    end = instant(slot(Math.max(first, last)) + interval);
+  return {
+    title,
+    start: wallText(scheduleWallOf(start, scene.zone), wholeDay),
+    end: wallText(scheduleWallOf(end, scene.zone), wholeDay),
+    instants: { start, end },
+    progress: 0,
+  };
+}
+
+export function createGanttSchedule(
+  root: CatalogCompositionRoot,
+  owner: string,
+  runtime: CatalogDomRuntime,
+  trackKey: string | undefined,
+  opened: ReturnType<typeof ganttBinding>,
+  initial: GanttDraft,
+  draft: GanttDraft,
+) {
+  const table = root.domInputs.get(owner);
+  const edits = ganttEdits(runtime, owner);
+  const scene =
+    table &&
+    tableTimelineScene(table.props, root.environmentLocale, Date.now(), edits);
+  const binding = ganttBinding(root, owner, runtime);
+  if (!scene || scene.readOnly || !sameScheduleBinding(opened, binding))
+    return false;
+  const track =
+    trackKey === undefined ? undefined : scene.trackOf.get(trackKey);
+  if (trackKey !== undefined && (!track || track.readOnly || track.summary))
+    return false;
+  if (
+    track &&
+    scene.scheduleMode === "single" &&
+    (track.events ?? [track]).some((event) => event.start)
+  )
+    return false;
+  const zone = scene.zone;
+  function endpoint(key: "start" | "end") {
+    const read = readScheduleInstant(draft[key], zone);
+    const exact = draft.instants?.[key];
+    return read &&
+      exact !== undefined &&
+      scheduleWallOf(exact, zone) === read.wall
+      ? { ...read, instant: exact }
+      : read;
+  }
+  const from = endpoint("start"),
+    to = endpoint("end");
+  if (
+    !from ||
+    !to ||
+    to.instant < from.instant ||
+    !Number.isFinite(draft.progress) ||
+    draft.progress < 0 ||
+    draft.progress > 100
+  )
+    return false;
+  if (
+    track &&
+    !ganttDropRange(
+      scene,
+      track.key,
+      undefined,
+      { start: from.instant, end: to.instant },
+      "create",
+    )
+  )
+    return false;
+  const start = from.dateOnly
+    ? draft.start
+    : new Date(from.instant).toISOString();
+  const end = to.dateOnly ? draft.end : new Date(to.instant).toISOString();
+  // For a one-task row fill its empty dates. A resource owns multiple independent schedule records.
+  if (
+    binding &&
+    track &&
+    !track.events &&
+    readScheduleInstant(track.start, zone)
+  )
+    return false;
+  let key = trackKey;
+  if (binding) {
+    const { roles, writable } = binding;
+    if (!runtime.schedule || !binding.datesWritable || !roles?.start)
+      return false;
+    const fields: Record<string, unknown> = { [roles.start]: start };
+    if (roles.end) fields[roles.end] = end;
+    const filling = track !== undefined && !track.events;
+    for (const role of ["title", "progress"] as const) {
+      const field = roles[role],
+        changed = initial[role] !== draft[role];
+      if (changed && !writable(field)) return false;
+      if (field && writable(field) && (!filling || changed))
+        fields[field] = draft[role];
+    }
+    if (track?.events) {
+      if (!roles.resource || !writable(roles.resource)) return false;
+      fields[roles.resource] = track.resource;
+    }
+    if (track && !track.events) {
+      if (
+        !track.storeKey ||
+        track.storeKey !== draft.storeKey ||
+        !runtime.schedule.updateMany(
+          binding.collectionId,
+          [{ key: track.storeKey, fields }],
+          { storeKeys: true, atomic: true },
+        ).ok
+      )
+        return false;
+    } else {
+      const added = runtime.schedule.append(
+        binding.collectionId,
+        fields,
+        undefined,
+        { atomic: true },
+      );
+      if (!added.ok) return false;
+      key = added.key;
+    }
+  } else {
+    if (!track || !runtime.setRuntimeProps) return false;
+    if (track.events || readScheduleInstant(track.start, zone)) {
+      key = crypto.randomUUID();
+      const event = {
+        key,
+        start,
+        end,
+        title: draft.title,
+        progress: draft.progress,
+      };
+      const { events = [track], ...row } = track;
+      runtime.setRuntimeProps(owner, {
+        ganttEdits: {
+          ...edits,
+          [track.key]: { ...row, events: [...events, event] },
+        },
+      });
+    } else {
+      const next = {
+        ...track,
+        start,
+        end,
+        title: draft.title,
+        progress: draft.progress,
+      };
+      runtime.setRuntimeProps(owner, {
+        ganttEdits: { ...edits, [track.key]: next },
+      });
+      updateSampleCells(root, table!, runtime, track.key, next);
+    }
+  }
+  runtime.handlersOf(owner).onEventChange?.(key, start, end);
+  return true;
+}
+
+export function deleteGanttSchedule(
+  root: CatalogCompositionRoot,
+  owner: string,
+  runtime: CatalogDomRuntime,
+  original: GanttBar,
+  opened: ReturnType<typeof ganttBinding>,
+) {
+  const table = root.domInputs.get(owner);
+  const edits = ganttEdits(runtime, owner);
+  const scene =
+    table &&
+    tableTimelineScene(table.props, root.environmentLocale, Date.now(), edits);
+  const bar = scene?.bars.get(original.key);
+  const binding = ganttBinding(root, owner, runtime);
+  if (
+    !scene ||
+    !bar ||
+    bar.task.series ||
+    !sameScheduleBinding(opened, binding) ||
+    !ganttAccess(binding, scene, bar).start ||
+    bar.task.storeKey !== original.task.storeKey
+  )
+    return false;
+  if (binding) {
     if (
-      !runtime.schedule?.updateMany(binding.collectionId, [{ key, fields }], {
-        atomic: true,
+      !bar.task.storeKey ||
+      !runtime.schedule?.remove(binding.collectionId, [bar.task.storeKey], {
+        storeKeys: true,
       }).ok
     )
       return false;
   } else {
     if (!runtime.setRuntimeProps) return false;
-    runtime.setRuntimeProps(owner, { ganttEdits: { ...local, [key]: next } });
-    if (ownerNode) updateSampleCells(root, ownerNode, runtime, key, next);
+    const track = scene.trackOf.get(bar.task.track);
+    if (track?.events) {
+      const events = track.events.filter((event) => event.key !== bar.key);
+      runtime.setRuntimeProps(owner, {
+        ganttEdits: { ...edits, [track.key]: { ...track, events } },
+      });
+    } else {
+      const next = { ...bar.task, start: null, end: null };
+      runtime.setRuntimeProps(owner, {
+        ganttEdits: { ...edits, [bar.key]: next },
+      });
+      updateSampleCells(root, table!, runtime, bar.key, next);
+    }
   }
-  runtime.handlersOf(owner).onEventChange?.(key, next.start, next.end);
+  runtime.handlersOf(owner).onEventChange?.(bar.key, null, null);
   return true;
 }

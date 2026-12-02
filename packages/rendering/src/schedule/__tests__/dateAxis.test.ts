@@ -176,7 +176,7 @@ describe("layoutDateAxisRows", () => {
   };
 
   it("tasks · milestone · summary of the children · cut bars · nothing outside", () => {
-    expect(bar("g")).toEqual([0, "summary", 0, 100, 0, false, false]);
+    expect(bar("g")).toEqual([0, "summary", 0, 100, 25, false, false]);
     expect(bar("t1")).toEqual([1, "task", 0, 40, 20, false, false]);
     expect(bar("t2")).toEqual([2, "task", 60, 40, 0, false, false]);
     expect(bar("m")).toEqual([3, "milestone", 100, 0, 0, false, false]);

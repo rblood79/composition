@@ -1,3 +1,5 @@
+import { GANTT_GROUP_TEMPLATE } from "../document/ganttOrigins";
+import { catalogRowDisplay } from "../document/types";
 import { catalogActionBadgeNodeLayout } from "../rule/actionBadge";
 import { FILTER_BAR_ORIGIN_ID } from "../document/filterBarOrigins";
 import { catalogFilterBarCollection } from "./filterBar";
@@ -5014,7 +5016,7 @@ export class CatalogCompositionRoot {
     //  out: a virtual grid's columns are the `GridLayout`'s — `rewrap`.)
     const source = this.runtime.graph.getEntry(record.sourceId as never);
     const derived =
-      source?.kind === "node" && source.rowDisplay?.mode === "virtual"
+      source?.kind === "node" && catalogRowDisplay(source)?.mode === "virtual"
         ? { ...own, _rowDisplay: "virtual" }
         : own;
     // (A Tree row box's written padding · gap — on the record, so an undo of the item's write
@@ -8292,9 +8294,15 @@ export class CatalogCompositionRoot {
   ): NodeId | "scan" | undefined {
     const path = parent.instancePath;
     const childPath = child.instancePath;
+    // The displayed parent of an older Gantt is its library group. The authored edge
+    // still leads to the original Table, whose record id must survive a partial refresh.
+    const source =
+      child.sourceId === GANTT_GROUP_TEMPLATE
+        ? childPath.at(-1)
+        : child.sourceId;
     if (
       childPath.length !== path.length + 1 ||
-      childPath[path.length] !== child.sourceId ||
+      childPath[path.length] !== source ||
       !path.every((id, index) => childPath[index] === id)
     )
       return undefined;
@@ -8302,13 +8310,12 @@ export class CatalogCompositionRoot {
     if (entry?.kind !== "node") return "scan";
     return entry.descendantOverrides.some(
       (override) =>
-        (override.kind === "replace" &&
-          override.replacementId === child.sourceId) ||
+        (override.kind === "replace" && override.replacementId === source) ||
         (override.kind === "fillSlot" &&
-          override.childIds.includes(child.sourceId as NodeId)),
+          override.childIds.includes(source as NodeId)),
     )
       ? "scan"
-      : (child.sourceId as NodeId);
+      : (source as NodeId);
   }
 
   /**

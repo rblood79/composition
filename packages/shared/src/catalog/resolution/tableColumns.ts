@@ -1,4 +1,10 @@
-import type { TimelineBoundWindow } from "./tableTimelineSource";
+import { resolveScheduleTimeZone } from "../../collections/scheduleSpan";
+import { ganttLaneHeight } from "../rule/tableTimeline";
+import { ganttLanes } from "../runtime/ganttLanes";
+import {
+  orderGanttHierarchy,
+  type TimelineBoundWindow,
+} from "./tableTimelineSource";
 import { tableTimelineSource } from "./tableTimelineSource";
 /**
  * ADR-315 Phase 4 — a Table's column projection (breakdown §5.3 · §4.5): which of its authored
@@ -81,6 +87,10 @@ export const CATALOG_COLUMN_PROJECTION_PROPS: ReadonlySet<string> = new Set([
   "axisStart",
   "axisEnd",
   "snapUnits",
+  "workingDayMoves",
+  "holidays",
+  "nonWorkingDays",
+  "overlapPolicy",
   "axisZoom",
   "isReadOnly",
   "timeZone",
@@ -174,6 +184,7 @@ export interface CatalogTableColumnState {
 }
 
 interface ColumnsNode<T> {
+  readonly visual?: Readonly<Record<string, unknown>>;
   readonly sourceId?: string;
   readonly props: Readonly<Record<string, unknown>>;
   readonly children: readonly T[];
@@ -384,6 +395,7 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
     node: T,
     props: Readonly<Record<string, unknown>> | undefined,
     children?: (held: readonly T[]) => readonly T[],
+    minHeight = 0,
   ): T => {
     const layers = layersOf(node);
     const next = children?.(kidsOf(node));
@@ -399,6 +411,17 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
           : layer.children.slice(1);
       built = {
         ...layer,
+        ...(minHeight
+          ? {
+              visual: {
+                ...layer.visual,
+                minHeight: Math.max(
+                  Number(layer.visual?.minHeight) || 0,
+                  minHeight,
+                ),
+              },
+            }
+          : {}),
         ...(props ? { props: { ...layer.props, ...props } } : {}),
         children: built ? [built, ...rest] : rest,
       };
@@ -477,10 +500,40 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
     (child) => typeOf(child) === "TableBody" || typeOf(child) === "TableFooter",
   );
   const isRow = (row: T) => !row.rowKept && typeOf(row) === "Row";
-  const rows = bodies.flatMap((body) => kidsOf(body).filter(isRow));
   // Only the first timeline column draws the axis, including documents authored with duplicates.
   const axisPlace = columns.findIndex(
     (column) => propsOf(column).columnKind === "timeline",
+  );
+  const rowKey = (row: T) => String(propsOf(row).id ?? row.sourceId ?? "");
+  const reordered = new Map<T, readonly T[]>();
+  const moves = state?.timeline?.moves;
+  if (!boundRows && axisPlace >= 0 && moves?.length) {
+    for (const body of bodies) {
+      if (typeOf(body) !== "TableBody") continue;
+      const sorted = orderGanttHierarchy(
+        kidsOf(body).filter(isRow),
+        moves,
+        rowKey,
+        (row) => kidsOf(row).filter(isRow),
+        (row, children) => {
+          const old = kidsOf(row).filter(isRow);
+          return old.length === children.length &&
+            children.every((child, i) => old[i] === child)
+            ? row
+            : rebuilt(row, undefined, (held) => [
+                ...held.filter((node) => !isRow(node)),
+                ...children,
+              ]);
+        },
+      );
+      reordered.set(body, [
+        ...kidsOf(body).filter((node) => !isRow(node)),
+        ...sorted,
+      ]);
+    }
+  }
+  const rows = bodies.flatMap((body) =>
+    (reordered.get(body) ?? kidsOf(body)).filter(isRow),
   );
   const axis =
     axisPlace < 0
@@ -497,6 +550,28 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
             state?.timeline,
           ),
         );
+
+  const ganttHeights = new Map<string, number>();
+  if (axis && boundRows) {
+    const zone = resolveScheduleTimeZone(propsOf(columns[axisPlace]!).timeZone);
+    const measure = (rows: readonly import("./resolver").CatalogBoundRow[]) => {
+      for (const row of rows) {
+        if ((row.scheduleEvents?.length ?? 0) > 1) {
+          const intervals = row.scheduleEvents!.map((event) => ({
+            key: event.key,
+            start: event.dateAxis?.start,
+            end: event.dateAxis?.end,
+          }));
+          ganttHeights.set(
+            row.key,
+            ganttLaneHeight(ganttLanes(intervals, zone).count),
+          );
+        }
+        if (row.children) measure(row.children);
+      }
+    };
+    measure(boundRows.shown);
+  }
 
   // Columns a spanning Cell covers are one group (union-find over the column places).
   const group = columns.map((_, index) => index);
@@ -640,6 +715,14 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
     (moved ? places : columns.map((_, index) => index)).map((place) =>
       rebuilt(columns[place]!, {
         [CATALOG_COLUMN_PLACE_PROP]: place,
+        ...(axis && keys[place] === "task"
+          ? {
+              catalogGanttSplitter: true,
+              ...(state?.timeline?.treeWidth
+                ? { width: state.timeline.treeWidth }
+                : {}),
+            }
+          : {}),
         ...(place === axisPlace ? { catalogTimelinePart: "header" } : {}),
         // (ADR-315 Phase 5 — the outer grouped Column (a tree's first shown Column — 5d): RAC's
         //  `treeColumn`, its cells hold the rows' expand button.)
@@ -724,35 +807,46 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
           place += span;
           const says = typeof status === "string" && !said && !!column;
           if (says) said = true;
-          return rebuilt(cell, {
-            ...(axis && place - span === axisPlace
-              ? { catalogTimelinePart: String(props.id ?? row.sourceId ?? "") }
-              : {}),
-            ...(key !== undefined && edited.has(key)
-              ? { [CATALOG_CELL_EDITED_PROP]: true }
-              : {}),
-            ...(says ? { [CATALOG_CELL_ROW_EDIT_PROP]: status } : {}),
-            ...(says && typeof note === "string"
-              ? { [CATALOG_CELL_ROW_EDIT_NOTE_PROP]: note }
-              : {}),
-            ...(key !== undefined && runs.has(key)
-              ? { [CATALOG_CELL_STRIPE_PROP]: runStripe }
-              : {}),
-            ...(merging
-              ? {
-                  [CATALOG_CELL_LINE_PROP]:
-                    key !== undefined && down.has(key) ? "none" : "bottom",
-                  ...(key !== undefined && up.has(key)
-                    ? { [CATALOG_CELL_MERGED_PROP]: true }
-                    : {}),
-                }
-              : {}),
-            ...(keyed && column !== undefined
-              ? { [CATALOG_CELL_COLUMN_PROP]: column }
-              : {}),
-          });
+          return rebuilt(
+            cell,
+            {
+              ...(axis && key === "task"
+                ? { catalogGanttTreeRow: rowKey(row) }
+                : {}),
+              ...(axis && place - span === axisPlace
+                ? {
+                    catalogTimelinePart: String(props.id ?? row.sourceId ?? ""),
+                  }
+                : {}),
+              ...(key !== undefined && edited.has(key)
+                ? { [CATALOG_CELL_EDITED_PROP]: true }
+                : {}),
+              ...(says ? { [CATALOG_CELL_ROW_EDIT_PROP]: status } : {}),
+              ...(says && typeof note === "string"
+                ? { [CATALOG_CELL_ROW_EDIT_NOTE_PROP]: note }
+                : {}),
+              ...(key !== undefined && runs.has(key)
+                ? { [CATALOG_CELL_STRIPE_PROP]: runStripe }
+                : {}),
+              ...(merging
+                ? {
+                    [CATALOG_CELL_LINE_PROP]:
+                      key !== undefined && down.has(key) ? "none" : "bottom",
+                    ...(key !== undefined && up.has(key)
+                      ? { [CATALOG_CELL_MERGED_PROP]: true }
+                      : {}),
+                  }
+                : {}),
+              ...(keyed && column !== undefined
+                ? { [CATALOG_CELL_COLUMN_PROP]: column }
+                : {}),
+            },
+            undefined,
+            ganttHeights.get(rowKey(row)),
+          );
         });
       },
+      ganttHeights.get(rowKey(row)),
     );
   };
   /** A body row as drawn: projected (the columns moved · pinned · hidden), its detail rows spanning. */
@@ -837,7 +931,7 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
                 tableOwnProps.showEditMarks === true) &&
               bodies.includes(child)
             ? rebuilt(child, undefined, (bodyRows) =>
-                bodyRows.map((row) =>
+                (reordered.get(child) ?? bodyRows).map((row) =>
                   isRow(row)
                     ? // (A footer's totals row keeps its own line — the Table's part value is a
                       //  body Row's.)

@@ -43,10 +43,18 @@ export const DATE_AXIS_ROLES = {
   },
   resource: {
     fieldTypes: ["string", "reference"],
-    components: ["EventCalendar"],
+    components: ["EventCalendar", "Gantt"],
   },
   progress: { fieldTypes: ["number"], components: ["Gantt"] },
   predecessors: { fieldTypes: ["array"], components: ["Gantt"] },
+  baselineStart: { fieldTypes: ["date"], components: ["Gantt"] },
+  baselineEnd: { fieldTypes: ["date"], components: ["Gantt"] },
+  readOnly: { fieldTypes: ["boolean"], components: ["Gantt"] },
+  draggable: { fieldTypes: ["boolean"], components: ["Gantt"] },
+  resizable: { fieldTypes: ["boolean"], components: ["Gantt"] },
+  recurrence: { fieldTypes: ["string"], components: ["Gantt"] },
+  recurringEventId: { fieldTypes: ["string"], components: ["Gantt"] },
+  originalStart: { fieldTypes: ["date"], components: ["Gantt"] },
 } as const satisfies Record<string, DateAxisRoleDef>;
 
 export type DateAxisRole = keyof typeof DATE_AXIS_ROLES;

@@ -408,6 +408,14 @@ export interface PropertyDataBinding {
     resource?: string;
     progress?: string;
     predecessors?: string;
+    baselineStart?: string;
+    baselineEnd?: string;
+    readOnly?: string;
+    draggable?: string;
+    resizable?: string;
+    recurrence?: string;
+    recurringEventId?: string;
+    originalStart?: string;
   };
   /**
    * 데이터 경로 — **read 호환 전용 (오소링 UI 제거됨, 2026-07-24)**.

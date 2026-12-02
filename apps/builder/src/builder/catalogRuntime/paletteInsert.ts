@@ -1,3 +1,4 @@
+import { GANTT_GROUP_ID } from "../../../../../packages/shared/src/catalog/document/ganttOrigins";
 import { getReusableOriginId } from "../../../../../packages/shared/src/catalog/componentCatalog";
 import { insertNodes } from "../../../../../packages/shared/src/catalog/commands";
 import type { CatalogCommand } from "../../../../../packages/shared/src/catalog/commands/compose";
@@ -172,7 +173,7 @@ export function catalogPaletteInsertPlan(
 ): CatalogPaletteInsertPlan | { command?: undefined; refusal: unknown } {
   const gantt = type === "Table" && initialProps?.schedulePreset === "gantt";
   const definitionId = gantt
-    ? "lib:definition:origin-component-gantt"
+    ? GANTT_GROUP_ID
     : catalogPaletteDefinitionId(host.graph.library, type);
   const props = catalogCreationProps(
     host.graph,

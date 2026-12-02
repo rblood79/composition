@@ -1,20 +1,12 @@
-import { shiftTimelineWall } from "./tableTimelineDates";
+import { ganttScheduleTracks } from "./ganttScheduleTracks";
+import { DateFormatter } from "@internationalized/date";
+import { ganttTimeAxis, timelineDayText } from "./tableTimelineDates";
 import {
-  CalendarDate,
-  DateFormatter,
-  getDayOfWeek,
-  isWeekend,
-} from "@internationalized/date";
-import {
-  createDateAxis,
-  dateAxisTicks,
-  dateAxisWeekends,
   dateAxisX,
   DATE_AXIS_SCALES,
   layoutDateAxisRows,
   type DateAxisScale,
   type DateAxisRow,
-  type DateAxisTick,
 } from "@composition/rendering/schedule/dateAxis";
 import {
   readScheduleInstant,
@@ -22,6 +14,7 @@ import {
   resolveScheduleTimeZone,
   scheduleWallDay,
   scheduleWallOf,
+  scheduleWallDayStart,
   SCHEDULE_DAY_MS,
 } from "../../collections/scheduleSpan";
 import type { TimelineTableSource } from "../resolution/tableTimelineSource";
@@ -38,26 +31,27 @@ const memory = new WeakMap<
     scene: ReturnType<typeof layout>;
   }
 >();
-const sunday = new CalendarDate(2024, 1, 7);
 
 function layout(
   source: TimelineTableSource,
-  day: number,
+  now: number,
   zone: string,
   locale: string,
   edits?: GanttEdits,
 ) {
+  const hidden = new Set(source.hidden);
   const scale = DATE_AXIS_SCALES.includes(source.scale as DateAxisScale)
     ? (source.scale as DateAxisScale)
     : "day";
+  const day = scheduleWallDay(scheduleWallOf(now, zone));
   const visible = edits
     ? source.rows.map((t) => ({ ...t, ...edits[t.key] }))
     : source.rows;
-  const tasks =
+  const tracks =
     source.before?.length || source.after?.length
       ? [...(source.before ?? []), ...visible, ...(source.after ?? [])]
       : visible;
-  const rows: DateAxisRow[] = tasks.map((task) => {
+  function axisRow(task: TimelineTask): DateAxisRow {
     const result = readScheduleSpan(task, {
       timeZone: zone,
       defaultDurationMinutes: 0,
@@ -67,81 +61,120 @@ function layout(
       key: task.key,
       parentKey: task.parentKey,
       summary: task.summary,
-      progress: Number(task.progress) || 0,
+      progress: task.progress == null ? undefined : Number(task.progress),
       predecessors: Array.isArray(task.predecessors)
         ? task.predecessors.map(String)
         : undefined,
       ...(result.ok
         ? {
-            start: result.span.wallStart,
-            end: result.span.wallEnd,
-            startInstant: result.span.start,
-            endInstant: result.span.end,
+            start: result.span.start,
+            end: result.span.end,
           }
         : {}),
     };
-  });
-  const start =
+  }
+
+  const legacyEnd = readScheduleInstant(source.end, zone);
+  const anchor =
     readScheduleInstant(source.start, zone)?.wall ??
-    readScheduleInstant(visible[0]?.start, zone)?.wall ??
-    day;
-  const authoredEnd = readScheduleInstant(source.end, zone)?.wall;
-  const end =
-    authoredEnd !== undefined && authoredEnd > start
-      ? authoredEnd
-      : start + 7 * SCHEDULE_DAY_MS;
-  const baseAxis = createDateAxis({
+    (legacyEnd ? legacyEnd.wall - SCHEDULE_DAY_MS : day);
+  const zoom = source.zoom ?? 1;
+  const {
+    axis,
+    major,
+    minor,
+    weekends,
+    activeStart,
+    activeEnd,
+    firstDay,
+    offDays,
+    duration,
+    offset,
+  } = ganttTimeAxis(
     scale,
-    start,
-    end,
-    firstDayOfWeek: (7 - getDayOfWeek(sunday, locale)) % 7,
-    unitWidth: 1,
-  });
-  const visibleUnits = baseAxis.width / (source.zoom ?? 1);
-  const axis =
-    visibleUnits === baseAxis.width
-      ? baseAxis
-      : {
-          ...createDateAxis({
-            ...baseAxis,
-            end: shiftTimelineWall(
-              baseAxis.start,
-              scale,
-              Math.ceil(visibleUnits),
-            ),
-          }),
-          width: visibleUnits,
-        };
-  const ticks = dateAxisTicks(axis);
+    anchor,
+    zoom,
+    source.offset,
+    zone,
+    locale,
+    source.nonWorkingDays,
+    source.holidays,
+    hidden.has("infinite"),
+  );
   const dateFormat = (options: Intl.DateTimeFormatOptions) =>
-    new DateFormatter(locale, { ...options, timeZone: "UTC" });
-  const upper = dateFormat(
-    scale === "day" || scale === "week"
-      ? { month: "short", year: "numeric" }
-      : { year: "numeric" },
-  );
-  const lower = dateFormat(
-    scale === "year"
-      ? { year: "numeric" }
-      : scale === "month"
-        ? { month: "short" }
-        : scale === "week"
-          ? { month: "numeric", day: "numeric" }
-          : { day: "numeric" },
-  );
-  const tick = (tier: "major" | "minor") => (t: DateAxisTick) => ({
-    x: t.x / axis.width,
-    width: t.width / axis.width,
-    label:
-      tier === "minor" && scale === "quarter"
-        ? "Q" + (1 + Math.floor(new Date(t.start).getUTCMonth() / 3))
-        : (tier === "major" ? upper : lower).format(new Date(t.start)),
-  });
-  const weekDays = Array.from({ length: 7 }, (_, i) => i).filter((i) =>
-    isWeekend(sunday.add({ days: i }), locale),
-  );
+    new DateFormatter(locale, { ...options, timeZone: zone });
+  const tasks = ganttScheduleTracks(tracks, axis.start, axis.end, zone);
+  const rows = tasks.map(axisRow);
+  const trackOf = new Map(tracks.map((task) => [task.key, task]));
+  const byTrack = new Map<string, string[]>();
+  type Outside = {
+    key: string;
+    side: "left" | "right";
+    anchor: string;
+    instant: number;
+    title: string;
+  };
+  const offscreen = new Map<string, Outside[]>();
+  const baselines = new Map<
+    string,
+    {
+      x: number;
+      width: number;
+      milestone: boolean;
+      lane: number;
+      lanes: number;
+      rangeLabel: string;
+      variance?: "on-time" | "early" | "late";
+    }[]
+  >();
+  function addBaseline(
+    track: string,
+    task: TimelineTask,
+    lane: number,
+    lanes: number,
+  ) {
+    if (task.recurrence) return;
+    const start = readScheduleInstant(task.baselineStart, zone)?.instant;
+    const end = readScheduleInstant(task.baselineEnd, zone)?.instant;
+    if (
+      start == null ||
+      end == null ||
+      end < start ||
+      end < axis.start ||
+      start >= axis.end
+    )
+      return;
+    const x = Math.max(0, dateAxisX(axis, start)) / axis.width;
+    const right = Math.min(1, dateAxisX(axis, end) / axis.width);
+    const actual = readScheduleInstant(task.end, zone)?.instant;
+    const items = baselines.get(track) ?? [];
+    items.push({
+      x,
+      width: Math.max(0, right - x),
+      milestone: start === end,
+      rangeLabel:
+        task.title +
+        ", " +
+        fullDate.formatRange(new Date(start), new Date(end)),
+      lane,
+      lanes,
+      variance:
+        actual == null
+          ? undefined
+          : actual === end
+            ? "on-time"
+            : actual > end
+              ? "late"
+              : "early",
+    });
+    baselines.set(track, items);
+  }
   const result = layoutDateAxisRows(axis, rows, {
     rowHeight: 1,
+    rowCenter: (index) =>
+      tasks[index]!.trackIndex +
+      (tasks[index]!.lane + 0.5) / tasks[index]!.lanes,
+    summaryRows: source.summaryRows?.map(axisRow),
     gap: (8 * axis.width) / 560,
   });
   const fullDate = dateFormat({
@@ -158,31 +191,74 @@ function layout(
   });
   const bars = new Map(
     result.bars.flatMap((bar, i) => {
-      if (!bar) return [];
+      const raw = tasks[i]!;
+      addBaseline(raw.track, raw, raw.lane, raw.lanes);
+      if (!bar) {
+        const span = result.spans.get(raw.key);
+        if (span) {
+          const side = span.startAt >= axis.end ? "right" : "left";
+          const nearest =
+            side === "right"
+              ? span.startAt
+              : Math.max(span.startAt, span.endAt - 1);
+          const chips = offscreen.get(raw.track) ?? [];
+          const item = {
+            key: raw.key,
+            side,
+            instant: nearest,
+            anchor: timelineDayText(scheduleWallOf(nearest, zone)),
+            title: raw.title,
+          } as const;
+          const index = chips.findIndex((chip) => chip.side === side);
+          if (index < 0) chips.push(item);
+          else if (
+            side === "right"
+              ? nearest < chips[index]!.instant
+              : nearest > chips[index]!.instant
+          )
+            chips[index] = item;
+          offscreen.set(raw.track, chips);
+        }
+        return [];
+      }
+      if (bar.kind === "summary" && hidden.has("summary")) return [];
+      const keys = byTrack.get(raw.track) ?? [];
+      keys.push(bar.key);
+      byTrack.set(raw.track, keys);
       const span = result.spans.get(bar.key)!;
-      const raw = tasks[i]!,
-        row = rows[i]!;
+
       const task =
         bar.kind === "summary"
           ? {
               ...raw,
+              progress: span.hasProgress
+                ? Math.round(span.completed / span.weight)
+                : undefined,
               start: new Date(span.startAt).toISOString(),
               end: new Date(span.endAt).toISOString(),
             }
           : raw;
       const timed = readScheduleInstant(task.start, zone)?.dateOnly === false;
       const format = timed ? dateTime : fullDate;
+      const fullStart = bar.clippedStart ? dateAxisX(axis, span.start) : bar.x;
+      const fullEnd = bar.clippedEnd
+        ? dateAxisX(axis, span.end)
+        : bar.x + bar.width;
       const extent = [span.start, span.end];
       const label = [
         task.title,
         ...new Set(extent.map((v) => format.format(new Date(v)))),
-        ...(task.progress !== undefined ? [String(row.progress) + "%"] : []),
+        ...(task.progress !== undefined ? [String(task.progress) + "%"] : []),
       ].join(", ");
       return [
         [
           bar.key,
           {
             ...bar,
+            lane: raw.lane,
+            lanes: raw.lanes,
+            fullX: fullStart / axis.width,
+            fullWidth: (fullEnd - fullStart) / axis.width,
             x: bar.x / axis.width,
             width: bar.width / axis.width,
             progressWidth: bar.progressWidth / axis.width,
@@ -193,30 +269,70 @@ function layout(
       ] as const;
     }),
   );
-  const marker = dateAxisX(axis, day) / axis.width;
+  const marker =
+    dateAxisX(axis, scale === "day" ? now : scheduleWallDayStart(day, zone)) /
+    axis.width;
   return {
+    hidden,
     bars,
+    byTrack,
+    offscreen,
+    baselines,
+    trackOf,
+    tasks,
     axis,
     zone,
     scale,
     readOnly: source.readOnly === true,
+    scheduleMode: source.scheduleMode ?? "multiple",
+    overlap: source.overlapPolicy ?? "allow",
+    nonWorkingDays: offDays,
+    holidays: source.holidays ?? [],
+    workingDayMoves: source.workingDayMoves === true && offDays.length < 7,
     snap: source.snapUnits ?? 1,
+    periodLabel: dateFormat({ month: "long", year: "numeric" }).format(
+      new Date((axis.start + axis.end) / 2),
+    ),
+    todayDate: timelineDayText(day),
+    firstDay,
+    navigationDate: timelineDayText(
+      offset &&
+        (scheduleWallDayStart(
+          scheduleWallDay(anchor + SCHEDULE_DAY_MS),
+          zone,
+        ) <= axis.start ||
+          scheduleWallDayStart(scheduleWallDay(anchor), zone) >= axis.end)
+        ? scheduleWallOf((axis.start + axis.end) / 2, zone)
+        : anchor,
+    ),
+    duration,
     view: {
+      barLabel: source.barLabel ?? "inside",
+      timelineLines: source.timelineLines ?? "vertical",
       scale,
-      start: new Date(start).toISOString().slice(0, 10),
-      end: new Date(end).toISOString().slice(0, 10),
-      zoom: source.zoom ?? 1,
+      ...(source.hidden ? { hidden: source.hidden } : {}),
+      ...(source.treeWidth !== undefined
+        ? { treeWidth: source.treeWidth }
+        : {}),
+      ...(source.moves ? { moves: source.moves } : {}),
+      anchor: timelineDayText(anchor),
+      start: timelineDayText(activeStart),
+      end: timelineDayText(activeEnd),
+      zoom,
+      offset,
     },
-    lines: timelineLineSegments(result.dependencies, rows, axis.width),
-    major: ticks.major.map(tick("major")),
-    minor: ticks.minor.map(tick("minor")),
-    weekends: source.weekends
-      ? dateAxisWeekends(axis, weekDays).map((w) => ({
-          x: w.x / axis.width,
-          width: w.width / axis.width,
-        }))
-      : [],
-    today: source.today && marker >= 0 && marker < 1 ? marker : undefined,
+    lines: timelineLineSegments(
+      result.dependencies,
+      tracks.map(axisRow),
+      axis.width,
+    ),
+    major,
+    minor,
+    weekends: source.weekends && !hidden.has("weekends") ? weekends : [],
+    today:
+      source.today && !hidden.has("today") && marker >= 0 && marker < 1
+        ? marker
+        : undefined,
   };
 }
 
@@ -230,22 +346,32 @@ export function tableTimelineScene(
   const encoded = props.catalogTimelineSource;
   if (typeof encoded !== "string") return undefined;
   const zone = resolveScheduleTimeZone(props.catalogTimelineZone);
-  const day = scheduleWallDay(scheduleWallOf(now, zone));
   const cached = memory.get(props);
   if (
     cached &&
-    cached.day === day &&
+    cached.day ===
+      (cached.scene.scale === "day"
+        ? Math.floor(now / 60_000)
+        : scheduleWallDay(scheduleWallOf(now, zone))) &&
     cached.locale === locale &&
     cached.edits === edits
   )
     return cached.scene;
   const scene = layout(
     JSON.parse(encoded) as TimelineTableSource,
-    day,
+    now,
     zone,
     locale,
     edits,
   );
-  memory.set(props, { day, locale, edits, scene });
+  memory.set(props, {
+    day:
+      scene.scale === "day"
+        ? Math.floor(now / 60_000)
+        : scheduleWallDay(scheduleWallOf(now, zone)),
+    locale,
+    edits,
+    scene,
+  });
   return scene;
 }

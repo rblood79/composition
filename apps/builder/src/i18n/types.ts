@@ -915,6 +915,14 @@ export interface TranslationKeys {
     fieldMapTitle: string;
     fieldMapStatus: string;
     fieldMapProgress: string;
+    fieldMapBaselineStart: string;
+    fieldMapBaselineEnd: string;
+    fieldMapReadOnly: string;
+    fieldMapDraggable: string;
+    fieldMapResizable: string;
+    fieldMapRecurrence: string;
+    fieldMapRecurringEventId: string;
+    fieldMapOriginalStart: string;
     fieldMapPredecessors: string;
     fieldMapNone: string;
     rowTemplateItems: string;

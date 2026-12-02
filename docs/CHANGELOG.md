@@ -14,6 +14,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > - [CHANGELOG-2026-H1-archived.md](./CHANGELOG-2026-H1-archived.md) — 2026-02-22 ~ 06-30 (209 엔트리)
 > - [CHANGELOG-2025-archived.md](./CHANGELOG-2025-archived.md) — 2025 + 2026-02-15 이전 in-progress mixed 분량 (2026-05-15 아카이빙)
 
+## [Gantt 가상 행, 리소스 일정과 계획 기준선] - 2026-12-02
+
+- Gantt의 오늘·보기·기간 이동·확대·일정 추가를 표 위의 탐색 도구로 옮겼다. 표를 스크롤해도 탐색 도구는 제자리에 있고, 같은 페이지의 Gantt마다 독립적으로 동작한다.
+- Gantt를 삽입하면 가상화된 작업 목록과 시간축이 열린다. 목록 너비를 방향키나 포인터로 바꾸고, 행을 선택하거나 순서를 바꿀 수 있다.
+- 같은 리소스의 일정은 한 행에 표시하고 겹치는 막대에는 별도 레인을 배정한다. 빈 구간에서 일정을 만들고, 다른 리소스로 옮기거나 편집 폼에서 삭제할 수 있다.
+- 계획 대비 실적, 위반된 의존선, 반복 일정의 개별 회차, 휴무일과 겹침 정책을 지원한다. 시간축 메뉴에서 막대 이름 위치와 격자선을 바꿀 수 있다. [ADR-323 Gantt 설계](./adr/design/323-timeline-event-calendar-gantt-breakdown.md#55-gantt--table-의-시간축-열-phase-6--7)
+
+## [ADR-323 Gantt 시간축을 ReUI 달력 보기로 변경] - 2026-12-02
+
+- 일·주·월·분기·년을 선택하면 기준 날짜가 속한 기간의 눈금과 작업을 함께 표시한다. 일 보기에는 시각, 주·월에는 날짜, 분기에는 주, 년에는 월이 표시된다.
+- 일 보기에서는 날짜만 있던 작업도 15분씩 편집할 수 있고, 주~년 보기에서는 하루씩 이동하거나 양 끝을 조절할 수 있다. 1월 29–31일의 이틀 작업을 2월 28일로 옮기면 끝은 3월 2일(미포함)이다.
+- 시간축에서 가로로 스크롤해 가까운 날짜를 보고, 메뉴에서 이전·다음 기간 또는 오늘로 이동할 수 있다. [ADR-323 시간축 명세](./adr/design/323-timeline-event-calendar-gantt-breakdown.md#55-gantt--table-의-시간축-열-phase-6--7)
+
+## [ADR-323 일정 편집과 Gantt 요약·진행률 수정] - 2026-12-02
+
+### Fixed
+
+- EventCalendar와 Gantt에서 표시 값이 다른 행의 id와 같아도 선택한 일정·작업만 수정한다. 일정 제목만 저장하면 폼을 열어 둔 사이에 바뀐 예약 시간이 보존된다.
+- 편집 가능한 일정의 폼에서 키보드로 자원을 변경하거나 기존 일정을 삭제할 수 있다.
+- EventCalendar의 달력 머리와 격자 사이에 지정한 8px 간격이 Preview와 Publish에도 적용된다.
+- Gantt 부모를 접어도 자식 전체의 기간을 요약 막대에 표시한다. 일부만 보이는 작업의 진행률 손잡이는 전체 작업 기간을 기준으로 움직인다. [ADR-323 구현 리뷰](./adr/reviews/323.md)
+
 ## [ADR-327 Phase 2 — Chart 대상 통일 · 선택 칠 · 시리즈 숨김 (두 consumer 대칭)] - 2026-12-02
 
 Chart 의 hover · 선택 · 숨김을 Canvas 와 Preview · Publish 가 같은 scene 에서 읽게 했다 (ADR-327 Phase 2, 사용자 결정 3 = neutral).

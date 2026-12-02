@@ -1,3 +1,4 @@
+import { Toolbar as RACToolbar } from "react-aria-components/Toolbar";
 import { lazy, Suspense } from "react";
 import { timelineOwner } from "../resolution/tableTimelineSource";
 import { catalogS2RacProps } from "../bindings/s2RacProps";
@@ -465,6 +466,9 @@ import {
  * A running Preview's per-record behavior (ADR-248 4e-6): the interaction rules' event handlers
  * and the prop overrides capabilities write (runtime state, never the document).
  */
+const GanttNavigation = lazy(() => import("./ganttNavigation.components"));
+const GanttSplitter = lazy(() => import("./ganttSplitter.components"));
+const GanttTreeRow = lazy(() => import("./ganttTreeRow.components"));
 const TableTimelineColumn = lazy(
   () => import("./tableTimelineColumn.components"),
 );
@@ -4088,6 +4092,47 @@ function ruleDom(
       ? [catalogLinkOutGlyphElement(node, type, trailingIcon)]
       : []),
   ];
+  if (node.props.catalogGanttSplitter && context.runtime) {
+    const owner = timelineOwner(node, domGet);
+    if (owner) {
+      style = { ...style, position: "relative" };
+      content.push(
+        createElement(
+          Suspense,
+          { key: "splitter", fallback: null },
+          createElement(GanttSplitter, {
+            root,
+            owner: owner.id,
+            runtime: context.runtime,
+          }),
+        ),
+      );
+    }
+  }
+  if (typeof node.props.catalogGanttTreeRow === "string" && context.runtime) {
+    const owner = timelineOwner(node, domGet);
+    if (owner) {
+      const inner = content.slice();
+      content.splice(
+        0,
+        content.length,
+        createElement(
+          Suspense,
+          { key: "gantt-tree", fallback: inner },
+          createElement(
+            GanttTreeRow,
+            {
+              root,
+              owner: owner.id,
+              part: node.props.catalogGanttTreeRow,
+              runtime: context.runtime,
+            },
+            ...inner,
+          ),
+        ),
+      );
+    }
+  }
   if (typeof node.props.catalogTimelinePart === "string") {
     const owner = timelineOwner(node, domGet);
     if (owner) {
@@ -6215,6 +6260,40 @@ export function renderNode(
   const pickerSpinner = catalogPickerSpinner(pickerType, partParent?.props);
   if (pickerSpinner)
     children.splice(Math.max(children.length - 1, 0), 0, pickerSpinner);
+  if (node.props.catalogGanttNavigation) {
+    const owner = timelineOwner(node, (id) => root.domInputs.get(id));
+    const toolbarProps = {
+      "data-catalog-id": node.id,
+      "aria-label": node.ariaLabel ?? String(node.props["aria-label"]),
+      "aria-controls": owner?.htmlId,
+      isDisabled: node.props.isDisabled === true,
+      orientation: "horizontal" as const,
+      style: {
+        overflowX: "auto" as const,
+        ...authoredStyle(root, node),
+        ...styleOverride,
+      },
+    };
+    return withHtmlId(
+      root,
+      node,
+      createElement(
+        RACToolbar,
+        toolbarProps,
+        owner &&
+          context.runtime &&
+          createElement(
+            Suspense,
+            { fallback: null },
+            createElement(GanttNavigation, {
+              root,
+              owner: owner.id,
+              runtime: context.runtime,
+            }),
+          ),
+      ),
+    );
+  }
   const delegated = CATALOG_DELEGATED_DOM[node.bindingId ?? ""];
   if (delegated && !bindings[node.bindingId ?? ""])
     return withHtmlId(

@@ -1,3 +1,4 @@
+import { catalogBindingTarget } from "./dataBinding";
 import {
   catalogRowItemGroups,
   clearRowTemplates,
@@ -253,13 +254,16 @@ export const catalogBindingCommand = (
   newId?: NewId,
   mode: CatalogRowTemplateMode = "template",
 ): CatalogCommand => {
-  const bind = setWholeField({
-    targets,
-    field: "binding",
-    value: binding,
-    label: binding ? "Bind data" : "Unbind data",
-  });
   return (reader) => {
+    const owners = targets.map((target) =>
+      catalogBindingTarget(reader, target),
+    );
+    const bind = setWholeField({
+      targets: owners,
+      field: "binding",
+      value: binding,
+      label: binding ? "Bind data" : "Unbind data",
+    });
     const stage = stageOver(reader);
     const first = bind(stage);
     stage.apply(first.ops);
@@ -270,7 +274,7 @@ export const catalogBindingCommand = (
       stage.apply(plan.ops);
       ops.push(...plan.ops);
     };
-    for (const target of targets) {
+    for (const target of owners) {
       if (target.kind !== "node") continue;
       // ADR-310 ①: an item or section bound to data of its own is a run of its own rows (a
       // section's first item the template of each row's child rows — ②).

@@ -96,6 +96,7 @@ export function catalogServedGroupBoundRows(
 export function catalogGroupBoundRows(
   rows: readonly CatalogBoundRow[],
   groups: CatalogRowGroups,
+  schedule = false,
 ): CatalogBoundRow[] {
   if (!groups.keys.length) return [...rows];
   const expanded =
@@ -146,6 +147,7 @@ export function catalogGroupBoundRows(
         key,
         values,
         ...(children ? { children } : {}),
+        ...(schedule && !open ? { scheduleChildren: leaves } : {}),
         group: { column, count: leaves.length, depth, expanded: open },
       };
     });

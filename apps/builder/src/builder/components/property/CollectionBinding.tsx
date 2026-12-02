@@ -164,6 +164,14 @@ const FIELD_MAP_ROLE_LABEL: Record<
   | "fieldMapStatus"
   | "fieldMapProgress"
   | "fieldMapPredecessors"
+  | "fieldMapBaselineStart"
+  | "fieldMapBaselineEnd"
+  | "fieldMapReadOnly"
+  | "fieldMapDraggable"
+  | "fieldMapResizable"
+  | "fieldMapRecurrence"
+  | "fieldMapRecurringEventId"
+  | "fieldMapOriginalStart"
 > = {
   value: "fieldMapValue",
   children: "fieldMapChildren",
@@ -181,6 +189,14 @@ const FIELD_MAP_ROLE_LABEL: Record<
   color: "fieldMapStatus",
   progress: "fieldMapProgress",
   predecessors: "fieldMapPredecessors",
+  baselineStart: "fieldMapBaselineStart",
+  baselineEnd: "fieldMapBaselineEnd",
+  readOnly: "fieldMapReadOnly",
+  draggable: "fieldMapDraggable",
+  resizable: "fieldMapResizable",
+  recurrence: "fieldMapRecurrence",
+  recurringEventId: "fieldMapRecurringEventId",
+  originalStart: "fieldMapOriginalStart",
 };
 
 /** 역할 1개 = Select 1행 — 옵션은 "자동" + schema 필드 (키 = fieldId, 표시 = key). */

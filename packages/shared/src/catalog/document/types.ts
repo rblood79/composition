@@ -1925,6 +1925,20 @@ export interface CatalogRowDisplay {
   /** Rows a window grows by · a page holds (1 ~ 1,000); absent = 100. */
   readonly size?: number;
 }
+const ganttVirtualRows: CatalogRowDisplay = { mode: "virtual" };
+
+/** Gantt documents saved before the palette assigned rowDisplay use the same default. */
+export function catalogRowDisplay(
+  entry: NodeEntry,
+): CatalogRowDisplay | undefined {
+  return (
+    entry.rowDisplay ??
+    (entry.definitionId === "lib:definition:origin-component-gantt"
+      ? ganttVirtualRows
+      : undefined)
+  );
+}
+
 /** A row display's size: its own, else 100 (the 「더 보기」 window). */
 export function catalogRowDisplaySize(
   display: CatalogRowDisplay | undefined,

@@ -1,4 +1,12 @@
 import {
+  GANTT_GROUP_ID,
+  GANTT_GROUP_TEMPLATE,
+  GANTT_NAV_TEMPLATE,
+  GANTT_VIEW_ID,
+} from "../document/ganttOrigins";
+import { legacyGanttGroup, ganttNavigationProps } from "./ganttGroup";
+import { ganttResourceRows, orderGanttTree } from "./tableTimelineSource";
+import {
   CATALOG_DATA_DISABLED_TYPES,
   CATALOG_REPEAT_TYPES,
   CATALOG_ROW_ITEM_TYPES,
@@ -242,7 +250,13 @@ export interface CatalogBoundRow {
    * … — `collections/dateAxisRoles.ts`), raw; absent when the binding names none. A Timeline's item
    * takes its date · title · status from them (`keyRowItem`).
    */
+  scheduleEvents?: readonly CatalogBoundRow[];
+  scheduleExcludedStarts?: readonly unknown[];
   dateAxis?: Readonly<Partial<Record<DateAxisRole, unknown>>>;
+  /** Source identity for a schedule edit; the binding's displayed key may differ. */
+  scheduleStoreKey?: string;
+  /** Children whose dates feed a collapsed summary, without creating Table row records. */
+  scheduleChildren?: readonly CatalogBoundRow[];
   /** What the row template's `{field}` placeholders read (row fields + label/description/icon/value). */
   values: Readonly<Record<string, unknown>>;
   /**
@@ -1066,6 +1080,8 @@ export function applyCalendarRow(
   row: CatalogBoundRow,
 ): void {
   props.id = row.key;
+  if (row.scheduleStoreKey !== undefined)
+    props.catalogScheduleStoreKey = row.scheduleStoreKey;
   props.label = row.dateAxis?.title ?? row.values.label ?? row.key;
   for (const role of ["start", "end", "allDay", "color", "resource"] as const) {
     const value = row.dateAxis?.[role];
@@ -3271,7 +3287,20 @@ export function resolveCatalogNode(
     ...args: Parameters<typeof resolveOwnedNode>
   ): ResolvedCatalogNode | undefined => {
     const origin = graph.definitionOfTemplateRoot(args[0].id);
-    if (!origin?.startsWith("lib:")) return resolveOwnedNode(...args);
+    if (!origin?.startsWith("lib:")) {
+      const resolved = resolveOwnedNode(...args);
+      if (resolved && args[0].definitionId === GANTT_VIEW_ID) {
+        const parentId = graph.ownerOf(args[0].id);
+        const parent = parentId && graph.getEntry(parentId);
+        if (!(
+          parent &&
+          parent.kind === "node" &&
+          parent.definitionId === GANTT_GROUP_ID
+        ))
+          return legacyGanttGroup(resolved, siteLanguage);
+      }
+      return resolved;
+    }
     const outer = ownedForkBindings;
     const defaults: Props = {};
     applyWrites(defaults, findOverride(origin)?.defaults ?? {});
@@ -3808,6 +3837,7 @@ export function resolveCatalogNode(
                 rowSlices?.sorts,
                 mergeKeys,
                 props.isStriped === true,
+                headerState?.timeline?.moves,
               )
             : undefined;
         timelineTableRows = table;
@@ -4184,6 +4214,7 @@ export function resolveCatalogNode(
     mergeKeys: readonly string[] = [],
     /** ADR-317 Phase 5 — the Table's 「Striped rows」. */
     striped = false,
+    moves?: import("../runtime/tableState").GanttRowMove[],
   ): BoundTableRows => {
     const variableSort = (rowSet as { view?: CatalogViewResultMeta }).view
       ?.sort;
@@ -4223,6 +4254,8 @@ export function resolveCatalogNode(
     //  되지않는다」.)
     const fixed = typeof height === "number" && !!rowSample;
     // (ADR-315 Phase 6 — over every row in the order shown: before a box height · a window cuts.)
+    if (rootId === "lib:template:component-gantt")
+      ordered = orderGanttTree(ganttResourceRows(ordered), moves);
     ordered = catalogMergedRows(ordered, mergeKeys);
     // (ADR-317 Phase 5 — over every row in the order shown too: a window keeps each row's.)
     if (striped) ordered = catalogStripedRows(ordered);
@@ -4635,6 +4668,10 @@ export function resolveCatalogNode(
           : template.props,
       );
     else applyValues(props, catalogTemplateProps(template, siteLanguage));
+    if (templateId === GANTT_NAV_TEMPLATE) {
+      Object.assign(props, ganttNavigationProps(siteLanguage));
+    } else if (templateId === GANTT_GROUP_TEMPLATE)
+      props["aria-label"] = "Gantt";
     if (libraryPatch?.props) applyValues(props, libraryPatch.props);
     if (bindings) {
       for (const key of Object.keys(template.props))

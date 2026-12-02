@@ -1,0 +1,246 @@
+import { describe, expect, it } from "vitest";
+import { ganttDropRange, workingDayMove } from "../ganttDropPolicy";
+import { tableTimelineScene } from "../tableTimelineScene";
+import { ganttSlot } from "../tableTimelineEditing";
+import {
+  ganttResourceRows,
+  orderGanttTree,
+  tableTimelineSource,
+  type TimelineTask,
+  type TimelineTableSource,
+} from "../../resolution/tableTimelineSource";
+const t = (
+  key: string,
+  start: string,
+  end: string,
+  extra: Partial<TimelineTask> = {},
+) => ({ key, title: key, start, end, ...extra });
+function scene(
+  rows: TimelineTask[],
+  overrides: Partial<TimelineTableSource> = {},
+) {
+  return tableTimelineScene(
+    {
+      catalogTimelineZone: "UTC",
+      catalogTimelineSource: JSON.stringify({
+        scale: "week",
+        start: "2026-11-23",
+        today: true,
+        weekends: true,
+        rows,
+        ...overrides,
+      }),
+    },
+    "en-US",
+    0,
+  )!;
+}
+const ms = Date.parse;
+describe("ReUI Radix Gantt 일정 계약", () => {
+  it("같은 자원의 겹치는 일정만 다른 레인을 쓰고, 저장 키와 계획 대비 차이를 보존한다", () => {
+    const a = t("a", "2026-11-23", "2026-11-26", {
+      storeKey: "inner-a",
+      baselineStart: "2026-11-22",
+      baselineEnd: "2026-11-25",
+      color: "red",
+    });
+    const b = t("b", "2026-11-24", "2026-11-25"),
+      c = t("c", "2026-11-26", "2026-11-27");
+    const read = scene([
+      { key: "room", title: "Studio", start: null, events: [a, b, c] },
+    ]);
+    expect(read.byTrack.get("room")).toEqual(["a", "b", "c"]);
+    expect([..."abc"].map((k) => read.bars.get(k)?.lane)).toEqual([0, 1, 0]);
+    expect(read.bars.get("a")?.task).toMatchObject({
+      color: "red",
+      storeKey: "inner-a",
+    });
+    expect(read.baselines.get("room")?.[0]).toMatchObject({ variance: "late" });
+  });
+  it("창과 무관한 날짜를 가진 단발 회차가 원래 회차를 대체하고 갱신한 시간에만 나타난다", () => {
+    const events = [
+      t("series", "2026-11-23T09:00Z", "2026-11-23T10:00Z", {
+        recurrence: "FREQ=DAILY;COUNT=3",
+      }),
+      t("updated", "2026-11-24T12:00Z", "2026-11-24T13:00Z", {
+        recurringEventId: "series",
+        originalStart: "2026-11-24T09:00Z",
+      }),
+    ];
+    const read = scene([{ key: "room", title: "room", start: null, events }]);
+    expect(read.byTrack.get("room")).toHaveLength(3);
+    expect(read.byTrack.get("room")).not.toContain(
+      "series::2026-11-24T09:00:00.000Z",
+    );
+    expect(read.bars.get("updated")?.task.start).toBe("2026-11-24T12:00Z");
+  });
+  it("클램프는 이웃을 뛰어넘지 않고, 거절은 반개방 구간의 끝이 닿는 이동을 허용한다", () => {
+    const rows = [
+      {
+        key: "room",
+        title: "room",
+        start: null,
+        events: [
+          t("a", "2026-11-23", "2026-11-24"),
+          t("b", "2026-11-25", "2026-11-27"),
+        ],
+      },
+    ];
+    const range = (a: string, b: string) => ({ start: ms(a), end: ms(b) });
+    expect(
+      ganttDropRange(
+        scene(rows, { overlapPolicy: "clamp" }),
+        "room",
+        "a",
+        range("2026-11-28", "2026-11-29"),
+        "move",
+      ),
+    ).toEqual(range("2026-11-24", "2026-11-25"));
+    const reject = scene(rows, { overlapPolicy: "reject" });
+    expect(
+      ganttDropRange(
+        reject,
+        "room",
+        "a",
+        range("2026-11-25", "2026-11-26"),
+        "move",
+      ),
+    ).toBeUndefined();
+    expect(
+      ganttDropRange(
+        reject,
+        "room",
+        "a",
+        range("2026-11-24", "2026-11-25"),
+        "move",
+      ),
+    ).toEqual(range("2026-11-24", "2026-11-25"));
+  });
+  it("휴일·주말 이동은 영업일 수를 유지하고, 빈 행을 거꾸로 끌어도 시작과 끝이 정렬된다", () => {
+    const read = scene([], { workingDayMoves: true, holidays: ["2026-11-27"] });
+    expect(
+      workingDayMove(
+        read,
+        { start: ms("2026-11-23"), end: ms("2026-11-25") },
+        ms("2026-11-27"),
+      ),
+    ).toEqual({ start: ms("2026-11-30"), end: ms("2026-12-02") });
+    expect(ganttSlot(read, 0.52, 0.21, "New")).toMatchObject({
+      start: "2026-11-23",
+      end: "2026-11-26",
+    });
+  });
+  it("가상 행 창을 자르기 전에 리소스를 합치고 저장된 행 순서를 적용한다", () => {
+    const rows = ["a", "b", "c"].map((key, i) => ({
+      key,
+      values: {},
+      scheduleStoreKey: key,
+      dateAxis: { resource: i === 1 ? "Ops" : "Studio" },
+    }));
+    const tracks = ganttResourceRows(rows);
+    expect(tracks.map((r) => r.dateAxis?.title)).toEqual(["Studio", "Ops"]);
+    expect(tracks[0]?.scheduleEvents?.map((e) => e.scheduleStoreKey)).toEqual([
+      "a",
+      "c",
+    ]);
+    expect(
+      orderGanttTree(tracks, [{ key: tracks[1]!.key, before: tracks[0]!.key }]),
+    ).toEqual([tracks[1], tracks[0]]);
+  });
+  it("선행 작업의 리소스가 가상 창 밖에 있어도 현재 리소스의 의존선을 연결한다", () => {
+    const ordered = ganttResourceRows(
+      ["a", "b"].map((key, i) => ({
+        key,
+        values: {},
+        dateAxis: {
+          title: key,
+          resource: i === 0 ? "Studio" : "Ops",
+          start: "2026-11-23",
+          end: "2026-11-24",
+          predecessors: i === 1 ? ["a"] : [],
+        },
+      })),
+    );
+    const shown = Object.assign(ordered.slice(1), {
+      window: { owner: "table", start: 1, keys: ordered.map((row) => row.key) },
+    });
+    const source = tableTimelineSource(
+      { axisScale: "week", axisStart: "2026-11-23" },
+      [],
+      () => ({}),
+      () => [],
+      () => "",
+      [],
+      { ordered, shown },
+    );
+    expect(source.before?.[0]?.events?.[0]?.key).toBe("a");
+    expect(
+      scene(source.rows, source)
+        .lines.get(ordered[1]!.key)
+        ?.some((line) => line.violated),
+    ).toBe(true);
+  });
+  it("다른 리소스로 옮긴 반복 회차가 화면 밖에 있어도 같은 회차를 중복 표시하지 않는다", () => {
+    const ordered = ganttResourceRows([
+      {
+        key: "s",
+        values: {},
+        dateAxis: {
+          resource: "A",
+          start: "2026-11-23T09:00Z",
+          end: "2026-11-23T10:00Z",
+          recurrence: "FREQ=DAILY;COUNT=3",
+        },
+      },
+      {
+        key: "e",
+        values: {},
+        dateAxis: {
+          resource: "B",
+          start: "2026-11-24T12:00Z",
+          end: "2026-11-24T13:00Z",
+          recurringEventId: "s",
+          originalStart: "2026-11-24T09:00Z",
+        },
+      },
+    ]);
+    const source = tableTimelineSource(
+      { axisScale: "week", axisStart: "2026-11-23" },
+      [],
+      () => ({}),
+      () => [],
+      () => "",
+      [],
+      { ordered, shown: ordered.slice(0, 1) },
+    );
+    expect(
+      scene(source.rows, source).byTrack.get(ordered[0]!.key),
+    ).toHaveLength(2);
+  });
+  it("같은 부모의 자식 순서를 가상 창 밖까지 유지한다", () => {
+    const rows = [
+      {
+        key: "root",
+        values: {},
+        children: ["a", "b"].map((key) => ({ key, values: {} })),
+      },
+    ];
+    const moves = [{ key: "b", before: "a" }];
+    const result = orderGanttTree(rows, moves);
+    expect(result[0]?.children?.map((row) => row.key)).toEqual(["b", "a"]);
+    expect(orderGanttTree(rows, [...moves])).toBe(result);
+  });
+  it("다른 부모 밑으로 옮긴 행과 그 자손의 계층을 보존하고 순환 이동은 취소한다", () => {
+    const rows = [
+      { key: "a", values: {}, children: [{ key: "x", values: {} }] },
+      { key: "b", values: {}, children: [{ key: "y", values: {} }] },
+    ];
+    const moved = orderGanttTree(rows, [
+      { key: "x", before: "y" },
+      { key: "b", before: "x" },
+    ]);
+    expect(moved.map((row) => row.key)).toEqual(["a", "b"]);
+    expect(moved[0]?.children).toBeUndefined();
+    expect(moved[1]?.children?.map((row) => row.key)).toEqual(["x", "y"]);
+  });
+});

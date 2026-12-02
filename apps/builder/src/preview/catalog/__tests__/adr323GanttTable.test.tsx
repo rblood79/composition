@@ -1,9 +1,15 @@
+import { catalogNamedAt } from "../../../builder/catalogRuntime/frameName";
+import { insertNodes } from "../../../../../../packages/shared/src/catalog/commands";
+import { GANTT_VIEW_ID } from "../../../../../../packages/shared/src/catalog/document/ganttOrigins";
+import { nodeOwnedChildren } from "../../../../../../packages/shared/src/catalog/resolution/templateOwners";
+import { catalogRowDisplay } from "../../../../../../packages/shared/src/catalog/document/types";
+import { tableTimelineScene } from "../../../../../../packages/shared/src/catalog/runtime/tableTimelineScene";
 import {
+  dragGanttDraft,
   ganttBinding,
   ganttDraft,
   saveGanttTask,
 } from "../../../../../../packages/shared/src/catalog/runtime/tableTimelineEditing";
-import { setRowDisplay } from "../../../../../../packages/shared/src/catalog/commands/rowDisplay";
 import { act, fireEvent, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { catalogPaletteInsertCommand } from "../../../builder/catalogRuntime/paletteInsert";
@@ -12,7 +18,11 @@ import { catalogBindingCommand } from "../../../builder/catalogRuntime/dataBindi
 import type { NodeId } from "../../../../../../packages/shared/src/catalog/document/types";
 import { openAdr280Preview } from "./support/adr280Harness";
 
-async function openGantt(count = 1) {
+async function openGantt(
+  count = 1,
+  mode?: "tree" | "customKey",
+  legacy = false,
+) {
   const remembered = new Map<string, string>();
   const h = await openAdr280Preview([], {
     tableStateStorage: {
@@ -41,21 +51,49 @@ async function openGantt(count = 1) {
     }),
     newId: workspace.newId,
   };
-  const cmd = catalogPaletteInsertCommand(host, "Table", {
-    schedulePreset: "gantt",
-  });
+  const oldId = "project:node:original-gantt" as NodeId;
+  const cmd = legacy
+    ? insertNodes({
+        parent: host.pageContent(),
+        rootIds: [oldId],
+        newId: host.newId,
+        entries: [
+          {
+            kind: "node",
+            id: oldId,
+            definitionId: GANTT_VIEW_ID,
+            children: [],
+            descendantOverrides: [],
+            props: {},
+            visual: {},
+            sizing: {},
+          },
+        ],
+      })
+    : catalogPaletteInsertCommand(host, "Table", { schedulePreset: "gantt" });
   expect(cmd).toBeDefined();
-  const id = workspace.execute(cmd!).plan.selectAfter![0] as NodeId;
+  const groupId = workspace.execute(cmd!).plan.selectAfter![0] as NodeId;
+  const group = workspace.runtime.graph.getEntry(groupId);
+  if (group?.kind !== "node") throw Error("Missing Gantt");
+  const id = legacy ? oldId : nodeOwnedChildren(group)[1];
+  if (!id) throw Error("Missing Gantt view");
+  if (!legacy) {
+    const layers = [groupId, ...nodeOwnedChildren(group)].map((nodeId) =>
+      catalogNamedAt(workspace.runtime.graph, { kind: "node", id: nodeId }),
+    );
+    expect(layers).toEqual(["Gantt", "GanttNav", "GanttView"]);
+  }
   act(() => {
     workspace.execute(
       catalogBindingCommand(
-        [{ kind: "node", id }],
+        [{ kind: "node", id: groupId }],
         catalogBindingRef({
           source: "dataTable",
           collectionId: "project-tasks",
           name: "Tasks",
           fieldMap: {
-            value: "key-field",
+            value: mode === "customKey" ? "code" : "key-field",
+            ...(mode === "tree" ? { parentId: "parent" } : {}),
             start: "begin-field",
             end: "end-field",
             title: "name-field",
@@ -66,7 +104,10 @@ async function openGantt(count = 1) {
       ),
     );
     h.declare(id, { rememberState: true });
-    workspace.execute(setRowDisplay(id, { mode: "virtual" }));
+    const entry = workspace.runtime.graph.getEntry(id);
+    expect(entry?.kind === "node" && catalogRowDisplay(entry)).toEqual({
+      mode: "virtual",
+    });
     h.session.receive({
       type: "CATALOG_DATA",
       version: 1,
@@ -78,6 +119,8 @@ async function openGantt(count = 1) {
           name: "Tasks",
           useMockData: true,
           schema: [
+            { id: "parent", key: "parent", type: "string" },
+            { id: "code", key: "code", type: "string" },
             { id: "key-field", key: "id", type: "string" },
             { id: "name-field", key: "name", type: "string" },
             { id: "begin-field", key: "begin", type: "date" },
@@ -88,13 +131,17 @@ async function openGantt(count = 1) {
           mockData: [
             {
               id: "release",
+              ...(mode === "customKey" ? { code: "r0" } : {}),
               name: "Release",
-              begin: "2026-11-23",
-              finish: "2026-11-26",
+              ...(mode === "tree"
+                ? {}
+                : { begin: "2026-11-23", finish: "2026-11-26" }),
               percent: 50,
             },
             ...Array.from({ length: count - 1 }, (_, i) => ({
               id: "r" + i,
+              ...(mode === "customKey" ? { code: "code" + i } : {}),
+              ...(mode === "tree" ? { parent: "release" } : {}),
               name: "Task " + i,
               begin: "2026-11-23",
               finish: "2026-11-26",
@@ -116,6 +163,47 @@ async function openGantt(count = 1) {
 }
 
 describe("Collection에 연결한 Gantt", () => {
+  it.each([false, true])(
+    "탐색 도구와 가상 표의 형제 구조 및 월 보기 변경 (기존 문서 %s)",
+    async (legacy) => {
+      const { h, id, table } = await openGantt(160, undefined, legacy);
+      try {
+        const toolbar = await h.view.findByRole("toolbar", {
+          name: "Gantt navigation",
+        });
+        await waitFor(() =>
+          expect(h.view.getByRole("grid").tagName).toBe("DIV"),
+        );
+        const grid = h.view.getByRole("grid");
+        expect(toolbar.parentElement).toBe(grid.parentElement);
+        expect(toolbar.parentElement?.getAttribute("aria-label")).toBe("Gantt");
+        if (legacy)
+          expect(table().id).toBe(`project:node:home-body/${id}::${id}`);
+        expect(
+          toolbar.compareDocumentPosition(grid) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+        expect(
+          within(grid).queryByRole("button", { name: "Today" }),
+        ).toBeNull();
+        expect(
+          within(toolbar).getByRole("button", { name: "Today" }),
+        ).toBeTruthy();
+        fireEvent.click(within(toolbar).getByRole("button", { name: "Week" }));
+        fireEvent.click(
+          await h.view.findByRole("menuitemradio", { name: "Month" }),
+        );
+        await waitFor(() =>
+          expect(
+            JSON.parse(String(table().props.catalogTimelineSource)).scale,
+          ).toBe("month"),
+        );
+      } finally {
+        h.view.unmount();
+        vi.restoreAllMocks();
+      }
+    },
+  );
   it("폼의 쓰기·거절·재시도가 한 행과 한 변경 이벤트에 반영된다", async () => {
     const { h, id } = await openGantt();
     try {
@@ -129,6 +217,7 @@ describe("Collection에 연결한 Gantt", () => {
       const original = ganttDraft(
         {
           key: "release",
+          storeKey: "release",
           title: "Release",
           start: "2026-11-23",
           end: "2026-11-26",
@@ -284,9 +373,149 @@ describe("Collection에 연결한 Gantt", () => {
         }),
       );
       expect(h.session.tables.tableState(first.id).timeline).toEqual(axis);
+      const panned = {
+        ...axis,
+        scale: "month",
+        start: "2028-02-01",
+        end: "2028-03-01",
+        anchor: "2028-02-29",
+        offset: 86_400_000,
+      };
+      act(() => h.session.tables.setTableState(first.id, { timeline: panned }));
+      await waitFor(() =>
+        expect(
+          JSON.parse(String(table().props.catalogTimelineSource)),
+        ).toMatchObject({ start: panned.anchor, offset: panned.offset }),
+      );
+      expect(h.session.tables.tableState(first.id).timeline).toEqual(panned);
     } finally {
       h.view.unmount();
       vi.restoreAllMocks();
     }
   }, 15000);
+});
+
+it("접힌 부모의 요약 막대는 펼쳤을 때와 같은 기간을 표시한다", async () => {
+  const { h, table } = await openGantt(2, "tree");
+  try {
+    await h.view.findByText("Release", { exact: true });
+    const summary = () =>
+      h.view.container.querySelector<HTMLElement>('[data-gantt-bar="summary"]');
+    await waitFor(() => expect(summary()).toBeTruthy());
+    const width = summary()!.style.width;
+    expect(width).not.toBe("");
+    act(() => {
+      h.session.tables.setTableState(table().id, { expandedKeys: ["release"] });
+      h.flush();
+    });
+    await h.view.findByRole("button", { name: /^Task 0,/ });
+    expect(summary()?.style.width).toBe(width);
+  } finally {
+    h.view.unmount();
+  }
+});
+it("열흘 작업의 일부만 표시해도 하루만큼 끌면 진행률이 10%p 증가한다", () => {
+  const task = {
+    key: "k",
+    title: "Job",
+    start: "2026-11-20",
+    end: "2026-11-30",
+    progress: 50,
+  };
+  const props = {
+    catalogTimelineZone: "UTC",
+    catalogTimelineSource: JSON.stringify({
+      rows: [task],
+      scale: "week",
+      start: "2026-11-23",
+      end: "2026-11-28",
+    }),
+  };
+  const scene = tableTimelineScene(props, "en-US")!;
+  const bar = scene.bars.get("k")!;
+  expect(
+    dragGanttDraft(scene, bar, ganttDraft(task, "UTC")!, "progress", 100, 700)
+      .progress,
+  ).toBe(60);
+});
+
+it("표시 key가 다른 작업의 id와 겹쳐도 선택한 작업만 바뀐다", async () => {
+  const { h } = await openGantt(2, "customKey");
+  try {
+    fireEvent.click(
+      await h.view.findByRole("button", { name: /Release.*50%/ }),
+    );
+    const form = within(await h.view.findByRole("dialog"));
+    fireEvent.change(form.getByRole("textbox", { name: "Task" }), {
+      target: { value: "Changed Release" },
+    });
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    expect(h.session.collectionItems("project-tasks")).toMatchObject([
+      { id: "release", name: "Changed Release" },
+      { id: "r0", name: "Task 0" },
+    ]);
+  } finally {
+    h.view.unmount();
+  }
+});
+
+it("DST 두 번째 01시로 끌어도 Collection에 다른 instant를 한 번 저장한다", async () => {
+  const { h, table } = await openGantt();
+  const zone = "America/New_York";
+  try {
+    await h.view.findByRole("button", { name: /^Release,/ });
+    const column = [...h.workspace.root.domInputs.values()].find(
+      (n) => n.ruleId === "Column" && n.props.columnKind === "timeline",
+    )!;
+    act(() => {
+      h.declare(column.sourceId as NodeId, {
+        axisScale: "day",
+        axisStart: "2026-11-01",
+        timeZone: zone,
+      });
+      h.session.updateMany(
+        "project-tasks",
+        [
+          {
+            key: "release",
+            fields: {
+              begin: "2026-11-01T01:15-04:00",
+              finish: "2026-11-01T01:30:00.500-04:00",
+            },
+          },
+        ],
+        { atomic: true },
+      );
+    });
+    await h.view.findByRole("button", { name: /Release.*1:15/ });
+    const root = h.session.root!,
+      owner = table();
+    const scene = tableTimelineScene(owner.props, "en-US")!;
+    const bar = scene.bars.get("release")!,
+      original = ganttDraft(bar.task, zone)!;
+    const after = dragGanttDraft(scene, bar, original, "move", 1, 25);
+    const binding = ganttBinding(root, owner.id, h.runtime);
+    const seq = h.session.editSeq();
+    act(() =>
+      expect(
+        saveGanttTask(
+          root,
+          owner.id,
+          h.runtime,
+          "release",
+          binding,
+          original,
+          after,
+        ),
+      ).toBe(true),
+    );
+    expect(h.session.editSeq()).toBe(seq + 1);
+    expect(h.session.collectionItems("project-tasks")[0]).toMatchObject({
+      begin: "2026-11-01T06:15:00.000Z",
+      finish: "2026-11-01T06:30:00.500Z",
+    });
+  } finally {
+    h.view.unmount();
+    vi.restoreAllMocks();
+  }
 });

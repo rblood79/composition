@@ -1,4 +1,7 @@
-import { timelineOwner } from "../../../../../packages/shared/src/catalog/resolution/tableTimelineSource";
+import {
+  isGanttPart,
+  timelineOwner,
+} from "../../../../../packages/shared/src/catalog/resolution/tableTimelineSource";
 import { COMPONENT_RULES_TABLE } from "../../../../../packages/shared/src/catalog/generated/componentRulesTable";
 import { docCounters } from "../../../../../packages/shared/src/catalog/docCounters";
 import { specShapesToSkia } from "../workspace/canvas/skia/specShapeConverter";
@@ -1184,7 +1187,7 @@ function ruleShapeInput(
   return {
     node: shapeNode,
     ...(segments ? { paintProps: segments } : {}),
-    ...(typeof node.props.catalogTimelinePart === "string"
+    ...(isGanttPart(node.props)
       ? {
           paintProps: {
             table: timelineOwner(node, (id) => root.canvasInputs.get(id))
@@ -3281,8 +3284,7 @@ function bindInColorMode(
             bound.get(id)?.props.catalogTimelineSource
         ) {
           const visit = (entry: CatalogConsumerNode) => {
-            if (typeof entry.props.catalogTimelinePart === "string")
-              dirty.add(entry.id);
+            if (isGanttPart(entry.props)) dirty.add(entry.id);
             else
               for (const childId of entry.children) {
                 const child = input(childId);
@@ -3290,6 +3292,9 @@ function bindInColorMode(
               }
           };
           visit(owner);
+          for (const sibling of input(owner.parentId)?.children ?? [])
+            if (input(sibling)?.props.catalogGanttNavigation)
+              dirty.add(sibling);
         }
         const part = owner && ownerDrawnPart(root, owner);
         if (part) dirty.add(part.id);
@@ -4073,10 +4078,7 @@ function bindInColorMode(
         if (dirty.has(id) || !root.canvasInputs.has(id)) continue;
         if (
           root.typeOf(node) !== type &&
-          !(
-            type === "EventCalendarView" &&
-            typeof node.props.catalogTimelinePart === "string"
-          )
+          !(type === "EventCalendarView" && isGanttPart(node.props))
         )
           continue;
         if (type === "Chart" && !isFamilyChartType(node.props.chartType))

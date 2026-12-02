@@ -164,7 +164,12 @@ function unitsBetween(from: number, to: number, unit: DateAxisScale): number {
  * the window it goes on by the real units there (a moment's x does not depend on the window's end —
  * a bar's progress end stays put when the window changes).
  */
-export function dateAxisX(axis: DateAxis, t: number): number {
+/** A Gantt viewport is linear in elapsed time. Calendar-sized headers share this projection. */
+export type DateAxisWindow = Pick<DateAxis, "start" | "end" | "width">;
+
+export function dateAxisX(axis: DateAxisWindow | DateAxis, t: number): number {
+  if (!("units" in axis))
+    return ((t - axis.start) / (axis.end - axis.start)) * axis.width;
   const unit = floorUnit(t, axis.scale, axis.firstDayOfWeek);
   const next = nextUnit(unit, axis.scale);
   return (
@@ -283,9 +288,12 @@ export interface DateAxisDependency {
 }
 
 export interface DateAxisRowsOptions {
+  /** Descendants outside the displayed rows contribute dates only. */
+  readonly summaryRows?: readonly DateAxisRow[];
   readonly rowHeight: number;
   /** The elbow's step out of a bar's end · into a bar's start (px). Default 8. */
   readonly gap?: number;
+  readonly rowCenter?: (index: number) => number;
 }
 
 export interface DateAxisRowsLayout {
@@ -302,23 +310,36 @@ interface Span {
   /** The moments — the order. */
   startAt: number;
   endAt: number;
+  weight: number;
+  completed: number;
+  hasProgress: boolean;
 }
 
 export function layoutDateAxisRows(
-  axis: DateAxis,
+  axis: DateAxisWindow | DateAxis,
   rows: readonly DateAxisRow[],
   options: DateAxisRowsOptions,
 ): DateAxisRowsLayout {
   const gap = options.gap ?? 8;
   const index = new Map<string, number>();
   rows.forEach((row, i) => index.set(row.key, i));
+  // 접힌 자식은 부모 기간만 제공한다. 행 번호와 의존선은 보이는 행 순서를 따른다.
+  const summaryRows = new Map(
+    options.summaryRows?.map((row) => [row.key, row]),
+  );
   const childrenOf = new Map<string, string[]>();
-  for (const row of rows)
-    if (row.parentKey != null && index.has(row.parentKey)) {
+  const addChild = (row: DateAxisRow) => {
+    if (
+      row.parentKey != null &&
+      (index.has(row.parentKey) || summaryRows.has(row.parentKey))
+    ) {
       const list = childrenOf.get(row.parentKey) ?? [];
       list.push(row.key);
       childrenOf.set(row.parentKey, list);
     }
+  };
+  for (const row of rows) if (!summaryRows.has(row.key)) addChild(row);
+  for (const row of summaryRows.values()) addChild(row);
 
   const ownSpan = (row: DateAxisRow): Span | undefined => {
     if (row.start === undefined || !Number.isFinite(row.start))
@@ -328,13 +349,25 @@ export function layoutDateAxisRows(
     const startAt = row.startInstant ?? row.start;
     const endAt = row.end === undefined ? startAt : (row.endInstant ?? end);
     if (endAt < startAt) return undefined;
-    return { start: row.start, end: Math.max(end, row.start), startAt, endAt };
+    const weight = Math.max(1, endAt - startAt);
+    const hasProgress = Number.isFinite(row.progress);
+    const completed =
+      weight * (hasProgress ? Math.min(100, Math.max(0, row.progress!)) : 0);
+    return {
+      start: row.start,
+      end: Math.max(end, row.start),
+      startAt,
+      endAt,
+      weight,
+      completed,
+      hasProgress,
+    };
   };
   // A summary row spans its descendants (an own span counts only when none has one).
   const spans = new Map<string, Span | undefined>();
   const spanOf = (key: string, seen: Set<string>): Span | undefined => {
     if (spans.has(key)) return spans.get(key);
-    const row = rows[index.get(key)!]!;
+    const row = summaryRows.get(key) ?? rows[index.get(key)!]!;
     let span: Span | undefined;
     const children = childrenOf.get(key);
     if (children && !seen.has(key)) {
@@ -344,6 +377,9 @@ export function layoutDateAxisRows(
         if (!s) continue;
         if (!span) span = { ...s };
         else {
+          span.weight += s.weight;
+          span.completed += s.completed;
+          span.hasProgress ||= s.hasProgress;
           if (s.startAt < span.startAt) {
             span.start = s.start;
             span.startAt = s.startAt;
@@ -388,7 +424,7 @@ export function layoutDateAxisRows(
     const left = Math.max(0, x1);
     const right = Math.min(axis.width, x2);
     const progress = summary
-      ? 0
+      ? Math.round(span.completed / span.weight) / 100
       : Math.min(100, Math.max(0, row.progress ?? 0)) / 100;
     const filled = Math.min(axis.width, x1 + (x2 - x1) * progress);
     return {
@@ -415,8 +451,10 @@ export function layoutDateAxisRows(
       if (!from) continue;
       const fx = dateAxisX(axis, from.end);
       const tx = dateAxisX(axis, to.start);
-      const fy = fromIndex * options.rowHeight + half;
-      const ty = toIndex * options.rowHeight + half;
+      const fy =
+        options.rowCenter?.(fromIndex) ?? fromIndex * options.rowHeight + half;
+      const ty =
+        options.rowCenter?.(toIndex) ?? toIndex * options.rowHeight + half;
       const points =
         tx - gap >= fx + gap
           ? [

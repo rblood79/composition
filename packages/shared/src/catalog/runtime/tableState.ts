@@ -35,8 +35,41 @@ export interface CatalogTableColumnFilter {
   readonly column: string;
   readonly condition: CatalogColumnFilterCondition;
 }
+export const GANTT_FEATURES = [
+  "summary",
+  "dependencies",
+  "baseline",
+  "indicators",
+  "labels",
+  "grid",
+  "pan",
+  "move",
+  "resize",
+  "create",
+  "checkboxes",
+  "today",
+  "weekends",
+  "reorder",
+  "zoomControl",
+  "hints",
+  "infinite",
+] as const;
+export type GanttFeature = (typeof GANTT_FEATURES)[number];
+export interface GanttRowMove {
+  key: string;
+  before: string;
+  after?: boolean;
+}
 export interface TableTimelineState {
   scale: (typeof TABLE_TIMELINE_SCALES)[number];
+  hidden?: GanttFeature[];
+  moves?: GanttRowMove[];
+  treeWidth?: number;
+  barLabel?: "inside" | "outside" | "auto";
+  timelineLines?: "vertical" | "both" | "none";
+  anchor?: string;
+  /** Elapsed milliseconds scrolled from the period start. */
+  offset?: number;
   start: string;
   end: string;
   zoom: number;
@@ -310,7 +343,51 @@ function sliceOf(
         !Number.isFinite(zoom)
       )
         return;
-      return { scale, start, end, zoom: clampTimelineZoom(zoom) };
+      const anchor = value.anchor;
+      if (anchor !== undefined && !validDay(anchor)) return;
+      const offset = value.offset;
+      if (offset !== undefined) {
+        if (typeof offset !== "number" || !Number.isFinite(offset)) return;
+        const year = new Date(Date.parse(start) + offset).getUTCFullYear();
+        if (!(year >= 1 && year <= 9999)) return;
+      }
+      const hidden = value.hidden;
+      return {
+        scale,
+        start,
+        end,
+        ...(value.barLabel === "inside" ||
+        value.barLabel === "outside" ||
+        value.barLabel === "auto"
+          ? { barLabel: value.barLabel }
+          : {}),
+        ...(value.timelineLines === "vertical" ||
+        value.timelineLines === "both" ||
+        value.timelineLines === "none"
+          ? { timelineLines: value.timelineLines }
+          : {}),
+        ...(typeof value.treeWidth === "number" &&
+        Number.isFinite(value.treeWidth)
+          ? { treeWidth: Math.max(80, value.treeWidth) }
+          : {}),
+        ...(Array.isArray(hidden)
+          ? { hidden: GANTT_FEATURES.filter((k) => hidden.includes(k)) }
+          : {}),
+        ...(Array.isArray(value.moves)
+          ? {
+              moves: value.moves.filter(
+                (m): m is GanttRowMove =>
+                  isRecord(m) &&
+                  typeof m.key === "string" &&
+                  typeof m.before === "string" &&
+                  m.key !== m.before,
+              ),
+            }
+          : {}),
+        zoom: clampTimelineZoom(zoom),
+        ...(anchor ? { anchor } : {}),
+        ...(offset !== undefined ? { offset } : {}),
+      };
     }
     case "columnWidths": {
       if (!isRecord(value)) return undefined;

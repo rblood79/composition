@@ -23,8 +23,17 @@ describe("date-axis roles", () => {
       "end",
       "title",
       "color",
+      "resource",
       "progress",
       "predecessors",
+      "baselineStart",
+      "baselineEnd",
+      "readOnly",
+      "draggable",
+      "resizable",
+      "recurrence",
+      "recurringEventId",
+      "originalStart",
     ]);
   });
 

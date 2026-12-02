@@ -9,6 +9,7 @@ export interface GanttLine {
   width: number;
   height: number;
   violated: boolean;
+  arrow?: boolean;
 }
 
 /** Table의 각 행이 담당하는 꺾은선 조각. y는 행 높이, x는 시간축 너비에 대한 비율이다. */
@@ -44,6 +45,7 @@ export function timelineLineSegments(
           width: right - left,
           height: Math.min(1, y1 - index) - top,
           violated: link.violated,
+          arrow: i === link.points.length - 1 && b.x >= 0 && b.x < axisWidth,
         });
         lines.set(key, list);
       }

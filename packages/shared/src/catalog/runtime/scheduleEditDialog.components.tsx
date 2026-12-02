@@ -21,6 +21,8 @@ const words = {
     end: "End (exclusive)",
     allDay: "All day",
     save: "Save",
+    remove: "Delete",
+    resource: "Resource",
     close: "Close",
     error:
       "Could not save the event. Check the period and the writable fields.",
@@ -33,6 +35,8 @@ const words = {
     end: "끝 (미포함)",
     allDay: "종일",
     save: "저장",
+    remove: "삭제",
+    resource: "자원",
     close: "닫기",
     error: "일정을 저장할 수 없습니다. 기간과 필드의 편집 권한을 확인하세요.",
   },
@@ -50,6 +54,8 @@ export function ScheduleEditDialog({
   writable,
   titleWritable,
   hasEnd,
+  resourceWritable,
+  remove,
   save,
   close,
 }: {
@@ -57,6 +63,8 @@ export function ScheduleEditDialog({
   writable: boolean;
   titleWritable: boolean;
   hasEnd: boolean;
+  resourceWritable?: boolean;
+  remove?: () => boolean;
   save: (draft: ScheduleDraft) => boolean;
   close: () => void;
 }) {
@@ -91,6 +99,16 @@ export function ScheduleEditDialog({
             <Label>{text.title}</Label>
             <Input />
           </TextField>
+          {resourceWritable !== undefined && (
+            <TextField
+              value={String(draft.resource ?? "")}
+              isReadOnly={!writable || !resourceWritable}
+              onChange={(resource) => setDraft({ ...draft, resource })}
+            >
+              <Label>{text.resource}</Label>
+              <Input />
+            </TextField>
+          )}
           <Checkbox
             isSelected={draft.allDay}
             isDisabled={!writable}
@@ -121,6 +139,17 @@ export function ScheduleEditDialog({
             ))}
           {error && <p role="alert">{text.error}</p>}
           {writable && <Button type="submit">{text.save}</Button>}
+          {writable && remove && (
+            <Button
+              type="button"
+              onPress={() => {
+                if (remove()) close();
+                else setError(true);
+              }}
+            >
+              {text.remove}
+            </Button>
+          )}
           <Button onPress={close}>{text.close}</Button>
         </Form>
       </Dialog>

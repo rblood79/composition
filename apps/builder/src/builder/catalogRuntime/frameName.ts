@@ -1,3 +1,8 @@
+import {
+  GANTT_GROUP_ID,
+  GANTT_NAV_ID,
+  GANTT_VIEW_ID,
+} from "../../../../../packages/shared/src/catalog/document/ganttOrigins";
 import { catalogFrameLayerName } from "../../../../../packages/shared/src/catalog/document/frameElementType";
 import { readTargetProp } from "../../../../../packages/shared/src/catalog/resolution/fieldSource";
 import type {
@@ -30,7 +35,9 @@ export function catalogFrameNameAt(
 export function catalogDeclaredAt(
   graph: CatalogReader,
   target: EditTarget,
-): { name?: string; slot?: { name: string } } | undefined {
+):
+  | { definitionId?: string; name?: string; slot?: { name: string } }
+  | undefined {
   const id =
     target.kind === "node" ? target.id : target.address.templatePath.at(-1);
   if (!id) return undefined;
@@ -52,7 +59,15 @@ export function catalogNamedAt(
 ): string | undefined {
   const node = catalogDeclaredAt(graph, target);
   const own = target.kind === "node" || node?.slot ? node?.name : "";
-  return own || node?.slot?.name || undefined;
+  if (own || node?.slot?.name) return own || node?.slot?.name;
+  const definition = node?.definitionId;
+  if (
+    definition === GANTT_GROUP_ID ||
+    definition === GANTT_NAV_ID ||
+    definition === GANTT_VIEW_ID
+  )
+    return graph.library.definitions.get(definition)?.name;
+  return undefined;
 }
 
 /**

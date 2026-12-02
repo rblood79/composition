@@ -1,20 +1,241 @@
-import { parseDateTime } from "@internationalized/date";
+import {
+  CalendarDate,
+  DateFormatter,
+  getDayOfWeek,
+  isWeekend,
+} from "@internationalized/date";
 import type { DateAxisScale } from "@composition/rendering/schedule/dateAxis";
+import {
+  scheduleWallDay,
+  scheduleWallDayStart,
+  scheduleWallOf,
+  SCHEDULE_DAY_MS as DAY,
+} from "../../collections/scheduleSpan";
 
-/** 월·분기는 실제 달력 단위로 이동한다. 말일은 이동한 달의 마지막 날에 맞춘다. */
+const HOUR = 3_600_000;
+const sunday = new CalendarDate(2024, 1, 7);
+
+function calendarDay(wall: number) {
+  const date = new Date(wall);
+  return new CalendarDate(
+    date.getUTCFullYear(),
+    date.getUTCMonth() + 1,
+    date.getUTCDate(),
+  );
+}
+
+function wallOfDay(date: CalendarDate) {
+  return new Date(0).setUTCFullYear(date.year, date.month - 1, date.day);
+}
+
+export const timelineDayText = (wall: number) =>
+  new Date(wall).toISOString().slice(0, 10);
+
 export function shiftTimelineWall(
   wall: number,
   scale: DateAxisScale,
   steps: number,
-): number {
-  const date = parseDateTime(new Date(wall).toISOString().slice(0, -1));
-  const duration =
+) {
+  const day = calendarDay(wall);
+  const amount =
+    scale === "year"
+      ? { years: steps }
+      : scale === "quarter" || scale === "month"
+        ? { months: steps * (scale === "quarter" ? 3 : 1) }
+        : { days: steps * (scale === "week" ? 7 : 1) };
+  return wallOfDay(day.add(amount));
+}
+
+function periodStart(wall: number, scale: DateAxisScale, firstDay: number) {
+  const day = scheduleWallDay(wall);
+  if (scale === "day") return day;
+  if (scale === "week")
+    return day - ((new Date(day).getUTCDay() - firstDay + 7) % 7) * DAY;
+  const date = calendarDay(day);
+  const month =
+    scale === "year"
+      ? 1
+      : scale === "quarter"
+        ? date.month - ((date.month - 1) % 3)
+        : date.month;
+  return wallOfDay(new CalendarDate(date.year, month, 1));
+}
+
+export function ganttPeriod(
+  scale: DateAxisScale,
+  anchor: number,
+  firstDay: number,
+) {
+  const start = periodStart(anchor, scale, firstDay);
+  return { start, end: shiftTimelineWall(start, scale, 1) };
+}
+
+/** Navigation follows the anchor's calendar. Ticks, bars and pointer distances follow elapsed time. */
+export function ganttTimeAxis(
+  scale: DateAxisScale,
+  anchor: number,
+  zoom: number,
+  offset: number | undefined,
+  zone: string,
+  locale: string,
+  nonWorkingDays?: readonly number[],
+  holidays: readonly string[] = [],
+  bounded = false,
+) {
+  const firstDay = (7 - getDayOfWeek(sunday, locale)) % 7;
+  const offDays =
+    nonWorkingDays ??
+    Array.from({ length: 7 }, (_, i) => i).filter((i) =>
+      isWeekend(sunday.add({ days: i }), locale),
+    );
+  const weekStart = (wall: number) => periodStart(wall, "week", firstDay);
+  // Some IANA zones have skipped a whole civil date. Resolve its real local day first.
+  const anchorMidnight = scheduleWallDayStart(scheduleWallDay(anchor), zone);
+  const { start: activeStart, end: activeEnd } = ganttPeriod(
+    scale,
+    scheduleWallOf(anchorMidnight, zone),
+    firstDay,
+  );
+  const first = scale === "quarter" ? weekStart(activeStart) : activeStart;
+  const last = scale === "quarter" ? weekStart(activeEnd + 6 * DAY) : activeEnd;
+  const origin = scheduleWallDayStart(first, zone);
+  const duration = scheduleWallDayStart(last, zone) - origin;
+  const length = duration / zoom;
+  const focus = anchorMidnight + 12 * HOUR;
+  const initialOffset = Math.max(
+    0,
+    Math.min(duration - length, focus - origin - length / 2),
+  );
+  const requested = offset ?? initialOffset;
+  const start =
+    origin +
+    (bounded
+      ? Math.max(0, Math.min(Math.max(0, duration - length), requested))
+      : requested);
+  const end = start + length;
+  const axis = { start, end, width: 1 };
+  const fraction = (instant: number) => (instant - start) / (end - start);
+  const format = (options: Intl.DateTimeFormatOptions) =>
+    new DateFormatter(locale, { ...options, timeZone: zone });
+  const month = format({ month: "long" });
+  const local = new Intl.Locale(locale) as Intl.Locale & {
+    getWeekInfo?: () => { minimalDays: number };
+    weekInfo?: { minimalDays: number };
+  };
+  const minDays = (local.getWeekInfo?.() ?? local.weekInfo)?.minimalDays;
+  const weekName = new Intl.DisplayNames(locale, { type: "dateTimeField" }).of(
+    "weekOfYear",
+  );
+  function weekLabel(group: number) {
+    const startDate = new Date(scheduleWallDayStart(group, zone));
+    const endDate = new Date(scheduleWallDayStart(group + 6 * DAY, zone));
+    const range = dayLabel.formatRange(startDate, endDate);
+    if (!minDays || !weekName) return range;
+    const weekOne = (year: number) =>
+      weekStart(wallOfDay(new CalendarDate(year, 1, minDays)));
+    const year = new Date(group + (7 - minDays) * DAY).getUTCFullYear();
+    const n = 1 + Math.round((group - weekOne(year)) / (7 * DAY));
+    return weekName + " " + n + " · " + range;
+  }
+  const dayLabel = format({ month: "short", day: "numeric" });
+  const yearLabel = format({ year: "numeric" });
+  const lower = format(
     scale === "day"
-      ? { days: steps }
-      : scale === "week"
-        ? { weeks: steps }
-        : scale === "year"
-          ? { years: steps }
-          : { months: steps * (scale === "quarter" ? 3 : 1) };
-  return Date.parse(date.add(duration).toString() + "Z");
+      ? { hour: "numeric", minute: "2-digit" }
+      : scale === "year"
+        ? { month: "short" }
+        : scale === "quarter"
+          ? { month: "short", day: "numeric" }
+          : { weekday: "short", day: "numeric" },
+  );
+  const compact = format(
+    scale === "day"
+      ? { hour: "2-digit", hourCycle: "h23" }
+      : { day: "numeric" },
+  );
+  const dayTitle = format({
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+  type Tick = { x: number; width: number; label: string; compact: string };
+  const major: Tick[] = [],
+    minor: Tick[] = [];
+  const weekends: { x: number; width: number }[] = [];
+  const unit =
+    scale === "year" ? "month" : scale === "quarter" ? "week" : "day";
+  let cursor = periodStart(scheduleWallOf(start, zone), unit, firstDay);
+  const upperUnit = {
+    day: "day",
+    week: "week",
+    month: "week",
+    quarter: "month",
+    year: "quarter",
+  } as const;
+  let previousGroup: number | undefined;
+  let from = scheduleWallDayStart(cursor, zone);
+  while (from < end) {
+    const next = shiftTimelineWall(cursor, unit, 1);
+    if (next <= cursor) break;
+    const to = scheduleWallDayStart(next, zone);
+    const weekend =
+      unit === "day" &&
+      (offDays.includes(new Date(cursor).getUTCDay()) ||
+        holidays.includes(timelineDayText(cursor)));
+    const x = Math.max(0, fraction(from)),
+      right = Math.min(1, fraction(to));
+    if (right > x) {
+      if (weekend) weekends.push({ x, width: right - x });
+      const group = periodStart(cursor, upperUnit[scale], firstDay);
+      if (previousGroup === group) {
+        const tick = major[major.length - 1]!;
+        tick.width = right - tick.x;
+      } else {
+        const instant = scheduleWallDayStart(group, zone);
+        const label =
+          scale === "day"
+            ? dayTitle.format(new Date(instant))
+            : scale === "year"
+              ? "Q" +
+                (1 + Math.floor(new Date(group).getUTCMonth() / 3)) +
+                " " +
+                yearLabel.format(new Date(instant))
+              : scale === "quarter"
+                ? month.format(new Date(instant))
+                : weekLabel(group);
+        major.push({ x, width: right - x, label, compact: label });
+        previousGroup = group;
+      }
+      // Walk real hours so a DST fold has two ticks and a gap has none.
+      const step = scale === "day" ? HOUR : to - from;
+      for (let at = from; at < to; at += step) {
+        const left = Math.max(0, fraction(at));
+        const stop = Math.min(1, fraction(Math.min(to, at + step)));
+        if (stop > left) {
+          const label = lower.format(new Date(at));
+          minor.push({
+            x: left,
+            width: stop - left,
+            label,
+            compact: unit === "day" ? compact.format(new Date(at)) : label,
+          });
+        }
+      }
+    }
+    cursor = next;
+    from = to;
+  }
+  return {
+    offDays,
+    axis,
+    major,
+    minor,
+    weekends,
+    activeStart,
+    activeEnd,
+    firstDay,
+    duration,
+    offset: start - origin,
+  };
 }

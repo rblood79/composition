@@ -1,11 +1,12 @@
+import { GANTT_METRICS } from "../rule/tableTimeline";
 import type { LibraryDefinition, LibraryTemplateNode } from "./types";
 
-/** Gantt is an authored Table. The date columns and timeline column remain independently editable. */
+/** Keep the original table identity for bindings, virtual windows and saved edits. */
 const root = "lib:template:component-gantt" as const;
 const id = (part: string) => (part ? (`${root}__${part}` as const) : root);
 export const GANTT_DEFINITION: LibraryDefinition = {
   id: "lib:definition:origin-component-gantt",
-  name: "Gantt",
+  name: "GanttView",
   mode: "composite",
   accepts: {},
   defaults: {},
@@ -13,8 +14,28 @@ export const GANTT_DEFINITION: LibraryDefinition = {
   stateRules: {},
   templateRootId: root,
 };
+export const GANTT_GROUP_ID = "lib:definition:origin-component-gantt-chart";
+export const GANTT_VIEW_ID = GANTT_DEFINITION.id;
+export const GANTT_NAV_ID = "lib:definition:gantt-nav";
+export const GANTT_GROUP_TEMPLATE = "lib:template:component-gantt-chart";
+export const GANTT_NAV_TEMPLATE = "lib:template:gantt-nav";
+
+export const GANTT_GROUP_DEFINITIONS: readonly LibraryDefinition[] = [
+  {
+    ...GANTT_DEFINITION,
+    id: GANTT_GROUP_ID,
+    name: "Gantt",
+    templateRootId: GANTT_GROUP_TEMPLATE,
+  },
+  {
+    ...GANTT_DEFINITION,
+    id: GANTT_NAV_ID,
+    name: "GanttNav",
+    templateRootId: GANTT_NAV_TEMPLATE,
+  },
+];
 const columns = [
-  ["task", "Task", 160],
+  ["task", "Task", 200],
   ["start", "Start", 120],
   ["end", "End", 120],
   ["timeline", "Timeline", 560],
@@ -37,9 +58,50 @@ function part(
     visual: {},
   };
 }
-export const GANTT_TEMPLATES: readonly LibraryTemplateNode[] = [
+export const GANTT_GROUP_PARTS = [
   {
-    ...part("", "Table", { selectionMode: "none" }, ["header", "body"]),
+    id: GANTT_GROUP_TEMPLATE,
+    definitionId: "lib:definition:type-Group",
+    props: {},
+    visual: { width: 720, height: 320 },
+    layout: { display: "flex", flexDirection: "column", alignItems: "stretch" },
+    children: [`${GANTT_GROUP_TEMPLATE}__nav`, `${GANTT_GROUP_TEMPLATE}__view`],
+    slot: { name: "Parts", required: false },
+  },
+  {
+    id: `${GANTT_GROUP_TEMPLATE}__nav`,
+    definitionId: GANTT_NAV_ID,
+    children: [],
+    props: {},
+    visual: {},
+  },
+  {
+    id: GANTT_NAV_TEMPLATE,
+    definitionId: "lib:definition:type-Toolbar",
+    children: [],
+    props: { orientation: "horizontal" },
+    layout: {
+      display: "flex",
+      flexDirection: "row",
+      alignItems: "center",
+      flexShrink: "0",
+    },
+    visual: { width: "100%", height: 32, gap: GANTT_METRICS.navGap },
+  },
+  {
+    id: `${GANTT_GROUP_TEMPLATE}__view`,
+    definitionId: GANTT_VIEW_ID,
+    children: [],
+    props: {},
+    visual: { width: "100%", height: "100%" },
+    layout: { flexGrow: "1", flexShrink: "1", flexBasis: "0px" },
+  },
+] as const satisfies readonly LibraryTemplateNode[];
+
+export const GANTT_TEMPLATES: readonly LibraryTemplateNode[] = [
+  ...GANTT_GROUP_PARTS,
+  {
+    ...part("", "Table", { selectionMode: "multiple" }, ["header", "body"]),
     visual: { width: 720, height: 320 },
   },
   {
@@ -49,23 +111,27 @@ export const GANTT_TEMPLATES: readonly LibraryTemplateNode[] = [
       {},
       columns.map(([key]) => "col-" + key),
     ),
+    visual: { height: 40 },
     slot: { name: "Columns", required: false },
   },
-  ...columns.map(([key, label, width]) =>
-    part("col-" + key, "Column", {
+  ...columns.map(([key, label, width]) => ({
+    ...part("col-" + key, "Column", {
       children: label,
-      width,
+      ...(key === "timeline" ? {} : { width }),
+      ...(key === "start" || key === "end"
+        ? { defaultHidden: true, allowsHiding: true }
+        : {}),
       ...(key === "task" ? { isRowHeader: true, defaultPinned: "start" } : {}),
       ...(key === "timeline"
         ? {
             columnKind: "timeline",
-            axisScale: "day",
-            axisStart: "2026-11-22",
-            axisEnd: "2026-11-29",
+            axisScale: "week",
+            axisStart: "2026-11-23",
           }
         : {}),
     }),
-  ),
+    visual: { height: 40 },
+  })),
   {
     ...part(
       "body",

@@ -1,5 +1,8 @@
 import type { ComponentRule } from "../../types/catalog-style.types";
 
+const container = { archetype: "container", element: "div" } as const;
+const calendarBox = { display: "flex", flexDirection: "column", gap: "8px" };
+
 export const EVENT_CALENDAR_RULE: ComponentRule = {
   defaultVariant: "default",
   defaultSize: "M",
@@ -14,8 +17,8 @@ export const EVENT_CALENDAR_RULE: ComponentRule = {
       },
     ]),
   ),
-  containerStyles: { display: "flex", flexDirection: "column", gap: "8px" },
-  structure: { archetype: "container", element: "div" },
+  containerStyles: calendarBox,
+  structure: { ...container, containerStyles: calendarBox },
 };
 
 export const EVENT_CALENDAR_VIEW_RULE: ComponentRule = {
@@ -144,4 +147,5 @@ export const EVENT_CALENDAR_VIEW_RULE: ComponentRule = {
 export const EVENT_CALENDAR_EVENT_RULE: ComponentRule = {
   ...EVENT_CALENDAR_RULE,
   containerStyles: { display: "none" },
+  structure: container,
 };

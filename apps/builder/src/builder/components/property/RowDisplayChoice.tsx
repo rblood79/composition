@@ -1,7 +1,10 @@
 import { SelectValue } from "react-aria-components/Select";
 import { useI18n } from "@/i18n";
 import { setRowDisplay } from "../../../../../../packages/shared/src/catalog/commands/rowDisplay";
-import type { NodeEntry } from "../../../../../../packages/shared/src/catalog/document/types";
+import {
+  catalogRowDisplay,
+  type NodeEntry,
+} from "../../../../../../packages/shared/src/catalog/document/types";
 import { catalogGrowsWithRows } from "../../../../../../packages/shared/src/catalog/resolution/resolver";
 import { catalogVirtualFlow } from "../../../../../../packages/shared/src/catalog/runtime/virtualFlow";
 import { runCatalogCommand } from "../../catalogRuntime/commandRunner";
@@ -78,7 +81,8 @@ export default function RowDisplayChoice({
     return {
       listId: target.id,
       ...(virtualBlocked ? { virtualBlocked } : {}),
-      mode: node.rowDisplay?.mode ?? "more",
+      mode: catalogRowDisplay(node)?.mode ?? "more",
+      gantt: node.definitionId === "lib:definition:origin-component-gantt",
       size: node.rowDisplay?.size ?? 20,
       paginations: [...paginations].map(([id, value]) => ({ id, ...value })),
     };
@@ -110,7 +114,11 @@ export default function RowDisplayChoice({
                 : // (Away from Pages its Paginations go too — `catalogUnpagedListCommand`.)
                   catalogUnpagedListCommand(
                     listId,
-                    key === "virtual" ? { mode: "virtual" } : undefined,
+                    key === "virtual"
+                      ? { mode: "virtual" }
+                      : state.gantt
+                        ? { mode: "more" }
+                        : undefined,
                     state.mode === "pages"
                       ? state.paginations
                           .filter((item) => item.pagesOf === listId)

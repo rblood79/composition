@@ -11,7 +11,7 @@ import type { CalendarEventRow } from "./eventCalendarSource";
 
 export type ScheduleSession = Pick<
   CatalogPreviewSession,
-  "append" | "updateMany" | "collections"
+  "append" | "updateMany" | "remove" | "itemByStoreKey" | "collections"
 > & {
   readonly subscribe?: CatalogPreviewSession["subscribe"];
   readonly tables?: Pick<
@@ -130,6 +130,7 @@ export function writeSchedule(
   target: ScheduleTarget,
   draft: ScheduleDraft,
   zone: string,
+  slot: number,
   openedBinding: ReturnType<typeof scheduleBinding>,
   local: (row: CalendarEventRow) => void,
 ) {
@@ -141,6 +142,49 @@ export function writeSchedule(
     !sameScheduleBinding(current, openedBinding)
   )
     return false;
+  // 열린 폼에서 바뀐 필드만 최신 행에 적용한다. When도 실제 저장한 기간을 받는다.
+  if (current && target.row) {
+    const roles = current.roles;
+    const { storeKey } = target.row;
+    if (!roles?.start || storeKey === undefined) return false;
+    const row = input.schedule?.itemByStoreKey(current.collectionId, storeKey);
+    if (!row) return false;
+    const latest = editScheduleTarget(
+      {
+        ...target.row,
+        start: row[roles.start],
+        end: roles.end ? row[roles.end] : target.row.end,
+        allDay: roles.allDay ? row[roles.allDay] : target.row.allDay,
+        label:
+          roles.title && roles.title in row
+            ? String(row[roles.title] ?? "")
+            : target.row.label,
+        resource:
+          roles.resource && roles.resource in row
+            ? row[roles.resource]
+            : target.row.resource,
+      },
+      zone,
+      slot,
+    );
+    if (!latest) return false;
+    const before = target.draft;
+    const now = latest.draft;
+    draft = {
+      label: draft.label === before.label ? now.label : draft.label,
+      resource:
+        draft.resource === before.resource ? now.resource : draft.resource,
+      allDay: draft.allDay === before.allDay ? now.allDay : draft.allDay,
+      start: draft.start === before.start ? now.start : draft.start,
+      end: draft.end === before.end ? now.end : draft.end,
+    };
+    target = latest;
+  }
+  const periodChanged =
+    !target.row ||
+    target.draft.start !== draft.start ||
+    target.draft.end !== draft.end ||
+    target.draft.allDay !== draft.allDay;
   function stored(key: "start" | "end") {
     if (
       target.row &&
@@ -172,42 +216,47 @@ export function writeSchedule(
       start: startValue,
       end: endValue,
     });
-    return key;
+    return { key, draft };
   }
   const { roles, writable, collectionId } = current;
   if (!input.schedule || !roles?.start || !current.datesWritable) return false;
-  const fields: Record<string, unknown> = { [roles.start]: startValue };
-  if (roles.end && endValue != null) fields[roles.end] = endValue;
-  if (
-    roles.title &&
-    writable(roles.title) &&
-    (!target.row || target.draft.label !== draft.label)
-  )
-    fields[roles.title] = draft.label;
-  if (
-    roles.allDay &&
-    writable(roles.allDay) &&
-    (!target.row || target.draft.allDay !== draft.allDay)
-  )
-    fields[roles.allDay] = draft.allDay;
-  if (
-    roles.resource &&
-    writable(roles.resource) &&
-    draft.resource !== undefined &&
-    (!target.row || target.draft.resource !== draft.resource)
-  )
-    fields[roles.resource] = draft.resource;
+  const fields: Record<string, unknown> = {};
+  if (periodChanged) {
+    fields[roles.start] = startValue;
+    if (roles.end && endValue != null) fields[roles.end] = endValue;
+  }
+  for (const [field, prop] of [
+    [roles.title, "label"],
+    [roles.allDay, "allDay"],
+    [roles.resource, "resource"],
+  ] as const) {
+    const value = draft[prop];
+    if (
+      !field ||
+      value === undefined ||
+      (target.row && target.draft[prop] === value)
+    )
+      continue;
+    if (writable(field)) fields[field] = value;
+    else if (target.row) return false;
+  }
   if (!target.row) {
     const result = input.schedule.append(collectionId, fields, undefined, {
       atomic: true,
     });
-    return result.ok ? result.key : undefined;
+    return result.ok && result.key ? { key: result.key, draft } : undefined;
   }
-  const row = input.root.domInputs.get(target.row.key);
-  const key = target.row.collectionKey ?? (row && String(row.props.id));
-  if (key === undefined) return false;
+  if (target.row.storeKey === undefined) return false;
+  const key = target.row.collectionKey ?? target.row.key;
+  if (!Object.keys(fields).length) return { key, draft, unchanged: true };
   return (
-    input.schedule.updateMany(collectionId, [{ key, fields }], { atomic: true })
-      .ok && key
+    input.schedule.updateMany(
+      collectionId,
+      [{ key: target.row.storeKey, fields }],
+      {
+        atomic: true,
+        storeKeys: true,
+      },
+    ).ok && { key, draft }
   );
 }

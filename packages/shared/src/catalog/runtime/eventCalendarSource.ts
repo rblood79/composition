@@ -6,6 +6,7 @@ import { catalogGroupSelection } from "./groupSelection";
 export interface CalendarEventRow {
   key: string;
   collectionKey?: string;
+  storeKey?: string;
   label: string;
   start: unknown;
   end?: unknown;
@@ -72,6 +73,12 @@ export function eventCalendarSource(
     const { start, end, allDay, label, color, resource } = node.props;
     rows.push({
       key: node.id,
+      collectionKey:
+        typeof node.props.id === "string" ? node.props.id : undefined,
+      storeKey:
+        typeof node.props.catalogScheduleStoreKey === "string"
+          ? node.props.catalogScheduleStoreKey
+          : undefined,
       label: String(label ?? ""),
       start,
       end,

@@ -1,3 +1,4 @@
+import { catalogBoundRows } from "../../../../../../packages/shared/src/catalog/runtime/dataBinding";
 import { localCalendarRows } from "../../../../../../packages/shared/src/catalog/runtime/eventCalendarLocal";
 import { act, fireEvent, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -30,7 +31,16 @@ async function calendar(
   total = records.length,
   dates = ["2026-11-23"],
   timeZone = "UTC",
-  rows = records,
+  rows: Array<
+    (typeof records)[number] & { code?: string; room?: string }
+  > = records,
+  fieldMap: Record<string, string> = {},
+  extraSchema: Array<{
+    id: string;
+    key: string;
+    type: string;
+    formula?: string;
+  }> = [],
 ) {
   const h = await openAdr280Preview(dates.map(() => "EventCalendar"));
   const requests: { query: string; body?: Record<string, unknown> }[] = [];
@@ -59,7 +69,12 @@ async function calendar(
             source: "dataTable",
             collectionId: "events",
             name: "Events",
-            fieldMap: { start: "start", end: "end", title: "title" },
+            fieldMap: {
+              start: "start",
+              end: "end",
+              title: "title",
+              ...fieldMap,
+            },
           })!,
         ),
       );
@@ -72,6 +87,9 @@ async function calendar(
           id: "events",
           name: "Events",
           schema: [
+            ...extraSchema,
+            { id: "code", key: "code", type: "string" },
+            { id: "room", key: "room", type: "string" },
             { id: "title", key: "title", type: "string" },
             { id: "start", key: "start", type: "date" },
             { id: "end", key: "end", type: "date" },
@@ -1227,6 +1245,226 @@ describe("EventCalendar의 기간 조회", () => {
         expect(h.view.getByRole("alert").textContent).toMatch(/load|기간/),
       );
       expect(titles()).toEqual([]);
+    } finally {
+      h.view.unmount();
+    }
+  });
+});
+
+const booking = {
+  id: "A",
+  title: "Booking",
+  start: "2026-11-23T09:00:00Z",
+  end: "2026-11-23T10:00:00Z",
+};
+const bookings = [
+  { ...booking, code: "B", room: "Room1" },
+  { ...booking, id: "B", title: "Other", code: "C", room: "Room2" },
+];
+
+async function openBooking(
+  h: Awaited<ReturnType<typeof calendar>>["h"],
+  name = /Booking/,
+) {
+  const button = await h.view.findByRole("button", { name });
+  fireEvent.keyDown(button, { key: "Enter" });
+  fireEvent.keyUp(button, { key: "Enter" });
+  return within(await h.view.findByRole("dialog"));
+}
+
+describe("EventCalendar의 편집 대상과 동시 변경", () => {
+  it("집계 결과에 원본 행의 id가 남아도 편집할 저장 key를 부여하지 않는다", () => {
+    const rows = catalogBoundRows(
+      {
+        collectionId: "data:collection:events",
+        fieldMap: { start: "data:field:start" },
+        query: {
+          queries: [
+            {
+              where: { id: "all", op: "and", items: [] },
+              groupBy: [["data:field:id"], ["data:field:start"]],
+            },
+          ],
+          names: [],
+          values: {},
+        },
+      },
+      [
+        {
+          id: "events",
+          name: "Events",
+          useMockData: true,
+          mockData: [booking],
+          schema: [
+            { id: "id", key: "id", type: "string" },
+            { id: "start", key: "start", type: "date" },
+          ],
+        },
+      ],
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows![0]?.dateAxis?.start).toBe(booking.start);
+    expect(rows![0]?.scheduleStoreKey).toBeUndefined();
+  });
+
+  it.each(["local", "body"] as const)(
+    "%s · 표시 key가 다른 행의 id여도 원본 일정만 수정하고 삭제한다",
+    async (mode) => {
+      const { h } = await calendar(mode, 2, ["2026-11-23"], "UTC", bookings, {
+        value: "code",
+      });
+      try {
+        fireEvent.click(await h.view.findByRole("radio", { name: "Week" }));
+        const form = await openBooking(h);
+        fireEvent.change(form.getByRole("textbox", { name: "Title" }), {
+          target: { value: "Renamed A" },
+        });
+        fireEvent.click(form.getByRole("button", { name: "Save" }));
+        expect(h.session.itemByStoreKey("events", "A")).toMatchObject({
+          title: "Renamed A",
+        });
+        const edited = await openBooking(h, /Renamed A/);
+        const remove = edited.getByRole("button", { name: "Delete" });
+        fireEvent.keyDown(remove, { key: "Enter" });
+        fireEvent.keyUp(remove, { key: "Enter" });
+        await waitFor(() => expect(h.view.queryByRole("dialog")).toBeNull());
+        expect(h.session.itemByStoreKey("events", "A")).toBeUndefined();
+        expect(h.session.itemByStoreKey("events", "B")).toMatchObject({
+          title: "Other",
+        });
+      } finally {
+        h.view.unmount();
+      }
+    },
+  );
+
+  it("계산 필드가 있는 두 행의 id가 같아도 선택한 행에만 쓴다", async () => {
+    const { h } = await calendar(
+      "local",
+      2,
+      ["2026-11-23"],
+      "UTC",
+      [bookings[0]!, { ...bookings[1]!, id: "A" }],
+      { value: "code" },
+      [{ id: "constant", key: "constant", type: "number", formula: "1 + 1" }],
+    );
+    try {
+      fireEvent.click(await h.view.findByRole("radio", { name: "Week" }));
+      const form = await openBooking(h, /Other/);
+      fireEvent.change(form.getByRole("textbox", { name: "Title" }), {
+        target: { value: "Second" },
+      });
+      fireEvent.click(form.getByRole("button", { name: "Save" }));
+      expect(h.session.collectionItems("events")).toMatchObject([
+        { title: "Booking" },
+        { title: "Second" },
+      ]);
+    } finally {
+      h.view.unmount();
+    }
+  });
+
+  it("폼이 열린 사이 변경된 기간은 제목을 저장해도 보존한다", async () => {
+    const { h } = await calendar("local", 1, ["2026-11-23"], "UTC", [booking]);
+    try {
+      fireEvent.click(await h.view.findByRole("radio", { name: "Week" }));
+      const form = await openBooking(h);
+      const moved = {
+        start: "2026-11-24T13:00:00Z",
+        end: "2026-11-24T14:00:00Z",
+      };
+      act(() => {
+        expect(
+          h.session.updateMany("events", [{ key: "A", fields: moved }], {
+            atomic: true,
+          }).ok,
+        ).toBe(true);
+        h.flush();
+      });
+      const write = vi.spyOn(h.session, "updateMany");
+      fireEvent.change(form.getByRole("textbox", { name: "Title" }), {
+        target: { value: "Renamed" },
+      });
+      fireEvent.click(form.getByRole("button", { name: "Save" }));
+      expect(write.mock.calls[0]?.[1]).toEqual([
+        { key: "A", fields: { title: "Renamed" } },
+      ]);
+      expect(h.session.collectionItems("events")[0]).toMatchObject({
+        ...moved,
+        title: "Renamed",
+      });
+    } finally {
+      h.view.unmount();
+    }
+  });
+
+  it("시작 시각을 바꾸면 다른 편집자가 바꾼 최신 끝 시각과 함께 저장한다", async () => {
+    const { h } = await calendar("local", 1, ["2026-11-23"], "UTC", [booking]);
+    try {
+      fireEvent.click(await h.view.findByRole("radio", { name: "Week" }));
+      const form = await openBooking(h);
+      const end = "2026-11-23T12:00:00Z";
+      act(() => {
+        h.session.updateMany("events", [{ key: "A", fields: { end } }], {
+          atomic: true,
+        });
+        h.flush();
+      });
+      const start = within(form.getByRole("group", { name: /^Start/ }));
+      fireEvent.keyDown(start.getByRole("spinbutton", { name: /hour/i }), {
+        key: "ArrowUp",
+      });
+      fireEvent.click(form.getByRole("button", { name: "Save" }));
+      expect(h.session.collectionItems("events")[0]).toMatchObject({
+        start: "2026-11-23T10:00:00.000Z",
+        end,
+      });
+    } finally {
+      h.view.unmount();
+    }
+  });
+
+  it("포인터로 옮긴 자원을 키보드 편집 폼에서도 변경할 수 있다", async () => {
+    const { h } = await calendar("local", 2, ["2026-11-23"], "UTC", bookings, {
+      resource: "room",
+    });
+    try {
+      fireEvent.click(await h.view.findByRole("radio", { name: "Resources" }));
+      const button = await h.view.findByRole("button", { name: /Booking/ });
+      Object.assign(button, {
+        hasPointerCapture: () => false,
+        setPointerCapture: () => {},
+        releasePointerCapture: () => {},
+      });
+      const column = button.parentElement!;
+      vi.spyOn(column, "getBoundingClientRect").mockReturnValue({
+        ...column.getBoundingClientRect(),
+        width: 100,
+      });
+      const pointer = {
+        pointerId: 1,
+        pointerType: "mouse",
+        isPrimary: true,
+        button: 0,
+        clientY: 20,
+      };
+      fireEvent.pointerDown(button, { ...pointer, buttons: 1, clientX: 10 });
+      fireEvent.pointerMove(button, { ...pointer, buttons: 1, clientX: 110 });
+      fireEvent.pointerUp(button, { ...pointer, buttons: 0, clientX: 110 });
+      await waitFor(() =>
+        expect(h.session.collectionItems("events")[0]).toMatchObject({
+          room: "Room2",
+        }),
+      );
+      const form = await openBooking(h);
+      fireEvent.change(form.getByRole("textbox", { name: "Resource" }), {
+        target: { value: "Room1" },
+      });
+      fireEvent.click(form.getByRole("button", { name: "Save" }));
+      expect(h.session.collectionItems("events")).toMatchObject([
+        { room: "Room1" },
+        { room: "Room2" },
+      ]);
     } finally {
       h.view.unmount();
     }

@@ -15,7 +15,7 @@ beforeAll(() => {
   document.head.append(css);
   injectPreviewBaseStyles(document);
   vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(new Date("2026-11-24T17:00:00Z"));
+  vi.setSystemTime(new Date("2026-11-22T17:00:00Z"));
 });
 afterAll(() => {
   css.remove();
@@ -40,8 +40,8 @@ describe("ADR-323 G6 Gantt 시간축", () => {
               key: "task",
               parentKey: "group",
               title: "Build",
-              start: "2026-11-23",
-              end: "2026-11-26",
+              start: scale === "day" ? "2026-11-22T06:00Z" : "2026-11-23",
+              end: scale === "day" ? "2026-11-22T18:00Z" : "2026-11-26",
               progress: 40,
               predecessors: ["milestone"],
             },
@@ -49,7 +49,7 @@ describe("ADR-323 G6 Gantt 시간축", () => {
               key: "milestone",
               parentKey: "group",
               title: "Ship",
-              start: "2026-11-27",
+              start: scale === "day" ? "2026-11-22T20:00Z" : "2026-11-27",
             },
           ],
         }),
@@ -133,8 +133,8 @@ describe("ADR-323 G6 Gantt 시간축", () => {
               ),
             );
             if (scale === "day") {
-              expect(elements.length).toBe(8);
-              near(today.left - start.left, 160);
+              expect(elements.length).toBe(25);
+              near(today.left - start.left, (width * 17) / 24);
             }
           } else {
             const el =
@@ -146,7 +146,9 @@ describe("ADR-323 G6 Gantt 시간축", () => {
             );
             const shape =
               key === "milestone"
-                ? shapes.find((s) => s.type === "path")
+                ? shapes.find(
+                    (s) => s.type === "path" && s.fill === "{color.accent}",
+                  )
                 : accent[1];
             if (shape?.type !== "rect" && shape?.type !== "path")
               throw Error("missing bar " + key);
@@ -158,7 +160,7 @@ describe("ADR-323 G6 Gantt 시간축", () => {
               host.querySelectorAll("[data-gantt-link=violated]"),
             );
             const paths = shapes.filter(
-              (s) => s.type === "rect" && s.fill === "{color.negative}",
+              (s) => s.type === "line" && s.stroke === "{color.negative}",
             );
             expect(links.length).toBe(paths.length);
             if (key === "task" || key === "milestone")
@@ -166,11 +168,12 @@ describe("ADR-323 G6 Gantt 시간축", () => {
             links.forEach((element, i) => {
               const link = element.getBoundingClientRect();
               const path = paths[i]!;
-              if (path.type === "rect") {
-                near(link.left - start.left, Number(path.x));
-                near(link.top - start.top, Number(path.y));
-                near(link.width, Number(path.width));
-                near(link.height, Number(path.height));
+              if (path.type === "line") {
+                expect(path.strokeDasharray).toEqual([3, 3]);
+                near(link.left - start.left, Number(path.x1));
+                near(link.top - start.top, Number(path.y1));
+                near(link.width, Number(path.x2) - Number(path.x1) || 1);
+                near(link.height, Number(path.y2) - Number(path.y1) || 1);
               }
               expect(element.getAttribute("aria-hidden")).toBe("true");
             });
@@ -183,12 +186,12 @@ describe("ADR-323 G6 Gantt 시간축", () => {
               );
               if (fill?.type !== "rect") throw Error("progress fill");
               near(progress.width, Number(fill.width));
-              if (scale === "day") near(progress.width, 96);
+              if (scale === "day") near(progress.width, 112);
             }
             if (scale === "day" && key === "task") {
-              near(box.left - start.left, 80);
-              near(box.width, 240);
-              near(box.height, 12);
+              near(box.left - start.left, 140);
+              near(box.width, 280);
+              near(box.height, 18);
             }
           }
         }

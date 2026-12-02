@@ -48,7 +48,7 @@ export const columnBinding: PrimitiveBinding = {
       timeZone: {
         kind: "string",
         label: "Time zone",
-        section: "value",
+        section: "locale",
         visibleWhen: { key: "columnKind", equals: "timeline" },
       },
       showWeekends: {
@@ -78,9 +78,49 @@ export const columnBinding: PrimitiveBinding = {
         default: 1,
         visibleWhen: { key: "columnKind", equals: "timeline" },
       },
+      scheduleMode: {
+        kind: "enum",
+        label: "Schedules per resource",
+        default: "multiple",
+        section: "behavior",
+        options: [
+          { value: "single", label: "Single" },
+          { value: "multiple", label: "Multiple" },
+        ],
+        visibleWhen: { key: "columnKind", equals: "timeline" },
+      },
+      overlapPolicy: {
+        kind: "enum",
+        label: "Overlapping schedules",
+        default: "allow",
+        section: "behavior",
+        options: ["allow", "clamp", "reject"].map((value) => ({
+          value,
+          label: value,
+        })),
+        visibleWhen: { key: "columnKind", equals: "timeline" },
+      },
+      workingDayMoves: {
+        kind: "boolean",
+        label: "Keep working-day duration when moving",
+        section: "behavior",
+        visibleWhen: { key: "columnKind", equals: "timeline" },
+      },
+      nonWorkingDays: {
+        kind: "string",
+        label: "Non-working weekdays (0=Sun, 6=Sat)",
+        section: "value",
+        visibleWhen: { key: "columnKind", equals: "timeline" },
+      },
+      holidays: {
+        kind: "string",
+        label: "Holidays (YYYY-MM-DD, comma separated)",
+        section: "value",
+        visibleWhen: { key: "columnKind", equals: "timeline" },
+      },
       snapUnits: {
         kind: "number",
-        label: "Drag increment (scale units)",
+        label: "Drag increment (15 min in Day, days otherwise)",
         section: "value",
         default: 1,
         visibleWhen: { key: "columnKind", equals: "timeline" },
@@ -108,13 +148,13 @@ export const columnBinding: PrimitiveBinding = {
       },
       axisStart: {
         kind: "date",
-        label: "Period start",
+        label: "View anchor date",
         section: "value",
         visibleWhen: { key: "columnKind", equals: "timeline" },
       },
       axisEnd: {
         kind: "date",
-        label: "Period end (exclusive)",
+        label: "Fallback period end (exclusive)",
         section: "value",
         visibleWhen: { key: "columnKind", equals: "timeline" },
       },

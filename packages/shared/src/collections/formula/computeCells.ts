@@ -4,6 +4,7 @@
  * and the cache (R6 — per source rows · run key and per source row).
  */
 import {
+  computedCopyOf,
   fieldId,
   hasFormula,
   setFormulaCellErrors,
@@ -160,7 +161,7 @@ export function computeCellsWith(
       byId[fieldId(field)] = value;
     }
     if (errors) setFormulaCellErrors(next, errors);
-    return next;
+    return computedCopyOf(source, next);
   };
   const result = withToday(input.today, () =>
     rows.map((row) => {
@@ -176,7 +177,8 @@ export function computeCellsWith(
   if (key !== undefined) {
     const map = runs ?? new Map<string, readonly unknown[]>();
     if (!runs) computedRuns.set(rows, map);
-    if (map.size >= COMPUTED_RUNS_PER_ROWS) map.delete(map.keys().next().value!);
+    if (map.size >= COMPUTED_RUNS_PER_ROWS)
+      map.delete(map.keys().next().value!);
     map.set(key, result);
   }
   return result;

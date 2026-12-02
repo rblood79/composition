@@ -52,6 +52,7 @@ import {
   editScheduleTarget,
   newScheduleTarget,
   scheduleBinding,
+  sameScheduleBinding,
   writeSchedule,
   type ScheduleTarget,
   type ScheduleDraft,
@@ -77,6 +78,7 @@ const words = {
     previousPeriod: "Previous period",
     nextPeriod: "Next period",
     cancelled: "Cancelled",
+    removed: "Event deleted",
     failed: "The event could not be changed.",
     views: "Calendar view",
     empty: EVENT_CALENDAR_WORDS.en.empty,
@@ -89,6 +91,7 @@ const words = {
     previousPeriod: "이전 기간",
     nextPeriod: "다음 기간",
     cancelled: "취소됨",
+    removed: "일정을 삭제했습니다",
     failed: "일정을 변경할 수 없습니다.",
     views: "달력 보기",
     empty: EVENT_CALENDAR_WORDS.ko.empty,
@@ -158,16 +161,19 @@ export function EventCalendarRoot({
   // 정적 렌더에서는 RAC 그룹의 선택과 달력의 탐색이 이 인스턴스 안에서만 동작한다.
   const [localDate, setLocalDate] = useState<string>();
   const [localView, setLocalView] = useState<string>();
-  const [localRows, setLocalRows] = useState<Record<string, CalendarEventRow>>(
-    {},
-  );
+  const [localRows, setLocalRows] = useState<
+    Record<string, CalendarEventRow | null>
+  >({});
   const edits =
     (input.runtimeProps?.(owner.id)?.scheduleEdits as
       typeof localRows | undefined) ?? localRows;
   const sceneSource = useMemo(() => {
     if (binding || !Object.keys(edits).length) return source;
     const rows = new Map(source.rows.map((row) => [row.key, row]));
-    for (const row of Object.values(edits)) rows.set(row.key, row);
+    for (const [key, row] of Object.entries(edits)) {
+      if (row) rows.set(key, row);
+      else rows.delete(key);
+    }
     return { ...source, rows: [...rows.values()] };
   }, [source, edits, binding]);
   const readLocal = () =>
@@ -216,41 +222,79 @@ export function EventCalendarRoot({
       23,
       Math.max(0, Math.trunc(Number(source.props.dayStartHour) || 0)),
     ) * 60;
+  const resourceField = access?.roles?.resource;
+  const showResource = access
+    ? !!resourceField
+    : scene.view === "resource" || editor?.target.draft.resource != null;
   function open(row: CalendarEventRow) {
     const target = editScheduleTarget(row, scene.input.timeZone, slot);
     if (target) setEditor({ target, binding: access });
   }
   const handlers = () => input.handlersOf?.(owner.id);
   const [failure, setFailure] = useState("");
+  function editLocal(key: string, row: CalendarEventRow | null) {
+    if (input.setRuntimeProps) {
+      const current = input.runtimeProps?.(owner.id)?.scheduleEdits as
+        typeof localRows | undefined;
+      input.setRuntimeProps(owner.id, {
+        scheduleEdits: { ...current, [key]: row },
+      });
+    } else setLocalRows((rows) => ({ ...rows, [key]: row }));
+  }
+  function removeEvent(row: CalendarEventRow, opened: typeof access) {
+    const current = scheduleBinding(input);
+    const node = input.root.domInputs.get(owner.id);
+    if (!node || node.props.isReadOnly || !sameScheduleBinding(opened, current))
+      return false;
+    if (current) {
+      if (
+        !current.datesWritable ||
+        row.storeKey === undefined ||
+        !input.schedule?.remove(current.collectionId, [row.storeKey], {
+          storeKeys: true,
+        }).ok
+      )
+        return false;
+    } else editLocal(row.key, null);
+    setFailure("");
+    handlers()?.onEventChange?.(
+      row.collectionKey ?? row.key,
+      row.start,
+      row.end,
+    );
+    announce(text.removed);
+    return true;
+  }
   function commit(
     target: ScheduleTarget,
     draft: ScheduleDraft,
     openedBinding: typeof access,
   ) {
-    const key = writeSchedule(
+    const saved = writeSchedule(
       input,
       target,
       draft,
       scene.input.timeZone,
+      slot,
       openedBinding,
-      (row) => {
-        if (input.setRuntimeProps) {
-          const current = input.runtimeProps?.(owner.id)?.scheduleEdits as
-            typeof localRows | undefined;
-          input.setRuntimeProps(owner.id, {
-            scheduleEdits: { ...current, [row.key]: row },
-          });
-        } else setLocalRows((rows) => ({ ...rows, [row.key]: row }));
-      },
+      (row) => editLocal(row.key, row),
     );
-    if (!key) {
+    if (!saved) {
       setFailure(text.failed);
       announce(text.failed);
       return false;
     }
     setFailure("");
-    handlers()?.onEventChange?.(key, draft.start, draft.end);
-    announce([draft.label, draft.start, draft.end].join(", "));
+    if (!saved.unchanged) {
+      handlers()?.onEventChange?.(
+        saved.key,
+        saved.draft.start,
+        saved.draft.end,
+      );
+      announce(
+        [saved.draft.label, saved.draft.start, saved.draft.end].join(", "),
+      );
+    }
     return true;
   }
   function create(
@@ -354,8 +398,24 @@ export function EventCalendarRoot({
                   <Suspense fallback={null}>
                     <EditDialog
                       target={editor.target}
-                      writable={writable}
+                      writable={
+                        writable &&
+                        (!access ||
+                          !editor.target.row ||
+                          editor.target.row.storeKey !== undefined)
+                      }
                       hasEnd={!access || !!access.roles?.end}
+                      resourceWritable={
+                        showResource
+                          ? !access || access.writable(resourceField)
+                          : undefined
+                      }
+                      remove={
+                        editor.target.row
+                          ? () =>
+                              removeEvent(editor.target.row!, editor.binding)
+                          : undefined
+                      }
                       titleWritable={
                         !access || access.writable(access.roles?.title)
                       }

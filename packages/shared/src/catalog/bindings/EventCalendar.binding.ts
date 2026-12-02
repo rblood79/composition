@@ -75,7 +75,7 @@ export const eventCalendarBinding: PrimitiveBinding = {
       isReadOnly: {
         kind: "boolean",
         label: "Read only",
-        section: "behavior",
+        section: "state",
         default: false,
       },
       maxEventLines: {

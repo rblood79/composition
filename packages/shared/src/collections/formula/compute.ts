@@ -40,6 +40,16 @@ export const hasFormula = <T extends { readonly formula?: string }>(
 ): field is T & { formula: string } =>
   typeof field.formula === "string" && field.formula.trim() !== "";
 
+// 계산된 셀을 표시해도 편집은 저장소가 식별한 원본 행으로 보낸다.
+const computedSources = new WeakMap<object, object>();
+export function computedRowSource(row: object): object {
+  return computedSources.get(row) ?? row;
+}
+export function computedCopyOf<T extends object>(source: object, copy: T): T {
+  computedSources.set(copy, computedRowSource(source));
+  return copy;
+}
+
 const cellErrors = new WeakMap<object, Record<string, string>>();
 /** A computed row's failed cells (`computeCells.ts` writes them). */
 export function setFormulaCellErrors(
@@ -81,6 +91,6 @@ export function withComputedCells(
       errors[field.key] = FORMULA_ENGINE_NOT_READY;
     }
     cellErrors.set(next, errors);
-    return next;
+    return computedCopyOf(row, next);
   });
 }

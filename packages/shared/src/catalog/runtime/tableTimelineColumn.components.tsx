@@ -1,11 +1,17 @@
-import { GANTT_METRICS as metrics } from "../rule/tableTimeline";
+import { ganttTimeAxis, timelineDayText } from "./tableTimelineDates";
+import { useScheduleDrag } from "./scheduleDrag";
+import { GanttSlot } from "./ganttSlot.components";
+import {
+  ganttLaneHeight,
+  GANTT_METRICS as metrics,
+} from "../rule/tableTimeline";
+import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip";
 import { Button } from "react-aria-components/Button";
 import {
   useCallback,
   useEffect,
   useRef,
   useState,
-  useSyncExternalStore,
   type CSSProperties,
 } from "react";
 import { announce } from "react-aria/private/live-announcer/LiveAnnouncer";
@@ -14,21 +20,21 @@ import {
   ganttBinding,
   ganttAccess,
   ganttDraft,
-  ganttEdits,
   saveGanttTask,
+  deleteGanttSchedule,
   type GanttDraft,
+  type GanttScene,
+  type GanttBar,
 } from "./tableTimelineEditing";
 import { useGanttDrag } from "./tableTimelineGesture";
 import {
   GanttTaskDialog,
-  TimelineMenu,
   ganttWords,
 } from "./tableTimelineControls.components";
 import { useCatalogLocalized } from "./localizedStrings";
 import { tableTimelineZoomStep, type TableTimelineState } from "./tableState";
 import type { CatalogCompositionRoot } from "./compositionRoot";
-import { useCatalogDomInput } from "./domBinding.runtime";
-import { tableTimelineScene } from "./tableTimelineScene";
+import { useGanttScene } from "./useGanttScene";
 
 const percent = (n: number) => 100 * n + "%";
 const region = (x: number, w: number): CSSProperties => ({
@@ -52,46 +58,368 @@ export default function TableTimelineColumn({
   header: boolean;
   runtime?: CatalogDomRuntime;
 }) {
-  const table = useCatalogDomInput(root, owner);
-  const subscribe = useCallback(
-    (cb: () => void) => runtime?.subscribe(owner, cb) ?? (() => {}),
-    [runtime, owner],
-  );
-  const read = useCallback(() => ganttEdits(runtime, owner), [runtime, owner]);
-  const edits = useSyncExternalStore(subscribe, read, read);
-  const scene =
-    table &&
-    tableTimelineScene(table.props, root.environmentLocale, Date.now(), edits);
-  const bar = header ? undefined : scene?.bars.get(part);
-  const binding = bar && runtime && ganttBinding(root, owner, runtime);
-  const access =
-    scene && bar && runtime ? ganttAccess(binding, scene, bar) : undefined;
-  const text = useCatalogLocalized(ganttWords);
-  const [dialog, setDialog] = useState<{
-    draft: GanttDraft;
-    binding: typeof binding;
-  }>();
-  const [failure, setFailure] = useState(false);
+  const words = useCatalogLocalized(ganttWords);
+  const scene = useGanttScene(root, owner, runtime);
   const track = useRef<HTMLSpanElement>(null);
   const change = useCallback(
     (view: TableTimelineState) =>
       runtime?.schedule?.tables?.setTableState(owner, { timeline: view }),
     [runtime, owner],
   );
+  const jumpFocus = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const key = jumpFocus.current;
+    if (!key || !scene?.bars.has(key)) return;
+    const bar = track.current?.querySelector<HTMLElement>(
+      `[data-gantt-key="${CSS.escape(key)}"]`,
+    );
+    if (bar) {
+      bar.focus({ preventScroll: true });
+      jumpFocus.current = undefined;
+    }
+  }, [scene]);
   const view = scene?.view;
+  const duration = scene?.duration;
+  const [headerWidth, setHeaderWidth] = useState(560);
   useEffect(() => {
     const el = track.current;
-    if (!el || !view || !runtime?.schedule?.tables) return;
+    if ((!header && view?.barLabel !== "auto") || !el) return;
+    const resize = new ResizeObserver(([entry]) => {
+      setHeaderWidth(entry!.contentRect.width);
+    });
+    resize.observe(el);
+    return () => resize.disconnect();
+  }, [header, view?.barLabel]);
+  useEffect(() => {
+    const el = track.current;
+    if (!el || !view || !duration || !runtime?.schedule?.tables) return;
+    let offset = view.offset;
     const wheel = (event: WheelEvent) => {
-      if (!event.ctrlKey && !event.metaKey) return;
+      const rect = el.getBoundingClientRect();
+      if (!rect.width) return;
+      if (event.ctrlKey || event.metaKey) {
+        const zoom = tableTimelineZoomStep(
+          view.zoom,
+          event.deltaY < 0 ? 1 : -1,
+        );
+        const focus = Math.min(
+          1,
+          Math.max(0, (event.clientX - rect.left) / rect.width),
+        );
+        offset += focus * duration * (1 / view.zoom - 1 / zoom);
+        change({ ...view, zoom, offset });
+      } else {
+        // The Table owns vertical wheel events. Horizontal movement pans the shared axis of every row.
+        const dx = event.shiftKey ? event.deltaX || event.deltaY : event.deltaX;
+        if (
+          view.hidden?.includes("pan") ||
+          !dx ||
+          (!event.shiftKey && Math.abs(dx) < Math.abs(event.deltaY))
+        )
+          return;
+        const px =
+          event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? rect.width : 1;
+        offset += (dx * px * duration) / (rect.width * view.zoom);
+        change({ ...view, offset });
+      }
       event.preventDefault();
       event.stopPropagation();
-      const zoom = tableTimelineZoomStep(view.zoom, event.deltaY < 0 ? 1 : -1);
-      if (zoom !== view.zoom) change({ ...view, zoom });
     };
     el.addEventListener("wheel", wheel, { passive: false });
     return () => el.removeEventListener("wheel", wheel);
-  }, [change, view, runtime]);
+  }, [change, view, duration, runtime]);
+  const pan = useScheduleDrag(
+    (event) => {
+      if (
+        !header ||
+        !view ||
+        !duration ||
+        view.hidden?.includes("pan") ||
+        (event.target as HTMLElement).closest("button,[role=button]")
+      )
+        return;
+      const width = event.currentTarget.getBoundingClientRect().width;
+      if (!width) return;
+      return {
+        preview(dx) {
+          change({
+            ...view,
+            offset: view.offset - (dx * duration) / (width * view.zoom),
+          });
+        },
+        restore() {},
+        finish() {},
+      };
+    },
+    () => {
+      if (view) change(view);
+    },
+  );
+  if (!scene) return null;
+  const hidden = scene.offscreen.get(part);
+  const firstBar = scene.byTrack.get(part)?.[0];
+  const minHeight = firstBar
+    ? ganttLaneHeight(scene.bars.get(firstBar)?.lanes ?? 1)
+    : 0;
+  return (
+    <>
+      {minHeight > 0 && (
+        <span
+          aria-hidden="true"
+          style={{
+            display: "block",
+            height: minHeight,
+            width: 1,
+            pointerEvents: "none",
+          }}
+        />
+      )}
+      <span
+        ref={track}
+        {...(header ? pan.pointerProps : {})}
+        data-gantt-track={header ? undefined : part}
+        data-gantt-part={header ? "header" : "cell"}
+        style={{
+          display: "block",
+          position: "absolute",
+          inset: 0,
+          overflow: "hidden",
+        }}
+      >
+        {!header &&
+          !scene.hidden.has("grid") &&
+          scene.view.timelineLines === "both" && (
+            <span
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                inset: "auto 0 0",
+                borderBottom: "1px solid var(--border)",
+                pointerEvents: "none",
+              }}
+            />
+          )}
+        {scene.weekends.map((weekend) => (
+          <span
+            key={weekend.x}
+            aria-hidden="true"
+            data-gantt-weekend=""
+            style={{
+              ...region(weekend.x, weekend.width),
+              background: "var(--bg-muted)",
+            }}
+          />
+        ))}
+        {!header &&
+          !scene.hidden.has("grid") &&
+          scene.view.timelineLines !== "none" &&
+          scene.minor.map((tick) => (
+            <span
+              aria-hidden="true"
+              key={tick.x}
+              style={{
+                ...region(tick.x, 0),
+                borderInlineStart: "1px solid var(--border)",
+                opacity: 0.4,
+                pointerEvents: "none",
+              }}
+            />
+          ))}
+        {header &&
+          [scene.major, scene.minor].map((group, tier) =>
+            group.map((tick) => (
+              <span
+                key={tier + "-" + tick.x}
+                data-gantt-tick={tier}
+                title={tick.label}
+                style={{
+                  ...region(tick.x, tick.width),
+                  height: scene.major.length ? "50%" : "100%",
+                  top: tier && scene.major.length ? "50%" : 0,
+                  fontSize: metrics.tickFont,
+                  lineHeight: "1.1",
+                  overflow: "hidden",
+                  whiteSpace: "nowrap",
+                  borderInlineStart: "1px solid var(--border)",
+                  paddingInlineStart: metrics.tickInset - 1,
+                }}
+              >
+                {tick.width * headerWidth < metrics.compactTickWidth
+                  ? tick.compact
+                  : tick.label}
+              </span>
+            )),
+          )}
+        {!header &&
+          !scene.hidden.has("dependencies") &&
+          (scene.lines.get(part) ?? []).map((line, i) => (
+            <span
+              key={"edge" + i}
+              aria-hidden="true"
+              data-gantt-link={line.violated ? "violated" : "normal"}
+              style={{
+                position: "absolute",
+                pointerEvents: "none",
+                left: percent(line.x),
+                top: percent(line.y),
+                width: line.width ? percent(line.width) : 1,
+                height: line.height ? percent(line.height) : 1,
+                background: line.violated
+                  ? `repeating-linear-gradient(${line.width ? "to right" : "to bottom"}, var(--negative) 0 3px, transparent 3px 6px)`
+                  : "var(--fg-muted)",
+              }}
+            >
+              {line.arrow && (
+                <span
+                  style={{
+                    position: "absolute",
+                    right: 0,
+                    top: -2,
+                    width: 4,
+                    height: 5,
+                    background: line.violated
+                      ? "var(--negative)"
+                      : "var(--fg-muted)",
+                    clipPath: "polygon(0 0,100% 50%,0 100%)",
+                  }}
+                />
+              )}
+            </span>
+          ))}
+        {scene.today !== undefined && (
+          <span
+            aria-hidden="true"
+            data-gantt-today=""
+            style={{
+              ...region(scene.today, 0),
+              width: 1,
+              background: "var(--accent)",
+            }}
+          />
+        )}
+        {runtime && !header && (
+          <GanttSlot
+            root={root}
+            owner={owner}
+            runtime={runtime}
+            scene={scene}
+            part={part}
+          />
+        )}
+        {!header &&
+          !scene.hidden.has("baseline") &&
+          scene.baselines.get(part)?.map((base, i) => (
+            <span
+              key={i}
+              data-gantt-baseline={base.variance ?? ""}
+              role="img"
+              aria-label={[
+                words.baseline,
+                base.rangeLabel,
+                base.variance && words[base.variance],
+              ]
+                .filter(Boolean)
+                .join(", ")}
+              title={[base.rangeLabel, base.variance && words[base.variance]]
+                .filter(Boolean)
+                .join(", ")}
+              style={{
+                ...region(base.x, base.width),
+                top: percent((base.lane + 0.82) / base.lanes),
+                bottom: "auto",
+                height: 3,
+                minWidth: base.milestone ? 3 : 0,
+                background: "var(--fg-muted)",
+              }}
+            />
+          ))}
+        {!header &&
+          scene.byTrack
+            .get(part)
+            ?.map((key) => (
+              <TimelineBar
+                width={headerWidth}
+                key={key}
+                root={root}
+                owner={owner}
+                runtime={runtime}
+                scene={scene}
+                bar={scene.bars.get(key)!}
+              />
+            ))}
+        {!header &&
+          !scene.hidden.has("indicators") &&
+          runtime?.schedule?.tables &&
+          hidden?.map((hidden) => (
+            <Button
+              key={hidden.side}
+              data-gantt-offscreen={hidden.side}
+              aria-label={hidden.title}
+              onPress={() => {
+                jumpFocus.current = hidden.key;
+                const target = ganttTimeAxis(
+                  scene.scale,
+                  Date.parse(hidden.anchor),
+                  scene.view.zoom,
+                  0,
+                  scene.zone,
+                  root.environmentLocale || "en-US",
+                );
+                const offset =
+                  hidden.instant < target.axis.start ||
+                  hidden.instant >= target.axis.end
+                    ? hidden.instant - (target.axis.start + target.axis.end) / 2
+                    : 0;
+                change({
+                  ...scene.view,
+                  anchor: hidden.anchor,
+                  start: timelineDayText(target.activeStart),
+                  end: timelineDayText(target.activeEnd),
+                  offset,
+                });
+              }}
+              style={{
+                position: "absolute",
+                [hidden.side]: 0,
+                top: "50%",
+                transform: "translateY(-50%)",
+                padding: "0 3px",
+                minHeight: 16,
+              }}
+            >
+              {hidden.side === "left" ? "‹" : "›"}
+            </Button>
+          ))}
+      </span>
+    </>
+  );
+}
+
+function TimelineBar({
+  root,
+  owner,
+  runtime,
+  scene,
+  bar,
+  width,
+}: {
+  width: number;
+  root: CatalogCompositionRoot;
+  owner: string;
+  runtime?: CatalogDomRuntime;
+  scene: GanttScene;
+  bar: GanttBar;
+}) {
+  const binding = runtime && ganttBinding(root, owner, runtime);
+  const access =
+    scene && bar && runtime ? ganttAccess(binding, scene, bar) : undefined;
+  const text = useCatalogLocalized(ganttWords);
+  const [dialog, setDialog] = useState<{
+    draft: GanttDraft;
+    bar: GanttBar;
+    binding: typeof binding;
+  }>();
+  const [failure, setFailure] = useState(false);
   const commit = (
     opened: typeof binding,
     original: GanttDraft,
@@ -101,7 +429,7 @@ export default function TableTimelineColumn({
       root,
       owner,
       runtime,
-      part,
+      bar.key,
       opened,
       original,
       draft,
@@ -121,7 +449,11 @@ export default function TableTimelineColumn({
     (before, after) => commit(binding, before, after),
     () => announce(text.cancelled),
   );
-  if (!scene) return null;
+
+  const outside =
+    scene.view.barLabel === "outside" ||
+    (scene.view.barLabel === "auto" &&
+      bar.width * width < metrics.autoLabelWidth);
   const size =
     bar?.kind === "milestone"
       ? metrics.milestoneBounds
@@ -129,101 +461,32 @@ export default function TableTimelineColumn({
         ? metrics.summaryHeight
         : metrics.taskHeight;
   return (
-    <span
-      ref={track}
-      data-gantt-part={header ? "header" : "cell"}
-      style={{
-        display: "block",
-        position: "absolute",
-        inset: 0,
-        overflow: "hidden",
-      }}
-    >
-      {scene.weekends.map((weekend) => (
-        <span
-          key={weekend.x}
-          aria-hidden="true"
-          data-gantt-weekend=""
-          style={{
-            ...region(weekend.x, weekend.width),
-            background: "var(--bg-muted)",
-          }}
-        />
-      ))}
-      {header &&
-        [scene.major, scene.minor].map((group, tier) =>
-          group.map((tick) => (
-            <span
-              key={tier + "-" + tick.x}
-              data-gantt-tick={tier}
-              style={{
-                ...region(tick.x, tick.width),
-                height: scene.major.length ? "50%" : "100%",
-                top: tier && scene.major.length ? "50%" : 0,
-                fontSize: metrics.tickFont,
-                lineHeight: "1.1",
-                overflow: "hidden",
-                whiteSpace: "nowrap",
-                borderInlineStart: "1px solid var(--border)",
-                paddingInlineStart: metrics.tickInset - 1,
-              }}
-            >
-              {tick.label}
-            </span>
-          )),
-        )}
-      {!header &&
-        (scene.lines.get(part) ?? []).map((line, i) => (
-          <span
-            key={"edge" + i}
-            aria-hidden="true"
-            data-gantt-link={line.violated ? "violated" : "normal"}
-            style={{
-              position: "absolute",
-              pointerEvents: "none",
-              left: percent(line.x),
-              top: percent(line.y),
-              width: line.width ? percent(line.width) : 1,
-              height: line.height ? percent(line.height) : 1,
-              background: line.violated ? "var(--negative)" : "var(--fg-muted)",
-            }}
-          />
-        ))}
-      {header && runtime?.schedule?.tables && (
-        <TimelineMenu view={scene.view} change={change} />
-      )}
-      {scene.today !== undefined && (
-        <span
-          aria-hidden="true"
-          data-gantt-today=""
-          style={{
-            ...region(scene.today, 0),
-            width: 1,
-            background: "var(--accent)",
-          }}
-        />
-      )}
-      {bar && (
+    <>
+      <TooltipTrigger>
         <Button
           {...drag.pointerProps}
           onPress={() => {
             if (drag.pressed()) {
               const draft = ganttDraft(bar.task, scene.zone);
-              if (draft) setDialog({ draft, binding });
+              if (draft) setDialog({ draft, binding, bar });
             }
           }}
           aria-label={bar.label}
+          data-gantt-key={bar.key}
           data-gantt-bar={bar.kind}
           style={{
             ...region(bar.x, bar.width),
-            top: `calc(50% - ${size / 2}px)`,
+            top: percent((bar.lane + 0.5) / bar.lanes),
+            transform: "translateY(-50%)",
             bottom: "auto",
-            height: size,
+            height: `min(${size}px, ${100 / bar.lanes}%)`,
             ...(bar.kind === "milestone"
               ? { width: size, left: `calc(${percent(bar.x)} - ${size / 2}px)` }
               : {}),
             background:
-              bar.kind === "milestone" ? "transparent" : "var(--accent)",
+              bar.kind === "milestone"
+                ? "transparent"
+                : bar.task.color || "var(--accent)",
             border: 0,
             padding: 0,
             minHeight: 0,
@@ -247,20 +510,27 @@ export default function TableTimelineColumn({
                 }}
               />
               {access?.end &&
-                (["start", "end"] as const).map((edge) => (
-                  <span
-                    key={edge}
-                    data-gantt-handle={edge}
-                    style={{
-                      position: "absolute",
-                      top: 0,
-                      bottom: 0,
-                      width: 5,
-                      ...(edge === "start" ? { left: 0 } : { right: 0 }),
-                      cursor: "ew-resize",
-                    }}
-                  />
-                ))}
+                !scene.hidden.has("resize") &&
+                bar.task.resizable !== false &&
+                (["start", "end"] as const)
+                  .filter(
+                    (edge) =>
+                      !(edge === "start" ? bar.clippedStart : bar.clippedEnd),
+                  )
+                  .map((edge) => (
+                    <span
+                      key={edge}
+                      data-gantt-handle={edge}
+                      style={{
+                        position: "absolute",
+                        top: 0,
+                        bottom: 0,
+                        width: "min(5px, 24%)",
+                        ...(edge === "start" ? { left: 0 } : { right: 0 }),
+                        cursor: "ew-resize",
+                      }}
+                    />
+                  ))}
               {access?.progress && (
                 <span
                   data-gantt-handle="progress"
@@ -277,17 +547,64 @@ export default function TableTimelineColumn({
               )}
             </>
           )}
+          {bar.kind === "summary" && bar.progressWidth > 0 && (
+            <span
+              data-gantt-progress=""
+              style={{
+                ...region(0, bar.progressWidth / (bar.width || 1)),
+                background: "var(--accent-pressed)",
+              }}
+            />
+          )}
+          {bar.kind === "task" && !outside && !scene.hidden.has("labels") && (
+            <span
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                inset: "0 5px",
+                color: "var(--fg-on-accent, white)",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+                pointerEvents: "none",
+                fontSize: 10,
+                lineHeight: `${metrics.taskHeight}px`,
+              }}
+            >
+              {bar.task.title}
+            </span>
+          )}
           {bar.kind === "milestone" && (
             <span
               style={{
                 position: "absolute",
                 inset: 0,
-                background: "var(--accent)",
+                background: bar.task.color || "var(--accent)",
                 clipPath: "polygon(50% 0,100% 50%,50% 100%,0 50%)",
               }}
             />
           )}
         </Button>
+        <Tooltip>{bar.label}</Tooltip>
+      </TooltipTrigger>
+      {bar.kind === "task" && outside && !scene.hidden.has("labels") && (
+        <span
+          aria-hidden="true"
+          style={{
+            position: "absolute",
+            left: `calc(${percent(bar.x + bar.width)} + 4px)`,
+            right: 0,
+            top: percent((bar.lane + 0.5) / bar.lanes),
+            transform: "translateY(-50%)",
+            fontSize: 10,
+            whiteSpace: "nowrap",
+            textOverflow: "ellipsis",
+            overflow: "hidden",
+            pointerEvents: "none",
+          }}
+        >
+          {bar.task.title}
+        </span>
       )}
       {failure && !dialog && (
         <span
@@ -299,11 +616,32 @@ export default function TableTimelineColumn({
       {dialog && access && (
         <GanttTaskDialog
           initial={dialog.draft}
+          resources={[
+            ...new Set(
+              [...scene.trackOf.values()].flatMap((track) =>
+                track.events && track.resource && !track.readOnly
+                  ? [track.resource]
+                  : [],
+              ),
+            ),
+          ].map((key) => ({ key, label: key }))}
+          remove={
+            runtime && access.start && !bar.task.series
+              ? () =>
+                  deleteGanttSchedule(
+                    root,
+                    owner,
+                    runtime,
+                    dialog.bar,
+                    dialog.binding,
+                  )
+              : undefined
+          }
           access={access}
           save={(draft) => commit(dialog.binding, dialog.draft, draft)}
           close={() => setDialog(undefined)}
         />
       )}
-    </span>
+    </>
   );
 }

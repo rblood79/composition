@@ -1,3 +1,5 @@
+import { GANTT_GROUP_ID, GANTT_VIEW_ID } from "../document/ganttOrigins";
+import { nodeOwnedChildren } from "../resolution/templateOwners";
 import {
   buildCollectionRowTemplateItem,
   COLLECTION_ROW_PROJECTION_WINDOW_LIMIT,
@@ -35,9 +37,12 @@ import {
   type ViewRunResult,
 } from "../../collections/view/evaluate";
 import {
+  computedRowSource,
   hasFormula,
   withComputedCells,
 } from "../../collections/formula/compute";
+import { storeKeyOf } from "./collectionStore";
+import { collectionRowKeyOf } from "./cascaderLevels";
 import { formulaRuntimeSync } from "../../collections/formula/engine";
 import { catalogRowQueryResolve, type CatalogRowQuery } from "./viewQuery";
 import { viewSortOrder } from "../../collections/view/sortOrder";
@@ -136,14 +141,31 @@ export function catalogBindingValue(
   };
 }
 
+/** Selecting a Gantt group binds the view whose rows it displays. */
+export function catalogBindingTarget(
+  graph: CatalogReader,
+  target: EditTarget,
+): EditTarget {
+  if (target.kind !== "node") return target;
+  const node = graph.getEntry(target.id);
+  if (node?.kind !== "node" || node.definitionId !== GANTT_GROUP_ID)
+    return target;
+  const view = nodeOwnedChildren(node).find((id) => {
+    const child = graph.getEntry(id);
+    return child?.kind === "node" && child.definitionId === GANTT_VIEW_ID;
+  });
+  return view ? { ...target, id: view } : target;
+}
+
 /** The owned node's binding (a template position has none of its own). */
 export function catalogTargetBinding(
   graph: CatalogReader,
   target: EditTarget,
 ): DataBindingRef | undefined {
   if (target.kind !== "node") return undefined;
-  const node = graph.getEntry(target.id);
-  return node?.kind === "node" ? node.binding : undefined;
+  const owner = catalogBindingTarget(graph, target);
+  const node = owner.kind === "node" && graph.getEntry(owner.id);
+  return node && node.kind === "node" ? node.binding : undefined;
 }
 
 interface CollectionIndexReader extends CatalogReader {
@@ -419,7 +441,14 @@ export function catalogBoundRows(
           table.schema as readonly { id?: string; key: string }[] | undefined,
         )
       : undefined;
-  if (shown && dateAxisKeys) shown = withDateAxisValues(shown, dateAxisKeys);
+  if (shown && dateAxisKeys) {
+    const grouped = ref.query?.queries.some((q) => q.groupBy || q.aggregates);
+    shown = withDateAxisValues(
+      shown,
+      dateAxisKeys,
+      grouped ? undefined : collectionRowKeyOf(table),
+    );
+  }
   // (S2 `disabledKeys` by a data field — 부록 D.3 2단계, 2026-11-23: the rows it marks, over every
   //  row the binding reads, not only the window.)
   const disabledKeys =
@@ -449,6 +478,7 @@ export function catalogBoundRows(
 function withDateAxisValues(
   rows: CatalogBoundRows,
   keys: DateAxisFieldKeys,
+  dataKey?: ReturnType<typeof collectionRowKeyOf>,
 ): CatalogBoundRows {
   const roles = Object.entries(keys) as [DateAxisRole, string][];
   const withRoles = (row: CatalogBoundRow): CatalogBoundRow => {
@@ -458,9 +488,17 @@ function withDateAxisValues(
       item !== null && typeof item === "object" && !Array.isArray(item)
         ? (item as Record<string, unknown>)
         : row.values;
+    const identity =
+      dataKey && item && typeof item === "object"
+        ? (storeKeyOf(computedRowSource(item)) ?? dataKey(source))
+        : undefined;
     return {
       ...row,
+      ...(identity != null ? { scheduleStoreKey: String(identity) } : {}),
       ...(row.children ? { children: row.children.map(withRoles) } : {}),
+      ...(row.scheduleChildren
+        ? { scheduleChildren: row.scheduleChildren.map(withRoles) }
+        : {}),
       dateAxis: Object.fromEntries(
         roles.map(([role, key]) => [role, source[key]]),
       ),
@@ -1041,6 +1079,7 @@ function treeBoundRows(
   limit: number,
   start: number,
   references?: NonNullable<ViewRunInput["references"]>,
+  schedule = false,
 ): CatalogBoundRows {
   const { items, roots, children, keys } = catalogRowTreeIndex(
     sourceRows,
@@ -1106,6 +1145,9 @@ function treeBoundRows(
         toItemProjectionRow(items[index], index, roles),
       ),
       ...(nested ? { children: nested } : {}),
+      ...(schedule && !open && under.length
+        ? { scheduleChildren: under.map((child) => rowOf(child, depth + 1)) }
+        : {}),
       tree: { depth, expanded: open, parent: under.length > 0 },
     };
   };
@@ -1350,6 +1392,7 @@ function boundRowsOf(
       limit,
       start,
       viewRunReferences(collections),
+      !!ref.fieldMap.start,
     );
   // (A sorted Table: the source rows in the sort's order — the rows `limit` takes are the first of
   //  the sorted collection, not the first rows sorted among themselves.)
@@ -1454,6 +1497,7 @@ function boundRowsOf(
     const top = catalogGroupBoundRows(
       Array.from(kept, (index) => byIndex[index]!),
       groups,
+      !!ref.fieldMap.start,
     );
     const cut = top.slice(0, Math.max(0, limit));
     const out =

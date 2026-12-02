@@ -1,3 +1,4 @@
+import { catalogRowDisplay } from "../document/types";
 import { CATALOG_SKELETON_INERT } from "./skeletonContext";
 import { CatalogImageCoordinator } from "./imageCoordinator.components";
 import {
@@ -66,7 +67,7 @@ function withVirtualizer(
 ): ReactElement | null {
   if (!element) return element;
   const source = root.runtime.graph.getEntry(record.sourceId as never);
-  if (source?.kind !== "node" || source.rowDisplay?.mode !== "virtual")
+  if (source?.kind !== "node" || catalogRowDisplay(source)?.mode !== "virtual")
     return element;
   return createElement(
     Suspense,

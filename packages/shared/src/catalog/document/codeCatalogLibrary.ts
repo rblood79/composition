@@ -1,3 +1,4 @@
+import { GANTT_GROUP_DEFINITIONS } from "./ganttOrigins";
 import { manualBoxRule } from "./manualBoxRules";
 import { catalogHasSlotContract } from "../racSlotContract";
 import { selectionItemTemplates } from "./selectionItemTemplates";
@@ -1072,6 +1073,7 @@ export async function buildCodeCatalogLibrary(
         withRuleBox(definition, theme, tokens),
       ),
       ...REUSABLE_ORIGIN_DEFINITIONS.map(withSlotContract),
+      ...GANTT_GROUP_DEFINITIONS.map(withSlotContract),
     ],
     theme,
     tokens,

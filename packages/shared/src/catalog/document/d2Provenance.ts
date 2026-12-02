@@ -109,6 +109,22 @@ export const CATALOG_D2_PROVENANCE: Readonly<
   // ADR-315 Phase 2 — a sortable Column's first direction · its empty values' place.
   // ADR-315 Phase 3 — whether the Table's search reads the Column.
   Column: {
+    // Gantt schedule controls on the authored timeline column.
+    scheduleMode: "composition",
+    workingDayMoves: "composition",
+    overlapPolicy: "composition",
+    holidays: "composition",
+    nonWorkingDays: "composition",
+    columnKind: "composition",
+    axisScale: "composition",
+    axisStart: "composition",
+    axisEnd: "composition",
+    timeZone: "composition",
+    snapUnits: "composition",
+    axisZoom: "composition",
+    showToday: "composition",
+    showWeekends: "composition",
+    isReadOnly: "composition",
     sortFirstDirection: "composition",
     sortEmptyValues: "composition",
     allowsSearching: "composition",

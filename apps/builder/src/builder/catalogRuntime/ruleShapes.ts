@@ -1,3 +1,4 @@
+import { isGanttPart } from "../../../../../packages/shared/src/catalog/resolution/tableTimelineSource";
 import { calendarShapeRenderer } from "./eventCalendarShapeLoader";
 import { COMPONENT_RULES_TABLE } from "../../../../../packages/shared/src/catalog/generated/componentRulesTable";
 import {
@@ -986,10 +987,7 @@ function ruleShapes(input: CatalogRuleShapeInput): Shape[] {
     const inkBase = input.node.derivedProps?._inkBase;
     if (typeof inkBase === "string") props._inkBase = inkBase;
   }
-  if (
-    type === "EventCalendarView" ||
-    typeof input.node.props.catalogTimelinePart === "string"
-  )
+  if (type === "EventCalendarView" || isGanttPart(input.node.props))
     return (
       calendarShapeRenderer(
         type === "EventCalendarView" ? "calendar" : "gantt",

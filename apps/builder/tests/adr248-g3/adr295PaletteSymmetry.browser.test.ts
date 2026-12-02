@@ -307,6 +307,11 @@ async function measure(
       }),
     ),
   );
+  // 달력 본문은 lazy로 열린다. 빈 Suspense를 재면 CSS 간격이 빠져도 통과한다.
+  if (type === "EventCalendar")
+    await expect
+      .poll(() => host.querySelector(".schedule-grid .schedule-cell"))
+      .toBeTruthy();
   await new Promise((resolve) =>
     requestAnimationFrame(() => requestAnimationFrame(resolve)),
   );
@@ -502,6 +507,7 @@ describe(`ADR-295 palette × size — Canvas ↔ DOM (${ARM})`, () => {
           expect(result.nodes.length).toBeGreaterThan(0);
       } catch (error) {
         report.push({ key, type, props, error: String(error) });
+        if (type === "EventCalendar") throw error;
         return;
       }
       const result = report[report.length - 1] as { symmetric?: boolean };
