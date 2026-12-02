@@ -63,6 +63,12 @@ function roleVisibleWhen(key: string) {
   };
 }
 
+/** ADR-327 Phase 3 — 표식 선택을 켠 Chart (`selectionMode` single · multiple). */
+const CHART_SELECTING = {
+  key: "selectionMode",
+  oneOf: ["single", "multiple"],
+};
+
 /**
  * ADR-312 — 역할 칸 (`valueFields` 는 원천 모드 컨트롤이 편집해 아래에 따로 둔다). `dimension` · `metric` 의
  * binding 기본값 (`category` · `value`) 은 저장 계약이라 Phase 2 (기본 열 이름) 까지 그대로 둔다.
@@ -80,7 +86,9 @@ const CHART_ROLE_ACCEPTS = Object.fromEntries(
         : def.key === "metric"
           ? { default: "value" }
           : {}),
-      visibleWhen: roleVisibleWhen(def.key),
+      // ADR-327 Phase 3 — 행 key 열은 어느 형태의 역할도 아니라 선택을 켠 Chart 에만 보인다 (Phase 1 이 넘긴 것).
+      visibleWhen:
+        def.key === "idKey" ? CHART_SELECTING : roleVisibleWhen(def.key),
     },
   ]),
 );
@@ -1472,6 +1480,44 @@ export const chartBinding: PrimitiveBinding = {
         label: "Sync Group",
         section: "interaction",
         visibleWhen: readingIs("syncId"),
+      },
+      // ADR-327 Phase 3 (사용자 결정 4 = listbox) — 표식 선택 (RAC ListBox 이름 · 값 — `RacPropsOf.Chart`). 기본 none.
+      //   고른 key 는 표식 key (`selection.ts`) 라 패널 칸이 없다 — 실행 값 · 기본값은 규칙 · 코드 뷰가 쓴다.
+      selectionMode: {
+        kind: "enum",
+        label: "Selection Mode",
+        section: "state",
+        default: "none",
+        options: [
+          { value: "none", label: "None" },
+          { value: "single", label: "Single" },
+          { value: "multiple", label: "Multiple" },
+        ],
+      },
+      disallowEmptySelection: {
+        kind: "boolean",
+        label: "Disallow Empty Selection",
+        section: "state",
+        visibleWhen: CHART_SELECTING,
+      },
+      selectedKeys: {
+        kind: "string-array",
+        label: "Selected Marks",
+        section: "state",
+        editorHidden: true,
+      },
+      defaultSelectedKeys: {
+        kind: "string-array",
+        label: "Selected Marks",
+        section: "state",
+        editorHidden: true,
+      },
+      // ADR-327 Phase 2-d — 숨긴 범례 항목 기본값 (패널 칸 · 범례 토글은 Phase 4).
+      defaultHiddenSeries: {
+        kind: "string-array",
+        label: "Hidden Series",
+        section: "state",
+        editorHidden: true,
       },
       /**
        * ── ADR-210 — 다중 수치 컬럼·시리즈 표시·숫자 형식 ──

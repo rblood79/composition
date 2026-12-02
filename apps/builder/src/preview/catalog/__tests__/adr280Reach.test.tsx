@@ -18,6 +18,7 @@ type Action = Parameters<Harness["rule"]>[2];
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 const warnings = () =>
@@ -53,6 +54,33 @@ async function pressRule(
       fireEvent.click(harness.element(button)!);
     });
   return { ...harness, target, press };
+}
+
+/** ADR-327 Phase 3 — jsdom has no layout · `matchMedia`: the Chart draws nothing in a 0 × 0 box. */
+function chartBox() {
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+    DOMRect.fromRect({ x: 0, y: 0, width: 480, height: 320 }),
+  );
+  if (typeof window.matchMedia !== "function")
+    vi.stubGlobal(
+      "matchMedia",
+      (query: string) =>
+        ({
+          matches: true,
+          media: query,
+          addEventListener() {},
+          removeEventListener() {},
+        }) as unknown as MediaQueryList,
+    );
+  if (typeof ResizeObserver === "undefined")
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        disconnect() {}
+        unobserve() {}
+      },
+    );
 }
 
 const q = (harness: Harness, selector: string) =>
@@ -246,6 +274,42 @@ describe("ADR-280 G2 — collections", () => {
     expect(qa(h, '[role="row"]').at(-1)!.getAttribute("aria-selected")).toBe(
       "true",
     );
+    h.view.unmount();
+  });
+
+  // ADR-327 Phase 3 — the Chart's marks (사용자 결정 4 = listbox): a rule's `selectItem` with a mark key
+  //   (`["Mon", "A"]` — the palette sample's first bar) shows as that option 「selected」 and the
+  //   other marks neutral. jsdom has no layout — a 480 × 320 box (`chartBox`).
+  it("Chart selectItem", async () => {
+    chartBox();
+    const h = await pressRule("Chart", "selectItem", {
+      declare: { selectionMode: "single" },
+      pickValue: () => JSON.stringify(["Mon", "A"]),
+    });
+    await waitFor(() => expect(q(h, "[data-chart-targets]")).not.toBeNull());
+    expect(q(h, '[role="option"][aria-selected="true"]')).toBeNull();
+    h.press();
+    await waitFor(() =>
+      expect(q(h, '[role="option"][aria-selected="true"]')?.textContent).toBe(
+        "Mon, A 12",
+      ),
+    );
+    // (The user's choice after the rule's goes to the record's runtime state too — the Chart is
+    //  controlled from it: Mon · B replaces Mon · A, single.)
+    const plot = q(h, "[data-chart-targets]")!;
+    act(() => plot.focus());
+    for (const key of ["ArrowRight", "ArrowRight", " "])
+      act(() => {
+        fireEvent.keyDown(plot, { key });
+      });
+    await waitFor(() =>
+      expect(
+        qa(h, '[role="option"][aria-selected="true"]').map(
+          (el) => el.textContent,
+        ),
+      ).toEqual([expect.stringMatching(/^Mon, B /)]),
+    );
+    expect(warnings()).toEqual([]);
     h.view.unmount();
   });
 

@@ -172,6 +172,21 @@ export function chartRowKeys(
   });
 }
 
+/**
+ * ADR-327 Phase 3 — 대상 하나 형태 (key 종류 `none` — 모든 행이 한 항목, gauge · meter) 의 실행 key. 그 표식은 고를 수
+ * 없고 (선택 단위가 없다 — 칠 규칙) `onAction` 만 받는다 — key `""` 는 provider 가 합친 행 하나로 읽는다
+ * (`chartItemsOf` 의 `none`). 다른 종류는 없다.
+ */
+export function chartWholeActionKey(
+  inputProps: ChartProps,
+  rows: readonly ChartRow[],
+): "" | undefined {
+  return chartSelectSpec(resolveChartRoleDefaults(inputProps, rows)).kind ===
+    "none"
+    ? ""
+    : undefined;
+}
+
 /** 선택 · key 열이 켜진 Chart 인가 — 꺼져 있으면 scene 은 지금과 같다 (HC1). */
 export const chartSelecting = (
   props: Pick<ChartProps, "selectionMode">,

@@ -1408,6 +1408,8 @@ export interface ChartTargetPart {
   rect?: Rect;
   x?: number;
   y?: number;
+  /** ADR-327 Phase 3 — 점 부분의 그린 반지름 (`ChartMetrics.pointRadius`) — 누르기는 이 둘레 + 여유 안만. */
+  r?: number;
   arc?: ChartTarget["arc"];
 }
 

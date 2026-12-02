@@ -17,11 +17,13 @@ import {
   loadChartFamily,
   pickChartFamilyProps,
   chartMetricFontSize,
+  chartWholeActionKey,
   resolveChartMetrics,
   subscribeChartFamilies,
 } from "@composition/rendering";
 
 import React from "react";
+import { useControlledState } from "react-stately/useControlledState";
 
 import { resolveComponentRule } from "../catalog/resolvers/resolveComponentRule";
 
@@ -101,6 +103,9 @@ export function Chart({
   selectionMode,
   selectedKeys,
   defaultSelectedKeys,
+  onSelectionChange,
+  onAction,
+  disallowEmptySelection,
   hiddenSeries,
   defaultHiddenSeries,
   legendToggle: _legendToggle,
@@ -118,6 +123,8 @@ export function Chart({
   //   뺀다 (div 속성으로 새지 않게). 배열 값이 있어 직렬화 키로 안정화한다 (`valueFieldsKey` 선례).
   const { familyProps, domRest } = splitFamilyProps(rest);
   const familyKey = JSON.stringify(familyProps);
+  // ADR-327 Phase 3 — 실행 규칙 (`onAction`) 이 있는 Chart (Decision 13).
+  const actionKeys = onAction !== undefined;
   // ADR-306 (R1) — family 로드는 여기서 건다. epoch 가 memo 키라 로드 · 실패 뒤 다시 계산한다.
   const familyId = chartFamilyOf(chartType);
   const familyEpoch = React.useSyncExternalStore(
@@ -213,7 +220,15 @@ export function Chart({
       ...(dataKeysKey !== "null"
         ? { dataKeys: JSON.parse(dataKeysKey) as string[] }
         : {}),
-      ...(selectionMode !== undefined ? { selectionMode } : {}),
+      // (ADR-327 Phase 3 — 실행 (`onAction`) 만 있는 Chart 도 표식 key 를 낸다 (Decision 13): scene 의 key 는
+      //  `selectionMode` 를 켠 Chart 만 내므로 그 Chart 의 scene 입력은 `single` — 고른 key 가 없어 칠은 그대로다.)
+      ...(selectionMode !== undefined && selectionMode !== "none"
+        ? { selectionMode }
+        : actionKeys
+          ? { selectionMode: "single" as const }
+          : selectionMode !== undefined
+            ? { selectionMode }
+            : {}),
       // ADR-306 — family 역할 · 옵션 (미설정 키는 싣지 않는다).
       ...(JSON.parse(familyKey) as Partial<SpecChartProps>),
     }),
@@ -267,6 +282,7 @@ export function Chart({
       referenceLines,
       dataKeysKey,
       selectionMode,
+      actionKeys,
       familyKey,
     ],
   );
@@ -307,11 +323,54 @@ export function Chart({
     componentName: "Chart",
   });
   const rows = dataBinding ? boundRows : (data ?? []);
-  // ADR-327 Phase 2 — 고른 key (실행 값 → 기본값). 내용으로 안정화해 같은 key 의 새 배열에 다시 칠하지 않는다.
-  const selectionKey = JSON.stringify(selectedKeys ?? defaultSelectedKeys ?? null);
+  // ADR-327 Phase 3 — 선택 상태 (RAC 처럼 제어 · 비제어 — react-stately `useControlledState`). 값은 배열 · Set · "all" 을
+  //   받는다 (Preview runtime 은 배열, RAC 는 Set). 비제어 Chart 도 누르면 바뀐다 — 기본값 = 그림의 시작 (Canvas 와 같다).
+  const controlledKey = chartSelectionText(selectedKeys);
+  const defaultKey = chartSelectionText(defaultSelectedKeys);
+  const [selected, setSelected] = useControlledState<
+    ReadonlySet<string> | "all"
+  >(
+    React.useMemo(() => chartSelectionOf(controlledKey), [controlledKey]),
+    React.useMemo(
+      () => chartSelectionOf(defaultKey) ?? new Set<string>(),
+      [defaultKey],
+    ),
+    onSelectionChange as
+      ((keys: ReadonlySet<string> | "all") => void) | undefined,
+  );
+  // 칠의 고른 key — 내용으로 안정화해 같은 key 의 새 값에 다시 칠하지 않는다. `"all"` 은 칠할 것이 없다 (모두 제 색).
+  const selectionKey =
+    selected === "all" ? "null" : JSON.stringify([...selected]);
   const chosenKeys = React.useMemo(
     () => JSON.parse(selectionKey) as readonly string[] | null,
     [selectionKey],
+  );
+  const mode = selectionMode ?? "none";
+  // (대상 하나 형태 — 고를 수 없는 표식의 실행 key `""`.)
+  const wholeActionKey = React.useMemo(
+    () => (onAction ? chartWholeActionKey(chartProps, rows) : undefined),
+    [onAction, chartProps, rows],
+  );
+  const picking = React.useMemo(
+    () =>
+      mode !== "none" || onAction
+        ? {
+            mode,
+            selected,
+            disallowEmptySelection: disallowEmptySelection === true,
+            onChange: (keys: Set<string>) => setSelected(keys),
+            ...(onAction ? { onAction } : {}),
+            ...(wholeActionKey !== undefined ? { wholeActionKey } : {}),
+          }
+        : undefined,
+    [
+      mode,
+      selected,
+      disallowEmptySelection,
+      setSelected,
+      onAction,
+      wholeActionKey,
+    ],
   );
   // ADR-327 Phase 2-d — 숨긴 범례 항목 (실행 값 → 기본값) — 선택처럼 내용으로 안정화한다. 범례 토글 (`legendToggle`)
   //   의 실행은 Phase 4 다.
@@ -416,6 +475,7 @@ export function Chart({
               renderWindowTrack={renderChartWindowTrack}
               {...(chosenKeys ? { selectedKeys: chosenKeys } : {})}
               {...(hiddenItems ? { hiddenSeries: hiddenItems } : {})}
+              {...(picking ? { selection: picking } : {})}
             />
           </div>
         </React.Suspense>
@@ -434,4 +494,21 @@ function splitFamilyProps(rest: Record<string, unknown>): {
   for (const [key, value] of Object.entries(rest))
     if (!keys.has(key)) domRest[key] = value;
   return { familyProps: pickChartFamilyProps(rest), domRest };
+}
+
+/** ADR-327 Phase 3 — 선택 값 (배열 · Set · `"all"`) 의 내용 글자 — memo 키. 없으면 `"none"`. */
+function chartSelectionText(
+  value: Iterable<string> | "all" | undefined,
+): string {
+  if (value === undefined || value === null) return "none";
+  if (value === "all") return '"all"';
+  return JSON.stringify([...value].map(String));
+}
+
+function chartSelectionOf(
+  text: string,
+): ReadonlySet<string> | "all" | undefined {
+  if (text === "none") return undefined;
+  const value = JSON.parse(text) as string[] | "all";
+  return value === "all" ? "all" : new Set(value);
 }

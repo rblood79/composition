@@ -58,6 +58,7 @@ export * from "./authoring";
 export * from "./roles";
 export * from "./selection";
 export * from "./selectionPaint";
+export * from "./options";
 export * from "./hiddenSeries";
 export * from "./seriesItems";
 export * from "./runtimeData";

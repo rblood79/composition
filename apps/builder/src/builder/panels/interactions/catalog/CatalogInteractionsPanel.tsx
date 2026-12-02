@@ -1,6 +1,8 @@
 import { useCallback, useMemo, useState } from "react";
 import { SquareMousePointer } from "lucide-react";
 import { exposedTriggerGroups, resolveTriggers } from "@composition/shared";
+import type { ChartRow } from "@composition/rendering";
+import { chartOwnerFields } from "./chartOwnerFields";
 import type {
   CatalogCapabilityTarget,
   EditTarget,
@@ -131,6 +133,7 @@ function CatalogRules({
 
   const view = useMemo(() => {
     let targets: CatalogTargetOption[] | undefined;
+    const componentType = catalogTargetTypeName(graph, target);
     // 「선택한 항목」 — the collection the selected record shows (its own binding, an instance's on
     //   the node it collapses) and its selection mode as RAC reads it (the record's props).
     const ownerItemsOf = (): Pick<CatalogActionContext, "ownerItems"> => {
@@ -145,19 +148,40 @@ function CatalogRules({
         const collection = collections.get(
           collectionId.replace(/^data:collection:/, ""),
         );
+        const fields = (collection?.schema ?? []).map((field) => ({
+          key: field.key,
+          type: field.type,
+        }));
         return {
           ownerItems: {
-            fields: (collection?.schema ?? []).map((field) => ({
-              key: field.key,
-              type: field.type,
-            })),
+            fields:
+              componentType === "Chart"
+                ? chartOwnerFields(record!.props, fields)
+                : fields,
             single: record?.props.selectionMode === "single",
+          },
+        };
+      }
+      // ADR-327 Phase 3 — a Chart not bound: its sample rows' columns.
+      if (record && componentType === "Chart") {
+        const first = (
+          record.props.data as readonly ChartRow[] | undefined
+        )?.[0];
+        return {
+          ownerItems: {
+            fields: chartOwnerFields(
+              record.props,
+              Object.entries(first ?? {}).map(([key, value]) => ({
+                key,
+                type: typeof value === "number" ? "number" : "string",
+              })),
+            ),
+            single: record.props.selectionMode === "single",
           },
         };
       }
       return {};
     };
-    const componentType = catalogTargetTypeName(graph, target);
     const emitEvents = catalogEmitEvents(graph, owner);
     const context: CatalogActionContext = {
       pages: catalogPageOptions(graph),

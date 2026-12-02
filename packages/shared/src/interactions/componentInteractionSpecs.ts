@@ -322,6 +322,11 @@ export const COMPONENT_INTERACTION_SPECS = {
   CardView: {
     concepts: [{ concept: multiSelection }, { concept: action }],
   },
+  // ADR-327 Phase 3 (사용자 결정 4 = listbox) — Chart 의 표식 선택 · 실행. RAC 에 Chart 가 없어 이름 · 값은 ListBox 의 것
+  //   (`RacPropsOf.Chart`): 표식 하나 = option, key = 표식 key (`selection.ts`).
+  Chart: {
+    concepts: [{ concept: multiSelection }, { concept: action }],
+  },
   Table: {
     concepts: [
       { concept: scheduleTaskChange },
@@ -533,6 +538,7 @@ interface RacPropsOf {
   ListBox: ListBoxProps<object> & DragAndDropOptions;
   GridList: GridListProps<object> & DragAndDropOptions;
   CardView: GridListProps<object>;
+  Chart: ChartSelectionProps;
   body: PageRootProps;
   frame: Omit<PageRootProps, "colorScheme">;
   Table: TableProps &
@@ -577,6 +583,20 @@ interface RacPropsOf {
   Tab: TabProps;
   Radio: RadioProps;
 }
+
+/**
+ * ADR-327 Phase 3 — Chart 의 선택 · 실행 표면. RAC 에 Chart 가 없어 설치본 ListBox 의 이름 · 타입을 그대로 고른다 (사용자
+ * 결정 4 — 그림 영역 = listbox, 표식 = option).
+ */
+export type ChartSelectionProps = Pick<
+  ListBoxProps<object>,
+  | "selectionMode"
+  | "selectedKeys"
+  | "defaultSelectedKeys"
+  | "onSelectionChange"
+  | "disallowEmptySelection"
+  | "onAction"
+>;
 
 type Specs = typeof COMPONENT_INTERACTION_SPECS;
 type NamesOfConcept<C> = C extends {

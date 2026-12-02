@@ -3,9 +3,26 @@
  * `FamilySceneHost` · 기존 7 종류의 `RechartsChart`) 가 scene 의 `targets` 를 같은 판정 · 같은 키 · 같은 툴팁으로 다룬다 —
  * Recharts 의 `Tooltip` · `accessibilityLayer` 는 쓰지 않는다 (가리키는 대상이 둘이 되지 않게 — R1).
  */
-import { useRef, useState } from "react";
-import type { FocusEvent, KeyboardEvent, PointerEvent } from "react";
-import type { ChartSize, ChartTarget } from "@composition/rendering";
+import { useId, useMemo, useRef, useState } from "react";
+import type {
+  CSSProperties,
+  FocusEvent,
+  KeyboardEvent,
+  PointerEvent,
+  ReactNode,
+} from "react";
+import {
+  chartOptionIndex,
+  chartOptions,
+  type ChartSize,
+  type ChartTarget,
+} from "@composition/rendering";
+import {
+  chartClearSelection,
+  chartPress,
+  type ChartSelectionMode,
+  type ChartSelectionState,
+} from "./chartSelection";
 import { paintVar, seriesVar } from "./svgDecorations";
 import { ChartTooltip } from "./chartInteraction";
 
@@ -184,8 +201,78 @@ export function hitChartTarget(
 }
 
 /**
- * 가리킨 대상 — 포인터 (판정 `hitChartTarget`) · 방향키 (배열 순서, 끝에서 돌아간다) · Esc (지운다). `keys` 가 먼저
+ * 대상 안 부분 판정 (`ChartTarget.parts` — 막대 상자 · 고리 조각 · 점) — 없으면 −1. 점은 가장 가까운 점 (가리키기는 띠
+ * 안 어디서나, 누르기는 그린 점 둘레만 — `pressSlop`).
+ */
+export function hitChartPart(
+  target: ChartTarget,
+  x: number,
+  y: number,
+  /** 누르기의 점 여유 — 있으면 점 부분은 그 점의 그린 반지름 (`part.r`) + 여유 안만. 없으면 (가리키기) 거리 무관. */
+  pressSlop?: number,
+): number {
+  const parts = target.parts ?? [];
+  const tau = Math.PI * 2;
+  let near = -1;
+  let nearDistance = Infinity;
+  for (let p = parts.length - 1; p >= 0; p--) {
+    const part = parts[p]!;
+    if (part.rect) {
+      const r = part.rect;
+      if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return p;
+      continue;
+    }
+    if (part.arc) {
+      const { cx, cy, r0, r1, a0, a1 } = part.arc;
+      const d = Math.hypot(x - cx, y - cy);
+      const a = (Math.atan2(x - cx, cy - y) + tau) % tau;
+      const within = (v: number) => v >= a0 && v <= a1;
+      if (
+        d >= r0 &&
+        d <= r1 &&
+        (within(a) || within(a - tau) || within(a + tau))
+      )
+        return p;
+      continue;
+    }
+    if (part.x !== undefined && part.y !== undefined) {
+      const d = Math.hypot(part.x - x, part.y - y);
+      const reach =
+        pressSlop === undefined ? Infinity : (part.r ?? 0) + pressSlop;
+      if (d <= reach && d < nearDistance) {
+        near = p;
+        nearDistance = d;
+      }
+    }
+  }
+  return near;
+}
+
+/**
+ * ADR-327 Phase 3 — 선택 · 실행을 켠 Chart (사용자 결정 4 = listbox · 한 줄 순서). 상태는 Chart 컴포넌트가 가진다 (실행 값
+ * 또는 기본값 — RAC 처럼 제어 · 비제어 둘 다), 이 hook 은 누르기 · 키를 RAC 규칙 (`chartSelection.ts`) 으로 바꿔 알린다.
+ */
+export interface ChartTargetSelection {
+  mode: ChartSelectionMode;
+  selected: ReadonlySet<string> | "all";
+  disallowEmptySelection: boolean;
+  onChange: (keys: Set<string>) => void;
+  /** `onAction` 이 있는 Chart. */
+  onAction?: (key: string) => void;
+  /** 대상 하나 형태의 실행 key (`chartWholeActionKey`) — key 없는 option 이 실행만 받는다. */
+  wholeActionKey?: string;
+}
+
+/** 움직이지 않은 누르기 — 범위 선택 끌기 (4 px 넘게) 와 가른다 (§6 포인터). */
+const PRESS_SLOP = 4;
+
+/**
+ * 가리킨 대상 — 포인터 (판정 `hitChartTarget`) · 방향키 (option 순서, 끝에서 돌아간다) · Esc (지운다). `keys` 가 먼저
  * 받는 키 (범위 선택의 Shift + 화살표 · Enter · Esc) 는 그쪽이 소비하면 true 를 돌려준다.
+ *
+ * ADR-327 Phase 3 — `select` 가 있으면 (선택 또는 실행을 켠 Chart) option 은 대상 안 부분까지 나뉘고 (`chartOptions`),
+ * 누르기 · Space · Enter · Esc 가 선택 · 실행이 된다. 그림 영역은 `role="listbox"` 이고 가리킨 · 고른 option 만 낭독 전용
+ * 요소로 낸다 (`options`). `select` 가 없으면 대상 하나 = option 하나, 지금 그대로 (HC1).
  */
 export function useChartTargets(
   targets: readonly ChartTarget[],
@@ -200,6 +287,9 @@ export function useChartTargets(
    * 자리는 렌더 없이 툴팁 요소에 바로 쓴다 (포인터 이동마다 host 를 다시 그리지 않는다).
    */
   followPointer = false,
+  select?: ChartTargetSelection,
+  /** 범위 선택이 잡혀 있다 — 그동안의 누르기는 범위가 받는다 (지금 동작). */
+  pressBlocked?: () => boolean,
 ): {
   index: number | null;
   target: ChartTarget | null;
@@ -208,38 +298,161 @@ export function useChartTargets(
   handlers: {
     onPointerMove: (event: PointerEvent<HTMLElement>) => void;
     onPointerLeave: () => void;
+    onPointerDown?: (event: PointerEvent<HTMLElement>) => void;
+    onPointerUp?: (event: PointerEvent<HTMLElement>) => void;
     onBlur: () => void;
     onFocus: (event: FocusEvent<HTMLElement>) => void;
     onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
   };
+  /** 그림 영역의 listbox 속성 (선택 · 실행을 켠 Chart 만 — 아니면 빈 객체). */
+  listbox: Record<string, unknown>;
+  /** 낭독 전용 option 요소 — 그림 영역 안에 그린다. */
+  options: ReactNode;
 } {
+  const keyed = select !== undefined;
+  const options = useMemo(() => chartOptions(targets, keyed), [targets, keyed]);
   const [active, setActive] = useState<number | null>(null);
   const pointer = useRef<{ x: number; y: number } | null>(null);
-  const index = active !== null && active < targets.length ? active : null;
+  const down = useRef<{ x: number; y: number } | null>(null);
+  const baseId = useId();
+  const optionIndex =
+    active !== null && active < options.length ? active : null;
+  const option = optionIndex !== null ? options[optionIndex]! : null;
+  const index = option ? option.target : null;
+  const state = (): ChartSelectionState => ({
+    mode: select!.mode,
+    selected: select!.selected,
+    disallowEmptySelection: select!.disallowEmptySelection,
+    allKeys: options.flatMap((o) => (o.key === undefined ? [] : [o.key])),
+  });
+  const press = (at: number, input: "pointer" | " " | "Enter") => {
+    if (!select) return false;
+    const outcome = chartPress(
+      state(),
+      options[at]?.key,
+      input,
+      select.onAction !== undefined,
+      select.wholeActionKey,
+    );
+    if (outcome?.kind === "select") select.onChange(outcome.keys);
+    else if (outcome?.kind === "action") select.onAction?.(outcome.key);
+    return outcome !== null;
+  };
+  /**
+   * 포인터 아래 option. 가리키기 (hover) 는 대상 띠 안이면 그 대상 (부분을 못 맞히면 첫 option — 툴팁 단위), 누르기
+   * (`pressing`) 는 부분이 있는 대상이면 그 부분 (그린 막대 · 조각 · 점) 을 맞혀야 한다 — 띠의 빈 자리는 누르기가 아니다.
+   */
+  const optionAt = (event: PointerEvent<HTMLElement>, pressing = false) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    const x = event.clientX - box.left;
+    const y = event.clientY - box.top;
+    const hit = hitChartTarget(targets, x, y);
+    if (hit < 0) return { x, y, at: -1 };
+    const target = targets[hit]!;
+    // (누르기의 점 둘레 = 그린 점 반지름 + 12px — 산점도 점 대상의 기본 거리와 같은 여유.)
+    const part = keyed
+      ? hitChartPart(target, x, y, pressing ? 12 : undefined)
+      : -1;
+    if (pressing && part < 0 && target.parts?.length) return { x, y, at: -1 };
+    return {
+      x,
+      y,
+      at: chartOptionIndex(options, hit, part >= 0 ? part : undefined),
+    };
+  };
+  const selectedOf = (key: string | undefined) =>
+    key !== undefined &&
+    select !== undefined &&
+    (select.selected === "all" || select.selected.has(key));
+  const listbox = keyed
+    ? {
+        role: "listbox",
+        ...(select.mode === "multiple" ? { "aria-multiselectable": true } : {}),
+        ...(optionIndex !== null
+          ? { "aria-activedescendant": `${baseId}-option-${optionIndex}` }
+          : {}),
+      }
+    : {};
+  const spoken = keyed
+    ? options.flatMap((o, i) =>
+        i === optionIndex || selectedOf(o.key) ? [i] : [],
+      )
+    : [];
   return {
     index,
-    target: index !== null ? targets[index] : null,
+    target: index !== null ? targets[index]! : null,
     at: followPointer ? pointer.current : null,
+    listbox,
+    options: spoken.length ? (
+      <div data-chart-options="" style={CHART_SR_ONLY}>
+        {spoken.map((i) => (
+          <div
+            key={i}
+            id={`${baseId}-option-${i}`}
+            role="option"
+            aria-selected={selectedOf(options[i]!.key)}
+            aria-posinset={i + 1}
+            aria-setsize={options.length}
+            {...(options[i]!.key === undefined &&
+            !(
+              select?.onAction !== undefined &&
+              select.wholeActionKey !== undefined
+            )
+              ? { "aria-disabled": true }
+              : {})}
+          >
+            {chartOptionName(targets[options[i]!.target]!, options[i]!.part)}
+          </div>
+        ))}
+      </div>
+    ) : null,
     handlers: {
       onPointerMove: (event) => {
-        const box = event.currentTarget.getBoundingClientRect();
-        const x = event.clientX - box.left;
-        const y = event.clientY - box.top;
-        const hit = hitChartTarget(targets, x, y);
+        const { x, y, at } = optionAt(event);
         if (followPointer) {
           pointer.current = { x, y };
           const tip = event.currentTarget.querySelector<HTMLElement>(
             ":scope > .react-aria-Chart-tooltip",
           );
           if (tip) {
-            const place = chartTooltipPlace(x, y, box);
+            const place = chartTooltipPlace(
+              x,
+              y,
+              event.currentTarget.getBoundingClientRect(),
+            );
             tip.style.left = `${place.left}px`;
             tip.style.top = `${place.top}px`;
           }
         }
-        setActive(hit >= 0 ? hit : null);
+        setActive(at >= 0 ? at : null);
       },
       onPointerLeave: () => setActive(null),
+      ...(keyed
+        ? {
+            onPointerDown: (event: PointerEvent<HTMLElement>) => {
+              // (주 버튼만 — 오른쪽 · 가운데 버튼은 누르기가 아니다, react-aria `usePress` 와 같다.)
+              down.current =
+                event.button === 0
+                  ? { x: event.clientX, y: event.clientY }
+                  : null;
+            },
+            onPointerUp: (event: PointerEvent<HTMLElement>) => {
+              const from = down.current;
+              down.current = null;
+              if (
+                !from ||
+                Math.hypot(event.clientX - from.x, event.clientY - from.y) >
+                  PRESS_SLOP ||
+                pressBlocked?.()
+              )
+                return;
+              const { at } = optionAt(event, true);
+              if (at < 0) return;
+              setActive(at);
+              press(at, "pointer");
+            },
+          }
+        : {}),
       onBlur: () => setActive(null),
       onFocus: (event) => {
         pointer.current = null;
@@ -247,12 +460,18 @@ export function useChartTargets(
           focusFirst &&
           event.target === event.currentTarget &&
           event.currentTarget.matches(":focus-visible") &&
-          targets.length > 0
+          options.length > 0
         )
           setActive((current) => current ?? 0);
       },
       onKeyDown: (event) => {
         if (keys?.(event)) return;
+        if (keyed && (event.key === " " || event.key === "Enter")) {
+          if (optionIndex !== null && press(optionIndex, event.key))
+            event.preventDefault();
+          else if (event.key === " ") event.preventDefault();
+          return;
+        }
         const step =
           event.key === "ArrowRight" || event.key === "ArrowDown"
             ? 1
@@ -260,22 +479,65 @@ export function useChartTargets(
               ? -1
               : 0;
         if (step === 0) {
-          if (event.key === "Escape") setActive(null);
+          if (event.key === "Escape") {
+            const cleared = keyed ? chartClearSelection(state()) : null;
+            if (cleared) select!.onChange(cleared);
+            else setActive(null);
+          }
           return;
         }
-        if (targets.length === 0) return;
+        if (options.length === 0) return;
         event.preventDefault();
         pointer.current = null;
         setActive((current) =>
-          current === null || current >= targets.length
+          current === null || current >= options.length
             ? step > 0
               ? 0
-              : targets.length - 1
-            : (current + step + targets.length) % targets.length,
+              : options.length - 1
+            : (current + step + options.length) % options.length,
         );
       },
     },
   };
+}
+
+/** 낭독 전용 (화면 밖) — 그림을 가리지 않고 보조기기만 읽는다. */
+const CHART_SR_ONLY: CSSProperties = {
+  position: "absolute",
+  width: 1,
+  height: 1,
+  margin: -1,
+  padding: 0,
+  overflow: "hidden",
+  clipPath: "inset(50%)",
+  whiteSpace: "nowrap",
+  border: 0,
+};
+
+/**
+ * option 의 이름 — 대상 제목 + 그 부분의 툴팁 줄 (부분 key 의 마지막 값 = 시리즈 이름과 같은 줄). 부분이 없으면 제목 + 줄 모두.
+ */
+export function chartOptionName(target: ChartTarget, part?: number): string {
+  const entry = (label: string) =>
+    target.entries.find((e) => e.label === label);
+  if (part !== undefined) {
+    const key = target.parts?.[part]?.selectKey;
+    let last: string | undefined;
+    try {
+      const parsed =
+        key !== undefined ? (JSON.parse(key) as unknown) : undefined;
+      if (Array.isArray(parsed)) last = String(parsed[parsed.length - 1]);
+    } catch {
+      last = key;
+    }
+    const line = last !== undefined ? entry(last) : undefined;
+    if (line) return `${target.title}, ${line.label} ${line.text}`;
+    if (last !== undefined) return `${target.title}, ${last}`;
+  }
+  return [
+    target.title,
+    ...target.entries.map((e) => `${e.label} ${e.text}`),
+  ].join(", ");
 }
 
 /** 툴팁 자리 — 기준점 오른쪽 위, 그림 상자 안으로 민다. */

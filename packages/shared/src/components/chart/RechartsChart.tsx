@@ -141,7 +141,11 @@ import {
   legacyStepVertical,
 } from "./legacyMonotone";
 import { FamilySceneHost } from "./FamilySceneHost";
-import { ChartTargetTooltip, useChartTargets } from "./chartTargets";
+import {
+  ChartTargetTooltip,
+  useChartTargets,
+  type ChartTargetSelection,
+} from "./chartTargets";
 import { rememberChartTargets } from "./drawnTargets";
 import {
   AreaGradient,
@@ -579,6 +583,7 @@ export function RechartsChart(
           familyEpoch={input.familyEpoch ?? 0}
           reducedMotion={reducedMotion}
           {...(input.selectedKeys ? { selectedKeys: input.selectedKeys } : {})}
+          {...(input.selection ? { selection: input.selection } : {})}
         />
       ) : (
         <SeriesRechartsChart {...input} />
@@ -606,6 +611,7 @@ function SeriesRechartsChart({
   renderWindowTrack,
   selectedKeys,
   hiddenSeries,
+  selection,
 }: {
   props: ChartProps;
   rows: readonly ChartRow[];
@@ -622,6 +628,11 @@ function SeriesRechartsChart({
    * `props.defaultHiddenSeries`.
    */
   hiddenSeries?: readonly string[];
+  /**
+   * ADR-327 Phase 3 — 선택 · 실행을 켠 Chart 의 상태와 알림 (`Chart.components.tsx` 가 가진다). 있으면 그림 영역이 listbox 이고
+   * 누르기 · Space · Enter · Esc 가 선택 · 실행이 된다 (사용자 결정 4). 없으면 지금 그대로 (HC1).
+   */
+  selection?: ChartTargetSelection;
   /**
    * ADR-211 창 트랙 — `Chart.tsx` 가 shared Slider 를 initial 번들에서 넘긴다 (`windowTrack.tsx`).
    * 필수: 이 청크가 Slider 를 직접 import 하면 청크 분리 (P4 번들 +2.5 KiB) 가 되돌아온다.
@@ -954,8 +965,12 @@ function SeriesRechartsChart({
       );
       return radarDots.length > 0
         ? [
-            ...radarDots.filter((dot) => dot.mark.fillSeries === CHART_OTHERS_COLOR_INDEX),
-            ...radarDots.filter((dot) => dot.mark.fillSeries !== CHART_OTHERS_COLOR_INDEX),
+            ...radarDots.filter(
+              (dot) => dot.mark.fillSeries === CHART_OTHERS_COLOR_INDEX,
+            ),
+            ...radarDots.filter(
+              (dot) => dot.mark.fillSeries !== CHART_OTHERS_COLOR_INDEX,
+            ),
           ]
         : null;
     }
@@ -1007,8 +1022,12 @@ function SeriesRechartsChart({
       ))
         dots.push({ si, mark, halo: true });
     });
-    const neutral = dots.filter((dot) => dot.mark.fillSeries === CHART_OTHERS_COLOR_INDEX);
-    const own = dots.filter((dot) => dot.mark.fillSeries !== CHART_OTHERS_COLOR_INDEX);
+    const neutral = dots.filter(
+      (dot) => dot.mark.fillSeries === CHART_OTHERS_COLOR_INDEX,
+    );
+    const own = dots.filter(
+      (dot) => dot.mark.fillSeries !== CHART_OTHERS_COLOR_INDEX,
+    );
     return dots.length > 0 ? [...neutral, ...own] : null;
   }, [
     painted,
@@ -1106,21 +1125,28 @@ function SeriesRechartsChart({
     [rows, viewRows, hoverScene, targets],
   );
   // Shift + 화살표 · Enter · Esc 는 범위 선택이 먼저 (확대 중 Esc 는 전체 보기 — ADR-306 Phase 6).
-  const pointing = useChartTargets(targets, (event) => {
-    if (!brushMode) return false;
-    if (event.key === "Escape" && zoom.zoomed && !brush.range) {
-      zoom.reset();
-      return true;
-    }
-    if (
-      event.shiftKey ||
-      ((event.key === "Enter" || event.key === "Escape") && brush.range)
-    ) {
-      brush.handlers.onKeyDown?.(event);
-      return true;
-    }
-    return false;
-  }, true, true);
+  const pointing = useChartTargets(
+    targets,
+    (event) => {
+      if (!brushMode) return false;
+      if (event.key === "Escape" && zoom.zoomed && !brush.range) {
+        zoom.reset();
+        return true;
+      }
+      if (
+        event.shiftKey ||
+        ((event.key === "Enter" || event.key === "Escape") && brush.range)
+      ) {
+        brush.handlers.onKeyDown?.(event);
+        return true;
+      }
+      return false;
+    },
+    true,
+    true,
+    selection,
+    () => brush.range !== null && brush.range !== undefined,
+  );
   const target = pointing.target;
   // 가리킨 범주 — 배경 막대 · (툴팁을 켠 Chart 의) 막대 밝기 · 호 밝기가 읽는다 (밝기 층은 툴팁을 켰을 때만 그린다).
   const activeCategory = target?.id.startsWith("band-")
@@ -1649,18 +1675,20 @@ function SeriesRechartsChart({
       // (ADR-327 Phase 2 — 선택 밖 점은 모든 시리즈의 제 색 점 아래 — scene 과 같은 순서.)
       const dotMarks =
         extras.dots ??
-        neutralDotsFirst(keys.flatMap((_, si) => {
-          // (ADR-327 Phase 2 — 선택 밖 점은 neutral path — scene 과 같은 나눔.)
-          const points = seriesAxialPoints(painted, si, band, value);
-          return buildSelectionDotMarks(
-            points.map((point) => toScreen(props.orientation, point)),
-            points.map((point) => point.categoryIndex),
-            painted.series[si].seriesIndex,
-            painted.unselected?.[si],
-            metrics.pointRadius,
-            1,
-          );
-        }));
+        neutralDotsFirst(
+          keys.flatMap((_, si) => {
+            // (ADR-327 Phase 2 — 선택 밖 점은 neutral path — scene 과 같은 나눔.)
+            const points = seriesAxialPoints(painted, si, band, value);
+            return buildSelectionDotMarks(
+              points.map((point) => toScreen(props.orientation, point)),
+              points.map((point) => point.categoryIndex),
+              painted.series[si].seriesIndex,
+              painted.unselected?.[si],
+              metrics.pointRadius,
+              1,
+            );
+          }),
+        );
       const dots = (
         <Customized
           key="scatter"
@@ -1944,41 +1972,41 @@ function SeriesRechartsChart({
               //   끝점을 하나 더 넣었으므로 (`_chartEndpoint`) 함수로 그 점을 뺀다 (점은 축 가운데).
               dot:
                 !props.showDots || splitDots
-                ? false
-                : n > 1
-                  ? {
-                      // reaviz `PointSeries` — 반지름 4 + 흰 0.5 고리 (scene `withDotHalo` 와 같은 값).
-                      r: metrics.pointRadius,
-                      fill: paint,
-                      ...DOT_HALO_ATTRS,
-                      fillOpacity: 0.85,
-                      clipDot: false,
-                      // 점은 Recharts 가 시리즈 층 밖 (z 층) 에 그려 층의 흐리기가 닿지 않는다 — 점마다 표시.
-                      //   점 자리 first · last (`dotPosition`) 는 나머지를 CSS 로 숨긴다 (`ChartDotPositionStyle` —
-                      //   Recharts 객체 점은 점마다 고를 수 없고, 함수 점은 축 끝 점을 자른다).
-                      className:
-                        dotPosition === "all"
-                          ? seriesKey(si)
-                          : `${seriesKey(si)} ${CHART_DOT_ONLY_CLASS[dotPosition]}`,
-                    }
-                  : (entry: {
-                      cx?: number;
-                      cy?: number;
-                      payload?: Record<string, unknown>;
-                    }) =>
-                      entry.payload?._chartEndpoint ? (
-                        <g />
-                      ) : (
-                        <Dot
-                          className={seriesKey(si)}
-                          cx={entry.cx}
-                          cy={entry.cy}
-                          r={metrics.pointRadius}
-                          fill={paint}
-                          {...DOT_HALO_ATTRS}
-                          fillOpacity={0.85}
-                        />
-                      ),
+                  ? false
+                  : n > 1
+                    ? {
+                        // reaviz `PointSeries` — 반지름 4 + 흰 0.5 고리 (scene `withDotHalo` 와 같은 값).
+                        r: metrics.pointRadius,
+                        fill: paint,
+                        ...DOT_HALO_ATTRS,
+                        fillOpacity: 0.85,
+                        clipDot: false,
+                        // 점은 Recharts 가 시리즈 층 밖 (z 층) 에 그려 층의 흐리기가 닿지 않는다 — 점마다 표시.
+                        //   점 자리 first · last (`dotPosition`) 는 나머지를 CSS 로 숨긴다 (`ChartDotPositionStyle` —
+                        //   Recharts 객체 점은 점마다 고를 수 없고, 함수 점은 축 끝 점을 자른다).
+                        className:
+                          dotPosition === "all"
+                            ? seriesKey(si)
+                            : `${seriesKey(si)} ${CHART_DOT_ONLY_CLASS[dotPosition]}`,
+                      }
+                    : (entry: {
+                        cx?: number;
+                        cy?: number;
+                        payload?: Record<string, unknown>;
+                      }) =>
+                        entry.payload?._chartEndpoint ? (
+                          <g />
+                        ) : (
+                          <Dot
+                            className={seriesKey(si)}
+                            cx={entry.cx}
+                            cy={entry.cy}
+                            r={metrics.pointRadius}
+                            fill={paint}
+                            {...DOT_HALO_ATTRS}
+                            fillOpacity={0.85}
+                          />
+                        ),
               activeDot: props.showTooltip,
               // ADR-306 Phase 5 — scene 과 같은 규칙 (line 은 누적이어도 잇고, 누적 area 는 잇지 않는다).
               connectNulls:
@@ -2722,8 +2750,15 @@ function SeriesRechartsChart({
         tabIndex={0}
         aria-label={label}
         style={{ position: "relative", width: size.width, height: size.height }}
-        onPointerDown={brush.handlers.onPointerDown}
-        onPointerUp={brush.handlers.onPointerUp}
+        {...pointing.listbox}
+        onPointerDown={(event) => {
+          pointing.handlers.onPointerDown?.(event);
+          brush.handlers.onPointerDown?.(event);
+        }}
+        onPointerUp={(event) => {
+          pointing.handlers.onPointerUp?.(event);
+          brush.handlers.onPointerUp?.(event);
+        }}
         onPointerCancel={brush.handlers.onPointerCancel}
         onPointerMove={(event) => {
           brush.handlers.onPointerMove?.(event);
@@ -2737,6 +2772,7 @@ function SeriesRechartsChart({
         <ChartActiveCategory.Provider value={activeCategory}>
           {chart}
         </ChartActiveCategory.Provider>
+        {pointing.options}
         {target && props.showTooltip ? (
           <ChartTargetTooltip target={target} size={size} at={pointing.at} />
         ) : null}

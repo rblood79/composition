@@ -4037,6 +4037,34 @@ function ruleDom(
   //   the table in S2's wrapper (`CatalogActionBarHost`), not inside it.
   const tableActionBar =
     lower === "table"
+  // ADR-327 Phase 3 — a Chart with its mark selection on: a running Preview controls the selection
+  //   from the record's runtime `selectedKeys` (a rule's select · deselect, the user's press · key),
+  //   as a ListBox does. Off (`none`) = no selection state (HC1 — `onAction` alone needs none).
+  if (
+    type === "Chart" &&
+    context.runtime?.setRuntimeProps &&
+    (rest.selectionMode === "single" || rest.selectionMode === "multiple")
+  ) {
+    const declared = root.domInputs.get(node.id)?.props ?? node.props;
+    Object.assign(
+      rest,
+      catalogControlledProps(
+        node.id,
+        (id, patch) => context.runtime!.setRuntimeProps!(id, patch),
+        SELECTED_KEYS,
+        catalogRuntimeStateOf(
+          root,
+          root.domInputs.get(node.id) ?? node,
+          context.runtime.overrideOf(node.id),
+          "selectedKeys",
+        ) ??
+          declared.defaultSelectedKeys ??
+          [],
+        catalogSelectionValue,
+      ),
+    );
+    delete rest.defaultSelectedKeys;
+  }
       ? catalogLinkedActionBarOf(node, domGet, domType)
       : undefined;
   const tableActionBarElement = tableActionBar

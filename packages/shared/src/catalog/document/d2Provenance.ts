@@ -38,6 +38,10 @@ export const CATALOG_D2_COMMON_PROVENANCE: Readonly<
 
 /** Types with no S2 · RAC counterpart at all — every prop is composition's. */
 export const CATALOG_D2_COMPOSITION_TYPES: ReadonlySet<string> = new Set([
+  // (ADR-327 Phase 3: its mark selection takes RAC ListBox's names — `selectionMode` ·
+  //  `selectedKeys` · `defaultSelectedKeys` · `disallowEmptySelection` · `onSelectionChange` ·
+  //  `onAction`, the type `ChartSelectionProps` of `componentInteractionSpecs.ts`; the rest is React
+  //  Spectrum Charts' (ADR-194) — a type with no S2 · RAC counterpart.)
   "Chart",
   "FileUpload",
   "Field",

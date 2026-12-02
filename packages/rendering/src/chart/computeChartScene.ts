@@ -337,7 +337,11 @@ function computePolarScene(
       radar.vertices.forEach((points, si) =>
         points.forEach((point, ci) => {
           if (grid.series[si]?.values.has(ci))
-            input.cell!(`band-${ci}`, ci, si, { x: point.x, y: point.y });
+            input.cell!(`band-${ci}`, ci, si, {
+              x: point.x,
+              y: point.y,
+              r: metrics.pointRadius,
+            });
         }),
       );
     if (props.showDots)
@@ -971,7 +975,11 @@ function computeSceneOf(
     labels = area.labels;
     if (cell)
       for (const c of area.cells)
-        cell(`band-${c.ci}`, c.ci, c.si, { x: c.x, y: c.y });
+        cell(`band-${c.ci}`, c.ci, c.si, {
+          x: c.x,
+          y: c.y,
+          r: metrics.pointRadius,
+        });
     if (props.showDots) {
       area.upper.forEach((points, si) =>
         pushDots(
@@ -1009,6 +1017,7 @@ function computeSceneOf(
           cell(`band-${point.categoryIndex}`, point.categoryIndex, si, {
             x: at.x,
             y: at.y,
+            r: metrics.pointRadius,
           });
         }
     if (props.showDots) {

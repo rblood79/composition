@@ -37,6 +37,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Gantt 부모를 접어도 자식 전체의 기간을 요약 막대에 표시한다. 일부만 보이는 작업의 진행률 손잡이는 전체 작업 기간을 기준으로 움직인다. [ADR-323 구현 리뷰](./adr/reviews/323.md)
 
 ## [ADR-327 Phase 2 — Chart 대상 통일 · 선택 칠 · 시리즈 숨김 (두 consumer 대칭)] - 2026-12-02
+## [ADR-327 Phase 3 — Chart 표식 선택 · 실행 (listbox)] - 2026-12-02
+
+Chart 의 표식을 고르고 실행하는 규칙을 Table 과 같은 RAC 규칙으로 열었다 (ADR-327 Phase 3, 사용자 결정 4 = listbox · 한 줄 순서).
+
+### Added
+
+- Chart 의 「Selection mode」 (None · Single · Multiple) · 「Disallow empty selection」 칸 (Behavior) — 선택을 켜면 Collection 의 「Key」 칸이 보인다. 표식을 누르거나 Space 로 고르고 Esc 로 지운다. 고른 것 밖은 neutral 로 칠한다.
+- Interactions 의 Chart When — 「On selection change」 · 「On item action」. 값 고르기의 「Selected item」 은 그 Chart 가 그린 항목의 필드 (histogram 은 binStart · binEnd · count). 실행만 있는 Chart 는 누르기 · Enter 가 실행이고 툴팁을 꺼도 된다. Meter · Gauge 처럼 대상이 하나인 Chart 의 항목 = 모든 행을 합친 값.
+- 누르기는 그린 막대 · 조각 · 점과 주 버튼만이다 (범주 띠의 빈 자리 · 오른쪽 버튼은 아무것도 하지 않는다).
+- 선택 · 실행을 켠 Chart 의 그림 영역은 `role="listbox"` — 방향키는 범주 → 시리즈 순서로 표식 하나씩, 가리킨 · 고른 표식을 보조기기가 읽는다 (「Mon, b 6」 · 순번).
+
+### Notes
+
+- 저장 계약 91. 선택 · 실행을 켜지 않은 Chart 는 그대로다. 중복 key 경고 (`rows.duplicateKey`) 는 아직 화면에 표시하지 않는다 (Phase 6).
+- 확인: live `apps/builder/scripts/adr327-p3-live.mjs` 13/13 (Chart → 변수 → Table 거르기 · Table → 변수 → Chart · `idKey` · `fieldMap.value` Table · 중복 key · 숨김 기본값 · histogram · Meter · 접근성 트리 · 빈 띠 · 오른쪽 버튼 · 페이지 이동) · 패널 값 고르기 · 칸 표시 (chrome-devtools-mcp). VoiceOver 청취는 ADR 최종 완료 때 (사용자 결정). [ADR-327 Phase 3 기록](./adr/design/327-chart-interaction-surface-selection-state-breakdown.md#phase-3-2026-12-02-g3-닫힘)
+
 
 Chart 의 hover · 선택 · 숨김을 Canvas 와 Preview · Publish 가 같은 scene 에서 읽게 했다 (ADR-327 Phase 2, 사용자 결정 3 = neutral).
 
@@ -48,7 +64,7 @@ Chart 의 hover · 선택 · 숨김을 Canvas 와 Preview · Publish 가 같은 
 
 ### Notes
 
-- 선택 · 숨김 기본값을 Builder 에서 켜는 칸은 아직 없다 (Chart binding — Phase 3 · 4). family 종류의 숨김은 Phase 3 (범례 조작과 함께, 사용자 결정 2026-12-02).
+- 선택 · 숨김 기본값을 Builder 에서 켜는 칸은 아직 없다 (Chart binding — Phase 3 · 4). family 종류의 숨김은 Phase 4 (범례 토글과 함께, 사용자 결정 2026-12-02).
 - 확인: 두 consumer parity 8 (선택 · 100% 누적 하나 남김 · 열 모드 빈 칸 · 집계 bucket 경계 · radial · pie 범주 · 모두 숨김 · family) · 선택 변경 frame p95 2.9 ms (산점도 1,000 점 — 대조군 1.2 ms, 불리한 경우 최대 p95 10.3 ms) · live `apps/builder/scripts/adr327-p2a-live.mjs` 7/7 · `adr327-p2e-live.mjs` 5/5. [ADR-327 Phase 2 기록](./adr/design/327-chart-interaction-surface-selection-state-breakdown.md#phase-2-2026-12-02-g2-닫힘)
 
 ## [ADR-327 Phase 1 — Chart 의 데이터 경로: 범위 조건 · 모든 쪽 · 행 key · `!item`] - 2026-12-02

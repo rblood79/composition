@@ -46,6 +46,8 @@ interface Row {
   with?: readonly string[];
   /** Props declared on the instance root when the rule's owner is another node. */
   declareRoot?: Record<string, unknown>;
+  /** Before the Preview opens (a layout jsdom lacks — the Chart's box). */
+  prepare?: () => void;
   /** Rules set before the user's interaction (a Button's press opening the body). */
   setup?: (h: Harness) => void;
   act: (h: Harness, user: User) => Promise<void>;
@@ -53,6 +55,7 @@ interface Row {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 // (ADR-300 Decision 7 — the SideNav DOM parts are a lazy chunk; its first import outlasts a test's
@@ -501,21 +504,17 @@ const ROWS: Row[] = [
     })),
   ),
   // ADR-321 Phase 5 — a Rating's input is a RAC Slider (a lazy chunk: wait for its range input).
-  ...(["onChange", "onChangeEnd"] as const).map(
-    (event): Row => ({
-      palette: "Rating",
-      type: "Rating",
-      event,
-      act: async (h, u) => {
-        await vi.waitFor(() =>
-          expect(q(h, "input[type=range]")).toBeTruthy(),
-        );
-        const thumb = q<HTMLInputElement>(h, "input[type=range]")!;
-        act(() => thumb.focus());
-        await u.keyboard("{ArrowRight}{ArrowLeft}");
-      },
-    }),
-  ),
+  ...(["onChange", "onChangeEnd"] as const).map((event): Row => ({
+    palette: "Rating",
+    type: "Rating",
+    event,
+    act: async (h, u) => {
+      await vi.waitFor(() => expect(q(h, "input[type=range]")).toBeTruthy());
+      const thumb = q<HTMLInputElement>(h, "input[type=range]")!;
+      act(() => thumb.focus());
+      await u.keyboard("{ArrowRight}{ArrowLeft}");
+    },
+  })),
   {
     palette: "ColorSwatchPicker",
     type: "ColorSwatchPicker",
@@ -654,6 +653,23 @@ const ROWS: Row[] = [
     declare: { selectionMode: "none" },
     act: (h, u) => press(u, qa(h, item).at(-1)),
   })),
+  // ADR-327 Phase 3 (사용자 결정 4 = listbox) — Chart 의 표식 option: focus → 첫 방향키 = 첫 표식 → Space (선택) ·
+  //   Enter (실행).
+  {
+    palette: "Chart",
+    type: "Chart",
+    event: "onSelectionChange",
+    declare: { selectionMode: "single" },
+    prepare: chartBox,
+    act: (h, u) => chartKeys(h, u, " "),
+  },
+  {
+    palette: "Chart",
+    type: "Chart",
+    event: "onAction",
+    prepare: chartBox,
+    act: (h, u) => chartKeys(h, u, "Enter"),
+  },
   {
     palette: "Table",
     type: "Table",
@@ -1057,6 +1073,51 @@ const HIDDEN_HOST: Readonly<
   },
 };
 
+/**
+ * ADR-327 Phase 3 — jsdom has no layout: the Chart draws nothing in a 0 × 0 box (`useBoxSize`). A
+ * 480 × 320 box for every element (restored after the row — `vi.restoreAllMocks`).
+ */
+function chartBox() {
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+    DOMRect.fromRect({ x: 0, y: 0, width: 480, height: 320 }),
+  );
+  // (The Chart reads 「reduced motion」 — jsdom has no `matchMedia`.)
+  if (typeof window.matchMedia !== "function")
+    vi.stubGlobal(
+      "matchMedia",
+      (query: string) =>
+        ({
+          matches: true,
+          media: query,
+          addEventListener() {},
+          removeEventListener() {},
+        }) as unknown as MediaQueryList,
+    );
+  if (typeof ResizeObserver === "undefined")
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        disconnect() {}
+        unobserve() {}
+      },
+    );
+}
+
+/** ADR-327 Phase 3 — the Chart's plot area (`role="listbox"`): first arrow = the first mark, then `key`. */
+async function chartKeys(h: Harness, user: User, key: " " | "Enter") {
+  const plot = await waitFor(() => {
+    const el = h.view.container.querySelector<HTMLElement>(
+      "[data-chart-targets]",
+    );
+    expect(el).not.toBeNull();
+    return el!;
+  });
+  plot.focus();
+  await user.keyboard("{ArrowRight}");
+  await user.keyboard(key === " " ? " " : "{Enter}");
+}
+
 /** The hidden events the toggle offers (every group but keyboard — Q3), one row each. */
 const HIDDEN_ROWS: Row[] = Object.entries(CAPABILITY_REGISTRY).flatMap(
   ([type, entry]) =>
@@ -1092,6 +1153,7 @@ describe("RAC event audit — every offered When runs its rule in the Preview", 
     ),
   )("%s", async (_name, row) => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
+    row.prepare?.();
     const h = await openAdr280Preview([row.palette, ...(row.with ?? [])]);
     if (row.type === "MenuItem") menuItemId = await lastMenuItem(h);
     const owner = row.ownerNode ? row.ownerNode(h) : (h.ids[0] as NodeId);

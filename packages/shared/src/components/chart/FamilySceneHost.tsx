@@ -57,7 +57,11 @@ import {
 } from "./chartInteraction";
 import { chartInkKey, useChartInks, type ChartInkSpot } from "./useChartInks";
 import { startChartCount } from "./chartCount";
-import { ChartTargetTooltip, useChartTargets } from "./chartTargets";
+import {
+  ChartTargetTooltip,
+  useChartTargets,
+  type ChartTargetSelection,
+} from "./chartTargets";
 
 /** family 그림 층 — `Customized` 에 element 로 넘겨 다시 그려도 같은 `<g>` 가 남는다 (진입 fade · 세기가 이어진다). */
 function FamilySceneLayer({
@@ -145,6 +149,7 @@ export function FamilySceneHost({
   familyEpoch,
   reducedMotion,
   selectedKeys,
+  selection: picking,
 }: {
   props: ChartProps;
   rows: readonly ChartRow[];
@@ -159,6 +164,8 @@ export function FamilySceneHost({
    * 비었는지만 본다 (칠 규칙 3, Canvas 의 `computeChartScene` 과 같은 그림).
    */
   selectedKeys?: readonly string[];
+  /** ADR-327 Phase 3 — 선택 · 실행 (`SeriesRechartsChart` 와 같다 — 사용자 결정 4). */
+  selection?: ChartTargetSelection;
 }) {
   // 같은 내용의 행 재전송은 같은 scene (직렬화 키 — `rowsKey` 선례).
   const rowsKey = useMemo(() => JSON.stringify(rows), [rows]);
@@ -233,21 +240,28 @@ export function FamilySceneHost({
   });
   // 가리킨 대상 (ADR-327 Phase 2 — 두 host 공용). Shift + 화살표 · Enter · Esc 는 범위 선택이 먼저 (확대 중 Esc 는
   //   전체 보기 — ADR-306 Phase 6).
-  const pointing = useChartTargets(targets, (event) => {
-    if (!brushMode) return false;
-    if (event.key === "Escape" && zoom.zoomed && !brush.range) {
-      zoom.reset();
-      return true;
-    }
-    if (
-      event.shiftKey ||
-      ((event.key === "Enter" || event.key === "Escape") && brush.range)
-    ) {
-      brush.handlers.onKeyDown?.(event);
-      return true;
-    }
-    return false;
-  });
+  const pointing = useChartTargets(
+    targets,
+    (event) => {
+      if (!brushMode) return false;
+      if (event.key === "Escape" && zoom.zoomed && !brush.range) {
+        zoom.reset();
+        return true;
+      }
+      if (
+        event.shiftKey ||
+        ((event.key === "Enter" || event.key === "Escape") && brush.range)
+      ) {
+        brush.handlers.onKeyDown?.(event);
+        return true;
+      }
+      return false;
+    },
+    false,
+    false,
+    picking,
+    () => brush.range !== null && brush.range !== undefined,
+  );
   const live = pointing.index;
   const target = pointing.target;
   const sync = useChartSync(keyed ? chartSyncGroup(props) : "");
@@ -438,8 +452,15 @@ export function FamilySceneHost({
       aria-label={label}
       aria-describedby={undefined}
       style={{ position: "relative", width: size.width, height: size.height }}
-      onPointerDown={brush.handlers.onPointerDown}
-      onPointerUp={brush.handlers.onPointerUp}
+      {...pointing.listbox}
+      onPointerDown={(event) => {
+        pointing.handlers.onPointerDown?.(event);
+        brush.handlers.onPointerDown?.(event);
+      }}
+      onPointerUp={(event) => {
+        pointing.handlers.onPointerUp?.(event);
+        brush.handlers.onPointerUp?.(event);
+      }}
       onPointerCancel={brush.handlers.onPointerCancel}
       onPointerMove={(event) => {
         brush.handlers.onPointerMove?.(event);
@@ -450,6 +471,7 @@ export function FamilySceneHost({
       onKeyDown={pointing.handlers.onKeyDown}
     >
       {chart}
+      {pointing.options}
       {interaction.length > 0 ? (
         <svg
           data-chart-interaction=""

@@ -95,8 +95,15 @@ export interface ChartProps {
    * ADR-327 Phase 2 — 고른 표식 key (RAC `selectedKeys` · `defaultSelectedKeys`). 선택 밖 표식은 neutral. 실행 값은
    * 그림 계산의 props 밖으로 넘겨 바뀌어도 모델을 다시 풀지 않는다 (HC3).
    */
-  selectedKeys?: readonly string[];
-  defaultSelectedKeys?: readonly string[];
+  selectedKeys?: Iterable<string> | "all";
+  defaultSelectedKeys?: Iterable<string> | "all";
+  /**
+   * ADR-327 Phase 3 — RAC 선택 · 실행 (사용자 결정 4 = listbox). 바뀐 선택은 RAC 처럼 `Set` 으로 알린다. `onAction` 은
+   * 선택이 비었거나 고를 수 없는 표식의 누르기 · Enter (RAC `useSelectableItem` 의 toggle 방식).
+   */
+  onSelectionChange?: (keys: Set<string>) => void;
+  onAction?: (key: string) => void;
+  disallowEmptySelection?: boolean;
   /**
    * ADR-327 Phase 2-d — 숨긴 범례 항목 (React Spectrum Charts `hiddenSeries` · 기본값). 값은 범례 항목 identity. 실행
    * 값은 그림 계산의 props 밖으로 넘긴다 (Canvas 는 기본값을 `ChartProps` 로 읽는다).

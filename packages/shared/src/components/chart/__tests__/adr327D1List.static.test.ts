@@ -1,0 +1,83 @@
+/**
+ * ADR-327 Phase 3 — the Chart plot area's D1 exception is a closed list (`ssot-hierarchy.md` §1 「Chart
+ * 표식 선택 예외」 · breakdown §6): the roles · ARIA attributes · keys · pointer handlers the shared
+ * hook (`chartTargets.tsx`) writes are exactly the list's, and the two hosts write none of their own
+ * beyond what they had (`aria-label` · `aria-hidden` · the tooltip's `role="status"`).
+ */
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const code = (file: string) =>
+  readFileSync(resolve(__dirname, "..", file), "utf8")
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/\/\/.*$/gm, "");
+const uniq = (list: readonly string[] | null) =>
+  [...new Set(list ?? [])].sort();
+const hook = code("chartTargets.tsx");
+
+describe("ADR-327 — the Chart plot area's D1 list", () => {
+  it("roles · ARIA = listbox · option · multiselectable · activedescendant · selected · posinset · setsize · disabled", () => {
+    expect(uniq(hook.match(/role(?:=|: )"[a-z]+"/g))).toEqual([
+      'role: "listbox"',
+      'role="option"',
+    ]);
+    expect(uniq(hook.match(/aria-[a-z]+/g))).toEqual([
+      "aria-activedescendant",
+      "aria-disabled",
+      "aria-multiselectable",
+      "aria-posinset",
+      "aria-selected",
+      "aria-setsize",
+    ]);
+    // (No `setAttribute` — React writes the list, nothing writes behind it.)
+    expect(hook).not.toMatch(/setAttribute\(/);
+  });
+
+  it("keys = the four arrows · Space · Enter · Escape", () => {
+    expect(
+      uniq(
+        hook.match(/"(Arrow\w+|Home|End|Enter|Escape|PageUp|PageDown| |a|A)"/g),
+      ),
+    ).toEqual([
+      '" "',
+      '"ArrowDown"',
+      '"ArrowLeft"',
+      '"ArrowRight"',
+      '"ArrowUp"',
+      '"Enter"',
+      '"Escape"',
+    ]);
+    // (No select-all — Ctrl / Cmd + A is not on the list.)
+    expect(hook).not.toMatch(/metaKey|ctrlKey/);
+  });
+
+  it("pointer = move · leave (hover) · down · up (an unmoved press) — no double click", () => {
+    expect(
+      uniq(
+        hook.match(/on(Pointer\w+|Click|DoubleClick|MouseDown|MouseUp)(?=:)/g),
+      ),
+    ).toEqual([
+      "onPointerDown",
+      "onPointerLeave",
+      "onPointerMove",
+      "onPointerUp",
+    ]);
+  });
+
+  it("the hosts add no role · ARIA of their own beyond the kept ones", () => {
+    for (const file of ["FamilySceneHost.tsx", "RechartsChart.tsx"]) {
+      const host = code(file);
+      expect(uniq(host.match(/aria-[a-z]+/g))).toEqual(
+        file === "FamilySceneHost.tsx"
+          ? ["aria-describedby", "aria-hidden", "aria-label"]
+          : ["aria-hidden", "aria-label"],
+      );
+      expect(uniq(host.match(/role="[a-z]+"/g))).toEqual(
+        file === "RechartsChart.tsx" ? ['role="status"'] : [],
+      );
+      // (The plot area spreads the hook's listbox props — the only place its role comes from.)
+      expect(host).toContain("{...pointing.listbox}");
+    }
+  });
+});

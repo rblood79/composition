@@ -226,9 +226,12 @@ export const CATALOG_SCHEMA_VERSION = 1 as const;
  *      (`component-timeline` · `component-timelineitem` — 항목의 제목 · 날짜 · 설명 Text 가 `label` ·
  *      `date` · `description` 에 묶인다). 옛 88 문서는 열리지 않는다 (변환 없음).
  * 90 — ADR-323 Phase 3: EventCalendar와 월/목록 본문 및 일정 자료 노드.
+ * 91 — ADR-327 Phase 3: Chart 의 표식 선택 · 실행 (`selectionMode` · `disallowEmptySelection` ·
+ *      `selectedKeys` · `defaultSelectedKeys` · `defaultHiddenSeries` 칸, When `onSelectionChange` ·
+ *      `onAction`, Do 선택 · 해제). 옛 90 문서는 열리지 않는다 (변환 없음).
  * An earlier contract's document is refused, never re-mapped.
  */
-export const LIBRARY_CONTRACT_VERSION = 90 as const;
+export const LIBRARY_CONTRACT_VERSION = 91 as const;
 
 export type EntryKind =
   | "project"
