@@ -1,0 +1,86 @@
+# 암묵적 불변식 — 판정 기록 (2026-12-02)
+
+코드가 기대지만 어디에도 적거나 강제하지 않은 불변식을 골라, 하나씩 **증명 · 경계 탐색 · 반례** 중 하나로 판정했다. 이 폴더의 테스트가 그 판정을 고정한다.
+
+- 성립한 불변식은 일반 `it` 이다. 깨지면 빨간색이 된다.
+- 반례는 `it.fails` 다. 결함이 있는 동안 통과하고, 고치면 빨간색이 된다 — 그때 `it` 으로 바꾼다.
+- 실행: `pnpm -F @composition/shared exec vitest run src/catalog/__tests__/invariants`
+- 실패 재현: `INVARIANT_SEED=<seed>` (메시지에 seed 가 찍힌다) · 탐색 양 늘리기: `INVARIANT_SCALE=10`
+
+## 판정 방법
+
+| 표시      | 뜻                                                                               |
+| --------- | -------------------------------------------------------------------------------- |
+| 증명      | 입력 공간을 유한한 분할로 나눠 모든 칸을 실행했거나, 아래에 적은 논증이 성립한다 |
+| 경계 탐색 | seed 고정 무작위 탐색 또는 깊이 1 전수. 찾지 못했다는 뜻이지 없다는 뜻은 아니다  |
+| 반례      | 구체적인 입력으로 깨지는 것을 보였다 (`it.fails`)                                |
+
+## 판정표
+
+| ID  | 불변식                                                                                                         | 방법                                                                                                                                                                                                                                                                             | 결과                                         |
+| --- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| I1  | 거부된 transaction 은 문서 · revision · 색인을 바꾸지 않는다                                                   | 경계 탐색 — 120 seed × 40 step (약 2,400 커밋 · 비슷한 수의 거부 — 탐색 중 거부 사유 28종을 모두 만났다) + 깊이 1 구조 op 전수                                                                                                                                                   | 성립                                         |
+| I2  | 커밋한 transaction 의 `inverse` 가 문서와 모든 색인을 되돌린다 (undo)                                          | 경계 탐색                                                                                                                                                                                                                                                                        | **반례 F1 · F2** — 둘을 뺀 생성기에서는 성립 |
+| I3  | undo 뒤 `forward` 가 커밋 상태를 되돌린다 (redo)                                                               | 경계 탐색                                                                                                                                                                                                                                                                        | 성립                                         |
+| I4  | 증분으로 고친 색인 (owner · definition · template · token · ref · collection) = 처음부터 만든 색인             | 경계 탐색 + 깊이 1 전수                                                                                                                                                                                                                                                          | 성립                                         |
+| I5  | 커밋된 문서는 전체 로드 검증 (`new CatalogGraph`) 을 통과한다 — 증분 구조 검증이 전체 검증보다 약하지 않다     | 경계 탐색 + 깊이 1 전수                                                                                                                                                                                                                                                          | 성립                                         |
+| I6  | `revertCommit` 이 문서 · 색인 · revision 을 정확히 되돌린다                                                    | 경계 탐색                                                                                                                                                                                                                                                                        | 성립                                         |
+| I7  | 합친 history (`mergeHistory`) 의 forward 를 한 transaction 으로 돌려도 같은 문서, 합친 inverse 는 시작 문서로  | 경계 탐색 — 60 seed                                                                                                                                                                                                                                                              | 성립                                         |
+| L1  | 로드 마이그레이션은 멱등이다 — M(M(d)) = M(d)                                                                  | **증명** (S2 표): 규칙들이 갈리는 값은 `s2PropAlignment.ts` 에 적힌 literal 과 수의 범위뿐이라, 그 literal 전부 + 수 (0 · 1 · 2 · 3 · 1.5 · −1) + 불리언 · 객체 · mask 로 모든 갈래를 실행했다. 키 하나씩 전수 + 같은 표의 키를 동시에 쓴 값 쌍 전수. Column · Cell 은 경계 탐색 | 성립                                         |
+| L2  | 저장 → 다시 열기가 항등이다 (커밋된 값은 다시 열어도 같다)                                                     | 반례 탐색 — 실제 라이브러리로 3,024 조합                                                                                                                                                                                                                                         | **반례 F3**                                  |
+| J1  | 큰 정수 JSON 읽기: 원문 훑기 경로 = reviver (`context.source`) 경로                                            | 경계 탐색 — 무작위 JSON 4,000 개 (이스케이프 · 지수 · 16 자리 이상 key 포함)                                                                                                                                                                                                     | 성립                                         |
+| J2  | `stringifyJsonLossless` 의 `JSON.rawJSON` 경로 = 대체 경로                                                     | 경계 탐색 — 2,000 개                                                                                                                                                                                                                                                             | 성립                                         |
+| J3  | 저장된 `bigInt` 값은 유효한 JSON 으로 나가 같은 값으로 돌아오고, JSON · 글자 두 진입 경로가 같은 값을 저장한다 | 반례                                                                                                                                                                                                                                                                             | **반례 F4**                                  |
+| W1  | waterfall 의 열 선택이 DOM (`catalogWaterfallLanes`, f64) 과 엔진 (`masonry_lanes`, Rust f32) 에서 같다        | 정수 높이: **증명** (아래). 소수 높이: 컴파일한 Rust 함수와 차등 탐색 20,000 건                                                                                                                                                                                                  | 정수는 성립, 소수는 **반례 F5**              |
+
+W1 정수 경우의 증명: 입력이 모두 정수이고 열 높이 합이 2^24 미만이면 f32 · f64 의 모든 덧셈과 비교가 정확하다. 두 구현은 같은 연산을 같은 순서로 하므로 같은 열을 고른다. 테스트의 f32 이식 (`engineLanes`) 은 Rust 함수와 20,000 건에서 모두 같았다.
+
+## 반례
+
+### F1 — `Object.prototype` 이름의 키를 지우는 op 의 undo 가 던진다
+
+`transaction.ts` 의 patch 경로가 이전 값을 `prior[op.key]` 로 읽는다. 키가 `constructor` · `toString` · `hasOwnProperty` 같은 이름이면 상속된 함수를 이전 write 로 읽는다.
+
+- `patchNodeProp { key: "constructor", write: remove }` 는 바뀌는 것이 없는데 커밋되고 (revision · History 한 줄), inverse 의 write 가 `Object` 함수다. 그 undo 는 `OBJECT_REQUIRED` 로 거부된다. `toString` 이면 `structuredClone` 이 `DataCloneError` 를 던진다.
+- 같은 이유로 `__proto__` 에 값을 쓰면 props 의 prototype 이 바뀌고 키는 저장되지 않는다. 검증도 `accepts[key]` 를 같은 방식으로 읽어, 이런 키는 `PROP_NOT_ACCEPTED` 가 아니라 `PROP_TYPE_MISMATCH` 로 거부된다.
+- 영향: undo 가 던지면 그 항목이 undo 스택 맨 위에 남아, 그 뒤의 undo 가 모두 막힌다. 패널은 이런 키를 쓰지 않는다 — 임의 키를 넘기는 경로 (Code 보기 · AI 편집) 에서만 닿는다. 실제 화면에서 재현하지는 않았다.
+- 고치는 방향: `Object.hasOwn(prior, key)` 로 읽고, 쓰기는 `Object.create(null)` 또는 own 키만 다루는 방식으로.
+
+### F2 — 같은 transaction 의 뒤 op 가 덮어쓴 앞 op 의 값이 inverse 에 남는다
+
+`put` 의 inverse 는 그 시점의 staged record 를 담는다. 앞 op (patch) 가 검증되지 않은 값을 stage 하고 뒤 `put` 이 덮어쓰면, 커밋 검증은 마지막 값만 보므로 통과하지만 inverse 의 `put` 에는 잘못된 중간 record 가 들어간다. `put` 은 stage 때 바로 검증하므로 undo 가 `VISUAL_VALUE_TYPE` 등으로 거부된다.
+
+- 재현: `[patchNodeVisual color = 12, put (원래 노드)]` → 커밋 성공 → undo 거부.
+- 영향: 명령이 만드는 op 는 보통 같은 노드를 두 번 쓰지 않아 실제 경로에서 재현하지 못했다. transaction 층의 보장 (「커밋한 것은 되돌릴 수 있다」) 이 깨진 것이다.
+- 고치는 방향: inverse 에 중간 record 대신 transaction 시작 전 record (`before`) 를 쓰거나, patch op 도 stage 때 검증한다.
+
+### F3 — 검증이 받는 값을 로드 마이그레이션이 바꾼다 (저장 → 다시 열기 ≠ 항등)
+
+`createCatalogGraph` 는 열 때마다 S2 마이그레이션과 Column · Cell 마이그레이션을 돈다. 그런데 transaction 검증은 그 마이그레이션이 바꾸는 값을 그대로 받는다. 편집한 세션에서는 값이 보이고, 다시 열면 바뀌거나 사라진다. 실제 라이브러리로 찾은 것:
+
+| 값                                                                    | 다시 열면                                                                                                                                                     |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TextField `type: "number"`                                            | 사라진다                                                                                                                                                      |
+| Checkbox · Switch · Radio · Tree `variant` (`emphasized` · `default`) | `isEmphasized` 로 바뀌거나 사라진다                                                                                                                           |
+| Cell 의 Styles `width` (sizing · visual)                              | 사라진다 — Styles 패널이 Cell 의 width 를 그대로 쓴다                                                                                                         |
+| Column 의 sizing · visual `width` · `minWidth`                        | Column 의 `width` prop 으로 옮겨간다 — 패널은 선택이 **모두** Column 일 때만 prop 으로 돌려 쓰므로, Column 과 다른 요소를 같이 골라 폭을 쓰면 여기에 해당한다 |
+
+- 추가 (F3d): 마이그레이션 주석은 「export 한 문서는 graph 의 frozen record 이고 Publish 가 그것을 다시 연다」 를 전제로 한다. 위 값이 든 graph 의 `exportDocument()` 를 그대로 다시 열면 frozen 객체의 키를 지우다 `TypeError` 가 난다. 지금 호출처는 모두 JSON 을 거쳐 이 경로를 타지 않는 것을 확인했다 (snapshot · 파일 · preview · storage).
+- 고치는 방향: 마이그레이션이 지우는 값은 검증에서 거부하거나, 패널 · 명령이 쓸 때 같은 변환을 한다.
+
+### F4 — `bigInt` 필드의 `"007"`
+
+JSON 진입 (`readEncoded`) 은 `/^-?\d+$/` 에 맞는 글자를 이미 정규 값으로 보고 그대로 저장한다. 글자 진입 (`readEncodedText`) 은 `BigInt` 로 정규화해 `"7"` 을 저장한다 — 같은 입력이 진입 경로에 따라 다른 값이 된다 (ADR-313 은 진입 경로가 같은 변환기를 지난다고 정한다). 저장된 `"007"` 이 나갈 때 `rawJsonNumber("007")` 은 유효하지 않은 JSON literal 이라, Node 24 · 최신 브라우저에서는 `JSON.rawJSON` 이 `SyntaxError` 를 던지고 그 밖에서는 잘못된 body 를 보낸다.
+
+- 고치는 방향: `isCanonical` 의 `bigInt` 를 `BigInt(value).toString() === value` 로 (선행 0 과 `-0` 제외).
+
+### F5 — waterfall 열 선택이 Canvas 와 Preview 에서 갈린다 (1px 경계)
+
+두 구현은 「1px 안의 동률은 왼쪽 열」 이라는 같은 규칙이지만, 엔진은 f32, DOM 은 f64 로 열 높이를 더한다. 높이 차가 정확히 1px 근처면 한쪽은 동률, 다른 쪽은 아니라고 본다. 무작위 20,000 건 중 3 건이 갈렸고, 줄인 예는 열 4 · 간격 16 · 카드 8 장 (높이 99.9 · 1.3 · 120.7 · 100) 에서 마지막 카드가 Canvas 는 2 열, Preview 는 3 열에 놓인다.
+
+- 영향: 소수 높이 카드가 쌓인 CardView · GridList waterfall 에서 드물게 한 카드가 다른 열에 놓인다. 실제 화면에서 재현하지는 않았다.
+- 고치는 방향: TS 쪽 누적을 `Math.fround` 로 맞추거나, 두 쪽 모두 허용 오차에 작은 여유 (예: `1 + 1e-3`) 를 둔다.
+
+## 다루지 않은 것
+
+레이아웃 엔진 (Rust) 의 배치 결과, Canvas 렌더, IndexedDB 저장의 revision 비교 · autosave 순서, Preview 동기화, 명령 (`commands/**`) 수준의 불변식은 이번에 판정하지 않았다. 마지막 것은 실제 라이브러리와 workspace 를 띄워야 해서 다음 단계로 남긴다. 「모든 암묵적 불변식」 은 열거할 수 없으므로, 여기 적은 것은 문서 모델 · 히스토리 · 로드 · 데이터 진입 · Canvas↔DOM 공유 규칙에서 고른 목록이다.
