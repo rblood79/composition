@@ -806,6 +806,14 @@ export interface TranslationKeys {
     propOn: string;
     propOff: string;
     toggleProp: string;
+    /** ADR-327 Phase 4 — a Chart's series visibility · highlight Do. */
+    hideSeries: string;
+    showSeries: string;
+    showAllSeries: string;
+    highlightItem: string;
+    clearHighlight: string;
+    paramSeries: string;
+    paramHighlight: string;
   };
   propertiesPanel: {
     selectedCount: string;

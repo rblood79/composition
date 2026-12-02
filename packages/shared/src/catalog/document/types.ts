@@ -229,9 +229,12 @@ export const CATALOG_SCHEMA_VERSION = 1 as const;
  * 91 — ADR-327 Phase 3: Chart 의 표식 선택 · 실행 (`selectionMode` · `disallowEmptySelection` ·
  *      `selectedKeys` · `defaultSelectedKeys` · `defaultHiddenSeries` 칸, When `onSelectionChange` ·
  *      `onAction`, Do 선택 · 해제). 옛 90 문서는 열리지 않는다 (변환 없음).
+ * 92 — ADR-327 Phase 4: Chart 의 범례 토글 · 숨김 (`legendToggle` · `hiddenSeries` 칸, When
+ *      `onHiddenSeriesChange`, Do 시리즈 숨기기 · 보이기 · 모두 보이기 · 강조 · 강조 지우기). 옛 91 문서는 열리지
+ *      않는다 (변환 없음).
  * An earlier contract's document is refused, never re-mapped.
  */
-export const LIBRARY_CONTRACT_VERSION = 91 as const;
+export const LIBRARY_CONTRACT_VERSION = 92 as const;
 
 export type EntryKind =
   | "project"

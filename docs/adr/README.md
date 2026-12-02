@@ -1,5 +1,7 @@
 # ADR (Architecture Decision Records) 관리 대시보드
 
+> **2026-12-02 ADR-327 Phase 4 닫힘 (G4)** (`/execute-adr 327` 이어서): Chart 범례 토글 (RAC ToggleButton — 눌림 = 보임) · 시리즈 숨김 state (When 「On hidden series change」 · Do 「Hide series」 · 「Show series」 · 「Show all series」) · 강조 Do (「Highlight」 · 「Clear highlight」) · family 6 종 숨김 · Design 칸 「Hidden series」 · contract 92. 원복 RED 5/5 · live 10/10. 판독 1회 HIGH 0. 다음: Phase 5 (범위 검색).
+
 > **2026-12-02 ADR-327 Phase 3 닫힘 (G3)** (`/execute-adr 327` 이어서 · 사용자 결정 4 = listbox · 한 줄 순서): Chart 표식 선택 · 실행 — 그림 영역 listbox · 누르기 · Space · Enter · Esc (RAC toggle 방식 그대로) · Chart spec · binding 칸 (`selectionMode` · `disallowEmptySelection` · 선택을 켜면 `idKey`) · contract 91 · D1 예외 목록 · 패널 `!item` 필드 = 그린 Chart 의 항목 · 대상 하나 형태의 실행 = 합친 행. 누르기는 그린 표식 · 주 버튼만. live 13/13 · 패널 확인. VoiceOver 청취는 최종 완료 때 · 중복 key 경고 표시 면은 Phase 6 (사용자 결정).
 
 > **2026-12-02 ADR-327 Phase 2 닫힘 (G2)** (`/execute-adr 327` 이어서 · 사용자 결정 3 = neutral): Chart 의 hover · 툴팁 대상을 scene 이 내고 두 host 가 공용 hook (Recharts 툴팁 끔) · 띠 안 부분 key · 노드 · 가지 key (선택을 켠 Chart 만) · 선택 밖 neutral 칠 (기존 7 종류 = 격자 변환, family 37 종류 = scene 단계 — 두 consumer 같은 결과) · 시리즈 숨김 (범례 항목을 모델 입력에서 뺌 · 범례 흐림). parity 8 · HC3 선택 변경 p95 2.9 ms · live 7/7 · 5/5. 판독 `/review` 1회 (MEDIUM 1 수리). 사용자 결정: Builder 에서 켜는 binding 칸 · 그 live 는 Phase 3, family 숨김은 Phase 4 로. 다음: Phase 3.

@@ -79,6 +79,27 @@ export function invalidScene(ctx: CategoryContext): ChartScene {
   );
 }
 
+/**
+ * ADR-327 Phase 4 — 범례 항목을 모두 숨겨 그릴 것이 없는 family Chart: 「No data」 와 흐린 범례 (시리즈 경로의
+ * `chartHiddenEmptyScene` 과 같은 그림 — 범례가 사라지면 숨김을 풀 길이 없다). 숨긴 항목이 없으면 `noDataScene`.
+ */
+export function hiddenEmptyScene(
+  ctx: CategoryContext,
+  items: readonly FamilyLegendItem[],
+): ChartScene {
+  if (!items.some((item) => item.hidden)) return noDataScene(ctx);
+  const placed = seriesLegend(ctx, items);
+  return {
+    ...chartEmptyScene(
+      ctx.frame.size,
+      placed.ctx.frame.outer,
+      CHART_NO_DATA_TEXT,
+      ctx.input.diagnostics,
+    ),
+    legend: placed.legend,
+  };
+}
+
 export function noDataScene(ctx: CategoryContext): ChartScene {
   return chartEmptyScene(
     ctx.frame.size,
@@ -317,18 +338,32 @@ export function categoryLabels(
 }
 
 /**
+ * family 범례 항목 하나. ADR-327 Phase 4 — `id` 는 숨김 값 (`hiddenSeries`) 의 시리즈 identity (`seriesIdentity()` — 시리즈
+ * 경로의 `SeriesData.id` 와 같다), `hidden` 은 숨긴 항목 (자리를 지키고 흐리게 — 다시 보이게 할 자리). `id` 가 없으면 토글
+ * 대상이 아니다 (skyline 앞줄 값 열 · dumbbell 의 두 값 열).
+ */
+export interface FamilyLegendItem {
+  label: string;
+  seriesIndex: number;
+  id?: string;
+  hidden?: boolean;
+}
+
+/**
  * 시리즈 범례 — 팔레트 색 견본 + 이름을 범례 자리 (`legendPosition`) 에 놓고, 남은 그림 영역을 frame 으로 단
  * context 를 돌려준다 (시리즈 경로와 같은 배치 — `placeLegend`). 끄면 · 항목이 없으면 그대로.
  */
 export function seriesLegend(
   ctx: CategoryContext,
-  items: readonly { label: string; seriesIndex: number }[],
+  items: readonly FamilyLegendItem[],
 ): { legend: LegendScene | null; ctx: CategoryContext } {
   if (!ctx.props.showLegend || items.length === 0) return { legend: null, ctx };
   const { legend, plot } = placeLegend({
     entries: items.map((item) => ({
       label: item.label,
       colorIndex: item.seriesIndex,
+      ...(item.id !== undefined ? { id: item.id } : {}),
+      ...(item.hidden ? { hidden: true } : {}),
     })),
     outer: ctx.frame.outer,
     position: ctx.props.legendPosition,

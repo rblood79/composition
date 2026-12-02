@@ -9,7 +9,7 @@
  * Forms (breakdown §10 2-d — where the two consumers could part): a selection on two-series bars ·
  * 100% stack with one series left · radial two series, one hidden · pie category hidden · everything
  * hidden · columns mode with sparse columns · an aggregated axis whose buckets move when categories
- * are hidden · a family kind's selection.
+ * are hidden · a family kind's selection · a family kind's hidden series (Phase 4 — marimekko).
  */
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -296,6 +296,33 @@ describe("ADR-327 2-e HC2 — Canvas (defaults) ↔ DOM (run value)", () => {
     await vi.waitFor(() =>
       expect(
         [...host!.querySelectorAll("[data-chart-mark-count] rect")]
+          .map(slotOf)
+          .filter((slot) => slot !== null),
+      ).toEqual(want),
+    );
+  });
+
+  it("hide — a family kind (marimekko): the drawn scene is the Canvas scene (Phase 4)", async () => {
+    await loadChartFamily("category");
+    const full = computeChartScene(
+      P({ chartType: "marimekko" }),
+      ROWS,
+      SIZE,
+      CHART_DEFAULT_METRICS,
+    );
+    const scene = both(P({ chartType: "marimekko", defaultHiddenSeries: [B] }));
+    const want = sceneBars(scene.marks).map((b) => b.slot);
+    // (숨긴 b 의 칸이 빠진다 — 남은 것은 a 의 색 자리뿐. gradient 칸은 path — `GradientRect`.)
+    expect(want.length).toBeGreaterThan(0);
+    expect(want.length).toBeLessThan(sceneBars(full.marks).length);
+    expect(new Set(want)).toEqual(new Set([0]));
+    await vi.waitFor(() =>
+      expect(
+        [
+          ...host!.querySelectorAll(
+            "[data-chart-mark-count] rect, [data-chart-mark-count] path",
+          ),
+        ]
           .map(slotOf)
           .filter((slot) => slot !== null),
       ).toEqual(want),

@@ -509,6 +509,9 @@ export const semanticLabelKeys: Record<string, string> = {
   Spacious: "properties.spacious",
   Emphasized: "properties.emphasized",
   "Disallow Empty Selection": "properties.disallowEmptySelection",
+  // ADR-327 Phase 4 — Chart 범례 토글 · 처음 숨긴 범례 항목.
+  "Legend Toggle": "properties.legendToggle",
+  "Hidden Series": "properties.hiddenSeries",
   // ADR-315 — a Table keeps its user's state in the browser.
   "Remember state": "properties.rememberState",
   // ADR-318 — Resizable 분할창 (Panel 크기 · 접기 · 손잡이 · 크기 기억).

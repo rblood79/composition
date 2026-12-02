@@ -41,6 +41,7 @@ import { legendExtent } from "./legend";
 import type { LegendEntry } from "./legend";
 import {
   CHART_AGGREGATE_SUFFIX,
+  chartCategoryIdentity,
   resolveChartPresentation,
 } from "./presentation";
 import type { ResolvedChartPresentation } from "./presentation";
@@ -457,13 +458,16 @@ export function resolveChartModel(
   // 범주색 범례 (pie · radial 단일 시리즈 · bar 범주색) 는 transformed 범주 — others 가 포함되고
   //   묶인 원본은 빠진다. 상자는 input 으로 예약한 자리 안에서 필요한 만큼만 (plot 불변 — 순환 0).
   //   숨긴 범주 (ADR-327 Phase 2-d) 는 transformed 에 없으니 흐린 항목으로 뒤에 남긴다 — 다시 보이게 할 자리.
-  const hiddenEntries = baseLayout.legendEntries.filter((entry) => entry.hidden);
+  const hiddenEntries = baseLayout.legendEntries.filter(
+    (entry) => entry.hidden,
+  );
   const byCategoryLegend =
     baseLayout.legendEntries.length > 0 &&
     baseLayout.legendEntries.length - hiddenEntries.length ===
       input.categories.length &&
     legendColorsByCategory(props, gridSeriesCount(input));
   const palette = Math.max(1, metrics.seriesCount);
+  const inputCategories = new Set(input.categories);
   // 숨김 전 모델로 색을 가져온 입력 그대로 그리면 (변환 없음) 범례는 layout 의 숨김 전 순서 그대로 두고 보이는
   //   항목의 색만 그린 조각 색으로 (숨김 전 「기타」 묶음이 풀린 경우 — 숨김 전 전체 목록의 자리가 아니다).
   let shownAt = 0;
@@ -478,14 +482,18 @@ export function resolveChartModel(
               },
         )
       : byCategoryLegend && transformed !== input
-      ? [
-          ...transformed.categories.map((label, ci) => ({
-            label: label || "category",
-            colorIndex: categoryColorIndex(ci, palette, transformed),
-          })),
-          ...hiddenEntries,
-        ]
-      : baseLayout.legendEntries;
+        ? [
+            ...transformed.categories.map((label, ci) => ({
+              label: label || "category",
+              colorIndex: categoryColorIndex(ci, palette, transformed),
+              // (「기타」 묶음 · 입력에 없는 범주 (집계 bucket) 는 identity 가 없다 — 토글 대상 아님, R4.)
+              ...(ci !== transformed.othersIndex && inputCategories.has(label)
+                ? { id: chartCategoryIdentity(label) }
+                : {}),
+            })),
+            ...hiddenEntries,
+          ]
+        : baseLayout.legendEntries;
   const legendBox =
     legendEntries === baseLayout.legendEntries ||
     (byCategoryLegend && transformed === input && preHide)

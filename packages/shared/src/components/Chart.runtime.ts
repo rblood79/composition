@@ -110,7 +110,12 @@ export interface ChartProps {
    */
   hiddenSeries?: readonly string[];
   defaultHiddenSeries?: readonly string[];
-  /** ADR-327 Phase 2-d — 범례 항목을 눌러 숨기기 · 보이기. 실행은 Phase 4. */
+  /**
+   * ADR-327 Phase 4 — 숨긴 범례 항목이 바뀔 때 (범례 토글 · 규칙). composition 확장 (React Spectrum Charts 는 `hiddenSeries`
+   * 를 내부 상태로만 바꾼다) — Interactions 의 「Hidden series」 개념이 이 이름을 쓴다.
+   */
+  onHiddenSeriesChange?: (keys: string[]) => void;
+  /** ADR-327 Phase 4 — 범례 항목을 눌러 숨기기 · 보이기 (React Spectrum Charts `Legend` `isToggleable`). */
   legendToggle?: boolean;
   // ── ADR-306 — family 종류의 역할 · 옵션 (`CHART_FAMILY_PROP_KEYS` 와 같은 목록 — 컴포넌트는 그
   //   목록으로 골라 `...rest` 에서 뺀다, `<div>` 속성으로 새지 않게).

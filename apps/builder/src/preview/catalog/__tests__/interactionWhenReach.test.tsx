@@ -670,6 +670,25 @@ const ROWS: Row[] = [
     prepare: chartBox,
     act: (h, u) => chartKeys(h, u, "Enter"),
   },
+  // ADR-327 Phase 4 — 범례 토글 (RAC ToggleButton) 을 누르면 그 항목이 숨는다.
+  {
+    palette: "Chart",
+    type: "Chart",
+    event: "onHiddenSeriesChange",
+    declare: { legendToggle: true, showLegend: true },
+    prepare: chartBox,
+    act: async (h, u) =>
+      press(
+        u,
+        await waitFor(() => {
+          const el = h.view.container.querySelector<HTMLElement>(
+            "[data-chart-legend-toggle]",
+          );
+          expect(el).not.toBeNull();
+          return el!;
+        }),
+      ),
+  },
   {
     palette: "Table",
     type: "Table",

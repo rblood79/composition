@@ -31,6 +31,11 @@ export interface LegendEntry {
    * 축 보조색 (Recharts 범례의 `inactiveColor` 와 같은 뜻 — 두 consumer 가 같은 mark 를 읽는다).
    */
   hidden?: boolean;
+  /**
+   * ADR-327 Phase 4 — 항목 identity (숨김 값 `hiddenSeries` 의 모양): 시리즈 범례 = `seriesIdentity()`, 범주 범례 =
+   * `chartCategoryIdentity(범주 값)`. 없으면 토글 대상이 아니다 (「기타」 묶음 · 집계 bucket · 값 필드 범례).
+   */
+  id?: string;
 }
 
 export interface LegendInput {
@@ -227,6 +232,7 @@ export function buildLegend(input: LegendInput): LegendScene | null {
         ...(fontScale !== undefined ? { fontScale } : {}),
       },
       ...(entry.hidden ? { hidden: true } : {}),
+      ...(entry.id !== undefined ? { id: entry.id } : {}),
     });
 
     if (vertical) y += rowHeight;

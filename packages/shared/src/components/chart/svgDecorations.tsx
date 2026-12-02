@@ -718,6 +718,24 @@ function notePointerType(event: React.PointerEvent<SVGGElement>): void {
   else svg.removeAttribute(LEGEND_TOUCH);
 }
 
+/**
+ * ADR-327 Phase 4 — 범례 토글 버튼 (`legendToggles.tsx`) 이 포인터를 받는 Chart 의 흐리기 범위 (Chart 그림 상자 — 버튼과
+ * SVG 의 공통 조상). 버튼은 SVG 밖이라 `ownerSVGElement` 가 없다 — 포인터 종류 표시를 범위에 단다.
+ */
+export const LEGEND_SCOPE = "data-chart-legend-scope";
+
+export function noteLegendScopePointerType(
+  target: Element,
+  pointerType: string,
+): void {
+  const scope = target.closest(`[${LEGEND_SCOPE}]`);
+  if (!scope) return;
+  const touch = pointerType === "touch";
+  if (touch === scope.hasAttribute(LEGEND_TOUCH)) return;
+  if (touch) scope.setAttribute(LEGEND_TOUCH, "");
+  else scope.removeAttribute(LEGEND_TOUCH);
+}
+
 /** 흐리기 대상 표시 — 그 색으로 칠한 층 (시리즈 layer · 조각 · family mark 묶음) 의 class. */
 export function chartKeyClass(key: number): string {
   return `chart-key chart-key-${key}`;
@@ -796,10 +814,11 @@ export function ChartLegendFocusStyle({
 }): React.ReactElement | null {
   if (keys.length === 0) return null;
   const moving = ".chart-key,[data-chart-legend-key]";
+  // (범례 토글 — 버튼이 SVG 밖에서 포인터를 받는다: 범위 (`LEGEND_SCOPE`) 가 가리킨 버튼을 읽고 SVG 의 범례 항목만 흐린다.)
   const dim = keys
     .map(
       (k) =>
-        `svg:not([${LEGEND_TOUCH}]):has([data-chart-legend-key="${k}"]:hover) .chart-key:not(.chart-key-${k}):not(.chart-key *),svg:not([${LEGEND_TOUCH}]):has([data-chart-legend-key="${k}"]:hover) [data-chart-legend-key]:not([data-chart-legend-key="${k}"])`,
+        `svg:not([${LEGEND_TOUCH}]):has([data-chart-legend-key="${k}"]:hover) .chart-key:not(.chart-key-${k}):not(.chart-key *),svg:not([${LEGEND_TOUCH}]):has([data-chart-legend-key="${k}"]:hover) [data-chart-legend-key]:not([data-chart-legend-key="${k}"]),[${LEGEND_SCOPE}]:not([${LEGEND_TOUCH}]):has(button[data-chart-legend-key="${k}"]:hover) .chart-key:not(.chart-key-${k}):not(.chart-key *),[${LEGEND_SCOPE}]:not([${LEGEND_TOUCH}]):has(button[data-chart-legend-key="${k}"]:hover) g[data-chart-legend-key]:not([data-chart-legend-key="${k}"])`,
     )
     .join(",");
   return (

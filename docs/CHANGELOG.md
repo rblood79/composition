@@ -37,6 +37,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Gantt 부모를 접어도 자식 전체의 기간을 요약 막대에 표시한다. 일부만 보이는 작업의 진행률 손잡이는 전체 작업 기간을 기준으로 움직인다. [ADR-323 구현 리뷰](./adr/reviews/323.md)
 
 ## [ADR-327 Phase 2 — Chart 대상 통일 · 선택 칠 · 시리즈 숨김 (두 consumer 대칭)] - 2026-12-02
+## [ADR-327 Phase 4 — Chart 범례 토글 · 시리즈 숨김 · 강조 Do] - 2026-12-02
+
+Chart 의 범례로 시리즈를 숨기고, 규칙으로 숨김 · 강조를 바꾸게 했다 (ADR-327 Phase 4).
+
+### Added
+
+- **범례 토글 (`Legend toggle`, Behavior)**: 켜면 범례 항목마다 RAC `ToggleButton` — 누르면 그 시리즈 (pie 는 조각) 가 숨고 범례에는 흐리게 남는다. 다시 누르면 보인다. 「기타」 묶음 · 값 열 범례는 누를 수 없다.
+  - 위치: `packages/shared/src/components/chart/legendToggles.tsx` · `Chart.components.tsx`
+- **Design 칸 「Hidden series」**: 처음 숨길 범례 항목을 고른다 (`defaultHiddenSeries`). Canvas 와 Publish 가 같은 그림이다.
+- **Interactions**: Chart When 「On hidden series change」 (`!event.keys`) · Do 「Hide series」 · 「Show series」 · 「Show all series」 (값 = 대상 Chart 의 범례 항목에서 고름 — 범례가 없는 대상 (sonar · bump) 은 글자 칸) · 「Highlight」 (항목 이름 또는 max · min · first · last) · 「Clear highlight」.
+  - 위치: `packages/shared/src/interactions/concepts/chart.ts` · `componentInteractionSpecs.ts`
+
+### Changed
+
+- **family 종류의 시리즈 숨김**: marimekko · stream · skyline · radialArea · radialScatter · radialColumn 도 숨긴 시리즈를 그리지 않는다 (Phase 2 는 Recharts 종류만 걸렀다).
+  - 위치: `packages/rendering/src/chart/families/category/*` · `hiddenSeries.ts`
+
+### Notes
+
+- 저장 계약 92. 범례 토글을 켜지 않은 Chart 는 그대로다.
+- 확인: live `apps/builder/scripts/adr327-p4-live.mjs` 10/10 (마우스 토글 · When · Do 셋 · 강조 · pie · marimekko · Design 칸 → Publish · skyline 모두 숨김 · Interactions 값 칸) · 원복 RED 5/5. [ADR-327 Phase 4 기록](./adr/design/327-chart-interaction-surface-selection-state-breakdown.md#phase-4-2026-12-02-g4-닫힘)
+
 ## [ADR-327 Phase 3 — Chart 표식 선택 · 실행 (listbox)] - 2026-12-02
 
 Chart 의 표식을 고르고 실행하는 규칙을 Table 과 같은 RAC 규칙으로 열었다 (ADR-327 Phase 3, 사용자 결정 4 = listbox · 한 줄 순서).

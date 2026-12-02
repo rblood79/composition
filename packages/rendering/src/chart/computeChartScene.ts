@@ -611,9 +611,15 @@ function computeSceneOf(
         roleDiagnostics,
       );
     }
+    // ADR-327 Phase 4 — 숨긴 범례 항목: DOM host 의 실행 값이 기본값을 대신한다 (family 는 `defaultHiddenSeries` 를
+    //   읽는다 — `familyHiddenSet`, 시리즈 경로의 `chartHiddenSet` 과 같은 순서). Canvas 는 기본값 그대로.
+    const familyProps =
+      view?.hiddenSeries !== undefined
+        ? { ...props, defaultHiddenSeries: view.hiddenSeries }
+        : props;
     if (family)
       return withRoleWarnings(
-        family.buildScene(props, rows, size, metrics),
+        family.buildScene(familyProps, rows, size, metrics),
         roleDiagnostics,
       );
     const frame = chartFrame(size, metrics);

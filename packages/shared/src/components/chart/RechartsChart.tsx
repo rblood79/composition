@@ -141,6 +141,7 @@ import {
   legacyStepVertical,
 } from "./legacyMonotone";
 import { FamilySceneHost } from "./FamilySceneHost";
+import { ChartLegendToggles, type ChartLegendToggle } from "./legendToggles";
 import {
   ChartTargetTooltip,
   useChartTargets,
@@ -583,7 +584,9 @@ export function RechartsChart(
           familyEpoch={input.familyEpoch ?? 0}
           reducedMotion={reducedMotion}
           {...(input.selectedKeys ? { selectedKeys: input.selectedKeys } : {})}
+          {...(input.hiddenSeries ? { hiddenSeries: input.hiddenSeries } : {})}
           {...(input.selection ? { selection: input.selection } : {})}
+          {...(input.legendToggle ? { legendToggle: input.legendToggle } : {})}
         />
       ) : (
         <SeriesRechartsChart {...input} />
@@ -612,6 +615,7 @@ function SeriesRechartsChart({
   selectedKeys,
   hiddenSeries,
   selection,
+  legendToggle,
 }: {
   props: ChartProps;
   rows: readonly ChartRow[];
@@ -633,6 +637,8 @@ function SeriesRechartsChart({
    * 누르기 · Space · Enter · Esc 가 선택 · 실행이 된다 (사용자 결정 4). 없으면 지금 그대로 (HC1).
    */
   selection?: ChartTargetSelection;
+  /** ADR-327 Phase 4 — 범례 토글 (`legendToggle` 을 켠 Chart — 숨긴 항목과 바꾸는 함수). 없으면 범례는 그림뿐 (HC1). */
+  legendToggle?: ChartLegendToggle;
   /**
    * ADR-211 창 트랙 — `Chart.tsx` 가 shared Slider 를 initial 번들에서 넘긴다 (`windowTrack.tsx`).
    * 필수: 이 청크가 Slider 를 직접 import 하면 청크 분리 (P4 번들 +2.5 KiB) 가 되돌아온다.
@@ -1235,6 +1241,27 @@ function SeriesRechartsChart({
       radarOuter,
     ],
   );
+  // 범례 — 그림 (SVG) 과 범례 토글 (ADR-327 Phase 4 — 같은 항목 자리) 이 같이 읽는다. 모두 숨긴 그림
+  //   (`chartHiddenEmptyScene`) 도 같은 상자 · 항목이다.
+  const legend = useMemo(
+    () =>
+      legendBox
+        ? buildLegend({
+            entries: legendEntries,
+            box: legendBox,
+            position: props.legendPosition,
+            fontSize,
+            legendFontSize: layout.legendFontSize,
+          })
+        : null,
+    [
+      legendBox,
+      legendEntries,
+      props.legendPosition,
+      fontSize,
+      layout.legendFontSize,
+    ],
+  );
   const chart = useMemo(() => {
     // 설정 오류 (ADR-210) 는 데이터 유무보다 먼저다 — Canvas 의 `CHART_INVALID_SETTINGS_TEXT`
     //   scene 과 같은 뜻. rows 는 그대로라 데이터는 보존된다.
@@ -1352,15 +1379,6 @@ function SeriesRechartsChart({
               ...(linearAxis ? { linear: linearAxis } : {}),
             })
           : [];
-    const legend = legendBox
-      ? buildLegend({
-          entries: legendEntries,
-          box: legendBox,
-          position: props.legendPosition,
-          fontSize,
-          legendFontSize: layout.legendFontSize,
-        })
-      : null;
     // 범례 hover 흐리기 (reaviz 대조 6차 9번) — 범례가 시리즈를 나열하면 시리즈 층에, 범주를 나열하면 조각 ·
     //   막대 (Cell) 에 색 번호 class 를 단다. 범례가 없거나 흐릴 항목이 하나뿐이면 달지 않는다.
     const focusKeys = legendFocusKeys(legend);
@@ -2532,6 +2550,7 @@ function SeriesRechartsChart({
       </RadialBarChart>
     );
   }, [
+    legend,
     presentation.ok,
     presentation.diagnostics,
     fontSize,
@@ -2798,12 +2817,17 @@ function SeriesRechartsChart({
   const zoomReset = zoom.zoomed ? (
     <ChartZoomReset onPress={zoom.reset} />
   ) : null;
+  // ADR-327 Phase 4 — 범례 토글 (그림 영역 listbox 밖의 형제 — listbox 의 자식은 option 뿐).
+  const toggles = legendToggle ? (
+    <ChartLegendToggles legend={legend} toggle={legendToggle} />
+  ) : null;
   if (!track || !win || total <= fitEff || !presentation.ok)
-    return front || zoomReset || surface !== chart ? (
+    return front || zoomReset || toggles || surface !== chart ? (
       <>
         {surface}
         {front}
         {zoomReset}
+        {toggles}
       </>
     ) : (
       chart
@@ -2813,6 +2837,7 @@ function SeriesRechartsChart({
       {surface}
       {zoomReset}
       {front}
+      {toggles}
       {renderWindowTrack({
         track,
         start: win.start,

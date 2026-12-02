@@ -1,7 +1,12 @@
+import { resolveComponentRule } from "@composition/shared";
 import {
+  CHART_DEFAULT_SERIES_COUNT,
   CHART_DERIVED_ITEM_FIELDS,
   chartItemFields,
+  chartLegendToggleItems,
+  resolveChartPalette,
   type ChartProps,
+  type ChartRow,
 } from "@composition/rendering";
 
 /**
@@ -21,5 +26,28 @@ export function chartOwnerFields(
   ).map((key) => ({
     key,
     type: typeOf.get(key) ?? (derived.has(key) ? "number" : "string"),
+  }));
+}
+
+/**
+ * ADR-327 Phase 4 — a Chart target's legend items (`chartLegendToggleItems` — the identities its legend
+ * toggle hides): the 「Hide series」 · 「Show series」 Do's choices. The record's `data` is its drawn rows
+ * (a bound Chart's records — resolver). No toggleable legend → none.
+ */
+export function chartLegendChoices(
+  props: Readonly<Record<string, unknown>>,
+): { value: string; label: string }[] {
+  const chart = props as unknown as ChartProps;
+  const rows = Array.isArray(props.data)
+    ? (props.data as readonly ChartRow[])
+    : [];
+  const paletteLength =
+    resolveChartPalette(
+      resolveComponentRule("Chart")?.chart,
+      typeof props.palette === "string" ? props.palette : undefined,
+    ).length || CHART_DEFAULT_SERIES_COUNT;
+  return chartLegendToggleItems(chart, rows, paletteLength).map((item) => ({
+    value: item.id,
+    label: item.label,
   }));
 }

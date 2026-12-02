@@ -117,6 +117,15 @@ export const FOCUSED_VALUE: CatalogStateProp = {
   defaultProp: "defaultFocusedValue",
   callback: "onFocusChange",
 };
+/**
+ * ADR-327 Phase 4 — a Chart's hidden legend items (React Spectrum Charts `hiddenSeries`; the change callback is a
+ * composition extension — `d2Provenance`).
+ */
+export const HIDDEN_SERIES: CatalogStateProp = {
+  prop: "hiddenSeries",
+  defaultProp: "defaultHiddenSeries",
+  callback: "onHiddenSeriesChange",
+};
 export const INPUT_VALUE: CatalogStateProp = {
   prop: "inputValue",
   defaultProp: "defaultInputValue",

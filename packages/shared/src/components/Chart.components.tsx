@@ -108,7 +108,8 @@ export function Chart({
   disallowEmptySelection,
   hiddenSeries,
   defaultHiddenSeries,
-  legendToggle: _legendToggle,
+  onHiddenSeriesChange,
+  legendToggle,
   variant = "default",
   data,
   dataBinding,
@@ -372,13 +373,42 @@ export function Chart({
       wholeActionKey,
     ],
   );
-  // ADR-327 Phase 2-d — 숨긴 범례 항목 (실행 값 → 기본값) — 선택처럼 내용으로 안정화한다. 범례 토글 (`legendToggle`)
-  //   의 실행은 Phase 4 다.
-  void _legendToggle;
-  const hiddenKey = JSON.stringify(hiddenSeries ?? defaultHiddenSeries ?? null);
+  // ADR-327 Phase 2-d · 4 — 숨긴 범례 항목 (선택처럼 제어 · 비제어 — `useControlledState`). 비제어 Chart 도 범례 토글로
+  //   바뀐다. 내용으로 안정화해 같은 항목의 새 배열에 다시 풀지 않는다 (숨김은 모델 memo 의존성).
+  const controlledHidden = hiddenSeries
+    ? JSON.stringify(hiddenSeries)
+    : undefined;
+  const defaultHidden = JSON.stringify(defaultHiddenSeries ?? null);
+  const [hiddenNow, setHidden] = useControlledState<readonly string[] | null>(
+    React.useMemo(
+      () =>
+        controlledHidden === undefined
+          ? undefined
+          : (JSON.parse(controlledHidden) as string[]),
+      [controlledHidden],
+    ) as readonly string[] | null,
+    React.useMemo(
+      () => JSON.parse(defaultHidden) as readonly string[] | null,
+      [defaultHidden],
+    ),
+    onHiddenSeriesChange as
+      ((keys: readonly string[] | null) => void) | undefined,
+  );
+  const hiddenKey = JSON.stringify(hiddenNow ?? null);
   const hiddenItems = React.useMemo(
     () => JSON.parse(hiddenKey) as readonly string[] | null,
     [hiddenKey],
+  );
+  // ADR-327 Phase 4 — 범례 토글: 켠 Chart 만 범례 항목이 RAC ToggleButton 이 된다 (끄면 그대로 — HC1).
+  const toggle = React.useMemo(
+    () =>
+      legendToggle
+        ? {
+            hidden: hiddenItems ?? [],
+            onChange: (next: string[]) => setHidden(next),
+          }
+        : undefined,
+    [legendToggle, hiddenItems, setHidden],
   );
   const label = ariaLabel ?? getChartDescriptor(chartProps.chartType).label;
   const status =
@@ -456,6 +486,8 @@ export function Chart({
           {/* viewport는 border box 원점을 공유한다. 사용자 padding은 공통 metrics가
               내부 plot/범례에 적용하므로 CSS가 viewport를 한 번 더 밀지 않는다. */}
           <div
+            // (범례 토글의 hover 흐리기 범위 — `svgDecorations.ts` `LEGEND_SCOPE`. 첫 화면 chunk 에 그 모듈을 넣지 않게 글자로.)
+            {...(toggle ? { "data-chart-legend-scope": "" } : {})}
             style={{
               position: "absolute",
               left: -box.borderLeft,
@@ -476,6 +508,7 @@ export function Chart({
               {...(chosenKeys ? { selectedKeys: chosenKeys } : {})}
               {...(hiddenItems ? { hiddenSeries: hiddenItems } : {})}
               {...(picking ? { selection: picking } : {})}
+              {...(toggle ? { legendToggle: toggle } : {})}
             />
           </div>
         </React.Suspense>

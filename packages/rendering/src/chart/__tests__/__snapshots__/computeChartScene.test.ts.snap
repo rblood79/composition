@@ -846,6 +846,7 @@ exports[`computeChartScene — 스냅샷 (좌표 회귀 감시) > line / horizon
           "x": 12,
           "y": 216,
         },
+        "id": "["group","A"]",
         "label": "A",
         "seriesIndex": 0,
         "swatch": {
@@ -874,6 +875,7 @@ exports[`computeChartScene — 스냅샷 (좌표 회귀 감시) > line / horizon
           "x": 57.6,
           "y": 216,
         },
+        "id": "["group","B"]",
         "label": "B",
         "seriesIndex": 1,
         "swatch": {
@@ -951,6 +953,7 @@ exports[`computeChartScene — 스냅샷 (좌표 회귀 감시) > pie / legend r
           "x": 265.2,
           "y": 12,
         },
+        "id": "["category","Mon"]",
         "label": "Mon",
         "seriesIndex": 0,
         "swatch": {
@@ -979,6 +982,7 @@ exports[`computeChartScene — 스냅샷 (좌표 회귀 감시) > pie / legend r
           "x": 265.2,
           "y": 40,
         },
+        "id": "["category","Tue"]",
         "label": "Tue",
         "seriesIndex": 1,
         "swatch": {
@@ -1007,6 +1011,7 @@ exports[`computeChartScene — 스냅샷 (좌표 회귀 감시) > pie / legend r
           "x": 265.2,
           "y": 68,
         },
+        "id": "["category","Wed"]",
         "label": "Wed",
         "seriesIndex": 2,
         "swatch": {

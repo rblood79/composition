@@ -67,6 +67,14 @@ const BEFORE = [
   "animationBegin",
   "animationDuration",
   "animationEasing",
+  // ADR-327 Phase 3 — 표식 선택 (RAC ListBox 이름) · Phase 4 — 숨긴 범례 항목 · 범례 토글 (React Spectrum Charts).
+  "selectionMode",
+  "disallowEmptySelection",
+  "selectedKeys",
+  "defaultSelectedKeys",
+  "hiddenSeries",
+  "defaultHiddenSeries",
+  "legendToggle",
 ];
 
 describe("ADR-306 G3 — family prop 전달 목록 하나 (R2)", () => {

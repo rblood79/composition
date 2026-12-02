@@ -80,4 +80,19 @@ describe("ADR-327 — the Chart plot area's D1 list", () => {
       expect(host).toContain("{...pointing.listbox}");
     }
   });
+
+  it("4 · the legend toggles are RAC ToggleButtons — no role · state ARIA · key handler of their own (Phase 4)", () => {
+    const toggles = code("legendToggles.tsx");
+    expect(toggles).toContain("<ToggleButton");
+    // (`aria-label` is the RAC prop — the name; `aria-pressed` comes from RAC's `isSelected`.)
+    expect(uniq(toggles.match(/(?<![-a-z])aria-[a-z]+/g))).toEqual(["aria-label"]);
+    expect(toggles).not.toMatch(/role=|onKey|tabIndex/);
+    // (Pointer handlers only note the pointer type for the hover dimming — RAC handles the press.)
+    expect(uniq(toggles.match(/on[A-Z][A-Za-z]+(?==)/g))).toEqual([
+      "onChange",
+      "onPointerDown",
+      "onPointerEnter",
+      "onPointerMove",
+    ]);
+  });
 });

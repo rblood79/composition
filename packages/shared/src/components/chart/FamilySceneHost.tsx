@@ -57,6 +57,7 @@ import {
 } from "./chartInteraction";
 import { chartInkKey, useChartInks, type ChartInkSpot } from "./useChartInks";
 import { startChartCount } from "./chartCount";
+import { ChartLegendToggles, type ChartLegendToggle } from "./legendToggles";
 import {
   ChartTargetTooltip,
   useChartTargets,
@@ -149,7 +150,9 @@ export function FamilySceneHost({
   familyEpoch,
   reducedMotion,
   selectedKeys,
+  hiddenSeries,
   selection: picking,
+  legendToggle,
 }: {
   props: ChartProps;
   rows: readonly ChartRow[];
@@ -166,6 +169,13 @@ export function FamilySceneHost({
   selectedKeys?: readonly string[];
   /** ADR-327 Phase 3 — 선택 · 실행 (`SeriesRechartsChart` 와 같다 — 사용자 결정 4). */
   selection?: ChartTargetSelection;
+  /**
+   * ADR-327 Phase 4 — 지금 숨긴 범례 항목 (실행 값 — 범례 토글 · 규칙). 없으면 `props.defaultHiddenSeries` (Canvas 와 같다).
+   * 숨김은 scene 을 다시 푼다 (드문 조작 — 시리즈 경로와 같다).
+   */
+  hiddenSeries?: readonly string[];
+  /** ADR-327 Phase 4 — 범례 토글 (`SeriesRechartsChart` 와 같다). */
+  legendToggle?: ChartLegendToggle;
 }) {
   // 같은 내용의 행 재전송은 같은 scene (직렬화 키 — `rowsKey` 선례).
   const rowsKey = useMemo(() => JSON.stringify(rows), [rows]);
@@ -185,6 +195,7 @@ export function FamilySceneHost({
   );
   // (강조가 있는 Chart 만 — 선택이 비었다 ↔ 생겼다 바뀔 때 강조를 끄고 다시 푼다. 강조가 없으면 선택은 칠만.)
   const dropHighlight = selection !== null && viewProps.highlight !== undefined;
+  const hiddenKey = JSON.stringify(hiddenSeries ?? null);
   const drawn = useMemo(
     () =>
       computeChartScene(
@@ -192,9 +203,21 @@ export function FamilySceneHost({
         viewRows,
         size,
         metrics,
+        hiddenKey === "null"
+          ? undefined
+          : { hiddenSeries: JSON.parse(hiddenKey) as string[] },
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [viewProps, rowsKey, zoomKey, size, metrics, familyEpoch, dropHighlight],
+    [
+      viewProps,
+      rowsKey,
+      zoomKey,
+      size,
+      metrics,
+      familyEpoch,
+      dropHighlight,
+      hiddenKey,
+    ],
   );
   const scene = useMemo(
     () => applySceneSelection(drawn, selection),
@@ -444,55 +467,70 @@ export function FamilySceneHost({
     </ScatterChart>
   );
 
-  if (scene.empty || targets.length === 0) return chart;
+  // ADR-327 Phase 4 — 범례 토글 (그림 영역 listbox 밖의 형제). 모두 숨긴 그림 (「No data」 + 흐린 범례) 에도 둔다.
+  const toggles = legendToggle ? (
+    <ChartLegendToggles legend={scene.legend} toggle={legendToggle} />
+  ) : null;
+  if (scene.empty || targets.length === 0)
+    return toggles ? (
+      <>
+        {chart}
+        {toggles}
+      </>
+    ) : (
+      chart
+    );
   return (
-    <div
-      data-chart-targets=""
-      tabIndex={0}
-      aria-label={label}
-      aria-describedby={undefined}
-      style={{ position: "relative", width: size.width, height: size.height }}
-      {...pointing.listbox}
-      onPointerDown={(event) => {
-        pointing.handlers.onPointerDown?.(event);
-        brush.handlers.onPointerDown?.(event);
-      }}
-      onPointerUp={(event) => {
-        pointing.handlers.onPointerUp?.(event);
-        brush.handlers.onPointerUp?.(event);
-      }}
-      onPointerCancel={brush.handlers.onPointerCancel}
-      onPointerMove={(event) => {
-        brush.handlers.onPointerMove?.(event);
-        pointing.handlers.onPointerMove(event);
-      }}
-      onPointerLeave={pointing.handlers.onPointerLeave}
-      onBlur={pointing.handlers.onBlur}
-      onKeyDown={pointing.handlers.onKeyDown}
-    >
-      {chart}
-      {pointing.options}
-      {interaction.length > 0 ? (
-        <svg
-          data-chart-interaction=""
-          aria-hidden="true"
-          width={size.width}
-          height={size.height}
-          style={{
-            position: "absolute",
-            left: 0,
-            top: 0,
-            pointerEvents: "none",
-            overflow: "visible",
-          }}
-        >
-          {interaction.map((mark, i) => renderMark(mark, `interaction-${i}`))}
-        </svg>
-      ) : null}
-      {zoom.zoomed ? <ChartZoomReset onPress={zoom.reset} /> : null}
-      {target && props.showTooltip ? (
-        <ChartTargetTooltip target={target} size={size} />
-      ) : null}
-    </div>
+    <>
+      <div
+        data-chart-targets=""
+        tabIndex={0}
+        aria-label={label}
+        aria-describedby={undefined}
+        style={{ position: "relative", width: size.width, height: size.height }}
+        {...pointing.listbox}
+        onPointerDown={(event) => {
+          pointing.handlers.onPointerDown?.(event);
+          brush.handlers.onPointerDown?.(event);
+        }}
+        onPointerUp={(event) => {
+          pointing.handlers.onPointerUp?.(event);
+          brush.handlers.onPointerUp?.(event);
+        }}
+        onPointerCancel={brush.handlers.onPointerCancel}
+        onPointerMove={(event) => {
+          brush.handlers.onPointerMove?.(event);
+          pointing.handlers.onPointerMove(event);
+        }}
+        onPointerLeave={pointing.handlers.onPointerLeave}
+        onBlur={pointing.handlers.onBlur}
+        onKeyDown={pointing.handlers.onKeyDown}
+      >
+        {chart}
+        {pointing.options}
+        {interaction.length > 0 ? (
+          <svg
+            data-chart-interaction=""
+            aria-hidden="true"
+            width={size.width}
+            height={size.height}
+            style={{
+              position: "absolute",
+              left: 0,
+              top: 0,
+              pointerEvents: "none",
+              overflow: "visible",
+            }}
+          >
+            {interaction.map((mark, i) => renderMark(mark, `interaction-${i}`))}
+          </svg>
+        ) : null}
+        {zoom.zoomed ? <ChartZoomReset onPress={zoom.reset} /> : null}
+        {target && props.showTooltip ? (
+          <ChartTargetTooltip target={target} size={size} />
+        ) : null}
+      </div>
+      {toggles}
+    </>
   );
 }

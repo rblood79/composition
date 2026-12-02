@@ -164,6 +164,10 @@ interface CatalogEventRowProps {
   targetFilterFields?: (
     ref: CatalogCapabilityTarget,
   ) => readonly FilterDoFieldOption[] | undefined;
+  /** ADR-327 Phase 4 — a Chart target's legend items (its 「Hide · Show series」 Do's choices). */
+  targetLegendItems?: (
+    ref: CatalogCapabilityTarget,
+  ) => readonly { value: string; label: string }[] | undefined;
   /** ADR-283 Decision 2 — whether the target names a record from the selected place. */
   targetNotice: (
     ref: CatalogCapabilityTarget,
@@ -204,6 +208,7 @@ export const CatalogEventRow = memo(function CatalogEventRow({
   targetNotice,
   targetDateFormat,
   targetFilterFields,
+  targetLegendItems,
   onTargetHover,
   canvasHoverKey,
   onAim,
@@ -659,6 +664,7 @@ export const CatalogEventRow = memo(function CatalogEventRow({
                         targetNotice={targetNotice}
                         targetDateFormat={targetDateFormat}
                         targetFilterFields={targetFilterFields}
+                        targetLegendItems={targetLegendItems}
                         onTargetHover={onTargetHover}
                         canvasHoverKey={canvasHoverKey}
                         exposure={exposure}
@@ -950,7 +956,11 @@ export const CatalogEventRow = memo(function CatalogEventRow({
                     choices={
                       capabilityDef.param.kind === "choice"
                         ? capabilityChoices(targetType, capabilityDef)
-                        : undefined
+                        : capabilityDef.param.kind === "legend-item"
+                          ? // (ADR-327 Phase 4 — 대상의 범례 항목. 숨길 범례를 그리지 않는 Chart (sonar · bump) 는
+                            //   글자 칸 — 빈 Select 로 두면 값을 적을 수 없다.)
+                            nonEmpty(targetLegendItems?.(action.target))
+                          : undefined
                     }
                     value={action.value}
                     sources={valueSources}
@@ -984,3 +994,10 @@ export const CatalogEventRow = memo(function CatalogEventRow({
     </div>
   );
 });
+
+/** A choice list, or `undefined` when it has nothing to pick (the field falls back to text). */
+function nonEmpty(
+  list: readonly { value: string; label: string }[] | undefined,
+): { value: string; label: string }[] | undefined {
+  return list && list.length > 0 ? [...list] : undefined;
+}

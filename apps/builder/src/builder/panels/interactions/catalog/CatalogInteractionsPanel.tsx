@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { SquareMousePointer } from "lucide-react";
 import { exposedTriggerGroups, resolveTriggers } from "@composition/shared";
 import type { ChartRow } from "@composition/rendering";
-import { chartOwnerFields } from "./chartOwnerFields";
+import { chartLegendChoices, chartOwnerFields } from "./chartOwnerFields";
 import type {
   CatalogCapabilityTarget,
   EditTarget,
@@ -309,6 +309,19 @@ function CatalogRules({
     [resolveHere, workspace, graph, revision],
   );
 
+  // ADR-327 Phase 4 — a Chart target's legend items (the 「Hide · Show series」 Do's choices).
+  const targetLegendItems = useCallback(
+    (ref: CatalogCapabilityTarget) => {
+      if ("unset" in ref) return undefined;
+      const resolved = resolveHere(ref);
+      if (!("recordId" in resolved)) return undefined;
+      const props = workspace.root.domInputs.get(resolved.recordId)?.props;
+      return props ? chartLegendChoices(props) : undefined;
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-read at each graph revision
+    [resolveHere, workspace, revision],
+  );
+
   const targetExposure = useCallback(
     (edit: EditTarget) => catalogExposureInput(graph, edit),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- re-read at each graph revision
@@ -448,6 +461,7 @@ function CatalogRules({
                   targetNotice={targetNotice}
                   targetDateFormat={targetDateFormat}
                   targetFilterFields={targetFilterFields}
+                  targetLegendItems={targetLegendItems}
                   onTargetHover={onTargetHover}
                   canvasHoverKey={canvasHoverKey}
                   aiming={targetPick?.ruleId === rule.id}

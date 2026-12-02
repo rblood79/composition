@@ -158,11 +158,14 @@ export function chartLegendEntries(
         label: label || "category",
         // input 격자는 `othersIndex` 가 없다 — others 범례는 model 이 transformed 로 다시 만든다.
         colorIndex: categoryColorIndex(ci, palette, grid),
+        // (identity 는 표시 글자가 아니라 범주 값 — 빈 범주의 글자는 "category" 다.)
+        id: chartCategoryIdentity(label),
         ...(hidden?.has(chartCategoryIdentity(label)) ? { hidden: true } : {}),
       }))
     : grid.series.map((series) => ({
         label: seriesLabel(series, "series"),
         colorIndex: series.seriesIndex,
+        id: series.id,
         ...(hidden?.has(series.id) ? { hidden: true } : {}),
       }));
 }

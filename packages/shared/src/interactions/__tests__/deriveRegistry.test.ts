@@ -295,6 +295,12 @@ describe("ADR-280 G1 — the derived registry covers the hand registry", () => {
       // condition, `concepts/actionBarSelection.ts` `conditions: []`.)
       "ActionBar.setValue",
       "ActionBar.clearSelection",
+      // (ADR-327 Phase 4 — a Chart's hidden legend items and highlight: an author's Do, RSC restricts neither.)
+      "Chart.hideSeries",
+      "Chart.showSeries",
+      "Chart.showAllSeries",
+      "Chart.highlightItem",
+      "Chart.clearHighlight",
       "Table.sort",
       // (ADR-315 Phase 4 — the Table state's column slices: the author's Do, no RAC condition — the
       //  last row header stays shown by the projection, a Column's menu permissions are the viewer's.)

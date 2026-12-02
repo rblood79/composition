@@ -62,6 +62,7 @@ import {
   INPUT_VALUE,
   IS_OPEN,
   SELECTED_KEYS,
+  HIDDEN_SERIES,
   VALUE,
 } from "./runtimeStateProps";
 import {
@@ -4032,11 +4033,6 @@ function ruleDom(
       delete rest.defaultValue;
     }
   }
-  // (A Breadcrumb draws its node tree — `delegatedDom` `breadcrumb`, ADR-256 Phase 5a.)
-  // S2 TableView `renderActionBar` (부록 D.3 2단계, 2026-11-23): its ActionBar child is drawn beside
-  //   the table in S2's wrapper (`CatalogActionBarHost`), not inside it.
-  const tableActionBar =
-    lower === "table"
   // ADR-327 Phase 3 — a Chart with its mark selection on: a running Preview controls the selection
   //   from the record's runtime `selectedKeys` (a rule's select · deselect, the user's press · key),
   //   as a ListBox does. Off (`none`) = no selection state (HC1 — `onAction` alone needs none).
@@ -4065,6 +4061,35 @@ function ruleDom(
     );
     delete rest.defaultSelectedKeys;
   }
+  // ADR-327 Phase 4 — a Chart's hidden legend items: a running Preview controls them from the record's
+  //   runtime `hiddenSeries` (the legend toggle, a rule's hide · show · show all), starting from the
+  //   authored `defaultHiddenSeries`. Nothing hidden = `[]` (the same drawing as no value — HC1).
+  if (type === "Chart" && context.runtime?.setRuntimeProps) {
+    const declared = root.domInputs.get(node.id)?.props ?? node.props;
+    Object.assign(
+      rest,
+      catalogControlledProps(
+        node.id,
+        (id, patch) => context.runtime!.setRuntimeProps!(id, patch),
+        HIDDEN_SERIES,
+        catalogRuntimeStateOf(
+          root,
+          root.domInputs.get(node.id) ?? node,
+          context.runtime.overrideOf(node.id),
+          "hiddenSeries",
+        ) ??
+          declared.defaultHiddenSeries ??
+          [],
+        (next) => (Array.isArray(next) ? next.map(String) : []),
+      ),
+    );
+    delete rest.defaultHiddenSeries;
+  }
+  // (A Breadcrumb draws its node tree — `delegatedDom` `breadcrumb`, ADR-256 Phase 5a.)
+  // S2 TableView `renderActionBar` (부록 D.3 2단계, 2026-11-23): its ActionBar child is drawn beside
+  //   the table in S2's wrapper (`CatalogActionBarHost`), not inside it.
+  const tableActionBar =
+    lower === "table"
       ? catalogLinkedActionBarOf(node, domGet, domType)
       : undefined;
   const tableActionBarElement = tableActionBar

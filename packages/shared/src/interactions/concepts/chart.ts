@@ -1,0 +1,59 @@
+import type { InteractionConcept } from "./types";
+
+/**
+ * ADR-327 Phase 4 (Decision 6) — a Chart's hidden legend items (React Spectrum Charts `hiddenSeries` ·
+ * `onHiddenSeriesChange`-like — RSC changes it inside, the callback is a composition extension). The value is
+ * the legend item's identity (`seriesIdentity()` · `["category", value]` JSON — `chartLegendToggleItems`). RAC has
+ * no Chart, so the names are pinned on `RacPropsOf.Chart` (`ChartLegendStateProps`).
+ */
+export const chartSeriesVisibility = {
+  id: "chartSeriesVisibility",
+  racDoc: "ADR-327 Decision 6 — React Spectrum Charts `hiddenSeries`",
+  racType: "composition Chart extension",
+  events: ["onHiddenSeriesChange"],
+  args: { onHiddenSeriesChange: ["keys"] },
+  state: {
+    prop: "hiddenSeries",
+    defaultProp: "defaultHiddenSeries",
+    callback: "onHiddenSeriesChange",
+    valueType: "keys",
+  },
+  conditions: [],
+  capabilities: {
+    hideSeries: {
+      labelKey: "capabilities.hideSeries",
+      value: "!param",
+      param: { kind: "legend-item", labelKey: "capabilities.paramSeries" },
+      op: "add",
+    },
+    showSeries: {
+      labelKey: "capabilities.showSeries",
+      value: "!param",
+      param: { kind: "legend-item", labelKey: "capabilities.paramSeries" },
+      op: "remove",
+    },
+    showAllSeries: { labelKey: "capabilities.showAllSeries", value: [] },
+  },
+} as const satisfies InteractionConcept;
+
+/**
+ * ADR-327 Phase 4 (Decision 7) — a Chart's highlight (`highlight` — an item name or a mode: `max` · `min` ·
+ * `first` · `last` · `none`). A state with no event: a rule sets it, nothing reports it.
+ */
+export const chartHighlight = {
+  id: "chartHighlight",
+  racDoc:
+    "ADR-327 Decision 7 — Chart `highlight` (ztd-charts `resolveHighlight`)",
+  racType: "composition Chart extension",
+  events: [],
+  state: { prop: "highlight", callback: "", valueType: "strings" },
+  conditions: [],
+  capabilities: {
+    highlightItem: {
+      labelKey: "capabilities.highlightItem",
+      value: "!param",
+      param: { kind: "text", labelKey: "capabilities.paramHighlight" },
+    },
+    clearHighlight: { labelKey: "capabilities.clearHighlight", value: [] },
+  },
+} as const satisfies InteractionConcept;

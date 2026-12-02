@@ -45,13 +45,16 @@ import {
   categoryLabels,
   evenX,
   finiteExtent,
+  hiddenEmptyScene,
   invalidScene,
   noDataScene,
   sceneOf,
   seriesLegend,
   truncated,
   type CategoryContext,
+  type FamilyLegendItem,
 } from "./common";
+import { chartHiddenSet } from "../../hiddenSeries";
 import {
   chartSeriesLookup,
   chartSeriesFill,
@@ -327,6 +330,11 @@ export interface SeriesTable {
   /** 범주를 구간으로 묶었으면 구간마다 [첫 범주, 끝 범주] 이름 (`categoryBudget`) — 값은 구간 평균 */
   spans?: [string, string][];
   /**
+   * ADR-327 Phase 4 — 범례 항목: 숨기기 전 펼친 시리즈 (숨긴 시리즈는 `hidden` — 자리를 지키고 흐리게). `names` · `colors` ·
+   * `values` 는 숨긴 시리즈를 뺀 것이다 (그리는 것만). 숨긴 것이 없으면 `names` · `colors` 와 같은 항목.
+   */
+  legend: FamilyLegendItem[];
+  /**
    * ADR-327 Phase 2 — 칸 (범주 `k` × 펼친 시리즈 `s`) 의 선택 key (`chartCellKeys` — 기존 7 종류와 같은 함수). 선택을
    * 켠 Chart 만 (HC1). 범주를 구간으로 묶은 칸은 여러 표식이라 없다.
    */
@@ -423,7 +431,7 @@ export function seriesTable(
   );
   // 점 예산으로 자르면 값이 있는 시리즈 먼저 (순서는 원래대로) — 빈 시리즈가 자리를 차지해 값이 사라지지 않게.
   const order = grid.series.map((_, i) => i);
-  const chosen =
+  const shownBefore =
     keep < grid.series.length && keep === byPoints
       ? [
           ...order.filter((i) => grid.series[i].values.size > 0),
@@ -432,6 +440,18 @@ export function seriesTable(
           .slice(0, keep)
           .sort((a, b) => a - b)
       : order.slice(0, keep);
+  // ADR-327 Phase 4 — 숨긴 시리즈 (`hiddenSeries` — 시리즈 identity) 는 그리지 않는다. 범례에는 남는다 (흐리게). 팔레트
+  //   번호는 그대로다 (`seriesIndex` — 남은 시리즈의 색이 바뀌지 않는다).
+  const hidden = chartHiddenSet(props);
+  const legend: FamilyLegendItem[] = shownBefore.map((i) => ({
+    label: names[i]!,
+    seriesIndex: highlightColor(picked, i, grid.series[i]!.seriesIndex),
+    id: grid.series[i]!.id,
+    ...(hidden?.has(grid.series[i]!.id) ? { hidden: true } : {}),
+  }));
+  const chosen = hidden
+    ? shownBefore.filter((i) => !hidden.has(grid.series[i]!.id))
+    : shownBefore;
   const values = chosen.map((i) => {
     const s = grid.series[i];
     if (per === 1)
@@ -461,6 +481,7 @@ export function seriesTable(
     ),
     values,
     total: grid.series.length,
+    legend,
     hasValues: values.some((row) => row.some(Number.isFinite)),
     rowsOf: (k: number) => {
       const out = new Set<number>();
@@ -539,12 +560,9 @@ export function streamScene(ctx: CategoryContext) {
   const { table } = model;
   const nk = table.categories.length;
   if (nk === 0 || table.values.length === 0 || outer.w <= 0 || outer.h <= 0)
-    return noDataScene(ctx);
+    return hiddenEmptyScene(ctx, table.legend);
   const { props, input } = ctx;
-  const placed = seriesLegend(
-    ctx,
-    table.names.map((label, s) => ({ label, seriesIndex: table.colors[s] })),
-  );
+  const placed = seriesLegend(ctx, table.legend);
   const { legend } = placed;
   ctx = placed.ctx;
   outer = ctx.frame.outer;

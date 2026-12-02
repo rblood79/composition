@@ -37,12 +37,16 @@ import type {
 } from "../../types";
 import { fieldKey, readLabel, readNumber, requireField } from "../fields";
 import {
+  hiddenEmptyScene,
   invalidScene,
   noDataScene,
   sceneOf,
   seriesLegend,
   type CategoryContext,
+  type FamilyLegendItem,
 } from "./common";
+import { chartHiddenSet } from "../../hiddenSeries";
+import { seriesIdentity } from "../../presentation";
 import { columnsMode, partsOf, seriesTable, tableParts } from "./lines";
 import { chartSeriesItems, chartSeriesLookup } from "../../seriesItems";
 import { shapeFillGradient } from "../../marks/gradientStops";
@@ -324,12 +328,9 @@ export function radialAreaScene(ctx: CategoryContext) {
     );
   const categories = table.categories.map(String);
   if (!table.hasValues || categories.length === 0 || table.values.length === 0)
-    return noDataScene(ctx);
+    return hiddenEmptyScene(ctx, table.legend);
   // 범례는 시리즈가 둘 이상일 때 (radar 와 같은 자리 규칙).
-  const placed = seriesLegend(
-    ctx,
-    table.names.map((label, s) => ({ label, seriesIndex: table.colors[s] })),
-  );
+  const placed = seriesLegend(ctx, table.legend);
   const full = ctx.frame.outer;
   ctx = placed.ctx;
   const frame = radialFrame(ctx, categories, full, radialAngleProps(props));
@@ -522,15 +523,24 @@ export function radialScatterScene(ctx: CategoryContext) {
   const rank = new Map(seriesNames.map((name, i) => [name, i]));
   const colorOf = (series: string) =>
     lookup.get(series)?.seriesIndex ?? (rank.get(series) ?? 0) % palette;
-  const placed = seriesLegend(
-    ctx,
-    color
-      ? seriesNames.map((name) => ({
-          label: lookup.nameOf(name),
-          seriesIndex: colorOf(name),
-        }))
-      : [],
-  );
+  // ADR-327 Phase 4 — 숨긴 시리즈 (`hiddenSeries`) 의 점은 그리지 않는다. 범례에는 흐리게 남고, 범주 (각도) 는 그대로다.
+  const hidden = chartHiddenSet(props);
+  const idOf = (name: string) =>
+    lookup.get(name)?.id ?? seriesIdentity("group", name);
+  const legendItems: FamilyLegendItem[] = color
+    ? seriesNames.map((name) => ({
+        label: lookup.nameOf(name),
+        seriesIndex: colorOf(name),
+        id: idOf(name),
+        ...(hidden?.has(idOf(name)) ? { hidden: true } : {}),
+      }))
+    : [];
+  if (hidden && color) {
+    const kept = points.filter((p) => !hidden.has(idOf(p.series)));
+    if (kept.length === 0) return hiddenEmptyScene(ctx, legendItems);
+    points.splice(0, points.length, ...kept);
+  }
+  const placed = seriesLegend(ctx, legendItems);
   const full = ctx.frame.outer;
   ctx = placed.ctx;
   const frame = radialFrame(ctx, categories, full);
@@ -802,14 +812,11 @@ export function radialColumnScene(ctx: CategoryContext) {
     );
   const categories = table.categories.map(String);
   if (!table.hasValues || categories.length === 0 || table.values.length === 0)
-    return noDataScene(ctx);
+    return hiddenEmptyScene(ctx, table.legend);
   const m = table.values.length;
   const grouped = m > 1;
   // 범례 — radial area 와 같은 규칙 (켜면 시리즈마다). reaviz 는 범례가 없어 기본은 끔 (descriptor).
-  const placed = seriesLegend(
-    ctx,
-    table.names.map((label, s) => ({ label, seriesIndex: table.colors[s] })),
-  );
+  const placed = seriesLegend(ctx, table.legend);
   const full = ctx.frame.outer;
   ctx = placed.ctx;
   const angles = radialAngleProps(props);

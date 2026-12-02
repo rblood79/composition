@@ -6,6 +6,7 @@ import {
   CHART_ARC_WIDTH_TYPES,
   CHART_FAMILY_PROP_KEYS,
   CHART_FORMS,
+  CHART_LEGEND_TOGGLE_FAMILY_TYPES,
   CHART_ROLE_DEFS,
   CHART_ROLE_KEYS,
   CHART_TYPE_DESCRIPTORS,
@@ -1512,12 +1513,35 @@ export const chartBinding: PrimitiveBinding = {
         section: "state",
         editorHidden: true,
       },
-      // ADR-327 Phase 2-d — 숨긴 범례 항목 기본값 (패널 칸 · 범례 토글은 Phase 4).
+      // ADR-327 Phase 2-d · 4 — 숨긴 범례 항목 (React Spectrum Charts `hiddenSeries`). 값은 범례 항목 identity 라
+      //   generic 칸이 없다 — 기본값은 Chart 전용 칸 (범례 항목 목록), 실행 값은 범례 토글 · 규칙이 쓴다.
+      hiddenSeries: {
+        kind: "string-array",
+        label: "Hidden Series",
+        section: "state",
+        editorHidden: true,
+      },
       defaultHiddenSeries: {
         kind: "string-array",
         label: "Hidden Series",
         section: "state",
         editorHidden: true,
+      },
+      // ADR-327 Phase 4 — 범례 항목을 눌러 숨기기 · 보이기 (React Spectrum Charts `Legend` `isToggleable`). 숨길 수 있는
+      //   범례를 그리는 종류 (`chartHasToggleLegend`) 에서 범례를 켰을 때만.
+      legendToggle: {
+        kind: "boolean",
+        label: "Legend Toggle",
+        section: "interaction",
+        visibleWhen: {
+          all: [
+            { key: "showLegend", truthy: true },
+            {
+              key: "chartType",
+              oneOf: [...SERIES_TYPES, ...CHART_LEGEND_TOGGLE_FAMILY_TYPES],
+            },
+          ],
+        },
       },
       /**
        * ── ADR-210 — 다중 수치 컬럼·시리즈 표시·숫자 형식 ──

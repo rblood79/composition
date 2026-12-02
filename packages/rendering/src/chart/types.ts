@@ -1309,6 +1309,8 @@ export interface LegendItem {
   hit: Rect;
   /** ADR-327 Phase 2-d — 숨긴 항목 (`hiddenSeries`) — 띠 · 글자를 neutral 로 그렸다. */
   hidden?: boolean;
+  /** ADR-327 Phase 4 — 항목 identity (`LegendEntry.id`) — 범례 토글이 숨김 값으로 쓴다. 없으면 토글 대상 아님. */
+  id?: string;
 }
 
 export interface LegendScene {

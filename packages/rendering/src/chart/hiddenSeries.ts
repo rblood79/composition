@@ -12,13 +12,17 @@ import { legendColorsByCategory } from "./layout";
 import type { ChartLayout } from "./layout";
 import { CHART_NO_DATA_TEXT, chartEmptyScene } from "./sceneStates";
 import { chartCategoryIdentity } from "./presentation";
-import { gridSeriesCount, readSeriesKey } from "./series";
+import { buildSeriesGrid, gridSeriesCount, readSeriesKey } from "./series";
+import { chartSeriesItems, chartSeriesName } from "./seriesItems";
+import { resolveChartRoleDefaults } from "./roles";
+import { isFamilyChartType } from "./types";
 import type { SeriesGrid } from "./series";
 import type {
   ChartDiagnostic,
   ChartProps,
   ChartRow,
   ChartScene,
+  ChartType,
 } from "./types";
 
 /** 숨긴 항목 — 실행 값 (DOM host), 없으면 기본값 (`defaultHiddenSeries` — Canvas). 비면 `null` (격자 그대로). */
@@ -166,4 +170,55 @@ export function chartHiddenEmptyScene(
       legendFontSize: layout.legendFontSize,
     }),
   };
+}
+
+/**
+ * ADR-327 Phase 4 — family 중 범례 항목을 숨길 수 있는 종류 (시리즈 범례를 그리는 것 — `seriesLegend`). dumbbell 의 두 값
+ * 열 범례 · 연속 색 범례 · 범례 없는 종류는 대상이 아니다.
+ */
+export const CHART_LEGEND_TOGGLE_FAMILY_TYPES: readonly ChartType[] = [
+  "marimekko",
+  "stream",
+  "skyline",
+  "radialArea",
+  "radialScatter",
+  "radialColumn",
+];
+const FAMILY_LEGEND_TOGGLE_TYPES: ReadonlySet<ChartType> = new Set(
+  CHART_LEGEND_TOGGLE_FAMILY_TYPES,
+);
+
+/** 그 종류에 숨길 수 있는 범례 항목이 있는가 (패널 「Legend toggle」 칸 · Do 의 범례 항목 목록). */
+export function chartHasToggleLegend(type: unknown): boolean {
+  return isFamilyChartType(type)
+    ? FAMILY_LEGEND_TOGGLE_TYPES.has(type)
+    : typeof type === "string";
+}
+
+/**
+ * ADR-327 Phase 4 — 숨길 수 있는 범례 항목 (identity · 표시 이름) — 패널 (숨김 기본값 · Do 「시리즈 숨기기」 의 값) 이
+ * 고르는 목록. scene 의 범례와 같은 identity 다: 범주 범례 (`legendColorsByCategory`) 는 입력 격자의 범주, 시리즈 범례는
+ * 시리즈 표시 표 (`chartSeriesItems` — family chunk 없이 같은 항목). 「기타」 묶음은 들지 않는다 (토글 대상 아님).
+ */
+export function chartLegendToggleItems(
+  inputProps: ChartProps,
+  rows: readonly ChartRow[],
+  paletteLength: number,
+): { id: string; label: string }[] {
+  if (!chartHasToggleLegend(inputProps.chartType)) return [];
+  const props = resolveChartRoleDefaults(inputProps, rows);
+  const items = chartSeriesItems(props, rows, paletteLength);
+  if (
+    !isFamilyChartType(props.chartType) &&
+    legendColorsByCategory(props, items.length)
+  )
+    return buildSeriesGrid(
+      rows,
+      props,
+      Math.max(1, paletteLength),
+    ).categories.map((category) => ({
+      id: chartCategoryIdentity(category),
+      label: category || "category",
+    }));
+  return items.map((item) => ({ id: item.id, label: chartSeriesName(item) }));
 }

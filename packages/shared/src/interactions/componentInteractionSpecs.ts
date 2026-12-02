@@ -72,6 +72,7 @@ import type {
 } from "react-aria-components";
 import type { DragAndDropOptions } from "react-aria-components/useDragAndDrop";
 import { action, itemAction, menuClose, rowAction } from "./concepts/action";
+import { chartHighlight, chartSeriesVisibility } from "./concepts/chart";
 import {
   sidePanelCollapse,
   type S2SideNavPanelCollapseProps,
@@ -325,7 +326,13 @@ export const COMPONENT_INTERACTION_SPECS = {
   // ADR-327 Phase 3 (사용자 결정 4 = listbox) — Chart 의 표식 선택 · 실행. RAC 에 Chart 가 없어 이름 · 값은 ListBox 의 것
   //   (`RacPropsOf.Chart`): 표식 하나 = option, key = 표식 key (`selection.ts`).
   Chart: {
-    concepts: [{ concept: multiSelection }, { concept: action }],
+    concepts: [
+      { concept: multiSelection },
+      { concept: action },
+      // (ADR-327 Phase 4 — the legend's hidden items and the highlight.)
+      { concept: chartSeriesVisibility },
+      { concept: chartHighlight },
+    ],
   },
   Table: {
     concepts: [
@@ -538,7 +545,7 @@ interface RacPropsOf {
   ListBox: ListBoxProps<object> & DragAndDropOptions;
   GridList: GridListProps<object> & DragAndDropOptions;
   CardView: GridListProps<object>;
-  Chart: ChartSelectionProps;
+  Chart: ChartSelectionProps & ChartLegendStateProps;
   body: PageRootProps;
   frame: Omit<PageRootProps, "colorScheme">;
   Table: TableProps &
@@ -597,6 +604,17 @@ export type ChartSelectionProps = Pick<
   | "disallowEmptySelection"
   | "onAction"
 >;
+
+/**
+ * ADR-327 Phase 4 — a Chart's legend state (React Spectrum Charts `hiddenSeries`; `onHiddenSeriesChange` is a
+ * composition extension) and its highlight (`concepts/chart.ts`).
+ */
+interface ChartLegendStateProps {
+  hiddenSeries?: readonly string[];
+  defaultHiddenSeries?: readonly string[];
+  onHiddenSeriesChange?: (keys: string[]) => void;
+  highlight?: readonly string[];
+}
 
 type Specs = typeof COMPONENT_INTERACTION_SPECS;
 type NamesOfConcept<C> = C extends {

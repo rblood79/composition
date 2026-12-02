@@ -6,6 +6,7 @@ import {
 import {
   CHART_DEFAULT_SERIES_COUNT,
   chartForms,
+  chartLegendToggleItems,
   chartTypeAcceptsColumns,
   chartTypeReadsDates,
   isFamilyChartType,
@@ -27,6 +28,7 @@ import { ChartDataMappingControls } from "./ChartDataMappingControls";
 import { useOptionalCatalogWorkspace } from "../../catalogRuntime/react.runtime";
 import { chartBindingColumns } from "../../catalogRuntime/chartRoleReconcile";
 import { buildChartSemanticFields } from "./chartFieldOptions";
+import { SelectionKeysField } from "./generic/SelectionKeysField";
 import type { PanelField } from "./generic/GenericFieldRenderer";
 import { ChartNumberFormatControls } from "./ChartNumberFormatControls";
 import {
@@ -245,6 +247,35 @@ export function useChartPropertyExtras({
       ),
     [isChart, chartControlFields, chartRows, chartPaletteLength],
   );
+  // ADR-327 Phase 4 — 처음 숨긴 범례 항목 (`defaultHiddenSeries`): 범례 토글 · Do 가 다루는 항목 (`chartLegendToggleItems`)
+  //   중에서 고른다. 숨길 수 있는 범례를 그리지 않는 종류는 칸이 없다.
+  const legendItems = useMemo(
+    () =>
+      isChart
+        ? chartLegendToggleItems(
+            chartValues as never,
+            chartRows,
+            chartPaletteLength,
+          ).map((item) => ({ value: item.id, label: item.label }))
+        : [],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chartControlKey 가 범례를 정하는 칸들이다
+    [isChart, chartControlKey, chartRows, chartPaletteLength],
+  );
+  const hiddenDefault = chartValues.defaultHiddenSeries;
+  const hiddenControl =
+    legendItems.length > 0 ? (
+      <SelectionKeysField
+        label="Hidden Series"
+        value={Array.isArray(hiddenDefault) ? hiddenDefault : []}
+        options={legendItems}
+        onChange={(next) =>
+          onPatch({
+            defaultHiddenSeries:
+              Array.isArray(next) && next.length > 0 ? next : undefined,
+          })
+        }
+      />
+    ) : undefined;
   if (!isChart) return { fields: semanticFields, contentExtras };
   // ADR-306 — family 종류 (gauge · bullet · dumbbell …) 는 시리즈 격자를 지나지 않는다: 시리즈 원천 ·
   //   값 필드 · 범주 간격 · 표시 예산은 읽지 않으니 내지 않는다 (숫자 형식 · 시리즈 표만 공유). 기준선은 받는 family
@@ -313,6 +344,7 @@ export function useChartPropertyExtras({
             onPatch={handleChartPatch}
           />
         ),
+        state: hiddenControl,
       },
     };
   return {
@@ -376,6 +408,7 @@ export function useChartPropertyExtras({
           onPatch={handleChartPatch}
         />
       ),
+      state: hiddenControl,
     },
   };
 }

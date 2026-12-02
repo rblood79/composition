@@ -56,7 +56,10 @@ export interface CapabilityParam {
     // ADR-320 Phase 5 — a filter bar's condition (`{ field, op, value }` over its lists' fields) ·
     // one of its fields (a field id).
     | "filter-condition"
-    | "filter-field";
+    | "filter-field"
+    // ADR-327 Phase 4 — one of a Chart's legend items (its identity — the panel lists the target Chart's
+    // legend, `chartLegendToggleItems`).
+    | "legend-item";
   /** 입력 레이블의 카탈로그 키 (`labelKey` 와 같은 이유로 문구가 아니다) */
   labelKey: string;
   /**

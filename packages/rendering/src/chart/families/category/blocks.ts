@@ -30,6 +30,7 @@ import {
   categoryLabels,
   familyBarStyle,
   familyGuideBar,
+  hiddenEmptyScene,
   invalidScene,
   noDataScene,
   sceneOf,
@@ -38,7 +39,10 @@ import {
   truncated,
   valueAxisY,
   type CategoryContext,
+  type FamilyLegendItem,
 } from "./common";
+import { chartHiddenSet } from "../../hiddenSeries";
+import { seriesIdentity } from "../../presentation";
 import { pct } from "./bars";
 import { chartSeriesLookup, chartSeriesItems } from "../../seriesItems";
 import { columnsMode, partsOf, seriesTable, type SeriesTable } from "./lines";
@@ -58,6 +62,8 @@ export interface MarimekkoModel {
   /** ADR-312 Phase 4 — 계열의 표시 이름 · 팔레트 자리 (`seriesConfig` — 시리즈 경로와 같은 규칙) */
   names: string[];
   colors: number[];
+  /** ADR-327 Phase 4 — 범례 항목 (숨기기 전 계열 — 숨긴 계열은 `hidden`). 위 목록은 숨긴 계열을 뺀 것이다. */
+  legend: FamilyLegendItem[];
 }
 
 export function marimekkoModel(ctx: CategoryContext): MarimekkoModel | null {
@@ -88,6 +94,24 @@ export function marimekkoModel(ctx: CategoryContext): MarimekkoModel | null {
   });
   const lookup = chartSeriesLookup(items);
   series.sort(lookup.compare);
+  // ADR-327 Phase 4 — 숨긴 계열 (`hiddenSeries` — 시리즈 identity) 은 열의 몫에서 뺀다 (열 폭 · 높이가 남은 계열의 합).
+  //   범례에는 흐리게 남는다 (`legend`). 팔레트 자리는 그대로.
+  const hidden = chartHiddenSet(props);
+  const idOf = (s: string) => lookup.get(s)?.id ?? seriesIdentity("group", s);
+  const palette = Math.max(1, ctx.metrics.seriesCount);
+  const at = new Map(series.map((s, i) => [s, i]));
+  const colorOf = (s: string) =>
+    lookup.get(s)?.seriesIndex ?? at.get(s)! % palette;
+  const legend: FamilyLegendItem[] = series.map((s) => ({
+    label: lookup.nameOf(s),
+    seriesIndex: colorOf(s),
+    id: idOf(s),
+    ...(hidden?.has(idOf(s)) ? { hidden: true } : {}),
+  }));
+  if (hidden) {
+    const kept = series.filter((s) => !hidden.has(idOf(s)));
+    series.splice(0, series.length, ...kept);
+  }
   const values = cols.map((c) =>
     series.map((s) => cell.get(`${c}\u0000${s}`)?.v ?? 0),
   );
@@ -102,10 +126,8 @@ export function marimekkoModel(ctx: CategoryContext): MarimekkoModel | null {
       series.map((s) => cell.get(`${c}\u0000${s}`)?.rows ?? []),
     ),
     names: series.map(lookup.nameOf),
-    colors: series.map(
-      (s, i) =>
-        lookup.get(s)?.seriesIndex ?? i % Math.max(1, ctx.metrics.seriesCount),
-    ),
+    colors: series.map(colorOf),
+    legend,
   };
 }
 
@@ -120,7 +142,7 @@ export function marimekkoScene(ctx: CategoryContext) {
     outer.w <= 0 ||
     outer.h <= 0
   )
-    return noDataScene(ctx);
+    return hiddenEmptyScene(ctx, model.legend);
   const { input } = ctx;
   // ADR-306 Phase 6 — `highlight` 를 주면 강조 밖 계열은 neutral (ztd marimekko — 계열 이름, 기본 first).
   const picked = highlightSet(
@@ -129,9 +151,13 @@ export function marimekkoScene(ctx: CategoryContext) {
     model.series.map(() => 0),
   );
   const colorOf = (s: number) => highlightColor(picked, s, model.colors[s]);
+  // (범례는 숨기기 전 계열 — 보이는 계열은 강조를 지난 색, 숨긴 계열은 흐린 항목.)
+  let shown = 0;
   const placed = seriesLegend(
     ctx,
-    model.names.map((label, s) => ({ label, seriesIndex: colorOf(s) })),
+    model.legend.map((item) =>
+      item.hidden ? item : { ...item, seriesIndex: colorOf(shown++) },
+    ),
   );
   const { legend } = placed;
   ctx = placed.ctx;
@@ -343,6 +369,8 @@ function sumGroups(
 export interface SkylineModel {
   labels: string[];
   back: { names: string[]; colors: number[]; values: number[][] };
+  /** ADR-327 Phase 4 — 뒷줄 범례 (숨기기 전 계열 — `SeriesTable.legend`). */
+  backLegend: FamilyLegendItem[];
   front: { names: string[]; colors: number[]; values: number[][] };
   /** ADR-327 Phase 2 — 기간 `k` 의 원본 행 (`SeriesTable.rowsOf`). */
   rowsOf: SeriesTable["rowsOf"];
@@ -382,9 +410,11 @@ export function skylineModel(ctx: CategoryContext): SkylineModel | null {
   return {
     labels: table.categories,
     back: { names: table.names, colors: table.colors, values: table.values },
+    // (ADR-327 Phase 4 — 뒷줄 범례 = 숨기기 전 계열. 앞줄 색 자리는 숨기기 전 계열 수 뒤 — 숨겨도 그대로.)
+    backLegend: table.legend,
     front: {
       names: frontKeys,
-      colors: frontKeys.map((_, j) => (table.names.length + j) % n),
+      colors: frontKeys.map((_, j) => (table.legend.length + j) % n),
       values: front,
     },
     rowsOf: table.rowsOf,
@@ -494,10 +524,24 @@ export function skylineScene(ctx: CategoryContext) {
   const { fontSize } = ctx.frame;
   let { outer } = ctx.frame;
   const n = model.labels.length;
-  if (n === 0 || outer.w <= 0 || outer.h <= 0) return noDataScene(ctx);
+  if (outer.w <= 0 || outer.h <= 0) return noDataScene(ctx);
   const { props, input } = ctx;
   const fx = input.formatValue;
   const hasFront = model.front.names.length > 0;
+  const legendItems: FamilyLegendItem[] =
+    model.backLegend.length > 1 || hasFront
+      ? [
+          ...model.backLegend,
+          ...model.front.names.map((label, j) => ({
+            label,
+            seriesIndex: model.front.colors[j],
+          })),
+        ]
+      : [];
+  // (ADR-327 Phase 4 — 값 열을 모두 숨겨 그릴 것이 없으면 「No data」 와 흐린 범례 (Codex 종료 판독 2026-12-02 — 앞
+  //   블록 없는 skyline 은 범례가 사라져 토글로 다시 켤 수 없었다). 숨긴 항목이 없으면 `noDataScene` 그대로.)
+  const blank = ctx;
+  if (n === 0) return hiddenEmptyScene(blank, legendItems);
   const frontRate = props.frontRate ?? "label";
   // 작은 상자에서는 띠 · 보조 라벨 자리가 그림을 밀어낸다 — 그림 높이가 글자 12 줄보다 낮으면 뺀다.
   const roomy = outer.h >= fontSize * 12;
@@ -509,19 +553,6 @@ export function skylineScene(ctx: CategoryContext) {
     roomy;
   const texture = props.texture ?? "front";
   const wall = props.wall !== false;
-  const legendItems =
-    model.back.names.length > 1 || hasFront
-      ? [
-          ...model.back.names.map((label, j) => ({
-            label,
-            seriesIndex: model.back.colors[j],
-          })),
-          ...model.front.names.map((label, j) => ({
-            label,
-            seriesIndex: model.front.colors[j],
-          })),
-        ]
-      : [];
   const placed = seriesLegend(ctx, legendItems);
   const { legend } = placed;
   ctx = placed.ctx;
@@ -555,7 +586,7 @@ export function skylineScene(ctx: CategoryContext) {
     );
   const empty =
     L.backTotal.every((v) => v === 0) && L.frontTotal.every((v) => v === 0);
-  if (empty) return noDataScene(ctx);
+  if (empty) return hiddenEmptyScene(blank, legendItems);
 
   const periods = Array.from({ length: L.shown }, (_, i) => {
     const [a, end] = groupRange(i, n, L.merge);
