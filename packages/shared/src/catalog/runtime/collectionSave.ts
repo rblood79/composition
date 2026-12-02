@@ -43,7 +43,6 @@ export type RowSaveStatus =
 /** A rows' choice a save · a discard runs on (the selected rows — none = every such row). */
 export type SaveScope = "conflicts" | "link" | "pending";
 
-
 interface SaveCounts {
   saved: number;
   failed: number;
@@ -247,7 +246,6 @@ export class CollectionSaver {
       : undefined;
   }
 
-
   /** Reads a row again by key: the recheck connection, else the collection's load (Decision 6). */
   private async readRow(
     collectionId: string,
@@ -304,9 +302,19 @@ export class CollectionSaver {
   ): void {
     const state = this.state(collectionId);
     const canonical = (row: Row | undefined): Row | undefined =>
-      !row ? undefined : stored ? row : this.host.intake(collectionId, [row])[0];
+      !row
+        ? undefined
+        : stored
+          ? row
+          : this.host.intake(collectionId, [row])[0];
     if (verdict.result === "confirmed") {
-      const row = canonical(verdict.row);
+      let received = verdict.row;
+      if (verdict.serverKey != null) {
+        const field = this.keyFieldKey(this.host.collection(collectionId));
+        if (received?.[field] == null)
+          received = { ...received, [field]: verdict.serverKey };
+      }
+      const row = canonical(received);
       const extra = canonical(verdict.extra);
       outcomes.push({
         key: verdict.key,
@@ -489,13 +497,62 @@ export class CollectionSaver {
     //  an idempotency key is refused · answered as the first by the server).)
     if (choice?.scope === "pending") {
       only = new Set(this.closePending(collectionId, store, chosen));
-      if (!only.size)
-        return { ok: true, message: this.message("noPending") };
+      if (!only.size) return { ok: true, message: this.message("noPending") };
     }
     state.saving = true;
     this.host.refresh(collectionId);
     try {
-      const counts = await this.run(collectionId, save, store, state, only);
+      const selected = new Set(only ?? store.changes.keys());
+      const waiting = new Map<RowKey, number>();
+      if (save.send.shape === "rows")
+        for (const key of selected) {
+          const change = store.changes.get(key);
+          if (change?.kind === "insert" && change.insertParent) {
+            waiting.set(key, change.last);
+            selected.delete(key);
+          }
+        }
+      const counts = await this.run(
+        collectionId,
+        save,
+        store,
+        state,
+        waiting.size ? selected : only,
+      );
+      // Confirm one level before planning its children's requests: the server
+      // may have assigned an identity different from the one on the form.
+      while (waiting.size) {
+        const ready = new Set<RowKey>();
+        for (const [key, edit] of waiting) {
+          const change = store.changes.get(key);
+          if (change?.kind === "insert" && change.last !== edit) {
+            waiting.delete(key);
+            continue;
+          }
+          if (!change || change.kind !== "insert" || !change.insertParent) {
+            waiting.delete(key);
+            if (change?.kind === "insert") ready.add(key);
+          }
+        }
+        if (!ready.size) {
+          for (const key of waiting.keys())
+            state.rows.set(key, { status: "failed", reason: "parentNotSaved" });
+          counts.failed += waiting.size;
+          break;
+        }
+        const next = await this.run(
+          collectionId,
+          save,
+          store,
+          state,
+          ready,
+          false,
+        );
+        counts.saved += next.saved;
+        counts.failed += next.failed;
+        counts.skipped += next.skipped;
+        counts.conflicts += next.conflicts;
+      }
       // (The rows still waiting for their result — this save's and the ones it could not check.)
       counts.pending = this.sendingKeys(store).size;
       return this.summary(counts);
@@ -512,6 +569,7 @@ export class CollectionSaver {
     store: CollectionStore,
     state: CollectionSaveState,
     only: ReadonlySet<RowKey> | undefined,
+    recheck = true,
   ): Promise<SaveCounts> {
     const modules = await loadModules();
     const collection = this.host.collection(collectionId);
@@ -532,7 +590,7 @@ export class CollectionSaver {
     };
 
     // (1 — 결과 확인: the rows waiting for their result are read again first.)
-    for (const ticket of [...store.sends.values()]) {
+    for (const ticket of recheck ? [...store.sends.values()] : []) {
       const outcomes: SendOutcome[] = [];
       const serverRows = new Map<RowKey, Row>();
       for (const entry of ticket.entries) {
@@ -905,4 +963,3 @@ export class CollectionSaver {
     };
   }
 }
-

@@ -1,5 +1,10 @@
 import { resolveScheduleTimeZone } from "../../collections/scheduleSpan";
-import { ganttLaneHeight } from "../rule/tableTimeline";
+import {
+  ganttAxisAnchor,
+  ganttDayTrackWidth,
+} from "../runtime/tableTimelineDates";
+import { TABLE_TIMELINE_SCALES } from "../runtime/tableState";
+import { GANTT_HOUR_TICK_WIDTH, ganttLaneHeight } from "../rule/tableTimeline";
 import { ganttLanes } from "../runtime/ganttLanes";
 import {
   orderGanttHierarchy,
@@ -161,6 +166,8 @@ export interface CatalogTableColumnEntry {
 
 /** What of a Table state the projection reads (absent = the authored defaults). */
 export interface CatalogTableColumnState {
+  readonly ganttTasks?: import("../runtime/tableState").CatalogTableState["ganttTasks"];
+  readonly expandedKeys?: "all" | readonly string[];
   readonly timeline?: import("../runtime/tableState").TableTimelineState;
   /**
    * ADR-315 Phase 5 — the grouping the rows are in (the resolver's — the state's or the author's):
@@ -356,6 +363,11 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
    */
   keepHidden = false,
   boundRows?: TimelineBoundWindow,
+  taskRow?: (
+    task: import("../runtime/tableState").GanttTaskItem,
+    keys: readonly string[],
+    selection: readonly boolean[],
+  ) => T,
 ): T {
   /**
    * A node's layers: itself, then its collapsed template roots (each the first child of the one
@@ -506,12 +518,36 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
   );
   const rowKey = (row: T) => String(propsOf(row).id ?? row.sourceId ?? "");
   const reordered = new Map<T, readonly T[]>();
+  if (taskRow && !boundRows && axisPlace >= 0 && state?.ganttTasks?.length) {
+    const body = bodies.find((part) => typeOf(part) === "TableBody");
+    if (body) {
+      const added = new Map<string | undefined, T[]>();
+      for (const task of state.ganttTasks) {
+        const siblings = added.get(task.parent) ?? [];
+        siblings.push(taskRow(task, keys, selection));
+        added.set(task.parent, siblings);
+      }
+      const attach = (row: T): T => {
+        if (!isRow(row)) return row;
+        const key = rowKey(row);
+        const additions = added.get(key) ?? [];
+        added.delete(key);
+        return rebuilt(row, undefined, (children) =>
+          [...children, ...additions].map(attach),
+        );
+      };
+      reordered.set(
+        body,
+        [...kidsOf(body), ...(added.get(undefined) ?? [])].map(attach),
+      );
+    }
+  }
   const moves = state?.timeline?.moves;
   if (!boundRows && axisPlace >= 0 && moves?.length) {
     for (const body of bodies) {
       if (typeOf(body) !== "TableBody") continue;
       const sorted = orderGanttHierarchy(
-        kidsOf(body).filter(isRow),
+        (reordered.get(body) ?? kidsOf(body)).filter(isRow),
         moves,
         rowKey,
         (row) => kidsOf(row).filter(isRow),
@@ -535,21 +571,43 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
   const rows = bodies.flatMap((body) =>
     (reordered.get(body) ?? kidsOf(body)).filter(isRow),
   );
-  const axis =
+  const source =
     axisPlace < 0
       ? undefined
-      : JSON.stringify(
-          tableTimelineSource(
-            propsOf(columns[axisPlace]!),
-            rows,
-            propsOf,
-            kidsOf,
-            typeOf,
-            keys,
-            boundRows,
-            state?.timeline,
-          ),
+      : tableTimelineSource(
+          propsOf(columns[axisPlace]!),
+          rows,
+          propsOf,
+          kidsOf,
+          typeOf,
+          keys,
+          boundRows,
+          state?.timeline,
+          state?.expandedKeys,
         );
+  const authoredGroups =
+    !boundRows && source
+      ? [...source.rows, ...(source.summaryRows ?? [])]
+          .filter((task) => task.summary)
+          .map((task) => task.key)
+      : [];
+  const expanded = Array.isArray(state?.expandedKeys)
+    ? state.expandedKeys
+    : authoredGroups;
+  const axis = source && JSON.stringify(source);
+  const scale =
+    TABLE_TIMELINE_SCALES.find((value) => value === source?.scale) ?? "day";
+  let dayColumnMin = 0;
+  if (source && scale === "day") {
+    const zone = resolveScheduleTimeZone(source.timeZone);
+    const anchor = ganttAxisAnchor(source.start, source.end, zone, Date.now());
+    dayColumnMin = ganttDayTrackWidth(
+      anchor,
+      source.offset,
+      zone,
+      GANTT_HOUR_TICK_WIDTH,
+    );
+  }
 
   const ganttHeights = new Map<string, number>();
   if (axis && boundRows) {
@@ -606,7 +664,7 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
   const grouping = state?.grouping ?? [];
   const treeKey =
     grouping[0] ??
-    (state?.nested
+    (state?.nested || authoredGroups.length
       ? keys.find((key, place) => !selection[place] && !hidden.has(key))
       : undefined);
   const order = [
@@ -715,6 +773,9 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
     (moved ? places : columns.map((_, index) => index)).map((place) =>
       rebuilt(columns[place]!, {
         [CATALOG_COLUMN_PLACE_PROP]: place,
+        ...(axis && place !== axisPlace && !selection[place]
+          ? { catalogGanttListHeader: true }
+          : {}),
         ...(axis && keys[place] === "task"
           ? {
               catalogGanttSplitter: true,
@@ -723,7 +784,19 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
                 : {}),
             }
           : {}),
-        ...(place === axisPlace ? { catalogTimelinePart: "header" } : {}),
+        ...(place === axisPlace
+          ? {
+              catalogTimelinePart: "header",
+              ...(dayColumnMin
+                ? {
+                    minWidth: Math.max(
+                      dayColumnMin,
+                      Number(propsOf(columns[place]!).minWidth) || 0,
+                    ),
+                  }
+                : {}),
+            }
+          : {}),
         // (ADR-315 Phase 5 — the outer grouped Column (a tree's first shown Column — 5d): RAC's
         //  `treeColumn`, its cells hold the rows' expand button.)
         ...(!selection[place] &&
@@ -780,8 +853,21 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
    * A body row with its cells' lines · merge and Column keys, by the Column each starts at
    * (authored places).
    */
+  const authoredDepth = new Map<string, number>();
+  if (keepHidden && authoredGroups.length)
+    for (const task of source!.rows) {
+      const parent =
+        task.parentKey === undefined
+          ? undefined
+          : authoredDepth.get(task.parentKey);
+      authoredDepth.set(task.key, parent === undefined ? 0 : parent + 1);
+    }
+  const authoredParentKeys = new Set(authoredGroups);
+  const openGroups = new Set(expanded);
   const markedRow = (row: T): T => {
     const props = propsOf(row);
+    const taskKey = rowKey(row);
+    const depth = authoredDepth.get(taskKey);
     const up = keyList(props[CATALOG_ROW_MERGE_UP_PROP]);
     const down = keyList(props[CATALOG_ROW_MERGE_DOWN_PROP]);
     // (ADR-317 Phase 4 — a row with an edit not saved: its changed Cells by Column key, its
@@ -794,9 +880,17 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
     const runs = keyList(props[CATALOG_ROW_STRIPE_RUNS_PROP]);
     const runStripe = props[CATALOG_ROW_STRIPED_PROP] === true ? "off" : "on";
     let said = false;
+    // Canvas nests each subtree inside its parent grid. Its own cells carry the row divider.
+    const cellLines =
+      merging || (keepHidden && authoredParentKeys.has(taskKey));
+    const rowProps = cellLines
+      ? { [CATALOG_ROW_CELL_LINES_PROP]: true }
+      : undefined;
     return rebuilt(
       row,
-      merging ? { [CATALOG_ROW_CELL_LINES_PROP]: true } : undefined,
+      authoredParentKeys.size && props.id == null
+        ? { ...rowProps, id: taskKey }
+        : rowProps,
       (held) => {
         let place = 0;
         return held.map((cell) => {
@@ -811,7 +905,21 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
             cell,
             {
               ...(axis && key === "task"
-                ? { catalogGanttTreeRow: rowKey(row) }
+                ? {
+                    catalogGanttTreeRow: taskKey,
+                    ...(depth !== undefined
+                      ? {
+                          catalogGanttTreeDepth: depth,
+                          ...(authoredParentKeys.has(taskKey)
+                            ? {
+                                _treeCell: openGroups.has(taskKey)
+                                  ? "open"
+                                  : "closed",
+                              }
+                            : {}),
+                        }
+                      : {}),
+                  }
                 : {}),
               ...(axis && place - span === axisPlace
                 ? {
@@ -828,7 +936,7 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
               ...(key !== undefined && runs.has(key)
                 ? { [CATALOG_CELL_STRIPE_PROP]: runStripe }
                 : {}),
-              ...(merging
+              ...(cellLines
                 ? {
                     [CATALOG_CELL_LINE_PROP]:
                       key !== undefined && down.has(key) ? "none" : "bottom",
@@ -911,6 +1019,9 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
     table,
     {
       [CATALOG_TABLE_COLUMNS_PROP]: JSON.stringify(entries),
+      ...(authoredGroups.length
+        ? { [CATALOG_TABLE_EXPANDED_PROP]: JSON.stringify(expanded) }
+        : {}),
       ...(axis
         ? {
             catalogTimelineSource: axis,

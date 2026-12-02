@@ -1,6 +1,7 @@
 import { ROW_KEY_FIELDS } from "./cascaderLevels";
 import { catalogBindingValue } from "./dataBinding";
 import { resolveDateAxisRoles } from "../../collections/dateAxisRoles";
+import { resolveFieldRoles } from "../../collections/resolveCollectionItems";
 import {
   readScheduleInstant,
   readScheduleSpan,
@@ -11,7 +12,12 @@ import type { CalendarEventRow } from "./eventCalendarSource";
 
 export type ScheduleSession = Pick<
   CatalogPreviewSession,
-  "append" | "updateMany" | "remove" | "itemByStoreKey" | "collections"
+  | "append"
+  | "updateMany"
+  | "remove"
+  | "itemByStoreKey"
+  | "collections"
+  | "collectionItems"
 > & {
   readonly subscribe?: CatalogPreviewSession["subscribe"];
   readonly tables?: Pick<
@@ -113,7 +119,17 @@ export function scheduleBinding(
     writable(roles?.start) &&
     (!roles?.end || writable(roles.end)) &&
     roles?.start !== roles?.end;
-  return { collectionId: binding.collectionId, roles, writable, datesWritable };
+  const hierarchy =
+    component === "Gantt"
+      ? resolveFieldRoles(binding, collection?.schema, collection?.keyField)
+      : undefined;
+  return {
+    collectionId: binding.collectionId,
+    roles,
+    hierarchy,
+    writable,
+    datesWritable,
+  };
 }
 
 /** The binding is still the one a form opened with — a save never writes into another row's fields. */

@@ -1175,12 +1175,21 @@ export function specShapesToSkia(
         const w = shape.width === "auto" ? containerWidth : shape.width;
         const h = shape.height === "auto" ? containerHeight : shape.height;
         const colors = shape.gradient.stops.map((s) =>
-          colorValueToFloat32(s.color, theme),
+          colorValueToFloat32(s.color, theme, s.alpha ?? 1),
         );
         const positions = shape.gradient.stops.map((s) => s.offset);
 
         let fill: FillStyle;
-        if (shape.gradient.type === "linear" && shape.gradient.to) {
+        if (shape.gradient.type === "linear" && shape.gradient.repeatVector) {
+          fill = {
+            type: "linear-gradient",
+            start: [0, 0],
+            end: shape.gradient.repeatVector,
+            repeating: true,
+            colors,
+            positions,
+          };
+        } else if (shape.gradient.type === "linear" && shape.gradient.to) {
           // (CSS `to bottom right` — the line the DOM draws: perpendicular to the other diagonal, ADR-297 후속 ⑥)
           const line = cssCornerGradientLine(w, h);
           fill = {

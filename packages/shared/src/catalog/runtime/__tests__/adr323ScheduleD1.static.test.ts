@@ -29,15 +29,20 @@ describe("ADR-323 G5 일정 끌기와 키보드 조작의 경계", () => {
     expect(parts).toMatch(/<Group\b/);
     expect(parts.match(/aria-hidden="true"/g)).toHaveLength(1);
   });
-  it("Gantt의 편집과 시간축 탐색은 RAC가 맡고, 확대 wheel은 Ctrl/Cmd에서만 페이지를 막는다", () => {
+  it("Gantt의 편집과 시간축 탐색은 RAC가 맡고, Ctrl/Cmd wheel은 확대하고 세로 wheel은 Table에 남긴다", () => {
     const gantt = source("tableTimelineColumn.components.tsx");
     const controls = source("tableTimelineControls.components.tsx");
     const gesture = source("tableTimelineGesture.ts");
-    expect(gantt + controls + gesture).not.toMatch(
-      /\brole=|tabIndex|onKeyDown|onKeyUp|aria-selected/,
+    // The baseline graphic has an accessible image role. DOM queries may also use role selectors.
+    const nav = source("ganttNavigation.components.tsx");
+    expect(gantt + controls + gesture + nav).not.toMatch(
+      /\srole\s*=\s*(?!["']img["'])|tabIndex|onKeyDown|onKeyUp|aria-selected/,
     );
     expect(gantt).toMatch(
-      /if\s*\(!event.ctrlKey\s*&&\s*!event.metaKey\)\s*return/,
+      /if\s*\(event.ctrlKey\s*\|\|\s*event.metaKey\)\s*\{\s*const zoom = tableTimelineZoomStep/,
+    );
+    expect(gantt).toMatch(
+      /!dx\s*\|\|\s*\(!event.shiftKey && Math.abs\(dx\) < Math.abs\(event.deltaY\)\)\s*\)\s*return/,
     );
     expect(gantt).toContain('removeEventListener("wheel"');
     expect(gesture).toContain("useScheduleDrag");

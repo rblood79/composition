@@ -272,6 +272,22 @@ function invalidBorder(input: CatalogRuleShapeInput, shapes: Shape[]): Shape[] {
 /** Shapes for one rule-backed node (before conversion; exposed for shape-level checks). */
 export function catalogRuleShapes(input: CatalogRuleShapeInput): Shape[] {
   const base = ruleShapes(input);
+  if (input.node.props.catalogGanttListHeader) {
+    const mid = input.rect.height / 2;
+    for (const shape of base) {
+      if (shape.type !== "text") continue;
+      shape.baseline = "middle";
+      shape.y = (mid - 1) / 2;
+    }
+    base.push({
+      type: "rect",
+      x: 0,
+      y: mid - 1,
+      width: input.rect.width,
+      height: 1,
+      fill: resolveToken("{color.border}", input.theme ?? "light") as string,
+    });
+  }
   const shapes = [
     ...base,
     ...linkOutShapes(input),
@@ -381,7 +397,7 @@ export function catalogRuleShapes(input: CatalogRuleShapeInput): Shape[] {
  */
 function treeCellChevronShapes(input: CatalogRuleShapeInput): Shape[] {
   const glyph = catalogTreeCellGlyph(input.node);
-  if (!glyph) return [];
+  if (!glyph || glyph.placeholder) return [];
   const start = Number(catalogBoxModel(input.node).padding?.left ?? 0);
   return [
     {
@@ -1006,7 +1022,7 @@ function ruleShapes(input: CatalogRuleShapeInput): Shape[] {
     const replaced = getSkiaPrimitive(key)?.(ctx);
     if (replaced) return replaced;
   }
-  const shellProps = CHILD_PROP_MERGE_TYPES.has(type)
+  let shellProps = CHILD_PROP_MERGE_TYPES.has(type)
     ? {
         ...props,
         children: undefined,
@@ -1015,6 +1031,16 @@ function ruleShapes(input: CatalogRuleShapeInput): Shape[] {
         placeholder: undefined,
       }
     : props;
+  if (type === "Cell" && catalogTreeCellGlyph(input.node)) {
+    // Direct cell text is painted by the rule shell. Child nodes already use the layout's inset.
+    shellProps = {
+      ...shellProps,
+      style: {
+        ...(shellProps.style as Record<string, unknown> | undefined),
+        paddingLeft: catalogBoxModel(input.node).padding?.left,
+      },
+    };
+  }
   const base = buildCatalogShapes(
     visual,
     paint,

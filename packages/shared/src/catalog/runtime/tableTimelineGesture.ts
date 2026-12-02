@@ -10,6 +10,14 @@ import {
   type ganttAccess,
 } from "./tableTimelineEditing";
 
+export const ganttResizeHitWidth = "min(5px, 24%)";
+export const ganttProgressHitWidth = "min(6px, 24%)";
+
+export function ganttProgressHitLeft(position: string) {
+  // Keep both resize handles reachable, even on short tasks at 0% or 100%.
+  return `clamp(${ganttResizeHitWidth}, calc(${position} - ${ganttProgressHitWidth} / 2), calc(100% - ${ganttResizeHitWidth} - ${ganttProgressHitWidth}))`;
+}
+
 export function useGanttDrag(
   bar: GanttBar | undefined,
   scene: GanttScene | undefined,
@@ -20,8 +28,8 @@ export function useGanttDrag(
   return useScheduleDrag((e: PointerEvent<HTMLElement>) => {
     if (!bar || !scene || !access) return;
     const edge = (e.target as Element).closest<HTMLElement>(
-      "[data-gantt-handle]",
-    )?.dataset.ganttHandle;
+      "[data-gantt-hit-area]",
+    )?.dataset.ganttHitArea;
     const mode = (edge ?? "move") as GanttGesture;
     if (
       (mode === "move" &&
@@ -39,7 +47,7 @@ export function useGanttDrag(
       css = el.style.cssText;
     const fill = el.querySelector<HTMLElement>("[data-gantt-progress]");
     const handle = el.querySelector<HTMLElement>(
-      '[data-gantt-handle="progress"]',
+      '[data-gantt-hit-area="progress"]',
     );
     const initialFill = fill?.style.width;
     const initialLeft = handle?.style.left;
@@ -105,8 +113,7 @@ export function useGanttDrag(
           const shown =
             Math.max(0, Math.min(1, (end - bar.x) / (bar.width || 1))) * 100;
           if (fill) fill.style.width = shown + "%";
-          if (handle)
-            handle.style.left = `clamp(5px, calc(${shown}% - 3px), calc(100% - 10px))`;
+          if (handle) handle.style.left = ganttProgressHitLeft(shown + "%");
           return;
         }
         el.style.outline = after.rejected ? "2px dashed var(--negative)" : "";

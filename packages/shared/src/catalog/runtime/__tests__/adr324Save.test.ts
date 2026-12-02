@@ -88,10 +88,8 @@ function harness(
   /** Runs as each request reaches the server (an edit while a save is on its way). */
   const beforeFetch: ((method: string) => void)[] = [];
   /** An answer given in place of the server's (a recheck endpoint that answers a list). */
-  const intercept: ((
-    method: string,
-    path: string,
-  ) => Response | undefined)[] = [];
+  const intercept: ((method: string, path: string) => Response | undefined)[] =
+    [];
   let at = 0;
   const keyOf = (row: Row) =>
     typeof row.id === "string" || typeof row.id === "number"
@@ -564,13 +562,23 @@ describe("ADR-324 G4 — 충돌", () => {
     const { stub, saver, edit, store } = harness(VERSIONED);
     edit("o1", { quantity: 8 });
     // (The first request reached the server; the one this save sees comes after it.)
-    stub.inject({ method: "PATCH", kind: "staleWrite", key: "o1", write: { quantity: 8 } });
+    stub.inject({
+      method: "PATCH",
+      kind: "staleWrite",
+      key: "o1",
+      write: { quantity: 8 },
+    });
     const result = await saver.save("orders");
-    expect(stub.log.find((entry) => entry.method === "PATCH")!.status).toBe(412);
+    expect(stub.log.find((entry) => entry.method === "PATCH")!.status).toBe(
+      412,
+    );
     expect(result.ok).toBe(true);
     expect(saver.rowState("orders", "o1")).toBeUndefined();
     expect(store.changes.has("o1")).toBe(false);
-    expect(store.rows.get("o1")?.row).toMatchObject({ quantity: 8, version: "v2" });
+    expect(store.rows.get("o1")?.row).toMatchObject({
+      quantity: 8,
+      version: "v2",
+    });
   });
 
   it("the site's language words the toast and the row's reason (English · Korean; a code, not a sentence, on the row — others in English)", async () => {
@@ -855,7 +863,9 @@ describe("ADR-324 round 3 — 판독 반례", () => {
 
   it("m15 — a server row whose key reads `row-1` is saved to its address", async () => {
     const { stub, saver, edit, writes } = harness(ROWS_SAVE, {
-      rows: [{ id: "row-1", name: "이전", quantity: 1, note: "", version: "v1" }],
+      rows: [
+        { id: "row-1", name: "이전", quantity: 1, note: "", version: "v1" },
+      ],
     });
     edit("row-1", { name: "새 이름" });
     const result = await saver.save("orders");
@@ -866,3 +876,56 @@ describe("ADR-324 round 3 — 판독 반례", () => {
     expect(stub.rows.get("row-1")!.name).toBe("새 이름");
   });
 });
+
+it.each(["body", "location"])(
+  "상위 작업 생성이 거절되면 자식을 보류하고 재시도 시 서버의 부모 키를 보낸다 (%s)",
+  async (response) => {
+    const { store, saver, intercept, nextSeq } = harness(ROWS_SAVE);
+    const ref = {
+      key: "draft-a",
+      field: "note",
+      valueField: "id",
+      usesStoreKey: true,
+    };
+    store.insert("draft-a", { id: "draft-a", name: "Parent" }, nextSeq(), {
+      kind: "append",
+      key: "draft-a",
+    });
+    store.insert(
+      "draft-b",
+      { id: "draft-b", name: "Child", note: "draft-a" },
+      nextSeq(),
+      { kind: "append", key: "draft-b" },
+      ref,
+    );
+    let rejected = true;
+    const posted: string[] = [];
+    intercept.push((method) => {
+      if (method !== "POST") return;
+      posted.push(method);
+      if (rejected) return new Response("{}", { status: 422 });
+      const id = posted.length === 2 ? "server-a" : "server-b";
+      return response === "location"
+        ? new Response(null, {
+            status: 201,
+            headers: { Location: "/orders/" + id },
+          })
+        : new Response(JSON.stringify({ id }), { status: 201 });
+    });
+    expect((await saver.save("orders")).ok).toBe(false);
+    expect(posted).toHaveLength(1);
+    expect(store.changes.size).toBe(2);
+    rejected = false;
+    expect((await saver.save("orders")).ok).toBe(true);
+    expect(posted).toHaveLength(3);
+    expect(store.knownRow("server-a")).toMatchObject({
+      id: "server-a",
+      name: "Parent",
+    });
+    expect(store.knownRow("server-b")).toMatchObject({
+      name: "Child",
+      note: "server-a",
+    });
+    expect(store.changes.size).toBe(0);
+  },
+);

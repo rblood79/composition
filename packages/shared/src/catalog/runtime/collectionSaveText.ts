@@ -26,6 +26,7 @@ export type SaveReasonCode =
   | "atomicPartial"
   | "missingInAnswer"
   | "keyRowDiffers"
+  | "parentNotSaved"
   | "keyNotFound";
 
 export type SaveMessageCode =
@@ -69,6 +70,7 @@ const SAVE_TEXT: Readonly<Record<string, SaveWords>> = {
       atomicPartial: "An all-or-nothing batch was applied in part",
       missingInAnswer: "The answer does not have this item",
       keyRowDiffers: "The row with the sent key has other values",
+      parentNotSaved: "Save the parent task before saving this task.",
       keyNotFound:
         "No row with the sent key — the server may have made it with another key",
     },
@@ -111,6 +113,7 @@ const SAVE_TEXT: Readonly<Record<string, SaveWords>> = {
       atomicPartial: "원자적 묶음이 일부만 반영",
       missingInAnswer: "응답에 그 항목이 없음",
       keyRowDiffers: "보낸 key 의 행이 다른 값",
+      parentNotSaved: "상위 작업을 먼저 저장해야 합니다.",
       keyNotFound:
         "보낸 key 로 찾지 못함 — 서버가 다른 key 로 만들었을 수 있음",
     },

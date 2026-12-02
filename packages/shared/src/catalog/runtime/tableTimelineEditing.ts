@@ -22,6 +22,7 @@ import { tableTimelineScene, type GanttEdits } from "./tableTimelineScene";
 export type GanttScene = NonNullable<ReturnType<typeof tableTimelineScene>>;
 export type GanttBar = NonNullable<ReturnType<GanttScene["bars"]["get"]>>;
 export interface GanttDraft {
+  color?: string;
   resource?: string;
   storeKey?: string;
   /** Exact instants distinguish the two occurrences of a repeated local hour. */
@@ -49,6 +50,7 @@ export function ganttDraft(
     storeKey: task.storeKey,
     resource: task.resource,
     instants: { start: start.instant, end: end?.instant },
+    color: task.color,
     title: task.title,
     start: wallText(start.wall, start.dateOnly),
     end: end ? wallText(end.wall, end.dateOnly) : "",
@@ -65,6 +67,20 @@ export function ganttBinding(
     "Gantt",
   );
 }
+/** A color change must not overwrite a date, title, parent key or another mapped role. */
+export function ganttColorWritable(binding: ReturnType<typeof ganttBinding>) {
+  if (!binding) return true;
+  const field = binding.roles?.color;
+  return (
+    !!field &&
+    binding.writable(field) &&
+    !Object.entries(binding.roles ?? {}).some(
+      ([role, key]) => role !== "color" && key === field,
+    ) &&
+    !Object.values(binding.hierarchy ?? {}).includes(field)
+  );
+}
+
 export function ganttAccess(
   binding: ReturnType<typeof ganttBinding>,
   scene: GanttScene,
@@ -82,6 +98,7 @@ export function ganttAccess(
     bar.kind !== "summary" &&
     (!binding || bar.task.storeKey !== undefined);
   return {
+    color: editable && ganttColorWritable(binding),
     resource: editable && !!binding?.writable(binding.roles?.resource),
     start: editable && dates,
     end: editable && dates && (!binding || !!binding.roles?.end),
@@ -267,7 +284,14 @@ export function saveGanttTask(
       local,
     );
   const bar = scene?.bars.get(key);
-  if (draft.rejected || !scene || !bar || !runtime || scene.readOnly)
+  if (
+    draft.rejected ||
+    !scene ||
+    !bar ||
+    bar.kind === "summary" ||
+    !runtime ||
+    scene.readOnly
+  )
     return false;
   const binding = ganttBinding(root, owner, runtime);
   if (!sameScheduleBinding(opened, binding)) return false;
@@ -277,7 +301,7 @@ export function saveGanttTask(
       ? draft.instants?.[key]
       : undefined;
   const changed = (
-    ["start", "end", "title", "progress", "resource"] as const
+    ["start", "end", "title", "progress", "resource", "color"] as const
   ).filter(
     (k) =>
       draft[k] !== original[k] ||
@@ -304,11 +328,12 @@ export function saveGanttTask(
   };
   const next = {
     ...bar.task,
+    color: changed.includes("color") ? draft.color : bar.task.color,
     resource: changed.includes("resource") ? draft.resource : bar.task.resource,
-    title: draft.title,
+    title: changed.includes("title") ? draft.title : bar.task.title,
     start: date("start"),
     end: date("end"),
-    progress: draft.progress,
+    progress: changed.includes("progress") ? draft.progress : bar.task.progress,
   };
   // A date-only start widens a timed end to the next midnight. When an hour edit needs
   // finer precision, represent the latest start at its actual midnight in the same write.
@@ -410,6 +435,7 @@ export function saveGanttTask(
         "resource",
         "color",
       ] as const) {
+        if (role === "color" && !ganttColorWritable(binding)) continue;
         const field = roles[role];
         if (field && next[role] != null && binding.writable(field))
           exception[field] = next[role];
@@ -565,11 +591,20 @@ export function createGanttSchedule(
     const fields: Record<string, unknown> = { [roles.start]: start };
     if (roles.end) fields[roles.end] = end;
     const filling = track !== undefined && !track.events;
-    for (const role of ["title", "progress"] as const) {
+    for (const role of ["title", "progress", "color"] as const) {
+      if (role === "color" && !ganttColorWritable(binding)) {
+        if (draft.color !== initial.color) return false;
+        continue;
+      }
       const field = roles[role],
         changed = initial[role] !== draft[role];
       if (changed && !writable(field)) return false;
-      if (field && writable(field) && (!filling || changed))
+      if (
+        field &&
+        writable(field) &&
+        draft[role] !== undefined &&
+        (!filling || changed)
+      )
         fields[field] = draft[role];
     }
     if (track?.events) {
@@ -607,6 +642,7 @@ export function createGanttSchedule(
         end,
         title: draft.title,
         progress: draft.progress,
+        color: draft.color,
       };
       const { events = [track], ...row } = track;
       runtime.setRuntimeProps(owner, {
@@ -618,6 +654,7 @@ export function createGanttSchedule(
     } else {
       const next = {
         ...track,
+        color: draft.color ?? track.color,
         start,
         end,
         title: draft.title,

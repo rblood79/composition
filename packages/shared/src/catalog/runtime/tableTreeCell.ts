@@ -15,6 +15,8 @@ export const CATALOG_TREE_CELL_GAP = 4;
 
 export interface CatalogTreeCellGlyph {
   readonly expanded: boolean;
+  readonly placeholder: boolean;
+  readonly indent: number;
   /** The chevron's size — `1em` of the cell's font. */
   readonly fontSize: number;
   /** The button's square — `1lh` of the cell's font. */
@@ -28,7 +30,9 @@ export function catalogTreeCellGlyph(
   node: Pick<CatalogConsumerNode, "props" | "visual">,
 ): CatalogTreeCellGlyph | undefined {
   const mark = node.props[CATALOG_TREE_CELL_PROP];
-  if (mark !== "open" && mark !== "closed") return undefined;
+  const depth = node.props.catalogGanttTreeDepth;
+  const placeholder = mark !== "open" && mark !== "closed";
+  if (placeholder && typeof depth !== "number") return undefined;
   const fontSize = Number(node.visual.fontSize);
   if (!Number.isFinite(fontSize) || fontSize <= 0) return undefined;
   // (A record's line height is a ratio of its font size — a px text is its length.)
@@ -44,6 +48,8 @@ export function catalogTreeCellGlyph(
     ) / 100;
   return {
     expanded: mark === "open",
+    placeholder,
+    indent: typeof depth === "number" ? depth * 16 : 0,
     fontSize,
     lineHeight,
     reserve: lineHeight + CATALOG_TREE_CELL_GAP,

@@ -1,3 +1,4 @@
+import { authoredGanttViewOf, GANTT_VIEW_ID } from "../document/ganttIdentity";
 import type {
   AuthoredValue,
   BreakpointName,
@@ -1358,6 +1359,17 @@ function rowDetailIds(draft: CommandDraft, rowId: NodeId): NodeId[] {
       (id) => positionType(draft, { kind: "node", id }) === "Row",
     );
 }
+
+/** A Gantt's nested tasks have the same columns as its root rows. */
+function taskRowsOf(draft: CommandDraft, roots: NodeParent[]): NodeParent[] {
+  const visit = (row: NodeParent): NodeParent[] => [
+    row,
+    ...partChildren(draft, row)
+      .filter((part) => positionType(draft, part) === "Row")
+      .flatMap(visit),
+  ];
+  return roots.flatMap(visit);
+}
 function spanSum(draft: CommandDraft, cells: readonly NodeParent[]): number {
   return cells.reduce((sum, cell) => sum + cellSpanAt(draft, cell), 0);
 }
@@ -1403,7 +1415,10 @@ export function tableAlignedIn(
   const groups = tableRowGroupsOf(draft, header);
   const columns = partChildren(draft, header);
   const rowsOf = (group: NodeParent) =>
-    partChildren(draft, group).map((row) => ({
+    (table.definitionId === GANTT_VIEW_ID && !table.binding
+      ? taskRowsOf(draft, partChildren(draft, group))
+      : partChildren(draft, group)
+    ).map((row) => ({
       row,
       cells: rowCells(draft, row),
     }));
@@ -1439,7 +1454,11 @@ function tableColumnGrid(draft: CommandDraft, column: NodeParent) {
   const columns = partChildren(draft, header);
   // (The body's rows and a totals row's — ADR-315 Phase 5 증분 5c.)
   const rows = tableRowGroupsOf(draft, header)
-    .flatMap((group) => partChildren(draft, group))
+    .flatMap((group) =>
+      table.kind !== "page" && authoredGanttViewOf(draft.reader, table)
+        ? taskRowsOf(draft, partChildren(draft, group))
+        : partChildren(draft, group),
+    )
     .flatMap((row) => {
       const cells = rowCells(draft, row);
       return spanSum(draft, cells) === columns.length ? [{ row, cells }] : [];
@@ -1783,7 +1802,14 @@ export const insertTableColumns =
     ]);
     // (The body's rows and a totals row's footer's — ADR-315 Phase 5 증분 5c.)
     for (const body of tableRowGroupsOf(draft, input.header)) {
-      const rows = ensureChildList(draft, body, input.newId);
+      const roots = ensureChildList(draft, body, input.newId);
+      const rows =
+        body.kind !== "page" && authoredGanttViewOf(draft.reader, body)
+          ? taskRowsOf(
+              draft,
+              roots.map((id) => ({ kind: "node", id })),
+            ).map((row) => positionId(row) as NodeId)
+          : roots;
       if (input.replace) {
         // ADR-277 Decision 2 (R2): the static rows follow the new columns — each row's own cells
         // go and it gets one empty cell per new column, so the Table stays aligned (RAC throws on a
@@ -2041,15 +2067,28 @@ export const insertTableRow =
   (input: {
     body: NodeParent;
     /** A row record holding `columnCount` cells. */
-    buildRow: (columnCount: number) => { entries: NodeEntry[]; rootId: NodeId };
+    buildRow: (
+      columnCount: number,
+      columnKeys: readonly string[],
+    ) => { entries: NodeEntry[]; rootId: NodeId };
     newId: NewId;
     label?: string;
   }): CatalogCommand =>
   (reader) => {
     const draft = new CommandDraft(reader);
-    if (positionType(draft, input.body) !== "TableBody")
+    const nested =
+      positionType(draft, input.body) === "Row" &&
+      input.body.kind !== "page" &&
+      authoredGanttViewOf(reader, input.body);
+    if (!nested && positionType(draft, input.body) !== "TableBody")
       fail("NOT_A_TABLE_BODY", positionId(input.body));
-    const owner = parentOf(draft, input.body);
+    let body = input.body;
+    while (positionType(draft, body) === "Row") {
+      const outer = parentOf(draft, body);
+      if (!outer) return fail("NOT_A_TABLE_BODY", positionId(body));
+      body = outer;
+    }
+    const owner = parentOf(draft, body);
     if (!owner || !TABLE_OWNERS.has(positionType(draft, owner)))
       fail("NOT_A_TABLE_VIEW", positionId(input.body));
     // (ADR-310 Phase 4: a bound Table takes rows too — static ones beside its Row template.)
@@ -2062,14 +2101,19 @@ export const insertTableRow =
     const columnCount = columns.length;
     const rows = ensureChildList(draft, input.body, input.newId);
     if (
-      !rows.every(
-        (row) =>
-          spanSum(draft, rowCells(draft, { kind: "node", id: row })) ===
-          columnCount,
-      )
+      !rows
+        .filter((id) => positionType(draft, { kind: "node", id }) === "Row")
+        .every(
+          (row) =>
+            spanSum(draft, rowCells(draft, { kind: "node", id: row })) ===
+            columnCount,
+        )
     )
       fail("TABLE_ROWS_NOT_ALIGNED", positionId(input.body));
-    const built = input.buildRow(columnCount);
+    const built = input.buildRow(
+      columnCount,
+      columns.map((column, i) => columnKey(reader, column, i)),
+    );
     const cellIds =
       built.entries.find((entry) => entry.id === built.rootId)?.children ?? [];
     for (const entry of built.entries) {

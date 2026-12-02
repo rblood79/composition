@@ -393,9 +393,12 @@ export interface GradientShape {
      * 있으면 `angle` 대신.
      */
     to?: "bottom right";
+    /** Linear tile from the local origin, in CSS pixels. */
+    repeatVector?: [number, number];
     stops: Array<{
       offset: number; // 0-1
       color: ColorValue;
+      alpha?: number;
     }>;
   };
   /**

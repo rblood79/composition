@@ -492,9 +492,12 @@ export const CatalogDomNode = memo(function CatalogDomNode({
       ? catalogWindowRowPending(windowRow, rowShape, nestedRows)
       : null;
   context.onNodeRender?.(id);
+  const override = runtime?.overrideOf(id);
   const { rendered: overridden, styleOverride } = withOverride(
     node,
-    runtime?.overrideOf(id),
+    node.props.catalogGanttPeriodLabel && context.ganttPeriodLabel
+      ? { children: context.ganttPeriodLabel, ...override }
+      : override,
   );
   // ADR-281 Decision 3 — the flags a page root · frame passes down (ORed into the receiver's props).
   const inheritedProps = catalogInheritedFlags(
@@ -509,8 +512,12 @@ export const CatalogDomNode = memo(function CatalogDomNode({
           ...overridden,
           props: inheritedProps,
         } as CatalogConsumerNode);
-  const draw = (record: CatalogConsumerNode) =>
-    imageCoordinated(record, drawElement(record));
+  const draw = (record: CatalogConsumerNode) => {
+    const element = imageCoordinated(record, drawElement(record));
+    return element && context.ganttControl
+      ? context.ganttControl(record, element)
+      : element;
+  };
   // S2 `CardView.tsx`: its GridList inside an `ImageCoordinator` (부록 D.2, 2026-11-24) — around the
   // finished element, so the rules' handlers · HTML id · state styles still reach the GridList.
   const imageCoordinated = (

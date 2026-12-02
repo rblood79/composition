@@ -1,3 +1,5 @@
+import { authoredGanttViewOf } from "../../../../../packages/shared/src/catalog/document/ganttIdentity";
+import { ganttWords } from "../../../../../packages/shared/src/catalog/document/ganttLabels";
 import { COLLECTION_ITEM_PARTS } from "../../../../../packages/shared/src/catalog/document/collectionItems";
 import {
   COLLECTION_FAMILIES,
@@ -150,6 +152,8 @@ function itemTypesOf(
     return cardPart(graph, position) ? CARD_PART_ITEM_TYPES[type] : [];
   if (type === "TableHeader") return ["Column"];
   if (type === "TableBody") return ["Row"];
+  if (type === "Row" && authoredGanttViewOf(graph, position.target))
+    return ["Row"];
   const group = GROUP_ITEM_TYPES[type];
   // A group's items go to an owned group or a group instance (`insertGroupItem` takes a node).
   if (group) return position.target.kind === "node" ? group : [];
@@ -526,6 +530,7 @@ export function catalogItemInsertChoices(
       });
     }
     if (itemType === "Row") {
+      const gantt = authoredGanttViewOf(graph, position.target);
       const row = rows.find(
         (child) => typeOf(graph, child.definitionId) === "Row",
       );
@@ -539,23 +544,42 @@ export function catalogItemInsertChoices(
         catalogPaletteDefinitionId(graph.library, "Cell");
       return insertTableRow({
         body: parent,
-        buildRow: (columnCount) => {
-          const cells = Array.from({ length: columnCount }, () =>
-            entry(cellDefinition, "Cell"),
+        buildRow: (columnCount, keys) => {
+          const title = catalogSiteLanguage(graph).startsWith("ko")
+            ? ganttWords.ko.title
+            : ganttWords.en.title;
+          const cells = Array.from({ length: columnCount }, (_, i) =>
+            gantt
+              ? entry(catalogTypeDefinitionId("Cell"), "Cell", {
+                  children: keys[i] === "task" ? title : "",
+                })
+              : entry(cellDefinition, "Cell"),
           );
           // (A plain Row like the palette's: a reusable row — a project component — brings its
           // own cells, ADR-256 Phase 5 Round 13.)
           const next = entry(
-            rows.find(
-              (child) =>
-                typeOf(graph, child.definitionId) === "Row" &&
-                child.definitionId.startsWith("lib:"),
-            )?.definitionId ?? catalogPaletteDefinitionId(graph.library, "Row"),
+            gantt
+              ? catalogTypeDefinitionId("Row")
+              : (rows.find(
+                  (child) =>
+                    typeOf(graph, child.definitionId) === "Row" &&
+                    child.definitionId.startsWith("lib:"),
+                )?.definitionId ??
+                  catalogPaletteDefinitionId(graph.library, "Row")),
             "Row",
             undefined,
             cells.map((cell) => cell.id),
           );
-          return { entries: [next, ...cells], rootId: next.id };
+          const task = gantt
+            ? {
+                ...next,
+                props: {
+                  ...next.props,
+                  id: { kind: "set" as const, value: next.id },
+                },
+              }
+            : next;
+          return { entries: [task, ...cells], rootId: next.id };
         },
         newId,
       });

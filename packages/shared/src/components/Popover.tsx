@@ -4,9 +4,9 @@ import {
   PopoverProps as AriaPopoverProps,
 } from "react-aria-components/Popover";
 import { composeRenderProps } from "react-aria-components/composeRenderProps";
+import { DialogTriggerScope } from "./DialogTrigger.runtime";
 import { ContentFocusScope } from "./ContentFocusScope";
 import type { ComponentSize } from "../types";
-
 
 export interface PopoverProps extends Omit<AriaPopoverProps, "children"> {
   children: React.ReactNode;
@@ -100,7 +100,9 @@ export function Popover({
         autoFocus={autoFocus}
         restoreFocus={restoreFocus}
       >
-        {children}
+        <DialogTriggerScope.Provider value={false}>
+          {children}
+        </DialogTriggerScope.Provider>
       </ContentFocusScope>
     </AriaPopover>
   );

@@ -20,6 +20,7 @@ import {
 import type { NewId } from "./materialize";
 import { duplicateNodes, removeTargets } from "./structure";
 import { catalogInSelectValue } from "../document/selectValueShape";
+import { GANTT_VIEW_ID } from "../document/ganttIdentity";
 
 /**
  * ADR-310 Decision 2 — how a list that already holds items takes its data: `template` = its first
@@ -65,7 +66,8 @@ export function catalogRowItemGroups(
   const isItem = (type: string) =>
     ownerType === "Cascader"
       ? type === "CascaderItem"
-      : CATALOG_ROW_ITEM_TYPES.has(type) || GROUP_REPEAT_ITEMS[type] === ownerType;
+      : CATALOG_ROW_ITEM_TYPES.has(type) ||
+        GROUP_REPEAT_ITEMS[type] === ownerType;
   const walk = (position: CatalogPosition) => {
     const rows = childPositions(reader, position);
     const items = rows.filter((row) => isItem(typeOf(reader, row)));
@@ -193,6 +195,20 @@ export const markRowTemplates =
       run(() => ({ label, ops: draft.ops() }));
     };
     const levels = tabs ? [tabs] : groups;
+    const mark = (id: NodeId) => {
+      const owner = stage.getEntry(input.ownerId);
+      if (owner?.kind === "node" && owner.definitionId === GANTT_VIEW_ID) {
+        // The repeated task takes its children from the collection's hierarchy.
+        // In keep mode only the copy becomes a template.
+        const children = childPositions(stage, nodePosition(stage, id))
+          .filter((child) => typeOf(stage, child) === "Row")
+          .map((child) => child.target);
+        if (children.length) run(removeTargets({ targets: children }));
+      }
+      const draft = new CommandDraft(stage);
+      markTemplate(draft, input.ownerId, id);
+      run(() => ({ label, ops: draft.ops() }));
+    };
     if ((input.mode ?? "template") === "keep") {
       const newId = input.newId;
       if (!newId) return fail("NEW_ID_REQUIRED", input.ownerId);
@@ -207,9 +223,7 @@ export const markRowTemplates =
         );
         const copy = plan.selectAfter?.[0];
         if (!copy) continue;
-        const draft = new CommandDraft(stage);
-        markTemplate(draft, input.ownerId, copy);
-        run(() => ({ label, ops: draft.ops() }));
+        mark(copy);
         if (tabs) markPanels(copy);
       }
       return { label, ops };
@@ -218,9 +232,7 @@ export const markRowTemplates =
     for (const group of levels) {
       const [first, ...rest] = group;
       if (!first) continue;
-      const draft = new CommandDraft(stage);
-      markTemplate(draft, input.ownerId, (first.target as { id: NodeId }).id);
-      run(() => ({ label, ops: draft.ops() }));
+      mark((first.target as { id: NodeId }).id);
       if (tabs) markPanels((first.target as { id: NodeId }).id);
       drop.push(...rest.map((position) => position.target));
     }
@@ -288,8 +300,7 @@ export const setRowTemplate =
             ? reader.library.templates.get(templateId as never)?.definitionId
             : (
                 reader.getEntry(templateId) as
-                  | { definitionId?: NodeEntry["definitionId"] }
-                  | undefined
+                  { definitionId?: NodeEntry["definitionId"] } | undefined
               )?.definitionId,
       )
     ) {

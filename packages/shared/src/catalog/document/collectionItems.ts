@@ -185,6 +185,7 @@ export const COLLECTION_TYPE_TABLE: readonly CollectionTypeRow[] = [
     owner: "Table",
     list: "TableBody",
     item: "Row",
+    recursive: true,
     insert: false,
     repeat: true,
     selects: true,

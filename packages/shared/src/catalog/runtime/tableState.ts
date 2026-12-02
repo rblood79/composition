@@ -46,7 +46,6 @@ export const GANTT_FEATURES = [
   "move",
   "resize",
   "create",
-  "checkboxes",
   "today",
   "weekends",
   "reorder",
@@ -82,8 +81,8 @@ export const TABLE_TIMELINE_SCALES = [
   "quarter",
   "year",
 ] as const;
-const TIMELINE_ZOOM_MIN = 0.5,
-  TIMELINE_ZOOM_MAX = 3,
+export const TIMELINE_ZOOM_MIN = 0.5;
+const TIMELINE_ZOOM_MAX = 3,
   TIMELINE_ZOOM_STEP = 0.25;
 const clampTimelineZoom = (zoom: number) =>
   Math.max(TIMELINE_ZOOM_MIN, Math.min(TIMELINE_ZOOM_MAX, zoom));
@@ -92,6 +91,8 @@ export const tableTimelineZoomStep = (zoom: number, direction: 1 | -1) =>
   clampTimelineZoom(zoom + direction * TIMELINE_ZOOM_STEP);
 
 export interface CatalogTableState {
+  /** Tasks entered in an unbound running Gantt, scoped to this session like its schedule edits. */
+  readonly ganttTasks?: readonly GanttTaskItem[];
   readonly timeline?: TableTimelineState;
   // data slices — translated into the view query (breakdown §4.3)
   readonly sort?: readonly CatalogTableSortItem[];
@@ -124,6 +125,12 @@ export interface CatalogTableState {
     readonly anchor: CatalogTableCell;
     readonly focus: CatalogTableCell;
   }[];
+}
+export interface GanttTaskItem {
+  readonly color?: string;
+  key: string;
+  title: string;
+  parent?: string;
 }
 
 /** A Table record without state (every slice the authored default). */
@@ -160,6 +167,8 @@ const REMEMBERED_SLICES = [
 
 /** What the rules read of a Table: its authored columns and the switches its author set. */
 export interface CatalogTableShape {
+  /** An empty expansion is an explicit collapse of the initially open authored Gantt groups. */
+  readonly expandsGroupsByDefault?: boolean;
   /** The authored Columns in document order, by Column key. */
   readonly columns: readonly {
     readonly key: string;
@@ -259,6 +268,19 @@ function sliceOf(
     shape.columns.some((column) => column.key === key);
   const columns = (list: unknown) => strings(list)?.filter(has);
   switch (slice) {
+    case "ganttTasks":
+      if (!shape.expandsGroupsByDefault || !Array.isArray(value)) return;
+      return value.every(
+        (task) =>
+          isRecord(task) &&
+          typeof task.key === "string" &&
+          (task.color === undefined || typeof task.color === "string") &&
+          typeof task.title === "string" &&
+          task.title.trim() &&
+          (task.parent === undefined || typeof task.parent === "string"),
+      )
+        ? value
+        : undefined;
     case "sort": {
       const sort = sortOf(value, has, shape);
       return sort && (sort.length ? sort : null);
@@ -405,6 +427,7 @@ function sliceOf(
     case "expandedKeys":
     case "selectedKeys": {
       const keys = keysOf(value);
+      if (slice === "expandedKeys" && shape.expandsGroupsByDefault) return keys;
       return keys === undefined ? undefined : keys.length ? keys : null;
     }
     case "pinnedRows": {
@@ -440,6 +463,7 @@ function sliceOf(
 }
 
 const SLICES = [
+  "ganttTasks",
   ...CATALOG_TABLE_DATA_SLICES,
   ...CATALOG_TABLE_COLUMN_SLICES,
   "expandedKeys",

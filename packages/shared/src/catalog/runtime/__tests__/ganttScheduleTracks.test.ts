@@ -37,6 +37,45 @@ function scene(
 }
 const ms = Date.parse;
 describe("ReUI Radix Gantt 일정 계약", () => {
+  it("이전 일정 편집이나 반복 설정이 자식이 생긴 행을 다시 편집 가능한 막대로 만들 수 없다", () => {
+    const parent = t("parent", "2026-11-23", "2026-11-25", {
+      summary: true,
+      recurrence: "FREQ=DAILY;COUNT=3",
+    });
+    const child = t("child", "2026-11-24", "2026-11-26", {
+      parentKey: "parent",
+    });
+    const edits = {
+      parent: {
+        summary: false,
+        events: [t("older-event", "2026-11-23", "2026-11-24")],
+      },
+      child: { progress: 75 },
+    };
+    for (const collapsed of [false, true]) {
+      const source = {
+        scale: "week",
+        start: "2026-11-23",
+        rows: collapsed ? [parent] : [parent, child],
+        summaryRows: collapsed ? [child] : [],
+      };
+      const scene = tableTimelineScene(
+        {
+          catalogTimelineZone: "UTC",
+          catalogTimelineSource: JSON.stringify(source),
+        },
+        "en-US",
+        0,
+        edits,
+      )!;
+      expect(scene.byTrack.get("parent")).toEqual(["parent"]);
+      expect(scene.bars.get("parent")).toMatchObject({
+        kind: "summary",
+        task: { progress: 75, start: "2026-11-24T00:00:00.000Z" },
+      });
+      expect(scene.trackOf.get("parent")?.events).toBeUndefined();
+    }
+  });
   it("같은 자원의 겹치는 일정만 다른 레인을 쓰고, 저장 키와 계획 대비 차이를 보존한다", () => {
     const a = t("a", "2026-11-23", "2026-11-26", {
       storeKey: "inner-a",

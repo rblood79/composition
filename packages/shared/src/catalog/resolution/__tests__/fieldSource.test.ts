@@ -1,6 +1,10 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { documentOf, node, PAGE } from "../../commands/__tests__/fixture";
 import { buildCodeCatalogLibrary } from "../../document/codeCatalogLibrary";
+import {
+  GANTT_GROUP_TEMPLATE,
+  ganttNavPart,
+} from "../../document/ganttIdentity";
 import { REUSABLE_ORIGIN_DEFINITIONS } from "../../document/generated/reusableOriginLibrary";
 import { CatalogGraph } from "../../document/graph";
 import type {
@@ -111,7 +115,16 @@ describe("ADR-248 Phase 4c prop sources", () => {
       "_columnHidden",
       "catalogTimelinePart",
       "catalogGanttTreeRow",
+      "catalogGanttTreeDepth",
+      "_treeCell",
+      "_cellLine",
+      "_cellLines",
+      "_treeColumn",
+      "_expandedKeys",
       "catalogGanttSplitter",
+      "catalogGanttListHeader",
+      "catalogGanttNavigation",
+      "catalogGanttPeriodLabel",
     ]);
     const compare = (
       target: EditTarget,
@@ -146,10 +159,22 @@ describe("ADR-248 Phase 4c prop sources", () => {
         )
           continue;
         const reading = readPropSource(graph, target, key);
+        // Gantt's scale and period labels display the active view. The Inspector reads
+        // the SelectValue or Button's authored label at these same addresses.
+        if (
+          key === "children" &&
+          !reading.own &&
+          (record.props.catalogGanttPeriodLabel === true ||
+            ganttNavPart(record.sourceId) === "scale-value")
+        )
+          continue;
         // Table projection marks are generated after authored properties have resolved.
         if (
           !reading.source &&
           (projectedTableProps.has(key) ||
+            (key === "aria-label" &&
+              (record.props.catalogGanttNavigation === true ||
+                record.sourceId === GANTT_GROUP_TEMPLATE)) ||
             (typeName === "Column" &&
               key === "isMenu" &&
               catalogColumnHasMenu(record.props, undefined)))

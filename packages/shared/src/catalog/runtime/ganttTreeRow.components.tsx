@@ -1,7 +1,7 @@
 import { useRef, type ReactNode } from "react";
+import { Icon } from "../../components/Icon";
 import { useScheduleDrag } from "./scheduleDrag";
 import { usePress } from "react-aria/usePress";
-import { Checkbox } from "react-aria-components/Checkbox";
 import { useDrag } from "react-aria/useDrag";
 import { useDrop } from "react-aria/useDrop";
 import { useCatalogLocalized } from "./localizedStrings";
@@ -87,7 +87,7 @@ export default function GanttTreeRow({
       },
     };
   });
-  const { dragProps, dragButtonProps } = useDrag({
+  const { dragProps, dragButtonProps, isDragging } = useDrag({
     isDisabled: !enabled,
     getItems: () => [
       {
@@ -133,8 +133,7 @@ export default function GanttTreeRow({
       style={{
         display: "inline-flex",
         alignItems: "center",
-        gap: 3,
-        marginInlineEnd: 3,
+        position: "relative",
         outline: isDropTarget ? "2px solid var(--accent)" : undefined,
       }}
       aria-label={row.title}
@@ -154,26 +153,17 @@ export default function GanttTreeRow({
             pressProps.onClick?.(e);
           }}
           type="button"
+          className="catalog-row-drag-handle"
+          data-dragging={isDragging || undefined}
           ref={grip}
           aria-label={text.reorder + " · " + row.title}
-          style={{
-            cursor: "grab",
-            border: 0,
-            padding: "0 2px",
-            background: "transparent",
-            color: "var(--fg-muted)",
-            touchAction: "none",
-          }}
         >
-          ⠿
+          <Icon
+            iconName="grip-vertical"
+            aria-hidden="true"
+            style={{ width: 12, height: 12 }}
+          />
         </button>
-      )}
-      {!row.summary && !scene.hidden.has("checkboxes") && (
-        <Checkbox slot="selection" aria-label={row.title}>
-          {({ isSelected }) => (
-            <span aria-hidden="true">{isSelected ? "☑" : "☐"}</span>
-          )}
-        </Checkbox>
       )}
       {children}
     </span>

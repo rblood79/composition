@@ -1,11 +1,28 @@
-import { GANTT_METRICS } from "../rule/tableTimeline";
+import {
+  GANTT_GROUP_ID,
+  GANTT_VIEW_ID,
+  GANTT_NAV_ID,
+  GANTT_GROUP_TEMPLATE,
+  GANTT_NAV_TEMPLATE,
+} from "./ganttIdentity";
+export {
+  GANTT_GROUP_ID,
+  GANTT_VIEW_ID,
+  GANTT_NAV_ID,
+  GANTT_GROUP_TEMPLATE,
+  GANTT_NAV_TEMPLATE,
+  ganttNavPart,
+} from "./ganttIdentity";
+import { ganttWords } from "./ganttLabels";
+import { GANTT_FEATURES, TABLE_TIMELINE_SCALES } from "../runtime/tableState";
 import type { LibraryDefinition, LibraryTemplateNode } from "./types";
 
 /** Keep the original table identity for bindings, virtual windows and saved edits. */
 const root = "lib:template:component-gantt" as const;
+const headerHeight = 2 * 32;
 const id = (part: string) => (part ? (`${root}__${part}` as const) : root);
 export const GANTT_DEFINITION: LibraryDefinition = {
-  id: "lib:definition:origin-component-gantt",
+  id: GANTT_VIEW_ID,
   name: "GanttView",
   mode: "composite",
   accepts: {},
@@ -14,11 +31,6 @@ export const GANTT_DEFINITION: LibraryDefinition = {
   stateRules: {},
   templateRootId: root,
 };
-export const GANTT_GROUP_ID = "lib:definition:origin-component-gantt-chart";
-export const GANTT_VIEW_ID = GANTT_DEFINITION.id;
-export const GANTT_NAV_ID = "lib:definition:gantt-nav";
-export const GANTT_GROUP_TEMPLATE = "lib:template:component-gantt-chart";
-export const GANTT_NAV_TEMPLATE = "lib:template:gantt-nav";
 
 export const GANTT_GROUP_DEFINITIONS: readonly LibraryDefinition[] = [
   {
@@ -36,14 +48,60 @@ export const GANTT_GROUP_DEFINITIONS: readonly LibraryDefinition[] = [
 ];
 const columns = [
   ["task", "Task", 200],
+  ["timeline", "Timeline", 560],
   ["start", "Start", 120],
   ["end", "End", 120],
-  ["timeline", "Timeline", 560],
 ] as const;
-const sample = [
-  ["planning", "Planning", "2026-11-23", "2026-11-26", 40],
-  ["review", "Review", "2026-11-26", "2026-11-26", 0],
-] as const;
+interface SampleTask {
+  key: string;
+  title: string;
+  start?: string;
+  end?: string;
+  progress?: number;
+  children?: SampleTask[];
+}
+const sample: SampleTask[] = [
+  {
+    key: "planning",
+    title: "Planning",
+    children: [
+      {
+        key: "brief",
+        title: "Project brief",
+        start: "2026-11-23",
+        end: "2026-11-25",
+        progress: 60,
+      },
+      {
+        key: "scope",
+        title: "Scope review",
+        start: "2026-11-25",
+        end: "2026-11-26",
+        progress: 0,
+      },
+    ],
+  },
+  {
+    key: "design",
+    title: "Design",
+    children: [
+      {
+        key: "wireframes",
+        title: "Wireframes",
+        start: "2026-11-24",
+        end: "2026-11-26",
+        progress: 40,
+      },
+      {
+        key: "visual-design",
+        title: "Visual design",
+        start: "2026-11-26",
+        end: "2026-11-28",
+      },
+    ],
+  },
+  { key: "review", title: "Review", start: "2026-11-26", end: "2026-11-26" },
+];
 function part(
   key: string,
   type: string,
@@ -58,6 +116,136 @@ function part(
     visual: {},
   };
 }
+type Word = keyof typeof ganttWords.en;
+const navId = (key: string) => `${GANTT_NAV_TEMPLATE}__${key}` as const;
+function navPart(
+  key: string,
+  type: string,
+  children: string[] = [],
+  props: LibraryTemplateNode["props"] = {},
+  word?: Word,
+): LibraryTemplateNode {
+  return {
+    id: navId(key),
+    definitionId: `lib:definition:${type}`,
+    children: children.map(navId),
+    props: { ...props, ...(word ? { children: ganttWords.en[word] } : {}) },
+    ...(word
+      ? { localizedProps: { children: { ko: ganttWords.ko[word] } } }
+      : {}),
+    visual: {},
+  };
+}
+function navButton(
+  key: string,
+  icon?: string,
+  word?: Word,
+): LibraryTemplateNode {
+  return {
+    ...navPart(key, "origin-component-button", [], {
+      variant: "secondary",
+      size: "S",
+      icon: icon ?? "",
+      label: word ? ganttWords.en[word] : "",
+    }),
+    ...(word ? { localizedProps: { label: { ko: ganttWords.ko[word] } } } : {}),
+  };
+}
+const settings: [string, Word][] = [
+  ...(
+    [
+      ...TABLE_TIMELINE_SCALES,
+      "plus",
+      "minus",
+      "today",
+      "prev",
+      "next",
+      "inside",
+      "outside",
+      "auto",
+      "vertical",
+      "both",
+      "none",
+      "reset",
+    ] as const
+  ).map((key): [string, Word] => [key, key]),
+  ...GANTT_FEATURES.filter((key) => key !== "grid").map(
+    (key): [string, Word] => [
+      "toggle-" + key,
+      key === "create" ? "createSlot" : key === "today" ? "todayMarker" : key,
+    ],
+  ),
+];
+const navParts: LibraryTemplateNode[] = [
+  navButton("today", undefined, "today"),
+  {
+    ...navPart("scale", "type-Select", ["scale-button", "scale-popover"], {
+      placeholder: "Time scale",
+      defaultValue: "week",
+      size: "S",
+    }),
+    visual: { width: 90 },
+  },
+  navPart("scale-button", "type-Button", ["scale-value", "scale-chevron"], {
+    variant: "secondary",
+    size: "S",
+  }),
+  navPart("scale-value", "type-SelectValue"),
+  navPart("scale-chevron", "type-Icon", [], {
+    iconName: "chevron-down",
+    size: "XS",
+  }),
+  navPart("scale-popover", "type-Popover", ["scales"]),
+  navPart(
+    "scales",
+    "type-ListBox",
+    TABLE_TIMELINE_SCALES.map((key) => "scale-" + key),
+  ),
+  ...TABLE_TIMELINE_SCALES.map((key) =>
+    navPart("scale-" + key, "type-ListBoxItem", [], { id: key }, key),
+  ),
+  {
+    ...navPart("period-header", "type-CalendarHeader", [
+      "prev",
+      "date-trigger",
+      "next",
+    ]),
+    layout: { display: "flex", flexDirection: "row", alignItems: "center" },
+    visual: { gap: 4 },
+  },
+  navButton("prev", "chevron-left"),
+  navPart("date-trigger", "type-DialogTrigger", ["period", "date-popover"]),
+  navPart("period", "origin-component-button", [], {
+    variant: "secondary",
+    size: "S",
+    label: "Date",
+  }),
+  navPart("date-popover", "type-Popover", ["date-dialog"]),
+  navPart("date-dialog", "type-Dialog", ["calendar"]),
+  navPart("calendar", "origin-component-calendar"),
+  navButton("next", "chevron-right"),
+  navButton("minus", "minus"),
+  navButton("plus", "plus"),
+  navPart("settings-trigger", "type-MenuTrigger", [
+    "settings",
+    "settings-popover",
+  ]),
+  navButton("settings", "ellipsis"),
+  navPart("settings-popover", "type-Popover", ["menu"]),
+  navPart(
+    "menu",
+    "type-Menu",
+    settings.map(([key]) => "option-" + key),
+  ),
+  ...settings.flatMap(([key, word]) => [
+    navPart("option-" + key, "type-MenuItem", ["option-text-" + key], {
+      id: key,
+    }),
+    navPart("option-text-" + key, "text", [], { slot: "label" }, word),
+  ]),
+  navButton("create", "calendar-plus"),
+  navButton("addTask", undefined, "addTask"),
+];
 export const GANTT_GROUP_PARTS = [
   {
     id: GANTT_GROUP_TEMPLATE,
@@ -78,7 +266,16 @@ export const GANTT_GROUP_PARTS = [
   {
     id: GANTT_NAV_TEMPLATE,
     definitionId: "lib:definition:type-Toolbar",
-    children: [],
+    children: [
+      "today",
+      "scale",
+      "period-header",
+      "minus",
+      "plus",
+      "settings-trigger",
+      "create",
+      "addTask",
+    ].map(navId),
     props: { orientation: "horizontal" },
     layout: {
       display: "flex",
@@ -86,7 +283,7 @@ export const GANTT_GROUP_PARTS = [
       alignItems: "center",
       flexShrink: "0",
     },
-    visual: { width: "100%", height: 32, gap: GANTT_METRICS.navGap },
+    visual: { width: "100%", height: "fit-content", gap: 4 },
   },
   {
     id: `${GANTT_GROUP_TEMPLATE}__view`,
@@ -98,22 +295,56 @@ export const GANTT_GROUP_PARTS = [
   },
 ] as const satisfies readonly LibraryTemplateNode[];
 
+function selectionCheckbox(key: string): LibraryTemplateNode {
+  return {
+    ...part(key, "Checkbox", { slot: "selection", children: "" }),
+    definitionId: "lib:definition:origin-component-checkbox",
+  };
+}
+
+function taskTemplates(task: SampleTask): LibraryTemplateNode[] {
+  const {
+    key,
+    title,
+    start = "",
+    end = "",
+    progress = 0,
+    children = [],
+  } = task;
+  return [
+    part(key, "Row", { id: key }, [
+      key + "-selection",
+      ...columns.map(([col]) => key + "-" + col),
+      ...children.map((child) => child.key),
+    ]),
+    part(key + "-selection", "Cell", {}, [key + "-checkbox"]),
+    selectionCheckbox(key + "-checkbox"),
+    ...columns.map(([col]) =>
+      part(key + "-" + col, "Cell", {
+        children: { task: title, start, end, timeline: String(progress) }[col],
+      }),
+    ),
+    ...children.flatMap(taskTemplates),
+  ];
+}
+
 export const GANTT_TEMPLATES: readonly LibraryTemplateNode[] = [
   ...GANTT_GROUP_PARTS,
+  ...navParts,
   {
-    ...part("", "Table", { selectionMode: "multiple" }, ["header", "body"]),
+    ...part("", "Table", { selectionMode: "none" }, ["header", "body"]),
     visual: { width: 720, height: 320 },
   },
   {
-    ...part(
-      "header",
-      "TableHeader",
-      {},
-      columns.map(([key]) => "col-" + key),
-    ),
-    visual: { height: 40 },
+    ...part("header", "TableHeader", {}, [
+      "col-selection",
+      ...columns.map(([key]) => "col-" + key),
+    ]),
+    visual: { height: headerHeight },
     slot: { name: "Columns", required: false },
   },
+  part("col-selection", "Column", {}, ["select-all"]),
+  selectionCheckbox("select-all"),
   ...columns.map(([key, label, width]) => ({
     ...part("col-" + key, "Column", {
       children: label,
@@ -130,26 +361,18 @@ export const GANTT_TEMPLATES: readonly LibraryTemplateNode[] = [
           }
         : {}),
     }),
-    visual: { height: 40 },
+    visual: { height: headerHeight },
   })),
   {
     ...part(
       "body",
       "TableBody",
       {},
-      sample.map(([key]) => key),
+      sample.map((task) => task.key),
     ),
     slot: { name: "Rows", required: false },
   },
-  ...sample.flatMap(([key, title, start, end, progress]) => [
-    part(
-      key,
-      "Row",
-      { id: key },
-      columns.map(([col]) => key + "-" + col),
-    ),
-    ...[title, start, end, String(progress)].map((value, index) =>
-      part(key + "-" + columns[index]![0], "Cell", { children: value }),
-    ),
-  ]),
+  ...sample.flatMap(taskTemplates),
 ];
+/** The preset's leaf Row provides the catalog Row, Cell and selection parts for new tasks. */
+export const GANTT_TASK_TEMPLATE = id("review");

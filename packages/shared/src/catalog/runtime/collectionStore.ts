@@ -69,6 +69,14 @@ export interface FieldChange {
   server?: unknown;
 }
 
+/** A new flat-tree row can refer to another insert whose server identity is still pending. */
+export interface InsertParent {
+  key: RowKey;
+  field: string;
+  valueField: string;
+  usesStoreKey: boolean;
+}
+
 export type RowChange =
   | {
       kind: "update";
@@ -79,6 +87,7 @@ export type RowChange =
   | {
       kind: "insert";
       row: Row;
+      insertParent?: InsertParent;
       /** The edit that inserted it. */
       seq: number;
       /** The last edit that wrote it (an update of an inserted row is the insert's). */
@@ -423,7 +432,16 @@ export class CollectionStore {
     if (change?.kind === "remove") return;
     if (change?.kind === "insert") {
       const row = carryKey(change.row, { ...change.row, ...patch });
-      this.changes.set(key, { ...change, row, last: seq });
+      const { insertParent, ...rest } = change;
+      const keepParent =
+        insertParent &&
+        sameValue(row[insertParent.field], change.row[insertParent.field]);
+      this.changes.set(key, {
+        ...rest,
+        row,
+        last: seq,
+        ...(keepParent ? { insertParent } : {}),
+      });
       this.touched();
       return;
     }
@@ -459,9 +477,25 @@ export class CollectionStore {
   }
 
   /** An inserted row (at its place — `order`). */
-  insert(key: RowKey, row: Row, seq: number, edit: OrderEdit): void {
+  insert(
+    key: RowKey,
+    row: Row,
+    seq: number,
+    edit: OrderEdit,
+    parent?: InsertParent,
+  ): void {
     STORE_KEYS.set(row, key);
-    this.changes.set(key, { kind: "insert", row, seq, last: seq });
+    const insertParent =
+      parent && this.changes.get(parent.key)?.kind === "insert"
+        ? parent
+        : undefined;
+    this.changes.set(key, {
+      kind: "insert",
+      row,
+      seq,
+      last: seq,
+      ...(insertParent ? { insertParent } : {}),
+    });
     this.order = [...this.order, edit];
     this.touched();
   }
@@ -563,9 +597,34 @@ export class CollectionStore {
     }
     if (open.length) this.sends.set(ticketId, { ...ticket, entries: open });
     else this.sends.delete(ticketId);
-    for (const [entry, outcome] of judged)
-      if (outcome.result === "confirmed") this.confirmed(entry, outcome, at);
-      else this.rejected(entry);
+    const parents = new Map<
+      RowKey,
+      Extract<SendOutcome, { result: "confirmed" }>
+    >();
+    for (const [entry, outcome] of judged) {
+      if (outcome.result === "confirmed") {
+        this.confirmed(entry, outcome, at);
+        if (entry.kind === "insert") parents.set(entry.key, outcome);
+      } else this.rejected(entry);
+    }
+    if (parents.size)
+      for (const [key, change] of this.changes) {
+        if (change.kind !== "insert" || !change.insertParent) continue;
+        const { insertParent, ...rest } = change;
+        const parent = parents.get(insertParent.key);
+        if (!parent) continue;
+        const assigned =
+          parent.row?.[insertParent.valueField] ??
+          (insertParent.usesStoreKey
+            ? parent.serverKey
+            : change.row[insertParent.field]);
+        if (assigned == null) continue;
+        const row = carryKey(change.row, {
+          ...change.row,
+          [insertParent.field]: assigned,
+        });
+        this.changes.set(key, { ...rest, row });
+      }
     this.touched();
   }
 
@@ -635,7 +694,10 @@ export class CollectionStore {
       return;
     }
     if (entry.kind === "insert") {
-      const sentRow = outcome.row ?? entry.row;
+      // A create endpoint may return only its generated id or server defaults.
+      const sentRow = outcome.row
+        ? { ...entry.row, ...outcome.row }
+        : entry.row;
       const later =
         change?.kind === "insert" ? change.last > entry.seq : !!change;
       if (outcome.serverKey === null) {

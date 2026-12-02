@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ganttTimeAxis } from "../tableTimelineDates";
+import { GANTT_HOUR_TICK_WIDTH, ganttTickText } from "../../rule/tableTimeline";
+import { ganttDayTrackWidth, ganttTimeAxis } from "../tableTimelineDates";
 import { tableTimelineScene } from "../tableTimelineScene";
 import { dragGanttDraft, ganttDraft } from "../tableTimelineEditing";
 import type { DateAxisScale } from "@composition/rendering/schedule/dateAxis";
@@ -28,6 +29,45 @@ describe("ReUI의 달력 기간과 눈금", () => {
     expect(minor).toHaveLength(count);
     expect(minor.reduce((total, t) => total + t.width, 0)).toBeCloseTo(1);
   });
+  it.each([
+    ["UTC", "2026-10-04", "11:00"],
+    ["Australia/Lord_Howe", "2026-10-04", "11:30"],
+  ])(
+    "최대 축소와 가로 이동에서도 %s의 시간 눈금은 HH:mm을 보존한다",
+    (zone, date, label) => {
+      const anchor = Date.parse(date);
+      for (const offset of [0, 57 * 60_000]) {
+        const track = ganttDayTrackWidth(
+          anchor,
+          offset,
+          zone,
+          GANTT_HOUR_TICK_WIDTH,
+        );
+        const { minor } = ganttTimeAxis(
+          "day",
+          anchor,
+          0.5,
+          offset,
+          zone,
+          "ko-KR",
+        );
+        const shown = minor.map((tick) =>
+          ganttTickText(tick, tick.width * track),
+        );
+        expect(shown).toContain(label);
+        for (const [i, tick] of minor.entries()) {
+          expect(tick.label).toMatch(/^\d{2}:\d{2}$/);
+          if (!shown[i]) expect(tick.clippedHour).toBe(true);
+          else {
+            expect(shown[i]).toBe(tick.label);
+            expect(tick.width * track).toBeGreaterThanOrEqual(
+              GANTT_HOUR_TICK_WIDTH - 0.01,
+            );
+          }
+        }
+      }
+    },
+  );
   it("주 시작, 월 길이, 분기 머리글을 달력에서 구한다", () => {
     expect(axisAt("week", "2028-02-29", "UTC", "de-DE").axis.start).toBe(
       Date.parse("2028-02-28"),
@@ -50,8 +90,8 @@ describe("ReUI의 달력 기간과 눈금", () => {
   it("뉴욕 DST 전환일은 실제 23·25시간이며 빠지거나 반복된 시각을 눈금에 반영한다", () => {
     const spring = axisAt("day", "2026-03-08", "America/New_York");
     const fall = axisAt("day", "2026-11-01", "America/New_York");
-    expect(spring.minor.map((t) => t.compact)).not.toContain("02");
-    expect(fall.minor.filter((t) => t.compact === "01")).toHaveLength(2);
+    expect(spring.minor.map((t) => t.compact)).not.toContain("02:00");
+    expect(fall.minor.filter((t) => t.compact === "01:00")).toHaveLength(2);
     expect([spring.minor.length, fall.minor.length]).toEqual([23, 25]);
     const skipped = axisAt("day", "2011-12-30", "Pacific/Apia");
     expect(skipped.axis.start).toBe(Date.parse("2011-12-30T10:00Z"));

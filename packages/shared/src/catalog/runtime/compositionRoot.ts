@@ -2003,6 +2003,9 @@ function styleOf(
           gridTemplateColumns: parseGridTemplate(
             node.derivedProps._tableTracks,
           ),
+          ...(node.derivedProps._nestedTableRow
+            ? { gridColumnStart: "1", gridColumnEnd: "-1" }
+            : {}),
         }
       : {}),
     // ADR-257 Phase 2: a Cell's `colSpan` takes that many of its row's tracks.

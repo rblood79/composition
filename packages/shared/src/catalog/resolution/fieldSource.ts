@@ -12,6 +12,7 @@ import type {
   WriteValue,
 } from "../document/types";
 import { descendantPatchOf } from "../document/types";
+import { GANTT_NAV_TEMPLATE, GANTT_VIEW_ID } from "../document/ganttIdentity";
 import {
   catalogSiteLanguage,
   catalogTemplateProps,
@@ -294,7 +295,12 @@ function enclosingAddress(
       : readTemplate(reader, outer[outer.length - 1] as TemplateId)
           .definitionId;
   const root = readDefinition(reader, scopeDefinition).templateRootId;
-  const templatePath = root && pathInside(reader, root, position);
+  // A standalone Gantt also owns the projected navigation used by validateInstanceAddress.
+  const templatePath =
+    (root && pathInside(reader, root, position)) ??
+    (outer.length === 1 && owner.definitionId === GANTT_VIEW_ID
+      ? pathInside(reader, GANTT_NAV_TEMPLATE, position)
+      : undefined);
   if (!templatePath)
     throw new CatalogValidationError("INSTANCE_POSITION_NOT_FOUND", position);
   return { instances: outer, templatePath };

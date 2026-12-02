@@ -621,6 +621,11 @@ export interface CatalogDomRuntime {
 }
 
 export interface CatalogDomContext {
+  ganttPeriodLabel?: string;
+  ganttControl?: (
+    node: CatalogConsumerNode,
+    element: ReactElement,
+  ) => ReactElement | null;
   slotMode?: "edit" | "page";
   /** The Preview's runtime (rules and capability overrides); absent = a static render. */
   runtime?: CatalogDomRuntime;
@@ -4145,6 +4150,29 @@ function ruleDom(
       ? [catalogLinkOutGlyphElement(node, type, trailingIcon)]
       : []),
   ];
+  if (node.props.catalogGanttListHeader) {
+    style = { ...style, position: "relative" };
+    const label = createElement(
+      "span",
+      {
+        key: "list-header",
+        "data-gantt-list-header": "",
+        style: {
+          position: "absolute",
+          insetInline: 0,
+          top: 0,
+          height: "50%",
+          boxSizing: "border-box",
+          alignContent: "center",
+          paddingInline: "inherit",
+          overflow: "hidden",
+          borderBottom: "1px solid var(--border)",
+        },
+      },
+      ...content,
+    );
+    content.splice(0, content.length, label);
+  }
   if (node.props.catalogGanttSplitter && context.runtime) {
     const owner = timelineOwner(node, domGet);
     if (owner) {
@@ -6333,17 +6361,26 @@ export function renderNode(
       createElement(
         RACToolbar,
         toolbarProps,
-        owner &&
-          context.runtime &&
-          createElement(
-            Suspense,
-            { fallback: null },
-            createElement(GanttNavigation, {
-              root,
-              owner: owner.id,
-              runtime: context.runtime,
-            }),
-          ),
+        owner && context.runtime
+          ? createElement(
+              Suspense,
+              { fallback: children },
+              createElement(GanttNavigation, {
+                root,
+                owner: owner.id,
+                runtime: context.runtime,
+                renderControls: (ganttControl, ganttPeriodLabel) =>
+                  node.children.map((id) =>
+                    createElement(CatalogDomNode, {
+                      key: id,
+                      root,
+                      id,
+                      context: { ...context, ganttControl, ganttPeriodLabel },
+                    }),
+                  ),
+              }),
+            )
+          : children,
       ),
     );
   }

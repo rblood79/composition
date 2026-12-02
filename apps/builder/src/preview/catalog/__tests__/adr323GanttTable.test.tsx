@@ -1,4 +1,7 @@
 import { catalogNamedAt } from "../../../builder/catalogRuntime/frameName";
+import { catalogItemInsertChoices } from "../../../builder/catalogRuntime/itemInsert";
+import { catalogRuleShapes } from "../../../builder/catalogRuntime/ruleShapes";
+import { setFields } from "../../../../../../packages/shared/src/catalog/commands/fields";
 import { insertNodes } from "../../../../../../packages/shared/src/catalog/commands";
 import { GANTT_VIEW_ID } from "../../../../../../packages/shared/src/catalog/document/ganttOrigins";
 import { nodeOwnedChildren } from "../../../../../../packages/shared/src/catalog/resolution/templateOwners";
@@ -20,7 +23,7 @@ import { openAdr280Preview } from "./support/adr280Harness";
 
 async function openGantt(
   count = 1,
-  mode?: "tree" | "customKey",
+  mode?: "tree" | "children" | "customKey" | "authored",
   legacy = false,
 ) {
   const remembered = new Map<string, string>();
@@ -84,6 +87,10 @@ async function openGantt(
     expect(layers).toEqual(["Gantt", "GanttNav", "GanttView"]);
   }
   act(() => {
+    if (mode === "authored") {
+      h.flush();
+      return;
+    }
     workspace.execute(
       catalogBindingCommand(
         [{ kind: "node", id: groupId }],
@@ -93,11 +100,15 @@ async function openGantt(
           name: "Tasks",
           fieldMap: {
             value: mode === "customKey" ? "code" : "key-field",
-            ...(mode === "tree" ? { parentId: "parent" } : {}),
+            ...(mode === "tree" || mode === "customKey"
+              ? { parentId: "parent" }
+              : {}),
+            ...(mode === "children" ? { children: "subtasks" } : {}),
             start: "begin-field",
             end: "end-field",
             title: "name-field",
             progress: "percent-field",
+            color: "tone-field",
             predecessors: "deps-field",
           },
         })!,
@@ -120,6 +131,8 @@ async function openGantt(
           useMockData: true,
           schema: [
             { id: "parent", key: "parent", type: "string" },
+            { id: "tone-field", key: "tone", type: "string" },
+            { id: "subtasks", key: "subtasks", type: "array" },
             { id: "code", key: "code", type: "string" },
             { id: "key-field", key: "id", type: "string" },
             { id: "name-field", key: "name", type: "string" },
@@ -162,6 +175,284 @@ async function openGantt(
   return { h, id, showRows, table, window, remembered };
 }
 
+it("그룹을 모두 접어도 요약을 유지하며, 일반 작업에 하위 행을 추가해 그룹으로 편집할 수 있다", async () => {
+  const { h, table } = await openGantt(0, "authored");
+  try {
+    await h.view.findByRole("treegrid");
+    const grid = () => h.view.getByRole("treegrid");
+    const planning = () =>
+      within(grid()).getByText("Planning", { exact: true });
+    const summary = () =>
+      grid().querySelector<HTMLElement>(
+        '[data-gantt-bar="summary"][data-gantt-key="planning"]',
+      )!;
+    await waitFor(() => expect(summary()).toBeTruthy());
+    const width = summary().style.width;
+    expect(width).not.toBe("");
+    expect(
+      planning().closest('[role="row"]')?.getAttribute("aria-expanded"),
+    ).toBe("true");
+    act(() => {
+      h.session.tables.expandTableRows(table().id, []);
+      h.flush();
+    });
+    await waitFor(() =>
+      expect(
+        within(grid()).queryByText("Project brief", { exact: true }),
+      ).toBeNull(),
+    );
+    expect(summary().style.width).toBe(width);
+    const w = h.workspace;
+    const leaf = [...w.root.canvasInputs.values()].find(
+      (r) => r.props.catalogGanttTreeRow === "brief",
+    )!;
+    const taskLabelX = (key: string) => {
+      const node = [...w.root.canvasInputs.values()].find(
+        (r) => r.props.catalogGanttTreeRow === key,
+      )!;
+      const bounds = w.root.getGeometry([node.id]).get(node.id)!;
+      const shapes = catalogRuleShapes({
+        node,
+        type: "Cell",
+        rule: w.runtime.graph.library.rules.get(node.ruleId!)!,
+        rect: bounds,
+        authoredVisual: {},
+      });
+      return Number(shapes.find((shape) => shape.type === "text")?.x);
+    };
+    expect(taskLabelX("planning")).toBeGreaterThan(30);
+    expect(taskLabelX("brief") - taskLabelX("planning")).toBe(16);
+    const host = {
+      graph: w.runtime.graph,
+      readModel: w.readModel,
+      newId: w.newId,
+    };
+    const add = catalogItemInsertChoices(
+      host,
+      w.positionOfRecord(leaf.parentId)!,
+    ).find((choice) => choice.type === "Row")!;
+    act(() => {
+      w.execute(add.build());
+      h.flush();
+    });
+    const groups = ["planning", "brief"];
+    act(() => {
+      h.session.tables.expandTableRows(table().id, groups);
+      h.flush();
+    });
+    const child = await within(grid()).findByText("Task", {
+      exact: true,
+      selector: "[data-gantt-row-key]",
+    });
+    expect(child.closest('[role="row"]')?.getAttribute("aria-level")).toBe("3");
+  } finally {
+    h.view.unmount();
+  }
+});
+
+it.each(["authored", "tree", "customKey", "children"] as const)(
+  "실행 중인 %s Gantt에서 최상위 작업을 만들고 그 아래에 작업을 넣는다",
+  async (mode) => {
+    const { h } = await openGantt(2, mode);
+    try {
+      const doc = within(document.body);
+      await waitFor(() =>
+        expect(document.querySelector("[data-gantt-create=task]")).toBeTruthy(),
+      );
+      async function create(title: string, parent?: string) {
+        fireEvent.click(await doc.findByRole("button", { name: "Add task" }));
+        const modal = within(
+          await doc.findByRole("dialog", { name: "Add task" }),
+        );
+        fireEvent.change(modal.getByRole("textbox", { name: "Task" }), {
+          target: { value: title },
+        });
+        if (parent) {
+          fireEvent.click(modal.getByRole("button", { name: /Parent task/ }));
+          fireEvent.click(await doc.findByRole("option", { name: parent }));
+        }
+        fireEvent.click(modal.getByRole("button", { name: "Add task" }));
+        return (
+          await doc.findByText(title, {
+            exact: true,
+            selector: "[data-gantt-row-key]",
+          })
+        ).closest('[role="row"]')!;
+      }
+      const qa = await create("Quality assurance");
+      expect(qa.getAttribute("aria-level")).toBe("1");
+      const child = await create("Regression tests", "Quality assurance");
+      expect(child.getAttribute("aria-level")).toBe("2");
+      const grandchild = await create("Browser checks", "Regression tests");
+      expect(grandchild.getAttribute("aria-level")).toBe("3");
+      if (mode === "children") {
+        expect(h.session.collectionItems("project-tasks")).toContainEqual(
+          expect.objectContaining({
+            name: "Quality assurance",
+            subtasks: [
+              expect.objectContaining({
+                name: "Regression tests",
+                subtasks: [expect.objectContaining({ name: "Browser checks" })],
+              }),
+            ],
+          }),
+        );
+      }
+      if (mode === "tree" || mode === "customKey") {
+        const rows = h.session.collectionItems("project-tasks") as {
+          id: string;
+          name: string;
+          parent?: string;
+          code?: string;
+        }[];
+        const root = rows.find((r) => r.name === "Quality assurance")!;
+        const key = mode === "customKey" ? root.code : root.id;
+        expect(key).toBeTruthy();
+        expect(rows.find((r) => r.name === "Regression tests")?.parent).toBe(
+          key,
+        );
+      }
+    } finally {
+      h.view.unmount();
+    }
+  },
+  15000,
+);
+
+it.each(["authored", "tree"] as const)(
+  "작업 생성 색상을 일정 폼에 이어주고, 저장한 색만 막대와 진행률에 반영한다 (%s)",
+  async (mode) => {
+    const { h } = await openGantt(2, mode);
+    const doc = within(document.body);
+    try {
+      async function choose(modal: ReturnType<typeof within>, name: string) {
+        const grid = within(modal.getByRole("listbox", { name: "Color" }));
+        fireEvent.click(grid.getByRole("option", { name }));
+      }
+      await waitFor(() =>
+        expect(document.querySelector("[data-gantt-create=task]")).toBeTruthy(),
+      );
+      fireEvent.click(await doc.findByRole("button", { name: "Add task" }));
+      const add = within(await doc.findByRole("dialog", { name: "Add task" }));
+      fireEvent.change(add.getByRole("textbox", { name: "Task" }), {
+        target: { value: "QA checks" },
+      });
+      await choose(add, "Purple");
+      fireEvent.click(add.getByRole("button", { name: "Add task" }));
+      const slot = await doc.findByRole("button", {
+        name: "Create schedule · QA checks",
+      });
+      fireEvent.click(slot);
+      const create = within(
+        await doc.findByRole("dialog", { name: "QA checks" }),
+      );
+      expect(
+        create.getByRole("option", { name: "Purple", selected: true }),
+      ).toBeTruthy();
+      await choose(create, "Orange");
+      fireEvent.click(create.getByRole("button", { name: "Save" }));
+      const bar = await doc.findByRole("button", { name: /^QA checks,/ });
+      expect(bar.getAttribute("style")).toContain("--hue-orange");
+      fireEvent.click(bar);
+      const edit = within(
+        await doc.findByRole("dialog", { name: "QA checks" }),
+      );
+      await choose(edit, "Blue");
+      fireEvent.click(edit.getByRole("button", { name: "Close" }));
+      expect(bar.getAttribute("style")).toContain("--hue-orange");
+      fireEvent.click(bar);
+      const reopened = within(
+        await doc.findByRole("dialog", { name: "QA checks" }),
+      );
+      await choose(reopened, "Green");
+      fireEvent.click(reopened.getByRole("button", { name: "Save" }));
+      await waitFor(() =>
+        expect(bar.getAttribute("style")).toContain("--hue-green"),
+      );
+      expect(
+        bar.querySelector("[data-gantt-progress]")?.getAttribute("style"),
+      ).toContain("--hue-green");
+      if (mode === "tree")
+        expect(h.session.collectionItems("project-tasks")).toContainEqual(
+          expect.objectContaining({ name: "QA checks", tone: "green" }),
+        );
+    } finally {
+      h.view.unmount();
+    }
+  },
+  15000,
+);
+
+it("계산식으로 바뀐 색상 필드에 열려 있던 폼의 선택을 저장하지 않는다", async () => {
+  const { h, table } = await openGantt(1);
+  try {
+    const opened = ganttBinding(h.session.root!, table().id, h.runtime);
+    const scene = tableTimelineScene(table().props, "en-US", Date.now())!;
+    const draft = ganttDraft(scene.bars.get("release")!.task, scene.zone)!;
+    const before = h.session.editSeq();
+    act(() =>
+      h.session.receive({
+        type: "CATALOG_DATA",
+        version: 1,
+        variables: [],
+        apiEndpoints: [],
+        collections: h.session.collections.map((c) => ({
+          ...c,
+          schema: c.schema?.map((field) =>
+            field.key === "tone"
+              ? { ...field, formula: "'name-field'" }
+              : field,
+          ),
+        })),
+      } as never),
+    );
+    expect(
+      saveGanttTask(
+        h.session.root!,
+        table().id,
+        h.runtime,
+        "release",
+        opened,
+        draft,
+        {
+          ...draft,
+          color: "purple",
+        },
+      ),
+    ).toBe(false);
+    expect(h.session.editSeq()).toBe(before);
+    const doc = within(document.body);
+    fireEvent.click(await doc.findByRole("button", { name: "Add task" }));
+    const add = within(await doc.findByRole("dialog", { name: "Add task" }));
+    expect(add.queryByRole("listbox", { name: "Color" })).toBeNull();
+  } finally {
+    h.view.unmount();
+  }
+});
+
+it("읽기 전용으로 바뀐 Gantt에서는 열려 있던 작업 추가 폼으로 쓸 수 없다", async () => {
+  const { h } = await openGantt(2, "tree");
+  try {
+    const doc = within(document.body);
+    await waitFor(() =>
+      expect(document.querySelector("[data-gantt-create=task]")).toBeTruthy(),
+    );
+    fireEvent.click(await doc.findByRole("button", { name: "Add task" }));
+    await doc.findByRole("dialog", { name: "Add task" });
+    const column = [...h.workspace.root.domInputs.values()].find(
+      (n) => n.ruleId === "Column" && n.props.columnKind === "timeline",
+    )!;
+    act(() => h.declare(column.sourceId as NodeId, { isReadOnly: true }));
+    await waitFor(() =>
+      expect(doc.queryByRole("dialog", { name: "Add task" })).toBeNull(),
+    );
+    expect(doc.queryByRole("button", { name: "Add task" })).toBeNull();
+    expect(h.session.collectionItems("project-tasks")).toHaveLength(2);
+  } finally {
+    h.view.unmount();
+  }
+});
+
 describe("Collection에 연결한 Gantt", () => {
   it.each([false, true])(
     "탐색 도구와 가상 표의 형제 구조 및 월 보기 변경 (기존 문서 %s)",
@@ -189,10 +480,32 @@ describe("Collection에 연결한 Gantt", () => {
         expect(
           within(toolbar).getByRole("button", { name: "Today" }),
         ).toBeTruthy();
-        fireEvent.click(within(toolbar).getByRole("button", { name: "Week" }));
-        fireEvent.click(
-          await h.view.findByRole("menuitemradio", { name: "Month" }),
+        const today = within(toolbar).getByRole("button", { name: "Today" });
+        const canvasToday = h.workspace.root.canvasInputs.get(
+          today.getAttribute("data-catalog-id")!,
         );
+        expect(canvasToday?.bindingId).toBe("button");
+        const todayTarget = h.workspace.itemOfRecord(canvasToday!.id)?.target;
+        expect(todayTarget?.kind).toBe("descendant");
+        act(() => {
+          h.workspace.execute(
+            setFields({
+              targets: [todayTarget!],
+              props: { label: { kind: "set", value: "Jump to today" } },
+            }),
+          );
+          h.flush();
+        });
+        await within(toolbar).findByRole("button", { name: "Jump to today" });
+        const labelId = within(toolbar)
+          .getByText("Jump to today")
+          .getAttribute("data-catalog-id")!;
+        expect(h.workspace.root.canvasInputs.get(labelId)?.props.children).toBe(
+          "Jump to today",
+        );
+        expect(within(grid).queryAllByRole("checkbox")).toHaveLength(0);
+        fireEvent.click(within(toolbar).getByRole("button", { name: /Week/ }));
+        fireEvent.click(await h.view.findByRole("option", { name: "Month" }));
         await waitFor(() =>
           expect(
             JSON.parse(String(table().props.catalogTimelineSource)).scale,
@@ -204,6 +517,39 @@ describe("Collection에 연결한 Gantt", () => {
       }
     },
   );
+  it("Table 선택 모드에서 전용 선택 열을 사용하고 작업 이름 셀을 보존한다", async () => {
+    const { h, id } = await openGantt(2);
+    try {
+      await h.view.findByRole("grid");
+      act(() => {
+        h.workspace.execute(
+          setFields({
+            targets: [{ kind: "node", id }],
+            props: { selectionMode: { kind: "set", value: "multiple" } },
+          }),
+        );
+        h.flush();
+      });
+      const grid = await h.view.findByRole("grid");
+      const checkboxes = await within(grid).findAllByRole("checkbox");
+      expect(checkboxes).toHaveLength(3);
+      expect(checkboxes[0]!.closest('[role="columnheader"]')).toBeTruthy();
+      expect(
+        within(grid)
+          .getByRole("rowheader", { name: "Release" })
+          .querySelector("input"),
+      ).toBeNull();
+      fireEvent.click(checkboxes[1]!);
+      await waitFor(() =>
+        expect(
+          checkboxes[1]!.closest('[role="row"]')?.getAttribute("aria-selected"),
+        ).toBe("true"),
+      );
+    } finally {
+      h.view.unmount();
+      vi.restoreAllMocks();
+    }
+  });
   it("폼의 쓰기·거절·재시도가 한 행과 한 변경 이벤트에 반영된다", async () => {
     const { h, id } = await openGantt();
     try {
@@ -395,6 +741,66 @@ describe("Collection에 연결한 Gantt", () => {
   }, 15000);
 });
 
+it("첫 자식을 추가하면 열린 일정 편집이 닫히고, 마지막 자식을 지우면 부모 일정을 다시 편집한다", async () => {
+  const { h, table } = await openGantt(1, "tree");
+  const doc = within(document.body);
+  try {
+    act(() => {
+      h.session.updateMany("project-tasks", [
+        {
+          key: "release",
+          fields: { begin: "2026-11-23", finish: "2026-11-25" },
+        },
+      ]);
+    });
+    const leaf = await doc.findByRole("button", { name: /^Release,/ });
+    const owner = table().id;
+    const original = tableTimelineScene(table().props, "en-US")!.bars.get(
+      "release",
+    )!;
+    const draft = ganttDraft(original.task, "UTC")!;
+    const binding = ganttBinding(h.session.root!, owner, h.runtime);
+    fireEvent.click(leaf);
+    await doc.findByRole("dialog", { name: "Release" });
+    act(() => {
+      h.session.append("project-tasks", {
+        id: "first-child",
+        parent: "release",
+        name: "Checks",
+        begin: "2026-11-24",
+        finish: "2026-11-26",
+      });
+    });
+    const summary = await doc.findByRole("img", { name: /^Release,/ });
+    expect(doc.queryByRole("dialog")).toBeNull();
+    expect(doc.queryByRole("button", { name: /^Release,/ })).toBeNull();
+    expect(summary.querySelector("[data-gantt-handle]")).toBeNull();
+    fireEvent.click(summary);
+    expect(doc.queryByRole("dialog")).toBeNull();
+    const seq = h.session.editSeq();
+    expect(
+      saveGanttTask(
+        h.session.root!,
+        owner,
+        h.runtime,
+        "release",
+        binding,
+        draft,
+        { ...draft, title: "Stale edit" },
+      ),
+    ).toBe(false);
+    expect(h.session.editSeq()).toBe(seq);
+    act(() => h.session.tables.expandTableRows(owner, ["release"]));
+    expect(await doc.findByRole("button", { name: /^Checks,/ })).toBeTruthy();
+    act(() => {
+      h.session.remove("project-tasks", ["first-child"], { storeKeys: true });
+    });
+    fireEvent.click(await doc.findByRole("button", { name: /^Release,/ }));
+    expect(await doc.findByRole("dialog", { name: "Release" })).toBeTruthy();
+  } finally {
+    h.view.unmount();
+  }
+});
 it("접힌 부모의 요약 막대는 펼쳤을 때와 같은 기간을 표시한다", async () => {
   const { h, table } = await openGantt(2, "tree");
   try {

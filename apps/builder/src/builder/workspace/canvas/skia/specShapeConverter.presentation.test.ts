@@ -5,6 +5,46 @@ import { getSkiaPrimitive, type Shape } from "@composition/rendering";
 import { specShapesToSkia } from "./specShapeConverter";
 
 describe("specShapesToSkia presentation fill materialization", () => {
+  it("keeps a fixed repeat vector and hard stops when a gradient box changes size", () => {
+    for (const width of [42, 210]) {
+      const node = specShapesToSkia(
+        [
+          {
+            type: "gradient",
+            x: 0,
+            y: 0,
+            width,
+            height: 32,
+            gradient: {
+              type: "linear",
+              repeatVector: [4, 4],
+              stops: [
+                { offset: 0, color: "#123456", alpha: 0 },
+                { offset: 5 / 6, color: "#123456", alpha: 0 },
+                { offset: 5 / 6, color: "rgba(18,52,86,0.5)", alpha: 0.35 },
+                { offset: 1, color: "rgba(18,52,86,0.5)", alpha: 0.35 },
+              ],
+            },
+          },
+        ],
+        "light",
+        width,
+        32,
+      );
+      const fill = node.box!.fill!;
+      expect(fill).toMatchObject({
+        type: "linear-gradient",
+        repeating: true,
+        start: [0, 0],
+        end: [4, 4],
+        positions: [0, 5 / 6, 5 / 6, 1],
+      });
+      if (fill.type !== "linear-gradient")
+        throw Error("expected a linear fill");
+      expect(fill.colors[0]![3]).toBe(0);
+      expect(fill.colors[3]![3]).toBeCloseTo(0.175);
+    }
+  });
   it("preserves CSS color channels and multiplies token alpha by fill alpha once", () => {
     const node = specShapesToSkia(
       [

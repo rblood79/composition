@@ -3543,10 +3543,14 @@ function derivedPropsBeforeSkeleton(
     typeOf,
     typeof selectionWidth === "number" ? selectionWidth : undefined,
   );
+  const rowParent = tracks && typeOf(node) === "Row" && get(node.parentId);
   const tracked = tracks
     ? {
         ...colored,
         _tableTracks: tracks.list.join(" "),
+        ...(rowParent && typeOf(rowParent) === "Row"
+          ? { _nestedTableRow: true }
+          : {}),
         ...(tracks.deviceTracks
           ? { _tableDeviceTracks: tracks.deviceTracks }
           : {}),

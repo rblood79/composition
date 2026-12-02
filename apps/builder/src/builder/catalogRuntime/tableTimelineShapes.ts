@@ -1,7 +1,16 @@
-import { GANTT_METRICS as metrics } from "../../../../../packages/shared/src/catalog/rule/tableTimeline";
+import {
+  ganttTickText,
+  GANTT_OFF_DAY,
+  GANTT_METRICS as metrics,
+} from "../../../../../packages/shared/src/catalog/rule/tableTimeline";
+import {
+  ganttBarColor,
+  GANTT_BAR_OPACITY,
+} from "../../../../../packages/shared/src/catalog/rule/ganttBarColors";
 import type { Shape, TokenRef } from "@composition/rendering";
 import type { CatalogRuleShapeInput } from "./rulePaint";
 import { tableTimelineScene } from "../../../../../packages/shared/src/catalog/runtime/tableTimelineScene";
+import { CATALOG_CELL_LINE_PROP } from "../../../../../packages/shared/src/catalog/runtime/tableCellMerge";
 
 export function tableTimelineShapes(
   input: CatalogRuleShapeInput,
@@ -16,8 +25,15 @@ export function tableTimelineShapes(
   if (!scene) return [];
   const { width, height } = input.rect;
   const shapes: Shape[] = [];
-  const box = (x: number, y: number, w: number, h: number, fill: string) =>
-    shapes.push({ type: "rect", x, y, width: w, height: h, fill });
+  const box = (
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    fill: string,
+    fillAlpha?: number,
+  ) =>
+    shapes.push({ type: "rect", x, y, width: w, height: h, fill, fillAlpha });
   const label = (
     text: string,
     x: number,
@@ -44,129 +60,75 @@ export function tableTimelineShapes(
         overflow: "clip",
       });
   };
-  if (
-    input.node.props.catalogGanttSplitter ||
-    typeof input.node.props.catalogGanttTreeRow === "string"
-  ) {
-    const task = scene.trackOf.get(
-      String(input.node.props.catalogGanttTreeRow),
-    );
-    let x = 6;
-    if (task && !scene.readOnly && !scene.hidden.has("reorder")) {
-      const ink = color("{color.neutral}");
-      for (let row = 0; row < 3; row++)
-        for (let col = 0; col < 2; col++)
-          box(x + 2 + 3 * col, height / 2 - 4 + 3 * row, 1.4, 1.4, ink);
-      x += 14;
-    }
-    if (task && !task.summary && !scene.hidden.has("checkboxes")) {
-      const edge = color("{color.border}"),
-        top = height / 2 - 5;
-      box(x, top, 10, 1, edge);
-      box(x, top + 9, 10, 1, edge);
-      box(x, top, 1, 10, edge);
-      box(x + 9, top, 1, 10, edge);
-      x += 17;
-    }
-    label(
-      String(input.node.props.children ?? task?.title ?? ""),
-      x,
-      height / 2,
-      width - x - 4,
-    );
-    if (input.node.props.catalogGanttSplitter)
-      box(width - 1, 0, 1, height, color("{color.border}"));
-    return shapes;
-  }
-  if (input.node.props.catalogGanttNavigation) {
-    const korean = String(input.paintProps?.locale ?? "en-US").startsWith("ko");
-    const scale = korean
-      ? { day: "일", week: "주", month: "월", quarter: "분기", year: "년" }[
-          scene.scale
-        ]
-      : scene.scale[0]!.toUpperCase() + scene.scale.slice(1);
-    const { navButton, navGap } = metrics;
-    const zoom = !scene.hidden.has("zoomControl");
-    const create = !scene.hidden.has("create") && !scene.readOnly;
-    let left = 0;
-    const button = (text: string, w: number = navButton) => {
-      label(text, left, height / 2, w, 12, "center");
-      left += w + navGap;
+  const header = input.type === "Column";
+  const tierHeight = header && scene.major.length ? height / 2 : height;
+  for (const weekend of scene.weekends) {
+    const bounds = {
+      x: weekend.x * width,
+      y: height - tierHeight,
+      width: weekend.width * width,
+      height: tierHeight,
     };
-    button(korean ? "오늘" : "Today", metrics.navToday);
-    button(scale + " ▾", metrics.navScale);
-    button("‹");
-    button("›");
-    const endControls = 1 + Number(create) + (zoom ? 2 : 0);
-    button(
-      scene.periodLabel,
-      Math.max(64, width - left - endControls * (navButton + navGap)),
-    );
-    if (zoom) {
-      button("−");
-      button("+");
-    }
-    button("⋯");
-    if (create) {
+    shapes.push({
+      type: "rect",
+      ...bounds,
+      fill: color("{color.neutral-subtle}"),
+      fillAlpha: header
+        ? GANTT_OFF_DAY.headerOpacity
+        : GANTT_OFF_DAY.bodyOpacity,
+    });
+    if (!header) {
+      const radians = (GANTT_OFF_DAY.angle * Math.PI) / 180;
+      const stop = 1 - GANTT_OFF_DAY.stripeWidth / GANTT_OFF_DAY.period;
+      const border = color("{color.border}");
       shapes.push({
-        type: "roundRect",
-        x: left,
-        y: (height - navButton) / 2,
-        width: navButton,
-        height: navButton,
-        radius: navButton / 2,
-        fill: color("{color.neutral}"),
+        type: "gradient",
+        ...bounds,
+        gradient: {
+          type: "linear",
+          repeatVector: [
+            Math.sin(radians) * GANTT_OFF_DAY.period,
+            -Math.cos(radians) * GANTT_OFF_DAY.period,
+          ],
+          stops: [
+            { offset: 0, color: border, alpha: 0 },
+            { offset: stop, color: border, alpha: 0 },
+            { offset: stop, color: border, alpha: GANTT_OFF_DAY.stripeOpacity },
+            { offset: 1, color: border, alpha: GANTT_OFF_DAY.stripeOpacity },
+          ],
+        },
       });
-      label(
-        "+",
-        left,
-        height / 2,
-        navButton,
-        12,
-        "center",
-        color("{color.on-neutral}"),
-      );
     }
-    return shapes;
   }
-  for (const weekend of scene.weekends)
-    box(
-      weekend.x * width,
-      0,
-      weekend.width * width,
-      height,
-      color("{color.neutral-subtle}"),
-    );
-  if (input.type === "Column") {
-    for (const [tier, group] of [scene.major, scene.minor].entries())
+  if (header) {
+    const border = color("{color.border}");
+    for (const [tier, group] of [scene.major, scene.minor].entries()) {
+      if (!group.length) continue;
+      const y = scene.major.length ? tier * tierHeight : 0;
+      box(0, y + tierHeight - 1, width, 1, border);
       for (const tick of group) {
-        const y = scene.major.length ? (tier * height) / 2 : 0;
-        box(
-          tick.x * width,
-          y,
-          1,
-          scene.major.length ? height / 2 : height,
-          color("{color.border}"),
-        );
+        box(tick.x * width, y, 1, tierHeight - 1, border);
         shapes.push({
           type: "text",
           x: tick.x * width + metrics.tickInset,
-          y: y + metrics.tickFont / 2,
-          text:
-            tick.width * width < metrics.compactTickWidth
-              ? tick.compact
-              : tick.label,
-          maxWidth: Math.max(0, tick.width * width - metrics.tickInset),
-          fontFamily,
+          y: y + (tierHeight - 1) / 2,
+          text: ganttTickText(tick, tick.width * width),
+          maxWidth: Math.max(0, tick.width * width - 2 * metrics.tickInset),
+          fontFamily:
+            tier === 1 && scene.scale === "day"
+              ? metrics.hourFontFamily
+              : fontFamily,
           fontSize: metrics.tickFont,
-          fontWeight: 600,
+          fontWeight: metrics.tickWeight,
           fill: color("{color.neutral}"),
           baseline: "middle",
-          align: "left",
+          lineHeight: 1.1,
+          align: tier === 0 ? "left" : "center",
           whiteSpace: "nowrap",
           overflow: "clip",
         });
       }
+    }
   }
   if (
     input.type === "Cell" &&
@@ -220,8 +182,8 @@ export function tableTimelineShapes(
   }
   if (
     input.type === "Cell" &&
-    !scene.hidden.has("grid") &&
-    scene.view.timelineLines === "both"
+    (input.node.props[CATALOG_CELL_LINE_PROP] === "bottom" ||
+      (!scene.hidden.has("grid") && scene.view.timelineLines === "both"))
   )
     box(0, height - 1, width, 1, color("{color.border}"));
   const accent = color("{color.accent}");
@@ -239,7 +201,7 @@ export function tableTimelineShapes(
       );
   for (const key of scene.byTrack.get(part) ?? []) {
     const bar = scene.bars.get(key)!;
-    const fill = bar.task.color || accent;
+    const fill = ganttBarColor(bar.task.color, color);
     const center = ((bar.lane + 0.5) * height) / bar.lanes;
     const x = bar.x * width;
     if (bar.kind === "milestone") {
@@ -252,20 +214,29 @@ export function tableTimelineShapes(
         height: 2 * radius,
         d: `M ${radius} 0 L ${radius * 2} ${radius} L ${radius} ${radius * 2} L 0 ${radius} Z`,
         fill,
+        fillAlpha: GANTT_BAR_OPACITY.milestone,
       });
     } else {
       const h = Math.min(
         height / bar.lanes,
         bar.kind === "summary" ? metrics.summaryHeight : metrics.taskHeight,
       );
-      box(x, center - h / 2, bar.width * width, h, fill);
+      box(
+        x,
+        center - h / 2,
+        bar.width * width,
+        h,
+        fill,
+        GANTT_BAR_OPACITY.base,
+      );
       if (bar.progressWidth > 0)
         box(
           x,
           center - h / 2,
           bar.progressWidth * width,
           h,
-          color("{color.accent-pressed}"),
+          fill,
+          GANTT_BAR_OPACITY.progress,
         );
       if (!scene.hidden.has("labels") && bar.kind === "task") {
         const outside =
@@ -284,7 +255,7 @@ export function tableTimelineShapes(
             fontFamily,
             fontSize: 10,
             fontWeight: 400,
-            fill: color(outside ? "{color.neutral}" : "{color.on-accent}"),
+            fill: color("{color.neutral}"),
             baseline: "middle",
             align: "left",
             whiteSpace: "nowrap",

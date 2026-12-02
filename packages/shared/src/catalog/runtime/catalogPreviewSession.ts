@@ -226,8 +226,15 @@ const ITEM_KEY_FIELDS = ROW_KEY_FIELDS;
  * record). `parent` · `toParent` are the tree's (`insert(parentKey, …)` · `move(key, toParentKey, …)`
  * — `null` / absent = the top level).
  */
+type InsertParent = import("./collectionStore").InsertParent;
+
 type CatalogItemEdit =
-  | { kind: "append"; item: Record<string, unknown>; parent?: string | null }
+  | {
+      kind: "append";
+      item: Record<string, unknown>;
+      parent?: string | null;
+      insertParent?: InsertParent;
+    }
   | {
       kind: "insert";
       at: CatalogListPosition;
@@ -1493,11 +1500,17 @@ export class CatalogPreviewSession {
       case "append": {
         const key = newKey(edit.item);
         const parent = parentOf(edit.parent);
-        store.insert(key, edit.item, seq, {
-          kind: "append",
+        store.insert(
           key,
-          ...(parent != null ? { parent } : {}),
-        });
+          edit.item,
+          seq,
+          {
+            kind: "append",
+            key,
+            ...(parent != null ? { parent } : {}),
+          },
+          edit.insertParent,
+        );
         return key;
       }
       case "insert": {
@@ -1678,7 +1691,7 @@ export class CatalogPreviewSession {
     collectionId: string,
     value: Readonly<Record<string, unknown>>,
     parentKey?: string | null,
-    options?: { atomic: boolean },
+    options?: { atomic: boolean; insertParent?: InsertParent },
   ): { ok: boolean; reason?: string; key?: string } {
     return this.edit(
       collectionId,
@@ -1697,7 +1710,7 @@ export class CatalogPreviewSession {
         )
           item.id = `item-${Date.now().toString(36)}-${(this.itemSerial += 1)}`;
         return parentKey == null
-          ? { kind: "append", item }
+          ? { kind: "append", item, insertParent: options?.insertParent }
           : { kind: "append", item, parent: parentKey };
       },
       options?.atomic,

@@ -1,8 +1,12 @@
+import { tokenToCSSVar } from "@composition/rendering/renderers/utils/tokenResolver";
+import { ganttBarColor, GANTT_BAR_OPACITY } from "../rule/ganttBarColors";
 import { ganttTimeAxis, timelineDayText } from "./tableTimelineDates";
 import { useScheduleDrag } from "./scheduleDrag";
 import { GanttSlot } from "./ganttSlot.components";
 import {
   ganttLaneHeight,
+  GANTT_OFF_DAY,
+  ganttTickText,
   GANTT_METRICS as metrics,
 } from "../rule/tableTimeline";
 import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip";
@@ -26,7 +30,12 @@ import {
   type GanttScene,
   type GanttBar,
 } from "./tableTimelineEditing";
-import { useGanttDrag } from "./tableTimelineGesture";
+import {
+  ganttProgressHitLeft,
+  ganttProgressHitWidth,
+  ganttResizeHitWidth,
+  useGanttDrag,
+} from "./tableTimelineGesture";
 import {
   GanttTaskDialog,
   ganttWords,
@@ -44,6 +53,12 @@ const region = (x: number, w: number): CSSProperties => ({
   top: 0,
   bottom: 0,
 });
+const offDayTint = (opacity: number) =>
+  `color-mix(in oklab, var(--bg-muted) ${opacity * 100}%, transparent)`;
+const offDayStripe = `color-mix(in oklab, var(--border) ${GANTT_OFF_DAY.stripeOpacity * 100}%, transparent)`;
+const offDayStripeStart = GANTT_OFF_DAY.period - GANTT_OFF_DAY.stripeWidth;
+const offDayHatch = `repeating-linear-gradient(${GANTT_OFF_DAY.angle}deg, transparent 0 ${offDayStripeStart}px, ${offDayStripe} ${offDayStripeStart}px ${GANTT_OFF_DAY.period}px)`;
+
 /** RAC owns the surrounding Column/Cell and the focusable task button. */
 export default function TableTimelineColumn({
   root,
@@ -74,7 +89,10 @@ export default function TableTimelineColumn({
       `[data-gantt-key="${CSS.escape(key)}"]`,
     );
     if (bar) {
-      bar.focus({ preventScroll: true });
+      const target = bar.matches("button")
+        ? bar
+        : bar.closest<HTMLElement>('[role="gridcell"]');
+      target?.focus({ preventScroll: true });
       jumpFocus.current = undefined;
     }
   }, [scene]);
@@ -180,7 +198,8 @@ export default function TableTimelineColumn({
         data-gantt-track={header ? undefined : part}
         data-gantt-part={header ? "header" : "cell"}
         style={{
-          display: "block",
+          display: header ? "grid" : "block",
+          gridAutoRows: header ? "minmax(0, 1fr)" : undefined,
           position: "absolute",
           inset: 0,
           overflow: "hidden",
@@ -206,7 +225,14 @@ export default function TableTimelineColumn({
             data-gantt-weekend=""
             style={{
               ...region(weekend.x, weekend.width),
-              background: "var(--bg-muted)",
+              top: header && scene.major.length ? "50%" : 0,
+              backgroundColor: offDayTint(
+                header
+                  ? GANTT_OFF_DAY.headerOpacity
+                  : GANTT_OFF_DAY.bodyOpacity,
+              ),
+              backgroundImage: header ? undefined : offDayHatch,
+              pointerEvents: "none",
             }}
           />
         ))}
@@ -227,28 +253,48 @@ export default function TableTimelineColumn({
           ))}
         {header &&
           [scene.major, scene.minor].map((group, tier) =>
-            group.map((tick) => (
+            group.length > 0 ? (
               <span
-                key={tier + "-" + tick.x}
-                data-gantt-tick={tier}
-                title={tick.label}
+                key={tier}
+                data-gantt-header-row={tier === 0 ? "periods" : "units"}
                 style={{
-                  ...region(tick.x, tick.width),
-                  height: scene.major.length ? "50%" : "100%",
-                  top: tier && scene.major.length ? "50%" : 0,
-                  fontSize: metrics.tickFont,
-                  lineHeight: "1.1",
-                  overflow: "hidden",
-                  whiteSpace: "nowrap",
-                  borderInlineStart: "1px solid var(--border)",
-                  paddingInlineStart: metrics.tickInset - 1,
+                  position: "relative",
+                  // The surrounding RAC Column supplies the header's bottom edge.
+                  borderBottom:
+                    tier === 0 ? "1px solid var(--border)" : undefined,
                 }}
               >
-                {tick.width * headerWidth < metrics.compactTickWidth
-                  ? tick.compact
-                  : tick.label}
+                {group.map((tick) => (
+                  <span
+                    key={tick.x}
+                    data-gantt-tick={tier}
+                    title={tick.label}
+                    style={{
+                      ...region(tick.x, tick.width),
+                      boxSizing: "border-box",
+                      alignContent: "center",
+                      textAlign: tier === 0 ? "start" : "center",
+                      fontSize: metrics.tickFont,
+                      fontWeight: metrics.tickWeight,
+                      ...(tier === 1 && scene.scale === "day"
+                        ? {
+                            fontFamily: metrics.hourFontFamily,
+                            letterSpacing: 0,
+                          }
+                        : {}),
+                      lineHeight: "1.1",
+                      overflow: "hidden",
+                      whiteSpace: "nowrap",
+                      borderInlineStart: "1px solid var(--border)",
+                      paddingInlineStart: metrics.tickInset - 1,
+                      paddingInlineEnd: metrics.tickInset,
+                    }}
+                  >
+                    {ganttTickText(tick, tick.width * headerWidth)}
+                  </span>
+                ))}
               </span>
-            )),
+            ) : null,
           )}
         {!header &&
           !scene.hidden.has("dependencies") &&
@@ -334,9 +380,30 @@ export default function TableTimelineColumn({
             />
           ))}
         {!header &&
-          scene.byTrack
-            .get(part)
-            ?.map((key) => (
+          scene.byTrack.get(part)?.map((key) => {
+            const bar = scene.bars.get(key)!;
+            return bar.kind === "summary" ? (
+              <span
+                key={key}
+                role="img"
+                aria-label={bar.label}
+                title={bar.label}
+                data-gantt-key={key}
+                data-gantt-bar="summary"
+                style={barStyle(bar)}
+              >
+                {bar.progressWidth > 0 && (
+                  <span
+                    aria-hidden="true"
+                    data-gantt-progress=""
+                    style={{
+                      ...region(0, bar.progressWidth / (bar.width || 1)),
+                      backgroundColor: barTint(bar, "progress"),
+                    }}
+                  />
+                )}
+              </span>
+            ) : (
               <TimelineBar
                 width={headerWidth}
                 key={key}
@@ -344,9 +411,10 @@ export default function TableTimelineColumn({
                 owner={owner}
                 runtime={runtime}
                 scene={scene}
-                bar={scene.bars.get(key)!}
+                bar={bar}
               />
-            ))}
+            );
+          })}
         {!header &&
           !scene.hidden.has("indicators") &&
           runtime?.schedule?.tables &&
@@ -393,6 +461,36 @@ export default function TableTimelineColumn({
       </span>
     </>
   );
+}
+
+function barTint(bar: GanttBar, layer: keyof typeof GANTT_BAR_OPACITY) {
+  return `color-mix(in oklab, ${ganttBarColor(bar.task.color, tokenToCSSVar)} ${GANTT_BAR_OPACITY[layer] * 100}%, transparent)`;
+}
+
+function barStyle(bar: GanttBar): CSSProperties {
+  const size =
+    bar.kind === "milestone"
+      ? metrics.milestoneBounds
+      : bar.kind === "summary"
+        ? metrics.summaryHeight
+        : metrics.taskHeight;
+  return {
+    ...region(bar.x, bar.width),
+    top: percent((bar.lane + 0.5) / bar.lanes),
+    transform: "translateY(-50%)",
+    bottom: "auto",
+    height: `min(${size}px, ${100 / bar.lanes}%)`,
+    ...(bar.kind === "milestone"
+      ? { width: size, left: `calc(${percent(bar.x)} - ${size / 2}px)` }
+      : {}),
+    background: bar.kind === "milestone" ? "transparent" : barTint(bar, "base"),
+    border: 0,
+    padding: 0,
+    minHeight: 0,
+    minWidth: 0,
+    boxSizing: "border-box",
+    borderRadius: 0,
+  };
 }
 
 function TimelineBar({
@@ -454,12 +552,9 @@ function TimelineBar({
     scene.view.barLabel === "outside" ||
     (scene.view.barLabel === "auto" &&
       bar.width * width < metrics.autoLabelWidth);
-  const size =
-    bar?.kind === "milestone"
-      ? metrics.milestoneBounds
-      : bar?.kind === "summary"
-        ? metrics.summaryHeight
-        : metrics.taskHeight;
+  const handleStyle = {
+    backgroundColor: ganttBarColor(bar.task.color, tokenToCSSVar),
+  };
   return (
     <>
       <TooltipTrigger>
@@ -474,26 +569,7 @@ function TimelineBar({
           aria-label={bar.label}
           data-gantt-key={bar.key}
           data-gantt-bar={bar.kind}
-          style={{
-            ...region(bar.x, bar.width),
-            top: percent((bar.lane + 0.5) / bar.lanes),
-            transform: "translateY(-50%)",
-            bottom: "auto",
-            height: `min(${size}px, ${100 / bar.lanes}%)`,
-            ...(bar.kind === "milestone"
-              ? { width: size, left: `calc(${percent(bar.x)} - ${size / 2}px)` }
-              : {}),
-            background:
-              bar.kind === "milestone"
-                ? "transparent"
-                : bar.task.color || "var(--accent)",
-            border: 0,
-            padding: 0,
-            minHeight: 0,
-            minWidth: 0,
-            boxSizing: "border-box",
-            borderRadius: 0,
-          }}
+          style={barStyle(bar)}
         >
           {bar.kind === "task" && (
             <>
@@ -506,7 +582,7 @@ function TimelineBar({
                   top: 0,
                   bottom: 0,
                   width: percent(bar.progressWidth / (bar.width || 1)),
-                  background: "var(--accent-pressed)",
+                  backgroundColor: barTint(bar, "progress"),
                 }}
               />
               {access?.end &&
@@ -520,41 +596,29 @@ function TimelineBar({
                   .map((edge) => (
                     <span
                       key={edge}
-                      data-gantt-handle={edge}
+                      data-gantt-hit-area={edge}
                       style={{
-                        position: "absolute",
-                        top: 0,
-                        bottom: 0,
-                        width: "min(5px, 24%)",
+                        width: ganttResizeHitWidth,
                         ...(edge === "start" ? { left: 0 } : { right: 0 }),
-                        cursor: "ew-resize",
                       }}
-                    />
+                    >
+                      <span data-gantt-handle={edge} style={handleStyle} />
+                    </span>
                   ))}
               {access?.progress && (
                 <span
-                  data-gantt-handle="progress"
+                  data-gantt-hit-area="progress"
                   style={{
-                    position: "absolute",
-                    left: `clamp(5px, calc(${percent(bar.progressWidth / (bar.width || 1))} - 3px), calc(100% - 10px))`,
-                    bottom: 0,
-                    width: 6,
-                    height: 6,
-                    background: "var(--bg)",
-                    cursor: "ew-resize",
+                    left: ganttProgressHitLeft(
+                      percent(bar.progressWidth / (bar.width || 1)),
+                    ),
+                    width: ganttProgressHitWidth,
                   }}
-                />
+                >
+                  <span data-gantt-handle="progress" style={handleStyle} />
+                </span>
               )}
             </>
-          )}
-          {bar.kind === "summary" && bar.progressWidth > 0 && (
-            <span
-              data-gantt-progress=""
-              style={{
-                ...region(0, bar.progressWidth / (bar.width || 1)),
-                background: "var(--accent-pressed)",
-              }}
-            />
           )}
           {bar.kind === "task" && !outside && !scene.hidden.has("labels") && (
             <span
@@ -562,9 +626,10 @@ function TimelineBar({
               style={{
                 position: "absolute",
                 inset: "0 5px",
-                color: "var(--fg-on-accent, white)",
+                color: "var(--fg)",
                 overflow: "hidden",
                 textOverflow: "ellipsis",
+                textAlign: "left",
                 whiteSpace: "nowrap",
                 pointerEvents: "none",
                 fontSize: 10,
@@ -579,7 +644,7 @@ function TimelineBar({
               style={{
                 position: "absolute",
                 inset: 0,
-                background: bar.task.color || "var(--accent)",
+                background: barTint(bar, "milestone"),
                 clipPath: "polygon(50% 0,100% 50%,50% 100%,0 50%)",
               }}
             />
@@ -597,6 +662,7 @@ function TimelineBar({
             top: percent((bar.lane + 0.5) / bar.lanes),
             transform: "translateY(-50%)",
             fontSize: 10,
+            textAlign: "left",
             whiteSpace: "nowrap",
             textOverflow: "ellipsis",
             overflow: "hidden",

@@ -3,8 +3,13 @@ import {
   GANTT_GROUP_TEMPLATE,
   GANTT_NAV_TEMPLATE,
   GANTT_VIEW_ID,
+  GANTT_TASK_TEMPLATE,
 } from "../document/ganttOrigins";
-import { legacyGanttGroup, ganttNavigationProps } from "./ganttGroup";
+import {
+  legacyGanttGroup,
+  ganttNavigationProps,
+  projectGanttNav,
+} from "./ganttGroup";
 import { ganttResourceRows, orderGanttTree } from "./tableTimelineSource";
 import {
   CATALOG_DATA_DISABLED_TYPES,
@@ -3296,8 +3301,12 @@ export function resolveCatalogNode(
           parent &&
           parent.kind === "node" &&
           parent.definitionId === GANTT_GROUP_ID
-        ))
-          return legacyGanttGroup(resolved, siteLanguage);
+        )) {
+          const nav = projectTemplate(args[0], GANTT_NAV_TEMPLATE, args[1], [
+            GANTT_NAV_TEMPLATE,
+          ]);
+          return legacyGanttGroup(resolved, nav, siteLanguage);
+        }
       }
       return resolved;
     }
@@ -3944,6 +3953,14 @@ export function resolveCatalogNode(
         }
       }
       canvasTreeColumn = outerTreeColumn;
+      const taskTemplate =
+        node.definitionId === GANTT_VIEW_ID &&
+        !nodeBinding &&
+        ownTableState?.ganttTasks?.length
+          ? projectTemplate(node, GANTT_TASK_TEMPLATE, instancePath, [
+              GANTT_TASK_TEMPLATE,
+            ])
+          : undefined;
       // (ADR-315 Phase 4 — the columns shown and their order: the authored defaults, a Table
       //  state's over them. The rows above were read by every authored Column — a hidden one is
       //  searched · sorted · filtered as before, breakdown §4.4.)
@@ -3971,6 +3988,36 @@ export function resolveCatalogNode(
               //  the author can select, drawn nowhere.)
               !tableState,
               timelineTableRows,
+              taskTemplate
+                ? (task, keys, selection) => {
+                    const [selectionCell, textCell] = taskTemplate.children;
+                    return withRowKey(
+                      {
+                        ...taskTemplate,
+                        props: {
+                          ...taskTemplate.props,
+                          id: task.key,
+                          ...(task.color
+                            ? { catalogGanttColor: task.color }
+                            : {}),
+                        },
+                        children: keys.map((key, i) =>
+                          selection[i]
+                            ? selectionCell!
+                            : {
+                                ...textCell!,
+                                rowKey: key,
+                                props: {
+                                  ...textCell!.props,
+                                  children: key === "task" ? task.title : "",
+                                },
+                              },
+                        ),
+                      },
+                      task.key,
+                    );
+                  }
+                : undefined,
             )
           : finished,
       );
@@ -5476,7 +5523,10 @@ export function resolveCatalogNode(
       catalogGrowsWithRows(visual, sizing)
         ? { rowCount: rowCountOf(rowSet), rowsShown: rowsShownOf(rowSet) }
         : {}),
-      children,
+      children:
+        templateId === GANTT_GROUP_TEMPLATE
+          ? projectGanttNav(children, siteLanguage)
+          : children,
     };
   };
   const resolved = resolveOwned(source, [source.id]);

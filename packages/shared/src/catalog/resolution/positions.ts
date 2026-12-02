@@ -1,3 +1,9 @@
+import {
+  GANTT_VIEW_ID,
+  GANTT_GROUP_ID,
+  GANTT_GROUP_TEMPLATE,
+  GANTT_NAV_TEMPLATE,
+} from "../document/ganttIdentity";
 import type {
   CatalogReader,
   DefinitionId,
@@ -134,6 +140,24 @@ function ownedPosition(
     identity: identityOf(instancePath, node.id),
     ...(node.enabled === false ? { disabled: true } : {}),
   };
+}
+
+/** A standalone saved Gantt keeps its table identity below the same group shown by the resolver. */
+function ownedTreePosition(
+  reader: CatalogReader,
+  node: NodeEntry,
+  path: CatalogPosition["instancePath"],
+): CatalogPosition {
+  const view = ownedPosition(node, path);
+  if (node.definitionId !== GANTT_VIEW_ID) return view;
+  const parent = reader.getEntry(reader.ownerOf(node.id) ?? "");
+  return parent?.kind === "node" && parent.definitionId === GANTT_GROUP_ID
+    ? view
+    : {
+        ...view,
+        definitionId: GANTT_GROUP_ID,
+        identity: identityOf(path, GANTT_GROUP_TEMPLATE),
+      };
 }
 
 /**
@@ -405,7 +429,7 @@ function templatePosition(
           inner.instancePath,
           options,
         )
-      : ownedPosition(readNode(reader, change.replacementId), [
+      : ownedTreePosition(reader, readNode(reader, change.replacementId), [
           ...instancePath,
           change.replacementId,
         ]);
@@ -468,7 +492,9 @@ export function pagePositions(
   const page = reader.getEntry(pageId);
   if (page?.kind !== "page")
     throw new CatalogValidationError("PAGE_REQUIRED", pageId);
-  return page.children.map((id) => ownedPosition(readNode(reader, id), [id]));
+  return page.children.map((id) =>
+    ownedTreePosition(reader, readNode(reader, id), [id]),
+  );
 }
 
 /**
@@ -483,7 +509,9 @@ export function definitionPositions(
   if (definition?.kind !== "definition")
     throw new CatalogValidationError("DEFINITION_REQUIRED", definitionId);
   const rootId = definition.templateRootId;
-  return rootId ? [ownedPosition(readNode(reader, rootId), [rootId])] : [];
+  return rootId
+    ? [ownedTreePosition(reader, readNode(reader, rootId), [rootId])]
+    : [];
 }
 
 /** The top position of one owned node (a derived view's root). */
@@ -503,6 +531,19 @@ export function childPositions(
   const { instancePath } = position;
   if (!position.scope) {
     const node = readNode(reader, position.sourceId);
+    if (
+      position.definitionId === GANTT_GROUP_ID &&
+      node.definitionId === GANTT_VIEW_ID
+    ) {
+      const nav = templatePosition(
+        reader,
+        { owner: node.id, path: [GANTT_NAV_TEMPLATE] },
+        instancePath,
+        options,
+      );
+      const view = ownedPosition(node, instancePath);
+      return nav ? [nav, view] : [view];
+    }
     const rootId = templateRootOf(reader, node.definitionId);
     return [
       ...(rootId
@@ -516,7 +557,9 @@ export function childPositions(
       ...node.children
         .map((id) => readNode(reader, id))
         .filter((child) => ownedPresentWithGiven(reader, child))
-        .map((child) => ownedPosition(child, [...instancePath, child.id])),
+        .map((child) =>
+          ownedTreePosition(reader, child, [...instancePath, child.id]),
+        ),
     ];
   }
   const { scope } = position;
@@ -543,7 +586,9 @@ export function childPositions(
     return change.childIds
       .map((id) => readNode(reader, id))
       .filter((child) => ownedPresentWithGiven(reader, child))
-      .map((child) => ownedPosition(child, [...instancePath, child.id]));
+      .map((child) =>
+        ownedTreePosition(reader, child, [...instancePath, child.id]),
+      );
   const template = readTemplate(reader, templateId);
   const nestedRoot = templateRootOf(reader, template.definitionId);
   const nestedPath = [...instancePath, templateId];

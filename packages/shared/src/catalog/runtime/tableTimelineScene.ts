@@ -1,6 +1,10 @@
 import { ganttScheduleTracks } from "./ganttScheduleTracks";
 import { DateFormatter } from "@internationalized/date";
-import { ganttTimeAxis, timelineDayText } from "./tableTimelineDates";
+import {
+  ganttAxisAnchor,
+  ganttTimeAxis,
+  timelineDayText,
+} from "./tableTimelineDates";
 import {
   dateAxisX,
   DATE_AXIS_SCALES,
@@ -44,12 +48,25 @@ function layout(
     ? (source.scale as DateAxisScale)
     : "day";
   const day = scheduleWallDay(scheduleWallOf(now, zone));
-  const visible = edits
-    ? source.rows.map((t) => ({ ...t, ...edits[t.key] }))
-    : source.rows;
+  // Schedule edits belong to a leaf. The current tree owns its parent and group
+  // status, even if a previous edit captured the row before it gained children.
+  function currentTask(task: TimelineTask): TimelineTask {
+    const edit = edits?.[task.key];
+    const row = edit
+      ? { ...task, ...edit, parentKey: task.parentKey, summary: task.summary }
+      : task;
+    return row.summary && (row.events || row.recurrence)
+      ? { ...row, events: undefined, recurrence: undefined }
+      : row;
+  }
+  const visible = source.rows.map(currentTask);
   const tracks =
     source.before?.length || source.after?.length
-      ? [...(source.before ?? []), ...visible, ...(source.after ?? [])]
+      ? [
+          ...(source.before ?? []).map(currentTask),
+          ...visible,
+          ...(source.after ?? []).map(currentTask),
+        ]
       : visible;
   function axisRow(task: TimelineTask): DateAxisRow {
     const result = readScheduleSpan(task, {
@@ -74,10 +91,7 @@ function layout(
     };
   }
 
-  const legacyEnd = readScheduleInstant(source.end, zone);
-  const anchor =
-    readScheduleInstant(source.start, zone)?.wall ??
-    (legacyEnd ? legacyEnd.wall - SCHEDULE_DAY_MS : day);
+  const anchor = ganttAxisAnchor(source.start, source.end, zone, now);
   const zoom = source.zoom ?? 1;
   const {
     axis,
@@ -174,7 +188,7 @@ function layout(
     rowCenter: (index) =>
       tasks[index]!.trackIndex +
       (tasks[index]!.lane + 0.5) / tasks[index]!.lanes,
-    summaryRows: source.summaryRows?.map(axisRow),
+    summaryRows: source.summaryRows?.map((task) => axisRow(currentTask(task))),
     gap: (8 * axis.width) / 560,
   });
   const fullDate = dateFormat({

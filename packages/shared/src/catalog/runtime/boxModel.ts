@@ -187,7 +187,7 @@ function treeCellStart(
   const glyph = catalogTreeCellGlyph(node);
   if (!glyph) return start;
   return typeof start === "number" || start === undefined
-    ? (start ?? 0) + glyph.reserve
+    ? (start ?? 0) + glyph.reserve + glyph.indent
     : start;
 }
 

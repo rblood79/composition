@@ -617,6 +617,9 @@ export class CatalogTableController {
       columns: this.tableColumns(tableId).map((column) =>
         column.defaultGrouped ? { ...column, grouped: true } : column,
       ),
+      expandsGroupsByDefault:
+        !!table?.props.catalogTimelineSource &&
+        !this.tableNodeEntry(tableId)?.binding,
       // (ADR-315 Phase 2 — several sorts only on a Table that allows them and whose rows' request
       //  carries the whole list: what it cannot carry is not accepted into the state, §4.3.1 — a
       //  write, a press and the browser's memory alike.)
@@ -893,8 +896,11 @@ export class CatalogTableController {
         catalogTableExpandedKeys(
           this.host.currentRoot?.domInputs.get(tableId)?.props,
         ) !== undefined)
-    )
-      this.readTableRows(tableId, next, "filtering", false);
+    ) {
+      if (this.tableNodeEntry(tableId)?.binding)
+        this.readTableRows(tableId, next, "filtering", false);
+      else this.projectTableColumns(tableId);
+    }
     // (ADR-315 Phase 5 증분 5f — the pinned rows: which rows stand first · last, and each one's
     //  record says so — read again with no row kept at its place.)
     else if (before.pinnedRows !== next.pinnedRows)
@@ -902,6 +908,7 @@ export class CatalogTableController {
     // (ADR-315 Phase 4 — a column slice: the Table's columns are projected again. Its rows are
     //  not read — the ones its records were resolved from, HC4.)
     else if (
+      before.ganttTasks !== next.ganttTasks ||
       CATALOG_TABLE_COLUMN_SLICES.some(
         (slice) => slice !== "columnWidths" && before[slice] !== next[slice],
       )

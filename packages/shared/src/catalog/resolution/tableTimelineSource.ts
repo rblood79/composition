@@ -182,28 +182,37 @@ export function tableTimelineSource<T extends { readonly sourceId?: string }>(
   columns: readonly string[],
   boundRows?: TimelineBoundWindow,
   state?: import("../runtime/tableState").TableTimelineState,
+  expandedKeys?: "all" | readonly string[],
 ): TimelineTableSource {
   const index = (key: string, fallback: number) => {
     const i = columns.indexOf(key);
     return i < 0 ? fallback : i;
   };
   const tasks: TimelineTask[] = [];
-  function add(row: T, parentKey?: string) {
+  const summaryRows: TimelineTask[] = [];
+  const open = Array.isArray(expandedKeys) ? new Set(expandedKeys) : undefined;
+  function add(row: T, parentKey?: string, visible = true) {
     const p = propsOf(row),
       children = kids(row),
       key = String(p.id ?? row.sourceId ?? tasks.length);
     const values = children
       .filter((node) => typeOf(node) === "Cell")
       .map((node) => propsOf(node).children);
-    tasks.push({
+    const childRows = children.filter((node) => typeOf(node) === "Row");
+    (visible ? tasks : summaryRows).push({
       key,
       parentKey,
+      ...(childRows.length ? { summary: true } : {}),
+      ...(typeof p.catalogGanttColor === "string"
+        ? { color: p.catalogGanttColor }
+        : {}),
       title: String(values[index("task", 0)] ?? key),
       start: values[index("start", 1)],
       end: values[index("end", 2)],
       progress: values[index("timeline", 3)],
     });
-    for (const child of children) if (typeOf(child) === "Row") add(child, key);
+    for (const child of childRows)
+      add(child, key, visible && (!open || open.has(key)));
   }
   function addBound(row: CatalogBoundRow, parentKey?: string) {
     if (row.placeholder || row.detail) return;
@@ -221,6 +230,7 @@ export function tableTimelineSource<T extends { readonly sourceId?: string }>(
   } else for (const row of rows) add(row);
   return {
     rows: tasks,
+    ...(summaryRows.length ? { summaryRows } : {}),
     ...(boundRows ? windowPeers(tasks, boundRows) : {}),
     scale: state?.scale ?? axis.axisScale,
     start: state?.anchor ?? state?.start ?? axis.axisStart,
@@ -264,12 +274,7 @@ export function tableTimelineSource<T extends { readonly sourceId?: string }>(
 }
 
 export function isGanttPart(props: Readonly<Record<string, unknown>>) {
-  return (
-    typeof props.catalogTimelinePart === "string" ||
-    typeof props.catalogGanttTreeRow === "string" ||
-    props.catalogGanttNavigation === true ||
-    props.catalogGanttSplitter === true
-  );
+  return typeof props.catalogTimelinePart === "string";
 }
 /** Part → Row/TableHeader → Table. Nested data rows use the same ancestor walk. */
 export function timelineOwner<
@@ -279,7 +284,6 @@ export function timelineOwner<
     props: Readonly<Record<string, unknown>>;
   },
 >(part: T, get: (id: string) => T | undefined) {
-  if (!isGanttPart(part.props)) return;
   if (part.props.catalogGanttNavigation) {
     return get(part.parentId)
       ?.children.map(get)

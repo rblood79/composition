@@ -6,11 +6,14 @@ import {
 } from "@internationalized/date";
 import type { DateAxisScale } from "@composition/rendering/schedule/dateAxis";
 import {
+  readScheduleInstant,
   scheduleWallDay,
   scheduleWallDayStart,
   scheduleWallOf,
   SCHEDULE_DAY_MS as DAY,
 } from "../../collections/scheduleSpan";
+
+import { TIMELINE_ZOOM_MIN } from "./tableState";
 
 const HOUR = 3_600_000;
 const sunday = new CalendarDate(2024, 1, 7);
@@ -70,24 +73,58 @@ export function ganttPeriod(
   return { start, end: shiftTimelineWall(start, scale, 1) };
 }
 
+export function ganttAxisAnchor(
+  start: unknown,
+  end: unknown,
+  zone: string,
+  now: number,
+) {
+  const first = readScheduleInstant(start, zone);
+  if (first) return first.wall;
+  const last = readScheduleInstant(end, zone);
+  return last ? last.wall - DAY : scheduleWallDay(scheduleWallOf(now, zone));
+}
+
+/** Keep the track stable across zoom steps. A 30-minute clock change can leave
+ * a shorter final interval between the last hourly tick and local midnight. */
+export function ganttDayTrackWidth(
+  anchor: number,
+  offset: number | undefined,
+  zone: string,
+  tickWidth: number,
+) {
+  const { axis } = ganttAxisWindow(
+    "day",
+    anchor,
+    TIMELINE_ZOOM_MIN,
+    offset,
+    zone,
+    "en-US",
+  );
+  const length = axis.end - axis.start;
+  let shortest = HOUR;
+  const first = scheduleWallDay(scheduleWallOf(axis.start, zone));
+  const last = scheduleWallDay(scheduleWallOf(axis.end - 1, zone));
+  let from = scheduleWallDayStart(first, zone);
+  for (let day = first; day <= last; day += DAY) {
+    const to = scheduleWallDayStart(day + DAY, zone);
+    shortest = Math.min(shortest, (to - from) % HOUR || HOUR);
+    from = to;
+  }
+  return Math.ceil((length / shortest) * tickWidth);
+}
+
 /** Navigation follows the anchor's calendar. Ticks, bars and pointer distances follow elapsed time. */
-export function ganttTimeAxis(
+export function ganttAxisWindow(
   scale: DateAxisScale,
   anchor: number,
   zoom: number,
   offset: number | undefined,
   zone: string,
   locale: string,
-  nonWorkingDays?: readonly number[],
-  holidays: readonly string[] = [],
   bounded = false,
 ) {
   const firstDay = (7 - getDayOfWeek(sunday, locale)) % 7;
-  const offDays =
-    nonWorkingDays ??
-    Array.from({ length: 7 }, (_, i) => i).filter((i) =>
-      isWeekend(sunday.add({ days: i }), locale),
-    );
   const weekStart = (wall: number) => periodStart(wall, "week", firstDay);
   // Some IANA zones have skipped a whole civil date. Resolve its real local day first.
   const anchorMidnight = scheduleWallDayStart(scheduleWallDay(anchor), zone);
@@ -114,6 +151,45 @@ export function ganttTimeAxis(
       : requested);
   const end = start + length;
   const axis = { start, end, width: 1 };
+  return {
+    axis,
+    activeStart,
+    activeEnd,
+    firstDay,
+    duration,
+    offset: start - origin,
+  };
+}
+
+/** Navigation follows the anchor's calendar. Ticks, bars and pointer distances follow elapsed time. */
+export function ganttTimeAxis(
+  scale: DateAxisScale,
+  anchor: number,
+  zoom: number,
+  offset: number | undefined,
+  zone: string,
+  locale: string,
+  nonWorkingDays?: readonly number[],
+  holidays: readonly string[] = [],
+  bounded = false,
+) {
+  const window = ganttAxisWindow(
+    scale,
+    anchor,
+    zoom,
+    offset,
+    zone,
+    locale,
+    bounded,
+  );
+  const { axis, firstDay } = window;
+  const { start, end } = axis;
+  const weekStart = (wall: number) => periodStart(wall, "week", firstDay);
+  const offDays =
+    nonWorkingDays ??
+    Array.from({ length: 7 }, (_, i) => i).filter((i) =>
+      isWeekend(sunday.add({ days: i }), locale),
+    );
   const fraction = (instant: number) => (instant - start) / (end - start);
   const format = (options: Intl.DateTimeFormatOptions) =>
     new DateFormatter(locale, { ...options, timeZone: zone });
@@ -139,27 +215,36 @@ export function ganttTimeAxis(
   }
   const dayLabel = format({ month: "short", day: "numeric" });
   const yearLabel = format({ year: "numeric" });
-  const lower = format(
+  const lower =
     scale === "day"
-      ? { hour: "numeric", minute: "2-digit" }
-      : scale === "year"
-        ? { month: "short" }
-        : scale === "quarter"
-          ? { month: "short", day: "numeric" }
-          : { weekday: "short", day: "numeric" },
-  );
-  const compact = format(
-    scale === "day"
-      ? { hour: "2-digit", hourCycle: "h23" }
-      : { day: "numeric" },
-  );
+      ? new DateFormatter("en-GB", {
+          timeZone: zone,
+          hour: "2-digit",
+          minute: "2-digit",
+          hourCycle: "h23",
+          numberingSystem: "latn",
+        })
+      : format(
+          scale === "year"
+            ? { month: "short" }
+            : scale === "quarter"
+              ? { month: "short", day: "numeric" }
+              : { weekday: "short", day: "numeric" },
+        );
+  const compact = format({ day: "numeric" });
   const dayTitle = format({
     weekday: "short",
     month: "short",
     day: "numeric",
     year: "numeric",
   });
-  type Tick = { x: number; width: number; label: string; compact: string };
+  type Tick = {
+    x: number;
+    width: number;
+    label: string;
+    compact: string;
+    clippedHour?: boolean;
+  };
   const major: Tick[] = [],
     minor: Tick[] = [];
   const weekends: { x: number; width: number }[] = [];
@@ -215,10 +300,16 @@ export function ganttTimeAxis(
         if (stop > left) {
           const label = lower.format(new Date(at));
           minor.push({
+            ...(scale === "day" && (at < start || Math.min(to, at + step) > end)
+              ? { clippedHour: true }
+              : {}),
             x: left,
             width: stop - left,
             label,
-            compact: unit === "day" ? compact.format(new Date(at)) : label,
+            compact:
+              scale !== "day" && unit === "day"
+                ? compact.format(new Date(at))
+                : label,
           });
         }
       }
@@ -228,14 +319,9 @@ export function ganttTimeAxis(
   }
   return {
     offDays,
-    axis,
     major,
     minor,
     weekends,
-    activeStart,
-    activeEnd,
-    firstDay,
-    duration,
-    offset: start - origin,
+    ...window,
   };
 }
