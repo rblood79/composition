@@ -9,6 +9,8 @@ import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ChartRow } from "@composition/rendering";
+import { userEvent } from "vitest/browser";
+import { catalogChartItems } from "../../catalog/runtime/chartItems";
 import { Chart } from "../Chart";
 
 let root: Root | undefined;
@@ -172,6 +174,57 @@ describe("ADR-327 Phase 3 — 선택 · 실행 (listbox)", () => {
     expect(neutral()).toBe(7);
   });
 
+  it("부모의 CSS 배율을 바꾼 뒤에도 같은 막대를 클릭해 실행한다", async () => {
+    const actions: string[] = [];
+    draw({ onAction: (key: string) => actions.push(key) });
+    await vi.waitFor(() => expect(bars()).toHaveLength(8));
+    for (const transform of ["none", "scale(0.75)", "scale(1.25, 0.8)"]) {
+      host!.style.transformOrigin = "top left";
+      host!.style.transform = transform;
+      await userEvent.click(bars()[5]!);
+    }
+    expect(actions).toEqual(Array(3).fill(K("Wed", "b")));
+  });
+
+  it.each(["multiple", "none"] as const)(
+    "선택 %s에서 범례로 숨긴 값 열을 전체·개별 항목에서 제외하고 다시 표시한다",
+    async (selectionMode) => {
+      const data = [
+        { day: "Mon", desktop: 10, mobile: 20 },
+        { day: "Tue", desktop: 11, mobile: 21 },
+      ];
+      const props = {
+        chartType: "bar",
+        dimension: "day",
+        dataMode: "columns",
+        valueFields: ["desktop", "mobile"],
+        color: undefined,
+        selectionMode,
+        showTooltip: false,
+        legendToggle: true,
+        showLegend: true,
+      };
+      draw(props, data);
+      await vi.waitFor(() => expect(bars()).toHaveLength(4));
+      const button = host!.querySelector<HTMLButtonElement>(
+        'button[aria-label="mobile"]',
+      )!;
+      const read = (keys: "all" | string[]) =>
+        catalogChartItems({ ...props, data }, keys);
+      const mobile = [K("Mon", "mobile")];
+      await userEvent.click(button);
+      await vi.waitFor(() => expect(bars()).toHaveLength(2));
+      expect(read("all")).toEqual([
+        { day: "Mon", desktop: 10 },
+        { day: "Tue", desktop: 11 },
+      ]);
+      expect(read(mobile)).toEqual([]);
+      await userEvent.click(button);
+      await vi.waitFor(() => expect(bars()).toHaveLength(4));
+      expect(read(mobile)).toEqual([{ day: "Mon", mobile: 20 }]);
+    },
+  );
+
   it("실행 — 선택이 비었으면 누르기 · Enter 가 실행, 선택이 있으면 누르기 = 선택", async () => {
     const actions: string[] = [];
     draw({
@@ -305,6 +358,30 @@ describe("ADR-327 Phase 3 — 선택 · 실행 (listbox)", () => {
     expect(actions).toEqual([]);
     pressAt(v.x, v.y);
     expect(actions).toEqual([K("Mon", "a")]);
+  });
+
+  it("축소된 Bar List의 막대 클릭은 그 행을 실행한다", async () => {
+    const actions: string[] = [];
+    draw(
+      {
+        chartType: "barList",
+        color: undefined,
+        onAction: (key: string) => actions.push(key),
+      },
+      [
+        { category: "Mon", value: 4 },
+        { category: "Tue", value: 3 },
+        { category: "Wed", value: 2 },
+      ],
+    );
+    const rects = () =>
+      host!.querySelectorAll<SVGRectElement>(
+        '[data-chart-family="barList"] rect',
+      );
+    await vi.waitFor(() => expect(rects()).toHaveLength(3));
+    host!.style.transform = "scale(0.65)";
+    await userEvent.click(rects()[2]!);
+    expect(actions).toEqual([JSON.stringify(["Wed"])]);
   });
 
   it("family (Bar List) — 누르기 · Space 가 같은 규칙", async () => {

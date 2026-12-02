@@ -83,6 +83,7 @@ interface ServeOptions {
   endpoint?: "cursor" | "numbered";
   size: number;
   claimedTotal?: number;
+  omitTotal?: boolean;
   /** A request held until `release()` (by its page and body). */
   hold?: (page: number, body?: Record<string, unknown>) => boolean;
   /** The first request for this page fails (a network error). */
@@ -135,7 +136,9 @@ function serve(options: ServeOptions) {
       JSON.stringify({
         items: rows.slice((page - 1) * limit, page * limit),
         ...(options.endpoint === "numbered"
-          ? { total: claimedTotal ?? rows.length }
+          ? options.omitTotal
+            ? {}
+            : { total: claimedTotal ?? rows.length }
           : {
               next: more ? String(page + 1) : null,
               total: claimedTotal ?? rows.length,
@@ -159,7 +162,7 @@ async function open(
   endpoint: "cursor" | "numbered",
   nodes: Bound[],
   /** The Builder's API rows (`runtimeData`). */
-  options: { runtime?: readonly Row[] } = {},
+  options: { runtime?: readonly Row[]; pageSize?: number } = {},
 ) {
   vi.spyOn(console, "warn").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -190,7 +193,10 @@ async function open(
               path: "/orders?q={{ filterText }}",
               targetCollection: "Orders",
               responseMapping: { dataPath: "items", totalPath: "total" },
-              querySerialization: { kind: "suffix", pageSize: 2 },
+              querySerialization: {
+                kind: "suffix",
+                pageSize: options.pageSize ?? 2,
+              },
             }
           : {
               id: "list",
@@ -471,6 +477,64 @@ describe("ADR-327 수리 검증 2 — the whole read (Codex 수리 검증 2026-1
     expect(h.notice()).toBeUndefined();
     h.view.unmount();
   });
+
+  it.each([9999, 10000, 10001])(
+    "총건수 없는 번호 페이지의 %i행 상한을 실제 응답으로 판정한다",
+    async (count) => {
+      const rows = Array.from({ length: count }, (_, i) => ({
+        ...ROWS[0]!,
+        id: String(i),
+      }));
+      const server = serve({
+        endpoint: "numbered",
+        size: 1000,
+        rows,
+        omitTotal: true,
+      });
+      const h = await open("numbered", [{ type: "Chart" }], { pageSize: 1000 });
+      try {
+        expect(h.notice()).toBe(count > 10000 ? "refused" : undefined);
+        expect(h.data()).toHaveLength(count > 10000 ? 0 : count);
+        expect(server.requests.map((r) => r.page)).toEqual(
+          Array.from({ length: count < 10000 ? 10 : 11 }, (_, i) => i + 1),
+        );
+      } finally {
+        h.view.unmount();
+      }
+    },
+  );
+
+  it.each([10000, 10001])(
+    "분리된 Chart 조회도 번호 페이지의 마지막 응답에서 %i행을 판정한다",
+    async (count) => {
+      const rows = Array.from({ length: count }, (_, i) => ({
+        ...ROWS[0]!,
+        id: String(i),
+      }));
+      const server = serve({
+        endpoint: "numbered",
+        size: 1000,
+        rows,
+        omitTotal: true,
+      });
+      const h = await open(
+        "numbered",
+        [{ type: "Chart", view: SEOUL }, { type: "ListBox" }],
+        { pageSize: 1000 },
+      );
+      try {
+        expect(h.notice()).toBe(count > 10000 ? "refused" : undefined);
+        expect(h.data()).toHaveLength(count > 10000 ? 0 : count);
+        expect(
+          server.requests
+            .filter((r) => r.url.searchParams.has("city"))
+            .map((r) => r.page),
+        ).toEqual(Array.from({ length: 11 }, (_, i) => i + 1));
+      } finally {
+        h.view.unmount();
+      }
+    },
+  );
 
   it("M — a numbered endpoint with no view pages: the list's 「더 보기」 asks for page 2 (the Chart refused past the cap)", async () => {
     serve({ endpoint: "numbered", size: 2, claimedTotal: 20_000 });

@@ -130,6 +130,20 @@ export interface BrushRange {
   to: number;
 }
 
+/** 포인터와 scene은 루트 SVG의 좌표계에서 비교한다. CTM에는 조상의 CSS 변환도 들어간다. */
+export function chartPointerPosition(event: PointerEvent<Element>) {
+  const svg = event.currentTarget.querySelector<SVGSVGElement>(
+    "svg.recharts-surface",
+  );
+  const matrix = svg?.getScreenCTM?.();
+  if (matrix)
+    return new DOMPoint(event.clientX, event.clientY).matrixTransform(
+      matrix.inverse(),
+    );
+  const box = (svg ?? event.currentTarget).getBoundingClientRect();
+  return { x: event.clientX - box.left, y: event.clientY - box.top };
+}
+
 const MIN_DRAG_PX = 4;
 
 /**
@@ -161,13 +175,6 @@ export function useChartBrush(o: {
     });
     return best;
   };
-  const local = (e: PointerEvent<Element>) => {
-    const surface = (e.target as Element | null)?.closest?.(
-      "svg.recharts-surface, svg[data-chart-family]",
-    ) as SVGSVGElement | null;
-    const box = (surface ?? e.currentTarget).getBoundingClientRect();
-    return { x: e.clientX - box.left, y: e.clientY - box.top };
-  };
   const inPlot = (p: { x: number; y: number }) =>
     p.x >= o.plot.x &&
     p.x <= o.plot.x + o.plot.w &&
@@ -188,7 +195,7 @@ export function useChartBrush(o: {
     ? {
         onPointerDown: (e: PointerEvent<Element>) => {
           if (count < 2 || e.pointerType === "touch" || e.button !== 0) return;
-          const p = local(e);
+          const p = chartPointerPosition(e);
           if (!inPlot(p)) return;
           // 놓을 때까지 표면 밖으로 나가도 받는다 (활성 포인터가 아니면 — 합성 이벤트 — 건너뛴다).
           try {
@@ -205,7 +212,7 @@ export function useChartBrush(o: {
         onPointerMove: (e: PointerEvent<Element>) => {
           const s = start.current;
           if (!s) return;
-          const along = alongOf(local(e));
+          const along = alongOf(chartPointerPosition(e));
           if (!s.moved && Math.abs(along - s.at) < MIN_DRAG_PX) return;
           s.moved = true;
           const i = indexAt(along);
@@ -228,7 +235,7 @@ export function useChartBrush(o: {
             }
             return;
           }
-          const i = indexAt(alongOf(local(e)));
+          const i = indexAt(alongOf(chartPointerPosition(e)));
           const r = { from: Math.min(s.i, i), to: Math.max(s.i, i) };
           const ok = r.to > r.from;
           setRange(ok && o.keep ? r : null);

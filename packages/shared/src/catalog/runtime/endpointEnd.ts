@@ -14,14 +14,25 @@ const part = (value: object | undefined): Record<string, unknown> =>
 const text = (value: unknown): boolean =>
   typeof value === "string" && value !== "";
 
-/** The endpoint names its next page: the response's cursor, or a numbered page's size. */
-export function catalogEndpointDeclaresPages(
+/** A full suffix page predicts a next page number. Only the next response can prove there are more rows. */
+export function catalogEndpointInfersNextPage(
   endpoint: EndpointEndShape,
 ): boolean {
   const format = part(endpoint.querySerialization);
   return (
+    !text(part(endpoint.responseMapping).cursorPath) &&
+    format.kind === "suffix" &&
+    format.pageSize !== undefined
+  );
+}
+
+/** The endpoint names its next page: the response's cursor, or a numbered page's size. */
+export function catalogEndpointDeclaresPages(
+  endpoint: EndpointEndShape,
+): boolean {
+  return (
     text(part(endpoint.responseMapping).cursorPath) ||
-    (format.kind === "suffix" && format.pageSize !== undefined)
+    catalogEndpointInfersNextPage(endpoint)
   );
 }
 

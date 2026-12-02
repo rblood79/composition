@@ -17,8 +17,10 @@ export async function catalogCompletePages(
   first: CatalogQueryPage,
   cap: number,
   load: (cursor: string) => Promise<CatalogQueryPage>,
-  /** The query's name in the errors (`일정 조회` — a schedule's). */
-  what = "조회",
+  {
+    inferredNextPage = false,
+    what = "조회",
+  }: { inferredNextPage?: boolean; what?: string } = {},
 ): Promise<CatalogQueryPage> {
   const cursors = new Set<string>();
   const rows: unknown[] = [];
@@ -45,7 +47,7 @@ export async function catalogCompletePages(
     if (
       count > cap ||
       (total ?? 0) > cap ||
-      (count === cap && page.cursor !== undefined)
+      (count === cap && page.cursor !== undefined && !inferredNextPage)
     )
       throw new CatalogPagesOverCapError(`${what}가 ${cap}행을 초과했습니다.`);
     rows.push(...items);

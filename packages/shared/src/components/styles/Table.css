@@ -756,13 +756,6 @@
       }
     }
 
-    .react-aria-Row {
-    }
-
-    .react-aria-Cell,
-    .react-aria-Column {
-    }
-
     .react-aria-DropIndicator[data-drop-target] {
       outline-color: var(--tbl-accent);
     }
@@ -1047,7 +1040,6 @@
     display: grid;
     gap: 6px;
     inline-size: 100%;
-    max-inline-size: 11rem;
   }
   .gantt-color-label {
     display: flex;
@@ -1060,8 +1052,8 @@
   }
   .gantt-color-grid {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 5px;
+    grid-template-columns: repeat(auto-fill, minmax(24px, 1fr));
+    gap: 4px;
     outline: none;
   }
   .gantt-color-swatch {

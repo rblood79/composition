@@ -24,7 +24,7 @@ import {
   type ChartSelectionState,
 } from "./chartSelection";
 import { paintVar, seriesVar } from "./svgDecorations";
-import { ChartTooltip } from "./chartInteraction";
+import { chartPointerPosition, ChartTooltip } from "./chartInteraction";
 
 /** 채운 모양 히트 (`ChartTarget.path`) — path data 마다 `Path2D` 하나, 판정은 2D context 의 `isPointInPath`. */
 const hitPaths = new Map<string, Path2D>();
@@ -343,9 +343,7 @@ export function useChartTargets(
    * (`pressing`) 는 부분이 있는 대상이면 그 부분 (그린 막대 · 조각 · 점) 을 맞혀야 한다 — 띠의 빈 자리는 누르기가 아니다.
    */
   const optionAt = (event: PointerEvent<HTMLElement>, pressing = false) => {
-    const box = event.currentTarget.getBoundingClientRect();
-    const x = event.clientX - box.left;
-    const y = event.clientY - box.top;
+    const { x, y } = chartPointerPosition(event);
     const hit = hitChartTarget(targets, x, y);
     if (hit < 0) return { x, y, at: -1 };
     const target = targets[hit]!;
@@ -415,11 +413,9 @@ export function useChartTargets(
             ":scope > .react-aria-Chart-tooltip",
           );
           if (tip) {
-            const place = chartTooltipPlace(
-              x,
-              y,
-              event.currentTarget.getBoundingClientRect(),
-            );
+            const place = chartTooltipPlace(x, y, {
+              width: event.currentTarget.clientWidth,
+            });
             tip.style.left = `${place.left}px`;
             tip.style.top = `${place.top}px`;
           }

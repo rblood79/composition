@@ -70,7 +70,10 @@ import {
   catalogRowMatchesQuery,
   dataCollectionIdOf,
 } from "./dataBinding";
-import { catalogEndpointDeclaresPages } from "./endpointEnd";
+import {
+  catalogEndpointDeclaresPages,
+  catalogEndpointInfersNextPage,
+} from "./endpointEnd";
 import { COLLECTION_ROW_PROJECTION_WINDOW_LIMIT } from "../../collections/resolveCollectionItems";
 import { executionModeOf } from "../../collections/executionPolicy";
 import {
@@ -2689,20 +2692,25 @@ export class CatalogPreviewSession {
                 ? catalogCompletePages
                 : undefined;
           const whole = () =>
-            complete!(first, VIEW_LOCAL_LOAD_CAP, (cursor) => {
-              const serial = this.splitViews(collectionId, {
-                cursor,
-              })?.get(key)?.serialized;
-              if (!current() || !serial)
-                throw new Error("일정 조회가 교체됐습니다.");
-              return loadCollectionEndpoint(
-                endpoint,
-                next.controller.signal,
-                this.endpointTemplateFor(collectionId, cursor),
-                cursor,
-                { query: serial.params, body: serial.body },
-              );
-            });
+            complete!(
+              first,
+              VIEW_LOCAL_LOAD_CAP,
+              (cursor) => {
+                const serial = this.splitViews(collectionId, {
+                  cursor,
+                })?.get(key)?.serialized;
+                if (!current() || !serial)
+                  throw new Error("일정 조회가 교체됐습니다.");
+                return loadCollectionEndpoint(
+                  endpoint,
+                  next.controller.signal,
+                  this.endpointTemplateFor(collectionId, cursor),
+                  cursor,
+                  { query: serial.params, body: serial.body },
+                );
+              },
+              { inferredNextPage: catalogEndpointInfersNextPage(endpoint) },
+            );
           let page = first;
           let chartRefused: "refused" | "failed" | undefined;
           if (complete && !view.schedule)
@@ -3037,7 +3045,8 @@ export class CatalogPreviewSession {
       }
       if (
         (total !== undefined && total > VIEW_LOCAL_LOAD_CAP) ||
-        shown >= VIEW_LOCAL_LOAD_CAP
+        (shown >= VIEW_LOCAL_LOAD_CAP &&
+          !catalogEndpointInfersNextPage(this.queryEndpoint(collectionId)))
       ) {
         refuseView(total ?? shown);
         return;

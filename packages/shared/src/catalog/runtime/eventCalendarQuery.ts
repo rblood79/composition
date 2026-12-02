@@ -85,6 +85,10 @@ export function completeSchedulePages(
   first: SchedulePage,
   cap: number,
   load: (cursor: string) => Promise<SchedulePage>,
+  options?: { inferredNextPage?: boolean },
 ): Promise<SchedulePage> {
-  return catalogCompletePages(first, cap, load, "일정 조회");
+  return catalogCompletePages(first, cap, load, {
+    ...options,
+    what: "일정 조회",
+  });
 }

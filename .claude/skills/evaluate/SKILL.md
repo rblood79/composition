@@ -21,13 +21,15 @@ verify · cross-check도 현재 실행 환경에 해당하는 절을 따릅니�
 
 - **기본은 앱 내 브라우저(`iab`)**입니다. 현재 Builder 서버 주소를 확인하고 `cua_repl`에서
   `cua.createBrowserTab("iab", url, { visible: true })`로 검증 탭을 엽니다.
-- **사용자 Chrome(`chrome`)**은 사용자의 로그인·프로젝트·열린 탭 상태가 필요하거나, 사용자가 자기 Chrome에서
-  진행을 지켜보려 하거나 Chrome을 지정했을 때 씁니다. 기존 상태를 확인할 때는 지정된 탭이나 확인한 Builder 탭에 연결합니다.
-  새 탭이 필요하면 Chrome에 검증용 탭을 엽니다.
-- 반복 검증, 저장된 인증 세션 또는 CDP 계측이 필요한 독립 시나리오는 해당 headed Playwright 하니스를 사용합니다.
-  브라우저 호스트 연결 실패 시에도 같은 조건을 재현할 수 있으면 하니스로 검증합니다. 사용자 탭에만 있는 상태는
-  그 탭에서 관찰하거나 사용자가 확인한 결과를 기록합니다. 확인할 수 없으면 해당 항목을 BLOCKED로 남깁니다.
-- 보고에는 실제 수단(`iab`, `chrome`, Playwright, 사용자 확인)과 관찰한 결과를 적습니다.
+- **사용자 Chrome**을 지정했거나 로그인·프로젝트·열린 탭 상태가 필요하면 실행 중인 Chrome에 연결합니다.
+  `--autoConnect`로 등록한 `chrome-devtools` MCP의 `list_pages`로 대상 URL을 찾고 `select_page`로 선택합니다.
+  Chrome에 디버깅 연결 허용 요청이 뜨면 사용자가 허용한 뒤 진행합니다.
+- MCP를 쓸 수 없으면 `cua_repl`의 `cua.listTabs({ browser: "chrome" })`와 `cua.getTab`으로 기존 탭을 선택합니다.
+  macOS에서 브라우저 호스트가 응답하지 않으면 `cua.getApp("com.google.Chrome")`으로 기존 창의 화면을 확인합니다.
+  새 탭이 필요한 작업은 연결된 사용자 프로필에서 엽니다. 기존 상태를 관찰할 수 없으면 해당 항목을 BLOCKED로 기록합니다.
+- 독립된 인증 상태나 테스트 데이터를 준비하는 반복 검증에는 Playwright 하니스를 사용합니다.
+  `chromium.launch({ channel: "chrome" })`는 별도 프로필을 실행하므로 사용자 Chrome 연결 경로에서 제외합니다.
+- 보고에는 실제 수단(`iab`, Chrome DevTools MCP, `cua_repl`, Playwright, 사용자 확인)과 관찰한 결과를 적습니다.
   시각 비교에는 양쪽 스크린샷 파일을 남깁니다. 성능 측정에는 확인한 CPU 제한 값을 쓰고, 확인할 수 없으면 미확인으로 기록합니다.
 
 ### Claude Code

@@ -13,6 +13,7 @@
  * 번들에 들지 않는다 (HC4).
  */
 import { chartPropsWantTargets } from "./brushKinds";
+import { chartOptions } from "./options";
 import { fieldKey, readLabel } from "./fieldRef";
 import {
   chartActiveForm,
@@ -421,7 +422,7 @@ function mergedItem(
  * `!item` 의 항목 (Decision 5) — 그린 Chart 의 행 · 대상에서. `wanted` = key 목록 또는 `"all"` (그린 표식 전부).
  * - row: 그 key 의 행 (같은 key 의 행은 모두), group: key 마다 합친 항목, derived: 대상의 계산 값, none: key 가 무엇이든
  *   모든 행을 합친 항목 하나 (대상 하나 — `onAction` 의 key 는 `""`).
- * `targets` 는 derived 에만 쓴다 (그린 scene 의 것).
+ * `targets` 는 그린 scene의 표식과 부분 key, 원본 행 번호, 계산 값을 제공한다.
  */
 export function chartItemsOf(
   inputProps: ChartProps,
@@ -431,7 +432,18 @@ export function chartItemsOf(
 ): Record<string, unknown>[] {
   const props = resolveChartRoleDefaults(inputProps, rows);
   const spec = chartSelectSpec(props);
-  const want = wanted === "all" ? undefined : new Set(wanted);
+  const requested = wanted === "all" ? undefined : new Set(wanted);
+  let want = requested;
+  // 값 열을 공유하는 행 하나에 여러 표식이 있다. 범례·창에 실제 남은 option만 항목으로 읽는다.
+  if (spec.byColumn && targets) {
+    const drawnKeys = chartOptions(targets, true).flatMap((option) =>
+      option.key === undefined ? [] : [option.key],
+    );
+    if (drawnKeys.length || !targets.length || chartSelecting(props))
+      want = new Set(
+        drawnKeys.filter((key) => !requested || requested.has(key)),
+      );
+  }
   // (수리 검증 M3 — the rows the drawn marks stand for: a row no mark drew (a map point off the
   //  globe) is no item — a scene that drew no mark has none (수리 검증 2). Without a drawn scene
   //  (not drawn yet), or one that makes no targets (no tooltip, selection, rule, range select or

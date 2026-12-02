@@ -17,6 +17,7 @@ import {
   primarySeries,
   chartBrushMode,
   chartSyncGroup,
+  chartSelecting,
   chartWantsTargets,
   computeChartScene,
   buildLegend,
@@ -1091,8 +1092,11 @@ function SeriesRechartsChart({
   // ADR-327 Phase 2 — hover · 키보드 대상 (두 host 공용 — `useChartTargets`). 대상은 scene 이 낸다: 이 host 가 그린
   //   확대 행 · 창과 같은 입력이라 대상의 자리가 그린 그림과 같다 (Decision 2 · breakdown §3.1 — 지금 hover 단위).
   const wantsTargets = presentation.ok && chartWantsTargets(props);
+  // 선택을 끈 차트도 숨긴 값 열을 !item에서 제외할 때는 그린 표식의 key가 필요하다.
+  const hiddenColumns =
+    inputProps.dataMode === "columns" && !!hiddenSeries?.length;
   const hoverScene = useMemo(() => {
-    if (!wantsTargets) return null;
+    if (!wantsTargets && !hiddenColumns) return null;
     // (ADR-327 Decision 4 — the source's row keys follow the rows a zoom keeps: they are parallel.)
     const keys = inputProps.dataKeys;
     const viewProps =
@@ -1102,7 +1106,11 @@ function SeriesRechartsChart({
             ...inputProps,
             dataKeys: zoomRowKeys(rows, viewRows, keys),
           };
-    return computeChartScene(viewProps, viewRows, size, inputMetrics, {
+    const targetProps =
+      hiddenColumns && !chartSelecting(viewProps)
+        ? { ...viewProps, selectionMode: "single" as const }
+        : viewProps;
+    return computeChartScene(targetProps, viewRows, size, inputMetrics, {
       windowStart,
       windowEnd,
       ...(hiddenSeries ? { hiddenSeries } : {}),
@@ -1110,6 +1118,7 @@ function SeriesRechartsChart({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     wantsTargets,
+    hiddenColumns,
     inputProps,
     rowsKey,
     zoomKey,
@@ -1119,16 +1128,23 @@ function SeriesRechartsChart({
     windowEnd,
     hiddenKey,
   ]);
-  const targets = useMemo(() => hoverScene?.targets ?? [], [hoverScene]);
+  const targets = useMemo(
+    () => (wantsTargets ? (hoverScene?.targets ?? []) : []),
+    [hoverScene, wantsTargets],
+  );
   // (ADR-327 Decision 5 — the drawn targets for `!item`: the rows a band stands for, in the rows given.)
   useEffect(
     () =>
       rememberChartTargets(
         rows,
-        hoverScene ? (hoverScene.empty ? [] : targets) : undefined,
+        hoverScene
+          ? hoverScene.empty
+            ? []
+            : (hoverScene.targets ?? [])
+          : undefined,
         viewRows,
       ),
-    [rows, viewRows, hoverScene, targets],
+    [rows, viewRows, hoverScene],
   );
   // Shift + 화살표 · Enter · Esc 는 범위 선택이 먼저 (확대 중 Esc 는 전체 보기 — ADR-306 Phase 6).
   const pointing = useChartTargets(

@@ -14,6 +14,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > - [CHANGELOG-2026-H1-archived.md](./CHANGELOG-2026-H1-archived.md) — 2026-02-22 ~ 06-30 (209 엔트리)
 > - [CHANGELOG-2025-archived.md](./CHANGELOG-2025-archived.md) — 2025 + 2026-02-15 이전 in-progress mixed 분량 (2026-05-15 아카이빙)
 
+## [Chart 전체 읽기와 표식 선택 수정] - 2026-12-03
+
+### Fixed
+
+- 총건수가 없는 번호 페이지 API도 정확히 10,000행이면 Chart에 표시한다. 값 열을 범례에서 숨기면 Chart 규칙의 `!item` 조회에서도 빠지고, 다시 표시하면 복원된다.
+- CSS로 크기를 조절한 Chart에서도 클릭한 막대와 실행되는 항목이 일치한다.
+
 ## [Gantt 가상 행, 리소스 일정과 계획 기준선] - 2026-12-02
 
 - Gantt 작업 편집에서 달력 하나로 작업 기간을 선택한다. 날짜 단위 작업은 마지막 날까지 포함해 표시하며, 마일스톤은 날짜 하나로 편집하고 종료일을 추가할 수 있다.
