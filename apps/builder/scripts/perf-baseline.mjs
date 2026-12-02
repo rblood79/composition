@@ -36,6 +36,12 @@
 //   RecalcStyleCount · DOM mutation · React dev "Components ⚛" measure 수 · layout version delta ·
 //   (--call-counts) V8 함수 호출 수 + 앱 코드 상위 함수.
 //
+// 진단 전용 환경 변수 (ratchet 키 아님, 2026-12-02): `PERF_TOP_FN=N` (앱 상위 함수 수, 기본 20) ·
+//   `PERF_INIT_SCRIPT=<path>` (페이지 init script — `window.__fiberProbe` 를 두면 그 snapshot 이
+//   `results.<부류>.counts.fiberProbe`) · `PERF_TRACE=<dir>` (부류 창마다 devtools timeline trace
+//   `<부류>.json`, `--profile` 이면 JS self-profile 원본 `<부류>.jsprofile.json`). React dev 렌더의
+//   컴포넌트 이름별 상위 40 은 `counts.reactRenderTop`.
+//
 // 결과: <out>/leak-<ts>.json + stdout 마크다운 표. 판정 기준 (warm-up 제외):
 //   기울기 > 지표별 문턱 AND 증가 스텝 비율 ≥ 0.6 → LEAK? (조사 대상)
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -487,6 +493,10 @@ export async function createInstrumentedContext(
     deviceScaleFactor,
     ...(screen ? { screen } : {}),
   });
+  // diagnosis only: `PERF_INIT_SCRIPT=<path>` adds a page script (e.g. a React commit probe that
+  // sets `window.__fiberProbe`, whose snapshot lands in `results.<class>.fiberProbe`).
+  if (process.env.PERF_INIT_SCRIPT)
+    await context.addInitScript({ path: process.env.PERF_INIT_SCRIPT });
   // ADR-307: `PERF_STAGED_LOAD=off` opens every page at once (the Builder's storage switch) — the
   // control arm of a staged-load comparison, and a way to tell its effect from baseline drift.
   if (process.env.PERF_STAGED_LOAD === "off")
@@ -2084,10 +2094,10 @@ export const RECORDER_SCRIPT = `(() => {
       const mo = typeof MutationObserver !== "undefined"
         ? new MutationObserver((list) => { for (const m of list) domMutations[m.type] = (domMutations[m.type] ?? 0) + 1; }) : null;
       mo?.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
-      const measures = { total: 0, reactComponents: 0 };
+      const measures = { total: 0, reactComponents: 0, byName: {} };
       const measureTrack = (e) => e.detail?.devtools?.track ?? "";
       const measureObserver = typeof PerformanceObserver !== "undefined" && PerformanceObserver.supportedEntryTypes.includes("measure")
-        ? new PerformanceObserver((list) => { for (const e of list.getEntries()) { measures.total += 1; if (measureTrack(e).startsWith("Components")) measures.reactComponents += 1; } }) : null;
+        ? new PerformanceObserver((list) => { for (const e of list.getEntries()) { measures.total += 1; if (measureTrack(e).startsWith("Components")) { measures.reactComponents += 1; measures.byName[e.name] = (measures.byName[e.name] ?? 0) + 1; } } }) : null;
       performance.clearMeasures?.();
       measureObserver?.observe({ type: "measure" });
       const layoutVersionAt = () => window.__composition_LAYOUT_DEBUG__?.getSharedLayoutVersion?.() ?? null;
@@ -2105,13 +2115,13 @@ export const RECORDER_SCRIPT = `(() => {
       const visibility = [document.visibilityState ?? "unavailable"];
       const visibilityChanged = () => visibility.push(document.visibilityState);
       document.addEventListener?.("visibilitychange", visibilityChanged);
-      window.__composition_FRAME_CAPTURE__?.reset();
+      window.__composition_FRAME_CAPTURE__?.reset(); window.__fiberProbe?.reset?.();
       window.__composition_PERF__?.reset?.(); window.__composition_PERF__?.resetLongTasks?.(); window.__composition_CACHE_METRICS__?.reset?.(); window.__composition_RENDER_COUNTERS__?.reset?.(); window.__composition_DOC_COUNTERS__?.reset?.(); window.__composition_ENGINE_COUNTERS__?.reset?.();
       this._stop = async () => { running = false; const ms = performance.now() - t0; if (lt) { for (const e of lt.takeRecords()) { longTasks.push(e.duration); longTaskEntries.push({ start: e.startTime, duration: e.duration }); } lt.disconnect(); }
         document.removeEventListener?.("visibilitychange", visibilityChanged);
         document.removeEventListener?.("wheel", inputPhase, true);
         if (mo) { for (const m of mo.takeRecords()) domMutations[m.type] = (domMutations[m.type] ?? 0) + 1; mo.disconnect(); }
-        if (measureObserver) { for (const e of measureObserver.takeRecords()) { measures.total += 1; if (measureTrack(e).startsWith("Components")) measures.reactComponents += 1; } measureObserver.disconnect(); }
+        if (measureObserver) { for (const e of measureObserver.takeRecords()) { measures.total += 1; if (measureTrack(e).startsWith("Components")) { measures.reactComponents += 1; measures.byName[e.name] = (measures.byName[e.name] ?? 0) + 1; } } measureObserver.disconnect(); }
         const layoutVersion1 = layoutVersionAt();
         const layoutVersionDelta = layoutVersion0 == null || layoutVersion1 == null ? null : layoutVersion1 - layoutVersion0;
         // profiler.stop()을 기다리는 동안 발생한 프레임은 측정 구간에 포함하지 않는다.
@@ -2124,7 +2134,7 @@ export const RECORDER_SCRIPT = `(() => {
         if (previousRecording !== undefined) perfApi.setRecordingEnabled(previousRecording);
         let profile = null;
         if (profiler) {
-          const trace = await profiler.stop();
+          const trace = await profiler.stop(); window.__rawProfile = trace;
           const self = new Map(); let total = 0, idle = 0;
           const frameLabel = (fi) => { const f = trace.frames[fi]; const res = f.resourceId != null ? trace.resources[f.resourceId] : ""; const short = String(res).replace(/^.*[/]src[/]/, "src/").replace(/^.*[/]node_modules[/]/, "nm/").replace(/[?].*$/, ""); return (f.name || "(anonymous)") + " " + short + ":" + (f.line ?? 0); };
           for (const sm of trace.samples) { total += 1; if (sm.stackId == null) { idle += 1; continue; } const st = trace.stacks[sm.stackId]; const label = frameLabel(st.frameId); self.set(label, (self.get(label) ?? 0) + 1); }
@@ -2137,6 +2147,7 @@ export const RECORDER_SCRIPT = `(() => {
         return { ms, gaps, rafGaps, callbackDelays, gapEvents, allocBytes, gcCount, longTasks, profile, layerTreeRows,
           perf, caches, frameCapture, visibility, inputPhases, frameTimes, markers, longTaskEntries, t0,
           domMutations, measures, layoutVersionDelta, renderCounters, docCounters, engineCounters,
+          fiberProbe: window.__fiberProbe?.snapshot?.() ?? null,
           dpr: window.devicePixelRatio ?? null }; };
     },
     stop() { return this._stop(); },
@@ -3393,8 +3404,7 @@ async function runFrameLane(page, cdp, seed, options) {
     // ADR-307 후속: the pieces the patched command buffer is in when the class starts (gauge —
     // recorded, not ratcheted; read outside the count window).
     const segmentsBefore = await page.evaluate(
-      () =>
-        window.__COMPOSITION_CATALOG__?.canvas?.bufferSegments?.() ?? null,
+      () => window.__COMPOSITION_CATALOG__?.canvas?.bufferSegments?.() ?? null,
     );
     const before = await cdp.send("Performance.getMetrics");
     if (options.callCounts) {
@@ -3410,6 +3420,16 @@ async function runFrameLane(page, cdp, seed, options) {
       profile: options.profile,
       instrumentation: options.instrumentation,
     });
+    // diagnosis only: `PERF_TRACE=<dir>` writes a devtools timeline trace of each class window.
+    const traceEvents = process.env.PERF_TRACE ? [] : null;
+    if (traceEvents) {
+      cdp.on("Tracing.dataCollected", (e) => traceEvents.push(...e.value));
+      await cdp.send("Tracing.start", {
+        categories:
+          "devtools.timeline,disabled-by-default-devtools.timeline,v8.execute,blink.user_timing",
+        transferMode: "ReportEvents",
+      });
+    }
     const actionCounts = await driver(
       page,
       {
@@ -3438,6 +3458,23 @@ async function runFrameLane(page, cdp, seed, options) {
       );
     const rec = await page.evaluate(() => window.__perfRecorder.stop());
     if (settle) rec.settleWait = settle;
+    if (process.env.PERF_TRACE && options.profile) {
+      mkdirSync(process.env.PERF_TRACE, { recursive: true });
+      writeFileSync(
+        `${process.env.PERF_TRACE}/${cls}.jsprofile.json`,
+        JSON.stringify(await page.evaluate(() => window.__rawProfile ?? null)),
+      );
+    }
+    if (traceEvents) {
+      const done = new Promise((r) => cdp.once("Tracing.tracingComplete", r));
+      await cdp.send("Tracing.end");
+      await done;
+      mkdirSync(process.env.PERF_TRACE, { recursive: true });
+      writeFileSync(
+        `${process.env.PERF_TRACE}/${cls}.json`,
+        JSON.stringify({ traceEvents }),
+      );
+    }
     let coverage = null;
     if (options.callCounts) {
       coverage = summarizeCoverage(
@@ -3556,6 +3593,13 @@ export function buildCounts(rec, beforeMetrics, afterMetrics, coverage) {
     cdp,
     domMutations: rec.domMutations ?? null,
     reactRenderMeasures: rec.measures?.reactComponents ?? null,
+    fiberProbe: rec.fiberProbe ?? null,
+    // diagnosis only (not a ratchet key): React dev component renders by name, top 40.
+    reactRenderTop: rec.measures?.byName
+      ? Object.entries(rec.measures.byName)
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 40)
+      : null,
     measuresTotal: rec.measures?.total ?? null,
     layoutVersionDelta: rec.layoutVersionDelta ?? null,
     // ADR-263: 그리기 명령 층 카운트 (renderCounters.ts — dev 빌드 전용)
@@ -3625,7 +3669,7 @@ export function summarizeCoverage(payload) {
     total,
     app,
     deps,
-    topApp: perFn.slice(0, 20),
+    topApp: perFn.slice(0, Number(process.env.PERF_TOP_FN ?? 20)),
     topDeps: depFn.slice(0, 15),
     // `topAll`: diagnosis only — a production bundle has no `src/` urls, so its functions are named
     // by chunk file and offset (ADR-307 Phase 4: the same dist in two arms compares by `at`).
