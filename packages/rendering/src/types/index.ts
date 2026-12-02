@@ -121,7 +121,6 @@ export type {
   StoredBreadcrumbItem,
   RuntimeBreadcrumbItem,
 } from "./breadcrumb-items";
-export { toRuntimeBreadcrumbItem } from "./breadcrumb-items";
 
 // GridList Items Types (ADR-099 Phase 5 Section union)
 export type {

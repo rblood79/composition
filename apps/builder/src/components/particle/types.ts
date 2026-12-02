@@ -1,9 +1,4 @@
-import type {
-  ReactNode,
-  MutableRefObject,
-  Dispatch,
-  SetStateAction,
-} from "react";
+import type { MutableRefObject, Dispatch, SetStateAction } from "react";
 
 // ==================== Effect Types ====================
 export type EffectType = "sand" | "curl" | "matrix" | "code" | "art";
@@ -121,9 +116,3 @@ export interface ParticleThemePreset {
   };
 }
 
-// ==================== Provider Props ====================
-export interface ParticleBackgroundProviderProps {
-  children: ReactNode;
-  initialContent?: MorphContent;
-  leaveDelayMs?: number;
-}

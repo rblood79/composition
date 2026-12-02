@@ -248,21 +248,6 @@ export type CascaderMode = CascaderModeName;
 /** What a query searches: the level shown, that level and below, every level. */
 export type CascaderSearchScope = "level" | "deep" | "global";
 
-/** What every open content takes (`cascaderMenu` · `cascaderPanel`). */
-export interface CascaderContentProps {
-  readonly table: CascaderTable;
-  /** The picked keys (one, or several while `multiple`). */
-  readonly keys: readonly string[];
-  readonly multiple: boolean;
-  readonly label: string;
-  /** An item is picked (single: the value; multiple: toggled). */
-  readonly onPick: (key: string) => void;
-  /** The search results' path separator (the search field is always there — 2026-11-28 사용자 결정). */
-  readonly separator: string;
-  /** ADR-322 Phase 6 — levels loaded one by one (a branch opened asks its level). */
-  readonly levels?: CatalogCascaderLevels;
-}
-
 /** What the field gives its value text: its id (the Button's name — value, then label) and text. */
 const CascaderValueContext = createContext<
   | {

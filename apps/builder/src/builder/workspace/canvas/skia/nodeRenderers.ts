@@ -6,7 +6,7 @@ export {
   getTextDrawOrigin,
 } from "./nodeRendererState";
 export { clearTextParagraphCache, renderText } from "./nodeRendererText";
-export { sortByStackingOrder, buildClipPath } from "./nodeRendererClip";
+export { buildClipPath } from "./nodeRendererClip";
 export { renderBox } from "./nodeRendererBorders";
 export {
   renderLine,

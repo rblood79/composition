@@ -165,8 +165,3 @@ export type CanvasProjectionMetadata =
       templateAnchorId: string | null;
       templateOriginId: string | null;
     };
-
-export type PageProjectionMetadata = Extract<
-  CanvasProjectionMetadata,
-  { kind: "page-frame-element" | "page-slot-fill" }
->;

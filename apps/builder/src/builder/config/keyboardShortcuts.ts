@@ -10,7 +10,6 @@
 import type {
   ShortcutDefinition,
   ShortcutDefinitions,
-  ShortcutScope,
 } from "../types/keyboard";
 
 // ============================================
@@ -869,57 +868,3 @@ export const SHORTCUT_DEFINITIONS = {
  * 맡으므로 주석 없이도 잃는 것이 없다.
  */
 export type ShortcutId = keyof typeof SHORTCUT_DEFINITIONS;
-
-// ============================================
-// Helper Functions
-// ============================================
-
-/**
- * 특정 스코프에서 활성화된 단축키 필터링
- */
-export function getShortcutsForScope(
-  scope: ShortcutScope,
-): ShortcutDefinition[] {
-  return Object.values(SHORTCUT_DEFINITIONS).filter((def) => {
-    if (def.scope === "global") return true;
-    if (Array.isArray(def.scope)) return def.scope.includes(scope);
-    return def.scope === scope;
-  });
-}
-
-/**
- * 카테고리별 단축키 그룹화
- */
-export function getShortcutsByCategory(): Record<string, ShortcutDefinition[]> {
-  const grouped: Record<string, ShortcutDefinition[]> = {};
-
-  for (const def of Object.values(SHORTCUT_DEFINITIONS)) {
-    if (!grouped[def.category]) {
-      grouped[def.category] = [];
-    }
-    grouped[def.category].push(def);
-  }
-
-  return grouped;
-}
-
-/**
- * 단축키 ID로 정의 가져오기
- */
-export function getShortcutById(
-  id: ShortcutId,
-): ShortcutDefinition | undefined {
-  return SHORTCUT_DEFINITIONS[id];
-}
-
-/**
- * 모든 단축키 ID 목록
- */
-export function getAllShortcutIds(): ShortcutId[] {
-  return Object.keys(SHORTCUT_DEFINITIONS) as ShortcutId[];
-}
-
-/**
- * 단축키 개수
- */
-export const SHORTCUT_COUNT = Object.keys(SHORTCUT_DEFINITIONS).length;

@@ -561,14 +561,6 @@ export function measureFontBox(
   }
 }
 
-/**
- * 폰트 메트릭 캐시 초기화 (테스트용)
- */
-export function resetFontMetricsCache(): void {
-  _fontMetricsCache.clear();
-  _fontBoxCache.clear();
-}
-
 // ============================================
 // Singleton / Registry
 // ============================================

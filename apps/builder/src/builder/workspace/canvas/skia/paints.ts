@@ -92,19 +92,6 @@ export function acquireScopedPaint(scope: PaintScope, ck: CanvasKit): Paint {
   return paint;
 }
 
-/** 진단용 — dev HUD/테스트에서 풀 상태 관찰. */
-export function getPaintPoolStats(): {
-  created: number;
-  free: number;
-  acquired: number;
-} {
-  return {
-    created: createdCount,
-    free: freeList.length,
-    acquired: acquiredCount,
-  };
-}
-
 registerSkiaCacheDestroy("paintPool", () => {
   for (const paint of freeList) {
     paint.delete();

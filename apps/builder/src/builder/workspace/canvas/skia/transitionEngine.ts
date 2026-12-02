@@ -97,22 +97,3 @@ export interface TransitionState {
   duration: number; // ms
   easing: (t: number) => number;
 }
-
-/**
- * 현재 시간에서 transition의 보간 값을 계산.
- */
-export function computeTransitionValue(
-  state: TransitionState,
-  currentTime: number,
-): { value: number; done: boolean } {
-  const elapsed = currentTime - state.startTime;
-  if (elapsed <= 0) return { value: state.startValue, done: false };
-  if (elapsed >= state.duration) return { value: state.endValue, done: true };
-
-  const progress = elapsed / state.duration;
-  const eased = state.easing(progress);
-  return {
-    value: lerpNumber(state.startValue, state.endValue, eased),
-    done: false,
-  };
-}

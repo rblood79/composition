@@ -63,27 +63,6 @@ export function oklabToSrgb(
 }
 
 /**
- * 두 sRGB Float32Array 색상을 oklab 공간에서 보간.
- * t: 0 → colorA, 1 → colorB
- */
-export function interpolateOklab(
-  colorA: Float32Array,
-  colorB: Float32Array,
-  t: number,
-): Float32Array {
-  const [La, aa, ba] = srgbToOklab(colorA[0], colorA[1], colorA[2]);
-  const [Lb, ab, bb] = srgbToOklab(colorB[0], colorB[1], colorB[2]);
-
-  const L = La + (Lb - La) * t;
-  const a = aa + (ab - aa) * t;
-  const b = ba + (bb - ba) * t;
-  const alpha = colorA[3] + (colorB[3] - colorA[3]) * t;
-
-  const [r, g, bl] = oklabToSrgb(L, a, b);
-  return Float32Array.of(r, g, bl, alpha);
-}
-
-/**
  * Gradient stop 증폭 — 각 인접 stop 쌍 사이에 oklab 보간 중간점 삽입.
  *
  * CanvasKit은 sRGB 공간에서만 gradient를 그릴 수 있으므로,

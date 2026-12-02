@@ -129,11 +129,6 @@ export interface Element {
 
 // === G.1/G.2 타입 별칭 및 가드 ===
 
-/** $-- 접두사 디자인 변수 참조인지 검사 */
-export function isVariableRef(value: unknown): value is string {
-  return typeof value === "string" && value.startsWith("$--");
-}
-
 // === 통합된 Page 타입 ===
 export interface Page {
   id: string;

@@ -32,7 +32,6 @@ export {
 
 // Presets
 export { smokePreset, sandPreset, particlePresets } from "./presets";
-export type { ParticlePresetName } from "./presets";
 
 // Canvas utilities
 export {

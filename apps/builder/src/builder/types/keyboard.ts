@@ -82,15 +82,6 @@ export interface ShortcutDefinition {
 }
 
 /**
- * 단축키 핸들러 맵
- *
- * 키를 `string` 으로 두는 것은 의도다 — 여기서 `ShortcutId`(정본은
- * `config/keyboardShortcuts.ts` 의 `keyof typeof SHORTCUT_DEFINITIONS`)를
- * 참조하면 config → keyboard → config 순환이 된다.
- */
-export type ShortcutHandlers = Record<string, () => void>;
-
-/**
  * 단축키 정의 맵 — **`SHORTCUT_DEFINITIONS` 에 타입 주석으로 붙이지 말 것.**
  *
  * 주석(`const X: ShortcutDefinitions = {...} as const`)은 `as const` 를 이겨
@@ -107,57 +98,9 @@ export type ShortcutDefinitions = Record<string, ShortcutDefinition>;
 // Help Panel Types
 // ============================================
 
-/**
- * 도움말 패널용 단축키 그룹
- */
-export interface ShortcutGroup {
-  /** 그룹 ID */
-  id: ShortcutCategory;
-
-  /** 그룹 라벨 */
-  label: string;
-
-  /** 그룹 내 단축키 ID 목록 */
-  shortcuts: string[];
-}
-
-/**
- * 도움말 패널용 단축키 표시 정보
- */
-export interface ShortcutDisplayInfo {
-  /** 단축키 ID */
-  id: string;
-
-  /** 플랫폼별 표시 문자열 (예: "⌘Z" 또는 "Ctrl+Z") */
-  display: string;
-
-  /** 설명 */
-  description: string;
-
-  /** 카테고리 */
-  category: ShortcutCategory;
-}
-
 // ============================================
 // Conflict Detection Types
 // ============================================
-
-/**
- * 단축키 충돌 정보
- */
-export interface ShortcutConflict {
-  /** 기존 단축키 ID */
-  existingId: string;
-
-  /** 새 단축키 ID */
-  newId: string;
-
-  /** 충돌하는 키 조합 */
-  keyCombo: string;
-
-  /** 해결 방법 */
-  resolution: "override" | "skip" | "error";
-}
 
 // ============================================
 // Re-exports

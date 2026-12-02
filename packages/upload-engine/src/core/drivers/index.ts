@@ -6,5 +6,5 @@ export {
   createMemoryStorage,
   resolveStorage,
 } from "./storage";
-export { isTransportError, transportError } from "./errors";
+export { transportError } from "./errors";
 export type { TransportError } from "./errors";

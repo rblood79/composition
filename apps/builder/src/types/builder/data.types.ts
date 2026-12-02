@@ -483,19 +483,6 @@ export interface BindingExpression {
   expression?: string; // "{{users.length > 0 ? users[0].name : 'No data'}}"
 }
 
-/**
- * Element DataBinding (Element.dataBinding 확장)
- */
-export interface ElementDataBinding {
-  /** Collection Binding (ListBox, GridList 등) */
-  dataSource?: string; // DataTable name: "users"
-
-  /** Field Bindings */
-  bindings?: {
-    [propKey: string]: BindingExpression;
-  };
-}
-
 // ============================================
 // Store Types
 // ============================================
@@ -626,42 +613,9 @@ export interface DataStoreActions {
   reset: () => void;
 }
 
-/**
- * 완전한 Data Store 타입
- */
-export type DataStore = DataStoreState & DataStoreActions;
-
 // ============================================
 // Type Guards
 // ============================================
-
-/**
- * DataTable 타입 가드
- */
-export function isDataTable(obj: unknown): obj is DataTable {
-  return (
-    typeof obj === "object" &&
-    obj !== null &&
-    "id" in obj &&
-    "name" in obj &&
-    "schema" in obj &&
-    Array.isArray((obj as DataTable).schema)
-  );
-}
-
-/**
- * ApiEndpoint 타입 가드
- */
-export function isApiEndpoint(obj: unknown): obj is ApiEndpoint {
-  return (
-    typeof obj === "object" &&
-    obj !== null &&
-    "id" in obj &&
-    "method" in obj &&
-    "baseUrl" in obj &&
-    "path" in obj
-  );
-}
 
 /**
  * Variable 타입 가드

@@ -315,19 +315,6 @@ export interface CameraState {
 // ============================================
 
 /**
- * 렌더 프레임의 입력 스냅샷.
- * renderFrame() 루프에서 매 프레임 수집하는 상태를 구조화.
- */
-export interface FrameInputSnapshot {
-  registryVersion: number;
-  pagePosVersion: number;
-  cameraX: number;
-  cameraY: number;
-  cameraZoom: number;
-  overlayVersion: number;
-}
-
-/**
  * Selection 오버레이 빌드 결과.
  * 선택 박스/핸들/라쏘 렌더링 입력을 구조화한다.
  */
@@ -363,19 +350,6 @@ export interface WorkflowOverlayBuildResult {
 }
 
 /**
- * 한 프레임의 렌더 플랜.
- * content build 이후 overlay/culling bounds를 한 번에 조합한다.
- */
-export interface FrameRenderPlan {
-  sharedScene: SharedSceneDerivedData;
-  contentNode: SkiaRenderable;
-  overlayNode: SkiaRenderable;
-  cullingBounds: DOMRect;
-  selection: SelectionOverlayBuildResult;
-  workflow: WorkflowOverlayBuildResult | null;
-}
-
-/**
  * 프레임 공유 산출물 (ADR-035 Phase 4).
  * content 빌드에서 1회 생성, selection/workflow/AI overlay가 소비.
  */
@@ -398,27 +372,4 @@ export interface SharedSceneDerivedData {
   cameraX: number;
   cameraY: number;
   cameraZoom: number;
-}
-
-/**
- * Content 빌드 결과.
- * command stream/tree build 결과와 공용 scene 산출물을 함께 담는다.
- */
-export interface ContentBuildResult {
-  sharedScene: SharedSceneDerivedData;
-  /** AI 이펙트용 노드 바운드 (AI 활성 시에만 존재) */
-  nodeBoundsMap: Map<string, AIEffectNodeBounds> | null;
-  /** 워크플로우용 요소 바운드 */
-  workflowElementBoundsMap: Map<
-    string,
-    import("../elementRegistry").ElementBounds
-  > | null;
-  /** 렌더러에 설정할 content node */
-  contentNode: SkiaRenderable;
-  /** drag target subtree를 retained picture로 재생하는 presentation node */
-  dragPresentationNode: SkiaRenderable | null;
-  /** AI 이펙트 활성 여부 */
-  hasAIEffects: boolean;
-  /** 빈 트리 여부 (빈 경우 렌더링 스킵) */
-  empty: boolean;
 }

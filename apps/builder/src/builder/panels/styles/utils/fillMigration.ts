@@ -80,29 +80,6 @@ export function resolveElementFills(element: FillReadSource | undefined | null):
 }
 
 /**
- * fills 배열의 첫 번째 활성 ColorFill의 색상값 추출
- * fills → backgroundColor 역동기화에 사용
- *
- * @param fills FillItem 배열
- * @returns CSS backgroundColor 문자열 또는 undefined
- */
-export function fillsToBackgroundColor(fills: FillItem[]): string | undefined {
-  if (!fills || fills.length === 0) return undefined;
-
-  // 마지막 활성 fill의 색상 사용 (시각적으로 가장 위에 표시되는 fill)
-  for (let i = fills.length - 1; i >= 0; i--) {
-    const fill = fills[i];
-    if (fill.enabled && fill.type === FillType.Color) {
-      // hex8 → hex6 (CSS backgroundColor는 alpha 미포함이 일반적)
-      const hex6 = (fill as ColorFillItem).color.slice(0, 7);
-      return hex6;
-    }
-  }
-
-  return undefined;
-}
-
-/**
  * fills 배열 → CSS background 속성 변환
  * Color → backgroundColor, Gradient → backgroundImage
  *

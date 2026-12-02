@@ -56,10 +56,6 @@ export const BORDER_GEOMETRY_KEYS: ReadonlySet<string> = new Set([
   ...BORDER_WIDTH_AXIS_KEYS,
 ]);
 
-export function isBorderGeometryProp(prop: string): boolean {
-  return BORDER_GEOMETRY_KEYS.has(prop);
-}
-
 export interface BorderGeometry {
   radii: CornerRadii;
   widths: SideWidths;

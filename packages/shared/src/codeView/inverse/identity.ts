@@ -129,18 +129,6 @@ export function codeViewAnchorOutcomes(
   });
 }
 
-/** Each change's inserted span in the edited code. */
-export function codeViewInsertedSpans(
-  changes: readonly CodeViewChange[],
-): CodeViewSpan[] {
-  let delta = 0;
-  return changes.map((change) => {
-    const from = change.fromA + delta;
-    delta += change.insert.length - (change.toA - change.fromA);
-    return { from, to: from + change.insert.length };
-  });
-}
-
 /** A document element the baseline code showed. */
 export interface CodeViewIdentityUnit {
   readonly id: string;

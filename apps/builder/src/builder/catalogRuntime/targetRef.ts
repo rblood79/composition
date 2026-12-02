@@ -85,20 +85,6 @@ export function catalogTemplatePathOf(
   return path;
 }
 
-/** Whether a stored target names nothing (a swap · detach left it, user decision 3). */
-export const catalogTargetUnset = (target: CatalogCapabilityTarget) =>
-  "unset" in target;
-
-/** The node a stored reference stands on in the document (its last step), for labels. */
-export function catalogTargetLeafId(
-  target: CatalogCapabilityTarget,
-): string | undefined {
-  if ("nodeId" in target) return target.nodeId;
-  if ("address" in target) return target.address.templatePath.at(-1);
-  if ("local" in target) return target.local.templatePath.at(-1);
-  return undefined;
-}
-
 /** Two stored references name the same place. */
 export const sameCatalogTarget = (
   left: CatalogCapabilityTarget,

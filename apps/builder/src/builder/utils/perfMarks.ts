@@ -221,10 +221,6 @@ export function setUserTiming(enabled: boolean): void {
   userTimingEnabled = enabled;
 }
 
-export function isUserTimingEnabled(): boolean {
-  return userTimingEnabled;
-}
-
 /**
  * Wrap a synchronous function and record its duration under `label`.
  * With user timing enabled, also emits `performance.measure()` so durations
@@ -347,14 +343,6 @@ export function getAllLongTaskSnapshots(): PerfSnapshot[] {
   return LONGTASK_LABELS.map((label) => getSnapshot(label)).filter(
     (s): s is PerfSnapshot => s !== null,
   );
-}
-
-/**
- * 최근 measurement trace ring (최대 256개 / ~5초 창) 읽기 전용 노출.
- * ADR-153 Phase 1-d — speedscope export 의 직렬화 입력.
- */
-export function getMeasurementTraces(): readonly MeasurementTrace[] {
-  return measurementTraces;
 }
 
 export function resetPerfMarks(label?: string): void {

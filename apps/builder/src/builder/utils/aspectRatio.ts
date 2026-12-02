@@ -60,35 +60,3 @@ export function shouldForceAutoHeightForAspectRatio(
   return !isAutoLikeSize(width) && !isAutoLikeSize(height);
 }
 
-export function shouldSetAutoHeightForAspectRatio(
-  width: unknown,
-  height: unknown,
-  resolvedHeight?: unknown,
-): boolean {
-  if (isAutoLikeSize(height)) {
-    return resolvedHeight === undefined;
-  }
-
-  return shouldForceAutoHeightForAspectRatio(width, height);
-}
-
-export function buildAspectRatioStyleUpdates(
-  aspectRatio: string,
-  dimensions: { width?: unknown; height?: unknown },
-): Record<string, string> {
-  const normalizedValue =
-    aspectRatio === "reset" || aspectRatio.trim() === "" ? "" : aspectRatio;
-  const updates: Record<string, string> = {
-    aspectRatio: normalizedValue,
-  };
-
-  if (
-    normalizedValue !== "" &&
-    hasEnabledAspectRatio(normalizedValue) &&
-    shouldForceAutoHeightForAspectRatio(dimensions.width, dimensions.height)
-  ) {
-    updates.height = "auto";
-  }
-
-  return updates;
-}

@@ -47,13 +47,3 @@ export function createLayoutEngine(): LayoutEngineAPI {
 // parity 하니스의 파이프라인 leg 뿐이다. production 에서 켜면 미지 키 하나로
 // 레이아웃이 통째로 실패한다.
 let strictLayoutInput = false;
-
-/** 이후 생성되는 엔진에 strict 입력을 적용한다 (하니스 전용). */
-export function setStrictLayoutInput(enabled: boolean): void {
-  strictLayoutInput = enabled;
-}
-
-/** 현재 strict 입력 스위치 상태. */
-export function isStrictLayoutInput(): boolean {
-  return strictLayoutInput;
-}

@@ -50,10 +50,6 @@ export const OVERLAY_PINK_RGB: readonly [number, number, number] = hexToRgb01(
  */
 export const OVERLAY_WARM_RED_HEX = 0xf24822;
 
-/** event-navigation 엣지 보라 (purple-500) — workflow 렌더러·미니맵 공용, 팔레트 파생 */
-export const EVENT_NAV_PURPLE_RGB: readonly [number, number, number] =
-  hexToRgb01(TAILWIND_PALETTE.purple[500]);
-
 /** ADR-212 Phase 6 — 바인딩 배지 상태색 (팔레트 파생, 목록 배지 어법과 정합) */
 const BADGE_NORMAL = OVERLAY_BLUE_RGB; // 정상 = 캔버스 파랑 (blue-400)
 const BADGE_EMPTY = hexToRgb01(TAILWIND_PALETTE.amber[500]); // 0행 = amber-500

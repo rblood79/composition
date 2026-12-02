@@ -88,17 +88,6 @@ export interface EndpointRequestExtra {
   body?: unknown;
 }
 
-/** The URL an endpoint asks for with its templates resolved — `undefined` while one does not resolve. */
-export function resolvedEndpointUrl(endpoint: ApiEndpointDefinition, resolve: EndpointTemplateResolver, extra?: EndpointRequestExtra): string | undefined {
-  try {
-    const {path, query} = resolvedEndpointParts(endpoint, resolve);
-    const all = [...query, ...(extra?.query ?? [])];
-    return `${endpoint.baseUrl}${path}?${new URLSearchParams(all.map(([key, value]) => [key, value])).toString()}${extra?.body === undefined ? "" : `#${JSON.stringify(extra.body)}`}`;
-  } catch {
-    return undefined;
-  }
-}
-
 /**
  * ADR-325 Decision 2 — a query request's identity, from the parts it is fetched with: the method,
  * the address (a URL cursor followed as is — `loadCollectionEndpoint`'s target — or the page a

@@ -30,10 +30,6 @@ export const ENCODING_FIELD_TYPE: Readonly<Record<FieldEncodingKind, string>> =
     bigInt: "string",
   };
 
-export const FIELD_ENCODING_KINDS = Object.keys(
-  ENCODING_FIELD_TYPE,
-) as FieldEncodingKind[];
-
 const ARGUMENTS: Readonly<Record<FieldEncodingKind, readonly string[]>> = {
   flag: ["true", "false"],
   numberText: [],

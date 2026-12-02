@@ -13,23 +13,6 @@ import {
   requestEditingSemanticsResetConfirmation,
   type EditingSemanticsResetConfirmationRequest,
 } from "../utils/editingSemanticsImpactConfirmation";
-import { catalogOriginOverride } from "./originView";
-
-/**
- * ADR-282 — the Library page's lock: an origin is locked (its library template, the default) or
- * unlocked (its override owns a copy — the card's ◆ is that copy's root, edited as a Local page
- * card's). The Navigator row's lock unlocks the whole Library (`CatalogWorkspace.setLibraryUnlocked`
- * — user 2026-10-24, replacing 결정 1-a); its reset takes every overridden origin back to the
- * library default (결정 2-a).
- */
-
-/** Whether a library origin is unlocked (its override owns a template copy). */
-export function catalogOriginUnlocked(
-  reader: CatalogReader,
-  definitionId: LibraryDefinitionId,
-): boolean {
-  return !!catalogOriginOverride(reader, definitionId)?.templateRootId;
-}
 
 /** The library origins the project overrides (what the row's reset takes back). */
 export function catalogOverriddenOrigins(

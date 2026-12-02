@@ -168,8 +168,6 @@ export const ACTION_ICONS = {
   toggleSnap: Magnet,
 } as const satisfies Record<string, ActionIcon>;
 
-export type ActionIconKey = keyof typeof ACTION_ICONS;
-
 /**
  * 정렬 6방향의 도메인 타입 키 매핑.
  *

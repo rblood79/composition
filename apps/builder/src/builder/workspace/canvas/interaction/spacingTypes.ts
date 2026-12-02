@@ -1,9 +1,3 @@
-/**
- * Spacing handle vocabulary (ADR-222) shared by the geometry and its editors. No store or
- * document imports: the ADR-248 Canvas reads it without the old presentation layer.
- */
-import type { EditorPresentationTargetRef } from "../../../presentation/editorPresentationTypes";
-
 export type SpacingSide = "top" | "right" | "bottom" | "left";
 export const SPACING_SIDES: readonly SpacingSide[] = [
   "top",
@@ -96,18 +90,3 @@ export type SpacingPaddingCapability =
       readonly growth: SpacingPaddingGrowth;
     }
   | { readonly supported: false; readonly reason: SpacingUnsupportedReason };
-
-export interface SpacingCapability {
-  readonly projectId: string;
-  readonly target: Extract<
-    EditorPresentationTargetRef,
-    { kind: "canonical-node" }
-  >;
-  readonly rootKey: string;
-  readonly nodeType: string;
-  /** border 두께 px (padding-box 계산용) */
-  readonly border: SpacingBoxMetrics;
-  readonly padding: SpacingPaddingCapability;
-  readonly gap: SpacingAxisCapability;
-  readonly rawStyle: Readonly<Record<string, unknown>>;
-}

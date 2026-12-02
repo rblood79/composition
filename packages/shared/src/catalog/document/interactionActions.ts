@@ -43,14 +43,6 @@ export function mapCatalogActionsDeep(
   });
 }
 
-/** Whether any Do of the list (nested ones too) passes `test`. */
-export function catalogSomeActionDeep(
-  actions: readonly InteractionAction[],
-  test: (action: InteractionAction) => boolean,
-): boolean {
-  return catalogActionsDeep(actions).some(test);
-}
-
 /**
  * The list without the Dos `drop` names, nested ones too; a toast keeps its `onAction` only while
  * it holds a Do. Unchanged → the same array.

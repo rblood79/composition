@@ -1,45 +1,3 @@
-/**
- * styleOptions - 스타일 편집에 사용되는 옵션 목록
- */
-
-export const FONT_FAMILIES: { value: string; label: string }[] = [
-  { value: "auto", label: "auto" },
-  { value: "Arial", label: "Arial" },
-  { value: "Helvetica", label: "Helvetica" },
-  { value: "Times New Roman", label: "Times New Roman" },
-  { value: "Georgia", label: "Georgia" },
-  { value: "Courier New", label: "Courier New" },
-  { value: "Verdana", label: "Verdana" },
-];
-
-export const FONT_WEIGHTS: { value: string; label: string }[] = [
-  { value: "auto", label: "auto" },
-  { value: "100", label: "100 - Thin" },
-  { value: "200", label: "200 - Extra Light" },
-  { value: "300", label: "300 - Light" },
-  { value: "400", label: "400 - Normal" },
-  { value: "500", label: "500 - Medium" },
-  { value: "600", label: "600 - Semi Bold" },
-  { value: "700", label: "700 - Bold" },
-  { value: "800", label: "800 - Extra Bold" },
-  { value: "900", label: "900 - Black" },
-  { value: "normal", label: "Normal" },
-  { value: "bold", label: "Bold" },
-];
-
-export const BORDER_STYLES: { value: string; label: string }[] = [
-  { value: "auto", label: "auto" },
-  { value: "none", label: "none" },
-  { value: "solid", label: "solid" },
-  { value: "dashed", label: "dashed" },
-  { value: "dotted", label: "dotted" },
-  { value: "double", label: "double" },
-  { value: "groove", label: "groove" },
-  { value: "ridge", label: "ridge" },
-  { value: "inset", label: "inset" },
-  { value: "outset", label: "outset" },
-];
-
 export const BLEND_MODE_OPTIONS: { value: string; label: string }[] = [
   { value: "normal", label: "Normal" },
   { value: "multiply", label: "Multiply" },
@@ -53,55 +11,6 @@ export const BLEND_MODE_OPTIONS: { value: string; label: string }[] = [
   { value: "soft-light", label: "Soft Light" },
   { value: "difference", label: "Difference" },
   { value: "exclusion", label: "Exclusion" },
-];
-
-export const UNIT_OPTIONS = {
-  size: ["px", "%", "vh", "vw", "auto"],
-  spacing: ["auto", "px"],
-  border: ["auto", "px"],
-  font: ["auto", "px", "pt"],
-  lineHeight: ["auto", "px", ""],
-} as const;
-
-// Layout display options
-export const DISPLAY_OPTIONS: { value: string; label: string }[] = [
-  { value: "block", label: "block" },
-  { value: "flex", label: "flex" },
-  { value: "inline", label: "inline" },
-  { value: "inline-block", label: "inline-block" },
-  { value: "inline-flex", label: "inline-flex" },
-  { value: "grid", label: "grid" },
-  { value: "none", label: "none" },
-];
-
-export const FLEX_DIRECTION_OPTIONS: { value: string; label: string }[] = [
-  { value: "row", label: "row" },
-  { value: "column", label: "column" },
-  { value: "row-reverse", label: "row-reverse" },
-  { value: "column-reverse", label: "column-reverse" },
-];
-
-export const ALIGN_ITEMS_OPTIONS: { value: string; label: string }[] = [
-  { value: "flex-start", label: "flex-start" },
-  { value: "center", label: "center" },
-  { value: "flex-end", label: "flex-end" },
-  { value: "stretch", label: "stretch" },
-  { value: "baseline", label: "baseline" },
-];
-
-export const JUSTIFY_CONTENT_OPTIONS: { value: string; label: string }[] = [
-  { value: "flex-start", label: "flex-start" },
-  { value: "center", label: "center" },
-  { value: "flex-end", label: "flex-end" },
-  { value: "space-between", label: "space-between" },
-  { value: "space-around", label: "space-around" },
-  { value: "space-evenly", label: "space-evenly" },
-];
-
-export const FLEX_WRAP_OPTIONS: { value: string; label: string }[] = [
-  { value: "nowrap", label: "nowrap" },
-  { value: "wrap", label: "wrap" },
-  { value: "wrap-reverse", label: "wrap-reverse" },
 ];
 
 export const OVERFLOW_OPTIONS: { value: string; label: string }[] = [
