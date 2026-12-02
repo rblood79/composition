@@ -1,5 +1,4 @@
-import { cloneElement, useState, type ReactNode } from "react";
-import { parseDate } from "@internationalized/date";
+import { cloneElement, type ReactNode } from "react";
 import { ganttNavPart } from "../document/ganttIdentity";
 import {
   withRuntime,
@@ -10,7 +9,6 @@ import type { CatalogCompositionRoot } from "./compositionRoot";
 import { useGanttScene } from "./useGanttScene";
 import { changeGanttView } from "./tableTimelineControls.components";
 import { GANTT_FEATURES, type TableTimelineState } from "./tableState";
-import { ganttPeriod, timelineDayText } from "./tableTimelineDates";
 import { GanttSlot } from "./ganttSlot.components";
 import { GanttAddTask } from "./ganttAddTask.components";
 
@@ -30,7 +28,6 @@ export default function GanttNavigation({
   ) => ReactNode;
 }) {
   const scene = useGanttScene(root, owner, runtime);
-  const [calendarOpen, openCalendar] = useState(false);
   const tables = runtime.schedule?.tables;
   if (!scene || !tables) return renderControls((_node, element) => element);
   const change = (timeline: TableTimelineState) =>
@@ -53,10 +50,6 @@ export default function GanttNavigation({
         return withRuntime(element, { onPress: () => action(part) });
       case "scale":
         return withRuntime(patch({ value: scene.scale }), { onChange: action });
-      case "date-trigger":
-        return patch({ isOpen: calendarOpen, onOpenChange: openCalendar });
-      case "date-dialog":
-        return patch({ "aria-label": scene.periodLabel });
       case "menu": {
         const visibleOptions = GANTT_FEATURES.filter(
           (key) => key !== "grid" && !scene.hidden.has(key),
@@ -95,27 +88,6 @@ export default function GanttNavigation({
             trigger={element}
           />
         );
-    }
-    if (part === "calendar" && node.bindingId === "calendar") {
-      return withRuntime(patch({ value: parseDate(scene.navigationDate) }), {
-        onChange: (day) => {
-          if (!day) return;
-          const anchor = String(day);
-          const period = ganttPeriod(
-            scene.scale,
-            Date.parse(anchor),
-            scene.firstDay,
-          );
-          change({
-            ...scene.view,
-            anchor,
-            start: timelineDayText(period.start),
-            end: timelineDayText(period.end),
-            offset: 0,
-          });
-          openCalendar(false);
-        },
-      });
     }
     return element;
   }, scene.periodLabel);

@@ -21,10 +21,14 @@
   /* S2 1.8.2 `Calendar.tsx` (2026-11-18 사용자 「S2 와 같게」): the calendar is a column (the
      Calendar rule's gap — S2 24) of one header row of heading groups and one row of grids. */
 
+  /* (A Gantt's period is the same header — CalendarHeader > CalendarMonth > Button + CalendarHeading
+     + Button — in its Toolbar, outside a Calendar: the `.react-aria-Toolbar header` selectors below,
+     사용자 결정 2026-12-03.) */
   /* The header row (the CalendarHeader node — S2 `headerStyles`; `manualBoxRules` CalendarHeader):
      one heading group per shown month, 24 apart (the grid row's gap — each group over its grid). */
   .react-aria-Calendar header,
-  .react-aria-RangeCalendar header {
+  .react-aria-RangeCalendar header,
+  .react-aria-Toolbar header:has(> .month) {
     display: flex;
     flex-direction: row;
     justify-content: space-between;
@@ -37,7 +41,8 @@
      reference (Calendar.md 「Month and year pickers」 — `header style={{display: 'flex', gap: 4}}`,
      2026-10-13): 4px between its parts. */
   .react-aria-Calendar header > .month,
-  .react-aria-RangeCalendar header > .month {
+  .react-aria-RangeCalendar header > .month,
+  .react-aria-Toolbar header > .month {
     display: flex;
     flex-direction: row;
     justify-content: space-between;
@@ -87,7 +92,8 @@
   .react-aria-Calendar header .react-aria-Heading,
   .react-aria-RangeCalendar header .react-aria-Heading,
   .react-aria-Calendar header .react-aria-CalendarHeading,
-  .react-aria-RangeCalendar header .react-aria-CalendarHeading {
+  .react-aria-RangeCalendar header .react-aria-CalendarHeading,
+  .react-aria-Toolbar header > .month > .react-aria-CalendarHeading {
     flex: 1;
     margin: 0;
     text-align: center;
@@ -100,7 +106,8 @@
   /* The previous · next Buttons only (the header's own Buttons) — a month · year picker's Select
      trigger is a Button too and keeps its Select's size and shape (2026-10-13). */
   .react-aria-Calendar header > .month > .react-aria-Button,
-  .react-aria-RangeCalendar header > .month > .react-aria-Button {
+  .react-aria-RangeCalendar header > .month > .react-aria-Button,
+  .react-aria-Toolbar header > .month > .react-aria-Button {
     --btn-radius: var(--radius-sm);
     --btn-padding: 0;
     /* Button.css 고정(inline-flex) override — Calendar 네비 버튼 한정 */
@@ -137,7 +144,8 @@
     header
     > .month
     > .react-aria-Button
-    > .react-aria-Icon {
+    > .react-aria-Icon,
+  .react-aria-Toolbar header > .month > .react-aria-Button > .react-aria-Icon {
     height: auto;
   }
 

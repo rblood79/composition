@@ -16,6 +16,8 @@ export const GANTT_DEFAULT_COLOR = "gray";
 export const GANTT_BAR_OPACITY = {
   base: 0.2,
   progress: 0.4,
+  // The line that ends an unfinished progress fill (ReUI `border-e …/65`).
+  progressEdge: 0.65,
   milestone: 0.8,
 } as const;
 

@@ -21,27 +21,8 @@ export function ganttNavigationProps(language?: string) {
   };
 }
 
-/** Resolve the toolbar's data-dependent parts before Canvas and DOM consume the same tree. */
-export function projectGanttNav(
-  children: readonly ResolvedCatalogNode[],
-  language?: string,
-) {
-  const view = children.find(
-    (part) =>
-      part.definitionId === GANTT_VIEW_ID ||
-      typeof part.props.catalogTimelineSource === "string",
-  );
-  const table = view?.props.catalogTimelineSource
-    ? view
-    : view?.children.find(
-        (part) => typeof part.props.catalogTimelineSource === "string",
-      );
-  if (!table) return children;
-  const source = JSON.parse(
-    String(table.props.catalogTimelineSource),
-  ) as TimelineTableSource;
-  const locale = language || "en-US";
-  const words = locale.startsWith("ko") ? ganttWords.ko : ganttWords.en;
+/** The toolbar's text read from the time axis: the scale and the period (month · year) shown. */
+function ganttAxisText(source: TimelineTableSource, locale: string) {
   const scale =
     TABLE_TIMELINE_SCALES.find((key) => key === source.scale) ?? "day";
   const zone = resolveScheduleTimeZone(source.timeZone);
@@ -60,28 +41,56 @@ export function projectGanttNav(
     month: "long",
     year: "numeric",
   }).format((axis.start + axis.end) / 2);
-  function project(
-    node: ResolvedCatalogNode,
-    periodButton = false,
-  ): ResolvedCatalogNode {
+  return { scale, period };
+}
+
+/** Resolve the toolbar's data-dependent parts before Canvas and DOM consume the same tree. */
+export function projectGanttNav(
+  children: readonly ResolvedCatalogNode[],
+  language?: string,
+) {
+  const view = children.find(
+    (part) =>
+      part.definitionId === GANTT_VIEW_ID ||
+      typeof part.props.catalogTimelineSource === "string",
+  );
+  const table = view?.props.catalogTimelineSource
+    ? view
+    : view?.children.find(
+        (part) => typeof part.props.catalogTimelineSource === "string",
+      );
+  const locale = language || "en-US";
+  const words = locale.startsWith("ko") ? ganttWords.ko : ganttWords.en;
+  // (A Gantt whose time axis is gone — its timeline Column made a Text one — keeps the toolbar:
+  //  the icon-only buttons' names are not the axis', only the period · scale text is.)
+  const source = table
+    ? (JSON.parse(
+        String(table.props.catalogTimelineSource),
+      ) as TimelineTableSource)
+    : undefined;
+  const axisText = source && ganttAxisText(source, locale);
+  function project(node: ResolvedCatalogNode): ResolvedCatalogNode {
     const key = ganttNavPart(node.sourceId);
-    if (
-      key === "scale-popover" ||
-      key === "date-popover" ||
-      key === "settings-popover"
-    )
-      return node;
+    if (key === "scale-popover" || key === "settings-popover") return node;
     let props = node.props;
-    if (periodButton && props.slot === "label" && props.children === "Date")
-      props = { ...props, children: period, catalogGanttPeriodLabel: true };
-    if (key === "scale") props = { ...props, defaultValue: scale };
-    if (key === "scale-value") props = { ...props, children: words[scale] };
+    // (The period heading — a Calendar's `CalendarHeading` outside a Calendar: its text is the
+    //  Gantt's period, not RAC's month.)
+    if (axisText && key === "period")
+      props = {
+        ...props,
+        children: axisText.period,
+        catalogGanttPeriodLabel: true,
+      };
+    if (axisText && key === "scale")
+      props = { ...props, defaultValue: axisText.scale };
+    if (axisText && key === "scale-value")
+      props = { ...props, children: words[axisText.scale] };
     const label = (
       ["prev", "next", "plus", "minus", "settings", "create"] as const
     ).find((control) => control === key);
     if (!node.children.length && props === node.props && !label) return node;
     const children =
-      source.readOnly && node.props.catalogGanttNavigation
+      source?.readOnly && node.props.catalogGanttNavigation
         ? node.children.filter(
             (child) =>
               !["create", "addTask"].includes(
@@ -93,9 +102,7 @@ export function projectGanttNav(
       ...node,
       props,
       ...(label && !node.ariaLabel ? { ariaLabel: words[label] } : {}),
-      children: children.map((child) =>
-        project(child, periodButton || key === "period"),
-      ),
+      children: children.map((child) => project(child)),
     };
   }
   return children.map((child) =>

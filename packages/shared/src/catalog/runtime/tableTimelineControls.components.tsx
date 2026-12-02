@@ -10,6 +10,7 @@ import { TextField, Input } from "react-aria-components/TextField";
 import { NumberField } from "react-aria-components/NumberField";
 import { Label } from "react-aria-components/Label";
 import { Popover } from "react-aria-components/Popover";
+import { GANTT_DEFAULT_BAR_LABEL } from "../rule/tableTimeline";
 import { useCatalogLocalized } from "./localizedStrings";
 import { GanttColorGrid } from "./ganttColorGrid.components";
 import { GanttTaskDates } from "./ganttTaskDates.components";
@@ -43,7 +44,7 @@ export function changeGanttView(
     change({
       ...view,
       hidden: [],
-      barLabel: "inside",
+      barLabel: GANTT_DEFAULT_BAR_LABEL,
       timelineLines: "vertical",
     });
     return;

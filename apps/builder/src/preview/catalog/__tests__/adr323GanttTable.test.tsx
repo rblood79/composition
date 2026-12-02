@@ -13,12 +13,21 @@ import {
   ganttDraft,
   saveGanttTask,
 } from "../../../../../../packages/shared/src/catalog/runtime/tableTimelineEditing";
-import { act, fireEvent, waitFor, within } from "@testing-library/react";
+import { CatalogCalendarHeading } from "../../../../../../packages/shared/src/catalog/runtime/domBinding.components";
+import {
+  act,
+  fireEvent,
+  render,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { createElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { catalogPaletteInsertCommand } from "../../../builder/catalogRuntime/paletteInsert";
 import { catalogBindingRef } from "../../../builder/catalogRuntime/dataBinding";
 import { catalogBindingCommand } from "../../../builder/catalogRuntime/dataBindingCommand";
 import type { NodeId } from "../../../../../../packages/shared/src/catalog/document/types";
+import type { CatalogConsumerNode } from "../../../../../../packages/shared/src/catalog/runtime/compositionRoot";
 import { openAdr280Preview } from "./support/adr280Harness";
 
 async function openGantt(
@@ -504,6 +513,32 @@ describe("Collection에 연결한 Gantt", () => {
           "Jump to today",
         );
         expect(within(grid).queryAllByRole("checkbox")).toHaveLength(0);
+        // The period is a Calendar's header (사용자 결정 2026-12-03): previous · heading · next in
+        // its heading group, the heading the Gantt's period — no date popover button.
+        const month = toolbar.querySelector<HTMLElement>("header > .month")!;
+        expect([...month.children].map((part) => part.tagName)).toEqual([
+          "BUTTON",
+          "H2",
+          "BUTTON",
+        ]);
+        expect(
+          within(month).getByRole("button", { name: "Previous period" }),
+        ).toBe(month.firstElementChild);
+        expect(within(month).getByRole("button", { name: "Next period" })).toBe(
+          month.lastElementChild,
+        );
+        const heading = within(month).getByRole("heading");
+        expect(heading.className).toBe("react-aria-CalendarHeading");
+        expect(heading.textContent).toMatch(/^[A-Z][a-z]+ \d{4}$/);
+        const canvasHeading = h.workspace.root.canvasInputs.get(
+          heading.getAttribute("data-catalog-id")!,
+        );
+        expect(canvasHeading?.bindingId).toBe("calendarheading");
+        expect(canvasHeading?.props.children).toBe(heading.textContent);
+        expect(within(toolbar).queryByRole("dialog")).toBeNull();
+        expect(
+          within(toolbar).queryByRole("button", { name: heading.textContent! }),
+        ).toBeNull();
         fireEvent.click(within(toolbar).getByRole("button", { name: /Week/ }));
         fireEvent.click(await h.view.findByRole("option", { name: "Month" }));
         await waitFor(() =>
@@ -517,6 +552,110 @@ describe("Collection에 연결한 Gantt", () => {
       }
     },
   );
+  it("시간축 열을 Text 로 바꾼 Gantt 의 기간 제목은 일반 Heading 으로 그려진다 (Calendar 밖)", async () => {
+    const { h } = await openGantt(2);
+    try {
+      const toolbar = await h.view.findByRole("toolbar", {
+        name: "Gantt navigation",
+      });
+      const column = [...h.workspace.root.canvasInputs.values()].find(
+        (record) => record.props.columnKind === "timeline",
+      )!;
+      act(() => {
+        h.workspace.execute(
+          setFields({
+            targets: [h.workspace.itemOfRecord(column.id)!.target],
+            props: { columnKind: { kind: "set", value: "text" } },
+          }),
+        );
+        h.flush();
+      });
+      await waitFor(() =>
+        expect(
+          [...h.workspace.root.canvasInputs.values()].some(
+            (record) => record.props.columnKind === "timeline",
+          ),
+        ).toBe(false),
+      );
+      // Without a timeline column the toolbar's parts are not projected: the heading record has
+      // no period text and no Gantt mark — what a reloaded Preview · Publish draws. RAC's own
+      // `CalendarHeading` throws there (no calendar state); ours is the plain Heading.
+      const record = [...h.workspace.root.domInputs.values()].find((node) =>
+        /gantt-nav__period$/.test(node.sourceId ?? ""),
+      )!;
+      expect(record.props).toEqual({});
+      const drawn = render(
+        createElement(CatalogCalendarHeading, { node: record, style: {} }),
+      );
+      try {
+        const heading = within(drawn.container).getByRole("heading", {
+          level: 2,
+        });
+        expect(heading.className).toBe("react-aria-CalendarHeading");
+        expect(heading.textContent).toBe("");
+      } finally {
+        drawn.unmount();
+      }
+      expect(toolbar.isConnected).toBe(true);
+    } finally {
+      h.view.unmount();
+      vi.restoreAllMocks();
+    }
+  });
+  it("시간축 열을 Text 로 바꾸면 Preview 의 탐색 도구도 다시 해석된다 — 기간 글자가 남지 않고 버튼 이름은 그대로", async () => {
+    const { h } = await openGantt(2);
+    try {
+      const toolbar = await h.view.findByRole("toolbar", {
+        name: "Gantt navigation",
+      });
+      expect(
+        within(toolbar).getByRole("heading", { level: 2 }).textContent,
+      ).toMatch(/^[A-Z][a-z]+ \d{4}$/);
+      const column = [...h.workspace.root.canvasInputs.values()].find(
+        (record) => record.props.columnKind === "timeline",
+      )!;
+      act(() => {
+        h.workspace.execute(
+          setFields({
+            targets: [h.workspace.itemOfRecord(column.id)!.target],
+            props: { columnKind: { kind: "set", value: "text" } },
+          }),
+        );
+        h.flush();
+      });
+      const part = (
+        root: { domInputs: ReadonlyMap<string, CatalogConsumerNode> },
+        key: string,
+      ) =>
+        [...root.domInputs.values()].find((node) =>
+          node.sourceId.endsWith(`gantt-nav__${key}`),
+        )!;
+      // The Preview replica takes the edit as a `put` of the Column: the Table alone was the
+      // region resolved again, and the toolbar beside it kept the period of a time axis that is
+      // gone (2026-12-03).
+      await waitFor(() =>
+        expect(part(h.session.root!, "period").props).toEqual({}),
+      );
+      for (const root of [h.workspace.root, h.session.root!]) {
+        expect(part(root, "period").props).toEqual({});
+        // (An icon-only button's name is not the time axis' — it stays without one.)
+        expect(part(root, "prev").ariaLabel).toBe("Previous period");
+        expect(part(root, "next").ariaLabel).toBe("Next period");
+        expect(part(root, "plus").ariaLabel).toBe("Zoom in");
+        expect(part(root, "minus").ariaLabel).toBe("Zoom out");
+      }
+      await waitFor(() =>
+        expect(
+          within(toolbar).getByRole("heading", { level: 2 }).textContent,
+        ).toBe(""),
+      );
+      within(toolbar).getByRole("button", { name: "Previous period" });
+      within(toolbar).getByRole("button", { name: "Next period" });
+    } finally {
+      h.view.unmount();
+      vi.restoreAllMocks();
+    }
+  });
   it("Table 선택 모드에서 전용 선택 열을 사용하고 작업 이름 셀을 보존한다", async () => {
     const { h, id } = await openGantt(2);
     try {

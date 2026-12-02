@@ -1,4 +1,5 @@
 import { ganttScheduleTracks } from "./ganttScheduleTracks";
+import { GANTT_DEFAULT_BAR_LABEL } from "../rule/tableTimeline";
 import { DateFormatter } from "@internationalized/date";
 import {
   ganttAxisAnchor,
@@ -321,7 +322,7 @@ function layout(
     ),
     duration,
     view: {
-      barLabel: source.barLabel ?? "inside",
+      barLabel: source.barLabel ?? GANTT_DEFAULT_BAR_LABEL,
       timelineLines: source.timelineLines ?? "vertical",
       scale,
       ...(source.hidden ? { hidden: source.hidden } : {}),

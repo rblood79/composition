@@ -4,6 +4,7 @@ import { ganttTimeAxis, timelineDayText } from "./tableTimelineDates";
 import { useScheduleDrag } from "./scheduleDrag";
 import { GanttSlot } from "./ganttSlot.components";
 import {
+  ganttLabelOutside,
   ganttLaneHeight,
   GANTT_OFF_DAY,
   ganttTickText,
@@ -56,6 +57,7 @@ const region = (x: number, w: number): CSSProperties => ({
 const offDayTint = (opacity: number) =>
   `color-mix(in oklab, var(--bg-muted) ${opacity * 100}%, transparent)`;
 const offDayStripe = `color-mix(in oklab, var(--border) ${GANTT_OFF_DAY.stripeOpacity * 100}%, transparent)`;
+const subdued = tokenToCSSVar("{color.neutral-subdued}");
 const offDayStripeStart = GANTT_OFF_DAY.period - GANTT_OFF_DAY.stripeWidth;
 const offDayHatch = `repeating-linear-gradient(${GANTT_OFF_DAY.angle}deg, transparent 0 ${offDayStripeStart}px, ${offDayStripe} ${offDayStripeStart}px ${GANTT_OFF_DAY.period}px)`;
 
@@ -276,6 +278,7 @@ export default function TableTimelineColumn({
                       textAlign: tier === 0 ? "start" : "center",
                       fontSize: metrics.tickFont,
                       fontWeight: metrics.tickWeight,
+                      color: subdued,
                       ...(tier === 1 && scene.scale === "day"
                         ? {
                             fontFamily: metrics.hourFontFamily,
@@ -399,9 +402,52 @@ export default function TableTimelineColumn({
                     style={{
                       ...region(0, bar.progressWidth / (bar.width || 1)),
                       backgroundColor: barTint(bar, "progress"),
+                      borderRadius: metrics.summaryHeight / 2,
                     }}
                   />
                 )}
+                {(["start", "end"] as const)
+                  .filter(
+                    (edge) =>
+                      !(edge === "start" ? bar.clippedStart : bar.clippedEnd),
+                  )
+                  .map((edge) => (
+                    <span
+                      key={edge}
+                      aria-hidden="true"
+                      data-gantt-summary-cap={edge}
+                      style={{
+                        position: "absolute",
+                        [edge === "start" ? "left" : "right"]: 0,
+                        top: "50%",
+                        transform: "translateY(-50%)",
+                        width: metrics.summaryCapWidth,
+                        height: metrics.summaryCapHeight,
+                        borderRadius: metrics.summaryCapWidth / 2,
+                        backgroundColor: barTint(bar, "progress"),
+                      }}
+                    />
+                  ))}
+                {bar.task.progress !== undefined &&
+                  !bar.clippedEnd &&
+                  !scene.hidden.has("labels") && (
+                    <span
+                      aria-hidden="true"
+                      data-gantt-summary-label=""
+                      style={{
+                        position: "absolute",
+                        left: `calc(100% + ${metrics.outsideLabelGap}px)`,
+                        top: "50%",
+                        transform: "translateY(-50%)",
+                        color: subdued,
+                        fontSize: metrics.labelFont,
+                        lineHeight: 1,
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {String(bar.task.progress) + "%"}
+                    </span>
+                  )}
               </span>
             ) : (
               <TimelineBar
@@ -448,11 +494,23 @@ export default function TableTimelineColumn({
               }}
               style={{
                 position: "absolute",
-                [hidden.side]: 0,
+                [hidden.side]: metrics.offscreenChipInset,
                 top: "50%",
                 transform: "translateY(-50%)",
-                padding: "0 3px",
-                minHeight: 16,
+                boxSizing: "border-box",
+                width: metrics.offscreenChip,
+                height: metrics.offscreenChip,
+                minHeight: 0,
+                padding: 0,
+                display: "grid",
+                placeItems: "center",
+                border: "1px solid var(--border)",
+                borderRadius: "50%",
+                background: "var(--bg)",
+                color: subdued,
+                fontSize: metrics.labelFont,
+                lineHeight: 1,
+                cursor: "pointer",
               }}
             >
               {hidden.side === "left" ? "‹" : "›"}
@@ -489,7 +547,33 @@ function barStyle(bar: GanttBar): CSSProperties {
     minHeight: 0,
     minWidth: 0,
     boxSizing: "border-box",
-    borderRadius: 0,
+    borderRadius:
+      bar.kind === "summary"
+        ? metrics.summaryHeight / 2
+        : bar.kind === "task"
+          ? metrics.taskRadius
+          : 0,
+  };
+}
+
+/** The fill follows the bar's corners: both ends once it is full (ReUI clips it to the bar). */
+function progressStyle(bar: GanttBar): CSSProperties {
+  const full = bar.progressWidth >= bar.width;
+  const r = metrics.taskRadius;
+  return {
+    position: "absolute",
+    pointerEvents: "none",
+    insetInlineStart: 0,
+    top: 0,
+    bottom: 0,
+    boxSizing: "border-box",
+    width: percent(bar.progressWidth / (bar.width || 1)),
+    backgroundColor: barTint(bar, "progress"),
+    borderRadius: full ? r : `${r}px 0 0 ${r}px`,
+    borderInlineEnd:
+      !full && bar.progressWidth > 0
+        ? `1px solid ${barTint(bar, "progressEdge")}`
+        : undefined,
   };
 }
 
@@ -548,10 +632,12 @@ function TimelineBar({
     () => announce(text.cancelled),
   );
 
-  const outside =
-    scene.view.barLabel === "outside" ||
-    (scene.view.barLabel === "auto" &&
-      bar.width * width < metrics.autoLabelWidth);
+  const outside = ganttLabelOutside(
+    scene.view.barLabel,
+    bar.x * width,
+    bar.width * width,
+    width,
+  );
   const handleStyle = {
     backgroundColor: ganttBarColor(bar.task.color, tokenToCSSVar),
   };
@@ -573,18 +659,7 @@ function TimelineBar({
         >
           {bar.kind === "task" && (
             <>
-              <span
-                data-gantt-progress=""
-                style={{
-                  position: "absolute",
-                  pointerEvents: "none",
-                  insetInlineStart: 0,
-                  top: 0,
-                  bottom: 0,
-                  width: percent(bar.progressWidth / (bar.width || 1)),
-                  backgroundColor: barTint(bar, "progress"),
-                }}
-              />
+              <span data-gantt-progress="" style={progressStyle(bar)} />
               {access?.end &&
                 !scene.hidden.has("resize") &&
                 bar.task.resizable !== false &&
@@ -625,14 +700,15 @@ function TimelineBar({
               aria-hidden="true"
               style={{
                 position: "absolute",
-                inset: "0 5px",
+                inset: `0 ${metrics.labelInset}px`,
                 color: "var(--fg)",
                 overflow: "hidden",
                 textOverflow: "ellipsis",
                 textAlign: "left",
                 whiteSpace: "nowrap",
                 pointerEvents: "none",
-                fontSize: 10,
+                fontSize: metrics.labelFont,
+                fontWeight: metrics.labelWeight,
                 lineHeight: `${metrics.taskHeight}px`,
               }}
             >
@@ -655,13 +731,16 @@ function TimelineBar({
       {bar.kind === "task" && outside && !scene.hidden.has("labels") && (
         <span
           aria-hidden="true"
+          data-gantt-outside-label=""
           style={{
             position: "absolute",
-            left: `calc(${percent(bar.x + bar.width)} + 4px)`,
+            left: `calc(${percent(bar.x + bar.width)} + ${metrics.outsideLabelGap}px)`,
             right: 0,
             top: percent((bar.lane + 0.5) / bar.lanes),
             transform: "translateY(-50%)",
-            fontSize: 10,
+            color: "var(--fg)",
+            fontSize: metrics.labelFont,
+            fontWeight: metrics.labelWeight,
             textAlign: "left",
             whiteSpace: "nowrap",
             textOverflow: "ellipsis",
