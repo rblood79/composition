@@ -1,0 +1,203 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`ADR-328 HC1 — 44 종류 표본 scene > area 1`] = `"8b1d626b36a2b094"`;
+
+exports[`ADR-328 HC1 — 44 종류 표본 scene > bar 1`] = `"57be6e3bfbd013b6"`;
+
+exports[`ADR-328 HC1 — 44 종류 표본 scene > barList 1`] = `"698e4a5f8721e55f"`;
+
+exports[`ADR-328 HC1 — 44 종류 표본 scene > beeswarm 1`] = `"0fa65f0cf7398f5d"`;
+
+exports[`ADR-328 HC1 — 44 종류 표본 scene > box 1`] = `"294481626ec61eda"`;
+
+exports[`ADR-328 HC1 — 44 종류 표본 scene > bubble 1`] = `"1a52e51b24ae3a0b"`;
+
+exports[`ADR-328 HC1 — 44 종류 표본 scene > bullet 1`] = `"90d273039cc4b8a1"`;
+
+exports[`ADR-328 HC1 — 44 종류 표본 scene > bump 1`] = `"f05612247b7d5490"`;
+
+exports[`ADR-328 HC1 — 44 종류 표본 scene > calendar 1`] = `"265f408baa3f09cf"`;
+
+exports[`ADR-328 HC1 — 44 종류 표본 scene > candlestick 1`] = `"11c2b95a0cf8803e"`;
+
+exports[`ADR-328 HC1 — 44 종류 표본 scene > chord 1`] = `"eb2dea6cc4e1ddcf"`;
+
+exports[`ADR-328 HC1 — 44 종류 표본 scene > dumbbell 1`] = `"05e1b9729c9229c2"`;
+
+exports[`ADR-328 HC1 — 44 종류 표본 scene > funnel 1`] = `"04c06796b807207f"`;
+
+exports[`ADR-328 HC1 — 44 종류 표본 scene > gauge 1`] = `"facda2f8bbf6b75d"`;
+
+exports[`ADR-328 HC1 — 44 종류 표본 scene > heatmap 1`] = `"85ae74e174547bfb"`;
+
+exports[`ADR-328 HC1 — 44 종류 표본 scene > histogram 1`] = `"2f042a1837bf1f61"`;
+
+exports[`ADR-328 HC1 — 44 종류 표본 scene > line 1`] = `"d39766a062b8170d"`;
+
+exports[`ADR-328 HC1 — 44 종류 표본 scene > lollipop 1`] = `"206dcf1f2a6af621"`;
+
+exports[`ADR-328 HC1 — 44 종류 표본 scene > map 1`] = `"8e276d56c30f1199"`;
+
+exports[`ADR-328 HC1 — 44 종류 표본 scene > marimekko 1`] = `"67d8be6c6cc047e7"`;
+
+exports[`ADR-328 HC1 — 44 종류 표본 scene > meter 1`] = `"e76618c0ccf48f17"`;
+
+exports[`ADR-328 HC1 — 44 종류 표본 scene > parallel 1`] = `"4098eb3bb75ef48e"`;
+
+exports[`ADR-328 HC1 — 44 종류 표본 scene > pareto 1`] = `"555c293932670909"`;
+
+exports[`ADR-328 HC1 — 44 종류 표본 scene > pie 1`] = `"84a5c4579bc0dcb1"`;
+
+exports[`ADR-328 HC1 — 44 종류 표본 scene > radar 1`] = `"2233c45ced468a07"`;
+
+exports[`ADR-328 HC1 — 44 종류 표본 scene > radial 1`] = `"cb5f775f0f6fad5c"`;
+
+exports[`ADR-328 HC1 — 44 종류 표본 scene > radialArea 1`] = `"fac044e4fbf3a65a"`;
+
+exports[`ADR-328 HC1 — 44 종류 표본 scene > radialColumn 1`] = `"135873434973be1c"`;
+
+exports[`ADR-328 HC1 — 44 종류 표본 scene > radialScatter 1`] = `"241018154f2d3371"`;
+
+exports[`ADR-328 HC1 — 44 종류 표본 scene > ridgeline 1`] = `"e38ab0ba81103ab5"`;
+
+exports[`ADR-328 HC1 — 44 종류 표본 scene > sankey 1`] = `"08b7a981eae803dd"`;
+
+exports[`ADR-328 HC1 — 44 종류 표본 scene > scatter 1`] = `"430da2a9f87c2e36"`;
+
+exports[`ADR-328 HC1 — 44 종류 표본 scene > segmented 1`] = `"80837132172cc1ae"`;
+
+exports[`ADR-328 HC1 — 44 종류 표본 scene > skyline 1`] = `"f82f2893ac474940"`;
+
+exports[`ADR-328 HC1 — 44 종류 표본 scene > slope 1`] = `"b852c379b8a23082"`;
+
+exports[`ADR-328 HC1 — 44 종류 표본 scene > sonar 1`] = `"0753bf815ef2e356"`;
+
+exports[`ADR-328 HC1 — 44 종류 표본 scene > sparkline 1`] = `"d6c1f892e5be40ab"`;
+
+exports[`ADR-328 HC1 — 44 종류 표본 scene > stream 1`] = `"ee368fd6aa2e8877"`;
+
+exports[`ADR-328 HC1 — 44 종류 표본 scene > sunburst 1`] = `"e39c2722f787a77f"`;
+
+exports[`ADR-328 HC1 — 44 종류 표본 scene > treemap 1`] = `"155c6ed2cebd6348"`;
+
+exports[`ADR-328 HC1 — 44 종류 표본 scene > venn 1`] = `"28e3816d46df5f71"`;
+
+exports[`ADR-328 HC1 — 44 종류 표본 scene > waffle 1`] = `"9a46e1b7a7227492"`;
+
+exports[`ADR-328 HC1 — 44 종류 표본 scene > waterfall 1`] = `"e897e291cce6630d"`;
+
+exports[`ADR-328 HC1 — 44 종류 표본 scene > wordCloud 1`] = `"457ddb339f5b81b9"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialArea · angles 1`] = `"1d3bf9e7fc06b764"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialArea · empty 1`] = `"7b1f53bfa2d9c547"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialArea · hidden 1`] = `"8e1e717a7e441686"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialArea · inner 1`] = `"569c258a25d85d1d"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialArea · legend-bottom 1`] = `"b735004c88bc8448"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialArea · legend-right 1`] = `"73b4a1a8cd985a43"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialArea · legend-top 1`] = `"f78ef3651b3bc8a3"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialArea · many 1`] = `"cc6814731cfbb5ef"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialArea · negative 1`] = `"f8d218e03b5a6f42"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialArea · no-axis 1`] = `"fbecdbba9c0348eb"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialArea · no-tooltip 1`] = `"991f8ae415ab6ffd"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialArea · no-value 1`] = `"827f32b42650c222"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialArea · plain 1`] = `"5dcb327dbf23ae41"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialArea · reference 1`] = `"0884e4424c940d67"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialArea · selected 1`] = `"7c01a629ade05f0f"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialArea · selection 1`] = `"dc819ce67a5ac702"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialArea · series 1`] = `"0ac13d2a61ee6d2f"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialArea · shapes 1`] = `"33582c01184230d5"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialArea · small 1`] = `"36603ced2f4d96f9"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialColumn · angles 1`] = `"e222e9f57447a40f"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialColumn · empty 1`] = `"7b1f53bfa2d9c547"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialColumn · hidden 1`] = `"63f942d09698668e"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialColumn · inner 1`] = `"d867d958d8791c72"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialColumn · legend-bottom 1`] = `"703dc72ab9af8dd9"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialColumn · legend-right 1`] = `"02d44b0aeed2c161"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialColumn · legend-top 1`] = `"a4885fdbe059745e"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialColumn · many 1`] = `"5012054fe69beb79"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialColumn · negative 1`] = `"afcc82b513982bff"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialColumn · no-axis 1`] = `"9427658f74b4f5a2"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialColumn · no-tooltip 1`] = `"5b1d7a5f6b2ee287"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialColumn · no-value 1`] = `"827f32b42650c222"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialColumn · plain 1`] = `"cc1803f7d883045a"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialColumn · reference 1`] = `"88ed2d87f72ecb6c"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialColumn · selected 1`] = `"df00882baf2705bb"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialColumn · selection 1`] = `"9e5dc2741a05ebdb"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialColumn · series 1`] = `"f8b13f6a9287a4c3"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialColumn · shapes 1`] = `"eb2ca121807d8095"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialColumn · small 1`] = `"36603ced2f4d96f9"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialScatter · angles 1`] = `"b2799340fbf4f340"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialScatter · empty 1`] = `"7b1f53bfa2d9c547"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialScatter · hidden 1`] = `"425fe8c62ed5ffa0"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialScatter · inner 1`] = `"c2e6e4e800819c99"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialScatter · legend-bottom 1`] = `"dbea73ed25dbe99f"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialScatter · legend-right 1`] = `"80f4059555ead18d"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialScatter · legend-top 1`] = `"34f61b77b5a0901e"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialScatter · many 1`] = `"196a292d535fe78e"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialScatter · negative 1`] = `"141d3577511e536f"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialScatter · no-axis 1`] = `"9ee729a24a09894f"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialScatter · no-tooltip 1`] = `"d2ce02f51b95fbb3"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialScatter · no-value 1`] = `"827f32b42650c222"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialScatter · plain 1`] = `"b2799340fbf4f340"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialScatter · reference 1`] = `"60e9e4b2b36785e8"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialScatter · selected 1`] = `"168b94bb3215dc93"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialScatter · selection 1`] = `"51d6a64cea6aabe4"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialScatter · series 1`] = `"1208c02343a904ba"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialScatter · shapes 1`] = `"67ea1575bbffe249"`;
+
+exports[`ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같음) > radialScatter · small 1`] = `"74bd47990f4876a5"`;

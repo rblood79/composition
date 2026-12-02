@@ -344,6 +344,8 @@ export interface SeriesTable {
    * 원본 번호로 되돌린다). 범주 열 대상 (stream · sonar · bump) 이 싣는다 — `!item` 이 그린 표식의 행을 읽는다.
    */
   rowsOf: (k: number) => number[];
+  /** ADR-328 — 원본 범주 이름의 자리 (묶었으면 구간 자리). 레이어가 base 의 범주 격자에 값을 맞춘다. 없는 범주는 undefined. */
+  indexOf: (category: string) => number | undefined;
 }
 
 /** 대상에 펼칠 `parts` (비면 없음 — 선택을 켜지 않은 scene 은 그대로, HC1). */
@@ -470,6 +472,7 @@ export function seriesTable(
     }
     return sum.map((v, g) => (count[g] > 0 ? v / count[g] : NaN));
   });
+  let categoryAt: Map<string, number> | undefined;
   return {
     categories:
       per === 1
@@ -483,6 +486,11 @@ export function seriesTable(
     total: grid.series.length,
     legend,
     hasValues: values.some((row) => row.some(Number.isFinite)),
+    indexOf: (category: string) => {
+      categoryAt ??= new Map(grid.categories.map((c, i) => [String(c), i]));
+      const at = categoryAt.get(category);
+      return at === undefined ? undefined : Math.floor(at / per);
+    },
     rowsOf: (k: number) => {
       const out = new Set<number>();
       for (let c = k * per; c < Math.min(nk, (k + 1) * per); c++)

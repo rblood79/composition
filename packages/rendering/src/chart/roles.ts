@@ -806,6 +806,24 @@ export function reconcileChartRoles(input: {
   }
   // ADR-327 §4.1 — 행 key 열은 어느 형태의 역할도 아니다: 새 원천에 그 열이 없으면 비운다 (자동 지정은 없다).
   if (props.idKey !== undefined && !byRef(props.idKey)) patch.idKey = undefined;
+  // ADR-328 §3.1 — 레이어의 값 필드 (`value` · 적어 둔 `valueLow`) 를 슬롯마다 새 원천에 댄다: 숫자 열로 있으면 그대로,
+  //   사라졌거나 형이 달라진 슬롯만 `""` (재지정 대기 — 그 레이어는 그리지 않는다, `layers.valueMissing`). 자동 지정은 없다.
+  if (Array.isArray(props.layers)) {
+    const slot = (ref: string) => (byRef(ref)?.type === "number" ? ref : "");
+    patch.layers = props.layers.map((item: unknown) => {
+      if (!item || typeof item !== "object" || Array.isArray(item)) return item;
+      const layer = item as Record<string, unknown>;
+      return {
+        ...layer,
+        ...(typeof layer.value === "string"
+          ? { value: slot(layer.value) }
+          : {}),
+        ...(typeof layer.valueLow === "string"
+          ? { valueLow: slot(layer.valueLow) }
+          : {}),
+      };
+    });
+  }
   // 이미 원하는 값이면 patch 에 싣지 않는다.
   for (const [key, value] of Object.entries(patch))
     if (JSON.stringify(props[key]) === JSON.stringify(value)) delete patch[key];
@@ -876,5 +894,31 @@ export function validateChartRoles(
         value: roleUse.role,
       });
   }
+  return out;
+}
+
+/**
+ * Chart 가 가리키는 필드 참조 전부 — 역할 prop (`CHART_ROLE_KEYS`) + 레이어의 `value` · `valueLow` (Decision 17).
+ * 필드 사용처 집계 (`fieldUsage.ts`) 가 읽는다 — 원천 맞추기 (`reconcileChartRoles`) 는 슬롯을 고쳐 써야 해 자기 루프로 같은 칸을 읽는다. 빈 글자 (해제 · 재지정 대기) 는 뺀다. 레이어 모듈
+ * (`layers.ts` — 검증 · 묶음 표) 을 첫 화면에 끌어오지 않으려고 여기 둔다 (ADR-328 HC4).
+ */
+export function chartFieldRefs(props: unknown): string[] {
+  if (!props || typeof props !== "object") return [];
+  const record = props as Record<string, unknown>;
+  const out: string[] = [];
+  const add = (value: unknown) => {
+    if (typeof value === "string" && value !== "") out.push(value);
+  };
+  for (const key of CHART_ROLE_KEYS) {
+    const value = record[key];
+    if (Array.isArray(value)) value.forEach(add);
+    else add(value);
+  }
+  if (Array.isArray(record.layers))
+    for (const item of record.layers) {
+      if (!item || typeof item !== "object") continue;
+      add((item as Record<string, unknown>).value);
+      add((item as Record<string, unknown>).valueLow);
+    }
   return out;
 }

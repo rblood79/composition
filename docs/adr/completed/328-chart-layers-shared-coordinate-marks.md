@@ -2,7 +2,21 @@
 
 ## Status
 
-Proposed — 2026-12-02
+Implemented — 2026-12-03 (사용자 `/execute-adr 328` 「모든 phase 완료까지 진행해」 — Phase 0 ~ 5 · G0 ~ G5 닫힘. HC4 번들은 1,739,728 B 로 상한 1,740,000 B 안이다 (여유 272 B — 같은 checkout 의 다른 세션 미커밋 변경 포함)). Accepted — 2026-12-03 (사용자 `/execute-adr 328` 「모든 phase 완료까지 진행해」 · [reviews/328](../reviews/328.md) 최신 round pending 0 · HIGH 전부 fixed · 선행 ADR-327 Implemented `5b00f9768`). Proposed — 2026-12-02.
+
+> **사용자 결정 8건 (2026-12-03 — 모두 권장안)**: 1 = Chart 의 행을 같이 읽는다 · 2 = scene 그리기 (Phase 0 시제품 go) · 3 = 배열 prop · 4 = 둘째 값 축 하나 · 5 = Chart 레이어의 `derive` · 6 = 축이 확인된 종류 전부 (맞지 않는 종류는 표에 이유를 적고 닫는다) · 7 = 묶음마다 대표 + fixture · 8 = 표식 하나. 뒤 Phase 를 멈추지 않으려고 Phase 0 에서 한 번에 물었다.
+
+> **Phase 0 닫힘 (2026-12-03, G0)** — HEAD `c29898487`. (1) F1 ~ F22 재대조: 근거는 모두 남았고 줄만 밀렸다 (Context 갱신). 달라진 것 둘 — F18 의 hit 판정은 ADR-327 뒤 두 host 공용 함수 (`chartTargets.tsx` `hitChartTarget`) 이고, F20 의 `computeChartScene` 은 이미 창의 시작 · 끝을 받는다 (327 Phase 2) — Decision 7 에서 남은 일은 scene host 가 창을 넘기는 것과 Slider 다. (2) 묶음 표 정본 `layerGroups.ts` (`CHART_LAYER_BASES` — 44 종류 · `satisfies Record<ChartType, …>`) 와 fixture `adr328LayerGroups.test.ts` (base 14 · 받지 않는 30 과 이유 · 열린 base 0). 직교 family 후보의 축 구조 (코드 판독): lollipop · waterfall · box = 범주 칸 × 값 축, candlestick = 등간격 칸 × 가격 축 (좁으면 봉을 합친다), pareto = 값 축이 비중 % (0 ~ 100), dumbbell = 가로 값 축 — 뒤의 셋은 Phase 4 가 판정한다. (3) 극좌표 프로브 `adr328PolarProbe.test.ts` — 같은 행 12 범주 · 400×400 · 범례 끔에서 세 scene 의 `plot` · 축 mark 37 개 동일, 각도 차이 15° vs 0° · 값 범위 따로 · 대상 id 겹침 (`cat-k`) 을 수치로 고정. (4) 직교 scene host 시제품 `adr328CartesianHostSpike.browser.test.tsx` (실제 Chromium, 6/6) — 레이어 없는 bar · line · area 를 Recharts host 와 scene host 로 그려 막대 · 선 · 면 상자가 0.6px 안에서 같고 눈금 글자 · hover 툴팁 제목 · 접근성 표면 (`aria-label` · focus) 이 같다. 차이는 둘: 진입 animation (scene host 는 그림 층 opacity 전환 하나) 과 범주 창 Slider 없음 (scene 은 창 40 → 첫 범주 c40 을 낸다 — Phase 3 가 host 에 잇는다). **go** → 사용자 결정 2 = scene 그리기. (5) 번들 기준선 (일반 `vite build` + `adr209-bundle-closure.mjs`): Builder initial 1,736,105 B (상한 1,740,000 — 여유 3,895 B) · Preview 196,642 B (상한 327,000) · lazy Chart chunk Builder 146,715 B. 여유가 작아 레이어 조립 · 패널 컨트롤은 lazy chunk 에 둔다 (HC4 · R7). 다음: Phase 1.
+
+> **Phase 1 닫힘 (2026-12-03, G1 — 극좌표 묶음)** — `ChartProps.layers` (최대 8) 가 radialColumn · radialArea · radialScatter 에서 서로의 레이어로 그려진다 (contract 92 → 93). (1) radial 세 종류를 좌표 + 표식 함수로 나눴고 레이어 없는 scene 은 바이트 동일 (해시 스냅샷 101 건 — 세 종류 × 변형 19 + 44 종류 표본, 표식 함수 변형이 스냅샷 17 건을 깬다). (2) 조립 `families/category/radialLayers.ts` — 범주 격자는 base 가 정하고 (점 base 는 레이어에만 값이 있는 행의 범주도 남긴다), 띠 없는 레이어는 합집합 값 범위 · 띠 (`radius`) 가 있으면 자기 범위, 칸 base 위의 점 · 면은 칸 가운데, 막대 레이어의 바닥은 막대 종류의 최소 안 반지름 10 (판독 H1). (3) 대상 · hit — 레이어 점은 자기 대상 (`<id>:pt-<i>`), 범주 레이어는 범주 대상의 줄 · 부분. 공용 `hitLayerMark` 가 그리기 순서가 가장 위인 표식을 고른다 (레이어 없는 scene 은 44 종류 격자에서 호출 결과 −1 — 기존 hit 그대로). (4) 필드 참조 — 레이어의 `value` · `valueLow` 는 `#id` 로 이름 변경을 따라가고 (`chartFieldRefs` — 사용처 집계 · 원천 맞추기), 저장 모양은 값 종류 `chartLayers` (`radius` 수 둘 · `derive` 객체 — live 에서 `OBJECT_REQUIRED` 로 드러남). (5) 번들 (HC4) — 검증 · 묶음 표는 family chunk 에만 실린다 (barrel 은 타입만 내보낸다): Builder initial 1,738,157 B (기준선 +2,052 — 같은 작업 트리의 다른 세션 변경 포함, 상한까지 1,843 B). (6) 판독 1 + 수리 검증 1 — HIGH 1 (점 · 면 base 위 막대 폭 0.05px) · MEDIUM 2 수리, LOW 는 breakdown §11. 패널의 「Layers」 컨트롤은 Phase 5 — 지금은 문서 명령으로만 쓴다. Live: breakdown §11 Phase 1.
+
+> **Phase 2 닫힘 (2026-12-03, G2 — 직교 묶음 scene)** — bar · line · area · scatter 가 서로의 레이어로 Canvas 에 그려진다 (`layerGroups.ts` 의 네 행 `open`). (1) 구조 — core 에는 연결점만 (`layerModel.ts` 타입 · 판정 `chartHasLayers` · `chartFamilyNeeded`, 모델 · layout · scene 의 hook 자리), 조립은 category family chunk (`families/category/cartesianLayers.ts`). chunk 가 아직 없으면 로딩 scene, 레이어 없는 Chart 는 연결점을 지나지 않는다 (HC1 — 44 종류 스냅샷 그대로). (2) 좌표 — 첫째 값 축 = base 와 첫째 축 레이어 값의 합집합, 범주 배치는 base 것 (막대 레이어가 있으면 선 · 면 base 도 칸 배치 — 선 · 면 · 점은 칸 가운데), 연속 축 위 막대 폭 = 가장 좁은 중심 간격의 90 % (range 를 막대 반 폭씩 줄인다), 둘째 값 축 하나 (`axis: "secondary"` — 반대 변, 자기 눈금 · 여백, 가로 방향 포함). 창 · 집계는 base 격자를 따른다 (창 40 → c40, 구간은 `budgetAggregate`). (3) 범례 (base → 레이어, 숨김) · 툴팁 줄 · 점 대상 (`<id>:pt-<i>`) · 점 솎기 · 진단 (`layers.unsupportedBase` 를 종류 공통 자리에서 — Phase 1 판독 L3). (4) Canvas 는 family chunk 를 레이어가 있는 직교 Chart 에도 건다 (`ensureChartFamily` · `seedChartFamilyRecords` — live 에서 빈 상자로 드러남). (5) 판독 1 + 수리 검증 1 — CRITICAL · HIGH 0. MEDIUM 4 (숨긴 base 시리즈가 레이어 값을 줄임 · 100 % 누적 base 의 축 · 산점도 base 의 hover 띠 · DOM hover — 마지막은 Phase 3 가 host 를 바꿔 해소) 와 LOW 3 수리, 수리 검증의 MEDIUM 1 (숨긴 시리즈가 `!item` 에 되돌아옴) 수리. (6) 번들 (HC4) — Builder initial 1,738,982 B (기준선 +2,877 · 상한까지 1,018 B). Live: breakdown §11 Phase 2.
+>
+> **Phase 3 닫힘 (2026-12-03, G3 — 직교 DOM · 상호작용)** — 레이어가 있는 bar · line · area · scatter 는 Preview · Publish 에서 scene host 가 그린다 (Canvas 와 같은 scene — HC2). 레이어 없는 Chart 는 Recharts host 그대로다 (HC1 — 기존 browser 테스트 그대로). (1) 창 — 창 상태를 hook (`chartWindow.ts` `useChartWindow`) 으로 꺼내 두 host 가 같이 쓴다. scene host 는 시작 · 끝을 scene 에 넘기고 scene 이 잡은 자리 (`windowRange`) 에 같은 Slider 를 그린다 — 끝까지 옮기면 base 와 레이어가 마지막 범주를 같이 그린다. (2) 선택 key (§6.2) — 점 레이어 `[행 key, ["layer", id]]` · 범주 레이어 `[범주 값, ["layer", id]]` · 레이어 조합의 base 점 `[327 key, ["base"]]`, 원본 행 key 는 그 행의 점 전부 (`ChartTarget.selectedBy` — 칠 · `aria-selected` · 다시 누르기가 같은 판정). `!item` 의 레이어 항목은 행에서 읽는다 (점 = 그 행, 범주 레이어 = 범주 열 + 값의 합). (3) hover · 키보드 · 범례 숨김은 327 의 모델 — 327 단위 표 fixture 에 레이어 행 (155 통과). (4) 판독 1 + 수리 검증 1 — CRITICAL 0. HIGH 1 (막대 안에 놓인 선 레이어의 점을 눌러도 막대가 골라짐 — 부분 판정이 그리기 순서를 보지 않았다) 과 MEDIUM 1 (원본 행 key 로 고른 점을 눌러도 해제되지 않고 key 가 쌓임) 수리, 수리 검증 HIGH 0 · MEDIUM 2 (낮은 막대의 점 여유 · 극좌표 점 대상의 `selectedBy` 누락) 수리. (5) 번들 (HC4) — Builder initial 1,738,753 B (기준선 +2,648 · 상한까지 1,247 B — Phase 4 진행 중 변경 포함). Live 8/8: breakdown §11 Phase 3.
+
+> **Phase 4 닫힘 (2026-12-03, G4 — 값 모양 확장 · family · radar base)** — (1) 범위 띠: 면 레이어의 `valueLow` (위 · 아래 값 사이를 칠한다 — 0 을 축에 넣지 않는다, 불투명도 0.18). (2) 계산 선: 선 레이어의 `derive` (이동 평균 · 추세) — 전체 범주에서 계산하고 창은 그 구간을 보인다 (창이 넓어 다시 줄인 격자는 보이는 칸에서), 「기타」 칸에는 값이 없고 선택 대상 · `!item` 항목이 아니다. (3) 직교 family base — lollipop · waterfall · candlestick · box 가 선 · 점 레이어를 받는다 (값 축 하나 · box 의 선 = 묶음 평균). 범주를 합쳐 그리는 lollipop 의 레이어는 원본 행을 읽는다. pareto · dumbbell 은 받지 않는다 (묶음 표에 이유). (4) radar base — radialArea · radialScatter 레이어, 레이어가 있으면 DOM 도 scene host. (5) 판독 1 + 수리 검증 1 — CRITICAL 0. 판독 HIGH 1 (lollipop 의 같은 범주 여러 행 — 레이어 값이 첫 행만 · 점 key 가 다른 행) · MEDIUM 2 (family 추세 선이 값 축 밖 · 창에서 추세 선이 그림 영역 밖) · LOW 1 수리. 수리 검증 HIGH 0 — 실행자가 닫힘을 선언했고, 재현 있는 MEDIUM 2 (넓힌 창에서 계산 선이 다른 범주의 값 · 자리가 잘린 family base 의 추세 선이 scene 밖) 를 실패 테스트 뒤 수리했다. (6) 번들 (HC4) — Builder initial 1,738,807 B (기준선 +2,702). Live 7/7: breakdown §11 Phase 4.
+
+> **Phase 5 닫힘 (2026-12-03, G5 — 패널 · Code 보기 · 프리셋 · 종결)** — (1) Design 패널 Series 구획의 「Layers」 컨트롤: 행마다 종류 · 값 필드 · 이름 · 색 · 축 · 아래 값 필드 · 계산과 그 종류가 받는 옵션 칸, 행 메뉴로 위 · 아래 · 삭제, 「Add layer」 는 8 개까지. 옵션 칸의 기준값은 레이어 종류로 푼다 (`ResolvedField.defaultOf` — 열린 base × 레이어 종류 × 옵션 키 전수에서 칸 값 = scene 값). (2) 프리셋 2 — Bar 「Bar + line」 · Radial Bar 「Radial HUD」, Library 의 Chart 카드에 표본 줄. (3) Code 보기 — `layers` 배열 literal 왕복 · 어휘 밖 키 거절 (HC5). (4) 필드 사용처 집계가 레이어의 `value` · `valueLow` 를 센다. (5) 보기 변경 뒤 없는 슬롯만 `""` 로 비우고 패널이 재지정을 안내한다 (breakdown §3.1). (6) 같이 고친 기존 결함 — 보기에 연결한 Chart 의 패널 열 선택지가 보기 결과가 아니라 컬렉션 필드였다 (패널의 record identity 로 노드를 찾았다 — ADR-312 F14 의 연결이 끊겨 있었다) · radial area 의 「Line Width」 기준값 3 → 2 (scene 과 같게). 번들 1,739,728 B (기준선 +3,623). 원복 RED 28 변이. 판독 1: HIGH 0 · MEDIUM 1 · LOW 5 (M1 · L1 · L5 fixed · L2 ~ L4 LOW deferred) → 수리 검증: HIGH 0 · LOW 1 (재현 있음 — fixed) → 종료 리뷰 (Codex): 재현 있는 3건 (숨김 때 행 상한 밖 행을 더함 · 범주 필드를 적지 않은 Chart 의 범주 레이어 `!item` 이 빔 · `!item` 이 행 상한 밖 행을 더함 — 그 수리가 lollipop 에서 거꾸로 어긋난 것까지, 열린 base 10 종의 「툴팁 값 = `!item` 값」 대조 테스트로 닫음 · 값 열이 상한 밖 행에만 있는 레이어의 항목 — 끝은 직교 레이어 조립이 모델과 같은 행 범위만 보게 한 것) 과 재현 테스트가 찾은 1건 (숨김 + 한 범주 1 만 행에서 scene 이 던짐) fixed. live 10/10 (`adr328-p5-live.mjs`). 상세 breakdown §11 Phase 5.
 
 - **사용자 요청: `/create-adr` (2026-12-02)** 「레이어 ADR을 작성합니다.」 — 같은 날 대화에서 방향을 정한 원문:
   - 「https://reaviz.dev/docs/getting-started/custom-charts 우리차트도 가능한가」
@@ -14,7 +28,7 @@ Proposed — 2026-12-02
   2. 문서 형식 — 새 ADR (`/create-adr`).
 - 구현 착수 조건: ADR-327 Implemented (대상 통일 · 선택 key · 범례 identity 가 코드에 있어야 한다). 설계 리뷰 round 2 수리 반영. 사용자 결정 8은 Phase 3에서 확정한다.
 
-> **설계 리뷰 round 1 (Codex, 2026-12-02 — [reviews/328.md](reviews/328.md))**: 승인 보류 (HIGH 5 · MEDIUM 3). 8 건 모두 코드와 프로브 (`.agent/runs/adr328-codex-design-r1/probe.ts` — 로컬) 로 재현을 확인하고 같은 날 반영했다.
+> **설계 리뷰 round 1 (Codex, 2026-12-02 — [reviews/328.md](../reviews/328.md))**: 승인 보류 (HIGH 5 · MEDIUM 3). 8 건 모두 코드와 프로브 (`.agent/runs/adr328-codex-design-r1/probe.ts` — 로컬) 로 재현을 확인하고 같은 날 반영했다.
 >
 > - h1 시간 축 + 막대 레이어 → Decision 3 (연속 축은 위치 보존 · 막대는 폭만) · G2
 > - h2 겹친 점의 hit → Decision 8 (덮은 표식끼리 그리기 순서) · G1 · G3
@@ -25,7 +39,7 @@ Proposed — 2026-12-02
 >
 > 반영 상세는 breakdown §11에 기록했다.
 
-> **설계 리뷰 round 2 수리 (2026-12-02)** — [리뷰 기록](reviews/328.md)의 HIGH 2건과 MEDIUM 3건을 반영했다. Decision 3은 결측 범주와 시간축 막대 간격, Decision 8은 base 점 선택과 Table 연동, Decision 17은 범위 띠의 두 필드 참조를 다룬다. 재현 입력과 기대 출력은 breakdown §11에 있다.
+> **설계 리뷰 round 2 수리 (2026-12-02)** — [리뷰 기록](../reviews/328.md)의 HIGH 2건과 MEDIUM 3건을 반영했다. Decision 3은 결측 범주와 시간축 막대 간격, Decision 8은 base 점 선택과 Table 연동, Decision 17은 범위 띠의 두 필드 참조를 다룬다. 재현 입력과 기대 출력은 breakdown §11에 있다.
 
 ## Context
 
@@ -43,47 +57,47 @@ Chart 하나는 종류 하나만 그린다. 대시보드 디자인에서 흔한 
 
 이미 되는 것:
 
-- **F1** Canvas 는 종류와 무관하게 `ChartScene` 을 그린다 (`chart_scene` — `packages/rendering/src/renderers/skiaPrimitives.ts:3029` · 등록 `:3549`).
-- **F2** family 종류의 DOM 도 scene 을 그대로 그린다 (`packages/shared/src/components/chart/FamilySceneHost.tsx:270` → `renderChartScene` `svgDecorations.tsx:863`).
-- **F3** 직교 4 종류 (bar · line · area · scatter) 의 표식 빌더는 scale 을 입력으로 받는다 — `buildBarMarks` (`packages/rendering/src/chart/marks/bar.ts:457`) · `buildAreaMarks` (`marks/area.ts:216`) · `buildLineMarks` (`marks/line.ts:228`) · `buildDotMarks` (`marks/dots.ts:68`) 가 `{grid, band, value, plot}` 을 읽는다.
-- **F4** radial 세 종류 (radialColumn · radialArea · radialScatter) 는 좌표 계산을 같이 쓴다 — `radialFrame` (`families/category/radial.ts:110`) · `radialValueScale` (`:61`) · `radialDomain` (`:76`). 프로브 (같은 행 12 범주 · 400×400 · 범례 끔): 세 scene 의 `plot` 이 같고 축 mark 37 개 (고리 · 눈금 · 범주 이름) 가 완전히 같다.
+- **F1** Canvas 는 종류와 무관하게 `ChartScene` 을 그린다 (`chart_scene` — `packages/rendering/src/renderers/skiaPrimitives.ts:3029` · 등록 `:3555`).
+- **F2** family 종류의 DOM 도 scene 을 그대로 그린다 (`packages/shared/src/components/chart/FamilySceneHost.tsx:119` → `renderChartScene` `svgDecorations.tsx:882`).
+- **F3** 직교 4 종류 (bar · line · area · scatter) 의 표식 빌더는 scale 을 입력으로 받는다 — `buildBarMarks` (`packages/rendering/src/chart/marks/bar.ts:459`) · `buildAreaMarks` (`marks/area.ts:218`) · `buildLineMarks` (`marks/line.ts:228`) · `buildDotMarks` (`marks/dots.ts:68`) 가 `{grid, band, value, plot}` 을 읽는다.
+- **F4** radial 세 종류 (radialColumn · radialArea · radialScatter) 는 좌표 계산을 같이 쓴다 — `radialFrame` (`families/category/radial.ts:115`) · `radialValueScale` (`:66`) · `radialDomain` (`:81`). 프로브 (같은 행 12 범주 · 400×400 · 범례 끔): 세 scene 의 `plot` 이 같고 축 mark 37 개 (고리 · 눈금 · 범주 이름) 가 완전히 같다.
 - **F5** 한 scene 에 표식 종류를 섞은 선례가 있다 — pareto 는 막대 + 누적선 + 둘째 값 축 (`families/category/bars.ts:1264`, 둘째 scale `:1282`).
-- **F6** 여러 Chart 를 나란히 두고 hover · 범위를 맞추는 수단은 이미 있다 (`syncId` — `chartSyncGroup` `authoring.ts:242`, ADR-306 Phase 6).
+- **F6** 여러 Chart 를 나란히 두고 hover · 범위를 맞추는 수단은 이미 있다 (`syncId` — `chartSyncGroup` `brushKinds.ts`, `authoring.ts:5` 재수출, ADR-306 Phase 6).
 
 비어 있는 것:
 
-- **F7** 종류는 Chart 하나에 하나다 (`types.ts:320` `chartType: ChartType`). 직교 경로는 한 가지만 고른다 (`computeChartScene.ts:644-748` — `cartesianType` 분기 + `assertNever`).
-- **F8** family 는 scene 전체 (frame · 축 · 범례 · 대상) 를 한 함수가 낸다 (`families/types.ts:15-25` `buildScene`, 호출 `computeChartScene.ts:415`). 「좌표를 받아 표식만 내는」 단계가 없고 값 scale 은 scene 함수 안의 지역 값이다.
-- **F9** radial 의 각도 배치가 둘이다 — 점 (`radialAngles` `radial.ts:207`) 과 칸 (`radialColumnAngles` `:619`). 프로브: 범주 M1 이 radialColumn 은 15° (칸 가운데), radialArea 는 0°. 그대로 겹치면 반 칸 어긋난다.
-- **F10** 값 범위는 scene 마다 자기 값으로 정한다 (`radialAreaScene` `:306` · `radialColumnScene` `:771` 이 각자 `radialDomain`).
-- **F11** 대상 id 가 종류 사이에 겹친다 — radialArea · radialColumn 둘 다 `cat-${k}` (`radial.ts:425` · `:830`).
-- **F12** 직교 4 종류의 DOM 은 Recharts 컨테이너 하나다 (`RechartsChart.tsx:1636-1645` `BarChart | LineChart | AreaChart`, `:1614` `ScatterChart`). `ComposedChart` 는 import 하지 않는다 (`:100-123`).
-- **F13** 패널의 옵션 칸 조건은 `chartType` 하나에 걸려 있다 — `Chart.binding.ts` 의 `visibleWhen` 159 곳, 종류 판정은 descriptor `options` 에서 파생한다 (`chartTypesReading` `authoring.ts:1196`). 항목 관리자의 `itemSchema` 는 평평한 칸 목록이라 (`packages/shared/src/catalog/types.ts:208`) 항목 값에 따른 조건을 받지 않는다. 목록 편집기의 선례는 전용 컨트롤이다 (`ChartSeriesControls.components.tsx` · `ChartReferenceLineControls.tsx` · `ChartAnnotationControls.tsx`).
+- **F7** 종류는 Chart 하나에 하나다 (`types.ts:324` `chartType: ChartType`). 직교 경로는 한 가지만 고른다 (`computeChartScene.ts:906-1042` — `cartesianType` 분기 + `assertNever`).
+- **F8** family 는 scene 전체 (frame · 축 · 범례 · 대상) 를 한 함수가 낸다 (`families/types.ts:15-25` `buildScene`, 호출 `computeChartScene.ts:622`). 「좌표를 받아 표식만 내는」 단계가 없고 값 scale 은 scene 함수 안의 지역 값이다.
+- **F9** radial 의 각도 배치가 둘이다 — 점 (`radialAngles` `radial.ts:212`) 과 칸 (`radialColumnAngles` `:644`). 프로브: 범주 M1 이 radialColumn 은 15° (칸 가운데), radialArea 는 0°. 그대로 겹치면 반 칸 어긋난다.
+- **F10** 값 범위는 scene 마다 자기 값으로 정한다 (`radialAreaScene` `:340` · `radialColumnScene` `:833` 이 각자 `radialDomain`).
+- **F11** 대상 id 가 종류 사이에 겹친다 — radialArea · radialColumn 둘 다 `cat-${k}` (`radial.ts:433` · `:852`).
+- **F12** 직교 4 종류의 DOM 은 Recharts 컨테이너 하나다 (`RechartsChart.tsx:1794` 부근 `BarChart | LineChart | AreaChart` · `ScatterChart`). `ComposedChart` 는 import 하지 않는다 (`:110-130`).
+- **F13** 패널의 옵션 칸 조건은 `chartType` 하나에 걸려 있다 — `Chart.binding.ts` 의 `visibleWhen` 161 곳, 종류 판정은 descriptor `options` 에서 파생한다 (`chartTypesReading` `authoring.ts:1172`). 항목 관리자의 `itemSchema` 는 평평한 칸 목록이라 (`packages/shared/src/catalog/types.ts:208`) 항목 값에 따른 조건을 받지 않는다. 목록 편집기의 선례는 전용 컨트롤이다 (`ChartSeriesControls.components.tsx` · `ChartReferenceLineControls.tsx` · `ChartAnnotationControls.tsx`).
 - **F14** Code 보기에 Chart 전용 코드는 없다. 객체 · 배열 prop 은 literal 로 쓴다 (`packages/shared/src/codeView/generate.ts:247`).
-- **F15** family 로 넘어가는 prop 은 전달 목록에 든 것뿐이다 (`CHART_FAMILY_PROP_KEYS` `authoring.ts:1220` — 역할 키 + descriptor `options`).
-- **F16** 예산은 scene 마다 따로 센다 (`radial.ts:313-317` `pointBudget` · `categoryBudget`, `families/category/common.ts` `rowCap`).
+- **F15** family 로 넘어가는 prop 은 전달 목록에 든 것뿐이다 (`CHART_FAMILY_PROP_KEYS` `authoring.ts:1196` — 역할 키 + descriptor `options`).
+- **F16** 예산은 scene 마다 따로 센다 (`radial.ts:319-322` `pointBudget` · `categoryBudget`, `families/category/common.ts` `rowCap`).
 
 리뷰 round 1 에서 더한 것 (2026-12-02 — 같은 HEAD):
 
-- **F17** 시간 축은 line · area · scatter base 만 받는다 (`presentation.ts:759-765` — bar 는 설정 오류). 연속 축의 band 는 위치만 있고 폭이 0 이다 (`positionBand` `timeAxis.ts:139-151`) — 막대 폭을 주는 계산이 없다.
-- **F18** scene host 의 hit 판정은 채운 모양 (부채꼴 · rect · path) 안이면 뒤에 오는 점 검사를 건너뛴다 (`FamilySceneHost.tsx:197-198`). 점의 `z` 는 점끼리만 비교한다 (`:200-205`).
-- **F19** row 형태의 선택 key 는 행 key 하나다 (327 breakdown §3 · §4.1) — 한 행에서 표식 둘을 그리면 key 가 같다. 한 행이 표식 여럿이 되는 선례는 scatter 의 columns 형태 (`[행 key, 열 이름]`) 다.
-- **F20** 범주 창 (시작 · 끝) 은 Recharts host 의 뷰 상태다 (`RechartsChart.tsx:627-638`, Slider `:2589-2595`). `computeChartScene` 은 창 입력이 없고 0 으로 고정하며 (`computeChartScene.ts:480-484`) scene host 는 Slider 를 그리지 않는다 (`FamilySceneHost.tsx:319-322`).
-- **F21** 필드 참조는 `#id` (열 이름 변경에 안전) 또는 key 다 — 읽기 `readField` → `resolveFieldRef` (`series.ts:69-76`), 저장 규칙 `reconcileChartRoles` (`roles.ts:722-748`). 필드 사용처 집계는 역할 키만 본다 (`fieldUsage.ts:73-84` `CHART_ROLE_KEYS`).
-- **F22** 값 축 복제 (`secondaryAxis`) 는 주축 반대편에 같은 눈금을 그린다 (`axes.ts:659-670`, 여백 `layout.ts:283-291`). radialScatter 는 base 값이 없는 행을 범주를 만들기 전에 뺀다 (`radial.ts:475-480`) 그리고 행마다 점을 그리며 점 예산을 읽지 않는다 (`:544` — 한 범주 6,000 행 = 점 6,000, `pointBudget` 5,000 `budget.ts:63`).
+- **F17** 시간 축은 line · area · scatter base 만 받는다 (`presentation.ts:775` — bar 는 설정 오류). 연속 축의 band 는 위치만 있고 폭이 0 이다 (`positionBand` `timeAxis.ts:139-151`) — 막대 폭을 주는 계산이 없다.
+- **F18** scene 대상의 hit 판정 (두 host 공용 `hitChartTarget` — ADR-327 뒤 `chartTargets.tsx:99-201`) 은 채운 모양 (부채꼴 · rect · path) 안이면 뒤에 오는 점 검사를 건너뛴다 (`:182` · `:197`). 점의 `z` 는 점끼리만 비교한다.
+- **F19** row 형태의 선택 key 는 행 key 하나다 (327 breakdown §3 · §4.1 — `selection.ts:116-140` · `:279-313`) — 한 행에서 표식 둘을 그리면 key 가 같다. 한 행이 표식 여럿이 되는 선례는 scatter 의 columns 형태 (`[행 key, 열 이름]`) 다.
+- **F20** 범주 창 (시작 · 끝) 은 Recharts host 의 뷰 상태다 (`RechartsChart.tsx:683-696`, Slider `:2857-2864`). `computeChartScene` 은 ADR-327 Phase 2 뒤 창의 시작 · 끝을 `view` 입력으로 받는다 (`computeChartScene.ts:527-540` · `:644-650` — Phase 0 재대조 2026-12-03, 작성 때는 0 고정이었다). scene host 는 창을 넘기지 않고 Slider 를 그리지 않는다 (`FamilySceneHost.tsx` 의 `computeChartScene` 호출).
+- **F21** 필드 참조는 `#id` (열 이름 변경에 안전) 또는 key 다 — 읽기 `readField` → `resolveFieldRef` (`series.ts:103`), 저장 규칙 `reconcileChartRoles` (`roles.ts:736-751`). 필드 사용처 집계는 역할 키만 본다 (`fieldUsage.ts:73-79` `CHART_ROLE_KEYS` — `roles.ts:166`).
+- **F22** 값 축 복제 (`secondaryAxis`) 는 주축 반대편에 같은 눈금을 그린다 (`axes.ts:657-675`, 여백 `layout.ts:474-478`). radialScatter 는 base 값이 없는 행을 범주를 만들기 전에 뺀다 (`radial.ts:491-496`) 그리고 행마다 점을 그리며 점 예산을 읽지 않는다 (`:569` — 한 범주 6,000 행 = 점 6,000, `pointBudget` 5,000 `budget.ts:63`).
 
 ### 선행 결정과의 관계
 
-| ADR                                                                                           | 관계                                                                                                                                                          |
-| --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [194](completed/194-chart-component-headless-geometry.md)                                     | 「기하는 순수 함수 하나」 · 「새 data source 경로 0」 유지. 레이어는 그 함수의 입력이다.                                                                      |
-| [210](completed/210-chart-multi-field-series-presentation.md)                                 | 시리즈 (`valueFields` · `seriesConfig`) 는 base 의 것으로 그대로 둔다. 레이어의 색 토큰 이름은 `seriesConfig.colorToken` 과 같다.                             |
-| [211](completed/211-chart-display-budget-pixel-fit-window-decimation.md)                      | 범주 창 · 구간 평균은 묶음에 하나 (base 가 정한다). 레이어는 그 범주 집합에 값을 맞춘다.                                                                      |
-| [306](completed/306-chart-36-types-recharts-size-removal.md)                                  | family 계약 · scene host 를 쓴다. 「종류 하나 = 한 Chart」 를 「base 종류 하나 + 레이어」 로 넓힌다 (레이어가 없으면 같다).                                   |
-| [312](completed/312-chart-data-format-standard.md)                                            | 행 + 역할 그대로. 레이어는 같은 행에서 자기 값 필드를 읽는다.                                                                                                 |
-| [327](completed/327-chart-interaction-surface-selection-state.md)                             | **이 ADR 이 327 위에 선다**: 대상 모델 (Decision 2)과 숨김 identity (Decision 6)를 재사용하고, 327 선택 key (Decision 3)를 바탕으로 조합의 표식 key를 만든다. |
-| [285](completed/285-code-view-closed-vocabulary-round-trip.md)                                | 닫힌 어휘 유지. 레이어도 값만 있는 객체다 — 함수 · 임의 JSX 없음.                                                                                             |
-| [201](completed/201-large-file-upload-engine-component-server-contract.md) §initial 번들 상한 | Builder 1,705,000 · Preview 327,000 B (만료 2026-12-25 — `adr201-bundle-gate.mjs:28-30`) 안.                                                                  |
+| ADR                                                                                 | 관계                                                                                                                                                          |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [194](194-chart-component-headless-geometry.md)                                     | 「기하는 순수 함수 하나」 · 「새 data source 경로 0」 유지. 레이어는 그 함수의 입력이다.                                                                      |
+| [210](210-chart-multi-field-series-presentation.md)                                 | 시리즈 (`valueFields` · `seriesConfig`) 는 base 의 것으로 그대로 둔다. 레이어의 색 토큰 이름은 `seriesConfig.colorToken` 과 같다.                             |
+| [211](211-chart-display-budget-pixel-fit-window-decimation.md)                      | 범주 창 · 구간 평균은 묶음에 하나 (base 가 정한다). 레이어는 그 범주 집합에 값을 맞춘다.                                                                      |
+| [306](306-chart-36-types-recharts-size-removal.md)                                  | family 계약 · scene host 를 쓴다. 「종류 하나 = 한 Chart」 를 「base 종류 하나 + 레이어」 로 넓힌다 (레이어가 없으면 같다).                                   |
+| [312](312-chart-data-format-standard.md)                                            | 행 + 역할 그대로. 레이어는 같은 행에서 자기 값 필드를 읽는다.                                                                                                 |
+| [327](327-chart-interaction-surface-selection-state.md)                             | **이 ADR 이 327 위에 선다**: 대상 모델 (Decision 2)과 숨김 identity (Decision 6)를 재사용하고, 327 선택 key (Decision 3)를 바탕으로 조합의 표식 key를 만든다. |
+| [285](285-code-view-closed-vocabulary-round-trip.md)                                | 닫힌 어휘 유지. 레이어도 값만 있는 객체다 — 함수 · 임의 JSX 없음.                                                                                             |
+| [201](201-large-file-upload-engine-component-server-contract.md) §initial 번들 상한 | Builder 1,740,000 (2026-12-02 재승인 — 작성 때 1,705,000) · Preview 327,000 B (만료 2026-12-25 — `adr201-bundle-gate.mjs:28-30`) 안.                          |
 
 ### 레퍼런스 (2026-12-02 조사 — 한계: Pinterest 는 로그인 벽이라 직접 보지 못했다. 빈도는 차트 라이브러리 공식 갤러리에 예제가 실려 있는지로 추정했다)
 
@@ -187,7 +201,7 @@ HIGH 없는 대안이 있어 루프 추가 없음.
 - **D**: 요소 없는 자식 노드의 파생 · 증분 경로가 새로 필요하고 Chart 의 다른 부품과 모양이 갈린다.
 - **E**: Canvas 가 그리지 못하고 닫힌 어휘 결정 (ADR-285) 과 반대다.
 
-> 구현 상세: [328-chart-layers-shared-coordinate-marks-breakdown.md](design/328-chart-layers-shared-coordinate-marks-breakdown.md)
+> 구현 상세: [328-chart-layers-shared-coordinate-marks-breakdown.md](../design/328-chart-layers-shared-coordinate-marks-breakdown.md)
 
 ### 사용자 결정 (8건 — 그 Phase 에 닿을 때 묻는다)
 
@@ -237,7 +251,15 @@ HIGH 없는 대안이 있어 루프 추가 없음.
 
 ### Live Exercise
 
-(Implemented 승격 시 기재)
+Phase 별 live 는 Status 의 Phase 블록과 breakdown §11 에 있다 — 모두 2026-12-03 · 실행자 Playwright headless Chrome (dev `localhost:5173` · 새 프로젝트 → Publish) 이고 사용자 confirm 이 아니다.
+
+- **Phase 1 극좌표** (`apps/builder/scripts/adr328-p1-live.mjs` 6/6): radial 세 종류가 서로의 레이어로 Canvas · Publish 에 그려진다 · 다시 열기 · 레이어 점 hover = 그 점 · 범례 토글.
+- **Phase 2 직교 scene** (`adr328-p2-live.mjs` 3/3): bar + line + 둘째 축 선 + 점 · line + bar · 시간 축 area + bar 가 Canvas 에 그려지고 다시 열어도 그대로.
+- **Phase 3 직교 DOM · 상호작용** (`adr328-p3-live.mjs` 8/8): Publish 에서 scene host 가 그린다 (Recharts 요소 0) · 레이어 점 선택 → Table 두 개가 그 행 · base 막대 선택 → 그 범주 · Slider 를 끝까지 옮겨도 막대와 선의 끝이 같다 · Table 행 선택 → 그 점이 제 색.
+- **Phase 4 값 모양 · family · radar** (`adr328-p4-live.mjs` 7/7): 범위 띠 · 추세 · 이동 평균 · lollipop · waterfall · box · candlestick + 선 (점) · radar + 면 + 점 — Canvas · Publish · 다시 열기 · 레이어 점 hover · 선택.
+- **Phase 5 패널 · 프리셋 · 종결** (`adr328-p5-live.mjs` 10/10): 패널 「Add layer」 → 문서 · Canvas · 값 필드 · 계산 편집 · Undo 3 / Redo 3 · 다시 열기 · 프리셋 「Bar + line」 / 「Default」 · 표본 행 변경 뒤 재지정 · 보기 재연결 뒤 빈 슬롯 → 패널 안내 → 재지정으로 띠 복구 (§3.1) · Publish 의 막대 + 선 + 범례 · Library 카드의 프리셋 표본 둘 · 자기 page error 0.
+
+확인하지 못한 것: 레이어 옵션 전수의 화면 확인 (전수는 unit 의 scene 비교, live 는 종류 · 값 필드 · 계산 · 프리셋만 눌렀다) · WebKit (Chrome 만) · 사용자 Chrome 의 CPU throttle 4x 조건 · Library page 를 여는 동안의 page error 는 HEAD 의 Gantt 팔레트 `schedulePreset` 오류 (ADR-323 쪽) 가 있어 자기 오류와 갈라 셌다.
 
 ## Consequences
 

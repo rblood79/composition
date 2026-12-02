@@ -125,6 +125,8 @@ export interface ChartLayout {
    * 이 값을 넘긴다 — props 로 다시 풀면 여백 없는 보조 축을 그린다.
    */
   axisOptions: AxisOptions;
+  /** ADR-328 §5.3 — 둘째 값 축의 여백을 잡았다 (레이어 조립부가 그 변에 축을 그린다). 없으면 속성이 없다. */
+  secondAxis?: boolean;
 }
 
 export interface ChartLayoutOptions {
@@ -230,7 +232,13 @@ export function resolveChartLayout(
       : (_categoryIndex, raw) => formatValue(raw);
 
   // ── 범례 자리 확보 ───────────────────────────────────────────────────────
-  const wantsLegend = props.showLegend && legendEntries.length > 0;
+  //   ADR-328 — 레이어 항목 (base 뒤) 까지 넣어 상자를 잡는다. `legendEntries` 는 base 것 그대로 (모델이 잇는다).
+  const layers = presentation.layers;
+  const sizedEntries =
+    layers && layers.legend.length > 0
+      ? [...legendEntries, ...layers.legend]
+      : legendEntries;
+  const wantsLegend = props.showLegend && sizedEntries.length > 0;
   let legendBox: Rect | null = null;
   let plot: Rect = outer;
 
@@ -238,7 +246,7 @@ export function resolveChartLayout(
     const position = props.legendPosition;
     const vertical = position === "left" || position === "right";
     const extent = legendExtent(
-      legendEntries,
+      sizedEntries,
       position,
       vertical ? outer.w : outer.w,
       metrics.legendFontSize,
@@ -312,7 +320,14 @@ export function resolveChartLayout(
   // 축 여백 한 벌 — 보조 축 (2단계 D2c — `secondaryAxis`) 은 반대쪽 변에 같은 축을 하나 더 그리므로 그 변에도 같은
   //   여백을 잡는다. 켠 판이 그림 영역을 남기지 못하면 (좁은 차트 · 긴 범주 — 두 변 여백이 폭을 넘는다) 보조 축을 빼고
   //   다시 잡는다 — 둘 다 못 잡으면 축이 하나도 여백을 얻지 못해 모든 글자가 상자 밖으로 나갔다 (크기 훑기 240 폭).
-  const carveAxes = (mirror: { x: boolean; y: boolean }) => {
+  // ADR-328 §5.3 — 둘째 값 축: 값 축 복제를 그리지 않고 값 축 반대 변 (center 면 끝 변) 을 둘째 축이 쓴다.
+  const layerSecond = layers?.second;
+  const valueDim = horizontal ? "x" : "y";
+  const carveAxes = (
+    mirrorIn: { x: boolean; y: boolean },
+    second: typeof layerSecond | null = layerSecond,
+  ) => {
+    const mirror = second ? { ...mirrorIn, [valueDim]: false } : mirrorIn;
     const xSides = {
       top: xPos === "start" || (mirror.x && xPos === "end"),
       bottom: xPos === "end" || (mirror.x && xPos === "start"),
@@ -321,6 +336,10 @@ export function resolveChartLayout(
       left: yPos === "start" || (mirror.y && yPos === "end"),
       right: yPos === "end" || (mirror.y && yPos === "start"),
     };
+    if (second) {
+      if (horizontal) xSides[xPos === "end" ? "top" : "bottom"] = true;
+      else ySides[yPos === "end" ? "left" : "right"] = true;
+    }
     const verticalGutterOn = (side: "left" | "right", labelWidth: number) =>
       !ySides[side]
         ? 0
@@ -373,7 +392,7 @@ export function resolveChartLayout(
         props,
         grid,
         stackMode,
-        valueIncludes(presentation, props, stackMode),
+        valueIncludes(presentation, props, stackMode, grid),
         tickCount,
       );
       // expand 축만 정규화 단위다 — opt-in 형식이면 항상 퍼센트, auto 면 기존 문자열.
@@ -387,8 +406,19 @@ export function resolveChartLayout(
       return { tickCount, ticks, text, widestTick };
     };
     // 세로 막대: 세로 축 = 값 레이블, 가로 축 = 범주 레이블. 가로 막대: 세로 축 = 범주 레이블, 가로 축 = 값 레이블.
-    const yGuttersOf = (widestTick: number) =>
-      horizontal ? categoryGutters : verticalGutters(widestTick);
+    const yGuttersOf = (widestTick: number) => {
+      if (horizontal) return categoryGutters;
+      const gutters = verticalGutters(widestTick);
+      if (second) {
+        // 둘째 값 축의 변은 자기 눈금 글자 폭으로.
+        const side = yPos === "end" ? "left" : "right";
+        gutters[side] = verticalGutterOn(
+          side,
+          second(grid, presentation.budget.aggregate, values.tickCount),
+        );
+      }
+      return gutters;
+    };
     let xGutters = {
       top: horizontalGutterOn("top"),
       bottom: horizontalGutterOn("bottom"),
@@ -444,7 +474,9 @@ export function resolveChartLayout(
               ),
         ),
         // 선 · 면은 끝에서 끝 (`chartEdgeToEdge` — computeChartScene 이 이 파일을 읽어 여기선 같은 판정을 적는다).
-        props.chartType === "line" || props.chartType === "area",
+        //   막대 레이어가 있으면 칸 배치다 (ADR-328 §5.2).
+        (props.chartType === "line" || props.chartType === "area") &&
+          !layers?.band,
         plot.w - left - right,
         left,
         right,
@@ -473,9 +505,15 @@ export function resolveChartLayout(
   };
   let secondary = axisOptions.secondary;
   let carved = carveAxes(secondary);
+  let secondAxis = axes && layerSecond !== undefined;
+  // (둘째 값 축이 안 들어가면 그 축의 눈금 · 여백만 뺀다 — 범주 축 복제는 그대로, breakdown §5.3 · 판독 L4.)
+  if (!carved.fits && secondAxis) {
+    carved = carveAxes(secondary, null);
+    secondAxis = false;
+  }
   if (axes && !carved.fits && (secondary.x || secondary.y)) {
     secondary = { x: false, y: false };
-    carved = carveAxes(secondary);
+    carved = carveAxes(secondary, null);
   }
   const { values, tickAngle, xSides, ySides } = carved;
   const { tickCount, ticks } = values;
@@ -550,7 +588,11 @@ export function resolveChartLayout(
       top: axes && xSides.top,
       right: axes && ySides.right,
     },
-    axisOptions: { ...axisOptions, secondary },
+    axisOptions: {
+      ...axisOptions,
+      secondary: secondAxis ? { ...secondary, [valueDim]: false } : secondary,
+    },
+    ...(secondAxis ? { secondAxis } : {}),
     tickAngle,
     windowTrack:
       trackY === null

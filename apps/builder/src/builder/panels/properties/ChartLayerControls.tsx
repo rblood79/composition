@@ -1,0 +1,592 @@
+import { ArrowDown, ArrowUp } from "lucide-react";
+import {
+  Children,
+  Fragment,
+  isValidElement,
+  memo,
+  type ReactNode,
+} from "react";
+import { Button } from "react-aria-components/Button";
+import {
+  chartSeriesItemsAndNatural,
+  getChartDescriptor,
+  seriesTokenIndex,
+  seriesTokenName,
+  type ChartProps,
+  type ChartRow,
+} from "@composition/rendering";
+import {
+  CHART_LAYER_BASES,
+  CHART_LAYER_GROUP_OF,
+  type ChartLayerType,
+} from "@composition/rendering/chart/layerGroups";
+import {
+  CHART_LAYERS_MAX,
+  CHART_LAYER_OPTIONS,
+  chartLayerKeys,
+} from "@composition/rendering/chart/layers";
+import type { ResolvedField } from "@composition/shared";
+import { useI18n } from "@/i18n";
+import { PropertyInput } from "../../components/property/PropertyInput";
+import { PropertyNumberInput } from "../../components/property/PropertyNumberInput";
+import { PropertyRowMenu } from "../../components/property/PropertyRowMenu";
+import { PropertySelect } from "../../components/property/PropertySelect";
+import { PropertySwitch } from "../../components/property/PropertySwitch";
+import { ACTION_ICONS } from "../../config/actionIcons";
+import "./ChartAuthoringControls.css";
+import type { moveItem as MoveItem } from "./chartPresentationPatch";
+import type { evaluateVisibility as EvaluateVisibility } from "./generic/evaluateVisibility";
+
+const AddIcon = ACTION_ICONS.add;
+
+/** 저장 항목 — 값만 있는 객체 (키는 `chartLayerKeys(type)` 로 닫힌다). */
+type StoredLayer = Record<string, unknown> & {
+  id: string;
+  type: string;
+  value: string;
+};
+export interface ChartLayerValueOption {
+  /** 저장 참조 (`#id` 또는 key — 역할 prop 과 같은 규칙). */
+  value: string;
+  label: string;
+}
+
+/** 아래 값 필드의 「없음」 (키를 지운다 — 일반 면). 빈 글자는 재지정을 기다리는 범위 띠다 (§3.1). */
+const NO_LOW = "\u0000none";
+const DERIVE_NONE = "none";
+const DEFAULT_WINDOW = 3;
+/** 둘째 값 축 · 범위 띠를 그리는 base (직교 시리즈 종류 — family base 는 값 축 하나에 선 · 점만). */
+const SERIES_BASES: ReadonlySet<string> = new Set([
+  "bar",
+  "line",
+  "area",
+  "scatter",
+]);
+
+function readLayers(raw: unknown): StoredLayer[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(
+    (item): item is StoredLayer =>
+      item !== null &&
+      typeof item === "object" &&
+      !Array.isArray(item) &&
+      typeof (item as StoredLayer).id === "string" &&
+      typeof (item as StoredLayer).type === "string",
+  );
+}
+const isLayerType = (type: string): type is ChartLayerType =>
+  Object.hasOwn(CHART_LAYER_OPTIONS, type);
+
+/** 칸 목록 — Fragment 를 풀고 빈 자리 (null) 를 뺀다 (`Children.toArray` 는 Fragment 를 풀지 않는다). */
+function cellsOf(node: ReactNode): ReactNode[] {
+  return Children.toArray(node).flatMap((child) =>
+    isValidElement<{ children?: ReactNode }>(child) && child.type === Fragment
+      ? cellsOf(child.props.children)
+      : [child],
+  );
+}
+
+/**
+ * ADR-328 Phase 5 — 표식 레이어 (`layers[]`) 편집. 자리는 Series 구획 (시리즈 표 아래).
+ *
+ * - 행 하나 = 레이어 하나: 표식 종류 · 값 필드 · 행 메뉴 (위 · 아래 · 삭제), 이름 · 색, 그 base 가 읽는 칸 (둘째 값 축 ·
+ *   반지름 띠 · 아래 값 필드 · 계산), 그리고 그 종류의 표식 모양 옵션.
+ * - 옵션 칸은 레이어 옵션 표 (`CHART_LAYER_OPTIONS` — scene 의 실효 옵션과 같은 표) 의 키를 Chart 계약의 그 필드
+ *   (라벨 · 값 종류 · 선택지 · 노출 조건) 로 그린다. 레이어가 정하지 않은 옵션은 Chart 의 값을 따른다 (그 값을 보인다).
+ * - 모든 편집은 배열 전체 교체 한 번 — 빈 배열은 키를 지운다 (레이어 없음 = 지금의 Chart, HC1).
+ * - 레이어를 받지 않는 종류 (묶음 표 `CHART_LAYER_BASES`) 는 칸을 두지 않는다.
+ *
+ * 레이어 모듈 (옵션 표 · 묶음 표) 은 이 파일이 직접 읽는다 — 이 컨트롤은 지연 chunk 다 (HC4). 첫 화면 모듈의 함수
+ * (`moveItem` · `evaluateVisibility`) 는 props 로 받는다: 지연 chunk 가 그 모듈을 import 하면 번들러가 모듈을 따로
+ * 떼어 첫 화면이 커진다 (2026-12-03 실측 +930 B gzip).
+ */
+/**
+ * 옵션 칸의 값 — 레이어의 값, 없으면 Chart 의 값, 그것도 없으면 계약의 기준값을 **레이어 종류로** 푼 값
+ * (scene 의 실효 옵션과 같은 순서 — scene 의 「없으면」 기본값은 그리는 표식의 종류가 정한다).
+ *
+ * Why (2026-12-03 판독 M1): Chart 계약의 `currentValue` 는 조건부 기준값 (`defaultWhen`) 을 base 종류로 푼다 —
+ * 막대 base 의 선 레이어에서 「Line Width」 가 빈 칸, radial column base 의 면 레이어에서 「Show Outline」 이 꺼짐
+ * 으로 보였다 (scene 은 3 · 켬으로 그린다 — 첫 누름이 그림을 바꾸지 않았다).
+ */
+export function chartLayerOptionValues(
+  layer: Record<string, unknown>,
+  optionKeys: readonly string[],
+  fieldOf: (key: string) => ResolvedField | undefined,
+  evaluateVisibility: typeof EvaluateVisibility,
+): Record<string, unknown> {
+  const effective: Record<string, unknown> = { chartType: layer.type };
+  for (const key of optionKeys) {
+    const field = fieldOf(key);
+    const defaults = field?.defaultOf;
+    effective[key] =
+      layer[key] ??
+      (defaults
+        ? (defaults.defaultWhen?.find((entry) =>
+            evaluateVisibility(entry.when, effective),
+          )?.value ?? defaults.default)
+        : field?.currentValue);
+  }
+  return effective;
+}
+
+export const ChartLayerControls = memo(function ChartLayerControls({
+  fields,
+  contract,
+  rows,
+  valueOptions,
+  paletteLength,
+  moveItem,
+  evaluateVisibility,
+  onPatch,
+}: {
+  /** Chart 컨트롤이 읽는 필드 (`chartType` · `layers` · 시리즈 축 …). */
+  fields: ResolvedField[];
+  /** Chart 계약 전체 — 옵션 칸의 정의와 Chart 의 지금 값 (레이어가 따르는 값). */
+  contract: readonly ResolvedField[];
+  rows: readonly ChartRow[];
+  /** 값 필드 선택지 (원천의 열 — 저장 참조와 표시 이름). */
+  valueOptions: readonly ChartLayerValueOption[];
+  paletteLength: number;
+  /** 첫 화면 모듈의 함수 — import 하지 않고 받는다 (위 주석). */
+  moveItem: typeof MoveItem;
+  evaluateVisibility: typeof EvaluateVisibility;
+  onPatch: (patch: Record<string, unknown>) => void;
+}) {
+  const { t } = useI18n();
+  const props = Object.fromEntries(
+    fields.map((field) => [field.key, field.currentValue]),
+  ) as Record<string, unknown>;
+  const chartType = String(props.chartType ?? "");
+  const base = (
+    CHART_LAYER_BASES as Record<
+      string,
+      (typeof CHART_LAYER_BASES)[keyof typeof CHART_LAYER_BASES]
+    >
+  )[chartType];
+  if (!base || !("group" in base) || !base.open) return null;
+  const layers = readLayers(props.layers);
+  const write = (next: StoredLayer[]): void => {
+    onPatch({ layers: next.length === 0 ? undefined : next });
+  };
+  const update = (index: number, mutate: (layer: StoredLayer) => StoredLayer) =>
+    write(layers.map((layer, i) => (i === index ? mutate(layer) : layer)));
+  /** 키 하나를 쓴다 — `undefined` 는 키를 지운다 (Chart 의 값을 따른다). */
+  const set = (index: number, key: string, value: unknown) =>
+    update(index, (layer) => {
+      const { [key]: _drop, ...rest } = layer;
+      return (
+        value === undefined ? rest : { ...rest, [key]: value }
+      ) as StoredLayer;
+    });
+  const fieldOf = (key: string) => contract.find((field) => field.key === key);
+  const palette = Math.max(1, paletteLength);
+
+  const add = () => {
+    const type =
+      base.layers.find((item) => item !== chartType) ?? base.layers[0];
+    if (!type) return;
+    const used = new Set(layers.map((layer) => layer.id));
+    let n = layers.length + 1;
+    while (used.has(`L${n}`)) n += 1;
+    // 색 — base 시리즈 뒤의 다음 빈 토큰 (base 시리즈 수가 바뀌어도 레이어 색이 그대로다).
+    const { layers: _own, ...baseProps } = props;
+    const taken = new Set<number>(
+      layers.flatMap((layer) => {
+        const index =
+          typeof layer.colorToken === "string"
+            ? seriesTokenIndex(layer.colorToken, palette)
+            : null;
+        return index === null ? [] : [index];
+      }),
+    );
+    const start = chartSeriesItemsAndNatural(
+      baseProps as unknown as ChartProps,
+      rows,
+      palette,
+    ).items.length;
+    let slot = start % palette;
+    for (let i = 0; i < palette && taken.has(slot); i += 1)
+      slot = (slot + 1) % palette;
+    // 값 필드 — Chart 의 값 필드 (값 열 여러 개면 첫 값 열). 원천에 없는 열이면 비워 두고 고르게 한다
+    //   (`metric` 의 기본값 `value` 가 원천에 없는 Chart — 재지정 슬롯, breakdown §3.1).
+    const own =
+      props.dataMode === "columns" && Array.isArray(props.valueFields)
+        ? props.valueFields[0]
+        : props.metric;
+    // 이름으로 맞은 열은 선택지의 저장값 (`#id`) 으로 쓴다 — key 그대로면 목록에 같은 이름이 두 번 나온다.
+    const matched =
+      typeof own === "string"
+        ? valueOptions.find(
+            (option) => option.value === own || option.label === own,
+          )
+        : undefined;
+    const value =
+      typeof own !== "string" || own === ""
+        ? (valueOptions[0]?.value ?? "")
+        : valueOptions.length === 0
+          ? own
+          : (matched?.value ?? "");
+    write([
+      ...layers,
+      { id: `L${n}`, type, value, colorToken: seriesTokenName(slot) },
+    ]);
+  };
+
+  const typeOptions = (current: string) =>
+    [
+      ...base.layers,
+      ...(isLayerType(current) &&
+      !(base.layers as readonly string[]).includes(current)
+        ? [current]
+        : []),
+    ].map((type) => ({ value: type, label: getChartDescriptor(type).label }));
+  const tokenOptions = [
+    { value: "reset", label: t("chart.defaultColor") },
+    ...Array.from({ length: palette }, (_, i) => ({
+      value: seriesTokenName(i),
+      label: `${t("chart.series")} ${i + 1}`,
+    })),
+  ];
+  const axisOptions = [
+    { value: "primary", label: t("chart.layerAxisPrimary") },
+    { value: "secondary", label: t("chart.layerAxisSecondary") },
+  ];
+  const deriveOptions = [
+    { value: DERIVE_NONE, label: t("chart.none") },
+    { value: "movingAverage", label: t("chart.layerMovingAverage") },
+    { value: "trend", label: t("chart.annotationTrend") },
+  ];
+  /** 열 선택지 — 지금 값이 목록에 없으면 (사라진 열) 그 값도 한 항목으로 남긴다. */
+  const columnOptions = (current: string | undefined, pick: string) => [
+    ...(current === "" ? [{ value: "", label: pick }] : []),
+    ...(current && !valueOptions.some((option) => option.value === current)
+      ? [{ value: current, label: current }]
+      : []),
+    ...valueOptions,
+  ];
+  const seriesBase = SERIES_BASES.has(chartType);
+  const selecting =
+    typeof props.selectionMode === "string" && props.selectionMode !== "none";
+
+  return (
+    <div className="chart-layers" data-chart-layers={layers.length}>
+      {layers.map((layer, index) => {
+        const name = `${t("chart.layers")} ${index + 1}`;
+        const type = isLayerType(layer.type) ? layer.type : null;
+        const polar = type !== null && CHART_LAYER_GROUP_OF[type] === "polar";
+        const derive = (layer.derive ?? null) as {
+          kind?: string;
+          window?: number;
+        } | null;
+        const radius = Array.isArray(layer.radius)
+          ? (layer.radius as number[])
+          : null;
+        // 옵션 칸의 값 — 레이어의 값, 없으면 Chart 의 값 (scene 의 실효 옵션과 같은 순서).
+        // (추세 선은 직선이다 — scene 이 곡선을 읽지 않으므로 그 칸을 내지 않는다.)
+        const optionKeys: readonly string[] = (
+          type ? CHART_LAYER_OPTIONS[type] : []
+        ).filter((key) => !(key === "curve" && derive?.kind === "trend"));
+        const effective = chartLayerOptionValues(
+          layer,
+          optionKeys,
+          fieldOf,
+          evaluateVisibility,
+        );
+        // 칸 — 두 개씩 한 줄 (인스펙터 격자의 필드 두 칸; 셋째 칸은 행 메뉴 자리다).
+        const cells = cellsOf(
+          <>
+            <PropertyInput
+              label={t("chart.seriesLabel")}
+              value={typeof layer.label === "string" ? layer.label : ""}
+              placeholder={
+                valueOptions.find((option) => option.value === layer.value)
+                  ?.label ?? layer.value
+              }
+              onChange={(text) => set(index, "label", text || undefined)}
+            />
+            <PropertySelect
+              label={t("chart.seriesColor")}
+              value={
+                typeof layer.colorToken === "string" &&
+                seriesTokenIndex(layer.colorToken, palette) !== null
+                  ? layer.colorToken
+                  : ""
+              }
+              options={tokenOptions}
+              translateOptions={false}
+              onChange={(next) => set(index, "colorToken", next || undefined)}
+            />
+            {seriesBase && !polar ? (
+              <PropertySelect
+                label={t("chart.referenceAxis")}
+                value={layer.axis === "secondary" ? "secondary" : "primary"}
+                options={axisOptions}
+                translateOptions={false}
+                onChange={(next) =>
+                  set(index, "axis", next === "secondary" ? next : undefined)
+                }
+              />
+            ) : null}
+            {polar ? (
+              <>
+                <PropertyNumberInput
+                  label={t("chart.layerInner")}
+                  value={radius?.[0]}
+                  min={0}
+                  max={99}
+                  onChange={(next) =>
+                    set(
+                      index,
+                      "radius",
+                      next === undefined
+                        ? undefined
+                        : ringOf(next, radius?.[1] ?? 100, "inner"),
+                    )
+                  }
+                />
+                <PropertyNumberInput
+                  label={t("chart.layerOuter")}
+                  value={radius?.[1]}
+                  min={1}
+                  max={100}
+                  onChange={(next) =>
+                    set(
+                      index,
+                      "radius",
+                      next === undefined
+                        ? undefined
+                        : ringOf(radius?.[0] ?? 0, next, "outer"),
+                    )
+                  }
+                />
+              </>
+            ) : null}
+            {type === "area" && seriesBase ? (
+              <PropertySelect
+                label={t("chart.layerValueLow")}
+                value={
+                  typeof layer.valueLow === "string" ? layer.valueLow : NO_LOW
+                }
+                options={[
+                  { value: NO_LOW, label: t("chart.none") },
+                  ...columnOptions(
+                    typeof layer.valueLow === "string"
+                      ? layer.valueLow
+                      : undefined,
+                    t("chart.layerPickValueLow"),
+                  ),
+                ]}
+                translateOptions={false}
+                optionValueMode="literal"
+                onChange={(next) =>
+                  set(index, "valueLow", next === NO_LOW ? undefined : next)
+                }
+              />
+            ) : null}
+            {type === "line" ? (
+              <>
+                <PropertySelect
+                  label={t("chart.layerDerive")}
+                  value={
+                    derive?.kind === "movingAverage" || derive?.kind === "trend"
+                      ? derive.kind
+                      : DERIVE_NONE
+                  }
+                  options={deriveOptions}
+                  translateOptions={false}
+                  onChange={(next) =>
+                    set(
+                      index,
+                      "derive",
+                      next === "trend"
+                        ? { kind: "trend" }
+                        : next === "movingAverage"
+                          ? {
+                              kind: "movingAverage",
+                              window: derive?.window ?? DEFAULT_WINDOW,
+                            }
+                          : undefined,
+                    )
+                  }
+                />
+                {derive?.kind === "movingAverage" ? (
+                  <PropertyNumberInput
+                    label={t("chart.layerWindow")}
+                    value={derive.window}
+                    min={2}
+                    step={1}
+                    allowEmpty={false}
+                    onChange={(next) =>
+                      set(index, "derive", {
+                        kind: "movingAverage",
+                        window: Math.max(2, Math.round(next ?? DEFAULT_WINDOW)),
+                      })
+                    }
+                  />
+                ) : null}
+              </>
+            ) : null}
+            {optionKeys.map((key) => {
+              const field = fieldOf(key);
+              if (!field || !evaluateVisibility(field.visibleWhen, effective))
+                return null;
+              const value = effective[key];
+              if (field.kind === "boolean")
+                return (
+                  <PropertySwitch
+                    key={key}
+                    label={field.label}
+                    isSelected={value === true}
+                    onChange={(next) => set(index, key, next)}
+                  />
+                );
+              if (field.kind === "number")
+                return (
+                  <PropertyNumberInput
+                    key={key}
+                    label={field.label}
+                    value={typeof value === "number" ? value : undefined}
+                    min={field.min}
+                    max={field.max}
+                    step={field.step}
+                    onChange={(next) => set(index, key, next)}
+                  />
+                );
+              return (
+                <PropertySelect
+                  key={key}
+                  label={field.label}
+                  value={typeof value === "string" ? value : ""}
+                  options={(field.options ?? []).filter((option) =>
+                    evaluateVisibility(option.visibleWhen, effective),
+                  )}
+                  onChange={(next) => set(index, key, next || undefined)}
+                />
+              );
+            })}
+          </>,
+        );
+        const rows: ReactNode[][] = [];
+        for (let i = 0; i < cells.length; i += 2)
+          rows.push(cells.slice(i, i + 2));
+        return (
+          <div
+            key={layer.id}
+            className="chart-layer"
+            data-chart-layer={layer.id}
+          >
+            <div className="fieldset-row chart-layer-row">
+              <PropertySelect
+                label={t("chart.layerMark")}
+                value={layer.type}
+                options={typeOptions(layer.type)}
+                onChange={(next) => {
+                  if (!isLayerType(next) || next === layer.type) return;
+                  // 새 종류가 받는 키만 남긴다 (닫힌 어휘 — 남은 키는 scene 이 `layers.invalid` 로 뺀다).
+                  const allowed = new Set(chartLayerKeys(next));
+                  update(
+                    index,
+                    (old) =>
+                      Object.fromEntries(
+                        Object.entries({ ...old, type: next }).filter(([key]) =>
+                          allowed.has(key),
+                        ),
+                      ) as StoredLayer,
+                  );
+                }}
+              />
+              <PropertySelect
+                label={t("chart.layerValue")}
+                value={layer.value}
+                options={columnOptions(layer.value, t("chart.layerPickValue"))}
+                translateOptions={false}
+                optionValueMode="literal"
+                onChange={(next) => set(index, "value", next)}
+              />
+              <div className="fieldset-actions actions-chart-layer">
+                <PropertyRowMenu
+                  label={`${name} ${t("chart.rowActions")}`}
+                  items={[
+                    {
+                      id: "up",
+                      label: t("chart.moveUp"),
+                      icon: ArrowUp,
+                      isDisabled: index === 0,
+                    },
+                    {
+                      id: "down",
+                      label: t("chart.moveDown"),
+                      icon: ArrowDown,
+                      isDisabled: index === layers.length - 1,
+                    },
+                    {
+                      id: "remove",
+                      label: t("common.remove"),
+                      icon: ACTION_ICONS.delete,
+                    },
+                  ]}
+                  onAction={(id) => {
+                    if (id === "up") write(moveItem(layers, index, index - 1));
+                    else if (id === "down")
+                      write(moveItem(layers, index, index + 1));
+                    else if (id === "remove")
+                      write(layers.filter((_, i) => i !== index));
+                  }}
+                />
+              </div>
+            </div>
+            {rows.map((row, at) => (
+              <div key={at} className="fieldset-row chart-layer-row">
+                {row}
+              </div>
+            ))}
+          </div>
+        );
+      })}
+      <div className="chart-actions">
+        <Button
+          type="button"
+          className="control-button"
+          data-variant="add"
+          data-chart-add-layer=""
+          isDisabled={layers.length >= CHART_LAYERS_MAX}
+          onPress={add}
+        >
+          <AddIcon aria-hidden="true" size={14} />
+          {t("chart.addLayer")}
+        </Button>
+        {layers.length >= CHART_LAYERS_MAX ? (
+          <span slot="description" role="status">
+            {t("chart.layersMaxHint", { max: CHART_LAYERS_MAX })}
+          </span>
+        ) : selecting &&
+          layers.some(
+            (layer) =>
+              layer.type === "scatter" || layer.type === "radialScatter",
+          ) ? (
+          <span slot="description" role="status">
+            {t("chart.layerSelectionHint")}
+          </span>
+        ) : null}
+      </div>
+    </div>
+  );
+});
+
+/** 반지름 띠 — 0 ≤ 안 < 바깥 ≤ 100 (정수). 방금 고친 쪽을 지키고 다른 쪽을 민다. */
+function ringOf(
+  inner: number,
+  outer: number,
+  edited: "inner" | "outer",
+): [number, number] {
+  const clamp = (value: number, min: number, max: number) =>
+    Math.min(max, Math.max(min, Math.round(value)));
+  if (edited === "inner") {
+    const a = clamp(inner, 0, 99);
+    return [a, clamp(outer, a + 1, 100)];
+  }
+  const b = clamp(outer, 1, 100);
+  return [clamp(inner, 0, b - 1), b];
+}
+
+export default ChartLayerControls;

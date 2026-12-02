@@ -16,7 +16,7 @@ import { catalogSideNavChevronItem } from "../../../../../packages/shared/src/ca
 import {
   getIconData,
   getSkiaPrimitiveMode,
-  isFamilyChartType,
+  chartFamilyNeeded,
   resolveToken,
   snapBorderWidth,
   type TokenRef,
@@ -4081,7 +4081,8 @@ function bindInColorMode(
           !(type === "EventCalendarView" && isGanttPart(node.props))
         )
           continue;
-        if (type === "Chart" && !isFamilyChartType(node.props.chartType))
+        // (ADR-328 — 레이어가 있는 직교 Chart 도 조립 chunk 를 기다린다.)
+        if (type === "Chart" && chartFamilyNeeded(node.props) === null)
           continue;
         dirty.add(id);
         seeded += 1;

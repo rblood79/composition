@@ -10,6 +10,8 @@
  * consumer 가 각자 catalog rule 에서 같은 토큰을 해소하도록 (ADR-193 정합).
  */
 
+import type { ChartLayer } from "./layers";
+
 /**
  * 마크 종류 — RSC `<Bar/>`·`<Line/>`·`<Area/>` 를 노코드 팔레트용 단일 enum 으로 평탄화.
  * `radar`/`radial` 은 극좌표 계열 (ADR-207) — 직교 축 대신 `buildPolarAxes` 를 쓴다.
@@ -297,6 +299,14 @@ export type ChartDiagnosticCode =
   // ADR-306 Phase 4 — 그리는 그룹 수 상한 (histogram 2) · 그리지 않은 값 (경계 밖 · log 의 0 이하).
   | "budget.groupsTruncated"
   | "values.excluded"
+  // ADR-328 — 레이어 (breakdown §3 — warning, 그 레이어만 뺀다) · 점 표식 솎기 (§6 — 레이어를 빼지 않는다).
+  | "layers.invalid"
+  | "layers.unsupportedBase"
+  | "layers.typeMismatch"
+  | "layers.valueMissing"
+  | "layers.duplicateId"
+  | "layers.tooMany"
+  | "budget.pointsThinned"
   // reaviz Venn (2026-12-01) — 배치에 공통 영역이 없는 교집합 (값은 그 원들에 가장 가까운 자리).
   | "venn.areaApproximate"
   // ADR-306 Phase 5 — 흐름의 순환 (sankey — 되돌아가는 연결은 열 계산에서 뺀다).
@@ -454,6 +464,10 @@ export interface ChartProps {
   // ── ADR-217 — 값 축 기준선 (RSC `ReferenceLine`). 미설정/빈 배열 = 현행 (byte 동일).
   /** 값 축 위 가로선 (수평 차트는 세로선) — ≤ 4. domain 은 값을 포함하도록 넓어진다 (scene 이 정한다). */
   referenceLines?: readonly ChartReferenceLine[];
+
+  // ── ADR-328 — 레이어: 같은 좌표계에 겹쳐 그리는 표식 목록 (`layers.ts`). 미설정 · 빈 배열 = 현행 (byte 동일).
+  /** base (`chartType`) 위에 배열 순서로 겹친다 — ≤ 8, base 와 같은 묶음 (직교 · 극좌표) 의 종류만. */
+  layers?: readonly ChartLayer[];
 
   // ── ADR-306 — family 종류의 역할 · 옵션 (breakdown §2.2). 전부 선택적이고 기존 7 종은 읽지 않는다.
   //   필드 역할은 `dimension` · `metric` 과 같은 field 참조 (`#<fieldId>` 또는 key) 다.
@@ -1387,6 +1401,8 @@ export interface ChartScene {
    * (`fillRole`) 가 같이 실린다 — DOM leg 는 이 자리에 뷰 상태 Slider 를 얹는다.
    */
   windowTrack?: Rect;
+  /** ADR-328 Phase 3 — 그 자리에 Slider 를 얹는 host 가 읽는 창 (`view.windowControl` 일 때만 — 범주 수 `n`). */
+  windowRange?: { start: number; end: number; n: number };
   /**
    * ADR-306 — family 가 아직 로드되지 않았다 (`loadChartFamily`). 상자만 그리고 안내 글자는 없다 —
    * 로드가 끝나면 두 consumer 가 같은 입력으로 다시 계산한다.
@@ -1413,11 +1429,21 @@ export interface ChartTargetPart {
   /** ADR-327 Phase 3 — 점 부분의 그린 반지름 (`ChartMetrics.pointRadius`) — 누르기는 이 둘레 + 여유 안만. */
   r?: number;
   arc?: ChartTarget["arc"];
+  /**
+   * ADR-328 — 레이어 조합 scene 의 그리기 순서 (조립부가 싣는다). 있으면 hit 판정이 「포인터가 덮은 표식」 끼리 이 값으로
+   * 견준다 (점 대상의 `z` 와 같은 줄). 레이어 없는 scene 에는 없다 (HC1).
+   */
+  z?: number;
 }
 
 /** ADR-306 — scene 의 hover 대상 하나. */
 export interface ChartTarget {
   id: string;
+  /**
+   * ADR-328 — 레이어 조합 scene 에서 조립부가 선택 key 를 직접 실은 대상: 낸 표식의 레이어 id (base 의 점은 `""`).
+   * `withChartSelectKeys` 가 key 를 덮지 않고, hit 판정이 덮은 점을 채운 모양 (범주 띠 · 부채꼴) 보다 먼저 본다.
+   */
+  layer?: string;
   /** 툴팁 기준점 */
   x: number;
   y: number;
@@ -1494,6 +1520,11 @@ export interface ChartTarget {
    * 여럿인 띠는 안의 부분이 고른다 — Phase 2). `selectionMode` 가 켜졌을 때만 싣는다 (HC1).
    */
   selectKey?: string;
+  /**
+   * ADR-328 §6.2 — 이 key 가 선택에 있어도 이 대상은 고른 것이다 (레이어 조합의 점 — 원본 행 key · base 점의 327 key).
+   * 칠 (`cartesianLayers`) 과 같은 판정을 listbox option 의 `aria-selected` 가 읽는다. 누르기가 쓰는 key 는 `selectKey`.
+   */
+  selectedBy?: readonly string[];
   /** ADR-327 Decision 3 — 계산 표식 (histogram 구간) 의 항목 값 — `!item` 이 읽는다. */
   item?: Readonly<Record<string, unknown>>;
   /**

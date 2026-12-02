@@ -185,4 +185,27 @@ describe("resolveFieldUsage", () => {
     };
     expect(resolveFieldUsage([sample], table, table.schema[1])).toEqual([]);
   });
+
+  // ADR-328 §3.1 — 레이어만 가리키는 필드도 「쓰는 곳」 에 센다 (참조 목록 = `chartFieldRefs`).
+  it("ADR-328 — Chart 레이어의 `value` · `valueLow` 가 가리키는 필드는 사용처에 나온다", () => {
+    const chart: UsageBearingElement = {
+      ...bound("chart", {
+        layers: [
+          { id: "L1", type: "line", value: "#f-id" },
+          { id: "L2", type: "area", value: "name", valueLow: "email" },
+        ],
+      }),
+      componentType: "Chart",
+    };
+    for (const index of [0, 1, 2])
+      expect(resolveFieldUsage([chart], table, table.schema[index])).toEqual([
+        { id: "chart", type: "ListBox", reason: "chartRole" },
+      ]);
+    // 비운 슬롯 (재지정 대기) 은 세지 않는다.
+    const waiting: UsageBearingElement = {
+      ...bound("chart", { layers: [{ id: "L1", type: "line", value: "" }] }),
+      componentType: "Chart",
+    };
+    expect(resolveFieldUsage([waiting], table, table.schema[0])).toEqual([]);
+  });
 });

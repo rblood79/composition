@@ -101,6 +101,8 @@ export function hitChartTarget(
   x: number,
   y: number,
 ): number {
+  const covered = hitLayerMark(targets, x, y);
+  if (covered >= 0) return covered;
   let best = -1;
   let bestDistance = Infinity;
   let line = -1;
@@ -200,6 +202,71 @@ export function hitChartTarget(
   return best;
 }
 
+/** 고리 조각 안인가 (반지름 · 각도 — 12 시 = 0, 시계 방향. 한 바퀴 앞뒤 각도도 본다). */
+function insideArc(
+  arc: NonNullable<ChartTarget["arc"]>,
+  x: number,
+  y: number,
+): boolean {
+  const tau = Math.PI * 2;
+  const d = Math.hypot(x - arc.cx, y - arc.cy);
+  const a = (Math.atan2(x - arc.cx, arc.cy - y) + tau) % tau;
+  const within = (v: number) => v >= arc.a0 && v <= arc.a1;
+  return (
+    d >= arc.r0 &&
+    d <= arc.r1 &&
+    (within(a) || within(a - tau) || within(a + tau))
+  );
+}
+
+/**
+ * ADR-328 §6.1 — 레이어 조합 scene 의 hit: 포인터가 실제로 덮은 표식 (조립부가 `layer` 를 실은 점 대상 · 그리기 순서 `z` 를
+ * 실은 부분) 중 `z` 가 가장 큰 것의 대상. 덮은 표식이 없으면 −1 — 범주 대상 (띠 · 부채꼴) · 가까운 대상의 기존 규칙으로
+ * 간다. 레이어 없는 scene 에는 `layer` · 부분 `z` 가 없어 늘 −1 이다 (HC1 — 기존 규칙은 채운 모양에 들면 겹친 점을 보지 않는다).
+ */
+export function hitLayerMark(
+  targets: readonly ChartTarget[],
+  x: number,
+  y: number,
+): number {
+  let top = -1;
+  let topZ = -Infinity;
+  for (let i = 0; i < targets.length; i++) {
+    const target = targets[i]!;
+    if (
+      target.layer !== undefined &&
+      target.dotR !== undefined &&
+      Math.hypot(target.x - x, target.y - y) <= target.dotR
+    ) {
+      const z = target.z ?? i;
+      if (z >= topZ) {
+        top = i;
+        topZ = z;
+      }
+    }
+    for (const part of target.parts ?? []) {
+      if (part.z === undefined || part.z < topZ) continue;
+      const rect = part.rect;
+      const over = rect
+        ? x >= rect.x &&
+          x <= rect.x + rect.w &&
+          y >= rect.y &&
+          y <= rect.y + rect.h
+        : part.arc
+          ? insideArc(part.arc, x, y)
+          : part.x !== undefined &&
+            part.y !== undefined &&
+            part.r !== undefined &&
+            Math.hypot(part.x - x, part.y - y) <= part.r;
+      if (over) {
+        top = i;
+        topZ = part.z;
+      }
+    }
+  }
+  return top;
+}
+
 /**
  * 대상 안 부분 판정 (`ChartTarget.parts` — 막대 상자 · 고리 조각 · 점) — 없으면 −1. 점은 가장 가까운 점 (가리키기는 띠
  * 안 어디서나, 누르기는 그린 점 둘레만 — `pressSlop`).
@@ -215,11 +282,14 @@ export function hitChartPart(
   const tau = Math.PI * 2;
   let near = -1;
   let nearDistance = Infinity;
+  /** 포인터를 덮은 상자 · 조각 (뒤에서 처음 — 위에 그린 것). */
+  let box = -1;
   for (let p = parts.length - 1; p >= 0; p--) {
     const part = parts[p]!;
     if (part.rect) {
       const r = part.rect;
-      if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return p;
+      if (box < 0 && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h)
+        box = p;
       continue;
     }
     if (part.arc) {
@@ -228,11 +298,12 @@ export function hitChartPart(
       const a = (Math.atan2(x - cx, cy - y) + tau) % tau;
       const within = (v: number) => v >= a0 && v <= a1;
       if (
+        box < 0 &&
         d >= r0 &&
         d <= r1 &&
         (within(a) || within(a - tau) || within(a + tau))
       )
-        return p;
+        box = p;
       continue;
     }
     if (part.x !== undefined && part.y !== undefined) {
@@ -245,7 +316,17 @@ export function hitChartPart(
       }
     }
   }
-  return near;
+  if (box < 0) return near;
+  // ADR-328 §6.1 — 상자 위에 그린 점 (레이어 — 그리기 순서 `z` 를 실었다) 을 덮었으면 그 점이다 (판독 H1 2026-12-03:
+  //   막대 안에 놓인 선 레이어의 점을 눌러도 막대가 골라졌다). `z` 없는 부분 (레이어 없는 Chart) 은 그대로 상자.
+  //   상자 안에서는 점의 둘레를 그린 반지름 + 4px 로 좁힌다 — 누르기의 12px 여유를 그대로 쓰면 낮은 막대는 몸통
+  //   대부분이 점으로 넘어가 막대를 고를 수 없다 (수리 검증 M-1).
+  const dot = near < 0 ? undefined : parts[near]!;
+  return dot?.z !== undefined &&
+    dot.z > (parts[box]!.z ?? -Infinity) &&
+    nearDistance <= (dot.r ?? 0) + 4
+    ? near
+    : box;
 }
 
 /**
@@ -334,6 +415,25 @@ export function useChartTargets(
       select.onAction !== undefined,
       select.wholeActionKey,
     );
+    // ADR-328 §6.2 — 원본 행 key 로 고른 표식 (`selectedBy`) 을 누르면 그 key 를 뺀다. 표식 key 만 뒤집으면 칠과
+    //   `aria-selected` 가 그대로 남고 key 가 쌓였다 풀렸다 한다 (판독 M1 2026-12-03).
+    const o = options[at];
+    const { selected } = select;
+    const via =
+      outcome?.kind === "select" &&
+      selected !== "all" &&
+      o?.key !== undefined &&
+      o.part === undefined &&
+      !selected.has(o.key)
+        ? (targets[o.target]?.selectedBy ?? []).filter((k) => selected.has(k))
+        : [];
+    if (via.length > 0 && selected !== "all") {
+      const keys = new Set(selected);
+      for (const k of via) keys.delete(k);
+      if (!(select.disallowEmptySelection && keys.size === 0))
+        select.onChange(keys);
+      return true;
+    }
     if (outcome?.kind === "select") select.onChange(outcome.keys);
     else if (outcome?.kind === "action") select.onAction?.(outcome.key);
     return outcome !== null;
@@ -358,10 +458,17 @@ export function useChartTargets(
       at: chartOptionIndex(options, hit, part >= 0 ? part : undefined),
     };
   };
-  const selectedOf = (key: string | undefined) =>
-    key !== undefined &&
-    select !== undefined &&
-    (select.selected === "all" || select.selected.has(key));
+  // (ADR-328 §6.2 — 레이어 조합의 점은 원본 행 key 로도 고른 것이다: 칠과 같은 판정, `ChartTarget.selectedBy`.)
+  const selectedOf = ({ key, target, part }: (typeof options)[number]) => {
+    if (key === undefined || select === undefined) return false;
+    const { selected } = select;
+    return (
+      selected === "all" ||
+      selected.has(key) ||
+      (part === undefined &&
+        (targets[target]?.selectedBy?.some((k) => selected.has(k)) ?? false))
+    );
+  };
   const listbox = keyed
     ? {
         role: "listbox",
@@ -372,9 +479,7 @@ export function useChartTargets(
       }
     : {};
   const spoken = keyed
-    ? options.flatMap((o, i) =>
-        i === optionIndex || selectedOf(o.key) ? [i] : [],
-      )
+    ? options.flatMap((o, i) => (i === optionIndex || selectedOf(o) ? [i] : []))
     : [];
   return {
     index,
@@ -388,7 +493,7 @@ export function useChartTargets(
             key={i}
             id={`${baseId}-option-${i}`}
             role="option"
-            aria-selected={selectedOf(options[i]!.key)}
+            aria-selected={selectedOf(options[i]!)}
             aria-posinset={i + 1}
             aria-setsize={options.length}
             {...(options[i]!.key === undefined &&

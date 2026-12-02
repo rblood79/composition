@@ -31,6 +31,11 @@ import type {
   TextMark,
 } from "../../types";
 import { fieldKey, readLabel, readNumber, requireField } from "../fields";
+import {
+  planFamilyLayers,
+  withLayerExtent,
+  type FamilyLayerPlan,
+} from "./familyLayers";
 import { fitDomain, niceDomain, ticksFor } from "../niceScale";
 import { allocateCells, fitText, roundRectPath, wrapWords } from "../shapes";
 import {
@@ -95,12 +100,20 @@ export interface LollipopModel {
   hi: number;
 }
 
-export function lollipopModel(ctx: CategoryContext): LollipopModel | null {
+export function lollipopModel(
+  ctx: CategoryContext,
+  /** ADR-328 — 레이어 값도 값 축에 담는다 (없으면 지금 그대로). */
+  layers: FamilyLayerPlan | null = null,
+): LollipopModel | null {
   const values = labelValues(ctx, false);
   if (values === null) return null;
   const items = sortByValue(values, sortOf(ctx.props, "descending"));
   const nums = items.map((r) => r.value);
-  const [mn, mx] = finiteExtent(nums);
+  const [mn, mx] = withLayerExtent(
+    layers,
+    ...finiteExtent(nums),
+    items.map((r) => [r.row]),
+  );
   return {
     items,
     domain: fitDomain(mn, mx, 4),
@@ -114,8 +127,11 @@ export function lollipopModel(ctx: CategoryContext): LollipopModel | null {
   };
 }
 
-export function lollipopScene(ctx: CategoryContext) {
-  const model = lollipopModel(ctx);
+export function lollipopScene(given: CategoryContext) {
+  // ADR-328 Phase 4 — 레이어 (선 · 점): 범례를 뗀 frame 에 그리고 값 축에 레이어 값을 합친다. 없으면 지금 그대로.
+  const layers = planFamilyLayers(given);
+  const ctx = layers?.ctx ?? given;
+  const model = lollipopModel(ctx, layers);
   if (model === null) return invalidScene(ctx);
   const { outer, fontSize } = ctx.frame;
   if (model.items.length === 0 || outer.w <= 0 || outer.h <= 0)
@@ -245,7 +261,21 @@ export function lollipopScene(ctx: CategoryContext) {
         ],
       });
     });
-    return sceneOf(ctx, { marks: [...marks, ...labels], axes, targets });
+    const over = layers?.draw({
+      orientation: "horizontal",
+      slots: items.map((r, k) => ({
+        rows: [r.row],
+        center: band.at(k) + band.bandwidth / 2,
+      })),
+      value: x,
+      targets,
+    });
+    return sceneOf(ctx, {
+      marks: [...marks, ...(over?.marks ?? []), ...labels],
+      axes,
+      targets: over?.targets ?? targets,
+      legend: layers?.legend,
+    });
   }
 
   // 세로 — 범주 아래, 값 축 왼쪽.
@@ -331,7 +361,18 @@ export function lollipopScene(ctx: CategoryContext) {
       bottom + fontSize * 0.5 + 6,
     ),
   );
-  return sceneOf(ctx, { marks: [...marks, ...labels], axes, targets });
+  const over = layers?.draw({
+    orientation: "vertical",
+    slots: items.map((r, k) => ({ rows: [r.row], center: centers[k]! })),
+    value: y,
+    targets,
+  });
+  return sceneOf(ctx, {
+    marks: [...marks, ...(over?.marks ?? []), ...labels],
+    axes,
+    targets: over?.targets ?? targets,
+    legend: layers?.legend,
+  });
 }
 
 /**
@@ -1434,6 +1475,8 @@ export interface WaterfallStep {
 
 export function waterfallModel(
   ctx: CategoryContext,
+  /** ADR-328 — 레이어 값도 값 축에 담는다 (없으면 지금 그대로). */
+  layers: FamilyLayerPlan | null = null,
 ): { steps: WaterfallStep[]; domain: [number, number] } | null {
   const { props, rows, input } = ctx;
   const dimension = requireField(input, "Category", props.dimension);
@@ -1484,18 +1527,27 @@ export function waterfallModel(
     });
   const lo = Math.min(0, ...steps.map((s) => Math.min(s.start, s.end)));
   const hi = Math.max(0, ...steps.map((s) => Math.max(s.start, s.end)));
-  return { steps, domain: fitDomain(lo, hi, 3) };
+  const [mn, mx] = withLayerExtent(
+    layers,
+    lo,
+    hi,
+    steps.map((s) => (s.row >= 0 ? [s.row] : [])),
+  );
+  return { steps, domain: fitDomain(mn, mx, 3) };
 }
 
-export function waterfallScene(ctx: CategoryContext) {
-  const model = waterfallModel(ctx);
+export function waterfallScene(given: CategoryContext) {
+  // ADR-328 Phase 4 — 레이어 (선 · 점). 없으면 지금 그대로.
+  const layers = planFamilyLayers(given);
+  const ctx = layers?.ctx ?? given;
+  const model = waterfallModel(ctx, layers);
   if (model === null) return invalidScene(ctx);
   const { outer, fontSize } = ctx.frame;
   if (model.steps.length === 0 || outer.w <= 0 || outer.h <= 0)
     return noDataScene(ctx);
   // 3단계 D3d — 가로 방향 (reaviz `Bar` `layout` — 전수 대조 항목 13). 값이 없으면 세로 (그전 그대로).
   if (ctx.props.orientation === "horizontal")
-    return waterfallHorizontalScene(ctx, model);
+    return waterfallHorizontalScene(ctx, model, layers);
   const { props, input } = ctx;
   const fx = input.formatValue;
   const signed = (v: number) =>
@@ -1658,10 +1710,20 @@ export function waterfallScene(ctx: CategoryContext) {
       bottom + fontSize * 0.5 + 6,
     ),
   ];
-  return sceneOf(ctx, {
-    marks: [...lines, ...marks, ...labels],
-    axes,
+  const over = layers?.draw({
+    orientation: "vertical",
+    slots: steps.map((s, k) => ({
+      rows: s.row >= 0 ? [s.row] : [],
+      center: band.at(k) + bw / 2,
+    })),
+    value: y,
     targets,
+  });
+  return sceneOf(ctx, {
+    marks: [...lines, ...marks, ...(over?.marks ?? []), ...labels],
+    axes,
+    targets: over?.targets ?? targets,
+    legend: layers?.legend,
   });
 }
 
@@ -1673,6 +1735,7 @@ export function waterfallScene(ctx: CategoryContext) {
 function waterfallHorizontalScene(
   ctx: CategoryContext,
   model: NonNullable<ReturnType<typeof waterfallModel>>,
+  layers: FamilyLayerPlan | null,
 ) {
   const { outer, fontSize } = ctx.frame;
   const { props, input } = ctx;
@@ -1868,9 +1931,19 @@ function waterfallHorizontalScene(
       Math.max(2, Math.round((right - left) / 120)),
     ),
   ];
-  return sceneOf(ctx, {
-    marks: [...lines, ...marks, ...labels],
-    axes,
+  const over = layers?.draw({
+    orientation: "horizontal",
+    slots: steps.map((st, k) => ({
+      rows: st.row >= 0 ? [st.row] : [],
+      center: band.at(k) + bh / 2,
+    })),
+    value: x,
     targets,
+  });
+  return sceneOf(ctx, {
+    marks: [...lines, ...marks, ...(over?.marks ?? []), ...labels],
+    axes,
+    targets: over?.targets ?? targets,
+    legend: layers?.legend,
   });
 }

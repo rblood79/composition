@@ -23,6 +23,8 @@ export const semanticLabelKeys: Record<string, string> = {
   Dodged: "chart.dodged",
   Stacked: "chart.stacked",
   "Stacked 100%": "chart.stacked100",
+  "Bar + Line": "chart.presetBarLine",
+  "Radial HUD": "chart.presetRadialHud",
   Curve: "chart.curve",
   Linear: "chart.linear",
   Monotone: "chart.monotone",

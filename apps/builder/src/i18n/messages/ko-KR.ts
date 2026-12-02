@@ -29,6 +29,8 @@ const catalog: TranslationKeys = {
     dodged: "나란히",
     stacked: "누적",
     stacked100: "100% 누적",
+    presetBarLine: "막대 + 선",
+    presetRadialHud: "방사형 HUD",
     curve: "곡선",
     linear: "직선",
     monotone: "부드러운 곡선",
@@ -200,6 +202,24 @@ const catalog: TranslationKeys = {
     addReferenceLine: "기준선 추가",
     removeReferenceLine: "기준선 삭제",
     referenceMaxHint: "기준선은 최대 {max}개입니다.",
+    // ADR-328 — 표식 레이어
+    layers: "레이어",
+    addLayer: "레이어 추가",
+    layerMark: "표식",
+    layerValue: "값 필드",
+    layerValueLow: "아래 값 필드",
+    layerPickValue: "값 필드 고르기",
+    layerPickValueLow: "아래 값 필드 고르기",
+    layerAxisPrimary: "기본 축",
+    layerAxisSecondary: "둘째 축",
+    layerDerive: "계산",
+    layerMovingAverage: "이동 평균",
+    layerWindow: "구간 수",
+    layerInner: "안쪽 반지름 %",
+    layerOuter: "바깥 반지름 %",
+    layersMaxHint: "레이어는 최대 {max}개입니다.",
+    layerSelectionHint:
+      "레이어의 점을 고르면 그 행이 선택됩니다 — 규칙에서 !item 으로 읽습니다.",
     // ADR-306 Phase 6 — 주석
     annotations: "주석",
     annotationType: "유형",
@@ -3881,6 +3901,8 @@ const formattedMessages: Record<
     `${String(args?.count ?? 0)}행은 날짜로 읽지 못해 제외됩니다.`,
   "chart.referenceMaxHint": (args) =>
     `기준선은 최대 ${String(args?.max ?? 4)}개입니다.`,
+  "chart.layersMaxHint": (args) =>
+    `레이어는 최대 ${String(args?.max ?? 8)}개입니다.`,
   "chart.annotationMaxHint": (args) =>
     `주석은 최대 ${String(args?.max ?? 8)}개입니다.`,
   "itemsManager.total": (args) => `총 ${String(args?.count ?? 0)}개`,

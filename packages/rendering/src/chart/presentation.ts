@@ -34,6 +34,7 @@ import type {
   ChartValueLocale,
 } from "./types";
 import { supportsBudgetMode } from "./budget";
+import type { ChartLayerModel } from "./layerModel";
 import { chartTypeHasForm } from "./roles";
 
 // ── identity ────────────────────────────────────────────────────────────────
@@ -47,6 +48,11 @@ export type ChartSeriesSource = "group" | "field";
  */
 export function seriesIdentity(source: ChartSeriesSource, key: string): string {
   return JSON.stringify([source, key]);
+}
+
+/** ADR-328 — 레이어의 시리즈 identity (`hiddenSeries` · 범례 항목 id) — `["layer", id]` 의 JSON. */
+export function chartLayerIdentity(id: string): string {
+  return JSON.stringify(["layer", id]);
 }
 
 /**
@@ -201,6 +207,8 @@ export interface ResolvedChartPresentation {
   diagnostics: readonly ChartDiagnostic[];
   /** error 진단이 없는가 — false 면 소비자는 설정 오류 상태를 보여 준다. */
   ok: boolean;
+  /** ADR-328 Phase 2 — 직교 레이어의 모델 입력 (모델이 싣는다 — 레이어 없는 Chart 는 없다). */
+  layers?: ChartLayerModel;
 }
 
 /** ADR-217 — 기본값 (`solid` · `front`) 을 채운 기준선. */

@@ -177,7 +177,9 @@ export type InspectorFieldKind =
   | "unavailable-dates"
   // ADR-320 — a filter bar's start tree and named sets (`document/filterQuery.ts`).
   | "filter-query"
-  | "filter-presets";
+  | "filter-presets"
+  // ADR-328 — a Chart's mark layers (`document/chartLayersValue.ts`).
+  | "chart-layers";
 
 /**
  * `kind:"items-manager"` 의 개별 항목 인라인 편집 스키마.

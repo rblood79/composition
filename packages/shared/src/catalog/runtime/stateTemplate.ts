@@ -165,6 +165,8 @@ function variableType(
   // (ADR-320 — a filter bar's start tree · its named sets.)
   if (type === "filterQuery") return "object";
   if (type === "filterPresets") return "array";
+  // (ADR-328 — a Chart's mark layers.)
+  if (type === "chartLayers") return "array";
   return type === "string[]" || type === "items"
     ? "array"
     : type === "slot"

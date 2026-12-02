@@ -193,6 +193,10 @@ export function catalogEditContract(
         itemsManager: contract.itemsManager,
         visibleWhen: contract.visibleWhen,
         editorHidden: contract.editorHidden,
+        defaultOf:
+          contract.defaultWhen && reading.value === undefined
+            ? contract
+            : undefined,
       };
     },
   );

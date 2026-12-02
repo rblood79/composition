@@ -58,6 +58,21 @@ export * from "./authoring";
 export * from "./roles";
 export * from "./selection";
 export * from "./selectionPaint";
+// ADR-328 — 레이어 모듈은 타입만 내보낸다 (값은 family chunk 가 직접 import — HC4, `adr328Layers.test.ts`).
+export type * from "./layerGroups";
+export type * from "./layers";
+// ADR-328 Phase 2 — 직교 레이어의 연결 타입 · 판정 (조립은 family chunk).
+export {
+  CHART_LAYER_OPEN_BASES,
+  chartFamilyNeeded,
+  chartHasLayers,
+} from "./layerModel";
+export type {
+  CartesianLayerDraw,
+  CartesianLayerHook,
+  CartesianLayerPlan,
+  ChartLayerModel,
+} from "./layerModel";
 export * from "./options";
 export * from "./hiddenSeries";
 export * from "./seriesItems";
@@ -107,6 +122,7 @@ export {
   resolveNumberPresentation,
   isSupportedCurrency,
   chartCategoryIdentity,
+  chartLayerIdentity,
   parseSeriesIdentity,
   resolveChartPresentation,
   seriesIdentity,

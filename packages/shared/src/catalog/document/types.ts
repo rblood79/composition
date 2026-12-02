@@ -232,9 +232,11 @@ export const CATALOG_SCHEMA_VERSION = 1 as const;
  * 92 — ADR-327 Phase 4: Chart 의 범례 토글 · 숨김 (`legendToggle` · `hiddenSeries` 칸, When
  *      `onHiddenSeriesChange`, Do 시리즈 숨기기 · 보이기 · 모두 보이기 · 강조 · 강조 지우기). 옛 91 문서는 열리지
  *      않는다 (변환 없음).
+ * 93 — ADR-328 Phase 1: Chart 의 표식 레이어 (`layers` — 배열, 항목 = 표식 종류 · 값 필드 · 그 종류의 모양
+ *      옵션). 옛 92 문서는 열리지 않는다 (변환 없음).
  * An earlier contract's document is refused, never re-mapped.
  */
-export const LIBRARY_CONTRACT_VERSION = 92 as const;
+export const LIBRARY_CONTRACT_VERSION = 93 as const;
 
 export type EntryKind =
   | "project"
@@ -435,7 +437,9 @@ export type ValueType =
   | "unavailableDates"
   // ADR-320 — a filter bar's start tree · named sets (`filterQuery.ts`).
   | "filterQuery"
-  | "filterPresets";
+  | "filterPresets"
+  // ADR-328 — a Chart's mark layers (`catalogChartLayersFit`).
+  | "chartLayers";
 export type NumberRangeValue = CatalogNumberRange;
 /** Resolved prop value: a scalar, a structured value, a calendar duration or a number format. */
 export type PropValue =

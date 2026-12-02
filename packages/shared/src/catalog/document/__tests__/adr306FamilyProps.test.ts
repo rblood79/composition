@@ -243,6 +243,8 @@ describe("ADR-306 G3 — family prop 전달 목록 하나 (R2)", () => {
         // 4단계 D4c — Radial Area 선 끄기 (reaviz `RadialAreaSeries` `line`) · radial 기준선 (`RadialValueMarker`).
         "showLine",
         "referenceLines",
+        // ADR-328 — 표식 레이어 목록.
+        "layers",
       ].sort(),
     );
   });

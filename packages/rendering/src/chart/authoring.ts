@@ -22,6 +22,8 @@ import {
   chartTypesUsingRole,
 } from "./roles";
 import type { ChartForm } from "./roles";
+// (타입만 — 레이어 모듈의 값은 첫 화면 번들에 싣지 않는다, ADR-328 HC4.)
+import type { ChartLayer } from "./layers";
 
 /**
  * 프리셋/종류 변경 patch — **시각 props 만**. ADR-210 의 표시 설정 (모드·필드·시리즈·
@@ -43,6 +45,10 @@ type VisualPatch = Partial<
 export interface ChartPreset {
   id: string;
   label: string;
+  /**
+   * 고르면 쓰는 값. `layers` (ADR-328 Decision 15) 는 모든 프리셋에 있다 — 레이어 없는 프리셋은 `undefined` (지운다).
+   * 레이어 프리셋의 값 필드는 비어 있다: Chart 마다 다르므로 고를 때 채운다 (`chartPresetPatch`).
+   */
   patch: VisualPatch;
 }
 export interface ChartDescriptor {
@@ -79,6 +85,10 @@ const PIE_INITIAL: VisualPatch = {
   labelKey: "category",
 };
 
+/** 레이어 프리셋의 항목 — 값 필드는 비워 둔다 (`chartPresetPatch` 가 채운다). */
+const PRESET_LAYER = (id: string, type: ChartLayer["type"]) =>
+  ({ id, type, value: "" }) as ChartLayer;
+
 function descriptor(
   chartType: ChartType,
   label: string,
@@ -101,11 +111,15 @@ function descriptor(
     searchLabels,
     defaults,
     presets: [
-      { id: "default", label: defaultLabel, patch: defaults },
+      {
+        id: "default",
+        label: defaultLabel,
+        patch: { ...defaults, layers: undefined },
+      },
       ...extras.map(([id, name, patch]) => ({
         id,
         label: name,
-        patch: { ...defaults, ...patch },
+        patch: { ...defaults, layers: undefined, ...patch },
       })),
     ],
   };
@@ -289,7 +303,9 @@ function withCommonOptions(row: ChartDescriptor): ChartDescriptor {
   const extra: (keyof ChartProps & string)[] = [
     ...(GRID_FAMILY.has(row.chartType) ? (["showGrid"] as const) : []),
     ...(NO_HIGHLIGHT.has(row.chartType) ? [] : ["highlight" as const]),
-    ...(CHART_BRUSH_TYPES.has(row.chartType) ? (["brush", "syncId"] as const) : []),
+    ...(CHART_BRUSH_TYPES.has(row.chartType)
+      ? (["brush", "syncId"] as const)
+      : []),
     ...(LEGEND_FAMILY.has(row.chartType)
       ? (["showLegend", "legendPosition"] as const)
       : []),
@@ -343,6 +359,8 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       ["horizontal", "Horizontal", { orientation: "horizontal" }],
       ["stacked", "Stacked", { stackType: "stacked" }],
       ["expand", "Stacked 100%", { stackType: "expand" }],
+      // ADR-328 Decision 15 — 막대 위에 선 (범주마다 값의 합). 값 필드는 고를 때 Chart 의 것으로.
+      ["bar-line", "Bar + Line", { layers: [PRESET_LAYER("L1", "line")] }],
     ],
     "Default",
     [
@@ -866,7 +884,20 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     ["방사형 막대", "원형 막대", "바큇살", "ラジアルバー"],
     // reaviz `RadialBarChart` 는 범례가 없다 — 켜면 시리즈마다 (radial area 와 같은 자리 규칙).
     { showAxis: true, showLegend: false },
-    [["curved", "Curved", { curvedBars: true }]],
+    [
+      ["curved", "Curved", { curvedBars: true }],
+      // ADR-328 Decision 15 — 막대 안쪽에 면 (가운데 ~ 45 %), 막대 끝에 점.
+      [
+        "hud",
+        "Radial HUD",
+        {
+          layers: [
+            { ...PRESET_LAYER("L1", "radialArea"), radius: [0, 45] },
+            PRESET_LAYER("L2", "radialScatter"),
+          ],
+        },
+      ],
+    ],
     "Default",
     // reaviz `RadialBarChart` `innerRadius` · `startAngle` · `endAngle`, `RadialBar` `curved` · `gradient` · `guide`,
     //   `RadialBarSeries` `valueMarkers` → `innerRadius` · `startAngle` · `endAngle` · `curvedBars` · `shapeGradient` ·
@@ -1197,6 +1228,8 @@ export const CHART_FAMILY_PROP_KEYS: readonly (keyof ChartProps & string)[] = [
   ...new Set([
     ...CHART_ROLE_KEYS,
     ...CHART_DESCRIPTORS.flatMap((d) => d.options),
+    // ADR-328 — 레이어 목록 (역할도 descriptor 옵션도 아니다 — 묶음 표 `layerGroups.ts` 가 받는 종류를 정한다).
+    "layers" as const,
   ]),
 ].filter((key) => !EXISTING_PROP_KEYS.has(key));
 
@@ -1263,6 +1296,55 @@ export function getChartDescriptor(type: unknown): ChartDescriptor {
   );
 }
 
+/** 레이어 항목에서 값 필드를 뺀 모양 (프리셋 판정 — 값 필드는 Chart 마다 다르다). */
+const layerShape = (layer: unknown): string => {
+  if (!layer || typeof layer !== "object") return String(layer);
+  const { value: _value, ...rest } = layer as Record<string, unknown>;
+  return JSON.stringify(
+    Object.entries(rest).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+  );
+};
+const sameLayers = (preset: unknown, own: unknown): boolean => {
+  const a = Array.isArray(preset) ? preset : [];
+  const b = Array.isArray(own) ? own : [];
+  return (
+    a.length === b.length &&
+    a.every((layer, i) => layerShape(layer) === layerShape(b[i]))
+  );
+};
+
+/**
+ * 프리셋을 고를 때 쓰는 patch — 레이어 프리셋 (ADR-328 Decision 15) 의 빈 값 필드를 그 Chart 의 값 필드로 채운다
+ * (값 열 여러 개면 첫 값 열, 없으면 역할의 기본 열). 레이어 없는 프리셋은 patch 그대로.
+ */
+export function chartPresetPatch(
+  preset: ChartPreset,
+  props: { metric?: unknown; dataMode?: unknown; valueFields?: unknown },
+): ChartPreset["patch"] {
+  const layers = preset.patch.layers;
+  if (!layers) return preset.patch;
+  const fallback = CHART_ROLE_DEFS.find(
+    (def) => def.key === "metric",
+  )?.defaultField;
+  // 값 열 여러 개 (columns) 인 Chart 는 `metric` 을 쓰지 않는다 — 첫 값 열.
+  const own =
+    props.dataMode === "columns" && Array.isArray(props.valueFields)
+      ? props.valueFields[0]
+      : props.metric;
+  const metric =
+    typeof own === "string" && own !== ""
+      ? own
+      : typeof fallback === "string"
+        ? fallback
+        : "value";
+  return {
+    ...preset.patch,
+    layers: layers.map((layer) =>
+      layer.value === "" ? { ...layer, value: metric } : layer,
+    ),
+  };
+}
+
 export function getChartPresetId(
   type: ChartType,
   props: Partial<ChartProps>,
@@ -1282,8 +1364,10 @@ export function getChartPresetId(
   };
   return (
     getChartDescriptor(type).presets.find((p) =>
-      Object.entries(p.patch).every(
-        ([key, value]) => effective[key as keyof ChartProps] === value,
+      Object.entries(p.patch).every(([key, value]) =>
+        key === "layers"
+          ? sameLayers(value, effective.layers)
+          : effective[key as keyof ChartProps] === value,
       ),
     )?.id ?? "custom"
   );
@@ -1460,6 +1544,31 @@ export async function completeChartCreationProps(
 }
 
 /** 동기판 — family 가 이미 로드됐을 때만 채운다 (Library 표본처럼 기다릴 수 없는 곳). */
+/**
+ * ADR-328 Decision 15 — 레이어 프리셋의 표본 (Library 카드): 그 종류의 새 차트에 프리셋을 고른 props. family 종류의
+ * 표본 행은 family 가 올라온 뒤에 있다 (`completeChartCreationPropsSync` 와 같다 — 그 전에는 행 없는 차트).
+ */
+export function chartLayerPresetSamples(): {
+  key: string;
+  label: string;
+  props: Record<string, unknown>;
+}[] {
+  return CHART_DESCRIPTORS.flatMap((row) =>
+    row.presets
+      .filter((preset) => preset.patch.layers !== undefined)
+      .map((preset) => {
+        const created = completeChartCreationPropsSync(
+          createChartInitialProps(row.chartType, row.paletteId),
+        );
+        return {
+          key: `${row.paletteId}/${preset.id}`,
+          label: preset.label,
+          props: { ...created, ...chartPresetPatch(preset, created) },
+        };
+      }),
+  );
+}
+
 export function completeChartCreationPropsSync(
   initialProps: Readonly<Record<string, unknown>>,
 ): Record<string, unknown> {

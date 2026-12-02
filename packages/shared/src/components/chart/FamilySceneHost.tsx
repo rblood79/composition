@@ -18,6 +18,9 @@ import {
   chartBrushMode,
   chartSyncGroup,
   chartValueFormatter,
+  isFamilyChartType,
+  plotLine,
+  rowCategoryLabel,
   resolveNumberPresentation,
   type ChartMetrics,
   type ChartProps,
@@ -58,6 +61,8 @@ import {
 import { chartInkKey, useChartInks, type ChartInkSpot } from "./useChartInks";
 import { startChartCount } from "./chartCount";
 import { ChartLegendToggles, type ChartLegendToggle } from "./legendToggles";
+import { chartWindowResetKey, useChartWindow } from "./chartWindow";
+import type { RenderChartWindowTrack } from "./windowTrack";
 import {
   ChartTargetTooltip,
   useChartTargets,
@@ -153,6 +158,7 @@ export function FamilySceneHost({
   hiddenSeries,
   selection: picking,
   legendToggle,
+  renderWindowTrack,
 }: {
   props: ChartProps;
   rows: readonly ChartRow[];
@@ -176,11 +182,26 @@ export function FamilySceneHost({
   hiddenSeries?: readonly string[];
   /** ADR-327 Phase 4 — 범례 토글 (`SeriesRechartsChart` 와 같다). */
   legendToggle?: ChartLegendToggle;
+  /**
+   * ADR-328 Phase 3 — 창 Slider (`Chart.tsx` 가 initial 번들에서 넘긴다 — `SeriesRechartsChart` 와 같다). 레이어가 있는
+   * 직교 Chart 가 창 모드에서 범주가 넘칠 때 scene 의 `windowTrack` 자리에 그린다.
+   */
+  renderWindowTrack?: RenderChartWindowTrack;
 }) {
   // 같은 내용의 행 재전송은 같은 scene (직렬화 키 — `rowsKey` 선례).
   const rowsKey = useMemo(() => JSON.stringify(rows), [rows]);
   // ADR-306 Phase 6 — candlestick 의 범위 선택 확대 (고른 봉의 행만 — 뷰 상태, 데이터가 바뀌면 풀린다).
-  const zoom = useChartZoom(rows, rowsKey, rowsKey, props);
+  // ADR-328 Phase 3 — 레이어가 있는 직교 종류 (bar · line · area · scatter): 창 · 선택 칠 · 범위 선택이 시리즈 host 의
+  //   규칙을 따른다 (창 상태는 같은 hook, 칠은 scene 의 격자 칠 — base 표식은 표식 key 를 싣지 않는다).
+  const cartesian = !isFamilyChartType(props.chartType);
+  const resetKey = chartWindowResetKey(props, rowsKey);
+  const { windowStart, windowEnd, setWindow } = useChartWindow(resetKey);
+  const zoom = useChartZoom(
+    rows,
+    rowsKey,
+    cartesian ? resetKey : rowsKey,
+    props,
+  );
   const { viewRows, zoomKey } = zoom;
   // (ADR-327 Decision 4 — the source's row keys follow the rows a zoom keeps: they are parallel.)
   const viewProps = useMemo(() => {
@@ -194,8 +215,10 @@ export function FamilySceneHost({
     [props, selectedKeys],
   );
   // (강조가 있는 Chart 만 — 선택이 비었다 ↔ 생겼다 바뀔 때 강조를 끄고 다시 푼다. 강조가 없으면 선택은 칠만.)
-  const dropHighlight = selection !== null && viewProps.highlight !== undefined;
+  const dropHighlight =
+    !cartesian && selection !== null && viewProps.highlight !== undefined;
   const hiddenKey = JSON.stringify(hiddenSeries ?? null);
+  const pickedKey = cartesian ? JSON.stringify(selectedKeys ?? null) : "null";
   const drawn = useMemo(
     () =>
       computeChartScene(
@@ -203,9 +226,21 @@ export function FamilySceneHost({
         viewRows,
         size,
         metrics,
-        hiddenKey === "null"
-          ? undefined
-          : { hiddenSeries: JSON.parse(hiddenKey) as string[] },
+        cartesian
+          ? {
+              windowStart,
+              ...(windowEnd !== undefined ? { windowEnd } : {}),
+              windowControl: true,
+              ...(pickedKey !== "null"
+                ? { selectedKeys: JSON.parse(pickedKey) as string[] }
+                : {}),
+              ...(hiddenKey !== "null"
+                ? { hiddenSeries: JSON.parse(hiddenKey) as string[] }
+                : {}),
+            }
+          : hiddenKey === "null"
+            ? undefined
+            : { hiddenSeries: JSON.parse(hiddenKey) as string[] },
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
@@ -217,11 +252,15 @@ export function FamilySceneHost({
       familyEpoch,
       dropHighlight,
       hiddenKey,
+      cartesian,
+      windowStart,
+      windowEnd,
+      pickedKey,
     ],
   );
   const scene = useMemo(
-    () => applySceneSelection(drawn, selection),
-    [drawn, selection],
+    () => (cartesian ? drawn : applySceneSelection(drawn, selection)),
+    [cartesian, drawn, selection],
   );
   const targets = scene.targets ?? [];
   // (ADR-327 Decision 5 — the drawn targets for `!item` — a computed mark's item. A scene that
@@ -231,13 +270,20 @@ export function FamilySceneHost({
       rememberChartTargets(rows, drawn.empty ? [] : drawn.targets, viewRows),
     [rows, viewRows, drawn],
   );
-  // 범위 선택 · 동기화는 범주 이름이 있는 target (봉) 에서 — 읽는 종류는 `chartBrushMode` · `chartSyncGroup`.
-  const keyed = targets.every((t) => t.key !== undefined);
-  const centers = keyed ? targets.map((t) => t.x) : [];
-  const first = targets[0]?.rect;
-  const last = targets[targets.length - 1]?.rect;
-  const band =
-    keyed && first && last
+  // 범위 선택 · 동기화는 범주 이름이 있는 target (봉 · 직교 종류의 범주 띠) 에서 — 읽는 종류는 `chartBrushMode` ·
+  //   `chartSyncGroup`. 직교 종류는 점 레이어의 대상 (이름 없음) 을 빼고 본다.
+  const named = useMemo(
+    () => (cartesian ? targets.filter((t) => t.key !== undefined) : targets),
+    [cartesian, targets],
+  );
+  const keyed = named.length > 0 && named.every((t) => t.key !== undefined);
+  const horizontal = cartesian && props.orientation === "horizontal";
+  const centers = keyed ? named.map((t) => (horizontal ? t.y : t.x)) : [];
+  const first = named[0]?.rect;
+  const last = named[named.length - 1]?.rect;
+  const band = cartesian
+    ? scene.plot
+    : keyed && first && last
       ? {
           x: first.x,
           y: first.y,
@@ -246,18 +292,29 @@ export function FamilySceneHost({
         }
       : scene.plot;
   const brushMode = keyed ? chartBrushMode(props) : null;
-  // 봉을 합쳤으면 (표시 예산) 봉 이름이 행 이름과 1 : 1 이 아니라 확대 (행 걸러내기) 를 할 수 없다.
-  const canZoom = brushMode === "zoom" && targets.length === viewRows.length;
+  // 봉을 합쳤으면 (표시 예산) 봉 이름이 행 이름과 1 : 1 이 아니라 확대 (행 걸러내기) 를 할 수 없다. 직교 종류는 띠의 행이
+  //   모두 그 띠의 범주일 때 (구간 집계 · 「기타」 가 아닐 때).
+  const canZoom =
+    brushMode === "zoom" &&
+    (cartesian
+      ? named.every((t) =>
+          t.rows.every(
+            (r) =>
+              viewRows[r] !== undefined &&
+              rowCategoryLabel(viewRows[r]!, props) === t.key,
+          ),
+        )
+      : targets.length === viewRows.length);
   const brush = useChartBrush({
     enabled: brushMode !== null,
     centers,
     plot: band,
-    horizontal: false,
+    horizontal,
     keep: !canZoom,
     onCommit: (range) => {
       if (!canZoom || !range) return;
       zoom.zoomTo(
-        targets.slice(range.from, range.to + 1).map((t) => t.key ?? ""),
+        named.slice(range.from, range.to + 1).map((t) => t.key ?? ""),
       );
     },
   });
@@ -294,24 +351,35 @@ export function FamilySceneHost({
     [props],
   );
   const activeKey = live !== null ? (targets[live]?.key ?? null) : null;
+  // 직교 선 · 면의 가리킨 범주 안내선 (`SeriesRechartsChart` 의 `cursorMarks` 와 같은 점선 — DOM 만).
+  const cursor =
+    cartesian &&
+    props.showTooltip &&
+    (props.chartType === "line" || props.chartType === "area") &&
+    target?.key !== undefined
+      ? plotLine(scene.plot, !horizontal, horizontal ? target.y : target.x, {
+          dash: CHART_MARK_LINE_DASH,
+        })
+      : null;
   const publish = sync.publish;
   useEffect(() => {
     publish(activeKey);
   }, [activeKey, publish]);
   const syncIndex =
     sync.received !== null
-      ? targets.findIndex((t) => t.key === sync.received)
+      ? named.findIndex((t) => t.key === sync.received)
       : -1;
   const interaction = [
+    ...(cursor ? [cursor] : []),
     ...(brush.range
       ? brushMarks({
           range: brush.range,
           centers,
-          labels: targets.map((t) => t.key ?? ""),
-          values: targets.map((t) => t.value),
-          acrossOf: (k) => targets[k].y,
+          labels: named.map((t) => t.key ?? ""),
+          values: named.map((t) => t.value),
+          acrossOf: (k) => (horizontal ? named[k].x : named[k].y),
           plot: band,
-          horizontal: false,
+          horizontal,
           dragging: brush.dragging,
           formatValue,
         })
@@ -334,10 +402,10 @@ export function FamilySceneHost({
       : []),
     ...(syncIndex >= 0
       ? syncCursorMarks({
-          at: targets[syncIndex].x,
+          at: horizontal ? named[syncIndex].y : named[syncIndex].x,
           plot: band,
-          horizontal: false,
-          text: targets[syncIndex].title,
+          horizontal,
+          text: named[syncIndex].title,
         })
       : []),
   ];
@@ -471,11 +539,23 @@ export function FamilySceneHost({
   const toggles = legendToggle ? (
     <ChartLegendToggles legend={scene.legend} toggle={legendToggle} />
   ) : null;
+  // ADR-328 Phase 3 — 창 Slider (scene 이 잡은 자리 · 창 — 시리즈 host 와 같은 Slider, 최소 창은 모델이 맞춘다).
+  const track =
+    renderWindowTrack && scene.windowTrack && scene.windowRange
+      ? renderWindowTrack({
+          track: scene.windowTrack,
+          start: scene.windowRange.start,
+          end: scene.windowRange.end,
+          n: scene.windowRange.n,
+          onChange: setWindow,
+        })
+      : null;
   if (scene.empty || targets.length === 0)
-    return toggles ? (
+    return toggles || track ? (
       <>
         {chart}
         {toggles}
+        {track}
       </>
     ) : (
       chart
@@ -531,6 +611,7 @@ export function FamilySceneHost({
         ) : null}
       </div>
       {toggles}
+      {track}
     </>
   );
 }

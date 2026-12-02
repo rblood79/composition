@@ -62,6 +62,31 @@ export function chartBindingColumns(
   }));
 }
 
+/**
+ * Design 패널이 고른 Chart 의 원천 열 (연결이 없으면 undefined — 표본 행의 열을 쓴다).
+ *
+ * 패널의 `elementId` 는 graph 의 노드 id 가 아니라 **record identity** 다 (`<부모>/<노드>::<노드>`) — 노드는 record 의
+ * `sourceId` 로 찾는다. Why (2026-12-03, ADR-328 Phase 5 live): identity 로 `graph.getEntry` 를 불러 늘 undefined 였고,
+ * 묶고 합친 보기에 연결한 Chart 의 열 선택지가 보기 결과 (집계 열 — key) 가 아니라 컬렉션 필드 (`#id`) 였다 —
+ * 고른 값이 원천에 없는 열이라 그 역할 · 레이어가 그려지지 않았다.
+ */
+export function chartPanelSourceColumns(
+  workspace: {
+    root: {
+      domInputs: { get(id: string): { sourceId?: string } | undefined };
+    };
+    runtime: { graph: Pick<CatalogReader, "getEntry"> };
+  },
+  elementId: string,
+): ChartSourceColumn[] | undefined {
+  const graph = workspace.runtime.graph;
+  const sourceId = workspace.root.domInputs.get(elementId)?.sourceId;
+  const node = graph.getEntry((sourceId ?? elementId) as never);
+  return node?.kind === "node" && node.binding
+    ? chartBindingColumns(graph, node.binding)
+    : undefined;
+}
+
 /** 이 Chart 노드의 원천이 `binding` 으로 바뀔 때 역할 patch 명령 (바꿀 것이 없으면 undefined). */
 export function chartBindingRolesCommand(
   reader: CatalogReader,

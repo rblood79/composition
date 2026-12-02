@@ -28,6 +28,20 @@ export interface ChartRowPolicyResult {
   diagnostics: ChartDiagnostic[];
 }
 
+/** 합친 행 배열의 출처 — 원본 행과 합친 행 번호 → 원본 행 번호들. */
+export interface ChartRowOrigin {
+  rows: readonly ChartRow[];
+  sources: readonly (readonly number[])[];
+}
+const ORIGINS = new WeakMap<readonly ChartRow[], ChartRowOrigin>();
+/**
+ * ADR-328 — 이 행 배열이 행 정책이 합친 것이면 그 출처. 레이어의 값 열은 역할이 아니라 합친 행에는 첫 행 값만 남는다 —
+ * 레이어는 원본 행에서 읽는다 (판독 H1 2026-12-03).
+ */
+export const chartRowOrigin = (
+  rows: readonly ChartRow[],
+): ChartRowOrigin | undefined => ORIGINS.get(rows);
+
 const refsOf = (value: unknown): unknown[] =>
   Array.isArray(value) ? value : value === undefined ? [] : [value];
 
@@ -126,6 +140,7 @@ export function applyChartRowPolicy(
         duplicated.add(role);
     return row as ChartRow;
   });
+  ORIGINS.set(out, { rows, sources });
   return {
     rows: out,
     sources,
@@ -141,10 +156,11 @@ export function applyChartRowPolicy(
 const remapTarget = (
   target: ChartTarget,
   sources: readonly (readonly number[])[],
-): ChartTarget => ({
-  ...target,
-  rows: target.rows.flatMap((i) => sources[i] ?? []),
-});
+): ChartTarget =>
+  // (레이어 대상은 원본 행 번호를 직접 싣는다 — 레이어는 원본 행을 읽는다, ADR-328.)
+  target.layer !== undefined
+    ? target
+    : { ...target, rows: target.rows.flatMap((i) => sources[i] ?? []) };
 
 /** family 의 `buildScene` 을 행 정책으로 감싼다 — 묶은 행으로 그리고 진단 · 표식의 원본 행을 되돌린다. */
 export function withRowPolicy(

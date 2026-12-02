@@ -62,6 +62,12 @@ export interface ResolvedField {
    */
   visibleWhen?: VisibilityCondition;
   editorHidden?: boolean;
+  /**
+   * 조건부 기준값의 정의 (PropContract 통과) — 대상에 저장값도 상속값도 없을 때만 싣는다 (`currentValue` 가
+   * 계약의 기준값일 때). 같은 계약을 다른 맥락으로 푸는 소비처가 읽는다: Chart 레이어의 옵션 칸은 기준값을
+   * base 종류가 아니라 레이어 종류로 푼다 (ADR-328 Phase 5 판독 M1).
+   */
+  defaultOf?: Pick<PropContract, "default" | "defaultWhen">;
 }
 
 /** 노드 1개의 편집 계약 — 두 source 합집합. */

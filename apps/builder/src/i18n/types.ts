@@ -1054,6 +1054,8 @@ export interface TranslationKeys {
     dodged: string;
     stacked: string;
     stacked100: string;
+    presetBarLine: string;
+    presetRadialHud: string;
     curve: string;
     linear: string;
     monotone: string;
@@ -1222,6 +1224,23 @@ export interface TranslationKeys {
     addReferenceLine: string;
     removeReferenceLine: string;
     referenceMaxHint: string;
+    // ADR-328 — 표식 레이어
+    layers: string;
+    addLayer: string;
+    layerMark: string;
+    layerValue: string;
+    layerValueLow: string;
+    layerPickValue: string;
+    layerPickValueLow: string;
+    layerAxisPrimary: string;
+    layerAxisSecondary: string;
+    layerDerive: string;
+    layerMovingAverage: string;
+    layerWindow: string;
+    layerInner: string;
+    layerOuter: string;
+    layersMaxHint: string;
+    layerSelectionHint: string;
     // ADR-306 Phase 6 — 주석
     annotations: string;
     annotationType: string;

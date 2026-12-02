@@ -124,6 +124,8 @@ describe("ADR-312 G2 — 역할 표 · 형태 (정적)", () => {
       [
         ...CHART_ROLE_KEYS,
         ...CHART_DESCRIPTORS.flatMap((d) => d.options),
+        // ADR-328 — 레이어 목록 (역할도 옵션도 아닌 하나).
+        "layers",
       ].filter(
         (k) =>
           !(k in CHART_DEFAULT_PROPS) &&

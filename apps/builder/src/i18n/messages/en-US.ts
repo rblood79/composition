@@ -29,6 +29,8 @@ const catalog: TranslationKeys = {
     dodged: "Dodged",
     stacked: "Stacked",
     stacked100: "Stacked 100%",
+    presetBarLine: "Bar + line",
+    presetRadialHud: "Radial HUD",
     curve: "Curve",
     linear: "Linear",
     monotone: "Monotone",
@@ -203,6 +205,24 @@ const catalog: TranslationKeys = {
     addReferenceLine: "Add reference line",
     removeReferenceLine: "Remove reference line",
     referenceMaxHint: "Up to {max} reference lines.",
+    // ADR-328 — mark layers
+    layers: "Layers",
+    addLayer: "Add layer",
+    layerMark: "Mark",
+    layerValue: "Value field",
+    layerValueLow: "Lower value field",
+    layerPickValue: "Choose a value field",
+    layerPickValueLow: "Choose a lower value field",
+    layerAxisPrimary: "Primary axis",
+    layerAxisSecondary: "Secondary axis",
+    layerDerive: "Calculation",
+    layerMovingAverage: "Moving average",
+    layerWindow: "Periods",
+    layerInner: "Inner radius %",
+    layerOuter: "Outer radius %",
+    layersMaxHint: "Up to {max} layers.",
+    layerSelectionHint:
+      "A selected layer point is its row — read it in a rule with !item.",
     // ADR-306 Phase 6 — annotations
     annotations: "Annotations",
     annotationType: "Type",
@@ -3889,6 +3909,7 @@ const formattedMessages: Record<
     `${String(args?.count ?? 0)} row(s) skipped — not readable as dates.`,
   "chart.referenceMaxHint": (args) =>
     `Up to ${String(args?.max ?? 4)} reference lines.`,
+  "chart.layersMaxHint": (args) => `Up to ${String(args?.max ?? 8)} layers.`,
   "chart.annotationMaxHint": (args) =>
     `Up to ${String(args?.max ?? 8)} annotations.`,
   "itemsManager.total": (args) => `Total: ${String(args?.count ?? 0)}`,

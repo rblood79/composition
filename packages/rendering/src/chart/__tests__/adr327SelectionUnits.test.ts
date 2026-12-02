@@ -465,7 +465,8 @@ describe("ADR-327 §3.1 R1 — a two-series bar: band targets hold the marks (Ph
         t.key,
         t.rows,
         // (a bar band lies in the plot — the target's hit rect is the band's.)
-        JSON.stringify(t.rect) === JSON.stringify(bands[Number(t.id.slice(5))].rect),
+        JSON.stringify(t.rect) ===
+          JSON.stringify(bands[Number(t.id.slice(5))].rect),
       ]),
     ).toEqual([
       ["band-0", "Q1", [0, 1], true],
@@ -693,4 +694,141 @@ describe("ADR-327 Phase 1 — targets carry the table's key (손계산 행, `sel
       ),
     ).toBe(true);
   });
+});
+
+/**
+ * ADR-328 §6.2 — 레이어 행. 레이어 조합에서 표식 하나의 key 는 「어느 표식인가」 를 끝에 싣는다 (같은 행 · 같은 범주에서
+ * 그린 표식이 둘 이상이라). 손으로 쓴 표다 — 직교 · 극좌표 묶음이 같은 표를 따른다. 레이어 없는 Chart 는 위의 표 그대로.
+ */
+interface LayerUnit {
+  mark: string;
+  unit: string;
+  kind: "row" | "group";
+  /** key 의 모양 — `$mark` = 327 의 표식 key, `$category` = 범주 값, `$row` = 행 key, `$id` = 레이어 id. */
+  key: readonly [string, readonly string[]];
+  /** `!item` 항목. */
+  item: string;
+}
+const LAYER_UNITS: readonly LayerUnit[] = [
+  {
+    mark: "base 점 (레이어 조합의 산점도 · radialScatter)",
+    unit: "점 하나",
+    kind: "row",
+    key: ["$mark", ["base"]],
+    item: "그 원본 행",
+  },
+  {
+    mark: "범주 레이어 (막대 · 선 · 면 · radialColumn · radialArea)",
+    unit: "범주 하나의 그 레이어 표식",
+    kind: "group",
+    key: ["$category", ["layer", "$id"]],
+    item: "범주 열 + 레이어 값의 합",
+  },
+  {
+    mark: "점 레이어 (scatter · radialScatter)",
+    unit: "점 하나",
+    kind: "row",
+    key: ["$row", ["layer", "$id"]],
+    item: "그 원본 행",
+  },
+];
+
+describe("ADR-328 §6.2 — layer units (targets carry the table's key)", () => {
+  const rows = [
+    { id: "r1", month: "A", x: 1, sales: 10, goal: 4 },
+    { id: "r2", month: "B", x: 2, sales: 20, goal: 8 },
+  ];
+  /** scene 의 모든 선택 key — 대상과 그 부분. */
+  const keysOf = (
+    chartType: ChartType,
+    dimension: string,
+    layers: readonly { id: string; type: string; value: string }[],
+  ) => {
+    const scene = computeChartScene(
+      {
+        ...CHART_DEFAULT_PROPS,
+        chartType,
+        dimension,
+        metric: "sales",
+        selectionMode: "multiple",
+        showTooltip: true,
+        layers,
+      } as never,
+      rows,
+      { width: 400, height: 400 },
+      CHART_DEFAULT_METRICS,
+    );
+    return (scene.targets ?? []).flatMap((t) => [
+      ...(t.selectKey !== undefined ? [t.selectKey] : []),
+      ...(t.parts ?? []).map((p) => p.selectKey),
+    ]);
+  };
+  const fill = (unit: LayerUnit, values: Record<string, string>): string =>
+    JSON.stringify([
+      values[unit.key[0]],
+      unit.key[1].map((part) => values[part] ?? part),
+    ]);
+  const [BASE, CATEGORY, POINT] = LAYER_UNITS as [
+    LayerUnit,
+    LayerUnit,
+    LayerUnit,
+  ];
+
+  it("three kinds of layer mark — and nothing else is keyed with a tail", () => {
+    expect(LAYER_UNITS.map((u) => u.key[1][0])).toEqual([
+      "base",
+      "layer",
+      "layer",
+    ]);
+  });
+
+  it.each([
+    ["bar", "line", "scatter"],
+    ["line", "bar", "scatter"],
+    ["area", "bar", "scatter"],
+    ["radialColumn", "radialArea", "radialScatter"],
+    ["radialArea", "radialColumn", "radialScatter"],
+  ] as const)(
+    "%s base — a %s layer is keyed by category, a %s layer by row; the base keeps its 327 key",
+    (base, categoryLayer, pointLayer) => {
+      const keys = keysOf(base, "month", [
+        { id: "L1", type: categoryLayer, value: "goal" },
+        { id: "L2", type: pointLayer, value: "goal" },
+      ]);
+      for (const [row, category] of [
+        ["r1", "A"],
+        ["r2", "B"],
+      ] as const) {
+        expect(keys).toContain(
+          fill(CATEGORY, { $category: category, $id: "L1" }),
+        );
+        expect(keys).toContain(fill(POINT, { $row: row, $id: "L2" }));
+        // base 범주 표식 — 기존 327 key (group — 범주 값).
+        expect(keys).toContain(JSON.stringify([category]));
+      }
+      expect(keys.some((key) => key.includes('["base"]'))).toBe(false);
+    },
+  );
+
+  it.each([
+    ["scatter", "x", "line", "scatter"],
+    ["radialScatter", "month", "radialColumn", "radialScatter"],
+  ] as const)(
+    '%s base — its points are wrapped [mark key, ["base"]]; layers as the table',
+    (base, dimension, categoryLayer, pointLayer) => {
+      const keys = keysOf(base, dimension, [
+        { id: "L1", type: categoryLayer, value: "goal" },
+        { id: "L2", type: pointLayer, value: "goal" },
+      ]);
+      for (const row of ["r1", "r2"]) {
+        expect(keys).toContain(fill(BASE, { $mark: row }));
+        expect(keys).toContain(fill(POINT, { $row: row, $id: "L2" }));
+        // 감싸지 않은 base key 는 없다.
+        expect(keys).not.toContain(row);
+      }
+      const category = dimension === "x" ? ["1", "2"] : ["A", "B"];
+      for (const value of category)
+        expect(keys).toContain(fill(CATEGORY, { $category: value, $id: "L1" }));
+    },
+  );
 });

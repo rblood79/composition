@@ -12,7 +12,7 @@ import type { AxialPoint } from "../curves";
 import { approxTextWidth, r2, toFiniteNumber } from "../scales";
 import type { BandScale, LinearScale } from "../scales";
 import { referenceValues, timeLabelParser } from "../series";
-import type { StackMode } from "../series";
+import type { SeriesGrid, StackMode } from "../series";
 import type { ResolvedChartPresentation } from "../presentation";
 import type {
   ChartAnnotation,
@@ -83,14 +83,24 @@ export function signColorsOn(
  * model · runtime 이 같이 부른다 (Canvas 와 DOM 의 축이 갈리지 않게).
  */
 export function valueIncludes(
-  presentation: Pick<ResolvedChartPresentation, "referenceLines">,
+  presentation: Pick<ResolvedChartPresentation, "referenceLines"> &
+    Partial<Pick<ResolvedChartPresentation, "layers" | "budget">>,
   props: Pick<
     ChartProps,
     "chartType" | "annotations" | "signColors" | "baseline"
   >,
   stackMode: StackMode,
+  /** ADR-328 — 눈금을 내는 격자: 첫째 값 축의 레이어 값이 그 격자의 범주마다 축에 든다. */
+  grid?: SeriesGrid,
 ): readonly number[] {
-  const base = referenceValues(presentation, props.chartType);
+  const { layers } = presentation;
+  const base =
+    layers && grid
+      ? [
+          ...referenceValues(presentation, props.chartType),
+          ...layers.include(grid, presentation.budget?.aggregate ?? "sum"),
+        ]
+      : referenceValues(presentation, props.chartType);
   if (!isAnnotatedType(props.chartType)) return base;
   const extra = annotationValues(resolveAnnotations(props.annotations));
   if (signColorsOn(props, stackMode)) extra.push(signBaseline(props));
