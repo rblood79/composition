@@ -10,11 +10,18 @@ import { highlightColor, highlightIndex, highlightSet } from "../../highlight";
 import { curveCommands } from "../../curves";
 import { circlePath } from "../../marks/dots";
 import { approxTextWidth, linearScale, r2 } from "../../scales";
-import { buildSeriesGrid, seriesLabel, seriesTotals } from "../../series";
+import {
+  buildSeriesGrid,
+  seriesCellRows,
+  seriesLabel,
+  seriesTotals,
+} from "../../series";
+import { chartCellKeys } from "../../selection";
 import type {
   AxisScene,
   ChartCurve,
   ChartTarget,
+  ChartTargetPart,
   LineMark,
   Mark,
   PathMark,
@@ -313,6 +320,39 @@ export interface SeriesTable {
   hasValues: boolean;
   /** 범주를 구간으로 묶었으면 구간마다 [첫 범주, 끝 범주] 이름 (`categoryBudget`) — 값은 구간 평균 */
   spans?: [string, string][];
+  /**
+   * ADR-327 Phase 2 — 칸 (범주 `k` × 펼친 시리즈 `s`) 의 선택 key (`chartCellKeys` — 기존 7 종류와 같은 함수). 선택을
+   * 켠 Chart 만 (HC1). 범주를 구간으로 묶은 칸은 여러 표식이라 없다.
+   */
+  keyOf?: (k: number, s: number) => string | undefined;
+  /**
+   * ADR-327 Phase 2 — 범주 (구간) `k` 의 원본 행 — 펼친 시리즈의 행만 (격자의 `rowsAt`, `ctx.rows` 의 index — 행 정책이
+   * 원본 번호로 되돌린다). 범주 열 대상 (stream · sonar · bump) 이 싣는다 — `!item` 이 그린 표식의 행을 읽는다.
+   */
+  rowsOf: (k: number) => number[];
+}
+
+/** 대상에 펼칠 `parts` (비면 없음 — 선택을 켜지 않은 scene 은 그대로, HC1). */
+export const partsOf = (
+  parts: readonly ChartTargetPart[],
+): { parts?: readonly ChartTargetPart[] } =>
+  parts.length > 0 ? { parts } : {};
+
+/** ADR-327 Phase 2 — family 의 대상에 싣는 부분 (key 가 있는 칸만). 없으면 빈 배열. */
+export function tableParts(
+  table: SeriesTable,
+  k: number,
+  shapeOf: (s: number) => Omit<ChartTargetPart, "selectKey" | "series"> | null,
+): ChartTargetPart[] {
+  if (!table.keyOf) return [];
+  const parts: ChartTargetPart[] = [];
+  for (let s = 0; s < table.names.length; s++) {
+    const key = table.keyOf(k, s);
+    const shape = key === undefined ? null : shapeOf(s);
+    if (key !== undefined && shape)
+      parts.push({ selectKey: key, series: s, ...shape });
+  }
+  return parts;
 }
 
 export interface SeriesTableLimit {
@@ -353,6 +393,10 @@ export function seriesTable(
   );
   const nk = grid.categories.length;
   const names = grid.series.map((s) => seriesLabel(s, "Value"));
+  const cellKey =
+    props.selectionMode === "single" || props.selectionMode === "multiple"
+      ? chartCellKeys(props, rows)
+      : null;
   // ADR-306 Phase 6 — `highlight` 를 주면 강조 밖 시리즈는 neutral (others 색 index — stream · skyline 뒷 계열).
   const picked = highlightSet(props.highlight, names, seriesTotals(grid));
   // 펼치기 (`[계열][범주]` 밀집 배열) 전에 범주를 묶고 시리즈를 자른다 — 희소 격자 (행마다 다른 범주 · 시리즈) 가
@@ -412,6 +456,25 @@ export function seriesTable(
     values,
     total: grid.series.length,
     hasValues: values.some((row) => row.some(Number.isFinite)),
+    rowsOf: (k: number) => {
+      const out = new Set<number>();
+      for (let c = k * per; c < Math.min(nk, (k + 1) * per); c++)
+        for (const si of chosen)
+          for (const r of seriesCellRows(grid, rows, props, c, si)) out.add(r);
+      return [...out].sort((a, b) => a - b);
+    },
+    ...(per === 1 && cellKey
+      ? {
+          keyOf: (k: number, s: number) => {
+            const si = chosen[s];
+            if (si === undefined) return undefined;
+            return cellKey(
+              seriesCellRows(grid, rows, props, k, si),
+              grid.series[si]!.key,
+            );
+          },
+        }
+      : {}),
     ...(per === 1
       ? {}
       : {
@@ -524,7 +587,26 @@ export function streamScene(ctx: CategoryContext) {
     },
     // 층은 범주 열 전체에 걸친다 — 층을 밝히지 않고 그 열에 점선 안내선 (Recharts 면 차트와 같다, 사용자 2026-12-01).
     guide: { y0: r2(top), y1: r2(bottom) },
-    rows: [],
+    rows: table.rowsOf(k),
+    ...partsOf(
+      tableParts(table, k, (s) => {
+        const li = model.order.indexOf(s);
+        const v0 = model.y0[li]?.[k];
+        const v1 = model.y1[li]?.[k];
+        if (li < 0 || !Number.isFinite(table.values[s]?.[k])) return null;
+        if (!Number.isFinite(v0) || !Number.isFinite(v1)) return null;
+        const a = y(v0!);
+        const b = y(v1!);
+        return {
+          rect: {
+            x: r2(xs(k) - step / 2),
+            y: r2(Math.min(a, b)),
+            w: r2(step),
+            h: r2(Math.abs(a - b)),
+          },
+        };
+      }),
+    ),
     title: label,
     entries: table.names
       .map((name, s) => ({ name, s, v: table.values[s][k] }))
@@ -553,6 +635,10 @@ export interface BumpModel {
   categories: string[];
   lines: { name: string; ranks: number[]; hi: boolean }[];
   maxRank: number;
+  /** ADR-327 Phase 2 — 시점 `k` 의 항목 선 `s` 의 선택 key (선택을 켠 Chart 만 — `SeriesTable.keyOf`). */
+  keyOf?: SeriesTable["keyOf"];
+  /** ADR-327 Phase 2 — 시점 `k` 의 원본 행 (`SeriesTable.rowsOf`). */
+  rowsOf: SeriesTable["rowsOf"];
 }
 
 export function bumpModel(ctx: CategoryContext): BumpModel | null {
@@ -594,6 +680,8 @@ export function bumpModel(ctx: CategoryContext): BumpModel | null {
     categories: table.categories,
     lines: table.names.map((name, s) => ({ name, ranks: rk[s], hi: s === hi })),
     maxRank: Math.max(table.names.length, ...rk.flat().filter(Number.isFinite)),
+    ...(table.keyOf ? { keyOf: table.keyOf } : {}),
+    rowsOf: table.rowsOf,
   };
 }
 
@@ -701,7 +789,19 @@ export function bumpScene(ctx: CategoryContext) {
       h: outer.h,
     },
     guide: { y0: r2(top), y1: r2(bottom) },
-    rows: [],
+    rows: model.rowsOf(k),
+    // (부분 = 그 시점의 항목 선 — 고르는 것은 선, key 는 [항목] — breakdown §3.)
+    ...partsOf(
+      model.keyOf
+        ? model.lines.flatMap((l, s): ChartTargetPart[] => {
+            const rank = l.ranks[k];
+            const key = Number.isFinite(rank) ? model.keyOf!(k, s) : undefined;
+            return key === undefined
+              ? []
+              : [{ selectKey: key, series: s, x: r2(xs(k)), y: r2(yr(rank)) }];
+          })
+        : [],
+    ),
     title: label,
     entries: model.lines
       .filter((l) => Number.isFinite(l.ranks[k]))

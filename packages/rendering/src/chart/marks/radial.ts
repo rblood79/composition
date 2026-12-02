@@ -61,6 +61,8 @@ export interface RadialRing {
   outer: number;
   slices: Array<{
     seriesIndex: number;
+    /** ADR-327 Phase 2 — 격자의 시리즈 자리 (`seriesIndex` 는 팔레트 번호). */
+    series: number;
     colorIndex: number;
     start: number;
     sweep: number;
@@ -200,6 +202,7 @@ export function buildRadialMarks(input: RadialMarkInput): RadialMarks {
       if (arc) marks.push(arc);
       slices.push({
         seriesIndex: band.series.seriesIndex,
+        series: grid.series.indexOf(band.series),
         colorIndex,
         start,
         sweep,

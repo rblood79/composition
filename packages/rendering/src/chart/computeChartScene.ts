@@ -6,6 +6,7 @@
  * 도 "Skia 가 기준" 도 아니고 이 함수가 기준이다 (ssot-hierarchy §1 D3 대칭).
  */
 import { chartRowKeyDiagnostics, withChartSelectKeys } from "./selection";
+import type { ChartSceneCell } from "./selection";
 import { buildSeriesDecor } from "./marks/seriesDecor";
 import type { SeriesPaths } from "./marks/seriesDecor";
 import { buildAxes } from "./axes";
@@ -24,7 +25,7 @@ import {
   polarCenterY,
   polarGeometry,
 } from "./budget";
-import { chartBrushMode, chartSyncGroup } from "./brushKinds";
+import { chartPropsWantTargets } from "./brushKinds";
 import type { ChartBudgetMetrics } from "./budget";
 import {
   CHART_TICK_COUNT,
@@ -77,6 +78,7 @@ import {
   firstReferenceValue,
   referenceValues,
   referenceXAt,
+  seriesCellRows,
   seriesLabel,
 } from "./series";
 import type { SeriesGrid } from "./series";
@@ -184,7 +186,22 @@ interface PolarSceneInput {
   formatValue: (raw: number) => string;
   /** 기준선 (radar = 원 · radial = 방사선) — 값 범위에도 들어간다. */
   referenceLines: readonly ResolvedReferenceLine[];
+  cell?: CellSink;
 }
+
+/**
+ * ADR-327 Phase 2 — 표식 칸 하나 (범주 × 격자 시리즈 자리) 를 모은다 — 선택을 켠 Chart 만 (`computeChartScene` 이
+ * 주지 않으면 모으지 않는다 — HC1). `whole` = 칸이 곧 대상 (산점도의 점).
+ */
+type CellSink = (
+  target: string,
+  ci: number,
+  si: number,
+  shape: ChartSceneCell["shape"],
+  whole?: boolean,
+) => void;
+
+const radians = (degrees: number) => (degrees * Math.PI) / 180;
 
 /**
  * ADR-207 — 극좌표 scene.
@@ -199,12 +216,7 @@ interface PolarSceneInput {
  */
 export function chartWantsTargets(props: ChartProps): boolean {
   return (
-    props.showTooltip ||
-    props.interactive === true ||
-    props.selectionMode === "single" ||
-    props.selectionMode === "multiple" ||
-    chartBrushMode(props) !== null ||
-    chartSyncGroup(props) !== "" ||
+    chartPropsWantTargets(props) ||
     // 배경 막대 (reaviz `GuideBar` — 가리킨 범주에만) 는 툴팁 없이도 보인다.
     (props.chartType === "bar" && chartBarStyle(props).guide)
   );
@@ -229,7 +241,12 @@ function bandTargets(
       const y0 = Math.max(r.y, plot.y);
       const x1 = Math.min(r.x + r.w, plot.x + plot.w);
       const y1 = Math.min(r.y + r.h, plot.y + plot.h);
-      target.rect = { x: x0, y: y0, w: r2(Math.max(0, x1 - x0)), h: r2(Math.max(0, y1 - y0)) };
+      target.rect = {
+        x: x0,
+        y: y0,
+        w: r2(Math.max(0, x1 - x0)),
+        h: r2(Math.max(0, y1 - y0)),
+      };
     }
   return { targets };
 }
@@ -307,6 +324,13 @@ function computePolarScene(
     });
     marks.push(...radar.marks);
     labels.push(...radar.labels);
+    if (input.cell)
+      radar.vertices.forEach((points, si) =>
+        points.forEach((point, ci) => {
+          if (grid.series[si]?.values.has(ci))
+            input.cell!(`band-${ci}`, ci, si, { x: point.x, y: point.y });
+        }),
+      );
     if (props.showDots) {
       radar.vertices.forEach((points, si) => {
         const dot = buildDotMarks(
@@ -339,6 +363,24 @@ function computePolarScene(
     marks.push(...radial.marks);
     labels.push(...radial.labels);
     radialRings = radial.rings;
+    if (input.cell)
+      for (const ring of radial.rings)
+        for (const slice of ring.slices)
+          input.cell(
+            `band-${ring.categoryIndex}`,
+            ring.categoryIndex,
+            slice.series,
+            {
+              arc: {
+                cx: center.x,
+                cy: center.y,
+                r0: ring.inner,
+                r1: ring.outer,
+                a0: radians(slice.start),
+                a1: radians(slice.start + slice.sweep),
+              },
+            },
+          );
   }
 
   const axes =
@@ -467,20 +509,28 @@ export function computeChartScene(
    */
   view?: { windowStart?: number; windowEnd?: number },
 ): ChartScene {
-  const scene = computeSceneOf(inputProps, rows, size, inputMetrics, view);
+  const selecting =
+    inputProps.selectionMode === "single" ||
+    inputProps.selectionMode === "multiple";
+  // (ADR-327 Phase 2 — 선택을 켠 Chart 만 표식 칸을 모은다: 대상 안 부분의 key · 히트 모양.)
+  const cells: ChartSceneCell[] | undefined = selecting ? [] : undefined;
+  const scene = computeSceneOf(
+    inputProps,
+    rows,
+    size,
+    inputMetrics,
+    view,
+    cells,
+  );
   // ADR-327 Decision 3 · 4 — key 열 (`idKey`) 을 고르거나 선택을 켠 Chart 만: 행 key 중복 진단 · 대상의 선택 key.
   //   둘 다 없으면 scene 그대로 (HC1).
-  if (
-    !inputProps.idKey &&
-    inputProps.selectionMode !== "single" &&
-    inputProps.selectionMode !== "multiple"
-  )
-    return scene;
+  if (!inputProps.idKey && !selecting) return scene;
   const props = resolveChartRoleDefaults(inputProps, rows);
   return withChartSelectKeys(
     props,
     rows,
     withRoleWarnings(scene, chartRowKeyDiagnostics(props, rows)),
+    cells,
   );
 }
 
@@ -490,6 +540,7 @@ function computeSceneOf(
   size: ChartSize,
   inputMetrics: ChartMetrics,
   view?: { windowStart?: number; windowEnd?: number },
+  cells?: ChartSceneCell[],
 ): ChartScene {
   const metrics = withChartPropMetrics(inputMetrics, inputProps);
   // ADR-312 Decision 8 — 값이 없는 역할은 기본 열 이름으로 읽는다 (역할 표 한 곳 — 두 consumer 공통).
@@ -564,6 +615,17 @@ function computeSceneOf(
   } = model.layout;
   const { ticks } = model;
   const withDiagnostics = diagnostics.length > 0 ? { diagnostics } : {};
+  const cell: CellSink | undefined =
+    cells &&
+    ((target, ci, si, shape, whole) =>
+      cells.push({
+        target,
+        series: si,
+        rows: seriesCellRows(grid, rows, props, ci, si),
+        column: grid.series[si]?.key ?? "",
+        shape,
+        ...(whole ? { whole: true as const } : {}),
+      }));
   // 설정 오류 (ADR-210) 는 데이터 유무보다 먼저다 — 잘못된 설정으로 그린 그림은
   //   "다른 뜻" 이라 아예 그리지 않는다. 진단은 scene 에 실어 UI 가 읽는다.
   if (!presentation.ok) {
@@ -627,6 +689,18 @@ function computeSceneOf(
       fontSize,
     });
     if (pie.marks.length === 0) return emptyScene(normalizedSize, outer);
+    if (cell && pie.hit)
+      for (const slice of pie.cells)
+        cell(`band-${slice.ci}`, slice.ci, slice.si, {
+          arc: {
+            cx: pie.hit.center.x,
+            cy: pie.hit.center.y,
+            r0: slice.r0,
+            r1: slice.r1,
+            a0: radians(slice.start),
+            a1: radians(slice.start + slice.sweep),
+          },
+        });
     return {
       size: normalizedSize,
       plot,
@@ -657,9 +731,27 @@ function computeSceneOf(
                 formatValue,
               })
             : null;
+        const { targets } = bandTargets(hover, grid);
+        // (누적 pie — 범주 대상의 히트에 그 범주를 그린 다른 고리 조각도: 어느 고리를 가리켜도 그 범주.)
+        for (const target of targets ?? []) {
+          const own = target.arc;
+          if (!own || !pie.hit) continue;
+          const ci = Number(target.id.slice("band-".length));
+          const arcs = pie.cells
+            .filter((c) => c.ci === ci && c.r0 !== own.r0)
+            .map((c) => ({
+              cx: own.cx,
+              cy: own.cy,
+              r0: c.r0,
+              r1: c.r1,
+              a0: radians(c.start),
+              a1: radians(c.start + c.sweep),
+            }));
+          if (arcs.length > 0) target.arcs = arcs;
+        }
         return {
           tooltip: props.showTooltip ? hover : null,
-          ...bandTargets(hover, grid),
+          ...(targets ? { targets } : {}),
         };
       })(),
       empty: false,
@@ -683,6 +775,7 @@ function computeSceneOf(
         labelText,
         formatValue,
         referenceLines: presentation.referenceLines,
+        ...(cell ? { cell } : {}),
       },
       diagnostics,
     );
@@ -783,6 +876,9 @@ function computeSceneOf(
     //   `isActive` 로 그 범주만 그린다.
     marks = [...withChartEffects(bar.marks, props), ...bar.ranges];
     labels = bar.labels;
+    if (cell)
+      for (const c of bar.cells)
+        cell(`band-${c.ci}`, c.ci, c.si, { rect: c.rect });
   } else if (cartesianType === "area") {
     const area = buildAreaMarks({
       grid,
@@ -804,6 +900,9 @@ function computeSceneOf(
     marks = withChartEffects(area.marks, props);
     seriesPaths = area;
     labels = area.labels;
+    if (cell)
+      for (const c of area.cells)
+        cell(`band-${c.ci}`, c.ci, c.si, { x: c.x, y: c.y });
     if (props.showDots)
       area.upper.forEach((points, si) => pushDots(points, si));
   } else if (cartesianType === "line") {
@@ -826,6 +925,15 @@ function computeSceneOf(
     marks = withChartEffects(line.marks, props);
     seriesPaths = line;
     labels = line.labels;
+    if (cell)
+      for (let si = 0; si < grid.series.length; si++)
+        for (const point of seriesAxialPoints(grid, si, band, value)) {
+          const at = toScreen(props.orientation, point);
+          cell(`band-${point.categoryIndex}`, point.categoryIndex, si, {
+            x: at.x,
+            y: at.y,
+          });
+        }
     if (props.showDots) {
       for (let si = 0; si < grid.series.length; si++) {
         pushDots(
@@ -964,6 +1072,7 @@ function computeSceneOf(
             props,
             metrics.pointRadius,
             formatValue,
+            cell,
           ),
         };
       const hover = buildBandTooltip({
@@ -1010,14 +1119,17 @@ function scatterTargets(
   props: ChartProps,
   pointRadius: number,
   formatValue: (raw: number) => string,
+  cell?: CellSink,
 ): ChartTarget[] {
   const targets: ChartTarget[] = [];
   grid.series.forEach((series, si) => {
     for (const point of seriesAxialPoints(grid, si, band, value)) {
       const at = toScreen(props.orientation, point);
       const ci = point.categoryIndex;
+      const id = `point-${si}-${ci}`;
+      cell?.(id, ci, si, { x: at.x, y: at.y }, true);
       targets.push({
-        id: `point-${si}-${ci}`,
+        id,
         x: at.x,
         y: at.y,
         reach: pointRadius + 4,

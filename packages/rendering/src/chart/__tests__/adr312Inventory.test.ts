@@ -289,8 +289,16 @@ const CURRENT: Record<string, Current> = {
 };
 
 const size = { width: 480, height: 320 };
-const same = (a: ChartScene, b: ChartScene) =>
-  JSON.stringify(a) === JSON.stringify(b);
+/**
+ * 그림이 같은가 — 대상의 원본 행 번호 (`ChartTarget.rows`) 는 행 집합을 따라 바뀌어 빼고 본다 (ADR-327 Phase 2 —
+ * 범주 열 대상도 행을 싣는다. 그림이 아니다).
+ */
+const drawn = (scene: ChartScene) =>
+  JSON.stringify({
+    ...scene,
+    targets: scene.targets?.map(({ rows: _rows, ...target }) => target),
+  });
+const same = (a: ChartScene, b: ChartScene) => drawn(a) === drawn(b);
 
 function sceneTexts(scene: ChartScene): string[] {
   const out: string[] = [];

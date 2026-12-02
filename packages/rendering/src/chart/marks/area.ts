@@ -86,6 +86,8 @@ export interface AreaMarks {
   /** 시리즈별 위 경계 화면 좌표 — 점 표시(dots)가 여기 찍힌다. */
   upper: ScreenPoint[][];
   labels: TextMark[];
+  /** ADR-327 Phase 2 — 범주 점마다 (범주 · 격자 시리즈 자리 · 위 경계 점) — 선택 부분의 히트 모양. */
+  cells: { ci: number; si: number; x: number; y: number }[];
 }
 
 interface AreaBand {
@@ -236,6 +238,7 @@ export function buildAreaMarks(input: AreaMarkInput): AreaMarks {
   const seriesOf: number[] = [];
   const outlines: (AreaOutline | null)[] = [];
   const upperPoints: ScreenPoint[][] = [];
+  const cells: AreaMarks["cells"] = [];
   const labels: TextMark[] = [];
   const stack = resolveAreaStack(grid, stackMode, curve);
   const [lo, hi] = [Math.min(d0, d1), Math.max(d0, d1)];
@@ -401,6 +404,9 @@ export function buildAreaMarks(input: AreaMarkInput): AreaMarks {
     );
     const upper = bands.map((b) => toScreen(orientation, b.upper));
     upperPoints.push(upper);
+    upper.forEach((point, i) =>
+      cells.push({ ci: bands[i]!.categoryIndex, si, x: point.x, y: point.y }),
+    );
     if (showValueLabels) {
       upper.forEach((point, i) => {
         const label = pointValueLabel(
@@ -420,5 +426,5 @@ export function buildAreaMarks(input: AreaMarkInput): AreaMarks {
     }
   }
 
-  return { marks, seriesOf, outlines, upper: upperPoints, labels };
+  return { marks, seriesOf, outlines, upper: upperPoints, labels, cells };
 }

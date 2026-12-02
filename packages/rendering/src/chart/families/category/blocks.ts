@@ -9,9 +9,11 @@ import { approxTextWidth, linearScale, r2 } from "../../scales";
 import type {
   AxisScene,
   ChartTarget,
+  ChartTargetPart,
   LineMark,
   Mark,
   PathMark,
+  Rect,
   TextMark,
 } from "../../types";
 import { fieldKey, readLabel, readNumber, requireField } from "../fields";
@@ -38,7 +40,7 @@ import {
 } from "./common";
 import { pct } from "./bars";
 import { chartSeriesLookup, chartSeriesItems } from "../../seriesItems";
-import { columnsMode, seriesTable } from "./lines";
+import { columnsMode, partsOf, seriesTable, type SeriesTable } from "./lines";
 
 // ── marimekko ──────────────────────────────────────────────────────────────
 
@@ -338,6 +340,13 @@ export interface SkylineModel {
   labels: string[];
   back: { names: string[]; colors: number[]; values: number[][] };
   front: { names: string[]; colors: number[]; values: number[][] };
+  /** ADR-327 Phase 2 — 기간 `k` 의 원본 행 (`SeriesTable.rowsOf`). */
+  rowsOf: SeriesTable["rowsOf"];
+  /**
+   * ADR-327 Phase 2 — 기간 `k` 의 뒷줄 계열 `s` 블록의 선택 key (선택을 켠 Chart 만). 앞줄 (`frontFields`) 은 같은 범주의
+   * 다른 값 열이라 선택 단위가 아니다 (breakdown §3 — 표식 = 범주 × 시리즈).
+   */
+  keyOf?: SeriesTable["keyOf"];
 }
 
 /** 뒷줄 = 시리즈 격자 (group: color · columns: valueFields), 앞줄 = `frontFields` (범주마다 합). */
@@ -374,6 +383,8 @@ export function skylineModel(ctx: CategoryContext): SkylineModel | null {
       colors: frontKeys.map((_, j) => (table.names.length + j) % n),
       values: front,
     },
+    rowsOf: table.rowsOf,
+    ...(table.keyOf ? { keyOf: table.keyOf } : {}),
   };
 }
 
@@ -639,6 +650,8 @@ export function skylineScene(ctx: CategoryContext) {
     values: readonly number[],
     colors: readonly number[],
     hatch: boolean,
+    /** ADR-327 Phase 2 — 칸 (계열 `j`) 의 앞면 상자 — 선택 부분의 히트 모양. */
+    onFace?: (j: number, rect: Rect) => void,
   ) => {
     const dx = g.d * COS;
     const dy = -g.d * SIN;
@@ -649,6 +662,12 @@ export function skylineScene(ctx: CategoryContext) {
       if (c > prev) {
         const y0 = g.base - prev;
         const y1 = g.base - c;
+        onFace?.(j, {
+          x: r2(g.x),
+          y: r2(y1),
+          w: r2(g.w),
+          h: r2(y0 - y1),
+        });
         marks.push(
           poly(
             [
@@ -728,7 +747,20 @@ export function skylineScene(ctx: CategoryContext) {
   for (let i = 0; i < L.shown; i++) {
     // 기간을 가리키면 그 기간의 기둥 (앞 · 뒤) 이 밝아진다 (hover 강조 — 사용자 2026-11-30).
     const from = marks.length;
-    prism(geom(i, "back"), L.back[i], model.back.colors, hatched("back"));
+    const parts: ChartTargetPart[] = [];
+    prism(
+      geom(i, "back"),
+      L.back[i],
+      model.back.colors,
+      hatched("back"),
+      L.merge === 1 && model.keyOf
+        ? (j, rect) => {
+            const key = model.keyOf!(i, j);
+            if (key !== undefined)
+              parts.push({ selectKey: key, series: j, rect });
+          }
+        : undefined,
+    );
     if (hasFront)
       prism(geom(i, "front"), L.front[i], model.front.colors, hatched("front"));
     for (let k = from; k < marks.length; k++) {
@@ -783,7 +815,13 @@ export function skylineScene(ctx: CategoryContext) {
         w: r2(L.s),
         h: r2(outer.y + outer.h - wallTop),
       },
-      rows: [],
+      rows: (() => {
+        const [a, end] = groupRange(i, n, L.merge);
+        const out: number[] = [];
+        for (let k = a; k < end; k++) out.push(...model.rowsOf(k));
+        return out;
+      })(),
+      ...partsOf(parts),
       title: periods[i],
       entries,
     });

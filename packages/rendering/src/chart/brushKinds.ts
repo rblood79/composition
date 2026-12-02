@@ -31,3 +31,29 @@ export function chartSyncGroup(
     ? props.syncId
     : "";
 }
+
+/**
+ * ADR-327 Phase 2 (breakdown §5 「대상 생성 조건」) — scene 이 hover · 키보드 · 선택 대상 (`ChartScene.targets`) 을 내는가:
+ * 툴팁 · 선택 · 규칙 (`interactive` — DOM host 가 준다) · 범위 선택 · 동기화. 종류마다 더하는 조건 (bar 배경 막대 ·
+ * family 의 focus 표식) 은 그 자리에서 더한다. Canvas 는 대상을 읽지 않는다.
+ */
+export function chartPropsWantTargets(
+  props: Pick<
+    ChartProps,
+    | "chartType"
+    | "showTooltip"
+    | "interactive"
+    | "selectionMode"
+    | "brush"
+    | "syncId"
+  >,
+): boolean {
+  return (
+    props.showTooltip ||
+    props.interactive === true ||
+    props.selectionMode === "single" ||
+    props.selectionMode === "multiple" ||
+    chartBrushMode(props) !== null ||
+    chartSyncGroup(props) !== ""
+  );
+}

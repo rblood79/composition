@@ -43,7 +43,7 @@ import {
   seriesLegend,
   type CategoryContext,
 } from "./common";
-import { columnsMode, seriesTable } from "./lines";
+import { columnsMode, partsOf, seriesTable, tableParts } from "./lines";
 import { chartSeriesItems, chartSeriesLookup } from "../../seriesItems";
 import { shapeFillGradient } from "../../marks/gradientStops";
 
@@ -434,7 +434,15 @@ export function radialAreaScene(ctx: CategoryContext) {
         a0: ((angleOf(k) - half) * Math.PI) / 180,
         a1: ((angleOf(k) + half) * Math.PI) / 180,
       },
-      rows: [],
+      rows: table.rowsOf(k),
+      ...partsOf(
+        tableParts(table, k, (s) => {
+          const v = table.values[s]?.[k];
+          if (v === undefined || !Number.isFinite(v)) return null;
+          const at = polarPoint(cx, cy, y(v), angleOf(k));
+          return { x: r2(at.x), y: r2(at.y) };
+        }),
+      ),
       // 묶은 구간이면 제목이 그 범위 (값은 구간 평균 — 첫 범주의 값으로 읽히지 않게, Codex 수리 검증).
       title:
         table.spans && table.spans[k][0] !== table.spans[k][1]
@@ -866,6 +874,23 @@ export function radialColumnScene(ctx: CategoryContext) {
         a0: w0 * DEG,
         a1: w1 * DEG,
       },
+      ...partsOf(
+        tableParts(table, k, (s) => {
+          const v = table.values[s]?.[k];
+          if (v === undefined || !Number.isFinite(v)) return null;
+          const a0 = w0 + part * s;
+          return {
+            arc: {
+              cx: r2(cx),
+              cy: r2(cy),
+              r0: r2(inner),
+              r1: r2(y(v)),
+              a0: a0 * DEG,
+              a1: (a0 + part) * DEG,
+            },
+          };
+        }),
+      ),
       ...(guides.length > 0
         ? {
             guideBar: {
@@ -875,7 +900,7 @@ export function radialColumnScene(ctx: CategoryContext) {
             },
           }
         : {}),
-      rows: [],
+      rows: table.rowsOf(k),
       title:
         table.spans && table.spans[k][0] !== table.spans[k][1]
           ? `${table.spans[k][0]} – ${table.spans[k][1]} (avg)`

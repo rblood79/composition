@@ -104,6 +104,11 @@ export interface PieHit {
     start: number;
     sweep: number;
     raw: number;
+    /**
+     * 이 조각의 반지름 — `center` 의 고리 (처음 그린 고리) 에 없는 범주 (누적 pie — 그 범주는 안쪽 고리에서 처음 그려진
+     * 조각이 히트, ADR-327 Phase 2) 와 explode 로 바깥 반지름이 고리보다 작은 조각만.
+     */
+    ring?: { inner: number; outer: number };
   }>;
 }
 
@@ -116,6 +121,18 @@ export interface PieMarks {
   /** 안쪽 링의 값 라벨 · 가운데 합계 */
   labels: TextMark[];
   hit: PieHit | null;
+  /**
+   * ADR-327 Phase 2 — 조각마다 (범주 · 격자 시리즈 자리 = 고리 · 반지름 · 각도 (도 — 12 시 = 0, 시계 방향)) — 누적
+   * pie 의 선택 부분 히트 모양.
+   */
+  cells: {
+    ci: number;
+    si: number;
+    r0: number;
+    r1: number;
+    start: number;
+    sweep: number;
+  }[];
 }
 
 /** 링 사이 간격 — 붙여 그리면 두 링의 경계가 조각 경계처럼 보인다. */
@@ -438,6 +455,9 @@ export function buildPieMarks(input: PieMarkInput): PieMarks {
   let leaders: PathMark[] = [];
   let outsideLabels: TextMark[] = [];
   let hit: PieHit | null = null;
+  const cells: PieMarks["cells"] = [];
+  let hitRing = -1;
+  const hitCategories = new Set<number>();
 
   const cx = plot.x + plot.w / 2;
   const cy = plot.y + plot.h / 2;
@@ -446,7 +466,7 @@ export function buildPieMarks(input: PieMarkInput): PieMarks {
   const outerRadius = pieOuterRadius(plot, fontSize, showValueLabels);
   const outside: PieLabelSlice[] = [];
   if (outerRadius <= 0 || grid.series.length === 0)
-    return { marks, leaders, outsideLabels, labels, hit };
+    return { marks, leaders, outsideLabels, labels, hit, cells };
 
   const holeRatio = Math.min(Math.max(innerRadius, 0), 90) / 100;
   const holeRadius = r2(outerRadius * holeRatio);
@@ -468,7 +488,8 @@ export function buildPieMarks(input: PieMarkInput): PieMarks {
       ringCount > 1 ? ringOuter - ringBand + RING_GAP : holeRadius;
     if (ringOuter - ringInner <= 0) continue;
 
-    if (si === 0) {
+    if (!hit) {
+      hitRing = si;
       hit = {
         center: {
           x: r2(cx),
@@ -519,12 +540,25 @@ export function buildPieMarks(input: PieMarkInput): PieMarks {
             shape.cornerRadius,
           );
       const midAngle = angle + sweep / 2;
-      if (si === 0 && hit) {
+      cells.push({
+        ci: slice.categoryIndex,
+        si,
+        r0: r2(ringInner),
+        // (explode — 그린 조각의 바깥 반지름. 고리 바깥까지 잡으면 조각 밖 빈 자리가 히트다.)
+        r1: r2(sliceOuter),
+        start: angle,
+        sweep,
+      });
+      if (hit && (si === hitRing || !hitCategories.has(slice.categoryIndex))) {
+        hitCategories.add(slice.categoryIndex);
         hit.slices.push({
           categoryIndex: slice.categoryIndex,
           start: angle,
           sweep,
           raw: slice.raw,
+          ...(si === hitRing && sliceOuter === ringOuter
+            ? {}
+            : { ring: { inner: r2(ringInner), outer: r2(sliceOuter) } }),
         });
       }
       angle += sweep;
@@ -579,7 +613,7 @@ export function buildPieMarks(input: PieMarkInput): PieMarks {
   }
 
   if (marks.length === 0)
-    return { marks, leaders, outsideLabels, labels, hit: null };
+    return { marks, leaders, outsideLabels, labels, hit: null, cells };
   if (outside.length > 0) {
     const placed = pieOutsideLabels({
       cx,
@@ -617,5 +651,5 @@ export function buildPieMarks(input: PieMarkInput): PieMarks {
     );
   }
 
-  return { marks, leaders, outsideLabels, labels, hit };
+  return { marks, leaders, outsideLabels, labels, hit, cells };
 }

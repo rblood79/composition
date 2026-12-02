@@ -458,6 +458,27 @@ export function rowCategoryLabel(
   return toLabel(readField(row, props.dimension));
 }
 
+/**
+ * ADR-327 Phase 2 — 격자 칸 (범주 `ci` × 시리즈 자리 `si`) 의 원본 행: 범주의 행 (`rowsAt`) 중 그 시리즈의 행
+ * (`buildSeriesGrid` 와 같은 읽기 — columns 형태 · 시리즈 없음은 범주의 행 모두). 선택 key · 선택 칠이 읽는다.
+ */
+export function seriesCellRows(
+  grid: Pick<SeriesGrid, "rowsAt" | "series">,
+  rows: readonly ChartRow[],
+  props: Pick<ChartProps, "color" | "dataMode">,
+  ci: number,
+  si: number,
+): readonly number[] {
+  const at = grid.rowsAt?.[ci] ?? [];
+  const series = grid.series[si];
+  if (!series || props.dataMode === "columns") return at;
+  return at.filter((r) => {
+    const row = rows[r];
+    const key = props.color && row ? toLabel(readField(row, props.color)) : "";
+    return key === series.key;
+  });
+}
+
 /** 시리즈 표시명 — 설정 label (빈 문자열 포함) > 원본 키 > 기본 이름. */
 export function seriesLabel(series: SeriesData, fallback: string): string {
   return series.label ?? (series.key || fallback);

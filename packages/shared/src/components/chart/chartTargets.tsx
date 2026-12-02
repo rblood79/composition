@@ -123,14 +123,27 @@ export function hitChartTarget(
     }
     if (target.arc) {
       // 고리 조각 안 (반지름 · 각도 — 12 시 = 0, 시계 방향). 12 시 앞에서 시작하는 호 (gauge 시작 −120°) 는
-      //   음수 각도라 한 바퀴 뺀 각도도 본다.
-      const { cx, cy, r0, r1, a0, a1 } = target.arc;
-      const d = Math.hypot(x - cx, y - cy);
+      //   음수 각도라 한 바퀴 뺀 각도도 본다. 누적 pie 는 같은 범주의 다른 고리 조각 (`arcs`) 도 이 대상이다.
       const tau = Math.PI * 2;
-      const a = (Math.atan2(x - cx, cy - y) + tau) % tau;
-      const within = (v: number) => v >= a0 && v <= a1;
-      // (ADR-327 Phase 2 — a radar sector past 12 o'clock ends above one turn: the angle a turn up too.)
-      if (d >= r0 && d <= r1 && (within(a) || within(a - tau) || within(a + tau))) {
+      const inArc = ({
+        cx,
+        cy,
+        r0,
+        r1,
+        a0,
+        a1,
+      }: NonNullable<ChartTarget["arc"]>) => {
+        const d = Math.hypot(x - cx, y - cy);
+        const a = (Math.atan2(x - cx, cy - y) + tau) % tau;
+        const within = (v: number) => v >= a0 && v <= a1;
+        // (ADR-327 Phase 2 — a radar sector past 12 o'clock ends above one turn: the angle a turn up too.)
+        return (
+          d >= r0 &&
+          d <= r1 &&
+          (within(a) || within(a - tau) || within(a + tau))
+        );
+      };
+      if (inArc(target.arc) || (target.arcs ?? []).some(inArc)) {
         best = i;
         bestDistance = -1;
       }
@@ -169,7 +182,6 @@ export function hitChartTarget(
   if (dot >= 0) return dot;
   return best;
 }
-
 
 /**
  * 가리킨 대상 — 포인터 (판정 `hitChartTarget`) · 방향키 (배열 순서, 끝에서 돌아간다) · Esc (지운다). `keys` 가 먼저

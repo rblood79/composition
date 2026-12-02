@@ -12,6 +12,7 @@
  * 값 = 첫 행의 `metric` (gauge 와 같은 모델 — `valueMin` · `valueMax`). 칸 수 = `columns` (waffle 과 나눠 쓰는 키 — 기본
  * 10 같음), 칸 사이 = `barGap` (막대와 나눠 쓰는 키 — binding 기본값 없음, 코드 기본 15).
  */
+import { chartPropsWantTargets } from "../brushKinds";
 import { barRectPath } from "../marks/bar";
 import { r2 } from "../scales";
 import {
@@ -113,7 +114,7 @@ export function meterScene(
     legend: null,
     tooltip: null,
     empty: false,
-    targets: props.showTooltip
+    targets: chartPropsWantTargets(props)
       ? [
           {
             id: "value",

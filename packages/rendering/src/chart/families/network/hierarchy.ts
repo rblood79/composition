@@ -19,6 +19,8 @@ export interface TreeNode {
   /** 잎이 모은 원본 행 (같은 경로의 행 여러 개는 한 잎에 합산). */
   rows: number[];
   index: number;
+  /** 부모에서 끝난 행을 모은 잎 (`buildTree` 가 만든다 — 이름은 부모와 같다). */
+  ended?: true;
 }
 
 export interface Box {
@@ -97,6 +99,7 @@ export function buildTree(
         children: [],
         rows: n.rows,
         index: n.children.length,
+        ended: true,
       });
       n.rows = [];
     }
@@ -217,4 +220,21 @@ export function partitionAngles(
   };
   walk(root, a0, a1);
   return out;
+}
+
+/**
+ * ADR-327 Phase 2 (breakdown §3 「노드 · 가지 key」) — 노드의 선택 key: 뿌리에서 그 노드까지 이름 배열의 JSON (뿌리 제외 ·
+ * 빈 경로 단계는 트리가 빼므로 없다). 부모에서 끝난 행을 모은 잎 (`ended` — `buildTree`) 은 부모 경로 + `""` — 부모 가지
+ * key 와 갈린다. id 의 끝 글자로 가르지 않는다 — 이름이 `/` 로 끝나는 진짜 노드 (`A/`) 가 있다.
+ */
+export function treePathKey(node: TreeNode): string {
+  const path: string[] = [];
+  if (node.ended) path.push("");
+  for (
+    let n: TreeNode | null = node.ended ? node.parent : node;
+    n && n.parent;
+    n = n.parent
+  )
+    path.push(n.label);
+  return JSON.stringify(path.reverse());
 }

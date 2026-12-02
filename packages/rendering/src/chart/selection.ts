@@ -12,6 +12,7 @@
  * 역할 표 · 필드 참조만 읽는다 (family chunk 를 부르지 않는다) — 패널이 첫 화면에서 항목 필드를 읽어도 계산 코드가
  * 번들에 들지 않는다 (HC4).
  */
+import { chartPropsWantTargets } from "./brushKinds";
 import { fieldKey, readLabel } from "./fieldRef";
 import {
   chartActiveForm,
@@ -26,6 +27,7 @@ import type {
   ChartRow,
   ChartScene,
   ChartTarget,
+  ChartTargetPart,
 } from "./types";
 
 type RoleKey = ChartRoleDef["key"];
@@ -46,6 +48,11 @@ export interface ChartSelectSpec {
    * 가리켜 흐름 key 를 내지 않는다 (노드 이름 key 는 표식 identity 와 같이 Phase 2).
    */
   nodeTargets?: string;
+  /**
+   * 계층 (treemap · sunburst) — 대상이 제 key (트리 경로 — `treePathKey`) 를 싣고, 항목은 그 대상의 행을 합친다 (가지는
+   * 잎 여럿의 행이라 행의 group key 로는 못 고른다 — breakdown §3 「노드 · 가지 key」).
+   */
+  targetKeys?: true;
 }
 
 const refsOf = (value: unknown): readonly unknown[] =>
@@ -95,6 +102,9 @@ const SELECT_ROLES: Partial<Record<string, readonly RoleKey[]>> = {
   ridgeline: ["dimension"],
 };
 
+/** 대상이 제 key 를 싣는 계층 종류 (`network/tree.ts`). */
+const TARGET_KEYS: ReadonlySet<string> = new Set(["treemap", "sunburst"]);
+
 /** 흐름 그림의 노드 대상 id 앞머리 (`network/links.ts`). */
 const NODE_TARGETS: Partial<Record<string, string>> = {
   sankey: "node-",
@@ -121,6 +131,8 @@ export function chartSelectSpec(props: ChartProps): ChartSelectSpec {
   const roles = SELECT_ROLES[props.chartType] ?? form.key;
   const nodes = NODE_TARGETS[props.chartType];
   if (nodes) return { kind: "group", roles, nodeTargets: nodes };
+  if (TARGET_KEYS.has(props.chartType))
+    return { kind: "group", roles, targetKeys: true };
   return form.id === "columns"
     ? { kind: "group", roles, byColumn: true }
     : { kind: "group", roles };
@@ -161,7 +173,9 @@ export function chartRowKeys(
 }
 
 /** 선택 · key 열이 켜진 Chart 인가 — 꺼져 있으면 scene 은 지금과 같다 (HC1). */
-const selecting = (props: ChartProps): boolean =>
+export const chartSelecting = (
+  props: Pick<ChartProps, "selectionMode">,
+): boolean =>
   props.selectionMode === "single" || props.selectionMode === "multiple";
 
 /**
@@ -172,7 +186,7 @@ export function chartRowKeyDiagnostics(
   inputProps: ChartProps,
   rows: readonly ChartRow[],
 ): ChartDiagnostic[] {
-  if (!inputProps.idKey && !selecting(inputProps)) return [];
+  if (!inputProps.idKey && !chartSelecting(inputProps)) return [];
   const props = resolveChartRoleDefaults(inputProps, rows);
   if (chartSelectSpec(props).kind !== "row") return [];
   const seen = new Set<string>();
@@ -202,7 +216,7 @@ function groupKeyOf(row: ChartRow, columns: readonly string[]): string {
  */
 export function chartTargetSelectKey(
   spec: ChartSelectSpec,
-  target: Pick<ChartTarget, "id" | "rows">,
+  target: Pick<ChartTarget, "id" | "rows" | "title" | "selectKey">,
   rows: readonly ChartRow[],
   rowKeys: readonly string[],
   columns: readonly string[] | null,
@@ -218,13 +232,14 @@ export function chartTargetSelectKey(
       return target.rows.every((r) => rowKeys[r] === key) ? key : undefined;
     }
     case "group": {
+      // (계층 — 대상이 싣고 온 트리 경로 key. 노드 — [노드 이름] (제목이 노드 이름이다 — `network/links.ts`).)
+      if (spec.targetKeys) return target.selectKey;
       if (
-        spec.byColumn ||
-        columns === null ||
-        target.rows.length === 0 ||
-        (spec.nodeTargets !== undefined &&
-          target.id.startsWith(spec.nodeTargets))
+        spec.nodeTargets !== undefined &&
+        target.id.startsWith(spec.nodeTargets)
       )
+        return JSON.stringify([target.title]);
+      if (spec.byColumn || columns === null || target.rows.length === 0)
         return undefined;
       const first = rows[target.rows[0]!];
       if (!first) return undefined;
@@ -240,6 +255,58 @@ export function chartTargetSelectKey(
 }
 
 /**
+ * ADR-327 Phase 2 — 격자 칸 (범주 × 시리즈) 의 선택 key. `cellRows` = 그 칸의 원본 행 (`seriesCellRows`), `column` = 그
+ * 칸의 시리즈 원본 키 (columns 형태의 값 열 이름). 칸의 행이 한 표식일 때만 key 가 있다 — 모든 행의 key 가 같아야
+ * 한다. 집계 bucket · 기타 · 다른 표기가 합쳐진 시간 범주처럼 여러 표식을 합친 칸은 없다 (칠 규칙 2). 부분 key ·
+ * 선택 칠 · `!item` (`chartItemsOf`) 이 이 한 함수를 읽는다. 선택 단위가 칸이 아닌 형태 (계산 · 대상 하나) 는 null.
+ */
+export function chartCellKeys(
+  props: ChartProps,
+  rows: readonly ChartRow[],
+):
+  ((cellRows: readonly number[], column: string) => string | undefined) | null {
+  const spec = chartSelectSpec(props);
+  if (spec.kind === "row") {
+    const keys = chartRowKeys(props, rows);
+    return (cellRows, column) => {
+      if (cellRows.length === 0) return undefined;
+      const key = keys[cellRows[0]!];
+      if (key === undefined || !cellRows.every((r) => keys[r] === key))
+        return undefined;
+      return spec.byColumn ? JSON.stringify([key, column]) : key;
+    };
+  }
+  if (spec.kind !== "group") return null;
+  const columns = groupColumns(props, spec.roles ?? []);
+  return (cellRows, column) => {
+    if (cellRows.length === 0) return undefined;
+    const first = rows[cellRows[0]!];
+    if (!first) return undefined;
+    const key = groupKeyOf(first, columns);
+    if (
+      !cellRows.every((r) => {
+        const row = rows[r];
+        return row !== undefined && groupKeyOf(row, columns) === key;
+      })
+    )
+      return undefined;
+    return spec.byColumn
+      ? JSON.stringify([...(JSON.parse(key) as unknown[]), column])
+      : key;
+  };
+}
+
+/** ADR-327 Phase 2 — scene 이 모은 칸 하나 (부분의 히트 모양 · 그 칸의 원본 행). `whole` = 칸이 곧 대상 (산점도 점). */
+export interface ChartSceneCell {
+  target: string;
+  series: number;
+  rows: readonly number[];
+  column: string;
+  whole?: true;
+  shape: Omit<ChartTargetPart, "selectKey" | "series">;
+}
+
+/**
  * scene 의 대상에 선택 key 를 싣는다 — 선택을 켠 Chart 만 (`selectionMode` single · multiple). 꺼져 있으면 scene
  * 그대로 (HC1). `props` 는 scene 을 계산한 것 (역할 기본값을 푼 것) 이다.
  */
@@ -247,16 +314,32 @@ export function withChartSelectKeys(
   props: ChartProps,
   rows: readonly ChartRow[],
   scene: ChartScene,
+  /** ADR-327 Phase 2 — 기존 7 종류의 칸 (대상 안 부분 · 산점도 점). 없으면 대상 key 만. */
+  cells?: readonly ChartSceneCell[],
 ): ChartScene {
-  if (!selecting(props) || !scene.targets?.length) return scene;
+  if (!chartSelecting(props) || !scene.targets?.length) return scene;
   const spec = chartSelectSpec(props);
   if (spec.kind === "none") return scene;
   const rowKeys = spec.kind === "row" ? chartRowKeys(props, rows) : [];
   const columns =
     spec.kind === "group" ? groupColumns(props, spec.roles ?? []) : null;
+  const cellKey = cells?.length ? chartCellKeys(props, rows) : null;
+  const byTarget = new Map<string, ChartSceneCell[]>();
+  if (cellKey)
+    for (const cell of cells!) {
+      const list = byTarget.get(cell.target);
+      if (list) list.push(cell);
+      else byTarget.set(cell.target, [cell]);
+    }
   return {
     ...scene,
     targets: scene.targets.map((target) => {
+      const own = byTarget.get(target.id);
+      // (칸이 곧 대상 — 산점도의 점: key 는 그 칸의 것. columns 형태의 [행 key, 열 이름] 도.)
+      if (own?.[0]?.whole) {
+        const key = cellKey!(own[0].rows, own[0].column);
+        return key === undefined ? target : { ...target, selectKey: key };
+      }
       const selectKey = chartTargetSelectKey(
         spec,
         target,
@@ -264,7 +347,18 @@ export function withChartSelectKeys(
         rowKeys,
         columns,
       );
-      return selectKey === undefined ? target : { ...target, selectKey };
+      const parts: ChartTargetPart[] = [];
+      for (const cell of own ?? []) {
+        const key = cellKey!(cell.rows, cell.column);
+        if (key !== undefined)
+          parts.push({ selectKey: key, series: cell.series, ...cell.shape });
+      }
+      if (selectKey === undefined && parts.length === 0) return target;
+      return {
+        ...target,
+        ...(selectKey !== undefined ? { selectKey } : {}),
+        ...(parts.length > 0 ? { parts } : {}),
+      };
     }),
   };
 }
@@ -325,10 +419,10 @@ export function chartItemsOf(
   const want = wanted === "all" ? undefined : new Set(wanted);
   // (수리 검증 M3 — the rows the drawn marks stand for: a row no mark drew (a map point off the
   //  globe) is no item — a scene that drew no mark has none (수리 검증 2). Without a drawn scene
-  //  (not drawn yet), or one that makes no targets (the tooltip off — Phase 2 makes them for
-  //  selection) every row.)
+  //  (not drawn yet), or one that makes no targets (no tooltip, selection, rule, range select or
+  //  sync — `chartPropsWantTargets`) every row.)
   const drawnRows =
-    targets && (targets.length || props.showTooltip)
+    targets && (targets.length > 0 || chartPropsWantTargets(props))
       ? new Set(targets.flatMap((target) => target.rows))
       : undefined;
   const drawn = (i: number) => !drawnRows || drawnRows.has(i);
@@ -374,23 +468,47 @@ export function chartItemsOf(
       const roles = spec.roles ?? [];
       const columns = groupColumns(props, roles);
       const add = additiveColumns(props, roles);
+      // (노드 · 가지 · 계층의 잎 — 고른 key 의 대상이 든 행을 합친 항목 하나. 키 역할 열은 그 행에서 값이 모두 같은 것만
+      //  (breakdown §3). `"all"` 은 그린 표식 (흐름 · 잎) 만 — 아래 묶음.)
+      const out: Record<string, unknown>[] = [];
+      let rest = want;
+      if (want && targets && (spec.targetKeys || spec.nodeTargets)) {
+        rest = new Set(want);
+        for (const target of targets) {
+          const key = target.selectKey;
+          if (key === undefined || !rest.has(key) || target.rows.length === 0)
+            continue;
+          if (
+            !spec.targetKeys &&
+            !target.id.startsWith(spec.nodeTargets as string)
+          )
+            continue;
+          rest.delete(key);
+          const same = columns.filter((col) => {
+            const first = readLabel(rows[target.rows[0]!] ?? {}, col);
+            return target.rows.every(
+              (r) => readLabel(rows[r] ?? {}, col) === first,
+            );
+          });
+          out.push(mergedItem(rows, target.rows, same, add));
+        }
+        if (spec.targetKeys || rest.size === 0) return out;
+      }
       if (spec.byColumn) {
         // columns 형태 — 범주 × 값 열 (key = [범주 값…, 열 이름]).
-        const out: Record<string, unknown>[] = [];
         const groups = groupRows(rows, columns);
         for (const [key, indices] of groups) {
           if (!indices.some(drawn)) continue;
           for (const col of add) {
             const columnKey = JSON.stringify([...JSON.parse(key), col]);
-            if (want && !want.has(columnKey)) continue;
+            if (rest && !rest.has(columnKey)) continue;
             out.push(mergedItem(rows, indices, columns, [col]));
           }
         }
         return out;
       }
-      const out: Record<string, unknown>[] = [];
       for (const [key, indices] of groupRows(rows, columns))
-        if ((!want || want.has(key)) && indices.some(drawn))
+        if ((!rest || rest.has(key)) && indices.some(drawn))
           out.push(mergedItem(rows, indices, columns, add));
       return out;
     }

@@ -11,6 +11,7 @@
  * → 예산 (줄 수) → 기하 (크기 의존) 순서다.
  */
 import { areaFillGradient } from "../marks/area";
+import { chartPropsWantTargets } from "../brushKinds";
 import { highlightSet } from "../highlight";
 import { placeLegend } from "../legend";
 import { chartFrame } from "../frame";
@@ -713,7 +714,7 @@ function gaugeScene(
     legend: null,
     tooltip: null,
     empty: false,
-    targets: props.showTooltip ? targets : [],
+    targets: chartPropsWantTargets(props) ? targets : [],
     ...(input.diagnostics.length > 0 ? { diagnostics: input.diagnostics } : {}),
   };
 }
@@ -1010,7 +1011,7 @@ function bulletScene(
     legend: null,
     tooltip: null,
     empty: false,
-    targets: props.showTooltip ? targets : [],
+    targets: chartPropsWantTargets(props) ? targets : [],
     ...(input.diagnostics.length > 0 ? { diagnostics: input.diagnostics } : {}),
   };
 }
@@ -1355,7 +1356,7 @@ function dumbbellScene(
     legend: placed.legend,
     tooltip: null,
     empty: false,
-    targets: props.showTooltip ? targets : [],
+    targets: chartPropsWantTargets(props) ? targets : [],
     ...(input.diagnostics.length > 0 ? { diagnostics: input.diagnostics } : {}),
   };
 }

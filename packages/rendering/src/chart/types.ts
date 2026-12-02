@@ -1367,6 +1367,20 @@ export interface ChartScene {
   targets?: readonly ChartTarget[];
 }
 
+/**
+ * ADR-327 Phase 2 — 대상 안의 표식 부분 하나 (범주 × 시리즈 칸). 히트 모양은 그 표식을 그린 builder 의 값 — 막대
+ * `rect` · 선 · 면 · radar 의 점 (`x` · `y`) · radial · 누적 pie 의 호 (`arc`, 라디안 — 12 시 = 0 · 시계 방향).
+ */
+export interface ChartTargetPart {
+  selectKey: string;
+  /** 격자의 시리즈 자리 (`SeriesGrid.series` 의 index). */
+  series: number;
+  rect?: Rect;
+  x?: number;
+  y?: number;
+  arc?: ChartTarget["arc"];
+}
+
 /** ADR-306 — scene 의 hover 대상 하나. */
 export interface ChartTarget {
   id: string;
@@ -1388,6 +1402,11 @@ export interface ChartTarget {
     a0: number;
     a1: number;
   };
+  /**
+   * ADR-327 Phase 2 — `arc` 밖의 같은 대상 고리 조각 (누적 pie — 같은 범주를 그린 다른 고리). 모두 이 대상의 히트다 —
+   * 대상 하나 = 범주 하나는 그대로, 어느 고리를 가리켜도 그 범주.
+   */
+  arcs?: readonly NonNullable<ChartTarget["arc"]>[];
   /**
    * 히트 영역 — 채운 모양 (SVG path data, sankey 흐름 띠). 가운데 점 둘레만으로는 긴 띠의 대부분이 잡히지 않는다.
    */
@@ -1443,6 +1462,11 @@ export interface ChartTarget {
   selectKey?: string;
   /** ADR-327 Decision 3 — 계산 표식 (histogram 구간) 의 항목 값 — `!item` 이 읽는다. */
   item?: Readonly<Record<string, unknown>>;
+  /**
+   * ADR-327 Phase 2 (breakdown §3.1) — 대상 안의 표식 부분 (시리즈 여럿인 띠 · 부채꼴 · 고리의 시리즈 칸). 선택을 켠 Chart
+   * 에만 싣는다 (HC1). key 가 없는 칸 (집계 bucket · 기타) 은 빠진다. 클릭 · 키보드가 부분을 고르는 것은 Phase 3.
+   */
+  parts?: readonly ChartTargetPart[];
   /** 툴팁 제목 + 줄 (`label: text`). */
   title: string;
   entries: readonly {

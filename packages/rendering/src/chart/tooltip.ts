@@ -154,6 +154,8 @@ export interface RadialTooltipInput {
     start: number;
     sweep: number;
     raw: number;
+    /** 안쪽 고리의 조각 (누적 pie — `PieHit`) — 히트 반지름. */
+    ring?: { inner: number; outer: number };
   }>;
   seriesCount: number;
   center: { x: number; y: number; outer: number; inner: number };
@@ -170,13 +172,15 @@ export function buildRadialTooltip(
   const bands: TooltipBand[] = slices.map((slice) => {
     const midAngle = slice.start + slice.sweep / 2;
     const radians = ((midAngle - 90) * Math.PI) / 180;
-    const radius = (center.outer + center.inner) / 2;
+    const ring = slice.ring ?? center;
+    const radius = (ring.outer + ring.inner) / 2;
     const label = grid.categories[slice.categoryIndex] || "";
     return {
       categoryIndex: slice.categoryIndex,
       label,
       rect: null,
       arc: { start: r2(slice.start), end: r2(slice.start + slice.sweep) },
+      ...(slice.ring ? { ring: slice.ring } : {}),
       anchor: {
         x: r2(center.x + radius * Math.cos(radians)),
         y: r2(center.y + radius * Math.sin(radians)),
@@ -264,17 +268,18 @@ export function hitTooltipBand(
     const dx = x - cx;
     const dy = y - cy;
     const distance = Math.sqrt(dx * dx + dy * dy);
-    if (distance > outer || distance < inner) return null;
+    const inCenter = distance <= outer && distance >= inner;
     const angle = angleOf(dx, dy);
     for (const band of tooltip.bands) {
       if (!band.arc) continue;
-      // 반지름 밴드가 있으면 그것이 먼저다 (ADR-207 radial — 링이 히트 단위).
-      if (band.ring) {
-        if (distance >= band.ring.inner && distance <= band.ring.outer) {
-          return band;
-        }
+      // 반지름 밴드가 있으면 그 반지름이 히트다 (ADR-207 radial — 링이 히트 단위 · 누적 pie 의 안쪽 고리 조각 ·
+      //   explode 로 짧은 조각 — ADR-327 Phase 2). 각도도 본다 (radial 링은 0 ~ 360 이라 무관).
+      if (
+        band.ring
+          ? distance < band.ring.inner || distance > band.ring.outer
+          : !inCenter
+      )
         continue;
-      }
       // 부채꼴이 12시를 넘어 감기는 경우 (radar 의 첫 범주 — start 300, end 420):
       //   각도를 한 바퀴 올려 같은 구간 안으로 되돌린다.
       const a = angle < band.arc.start ? angle + 360 : angle;
@@ -282,7 +287,14 @@ export function hitTooltipBand(
     }
     // 마지막 조각이 360 에 닿는 부동소수 경계
     const last = tooltip.bands[tooltip.bands.length - 1];
-    return last?.arc && last.arc.end >= 359.99 ? last : null;
+    // (그 조각의 각도 안일 때만 — explode 로 짧은 조각 밖 빈 자리가 마지막 범주를 내던 것, ADR-327 Phase 2.)
+    return inCenter &&
+      !last?.ring &&
+      last?.arc &&
+      last.arc.end >= 359.99 &&
+      angle >= last.arc.start
+      ? last
+      : null;
   }
 
   for (const band of tooltip.bands) {

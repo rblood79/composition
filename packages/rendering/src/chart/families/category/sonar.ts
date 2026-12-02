@@ -10,7 +10,12 @@
  * 시리즈는 읽지 않는다 (진단).
  */
 import { linearScale, r2 } from "../../scales";
-import type { ChartTarget, Mark, PathFillGradient } from "../../types";
+import type {
+  ChartTarget,
+  ChartTargetPart,
+  Mark,
+  PathFillGradient,
+} from "../../types";
 import { requireField } from "../fields";
 import {
   invalidScene,
@@ -18,7 +23,7 @@ import {
   sceneOf,
   type CategoryContext,
 } from "./common";
-import { columnsMode, seriesTable } from "./lines";
+import { columnsMode, partsOf, seriesTable, type SeriesTable } from "./lines";
 
 /** 막대 폭 px (reaviz `SonarChart` `Bar width={1}`) · 최소 길이 (`minHeight={1}`). */
 export const SONAR_BAR_WIDTH = 1;
@@ -41,6 +46,10 @@ export interface SonarModel {
   down: number[];
   /** 두 시리즈에 유한한 값이 하나라도 있는가 (전부 결측이면 No data — 0 막대로 그리지 않는다) */
   hasValues: boolean;
+  /** ADR-327 Phase 2 — 범주 `k` 의 위 (0) · 아래 (1) 막대의 선택 key (선택을 켠 Chart 만). */
+  keyOf?: SeriesTable["keyOf"];
+  /** ADR-327 Phase 2 — 범주 `k` 의 원본 행 (`SeriesTable.rowsOf`). */
+  rowsOf: SeriesTable["rowsOf"];
 }
 
 export function sonarModel(ctx: CategoryContext): SonarModel | null {
@@ -68,6 +77,8 @@ export function sonarModel(ctx: CategoryContext): SonarModel | null {
     up: at(0),
     down: at(1),
     hasValues: table.hasValues,
+    ...(table.keyOf ? { keyOf: table.keyOf } : {}),
+    rowsOf: table.rowsOf,
   };
 }
 
@@ -96,6 +107,7 @@ export function sonarScene(ctx: CategoryContext) {
     const cx = outer.x + step * k + step / 2;
     const x = r2(cx - SONAR_BAR_WIDTH / 2);
     const id = `col-${k}`;
+    const parts: ChartTargetPart[] = [];
     const bar = (value: number, up: boolean) => {
       if (!Number.isFinite(value)) return;
       const len = Math.max(
@@ -104,6 +116,9 @@ export function sonarScene(ctx: CategoryContext) {
       );
       const y0 = up ? zero - len : zero;
       const box = { x, y: r2(y0), w: SONAR_BAR_WIDTH, h: r2(len) };
+      const key = model.keyOf?.(k, up ? 0 : 1);
+      if (key !== undefined)
+        parts.push({ selectKey: key, series: up ? 0 : 1, rect: box });
       marks.push({
         kind: "rect",
         brighten: [id],
@@ -152,7 +167,8 @@ export function sonarScene(ctx: CategoryContext) {
         w: r2(step),
         h: r2(outer.h),
       },
-      rows: [],
+      rows: model.rowsOf(k),
+      ...partsOf(parts),
       title: model.categories[k],
       entries,
     });

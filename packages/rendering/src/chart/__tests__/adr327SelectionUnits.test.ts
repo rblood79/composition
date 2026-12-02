@@ -645,7 +645,7 @@ describe("ADR-327 Phase 1 — targets carry the table's key (손계산 행, `sel
     ).toBe(true);
   });
 
-  it("sankey — a flow is [source, target]; a node spans flows and waits for Phase 2", () => {
+  it("sankey — a flow is [source, target]; a node is [node name] (Phase 2)", () => {
     const scene = computeChartScene(
       {
         ...CHART_DEFAULT_PROPS,
@@ -668,8 +668,8 @@ describe("ADR-327 Phase 1 — targets carry the table's key (손계산 행, `sel
         .filter((t) => t.id.startsWith(prefix))
         .map((t) => t.selectKey);
     expect(by("link-").sort()).toEqual(['["A","B"]', '["A","C"]']);
-    // 노드는 흐름 key 를 내지 않는다 — 노드 B (흐름 A → B 하나뿐) 도 (노드 이름 key 는 Phase 2).
-    expect(by("node-")).toEqual([undefined, undefined, undefined]);
+    // 노드 = [노드 이름] (breakdown §3 「노드 · 가지 key」) — 흐름 하나뿐인 노드 B 도 흐름 key 가 아니다.
+    expect(by("node-").sort()).toEqual(['["A"]', '["B"]', '["C"]']);
   });
 
   it("a band of two series (stream) carries no key — its parts choose (Phase 2)", () => {

@@ -9,6 +9,7 @@
  *   밀어내기), 안쪽 조각은 이름이 들어갈 때만 · 기본 정렬 데이터 순서.
  */
 import { chartArcHolePercent } from "../../arcWidth";
+import { chartSelecting } from "../../selection";
 import { hasHighlight, highlightIndex } from "../../highlight";
 import { approxTextWidth, r2 } from "../../scales";
 import type {
@@ -42,6 +43,7 @@ import {
   sortTree,
   squarify,
   treeHeight,
+  treePathKey,
   type Box,
   type TreeNode,
 } from "./hierarchy";
@@ -189,6 +191,7 @@ export function treemapLayout(
 }
 
 export function treemapScene(ctx: CategoryContext) {
+  const selecting = chartSelecting(ctx.props);
   const model = treeModel(ctx, "descending");
   if (model === null) return invalidScene(ctx);
   const { outer, fontSize } = ctx.frame;
@@ -285,6 +288,7 @@ export function treemapScene(ctx: CategoryContext) {
       y: r2(c.rect.y),
       rect: { x: rect.x, y: rect.y, w: rect.w, h: rect.h },
       rows: c.node.rows,
+      ...(selecting ? { selectKey: treePathKey(c.node) } : {}),
       title: titleOf(c.node),
       entries: [
         {
@@ -405,6 +409,7 @@ export function sectorBounds(
 }
 
 export function sunburstScene(ctx: CategoryContext) {
+  const selecting = chartSelecting(ctx.props);
   const model = treeModel(ctx, "none");
   if (model === null) return invalidScene(ctx);
   const { outer, fontSize } = ctx.frame;
@@ -501,6 +506,7 @@ export function sunburstScene(ctx: CategoryContext) {
         a1: a.a1,
       },
       rows: leaves(a.node).flatMap((l) => l.rows),
+      ...(selecting ? { selectKey: treePathKey(a.node) } : {}),
       title: titleOf(a.node),
       entries: [
         {

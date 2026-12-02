@@ -266,6 +266,8 @@ export interface BarMarks {
   guides: PathMark[];
   /** 값 끝 선 (`style.rangeLines`) — 막대 위에 그린다. */
   ranges: PathMark[];
+  /** ADR-327 Phase 2 — 막대마다 (범주 · 격자 시리즈 자리 · 그린 상자) — 선택 부분의 히트 모양. scene mark 가 아니다. */
+  cells: { ci: number; si: number; rect: Rect }[];
 }
 
 /**
@@ -471,6 +473,7 @@ export function buildBarMarks(input: BarMarkInput): BarMarks {
   const labels: TextMark[] = [];
   const guides: PathMark[] = [];
   const ranges: PathMark[] = [];
+  const cells: BarMarks["cells"] = [];
   const palette = Math.max(1, seriesCount);
   // 바닥선 — 값 축 범위가 0 을 빼면 가까운 끝 (`chartBarBase`, Recharts 와 같다).
   const zero = chartBarBase(value);
@@ -498,8 +501,14 @@ export function buildBarMarks(input: BarMarkInput): BarMarks {
     categoryIndex: number,
     /** 반올림 전 막대 길이 (px) — Recharts 가 그리는 높이와 같은 식 (값 끝 선 판정) */
     span: number,
+    si: number,
   ): void => {
     applyBarMinLength(mark, raw, orientation, style.minHeight);
+    cells.push({
+      ci: categoryIndex,
+      si,
+      rect: { x: mark.x, y: mark.y, w: mark.w, h: mark.h },
+    });
     // 채우기 gradient — 면과 같은 값 (바닥선 쪽 0.3 → 80 % 지점 1, 사용자 결정 2026-11-29). 누적 칸도
     //   바닥선 (값 0) 기준이라 바닥선에 가까운 끝이 옅다.
     //   누적 칸은 reaviz 누적 막대의 칸 gradient (`barFillGradient`).
@@ -568,6 +577,7 @@ export function buildBarMarks(input: BarMarkInput): BarMarks {
           true,
           ci,
           end - start,
+          grid.series.indexOf(series),
         );
       }
       continue;
@@ -591,11 +601,12 @@ export function buildBarMarks(input: BarMarkInput): BarMarks {
         false,
         ci,
         end - zero,
+        si,
       );
     }
   }
 
-  return { marks, labels, guides, ranges };
+  return { marks, labels, guides, ranges, cells };
 }
 
 /** 배경 막대 (`guideBar`) 의 칠 불투명도 — reaviz `GuideBar` `opacity` 0.15 (2026-12-01 기본값 맞추기, 그전 0.35). */
