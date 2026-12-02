@@ -283,10 +283,6 @@ export function catalogFilterTreeWithColumn(
   return { id: tree?.id ?? CATALOG_FILTER_TREE_ID, op: "and", items };
 }
 
-/** Whether a tree is its root's conditions only — no group anywhere (the fast local path). */
-export const catalogFilterTreeFlat = (tree: ViewConditionGroup): boolean =>
-  tree.items.every((item) => !("items" in item));
-
 /**
  * ADR-320 §5.3 — which root items of a tree a scope takes, in order: an item is left out whole when
  * one of its conditions names a field the rows do not have (`fieldReadable`), or the rows' request

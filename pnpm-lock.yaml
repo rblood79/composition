@@ -114,9 +114,6 @@ catalogs:
     react-stately:
       specifier: ^3.51.0
       version: 3.51.0
-    tailwind-merge:
-      specifier: ^3.7.0
-      version: 3.7.0
     typescript:
       specifier: ~5.9.3
       version: 5.9.3
@@ -217,9 +214,6 @@ importers:
       canvaskit-wasm:
         specifier: ^0.42.0
         version: 0.42.0
-      clsx:
-        specifier: ^2.1.1
-        version: 2.1.1
       colord:
         specifier: ^2.10.0
         version: 2.10.0
@@ -265,15 +259,9 @@ importers:
       react-stately:
         specifier: 'catalog:'
         version: 3.51.0(react@19.3.0)
-      tailwind-merge:
-        specifier: 'catalog:'
-        version: 3.7.0
       three:
         specifier: ^0.186.1
         version: 0.186.1
-      web-vitals:
-        specifier: ^6.2.3
-        version: 6.2.3
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -593,9 +581,6 @@ importers:
       recharts:
         specifier: 3.11.2
         version: 3.11.2(@types/react@19.3.0)(react-dom@19.3.0(patch_hash=57eb26d122c46c8e56dbed622fb76f4613705ecb1b05adb3e7b2885bf41ee10f)(react@19.3.0))(react-is@17.0.2)(react@19.3.0)(redux@5.0.1)
-      tailwind-merge:
-        specifier: 'catalog:'
-        version: 3.7.0
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -3293,9 +3278,6 @@ packages:
     engines: {node: '>=16 || 14 >=14.17'}
     hasBin: true
 
-  tailwind-merge@3.7.0:
-    resolution: {integrity: sha512-XPPUyAc+cvspz3lHTcR/QgPfW2A0lv/xQNIjX3HGhLR+Nq2lHaLq5MtTesHn8GUr3W3DguT2KT5x3NVgRtYwmA==}
-
   tailwindcss@4.3.3:
     resolution: {integrity: sha512-gOhV3P7ufE62QDGg1zVaTgCR+EtPv92k2nIhVcVKcLmxT1sUBsQGhnZj175j+MqRt4zLF7ic+sCYjfhxMxj7YQ==}
 
@@ -3554,9 +3536,6 @@ packages:
   w3c-xmlserializer@6.0.0:
     resolution: {integrity: sha512-4Nsy8K5Tr6SPDH9jhKJOHf7ChDrc1zufZTVSF7x72hwuEXBqxqk9G6cK+K2NRUtB3iELRJqjXb4JPDMBjMTl2Q==}
     engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
-
-  web-vitals@6.2.3:
-    resolution: {integrity: sha512-Dmy+vdO1UPMqXiAtZSNayhl4f794Bxfd94W4HIj2HlYtczEQfEOon969memlcpcHrTuOKLa5baFjX7WbgmOq+A==}
 
   webidl-conversions@8.0.1:
     resolution: {integrity: sha512-BMhLD/Sw+GbJC21C/UgyaZX41nPt8bUTg+jWyDeg7e7YN4xOM05YPSIXceACnXVtqyEw/LMClUQMtMZ+PGGpqQ==}
@@ -6052,8 +6031,6 @@ snapshots:
       tinyglobby: 0.2.17
       ts-interface-checker: 0.1.13
 
-  tailwind-merge@3.7.0: {}
-
   tailwindcss@4.3.3: {}
 
   tapable@2.3.3: {}
@@ -6332,8 +6309,6 @@ snapshots:
   w3c-xmlserializer@6.0.0:
     dependencies:
       xml-name-validator: 5.0.0
-
-  web-vitals@6.2.3: {}
 
   webidl-conversions@8.0.1: {}
 

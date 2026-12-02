@@ -266,31 +266,6 @@ export function columnsToSchema(columns: DetectedColumn[]): DataField[] {
 }
 
 /**
- * 데이터에서 선택된 컬럼만 추출합니다.
- */
-export function extractSelectedData(
-  data: unknown[],
-  selectedKeys: string[]
-): Record<string, unknown>[] {
-  if (!Array.isArray(data)) {
-    return [];
-  }
-
-  return data.map((item) => {
-    const filtered: Record<string, unknown> = {};
-    const record = item as Record<string, unknown>;
-
-    for (const key of selectedKeys) {
-      if (key in record) {
-        filtered[key] = record[key];
-      }
-    }
-
-    return filtered;
-  });
-}
-
-/**
  * ADR-313 §2.5 — a column with the preview's choice (type + notation) applied. The choice is the
  * user's: a candidate is never applied by itself (the big integer default is the detector's).
  */

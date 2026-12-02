@@ -5,22 +5,6 @@ import { CATALOG_FRAME_INHERITED_PROP_CONTRACTS } from "../bindings/inheritedPro
 import type { PropContract } from "../types";
 import { FRAME_ELEMENT_TYPE_PROP } from "./frameElementType";
 
-/**
- * ADR-259 Phase 1 — collection item links (S2 1.8.0 · RAC `LinkDOMProps`). An item with an `href`
- * is a link: RAC draws ListBoxItem · Tab · MenuItem as `<a>` and GridListItem · TreeItem · Tag ·
- * Row as their own element with `data-href` (RAC `useSyntheticLinkProps`) — the binding passes the
- * three keys to RAC unchanged (D1).
- */
-export const CATALOG_LINK_ITEM_TYPES: ReadonlySet<string> = new Set([
-  "ListBoxItem",
-  "Tab",
-  "Tag",
-  "TreeItem",
-  "GridListItem",
-  "Row",
-  "MenuItem",
-]);
-
 const linkAccepts = linkBinding.props.accepts;
 
 /** The Link's `href` · `target` · `rel` contracts (one edit surface for every link). */

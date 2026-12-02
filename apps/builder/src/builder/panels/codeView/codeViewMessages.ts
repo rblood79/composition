@@ -163,10 +163,6 @@ const SNIPPETS_EN: SnippetLabels = {
   resultCount: "Show result count",
   requestParam: "API request parameter",
 };
-export const CODE_VIEW_SNIPPET_LABELS = {
-  "ko-KR": SNIPPETS_KO,
-  "en-US": SNIPPETS_EN,
-} as const;
 
 export function codeViewSnippetLabels(locale: string): SnippetLabels {
   return locale.startsWith("en") ? SNIPPETS_EN : SNIPPETS_KO;

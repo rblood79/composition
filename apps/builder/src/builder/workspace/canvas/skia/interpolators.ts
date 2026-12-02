@@ -32,20 +32,6 @@ export interface DecomposedTransform {
   rotate: number;
 }
 
-export function lerpTransform(
-  a: DecomposedTransform,
-  b: DecomposedTransform,
-  t: number,
-): DecomposedTransform {
-  return {
-    translateX: lerpNumber(a.translateX, b.translateX, t),
-    translateY: lerpNumber(a.translateY, b.translateY, t),
-    scaleX: lerpNumber(a.scaleX, b.scaleX, t),
-    scaleY: lerpNumber(a.scaleY, b.scaleY, t),
-    rotate: lerpNumber(a.rotate, b.rotate, t),
-  };
-}
-
 /** box-shadow 보간 */
 export interface ShadowValues {
   dx: number;
@@ -54,21 +40,6 @@ export interface ShadowValues {
   sigmaY: number;
   spread: number;
   color: Float32Array;
-}
-
-export function lerpBoxShadow(
-  a: ShadowValues,
-  b: ShadowValues,
-  t: number,
-): ShadowValues {
-  return {
-    dx: lerpNumber(a.dx, b.dx, t),
-    dy: lerpNumber(a.dy, b.dy, t),
-    sigmaX: lerpNumber(a.sigmaX, b.sigmaX, t),
-    sigmaY: lerpNumber(a.sigmaY, b.sigmaY, t),
-    spread: lerpNumber(a.spread, b.spread, t),
-    color: lerpColor(a.color, b.color, t),
-  };
 }
 
 /**

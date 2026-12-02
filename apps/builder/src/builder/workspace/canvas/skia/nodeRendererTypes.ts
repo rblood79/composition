@@ -1,9 +1,5 @@
 import type { StickyConstraints } from "../../../../../../../packages/shared/src/catalog/runtime/engineTypes";
-import type {
-  EmbindEnumEntity,
-  Image as SkImage,
-  Paragraph,
-} from "canvaskit-wasm";
+import type { EmbindEnumEntity, Image as SkImage } from "canvaskit-wasm";
 import type { ClipPathShape } from "../styleConversion/styleConverter";
 import type {
   DropShadowEffect,
@@ -334,5 +330,3 @@ export interface SkiaPresentationTextMetricTarget {
   /** The text object is retained so paragraph-key inputs can change in place. */
   readonly text: NonNullable<SkiaNodeData["text"]>;
 }
-
-export type ParagraphCache = Map<string, Paragraph>;

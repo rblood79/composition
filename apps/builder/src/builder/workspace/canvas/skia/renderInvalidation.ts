@@ -126,10 +126,6 @@ export function countRecentInvalidations(
   return count;
 }
 
-export function resetInvalidationHistory(): void {
-  recentInvalidations.length = 0;
-}
-
 // 개발 콘솔에서 접근
 if (process.env.NODE_ENV === "development" && typeof window !== "undefined") {
   (window as unknown as Record<string, unknown>).__invalidationHistory =

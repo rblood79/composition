@@ -150,15 +150,6 @@ export {
   HTML_PRIMITIVE_DEFAULT_HEIGHTS,
 } from "./elementDefaults";
 
-// Button-family height metric (ADR-105-a)
-export { BUTTON_FAMILY_HEIGHTS } from "./buttonSizes";
-
-// Field-family size metric (ADR-105-b)
-export { FIELD_FAMILY_SIZES } from "./fieldSizes";
-
-// Tab-family size metric (ADR-105-b)
-export { TABS_SIZE_CONFIG } from "./tabSizes";
-
 // CSS value parser SSOT (ADR-907 Phase 1 Layer A)
 export {
   parsePxValue,

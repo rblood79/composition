@@ -16,7 +16,7 @@ export { createRandom, hashSeed, mulberry32 } from "./random";
 export type { SeededRandom, WeightedOption } from "./random";
 export { FALLBACK_LOCALE, resolveSampleLocale } from "./locale";
 export type { SampleLocale, NameOrder, PoolTranslate } from "./locale";
-export { createGenerators, slugify } from "./generators";
+export { createGenerators } from "./generators";
 export type {
   CardType,
   CreateGeneratorsOptions,

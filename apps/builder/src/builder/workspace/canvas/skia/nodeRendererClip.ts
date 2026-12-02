@@ -5,18 +5,6 @@ import {
   resolveCssCornerRadii,
   type CornerRadii,
 } from "../styleConversion/borderGeometry";
-import type { SkiaNodeData } from "./nodeRendererTypes";
-
-export function sortByStackingOrder(children: SkiaNodeData[]): SkiaNodeData[] {
-  const indexed = children.map((child, i) => ({ child, originalIndex: i }));
-  indexed.sort((a, b) => {
-    const zA = a.child.zIndex ?? 0;
-    const zB = b.child.zIndex ?? 0;
-    if (zA !== zB) return zA - zB;
-    return a.originalIndex - b.originalIndex;
-  });
-  return indexed.map((item) => item.child);
-}
 
 /**
  * CanvasKit 12-float rrect `[L, T, R, B, tlx, tly, trx, try, brx, bry, blx, bly]`.

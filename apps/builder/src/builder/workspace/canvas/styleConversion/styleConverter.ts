@@ -766,29 +766,6 @@ export function convertToTextStyle(
 
 export { applyTextTransform } from "../../../utils/textTransform";
 
-/**
- * P7.5: CSS verticalAlign을 기반으로 텍스트 Y 위치 계산
- */
-export function calculateTextY(
-  containerHeight: number,
-  textHeight: number,
-  verticalAlign: string | undefined,
-  paddingTop = 0,
-  paddingBottom = 0,
-): number {
-  const contentHeight = containerHeight - paddingTop - paddingBottom;
-
-  switch (verticalAlign?.toLowerCase()) {
-    case "top":
-      return paddingTop;
-    case "bottom":
-      return containerHeight - textHeight - paddingBottom;
-    case "middle":
-    default:
-      return paddingTop + (contentHeight - textHeight) / 2;
-  }
-}
-
 // ============================================
 // CSS clip-path 파싱
 // ============================================
@@ -1976,96 +1953,6 @@ function parseFilterAngleArg(arg: string): number | null {
   // deg (기본값)
   const deg = parseFloat(trimmed);
   return isNaN(deg) ? null : deg;
-}
-
-// ============================================
-// G4: text-shadow 파싱
-// ============================================
-
-import type { TextShadow } from "../skia/types";
-
-/**
- * CSS text-shadow 문자열 → TextShadow[] 변환.
- *
- * 형식: "<offsetX> <offsetY> [blur-radius] [color], ..."
- * CSS 스펙 상 첫 번째 shadow가 맨 위에 그려지므로,
- * 반환 배열의 순서는 CSS 선언 순서와 동일하다.
- * 렌더러(nodeRendererText.ts)에서 역순 순회(shadow-first 2-pass)로 처리.
- *
- * blur-radius → sigma 변환: sigma = blurRadius / 2.355
- * (CSS blur-radius는 표준편차의 약 2배 = FWHM 기준)
- */
-export function parseTextShadow(value: string): TextShadow[] {
-  if (!value || value === "none") return [];
-
-  // 쉼표로 분리 (단, 색상 함수 내 쉼표는 괄호 깊이로 구분)
-  const parts: string[] = [];
-  let depth = 0;
-  let start = 0;
-  for (let i = 0; i < value.length; i++) {
-    const ch = value[i];
-    if (ch === "(") depth++;
-    else if (ch === ")") depth--;
-    else if (ch === "," && depth === 0) {
-      parts.push(value.slice(start, i).trim());
-      start = i + 1;
-    }
-  }
-  parts.push(value.slice(start).trim());
-
-  return parts.map((part) => {
-    // 토큰 분리: 괄호 그룹은 단일 토큰으로 처리
-    const tokens: string[] = [];
-    let tokenStart = 0;
-    let d = 0;
-    for (let i = 0; i <= part.length; i++) {
-      const ch = part[i];
-      if (ch === "(") d++;
-      else if (ch === ")") d--;
-
-      const isEnd = i === part.length;
-      const isDelim = (ch === " " || ch === "\t") && d === 0;
-
-      if (isEnd || isDelim) {
-        const tok = part.slice(tokenStart, i).trim();
-        if (tok) tokens.push(tok);
-        tokenStart = i + 1;
-      }
-    }
-
-    // 숫자(px) 토큰과 색상 토큰을 분리
-    const numericParts: number[] = [];
-    let colorToken = "";
-    for (const tok of tokens) {
-      const num = parseFloat(tok);
-      // px/em 등 단위 포함 또는 순수 숫자
-      if (!isNaN(num) && /^-?[\d.]+(px|em|rem)?$/.test(tok)) {
-        numericParts.push(num);
-      } else {
-        // 이미 색상 토큰이 있으면 공백으로 이어붙임 (oklch 등 multi-token 색상 대비)
-        colorToken += (colorToken ? " " : "") + tok;
-      }
-    }
-
-    const offsetX = numericParts[0] ?? 0;
-    const offsetY = numericParts[1] ?? 0;
-    const blurRadius = numericParts[2] ?? 0;
-    const sigma = blurRadius > 0 ? blurRadius / 2.355 : 0;
-
-    // 색상: cssColorToHex → colorIntToFloat32, alpha는 cssColorToAlpha에서 별도 추출
-    let color: Float32Array;
-    if (colorToken) {
-      const hex = cssColorToHex(colorToken, 0x000000);
-      const alpha = cssColorToAlpha(colorToken);
-      color = colorIntToFloat32(hex, alpha);
-    } else {
-      // CSS 스펙: color 생략 시 currentColor (렌더러에서 원본 텍스트 색상 상속)
-      // 파싱 단계에서는 불투명 검정으로 fallback
-      color = Float32Array.of(0, 0, 0, 1);
-    }
-
-    return { offsetX, offsetY, sigma, color };
-  });
 }
 
 /**

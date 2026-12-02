@@ -1151,25 +1151,3 @@ export const componentMetadata: ComponentMeta[] = [
     },
   },
 ];
-
-/**
- * 컴포넌트 메타데이터 조회
- */
-export function getComponentMeta(type: string): ComponentMeta | undefined {
-  return componentMetadata.find((c) => c.type === type);
-}
-
-/**
- * 카테고리별 컴포넌트 목록
- */
-export function getComponentsByCategory(category: string): ComponentMeta[] {
-  return componentMetadata.filter((c) => c.category === category);
-}
-
-/**
- * 모든 카테고리 목록
- */
-export function getAllCategories(): string[] {
-  const categories = new Set(componentMetadata.map((c) => c.category));
-  return Array.from(categories);
-}

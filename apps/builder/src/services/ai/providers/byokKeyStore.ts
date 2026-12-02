@@ -76,15 +76,6 @@ export function getByokKey(ref: string): string | undefined {
   return storage()?.getItem(KEY_PREFIX + ref) ?? undefined;
 }
 
-export function hasByokKey(ref: string): boolean {
-  return getByokKey(ref) !== undefined;
-}
-
-export function clearByokKey(ref: string): void {
-  memory.delete(ref);
-  storage()?.removeItem(KEY_PREFIX + ref);
-}
-
 /** 테스트·로그아웃용 — 메모리와 저장소를 모두 비운다. */
 export function clearAllByokKeys(): void {
   memory.clear();

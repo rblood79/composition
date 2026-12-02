@@ -12,21 +12,8 @@ export {
   isValidColor,
   formatColor,
 
-  // Manipulation
-  adjustBrightness,
-  adjustSaturation,
-  setAlpha,
-  getComplementary,
-  mixColors,
-
   // Contrast & Accessibility
-  getContrastColor,
   getContrastRatio,
-  meetsWCAG_AA,
-
-  // Extraction
-  extractRGB,
-  extractHSL,
 
   // Canvas 색상 변환 (0xRRGGBB 숫자)
   cssColorToRgbNumber,

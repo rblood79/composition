@@ -16,9 +16,6 @@ import type { ToolTranslate } from "../../../types/integrations/ai.types"; /**
  * 가 정본이다.
  */
 
-/** 도구 인자에서 쓸 수 있는 별칭. */
-export const ELEMENT_REF_ALIASES = ["selected", "last-created"] as const;
-
 let lastCreatedId: string | null = null;
 
 /** `create_element` 성공 시 호출 — 다음 도구가 `"last-created"` 로 집을 수 있게 한다. */

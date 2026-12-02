@@ -17,7 +17,7 @@ import { Popover } from "react-aria-components/Popover";
 
 import { composeRenderProps } from "react-aria-components/composeRenderProps";
 
-import type { ComponentSize, DataBinding } from "../types";
+import type { DataBinding } from "../types";
 
 import { useResolvedCollectionItems } from "../hooks";
 
@@ -385,40 +385,6 @@ export function MenuButton<T extends object>({
         </Menu>
       </Popover>
     </MenuTrigger>
-  );
-}
-
-/**
- * ADR-239 Phase 3 — 하위 메뉴 한 칸 (RAC `SubmenuTrigger > MenuItem + Popover > Menu`, R4). items 경로 (`renderMenuItem`
- * · `renderRuntimeMenuItem`) 와 같은 구조 · 클래스 (`react-aria-Menu` + 호출자 className · `data-size`) — 정적 자식 경로 ·
- * 구조 (section) 경로가 이 부품 하나로 같은 DOM 을 낸다.
- */
-export function MenuSubmenu({
-  trigger,
-  size = "M",
-  className,
-  children,
-}: {
-  /** 하위 메뉴를 여는 항목 (MenuItem). */
-  trigger: React.ReactElement;
-  size?: ComponentSize;
-  className?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <SubmenuTrigger>
-      {trigger}
-      <Popover data-size={size}>
-        <Menu
-          className={
-            className ? `react-aria-Menu ${className}` : "react-aria-Menu"
-          }
-          data-size={size}
-        >
-          {children}
-        </Menu>
-      </Popover>
-    </SubmenuTrigger>
   );
 }
 

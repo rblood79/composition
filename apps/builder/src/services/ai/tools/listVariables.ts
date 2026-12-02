@@ -1,13 +1,3 @@
-/**
- * list_variables Tool — 프로젝트 · 페이지 · 요소 변수 정의 + 소유자 (ADR-214 후속, ADR-213 읽기
- * tool 4 와 같은 계약).
- *
- * 입력은 `getProjectVariableDefinitions` (data store, project 소유자) + `collectDocumentVariables`
- * (canonical `state` — 페이지 · 요소). `format: "concise"` (기본) 는 id · name · type · owner ·
- * usedBy, `"detailed"` 는 defaultValue · persist · source (암묵 상태) · usages 를 더한다.
- * **정의만** 싣는다 — 런타임 값 (preview 상태) 은 없다. 쓰기 0 (변수 정의는 `HUMAN_ONLY_DATA_OPS`).
- */
-import type { VariableUsage } from "@composition/shared";
 import type {
   ToolExecutionResult,
   ToolExecutor,
@@ -32,13 +22,6 @@ export interface VariableSummary {
   type: string;
   owner: VariableOwnerSummary;
   usedBy: number;
-}
-
-export interface VariableDetail extends VariableSummary {
-  defaultValue?: unknown;
-  persist?: boolean;
-  source?: { prop: string };
-  usages: VariableUsage[];
 }
 
 export const listVariablesTool: ToolExecutor = {

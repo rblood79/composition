@@ -5,7 +5,7 @@
  * ActionPicker 아트보드 정본.
  */
 import { memo, useMemo } from "react";
-import { SET_STATE_OPS, type SetStateOp, type VisibleVariable } from "@composition/shared";
+import { type SetStateOp, type VisibleVariable } from "@composition/shared";
 
 import { PropertyInput } from "../../components/property/PropertyInput";
 import { PropertySelect } from "../../components/property/PropertySelect";
@@ -185,5 +185,3 @@ export const StateActionFieldsView = memo(function StateActionFieldsView({
   );
 });
 
-/** SET_STATE_OPS 참조 유지 — 타입 표와 런타임 표가 갈리면 컴파일이 알린다 */
-export const STATE_OPS: readonly SetStateOp[] = SET_STATE_OPS;

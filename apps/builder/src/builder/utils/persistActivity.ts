@@ -24,25 +24,6 @@ const state: PersistActivityState = {
   lastEndAt: null,
 };
 
-export function trackPersistCall<T>(work: () => Promise<T>): Promise<T> {
-  state.pending += 1;
-  state.started += 1;
-  state.lastStartAt = performance.now();
-  const settle = () => {
-    state.pending -= 1;
-    state.lastEndAt = performance.now();
-  };
-  let result: Promise<T>;
-  try {
-    result = work();
-  } catch (error) {
-    settle();
-    throw error;
-  }
-  result.then(settle, settle);
-  return result;
-}
-
 export function getPersistActivityState(): PersistActivityState {
   return { ...state };
 }

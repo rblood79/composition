@@ -1,15 +1,8 @@
-import { useEffect } from "react";
 import { useCanvasMetricsStore } from "../stores";
 
 // ============================================
 // Types
 // ============================================
-
-export interface FrameStats {
-  fps: number;
-  frameTime: number;
-  timestamp: number;
-}
 
 export interface GPUProfilerConfig {
   /** FPS 측정 간격 (ms) */
@@ -209,20 +202,6 @@ export function recordWasmMetric(
   wasmTrackers[metric].record(ms);
 }
 
-/**
- * performance.now() 기반 측정 헬퍼.
- * 콜백 실행 시간을 자동으로 기록한다.
- */
-export function measureWasm<T>(
-  metric: keyof typeof wasmTrackers,
-  fn: () => T,
-): T {
-  const start = performance.now();
-  const result = fn();
-  recordWasmMetric(metric, performance.now() - start);
-  return result;
-}
-
 /** 현재 WASM 메트릭을 canvasSync 스토어에 플러시 */
 export function flushWasmMetrics(): void {
   useCanvasMetricsStore.getState().updateGPUMetrics({
@@ -249,23 +228,3 @@ export function flushWasmMetrics(): void {
 
 // `updateElementCount` 도 삭제됐다 (2026-08-15) — 호출부 0건이라 대응 필드가
 //   상시 0 이었고 판독자도 없었다. 요소 수 실측은 `utils/performanceMonitor.ts`.
-
-// ============================================
-// React Hook
-// ============================================
-
-export function useGPUProfiler(enabled = true): void {
-  useEffect(() => {
-    if (!enabled) return;
-
-    gpuProfiler.start();
-    return () => gpuProfiler.stop();
-  }, [enabled]);
-}
-
-export function percentile(arr: number[], p: number): number {
-  if (arr.length === 0) return 0;
-  const sorted = [...arr].sort((a, b) => a - b);
-  const idx = Math.ceil((p / 100) * sorted.length) - 1;
-  return sorted[Math.max(0, idx)];
-}

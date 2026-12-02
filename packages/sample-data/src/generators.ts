@@ -112,14 +112,6 @@ function ean13CheckDigit(partial12: string): string {
   return String((10 - (sum % 10)) % 10);
 }
 
-export function slugify(text: string): string {
-  return text
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[^\p{L}\p{N}]+/gu, "-")
-    .replace(/^-|-$/g, "");
-}
-
 /** 한글이 섞인 이름은 이메일 로컬파트로 못 쓴다 — 영숫자만 남기고 비면 user */
 function asciiLocalPart(text: string): string {
   const ascii = text.toLowerCase().replace(/[^a-z0-9]/g, "");

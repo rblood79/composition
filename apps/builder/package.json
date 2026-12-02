@@ -37,7 +37,6 @@
     "@react-aria/i18n": "catalog:",
     "@tanstack/react-virtual": "catalog:",
     "canvaskit-wasm": "^0.42.0",
-    "clsx": "^2.1.1",
     "colord": "^2.10.0",
     "lucide-react": "catalog:",
     "papaparse": "^5.7.0",
@@ -53,9 +52,7 @@
     "react-dom": "catalog:",
     "react-router": "catalog:",
     "react-stately": "catalog:",
-    "tailwind-merge": "catalog:",
     "three": "^0.186.1",
-    "web-vitals": "^6.2.3",
     "zod": "catalog:",
     "zustand": "catalog:"
   },

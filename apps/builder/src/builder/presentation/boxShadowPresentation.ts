@@ -64,36 +64,6 @@ function parseColor(value: string): Float32Array {
   );
 }
 
-export function isBoxShadowPresentationValue(
-  value: unknown,
-): value is BoxShadowPresentationValue {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    return false;
-  }
-  const layers = (value as { layers?: unknown }).layers;
-  if (!Array.isArray(layers) || layers.length === 0) return false;
-  return layers.every((layer) => {
-    if (!layer || typeof layer !== "object" || Array.isArray(layer)) {
-      return false;
-    }
-    const candidate = layer as Partial<BoxShadowPresentationLayer>;
-    return (
-      typeof candidate.offsetX === "number" &&
-      Number.isFinite(candidate.offsetX) &&
-      typeof candidate.offsetY === "number" &&
-      Number.isFinite(candidate.offsetY) &&
-      typeof candidate.blur === "number" &&
-      Number.isFinite(candidate.blur) &&
-      candidate.blur >= 0 &&
-      typeof candidate.spread === "number" &&
-      Number.isFinite(candidate.spread) &&
-      typeof candidate.color === "string" &&
-      candidate.color.length > 0 &&
-      typeof candidate.inset === "boolean"
-    );
-  });
-}
-
 export function parseBoxShadowPresentation(
   raw: string,
 ): BoxShadowPresentationValue | null {

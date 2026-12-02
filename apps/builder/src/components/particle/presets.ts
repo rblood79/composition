@@ -125,5 +125,3 @@ export const particlePresets = {
   smoke: smokePreset,
   sand: sandPreset,
 } as const;
-
-export type ParticlePresetName = keyof typeof particlePresets;

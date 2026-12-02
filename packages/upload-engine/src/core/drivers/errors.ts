@@ -10,6 +10,3 @@ export const transportError = (
   message: string,
   retryable = true,
 ): TransportError => ({ transport: true, code, message, retryable });
-
-export const isTransportError = (e: unknown): e is TransportError =>
-  !!e && typeof e === "object" && (e as TransportError).transport === true;

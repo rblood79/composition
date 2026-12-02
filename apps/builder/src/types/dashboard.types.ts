@@ -48,27 +48,3 @@ export interface ProjectListItem {
   createdAt: Date;
   lastModified: Date;
 }
-
-/**
- * 프로젝트 필터 타입 (ADR-128 이후 "all" / "local" 만 의미 있음)
- */
-export type ProjectFilter = "all" | "local" | "cloud";
-
-/**
- * 저장 위치 뱃지 정보
- */
-export interface StorageBadge {
-  icon: string;
-  label: string;
-  className: string;
-}
-
-/**
- * 사용 가능한 액션 정보
- */
-export interface ProjectActions {
-  canSync: boolean;
-  canDownload: boolean;
-  canOpen: boolean;
-  canExport: boolean;
-}

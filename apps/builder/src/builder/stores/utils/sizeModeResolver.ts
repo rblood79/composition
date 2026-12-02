@@ -13,9 +13,6 @@
 
 export type SizeMode = "fixed" | "fill" | "fit";
 
-export type ParentDisplay =
-  "flex" | "grid" | "block" | "inline-flex" | "inline-grid";
-
 interface SizeModeCSS {
   /** 설정할 CSS 속성 (key: 값) */
   set: Record<string, string>;
