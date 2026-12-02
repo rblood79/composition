@@ -1,0 +1,1 @@
+var e=new WeakMap;function t(t,n,r){if(!n){e.delete(t);return}if(!r||r===t){e.set(t,n);return}let i=new Map(t.map((e,t)=>[e,t]));e.set(t,n.map(e=>({...e,rows:e.rows.flatMap(e=>{let t=i.get(r[e]);return t===void 0?[]:[t]})})))}function n(t){return e.get(t)}export{t as n,n as t};
