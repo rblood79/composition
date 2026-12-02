@@ -173,6 +173,7 @@ export function GanttSlot({
       )}
       {form && (
         <GanttTaskDialog
+          creating
           initial={form.draft}
           resources={authoredTracks.map((row) => ({
             key: row.key,

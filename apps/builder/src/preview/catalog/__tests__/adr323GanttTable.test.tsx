@@ -845,6 +845,39 @@ it("열흘 작업의 일부만 표시해도 하루만큼 끌면 진행률이 10%
   ).toBe(60);
 });
 
+it("작업 기간의 마지막 날을 포함해 표시하고 마일스톤을 하루 일정으로 전환한다", async () => {
+  const { h } = await openGantt();
+  async function open() {
+    fireEvent.click(await h.view.findByRole("button", { name: /^Release,/ }));
+    return within(await h.view.findByRole("dialog", { name: "Release" }));
+  }
+  const days = () =>
+    Array.from(
+      document.querySelectorAll(".gantt-period-input [data-type=day]"),
+      (segment) => segment.textContent,
+    );
+  try {
+    const task = await open();
+    expect(days()).toEqual(["23", "25"]);
+    fireEvent.click(task.getByRole("button", { name: "Remove end date" }));
+    fireEvent.click(task.getByRole("button", { name: "Save" }));
+    expect(h.session.collectionItems("project-tasks")[0]).toMatchObject({
+      begin: "2026-11-23",
+      finish: null,
+    });
+    const milestone = await open();
+    fireEvent.click(milestone.getByRole("button", { name: "Add end date" }));
+    expect(days()).toEqual(["23", "23"]);
+    fireEvent.click(milestone.getByRole("button", { name: "Save" }));
+    expect(h.session.collectionItems("project-tasks")[0]).toMatchObject({
+      begin: "2026-11-23",
+      finish: "2026-11-24",
+    });
+  } finally {
+    h.view.unmount();
+  }
+});
+
 it("표시 key가 다른 작업의 id와 겹쳐도 선택한 작업만 바뀐다", async () => {
   const { h } = await openGantt(2, "customKey");
   try {

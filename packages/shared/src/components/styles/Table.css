@@ -1014,6 +1014,35 @@
   .react-aria-Dialog[data-gantt-task-dialog] {
     max-block-size: calc(var(--visual-viewport-height, 100dvh) - 16px);
   }
+  .gantt-period-input {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-xs);
+    padding-inline: var(--spacing-xs);
+    border: var(--border-width-thick) solid var(--neutral-outline);
+    border-radius: var(--radius-md);
+    background: var(--bg);
+
+    > .react-aria-DateInput {
+      inline-size: auto;
+      padding-inline: 0;
+      border: 0;
+      background: transparent;
+    }
+    > .react-aria-Button {
+      padding: 0;
+      margin-inline-start: auto;
+      color: var(--fg);
+      background: transparent;
+    }
+    > .react-aria-Button[data-hovered] {
+      background: var(--bg-muted);
+    }
+    &[data-focus-within] {
+      border-color: var(--focus-ring);
+    }
+  }
   .gantt-color-field {
     display: grid;
     gap: 6px;

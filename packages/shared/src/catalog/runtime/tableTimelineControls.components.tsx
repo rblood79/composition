@@ -1,7 +1,6 @@
 import { Select, SelectValue } from "react-aria-components/Select";
 import { ListBox, ListBoxItem } from "react-aria-components/ListBox";
 import { useState } from "react";
-import { parseDate, parseDateTime } from "@internationalized/date";
 import { Button } from "react-aria-components/Button";
 import { Modal } from "react-aria-components/Modal";
 import { Dialog } from "react-aria-components/Dialog";
@@ -13,7 +12,7 @@ import { Label } from "react-aria-components/Label";
 import { Popover } from "react-aria-components/Popover";
 import { useCatalogLocalized } from "./localizedStrings";
 import { GanttColorGrid } from "./ganttColorGrid.components";
-import { ScheduleDateField } from "./scheduleDateField.components";
+import { GanttTaskDates } from "./ganttTaskDates.components";
 import {
   ganttPeriod,
   shiftTimelineWall,
@@ -99,6 +98,7 @@ export function changeGanttView(
 }
 export function GanttTaskDialog({
   initial,
+  creating = false,
   remove,
   resources,
   access,
@@ -106,6 +106,7 @@ export function GanttTaskDialog({
   close,
 }: {
   initial: GanttDraft;
+  creating?: boolean;
   remove?: () => boolean;
   resources?: readonly { key: string; label: string }[];
   access: ReturnType<typeof ganttAccess>;
@@ -141,25 +142,13 @@ export function GanttTaskDialog({
             <Label>{text.title}</Label>
             <Input />
           </TextField>
-          {(["start", "end"] as const).map((key) => {
-            const day = (draft[key] || draft.start).length === 10;
-            const value = draft[key]
-              ? day
-                ? parseDate(draft[key])
-                : parseDateTime(draft[key])
-              : null;
-            return (
-              <ScheduleDateField
-                key={key}
-                label={text[key]}
-                value={value}
-                isRequired={key === "start"}
-                day={day}
-                isReadOnly={!access[key]}
-                onChange={(v) => set({ ...draft, [key]: v })}
-              />
-            );
-          })}
+          <GanttTaskDates
+            initial={initial}
+            draft={draft}
+            access={access}
+            creating={creating}
+            onChange={(start, end) => set({ ...draft, start, end })}
+          />
           {access.resource && resources?.length ? (
             <Select
               value={draft.resource ?? null}
