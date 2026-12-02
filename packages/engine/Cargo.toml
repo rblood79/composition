@@ -21,6 +21,8 @@ unicode-linebreak = "0.1.5"
 [dev-dependencies]
 wasm-bindgen-test = "0.3"
 serde_json = "1"
+# 고친 버그를 속성으로 (tests/property.rs) — 무작위 입력 + 실패 입력 축소
+proptest = "1"
 
 # ADR-164 G3 — zero-dep micro-bench (criterion 상당, 외부 의존 없이 Instant 중앙값)
 [[bench]]
