@@ -88,3 +88,47 @@ export function buildDotMarks(
     ...(fillOpacity !== undefined ? { fillOpacity } : {}),
   };
 }
+
+/**
+ * ADR-327 Phase 2 — 시리즈의 점을 선택 칠로 나눈다: 선택 밖 칸 (`unselected` — 그 시리즈 자리의 범주) 의 점은 neutral
+ * path 하나, 나머지는 시리즈 색 path 하나 (고른 점이 위). 선택 밖 칸이 없거나 시리즈 전체가 neutral 이면
+ * `buildDotMarks` 하나 그대로 (HC1 — byte 동일). scene 과 DOM (Recharts host 의 점 overlay) 이 같이 부른다.
+ */
+export function buildSelectionDotMarks(
+  points: readonly ScreenPoint[],
+  /** `points[i]` 의 범주 index. */
+  categories: readonly number[],
+  seriesIndex: number,
+  unselected: ReadonlySet<number> | undefined,
+  radius: number,
+  fillOpacity?: number,
+): PathMark[] {
+  const whole = (index: number) => {
+    const mark = buildDotMarks(points, index, radius, fillOpacity);
+    return mark ? [mark] : [];
+  };
+  if (!unselected?.size || seriesIndex === CHART_NEUTRAL_DOT) return whole(seriesIndex);
+  const own: ScreenPoint[] = [];
+  const out: ScreenPoint[] = [];
+  points.forEach((point, i) =>
+    (unselected.has(categories[i]!) ? out : own).push(point),
+  );
+  if (own.length === 0) return whole(CHART_NEUTRAL_DOT);
+  return [
+    buildDotMarks(out, CHART_NEUTRAL_DOT, radius, fillOpacity),
+    buildDotMarks(own, seriesIndex, radius, fillOpacity),
+  ].filter((mark): mark is PathMark => mark !== null);
+}
+
+/**
+ * ADR-327 Phase 2 — 선택 밖 (neutral) 점을 앞에, 제 색 점을 뒤에 (시리즈를 넘어 — 두 시리즈의 점이 겹쳐도 고른 점이 위).
+ * 같은 칠끼리는 순서 그대로. 선택이 없으면 neutral 점이 없어 같은 순서다.
+ */
+export function neutralDotsFirst<T extends object>(dots: readonly T[]): T[] {
+  const neutral = (dot: T) =>
+    (dot as { fillSeries?: number }).fillSeries === CHART_NEUTRAL_DOT;
+  return [...dots.filter(neutral), ...dots.filter((dot) => !neutral(dot))];
+}
+
+/** neutral 색 index (`CHART_OTHERS_COLOR_INDEX` — budget 을 부르지 않으려고 같은 값). */
+const CHART_NEUTRAL_DOT = -1;

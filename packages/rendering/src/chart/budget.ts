@@ -753,6 +753,8 @@ export const CHART_OTHERS_FALLBACK_TOKEN = "{color.neutral-subdued}";
 export interface NeutralCategories {
   othersIndex?: number | null;
   dimmed?: ReadonlySet<number>;
+  /** ADR-327 Phase 2 — 선택 밖 칸 (시리즈 자리 → 범주) — `SeriesGrid.unselected`. */
+  unselected?: ReadonlyArray<ReadonlySet<number>>;
 }
 
 /**
@@ -780,7 +782,14 @@ export function markColorIndex(
   seriesIndex: number,
   byCategory: boolean,
   palette: number,
+  /**
+   * ADR-327 Phase 2 — 칸의 격자 시리즈 자리 (`grid.series` 의 index — `seriesIndex` 는 팔레트 번호). 선택 밖 칸
+   * (`unselected`) 이면 neutral. 칸이 시리즈 하나에 묶이지 않는 자리 (범례 · 범주 합) 는 주지 않는다.
+   */
+  position?: number,
 ): number {
+  if (position !== undefined && grid.unselected?.[position]?.has(ci))
+    return CHART_OTHERS_COLOR_INDEX;
   if (byCategory) return categoryColorIndex(ci, palette, grid);
   return grid.dimmed?.has(ci) ? CHART_OTHERS_COLOR_INDEX : seriesIndex;
 }

@@ -556,8 +556,16 @@ export function buildBarMarks(input: BarMarkInput): BarMarks {
 
   for (let ci = 0; ci < grid.categories.length; ci++) {
     // 범주별 색은 시리즈 인덱스 대신 범주 인덱스를 팔레트에 넣는다 (shadcn mixed).
-    const colorOf = (seriesIndex: number): number =>
-      markColorIndex(grid, ci, seriesIndex, colorBy === "category", palette);
+    //   (ADR-327 Phase 2 — 선택 밖 칸은 neutral: 칸의 격자 시리즈 자리 `si`.)
+    const colorOf = (seriesIndex: number, si: number): number =>
+      markColorIndex(
+        grid,
+        ci,
+        seriesIndex,
+        colorBy === "category",
+        palette,
+        si,
+      );
 
     if (stackMode !== "none") {
       if (style.guide) guideAt(band.at(ci), band.bandwidth);
@@ -571,7 +579,7 @@ export function buildBarMarks(input: BarMarkInput): BarMarks {
             band.bandwidth,
             start,
             end,
-            colorOf(series.seriesIndex),
+            colorOf(series.seriesIndex, grid.series.indexOf(series)),
           ),
           series.values.get(ci) ?? 0,
           true,
@@ -596,7 +604,7 @@ export function buildBarMarks(input: BarMarkInput): BarMarks {
       if (v === undefined) continue;
       const end = value(v);
       push(
-        rect(orientation, at, slot, zero, end, colorOf(series.seriesIndex)),
+        rect(orientation, at, slot, zero, end, colorOf(series.seriesIndex, si)),
         v,
         false,
         ci,

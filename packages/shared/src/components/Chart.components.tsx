@@ -99,6 +99,8 @@ export function Chart({
   dataKeys,
   dataNotice,
   selectionMode,
+  selectedKeys,
+  defaultSelectedKeys,
   variant = "default",
   data,
   dataBinding,
@@ -302,6 +304,12 @@ export function Chart({
     componentName: "Chart",
   });
   const rows = dataBinding ? boundRows : (data ?? []);
+  // ADR-327 Phase 2 — 고른 key (실행 값 → 기본값). 내용으로 안정화해 같은 key 의 새 배열에 다시 칠하지 않는다.
+  const selectionKey = JSON.stringify(selectedKeys ?? defaultSelectedKeys ?? null);
+  const chosenKeys = React.useMemo(
+    () => JSON.parse(selectionKey) as readonly string[] | null,
+    [selectionKey],
+  );
   const label = ariaLabel ?? getChartDescriptor(chartProps.chartType).label;
   const status =
     dataBinding && loading
@@ -395,6 +403,7 @@ export function Chart({
               metrics={metrics}
               label={label}
               renderWindowTrack={renderChartWindowTrack}
+              {...(chosenKeys ? { selectedKeys: chosenKeys } : {})}
             />
           </div>
         </React.Suspense>

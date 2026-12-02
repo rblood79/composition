@@ -189,12 +189,14 @@ export function buildRadialMarks(input: RadialMarkInput): RadialMarks {
       const sweep = r2(end - start);
       const raw = band.to - band.from;
       if (sweep <= 0) continue;
+      const position = grid.series.indexOf(band.series);
       const colorIndex = markColorIndex(
         grid,
         ci,
         band.series.seriesIndex,
         byCategory,
         palette,
+        position,
       );
       const arc = arcMark(center, outer, inner, start, sweep, {
         fillSeries: colorIndex,
@@ -202,7 +204,7 @@ export function buildRadialMarks(input: RadialMarkInput): RadialMarks {
       if (arc) marks.push(arc);
       slices.push({
         seriesIndex: band.series.seriesIndex,
-        series: grid.series.indexOf(band.series),
+        series: position,
         colorIndex,
         start,
         sweep,

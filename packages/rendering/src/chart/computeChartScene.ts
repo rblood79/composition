@@ -6,6 +6,7 @@
  * 도 "Skia 가 기준" 도 아니고 이 함수가 기준이다 (ssot-hierarchy §1 D3 대칭).
  */
 import { chartRowKeyDiagnostics, withChartSelectKeys } from "./selection";
+import { applyChartSelection, chartPaintSelection } from "./selectionPaint";
 import type { ChartSceneCell } from "./selection";
 import { buildSeriesDecor } from "./marks/seriesDecor";
 import type { SeriesPaths } from "./marks/seriesDecor";
@@ -45,10 +46,11 @@ import { buildAreaMarks } from "./marks/area";
 import { buildBarMarks, chartBarPadding, chartBarStyle } from "./marks/bar";
 import { buildWindowTrackMarks } from "./marks/windowTrack";
 import {
-  buildDotMarks,
+  buildSelectionDotMarks,
   chartDotPosition,
   dotRadius,
   dotsAt,
+  neutralDotsFirst,
   withDotHalo,
 } from "./marks/dots";
 import type { ResolvedReferenceLine } from "./presentation";
@@ -331,16 +333,20 @@ function computePolarScene(
             input.cell!(`band-${ci}`, ci, si, { x: point.x, y: point.y });
         }),
       );
-    if (props.showDots) {
-      radar.vertices.forEach((points, si) => {
-        const dot = buildDotMarks(
-          points,
-          grid.series[si].seriesIndex,
-          dotRadius(metrics.strokeWidth),
-        );
-        if (dot) marks.push(dot);
-      });
-    }
+    if (props.showDots)
+      marks.push(
+        ...neutralDotsFirst(
+          radar.vertices.flatMap((points, si) =>
+            buildSelectionDotMarks(
+              points,
+              points.map((_, ci) => ci),
+              grid.series[si].seriesIndex,
+              grid.unselected?.[si],
+              dotRadius(metrics.strokeWidth),
+            ),
+          ),
+        ),
+      );
   }
 
   let radialRings: readonly RadialRing[] = [];
@@ -507,7 +513,15 @@ export function computeChartScene(
    * ADR-327 Phase 2 — DOM host 의 창 (뷰 상태 — ADR-211 · 216). Canvas 는 주지 않는다 (창 시작 0). 대상의 자리가 DOM 이
    * 그린 창과 같아야 한다.
    */
-  view?: { windowStart?: number; windowEnd?: number },
+  view?: {
+    windowStart?: number;
+    windowEnd?: number;
+    /**
+     * ADR-327 Phase 2 — 지금 고른 표식 key (DOM host 의 실행 값). 없으면 `defaultSelectedKeys` (Canvas). 선택 밖
+     * 칸은 neutral (`applyChartSelection`).
+     */
+    selectedKeys?: readonly string[];
+  },
 ): ChartScene {
   const selecting =
     inputProps.selectionMode === "single" ||
@@ -539,7 +553,11 @@ function computeSceneOf(
   rows: readonly ChartRow[],
   size: ChartSize,
   inputMetrics: ChartMetrics,
-  view?: { windowStart?: number; windowEnd?: number },
+  view?: {
+    windowStart?: number;
+    windowEnd?: number;
+    selectedKeys?: readonly string[];
+  },
   cells?: ChartSceneCell[],
 ): ChartScene {
   const metrics = withChartPropMetrics(inputMetrics, inputProps);
@@ -597,7 +615,13 @@ function computeSceneOf(
   });
   const { presentation, input, diagnostics } = model;
   // 마크 · 축 · tooltip 은 **visible** 격자에서, domain (`ticks`) 은 transformed 에서 (layout).
-  const grid = model.visible;
+  //   ADR-327 Phase 2 — 선택 밖 칸은 neutral (layout 뒤 격자 변환 — DOM host 도 같은 함수).
+  const grid = applyChartSelection(
+    model.visible,
+    props,
+    rows,
+    chartPaintSelection(props, view?.selectedKeys),
+  );
   const {
     normalizedSize,
     outer,
@@ -806,17 +830,30 @@ function computeSceneOf(
 
   // 점은 선/띠 **뒤에** 밀어 넣는다 — 두 consumer 가 같은 순서로 그리므로 겹치는
   //   자리에서 점이 항상 위에 온다 (순서가 갈리면 그 자리에서만 화면이 다르다).
+  //   선택 밖 점은 모든 시리즈의 제 색 점 아래 (`neutralDotsFirst` — 모은 뒤 `flushDots`).
+  const pendingDots: Mark[] = [];
+  const flushDots = (): void => {
+    marks.push(...neutralDotsFirst(pendingDots));
+  };
   const pushDots = (
     points: readonly { x: number; y: number }[],
     si: number,
+    /** `points[i]` 의 범주 index — 선택 밖 점은 neutral (ADR-327 Phase 2). */
+    categories: readonly number[],
   ): void => {
     // reaviz `PointSeries` — 반지름 4 + 흰 0.5 고리 (2026-12-01 기본값 맞추기).
-    const dot = buildDotMarks(
-      dotsAt(points, chartDotPosition(props)),
-      grid.series[si].seriesIndex,
-      metrics.pointRadius,
+    const at = dotsAt(
+      points.map((_, i) => i),
+      chartDotPosition(props),
     );
-    if (dot) marks.push(withDotHalo(dot));
+    for (const dot of buildSelectionDotMarks(
+      at.map((i) => points[i]!),
+      at.map((i) => categories[i]!),
+      grid.series[si].seriesIndex,
+      grid.unselected?.[si],
+      metrics.pointRadius,
+    ))
+      pendingDots.push(withDotHalo(dot));
   };
 
   let marks: Mark[];
@@ -832,17 +869,17 @@ function computeSceneOf(
     //   DOM 점별 요소와 Skia union path 는 반투명에서만 합성이 갈린다). 값 라벨은 line 과 같은 자리.
     marks = [];
     for (let si = 0; si < grid.series.length; si++) {
-      const points = seriesAxialPoints(grid, si, band, value).map((point) =>
-        toScreen(props.orientation, point),
-      );
-      const dot = buildDotMarks(
-        points,
+      const axial = seriesAxialPoints(grid, si, band, value);
+      // 점 번짐 (reaviz `ScatterPoint` `glow`, 2026-12-01). 선택 밖 점은 neutral (ADR-327 Phase 2).
+      for (const dot of buildSelectionDotMarks(
+        axial.map((point) => toScreen(props.orientation, point)),
+        axial.map((point) => point.categoryIndex),
         grid.series[si].seriesIndex,
+        grid.unselected?.[si],
         metrics.pointRadius,
         1,
-      );
-      // 점 번짐 (reaviz `ScatterPoint` `glow`, 2026-12-01).
-      if (dot) marks.push(props.glow === true ? { ...dot, glow: true } : dot);
+      ))
+        marks.push(props.glow === true ? { ...dot, glow: true } : dot);
       if (props.showValueLabels) {
         seriesAxialPoints(grid, si, band, value).forEach((point) => {
           const label = pointValueLabel(
@@ -855,6 +892,8 @@ function computeSceneOf(
         });
       }
     }
+    // (ADR-327 Phase 2 — 선택 밖 점은 모든 시리즈의 제 색 점 아래.)
+    marks = neutralDotsFirst(marks);
   } else if (cartesianType === "bar") {
     const bar = buildBarMarks({
       grid,
@@ -903,8 +942,16 @@ function computeSceneOf(
     if (cell)
       for (const c of area.cells)
         cell(`band-${c.ci}`, c.ci, c.si, { x: c.x, y: c.y });
-    if (props.showDots)
-      area.upper.forEach((points, si) => pushDots(points, si));
+    if (props.showDots) {
+      area.upper.forEach((points, si) =>
+        pushDots(
+          points,
+          si,
+          area.cells.filter((c) => c.si === si).map((c) => c.ci),
+        ),
+      );
+      flushDots();
+    }
   } else if (cartesianType === "line") {
     const line = buildLineMarks({
       grid,
@@ -936,13 +983,14 @@ function computeSceneOf(
         }
     if (props.showDots) {
       for (let si = 0; si < grid.series.length; si++) {
+        const points = seriesAxialPoints(grid, si, band, value);
         pushDots(
-          seriesAxialPoints(grid, si, band, value).map((point) =>
-            toScreen(props.orientation, point),
-          ),
+          points.map((point) => toScreen(props.orientation, point)),
           si,
+          points.map((point) => point.categoryIndex),
         );
       }
+      flushDots();
     }
   } else {
     return assertNever(cartesianType);
@@ -1093,6 +1141,7 @@ function computeSceneOf(
                   grid.series[si].seriesIndex,
                   props.colorBy === "category",
                   metrics.seriesCount,
+                  si,
                 ),
             }
           : {}),

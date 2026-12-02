@@ -99,7 +99,30 @@ export function applyGridHighlight(
     series: grid.series.map((s) =>
       highlight.labels.has(seriesLabel(s, "series"))
         ? s
-        : { ...s, seriesIndex: CHART_OTHERS_COLOR_INDEX },
+        : {
+            ...s,
+            seriesIndex: CHART_OTHERS_COLOR_INDEX,
+            paletteIndex: s.paletteIndex ?? s.seriesIndex,
+          },
     ),
+  };
+}
+
+/**
+ * ADR-327 Phase 2 (칠 규칙 3) — 강조를 지운 격자: 선택이 비어 있지 않으면 작성한 `highlight` 는 꺼진다. 강조가 없는
+ * 격자는 같은 객체.
+ */
+export function withoutGridHighlight(grid: SeriesGrid): SeriesGrid {
+  const neutralised = grid.series.some((s) => s.paletteIndex !== undefined);
+  if (!neutralised && !grid.dimmed) return grid;
+  const { dimmed: _dimmed, ...rest } = grid;
+  void _dimmed;
+  return {
+    ...rest,
+    series: grid.series.map((s) => {
+      if (s.paletteIndex === undefined) return s;
+      const { paletteIndex, ...series } = s;
+      return { ...series, seriesIndex: paletteIndex };
+    }),
   };
 }

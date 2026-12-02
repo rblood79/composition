@@ -91,6 +91,12 @@ export interface ChartProps {
    */
   dataNotice?: "refused" | "failed" | "loading" | "incomplete";
   selectionMode?: SpecChartProps["selectionMode"];
+  /**
+   * ADR-327 Phase 2 — 고른 표식 key (RAC `selectedKeys` · `defaultSelectedKeys`). 선택 밖 표식은 neutral. 실행 값은
+   * 그림 계산의 props 밖으로 넘겨 바뀌어도 모델을 다시 풀지 않는다 (HC3).
+   */
+  selectedKeys?: readonly string[];
+  defaultSelectedKeys?: readonly string[];
   // ── ADR-306 — family 종류의 역할 · 옵션 (`CHART_FAMILY_PROP_KEYS` 와 같은 목록 — 컴포넌트는 그
   //   목록으로 골라 `...rest` 에서 뺀다, `<div>` 속성으로 새지 않게).
   goalField?: string;

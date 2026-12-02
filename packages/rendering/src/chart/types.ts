@@ -344,6 +344,11 @@ export interface ChartProps {
    */
   selectionMode?: "none" | "single" | "multiple";
   /**
+   * ADR-327 Phase 2 — 처음 고른 표식 key (RAC `defaultSelectedKeys`). Canvas 는 이 값으로 칠하고, DOM host 는 실행 값
+   * (`computeChartScene` 의 `view.selectedKeys`) 의 처음 값으로 쓴다. 선택 밖 표식은 neutral (사용자 결정 3).
+   */
+  defaultSelectedKeys?: readonly string[];
+  /**
    * ADR-327 Decision 13 (Phase 2) — 실행 전용 (문서에 없다): DOM host 가 그 Chart 에 대상이 필요하다고 알린다 (선택을
    * 켰거나 `onAction` 규칙이 있다). 툴팁을 꺼도 scene 이 대상을 낸다 — Canvas 는 주지 않는다.
    */

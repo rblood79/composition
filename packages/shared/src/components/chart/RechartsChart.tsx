@@ -1,10 +1,16 @@
 import {
   angleScale,
+  buildRadarMarks,
   resolveChartRoleDefaults,
   withChartArcHole,
   approxTextWidth,
   buildAxes,
-  buildDotMarks,
+  applyChartSelection,
+  CHART_OTHERS_COLOR_INDEX,
+  dotsAt,
+  buildSelectionDotMarks,
+  neutralDotsFirst,
+  chartPaintSelection,
   buildSeriesExtraMarks,
   bandCenter,
   buildSeriesDecor,
@@ -65,6 +71,7 @@ import {
   polarCenterY,
   polarGeometry,
   r2,
+  radiusScale,
   polarLabelAnchor,
   resolveCategoryBand,
   resolveChartAnimation,
@@ -576,6 +583,16 @@ export function RechartsChart(
   );
 }
 
+/** ADR-327 Decision 4 — 원천의 행 key 를 확대가 남긴 행에 맞춘다 (행과 나란하다). */
+function zoomRowKeys(
+  rows: readonly ChartRow[],
+  viewRows: readonly ChartRow[],
+  keys: readonly string[],
+): string[] {
+  const keyOf = new Map(rows.map((row, i) => [row, keys[i]!]));
+  return viewRows.map((row) => keyOf.get(row)!);
+}
+
 function SeriesRechartsChart({
   props: inputProps,
   rows,
@@ -583,12 +600,18 @@ function SeriesRechartsChart({
   metrics: inputMetrics,
   label,
   renderWindowTrack,
+  selectedKeys,
 }: {
   props: ChartProps;
   rows: readonly ChartRow[];
   size: ChartSize;
   metrics: ChartMetrics;
   label: string;
+  /**
+   * ADR-327 Phase 2 — 지금 고른 표식 key (실행 값 — `props` 밖이라 바뀌어도 모델 · Recharts 데이터를 다시 풀지 않는다,
+   * HC3). 선택 밖 칸은 neutral.
+   */
+  selectedKeys?: readonly string[];
   /**
    * ADR-211 창 트랙 — `Chart.tsx` 가 shared Slider 를 initial 번들에서 넘긴다 (`windowTrack.tsx`).
    * 필수: 이 청크가 Slider 를 직접 import 하면 청크 분리 (P4 번들 +2.5 KiB) 가 되돌아온다.
@@ -669,6 +692,22 @@ function SeriesRechartsChart({
     ],
   );
   const { grid, keys, bands, ticks, stackMode, presentation } = model;
+  // ADR-327 Phase 2 — 선택 밖 칸은 neutral: scene 과 같은 격자 변환 (`applyChartSelection` — 같은 행 key · 같은 칸 행).
+  //   모델 · `data` 는 선택을 읽지 않는다 (HC3 — 선택이 바뀌면 색 자리만). 범례 흐리기 class 는 `grid` 그대로.
+  const selectedKey = JSON.stringify(selectedKeys ?? null);
+  const painted = useMemo(
+    () =>
+      applyChartSelection(
+        grid,
+        viewRows === rows || !props.dataKeys
+          ? props
+          : { ...props, dataKeys: zoomRowKeys(rows, viewRows, props.dataKeys) },
+        viewRows,
+        chartPaintSelection(props, selectedKeys),
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [grid, props, rowsKey, zoomKey, selectedKey],
+  );
   // ADR-210/211 — layout 은 모델이 input 격자로 이미 풀었다 (Canvas 와 같은 입력). 다시 풀면
   //   visible 격자의 가장 긴 라벨로 축 여백이 달라져 두 leg 의 `plot` 이 갈린다.
   const layout = model.layout;
@@ -778,7 +817,7 @@ function SeriesRechartsChart({
   const decor = useMemo(() => {
     const built = buildSeriesDecor({
       props,
-      grid,
+      grid: painted,
       band: geometry.band,
       value: geometry.value,
       plot,
@@ -792,7 +831,7 @@ function SeriesRechartsChart({
     return built.series
       ? { ...built, series: withChartEffects(built.series, props) }
       : built;
-  }, [geometry, props, grid, plot, stackMode, fontSize, metrics.lineWidth]);
+  }, [geometry, props, painted, plot, stackMode, fontSize, metrics.lineWidth]);
   // 면의 채우기 gradient — scene 과 같은 builder 가 낸 두 점 · stop (`PathMark.fillGradient`) 을 시리즈
   //   자리로 찾는다. Recharts 면은 `<defs>` 의 gradient 를 `fill="url(#…)"` 로 읽는다 (id 는 차트마다 다르다).
   const gradientId = `chart-area-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
@@ -849,6 +888,130 @@ function SeriesRechartsChart({
     stackMode,
     metrics.lineWidth,
   ]);
+  // radar 반지름 — 아래 `RadarChart` 의 `outerRadius` · `innerRadius` 와 같은 식 (넓이 비례 값 변환이 읽는다).
+  const radarOuter =
+    Math.min(plot.w, plot.h) / 2 -
+    (props.chartType === "radar" && props.showAxis
+      ? fontSize * 2.2
+      : fontSize * 0.5);
+  const radarHole =
+    (radarOuter * Math.min(90, Math.max(0, props.innerRadius))) / 100;
+  // ADR-327 Phase 2 — 선택 중인 선 · 면의 점: Recharts 점은 시리즈마다 한 색 (객체 점) 이거나 그림 영역에서 잘리고
+  //   (함수 점), 시리즈 층마다 그려 뒤 시리즈의 neutral 점이 앞 시리즈의 고른 점을 덮는다. 그래서 모든 시리즈의 점을
+  //   scene 과 같은 점 (`buildSelectionDotMarks` · `dotsAt` · 고리) · 같은 순서 (`neutralDotsFirst`) 로 위 overlay 에
+  //   그린다. 선택이 없으면 null — Recharts 점 그대로 (HC1).
+  const selectionDots = useMemo(() => {
+    const out = painted.unselected;
+    if (!out || !props.showDots || !presentation.ok) return null;
+    if (props.chartType === "radar") {
+      // (radar — scene `computePolarScene` 의 꼭짓점: 같은 각 · 넓이 비례 반지름 · 중심, Recharts 점 대신 고리 없는 점.)
+      const vertices = buildRadarMarks({
+        grid: painted,
+        angle: angleScale(painted.categories.length),
+        value: radiusScale(ticks.domain, [radarHole, radarOuter], "area"),
+        center: {
+          x: r2(plot.x + plot.w / 2),
+          y: r2(
+            polarCenterY(
+              props.chartType,
+              plot,
+              fontSize,
+              props,
+              legendBox !== null,
+            ),
+          ),
+          outer: r2(radarOuter),
+          inner: r2(radarHole),
+        },
+        strokeWidth: metrics.strokeWidth,
+        fillArea: false,
+        showValueLabels: false,
+        labelText: () => "",
+        fontSize,
+      }).vertices;
+      const radarDots = vertices.flatMap((points, si) =>
+        buildSelectionDotMarks(
+          points,
+          points.map((_, ci) => ci),
+          painted.series[si].seriesIndex,
+          out[si],
+          dotRadius(metrics.strokeWidth),
+        ).map((mark) => ({ si, mark, halo: false })),
+      );
+      return radarDots.length > 0
+        ? [
+            ...radarDots.filter((dot) => dot.mark.fillSeries === CHART_OTHERS_COLOR_INDEX),
+            ...radarDots.filter((dot) => dot.mark.fillSeries !== CHART_OTHERS_COLOR_INDEX),
+          ]
+        : null;
+    }
+    if (props.chartType !== "line" && props.chartType !== "area") return null;
+    const area =
+      props.chartType === "area"
+        ? buildAreaMarks({
+            grid: painted,
+            band: geometry.band,
+            value: geometry.value,
+            plot,
+            orientation: props.orientation,
+            strokeWidth: metrics.lineWidth,
+            stackMode,
+            curve: props.curve,
+            showValueLabels: false,
+            labelText: () => "",
+            connectNulls: props.connectNulls === true,
+          })
+        : null;
+    const dots: { si: number; mark: PathMark; halo: boolean }[] = [];
+    painted.series.forEach((series, si) => {
+      const outside = out[si];
+      let points: readonly { x: number; y: number }[];
+      let categories: readonly number[];
+      if (area) {
+        points = area.upper[si] ?? [];
+        categories = area.cells.filter((c) => c.si === si).map((c) => c.ci);
+      } else {
+        const axial = seriesAxialPoints(
+          painted,
+          si,
+          geometry.band,
+          geometry.value,
+        );
+        points = axial.map((point) => toScreen(props.orientation, point));
+        categories = axial.map((point) => point.categoryIndex);
+      }
+      const at = dotsAt(
+        points.map((_, i) => i),
+        chartDotPosition(props),
+      );
+      for (const mark of buildSelectionDotMarks(
+        at.map((i) => points[i]!),
+        at.map((i) => categories[i]!),
+        series.seriesIndex,
+        outside,
+        metrics.pointRadius,
+      ))
+        dots.push({ si, mark, halo: true });
+    });
+    const neutral = dots.filter((dot) => dot.mark.fillSeries === CHART_OTHERS_COLOR_INDEX);
+    const own = dots.filter((dot) => dot.mark.fillSeries !== CHART_OTHERS_COLOR_INDEX);
+    return dots.length > 0 ? [...neutral, ...own] : null;
+  }, [
+    painted,
+    props,
+    presentation.ok,
+    geometry,
+    plot,
+    stackMode,
+    metrics.lineWidth,
+    metrics.pointRadius,
+    metrics.strokeWidth,
+    ticks.domain,
+    radarHole,
+    radarOuter,
+    fontSize,
+    legendBox,
+  ]);
   // ADR-306 Phase 6 — 범위 선택 · 동기화 (line · area · bar — 실행 상태). 쓰지 않으면 범주 좌표 · 값을
   //   만들지 않는다.
   const brushMode = presentation.ok ? chartBrushMode(props) : null;
@@ -898,10 +1061,7 @@ function SeriesRechartsChart({
         ? inputProps
         : {
             ...inputProps,
-            dataKeys: (() => {
-              const keyOf = new Map(rows.map((row, i) => [row, keys[i]!]));
-              return viewRows.map((row) => keyOf.get(row)!);
-            })(),
+            dataKeys: zoomRowKeys(rows, viewRows, keys),
           };
     return computeChartScene(viewProps, viewRows, size, inputMetrics, {
       windowStart,
@@ -974,14 +1134,6 @@ function SeriesRechartsChart({
         : null,
     [props.chartType, props.curve, grid, stackMode],
   );
-  // radar 반지름 — 아래 `RadarChart` 의 `outerRadius` · `innerRadius` 와 같은 식 (넓이 비례 값 변환이 읽는다).
-  const radarOuter =
-    Math.min(plot.w, plot.h) / 2 -
-    (props.chartType === "radar" && props.showAxis
-      ? fontSize * 2.2
-      : fontSize * 0.5);
-  const radarHole =
-    (radarOuter * Math.min(90, Math.max(0, props.innerRadius))) / 100;
   const data = useMemo(
     () =>
       model.rows.map((row, ci) => ({
@@ -1099,7 +1251,7 @@ function SeriesRechartsChart({
     //   크기 · 이름 · 추세선 · 사분면). back 은 격자 다음, front 는 line · area 는 장식 층 · 산점도는 점 위.
     const extras = buildSeriesExtraMarks({
       props,
-      grid,
+      grid: painted,
       band,
       value,
       plot,
@@ -1458,20 +1610,21 @@ function SeriesRechartsChart({
       //   d, 불투명). Recharts `Scatter` 는 점마다 React 요소를 만들어 P=5,000 점의 창 이동 한 스텝이
       //   ~290 ms 였다 (P6 perf 실측) — Recharts 는 축·여백·Customized 문맥만 제공하고 hover 는 아래
       //   가장 가까운 점 탐색 (`onPointerMove`) 이 담당한다.
+      // (ADR-327 Phase 2 — 선택 밖 점은 모든 시리즈의 제 색 점 아래 — scene 과 같은 순서.)
       const dotMarks =
         extras.dots ??
-        keys
-          .map((_, si) =>
-            buildDotMarks(
-              seriesAxialPoints(grid, si, band, value).map((point) =>
-                toScreen(props.orientation, point),
-              ),
-              grid.series[si].seriesIndex,
-              metrics.pointRadius,
-              1,
-            ),
-          )
-          .filter((m): m is NonNullable<typeof m> => m !== null);
+        neutralDotsFirst(keys.flatMap((_, si) => {
+          // (ADR-327 Phase 2 — 선택 밖 점은 neutral path — scene 과 같은 나눔.)
+          const points = seriesAxialPoints(painted, si, band, value);
+          return buildSelectionDotMarks(
+            points.map((point) => toScreen(props.orientation, point)),
+            points.map((point) => point.categoryIndex),
+            painted.series[si].seriesIndex,
+            painted.unselected?.[si],
+            metrics.pointRadius,
+            1,
+          );
+        }));
       const dots = (
         <Customized
           key="scatter"
@@ -1617,7 +1770,7 @@ function SeriesRechartsChart({
                   key={si}
                   id={`${gradientId}-${si}`}
                   gradient={gradient}
-                  color={seriesVar(grid.series[si].seriesIndex)}
+                  color={seriesVar(painted.series[si].seriesIndex)}
                 />
               ))}
             </defs>
@@ -1638,7 +1791,7 @@ function SeriesRechartsChart({
                     <ChartGlowDefs
                       key={key}
                       id={`${fxId}-glow-${si}`}
-                      color={seriesVar(grid.series[si].seriesIndex)}
+                      color={seriesVar(painted.series[si].seriesIndex)}
                       region={{ x: 0, y: 0, w: size.width, h: size.height }}
                     />
                   ))
@@ -1661,7 +1814,9 @@ function SeriesRechartsChart({
           ) : null}
           {backdrop}
           {keys.map((key, si) => {
-            const paint = seriesVar(grid.series[si].seriesIndex);
+            const paint = seriesVar(painted.series[si].seriesIndex);
+            // (ADR-327 Phase 2 — 선택 중인 선 · 면의 점은 Recharts 점 대신 위 overlay 가 그린다 — `selectionDots`.)
+            const splitDots = selectionDots !== null;
             const labels = props.showValueLabels ? (
               <LabelList
                 dataKey={`label${si}`}
@@ -1704,19 +1859,32 @@ function SeriesRechartsChart({
                   {/* 범주별 색일 때만 셀마다 Cell — 시리즈 색이면 Bar 의 fill 하나로 충분하다.
                     W800 에서 Cell 800개는 React 요소·props 병합 비용만 더한다 (ADR-210 P4). */}
                   {/* ADR-306 Phase 6 — 범주 단위 강조 (`grid.dimmed`) 도 셀마다 — scene `bar.ts` 와 같은 식. */}
-                  {props.colorBy === "category" || grid.dimmed
+                  {/* ADR-327 Phase 2 — 선택 밖 칸 (`painted.unselected`) 도 셀마다. 범례 흐리기 class 는 선택 전 색. */}
+                  {props.colorBy === "category" ||
+                  grid.dimmed ||
+                  painted.unselected
                     ? data.map((_, ci) => {
+                        const byCategory = props.colorBy === "category";
                         const color = markColorIndex(
-                          grid,
+                          painted,
                           ci,
-                          grid.series[si].seriesIndex,
-                          props.colorBy === "category",
+                          painted.series[si].seriesIndex,
+                          byCategory,
                           metrics.seriesCount,
+                          si,
                         );
                         return (
                           <Cell
                             key={ci}
-                            className={cellKey(color)}
+                            className={cellKey(
+                              markColorIndex(
+                                grid,
+                                ci,
+                                grid.series[si].seriesIndex,
+                                byCategory,
+                                metrics.seriesCount,
+                              ),
+                            )}
                             fill={seriesVar(color)}
                           />
                         );
@@ -1738,7 +1906,8 @@ function SeriesRechartsChart({
               //   plot 경계에서 자르지 않는다 (함수 · 요소는 늘 자른다). 선 · 면의 첫 · 마지막 점은 축 끝에
               //   놓여 (`edgeBand`) 자르면 반쪽이 된다 — scene (Canvas) 은 자르지 않는다. 범주가 하나면
               //   끝점을 하나 더 넣었으므로 (`_chartEndpoint`) 함수로 그 점을 뺀다 (점은 축 가운데).
-              dot: !props.showDots
+              dot:
+                !props.showDots || splitDots
                 ? false
                 : n > 1
                   ? {
@@ -1913,6 +2082,7 @@ function SeriesRechartsChart({
             {...animation}
           >
             {slices.map((slice) => {
+              // (ADR-327 Phase 2 — 선택 밖 조각 (고리 = 격자 시리즈 자리) 은 neutral, 범례 흐리기 class 는 선택 전 색.)
               const color = categoryColorIndex(
                 slice.categoryIndex,
                 metrics.seriesCount,
@@ -1922,7 +2092,16 @@ function SeriesRechartsChart({
                 <Cell
                   key={slice.categoryIndex}
                   className={cellKey(color)}
-                  fill={seriesVar(color)}
+                  fill={seriesVar(
+                    markColorIndex(
+                      painted,
+                      slice.categoryIndex,
+                      0,
+                      true,
+                      metrics.seriesCount,
+                      si,
+                    ),
+                  )}
                 />
               );
             })}
@@ -2056,7 +2235,7 @@ function SeriesRechartsChart({
                   key={key}
                   id={`${gradientId}-radar-${si}`}
                   gradient={radarGradient}
-                  color={seriesVar(grid.series[si].seriesIndex)}
+                  color={seriesVar(painted.series[si].seriesIndex)}
                 />
               ))}
             </defs>
@@ -2072,20 +2251,40 @@ function SeriesRechartsChart({
                 fill={
                   props.fillArea ? `url(#${gradientId}-radar-${si})` : "none"
                 }
-                stroke={seriesVar(grid.series[si].seriesIndex)}
+                stroke={seriesVar(painted.series[si].seriesIndex)}
                 strokeWidth={metrics.strokeWidth}
                 shape={radarShape}
                 dot={
-                  props.showDots
-                    ? {
-                        r: dotRadius(metrics.strokeWidth),
-                        fill: seriesVar(grid.series[si].seriesIndex),
-                        stroke: "none",
-                        style: { stroke: "none" },
-                        fillOpacity: 0.85,
-                        className: seriesKey(si),
-                      }
-                    : false
+                  // (ADR-327 Phase 2 — 선택 중이면 모든 꼭짓점을 위 overlay 가 그린다: neutral 점이 아래.)
+                  !props.showDots || selectionDots !== null
+                    ? false
+                    : painted.unselected?.[si]?.size
+                      ? // (ADR-327 Phase 2 — 선택 밖 꼭짓점은 neutral. radar 점은 자르지 않아 함수 점으로 고른다.)
+                        (dot: { cx?: number; cy?: number; index?: number }) => (
+                          <Dot
+                            key={dot.index}
+                            className={seriesKey(si)}
+                            cx={dot.cx}
+                            cy={dot.cy}
+                            r={dotRadius(metrics.strokeWidth)}
+                            fill={seriesVar(
+                              painted.unselected![si]!.has(dot.index ?? -1)
+                                ? CHART_OTHERS_COLOR_INDEX
+                                : painted.series[si].seriesIndex,
+                            )}
+                            stroke="none"
+                            style={{ stroke: "none" }}
+                            fillOpacity={0.85}
+                          />
+                        )
+                      : {
+                          r: dotRadius(metrics.strokeWidth),
+                          fill: seriesVar(painted.series[si].seriesIndex),
+                          stroke: "none",
+                          style: { stroke: "none" },
+                          fillOpacity: 0.85,
+                          className: seriesKey(si),
+                        }
                 }
                 {...animation}
               >
@@ -2194,7 +2393,17 @@ function SeriesRechartsChart({
                 <Cell
                   key={ci}
                   className={cellKey(color)}
-                  fill={seriesVar(color)}
+                  // (ADR-327 Phase 2 — 선택 밖 고리 조각은 neutral.)
+                  fill={seriesVar(
+                    markColorIndex(
+                      painted,
+                      ci,
+                      painted.series[si].seriesIndex,
+                      keys.length === 1,
+                      metrics.seriesCount,
+                      si,
+                    ),
+                  )}
                 />
               );
             })}
@@ -2265,6 +2474,8 @@ function SeriesRechartsChart({
     model.input.categories.length,
     model.diagnostics,
     grid,
+    painted,
+    selectionDots,
     horizontal,
     plot,
     ticks,
@@ -2413,6 +2624,7 @@ function SeriesRechartsChart({
   const front =
     presentation.ok &&
     ((reference && reference.front.length > 0) ||
+      selectionDots !== null ||
       decor.over.length > 0 ||
       interactionMarks.length > 0) ? (
       <svg
@@ -2429,6 +2641,21 @@ function SeriesRechartsChart({
           overflow: "visible",
         }}
       >
+        {selectionDots ? (
+          // (ADR-327 Phase 2 — 선택 중인 선 · 면의 점: Recharts 점과 같은 칠 · 고리, neutral 점이 아래.)
+          <g data-chart-selection-dots="">
+            {selectionDots.map(({ si, mark, halo }, k) => (
+              <path
+                key={`${si}-${k}`}
+                data-chart-selection-dot-series={si}
+                d={mark.d}
+                fill={seriesVar(mark.fillSeries ?? 0)}
+                fillOpacity={0.85}
+                {...(halo ? DOT_HALO_ATTRS : { stroke: "none" })}
+              />
+            ))}
+          </g>
+        ) : null}
         {reference?.front.map((mark, i) =>
           mark.kind === "text"
             ? renderText(mark, `reference-front-${i}`)

@@ -30,6 +30,11 @@ export interface SeriesData {
   label?: string;
   /** 팔레트 인덱스 (seriesCount 로 modulo 됨, 또는 검증된 토큰 인덱스) */
   seriesIndex: number;
+  /**
+   * ADR-327 Phase 2 — `highlight` 가 neutral 로 바꾸기 전의 팔레트 번호 (강조 밖 시리즈만). 선택이 강조를 끌 때
+   * (칠 규칙 3 — `withoutGridHighlight`) 이 번호로 돌아간다.
+   */
+  paletteIndex?: number;
   /** 범주 인덱스 → 값. 없는 조합은 키 자체가 없다. */
   values: Map<number, number>;
   /**
@@ -64,6 +69,11 @@ export interface SeriesGrid {
    * 자리가 neutral (`CHART_OTHERS_COLOR_INDEX`) 로 칠한다 (`categoryColorIndex`).
    */
   dimmed?: ReadonlySet<number>;
+  /**
+   * ADR-327 Phase 2 — 선택 밖 칸 (`applyChartSelection`): 시리즈 자리마다 선택 밖 범주 index. 색 자리
+   * (`markColorIndex` 의 시리즈 자리 인자) 가 neutral 로 칠한다. 선택이 없으면 없다.
+   */
+  unselected?: ReadonlyArray<ReadonlySet<number>>;
   /**
    * ADR-327 Phase 2 — 범주마다 그 범주에 든 원본 행 번호 (격자를 만든 `rows` 의 index). 예산 변환 (창 · 집계 ·
    * 극값 · 기타) 과 정렬이 범주와 같이 옮긴다 — hover 대상 (`ChartTarget.rows`) 이 읽는다. 없으면 모른다.

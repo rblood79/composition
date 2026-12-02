@@ -23,14 +23,14 @@ import type {
   Rect,
   TextMark,
 } from "../types";
-import { buildDotMarks, circlePath } from "./dots";
+import { buildSelectionDotMarks, circlePath, neutralDotsFirst } from "./dots";
 import { fittedSizeRange } from "./sizeRange";
 export { SIZE_RANGE_DEFAULT } from "./sizeRange";
 import { linearFit } from "./fit";
 import { bandCenter, seriesAxialPoints, splitRuns } from "./line";
 import { forecastFrom, resolveAnnotations } from "./annotations";
 import { chartBarSlots, chartBarStyle } from "./bar";
-import { markColorIndex } from "../budget";
+import { CHART_OTHERS_COLOR_INDEX, markColorIndex } from "../budget";
 
 /**
  * ADR-306 Phase 6 — 범위 띠를 그리기 시작하는 범주 (ztd `bandStartIndex`). `forecast` 면 예측 주석의 시작
@@ -208,14 +208,18 @@ function lineExtras(input: SeriesExtraInput): SeriesExtraMarks {
   // ADR-306 Phase 6 — 띠 시작 (`bandFrom`) · 띠 밖 점 (`outside`).
   const start = bandStartIndex(props, grid);
   // 범위 띠 — 위 경계를 앞으로, 아래 경계를 거꾸로 이어 닫는다 (area 와 같은 곡선).
+  // 띠 밖 점 — 모든 시리즈를 모은 뒤 선택 밖 점을 아래로 (`neutralDotsFirst` — ADR-327 Phase 2).
+  const outsideDots: PathMark[] = [];
   if (stackMode === "none")
-    grid.series.forEach((series) => {
+    grid.series.forEach((series, si) => {
       const lower = series.extras?.lower;
       const upper = series.extras?.upper;
       if (!lower || !upper) return;
       if (props.outside === true) {
-        // 띠 밖 점 — 시리즈 색 점 (ztd 의 바탕색 테두리는 역할 색이 없어 뺀다), 시리즈당 path 하나.
+        // 띠 밖 점 — 시리즈 색 점 (ztd 의 바탕색 테두리는 역할 색이 없어 뺀다), 시리즈당 path 하나 — 선택 밖 점은
+        //   neutral path 로 나눈다 (ADR-327 Phase 2).
         const points: ScreenPoint[] = [];
+        const categories: number[] = [];
         for (let ci = start; ci < grid.categories.length; ci++) {
           const v = series.values.get(ci);
           const a = lower.get(ci);
@@ -228,9 +232,18 @@ function lineExtras(input: SeriesExtraInput): SeriesExtraMarks {
               across: value(v),
             }),
           );
+          categories.push(ci);
         }
-        const dots = buildDotMarks(points, series.seriesIndex, 3.6, 1);
-        if (dots) front.push(dots);
+        outsideDots.push(
+          ...buildSelectionDotMarks(
+            points,
+            categories,
+            series.seriesIndex,
+            grid.unselected?.[si],
+            3.6,
+            1,
+          ),
+        );
       }
       const pts: { categoryIndex: number; lo: AxialPoint; hi: AxialPoint }[] =
         [];
@@ -271,6 +284,7 @@ function lineExtras(input: SeriesExtraInput): SeriesExtraMarks {
         fillOpacity: 0.18,
       });
     });
+  front.push(...neutralDotsFirst(outsideDots));
   if (props.endLabels === true && orientation !== "horizontal") {
     const ends: { si: number; x: number; y: number }[] = [];
     // 누적 면은 띠의 끝 (0 에서 먼 경계 — 면의 선이 놓이는 곳) 을 가리킨다. 원래 값 위치에 두면 다른
@@ -342,30 +356,43 @@ function scatterExtras(input: SeriesExtraInput): SeriesExtraMarks {
         if (v === undefined || !(v > 0) || !(vmax > 0)) return rMin;
         return Math.max(rMin, r2(Math.sqrt(v / vmax) * rMax));
       };
-      let x0 = Infinity;
-      let y0 = Infinity;
-      let x1 = -Infinity;
-      let y1 = -Infinity;
-      // 큰 점을 먼저 (작은 점이 위에 — 겹쳐도 작은 점이 보인다; 한 path 라 nonzero 로 합쳐진다).
-      const ordered = [...pts].sort((a, b) => radius(b.ci) - radius(a.ci));
-      const d = ordered
-        .map((p) => {
-          const r = radius(p.ci);
-          x0 = Math.min(x0, p.x - r);
-          y0 = Math.min(y0, p.y - r);
-          x1 = Math.max(x1, p.x + r);
-          y1 = Math.max(y1, p.y + r);
-          return circlePath(p.x, p.y, r);
-        })
-        .join(" ");
-      dots!.push({
-        kind: "path",
-        d,
-        bbox: { x: r2(x0), y: r2(y0), w: r2(x1 - x0), h: r2(y1 - y0) },
-        fillSeries: series.seriesIndex,
-        fillOpacity: 0.75,
-      });
+      // (ADR-327 Phase 2 — 선택 밖 점은 neutral path 로 나눈다: `grid.unselected` 의 칸, scene · DOM 같은 격자.)
+      const unselected = grid.unselected?.[si];
+      const groups: [number, typeof pts][] =
+        unselected?.size && series.seriesIndex !== CHART_OTHERS_COLOR_INDEX
+          ? [
+              [CHART_OTHERS_COLOR_INDEX, pts.filter((p) => unselected.has(p.ci))],
+              [series.seriesIndex, pts.filter((p) => !unselected.has(p.ci))],
+            ]
+          : [[series.seriesIndex, pts]];
+      for (const [fillSeries, group] of groups) {
+        if (group.length === 0) continue;
+        let x0 = Infinity;
+        let y0 = Infinity;
+        let x1 = -Infinity;
+        let y1 = -Infinity;
+        // 큰 점을 먼저 (작은 점이 위에 — 겹쳐도 작은 점이 보인다; 한 path 라 nonzero 로 합쳐진다).
+        const ordered = [...group].sort((a, b) => radius(b.ci) - radius(a.ci));
+        const d = ordered
+          .map((p) => {
+            const r = radius(p.ci);
+            x0 = Math.min(x0, p.x - r);
+            y0 = Math.min(y0, p.y - r);
+            x1 = Math.max(x1, p.x + r);
+            y1 = Math.max(y1, p.y + r);
+            return circlePath(p.x, p.y, r);
+          })
+          .join(" ");
+        dots!.push({
+          kind: "path",
+          d,
+          bbox: { x: r2(x0), y: r2(y0), w: r2(x1 - x0), h: r2(y1 - y0) },
+          fillSeries,
+          fillOpacity: 0.75,
+        });
+      }
     });
+    dots = neutralDotsFirst(dots);
   }
   const back: Mark[] = [];
   const front: Mark[] = [];

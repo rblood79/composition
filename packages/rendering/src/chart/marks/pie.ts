@@ -11,7 +11,7 @@
  */
 import { polarPoint } from "../polar";
 import { d3ArcPath } from "./d3Arc";
-import { categoryColorIndex } from "../budget";
+import { markColorIndex } from "../budget";
 import { formatTick, r2 } from "../scales";
 import type { SeriesGrid, StackMode } from "../series";
 import type { ChartLabelFormatter, PathMark, Rect, TextMark } from "../types";
@@ -564,7 +564,15 @@ export function buildPieMarks(input: PieMarkInput): PieMarks {
       angle += sweep;
       if (!d) continue;
       // 조각 색 — 범례 흐리기 색 번호도 같다 (값 라벨 · 이름표가 범례를 따라 흐린다, 사용자 2026-12-01).
-      const colorKey = categoryColorIndex(slice.categoryIndex, palette, grid);
+      //   (ADR-327 Phase 2 — 선택 밖 칸 (고리 = 격자 시리즈 자리) 은 neutral.)
+      const colorKey = markColorIndex(
+        grid,
+        slice.categoryIndex,
+        0,
+        true,
+        palette,
+        si,
+      );
       marks.push({
         kind: "path",
         d,

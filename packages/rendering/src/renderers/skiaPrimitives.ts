@@ -3065,6 +3065,10 @@ const CHART_PRESENTATION_KEYS = [
   "dimensionLabelFormat",
   // ADR-217 — 기준선 (DOM `Chart.tsx` 도 같은 키를 통과시킨다).
   "referenceLines",
+  // ADR-327 Phase 2 — 선택 기본값 (선택 밖 neutral) · 그 key 를 읽는 원천의 행 key (resolver 가 싣는다 — DOM 과 같은 key).
+  "selectionMode",
+  "defaultSelectedKeys",
+  "dataKeys",
 ] as const;
 
 function pickChartPresentationProps(

@@ -56,6 +56,7 @@ export * from "./arcWidth";
 export * from "./authoring";
 export * from "./roles";
 export * from "./selection";
+export * from "./selectionPaint";
 export * from "./seriesItems";
 export * from "./runtimeData";
 export {
@@ -166,6 +167,8 @@ export type { AreaOutline } from "./marks/area";
 export type { AreaMarks } from "./marks/area";
 export {
   buildDotMarks,
+  buildSelectionDotMarks,
+  neutralDotsFirst,
   chartDotPosition,
   circlePath,
   dotRadius,
