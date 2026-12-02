@@ -16,6 +16,7 @@ import type { ChartSceneCell } from "./selection";
 import { buildSeriesDecor } from "./marks/seriesDecor";
 import type { SeriesPaths } from "./marks/seriesDecor";
 import { buildAxes } from "./axes";
+import type { AxesInput } from "./axes";
 import { parsePadding4Way } from "../primitives/cssValueParser";
 import { resolveToken } from "../renderers/utils/tokenResolver";
 import type { TokenRef } from "../types/token.types";
@@ -93,6 +94,12 @@ import {
 import type { SeriesGrid } from "./series";
 import { positionBand, timeScaleFor } from "./timeAxis";
 import type { ChartTimeAxisModel } from "./timeAxis";
+import { CHART_LAYER_OPEN_BASES, chartHasLayers } from "./layerModel";
+import type {
+  CartesianLayerPlan,
+  ChartLayerDrawn,
+  PolarLayerDraw,
+} from "./layerModel";
 import type { TickResult } from "./scales";
 import {
   buildBandTooltip,
@@ -196,6 +203,13 @@ interface PolarSceneInput {
   /** 기준선 (radar = 원 · radial = 방사선) — 값 범위에도 들어간다. */
   referenceLines: readonly ResolvedReferenceLine[];
   cell?: CellSink;
+  /** ADR-328 Phase 4 — radar base 의 레이어: 값 범위에 넣을 값 · 조립 (category family chunk). */
+  layers?: {
+    include: readonly number[];
+    draw(
+      at: Pick<PolarLayerDraw, "grid" | "angle" | "value" | "center">,
+    ): ChartLayerDrawn;
+  };
 }
 
 /**
@@ -300,11 +314,15 @@ function computePolarScene(
     props.stackType !== "dodged"
       ? props.stackType
       : "none";
+  const references = referenceValues(
+    { referenceLines: input.referenceLines },
+    props.chartType,
+  );
   const ticks = chartValueTicks(
     props,
     grid,
     stackMode,
-    referenceValues({ referenceLines: input.referenceLines }, props.chartType),
+    input.layers ? [...references, ...input.layers.include] : references,
   );
   const angle = angleScale(grid.categories.length);
   // radar 반지름 = 넓이 비례 (reaviz `getRadialYScale`, 2026-12-01 기본값 맞추기 — 그전 선형).
@@ -430,6 +448,11 @@ function computePolarScene(
     fontSize,
   });
 
+  // ADR-328 — 레이어 표식은 base 표식 위 · 값 레이블 아래.
+  const over = input.layers?.draw({ grid, angle, value, center });
+  if (over) marks.push(...over.marks);
+  const noted = over ? [...diagnostics, ...over.diagnostics] : diagnostics;
+
   return {
     size,
     plot,
@@ -444,9 +467,11 @@ function computePolarScene(
           legendFontSize: metrics.legendFontSize,
         })
       : null,
-    ...polarHover(),
+    ...(over && chartWantsTargets(props)
+      ? over.hover(polarHover())
+      : polarHover()),
     empty: false,
-    ...(diagnostics.length > 0 ? { diagnostics } : {}),
+    ...(noted.length > 0 ? { diagnostics: noted } : {}),
   };
 
   function polarHover(): Pick<ChartScene, "tooltip" | "targets"> {
@@ -462,7 +487,7 @@ function computePolarScene(
             formatValue: input.formatValue,
           })
         : buildPolarBandTooltip({
-            grid,
+            grid: over?.tipGrid ?? grid,
             angle,
             center,
             seriesCount: metrics.seriesCount,
@@ -537,6 +562,11 @@ export function computeChartScene(
      * layout 전에 격자에서 빠진다.
      */
     hiddenSeries?: readonly string[];
+    /**
+     * ADR-328 Phase 3 — 창 Slider 를 얹는 host (DOM scene host): 비활성 트랙 표식을 그리지 않고 창 (`windowRange`) 을
+     * scene 에 싣는다. Canvas 는 주지 않는다 (지금 그대로).
+     */
+    windowControl?: boolean;
   },
 ): ChartScene {
   const selecting =
@@ -552,7 +582,7 @@ export function computeChartScene(
   const sceneProps = familySelection
     ? withoutChartHighlight(inputProps)
     : inputProps;
-  const scene = computeSceneOf(
+  const computed = computeSceneOf(
     sceneProps,
     rows,
     size,
@@ -560,6 +590,19 @@ export function computeChartScene(
     view,
     cells,
   );
+  // ADR-328 — 레이어를 받지 않는 종류에 `layers` 가 있으면 알린다 (그림은 그 종류 그대로).
+  const scene =
+    chartHasLayers(inputProps) &&
+    !CHART_LAYER_OPEN_BASES.has(inputProps.chartType)
+      ? withRoleWarnings(computed, [
+          {
+            code: "layers.unsupportedBase",
+            severity: "warning",
+            message: `chartType "${String(inputProps.chartType)}" does not take layers`,
+            value: String(inputProps.chartType),
+          },
+        ])
+      : computed;
   // ADR-327 Decision 3 · 4 — key 열 (`idKey`) 을 고르거나 선택을 켠 Chart 만: 행 key 중복 진단 · 대상의 선택 key.
   //   둘 다 없으면 scene 그대로 (HC1).
   if (!inputProps.idKey && !selecting) return scene;
@@ -585,6 +628,7 @@ function computeSceneOf(
     windowEnd?: number;
     selectedKeys?: readonly string[];
     hiddenSeries?: readonly string[];
+    windowControl?: boolean;
   },
   cells?: ChartSceneCell[],
 ): ChartScene {
@@ -639,6 +683,20 @@ function computeSceneOf(
       );
     return chartPendingScene(frame.size, frame.outer);
   }
+  // ADR-328 Phase 2 — 직교 레이어: 조립은 category family chunk (로드 전이면 상자만 — family 종류와 같다).
+  let layers: CartesianLayerPlan | undefined;
+  if (
+    chartHasLayers(props) &&
+    props.chartType !== "pie" &&
+    props.chartType !== "radial"
+  ) {
+    const plan = getChartFamily("category")?.cartesianLayers;
+    if (!plan) {
+      const frame = chartFrame(size, metrics);
+      return chartPendingScene(frame.size, frame.outer);
+    }
+    layers = plan(props, rows, metrics, view?.hiddenSeries);
+  }
   // ADR-211 — 모델 층 (행 상한 · 예산 · 창) 은 DOM leg 와 같은 `resolveChartModel` 이다.
   //   Canvas 는 창 `start = 0` 을 정적으로 그린다 (빌더는 상호작용 표면이 아니다).
   const model = resolveChartModel(rows, props, {
@@ -647,15 +705,21 @@ function computeSceneOf(
     windowStart: view?.windowStart ?? 0,
     ...(view?.windowEnd !== undefined ? { windowEnd: view.windowEnd } : {}),
     ...(view?.hiddenSeries ? { hiddenSeries: view.hiddenSeries } : {}),
+    ...(layers ? { layers: layers.model } : {}),
   });
-  const { presentation, input, diagnostics } = model;
+  const { presentation, input } = model;
+  const diagnostics = layers
+    ? [...model.diagnostics, ...layers.diagnostics]
+    : model.diagnostics;
+  const layerValues = presentation.layers?.hasValues === true;
   // 마크 · 축 · tooltip 은 **visible** 격자에서, domain (`ticks`) 은 transformed 에서 (layout).
   //   ADR-327 Phase 2 — 선택 밖 칸은 neutral (layout 뒤 격자 변환 — DOM host 도 같은 함수).
+  const picked = chartPaintSelection(props, view?.selectedKeys);
   const grid = applyChartSelection(
     model.visible,
     props,
     rows,
-    chartPaintSelection(props, view?.selectedKeys),
+    layers && picked ? layers.selection(picked, model.visible) : picked,
   );
   const {
     normalizedSize,
@@ -699,13 +763,13 @@ function computeSceneOf(
     outer.w <= 0 ||
     outer.h <= 0 ||
     input.categories.length === 0 ||
-    !input.hasValues ||
+    !(input.hasValues || layerValues) ||
     plot.w <= 0 ||
     plot.h <= 0
   ) {
     // ADR-327 Phase 2-d — 모두 숨겨 비었으면 흐린 범례를 남긴다 (다시 보이게 할 자리).
     return (
-      (input.categories.length === 0 || !input.hasValues
+      (input.categories.length === 0 || !(input.hasValues || layerValues)
         ? chartHiddenEmptyScene(model.layout, props.legendPosition, diagnostics)
         : null) ?? emptyScene(normalizedSize, outer, "No data", diagnostics)
     );
@@ -840,18 +904,33 @@ function computeSceneOf(
         formatValue,
         referenceLines: presentation.referenceLines,
         ...(cell ? { cell } : {}),
+        ...(layers && presentation.layers
+          ? {
+              layers: {
+                include: presentation.layers.include(
+                  grid,
+                  presentation.budget.aggregate,
+                ),
+                draw: (at) => layers.polar({ ...at, model, selected: picked }),
+              },
+            }
+          : {}),
       },
       diagnostics,
     );
   }
 
   // ADR-216 — 시간 스케일이면 epoch 위 linearScale 을 BandScale 어댑터로 (마크 빌더 무변경).
+  const categoryRange: readonly [number, number] = horizontal
+    ? [plot.y, r2(plot.y + plot.h)]
+    : [plot.x, r2(plot.x + plot.w)];
   const { band, timeAxis, linearAxis } = resolveCategoryBand(
     model.time,
     grid,
-    horizontal ? [plot.y, r2(plot.y + plot.h)] : [plot.x, r2(plot.x + plot.w)],
+    layers ? layers.range(model, categoryRange) : categoryRange,
     model.linear,
-    chartEdgeToEdge(props.chartType),
+    // (ADR-328 §5.2 — 막대 레이어가 있으면 선 · 면 base 도 칸 배치.)
+    chartEdgeToEdge(props.chartType) && !presentation.layers?.band,
     chartBarPadding(props, grid.series.length),
   );
   const value = linearScale(
@@ -1087,6 +1166,40 @@ function computeSceneOf(
   if (extras.back.length > 0 || extras.front.length > 0)
     marks = [...extras.back, ...marks, ...extras.front];
 
+  const axesInput: AxesInput = {
+    categories: grid.categories,
+    band,
+    box: outer,
+    value,
+    ticks,
+    plot,
+    orientation: props.orientation,
+    fontSize,
+    showAxis: props.showAxis,
+    showGrid: props.showGrid,
+    gridDash: metrics.gridDash,
+    tickSize: metrics.tickSize,
+    axisOpacity: metrics.axisOpacity,
+    options: model.layout.axisOptions,
+    tickAngle: model.layout.tickAngle,
+    tickText,
+    ...(timeAxis ? { time: timeAxis } : {}),
+    ...(linearAxis ? { linear: linearAxis } : {}),
+  };
+  // ADR-328 §5.6 — 레이어 표식은 base 표식 위 · 값 레이블 아래 (배열 순서).
+  const layered = layers?.draw({
+    model,
+    grid,
+    band,
+    value,
+    plot,
+    labelBox,
+    axes: axesInput,
+    selected: picked,
+  });
+  if (layered) marks = [...marks, ...layered.marks];
+  const tipGrid = layered?.tipGrid ?? grid;
+
   // 값 레이블은 마크 뒤에 — 겹치는 자리에서 글자가 위에 온다.
   if (labels.length > 0) marks = [...marks, ...labels];
   // ADR-306 Phase 6 — 주석: 아래는 시리즈 · 띠 앞 (격자 다음), 위는 값 레이블 다음.
@@ -1107,7 +1220,7 @@ function computeSceneOf(
   }
   // ADR-211 창 트랙 — DOM 은 같은 자리에 Slider 를 얹고 Canvas 는 비활성 트랙을 그린다.
   //   ADR-216: thumb 2 — Canvas 는 초기 창 `[0, min(fitEff, n)]` (Preview 초기 상태와 같은 자리).
-  if (windowTrack) {
+  if (windowTrack && !view?.windowControl) {
     const win = model.budget.window ?? { start: 0, end: 0 };
     marks = [
       ...marks,
@@ -1119,30 +1232,60 @@ function computeSceneOf(
     ];
   }
 
+  // ADR-217 — 산점도의 툴팁은 점 하나 (scene tooltip 은 없다) — 대상이 점이다 (ADR-327 Phase 2).
+  const hoverOf = (): Pick<ChartScene, "tooltip" | "targets"> => {
+    if (props.chartType === "scatter")
+      return {
+        tooltip: null,
+        targets: scatterTargets(
+          grid,
+          band,
+          value,
+          props,
+          metrics.pointRadius,
+          formatValue,
+          cell,
+        ),
+      };
+    const hover = buildBandTooltip({
+      // (ADR-328 — 범주 레이어는 base 시리즈 뒤의 줄이다.)
+      grid: tipGrid,
+      stackMode,
+      band,
+      plot,
+      orientation: props.orientation,
+      seriesCount: metrics.seriesCount,
+      formatValue,
+      // 막대 줄의 색 = 그린 막대의 색 (범주색 · 강조 밖 neutral — DOM 막대 `Cell` 과 같은 식).
+      ...(props.chartType === "bar"
+        ? {
+            colorIndexOf: (si: number, ci: number) =>
+              si < grid.series.length
+                ? markColorIndex(
+                    grid,
+                    ci,
+                    grid.series[si].seriesIndex,
+                    props.colorBy === "category",
+                    metrics.seriesCount,
+                    si,
+                  )
+                : tipGrid.series[si].seriesIndex,
+          }
+        : {}),
+    });
+    return {
+      tooltip: props.showTooltip ? hover : null,
+      ...bandTargets(hover, grid, plot),
+    };
+  };
+
   return {
     size: normalizedSize,
     plot,
     marks,
-    axes: buildAxes({
-      categories: grid.categories,
-      band,
-      box: outer,
-      value,
-      ticks,
-      plot,
-      orientation: props.orientation,
-      fontSize,
-      showAxis: props.showAxis,
-      showGrid: props.showGrid,
-      gridDash: metrics.gridDash,
-      tickSize: metrics.tickSize,
-      axisOpacity: metrics.axisOpacity,
-      options: model.layout.axisOptions,
-      tickAngle: model.layout.tickAngle,
-      tickText,
-      ...(timeAxis ? { time: timeAxis } : {}),
-      ...(linearAxis ? { linear: linearAxis } : {}),
-    }),
+    axes: layered
+      ? [...buildAxes(axesInput), ...layered.axes]
+      : buildAxes(axesInput),
     legend: legendBox
       ? buildLegend({
           entries: legendEntries,
@@ -1153,52 +1296,24 @@ function computeSceneOf(
         })
       : null,
     // ADR-217 — 산점도의 툴팁은 점 하나 (scene tooltip 은 없다) — 대상이 점이다 (ADR-327 Phase 2).
-    ...(() => {
-      if (!chartWantsTargets(props)) return { tooltip: null };
-      if (props.chartType === "scatter")
-        return {
-          tooltip: null,
-          targets: scatterTargets(
-            grid,
-            band,
-            value,
-            props,
-            metrics.pointRadius,
-            formatValue,
-            cell,
-          ),
-        };
-      const hover = buildBandTooltip({
-        grid,
-        stackMode,
-        band,
-        plot,
-        orientation: props.orientation,
-        seriesCount: metrics.seriesCount,
-        formatValue,
-        // 막대 줄의 색 = 그린 막대의 색 (범주색 · 강조 밖 neutral — DOM 막대 `Cell` 과 같은 식).
-        ...(props.chartType === "bar"
-          ? {
-              colorIndexOf: (si: number, ci: number) =>
-                markColorIndex(
-                  grid,
-                  ci,
-                  grid.series[si].seriesIndex,
-                  props.colorBy === "category",
-                  metrics.seriesCount,
-                  si,
-                ),
-            }
-          : {}),
-      });
-      return {
-        tooltip: props.showTooltip ? hover : null,
-        ...bandTargets(hover, grid, plot),
-      };
-    })(),
+    ...(!chartWantsTargets(props)
+      ? { tooltip: null }
+      : layered
+        ? layered.hover(hoverOf())
+        : hoverOf()),
     empty: false,
     ...(windowTrack ? { windowTrack } : {}),
-    ...withDiagnostics,
+    ...(windowTrack && view?.windowControl
+      ? {
+          windowRange: {
+            ...(model.budget.window ?? { start: 0, end: 0 }),
+            n: model.budget.n,
+          },
+        }
+      : {}),
+    ...(layered && layered.diagnostics.length > 0
+      ? { diagnostics: [...diagnostics, ...layered.diagnostics] }
+      : withDiagnostics),
   };
 }
 

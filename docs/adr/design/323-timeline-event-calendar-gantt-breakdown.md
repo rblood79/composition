@@ -158,8 +158,8 @@
 - 열은 가로로 넓고 Table 의 가로 스크롤을 탄다. 작업 열은 앞에 고정한다 (기존 열 고정).
 - 의존선은 열 영역 위의 장식 층이다 (§4.2-1). 보이는 행 창 안의 두 끝이 모두 있을 때만 그리고, 한쪽이 창 밖이면 창 가장자리까지 그린다.
 - 편집: 막대를 열면 행 편집 폼, 표의 시작 · 끝 열이 「Editable」 이면 칸에서 고친다. 포인터로는 막대를 끌어 옮기고 양 끝과 진행률 손잡이를 끈다.
-- 팔레트의 Gantt는 Group이며 GanttNav(RAC Toolbar)와 GanttView(가상 RAC Table)를 차례로 담는다. 오늘, 보기, 이전·다음 기간, 날짜 선택, 확대·축소, 설정, 일정 추가는 상단 도구 모음에 둔다. 작업 목록과 시간축은 아래 표에서 함께 스크롤한다. Collection 바인딩과 보기 상태는 해당 표가 소유한다. 기존 단독 Gantt는 저장된 Table ID와 override 주소를 유지한 채 같은 구조로 표시한다.
-- GanttNav의 Button, Select, CalendarHeader, 날짜 팝오버의 Calendar, 설정 Menu는 카탈로그 자식이다. Canvas 선택과 Preview 조작은 같은 자식을 사용한다. 표의 작업명은 일반 Column·Cell로 그리고, 행 선택을 활성화하면 Table의 선택 스타일에 따라 전용 선택 열이나 행 강조를 사용한다. 기본 선택 모드는 `none`이다.
+- 팔레트의 Gantt는 Group이며 GanttNav(RAC Toolbar)와 GanttView(가상 RAC Table)를 차례로 담는다. 오늘, 보기, 이전·다음 기간과 기간 제목, 확대·축소, 설정, 일정 추가는 상단 도구 모음에 둔다. 작업 목록과 시간축은 아래 표에서 함께 스크롤한다. Collection 바인딩과 보기 상태는 해당 표가 소유한다. 기존 단독 Gantt는 저장된 Table ID와 override 주소를 유지한 채 같은 구조로 표시한다.
+- GanttNav의 Button, Select, CalendarHeader, 설정 Menu는 카탈로그 자식이다. 기간은 Calendar의 헤더 그대로다 (`CalendarHeader > CalendarMonth > Button[previous] + CalendarHeading + Button[next]` — 사용자 결정 2026-12-03, 날짜 팝오버 삭제). 모양은 Calendar의 헤더 규칙 (`manualBoxRules` CalendarMonth · `CalendarCommon.css`) 하나를 쓰고, 제목 글자는 Gantt의 기간이다 (`projectGanttNav` — Calendar 밖이라 DOM은 RAC `Heading`에 `react-aria-CalendarHeading` class). Canvas 선택과 Preview 조작은 같은 자식을 사용한다. 표의 작업명은 일반 Column·Cell로 그리고, 행 선택을 활성화하면 Table의 선택 스타일에 따라 전용 선택 열이나 행 강조를 사용한다. 기본 선택 모드는 `none`이다.
 - 실행 상태에는 보기, 기준 날짜, 확대 배율, 가로 이동량을 둔다. 「Remember state」가 이를 복원한다. 옛 문서와 저장 상태의 시작 날짜는 보기의 기준 날짜로 읽는다. 시작값 없이 끝값만 있으면 미포함 끝의 전날을 사용하고, 둘 다 비어 있으면 컴포넌트 시간대의 오늘을 사용한다. 새 팔레트의 예시는 작업이 함께 보이는 주 보기로 연다.
 
 **2026-12-02 기능 대조.** 비교 대상은 공개 저장소의 Radix 구현 9개 파일이다. 양쪽 패널에 같은 행 배열을 렌더링하는 원본에 대응해 Composition은 하나의 RAC Table에 작업 목록과 시간축을 둔다. 팔레트로 삽입하거나 예전 Gantt의 행 표시 설정이 비어 있으면 RAC Virtualizer를 사용한다. 명시적으로 선택한 행 표시는 보존한다. [ReUI 원본](https://github.com/keenthemes/reui/tree/067aa0dc7f8bbfec1cd76fc5ad31f842be5f569a/registry-reui/bases/radix/reui/gantt)
@@ -170,8 +170,33 @@
 | 계획·실제 비교 및 의존 관계 확인 | 계획 시작과 끝을 매핑하면 기준선을 표시한다. 선행 작업이 끝나기 전에 시작하는 의존선은 점선으로 표시한다. 부모 진행률은 자식 기간으로 가중한다.                                |
 | 날짜와 리소스 편집               | 빈 슬롯을 클릭하거나 끌어 작성하고 폼에서 저장·삭제한다. 막대를 다른 리소스로 옮길 수 있다. 겹침 허용·거절·경계 제한과 휴무일을 제외하는 이동 규칙은 시간축 Column에 설정한다. |
 | 반복 일정 편집                   | RRULE과 시간대를 기준으로 현재 기간의 회차를 펼친다. 반복 원본 키와 원래 시작 시각을 매핑하면 변경한 회차를 별도 레코드로 저장한다.                                            |
-| 목록과 시간축 탐색               | 체크박스, 열 너비 조절, 계층 행 재정렬, 날짜 선택, 화면 밖 일정으로 이동, 확대·가로 스크롤을 제공한다. 이름 위치·격자선·기준선·의존선·일정 추가 힌트는 보기 메뉴에서 변경한다. |
+| 목록과 시간축 탐색               | 체크박스, 열 너비 조절, 계층 행 재정렬, 화면 밖 일정으로 이동, 확대·가로 스크롤을 제공한다. 이름 위치·격자선·기준선·의존선·일정 추가 힌트는 보기 메뉴에서 변경한다.            |
 | 기본 예시 편집                   | Collection이 없는 예시의 일정 변경은 현재 실행 세션에 적용한다. Collection에 바인딩한 일정은 그 Collection의 쓰기 경로를 사용한다.                                             |
+
+**2026-12-03 블록 화면 대조.** 사용자 요청으로 ReUI의 Gantt 블록 네 개 (`reui.io/blocks/application/gantt` — 소스는 Pro 전용이라 preview 화면의 computed style로 실측) 와 팔레트 Gantt를 대조했다. 반영한 것은 모두 D3 값이다 (`rule/tableTimeline.ts` `GANTT_METRICS` 하나를 DOM · Canvas가 읽는다).
+
+| 항목              | ReUI 블록 실측                               | 반영                                                                                                                   |
+| ----------------- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| 작업 막대         | 높이 20 · radius 6 · 진행 끝 1px 선 (색 65%) | 높이 20 · 저장소 radius 단계 `sm` (4) · 진행 끝 선 (100%면 없음)                                                       |
+| 막대 이름         | 12px · 500 · 막대 뒤 간격 8                  | 12px · 500 · 간격 8. 기본 위치 `auto` (112px보다 좁고 뒤쪽 자리가 안쪽보다 넓으면 막대 뒤 — `GANTT_DEFAULT_BAR_LABEL`) |
+| 요약 막대         | 6px 둥근 선 · 양 끝 2×12 표시 · 뒤에 % 글자  | 같다 (잘린 쪽 끝 표시와 % 글자는 생략)                                                                                 |
+| 눈금 글자         | 12px · 400 · muted                           | 같다. 시간 눈금 폭 36 + 여백 6 (Pretendard 실측 32.66), 날짜 축약 기준 48                                              |
+| 화면 밖 일정      | 20px 원형 버튼 (테두리)                      | 같다 (글리프는 기존 `‹` `›`)                                                                                           |
+| 주말 · 헤더 두 행 | 135° 사선 · 32px 두 행                       | 2026-12-02에 반영됨 (변경 없음)                                                                                        |
+
+반영하지 않은 것과 사유:
+
+- 탐색 도구의 ghost 버튼 · 오른쪽 끝 주 버튼: 탐색 도구는 저장소의 버튼 패턴 (secondary Button `S`) 을 유지한다 (사용자 결정 2026-12-03 「우리의 디자인 패턴으로 — 컴포넌트의 일관성」).
+- 열 제목 · 칸 글자 12px: Table의 글자는 S2 TableView 값이 D3 정본이다.
+- 시간축 위에 떠 있는 확대 버튼: 탐색 도구의 부품 노드 (Canvas에서 선택 · 편집) 로 두는 결정 (2026-12-02) 을 유지한다.
+- 의존선: 이미 직각 경로 · 화살표다. 굵기 1px (ReUI 1.5px) 은 그대로 둔다.
+- 블록 고유 구성 (Status · Assignee 열, 담당자 필터, 행 `…` 메뉴, 목록 끝 「Add task」 행, 2줄 예약 카드 막대, Load 배지): 앱 수준 조합이다. Table 열 · Badge · Avatar · MenuTrigger로 작성자가 조립한다.
+
+검증: `adr323GanttParity.browser.test.ts` 9건 (막대 radius · 진행 끝 선 · 이름 글자 · 요약 끝 표시와 % · 눈금 글자 · 좁은 막대 이름 · 시간축 끝 막대 이름 (원복 RED) · 화면 밖 버튼의 DOM ↔ Canvas 좌표), `adr323GanttTable.test.tsx` 21건, dev 서버의 새 프로젝트에서 Canvas와 Preview 캡처 대조 · Publish 화면에서 다음 기간 → 화면 밖 버튼 → 오늘 → 월 보기 → 설정 메뉴 → 작업 추가.
+
+기간 헤더 (같은 날 사용자 결정 「년월은 Calendar 헤더를 그대로」): `adr323GanttTable.test.tsx` 가 `header > .month` 의 Button · h2 · Button 순서, 제목 글자 = Canvas record 글자, 날짜 팝오버 없음을 검사한다 (투영을 되돌리면 RED). 제목은 RAC calendar state 가 없으면 일반 `Heading` 으로 그린다 — 시간축 열을 Text 로 바꾼 Gantt 는 투영이 없어 글자가 비고, RAC `CalendarHeading` 은 거기서 `visibleRange` 를 읽다 실패한다 (같은 파일의 회귀 테스트, 판정을 표시 prop 으로 되돌리면 RED · Publish 에서 오류 없이 빈 제목으로 열림 확인). live: 새 프로젝트의 Canvas · Publish 캡처에서 헤더 자리 (30px 버튼 · 14px/700 제목 · 폭 200) 가 1px 안에서 같고, Publish 에서 다음 2회 → December 2026, 이전 3회 → November 2026, 화살표 키로 Time scale → Previous period → Next period → Zoom out 순서로 focus 가 옮겨진다. library contract 는 ADR-328 Phase 1 의 93 에 같이 실린다.
+
+탐색 도구 재해석 (같은 날 사용자 「고쳐」): 탐색 도구의 년월 · 보기 글자는 옆 Table 의 시간축에서 투영되므로 (`projectGanttNav` — Gantt 그룹의 자식에서 실행), Table 을 다시 해석하는 영역은 Gantt 그룹까지다 (`compositionRoot.ts` `ganttGroupOf` → `outermostRegions`). 그전에는 Preview 복제본이 Column 의 `columnKind` 를 `put` 으로 받아 Table 만 다시 해석해, 시간축이 사라진 뒤에도 탐색 도구에 「November 2026」 이 남았다 (Builder 는 연결된 Table 이라 root 를 다시 해석해 드러나지 않았다). 아이콘 버튼의 이름 (이전 · 다음 · 확대 · 축소 · 설정 · 만들기) 은 시간축과 무관하게 붙인다 — 시간축 source 가 없으면 조기 반환해 이름이 빠졌다. 회귀 `adr323GanttTable.test.tsx` 「시간축 열을 Text 로 바꾸면 Preview 의 탐색 도구도 다시 해석된다」 (영역 넓히기를 되돌리면 Preview record 에 년월이 남아 RED · 조기 반환을 되살리면 `ariaLabel` undefined 로 RED). live: Compare mode 의 Preview iframe 에서 열 유형 변경 뒤 제목이 비고 막대 0 · 버튼 이름 9개 유지, ⌘Z 뒤 「November 2026」 · 막대 7 로 돌아온다.
 
 **2026-12-03 EventCalendar 화면 대조.** 사용자 요청으로 ReUI Event Calendar (`reui.io/blocks/application/event-calendar`) 와 팔레트 EventCalendar를 대조했다. 가져온 것은 빠진 기능 · 표시이고, 모양은 저장소의 달력 · 목록 · Gantt 패턴을 따른다 (사용자 2026-12-03 「디자인 패턴은 우리의 calendar 관련 컴포넌트와 우리 컴포넌트 디자인 패턴으로」 — 처음 반영한 ReUI 값 (chip 15% · 색 점 · 오늘 채운 원 · 칸 끝 아래 숫자 · 빨간 지금 선) 은 되돌렸다). 치수는 `rule/eventCalendarMetrics.ts` 하나를 DOM (rule `rootSelectors` · inline) 과 Canvas (`eventCalendarShapes`) 가 읽는다.
 

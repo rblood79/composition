@@ -61,6 +61,20 @@ function optionLabel(value: string, labels: ChartFieldOptionLabels): string {
   return value === labels.none ? `${value} (${labels.columnQualifier})` : value;
 }
 
+// ADR-152 1b: collection 필드는 저장 값 = `#<fieldId>` (rename-safe), 표시 = key.
+//   id 없는 출처 (정적 items · legacy static) 는 key 그대로. 현재 값이 구 형식 (key) 이고
+//   같은 key 에 id 가 있으면 `#id` 항목으로 접는다 (저장 값은 다음 편집 때 바뀐다).
+export const storedValue = (f: { key: string; id?: string }) =>
+  f.id ? `#${f.id}` : f.key;
+export const ownerFieldsOf = (
+  props: Record<string, unknown>,
+  collections: readonly DataTable[],
+  sourceColumns?: readonly { key: string; id?: string }[],
+) =>
+  sourceColumns
+    ? sourceColumns.map(({ key, id }) => ({ key, ...(id ? { id } : {}) }))
+    : fieldsFromOwner({ props }, collections);
+
 /**
  * 편집 계약의 semantic 필드 → Chart 저작용 필드(컬럼 Select 승격 + data 필드 정리). 매핑 필드는 컬럼이
  * 없어도 `optionsFromData` — 옵션 (있으면) 이 데이터 키라 번역하지 않는다.
@@ -78,14 +92,7 @@ export function buildChartSemanticFields(
   const props = Object.fromEntries(
     fields.map((field) => [field.key, field.currentValue]),
   );
-  const ownerFields = sourceColumns
-    ? sourceColumns.map(({ key, id }) => ({ key, ...(id ? { id } : {}) }))
-    : fieldsFromOwner({ props }, collections);
-  // ADR-152 1b: collection 필드는 저장 값 = `#<fieldId>` (rename-safe), 표시 = key.
-  //   id 없는 출처 (정적 items · legacy static) 는 key 그대로. 현재 값이 구 형식 (key) 이고
-  //   같은 key 에 id 가 있으면 `#id` 항목으로 접는다 (저장 값은 다음 편집 때 바뀐다).
-  const storedValue = (f: { key: string; id?: string }) =>
-    f.id ? `#${f.id}` : f.key;
+  const ownerFields = ownerFieldsOf(props, collections, sourceColumns);
   const displayOf = (value: string): string => {
     if (!value.startsWith("#")) return value;
     const id = value.slice(1);

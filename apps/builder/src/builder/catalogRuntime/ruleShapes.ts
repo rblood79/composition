@@ -49,7 +49,7 @@ import {
   buildCatalogShapes,
   chartFamilyAvailable,
   chartFamilyError,
-  chartFamilyOf,
+  chartFamilyNeeded,
   composeCatalogShapes,
   cssVarToTokenRef,
   getChartFamily,
@@ -974,8 +974,10 @@ const chartFamilyFailedAt = new Map<string, number>();
 export function ensureChartFamily(
   chartType: unknown,
   now: number = Date.now(),
+  /** ADR-328 — 레이어가 있는 직교 Chart 는 조립이 든 `category` chunk 가 필요하다. */
+  layers?: unknown,
 ): void {
-  const family = chartFamilyOf(chartType);
+  const family = chartFamilyNeeded({ chartType, layers });
   if (!family || getChartFamily(family) || !chartFamilyAvailable(family))
     return;
   if (chartFamilyError(family) !== undefined) {
@@ -1013,7 +1015,8 @@ function ruleShapes(input: CatalogRuleShapeInput): Shape[] {
         (ref) => resolveToken(ref, input.theme ?? "light") as string,
       ) ?? []
     );
-  if (type === "Chart") ensureChartFamily(props.chartType);
+  if (type === "Chart")
+    ensureChartFamily(props.chartType, undefined, props.layers);
   const binding = getPrimitiveBinding(type)?.skiaPrimitive;
   const keys = binding ? (Array.isArray(binding) ? binding : [binding]) : [];
   for (const key of keys) {

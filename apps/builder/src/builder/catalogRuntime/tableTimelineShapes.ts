@@ -1,5 +1,6 @@
 import {
   ganttTickText,
+  ganttLabelOutside,
   GANTT_OFF_DAY,
   GANTT_METRICS as metrics,
 } from "../../../../../packages/shared/src/catalog/rule/tableTimeline";
@@ -42,6 +43,7 @@ export function tableTimelineShapes(
     fontSize = 12,
     align: "left" | "center" = "left",
     fill = color("{color.neutral}"),
+    fontWeight = 400,
   ) => {
     if (maxWidth > 0)
       shapes.push({
@@ -52,7 +54,7 @@ export function tableTimelineShapes(
         maxWidth,
         fontFamily,
         fontSize,
-        fontWeight: 400,
+        fontWeight,
         fill,
         baseline: "middle",
         align,
@@ -120,7 +122,7 @@ export function tableTimelineShapes(
               : fontFamily,
           fontSize: metrics.tickFont,
           fontWeight: metrics.tickWeight,
-          fill: color("{color.neutral}"),
+          fill: color("{color.neutral-subdued}"),
           baseline: "middle",
           lineHeight: 1.1,
           align: tier === 0 ? "left" : "center",
@@ -217,60 +219,119 @@ export function tableTimelineShapes(
         fillAlpha: GANTT_BAR_OPACITY.milestone,
       });
     } else {
+      const summary = bar.kind === "summary";
       const h = Math.min(
         height / bar.lanes,
-        bar.kind === "summary" ? metrics.summaryHeight : metrics.taskHeight,
+        summary ? metrics.summaryHeight : metrics.taskHeight,
       );
-      box(
-        x,
-        center - h / 2,
-        bar.width * width,
-        h,
-        fill,
-        GANTT_BAR_OPACITY.base,
-      );
-      if (bar.progressWidth > 0)
-        box(
-          x,
-          center - h / 2,
-          bar.progressWidth * width,
-          h,
+      const w = bar.width * width,
+        top = center - h / 2,
+        done = bar.progressWidth * width;
+      const corner = summary ? metrics.summaryHeight / 2 : metrics.taskRadius;
+      const round = (
+        left: number,
+        y: number,
+        span: number,
+        tall: number,
+        radius: number | [number, number, number, number],
+        fillAlpha: number,
+      ) =>
+        shapes.push({
+          type: "roundRect",
+          x: left,
+          y,
+          width: span,
+          height: tall,
+          radius,
           fill,
+          fillAlpha,
+        });
+      round(x, top, w, h, corner, GANTT_BAR_OPACITY.base);
+      if (done > 0) {
+        // (The DOM fill follows the bar's corners: both ends once it is full.)
+        const full = summary || bar.progressWidth >= bar.width;
+        round(
+          x,
+          top,
+          done,
+          h,
+          full ? corner : [corner, 0, 0, corner],
           GANTT_BAR_OPACITY.progress,
         );
-      if (!scene.hidden.has("labels") && bar.kind === "task") {
-        const outside =
-          scene.view.barLabel === "outside" ||
-          (scene.view.barLabel === "auto" &&
-            bar.width * width < metrics.autoLabelWidth);
-        const left = outside ? x + bar.width * width + 4 : x + 5;
-        const maxWidth = outside ? width - left : bar.width * width - 10;
-        if (maxWidth > 0)
-          shapes.push({
-            type: "text",
-            x: left,
-            y: center,
-            text: bar.task.title,
-            maxWidth,
-            fontFamily,
-            fontSize: 10,
-            fontWeight: 400,
-            fill: color("{color.neutral}"),
-            baseline: "middle",
-            align: "left",
-            whiteSpace: "nowrap",
-            overflow: "clip",
-          });
+        if (!full)
+          box(x + done - 1, top, 1, h, fill, GANTT_BAR_OPACITY.progressEdge);
+      }
+      const labels = !scene.hidden.has("labels");
+      if (summary) {
+        const capY = center - metrics.summaryCapHeight / 2;
+        for (const [clipped, left] of [
+          [bar.clippedStart, x],
+          [bar.clippedEnd, x + w - metrics.summaryCapWidth],
+        ] as const)
+          if (!clipped)
+            round(
+              left,
+              capY,
+              metrics.summaryCapWidth,
+              metrics.summaryCapHeight,
+              metrics.summaryCapWidth / 2,
+              GANTT_BAR_OPACITY.progress,
+            );
+        if (labels && bar.task.progress !== undefined && !bar.clippedEnd) {
+          const left = x + w + metrics.outsideLabelGap;
+          label(
+            bar.task.progress + "%",
+            left,
+            center,
+            width - left,
+            metrics.labelFont,
+            "left",
+            color("{color.neutral-subdued}"),
+          );
+        }
+      } else if (labels) {
+        const outside = ganttLabelOutside(scene.view.barLabel, x, w, width);
+        const left = outside
+          ? x + w + metrics.outsideLabelGap
+          : x + metrics.labelInset;
+        label(
+          bar.task.title,
+          left,
+          center,
+          outside ? width - left : w - 2 * metrics.labelInset,
+          metrics.labelFont,
+          "left",
+          color("{color.neutral}"),
+          metrics.labelWeight,
+        );
       }
     }
   }
   if (!scene.hidden.has("indicators"))
-    for (const chip of scene.offscreen.get(part) ?? [])
+    for (const chip of scene.offscreen.get(part) ?? []) {
+      const r = metrics.offscreenChip / 2;
+      const cx =
+        chip.side === "left"
+          ? metrics.offscreenChipInset + r
+          : width - metrics.offscreenChipInset - r;
+      shapes.push({
+        type: "circle",
+        x: cx,
+        y: height / 2,
+        radius: r - 0.5,
+        fill: color("{color.base}"),
+        stroke: color("{color.border}"),
+        strokeWidth: 1,
+      });
       label(
         chip.side === "left" ? "‹" : "›",
-        chip.side === "left" ? 1 : width - 12,
+        cx - r,
         height / 2,
-        12,
+        metrics.offscreenChip,
+        metrics.labelFont,
+        "center",
+        color("{color.neutral-subdued}"),
       );
+    }
   return shapes;
 }

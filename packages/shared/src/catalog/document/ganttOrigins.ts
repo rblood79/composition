@@ -204,26 +204,26 @@ const navParts: LibraryTemplateNode[] = [
   ...TABLE_TIMELINE_SCALES.map((key) =>
     navPart("scale-" + key, "type-ListBoxItem", [], { id: key }, key),
   ),
+  // The period is a Calendar's header as it stands (사용자 결정 2026-12-03): `CalendarHeader >
+  // CalendarMonth > Button[previous] + CalendarHeading + Button[next]` — the Calendar rule's nav
+  // squares and bold heading. The heading shows the Gantt's period (`projectGanttNav`); there is
+  // no date popover. A set width keeps the next Button in place while the month name changes.
   {
-    ...navPart("period-header", "type-CalendarHeader", [
-      "prev",
-      "date-trigger",
-      "next",
-    ]),
-    layout: { display: "flex", flexDirection: "row", alignItems: "center" },
-    visual: { gap: 4 },
+    ...navPart("period-header", "type-CalendarHeader", ["period-month"]),
+    visual: { width: 200 },
+    layout: { flexShrink: "0" },
   },
-  navButton("prev", "chevron-left"),
-  navPart("date-trigger", "type-DialogTrigger", ["period", "date-popover"]),
-  navPart("period", "origin-component-button", [], {
-    variant: "secondary",
-    size: "S",
-    label: "Date",
-  }),
-  navPart("date-popover", "type-Popover", ["date-dialog"]),
-  navPart("date-dialog", "type-Dialog", ["calendar"]),
-  navPart("calendar", "origin-component-calendar"),
-  navButton("next", "chevron-right"),
+  navPart("period-month", "type-CalendarMonth", ["prev", "period", "next"]),
+  ...(
+    [
+      ["prev", "previous", "chevron-left"],
+      ["next", "next", "chevron-right"],
+    ] as const
+  ).flatMap(([key, slot, iconName]) => [
+    navPart(key, "type-Button", [key + "-icon"], { slot, children: "" }),
+    navPart(key + "-icon", "type-Icon", [], { iconName, size: "XS" }),
+  ]),
+  navPart("period", "type-CalendarHeading"),
   navButton("minus", "minus"),
   navButton("plus", "plus"),
   navPart("settings-trigger", "type-MenuTrigger", [

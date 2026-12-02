@@ -3380,7 +3380,35 @@ export class CatalogCompositionRoot {
   }
 
   /** The candidates no other candidate contains (their subtrees are disjoint). */
-  private outermostRegions(candidates: ReadonlySet<string>): string[] {
+  /**
+   * The Gantt group around a Table: the toolbar beside it shows that Table's time axis (its
+   * period · scale text — the resolver's `projectGanttNav`, run on the group's children), so the
+   * Table resolved again alone leaves the toolbar what the axis was. 2026-12-03: the Preview
+   * replica takes a Column's `columnKind` as a `put` — the Table was the region, and the toolbar
+   * kept 「November 2026」 of a time axis that was gone.
+   */
+  private ganttGroupOf(id: string): string | undefined {
+    const record = this.records.get(id);
+    if (!record || this.typeOf(record) !== "Table") return undefined;
+    // (Table → the view frame → the group; an older Gantt's Table is the view itself.)
+    for (
+      let hops = 0, parent = this.records.get(record.parentId);
+      parent && hops < 2;
+      hops++, parent = this.records.get(parent.parentId)
+    )
+      if (
+        parent.children.some(
+          (child) =>
+            this.records.get(child)?.props.catalogGanttNavigation === true,
+        )
+      )
+        return parent.id;
+    return undefined;
+  }
+  private outermostRegions(regions: ReadonlySet<string>): string[] {
+    const candidates = new Set(
+      [...regions].map((id) => this.ganttGroupOf(id) ?? id),
+    );
     return [...candidates].filter((id) => {
       for (
         let parent = this.records.get(id)?.parentId;

@@ -6,7 +6,10 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import styles from "@composition/shared/components/styles/index.css?inline";
 import { injectPreviewBaseStyles } from "@/preview/baseStyles";
 import TableTimelineColumn from "../../../../packages/shared/src/catalog/runtime/tableTimelineColumn.components";
-import { GANTT_HOUR_TICK_WIDTH } from "../../../../packages/shared/src/catalog/rule/tableTimeline";
+import {
+  GANTT_HOUR_TICK_WIDTH,
+  GANTT_METRICS,
+} from "../../../../packages/shared/src/catalog/rule/tableTimeline";
 import { ganttDayTrackWidth } from "../../../../packages/shared/src/catalog/runtime/tableTimelineDates";
 import { tableTimelineShapes } from "@/builder/catalogRuntime/tableTimelineShapes";
 import type { CatalogCompositionRoot } from "../../../../packages/shared/src/catalog/runtime/compositionRoot";
@@ -281,6 +284,14 @@ describe("ADR-323 G6 Gantt 시간축", () => {
               near(box.top - start.top + box.height / 2, Number(label.y));
               const unit = el.parentElement === rows[1];
               expect(label.align).toBe(unit ? "center" : "left");
+              expect(label.fontSize).toBe(GANTT_METRICS.tickFont);
+              expect(label.fontWeight).toBe(GANTT_METRICS.tickWeight);
+              expect(label.fill).toBe("{color.neutral-subdued}");
+              const tickStyle = getComputedStyle(el);
+              expect(tickStyle.fontSize).toBe(GANTT_METRICS.tickFont + "px");
+              expect(tickStyle.fontWeight).toBe(
+                String(GANTT_METRICS.tickWeight),
+              );
               expect(getComputedStyle(el).textAlign).toBe(
                 unit ? "center" : "start",
               );
@@ -295,6 +306,37 @@ describe("ADR-323 G6 Gantt 시간축", () => {
             if (key === "group") {
               expect(el.getAttribute("role")).toBe("img");
               expect(el.tabIndex).toBe(-1);
+              // The summary line's end marks and its percent text stand at the same places.
+              const caps = Array.from(
+                el.querySelectorAll("[data-gantt-summary-cap]"),
+              );
+              const capShapes = shapes.filter(
+                (s): s is Extract<typeof s, { type: "roundRect" }> =>
+                  s.type === "roundRect" &&
+                  s.width === GANTT_METRICS.summaryCapWidth &&
+                  s.height === GANTT_METRICS.summaryCapHeight,
+              );
+              expect(caps.length).toBe(capShapes.length);
+              expect(caps.length).toBeGreaterThan(0);
+              caps.forEach((cap, i) => {
+                const capBox = cap.getBoundingClientRect();
+                near(capBox.left - start.left, capShapes[i]!.x);
+                near(capBox.top - start.top, capShapes[i]!.y);
+                near(capBox.width, GANTT_METRICS.summaryCapWidth);
+                near(capBox.height, GANTT_METRICS.summaryCapHeight);
+              });
+              const percentEl = el.querySelector("[data-gantt-summary-label]");
+              const percentShape = shapes.find(
+                (s) => s.type === "text" && s.text === "40%",
+              );
+              expect(Boolean(percentEl)).toBe(Boolean(percentShape));
+              if (percentEl && percentShape?.type === "text") {
+                expect(percentEl.textContent).toBe("40%");
+                near(
+                  percentEl.getBoundingClientRect().left - start.left,
+                  Number(percentShape.x),
+                );
+              }
             } else expect(el.tagName).toBe("BUTTON");
             expect(el.ariaLabel).toContain(
               key === "group" ? "Group" : key === "task" ? "Build" : "Ship",
@@ -309,12 +351,21 @@ describe("ADR-323 G6 Gantt 시간축", () => {
                   )
                 : shapes.find(
                     (s) =>
-                      s.type === "rect" &&
+                      s.type === "roundRect" &&
                       s.fill === "{color.gray}" &&
                       s.fillAlpha === 0.2,
                   );
-            if (shape?.type !== "rect" && shape?.type !== "path")
+            if (shape?.type !== "roundRect" && shape?.type !== "path")
               throw Error("missing bar " + key);
+            // The corners are one value on both sides (ReUI block shape, 2026-12-03).
+            if (shape.type === "roundRect") {
+              const corner =
+                key === "group"
+                  ? GANTT_METRICS.summaryHeight / 2
+                  : GANTT_METRICS.taskRadius;
+              expect(shape.radius).toBe(corner);
+              expect(getComputedStyle(el).borderRadius).toBe(corner + "px");
+            }
             const painted = key === "milestone" ? el.firstElementChild : el;
             expect(painted?.getAttribute("style")).toContain(
               key === "milestone" ? "80%" : "20%",
@@ -358,7 +409,14 @@ describe("ADR-323 G6 Gantt 시간축", () => {
                 throw Error("missing task title");
               const textLeft = range.getBoundingClientRect().left;
               near(textLeft - start.left, Number(canvasTitle.x));
-              near(textLeft - box.left, 5);
+              near(textLeft - box.left, GANTT_METRICS.labelInset);
+              expect(canvasTitle.fontSize).toBe(GANTT_METRICS.labelFont);
+              expect(canvasTitle.fontWeight).toBe(GANTT_METRICS.labelWeight);
+              const titleStyle = getComputedStyle(title!.parentElement!);
+              expect(titleStyle.fontSize).toBe(GANTT_METRICS.labelFont + "px");
+              expect(titleStyle.fontWeight).toBe(
+                String(GANTT_METRICS.labelWeight),
+              );
               const handles = Array.from(
                 el.querySelectorAll<HTMLElement>("[data-gantt-handle]"),
               );
@@ -391,18 +449,33 @@ describe("ADR-323 G6 Gantt 시간축", () => {
                 .getBoundingClientRect();
               const fill = shapes.find(
                 (s) =>
-                  s.type === "rect" &&
+                  s.type === "roundRect" &&
                   s.fill === "{color.gray}" &&
                   s.fillAlpha === 0.4,
               );
-              if (fill?.type !== "rect") throw Error("progress fill");
+              if (fill?.type !== "roundRect") throw Error("progress fill");
               near(progress.width, Number(fill.width));
+              // An unfinished fill ends in a 1px line of the bar's colour, inside its width.
+              const edge = shapes.find(
+                (s) =>
+                  s.type === "rect" &&
+                  s.fill === "{color.gray}" &&
+                  s.fillAlpha === 0.65,
+              );
+              if (edge?.type !== "rect") throw Error("progress edge");
+              near(progress.right - start.left - 1, Number(edge.x));
+              expect(edge.width).toBe(1);
+              const fillStyle = getComputedStyle(
+                host.querySelector("[data-gantt-progress]")!,
+              );
+              expect(fillStyle.borderInlineEndWidth).toBe("1px");
+              expect(fillStyle.borderInlineEndColor).toContain("0.65");
               if (scale === "day") near(progress.width, 112);
             }
             if (scale === "day" && key === "task") {
               near(box.left - start.left, 140);
               near(box.width, 280);
-              near(box.height, 18);
+              near(box.height, GANTT_METRICS.taskHeight);
             }
           }
         }
@@ -412,4 +485,251 @@ describe("ADR-323 G6 Gantt 시간축", () => {
       }
     },
   );
+  it("좁은 막대의 이름은 고르기 전에도 막대 뒤에 선다 (DOM · Canvas 같은 자리)", async () => {
+    const props = {
+      catalogTimelineZone: "UTC",
+      catalogTimelineSource: JSON.stringify({
+        scale: "week",
+        start: "2026-11-22",
+        end: "2026-11-29",
+        rows: [
+          {
+            key: "short",
+            title: "Scope review",
+            start: "2026-11-25",
+            end: "2026-11-26",
+          },
+        ],
+      }),
+    };
+    const root = {
+      runtime: { graph: { getEntry: () => undefined } },
+      domInputs: new Map([["table", { props }]]),
+      subscribeDom: () => () => {},
+      environmentLocale: "en-US",
+    } as unknown as CatalogCompositionRoot;
+    const host = document.createElement("div");
+    const width = 560,
+      height = 40;
+    host.style.cssText = `width:${width}px;height:${height}px;position:relative`;
+    document.body.append(host);
+    const react = createRoot(host);
+    try {
+      flushSync(() =>
+        react.render(
+          createElement(TableTimelineColumn, {
+            root,
+            owner: "table",
+            runtime: {
+              revisionOf: () => 0,
+              handlersOf: () => ({}),
+              overrideOf: () => undefined,
+              subscribe: () => () => {},
+            },
+            part: "short",
+            header: false,
+          }),
+        ),
+      );
+      const shapes = tableTimelineShapes(
+        {
+          node: { props: { catalogTimelinePart: "short" } },
+          paintProps: { table: props, locale: "en-US" },
+          type: "Cell",
+          rect: { width, height },
+        } as unknown as CatalogRuleShapeInput,
+        "sans-serif",
+        (s) => s,
+      );
+      const bar = host
+        .querySelector("[data-gantt-bar=task]")!
+        .getBoundingClientRect();
+      expect(bar.width).toBeLessThan(GANTT_METRICS.autoLabelWidth);
+      const start = host.getBoundingClientRect();
+      const title = shapes.find(
+        (s) => s.type === "text" && s.text === "Scope review",
+      );
+      if (title?.type !== "text") throw Error("missing title");
+      await vi.waitFor(() =>
+        expect(host.querySelector("[data-gantt-outside-label]")).toBeTruthy(),
+      );
+      const label = host
+        .querySelector("[data-gantt-outside-label]")!
+        .getBoundingClientRect();
+      const gap = GANTT_METRICS.outsideLabelGap;
+      expect(Math.abs(label.left - bar.right - gap)).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(label.left - start.left - Number(title.x)),
+      ).toBeLessThanOrEqual(1);
+    } finally {
+      flushSync(() => react.unmount());
+      host.remove();
+    }
+  });
+  it("시간축 끝에 붙은 좁은 막대의 이름은 막대 안에 남는다 (뒤에 자리가 없다)", async () => {
+    const props = {
+      catalogTimelineZone: "UTC",
+      catalogTimelineSource: JSON.stringify({
+        scale: "week",
+        start: "2026-11-22",
+        end: "2026-11-29",
+        rows: [
+          {
+            key: "short",
+            title: "Scope review",
+            start: "2026-11-28",
+            end: "2026-11-29",
+          },
+        ],
+      }),
+    };
+    const root = {
+      runtime: { graph: { getEntry: () => undefined } },
+      domInputs: new Map([["table", { props }]]),
+      subscribeDom: () => () => {},
+      environmentLocale: "en-US",
+    } as unknown as CatalogCompositionRoot;
+    const host = document.createElement("div");
+    const width = 560,
+      height = 40;
+    host.style.cssText = `width:${width}px;height:${height}px;position:relative`;
+    document.body.append(host);
+    const react = createRoot(host);
+    try {
+      flushSync(() =>
+        react.render(
+          createElement(TableTimelineColumn, {
+            root,
+            owner: "table",
+            runtime: {
+              revisionOf: () => 0,
+              handlersOf: () => ({}),
+              overrideOf: () => undefined,
+              subscribe: () => () => {},
+            },
+            part: "short",
+            header: false,
+          }),
+        ),
+      );
+      const shapes = tableTimelineShapes(
+        {
+          node: { props: { catalogTimelinePart: "short" } },
+          paintProps: { table: props, locale: "en-US" },
+          type: "Cell",
+          rect: { width, height },
+        } as unknown as CatalogRuleShapeInput,
+        "sans-serif",
+        (s) => s,
+      );
+      const bar = host
+        .querySelector("[data-gantt-bar=task]")!
+        .getBoundingClientRect();
+      expect(bar.width).toBeLessThan(GANTT_METRICS.autoLabelWidth);
+      const start = host.getBoundingClientRect();
+      const title = shapes.find(
+        (s) => s.type === "text" && s.text === "Scope review",
+      );
+      if (title?.type !== "text") throw Error("missing title");
+      // (The header width the DOM reads arrives a frame later — the name must not flip then.)
+      await new Promise((done) => requestAnimationFrame(() => done(null)));
+      expect(host.querySelector("[data-gantt-outside-label]")).toBeNull();
+      expect(
+        host.querySelector("[data-gantt-bar=task]")!.textContent,
+      ).toContain("Scope review");
+      expect(
+        Math.abs(
+          bar.left - start.left + GANTT_METRICS.labelInset - Number(title.x),
+        ),
+      ).toBeLessThanOrEqual(1);
+      expect(Number(title.maxWidth)).toBeGreaterThan(0);
+    } finally {
+      flushSync(() => react.unmount());
+      host.remove();
+    }
+  });
+  it("화면 밖 일정 표시는 양쪽 다 가장자리의 20px 원이다", () => {
+    const props = {
+      catalogTimelineZone: "UTC",
+      catalogTimelineSource: JSON.stringify({
+        scale: "week",
+        start: "2026-11-22",
+        end: "2026-11-29",
+        rows: [
+          {
+            key: "later",
+            title: "Later",
+            start: "2026-12-10",
+            end: "2026-12-11",
+          },
+        ],
+      }),
+    };
+    const root = {
+      runtime: { graph: { getEntry: () => undefined } },
+      domInputs: new Map([["table", { props }]]),
+      subscribeDom: () => () => {},
+      environmentLocale: "en-US",
+    } as unknown as CatalogCompositionRoot;
+    const host = document.createElement("div");
+    const width = 560,
+      height = 40;
+    host.style.cssText = `width:${width}px;height:${height}px;position:relative`;
+    document.body.append(host);
+    const react = createRoot(host);
+    try {
+      flushSync(() =>
+        react.render(
+          createElement(TableTimelineColumn, {
+            root,
+            owner: "table",
+            runtime: {
+              revisionOf: () => 0,
+              handlersOf: () => ({}),
+              overrideOf: () => undefined,
+              subscribe: () => () => {},
+              schedule: { tables: { setTableState: () => {} } },
+            } as never,
+            part: "later",
+            header: false,
+          }),
+        ),
+      );
+      const shapes = tableTimelineShapes(
+        {
+          node: { props: { catalogTimelinePart: "later" } },
+          paintProps: { table: props, locale: "en-US" },
+          type: "Cell",
+          rect: { width, height },
+        } as unknown as CatalogRuleShapeInput,
+        "sans-serif",
+        (s) => s,
+      );
+      const chip = host.querySelector<HTMLElement>(
+        "[data-gantt-offscreen=right]",
+      )!;
+      expect(chip.tagName).toBe("BUTTON");
+      const box = chip.getBoundingClientRect(),
+        start = host.getBoundingClientRect();
+      const circle = shapes.find((s) => s.type === "circle");
+      if (circle?.type !== "circle") throw Error("missing chip");
+      const size = GANTT_METRICS.offscreenChip;
+      expect(box.width).toBe(size);
+      expect(box.height).toBe(size);
+      expect(getComputedStyle(chip).borderRadius).toBe("50%");
+      expect(
+        Math.abs(box.left + size / 2 - start.left - circle.x),
+      ).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(box.top + size / 2 - start.top - circle.y),
+      ).toBeLessThanOrEqual(1);
+      expect(start.right - box.right).toBe(GANTT_METRICS.offscreenChipInset);
+      const arrow = shapes.find((s) => s.type === "text" && s.text === "›");
+      expect(arrow && "align" in arrow && arrow.align).toBe("center");
+      expect(chip.textContent).toBe("›");
+    } finally {
+      flushSync(() => react.unmount());
+      host.remove();
+    }
+  });
 });

@@ -69,7 +69,7 @@ import {
   radarLinearValue,
   CHART_DOT_HALO,
   chartPaintVar,
-  isFamilyChartType,
+  chartFamilyNeeded,
   linearScale,
   polarCenterY,
   polarGeometry,
@@ -182,6 +182,7 @@ import {
   useChartZoom,
   zoomCategoryLabels,
 } from "./chartInteraction";
+import { chartWindowResetKey, useChartWindow } from "./chartWindow";
 import type { RenderChartWindowTrack } from "./windowTrack";
 
 /**
@@ -575,8 +576,10 @@ export function RechartsChart(
   );
   return (
     <ChartGlowContext.Provider value={glow}>
-      {isFamilyChartType(input.props.chartType) ? (
+      {/* ADR-328 Phase 3 — 레이어가 있는 직교 Chart 도 scene host 가 그린다 (Canvas 와 같은 scene). */}
+      {chartFamilyNeeded(input.props) !== null ? (
         <FamilySceneHost
+          renderWindowTrack={input.renderWindowTrack}
           props={input.props}
           rows={input.rows}
           size={input.size}
@@ -680,21 +683,14 @@ function SeriesRechartsChart({
   //   데이터 identity · 차트 종류 · dataMode · overflow 가 바뀌면 0 으로 reset — 결정적 문자열 키로
   //   판정한다 (memo 참조 동일성은 성능 힌트지 의미 보증이 아니다). `size` 만 바뀌면 모델의 clamp
   //   (`clampWindowStart`) 가 자리를 맞춘다.
-  const resetKey = `${props.chartType}|${props.dataMode ?? ""}|${props.budgetOverflow ?? ""}|${rowsKey}`;
+  const resetKey = chartWindowResetKey(props, rowsKey);
   //   ADR-216: `[start, end]` — end 는 뷰 상태 (미지정 = start + fitEff, 211 과 같은 창); 최소 창·
-  //   resize 는 모델의 `clampWindowRange` 가 맞춘다.
-  const [windowState, setWindowState] = useState<{
-    key: string;
-    start: number;
-    end?: number;
-  }>({ key: resetKey, start: 0 });
-  const windowLive = windowState.key === resetKey;
+  //   resize 는 모델의 `clampWindowRange` 가 맞춘다. (ADR-328 Phase 3 — scene host 와 같은 hook.)
+  const { windowStart, windowEnd, setWindow } = useChartWindow(resetKey);
   // ADR-306 Phase 6 — 범위 선택 확대: 고른 범주의 행만 남긴다 (뷰 상태 — 저장하지 않고, 데이터 · 종류가
   //   바뀌면 `resetKey` 로 풀린다).
   const zoom = useChartZoom(rows, rowsKey, resetKey, props);
   const { viewRows, zoomKey } = zoom;
-  const windowStart = windowLive ? windowState.start : 0;
-  const windowEnd = windowLive ? windowState.end : undefined;
   // ADR-211 — Canvas 와 같은 `resolveChartModel` 경로: 행 상한 `R` · 슬롯 예산 `fit` · 창을
   //   같은 입력 (`size` · metrics) 으로 푼다. 창 `start` 만 두 leg 가 갈린다 (Canvas 0).
   //   `props` 는 Chart.tsx 가 memo 로 안정화한 객체라 값이 같으면 identity 도 같다.
@@ -2173,7 +2169,9 @@ function SeriesRechartsChart({
             fillOpacity={0.85}
             paddingAngle={radial ? 0 : pieShape.padAngle}
             {...(props.showTooltip
-              ? { shape: activeArc(SliceShape ?? Sector) }
+              ? {
+                  shape: SliceShape ? activeArc(SliceShape) : activeArc(Sector),
+                }
               : SliceShape
                 ? { shape: SliceShape }
                 : {})}
@@ -2861,7 +2859,7 @@ function SeriesRechartsChart({
         n: total,
         onChange: (start, end) => {
           const next = clampWindowRange(start, end, total, fitEff);
-          setWindowState({ key: resetKey, start: next.start, end: next.end });
+          setWindow(next.start, next.end);
         },
       })}
     </>

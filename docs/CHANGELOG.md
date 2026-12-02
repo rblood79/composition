@@ -14,6 +14,86 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > - [CHANGELOG-2026-H1-archived.md](./CHANGELOG-2026-H1-archived.md) — 2026-02-22 ~ 06-30 (209 엔트리)
 > - [CHANGELOG-2025-archived.md](./CHANGELOG-2025-archived.md) — 2025 + 2026-02-15 이전 in-progress mixed 분량 (2026-05-15 아카이빙)
 
+## [type-check 를 TypeScript 7 증분 검사로 · Layers 행 재렌더] - 2026-12-03
+
+### Changed
+
+- `pnpm type-check` (Stop hook 과 같은 명령) 의 컴파일러를 TypeScript 7 (Go 네이티브) 증분 검사로 바꿨다 — `scripts/tsc-native.mjs`, 루트 devDependency `typescript-native` (`npm:typescript@7.0.2`). 라이브러리 `typescript` 5.9 는 그대로다 (static test · 스크립트 · typescript-eslint 가 컴파일러 API 를 쓴다). 같은 4 core 컨테이너 비교: 전체 강제 실행 130 s → 32 s (기록 파일 있으면 8.5 s), shared 편집 뒤 113 s → 18 s, builder 편집 뒤 81 s → 5 ~ 10 s.
+- builder type-check 는 컴파일러가 「error TS」 없이 실패하면 막는다 (전에는 검사 0 건이 PASS 로 보일 수 있었다).
+- 요소 선택 때 Layers 의 보이는 행이 전부 다시 렌더되던 것 — 행이 들여쓰기 안내선 배열을 매번 새로 만들어 `memo` 가 듣지 않았다. 안내선은 값으로 비교한다 (`sameLayerItemProps`). 66 장 문서 선택 30 회: production V8 호출 7.15 M → 6.58 M (−8 %), dev React 렌더 12,632 → 10,858. 4x CPU 선택 지연은 측정 폭 안이다 (체감 미확인).
+- TypeScript 7 이 새로 잡은 것: `RechartsChart` pie 조각 shape 의 union 추론 (분기로 나눠 같은 동작), `sample-data` 의 `@types/node` (7 은 `types` 기본값이 빈 목록).
+
+## [ADR-328 Implemented · Phase 5 — Chart 레이어: 패널 · 프리셋 · Code 보기] - 2026-12-03
+
+ADR-328 (Chart 레이어 — 한 좌표계에 여러 종류의 표식을 겹친다) 의 Phase 0 ~ 5 가 닫혀 Implemented. 본문은 [completed/328](adr/completed/328-chart-layers-shared-coordinate-marks.md).
+
+### Added
+
+- Design 패널 Chart 의 Series 구획에 「Layers」: 「Add layer」 로 레이어를 더하고 (8 개까지) 행마다 종류 · 값 필드 · 이름 · 색 · 축 · 아래 값 필드 · 계산과 그 종류의 옵션을 고친다. 행 메뉴로 위 · 아래 · 삭제.
+- 프리셋 둘 — Bar 의 「Bar + line」 · Radial Bar 의 「Radial HUD」. 다른 프리셋을 고르면 레이어가 지워진다. Library 의 Chart 카드에 두 프리셋 표본.
+- Code 보기에서 `layers` 를 배열로 읽고 쓴다. 어휘 밖 키 · 종류는 거절한다.
+- Data 패널의 필드 사용처가 레이어의 값 필드 · 아래 값 필드를 센다.
+- 연결 (보기) 을 바꿔 레이어의 열이 없어지면 그 칸만 비우고 패널이 「Choose a value field」 로 다시 고르게 한다 (다른 열을 대신 고르지 않는다).
+
+### Fixed
+
+- 묶고 합친 보기에 연결한 Chart 의 패널 열 선택지 (Category · Value · Series · 레이어 값 필드) 가 보기 결과가 아니라 컬렉션 필드로 나와, 고른 열이 그려지지 않던 것.
+- Radial Area 의 「Line Width」 칸이 3 을 보이는데 그림은 2 로 그리던 것 (기준값을 2 로).
+- 범례에서 base 시리즈를 숨기면 레이어 값이 행 상한 (20,000) 밖의 행까지 더하던 것, 한 범주의 행이 아주 많을 때 (약 1 만) 숨기면 Chart 가 그려지지 않던 것.
+- 범주 필드를 적지 않은 Chart (기본 열 `category`) 에서 선 · 면 · 막대 레이어를 골라도 규칙의 `!item` 이 비던 것.
+- 행 상한 (20,000) 을 넘는 원천에서 레이어를 고르면 규칙의 `!item` 값이 툴팁과 달랐던 것 (상한 밖 행까지 더했다).
+
+## [ADR-328 Phase 4 — Chart 레이어: 범위 띠 · 계산 선 · family · radar base] - 2026-12-03
+
+### Added
+
+- 면 레이어가 두 값 사이를 칠한다 (범위 띠 — `valueLow`). 값 축은 두 값의 범위만 넣는다.
+- 선 레이어가 값 대신 이동 평균 · 추세를 그린다 (`derive`). 전체 범주에서 계산하므로 범주 창을 옮겨도 선이 그대로다. 계산 선은 고를 수 없다 (행의 값이 아니다).
+- Lollipop · Waterfall · Candlestick · Box 위에 선 · 점 레이어를 얹는다. Radar 위에 면 · 점 레이어를 얹는다 (Preview · Publish 도 같은 그림).
+- Pareto · Dumbbell 은 레이어를 받지 않는다 (진단 `layers.unsupportedBase`).
+
+### Fixed
+
+- 레이어의 「Dot Position」 이 base 종류로 판정돼 막대 위 선 레이어에서 무시되던 것.
+- Lollipop 에서 같은 범주의 행이 여럿일 때 선 레이어가 첫 행의 값만 읽고 점 레이어의 선택이 다른 행을 가리키던 것.
+
+## [ADR-328 Phase 3 — Chart 레이어: 직교 묶음 (Preview · Publish · 선택)] - 2026-12-03
+
+### Added
+
+- 레이어가 있는 Bar · Line · Area · Scatter 가 Preview · Publish 에서 Canvas 와 같은 그림으로 나온다 (hover 툴팁 · 범례 숨김 · 범주 창 Slider 포함). 창을 끝까지 옮기면 base 와 레이어가 같은 범주를 그린다.
+- 레이어 표식을 고를 수 있다: 점 레이어의 점은 그 행, 선 · 면 · 막대 레이어는 그 범주. 규칙의 `!item` 은 점이면 원본 행, 범주 레이어면 범주 열과 그 값을 준다. Table 행 선택 (원본 행 key) 을 Chart 의 선택으로 넘기면 그 행의 점이 고른 것으로 칠해진다.
+
+### Fixed
+
+- 막대 안에 놓인 선 레이어의 점을 눌러도 막대가 골라지던 것 — 위에 그린 점이 먼저다 (낮은 막대는 점 둘레 4px 밖이면 막대).
+- 원본 행 key 로 고른 점을 다시 눌러도 해제되지 않던 것 (극좌표 포함).
+
+## [ADR-328 Phase 2 — Chart 레이어: 직교 묶음 (Canvas)] - 2026-12-03
+
+### Added
+
+- Chart 의 `layers` 를 Bar · Line · Area · Scatter 가 받는다: 막대 위의 선 · 선 위의 막대 · 면 위의 점처럼 같은 범주 축 · 값 축에 다른 표식을 겹친다. 값 축은 base 와 레이어 값을 모두 담고, 막대 레이어가 있으면 선 · 면도 칸 가운데에 놓인다. 시간 · 수 축 위의 막대는 가장 가까운 두 점 사이의 90 % 폭이다.
+- 레이어의 `axis: "secondary"` — 단위가 다른 값을 반대 변의 둘째 값 축에 자기 눈금으로 그린다 (하나). 100 % 누적 막대 · 면 위의 레이어는 늘 둘째 값 축에 그린다.
+- 레이어는 base 의 범주 창 · 구간 집계를 따르고, 범례 · 툴팁 줄 · 숨김에 base 시리즈 뒤로 나온다. base 시리즈를 숨겨도 레이어 값은 그대로다.
+
+### Changed
+
+- 레이어를 받지 않는 종류에 `layers` 가 있으면 어느 종류든 진단 (`layers.unsupportedBase`) 이 나온다.
+
+## [ADR-328 Phase 1 — Chart 레이어: 극좌표 묶음] - 2026-12-03
+
+### Added
+
+- Chart 의 `layers` (최대 8 개): Radial Column · Radial Area · Radial Scatter 위에 같은 묶음의 다른 표식을 겹친다 — 레이어마다 종류 · 값 필드 · 이름 · 색 · 반지름 띠 (`radius` — 안쪽 · 바깥 %) 와 그 종류의 모양 옵션. 레이어는 Chart 의 행을 같이 읽고 범례 · 툴팁 · 범례 토글에 시리즈 하나로 나온다 (선택 연동은 뒤 Phase). 패널의 「Layers」 컨트롤은 뒤 Phase — 지금은 문서 명령으로만 쓴다.
+- 레이어의 값 필드는 `#필드 id` 로 가리킬 수 있고 (필드 이름을 바꿔도 따라간다), Data 패널의 필드 사용처에 나온다. 데이터 원천을 바꾸면 새 원천에 없는 레이어 값 필드는 비워 둔다.
+- 레이어 진단: 모양이 틀린 항목 · 받지 않는 종류 · 중복 id · 값 필드 없음 · 9 번째부터 · 점이 예산을 넘으면 고르게 솎은 수.
+
+### Changed
+
+- 문서 contract 92 → 93 (Chart `layers` — 값 종류 `chartLayers`).
+- 레이어가 있는 Chart 에서는 겹친 표식 중 맨 위에 그려진 것이 hover · 선택 대상이다 (레이어 없는 Chart 는 그대로).
+
 ## [EventCalendar 일정 띠 · 시각 표시 · 모양 정리] - 2026-12-03
 
 ### Changed
@@ -29,6 +109,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Fixed
 
 - EventCalendar 머리줄의 이전 · 다음 버튼이 Preview · Publish 에서만 variant · size 없이 그려지던 것 (Canvas 와 다름).
+
+## [Gantt 막대 · 탐색 도구 모양 정리] - 2026-12-03
+
+### Changed
+
+- Gantt 작업 막대의 모서리를 둥글게 하고 높이를 20px로 키웠다. 진행률이 100% 미만이면 진행 구간 끝에 선을 그리고, 막대 이름은 12px로 표시한다.
+- 좁은 막대의 이름은 막대 뒤에 표시한다. 뒤쪽 자리가 막대 안보다 좁으면 (시간축 끝에 붙은 막대) 안쪽에 둔다. 설정 메뉴에서 안쪽·바깥쪽·자동을 고를 수 있으며 기본값은 자동이다.
+- 요약 막대는 양 끝에 표시를 두고 뒤에 진행률(%)을 적는다.
+- 시간축 눈금 글자를 12px 보통 굵기의 옅은 색으로 바꿨다. 일 보기의 시간 눈금 최소 폭은 42px이다.
+- 화면 밖 일정으로 이동하는 버튼을 가장자리의 20px 원형 버튼으로 바꿨다.
+- 탐색 도구의 년월을 Calendar 헤더와 같은 모양(이전·제목·다음)으로 바꿨다. 년월을 눌러 여는 날짜 선택 달력은 없앴다. 기간 이동은 이전·다음·오늘 버튼과 설정 메뉴로 한다. 탐색 도구의 부품이 바뀌어 이전 버전(contract 92)으로 저장한 프로젝트는 열리지 않는다.
+- Canvas와 Preview·Publish가 같은 치수로 그린다.
+
+### Fixed
+
+- Gantt의 시간축 열을 다른 유형으로 바꾸면 Compare mode의 Preview 탐색 도구에 이전 년월이 남던 문제를 고쳤다. 되돌리면 년월이 다시 표시된다.
+- 시간축 열이 없는 Gantt에서도 이전·다음·확대·축소·설정 버튼의 이름(보조기기용)이 유지된다.
 
 ## [Chart 전체 읽기와 표식 선택 수정] - 2026-12-03
 

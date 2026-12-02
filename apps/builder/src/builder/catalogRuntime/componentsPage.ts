@@ -1,7 +1,4 @@
-import {
-  lightColors,
-  resolveToken,
-} from "@composition/rendering";
+import { lightColors, resolveToken } from "@composition/rendering";
 import type { CatalogGraph } from "../../../../../packages/shared/src/catalog/document/graph";
 import { originForksOf } from "../../../../../packages/shared/src/catalog/document/originFork";
 import {
@@ -54,7 +51,10 @@ import {
   themeSampleId,
   catalogSlotDrawsOwnContent,
 } from "./originView";
-import { completeChartCreationPropsSync } from "@composition/rendering";
+import {
+  chartLayerPresetSamples,
+  completeChartCreationPropsSync,
+} from "@composition/rendering";
 import {
   catalogCreationProps,
   catalogCreationStyle,
@@ -1286,6 +1286,40 @@ export function catalogComponentsPageEntries(
           { perLine: 2, fill: true },
         ),
       );
+    }
+    // ADR-328 Decision 15 — a Chart's layer presets (「Bar + Line」 · 「Radial HUD」): an instance of each —
+    // the type's new chart with the preset picked (its layers read the sample's value field).
+    if (origin.name === "Chart") {
+      const presets = chartLayerPresetSamples();
+      if (presets.length > 0)
+        lines.push(
+          ...line(
+            base("line", "layer-presets"),
+            "Layer presets",
+            presets.map((preset) => ({
+              sample: fixed(
+                node(
+                  originInstanceId(origin.id, `preset/${preset.key}`),
+                  origin.id,
+                  {
+                    name: `${origin.name} / ${preset.label}`,
+                    props: catalogCreationProps(
+                      graph,
+                      origin.id,
+                      origin.name,
+                      preset.props,
+                    ),
+                    ...sampleFields(
+                      SAMPLE_VISUAL[origin.name] ?? { width: "100%" },
+                    ),
+                  },
+                ),
+              ),
+              captions: [],
+            })),
+            { perLine: 2, fill: true },
+          ),
+        );
     }
     // The card holds its origin's cells itself, right under its title — no Origin line name, no
     // Origin line frame (user 2026-10-25 「Origin(Text) · Origin(그룹) 제거, 원본 자식은 타이틀

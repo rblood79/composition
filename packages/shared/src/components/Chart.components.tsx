@@ -11,7 +11,7 @@ import {
   chartFamilyAvailable,
   chartFamilyEpoch,
   chartFamilyError,
-  chartFamilyOf,
+  chartFamilyNeeded,
   getChartDescriptor,
   getChartFamily,
   loadChartFamily,
@@ -132,7 +132,11 @@ export function Chart({
   // ADR-327 Phase 3 — 실행 규칙 (`onAction`) 이 있는 Chart (Decision 13).
   const actionKeys = onAction !== undefined;
   // ADR-306 (R1) — family 로드는 여기서 건다. epoch 가 memo 키라 로드 · 실패 뒤 다시 계산한다.
-  const familyId = chartFamilyOf(chartType);
+  //   (ADR-328 — 레이어가 있는 직교 Chart 는 조립이 든 `category` chunk.)
+  const familyId = chartFamilyNeeded({
+    chartType,
+    layers: familyProps.layers,
+  });
   const familyEpoch = React.useSyncExternalStore(
     subscribeChartFamilies,
     chartFamilyEpoch,

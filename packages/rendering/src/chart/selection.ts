@@ -13,6 +13,8 @@
  * 번들에 들지 않는다 (HC4).
  */
 import { chartPropsWantTargets } from "./brushKinds";
+import { getChartFamily } from "./families/registry";
+import { chartHasLayers } from "./layerModel";
 import { chartOptions } from "./options";
 import { fieldKey, readLabel } from "./fieldRef";
 import {
@@ -22,6 +24,7 @@ import {
 } from "./roles";
 import type { ChartRoleDef } from "./roles";
 import { toFiniteNumber } from "./scales";
+import { chartFamilyOf } from "./types";
 import type {
   ChartDiagnostic,
   ChartProps,
@@ -350,6 +353,8 @@ export function withChartSelectKeys(
   return {
     ...scene,
     targets: scene.targets.map((target) => {
+      // (ADR-328 — 레이어 조합의 점 · 레이어가 낸 대상은 조립부가 key 를 실었다 — breakdown §6.2.)
+      if (target.layer !== undefined) return target;
       const own = byTarget.get(target.id);
       // (칸이 곧 대상 — 산점도의 점: key 는 그 칸의 것. columns 형태의 [행 key, 열 이름] 도.)
       if (own?.[0]?.whole) {
@@ -373,7 +378,10 @@ export function withChartSelectKeys(
       return {
         ...target,
         ...(selectKey !== undefined ? { selectKey } : {}),
-        ...(parts.length > 0 ? { parts } : {}),
+        // (ADR-328 — 범주 레이어가 먼저 실은 부분은 base 부분 뒤에 남긴다.)
+        ...(parts.length > 0
+          ? { parts: target.parts ? [...parts, ...target.parts] : parts }
+          : {}),
       };
     }),
   };
@@ -425,6 +433,31 @@ function mergedItem(
  * `targets` 는 그린 scene의 표식과 부분 key, 원본 행 번호, 계산 값을 제공한다.
  */
 export function chartItemsOf(
+  inputProps: ChartProps,
+  rows: readonly ChartRow[],
+  wanted: readonly string[] | "all",
+  targets?: readonly ChartTarget[],
+): Record<string, unknown>[] {
+  // ADR-328 §6.2 — 레이어 표식의 항목은 조립 chunk 가 낸다 (점 = 원본 행, 범주 레이어 = 범주 열 + 그 값의 합). chunk 는
+  //   그 Chart 를 그린 것 — family base (box · candlestick) 는 자기 family, 그 밖은 `category`.
+  const layered = chartHasLayers(inputProps)
+    ? getChartFamily(
+        chartFamilyOf(inputProps.chartType) ?? "category",
+      )?.layerItems?.(inputProps, rows, wanted, targets)
+    : undefined;
+  if (!layered) return baseItemsOf(inputProps, rows, wanted, targets);
+  // (레이어 key 만 고른 선택 — base 항목은 없다.)
+  return layered.wanted !== "all" &&
+    wanted.length > 0 &&
+    layered.wanted.length === 0
+    ? layered.items
+    : [
+        ...baseItemsOf(inputProps, rows, layered.wanted, layered.targets),
+        ...layered.items,
+      ];
+}
+
+function baseItemsOf(
   inputProps: ChartProps,
   rows: readonly ChartRow[],
   wanted: readonly string[] | "all",
@@ -576,6 +609,28 @@ export function chartItemFields(
   ];
   const props = resolveChartRoleDefaults(inputProps, sample);
   const spec = chartSelectSpec(props);
+  // ADR-328 §6.2 — 점 레이어의 항목은 원본 행 (원천의 열 전부), 범주 레이어는 그 값 열을 더한다.
+  const layers: readonly { type?: unknown; value?: unknown }[] = Array.isArray(
+    inputProps.layers,
+  )
+    ? inputProps.layers
+    : [];
+  if (layers.length > 0)
+    return unique([
+      ...baseItemFields(props, spec, sourceColumns),
+      ...(layers.some((l) => /catter$/.test(String(l?.type)))
+        ? sourceColumns
+        : []),
+      ...layers.flatMap((l) => fieldKey(l?.value) ?? []),
+    ]);
+  return baseItemFields(props, spec, sourceColumns);
+}
+
+function baseItemFields(
+  props: ChartProps,
+  spec: ChartSelectSpec,
+  sourceColumns: readonly string[],
+): string[] {
   switch (spec.kind) {
     case "row":
       return [...sourceColumns];

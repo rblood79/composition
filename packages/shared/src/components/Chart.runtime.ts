@@ -81,6 +81,8 @@ export interface ChartProps {
   dimensionLabelFormat?: string;
   // ── ADR-217 — 값 축 기준선 (선택적 배열, bar/line/area). 미설정 = 현행.
   referenceLines?: SpecChartProps["referenceLines"];
+  // ── ADR-328 — 표식 레이어 (전달 목록 `CHART_FAMILY_PROP_KEYS` 에 든다 — `...rest` 로 새지 않는다).
+  layers?: SpecChartProps["layers"];
   // ── ADR-327 — 행 key 열 (family 역할 목록에 든다 — `CHART_ROLE_KEYS`) · 원천의 행 key (실행 전용, resolver 가
   //   싣는다) · 표식 선택. 명시 destructure — `<div>` 속성으로 새지 않게.
   idKey?: string;

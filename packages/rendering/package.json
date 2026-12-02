@@ -44,7 +44,7 @@
   },
   "scripts": {
     "test": "vitest run",
-    "type-check": "tsc --noEmit",
+    "type-check": "node ../../scripts/tsc-native.mjs --noEmit",
     "generate:palette": "tsx scripts/generate-palette.ts",
     "validate:palette": "tsx scripts/generate-palette.ts --check",
     "generate:icons": "node scripts/extract-lucide-icons.mjs",

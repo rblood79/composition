@@ -27,6 +27,7 @@ import type {
 } from "../../types";
 import { placeLegend } from "../../legend";
 import { familyInput, type FamilyInput } from "../fields";
+import { chartRowOrigin, type ChartRowOrigin } from "../rowPolicy";
 import { thinCentered } from "../shapes";
 import { ticksFor } from "../niceScale";
 import { barRectPath, chartBarStyle } from "../../marks/bar";
@@ -34,6 +35,8 @@ import { barRectPath, chartBarStyle } from "../../marks/bar";
 export interface CategoryContext {
   props: ChartProps;
   rows: readonly ChartRow[];
+  /** `rows` 가 행 정책이 합친 것이면 그 출처 (ADR-328 — 레이어는 원본 행에서 읽는다). */
+  origin?: ChartRowOrigin;
   frame: ChartFrame;
   metrics: ChartMetrics;
   input: FamilyInput;
@@ -61,9 +64,11 @@ export function categoryContext(
       String(rows.length),
     );
   }
+  const origin = chartRowOrigin(rows);
   return {
     props,
     rows: capped,
+    ...(origin ? { origin } : {}),
     frame: chartFrame(size, metrics),
     metrics,
     input,

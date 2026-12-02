@@ -28,7 +28,7 @@ if [ ! -f "$BASELINE" ]; then
   echo "ERROR: baseline file '$BUILDER_DIR/$BASELINE' missing." >&2
   echo "       baseline 을 생성하려면:" >&2
   echo "         cd $BUILDER_DIR" >&2
-  echo "         pnpm exec tsc -p tsconfig.app.json --noEmit 2>&1 | grep 'error TS' | sort > $BASELINE" >&2
+  echo "         node ../../scripts/tsc-native.mjs -p tsconfig.app.json --noEmit 2>&1 | grep 'error TS' | sort > $BASELINE" >&2
   exit 1
 fi
 
@@ -37,12 +37,23 @@ NEW=$(mktemp)
 RESOLVED=$(mktemp)
 trap "rm -f '$CURRENT' '$NEW' '$RESOLVED'" EXIT
 
-# Run all three tsconfigs (app / node / tests). grep "error TS" 매칭 line 만 추출. fail 도 무시 (|| true).
-{
-  pnpm exec tsc -p tsconfig.app.json --noEmit 2>&1 || true
-  pnpm exec tsc -p tsconfig.node.json --noEmit 2>&1 || true
-  pnpm exec tsc -p tsconfig.tests.json --noEmit 2>&1 || true
-} | { grep "error TS" || true; } | sort -u > "$CURRENT"
+# Run all three tsconfigs (app / node / tests). grep "error TS" 매칭 line 만 추출.
+# 컴파일러는 TypeScript 7 증분 (scripts/tsc-native.mjs). tsc 의 실패 종료 자체는 무시하되 (오류가 있으면
+# 1 로 끝난다 — baseline 대조가 판정), 「error TS」 줄 없이 실패하면 컴파일러가 돌지 못한 것이라 막는다
+# (없으면 검사 0 건이 PASS 로 보인다).
+RAW=$(mktemp)
+for CONFIG in tsconfig.app.json tsconfig.node.json tsconfig.tests.json; do
+  STATUS=0
+  node ../../scripts/tsc-native.mjs -p "$CONFIG" --noEmit > "$RAW" 2>&1 || STATUS=$?
+  if [ "$STATUS" -ne 0 ] && ! grep -q "error TS" "$RAW"; then
+    echo "ERROR: $CONFIG 검사가 오류 없이 실패했다 (exit $STATUS) — 컴파일러 실행 문제:" >&2
+    cat "$RAW" >&2
+    rm -f "$RAW"
+    exit 1
+  fi
+  grep "error TS" "$RAW" || true
+done | sort -u > "$CURRENT"
+rm -f "$RAW"
 
 # baseline 에 없는 새 위반
 comm -23 "$CURRENT" "$BASELINE" > "$NEW"
@@ -67,7 +78,7 @@ fi
 if [ "$RESOLVED_COUNT" -gt 0 ]; then
   echo "INFO: $RESOLVED_COUNT baseline error(s) resolved — baseline 을 새로 고치는 것을 권장:"
   echo "  cd $BUILDER_DIR"
-  echo "  pnpm exec tsc -p tsconfig.app.json --noEmit 2>&1 | grep 'error TS' | sort > $BASELINE"
+  echo "  node ../../scripts/tsc-native.mjs -p tsconfig.app.json --noEmit 2>&1 | grep 'error TS' | sort > $BASELINE"
 fi
 
 echo "TYPE-CHECK PASS — no new violations (baseline: $BASELINE_COUNT known errors)"

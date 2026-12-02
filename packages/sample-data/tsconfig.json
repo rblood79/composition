@@ -3,7 +3,10 @@
   "compilerOptions": {
     "outDir": "./dist",
     "rootDir": "./src",
-    "composite": true
+    "composite": true,
+    // TypeScript 7 no longer adds every installed @types package by default (`types: []`) —
+    // the boundary test reads node:fs · node:path.
+    "types": ["node"]
   },
   "include": ["src"],
   "exclude": ["node_modules", "dist"]

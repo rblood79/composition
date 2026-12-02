@@ -1,0 +1,154 @@
+/**
+ * ADR-328 Phase 2 — 직교 레이어와 core (모델 · layout · scene) 의 연결. 조립 (값 읽기 · 표식 · 둘째 축 · 대상) 은
+ * category family chunk (`families/category/cartesianLayers.ts`) 에 있고 여기는 타입과 판정 둘뿐이다 — 레이어 없는
+ * Chart 는 이 연결점을 하나도 지나지 않는다 (HC1) 고 첫 화면 번들에 조립 코드가 실리지 않는다 (HC4).
+ */
+import type { AxesInput } from "./axes";
+import type { LegendEntry } from "./legend";
+import type { ChartModel } from "./model";
+import type { BandScale, LinearScale } from "./scales";
+import type { SeriesGrid } from "./series";
+import { chartFamilyOf } from "./types";
+import type { ChartFamilyId } from "./types";
+import type {
+  AxisScene,
+  ChartDiagnostic,
+  ChartMetrics,
+  ChartProps,
+  ChartRow,
+  ChartScene,
+  Mark,
+  Rect,
+} from "./types";
+
+/** 레이어가 모델 · layout 에 주는 것 — 값 범위 · 범례 · 범주 배치 · 둘째 값 축. */
+export interface ChartLayerModel {
+  /** 범례 항목 (base 항목 뒤 — 숨긴 레이어는 `hidden`). */
+  legend: readonly LegendEntry[];
+  /** 막대 레이어가 있다 — 선 · 면 base 도 칸 배치 (선 · 면 · 점은 칸 가운데). */
+  band: boolean;
+  /** 그릴 레이어에 유한한 값이 있다 (base 가 비어도 그린다). */
+  hasValues: boolean;
+  /** 첫째 값 축에 넣을 레이어 값 — 그 격자의 범주마다 (창 · 집계 뒤 격자는 그 묶음의 값). */
+  include(grid: SeriesGrid, aggregate: string): readonly number[];
+  /**
+   * 둘째 값 축 (`axis: "secondary"` 레이어가 있을 때만) — 그 격자 · 눈금 수에서 눈금 글자의 가장 넓은 폭.
+   * layout 이 반대 변 여백을 이 폭으로 잡는다.
+   */
+  second?(grid: SeriesGrid, aggregate: string, tickCount: number): number;
+}
+
+/** scene 이 조립부에 넘기는 좌표 — base 가 정한 것 그대로. */
+export interface CartesianLayerDraw {
+  model: ChartModel;
+  /** 그리는 격자 (선택 칠 뒤). */
+  grid: SeriesGrid;
+  band: BandScale;
+  value: LinearScale;
+  plot: Rect;
+  labelBox: Rect;
+  /** base 의 축 입력 — 둘째 값 축을 같은 함수 (`buildAxes`) 로 만든다. */
+  axes: AxesInput;
+  /** 칠할 선택 (ADR-327 — 없으면 칠하지 않는다). 레이어 표식의 key 는 breakdown §6.2. */
+  selected: ReadonlySet<string> | null;
+}
+
+type Hover = Pick<ChartScene, "tooltip" | "targets">;
+
+/** 조립부가 그린 것. */
+export interface ChartLayerDrawn {
+  /** 레이어 표식 — base 표식 뒤 (위), 값 이름표 앞. */
+  marks: Mark[];
+  /** 둘째 값 축 (없으면 빈 배열). */
+  axes: AxisScene[];
+  /** 툴팁 격자 — base 시리즈 뒤에 범주 레이어를 시리즈로 이은 것. */
+  tipGrid: SeriesGrid;
+  /** 그리며 난 진단 (점 솎기). */
+  diagnostics: readonly ChartDiagnostic[];
+  /** 점 레이어의 대상을 잇는다 (범주 대상 뒤에 그 범주의 점). */
+  hover(base: Hover): Hover;
+}
+
+/** Phase 4 — radar base 의 좌표 (범주 각도 · 값 반지름 · 원). */
+export interface PolarLayerDraw {
+  model: ChartModel;
+  grid: SeriesGrid;
+  /** 범주 k 의 각도 (도 — 12시 0°, 시계 방향). */
+  angle: (k: number) => number;
+  /** base 의 값 반지름. */
+  value: (v: number) => number;
+  center: { x: number; y: number; outer: number; inner: number };
+  selected: ReadonlySet<string> | null;
+}
+
+export interface CartesianLayerPlan {
+  diagnostics: readonly ChartDiagnostic[];
+  /** 모델 입력 — base 가 쓴 색 자리 수 (시리즈 수) 를 받아 색을 정하지 않은 레이어의 색 자리를 잇는다. */
+  model(colorsUsed: number): ChartLayerModel;
+  /** 범주 축 range — 연속 축 위의 막대 레이어는 양끝을 막대 반 폭씩 줄인다 (breakdown §5.2). 아니면 그대로. */
+  range(
+    model: ChartModel,
+    range: readonly [number, number],
+  ): readonly [number, number];
+  /**
+   * base 격자의 선택 칠이 읽을 key — 레이어 조합의 base 점 (산점도) 은 `[표식 key, ["base"]]` 로 고르고 원본 행 key 는
+   * 그 행의 점 전부다 (breakdown §6.2). 그 밖의 base 는 같은 집합.
+   */
+  selection(
+    selected: ReadonlySet<string>,
+    grid: SeriesGrid,
+  ): ReadonlySet<string>;
+  draw(input: CartesianLayerDraw): ChartLayerDrawn;
+  /** radar base — 같은 원 · 각도에 극좌표 표식 (radialArea · radialScatter) 을 그린다. */
+  polar(input: PolarLayerDraw): ChartLayerDrawn;
+}
+
+export type CartesianLayerHook = (
+  props: ChartProps,
+  rows: readonly ChartRow[],
+  metrics: ChartMetrics,
+  hiddenSeries: readonly string[] | undefined,
+) => CartesianLayerPlan;
+
+/** `layers` 에 항목이 있는가 (틀린 모양도 「있다」 — 조립부가 진단한다). 없음 · 빈 배열은 현행 그대로. */
+export function chartHasLayers(props: { layers?: unknown }): boolean {
+  const { layers } = props;
+  // (`!= null` — 문서 밖에서 온 `null` 도 「없음」 이다, 판독 L1.)
+  return layers != null && (layers as { length?: number }).length !== 0;
+}
+
+/**
+ * 지금 레이어를 받는 base 종류 — `layerGroups.ts` 의 `open` 행과 같다 (`adr328LayerGroups.test.ts` 가 대조). 묶음 표를
+ * 첫 화면에 싣지 않으려고 이름만 여기 둔다: 그 밖의 종류에 `layers` 가 있으면 scene 이 `layers.unsupportedBase` 를 낸다.
+ */
+export const CHART_LAYER_OPEN_BASES: ReadonlySet<string> = new Set([
+  "bar",
+  "line",
+  "area",
+  "scatter",
+  "radialColumn",
+  "radialArea",
+  "radialScatter",
+  "radar",
+  "lollipop",
+  "waterfall",
+  "box",
+  "candlestick",
+]);
+
+/**
+ * 이 Chart 를 그리려면 필요한 family chunk — family 종류면 그것, 레이어가 있는 직교 종류면 조립이 든 `category`.
+ * 로드를 거는 곳 (Canvas `ensureChartFamily` · DOM `Chart.components`) 이 `chartFamilyOf` 대신 읽는다.
+ */
+export function chartFamilyNeeded(props: {
+  chartType?: unknown;
+  layers?: unknown;
+}): ChartFamilyId | null {
+  return (
+    chartFamilyOf(props.chartType) ??
+    (chartHasLayers(props) &&
+    CHART_LAYER_OPEN_BASES.has(props.chartType as string)
+      ? "category"
+      : null)
+  );
+}

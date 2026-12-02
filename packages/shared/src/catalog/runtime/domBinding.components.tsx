@@ -234,6 +234,23 @@ export function CatalogCalendarHeading({
   style: CSSProperties;
 }): ReactElement {
   const offset = useContext(CalendarMonthOffset);
+  // Outside a Calendar there is no RAC calendar state (a Gantt's period heading — `projectGanttNav`
+  // gives its text; none while the Gantt has no timeline column): the element RAC's
+  // `CalendarHeading` renders — its `Heading` with the same class (RAC Calendar's level, 2). RAC's
+  // own reads the state and throws without one.
+  const calendar = useContext(RAC.CalendarStateContext);
+  const range = useContext(RAC.RangeCalendarStateContext);
+  if (!calendar && !range)
+    return createElement(
+      RAC.Heading,
+      {
+        "data-catalog-id": node.id,
+        className: "react-aria-CalendarHeading",
+        level: 2,
+        style,
+      } as RAC.HeadingProps,
+      typeof node.props.children === "string" ? node.props.children : "",
+    );
   return createElement(RAC.CalendarHeading, {
     "data-catalog-id": node.id,
     ...(offset ? { offset: { months: offset } } : {}),

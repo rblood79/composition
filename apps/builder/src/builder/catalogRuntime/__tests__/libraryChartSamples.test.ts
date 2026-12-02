@@ -72,6 +72,7 @@ describe("ADR-306 — Library 의 Chart Types 카드는 family 로드 뒤에 저
     });
     // The Types cards' instances carry prop writes (`{ kind: "set", value }`).
     const charts = new Map<string, Record<string, unknown>>();
+    const layered: Record<string, unknown>[] = [];
     const valueOf = (write: unknown) =>
       write && typeof write === "object" && "value" in write
         ? (write as { value: unknown }).value
@@ -82,7 +83,9 @@ describe("ADR-306 — Library 의 Chart Types 카드는 family 로드 뒤에 저
       const props = Object.fromEntries(
         Object.entries(entry.props ?? {}).map(([k, v]) => [k, valueOf(v)]),
       );
-      if (typeof props.chartType === "string")
+      if (Array.isArray(props.layers))
+        layered.push({ ...props, name: entry.name });
+      else if (typeof props.chartType === "string")
         charts.set(props.chartType, props);
       entry.children.forEach(walk);
     };
@@ -98,6 +101,27 @@ describe("ADR-306 — Library 의 Chart Types 카드는 family 로드 뒤에 저
       Object.keys((charts.get("dumbbell")!.data as object[])[0]).sort(),
     ).toEqual(["category", "end", "start"]);
     expect(charts.get("skyline")!.frontFields).toEqual(["Failed", "Retried"]);
+    // ADR-328 Decision 15 — 레이어 프리셋 카드 둘: 레이어의 값 필드는 그 표본의 값 열 (family 표본은 로드 뒤에 안다).
+    expect(
+      layered.map((props) => [
+        props.name,
+        (props.layers as { type: string; value: string }[]).map((layer) => [
+          layer.type,
+          layer.value,
+        ]),
+      ]),
+    ).toEqual([
+      ["Chart / Bar + Line", [["line", "value"]]],
+      [
+        "Chart / Radial HUD",
+        [
+          ["radialArea", "value"],
+          ["radialScatter", "value"],
+        ],
+      ],
+    ]);
+    // (family 종류의 표본 행은 카드가 쓴다 — 막대의 표본은 원본의 것이라 쓰지 않는다.)
+    expect((layered[1]!.data as unknown[]).length).toBeGreaterThan(0);
     workspace.dispose();
   });
 });

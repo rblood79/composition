@@ -1212,7 +1212,11 @@ export const chartBinding: PrimitiveBinding = {
         min: 0.5,
         max: 12,
         step: 0.5,
-        defaultWhen: [{ when: readingIs("lineWidth"), value: 3 }],
+        // radial area 의 선은 비면 2 (reaviz `RadialLine` `strokeWidth` — `radial.ts`), 그 밖은 rule 의 3.
+        defaultWhen: [
+          { when: { key: "chartType", equals: "radialArea" }, value: 2 },
+          { when: readingIs("lineWidth"), value: 3 },
+        ],
         visibleWhen: readingIs("lineWidth"),
       },
       // 점 자리 (reaviz `PointSeries` `show` — first · last, 2026-12-01). 점을 켰을 때만 (`hover` 는 점 끄기와 같다).
@@ -1734,6 +1738,16 @@ export const chartBinding: PrimitiveBinding = {
           ],
           labelKey: "label",
         },
+      },
+      // ADR-328 — 표식 레이어 (한 좌표계에 여러 종류의 표식 — 항목 = 종류 · 값 필드 · 그 종류의 모양 옵션). 값 종류
+      //   `chartLayers` 는 저장 모양만 본다 (항목이 `radius` 수 둘 · `derive` 객체를 품는다) — 뜻의 검증은 rendering
+      //   `resolveChartLayers` 의 진단. 패널은 일반 칸으로 내지 않고 (`editorHidden`) Series 구획의 레이어 컨트롤 (`ChartLayerControls`) 이 쓴다. accepts
+      //   선언이 DOM 경로 (toRacProps) 의 통과 조건이다.
+      layers: {
+        kind: "chart-layers",
+        label: "Layers",
+        section: "content",
+        editorHidden: true,
       },
       // collection items 데이터 — canonical 이 아니라 collections root 소유 (ListBox 동형).
       dataBinding: {

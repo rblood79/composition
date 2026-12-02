@@ -12,6 +12,9 @@ import type {
   FamilyChartType,
 } from "../types";
 
+import type { CartesianLayerHook } from "../layerModel";
+import type { ChartTarget } from "../types";
+
 export interface ChartFamily {
   id: ChartFamilyId;
   /**
@@ -28,4 +31,23 @@ export interface ChartFamily {
   sample(type: FamilyChartType): readonly ChartRow[];
   /** 새 차트의 기본 역할 · 옵션 (sample 행의 필드 이름). */
   sampleProps(type: FamilyChartType): Partial<ChartProps>;
+  /** ADR-328 Phase 2 — 직교 base (bar · line · area · scatter) 의 레이어 조립 (category family 만). */
+  cartesianLayers?: CartesianLayerHook;
+  /**
+   * ADR-328 Phase 3 — `!item` 의 레이어 항목 (breakdown §6.2). 레이어 표식 key 의 항목을 내고, base 가 읽을 key
+   * (`[key, ["base"]]` 는 벗긴 것) 를 돌려준다.
+   */
+  layerItems?: ChartLayerItems;
 }
+
+export type ChartLayerItems = (
+  props: ChartProps,
+  rows: readonly ChartRow[],
+  wanted: readonly string[] | "all",
+  targets: readonly ChartTarget[] | undefined,
+) => {
+  items: Record<string, unknown>[];
+  wanted: readonly string[] | "all";
+  /** base 가 읽을 대상 — 레이어 대상 · 부분을 빼고 base 점의 key 를 벗긴 것. */
+  targets: readonly ChartTarget[] | undefined;
+};

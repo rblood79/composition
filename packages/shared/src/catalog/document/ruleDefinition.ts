@@ -11,6 +11,7 @@ import { catalogValidationRulesFit } from "./validationRules";
 import { catalogUnavailableDatesFit } from "./unavailableDates";
 import { catalogFilterPresetsFit, catalogFilterQueryFits } from "./filterQuery";
 import { catalogCalendarDurationFits, scalarFitsType } from "./valueType";
+import { catalogChartLayersFit } from "./chartLayersValue";
 import {
   resolveToken,
   ruleSizeLengthRef,
@@ -101,6 +102,7 @@ export const PROP_KIND_VALUE_TYPE: Readonly<
   "unavailable-dates": "unavailableDates",
   "filter-query": "filterQuery",
   "filter-presets": "filterPresets",
+  "chart-layers": "chartLayers",
 };
 
 /** A registered prop default that fits its typed slot (structured kinds: an array of that shape). */
@@ -116,6 +118,7 @@ function propDefaultMatches(value: unknown, type: ValueType): boolean {
   if (type === "unavailableDates") return catalogUnavailableDatesFit(value);
   if (type === "filterQuery") return catalogFilterQueryFits(value);
   if (type === "filterPresets") return catalogFilterPresetsFit(value);
+  if (type === "chartLayers") return catalogChartLayersFit(value);
   if (type === "racColor") return isRacColorString(value);
   if (type === "string[]")
     return (

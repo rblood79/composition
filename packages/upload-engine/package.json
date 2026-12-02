@@ -30,7 +30,7 @@
   "sideEffects": false,
   "scripts": {
     "build": "tsup",
-    "type-check": "tsc --noEmit",
+    "type-check": "node ../../scripts/tsc-native.mjs --noEmit",
     "test": "vitest run",
     "test:size": "vitest run src/size.gate.test.ts",
     "lint": "eslint src/",

@@ -62,6 +62,7 @@ import { resolveChartRoleDefaults, validateChartRoles } from "./roles";
 import type { SeriesGrid } from "./series";
 import { resolveTimeAxisModel } from "./timeAxis";
 import type { ChartTimeAxisModel } from "./timeAxis";
+import type { ChartLayerModel } from "./layerModel";
 import type {
   ChartDiagnostic,
   ChartMetrics,
@@ -83,6 +84,11 @@ export interface ChartModelView {
    * 전에 격자에서 빠진다 (`applyChartHidden`).
    */
   hiddenSeries?: readonly string[];
+  /**
+   * ADR-328 Phase 2 — 직교 레이어의 모델 입력 (scene 이 조립부의 것을 넘긴다): base 가 쓴 색 자리 수를 받아 값 범위 ·
+   * 범례 · 범주 배치 · 둘째 값 축을 준다. 없으면 지금과 같은 경로.
+   */
+  layers?: (colorsUsed: number) => ChartLayerModel;
 }
 
 export interface ChartModel {
@@ -232,7 +238,7 @@ export function resolveChartModel(
   const { metrics } = view;
   // ADR-312 — 공통 역할 검증 (`validateChartRoles`) 을 표시 설정 진단에 합친다: 오류면 설정 오류로 (두 leg 가
   //   `presentation.ok` 하나를 읽는다), 경고는 그대로 실린다.
-  const presentation = withRoleDiagnostics(
+  const rolePresentation = withRoleDiagnostics(
     resolveChartPresentation(props, metrics.seriesCount),
     validateChartRoles(props, rows),
   );
@@ -241,8 +247,13 @@ export function resolveChartModel(
     capped.rows,
     props,
     metrics.seriesCount,
-    presentation,
+    rolePresentation,
   );
+  // ADR-328 Phase 2 — 레이어 입력은 presentation 에 실어 layout · 값 눈금 (`valueIncludes`) 이 같이 읽는다.
+  const layerModel = view.layers?.(gridSeriesCount(built));
+  const presentation = layerModel
+    ? { ...rolePresentation, layers: layerModel }
+    : rolePresentation;
   // ADR-306 Phase 5 — bar · pie 의 `sort` (범주 축이 시간 · 숫자면 그 순서가 뜻이라 정렬하지 않는다).
   const sortGrid = (grid: SeriesGrid): SeriesGrid =>
     (props.chartType === "bar" || props.chartType === "pie") &&
@@ -411,7 +422,7 @@ export function resolveChartModel(
           props,
           transformed,
           baseLayout.stackMode,
-          valueIncludes(presentation, props, baseLayout.stackMode),
+          valueIncludes(presentation, props, baseLayout.stackMode, transformed),
           baseLayout.tickCount,
         );
   // 숫자 글자의 소수 자리는 **최종 눈금**의 자리다 — 원본 축의 자리로 적으면 집계 뒤 작은 값 (1 과 0.0001 을
@@ -501,10 +512,10 @@ export function resolveChartModel(
       : shrinkLegendBox(
           baseLayout.legendBox,
           props.legendPosition,
-          legendEntries,
+          layerModel ? [...legendEntries, ...layerModel.legend] : legendEntries,
           baseLayout.legendFontSize,
         );
-  const layout: ChartLayout =
+  const baseFinal: ChartLayout =
     start === 0 &&
     !suffix &&
     legendEntries === baseLayout.legendEntries &&
@@ -518,6 +529,14 @@ export function resolveChartModel(
           legendEntries,
           legendBox,
         };
+  // ADR-328 — 레이어 범례 항목은 base 항목 뒤 (상자는 layout 이 둘을 합쳐 잡았다).
+  const layout: ChartLayout =
+    layerModel && layerModel.legend.length > 0
+      ? {
+          ...baseFinal,
+          legendEntries: [...baseFinal.legendEntries, ...layerModel.legend],
+        }
+      : baseFinal;
   // ADR-216 — 시간 축: transformed 의 epoch 범위 (집계는 `t1` 까지) → domain · 눈금 · 라벨. 축 픽셀은
   //   최종 plot (트랙 예약 뒤) — 두 leg 가 같은 plot 을 보므로 같은 눈금 수에 이른다.
   const time =

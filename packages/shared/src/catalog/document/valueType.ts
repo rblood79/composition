@@ -23,6 +23,7 @@ import { catalogNumberRangeFits } from "./numberRangeValue";
 import { catalogValidationRulesFit } from "./validationRules";
 import { catalogUnavailableDatesFit } from "./unavailableDates";
 import { catalogFilterPresetsFit, catalogFilterQueryFits } from "./filterQuery";
+import { catalogChartLayersFit } from "./chartLayersValue";
 import type { CalendarDuration, PropVar, PropWhen, ValueType } from "./types";
 
 /**
@@ -50,7 +51,8 @@ export function scalarFitsType(
     type === "validationRules" ||
     type === "unavailableDates" ||
     type === "filterQuery" ||
-    type === "filterPresets"
+    type === "filterPresets" ||
+    type === "chartLayers"
   )
     return false;
   if (type === "columnSize") return catalogColumnSizeFits(value, false);
@@ -80,6 +82,7 @@ export function catalogPropValueFits(value: unknown, type: string): boolean {
   if (type === "unavailableDates") return catalogUnavailableDatesFit(value);
   if (type === "filterQuery") return catalogFilterQueryFits(value);
   if (type === "filterPresets") return catalogFilterPresetsFit(value);
+  if (type === "chartLayers") return catalogChartLayersFit(value);
   if (type === "selectionKeys") return catalogSelectionKeysFits(value);
   if (type === "selectionValue") return catalogSelectionValueFits(value);
   if (type === "dateRange") return catalogDateRangeFits(value);

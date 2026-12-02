@@ -13,7 +13,7 @@
     "build": "tsc && vite build",
     "build:ssg": "cross-env BUILD_MODE=ssg vite build",
     "preview": "vite preview",
-    "type-check": "tsc --noEmit",
+    "type-check": "node ../../scripts/tsc-native.mjs --noEmit",
     "lint": "eslint src/",
     "test": "vitest run"
   },

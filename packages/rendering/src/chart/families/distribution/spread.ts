@@ -28,6 +28,11 @@ import {
   type CategoryContext,
 } from "../category/common";
 import {
+  planFamilyLayers,
+  withLayerExtent,
+  type FamilyLayerPlan,
+} from "../category/familyLayers";
+import {
   fieldKey,
   numberList,
   numberOption,
@@ -105,7 +110,11 @@ export interface BoxModel {
 
 const VS = 48;
 
-export function boxModel(ctx: CategoryContext): BoxModel | null {
+export function boxModel(
+  ctx: CategoryContext,
+  /** ADR-328 — 레이어 값도 값 축에 담는다 (없으면 지금 그대로). */
+  layers: FamilyLayerPlan | null = null,
+): BoxModel | null {
   const groups = groupValues(ctx, true);
   if (groups === null) return null;
   const { props } = ctx;
@@ -118,7 +127,11 @@ export function boxModel(ctx: CategoryContext): BoxModel | null {
     : null;
   const stats = groups.map((g) => boxStats(g.values, whiskers ?? undefined));
   const medians = stats.map((s) => s.median);
-  const [mn, mx] = finiteExtent(groups.flatMap((g) => g.values));
+  const [mn, mx] = withLayerExtent(
+    layers,
+    ...finiteExtent(groups.flatMap((g) => g.values)),
+    groups.map((g) => g.rows),
+  );
   const domain = fitDomain(mn, mx, 4, {
     zero: props.includeZero === true,
     pad: 0.06,
@@ -155,8 +168,11 @@ export function boxModel(ctx: CategoryContext): BoxModel | null {
   };
 }
 
-export function boxScene(ctx: CategoryContext) {
-  const model = boxModel(ctx);
+export function boxScene(given: CategoryContext) {
+  // ADR-328 Phase 4 — 레이어 (선 = 묶음의 평균 · 점 = 행마다). 없으면 지금 그대로.
+  const layers = planFamilyLayers(given, "mean");
+  const ctx = layers?.ctx ?? given;
+  const model = boxModel(ctx, layers);
   if (model === null) return invalidScene(ctx);
   const { outer, fontSize } = ctx.frame;
   if (model.groups.length === 0 || outer.w <= 0 || outer.h <= 0)
@@ -339,7 +355,18 @@ export function boxScene(ctx: CategoryContext) {
       bottom + fontSize * 0.5 + 5,
     ),
   );
-  return sceneOf(ctx, { marks, axes, targets });
+  const over = layers?.draw({
+    orientation: "vertical",
+    slots: groups.map((g, k) => ({ rows: g.rows, center: centers[k]! })),
+    value: y,
+    targets,
+  });
+  return sceneOf(ctx, {
+    marks: [...marks, ...(over?.marks ?? [])],
+    axes,
+    targets: over?.targets ?? targets,
+    legend: layers?.legend,
+  });
 }
 
 // ── beeswarm ───────────────────────────────────────────────────────────────

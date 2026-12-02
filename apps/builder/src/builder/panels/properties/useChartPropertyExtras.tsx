@@ -5,6 +5,7 @@ import {
 } from "@composition/shared";
 import {
   CHART_DEFAULT_SERIES_COUNT,
+  CHART_LAYER_OPEN_BASES,
   chartForms,
   chartLegendToggleItems,
   chartTypeAcceptsColumns,
@@ -14,6 +15,8 @@ import {
   type ChartRow,
 } from "@composition/rendering";
 import {
+  lazy,
+  Suspense,
   useCallback,
   useLayoutEffect,
   useMemo,
@@ -26,14 +29,17 @@ import { ChartAuthoringControls } from "./ChartAuthoringControls";
 import { ChartBudgetControls } from "./ChartBudgetControls";
 import { ChartDataMappingControls } from "./ChartDataMappingControls";
 import { useOptionalCatalogWorkspace } from "../../catalogRuntime/react.runtime";
-import { chartBindingColumns } from "../../catalogRuntime/chartRoleReconcile";
+import { chartPanelSourceColumns } from "../../catalogRuntime/chartRoleReconcile";
 import { buildChartSemanticFields } from "./chartFieldOptions";
+import { chartLayerValueOptions } from "./chartLayerValueOptions";
+import { evaluateVisibility } from "./generic/evaluateVisibility";
 import { SelectionKeysField } from "./generic/SelectionKeysField";
 import type { PanelField } from "./generic/GenericFieldRenderer";
 import { ChartNumberFormatControls } from "./ChartNumberFormatControls";
 import {
   chartColumnCandidates,
   chartPresentationPatch,
+  moveItem,
 } from "./chartPresentationPatch";
 import { ChartReferenceLineControls } from "./ChartReferenceLineControls";
 import { ChartAnnotationControls } from "./ChartAnnotationControls";
@@ -78,8 +84,13 @@ const CHART_CONTROL_FIELD_KEYS: ReadonlySet<string> = new Set([
   "referenceLines",
   // ADR-306 Phase 6 — 주석 (ChartAnnotationControls).
   "annotations",
+  // ADR-328 — 표식 레이어 (ChartLayerControls) · 점 레이어의 선택 안내.
+  "layers",
+  "selectionMode",
   "dataBinding",
 ]);
+// ADR-328 HC4 — 레이어 컨트롤은 레이어 모듈 (옵션 표 · 묶음 표) 을 읽는다: 첫 화면 밖 chunk.
+const ChartLayerControls = lazy(() => import("./ChartLayerControls"));
 const EMPTY_FIELDS: ResolvedField[] = [];
 const EMPTY_ROWS: readonly ChartRow[] = [];
 
@@ -120,21 +131,19 @@ export function useChartPropertyExtras({
   const { t } = useI18n();
   const collections = useCollections();
   const isChart = elementType === "Chart";
-  // ADR-312 F14 — 연결한 Chart 의 열 선택지는 보기의 결과 schema (묶기 · 집계면 묶음 열 + 집계 이름). 바인딩이
-  //   바뀌면 contract 의 `dataBinding` 값이 바뀌어 다시 읽는다.
+  // ADR-312 F14 — 연결한 Chart 의 열 선택지는 보기의 결과 schema (묶기 · 집계면 묶음 열 + 집계 이름). 보기만
+  //   바뀌어도 (연결 값 `dataBinding` 은 같다) 달라지므로 그릴 때마다 읽고, 내용이 같으면 같은 배열을 쓴다.
   const workspace = useOptionalCatalogWorkspace();
-  const bindingKey = JSON.stringify(
-    baseFields.find((field) => field.key === "dataBinding")?.currentValue ??
-      null,
+  const sourceColumnsNow =
+    isChart && workspace
+      ? chartPanelSourceColumns(workspace, elementId)
+      : undefined;
+  const sourceColumnsKey = JSON.stringify(sourceColumnsNow ?? null);
+  const sourceColumns = useMemo(
+    () => sourceColumnsNow,
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 내용 (key) 이 같으면 같은 배열
+    [sourceColumnsKey],
   );
-  const sourceColumns = useMemo(() => {
-    void bindingKey;
-    if (!isChart || !workspace) return undefined;
-    const graph = workspace.runtime.graph;
-    const node = graph.getEntry(elementId as never);
-    const binding = node?.kind === "node" ? node.binding : undefined;
-    return binding ? chartBindingColumns(graph, binding) : undefined;
-  }, [bindingKey, elementId, isChart, workspace]);
   const semanticFields = useMemo(
     () =>
       isChart
@@ -276,6 +285,44 @@ export function useChartPropertyExtras({
         }
       />
     ) : undefined;
+  // ADR-328 Phase 5 — 표식 레이어: Series 구획의 시리즈 표 아래. 레이어를 받는 종류만 (묶음 표의 열린 base).
+  //   옵션 칸이 Chart 의 지금 값을 따르므로 레이어가 있는 Chart 만 계약 전체를 넘긴다 (없으면 편집마다 다시 그리지 않는다).
+  const layerValueOptions = useMemo(
+    () =>
+      isChart
+        ? chartLayerValueOptions(
+            { dataBinding: chartValues.dataBinding, data: chartData },
+            collections,
+            sourceColumns,
+          )
+        : [],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isChart, dataBindingKey, chartData, collections, sourceColumns],
+  );
+  const hasLayers =
+    Array.isArray(chartValues.layers) && chartValues.layers.length > 0;
+  const layerControl =
+    isChart && CHART_LAYER_OPEN_BASES.has(String(chartValues.chartType)) ? (
+      <Suspense fallback={null}>
+        <ChartLayerControls
+          fields={chartControlFields}
+          contract={hasLayers ? contractFields : EMPTY_FIELDS}
+          rows={chartRows}
+          valueOptions={layerValueOptions}
+          moveItem={moveItem}
+          evaluateVisibility={evaluateVisibility}
+          paletteLength={chartPaletteLength}
+          onPatch={handleChartPatch}
+        />
+      </Suspense>
+    ) : null;
+  const seriesExtras = (controls: ReactNode) =>
+    controls || layerControl ? (
+      <>
+        {controls}
+        {layerControl}
+      </>
+    ) : undefined;
   if (!isChart) return { fields: semanticFields, contentExtras };
   // ADR-306 — family 종류 (gauge · bullet · dumbbell …) 는 시리즈 격자를 지나지 않는다: 시리즈 원천 ·
   //   값 필드 · 범주 간격 · 표시 예산은 읽지 않으니 내지 않는다 (숫자 형식 · 시리즈 표만 공유). 기준선은 받는 family
@@ -327,16 +374,18 @@ export function useChartPropertyExtras({
       sectionExtras: {
         // ADR-312 Phase 4 — 시리즈 표시 표를 읽는 family (stream · bump · skyline · marimekko · segmented ·
         //   waffle · dumbbell · histogram 묶음 · slope · parallel 축 이름) 도 Series 섹션을 연다.
-        series: seriesApplies ? (
-          <ChartSeriesControls
-            elementId={elementId}
-            fields={chartControlFields}
-            rows={chartRows}
-            paletteLength={chartPaletteLength}
-            isRefInstance={isRefInstance}
-            onPatch={handleChartPatch}
-          />
-        ) : undefined,
+        series: seriesExtras(
+          seriesApplies ? (
+            <ChartSeriesControls
+              elementId={elementId}
+              fields={chartControlFields}
+              rows={chartRows}
+              paletteLength={chartPaletteLength}
+              isRefInstance={isRefInstance}
+              onPatch={handleChartPatch}
+            />
+          ) : null,
+        ),
         appearance: (
           <ChartNumberFormatControls
             elementId={elementId}
@@ -382,16 +431,18 @@ export function useChartPropertyExtras({
       ),
     },
     sectionExtras: {
-      series: seriesApplies ? (
-        <ChartSeriesControls
-          elementId={elementId}
-          fields={chartControlFields}
-          rows={chartRows}
-          paletteLength={chartPaletteLength}
-          isRefInstance={isRefInstance}
-          onPatch={handleChartPatch}
-        />
-      ) : undefined,
+      series: seriesExtras(
+        seriesApplies ? (
+          <ChartSeriesControls
+            elementId={elementId}
+            fields={chartControlFields}
+            rows={chartRows}
+            paletteLength={chartPaletteLength}
+            isRefInstance={isRefInstance}
+            onPatch={handleChartPatch}
+          />
+        ) : null,
+      ),
       appearance: (
         <ChartNumberFormatControls
           elementId={elementId}

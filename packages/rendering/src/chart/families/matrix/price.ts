@@ -30,6 +30,7 @@ import {
   sceneOf,
   type CategoryContext,
 } from "../category/common";
+import { planFamilyLayers, withLayerExtent } from "../category/familyLayers";
 import {
   fieldKey,
   numberList,
@@ -176,7 +177,10 @@ export function candlestickModel(
   };
 }
 
-export function candlestickScene(ctx: CategoryContext) {
+export function candlestickScene(given: CategoryContext) {
+  // ADR-328 Phase 4 — 레이어 (선 · 점): 가격 축에 그린다. 합친 봉의 선 값은 그 봉에 든 시점들의 평균. 없으면 지금 그대로.
+  const layers = planFamilyLayers(given);
+  const ctx = layers?.ctx ?? given;
   const model = candlestickModel(ctx);
   if (model === null) return invalidScene(ctx);
   const { outer, fontSize } = ctx.frame;
@@ -208,6 +212,12 @@ export function candlestickScene(ctx: CategoryContext) {
     lo = Math.min(lo, v);
     hi = Math.max(hi, v);
   }
+  [lo, hi] = withLayerExtent(
+    layers,
+    lo,
+    hi,
+    cs.map((q) => q.rows),
+  );
   const top = outer.y + 10;
   const bottomRoom = fontSize + 10;
   const base = outer.y + outer.h - bottomRoom;
@@ -482,5 +492,16 @@ export function candlestickScene(ctx: CategoryContext) {
       role: "reference",
     });
   }
-  return sceneOf(ctx, { marks: [...marks, ...texts], axes, targets });
+  const over = layers?.draw({
+    orientation: "vertical",
+    slots: cs.map((q, k) => ({ rows: q.rows, center: cx(k) })),
+    value: y,
+    targets,
+  });
+  return sceneOf(ctx, {
+    marks: [...marks, ...(over?.marks ?? []), ...texts],
+    axes,
+    targets: over?.targets ?? targets,
+    legend: layers?.legend,
+  });
 }

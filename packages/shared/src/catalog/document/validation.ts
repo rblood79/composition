@@ -47,6 +47,7 @@ import { isDateValueText } from "../../state/dateValue";
 import { catalogNumberFormatFits } from "./numberFormatValue";
 import { catalogNumberRangeFits } from "./numberRangeValue";
 import { catalogValidationRulesFit } from "./validationRules";
+import { catalogChartLayersFit } from "./chartLayersValue";
 import { catalogUnavailableDatesFit } from "./unavailableDates";
 import { catalogDateRangeFits } from "./dateRangeValue";
 import type { ComputedSchemaField } from "../../collections/formula/compute";
@@ -318,6 +319,7 @@ const valueTypes = new Set<ValueType>([
   "unavailableDates",
   "filterQuery",
   "filterPresets",
+  "chartLayers",
   "labeledValue",
   "labeledFormat",
 ]);
@@ -841,6 +843,8 @@ function authoredValue(
     if (value.length && catalogValidationRulesFit(value)) return;
     // (ADR-320 — a filter bar's named sets: their trees nest.)
     if (value.length && catalogFilterPresetsFit(value)) return;
+    // (ADR-328 — a Chart's layers: `radius` is a pair of numbers, `derive` a flat record.)
+    if (value.length && catalogChartLayersFit(value)) return;
     return structuredValue(value, at);
   }
   if (typeof value !== "object" || value === null) return scalar(value, at);

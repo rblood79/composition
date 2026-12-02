@@ -3,6 +3,7 @@ import { memo } from "react";
 import {
   CHART_TYPE_DESCRIPTORS,
   getChartDescriptor,
+  chartPresetPatch,
   getChartPresetId,
   chartForms,
   chartKeepsStrandedColumns,
@@ -114,7 +115,8 @@ export const ChartAuthoringControls = memo(function ChartAuthoringControls({
             const preset = descriptor.presets.find(
               (candidate) => candidate.id === value,
             );
-            if (preset) onPatch({ ...preset.patch });
+            // (레이어 프리셋의 값 필드는 이 Chart 의 값 필드로 — ADR-328 Decision 15.)
+            if (preset) onPatch({ ...chartPresetPatch(preset, props) });
           }}
         />
       </div>
