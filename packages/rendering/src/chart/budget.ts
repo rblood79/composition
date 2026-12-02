@@ -755,6 +755,8 @@ export interface NeutralCategories {
   dimmed?: ReadonlySet<number>;
   /** ADR-327 Phase 2 — 선택 밖 칸 (시리즈 자리 → 범주) — `SeriesGrid.unselected`. */
   unselected?: ReadonlyArray<ReadonlySet<number>>;
+  /** ADR-327 Phase 2 — 숨김 전 범주색 자리 — `SeriesGrid.categoryColors`. */
+  categoryColors?: readonly number[];
 }
 
 /**
@@ -769,7 +771,7 @@ export function categoryColorIndex(
   if (grid.othersIndex != null && ci === grid.othersIndex)
     return CHART_OTHERS_COLOR_INDEX;
   if (grid.dimmed?.has(ci)) return CHART_OTHERS_COLOR_INDEX;
-  return ci % Math.max(1, palette);
+  return (grid.categoryColors?.[ci] ?? ci) % Math.max(1, palette);
 }
 
 /**

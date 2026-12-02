@@ -15,7 +15,7 @@
 import { CHART_OTHERS_COLOR_INDEX } from "./budget";
 import { hasHighlight, resolveHighlight } from "./highlight";
 import type { HighlightFallback } from "./highlight";
-import { seriesLabel, seriesTotals } from "./series";
+import { gridSeriesCount, seriesLabel, seriesTotals } from "./series";
 import type { SeriesGrid } from "./series";
 import type { ChartProps } from "./types";
 
@@ -31,7 +31,8 @@ function categoryLevel(
 ): boolean {
   const t = props.chartType;
   return (
-    t === "pie" || ((t === "bar" || t === "radial") && grid.series.length <= 1)
+    t === "pie" ||
+    ((t === "bar" || t === "radial") && gridSeriesCount(grid) <= 1)
   );
 }
 

@@ -46,6 +46,7 @@ import {
 import { columnsMode, partsOf, seriesTable, tableParts } from "./lines";
 import { chartSeriesItems, chartSeriesLookup } from "../../seriesItems";
 import { shapeFillGradient } from "../../marks/gradientStops";
+import { markSelectKeys } from "../../selectionPaint";
 
 /** 축 고리 수 · 안쪽 반지름 · 눈금 선 길이 · 이름 거리 (reaviz `RadialAxis` 기본). */
 export const RADIAL_AXIS_RINGS = 12;
@@ -369,6 +370,11 @@ export function radialAreaScene(ctx: CategoryContext) {
         kind: "path",
         d: `${curve.d} Z`,
         bbox: curve.bbox,
+        // (ADR-327 Phase 2-e — 면 · 선은 시리즈의 모든 칸을 잇는다.)
+        ...markSelectKeys(
+          props,
+          vals.map((_, k) => table.keyOf?.(k, s)),
+        ),
         ...(fill
           ? {
               fillSeries: table.colors[s],
@@ -406,6 +412,7 @@ export function radialAreaScene(ctx: CategoryContext) {
             w: RADIAL_POINT_RADIUS * 2,
             h: RADIAL_POINT_RADIUS * 2,
           },
+          ...markSelectKeys(props, [table.keyOf?.(k, s)]),
           fillSeries: table.colors[s],
           fillOpacity: 1,
           colorKey: table.colors[s],

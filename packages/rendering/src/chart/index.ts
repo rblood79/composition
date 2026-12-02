@@ -37,6 +37,7 @@ export {
 export { chartFrame } from "./frame";
 export {
   CHART_ZERO_BY_DEFAULT_TYPES,
+  chartLegendEntries,
   chartValueLabelBox,
   legendColorsByCategory,
 } from "./layout";
@@ -57,6 +58,7 @@ export * from "./authoring";
 export * from "./roles";
 export * from "./selection";
 export * from "./selectionPaint";
+export * from "./hiddenSeries";
 export * from "./seriesItems";
 export * from "./runtimeData";
 export {
@@ -103,6 +105,7 @@ export {
   formatChartNumber,
   resolveNumberPresentation,
   isSupportedCurrency,
+  chartCategoryIdentity,
   parseSeriesIdentity,
   resolveChartPresentation,
   seriesIdentity,
@@ -185,7 +188,7 @@ export { linearFit } from "./marks/fit";
 export type { SeriesExtraInput, SeriesExtraMarks } from "./marks/seriesExtras";
 // ADR-306 Phase 6 — 공통 상호작용 (강조 · 주석 · 손익 색 · 예측 파선).
 export { buildSeriesDecor, primarySeries } from "./marks/seriesDecor";
-export { rowCategoryLabel } from "./series";
+export { gridSeriesCount, readSeriesKey, rowCategoryLabel } from "./series";
 export { isChartAnnotation } from "./marks/annotations";
 export { plotLine } from "./marks/seriesStyle";
 export {

@@ -63,6 +63,7 @@ import {
   chartSeriesSwatch,
   type ChartSeriesItem,
 } from "../seriesItems";
+import { markSelectTargets } from "../selectionPaint";
 
 // ── gauge ──────────────────────────────────────────────────────────────────
 
@@ -932,6 +933,8 @@ function bulletScene(
           y: r2(cy - 0.5),
           w: r2(Math.abs(tx - end)),
           h: 1,
+          // (ADR-327 Phase 2-e — 차이 띠는 그 항목의 것.)
+          ...markSelectTargets(props, [`row-${r.row}`]),
           seriesIndex: 0,
           fillPaint: r.value < r.target ? "negative" : "positive",
         });

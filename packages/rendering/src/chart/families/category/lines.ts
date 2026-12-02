@@ -17,6 +17,7 @@ import {
   seriesTotals,
 } from "../../series";
 import { chartCellKeys } from "../../selection";
+import { markSelectKeys, markSelectTargets } from "../../selectionPaint";
 import type {
   AxisScene,
   ChartCurve,
@@ -209,6 +210,7 @@ export function sparklineScene(ctx: CategoryContext) {
     }
   } else {
     const points = idx.map((k) => ({ along: xs(k), across: y(vals[k]) }));
+    const pointIds = idx.map((k) => `point-${k}`);
     const line = curveCommands(points, curve, "vertical", true);
     if (shape === "area" && points.length > 1) {
       const floor = r2(outer.y + outer.h - 2);
@@ -219,6 +221,8 @@ export function sparklineScene(ctx: CategoryContext) {
         kind: "path",
         d: `${line} L ${r2(points[points.length - 1].along)} ${floor} L ${r2(points[0].along)} ${floor} Z`,
         bbox,
+        // (ADR-327 Phase 2-e — 면 · 선은 모든 점을 잇는다: 점 하나라도 고르면 제 색.)
+        ...markSelectTargets(props, pointIds),
         fillPaint: "accent",
         ...(stripes ? { fillPattern: "stripes" as const } : {}),
         fillGradient: {
@@ -235,6 +239,7 @@ export function sparklineScene(ctx: CategoryContext) {
       kind: "path",
       d: line,
       bbox,
+      ...markSelectTargets(props, pointIds),
       strokePaint: "accent",
       // 선 두께 — reaviz `SparklineChart` `Line strokeWidth={2}` · `AreaSparklineChart` 3 (2026-12-01, 그전 1.8).
       strokeWidth: shape === "area" ? 3 : 2,
@@ -261,6 +266,7 @@ export function sparklineScene(ctx: CategoryContext) {
       kind: "path",
       d: circlePath(cx, cy, 3.2),
       bbox: { x: r2(cx - 3.2), y: r2(cy - 3.2), w: 6.4, h: 6.4 },
+      ...markSelectTargets(props, [`point-${model.mark}`]),
       fillPaint: "accent",
     });
   }
@@ -570,6 +576,11 @@ export function streamScene(ctx: CategoryContext) {
       kind: "path",
       d: `${curveCommands(topPts, curve, "vertical", true)}${curveCommands(botPts, curve, "vertical", false)} Z`,
       bbox: { x: outer.x, y: r2(top), w: outer.w, h: r2(bottom - top) },
+      // (ADR-327 Phase 2-e — 층은 시리즈의 모든 칸을 잇는다.)
+      ...markSelectKeys(
+        props,
+        table.categories.map((_, k) => table.keyOf?.(k, s)),
+      ),
       fillSeries: table.colors[s],
       fillOpacity: 1,
     };
@@ -720,6 +731,10 @@ export function bumpScene(ctx: CategoryContext) {
   const labels: TextMark[] = [];
   const ordered = [...model.lines].sort((a, b) => Number(a.hi) - Number(b.hi));
   for (const l of ordered) {
+    const s = model.lines.indexOf(l);
+    // (ADR-327 Phase 2-e — 칸 key 는 시점마다 [항목]: 선은 그 항목의 모든 시점, 점은 그 시점.)
+    const keyAt = (k: number) =>
+      Number.isFinite(l.ranks[k]) ? model.keyOf?.(k, s) : undefined;
     const pts = l.ranks
       .map((r, k) => ({
         along: xs(k),
@@ -733,6 +748,10 @@ export function bumpScene(ctx: CategoryContext) {
         kind: "path",
         d: curveCommands(pts, "monotone", "vertical", true),
         bbox: { x: r2(x0), y: r2(top), w: r2(x1 - x0), h: r2(bottom - top) },
+        ...markSelectKeys(
+          props,
+          pts.map((p) => keyAt(p.k)),
+        ),
         strokePaint: l.hi ? "accent" : "neutral",
         strokeWidth: l.hi ? 3.4 : 2,
       });
@@ -742,6 +761,7 @@ export function bumpScene(ctx: CategoryContext) {
         kind: "path",
         // 가리킨 열의 점들이 밝아진다 (Recharts 선의 activeDot 자리 — 사용자 2026-12-01).
         brighten: [`col-${p.k}`],
+        ...markSelectKeys(props, [keyAt(p.k)]),
         d: circlePath(r2(p.along), r2(p.across), rr),
         bbox: {
           x: r2(p.along - rr),

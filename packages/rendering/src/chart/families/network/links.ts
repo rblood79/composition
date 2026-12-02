@@ -27,6 +27,7 @@ import {
   type SankeyGraph,
 } from "./flow";
 import { pct } from "./tree";
+import { markSelectTargets } from "../../selectionPaint";
 
 /** reaviz `Sankey` 기본 노드 폭 · 같은 열 노드 간격 (px — 2026-12-01 기본값 맞추기). 새 차트 기본값도 이 값. */
 export const SANKEY_NODE_WIDTH = 15;
@@ -197,6 +198,8 @@ export function sankeyScene(ctx: CategoryContext) {
       kind: "path",
       d,
       focus: linkFocus(l),
+      // (ADR-327 Phase 2-e — 흐름 · 노드는 각자 선택 대상이다.)
+      ...markSelectTargets(props, [`link-${l.index}`]),
       bbox: {
         x: r2(l.source.x1),
         y: r2(top0),
@@ -252,6 +255,7 @@ export function sankeyScene(ctx: CategoryContext) {
     marks.push({
       focus,
       kind: "rect",
+      ...markSelectTargets(props, [`node-${n.index}`]),
       x: r2(n.x0),
       y: r2(n.y0),
       w: r2(n.x1 - n.x0),
@@ -481,6 +485,7 @@ export function chordScene(ctx: CategoryContext) {
           ]),
         ],
         bbox: box,
+        ...markSelectTargets(props, [chordId(c)]),
         fillPaint: isHot ? "accent" : "neutral",
         fillOpacity: isHot ? 0.68 : 0.4,
       });
@@ -522,6 +527,7 @@ export function chordScene(ctx: CategoryContext) {
         d,
         focus,
         bbox: box,
+        ...markSelectTargets(props, [`group-${g.index}`]),
         fillPaint: isHot ? "accent" : "neutral",
         fillRule: "evenodd",
       });

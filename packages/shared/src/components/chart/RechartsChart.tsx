@@ -27,6 +27,8 @@ import {
   firstReferenceValue,
   referenceXAt,
   categoryColorIndex,
+  chartHiddenEmptyScene,
+  gridSeriesCount,
   legendColorsByCategory,
   markColorIndex,
   centerCaptionLabel,
@@ -153,6 +155,7 @@ import {
   legendFocusKeys,
   markColorKey,
   renderLegendItem,
+  renderChartScene,
   renderMark,
   renderText,
   seriesVar,
@@ -575,6 +578,7 @@ export function RechartsChart(
           label={input.label}
           familyEpoch={input.familyEpoch ?? 0}
           reducedMotion={reducedMotion}
+          {...(input.selectedKeys ? { selectedKeys: input.selectedKeys } : {})}
         />
       ) : (
         <SeriesRechartsChart {...input} />
@@ -601,6 +605,7 @@ function SeriesRechartsChart({
   label,
   renderWindowTrack,
   selectedKeys,
+  hiddenSeries,
 }: {
   props: ChartProps;
   rows: readonly ChartRow[];
@@ -612,6 +617,11 @@ function SeriesRechartsChart({
    * HC3). 선택 밖 칸은 neutral.
    */
   selectedKeys?: readonly string[];
+  /**
+   * ADR-327 Phase 2-d — 지금 숨긴 범례 항목 (실행 값). 숨긴 것은 격자에서 빠져 모델 (축 · 비율) 부터 다시 푼다. 없으면
+   * `props.defaultHiddenSeries`.
+   */
+  hiddenSeries?: readonly string[];
   /**
    * ADR-211 창 트랙 — `Chart.tsx` 가 shared Slider 를 initial 번들에서 넘긴다 (`windowTrack.tsx`).
    * 필수: 이 청크가 Slider 를 직접 import 하면 청크 분리 (P4 번들 +2.5 KiB) 가 되돌아온다.
@@ -670,6 +680,8 @@ function SeriesRechartsChart({
   // ADR-211 — Canvas 와 같은 `resolveChartModel` 경로: 행 상한 `R` · 슬롯 예산 `fit` · 창을
   //   같은 입력 (`size` · metrics) 으로 푼다. 창 `start` 만 두 leg 가 갈린다 (Canvas 0).
   //   `props` 는 Chart.tsx 가 memo 로 안정화한 객체라 값이 같으면 identity 도 같다.
+  // ADR-327 Phase 2-d — 숨긴 항목은 모델 입력 (선택과 달리 축 · 비율을 다시 푼다). 내용으로 안정화한다.
+  const hiddenKey = JSON.stringify(hiddenSeries ?? null);
   const model = useMemo(
     () =>
       resolveChartData(viewRows, props, metrics.seriesCount, {
@@ -677,6 +689,7 @@ function SeriesRechartsChart({
         metrics,
         windowStart,
         windowEnd,
+        ...(hiddenSeries ? { hiddenSeries } : {}),
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
@@ -689,6 +702,7 @@ function SeriesRechartsChart({
       metrics,
       windowStart,
       windowEnd,
+      hiddenKey,
     ],
   );
   const { grid, keys, bands, ticks, stackMode, presentation } = model;
@@ -1066,6 +1080,7 @@ function SeriesRechartsChart({
     return computeChartScene(viewProps, viewRows, size, inputMetrics, {
       windowStart,
       windowEnd,
+      ...(hiddenSeries ? { hiddenSeries } : {}),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
@@ -1077,6 +1092,7 @@ function SeriesRechartsChart({
     inputMetrics,
     windowStart,
     windowEnd,
+    hiddenKey,
   ]);
   const targets = useMemo(() => hoverScene?.targets ?? [], [hoverScene]);
   // (ADR-327 Decision 5 — the drawn targets for `!item`: the rows a band stands for, in the rows given.)
@@ -1322,7 +1338,10 @@ function SeriesRechartsChart({
     // 범례 hover 흐리기 (reaviz 대조 6차 9번) — 범례가 시리즈를 나열하면 시리즈 층에, 범주를 나열하면 조각 ·
     //   막대 (Cell) 에 색 번호 class 를 단다. 범례가 없거나 흐릴 항목이 하나뿐이면 달지 않는다.
     const focusKeys = legendFocusKeys(legend);
-    const legendByCategory = legendColorsByCategory(props, grid.series.length);
+    const legendByCategory = legendColorsByCategory(
+      props,
+      gridSeriesCount(grid),
+    );
     const seriesFocus = focusKeys.length > 0 && !legendByCategory;
     const cellFocus = focusKeys.length > 0 && legendByCategory;
     const seriesKey = (si: number): string | undefined =>
@@ -1589,6 +1608,23 @@ function SeriesRechartsChart({
             .join(" ")}
           style={{ height: "100%" }}
         />
+      );
+    // ADR-327 Phase 2-d — 범례 항목을 모두 숨겼으면 「No data」 와 흐린 범례 (scene 과 같은 함수 — 다시 보이게 할 자리).
+    const hiddenEmpty =
+      !grid.hasValues || grid.categories.length === 0
+        ? chartHiddenEmptyScene(layout, props.legendPosition, model.diagnostics)
+        : null;
+    if (hiddenEmpty)
+      return (
+        <svg
+          role="status"
+          data-chart-hidden-empty=""
+          width={hiddenEmpty.size.width}
+          height={hiddenEmpty.size.height}
+          style={{ display: "block", fontSize, overflow: "visible" }}
+        >
+          {renderChartScene(hiddenEmpty)}
+        </svg>
       );
     if (!grid.hasValues || !n || !keys.length || plot.w <= 0 || plot.h <= 0)
       return (
@@ -2329,6 +2365,8 @@ function SeriesRechartsChart({
             : 0),
         0,
       );
+    // 고리 색 — 시리즈 하나면 범주색 (scene `buildRadialMarks` 와 같은 판정 — 숨김 전 시리즈 수, ADR-327 Phase 2-d).
+    const radialByCategory = gridSeriesCount(grid) <= 1;
     return (
       <RadialBarChart
         {...common}
@@ -2386,7 +2424,7 @@ function SeriesRechartsChart({
                 grid,
                 ci,
                 grid.series[si].seriesIndex,
-                keys.length === 1,
+                radialByCategory,
                 metrics.seriesCount,
               );
               return (
@@ -2399,7 +2437,7 @@ function SeriesRechartsChart({
                       painted,
                       ci,
                       painted.series[si].seriesIndex,
-                      keys.length === 1,
+                      radialByCategory,
                       metrics.seriesCount,
                       si,
                     ),
@@ -2422,7 +2460,7 @@ function SeriesRechartsChart({
                   )
                     return null;
                   return keyedNode(
-                    labelKey(si, ci, keys.length === 1),
+                    labelKey(si, ci, radialByCategory),
                     renderText(
                       {
                         kind: "text",

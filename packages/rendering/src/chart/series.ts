@@ -79,6 +79,21 @@ export interface SeriesGrid {
    * 극값 · 기타) 과 정렬이 범주와 같이 옮긴다 — hover 대상 (`ChartTarget.rows`) 이 읽는다. 없으면 모른다.
    */
   rowsAt?: ReadonlyArray<readonly number[]>;
+  /**
+   * ADR-327 Phase 2 — 범주마다 범주색 자리. 범주를 숨긴 모델의 그리는 격자 (input · transformed · visible) 에만 있다 —
+   * 숨김 전 모델의 그린 격자에서 같은 이름의 범주 자리를 가져온다 (`withPreHideColors`). 없으면 범주 index.
+   */
+  categoryColors?: readonly number[];
+  /**
+   * ADR-327 Phase 2 — 숨김 전 시리즈 수 (시리즈를 숨긴 격자에만). 범례 종류 · 범주색 판정 (`gridSeriesCount`) 이
+   * 읽는다 — 시리즈 둘인 radial 에서 하나를 숨겨도 시리즈 범례 · 시리즈 색이 그대로다.
+   */
+  seriesTotal?: number;
+}
+
+/** 범례 종류 · 범주색 판정의 시리즈 수 — 숨김 전 수 (ADR-327 Phase 2). */
+export function gridSeriesCount(grid: Pick<SeriesGrid, "series" | "seriesTotal">): number {
+  return grid.seriesTotal ?? grid.series.length;
 }
 
 function readField(row: ChartRow, key: string | undefined): unknown {
@@ -484,9 +499,16 @@ export function seriesCellRows(
   if (!series || props.dataMode === "columns") return at;
   return at.filter((r) => {
     const row = rows[r];
-    const key = props.color && row ? toLabel(readField(row, props.color)) : "";
-    return key === series.key;
+    return row !== undefined && readSeriesKey(row, props) === series.key;
   });
+}
+
+/** 행의 시리즈 key (`group` 형태 — `color` 열의 글자, 열이 없으면 빈 key). `buildSeriesGrid` 와 같은 읽기. */
+export function readSeriesKey(
+  row: ChartRow,
+  props: Pick<ChartProps, "color">,
+): string {
+  return props.color ? toLabel(readField(row, props.color)) : "";
 }
 
 /** 시리즈 표시명 — 설정 label (빈 문자열 포함) > 원본 키 > 기본 이름. */

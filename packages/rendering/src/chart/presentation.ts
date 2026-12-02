@@ -49,6 +49,14 @@ export function seriesIdentity(source: ChartSeriesSource, key: string): string {
   return JSON.stringify([source, key]);
 }
 
+/**
+ * ADR-327 Phase 2-d — 범주 범례 항목의 identity (`legendColorsByCategory` 인 범례 — 숨김 값 `hiddenSeries` 의 범주 모양).
+ * 시리즈 identity 와 겹치지 않게 `"category"` 머리를 단 JSON 배열이다.
+ */
+export function chartCategoryIdentity(category: string): string {
+  return JSON.stringify(["category", category]);
+}
+
 /** `seriesIdentity` 의 역. 형식이 아니면 null (임의 문자열을 그룹 키로 추정하지 않는다). */
 export function parseSeriesIdentity(
   id: string,

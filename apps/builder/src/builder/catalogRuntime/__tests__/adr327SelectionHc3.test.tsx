@@ -2,6 +2,8 @@
  * ADR-327 Phase 2-c HC3 — a selection change in the Recharts host repaints only: the model
  * (`resolveChartData`) and the hover scene (`computeChartScene`) are not solved again. The browser
  * test cannot count these calls (no `vi.mock` there), so this unit (jsdom) counts them.
+ * Phase 2-e — the same for a family kind (FamilySceneHost): the scene is solved once and only the
+ * scene paint (`applySceneSelection`) runs again.
  */
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -32,6 +34,7 @@ vi.mock("@composition/rendering", async (importOriginal) => {
     resolveChartData: vi.fn(actual.resolveChartData),
     computeChartScene: vi.fn(actual.computeChartScene),
     applyChartSelection: vi.fn(actual.applyChartSelection),
+    applySceneSelection: vi.fn(actual.applySceneSelection),
   };
 });
 
@@ -68,11 +71,15 @@ afterEach(() => {
   host = undefined;
 });
 
-function draw(selectedKeys: readonly string[]) {
+function draw(
+  selectedKeys: readonly string[],
+  props: ChartProps = PROPS,
+  rows: readonly ChartRow[] = ROWS,
+) {
   root!.render(
     <RechartsChart
-      props={PROPS}
-      rows={ROWS}
+      props={props}
+      rows={rows}
       size={SIZE}
       metrics={rendering.CHART_DEFAULT_METRICS}
       label="chart"
@@ -103,6 +110,42 @@ describe("ADR-327 2-c HC3 — selection change = paint only", () => {
     // (The paint did run again — the change is not lost.)
     expect(
       vi.mocked(rendering.applyChartSelection).mock.calls.length,
+    ).toBeGreaterThan(paint);
+  });
+});
+
+describe("ADR-327 2-e HC3 — family selection change = scene paint only", () => {
+  it("the family scene is not solved again; the scene paint runs", async () => {
+    const family = await rendering.loadChartFamily("category");
+    const props = {
+      ...rendering.CHART_DEFAULT_PROPS,
+      chartType: "barList",
+      ...family.sampleProps("barList"),
+      selectionMode: "multiple",
+      showTooltip: true,
+    } as ChartProps;
+    const rows = family.sample("barList");
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    const first = JSON.stringify([rows[0]![props.dimension as string]]);
+    const second = JSON.stringify([rows[1]![props.dimension as string]]);
+    // (선택이 비었다 → 생겼다: 강조가 없는 Chart 는 칠만 — scene 을 다시 풀지 않는다.)
+    act(() => draw([], props, rows));
+    const empty = vi.mocked(rendering.computeChartScene).mock.calls.length;
+    act(() => draw([first], props, rows));
+    const scene = vi.mocked(rendering.computeChartScene).mock.calls.length;
+    expect(scene).toBe(empty);
+    const paint = vi.mocked(rendering.applySceneSelection).mock.calls.length;
+    expect(scene).toBeGreaterThan(0);
+    expect(paint).toBeGreaterThan(0);
+
+    act(() => draw([first, second], props, rows));
+    expect(vi.mocked(rendering.computeChartScene).mock.calls.length).toBe(
+      scene,
+    );
+    expect(
+      vi.mocked(rendering.applySceneSelection).mock.calls.length,
     ).toBeGreaterThan(paint);
   });
 });

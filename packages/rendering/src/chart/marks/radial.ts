@@ -12,7 +12,7 @@
 import { arcSlicePath, centerTotalLabels } from "./pie";
 import { r2 } from "../scales";
 import { markColorIndex } from "../budget";
-import { stackBands } from "../series";
+import { gridSeriesCount, stackBands } from "../series";
 import type { SeriesGrid, StackMode } from "../series";
 import type { ChartLabelFormatter, PathMark, TextMark } from "../types";
 import type { PolarCenter } from "../polarAxes";
@@ -165,7 +165,7 @@ export function buildRadialMarks(input: RadialMarkInput): RadialMarks {
   const palette = Math.max(1, seriesCount);
   // 시리즈가 하나면 색을 가르는 축이 **범주**다 (pie 와 같은 규약 — 링 하나에
   //   조각도 하나뿐이라 시리즈 색으로 칠하면 전부 같은 색이 된다).
-  const byCategory = grid.series.length <= 1;
+  const byCategory = gridSeriesCount(grid) <= 1;
 
   for (let ci = 0; ci < count; ci++) {
     // 첫 범주가 가장 바깥 — 목록 순서와 시각 순서가 같아야 범례가 읽힌다.

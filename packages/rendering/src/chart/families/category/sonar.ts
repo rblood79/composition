@@ -24,6 +24,7 @@ import {
   type CategoryContext,
 } from "./common";
 import { columnsMode, partsOf, seriesTable, type SeriesTable } from "./lines";
+import { markSelectKeys } from "../../selectionPaint";
 
 /** 막대 폭 px (reaviz `SonarChart` `Bar width={1}`) · 최소 길이 (`minHeight={1}`). */
 export const SONAR_BAR_WIDTH = 1;
@@ -122,6 +123,8 @@ export function sonarScene(ctx: CategoryContext) {
       marks.push({
         kind: "rect",
         brighten: [id],
+        // (ADR-327 Phase 2-e — 막대 = 칸 하나: 부분 key 와 같은 값.)
+        ...markSelectKeys(ctx.props, [key]),
         ...box,
         seriesIndex: 0,
         // 아래 → 위 방향 gradient (reaviz `Gradient` vertical — y1 100 % → y2 0 %).

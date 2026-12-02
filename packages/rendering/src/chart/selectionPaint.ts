@@ -16,7 +16,15 @@ import { withoutGridHighlight } from "./highlightGrid";
 import { chartCellKeys, chartSelecting } from "./selection";
 import { seriesCellRows } from "./series";
 import type { SeriesGrid } from "./series";
-import type { ChartProps, ChartRow } from "./types";
+import type {
+  ChartPaintRole,
+  ChartProps,
+  ChartRow,
+  ChartScene,
+  Mark,
+  MarkSelection,
+  PathFillGradient,
+} from "./types";
 
 /** 칠에 쓸 선택 — 선택을 켠 Chart 의 비어 있지 않은 key 집합만 (아니면 null — 칠하지 않는다). */
 export function chartPaintSelection(
@@ -56,4 +64,153 @@ export function applyChartSelection(
         : series,
     ),
   };
+}
+
+// ── family scene 칠 (Phase 2-e) ──────────────────────────────────────────────────
+
+/** 선택이 있을 때 family 를 그리는 props — 작성한 강조를 끈다 (칠 규칙 3). 강조가 없으면 같은 객체. */
+export function withoutChartHighlight<P extends Pick<ChartProps, "highlight">>(
+  props: P,
+): P {
+  if (props.highlight === undefined) return props;
+  const { highlight: _highlight, ...rest } = props;
+  return rest as P;
+}
+
+/** family builder 가 표식에 싣는 대상 id (선택을 켠 Chart 만 — HC1). */
+export function markSelectTargets(
+  props: Pick<ChartProps, "selectionMode">,
+  ids: readonly string[],
+): MarkSelection {
+  return chartSelecting(props) ? { selectTargets: ids } : {};
+}
+
+/** family builder 가 표식에 싣는 부분 key (선택을 켠 Chart 만 — HC1). key 가 없는 칸은 뺀다. */
+export function markSelectKeys(
+  props: Pick<ChartProps, "selectionMode">,
+  keys: readonly (string | undefined)[],
+): MarkSelection {
+  return chartSelecting(props)
+    ? { selectKeys: keys.filter((k): k is string => k !== undefined) }
+    : {};
+}
+
+/** 데이터 색인 칠 역할 — 선택 밖이면 neutral. 바탕 · 대비 글자 · halo 는 그대로. */
+const DATA_PAINT: ReadonlySet<ChartPaintRole> = new Set([
+  "accent",
+  "positive",
+  "negative",
+  "step-0",
+  "step-1",
+  "step-2",
+  "step-3",
+  "step-4",
+]);
+const dataPaint = (role: ChartPaintRole | undefined) =>
+  role !== undefined && DATA_PAINT.has(role);
+
+function neutralGradient(
+  gradient: PathFillGradient | undefined,
+): PathFillGradient | undefined {
+  if (!gradient) return gradient;
+  return {
+    ...gradient,
+    stops: gradient.stops.map(({ paint, ...stop }) =>
+      stop.series !== undefined || dataPaint(paint)
+        ? { ...stop, series: CHART_OTHERS_COLOR_INDEX }
+        : paint !== undefined
+          ? { ...stop, paint }
+          : stop,
+    ),
+  };
+}
+
+/** 표식 하나를 neutral 로 — 시리즈 칠은 others 자리 (−1), 데이터 역할 칠은 지운다 (같은 `{color.neutral-subdued}`). */
+function neutralMark(mark: Mark): Mark {
+  switch (mark.kind) {
+    case "rect": {
+      const { fillPaint, ...rest } = mark;
+      return {
+        ...rest,
+        ...(fillPaint !== undefined && !dataPaint(fillPaint)
+          ? { fillPaint }
+          : {}),
+        seriesIndex: CHART_OTHERS_COLOR_INDEX,
+        ...(mark.fillGradient
+          ? { fillGradient: neutralGradient(mark.fillGradient) }
+          : {}),
+        ...(mark.colorKey !== undefined
+          ? { colorKey: CHART_OTHERS_COLOR_INDEX }
+          : {}),
+      };
+    }
+    case "path": {
+      const { fillPaint, strokePaint, ...rest } = mark;
+      const fill = mark.fillSeries !== undefined || dataPaint(fillPaint);
+      const stroke = mark.strokeSeries !== undefined || dataPaint(strokePaint);
+      return {
+        ...rest,
+        ...(fill
+          ? { fillSeries: CHART_OTHERS_COLOR_INDEX }
+          : fillPaint !== undefined
+            ? { fillPaint }
+            : {}),
+        ...(stroke
+          ? { strokeSeries: CHART_OTHERS_COLOR_INDEX }
+          : strokePaint !== undefined
+            ? { strokePaint }
+            : {}),
+        ...(mark.fillGradient
+          ? { fillGradient: neutralGradient(mark.fillGradient) }
+          : {}),
+        ...(mark.strokeGradient
+          ? { strokeGradient: neutralGradient(mark.strokeGradient) }
+          : {}),
+        ...(mark.colorKey !== undefined
+          ? { colorKey: CHART_OTHERS_COLOR_INDEX }
+          : {}),
+      };
+    }
+    case "text": {
+      // (시리즈 색 글자 — word cloud 의 낱말 — 는 그 family 가 강조 밖에 쓰는 neutral 글자 칠로.)
+      if (mark.fillSeries === undefined && !dataPaint(mark.paint)) return mark;
+      const { fillSeries: _fillSeries, ...rest } = mark;
+      return {
+        ...rest,
+        paint: "neutral",
+        ...(mark.colorKey !== undefined
+          ? { colorKey: CHART_OTHERS_COLOR_INDEX }
+          : {}),
+      };
+    }
+    case "line":
+      return dataPaint(mark.paint) ? { ...mark, paint: "neutral" } : mark;
+  }
+}
+
+/**
+ * family scene 의 선택 칠 — 선택 밖 표식을 neutral 로 (사용자 결정 3). 표식의 선택 단위는 `selectKeys` → `selectTargets` →
+ * `brighten` (대상 id) 차례로 읽는다 — 대상 key 는 `withChartSelectKeys` 가 실은 것 (부분 key 와 같은 함수 · 같은 행). 단위가
+ * 없는 표식 (축 · 글자 · 범례) 은 그대로. 선택이 없으면 같은 scene (HC1). layout 은 다시 풀지 않는다 (HC3).
+ */
+export function applySceneSelection(
+  scene: ChartScene,
+  selected: ReadonlySet<string> | null,
+): ChartScene {
+  if (!selected) return scene;
+  const keyOf = new Map(
+    (scene.targets ?? []).map((target) => [target.id, target.selectKey]),
+  );
+  let changed = false;
+  const marks = scene.marks.map((mark) => {
+    const ids =
+      mark.selectTargets ?? (mark.kind === "text" ? undefined : mark.brighten);
+    const keys = mark.selectKeys ?? ids?.map((id) => keyOf.get(id));
+    if (!keys) return mark;
+    if (keys.some((key) => key !== undefined && selected.has(key)))
+      return mark;
+    changed = true;
+    return neutralMark(mark);
+  });
+  return changed ? { ...scene, marks } : scene;
 }

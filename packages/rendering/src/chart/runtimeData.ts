@@ -1,5 +1,10 @@
 import { valueIncludes } from "./marks/annotations";
-import { buildSeriesGrid, stackRangesBySeries, valueExtent } from "./series";
+import {
+  buildSeriesGrid,
+  gridSeriesCount,
+  stackRangesBySeries,
+  valueExtent,
+} from "./series";
 import { niceTicks } from "./scales";
 import { resolveChartPresentation } from "./presentation";
 import { resolveChartModel } from "./model";
@@ -125,7 +130,7 @@ function runtimeStackMode(props: ChartProps, grid: SeriesGrid): StackMode {
   return props.chartType !== "radar" &&
     props.chartType !== "line" &&
     props.chartType !== "scatter" &&
-    grid.series.length > 1 &&
+    gridSeriesCount(grid) > 1 &&
     props.stackType !== "dodged"
     ? props.stackType
     : "none";

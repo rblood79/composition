@@ -18,10 +18,15 @@ import {
   r2,
   tickFractionDigits,
 } from "./scales";
-import { formatChartNumber } from "./presentation";
+import { chartCategoryIdentity, formatChartNumber } from "./presentation";
 import type { ResolvedChartPresentation } from "./presentation";
 import { timeAxisTwoTier } from "./timeAxis";
-import { seriesLabel, stackedAreaExtent, valueExtent } from "./series";
+import {
+  gridSeriesCount,
+  seriesLabel,
+  stackedAreaExtent,
+  valueExtent,
+} from "./series";
 import { fittedSizeRange } from "./marks/sizeRange";
 import type { SeriesGrid, StackMode } from "./series";
 import type {
@@ -130,6 +135,36 @@ export interface ChartLayoutOptions {
    * 길어지면 그 폭으로 한 번 더 푼다 (여기서는 input 눈금의 글자 폭만 안다).
    */
   valueTickWidth?: number;
+  /**
+   * ADR-327 Phase 2-d — 범례를 만드는 격자 (숨김 전 — 숨긴 항목도 범례에 남는다) 와 숨긴 항목. 없으면 `grid` 로, 숨김
+   * 없이. 범례 상자 크기도 이 목록으로 잡아 항목을 숨겨도 그림 영역이 움직이지 않는다.
+   */
+  legendGrid?: SeriesGrid;
+  hidden?: ReadonlySet<string> | null;
+}
+
+/**
+ * 범례 항목 — 색을 가르는 축을 따라간다 (범주 범례 = 범주, 아니면 시리즈). 숨긴 항목 (`hidden` — 범례 항목 identity,
+ * ADR-327 Phase 2-d) 은 `hidden` 표시로 남는다. 범례 종류는 숨김 전 시리즈 수로 가른다 (`gridSeriesCount`).
+ */
+export function chartLegendEntries(
+  props: Pick<ChartProps, "chartType" | "colorBy">,
+  grid: SeriesGrid,
+  palette: number,
+  hidden: ReadonlySet<string> | null = null,
+): LegendEntry[] {
+  return legendColorsByCategory(props, gridSeriesCount(grid))
+    ? grid.categories.map((label, ci) => ({
+        label: label || "category",
+        // input 격자는 `othersIndex` 가 없다 — others 범례는 model 이 transformed 로 다시 만든다.
+        colorIndex: categoryColorIndex(ci, palette, grid),
+        ...(hidden?.has(chartCategoryIdentity(label)) ? { hidden: true } : {}),
+      }))
+    : grid.series.map((series) => ({
+        label: seriesLabel(series, "series"),
+        colorIndex: series.seriesIndex,
+        ...(hidden?.has(series.id) ? { hidden: true } : {}),
+      }));
 }
 
 /** 공유하는 것은 여백·축 단위·표시 정책이며, 마크 path는 각 렌더러가 생성한다. */
@@ -169,19 +204,12 @@ export function resolveChartLayout(
   //   pie 는 조각(범주)이, bar mixed 는 막대(범주)가 색을 가른다. 여기를 시리즈로
   //   고정해 두면 범례가 화면의 색과 무관한 이름을 나열한다 (파이에서 실제로 그랬다).
   const palette = Math.max(1, metrics.seriesCount);
-  const legendEntries: LegendEntry[] = legendColorsByCategory(
+  const legendEntries = chartLegendEntries(
     props,
-    grid.series.length,
-  )
-    ? grid.categories.map((label, ci) => ({
-        label: label || "category",
-        // input 격자는 `othersIndex` 가 없다 — others 범례는 model 이 transformed 로 다시 만든다.
-        colorIndex: categoryColorIndex(ci, palette, grid),
-      }))
-    : grid.series.map((series) => ({
-        label: seriesLabel(series, "series"),
-        colorIndex: series.seriesIndex,
-      }));
+    options.legendGrid ?? grid,
+    palette,
+    options.hidden ?? null,
+  );
 
   // 값 문자열은 **raw** 하나뿐이다 (값 라벨·tooltip·합계 — expand 에서도 정규화하지
   //   않는다, breakdown §3.1). `auto` 면 기존 `formatTick` 과 같은 문자열이다.
@@ -241,7 +269,8 @@ export function resolveChartLayout(
     props.chartType !== "line" &&
     props.chartType !== "radar" &&
     props.chartType !== "scatter" &&
-    grid.series.length > 1 &&
+    // (숨김 전 시리즈 수 — ADR-327 Phase 2-d: 둘 중 하나를 숨겨도 100% 누적이 그대로다.)
+    gridSeriesCount(grid) > 1 &&
     props.stackType !== "dodged"
       ? props.stackType
       : "none";

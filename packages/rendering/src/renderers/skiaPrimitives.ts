@@ -3069,6 +3069,8 @@ const CHART_PRESENTATION_KEYS = [
   "selectionMode",
   "defaultSelectedKeys",
   "dataKeys",
+  // ADR-327 Phase 2-d — 숨김 기본값 (숨긴 범례 항목은 격자에서 빠지고 범례에 흐리게 남는다).
+  "defaultHiddenSeries",
 ] as const;
 
 function pickChartPresentationProps(

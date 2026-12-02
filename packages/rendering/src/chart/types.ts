@@ -349,6 +349,15 @@ export interface ChartProps {
    */
   defaultSelectedKeys?: readonly string[];
   /**
+   * ADR-327 Phase 2-d — 처음 숨긴 범례 항목 (React Spectrum Charts `hiddenSeries` 의 기본값). 값은 범례 항목 identity —
+   * 시리즈 범례는 `seriesIdentity()`, 범주 범례 (`legendColorsByCategory`) 는 `["category", 범주 값]` 의 JSON. Canvas 는
+   * 이 값으로, DOM host 는 실행 값 (`ChartModelView.hiddenSeries`) 의 처음 값으로 그린다. 숨긴 항목은 격자에서 빠지고
+   * 범례에는 흐리게 남는다.
+   */
+  defaultHiddenSeries?: readonly string[];
+  /** ADR-327 Phase 2-d — 범례 항목을 눌러 숨기기 · 보이기 (React Spectrum Charts `Legend.isToggleable`). 실행은 Phase 4. */
+  legendToggle?: boolean;
+  /**
    * ADR-327 Decision 13 (Phase 2) — 실행 전용 (문서에 없다): DOM host 가 그 Chart 에 대상이 필요하다고 알린다 (선택을
    * 켰거나 `onAction` 규칙이 있다). 툴팁을 꺼도 scene 이 대상을 낸다 — Canvas 는 주지 않는다.
    */
@@ -1009,7 +1018,21 @@ export const CHART_PAINT_ROLES: readonly ChartPaintRole[] = [
   "halo",
 ];
 
-export interface RectMark {
+/**
+ * ADR-327 Phase 2-e — family 표식이 그리는 선택 단위 (선택을 켠 Chart 만 싣는다 — HC1). 선택 밖이면 scene 단계의 칠
+ * (`applySceneSelection`) 이 neutral 로 바꾼다 — 두 consumer 가 같은 scene 표식을 그려 대칭이다 (HC2). Skia · DOM 은 읽지 않는다.
+ */
+export interface MarkSelection {
+  /** 그리는 대상 id — key 는 그 대상의 `selectKey`. 없으면 `brighten` 의 대상. */
+  selectTargets?: readonly string[];
+  /**
+   * 그리는 부분 key (대상 안 부분 — `ChartTargetPart.selectKey`). 선 · 띠처럼 부분 여럿을 잇는 표식은 모두 — 하나라도 고르면
+   * 제 색 (칠 규칙 1). 비면 key 없는 표식 (구간으로 묶은 칸) — 선택이 있으면 neutral (규칙 2). `selectTargets` 보다 먼저.
+   */
+  selectKeys?: readonly string[];
+}
+
+export interface RectMark extends MarkSelection {
   kind: "rect";
   /**
    * 범례 hover 흐리기의 색 번호 (DOM `chart-key-N` — `markColorKey`). 역할 색 (`fillPaint`) 칠이라도 시리즈를 따르는 mark
@@ -1083,7 +1106,7 @@ export interface PathFillGradient {
   }[];
 }
 
-export interface PathMark {
+export interface PathMark extends MarkSelection {
   kind: "path";
   /**
    * 차트 hover 강조 (reaviz `Bar` · `PieArc` · `TreeMapRect` · `HeatmapCell` 대조, 사용자 2026-11-30) — 이 mark 가
@@ -1162,7 +1185,7 @@ export interface PathMark {
   colorKey?: number;
 }
 
-export interface TextMark {
+export interface TextMark extends MarkSelection {
   kind: "text";
   /**
    * 줄이기 전 글자 (눈금 글자 말줄임 — reaviz `LinearAxisTickLabel` 의 `<title>{fullText}</title>`). 줄였을 때만 있다.
@@ -1221,7 +1244,7 @@ export interface TextMark {
   count?: { from: number; to: number };
 }
 
-export interface LineMark {
+export interface LineMark extends MarkSelection {
   kind: "line";
   /** 범례 hover 흐리기의 색 번호 (`RectMark.colorKey` 와 같다 — 막대 목표선). Skia 는 읽지 않는다. */
   colorKey?: number;
@@ -1284,6 +1307,8 @@ export interface LegendItem {
    * 투명 상자로 받는다 (Skia 는 그리지 않는다).
    */
   hit: Rect;
+  /** ADR-327 Phase 2-d — 숨긴 항목 (`hiddenSeries`) — 띠 · 글자를 neutral 로 그렸다. */
+  hidden?: boolean;
 }
 
 export interface LegendScene {

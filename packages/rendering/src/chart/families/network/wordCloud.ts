@@ -22,6 +22,7 @@ import {
 } from "../category/common";
 import { readLabel, readNumber, requireField } from "../fields";
 import { pct } from "./tree";
+import { markSelectTargets } from "../../selectionPaint";
 
 /** 글자 크기 범위 · 낱말 사이 (reaviz `WordCloud` `fontSizeRange` · `padding`). */
 export const WORD_CLOUD_FONT_RANGE: readonly [number, number] = [12, 50];
@@ -195,6 +196,8 @@ export function wordCloudScene(ctx: CategoryContext) {
       baseline: "middle",
       role: "value",
       fontScale: r2(word.size / fontSize),
+      // (ADR-327 Phase 2-e — 낱말 = 대상 하나.)
+      ...markSelectTargets(props, [id]),
       ...(dim ? { paint: "neutral" as const } : { fillSeries: color }),
     } satisfies TextMark);
     targets.push({

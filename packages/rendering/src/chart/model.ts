@@ -44,7 +44,18 @@ import {
   resolveChartPresentation,
 } from "./presentation";
 import type { ResolvedChartPresentation } from "./presentation";
-import { buildSeriesGrid, referenceXValues, sortCategories } from "./series";
+import {
+  buildSeriesGrid,
+  gridSeriesCount,
+  referenceXValues,
+  sortCategories,
+} from "./series";
+import {
+  applyChartHidden,
+  chartHiddenSet,
+  withPreHideColors,
+  withSeriesTotal,
+} from "./hiddenSeries";
 import { withChartArcHole } from "./arcWidth";
 import { resolveChartRoleDefaults, validateChartRoles } from "./roles";
 import type { SeriesGrid } from "./series";
@@ -66,6 +77,11 @@ export interface ChartModelView {
   windowStart?: number;
   /** ADR-216 — 창 끝 (exclusive). 미지정 = `start + fitEff` (Canvas · 211 과 같은 창). */
   windowEnd?: number;
+  /**
+   * ADR-327 Phase 2-d — 숨긴 범례 항목 (DOM host 의 실행 값). 없으면 `defaultHiddenSeries` (Canvas). 숨긴 것은 layout
+   * 전에 격자에서 빠진다 (`applyChartHidden`).
+   */
+  hiddenSeries?: readonly string[];
 }
 
 export interface ChartModel {
@@ -227,17 +243,39 @@ export function resolveChartModel(
     presentation,
   );
   // ADR-306 Phase 5 — bar · pie 의 `sort` (범주 축이 시간 · 숫자면 그 순서가 뜻이라 정렬하지 않는다).
-  const sorted =
+  const sortGrid = (grid: SeriesGrid): SeriesGrid =>
     (props.chartType === "bar" || props.chartType === "pie") &&
     (props.sort === "ascending" || props.sort === "descending") &&
     presentation.dimension.scale !== "time" &&
     presentation.dimension.scale !== "linear"
-      ? sortCategories(built, props.sort, props.chartType === "pie")
-      : built;
+      ? sortCategories(grid, props.sort, props.chartType === "pie")
+      : grid;
+  const sorted = sortGrid(built);
   // ADR-306 Phase 6 — `highlight`: 원본 격자에서 한 번 고르고 (창 · 집계 뒤에도 같은 이름), 강조 밖은
   //   neutral 색 index. 지정이 없으면 같은 객체 (지금 그림 그대로).
-  const highlight = resolveGridHighlight(props, sorted);
-  const input = applyGridHighlight(sorted, highlight);
+  // ADR-327 Phase 2-d — 숨긴 범례 항목을 layout 전에 뺀다 (축 범위 · 비율이 남은 것에 맞는다). 숨김이 없으면 같은
+  //   객체. 범례는 숨김 전 격자로 만들어 숨긴 항목을 흐리게 남긴다 (`legendOptions`).
+  const hidden = chartHiddenSet(props, view.hiddenSeries);
+  //   정렬은 숨긴 뒤 다시 — 보이는 값의 순서 (시리즈를 숨기면 범주 합계가 바뀐다; 범주를 숨기면 순서 그대로).
+  //   정렬 전 격자에서 빼고 정렬한다 — 동률의 순서가 숨김 전 합계를 따르지 않는다 (a 만 입력한 것과 같다).
+  const hiddenGrid = applyChartHidden(built, props, capped.rows, hidden);
+  const shown = hiddenGrid === built ? sorted : sortGrid(hiddenGrid);
+  // 범주를 뺐으면 그리는 격자 (input · transformed · visible) 의 범주색을 숨김 전 모델의 그린 격자에서 가져온다
+  //   (input 은 숨김 전 visible — 숨김 전 창이 숨긴 뒤 사라져도 직전에 보이던 창의 색)
+  //   (`withPreHideColors`) — 범주색은 그린 격자 안 자리라서 (창 · 집계 · 기타), 숨김 전 자리를 옮기면 숨김과
+  //   무관한 범주의 색이 바뀐다. 숨김은 모델을 다시 푸는 입력이라 한 번 더 푼다 (HC3 밖).
+  const preHide =
+    shown.categories.length < sorted.categories.length
+      ? resolveChartModel(rows, inputProps, { ...view, hiddenSeries: [] })
+      : null;
+  const highlight = resolveGridHighlight(props, shown);
+  const input = preHide
+    ? withPreHideColors(applyGridHighlight(shown, highlight), preHide.visible)
+    : applyGridHighlight(shown, highlight);
+  const legendOptions =
+    shown === sorted
+      ? {}
+      : { legendGrid: applyGridHighlight(sorted, highlight), hidden };
   const settings = presentation.budget;
   // ADR-216 — 시간 스케일은 정의상 기간 축 (인접 index = 인접 시각) 이라 `ordinal` 로 고정한다
   //   (`resolveAxisKind` 의 ISO 판정은 category 스케일의 예산 힌트 — breakdown §1 (3)).
@@ -274,6 +312,7 @@ export function resolveChartModel(
     view.size,
     metrics,
     presentation,
+    legendOptions,
   );
   // ADR-217 P1 — 설정 오류 (알 수 없는 chartType 포함) 면 예산 · 변환에 들어가지 않는다: `slotFit` 은
   //   알 수 없는 종류에서 throw 하고 (방어선 유지), 두 leg 는 어차피 설정 오류 scene 만 그린다.
@@ -303,6 +342,7 @@ export function resolveChartModel(
   ) {
     pass = decide(
       resolveChartLayout(props, input, view.size, metrics, presentation, {
+        ...legendOptions,
         windowTrack: true,
       }),
     );
@@ -317,16 +357,42 @@ export function resolveChartModel(
   });
   const { budget } = budgeted;
   // 예산이 만든 새 격자 (창 · 집계 · others) 에 같은 강조를 다시 — 그대로 넘긴 격자는 이미 적용됐다.
+  //   숨김 전 시리즈 수 (`seriesTotal` — 범례 종류 · 범주색 판정) 도 다시 싣는다 (변환이 옮기지 않는다).
+  const recolor = (
+    grid: SeriesGrid,
+    ...sources: ReadonlyArray<SeriesGrid | undefined>
+  ): SeriesGrid =>
+    preHide
+      ? withPreHideColors(
+          grid,
+          ...sources.filter((g): g is SeriesGrid => g !== undefined),
+        )
+      : grid;
   const transformed =
     budgeted.transformed === input
       ? input
-      : applyGridHighlight(budgeted.transformed, highlight);
+      : recolor(
+          withSeriesTotal(
+            applyGridHighlight(budgeted.transformed, highlight),
+            input,
+          ),
+          preHide?.transformed,
+        );
   const visible =
     budgeted.visible === budgeted.transformed
       ? transformed
       : budgeted.visible === input
         ? input
-        : applyGridHighlight(budgeted.visible, highlight);
+        : // 보이는 격자 (창) 는 transformed 의 색을 이름으로 — 범례 (transformed · input 에서 만든다) 와 막대가 같은 색.
+          //   transformed 에 없는 이름 (창이 집계한 막대 `C2 ~ C3`) 은 숨김 전 창의 같은 막대 색.
+          recolor(
+            withSeriesTotal(
+              applyGridHighlight(budgeted.visible, highlight),
+              input,
+            ),
+            transformed,
+            preHide?.visible,
+          );
   const start = budget.window?.start ?? 0;
   // 실제 적용 (`applied`) 으로 판정한다 — 극값 fallback 은 요청 `mode` 가 extrema 여도 집계다.
   const suffix =
@@ -379,6 +445,7 @@ export function resolveChartModel(
   const geometry =
     finalTickWidth > tickWidth(baseLayout.tickText, baseLayout.ticks.ticks)
       ? resolveChartLayout(props, input, view.size, metrics, presentation, {
+          ...legendOptions,
           windowTrack: baseLayout.windowTrack !== null,
           valueTickWidth: finalTickWidth,
         })
@@ -389,20 +456,39 @@ export function resolveChartModel(
       : (_ci: number, raw: number) => formatValue(raw);
   // 범주색 범례 (pie · radial 단일 시리즈 · bar 범주색) 는 transformed 범주 — others 가 포함되고
   //   묶인 원본은 빠진다. 상자는 input 으로 예약한 자리 안에서 필요한 만큼만 (plot 불변 — 순환 0).
+  //   숨긴 범주 (ADR-327 Phase 2-d) 는 transformed 에 없으니 흐린 항목으로 뒤에 남긴다 — 다시 보이게 할 자리.
+  const hiddenEntries = baseLayout.legendEntries.filter((entry) => entry.hidden);
   const byCategoryLegend =
     baseLayout.legendEntries.length > 0 &&
-    baseLayout.legendEntries.length === input.categories.length &&
-    legendColorsByCategory(props, input.series.length);
+    baseLayout.legendEntries.length - hiddenEntries.length ===
+      input.categories.length &&
+    legendColorsByCategory(props, gridSeriesCount(input));
   const palette = Math.max(1, metrics.seriesCount);
+  // 숨김 전 모델로 색을 가져온 입력 그대로 그리면 (변환 없음) 범례는 layout 의 숨김 전 순서 그대로 두고 보이는
+  //   항목의 색만 그린 조각 색으로 (숨김 전 「기타」 묶음이 풀린 경우 — 숨김 전 전체 목록의 자리가 아니다).
+  let shownAt = 0;
   const legendEntries: readonly LegendEntry[] =
-    byCategoryLegend && transformed !== input
-      ? transformed.categories.map((label, ci) => ({
-          label: label || "category",
-          colorIndex: categoryColorIndex(ci, palette, transformed),
-        }))
+    byCategoryLegend && transformed === input && preHide
+      ? baseLayout.legendEntries.map((entry) =>
+          entry.hidden
+            ? entry
+            : {
+                ...entry,
+                colorIndex: categoryColorIndex(shownAt++, palette, input),
+              },
+        )
+      : byCategoryLegend && transformed !== input
+      ? [
+          ...transformed.categories.map((label, ci) => ({
+            label: label || "category",
+            colorIndex: categoryColorIndex(ci, palette, transformed),
+          })),
+          ...hiddenEntries,
+        ]
       : baseLayout.legendEntries;
   const legendBox =
-    legendEntries === baseLayout.legendEntries
+    legendEntries === baseLayout.legendEntries ||
+    (byCategoryLegend && transformed === input && preHide)
       ? baseLayout.legendBox
       : shrinkLegendBox(
           baseLayout.legendBox,

@@ -26,6 +26,11 @@ export interface LegendEntry {
   colorIndex: number;
   /** 팔레트 대신 역할 색 (dumbbell 의 이전 · 이후 = neutral · accent). */
   fillPaint?: ChartPaintRole;
+  /**
+   * ADR-327 Phase 2-d — 숨긴 항목 (`hiddenSeries`). 항목은 자리를 지키고 흐리게 그린다 — 띠는 neutral 칠, 글자는
+   * 축 보조색 (Recharts 범례의 `inactiveColor` 와 같은 뜻 — 두 consumer 가 같은 mark 를 읽는다).
+   */
+  hidden?: boolean;
 }
 
 export interface LegendInput {
@@ -203,7 +208,12 @@ export function buildLegend(input: LegendInput): LegendScene | null {
         w: LEGEND_SWATCH_W,
         h: LEGEND_SWATCH_H,
         seriesIndex: entry.colorIndex,
-        ...(entry.fillPaint ? { fillPaint: entry.fillPaint } : {}),
+        // 숨긴 항목 (ADR-327 Phase 2-d) 은 neutral 띠 — 글자와 같은 역할 색.
+        ...(entry.hidden
+          ? { fillPaint: "neutral" as const }
+          : entry.fillPaint
+            ? { fillPaint: entry.fillPaint }
+            : {}),
       },
       text: {
         kind: "text",
@@ -213,8 +223,10 @@ export function buildLegend(input: LegendInput): LegendScene | null {
         anchor: "start",
         baseline: "middle",
         role: "legend",
+        ...(entry.hidden ? { paint: "neutral" as const } : {}),
         ...(fontScale !== undefined ? { fontScale } : {}),
       },
+      ...(entry.hidden ? { hidden: true } : {}),
     });
 
     if (vertical) y += rowHeight;

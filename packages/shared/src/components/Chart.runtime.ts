@@ -97,6 +97,14 @@ export interface ChartProps {
    */
   selectedKeys?: readonly string[];
   defaultSelectedKeys?: readonly string[];
+  /**
+   * ADR-327 Phase 2-d — 숨긴 범례 항목 (React Spectrum Charts `hiddenSeries` · 기본값). 값은 범례 항목 identity. 실행
+   * 값은 그림 계산의 props 밖으로 넘긴다 (Canvas 는 기본값을 `ChartProps` 로 읽는다).
+   */
+  hiddenSeries?: readonly string[];
+  defaultHiddenSeries?: readonly string[];
+  /** ADR-327 Phase 2-d — 범례 항목을 눌러 숨기기 · 보이기. 실행은 Phase 4. */
+  legendToggle?: boolean;
   // ── ADR-306 — family 종류의 역할 · 옵션 (`CHART_FAMILY_PROP_KEYS` 와 같은 목록 — 컴포넌트는 그
   //   목록으로 골라 `...rest` 에서 뺀다, `<div>` 속성으로 새지 않게).
   goalField?: string;

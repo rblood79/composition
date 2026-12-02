@@ -11,6 +11,7 @@ import type {
   ChartTarget,
   ChartTargetPart,
   LineMark,
+  MarkSelection,
   Mark,
   PathMark,
   Rect,
@@ -41,6 +42,7 @@ import {
 import { pct } from "./bars";
 import { chartSeriesLookup, chartSeriesItems } from "../../seriesItems";
 import { columnsMode, partsOf, seriesTable, type SeriesTable } from "./lines";
+import { markSelectKeys, markSelectTargets } from "../../selectionPaint";
 
 // ── marimekko ──────────────────────────────────────────────────────────────
 
@@ -209,6 +211,8 @@ export function marimekkoScene(ctx: CategoryContext) {
           kind: "path",
           d: line.d,
           bbox: box,
+          // (ADR-327 Phase 2-e — 값 끝 선은 그 칸의 것.)
+          ...markSelectTargets(ctx.props, [`seg-${ci}-${si}`]),
           strokeSeries: colorOf(si),
           strokeWidth: line.width,
         });
@@ -652,6 +656,8 @@ export function skylineScene(ctx: CategoryContext) {
     hatch: boolean,
     /** ADR-327 Phase 2 — 칸 (계열 `j`) 의 앞면 상자 — 선택 부분의 히트 모양. */
     onFace?: (j: number, rect: Rect) => void,
+    /** ADR-327 Phase 2-e — 칸 (계열 `j`) 블록의 선택 단위 (뒷줄만 — 앞줄은 선택 단위가 아니다). */
+    selectOf?: (j: number) => MarkSelection,
   ) => {
     const dx = g.d * COS;
     const dy = -g.d * SIN;
@@ -676,7 +682,7 @@ export function skylineScene(ctx: CategoryContext) {
               [right, y0],
               [g.x, y0],
             ],
-            { fillSeries: colors[j], fillOpacity: 1 },
+            { fillSeries: colors[j], fillOpacity: 1, ...selectOf?.(j) },
           ),
           poly(
             [
@@ -688,6 +694,7 @@ export function skylineScene(ctx: CategoryContext) {
             {
               fillSeries: colors[j],
               fillOpacity: 1,
+              ...selectOf?.(j),
             },
           ),
         );
@@ -760,6 +767,11 @@ export function skylineScene(ctx: CategoryContext) {
               parts.push({ selectKey: key, series: j, rect });
           }
         : undefined,
+      // (구간으로 묶은 기간은 key 가 없다 — 선택이 있으면 neutral, 칠 규칙 2.)
+      (j) =>
+        markSelectKeys(ctx.props, [
+          L.merge === 1 ? model.keyOf?.(i, j) : undefined,
+        ]),
     );
     if (hasFront)
       prism(geom(i, "front"), L.front[i], model.front.colors, hatched("front"));

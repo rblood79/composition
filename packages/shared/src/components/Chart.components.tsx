@@ -101,6 +101,9 @@ export function Chart({
   selectionMode,
   selectedKeys,
   defaultSelectedKeys,
+  hiddenSeries,
+  defaultHiddenSeries,
+  legendToggle: _legendToggle,
   variant = "default",
   data,
   dataBinding,
@@ -310,6 +313,14 @@ export function Chart({
     () => JSON.parse(selectionKey) as readonly string[] | null,
     [selectionKey],
   );
+  // ADR-327 Phase 2-d — 숨긴 범례 항목 (실행 값 → 기본값) — 선택처럼 내용으로 안정화한다. 범례 토글 (`legendToggle`)
+  //   의 실행은 Phase 4 다.
+  void _legendToggle;
+  const hiddenKey = JSON.stringify(hiddenSeries ?? defaultHiddenSeries ?? null);
+  const hiddenItems = React.useMemo(
+    () => JSON.parse(hiddenKey) as readonly string[] | null,
+    [hiddenKey],
+  );
   const label = ariaLabel ?? getChartDescriptor(chartProps.chartType).label;
   const status =
     dataBinding && loading
@@ -404,6 +415,7 @@ export function Chart({
               label={label}
               renderWindowTrack={renderChartWindowTrack}
               {...(chosenKeys ? { selectedKeys: chosenKeys } : {})}
+              {...(hiddenItems ? { hiddenSeries: hiddenItems } : {})}
             />
           </div>
         </React.Suspense>

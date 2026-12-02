@@ -14,6 +14,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > - [CHANGELOG-2026-H1-archived.md](./CHANGELOG-2026-H1-archived.md) — 2026-02-22 ~ 06-30 (209 엔트리)
 > - [CHANGELOG-2025-archived.md](./CHANGELOG-2025-archived.md) — 2025 + 2026-02-15 이전 in-progress mixed 분량 (2026-05-15 아카이빙)
 
+## [ADR-327 Phase 2 — Chart 대상 통일 · 선택 칠 · 시리즈 숨김 (두 consumer 대칭)] - 2026-12-02
+
+Chart 의 hover · 선택 · 숨김을 Canvas 와 Preview · Publish 가 같은 scene 에서 읽게 했다 (ADR-327 Phase 2, 사용자 결정 3 = neutral).
+
+### Changed
+
+- 막대 · 선 · 면 · 산점도 · pie · radar · radial 의 hover · 방향키 · 툴팁 대상을 scene 이 낸다 — Recharts 툴팁 대신 family 와 같은 공용 대상 hook. 막대 밝기 · 배경 막대는 가리킨 범주만 다시 그린다. 의도한 차이: 대상이 없는 Chart (툴팁 · 선택 · 동기화 모두 꺼짐) 는 Tab 자리가 없고, radar 안내선은 점선이다.
+- 선택 (`selectedKeys` · `defaultSelectedKeys`) 이 있으면 고른 표식 밖을 neutral 로 칠한다 — 범주 × 시리즈 칸 단위, family 37 종류 포함 (sankey 흐름 · chord 띠 · word cloud 낱말 · bump 선 …). 선택이 있으면 작성한 강조는 꺼진다. 선택을 켜지 않은 Chart 는 그대로다.
+- 시리즈 숨김 (`hiddenSeries` · `defaultHiddenSeries`) — 범례 항목 (시리즈 또는 pie · 범주색의 범주) 을 그림에서 빼고 값 축 · 누적 · 창 · 집계를 다시 푼다. 범례는 흐리게 남고, 모두 숨기면 「No data」.
+
+### Notes
+
+- 선택 · 숨김 기본값을 Builder 에서 켜는 칸은 아직 없다 (Chart binding — Phase 3 · 4). family 종류의 숨김은 Phase 3 (범례 조작과 함께, 사용자 결정 2026-12-02).
+- 확인: 두 consumer parity 8 (선택 · 100% 누적 하나 남김 · 열 모드 빈 칸 · 집계 bucket 경계 · radial · pie 범주 · 모두 숨김 · family) · 선택 변경 frame p95 2.9 ms (산점도 1,000 점 — 대조군 1.2 ms, 불리한 경우 최대 p95 10.3 ms) · live `apps/builder/scripts/adr327-p2a-live.mjs` 7/7 · `adr327-p2e-live.mjs` 5/5. [ADR-327 Phase 2 기록](./adr/design/327-chart-interaction-surface-selection-state-breakdown.md#phase-2-2026-12-02-g2-닫힘)
+
 ## [ADR-327 Phase 1 — Chart 의 데이터 경로: 범위 조건 · 모든 쪽 · 행 key · `!item`] - 2026-12-02
 
 Chart 가 읽는 행을 같은 화면의 Table · 원천과 맞췄다 (ADR-327 Phase 1, 사용자 결정 2 = 권장안).

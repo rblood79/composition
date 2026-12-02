@@ -6,7 +6,12 @@
  * 도 "Skia 가 기준" 도 아니고 이 함수가 기준이다 (ssot-hierarchy §1 D3 대칭).
  */
 import { chartRowKeyDiagnostics, withChartSelectKeys } from "./selection";
-import { applyChartSelection, chartPaintSelection } from "./selectionPaint";
+import {
+  applyChartSelection,
+  applySceneSelection,
+  chartPaintSelection,
+  withoutChartHighlight,
+} from "./selectionPaint";
 import type { ChartSceneCell } from "./selection";
 import { buildSeriesDecor } from "./marks/seriesDecor";
 import type { SeriesPaths } from "./marks/seriesDecor";
@@ -18,6 +23,7 @@ import { buildPolarAxes } from "./polarAxes";
 import { angleScale, radiusScale } from "./polar";
 import { toScreen } from "./curves";
 import { buildLegend } from "./legend";
+import { chartHiddenEmptyScene } from "./hiddenSeries";
 import type { LegendEntry } from "./legend";
 import {
   CHART_BUDGET_DEFAULTS,
@@ -78,6 +84,7 @@ import {
 } from "./scales";
 import {
   firstReferenceValue,
+  gridSeriesCount,
   referenceValues,
   referenceXAt,
   seriesCellRows,
@@ -289,7 +296,7 @@ function computePolarScene(
   //   radial 은 호가 쌓이므로 누적이 뜻을 갖는다 (shadcn `chart-radial-stacked`).
   const stackMode: StackMode =
     props.chartType === "radial" &&
-    grid.series.length > 1 &&
+    gridSeriesCount(grid) > 1 &&
     props.stackType !== "dodged"
       ? props.stackType
       : "none";
@@ -521,6 +528,11 @@ export function computeChartScene(
      * 칸은 neutral (`applyChartSelection`).
      */
     selectedKeys?: readonly string[];
+    /**
+     * ADR-327 Phase 2-d — 지금 숨긴 범례 항목 (DOM host 의 실행 값). 없으면 `defaultHiddenSeries` (Canvas). 숨긴 것은
+     * layout 전에 격자에서 빠진다.
+     */
+    hiddenSeries?: readonly string[];
   },
 ): ChartScene {
   const selecting =
@@ -528,8 +540,16 @@ export function computeChartScene(
     inputProps.selectionMode === "multiple";
   // (ADR-327 Phase 2 — 선택을 켠 Chart 만 표식 칸을 모은다: 대상 안 부분의 key · 히트 모양.)
   const cells: ChartSceneCell[] | undefined = selecting ? [] : undefined;
+  // ADR-327 Phase 2-e — family 의 선택 칠은 scene 단계 (`applySceneSelection`). 선택이 있으면 강조를 끄고 그린다 (칠 규칙 3 —
+  //   family 의 강조는 색만이 아니라 흐림 · 그리는 차례까지 바꿔 칠 뒤에 되돌릴 수 없다).
+  const familySelection = isFamilyChartType(inputProps.chartType)
+    ? chartPaintSelection(inputProps, view?.selectedKeys)
+    : null;
+  const sceneProps = familySelection
+    ? withoutChartHighlight(inputProps)
+    : inputProps;
   const scene = computeSceneOf(
-    inputProps,
+    sceneProps,
     rows,
     size,
     inputMetrics,
@@ -539,12 +559,15 @@ export function computeChartScene(
   // ADR-327 Decision 3 · 4 — key 열 (`idKey`) 을 고르거나 선택을 켠 Chart 만: 행 key 중복 진단 · 대상의 선택 key.
   //   둘 다 없으면 scene 그대로 (HC1).
   if (!inputProps.idKey && !selecting) return scene;
-  const props = resolveChartRoleDefaults(inputProps, rows);
-  return withChartSelectKeys(
-    props,
-    rows,
-    withRoleWarnings(scene, chartRowKeyDiagnostics(props, rows)),
-    cells,
+  const props = resolveChartRoleDefaults(sceneProps, rows);
+  return applySceneSelection(
+    withChartSelectKeys(
+      props,
+      rows,
+      withRoleWarnings(scene, chartRowKeyDiagnostics(props, rows)),
+      cells,
+    ),
+    familySelection,
   );
 }
 
@@ -557,6 +580,7 @@ function computeSceneOf(
     windowStart?: number;
     windowEnd?: number;
     selectedKeys?: readonly string[];
+    hiddenSeries?: readonly string[];
   },
   cells?: ChartSceneCell[],
 ): ChartScene {
@@ -612,6 +636,7 @@ function computeSceneOf(
     metrics,
     windowStart: view?.windowStart ?? 0,
     ...(view?.windowEnd !== undefined ? { windowEnd: view.windowEnd } : {}),
+    ...(view?.hiddenSeries ? { hiddenSeries: view.hiddenSeries } : {}),
   });
   const { presentation, input, diagnostics } = model;
   // 마크 · 축 · tooltip 은 **visible** 격자에서, domain (`ticks`) 은 transformed 에서 (layout).
@@ -668,7 +693,12 @@ function computeSceneOf(
     plot.w <= 0 ||
     plot.h <= 0
   ) {
-    return emptyScene(normalizedSize, outer, "No data", diagnostics);
+    // ADR-327 Phase 2-d — 모두 숨겨 비었으면 흐린 범례를 남긴다 (다시 보이게 할 자리).
+    return (
+      (input.categories.length === 0 || !input.hasValues
+        ? chartHiddenEmptyScene(model.layout, props.legendPosition, diagnostics)
+        : null) ?? emptyScene(normalizedSize, outer, "No data", diagnostics)
+    );
   }
   // `fitEff = 0` (플롯이 최소 슬롯보다 좁다) — 마크 0 + 진단 `plot-too-small`. 데이터는
   //   보존되고 empty 경로 ("No data") 가 아니다 (breakdown §2.1).

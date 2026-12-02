@@ -10,7 +10,10 @@
  */
 import {
   CHART_GUIDE_BAR_OPACITY,
+  applySceneSelection,
+  chartPaintSelection,
   computeChartScene,
+  withoutChartHighlight,
   resolveChartAnimation,
   chartBrushMode,
   chartSyncGroup,
@@ -141,6 +144,7 @@ export function FamilySceneHost({
   label,
   familyEpoch,
   reducedMotion,
+  selectedKeys,
 }: {
   props: ChartProps;
   rows: readonly ChartRow[];
@@ -150,6 +154,11 @@ export function FamilySceneHost({
   /** 로드 · 실패마다 오르는 값 — scene memo 의 키 (메모리 `feedback-memo-key-needs-async-readiness`). */
   familyEpoch: number;
   reducedMotion: boolean;
+  /**
+   * ADR-327 Phase 2-e — 지금 고른 표식 key (실행 값). scene 은 선택 없이 한 번 풀고 칠만 다시 한다 (HC3) — 강조는 선택이
+   * 비었는지만 본다 (칠 규칙 3, Canvas 의 `computeChartScene` 과 같은 그림).
+   */
+  selectedKeys?: readonly string[];
 }) {
   // 같은 내용의 행 재전송은 같은 scene (직렬화 키 — `rowsKey` 선례).
   const rowsKey = useMemo(() => JSON.stringify(rows), [rows]);
@@ -163,18 +172,34 @@ export function FamilySceneHost({
     const keyOf = new Map(rows.map((row, i) => [row, keys[i]!]));
     return { ...props, dataKeys: viewRows.map((row) => keyOf.get(row)!) };
   }, [props, rows, viewRows]);
-  const scene = useMemo(
-    () => computeChartScene(viewProps, viewRows, size, metrics),
+  const selection = useMemo(
+    () => chartPaintSelection(props, selectedKeys),
+    [props, selectedKeys],
+  );
+  // (강조가 있는 Chart 만 — 선택이 비었다 ↔ 생겼다 바뀔 때 강조를 끄고 다시 푼다. 강조가 없으면 선택은 칠만.)
+  const dropHighlight = selection !== null && viewProps.highlight !== undefined;
+  const drawn = useMemo(
+    () =>
+      computeChartScene(
+        dropHighlight ? withoutChartHighlight(viewProps) : viewProps,
+        viewRows,
+        size,
+        metrics,
+      ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [viewProps, rowsKey, zoomKey, size, metrics, familyEpoch],
+    [viewProps, rowsKey, zoomKey, size, metrics, familyEpoch, dropHighlight],
+  );
+  const scene = useMemo(
+    () => applySceneSelection(drawn, selection),
+    [drawn, selection],
   );
   const targets = scene.targets ?? [];
   // (ADR-327 Decision 5 — the drawn targets for `!item` — a computed mark's item. A scene that
   //  drew nothing (수리 검증 2 — every row unplaceable) drew no target.)
   useEffect(
     () =>
-      rememberChartTargets(rows, scene.empty ? [] : scene.targets, viewRows),
-    [rows, viewRows, scene],
+      rememberChartTargets(rows, drawn.empty ? [] : drawn.targets, viewRows),
+    [rows, viewRows, drawn],
   );
   // 범위 선택 · 동기화는 범주 이름이 있는 target (봉) 에서 — 읽는 종류는 `chartBrushMode` · `chartSyncGroup`.
   const keyed = targets.every((t) => t.key !== undefined);
