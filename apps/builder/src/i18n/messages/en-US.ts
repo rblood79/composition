@@ -3442,6 +3442,7 @@ const semanticLabels: Record<string, string> = {
   "properties.disallowEmptySelection": "Disallow empty selection",
   "properties.legendToggle": "Legend toggle",
   "properties.hiddenSeries": "Hidden series",
+  "properties.selectedMarks": "Selected marks",
   "properties.rememberState": "Remember state",
   "properties.defaultSize": "Default size",
   "properties.collapsible": "Collapsible",
@@ -4084,6 +4085,18 @@ const formattedMessages: Record<
   "datatable.fieldTypeChangeInvalid": (args) =>
     `${String(args?.count ?? 0)} of ${String(args?.total ?? 0)} rows are not valid ${String(args?.type ?? "")}.`,
   "datatable.fieldAdded": (args) => `Added field "${String(args?.key ?? "")}".`,
+  "chartNotice.keyDuplicate": () =>
+    "Rows share a key value — they are selected together. Pick a Key column whose values are unique.",
+  "chartNotice.keyNone": () =>
+    "This data has no key column — marks are keyed by row order. Pick a Key column to share the selection with other lists.",
+  "chartNotice.keyDiffers": (args) =>
+    `The Table of this data is keyed by ${String(args?.table ?? "")}, this Chart by ${String(args?.chart ?? "")} — they do not share selected keys.`,
+  "chartNotice.rowsIncomplete": () =>
+    "This endpoint declares neither its total nor its pages — the Chart may show part of the data when run.",
+  "chartNotice.rowsRefused": (args) =>
+    `More than ${String(args?.cap ?? "")} rows — the Chart shows nothing when run.`,
+  "dataView.tableSearchOwn": (args) =>
+    `The search stays on this Table — the other lists of its filter do not follow it. Searchable columns that are not data fields: ${String(args?.columns ?? "")}.`,
   "dataView.tableWholeRows": (args) =>
     `This endpoint splits its rows into pages — to group, total or nest them the Table loads every row (up to ${String(args?.cap ?? "")}) and runs them here. Past that it shows no rows.`,
   "dataView.summary": (args) =>

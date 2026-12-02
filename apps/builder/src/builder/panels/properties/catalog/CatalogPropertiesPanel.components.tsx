@@ -89,6 +89,10 @@ import { catalogGlyphSize } from "../../../catalogRuntime/boxModel";
 import { ItemsSourceContext } from "../generic/itemsSource";
 
 import { useChartPropertyExtras } from "../useChartPropertyExtras";
+import {
+  CatalogChartAuthoringNotices,
+  CatalogTableSearchNotice,
+} from "./CatalogAuthoringNotices";
 
 import { CatalogAccessibilitySection } from "./CatalogAccessibilitySection";
 
@@ -622,6 +626,13 @@ const CatalogFields = memo(function CatalogFields({
               key={`origin:${targetKey(target)}`}
               target={target}
             />
+            {/* ADR-327 Phase 6 — a Chart's key Column · rows notices (the Key field's section). */}
+            {contract.type === "Chart" ? (
+              <CatalogChartAuthoringNotices
+                key={`chart-notices:${elementId}`}
+                identity={elementId}
+              />
+            ) : null}
             <CatalogCardFieldsSection
               key={`cards:${elementId}`}
               identity={elementId}
@@ -645,6 +656,14 @@ const CatalogFields = memo(function CatalogFields({
             )}
           </>
         ),
+        // ADR-327 Phase 6 — a scoped Table's search that stays its own (the 「Search text」 field's).
+        state:
+          contract.type === "Table" ? (
+            <CatalogTableSearchNotice
+              key={`search:${elementId}`}
+              identity={elementId}
+            />
+          ) : null,
         // Behavior's end (the accessibility group's place).
         accessibility: originSample ? null : (
           <>

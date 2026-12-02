@@ -9,6 +9,7 @@ import type {
   ViewConditionGroup,
 } from "../../catalog/document/types";
 import {
+  VIEW_SEARCH_CONDITION,
   readViewCondition,
   viewCellOf,
   type ViewRunField,
@@ -41,6 +42,16 @@ export function viewRowTestGroupOf(
       ...(read.value !== undefined ? { value: read.value } : {}),
       ...(condition.sensitivity ? { sensitivity: condition.sensitivity } : {}),
       ...(condition.unit ? { unit: condition.unit } : {}),
+      // (ADR-327 Decision 10c — a scoped Table's search (`table-search`) runs as the Table's own
+      //  search test does: any of its fields, graded when its `match` is fuzzy.)
+      ...(condition.id === VIEW_SEARCH_CONDITION
+        ? {
+            search:
+              (condition as { match?: unknown }).match === "fuzzy"
+                ? ("fuzzy" as const)
+                : ("contains" as const),
+          }
+        : {}),
     };
   };
   return {

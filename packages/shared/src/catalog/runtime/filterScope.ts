@@ -18,6 +18,23 @@ import {
 
 /** The id of a scope tree's root group. */
 export const CATALOG_FILTER_TREE_ID = "filter-scope";
+
+/**
+ * ADR-327 Decision 10b — the id of a scoped Table's search in its scope's tree: one root item, the
+ * search text over the Table's searchable Columns' fields (사용자 결정 5). The same id as a Table's
+ * own search condition (`VIEW_SEARCH_CONDITION` — kept apart so this module does not import the
+ * evaluator): a request carries it as the Table's search parameter (`serialize.ts`).
+ */
+export const CATALOG_SCOPE_SEARCH_ID = "table-search";
+
+/**
+ * ADR-327 Decision 10c — the scope's search condition: a view condition with the Table's
+ * `searchMatch` as a run-time field (`match`), read only on this id (`conditionOf`) and handed to
+ * the row tests (`rowTests.ts` → `ViewRowTest.search`). No request · address · memory carries it.
+ */
+export type CatalogScopeSearchCondition = ViewCondition & {
+  readonly match?: "fuzzy";
+};
 /** The id of a Table Column's condition in the tree (`table-filter:<Column key>`). */
 export const catalogColumnFilterConditionId = (column: string) =>
   `table-filter:${column}`;
@@ -42,7 +59,7 @@ const isScalar = (value: unknown): value is string | number | boolean =>
 
 function conditionOf(
   value: Record<string, unknown>,
-): ViewCondition | undefined {
+): CatalogScopeSearchCondition | undefined {
   const { id, fields, op, skip, enabled, sensitivity, unit } = value;
   if (typeof id !== "string" || !id) return undefined;
   if (!(VIEW_COMPARISONS as readonly unknown[]).includes(op)) return undefined;
@@ -88,6 +105,10 @@ function conditionOf(
       ? { sensitivity: sensitivity as ViewCondition["sensitivity"] }
       : {}),
     ...(unit !== undefined ? { unit: unit as ViewCondition["unit"] } : {}),
+    // (ADR-327 Decision 10c — the search's match, on the search condition only.)
+    ...(id === CATALOG_SCOPE_SEARCH_ID && value.match === "fuzzy"
+      ? { match: "fuzzy" as const }
+      : {}),
   };
 }
 
@@ -140,6 +161,49 @@ export function catalogFilterTreeRead(
 }
 
 type FilterItem = ViewCondition | ViewConditionGroup;
+
+/** ADR-327 — a scope tree's search (its root item `table-search`), if it has one. */
+export function catalogFilterTreeSearch(
+  tree: ViewConditionGroup | undefined,
+): CatalogScopeSearchCondition | undefined {
+  const item = tree?.items.find(
+    (entry) => entry.id === CATALOG_SCOPE_SEARCH_ID,
+  );
+  return item && !("items" in item) ? item : undefined;
+}
+
+/**
+ * ADR-327 — a scope tree as its filter bar · the address · the browser's memory hold it: without
+ * the search (사용자 결정 2026-12-02 — the search is the Table's search box's, never a chip, and it
+ * is not remembered — Decision 10d). Undefined = nothing else.
+ */
+export function catalogFilterTreeWithoutSearch(
+  tree: ViewConditionGroup | undefined,
+): ViewConditionGroup | undefined {
+  if (!tree?.items.some((item) => item.id === CATALOG_SCOPE_SEARCH_ID))
+    return tree;
+  const items = tree.items.filter(
+    (item) => item.id !== CATALOG_SCOPE_SEARCH_ID,
+  );
+  return items.length ? { ...tree, items } : undefined;
+}
+
+/**
+ * ADR-327 — a tree with the search given (last — the items before it are judged first) in place of
+ * any it had; `undefined` = no search. Null = an empty tree.
+ */
+export function catalogFilterTreeWithSearch(
+  tree: ViewConditionGroup | undefined,
+  search: CatalogScopeSearchCondition | undefined,
+): ViewConditionGroup | null {
+  const items = [
+    ...(catalogFilterTreeWithoutSearch(tree)?.items ?? []),
+    ...(search ? [search] : []),
+  ];
+  return items.length
+    ? { id: tree?.id ?? CATALOG_FILTER_TREE_ID, op: "and", items }
+    : null;
+}
 
 /** Replace matching items at any depth. Empty groups disappear, untouched items keep their identity. */
 export function catalogFilterMapItems(
@@ -287,5 +351,7 @@ export function catalogFilterTreeApplied(
               (item.value.length === 0 ||
                 item.value.every((end) => end === "" || end === undefined)))
           ));
-  return (tree?.items ?? []).filter(applies);
+  // (ADR-327 사용자 결정 2026-12-02 — a scoped Table's search is not a filter bar condition: not
+  //  counted, and typing it is no 「필터 변경」.)
+  return (catalogFilterTreeWithoutSearch(tree)?.items ?? []).filter(applies);
 }

@@ -1,4 +1,4 @@
-import { storeKeyOf } from "./collectionStore";
+import { storeKeyOf } from "./collectionStoreKeys";
 import {
   getItemKey,
   getItemLabel,

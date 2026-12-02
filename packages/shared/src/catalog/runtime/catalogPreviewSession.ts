@@ -70,6 +70,7 @@ import {
   catalogRowMatchesQuery,
   dataCollectionIdOf,
 } from "./dataBinding";
+import { catalogEndpointDeclaresPages } from "./endpointEnd";
 import { COLLECTION_ROW_PROJECTION_WINDOW_LIMIT } from "../../collections/resolveCollectionItems";
 import { executionModeOf } from "../../collections/executionPolicy";
 import {
@@ -2553,13 +2554,9 @@ export class CatalogPreviewSession {
     );
     const endpoint = collection ? this.endpointFilling(collection) : undefined;
     if (!endpoint) return true;
-    const format = endpoint.querySerialization;
-    // (A declaration that names the next page: the response's cursor, or a numbered page's size —
-    //  a template that reads a cursor no response gives says nothing of the end.)
-    const paged =
-      !!endpoint.responseMapping?.cursorPath ||
-      (format?.kind === "suffix" && format.pageSize !== undefined);
-    return paged && cursor === undefined;
+    // (A declaration that names the next page — `endpointEnd.ts`: a template that reads a cursor no
+    //  response gives says nothing of the end.)
+    return catalogEndpointDeclaresPages(endpoint) && cursor === undefined;
   }
   /**
    * ADR-325 Decision 6 — the collection's whole rows are here: its own rows (no endpoint fills it),
@@ -5455,9 +5452,10 @@ export class CatalogPreviewSession {
                 ? { count: info.count, page: info.page, size: info.size }
                 : undefined;
             },
-            // (ADR-320 Phase 3 — a filter bar's chips: its scope's tree now.)
+            // (ADR-320 Phase 3 — a filter bar's chips: its scope's tree now, without a scoped
+            //  Table's search — ADR-327 사용자 결정 2026-12-02, never a chip.)
             filterTree: (barId: string) =>
-              this.tables.scopes.tree(barId) ?? CATALOG_EMPTY_FILTER_TREE,
+              this.tables.scopes.barTree(barId) ?? CATALOG_EMPTY_FILTER_TREE,
             tableColumns: (tableId: string, chooserId: string) => {
               let set = this.tables.columnChoosers.get(tableId);
               if (!set)

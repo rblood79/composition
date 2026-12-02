@@ -54,6 +54,11 @@ interface ComponentStringTable {
   totalItems: (args: StringVariables) => string;
   /** ADR-923 r20m2 — 보이는 글자가 없고 호출자 aria 도 없는 Menu trigger 의 접근성 이름 (속성만). */
   menuTriggerLabel: string;
+  /** ADR-327 사용자 결정 2 — a Chart's rows short of its query's whole (the run screen's notice). */
+  chartRowsRefused: string;
+  chartRowsFailed: string;
+  chartRowsLoading: string;
+  chartRowsIncomplete: string;
 }
 
 /** 사전에 등재된 키 */
@@ -102,6 +107,10 @@ export const COMPONENT_STRINGS: Record<
       `Page ${args?.current ?? ""} / ${args?.total ?? ""}`,
     totalItems: (args: StringVariables) => `${args?.count ?? 0} items total`,
     menuTriggerLabel: "Menu",
+    chartRowsRefused: "Too many rows to chart",
+    chartRowsFailed: "Could not load every row",
+    chartRowsLoading: "Loading every row…",
+    chartRowsIncomplete: "May show part of the data",
   },
   "ko-KR": {
     loadingData: "⏳ 데이터 로딩 중...",
@@ -130,6 +139,10 @@ export const COMPONENT_STRINGS: Record<
       `페이지 ${args?.current ?? ""} / ${args?.total ?? ""}`,
     totalItems: (args: StringVariables) => `총 ${args?.count ?? 0}개 항목`,
     menuTriggerLabel: "메뉴",
+    chartRowsRefused: "행이 너무 많아 그릴 수 없습니다",
+    chartRowsFailed: "모든 행을 불러오지 못했습니다",
+    chartRowsLoading: "모든 행을 불러오는 중…",
+    chartRowsIncomplete: "데이터의 일부만 표시될 수 있습니다",
   },
 };
 

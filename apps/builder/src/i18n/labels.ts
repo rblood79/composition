@@ -512,6 +512,8 @@ export const semanticLabelKeys: Record<string, string> = {
   // ADR-327 Phase 4 — Chart 범례 토글 · 처음 숨긴 범례 항목.
   "Legend Toggle": "properties.legendToggle",
   "Hidden Series": "properties.hiddenSeries",
+  // ADR-327 Phase 6 — 규칙 · 코드 뷰가 쓰는 선택 key 의 이름 (Interactions 의 값 칸 · Overrides 목록).
+  "Selected Marks": "properties.selectedMarks",
   // ADR-315 — a Table keeps its user's state in the browser.
   "Remember state": "properties.rememberState",
   // ADR-318 — Resizable 분할창 (Panel 크기 · 접기 · 손잡이 · 크기 기억).

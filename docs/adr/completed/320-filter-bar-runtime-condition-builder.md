@@ -4,6 +4,8 @@
 
 Implemented — 2026-11-27 (Accepted 2026-11-27 · Proposed 2026-11-26)
 
+> **개정 (2026-12-02, [ADR-327](327-chart-interaction-surface-selection-state.md) Phase 5)**: 범위 트리에 범위 안 Table 의 검색이 root 조건 `table-search` 로 들어간다. 칩이 아니고 적용 조건 수 · 「필터 변경」 에 세지 않으며, Clear · 프리셋 · 규칙 Do · 조건 편집기 · 주소 따르기는 검색을 유지한다. 주소 · 브라우저 기억 · 시작 트리에는 넣지 않는다 (§5.8 의 「범위의 한 assignment」 는 검색 쓰기 `assignSearch` 가 따로).
+
 - 승격 근거 (Implemented): 사용자 지시 2026-11-27 「Implemented 로 올리고, 본문을 completed/ 로」 · G6 — 종결 live (Chrome 9 / 9 · WebKit 9 / 9 — 로컬 · `suffix` · `body` 세 collection) · 원복 RED 7 / 7 · 번들 Builder initial 1,660,959 / 1,662,000 · HC6 1x 첫 클릭 184 ms (기준 169) = 사용자 결정 「A로 진행」 (LOW 로 받아들임). **VoiceOver 청취 기록은 없다** — 승격 지시에 포함되지 않았고 실행자가 들은 적도 없다 (Chrome 접근성 트리 · 정적 D1 검사까지가 자동 근거).
 
   > **구현 판독 수리 (2026-11-27)** — 원격 칩의 값 보존, 복원 뒤 규칙 추가, 다중값 편집, 중첩 필드 삭제, 상대 날짜 후보를 수정했다. 다섯 반례가 Chromium·WebKit에서 각각 통과했다. [수리 검증 Round 7](../reviews/320.md#round-7--2026-11-27-reviewer-codex)

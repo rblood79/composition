@@ -41,7 +41,7 @@ import {
   hasFormula,
   withComputedCells,
 } from "../../collections/formula/compute";
-import { storeKeyOf } from "./collectionStore";
+import { storeKeyOf } from "./collectionStoreKeys";
 import { collectionRowKeyOf } from "./cascaderLevels";
 import { formulaRuntimeSync } from "../../collections/formula/engine";
 import { catalogRowQueryResolve, type CatalogRowQuery } from "./viewQuery";
@@ -742,6 +742,13 @@ function rowTemplateValues(
 
 /** The role names a row's template values carry over its item's own fields (`buildCollectionRowTemplateItem`). */
 const ROW_ROLE_VALUES = new Set(["label", "description", "icon", "value"]);
+/**
+ * ADR-327 — whether a Table reads a Column key as a role's value (`rowValueOf`) rather than the
+ * row's own field of that name: such a cell is not a field's — a list reading the collection
+ * itself (a Chart) reads another value under the same name.
+ */
+export const catalogRowKeyIsRoleValue = (key: string): boolean =>
+  ROW_ROLE_VALUES.has(key);
 /** The source rows last ordered by a sort (`sortedRowOrder`) — a few sorts per rows. */
 const sortedOrders = new WeakMap<
   readonly unknown[],
@@ -968,8 +975,11 @@ function keptRowOrder(
     } else {
       for (let index = 0; index < pass.length; index += 1)
         if (pass[index]) kept[at++] = index;
-      // (No sort: a fuzzy search's rows by their grade — equal grades in the rows' own order.)
-      if (rank) kept.sort((a, b) => rank[a]! - rank[b]! || a - b);
+      // (No sort: a fuzzy search's rows by their grade — equal grades in the rows' own order. The
+      //  ranking is the Table's own search only — a scope's search keeps a list's order, ADR-327
+      //  Decision 10c.)
+      if (rank && search?.match === "fuzzy")
+        kept.sort((a, b) => rank[a]! - rank[b]! || a - b);
     }
   }
   if (held.size >= 8) held.delete(held.keys().next().value!);

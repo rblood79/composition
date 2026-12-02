@@ -3435,6 +3435,7 @@ const semanticLabels: Record<string, string> = {
   "properties.disallowEmptySelection": "빈 선택 금지",
   "properties.legendToggle": "범례로 숨기기",
   "properties.hiddenSeries": "숨긴 계열",
+  "properties.selectedMarks": "선택한 표식",
   "properties.rememberState": "상태 기억",
   "properties.defaultSize": "기본 크기",
   "properties.collapsible": "접기 가능",
@@ -4073,6 +4074,18 @@ const formattedMessages: Record<
     `${String(args?.total ?? 0)}행 중 ${String(args?.count ?? 0)}행이 ${String(args?.type ?? "")} 값이 아닙니다.`,
   "datatable.fieldAdded": (args) =>
     `필드 "${String(args?.key ?? "")}" 를 추가했습니다.`,
+  "chartNotice.keyDuplicate": () =>
+    "key 값이 같은 행이 있습니다 — 같이 선택됩니다. 값이 겹치지 않는 Key 열을 고르세요.",
+  "chartNotice.keyNone": () =>
+    "이 데이터에는 key 열이 없어 표식의 key 가 행 순서입니다. 다른 목록과 선택을 같이 쓰려면 Key 열을 고르세요.",
+  "chartNotice.keyDiffers": (args) =>
+    `같은 데이터의 표는 key 가 ${String(args?.table ?? "")} 열, 이 차트는 ${String(args?.chart ?? "")} 열입니다 — 선택한 key 를 같이 쓸 수 없습니다.`,
+  "chartNotice.rowsIncomplete": () =>
+    "이 endpoint 는 전체 행 수도 쪽도 알려 주지 않습니다 — 실행 화면에서 차트가 데이터의 일부만 그릴 수 있습니다.",
+  "chartNotice.rowsRefused": (args) =>
+    `행이 ${String(args?.cap ?? "")} 개를 넘습니다 — 실행 화면에서 차트를 그리지 않습니다.`,
+  "dataView.tableSearchOwn": (args) =>
+    `검색이 이 표에만 적용됩니다 — 같은 필터의 다른 목록은 따라가지 않습니다. 데이터 필드가 아닌 검색 열: ${String(args?.columns ?? "")}.`,
   "dataView.tableWholeRows": (args) =>
     `이 endpoint 는 행을 쪽으로 나눠 줍니다 — 묶기 · 합계 · 계층은 표가 모든 행 (최대 ${String(args?.cap ?? "")} 행) 을 불러와 여기서 계산합니다. 넘으면 행을 보이지 않습니다.`,
   "dataView.summary": (args) =>

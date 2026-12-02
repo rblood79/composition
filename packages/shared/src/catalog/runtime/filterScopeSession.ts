@@ -34,7 +34,11 @@ import {
 import {
   catalogFilterTreeApplied,
   catalogFilterTreeRead,
+  catalogFilterTreeSearch,
+  catalogFilterTreeWithSearch,
+  catalogFilterTreeWithoutSearch,
   catalogJudgeFilterItems,
+  type CatalogScopeSearchCondition,
 } from "./filterScope";
 import {
   catalogFilterItemsResolved,
@@ -76,8 +80,14 @@ export interface CatalogFilterAddress {
 export class CatalogFilterScopes {
   constructor(
     private readonly host: CatalogTableHost,
-    /** The lists of a scope read their rows again (the Tables through their controller). */
-    private readonly readRows: (lists: readonly string[]) => void,
+    /**
+     * The lists of a scope read their rows again (the Tables through their controller). `typing` =
+     * only the search text changed — a request waits for the newest text (ADR-327 HC5).
+     */
+    private readonly readRows: (
+      lists: readonly string[],
+      typing?: boolean,
+    ) => void,
   ) {}
 
   /** Each started bar's tree (`null` = started, empty). */
@@ -146,11 +156,15 @@ export class CatalogFilterScopes {
       // (Phase 5 §5.8 — the address, then the browser's memory, then the authored start: the tree
       //  as found, judged as any tree — nothing is taken out of it before.)
       const restored = this.restored(bar);
+      // (ADR-327 Decision 10d — a search is never a start: a tree read from the address · the
+      //  memory · the authored start holds none.)
       const judged = this.judge(
         barId,
-        restored !== undefined
-          ? (restored ?? undefined)
-          : catalogFilterBarStartTree(bar),
+        catalogFilterTreeWithoutSearch(
+          restored !== undefined
+            ? (restored ?? undefined)
+            : catalogFilterBarStartTree(bar),
+        ),
       );
       this.trees.set(barId, judged.tree ?? null);
       if (judged.refused) this.refused.set(barId, judged.refused);
@@ -158,6 +172,23 @@ export class CatalogFilterScopes {
     }
     return this.trees.get(barId) ?? undefined;
   }
+
+  /**
+   * ADR-327 — a scope's tree as its filter bar shows · edits it (its chips, its builder, its
+   * presets): without a scoped Table's search (사용자 결정 2026-12-02 — the search box's).
+   */
+  barTree(barId: string): ViewConditionGroup | undefined {
+    const tree = this.tree(barId);
+    if (!tree) return undefined;
+    // (One reading a tree — a bar's store snapshot compares it by identity.)
+    if (!this.barTrees.has(tree))
+      this.barTrees.set(tree, catalogFilterTreeWithoutSearch(tree) ?? null);
+    return this.barTrees.get(tree) ?? undefined;
+  }
+  private readonly barTrees = new WeakMap<
+    ViewConditionGroup,
+    ViewConditionGroup | null
+  >();
 
   /** The scope tree a list reads (none = not a list of a scope, or no condition). */
   treeOfList(listId: string): ViewConditionGroup | undefined {
@@ -177,10 +208,81 @@ export class CatalogFilterScopes {
    * change (not a tree, or the same tree).
    */
   assign(barId: string, value: unknown, byRule = false): boolean {
+    const read = catalogFilterTreeRead(value);
+    if (read === undefined || !this.bar(barId)) return false;
+    // (ADR-327 사용자 결정 2026-12-02 — a scoped Table's search is written by its search box only
+    //  (`assignSearch`): every other assignment — a chip, the builder, 「Clear」, a preset, a rule's
+    //  Do, the address — keeps the search it has, and a search in the value given is not taken.)
+    return this.write(
+      barId,
+      catalogFilterTreeWithSearch(
+        read ?? undefined,
+        catalogFilterTreeSearch(this.tree(barId)),
+      ),
+      byRule,
+      false,
+    );
+  }
+
+  /**
+   * ADR-327 Decision 10b — a scoped Table's search written to its scope: `search` in place of the
+   * one the tree has (`undefined` = none), the tree's other items as they are. False = the scope
+   * does not take it (R5 — a list cannot read its fields · its request cannot carry it: the Table
+   * keeps the search as its own) or nothing changed.
+   */
+  assignSearch(
+    barId: string,
+    search: CatalogScopeSearchCondition | undefined,
+    typing = true,
+  ): boolean {
+    if (!this.bar(barId)) return false;
+    const next = catalogFilterTreeWithSearch(this.tree(barId), search);
+    if (search && (!next || this.judge(barId, next).refused)) return false;
+    return this.write(barId, next, false, typing);
+  }
+
+  /** Whether the scope takes a search (every list reads its fields · carries it — R5). */
+  takesSearch(barId: string, search: CatalogScopeSearchCondition): boolean {
+    const next = catalogFilterTreeWithSearch(this.tree(barId), search);
+    return !!next && this.judge(barId, next).refused === 0;
+  }
+
+  /**
+   * Whether the scope still takes the search it holds — judged again (the document changed under
+   * it: a list of the scope reads other fields now · its request cannot carry it).
+   */
+  holdsSearch(barId: string): boolean {
+    const tree = this.tree(barId);
+    return !!tree && !!catalogFilterTreeSearch(this.judge(barId, tree).tree);
+  }
+
+  /**
+   * The held search taken out because the document changed under it (`holdsSearch` — the Table
+   * keeps the text as its own): not a viewer's write — the other items are not judged here
+   * (`rejudge` follows, with its own count) and no change is told (When 「필터 변경」 does not run
+   * for a document edit). The lists read their rows without it.
+   */
+  releaseSearch(barId: string): void {
+    const tree = this.trees.get(barId);
+    if (!tree || !catalogFilterTreeSearch(tree)) return;
+    this.trees.set(barId, catalogFilterTreeWithoutSearch(tree) ?? null);
+    this.readRows(
+      (this.bar(barId)?.filtersOf ?? []).filter(
+        (id) => this.host.graph?.getEntry(id)?.kind === "node",
+      ),
+      false,
+    );
+  }
+
+  /** The one write of a tree already read: judged, kept, the lists read again, the change told. */
+  private write(
+    barId: string,
+    read: ViewConditionGroup | null,
+    byRule: boolean,
+    typing: boolean,
+  ): boolean {
     const bar = this.bar(barId);
     if (!bar) return false;
-    const read = catalogFilterTreeRead(value);
-    if (read === undefined) return false;
     this.tree(barId);
     const judged = this.judge(barId, read ?? undefined);
     const before = this.trees.get(barId) ?? undefined;
@@ -198,7 +300,7 @@ export class CatalogFilterScopes {
       (id) => this.host.graph?.getEntry(id)?.kind === "node",
     );
     // (The lists' rows, then the bar — its chips are the tree's root items.)
-    this.readRows(lists);
+    this.readRows(lists, typing);
     const errors = this.host.currentRoot?.refreshNodes(new Set([barId])) ?? [];
     if (errors.length) console.error("[CatalogPreview] filter bar:", ...errors);
     const applied = (tree: ViewConditionGroup | undefined) =>
@@ -245,9 +347,16 @@ export class CatalogFilterScopes {
     }
   }
 
-  /** Whether the scope takes a tree whole (every root item — the bar's offered comparisons). */
+  /**
+   * Whether the scope takes a tree whole (every root item — the bar's offered comparisons), with
+   * the search it has (an assignment keeps it — `assign`).
+   */
   takes(barId: string, tree: ViewConditionGroup): boolean {
-    return this.judge(barId, tree).refused === 0;
+    const read = catalogFilterTreeWithSearch(
+      tree,
+      catalogFilterTreeSearch(this.tree(barId)),
+    );
+    return !read || this.judge(barId, read).refused === 0;
   }
 
   /** A tree's rows' reading, kept while the day and the locale are the same (Phase 5). */
@@ -312,7 +421,16 @@ export class CatalogFilterScopes {
           this.keep(bar, false);
         continue;
       }
-      if (text === catalogFilterTreeAddress(this.trees.get(barId))) continue;
+      // (ADR-327 Decision 10d — the address holds no search: compared without it, and the tree it
+      //  names keeps the search — `assign`.)
+      if (
+        text ===
+        catalogFilterTreeAddress(
+          catalogFilterTreeWithoutSearch(this.trees.get(barId) ?? undefined) ??
+            null,
+        )
+      )
+        continue;
       const value = catalogFilterTreeFromAddress(text);
       if (value !== undefined) this.assign(barId, value);
     }
@@ -368,7 +486,11 @@ export class CatalogFilterScopes {
    * new start the author publishes then reaches the viewer); an emptied tree as `null`.
    */
   private keep(bar: NodeEntry, notify: boolean): void {
-    const tree = this.trees.get(bar.id) ?? null;
+    // (ADR-327 Decision 10d — 「검색은 기억하지 않는다」: neither the address nor the memory holds
+    //  a scoped Table's search, and a tree with the search alone is at its start.)
+    const tree =
+      catalogFilterTreeWithoutSearch(this.trees.get(bar.id) ?? undefined) ??
+      null;
     const atStart =
       JSON.stringify(tree) ===
       JSON.stringify(catalogFilterBarStartTree(bar) ?? null);

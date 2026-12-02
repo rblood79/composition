@@ -63,6 +63,7 @@ import {
   catalogTableSliceServable,
   type CatalogTableServedSlice,
 } from "./tableStateQuery";
+import { catalogScopeSearchFields } from "./scopeSearchFields";
 import { CATALOG_NO_TABLE_STATE } from "./tableState";
 import { CatalogFilterScopes } from "./filterScopeSession";
 import {
@@ -79,7 +80,11 @@ import {
   catalogFilterTreeRead,
   catalogFilterItemIds,
   catalogFilterMapItems,
+  catalogFilterTreeSearch,
+  catalogFilterTreeWithoutSearch,
   catalogJudgeFilterItems,
+  CATALOG_SCOPE_SEARCH_ID,
+  type CatalogScopeSearchCondition,
 } from "./filterScope";
 import type {
   DataFieldId,
@@ -154,8 +159,8 @@ export type CatalogTableHost = {
  */
 export class CatalogTableController {
   constructor(private readonly host: CatalogTableHost) {
-    this.scopes = new CatalogFilterScopes(host, (lists) =>
-      this.readScopeLists(lists),
+    this.scopes = new CatalogFilterScopes(host, (lists, typing) =>
+      this.readScopeLists(lists, typing),
     );
   }
 
@@ -165,8 +170,12 @@ export class CatalogTableController {
    */
   readonly scopes: CatalogFilterScopes;
 
-  /** The scope's lists read their rows again: a Table through its state's read, another list's node. */
-  private readScopeLists(lists: readonly string[]): void {
+  /**
+   * The scope's lists read their rows again: a Table through its state's read, another list's
+   * node. `typing` = only the scope's search changed: a request waits 300 ms for the newest text
+   * (as a Table's own search does — ADR-327 HC5).
+   */
+  private readScopeLists(lists: readonly string[], typing = false): void {
     const root = this.host.currentRoot;
     if (!root) return;
     const wanted = new Set(lists);
@@ -175,7 +184,12 @@ export class CatalogTableController {
     for (const record of root.domInputs.values()) {
       if (!wanted.has(record.sourceId)) continue;
       if (record.ruleId === "Table")
-        this.readTableRows(record.id, this.tableState(record.id), "filtering");
+        this.readTableRows(
+          record.id,
+          this.tableState(record.id),
+          "filtering",
+          typing,
+        );
       else {
         others.add(record.sourceId);
         const source = this.host.graph?.getEntry(record.sourceId as never);
@@ -189,7 +203,15 @@ export class CatalogTableController {
           remote = true;
       }
     }
-    if (remote) this.host.loadRouted("filtering");
+    if (remote) {
+      clearTimeout(this.host.viewReloadTimer);
+      if (typing)
+        this.host.viewReloadTimer = setTimeout(
+          () => this.host.loadRouted("filtering"),
+          300,
+        );
+      else this.host.loadRouted("filtering");
+    }
     if (others.size) {
       const errors = root.refreshNodes(others);
       if (errors.length)
@@ -208,10 +230,133 @@ export class CatalogTableController {
     );
     if (!bar) return held;
     const tree = this.scopes.tree(bar);
-    if (tree) return { ...held, filters: tree };
+    // (ADR-327 Decision 10b — the scope's search is the Table's search: its search box shows it and
+    //  its rows read it as their own search (its ranking · its request's search parameter), so it
+    //  is taken out of the filters — never twice in the rows' conditions.)
+    const search = catalogFilterTreeSearch(tree);
+    const filters = catalogFilterTreeWithoutSearch(tree);
+    if (search) {
+      const { filters: _scope, ...rest } = held ?? {};
+      return {
+        ...rest,
+        ...(filters ? { filters } : {}),
+        search: typeof search.value === "string" ? search.value : "",
+      };
+    }
+    if (filters) return { ...held, filters };
     if (!held?.filters) return held;
     const { filters: _scope, ...rest } = held;
     return rest;
+  }
+
+  /**
+   * ADR-327 Decision 10b — a Table of a filter bar's scope writes its search to the scope: one
+   * condition (`table-search`) over its searchable Columns' fields (사용자 결정 5), with its
+   * `searchMatch`, that every list of the scope reads. True = the scope holds it (the Table holds
+   * no search of its own); false = the Table keeps it as its own (not a scoped Table · a Table
+   * whose request carries no search · a Column key that names no field · R5: a list of the scope
+   * cannot read its fields or carry it — the search it wrote to the scope before is taken out).
+   */
+  private writeScopedSearch(
+    tableId: string,
+    text: string,
+    typing: boolean,
+  ): boolean {
+    const bar = this.scopes.barOf(tableId.slice(tableId.lastIndexOf("::") + 2));
+    if (!bar || this.tableSliceServable(tableId, "search").accepts !== "whole")
+      return false;
+    const held = catalogFilterTreeSearch(this.scopes.tree(bar));
+    const own = !!this.tableStates.get(tableId)?.search;
+    const condition = text
+      ? this.scopeSearchCondition(tableId, text)
+      : undefined;
+    if (text && (!condition || !this.scopes.takesSearch(bar, condition))) {
+      this.searchWriters.delete(bar);
+      if (held) this.scopes.assignSearch(bar, undefined, typing);
+      return false;
+    }
+    if (!text && !held) return false;
+    // (The Table's own search goes first — the scope's assignment reads every list's rows once.)
+    if (own) this.writeTableState(tableId, { search: "" });
+    if (condition) this.searchWriters.set(bar, tableId);
+    else this.searchWriters.delete(bar);
+    this.scopes.assignSearch(bar, condition, typing);
+    return true;
+  }
+
+  /** The Table record that wrote each scope's search (`writeScopedSearch`): its Columns name the fields. */
+  private readonly searchWriters = new Map<string, string>();
+
+  /**
+   * The scopes' searches judged again (the document changed under a search — a Column's key, its
+   * 「Searchable」, the Table's match, the collection's fields, the Table itself): the condition is
+   * made again from the Table that wrote it. Another condition = written; none (a Column reads a
+   * role's value now · names no field · the scope does not take it) = the scope's search is taken
+   * out and the text stays the Table's own search — the Chart is not left filtered by fields the
+   * Table no longer searches (Codex 종료 판독 3).
+   */
+  private rejudgeScopedSearches(): void {
+    for (const [bar, tableId] of [...this.searchWriters]) {
+      const held = catalogFilterTreeSearch(this.scopes.tree(bar));
+      if (!held) {
+        this.searchWriters.delete(bar);
+        continue;
+      }
+      const text = typeof held.value === "string" ? held.value : "";
+      const scoped =
+        !!this.host.currentRoot?.domInputs.has(tableId) &&
+        this.scopes.barOf(tableId.slice(tableId.lastIndexOf("::") + 2)) === bar;
+      const condition =
+        scoped && this.tableSliceServable(tableId, "search").accepts === "whole"
+          ? this.scopeSearchCondition(tableId, text)
+          : undefined;
+      const same =
+        !!condition &&
+        condition.match === held.match &&
+        JSON.stringify(condition.fields) === JSON.stringify(held.fields);
+      // (The same condition is kept only while every list of the scope still takes it — a Chart
+      //  bound to a grouped view now reads no `name`: the scope's own judging would leave the
+      //  search out and the text would be nobody's, 종료 판독 4.)
+      if (same && this.scopes.holdsSearch(bar)) continue;
+      if (
+        condition &&
+        !same &&
+        this.scopes.takesSearch(bar, condition) &&
+        this.scopes.assignSearch(bar, condition, false)
+      )
+        continue;
+      this.searchWriters.delete(bar);
+      // (Not a write — no 「필터 변경」 for a document edit, the other items judged by `rejudge`.)
+      this.scopes.releaseSearch(bar);
+      if (!this.host.currentRoot?.domInputs.has(tableId)) continue;
+      if (this.writeTableState(tableId, { search: text }))
+        this.readTableRows(tableId, this.tableState(tableId), "filtering");
+    }
+  }
+
+  /** A Table's search text as its scope's search condition (undefined = a key names no field). */
+  private scopeSearchCondition(
+    tableId: string,
+    text: string,
+  ): CatalogScopeSearchCondition | undefined {
+    const read = this.tableRead(tableId);
+    const keys = this.tableColumns(tableId)
+      .filter((column) => column.allowsSearching)
+      .map((column) => column.key);
+    // (`scopeSearchFields.ts` — every key a field of the rows, none a role's name; the Builder's
+    //  Table panel reads the same rule for its notice. Codex 종료 판독 1 · 2.)
+    const fields = read && catalogScopeSearchFields(keys, read.fields);
+    if (!fields) return undefined;
+    const table = this.host.currentRoot?.domInputs.get(tableId);
+    return {
+      id: CATALOG_SCOPE_SEARCH_ID,
+      fields: fields.map((field) => [field]),
+      op: "contains",
+      value: text,
+      ...(table?.props.searchMatch === "fuzzy"
+        ? { match: "fuzzy" as const }
+        : {}),
+    };
   }
 
   /**
@@ -546,6 +691,7 @@ export class CatalogTableController {
    * is still taken whole writes nothing.
    */
   rejudgeFilters(): void {
+    this.rejudgeScopedSearches();
     this.scopes.rejudge();
     for (const [tableId, state] of [...this.tableStates]) {
       if (!state.filters) continue;
@@ -675,11 +821,14 @@ export class CatalogTableController {
     const next = catalogTableStateWith(before, patch, this.tableShape(tableId));
     if (next === before) return false;
     // (ADR-320 — a Table of a filter bar's scope: its filters are the scope's, never held here.)
-    const scoped = !!this.scopes.barOf(
-      tableId.slice(tableId.lastIndexOf("::") + 2),
-    );
+    const bar = this.scopes.barOf(tableId.slice(tableId.lastIndexOf("::") + 2));
     const { filters: _scope, ...unscoped } = next;
-    const held = scoped ? unscoped : next;
+    let held: CatalogTableState = bar ? unscoped : next;
+    // (ADR-327 Decision 10b — a search the scope holds is the scope's, never held here either.)
+    if (bar && catalogFilterTreeSearch(this.scopes.tree(bar))) {
+      const { search: _search, ...rest } = held;
+      held = rest;
+    }
     if (Object.keys(held).length) this.tableStates.set(tableId, held);
     else this.tableStates.delete(tableId);
     return true;
@@ -704,6 +853,20 @@ export class CatalogTableController {
     if (bar) {
       const { filters, ...rest } = patch;
       this.scopes.assign(bar, filters ?? null);
+      if (!Object.keys(rest).length) return;
+      patch = rest;
+    }
+    // (ADR-327 Decision 10b — a scoped Table's search is its scope's: written there, the Table
+    //  holds none — R5: unless the scope does not take it.)
+    if (
+      "search" in patch &&
+      this.writeScopedSearch(
+        tableId,
+        typeof patch.search === "string" ? patch.search : "",
+        true,
+      )
+    ) {
+      const { search: _search, ...rest } = patch;
       if (!Object.keys(rest).length) return;
       patch = rest;
     }
@@ -1337,6 +1500,7 @@ export class CatalogTableController {
       const text = typeof authored === "string" ? authored : "";
       if ((this.searchedTables.get(table.id) ?? "") === text) continue;
       this.searchedTables.set(table.id, text);
+      if (this.writeScopedSearch(table.id, text, false)) continue;
       if (!this.writeTableState(table.id, { search: text })) continue;
       this.readTableRows(table.id, this.tableState(table.id), "filtering");
     }
@@ -1827,7 +1991,8 @@ export class CatalogTableController {
     const access = this.filterBarAccess(barRecordId);
     if (!barId || !access)
       return { ok: false, reason: "연결된 목록이 없는 필터 바" };
-    const tree = this.scopes.tree(barId);
+    // (ADR-327 — the bar's conditions: a scoped Table's search is not one, and stays — `assign`.)
+    const tree = this.scopes.barTree(barId);
     const root = (items: readonly (ViewCondition | ViewConditionGroup)[]) =>
       items.length
         ? {
@@ -1938,7 +2103,7 @@ export class CatalogTableController {
       fields: (editingId) => {
         const bar = barNow();
         if (!bar) return [];
-        const tree = scopes.tree(barId);
+        const tree = scopes.barTree(barId);
         return catalogFilterBarFieldList(bar, read).flatMap((field) => {
           if (field.hidden) return [];
           const path = [`data:field:${field.id}` as DataFieldId];
@@ -1970,7 +2135,7 @@ export class CatalogTableController {
           return own.ops.length ? [own] : [];
         });
       },
-      tree: () => scopes.tree(barId),
+      tree: () => scopes.barTree(barId),
       refused: () => scopes.refusedOf(barId),
       takes,
       write: (tree) => void scopes.assign(barId, tree),

@@ -36,7 +36,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - EventCalendar의 달력 머리와 격자 사이에 지정한 8px 간격이 Preview와 Publish에도 적용된다.
 - Gantt 부모를 접어도 자식 전체의 기간을 요약 막대에 표시한다. 일부만 보이는 작업의 진행률 손잡이는 전체 작업 기간을 기준으로 움직인다. [ADR-323 구현 리뷰](./adr/reviews/323.md)
 
-## [ADR-327 Phase 2 — Chart 대상 통일 · 선택 칠 · 시리즈 숨김 (두 consumer 대칭)] - 2026-12-02
+## [ADR-327 Implemented — Phase 6: Chart · Table 의 Design 패널 안내 · 실행 알림 번역] - 2026-12-02
+
+실행해 봐야 알 수 있던 Chart · Table 의 상태를 Builder 의 Design 패널이 미리 알려 준다 (ADR-327 Phase 6). 이것으로 ADR-327 (Chart 상호작용 표면 — Phase 0 ~ 6) 이 Implemented 다 — [본문](./adr/completed/327-chart-interaction-surface-selection-state.md).
+
+- 선택을 켠 Chart 의 Collection 절: key 열 값이 겹쳐 여러 행이 함께 선택될 때, key 열이 없어 행 번호가 key 일 때, 같은 데이터의 Table 과 key 열이 달라 선택 key 를 나눠 쓸 수 없을 때 (두 열 이름과 함께) 안내가 나온다.
+- 데이터를 읽는 Chart 의 Collection 절: endpoint 가 전체 수도 쪽도 알리지 않아 실행 때 일부만 그려질 수 있을 때, 행이 1만을 넘어 그릴 수 없을 때 안내가 나온다.
+- FilterBar 범위에 든 Table 의 State 절: 검색 열 중 데이터 필드가 아닌 열 · 역할 이름 열이 있어 검색이 Table 에만 남을 때 그 열 이름을 알려 준다 (검색이 있는 Table 만).
+- 실행 화면의 Chart 알림 네 가지 (「행이 너무 많아 그릴 수 없습니다」 · 「모든 행을 불러오지 못했습니다」 · 「모든 행을 불러오는 중…」 · 「데이터의 일부만 표시될 수 있습니다」) 가 방문자 언어 (en · ko) 로 나온다. 전에는 영어만.
+- Design 패널의 「Selected Marks」 칸이 한국어 (「선택한 표식」) 로 나온다.
+- 첫 화면 번들: 데이터 연결 코드가 실행 저장소 전체를 끌어오던 것을 떼어 Builder 첫 화면이 4.7 KB 줄었다. 그래도 1,735,334 B 로 상한 1,705,000 B 를 넘어 (reaviz 새 종류 · ADR-327 · Gantt 가 쌓인 값) 상한을 1,740,000 B 로 재승인했다 (사용자 결정 2026-12-02).
+
+## [ADR-327 Phase 5 — FilterBar 범위 안 Table 검색을 Chart 도 따른다] - 2026-12-02
+
+FilterBar 범위에 든 Table 의 검색 칸으로 찾으면 같은 범위의 Chart · 다른 목록도 그 검색으로 좁혀진다 (ADR-327 Phase 5, 사용자 결정 5).
+
+- 검색 열은 Table 의 검색 열 (「Searchable」) 그대로이고, Table 의 「Search match」 가 유사 (fuzzy) 면 Chart 도 같은 행을 찾는다. 찾은 순서로 다시 줄 세우는 것은 Table 만 — Chart 는 원래 순서.
+- 검색은 Table 검색 칸에만 보인다: FilterBar 칩이 아니고, 적용 조건 수 · 「필터 변경」 에 세지 않으며, 「지우기」 · 프리셋 · 규칙의 필터 Do 가 검색을 지우지 않는다. 한 범위에 Table 이 둘이면 검색 하나를 같이 쓴다.
+- 검색은 주소와 브라우저 기억에 남지 않는다 — 다시 열면 검색 없이 시작한다 (전에는 남았다).
+- 범위의 다른 목록이 그 검색을 읽을 수 없으면 (예: 묶은 보기 Chart) Table 만 검색한다. Table 의 검색 열 중 데이터 필드가 아닌 열이나 역할 이름 열 (label · description · icon · value) 이 있을 때도 같다 — Chart 는 Table 이 아니라 collection 을 직접 읽기 때문이다. 범위 밖 Table 은 전과 같다.
+- 서버 데이터에서 검색을 칠 때 요청은 마지막 글자로 한 번만 나간다.
+- 확인: live `apps/builder/scripts/adr327-p5-live.mjs` 8/8 · 원복 RED. [ADR-327 Phase 5 기록](./adr/design/327-chart-interaction-surface-selection-state-breakdown.md#phase-5-2026-12-02-g5-닫힘)
+
 ## [ADR-327 Phase 4 — Chart 범례 토글 · 시리즈 숨김 · 강조 Do] - 2026-12-02
 
 Chart 의 범례로 시리즈를 숨기고, 규칙으로 숨김 · 강조를 바꾸게 했다 (ADR-327 Phase 4).
@@ -75,6 +96,7 @@ Chart 의 표식을 고르고 실행하는 규칙을 Table 과 같은 RAC 규칙
 - 저장 계약 91. 선택 · 실행을 켜지 않은 Chart 는 그대로다. 중복 key 경고 (`rows.duplicateKey`) 는 아직 화면에 표시하지 않는다 (Phase 6).
 - 확인: live `apps/builder/scripts/adr327-p3-live.mjs` 13/13 (Chart → 변수 → Table 거르기 · Table → 변수 → Chart · `idKey` · `fieldMap.value` Table · 중복 key · 숨김 기본값 · histogram · Meter · 접근성 트리 · 빈 띠 · 오른쪽 버튼 · 페이지 이동) · 패널 값 고르기 · 칸 표시 (chrome-devtools-mcp). VoiceOver 청취는 ADR 최종 완료 때 (사용자 결정). [ADR-327 Phase 3 기록](./adr/design/327-chart-interaction-surface-selection-state-breakdown.md#phase-3-2026-12-02-g3-닫힘)
 
+## [ADR-327 Phase 2 — Chart 대상 통일 · 선택 칠 · 시리즈 숨김 (두 consumer 대칭)] - 2026-12-02
 
 Chart 의 hover · 선택 · 숨김을 Canvas 와 Preview · Publish 가 같은 scene 에서 읽게 했다 (ADR-327 Phase 2, 사용자 결정 3 = neutral).
 

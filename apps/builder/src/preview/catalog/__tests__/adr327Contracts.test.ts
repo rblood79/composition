@@ -143,37 +143,72 @@ describe("ADR-327 F7 · h3 — a row's key (Phase 1 — Decision 4)", () => {
 describe("ADR-327 F15 · m1 — a fuzzy search moved into a scope tree (Phase 5 carries the match)", () => {
   const rows = [{ id: "r1", name: "needle" }];
 
-  it("the Table's own fuzzy slice finds `needle` from `ndl`; the same search as a scope condition finds nothing", () => {
+  it("Phase 5: the scope's search condition carries the Table's match — `ndl` finds `needle` as the Table's own fuzzy slice does; without it (「포함」) nothing", () => {
     const slices = catalogTableStateRowSlices(
       { search: "ndl" },
       [{ key: "name" }],
       { searchMatch: "fuzzy" },
     );
-    const where = {
-      id: "root",
-      op: "and",
-      items: catalogRowSlicesView(slices, SCHEMA as never)!.where,
-    };
     expect(read(REF, rows, slices)).toEqual(["r1"]);
-    expect(read(REF, rows, { where })).toEqual([]);
+    // (The Table's request translation has no match — a request carries no grades.)
+    const view = catalogRowSlicesView(slices, SCHEMA as never)!.where!;
+    expect("match" in (view[0] as object)).toBe(false);
+    const scope = (match?: "fuzzy") =>
+      catalogFilterTreeRead({
+        id: "root",
+        op: "and",
+        items: [{ ...view[0], ...(match ? { match } : {}) }],
+      })!;
+    expect(read(REF, rows, { where: scope("fuzzy") })).toEqual(["r1"]);
+    expect(read(REF, rows, { where: scope() })).toEqual([]);
   });
 
-  it("round 2 m1 — the scope tree's reading drops a `search` (match) field on `table-search`", () => {
+  it("Phase 5: the ranking is the Table's own search only — a list reading the scope's fuzzy search keeps its rows' order", () => {
+    // (`a x b x c` is a worse match of 「abc」 than `abc` — the Table puts `abc` first.)
+    const ranked = [
+      { id: "r1", name: "a x b x c" },
+      { id: "r2", name: "abc" },
+    ];
+    const slices = catalogTableStateRowSlices(
+      { search: "abc" },
+      [{ key: "name" }],
+      { searchMatch: "fuzzy" },
+    );
+    expect(read(REF, ranked, slices)).toEqual(["r2", "r1"]);
+    const view = catalogRowSlicesView(slices, SCHEMA as never)!.where!;
+    const where = catalogFilterTreeRead({
+      id: "root",
+      op: "and",
+      items: [{ ...view[0], match: "fuzzy" }],
+    })!;
+    expect(read(REF, ranked, { where })).toEqual(["r1", "r2"]);
+  });
+
+  it("round 2 m1 — the scope tree's reading keeps `match: fuzzy` on `table-search` only (no `search` field)", () => {
+    const item = (id: string, extra: Record<string, unknown>) => ({
+      id,
+      fields: [["data:field:f-name"]],
+      op: "contains",
+      value: "ndl",
+      ...extra,
+    });
     const tree = catalogFilterTreeRead({
       id: "root",
       op: "and",
       items: [
-        {
-          id: "table-search",
-          fields: [["data:field:f-name"]],
-          op: "contains",
-          value: "ndl",
-          search: "fuzzy",
-        },
+        item("table-search", { match: "fuzzy", search: "fuzzy" }),
+        item("by-name", { match: "fuzzy" }),
       ],
     } as never);
-    expect(tree).toBeTruthy();
+    expect(tree!.items[0]).toMatchObject({ match: "fuzzy" });
     expect("search" in (tree!.items[0] as object)).toBe(false);
+    expect("match" in (tree!.items[1] as object)).toBe(false);
+    const other = catalogFilterTreeRead({
+      id: "root",
+      op: "and",
+      items: [item("table-search", { match: "contains" })],
+    } as never);
+    expect("match" in (other!.items[0] as object)).toBe(false);
   });
 });
 

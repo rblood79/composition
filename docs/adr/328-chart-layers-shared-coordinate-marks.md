@@ -81,7 +81,7 @@ Chart 하나는 종류 하나만 그린다. 대시보드 디자인에서 흔한 
 | [211](completed/211-chart-display-budget-pixel-fit-window-decimation.md)                      | 범주 창 · 구간 평균은 묶음에 하나 (base 가 정한다). 레이어는 그 범주 집합에 값을 맞춘다.                                                                      |
 | [306](completed/306-chart-36-types-recharts-size-removal.md)                                  | family 계약 · scene host 를 쓴다. 「종류 하나 = 한 Chart」 를 「base 종류 하나 + 레이어」 로 넓힌다 (레이어가 없으면 같다).                                   |
 | [312](completed/312-chart-data-format-standard.md)                                            | 행 + 역할 그대로. 레이어는 같은 행에서 자기 값 필드를 읽는다.                                                                                                 |
-| [327](327-chart-interaction-surface-selection-state.md)                                       | **이 ADR 이 327 위에 선다**: 대상 모델 (Decision 2)과 숨김 identity (Decision 6)를 재사용하고, 327 선택 key (Decision 3)를 바탕으로 조합의 표식 key를 만든다. |
+| [327](completed/327-chart-interaction-surface-selection-state.md)                             | **이 ADR 이 327 위에 선다**: 대상 모델 (Decision 2)과 숨김 identity (Decision 6)를 재사용하고, 327 선택 key (Decision 3)를 바탕으로 조합의 표식 key를 만든다. |
 | [285](completed/285-code-view-closed-vocabulary-round-trip.md)                                | 닫힌 어휘 유지. 레이어도 값만 있는 객체다 — 함수 · 임의 JSX 없음.                                                                                             |
 | [201](completed/201-large-file-upload-engine-component-server-contract.md) §initial 번들 상한 | Builder 1,705,000 · Preview 327,000 B (만료 2026-12-25 — `adr201-bundle-gate.mjs:28-30`) 안.                                                                  |
 

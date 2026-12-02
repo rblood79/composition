@@ -13,6 +13,9 @@
  * changes the rows and the results only — the changes stay over whatever comes. The module knows
  * no session, DOM or graph (unit-tested on its own); the session calls it at every load · edit.
  */
+import { STORE_KEYS } from "./collectionStoreKeys";
+
+export { storeKeyOf } from "./collectionStoreKeys";
 
 export type RowKey = string;
 export type Row = Readonly<Record<string, unknown>>;
@@ -21,14 +24,7 @@ export type RequestKey = string;
 /** The pages a list joins: a collection and its first request's key. */
 export type ListKey = string;
 
-/**
- * The store key of each row object the store holds or made (an accepted row, an inserted one, the
- * copies the overlay made of them). A row's copy carries its key (`carryKey`).
- */
-const STORE_KEYS = new WeakMap<object, RowKey>();
-export function storeKeyOf(row: object): RowKey | undefined {
-  return STORE_KEYS.get(row);
-}
+/** A row's copy carries its store key (`collectionStoreKeys.ts`). */
 function carryKey<T extends object>(from: object, to: T): T {
   const key = STORE_KEYS.get(from);
   if (key !== undefined) STORE_KEYS.set(to, key);

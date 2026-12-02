@@ -1,5 +1,9 @@
 # ADR (Architecture Decision Records) 관리 대시보드
 
+> **2026-12-02 ADR-327 Implemented** (사용자 `/execute-adr 327` — Phase 0 ~ 6 · G0 ~ G6, G6 의 HC4 는 사용자 결정 「1,740,000 으로 재승인」 · VoiceOver 청취는 사용자 결정 「속성 확인으로 갈음」): Chart 상호작용 표면 — 표식 선택 · 실행 (그림 영역 listbox) · 범례 토글 · 시리즈 숨김 · 강조 Do · 행 key · `!item` · 전체 읽기 · FilterBar 범위 조건과 범위 검색. Phase 6: Design 패널 안내 (Chart key 중복 · key 없음 · Table 과 key 열 다름 · 일부만일 수 있음 · 상한 초과, 범위 Table 의 검색이 범위로 올라가지 않는 열 — 판정은 실행과 같은 함수) · 실행 알림 네 문구 en · ko · 종결 live 13/13 (대시보드 + 목록 상세, 대표 일곱 · each · sum · sample, 양방향). 번들: Builder initial 1,735,334 B (상한 승인 1,703,009 → reaviz D2 ~ D7 1,712,502 → Phase 0 ~ 4 뒤 1,731,107) — 실행 저장소가 첫 화면에 들던 것은 분리 (−4,758), 상한 1,705,000 → **1,740,000** 재승인. 본문을 `completed/` 로.
+
+> **2026-12-02 ADR-327 Phase 5 닫힘 (G5)** (`/execute-adr 327` 이어서 · 사용자 결정 5 = Table 의 검색 열 · 검색은 검색 칸에만 · 범위당 하나 공유): FilterBar 범위에 든 Table 의 검색이 범위 조건 `table-search` 가 되어 Chart · 다른 목록이 같이 좁혀진다 (fuzzy 일치 포함, 순위는 Table 만) · 칩 · 적용 수 · Clear 밖 · 주소 · 저장소에 넣지 않음 · 범위가 받지 못하면 Table 자기 검색 (R5) · 입력 중 요청 1 (HC5). 검색 열에 collection 필드가 아닌 열이 있으면 Table 자기 검색 (Chart 는 collection 을 직접 읽는다). 원복 RED 16/17 + 1/1 · live 8/8. 판독 1회 HIGH 0 + Codex 종료 판독 5회 HIGH 6 수리. 다음: Phase 6.
+
 > **2026-12-02 ADR-327 Phase 4 닫힘 (G4)** (`/execute-adr 327` 이어서): Chart 범례 토글 (RAC ToggleButton — 눌림 = 보임) · 시리즈 숨김 state (When 「On hidden series change」 · Do 「Hide series」 · 「Show series」 · 「Show all series」) · 강조 Do (「Highlight」 · 「Clear highlight」) · family 6 종 숨김 · Design 칸 「Hidden series」 · contract 92. 원복 RED 5/5 · live 10/10. 판독 1회 HIGH 0. 다음: Phase 5 (범위 검색).
 
 > **2026-12-02 ADR-327 Phase 3 닫힘 (G3)** (`/execute-adr 327` 이어서 · 사용자 결정 4 = listbox · 한 줄 순서): Chart 표식 선택 · 실행 — 그림 영역 listbox · 누르기 · Space · Enter · Esc (RAC toggle 방식 그대로) · Chart spec · binding 칸 (`selectionMode` · `disallowEmptySelection` · 선택을 켜면 `idKey`) · contract 91 · D1 예외 목록 · 패널 `!item` 필드 = 그린 Chart 의 항목 · 대상 하나 형태의 실행 = 합친 행. 누르기는 그린 표식 · 주 버튼만. live 13/13 · 패널 확인. VoiceOver 청취는 최종 완료 때 · 중복 key 경고 표시 면은 Phase 6 (사용자 결정).
@@ -930,13 +934,8 @@
 
 #### [328](328-chart-layers-shared-coordinate-marks.md) — Chart 레이어 — 한 좌표계에 여러 종류의 표식을 겹친다 (직교 · 극좌표 묶음)
 
-- **상태**: Proposed 2026-12-02 (사용자 `/create-adr` — 방향 원문 · 이미 정한 것 2 는 본문 Status). round 2의 5건을 설계에 반영했다. 구현 착수는 ADR-327 Implemented 뒤.
+- **상태**: Proposed 2026-12-02 (사용자 `/create-adr` — 방향 원문 · 이미 정한 것 2 는 본문 Status). round 2의 5건을 설계에 반영했다. 선행 ADR-327 은 2026-12-02 Implemented.
 - **규모**: `layers` prop · validator 진단 7 · 필드 참조 (`#id`) · 공용 hit 규칙 · 창 hook · 44 종류 묶음 표 fixture · radial 세 종류를 좌표 + 표식으로 분리 · 직교 scene (값 범위 합집합 · 칸 배치 · 둘째 값 축) · 레이어가 있는 직교 Chart 의 DOM 을 scene host 로 · 범위 띠 · 계산 선 · 직교 family base · 「Layers」 패널 컨트롤 · Code 보기 어휘 · 프리셋 2. 추정 ≈ 30 파일, Phase 0 ~ 5, G0 ~ G5, contract +1. 사용자 결정 8. [breakdown](design/328-chart-layers-shared-coordinate-marks-breakdown.md)
-
-#### [327](327-chart-interaction-surface-selection-state.md) — Chart 상호작용 표면 — 선택 · 실행 · 시리즈 숨김을 state 로, 행 key · 전체 읽기 · 범위 검색
-
-- **상태**: **Accepted 2026-12-02 — Phase 0 · 1 · 2 · 3 닫힘 (G0 ~ G3)**, 다음 Phase 4 (시리즈 숨김 · 강조 state). 결정 4 = listbox · 한 줄 순서 · 결정 3 = neutral. 결정 1 = 표식 하나 · 결정 2 = 권장안 (상한 초과 = 그 Chart 만 거부 + 알림 · 끝 모름 = 받은 행 + 알림). Proposed 2026-12-01 (사용자 `/create-adr` — 방향 · 확인 4 답 본문 Status). 설계 리뷰 round 1 (HIGH 5 · MEDIUM 4) · 수리 검증 round 2 (HIGH 2 · MEDIUM 2) 반영, pending 0 — 사용자 결정 2026-12-02 「여기서 닫기」 ([reviews/327](reviews/327.md)). 구현 착수는 다른 세션의 reaviz 작업 커밋 뒤.
-- **규모**: Chart spec 등록 (기존 `multiSelection` · `action` concept) · 새 concept 2 (`hiddenSeries` · `highlight`) · 행 key · `!item` provider · 기존 7 종류의 대상 통일 · 선택 칠 (scene 입력) · D1 예외 목록 · 범위 검색 (ADR-315 · 320 개정) · 전체 읽기 (재현 시). 추정 ≈ 25 파일, Phase 0 ~ 6, G0 ~ G6, contract +1. 사용자 결정 6. [breakdown](design/327-chart-interaction-surface-selection-state-breakdown.md)
 
 #### [311](311-catalog-anatomy-svg-asset-previews.md) — RAC anatomy와 catalog 기반 SVG 자산 미리보기
 
@@ -979,15 +978,14 @@
 | :--: | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 |  1   | [304](304-app-frame-layout-presets.md)                                                         | Proposed 2026-11-08 · 리뷰 전 · 문서 스키마 · 명령 신설 0                         | 리뷰 (`/review-adr 304`) pending 0 뒤 · 사용자 결정 6 (흡수 · 사이드 폭 · 랜드마크 · 콘텐츠 집합 · 번들 · tablet 판정) · 번들 여유 G0 재측정 (Builder ≈ 1.5 KB · Preview ≈ 1.9 KB 추정) |
 |  2   | [311](311-catalog-anatomy-svg-asset-previews.md)                                               | Proposed 2026-11-15 · 방향 확정 · 리뷰 전                                         | G0에서 inventory·후처리 경계·기준선 확정. 304/306은 착수 선행 조건 아님; Blocks/Templates 활성화 결정 2건은 해당 시점에 확정                                                            |
-|  3   | [327](327-chart-interaction-surface-selection-state.md)                                        | Accepted 2026-12-02 · Phase 0 ~ 3 닫힘 (G0 ~ G3)                                  | 다음 Phase 4 (시리즈 숨김 · 범례 토글 · family 숨김) · 남은 사용자 결정 2 (5 · 6) · VoiceOver 청취 = 최종 완료 때 · contract 91                                                         |
-|  4   | [328](328-chart-layers-shared-coordinate-marks.md)                                             | Proposed 2026-12-02 · 리뷰 round 2 수리 반영                                      | ADR-327 Implemented 뒤 (대상 통일 · 선택 key · 숨김 identity) · 설계 리뷰 pending 0 · 사용자 결정 8 · contract +1 (다른 세션과 번호 대조)                                               |
+|  3   | [328](328-chart-layers-shared-coordinate-marks.md)                                             | Proposed 2026-12-02 · 리뷰 round 2 수리 반영                                      | 선행 ADR-327 Implemented 2026-12-02 (대상 통일 · 선택 key · 숨김 identity) · 설계 리뷰 pending 0 · 사용자 결정 8 · contract +1 (다른 세션과 번호 대조)                                  |
 |  —   | [245](245-ai-panel-on-device-model-path.md)                                                    | **사용자 보류 2026-10-16** 「adr 245는 미뤄졌다」 — 선택 경로 (no-go 종결도 정상) | 재개는 사용자 지시 · 사용자 결정 5건 (G0 절대 목표 · 요청 세트 · 소속 · 채택 근거 · 자격 기기)                                                                                          |
 |  —   | [921](completed/921-render-scene-backend-integration.md)                                       | **Deprecated 2026-10-07** (사용자 결정)                                           | 재개 = native · SDK · Rust compile 요구 확정 시 새 ADR                                                                                                                                  |
 |  —   | 부분 완료 [019](completed/019-icon-system.md) · [025](completed/025-s2-named-color-palette.md) | P4                                                                                | 각 항목의 재개 조건 발생 시                                                                                                                                                             |
 
 ---
 
-## 완료 ADR (345)
+## 완료 ADR (346)
 
 > 상세는 각 본문이 정본이다. 구 README 의 **비고** 열 서술 (최장 셀 14KB — ADR-912 행이 표
 > 전체를 그 폭으로 채워 3.2MB 를 만들었다) 은
@@ -1334,6 +1332,7 @@
 | [322](completed/322-cascader-hierarchical-picker.md) | Cascader — 여러 단계를 파고드는 선택 필드 (필드 가족 · Select 부품 재사용) · 방식 셋 (`columns` RAC `Menu` + `SubmenuTrigger` · `tree` `Virtualizer` > `Tree` · `drill` `Breadcrumbs` + `GridList`) · 데이터 연결 (중첩 · 평면 · 단계마다 다른 표) · 겹치는 key 고를 수 없음 + 알림 · 검색 · 다중 · 「어느 단계든」 · When · Do · 폼 값 · 필수 검증 (닫힌 D1 예외 1) · 단계별 원격 로드 (key 유일 선언) | Implemented | 2026-11-27 |
 | [326](completed/326-cascader-open-content-nodes.md) | Cascader 열린 목록을 원본 노드로 — Select 와 같은 Popover 노드 구조 (`Popover > 머리줄 frame (「뒤로」 + SearchField) + Breadcrumbs + CascaderList > CascaderItem > Icon · Text · Text[count] · Icon`) · 보이는 RAC 행 = 항목 record 의 catalog renderer · Canvas 가 「Open」 이면 세 방식의 막 연 화면 (대칭 하니스) · 기본 drill · 검색 범위 `searchScope` · 가지 행 자식 수 — ADR-322 결정 1 · 11 · R6 대체 · contract 88 | Implemented | 2026-11-29 |
 | [323](completed/323-timeline-event-calendar-gantt.md) | Timeline · Event Calendar · Gantt — 날짜 축 컴포넌트 셋 (composition 확장). `Timeline > TimelineItem` (항목마다 상태 · 행 반복) · `EventCalendar` (월 · 주 · 일 · N일 · 자원별 · 일정 목록 — 보이는 기간만 조회, 겹침 계약 · 시간대 `timeZone`) · Gantt = Table 의 시간축 열 (눈금 · 막대 · 요약 · 마일스톤 · 의존선 · 진행률 · 확대). 조작 정본은 RAC (Calendar 날짜 · 일정 목록 · Table · 편집 Dialog), 시간 격자 · 막대는 공용 기하 (`rendering/schedule/timeGrid.ts` · `dateAxis.ts`) 의 그림 · 포인터 끌기는 보조 (닫힌 D1 예외 셋 — `ssot-hierarchy.md` §1) · 기간 쓰기는 전부 아니면 전무 · When · Do — contract 89 · 90 · HC5 1× 통과 (4× 주 넘기기 66–84ms 는 한계) | Implemented | 2026-11-29 |
+| [327](completed/327-chart-interaction-surface-selection-state.md) | Chart 상호작용 표면 — 표식 선택 · 실행 (그림 영역 `role="listbox"`, 표식 하나 = option — 닫힌 D1 예외) · 범례 토글 · 시리즈 숨김 · 강조 Do · 행 key (`idKey`) · `!item` provider · Chart 는 자기 조회의 모든 쪽을 읽음 (상한 초과 = 그 Chart 만 거부 + 알림) · FilterBar 범위 조건과 범위 검색 (`table-search`) · 선택 밖 neutral 칠 (두 consumer 대칭) · Design 패널 안내 — contract 92 · Builder 번들 상한 1,740,000 재승인 | Implemented | 2026-12-02 |
 | [325](completed/325-collection-runtime-store-three-layers.md) | Collection 실행 저장소 세 층 — 행 (key) · 조회 결과 (요청마다 키 목록) · 미저장 변경 (`collectionStore.ts`, 보이는 행 `shownRows` 한 곳) · 조회가 편집을 지우지 않음 · 저장 확인 `beginSave` · 조건이 다른 보기는 각자 요청 (전체 불러오기 삭제) | Implemented | 2026-11-27 |
 | [324](completed/324-collection-manual-batch-save.md) | Collection 「모아서 저장」 — 편집은 미저장으로 두고 저장 버튼이 변경분만 보냄 (연결이 선언한 능력 — 묶음 · 행별 · 버전 필드 · 저장 전 확인 조회 · 중복 방지 키 · 조건부 gzip), 응답을 행마다 판정 (2xx 의 뜻 · 필드 오류 먼저 · 넣은 행 key · 유실은 다시 읽기), 충돌 「내 값」 · 「서버 값」, 저장 막대 · 닫기 경고 (`collectionSave.ts` · `collections/save/*`, contract 80) | Implemented | 2026-11-27 |
 | [319](completed/319-canvas-resize-preview-paint-reuse-rewrap-batching.md) | Canvas 크기 미리보기 비용 — rect 무관 칠 해석 메모 (record 객체 + revision + 조상 locale, `catalogWithoutPaintMemo` = 독립 oracle) · `rewrap` 구간 조회 · applied style 객체 기억 (`getAppliedStyleObject`) · leaf 기억 (상속 줄 높이) · 크기 미리보기 동안 측정 문단 보유 (leaf 마다 하나, 폭마다 layout 만 — 닫는 곳 여섯, `canvas-rendering.md` §3 고침) · 다른 문장 1,000 · 1x p95 60 → 21 ms · 절대 기준 (1,000 · 4x) 미달은 한계로 기록 (사용자 결정 1) | Implemented 2026-11-26 |

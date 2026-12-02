@@ -34,6 +34,7 @@ import {
 
 import type { DataBinding } from "../types";
 
+import { useComponentStrings } from "../i18n";
 import { ChartProps, useBoxSize } from "./Chart.runtime";
 import { renderChartWindowTrack } from "./chart/windowTrack";
 
@@ -43,12 +44,15 @@ const RechartsRuntime = React.lazy(() =>
   })),
 );
 
-/** ADR-327 사용자 결정 2 — what the run screen says of rows short of the query's whole (번역은 Phase 6). */
+/**
+ * ADR-327 사용자 결정 2 — what the run screen says of rows short of the query's whole: the shared
+ * strings' keys (`componentStrings.ts` — the viewer's locale, en · ko).
+ */
 const CHART_DATA_NOTICES = {
-  refused: "Too many rows to chart",
-  failed: "Could not load every row",
-  loading: "Loading every row…",
-  incomplete: "May show part of the data",
+  refused: "chartRowsRefused",
+  failed: "chartRowsFailed",
+  loading: "chartRowsLoading",
+  incomplete: "chartRowsIncomplete",
 } as const;
 
 export function Chart({
@@ -118,6 +122,7 @@ export function Chart({
   "aria-label": ariaLabel,
   ...rest
 }: ChartProps): React.ReactElement {
+  const strings = useComponentStrings();
   const ref = React.useRef<HTMLDivElement>(null);
   const rule = resolveComponentRule("Chart");
   // ADR-306 — family 종류의 역할 · 옵션은 목록 하나 (`CHART_FAMILY_PROP_KEYS`) 로 골라 `rest` 에서
@@ -452,7 +457,7 @@ export function Chart({
             zIndex: 1,
           }}
         >
-          {CHART_DATA_NOTICES[dataNotice]}
+          {strings(CHART_DATA_NOTICES[dataNotice])}
         </div>
       )}
       {status === "error" ? (
