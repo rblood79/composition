@@ -13,6 +13,7 @@
     "d3-time": "^3.1.0",
     "d3-time-format": "^4.1.0",
     "eslint": "catalog:",
+    "fast-check": "catalog:",
     "lucide-react": "catalog:",
     "tsup": "^8.5.1",
     "tsx": "^4.23.12",

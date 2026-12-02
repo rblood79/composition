@@ -81,6 +81,7 @@
     "axe-core": "4.14.0",
     "eslint": "catalog:",
     "fake-indexeddb": "^6.2.5",
+    "fast-check": "catalog:",
     "jsdom": "^30.1.2",
     "pixelmatch": "^7.2.0",
     "playwright": "^1.64.0",
