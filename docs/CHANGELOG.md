@@ -14,12 +14,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > - [CHANGELOG-2026-H1-archived.md](./CHANGELOG-2026-H1-archived.md) — 2026-02-22 ~ 06-30 (209 엔트리)
 > - [CHANGELOG-2025-archived.md](./CHANGELOG-2025-archived.md) — 2025 + 2026-02-15 이전 in-progress mixed 분량 (2026-05-15 아카이빙)
 
-## [type-check 를 TypeScript 7 증분 검사로] - 2026-12-03
+## [type-check 를 TypeScript 7 증분 검사로 · Layers 행 재렌더] - 2026-12-03
 
 ### Changed
 
 - `pnpm type-check` (Stop hook 과 같은 명령) 의 컴파일러를 TypeScript 7 (Go 네이티브) 증분 검사로 바꿨다 — `scripts/tsc-native.mjs`, 루트 devDependency `typescript-native` (`npm:typescript@7.0.2`). 라이브러리 `typescript` 5.9 는 그대로다 (static test · 스크립트 · typescript-eslint 가 컴파일러 API 를 쓴다). 같은 4 core 컨테이너 비교: 전체 강제 실행 130 s → 32 s (기록 파일 있으면 8.5 s), shared 편집 뒤 113 s → 18 s, builder 편집 뒤 81 s → 5 ~ 10 s.
 - builder type-check 는 컴파일러가 「error TS」 없이 실패하면 막는다 (전에는 검사 0 건이 PASS 로 보일 수 있었다).
+- 요소 선택 때 Layers 의 보이는 행이 전부 다시 렌더되던 것 — 행이 들여쓰기 안내선 배열을 매번 새로 만들어 `memo` 가 듣지 않았다. 안내선은 값으로 비교한다 (`sameLayerItemProps`). 66 장 문서 선택 30 회: production V8 호출 7.15 M → 6.58 M (−8 %), dev React 렌더 12,632 → 10,858. 4x CPU 선택 지연은 측정 폭 안이다 (체감 미확인).
 - TypeScript 7 이 새로 잡은 것: `RechartsChart` pie 조각 shape 의 union 추론 (분기로 나눠 같은 동작), `sample-data` 의 `@types/node` (7 은 `types` 기본값이 빈 목록).
 
 ## [ADR-328 Implemented · Phase 5 — Chart 레이어: 패널 · 프리셋 · Code 보기] - 2026-12-03

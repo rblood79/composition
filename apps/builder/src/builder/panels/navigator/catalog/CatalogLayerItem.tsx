@@ -23,7 +23,31 @@ const DeleteIcon = ACTION_ICONS.delete;
  * expand chevron, name, drag handle and delete. The page body row is neither draggable nor
  * deletable; a library template row (inside an instance) is not draggable.
  */
-export const CatalogLayerItem = memo(function CatalogLayerItem({
+export const CatalogLayerItem = memo(CatalogLayerItemBody, sameLayerItemProps);
+
+type CatalogLayerItemProps = Parameters<typeof CatalogLayerItemBody>[0];
+
+/**
+ * `memo` comparison: every prop by identity except the indent guides, which the row builds as a new
+ * array on each render (it walks the parents) — by identity every visible row re-rendered on each
+ * selection change. They compare by value (2026-12-02 perf: 17 rows · 3 components each per selection).
+ */
+export function sameLayerItemProps(
+  a: CatalogLayerItemProps,
+  b: CatalogLayerItemProps,
+): boolean {
+  for (const key of Object.keys(a) as (keyof CatalogLayerItemProps)[])
+    if (key !== "activeGuides" && a[key] !== b[key]) return false;
+  if (Object.keys(a).length !== Object.keys(b).length) return false;
+  const ga = a.activeGuides;
+  const gb = b.activeGuides;
+  if (ga === gb) return true;
+  if (ga.length !== gb.length) return false;
+  for (let i = 0; i < ga.length; i += 1) if (ga[i] !== gb[i]) return false;
+  return true;
+}
+
+function CatalogLayerItemBody({
   node,
   isSelected,
   isExpanded,
@@ -59,10 +83,7 @@ export const CatalogLayerItem = memo(function CatalogLayerItem({
   // it stays where it is on its page (the derived page is no place to move it to).
   const onDerivedPage = !!node.parentId?.startsWith(ORIGIN_VIEW_NODE);
   const fixed =
-    body ||
-    derived ||
-    onDerivedPage ||
-    node.position.target.kind !== "node";
+    body || derived || onDerivedPage || node.position.target.kind !== "node";
   return (
     <div
       className={`elementItem ${isSelected ? "active" : ""} ${
@@ -202,4 +223,4 @@ export const CatalogLayerItem = memo(function CatalogLayerItem({
       </div>
     </div>
   );
-});
+}
