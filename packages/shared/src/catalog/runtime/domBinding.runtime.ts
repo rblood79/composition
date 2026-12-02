@@ -2985,13 +2985,15 @@ function buttonElement(
   // Button too: the Disclosure sheet styles it (`.react-aria-Button[slot='trigger']`).
   // A calendar's previous · next Buttons (RAC's `previous` · `next` slots — ADR-256 Phase 9) are the
   // reference starter's plain RAC Buttons too: the calendar sheets style them
-  // (`.react-aria-Calendar header > .react-aria-Button`).
+  // (`.react-aria-Calendar header > .react-aria-Button`). Only in a calendar (`_calendarNav` — the
+  // Canvas' `catalogCalendarNavButton`): an EventCalendar's `previous` · `next` are full Buttons,
+  // as the Canvas draws them.
   if (
     resolution.kind === "named" &&
     (resolution.slot === "chevron" ||
       resolution.slot === "trigger" ||
-      resolution.slot === "previous" ||
-      resolution.slot === "next")
+      ((resolution.slot === "previous" || resolution.slot === "next") &&
+        node.derivedProps?._calendarNav === true))
   )
     return createElement(
       RAC.Button,
@@ -6983,7 +6985,12 @@ export function renderNode(
       ? binding(
           toggleColored ??
             (sheetColored as CatalogConsumerNode | undefined) ??
-            node,
+            (calendarNavHeader
+              ? {
+                  ...node,
+                  derivedProps: { ...node.derivedProps, _calendarNav: true },
+                }
+              : node),
           sheetBox ?? (styleOverride ? { ...bound, ...styleOverride } : bound!),
           children,
           context,

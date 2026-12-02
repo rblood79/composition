@@ -371,6 +371,16 @@ export function catalogEventCalendarDayEvents<Row>(
 
 /** The calendar's words the Canvas and the DOM both draw (`catalogLocalized`). */
 export const EVENT_CALENDAR_WORDS = {
-  en: { empty: "No events", unassigned: "Unassigned" },
-  ko: { empty: "일정 없음", unassigned: "미지정" },
-} as const;
+  en: {
+    empty: "No events",
+    unassigned: "Unassigned",
+    allDay: "All day",
+    more: (count: number) => `+${count} more`,
+  },
+  ko: {
+    empty: "일정 없음",
+    unassigned: "미지정",
+    allDay: "종일",
+    more: (count: number) => `+${count}개 더`,
+  },
+};

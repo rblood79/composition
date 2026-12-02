@@ -126,9 +126,11 @@ async function calendar(
   const titles = () =>
     [
       ...new Set(
-        [...h.view.container.querySelectorAll(".schedule-band")].map(
-          (b) => b.textContent,
-        ),
+        [
+          ...h.view.container.querySelectorAll(
+            ".schedule-band .schedule-title",
+          ),
+        ].map((b) => b.textContent),
       ),
     ].sort();
   return { h, requests, titles };
@@ -205,7 +207,8 @@ describe("EventCalendar의 기간 조회", () => {
     try {
       await waitFor(() =>
         expect(
-          h.view.container.querySelector(".schedule-band")?.textContent,
+          h.view.container.querySelector(".schedule-band .schedule-title")
+            ?.textContent,
         ).toBe("Monday review"),
       );
       const refresh = vi.spyOn(h.session.root!, "refreshNodes");
@@ -246,7 +249,8 @@ describe("EventCalendar의 기간 조회", () => {
     try {
       await waitFor(() =>
         expect(
-          h.view.container.querySelector(".schedule-band")?.textContent,
+          h.view.container.querySelector(".schedule-band .schedule-title")
+            ?.textContent,
         ).toBe("First"),
       );
       fireEvent.click(h.view.getByRole("radio", { name: "Week" }));
@@ -257,9 +261,11 @@ describe("EventCalendar의 기간 조회", () => {
           );
       };
       const events = () =>
-        [...h.view.container.querySelectorAll(".schedule-time-event")].map(
-          (el) => el.textContent,
-        );
+        [
+          ...h.view.container.querySelectorAll(
+            ".schedule-time-event .schedule-title",
+          ),
+        ].map((el) => el.textContent);
       const refresh = vi.spyOn(h.session.root!, "refreshNodes");
       const record = [...h.session.root!.domInputs.values()].find(
         (node) => node.ruleId === "EventCalendar",
@@ -386,9 +392,11 @@ describe("EventCalendar의 기간 조회", () => {
         ).toBe(true);
       });
       expect(
-        [...h.view.container.querySelectorAll(".schedule-time-event")].map(
-          (el) => el.textContent,
-        ),
+        [
+          ...h.view.container.querySelectorAll(
+            ".schedule-time-event .schedule-title",
+          ),
+        ].map((el) => el.textContent),
       ).toEqual(["Second", "First"]);
       expect(event("First")).toBe(first);
       expect(event("Second")).toBe(second);
@@ -918,10 +926,26 @@ describe("EventCalendar의 기간 조회", () => {
       const refresh = vi.spyOn(h.session.root!, "refreshNodes");
       for (let i = 0; i < 3; i++)
         fireEvent.click(h.view.getByRole("button", { name: "Next period" }));
+      // 여러 날 일정은 보이는 열을 가로지르는 Button 하나다 (열마다 나누지 않는다).
       expect(
         h.view.getAllByRole("button", { name: "Long event" }),
-      ).toHaveLength(3);
+      ).toHaveLength(1);
       expect(refresh).not.toHaveBeenCalled();
+    } finally {
+      h.view.unmount();
+    }
+  });
+
+  // 머리줄의 이전 · 다음은 Calendar 의 이동 버튼 (시트가 그리는 plain RAC Button) 이 아니라 Button
+  // 자신의 모양이다 — Canvas 와 같다. 전에는 slot 이름만 보고 plain 으로 그려 variant · size 가 빠졌다.
+  it("머리줄의 이전 · 다음 버튼은 Button 의 variant · size 로 그려진다", async () => {
+    const { h } = await calendar("local");
+    try {
+      for (const name of ["Previous month", "Next month", "Today"]) {
+        const button = await h.view.findByRole("button", { name });
+        expect(button.dataset.variant, name).toBe("secondary");
+        expect(button.dataset.size, name).toBe("S");
+      }
     } finally {
       h.view.unmount();
     }

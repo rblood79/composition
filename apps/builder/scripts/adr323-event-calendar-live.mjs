@@ -79,8 +79,9 @@ try {
       (n) => ws.root.typeOf(n) === "Heading" && n.props.slot === "title",
     );
     const shapes = catalogCanvasNodeData(ws.root, view.id).children ?? [];
+    // 일정 chip = 높이 25 (글자 행 21 + 4) 의 둥근 상자 — 이어진 날을 한 상자가 덮는다.
     const bands = shapes
-      .filter((n) => n.type === "box" && n.height === 21 && n.width > 5)
+      .filter((n) => n.type === "box" && n.height === 25 && n.width > 20)
       .map((n) => [n.x, n.y, n.width, n.height]);
     return {
       bands,
@@ -104,12 +105,12 @@ try {
   const heading = preview.locator('.react-aria-EventCalendar [slot="title"]');
   assert.match(await heading.innerText(), /November 2026|2026년 11월/);
   const bands = preview.locator(".schedule-band");
-  assert.equal(await bands.count(), 2);
+  assert.equal(await bands.count(), 1);
   assert.deepEqual(
     await bands.evaluateAll((es) =>
       es.map((e) => e.closest("[data-schedule-day]").dataset.scheduleDay),
     ),
-    ["2026-11-23", "2026-11-24"],
+    ["2026-11-23"],
   );
   results.previewBands = await bands.evaluateAll((es) =>
     es.map((e) => {
@@ -156,6 +157,46 @@ try {
     await preview.locator(".schedule-agenda .react-aria-GridListItem").count(),
     2,
   );
+  await preview.screenshot({ path: out + "/preview-agenda.png" });
+  await preview.getByRole("radio", { name: /^(week|주)$/i }).click();
+  await preview.locator(".schedule-time-grid").waitFor();
+  await preview.screenshot({ path: out + "/preview-week.png" });
+  // Canvas 의 주 · 목록 보기 — 머리의 보기 그룹 선택을 문서에 쓴다.
+  for (const view of ["week", "agenda"]) {
+    await page.evaluate((view) => {
+      const { workspace: ws, commands } = window.__COMPOSITION_CATALOG__;
+      const group = [...ws.root.canvasInputs.values()].find(
+        (n) =>
+          ws.root.typeOf(n) === "ToggleButtonGroup" && n.props.slot === "view",
+      );
+      const target = ws.itemOfRecord(group.id);
+      try {
+        ws.execute(
+          commands.setFields({
+            targets: [target.target],
+            props: { defaultSelectedKeys: { kind: "set", value: [view] } },
+          }),
+        );
+      } catch (error) {
+        throw new Error(
+          JSON.stringify({
+            target,
+            code: error.code,
+            m: error.message,
+            d: error.details ?? error.detail,
+          }),
+        );
+      }
+    }, view);
+    await page.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        ),
+    );
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: out + `/canvas-${view}.png` });
+  }
   assert.deepEqual(errors, []);
   results.passed = true;
 } finally {

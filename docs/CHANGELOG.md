@@ -14,6 +14,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > - [CHANGELOG-2026-H1-archived.md](./CHANGELOG-2026-H1-archived.md) — 2026-02-22 ~ 06-30 (209 엔트리)
 > - [CHANGELOG-2025-archived.md](./CHANGELOG-2025-archived.md) — 2025 + 2026-02-15 이전 in-progress mixed 분량 (2026-05-15 아카이빙)
 
+## [EventCalendar 일정 띠 · 시각 표시 · 모양 정리] - 2026-12-03
+
+### Changed
+
+- 여러 날 일정은 월 보기의 주 행과 주 · 일 보기의 종일 행에서 이어진 띠 하나로 그린다 (전에는 칸마다 끊겨 제목이 반복됐다).
+- 일정은 Gantt 작업 막대와 같은 모양 (일정 색의 옅은 칠 · 둥근 모서리 · 굵은 이름) 으로 그리고, 색 이름은 Gantt 막대와 같은 Badge 색 이름을 쓴다.
+- 월 일정에 시작 시각 (자리가 있을 때), 시간 격자 일정에 시각 범위 (둘째 줄) 를 표시하고, 넘친 일정은 「+N more」 로 적는다.
+- 월 보기의 요일 머리 · 날짜 숫자는 Calendar 와 같은 모양이다 — 가운데 정렬, 오늘은 숫자 아래 점. 주말 칸에 옅은 바탕을 둔다.
+- 주 · 일 보기: 눈금 글자와 가로선을 정시마다 두고 (칸 길이와 무관), 열 제목을 「Mon 23」 형식으로 바꿨다. 종일 행에 이름을 붙였다.
+- 일정 목록은 GridList 의 행 모양 그대로다 — 이름 아래 시각, 앞에 일정 색 점.
+- 머리줄 순서를 오늘 · 이전 · 다음 · 기간 제목 · 보기 전환 · 일정 만들기로 바꾸고 버튼을 Gantt 탐색 도구와 같은 모양 (secondary · S) 으로 맞췄다. 새로 놓는 EventCalendar 의 기본 크기는 880 × 640 이다.
+
+### Fixed
+
+- EventCalendar 머리줄의 이전 · 다음 버튼이 Preview · Publish 에서만 variant · size 없이 그려지던 것 (Canvas 와 다름).
+
 ## [Chart 전체 읽기와 표식 선택 수정] - 2026-12-03
 
 ### Fixed

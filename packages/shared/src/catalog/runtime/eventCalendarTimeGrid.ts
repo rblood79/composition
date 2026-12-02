@@ -1,12 +1,12 @@
 import { DateFormatter, isWeekend, parseDate } from "@internationalized/date";
 import {
+  layoutScheduleDayBands,
   layoutScheduleTimeGrid,
   type ScheduleGridEvent,
 } from "@composition/rendering/schedule/timeGrid";
 import {
   SCHEDULE_DAY_MS,
   scheduleGridEventOf,
-  scheduleSpanOverlaps,
   scheduleWallDay,
   scheduleWallOf,
   type ScheduleSpan,
@@ -16,6 +16,7 @@ import {
   eventCalendarSlotMinutes,
 } from "./eventCalendar";
 import { catalogLocalized } from "./localizedStrings";
+import type { EventCalendarLayout } from "../rule/eventCalendarMetrics";
 import type { CalendarEventRow } from "./eventCalendarSource";
 import type { ScheduleWindowDays } from "./scheduleWindowQuery";
 
@@ -29,7 +30,13 @@ interface TimeGridInput {
   now: Date;
 }
 
+/** 시각 글자 하나 — 가로선과 같은 간격 (`ruleMinutes`) 이다. 첫 눈금의 `label` 은 비어 있다. */
 type Tick = { minute: number; label: string };
+/**
+ * 시각 글자 · 가로선의 간격 (분): 정시마다 (ReUI), 칸이 한 시간보다 길면 칸마다. 칸 길이와 따로
+ * 잡는다 — 60 의 약수가 아닌 칸 (45분) 에서도 글자가 빠지지 않는다.
+ */
+const ruleMinutesOf = (slotMinutes: number) => Math.max(60, slotMinutes);
 const axes = new WeakMap<
   TimeGridInput["props"],
   {
@@ -58,16 +65,19 @@ function timeTicks(
     old.slotMinutes === slotMinutes
   )
     return old.ticks;
+  const hour = new DateFormatter(locale, { hour: "numeric", timeZone: "UTC" });
   const clock = new DateFormatter(locale, {
     hour: "numeric",
     minute: "2-digit",
     timeZone: "UTC",
   });
   const ticks: Tick[] = [];
-  for (let minute = start; minute < end; minute += slotMinutes) {
+  for (let minute = start; minute < end; minute += ruleMinutesOf(slotMinutes)) {
+    const at = new Date(minute * 60_000);
     ticks.push({
       minute: minute - start,
-      label: clock.format(new Date(minute * 60_000)),
+      // 첫 눈금의 글자는 종일 행과 겹쳐 내지 않는다.
+      label: minute === start ? "" : (minute % 60 ? clock : hour).format(at),
     });
   }
   axes.set(props, { locale, start, end, slotMinutes, ticks });
@@ -77,10 +87,18 @@ function timeTicks(
 /** 좌표는 하루의 보이는 시작부터의 분이다. Canvas와 RAC의 같은 열에서 같은 분을 그린다. */
 export function eventCalendarTimeGrid(input: TimeGridInput) {
   const { rows, window, props, locale } = input;
-  const dateLabel = new DateFormatter(locale, {
+  // 열 제목 = 요일 + 날짜 (ReUI 「Mon 6」) — 달은 기간 제목이 갖는다.
+  const weekday = new DateFormatter(locale, {
     weekday: "short",
-    month: "short",
+    timeZone: "UTC",
+  });
+  const dayOfMonth = new DateFormatter(locale, {
     day: "numeric",
+    timeZone: "UTC",
+  });
+  const clock = new DateFormatter(locale, {
+    hour: "numeric",
+    minute: "2-digit",
     timeZone: "UTC",
   });
   const periodLabel = new DateFormatter(locale, {
@@ -113,6 +131,12 @@ export function eventCalendarTimeGrid(input: TimeGridInput) {
   const nowDay = scheduleWallDay(wallNow);
   const nowMinute = (wallNow - nowDay) / 60_000;
   const byKey = new Map(rows.map(({ row }) => [row.key, row]));
+  const spans = new Map(rows.map(({ row, span }) => [row.key, span]));
+  /** 시간 일정 chip 의 둘째 줄 — 「9:00 – 10:00 AM」. */
+  const timeOf = (key: string) => {
+    const span = spans.get(key)!;
+    return clock.formatRange(new Date(span.wallStart), new Date(span.wallEnd));
+  };
   const buckets = new Map<string, ScheduleGridEvent[]>();
   for (const { row, span } of rows) {
     const resource = input.resources ? String(row.resource ?? "") : "";
@@ -128,38 +152,48 @@ export function eventCalendarTimeGrid(input: TimeGridInput) {
       dayEndMinutes: end,
     });
     const banded = new Set(layout.banded);
-    const bandedEvents = events.filter((event) => banded.has(event.key));
+    // 종일 · 여러 날 일정은 열을 가로질러 한 띠다 (월 격자와 같은 줄 배정).
+    const bands = layoutScheduleDayBands(
+      events.filter((event) => banded.has(event.key)),
+      { days: dates, rowLength: Math.max(1, dates.length) },
+    );
     // The layout's items by column, once — not every column filtering every item.
     const byColumn = <T extends { dayIndex: number; key: string }>(
       list: readonly T[],
     ) => {
-      const out = dates.map(() => [] as (T & { row: CalendarEventRow })[]);
+      const out = dates.map(
+        () => [] as (T & { row: CalendarEventRow; time: string })[],
+      );
       for (const item of list)
-        out[item.dayIndex]?.push({ ...item, row: byKey.get(item.key)! });
+        out[item.dayIndex]?.push({
+          ...item,
+          row: byKey.get(item.key)!,
+          time: timeOf(item.key),
+        });
       return out;
     };
     const items = byColumn(layout.items);
     const hidden = byColumn(layout.hidden);
     return dates.map((wall, index) => {
       const day = new Date(wall);
-      const label = dateLabel.format(day);
+      const date = day.toISOString().slice(0, 10);
+      const label = weekday.format(day) + " " + dayOfMonth.format(day);
       return {
         wall,
         resource: input.resources ? resource : undefined,
-        date: day.toISOString().slice(0, 10),
+        date,
+        today: nowDay === wall,
+        weekend: isWeekend(parseDate(date), locale),
+        lines: bands.lines[0] ?? 0,
         label: input.resources
           ? resource ||
             catalogLocalized(EVENT_CALENDAR_WORDS, locale).unassigned
           : label,
         items: items[index]!,
-        allDay: bandedEvents
-          .filter((event) =>
-            scheduleSpanOverlaps(event, {
-              start: wall,
-              end: wall + SCHEDULE_DAY_MS,
-            }),
-          )
-          .map((event) => byKey.get(event.key)!),
+        // 이 열에서 시작하는 띠 — 버튼 하나가 `span` 열을 덮는다.
+        allDay: bands.bands
+          .filter((band) => band.startIndex === index)
+          .map((band) => ({ ...band, row: byKey.get(band.key)! })),
         hidden: hidden[index]!,
         nowMinute:
           nowDay === wall && nowMinute >= start && nowMinute < end
@@ -173,21 +207,33 @@ export function eventCalendarTimeGrid(input: TimeGridInput) {
 
 export type CalendarTimeGrid = ReturnType<typeof eventCalendarTimeGrid>;
 
-/** 공용 머리·종일 행·시간 눈금 치수. 열의 가로 폭은 남은 영역을 균등 분할한다. */
+/**
+ * 공용 머리·종일 행·시간 눈금 치수. 열의 가로 폭은 남은 영역을 균등 분할한다.
+ * 위에서부터: 열 제목 행 (`head`) → 종일 행 (늘 한 줄 이상 — ReUI 「All day」) → 시간 격자 (`top` 부터).
+ * 한 칸 (`slotMinutes`) 이 chip 한 줄 높이다.
+ */
 export function eventCalendarTimeGridMetrics(
   grid: CalendarTimeGrid,
-  font: number,
-  line: number,
+  layout: EventCalendarLayout,
 ) {
-  const bandLines = Math.max(
-    0,
-    ...grid.columns.map(
-      (column) => column.allDay.length + (column.hidden.length ? 1 : 0),
-    ),
-  );
-  const top = line * (1 + bandLines);
-  const minute = line / Math.min(60, grid.slotMinutes);
-  return { gutter: font * 5, top, minute, height: top + grid.minutes * minute };
+  const bandLines = Math.max(0, ...grid.columns.map((column) => column.lines));
+  const hidden = grid.columns.some((column) => column.hidden.length);
+  const lanes = Math.max(1, bandLines + (hidden ? 1 : 0));
+  const head = layout.head;
+  const top = head + layout.top + lanes * layout.lane + 4;
+  const minute = layout.lane / Math.min(60, grid.slotMinutes);
+  return {
+    gutter: layout.gutter,
+    head,
+    /** 종일 띠의 첫 줄 · 넘친 일정 글자 줄의 위치. */
+    bandTop: head + layout.top,
+    hiddenTop: head + layout.top + bandLines * layout.lane,
+    top,
+    minute,
+    /** 가로선의 간격 (분) — 시각 글자 (`ticks`) 와 같다. */
+    ruleMinutes: ruleMinutesOf(grid.slotMinutes),
+    height: top + grid.minutes * minute,
+  };
 }
 
 /**

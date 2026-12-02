@@ -1,14 +1,23 @@
-import { DateFormatter } from "@internationalized/date";
+import { DateFormatter, isWeekend, parseDate } from "@internationalized/date";
 import { layoutScheduleDayBands } from "@composition/rendering/schedule/timeGrid";
-import { scheduleGridEventOf } from "../../collections/scheduleSpan";
-import { EVENT_CALENDAR_METRICS } from "../rule/eventCalendarMetrics";
+import {
+  SCHEDULE_DAY_MS,
+  scheduleGridEventOf,
+} from "../../collections/scheduleSpan";
+import {
+  EVENT_CALENDAR_METRICS,
+  eventCalendarCellMin,
+  eventCalendarLayout,
+} from "../rule/eventCalendarMetrics";
 import {
   catalogEventCalendarInput,
   eventCalendarPeriod,
   eventCalendarSlotMinutes,
   catalogEventCalendarDayEvents,
   catalogEventCalendarViewOf,
+  EVENT_CALENDAR_WORDS,
 } from "./eventCalendar";
+import { catalogLocalized } from "./localizedStrings";
 import { eventCalendarTimeGrid } from "./eventCalendarTimeGrid";
 import { scheduleRowsInWindow } from "./scheduleWindowQuery";
 import type { LocalCalendarRows } from "./eventCalendarLocal";
@@ -74,24 +83,53 @@ export function eventCalendarScene(
           { days: days.map((day) => day.wall), rowLength: 7, maxLines },
         )
       : undefined;
+  const words = catalogLocalized(EVENT_CALENDAR_WORDS, locale);
+  const clock = new DateFormatter(locale, {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "UTC",
+  });
+  const time = (wall: number) => clock.format(new Date(wall));
+  const byKey = new Map(rows.map((entry) => [entry.row.key, entry]));
+  // 띠 하나 = 한 주 안에서 이어진 조각 (시작 칸에서 `span` 칸을 덮는다 — 칸마다 나누지 않는다).
   const cells = days.map((day) => ({
     ...day,
-    lines: [] as { line: number; key: string; text: string; color?: string }[],
+    weekend: isWeekend(parseDate(day.date), locale),
+    bands: [] as {
+      key: string;
+      line: number;
+      span: number;
+      continuesBefore: boolean;
+      continuesAfter: boolean;
+      text: string;
+      /** 하루 안의 시간 일정만 — 시작 시각. */
+      time?: string;
+      color?: string;
+    }[],
     more: 0,
+    moreText: "",
   }));
-  const byKey = grid && new Map(rows.map(({ row }) => [row.key, row]));
   for (const band of grid?.bands ?? []) {
-    const row = byKey!.get(band.key)!;
-    for (let i = band.startIndex; i < band.startIndex + band.span; i++)
-      cells[i]!.lines.push({
-        line: band.line,
-        key: row.key,
-        text: row.label,
-        color: row.color,
-      });
+    const { row, span } = byKey.get(band.key)!;
+    const single =
+      !span.allDay &&
+      band.span === 1 &&
+      !band.continuesBefore &&
+      !band.continuesAfter;
+    cells[band.startIndex]!.bands.push({
+      key: row.key,
+      line: band.line,
+      span: band.span,
+      continuesBefore: band.continuesBefore,
+      continuesAfter: band.continuesAfter,
+      text: row.label,
+      time: single ? time(span.wallStart) : undefined,
+      color: row.color,
+    });
   }
   grid?.more.forEach((count, index) => {
     cells[index]!.more = count;
+    cells[index]!.moreText = count ? words.more(count) : "";
   });
   const date = new DateFormatter(locale, {
     dateStyle: "full",
@@ -104,11 +142,29 @@ export function eventCalendarScene(
   ).map((day) => ({
     ...day,
     title: date.format(new Date(day.wall)),
+    events: day.events.map((event) => {
+      // 그 날의 시각 글자 (ReUI agenda): 종일 · 그 날을 다 덮으면 「All day」, 아니면 그 날 안의 시작 · 끝.
+      const { wallStart, wallEnd, allDay } = event.span;
+      const starts = wallStart >= day.wall;
+      const ends = wallEnd <= day.wall + SCHEDULE_DAY_MS;
+      return {
+        ...event,
+        time:
+          allDay || (!starts && !ends)
+            ? words.allDay
+            : starts && ends
+              ? clock.formatRange(new Date(wallStart), new Date(wallEnd))
+              : starts
+                ? time(wallStart)
+                : "– " + time(wallEnd),
+      };
+    }),
   }));
   const metrics =
     EVENT_CALENDAR_METRICS[
       props.size === "S" || props.size === "L" ? props.size : "M"
     ];
+  const layout = eventCalendarLayout(metrics);
   return {
     input,
     reference,
@@ -123,6 +179,8 @@ export function eventCalendarScene(
     maxLines,
     locale,
     metrics,
+    layout,
+    words,
     refused,
   };
 }
@@ -133,7 +191,7 @@ export function eventCalendarCellHeight(
   height: number,
 ) {
   return Math.max(
-    scene.metrics.line * (scene.maxLines + 1),
-    (height - scene.metrics.line) / (scene.month?.weeks.length ?? 1),
+    eventCalendarCellMin(scene.layout, scene.maxLines),
+    (height - scene.layout.head) / (scene.month?.weeks.length ?? 1),
   );
 }

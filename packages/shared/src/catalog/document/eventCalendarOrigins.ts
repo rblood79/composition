@@ -48,18 +48,22 @@ export const EVENT_CALENDAR_TEMPLATES: readonly LibraryTemplateNode[] = [
     slot: { name: "Events", required: false },
     props: { defaultDate: "2026-11-23", size: "M" },
     layout: { maxWidth: "100%" },
-    visual: { width: 640 },
+    visual: { width: 880 },
   },
   {
+    // 머리줄 순서 (ReUI Event Calendar 대조 2026-12-03): 오늘 · 이전 · 다음 · 기간 제목 — 끝에 보기
+    // 전환과 「일정 만들기」. 버튼은 Gantt 탐색 도구와 같은 저장소 패턴 (secondary Button `S`) 이다
+    // (사용자 결정 2026-12-03 「우리의 디자인 패턴으로 — 컴포넌트의 일관성」).
     ...part("header", "lib:definition:type-frame", {}, [
+      "today",
       "previous",
       "next",
-      "today",
-      "create",
       "title",
+      "spacer",
       "views",
+      "create",
     ]),
-    visual: { gap: 8 },
+    visual: { gap: 4 },
     layout: {
       display: "flex",
       flexDirection: "row",
@@ -67,36 +71,50 @@ export const EVENT_CALENDAR_TEMPLATES: readonly LibraryTemplateNode[] = [
       flexWrap: "wrap",
     },
   },
-  ...(["previous", "next"] as const).flatMap((name) => [
-    part(name, "lib:definition:type-Button", { slot: name }, [name + "-icon"]),
-    part(name + "-icon", "lib:definition:type-Icon", {
-      iconName: name === "previous" ? "chevron-left" : "chevron-right",
-      size: "XS",
+  ...(["previous", "next"] as const).map((name) =>
+    part(name, "lib:definition:origin-component-button", {
+      slot: name,
+      variant: "secondary",
+      size: "S",
+      icon: name === "previous" ? "chevron-left" : "chevron-right",
+      label: "",
     }),
-  ]),
+  ),
   part(
     "today",
     "lib:definition:origin-component-button",
-    { slot: "today", label: "Today" },
+    { slot: "today", variant: "secondary", size: "S", label: "Today" },
     [],
     { label: { ko: "오늘" } },
   ),
   part(
     "create",
     "lib:definition:origin-component-button",
-    { slot: "create", label: "Create event" },
+    {
+      slot: "create",
+      variant: "secondary",
+      size: "S",
+      icon: "plus",
+      label: "Create event",
+    },
     [],
     { label: { ko: "일정 만들기" } },
   ),
   {
     ...part("title", "lib:definition:heading", { slot: "title" }),
     visual: { width: "fit-content" },
+    layout: { marginLeft: "8px" },
+  },
+  {
+    ...part("spacer", "lib:definition:type-frame", {}),
+    layout: { flexGrow: "1", flexShrink: "1", flexBasis: "0px" },
   },
   part(
     "views",
     "lib:definition:type-ToggleButtonGroup",
     {
       slot: "view",
+      size: "S",
       selectionMode: "single",
       disallowEmptySelection: true,
       defaultSelectedKeys: ["month"],
@@ -107,14 +125,14 @@ export const EVENT_CALENDAR_TEMPLATES: readonly LibraryTemplateNode[] = [
     part(
       key,
       "lib:definition:origin-component-togglebutton",
-      { id: key, label },
+      { id: key, label, size: "S" },
       [],
       { label: { ko } },
     ),
   ),
   {
     ...part("view", "lib:definition:type-EventCalendarView", {}),
-    visual: { width: "100%", height: 480, overflow: "auto" },
+    visual: { width: "100%", height: 640, overflow: "auto" },
   },
   part(
     "event",

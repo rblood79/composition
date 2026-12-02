@@ -3,6 +3,7 @@ import {
   useRef,
   type CSSProperties,
   type PointerEvent,
+  type ReactNode,
 } from "react";
 import { Button } from "react-aria-components/Button";
 import type { CalendarEventRow } from "./eventCalendarSource";
@@ -54,7 +55,13 @@ export function ScheduleEventButton({
   columns,
   index,
   label,
+  children,
+  ...data
 }: {
+  children: ReactNode;
+  "data-schedule-band"?: true;
+  "data-continues-before"?: true;
+  "data-continues-after"?: true;
   row: CalendarEventRow;
   gesture: ReturnType<typeof useScheduleDrag>;
   style: CSSProperties;
@@ -166,6 +173,7 @@ export function ScheduleEventButton({
   }
   return (
     <Button
+      {...data}
       ref={button}
       onPointerDownCapture={(event) => {
         began.current.down = { key: row.key, pointer: event.pointerId };
@@ -204,7 +212,7 @@ export function ScheduleEventButton({
       }}
       style={{ ...style, touchAction: access ? "none" : undefined }}
     >
-      {row.label}
+      {children}
       {access?.resize &&
         (["start", "end"] as const).map((edge) => (
           <span

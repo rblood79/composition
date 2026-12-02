@@ -34,6 +34,7 @@ import {
 import { HeadingContext } from "react-aria-components/Heading";
 import { I18nProvider } from "react-aria-components/I18nProvider";
 import { Popover } from "react-aria-components/Popover";
+import { Text } from "react-aria-components/Text";
 import { ToggleButtonGroupContext } from "react-aria-components/ToggleButtonGroup";
 import {
   catalogEventCalendarWindow,
@@ -47,7 +48,15 @@ import {
   eventCalendarScene,
   type EventCalendarScene,
 } from "./eventCalendarScene";
-import { EventCalendarTimeGrid } from "./eventCalendarTimeGrid.components";
+import {
+  EventCalendarTimeGrid,
+  scheduleColorStyle,
+} from "./eventCalendarTimeGrid.components";
+import {
+  EVENT_CALENDAR_CHIP as chip,
+  EVENT_CALENDAR_LIST as list,
+  eventCalendarCellMin,
+} from "../rule/eventCalendarMetrics";
 import {
   editScheduleTarget,
   newScheduleTarget,
@@ -447,7 +456,9 @@ function EventList({
   const days = picked
     ? scene.agenda.filter((day) => day.date === picked)
     : scene.agenda;
-  const { line } = scene.metrics;
+  // 목록은 GridList 의 행 · 구역 머리 모양 그대로다 (`GridList.css` · GridListItem rule) — 일정 색은
+  // 행 앞 표시 자리의 점, 시각은 설명 줄. Canvas 가 같은 값 (`EVENT_CALENDAR_LIST`) 으로 그린다.
+  const clipped: CSSProperties = { overflow: "hidden", whiteSpace: "nowrap" };
   return (
     <GridList
       className="schedule-agenda"
@@ -463,19 +474,47 @@ function EventList({
           }
         }
       }}
-      renderEmptyState={() => text.empty}
+      renderEmptyState={() => (
+        <div
+          style={{
+            padding: `${list.row.padY}px ${list.row.padX}px`,
+            fontSize: list.row.font,
+            lineHeight: list.row.line + "px",
+            color: "var(--fg-muted)",
+          }}
+        >
+          {text.empty}
+        </div>
+      )}
     >
       {days.map((day) => (
         <GridListSection key={day.date} id={day.date}>
-          <GridListHeader style={{ height: line }}>{day.title}</GridListHeader>
-          {day.events.map(({ row }) => (
+          <GridListHeader
+            style={{ ...clipped, top: 0, lineHeight: list.head.line + "px" }}
+          >
+            {day.title}
+          </GridListHeader>
+          {day.events.map((event) => (
             <GridListItem
-              key={row.key}
-              id={day.date + "/" + row.key}
-              textValue={row.label}
-              style={{ height: line }}
+              key={event.row.key}
+              id={day.date + "/" + event.row.key}
+              textValue={event.row.label}
             >
-              {row.label}
+              <span
+                style={{
+                  gridRow: "1 / span 2",
+                  width: list.dot.size,
+                  height: list.dot.size,
+                  marginInlineEnd: list.dot.gap,
+                  borderRadius: "50%",
+                  background: "var(--schedule-color)",
+                  ...scheduleColorStyle(event.row.color),
+                }}
+              />
+              <Text style={clipped}>{event.row.label}</Text>
+              <Text slot="description" style={clipped}>
+                {event.time}
+              </Text>
             </GridListItem>
           ))}
         </GridListSection>
@@ -489,13 +528,7 @@ function Month({
   navigate,
 }: NonNullable<React.ContextType<typeof ViewContext>>) {
   const text = useCatalogLocalized(words);
-  const {
-    cells,
-    input,
-    reference,
-    metrics: { line },
-    maxLines,
-  } = scene;
+  const { cells, input, reference, layout, maxLines } = scene;
   const lookup = useMemo(
     () => new Map(cells.map((cell) => [cell.date, cell])),
     [cells],
@@ -503,6 +536,10 @@ function Month({
   const anchor = useRef<HTMLElement | null>(null);
   const host = useRef<HTMLDivElement>(null);
   const [picked, setPicked] = useState<string>();
+  const chipLine = { height: layout.bar, lineHeight: layout.bar + "px" };
+  // chip 폭이 `timeFrom` 에 못 미치면 0, 넘으면 `size` (chip 안쪽 폭의 % 로 가른다).
+  const timeRoom = (size: number) =>
+    `clamp(0px, calc((100% - ${layout.timeFrom - 2 * chip.pad}px) * 9999), ${size}px)`;
   return (
     <>
       <Calendar
@@ -530,7 +567,7 @@ function Month({
         <CalendarGrid className="schedule-grid" weekdayStyle="short">
           <CalendarGridHeader>
             {(day) => (
-              <CalendarHeaderCell style={{ height: line }}>
+              <CalendarHeaderCell style={{ height: layout.head }}>
                 {day}
               </CalendarHeaderCell>
             )}
@@ -544,30 +581,66 @@ function Month({
                   className="schedule-cell"
                   data-schedule-day={date.toString()}
                   data-schedule-today={cell?.today || undefined}
+                  data-schedule-weekend={cell?.weekend || undefined}
                 >
-                  <span className="schedule-day">{cell?.day ?? date.day}</span>
-                  {cell?.lines.map((event) => (
-                    <span
-                      className="schedule-band"
-                      key={event.key}
-                      data-event-key={event.key}
-                      style={{
-                        top: (event.line + 1) * line,
-                        height: line,
-                        backgroundColor: event.color,
-                      }}
-                    >
-                      {event.text}
-                    </span>
-                  ))}
+                  {cell?.bands.map((band) => {
+                    const start = band.continuesBefore ? 0 : chip.inset;
+                    const end = band.continuesAfter ? 0 : chip.inset;
+                    return (
+                      <span
+                        className="schedule-band"
+                        key={band.key}
+                        data-event-key={band.key}
+                        data-continues-before={
+                          band.continuesBefore || undefined
+                        }
+                        data-continues-after={band.continuesAfter || undefined}
+                        style={{
+                          ...chipLine,
+                          top: layout.cellTop + band.line * layout.lane,
+                          insetInlineStart: start,
+                          width: `calc(${band.span * 100}% - ${start + end}px)`,
+                          ...scheduleColorStyle(band.color),
+                        }}
+                      >
+                        <span className="schedule-title">{band.text}</span>
+                        {band.time && (
+                          <span
+                            className="schedule-time"
+                            style={{
+                              width: timeRoom(layout.timeSlot),
+                              marginInlineStart: timeRoom(chip.gap),
+                            }}
+                          >
+                            {band.time}
+                          </span>
+                        )}
+                      </span>
+                    );
+                  })}
                   {!!cell?.more && (
                     <span
                       className="schedule-more"
-                      style={{ top: maxLines * line }}
+                      style={{
+                        ...chipLine,
+                        top: layout.cellTop + (maxLines - 1) * layout.lane,
+                        insetInline: chip.inset + chip.pad,
+                      }}
                     >
-                      +{cell.more}
+                      {cell.moreText}
                     </span>
                   )}
+                  <span
+                    className="schedule-day"
+                    style={{
+                      top: layout.dayInset,
+                      insetInlineStart: `calc(50% - ${layout.day / 2}px)`,
+                      width: layout.day,
+                      height: layout.day,
+                    }}
+                  >
+                    {cell?.day ?? date.day}
+                  </span>
                 </CalendarCell>
               );
             }}
@@ -583,7 +656,7 @@ function Month({
           }}
           placement="bottom start"
         >
-          <Dialog aria-label={picked}>
+          <Dialog aria-label={picked} style={{ minWidth: 320 }}>
             <EventList scene={scene} picked={picked} />
           </Dialog>
         </Popover>
@@ -601,7 +674,7 @@ export function EventCalendarView({
   const context = useContext(ViewContext);
   if (!context) return null;
   const { scene } = context;
-  const { line, font } = scene.metrics;
+  const { layout } = scene;
   return (
     <div
       {...base}
@@ -609,10 +682,11 @@ export function EventCalendarView({
         {
           ...style,
           "--schedule-weeks": scene.month?.weeks.length,
-          "--schedule-line": line + "px",
-          "--schedule-cell-min": line * (scene.maxLines + 1) + "px",
-          fontSize: font,
-          lineHeight: line + "px",
+          "--schedule-head": layout.head + "px",
+          "--schedule-cell-min":
+            eventCalendarCellMin(layout, scene.maxLines) + "px",
+          fontSize: layout.font,
+          lineHeight: layout.line + "px",
         } as CSSProperties
       }
     >
@@ -628,8 +702,8 @@ export function EventCalendarView({
         >
           <EventCalendarTimeGrid
             grid={scene.timeGrid}
-            line={line}
-            font={font}
+            layout={layout}
+            allDay={scene.words.allDay}
             open={context.open}
             create={context.create}
             drag={context.drag}

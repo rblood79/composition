@@ -6,6 +6,12 @@ import { describe, expect, it } from "vitest";
 
 import { readScheduleSpan } from "../../../collections/scheduleSpan";
 import {
+  EVENT_CALENDAR_CHIP,
+  EVENT_CALENDAR_OFF_DAY_OPACITY,
+} from "../../rule/eventCalendarMetrics";
+import { GANTT_BAR_OPACITY } from "../../rule/ganttBarColors";
+import { GANTT_OFF_DAY } from "../../rule/tableTimeline";
+import {
   catalogEventCalendarDayEvents,
   catalogEventCalendarStep,
   catalogEventCalendarViewOf,
@@ -13,7 +19,10 @@ import {
   eventCalendarPeriod,
   type CatalogEventCalendarInput,
 } from "../eventCalendar";
-import { scheduleEventSlots } from "../eventCalendarTimeGrid";
+import {
+  eventCalendarTimeGrid,
+  scheduleEventSlots,
+} from "../eventCalendarTimeGrid";
 
 const NOW = new Date("2026-11-28T03:00:00Z");
 const reference = (input: CatalogEventCalendarInput, now?: Date) =>
@@ -247,5 +256,51 @@ describe("일정 Button 자리 (React key)", () => {
       ["a", 0],
       ["y", 3],
     ]);
+  });
+});
+
+describe("시간 격자의 시각 눈금", () => {
+  const labels = (slotDuration: number, dayStartHour = 9, dayEndHour = 17) =>
+    eventCalendarTimeGrid({
+      rows: [],
+      window: { from: "2026-11-23", until: "2026-11-24" },
+      locale: "en-US",
+      timeZone: "UTC",
+      resources: false,
+      props: { slotDuration, dayStartHour, dayEndHour },
+      now: new Date("2026-11-23T00:00:00Z"),
+    }).ticks.map((tick) => [tick.minute, tick.label]);
+
+  // 눈금 글자는 칸 길이와 따로 정시마다 선다 — 60 의 약수가 아닌 칸 (45분) 에서도 빠지지 않는다.
+  it.each([15, 30, 45, 60])("칸 %i분: 정시마다 글자", (slot) => {
+    expect(labels(slot)).toEqual([
+      [0, ""], // 첫 눈금은 종일 행과 겹쳐 글자를 내지 않는다
+      [60, "10 AM"],
+      [120, "11 AM"],
+      [180, "12 PM"],
+      [240, "1 PM"],
+      [300, "2 PM"],
+      [360, "3 PM"],
+      [420, "4 PM"],
+    ]);
+  });
+
+  it("한 시간보다 긴 칸은 칸마다 — 정시가 아니면 분까지", () => {
+    expect(labels(90, 9, 15)).toEqual([
+      [0, ""],
+      [90, "10:30 AM"],
+      [180, "12 PM"],
+      [270, "1:30 PM"],
+    ]);
+  });
+});
+
+// 일정 chip 의 칠 · 주말 바탕은 Gantt 작업 막대 · 주말 본문과 같은 값이다 (rule 은 색 표를 import 하지
+// 못해 칠 값만 적어 둔다 — 여기서 대조).
+describe("일정 chip = Gantt 작업 막대의 칠", () => {
+  it("칠 · 모서리 단계 · 주말 바탕", () => {
+    expect(EVENT_CALENDAR_CHIP.tint).toBe(GANTT_BAR_OPACITY.base);
+    expect(EVENT_CALENDAR_CHIP.radius).toBe(4);
+    expect(EVENT_CALENDAR_OFF_DAY_OPACITY).toBe(GANTT_OFF_DAY.bodyOpacity);
   });
 });
