@@ -315,14 +315,29 @@ function withPatchFields(
   previous: DescendantPatchFields | undefined,
 ): DescendantOverride {
   if (!previous) return list;
-  const { address: _address, kind: _kind, childIds: _childIds, ...fields } =
-    previous as DescendantPatchFields & {
-      address?: unknown;
-      kind?: unknown;
-      childIds?: unknown;
-    };
+  const {
+    address: _address,
+    kind: _kind,
+    childIds: _childIds,
+    ...fields
+  } = previous as DescendantPatchFields & {
+    address?: unknown;
+    kind?: unknown;
+    childIds?: unknown;
+  };
   return { ...fields, ...list };
 }
+/**
+ * The write a scope holds under `key` — its own key only. A key named after an `Object.prototype`
+ * member (`constructor` · `toString`) is not a write the scope holds: reading it plainly gave the
+ * inherited function as the "previous write", an inverse the undo then refused (invariants F1).
+ */
+function ownWrite<T>(scope: object, key: string): T | undefined {
+  return Object.hasOwn(scope, key)
+    ? ((scope as Record<string, T>)[key] as T)
+    : undefined;
+}
+
 function requireNode(value: CatalogEntry | undefined, id: string): NodeEntry {
   if (value?.kind !== "node")
     throw new CatalogValidationError("NODE_REQUIRED", id);
@@ -409,8 +424,7 @@ export class CatalogStage implements CatalogReader {
       (entry) => entry.kind === "definition" && entry.templateRootId === id,
     );
     const definition = found.values().next().value as
-      | EntryId<"definition">
-      | undefined;
+      EntryId<"definition"> | undefined;
     if (definition) return definition;
     // ADR-282: an unlocked origin's copy root (its override owns it).
     const owner = this.ownerOf(id);
@@ -510,6 +524,9 @@ export class CatalogStage implements CatalogReader {
       this.structural = true;
       return;
     }
+    // (`__proto__` is no key a record can hold: assigning it replaces the scope's prototype.)
+    if ("key" in op && op.key === "__proto__")
+      throw new CatalogValidationError("UNKNOWN_FIELD", op.key);
     if (op.kind === "patchDefinitionOverride") {
       const entry = this.get(op.id);
       if (entry?.kind !== "definitionOverride")
@@ -522,7 +539,7 @@ export class CatalogStage implements CatalogReader {
         op.scope === "stateRules"
           ? (entry.stateRules[op.state!] ?? {})
           : entry[op.scope];
-      const previousWrite = prior[op.key as keyof typeof prior];
+      const previousWrite = ownWrite(prior, op.key);
       this.inverse.unshift({
         ...op,
         write: previousWrite ?? { kind: "remove" },
@@ -579,7 +596,7 @@ export class CatalogStage implements CatalogReader {
       const prior = (layer[scope] ?? {}) as Record<string, WriteValue<unknown>>;
       this.inverse.unshift({
         ...op,
-        write: prior[op.key] ?? { kind: "remove" },
+        write: ownWrite(prior, op.key) ?? { kind: "remove" },
       } as CatalogOperation);
       const nextScope = { ...prior };
       if (op.write.kind === "remove") delete nextScope[op.key];
@@ -600,7 +617,9 @@ export class CatalogStage implements CatalogReader {
       const prior = node.layout ?? {};
       this.inverse.unshift({
         ...op,
-        write: prior[op.key] ?? { kind: "remove" },
+        write: ownWrite<WriteValue<LayoutWriteValue>>(prior, op.key) ?? {
+          kind: "remove",
+        },
       });
       const next = { ...prior } as Record<string, WriteValue<LayoutWriteValue>>;
       if (op.write.kind === "remove") delete next[op.key];
@@ -623,7 +642,7 @@ export class CatalogStage implements CatalogReader {
             ? "visual"
             : "sizing";
       const prior = node[scope];
-      const previousWrite = prior[op.key as keyof typeof prior];
+      const previousWrite = ownWrite(prior, op.key);
       this.inverse.unshift({
         ...op,
         write: previousWrite ?? { kind: "remove" },
@@ -760,7 +779,9 @@ export function applyCatalogTransaction(
           ? ownedChildren(old)
           : [],
       );
-      return (ownedChildren(entry) as string[]).filter((child) => !had.has(child));
+      return (ownedChildren(entry) as string[]).filter(
+        (child) => !had.has(child),
+      );
     });
     while (stack.length) {
       const id = stack.pop()!;

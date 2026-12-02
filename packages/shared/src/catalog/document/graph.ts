@@ -2049,7 +2049,7 @@ export class CatalogGraph {
     richTextHost = false,
   ): void {
     for (const [key, write] of Object.entries(props)) {
-      const type = accepts[key];
+      const type = Object.hasOwn(accepts, key) ? accepts[key] : undefined;
       if (
         !type &&
         write.kind === "set" &&
@@ -2140,7 +2140,7 @@ export class CatalogGraph {
     at: string,
   ): void {
     for (const [key, value] of Object.entries(props)) {
-      const type = accepts[key];
+      const type = Object.hasOwn(accepts, key) ? accepts[key] : undefined;
       if (!type)
         throw new CatalogValidationError("PROP_NOT_ACCEPTED", `${at}.${key}`);
       if (!propValueMatches(value, type))

@@ -29,20 +29,29 @@ const LANE_TOLERANCE = 1;
 /** An item's margin box on the column axis: top margin, box height, bottom margin. */
 export type WaterfallExtent = readonly [number, number, number];
 
-/** The column of each item, in order (the engine's `masonry_lanes`). */
+/**
+ * The column of each item, in order (the engine's `masonry_lanes`). The column heights are summed
+ * in f32 like the engine's (`Math.fround` after each step): in f64 a 1px difference could land on
+ * either side of the tie tolerance from the engine's, putting a card in another column on the
+ * Canvas than in the Preview (invariants F5).
+ */
 export function catalogWaterfallLanes(
   extents: readonly WaterfallExtent[],
   columns: number,
   rowGap: number,
 ): number[] {
+  const f32 = Math.fround;
   const heights = new Array<number>(Math.max(1, columns)).fill(0);
   return extents.map(([top, height, bottom]) => {
-    const min = Math.min(...heights);
+    const limit = f32(Math.min(...heights) + LANE_TOLERANCE);
     const lane = Math.max(
       0,
-      heights.findIndex((value) => value <= min + LANE_TOLERANCE),
+      heights.findIndex((value) => value <= limit),
     );
-    heights[lane] += top + height + bottom + rowGap;
+    heights[lane] = f32(
+      f32(f32(f32(heights[lane]! + f32(top)) + f32(height)) + f32(bottom)) +
+        f32(rowGap),
+    );
     return lane;
   });
 }

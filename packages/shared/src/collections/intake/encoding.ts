@@ -230,7 +230,13 @@ function isCanonical(encoding: FieldEncoding, value: unknown): boolean {
     case "numberText":
       return typeof value === "number" && Number.isFinite(value);
     case "bigInt":
-      return typeof value === "string" && DIGITS.test(value);
+      // (Its own normal form only — "007" · "-0" are read through `BigInt` like the text path,
+      //  and leave as a valid JSON literal — invariants F4.)
+      return (
+        typeof value === "string" &&
+        DIGITS.test(value) &&
+        BigInt(value).toString() === value
+      );
     default:
       // (날짜 표현의 원본은 숫자 · 숫자만인 글자 · 배열이라 ISO 글자와 겹치지 않는다.)
       return isIsoDateText(value);
@@ -340,8 +346,9 @@ export function writeEncoded(
         ? String(stored)
         : stored;
     case "bigInt":
+      // (A value stored before its read normalized — "007" — still leaves as a JSON literal.)
       if (typeof stored === "string" && DIGITS.test(stored))
-        return rawJsonNumber(stored);
+        return rawJsonNumber(BigInt(stored).toString());
       return stored;
     case "dateParts": {
       const parts = datePartsOf(stored);
