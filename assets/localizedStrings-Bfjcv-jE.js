@@ -1,1 +1,0 @@
-import{pi as e}from"./aria-runtime-DCCv8NbA.js";function t(e,t){return e[t.split(`-`)[0]??`en`]??e.en}function n(n){return t(n,e().locale)}export{n,t};
