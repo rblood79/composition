@@ -11,7 +11,7 @@
     }
   },
   "scripts": {
-    "type-check": "tsc --noEmit",
+    "type-check": "node ../../scripts/tsc-native.mjs --noEmit",
     "test": "vitest run",
     "lint": "eslint src/"
   },

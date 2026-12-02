@@ -2169,7 +2169,9 @@ function SeriesRechartsChart({
             fillOpacity={0.85}
             paddingAngle={radial ? 0 : pieShape.padAngle}
             {...(props.showTooltip
-              ? { shape: activeArc(SliceShape ?? Sector) }
+              ? {
+                  shape: SliceShape ? activeArc(SliceShape) : activeArc(Sector),
+                }
               : SliceShape
                 ? { shape: SliceShape }
                 : {})}

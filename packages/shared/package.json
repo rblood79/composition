@@ -57,7 +57,7 @@
     "./components/TagGroup": "./src/components/TagGroup.ts"
   },
   "scripts": {
-    "type-check": "tsc --noEmit",
+    "type-check": "node ../../scripts/tsc-native.mjs --noEmit",
     "clean": "rm -rf dist",
     "lint": "eslint src/",
     "test": "vitest run"
