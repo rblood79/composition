@@ -1,5 +1,8 @@
 import { CHART_ARC_WIDTH_DEFAULT, isChartArcWidthType } from "./arcWidth";
 import { CHART_DEFAULT_PROPS } from "./computeChartScene";
+import { CHART_BRUSH_TYPES } from "./brushKinds";
+
+export { chartBrushMode, chartSyncGroup } from "./brushKinds";
 import type {
   ChartProps,
   ChartType,
@@ -222,33 +225,6 @@ const NO_HIGHLIGHT: ReadonlySet<ChartType> = new Set([
   // 표시점은 한 색 (reaviz `MapMarker` — 강조할 항목 없음).
   "map",
 ]);
-const BRUSH_TYPES: ReadonlySet<ChartType> = new Set([
-  "line",
-  "area",
-  "bar",
-  "candlestick",
-]);
-/** 범위 선택 방식 — 읽는 종류 (`brush` 옵션이 있는 종류) 이고 select · zoom 일 때만, 아니면 null. */
-export function chartBrushMode(
-  props: Pick<ChartProps, "chartType" | "brush">,
-): "select" | "zoom" | null {
-  return BRUSH_TYPES.has(props.chartType) &&
-    (props.brush === "select" || props.brush === "zoom")
-    ? props.brush
-    : null;
-}
-
-/** 동기화 묶음 이름 — 읽는 종류이고 비어 있지 않을 때만, 아니면 "". */
-export function chartSyncGroup(
-  props: Pick<ChartProps, "chartType" | "syncId">,
-): string {
-  return BRUSH_TYPES.has(props.chartType) &&
-    typeof props.syncId === "string" &&
-    props.syncId.trim() !== ""
-    ? props.syncId
-    : "";
-}
-
 /**
  * 범례 · 값 이름표를 그리는 family 종류 (2026-11-16 /fix). 시리즈 7 종은 전부 읽어 여기 적지 않는다 (binding
  * `visibleWhen` 이 시리즈 종류를 따로 더한다). 나머지 family 는 그리지 않는다 — 기본값도 `showLegend: false` 다.
@@ -313,7 +289,7 @@ function withCommonOptions(row: ChartDescriptor): ChartDescriptor {
   const extra: (keyof ChartProps & string)[] = [
     ...(GRID_FAMILY.has(row.chartType) ? (["showGrid"] as const) : []),
     ...(NO_HIGHLIGHT.has(row.chartType) ? [] : ["highlight" as const]),
-    ...(BRUSH_TYPES.has(row.chartType) ? (["brush", "syncId"] as const) : []),
+    ...(CHART_BRUSH_TYPES.has(row.chartType) ? (["brush", "syncId"] as const) : []),
     ...(LEGEND_FAMILY.has(row.chartType)
       ? (["showLegend", "legendPosition"] as const)
       : []),

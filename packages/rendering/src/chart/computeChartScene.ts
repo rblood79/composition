@@ -19,10 +19,12 @@ import { buildLegend } from "./legend";
 import type { LegendEntry } from "./legend";
 import {
   CHART_BUDGET_DEFAULTS,
+  markColorIndex,
   mergeBudgetMetrics,
   polarCenterY,
   polarGeometry,
 } from "./budget";
+import { chartBrushMode, chartSyncGroup } from "./brushKinds";
 import type { ChartBudgetMetrics } from "./budget";
 import {
   CHART_TICK_COUNT,
@@ -86,7 +88,9 @@ import {
   buildPolarBandTooltip,
   buildRingTooltip,
   buildRadialTooltip,
+  chartTooltipTargets,
 } from "./tooltip";
+import type { TooltipScene } from "./types";
 import type { StackMode } from "./series";
 import type {
   ChartDiagnostic,
@@ -97,6 +101,7 @@ import type {
   ChartPaintRole,
   ChartScene,
   ChartSize,
+  ChartTarget,
   ChartType,
   Mark,
   Rect,
@@ -187,6 +192,48 @@ interface PolarSceneInput {
  * radar 는 **범주가 각도 · 값이 반지름**, radial 은 **범주가 링 · 값이 각도**다.
  * 둘의 축 구성이 갈리므로 (radar 만 스포크·동심 격자를 갖는다) 여기서 나뉜다.
  */
+/**
+ * ADR-327 Phase 2 — 기존 7 종류가 hover · 키보드 대상 (`ChartScene.targets`) 을 내는가. family
+ * (`families/category/common.ts`) 와 같은 조건 (툴팁 · 범위 선택 · 동기화) + 선택 · 규칙 (Decision 13 — `interactive`,
+ * 선택을 켠 Chart). Canvas 는 대상을 읽지 않는다.
+ */
+export function chartWantsTargets(props: ChartProps): boolean {
+  return (
+    props.showTooltip ||
+    props.interactive === true ||
+    props.selectionMode === "single" ||
+    props.selectionMode === "multiple" ||
+    chartBrushMode(props) !== null ||
+    chartSyncGroup(props) !== "" ||
+    // 배경 막대 (reaviz `GuideBar` — 가리킨 범주에만) 는 툴팁 없이도 보인다.
+    (props.chartType === "bar" && chartBarStyle(props).guide)
+  );
+}
+
+/**
+ * 툴팁 띠 → 대상 (범주의 원본 행 = 격자의 `rowsAt`). 띠가 없으면 대상 없음. 직교 띠는 그림 영역 안으로 자른다 — 선 · 면의
+ * 끝 띠는 축 끝에서 반 칸 밖까지 가는데, 지금 hover (Recharts) 는 그림 밖에서 아무것도 가리키지 않는다.
+ */
+function bandTargets(
+  hover: TooltipScene | null,
+  grid: SeriesGrid,
+  plot?: Rect,
+): Pick<ChartScene, "targets"> {
+  if (!hover) return {};
+  const targets = chartTooltipTargets(hover, (ci) => grid.rowsAt?.[ci] ?? []);
+  if (plot)
+    for (const target of targets) {
+      const r = target.rect;
+      if (!r) continue;
+      const x0 = Math.max(r.x, plot.x);
+      const y0 = Math.max(r.y, plot.y);
+      const x1 = Math.min(r.x + r.w, plot.x + plot.w);
+      const y1 = Math.min(r.y + r.h, plot.y + plot.h);
+      target.rect = { x: x0, y: y0, w: r2(Math.max(0, x1 - x0)), h: r2(Math.max(0, y1 - y0)) };
+    }
+  return { targets };
+}
+
 function computePolarScene(
   props: ChartProps,
   grid: SeriesGrid,
@@ -338,9 +385,15 @@ function computePolarScene(
           legendFontSize: metrics.legendFontSize,
         })
       : null,
-    tooltip: !props.showTooltip
-      ? null
-      : radialRings.length > 0
+    ...polarHover(),
+    empty: false,
+    ...(diagnostics.length > 0 ? { diagnostics } : {}),
+  };
+
+  function polarHover(): Pick<ChartScene, "tooltip" | "targets"> {
+    if (!chartWantsTargets(props)) return { tooltip: null };
+    const hover =
+      radialRings.length > 0
         ? buildRingTooltip({
             rings: radialRings,
             seriesKeys: grid.series.map((series) =>
@@ -355,10 +408,12 @@ function computePolarScene(
             center,
             seriesCount: metrics.seriesCount,
             formatValue: input.formatValue,
-          }),
-    empty: false,
-    ...(diagnostics.length > 0 ? { diagnostics } : {}),
-  };
+          });
+    return {
+      tooltip: props.showTooltip ? hover : null,
+      ...bandTargets(hover, grid),
+    };
+  }
 }
 
 /** 역할 경고를 scene 진단 뒤에 붙인다 (없으면 그대로 — 같은 입력의 scene 무변경). */
@@ -406,8 +461,13 @@ export function computeChartScene(
   rows: readonly ChartRow[],
   size: ChartSize,
   inputMetrics: ChartMetrics = CHART_DEFAULT_METRICS,
+  /**
+   * ADR-327 Phase 2 — DOM host 의 창 (뷰 상태 — ADR-211 · 216). Canvas 는 주지 않는다 (창 시작 0). 대상의 자리가 DOM 이
+   * 그린 창과 같아야 한다.
+   */
+  view?: { windowStart?: number; windowEnd?: number },
 ): ChartScene {
-  const scene = computeSceneOf(inputProps, rows, size, inputMetrics);
+  const scene = computeSceneOf(inputProps, rows, size, inputMetrics, view);
   // ADR-327 Decision 3 · 4 — key 열 (`idKey`) 을 고르거나 선택을 켠 Chart 만: 행 key 중복 진단 · 대상의 선택 key.
   //   둘 다 없으면 scene 그대로 (HC1).
   if (
@@ -429,6 +489,7 @@ function computeSceneOf(
   rows: readonly ChartRow[],
   size: ChartSize,
   inputMetrics: ChartMetrics,
+  view?: { windowStart?: number; windowEnd?: number },
 ): ChartScene {
   const metrics = withChartPropMetrics(inputMetrics, inputProps);
   // ADR-312 Decision 8 — 값이 없는 역할은 기본 열 이름으로 읽는다 (역할 표 한 곳 — 두 consumer 공통).
@@ -480,7 +541,8 @@ function computeSceneOf(
   const model = resolveChartModel(rows, props, {
     size,
     metrics,
-    windowStart: 0,
+    windowStart: view?.windowStart ?? 0,
+    ...(view?.windowEnd !== undefined ? { windowEnd: view.windowEnd } : {}),
   });
   const { presentation, input, diagnostics } = model;
   // 마크 · 축 · tooltip 은 **visible** 격자에서, domain (`ticks`) 은 transformed 에서 (layout).
@@ -584,16 +646,22 @@ function computeSceneOf(
             legendFontSize: metrics.legendFontSize,
           })
         : null,
-      tooltip:
-        props.showTooltip && pie.hit
-          ? buildRadialTooltip({
-              grid,
-              slices: pie.hit.slices,
-              seriesCount: metrics.seriesCount,
-              center: pie.hit.center,
-              formatValue,
-            })
-          : null,
+      ...(() => {
+        const hover =
+          chartWantsTargets(props) && pie.hit
+            ? buildRadialTooltip({
+                grid,
+                slices: pie.hit.slices,
+                seriesCount: metrics.seriesCount,
+                center: pie.hit.center,
+                formatValue,
+              })
+            : null;
+        return {
+          tooltip: props.showTooltip ? hover : null,
+          ...bandTargets(hover, grid),
+        };
+      })(),
       empty: false,
       ...withDiagnostics,
     };
@@ -883,23 +951,89 @@ function computeSceneOf(
           legendFontSize: metrics.legendFontSize,
         })
       : null,
-    // ADR-217 — 산점도의 hover 는 DOM (Recharts `Scatter` 점 단위) 몫 — scene tooltip 은 없다.
-    tooltip:
-      props.showTooltip && props.chartType !== "scatter"
-        ? buildBandTooltip({
+    // ADR-217 — 산점도의 툴팁은 점 하나 (scene tooltip 은 없다) — 대상이 점이다 (ADR-327 Phase 2).
+    ...(() => {
+      if (!chartWantsTargets(props)) return { tooltip: null };
+      if (props.chartType === "scatter")
+        return {
+          tooltip: null,
+          targets: scatterTargets(
             grid,
-            stackMode,
             band,
-            plot,
-            orientation: props.orientation,
-            seriesCount: metrics.seriesCount,
+            value,
+            props,
+            metrics.pointRadius,
             formatValue,
-          })
-        : null,
+          ),
+        };
+      const hover = buildBandTooltip({
+        grid,
+        stackMode,
+        band,
+        plot,
+        orientation: props.orientation,
+        seriesCount: metrics.seriesCount,
+        formatValue,
+        // 막대 줄의 색 = 그린 막대의 색 (범주색 · 강조 밖 neutral — DOM 막대 `Cell` 과 같은 식).
+        ...(props.chartType === "bar"
+          ? {
+              colorIndexOf: (si: number, ci: number) =>
+                markColorIndex(
+                  grid,
+                  ci,
+                  grid.series[si].seriesIndex,
+                  props.colorBy === "category",
+                  metrics.seriesCount,
+                ),
+            }
+          : {}),
+      });
+      return {
+        tooltip: props.showTooltip ? hover : null,
+        ...bandTargets(hover, grid, plot),
+      };
+    })(),
     empty: false,
     ...(windowTrack ? { windowTrack } : {}),
     ...withDiagnostics,
   };
+}
+
+/**
+ * ADR-327 Phase 2 — 산점도의 대상 = 점 하나 (행 하나 — ADR-217). 판정은 DOM 의 지금 점 hover 그대로: 그린 반지름
+ * + 4 px 안의 가장 가까운 점 (`reach`). 줄 = 그 시리즈 이름 · 값.
+ */
+function scatterTargets(
+  grid: SeriesGrid,
+  band: Parameters<typeof seriesAxialPoints>[2],
+  value: Parameters<typeof seriesAxialPoints>[3],
+  props: ChartProps,
+  pointRadius: number,
+  formatValue: (raw: number) => string,
+): ChartTarget[] {
+  const targets: ChartTarget[] = [];
+  grid.series.forEach((series, si) => {
+    for (const point of seriesAxialPoints(grid, si, band, value)) {
+      const at = toScreen(props.orientation, point);
+      const ci = point.categoryIndex;
+      targets.push({
+        id: `point-${si}-${ci}`,
+        x: at.x,
+        y: at.y,
+        reach: pointRadius + 4,
+        rows: grid.rowsAt?.[ci] ?? [],
+        title: grid.categories[ci] ?? "",
+        entries: [
+          {
+            label: seriesLabel(series, "series"),
+            text: formatValue(point.raw),
+            series: series.seriesIndex,
+          },
+        ],
+      });
+    }
+  });
+  return targets;
 }
 
 /** 선 · 면은 범주 축 끝에서 끝까지 그린다 (`edgeBand`) — 막대 · 산점도는 칸 가운데 그대로. */

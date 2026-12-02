@@ -11,7 +11,15 @@
  *   세로 안내선과 강조 시리즈의 값을 그린다 — ztd 는 받은 차트에 툴팁을 띄운다 (편차: 툴팁 대신 안내선 ·
  *   값 글자 — 차트 종류 (Recharts · family host) 와 무관하게 같은 표시).
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type {
   ComponentType,
   CSSProperties,
@@ -19,7 +27,6 @@ import type {
   PointerEvent,
 } from "react";
 import { Button as AriaButton } from "react-aria-components";
-import { useActiveTooltipDataPoints, useIsTooltipActive } from "recharts";
 import { plotLine, rowCategoryLabel } from "@composition/rendering";
 import type {
   ChartProps,
@@ -462,6 +469,13 @@ export const CHART_MARK_LINE = {
 /** hover 한 범주의 막대 밝기 배율 (reaviz `Bar` 의 `activeBrightness` — 칠을 한 단계 밝게). */
 export const CHART_ACTIVE_BAR_BRIGHTNESS = 1.2;
 
+/**
+ * ADR-327 Phase 2 — 기존 7 종류 host 가 가리킨 범주 (공용 대상 hook `useChartTargets` 가 정한다 — Recharts `Tooltip`
+ * 을 쓰지 않는다). 막대 밝기 · 배경 막대 · 호 밝기가 읽는다 — 큰 Recharts 트리를 다시 만들지 않고 읽는 컴포넌트만
+ * 다시 그린다.
+ */
+export const ChartActiveCategory = createContext<number | null>(null);
+
 /** 막대 표시 값 (`data-chart-bar`) — 차트 고유 id + 범주 자리. 막대 shape 와 밝히는 규칙이 같은 식을 쓴다. */
 export const chartBarMark = (scope: string, categoryIndex: number) =>
   `${scope}-${categoryIndex}`;
@@ -484,9 +498,7 @@ export function ChartActiveBars({
   scope: string;
   region: { x: number; y: number; w: number; h: number };
 }) {
-  const active = useIsTooltipActive();
-  const points = useActiveTooltipDataPoints<{ categoryIndex?: unknown }>();
-  const ci = active ? points?.[0]?.categoryIndex : undefined;
+  const ci = useContext(ChartActiveCategory);
   return (
     <defs data-chart-active-bars="">
       <ChartBrightenFilter id={id} region={region} />
@@ -550,18 +562,38 @@ export function ChartActiveArcs({
 }
 
 /**
- * 가리킨 호 — 평소 모양 (`Shape`) 을 밝기 filter 를 건 `<g>` 로 감싼다 (`ChartActiveArcs` 의 id). Recharts 는
- * 함수 `activeShape` 를 컴포넌트가 아니라 함수로 부른다 — 렌더마다 새 함수여도 다시 붙지 않는다.
+ * 호 모양 — 가리킨 범주 (`ChartActiveCategory`) 의 호면 평소 모양 (`Shape`) 을 밝기 filter 를 건 `<g>` 로 감싼다
+ * (`ChartActiveArcs` 의 id). Recharts 가 element 를 조각마다 props 와 복제한다 — 컴포넌트라 context 를 읽는다.
  */
+function ChartArcShape<P extends object>({
+  filterId,
+  shape: Shape,
+  ...props
+}: {
+  filterId: string;
+  shape: ComponentType<P>;
+} & Record<string, unknown>) {
+  const active = useContext(ChartActiveCategory);
+  const payload = props.payload as { categoryIndex?: unknown } | undefined;
+  const ci =
+    typeof payload?.categoryIndex === "number"
+      ? payload.categoryIndex
+      : props.index;
+  const drawn = <Shape {...(props as P)} />;
+  return active !== null && ci === active ? (
+    <g filter={`url(#${filterId})`} data-chart-active-arc="">
+      {drawn}
+    </g>
+  ) : (
+    drawn
+  );
+}
+
 export function chartActiveSector<P extends object>(
   filterId: string,
   Shape: ComponentType<P>,
 ) {
-  return (props: P) => (
-    <g filter={`url(#${filterId})`} data-chart-active-arc="">
-      <Shape {...props} />
-    </g>
-  );
+  return <ChartArcShape filterId={filterId} shape={Shape} />;
 }
 
 /** 툴팁 한 줄 — 색 띠 (있으면) + 이름 + 값. */

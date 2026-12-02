@@ -165,8 +165,8 @@ it("wrapper, Area 외곽/점 토큰과 native 키보드 tooltip", async () => {
   expect(dot.getAttribute("stroke-width")).toBe("1");
   expect(dot.getAttribute("r")).toBe("4");
   expect(getComputedStyle(dot).fontFamily).toBe("monospace");
-  const application = host.querySelector<SVGSVGElement>(
-    'svg[role="application"]',
+  const application = host.querySelector<HTMLElement>(
+    '[data-chart-targets]',
   )!;
   expect(application).toBeTruthy();
   expect(application.getAttribute("tabindex")).toBe("0");

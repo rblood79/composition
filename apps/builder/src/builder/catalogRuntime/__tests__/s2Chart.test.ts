@@ -76,8 +76,15 @@ describe("S2 §4.1 Chart — 툴팁 값 = S2 Tooltip", () => {
       "packages/shared/src/components/chart/chartInteraction.tsx",
     );
     expect(shared.match(/\.\.\.CHART_TOOLTIP_SURFACE/g)?.length).toBe(1);
-    expect(recharts.match(/<ChartTooltip\b/g)?.length).toBe(2);
-    expect(family.match(/<ChartTooltip\b/g)?.length).toBe(1);
+    // ADR-327 Phase 2 — 두 host 가 공용 대상 툴팁 (`ChartTargetTooltip` — 안에서 `ChartTooltip` 하나) 을 그린다.
+    const targets = read(
+      "packages/shared/src/components/chart/chartTargets.tsx",
+    );
+    expect(targets.match(/<ChartTooltip\b/g)?.length).toBe(1);
+    for (const source of [recharts, family]) {
+      expect(source.match(/<ChartTooltip\b/g)).toBeNull();
+      expect(source.match(/<ChartTargetTooltip\b/g)?.length).toBe(1);
+    }
     for (const source of [recharts, family])
       expect(source).not.toMatch(/react-aria-Chart-tooltip/);
     for (const source of [recharts, family]) {

@@ -324,23 +324,23 @@ describe("ADR-306 Phase 6 — candlestick (family host) · 보내기", () => {
     const { joinChartSync } = await import("./chartInteraction");
     const got: (string | null)[] = [];
     const leave = joinChartSync("g2", (label) => got.push(label));
-    const wrapper = host!.querySelector<HTMLElement>(".recharts-wrapper")!;
+    // (ADR-327 Phase 2 — the chart box takes the pointer: the shared target hook names the band.)
+    const wrapper = host!.querySelector<HTMLElement>("[data-chart-targets]")!;
     const box = wrapper.getBoundingClientRect();
     const thu = scene.axes
       .find((a) => a.axis === "x")!
       .ticks.find((t) => t.text === "Thu")!;
-    for (const type of ["mouseenter", "mousemove"])
-      wrapper.dispatchEvent(
-        new MouseEvent(type, {
-          bubbles: true,
-          clientX: box.left + thu.x,
-          clientY: box.top + scene.plot.y + scene.plot.h / 2,
-        }),
-      );
+    wrapper.dispatchEvent(
+      new PointerEvent("pointermove", {
+        bubbles: true,
+        clientX: box.left + thu.x,
+        clientY: box.top + scene.plot.y + scene.plot.h / 2,
+      }),
+    );
     await vi.waitFor(() => expect(got).toContain("Thu"));
     // 판독 MEDIUM-1 — 그림 밖 (왼쪽 축 글자 자리) 으로 나가면 첫 범주 (Mon) 가 아니라 null.
     wrapper.dispatchEvent(
-      new MouseEvent("mousemove", {
+      new PointerEvent("pointermove", {
         bubbles: true,
         clientX: box.left + 2,
         clientY: box.top + scene.plot.y + scene.plot.h / 2,

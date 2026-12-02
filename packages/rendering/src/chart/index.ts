@@ -247,6 +247,7 @@ export {
   buildPolarBandTooltip,
   buildRadialTooltip,
   buildRingTooltip,
+  chartTooltipTargets,
   hitTooltipBand,
   seriesGoalEntry,
 } from "./tooltip";
@@ -271,6 +272,7 @@ export {
   CHART_TICK_COUNT,
   computeChartScene,
   chartEdgeToEdge,
+  chartWantsTargets,
   resolveCategoryBand,
   resolveChartLayout,
   chartMetricFontSize,

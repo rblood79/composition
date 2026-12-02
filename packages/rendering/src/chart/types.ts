@@ -343,6 +343,11 @@ export interface ChartProps {
    * key (`ChartTarget.selectKey`) 를 든다 — 없으면 scene 은 지금과 같다 (HC1).
    */
   selectionMode?: "none" | "single" | "multiple";
+  /**
+   * ADR-327 Decision 13 (Phase 2) — 실행 전용 (문서에 없다): DOM host 가 그 Chart 에 대상이 필요하다고 알린다 (선택을
+   * 켰거나 `onAction` 규칙이 있다). 툴팁을 꺼도 scene 이 대상을 낸다 — Canvas 는 주지 않는다.
+   */
+  interactive?: boolean;
   orientation: ChartOrientation;
   stackType: ChartStackType;
   /** line/area 보간 */
@@ -1402,6 +1407,10 @@ export interface ChartTarget {
    * 안이면 위에 그린 대상이 맞는다 (겹친 점 · 포개진 끝점).
    */
   dotR?: number;
+  /**
+   * ADR-327 Phase 2 — 기준점 판정 거리 (px). 없으면 `r + 12`. 산점도의 점 = 그린 반지름 + 4 (지금 DOM 의 점 hover).
+   */
+  reach?: number;
   /** 그린 순서 (클수록 위). 없으면 대상 순서 — 그리는 순서가 대상 순서와 다를 때만 (slope · parallel 의 강조 선). */
   z?: number;
   /**

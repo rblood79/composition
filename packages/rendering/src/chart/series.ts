@@ -64,6 +64,11 @@ export interface SeriesGrid {
    * 자리가 neutral (`CHART_OTHERS_COLOR_INDEX`) 로 칠한다 (`categoryColorIndex`).
    */
   dimmed?: ReadonlySet<number>;
+  /**
+   * ADR-327 Phase 2 — 범주마다 그 범주에 든 원본 행 번호 (격자를 만든 `rows` 의 index). 예산 변환 (창 · 집계 ·
+   * 극값 · 기타) 과 정렬이 범주와 같이 옮긴다 — hover 대상 (`ChartTarget.rows`) 이 읽는다. 없으면 모른다.
+   */
+  rowsAt?: ReadonlyArray<readonly number[]>;
 }
 
 function readField(row: ChartRow, key: string | undefined): unknown {
@@ -225,6 +230,7 @@ export function buildSeriesGrid(
   //   y 결측 gap sentinel 과 다른 정책, breakdown §2.1).
   const parseDimension = resolveDimensionParser(presentation);
   const positions: number[] = [];
+  const rowsAt: number[][] = [];
   const epochIndex = new Map<number, number>();
   let parseFailures = 0;
   // ADR-217 — 산점도는 **행 = 점**: 같은 x 를 합치지 않는다 (같은 x 두 행 = 점 두 개, HC9).
@@ -308,7 +314,8 @@ export function buildSeriesGrid(
   };
   const withExtras = banded || !!goalRef || !!sizeRef || !!labelRef;
 
-  for (const row of rows) {
+  for (let rowIndex = 0; rowIndex < rows.length; rowIndex++) {
+    const row = rows[rowIndex];
     if (!row || typeof row !== "object") continue;
 
     const label = toLabel(readField(row, props.dimension));
@@ -334,6 +341,7 @@ export function buildSeriesGrid(
         categoryIndex.set(label, ci);
       }
     }
+    (rowsAt[ci] ??= []).push(rowIndex);
 
     if (columns) {
       for (const series of orderedSeries) {
@@ -356,12 +364,14 @@ export function buildSeriesGrid(
       categories,
       series: applySeriesConfig(orderedSeries, presentation.seriesConfig),
       hasValues,
+      rowsAt,
     };
   }
-  const sorted = sortByPosition(categories, positions, orderedSeries);
+  const sorted = sortByPosition(categories, positions, orderedSeries, rowsAt);
   return {
     categories: sorted.categories,
     positions: sorted.positions,
+    rowsAt: sorted.rowsAt,
     series: applySeriesConfig(sorted.series, presentation.seriesConfig),
     hasValues,
     parseFailures,
@@ -376,7 +386,8 @@ function sortByPosition(
   categories: readonly string[],
   positions: readonly number[],
   series: readonly SeriesData[],
-): Pick<SeriesGrid, "categories" | "positions" | "series"> {
+  rowsAt: ReadonlyArray<readonly number[]>,
+): Pick<SeriesGrid, "categories" | "positions" | "series" | "rowsAt"> {
   const order = positions
     .map((_, i) => i)
     .sort((a, b) => positions[a] - positions[b]);
@@ -392,12 +403,14 @@ function sortByPosition(
       categories: [...categories],
       positions: [...positions],
       series: [...series],
+      rowsAt,
     };
   const remap = new Map<number, number>();
   order.forEach((oldIndex, newIndex) => remap.set(oldIndex, newIndex));
   return {
     categories: order.map((i) => categories[i]),
     positions: order.map((i) => positions[i]),
+    rowsAt: order.map((i) => rowsAt[i] ?? []),
     series: series.map((sd) => {
       const values = new Map<number, number>();
       for (const [ci, v] of sd.values) values.set(remap.get(ci)!, v);
@@ -1054,6 +1067,9 @@ export function sortCategories(
   return {
     ...grid,
     categories: order.map((ci) => grid.categories[ci]),
+    ...(grid.rowsAt
+      ? { rowsAt: order.map((ci) => grid.rowsAt![ci] ?? []) }
+      : {}),
     series: grid.series.map((sd) => {
       const values = new Map<number, number>();
       for (const [ci, v] of sd.values) values.set(at.get(ci)!, v);

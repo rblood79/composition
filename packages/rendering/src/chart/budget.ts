@@ -471,12 +471,20 @@ export function aggregateBuckets(
     });
     return { ...rest, values, extras: { goal: goals } };
   });
+  const rowsAt = grid.rowsAt;
   return {
     categories,
     series,
     hasValues: series.some((sd) => sd.values.size > 0),
     ...(positionRanges
       ? { positions: positionRanges.map(([t0]) => t0), positionRanges }
+      : {}),
+    ...(rowsAt
+      ? {
+          rowsAt: bounds.map(([a, b]) =>
+            rowsAt.slice(a, b).flatMap((r) => r ?? []),
+          ),
+        }
       : {}),
   };
 }
@@ -600,6 +608,9 @@ export function pickCategories(
     series,
     hasValues: series.some((sd) => sd.values.size > 0),
     ...pickPositions(grid, keep),
+    ...(grid.rowsAt
+      ? { rowsAt: keep.map((ci) => grid.rowsAt![ci] ?? []) }
+      : {}),
   };
 }
 
@@ -717,6 +728,16 @@ export function groupOthers(
     hasValues: series.some((sd) => sd.values.size > 0),
     othersIndex,
     ranking,
+    ...(base.rowsAt && grid.rowsAt
+      ? {
+          rowsAt: [
+            ...base.rowsAt,
+            rest
+              .flatMap((ci) => grid.rowsAt![ci] ?? [])
+              .sort((a, b) => a - b),
+          ],
+        }
+      : {}),
   };
 }
 
@@ -1014,6 +1035,7 @@ export function applyBudget(
         categories: grouped.categories,
         series: grouped.series,
         hasValues: grouped.hasValues,
+        ...(grouped.rowsAt ? { rowsAt: grouped.rowsAt } : {}),
         ...(othersIndex !== null ? { othersIndex } : {}),
       };
     }
@@ -1123,6 +1145,7 @@ export function applyWindow(grid: SeriesGrid, window: ChartWindow): SeriesGrid {
     ...(grid.positionRanges
       ? { positionRanges: grid.positionRanges.slice(start, end) }
       : {}),
+    ...(grid.rowsAt ? { rowsAt: grid.rowsAt.slice(start, end) } : {}),
   };
 }
 

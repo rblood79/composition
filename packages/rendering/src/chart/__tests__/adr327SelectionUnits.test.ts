@@ -458,8 +458,20 @@ describe("ADR-327 §3.1 R1 — a two-series bar: band targets hold the marks (Ph
         (b) => b.rect && x >= b.rect.x && x + w <= b.rect.x + b.rect.w,
       );
     expect(rects.map((r) => bandOf(r.x, r.w))).toEqual([0, 0, 1, 1, 2]);
-    // The 7 kinds give no `targets` today, and a rect carries only its palette slot.
-    expect(scene.targets).toBeUndefined();
+    // Phase 2 — the 7 kinds give a target per band (the hover unit kept), its rows the band's rows.
+    expect(
+      scene.targets?.map((t) => [
+        t.id,
+        t.key,
+        t.rows,
+        // (a bar band lies in the plot — the target's hit rect is the band's.)
+        JSON.stringify(t.rect) === JSON.stringify(bands[Number(t.id.slice(5))].rect),
+      ]),
+    ).toEqual([
+      ["band-0", "Q1", [0, 1], true],
+      ["band-1", "Q2", [2, 3], true],
+      ["band-2", "Q3", [4], true],
+    ]);
     expect(rects.every((r) => !("selectKey" in r))).toBe(true);
   });
 });

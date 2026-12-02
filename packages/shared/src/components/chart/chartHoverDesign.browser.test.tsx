@@ -49,9 +49,9 @@ function mount(type: "area" | "bar" | "line" | "pie" | "radial") {
 
 async function openTooltip() {
   await vi.waitFor(() =>
-    expect(host.querySelector('svg[role="application"]')).toBeTruthy(),
+    expect(host.querySelector('[data-chart-targets]')).toBeTruthy(),
   );
-  host.querySelector<SVGSVGElement>('svg[role="application"]')!.focus();
+  host.querySelector<HTMLElement>('[data-chart-targets]')!.focus();
   await userEvent.keyboard("{ArrowRight}");
   await vi.waitFor(() =>
     expect(host.querySelector(".react-aria-Chart-tooltip")).toBeTruthy(),
@@ -89,7 +89,8 @@ it("면 차트 툴팁 — 제목이 값 줄보다 크고 줄마다 시리즈 색
 it("면 차트 안내선 — 점선 4 4 · 둥근 끝 · 축 색 (고정 회색 아님)", async () => {
   mount("area");
   await openTooltip();
-  const cursor = host.querySelector<SVGElement>(".recharts-tooltip-cursor")!;
+  // (ADR-327 Phase 2 — the guide is the shared target hook's, drawn over the chart.)
+  const cursor = host.querySelector<SVGElement>("[data-chart-interaction] line")!;
   expect(cursor).toBeTruthy();
   const style = getComputedStyle(cursor);
   expect(style.strokeDasharray.replace(/px/g, "").replace(/,\s*/g, " ")).toBe(
@@ -154,7 +155,7 @@ it("막대 차트 둘 — 한 차트를 가리켜도 다른 차트의 막대는 
     </>,
   );
   await vi.waitFor(() =>
-    expect(host.querySelectorAll('svg[role="application"]')).toHaveLength(2),
+    expect(host.querySelectorAll('[data-chart-targets]')).toHaveLength(2),
   );
   await vi.waitFor(() =>
     expect(host.querySelectorAll("[data-chart-bar]").length).toBeGreaterThan(0),
@@ -177,7 +178,7 @@ it("막대 차트 둘 — 한 차트를 가리켜도 다른 차트의 막대는 
   away.style.height = "24px";
   host.append(away);
   await userEvent.hover(away);
-  first.querySelector<SVGSVGElement>('svg[role="application"]')!.focus();
+  first.querySelector<HTMLElement>('[data-chart-targets]')!.focus();
   await userEvent.keyboard("{ArrowRight}");
   await vi.waitFor(() =>
     expect(first.querySelector(".react-aria-Chart-tooltip")).toBeTruthy(),

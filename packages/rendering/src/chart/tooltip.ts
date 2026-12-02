@@ -15,6 +15,7 @@ import type { SeriesGrid, StackMode } from "./series";
 import { bandCenter } from "./marks/line";
 import type {
   ChartOrientation,
+  ChartTarget,
   Rect,
   TooltipBand,
   TooltipEntry,
@@ -36,6 +37,11 @@ export interface BandTooltipInput {
   orientation: ChartOrientation;
   seriesCount: number;
   formatValue?: TooltipValueFormatter;
+  /**
+   * ADR-327 Phase 2 — 줄의 색 자리 (시리즈 자리 · 범주 → 팔레트 번호). 없으면 시리즈 색. 막대는 그린 막대의 색
+   * (`markColorIndex` — 범주색 · 강조 밖 neutral) — DOM host 의 툴팁이 같은 줄을 그린다.
+   */
+  colorIndexOf?: (seriesPosition: number, categoryIndex: number) => number;
 }
 
 /**
@@ -69,14 +75,16 @@ function entriesOf(
   fallbackLabel: string,
   formatValue: TooltipValueFormatter,
   stackMode: StackMode,
+  colorIndexOf?: BandTooltipInput["colorIndexOf"],
 ): TooltipEntry[] {
   const entries: TooltipEntry[] = [];
   grid.series.forEach((series, si) => {
     const v = series.values.get(categoryIndex);
     if (v === undefined) return;
+    const colorIndex = colorIndexOf?.(si, categoryIndex) ?? series.seriesIndex;
     entries.push({
       label: seriesLabel(series, fallbackLabel),
-      colorIndex: series.seriesIndex,
+      colorIndex,
       text: formatValue(v),
     });
     const goal = seriesGoalEntry(
@@ -89,7 +97,7 @@ function entriesOf(
     if (goal)
       entries.push({
         label: goal.label,
-        colorIndex: series.seriesIndex,
+        colorIndex,
         text: formatValue(goal.raw),
       });
   });
@@ -107,7 +115,14 @@ export function buildBandTooltip(input: BandTooltipInput): TooltipScene | null {
 
   const bands: TooltipBand[] = [];
   for (let ci = 0; ci < grid.categories.length; ci++) {
-    const entries = entriesOf(grid, ci, "value", formatValue, input.stackMode);
+    const entries = entriesOf(
+      grid,
+      ci,
+      "value",
+      formatValue,
+      input.stackMode,
+      input.colorIndexOf,
+    );
     if (entries.length === 0) continue;
     const start = band.at(ci) - (band.step - band.bandwidth) / 2;
     const center = bandCenter(band, ci);
@@ -336,4 +351,43 @@ export function buildPolarBandTooltip(
     });
   }
   return { bands, center };
+}
+
+/**
+ * ADR-327 Phase 2 — 기존 7 종류의 hover · 키보드 대상 (Decision 2 · breakdown §3.1): 툴팁 띠 하나 = 대상 하나, 히트
+ * 모양도 띠의 것 그대로 (직교 띠 = rect · pie 조각 · radar 부채꼴 = 각도 · radial 고리 = 반지름). 각도는 대상 규약
+ * (라디안 — 12 시 = 0 · 시계 방향) 으로 옮긴다. `rowsOf` = 그 범주의 원본 행 번호.
+ */
+export function chartTooltipTargets(
+  tooltip: TooltipScene,
+  rowsOf: (categoryIndex: number) => readonly number[],
+): ChartTarget[] {
+  const { center } = tooltip;
+  const radians = (degrees: number) => (degrees * Math.PI) / 180;
+  return tooltip.bands.map((band) => {
+    const target: ChartTarget = {
+      id: `band-${band.categoryIndex}`,
+      key: band.label,
+      x: band.anchor.x,
+      y: band.anchor.y,
+      rows: rowsOf(band.categoryIndex),
+      title: band.label,
+      entries: band.entries.map((entry) => ({
+        label: entry.label,
+        text: entry.text,
+        series: entry.colorIndex,
+      })),
+    };
+    if (band.rect) target.rect = band.rect;
+    else if (center && band.arc)
+      target.arc = {
+        cx: center.x,
+        cy: center.y,
+        r0: band.ring?.inner ?? center.inner,
+        r1: band.ring?.outer ?? center.outer,
+        a0: radians(band.arc.start),
+        a1: radians(band.arc.end),
+      };
+    return target;
+  });
 }

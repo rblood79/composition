@@ -124,11 +124,11 @@ describe("ADR-217 P5 — DOM leg 산점도", () => {
       expect(el.getAttribute("fill-opacity")).toBe("1");
     // hover — 첫 점 (x 1, y 10, 시리즈 a) 위에 pointer 를 두면 툴팁 (범주 라벨 + 시리즈 + 값), 벗어나면 사라진다.
     const [cx, cy] = centers(sceneD[0])[0];
-    const hit = host.querySelector<HTMLElement>("[data-chart-scatter-hit]")!;
-    // 찾는 상자는 그림 영역 + 반지름 (범례가 pointer 를 받게 — 범례 hover 흐리기) — 차트 좌표 = 상자 위치 + 상자 안 좌표.
+    // (ADR-327 Phase 2 — the points are the scene's targets: the chart box takes the pointer.)
+    const hit = host.querySelector<HTMLElement>("[data-chart-targets]")!;
     const rect = hit.getBoundingClientRect();
-    const left = rect.left - parseFloat(hit.style.left);
-    const top = rect.top - parseFloat(hit.style.top);
+    const left = rect.left;
+    const top = rect.top;
     hit.dispatchEvent(
       new PointerEvent("pointermove", {
         clientX: left + cx,
