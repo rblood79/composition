@@ -24,15 +24,9 @@ docs/
 ├── how-to/                 # 실용 가이드 — development · troubleshooting
 ├── tutorials/              # 학습 중심 실습 가이드
 ├── design/                 # /design 캔버스 (canvas.json + *.dc.html) — 주제별 디렉토리
-├── legacy/                 # 폐기·역사 문서 (86 + README, 각 파일에 폐기 사유 배너)
 ├── migrations/             # 마이그레이션 기록 · frame-performance/ 분석 노트
 ├── pencil-copy/            # Pencil 호환성 dossier (clean-room)
-├── CHANGELOG.md            # 변경 이력 (2026-11~)
-├── CHANGELOG-2026-10-archived.md   # 2026-10-03 ~ 10-31
-├── CHANGELOG-2026-09-archived.md   # 2026-09-01 ~ 09-30
-├── CHANGELOG-2026-Q3-archived.md   # 2026-07-01 ~ 08-31
-├── CHANGELOG-2026-H1-archived.md   # 2026-02-22 ~ 06-30
-└── CHANGELOG-2025-archived.md      # 2025년 이전
+└── CHANGELOG.md            # 변경 이력 (이번 달)
 ```
 
 `pencil-extracted/` 는 gitignore 대상 로컬 분석 덤프이므로 저장소 문서가 아닙니다.
@@ -174,12 +168,6 @@ Properties Panel · ToggleButtonGroup
 
 ---
 
-## Legacy
-
-폐기·역사 문서 86건. 각 파일 상단에 **폐기 사유 배너**, 대체 정본은 [legacy/README.md](legacy/README.md) 표 참조.
-
----
-
 ## 변경 이력
 
-[CHANGELOG.md](CHANGELOG.md) — 500KB 초과 시 구간 아카이브로 이관합니다.
+[CHANGELOG.md](CHANGELOG.md) — 이번 달 엔트리만 둡니다. 지난 기록은 git 이력에 있습니다.

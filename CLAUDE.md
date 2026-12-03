@@ -114,7 +114,7 @@ unit-test / type-check / codex:preflight 는 "코드가 자기 자신과 정합�
 | 측정·검증 무결성 | [.claude/rules/measurement-validity.md](.claude/rules/measurement-validity.md) | Gate 수치 leakage 8-패턴 + 착수 전 5-질문 + 실패 record (`docs/adr/**`·performance 자동 로드)                           |
 | 판독 루프 종결   | [.claude/rules/review-loop-closure.md](.claude/rules/review-loop-closure.md)   | 라운드 상한 · 커버리지 지적 판정 (가설 1 + 반증 1) · 변경 종류별 절차 · 판독 프롬프트 필수 문구 (상시 로드)             |
 | CHANGELOG 규칙   | [.claude/rules/changelog.md](.claude/rules/changelog.md)                       | 트리거·Drift 감시·catch-up·Keep a Changelog 포맷 (`docs/CHANGELOG*` 자동 로드)                                          |
-| CHANGELOG 본문   | [docs/CHANGELOG.md](docs/CHANGELOG.md)                                         | 이번 달 엔트리 — 달이 바뀌면 지난달을 `CHANGELOG-YYYY-MM-archived.md` 로 옮긴다                                         |
+| CHANGELOG 본문   | [docs/CHANGELOG.md](docs/CHANGELOG.md)                                         | 이번 달 엔트리 — 달이 바뀌면 지난달을 지운다 (git 이력에 남는다)                                         |
 | 디자인 캔버스    | [docs/design/](docs/design/)                                                   | 디자인 산출물 — 새 캔버스는 `docs/design/<주제>/` 에만. 저장소 루트에 `design/`·`.design*/` 생성 금지                   |
 
 ## 마이그레이션/리네임/삭제 작업 원칙
