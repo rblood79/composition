@@ -1,0 +1,1 @@
+function e(e){if(!e||typeof e!=`object`||Array.isArray(e))return!1;let t=e,n=Object.keys(t);return t.kind===`trend`?n.length===1&&n.includes(`kind`):t.kind===`movingAverage`&&n.length===2&&n.includes(`kind`)&&n.includes(`window`)&&typeof t.window==`number`&&Number.isInteger(t.window)&&t.window>=2}export{e as t};
