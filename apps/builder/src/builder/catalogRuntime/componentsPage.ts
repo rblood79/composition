@@ -25,6 +25,7 @@ import {
 import { resolveCatalogRuleCanvasBox } from "../../../../../packages/shared/src/catalog/resolvers/resolveCatalogRuleCanvasBox";
 import { OVERLAY_BODY_TYPES } from "../../../../../packages/shared/src/catalog/runtime/overlayState";
 import { catalogChildKind } from "../../../../../packages/shared/src/catalog/nesting/nestingRules";
+import { CATALOG_S2_PROP_MIGRATIONS } from "../../../../../packages/shared/src/catalog/document/s2PropAlignment";
 import { catalogBuiltinOrigins } from "./layouts";
 import type { CatalogComponentsViewId } from "./originViewNode";
 import {
@@ -1076,11 +1077,24 @@ export function catalogComponentsPageEntries(
       ),
       captions: [],
     });
+    /**
+     * A variant cell's props in their S2 form — a rule variant the load migrates (a Checkbox's
+     * `default` · `emphasized`) is written as the load would read it, so the stored card is what
+     * reopens (a transaction refuses the old form — invariants F3).
+     */
+    const variantProps = (variant: string): NodeEntry["props"] => {
+      const migrate = CATALOG_S2_PROP_MIGRATIONS[origin.name]?.variant;
+      return Object.fromEntries(
+        Object.entries(migrate ? migrate(variant) : { variant }).map(
+          ([key, value]) => [key, set(value)],
+        ),
+      );
+    };
     /** The instances of one variant's line: at rest, then each state. */
     const stateCells = (variant: string | undefined) => {
       const key = variant ?? "default";
       const props: NodeEntry["props"] =
-        variant === undefined ? {} : { variant: set(variant) };
+        variant === undefined ? {} : variantProps(variant);
       return [
         instance(`${key}/default`, "Default", origin.id, props),
         ...facets.states.map((state) =>
@@ -1240,9 +1254,7 @@ export function catalogComponentsPageEntries(
           base("line", "variants"),
           "Variants",
           facets.variants.map((variant) =>
-            instance(variant, titleCase(variant), origin.id, {
-              variant: set(variant),
-            }),
+            instance(variant, titleCase(variant), origin.id, variantProps(variant)),
           ),
           { track: cellWidth },
         ),

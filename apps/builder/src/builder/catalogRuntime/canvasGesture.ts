@@ -1761,8 +1761,10 @@ export class CatalogCanvasGestures {
       const constraint = gesture.absolute
         ? catalogReadPositionConstraint(gesture.absolute.layout)
         : undefined;
+      // ADR-257: a table Cell's width is its Column's (the transaction refuses a Cell width — F3).
+      const cellWidth = this.typeOf(gesture.item.identity) === "Cell";
       const sizing = {
-        ...(width !== undefined && constraint?.x !== "both"
+        ...(width !== undefined && constraint?.x !== "both" && !cellWidth
           ? { width: { kind: "set" as const, value: width } }
           : {}),
         ...(height !== undefined && constraint?.y !== "both"

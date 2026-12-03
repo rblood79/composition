@@ -3,7 +3,7 @@
 코드가 기대지만 어디에도 적거나 강제하지 않은 불변식을 골라, 하나씩 **증명 · 경계 탐색 · 반례** 중 하나로 판정했다. 이 폴더의 테스트가 그 판정을 고정한다.
 
 - 성립한 불변식은 일반 `it` 이다. 깨지면 빨간색이 된다.
-- 반례는 `it.fails` 다. 결함이 있는 동안 통과하고, 고치면 빨간색이 된다 — 그때 `it` 으로 바꾼다.
+- 반례는 찾았을 때 `it.fails` 로 두고 (결함이 있는 동안 통과), 고친 뒤 `it` 으로 바꿨다 — F1 ~ F5 모두 고쳐서 지금은 `it.fails` 가 없다.
 - 실행: `pnpm -F @composition/shared exec vitest run src/catalog/__tests__/invariants`
 - 실패 재현: `INVARIANT_SEED=<seed>` (메시지에 seed 가 찍힌다) · 탐색 양 늘리기: `INVARIANT_SCALE=10`
 
@@ -20,14 +20,14 @@
 | ID  | 불변식                                                                                                         | 방법                                                                                                                                                                                                                                                                             | 결과                                         |
 | --- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
 | I1  | 거부된 transaction 은 문서 · revision · 색인을 바꾸지 않는다                                                   | 경계 탐색 — 120 seed × 40 step (약 2,400 커밋 · 비슷한 수의 거부 — 탐색 중 거부 사유 28종을 모두 만났다) + 깊이 1 구조 op 전수                                                                                                                                                   | 성립                                         |
-| I2  | 커밋한 transaction 의 `inverse` 가 문서와 모든 색인을 되돌린다 (undo)                                          | 경계 탐색                                                                                                                                                                                                                                                                        | **반례 F1 · F2** — F1 수정 뒤 F2 를 뺀 생성기에서 성립 |
+| I2  | 커밋한 transaction 의 `inverse` 가 문서와 모든 색인을 되돌린다 (undo)                                          | 경계 탐색                                                                                                                                                                                                                                                                        | **반례 F1 · F2** → 둘 다 수정, 같은 entry 를 여러 번 쓰는 transaction 까지 넣은 생성기에서 성립 |
 | I3  | undo 뒤 `forward` 가 커밋 상태를 되돌린다 (redo)                                                               | 경계 탐색                                                                                                                                                                                                                                                                        | 성립                                         |
 | I4  | 증분으로 고친 색인 (owner · definition · template · token · ref · collection) = 처음부터 만든 색인             | 경계 탐색 + 깊이 1 전수                                                                                                                                                                                                                                                          | 성립                                         |
 | I5  | 커밋된 문서는 전체 로드 검증 (`new CatalogGraph`) 을 통과한다 — 증분 구조 검증이 전체 검증보다 약하지 않다     | 경계 탐색 + 깊이 1 전수                                                                                                                                                                                                                                                          | 성립                                         |
 | I6  | `revertCommit` 이 문서 · 색인 · revision 을 정확히 되돌린다                                                    | 경계 탐색                                                                                                                                                                                                                                                                        | 성립                                         |
 | I7  | 합친 history (`mergeHistory`) 의 forward 를 한 transaction 으로 돌려도 같은 문서, 합친 inverse 는 시작 문서로  | 경계 탐색 — 60 seed                                                                                                                                                                                                                                                              | 성립                                         |
 | L1  | 로드 마이그레이션은 멱등이다 — M(M(d)) = M(d)                                                                  | **증명** (S2 표): 규칙들이 갈리는 값은 `s2PropAlignment.ts` 에 적힌 literal 과 수의 범위뿐이라, 그 literal 전부 + 수 (0 · 1 · 2 · 3 · 1.5 · −1) + 불리언 · 객체 · mask 로 모든 갈래를 실행했다. 키 하나씩 전수 + 같은 표의 키를 동시에 쓴 값 쌍 전수. Column · Cell 은 경계 탐색 | 성립                                         |
-| L2  | 저장 → 다시 열기가 항등이다 (커밋된 값은 다시 열어도 같다)                                                     | 반례 탐색 — 실제 라이브러리로 3,024 조합                                                                                                                                                                                                                                         | **반례 F3**                                  |
+| L2  | 저장 → 다시 열기가 항등이다 (커밋된 값은 다시 열어도 같다)                                                     | 반례 탐색 — 실제 라이브러리로 3,024 조합. 수정 뒤 S2 표는 **증명** (L1 과 같은 유한 분할 전부: 거부되거나 다시 열어도 같다), Column · Cell 은 경계 탐색                                                                                                                       | **반례 F3** → 수정                           |
 | J1  | 큰 정수 JSON 읽기: 원문 훑기 경로 = reviver (`context.source`) 경로                                            | 경계 탐색 — 무작위 JSON 4,000 개 (이스케이프 · 지수 · 16 자리 이상 key 포함)                                                                                                                                                                                                     | 성립                                         |
 | J2  | `stringifyJsonLossless` 의 `JSON.rawJSON` 경로 = 대체 경로                                                     | 경계 탐색 — 2,000 개                                                                                                                                                                                                                                                             | 성립                                         |
 | J3  | 저장된 `bigInt` 값은 유효한 JSON 으로 나가 같은 값으로 돌아오고, JSON · 글자 두 진입 경로가 같은 값을 저장한다 | 반례                                                                                                                                                                                                                                                                             | **반례 F4** → 수정                           |
@@ -46,15 +46,15 @@ W1 정수 경우의 증명: 입력이 모두 정수이고 열 높이 합이 2^24
 - 영향: undo 가 던지면 그 항목이 undo 스택 맨 위에 남아, 그 뒤의 undo 가 모두 막힌다. 패널은 이런 키를 쓰지 않는다 — 임의 키를 넘기는 경로 (Code 보기 · AI 편집) 에서만 닿는다. 실제 화면에서 재현하지는 않았다.
 - 수정 (2026-12-02): patch op 는 이전 값을 own 키로만 읽고 (`transaction.ts` `ownWrite`), `__proto__` 키는 `UNKNOWN_FIELD` 로 거부한다. 검증의 `accepts` 조회도 own 키만 본다 (`graph.ts`). 무작위 탐색이 이제 이런 키를 늘 만든다.
 
-### F2 — 같은 transaction 의 뒤 op 가 덮어쓴 앞 op 의 값이 inverse 에 남는다
+### F2 — 같은 transaction 의 뒤 op 가 덮어쓴 앞 op 의 값이 inverse 에 남는다 (수정됨)
 
 `put` 의 inverse 는 그 시점의 staged record 를 담는다. 앞 op (patch) 가 검증되지 않은 값을 stage 하고 뒤 `put` 이 덮어쓰면, 커밋 검증은 마지막 값만 보므로 통과하지만 inverse 의 `put` 에는 잘못된 중간 record 가 들어간다. `put` 은 stage 때 바로 검증하므로 undo 가 `VISUAL_VALUE_TYPE` 등으로 거부된다.
 
 - 재현: `[patchNodeVisual color = 12, put (원래 노드)]` → 커밋 성공 → undo 거부.
 - 영향: 명령이 만드는 op 는 보통 같은 노드를 두 번 쓰지 않아 실제 경로에서 재현하지 못했다. transaction 층의 보장 (「커밋한 것은 되돌릴 수 있다」) 이 깨진 것이다.
-- 고치는 방향: inverse 에 중간 record 대신 transaction 시작 전 record (`before`) 를 쓰거나, patch op 도 stage 때 검증한다.
+- 수정 (2026-12-02): inverse 에 넣는 `put` 의 record 가 이번 transaction 이 stage 한 것이면 그 자리에서 검증한다 (`transaction.ts` `inversePut`). 위 transaction 은 커밋 전에 `VISUAL_VALUE_TYPE` 으로 거부된다 — 잘못된 값은 중간에도 커밋되지 않는다. 무작위 탐색이 이제 같은 entry 를 여러 번 쓰는 transaction 을 늘 만든다 (생성기의 `knownHazards` 옵션 삭제). shared · builder 단위 시험에서 정상 명령이 거부된 것은 없었다.
 
-### F3 — 검증이 받는 값을 로드 마이그레이션이 바꾼다 (저장 → 다시 열기 ≠ 항등)
+### F3 — 검증이 받는 값을 로드 마이그레이션이 바꾼다 (저장 → 다시 열기 ≠ 항등, 수정됨)
 
 `createCatalogGraph` 는 열 때마다 S2 마이그레이션과 Column · Cell 마이그레이션을 돈다. 그런데 transaction 검증은 그 마이그레이션이 바꾸는 값을 그대로 받는다. 편집한 세션에서는 값이 보이고, 다시 열면 바뀌거나 사라진다. 실제 라이브러리로 찾은 것:
 
@@ -66,7 +66,8 @@ W1 정수 경우의 증명: 입력이 모두 정수이고 열 높이 합이 2^24
 | Column 의 sizing · visual `width` · `minWidth`                        | Column 의 `width` prop 으로 옮겨간다 — 패널은 선택이 **모두** Column 일 때만 prop 으로 돌려 쓰므로, Column 과 다른 요소를 같이 골라 폭을 쓰면 여기에 해당한다 |
 
 - 추가 (F3d): 마이그레이션 주석은 「export 한 문서는 graph 의 frozen record 이고 Publish 가 그것을 다시 연다」 를 전제로 한다. 위 값이 든 graph 의 `exportDocument()` 를 그대로 다시 열면 frozen 객체의 키를 지우다 `TypeError` 가 난다. 지금 호출처는 모두 JSON 을 거쳐 이 경로를 타지 않는 것을 확인했다 (snapshot · 파일 · preview · storage).
-- 고치는 방향: 마이그레이션이 지우는 값은 검증에서 거부하거나, 패널 · 명령이 쓸 때 같은 변환을 한다.
+- 실제 화면 재현 (2026-12-02, Chromium): 새 프로젝트에 Table 을 넣고 Cell 을 골라 Design ▸ Layout 의 Width 에 180 을 쓰면 세션의 Cell 에 `sizing.width = 180` 이 저장되고, 다시 열면 사라졌다.
+- 수정 (2026-12-02, 사용자 결정 「쓸 때 거부」): 커밋 검증이 각 entry 를 로드 마이그레이션에 넣어 보고, 바뀌는 값이 있으면 `LOAD_REWRITES_VALUE` 로 거부한다 (`s2PropAlignment.ts` `catalogEntryLoadRewrites`). Cell 은 Design 패널의 Width · Min W · Max W 칸을 끄고, Canvas 크기 손잡이는 Cell 의 높이만 쓴다. 이 검사가 Components 의 Library 페이지에서 하나를 더 찾았다 — Checkbox · Switch 카드가 `variant: "default"` 를 저장하고 있었고 다시 열면 지워졌다 (보이는 것은 같다). 카드는 이제 그 값을 로드가 읽는 S2 형태로 쓴다 (`componentsPage.ts` `variantProps`). 같은 화면에서 Width 칸이 꺼진 것과, 명령으로 직접 쓰면 거부되는 것을 확인했다.
 
 ### F4 — `bigInt` 필드의 `"007"` (수정됨)
 

@@ -391,3 +391,33 @@ export function migrateCatalogTableColumns(
   }
   return changed;
 }
+
+/**
+ * 쓸 때 거부 (불변식 탐색 F3 — 사용자 결정 2026-12-02 「쓸 때 거부」): a committed entry must be a
+ * fixed point of the load migrations above. A value one of them rewrites (TextField `type:
+ * number`, a toggle's old `variant`, a Cell's Styles width, a Column's Styles width …) would show
+ * in the session and change on the next load — the transaction refuses it instead. Returns
+ * whether the load would rewrite `entry`.
+ */
+export function catalogEntryLoadRewrites(
+  entry: CatalogEntry,
+  library: CatalogLibrary,
+): boolean {
+  if (entry.kind === "node") {
+    const widths = (scope: object) =>
+      COLUMN_WIDTH_KEYS.some((key) => Object.hasOwn(scope, key));
+    if (
+      !Object.keys(entry.props).length &&
+      !entry.descendantOverrides.length &&
+      !widths(entry.sizing) &&
+      !widths(entry.visual)
+    )
+      return false;
+  } else if (entry.kind !== "definitionOverride") return false;
+  const entries = { [entry.id]: structuredClone(entry) } as Record<
+    string,
+    CatalogEntry
+  >;
+  const s2 = migrateCatalogEntriesS2(entries, library);
+  return migrateCatalogTableColumns(entries, library) || s2;
+}

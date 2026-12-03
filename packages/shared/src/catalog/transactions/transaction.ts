@@ -1,3 +1,4 @@
+import { catalogEntryLoadRewrites } from "../document/s2PropAlignment";
 import { docCounters } from "../docCounters";
 import { catalogActionsDeep } from "../document/interactionActions";
 import type {
@@ -487,6 +488,16 @@ export class CatalogStage implements CatalogReader {
     }
     this.staged.set(id, value);
   }
+  /**
+   * The inverse that puts `entry` back. An undo applies a `put` with its entry checked on the spot,
+   * so a record this transaction staged earlier (an intermediate the commit never validates — a
+   * later op overwrote it) is checked now: an invalid one refuses the transaction instead of
+   * committing an edit whose undo is refused (invariants F2).
+   */
+  private inversePut(entry: CatalogEntry): CatalogOperation {
+    if (this.staged.has(entry.id)) validateCatalogEntry(entry);
+    return { kind: "put", entry };
+  }
   private applyOne(op: CatalogOperation): void {
     if (
       ![
@@ -509,7 +520,7 @@ export class CatalogStage implements CatalogReader {
       const old = this.get(entry.id);
       this.inverse.unshift(
         old
-          ? { kind: "put", entry: this.stored(old) }
+          ? this.inversePut(this.stored(old))
           : { kind: "remove", id: entry.id },
       );
       this.stage(entry.id, entry);
@@ -519,7 +530,7 @@ export class CatalogStage implements CatalogReader {
     if (op.kind === "remove") {
       const old = this.get(op.id);
       if (!old) throw new CatalogValidationError("ENTRY_NOT_FOUND", op.id);
-      this.inverse.unshift({ kind: "put", entry: this.stored(old) });
+      this.inverse.unshift(this.inversePut(this.stored(old)));
       this.stage(op.id, null);
       this.structural = true;
       return;
@@ -672,7 +683,7 @@ export class CatalogStage implements CatalogReader {
             "INVALID_PATCH_CLEAR",
             String(field),
           );
-      this.inverse.unshift({ kind: "put", entry: node });
+      this.inverse.unshift(this.inversePut(node));
       const key = keyOfOverride(op.override);
       const found = node.descendantOverrides.findIndex(
         (item) => keyOfOverride(item) === key,
@@ -704,7 +715,7 @@ export class CatalogStage implements CatalogReader {
       return;
     }
     const key = JSON.stringify(op.address);
-    this.inverse.unshift({ kind: "put", entry: node });
+    this.inverse.unshift(this.inversePut(node));
     const overrides = node.descendantOverrides.filter(
       (item) => keyOfOverride(item) !== key,
     );
@@ -759,6 +770,9 @@ export function applyCatalogTransaction(
       if (counting) docCounters.validatedEntries += 1;
       validateCatalogEntry(entry);
       graph.validateEntryReferences(entry, get, library, ownerOf);
+      // F3: a value the next load would rewrite is refused now (the session would show it).
+      if (catalogEntryLoadRewrites(entry, library))
+        throw new CatalogValidationError("LOAD_REWRITES_VALUE", id);
     }
     if (!structural && before.get(id)?.kind !== entry?.kind)
       throw new CatalogValidationError("LEAF_KIND_CHANGED", id);

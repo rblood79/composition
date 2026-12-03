@@ -409,6 +409,9 @@ const TransformSectionContent = memo(function TransformSectionContent({
   // ADR-318 후속: a Resizable Panel sizes on its Group's axis only — its share props (% size ·
   //   % or px min · max); the other axis is the Group's (off).
   const panelAxis = sizeContext.resizableAxis;
+  // ADR-257: a table Cell is its column's grid area — its width is the Column's (the transaction
+  //   refuses a Cell width: the load drops it, F3).
+  const cellWidth = sizeContext.type === "Cell";
   /** A size field's units and off state — a Panel's own axis takes its share units. */
   const axisField = (
     axis: "width" | "height",
@@ -416,7 +419,9 @@ const TransformSectionContent = memo(function TransformSectionContent({
     panelUnits: string[],
   ) => ({
     units: panelAxis === axis ? panelUnits : units,
-    isDisabled: panelAxis !== undefined && axis !== panelAxis,
+    isDisabled:
+      (panelAxis !== undefined && axis !== panelAxis) ||
+      (cellWidth && axis === "width"),
   });
 
   const parentContext = {

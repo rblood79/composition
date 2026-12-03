@@ -61,20 +61,7 @@ const TOKEN_WRITE = {
   value: { kind: "token", tokenId: "project:token:brand" },
 } as const;
 
-export interface GeneratorOptions {
-  /**
-   * Include the known open undo hazard (finding F2 in README.md): more than one op on the same
-   * entry in one transaction. (Keys named after `Object.prototype` members — F1, fixed — are
-   * always generated.)
-   */
-  readonly knownHazards: boolean;
-}
-
-export function randomOp(
-  graph: CatalogGraph,
-  r: Rng,
-  options: GeneratorOptions = { knownHazards: true },
-): CatalogOperation[] {
+export function randomOp(graph: CatalogGraph, r: Rng): CatalogOperation[] {
   const nodes = nodesOf(graph);
   const owners = ownersOf(graph);
   if (!nodes.length) return [];
@@ -318,26 +305,13 @@ export function randomOp(
   }
 }
 
-/** The entry an op writes. */
-const targetOf = (op: CatalogOperation) =>
-  op.kind === "put" ? op.entry.id : op.id;
-
+/** 1–4 random ops — several may write the same entry (finding F2, fixed, lives there). */
 export function randomTransaction(
   graph: CatalogGraph,
   r: Rng,
-  options: GeneratorOptions = { knownHazards: true },
 ): CatalogOperation[] {
   const ops: CatalogOperation[] = [];
   const count = 1 + r.int(r.chance(0.7) ? 1 : 4);
-  for (let i = 0; i < count; i++) {
-    const next = randomOp(graph, r, options);
-    // (Without the hazards: one op per entry — the staged state of every entry is its final one.)
-    if (
-      !options.knownHazards &&
-      next.some((op) => ops.some((prior) => targetOf(prior) === targetOf(op)))
-    )
-      continue;
-    ops.push(...next);
-  }
+  for (let i = 0; i < count; i++) ops.push(...randomOp(graph, r));
   return ops;
 }

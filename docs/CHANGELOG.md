@@ -14,15 +14,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > - [CHANGELOG-2026-H1-archived.md](./CHANGELOG-2026-H1-archived.md) — 2026-02-22 ~ 06-30 (209 엔트리)
 > - [CHANGELOG-2025-archived.md](./CHANGELOG-2025-archived.md) — 2025 + 2026-02-15 이전 in-progress mixed 분량 (2026-05-15 아카이빙)
 
-## [불변식 탐색 반례 수정 — undo · 큰 정수 key · waterfall 열] - 2026-12-03
+## [불변식 탐색 반례 수정 — undo · 큰 정수 key · waterfall 열 · 다시 열면 사라지는 값] - 2026-12-03
 
-암묵적 불변식 판정 (`packages/shared/src/catalog/__tests__/invariants/README.md`) 에서 나온 반례 중 셋을 고쳤다. 남은 둘 (F2 · F3) 은 같은 문서에 `it.fails` 로 남아 있다.
+암묵적 불변식 판정 (`packages/shared/src/catalog/__tests__/invariants/README.md`) 에서 나온 반례 다섯 (F1 ~ F5) 을 모두 고쳤다.
 
 ### Fixed
 
 - `constructor` · `toString` 처럼 `Object.prototype` 이름의 prop · style 키를 지우는 편집의 undo 가 거부되어 그 뒤 undo 가 모두 막히던 것 — transaction 이 이전 값을 own 키로만 읽는다. `__proto__` 키는 거부한다 (F1).
 - `bigInt` 값 표현 필드에 JSON 으로 들어온 `"007"` 이 그대로 저장되고 (글자 진입은 `"7"`), 그 값을 보내는 요청이 `SyntaxError` 로 실패하던 것 — 두 진입 모두 `"7"` 로 저장하고, 이미 저장된 값도 정규형으로 보낸다 (F4).
 - waterfall CardView · GridList 에서 열 높이 차가 1px 근처일 때 Preview 가 Canvas 와 다른 열에 카드를 놓던 것 — DOM 배치도 엔진처럼 f32 로 더한다 (F5).
+- 한 transaction 안에서 잘못된 값을 쓴 뒤 다른 op 가 덮어쓰면 커밋은 되는데 그 undo 가 거부되던 것 — 중간 값도 커밋 전에 검증해 transaction 을 거부한다 (F2).
+- Table Cell 의 Width 를 Design 패널에서 쓰면 그 세션에는 보이다가 다시 열면 사라지던 것 — 다시 열 때 바뀌거나 사라지는 값 (Cell · Column 의 Styles 폭, TextField `type: number`, toggle 의 옛 `variant` 등) 은 쓸 때 `LOAD_REWRITES_VALUE` 로 거부하고, Cell 의 Width · Min W · Max W 칸은 꺼진다 (Cell 폭은 Column 의 것). Canvas 크기 손잡이는 Cell 의 높이만 쓴다 (F3).
 
 ## [type-check 를 TypeScript 7 증분 검사로 · Layers 행 재렌더] - 2026-12-03
 

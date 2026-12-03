@@ -26,7 +26,8 @@ import { canonical } from "./graphFixture";
  *    `s2PropAlignment.ts`, so the domain {every literal in that file} ∪ {a non-literal string,
  *    numbers, booleans, an object, a mask} covers every branch of every rule.
  * L2 save → reload is the identity: whatever a transaction commits, `createCatalogGraph` of its
- *    export gives the same entries. REFUTED (F3): the validator accepts pre-migration values.
+ *    export gives the same entries. Was REFUTED (F3) — fixed: a value the load would rewrite is
+ *    refused on write. Proven for the S2 table over L1's partition.
  */
 
 const SOURCE = readFileSync(
@@ -159,7 +160,8 @@ function pageDocument(): CatalogDocument {
 }
 
 /** Commit `node` onto the page; undefined when the validator refuses it. */
-function committed(node: NodeEntry): CatalogGraph | undefined {
+/** Commits `node` onto a page: the graph, or the refusal's code. */
+function commit(node: NodeEntry): { graph: CatalogGraph } | { code: string } {
   const graph = new CatalogGraph(pageDocument(), library);
   const page = graph.getEntry("project:page:main")!;
   try {
@@ -175,10 +177,10 @@ function committed(node: NodeEntry): CatalogGraph | undefined {
         },
       ],
     });
-  } catch {
-    return undefined;
+  } catch (error) {
+    return { code: String((error as { code?: string }).code ?? error) };
   }
-  return graph;
+  return { graph };
 }
 
 const reloaded = (graph: CatalogGraph, id: string) =>
@@ -189,76 +191,101 @@ const reloaded = (graph: CatalogGraph, id: string) =>
     ).getEntry(id),
   );
 
+const PROBE = "project:node:probe";
+
+/** L2 for one node: refused, or the reload (and the frozen export's reopen) gives it back. */
+function saveReloadHolds(node: NodeEntry): "refused" | "identity" {
+  const result = commit(node);
+  if ("code" in result) return "refused";
+  const { graph } = result;
+  expect(reloaded(graph, PROBE)).toBe(canonical(graph.getEntry(PROBE)));
+  expect(() =>
+    createCatalogGraph(graph.exportDocument(), library),
+  ).not.toThrow();
+  return "identity";
+}
+
 describe("L2 save → reload is the identity", () => {
   it("holds for a value already in S2 form (control)", () => {
-    const graph = committed(
-      nodeOf("Checkbox", {
-        props: { isEmphasized: { kind: "set", value: true } },
-      }),
-    )!;
-    expect(graph).toBeDefined();
-    expect(reloaded(graph, "project:node:probe")).toBe(
-      canonical(graph.getEntry("project:node:probe")),
-    );
+    expect(
+      saveReloadHolds(
+        nodeOf("Checkbox", {
+          props: { isEmphasized: { kind: "set", value: true } },
+        }),
+      ),
+    ).toBe("identity");
   });
 
-  // F3 — the transaction validator accepts values the load migration rewrites: the edit shows in
-  // the session and changes on the next load (or on opening the exported file).
-  it.fails(
-    'F3a TextField type "number" is accepted, then dropped on reload',
-    () => {
-      const graph = committed(
+  it("every S2 rule × every value of its input partition: refused, or reloaded unchanged", () => {
+    // The same finite partition as L1 — so this is a proof over the S2 table, not a sample.
+    const outcomes = { refused: 0, identity: 0 };
+    for (const [type, rules] of Object.entries(CATALOG_S2_PROP_MIGRATIONS))
+      for (const key of Object.keys(rules))
+        for (const value of [...DOMAIN, "mask"]) {
+          const write =
+            value === "mask"
+              ? { kind: "mask" as const }
+              : { kind: "set" as const, value: value as never };
+          outcomes[
+            saveReloadHolds(nodeOf(type, { props: { [key]: write } }))
+          ]++;
+        }
+    expect(outcomes.refused).toBeGreaterThan(0);
+    expect(outcomes.identity).toBeGreaterThan(0);
+  });
+
+  it("table Column · Cell widths in sizing · visual · props: refused, or reloaded unchanged", () => {
+    const values = ["12", "12px", "25%", "2fr", "auto", 12, 0, null];
+    for (const type of ["Column", "Cell"])
+      for (const scope of ["sizing", "visual", "props"] as const)
+        for (const key of ["width", "minWidth", "maxWidth", "defaultWidth"])
+          for (const value of values)
+            saveReloadHolds(
+              nodeOf(type, { [scope]: { [key]: { kind: "set", value } } }),
+            );
+  });
+
+  // F3 (fixed — 「쓸 때 거부」): the validator accepted values the load migration rewrites, so the
+  // edit showed in the session and changed on the next load (or on opening the exported file).
+  const refusal = (node: NodeEntry) => {
+    const result = commit(node);
+    return "code" in result ? result.code : "committed";
+  };
+
+  it('F3a (fixed) TextField type "number" is refused on write', () => {
+    expect(
+      refusal(
         nodeOf("TextField", {
           props: { type: { kind: "set", value: "number" } },
         }),
-      );
-      expect(graph).toBeDefined();
-      expect(reloaded(graph!, "project:node:probe")).toBe(
-        canonical(graph!.getEntry("project:node:probe")),
-      );
-    },
-  );
+      ),
+    ).toBe("LOAD_REWRITES_VALUE");
+  });
 
-  it.fails(
-    "F3b a Cell's Styles width is accepted, then dropped on reload",
-    () => {
-      const graph = committed(
-        nodeOf("Cell", { sizing: { width: { kind: "set", value: 120 } } }),
-      );
-      expect(graph).toBeDefined();
-      expect(reloaded(graph!, "project:node:probe")).toBe(
-        canonical(graph!.getEntry("project:node:probe")),
-      );
-    },
-  );
+  it("F3b (fixed) a Cell's Styles width is refused on write", () => {
+    expect(
+      refusal(nodeOf("Cell", { sizing: { width: { kind: "set", value: 120 } } })),
+    ).toBe("LOAD_REWRITES_VALUE");
+  });
 
-  it.fails(
-    "F3c a Column's sizing width becomes its width prop on reload",
-    () => {
-      const graph = committed(
+  it("F3c (fixed) a Column's Styles width is refused on write (its width is the width prop)", () => {
+    expect(
+      refusal(
         nodeOf("Column", { sizing: { width: { kind: "set", value: 120 } } }),
-      );
-      expect(graph).toBeDefined();
-      expect(reloaded(graph!, "project:node:probe")).toBe(
-        canonical(graph!.getEntry("project:node:probe")),
-      );
-    },
-  );
+      ),
+    ).toBe("LOAD_REWRITES_VALUE");
+    expect(
+      refusal(nodeOf("Column", { props: { width: { kind: "set", value: 120 } } })),
+    ).toBe("committed");
+  });
 
-  it.fails(
-    "F3d reopening the graph's own (frozen) export throws once a pre-migration value is in it",
-    () => {
-      const graph = committed(
+  it('F3d (fixed) a Checkbox\'s old variant "emphasized" is refused, so no frozen export holds one', () => {
+    expect(
+      refusal(
         nodeOf("Checkbox", {
           props: { variant: { kind: "set", value: "emphasized" } },
         }),
-      );
-      expect(graph).toBeDefined();
-      // The migration's own comment relies on this: "an exported document's entries are the graph's
-      // frozen records, and Publish reopens one" — it deletes the old key from a frozen object.
-      expect(() =>
-        createCatalogGraph(graph!.exportDocument(), library),
-      ).not.toThrow();
-    },
-  );
+      ),
+    ).toBe("LOAD_REWRITES_VALUE");
+  });
 });

@@ -50,7 +50,7 @@ describe("transaction invariants (random search)", () => {
       const r = rng(seed);
       const graph = freshGraph();
       for (let step = 0; step < 40; step++) {
-        const ops = randomTransaction(graph, r, { knownHazards: false });
+        const ops = randomTransaction(graph, r);
         if (!ops.length) continue;
         const where = `seed ${seed} step ${step}: ${JSON.stringify(ops)}`;
         const before = documentState(graph);
@@ -108,7 +108,7 @@ describe("transaction invariants (random search)", () => {
       const forwards: CatalogOperation[][] = [];
       const inverses: CatalogOperation[][] = [];
       for (let step = 0; step < 12; step++) {
-        const ops = randomTransaction(graph, r, { knownHazards: false });
+        const ops = randomTransaction(graph, r);
         if (!ops.length) continue;
         try {
           const result = applyCatalogTransaction(graph, request(graph, ops));
@@ -145,7 +145,7 @@ describe("transaction invariants (random search)", () => {
     const startIndex = indexState(graph);
     const seen = new Set<string>();
     for (let seed = 1; seed <= 20_000; seed++) {
-      const ops = randomOp(graph, rng(seed), { knownHazards: false });
+      const ops = randomOp(graph, rng(seed));
       const key = JSON.stringify(ops).replace(/fresh\d+/g, "fresh");
       if (!ops.length || seen.has(key)) continue;
       seen.add(key);
@@ -169,9 +169,8 @@ describe("transaction invariants (random search)", () => {
 });
 
 /**
- * Counterexamples to I2 (undo restores the document). F1 is fixed (own keys only); F2 is still
- * open. `it.fails`: each passes while the defect is
- * there and turns red once fixed — then flip it to `it`.
+ * Counterexamples to I2 (undo restores the document), both fixed: F1 (own keys only) and F2 (an
+ * entry left invalid by an earlier op is refused even when a later op overwrites it).
  */
 describe("I2 counterexamples", () => {
   const text = "project:node:leafA1" as const;
@@ -199,15 +198,17 @@ describe("I2 counterexamples", () => {
     expect(documentState(graph)).toBe(before);
   });
 
-  it.fails(
-    "F2 an op the same transaction later overwrites leaves an invalid record in the inverse",
-    () => {
-      const graph = freshGraph();
-      const before = documentState(graph);
-      const leaf = graph.getEntry(text)!;
-      // The first write (a number color) is invalid but overwritten by the put, so the commit
-      // validates; the put's inverse captured the invalid staged record.
-      const result = applyCatalogTransaction(
+  it("F2 (fixed) an invalid write a later op of the same transaction overwrites: the transaction is refused", () => {
+    const graph = freshGraph();
+    const before = documentState(graph);
+    const revision = graph.revision;
+    const leaf = graph.getEntry(text)!;
+    // The first write (a number color) is invalid and the put overwrites it. Before the fix the
+    // commit validated only the final record, and the put's inverse captured the invalid staged
+    // record — the undo was refused.
+    let code: string | undefined;
+    try {
+      applyCatalogTransaction(
         graph,
         request(graph, [
           {
@@ -219,12 +220,11 @@ describe("I2 counterexamples", () => {
           { kind: "put", entry: leaf },
         ]),
       );
-      try {
-        applyCatalogTransaction(graph, request(graph, result.inverse, "undo"));
-      } catch (error) {
-        throw new Error(`undo refused: ${codeOf(error)}`);
-      }
-      expect(documentState(graph)).toBe(before);
-    },
-  );
+    } catch (error) {
+      code = codeOf(error);
+    }
+    expect(code).toBe("VISUAL_VALUE_TYPE");
+    expect(documentState(graph)).toBe(before);
+    expect(graph.revision).toBe(revision);
+  });
 });
