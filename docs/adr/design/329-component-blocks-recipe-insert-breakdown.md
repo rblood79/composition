@@ -1,6 +1,6 @@
 # ADR-329 breakdown — Blocks (Components 패널 컴포넌트의 조합)
 
-> 본문: [ADR-329](../329-component-blocks-recipe-insert.md). 이 문서는 구현 상세 · 조합표 · 조사 결론을 둔다. 코드 인용은 2026-12-03 HEAD `c29898487` 기준이고 Phase 0 이 다시 대조한다.
+> 본문: [ADR-329](../329-component-blocks-recipe-insert.md). 이 문서는 구현 상세 · 조합표 · 조사 결론을 둔다. 코드 인용은 2026-12-03 HEAD `c29898487` 기준이고 Phase 0 이 다시 대조한다 (리뷰 round 1 에서 `document/types.ts` 줄 · contract · F5 · F12 · F13 은 `230e4b607` 로 다시 확인했다).
 
 ## 1. 전제 점검 (fork 4 질문)
 
@@ -13,19 +13,21 @@
 
 ## 2. 코드 사실 → 바꿀 자리
 
-| #   | 사실 (직접 확인한 것)                                                                                                                                                                                                                                                       | 바꿀 자리                                                                                    |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| F1  | 팔레트 삽입은 `catalogPaletteInsertPlan` (`catalogRuntime/paletteInsert.ts:167`) 이 노드 하나를 만들어 `insertNodes` 로 넣는다. 정의 id 는 `catalogPaletteDefinitionId` (`:52`), 처음 prop 은 `catalogCreationProps` (`:71`), 처음 style 은 `catalogCreationStyle` (`:106`) | 블록 컴파일러가 노드마다 **같은 세 함수** 를 부른다 (팔레트와 다른 노드가 나오지 않게)       |
-| F2  | 자리 찾기는 `catalogInsertPlacement(host, build, options)` (`:257`) — 후보 (선택 → 조상 → content) 마다 `build(candidate)` 의 명령을 그래프에 대 보고 받는 첫 후보를 고른다                                                                                                 | `build` 에 블록 명령을 넘긴다 — 새 자리 규칙 없음                                            |
-| F3  | `insertNodes({ parent, index, entries, rootIds, related, newId, label })` (`commands/structure.ts:252 ~ :264`) — `assertNestable` → create → `addRelated` → `placeAt(itemContentParent(…))` → `ownSlotContents` → `assertTablesAligned`                                     | 그대로                                                                                       |
-| F4  | `sequence(label, steps, selectAfter)` (`catalogRuntime/viewAuthoring.ts:514`) — 단계마다 앞 단계가 올린 기록 위에서 계획한다. 「필터 바 추가」 가 이 모양이다 (`filterBarAuthoring.ts:36 ~ :63`)                                                                            | 블록 한 개 = `sequence` 하나                                                                 |
-| F5  | 빠른 연결은 명령 목록 (`insertTableColumns` + `catalogBindingCommand`) 을 만들고 collection 생성 op 와 함께 `store.apply` 에 넘긴다 (`panels/datatable/usage/catalogQuickConnectHost.ts:118 ~ :175`)                                                                        | 명령 조립 부분을 공용 함수로 뽑는다 (R3 — Phase 0 이 한 step 가능 여부를 먼저 본다)          |
-| F6  | 「Pages」 는 `catalogPagedListCommand(workspace, elementId, listId, size, connected)` (`pagedList.ts:25`) — workspace 와 그려진 record 를 받는다                                                                                                                            | 블록은 그려지기 전 노드를 다루므로 안쪽의 `setRowDisplay` + Pagination 삽입 조합을 직접 쓴다 |
-| F7  | 원본 template 의 글자는 `localizedProps` (`document/types.ts:2065`) 이고 `catalogTemplateProps(template, language)` (`templateLocalizedProps.ts:22`) 가 site 언어 (`catalogSiteLanguage` `:7`) 로 푼다                                                                      | recipe 노드의 글자가 같은 모양 · 같은 함수                                                   |
-| F8  | 패널은 `ComponentList` 하나 (`panels/components/ComponentList.tsx`) — 검색 · 최근 (`useRecentComponents`) · 즐겨찾기 (`useFavoriteComponents`) · 분류 `Section`                                                                                                             | 탭 `Components \| Blocks` · Blocks 본문은 lazy 컴포넌트                                      |
-| F9  | AI 골격 `LAYOUT_TEMPLATES` (`services/ai/templates/layoutTemplates.ts:27`) 의 type 에 팔레트에 없는 `Heading` 이 있다                                                                                                                                                       | 등록표 요약으로 교체 (결정 10)                                                               |
-| F10 | `copyNodes` (`structure.ts:1740`) → `CatalogClipboard` (`:1727` — `rootIds` · `entries` · `sourceProjectId` · `definitions` · `tokens`) → `pasteNodes` (`:1816`)                                                                                                            | 내 블록의 저장 모양 · 삽입 (결정 9)                                                          |
-| F11 | 번들 상한 `BUILDER_CEILING = 1_740_000` (`apps/builder/scripts/adr201-bundle-gate.mjs:28`) · 2026-12-03 기준선 1,736,105 B (ADR-328 Phase 0 기록)                                                                                                                           | lazy chunk · G2                                                                              |
+| #   | 사실 (직접 확인한 것)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | 바꿀 자리                                                                                                                                   |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| F1  | 팔레트 삽입은 `catalogPaletteInsertPlan` (`catalogRuntime/paletteInsert.ts:167`) 이 노드 하나를 만들어 `insertNodes` 로 넣는다. 정의 id 는 `catalogPaletteDefinitionId` (`:52`), 처음 prop 은 `catalogCreationProps` (`:71`), 처음 style 은 `catalogCreationStyle` (`:106`)                                                                                                                                                                                                                                                                                                                         | 블록 컴파일러가 노드마다 **같은 세 함수** 를 부른다 (팔레트와 다른 노드가 나오지 않게)                                                      |
+| F2  | 자리 찾기는 `catalogInsertPlacement(host, build, options)` (`:257`) — 후보 (선택 → 조상 → content) 마다 `build(candidate)` 의 명령을 그래프에 대 보고 받는 첫 후보를 고른다                                                                                                                                                                                                                                                                                                                                                                                                                         | `build` 에 블록 명령을 넘긴다 — 새 자리 규칙 없음                                                                                           |
+| F3  | `insertNodes({ parent, index, entries, rootIds, related, newId, label })` (`commands/structure.ts:252 ~ :264`) — `assertNestable` → create → `addRelated` → `placeAt(itemContentParent(…))` → `ownSlotContents` → `assertTablesAligned`                                                                                                                                                                                                                                                                                                                                                             | 그대로                                                                                                                                      |
+| F4  | `sequence(label, steps, selectAfter)` (`catalogRuntime/viewAuthoring.ts:514`) — 단계마다 앞 단계가 올린 기록 위에서 계획한다. 「필터 바 추가」 가 이 모양이다 (`filterBarAuthoring.ts:36 ~ :63`)                                                                                                                                                                                                                                                                                                                                                                                                    | 블록 한 개 = `sequence` 하나                                                                                                                |
+| F5  | 빠른 연결은 명령 목록 (`insertTableColumns` + `catalogBindingCommand`) 을 만들고 collection 생성 op 와 함께 `store.apply` 에 넘긴다 (`panels/datatable/usage/catalogQuickConnectHost.ts:118 ~ :175`). `catalogDataStore.commit` 이 `setDataEntries` 와 그 문서 명령을 `composeOver` 로 묶어 `workspace.execute` 한 번에 실행한다 (`catalogDataStore.ts:272 ~ :335`) — 한 step 은 이미 성립하고, History 라벨은 데이터 변경의 것이며 `selectAfter` 는 전달되지 않는다                                                                                                                                | 명령 조립 부분을 공용 함수로 뽑는다 (R3 — 블록의 노드 삽입 · 라벨 「Insert block」 · 루트 선택이 같은 step 에 드는지 Phase 0 RED)           |
+| F6  | 「Pages」 는 `catalogPagedListCommand(workspace, elementId, listId, size, connected)` (`pagedList.ts:25`) — workspace 와 그려진 record 를 받는다                                                                                                                                                                                                                                                                                                                                                                                                                                                    | 블록은 그려지기 전 노드를 다루므로 안쪽의 `setRowDisplay` + Pagination 삽입 조합을 직접 쓴다                                                |
+| F7  | 원본 template 의 글자는 `localizedProps` (`document/types.ts:2069`) 이고 `catalogTemplateProps(template, language)` (`templateLocalizedProps.ts:22`) 가 site 언어 (`catalogSiteLanguage` `:7`) 로 푼다                                                                                                                                                                                                                                                                                                                                                                                              | recipe 노드의 글자가 같은 모양 · 같은 함수                                                                                                  |
+| F8  | 패널은 `ComponentList` 하나 (`panels/components/ComponentList.tsx`) — 검색 · 최근 (`useRecentComponents`) · 즐겨찾기 (`useFavoriteComponents`) · 분류 `Section`                                                                                                                                                                                                                                                                                                                                                                                                                                     | 탭 `Components \| Blocks` · Blocks 본문은 lazy 컴포넌트                                                                                     |
+| F9  | AI 골격 `LAYOUT_TEMPLATES` (`services/ai/templates/layoutTemplates.ts:27`) 의 type 에 팔레트에 없는 `Heading` 이 있다                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | 등록표 요약으로 교체 (결정 10)                                                                                                              |
+| F10 | `copyNodes` (`structure.ts:1740`) → `CatalogClipboard` (`:1727` — `rootIds` · `entries` · `sourceProjectId` · `definitions` · `tokens`) → `pasteNodes` (`:1816`)                                                                                                                                                                                                                                                                                                                                                                                                                                    | 내 블록의 저장 모양 · 삽입 (결정 9)                                                                                                         |
+| F11 | 번들 상한 `BUILDER_CEILING = 1_740_000` (`apps/builder/scripts/adr201-bundle-gate.mjs:28`) · 2026-12-03 기준선 1,736,105 B (ADR-328 Phase 0 기록 — ADR-328 구현 뒤 값은 Phase 0 이 다시 잰다)                                                                                                                                                                                                                                                                                                                                                                                                       | lazy chunk · G2                                                                                                                             |
+| F12 | 열 메뉴는 팔레트 항목이 따로 없다 — Table 의 「Column visibility menu」 스위치가 `catalogTableColumnChooserCommand({ tableId, label }, newId)` (`catalogRuntime/tableColumnChooser.ts:55`) 로 팔레트 Menu (MenuTrigger 원본, `selectionMode: multiple`) 를 Table 바로 앞에 놓고 `setColumnChooser` (`commands/rowDisplay.ts:179` — `columnsOf` + 첫 항목을 열마다 반복) 를 한 `sequence` 로 부른다                                                                                                                                                                                                  | `columns` link 는 이 명령을 부른다 — recipe 트리에 열 메뉴 노드를 두지 않는다                                                               |
+| F13 | 버튼이 여는 overlay 는 trigger 합성 원본 하나다 — 팔레트 Dialog 의 원본 template 루트가 `DialogTrigger > Button + Modal` (`document/generated/reusableOriginLibrary.ts:8991`) 이고 AlertDialog (`:9113`) · CustomDialog (`:9298`) · FullscreenDialog (`:9401`) · Popover (`:9597`) 도 `DialogTrigger`, Sheet (`:11885`) 는 `SheetTrigger` 다. `presentWith` (`document/types.ts:1466`) 는 열기 연결이 아니라 「origin prop 이 있을 때만 template 자리가 있다」 는 조건이다 (AlertDialog 의 취소 버튼). open 은 trigger 가 갖는다 (`.claude/rules/data-interaction.md` §6 「open 은 trigger 의 것」) | 「Button + Dialog」 류는 팔레트 항목 하나 (trigger 글자만 쓴다) — link 없음. trigger 밖 요소가 여는 경우만 `opens` 이고 표현은 Phase 0 확인 |
 
 서브에이전트가 보고했고 여기서 다시 확인하지 않은 것 (Phase 0 대조 대상): Form 원본 template 의 모양 (`reusableOriginLibrary.ts:3046` 부근 — Form > TextField 2 + ButtonGroup, `descendantPatches`) · Card 원본의 자식 5 (`__preview` · `__content` · `__footer` · 선택 표시 2) · Table 원본의 기본 모양 · Chart 가 연결 없을 때 `props.data` 에 행을 담는 것 · `batch_design` 의 20 동작 상한.
 
@@ -58,18 +60,18 @@ type BlockLink =
   | { kind: "bind"; node: string; data: string } // 목록 · 표 · 차트 → collection
   | { kind: "filters"; bar: string; targets: readonly string[] } // FilterBar → 목록 · 차트
   | { kind: "pages"; pagination: string; list: string; size: number }
-  | { kind: "columns"; menu: string; table: string }
+  | { kind: "columns"; table: string; label: Record<string, string> } // 열 메뉴 — Table 스위치 명령이 놓는다 (F12)
   | { kind: "item"; node: string; data: string; keyFrom: string } // 고른 행 하나를 읽는 상세
-  | { kind: "opens"; trigger: string; overlay: string }; // 버튼 → Dialog · Sheet · Popover
+  | { kind: "opens"; trigger: string; overlay: string }; // trigger 밖 요소 (행 · 다른 버튼) → overlay. 표현은 Phase 0 확인 (F13)
 ```
 
 규칙 (전부 정적 검사 — `blocks/__tests__/blockRecipes.static.test.ts`):
 
 - `type` 은 `getPaletteItems()` 에 있고 `libraryOnly` · `layoutOnly` 가 아니다.
-- `props` 의 키는 그 type 의 binding `accepts` 에 있다 (`catalogCreationProps` 가 버리는 키를 recipe 가 갖지 않는다).
+- `props` 의 키는 그 type 의 binding `accepts` 에 있다. `catalogCreationProps` 는 `initialProps` 로 받은 키를 `accepts` 밖이어도 남기므로 (`paletteInsert.ts:90 ~ :91`) 이 정적 검사가 유일한 방어다.
 - `layout` 의 키는 컨테이너 배치 · 크기 집합 안이다: `display` · `flexDirection` · `flexWrap` · `alignItems` · `justifyContent` · `gap` · `gridTemplateColumns` · `gridTemplateRows` · `padding*` · `width` · `height` · `minWidth` · `maxWidth` · `flex*`. 색 · 글자 · 모서리 · 그림자 · border 키는 없다. 길이 값은 TokenRef 또는 `%` · `fr` · `auto` · `fit-content`.
 - 버튼 · Select · Toolbar 의 `variant` · quiet · 배치는 원본 기본값 그대로 둔다 — 레퍼런스의 ghost · 주 버튼 배치를 옮기지 않는다 (메모리 `feedback-external-reference-keeps-our-control-pattern`). recipe 가 `variant` 를 쓰는 것은 뜻이 있는 경우뿐이다 (삭제 확인의 `negative`, 폼의 submit).
-- 「다른 요소를 움직이는 컨트롤」 type (FilterBar · Pagination · 열 메뉴 · overlay 를 여는 Button · 목록을 좁히는 SearchField · 기간 SegmentedControl) 은 `links` 에 자기 `ref` 가 있어야 한다. 폼 안의 입력은 대상이 아니다 (Form 이 그 연결이다).
+- 「다른 요소를 움직이는 컨트롤」 type (FilterBar · Pagination · 목록을 좁히는 SearchField · 기간 SegmentedControl · trigger 원본 밖에서 overlay 를 여는 Button) 은 `links` 에 자기 `ref` 가 있어야 한다. 열 메뉴는 트리에 없고 `columns` link 가 놓는다. trigger 합성 원본 (Dialog · Sheet · Popover …) 의 버튼은 원본이 연결이라 대상이 아니다. 폼 안의 입력은 대상이 아니다 (Form 이 그 연결이다).
 - `into` 는 이름이다. `lib:template:` · `lib:node:` 로 시작하는 문자열은 recipe 에 없다.
 - `text` 는 en 이 반드시 있고 ko 가 빠지면 실패한다.
 
@@ -114,9 +116,9 @@ type BlockLink =
    - `bind`: 표는 `insertTableColumns` (열 = collection 스키마) + `catalogBindingCommand`, 목록 · 차트는 `catalogBindingCommand` (차트 역할 맞춤은 그 명령이 같은 step 에서 한다).
    - `filters`: `setFilterBarTargets(barId, targetIds)`.
    - `pages`: `setRowDisplay(listId, { mode: "pages", size })` + Pagination 의 `pagesOf`.
-   - `columns`: 열 메뉴의 `columnsOf`.
+   - `columns`: `catalogTableColumnChooserCommand({ tableId, label })` — Table 의 「Column visibility menu」 스위치와 같은 명령 (F12). 메뉴는 Table 바로 앞에 놓인다 — 다른 자리 (FilterBar 옆) 가 필요하면 손 동작과 같은 `moveNodes` 를 잇는다 (Phase 0 이 그 조합의 문서 동등을 확인).
    - `item`: 상세 컨테이너의 `binding.key` 를 대상 목록의 선택에서 읽는 식으로.
-   - `opens`: overlay 원본의 trigger 연결 (ADR-255 의 trigger 가 있는 overlay 원본이면 원본 자체가 연결이다 — 그때 이 link 는 필요 없다).
+   - `opens`: trigger 합성 원본이면 원본 자체가 연결이다 — link 없이 팔레트 항목 하나를 놓고 trigger 글자만 쓴다 (F13). trigger 밖 요소가 여는 경우 (표의 행 → Sheet · 행 동작 → AlertDialog) 는 지금 표현 (interaction 의 open 규칙 — dispatcher 가 trigger 로 보낸다) 으로 적을 수 있는지 Phase 0 이 확인하고, 안 되면 그 블록을 뺀다.
 4. **선택** — 블록의 루트를 고른다 (`selectAfter`).
 
 거부: 어느 단계든 throw 하면 `sequence` 전체가 계획되지 않는다 — `catalogInsertPlacement` 가 다음 후보로 넘어가고, 후보가 없으면 `notifyOperationRefused`.
@@ -131,9 +133,9 @@ type BlockLink =
 | 차트의 값                  | `binding` (같은 collection) 또는 연결 없는 `props.data` (지표 옆 작은 차트) | 표와 같은 화면의 차트는 반드시 `binding` — FilterBar 범위에 같이 든다 (ADR-327)                       |
 | 필터                       | FilterBar `filtersOf`                                                       | 표 · 차트 · 다른 목록을 한 범위로                                                                     |
 | 페이지                     | `rowDisplay` + Pagination `pagesOf`                                         | 더 보기 · 가상 스크롤은 사용자가 Design 패널에서 바꾼다 — 블록은 하나를 고정하지 않는다 (기본만 준다) |
-| 열 보이기                  | 열 메뉴 `columnsOf`                                                         |                                                                                                       |
+| 열 보이기                  | Table 스위치 명령이 놓는 Menu + `columnsOf` (F12)                           | recipe 트리의 노드가 아니다                                                                           |
 | 고른 행의 상세             | 컨테이너 `binding.key`                                                      | Phase 0 이 「목록의 선택 → key」 표현을 확인                                                          |
-| 대화 상자 열기             | trigger 가 있는 overlay 원본 · `presentWith`                                |                                                                                                       |
+| 대화 상자 열기             | trigger 합성 원본 (팔레트 Dialog · Sheet · Popover …)                       | trigger 밖 요소가 여는 것 (행 → Sheet · 행 동작 → 확인) 은 Phase 0 이 표현을 확인 — 없으면 블록 제외  |
 | 탭마다 다른 조건의 표      | 탭 패널마다 Table + `binding.view` (조건)                                   | collection 은 하나                                                                                    |
 | 저장 (편집 표)             | collection `save` + `saveChanges` Do (ADR-324)                              | 표본 collection 은 저장 연결이 없다 — 버튼은 Do 만 갖고 연결은 사용자가 정한다                        |
 | 지표 카드의 숫자           | 글자 (LabeledValue 의 값)                                                   | 집계 값을 collection 에서 읽는 표현은 Phase 0 이 확인 — 없으면 글자 표본으로 둔다                     |
@@ -170,21 +172,21 @@ type BlockLink =
 
 ### 6.3 조회 화면 (data) — 13
 
-| id                  | 조합                                                                                    | 연결                                  | 참고                                      |
-| ------------------- | --------------------------------------------------------------------------------------- | ------------------------------------- | ----------------------------------------- |
-| data-table          | frame > Text 제목 + Table + Pagination                                                  | bind · pages                          | Tremor Standard Tables + Pagination       |
-| data-table-filter   | frame > FilterBar + Table + Pagination                                                  | bind · filters · pages                | ReUI data-grid-filtering-1 · Ant ProTable |
-| data-table-tabs     | Tabs (전체 · 상태별) — 탭마다 Table (`binding.view` 조건)                               | bind ×n                               | shadcn data-table Tabs · ReUI columns-2   |
-| data-table-bulk     | frame > Table (다중 선택) + ActionBar                                                   | bind                                  | S2 ActionBar · ReUI base-1 일괄 작업      |
-| data-table-columns  | frame > (FilterBar + 열 메뉴) + Table                                                   | bind · filters · columns              | shadcn data-table 열 표시                 |
-| data-table-editable | frame > Table (편집 열) + ButtonGroup (저장 · 취소)                                     | bind                                  | ReUI data-grid-editing-2                  |
-| data-table-sheet    | frame > Table + Sheet (LabeledValue 상세)                                               | bind · item · opens                   | shadcn data-table Drawer · ReUI base-1    |
-| data-crud           | frame > (FilterBar + Button 「추가」) + Table + Dialog (Form) + AlertDialog (삭제 확인) | bind · filters · opens ×2             | Flowbite CRUD · Budibase 자동 화면        |
-| data-master-detail  | ResizablePanelGroup > ListBox ‖ frame (LabeledValue ×n)                                 | bind · item                           | Tailwind Detail Screens                   |
-| data-tree-table     | ResizablePanelGroup > Tree ‖ Table                                                      | bind                                  | ReUI grouping · 트리                      |
-| data-card-grid      | frame > FilterBar + CardView (Card 반복) + Pagination                                   | bind · filters · pages                | Kendo Listing Page                        |
-| data-list           | Card > Text + ListBox (Avatar + 이름 + 설명 반복)                                       | bind                                  | ReUI List · Untitled Activity             |
-| data-dashboard      | frame > stats-row-4 + FilterBar + frame (grid 2→1) (Chart ×2) + Table + Pagination      | bind ×3 · filters (차트 · 표) · pages | shadcn dashboard-01 · ReUI dashboard-1    |
+| id                  | 조합                                                                                     | 연결                                           | 참고                                      |
+| ------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------- | ----------------------------------------- |
+| data-table          | frame > Text 제목 + Table + Pagination                                                   | bind · pages                                   | Tremor Standard Tables + Pagination       |
+| data-table-filter   | frame > FilterBar + Table + Pagination                                                   | bind · filters · pages                         | ReUI data-grid-filtering-1 · Ant ProTable |
+| data-table-tabs     | Tabs (전체 · 상태별) — 탭마다 Table (`binding.view` 조건)                                | bind ×n                                        | shadcn data-table Tabs · ReUI columns-2   |
+| data-table-bulk     | frame > Table (다중 선택) + ActionBar                                                    | bind                                           | S2 ActionBar · ReUI base-1 일괄 작업      |
+| data-table-columns  | frame > FilterBar + Table (열 메뉴 스위치 — Table 앞에 놓인다)                           | bind · filters · columns                       | shadcn data-table 열 표시                 |
+| data-table-editable | frame > Table (편집 열) + ButtonGroup (저장 · 취소)                                      | bind                                           | ReUI data-grid-editing-2                  |
+| data-table-sheet    | frame > Table + Sheet (LabeledValue 상세)                                                | bind · item · opens (조건부 — §5)              | shadcn data-table Drawer · ReUI base-1    |
+| data-crud           | frame > (FilterBar + Dialog (trigger 「추가」 · Form)) + Table + AlertDialog (삭제 확인) | bind · filters · opens (삭제 확인 — 조건부 §5) | Flowbite CRUD · Budibase 자동 화면        |
+| data-master-detail  | ResizablePanelGroup > ListBox ‖ frame (LabeledValue ×n)                                  | bind · item                                    | Tailwind Detail Screens                   |
+| data-tree-table     | ResizablePanelGroup > Tree ‖ Table                                                       | bind                                           | ReUI grouping · 트리                      |
+| data-card-grid      | frame > FilterBar + CardView (Card 반복) + Pagination                                    | bind · filters · pages                         | Kendo Listing Page                        |
+| data-list           | Card > Text + ListBox (Avatar + 이름 + 설명 반복)                                        | bind                                           | ReUI List · Untitled Activity             |
+| data-dashboard      | frame > stats-row-4 + FilterBar + frame (grid 2→1) (Chart ×2) + Table + Pagination       | bind ×3 · filters (차트 · 표) · pages          | shadcn dashboard-01 · ReUI dashboard-1    |
 
 ### 6.4 페이지 머리 (header) — 5
 
@@ -246,15 +248,15 @@ type BlockLink =
 
 ### 6.9 대화 상자 (overlay) — 7
 
-| id              | 조합                                               | 연결  | 참고                |
-| --------------- | -------------------------------------------------- | ----- | ------------------- |
-| dialog-confirm  | Button + AlertDialog (삭제 확인)                   | opens | ReUI Dialog         |
-| dialog-form     | Button + Dialog > Form (입력 3 + ButtonGroup)      | opens | ReUI Dialog 생성 폼 |
-| sheet-detail    | Button + Sheet > LabeledValue ×6 + ButtonGroup     | opens | ReUI Sheet 상세     |
-| sheet-form      | Button + Sheet > Form                              | opens | ReUI Sheet 편집     |
-| popover-options | Button + Popover > CheckboxGroup + Slider + Button | opens | ReUI filter-sidebar |
-| dialog-steps    | Button + FullscreenDialog > Stepper                | opens | ReUI Wizard         |
-| help-label      | frame > Text + ContextualHelp                      | —     | S2 ContextualHelp   |
+| id              | 조합                                                       | 연결             | 참고                |
+| --------------- | ---------------------------------------------------------- | ---------------- | ------------------- |
+| dialog-confirm  | AlertDialog (trigger Button · 삭제 확인)                   | — (trigger 원본) | ReUI Dialog         |
+| dialog-form     | Dialog (trigger Button) > Form (입력 3 + ButtonGroup)      | — (trigger 원본) | ReUI Dialog 생성 폼 |
+| sheet-detail    | Sheet (trigger Button) > LabeledValue ×6 + ButtonGroup     | — (trigger 원본) | ReUI Sheet 상세     |
+| sheet-form      | Sheet (trigger Button) > Form                              | — (trigger 원본) | ReUI Sheet 편집     |
+| popover-options | Popover (trigger Button) > CheckboxGroup + Slider + Button | — (trigger 원본) | ReUI filter-sidebar |
+| dialog-steps    | FullscreenDialog (trigger Button) > Stepper                | — (trigger 원본) | ReUI Wizard         |
+| help-label      | frame > Text + ContextualHelp                              | —                | S2 ContextualHelp   |
 
 ### 6.10 탐색 (navigation) — 7
 
@@ -345,8 +347,9 @@ type BlockLink =
 - 원본별 안쪽 자리 목록: Card · Dialog 류 · Sheet · Popover · Tabs · Accordion · Disclosure · Stepper · Form · ResizablePanelGroup · CardView · Nav · SideNav — slot 이름 · 항목 추가 명령.
 - 한 step RED (R3): 「노드 삽입 + collection 생성 + 열 + binding」 을 한 History 항목으로 실행하고 Undo 1회로 전부 사라지는지.
 - 「목록의 선택 → 상세의 key」 · 「지표의 집계 값」 표현 확인 (§5 의 두 줄).
-- 번들 기준선 (HEAD, 일반 `vite build` + `adr201-bundle-gate.mjs`).
-- 사용자 결정 1 ~ 7.
+- trigger 밖 요소가 overlay 를 여는 표현 (§5 「대화 상자 열기」 — `data-table-sheet` · `data-crud` 의 삭제 확인) · 열 메뉴를 FilterBar 옆으로 옮기는 조합의 문서 동등 (F12).
+- 번들 기준선 (HEAD, 일반 `vite build` + `adr201-bundle-gate.mjs`) · 본문 · 이 문서의 인용 줄과 contract 재대조.
+- 사용자 결정 1 ~ 7 — 1 · 5 를 먼저 묻는다. 둘 중 하나라도 (b) 면 여기서 멈추고 ADR 을 개정해 다시 리뷰한다 (본문 「사용자 결정」 절).
 
 ### Phase 1 — recipe 형 · 컴파일러 · 정적 검사 (G1)
 
@@ -354,6 +357,7 @@ type BlockLink =
 - 빠른 연결의 명령 조립을 공용 함수로 (F5) — 빠른 연결 자신도 그 함수를 쓴다.
 - 정적 검사 (§3 의 규칙 7) · 전 recipe 컴파일 테스트 · 손 동작 열 동등 테스트 (대표 3).
 - 대표 블록 3 등록: `stats-row-4` · `data-table-filter` · `form-stacked`.
+- **pre-push 블록 게이트 단계** (R2): 루트 `package.json` 에 `test:blocks` (블록 정적 검사 · 전 recipe 컴파일 · 손 동작 열 동등 테스트만 실행) 를 두고, `.githooks/pre-push` 에 ADR-305 CSS 경계 단계와 같은 모양의 단계를 더한다 — push 범위의 변경 파일이 `packages/shared/src/catalog/(document/generated|bindings|commands)/` · `apps/builder/src/builder/(blocks|catalogRuntime)/` · `apps/builder/src/builder/panels/components/paletteItems.ts` · DataTable preset 경로에 닿으면 `pnpm test:blocks`, 실패 시 exit 1 (`PERF_RATCHET` 과 무관 — 기본 켬, 테스트 파일만 바뀐 push 도 실행). 경로 목록은 Phase 1 에서 recipe 가 실제로 읽는 모듈로 확정한다. 확인: 원복 RED (원본 slot 이름 변경) 상태에서 `git push --dry-run` 이 아닌 hook 직접 실행 (`printf '<ref> <sha> <ref> <sha>' | bash .githooks/pre-push`) 이 exit 1 인지 1회.
 
 ### Phase 2 — Blocks 탭 (G2)
 
@@ -441,4 +445,5 @@ type BlockLink =
 
 ## 14. 기록
 
+- 2026-12-03 — 리뷰 round 1 반영: R2 게이트를 pre-push 단계로 (§10 Phase 1) · `columns` link 를 Table 스위치 명령으로 (F12 · §3 · §4 · §5 · §6.3) · `opens` 를 trigger 밖 요소로 좁히고 §6.9 는 trigger 원본으로 (F13) · `catalogCreationProps` 서술 정정 (§3) · `types.ts` 줄 · 번들 기준선 주석 · Phase 0 에 결정 1 · 5 선행.
 - 2026-12-03 — 작성 (Proposed). 조사 4건 (shadcn · ReUI · 다른 라이브러리와 빌더 · 코드 실측) 의 결론을 §2 · §12 에 옮겼다. §6 의 94 줄은 팔레트 목록과 레퍼런스 분류에서 설계한 것이고 중첩 · 안쪽 자리 · 연결의 실제 대조는 Phase 0 이다.
