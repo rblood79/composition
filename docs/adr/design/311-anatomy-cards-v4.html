@@ -1,0 +1,1696 @@
+<!doctype html>
+<html
+  lang="ko"
+  data-theme="light"
+  data-force="off"
+  data-bg="white"
+  data-fill="off"
+>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>ADR-311 · Anatomy 카드 시안 4차</title>
+    <style>
+      :root {
+        --page: #e5e5e5;
+        --panel: #f9fafb;
+        --card: #ffffff;
+        --card-hover: #f9fafb;
+        --border: #e5e7eb;
+        --border-hover: #d1d5db;
+        --fg: #1f2937;
+        --fg-muted: #4b5563;
+        --focus: #2563eb; /* --focus-ring */
+        --guide: #3b82f6; /* --canvas-selection-strong */
+        --guide-text: #2563eb; /* --focus-ring: 10px 글자 대비 4.5:1 */
+        --f-strong: #374151;
+        --on-strong: #ffffff;
+        --f0: #ffffff;
+        --f1: #f3f4f6;
+        --f2: #e5e7eb;
+        --f3: #9ca3af;
+        --bd: #d1d5db;
+        /* motion (자체 값) */
+        --m-fast: 120ms;
+        --m-base: 200ms;
+        --m-slow: 320ms;
+        --m-show: 700ms;
+        --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      :root[data-theme="dark"] {
+        --page: #18181b;
+        --panel: #202023;
+        --card: #27272a;
+        --card-hover: #202023;
+        --border: #3f3f46;
+        --border-hover: #52525b;
+        --fg: #f4f4f5;
+        --fg-muted: #d4d4d8;
+        --focus: #60a5fa;
+        --guide: #93c5fd;
+        --guide-text: #93c5fd;
+        --f-strong: #e4e4e7;
+        --on-strong: #18181b;
+        --f0: #18181b;
+        --f1: #3f3f46;
+        --f2: #52525b;
+        --f3: #a1a1aa;
+        --bd: #52525b;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 16px;
+        background: var(--page);
+        color: var(--fg);
+        font:
+          12px/1.4 Pretendard,
+          system-ui,
+          -apple-system,
+          sans-serif;
+      }
+      header.top {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 20px;
+        align-items: center;
+        margin-bottom: 12px;
+      }
+      header.top h1 {
+        font-size: 14px;
+        margin: 0 12px 0 0;
+      }
+      .ctl {
+        display: flex;
+        gap: 4px;
+        align-items: center;
+      }
+      .ctl span {
+        color: var(--fg-muted);
+        margin-right: 4px;
+      }
+      .ctl button {
+        font: inherit;
+        color: var(--fg);
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 3px 8px;
+        cursor: pointer;
+      }
+      .ctl button[aria-pressed="true"] {
+        border-color: var(--fg);
+        background: var(--f1);
+      }
+      .note {
+        color: var(--fg-muted);
+        max-width: 960px;
+        margin: 0 0 16px;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 24px;
+        align-items: flex-start;
+      }
+      .col h3 {
+        font-size: 12px;
+        margin: 0 0 4px;
+      }
+      .col .meta {
+        color: var(--fg-muted);
+        margin: 6px 0 0;
+        max-width: 480px;
+        font-variant-numeric: tabular-nums;
+      }
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 8px;
+      }
+      .panel .sec {
+        display: flex;
+        justify-content: space-between;
+        font-weight: 600;
+        padding: 2px 2px 8px;
+      }
+      .panel .sec small {
+        font-weight: 400;
+        color: var(--fg-muted);
+      }
+      .grid {
+        display: grid;
+        gap: 8px;
+        grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      }
+      .grid.small {
+        grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+      }
+
+      /* ── 카드 ── */
+      .card {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 6px;
+        padding: 8px;
+        margin: 0;
+        font: inherit;
+        color: var(--fg);
+        text-align: center;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        cursor: crosshair;
+        transition:
+          background var(--m-base) ease,
+          border-color var(--m-base) ease;
+      }
+      .card.tall {
+        grid-row: span 2;
+      }
+      .card:hover {
+        background: var(--card-hover);
+        border-color: var(--border-hover);
+      }
+      .card:focus-visible {
+        outline: 2px solid var(--focus);
+        outline-offset: -2px;
+      }
+      .name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 11px;
+        line-height: 14px;
+      }
+      .pv {
+        position: relative;
+        aspect-ratio: 3 / 2;
+        container-type: inline-size;
+      }
+      .card.tall .pv {
+        aspect-ratio: 3 / 4;
+      }
+      .pv svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+        pointer-events: none;
+      }
+
+      /* ── 계층: outline(.sh) · content(.ct) · structure(.st) · measurement(.ms) · handle(.hd) · interactive ── */
+      .pv svg * {
+        vector-effect: non-scaling-stroke;
+      }
+      .sh,
+      .ct,
+      .slot {
+        transition:
+          fill var(--m-show) var(--ease-out),
+          stroke var(--m-show) var(--ease-out),
+          fill-opacity var(--m-show) var(--ease-out),
+          stroke-opacity var(--m-show) var(--ease-out),
+          opacity var(--m-base) ease;
+      }
+      .sh {
+        fill: transparent;
+        stroke: var(--fg);
+        stroke-opacity: 0.85;
+        stroke-width: 1.25px;
+      }
+      .ln {
+        fill: none;
+        stroke: var(--fg);
+        stroke-opacity: 0.5;
+        stroke-width: 1px;
+      }
+      .bar {
+        fill: var(--fg);
+        fill-opacity: 0.35;
+        stroke: none;
+      }
+      .ic {
+        fill: none;
+        stroke: var(--fg);
+        stroke-opacity: 0.85;
+        stroke-width: 1.25px;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .slot {
+        fill: transparent;
+        stroke: var(--fg);
+        stroke-opacity: 0.5;
+        stroke-width: 1px;
+        stroke-dasharray: 3 3;
+      }
+      .st,
+      .ms,
+      .hd,
+      .txt,
+      .memo {
+        transition: opacity var(--m-slow) ease;
+      }
+      .st {
+        fill: none;
+        stroke: var(--guide);
+        stroke-opacity: 0.6;
+        stroke-width: 0.75px;
+      }
+      .st.dash {
+        stroke-dasharray: 3 2;
+      }
+      .ms {
+        fill: none;
+        stroke: var(--guide);
+        stroke-width: 0.75px;
+      }
+      .hd {
+        fill: none;
+        stroke: var(--guide);
+        stroke-width: 4px;
+        stroke-linecap: square;
+      }
+      .txt {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+      }
+      .txt span {
+        position: absolute;
+        transform: translate(-50%, -50%);
+        padding: 0 2px;
+        font:
+          500 10px/12px Pretendard,
+          ui-monospace,
+          monospace;
+        font-variant-numeric: tabular-nums;
+        color: var(--guide-text);
+        background: var(--card);
+        white-space: nowrap;
+      }
+      .memo {
+        font:
+          10px/13px Pretendard,
+          ui-monospace,
+          monospace;
+        color: var(--fg-muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        display: none;
+      }
+      .grid.tier-l .memo {
+        display: block;
+      }
+      .b {
+        opacity: 0;
+      }
+      .chk {
+        fill: none;
+        stroke: var(--on-strong);
+        stroke-width: 1.5px;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-dasharray: 1;
+        stroke-dashoffset: 1;
+        transition: stroke-dashoffset var(--m-slow) var(--ease-out);
+      }
+      .press {
+        transform-box: fill-box;
+        transform-origin: center;
+      }
+      .spin {
+        transform-box: fill-box;
+        transform-origin: center;
+      }
+
+      /* ── 폭 단계 (미리보기 화면 폭): S <144 · M 144–260 · L ≥260. 치수선은 숫자와 함께만 나온다 ── */
+      @container (max-width: 143.98px) {
+        .t-m,
+        .t-l {
+          display: none;
+        }
+      }
+      @container (max-width: 259.98px) {
+        .t-l {
+          display: none;
+        }
+      }
+      @container (min-width: 260px) {
+        .txt span {
+          font-size: 11px;
+        }
+      }
+
+      /* ── rendered: 카드 :hover · :focus-visible (JS 상태 없음) ── */
+      :is(.card:hover, .card:focus-visible, [data-force="rendered"] .card)
+        :is(.st, .ms, .hd, .txt, .memo) {
+        opacity: 0;
+      }
+      :is(
+          .card:hover,
+          .card:focus-visible,
+          [data-force="rendered"] .card,
+          [data-fill="on"] .tile
+        )
+        .sh {
+        stroke: var(--bd);
+        stroke-opacity: 1;
+      }
+      :is(
+          .card:hover,
+          .card:focus-visible,
+          [data-force="rendered"] .card,
+          [data-fill="on"] .tile
+        )
+        .sh.fs {
+        fill: var(--f-strong);
+        stroke: var(--f-strong);
+      }
+      :is(
+          .card:hover,
+          .card:focus-visible,
+          [data-force="rendered"] .card,
+          [data-fill="on"] .tile
+        )
+        .sh.f0 {
+        fill: var(--f0);
+      }
+      :is(
+          .card:hover,
+          .card:focus-visible,
+          [data-force="rendered"] .card,
+          [data-fill="on"] .tile
+        )
+        .sh.f1 {
+        fill: var(--f1);
+      }
+      :is(
+          .card:hover,
+          .card:focus-visible,
+          [data-force="rendered"] .card,
+          [data-fill="on"] .tile
+        )
+        .sh.f2 {
+        fill: var(--f2);
+        stroke: var(--f2);
+      }
+      :is(
+          .card:hover,
+          .card:focus-visible,
+          [data-force="rendered"] .card,
+          [data-fill="on"] .tile
+        )
+        .sh.f3 {
+        fill: var(--f3);
+        stroke: var(--f3);
+      }
+      :is(
+          .card:hover,
+          .card:focus-visible,
+          [data-force="rendered"] .card,
+          [data-fill="on"] .tile
+        )
+        .bar {
+        fill-opacity: 0.6;
+      }
+      :is(
+          .card:hover,
+          .card:focus-visible,
+          [data-force="rendered"] .card,
+          [data-fill="on"] .tile
+        )
+        .bar.on {
+        fill: var(--on-strong);
+        fill-opacity: 1;
+      }
+      :is(
+          .card:hover,
+          .card:focus-visible,
+          [data-force="rendered"] .card,
+          [data-fill="on"] .tile
+        )
+        .ic.on {
+        stroke: var(--on-strong);
+        stroke-opacity: 1;
+      }
+      :is(
+          .card:hover,
+          .card:focus-visible,
+          [data-force="rendered"] .card,
+          [data-fill="on"] .tile
+        )
+        .ln {
+        stroke: var(--bd);
+        stroke-opacity: 1;
+      }
+      :is(
+          .card:hover,
+          .card:focus-visible,
+          [data-force="rendered"] .card,
+          [data-fill="on"] .tile
+        )
+        .slot {
+        fill: var(--f1);
+        stroke: var(--bd);
+        stroke-opacity: 1;
+      }
+      /* 컴포넌트 전용 연출 — catalog 상태 쌍 (pressed → pending, selected) */
+      :is(.card:hover, .card:focus-visible) .press {
+        animation: press var(--m-slow) ease-out 550ms both;
+      }
+      :is(.card:hover, .card:focus-visible, [data-force="rendered"] .card) .a {
+        opacity: 0;
+        transition: opacity var(--m-base) ease 700ms;
+      }
+      :is(.card:hover, .card:focus-visible, [data-force="rendered"] .card) .b {
+        opacity: 1;
+        transition: opacity var(--m-base) ease 700ms;
+      }
+      :is(.card:hover, .card:focus-visible) .spin {
+        animation: spin 900ms linear 700ms 1;
+      }
+      :is(
+          .card:hover,
+          .card:focus-visible,
+          [data-force="rendered"] .card,
+          [data-fill="on"] .tile
+        )
+        .chk {
+        stroke-dashoffset: 0;
+        transition-delay: 350ms;
+      }
+      @keyframes press {
+        40% {
+          transform: scale(0.97);
+        }
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      /* ── 진입 연출: 카드가 처음 그려질 때 한 번. idle 반복 없음 ── */
+      .enter .sh {
+        animation: ink 500ms var(--ease-out) var(--d, 0ms) backwards;
+      }
+      .enter .st {
+        animation: fade var(--m-slow) ease calc(var(--d, 0ms) + 200ms) backwards;
+      }
+      .enter :is(.ct, .slot) {
+        animation: fade var(--m-slow) ease calc(var(--d, 0ms) + 400ms) backwards;
+      }
+      .enter :is(.ms, .txt span) {
+        animation: fade var(--m-base) ease
+          calc(var(--d, 0ms) + 550ms + var(--i, 0) * 70ms) backwards;
+      }
+      .enter .hd {
+        animation: pop var(--m-base) var(--ease-out) calc(var(--d, 0ms) + 600ms)
+          backwards;
+      }
+      .enter .memo {
+        animation: fade var(--m-slow) ease calc(var(--d, 0ms) + 700ms) backwards;
+      }
+      @keyframes ink {
+        from {
+          stroke-dasharray: 1 1;
+          stroke-dashoffset: 1;
+        }
+        to {
+          stroke-dasharray: 1 1;
+          stroke-dashoffset: 0;
+        }
+      }
+      @keyframes fade {
+        from {
+          opacity: 0;
+        }
+      }
+      @keyframes pop {
+        from {
+          stroke-width: 0;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .pv svg *,
+        .txt,
+        .txt span,
+        .memo,
+        .card {
+          transition: none !important;
+          animation: none !important;
+        }
+      }
+      body {
+        max-width: 1220px;
+        margin-inline: auto;
+        padding: clamp(16px, 3vw, 40px);
+      }
+      header.top {
+        padding-bottom: 14px;
+        border-bottom: 1px solid var(--border-hover);
+      }
+      header.top h1 {
+        margin-right: auto;
+      }
+      .ctl button,
+      summary {
+        min-height: 32px;
+      }
+      .comparison {
+        padding-block: 18px 12px;
+      }
+      .comparison h2 {
+        font-size: clamp(22px, 3vw, 32px);
+        letter-spacing: -0.04em;
+        margin: 0 0 6px;
+      }
+      #cases {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 228px), 1fr));
+        gap: 14px;
+        max-width: 960px;
+      }
+      .case-card {
+        width: 100%;
+        min-width: 0;
+        border-radius: 12px;
+        text-align: left;
+        padding: 12px;
+        cursor: default;
+      }
+      .case-card .pv {
+        display: block;
+        width: 100%;
+        background: radial-gradient(
+            circle,
+            var(--border) 0.75px,
+            transparent 1px
+          )
+          50% 50% / 12px 12px;
+      }
+      .case-card .case-title {
+        font-size: 15px;
+        font-weight: 650;
+        margin-top: 4px;
+      }
+      .case-card .caption,
+      .source-note {
+        color: var(--fg-muted);
+        font-size: 12px;
+      }
+      .case-card .caption {
+        min-height: 2.8em;
+      }
+      .source-note {
+        margin: 12px 0;
+      }
+      .reference {
+        border-top: 1px solid var(--border-hover);
+        padding-top: 12px;
+      }
+      summary {
+        width: fit-content;
+        cursor: pointer;
+        font-weight: 600;
+      }
+      .col,
+      .panel {
+        max-width: 100%;
+      }
+      .case-card .region {
+        fill: var(--card);
+        stroke: none;
+      }
+      .case-card .edge {
+        fill: none;
+        stroke: var(--fg);
+        stroke-width: 1.25px;
+      }
+      .seam {
+        fill: none;
+        stroke: var(--guide-text);
+        stroke-width: 1px;
+        stroke-dasharray: 1 2;
+      }
+      :is(.card:hover, .card:focus-visible, [data-force="rendered"] .card)
+        .seam {
+        stroke: var(--fg-muted);
+        stroke-dasharray: none;
+      }
+      :is(
+          .case-card:hover,
+          .case-card:focus-visible,
+          [data-force="rendered"] .case-card
+        )
+        .region.side {
+        fill: var(--f2);
+      }
+      :is(
+          .case-card:hover,
+          .case-card:focus-visible,
+          [data-force="rendered"] .case-card
+        )
+        .region.content {
+        fill: var(--f1);
+      }
+      :is(
+          .case-card:hover,
+          .case-card:focus-visible,
+          [data-force="rendered"] .case-card
+        )
+        .edge {
+        stroke: var(--fg-muted);
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .case-card :is(.region, .edge, .seam) {
+          transition:
+            fill 700ms var(--ease-out),
+            stroke 700ms var(--ease-out);
+        }
+        .enter .case-card .edge {
+          animation: ink 500ms var(--ease-out) var(--d) backwards;
+        }
+      }
+      .gallery {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 238px), 1fr));
+        gap: 14px;
+        max-width: 960px;
+        align-items: stretch;
+        grid-auto-flow: dense;
+      }
+      .gallery .card {
+        justify-content: start;
+        text-align: start;
+        padding: 12px;
+        min-width: 0;
+        cursor: default;
+      }
+      .gallery .name {
+        font-size: 15px;
+        font-weight: 650;
+        line-height: 20px;
+      }
+      .gallery .pv {
+        background: radial-gradient(
+            circle,
+            var(--border) 0.75px,
+            transparent 1px
+          )
+          50% 50% / 12px 12px;
+      }
+      .gallery .relation {
+        color: var(--fg-muted);
+        line-height: 1.45;
+      }
+      .option {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        margin-bottom: 12px;
+      }
+      .gallery .card.tall {
+        justify-content: center;
+      }
+      .card .sh.paint {
+        stroke-width: 0;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .card .seam {
+          transition: stroke var(--m-show) var(--ease-out);
+        }
+      }
+
+      /* ───────── 시안 4차 ───────── */
+      .st.align {
+        stroke-dasharray: 8 2 1 2;
+      }
+      /* 단계 상한: 그 단계보다 넓으면 숨긴다 (좁은 폭용 배치) */
+      @container (min-width: 144px) {
+        .u-s {
+          display: none;
+        }
+      }
+      @container (min-width: 260px) {
+        .u-m {
+          display: none;
+        }
+      }
+      /* 구간 밖 숫자: 끝점에 놓고 눈금과의 간격은 화면 px 로 고정 */
+      .txt span.o-a-h {
+        transform: translate(calc(-100% - 4px), -50%);
+      }
+      .txt span.o-b-h {
+        transform: translate(4px, -50%);
+      }
+      .txt span.o-a-v {
+        transform: translate(-50%, calc(-100% - 3px));
+      }
+      .txt span.o-b-v {
+        transform: translate(-50%, 3px);
+      }
+      .gallery .rule {
+        color: var(--guide-text);
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+      }
+      .changes {
+        max-width: 960px;
+        margin: 0 0 16px;
+        padding-left: 18px;
+        color: var(--fg-muted);
+        line-height: 1.6;
+      }
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 24px;
+        max-width: 960px;
+      }
+      .legend div {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .legend svg {
+        width: 56px;
+        height: 12px;
+        overflow: visible;
+      }
+      .legend small {
+        color: var(--fg-muted);
+      }
+      .tiles {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+        gap: 14px;
+        max-width: 960px;
+      }
+      .tile {
+        margin: 0;
+        padding: 10px;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+      }
+      .tile figcaption {
+        margin-top: 6px;
+        font-size: 11px;
+      }
+      /* 내보내는 파일: 고정 회색 한 벌 (경계선 #6e6e6e — 흰 · 검정 배경 모두 대비 3:1 이상) */
+      .tile .pv {
+        aspect-ratio: 1;
+        container-type: normal;
+        background: #ffffff;
+        border-radius: 6px;
+        --fg: #6e6e6e;
+        --guide: #6e6e6e;
+        --guide-text: #6e6e6e;
+        --bd: #6e6e6e;
+        --f-strong: #5a5a5a;
+        --on-strong: #ffffff;
+        --f0: #ffffff;
+        --f1: #f2f2f2;
+        --f2: #e2e2e2;
+        --f3: #b4b4b4;
+      }
+      [data-bg="black"] .tile .pv {
+        background: #000000;
+      }
+      .tile :is(.sh, .st) {
+        stroke-opacity: 1;
+      }
+      .tile .sh.paint {
+        stroke-width: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="top">
+      <h1>ADR-311 · Anatomy 카드 시안 4차</h1>
+      <div class="ctl" data-attr="theme">
+        <span>테마</span>
+        <button data-v="light">라이트</button>
+        <button data-v="dark">다크</button>
+      </div>
+      <div class="ctl" data-attr="force">
+        <span>상태</span>
+        <button data-v="off">개별 비교</button>
+        <button data-v="rendered">완성 상태 고정</button>
+      </div>
+      <div class="ctl"><button id="replay">진입 연출 다시 재생</button></div>
+    </header>
+    <main id="main" class="enter">
+      <section class="comparison" aria-labelledby="changes-title">
+        <h2 id="changes-title">4차에서 바뀐 것</h2>
+        <ol class="changes">
+          <li>
+            숫자는 정해진 값에만 붙습니다. 내용 · 부모 · 표본이 정하는 크기
+            (Button 폭, 열 폭, 막대 폭, viewport) 의 치수선이 빠졌습니다.
+          </li>
+          <li>
+            높이는 토큰이 정하고 내용이 가운데 놓이는 축에는 여백 치수 대신
+            정렬선 (일점쇄선) 을 그립니다.
+          </li>
+          <li>
+            좁은 구간의 숫자는 구간 밖에 놓이고, 겹치면 바깥 줄로 옮기거나
+            뺍니다. 배치는 단계마다 가장 좁은 폭 (S 80 · M 144 · L 260px) 에서
+            계산합니다.
+          </li>
+          <li>
+            가이드는 뜻마다 선 종류가 다릅니다. 접합선은 <code>3 2</code> 에서
+            <code>1 2</code> 로 바뀌었습니다.
+          </li>
+          <li>내보내는 파일에는 치수선과 숫자가 없습니다 (맨 아래 구획).</li>
+        </ol>
+        <div class="legend" aria-label="선 종류">
+          <div>
+            <svg viewBox="0 0 56 12"><path class="sh" d="M0 6H56" /></svg>
+            윤곽 <small>1.25 · 실선</small>
+          </div>
+          <div>
+            <svg viewBox="0 0 56 12"><path class="st" d="M0 6H56" /></svg>
+            외곽 <small>0.75 · 실선</small>
+          </div>
+          <div>
+            <svg viewBox="0 0 56 12"><path class="st dash" d="M0 6H56" /></svg>
+            여백 <small>0.75 · 3 2</small>
+          </div>
+          <div>
+            <svg viewBox="0 0 56 12">
+              <path class="st align" d="M0 6H56" />
+            </svg>
+            정렬 <small>0.75 · 8 2 1 2</small>
+          </div>
+          <div>
+            <svg viewBox="0 0 56 12"><path class="seam" d="M0 6H56" /></svg>
+            접합 <small>1 · 1 2</small>
+          </div>
+          <div>
+            <svg viewBox="0 0 56 12">
+              <path class="ms" d="M0 6H56M0 3v6M56 3v6" />
+            </svg>
+            치수 <small>0.75 · inline 전용</small>
+          </div>
+          <div>
+            <svg viewBox="0 0 56 12">
+              <path class="hd" d="M8 6h.01M48 6h.01" />
+            </svg>
+            손잡이 <small>4</small>
+          </div>
+        </div>
+      </section>
+      <section class="comparison" aria-labelledby="components-title">
+        <h2 id="components-title">컴포넌트 Anatomy</h2>
+        <p class="note">
+          카드에 포인터를 올리거나 Tab으로 이동해 완성 상태와 비교하세요. 카드
+          아래 파란 줄은 단계별로 그린 치수 수와 구간 밖에 놓인 숫자 · 뺀
+          치수입니다.
+        </p>
+        <label class="option"
+          ><input id="button-icon" type="checkbox" checked /> Button 아이콘 표시
+          (끄면 폭이 줄어듭니다 — 폭에는 숫자가 없습니다)</label
+        >
+        <div id="examples" class="gallery"></div>
+      </section>
+      <section class="comparison" aria-labelledby="comparison-title">
+        <h2 id="comparison-title">레이아웃의 접합부</h2>
+        <p class="note">
+          사이드바와 콘텐츠 슬롯의 경계를 비교하세요. 표본 폭 (156) 의 치수선은
+          빠졌고, 정해진 간격 (12) 만 숫자가 붙습니다.
+        </p>
+        <div id="cases"></div>
+        <p class="source-note">
+          설계용 Layout 예시 · 치수는 샘플 좌표계의 px입니다.
+        </p>
+      </section>
+      <section class="comparison" aria-labelledby="export-title">
+        <h2 id="export-title">내보내는 파일 (300×300 · 무채색)</h2>
+        <p class="note">
+          치수 계층이 없고 구조 가이드는 선 종류만으로 갈립니다. 회색은 한 벌로
+          고정이며 배경만 바꿔 볼 수 있습니다. 본체를 윤곽으로 낼지 칠로 낼지는
+          정해지지 않았습니다 — 둘 다 볼 수 있게 했습니다.
+        </p>
+        <div class="row" style="margin-bottom: 12px">
+          <div class="ctl" data-attr="bg">
+            <span>배경</span>
+            <button data-v="white">흰색</button>
+            <button data-v="black">검정</button>
+          </div>
+          <div class="ctl" data-attr="fill">
+            <span>본체</span>
+            <button data-v="off">윤곽</button>
+            <button data-v="on">칠</button>
+          </div>
+        </div>
+        <div id="tiles" class="tiles"></div>
+      </section>
+      <details class="reference">
+        <summary>6종 카드 · 패널 폭별 비교</summary>
+        <div id="panels"></div>
+      </details>
+    </main>
+
+    <script>
+      // ───────── 구조 가이드: 좌표 = 컴포넌트 실제 px, u = 가이드 넘김 단위 (viewBox 폭 비례) ─────────
+      const T = (tier) => (tier === "s" ? "" : " t-" + tier);
+      const G = (u) => ({
+        handles: (x1, y1, x2, y2) =>
+          `<path class="hd" d="M${x1} ${y1}h.01M${x2} ${y1}h.01M${x1} ${y2}h.01M${x2} ${y2}h.01"/>`,
+        frame: (x1, y1, x2, y2) =>
+          `<rect class="st" x="${x1}" y="${y1}" width="${x2 - x1}" height="${y2 - y1}"/>`,
+        dimH: (x1, x2, y, tier, i = 0) =>
+          `<path class="ms${T(tier)}" style="--i:${i}" d="M${x1} ${y}H${x2}M${x1} ${y - 3 * u}v${6 * u}M${x2} ${y - 3 * u}v${6 * u}"/>`,
+        // 여백 (padding 안쪽 경계)
+        dashV: (x, y1, y2, tier = "m") =>
+          `<path class="st dash${T(tier)}" d="M${x} ${y1}V${y2}"/>`,
+        dashRect: (x, y, w, h, tier = "m") =>
+          `<rect class="st dash${T(tier)}" x="${x}" y="${y}" width="${w}" height="${h}"/>`,
+        // 정렬 (중심 · 끝 맞춤)
+        align: (d, tier = "m") => `<path class="st align${T(tier)}" d="${d}"/>`,
+      });
+      const bar = (x, y, w, h = 6, cls = "") =>
+        `<rect class="ct bar ${cls}" x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}"/>`;
+      const sharedEdge = (parts, path) =>
+        `<path class="seam" data-shared-guide="${parts}" d="${path}"/>`;
+      const part = (key, shapes) => `<g data-part="${key}">${shapes}</g>`;
+
+      // ───────── 치수 배치 (breakdown §3.3 치수 규칙) ─────────
+      // 치수 선언: { side: t|r|b|l, a, b, tier, whole? } — 값은 b − a. 선언 순서 = 우선순위.
+      const TIERS = ["s", "m", "l"];
+      const MIN_PV = { s: 80, m: 144, l: 260 }; // 단계별 가장 좁은 미리보기 폭 (S 는 80px 급 썸네일)
+      const TXT_H = 12; // 숫자 줄 높이 (화면 px)
+      const NARROW_PAD = 4; // 구간 < 숫자 + 4px 이면 좁은 구간
+      const OUT_GAP = 4; // 구간 밖 숫자와 눈금 사이
+      const LANE0 = 8; // 본체 → 첫 줄 (화면 px, 단계 M 의 가장 좁은 폭 기준)
+      const LANE_STEP = 12; // 줄 간격
+      const TICK = 3; // 눈금 반 길이
+      const meter = document.createElement("canvas").getContext("2d");
+      const textW = (t, tier) => {
+        meter.font = `500 ${tier === "l" ? 11 : 10}px Pretendard, ui-monospace, monospace`;
+        return Math.ceil(meter.measureText(String(t)).width) + 4;
+      };
+      const hit = (p, q) =>
+        p[0] < q[2] - 0.01 &&
+        q[0] < p[2] - 0.01 &&
+        p[1] < q[3] - 0.01 &&
+        q[1] < p[3] - 0.01;
+
+      function placeDims(it, vb) {
+        const geo = MIN_PV.m / vb[2];
+        const [fx1, fy1, fx2, fy2] = it.frame;
+        const sideHasPart = (side) =>
+          it.dims.some((d) => d.side === side && !d.whole);
+        const perTier = {};
+        for (const tier of TIERS) {
+          const s = MIN_PV[tier] / vb[2];
+          const taken = [[fx1, fy1, fx2, fy2]]; // 본체
+          perTier[tier] = it.dims.map((d) => {
+            if (TIERS.indexOf(d.tier) > TIERS.indexOf(tier)) return undefined;
+            const h = d.side === "t" || d.side === "b";
+            const sign = d.side === "t" || d.side === "l" ? -1 : 1;
+            const edge = { t: fy1, b: fy2, l: fx1, r: fx2 }[d.side];
+            const text = String(d.b - d.a);
+            const tw = textW(text, tier);
+            const along = (h ? tw : TXT_H) / s;
+            const cross = (h ? TXT_H : tw) / s;
+            const narrow = (d.b - d.a) * s < (h ? tw : TXT_H) + NARROW_PAD;
+            const mid = h ? (fx1 + fx2) / 2 : (fy1 + fy2) / 2;
+            const others = it.dims.filter((o) => o !== d && o.side === d.side);
+            const before = others.some((o) => o.b <= d.a);
+            const after = others.some((o) => o.a >= d.b);
+            const towardB = before !== after ? before : (d.a + d.b) / 2 >= mid;
+            const first = d.whole && sideHasPart(d.side) ? 1 : 0;
+            const ends = narrow ? (towardB ? ["b", "a"] : ["a", "b"]) : ["mid"];
+            for (let lane = first; lane <= first + 1; lane++) {
+              const off = Math.max(LANE0, (h ? TXT_H : tw) / 2 + 2);
+              const pos = edge + (sign * (off + lane * LANE_STEP)) / geo;
+              for (const end of ends) {
+                const g = OUT_GAP / s;
+                const c =
+                  end === "mid"
+                    ? (d.a + d.b) / 2
+                    : end === "b"
+                      ? d.b + g + along / 2
+                      : d.a - g - along / 2;
+                const half = 0.5 / s;
+                const label = h
+                  ? [
+                      c - along / 2,
+                      pos - cross / 2,
+                      c + along / 2,
+                      pos + cross / 2,
+                    ]
+                  : [
+                      pos - cross / 2,
+                      c - along / 2,
+                      pos + cross / 2,
+                      c + along / 2,
+                    ];
+                const line = h
+                  ? [d.a, pos - half, d.b, pos + half]
+                  : [pos - half, d.a, pos + half, d.b];
+                const inside =
+                  label[0] >= vb[0] &&
+                  label[1] >= vb[1] &&
+                  label[2] <= vb[0] + vb[2] &&
+                  label[3] <= vb[1] + vb[3];
+                if (
+                  inside &&
+                  !taken.some((box) => hit(box, label) || hit(box, line))
+                ) {
+                  taken.push(label, line);
+                  return { lane, end, pos, c, text, h, moved: lane > first };
+                }
+              }
+            }
+            return null; // 놓을 자리가 없어 뺀다
+          });
+        }
+        // 같은 배치가 이어지는 단계는 한 벌로 묶는다 (단계 class 로 가린다)
+        const tick = TICK / geo;
+        const r = (n) => +n.toFixed(2);
+        let svg = "";
+        const labels = [];
+        const same = (p, q) =>
+          Boolean(p) && Boolean(q) && p.lane === q.lane && p.end === q.end;
+        it.dims.forEach((d, i) => {
+          const from = TIERS.indexOf(d.tier);
+          let start = from;
+          for (let k = from + 1; k <= TIERS.length; k++) {
+            const prev = perTier[TIERS[k - 1]][i];
+            const cur = k < TIERS.length ? perTier[TIERS[k]][i] : undefined;
+            if (same(prev, cur)) continue;
+            if (prev) {
+              const p = perTier[TIERS[start]][i];
+              const cls =
+                (start > 0 ? " t-" + TIERS[start] : "") +
+                (k - 1 < TIERS.length - 1 ? " u-" + TIERS[k - 1] : "");
+              const path = p.h
+                ? `M${d.a} ${r(p.pos)}H${d.b}M${d.a} ${r(p.pos - tick)}v${r(2 * tick)}M${d.b} ${r(p.pos - tick)}v${r(2 * tick)}`
+                : `M${r(p.pos)} ${d.a}V${d.b}M${r(p.pos - tick)} ${d.a}h${r(2 * tick)}M${r(p.pos - tick)} ${d.b}h${r(2 * tick)}`;
+              svg += `<path class="ms${cls}" style="--i:${i}" d="${path}"/>`;
+              const at = p.end === "mid" ? p.c : p.end === "a" ? d.a : d.b;
+              labels.push({
+                x: p.h ? at : p.pos,
+                y: p.h ? p.pos : at,
+                t: p.text,
+                cls: (
+                  cls +
+                  (p.end === "mid" ? "" : ` o-${p.end}-${p.h ? "h" : "v"}`)
+                ).trim(),
+                i,
+              });
+            }
+            start = k;
+          }
+        });
+        const stats = TIERS.map((tier) => {
+          const ps = perTier[tier];
+          const shown = ps.filter(Boolean);
+          const dropped = it.dims
+            .filter((_, i) => ps[i] === null)
+            .map((d) => d.b - d.a);
+          return (
+            `${tier.toUpperCase()} ${shown.length}` +
+            (shown.some((p) => p.end !== "mid")
+              ? ` (밖 ${shown.filter((p) => p.end !== "mid").length})`
+              : "") +
+            (shown.some((p) => p.moved)
+              ? ` (줄 옮김 ${shown.filter((p) => p.moved).length})`
+              : "") +
+            (dropped.length ? ` · 뺌 ${dropped.join(", ")}` : "")
+          );
+        }).join(" · ");
+        return { svg, labels, stats };
+      }
+
+      // viewBox = 본체 + 치수 줄 자리를 카드 비율 (3:2 · 세로형 3:4) 로 넓힌 것. 최소 폭 155
+      const fitVB = ([x, y, w, h], aspect) => {
+        const minW = 155;
+        const W = Math.max(w, minW, h * aspect);
+        const H = W / aspect;
+        return [x - (W - w) / 2, y - (H - h) / 2, W, H];
+      };
+      function viewBoxFor(it, aspect) {
+        const [x1, y1, x2, y2] = it.frame;
+        const need = (side) => {
+          const ds = it.dims.filter((d) => d.side === side);
+          if (!ds.length) return 10;
+          const half = side === "t" || side === "b" ? 8 : 16;
+          return LANE0 + half + (ds.length > 1 || ds[0].whole ? LANE_STEP : 0);
+        };
+        let W = Math.max(x2 - x1, 155);
+        let vb;
+        for (let k = 0; k < 14; k++) {
+          const px = W / MIN_PV.m;
+          const m = {
+            t: need("t") * px,
+            r: need("r") * px,
+            b: need("b") * px,
+            l: need("l") * px,
+          };
+          vb = fitVB(
+            [x1 - m.l, y1 - m.t, x2 - x1 + m.l + m.r, y2 - y1 + m.t + m.b],
+            aspect,
+          );
+          W = vb[2];
+        }
+        return vb;
+      }
+
+      // 1. Button — 폭 fit-content · 높이 {size.height.M} (min-height) · px = 높이 ÷ 2
+      function buttonExample(showIcon) {
+        const g = G(1);
+        const icon = { x: 16, width: 12 };
+        const labelWidth = 34;
+        const labelX = showIcon ? 36 : 16;
+        const W = labelX + labelWidth + 16;
+        const iconShape = `<g transform="translate(${icon.x} 10)"><path class="ct ic on a" d="M6 0v12M0 6h12"/>
+          <path class="ct ic on b spin" d="M6 0a6 6 0 1 1-6 6"/></g>`;
+        return {
+          name: "Button",
+          relation: showIcon
+            ? "폭은 내용이 정해 숫자가 없습니다. 높이 32는 토큰이 정하고 내용은 가운데 정렬선에 놓입니다."
+            : "아이콘을 빼면 폭이 줄고 간격 치수가 사라집니다. 높이와 좌우 여백은 그대로입니다.",
+          frame: [0, 0, W, 32],
+          under: g.frame(0, 0, W, 32),
+          body:
+            `<g class="press"><rect class="sh fs" width="${W}" height="32" rx="16"/>` +
+            (showIcon ? part("icon", iconShape) : "") +
+            part("label", bar(labelX, 13, labelWidth, 6, "on")) +
+            "</g>",
+          over:
+            g.dashV(16, -4, 36) +
+            g.dashV(W - 16, -4, 36) +
+            g.align(`M-6 16H${W + 6}`) +
+            g.handles(0, 0, W, 32),
+          dims: [
+            { side: "l", a: 0, b: 32, tier: "s", whole: true },
+            { side: "b", a: 0, b: 16, tier: "m" },
+            ...(showIcon ? [{ side: "b", a: 28, b: 36, tier: "m" }] : []),
+          ],
+          memo: ["폭 fit-content", "{size.height.M} · {radius.full}"],
+        };
+      }
+
+      // 2. Checkbox 88×16
+      const checkbox = (() => {
+        const g = G(1);
+        const boxSize = 16,
+          labelX = 24;
+        return {
+          name: "Checkbox",
+          relation:
+            "상자 16과 간격 8만 정해진 값입니다. 라벨 길이가 정하는 전체 폭에는 숫자가 없습니다.",
+          frame: [0, 0, 88, 16],
+          under: g.frame(0, 0, 88, 16),
+          body:
+            part(
+              "box",
+              `<rect class="sh fs" width="${boxSize}" height="${boxSize}" rx="4"/><path class="chk" d="M4 8.5l3 3l5-6"/>`,
+            ) + part("label", bar(labelX, 5, 64, 6)),
+          over: g.align("M-6 8H94") + g.handles(0, 0, 88, 16),
+          dims: [
+            { side: "l", a: 0, b: 16, tier: "s" },
+            { side: "t", a: 16, b: 24, tier: "m" },
+          ],
+          memo: ["폭 fit-content", "box 16 · gap 8 · {radius.sm}"],
+        };
+      })();
+
+      // 3. DatePicker (열림) 256×332 — 폭은 fixture 표본
+      const datePicker = (() => {
+        const g = G(2);
+        const gx = 16,
+          gy = 112,
+          c = 32;
+        let dots = "",
+          wk = "";
+        for (let r = 0; r < 6; r++)
+          for (let k = 0; k < 7; k++) {
+            if (
+              (r === 0 && k < 2) ||
+              (r === 5 && k > 3) ||
+              (r === 2 && k === 3)
+            )
+              continue;
+            dots += `M${gx + k * c + 10} ${gy + r * c + 13}h12v6h-12z`;
+          }
+        for (let k = 0; k < 7; k++) wk += `M${gx + k * c + 11} 98h10v5h-10z`;
+        const sx = gx + 3 * c + 16,
+          sy = gy + 2 * c + 16;
+        return {
+          name: "DatePicker",
+          relation:
+            "입력과 달력의 좌우 끝은 정렬선으로 맞춥니다 (표본 폭이라 숫자 없음). 입력 높이 32와 달력까지의 8만 숫자가 붙습니다.",
+          tall: true,
+          frame: [0, 0, 256, 332],
+          under: g.frame(0, 0, 256, 332),
+          body:
+            bar(0, 1, 74, 8) +
+            `<rect data-part="group" class="sh f0" x="0" y="16" width="256" height="32" rx="6"/>` +
+            part(
+              "date-input",
+              bar(12, 29, 18, 6) +
+                `<path class="ct ln" d="M36 26l-4 12M66 26l-4 12"/>` +
+                bar(42, 29, 18, 6) +
+                bar(72, 29, 32, 6),
+            ) +
+            sharedEdge("date-input trigger", "M224 16v32") +
+            part(
+              "trigger",
+              `<path class="ct ic" d="M233 26h14v13h-14zM233 30h14M237 23v4M243 23v4"/>`,
+            ) +
+            `<rect data-part="calendar" class="sh f0" x="0" y="56" width="256" height="276" rx="10"/>` +
+            `<path class="ct ic" d="M24 72l-6 6l6 6M232 72l6 6l-6 6"/>` +
+            bar(96, 74, 64, 8) +
+            `<path class="ct bar" d="${wk}"/>` +
+            `<path class="ct bar" d="${dots}"/>` +
+            `<circle class="sh fs" cx="${sx}" cy="${sy}" r="13"/>` +
+            bar(sx - 6, sy - 3, 12, 6, "on") +
+            `<circle class="ct ln" cx="${gx + 5 * c + 16}" cy="${gy + c + 16}" r="13"/>`,
+          over:
+            // 외곽 실선과 겹치지 않게 넘긴 부분만 그린다
+            g.align("M0 -14V0M0 332V346M256 -14V0M256 332V346") +
+            g.dashRect(gx, gy, c, c, "l") +
+            g.handles(0, 0, 256, 332),
+          dims: [
+            { side: "l", a: 16, b: 48, tier: "s" },
+            { side: "r", a: 48, b: 56, tier: "m" },
+          ],
+          notes: [{ x: gx + 16, y: gy + 16, t: "32", tier: "l" }],
+          memo: ["field 폭 = calendar 폭 · offset 8", "cell 32 · {radius.md}"],
+        };
+      })();
+
+      // 4. TableView 400×232 — 열 폭은 내용이 정함
+      const tableView = (() => {
+        const g = G(3);
+        const X = [0, 40, 180, 300, 400];
+        const rows = [
+          ["design", 84, 64, 48],
+          ["library", 104, 46, 58],
+          ["assets", 64, 74, 40],
+          ["tokens", 94, 54, 52],
+          ["themes", 74, 68, 44],
+          ["fonts", 98, 48, 56],
+        ];
+        const rowShapes = rows
+          .map(([key, ...widths], index) => {
+            const y = 40 + index * 32;
+            const selected = key === "library";
+            const fill = selected
+              ? `<rect class="sh f2 paint" y="${y}" width="400" height="32"/>`
+              : "";
+            const box = `<rect class="${selected ? "sh fs" : "ct ln"}" x="13" y="${y + 9}" width="14" height="14" rx="3"/>`;
+            const cells = widths
+              .map((w, i) => bar(X[i + 1] + 12, y + 13, w, 6))
+              .join("");
+            return part(key, fill + box + cells);
+          })
+          .join("");
+        const rowEdges = rows
+          .map(([key], i) => {
+            const previous = i ? rows[i - 1][0] : "header";
+            return sharedEdge(`${previous} ${key}`, `M0 ${40 + i * 32}H400`);
+          })
+          .join("");
+        return {
+          name: "TableView",
+          relation:
+            "열 폭 140은 내용이 정해 빠졌습니다. 그 자리에 칸 여백 12가 들어왔고, 좁은 구간이라 숫자가 구간 밖에 놓입니다.",
+          frame: [0, 0, 400, 232],
+          under: g.frame(0, 0, 400, 232),
+          body:
+            `<rect class="sh f0" x="0" y="0" width="400" height="232" rx="8"/>` +
+            `<path data-part="header" class="sh f1 paint" d="M0 8a8 8 0 0 1 8-8h384a8 8 0 0 1 8 8v32h-400z"/>` +
+            rowShapes +
+            rowEdges +
+            `<rect class="ct ln" x="13" y="13" width="14" height="14" rx="3"/>` +
+            bar(52, 16, 56, 8) +
+            bar(192, 16, 46, 8) +
+            bar(312, 16, 36, 8),
+          over: g.dashV(52, -8, 240) + g.handles(0, 0, 400, 232),
+          dims: [
+            { side: "l", a: 40, b: 72, tier: "s" },
+            { side: "t", a: 40, b: 52, tier: "m" },
+            { side: "r", a: 0, b: 40, tier: "l" },
+            { side: "b", a: 0, b: 40, tier: "l" },
+          ],
+          memo: [
+            "row 32 · header 40 · cell px 12",
+            "열 폭 = 내용 · {radius.md}",
+          ],
+        };
+      })();
+
+      // 5. Bar Chart 300×200 — 막대 폭 · 간격은 데이터가 정함
+      const chart = (() => {
+        const g = G(2.2);
+        const hs = [75, 119, 94, 148, 110, 62];
+        const barWidth = 28,
+          pitch = 42;
+        const barX = (i) => 46 + i * pitch;
+        let bars = "",
+          xl = "",
+          grid = "",
+          yl = "";
+        hs.forEach((h, i) => {
+          const x = barX(i);
+          bars += `<rect data-part="bar-${i + 1}" class="sh f3" x="${x}" y="${170 - h}" width="${barWidth}" height="${h}" rx="3"/>`;
+          xl += `M${x + 5} 178h18v5h-18z`;
+        });
+        [132, 95, 57].forEach((y) => {
+          grid += `M32 ${y}H300`;
+          yl += `M6 ${y - 3}h18v5h-18z`;
+        });
+        return {
+          name: "Bar Chart",
+          relation:
+            "막대 폭 28과 간격 14는 데이터 수가 정해 빠졌습니다. 남는 숫자는 범례 표식 10과 범례 아래 8뿐입니다.",
+          frame: [0, 0, 300, 200],
+          under: g.frame(0, 0, 300, 200),
+          body:
+            `<path class="ct ln" d="${grid}" style="stroke-opacity:.25"/>` +
+            `<path class="ct ln" d="M32 20V170H300"/>` +
+            bars +
+            `<path class="ct bar" d="${xl}${yl}M6 167h18v5h-18z"/>` +
+            `<rect class="sh f3" x="32" y="2" width="10" height="10" rx="2"/>` +
+            bar(48, 4, 38, 6),
+          over: g.dashRect(32, 20, 268, 150) + g.handles(0, 0, 300, 200),
+          dims: [
+            { side: "l", a: 12, b: 20, tier: "s" },
+            { side: "t", a: 32, b: 42, tier: "m" },
+          ],
+          memo: ["bar 폭 · 간격 = 데이터가 정함", "legend gap 8 · swatch 10"],
+        };
+      })();
+
+      // 6. App Layout 1280×800 — viewport 는 표본
+      const layout = (() => {
+        const g = G(8.5);
+        let nav = "";
+        [150, 120, 170, 110, 140].forEach(
+          (w, i) => (nav += `M24 ${96 + i * 44}h${w}v16h-${w}z`),
+        );
+        return {
+          name: "App Layout",
+          relation:
+            "viewport 1280은 표본이라 빠졌습니다. 사이드바 240 (전체) 은 여백 24 · 32 (부분) 보다 바깥 줄에 놓입니다.",
+          frame: [0, 0, 1280, 800],
+          under: g.frame(0, 0, 1280, 800),
+          body:
+            `<rect class="sh f0" x="0" y="0" width="1280" height="800" rx="12"/>` +
+            `<path data-part="header" class="sh f1 paint" d="M0 12a12 12 0 0 1 12-12h1256a12 12 0 0 1 12 12v44h-1280z"/>` +
+            `<path data-part="side" class="sh f1 paint" d="M0 56h240v744h-228a12 12 0 0 1-12-12z"/>` +
+            sharedEdge("header side", "M0 56H240") +
+            sharedEdge("header content", "M240 56H1280") +
+            sharedEdge("side content", "M240 56V800") +
+            bar(24, 20, 120, 16) +
+            bar(1030, 20, 70, 16) +
+            bar(1120, 20, 70, 16) +
+            `<circle class="ct ln" cx="1240" cy="28" r="12"/>` +
+            `<path class="ct bar" d="${nav}"/>` +
+            part(
+              "content",
+              `<rect data-part="content-slot" class="slot" x="272" y="88" width="976" height="680" rx="8"/>` +
+                `<path class="ct ln t-m" d="M272 88L1248 768M1248 88L272 768" style="stroke-opacity:.2"/>`,
+            ),
+          over: g.handles(0, 0, 1280, 800),
+          dims: [
+            { side: "b", a: 0, b: 240, tier: "s", whole: true },
+            { side: "l", a: 0, b: 56, tier: "m" },
+            { side: "b", a: 240, b: 272, tier: "m" },
+            { side: "b", a: 0, b: 24, tier: "l" },
+          ],
+          notes: [{ x: 760, y: 428, t: "Slot", tier: "m" }],
+          memo: [
+            "header 56 · side 240 · content p 32",
+            "폭 · 높이 fill · content = Slot",
+          ],
+        };
+      })();
+
+      const examples = () => [
+        buttonExample(document.querySelector("#button-icon").checked),
+        checkbox,
+        datePicker,
+        tableView,
+        chart,
+        layout,
+      ];
+      const TOTAL = 90;
+
+      const cardHtml = (it, idx, gallery = false) => {
+        const vb = viewBoxFor(it, it.tall ? 3 / 4 : 3 / 2);
+        const placed = placeDims(it, vb);
+        const pct = (v, o, s) => (((v - o) / s) * 100).toFixed(2);
+        const labels = [
+          ...placed.labels,
+          ...(it.notes ?? []).map((n, i) => ({
+            ...n,
+            cls: n.tier === "s" ? "" : "t-" + n.tier,
+            i: it.dims.length + i,
+          })),
+        ];
+        return `
+        <button data-example="${it.name}" aria-label="${it.name}. ${it.relation}" class="card${it.tall ? " tall" : ""}" type="button" style="--d:${Math.min(idx * 90, 450)}ms">
+          <div class="pv">
+            <svg viewBox="${vb.map((n) => +n.toFixed(2)).join(" ")}" aria-hidden="true">${it.under}${it.body}${it.over}${placed.svg}</svg>
+            <div class="txt">${labels
+              .map(
+                (l) =>
+                  `<span class="${l.cls}" style="--i:${l.i};left:${pct(l.x, vb[0], vb[2])}%;top:${pct(l.y, vb[1], vb[3])}%">${l.t}</span>`,
+              )
+              .join("")}</div>
+          </div>
+          <div class="memo">${it.memo.join("<br>")}</div>
+          <span class="name">${it.name}</span>
+          ${gallery ? `<span class="relation">${it.relation}</span><span class="rule">${placed.stats}</span>` : ""}
+        </button>`;
+      };
+
+      // 내보내는 파일: 같은 기하를 300×300 틀에. 치수 계층 · 숫자 · 메모 없음
+      const tileHtml = (it) =>
+        `<figure class="tile" data-tile="${it.name}">
+          <div class="pv"><svg viewBox="0 0 300 300" aria-hidden="true">${it.under}${it.body}${it.over}</svg></div>
+          <figcaption>${it.name}</figcaption></figure>`;
+      // 틀 = 그려진 범위 (본체 + 구조 가이드 — 넘긴 정렬선 · 여백선 포함) 를 정사각으로 맞춘 것.
+      // 300px 출력에서 그려진 범위 밖으로 12px 안전 여백 + 선 굵기 반 (손잡이 4px → 2px) 을 둔다.
+      const EXPORT_SIZE = 300;
+      const EXPORT_MARGIN = 12;
+      const EXPORT_STROKE = 2;
+      function fitTiles() {
+        document.querySelectorAll(".tile svg").forEach((svg) => {
+          const box = svg.getBBox();
+          const side =
+            (Math.max(box.width, box.height) * EXPORT_SIZE) /
+            (EXPORT_SIZE - 2 * (EXPORT_MARGIN + EXPORT_STROKE));
+          const vb = [
+            box.x + box.width / 2 - side / 2,
+            box.y + box.height / 2 - side / 2,
+            side,
+            side,
+          ];
+          svg.setAttribute("viewBox", vb.map((n) => +n.toFixed(2)).join(" "));
+        });
+      }
+
+      const main = document.getElementById("main");
+      // 같은 Layout의 세 fixture. 수평으로 맞닿는 영역은 외곽선을 열고 이음새 한 개를 공유한다.
+      function layoutCase({ key, title, description, sideWidth, gap }, index) {
+        const width = 156;
+        const height = 64;
+        const radius = 6;
+        const rightStart = sideWidth ? sideWidth + gap : 0;
+        const joined = sideWidth > 0 && rightStart === sideWidth;
+        const regionPath = (left, right, joinLeft, joinRight, fill = false) => {
+          const l = joinLeft ? 0 : radius;
+          const r = joinRight ? 0 : radius;
+          const top = `M${left + l} 0 H${right - r} Q${right} 0 ${right} ${r}`;
+          const outerRight =
+            joinRight && !fill
+              ? `M${right} ${height}`
+              : `V${height - r} Q${right} ${height} ${right - r} ${height}`;
+          const bottom = `H${left + l} Q${left} ${height} ${left} ${height - l}`;
+          const outerLeft =
+            joinLeft && !fill ? "" : `V${l} Q${left} 0 ${left + l} 0`;
+          return top + outerRight + bottom + outerLeft + (fill ? "Z" : "");
+        };
+        const region = (role, left, right, joinLeft, joinRight, details) => {
+          const outlinePath = regionPath(left, right, joinLeft, joinRight);
+          const fillPath = regionPath(left, right, joinLeft, joinRight, true);
+          return `<g data-part="${role}"><path class="region ${role}" d="${fillPath}"/>
+            <path class="edge" pathLength="1" d="${outlinePath}"/>${details}</g>`;
+        };
+        const art = [];
+        if (sideWidth) {
+          const nav = [22, 15, 19]
+            .map((line, row) => bar(9, 16 + row * 10, line, 3))
+            .join("");
+          art.push(region("side", 0, sideWidth, false, joined, nav));
+        }
+        const start = rightStart + 11;
+        const available = width - start - 11;
+        const body =
+          bar(start, 15, available * 0.56, 5) +
+          bar(start, 31, available, 3) +
+          bar(start, 40, available * 0.82, 3);
+        art.push(region("content", rightStart, width, joined, false, body));
+        if (joined)
+          art.push(
+            `<path class="seam" data-shared-guide="side content" d="M${sideWidth} 0V${height}"/>`,
+          );
+        const g = G(1);
+        art.push(g.handles(0, 0, width, height));
+        const annotations = [];
+        const label = (x, y, text) =>
+          annotations.push(
+            `<span style="left:${((x + 30) / 216) * 100}%;top:${((y + 40) / 144) * 100}%">${text}</span>`,
+          );
+        if (sideWidth) label(sideWidth / 2, height + 12, "Side");
+        label((rightStart + width) / 2, height + 12, "Slot");
+        if (gap) {
+          // 좁은 구간 (12): 숫자는 구간 위쪽 밖에
+          art.push(g.dimH(sideWidth, rightStart, -10, "s"));
+          label(sideWidth + gap / 2, -22, gap);
+        }
+        return `<button type="button" class="card case-card" data-case="${key}" aria-label="${title}. ${description}" style="--d:${index * 90}ms">
+          <span class="pv" aria-hidden="true"><svg viewBox="-30 -40 216 144">${art.join("")}</svg>
+            <span class="txt">${annotations.join("")}</span></span>
+          <span class="case-title">${title}</span><span class="caption">${description}</span></button>`;
+      }
+      const cases = [
+        {
+          key: "joined",
+          title: "공유 경계",
+          description:
+            "두 영역이 만나는 점선이 완성 상태에서 구분선 한 줄로 바뀝니다.",
+          sideWidth: 42,
+          gap: 0,
+        },
+        {
+          key: "gap",
+          title: "실제 간격",
+          description: "두 영역 사이의 12px 공간과 안쪽 모서리가 유지됩니다.",
+          sideWidth: 42,
+          gap: 12,
+        },
+        {
+          key: "single",
+          title: "사이드바 생략",
+          description:
+            "콘텐츠 슬롯이 전체 폭을 쓰고, 안쪽 구분선은 사라집니다.",
+          sideWidth: 0,
+          gap: 0,
+        },
+      ];
+      document.querySelector("#cases").innerHTML = cases
+        .map(layoutCase)
+        .join("");
+      const PANELS = [
+        { w: 228, title: "패널 228px — (가)" },
+        { w: 320, title: "패널 320px — (가)" },
+        { w: 480, title: "패널 480px — (가)" },
+        {
+          w: 228,
+          title: "참고: 80px 썸네일 (S 단계, 다른 소비자용)",
+          small: true,
+        },
+      ];
+      const inkAll = () =>
+        document
+          .querySelectorAll(".sh, .chk")
+          .forEach((el) => el.setAttribute("pathLength", "1"));
+      function renderExamples() {
+        const items = examples();
+        document.querySelector("#examples").innerHTML = items
+          .map((item, i) => cardHtml(item, i, true))
+          .join("");
+        document.querySelector("#tiles").innerHTML = items
+          .map(tileHtml)
+          .join("");
+        fitTiles();
+        document.getElementById("panels").innerHTML =
+          `<div class="row">` +
+          PANELS.map(
+            (p) => `
+        <div class="col">
+          <h3>${p.title}</h3>
+          <div class="panel" style="width:${p.w}px">
+            <div class="sec">Components <small>시안 6 / ${TOTAL}</small></div>
+            <div class="grid${p.small ? " small" : ""}">${items.map((item, i) => cardHtml(item, i)).join("")}</div>
+          </div>
+          <p class="meta"></p>
+        </div>`,
+          ).join("") +
+          `</div>`;
+        inkAll();
+      }
+      renderExamples();
+      const measure = () => {
+        if (!document.querySelector(".reference").open) return;
+        document.querySelectorAll(".col").forEach((col) => {
+          const grid = col.querySelector(".grid");
+          const pv = col
+            .querySelector(".card:not(.tall) .pv")
+            .getBoundingClientRect();
+          const tier = pv.width < 144 ? "S" : pv.width < 260 ? "M" : "L";
+          grid.classList.toggle("tier-l", tier === "L");
+          const cols =
+            getComputedStyle(grid).gridTemplateColumns.split(" ").length;
+          const n = grid
+            .querySelector(".card:not(.tall)")
+            .getBoundingClientRect();
+          const t = grid.querySelector(".card.tall").getBoundingClientRect();
+          const rows = Math.ceil(TOTAL / cols);
+          const scroll = Math.round(rows * (n.height + 8));
+          col.querySelector(".meta").textContent =
+            `${cols}열 · 카드 ${Math.round(n.width)}×${Math.round(n.height)} (세로형 ${Math.round(t.width)}×${Math.round(t.height)}) · 미리보기 ${Math.round(pv.width)}×${Math.round(pv.height)} · 단계 ${tier} · 일반 카드 ${TOTAL}개 스크롤 ≈ ${scroll.toLocaleString()}px`;
+        });
+      };
+      document.querySelector(".reference").addEventListener("toggle", measure);
+      window.addEventListener("resize", measure);
+      document.querySelector("#button-icon").addEventListener("change", () => {
+        renderExamples();
+        measure();
+      });
+      measure();
+      requestAnimationFrame(measure);
+
+      const root = document.documentElement;
+      const sync = () =>
+        document.querySelectorAll(".ctl[data-attr]").forEach((c) =>
+          c.querySelectorAll("button").forEach((b) => {
+            b.setAttribute(
+              "aria-pressed",
+              String(root.dataset[c.dataset.attr] === b.dataset.v),
+            );
+          }),
+        );
+      document.querySelectorAll(".ctl[data-attr] button").forEach((b) =>
+        b.addEventListener("click", () => {
+          root.dataset[b.parentElement.dataset.attr] = b.dataset.v;
+          sync();
+        }),
+      );
+      sync();
+      document.getElementById("replay").addEventListener("click", () => {
+        main.classList.remove("enter");
+        void main.offsetWidth;
+        main.classList.add("enter");
+      });
+    </script>
+  </body>
+</html>

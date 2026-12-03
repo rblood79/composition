@@ -87,6 +87,27 @@ Nexvyn 의 치수 표기는 도면을 275px 이상으로, 거의 실제 크기�
 
 고정 커밋의 두 도면을 각각 React의 `renderToStaticMarkup`으로 출력해 루트부터 XML 요소를 집계했다. 정적 SVG는 72개, 동적 SVG는 510개이며 후자에는 `animate` 121개와 `animateTransform` 12개가 포함된다. 동적 도면 하나로 §6의 카드당 제안 상한 250개를 넘는다. 따라서 목록에서는 기존 SVG 한 벌의 경계와 가이드만 CSS로 전환한다. 이 수치는 마크업 규모이며 실제 패널의 프레임 비용은 G6에서 측정한다.
 
+### 2.4 dimensional-drawing 의 도면 표기 규칙 (2026-12-03)
+
+UI 컴포넌트 하나를 1700×1060 SVG 치수 도면 한 장으로 그리게 하는 agent skill 묶음이다 (라이브러리가 아니다 — 좌표는 항목마다 agent 가 적는다). `skills/dimensional-drawing/SKILL.md` 와 `examples/dialog-sheet.html` 원문을 읽었고 실행하지는 않았다. 예제 한 장의 치수 호출은 44개다. 가져오는 것은 표기 규칙뿐이고 수치는 자체 값이다 (제약 7 과 같은 원칙). [SKILL.md](https://github.com/enesozturk/dimensional-drawing/blob/main/skills/dimensional-drawing/SKILL.md), [MIT 라이선스](https://github.com/enesozturk/dimensional-drawing/blob/main/LICENSE)
+
+| 항목                  | 원문의 규칙                                                                                                | 판정                                                                                                                    |
+| --------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| 내용이 정하는 크기    | 글자 폭 치수 금지 · 내용에 따라 달라지는 폭 금지. 숫자 대신 크기 단어 (HUG · FLEX · FILL)                  | 채택 — 숫자는 정해진 값에만 (§3.3 치수 규칙). 단어는 catalog 의 크기 방식 이름을 쓴다                                   |
+| 출처 없는 값          | 소스에 없는 값은 `[TBD]` 로 적고 비례 도식으로 그린다                                                      | 일치 — Decision 1 「보이지 않는 수치를 지어내지 않는다」. 311 은 표기 대신 그 가이드를 뺀다                             |
+| 좁은 구간             | 28px 미만 구간은 화살표를 구간 밖에 둔다                                                                   | 채택 (자체 값) — 숫자를 구간 밖에 (§3.3)                                                                                |
+| 숫자 겹침             | 빽빽한 사슬은 `dx` · `dy` 로 어긋나게. 1800px 로 렌더해 겹침을 눈으로 확인                                 | 채택 — 생성 때 숫자 상자로 계산하고 겹치면 바깥 줄로 (§3.3). 눈 확인이 아니라 G2 검사                                   |
+| 치수 줄 순서          | 예제: 부분 치수 사슬이 본체 가까이, 전체 치수가 가장 바깥 (명시된 규칙은 아님)                             | 채택                                                                                                                    |
+| 유도식과 닫힘 확인    | 치수는 코드, 유도값은 식 (`H1 = 2·S1 + H3`). 배포 전 확인: 모든 식이 닫힌다 · 전체 = 영역 합               | 검사만 채택 — 치수 사슬 합 = root 크기 (§3.3). 메모에 식은 적지 않는다 (메모는 2줄 · rule 이 선언하지 않은 관계가 섞임) |
+| 변수 코드 체계        | S# 간격 · H# 높이 · R# radius … 코드와 변수 표                                                             | 채택 안 함 — rule 의 TokenRef 이름이 이미 변수 이름이다. 코드를 두면 이름 체계가 둘이 된다                              |
+| 무채색 선 종류        | 회색만. 굵기 · 점선 패턴 · 해칭 · 옅은 칠로 구분 (윤곽 1.6 · 치수선 0.7 · slot 점선 `4 3` · 일점쇄선 중심) | 채택 — 가이드는 뜻마다 패턴이 다르다 (§3.3 선 종류 표). 해칭 · 외피선은 채택 안 함 (요소 수 · 대응하는 뜻 없음)         |
+| 보조선 · 화살촉       | 보조선 0.55px · 대상에서 3px 띄우고 5px 넘김 · 채운 화살촉 7px                                             | 채택 안 함 — 시안 2 · 3차의 눈금식 치수선을 유지한다. 본체와의 거리는 viewBox 폭 비례 규칙 (§3.3) 그대로                |
+| 숫자 knockout         | 치수 글자 11px 에 흰 `paint-order: stroke`                                                                 | 해당 없음 — 숫자는 SVG 밖 HTML 글자 층이다. 선과의 겹침은 배치로 피한다                                                 |
+| 내용 표현             | 실제 문구를 그리지 않고 slot 만                                                                            | 일치 — 제약 2 (글자 막대)                                                                                               |
+| 도면 구성             | 표제란 · 번호 주석 · 변수 표 · 확대 상세도 · 분해 등각 투영 · viewport 배치도                              | 채택 안 함 — 카드 한 장 · SVG 요소 상한 250 (§6)                                                                        |
+| 측정 절차             | Playwright 로 렌더해 `getBoundingClientRect` · `getComputedStyle` 로 상자 트리를 읽는다                    | 이미 반영 — 대안 B′ 로 생성 경로에서는 기각, G2 의 외부 기준으로 채택                                                   |
+| motion (약 11초 film) | 확대 → 평면 → 층 분해 → 전체, 평면 ↔ 등각 행렬 보간                                                        | 채택 안 함 — 전환은 CSS 뿐이고 geometry morph · idle 반복이 없다 (§3.4)                                                 |
+
 ## 3. 처리 흐름과 책임
 
 ```text
@@ -111,15 +132,15 @@ Nexvyn 의 치수 표기는 도면을 275px 이상으로, 거의 실제 크기�
 
 `ResolvedIllustrationScene`(제안)은 immutable 파생 결과다. source-space bounds, ordered nodes, clip stack, transform, resolved paint, semantic anchors와 diagnostics를 담는다. 문서에 저장하지 않는다.
 
-| 책임             | 입력과 출력 계약                                                                                                    |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------- |
-| catalog adapter  | 실제 origin/template과 지원 prop을 고정 sample에 적용. raw 사용자 데이터/API/비밀/이벤트 dispatcher를 연결하지 않음 |
-| layout adapter   | root와 자식 rect, intrinsic 크기, gap, baseline, portal anchor를 기존 계산에서 읽음. CSS 박스를 다시 추정하지 않음  |
-| paint adapter    | token, radius, border target, shadow, state, outline, node별 prepend/append를 해소; 중복 도형 생성 금지             |
-| shape normalizer | `auto`·TokenRef·forward target을 제거하고 순수 숫자/색/경로로 변환. unknown kind는 diagnostic error                 |
-| SVG emitter      | rect/circle/path/g/clipPath/gradient/filter와 내부 fragment 참조만 출력. 사용자 문자열을 markup으로 주입하지 않음   |
-| anatomy composer | 역할 anchor의 bounds에서 guide 위치/치수 계산. guide가 콘텐츠 clip에 잘리지 않도록 별도 overlay group               |
-| presentation     | gray 역할 매핑, text→bar, image→기하 placeholder, uniform fit. 원래 scene은 불변으로 유지                           |
+| 책임             | 입력과 출력 계약                                                                                                                                                                |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| catalog adapter  | 실제 origin/template과 지원 prop을 고정 sample에 적용. raw 사용자 데이터/API/비밀/이벤트 dispatcher를 연결하지 않음                                                             |
+| layout adapter   | root와 자식 rect, intrinsic 크기, 축별 크기 방식 (길이 · `fit-content` · `fill` · `auto` · %), gap, baseline, portal anchor를 기존 계산에서 읽음. CSS 박스를 다시 추정하지 않음 |
+| paint adapter    | token, radius, border target, shadow, state, outline, node별 prepend/append를 해소; 중복 도형 생성 금지                                                                         |
+| shape normalizer | `auto`·TokenRef·forward target을 제거하고 순수 숫자/색/경로로 변환. unknown kind는 diagnostic error                                                                             |
+| SVG emitter      | rect/circle/path/g/clipPath/gradient/filter와 내부 fragment 참조만 출력. 사용자 문자열을 markup으로 주입하지 않음                                                               |
+| anatomy composer | 역할 anchor의 bounds에서 guide 위치/치수 계산. guide가 콘텐츠 clip에 잘리지 않도록 별도 overlay group                                                                           |
+| presentation     | gray 역할 매핑, text→bar, image→기하 placeholder, uniform fit. 원래 scene은 불변으로 유지                                                                                       |
 
 `catalogRuleNodeData` 뒤에서만 처리되던 보정은 그 결과까지 조사하고, SVG에 필요한 항목을 공통 순수 함수로 추출한다. 지금의 `catalogRuleShapes`를 이미 완결된 scene이라 부르지 않는다. 노드 외부 shadow·clip·레이어 순서도 G0 책임표에 포함한다.
 
@@ -145,7 +166,7 @@ SVG 기본 지원에 없는 conic gradient는 미리보기 프로필에서 명�
 
 - 역할: origin template 의 slot 이름과 부품 type → role key. RAC 공식 anatomy 이름과의 대응표는 type 단위로 한 번만 둔다 (항목 단위 아님).
 - sample: binding 의 기본 props 와 origin template 기본 자식. overlay 가 있는 항목만 open 상태를 명시한다.
-- 가이드: 외곽 + 손잡이, root 의 padding 이 0 이 아니면 여백 점선, root 폭·높이 치수선, 첫 두 부품 사이 gap. 폭 단계 (§3.3) 가 이 중 몇 개를 그릴지 정한다.
+- 가이드: 외곽 + 손잡이, root 의 padding 이 0 이 아니면 여백 점선, root 폭·높이 중 정해진 값인 축의 치수선 (§3.3 치수 규칙 — `fit-content` · `fill` 축에는 달지 않는다), 첫 두 부품 사이 gap. 이 순서가 치수의 우선순위다. 폭 단계 (§3.3) 가 이 중 몇 개를 그릴지 정한다.
 - 손으로 적는 예외: overlay · 반복 부품 · 날짜/시간 조건 · block/layout/template 의 상위 region.
 
 G0 에서 기본 규칙만으로 통과하는 항목 수와 예외 프로필이 필요한 항목 수를 센다. 예외가 전체의 1/3 을 넘으면 규칙을 고친다 (프로필을 늘리지 않음).
@@ -161,7 +182,7 @@ G0 에서 기본 규칙만으로 통과하는 항목 수와 예외 프로필이 
 
 ### 3.3 300×300·무채색 출력
 
-- 본체와 anatomy guide를 합친 painted bounds에 stroke/filter 영역을 포함하고 최소 12 source-output px 안전 여백으로 uniform fit한다. fit은 root transform 한 곳에서 한다.
+- 본체와 anatomy guide (내보내는 파일은 치수 계층 제외 — 아래 치수 규칙) 를 합친 painted bounds에 stroke/filter 영역을 포함하고 최소 12 source-output px 안전 여백으로 uniform fit한다. fit은 root transform 한 곳에서 한다.
 - 원형·아이콘·달력 cell의 가로/세로 배율을 다르게 하지 않는다. non-scaling stroke 여부는 출력과 카드 크기별로 검증한다.
 - 내보내는 SVG 의 필수 경계선은 white/black 배경 각각 대비 3:1 이상을 목표로 한다. 두 조건을 함께 만족하는 회색은 상대 휘도 0.10 ~ 0.30 (대략 `#5A5A5A` ~ `#949494`) 뿐이므로 경계선 색은 이 구간의 한 값으로 고정하고, 면 채움 단계에는 이 조건을 적용하지 않는다. 부가 guide는 시각 회귀로 판정하며 핵심 구조를 그 선만으로 구별하게 만들지 않는다.
 - inline SVG 는 색 값을 싣지 않는다. 도형마다 계층 class (윤곽 · 내용 · 구조 · 치수 · 손잡이 · 상태 예시 — §2.2) 와 면 단계 class 를 싣고 chrome CSS 가 `currentColor` · accent token 으로 칠한다. light/dark 는 chrome theme 을 따른다. 내보내는 SVG 는 같은 기하에 고정 회색 표를 적용한 결과다 — `artifactDigest` 는 기하와 역할 class 까지를, 내보내기 파일은 여기에 회색 표 버전을 더해 hash 한다.
@@ -169,6 +190,29 @@ G0 에서 기본 규칙만으로 통과하는 항목 수와 예외 프로필이 
 - **가이드 간격은 viewBox 폭에 비례**: 치수선과 본체 사이 거리 · 눈금 길이를 source px 로 고정하면 큰 항목 (Layout 1280px) 에서 화면 1px 로 붙는다. viewBox 폭의 일정 비율로 적는다.
 - **선 굵기는 화면 기준**: 윤곽 1.25px · 내용 1px · 가이드 0.75px · 손잡이 4px (시안 2차 값). inline SVG 는 한 벌이 카드 폭 68 ~ 284px 에 걸쳐 그려지므로 (시안 실측) chrome CSS 가 `vector-effect: non-scaling-stroke` 와 굵기를 준다 — 굵기를 SVG 좌표로 적으면 작은 카드에서 0.3px 가 된다. 내보내는 파일은 300px 표시를 기준으로 emitter 가 fit 배율의 역수를 곱한 굵기를 적는다 (`vector-effect` 에 기대지 않음 — 파일을 여는 도구마다 지원이 다름).
 - **모서리 손잡이는 길이 0 인 선** (`stroke-linecap: square`, 굵기 4px) 으로 그린다 — 카드 폭과 무관하게 화면에서 같은 크기다.
+
+**선 종류** (2026-12-03, §2.4). 가이드는 뜻마다 굵기와 점선 패턴이 다르다. inline 과 내보내는 파일이 같은 표를 쓰고, inline 은 여기에 색이 더해진다. 굵기 · 점선 길이는 화면 기준 px 이다 — 내보내는 파일은 emitter 가 굵기와 같이 점선 길이에도 fit 배율의 역수를 곱한다. 굵기 · 외곽 · 여백 패턴은 시안 2 · 3차 값이고, 정렬 · 접합 패턴은 제안값이다 (시안 3차는 접합을 여백과 같은 `3 2` 로 그리고 색으로만 갈랐다 — 무채색에서 갈리지 않는다).
+
+| 선     | 뜻                                   | 굵기 | 패턴               | 내보내는 파일 |
+| ------ | ------------------------------------ | ---- | ------------------ | ------------- |
+| 윤곽   | part 의 경계 (본체)                  | 1.25 | 실선               | 있음          |
+| 외곽   | root 의 layout 상자                  | 0.75 | 실선               | 있음          |
+| 여백   | padding 안쪽 경계                    | 0.75 | 점선 `3 2`         | 있음          |
+| 정렬   | 중심 · baseline · 끝 맞춤            | 0.75 | 일점쇄선 `8 2 1 2` | 있음          |
+| 접합   | 두 part 가 공유하는 경계             | 1    | 점선 `1 2`         | 있음          |
+| 치수   | 치수선과 양 끝 눈금                  | 0.75 | 실선               | 없음          |
+| 손잡이 | root 상자의 네 모서리 (길이 0 인 선) | 4    | —                  | 있음          |
+
+**치수 규칙** (2026-12-03, §2.4). 치수 계층은 inline 전용이다 — 내보내는 파일은 숫자를 싣지 않으므로 치수선도 싣지 않고, painted bounds 계산에서 치수 계층을 뺀다.
+
+- **숫자는 정해진 값에만**: 그 축의 선언 크기가 길이 (px · TokenRef · `scaled`) 이거나, min · max 가 결과를 정했으면 (해소된 크기 = 그 값) 정해진 값이다. `fit-content` · `fill` · `auto` · % · flex 로 늘어난 크기는 표본 글자 막대와 카드 틀이 만든 값이라 치수선을 그리지 않는다. 내장 fixture 의 표본 props · viewport 가 준 크기 (날짜 fixture 의 폭, Layout 의 viewport) 도 정해진 값이 아니다. 프로젝트 정의의 작성값은 정해진 값이다. 여백 · gap 은 선언이 길이면 정해진 값이다. 판정 입력은 layout adapter 의 축별 크기 방식 (§3.1) 이다.
+- **크기 방식 표기**: 치수를 달지 않은 root 축은 단계 L 의 사양 메모에 방식만 적는다 (`폭 fit-content`). 메모에 식은 적지 않는다.
+- **치수 사슬**: root 크기가 정해진 축에 여백 치수를 달려면 여백 + 부품 + gap 의 합이 root 크기와 같아야 한다 (≤ 0.5 source px). 같지 않으면 남는 공간은 여백이 아니라 정렬이 만든 것이다 — 그 축에는 root 치수와 정렬선만 그리고 여백 치수는 달지 않는다 (예상 사례: 높이는 control 높이 토큰이 정하고 내용이 가운데 놓이는 Button). G0 inventory 에 항목 · 축마다 「여백으로 닫힘 / 정렬로 놓임 / 내용이 정함」 을 적는다. 이 검사는 가이드가 layout 결과와 맞는지 보는 자기 일관성 검사다 — 값 자체의 외부 기준은 G2 의 DOM 대조 그대로다.
+- **줄 순서**: 본체에 가까운 줄이 부분 치수 (여백 · gap), 바깥 줄이 전체 치수다.
+- **숫자 상자**: 숫자는 mono 글꼴이라 폭 = 글자 수 × 한 글자 폭으로 생성 때 계산한다 (글자 크기 · 한 글자 폭은 presentation 설정 값 — `presentationDigest` 입력). SVG 는 카드 폭에 따라 줄고 글자는 줄지 않으므로, 배치 판정은 폭 단계마다 그 단계의 가장 좁은 미리보기 폭 (M 144px · L 260px) 에서 한다.
+- **세로 변의 첫 줄**: 숫자는 눕히지 않는다. 좌우 변의 치수선은 본체에서 숫자 반 폭 + 2px 이상 띄운다 (위아래 변은 8px) — 숫자가 본체 윤곽에 닿지 않는다.
+- **좁은 구간**: 구간의 화면 길이가 숫자 폭 + 4px (세로 치수는 줄 높이 + 4px) 보다 짧으면 숫자를 구간 끝 옆에 놓는다. 같은 변에 이웃 치수가 한쪽에만 있으면 그 반대쪽 끝, 아니면 본체 중심에서 먼 쪽 끝이다. 치수선은 늘이지 않는다 (시안 4차 — 숫자 밑으로 선을 이으면 취소선처럼 읽힌다). 글자 층이 숫자를 그 끝점에 놓고 눈금과의 간격을 화면 px (가로 4 · 세로 3) 로 고정하므로, 카드가 커져도 숫자가 눈금에서 멀어지지 않는다.
+- **겹침**: 숫자 상자가 이웃 숫자 · 본체 윤곽 · 카드 틀과 겹치면 한 줄 바깥으로 옮긴다 (부분 치수는 최대 2줄). 그래도 겹치면 우선순위 (§3.2 기본 가이드 순서) 가 낮은 치수부터 선과 숫자를 함께 뺀다. 결과는 가이드 묶음의 단계 class 로 적는다 — 실행 중에 계산하지 않는다.
 
 **카드 폭 단계** (2026-11-15 시안 2차로 확정). 기준은 미리보기의 화면 폭이다. 본체는 모든 단계에서 윤곽선 ↔ 칠이다.
 
@@ -351,26 +395,36 @@ component 목록은 generator가 **실행된** `getPaletteItems()`와 category �
 
 **시안 3차 (2026-11-26)**. [Anatomy 카드 HTML 샘플](311-anatomy-cards-v3.html)을 브라우저에서 열면 6종 카드와 접합·간격·부품 생략 사례를 비교할 수 있다. 샘플 좌표로 부품 경계를 확인하는 G0 시안이며, 실제 catalog 출력 대조는 G2에서 수행한다.
 
+**시안 4차 (2026-12-03)**. [Anatomy 카드 HTML 샘플 4차](311-anatomy-cards-v4.html) — §3.3 의 선 종류 표와 치수 규칙을 3차의 6종 카드에 적용했다 (3차 파일은 그대로 둔다). 치수는 손으로 놓지 않고 선언 (변 · 구간 · 단계 · 전체 여부) 에서 배치 함수가 놓는다. Chrome 실측 (패널 228 · 320 · 480px 와 80px 썸네일, 카드 30장 · 아이콘 있음 / 없음):
+
+- 숫자끼리 겹침 0, 미리보기 틀 밖으로 나간 숫자 0. 내보내기 틀 6장의 치수선 · 숫자 · 메모 요소 0, 그려진 범위 (본체 + 넘긴 정렬선 · 여백선 · 손잡이, 선 굵기 반 포함) 밖 여백은 300px 환산 최소 12.5px 다 (§3.3 의 12px 안전 여백). 틀을 본체 상자 기준으로 잡으면 넘긴 정렬선 때문에 Button 이 7px 로 모자란다 — 틀은 그려진 범위에서 잡는다.
+- 숫자가 빠진 것: Button 폭 84, Checkbox 폭 88, DatePicker 폭 256, TableView 열 폭 140, Bar Chart 폭 300 · 막대 28 · 간격 14, App Layout 폭 1280, 접합부 표본 폭 156. 새로 들어온 것: Button 좌우 여백 16 과 가운데 정렬선, TableView 칸 여백 12, Bar Chart 범례 표식 10 · 범례 아래 8, App Layout 사이드바 여백 24.
+- 단계 M · L 에서는 선언한 치수가 모두 놓였다. 단계 M 의 가장 좁은 폭 (144px) 에서는 2 ~ 3개가 구간 밖 배치다.
+- **단계 S (80px 썸네일) 에서는 6종 중 4종의 핵심 치수가 놓이지 않는다** (DatePicker · TableView · Bar Chart · App Layout). 숫자 상자 (약 16×12px) 와 본체 사이 여유를 지키면 80px 틀에 자리가 없다. 3차는 숫자를 손으로 틀 가장자리에 붙여 놓았다. S 는 Components 패널에 나오지 않으므로 M · L 의 본체 크기를 줄여 S 자리를 만들지 않았다 — S 소비자가 생기면 S 전용 틀을 두거나 S 는 숫자 없이 가는 것 중에 정한다.
+- 본체가 미리보기 폭에서 차지하는 비율 (3차 → 4차): Button 52 → 55 %, Checkbox 57 → 57 %, DatePicker 76 → 67 %, TableView 78 → 67 %, Bar Chart 75 → 73 %, App Layout 78 → 64 %. 치수 줄 자리를 단계 M 의 가장 좁은 폭 기준으로 잡은 값이다 (세로 변 한 줄 24px · 가로 변 한 줄 16px · 두 줄이면 + 12px).
+- 미정: 내보내는 파일의 본체를 윤곽으로 낼지 칠로 낼지 — 샘플에서 둘을 바꿔 볼 수 있다. 칠 상태에서는 진한 칠 (Button) 위의 가이드가 잘 보이지 않는다.
+
 추정 영향 범위 20–30개 파일(신규 모듈/테스트 포함), 생성 SVG·manifest는 별도다. G0에서 확정하며 추정 초과를 이유로 별도 ADR로 자동 분리하지 않는다. Blocks/Templates 실제 제품 활성화는 해당 사용자 결정과 adapter 준비가 충족되어야 하며, fixture 통과만으로 완료 표시하지 않는다.
 
 ## 8. 검증 매트릭스
 
-| 대상       | 사례                                                                                          | 기대 / gate                                                                                  |
-| ---------- | --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| 목록       | 항목 추가·삭제·개명·section 이동/순서·종류 변경·layoutOnly/libraryOnly                        | inventory diff와 release 분류 정확, 누락 검출 / G0·G4                                        |
-| 기하       | rect, 4-corner radius, arc, icon/path, border/shadow target, clip, nested transform, gradient | 해소 오류 0, source bounds 오차 ≤ 0.5px, paint 순서 일치 / G1                                |
-| 상태       | rest/selected/disabled/invalid, optional label/icon, overlay open, repeated parts             | 동일 semantic part 대응, 없는 guide 없음 / G2                                                |
-| 접합부     | 공유 경계가 있는 두 part, gap이 있는 두 part, 한쪽 part 생략                                  | 공유 가이드 1개, 나머지 두 사례 0개. 완성 상태의 경계·모서리·간격은 catalog 기준과 일치 / G2 |
-| 날짜       | DateField, TimeField, DatePicker, DateRangePicker, RangeCalendar                              | 본문 좌표 관계 전부, anatomy/rendered 양쪽 / G2                                              |
-| 출력       | 300×300·흰/검은 배경·100%/작은 thumbnail·shadow 최대 경계                                     | 투명·gray·비율·no raster/external·clipping 0 / G1·G2                                         |
-| 중복 mount | 같은 항목 recent/favorite/category 3곳                                                        | gradient/filter/clip/aria ID 충돌 0 / G3                                                     |
-| panel      | 228/320/480/640px, 검색, 접기, resize, 한국어/영어 긴 이름                                    | Section 보존, label 읽기 가능, 실제 열/크기 기록 / G3                                        |
-| 조작       | hover, focus, blur, Enter/Space, touch, reduced motion                                        | 삽입 1회·Undo 1회, hover 쓰기 0, idle 반복 0 / G3                                            |
-| 문서 격리  | hover 전후 graph revision/history/autosave/network 비교                                       | 변화 0 / G3                                                                                  |
-| kinds      | component·block·layout·template, 중첩·cycle·삭제 dependency                                   | 일치하는 preview·명시적 실패, layout은 기존 apply/Undo / G5                                  |
-| 재현성     | clean 동일 입력 2회, section-only, theme-only, nested dependency 수정                         | byte 일치 또는 정확한 관련 digest 변경, stale 산출물 거부 / G4                               |
-| 호환       | 옛 favorites/recent/section state, alias chain/cycle/tombstone                                | 지금 저장값 그대로 읽힘 · 모르는 ID 는 버림 · alias 검사, 문서 변경 0 / G4                   |
-| 성능       | 90 기준+현재 inventory, 중복 recent/favorite, 복잡 template, hidden panel                     | warm/cold·frame·long task·heap·번들 및 상한 / G6                                             |
+| 대상       | 사례                                                                                                                                       | 기대 / gate                                                                                                                                     |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| 목록       | 항목 추가·삭제·개명·section 이동/순서·종류 변경·layoutOnly/libraryOnly                                                                     | inventory diff와 release 분류 정확, 누락 검출 / G0·G4                                                                                           |
+| 기하       | rect, 4-corner radius, arc, icon/path, border/shadow target, clip, nested transform, gradient                                              | 해소 오류 0, source bounds 오차 ≤ 0.5px, paint 순서 일치 / G1                                                                                   |
+| 상태       | rest/selected/disabled/invalid, optional label/icon, overlay open, repeated parts                                                          | 동일 semantic part 대응, 없는 guide 없음 / G2                                                                                                   |
+| 접합부     | 공유 경계가 있는 두 part, gap이 있는 두 part, 한쪽 part 생략                                                                               | 공유 가이드 1개, 나머지 두 사례 0개. 완성 상태의 경계·모서리·간격은 catalog 기준과 일치 / G2                                                    |
+| 치수       | `fit-content` 폭 Button, 고정 높이 + 가운데 정렬 control, 여백으로 닫히는 상자, 좁은 여백 (8px) 이 이웃한 사슬, 단계 M · L 의 가장 좁은 폭 | 내용 · 부모가 정하는 축의 숫자 0, 닫히지 않는 축의 여백 치수 0 (정렬선), 숫자 상자 겹침 0, 내보내는 파일의 치수 계층 0 · 선 종류 표와 일치 / G2 |
+| 날짜       | DateField, TimeField, DatePicker, DateRangePicker, RangeCalendar                                                                           | 본문 좌표 관계 전부, anatomy/rendered 양쪽 / G2                                                                                                 |
+| 출력       | 300×300·흰/검은 배경·100%/작은 thumbnail·shadow 최대 경계                                                                                  | 투명·gray·비율·no raster/external·clipping 0 / G1·G2                                                                                            |
+| 중복 mount | 같은 항목 recent/favorite/category 3곳                                                                                                     | gradient/filter/clip/aria ID 충돌 0 / G3                                                                                                        |
+| panel      | 228/320/480/640px, 검색, 접기, resize, 한국어/영어 긴 이름                                                                                 | Section 보존, label 읽기 가능, 실제 열/크기 기록 / G3                                                                                           |
+| 조작       | hover, focus, blur, Enter/Space, touch, reduced motion                                                                                     | 삽입 1회·Undo 1회, hover 쓰기 0, idle 반복 0 / G3                                                                                               |
+| 문서 격리  | hover 전후 graph revision/history/autosave/network 비교                                                                                    | 변화 0 / G3                                                                                                                                     |
+| kinds      | component·block·layout·template, 중첩·cycle·삭제 dependency                                                                                | 일치하는 preview·명시적 실패, layout은 기존 apply/Undo / G5                                                                                     |
+| 재현성     | clean 동일 입력 2회, section-only, theme-only, nested dependency 수정                                                                      | byte 일치 또는 정확한 관련 digest 변경, stale 산출물 거부 / G4                                                                                  |
+| 호환       | 옛 favorites/recent/section state, alias chain/cycle/tombstone                                                                             | 지금 저장값 그대로 읽힘 · 모르는 ID 는 버림 · alias 검사, 문서 변경 0 / G4                                                                      |
+| 성능       | 90 기준+현재 inventory, 중복 recent/favorite, 복잡 template, hidden panel                                                                  | warm/cold·frame·long task·heap·번들 및 상한 / G6                                                                                                |
 
 새 명령은 구현 시 root `pnpm` script로 등록할 계획이다: `illustrations:generate`, `illustrations:check`, `illustrations:release` (이름 제안, 현재 없음). `check`는 inventory·byte 재현성·manifest·coverage·출처 검사를 묶으며 실패 시 exit nonzero다. release 전에 검사하고 pre-push 또는 `push: main` workflow에 경로별 gate로 연결한다.
 
@@ -381,5 +435,6 @@ TS 변경에는 `pnpm run codex:typecheck`, 공통 shape 변경에는 인접 Vit
 - 확인: 기존 소스 경로·정적 SVG manifest·RAC API 구조·Nexvyn 라이선스와 대표 hover·Builder 현재 카드 크기.
 - 확인 (2026-11-15 보완): Nexvyn grid · viewBox · 요소 수 · 가이드 어휘 · hover CSS (§2.1), `ShapeBase` 식별자, `textMeasure.ts` 의 CanvasKit 의존, 즐겨찾기 저장 키. 달력 셀이 grid 노드의 도형으로 그려지는지는 `ruleShapes.ts` · `canvasBinding.ts` 주석 수준으로만 봤다 — G0 inventory 에서 확정한다.
 - 외부 기준 (G1 · G2): G1 의 픽셀 대조는 ADR-248 G3 시각 비교 하니스를, G2 의 DOM 대조는 browser parity project 를 쓸 수 있는지 G0 에서 확인한다. 둘 다 아직 이 용도로 돌려 보지 않았다.
+- 확인 (2026-12-03 보완): dimensional-drawing 의 `SKILL.md` · `dialog-sheet.html` · LICENSE 원문 (§2.4), 시안 3차의 선 표현 (외곽 실선 · 여백 `3 2` · 눈금식 치수선 · 접합 `3 2`). §3.3 의 정렬 · 접합 패턴과 좁은 구간 기준 (숫자 폭 + 4px) 은 시안 4차 (§7) 에 넣어 Chrome 에서 겹침 0 을 확인했다 — 사용자 판정은 아직이다. Button 은 rule 을 읽어 확인했다: 높이는 `minHeight: {size.height.M}`, 세로 여백은 그 높이에서 줄 높이와 테두리를 뺀 값의 절반으로 계산되는 파생값 (`BUTTON_PADDING_BLOCK`), 가로 여백은 높이의 1/2 (`ofHeight(1, 2)`), min-width 없음 — 높이 축은 「정렬로 놓임」, 폭은 「내용이 정함」 이다. 나머지 항목의 축 분류는 G0 inventory 에서 확정한다. 시안 3차 HTML 은 고치지 않았다.
 - 미구현: SVG consumer, anatomy 연결 registry, 네 kind preview adapter, release manifest/ledger와 자동 gate.
 - UNVERIFIED: 생성된 anatomy 화면의 품질, 전체 항목 coverage, Canvas 공통화 회귀, 최종 번들·성능·사용자 조작. 위 Phase/gate는 구현 후의 검증 계획이다.
