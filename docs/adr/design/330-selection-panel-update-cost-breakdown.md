@@ -174,3 +174,39 @@ G1 의 판정 전환은 같은 타입이다 → Design 부분은 20% 를 넘어 
 **판단** — mount 는 줄었지만 유지된 구획이 새 요소의 값으로 다시 그려져 JS 일 (V8 호출) 은 변화가 노이즈 폭 안이고, 넓게 옮겨 고르기에서는 렌더가 늘었다. 패널 카운터는 대리 지표라 이 결과로 「빨라졌다」 고 말할 수 없다. 사용자 결정 카드 (2026-12-03 「올리지 않고 기록만」): Design 부분은 측정 기록으로 닫고 코드는 되돌렸다. **Phase 2 의 Layers · 액션 바 시제품은 패널 카운터와 함께 V8 호출 총합 · `reactRenderMeasures` 로 판정한다** (같은 결정).
 
 **남는 것** — ratchet · 패널 카운터 · 판정기 필수 키 (Phase 0) 는 그대로. 다시 열 때: 구획이 다시 그려지지 않게 (memo 가 지나가는 props) 하지 않으면 key 유지만으로는 총비용이 줄지 않는다.
+
+### 5.3 Phase 2 (G2) — 액션 바만 구현, Layers 는 측정 기록 (2026-12-03)
+
+**상한 시제품 (측정 전용, 되돌림)** — 개발 서버 · 22 페이지 · 선택 30 회 + 해제 1 회 · `--call-counts` · 2 회.
+
+| 팔                                        |    React 렌더 |                 V8 호출 |
+| ----------------------------------------- | ------------: | ----------------------: |
+| 지금                                      | 9,718 · 9,783 | 10,808,679 · 10,861,664 |
+| Layers 상한 (행 memo 가 선택 표시를 무시) | 9,333 · 9,246 | 10,621,613 · 10,531,892 |
+| 액션 바 상한 (버튼 유지)                  | 8,883 · 8,909 | 10,731,683 · 10,622,162 |
+
+Layers 상한은 선택 표시를 그리지 않는 불가능한 값이다 — 행은 이미 memo (`sameLayerItemProps`) 이고 남은 일은 RAC 안쪽이라 실제 몫은 거의 0. 사용자 결정 카드 (2026-12-03 — 질문 「둘 다 하면 RAC 를 포기하나 · 기능은 유지되나」 뒤 「효과가 적어도 쌓이게되면 크다」) = **액션 바만 진행**. Layers 는 이 기록으로 둔다 (사용자 결정 2 의 측정 기록).
+
+**구현** (아래 측정은 최종 코드):
+
+- `catalogRuntime/actionBar.ts` `stableActionBarModel(shown, next, live)` — `next` 가 같은 버튼 (run 을 뺀 모든 칸: kind · id · labelKey · labelParams · icon · shortcutId · destructive · checked · 하위 항목) 이면 `shown` 을 그대로 돌려준다. 다르면 `next` 의 항목을 감싸 `run` 이 `live()` (누르는 순간 세션의 선택으로 다시 만든 바) 에서 같은 자리 (하위 메뉴 id 경로) 의 항목을 실행하게 한다 — 없으면 아무것도 하지 않는다. `live` 가 바뀌면 (onError 교체) 새로 감싼다.
+- `CatalogActionBar.tsx` — 모델은 전처럼 render 때 key (revision · page · 글자 편집 · 선택) 로 만들고 (`useMemo`), 앞 모델을 store 객체 (`catalogActionBarStore`, workspace · onError 마다) 가 들고 있다. 처음 판은 render 중 `setState` 로 바꿔 선택마다 key 를 한 번 더 읽었고 (게이트 A: `getSnapshot` · `controller.current` · `get graph` +4), 두 번째 판은 `useSyncExternalStore` 의 snapshot 에서 만들어 알림마다 모델을 만들었다 (다중 선택 편집 `menuDryRuns` 40 → 48) — 둘 다 고쳤다.
+- `ContextualActionBar.tsx` — 정렬 popover (`AlignPopover`) 를 memo.
+- ⋯ 메뉴는 누를 때 Canvas 메뉴를 새로 만든다 (`openMenu`) — 이 변경과 무관하게 최신 선택.
+
+**검증** — 단위 `adr330ActionBarStable.test.ts` 3 (같은 버튼 유지 · 라벨 · 토글 · 문맥 · live 바뀜 · press 시점 실행과 하위 메뉴 · 없어진 항목은 no-op) · 렌더 `adr330ActionBarLive.test.tsx` 3 (P → Q 뒤 Duplicate 가 Q 복제 · {P, Q} → {Q, R} 뒤 Group 이 Q · R 묶음 · 각각 undo 1 회 복귀 · ⋯). 원복 RED: 감싼 항목이 그린 명령을 그대로 쓰게 되돌리면 3 실패 (단위 1 · 렌더 2). live `apps/builder/scripts/adr330-action-bar-live.mjs` (Chrome headless, 개발 서버) 7/7 — G2 입력 셋 ① Duplicate ② ⋯ Delete ③ Group 과 각 undo 1 회, page error 0.
+
+**측정** — 개발 서버 · 위와 같은 조건 · 2 회:
+
+|                |    React 렌더 |                 V8 호출 | 액션 바 · Layers · Section mount |
+| -------------- | ------------: | ----------------------: | -------------------------------: |
+| 변경 전        | 9,718 · 9,783 | 10,808,679 · 10,861,664 |                     31 · 31 · 71 |
+| 변경 뒤 (최종) | 8,979 · 8,962 | 10,966,343 · 10,829,991 |                     31 · 31 · 71 |
+
+React 렌더 −8.2%. V8 호출은 노이즈 폭 (같은 코드 2 회 차이 ≈ 1.3%) 안 — 「빨라졌다」 고 말할 수 없고 「다시 그리는 컴포넌트 수가 줄었다」 까지다. 액션 바 카운터 (`actionBarRenders`) 는 바 자체의 commit 이라 그대로 31 이다 — 바는 위치 · 선택 id 가 바뀌어 매번 다시 그려지고, 줄어든 것은 그 안의 버튼이다.
+
+**ratchet** — 선택 부류 7 개의 `reactRenderMeasures` (등급 B) 를 이번 게이트 실행 셋에서 본 가장 큰 값으로 낮췄다: `60` select 7,735 → 7,196 · select-spread 9,278 → 8,673, `600` select 7,533 → 7,084 · select-spread 9,035 → 8,618, `60:sticky-lists` select 13,686 → 13,270, `60:many-pages22` select 9,588 → 8,808 · multi-select-edit 3,433 → 3,144 (`perf-ratchet-gate.mjs` `applyUpdate` 를 이 키에만 — 다른 「하향 가능」 은 run 마다 흔들리는 값이라 건드리지 않았다). 변경 전 코드 (`--judge` 로 위 「변경 전」 1 회째): `60:many-pages22.select.B.reactRenderMeasures` 한도 9,249 → 9,718 로 **경고** — 등급 B 는 차단하지 않는다 (판정기 규칙). 액션 바 카운터는 줄지 않아 A 상한을 낮출 값이 없다.
+
+**전체 게이트** (`pnpm gate:perf-ratchet`, 3 회) — 판정 「측정 불가」 (같은 코드 · 다른 값). 남은 A 초과는 선택이 없는 zoom run 의 그리기 카운트 (`app-pages@zoom0.1` · `many-pages100@zoom0.1` · `@dpr2`) 와 DOM attribute mutation 수로, 같은 코드의 첫 실행 · 재실행에서 값이 달랐다 (예: `60:many-pages22.select.domMutations.attributes` 1,237 → 다음 판 초과 없음).
+
+**남는 것** — Layers 의 선택 비용은 RAC `Tree` 안쪽 (가상 목록 + collection) 이 대부분이다. 줄이려면 사용자 결정 1 (자체 트리 — 새 ADR) 이다.

@@ -2,7 +2,7 @@
   "version": 1,
   "recorderSha256": "ad394f470bfd90181ad32fd1c83a36ecfa3f28d5d73aa60f8a643aeffbdd3ef9",
   "generatedAt": "2026-12-03",
-  "head": "5ade0bf48637b8ffd5626ba40e2b621689d4d99b",
+  "head": "d2b052b37085c37045997d1096cacd40debaed7a",
   "band": 1.05,
   "minSlack": 2,
   "runs": {
@@ -481,7 +481,7 @@
           "cdp.LayoutCount": 164,
           "cdp.RecalcStyleCount": 208,
           "domMutations.childList": 535,
-          "reactRenderMeasures": 7735,
+          "reactRenderMeasures": 7196,
           "v8.app": 178663,
           "v8.fn.src/builder/catalogRuntime/react.tsx#(anonymous)": 2097,
           "v8.fn.src/builder/catalogRuntime/react.tsx#useCatalogWorkspace": 2288,
@@ -1631,7 +1631,7 @@
           "cdp.LayoutCount": 138,
           "cdp.RecalcStyleCount": 176,
           "domMutations.childList": 746,
-          "reactRenderMeasures": 9278,
+          "reactRenderMeasures": 8673,
           "v8.app": 172124,
           "v8.fn.src/builder/catalogRuntime/react.tsx#useCatalogWorkspace": 2304,
           "v8.fn.src/i18n/I18nProvider.tsx#(anonymous)": 1670
@@ -1848,7 +1848,7 @@
           "cdp.RecalcStyleCount": 235,
           "domMutations.attributes": 468,
           "domMutations.childList": 543,
-          "reactRenderMeasures": 7533
+          "reactRenderMeasures": 7084
         },
         "required": [
           "doc.actionBarRenders",
@@ -2489,7 +2489,7 @@
           "cdp.LayoutCount": 157,
           "cdp.RecalcStyleCount": 191,
           "domMutations.childList": 765,
-          "reactRenderMeasures": 9035
+          "reactRenderMeasures": 8618
         },
         "required": [
           "doc.actionBarRenders",
@@ -7165,7 +7165,7 @@
           "cdp.LayoutCount": 128,
           "cdp.RecalcStyleCount": 228,
           "domMutations.childList": 757,
-          "reactRenderMeasures": 13686
+          "reactRenderMeasures": 13270
         },
         "required": [
           "doc.actionBarRenders",
@@ -8041,7 +8041,7 @@
           "cdp.LayoutCount": 164,
           "cdp.RecalcStyleCount": 208,
           "domMutations.childList": 453,
-          "reactRenderMeasures": 9588
+          "reactRenderMeasures": 8808
         },
         "required": [
           "doc.actionBarRenders",
@@ -8260,7 +8260,7 @@
           "cdp.LayoutCount": 65,
           "cdp.RecalcStyleCount": 89,
           "domMutations.childList": 78,
-          "reactRenderMeasures": 3433
+          "reactRenderMeasures": 3144
         },
         "required": [
           "doc.actionBarRenders",
