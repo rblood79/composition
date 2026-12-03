@@ -19,6 +19,8 @@ import {
   highlightColor,
   highlightIndex,
   highlightSet,
+  isRecordingHighlight,
+  recordHighlightCandidates,
 } from "../../highlight";
 import { LEGEND_CHART_GAP, legendPositionOf } from "../../legend";
 import { approxTextWidth, linearScale, r2 } from "../../scales";
@@ -1585,6 +1587,15 @@ export function waterfallScene(given: CategoryContext) {
   const labels: TextMark[] = [];
   const targets: ChartTarget[] = [];
   // ADR-306 Phase 6 — `highlight` 를 주면 그 증감 막대는 accent (ztd waterfall — 증감, 기본 max).
+  // 합계 막대는 늘 accent — 강조 칸의 항목은 증감 막대만 (`chartHighlightCandidates`).
+  if (isRecordingHighlight()) {
+    const changes = steps.filter((s) => !s.total);
+    recordHighlightCandidates(
+      changes.map((s) => s.label),
+      changes.map((s) => s.value),
+      false,
+    );
+  }
   const picked = highlightSet(
     props.highlight,
     steps.map((s) => s.label),
@@ -1789,6 +1800,14 @@ function waterfallHorizontalScene(
   const lines: LineMark[] = [];
   const labels: TextMark[] = [];
   const targets: ChartTarget[] = [];
+  if (isRecordingHighlight()) {
+    const changes = steps.filter((st) => !st.total);
+    recordHighlightCandidates(
+      changes.map((st) => st.label),
+      changes.map((st) => st.value),
+      false,
+    );
+  }
   const picked = highlightSet(
     props.highlight,
     steps.map((st) => st.label),

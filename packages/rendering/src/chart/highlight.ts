@@ -16,6 +16,60 @@ const MODES: ReadonlySet<string> = new Set([
   "none",
 ]);
 
+/**
+ * 강조 후보 — 종류가 `highlight` 를 맞춰 보는 항목 이름 그대로 (패널의 선택지, 사용자 결정 2026-12-03 「모드 선택과
+ * 항목 고르기」). 그리는 경로가 이름을 맞추는 곳에서 기록하므로 패널 목록과 그림이 갈리지 않는다.
+ */
+export interface HighlightCandidates {
+  /** 강조 이름 (중복은 한 번 — 같은 이름은 함께 강조된다). */
+  labels: string[];
+  /** 강조를 하나만 쓰는 종류 (`highlightIndex` — 맞는 것 중 가장 앞 하나). */
+  single: boolean;
+  /** max · min 이 뜻이 있는가 (비교 값이 둘 이상 다르다). */
+  ranked: boolean;
+}
+
+/** 기록 중인 후보 — `undefined` = 기록하지 않음, `null` = 기록 중 · 아직 없음. 첫 기록이 이긴다 (기록하지 않을 때는 아무 일도 없다). */
+let recording: HighlightCandidates | null | undefined;
+
+/** 후보를 기록 중인가 — 기록용 목록을 따로 만드는 호출부가 그리기 경로에서 일을 늘리지 않게 먼저 본다. */
+export function isRecordingHighlight(): boolean {
+  return recording !== undefined;
+}
+
+export function recordHighlightCandidates(
+  labels: readonly string[],
+  values: readonly number[],
+  single: boolean,
+): void {
+  // 빈 목록은 뒤의 기록이 바꿀 수 있다 (항목 없는 보조 경로가 먼저 부르는 종류).
+  if (recording === undefined || (recording && recording.labels.length > 0))
+    return;
+  const finite = new Set(values.filter((v) => Number.isFinite(v)));
+  recording = {
+    labels: [...new Set(labels)],
+    single,
+    ranked: finite.size > 1,
+  };
+}
+
+/**
+ * `run` (scene 계산 한 번) 이 강조 이름을 맞춰 본 항목을 돌려준다 — 맞춰 보지 않았으면 null. 동기 호출 안에서만
+ * 기록한다 (scene 계산은 동기 함수다).
+ */
+export function captureHighlightCandidates(
+  run: () => void,
+): HighlightCandidates | null {
+  const outer = recording;
+  recording = null;
+  try {
+    run();
+    return recording;
+  } finally {
+    recording = outer;
+  }
+}
+
 /** 저장된 `highlight` 를 비어 있지 않은 문자열 목록으로 (문자열 하나 · 빈 칸 · 그 밖은 정리). */
 export function highlightList(raw: unknown): string[] {
   const list = Array.isArray(raw) ? raw : typeof raw === "string" ? [raw] : [];
@@ -100,6 +154,7 @@ export function highlightIndex(
   values: readonly number[],
   current: number,
 ): number {
+  recordHighlightCandidates(labels, values, true);
   if (!hasHighlight(raw)) return current;
   return firstHighlight(resolveHighlight(raw, labels, values, "none"));
 }
@@ -110,6 +165,7 @@ export function highlightSet(
   labels: readonly string[],
   values: readonly number[],
 ): Set<number> | null {
+  recordHighlightCandidates(labels, values, false);
   if (!hasHighlight(raw)) return null;
   return resolveHighlight(raw, labels, values, "none");
 }

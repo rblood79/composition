@@ -1463,12 +1463,14 @@ export const chartBinding: PrimitiveBinding = {
           all: [readingIs("outside"), { key: "lowerFields", truthy: true }],
         },
       },
-      // 강조 — 모드 (max · min · first · last · none) 또는 항목 이름. 비면 종류의 기본 강조.
+      // 강조 — 모드 (max · min · first · last · none) 또는 항목 이름. 비면 종류의 기본 강조. 패널 칸은 규칙 · 항목을
+      //   고르는 목록이다 (`ChartHighlightField` — 사용자 결정 2026-12-03, 항목은 그리는 경로가 맞춰 보는 이름).
       highlight: {
         kind: "string-array",
         label: "Highlight",
         section: "appearance",
         visibleWhen: readingIs("highlight"),
+        editorHidden: true,
       },
       // 범위 선택 · 동기화 — Preview · Publish 의 실행 상태 (저장하지 않는 뷰 상태를 켜는 설정).
       brush: {

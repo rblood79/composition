@@ -90,7 +90,7 @@ jobs:
       # 필요해 여기서 돌리지 않는다).
       - name: Initial bundle ceiling (ADR-201)
         env:
-          BUILDER_CEILING: "1740000" # 2026-12-02 사용자 재승인 (ADR-327 Phase 6 HC4 뒤 「1,740,000 으로 재승인」 — adr201-bundle-gate.mjs 와 같은 값). 1705000 대체. 그 전: 2026-12-01 사용자 재승인 (Chart reaviz 새 종류 뒤 「번들 상한 올려 재승인」 — adr201-bundle-gate.mjs 와 같은 값). 1687000 대체. 그 전: 2026-11-29 사용자 재승인 (ADR-326 Phase 5 뒤 「+5,000」 — adr201-bundle-gate.mjs 와 같은 값). 1682000 대체. 그 전: 2026-11-28 사용자 재승인 (ADR-326 행 그리기 시제품 뒤 「+5,000」 — adr201-bundle-gate.mjs 와 같은 값). 1677000 대체
+          BUILDER_CEILING: "1745000" # 2026-12-03 사용자 재승인 (Chart 강조 칸 뒤 「상한 다시 승인」 — adr201-bundle-gate.mjs 와 같은 값). 1740000 대체. 그 전: 2026-12-02 사용자 재승인 (ADR-327 Phase 6 HC4 뒤 「1,740,000 으로 재승인」 — adr201-bundle-gate.mjs 와 같은 값). 1705000 대체. 그 전: 2026-12-01 사용자 재승인 (Chart reaviz 새 종류 뒤 「번들 상한 올려 재승인」 — adr201-bundle-gate.mjs 와 같은 값). 1687000 대체. 그 전: 2026-11-29 사용자 재승인 (ADR-326 Phase 5 뒤 「+5,000」 — adr201-bundle-gate.mjs 와 같은 값). 1682000 대체. 그 전: 2026-11-28 사용자 재승인 (ADR-326 행 그리기 시제품 뒤 「+5,000」 — adr201-bundle-gate.mjs 와 같은 값). 1677000 대체
           PREVIEW_CEILING: "327000" # 2026-11-08 사용자 재승인 (ADR-303 결정 6 b) — adr201-bundle-gate.mjs 와 같은 값
         run: |
           node apps/builder/scripts/adr209-bundle-closure.mjs --repo . --dist apps/builder/dist --entry index.html --label builder --out /tmp/bundle-builder.json

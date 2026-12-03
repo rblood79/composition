@@ -7,6 +7,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [Chart 강조 칸 — 규칙 · 항목 고르기 목록] - 2026-12-03
+
+### Changed
+
+- **Chart 「Highlight」 칸**: 쉼표로 적는 글자 칸이 고르기 목록으로 바뀌었다 (사용자 결정 2026-12-03 「모드 선택과 항목 고르기」). 「Rule」 구역 (Default · None · Largest · Smallest · First item · Last item) 과 「Items」 구역 (그 Chart 의 항목 이름) 에서 고른다.
+  - 항목 이름은 그리는 경로가 강조 이름을 맞춰 보는 곳에서 기록한 것이라 목록과 그림이 갈리지 않는다 (범주 · 시리즈 · 단계 · 잎 · 날짜 — 종류마다 다르다). waterfall 은 늘 강조색인 합계 막대를 뺀다. 값이 모두 같으면 Largest · Smallest 를 내지 않는다.
+  - None 은 혼자만 남고, 강조를 하나만 그리는 종류 (funnel · treemap · heatmap …) 는 새로 고른 항목 하나로 바뀐다. Default = 값 없음 (종류의 기본 강조). 저장 모양 (`highlight: string[]`) 은 그대로 — contract 변경 없음.
+  - 항목 목록은 목록을 열 때만 계산한다 (scene 한 번 — 다른 칸 편집마다 계산하지 않는다). 칸은 지연 chunk 다 (Builder initial +392 B gzip → 1,740,709 B). Builder initial 상한을 1,740,000 → 1,745,000 B 로 다시 승인했다 (사용자 2026-12-03 — 앞 커밋에서 이미 초과, ADR-201 재승인 절).
+  - 항목은 Canvas 가 그리는 record 의 props · 행으로 잰다 (`chartHighlightInput`) — 연결된 Chart 는 보기의 조건 · 정렬 · 묶기를 지난 행, 컴포넌트 instance 안 Chart 는 template 노드의 연결로 그린 행. 패널 계약 값을 읽으면 보기가 거른 항목이 목록에 남고, instance 안 자리는 계약에 연결이 없어 (`catalogTargetBinding` — node 대상만) template 표본 항목이 나왔다 (Codex 판독 2026-12-03 두 건).
+  - 위치: `packages/rendering/src/chart/highlightOptions.ts` (`chartHighlightCandidates`) · `highlight.ts` (`captureHighlightCandidates`) · `apps/builder/.../properties/ChartHighlightField.tsx` · `useChartPropertyExtras.tsx`
+
+### Tests
+
+- `highlightOptions.test.ts` — 강조를 읽는 37 종류마다 (팔레트로 놓은 새 Chart 의 표본) 항목이 하나 이상이고, 항목 · Largest 가 그림을 실제로 바꾼다. `ChartHighlightField.test.ts` — 고르기 → 저장 값 규칙. live `apps/builder/scripts/chart-highlight-field-live.mjs` 9/9 (bar · funnel · gauge, Canvas · Publish 칠, 연결 + 보기 — 원복 RED: 수정을 빼면 보기가 거른 범주가 목록에 남는다, 컴포넌트 instance 안 연결된 Chart — 같은 원복 RED: template 표본 단계가 나온다).
+
 ## [요소 선택 — Layers 패널의 두 번째 갱신 제거] - 2026-12-03
 
 ### Changed

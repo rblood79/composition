@@ -13,7 +13,12 @@
  * 옮겨도 max 가 바뀌지 않는다).
  */
 import { CHART_OTHERS_COLOR_INDEX } from "./budget";
-import { hasHighlight, resolveHighlight } from "./highlight";
+import {
+  hasHighlight,
+  isRecordingHighlight,
+  recordHighlightCandidates,
+  resolveHighlight,
+} from "./highlight";
 import type { HighlightFallback } from "./highlight";
 import { gridSeriesCount, seriesLabel, seriesTotals } from "./series";
 import type { SeriesGrid } from "./series";
@@ -48,6 +53,8 @@ export function resolveGridHighlight(
       for (const s of grid.series) t += s.values.get(ci) ?? 0;
       return t;
     });
+    if (isRecordingHighlight())
+      recordHighlightCandidates(grid.categories, totals, false);
     const set = resolveHighlight(
       props.highlight,
       grid.categories,
@@ -59,6 +66,12 @@ export function resolveGridHighlight(
       labels: new Set([...set].map((ci) => grid.categories[ci])),
     };
   }
+  if (isRecordingHighlight())
+    recordHighlightCandidates(
+      grid.series.map((s) => seriesLabel(s, "series")),
+      seriesTotals(grid),
+      false,
+    );
   const set = seriesHighlight(props.highlight, grid, "none");
   return {
     kind: "series",

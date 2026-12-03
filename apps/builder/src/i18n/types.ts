@@ -1082,6 +1082,14 @@ export interface TranslationKeys {
     showTooltip: string;
     showAxis: string;
     gridLine: string;
+    highlightDefault: string;
+    highlightNone: string;
+    highlightMax: string;
+    highlightMin: string;
+    highlightFirst: string;
+    highlightLast: string;
+    highlightRules: string;
+    highlightItems: string;
     showLegend: string;
     legendPosition: string;
     animation: string;

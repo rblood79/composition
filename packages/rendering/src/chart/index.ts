@@ -75,6 +75,7 @@ export type {
 } from "./layerModel";
 export * from "./options";
 export * from "./hiddenSeries";
+export * from "./highlightOptions";
 export * from "./seriesItems";
 export * from "./runtimeData";
 export {

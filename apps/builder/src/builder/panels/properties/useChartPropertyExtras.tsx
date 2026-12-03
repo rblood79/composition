@@ -10,6 +10,7 @@ import {
   chartLegendToggleItems,
   chartTypeAcceptsColumns,
   chartTypeReadsDates,
+  chartTypesReading,
   isFamilyChartType,
   resolveChartPalette,
   type ChartRow,
@@ -91,8 +92,42 @@ const CHART_CONTROL_FIELD_KEYS: ReadonlySet<string> = new Set([
 ]);
 // ADR-328 HC4 — 레이어 컨트롤은 레이어 모듈 (옵션 표 · 묶음 표) 을 읽는다: 첫 화면 밖 chunk.
 const ChartLayerControls = lazy(() => import("./ChartLayerControls"));
+/** 강조 칸을 내는 종류 — binding `highlight` 의 표시 조건과 같은 목록. */
+const CHART_HIGHLIGHT_TYPES: ReadonlySet<string> = new Set(
+  chartTypesReading("highlight"),
+);
+// 강조 칸 — 첫 화면 밖 chunk (Builder initial 상한, ADR-201). 항목 계산도 그 chunk 가 부른다.
+const ChartHighlightField = lazy(() => import("./ChartHighlightField"));
 const EMPTY_FIELDS: ResolvedField[] = [];
 const EMPTY_ROWS: readonly ChartRow[] = [];
+
+/**
+ * 강조 항목을 재는 입력 — Canvas 가 그리는 record 의 props · 행 (`data` — 연결된 Chart 는 보기의 조건 · 정렬 ·
+ * 묶기를 지난 행, resolver `rowing.records`). 패널의 계약 값은 그와 다를 수 있다: 원본 collection 행 (보기
+ * 전), 컴포넌트 instance 안 Chart 의 template 값 (Codex 판독 2026-12-03 두 건). record 가 없을 때만 계약 값.
+ */
+export function chartHighlightInput(
+  workspace:
+    | {
+        root: {
+          domInputs: {
+            get(id: string): { props?: Record<string, unknown> } | undefined;
+          };
+        };
+      }
+    | null
+    | undefined,
+  elementId: string,
+  fallbackProps: Record<string, unknown>,
+  fallbackRows: readonly ChartRow[],
+): { props: Record<string, unknown>; rows: readonly ChartRow[] } {
+  const props = workspace?.root.domInputs.get(elementId)?.props;
+  if (!props) return { props: fallbackProps, rows: fallbackRows };
+  return {
+    props,
+    rows: Array.isArray(props.data) ? (props.data as ChartRow[]) : [],
+  };
+}
 
 export interface ChartPropertyExtras {
   /** The fields to render (a Chart's options filled from its data). */
@@ -270,6 +305,21 @@ export function useChartPropertyExtras({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- chartControlKey 가 범례를 정하는 칸들이다
     [isChart, chartControlKey, chartRows, chartPaletteLength],
   );
+  // 강조 칸 (사용자 결정 2026-12-03 「모드 선택과 항목 고르기」): 항목 = 그리는 경로가 강조 이름을 맞춰 보는 이름.
+  //   scene 을 한 번 계산하므로 목록을 열 때만 잰다 (`getCandidates`).
+  const readsHighlight =
+    isChart && CHART_HIGHLIGHT_TYPES.has(String(chartValues.chartType));
+  const highlightControl = readsHighlight ? (
+    <Suspense fallback={null}>
+      <ChartHighlightField
+        value={chartValues.highlight}
+        getInput={() =>
+          chartHighlightInput(workspace, elementId, chartValues, chartRows)
+        }
+        onChange={(next) => onPatch({ highlight: next })}
+      />
+    </Suspense>
+  ) : null;
   const hiddenDefault = chartValues.defaultHiddenSeries;
   const hiddenControl =
     legendItems.length > 0 ? (
@@ -387,11 +437,14 @@ export function useChartPropertyExtras({
           ) : null,
         ),
         appearance: (
-          <ChartNumberFormatControls
-            elementId={elementId}
-            fields={chartControlFields}
-            onPatch={handleChartPatch}
-          />
+          <>
+            {highlightControl}
+            <ChartNumberFormatControls
+              elementId={elementId}
+              fields={chartControlFields}
+              onPatch={handleChartPatch}
+            />
+          </>
         ),
         state: hiddenControl,
       },
@@ -444,11 +497,14 @@ export function useChartPropertyExtras({
         ) : null,
       ),
       appearance: (
-        <ChartNumberFormatControls
-          elementId={elementId}
-          fields={chartControlFields}
-          onPatch={handleChartPatch}
-        />
+        <>
+          {highlightControl}
+          <ChartNumberFormatControls
+            elementId={elementId}
+            fields={chartControlFields}
+            onPatch={handleChartPatch}
+          />
+        </>
       ),
       interaction: (
         <ChartBudgetControls
