@@ -4824,20 +4824,30 @@ function ownDerivedPropsBase(
         ? catalogActionButtonGroupOf(node, get, typeOf)
         : catalogToggleGroupOf(node, get, typeOf);
     if (!group) return derived;
+    // (A calendar header between — the GanttNav's period: the header lays its previous · next
+    //  buttons out itself, so they take the group's look but not its orientation · density ·
+    //  justified run — S2 `CalendarButton`, 2026-12-04.)
+    let header = false;
+    for (
+      let parent = get(node.parentId);
+      parent && parent.id !== group.id;
+      parent = get(parent.parentId)
+    )
+      if (typeOf(parent) === "CalendarHeader") header = true;
     derived._inActionGroup = true;
     for (const key of [
       "size",
       "isQuiet",
       "isEmphasized",
       "staticColor",
-      "density",
-      "orientation",
+      ...(header ? [] : ["density", "orientation"]),
     ])
       if (
         (typeof group.props[key] === "string" && group.props[key] !== "") ||
         typeof group.props[key] === "boolean"
       )
         derived[key] = group.props[key] as string | boolean;
+    if (header) return derived;
     if (group.props.isJustified === true) derived._justified = true;
     const siblings = childrenOf(get(node.parentId)!, get).filter(
       (child) => !child.hidden,

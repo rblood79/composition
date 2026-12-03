@@ -25,9 +25,9 @@ const REMAINING: Readonly<Record<string, { count: number; reason: string }>> = {
       "portal 된 팝오버 안 입력칸 (rule 루트 아래 선택자로 못 잡는다) · Builder 색 버튼 (`.color-swatch-button`)",
   },
   "Table.css": {
-    count: 7,
+    count: 10,
     reason:
-      "drag 손잡이 숨김 (`data-focus-visible-within-row` — 상태가 아니라 행 안 focus 의 구조 규칙) · ADR-315 머리글 끌기 손잡이의 focus 표시 (`catalog-column-drag-handle` — rule class 가 아닌 런타임 요소) · ADR-315 Phase 5 펼침 버튼의 focus 표시 (`table-tree-chevron` — 문서 노드가 아닌 RAC `Button slot=\"chevron\"`, `CatalogTableCell` 이 그린다) · ADR-315 Phase 5 증분 5f 행 메뉴 버튼의 보임 · focus 표시 셋 (`table-row-pin-button` — 문서 노드가 아닌 RAC `MenuTrigger` 의 Button, 행 hover · focus · 열린 메뉴 · 고정된 행에서만 그린다 — Canvas 는 쉴 때 모양이라 그리지 않음). resizer 목록의 Builder focus 몫은 ADR-305 Phase 5 에서 빠졌다 · ADR-323 Gantt 색 고르기 견본의 focus 표시 (`gantt-color-swatch` — 문서 노드가 아닌 작업 편집 칸의 RAC `ListBoxItem`, `ganttColorGrid.components.tsx` · `7ded0e8`)",
+      "drag 손잡이 숨김 (`data-focus-visible-within-row` — 상태가 아니라 행 안 focus 의 구조 규칙) · ADR-315 머리글 끌기 손잡이의 focus 표시 (`catalog-column-drag-handle` — rule class 가 아닌 런타임 요소) · ADR-315 Phase 5 펼침 버튼의 focus 표시 (`table-tree-chevron` — 문서 노드가 아닌 RAC `Button slot=\"chevron\"`, `CatalogTableCell` 이 그린다) · ADR-315 Phase 5 증분 5f 행 메뉴 버튼의 보임 · focus 표시 셋 (`table-row-pin-button` — 문서 노드가 아닌 RAC `MenuTrigger` 의 Button, 행 hover · focus · 열린 메뉴 · 고정된 행에서만 그린다 — Canvas 는 쉴 때 모양이라 그리지 않음). resizer 목록의 Builder focus 몫은 ADR-305 Phase 5 에서 빠졌다 · ADR-323 Gantt 색 고르기 견본의 focus 표시 (`gantt-color-swatch` — 문서 노드가 아닌 작업 편집 칸의 RAC `ListBoxItem`, `ganttColorGrid.components.tsx` · `7ded0e8`) · ADR-323 Gantt 행의 키보드 focus 선 셋 (행 직계 자식의 `::after` — 칸이 행 outline 을 덮어 칸 위에 그린다, `9838afb09` · Canvas 는 focus 를 그리지 않는다)",
   },
   "Toast.css": {
     count: 5,

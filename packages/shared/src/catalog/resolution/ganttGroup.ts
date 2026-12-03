@@ -71,7 +71,7 @@ export function projectGanttNav(
   const axisText = source && ganttAxisText(source, locale);
   function project(node: ResolvedCatalogNode): ResolvedCatalogNode {
     const key = ganttNavPart(node.sourceId);
-    if (key === "scale-popover" || key === "settings-popover") return node;
+    if (key === "scale-popover") return node;
     let props = node.props;
     // (The period heading — a Calendar's `CalendarHeading` outside a Calendar: its text is the
     //  Gantt's period, not RAC's month.)
@@ -85,17 +85,14 @@ export function projectGanttNav(
       props = { ...props, defaultValue: axisText.scale };
     if (axisText && key === "scale-value")
       props = { ...props, children: words[axisText.scale] };
-    const label = (
-      ["prev", "next", "plus", "minus", "settings", "create"] as const
-    ).find((control) => control === key);
+    const label = (["prev", "next", "plus", "minus"] as const).find(
+      (control) => control === key,
+    );
     if (!node.children.length && props === node.props && !label) return node;
     const children =
       source?.readOnly && node.props.catalogGanttNavigation
         ? node.children.filter(
-            (child) =>
-              !["create", "addTask"].includes(
-                ganttNavPart(child.sourceId) ?? "",
-              ),
+            (child) => ganttNavPart(child.sourceId) !== "addTask",
           )
         : node.children;
     return {

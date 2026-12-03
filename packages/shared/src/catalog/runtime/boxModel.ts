@@ -207,8 +207,15 @@ export function catalogBoxModel(
       ...node,
       visual: {
         ...node.visual,
+        // (Not square in a vertical action group — S2 `btnStyles` fills the group's width there
+        //  (`width: 100%`) at the control height; a square made each icon-only button as tall as
+        //  the group was wide: Codex 종료 리뷰 2026-12-04, GanttNav vertical 200 × 200.)
         aspectRatio:
-          node.visual.aspectRatio ?? BUTTON_ICON_ONLY_STYLES.aspectRatio,
+          node.visual.aspectRatio ??
+          (node.derivedProps._inActionGroup === true &&
+          node.derivedProps.orientation === "vertical"
+            ? undefined
+            : BUTTON_ICON_ONLY_STYLES.aspectRatio),
         paddingTop: side("paddingTop", "paddingY"),
         paddingRight: side("paddingRight", "paddingX"),
         paddingBottom: side("paddingBottom", "paddingY"),

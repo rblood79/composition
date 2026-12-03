@@ -2,6 +2,8 @@ import { catalogNamedAt } from "../../../builder/catalogRuntime/frameName";
 import { catalogItemInsertChoices } from "../../../builder/catalogRuntime/itemInsert";
 import { catalogRuleShapes } from "../../../builder/catalogRuntime/ruleShapes";
 import { setFields } from "../../../../../../packages/shared/src/catalog/commands/fields";
+import { setLibraryDefault } from "../../../../../../packages/shared/src/catalog/commands/components";
+import { GANTT_NAV_ID } from "../../../../../../packages/shared/src/catalog/document/ganttIdentity";
 import { insertNodes } from "../../../../../../packages/shared/src/catalog/commands";
 import { GANTT_VIEW_ID } from "../../../../../../packages/shared/src/catalog/document/ganttOrigins";
 import { nodeOwnedChildren } from "../../../../../../packages/shared/src/catalog/resolution/templateOwners";
@@ -288,9 +290,7 @@ it.each(["authored", "tree", "customKey", "children"] as const)(
     const { h } = await openGantt(2, mode);
     try {
       const doc = within(document.body);
-      await waitFor(() =>
-        expect(document.querySelector("[data-gantt-create=task]")).toBeTruthy(),
-      );
+      await doc.findByRole("button", { name: "Add task" });
       async function create(title: string, parent?: string) {
         fireEvent.click(await doc.findByRole("button", { name: "Add task" }));
         const modal = within(
@@ -361,9 +361,7 @@ it.each(["authored", "tree"] as const)(
         const grid = within(modal.getByRole("listbox", { name: "Color" }));
         fireEvent.click(grid.getByRole("option", { name }));
       }
-      await waitFor(() =>
-        expect(document.querySelector("[data-gantt-create=task]")).toBeTruthy(),
-      );
+      await doc.findByRole("button", { name: "Add task" });
       fireEvent.click(await doc.findByRole("button", { name: "Add task" }));
       const add = within(await doc.findByRole("dialog", { name: "Add task" }));
       fireEvent.change(add.getByRole("textbox", { name: "Task" }), {
@@ -466,9 +464,7 @@ it("읽기 전용으로 바뀐 Gantt에서는 열려 있던 작업 추가 폼으
   const { h } = await openGantt(2, "tree");
   try {
     const doc = within(document.body);
-    await waitFor(() =>
-      expect(document.querySelector("[data-gantt-create=task]")).toBeTruthy(),
-    );
+    await doc.findByRole("button", { name: "Add task" });
     fireEvent.click(await doc.findByRole("button", { name: "Add task" }));
     await doc.findByRole("dialog", { name: "Add task" });
     const column = [...h.workspace.root.domInputs.values()].find(
@@ -516,7 +512,8 @@ describe("Collection에 연결한 Gantt", () => {
         const canvasToday = h.workspace.root.canvasInputs.get(
           today.getAttribute("data-catalog-id")!,
         );
-        expect(canvasToday?.bindingId).toBe("button");
+        // (S2 Toolbar = action group — its buttons are ActionButtons, 2026-12-04.)
+        expect(canvasToday?.bindingId).toBe("actionbutton");
         const todayTarget = h.workspace.itemOfRecord(canvasToday!.id)?.target;
         expect(todayTarget?.kind).toBe("descendant");
         act(() => {
@@ -1767,4 +1764,182 @@ describe("Gantt 행 끌기 — RAC useDragAndDrop", () => {
       }
     },
   );
+});
+
+it("GanttNav 의 Toolbar 속성 (size · orientation · density · quiet) 이 툴바와 그 ActionButton 에 닿는다", async () => {
+  // 사용자 보고 2026-12-04: 「GanttNav 프로퍼티 size, orientation, density 등 모두 동작하지 않음」 — DOM 이
+  // RAC Toolbar 를 horizontal 고정으로 그렸고 (그룹 context 없음), 버튼은 Button 이라 그룹 값을 받지 않았다.
+  const { h, id } = await openGantt(2, "authored");
+  try {
+    const graph = h.workspace.runtime.graph;
+    const group = graph.getEntry(graph.ownerOf(id)!);
+    if (group?.kind !== "node") throw Error("Missing Gantt");
+    const navId = nodeOwnedChildren(group)[0]!;
+    const toolbar = () =>
+      document.querySelector<HTMLElement>("[role=toolbar]")!;
+    const actions = () =>
+      ["Today", "Zoom out", "Zoom in", "Add task"].map((name) =>
+        within(toolbar()).getByRole("button", { name }),
+      );
+    await within(document.body).findByRole("button", { name: "Add task" });
+    expect(actions().map((b) => b.getAttribute("data-size"))).toEqual([
+      "M",
+      "M",
+      "M",
+      "M",
+    ]);
+    act(() => {
+      h.workspace.execute(
+        setFields({
+          targets: [{ kind: "node", id: navId }],
+          props: {
+            size: { kind: "set", value: "L" },
+            orientation: { kind: "set", value: "vertical" },
+            density: { kind: "set", value: "compact" },
+            isQuiet: { kind: "set", value: true },
+          },
+        }),
+      );
+      h.flush();
+    });
+    await waitFor(() =>
+      expect(toolbar().getAttribute("aria-orientation")).toBe("vertical"),
+    );
+    expect(toolbar().getAttribute("data-size")).toBe("L");
+    expect(toolbar().getAttribute("data-density")).toBe("compact");
+    expect(actions().map((b) => b.getAttribute("data-size"))).toEqual([
+      "L",
+      "L",
+      "L",
+      "L",
+    ]);
+    expect(actions().every((b) => b.hasAttribute("data-quiet"))).toBe(true);
+    // Canvas: the same group values on the ActionButton records (size propagation).
+    const record = (el: Element) =>
+      h.workspace.root.canvasInputs.get(el.getAttribute("data-catalog-id")!);
+    expect(actions().map((b) => record(b)?.props.size)).toEqual([
+      "L",
+      "L",
+      "L",
+      "L",
+    ]);
+    // The scale Select follows the GanttNav size too — its trigger and list through the Select
+    // (사용자 보고 2026-12-04 — 「size 변경에 select 는 M 고정」): the resolver sizes the Select, so the
+    // trigger's box is the L control height, not only its `data-size`.
+    const trigger = toolbar().querySelector("button[data-picker]")!;
+    expect(trigger.getAttribute("data-size")).toBe("L");
+    expect(record(trigger)?.props.size).toBe("L");
+    // (Its value text is the group projection's — still the scale's name after the size step.)
+    expect(trigger.textContent).toContain("Week");
+    expect(
+      [...h.workspace.root.canvasInputs.values()].find((r) =>
+        r.sourceId?.endsWith("gantt-nav__scale-value"),
+      )?.props.children,
+    ).toBe("Week");
+    const triggerId = trigger.getAttribute("data-catalog-id")!;
+    expect(
+      h.workspace.root.getGeometry([triggerId]).get(triggerId)?.height,
+    ).toBe(40);
+    // Previous · next period: S2 `CalendarButton`s (quiet ActionButtons) at the GanttNav's size —
+    // the header lays them out, so they stay squares in a vertical GanttNav (사용자 답 2026-12-04).
+    const periodButtons = ["Previous period", "Next period"].map((name) =>
+      within(toolbar()).getByRole("button", { name }),
+    );
+    expect(periodButtons.map((b) => b.getAttribute("data-size"))).toEqual([
+      "L",
+      "L",
+    ]);
+    const periodIds = periodButtons.map((b) =>
+      b.getAttribute("data-catalog-id")!,
+    );
+    const periodGeometry = h.workspace.root.getGeometry(periodIds);
+    for (const periodId of periodIds) {
+      expect(periodGeometry.get(periodId)?.width).toBe(40);
+      expect(periodGeometry.get(periodId)?.height).toBe(40);
+    }
+    // −/+ are the size's icon-only square — no authored side padding holds them at one width
+    // (사용자 보고 2026-12-04 — 「today 는 되고 −, + 는 안 된다」).
+    const zoomIn = within(toolbar()).getByRole("button", { name: "Zoom in" });
+    expect(record(zoomIn)?.visual.paddingLeft).toBeUndefined();
+    // Vertical: the GanttNav is as wide as its buttons and an icon-only button keeps the control
+    // height at the group's width (S2) — not a square of the Gantt's width (Codex 종료 리뷰
+    // 2026-12-04).
+    const zoomId = zoomIn.getAttribute("data-catalog-id")!;
+    const toolbarId = toolbar().getAttribute("data-catalog-id")!;
+    const geometry = h.workspace.root.getGeometry([zoomId, toolbarId]);
+    expect(geometry.get(zoomId)?.height).toBe(40);
+    expect(geometry.get(toolbarId)?.width).toBe(geometry.get(zoomId)?.width);
+    expect(zoomIn.style.aspectRatio).not.toBe("1 / 1");
+    // (…and stays so when another prop changes alone — the value plan re-resolves the toolbar.)
+    act(() => {
+      h.workspace.execute(
+        setFields({
+          targets: [{ kind: "node", id: navId }],
+          props: { isQuiet: { kind: "set", value: false } },
+        }),
+      );
+    });
+    const after = h.workspace.root.getGeometry([zoomId, toolbarId]);
+    expect(after.get(toolbarId)?.width).toBe(after.get(zoomId)?.width);
+    expect(after.get(zoomId)?.height).toBe(40);
+    // (A width the author writes — `100%` too — stays over the vertical default.)
+    act(() => {
+      h.workspace.execute(
+        setFields({
+          targets: [{ kind: "node", id: navId }],
+          visual: { width: { kind: "set", value: "100%" } },
+        }),
+      );
+    });
+    const groupRecord = [...h.workspace.root.canvasInputs.values()].find((r) =>
+      r.children.includes(toolbarId),
+    )!;
+    const full = h.workspace.root.getGeometry([toolbarId, groupRecord.id]);
+    expect(full.get(toolbarId)?.width).toBe(full.get(groupRecord.id)?.width);
+    // (…and one written on the GanttNav's origin — the project's default for the definition.)
+    act(() => {
+      h.workspace.execute(
+        setFields({
+          targets: [{ kind: "node", id: navId }],
+          visual: { width: { kind: "remove" } },
+        }),
+      );
+    });
+    expect(
+      h.workspace.root.getGeometry([toolbarId]).get(toolbarId)?.width,
+    ).toBe(h.workspace.root.getGeometry([zoomId]).get(zoomId)?.width);
+    // (Unlocking the Library copies the origins — a copy's width is not the author's.)
+    act(() => h.workspace.setLibraryUnlocked(true));
+    const unlocked = [...h.workspace.root.canvasInputs.values()].find(
+      (r) => r.props.catalogGanttNavigation,
+    )!;
+    const unlockedZoom = [...h.workspace.root.canvasInputs.values()].find((r) =>
+      r.sourceId?.endsWith("gantt-nav__plus"),
+    )!;
+    expect(unlocked.visual.width).toBe("fit-content");
+    expect(
+      h.workspace.root.getGeometry([unlocked.id]).get(unlocked.id)?.width,
+    ).toBe(
+      h.workspace.root.getGeometry([unlockedZoom.id]).get(unlockedZoom.id)
+        ?.width,
+    );
+    act(() => h.workspace.setLibraryUnlocked(false));
+    act(() => {
+      h.workspace.execute(
+        setLibraryDefault({
+          definitionId: GANTT_NAV_ID,
+          scope: "visual",
+          key: "width",
+          write: { kind: "set", value: "100%" },
+          newId: h.workspace.newId,
+        }),
+      );
+    });
+    const origin = h.workspace.root.getGeometry([toolbarId, groupRecord.id]);
+    expect(origin.get(toolbarId)?.width).toBe(
+      origin.get(groupRecord.id)?.width,
+    );
+  } finally {
+    h.view.unmount();
+  }
 });

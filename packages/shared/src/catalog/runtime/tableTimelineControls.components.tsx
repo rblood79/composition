@@ -10,7 +10,6 @@ import { TextField, Input } from "react-aria-components/TextField";
 import { NumberField } from "react-aria-components/NumberField";
 import { Label } from "react-aria-components/Label";
 import { Popover } from "react-aria-components/Popover";
-import { GANTT_DEFAULT_BAR_LABEL } from "../rule/tableTimeline";
 import { useCatalogLocalized } from "./localizedStrings";
 import { GanttColorGrid } from "./ganttColorGrid.components";
 import { GanttTaskDates } from "./ganttTaskDates.components";
@@ -20,7 +19,6 @@ import {
   timelineDayText,
 } from "./tableTimelineDates";
 import {
-  GANTT_FEATURES,
   TABLE_TIMELINE_SCALES,
   tableTimelineZoomStep,
   type TableTimelineState,
@@ -40,39 +38,6 @@ export function changeGanttView(
   change: (state: TableTimelineState) => void,
 ) {
   const { view, duration, firstDay, todayDate, navigationDate } = scene;
-  if (id === "reset") {
-    change({
-      ...view,
-      hidden: [],
-      barLabel: GANTT_DEFAULT_BAR_LABEL,
-      timelineLines: "vertical",
-    });
-    return;
-  }
-  if (id === "inside" || id === "outside" || id === "auto") {
-    change({
-      ...view,
-      barLabel: id,
-      hidden: view.hidden?.filter((item) => item !== "labels"),
-    });
-    return;
-  }
-  if (id === "vertical" || id === "both" || id === "none") {
-    change({
-      ...view,
-      timelineLines: id,
-      hidden: view.hidden?.filter((item) => item !== "grid"),
-    });
-    return;
-  }
-  const feature = GANTT_FEATURES.find((key) => id === "toggle-" + key);
-  if (feature) {
-    const hidden = new Set(view.hidden);
-    if (hidden.has(feature)) hidden.delete(feature);
-    else hidden.add(feature);
-    change({ ...view, hidden: [...hidden] });
-    return;
-  }
   if (id === "plus" || id === "minus") {
     const zoom = tableTimelineZoomStep(view.zoom, id === "plus" ? 1 : -1);
     change({

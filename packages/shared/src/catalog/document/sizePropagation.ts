@@ -180,6 +180,23 @@ export const CATALOG_SIZE_CONTEXT_OF: Readonly<Record<string, string>> = {
  * pass a RAC `Group` and a frame, so an item the author wraps in one keeps its group's size (and a
  * field's control Group — ADR-256 Phase 6b — is one of them). Neither type takes a size itself.
  */
+/**
+ * The child types an owner's `size` reaches: `CATALOG_SIZE_PROPAGATION`, and a Gantt's toolbar
+ * (`catalogGanttNavigation`) its scale Select besides its ActionButtons (사용자 요청 2026-12-04 —
+ * 「GanttNav size 변경에 select 는 M 고정」; a palette Toolbar sizes only its ActionButtons, as S2's
+ * action group). The resolver, the incremental planner and the Design panel's owner-decided size
+ * read this one answer.
+ */
+export function catalogSizedChildTypes(
+  ownerType: string,
+  ownerProps: { readonly [key: string]: unknown },
+): readonly string[] | undefined {
+  return ownerProps.catalogGanttNavigation === true
+    ? GANTT_NAV_SIZED
+    : CATALOG_SIZE_PROPAGATION[ownerType];
+}
+const GANTT_NAV_SIZED = [...CATALOG_SIZE_PROPAGATION.Toolbar!, "Select"];
+
 export const CATALOG_SIZE_PASS_THROUGH: ReadonlySet<string> = new Set([
   "Group",
   "frame",
@@ -207,6 +224,10 @@ export const CATALOG_SIZE_PASS_THROUGH: ReadonlySet<string> = new Set([
   // (2026-11-24) A TreeItem's content row (RAC `TreeItemContent` — no size): the item's size reaches
   //   the words in it.
   "TreeItemContent",
+  // (2026-12-04) A Calendar's header row and month outside a Calendar — the GanttNav's period: the
+  //   toolbar's size reaches the previous · next ActionButtons in it (a Calendar has no size).
+  "CalendarHeader",
+  "CalendarMonth",
 ]);
 
 /** ADR-259 Phase 3: the fields whose label row holds a ContextualHelp (`CATALOG_CONTEXTUAL_HELP_FIELDS`). */

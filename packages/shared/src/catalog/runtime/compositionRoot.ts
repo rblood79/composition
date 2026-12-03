@@ -1,4 +1,5 @@
 import { GANTT_GROUP_TEMPLATE } from "../document/ganttOrigins";
+import { GANTT_NAV_ID } from "../document/ganttIdentity";
 import { catalogRowDisplay } from "../document/types";
 import { catalogActionBadgeNodeLayout } from "../rule/actionBadge";
 import { FILTER_BAR_ORIGIN_ID } from "../document/filterBarOrigins";
@@ -81,7 +82,7 @@ import {
   CATALOG_DENSITY_PROPAGATION_OWNER,
   CATALOG_OVERFLOW_MODE_OWNERS,
   CATALOG_SIZE_PASS_THROUGH,
-  CATALOG_SIZE_PROPAGATION,
+  catalogSizedChildTypes,
   CATALOG_SIZE_STEP_COMPACT,
   CATALOG_SIZE_CONTEXT_OF,
   CATALOG_OWNER_CONTEXT_PROPS,
@@ -1890,6 +1891,18 @@ function styleOf(
       ? (() => {
           const size = measure(leaf.text, leaf.font, undefined, leaf.runs);
           measuredBaseline = size.firstBaseline;
+          // (A Select's value is a `span` in the trigger — one line, its text is its min- and
+          //  max-content, so a Fit content Select is as wide as its value (Chrome: min-content =
+          //  max-content = the text). Its `overflow: hidden` still lets a sized Select clip it —
+          //  the automatic minimum is 0. An `<input>`'s width is its own, not its text's.)
+          if (typeName === "SelectValue") {
+            const width = size.exactWidth ?? size.width;
+            return {
+              contentMinWidth: width,
+              contentMaxWidth: width,
+              contentHeight: wrappedHeight ?? size.height,
+            };
+          }
           if (heightOnlyTextTypes.has(typeName))
             return { contentHeight: wrappedHeight ?? size.height };
           // CSS max-content is the fractional advance (the DOM box is not rounded); a single-line
@@ -9163,7 +9176,7 @@ export class CatalogCompositionRoot {
         (CATALOG_SIZE_STEP_COMPACT[this.typeOf(record)] &&
           before.props.density !== record.props.density)
       ) {
-        const sized = CATALOG_SIZE_PROPAGATION[this.typeOf(record)];
+        const sized = catalogSizedChildTypes(this.typeOf(record), record.props);
         // (Through the Group · frame between, which take no size — `CATALOG_SIZE_PASS_THROUGH`:
         // a field's control Group, a Group around a group's item.)
         const through = (ids: readonly string[]): string[] =>
@@ -10006,6 +10019,17 @@ export class CatalogCompositionRoot {
    * S2 체크리스트 §9.3 (contract 77): whether a prop write decides which positions of the instance's
    * template exist (a template node's `presentWith` — S2 AlertDialog's button labels).
    */
+  /**
+   * A GanttNav's size (2026-12-04) reaches its scale Select (`catalogSizedChildTypes`), whose
+   * value text the Gantt group's projection writes (`projectGanttNav` — run on the group's
+   * children): the value plan resolving the Select alone left it empty. The step takes the general planner,
+   * which resolves the group.
+   */
+  private writesGanttNavSize(op: { id: string; key: string }): boolean {
+    if (op.key !== "size") return false;
+    const node = this.runtime.graph.getEntry(op.id);
+    return node?.kind === "node" && node.definitionId === GANTT_NAV_ID;
+  }
   private writesPresentWith(op: { id: string; key: string }): boolean {
     const node = this.runtime.graph.getEntry(op.id);
     if (node?.kind !== "node") return false;
@@ -10134,6 +10158,7 @@ export class CatalogCompositionRoot {
         (op.kind === "patchNodeProp" &&
           !this.writesComponentProperty(op) &&
           !this.writesPresentWith(op) &&
+          !this.writesGanttNavSize(op) &&
           !this.writesFilterChips(op) &&
           !this.writesCascaderRows(op)) ||
         [

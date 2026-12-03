@@ -7,6 +7,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [Gantt — 툴바 정리 · GanttNav 속성 적용] - 2026-12-04
+
+### Changed
+
+- **Gantt 툴바 (GanttNav) 에서 메뉴 (⋯) 와 일정 만들기 버튼을 지웠다** (사용자 요청 「menu, edit task 삭제」 — edit task = 「Edit task」 폼을 여는 일정 만들기 버튼). 메뉴가 하던 막대 이름 위치 · 격자선 · 기능 켜기 · 되돌리기는 실행 화면에서 없어졌다. 기간 이동 · 확대의 키보드 대안은 툴바의 이전 · 다음 기간 버튼과 −·+ 버튼이다 (`.claude/rules/ssot-d1-exceptions.md` · ADR-323 breakdown §사용자 결정 8 에 덧붙임).
+- **Today · −·+ · Add task 가 S2 ActionButton** 이다 — palette Toolbar 처럼 GanttNav 의 Size · Density · Quiet · Static color · Disabled 를 S2 action group 으로 받는다. −·+ 는 크기의 icon-only 정사각 (M 에서 좌우 7px = 32 − 18 글리프).
+- **library contract 95 → 96** — GanttNav 원본의 자리가 바뀌었다 (메뉴 · 만들기 · 이전 · 다음 기간의 Icon 자리 삭제, 버튼이 ActionButton instance). 옛 95 문서는 열리지 않는다 (변환 없음 — Codex 종료 리뷰: 이전 · 다음 아이콘을 편집해 저장한 95 문서가 같은 버전에서 로드 검증에 실패했다).
+  - 위치: `packages/shared/src/catalog/document/ganttOrigins.ts` · `runtime/ganttNavigation.components.tsx` · `runtime/tableTimelineControls.components.tsx` · `runtime/ganttSlot.components.tsx`
+
+### Fixed
+
+- **GanttNav 의 Size · Density · Quiet 등 속성이 Preview 에 닿지 않던 문제** (사용자 보고): DOM 이 RAC Toolbar 를 그룹 값 없이 그렸다 — S2 `ActionButtonGroup` 으로 그린다 (`domBinding.runtime.ts`). Orientation 도 닿는다.
+- **GanttNav 의 Size 를 바꿔도 Time scale Select · −·+ 가 M 으로 남던 문제** (사용자 보고): Select 는 Toolbar 의 size 전파 대상이 아니었고, −·+ 는 작성한 좌우 7px 가 S 에서 폭을 30 으로 붙잡았다. GanttNav 가 Select 도 크기 잡는다 (`sizePropagation.ts` `catalogSizedChildTypes` — resolver · 증분 계획 · Design 패널의 「owner 가 정한 size」 가 같은 답을 읽는다). GanttNav 의 size 쓰기는 Gantt 묶음을 다시 해석한다 (`compositionRoot.ts` `writesGanttNavSize` — Select 만 다시 해석하면 묶음 투영이 쓰는 값 글자 「Week」 가 비었다). Select 는 이름 폭만큼 (`fit-content`, 최소 90) — 아래 Fit content Select 수정과 함께 XL 에서 「Week」 가 잘리지 않는다 (Canvas · Preview 103).
+- **GanttNav 를 vertical 로 바꾸면 −·+ 가 Gantt 폭 (1920) 의 정사각이 되어 차트를 아래로 밀던 문제** (Codex 종료 리뷰): vertical GanttNav 는 버튼 폭만큼 (`fit-content` — resolver 가 record 를 해석할 때마다 정한다, 다른 속성 편집 · 다시 열기에도 유지. 작성한 폭 — 원본 기본값 · instance · path patch · breakpoint 층, `100%` 도 — 은 그대로) 이고, vertical action group 안의 icon-only 버튼은 S2 `btnStyles` 처럼 그룹 폭 · control 높이다 — 정사각 (`aspect-ratio: 1`) 을 그 자리에서 뺐다 (`boxModel.ts` · ActionButton rule 의 vertical 그룹 선택자). palette Toolbar 의 vertical icon-only 버튼도 같다. live (Canvas · Preview 같음): GanttNav 200 × 230, 버튼 200 × 32 (전에는 1920 × 1920) — Density · Quiet 편집과 다시 연 뒤에도 폭 200.
+- **이전 · 다음 기간 버튼이 GanttNav 의 Size 를 따른다** (사용자 답 2026-12-04): S2 `CalendarButton` 처럼 quiet icon-only ActionButton 이다 — 크기 · quiet · static color 는 GanttNav 에서 받고, 배치는 Calendar 머리줄이 하므로 vertical · compact 에서도 정사각이다 (`presence.ts` — 머리줄 안 버튼은 그룹의 orientation · density 를 받지 않는다 · `sizePropagation.ts` 가 CalendarHeader · CalendarMonth 를 건넌다). 기간 제목은 폭 128 고정이라 달 이름이 바뀌어도 다음 버튼이 움직이지 않는다. −·+ 의 좌우 여백은 M 에서 7px (크기마다 S2 정사각 — S 4 · L 10 · XL 13).
+- **Fit content Select 가 Canvas 에서 값 글자 폭을 잃던 문제** (사용자 답 「버그라면 고쳐」): Canvas 가 SelectValue 를 높이만 재서 엔진에 폭을 주지 않았다 — Select 가 여백 · chevron 폭 (palette Select XL 58, Preview 274) 이었다. SelectValue 는 trigger 안 한 줄 `span` 이라 글자 폭이 min · max-content 다 (Chrome 실측 min-content = max-content = 274) — 그 값을 엔진에 준다 (`compositionRoot.ts` `styleOf`). 폭을 준 Select 는 그대로 말줄임 (`overflow: hidden` — 자동 최소 0). live: palette Select XL Fit content Canvas 274 = Preview 274, 값 216 = 216.
+- **Gantt 를 놓으면 console 에 「A PressResponder was rendered without a pressable child」 경고가 계속 나던 문제** (사용자 보고): RAC Select 가 항목을 모으려 숨은 트리에 trigger 를 한 번 더 그릴 때 PressResponder 가 감싼 사본 (RAC Button = null) 이 경고했다. 열림 표시 · 누르기 상태를 RAC Button 의 props 로 준다 (`packages/shared/src/components/Button.tsx`).
+- 테스트: `adr323GanttTable.test.tsx` 「GanttNav 의 Toolbar 속성」 (원복 RED: Select 크기 전파 없음 · 증분 계획이 Select 를 다시 해석하지 않음 → trigger M, 묶음 재해석 없음 → 값 글자 빈 문자열) · `pickerTriggerPressResponder.test.tsx` (경고 0 · 누르기 상태) · `selectValueFitContent.test.ts` (Fit content Select = 값 글자 폭 · 폭을 준 Select 는 말줄임). 이전 · 다음 기간 버튼 L 40 × 40 단언 추가.
+- live (Chrome, Builder Canvas · Preview): Size S · M · L · XL 마다 Today 24 · 32 · 40 · 48 높이, Time scale Select 24 · 32 · 40 · 48 (글자 12 · 14 · 16 · 18, 폭 90), −·+ 와 이전 · 다음 기간 버튼 24 · 32 · 40 · 48 정사각 (글리프 16 · 18 · 20 · 22), 기간 머리줄 184 · 200 · 216 · 232, Time scale 90 · 90 · 90 · 103 — 두 consumer 같음. vertical 에서 이전 · 다음 32 × 32. PressResponder 경고 0.
+
 ## [Gantt — 목록 머리글이 머리글 높이 전체] - 2026-12-04
 
 ### Changed

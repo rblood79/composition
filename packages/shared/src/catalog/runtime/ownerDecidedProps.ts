@@ -3,6 +3,7 @@ import {
   CATALOG_SIZE_PASS_THROUGH,
   CATALOG_SIZE_PROPAGATION,
   CATALOG_SIZE_CONTEXT_OF,
+  catalogSizedChildTypes,
 } from "../document/sizePropagation";
 import type {
   CatalogCompositionRoot,
@@ -208,7 +209,7 @@ function sizeOwnerOf(
     owner = parentOf(owner);
   return owner &&
     typeof owner.props.size === "string" &&
-    CATALOG_SIZE_PROPAGATION[catalogTypeName(root, owner)]?.includes(
+    catalogSizedChildTypes(catalogTypeName(root, owner), owner.props)?.includes(
       catalogTypeName(root, node),
     )
     ? owner

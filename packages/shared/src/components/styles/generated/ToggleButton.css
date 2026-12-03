@@ -414,6 +414,7 @@
 
   .react-aria-ToggleButton[data-in-group][data-orientation="vertical"] {
     width: 100%;
+    aspect-ratio: auto;
   }
 
   .react-aria-ToggleButton[data-density="compact"] {

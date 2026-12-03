@@ -14,7 +14,7 @@ export {
   ganttNavPart,
 } from "./ganttIdentity";
 import { ganttWords } from "./ganttLabels";
-import { GANTT_FEATURES, TABLE_TIMELINE_SCALES } from "../runtime/tableState";
+import { TABLE_TIMELINE_SCALES } from "../runtime/tableState";
 import type { LibraryDefinition, LibraryTemplateNode } from "./types";
 
 /** Keep the original table identity for bindings, virtual windows and saved edits. */
@@ -136,59 +136,37 @@ function navPart(
     visual: {},
   };
 }
+// (2026-12-04 — S2 `Toolbar` = `ActionButtonGroup`: the toolbar's buttons are ActionButtons, so the
+//  GanttNav's size · density · quiet · static color · disabled reach them through the group context,
+//  as in the palette Toolbar. No size of their own — the group's wins.)
 function navButton(
   key: string,
   icon?: string,
   word?: Word,
 ): LibraryTemplateNode {
   return {
-    ...navPart(key, "origin-component-button", [], {
-      variant: "secondary",
-      size: "S",
+    ...navPart(key, "origin-component-actionbutton", [], {
       icon: icon ?? "",
       label: word ? ganttWords.en[word] : "",
     }),
     ...(word ? { localizedProps: { label: { ko: ganttWords.ko[word] } } } : {}),
   };
 }
-const settings: [string, Word][] = [
-  ...(
-    [
-      ...TABLE_TIMELINE_SCALES,
-      "plus",
-      "minus",
-      "today",
-      "prev",
-      "next",
-      "inside",
-      "outside",
-      "auto",
-      "vertical",
-      "both",
-      "none",
-      "reset",
-    ] as const
-  ).map((key): [string, Word] => [key, key]),
-  ...GANTT_FEATURES.filter((key) => key !== "grid").map(
-    (key): [string, Word] => [
-      "toggle-" + key,
-      key === "create" ? "createSlot" : key === "today" ? "todayMarker" : key,
-    ],
-  ),
-];
 const navParts: LibraryTemplateNode[] = [
   navButton("today", undefined, "today"),
   {
     ...navPart("scale", "type-Select", ["scale-button", "scale-popover"], {
       placeholder: "Time scale",
       defaultValue: "week",
-      size: "S",
     }),
-    visual: { width: 90 },
+    // (As wide as the scale's name at the GanttNav's size, at least 90 — the toolbar does not move
+    //  between the short names at M. Fit content reads the value text's width since 2026-12-04.)
+    visual: { width: "fit-content", minWidth: 90 },
   },
+  // (The Select takes the GanttNav's size — the resolver's `applyOwnerSize` — and gives it to its
+  //  trigger and list.)
   navPart("scale-button", "type-Button", ["scale-value", "scale-chevron"], {
     variant: "secondary",
-    size: "S",
   }),
   navPart("scale-value", "type-SelectValue"),
   navPart("scale-chevron", "type-Icon", [], {
@@ -205,45 +183,34 @@ const navParts: LibraryTemplateNode[] = [
     navPart("scale-" + key, "type-ListBoxItem", [], { id: key }, key),
   ),
   // The period is a Calendar's header as it stands (사용자 결정 2026-12-03): `CalendarHeader >
-  // CalendarMonth > Button[previous] + CalendarHeading + Button[next]` — the Calendar rule's nav
-  // squares and bold heading. The heading shows the Gantt's period (`projectGanttNav`); there is
-  // no date popover. A set width keeps the next Button in place while the month name changes.
+  // CalendarMonth > previous + CalendarHeading + next` — the Calendar rule's bold heading. The
+  // heading shows the Gantt's period (`projectGanttNav`); there is no date popover. The previous ·
+  // next buttons are S2 `CalendarButton`s — quiet icon-only ActionButtons — and take the GanttNav's
+  // size (사용자 요청 2026-12-04). A set heading width keeps the next button in place while the month
+  // name changes; the header is as wide as its parts.
   {
     ...navPart("period-header", "type-CalendarHeader", ["period-month"]),
-    visual: { width: 200 },
+    visual: { width: "fit-content" },
     layout: { flexShrink: "0" },
   },
   navPart("period-month", "type-CalendarMonth", ["prev", "period", "next"]),
-  ...(
-    [
-      ["prev", "previous", "chevron-left"],
-      ["next", "next", "chevron-right"],
-    ] as const
-  ).flatMap(([key, slot, iconName]) => [
-    navPart(key, "type-Button", [key + "-icon"], { slot, children: "" }),
-    navPart(key + "-icon", "type-Icon", [], { iconName, size: "XS" }),
-  ]),
-  navPart("period", "type-CalendarHeading"),
+  {
+    ...navButton("prev", "chevron-left"),
+    props: { icon: "chevron-left", label: "", isQuiet: true },
+  },
+  {
+    ...navButton("next", "chevron-right"),
+    props: { icon: "chevron-right", label: "", isQuiet: true },
+  },
+  {
+    ...navPart("period", "type-CalendarHeading"),
+    visual: { width: 128 },
+    layout: { flexShrink: "0" },
+  },
+  // (−/+ = S2 icon-only ActionButtons: the size's square — 7px on each side at M (32 − 18 glyph),
+  //  사용자 요청 2026-12-04. An authored 7px held them at 30px under S — 사용자 보고 2026-12-04.)
   navButton("minus", "minus"),
   navButton("plus", "plus"),
-  navPart("settings-trigger", "type-MenuTrigger", [
-    "settings",
-    "settings-popover",
-  ]),
-  navButton("settings", "ellipsis"),
-  navPart("settings-popover", "type-Popover", ["menu"]),
-  navPart(
-    "menu",
-    "type-Menu",
-    settings.map(([key]) => "option-" + key),
-  ),
-  ...settings.flatMap(([key, word]) => [
-    navPart("option-" + key, "type-MenuItem", ["option-text-" + key], {
-      id: key,
-    }),
-    navPart("option-text-" + key, "text", [], { slot: "label" }, word),
-  ]),
-  navButton("create", "calendar-plus"),
   navButton("addTask", undefined, "addTask"),
 ];
 export const GANTT_GROUP_PARTS = [
@@ -274,18 +241,13 @@ export const GANTT_GROUP_PARTS = [
       "period-header",
       "minus",
       "plus",
-      "settings-trigger",
-      "create",
       "addTask",
     ].map(navId),
     props: { orientation: "horizontal" },
-    layout: {
-      display: "flex",
-      flexDirection: "row",
-      alignItems: "center",
-      flexShrink: "0",
-    },
-    visual: { width: "100%", height: "fit-content", gap: 4 },
+    // (The Toolbar rule lays it out — flex · centre · S2 group gap, its orientation · density blocks;
+    //  an authored direction or gap here beat the GanttNav's own props.)
+    layout: { flexShrink: "0" },
+    visual: { width: "100%", height: "fit-content" },
   },
   {
     id: `${GANTT_GROUP_TEMPLATE}__view`,

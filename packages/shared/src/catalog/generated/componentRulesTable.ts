@@ -1099,8 +1099,10 @@ const ACTION_GROUP_BUTTON_COMPOSITION = {
     "&[data-justified]": {
       styles: { "flex-grow": "1", "flex-basis": "0" },
     },
+    // (S2 `btnStyles`: the group's width at the control height — an icon-only button is not
+    //  square here, 2026-12-04.)
     '&[data-in-group][data-orientation="vertical"]': {
-      styles: { width: "100%" },
+      styles: { width: "100%", "aspect-ratio": "auto" },
     },
     '&[data-density="compact"]': { styles: { "border-radius": "0" } },
     '&[data-density="compact"]:first-child': {

@@ -144,12 +144,6 @@ describe("ADR-276 Button origin template", () => {
       "lib:template:component-eventcalendar__day": "Day",
       "lib:template:component-eventcalendar__days": "Several days",
       "lib:template:component-eventcalendar__resource": "Resources",
-      "lib:template:gantt-nav__today": "Today",
-      "lib:template:gantt-nav__minus": "",
-      "lib:template:gantt-nav__plus": "",
-      "lib:template:gantt-nav__settings": "",
-      "lib:template:gantt-nav__create": "",
-      "lib:template:gantt-nav__addTask": "Add task",
       "lib:template:component-numberfield__2_2": "",
       "lib:template:component-numberfield__2_3": "",
       "lib:template:component-searchfield__2_3": "",
@@ -199,8 +193,9 @@ describe("ADR-276 Button origin template", () => {
     //  Select origin instance. 2026-11-22: a FileTrigger's Button — S2 `FileTrigger > Button`.)
     //  2026-11-27: ADR-322 — a Cascader's open Button (Select's trigger, `label: ""`).)
     // ADR-323 월·목록 전환과 오늘 버튼. 2026-12-03: EventCalendar 머리줄의 이전 · 다음 · 일정 만들기 ·
-    //  보기 넷 (+7) 과 GanttNav 의 여섯 (+6).
-    expect(nested).toHaveLength(56);
+    //  보기 넷 (+7) 과 GanttNav 의 여섯 (+6). 2026-12-04: GanttNav 의 메뉴 (⋯) · 일정 추가 버튼 삭제 (−2),
+    //  남은 넷은 S2 Toolbar 의 ActionButton (−4).
+    expect(nested).toHaveLength(50);
     const labels = Object.fromEntries(
       nested
         .filter((template) => !template.displayState)

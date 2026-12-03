@@ -15,17 +15,25 @@ import {
   catalogButtonPendingIndicator,
 } from "../catalog/document/buttonPending";
 
-import { PressResponder } from "react-aria/private/interactions/PressResponder";
 import { useOverlayTriggerPress } from "./useOverlayTriggerPress";
 
 const PickerTriggerButton = forwardRef<HTMLButtonElement, RACButtonProps>(
   function PickerTriggerButton(props, ref) {
     const press = useOverlayTriggerPress();
-    // RAC Select의 ButtonContext.isPressed=open을 덮고 실제 press는 usePress에 맡긴다.
+    // RAC Select의 ButtonContext.isPressed=open을 덮고 실제 press는 usePress에 맡긴다. 값은 RAC
+    // Button 의 props 로 준다 (`isPressed` = render 값 `ctx.isPressed || isPressed`, `onPressStart`
+    // 는 context 와 mergeProps 로 이어진다) — PressResponder 로 감싸면 RAC 가 항목을 모으려 숨은
+    // 트리에 한 번 더 그리는 사본 (RAC Button 은 null) 이 「pressable child 없음」 경고를 낸다.
     return (
-      <PressResponder {...press}>
-        <RACButton {...props} {...{ isPressed: false }} ref={ref} />
-      </PressResponder>
+      <RACButton
+        {...props}
+        {...{ isPressed: press.isPressed }}
+        onPressStart={(event) => {
+          props.onPressStart?.(event);
+          press.onPressStart(event);
+        }}
+        ref={ref}
+      />
     );
   },
 );

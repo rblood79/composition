@@ -23,5 +23,5 @@ paths:
 - **일정·공정의 D1 예외** ([ADR-323 §4.2](../../docs/adr/design/323-timeline-event-calendar-gantt-breakdown.md)). EventCalendar와 Table 시간축 열에 다음 세 가지를 허용한다. 월의 날짜 이동·선택, 표 탐색, 일정 목록, 편집과 알림은 RAC가 맡는다. Timeline은 RAC 목록을 따른다.
   1. 눈금선·현재 시각선·의존선·주말 음영의 장식 요소에는 `aria-hidden="true"`를 둔다. 텍스트와 조작 요소는 장식 요소 밖에 둔다.
   2. 일정·작업 Button, 막대의 양 끝·진행률 손잡이, 빈 시간 영역의 끌기에는 `useMove`의 포인터 처리와 pointer capture를 쓴다. RAC Button의 pointerdown 처리 직후 capture를 잡고 요소의 방향키는 RAC에 맡긴다. 끌기 동안 owner document의 capture 단계에서 Escape만 소비한다. Escape·pointercancel은 원래 스타일을 복원하고 capture를 풀며 쓰기·When 없이 취소를 알린다. 일반 pointerup, 이동 없는 클릭, 취소와 unmount에서 listener를 해제한다.
-  3. Gantt 시간축에서 가로 wheel로 기간을 이동하고 Ctrl 또는 Cmd를 누른 wheel로 확대·축소한다. 기간 이동과 확대·축소는 키보드로 메뉴에서도 실행한다 (ADR-323 사용자 결정 8, 2026-12-02).
+  3. Gantt 시간축에서 가로 wheel로 기간을 이동하고 Ctrl 또는 Cmd를 누른 wheel로 확대·축소한다. 기간 이동과 확대·축소는 키보드로 툴바의 이전·다음 기간 버튼과 −·+ 버튼에서도 실행한다 (ADR-323 사용자 결정 8, 2026-12-02 — 툴바 메뉴는 2026-12-04 사용자 요청으로 삭제).
 - **Chart 표식 선택 예외**: [ADR-327 §6](../../docs/adr/design/327-chart-interaction-surface-selection-state-breakdown.md) 의 닫힌 목록 (그림 영역 listbox) — 게이트 `adr327D1List.static.test.ts`.

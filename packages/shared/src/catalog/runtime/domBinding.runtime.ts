@@ -1,4 +1,3 @@
-import { Toolbar as RACToolbar } from "react-aria-components/Toolbar";
 import { lazy, Suspense } from "react";
 import { timelineOwner } from "../resolution/tableTimelineSource";
 import { catalogS2RacProps } from "../bindings/s2RacProps";
@@ -19,6 +18,7 @@ import { catalogSkeletonText } from "./skeletonAnimation";
 import { catalogActionBadgeNodeLayout } from "../rule/actionBadge";
 import { catalogToggleItemHelpRefs } from "../rule/toggleLayout";
 import { catalogEffectiveStaticColor } from "./staticBackdrop";
+import { ActionButtonGroup } from "../../components/ActionButtonGroup";
 import {
   SliderThumb as CatalogSliderThumb,
   SliderTrackBar as CatalogSliderTrackBar,
@@ -6345,12 +6345,20 @@ export function renderNode(
     children.splice(Math.max(children.length - 1, 0), 0, pickerSpinner);
   if (node.props.catalogGanttNavigation) {
     const owner = timelineOwner(node, (id) => root.domInputs.get(id));
+    // (A GanttNav is a Toolbar — the S2 action group its ActionButtons read, as the palette
+    //  Toolbar's `toolbar` renderer: its size · orientation · density · quiet · static color.)
     const toolbarProps = {
       "data-catalog-id": node.id,
       "aria-label": node.ariaLabel ?? String(node.props["aria-label"]),
       "aria-controls": owner?.htmlId,
+      rootClassName: "react-aria-Toolbar",
+      size: node.props.size,
+      orientation: node.props.orientation,
+      density: node.props.density,
+      isQuiet: node.props.isQuiet,
+      isJustified: node.props.isJustified,
+      staticColor: catalogEffectiveStaticColor(node),
       isDisabled: node.props.isDisabled === true,
-      orientation: "horizontal" as const,
       style: {
         overflowX: "auto" as const,
         ...authoredStyle(root, node),
@@ -6361,8 +6369,8 @@ export function renderNode(
       root,
       node,
       createElement(
-        RACToolbar,
-        toolbarProps,
+        ActionButtonGroup,
+        toolbarProps as Parameters<typeof ActionButtonGroup>[0],
         owner && context.runtime
           ? createElement(
               Suspense,

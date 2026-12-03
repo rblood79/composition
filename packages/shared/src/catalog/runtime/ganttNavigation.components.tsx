@@ -14,8 +14,7 @@ import {
 import type { CatalogCompositionRoot } from "./compositionRoot";
 import { useGanttScene } from "./useGanttScene";
 import { changeGanttView } from "./tableTimelineControls.components";
-import { GANTT_FEATURES, type TableTimelineState } from "./tableState";
-import { GanttSlot } from "./ganttSlot.components";
+import type { TableTimelineState } from "./tableState";
 import { GanttAddTask } from "./ganttAddTask.components";
 
 /** Behaviour for the toolbar's authored catalog children, scoped to its sibling table. */
@@ -33,11 +32,10 @@ export default function GanttNavigation({
     periodLabel?: string,
   ) => ReactNode;
 }) {
-  // The toolbar draws the view its controls show (scale · bar label · lines · hidden parts) and the
-  // live period: a pan · zoom, or a row window move (the record's source holds the rows in view),
-  // redraws its controls only when those change. A press reads the scene drawn last (`latest`); the
-  // add-task menu lists the record's rows and the create button places a task at the axis shown, so
-  // each follows its scene itself.
+  // The toolbar draws the view its controls show (scale · hidden parts) and the live period: a
+  // pan · zoom, or a row window move (the record's source holds the rows in view), redraws its
+  // controls only when those change. A press reads the scene drawn last (`latest`); the add-task
+  // menu lists the record's rows, so it follows its scene itself.
   const live = useGanttScene(root, owner, runtime);
   const recorded = useGanttScene(root, owner, runtime, false);
   const tables = runtime.schedule?.tables;
@@ -51,8 +49,6 @@ export default function GanttNavigation({
     recorded &&
     JSON.stringify({
       scale: recorded.scale,
-      barLabel: recorded.view.barLabel,
-      timelineLines: recorded.view.timelineLines,
       hidden: [...recorded.hidden].sort(),
     });
   return useMemo(() => {
@@ -60,8 +56,6 @@ export default function GanttNavigation({
       return renderControls((_node, element) => element);
     const scene = JSON.parse(shownKey) as {
       scale: string;
-      barLabel: string;
-      timelineLines: string;
       hidden: string[];
     };
     const hidden = new Set(scene.hidden);
@@ -88,43 +82,12 @@ export default function GanttNavigation({
           return withRuntime(patch({ value: scene.scale }), {
             onChange: action,
           });
-        case "menu": {
-          const visibleOptions = GANTT_FEATURES.filter(
-            (key) => key !== "grid" && !hidden.has(key),
-          );
-          return withRuntime(
-            patch({
-              selectionMode: "multiple",
-              selectedKeys: [
-                scene.scale,
-                scene.barLabel,
-                scene.timelineLines,
-                ...visibleOptions.map((key) => "toggle-" + key),
-              ],
-            }),
-            { onAction: action },
-          );
-        }
         case "addTask":
           return (
             <WithScene root={root} owner={owner} runtime={runtime} live={false}>
               {(now) => (
                 <GanttAddTask
                   triggerId={node.id}
-                  root={root}
-                  owner={owner}
-                  runtime={runtime}
-                  scene={now}
-                  trigger={element}
-                />
-              )}
-            </WithScene>
-          );
-        case "create":
-          return (
-            <WithScene root={root} owner={owner} runtime={runtime}>
-              {(now) => (
-                <GanttSlot
                   root={root}
                   owner={owner}
                   runtime={runtime}

@@ -238,9 +238,13 @@ export const CATALOG_SCHEMA_VERSION = 1 as const;
  *      지웠다. 옛 93 문서는 열리지 않는다 (변환 없음).
  * 95 — Gantt 표의 기본 빈 상태 (`component-gantt__empty-state` — 다른 컬렉션 원본처럼 IllustratedMessage,
  *      사용자 결정 2026-12-03). 옛 94 문서는 열리지 않는다 (변환 없음).
+ * 96 — GanttNav 툴바 정리 (사용자 요청 2026-12-04): 메뉴 · 일정 만들기 자리를 지웠고, Today · −·+ ·
+ *      Add task · 이전 · 다음 기간이 ActionButton 원본의 instance 다 (이전 · 다음의 Icon 자리
+ *      `gantt-nav__prev-icon` · `__next-icon` 은 없다 — 글리프는 `icon` prop). 옛 95 문서는 열리지 않는다
+ *      (변환 없음).
  * An earlier contract's document is refused, never re-mapped.
  */
-export const LIBRARY_CONTRACT_VERSION = 95 as const;
+export const LIBRARY_CONTRACT_VERSION = 96 as const;
 
 export type EntryKind =
   | "project"

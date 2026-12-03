@@ -82,7 +82,7 @@ import { isInOwnCollection, isInOwnGroup } from "../document/collectionItems";
 import {
   CATALOG_SIZE_PASS_THROUGH,
   CATALOG_DENSITY_PROPAGATION_OWNER,
-  CATALOG_SIZE_PROPAGATION,
+  catalogSizedChildTypes,
   CATALOG_OVERFLOW_MODE_OWNERS,
   CATALOG_SIZE_STEP,
   CATALOG_SIZE_STEP_COMPACT,
@@ -2983,7 +2983,9 @@ export function resolveCatalogNode(
     if (typeof ownerSize !== "string" && typeof ownerSize !== "number") return;
     const ownerName = lookupDefinition(owner!.definitionId).name;
     if (
-      !CATALOG_SIZE_PROPAGATION[ownerName]?.includes(definition.name) ||
+      !catalogSizedChildTypes(ownerName, owner!.props)?.includes(
+        definition.name,
+      ) ||
       !["string", "avatarSize"].includes(definition.accepts.size)
     )
       return;
@@ -4972,6 +4974,34 @@ export function resolveCatalogNode(
     if (patch?.visual) applyWrites(visual, patch.visual);
     for (const layer of patchLayers)
       if (layer.visual) applyWrites(visual, layer.visual);
+    // (A vertical GanttNav is as wide as its buttons — S2's vertical action group fills its
+    //  buttons to the group's width, and the template's full-width toolbar made each icon-only
+    //  −·+ a square of the Gantt's width: Codex 종료 리뷰 2026-12-04. Decided here, where every
+    //  resolve of the record passes. Only the template's own width yields: a width written on the
+    //  origin, the library, the instance or a path patch — at any breakpoint — stays.)
+    if (
+      templateId === GANTT_NAV_TEMPLATE &&
+      props.orientation === "vertical" &&
+      ![
+        originOverride?.visual,
+        libraryPatch?.visual,
+        root?.visual,
+        patch?.visual,
+        ...patchLayers.map((layer) => layer.visual),
+        // (An unlocked project copy of the template: its breakpoint layers, and a base width
+        //  other than the library's `100%`.)
+        ...("kind" in template
+          ? [
+              template.visual.width?.kind === "set" &&
+              template.visual.width.value === "100%"
+                ? undefined
+                : template.visual,
+              ...templateLayers.map((layer) => layer.visual),
+            ]
+          : []),
+      ].some((written) => written?.width !== undefined)
+    )
+      visual.width = "fit-content";
     finishLineHeight(visual);
     // This position's fills: a path patch's, else the owning instance's (template root), else the
     // template node's own — the output fields below and a nested instance's root read the same.
