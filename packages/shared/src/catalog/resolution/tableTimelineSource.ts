@@ -431,6 +431,11 @@ export function orderGanttHierarchy<T>(
     if (ancestor === source) continue;
     const old = source.parent?.children ?? roots;
     old.splice(old.indexOf(source), 1);
+    if (move.into === true) {
+      target.children.push(source);
+      source.parent = target;
+      continue;
+    }
     const next = target.parent?.children ?? roots;
     next.splice(next.indexOf(target) + Number(move.after === true), 0, source);
     source.parent = target.parent;
@@ -463,7 +468,8 @@ export function orderGanttTree(
           (move, i) =>
             move.key === previous.moves[i]?.key &&
             move.before === previous.moves[i]?.before &&
-            move.after === previous.moves[i]?.after,
+            move.after === previous.moves[i]?.after &&
+            move.into === previous.moves[i]?.into,
         )))
   )
     return previous.rows;
@@ -483,6 +489,12 @@ export function orderGanttTree(
         (!row.group || row.group.depth === depth)
       )
         return row;
+      // (A closed group holds its rows for its summary only — a row moved into it stays hidden.)
+      if (row.scheduleChildren && !previous.length && children.length)
+        return {
+          ...row,
+          scheduleChildren: [...row.scheduleChildren, ...children],
+        };
       return {
         ...row,
         children: children.length ? children : undefined,

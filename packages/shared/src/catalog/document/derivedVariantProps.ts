@@ -19,6 +19,10 @@ export const CATALOG_DERIVED_VARIANT_PROPS: ReadonlySet<string> = new Set([
   // (ADR-315 Phase 4) a pinned Column · Cell at its side's edge — `start` · `end` (`presence.ts`,
   //   from the column projection's `_pinnedEdge`).
   "pinnedEdge",
+  // (2026-12-04) a Gantt's list column header (`true` — the column projection's
+  //   `catalogGanttListHeader`): its label spans the header and draws its bottom line, the cell
+  //   none (사용자 요청).
+  "ganttListHeader",
   // (ADR-315 Phase 6) a merged Table's body Row (`cells` — its line is its Cells') and each Cell's
   //   line (`bottom`; none under a merged cell) — `presence.ts`, from the column projection's
   //   `_cellLines` · `_cellLine`.

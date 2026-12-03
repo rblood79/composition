@@ -7,6 +7,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [Gantt — 목록 머리글이 머리글 높이 전체] - 2026-12-04
+
+### Changed
+
+- **Gantt 작업 목록 머리글 (「Task」)** (사용자 요청): 이름이 머리글 위쪽 절반이 아니라 머리글 높이 전체의 가운데에 놓이고, 아래 선은 그 이름 칸이 머리글 바닥에 그린다. 열 머리글 칸 자신은 선이 없다 — Table 머리글의 아래 선과 고정한 작업 열의 끝 선을 지운다 (가운데 선 · 이중 선이 없어진다).
+  - 위치: Column rule `gantt-list-header` 블록 (테두리 0) + 파생 값 `ganttListHeader` (`presence.ts` · `derivedVariantProps.ts` · `rulePartRules.ts` · `libraryVisual.ts` — 고정 열 끝 선 · Table part 값보다 이긴다, DOM inline · 엔진 입력 · Canvas 칠이 같이 읽는다) · DOM `[data-gantt-list-header]` 높이 100% (`domBinding.runtime.ts`) · Canvas 이름 · 선 자리 (`ruleShapes.ts`).
+  - 테스트: `adr323GanttTable.test.tsx` 「Gantt 목록 머리글」 (원복 RED: 파생 값 없음 → 칸 테두리 1px · 이름 칸 50% · 작성한 테두리 3px 이 0 으로 덮임). 그 칸에 직접 쓴 테두리 폭은 그대로 이긴다 — 한 변 (오른쪽 · 아래 3 → 3px) 도, 네 변 한 번에 (Border width 3 → 네 변 3px, Table 머리글의 변 값보다도) 도 · 좁은 breakpoint 층에만 쓴 폭 · Styles 끌기 미리보기도 (판정은 문서 base 층이 아니라 그려지는 record 값 — Table 머리글 part 값이 아닌 변 값은 작성값). live Chrome · WebKit Preview: 머리글 64 · 이름 칸 64 · 칸 테두리 0 0 0 0, Canvas 엔진 입력 테두리 0 · 「Task」 가운데.
+
+## [Gantt — 작업 행 순서 · 묶음 바꾸기를 RAC 끌기로] - 2026-12-03
+
+### Changed
+
+- **Gantt 작업 행 끌기 = RAC `useDragAndDrop`** (사용자 요청 — Navigator 의 Pages · Layers 처럼): 직접 만든 포인터 끌기 (grip 에서 `elementFromPoint` · 움직인 방향으로 앞뒤 판정) 와 키보드용 `useDrag` · `useDrop` 두 경로를 표 하나의 RAC 끌기로 바꿨다. 마우스는 작업 이름 칸에서 행을 끌고, 키보드는 작업 이름 칸의 grip (`Button slot="drag"`) 에서 Enter · 화살표 · Enter 로 끈다. 행 사이에 놓을 자리 선이 보이고, 묶음 행 위에 놓으면 그 묶음의 마지막 작업이 된다 (새 동작 — 예: Project brief 를 Design 위에 놓기). 끌 때 따라오는 그림은 행 전체 (시간축 포함) 가 아니라 작업 이름 카드 하나다 (S2 TableView 기본 drag 미리보기 — 사용자 요청). Escape 는 취소. 막대 · 양 끝 · 진행률 · 빈 시간 영역에서 시작한 끌기는 행을 끌지 않고, 막대 끌기는 바뀌지 않았다. 작성자 끌기 규칙이 있는 Gantt 는 S2 drag 열의 버튼 하나가 행의 끌기 버튼이다 (grip 은 그리지 않는다).
+  - 위치: `packages/shared/src/catalog/runtime/ganttRowDragAndDrop.components.tsx` (표의 hook — 작성자의 끌기 규칙도 같이 실행) · `ganttRowMove.ts` (`ganttDropMove` — 놓을 자리 → 행 이동, 자기 · 자기 하위 · 묶음 아닌 행 위는 이동 없음) · `ganttTreeRow.components.tsx` (grip) · `resolution/tableTimelineSource.ts` (`into` 이동 — 닫힌 묶음에 넣으면 숨긴 채 요약에만) · `runtime/tableState.ts` (`GanttRowMove.into`) · `components/styles/Table.css` (끌기 미리보기 · S2 drag 열의 `all: unset` 이 grip 을 덮지 않게).
+
+### Fixed
+
+- **행의 첫 마우스 끌기가 시작되지 않던 문제** (구현 중 live 에서 발견): 칸을 누르면 RAC 가 다음 프레임에 칸 안 첫 버튼 (grip) 으로 focus 를 옮기고 (`useGridCell` focusMode `child`), 그 focus 이동 때문에 Chrome 이 그 누르기의 native 끌기를 시작하지 않았다. 행을 누르는 동안 grip 을 RAC 의 focus 이동에서 뺀다 (`data-react-aria-prevent-focus`, 키로는 그대로 닿는다).
+- **Gantt 행의 키보드 focus 테두리가 아래 선만 보이던 문제** (사용자 요청 2026-12-04): 행의 outline 이 고정 작업 칸 · 시간축 칸 밑에 그려져 칸이 가렸다. Gantt 행에서는 같은 2px 선을 행의 두 칠 층 (고정 칸 · 스크롤 칸) 위에 그린다 (`Table.css` — 위 · 아래는 둘 다, 시작은 첫 층, 끝은 마지막 층). 일반 Table 행은 그대로. live Chrome · WebKit: 변경 전 아래 선 하나 → 네 변.
+- **드롭 뒤 행 아래 선이 남던 문제** (사용자 보고): RAC 는 드롭 직후 키보드 modality 를 켜 드롭된 행에 focus 테두리를 띄우는데, Gantt 행에서는 칸이 그 테두리를 가려 아래 선 하나만 남았다. 마우스로 놓았을 때만 RAC 다음에 pointer modality 로 되돌린다. 키보드 끌기는 focus 표시를 그대로 둔다.
+- 테스트: `adr323GanttTable.test.tsx` 「Gantt 행 끌기 — RAC useDragAndDrop」 9 (샘플 Planning → Design 아래 · Design 위에 놓기 · Escape · 막대에서 시작한 끌기 · 누르는 동안 grip 제외 · 작성자 끌기 규칙 · 연결한 tree · customKey · children Gantt 의 key). 원복 RED: hook 없음 6 · `into` 무시 1 · 시간축 막기 1 · grip 제외 1 · drag 열 grip 1 실패. `ganttRowMove.test.ts` 4 (끌기 중 가상 스크롤 창이 옮겨 가도 행 key → 작업 key 를 다시 찾음 — 원복 RED) · `tableState.test.ts` Remember state `into` (원복 RED) · `ganttHierarchyMove.property.test.ts` (`into` 추가).
+- live (Chrome · WebKit Preview, `.agent/runs/20261203-gantt-perf/live-reorder.mjs`): 마우스 — 페이지 첫 누르기로 Planning 을 끌어 옮김 · Project brief 를 Design 위에 놓아 Design 의 마지막 작업 · 끌기 그림 = 200 × 42 작업 카드 (시간축 없음) · 드롭 뒤 focus 테두리 0 (원복하면 Design 행에 남음, grip 제외를 원복하면 두 끌기 모두 무반응). 키보드 — Planning ↓4 · Project brief 를 Design 위에 · Escape 무변경 · 드롭 뒤 focus 표시 유지. 막대 끌기는 날짜만 바뀌고 행 끌기 0. 성능: 변경 전 · 후 prod dist 교대 2 쌍 — 세로 스크롤 · 가로 이동 · 막대 끌기 p95 16.7 ~ 16.8 ms 로 같음.
+
 ## [Gantt — 기본 크기 = 부모 폭 · Fit content 높이] - 2026-12-03
 
 ### Changed

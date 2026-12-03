@@ -1365,3 +1365,406 @@ it("DST 두 번째 01시로 끌어도 Collection에 다른 instant를 한 번 �
     vi.restoreAllMocks();
   }
 });
+
+/**
+ * 2026-12-03 (사용자 「navigator 의 page, layers 처럼 react-aria 유틸을 사용해서」): a Gantt row
+ * reorders by RAC `useDragAndDrop` on its Table — here by keyboard from the row's `slot="drag"`
+ * grip (Enter · arrows through RAC's tree drop targets · Enter or Escape). The drop writes the
+ * Table state's row moves (`ganttDropMove`).
+ */
+describe("Gantt 목록 머리글", () => {
+  it("이름 칸이 머리글 높이 전체이고 아래 선을 그린다 — 칸 자신은 선이 없다 (Canvas · Preview 같은 record)", async () => {
+    const { h } = await openGantt(1);
+    try {
+      await h.view.findByRole("button", { name: /Release.*50%/ });
+      const label = h.view.container.querySelector<HTMLElement>(
+        "[data-gantt-list-header]",
+      )!;
+      expect(label.style.height).toBe("100%");
+      expect(label.style.borderBottom).toBe("1px solid var(--border)");
+      const cell = label.closest<HTMLElement>('[role="columnheader"]')!;
+      for (const side of ["Top", "Right", "Bottom", "Left"] as const)
+        expect(cell.style[`border${side}Width`]).toBe("0px");
+      const root = h.workspace.root;
+      const record = [...root.domInputs.values()].find(
+        (node) => node.props.catalogGanttListHeader === true,
+      )!;
+      expect(record.derivedProps?.ganttListHeader).toBe("true");
+      const input = JSON.parse(root.getAppliedLayoutInput(record.id) ?? "{}");
+      expect([
+        input.borderTop,
+        input.borderRight,
+        input.borderBottom,
+        input.borderLeft,
+      ]).toEqual(["0px", "0px", "0px", "0px"]);
+      // (A width the document writes on it is the author's — kept, on both consumers.)
+      act(() => {
+        h.workspace.execute(
+          setFields({
+            targets: [h.workspace.itemOfRecord(record.id)!.target],
+            visual: {
+              borderBottomWidth: { kind: "set", value: 3 },
+              borderRightWidth: { kind: "set", value: 3 },
+            },
+          }),
+        );
+        h.flush();
+      });
+      const authored = root.domInputs.get(record.id)!;
+      const authoredInput = JSON.parse(
+        root.getAppliedLayoutInput(authored.id) ?? "{}",
+      );
+      expect([authoredInput.borderRight, authoredInput.borderBottom]).toEqual([
+        "3px",
+        "3px",
+      ]);
+      await waitFor(() =>
+        expect(
+          h.view.container
+            .querySelector<HTMLElement>("[data-gantt-list-header]")!
+            .closest<HTMLElement>('[role="columnheader"]')!.style
+            .borderRightWidth,
+        ).toBe("3px"),
+      );
+      // (All four at once — the shorthand width — is the author's too.)
+      act(() => {
+        h.workspace.execute(
+          setFields({
+            targets: [h.workspace.itemOfRecord(record.id)!.target],
+            visual: {
+              borderBottomWidth: { kind: "remove" },
+              borderRightWidth: { kind: "remove" },
+              borderWidth: { kind: "set", value: 3 },
+            },
+          }),
+        );
+        h.flush();
+      });
+      const all = JSON.parse(root.getAppliedLayoutInput(record.id) ?? "{}");
+      expect([
+        all.borderTop,
+        all.borderRight,
+        all.borderBottom,
+        all.borderLeft,
+      ]).toEqual(["3px", "3px", "3px", "3px"]);
+      await waitFor(() => {
+        const cell = h.view.container
+          .querySelector<HTMLElement>("[data-gantt-list-header]")!
+          .closest<HTMLElement>('[role="columnheader"]')!.style;
+        expect([
+          cell.borderTopWidth,
+          cell.borderRightWidth,
+          cell.borderBottomWidth,
+          cell.borderLeftWidth,
+        ]).toEqual(["3px", "3px", "3px", "3px"]);
+      });
+      // (A width on a breakpoint layer only, and a Styles preview's, are the author's too — the
+      // record decides, not the base document entry.)
+      // (A breakpoint change builds a new root.)
+      const layoutOf = () =>
+        JSON.parse(h.workspace.root.getAppliedLayoutInput(record.id) ?? "{}");
+      act(() => {
+        h.workspace.execute(
+          setFields({
+            targets: [h.workspace.itemOfRecord(record.id)!.target],
+            visual: { borderWidth: { kind: "remove" } },
+          }),
+        );
+        h.workspace.execute(
+          setFields({
+            targets: [h.workspace.itemOfRecord(record.id)!.target],
+            breakpoint: "mobile",
+            visual: { borderBottomWidth: { kind: "set", value: 5 } },
+          }),
+        );
+        h.flush();
+      });
+      expect(layoutOf().borderBottom).toBe("0px");
+      act(() => {
+        h.workspace.setBreakpoint("mobile");
+        h.flush();
+      });
+      expect(layoutOf().borderBottom).toBe("5px");
+      act(() => {
+        h.workspace.setBreakpoint("desktop");
+        h.flush();
+      });
+      expect(layoutOf().borderBottom).toBe("0px");
+      act(() => {
+        h.workspace.root.previewRecord(record.id, {
+          visual: { borderRightWidth: 4 },
+        });
+        h.flush();
+      });
+      expect(layoutOf().borderRight).toBe("4px");
+      act(() => {
+        h.workspace.root.previewRecord(record.id);
+        h.flush();
+      });
+      expect(layoutOf().borderRight).toBe("0px");
+    } finally {
+      h.view.unmount();
+    }
+  });
+});
+
+describe("Gantt 행 끌기 — RAC useDragAndDrop", () => {
+  const rowKeys = () =>
+    [...document.querySelectorAll<HTMLElement>("[data-gantt-row-key]")].map(
+      (element) => element.dataset.ganttRowKey!,
+    );
+  const levelOf = (key: string) =>
+    document
+      .querySelector(`[data-gantt-row-key="${key}"]`)
+      ?.closest('[role="row"]')
+      ?.getAttribute("aria-level");
+  const settle = () =>
+    act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  /** Drags the row of `key` by keyboard: Enter on its grip, `arrows` × ↓, then `end`. */
+  async function drag(key: string, arrows: number, end = "Enter") {
+    const grip = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>(
+        `[data-gantt-row-key="${key}"] > .catalog-row-drag-handle`,
+      );
+      expect(found).toBeTruthy();
+      return found!;
+    });
+    // (Keyboard modality — RAC keeps a pointer-focused cell child's focus on its row.)
+    fireEvent.keyDown(document.body, { key: "Tab" });
+    fireEvent.keyUp(document.body, { key: "Tab" });
+    act(() => grip.focus());
+    const press = async (target: Element, k: string) => {
+      fireEvent.keyDown(target, { key: k });
+      fireEvent.keyUp(target, { key: k });
+      await settle();
+    };
+    await press(grip, "Enter");
+    expect(document.querySelector('[role="row"][data-dragging]')).toBeTruthy();
+    for (let i = 0; i < arrows; i++)
+      await press(document.activeElement!, "ArrowDown");
+    await press(document.activeElement!, end);
+  }
+
+  it("샘플: Planning 을 Design 묶음 아래로 옮기면 하위 작업이 같이 간다", async () => {
+    const { h, table } = await openGantt(0, "authored");
+    try {
+      const before = await waitFor(() => {
+        const keys = rowKeys();
+        expect(keys).toContain("review");
+        return keys;
+      });
+      const planning = before.slice(0, before.indexOf("design"));
+      expect(planning[0]).toBe("planning");
+      expect(planning.length).toBeGreaterThan(1);
+      const moved = [
+        ...before.slice(before.indexOf("design"), before.indexOf("review")),
+        ...planning,
+        "review",
+      ];
+      // ↓ × 4 — before Review: right below the Design group, at the top level.
+      await drag("planning", 4);
+      expect(h.session.tables.tableState(table().id).timeline?.moves).toEqual([
+        { key: "planning", before: "review" },
+      ]);
+      await waitFor(() => expect(rowKeys()).toEqual(moved));
+      expect(levelOf("planning")).toBe("1");
+    } finally {
+      h.view.unmount();
+    }
+  });
+
+  it("샘플: Planning 을 Design 묶음 행 위에 놓으면 Design 의 마지막 작업이 된다", async () => {
+    const { h, table } = await openGantt(0, "authored");
+    try {
+      const before = await waitFor(() => {
+        const keys = rowKeys();
+        expect(keys).toContain("review");
+        return keys;
+      });
+      const planning = before.slice(0, before.indexOf("design"));
+      expect(levelOf("planning")).toBe("1");
+      // On the Design row — RAC's first target after Planning's group.
+      await drag("planning", 0);
+      expect(h.session.tables.tableState(table().id).timeline?.moves).toEqual([
+        { key: "planning", before: "design", into: true },
+      ]);
+      await waitFor(() => expect(levelOf("planning")).toBe("2"));
+      expect(rowKeys()).toEqual([
+        ...before.slice(before.indexOf("design"), before.indexOf("review")),
+        ...planning,
+        "review",
+      ]);
+    } finally {
+      h.view.unmount();
+    }
+  });
+
+  it("Escape 로 끌기를 취소하면 순서가 그대로다", async () => {
+    const { h, table } = await openGantt(0, "authored");
+    try {
+      const before = await waitFor(() => {
+        const keys = rowKeys();
+        expect(keys).toContain("review");
+        return keys;
+      });
+      await drag("planning", 2, "Escape");
+      expect(
+        h.session.tables.tableState(table().id).timeline?.moves ?? [],
+      ).toEqual([]);
+      expect(rowKeys()).toEqual(before);
+    } finally {
+      h.view.unmount();
+    }
+  });
+
+  it("막대 · 시간축에서 시작한 끌기는 행 끌기가 아니다 — 작업 이름 칸에서 시작한 것만 행을 끈다", async () => {
+    const { h } = await openGantt(0, "authored");
+    try {
+      const bar = await waitFor(() => {
+        const found = document.querySelector<HTMLElement>(
+          '[data-gantt-bar][data-gantt-key="wireframes"]',
+        );
+        expect(found).toBeTruthy();
+        return found!;
+      });
+      const row = bar.closest<HTMLElement>('[role="row"]')!;
+      const label = row.querySelector<HTMLElement>("[data-gantt-row-key]")!;
+      // (jsdom has no pointer capture — the bar's own drag takes it.)
+      Object.assign(bar, {
+        hasPointerCapture: () => false,
+        setPointerCapture: () => {},
+        releasePointerCapture: () => {},
+      });
+      // (Read after the Gantt's own listener, then kept from RAC's row — jsdom has no DataTransfer.)
+      const seen: boolean[] = [];
+      const after = (e: Event) => {
+        seen.push(e.defaultPrevented);
+        e.stopPropagation();
+      };
+      document.addEventListener("dragstart", after, true);
+      try {
+        const dragFrom = (target: HTMLElement) => {
+          fireEvent.pointerDown(target, { button: 0, isPrimary: true });
+          row.dispatchEvent(
+            new Event("dragstart", { bubbles: true, cancelable: true }),
+          );
+          fireEvent.pointerUp(target);
+        };
+        dragFrom(bar);
+        dragFrom(label);
+      } finally {
+        document.removeEventListener("dragstart", after, true);
+      }
+      expect(seen).toEqual([true, false]);
+    } finally {
+      h.view.unmount();
+    }
+  });
+
+  it("행을 누르는 동안 grip 은 RAC 의 칸 focus 이동에서 빠진다 — 놓으면 키보드로 다시 닿는다", async () => {
+    // (RAC moves a pressed cell's focus to its first focusable child a frame later; that focus
+    //  move cost Chrome the press's native drag — live 2026-12-03, the first mouse drag of a row.)
+    const { h } = await openGantt(0, "authored");
+    try {
+      const label = await waitFor(() => {
+        const found = document.querySelector<HTMLElement>(
+          '[data-gantt-row-key="planning"]',
+        );
+        expect(found).toBeTruthy();
+        return found!;
+      });
+      const grip = label.querySelector<HTMLElement>(
+        ":scope > .catalog-row-drag-handle",
+      )!;
+      const out = () => grip.hasAttribute("data-react-aria-prevent-focus");
+      fireEvent.pointerDown(label, { button: 0, isPrimary: true });
+      expect(out()).toBe(true);
+      fireEvent.pointerUp(label);
+      expect(out()).toBe(false);
+      fireEvent.pointerDown(label, { button: 0, isPrimary: true });
+      // (On the document, past RAC's row — jsdom's drag events have no DataTransfer.)
+      document.dispatchEvent(new Event("dragend"));
+      expect(out()).toBe(false);
+    } finally {
+      h.view.unmount();
+    }
+  });
+
+  it("작성자 끌기 규칙이 있는 Gantt: 행마다 drag 버튼은 S2 drag 열의 하나 — 끌면 행이 옮겨지고 규칙도 실행된다", async () => {
+    const { h, id, table } = await openGantt(0, "authored");
+    try {
+      h.rule(id, "onReorder", { opcode: "toast", message: "Reordered" });
+      const rows = await waitFor(() => {
+        const found = [
+          ...document.querySelectorAll<HTMLElement>(
+            '[role="treegrid"] [role="row"]:has([data-gantt-row-key])',
+          ),
+        ];
+        expect(found.length).toBeGreaterThan(3);
+        expect(
+          found.every(
+            (row) => row.querySelectorAll('[slot="drag"]').length === 1,
+          ),
+        ).toBe(true);
+        return found;
+      });
+      expect(document.querySelector(".catalog-row-drag-handle")).toBeNull();
+      const planning = rows.find((row) =>
+        row.querySelector('[data-gantt-row-key="planning"]'),
+      )!;
+      const button = planning.querySelector<HTMLElement>('[slot="drag"]')!;
+      fireEvent.keyDown(document.body, { key: "Tab" });
+      fireEvent.keyUp(document.body, { key: "Tab" });
+      act(() => button.focus());
+      const press = async (target: Element, k: string) => {
+        fireEvent.keyDown(target, { key: k });
+        fireEvent.keyUp(target, { key: k });
+        await settle();
+      };
+      await press(button, "Enter");
+      expect(
+        document.querySelector('[role="row"][data-dragging]'),
+      ).toBeTruthy();
+      for (let i = 0; i < 4; i++)
+        await press(document.activeElement!, "ArrowDown");
+      await press(document.activeElement!, "Enter");
+      const moves = h.session.tables.tableState(table().id).timeline?.moves;
+      expect(moves).toHaveLength(1);
+      expect(moves![0]!.key).toBe("planning");
+      await waitFor(() => expect(h.toasts).toContain("Reordered"));
+    } finally {
+      h.view.unmount();
+    }
+  });
+
+  it.each(["tree", "customKey", "children"] as const)(
+    "Collection 에 연결한 %s Gantt 도 RAC 행 key 를 작업 key 로 옮긴다",
+    async (mode) => {
+      const { h, table } = await openGantt(3, mode);
+      try {
+        if (mode === "tree")
+          act(() => {
+            h.session.tables.expandTableRows(table().id, ["release"]);
+            h.flush();
+          });
+        const shape = () => rowKeys().map((key) => key + ":" + levelOf(key));
+        const before = await waitFor(() => {
+          const keys = rowKeys();
+          expect(keys.length).toBe(3);
+          return keys;
+        });
+        const shaped = shape();
+        const last = before.at(-1)!;
+        await drag(last, 0);
+        const move = h.session.tables
+          .tableState(table().id)
+          .timeline?.moves?.at(-1);
+        expect(move?.key).toBe(last);
+        expect(before).toContain(move?.before);
+        await waitFor(() => expect(shape()).not.toEqual(shaped));
+      } finally {
+        h.view.unmount();
+      }
+    },
+  );
+});

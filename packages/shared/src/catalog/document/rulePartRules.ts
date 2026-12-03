@@ -1702,6 +1702,8 @@ const TYPE_CONTAINER_VARIANT_AXES: Readonly<
     "is-menu": "isMenu",
     // (ADR-315 Phase 4 — the derived `pinnedEdge`, `derivedVariantProps.ts`.)
     "pinned-edge": "pinnedEdge",
+    // (2026-12-04 — the derived `ganttListHeader`: after the pinned edge, its widths win.)
+    "gantt-list-header": "ganttListHeader",
   },
   // ADR-315 Phase 6 — a merged Table's body row line is its cells' (derived `cellLines` ·
   //   `mergeLine` — `derivedVariantProps.ts`). The line axis first: the end lines after it win.

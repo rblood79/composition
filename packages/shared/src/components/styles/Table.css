@@ -299,6 +299,28 @@
     }
   }
 
+  /* A dragged Gantt row's preview: the task alone (S2 DragPreview — 200 wide, 40 min, an
+     accent border on the lightest layer, the control font, one truncated line). */
+  .gantt-row-drag-preview {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    width: 200px;
+    min-height: 40px;
+    padding: 8px 12px;
+    background: var(--bg);
+    color: var(--fg);
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-md);
+
+    & > span {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
   /* ADR-315 Phase 4 증분 5 — a header drag (a Table that reorders): the handle over the header's
      start padding, shown while the header is hovered, the handle focused or dragging (focusable
      at rest — a keyboard drag starts on it). While a column drags, each header it may drop on is
@@ -549,7 +571,8 @@
       transform: translateZ(0);
     }
 
-    [slot="drag"] {
+    /* (Not the Gantt task cell's grip — its own rule places and hides it, 2026-12-03.) */
+    [slot="drag"]:not(.catalog-row-drag-handle) {
       all: unset;
       width: 15px;
       text-align: center;
@@ -980,6 +1003,30 @@
 }
 
 @layer components {
+  /* A Gantt row's keyboard focus ring (사용자 요청 2026-12-04): the Row's own outline (the Table
+     part rule's `isFocusVisible` 2px, -2px) sits under its cells — the pinned task cell and the
+     timeline cell paint over it but its bottom edge. The same 2px line goes over each of the row's
+     painted layers instead (its direct children — the pinned and the scrolling part): top · bottom
+     on both, the start on the first, the end on the last. (A row of a plain Table
+     keeps its outline.) */
+  .react-aria-Row[data-focus-visible]:has([data-gantt-track])
+    > *::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 100;
+    pointer-events: none;
+    border-block: 2px solid var(--accent);
+  }
+  .react-aria-Row[data-focus-visible]:has([data-gantt-track])
+    > *:first-child::after {
+    border-inline-start: 2px solid var(--accent);
+  }
+  .react-aria-Row[data-focus-visible]:has([data-gantt-track])
+    > *:last-child::after {
+    border-inline-end: 2px solid var(--accent);
+  }
+
   [data-gantt-hit-area] {
     position: absolute;
     inset-block: 0;

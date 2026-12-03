@@ -1,6 +1,7 @@
 import { catalogAvatarCssSize } from "../document/avatarSizeValue";
 import { docCounters } from "../docCounters";
 import type { DefinitionId, TokenId, VisualField } from "../document/types";
+import { manualBoxRule } from "../document/manualBoxRules";
 import { catalogTokenValue } from "../document/themedToken";
 import { COMPONENT_RULES_TABLE } from "../generated/componentRulesTable";
 import {
@@ -220,16 +221,53 @@ export function catalogDerivedRestVisual(
   // (ADR-315 Phase 6 — a merged Table's body Row: its line is its Cells', over the Table's part
   //  value for a body row's bottom line.)
   const cellLines = node.derivedProps.cellLines !== undefined;
+  // (2026-12-04 — a Gantt's list column header: no line, over the Table's part value and the
+  //  pinned edge — not over a width the cell is given otherwise. Judged on the record, so a
+  //  breakpoint layer's width and a Styles preview count: a side whose value is not the Table's
+  //  header part value is the author's. All four written at once stand for each side.)
+  const listHeader = node.derivedProps.ganttListHeader !== undefined;
+  const allSides = listHeader
+    ? (authored.borderWidth ??
+      (catalogHasExplicitVisual(root, node, "borderWidth")
+        ? node.visual.borderWidth
+        : undefined))
+    : undefined;
+  const listHeaderZero = (key: string): boolean =>
+    allSides === undefined &&
+    !catalogHasExplicitVisual(root, node, key as VisualField) &&
+    (node.visual[key] === undefined ||
+      tableHeaderPartWidths().get(key)?.has(Number(node.visual[key])) === true);
   return Object.fromEntries(
     keys
-      .filter(
-        (key) =>
-          authored[key] === undefined ||
-          (edge && PINNED_EDGE_WIDTH_KEYS.has(key)) ||
-          (cellLines && key === "borderBottomWidth"),
+      .filter((key) =>
+        listHeader && BORDER_WIDTH_KEYS.has(key)
+          ? allSides !== undefined || listHeaderZero(key)
+          : authored[key] === undefined ||
+            (edge && PINNED_EDGE_WIDTH_KEYS.has(key)) ||
+            (cellLines && key === "borderBottomWidth"),
       )
-      .map((key) => [key, derived[key]]),
+      .map((key) => [
+        key,
+        allSides !== undefined && BORDER_WIDTH_KEYS.has(key)
+          ? allSides
+          : derived[key],
+      ]),
   );
+}
+
+let headerPartWidths: ReadonlyMap<string, ReadonlySet<number>> | undefined;
+/** The side widths the Table's part rules give a header cell (`manualBoxRules` Table). */
+function tableHeaderPartWidths(): ReadonlyMap<string, ReadonlySet<number>> {
+  if (headerPartWidths) return headerPartWidths;
+  const widths = new Map<string, Set<number>>();
+  for (const part of manualBoxRule("Table")?.parts ?? [])
+    if (part.childType === "Column" && part.via === "TableHeader")
+      for (const [key, value] of Object.entries(part.visual))
+        if (BORDER_WIDTH_KEYS.has(key) && typeof value === "number") {
+          if (!widths.has(key)) widths.set(key, new Set());
+          widths.get(key)!.add(value);
+        }
+  return (headerPartWidths = widths);
 }
 /**
  * How an owner-derived prop's rule `containerVariants` block reaches a node no generated sheet
@@ -247,6 +285,7 @@ const DERIVED_VARIANT_DRAW: Readonly<
   Record<string, "layout" | "paint" | "sheet">
 > = {
   pinnedEdge: "layout",
+  ganttListHeader: "layout",
   cellLines: "layout",
   mergeLine: "layout",
   inFooter: "layout",
@@ -294,6 +333,13 @@ export function catalogTakesDerivedVariant(
 }
 const PINNED_EDGE_WIDTH_KEYS: ReadonlySet<string> = new Set([
   "borderRightWidth",
+  "borderLeftWidth",
+]);
+const BORDER_WIDTH_KEYS: ReadonlySet<string> = new Set([
+  "borderWidth",
+  "borderTopWidth",
+  "borderRightWidth",
+  "borderBottomWidth",
   "borderLeftWidth",
 ]);
 

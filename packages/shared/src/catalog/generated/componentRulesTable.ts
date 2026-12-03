@@ -13617,6 +13617,20 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         start: { styles: { "border-right-width": "1px" } },
         end: { styles: { "border-left-width": "1px" } },
       },
+      // (2026-12-04 사용자 요청 — a Gantt's list column header (composition 확장, derived
+      //   `ganttListHeader`): no line of its own — not the Table's bottom line, not the pinned task
+      //   column's edge. Its label spans the whole header and draws the bottom line
+      //   (`[data-gantt-list-header]` · Canvas `catalogRuleShapes`).)
+      "gantt-list-header": {
+        true: {
+          styles: {
+            "border-top-width": "0px",
+            "border-right-width": "0px",
+            "border-bottom-width": "0px",
+            "border-left-width": "0px",
+          },
+        },
+      },
       // S2 `ColumnWithMenu` (2026-11-19): a column with its menu (`isMenu` — ADR-315 Phase 4: the
       //   resolver's `catalogColumnHasMenu`, its resize · hide · pin · filter or its Table's reorder) has no
       //   side padding (`columnStyles` `paddingX: isMenu 0`); its content wrapper is the menu Button

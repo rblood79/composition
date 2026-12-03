@@ -3631,6 +3631,11 @@ function derivedPropsBeforeSkeleton(
       node.props[CATALOG_COLUMN_PINNED_PROP] === "end")
       ? { pinnedEdge: node.props[CATALOG_COLUMN_PINNED_PROP] as string }
       : {}),
+    // (2026-12-04 — a Gantt's list column header: the Column rule's `gantt-list-header` block, no
+    //  line of its own — its label's spans the header, `tableColumns.ts` marks the record.)
+    ...(node.props.catalogGanttListHeader === true
+      ? { ganttListHeader: "true" }
+      : {}),
     // (ADR-315 Phase 6 — a merged Table's body Row draws its line by its Cells, each its own unless
     //  it runs into the row below; a Cell its row above runs into hides its content. The column
     //  projection marks the records, `tableColumns.ts`.)

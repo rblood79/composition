@@ -273,16 +273,18 @@ function invalidBorder(input: CatalogRuleShapeInput, shapes: Shape[]): Shape[] {
 export function catalogRuleShapes(input: CatalogRuleShapeInput): Shape[] {
   const base = ruleShapes(input);
   if (input.node.props.catalogGanttListHeader) {
-    const mid = input.rect.height / 2;
+    // (The label spans the header and draws its bottom line — the DOM's `[data-gantt-list-header]`;
+    //  the cell has none, the Column rule's `gantt-list-header` block.)
+    const bottom = input.rect.height;
     for (const shape of base) {
       if (shape.type !== "text") continue;
       shape.baseline = "middle";
-      shape.y = (mid - 1) / 2;
+      shape.y = (bottom - 1) / 2;
     }
     base.push({
       type: "rect",
       x: 0,
-      y: mid - 1,
+      y: bottom - 1,
       width: input.rect.width,
       height: 1,
       fill: resolveToken("{color.border}", input.theme ?? "light") as string,

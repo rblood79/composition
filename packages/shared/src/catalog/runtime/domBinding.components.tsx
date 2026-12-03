@@ -43,6 +43,13 @@ import { catalogGroupItems, catalogItemKey } from "./groupSelection";
 import { catalogVirtualGridOptions } from "./virtualGrid";
 import { catalogTableRowTracks } from "./tableTracks";
 
+/** A Gantt's row reorder — RAC `useDragAndDrop` on its Table (2026-12-03). */
+const GanttRowDragAndDrop = lazy(
+  () => import("./ganttRowDragAndDrop.components"),
+);
+type GanttRuleDrags = Parameters<
+  typeof import("./catalogDragAndDrop.components").catalogDragAndDropOptions
+>;
 /** ADR-284 Phase 5 — `useDragAndDrop` and its drop indicator load with the first list that drags. */
 const CatalogDragAndDrop = lazy(
   () => import("./catalogDragAndDrop.components"),
@@ -100,8 +107,27 @@ function withDragAndDrop(
   record: CatalogConsumerNode,
   element: ReactElement | null,
   handlers: Readonly<Record<string, (...args: unknown[]) => void>> | undefined,
+  runtime: CatalogDomRuntime | undefined,
 ): ReactElement | null {
   if (!element) return element;
+  // (A Gantt's Table reorders its rows — RAC `useDragAndDrop`, its rules' drags beside it.)
+  const gantt =
+    runtime && typeof record.props.catalogTimelineSource === "string"
+      ? (ruleDrags?: GanttRuleDrags) =>
+          createElement(
+            Suspense,
+            { fallback: element },
+            createElement(GanttRowDragAndDrop, {
+              root,
+              record,
+              runtime,
+              element,
+              typeOf: (node: CatalogConsumerNode) =>
+                catalogTypeName(root, node),
+              ...(ruleDrags ? { ruleDrags } : {}),
+            }),
+          )
+      : undefined;
   const dnd = Object.fromEntries(
     COLLECTION_DRAG_DROP_EVENTS.flatMap((name) =>
       handlers?.[name] ? [[name, handlers[name]]] : [],
@@ -110,13 +136,13 @@ function withDragAndDrop(
   // (Only a collection component drags — a Text bound to the same data, a kanban column's count,
   //  takes no `dragAndDropHooks`.)
   if (!resolveTriggers(catalogTypeName(root, record)).includes("onReorder"))
-    return element;
+    return gantt ? gantt() : element;
   const state = catalogCollectionDragState(
     root.runtime.graph,
     record,
     Object.keys(dnd),
   );
-  if (!state) return element;
+  if (!state) return gantt ? gantt() : element;
   const { dragType, acceptedTypes, draggable } = state;
   // ADR-310 Phase 6 — the items at drop time: a data row (its source is a repeated item — the
   // first row draws at the template's own record) carries its run's collection type, a fixed item
@@ -148,6 +174,19 @@ function withDragAndDrop(
       }),
     ),
   ];
+  // (A list's own runs reorder within it: their types too.)
+  const accepted = reorders
+    ? [...new Set([...acceptedTypes, ...own])]
+    : acceptedTypes;
+  if (gantt)
+    return gantt([
+      dnd,
+      dragType,
+      (name, event) => dnd[name]?.(event),
+      accepted,
+      draggable,
+      items,
+    ]);
   return createElement(
     Suspense,
     { fallback: element },
@@ -155,10 +194,7 @@ function withDragAndDrop(
       element,
       handlers: dnd,
       dragType,
-      // (A list's own runs reorder within it: their types too.)
-      acceptedTypes: reorders
-        ? [...new Set([...acceptedTypes, ...own])]
-        : acceptedTypes,
+      acceptedTypes: accepted,
       draggable,
       items,
     }),
@@ -218,6 +254,7 @@ import {
   useWatchedChildren,
   withOverride,
   withRuntime,
+  type CatalogDomRuntime,
 } from "./domBinding.runtime";
 import {
   catalogBoundValues,
@@ -582,6 +619,7 @@ export const CatalogDomNode = memo(function CatalogDomNode({
             runtime?.handlersOf(id),
           ),
           runtime?.handlersOf(id),
+          runtime,
         ),
         runtime?.showRows
           ? (owner: string, first: number, last: number, total: number) =>

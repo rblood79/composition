@@ -4163,7 +4163,7 @@ function ruleDom(
           position: "absolute",
           insetInline: 0,
           top: 0,
-          height: "50%",
+          height: "100%",
           boxSizing: "border-box",
           alignContent: "center",
           paddingInline: "inherit",

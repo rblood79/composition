@@ -56,8 +56,11 @@ export const GANTT_FEATURES = [
 export type GanttFeature = (typeof GANTT_FEATURES)[number];
 export interface GanttRowMove {
   key: string;
+  /** The row it lands beside — or, `into`, the group row it goes into. */
   before: string;
   after?: boolean;
+  /** Last among `before`'s children (a drop on a group row — RAC `dropPosition: "on"`). */
+  into?: boolean;
 }
 export interface TableTimelineState {
   scale: (typeof TABLE_TIMELINE_SCALES)[number];
@@ -422,6 +425,8 @@ function sliceOf(
                   isRecord(m) &&
                   typeof m.key === "string" &&
                   typeof m.before === "string" &&
+                  (m.after === undefined || typeof m.after === "boolean") &&
+                  (m.into === undefined || typeof m.into === "boolean") &&
                   m.key !== m.before,
               ),
             }

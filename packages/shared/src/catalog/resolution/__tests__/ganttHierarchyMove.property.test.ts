@@ -7,7 +7,8 @@ import { orderGanttHierarchy } from "../tableTimelineSource";
  * Property (17ef34307 — ADR-323 Gantt row moves): a move takes a row with its whole subtree and
  * puts it right before (or after) the target, among the target's siblings; nothing else changes;
  * a move onto the row itself, into its own subtree or to an unknown row changes nothing; moves
- * apply one after another; depths are where the rows end up.
+ * apply one after another; depths are where the rows end up. A move `into` the target (a drop on a
+ * group row — RAC `dropPosition: "on"`, 2026-12-03) puts the subtree last among its children.
  */
 interface Node {
   key: string;
@@ -83,7 +84,7 @@ const sceneOf = fc
     const keys = keysOf(rows);
     const key = fc.oneof(fc.constantFrom(...keys), fc.constant("gone"));
     const move = fc.record(
-      { key, before: key, after: fc.boolean() },
+      { key, before: key, after: fc.boolean(), into: fc.boolean() },
       { requiredKeys: ["key", "before"] },
     );
     return fc.record({
@@ -113,11 +114,17 @@ describe("Gantt row moves — whole subtrees, beside the target (property)", () 
         // Its own subtree goes with it.
         const moved = find(out, source.key)!;
         expect(keysOf(moved.children)).toEqual(keysOf(source.children));
-        // Beside the target, among the target's siblings.
-        const list = siblings(out, source.key)!;
-        const at = list.findIndex((node) => node.key === source.key);
-        const by = list.findIndex((node) => node.key === target.key);
-        expect(at).toBe(move!.after ? by + 1 : by - 1);
+        if (move!.into) {
+          // Last among the target's children.
+          const parent = find(out, target.key)!;
+          expect(parent.children.at(-1)?.key).toBe(source.key);
+        } else {
+          // Beside the target, among the target's siblings.
+          const list = siblings(out, source.key)!;
+          const at = list.findIndex((node) => node.key === source.key);
+          const by = list.findIndex((node) => node.key === target.key);
+          expect(at).toBe(move!.after ? by + 1 : by - 1);
+        }
         // The rest is as it was.
         const strip = (nodes: readonly Node[]) =>
           text(

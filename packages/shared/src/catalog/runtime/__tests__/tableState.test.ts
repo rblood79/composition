@@ -244,3 +244,26 @@ describe("catalogTableStateRemembered — what the browser keeps", () => {
     });
   });
 });
+
+describe("Gantt 행 이동 (2026-12-03 — RAC useDragAndDrop) · Remember state", () => {
+  it("keeps a move into a group across a reload; drops a malformed one", () => {
+    const timeline = {
+      scale: "day",
+      start: "2026-11-23",
+      end: "2026-11-30",
+      zoom: 1,
+      moves: [
+        { key: "planning", before: "review" },
+        { key: "brief", before: "design", into: true },
+        { key: "scope", before: "design", into: "yes" },
+      ],
+    };
+    const stored = JSON.parse(
+      JSON.stringify(catalogTableStateRemembered({ timeline } as never)),
+    );
+    expect(catalogTableStateRead(stored, SHAPE).timeline?.moves).toEqual([
+      { key: "planning", before: "review" },
+      { key: "brief", before: "design", into: true },
+    ]);
+  });
+});
