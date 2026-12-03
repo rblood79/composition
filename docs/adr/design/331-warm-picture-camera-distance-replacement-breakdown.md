@@ -9,7 +9,7 @@
 1. base / 응용: 해당 없음 (새 추상 없음 — 캐시 정책 한 갈래).
 2. schema: 문서 스키마 · 명령 · 저장 형식 변경 0. 보유량 상수 (`canvasMemoryBudget.ts`) 값 변경 0.
 3. 선행 전제: ADR-272 Phase 2 의 「미리 기록 자리 0 이면 차례 생략」 을 「자리 0 이고 카메라 칸이 같으면 생략」 으로 좁힌다 — 272 의 HC4 (프레임 안 비용 이동 금지) 는 그대로 받는다. ADR-174 · 273 의 「자원별 상한 · 전역 LRU 없음 · 지연 해제」 도 그대로.
-4. 전제 검증은 판독에 미루지 않는다 — Phase 0 (G0) 의 몫 표가 「미리 기록이 있었으면 재생만 했을 프레임 안 기록」 의 비율로 go / no-go 를 가른다.
+4. Phase 0은 실제 도착 후 idle에서 배정할 수 있었던 서로 다른 picture 키와 후속 프레임 기록을 대조해 정책의 개선 여지를 추정한다.
 
 ## 2. 실측 (2026-12-03)
 
@@ -40,26 +40,30 @@
 ### Phase 0 — 카운트와 불리 부류 (G0)
 
 - 하니스 부류 `page-jump-zoom`: 먼 page 로 이동 (`page-jump` 의 `jump(true)` 와 같은 카메라) → 도착 2 rAF → **`flushWarmup` 1 회** (두 arm 같은 호출 — 리뷰 h2: 기존 `page-jump` 는 도착부터 홈 복귀까지 wheel 90 회 동안 `flushWarmup` 0 회라 교체가 일할 기회가 없다) → 줌 burst (`zoom` 부류와 같은 입력) → 팬 burst → 홈 복귀. 판정 카운트는 flush 뒤 구간의 프레임 안 기록 (`counts.render.contentRecordedElements` 를 구간 표지로 나눠 싣는다). `--fixed-inputs` 에서 결정적. 2026-12-03 의 init-script probe (도착 뒤 부류 사이 `warmAfter` 가 idle 을 준 경우 — main 648) 와 같은 모양을 부류 하나로 옮긴다.
-- render counter 추가 (dev 전용): `pictureColdReplaceable` — 프레임 안 cold 기록 가운데 (1) 지금 카메라 칸의 idle 차례가 그 프레임 전에 한 번 이상 돌았고 (2) 그 요소가 그 차례의 후보 상위 k 안이었고 (3) 그 차례 끝에 스탬프 ≤ 0 인 미리 기록분이 1 개 이상 있었던 것 (리뷰 h1 — 캐시 4,096 개를 모두 프레임이 쓴 경우의 첫 기록은 교체로 줄일 수 없으니 세지 않는다). 차례는 끝날 때 (카메라 칸 · 후보 상위 k 집합 · 희생 가능 수) 를 남긴다.
+- `pictureColdReplaceable`은 dev 측정 전용이다. 기준 arm의 실제 idle 차례가 시작될 때 Phase 1과 같은 교체 모드 진입 조건(남은 자리 0, 새 카메라 칸)을 확인한다. 일반 채우기로 시작한 차례는 제외한다. 차례가 생략되거나 중단돼 배정을 완료하지 못하면 그 차례의 기여는 0이다. 자리 0에서 기존 준비 루프가 반환하기 전에 진단용 배정을 실행하며 실제 캐시와 LRU 스탬프는 건드리지 않는다.
+- 그 시점에 기록 가능한 사각형 안의 가까운 후보부터, 아직 프레임이 쓰지 않았고 K 보호 창 밖에 있는 먼 희생 항목부터 짝짓는다. 후보 거리 < 희생 거리 × r인 쌍만 최대 R개 배정한다. 배정한 양쪽 ID는 목록에서 소비한다. 후보의 picture 키(ID·dataRef·width·height)를 보관하고 flush 뒤 줌·팬의 첫 사용에서 꺼낸다. 같은 키의 full cold 기록만 분자에 한 번 더한다. 먼저 hit·무효화·키 변경·캐시 초기화가 발생하면 해당 배정은 폐기한다. 새 차례와 측정 구간 사이에 배정을 이월하지 않는다.
+- G0 보고서에 R·r·K를 기록하고 Phase 1과 같은 값으로 비교한다. 값이 달라지면 G0 배정을 다시 산출한다. Phase 0에서 후보 picture를 생성하지 않으므로 기록 실패와 실제 바이트 거부는 G1·G2에서 확인한다. 이 비율은 구조적으로 줄일 수 있는 몫의 추정 상한이다.
 - ratchet run `60:many-pages66` 등록 (`--add-run`) — 부류 `page-jump,page-jump-zoom,drag,edit`. 등록 키 = 프레임 안 기록 · 퇴거 · `warmAfter` 기록 (등급 A, 필수). **idle 교체 키 (`warmReplaced` · `warmReplaceScanned`) 는 Phase 0 에 없다** — 0 으로 등록하면 Phase 1 의 정상 교체 1 회가 A 초과로 `--update` 를 막는다 (리뷰 h4 — 판정기에 프레임 기록 50 → 49 · 교체 · 탐색 0 → 1 을 넣으면 A 초과 2).
-- 몫 표: 프레임 안 기록 = `pictureColdReplaceable` / 그 밖 (첫 기록 · 후보 밖 · 희생 없음). go = 첫째 몫 ≥ 30 %.
+- 분모는 같은 flush 뒤 줌·팬 구간의 `contentRecordedElements`다. 0이면 측정 불가, 분자가 30% 미만이면 no-go. 반례는 후보 40개·미보호 희생 1개·후속 cold 40건에서 최대 1/40(2.5%), 희생 0개에서 0/40이다.
 
 ### Phase 1 — 교체 (G1 · G2)
 
 - `nodePictureCache.ts`:
   - 미리 기록분 (스탬프 ≤ 0) 목록 (세대 번호 포함).
   - **교체 거래** `replaceWarmNodePicture(victimId, candidate…)` — (1) 후보 picture 가 이미 기록돼 손에 있고 (2) 희생이 있고 스탬프 ≤ 0 이고 그 세대가 보호 창 밖이며 (3) `totalBytes − victim.bytes + candidate.bytes ≤ MAX_NODE_PICTURE_BYTES × 0.9` 일 때만 희생 해제 (지연) + 후보 저장을 한 번에. 아니면 `false` — 호출자가 후보를 지연 해제하고 차례를 멈춘다. **`evictLeastRecentlyUsed` 를 부르지 않는다** (리뷰 h3 — 지금 `storeNodePicture` 는 바이트 초과 때 넘침 퇴거를 불러 1 KiB 희생 → 2 MiB 후보 교체가 프레임 사용분 6 개와 새 후보까지 밀어냈다).
-  - 거리 순위 setter `setWarmEvictionRank({ stream, revision, cameraKey, order } | null)` — `evictLeastRecentlyUsed` 는 스탬프 ≤ 0 끼리의 순서에 쓰되, 넘침 때의 stream · revision · **카메라 칸** 이 순위와 다르면 버리고 지금 순서로 (리뷰 m1 — 같은 stream 에서 카메라만 옮긴 뒤 첫 퇴거가 이전 화면 순위를 쓰는 경우). 프레임 쪽 카메라 칸은 `requestNodePictureWarmup` 이 매 full 기록 끝에 넘기는 값.
-- `nodePictureWarmup.ts`: `warmupOrder` 의 `room <= 0` 조기 반환을 「카메라 칸이 같을 때만」 으로. 자리가 없으면 교체 모드 — 후보는 **사각형 질의 결과만** (선형 보충 `collectLinearCandidates` 금지 — 리뷰 m3), k = min(R, 후보 수) (사용자 결정 1), 희생 후보의 거리를 `PREPARE_BATCH` 단위로 계산해 먼 순서, 후보 거리 < 희생 거리 × r 이고 희생 세대가 최근 K 칸 밖일 때 (사용자 결정 2) 거래. `warmReplaceScanned` = 후보 거리 계산 + 희생 거리 계산.
+  - idle에서 `{ stream, revision, cameraKey, order }`를 발행한다. 거리 퇴거를 채택할 경우 `CatalogCanvasScene.contentNode().renderSkia` 진입 시 이번 stream·presentationRevision과 `warmupCameraKey(bounds, zoom)`을 `beginNodePictureFullRecord`에 전달한다. bounds는 이번 draw의 padded bounds, zoom은 renderer가 이 draw 직전에 설정한 값이다. 첫 캐시 저장부터 full 기록 종료 시 용량 조정까지 이 키로 비교한 뒤 해제한다. 유효한 full 기록 키가 없는 damage·기타 저장은 기존 스탬프 순서를 사용한다. 종료 시점의 `requestNodePictureWarmup`은 다음 idle 예약만 담당한다.
+- `nodePictureWarmup.ts`의 준비·기록 루프와 `warmupOrder`에서 차례 시작 시 자리 0이고 카메라 칸이 바뀐 경우 교체 모드로 진입한다. 일반 채우기와 교체 중 선택한 모드는 해당 차례 동안 유지한다. 후보는 사각형 질의 안의 기록 가능한 요소만 사용한다. 선형 보충 없이 가까운 후보 최대 R개를 고르고, 보호 창 밖의 먼 미사용 항목과 거리 조건을 만족할 때 HC3 거래를 실행한다. 후보·희생의 거리 계산은 모두 계측하고 기존 `PREPARE_BATCH`마다 양보한다.
 - `canvasMemoryBudget.ts`: R · r · K 를 표에 둔다 (값은 사용자 결정).
 - unit (G1, 실제 캐시 API + 모의 `approximateBytesUsed`):
   - 먼 미리 기록분만 교체 · 스탬프 > 0 불변 · 차례당 R.
   - 바이트 반례: 총바이트를 64 MiB × 0.9 근처로 채운 뒤 1 KiB 희생 → 2 MiB 후보 — 거래 거부 · 넘침 퇴거 0 · 프레임 사용분 퇴거 0 · 후보 지연 해제.
-  - 왕복 반례: 홈 → 먼 page → 홈 → 먼 page (두 왕복) — r 만이면 교체 4 회 (리뷰 m2 재현), K 2 면 첫 이동분만.
-  - 카메라만 옮긴 뒤 (stream · revision 같음) 첫 넘침 퇴거가 이전 순위를 쓰지 않음.
+  - 홈 → 먼 칸 → 홈을 두 번 반복한다. R=1, r=0.5, K=2에서 슬롯 1개는 첫 교체 후 보호된다. 기존 미사용 3개·목적지 후보 2개는 방문별 1·0·1·0회도 허용한다. 두 사례 모두 각 거래의 삽입 ID·칸과 희생 ID를 대조해 보호 중인 삽입 ID의 재퇴거가 0인지 검사한다. 보호를 끄면 슬롯 1개 사례에서 되돌림이 발생해야 한다.
+  - 같은 stream·revision에서 카메라 A → B로 옮기고 B의 첫 draw 안에서 넘침을 유발한다. B용 idle 전에는 A의 거리 순위와 다른 스탬프 순서의 희생 ID를, B 순위 발행 뒤에는 B 순서의 희생 ID를 확인한다.
   - 교체 모드에서 후보가 사각형보다 적어도 선형 보충 0 · `warmReplaceScanned` ≤ 사각형 항목 + 미리 기록분.
   - 원복 RED (각 항목).
-- G2: Phase 0 run 으로 main 대비 — `page-jump-zoom` 의 flush 뒤 프레임 안 기록 감소 (판정), `page-jump` · 나머지 ≤, `page-jump` 의 `warmAfter` 기록 ≤. 같은 커밋에서 (1) 프레임 키 `--update` 하향 (2) idle 키 등록 — 상한은 측정값이 아니라 HC4 산식 (교체 ≤ R × 그 부류의 카메라 칸 수, 탐색 ≤ 사각형 항목 + 미리 기록분 × 칸 수) 을 ratchet 에 적고 사유를 커밋 메시지에 (3) 커밋 전에 판정기를 새 보고로 돌려 A 초과 0 · 측정 누락 0.
+- G2는 `page-jump-zoom`의 flush 뒤 줌·팬 프레임 기록을 main보다 낮추고, 기존 부류와 `page-jump`의 `warmAfter` 기록을 main 이하로 유지한다.
+- 각 교체 차례의 시작에 R, 사각형 질의의 서로 다른 항목 수, 미사용 picture 수를 고정한다. yield 후 재개해도 같은 차례에 누적한다. 하니스는 완료·중단된 각 차례의 실제 교체 수와 후보·희생 거리 계산 합을 HC4에 대조한다. 둘 중 하나라도 초과한 차례 수를 `counts.warmBudgetViolations`에 넣는다. 부류 안의 명시적 flush와 종료 후 warmAfter를 모두 포함하고, 작업량·분모 원자료는 `counts` 밖 진단 필드에만 싣는다(기본 `counts.render` snapshot에서도 제외). 계측 채널이 있고 차례가 없으면 0, 채널이 누락되면 키를 생략해 필수 키 검사가 실패하게 한다.
+- Phase 1에서 모든 대상 부류의 위반 수가 0인 같은 조건의 보고 2개로 `--add-keys … --keys warmBudgetViolations --required`를 실행해 A=0을 등록하고 프레임 키는 `--update`로 하향한다. G2의 판정기 반례는 R=410일 때 교체 1회 보고로 갱신 → 2회 보고로 다시 갱신해도 둘 다 통과하고 A=0 유지, 411회 또는 거리 계산 예산 +1은 A 초과, 키 누락은 측정 실패다. 예산 이내인 다른 차례가 한 차례의 초과를 상쇄할 수 없다.
 
 ### Phase 2 — production 짝 · live (G3 · G4)
 
@@ -67,16 +71,26 @@
 - live — 실제 builder 에서 66 장 이상 문서의 먼 page 이동 → 줌 → 홈 복귀 (빈 자리 · 늦게 그려지는 요소 · 콘솔 오류 0). 본문 `### Live Exercise`.
 - CHANGELOG · README 상태 갱신.
 
+### 2차 리뷰 반례 검증 (2026-12-04)
+
+| 지적 | 검증 방법                                                                                                           | 결과                                                                                                                                  |
+| ---- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| H1   | 일대일 배정 모형. 후속 cold 40건에 미사용 희생 1개 또는 0개                                                         | 각각 1/40(2.5%), 0/40. 보호·거리 조건 탈락, 키 변경, 중복 사용은 분자에서 제외                                                        |
+| H4   | 격리된 보고서로 저장소 ratchet CLI의 `--add-keys --required`, `--update` 2회, `--judge` 실행                        | 교체 1→2회 허용, 프레임 상한 50→49→48, 위반 상한 0 유지. 교체 411회(R=410), 탐색 예산 +1, 필수 키 누락 각각 차단                      |
+| M1   | renderer의 zoom 설정과 scene의 full 기록 시작·draw·idle 요청 순서를 소스로 확인하고 첫 퇴거를 키 비교 모형으로 검증 | A 순위만 있는 B 첫 draw는 스탬프 순서, B 순위 발행 후에는 B 순서. 실제 첫 draw의 캐시 퇴거는 G1 대상                                  |
+| M2   | R=1·r=0.5·K=2 왕복 모형에서 삽입·희생 ID를 대조                                                                     | 슬롯 1개와 3개 모두 보호 ID 재퇴거 0회. 슬롯 3개의 두 번째 방문에서는 다른 후보를 1회 준비. 보호를 끈 슬롯 1개 대조군에서 재퇴거 발생 |
+
 ## 4. 파일 범위 (추정)
 
-| 파일                                                                   | 변경                                        |
-| ---------------------------------------------------------------------- | ------------------------------------------- |
-| `apps/builder/src/builder/workspace/canvas/skia/nodePictureCache.ts`   | 미리 기록분 목록 · 한 개 퇴거 · 순위 setter |
-| `apps/builder/src/builder/workspace/canvas/skia/nodePictureWarmup.ts`  | 교체 모드 · 카메라 칸 조건                  |
-| `apps/builder/src/builder/workspace/canvas/skia/canvasMemoryBudget.ts` | R · r 상수                                  |
-| `apps/builder/src/builder/workspace/canvas/skia/renderCounters.ts`     | counter 3                                   |
-| `apps/builder/scripts/perf-baseline.mjs`                               | 부류 `page-jump-zoom`                       |
-| `apps/builder/perf/ratchet.json`                                       | run 등록 · 하향                             |
-| unit 2 ~ 3 파일 (`nodePictureWarmup.test.ts` 옆)                       | G1                                          |
+| 파일                                                                   | 변경                                 |
+| ---------------------------------------------------------------------- | ------------------------------------ |
+| `apps/builder/src/builder/workspace/canvas/skia/nodePictureCache.ts`   | 교체 거래 · draw 키와 idle 순위 비교 |
+| `apps/builder/src/builder/catalogRuntime/canvasScene.ts`               | full draw 진입·종료 키 전달          |
+| `apps/builder/src/builder/workspace/canvas/skia/nodePictureWarmup.ts`  | 교체 모드 · 카메라 칸 조건           |
+| `apps/builder/src/builder/workspace/canvas/skia/canvasMemoryBudget.ts` | R · r · K                            |
+| `apps/builder/src/builder/workspace/canvas/skia/renderCounters.ts`     | G0 분자 · 차례별 작업량 계측         |
+| `apps/builder/scripts/perf-baseline.mjs`                               | 부류 `page-jump-zoom`                |
+| `apps/builder/perf/ratchet.json`                                       | run 등록 · 하향                      |
+| unit 2 ~ 3 파일 (`nodePictureWarmup.test.ts` 옆)                       | G1                                   |
 
-신규 ≈ 2 · 변경 ≈ 6 파일. Phase 0 ~ 2 · G0 ~ G4.
+예상 범위는 구현 파일 7개와 인접 테스트 2~~3개다. Phase 0~~2, G0~G4.
