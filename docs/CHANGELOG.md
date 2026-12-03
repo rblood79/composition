@@ -14,9 +14,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > - [CHANGELOG-2026-H1-archived.md](./CHANGELOG-2026-H1-archived.md) — 2026-02-22 ~ 06-30 (209 엔트리)
 > - [CHANGELOG-2025-archived.md](./CHANGELOG-2025-archived.md) — 2025 + 2026-02-15 이전 in-progress mixed 분량 (2026-05-15 아카이빙)
 
-## [불변식 탐색 반례 수정 — undo · 큰 정수 key · waterfall 열 · 다시 열면 사라지는 값] - 2026-12-03
+## [불변식 탐색 반례 수정 — undo · 큰 정수 key · waterfall 열 · 다시 열면 사라지는 값 · override 색인] - 2026-12-03
 
-암묵적 불변식 판정 (`packages/shared/src/catalog/__tests__/invariants/README.md`) 에서 나온 반례 다섯 (F1 ~ F5) 을 모두 고쳤다.
+암묵적 불변식 판정 (`packages/shared/src/catalog/__tests__/invariants/README.md`) 에서 나온 반례 여섯 (F1 ~ F6) 을 모두 고쳤다. I1 (거부된 transaction 은 아무것도 바꾸지 않는다) · I4 (증분 색인 = 처음부터 만든 색인) 는 경계 탐색에서 증명으로 올렸다.
 
 ### Fixed
 
@@ -25,6 +25,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - waterfall CardView · GridList 에서 열 높이 차가 1px 근처일 때 Preview 가 Canvas 와 다른 열에 카드를 놓던 것 — DOM 배치도 엔진처럼 f32 로 더한다 (F5).
 - 한 transaction 안에서 잘못된 값을 쓴 뒤 다른 op 가 덮어쓰면 커밋은 되는데 그 undo 가 거부되던 것 — 중간 값도 커밋 전에 검증해 transaction 을 거부한다 (F2).
 - Table Cell 의 Width 를 Design 패널에서 쓰면 그 세션에는 보이다가 다시 열면 사라지던 것 — 다시 열 때 바뀌거나 사라지는 값 (Cell · Column 의 Styles 폭, TextField `type: number`, toggle 의 옛 `variant` 등) 은 쓸 때 `LOAD_REWRITES_VALUE` 로 거부하고, Cell 의 Width · Min W · Max W 칸은 꺼진다 (Cell 폭은 Column 의 것). Canvas 크기 손잡이는 Cell 의 높이만 쓴다 (F3).
+- 한 transaction 이 library 정의의 override 를 다른 override 로 넘기면 (두 override 가 target 을 맞바꾸거나, 새 override 를 옛것을 지우기 전에 쓰면) 그 정의가 다시 열 때까지 project 기본값 없이 그려지던 것 — 색인 갱신이 옛 override 를 모두 지운 뒤 새것을 넣는다 (F6). 지금 명령은 이 순서를 내지 않아 실제 화면 재현은 없다.
+  - **Why**: `graph.ts` `replace` 가 entry 마다 지우기 · 넣기를 번갈아 해서, 먼저 처리된 새 주인을 뒤 entry 의 지우기가 지웠다.
 
 ## [type-check 를 TypeScript 7 증분 검사로 · Layers 행 재렌더] - 2026-12-03
 

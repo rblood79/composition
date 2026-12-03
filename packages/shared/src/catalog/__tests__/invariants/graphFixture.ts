@@ -201,6 +201,7 @@ export function indexState(graph: CatalogGraph): string {
       instances: sorted(graph.instancesOf(id)),
       templateOf: graph.definitionOfTemplateRoot(id),
       bindings: sorted(graph.bindingsOf(id)),
+      override: graph.getDefinitionOverride(id as never)?.id ?? null,
     })),
   });
 }

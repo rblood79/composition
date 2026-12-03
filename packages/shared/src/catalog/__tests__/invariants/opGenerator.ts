@@ -61,6 +61,12 @@ const TOKEN_WRITE = {
   value: { kind: "token", tokenId: "project:token:brand" },
 } as const;
 
+const OVERRIDE_IDS = [
+  "project:definitionOverride:o1",
+  "project:definitionOverride:o2",
+] as const;
+const OVERRIDE_TARGETS = ["lib:definition:text", "lib:definition:box"] as const;
+
 export function randomOp(graph: CatalogGraph, r: Rng): CatalogOperation[] {
   const nodes = nodesOf(graph);
   const owners = ownersOf(graph);
@@ -68,7 +74,7 @@ export function randomOp(graph: CatalogGraph, r: Rng): CatalogOperation[] {
   const n = r.pick(nodes);
   const owner = graph.ownerOf(n.id);
   const ownerEntry = owner ? graph.getEntry(owner) : undefined;
-  switch (r.int(16)) {
+  switch (r.int(17)) {
     case 0:
     case 1: {
       // Move n to another owner (or reorder in the same one).
@@ -281,6 +287,46 @@ export function randomOp(graph: CatalogGraph, r: Rng): CatalogOperation[] {
     }
     case 14:
       return [{ kind: "setNodeBinding", id: n.id, binding: undefined }];
+    case 15: {
+      // A project default for a library definition: create, retarget or remove one of two
+      // overrides (finding F6 — two in one transaction hand a target over).
+      const project = graph.getEntry(graph.projectId);
+      if (project?.kind !== "project") return [];
+      const id = r.pick(OVERRIDE_IDS);
+      const existing = graph.getEntry(id);
+      if (existing && r.chance(0.35)) {
+        const ops: CatalogOperation[] = [
+          {
+            kind: "put",
+            entry: {
+              ...project,
+              overrideIds: project.overrideIds.filter((other) => other !== id),
+            },
+          },
+          { kind: "remove", id },
+        ];
+        return r.chance(0.5) ? ops : ops.reverse();
+      }
+      const ops: CatalogOperation[] = [
+        {
+          kind: "put",
+          entry: {
+            kind: "definitionOverride",
+            id,
+            targetId: r.pick(OVERRIDE_TARGETS),
+            defaults: {},
+            visual: r.chance(0.5) ? {} : { color: TOKEN_WRITE },
+            stateRules: {},
+          },
+        },
+      ];
+      if (!project.overrideIds.includes(id))
+        ops.push({
+          kind: "put",
+          entry: { ...project, overrideIds: [...project.overrideIds, id] },
+        });
+      return r.chance(0.5) ? ops : ops.reverse();
+    }
     default: {
       // Retarget the interaction to n (valid when n is a page node).
       const interaction = graph.getEntry("project:interaction:go");

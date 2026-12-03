@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CatalogGraph } from "../../document/graph";
+import type { CatalogEntry } from "../../document/types";
 import {
   applyCatalogTransaction,
   type CatalogOperation,
@@ -28,6 +29,9 @@ import { rng, seeds } from "./rng";
  * I7 merged history (`mergeHistory`) — consecutive forwards applied as one transaction reach the
  *    same document, and the merged inverse takes it back
  */
+
+const rebuild = (graph: CatalogGraph) =>
+  new CatalogGraph(graph.exportDocument(), invariantLibrary());
 
 const request = (
   graph: CatalogGraph,
@@ -226,5 +230,69 @@ describe("I2 counterexamples", () => {
     expect(code).toBe("VISUAL_VALUE_TYPE");
     expect(documentState(graph)).toBe(before);
     expect(graph.revision).toBe(revision);
+  });
+  describe("F6 (fixed) one transaction hands a library definition's override to another", () => {
+    const o1 = "project:definitionOverride:o1" as const;
+    const o2 = "project:definitionOverride:o2" as const;
+    const override = (id: string, targetId: string) =>
+      ({
+        kind: "definitionOverride",
+        id,
+        targetId,
+        defaults: {},
+        visual: {},
+        stateRules: {},
+      }) as CatalogEntry;
+    const withOverrides = (graph: CatalogGraph, ids: string[]) => {
+      const project = graph.getEntry(graph.projectId)!;
+      return { ...project, overrideIds: ids } as CatalogEntry;
+    };
+    const overrideOf = (graph: CatalogGraph) =>
+      ["lib:definition:text", "lib:definition:box"].map(
+        (id) => graph.getDefinitionOverride(id as never)?.id ?? null,
+      );
+    // Before the fix `replace` dropped an old override's target and set the new one entry by
+    // entry: when the new owner of a target came first, the old one's delete removed it. The
+    // library definition then read no project default until the document was opened again.
+    it("two overrides swap targets", () => {
+      const graph = freshGraph();
+      applyCatalogTransaction(
+        graph,
+        request(graph, [
+          { kind: "put", entry: withOverrides(graph, [o1, o2]) },
+          { kind: "put", entry: override(o1, "lib:definition:text") },
+          { kind: "put", entry: override(o2, "lib:definition:box") },
+        ]),
+      );
+      applyCatalogTransaction(
+        graph,
+        request(graph, [
+          { kind: "put", entry: override(o1, "lib:definition:box") },
+          { kind: "put", entry: override(o2, "lib:definition:text") },
+        ]),
+      );
+      expect(overrideOf(graph)).toEqual([o2, o1]);
+      expect(indexState(graph)).toBe(indexState(rebuild(graph)));
+    });
+    it("a new override is staged before the old one's removal", () => {
+      const graph = freshGraph();
+      applyCatalogTransaction(
+        graph,
+        request(graph, [
+          { kind: "put", entry: withOverrides(graph, [o1]) },
+          { kind: "put", entry: override(o1, "lib:definition:text") },
+        ]),
+      );
+      applyCatalogTransaction(
+        graph,
+        request(graph, [
+          { kind: "put", entry: withOverrides(graph, [o2]) },
+          { kind: "put", entry: override(o2, "lib:definition:text") },
+          { kind: "remove", id: o1 },
+        ]),
+      );
+      expect(overrideOf(graph)).toEqual([o2, null]);
+      expect(indexState(graph)).toBe(indexState(rebuild(graph)));
+    });
   });
 });

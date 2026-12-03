@@ -1063,13 +1063,18 @@ export class CatalogGraph {
         this.addEdge(edge);
         edgesUpdated++;
       }
-    for (const [id, entry] of next) {
+    // Every old override leaves the target index before any new one enters: one transaction may
+    // hand a target from one override to another (a swap, or a new override staged before the old
+    // one's removal) — a delete after the other's set would drop the new owner.
+    for (const id of next.keys()) {
       const old = this.table.get(id);
       if (old?.kind === "definitionOverride") {
         this.overrideIndex.delete(old.targetId);
         this.overrideTarget.delete(old.id);
         if (old.templateRootId) this.forkedLibrary = undefined;
       }
+    }
+    for (const [id, entry] of next) {
       if (entry === null) this.table.delete(id);
       else this.table.set(id, entry);
       if (entry?.kind === "definitionOverride") {
