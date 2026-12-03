@@ -13,6 +13,8 @@ Proposed — 2026-12-03
 > **리뷰 round 1 반영 (2026-12-03, reviewer codex — [reviews/330.md](reviews/330.md))** — 승인 보류, HIGH 2 · MEDIUM 4. 여섯 건 모두 코드로 확인해 본문에 반영했다. (1) 액션 바: 버튼을 유지하면 실행 대상이 앞 요소로 남는다 — 지금은 선택마다 모델을 새로 만든다 (`CatalogActionBar.tsx:50`). R6 · G2 에 「실행 대상 = 최신 선택」 과 복제 · undo 확인. (2) ratchet 이 개선을 세지 못한다 — V8 총호출은 판정 제외 키이고 (`perf-ratchet-gate.mjs:57`) `multi-select-edit` 은 등록된 실행이 없다. R7 · G0 에 등급 A 패널 카운터 · 다중 선택 실행 등록 · 원복 RED. (3) G0 의 20% 기준을 구획별 판정으로 (사용자 결정 2). (4) 기준선 선택열은 선택 30 회 (Frame 24 · Text 6 — 타입 전환 포함) + 해제 1 회다 — 같은 타입 전환만 가른다. (5) ADR-203 의 Layers 검증 명령은 지금 없다 (`vitest.navigator.config.ts` 없음) — G2 가 절차를 새로 적는다. (6) 번들 상한 1,745,000 B.
 >
 > **리뷰 round 2 (수리 검증) 반영 (2026-12-03, reviewer codex — [reviews/330.md](reviews/330.md))** — 승인 보류, HIGH 1 · MEDIUM 1. round 1 의 MEDIUM 4 는 해소 확인. (1) 게이트가 패널 카운터 없이도 통과한다 — 판정기는 결과에 없는 키를 0 으로 읽고 (`perf-ratchet-gate.mjs` `judge` 의 `actual[key] ?? 0`), 등록 인자에는 `--serve-dist` 가 실리지 않으며 (`harnessArgsFrom`) pre-push 는 Vite 개발 서버로 잰다 (`perf-ratchet-run.mjs` `acquireServer`). R7 · G0 에 「필수 키 — 없으면 차단 (0 과 구별)」 과 「ratchet 값은 게이트가 재는 서버 (개발 서버) 에서 센 값, production 값은 별도 기록」 을 넣었다. (2) G2 의 액션 바 입력을 셋으로 갈랐다 — 단일 P → Q 의 액션 바 Duplicate · Q 의 ⋯ 메뉴 Delete · 다중 {P, Q} → {Q, R} 의 액션 바 Group.
+>
+> **리뷰 round 3 (재검증) — 설계 승인 가능 (2026-12-03, reviewer codex — [reviews/330.md](reviews/330.md))** — 새 지적 0, 미해결 0. 전제 확정. 구현은 사용자의 `/execute-adr 330` 뒤.
 
 ## Context
 
