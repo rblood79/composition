@@ -7,6 +7,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [Gantt — 기본 크기 = 부모 폭 · Fit content 높이] - 2026-12-03
+
+### Changed
+
+- **새로 놓는 Gantt 의 기본 크기** (사용자 요청): 720 × 320 고정에서 Width 100 % (부모 폭) · Height Fit content (툴바 + 표 내용 높이) 로. 연결한 작업이 많으면 Gantt 가 그만큼 길어지고, 표 안 스크롤이 필요하면 Height 를 숫자로 둔다. 원본 template 값이라 이미 놓은 Gantt 중 크기를 쓰지 않은 것도 같이 바뀐다.
+  - 위치: `packages/shared/src/catalog/document/ganttOrigins.ts` · 테스트 `catalogRuntime/__tests__/ganttFitContentHeight.test.ts` (기본 폭 = 부모 내용 폭 — 원래 template 에서 720 으로 실패). live: 새로 놓은 Gantt 가 1920 × 383 (빈 표본).
+- **가상 스크롤 목록의 Canvas 높이가 Preview 와 달라 아래 요소가 어긋나던 문제** (Codex 종료 리뷰): Builder 는 행 표본만 그리고 나머지 영역을 DOM 이 까는 행 수만큼 비워 두는데 (ADR-157), 그 행 수를 「더 보기」 창 (100) 으로 읽었다 — 가상 스크롤 목록은 Preview 가 모든 행 높이를 깐다. Gantt 표는 `rowDisplay` 없이도 가상 스크롤이라 (`catalogRowDisplay`) 200 행 Gantt 가 Canvas 4,196 · Preview 8,296 이었다 → 둘 다 8,296 (400 행 16,496 = 16,496). 직접 가상 스크롤로 둔 Table 도 같다.
+  - 위치: `apps/builder/src/builder/catalogRuntime/catalogDataRead.ts` `catalogBuilderBoundRows` · 테스트 `adr310BuilderPages.test.ts` 「a virtual-scrolled list's Canvas rows are every row」 (원복 시 100 으로 실패)
+
 ## [Gantt — 세로 스크롤 행의 요소를 줄이고 막대를 놓을 때 바뀐 행만 다시 계산한다] - 2026-12-03
 
 ### Fixed

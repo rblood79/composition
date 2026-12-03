@@ -14,6 +14,7 @@ import type {
   ProjectVariableEntry,
 } from "../../../../../packages/shared/src/catalog/document/types";
 import {
+  catalogRowDisplay,
   catalogRowDisplaySize,
   type NodeId,
 } from "../../../../../packages/shared/src/catalog/document/types";
@@ -138,7 +139,8 @@ export function catalogBuilderBoundRows(
 ): CatalogBoundRows | undefined {
   const tables = catalogCollectionTables(reader);
   const owner = ownerId ? reader.getEntry(ownerId) : undefined;
-  const display = owner?.kind === "node" ? owner.rowDisplay : undefined;
+  // (The display as the Preview reads it — a Gantt view is virtual by default, `catalogRowDisplay`.)
+  const display = owner?.kind === "node" ? catalogRowDisplay(owner) : undefined;
   const levels =
     owner?.kind === "node" && kind !== "records"
       ? cascaderLevelsRead(reader, owner, binding, tables)
@@ -156,12 +158,17 @@ export function catalogBuilderBoundRows(
       ),
       levels,
     );
+  // (A virtual-scrolled list reads every row, as the Preview does: the `Virtualizer` lays out every
+  //  row's height — the sample's area below is that tall, 2026-12-03 Codex 종료 리뷰: a 200-row Gantt
+  //  was 4,196 on the Canvas, 8,296 in the Preview, cut at the 「더 보기」 window.)
   if (display?.mode !== "pages" || kind === "records")
     return catalogBoundRows(
       binding,
       tables,
       kind,
-      undefined,
+      display?.mode === "virtual" && kind !== "records"
+        ? Number.MAX_SAFE_INTEGER
+        : undefined,
       undefined,
       slices,
     );

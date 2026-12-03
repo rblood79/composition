@@ -2,6 +2,7 @@ import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
 import { CatalogGraph } from "../../../../../../packages/shared/src/catalog/document/graph";
 import { buildCodeCatalogLibrary } from "../../../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
+import { GANTT_VIEW_ID } from "../../../../../../packages/shared/src/catalog/document/ganttIdentity";
 import type {
   DataBindingRef,
   DefinitionId,
@@ -289,7 +290,9 @@ describe("ADR-310 — a Pagination's Rows per page Select on the Canvas", () => 
     const { workspace } = await open("Table");
     const records = () => [...workspace.root.domInputs.values()];
     const list = () => records().find((item) => item.sourceId === LIST)!;
-    workspace.execute(catalogPagedListCommand(workspace, list().id, LIST, 5, false));
+    workspace.execute(
+      catalogPagedListCommand(workspace, list().id, LIST, 5, false),
+    );
     await resampled();
     const trigger = () =>
       records()
@@ -313,4 +316,83 @@ describe("ADR-310 — a Pagination's Rows per page Select on the Canvas", () => 
     await resampled();
     expect(trigger()).toEqual(["5"]);
   });
+});
+
+/**
+ * 2026-12-03 (Codex 종료 리뷰 — 200 행 Gantt 가 Canvas 4,196 · Preview 8,296): a virtual-scrolled
+ * list's Canvas rows are every row, as the Preview reads them (`catalogPreviewSession` — the
+ * `Virtualizer` lays out every row's height). The Gantt view is virtual with no `rowDisplay` of its
+ * own (`catalogRowDisplay`); the Builder's reader read the node's field and cut its rows at the
+ * 「더 보기」 window (100), so its sample's area was 100 rows tall.
+ */
+describe("a virtual-scrolled list's Canvas rows are every row", () => {
+  it("a Gantt view (virtual by default) and a Table set to virtual read all 150 rows; a plain Table its window", async () => {
+    const library = await buildCodeCatalogLibrary();
+    const graph = new CatalogGraph(
+      newCatalogProjectDocument({
+        projectId: "project:project:virtual" as EntryId<"project">,
+        name: "Virtual",
+      }),
+      library,
+    );
+    const workspace = new CatalogWorkspace(
+      graph,
+      new CatalogStorage(indexedDB, `adr310-builder-virtual-${Math.random()}`),
+      {
+        engine: await nodeLayoutEngine(),
+        viewport: { width: 1200, height: 800 },
+        autosaveSchedule: () => {},
+      },
+    );
+    workspace.execute(
+      setDataEntries({
+        puts: [
+          {
+            kind: "collection",
+            id: COLLECTION,
+            name: "People",
+            schema: [{ id: "f-id", key: "id", type: "string" }],
+            mockData: Array.from({ length: 150 }, (_, index) => ({
+              id: `u${index + 1}`,
+            })),
+            useMockData: true,
+          } as never,
+        ],
+      }),
+    );
+    const binding = { collectionId: COLLECTION, fieldMap: {} };
+    const node = (id: string, definitionId: string): NodeEntry => ({
+      kind: "node",
+      id: id as NodeId,
+      definitionId: definitionId as NodeEntry["definitionId"],
+      children: [],
+      props: {},
+      visual: {},
+      sizing: {},
+      descendantOverrides: [],
+      binding,
+    });
+    const table = catalogPaletteDefinitionId(library, "Table");
+    const entries = [
+      node("project:node:gantt", GANTT_VIEW_ID),
+      node("project:node:virtual", table),
+      node("project:node:plain", table),
+    ];
+    workspace.execute(
+      insertNodes({
+        parent: { kind: "node", id: BODY },
+        entries,
+        rootIds: entries.map((entry) => entry.id),
+        newId: workspace.newId,
+      }),
+    );
+    workspace.execute(
+      setRowDisplay("project:node:virtual" as NodeId, { mode: "virtual" }),
+    );
+    const read = (id: string) =>
+      catalogBuilderBoundRows(graph, binding, "items", id as NodeId)?.length;
+    expect(read("project:node:gantt")).toBe(150);
+    expect(read("project:node:virtual")).toBe(150);
+    expect(read("project:node:plain")).toBe(100);
+  }, 60_000);
 });

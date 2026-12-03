@@ -86,11 +86,12 @@ describe("Gantt group height", () => {
           : { visual: { height: { kind: "set", value } } }),
       });
 
-    // The library height (320): the Table takes what the toolbar leaves.
-    expect(box(group).height).toBe(320);
-    expect(box(table).height).toBeCloseTo(320 - box(nav).height, 4);
-
-    workspace.execute(height("fit-content"));
+    // The library default (user decision 2026-12-03): the parent's width, Fit content height.
+    // (The page's content box: its padding either side of the group.)
+    const page = box(root.recordsOfSource(BODY)[0]!);
+    const inset = box(group).x - page.x;
+    expect(box(group).width).toBeCloseTo(page.width - 2 * inset, 4);
+    expect(box(group).width).toBeGreaterThan(720);
     const fitted = box(table);
     expect(fitted.y + fitted.height).toBeGreaterThanOrEqual(
       box(body).y + box(body).height,
@@ -102,7 +103,7 @@ describe("Gantt group height", () => {
       "0px",
     );
 
-    // A saved Fit content Gantt reads back at its content height.
+    // A saved Gantt (the default Fit content) reads back at its content height.
     const fresh = new CatalogWorkspace(
       new CatalogGraph(workspace.runtime.graph.exportDocument(), library),
       new CatalogStorage(indexedDB, `gantt-fit-load-${Math.random()}`),
@@ -114,8 +115,6 @@ describe("Gantt group height", () => {
       4,
     );
 
-    workspace.undo();
-    expect(box(group).height).toBe(320);
     workspace.execute(height(600));
     expect(box(table).height).toBeCloseTo(600 - box(nav).height, 4);
   });

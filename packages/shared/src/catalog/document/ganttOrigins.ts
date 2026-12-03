@@ -251,7 +251,9 @@ export const GANTT_GROUP_PARTS = [
     id: GANTT_GROUP_TEMPLATE,
     definitionId: "lib:definition:type-Group",
     props: {},
-    visual: { width: 720, height: 320 },
+    // (User decision 2026-12-03: a placed Gantt spans its parent and is as tall as its toolbar and
+    //  Table — every task row, the Table not scrolling inside a fixed height.)
+    visual: { width: "100%", height: "fit-content" },
     layout: { display: "flex", flexDirection: "column", alignItems: "stretch" },
     children: [`${GANTT_GROUP_TEMPLATE}__nav`, `${GANTT_GROUP_TEMPLATE}__view`],
     slot: { name: "Parts", required: false },
@@ -340,7 +342,8 @@ export const GANTT_TEMPLATES: readonly LibraryTemplateNode[] = [
       "body",
       "empty-state",
     ]),
-    visual: { width: 720, height: 320 },
+    // (The Gantt's own default — its parent's width, as tall as its rows: user decision 2026-12-03.)
+    visual: { width: "100%", height: "fit-content" },
   },
   // The collection's empty state (catalog-subparts.md — every collection origin holds one, the
   // Table's after its TableBody; user decision 2026-12-03 for the Gantt).
