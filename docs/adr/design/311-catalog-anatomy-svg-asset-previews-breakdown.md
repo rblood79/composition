@@ -393,9 +393,9 @@ component 목록은 generator가 **실행된** `getPaletteItems()`와 category �
 
 228px 패널의 길이는 정사각 미리보기 (1차) 21,420px 에서 15,660px 로 줄었고, 현재 아이콘 카드의 3.2배다 (세로형 항목이 있으면 더 길다). 확인한 것: 윤곽 그리기 (`pathLength` + `non-scaling-stroke`), Button 의 pending 전환, dark, S 단계의 숫자. 실제 Builder 패널에 넣은 확인은 아니다 — G3 대상이다.
 
-**시안 3차 (2026-11-26)**. [Anatomy 카드 HTML 샘플](311-anatomy-cards-v3.html)을 브라우저에서 열면 6종 카드와 접합·간격·부품 생략 사례를 비교할 수 있다. 샘플 좌표로 부품 경계를 확인하는 G0 시안이며, 실제 catalog 출력 대조는 G2에서 수행한다.
+**시안 3차 (2026-11-26)**. Anatomy 카드 HTML 샘플 (`311-anatomy-cards-v3.html` — 2026-12-03 문서 정리 `b0a91ed21` 에서 지워졌다, git 이력에 있다) 을 브라우저에서 열면 6종 카드와 접합·간격·부품 생략 사례를 비교할 수 있다. 샘플 좌표로 부품 경계를 확인하는 G0 시안이며, 실제 catalog 출력 대조는 G2에서 수행한다.
 
-**시안 4차 (2026-12-03)**. [Anatomy 카드 HTML 샘플 4차](311-anatomy-cards-v4.html) — §3.3 의 선 종류 표와 치수 규칙을 3차의 6종 카드에 적용했다 (3차 파일은 그대로 둔다). 치수는 손으로 놓지 않고 선언 (변 · 구간 · 단계 · 전체 여부) 에서 배치 함수가 놓는다. Chrome 실측 (패널 228 · 320 · 480px 와 80px 썸네일, 카드 30장 · 아이콘 있음 / 없음):
+**시안 4차 (2026-12-03)**. [Anatomy 카드 HTML 샘플 4차](311-anatomy-cards-v4.html) — §3.3 의 선 종류 표와 치수 규칙을 3차의 6종 카드에 적용했다. 3차의 CSS 를 옮겨 담은 독립 파일이라 3차 파일 없이 열린다. 치수는 손으로 놓지 않고 선언 (변 · 구간 · 단계 · 전체 여부) 에서 배치 함수가 놓는다. Chrome 실측 (패널 228 · 320 · 480px 와 80px 썸네일, 카드 30장 · 아이콘 있음 / 없음):
 
 - 숫자끼리 겹침 0, 미리보기 틀 밖으로 나간 숫자 0. 내보내기 틀 6장의 치수선 · 숫자 · 메모 요소 0, 그려진 범위 (본체 + 넘긴 정렬선 · 여백선 · 손잡이, 선 굵기 반 포함) 밖 여백은 300px 환산 최소 12.5px 다 (§3.3 의 12px 안전 여백). 틀을 본체 상자 기준으로 잡으면 넘긴 정렬선 때문에 Button 이 7px 로 모자란다 — 틀은 그려진 범위에서 잡는다.
 - 숫자가 빠진 것: Button 폭 84, Checkbox 폭 88, DatePicker 폭 256, TableView 열 폭 140, Bar Chart 폭 300 · 막대 28 · 간격 14, App Layout 폭 1280, 접합부 표본 폭 156. 새로 들어온 것: Button 좌우 여백 16 과 가운데 정렬선, TableView 칸 여백 12, Bar Chart 범례 표식 10 · 범례 아래 8, App Layout 사이드바 여백 24.
@@ -435,6 +435,5 @@ TS 변경에는 `pnpm run codex:typecheck`, 공통 shape 변경에는 인접 Vit
 - 확인: 기존 소스 경로·정적 SVG manifest·RAC API 구조·Nexvyn 라이선스와 대표 hover·Builder 현재 카드 크기.
 - 확인 (2026-11-15 보완): Nexvyn grid · viewBox · 요소 수 · 가이드 어휘 · hover CSS (§2.1), `ShapeBase` 식별자, `textMeasure.ts` 의 CanvasKit 의존, 즐겨찾기 저장 키. 달력 셀이 grid 노드의 도형으로 그려지는지는 `ruleShapes.ts` · `canvasBinding.ts` 주석 수준으로만 봤다 — G0 inventory 에서 확정한다.
 - 외부 기준 (G1 · G2): G1 의 픽셀 대조는 ADR-248 G3 시각 비교 하니스를, G2 의 DOM 대조는 browser parity project 를 쓸 수 있는지 G0 에서 확인한다. 둘 다 아직 이 용도로 돌려 보지 않았다.
-- 확인 (2026-12-03 보완): dimensional-drawing 의 `SKILL.md` · `dialog-sheet.html` · LICENSE 원문 (§2.4), 시안 3차의 선 표현 (외곽 실선 · 여백 `3 2` · 눈금식 치수선 · 접합 `3 2`). §3.3 의 정렬 · 접합 패턴과 좁은 구간 기준 (숫자 폭 + 4px) 은 시안 4차 (§7) 에 넣어 Chrome 에서 겹침 0 을 확인했다 — 사용자 판정은 아직이다. Button 은 rule 을 읽어 확인했다: 높이는 `minHeight: {size.height.M}`, 세로 여백은 그 높이에서 줄 높이와 테두리를 뺀 값의 절반으로 계산되는 파생값 (`BUTTON_PADDING_BLOCK`), 가로 여백은 높이의 1/2 (`ofHeight(1, 2)`), min-width 없음 — 높이 축은 「정렬로 놓임」, 폭은 「내용이 정함」 이다. 나머지 항목의 축 분류는 G0 inventory 에서 확정한다. 시안 3차 HTML 은 고치지 않았다.
-- 미구현: SVG consumer, anatomy 연결 registry, 네 kind preview adapter, release manifest/ledger와 자동 gate.
+- 확인 (2026-12-03 보완): dimensional-drawing 의 `SKILL.md` · `dialog-sheet.html` · LICENSE 원문 (§2.4), 시안 3차의 선 표현 (외곽 실선 · 여백 `3 2` · 눈금식 치수선 · 접합 `3 2`). §3.3 의 정렬 · 접합 패턴과 좁은 구간 기준 (숫자 폭 + 4px) 은 시안 4차 (§7) 에 넣어 Chrome 에서 겹침 0 을 확인했다 — 사용자 판정은 아직이다. Button 은 rule 을 읽어 확인했다: 높이는 `minHeight: {size.height.M}`, 세로 여백은 그 높이에서 줄 높이와 테두리를 뺀 값의 절반으로 계산되는 파생값 (`BUTTON_PADDING_BLOCK`), 가로 여백은 높이의 1/2 (`ofHeight(1, 2)`), min-width 없음 — 높이 축은 「정렬로 놓임」, 폭은 「내용이 정함」 이다. 나머지 항목의 축 분류는 G0 inventory 에서 확정한다.- 미구현: SVG consumer, anatomy 연결 registry, 네 kind preview adapter, release manifest/ledger와 자동 gate.
 - UNVERIFIED: 생성된 anatomy 화면의 품질, 전체 항목 coverage, Canvas 공통화 회귀, 최종 번들·성능·사용자 조작. 위 Phase/gate는 구현 후의 검증 계획이다.
