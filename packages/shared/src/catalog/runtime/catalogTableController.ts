@@ -64,7 +64,9 @@ import {
   type CatalogTableServedSlice,
 } from "./tableStateQuery";
 import { catalogScopeSearchFields } from "./scopeSearchFields";
-import { CATALOG_NO_TABLE_STATE } from "./tableState";
+import { CATALOG_NO_TABLE_STATE, catalogTimelineViewOnly } from "./tableState";
+import { ganttTimelineTrackShifts } from "./tableTimelineDates";
+import { resolveScheduleTimeZone } from "../../collections/scheduleSpan";
 import { CatalogFilterScopes } from "./filterScopeSession";
 import {
   catalogFilterBarFieldOps,
@@ -169,6 +171,23 @@ export class CatalogTableController {
    * as its state's `filters` (`tableState` — one tree, never a copy, HC3).
    */
   readonly scopes: CatalogFilterScopes;
+
+  private readonly timelineViewListeners = new Map<string, Set<() => void>>();
+
+  /**
+   * A Gantt's timeline cells follow its axis view here: a pan · zoom (`catalogTimelineViewOnly`)
+   * changes the state and tells these, the Table's columns are not projected again.
+   */
+  subscribeTimelineView(tableId: string, listener: () => void): () => void {
+    let listeners = this.timelineViewListeners.get(tableId);
+    if (!listeners)
+      this.timelineViewListeners.set(tableId, (listeners = new Set()));
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+      if (!listeners.size) this.timelineViewListeners.delete(tableId);
+    };
+  }
 
   /**
    * The scope's lists read their rows again: a Table through its state's read, another list's
@@ -906,14 +925,24 @@ export class CatalogTableController {
     else if (before.pinnedRows !== next.pinnedRows)
       this.readPinnedRows(tableId);
     // (ADR-315 Phase 4 — a column slice: the Table's columns are projected again. Its rows are
-    //  not read — the ones its records were resolved from, HC4.)
+    //  not read — the ones its records were resolved from, HC4. A Gantt's pan · zoom is not one:
+    //  only its timeline cells draw it — unless a day axis's column width moves with it.)
     else if (
       before.ganttTasks !== next.ganttTasks ||
       CATALOG_TABLE_COLUMN_SLICES.some(
-        (slice) => slice !== "columnWidths" && before[slice] !== next[slice],
+        (slice) =>
+          slice !== "columnWidths" &&
+          before[slice] !== next[slice] &&
+          !(
+            slice === "timeline" && this.timelineViewOnly(tableId, before, next)
+          ),
       )
     )
       this.projectTableColumns(tableId);
+    if (before.timeline !== next.timeline)
+      this.timelineViewListeners
+        .get(tableId)
+        ?.forEach((listener) => listener());
     // (RAC's header reads the first sort; the other sorted Columns' marks read the list — a
     //  hidden Column has no header, so the shown ones are told again when one hides or shows:
     //  ADR-315 Phase 4 증분 6.)
@@ -925,6 +954,19 @@ export class CatalogTableController {
       this.echoTableSort(tableId);
     if (before.columnWidths !== next.columnWidths && !this.resizing)
       this.echoTableWidths(tableId);
+  }
+
+  /** A pan · zoom that leaves the Table's columns as they are (`setTableState`). */
+  private timelineViewOnly(
+    tableId: string,
+    before: CatalogTableState,
+    next: CatalogTableState,
+  ): boolean {
+    if (!catalogTimelineViewOnly(before.timeline, next.timeline)) return false;
+    const zone = resolveScheduleTimeZone(
+      this.host.currentRoot?.domInputs.get(tableId)?.props.catalogTimelineZone,
+    );
+    return !ganttTimelineTrackShifts(before.timeline!, next.timeline!, zone);
   }
 
   /** ADR-315 Phase 5 증분 5f — a Table record's rows read again for its pinned rows. */

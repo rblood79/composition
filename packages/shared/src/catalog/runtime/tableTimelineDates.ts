@@ -13,7 +13,8 @@ import {
   SCHEDULE_DAY_MS as DAY,
 } from "../../collections/scheduleSpan";
 
-import { TIMELINE_ZOOM_MIN } from "./tableState";
+import { GANTT_HOUR_TICK_WIDTH } from "../rule/tableTimeline";
+import { TIMELINE_ZOOM_MIN, type TableTimelineState } from "./tableState";
 
 const HOUR = 3_600_000;
 const sunday = new CalendarDate(2024, 1, 7);
@@ -112,6 +113,29 @@ export function ganttDayTrackWidth(
     from = to;
   }
   return Math.ceil((length / shortest) * tickWidth);
+}
+
+/**
+ * Whether moving a day axis changes its column's minimum width (`ganttDayTrackWidth` — a 30-minute
+ * clock change entering or leaving the window). A pan · zoom redraws the timeline cells only; the
+ * Table's columns are projected again just when this is true.
+ */
+export function ganttTimelineTrackShifts(
+  before: TableTimelineState,
+  after: TableTimelineState,
+  zone: string,
+): boolean {
+  if (after.scale !== "day") return false;
+  const anchor = ganttAxisAnchor(
+    after.anchor ?? after.start,
+    after.end,
+    zone,
+    Date.now(),
+  );
+  return (
+    ganttDayTrackWidth(anchor, before.offset, zone, GANTT_HOUR_TICK_WIDTH) !==
+    ganttDayTrackWidth(anchor, after.offset, zone, GANTT_HOUR_TICK_WIDTH)
+  );
 }
 
 /** Navigation follows the anchor's calendar. Ticks, bars and pointer distances follow elapsed time. */

@@ -9,10 +9,9 @@ import { sameScheduleBinding } from "./scheduleEditing";
 import {
   ganttBinding,
   ganttColorWritable,
-  ganttEdits,
+  ganttSceneNow,
   type GanttScene,
 } from "./tableTimelineEditing";
-import { tableTimelineScene } from "./tableTimelineScene";
 
 type Binding = ReturnType<typeof ganttBinding>;
 type Row = Record<string, unknown>;
@@ -100,12 +99,7 @@ export function addGanttTask(
   const tables = session?.tables;
   const title = name.trim();
   if (!table || !tables || !title) return false;
-  const scene = tableTimelineScene(
-    table.props,
-    root.environmentLocale,
-    Date.now(),
-    ganttEdits(runtime, owner),
-  );
+  const scene = ganttSceneNow(root, owner, runtime);
   const binding = ganttBinding(root, owner, runtime);
   if (
     !scene ||

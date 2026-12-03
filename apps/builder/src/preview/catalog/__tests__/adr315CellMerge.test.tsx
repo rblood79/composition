@@ -296,6 +296,34 @@ describe("a Column's same values run together (ADR-315 Phase 6)", () => {
     t.h.view.unmount();
   }, 120_000);
 
+  // 2026-12-03 (Codex 종료 리뷰) — a row edit keeps the window's rows whose data is the same
+  // (`refreshRows(ids, "values")`): the row under an edited row is resolved again too — the edit
+  // may end its run with the row above, the table's last run, so no row of the window merges.
+  it("a virtual Table: an edit that ends the table's only run shows the value of the row under it again", async () => {
+    // 200 rows, every type its own (p1 … p200 T0 … T199) but p3 · p4 both T2: the one run.
+    const users = {
+      ...USERS,
+      mockData: Array.from({ length: 200 }, (_, index) => ({
+        id: `p${index + 1}`,
+        name: `Person${index + 1}`,
+        type: index === 3 ? "T2" : `T${index}`,
+        status: index,
+      })),
+    };
+    const t = await openTable(users, true);
+    await t.merge("type");
+    expect(t.cellOf(t.windowRows().get(3)!, "type").merged).toBe(true);
+    act(() => {
+      t.h.session.updateMany("users", [{ key: "p3", fields: { type: "Z" } }]);
+    });
+    await settle();
+    const rows = t.windowRows();
+    expect(t.cellOf(rows.get(2)!, "type").merged).toBe(false);
+    expect(t.cellOf(rows.get(3)!, "type").merged).toBe(false);
+    expect(t.errors).not.toHaveBeenCalled();
+    t.h.view.unmount();
+  }, 120_000);
+
   it("a virtual Table: its window's first row shows its value; a window move draws the rows at its old edge again", async () => {
     // 250 rows, type T0 … T9 in runs of 25 (p1 … p25 T0, p26 … p50 T1 …).
     const users = {

@@ -90,6 +90,26 @@ const clampTimelineZoom = (zoom: number) =>
 export const tableTimelineZoomStep = (zoom: number, direction: 1 | -1) =>
   clampTimelineZoom(zoom + direction * TIMELINE_ZOOM_STEP);
 
+/**
+ * Whether a timeline write only moves or zooms the axis (its `offset` · `zoom`): the timeline cells
+ * draw it from the state (`useGanttScene`), the Table's columns stay. A first write (no state yet)
+ * is not one — the record's axis was read from the author's values.
+ */
+export function catalogTimelineViewOnly(
+  before: TableTimelineState | undefined,
+  after: TableTimelineState | undefined,
+): boolean {
+  if (!before || !after || before === after) return false;
+  const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
+  for (const key of keys) {
+    if (key === "offset" || key === "zoom") continue;
+    const a = before[key as keyof TableTimelineState];
+    const b = after[key as keyof TableTimelineState];
+    if (a !== b && JSON.stringify(a) !== JSON.stringify(b)) return false;
+  }
+  return true;
+}
+
 export interface CatalogTableState {
   /** Tasks entered in an unbound running Gantt, scoped to this session like its schedule edits. */
   readonly ganttTasks?: readonly GanttTaskItem[];

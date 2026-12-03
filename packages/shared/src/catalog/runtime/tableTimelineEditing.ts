@@ -39,6 +39,30 @@ export const ganttEdits = (
   owner: string,
 ) => runtime?.overrideOf(owner)?.ganttEdits as GanttEdits | undefined;
 
+/**
+ * The scene a running Gantt draws now (`useGanttScene`): the record's source at the axis view its
+ * table state holds — a pan does not project the record again, so a bar it brought into view is
+ * only in this one. An edit is checked against what is drawn.
+ */
+export function ganttSceneNow(
+  root: CatalogCompositionRoot,
+  owner: string,
+  runtime: CatalogDomRuntime | undefined,
+  edits = ganttEdits(runtime, owner),
+) {
+  const table = root.domInputs.get(owner);
+  return (
+    table &&
+    tableTimelineScene(
+      table.props,
+      root.environmentLocale,
+      Date.now(),
+      edits,
+      runtime?.schedule?.tables?.tableState(owner).timeline,
+    )
+  );
+}
+
 export function ganttDraft(
   task: TimelineTask,
   zone: string,
@@ -275,14 +299,7 @@ export function saveGanttTask(
 ) {
   const ownerNode = root.domInputs.get(owner);
   const local = ganttEdits(runtime, owner);
-  const scene =
-    ownerNode &&
-    tableTimelineScene(
-      ownerNode.props,
-      root.environmentLocale,
-      Date.now(),
-      local,
-    );
+  const scene = ganttSceneNow(root, owner, runtime, local);
   const bar = scene?.bars.get(key);
   if (
     draft.rejected ||
@@ -523,9 +540,7 @@ export function createGanttSchedule(
 ) {
   const table = root.domInputs.get(owner);
   const edits = ganttEdits(runtime, owner);
-  const scene =
-    table &&
-    tableTimelineScene(table.props, root.environmentLocale, Date.now(), edits);
+  const scene = ganttSceneNow(root, owner, runtime, edits);
   const binding = ganttBinding(root, owner, runtime);
   if (!scene || scene.readOnly || !sameScheduleBinding(opened, binding))
     return false;
@@ -679,9 +694,7 @@ export function deleteGanttSchedule(
 ) {
   const table = root.domInputs.get(owner);
   const edits = ganttEdits(runtime, owner);
-  const scene =
-    table &&
-    tableTimelineScene(table.props, root.environmentLocale, Date.now(), edits);
+  const scene = ganttSceneNow(root, owner, runtime, edits);
   const bar = scene?.bars.get(original.key);
   const binding = ganttBinding(root, owner, runtime);
   if (

@@ -12,6 +12,7 @@ import {
   ganttBinding,
   ganttDraft,
   saveGanttTask,
+  deleteGanttSchedule,
 } from "../../../../../../packages/shared/src/catalog/runtime/tableTimelineEditing";
 import { CatalogCalendarHeading } from "../../../../../../packages/shared/src/catalog/runtime/domBinding.components";
 import {
@@ -27,8 +28,30 @@ import { catalogPaletteInsertCommand } from "../../../builder/catalogRuntime/pal
 import { catalogBindingRef } from "../../../builder/catalogRuntime/dataBinding";
 import { catalogBindingCommand } from "../../../builder/catalogRuntime/dataBindingCommand";
 import type { NodeId } from "../../../../../../packages/shared/src/catalog/document/types";
+import type { CatalogCompositionRoot } from "../../../../../../packages/shared/src/catalog/runtime/compositionRoot";
 import type { CatalogConsumerNode } from "../../../../../../packages/shared/src/catalog/runtime/compositionRoot";
 import { openAdr280Preview } from "./support/adr280Harness";
+
+// Counts the Gantt toolbar's control wiring (`withRuntime` called from `ganttNavigation.components` —
+// once per control a toolbar render draws). The original runs.
+const toolbarWires = vi.hoisted(() => ({ count: 0 }));
+vi.mock(
+  "../../../../../../packages/shared/src/catalog/runtime/domBinding.runtime",
+  async (importOriginal) => {
+    const original =
+      await importOriginal<
+        typeof import("../../../../../../packages/shared/src/catalog/runtime/domBinding.runtime")
+      >();
+    return {
+      ...original,
+      withRuntime: (...args: Parameters<typeof original.withRuntime>) => {
+        if (new Error().stack?.includes("ganttNavigation.components"))
+          toolbarWires.count += 1;
+        return original.withRuntime(...args);
+      },
+    };
+  },
+);
 
 async function openGantt(
   count = 1,
@@ -794,6 +817,103 @@ describe("Collection에 연결한 Gantt", () => {
       vi.restoreAllMocks();
     }
   }, 15000);
+  // 2026-12-03: the off days, minor ticks and row divider were nine elements in every row's cell —
+  // restyled at each row a scroll brought in. A body cell draws them as its track's background.
+  it("본문 칸은 주말·눈금·행 구분선을 요소 없이 그린다", async () => {
+    const { h } = await openGantt(3);
+    try {
+      await h.view.findByRole("button", { name: /Release.*50%/ });
+      const cells = [
+        ...h.view.container.querySelectorAll<HTMLElement>(
+          '[data-gantt-part="cell"]',
+        ),
+      ];
+      expect(cells.length).toBe(3);
+      for (const cell of cells) {
+        const decor = [...cell.children].filter(
+          (el) =>
+            el.getAttribute("aria-hidden") === "true" &&
+            !el.matches("[data-gantt-today],[data-gantt-link]"),
+        );
+        expect(decor).toEqual([]);
+      }
+    } finally {
+      h.view.unmount();
+      vi.restoreAllMocks();
+    }
+  }, 15000);
+  // 2026-12-03: a drop wrote one row and re-read every bound list of the page (`refreshRows()` with
+  // no collection — 400 ms at 4x CPU in the production build with a second 950-row Table on it).
+  it("작업 한 행을 고치면 그 collection 을 읽는 목록만 다시 읽는다", async () => {
+    const { h } = await openGantt(3);
+    try {
+      await h.view.findByRole("button", { name: /Release.*50%/ });
+      const root = (
+        h.session as unknown as { currentRoot: CatalogCompositionRoot }
+      ).currentRoot;
+      const refresh = vi.spyOn(root, "refreshRows");
+      act(() => {
+        h.session.updateMany("project-tasks", [
+          { key: "release", fields: { percent: 60 } },
+        ]);
+      });
+      expect(refresh).toHaveBeenCalledTimes(1);
+      expect([...(refresh.mock.calls[0]![0] ?? ["every list"])]).toEqual([
+        "data:collection:project-tasks",
+      ]);
+      await h.view.findByRole("button", { name: /Release.*60%/ });
+    } finally {
+      h.view.unmount();
+      vi.restoreAllMocks();
+    }
+  }, 15000);
+  // …and of those rows only the one written is resolved again: the others keep their records.
+  it("작업 한 행을 고치면 창의 다른 행 record 는 그대로 둔다", async () => {
+    const { h } = await openGantt(200);
+    try {
+      await h.view.findByRole("button", { name: /Release.*50%/ });
+      const root = (
+        h.session as unknown as { currentRoot: CatalogCompositionRoot }
+      ).currentRoot;
+      const rowRecords = () =>
+        new Map(
+          [...root.domInputs.values()]
+            .filter((record) => record.rowIndex !== undefined)
+            .map((record) => [record.id, record] as const),
+        );
+      const before = rowRecords();
+      expect(before.size).toBeGreaterThan(20);
+      act(() => {
+        h.session.updateMany("project-tasks", [
+          { key: "r5", fields: { percent: 70 } },
+        ]);
+      });
+      await h.view.findByRole("button", { name: /Task 5.*70%/ });
+      const after = rowRecords();
+      const resolved = [...after].filter(
+        ([id, record]) => before.get(id) !== record,
+      );
+      expect(after.size).toBe(before.size);
+      expect(resolved.map(([, record]) => record.rowIndex)).toEqual([6]);
+    } finally {
+      h.view.unmount();
+      vi.restoreAllMocks();
+    }
+  }, 15000);
+  // A window move changes the record's timeline source (its rows), not the view the toolbar draws.
+  it("행 창이 움직여도 툴바 컨트롤은 다시 그리지 않는다", async () => {
+    const { h, showRows, window } = await openGantt(200);
+    try {
+      await h.view.findByRole("button", { name: /Release.*50%/ });
+      toolbarWires.count = 0;
+      act(() => showRows(window().owner, 40, 50, 200));
+      await waitFor(() => expect(window().start).toBeGreaterThan(0));
+      expect(toolbarWires.count).toBe(0);
+    } finally {
+      h.view.unmount();
+      vi.restoreAllMocks();
+    }
+  }, 15000);
   it("200행 창을 옮기면 겹치는 막대와 창 위아래의 의존선을 보존한다", async () => {
     const { h, showRows, table, window } = await openGantt(200);
     try {
@@ -873,6 +993,154 @@ describe("Collection에 연결한 Gantt", () => {
         ).toMatchObject({ start: panned.anchor, offset: panned.offset }),
       );
       expect(h.session.tables.tableState(first.id).timeline).toEqual(panned);
+    } finally {
+      h.view.unmount();
+      vi.restoreAllMocks();
+    }
+  }, 15000);
+  // 2026-12-03 user report (Gantt is slow next to ReUI): every wheel step projected the Table's
+  // columns again — the whole Table resolved (1,033 of 1,057 ms in a pan's profile).
+  it("가로 이동 · 확대는 표 열을 다시 투영하지 않고 시간축 칸만 다시 그린다", async () => {
+    const { h, table, remembered } = await openGantt(3);
+    try {
+      await h.view.findByRole("button", { name: /Release.*50%/ });
+      const id = table().id;
+      const axis = {
+        scale: "week",
+        start: "2026-11-22",
+        end: "2026-11-29",
+        zoom: 1,
+      } as const;
+      act(() => h.session.tables.setTableState(id, { timeline: axis }));
+      await waitFor(() =>
+        expect(
+          JSON.parse(String(table().props.catalogTimelineSource)).start,
+        ).toBe(axis.start),
+      );
+      const barLeft = () =>
+        h.view.getByRole("button", { name: /Release.*50%/ }).style.left;
+      const resting = barLeft();
+      const project = vi.spyOn(
+        h.session.tables as unknown as {
+          projectTableColumns(tableId: string): void;
+        },
+        "projectTableColumns",
+      );
+      const record = table();
+      act(() =>
+        h.session.tables.setTableState(id, {
+          timeline: { ...axis, offset: 86_400_000 },
+        }),
+      );
+      act(() =>
+        h.session.tables.setTableState(id, {
+          timeline: { ...axis, offset: 86_400_000, zoom: 2 },
+        }),
+      );
+      expect(project).not.toHaveBeenCalled();
+      expect(table()).toBe(record);
+      await waitFor(() => expect(barLeft()).not.toBe(resting));
+      const stored = [...remembered.values()].map((v) => JSON.parse(v));
+      expect(
+        stored.some(
+          (value) =>
+            value[id]?.timeline?.offset === 86_400_000 &&
+            value[id]?.timeline?.zoom === 2,
+        ),
+      ).toBe(true);
+      // A change of what the columns show projects them, the axis at the view the cells drew.
+      act(() =>
+        h.session.tables.setTableState(id, {
+          timeline: {
+            ...axis,
+            offset: 86_400_000,
+            zoom: 2,
+            barLabel: "outside",
+          },
+        }),
+      );
+      expect(project).toHaveBeenCalledTimes(1);
+      expect(
+        JSON.parse(String(table().props.catalogTimelineSource)),
+      ).toMatchObject({ offset: 86_400_000, zoom: 2 });
+    } finally {
+      h.view.unmount();
+      vi.restoreAllMocks();
+    }
+  }, 15000);
+  // Codex stop review 2026-12-03: the edit paths read the record's axis — a bar a pan brought into
+  // view was not in it, and its save · delete were refused.
+  it("가로 이동으로 보이게 된 막대도 편집을 저장하고 일정을 지운다", async () => {
+    const { h, table } = await openGantt();
+    try {
+      await h.view.findByRole("button", { name: /Release.*50%/ });
+      const id = table().id;
+      const later = {
+        scale: "week",
+        start: "2026-12-06",
+        end: "2026-12-13",
+        zoom: 1,
+      } as const;
+      act(() => h.session.tables.setTableState(id, { timeline: later }));
+      await waitFor(() =>
+        expect(
+          h.view.queryByRole("button", { name: /Release.*50%/ }),
+        ).toBeNull(),
+      );
+      act(() =>
+        h.session.tables.setTableState(id, {
+          timeline: { ...later, offset: -14 * 86_400_000 },
+        }),
+      );
+      await h.view.findByRole("button", { name: /Release.*50%/ });
+      const opened = ganttBinding(h.session.root!, id, h.runtime);
+      const draft = ganttDraft(
+        {
+          key: "release",
+          storeKey: "release",
+          title: "Release",
+          start: "2026-11-23",
+          end: "2026-11-26",
+          progress: 50,
+        },
+        "UTC",
+      )!;
+      let saved = false;
+      act(() => {
+        saved = saveGanttTask(
+          h.session.root!,
+          id,
+          h.runtime,
+          "release",
+          opened,
+          draft,
+          { ...draft, title: "Release moved" },
+        );
+      });
+      expect(saved).toBe(true);
+      await waitFor(() =>
+        expect(h.session.collectionItems("project-tasks")[0]).toMatchObject({
+          name: "Release moved",
+        }),
+      );
+      const bar = tableTimelineScene(
+        table().props,
+        "en-US",
+        Date.now(),
+        undefined,
+        h.session.tables.tableState(id).timeline,
+      )!.bars.get("release")!;
+      let removed = false;
+      act(() => {
+        removed = deleteGanttSchedule(
+          h.session.root!,
+          id,
+          h.runtime,
+          bar,
+          opened,
+        );
+      });
+      expect(removed).toBe(true);
     } finally {
       h.view.unmount();
       vi.restoreAllMocks();

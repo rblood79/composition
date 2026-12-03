@@ -28,6 +28,50 @@ afterAll(() => {
   vi.useRealTimers();
 });
 
+/** Splits a computed background list at its top-level commas. */
+const topLevel = (list: string) => {
+  const parts: string[] = [];
+  let depth = 0,
+    from = 0;
+  for (let i = 0; i < list.length; i++) {
+    if (list[i] === "(") depth++;
+    else if (list[i] === ")") depth--;
+    else if (list[i] === "," && depth === 0) {
+      parts.push(list.slice(from, i).trim());
+      from = i + 1;
+    }
+  }
+  parts.push(list.slice(from).trim());
+  return parts;
+};
+/** Two values of a background size · position, each kept whole (a `calc()` has spaces). */
+const pair = (value: string) => {
+  const [a, b] = topLevel(value.replace(/\s+(?![^(]*\))/g, ","));
+  return [a!, b ?? a!] as const;
+};
+const backgroundLayers = (el: HTMLElement) => {
+  const style = getComputedStyle(el);
+  const images = topLevel(style.backgroundImage),
+    sizes = topLevel(style.backgroundSize),
+    positions = topLevel(style.backgroundPosition);
+  return images.map((image, i) => ({
+    image,
+    size: pair(sizes[i]!),
+    position: pair(positions[i]!),
+  }));
+};
+const length = (value: string, total: number) =>
+  value.endsWith("%") ? (parseFloat(value) / 100) * total : parseFloat(value);
+/** A background position: `p%` places p % of the layer at p % of the box (+ any px). */
+const offset = (value: string, total: number, size: number) => {
+  const percent = /(-?[\d.e+-]+)%/.exec(value),
+    px = /(-?[\d.e+-]+)px/.exec(value);
+  return (
+    (percent ? (parseFloat(percent[1]!) / 100) * (total - size) : 0) +
+    (px ? parseFloat(px[1]!) : 0)
+  );
+};
+
 describe("ADR-323 G6 Gantt 시간축", () => {
   it("0.5배의 11:30 전체 문자열이 DOM과 Canvas의 같은 눈금 안에 들어간다", async () => {
     const zone = "Australia/Lord_Howe",
@@ -195,23 +239,62 @@ describe("ADR-323 G6 Gantt 시간축", () => {
             (s): s is Extract<typeof s, { type: "rect" }> =>
               s.type === "rect" && s.fill === "{color.neutral-subtle}",
           );
-          const weekends = Array.from(
-            host.querySelectorAll("[data-gantt-weekend]"),
-          );
           const hatches = shapes.filter((shape) => shape.type === "gradient");
-          expect(hatches).toHaveLength(header ? 0 : weekends.length);
-          expect(weekends.length).toBe(weekendRects.length);
-          if (scale === "day" || scale === "week")
-            expect(weekends.length).toBeGreaterThan(0);
-          weekends.forEach((el, i) => {
-            const box = el.getBoundingClientRect(),
-              rect = weekendRects[i]!;
-            const image = getComputedStyle(el).backgroundImage;
-            if (header) expect(image).toBe("none");
-            else {
-              expect(image).toContain("repeating-linear-gradient(135deg");
-              expect(image).toMatch(/5px.*6px/);
-              const hatch = hatches[i]!;
+          if (header) {
+            const weekends = Array.from(
+              host.querySelectorAll("[data-gantt-weekend]"),
+            );
+            expect(hatches).toHaveLength(0);
+            expect(weekends.length).toBe(weekendRects.length);
+            if (scale === "day" || scale === "week")
+              expect(weekends.length).toBeGreaterThan(0);
+            weekends.forEach((el, i) => {
+              const box = el.getBoundingClientRect(),
+                rect = weekendRects[i]!;
+              expect(getComputedStyle(el).backgroundImage).toBe("none");
+              if (rect.type === "rect") {
+                expect(rect.fillAlpha).toBe(0.4);
+                near(box.left - start.left, rect.x);
+                near(box.width, Number(rect.width));
+                near(box.top - start.top, rect.y);
+                near(box.height, Number(rect.height));
+              }
+            });
+          } else {
+            // A body cell draws its off days, minor ticks and divider as its track's background
+            // layers (`ganttTrackBackground`): each layer's box is read from the computed style.
+            const track = host.querySelector<HTMLElement>(
+              "[data-gantt-part=cell]",
+            )!;
+            expect(track.querySelector("[data-gantt-weekend]")).toBeNull();
+            const layers = backgroundLayers(track);
+            const boxOf = (layer: (typeof layers)[number]) => {
+              const w = length(layer.size[0], width),
+                h = length(layer.size[1], height);
+              return {
+                x: offset(layer.position[0], width, w),
+                y: offset(layer.position[1], height, h),
+                width: w,
+                height: h,
+              };
+            };
+            const hatchLayers = layers.filter((l) =>
+              l.image.startsWith("repeating-linear-gradient(135deg"),
+            );
+            const tintLayers = layers.filter(
+              (l, i) => i > 0 && layers[i - 1]!.image.startsWith("repeating"),
+            );
+            expect(hatches).toHaveLength(weekendRects.length);
+            expect(hatchLayers.length).toBe(weekendRects.length);
+            if (scale === "day" || scale === "week")
+              expect(hatchLayers.length).toBeGreaterThan(0);
+            hatchLayers.forEach((layer, i) => {
+              const rect = weekendRects[i]!,
+                hatch = hatches[i]!;
+              expect(layer.image).toMatch(/5px.*6px/);
+              expect(tintLayers[i]!.image).toMatch(/\/ 0\.25\)/);
+              const box = boxOf(layer);
+              expect(boxOf(tintLayers[i]!)).toEqual(box);
               expect(hatch).toMatchObject({
                 x: rect.x,
                 y: rect.y,
@@ -232,15 +315,44 @@ describe("ADR-323 G6 Gantt 시간축", () => {
                 [5 / 6, 0.35],
                 [1, 0.35],
               ]);
-            }
-            if (rect.type === "rect") {
-              expect(rect.fillAlpha).toBe(header ? 0.4 : 0.25);
-              near(box.left - start.left, rect.x);
-              near(box.width, Number(rect.width));
-              near(box.top - start.top, rect.y);
-              near(box.height, Number(rect.height));
-            }
-          });
+              if (rect.type === "rect") {
+                expect(rect.fillAlpha).toBe(0.25);
+                near(box.x, rect.x);
+                near(box.width, Number(rect.width));
+                near(box.y, rect.y);
+                near(box.height, Number(rect.height));
+              }
+            });
+            // Minor ticks: 1px lines at the Canvas stroke's x; the divider: the bottom 1px row.
+            const tickLines = shapes.filter(
+              (s): s is Extract<typeof s, { type: "line" }> =>
+                s.type === "line" && s.strokeAlpha === 0.4,
+            );
+            const tickLayers = layers.filter((l) => l.size[0] === "1px");
+            expect(tickLayers.length).toBe(tickLines.length);
+            expect(tickLines.length).toBeGreaterThan(0);
+            tickLayers.forEach((layer, i) => {
+              const box = boxOf(layer);
+              // (Exact: a percentage alone would put the line at x·(W − 1) — off by up to 1px.)
+              expect(Math.abs(box.x - Number(tickLines[i]!.x1))).toBeLessThan(
+                0.5,
+              );
+              expect(box.height).toBe(height);
+            });
+            const divider = layers.filter((l) => l.size[1] === "1px");
+            const dividerShapes = shapes.filter(
+              (s) =>
+                s.type === "rect" &&
+                s.height === 1 &&
+                s.width === width &&
+                s.fill === "{color.border}",
+            );
+            expect(divider.length).toBe(dividerShapes.length);
+            divider.forEach((layer) => {
+              const box = boxOf(layer);
+              expect(box).toEqual({ x: 0, y: height - 1, width, height: 1 });
+            });
+          }
           if (header) {
             const rows = Array.from(
               host.querySelectorAll("[data-gantt-header-row]"),
@@ -688,7 +800,13 @@ describe("ADR-323 G6 Gantt 시간축", () => {
               handlersOf: () => ({}),
               overrideOf: () => undefined,
               subscribe: () => () => {},
-              schedule: { tables: { setTableState: () => {} } },
+              schedule: {
+                tables: {
+                  setTableState: () => {},
+                  tableState: () => ({}),
+                  subscribeTimelineView: () => () => {},
+                },
+              },
             } as never,
             part: "later",
             header: false,

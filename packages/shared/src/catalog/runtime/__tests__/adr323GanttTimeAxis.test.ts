@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { GANTT_HOUR_TICK_WIDTH, ganttTickText } from "../../rule/tableTimeline";
-import { ganttDayTrackWidth, ganttTimeAxis } from "../tableTimelineDates";
+import {
+  ganttDayTrackWidth,
+  ganttTimeAxis,
+  ganttTimelineTrackShifts,
+} from "../tableTimelineDates";
 import { tableTimelineScene } from "../tableTimelineScene";
 import { dragGanttDraft, ganttDraft } from "../tableTimelineEditing";
 import type { DateAxisScale } from "@composition/rendering/schedule/dateAxis";
@@ -68,6 +72,50 @@ describe("ReUI의 달력 기간과 눈금", () => {
       }
     },
   );
+  it("하루 축을 30분 시계 변경일로 옮길 때만 시간축 열의 최소 너비가 바뀐다", () => {
+    const view = {
+      scale: "day",
+      start: "2026-10-01",
+      end: "2026-10-02",
+      zoom: 0.5,
+    } as const;
+    const pan = (offset: number, zone: string) =>
+      ganttTimelineTrackShifts(
+        { ...view, offset: 0 },
+        { ...view, offset },
+        zone,
+      );
+    expect(pan(3_600_000, "Australia/Lord_Howe")).toBe(false);
+    expect(pan(3 * DAY, "Australia/Lord_Howe")).toBe(true);
+    expect(pan(3 * DAY, "UTC")).toBe(false);
+    expect(
+      ganttTimelineTrackShifts(
+        { ...view, scale: "week", offset: 0 },
+        { ...view, scale: "week", offset: 3 * DAY },
+        "Australia/Lord_Howe",
+      ),
+    ).toBe(false);
+  });
+  it("실행 중 이동한 view 로 그리고, 기록의 view 는 이동하는 동안 같은 scene 으로 남는다", () => {
+    const props = {
+      catalogTimelineZone: "UTC",
+      catalogTimelineSource: JSON.stringify({
+        scale: "week",
+        start: "2026-11-22",
+        rows: [],
+      }),
+    };
+    const now = Date.parse("2026-11-24T12:00:00Z");
+    const recorded = tableTimelineScene(props, "en-US", now);
+    for (let step = 1; step <= 6; step++) {
+      const moved = tableTimelineScene(props, "en-US", now, undefined, {
+        offset: step * DAY,
+        zoom: 1,
+      });
+      expect(moved!.view.offset).toBe(step * DAY);
+      expect(tableTimelineScene(props, "en-US", now)).toBe(recorded);
+    }
+  });
   it("주 시작, 월 길이, 분기 머리글을 달력에서 구한다", () => {
     expect(axisAt("week", "2028-02-29", "UTC", "de-DE").axis.start).toBe(
       Date.parse("2028-02-28"),

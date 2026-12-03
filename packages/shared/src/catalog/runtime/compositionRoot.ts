@@ -1008,8 +1008,45 @@ interface ConsumePlan {
   >;
 }
 type Notice = { readonly id: string; readonly record?: CatalogConsumerNode };
+/**
+ * The keys of the rows `next` reads differently from `last` (a row, its fields, its place among its
+ * siblings' keys — not its child rows, compared themselves) into `changed`: a row edit's refresh
+ * (`refreshRows(ids, "values")`) keeps the other rows' records. Every key, with no `last`.
+ */
+function catalogChangedRowKeys(
+  last: readonly CatalogBoundRow[] | undefined,
+  next: readonly CatalogBoundRow[] | undefined,
+  changed: Set<string>,
+): void {
+  // (A row JSON cannot write — a BigInt — reads as changed: resolved again.)
+  let unread = 0;
+  const text = (value: unknown) => {
+    try {
+      return JSON.stringify(value);
+    } catch {
+      return `unread ${(unread += 1)}`;
+    }
+  };
+  const flat = (rows: readonly CatalogBoundRow[] | undefined) => {
+    const out = new Map<string, string>();
+    const visit = (list: readonly CatalogBoundRow[]) => {
+      for (const row of list) {
+        const { children, ...own } = row;
+        out.set(row.key, text([own, children?.map((child) => child.key)]));
+        if (children) visit(children);
+      }
+    };
+    if (rows) visit(rows);
+    return out;
+  };
+  const before = flat(last),
+    after = flat(next);
+  for (const [key, value] of after)
+    if (before.get(key) !== value) changed.add(key);
+  for (const key of before.keys()) if (!after.has(key)) changed.add(key);
+}
 /** What a refresh outside a step does with the rows read (`CatalogCompositionRoot.rowRefresh`). */
-type CatalogRowRefresh = "rows" | "window" | "reorder" | "columns";
+type CatalogRowRefresh = "rows" | "window" | "reorder" | "columns" | "values";
 type PageFrameRect = {
   readonly x: number;
   readonly y: number;
@@ -2466,10 +2503,17 @@ export class CatalogCompositionRoot {
     | undefined;
   private rowsKeptIds: Set<string> | undefined;
   /**
+   * A `values` refresh being planned: the keys of the rows whose data the read changed (any list's —
+   * a key two lists share is resolved again in both). A row of one of these keys is not kept.
+   */
+  private rowsChanged: Set<string> | undefined;
+  /**
    * What a refresh outside a step (`refreshSources`) does with the rows: `rows` reads them again ·
    * `window` (`moveRowWindow`) keeps the records of the rows that stay and reads nothing again ·
    * `reorder` (`reorderRows` — another order · other rows, the same data) keeps them but reads
-   * again · `columns` (`reprojectColumns` — the columns changed, no row did) reads the rows read last.
+   * again · `columns` (`reprojectColumns` — the columns changed, no row did) reads the rows read last
+   * · `values` (a row edit — `refreshRows(ids, "values")`) reads them again and keeps the rows at
+   * their place whose data is the same.
    */
   private rowRefresh: CatalogRowRefresh = "rows";
   /** The rows each list binding read last (owner · kind · path) — a window move reads these. */
@@ -2674,6 +2718,12 @@ export class CatalogCompositionRoot {
                 : undefined;
             if (held) return held;
             const result = rows(binding, kind, ownerId, instancePath, sort);
+            if (this.rowsChanged)
+              catalogChangedRowKeys(
+                this.rowsRead.get(read),
+                result,
+                this.rowsChanged,
+              );
             if (result) this.rowsRead.set(read, result);
             else this.rowsRead.delete(read);
             return result;
@@ -3194,7 +3244,10 @@ export class CatalogCompositionRoot {
    * root). Journaled and delivered like a step; the document revision does not move. Returns the
    * subscriber errors.
    */
-  refreshRows(collectionIds?: ReadonlySet<string>): unknown[] {
+  refreshRows(
+    collectionIds?: ReadonlySet<string>,
+    mode: "rows" | "values" = "rows",
+  ): unknown[] {
     // The graph already indexes collection -> authored binding owners. Avoid walking every
     // resolved source merely to discover the same owners on a large document.
     const sources = collectionIds
@@ -3204,7 +3257,7 @@ export class CatalogCompositionRoot {
             this.isBindingOwner(id),
           ),
         );
-    return this.refreshSources(sources) ?? [];
+    return this.refreshSources(sources, mode) ?? [];
   }
   /**
    * ADR-310 Phase 7 — re-resolve the records of `ids` (document node ids) outside a step: a paged
@@ -3274,6 +3327,7 @@ export class CatalogCompositionRoot {
       ? {
           ...window,
           kept: (index, key) => {
+            if (this.rowsChanged?.has(key)) return false;
             const id =
               held.keys[index] === key ? held.ids.get(index) : undefined;
             if (id === undefined) return false;
@@ -3350,16 +3404,18 @@ export class CatalogCompositionRoot {
   ): unknown[] | undefined {
     this.rowRefresh = mode;
     try {
-      if (mode === "window" || mode === "reorder") {
+      if (mode === "window" || mode === "reorder" || mode === "values") {
         this.rowsKept = new Map();
         this.rowsKeptIds = new Set();
       }
+      if (mode === "values") this.rowsChanged = new Set();
       let plan: ConsumePlan;
       try {
         plan = this.planBindingOwners(sources);
       } finally {
         this.rowsKept = undefined;
         this.rowsKeptIds = undefined;
+        this.rowsChanged = undefined;
       }
       if (!plan.roots.length) return undefined;
       this.undoLog = [];

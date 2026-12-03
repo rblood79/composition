@@ -130,6 +130,91 @@ async function openTable(bound = true) {
 }
 
 describe("a Table's group rows (ADR-315 Phase 5)", () => {
+  // 2026-12-03 — a row edit keeps the window's rows whose data is the same (`refreshRows(ids,
+  // "values")`): a group row's aggregate is its data too, so it follows its member's edit.
+  it("a row edit in a virtual grouped Table: its group row's aggregate follows, an untouched row keeps its record", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const h = await openAdr280Preview(["Table"]);
+    act(() => {
+      h.session.receive({
+        type: "CATALOG_DATA",
+        version: 1,
+        collections: [
+          {
+            ...USERS,
+            mockData: Array.from({ length: 200 }, (_, index) => ({
+              id: `p${index + 1}`,
+              name: `Person${index + 1}`,
+              type: index % 2 ? "B" : "A",
+              status: 1,
+            })),
+          },
+        ],
+        variables: [],
+        apiEndpoints: [],
+      } as never);
+    });
+    vi.spyOn(h.session, "showRows").mockImplementation(() => {});
+    const id = h.ids[0] as NodeId;
+    h.workspace.execute(
+      catalogBindingCommand(
+        [{ kind: "node", id }],
+        catalogBindingRef({
+          source: "dataTable",
+          collectionId: "users",
+          name: "Users",
+        })!,
+      ),
+    );
+    h.workspace.execute(setRowDisplay(id, { mode: "virtual" }));
+    h.flush();
+    await settle();
+    const root = () => h.session.root!;
+    const table = () =>
+      [...root().domInputs.values()].find(
+        (record) => record.ruleId === "Table",
+      )!;
+    const status = table()
+      .children.map((child) => root().domInputs.get(child))
+      .find((record) => record?.ruleId === "TableHeader")!
+      .children.map((child) => root().domInputs.get(child)!)
+      .find((record) => record.props.key === "status")!;
+    h.workspace.execute(
+      setFields({
+        targets: [h.workspace.positionOfRecord(status.id)!.target],
+        props: { aggregate: { kind: "set", value: "sum" } },
+      }),
+    );
+    h.flush();
+    await settle();
+    act(() =>
+      h.session.tables.setTableState(table().id, {
+        grouping: ["type"],
+        expandedKeys: ['group:["A"]', 'group:["B"]'],
+      }),
+    );
+    await settle();
+    const rowRecord = (key: string) =>
+      [...root().domInputs.values()].find(
+        (record) => record.bindingId === "row" && record.props.id === key,
+      );
+    const sumOf = (value: string) =>
+      [...h.view.container.querySelectorAll('[role="row"]')].find((row) =>
+        (row.textContent ?? "").startsWith(`${value} (100)`),
+      )?.textContent;
+    expect(sumOf("A")).toMatch(/100$/);
+    const held = rowRecord("p3");
+    expect(held).toBeDefined();
+    act(() => {
+      h.session.updateMany("users", [{ key: "p1", fields: { status: 51 } }]);
+    });
+    await settle();
+    expect(sumOf("A")).toMatch(/150$/);
+    expect(rowRecord("p3")).toBe(held);
+    h.view.unmount();
+  }, 120_000);
+
   it("groups by a Column: a group row per value (value · count · aggregates), collapsed; opening it reads its rows nested", async () => {
     const t = await openTable();
     // 「Status」 sums the group's rows — Eun's empty status is no number.
@@ -160,9 +245,9 @@ describe("a Table's group rows (ADR-315 Phase 5)", () => {
       "false",
     ]);
     // (The grouped Column is RAC's `treeColumn`: its cells hold the expand button.)
-    expect(
-      t.h.view.container.querySelectorAll('[slot="chevron"]').length,
-    ).toBe(2);
+    expect(t.h.view.container.querySelectorAll('[slot="chevron"]').length).toBe(
+      2,
+    );
     // Open B: its rows under it, one level down.
     act(() => {
       fireEvent.click(
@@ -194,7 +279,9 @@ describe("a Table's group rows (ADR-315 Phase 5)", () => {
       "Eun",
     ]);
     expect(
-      t.errors.mock.calls.filter((call) => /Cell count|column count/i.test(String(call[0]))),
+      t.errors.mock.calls.filter((call) =>
+        /Cell count|column count/i.test(String(call[0])),
+      ),
     ).toEqual([]);
     t.h.view.unmount();
   }, 120_000);
@@ -209,15 +296,13 @@ describe("a Table's group rows (ADR-315 Phase 5)", () => {
     );
     t.h.flush();
     await settle();
-    expect(t.dom().rows.map((cells) => cells.find((cell) => cell.includes("(")))).toEqual([
-      "B (2)",
-      "A (3)",
-    ]);
+    expect(
+      t.dom().rows.map((cells) => cells.find((cell) => cell.includes("("))),
+    ).toEqual(["B (2)", "A (3)"]);
     await t.set({ sort: [{ column: "type", direction: "ascending" }] });
-    expect(t.dom().rows.map((cells) => cells.find((cell) => cell.includes("(")))).toEqual([
-      "A (3)",
-      "B (2)",
-    ]);
+    expect(
+      t.dom().rows.map((cells) => cells.find((cell) => cell.includes("("))),
+    ).toEqual(["A (3)", "B (2)"]);
     // The reader's 「not grouped」 over the author's grouping.
     await t.set({ grouping: [] });
     expect(t.h.session.tables.tableState(t.table().id).grouping).toEqual([]);

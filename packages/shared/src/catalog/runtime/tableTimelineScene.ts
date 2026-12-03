@@ -27,15 +27,20 @@ import type { TimelineTableSource } from "../resolution/tableTimelineSource";
 import { timelineLineSegments } from "./tableTimelineLinks";
 import type { TimelineTask } from "../resolution/tableTimelineSource";
 export type GanttEdits = Readonly<Record<string, Partial<TimelineTask>>>;
-const memory = new WeakMap<
-  object,
-  {
-    day: number;
-    locale: string;
-    edits?: GanttEdits;
-    scene: ReturnType<typeof layout>;
-  }
->();
+/** The axis view a running Gantt's cells draw (its table state) over the record's. */
+export type GanttView = { readonly offset?: number; readonly zoom?: number };
+const sources = new WeakMap<object, TimelineTableSource>();
+type Laid = {
+  day: number;
+  locale: string;
+  edits?: GanttEdits;
+  offset?: number;
+  zoom?: number;
+  scene: ReturnType<typeof layout>;
+};
+// A few views a source: the live one every cell of a wheel step shares, the record's (a tree row).
+const memory = new WeakMap<TimelineTableSource, Laid[]>();
+const LAID_KEPT = 4;
 
 function layout(
   source: TimelineTableSource,
@@ -357,36 +362,47 @@ export function tableTimelineScene(
   locale = globalThis.navigator?.language || "en-US",
   now = Date.now(),
   edits?: GanttEdits,
+  view?: GanttView,
 ) {
   const encoded = props.catalogTimelineSource;
   if (typeof encoded !== "string") return undefined;
   const zone = resolveScheduleTimeZone(props.catalogTimelineZone);
-  const cached = memory.get(props);
-  if (
-    cached &&
-    cached.day ===
-      (cached.scene.scale === "day"
-        ? Math.floor(now / 60_000)
-        : scheduleWallDay(scheduleWallOf(now, zone))) &&
-    cached.locale === locale &&
-    cached.edits === edits
-  )
-    return cached.scene;
+  let parsed = sources.get(props);
+  if (!parsed) {
+    parsed = JSON.parse(encoded) as TimelineTableSource;
+    sources.set(props, parsed);
+  }
+  const offset = view ? view.offset : parsed.offset;
+  const zoom = view?.zoom ?? parsed.zoom;
+  const day = (scale: string) =>
+    scale === "day"
+      ? Math.floor(now / 60_000)
+      : scheduleWallDay(scheduleWallOf(now, zone));
+  const laid = memory.get(parsed) ?? [];
+  const hit = laid.findIndex(
+    (entry) =>
+      entry.offset === offset &&
+      entry.zoom === zoom &&
+      entry.locale === locale &&
+      entry.edits === edits &&
+      entry.day === day(entry.scene.scale),
+  );
+  // (Most recent first: the record's view a toolbar keeps asking for stays while a pan's views pass.)
+  if (hit >= 0) {
+    const [entry] = laid.splice(hit, 1);
+    laid.unshift(entry!);
+    return entry!.scene;
+  }
   const scene = layout(
-    JSON.parse(encoded) as TimelineTableSource,
+    offset === parsed.offset && zoom === parsed.zoom
+      ? parsed
+      : { ...parsed, offset, zoom },
     now,
     zone,
     locale,
     edits,
   );
-  memory.set(props, {
-    day:
-      scene.scale === "day"
-        ? Math.floor(now / 60_000)
-        : scheduleWallDay(scheduleWallOf(now, zone)),
-    locale,
-    edits,
-    scene,
-  });
+  laid.unshift({ day: day(scene.scale), locale, edits, offset, zoom, scene });
+  memory.set(parsed, laid.slice(0, LAID_KEPT));
   return scene;
 }

@@ -23,7 +23,7 @@ export type ScheduleSession = Pick<
   readonly subscribe?: CatalogPreviewSession["subscribe"];
   readonly tables?: Pick<
     CatalogPreviewSession["tables"],
-    "setTableState" | "tableState"
+    "setTableState" | "tableState" | "subscribeTimelineView"
   >;
 };
 export type ScheduleDraft = {

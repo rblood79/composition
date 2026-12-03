@@ -7,6 +7,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [Gantt — 세로 스크롤 행의 요소를 줄이고 막대를 놓을 때 바뀐 행만 다시 계산한다] - 2026-12-03
+
+### Fixed
+
+- **Gantt 막대를 끌어 놓을 때의 멈춤** (사용자 보고 — 「ReUI · 우리 다른 표보다 부드럽지 않다」): Preview 에서 행 하나를 고칠 때마다 (막대 끌기 · 편집 저장 · collection 「수정 · 추가 · 삭제」 Do) 페이지의 모든 바운드 목록을, 그 창의 모든 행까지 다시 해석했다. 이제 그 collection 을 읽는 목록만 (저장 · 폐기 · 다시 읽기와 같은 범위) 다시 읽고, 같은 자리 · 같은 데이터인 행은 record 를 그대로 둔다. 200행 Gantt 에서 한 행 수정 뒤 다시 해석되는 행 record 60 → 1. production 빌드 · 950행 Gantt + 같은 collection 의 가상 Table 측정: 놓기의 긴 작업 4x CPU 419 → 233 · 237 ms, 1x 127 → 90 · 92 ms (두 번 측정).
+  - **Why**: 세션 `edit` 가 `refreshRows()` 를 collection 없이 불렀고, 행 다시 읽기 (`rows`) 는 창 이동 · 재정렬과 달리 남는 행을 지키지 않았다.
+  - 위치: `runtime/catalogPreviewSession.ts` `edit` · `runtime/compositionRoot.ts` (`refreshRows(ids, "values")` · `catalogChangedRowKeys`). 테스트 `adr323GanttTable.test.tsx` 「작업 한 행을 고치면 그 collection 을 읽는 목록만…」 · 「…창의 다른 행 record 는 그대로 둔다」 (수정 전 60행으로 실패) · `adr315GroupRows.test.tsx` 「a row edit in a virtual grouped Table…」 (묶음 합계는 따라가고 다른 행은 유지). 병합 열이 있는 표는 바뀐 행의 이웃도 다시 계산한다 — 편집이 표의 마지막 병합 쌍을 풀면 아래 칸 값이 계속 숨겨지던 것을 같이 막음 (`tableCellMerge.ts` 목록 표시 `merging` → resolver `runRowsOf`, 테스트 `adr315CellMerge.test.tsx` 「an edit that ends the table's only run…」, live: 200행 가상 Table 에서 p3 의 Type 을 고치면 p4 의 T2 가 다시 보임 — 수정을 되돌리면 숨은 채). live: 200행 평면 · 트리 Gantt 에서 막대를 놓으면 그 막대만 바뀌고 옆 막대는 같은 DOM 요소로 남으며, 트리의 부모 요약 시작일이 따라간다
+- **Gantt 세로 스크롤 때 행마다 그리던 장식 요소**: 본문 시간축 칸의 주말 음영 · 작은 눈금 · 행 구분선 (행마다 9개 요소) 을 칸 배경 한 겹으로 그린다 — 행당 요소 33 → 24. 행 창이 움직일 때 툴바 컨트롤을 다시 그리지 않는다 (창 이동 1회에 6 → 0). 세로 스크롤의 체감 시간 차이는 측정 오차 안이었다 — 남은 차이는 공용 행 창 이동 (resolver) · RAC 가상 목록의 행 측정 비용이다.
+  - 위치: `runtime/ganttTrackBackground.ts` · `tableTimelineColumn.components.tsx` · `ganttNavigation.components.tsx`. 테스트 `adr323GanttTable.test.tsx` 「본문 칸은 주말·눈금·행 구분선을 요소 없이 그린다」 · 「행 창이 움직여도 툴바 컨트롤은 다시 그리지 않는다」, G3 `adr323GanttParity` 9 (배경 층의 위치 · 크기를 Canvas 도형과 대조 — 좌표식을 바꾸면 실패)
+
+## [Gantt — 시간축 가로 이동 · 확대가 표를 다시 계산하지 않는다] - 2026-12-03
+
+### Fixed
+
+- **Gantt 의 가로 이동 (wheel · 머리글 끌기) · Ctrl/Cmd wheel 확대가 끊기던 문제** (사용자 보고 — 「ReUI · 우리 다른 표보다 부드럽지 않다」): wheel 한 번마다 표 전체를 다시 계산했다 (열 투영 → 표 resolve, 가로 이동 profile 1,057 ms 중 1,033 ms). 이제 시간축 위치 (`offset` · `zoom`) 만 바뀐 쓰기는 표 상태에 남기고 시간축 칸 · 기간 글자만 다시 그린다. 열 투영은 막대 글자 · 눈금선 · 숨김 같은 표시 설정이 바뀔 때, 그리고 하루 축이 30분 시계 변경일에 들어가 열 최소 폭이 바뀔 때만 한다. wheel 은 한 프레임에 한 번 쓰고, 툴바는 기간 글자가 바뀔 때만 다시 그린다. Preview 950행, dev 서버 측정 (가로 이동): p95 프레임 1x 50 → 16.7 ms · 4x 233 → 33 ms, 긴 작업 1x 28건 1.7 s → 1건 0.1 s · 4x 40건 9.7 s → 1건 0.07 s. 세로 스크롤 · 막대 끌기 저장은 이번 변경 범위 밖이다.
+  - **Why**: 시간축 위치가 열 숨김 · 순서와 같은 열 상태로 처리돼 (`CATALOG_TABLE_COLUMN_SLICES` 의 `timeline`) resolver 가 위치를 담은 시간축 글자를 표 record 에 다시 실었다.
+  - 위치: `runtime/catalogTableController.ts` (`timelineViewOnly` · `subscribeTimelineView`) · `tableState.ts` (`catalogTimelineViewOnly`) · `tableTimelineDates.ts` (`ganttTimelineTrackShifts`) · `tableTimelineScene.ts` (view 덮어 그리기 · 캐시) · `useGanttScene.ts` · `tableTimelineColumn` · `ganttNavigation` · `ganttSplitter` (이동한 위치를 지키며 쓰기) · `tableTimelineEditing.ts` `ganttSceneNow` (저장 · 삭제 · 일정 만들기 · 작업 추가가 그려진 위치의 scene 으로 판정 — 이동으로 새로 보인 막대의 편집이 거절되던 것을 같이 막음). 테스트 `adr323GanttTable.test.tsx` 「가로 이동 · 확대는 표 열을 다시 투영하지 않고…」 (수정 전 투영 2회로 실패) · 「가로 이동으로 보이게 된 막대도 편집을 저장하고…」 (수정 전 저장 거절로 실패) · `adr323GanttTimeAxis.test.ts` (30분 시계 변경일 · scene 캐시 — 원복 시 실패)
+
+## [Gantt — Height 「Fit content」 가 표 내용 높이를 따른다] - 2026-12-03
+
+### Fixed
+
+- **Gantt 의 Height 를 Fit content 로 두면 표가 40px 로 접히던 문제** (사용자 보고): 묶음이 툴바 + 40 (70px) 이 되고 표 내용은 밖으로 넘쳤다 — Canvas · Preview 둘 다. 표 자리를 basis auto (grow · shrink 1) 로 바꿔 고정 높이에서는 그대로 남은 칸을 채우고 (320 → 표 290, 600 → 570), Fit content 에서는 툴바 + 표 내용 높이 (383) 가 된다. 원본 template 값이라 이미 놓은 Gantt (툴바 + 표 묶음) 에도 그대로 적용된다 (저장 뒤 다시 읽기 포함).
+  - **Why**: Gantt 원본의 표 자리가 `flex-basis: 0` 이었고 표는 `overflow: auto` 라 내용 최소 높이가 없다 — 높이를 정하지 않은 묶음에서 min-height 40 까지 줄었다.
+  - 위치: `packages/shared/src/catalog/document/ganttOrigins.ts` · 테스트 `catalogRuntime/__tests__/ganttFitContentHeight.test.ts` (엔진 geometry + DOM flex-basis · 다시 읽기 · Undo — 원래 template 에서 실패). Gantt Canvas ↔ DOM parity 게이트 9 통과
+
 ## [요소 선택의 패널 비용 — ADR-330 Implemented] - 2026-12-03
 
 ### Changed

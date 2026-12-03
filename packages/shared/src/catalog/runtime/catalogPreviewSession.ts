@@ -1452,8 +1452,15 @@ export class CatalogPreviewSession {
     if ("reason" in edit) return { ok: false, reason: edit.reason };
     const seq = (this.editCount += 1);
     const key = this.writeChange(collectionId, edit, seq);
+    // (The lists reading this collection — its bindings and the collections referring to it — as a
+    //  save · discard · reload reads them, keeping the records of the rows whose data is the same
+    //  (`values`). 2026-12-03: every bound list of the page was resolved again, every row of its
+    //  window — a Gantt drop beside a 950-row Table, 400 ms at 4x CPU in the production build.)
     const errors = [
-      ...(this.currentRoot?.refreshRows() ?? []),
+      ...(this.currentRoot?.refreshRows(
+        new Set([`data:collection:${collectionId}`]),
+        "values",
+      ) ?? []),
       // (ADR-324 — the save bar's count reads the changes.)
       ...this.refreshChangesReaders(collectionId),
     ];

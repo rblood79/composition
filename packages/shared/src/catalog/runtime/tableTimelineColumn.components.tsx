@@ -15,6 +15,7 @@ import { Button } from "react-aria-components/Button";
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -45,6 +46,7 @@ import { useCatalogLocalized } from "./localizedStrings";
 import { tableTimelineZoomStep, type TableTimelineState } from "./tableState";
 import type { CatalogCompositionRoot } from "./compositionRoot";
 import { useGanttScene } from "./useGanttScene";
+import { ganttOffDayTint, ganttTrackBackground } from "./ganttTrackBackground";
 
 const percent = (n: number) => 100 * n + "%";
 const region = (x: number, w: number): CSSProperties => ({
@@ -54,12 +56,7 @@ const region = (x: number, w: number): CSSProperties => ({
   top: 0,
   bottom: 0,
 });
-const offDayTint = (opacity: number) =>
-  `color-mix(in oklab, var(--bg-muted) ${opacity * 100}%, transparent)`;
-const offDayStripe = `color-mix(in oklab, var(--border) ${GANTT_OFF_DAY.stripeOpacity * 100}%, transparent)`;
 const subdued = tokenToCSSVar("{color.neutral-subdued}");
-const offDayStripeStart = GANTT_OFF_DAY.period - GANTT_OFF_DAY.stripeWidth;
-const offDayHatch = `repeating-linear-gradient(${GANTT_OFF_DAY.angle}deg, transparent 0 ${offDayStripeStart}px, ${offDayStripe} ${offDayStripeStart}px ${GANTT_OFF_DAY.period}px)`;
 
 /** RAC owns the surrounding Column/Cell and the focusable task button. */
 export default function TableTimelineColumn({
@@ -110,13 +107,31 @@ export default function TableTimelineColumn({
     resize.observe(el);
     return () => resize.disconnect();
   }, [header, view?.barLabel]);
+  // The wheel reads the view drawn last (a ref set after commit) and writes one view a frame: the
+  // listener stays attached while the axis moves, and a burst of wheel events is one redraw.
+  const latest = useRef({ view, duration });
+  useLayoutEffect(() => {
+    latest.current = { view, duration };
+  });
+  const wheelable = !!view && !!duration && !!runtime?.schedule?.tables;
   useEffect(() => {
     const el = track.current;
-    if (!el || !view || !duration || !runtime?.schedule?.tables) return;
-    let offset = view.offset;
+    if (!el || !wheelable) return;
+    let pending: TableTimelineState | undefined;
+    let frame = 0;
+    const flush = () => {
+      frame = 0;
+      const next = pending;
+      pending = undefined;
+      if (next) change(next);
+    };
     const wheel = (event: WheelEvent) => {
+      const { duration } = latest.current;
+      const view = pending ?? latest.current.view;
+      if (!view || !duration) return;
       const rect = el.getBoundingClientRect();
       if (!rect.width) return;
+      let offset = view.offset;
       if (event.ctrlKey || event.metaKey) {
         const zoom = tableTimelineZoomStep(
           view.zoom,
@@ -126,8 +141,8 @@ export default function TableTimelineColumn({
           1,
           Math.max(0, (event.clientX - rect.left) / rect.width),
         );
-        offset += focus * duration * (1 / view.zoom - 1 / zoom);
-        change({ ...view, zoom, offset });
+        offset = (offset ?? 0) + focus * duration * (1 / view.zoom - 1 / zoom);
+        pending = { ...view, zoom, offset };
       } else {
         // The Table owns vertical wheel events. Horizontal movement pans the shared axis of every row.
         const dx = event.shiftKey ? event.deltaX || event.deltaY : event.deltaX;
@@ -139,15 +154,21 @@ export default function TableTimelineColumn({
           return;
         const px =
           event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? rect.width : 1;
-        offset += (dx * px * duration) / (rect.width * view.zoom);
-        change({ ...view, offset });
+        offset =
+          (offset ?? 0) + (dx * px * duration) / (rect.width * view.zoom);
+        pending = { ...view, offset };
       }
+      if (!frame) frame = requestAnimationFrame(flush);
       event.preventDefault();
       event.stopPropagation();
     };
     el.addEventListener("wheel", wheel, { passive: false });
-    return () => el.removeEventListener("wheel", wheel);
-  }, [change, view, duration, runtime]);
+    return () => {
+      el.removeEventListener("wheel", wheel);
+      if (frame) cancelAnimationFrame(frame);
+      flush();
+    };
+  }, [change, wheelable]);
   const pan = useScheduleDrag(
     (event) => {
       if (
@@ -205,50 +226,20 @@ export default function TableTimelineColumn({
           position: "absolute",
           inset: 0,
           overflow: "hidden",
+          // (A body cell's off days, ticks and divider: its background — `ganttTrackBackground`.)
+          ...(header ? {} : ganttTrackBackground(scene)),
         }}
       >
-        {!header &&
-          !scene.hidden.has("grid") &&
-          scene.view.timelineLines === "both" && (
+        {header &&
+          scene.weekends.map((weekend) => (
             <span
+              key={weekend.x}
               aria-hidden="true"
+              data-gantt-weekend=""
               style={{
-                position: "absolute",
-                inset: "auto 0 0",
-                borderBottom: "1px solid var(--border)",
-                pointerEvents: "none",
-              }}
-            />
-          )}
-        {scene.weekends.map((weekend) => (
-          <span
-            key={weekend.x}
-            aria-hidden="true"
-            data-gantt-weekend=""
-            style={{
-              ...region(weekend.x, weekend.width),
-              top: header && scene.major.length ? "50%" : 0,
-              backgroundColor: offDayTint(
-                header
-                  ? GANTT_OFF_DAY.headerOpacity
-                  : GANTT_OFF_DAY.bodyOpacity,
-              ),
-              backgroundImage: header ? undefined : offDayHatch,
-              pointerEvents: "none",
-            }}
-          />
-        ))}
-        {!header &&
-          !scene.hidden.has("grid") &&
-          scene.view.timelineLines !== "none" &&
-          scene.minor.map((tick) => (
-            <span
-              aria-hidden="true"
-              key={tick.x}
-              style={{
-                ...region(tick.x, 0),
-                borderInlineStart: "1px solid var(--border)",
-                opacity: 0.4,
+                ...region(weekend.x, weekend.width),
+                top: scene.major.length ? "50%" : 0,
+                backgroundColor: ganttOffDayTint(GANTT_OFF_DAY.headerOpacity),
                 pointerEvents: "none",
               }}
             />

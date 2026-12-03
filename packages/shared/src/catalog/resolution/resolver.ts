@@ -469,6 +469,12 @@ export type CatalogBoundRows = readonly CatalogBoundRow[] & {
    */
   readonly nested?: true;
   /**
+   * ADR-315 Phase 6 — the rows are a Table's with merged Columns (`catalogMergedRows`), a run in
+   * them or not: a row left as it was (`CatalogRowWindow.kept`) beside a row resolved again is
+   * resolved again (`runRowsOf`) — an edit that ended the last run left no row merged.
+   */
+  readonly merging?: true;
+  /**
    * ADR-315 Phase 5 증분 5g — the rows' request cannot ask for rows by key (a server's pages on an
    * endpoint that names no such request): a Table of them pins no row (`catalogTableSliceServable`).
    */
@@ -945,8 +951,9 @@ const rowIndexOf = (
 /**
  * ADR-315 Phase 6 — a run's rows as the resolver draws them: a merged Column's runs cut at the run's
  * ends (`catalogMergeEdges` — its first row shows its value, its last draws its line) and, with
- * merged rows, a kept row (`CatalogRowWindow.kept`) beside a row resolved now is resolved again —
- * its neighbour may run into it now, the window having moved.
+ * merged Columns, a kept row (`CatalogRowWindow.kept`) beside a row resolved now is resolved again —
+ * its neighbour may run into it now (the window moved) or no more (an edit ended the run — the
+ * table's last: no row merges, `CatalogBoundRows.merging`).
  */
 function runRowsOf(segment: readonly CatalogBoundRow[]): {
   data: (place: number) => CatalogBoundRow;
@@ -961,7 +968,9 @@ function runRowsOf(segment: readonly CatalogBoundRow[]): {
     data: (place) => edges?.get(place) ?? segment[place]!,
     kept: (place) => {
       const kept = keptAt(place);
-      return kept && edges && !(keptAt(place - 1) && keptAt(place + 1))
+      return kept &&
+        (edges || (segment as CatalogBoundRows).merging) &&
+        !(keptAt(place - 1) && keptAt(place + 1))
         ? undefined
         : kept;
     },
@@ -1702,6 +1711,7 @@ export function resolveCatalogNode(
           ? { loadingState: meta.loadingState }
           : {}),
         ...(meta.view ? { view: meta.view } : {}),
+        ...(meta.merging ? { merging: true } : {}),
       },
     );
   };
@@ -1724,6 +1734,7 @@ export function resolveCatalogNode(
     if (!window) return rowSet;
     return Object.assign(windowed, {
       window: { ...window, depths: shown.depths, closed: shown.closed },
+      ...((rowSet as CatalogBoundRows).merging ? { merging: true } : {}),
     });
   };
   const lookupEntry = (entryId: string) => graph.getEntry(entryId);

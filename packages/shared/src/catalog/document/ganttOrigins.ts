@@ -290,8 +290,11 @@ export const GANTT_GROUP_PARTS = [
     definitionId: GANTT_VIEW_ID,
     children: [],
     props: {},
+    // Grow · shrink from the Table's own height (basis auto), not from 0: a set group height is
+    // filled, a Fit content group is as tall as the Table's content. A 0 basis collapsed the Table
+    // (`overflow: auto` — no content minimum) to its min-height in a Fit content group.
     visual: { width: "100%", height: "100%" },
-    layout: { flexGrow: "1", flexShrink: "1", flexBasis: "0px" },
+    layout: { flexGrow: "1", flexShrink: "1" },
   },
 ] as const satisfies readonly LibraryTemplateNode[];
 

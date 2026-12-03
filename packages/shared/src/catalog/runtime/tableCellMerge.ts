@@ -56,7 +56,8 @@ export const CATALOG_ROW_EDIT_STATUSES = [
   "pending",
   "unlinked",
 ] as const;
-export type CatalogRowEditStatusValue = (typeof CATALOG_ROW_EDIT_STATUSES)[number];
+export type CatalogRowEditStatusValue =
+  (typeof CATALOG_ROW_EDIT_STATUSES)[number];
 export const isCatalogRowEditStatus = (
   value: unknown,
 ): value is CatalogRowEditStatusValue =>
@@ -135,7 +136,11 @@ export function catalogMergedRows(
         : row;
     });
   };
-  const out = Object.assign(visit(rows), catalogRowListMeta(rows));
+  // (`merging` — the list has merged Columns, whether or not a run is in it now: a kept row beside
+  //  a row resolved again is resolved again too — `runRowsOf`.)
+  const out = Object.assign(visit(rows), catalogRowListMeta(rows), {
+    merging: true as const,
+  });
   MERGED.set(rows, { signature, rows: out });
   return out;
 }

@@ -33,11 +33,15 @@ export default function GanttSplitter({
         ?.getBoundingClientRect().width ?? 720) - 100,
     );
   const width = () => column()?.getBoundingClientRect().width ?? 200;
+  // (The state's view, not this record's: a pan · zoom since its last projection is kept.)
+  const latest = () =>
+    runtime.schedule?.tables?.tableState(owner).timeline ?? scene?.view;
   function set(next: number) {
-    if (!scene) return;
+    const view = latest();
+    if (!view) return;
     value.current = Math.max(80, Math.min(bounds(), Math.round(next)));
     runtime.schedule?.tables?.setTableState(owner, {
-      timeline: { ...scene.view, treeWidth: value.current },
+      timeline: { ...view, treeWidth: value.current },
     });
   }
   const { moveProps } = useMove({
@@ -89,9 +93,10 @@ export default function GanttSplitter({
       type="button"
       data-react-aria-prevent-focus=""
       onDoubleClick={() => {
-        if (scene)
+        const view = latest();
+        if (view)
           runtime.schedule?.tables?.setTableState(owner, {
-            timeline: { ...scene.view, treeWidth: undefined },
+            timeline: { ...view, treeWidth: undefined },
           });
       }}
       onFocusCapture={(e) => e.stopPropagation()}
