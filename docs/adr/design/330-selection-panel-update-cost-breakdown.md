@@ -64,8 +64,8 @@ Design 의 mount 상위 (구간 합): `Section` 142 · `PropertyInput` 93 · Too
 - Style 탭 (`StylesTabBody`) · 헤더 액션 (`CatalogPropertiesHeaderActions`) · 액션 바의 선택 의존 조사.
 - 측정 목록 고정과 변경 전 arm: 같은 type · 다른 type · Style 탭 · 다중 선택 × 22 페이지 · 5k 노드. 하니스에 선택 순서 옵션이 없으면 더한다 (진단 옵션 — ratchet 키 아님).
 - probe 를 저장소 진단 스크립트로 (`apps/builder/scripts/`) — 진단 전용 (R3).
-- 패널 카운터 3 (Design 구획 mount · Layers 패널 render · 액션 바 render) 을 하니스 카운터로 더한다 (`window.__composition_DOC_COUNTERS__` 와 같은 길 — production 빌드의 하니스 flag 에서만 센다). 2 회 같은 값이면 `--add-keys` 로 등급 A 등록, 아니면 원인 고정.
-- 다중 선택 실행을 ratchet 에 등록 (`--add-run`) · 판정기 자가 확인 (카운터를 올린 결과 → FAIL).
+- 패널 카운터 3 (Design 구획 mount · Layers 패널 render · 액션 바 render) 을 하니스 카운터로 더한다 (`window.__composition_DOC_COUNTERS__` 와 같은 길 — ratchet 게이트가 재는 개발 서버에서 센다. production 빌드의 하니스 flag 에서도 세되 그 값은 ratchet 과 따로 적는다). 2 회 같은 값이면 `--add-keys` 로 등급 A 등록, 아니면 원인 고정.
+- 다중 선택 실행을 ratchet 에 등록 (`--add-run`) · 판정기 자가 확인 셋 (카운터를 올린 결과 → 차단 · 카운터 키를 뺀 결과 → 「측정 누락」 차단 · 실측 0 → 통과). 판정기에 실행별 필수 키 목록을 두고 (`perf/ratchet.json`), 없는 키를 0 으로 읽는 길 (`judge` 의 `actual[key] ?? 0`) 을 필수 키에서는 막는다. 등록 보고는 pre-push 와 같은 경로 (`--serve-dist` 없이 — `harnessArgsFrom` 은 이 인자를 싣지 않고 `acquireServer` 는 개발 서버를 준다) 로 뜬 것만 받는다.
 - 선택열 옵션: 같은 타입만 · 다른 타입 교대 · 해제 포함 여부를 고를 수 있게 (진단 옵션).
 - Design 이 닿는 몫 = key 를 바꾼 시제품 1 개의 Design 구획 mount 카운터 (같은 타입 전환) 전후. 이 값은 Design 부분의 진행만 정한다 — Layers · 액션 바는 Phase 2 시작 때 각자의 시제품으로 (사용자 결정 2).
 
@@ -79,7 +79,7 @@ Design 의 mount 상위 (구간 합): `Section` 142 · `PropertyInput` 93 · Too
 
 - `CatalogLayersSection` 의 선택 구독을 필요한 파생값으로 좁힌다 (패널 전체가 아니라 `selectedKeys` · 자동 펼침만 다시 계산).
 - 스크롤이 필요 없는 선택 (행이 이미 보임) 에서 `setVisibleRect` 를 부르지 않는지 확인 — 지금 `y === view.y` 면 건너뛰지만 그 앞의 commit 을 본다.
-- 액션 바: 같은 버튼 묶음이면 버튼 요소 유지. 선행 조건 — handler 가 누르는 순간 세션의 선택을 읽는다 (지금은 모델을 만들 때의 선택을 잡는다, `CatalogActionBar.tsx:50`). P → Q 뒤 Duplicate · Delete · Group 대상 테스트를 먼저 쓴다 (RED 확인 뒤 구현).
+- 액션 바: 같은 버튼 묶음이면 버튼 요소 유지. 선행 조건 — handler 가 누르는 순간 세션의 선택을 읽는다 (지금은 모델을 만들 때의 선택을 잡는다, `CatalogActionBar.tsx:50`). 대상 테스트를 먼저 쓴다 (RED 확인 뒤 구현) — 입력 셋: 단일 P → Q 뒤 액션 바 Duplicate (단일 선택 액션 바에는 Delete · Group 이 없다) · 단일 P → Q 뒤 Q 의 ⋯ 메뉴 Delete · 다중 {P, Q} → {Q, R} 뒤 액션 바 Group. 각각 최신 선택에 적용되고 undo 1 회로 돌아온다.
 - Layers 동작 검증: ADR-203 의 browser 명령 (`vitest.navigator.config.ts`) 은 지금 없다. Playwright live 스크립트를 새로 둔다 — 키보드 다중 선택 · 화면 밖 focus · 끌기 뒤 undo · ARIA 값.
 
 ### Phase 3 — 종결 (G3)
