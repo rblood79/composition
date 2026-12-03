@@ -366,6 +366,35 @@ describe("ADR-320 G2 — the filter bar", () => {
     expect(t.entry(BAR)?.filtersOf).toEqual([TABLE]);
   });
 
+  it("a filtered list's new connection may not leave its bar on two collections — the document would not open again (invariants F8)", async () => {
+    const t = await open();
+    const connect = (id: NodeId, collectionId: string, name: string) =>
+      t.workspace.execute(
+        catalogBindingCommand(
+          [{ kind: "node", id }],
+          catalogBindingRef({ source: "dataTable", collectionId, name })!,
+        ),
+      );
+    connect(OTHER, "users", "Users");
+    t.workspace.execute(setFilterBarTargets(BAR, [TABLE, OTHER]));
+    // Before the fix the bar was checked only when the bar itself changed: the list's new
+    // connection committed, and opening the saved document refused it.
+    expect(codeOf(() => connect(OTHER, "teams", "Teams"))).toBe(
+      "FILTER_TARGET_COLLECTION",
+    );
+    const graph = t.workspace.runtime.graph;
+    expect(
+      (graph.getEntry(OTHER) as NodeEntry).binding?.collectionId,
+    ).toBe(USERS);
+    expect(
+      () =>
+        new CatalogGraph(
+          JSON.parse(JSON.stringify(graph.exportDocument())),
+          graph.codeLibrary,
+        ),
+    ).not.toThrow();
+  });
+
   it("a bar duplicated with its list filters the list's copy; disconnecting and its undo", async () => {
     const t = await open();
     t.workspace.execute(setFilterBarTargets(BAR, [TABLE]));

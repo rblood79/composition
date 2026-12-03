@@ -339,6 +339,16 @@ function ownWrite<T>(scope: object, key: string): T | undefined {
     : undefined;
 }
 
+/** An own field holding an empty object — a container a key-by-key inverse would not bring back. */
+function emptyObject(value: unknown): boolean {
+  return (
+    !!value &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    Object.keys(value).length === 0
+  );
+}
+
 function requireNode(value: CatalogEntry | undefined, id: string): NodeEntry {
   if (value?.kind !== "node")
     throw new CatalogValidationError("NODE_REQUIRED", id);
@@ -551,10 +561,16 @@ export class CatalogStage implements CatalogReader {
           ? (entry.stateRules[op.state!] ?? {})
           : entry[op.scope];
       const previousWrite = ownWrite(prior, op.key);
-      this.inverse.unshift({
-        ...op,
-        write: previousWrite ?? { kind: "remove" },
-      } as CatalogOperation);
+      // (An empty state the write would drop or refill: the key-by-key inverse would leave it out —
+      // invariants F7. The whole record puts it back.)
+      this.inverse.unshift(
+        op.scope === "stateRules" && emptyObject(entry.stateRules[op.state!])
+          ? this.inversePut(entry)
+          : ({
+              ...op,
+              write: previousWrite ?? { kind: "remove" },
+            } as CatalogOperation),
+      );
       const next = { ...prior } as Record<string, unknown>;
       if (op.write.kind === "remove") delete next[op.key];
       else next[op.key] = op.write;
@@ -605,10 +621,18 @@ export class CatalogStage implements CatalogReader {
             : "layout";
       const layer = node.responsive?.[op.breakpoint] ?? {};
       const prior = (layer[scope] ?? {}) as Record<string, WriteValue<unknown>>;
-      this.inverse.unshift({
-        ...op,
-        write: ownWrite(prior, op.key) ?? { kind: "remove" },
-      } as CatalogOperation);
+      // (An empty `responsive` · layer · scope is dropped by this write or by its key-by-key
+      // inverse — invariants F7. The whole record puts it back.)
+      this.inverse.unshift(
+        emptyObject(node.responsive) ||
+          emptyObject(node.responsive?.[op.breakpoint]) ||
+          emptyObject(layer[scope])
+          ? this.inversePut(this.stored(node))
+          : ({
+              ...op,
+              write: ownWrite(prior, op.key) ?? { kind: "remove" },
+            } as CatalogOperation),
+      );
       const nextScope = { ...prior };
       if (op.write.kind === "remove") delete nextScope[op.key];
       else nextScope[op.key] = op.write;
@@ -626,12 +650,17 @@ export class CatalogStage implements CatalogReader {
     }
     if (op.kind === "patchNodeLayout") {
       const prior = node.layout ?? {};
-      this.inverse.unshift({
-        ...op,
-        write: ownWrite<WriteValue<LayoutWriteValue>>(prior, op.key) ?? {
-          kind: "remove",
-        },
-      });
+      // (An empty `layout` is dropped by the key-by-key inverse — invariants F7.)
+      this.inverse.unshift(
+        emptyObject(node.layout)
+          ? this.inversePut(this.stored(node))
+          : {
+              ...op,
+              write: ownWrite<WriteValue<LayoutWriteValue>>(prior, op.key) ?? {
+                kind: "remove",
+              },
+            },
+      );
       const next = { ...prior } as Record<string, WriteValue<LayoutWriteValue>>;
       if (op.write.kind === "remove") delete next[op.key];
       else next[op.key] = op.write;
@@ -777,22 +806,34 @@ export function applyCatalogTransaction(
     if (!structural && before.get(id)?.kind !== entry?.kind)
       throw new CatalogValidationError("LEAF_KIND_CHANGED", id);
   }
+  if (!structural) {
+    graph.validateFilterScopeDelta(staged, get);
+    graph.validateBindingDelta(staged, get);
+  }
   if (structural) {
     graph.validateStructuralDelta(staged, get, library);
-    // ADR-283 Decision 1: a rule's capability target is checked against its owner chain (a page
-    // node, not a template's) — a node moved into a template re-checks the rules naming it.
+    // Nodes that changed owner — the children a staged page · node · definition · override gained,
+    // and their subtrees — are read through their owner chain by two checks:
+    // - ADR-283 Decision 1: a rule's capability target (a page node, not a template's) — the rules
+    //   naming a moved node are checked again (a target moved to a page root too — the walk used to
+    //   start from node and definition owners only);
+    // - ADR-282 Decision 8: a node of an unlocked origin's copy may hold the library template's
+    //   bindings (`"{isQuiet}"`), accepted through its owner chain — a node holding one is checked
+    //   again, or one that left the copy would keep it and the document would not open (invariants
+    //   F13).
+    const holdsBinding = (entry: NodeEntry) =>
+      Object.values(entry.props).some(
+        (write) =>
+          write.kind === "set" &&
+          typeof write.value === "string" &&
+          /^\{[^{}]+\}$/.test(write.value),
+      );
     const rechecked = new Set<string>();
     const visited = new Set<string>();
-    // (Only what changed owner: the children a staged record gained, and their subtrees.)
     const stack = [...staged].flatMap(([id, entry]) => {
-      if (!entry || (entry.kind !== "node" && entry.kind !== "definition"))
-        return [];
+      if (!entry) return [];
       const old = before.get(id);
-      const had = new Set<string>(
-        old && (old.kind === "node" || old.kind === "definition")
-          ? ownedChildren(old)
-          : [],
-      );
+      const had = new Set<string>(old ? ownedChildren(old) : []);
       return (ownedChildren(entry) as string[]).filter(
         (child) => !had.has(child),
       );
@@ -802,7 +843,10 @@ export function applyCatalogTransaction(
       if (visited.has(id)) continue;
       visited.add(id);
       const node = get(id);
-      if (node?.kind === "node") stack.push(...ownedChildren(node));
+      if (node?.kind !== "node") continue;
+      stack.push(...ownedChildren(node));
+      if (!staged.has(id) && holdsBinding(node))
+        graph.validateEntryReferences(node, get, library, ownerOf);
       for (const referrerId of stage.referrersOf(id)) {
         if (staged.has(referrerId) || rechecked.has(referrerId)) continue;
         rechecked.add(referrerId);

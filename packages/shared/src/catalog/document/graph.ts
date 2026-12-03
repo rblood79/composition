@@ -1203,11 +1203,7 @@ export class CatalogGraph {
               throw new CatalogValidationError("UNOWNED_ENTRY", id);
     }
     validateBatchSave(root, staged, get, (id) => this.ownerOf(id));
-    validateFilterScopes(
-      [...staged.values()].filter((entry): entry is CatalogEntry => !!entry),
-      this.instancesOf(FILTER_BAR_ORIGIN_ID),
-      get,
-    );
+    this.validateFilterScopeDelta(staged, get);
     const isListed = (id: string): boolean => (listed ??= listedIds()).has(id);
     // Claims after the change: staged owners claim their owned children; an unstaged owner
     // keeps its committed claims.
@@ -1372,6 +1368,40 @@ export class CatalogGraph {
       )
         definitionsChanged = true;
     }
+    // A component's properties are read two steps away — a `property:<key>` rule through its
+    // instance, an `emit` Do through its origin, an input variable through its template root — so
+    // no index names those readers: a step that changes them checks every such entry again
+    // (invariants F9 — a dropped event property left its rules, and the document did not open).
+    // An instance's values for its component's input variables are checked against those
+    // variables' types: a variable's new type re-checks the instances (F10 — the State section's
+    // type change left an instance's value of the old type, and the document did not open). An
+    // outer component's instance writes those values too, at the inner instance's address — the
+    // entries whose address names an instance are re-checked with it (F12).
+    const addInstance = (instance: string) => {
+      referrers.add(instance);
+      for (const addresser of this.refIndex.get(instance) ?? [])
+        referrers.add(addresser);
+    };
+    let propertiesChanged = false;
+    for (const [id, entry] of staged) {
+      const before = this.table.get(id);
+      if (
+        (entry?.kind === "definition" || before?.kind === "definition") &&
+        JSON.stringify((entry as DefinitionEntry | null)?.properties) !==
+          JSON.stringify((before as DefinitionEntry | undefined)?.properties)
+      ) {
+        propertiesChanged = true;
+        for (const instance of this.instancesOf(id)) addInstance(instance);
+      }
+      if (entry?.kind === "stateVariable" || before?.kind === "stateVariable")
+        for (const reader of this.refIndex.get(id) ?? [])
+          if (get(reader)?.kind === "definition")
+            for (const instance of this.instancesOf(reader))
+              addInstance(instance);
+    }
+    if (propertiesChanged)
+      for (const ruleId of [...root.interactionIds, ...root.stateVariableIds])
+        referrers.add(ruleId);
     for (const referrer of referrers) {
       if (staged.has(referrer)) continue;
       const entry = get(referrer);
@@ -1399,6 +1429,60 @@ export class CatalogGraph {
     }
   }
 
+  /**
+   * The filter bars a step reaches: the bars it writes and the committed bars naming an entry it
+   * writes — a list's new connection may leave its bar's lists on two collections, which the full
+   * check (`validateView`) refuses, so the document would not open again (invariants F8). Runs on
+   * every transaction: a connection change (`setNodeBinding`) is not structural.
+   */
+  validateFilterScopeDelta(
+    staged: ReadonlyMap<string, CatalogEntry | null>,
+    get: (id: string) => CatalogEntry | undefined,
+  ): void {
+    const bars = this.instancesOf(FILTER_BAR_ORIGIN_ID);
+    const reached: CatalogEntry[] = [];
+    for (const entry of staged.values()) if (entry) reached.push(entry);
+    for (const id of bars) {
+      if (staged.has(id)) continue;
+      const bar = get(id);
+      if (
+        bar?.kind === "node" &&
+        bar.filtersOf?.some((target) => staged.has(target))
+      )
+        reached.push(bar);
+    }
+    validateFilterScopes(reached, bars, get);
+  }
+  /**
+   * A connection change (`setNodeBinding`) is not structural, so `validateStructuralDelta` does not
+   * run — but the 「모아서 저장」 check reads node bindings (a Table bound to the collection with a
+   * rule that saves at once). Runs `validateBatchSave` when a step changes a node's binding
+   * (invariants F11 — a raw binding op left a rule that sends each edit beside the batch save).
+   */
+  validateBindingDelta(
+    staged: ReadonlyMap<string, CatalogEntry | null>,
+    get: (id: string) => CatalogEntry | undefined,
+  ): void {
+    let changed = false;
+    for (const [id, entry] of staged) {
+      const before = this.table.get(id);
+      if (entry?.kind !== "node") continue;
+      const was = before?.kind === "node" ? before.binding : undefined;
+      // (A patch keeps the binding object — no serialization on a leaf edit.)
+      if (
+        entry.binding !== was &&
+        JSON.stringify(entry.binding) !== JSON.stringify(was)
+      ) {
+        changed = true;
+        break;
+      }
+    }
+    if (!changed) return;
+    const root = get(this.projectId);
+    if (root?.kind !== "project")
+      throw new CatalogValidationError("PROJECT_ROOT_REQUIRED", this.projectId);
+    validateBatchSave(root, staged, get, (id) => this.ownerOf(id));
+  }
   /** The whole view's references · ownership · cycles — each entry's shape was checked before. */
   private validateView(
     get: (id: string) => CatalogEntry | undefined,

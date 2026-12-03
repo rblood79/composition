@@ -74,7 +74,7 @@ export function randomOp(graph: CatalogGraph, r: Rng): CatalogOperation[] {
   const n = r.pick(nodes);
   const owner = graph.ownerOf(n.id);
   const ownerEntry = owner ? graph.getEntry(owner) : undefined;
-  switch (r.int(17)) {
+  switch (r.int(18)) {
     case 0:
     case 1: {
       // Move n to another owner (or reorder in the same one).
@@ -294,6 +294,19 @@ export function randomOp(graph: CatalogGraph, r: Rng): CatalogOperation[] {
       if (project?.kind !== "project") return [];
       const id = r.pick(OVERRIDE_IDS);
       const existing = graph.getEntry(id);
+      if (existing?.kind === "definitionOverride" && r.chance(0.3))
+        return [
+          {
+            kind: "patchDefinitionOverride",
+            id,
+            scope: "stateRules",
+            state: "hover",
+            key: "color",
+            write: r.chance(0.5)
+              ? { kind: "remove" }
+              : { kind: "set", value: "red" },
+          },
+        ];
       if (existing && r.chance(0.35)) {
         const ops: CatalogOperation[] = [
           {
@@ -316,7 +329,8 @@ export function randomOp(graph: CatalogGraph, r: Rng): CatalogOperation[] {
             targetId: r.pick(OVERRIDE_TARGETS),
             defaults: {},
             visual: r.chance(0.5) ? {} : { color: TOKEN_WRITE },
-            stateRules: {},
+            // (An empty state — finding F7: the key-by-key inverse dropped it.)
+            stateRules: r.chance(0.3) ? { hover: {} } : {},
           },
         },
       ];
@@ -327,6 +341,22 @@ export function randomOp(graph: CatalogGraph, r: Rng): CatalogOperation[] {
         });
       return r.chance(0.5) ? ops : ops.reverse();
     }
+    case 16:
+      // Empty containers a node may hold (finding F7 — an undo of a write under them dropped them).
+      return [
+        {
+          kind: "put",
+          entry: {
+            ...n,
+            ...r.pick([
+              { layout: {} },
+              { responsive: {} },
+              { responsive: { tablet: {} } },
+              { responsive: { mobile: { visual: {} } } },
+            ]),
+          } as CatalogEntry,
+        },
+      ];
     default: {
       // Retarget the interaction to n (valid when n is a page node).
       const interaction = graph.getEntry("project:interaction:go");

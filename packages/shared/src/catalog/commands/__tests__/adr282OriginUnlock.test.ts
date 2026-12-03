@@ -592,3 +592,40 @@ describe("ADR-282 Library-wide lock (user 2026-10-24 「Library 전체 해제」
     expect(drawn(graph)).toEqual(before);
   });
 });
+
+describe("invariants F13 — a copy node holding a template binding leaves the copy", () => {
+  it("is refused: outside the unlocked origin the binding is no value of the prop", () => {
+    const graph = fixture();
+    exec(
+      graph,
+      unlockOrigin({ definitionId: ORIGIN("actionmenu"), newId: allocator() }),
+    );
+    const fork = override(graph, ORIGIN("actionmenu"))!;
+    const root = graph.getEntry(fork.templateRootId!) as NodeEntry;
+    // (The trigger ActionButton — `isQuiet: "{isQuiet}"`, a boolean prop bound to the origin's.)
+    const trigger = root.children.find(
+      (child) =>
+        JSON.stringify((graph.getEntry(child) as NodeEntry).props.isQuiet) ===
+        JSON.stringify(set("{isQuiet}")),
+    )!;
+    expect(trigger).toBeDefined();
+    const page = graph.getEntry(PAGE) as unknown as { children: string[] };
+    // (Raw ops — the move command refuses the required part before this check.)
+    expect(
+      codeOf(() =>
+        replay(graph, [
+          {
+            kind: "put",
+            entry: {
+              ...root,
+              children: root.children.filter((child) => child !== trigger),
+            },
+          },
+          { kind: "put", entry: { ...page, children: [...page.children, trigger] } },
+        ]),
+      ),
+    ).toBe("PROP_TYPE_MISMATCH");
+    expect(codeOf(() => reload(graph))).toBe("ACCEPTED");
+  });
+});
+
