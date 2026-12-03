@@ -7,6 +7,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [Collection 필드 key 변경 — Object 이름 열] - 2026-12-03
+
+### Fixed
+
+- **필드 key 를 바꾸면 다른 열이 사라지던 문제**: Collection 필드 key 를 바꿀 때 행에 `__proto__` 열이 있으면 그 열이 행의 prototype 으로 들어가 사라졌고, 행에 없는 `constructor` 를 옛 key 로 바꾸면 이미 있는 대상 열이 지워졌다. 이제 행이 가진 key 만 보고 모든 열을 일반 열로 옮긴다 (`schemaMigration.ts` `renameRowKey`). 속성 테스트 (`schemaMigration.property.test.ts`) 가 찾았다.
+
 ## [main 단위 테스트 정리 — 실패 68 건 해소] - 2026-12-03
 
 ### Fixed

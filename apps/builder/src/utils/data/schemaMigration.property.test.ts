@@ -8,10 +8,18 @@ import { renameRowKey, renameRowsKey } from "./schemaMigration";
  * renaming back gives the row it was. Before the fix only the schema changed and the values were
  * left under the old key (empty cells, undefined in bindings).
  */
-// (Object's own names — `__proto__` · `constructor` — are left out: the function reads them through
-//  the prototype today (a `__proto__` column is dropped; renaming an absent `constructor` drops the
-//  target column) — reported separately, 2026-12-03.)
-const KEYS = ["id", "name", "age", "a-b", "0", "new"];
+// (Object's own names — `__proto__` · `constructor` — are columns like any other: before
+//  2026-12-03 a `__proto__` column was dropped and an absent `constructor` dropped the target.)
+const KEYS = [
+  "id",
+  "name",
+  "age",
+  "a-b",
+  "0",
+  "__proto__",
+  "constructor",
+  "new",
+];
 const row = fc
   .uniqueArray(fc.tuple(fc.constantFrom(...KEYS), fc.jsonValue()), {
     maxLength: 6,
