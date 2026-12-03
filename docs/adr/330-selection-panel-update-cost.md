@@ -1,0 +1,136 @@
+# ADR-330: 요소 선택 1회의 패널 갱신 비용 — Design 패널 구획 유지 · Layers 갱신 횟수 축소
+
+## Status
+
+Proposed — 2026-12-03
+
+- 사용자 요청: `/create-adr` (2026-12-03). 방향을 정한 원문: 「make this 100x faster」 → 대상 선택 「둘 다」 (개발 루프 · 빌더 선택) → 다음 단계 목록 중 「1번 시작」 (요소 선택) → 결과 보고 (「배 단위는 Design 패널 유지와 Layers 트리 교체가 있어야 하고, 둘 다 ADR 크기」) 뒤 `/create-adr`.
+- 사용자가 이미 정한 것: 대상은 **요소 선택 1회의 비용** 이다 · 측정이 먼저이고 전후 숫자로 말한다 · 동작은 바꾸지 않는다 (2026-12-03 작업 지시).
+- 한 ADR 로 묶은 이유: Design 패널과 Layers 는 같은 입력 (선택 1회) 의 같은 측정 (commit probe · 선택 구간 카운트) 으로 판정한다. 이 묶음은 모델의 읽기다 — 사용자가 둘로 가르기를 원하면 결정 지점 1번으로 다시 정한다.
+- 선행 결정과의 관계: [ADR-155](completed/155-hidden-panel-selection-fanout-gating.md) (숨은 패널 차단) · [ADR-203](completed/203-selection-fanout-layer-tree-virtualized-rows.md) (Layers 창 렌더 — 자체 트리 대안 B 를 D1 사유로 기각) · [ADR-252](completed/252-design-panel-merge.md) (Design 패널 통합) · [ADR-265](completed/265-document-layer-edit-select-cost.md) (문서 층 비용 — 사용자 결정 2 「남은 비용이 패널 React 커밋이면 측정 기록으로 둔다」) · [ADR-246](completed/246-deterministic-count-ratchet-and-begin-frame-harness.md) (결정적 카운트 ratchet). 이 ADR 은 265 가 「다음 자리」 로 남긴 패널 React 커밋을 다룬다.
+- 리뷰 · 착수는 사용자 요청 때 (`/review-adr 330` → `/execute-adr 330`).
+
+## Context
+
+### 도메인
+
+**빌더 chrome (Design 패널 · Navigator Layers).** 사용자 컴포넌트의 D1 · D2 · D3 는 바꾸지 않는다. Layers 는 RAC `Tree` 위에 있다 — 빌더 chrome 은 「RAC 컴포넌트가 렌더 비용을 키우는 곳에서 ARIA 를 직접 적을 수 있다」 (ssot-hierarchy §1 빌더 chrome 예외, 사용자 결정 2026-11-10). ADR-203 이 자체 트리를 기각한 때 (2026-09) 에는 이 예외가 없었다.
+
+### 실측 (2026-12-03, HEAD `341bc78`)
+
+조건: production 빌드 (`pnpm perf:build-dist`) · 합성 fixture `many-pages` 22 페이지 (요소 25 · 노드 3,317 — **규모 전용**, 분포 지표로 쓰지 않는다) · `perf-baseline.mjs --lane frame --fixed-inputs --classes select` · 클라우드 4 core 컨테이너 · headless Chromium. Design 은 Property 탭, Navigator 는 Layers 가 보이는 상태. commit probe 는 `PERF_INIT_SCRIPT` 로 넣은 fiber 순회 (다시 그린 컴포넌트 = `PerformedWork` flag, bailout 한 subtree 는 건너뜀 — 이름은 축소하지 않은 빌드에서 읽음).
+
+| 항목                                      | 값                                                                                          |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------- |
+| 선택 구간 (선택 31회) React commit        | 111                                                                                         |
+| 다시 그린 컴포넌트                        | 18,554 (선택 1회 ≈ 600) · 그중 새로 mount 4,326                                             |
+| Design 패널 (`DesignPanelView`)           | 5,652 (30.5%) · mount 2,097 — commit 31 (선택마다 1)                                        |
+| Layers — 패널 (`CatalogLayersSection`)    | 5,256 (28.3%) · commit 31                                                                   |
+| Layers — RAC 가상 목록 (`CollectionRoot`) | 3,042 (16.4%) · mount 1,645 — commit 48                                                     |
+| Layers — RAC collection 재구성            | 2,199 (11.9%) — commit 20                                                                   |
+| Canvas 액션 바 (`CatalogActionBar`)       | 1,656 (8.9%) — commit 29                                                                    |
+| V8 호출 (같은 구간, `--call-counts`)      | 5,723,308                                                                                   |
+| 프레임 (참고 — 방향만)                    | CPU 1× 에서 60 fps 유지. 4× 감속에서 선택 구간 RAF 간격 p95 50 ~ 90 ms (컨테이너 노이즈 큼) |
+
+probe 값은 두 번 재면 0.5% 안에서 흔들린다 (commit 111 · 112) — **지금은 ratchet 등급이 아니다.**
+
+### 비용이 생기는 자리 (코드)
+
+- **Design 패널 — 구획이 선택마다 다시 mount 된다.** Property 본문의 구획이 요소 id 로 key 가 잡혀 있다: `component:` · `properties:` · `layout-body:` · `state:` · `follow:` · `slot:` (`CatalogPropertiesPanel.components.tsx:200 ~ :270`) 와 `origin:` · `cards:` · `roles:` · `items:` · `search:` · `show-when:` · `accessibility:` · Table 스위치들 (`:616 ~ :777`). 필드 본문만 type 으로 잡혀 있다 (`fields:${kind}:${type}` `:258` — 2026-11 에 id 에서 바꿈, 그때 Button → Button 선택의 fiber 645 중 약 420 이 줄었다). 선택 1회의 mount 약 68 은 구획 15 종 (`CatalogComponentSection` · `CatalogLayoutBodySection` · `CatalogSlotSection` · `CatalogStateSection` · `CatalogAccessibilitySection` …) 과 그 안의 `Section` · RAC Button · Tooltip 묶음이다.
+- **Layers — 선택 1회에 commit 3 ~ 4.** (1) 선택 commit 에서 패널 전체 (`CatalogLayersSection.tsx` — `useCatalogSession` 선택 구독이 패널 맨 위에 있다) 와 보이는 행 전부, (2) RAC collection 이 새 items 로 문서를 다시 만들어 한 번 더 (`TreeBase.tsx` 의 `<Tree items>`), (3) 선택한 행으로 스크롤 (`LayerTreeVirtualizer` 의 rAF `setVisibleRect`) 뒤 가상 목록이 행을 mount, (4) 그 직후 한 번 더. (2) ~ (4) 는 RAC `Tree` · `Virtualizer` 안에서 일어난다. 2026-12-03 `341bc78` 이 그 앞에 있던 한 번 (펼친 행이 layout effect 로 늦게 옴) 을 없앴다 — V8 호출 6,533,949 → 5,723,308.
+- **액션 바** — 선택마다 `ActionButton` · Tooltip 묶음 약 50 을 다시 그린다 (`CatalogActionBar`).
+
+### 제약
+
+- **HC1 (동작 무변경)**: 선택 뒤 Design 패널에 보이는 값 · 구획 · 안내, Layers 의 선택 · 펼침 · 스크롤 위치, 키보드 · 끌기 · 스크린 리더 표면이 그대로다.
+- **HC2 (ratchet)**: `apps/builder/perf/ratchet.json` 의 `select` · `multi-select-edit` 카운트가 오르지 않는다 (ADR-246).
+- **HC3 (번들)**: Builder initial gzip 상한 (ADR-201 재승인 값 1,740,000 B) 안.
+- **HC4 (상태 격리)**: 한 요소에서 쓰던 패널 로컬 상태 (입력 중인 값 · 열린 popover · 펼친 구획 · focus) 가 다른 요소로 넘어가 **쓰이지** 않는다. id key 는 이것을 mount 로 보장해 왔다.
+- Soft: 패널 구획은 계속 늘어난다 (ADR 마다 구획 추가) — 구획마다 사람이 지켜야 하는 규칙은 유지 비용이 된다.
+
+## Alternatives Considered
+
+### 대안 A: 구획 유지 (Design) + RAC 트리 안에서 줄이기 (Layers)
+
+- 설명: Design 구획의 key 를 id 에서 type (또는 고정) 으로 바꾸고, 구획이 대상 id 를 prop 으로 받아 값을 다시 읽는다 — `CatalogFields` 가 이미 가는 길이다. 로컬 상태를 가진 구획은 「대상이 바뀌면 초기화」 를 한 곳 (공용 hook) 으로 한다. Layers 는 RAC `Tree` · `Virtualizer` 를 그대로 두고 패널 쪽 몫만 줄인다 — 선택 구독을 패널 맨 위에서 행으로 내리고 (ADR-203 Phase 4 가 Properties 에 한 것), 스크롤이 필요 없는 선택에서는 가상 목록 commit 이 없게 한다. 액션 바는 선택이 바뀌어도 같은 버튼 묶음이면 다시 그리지 않는다.
+- 근거: React 문서의 「key 로 상태 초기화」 는 편하지만 subtree 전체를 다시 만든다 — 같은 모양의 폼을 다른 대상에 재사용할 때는 prop 으로 대상을 바꾸고 필요한 상태만 초기화하는 쪽이 싸다. 이 저장소 안의 선례는 `CatalogFields` (`:258` 의 주석 — id key 를 type key 로 바꿔 Button → Button 선택의 fiber 약 420 을 줄임) 다. 다른 제품의 패널 구현은 조사하지 않았다.
+- 위험: 기술(M — 구획마다 로컬 상태 조사가 필요, 하나라도 빠지면 HC4 위반) / 성능(L) / 유지보수(M — 새 구획이 초기화 규칙을 지켜야 함, 게이트로 집행) / 마이그레이션(L — 구획 단위로 되돌릴 수 있음)
+
+### 대안 B: A 의 Design 쪽 + Layers 를 자체 가상 트리로 교체
+
+- 설명: Layers 의 RAC `Tree` · `Virtualizer` 를 걷어 내고 행 `div` + 수동 ARIA (`role="tree"` · `treeitem` · `aria-level` · `aria-expanded` · `aria-selected`) + 자체 창 계산 + 키보드 (화살표 · Home · End · 글자 찾기) + 끌기 (react-aria `useDrag` · `useDrop` hook) 로 다시 만든다. 선택 1회 = commit 1, 바뀐 행 2개만 다시 그림.
+- 근거: VS Code 의 트리는 RAC 같은 범용 컴포넌트가 아니라 자체 목록 위젯이다 (공개 소스 `vs/base/browser/ui/tree`). 빌더 chrome 예외 (2026-11-10) 가 수동 ARIA 를 허용한다. ADR-203 이 자체 `role="tree"` (그 ADR 의 대안 B) 를 G1 실패 때의 임시 fallback 으로 남겨 두었다.
+- 위험: 기술(H — RAC 가 해 주던 키보드 탐색 · 다중 선택 · 끌어 놓기 표시 · 스크린 리더 알림을 다시 구현, ADR-203 이 G1 에서 고정한 parity 항목 전부) / 성능(L) / 유지보수(H — RAC upstream 수정이 오지 않는 두 번째 트리 구현. Pages 트리는 RAC 로 남아 트리가 두 벌) / 마이그레이션(M — 교체는 한 번에, 되돌림은 revert)
+
+### 대안 C: 패널 갱신을 그리기 뒤로 미룸
+
+- 설명: Canvas 선택 표시는 바로, Design · Layers 갱신은 `startTransition` · 다음 프레임으로.
+- 위험: 기술(L) / 성능(M — 총비용은 같고 입력 뒤 한 박자 늦은 패널) / 유지보수(L) / 마이그레이션(L)
+- ADR-265 의 대안 C 와 같다 — 그때 사용자 결정 2 가 「측정 기록으로 둔다」 로 넣지 않았다.
+
+### 대안 D: 지금 상태를 측정 기록으로 종결
+
+- 설명: `341bc78` 까지를 결과로 두고 더 하지 않는다. CPU 1× 에서 60 fps 를 지킨다.
+- 위험: 기술(L) / 성능(M — 느린 기기 · 큰 문서에서 선택마다 600 컴포넌트) / 유지보수(L) / 마이그레이션(L)
+
+### Risk Threshold Check
+
+| 대안 | HIGH+               | 판정                                                                                                                                  |
+| ---- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| A    | 0                   | 통과                                                                                                                                  |
+| B    | 2 (기술 · 유지보수) | HIGH 는 Layers 교체에서만 나온다 — 「이 Phase 를 별도 ADR 로 가를 수 있는가」: 가를 수 있다. A 의 결과를 본 뒤의 사용자 결정으로 둔다 |
+| C    | 0                   | 통과 (총비용 불변 — 이 ADR 의 목표에 닿지 않음)                                                                                       |
+| D    | 0                   | 통과                                                                                                                                  |
+
+HIGH 없는 대안이 있어 새 대안을 더하지 않는다.
+
+## Decision
+
+**대안 A 를 채택한다.** Layers 를 자체 트리로 바꾸는 것 (B 의 뒤쪽 절반) 은 A 를 끝낸 측정을 보고 사용자가 정한다 (사용자 결정 1).
+
+- 위험 수용 근거: A 의 잔존 위험은 「유지된 구획이 앞 요소의 로컬 상태를 들고 간다」 (HC4) 하나에 모인다. 이것은 구획 조사표 (Phase 0) 와 구획마다의 「대상 바꾸기」 테스트 (G1) 로 닫히고, 구획 단위로 key 를 되돌릴 수 있다. `CatalogFields` 가 2026-11 부터 같은 방식으로 돌고 있다는 것이 선례다.
+- A 가 닿는 범위는 숫자로 한정한다: Design 30.5% 중 mount 몫 (선택 1회 약 68 mount 와 그 자식) · Layers 패널 28.3% 중 행 몫 · 액션 바 8.9%. RAC 안쪽 28.3% (가상 목록 + collection) 는 A 로 줄지 않는다. **「배 단위」 는 A 만으로는 나오지 않는다** — Phase 0 가 닿는 몫을 다시 재서 목표를 고정한다.
+- B 기각 (지금은): HIGH 2. RAC 가 주던 접근성 · 끌기 동작을 다시 구현하는 비용이 크고 Pages 트리와 두 벌이 된다. ADR-203 의 기각 사유 중 「D1 위반」 은 2026-11-10 chrome 예외로 사라졌지만 「이중 구현의 지속 비용」 은 남아 있다. A 뒤에도 Layers 의 RAC 몫이 선택 비용의 절반을 넘으면 사용자 결정 1 로 다시 연다.
+- C 기각: 총비용이 같다. ADR-265 사용자 결정 2 와 같은 판단.
+- D 기각: 줄일 수 있는 자리가 코드로 지목돼 있다 (id key). 다만 Phase 0 에서 닿는 몫이 작게 나오면 D 가 정상 종결이다 (사용자 결정 2).
+
+> 구현 상세: [330-selection-panel-update-cost-breakdown.md](design/330-selection-panel-update-cost-breakdown.md)
+
+### 사용자 결정 3건 (execute-adr 가 해당 Phase 에서 묻는다)
+
+1. **A 를 끝낸 뒤 Layers 의 RAC 몫 (가상 목록 + collection) 이 선택 1회 비용의 절반을 넘으면**: Layers 자체 트리 (대안 B 뒤쪽) 를 새 ADR 로 여는가, 측정 기록으로 두는가.
+2. **Phase 0 no-go — A 가 닿는 몫이 선택 1회 카운트의 20% 미만으로 나오면**: 그래도 진행하는가, 측정 기록으로 종결 (대안 D) 하는가.
+3. **구획 유지로 사용자에게 보이는 차이가 생기는 자리** (예: 펼친 구획이 다른 요소로 가도 펼쳐진 채 — `id` 를 준 `Section` 의 펼침은 store 에 저장돼 지금도 유지되고, `id` 없는 `Section` 의 `localExpanded` (`components/panel/Section.tsx:95`) 는 지금 mount 마다 초기화된다): 유지가 낫다고 판정되는 항목을 그대로 둘지, 지금처럼 초기화할지. 기본은 지금 동작 (HC1).
+
+## Risks
+
+| ID  | 위험                                                                                                                                                                                            | 심각도 | 대응                                                                                                                        |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----: | --------------------------------------------------------------------------------------------------------------------------- |
+| R1  | 유지된 구획이 앞 요소의 로컬 상태로 **쓴다** (입력 중 값이 새 요소에 commit · 열린 popover 가 새 요소를 편집) — `CatalogStateSection` · `CatalogSlotSection` · `CatalogAccessibilitySection` 등 |  HIGH  | Phase 0 구획 조사표 (구획 · 로컬 상태 · effect) + G1 「대상 바꾸기」 테스트를 구획마다. 조사가 안 닫히는 구획은 id key 유지 |
+| R2  | 측정이 유리한 경우만 본다 — fixture 의 선택은 같은 구조의 요소 사이다. 다른 type 사이 선택 · style 탭 · 다중 선택에서는 다를 수 있다                                                            | MEDIUM | G0 가 불리한 경우 (다른 type · Style 탭 · 다중 선택 · 5k 노드) 를 측정 목록에 넣는다                                        |
+| R3  | commit probe 가 결정적이지 않다 (±0.5%) — 게이트로 쓰면 흔들린다                                                                                                                                | MEDIUM | Phase 0 에서 원인 (rAF 스크롤 타이밍) 을 고정해 등급 A 로 만들거나, 판정은 기존 ratchet 카운트 (V8 호출 · DOM 변경) 로 한다 |
+| R4  | 새 구획이 초기화 규칙 없이 추가된다                                                                                                                                                             | MEDIUM | 정적 테스트 — Property 본문에서 id 로 key 를 잡은 요소와 초기화 hook 없이 `useState` 를 쓰는 구획을 목록으로 고정 (G3)      |
+| R5  | Layers 선택 구독을 행으로 내리면 RAC `Tree` 의 `selectedKeys` 와 어긋날 수 있다                                                                                                                 | MEDIUM | 선택의 정본은 그대로 RAC `selectedKeys`. 내리는 것은 패널 자체의 파생값뿐 — ADR-203 G1 parity 테스트 재실행                 |
+
+## Gates
+
+| Gate | 시점       | 통과 조건                                                                                                                                                                                                                                                                                                                                     | 실패 시 대안                                 |
+| ---- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| G0   | Phase 0 끝 | 구획 조사표 완성 · 측정 목록 고정 (같은 type · 다른 type · Style 탭 · 다중 선택 · 22 페이지와 5k 노드) · 변경 전 arm 값 기록 · probe 등급 판정 (R3) · A 가 닿는 몫 산정. 측정 조건 명시 (production 빌드 · 기기 · CPU 배율 · 보이는 패널). 합성 fixture 는 규모 전용                                                                          | 닿는 몫 < 20% 면 사용자 결정 2               |
+| G1   | Phase 1 끝 | Design: 같은 type 선택에서 구획 mount 0 (조사표에서 「유지」 로 분류한 구획) · 구획마다 「대상 바꾸기」 테스트 (앞 요소의 입력 · popover · focus 가 새 요소에 쓰이지 않음, 되돌리면 RED) · 선택 구간 V8 호출이 변경 전 arm 보다 낮고 낮춘 상한을 ratchet 에 반영 (`perf-ratchet-gate.mjs --update`, 변경 전 코드를 그 상한으로 판정하면 실패) | 닫히지 않는 구획은 id key 유지 (부분 적용)   |
+| G2   | Phase 2 끝 | Layers · 액션 바: 스크롤이 필요 없는 선택의 commit 수가 변경 전보다 적다 · ADR-203 G1 parity (키보드 · 끌기 · 스크롤 · ARIA) 재실행 통과 · ratchet 상한 낮춤                                                                                                                                                                                  | 줄지 않는 항목은 측정 기록                   |
+| G3   | 종결       | `PERF_RATCHET=1 git push` (pre-push) 통과 · R4 정적 테스트 · 불리한 경우 목록 전부에서 변경 전 arm 보다 카운트가 높지 않음 · 실제 builder 에서 선택 · 편집 · undo 1회 exercise · wall-clock 은 변경 전후 교대 3쌍 중앙값으로 방향만 보고 · Builder initial gzip ≤ 상한 (`adr201-bundle-gate.mjs`)                                             | 미달 항목을 본문에 기록하고 사용자 결정 1 로 |
+
+## Consequences
+
+### Positive
+
+- 같은 type 사이 선택에서 Design 패널이 구획을 다시 만들지 않는다 — 선택마다 사라지던 Tooltip · Button 묶음의 mount 가 없어진다.
+- 선택 비용이 ratchet 카운트로 고정돼 뒤의 구획 추가가 다시 올리지 못한다.
+- Layers 를 자체 트리로 바꿀지의 판단이 숫자 (A 뒤의 RAC 몫) 로 넘어간다.
+
+### Negative
+
+- 구획이 「대상이 바뀌어도 살아 있는 컴포넌트」 가 된다 — 새 구획을 쓰는 사람은 로컬 상태 초기화를 챙겨야 한다 (R4 게이트가 잡는다).
+- Phase 0 의 조사 (구획 15 종 이상의 로컬 상태 · effect) 가 구현보다 큰 일일 수 있다.
+- RAC 안쪽 비용 (선택 비용의 약 28%) 은 이 ADR 로 줄지 않는다.
