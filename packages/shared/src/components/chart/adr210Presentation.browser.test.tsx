@@ -78,7 +78,7 @@ function columnsProps(patch: Partial<ChartProps> = {}): ChartProps {
     valueCurrency: "KRW",
     valueLocale: "ko-KR",
     showAxis: true,
-    showGrid: true,
+    gridLine: "dashed",
     showLegend: true,
     showValueLabels: true,
     showTooltip: true,
@@ -402,7 +402,7 @@ describe("ADR-210 P3 · T11 — UI 언어 ≠ 값 locale · 키보드 tooltip ·
 
       // 키보드 tooltip — 표시 이름 + 같은 formatter 의 raw 문자열 (Recharts accessibilityLayer).
       const application = host.querySelector<HTMLElement>(
-        '[data-chart-targets]',
+        "[data-chart-targets]",
       )!;
       application.focus();
       await userEvent.keyboard("{ArrowRight}");

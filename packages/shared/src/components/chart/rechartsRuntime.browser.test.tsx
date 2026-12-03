@@ -166,7 +166,7 @@ describe("ADR-209 실제 runtime adapter의 최종 기하", () => {
     "radial",
   ] as const) {
     const cases: Partial<ChartProps>[] = [
-      { showAxis: false, showGrid: false, showLegend: false },
+      { showAxis: false, gridLine: "none", showLegend: false },
       { showLegend: true, legendPosition: "top" },
       { showLegend: true, legendPosition: "right" },
       { showLegend: true, legendPosition: "left" },

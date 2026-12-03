@@ -333,8 +333,8 @@ describe("radar scene — R8 무시 계약 · G2 경계", () => {
   });
 
   it("gridType 이 격자 모양을 가른다 (원 격자는 A 명령)", () => {
-    const polygon = scene({ showGrid: true, gridType: "polygon" });
-    const circle = scene({ showGrid: true, gridType: "circle" });
+    const polygon = scene({ gridLine: "dashed", gridType: "polygon" });
+    const circle = scene({ gridLine: "dashed", gridType: "circle" });
     const radialAxis = (s: typeof polygon) =>
       s.axes.find((a) => a.axis === "radial");
     const pGrid = radialAxis(polygon)?.grid ?? [];

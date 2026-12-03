@@ -20,7 +20,12 @@ const SIZE = { width: 320, height: 260 };
 
 function scene(patch: Partial<ChartProps> = {}) {
   return computeChartScene(
-    { ...CHART_DEFAULT_PROPS, chartType: "radar", showGrid: true, ...patch },
+    {
+      ...CHART_DEFAULT_PROPS,
+      chartType: "radar",
+      gridLine: "dashed",
+      ...patch,
+    },
     ROWS,
     SIZE,
   );
@@ -49,7 +54,7 @@ describe("showSpokes — radialLines (grid-none · lines-only · grid-circle-no-
   });
 
   it("grid-none 조합 — 레이블만 남는다", () => {
-    const s = scene({ showSpokes: false, showGrid: false });
+    const s = scene({ showSpokes: false, gridLine: "none" });
     expect(angular(s).grid).toHaveLength(0);
     expect(radialAxis(s).grid).toHaveLength(0);
     expect(angular(s).ticks).toHaveLength(4);
@@ -135,7 +140,7 @@ describe("무시 계약 — 신규 4프롭은 radar 밖에서 좌표를 안 바�
     "radial",
   ];
   it.each(others)("%s", (chartType) => {
-    const base = { ...CHART_DEFAULT_PROPS, chartType, showGrid: true };
+    const base = { ...CHART_DEFAULT_PROPS, chartType, gridLine: "dashed" };
     const patched = {
       ...base,
       showSpokes: false,

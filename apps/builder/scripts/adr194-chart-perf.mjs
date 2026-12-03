@@ -91,7 +91,8 @@ async function measure(page, durationMs) {
 
     // 워밍업 앞 30 프레임은 버린다 (첫 기록·셰이더 컴파일).
     const sorted = gaps.slice(30).sort((a, b) => a - b);
-    const at = (q) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * q))];
+    const at = (q) =>
+      sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * q))];
     return {
       frames: sorted.length,
       p50: sorted.length ? at(0.5) : null,
@@ -135,9 +136,7 @@ async function main() {
 
     const seeded = await page.evaluate((rows) => {
       const store = window.__composition_STORE__;
-      const chart = store
-        .getState()
-        .elements.find((e) => e.type === "Chart");
+      const chart = store.getState().elements.find((e) => e.type === "Chart");
       if (!chart) return null;
       store.getState().updateElementProps(chart.id, {
         data: rows,
@@ -145,7 +144,7 @@ async function main() {
         color: "series",
         stackType: "dodged",
         showAxis: true,
-        showGrid: true,
+        gridLine: "dashed",
         showLegend: true,
         style: { width: 800, height: 400 },
       });

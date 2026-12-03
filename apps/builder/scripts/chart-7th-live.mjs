@@ -86,14 +86,14 @@ const CASES = [
     chartType: "radar",
     props: {
       referenceLines: [{ value: -30, label: "Neg" }],
-      showGrid: true,
+      gridLine: "dashed",
       showAxis: true,
     },
   },
   {
     name: "radar-plain",
     chartType: "radar",
-    props: { showGrid: true, showAxis: true },
+    props: { gridLine: "dashed", showAxis: true },
   },
   {
     name: "sankey-anim",

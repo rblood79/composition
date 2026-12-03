@@ -13,6 +13,7 @@ import {
   buildAnnotationMarks,
   resolveAnnotations,
 } from "../../marks/annotations";
+import { gridLineStroke } from "../../gridLine";
 import { highlightIndex } from "../../highlight";
 import { approxTextWidth, linearScale, r2 } from "../../scales";
 import type {
@@ -261,10 +262,11 @@ export function candlestickScene(given: CategoryContext) {
   const targets: ChartTarget[] = [];
   const grid: LineMark[] = [];
   const ticks: TextMark[] = [];
+  const stroke = gridLineStroke(props.gridLine, ctx.metrics.gridDash);
   for (const t of yTicks) {
     const ty = r2(y(t));
     if (ty < top - 0.5 || ty > priceBottom + 0.5) continue;
-    if (props.showGrid !== false)
+    if (stroke)
       grid.push({
         kind: "line",
         x1: r2(x0),
@@ -272,6 +274,7 @@ export function candlestickScene(given: CategoryContext) {
         x2: r2(x1),
         y2: ty,
         role: "grid",
+        ...stroke,
       });
     ticks.push({
       kind: "text",

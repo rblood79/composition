@@ -54,7 +54,7 @@ import {
 
 /**
  * ADR-210 컨트롤 3개가 읽는 필드 — `buildSeriesGrid`/`resolveChartPresentation` 입력 + 종류/색 축.
- * 이 밖의 필드 (showGrid · 크기 …) 변경은 컨트롤을 다시 그리지 않는다.
+ * 이 밖의 필드 (gridLine · 크기 …) 변경은 컨트롤을 다시 그리지 않는다.
  */
 const CHART_CONTROL_FIELD_KEYS: ReadonlySet<string> = new Set([
   "chartType",

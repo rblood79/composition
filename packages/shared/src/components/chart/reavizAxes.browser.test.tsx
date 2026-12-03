@@ -66,7 +66,7 @@ it("축 자리 · 눈금선 · 격자 방향 · 줄무늬 · 말줄임 — DOM �
     xAxisPosition: "start",
     yAxisPosition: "end",
     tickLines: false,
-    showGrid: true,
+    gridLine: "dashed",
     gridDirection: "y",
     gridStripes: true,
   };
@@ -185,10 +185,10 @@ it("돌린 범주 글자 (2단계 D2b) — DOM 글자가 scene 의 각도 · 앵
 });
 
 it("보조 축 (2단계 D2c) — DOM 축 글자 · 축선이 scene (주 축 + 반대쪽 보조 축) 과 같다", async () => {
-  const props = full({ secondaryAxis: "both", showGrid: true });
+  const props = full({ secondaryAxis: "both", gridLine: "dashed" });
   const scene = computeChartScene(props, rows, SIZE, CHART_DEFAULT_METRICS);
   expect(scene.axes.filter((a) => a.secondary).length).toBe(2);
-  const host = mount({ secondaryAxis: "both", showGrid: true });
+  const host = mount({ secondaryAxis: "both", gridLine: "dashed" });
   await vi.waitFor(() =>
     expect(host.querySelector("[data-chart-decoration] text")).not.toBeNull(),
   );

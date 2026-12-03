@@ -8,6 +8,7 @@ import type {
   ChartColorBy,
   ChartCurve,
   ChartLabelKey,
+  ChartGridLine,
   ChartLegendPosition,
   ChartOrientation,
   ChartRow,
@@ -55,7 +56,8 @@ export interface ChartProps {
   showTotal?: boolean;
   showTooltip?: boolean;
   showAxis?: boolean;
-  showGrid?: boolean;
+  /** 격자선 — 없음 · 점선 · 실선 (기본 none). */
+  gridLine?: ChartGridLine;
   showLegend?: boolean;
   legendPosition?: ChartLegendPosition;
   // ── ADR-210 — 전부 선택적 (specs `ChartProps` 와 같은 뜻). 명시 destructure 가 필수다:

@@ -1081,7 +1081,7 @@ export interface TranslationKeys {
     fillArea: string;
     showTooltip: string;
     showAxis: string;
-    showGrid: string;
+    gridLine: string;
     showLegend: string;
     legendPosition: string;
     animation: string;

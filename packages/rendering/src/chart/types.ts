@@ -418,7 +418,8 @@ export interface ChartProps {
   /** hover 툴팁 (Preview/Publish 전용 — Skia 는 정적) */
   showTooltip: boolean;
   showAxis: boolean;
-  showGrid: boolean;
+  /** 격자선 — 없음 · 점선 · 실선 (사용자 결정 2026-12-03, 그전 `showGrid` 스위치). 점선 배열은 `ChartMetrics.gridDash`. */
+  gridLine: ChartGridLine;
   showLegend: boolean;
   legendPosition: ChartLegendPosition;
 
@@ -946,7 +947,7 @@ export interface ChartMetrics {
   strokeWidth: number;
   /** 선 · 면 차트의 시리즈 선 두께 (면은 위 경계선) — 사용자 결정 2026-11-29 (2 → 3) */
   lineWidth: number;
-  /** 격자선의 점선 패턴 (빈 배열 = 실선) — 사용자 결정 2026-11-29 (reaviz `2 5`) */
+  /** 격자선이 점선 (`gridLine: dashed`) 일 때의 패턴 — 사용자 결정 2026-11-29 (reaviz `2 5`) */
   gridDash: readonly number[];
   /** 직교 축 눈금 표시 길이 px (0 = 없음) — 사용자 결정 2026-11-30 (reaviz `LinearAxisTickLine` size 5) */
   tickSize: number;
@@ -989,6 +990,8 @@ export type TextAnchor = "start" | "middle" | "end";
 export type TextBaseline = "top" | "middle" | "bottom";
 /** `reference` (ADR-217) 는 기준선 라벨 — 두 consumer 가 `chart.reference` 토큰으로 쓴다. */
 export type TextRole = "tick" | "legend" | "empty" | "value" | "reference";
+/** 격자선 모양 — none 은 그리지 않는다, dashed 는 `ChartMetrics.gridDash` (reaviz `Gridline` `strokeDasharray`), solid 는 실선. */
+export type ChartGridLine = "none" | "dashed" | "solid";
 /** 격자선 방향 — reaviz `Gridline` `direction`. */
 export type ChartGridDirection = "all" | "x" | "y";
 /** 직교 축 자리 — reaviz `LinearAxis` `position` (가로 축: start 위 · end 아래, 세로 축: start 왼쪽 · end 오른쪽). */
@@ -1297,7 +1300,7 @@ export interface AxisScene {
   /** 축선 (showAxis=false 면 null) */
   line: LineMark | null;
   /**
-   * grid 원소 (showGrid=false 면 빈 배열).
+   * grid 원소 (`gridLine` 이 none 이면 빈 배열).
    *
    * 직교 축은 `LineMark` 와 줄무늬 `RectMark` (`gridStripes`) 를 넣는다. 극좌표 축은 동심 다각형·원을 `PathMark` 로
    * 넣는다 — 이 유니온이 ADR-207 의 존재 이유다 (`LineMark[]` 로는 원을 못 담는다).

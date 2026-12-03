@@ -15,7 +15,7 @@ describe("ADR-209 공통 저작/데이터 계약", () => {
     expect(legacy).toMatchObject({
       chartType: "bar",
       curve: "linear",
-      showGrid: false,
+      gridLine: "none",
       showLegend: true,
       showTooltip: false,
     });
@@ -23,7 +23,7 @@ describe("ADR-209 공통 저작/데이터 계약", () => {
     expect(createChartInitialProps("area")).toMatchObject({
       chartType: "area",
       curve: "monotone",
-      showGrid: true,
+      gridLine: "dashed",
       showTooltip: true,
       animationDuration: 600,
       isAnimationActive: true,

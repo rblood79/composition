@@ -141,7 +141,7 @@ try {
       [type, values],
     );
   // 격자 방향은 격자선을 켜야 보인다.
-  await setProps("bar", { showGrid: true });
+  await setProps("bar", { gridLine: "dashed" });
   await select("bar");
   const chartTypeShown = () =>
     page

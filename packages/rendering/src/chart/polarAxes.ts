@@ -8,12 +8,14 @@
  * 각도 레이블은 방향에 따라 앵커/baseline 을 6방향으로 고르고, 겹치면 회전이
  * 아니라 **솎아낸다** (R9 — 직교의 `labelStride` 는 band step 기준이라 여기 못 쓴다).
  */
+import { gridLineStroke } from "./gridLine";
 import { circlePathAt, polarPoint, polygonPath } from "./polar";
 import type { AngleScale } from "./polar";
 import { approxTextWidth, r2 } from "./scales";
 import type { TickResult } from "./scales";
 import type {
   AxisScene,
+  ChartGridLine,
   LineMark,
   PathMark,
   PolarGridType,
@@ -42,7 +44,10 @@ export interface PolarAxesInput {
   gridType: PolarGridType;
   fontSize: number;
   showAxis: boolean;
-  showGrid: boolean;
+  /** 동심 격자의 선 모양 (`ChartProps.gridLine`) — none 이면 고리가 없다. 스포크는 축의 것이라 실선 그대로. */
+  gridLine: ChartGridLine;
+  /** 점선일 때의 패턴 (`ChartMetrics.gridDash`). */
+  gridDash?: readonly number[];
   /**
    * 스포크 표시. `showAxis` 안의 하위 스위치다 — shadcn 은 `PolarAngleAxis`(레이블) 와
    * `PolarGrid`(스포크+링) 로 나누지만, 우리는 `showAxis` 가 각도 축 전체를 켜는 기존
@@ -113,6 +118,7 @@ function gridRing(
   gridType: PolarGridType,
   count: number,
   start: number,
+  stroke: Pick<PathMark, "dash">,
 ): PathMark | null {
   const d =
     gridType === "circle"
@@ -130,6 +136,7 @@ function gridRing(
     },
     role: "grid",
     strokeWidth: 1,
+    ...stroke,
   };
 }
 
@@ -145,7 +152,6 @@ export function buildPolarAxes(input: PolarAxesInput): AxisScene[] {
     gridType,
     fontSize,
     showAxis,
-    showGrid,
     showSpokes,
     gridRings,
     fillGrid,
@@ -191,7 +197,8 @@ export function buildPolarAxes(input: PolarAxesInput): AxisScene[] {
 
   // ── 반지름 축 — 동심 격자 + 값 눈금 ──────────────────────────────────────
   const rings: PathMark[] = [];
-  if (showGrid) {
+  const stroke = gridLineStroke(input.gridLine, input.gridDash);
+  if (stroke) {
     // 링 반지름 비율 목록 — **안쪽에서 바깥 순서**를 유지한다 (기존 규약). 반지름을 균등 N 개로 나눈다 —
     //   `gridRings` 0 (auto) 은 5 (reaviz `RadarChart` `RadialAxisArcSeries count={5}`, 2026-12-01 기본값 맞추기 —
     //   그전 값 눈금 자리). 값은 넓이 비례 (`radiusScale` `area`) 라 값 눈금 자리는 고르게 놓이지 않고, 고리에 값
@@ -208,6 +215,7 @@ export function buildPolarAxes(input: PolarAxesInput): AxisScene[] {
         gridType,
         categories.length,
         angle.start,
+        stroke,
       );
       if (ring) rings.push(ring);
     }

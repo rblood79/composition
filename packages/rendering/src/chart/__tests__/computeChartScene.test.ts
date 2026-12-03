@@ -91,7 +91,7 @@ describe("computeChartScene — 결정성 · 유한성", () => {
       for (const orientation of ["vertical", "horizontal"] as const) {
         for (const stackType of ["stacked", "dodged"] as const) {
           const scene = computeChartScene(
-            props({ chartType, orientation, stackType, showGrid: true }),
+            props({ chartType, orientation, stackType, gridLine: "dashed" }),
             ROWS,
             SIZE,
           );
@@ -179,14 +179,14 @@ describe("computeChartScene — 축이 실제로 좌표를 바꾼다", () => {
     }
   });
 
-  it("showGrid 는 grid line 을, showAxis 는 축선·tick 을 켠다", () => {
+  it("gridLine 은 grid line 을, showAxis 는 축선·tick 을 켠다", () => {
     const off = computeChartScene(
-      props({ showAxis: false, showGrid: false }),
+      props({ showAxis: false, gridLine: "none" }),
       ROWS,
       SIZE,
     );
     const on = computeChartScene(
-      props({ showAxis: true, showGrid: true }),
+      props({ showAxis: true, gridLine: "dashed" }),
       ROWS,
       SIZE,
     );
@@ -361,7 +361,7 @@ describe("computeChartScene — 스냅샷 (좌표 회귀 감시)", () => {
         props({
           chartType: "line",
           orientation: "horizontal",
-          showGrid: true,
+          gridLine: "dashed",
           showLegend: true,
         }),
         ROWS,
@@ -706,7 +706,7 @@ describe("막대 · 격자의 그리기 값 (reaviz 대조 — 사용자 결정 
     "%s 의 격자선은 점선 (2 5)",
     (chartType) => {
       const scene = computeChartScene(
-        props({ chartType, showGrid: true }),
+        props({ chartType, gridLine: "dashed" }),
         ROWS,
         SIZE,
       );
@@ -1771,7 +1771,7 @@ describe("격자 · 축 (reaviz 대조 — 사용자 결정 2026-11-30)", () => 
     computeChartScene(
       props({
         chartType: "line",
-        showGrid: true,
+        gridLine: "dashed",
         showAxis: true,
         ...overrides,
       }),
@@ -1793,7 +1793,7 @@ describe("격자 · 축 (reaviz 대조 — 사용자 결정 2026-11-30)", () => 
       expect(line.dash).toEqual([...CHART_DEFAULT_METRICS.gridDash]);
     }
     // 격자를 끄면 두 방향 모두 없다.
-    for (const axis of lineScene({ showGrid: false }).axes)
+    for (const axis of lineScene({ gridLine: "none" }).axes)
       expect(axis.grid).toEqual([]);
   });
 
@@ -1830,7 +1830,7 @@ describe("격자 · 축 (reaviz 대조 — 사용자 결정 2026-11-30)", () => 
   it("눈금 표시 길이만큼 축 여백이 늘어 글자가 상자 안에 남는다", () => {
     const scene = lineScene();
     const plain = computeChartScene(
-      props({ chartType: "line", showGrid: true, showAxis: true }),
+      props({ chartType: "line", gridLine: "dashed", showAxis: true }),
       ROWS,
       SIZE,
       { ...CHART_DEFAULT_METRICS, tickSize: 0 },

@@ -255,7 +255,10 @@ async function main() {
   await new Promise((r) => publishServer.listen(PUBLISH_PORT, "127.0.0.1", r));
   const BASE = `http://localhost:${BUILDER_PORT}/composition`;
   const ORIGIN = `http://localhost:${BUILDER_PORT}`;
-  const revision = execSync("git rev-parse HEAD", { cwd: REPO, encoding: "utf8" }).trim();
+  const revision = execSync("git rev-parse HEAD", {
+    cwd: REPO,
+    encoding: "utf8",
+  }).trim();
   const browser = await chromium.launch({ headless: !headed });
   const { context, page, errors } = await createInstrumentedContext(browser, {
     storageState: storageStateFor(ORIGIN),
@@ -303,7 +306,7 @@ async function main() {
           chartType: i ? "line" : "bar",
           color: "series",
           showLegend: true,
-          showGrid: true,
+          gridLine: "dashed",
           style: { width: 640, height: 300 },
         }),
       );
@@ -395,11 +398,9 @@ async function main() {
     net.setPhase("swap");
     await page.evaluate(
       ({ id, rows }) =>
-        window.__composition_STORE__
-          .getState()
-          .updateElementProps(id, {
-            data: rows.map((r) => ({ ...r, value: r.value + 3 })),
-          }),
+        window.__composition_STORE__.getState().updateElementProps(id, {
+          data: rows.map((r) => ({ ...r, value: r.value + 3 })),
+        }),
       { id: chartIds[0], rows: rows200() },
     );
     await page.waitForTimeout(3000);

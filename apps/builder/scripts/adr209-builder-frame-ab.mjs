@@ -68,24 +68,37 @@ function rows200() {
 const FIELDS = ["desktop", "mobile", "tablet", "tv"];
 function sceneInput(scene) {
   if (scene === "group200")
-    return { rows: rows200(), kinds: ["bar", "line", "area", "pie", "radar", "radial"], extra: {} };
+    return {
+      rows: rows200(),
+      kinds: ["bar", "line", "area", "pie", "radar", "radial"],
+      extra: {},
+    };
   const categories = 200;
   if (scene === "group800" || scene === "group800wide") {
     const rows = [];
     for (let i = 0; i < categories; i++)
       for (const s of ["A", "B", "C", "D"])
-        rows.push({ category: `c${i}`, value: ((i * 7 + s.charCodeAt(0)) % 40) + 1, series: s });
+        rows.push({
+          category: `c${i}`,
+          value: ((i * 7 + s.charCodeAt(0)) % 40) + 1,
+          series: s,
+        });
     // group800wide = columns800 과 같은 종류 배치 (같은 마크 수의 group 표현 — §7 동등 비교)
     return {
       rows,
-      kinds: scene === "group800wide" ? ["bar", "line", "area", "radar", "bar", "line"] : ["bar", "line", "area", "pie", "radar", "radial"],
+      kinds:
+        scene === "group800wide"
+          ? ["bar", "line", "area", "radar", "bar", "line"]
+          : ["bar", "line", "area", "pie", "radar", "radial"],
       extra: {},
     };
   }
   if (scene === "columns800") {
     const rows = Array.from({ length: categories }, (_, i) => ({
       category: `c${i}`,
-      ...Object.fromEntries(FIELDS.map((f, s) => [f, ((i * 7 + 65 + s) % 40) + 1])),
+      ...Object.fromEntries(
+        FIELDS.map((f, s) => [f, ((i * 7 + 65 + s) % 40) + 1]),
+      ),
     }));
     return {
       rows,
@@ -107,32 +120,51 @@ function summarizeProfile(profile) {
     const node = byId.get(profile.samples[i]);
     const f = node?.callFrame;
     if (!f) continue;
-    const url = (f.url || "").replace(/^.*\/(src|node_modules)\//, "$1/").split("?")[0];
+    const url = (f.url || "")
+      .replace(/^.*\/(src|node_modules)\//, "$1/")
+      .split("?")[0];
     const key = `${f.functionName || "(anon)"} ${url}:${f.lineNumber + 1}`;
     self.set(key, (self.get(key) ?? 0) + (deltas[i] ?? 0) / 1000);
   }
   // wasm(CanvasKit) self time 을 가장 가까운 src/ 조상 함수로 귀속 (누가 그리게 했나).
   const parent = new Map();
-  for (const n of profile.nodes) for (const c of n.children ?? []) parent.set(c, n.id);
+  for (const n of profile.nodes)
+    for (const c of n.children ?? []) parent.set(c, n.id);
   const wasmByCaller = new Map();
   for (let i = 0; i < profile.samples.length; i++) {
     let node = byId.get(profile.samples[i]);
     if (!node || !/wasm/.test(node.callFrame.url || "")) continue;
-    let cur = node, owner = "(none)";
+    let cur = node,
+      owner = "(none)";
     while (cur) {
       const f = cur.callFrame;
-      if (f?.url && /\/src\//.test(f.url)) { owner = `${f.functionName || "(anon)"} ${f.url.replace(/^.*\/src\//, "src/").split("?")[0]}:${f.lineNumber + 1}`; break; }
+      if (f?.url && /\/src\//.test(f.url)) {
+        owner = `${f.functionName || "(anon)"} ${f.url.replace(/^.*\/src\//, "src/").split("?")[0]}:${f.lineNumber + 1}`;
+        break;
+      }
       cur = byId.get(parent.get(cur.id));
     }
-    wasmByCaller.set(owner, (wasmByCaller.get(owner) ?? 0) + (deltas[i] ?? 0) / 1000);
+    wasmByCaller.set(
+      owner,
+      (wasmByCaller.get(owner) ?? 0) + (deltas[i] ?? 0) / 1000,
+    );
   }
   const files = new Map();
   for (const [k, v] of self) {
     const file = k.slice(k.indexOf(" ") + 1).replace(/:\d+$/, "");
     files.set(file, (files.get(file) ?? 0) + v);
   }
-  const top = (m, n) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => [k, Number(v.toFixed(1))]);
-  return { totalMs: Number(([...self.values()].reduce((a, b) => a + b, 0)).toFixed(1)), functions: top(self, 40), files: top(files, 20), wasmByCaller: top(wasmByCaller, 20) };
+  const top = (m, n) =>
+    [...m]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, n)
+      .map(([k, v]) => [k, Number(v.toFixed(1))]);
+  return {
+    totalMs: Number([...self.values()].reduce((a, b) => a + b, 0).toFixed(1)),
+    functions: top(self, 40),
+    files: top(files, 20),
+    wasmByCaller: top(wasmByCaller, 20),
+  };
 }
 
 function storageStateFor(baseUrl) {
@@ -191,7 +223,7 @@ async function runOnce(browser, baseUrl, tag, scene = "group200") {
           color: "series",
           ...extra,
           showLegend: true,
-          showGrid: true,
+          gridLine: "dashed",
           showAxis: true,
           style: { width: 640, height: 300 },
         }),
@@ -320,7 +352,11 @@ async function main() {
   const meta = {
     date: new Date().toISOString(),
     before: { url: BEFORE, sha: revision(beforeDir), scene: SCENE_BEFORE },
-    after: { url: AFTER, sha: revision(opt("after-dir", process.cwd())), scene: SCENE_AFTER },
+    after: {
+      url: AFTER,
+      sha: revision(opt("after-dir", process.cwd())),
+      scene: SCENE_AFTER,
+    },
     mode: "DEV",
     cpuThrottle: 1,
     viewport: [1440, 900],

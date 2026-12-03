@@ -71,6 +71,7 @@ import {
 import type {
   ChartColorBy,
   ChartCurve,
+  ChartGridLine,
   ChartLegendPosition,
   ChartOrientation,
   ChartRow,
@@ -3161,8 +3162,9 @@ const chartScene: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
       showTooltip: false,
       showAxis:
         (props.showAxis as boolean | undefined) ?? CHART_DEFAULT_PROPS.showAxis,
-      showGrid:
-        (props.showGrid as boolean | undefined) ?? CHART_DEFAULT_PROPS.showGrid,
+      gridLine:
+        (props.gridLine as ChartGridLine | undefined) ??
+        CHART_DEFAULT_PROPS.gridLine,
       showLegend:
         (props.showLegend as boolean | undefined) ??
         CHART_DEFAULT_PROPS.showLegend,

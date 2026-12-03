@@ -144,7 +144,7 @@ try {
   );
 
   // 3. 값.
-  await setProps({ secondaryAxis: "both", showGrid: true });
+  await setProps({ secondaryAxis: "both", gridLine: "dashed" });
   const [after] = await charts();
   record(
     "3. record carries secondaryAxis both",

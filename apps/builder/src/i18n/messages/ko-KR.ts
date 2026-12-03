@@ -56,7 +56,7 @@ const catalog: TranslationKeys = {
     fillArea: "모양 채우기",
     showTooltip: "툴팁 표시",
     showAxis: "축 표시",
-    showGrid: "격자 표시",
+    gridLine: "격자선",
     showLegend: "범례 표시",
     legendPosition: "범례 위치",
     animation: "애니메이션",

@@ -189,7 +189,7 @@ describe("격자 방향 · 줄무늬", () => {
     );
 
   it("기본 all — 가로선과 세로선", () => {
-    const s = scene({ chartType: "bar", showGrid: true }, short);
+    const s = scene({ chartType: "bar", gridLine: "dashed" }, short);
     expect(lines(s).some(isVertical)).toBe(true);
     expect(lines(s).some(isHorizontal)).toBe(true);
   });
@@ -197,13 +197,23 @@ describe("격자 방향 · 줄무늬", () => {
   it("x — 세로선만 (x 눈금 자리) · y — 가로선만", () => {
     for (const orientation of ["vertical", "horizontal"] as const) {
       const x = scene(
-        { chartType: "bar", showGrid: true, gridDirection: "x", orientation },
+        {
+          chartType: "bar",
+          gridLine: "dashed",
+          gridDirection: "x",
+          orientation,
+        },
         short,
       );
       expect(lines(x).length).toBeGreaterThan(0);
       expect(lines(x).every(isVertical)).toBe(true);
       const y = scene(
-        { chartType: "bar", showGrid: true, gridDirection: "y", orientation },
+        {
+          chartType: "bar",
+          gridLine: "dashed",
+          gridDirection: "y",
+          orientation,
+        },
         short,
       );
       expect(lines(y).length).toBeGreaterThan(0);
@@ -244,7 +254,7 @@ describe("격자 방향 · 줄무늬", () => {
   });
 
   it("줄무늬는 격자선 켬과 따로 · 끄면 없다", () => {
-    const off = scene({ chartType: "bar", showGrid: false }, short);
+    const off = scene({ chartType: "bar", gridLine: "none" }, short);
     expect(off.axes.flatMap((a) => a.grid)).toEqual([]);
   });
 });
@@ -721,7 +731,7 @@ describe("X 눈금 글자 회전 — reaviz `rotation` (2단계 D2b)", () => {
             orientation: "vertical",
             fontSize: fs,
             showAxis: true,
-            showGrid: false,
+            gridLine: "none",
             tickSize: CHART_DEFAULT_METRICS.tickSize,
             options: resolveAxisOptions(props),
             tickAngle: m.layout.tickAngle,
@@ -817,7 +827,7 @@ describe("보조 축 — reaviz `secondaryAxis` (2단계 D2c)", () => {
 
   it("x — 같은 눈금의 X 축이 위에 하나 더 · 격자 없음 · 글자는 축선 위", () => {
     const s = scene(
-      { chartType: "bar", showGrid: true, secondaryAxis: "x" },
+      { chartType: "bar", gridLine: "dashed", secondaryAxis: "x" },
       short,
     );
     const [primary, mirror] = xs(s);

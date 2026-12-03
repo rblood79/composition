@@ -7,6 +7,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [Chart 격자선 — 「Grid lines」 None · Dashed · Solid 한 칸] - 2026-12-03
+
+### Changed
+
+- Chart 의 「Show grid」 스위치가 「Grid lines」 칸 (None · Dashed · Solid) 으로 바뀌었다 (prop `showGrid` → `gridLine`, 사용자 결정 2026-12-03). 모든 격자 경로 (공용 축 · 범주 family 의 값 축 · radar 고리 · funnel 단계 경계선 · candlestick) 가 같은 값을 읽는다 — 그전에는 점선이 bar · line · area · scatter 에만 적용되고 waterfall · histogram · lollipop · pareto · marimekko · radar · candlestick 은 늘 실선이었다.
+- 격자가 켜져 있던 종류의 기본값은 Dashed (그 일곱 종류는 실선 → 점선), funnel 단계 경계선만 Solid. 새 Chart 의 binding 기본값은 None.
+- **Breaking**: library contract 93 → 94. `showGrid` 를 가진 옛 문서는 열리지 않는다 (변환 없음).
+
 ## [ADR-328 — Chart 레이어의 결측값·대용량 데이터·범위 선택] - 2026-12-03
 
 ### Fixed

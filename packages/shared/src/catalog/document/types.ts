@@ -234,9 +234,11 @@ export const CATALOG_SCHEMA_VERSION = 1 as const;
  *      않는다 (변환 없음).
  * 93 — ADR-328 Phase 1: Chart 의 표식 레이어 (`layers` — 배열, 항목 = 표식 종류 · 값 필드 · 그 종류의 모양
  *      옵션). 옛 92 문서는 열리지 않는다 (변환 없음).
+ * 94 — Chart 격자선 한 칸 (`gridLine` — none · dashed · solid, 사용자 결정 2026-12-03): `showGrid` 스위치를
+ *      지웠다. 옛 93 문서는 열리지 않는다 (변환 없음).
  * An earlier contract's document is refused, never re-mapped.
  */
-export const LIBRARY_CONTRACT_VERSION = 93 as const;
+export const LIBRARY_CONTRACT_VERSION = 94 as const;
 
 export type EntryKind =
   | "project"

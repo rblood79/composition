@@ -4,6 +4,7 @@
  */
 import { chartPropsWantTargets } from "../../brushKinds";
 import { chartFrame, type ChartFrame } from "../../frame";
+import { gridLineStroke } from "../../gridLine";
 import { approxTextWidth, linearScale, r2 } from "../../scales";
 import {
   CHART_INVALID_SETTINGS_TEXT,
@@ -235,11 +236,12 @@ export function valueAxisY(
 ): AxisScene {
   const grid: LineMark[] = [];
   const marks: TextMark[] = [];
+  const stroke = gridLineStroke(ctx.props.gridLine, ctx.metrics.gridDash);
   for (const t of ticks) {
     if (t < Math.min(domain[0], domain[1]) - 1e-9) continue;
     if (t > Math.max(domain[0], domain[1]) + 1e-9) continue;
     const ty = r2(y(t));
-    if (ctx.props.showGrid !== false)
+    if (stroke)
       grid.push({
         kind: "line",
         x1: r2(x0),
@@ -247,6 +249,7 @@ export function valueAxisY(
         x2: r2(x1),
         y2: ty,
         role: "grid",
+        ...stroke,
       });
     marks.push({
       kind: "text",
@@ -281,8 +284,9 @@ export function valueAxisX(
     const half = approxTextWidth(text, fontSize) / 2;
     return { tx, text, lo: tx - half, hi: tx + half };
   });
+  const stroke = gridLineStroke(ctx.props.gridLine, ctx.metrics.gridDash);
   for (const { tx } of all)
-    if (ctx.props.showGrid !== false)
+    if (stroke)
       grid.push({
         kind: "line",
         x1: tx,
@@ -290,6 +294,7 @@ export function valueAxisX(
         x2: tx,
         y2: r2(y1),
         role: "grid",
+        ...stroke,
       });
   // 이웃 글자 사이 0.5 자 — 시리즈 막대 축의 솎기 (`axes.ts` `clampedStride`) 와 같은 규칙. 글자 폭은 어림
   //   (`approxTextWidth`) 이라 여유 없이 붙이면 실제 글자 (통화 기호 등) 가 겹쳤다 (Codex 판독 2026-12-01).

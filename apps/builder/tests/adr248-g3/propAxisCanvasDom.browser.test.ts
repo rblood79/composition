@@ -410,7 +410,7 @@ function documentFor(
   return {
     format: "composition-catalog",
     schemaVersion: 1,
-    libraryContractVersion: 93,
+    libraryContractVersion: 94,
     revision: 0,
     projectId,
     rootId: projectId,

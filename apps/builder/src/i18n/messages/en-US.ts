@@ -56,7 +56,7 @@ const catalog: TranslationKeys = {
     fillArea: "Fill shape",
     showTooltip: "Show tooltip",
     showAxis: "Show axis",
-    showGrid: "Show grid",
+    gridLine: "Grid lines",
     showLegend: "Show legend",
     legendPosition: "Legend position",
     animation: "Animation",

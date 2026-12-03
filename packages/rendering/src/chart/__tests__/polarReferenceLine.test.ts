@@ -180,11 +180,11 @@ describe("radar · radial 기준선 (7차 2번)", () => {
       value: Math.round(r.value * 0.37),
     }));
     for (const chartType of ["radar", "radial"] as const) {
-      const base = P({ chartType, showAxis: true, showGrid: true });
+      const base = P({ chartType, showAxis: true, gridLine: "dashed" });
       const withNeg = P({
         chartType,
         showAxis: true,
-        showGrid: true,
+        gridLine: "dashed",
         referenceLines: [{ value: -100 }],
       });
       const a = computeChartScene(base, small, size);

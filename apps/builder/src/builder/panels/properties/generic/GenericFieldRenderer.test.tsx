@@ -282,7 +282,7 @@ describe("GenericFieldRenderer — ADR-208 결선 seam (resolveEditContract → 
       resolveEditContract({
         id: "chart-1",
         type: "Chart",
-        props: { chartType, showGrid: true },
+        props: { chartType, gridLine: "dashed" },
       } as never).fields.filter((f) => f.origin === "semantic");
 
     // enum/number 컨트롤의 이름은 `<label>` 이 아니라 `aria-label` 에 있다 (PropertySelect).

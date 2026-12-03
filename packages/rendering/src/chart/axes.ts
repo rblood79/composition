@@ -26,10 +26,12 @@ import {
 import type { BandScale, LinearScale, TickResult } from "./scales";
 import { bandCenter } from "./marks/line";
 import type { TimeTickLabel } from "./timeAxis";
+import { gridLineStroke } from "./gridLine";
 import type {
   AxisScene,
   ChartAxisPosition,
   ChartGridDirection,
+  ChartGridLine,
   ChartOrientation,
   ChartProps,
   LineMark,
@@ -51,7 +53,8 @@ export interface AxesInput {
   orientation: ChartOrientation;
   fontSize: number;
   showAxis: boolean;
-  showGrid: boolean;
+  /** 격자선 모양 (`ChartProps.gridLine`) — none 이면 격자선이 없다. */
+  gridLine: ChartGridLine;
   /** 값 눈금 문자열 (ADR-210). 미지정이면 기존 `formatTick`. */
   tickText?: (tick: number, digits?: number) => string;
   /**
@@ -64,7 +67,7 @@ export interface AxesInput {
    * `tickText`). `categories` 는 읽지 않는다.
    */
   linear?: { scale: LinearScale; ticks: TickResult };
-  /** 격자선 점선 (`ChartMetrics.gridDash` — 빈 배열 · 미지정 = 실선) */
+  /** 격자선이 점선일 때의 패턴 (`ChartMetrics.gridDash`) */
   gridDash?: readonly number[];
   /**
    * 눈금 표시 길이 (`ChartMetrics.tickSize` — 0 · 미지정 = 없음). 축선 바깥으로 긋고 눈금 글자는 그만큼
@@ -269,7 +272,7 @@ function edgeLine(input: AxesInput, place: AxisPlace): LineMark | null {
 }
 
 /**
- * 눈금 자리 하나의 격자선 · 눈금 표시. 격자선은 그림 영역을 가로지르고 (`showGrid` · 방향 — 세로 축 눈금 = 가로선
+ * 눈금 자리 하나의 격자선 · 눈금 표시. 격자선은 그림 영역을 가로지르고 (`gridLine` · 방향 — 세로 축 눈금 = 가로선
  * `y`, 가로 축 눈금 = 세로선 `x`), 눈금 표시는 축선에서 바깥으로 `tickSize` 만큼 (`showAxis` · `tickLines`).
  */
 function pushGuides(
@@ -279,14 +282,11 @@ function pushGuides(
   grid: AxisScene["grid"],
   tickMarks: LineMark[],
 ): void {
-  const { plot, showGrid, showAxis } = input;
+  const { plot, showAxis } = input;
   const direction = input.options.gridDirection;
   const size = tickLength(input);
-  if (showGrid && direction !== (place.vertical ? "x" : "y")) {
-    const dash =
-      input.gridDash && input.gridDash.length > 0
-        ? { dash: [...input.gridDash] }
-        : {};
+  const stroke = gridLineStroke(input.gridLine, input.gridDash);
+  if (stroke && direction !== (place.vertical ? "x" : "y")) {
     grid.push(
       place.vertical
         ? {
@@ -296,7 +296,7 @@ function pushGuides(
             x2: r2(plot.x + plot.w),
             y2: pos,
             role: "grid",
-            ...dash,
+            ...stroke,
           }
         : {
             kind: "line",
@@ -305,7 +305,7 @@ function pushGuides(
             x2: pos,
             y2: r2(plot.y + plot.h),
             role: "grid",
-            ...dash,
+            ...stroke,
           },
     );
   }

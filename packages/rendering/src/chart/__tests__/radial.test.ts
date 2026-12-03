@@ -131,7 +131,7 @@ describe("radial scene — R8 무시 계약 · G2 경계", () => {
   });
 
   it("radial 은 극좌표 축을 그리지 않는다 (트랙이 격자 노릇)", () => {
-    expect(scene({ showGrid: true }).axes).toEqual([]);
+    expect(scene({ gridLine: "dashed" }).axes).toEqual([]);
   });
 
   it.each([

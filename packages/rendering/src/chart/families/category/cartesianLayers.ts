@@ -808,7 +808,7 @@ export const cartesianLayers: CartesianLayerHook = (
           value: secondScale,
           ticks: second,
           tickText: secondText(second),
-          showGrid: false,
+          gridLine: "none",
           options: {
             ...axes.options,
             gridStripes: false,

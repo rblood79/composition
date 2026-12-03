@@ -86,11 +86,11 @@ function baseProps(chartType: ChartType): ChartProps {
     props[key] = contract.default;
   }
   // 기본값이 **다른 prop 을 가리는** 자리를 열어 둔다 — 오라클이 안 보고 지나치는 축을
-  //   줄이는 것이 목적이다. showGrid=false 면 gridType 이, showLegend=false 면
+  //   줄이는 것이 목적이다. gridLine=none 이면 gridType 이, showLegend=false 면
   //   legendPosition 이, 구멍 없는 pie (호 두께 Full — pie 기본) 면 showTotal 이 아무 반응도 안 한다.
   props.color = "series";
   props.showAxis = true;
-  props.showGrid = true;
+  props.gridLine = "dashed";
   props.showLegend = true;
   props.innerRadius = 40;
   props.arcWidth = "medium";
@@ -127,7 +127,7 @@ const ALTERNATIVES: Record<string, unknown[]> = {
   showTotal: [true],
   showAxis: [false],
   showTooltip: [true],
-  showGrid: [false],
+  gridLine: ["none", "solid"],
   showLegend: [false],
   legendPosition: ["right"],
   // ADR-306 Phase 5 — 기존 종류 보강 (§2.1). connectNulls · 띠 · 산점도 역할은 이 표본 (빈 칸 없음 · 띠
@@ -227,7 +227,7 @@ function visibleFor(chartType: ChartType): Set<string> {
   }
   // baseProps 와 같은 열림 상태 — 두 집합이 다른 전제에서 나오면 비교가 성립하지 않는다.
   conditionValues.showAxis = true;
-  conditionValues.showGrid = true;
+  conditionValues.gridLine = "dashed";
   conditionValues.showLegend = true;
   conditionValues.innerRadius = 40;
   conditionValues.arcWidth = "medium";
@@ -373,7 +373,7 @@ const FAMILY_ALTERNATIVES: Record<string, unknown[]> = {
   showDots: [true],
   // 2026-12-01 — reaviz FunnelChart · BubbleChart 프로퍼티 (funnel `stageLabelPosition` · 경계선 · glow, bubble 빗금 · glow).
   stageLabelPosition: ["top", "bottom"],
-  showGrid: [false],
+  gridLine: ["none", "solid"],
   glow: [true],
   // 5단계 D5d — sunburst · bubble 모양 gradient · word cloud 낱말 여백.
   // radial column 은 기본 켬 (5단계 D6) — 끄는 값도 본다.
@@ -445,7 +445,7 @@ describe("ADR-306 G2 ① — category · distribution · matrix family: 소비�
       ...getChartDescriptor(chartType).defaults,
       ...familyOf(chartType).sampleProps(chartType),
       chartType,
-      showGrid: true,
+      gridLine: "dashed",
     } as ChartProps;
   };
   // waterfall 표본은 첫 행이 이미 `kind: total` 이라 `startTotal` 이 갈리지 않는다 — 그 축을 보도록
@@ -605,7 +605,7 @@ describe("값에 달린 칸 — 그 값이 있을 때만 보인다", () => {
       "shape",
       "showValueLabels",
       "curve",
-      "showGrid",
+      "gridLine",
       "stageLabelPosition",
       "glow",
     ];

@@ -96,6 +96,8 @@ const CHART_ROLE_ACCEPTS = Object.fromEntries(
 /** ADR-306 — descriptor 역할 · 옵션 표에서 그 prop 을 읽는 family 종류 (손으로 적은 목록을 두지 않는다). */
 const reading = (prop: Parameters<typeof chartTypesReading>[0]): string[] =>
   chartTypesReading(prop);
+/** 격자선을 그릴 때만 — `gridLine` 이 None 이 아니다 (격자에 딸린 칸의 표시 조건). */
+const gridShown = { key: "gridLine", oneOf: ["dashed", "solid"] };
 const readingIs = (prop: Parameters<typeof chartTypesReading>[0]) => ({
   key: "chartType",
   oneOf: reading(prop),
@@ -1978,10 +1980,7 @@ export const chartBinding: PrimitiveBinding = {
         ],
         // computeChartScene.ts:219 — ADR-207:190 이 지목한 항목.
         visibleWhen: {
-          all: [
-            { key: "chartType", equals: "radar" },
-            { key: "showGrid", truthy: true },
-          ],
+          all: [{ key: "chartType", equals: "radar" }, gridShown],
         },
       },
       /**
@@ -2083,10 +2082,7 @@ export const chartBinding: PrimitiveBinding = {
         max: 10,
         step: 1,
         visibleWhen: {
-          all: [
-            { key: "chartType", equals: "radar" },
-            { key: "showGrid", truthy: true },
-          ],
+          all: [{ key: "chartType", equals: "radar" }, gridShown],
         },
       },
       fillGrid: {
@@ -2095,10 +2091,7 @@ export const chartBinding: PrimitiveBinding = {
         section: "appearance",
         default: false,
         visibleWhen: {
-          all: [
-            { key: "chartType", equals: "radar" },
-            { key: "showGrid", truthy: true },
-          ],
+          all: [{ key: "chartType", equals: "radar" }, gridShown],
         },
       },
       // radial area 의 선 끄기 (reaviz `RadialAreaSeries` `line={null}`, 4단계 D4c).
@@ -2146,11 +2139,18 @@ export const chartBinding: PrimitiveBinding = {
           ],
         },
       },
-      showGrid: {
-        kind: "boolean",
-        label: "Show Grid",
+      // 격자선 — 없음 · 점선 · 실선 한 칸 (사용자 결정 2026-12-03 — 그전 「Show Grid」 스위치, 선 모양은 공용 축만
+      //   점선이고 나머지 종류는 실선이었다). 점선 배열은 rule `gridDash`. 격자를 그리는 종류 전부가 읽는다.
+      gridLine: {
+        kind: "enum",
+        label: "Grid Lines",
         section: "appearance",
-        default: false,
+        options: [
+          { value: "none", label: "None" },
+          { value: "dashed", label: "Dashed" },
+          { value: "solid", label: "Solid" },
+        ],
+        default: "none",
         // funnel = 단계 경계 세로선 (reaviz `FunnelAxis` `line`, 2026-12-01).
         visibleWhen: {
           key: "chartType",
@@ -2160,7 +2160,7 @@ export const chartBinding: PrimitiveBinding = {
             "area",
             "radar",
             "scatter",
-            ...reading("showGrid"),
+            ...reading("gridLine"),
           ],
         },
       },
@@ -2301,10 +2301,7 @@ export const chartBinding: PrimitiveBinding = {
           all: [
             readingIs("tickSpacing"),
             {
-              any: [
-                { key: "showAxis", truthy: true },
-                { key: "showGrid", truthy: true },
-              ],
+              any: [{ key: "showAxis", truthy: true }, gridShown],
             },
           ],
         },
@@ -2320,7 +2317,7 @@ export const chartBinding: PrimitiveBinding = {
         ],
         defaultWhen: [{ when: readingIs("gridDirection"), value: "all" }],
         visibleWhen: {
-          all: [readingIs("gridDirection"), { key: "showGrid", truthy: true }],
+          all: [readingIs("gridDirection"), gridShown],
         },
       },
       // 범주 칸 하나 걸러 칠한 띠 — 칸 폭이 있는 bar 만 (격자선 켬과 따로).
@@ -2443,7 +2440,7 @@ export const chartBinding: PrimitiveBinding = {
         "fillArea",
         "showTooltip",
         "showAxis",
-        "showGrid",
+        "gridLine",
         "showLegend",
         "legendPosition",
         "isAnimationActive",

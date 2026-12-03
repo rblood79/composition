@@ -763,7 +763,7 @@ describe("funnel 기본 = reaviz FunnelChart (가로 깔때기 — 사용자 결
     ]);
   });
 
-  it("reaviz 프로퍼티 — curve (linear · step) · layered · showGrid · showValueLabels · stageLabelPosition · glow", () => {
+  it("reaviz 프로퍼티 — curve (linear · step) · layered · gridLine · showValueLabels · stageLabelPosition · glow", () => {
     const base = sceneOf("funnel");
     const curveOf = (curve: "linear" | "step") =>
       fills(sceneOf("funnel", { curve }))[0].d;
@@ -782,10 +782,10 @@ describe("funnel 기본 = reaviz FunnelChart (가로 깔때기 — 사용자 결
     expect(firstCol.map((p) => r2(p.bbox.h / layered[0].bbox.h))).toEqual([
       1, 0.75, 0.5,
     ]);
-    // 경계선 → showGrid · 값 글자 → showValueLabels.
+    // 경계선 → gridLine · 값 글자 → showValueLabels.
     const grid = (s: ChartScene) =>
       s.marks.filter((m) => m.kind === "line" && m.role === "grid").length;
-    expect(grid(sceneOf("funnel", { showGrid: false }))).toBe(0);
+    expect(grid(sceneOf("funnel", { gridLine: "none" }))).toBe(0);
     const big = (s: ChartScene) =>
       s.marks.filter((m) => m.kind === "text" && m.fontScale === 2).length;
     expect(big(base)).toBe(SAMPLE.length);

@@ -216,10 +216,10 @@ try {
   const barGlow = barPanel.toLowerCase().includes("glow");
   const bubblePanel = await panelText(made[0].id);
   await page.screenshot({ path: `${OUT}/1d-panel-bubble.png` });
-  // 패널 문구는 i18n 표를 거친다 (「Show Grid」 → 「Show grid」) — 대소문자를 보지 않는다.
+  // 패널 문구는 i18n 표를 거친다 (「Grid Lines」 → 「Grid lines」) — 대소문자를 보지 않는다.
   const has = (text, labels) =>
     labels.filter((l) => !text.toLowerCase().includes(l.toLowerCase()));
-  // 화면 문구 — 「Show」 묶음 아래 「Value labels」 · 「Grid」 (i18n `chart.showValueLabels` · `chart.showGrid`).
+  // 화면 문구 — 「Show」 묶음 아래 「Value labels」, 격자선 칸 「Grid lines」 (i18n `chart.showValueLabels` · `chart.gridLine`).
   const funnelMissing = has(funnelPanel, [
     "Label position",
     "Curve",

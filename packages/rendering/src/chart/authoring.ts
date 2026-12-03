@@ -219,7 +219,7 @@ const cartesian = {
   orientation: "vertical",
   stackType: "dodged",
   showAxis: true,
-  showGrid: true,
+  gridLine: "dashed",
 } as const;
 const { stackType: _lineIgnoresStack, ...lineCartesian } = cartesian;
 /**
@@ -284,7 +284,7 @@ const VALUE_LABEL_FAMILY: ReadonlySet<ChartType> = new Set([
 ]);
 
 /**
- * 격자 (`showGrid`) 를 읽는 family 종류 — 패널 「Show Grid」 칸이 보인다 (2026-12-01 차등 오라클에 `showGrid` 후보를 넣자
+ * 격자 (`gridLine`) 를 읽는 family 종류 — 패널 「Grid」 칸이 보인다 (2026-12-01 차등 오라클에 격자 후보를 넣자
  * 그리는데 칸이 없던 9 종이 드러났다). funnel 은 자기 options 로 (단계 경계선).
  */
 const GRID_FAMILY: ReadonlySet<ChartType> = new Set([
@@ -301,7 +301,7 @@ const GRID_FAMILY: ReadonlySet<ChartType> = new Set([
 
 function withCommonOptions(row: ChartDescriptor): ChartDescriptor {
   const extra: (keyof ChartProps & string)[] = [
-    ...(GRID_FAMILY.has(row.chartType) ? (["showGrid"] as const) : []),
+    ...(GRID_FAMILY.has(row.chartType) ? (["gridLine"] as const) : []),
     ...(NO_HIGHLIGHT.has(row.chartType) ? [] : ["highlight" as const]),
     ...(CHART_BRUSH_TYPES.has(row.chartType)
       ? (["brush", "syncId"] as const)
@@ -426,7 +426,7 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
         stackType: "dodged",
         showTotal: false,
         showAxis: false,
-        showGrid: false,
+        gridLine: "none",
       },
       [
         ["donut", "Donut", { arcWidth: "medium" }],
@@ -450,7 +450,7 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
         showTotal: true,
         centerLabel: "Total",
         showAxis: false,
-        showGrid: false,
+        gridLine: "none",
       },
       [],
       "Default",
@@ -467,7 +467,7 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     {
       gridType: "polygon",
       showAxis: true,
-      showGrid: true,
+      gridLine: "dashed",
       showSpokes: true,
       gridRings: 0,
       fillGrid: false,
@@ -502,7 +502,7 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
         stackType: "dodged",
         showTotal: false,
         showAxis: false,
-        showGrid: false,
+        gridLine: "none",
       },
       [
         ["stacked", "Stacked", { stackType: "stacked" }],
@@ -595,7 +595,7 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       // `arcWidth` 는 여기 두지 않는다 — 프리셋 patch 에 실리면 모양 프리셋 (Semicircle · Ring) 적용이 고른
       //   두께를 덮어쓴다. 기본 Thin 은 `arcWidth.ts` 의 종류 기본 (패널 기준값도 같은 표).
       // 기본 모양 = Ring (reaviz `RadialGauge` 한 바퀴 — 2026-12-01 기본값 맞추기, 그전 Arc 240°).
-      { shape: "ring", showAxis: false, showGrid: false, showLegend: false },
+      { shape: "ring", showAxis: false, gridLine: "none", showLegend: false },
       [
         ["arc", "Arc", { shape: "arc" }],
         ["semi", "Semicircle", { shape: "semi" }],
@@ -623,7 +623,7 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     "Bullet Chart",
     "ChartBarDecreasing",
     ["불릿", "목표 대비", "KPI", "ブレット"],
-    { independent: true, showAxis: false, showGrid: false, showLegend: false },
+    { independent: true, showAxis: false, gridLine: "none", showLegend: false },
     [["shared", "Shared Scale", { independent: false }]],
     "Default",
     ["independent"],
@@ -637,7 +637,7 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       sort: "descending",
       includeZero: false,
       showAxis: true,
-      showGrid: true,
+      gridLine: "dashed",
       showLegend: true,
     },
     [["unsorted", "Data Order", { sort: "none" }]],
@@ -651,7 +651,7 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     "BatteryMedium",
     ["미터", "진행", "칸 막대", "メーター"],
     // 칸 수 10 = reaviz `Meter` `columns` 기본 — 기본 프리셋에 실어야 Fine (20) 과 갈린다.
-    { showAxis: false, showGrid: false, showLegend: false, columns: 10 },
+    { showAxis: false, gridLine: "none", showLegend: false, columns: 10 },
     [["fine", "Fine", { columns: 20 }]],
     "Default",
     // reaviz `Meter` `min` · `max` · `columns` · `gap` → `valueMin` · `valueMax` · `columns` · `barGap`.
@@ -668,7 +668,7 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       sort: "descending",
       showValueLabels: true,
       showAxis: false,
-      showGrid: true,
+      gridLine: "dashed",
       showLegend: false,
     },
     [
@@ -710,7 +710,7 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     //   (`shape` — Area · Layered) 은 따로 고른다 (사용자 2026-12-01 「layered 도 분리해서 양쪽 다」): 세로 = 같은 면을
     //   돌린 역삼각형 (프리셋 「Vertical」 — lollipop 과 같은 방식). 방향 값이 없는 저장본은 모양으로 (Area ·
     //   Layered 가로, 그전 막대 깔때기 세로) — 공용 `orientation` 은 binding 기본값이 있어 쓰지 않는다. reaviz 프로퍼티 → prop: `interpolation` → `curve` (smooth = monotone) ·
-    //   `variant: "layered"` → `shape: "layered"` · 경계선 → `showGrid` · `showValue` → `showValueLabels` ·
+    //   `variant: "layered"` → `shape: "layered"` · 경계선 → `gridLine` · `showValue` → `showValueLabels` ·
     //   `position` → `stageLabelPosition` · `glow` → `glow` (`funnelFlowScene`).
     {
       showRates: true,
@@ -719,7 +719,8 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       funnelOrientation: "horizontal",
       shape: "area",
       curve: "monotone",
-      showGrid: true,
+      // 단계 경계선은 값 격자가 아니라 구분선 — 실선이 기본 (reaviz `FunnelAxisLine`).
+      gridLine: "solid",
       showValueLabels: true,
       stageLabelPosition: "middle",
     },
@@ -736,7 +737,7 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       "funnelOrientation",
       "shape",
       "curve",
-      "showGrid",
+      "gridLine",
       "stageLabelPosition",
       ...GLOW_OPTIONS,
     ],
@@ -751,7 +752,7 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       sort: "descending",
       rankLabels: false,
       showValueLabels: true,
-      showGrid: true,
+      gridLine: "dashed",
       showLegend: false,
     },
     [["ranks", "Rank Labels", { rankLabels: true }]],
@@ -768,7 +769,7 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       endTotal: false,
       connectors: true,
       showValueLabels: true,
-      showGrid: true,
+      gridLine: "dashed",
       showLegend: false,
     },
     [["end-total", "End Total", { endTotal: true }]],
@@ -797,7 +798,7 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
         showTotal: true,
         showExtremes: false,
         showAxis: false,
-        showGrid: false,
+        gridLine: "none",
         showLegend: false,
       },
       [
@@ -827,7 +828,7 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       sort: "descending",
       showValueLabels: false,
       showAxis: false,
-      showGrid: false,
+      gridLine: "none",
       showLegend: false,
     },
     [
@@ -918,7 +919,7 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     "Sonar Chart",
     "AudioWaveform",
     ["소나", "양방향", "들어옴 나감", "ソナー"],
-    { showAxis: false, showGrid: false, showLegend: false },
+    { showAxis: false, gridLine: "none", showLegend: false },
     [],
     "Default",
     [],
@@ -928,7 +929,7 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     "Marimekko Chart",
     "Columns3",
     ["마리메코", "모자이크", "두 비율", "マリメッコ"],
-    { showLegend: true, showGrid: true },
+    { showLegend: true, gridLine: "dashed" },
     [],
     "Default",
     // reaviz `MarimekkoBarSeries` `rangeLines` (기본 켬 — 값이 없으면 그린다, binding `defaultWhen`).
@@ -1005,7 +1006,7 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       shape: "bar",
       showValueLabels: true,
       showAxis: true,
-      showGrid: true,
+      gridLine: "dashed",
       showLegend: false,
     },
     [
@@ -1093,7 +1094,7 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     "Candlestick",
     "ChartCandlestick",
     ["캔들", "봉 차트", "주가", "ローソク足"],
-    { showGrid: true, showLegend: false },
+    { gridLine: "dashed", showLegend: false },
     [],
     "Default",
     ["movingAverages", "valueMin", "valueMax", ...ANNOTATION_OPTIONS],

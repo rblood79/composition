@@ -60,7 +60,7 @@ const BEFORE = [
   "fillArea",
   "showTooltip",
   "showAxis",
-  "showGrid",
+  "gridLine",
   "showLegend",
   "legendPosition",
   "isAnimationActive",

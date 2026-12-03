@@ -135,7 +135,7 @@ const CASES: Array<[string, ChartProps]> = [
   ],
   [
     "line / grid + legend",
-    props({ chartType: "line", showGrid: true, showLegend: true }),
+    props({ chartType: "line", gridLine: "dashed", showLegend: true }),
   ],
   ["area / vertical", props({ chartType: "area" })],
   [
@@ -178,13 +178,13 @@ const CASES: Array<[string, ChartProps]> = [
   //   확장이 두 leg 을 실제로 지나는지 여기서 확인한다).
   [
     "radar / polygon grid",
-    props({ chartType: "radar", showGrid: true, gridType: "polygon" }),
+    props({ chartType: "radar", gridLine: "dashed", gridType: "polygon" }),
   ],
   [
     "radar / circle grid + legend",
     props({
       chartType: "radar",
-      showGrid: true,
+      gridLine: "dashed",
       gridType: "circle",
       showLegend: true,
     }),
@@ -200,7 +200,7 @@ const CASES: Array<[string, ChartProps]> = [
     "radar / lines-only (fillArea off, 스포크 off)",
     props({
       chartType: "radar",
-      showGrid: true,
+      gridLine: "dashed",
       showSpokes: false,
       fillArea: false,
     }),
@@ -209,7 +209,7 @@ const CASES: Array<[string, ChartProps]> = [
     "radar / 격자 채우기 + 링 1개",
     props({
       chartType: "radar",
-      showGrid: true,
+      gridLine: "dashed",
       fillGrid: true,
       gridRings: 1,
       gridType: "circle",

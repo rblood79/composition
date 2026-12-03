@@ -94,7 +94,8 @@ async function measure(page, durationMs) {
 
     // 워밍업 앞 30 프레임은 버린다 (첫 기록·셰이더 컴파일).
     const sorted = gaps.slice(30).sort((a, b) => a - b);
-    const at = (q) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * q))];
+    const at = (q) =>
+      sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * q))];
     return {
       frames: sorted.length,
       p50: sorted.length ? at(0.5) : null,
@@ -139,7 +140,7 @@ async function main() {
         data: rows,
         color: "series",
         showAxis: true,
-        showGrid: true,
+        gridLine: "dashed",
         showLegend: true,
         style: { width: 800, height: 400 },
       });
@@ -158,9 +159,7 @@ async function main() {
     const arm = async (name, props) => {
       await page.evaluate(
         ({ id, props }) =>
-          window.__composition_STORE__
-            .getState()
-            .updateElementProps(id, props),
+          window.__composition_STORE__.getState().updateElementProps(id, props),
         { id, props },
       );
       await page.waitForTimeout(2500);

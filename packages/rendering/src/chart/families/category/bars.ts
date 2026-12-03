@@ -8,6 +8,7 @@
  * positive / negative, 항목마다 색이 필요한 종류 (segmented · waffle) 는 시리즈 팔레트 (`seriesIndex`).
  */
 import { chartFunnelOrientation } from "../../authoring";
+import { gridLineStroke } from "../../gridLine";
 import { areaFillGradient } from "../../marks/area";
 import { applyBarMinLength, chartBarStyle } from "../../marks/bar";
 import { circlePath } from "../../marks/dots";
@@ -876,7 +877,7 @@ const FUNNEL_LAYERS = [1, 0.75, 0.5] as const;
  *
  * reaviz 프로퍼티 → 우리 prop (2026-12-01): `FunnelArc.interpolation` (smooth · linear · step) → `curve` (monotone ·
  * linear · step, 기본 monotone) · `variant: "layered"` → `shape: "layered"` (높이 1 · ¾ · ½ 의 셋을 가운데에 겹친다 —
- * 팔레트 첫 세 색) · `glow` → `glow` · `FunnelAxis` 의 선 (`line={null}`) → `showGrid` · `FunnelAxisLabel.showValue`
+ * 팔레트 첫 세 색) · `glow` → `glow` · `FunnelAxis` 의 선 (`line={null}`) → `gridLine` · `FunnelAxisLabel.showValue`
  * → `showValueLabels` · `position` (top · middle · bottom) → `stageLabelPosition` (세로 깔때기는 단계 줄 안의
  * 위 · 가운데 · 아래).
  *
@@ -1011,12 +1012,13 @@ function funnelFlowScene(ctx: CategoryContext, model: FunnelModel) {
       });
     });
   });
+  const boundary = gridLineStroke(props.gridLine, ctx.metrics.gridDash);
   stages.forEach((s, i) => {
     const u0 = along[i];
     const du = along[i + 1] - u0;
     const dim = picked !== null && picked !== i ? 0.35 : 1;
     const id = `row-${s.row}`;
-    if (i > 0 && props.showGrid !== false)
+    if (i > 0 && boundary)
       lines.push({
         kind: "line",
         ...(vertical
@@ -1034,6 +1036,7 @@ function funnelFlowScene(ctx: CategoryContext, model: FunnelModel) {
             }),
         role: "grid",
         width: FUNNEL_LINE_WIDTH,
+        ...boundary,
       });
     // 글자 줄마다 그 줄이 덮는 자리의 실제 칠로 판정한다 — 한 층 안에 다 들면 그 층 칠 위 글자색 (그 줄의 흐름 쪽
     //   끝의 gradient 불투명도로 합성한 색). 층 경계 · 칠 가장자리에 걸치면 바탕 글자색. 곡선은 단계 안에서

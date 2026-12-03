@@ -47,7 +47,9 @@ async function canvasInk(page) {
   const png = await page.locator("canvas").first().screenshot();
   return page.evaluate(
     async ({ base64 }) => {
-      const blob = await (await fetch(`data:image/png;base64,${base64}`)).blob();
+      const blob = await (
+        await fetch(`data:image/png;base64,${base64}`)
+      ).blob();
       const bitmap = await createImageBitmap(blob);
       const off = document.createElement("canvas");
       off.width = bitmap.width;
@@ -169,15 +171,15 @@ async function main() {
     // ── binding enum 이 실제로 팔레트 UI 에 왔는가 (등록 8지점의 Inspector 축) ──
     await page.evaluate(
       ({ id }) =>
-        window.__composition_STORE__
-          .getState()
-          .setSelectedElementId?.(id) ??
+        window.__composition_STORE__.getState().setSelectedElementId?.(id) ??
         window.__composition_STORE__.getState().selectElement?.(id),
       { id },
     );
     await page.waitForTimeout(1200);
     const enumOptions = await page.evaluate(() => {
-      const labels = [...document.querySelectorAll("select, [role=listbox], button")];
+      const labels = [
+        ...document.querySelectorAll("select, [role=listbox], button"),
+      ];
       const chartTypeSelect = document.querySelector(
         'select[name="chartType"], [data-prop-key="chartType"] select',
       );
@@ -203,9 +205,9 @@ async function main() {
     const barInk = await inkOf({
       chartType: "bar",
       showLegend: false,
-      showGrid: false,
+      gridLine: "none",
     });
-    const radarInk = await inkOf({ chartType: "radar", showGrid: true });
+    const radarInk = await inkOf({ chartType: "radar", gridLine: "dashed" });
     record(
       "P2 radar — Skia 픽셀이 bar 와 갈린다 (enum 이 실제로 도달)",
       radarInk.hash !== barInk.hash && radarInk.ink > 0,
@@ -244,7 +246,7 @@ async function main() {
     await setProps(page, id, {
       chartType: "radar",
       stackType: "dodged",
-      showGrid: true,
+      gridLine: "dashed",
       gridType: "polygon",
     });
     const polygon = await previewInfo(page);
@@ -275,7 +277,7 @@ async function main() {
       `line ${polygon.lineCount}`,
     );
 
-    await setProps(page, id, { chartType: "radial", showGrid: false });
+    await setProps(page, id, { chartType: "radial", gridLine: "none" });
     const radial = await previewInfo(page);
     record(
       "P3 radial — 트랙 호가 evenodd 고리로 온다",
@@ -297,8 +299,7 @@ async function main() {
     const radialStacked = await previewInfo(page);
     record(
       "P3 radial 누적 + 값 레이블 — 호와 텍스트가 는다",
-      radialStacked.pathCount > radial.pathCount &&
-        radialStacked.textCount > 0,
+      radialStacked.pathCount > radial.pathCount && radialStacked.textCount > 0,
       `path ${radial.pathCount} → ${radialStacked.pathCount}, text ${radialStacked.textCount}`,
     );
 

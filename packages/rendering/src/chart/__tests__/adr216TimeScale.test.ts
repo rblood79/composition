@@ -186,7 +186,7 @@ describe("ADR-216 G2 (a) — 손계산 oracle: positions · 마크 x", () => {
 
 describe("ADR-216 G2 (b) — 두 leg 동일 (같은 입력의 visible · 눈금 · 라벨 byte 동일)", () => {
   it("scene.axes[0] === DOM leg buildAxes(resolveCategoryBand(model.time)) (JSON)", () => {
-    const props = line({ showGrid: true });
+    const props = line({ gridLine: "dashed" });
     const scene = computeChartScene(props, rows, size, metrics);
     const dom = resolveChartData(rows, props, metrics.seriesCount, {
       size,
@@ -210,7 +210,7 @@ describe("ADR-216 G2 (b) — 두 leg 동일 (같은 입력의 visible · 눈금 
       orientation: props.orientation,
       fontSize: dom.layout.fontSize,
       showAxis: true,
-      showGrid: true,
+      gridLine: "dashed",
       gridDash: metrics.gridDash,
       tickSize: metrics.tickSize,
       axisOpacity: metrics.axisOpacity,

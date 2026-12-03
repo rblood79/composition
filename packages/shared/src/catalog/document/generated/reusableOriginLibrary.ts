@@ -8040,7 +8040,7 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
       "showTotal": false,
       "showTooltip": true,
       "showAxis": true,
-      "showGrid": false,
+      "gridLine": "none",
       "showLegend": true,
       "legendPosition": "bottom",
       "color": "series",

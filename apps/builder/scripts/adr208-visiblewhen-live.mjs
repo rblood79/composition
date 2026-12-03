@@ -69,7 +69,8 @@ async function placeAndSelect(page, type, clickTimeout = 30_000) {
     .locator('.panel-toggle-rail button[aria-label="properties" i]')
     .first();
   if (await rail.count()) {
-    if ((await rail.getAttribute("aria-pressed")) === "false") await rail.click();
+    if ((await rail.getAttribute("aria-pressed")) === "false")
+      await rail.click();
     await page.waitForTimeout(900);
   }
   return id;
@@ -152,7 +153,8 @@ async function main() {
       const diag = await page.evaluate(() => ({
         panels: document.querySelectorAll(".panel-contents").length,
         rail: [...document.querySelectorAll(".panel-toggle-rail button")].map(
-          (b) => `${b.getAttribute("aria-label")}=${b.getAttribute("aria-pressed")}`,
+          (b) =>
+            `${b.getAttribute("aria-label")}=${b.getAttribute("aria-pressed")}`,
         ),
         anyAria: [...document.querySelectorAll("[aria-label]")]
           .map((e) => e.getAttribute("aria-label"))
@@ -186,7 +188,10 @@ async function main() {
     );
 
     // ── ② 왕복 후 값 보존 ──
-    await setProps(page, chartId, { chartType: "bar", orientation: "horizontal" });
+    await setProps(page, chartId, {
+      chartType: "bar",
+      orientation: "horizontal",
+    });
     await setProps(page, chartId, { chartType: "radar" });
     await setProps(page, chartId, { chartType: "bar" });
     const back = await panelControls(page);
@@ -209,12 +214,16 @@ async function main() {
     //   Card 를 팔레트로 놓는 경로는 이 하니스에서 응답이 없어(2회 재현) 여기서는 다루지
     //   않는다 — 없는 결과를 만들지 않고, 커버 위치를 명시한다.
     // ── P2 — radar 격자·선 제어 4프롭이 패널에 오고 화면을 바꾸는가 ──
-    await setProps(page, chartId, { chartType: "radar", showGrid: true });
+    await setProps(page, chartId, { chartType: "radar", gridLine: "dashed" });
     const p2 = await panelControls(page);
     record(
       "P2 radar 격자·선 제어 4프롭이 패널에 온다",
-      ["Show spokes", "Grid rings (0=auto)", "Fill grid", "Fill area (radar)"]
-        .every((c) => p2.includes(c)),
+      [
+        "Show spokes",
+        "Grid rings (0=auto)",
+        "Fill grid",
+        "Fill area (radar)",
+      ].every((c) => p2.includes(c)),
       p2.filter((c) => /Spokes|Grid Rings|Fill /.test(c)).join(", "),
     );
     await setProps(page, chartId, { chartType: "bar" });
@@ -222,7 +231,8 @@ async function main() {
     record(
       "P2 프롭은 bar 에서 전부 사라진다",
       !p2bar.some((c) => /Spokes|Grid Rings|Fill /.test(c)),
-      p2bar.filter((c) => /Spokes|Grid Rings|Fill /.test(c)).join(",") || "없음",
+      p2bar.filter((c) => /Spokes|Grid Rings|Fill /.test(c)).join(",") ||
+        "없음",
     );
 
     // ── P3 — 각도 범위는 radial 만, 중앙 합계는 pie·radial ──
@@ -230,8 +240,11 @@ async function main() {
     const p3 = await panelControls(page);
     record(
       "P3 radial 에서 각도 범위 2프롭 + 중앙 합계가 온다",
-      ["Start angle (deg)", "End angle (deg)", "Show Total (donut · radial)"]
-        .every((c) => p3.includes(c)),
+      [
+        "Start angle (deg)",
+        "End angle (deg)",
+        "Show Total (donut · radial)",
+      ].every((c) => p3.includes(c)),
       p3.filter((c) => /Angle|Show Total/.test(c)).join(", "),
     );
     await setProps(page, chartId, { chartType: "radar" });

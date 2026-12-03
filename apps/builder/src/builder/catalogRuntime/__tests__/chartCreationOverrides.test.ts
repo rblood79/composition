@@ -95,7 +95,7 @@ describe("palette Chart creation props", () => {
     const bar = placed.find((item) => item.paletteId === "chart-bar")!;
     const node = graph.getEntry(bar.id);
     expect(node?.kind === "node" && Object.keys(node.props)).toEqual([
-      "showGrid",
+      "gridLine",
     ]);
   });
 
@@ -104,7 +104,7 @@ describe("palette Chart creation props", () => {
     const line = placed.find((item) => item.paletteId === "chart-line")!;
     const node = graph.getEntry(line.id);
     const keys = node?.kind === "node" ? Object.keys(node.props).sort() : [];
-    expect(keys).toEqual(["chartType", "curve", "showGrid"]);
+    expect(keys).toEqual(["chartType", "curve", "gridLine"]);
   });
 
   it("every kind shows its palette values, and each own write differs from what shows without it", async () => {

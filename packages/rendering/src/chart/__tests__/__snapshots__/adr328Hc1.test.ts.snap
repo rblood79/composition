@@ -18,7 +18,7 @@ exports[`ADR-328 HC1 — 44 종류 표본 scene > bump 1`] = `"f05612247b7d5490"
 
 exports[`ADR-328 HC1 — 44 종류 표본 scene > calendar 1`] = `"265f408baa3f09cf"`;
 
-exports[`ADR-328 HC1 — 44 종류 표본 scene > candlestick 1`] = `"11c2b95a0cf8803e"`;
+exports[`ADR-328 HC1 — 44 종류 표본 scene > candlestick 1`] = `"7cce0a7faef34a1d"`;
 
 exports[`ADR-328 HC1 — 44 종류 표본 scene > chord 1`] = `"eb2dea6cc4e1ddcf"`;
 
@@ -30,25 +30,25 @@ exports[`ADR-328 HC1 — 44 종류 표본 scene > gauge 1`] = `"facda2f8bbf6b75d
 
 exports[`ADR-328 HC1 — 44 종류 표본 scene > heatmap 1`] = `"85ae74e174547bfb"`;
 
-exports[`ADR-328 HC1 — 44 종류 표본 scene > histogram 1`] = `"2f042a1837bf1f61"`;
+exports[`ADR-328 HC1 — 44 종류 표본 scene > histogram 1`] = `"972888b21cf2fcd2"`;
 
 exports[`ADR-328 HC1 — 44 종류 표본 scene > line 1`] = `"d39766a062b8170d"`;
 
-exports[`ADR-328 HC1 — 44 종류 표본 scene > lollipop 1`] = `"206dcf1f2a6af621"`;
+exports[`ADR-328 HC1 — 44 종류 표본 scene > lollipop 1`] = `"d447896b2b6af7b5"`;
 
 exports[`ADR-328 HC1 — 44 종류 표본 scene > map 1`] = `"8e276d56c30f1199"`;
 
-exports[`ADR-328 HC1 — 44 종류 표본 scene > marimekko 1`] = `"67d8be6c6cc047e7"`;
+exports[`ADR-328 HC1 — 44 종류 표본 scene > marimekko 1`] = `"c55208125fc27b29"`;
 
 exports[`ADR-328 HC1 — 44 종류 표본 scene > meter 1`] = `"e76618c0ccf48f17"`;
 
 exports[`ADR-328 HC1 — 44 종류 표본 scene > parallel 1`] = `"4098eb3bb75ef48e"`;
 
-exports[`ADR-328 HC1 — 44 종류 표본 scene > pareto 1`] = `"555c293932670909"`;
+exports[`ADR-328 HC1 — 44 종류 표본 scene > pareto 1`] = `"6d4250bd5c8a1ebb"`;
 
 exports[`ADR-328 HC1 — 44 종류 표본 scene > pie 1`] = `"84a5c4579bc0dcb1"`;
 
-exports[`ADR-328 HC1 — 44 종류 표본 scene > radar 1`] = `"2233c45ced468a07"`;
+exports[`ADR-328 HC1 — 44 종류 표본 scene > radar 1`] = `"acc9a3fd9aad2b61"`;
 
 exports[`ADR-328 HC1 — 44 종류 표본 scene > radial 1`] = `"cb5f775f0f6fad5c"`;
 
@@ -84,7 +84,7 @@ exports[`ADR-328 HC1 — 44 종류 표본 scene > venn 1`] = `"28e3816d46df5f71"
 
 exports[`ADR-328 HC1 — 44 종류 표본 scene > waffle 1`] = `"9a46e1b7a7227492"`;
 
-exports[`ADR-328 HC1 — 44 종류 표본 scene > waterfall 1`] = `"e897e291cce6630d"`;
+exports[`ADR-328 HC1 — 44 종류 표본 scene > waterfall 1`] = `"2351230db71ac713"`;
 
 exports[`ADR-328 HC1 — 44 종류 표본 scene > wordCloud 1`] = `"457ddb339f5b81b9"`;
 
