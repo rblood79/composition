@@ -27,6 +27,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - 오늘 들어온 의도된 변경 (Gantt 그룹 정의 · EventCalendar 등록 · Chart 레이어 프리셋 줄 · 버튼 수 · 상태 규칙 수 · Calendar 시트 선택자 · 불변식 수정 F3) 을 못 따라간 테스트 기대값을 갱신했다. 낡은 테스트를 건너뛰거나 지운 것은 없다.
 - 새 테스트: EventCalendar 주 보기의 빈 시간을 누르면 `onSlotSelect` 규칙이 돈다 (원복 RED 확인).
 
+## [요소 선택의 패널 비용 — Design 구획 유지는 측정 기록 (ADR-330 Phase 1)] - 2026-12-03
+
+### Notes
+
+- **동작 변경 없음 — 시도한 변경을 측정 뒤 되돌렸다** (사용자 결정 2026-12-03 「올리지 않고 기록만」). Design 패널의 Property 구획을 요소가 아니라 자리 · type 으로 유지하면 구획 mount 는 같은 타입 전환에서 64 → 35 로 줄지만, JS 호출 수 (V8) 는 6,060,257 → 6,055,787 로 그대로였고 넓게 옮겨 고르기에서는 React 렌더가 약 5% 늘었다 — 유지된 구획이 새 요소의 값으로 다시 그려진다. 기록: ADR-330 breakdown §5.2. 다음 단계 (Layers · 액션 바) 의 판정은 V8 호출 총합과 React 렌더 수로 한다.
+
 ## [요소 선택의 패널 비용 — 측정 기준선 (ADR-330 Phase 0)] - 2026-12-03
 
 ### Added

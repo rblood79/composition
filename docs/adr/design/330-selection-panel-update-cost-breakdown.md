@@ -150,3 +150,27 @@ G1 의 판정 전환은 같은 타입이다 → Design 부분은 20% 를 넘어 
 **probe** — `apps/builder/scripts/perf-commit-probe.js` (`PERF_INIT_SCRIPT` 로 넣는 commit 순회) · `perf-commit-probe-summary.mjs` (뿌리별 합). 진단 전용 (R3). 옛 probe 보고로 §2.3 표를 다시 낸다 (commit 111 · 다시 그림 18,554 · `DesignPanelView` 30.5%).
 
 **범위 메모** — 측정 대리: Design 구획 mount 는 `Section` mount 로 센다. 구획 컴포넌트 (각 30 mount) 중 `Section` 을 그리지 않는 알림 · 스위치는 이 카운터에 잡히지 않는다 — 그 몫은 V8 호출 · probe 로 본다. 작업량: 계획 ≈ 25 파일 중 Phase 0 은 15 파일 (스크립트 6 · src 6 · 테스트 1 · ratchet 1 · 문서), 기준 다시 잡기는 계획 밖 (사용자 결정으로 추가).
+
+### 5.2 Phase 1 (G1) — Design 구획 유지: 구현 · 측정 뒤 올리지 않음 (2026-12-03)
+
+**조사 보강** — 구획 안 자식 컴포넌트의 로컬 상태까지 따라가니 §5.1 (a) 의 「상태 없음」 18 중 둘이 아니었다. Component (`CatalogInstancePropertiesSection.tsx:55` 열린 swap picker `open` — `CatalogSwapPicker` 는 안에서 nodeId key 라 따로 안전) · Layout body (`LayoutPresetGrid` 의 고른 preset · 확인 대화 상자). 항목 추가 2 는 reducer 가 갱신 신호뿐이고 effect 가 `position` 을 따라 다시 구독해 초기화가 필요 없다. 목록 필터는 key 가 템플릿 문자열이 아니라 `key={nodeId}` (`CatalogListFilterSection`) 이고 `filterbar:` Suspense 는 `CatalogFilterBarSection` (자식 `CatalogFilterBarFields` 의 `open`) 이다. 정정한 분류: 상태 없음 16 · 초기화 필요 5 (Component · Layout body · Slot 2 · Accessibility) · 대상을 따라감 2 (항목 추가) · id key 유지 3 (State · 목록 필터 · filter bar).
+
+**구현 (커밋 안 함)** — 공용 hook `useTargetState(target, initial)` (render 중 비교 — 새 대상의 첫 render 부터 처음 값, 앞 대상의 setter 가 늦게 쓰면 버림) · 위 「초기화 필요」 에 적용 · 구획 key 를 자리 이름 · Component 는 `component:${kind}:${type}` · 테스트 8 (hook 4 + 대상 바꾸기 4: 같은 타입 선택에 State 외 구획 DOM 유지 · 열린 Slot picker 가 닫히고 고르기는 새 요소에 · 거절된 id 문구가 남지 않음 · 접힌 구획은 같은 타입이면 유지, 다른 타입이면 펼침) — 원복 RED: key 를 되돌리면 1 실패, hook 초기화를 끄면 3 실패. 사용자 결정 3 (2026-12-03 「같은 타입이면 접힘 유지」).
+
+**측정** — production 하니스 빌드 (22 페이지, 2 회 같은 카운트):
+
+| 전환           | Section mount 전 → 후 | V8 호출 전 → 후 (1 회째) |
+| -------------- | --------------------: | -----------------------: |
+| 같은 타입      |               64 → 35 |    6,060,257 → 6,055,787 |
+| 기본 선택열    |               71 → 44 |    5,714,971 → 5,706,279 |
+| 다른 타입      |             165 → 165 |    7,305,550 → 7,274,815 |
+| 해제 교대      |               90 → 90 |    5,709,332 → 5,698,164 |
+| Style 탭       |                 4 → 4 |    7,500,812 → 7,497,302 |
+| 다중 선택 편집 |                10 → 8 |    2,526,710 → 2,524,168 |
+| 5k 노드 기본   |               71 → 44 |    5,749,274 → 5,729,260 |
+
+개발 서버 ratchet 전 run 재측정 (`--judge`): `60` · `600` 의 select-spread 에서 Section mount 98 → 79 인데 React 렌더 (`reactRenderMeasures`) 9,088 · 9,278 → 9,670 · 9,583 (+약 5%) · DOM attribute mutation 1,424 → 1,517 · 등급 A 초과 27 키 (V8 함수별 · DOM mutation · zoom run 의 +1 카운트).
+
+**판단** — mount 는 줄었지만 유지된 구획이 새 요소의 값으로 다시 그려져 JS 일 (V8 호출) 은 변화가 노이즈 폭 안이고, 넓게 옮겨 고르기에서는 렌더가 늘었다. 패널 카운터는 대리 지표라 이 결과로 「빨라졌다」 고 말할 수 없다. 사용자 결정 카드 (2026-12-03 「올리지 않고 기록만」): Design 부분은 측정 기록으로 닫고 코드는 되돌렸다. **Phase 2 의 Layers · 액션 바 시제품은 패널 카운터와 함께 V8 호출 총합 · `reactRenderMeasures` 로 판정한다** (같은 결정).
+
+**남는 것** — ratchet · 패널 카운터 · 판정기 필수 키 (Phase 0) 는 그대로. 다시 열 때: 구획이 다시 그려지지 않게 (memo 가 지나가는 props) 하지 않으면 key 유지만으로는 총비용이 줄지 않는다.
