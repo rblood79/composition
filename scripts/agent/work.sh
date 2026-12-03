@@ -200,7 +200,7 @@ do_verify() {
         tests=$(printf '%s\n' "$TS_FILES" | grep "^$dir/" | grep -E "$RE_TEST" | sed "s|^$dir/||" | tr '\n' ' ' | sed 's/ $//' || true)
         # builder 는 browser project (parity · chart) 를 함께 선언하므로 related 를 unit 에 한정한다.
         local unit_project=""
-        [ "$p" = builder ] && unit_project="--project unit"
+        [ "$p" = builder ] && unit_project="--project unit --project unit-forks"
         # shellcheck disable=SC2086
         [ -n "$rel" ] && run_step vitest "$p" pnpm -F "$(pkg_filter "$p")" exec vitest related --run --passWithNoTests $unit_project $rel
         # 테스트 파일은 **자기 project · config 로** 돌린다. unit include 가

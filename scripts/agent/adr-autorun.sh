@@ -336,7 +336,7 @@ gates() {
   for pkg in $UNIT_PACKAGES; do
     extra=""
     if [ "$pkg" = apps/builder ]; then
-      extra="--project unit"
+      extra="--project unit --project unit-forks"
       # builder unit 은 shared · rendering · sample-data 소스를 import 한다
       grep -qE '^(apps/builder|packages/(shared|rendering|sample-data))/' "$flist" || continue
     else

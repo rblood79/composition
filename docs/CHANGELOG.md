@@ -7,6 +7,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [builder 단위 테스트 — jsdom 을 worker 마다 한 번] - 2026-12-03
+
+### Changed
+
+- `pnpm -F @composition/builder test` 가 jsdom 을 테스트 파일마다 새로 만들지 않고 worker 마다 한 번 만든다 (`unit` project `pool: "vmThreads"` — 파일별 격리는 vm context 가 유지). 4 core 컨테이너 실측 (1,274 파일 · 10,788 테스트): 1,569 s → 913 s. 실패 목록은 그전과 같다 (부하 때 시간 초과로 실패하던 `adr310Pages` · `adr315GroupWindow` 는 통과로 바뀜).
+- vm context 에서 돌지 않는 11 파일은 `unit-forks` project (그전 방식) 로 돈다 — 목록은 `vitest.config.ts` 의 `UNIT_FORKS_ONLY`. vm 에서만 실패하는 새 테스트는 그 목록에 더한다. `src/test/vmRealm.ts` 가 vm context 의 `crypto.subtle` · `structuredClone` 을 브라우저와 맞춘다.
+
 ## [Chart 격자선 — 「Grid lines」 None · Dashed · Solid 한 칸] - 2026-12-03
 
 ### Changed

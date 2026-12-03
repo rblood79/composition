@@ -56,7 +56,11 @@ export const browserPlugins = () => [wasm()];
 
 export const unitTest: TestUserConfig = {
   environment: "jsdom",
-  setupFiles: ["./src/test/rtlCleanup.ts", "./src/test/i18nPreload.ts"],
+  setupFiles: [
+    "./src/test/vmRealm.ts",
+    "./src/test/rtlCleanup.ts",
+    "./src/test/i18nPreload.ts",
+  ],
   // ADR-256 G5 example 13: the S2 oracle (`@react-spectrum/s2`, a test-only devDependency) imports
   // its compiled `.css` — Vite transforms it (inline) instead of Node loading it.
   server: { deps: { inline: [/@react-spectrum\/s2/] } },
@@ -68,6 +72,26 @@ export const unitTest: TestUserConfig = {
   ],
   exclude: ["**/node_modules/**", "**/*.browser.test.tsx"],
 };
+
+/**
+ * vm context (`unit` 의 `pool: "vmThreads"`) 에서 돌지 않는 파일 — jsdom window 를 전역으로 두면
+ * 다르게 움직이는 것 (`window.location` 재정의 · `performance` · `FontFace` · canvas · 타이머 대역) 을
+ * 직접 다룬다. 기본 pool 의 `unit-forks` 가 파일마다 새 jsdom 으로 돌린다. vm 에서만 실패하는 새
+ * 테스트는 여기 더한다.
+ */
+export const UNIT_FORKS_ONLY = [
+  "src/builder/catalogRuntime/__tests__/adr256SlotInsertOptions.test.ts",
+  "src/builder/catalogRuntime/__tests__/libraryCanvasBinding.test.tsx",
+  "src/builder/catalogRuntime/__tests__/stagedLoadWorkspace.test.ts",
+  "src/builder/fonts/__tests__/spectrumFontLoading.test.ts",
+  "src/builder/panels/core/lazyPanel.test.tsx",
+  "src/builder/utils/perfMarks.userTiming.test.ts",
+  "src/builder/workspace/canvas/utils/canvas2dSegmentCache.test.ts",
+  "src/builder/workspace/canvas/utils/textMeasure.test.ts",
+  "src/preview/catalog/__tests__/adr310ShowMore.test.tsx",
+  "src/preview/catalog/__tests__/adr323GanttTable.test.tsx",
+  "src/utils/ui/viewTransition.test.ts",
+];
 
 export const chromium = (
   provider = playwright(),
@@ -117,8 +141,26 @@ const chartA11yTest: TestUserConfig = {
 export default defineConfig({
   resolve: sharedResolve,
   test: {
+    // `unit` (vmThreads) worker 의 메모리 상한 — 기본값 (전체 메모리 / core 수) 이면 4 worker 가
+    // 15 GB 를 다 써서 실행이 OOM 으로 죽는다 (2026-12-03 실측).
+    vmMemoryLimit: "1500MB",
     projects: [
-      { plugins: nodePlugins(), test: { name: "unit", ...unitTest } },
+      // 단위 테스트 — jsdom 을 파일마다가 아니라 worker 마다 한 번 만든다 (파일별 격리는 vm context 가
+      // 유지). 2026-12-03 실측 (4 core, 1,274 파일): 1,569 s → 913 s. worker 가 메모리 상한을
+      // 넘으면 다시 띄운다 (아래 `vmMemoryLimit` — project 가 아니라 root 설정만 읽힌다).
+      {
+        plugins: nodePlugins(),
+        test: {
+          name: "unit",
+          ...unitTest,
+          pool: "vmThreads",
+          exclude: [...(unitTest.exclude ?? []), ...UNIT_FORKS_ONLY],
+        },
+      },
+      {
+        plugins: nodePlugins(),
+        test: { name: "unit-forks", ...unitTest, include: UNIT_FORKS_ONLY },
+      },
       // ADR-220 고정 컨텍스트 스냅샷 하니스 — `ADR220_SNAPSHOT_ARM` 이 없으면 전부 skip 한다.
       //   ADR220_SNAPSHOT_ARM=baseline|candidate TZ=UTC pnpm -F @composition/builder exec vitest run --project adr220
       {
