@@ -273,8 +273,11 @@ export function FamilySceneHost({
   // 범위 선택 · 동기화는 범주 이름이 있는 target (봉 · 직교 종류의 범주 띠) 에서 — 읽는 종류는 `chartBrushMode` ·
   //   `chartSyncGroup`. 직교 종류는 점 레이어의 대상 (이름 없음) 을 빼고 본다.
   const named = useMemo(
-    () => (cartesian ? targets.filter((t) => t.key !== undefined) : targets),
-    [cartesian, targets],
+    () =>
+      cartesian || props.chartType === "candlestick"
+        ? targets.filter((t) => t.key !== undefined)
+        : targets,
+    [cartesian, props.chartType, targets],
   );
   const keyed = named.length > 0 && named.every((t) => t.key !== undefined);
   const horizontal = cartesian && props.orientation === "horizontal";
@@ -304,7 +307,7 @@ export function FamilySceneHost({
               rowCategoryLabel(viewRows[r]!, props) === t.key,
           ),
         )
-      : targets.length === viewRows.length);
+      : named.length === viewRows.length);
   const brush = useChartBrush({
     enabled: brushMode !== null,
     centers,

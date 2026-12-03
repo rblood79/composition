@@ -65,6 +65,7 @@ export interface FamilyLayerPlan {
   /** 레이어 범례를 뗀 context — base 는 이 frame 에 그린다. */
   ctx: CategoryContext;
   legend: LegendScene | null;
+  hasLayerValue(row: ChartRow): boolean;
   /** base 의 값 범위에 합칠 `[최소, 최대]` (그릴 레이어 값이 없으면 null). */
   /** `slotRows` — base 가 그릴 자리마다 그 행들 (계산 선의 값은 자리 순서에서 나온다). */
   extent(
@@ -94,20 +95,25 @@ export function planFamilyLayers(
    */
   reduce: "sum" | "mean" = "sum",
 ): FamilyLayerPlan | null {
-  if (input.props.layers === undefined) return null;
-  const resolved = resolveChartLayers(input.props, input.rows);
-  input.input.diagnostics.push(...resolved.diagnostics);
-  if (resolved.layers.length === 0) return null;
+  if (
+    input.props.layers == null ||
+    (Array.isArray(input.props.layers) && input.props.layers.length === 0)
+  )
+    return null;
   const { props, rows, metrics, origin } = input;
   // 레이어가 읽는 행 — 행 정책이 합친 base (lollipop) 면 원본 행 (판독 H1: 합친 행에는 레이어 값 열의 첫 행 값만 남는다).
   const source = origin?.rows ?? rows;
   const sourcesOf = (g: number): readonly number[] =>
     origin ? (origin.sources[g] ?? []) : [g];
-  const sourceRows: readonly ChartRow[] = origin
-    ? rows.flatMap((_, g) =>
-        sourcesOf(g).flatMap((i) => (source[i] ? [source[i]!] : [])),
-      )
-    : rows;
+  const sourceRows: readonly ChartRow[] =
+    origin && rows.length !== origin.sources.length
+      ? rows.flatMap((_, g) =>
+          sourcesOf(g).flatMap((i) => (source[i] ? [source[i]!] : [])),
+        )
+      : source;
+  const resolved = resolveChartLayers(props, sourceRows);
+  input.input.diagnostics.push(...resolved.diagnostics);
+  if (resolved.layers.length === 0) return null;
   const hidden = chartHiddenSet(props);
   const shown = resolved.layers.filter((l) => !hidden?.has(l.identity));
   const palette = Math.max(1, metrics.seriesCount);
@@ -177,24 +183,31 @@ export function planFamilyLayers(
   return {
     ctx,
     legend: placed.legend,
+    hasLayerValue: (row) =>
+      resolved.layers.some((layer) =>
+        Number.isFinite(readNumber(row, layer.value)),
+      ),
     extent(slotRows) {
       measured = slotRows;
-      const values: number[] = [];
+      let min = Infinity;
+      let max = -Infinity;
+      const include = (v: number) => {
+        if (!Number.isFinite(v)) return;
+        min = Math.min(min, v);
+        max = Math.max(max, v);
+      };
       for (const layer of shown) {
         if (isPoint(layer)) {
-          for (const row of sourceRows) {
-            const v = readNumber(row, layer.value);
-            if (Number.isFinite(v)) values.push(v);
-          }
+          for (const row of sourceRows) include(readNumber(row, layer.value));
+        } else {
+          const values =
+            layer.derive && slotRows
+              ? slotValues(layer, slotRows)
+              : sumOf(layer).values();
+          for (const v of values) include(v);
         }
-        // 계산 선 — 그릴 값 (자리 순서에서 계산한다: 추세는 원래 값의 범위를 넘는다, 판독 M1).
-        else if (layer.derive && slotRows)
-          values.push(...slotValues(layer, slotRows).filter(Number.isFinite));
-        else values.push(...sumOf(layer).values());
       }
-      return values.length === 0
-        ? null
-        : [Math.min(...values), Math.max(...values)];
+      return min <= max ? [min, max] : null;
     },
     draw({ orientation, slots, value, targets: baseTargets }) {
       const marks: Mark[] = [];

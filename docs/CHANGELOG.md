@@ -14,6 +14,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > - [CHANGELOG-2026-H1-archived.md](./CHANGELOG-2026-H1-archived.md) — 2026-02-22 ~ 06-30 (209 엔트리)
 > - [CHANGELOG-2025-archived.md](./CHANGELOG-2025-archived.md) — 2025 + 2026-02-15 이전 in-progress mixed 분량 (2026-05-15 아카이빙)
 
+## [ADR-328 — Chart 레이어의 결측값·대용량 데이터·범위 선택] - 2026-12-03
+
+### Fixed
+
+- Lollipop은 2만 행에 점 레이어 8개를 추가해도 표시 예산 안에서 그린다. 같은 범주의 둘째 행에만 있는 값 열도 읽는다.
+- Box는 기본 측정값이 비어도 목표값을 해당 범주에 표시한다. 상자 통계와 표본 수는 실제 기본 측정값으로 계산한다.
+- Candlestick은 점 레이어를 더한 뒤에도 봉 구간을 드래그해서 선택하거나 확대할 수 있다.
+- Code 보기는 이동평균·추세의 잘못된 계산 설정을 저장 전에 거절한다. 이전 문서에 저장된 설정은 열어서 수정할 수 있다.
+
 ## [불변식 탐색 반례 수정 — undo · 큰 정수 key · waterfall 열] - 2026-12-03
 
 암묵적 불변식 판정 (`packages/shared/src/catalog/__tests__/invariants/README.md`) 에서 나온 반례 중 셋을 고쳤다. 남은 둘 (F2 · F3) 은 같은 문서에 `it.fails` 로 남아 있다.

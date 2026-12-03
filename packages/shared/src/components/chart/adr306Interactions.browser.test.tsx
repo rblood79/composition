@@ -351,52 +351,67 @@ describe("ADR-306 Phase 6 — candlestick (family host) · 보내기", () => {
     leave();
   });
 
-  it("candlestick — highlight last 는 종가 파선 · 범위 선택 띠 (family host)", async () => {
-    const { loadChartFamily, getChartDescriptor } =
-      await import("@composition/rendering");
-    const matrix = await loadChartFamily("matrix");
-    const rows = matrix.sample("candlestick").slice(0, 20) as ChartRow[];
-    const scene = await mount(
-      {
-        ...getChartDescriptor("candlestick").defaults,
-        chartType: "candlestick",
-        ...matrix.sampleProps("candlestick"),
-        color: undefined,
-        highlight: ["last"],
-        brush: "select",
-      },
-      rows,
-    );
-    const mark = scene.marks.find(
-      (m) =>
-        m.kind === "line" && m.role === "reference" && m.dash?.join() === "3,3",
-    );
-    expect(mark).toBeTruthy();
-    const targets = scene.targets!;
-    await vi.waitFor(
-      () => expect(host!.querySelector("[data-chart-targets]")).not.toBeNull(),
-      { timeout: 5000 },
-    );
-    const surface = host!.querySelector<HTMLElement>("[data-chart-targets]")!;
-    const box = surface.getBoundingClientRect();
-    const fire = (type: string, x: number) =>
-      host!.querySelector("svg.recharts-surface")!.dispatchEvent(
-        new PointerEvent(type, {
-          bubbles: true,
-          pointerType: "mouse",
-          pointerId: 2,
-          button: 0,
-          clientX: box.left + x,
-          clientY: box.top + targets[0].rect!.y + 20,
-        }),
+  it.each([false, true])(
+    "candlestick — 종가 파선과 범위 선택 띠 (점 레이어 %s)",
+    async (withPoints) => {
+      const { loadChartFamily, getChartDescriptor } =
+        await import("@composition/rendering");
+      const matrix = await loadChartFamily("matrix");
+      const rows = matrix.sample("candlestick").slice(0, 20) as ChartRow[];
+      const scene = await mount(
+        {
+          ...getChartDescriptor("candlestick").defaults,
+          chartType: "candlestick",
+          ...matrix.sampleProps("candlestick"),
+          color: undefined,
+          highlight: ["last"],
+          brush: "select",
+          ...(withPoints
+            ? {
+                layers: [
+                  { id: "points", type: "scatter" as const, value: "close" },
+                ],
+              }
+            : {}),
+        },
+        rows,
       );
-    fire("pointerdown", targets[2].x);
-    fire("pointermove", targets[8].x);
-    fire("pointerup", targets[8].x);
-    await vi.waitFor(() =>
-      expect(
-        host!.querySelector("[data-chart-interaction] rect"),
-      ).not.toBeNull(),
-    );
-  });
+      const mark = scene.marks.find(
+        (m) =>
+          m.kind === "line" &&
+          m.role === "reference" &&
+          m.dash?.join() === "3,3",
+      );
+      expect(mark).toBeTruthy();
+      if (withPoints)
+        expect(scene.targets!.some((t) => t.layer === "points")).toBe(true);
+      const targets = scene.targets!.filter((t) => t.key !== undefined);
+      await vi.waitFor(
+        () =>
+          expect(host!.querySelector("[data-chart-targets]")).not.toBeNull(),
+        { timeout: 5000 },
+      );
+      const surface = host!.querySelector<HTMLElement>("[data-chart-targets]")!;
+      const box = surface.getBoundingClientRect();
+      const fire = (type: string, x: number) =>
+        host!.querySelector("svg.recharts-surface")!.dispatchEvent(
+          new PointerEvent(type, {
+            bubbles: true,
+            pointerType: "mouse",
+            pointerId: 2,
+            button: 0,
+            clientX: box.left + x,
+            clientY: box.top + targets[0].rect!.y + 20,
+          }),
+        );
+      fire("pointerdown", targets[2].x);
+      fire("pointermove", targets[8].x);
+      fire("pointerup", targets[8].x);
+      await vi.waitFor(() =>
+        expect(
+          host!.querySelector("[data-chart-interaction] rect"),
+        ).not.toBeNull(),
+      );
+    },
+  );
 });
