@@ -7,6 +7,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [요소 선택의 패널 비용 — 액션 바 버튼 유지 (ADR-330 Phase 2)] - 2026-12-03
+
+### Performance
+
+- **선택이 바뀌어도 액션 바 버튼을 다시 그리지 않는다**: 버튼 구성이 같으면 앞 버튼을 그대로 두고, 누르면 그 순간의 선택으로 실행한다 (`catalogRuntime/actionBar.ts` `stableActionBarModel`). 정렬 popover 도 memo. 개발 서버 22 페이지 선택 31 회에서 React 렌더 9,718 · 9,783 → 8,979 · 8,962 (−8.2%). JS 호출 총합 (V8) 은 측정 노이즈 폭 안이라 체감 속도는 확인하지 않았다.
+- perf ratchet: 선택 부류 7 개의 React 렌더 상한 (등급 B) 을 낮췄다.
+
+### Tests
+
+- 액션 바: P → Q 뒤 Duplicate 가 Q 를 복제 · {P, Q} → {Q, R} 뒤 Group 이 Q · R 을 묶음 · undo 1 회 복귀 (렌더 테스트, 그린 명령으로 되돌리면 실패) · 같은 버튼 유지 · 누르는 순간 실행 (단위). live 스크립트 `apps/builder/scripts/adr330-action-bar-live.mjs` (⋯ Delete 포함).
 ## [Component 절 Overrides — 목록 대신 「N changed」 메뉴] - 2026-12-03
 
 ### Changed
