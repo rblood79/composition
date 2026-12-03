@@ -21,7 +21,8 @@
   .zoom-menu-item,
   .history-menu-item,
   .react-aria-Menu.property-row-menu .react-aria-MenuItem,
-  .react-aria-Menu.field-picker-menu .react-aria-MenuItem {
+  .react-aria-Menu.field-picker-menu .react-aria-MenuItem,
+  .react-aria-Menu.component-overrides-menu .react-aria-MenuItem {
     box-sizing: border-box;
     display: flex;
     align-items: center;

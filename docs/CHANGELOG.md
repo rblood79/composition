@@ -7,6 +7,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [Component 절 Overrides — 목록 대신 「N changed」 메뉴] - 2026-12-03
+
+### Changed
+
+- **Design 패널 Property 탭 · Component 절의 Overrides**: 재정의 항목을 절 안에 줄줄이 쌓지 않고, Select 모양 칸 하나 (「3 changed」) 로 보인다. 누르면 메뉴가 열린다 (Figma 의 Reset 메뉴와 같은 모양).
+  - 메뉴 첫 묶음은 「Reset all changes」 · 「Push changes to component」 (원래 목록 위에 있던 두 버튼), 그다음은 자리별 묶음 — 머리글 = 자리 이름 (instance 자신은 컴포넌트 이름), 항목 = 그 자리의 바뀐 값. 항목을 누르면 그 값 하나가 되돌아가고 토스트 undo 로 복원된다 (동작은 그전 목록과 같다).
+  - **Why**: 항목 수에 상한이 없어 재정의가 많은 instance 에서 아래 절이 밀려 내려갔고, 행마다 버튼을 그려 선택 비용이 늘었다. 이제 요소를 고를 때는 개수만 세고 (`catalogInstanceOverrideCount` — 행 객체 · 자리 이름 · 정의 읽기 없음), 행은 메뉴를 열 때만 만든다.
+  - RAC `MenuTrigger` + `Menu` 다 (항목은 고를 값이 아니라 실행하는 동작 — Select · ListBox 가 아니다). 칸 모양은 Slot 넣기 칸과 같은 팝오버 trigger 정의, 메뉴 행은 빌더 메뉴 28 행. Builder initial JS gzip 1,741,476 B (상한 1,745,000 안).
+  - 위치: `panels/properties/catalog/catalogOverrideRows.ts` (행 · 개수) · `CatalogOverridesMenu.tsx` · `.css` · `CatalogComponentSection.tsx`
+- **패널 고르기 메뉴 · 팝오버 칸 — 빌더 Select · ComboBox 와 같은 행 칠 · 커서 · focus 링** (사용자 보고 · 「맞춰」 2026-12-03):
+  - 메뉴 3 (행 `⋮` 메뉴 — Effect 추가 · Chart 행 · 격자 「Insert ▾」 등, 데이터 필드 고르기, Component 절 Overrides): RAC 의 focus 항목 하나만 `--bg-muted` (누름 `--bg-emphasis`) · 링 없음 · 손 커서. **Why**: 행 칠 규칙이 없어 hover 가 focus 링으로만 보였고 커서가 `auto` 라 글자 위에서 입력 커서였다. hover 행까지 칠하면 hover 행을 둔 채 방향키를 누를 때 두 행이 칠해진다 — RAC MenuItem 은 마우스 hover 때만 focus 를 옮긴다 (`useMenuItem` onHoverStart). 강제 색상 모드 (Windows 고대비) 는 배경 칠을 지우므로 그때는 focus 항목을 시스템 강조색 (`Highlight` · `HighlightText`) 으로 그린다 — Overrides 행의 「Reset」 보조색도 강조 글자색을 따른다 (그 색은 layer 밖 `CatalogOverridesMenu.css` 가 주므로 되돌림도 거기).
+  - 팝오버 칸 4 (아이콘 · 글꼴 · Slot 넣기 · Overrides): 팝오버가 열린 동안 칸의 focus 링이 남는다 (`aria-expanded="true"` — Select 의 `[data-open]` 보강과 같은 자리). **Why**: focus 가 팝오버 (portal) 로 가서 칸의 `:focus-within` 을 잃었다.
+  - 위치: `builder-popup-list.css` (메뉴 행 — 팝업 목록 정본에 함께) · `form-controls.css` (칸 링) · 게이트 `builderPopupList.static.test.ts` (f) · (g)
+- **Component 절 접힘 유지**: 접은 Component 절이 다른 요소를 골라도 · 다시 열어도 접힌 채로 남는다 (다른 패널 절과 같은 저장 접힘 — 절 id `component`).
+  - **Why**: 이 절은 id 없이 자기 상태로 접혀서 선택이 바뀌어 절이 다시 그려질 때마다 펼쳐졌다.
+
+### Tests
+
+- `catalogOverrideRows.test.ts` — 루트 Fill · 자리 patch · 숨김 · 상태 · breakpoint (visual · sizing · layout) · replace 가 다 있는 instance 에서 개수 = 메뉴 행 수 (원복 RED 4건: replace · 상태 · breakpoint visual · layout 중 하나를 세지 않으면 어긋남). `phase4e8Chrome.test.tsx` — 접은 Component 절이 다른 요소에서도 접힘 (id 를 빼면 실패) · 닫힌 칸은 항목 0 · 「N changed」 → 메뉴 항목 Reset · Reset all · Push · 자리 머리글.
+- live `apps/builder/scripts/panel-popover-ring-live.mjs` 8/8 — 아이콘 · 글꼴 · Slot 넣기 칸이 열린 동안 링 · Add effect 메뉴의 칠한 행 하나 (hover 뒤 방향키에도) · 강제 색상 모드에서 방향키로 옮긴 항목 = 시스템 강조색 · 그 모드의 Overrides 「Reset」 글자 = 강조 글자색 (cascade) · 필드 고르기 메뉴는 그 화면에 연결 목록이 필요해 builder 문서의 cascade 만 (메뉴 class · 상태 속성 그대로의 요소).
+- live `apps/builder/scripts/adr262-override-push-reset-live.mjs` 20/20 — Overrides 칸 「3 changed」 · 메뉴 묶음 · 항목 하나 Reset (→ 「2 changed」) · 토스트 undo · Push (다른 instance 확인 대화상자 · Canvas = Preview) · Reset all · Canvas 오른쪽 클릭 메뉴 · 숨김 행 · 긴 목록 (16 항목 — 팝오버가 화면 안에서 스크롤, End 로 마지막 항목) · Component 절 접힘 (다른 요소 선택 · reload 뒤) · 열린 동안 칸 링 · 칠한 행 하나 (hover 뒤 방향키에도 Enter 대상 하나) · 손 커서. 스크립트 fixture 를 ADR-279 (원본 자리에 instance) 에 맞췄고, Canvas 오른쪽 클릭은 Compare Mode 의 Canvas 쪽 절반을 누른다 (왼쪽 절반은 CSS 층). `adr261-instance-property-live.mjs` 의 fixture 도 같이 맞췄다 — 그 스크립트는 1a 단계에서 따로 낡아 있다.
+
 ## [main 단위 테스트 정리 — 실패 68 건 해소] - 2026-12-03
 
 ### Fixed

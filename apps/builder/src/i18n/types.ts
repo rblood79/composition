@@ -238,8 +238,6 @@ export interface TranslationKeys {
     systemOriginLocked: string;
     pushChanges: string;
     resetAllChanges: string;
-    /** Design panel overrides strip — the short visible Push (full text stays the accessible name). */
-    pushChangesShort: string;
     pushed: string;
     resetAllDone: string;
   };
@@ -961,6 +959,7 @@ export interface TranslationKeys {
     slotFooterCount: string;
     presetApplied: string;
     overridesLegend: string;
+    overrideCount: string;
     originDefaultsLegend: string;
     overrideHidden: string;
     overrideFill: string;
