@@ -7,6 +7,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [요소 선택의 패널 비용 — ADR-330 Implemented] - 2026-12-03
+
+### Changed
+
+- ADR-330 을 닫았다 (Phase 3). production 빌드 전 · 후 전환 8 종에서 패널 카운터가 같고 JS 호출 총합은 −0.1 ~ −1.4% (1 회씩 — 단정하지 않음), wall-clock 은 지표마다 방향이 갈려 체감 속도는 확인하지 않았다. Builder 첫 번들 1,742,179 B (상한 1,745,000 안). Design 구획 유지 · Layers 패널 몫은 측정 기록으로 남는다.
+
 ## [요소 선택의 패널 비용 — 액션 바 버튼 유지 (ADR-330 Phase 2)] - 2026-12-03
 
 ### Performance
@@ -17,6 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Tests
 
 - 액션 바: P → Q 뒤 Duplicate 가 Q 를 복제 · {P, Q} → {Q, R} 뒤 Group 이 Q · R 을 묶음 · undo 1 회 복귀 (렌더 테스트, 그린 명령으로 되돌리면 실패) · 같은 버튼 유지 · 누르는 순간 실행 (단위). live 스크립트 `apps/builder/scripts/adr330-action-bar-live.mjs` (⋯ Delete 포함).
+
 ## [Component 절 Overrides — 목록 대신 「N changed」 메뉴] - 2026-12-03
 
 ### Changed
