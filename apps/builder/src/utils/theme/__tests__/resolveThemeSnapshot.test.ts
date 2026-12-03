@@ -32,7 +32,7 @@ import {
   catalogFontFamilies,
   catalogTextTypography,
 } from "../../../../../../packages/shared/src/catalog/runtime/boxModel";
-import { RADIUS_BASE_PX, resolveRadiusTokens } from "../radiusScaleToSkia";
+import { RADIUS_BASE_PX, resolveRadiusTokens } from "../../../../../../packages/shared/src/catalog/runtime/radiusScaleToSkia";
 import { TINT_PRESETS } from "../tintToSkiaColors";
 import { buildThemeColors } from "../../../../../../packages/shared/src/catalog/runtime/ladderGenerate";
 import { loadThemeLadders } from "../../../../../../packages/shared/src/catalog/runtime/themeLadders";

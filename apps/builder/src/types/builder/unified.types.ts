@@ -671,8 +671,7 @@ export interface TagGroupElementProps extends BaseElementProps {
   errorMessage?: string;
   /**
    * ADR-097 Phase 1 — TagGroup items SSOT.
-   * `StoredTagItem[]` 저장 모델. Tag element children 경로는 migration
-   * orchestrator 가 이 배열로 흡수 (packages/shared/src/utils/migrateCollectionItems.ts).
+   * `StoredTagItem[]` 저장 모델.
    */
   items?: StoredTagItem[];
   selectedKeys?: string[];
