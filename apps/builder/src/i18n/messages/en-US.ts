@@ -458,7 +458,6 @@ const catalog: TranslationKeys = {
     systemOriginLocked: "Library components can't be detached",
     pushChanges: "Push changes to component",
     resetAllChanges: "Reset all changes",
-    pushChangesShort: "Push",
     pushed: "Pushed to {name}",
     resetAllDone: "All changes reset",
   },
@@ -1387,6 +1386,8 @@ const catalog: TranslationKeys = {
     slotFooterCount: "{count} slots",
     presetApplied: "Applied",
     overridesLegend: "Overrides",
+    // The Overrides menu trigger (the list opens from it — 2026-12-03).
+    overrideCount: "{count} changed",
     overrideHidden: "Hidden",
     overrideFill: "Fill",
     overrideFillSizing: "Fill sizing",
@@ -4462,6 +4463,8 @@ const formattedMessages: Record<
     `${String(args?.count ?? 0)} recommendations`,
   "propertiesPanel.resetOverride": (args) =>
     `Reset ${String(args?.label ?? "")} override`,
+  "propertiesPanel.overrideCount": (args) =>
+    `${String(args?.count ?? 0)} changed`,
   "propertiesPanel.stateNameConflict": (args) =>
     `'${String(args?.name ?? "")}' already exists in ${String(args?.owner ?? "")}`,
   "propertiesPanel.stateDefaultInvalid": (args) =>

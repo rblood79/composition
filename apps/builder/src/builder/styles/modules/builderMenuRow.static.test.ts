@@ -23,16 +23,20 @@ function block(css: string, selector: string): string {
 
 describe("builder-menu-row 적용처 — 메뉴 항목 28", () => {
   const module = read("styles/modules/builder-menu-row.css");
+  // 목록의 마지막 선택자 (Component 절 Overrides 메뉴 — 2026-12-03) 의 블록이 28 행 규칙이다.
   const itemRule = block(
     module,
-    ".react-aria-Menu.field-picker-menu .react-aria-MenuItem",
+    ".react-aria-Menu.component-overrides-menu .react-aria-MenuItem",
   );
 
-  it("History 스냅샷 메뉴 · 필드 피커 메뉴가 28 행 선택자에 있다", () => {
+  it("History 스냅샷 메뉴 · 필드 피커 메뉴 · Overrides 메뉴가 28 행 선택자에 있다", () => {
     const head = module.slice(0, module.indexOf(itemRule));
     expect(head).toContain(".history-menu-item,");
     expect(head).toContain(
-      ".react-aria-Menu.field-picker-menu .react-aria-MenuItem",
+      ".react-aria-Menu.field-picker-menu .react-aria-MenuItem,",
+    );
+    expect(head).toContain(
+      ".react-aria-Menu.component-overrides-menu .react-aria-MenuItem",
     );
     expect(itemRule).toContain("block-size: var(--control-size)");
     expect(module).toContain(".history-menu-item > svg");

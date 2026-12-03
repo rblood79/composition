@@ -4,19 +4,11 @@ import { Diamond } from "lucide-react";
 import { useI18n } from "@/i18n";
 import type {
   EntryId,
-  CatalogReader,
   DefinitionId,
   EditTarget,
-  InstanceAddress,
   LibraryDefinitionId,
-  NodeEntry,
-  NodeId,
-  ResponsiveBreakpointName,
-  StateName,
-  VisualField,
 } from "../../../../../../../packages/shared/src/catalog/document/types";
 import { iconProps } from "../../../../utils/ui/uiConstants";
-import { componentPropertiesOf } from "../../../../../../../packages/shared/src/catalog/document/componentProperties";
 import {
   catalogComponentCommands,
   catalogComponentState,
@@ -27,7 +19,6 @@ import {
   confirmCatalogPush,
   promptCatalogComponentName,
 } from "../../../catalogRuntime/componentConfirm";
-import { catalogPropertiesPatchCommand } from "../../../catalogRuntime/editContract";
 import type { CatalogDefinitionViewId } from "../../../catalogRuntime/session";
 import {
   useCatalogOwnFields,
@@ -35,14 +26,7 @@ import {
   useCatalogStepReading,
   useCatalogWorkspace,
 } from "../../../catalogRuntime/react";
-import {
-  renameDefinition,
-  resetOverrideField,
-  resetReplacement,
-  setFields,
-  type ResetOverrideFieldInput,
-} from "../../../../../../../packages/shared/src/catalog/commands";
-import { definitionTypeName } from "../../../../../../../packages/shared/src/catalog/commands/context";
+import { renameDefinition } from "../../../../../../../packages/shared/src/catalog/commands";
 import { useToastStore } from "../../../stores/toast";
 import { Section as PropertySection } from "../../../components/panel/Section";
 import { PropertyInput } from "../../../components/property/PropertyInput";
@@ -51,139 +35,17 @@ import { ACTION_ICONS } from "../../../config/actionIcons";
 import { useCatalogCommandRunner } from "../../../catalogRuntime/commandRunner";
 import { catalogSwapPlan } from "../../../catalogRuntime/swapInstance";
 import { CatalogSwapPicker } from "./CatalogSwapPicker";
+import { CatalogOverridesMenu } from "./CatalogOverridesMenu";
+import { catalogInstanceOverrideCount } from "./catalogOverrideRows";
 import {
   CatalogInstanceEventRows,
   CatalogInstancePropertiesRows,
   CatalogInstanceVariableRows,
 } from "./CatalogInstancePropertiesSection";
-import { catalogComponentLabel } from "../../../catalogRuntime/componentProperties";
 import { catalogOriginOverride } from "../../../catalogRuntime/originView";
 import { setLibraryDefault } from "../../../../../../../packages/shared/src/catalog/commands";
 
 const ComponentIcon = ACTION_ICONS.component;
-
-/** The fields an instance's template-position patch writes (each key a resettable row). */
-const PATCH_FIELDS = ["props", "visual", "sizing", "layout"] as const;
-/** The whole-value override kinds (ADR-262 Phase 2 — one row each: Figma lists every change). */
-const WHOLE_FIELDS = ["fills", "fillSizing", "visibility"] as const;
-interface OverrideRow {
-  /** The row's React key — a template position's path, since two positions can share a label. */
-  id: string;
-  key: string;
-  /**
-   * `replace` = a swapped nested instance (ADR-261 Phase 5 — its reset folds it back); `enabled`
-   * = a hidden position; `stateRules` · `responsive` rows carry their state · breakpoint.
-   */
-  field:
-    | (typeof PATCH_FIELDS)[number]
-    | (typeof WHOLE_FIELDS)[number]
-    | "replace"
-    | "enabled"
-    | "stateRules"
-    | "responsive";
-  state?: StateName;
-  breakpoint?: ResponsiveBreakpointName;
-  /** `responsive`: the layer field the key is in (absent = `visual`). */
-  axis?: "sizing" | "layout";
-  replacementId?: NodeId;
-  /** The field key; at a template position, `position.key` (its node's name, else its type). */
-  label: string;
-  target: EditTarget;
-}
-type RowSeed = Omit<OverrideRow, "target" | "label"> & { label: string };
-/**
- * The rows of one override holder's whole · state · breakpoint fields (`prefix` = the position).
- * A position's breakpoint `sizing` · `layout` are overrides too; the root's are its placement,
- * which reset keeps (ADR-262 decision 3), so they list only at a position (review Round 3 m2).
- */
-function extraRows(
-  fields: Pick<
-    NodeEntry,
-    "fills" | "fillSizing" | "visibility" | "stateRules" | "responsive"
-  > & { enabled?: boolean },
-  prefix: string,
-  id: string,
-  t: (key: string) => string,
-  placementIsOverride = false,
-): RowSeed[] {
-  const rows: RowSeed[] = [];
-  if (fields.enabled === false)
-    rows.push({
-      id: `enabled:${id}`,
-      key: "enabled",
-      field: "enabled",
-      label: `${prefix}${t("propertiesPanel.overrideHidden")}`,
-    });
-  const names = {
-    fills: t("propertiesPanel.overrideFill"),
-    fillSizing: t("propertiesPanel.overrideFillSizing"),
-    visibility: t("propertiesPanel.overrideVisibility"),
-  };
-  for (const field of WHOLE_FIELDS)
-    if (fields[field])
-      rows.push({
-        id: `${field}:${id}`,
-        key: field,
-        field,
-        label: `${prefix}${names[field]}`,
-      });
-  for (const [state, writes] of Object.entries(fields.stateRules ?? {}))
-    for (const key of Object.keys(writes ?? {}))
-      rows.push({
-        id: `state:${id}:${state}:${key}`,
-        key,
-        field: "stateRules",
-        state: state as StateName,
-        label: `${prefix}${state}.${key}`,
-      });
-  for (const [name, layer] of Object.entries(fields.responsive ?? {})) {
-    const breakpoint = name as ResponsiveBreakpointName;
-    for (const key of Object.keys(layer?.visual ?? {}))
-      rows.push({
-        id: `layer:${id}:${name}:${key}`,
-        key,
-        field: "responsive",
-        breakpoint,
-        label: `${prefix}${name}.${key}`,
-      });
-    if (placementIsOverride)
-      for (const axis of ["sizing", "layout"] as const)
-        for (const key of Object.keys(layer?.[axis] ?? {}))
-          rows.push({
-            id: `layer:${id}:${name}:${axis}:${key}`,
-            key,
-            field: "responsive",
-            breakpoint,
-            axis,
-            label: `${prefix}${name}.${key}`,
-          });
-    if (layer?.fillSizing)
-      rows.push({
-        id: `layer:${id}:${name}:fillSizing`,
-        key: "",
-        field: "responsive",
-        breakpoint,
-        label: `${prefix}${name}.${names.fillSizing}`,
-      });
-  }
-  return rows;
-}
-
-function templateLabel(graph: CatalogReader, id: string | undefined): string {
-  if (!id) return "";
-  const entry = id.startsWith("lib:")
-    ? graph.library.templates.get(id as `lib:template:${string}`)
-    : graph.getEntry(id);
-  const named = entry as { name?: string; definitionId?: string } | undefined;
-  if (named?.name) return named.name;
-  try {
-    return named?.definitionId
-      ? definitionTypeName(graph, named.definitionId as DefinitionId)
-      : id;
-  } catch {
-    return id;
-  }
-}
 
 /**
  * ADR-248 Phase 4e-4: the Component section over the catalog document (the old section's actions,
@@ -229,107 +91,22 @@ export const CatalogComponentSection = memo(function CatalogComponentSection({
   // defaults — those are its override's, edited below — ADR-282.)
   const listsOwn =
     !!instanceOf || (!!originOf && !originOf.project && !unlocked);
-  const rootTarget: EditTarget = target;
-  // The instance's writes at its template positions (the old list's `path.field` rows) and its
-  // root's whole · state · breakpoint overrides (ADR-262 — every kind a Reset reaches).
-  // (One graph read per step — the ADR-246 selection ratchet counts `getEntry`.)
-  type OverrideRows = [
-    RowSeed[],
-    (Omit<OverrideRow, "target"> & { address: InstanceAddress })[],
-  ];
-  const [rootExtraRows, patchRows] = useCatalogStepReading(
-    workspace,
-    (): OverrideRows => {
-      if (!instanceOf || !nodeId) return [[], []];
-      const node = graph.getEntry(nodeId);
-      if (node?.kind !== "node") return [[], []];
-      return [
-        extraRows(node, "", "root", t),
-        node.descendantOverrides.flatMap(
-          (
-            item,
-          ): (Omit<OverrideRow, "target"> & { address: InstanceAddress })[] => {
-            const at = templateLabel(graph, item.address.templatePath.at(-1));
-            const positionId = `${item.address.instances.join("/")}|${item.address.templatePath.join("/")}`;
-            if (item.kind === "replace") {
-              const shown = graph.getEntry(item.replacementId);
-              return [
-                {
-                  id: `replace:${item.address.instances.join("/")}|${item.address.templatePath.join("/")}`,
-                  key: "",
-                  field: "replace" as const,
-                  replacementId: item.replacementId,
-                  label: `${at} → ${shown?.kind === "node" ? catalogComponentLabel(graph, shown.definitionId) : ""}`,
-                  address: item.address,
-                },
-              ];
-            }
-            return [
-              ...PATCH_FIELDS.flatMap((field) =>
-                Object.keys(item[field] ?? {}).map((key) => ({
-                  id: `${field}:${positionId}:${key}`,
-                  key,
-                  field,
-                  label: `${at}.${key}`,
-                  address: item.address,
-                })),
-              ),
-              ...extraRows(item, `${at}.`, positionId, t, true).map((row) => ({
-                ...row,
-                address: item.address,
-              })),
-            ];
-          },
-        ),
-      ];
-    },
+  // The Overrides trigger's count — the rows themselves are read when its menu opens
+  // (`CatalogOverridesMenu`); selection reads one number (2026-12-03 — the list stacked here).
+  const positionCount = useCatalogStepReading(workspace, (): number =>
+    instanceOf && nodeId ? catalogInstanceOverrideCount(graph, nodeId) : 0,
   );
+  const overrideCount = listsOwn
+    ? Object.keys(own.props).length +
+      Object.keys(own.visual).length +
+      positionCount
+    : 0;
   // ADR-262: push · reset all act on the selected instance itself (not a position inside one) —
   // the same test as `catalogOverrideCleanupTarget`, from the state already read above.
   const cleanupTarget =
     instanceOf && !originOf && nodeId
       ? { id: nodeId, name: instanceOf.name }
       : undefined;
-  // ADR-261 Decision 4: a component property's value reads as the property's name.
-  const propertyNames = new Map(
-    (instanceOf?.definitionId.startsWith("project:")
-      ? (componentPropertiesOf(
-          graph.getEntry(instanceOf.definitionId as DefinitionId),
-        ) ?? [])
-      : []
-    ).map((property) => [property.key, property.name]),
-  );
-  const rows: OverrideRow[] = listsOwn
-    ? [
-        ...Object.keys(own.props).map((key) => ({
-          id: `props:${key}`,
-          key,
-          field: "props" as const,
-          label: propertyNames.get(key) ?? key,
-          target: rootTarget,
-        })),
-        ...Object.keys(own.visual).map((key) => ({
-          id: `visual:${key}`,
-          key,
-          field: "visual" as const,
-          label: key,
-          target: rootTarget,
-        })),
-        ...rootExtraRows.map((row) => ({
-          ...row,
-          target: rootTarget,
-        })),
-        ...patchRows.map(({ address, ...row }) => ({
-          ...row,
-          target: {
-            kind: "descendant",
-            ownerId: nodeId!,
-            address,
-          } as const,
-        })),
-      ]
-    : [];
-
   const create = useCallback(() => {
     if (!nodeId) return;
     const node = graph.getEntry(nodeId);
@@ -433,65 +210,8 @@ export const CatalogComponentSection = memo(function CatalogComponentSection({
         action: { label: t("errors.undo"), onClick: () => workspace.undo() },
       });
   }, [cleanupTarget, run, t, workspace]);
-  const reset = useCallback(
-    ({
-      key,
-      field,
-      label,
-      target,
-      replacementId,
-      state,
-      breakpoint,
-      axis,
-    }: OverrideRow) => {
-      const command =
-        field === "replace"
-          ? resetReplacement({ id: replacementId! })
-          : field === "enabled" ||
-              field === "fills" ||
-              field === "fillSizing" ||
-              field === "visibility" ||
-              field === "stateRules" ||
-              field === "responsive"
-            ? resetOverrideField({
-                target,
-                field,
-                ...(state ? { state } : {}),
-                ...(breakpoint ? { breakpoint } : {}),
-                ...(axis ? { axis } : {}),
-                ...(key ? { key } : {}),
-                label: "Reset override",
-              } as ResetOverrideFieldInput)
-            : field === "props"
-              ? catalogPropertiesPatchCommand(
-                  graph,
-                  [target],
-                  { [key]: undefined },
-                  () => true,
-                  new Set(),
-                )
-              : setFields({
-                  targets: [target],
-                  [field]: { [key as VisualField]: { kind: "remove" } },
-                  label: "Reset override",
-                } as Parameters<typeof setFields>[0]);
-      // No confirmation (the flow keeps going); one step, so the toast's undo restores it.
-      if (command && run(command))
-        useToastStore
-          .getState()
-          .showToast("info", t("propertiesPanel.overrideCleared", { label }), {
-            bypassCooldown: true,
-            action: {
-              label: t("errors.undo"),
-              onClick: () => workspace.undo(),
-            },
-          });
-    },
-    [graph, run, t, workspace],
-  );
-
   return (
-    <PropertySection title="Component">
+    <PropertySection id="component" title="Component">
       {/* (The name chip and the action strip stand straight in the section content — a
           `.fieldset-row` holds fieldsets only; 사용자 2026-11-28 「fieldset-row 가 fieldset 이 아니라
           버튼과 버튼 줄을 감싸고 있다 — 고쳐」.) */}
@@ -616,59 +336,21 @@ export const CatalogComponentSection = memo(function CatalogComponentSection({
       {/* ADR-294: the instance's component events — received in Interactions. */}
       {instanceOf && <CatalogInstanceEventRows target={target} />}
       {instanceOf && <CatalogInstanceVariableRows target={target} />}
-      {rows.length > 0 && (
-        <fieldset className="properties-aria component-semantics-overrides">
-          <legend className="fieldset-legend">
-            {instanceOf
+      {overrideCount > 0 && (
+        <CatalogOverridesMenu
+          target={target}
+          nodeId={instanceOf ? nodeId : undefined}
+          legend={
+            instanceOf
               ? t("propertiesPanel.overridesLegend")
-              : t("propertiesPanel.originDefaultsLegend")}
-          </legend>
-          {/* ADR-262: the whole list at once — reset all (Figma 「Reset all changes」) · push onto
-              the origin (Figma 「Push changes to main component」). */}
-          {cleanupTarget && (
-            <div className="component-semantics-strip component-semantics-cleanup">
-              <RACButton
-                aria-label={t("componentAction.resetAllChanges")}
-                className="control-button"
-                onPress={resetAll}
-              >
-                <ACTION_ICONS.reset aria-hidden="true" size={iconProps.size} />
-                {t("common.reset")}
-              </RACButton>
-              <RACButton
-                aria-label={t("componentAction.pushChanges")}
-                className="control-button"
-                onPress={pushChanges}
-              >
-                <ACTION_ICONS.pushChanges
-                  aria-hidden="true"
-                  size={iconProps.size}
-                />
-                {t("componentAction.pushChangesShort")}
-              </RACButton>
-            </div>
-          )}
-          <div className="react-aria-Group component-semantics-field-list">
-            {rows.map((row) => (
-              <RACButton
-                aria-label={t("propertiesPanel.resetOverride", {
-                  label: row.label,
-                })}
-                className="component-semantics-field"
-                key={row.id}
-                onPress={() => reset(row)}
-              >
-                <span className="component-semantics-field-dot" />
-                <span className="component-semantics-field-name">
-                  {row.label}
-                </span>
-                <span className="component-semantics-field-reset">
-                  {t("propertiesPanel.reset")}
-                </span>
-              </RACButton>
-            ))}
-          </div>
-        </fieldset>
+              : t("propertiesPanel.originDefaultsLegend")
+          }
+          count={overrideCount}
+          rootLabel={component?.name ?? ""}
+          definitionId={instanceOf?.definitionId}
+          onResetAll={cleanupTarget ? resetAll : undefined}
+          onPush={cleanupTarget ? pushChanges : undefined}
+        />
       )}
       {children}
     </PropertySection>

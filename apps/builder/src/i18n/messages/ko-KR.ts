@@ -455,7 +455,6 @@ const catalog: TranslationKeys = {
     systemOriginLocked: "라이브러리 컴포넌트는 분리할 수 없습니다",
     pushChanges: "원본에 반영",
     resetAllChanges: "전부 되돌리기",
-    pushChangesShort: "반영",
     pushed: "{name} 원본에 반영됨",
     resetAllDone: "재정의를 전부 되돌렸습니다",
   },
@@ -1387,6 +1386,8 @@ const catalog: TranslationKeys = {
     slotFooterCount: "Slot {count}개",
     presetApplied: "적용됨",
     overridesLegend: "재정의",
+    // The Overrides menu trigger (the list opens from it — 2026-12-03).
+    overrideCount: "{count}개 변경",
     originDefaultsLegend: "프로젝트 기본값",
     overrideHidden: "숨김",
     overrideFill: "채움",
@@ -4444,6 +4445,8 @@ const formattedMessages: Record<
     `추천 ${String(args?.count ?? 0)}개`,
   "propertiesPanel.resetOverride": (args) =>
     `${String(args?.label ?? "")} 재정의 되돌리기`,
+  "propertiesPanel.overrideCount": (args) =>
+    `${String(args?.count ?? 0)}개 변경`,
   "propertiesPanel.stateNameConflict": (args) =>
     `'${String(args?.name ?? "")}' 은 이미 ${String(args?.owner ?? "")} 에 있습니다`,
   "propertiesPanel.stateDefaultInvalid": (args) =>

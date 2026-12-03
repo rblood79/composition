@@ -4,7 +4,8 @@
    *
    * Select · ComboBox · 고르기 팝오버 (글꼴 · Interactions 대상 · 값 · 컴포넌트 교체 · 표 참조 ·
    * 변수 형식 · 바인딩) 의 목록 항목 · 구역 머리글을 한 곳에서 정한다. 적용 = 목록 Popover 에
-   * `BUILDER_POPUP_LIST_CLASS` (`builder-popup-list`). 격자 목록 (아이콘 · 색 견본) 과 Menu 는 대상이 아니다.
+   * `BUILDER_POPUP_LIST_CLASS` (`builder-popup-list`). 격자 목록 (아이콘 · 색 견본) 은 대상이 아니고, Menu 는
+   * 패널 고르기 메뉴 3 의 행 표시 (칠 · 커서) 만 — 맨 아래 절.
    *
    * Why: catalog Select · ComboBox 목록은 hover 행을 gray-200 으로 칠해 (S2 Menu focus) 뚜렷한데,
    * 빌더 목록은 표면 `--bg-raised` (gray-50) 위에 `--bg-overlay` (white) 를 칠해 hover 가 거의 보이지 않았다.
@@ -78,5 +79,74 @@
     line-height: var(--text-2xs--line-height);
     font-weight: 500;
     color: var(--fg-muted);
+  }
+
+  /* 패널 고르기 메뉴 (RAC Menu — 행 `⋮` · 데이터 필드 고르기 · Component 절 Overrides) 의 행 표시 = 위 목록과
+   * 같은 칠 · 손 커서 · 링 없음 (사용자 2026-12-03 「맞춰」 — hover 가 focus 링으로만 보였고 커서가 글자 위에서
+   * 입력 커서였다). 칠의 기준은 RAC 의 focus 항목 하나다: MenuItem 은 마우스 hover 때 focus 를 그 항목으로
+   * 옮기고 키보드 모드에서는 옮기지 않아 (react-aria `useMenuItem` onHoverStart), `[data-hovered]` 까지 칠하면
+   * hover 행을 둔 채 방향키를 누를 때 두 행이 칠해져 Enter 가 실행할 행을 가릴 수 없다. 행 기하 (28) 는
+   * builder-menu-row.css. */
+  .react-aria-Menu:is(
+      .property-row-menu,
+      .field-picker-menu,
+      .component-overrides-menu
+    )
+    .react-aria-MenuItem {
+    outline: none;
+    cursor: pointer;
+  }
+
+  .react-aria-Menu:is(
+      .property-row-menu,
+      .field-picker-menu,
+      .component-overrides-menu
+    )
+    .react-aria-MenuItem[data-focused] {
+    background: var(--bg-muted);
+  }
+
+  .react-aria-Menu:is(
+      .property-row-menu,
+      .field-picker-menu,
+      .component-overrides-menu
+    )
+    .react-aria-MenuItem[data-pressed] {
+    background: var(--bg-emphasis);
+  }
+
+  .react-aria-Menu:is(
+      .property-row-menu,
+      .field-picker-menu,
+      .component-overrides-menu
+    )
+    .react-aria-MenuItem[data-disabled] {
+    background: transparent;
+    cursor: default;
+  }
+
+  /* 강제 색상 모드는 배경 칠을 지운다 — focus 항목 (Enter 가 실행할 행) 을 시스템 강조색으로 그린다. 안의
+     글자 (Overrides 의 「Reset」 등 보조색) 도 강조 글자색을 따른다. */
+  @media (forced-colors: active) {
+    .react-aria-Menu:is(
+        .property-row-menu,
+        .field-picker-menu,
+        .component-overrides-menu
+      )
+      .react-aria-MenuItem[data-focused] {
+      forced-color-adjust: none;
+      background: Highlight;
+      color: HighlightText;
+    }
+
+    .react-aria-Menu:is(
+        .property-row-menu,
+        .field-picker-menu,
+        .component-overrides-menu
+      )
+      .react-aria-MenuItem[data-focused]
+      * {
+      color: inherit;
+    }
   }
 }

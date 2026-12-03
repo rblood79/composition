@@ -413,12 +413,23 @@
      * RAC 상태 속성으로 보강 (ComboBox 와 동작 일치):
      * - [data-open]: popover 열린 동안 유지
      * - [data-focused]: 보조 방어선 (portal 내 focus 도 focused 로 잡힘).
+     * - 팝오버 trigger 칸 (아이콘 · 글꼴 · Slot 넣기 · Overrides — RAC DialogTrigger · MenuTrigger) 은 열린
+     *   동안 `aria-expanded="true"` 로 유지 — focus 가 팝오버 (portal) 로 가서 :focus-within 을 잃는 것은
+     *   Select 와 같다 (2026-12-03 사용자 보고).
      *   단, 값 선택 → 닫힘 → Button focus 복귀 전환 구간에선 리렌더 타이밍에 따라
      *   해제될 수 있어 이것만으론 깜빡임을 못 막음 — 전환 gap 자체는
      *   PropertySelect.handleOpenChange 의 동기 focus 복원이 제거한다. */
     .react-aria-Group:focus-within,
     .react-aria-Group:has(.react-aria-Select[data-open]),
-    .react-aria-Group:has(.react-aria-Select[data-focused]) {
+    .react-aria-Group:has(.react-aria-Select[data-focused]),
+    .react-aria-Group:has(
+      :is(
+        .icon-picker-input-trigger,
+        .font-picker-trigger,
+        .slot-fill-trigger,
+        .component-overrides-trigger
+      )[aria-expanded="true"]
+    ) {
       outline: 2px solid var(--focus-ring);
       outline-offset: -2px;
     }
@@ -454,13 +465,14 @@
 
     /* NumberField ± stepper 는 2026-09-15 제거 (화살표 키만) */
 
-    /* IconPicker / FontFamilyPicker / slot 넣기 목록: input-style trigger + clear button.
-       셋 다 Select 가 아니라 팝오버 trigger 버튼이라 `.react-aria-Select
+    /* IconPicker / FontFamilyPicker / slot 넣기 목록 / Overrides 메뉴: input-style trigger + clear button.
+       넷 다 Select 가 아니라 팝오버 trigger 버튼이라 `.react-aria-Select
        .react-aria-Button` 규칙이 닿지 않는다. 생김새는 select trigger 와 같아야
        하므로 정의를 하나만 두고 선택자를 나눠 쓴다. */
     .icon-picker-input-trigger,
     .font-picker-trigger,
-    .slot-fill-trigger {
+    .slot-fill-trigger,
+    .component-overrides-trigger {
       display: flex;
       align-items: center;
       gap: var(--spacing-xs);
@@ -482,7 +494,8 @@
 
       .icon-picker-value,
       .font-picker-value,
-      .slot-fill-value {
+      .slot-fill-value,
+      .component-overrides-value {
         flex: 1;
         text-align: left;
         overflow: hidden;
@@ -494,7 +507,8 @@
       &:not(:has(.control-label)) .icon-picker-value,
       &:not(:has(.control-label)):not(:has(.font-picker-theme-chip))
         .font-picker-value,
-      &:not(:has(.control-label)) .slot-fill-value {
+      &:not(:has(.control-label)) .slot-fill-value,
+      .component-overrides-value {
         padding-inline-start: var(--spacing);
       }
 

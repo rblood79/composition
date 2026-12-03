@@ -26,6 +26,7 @@ import {
 import { CatalogComponentSection } from "../../panels/properties/catalog/CatalogComponentSection";
 import { I18nProvider } from "../../../i18n";
 import { useToastStore } from "../../stores/toast";
+import { useSectionCollapse } from "../../components/panel/useSectionCollapse";
 import { CatalogWorkspaceProvider } from "../react";
 import { catalogDefinitionList, catalogNewLayoutCommand } from "../layouts";
 import { catalogPageCommands, catalogPageContentTarget } from "../pageSettings";
@@ -380,7 +381,12 @@ describe("ADR-248 4e-8 instance override rows", () => {
         </CatalogWorkspaceProvider>
       </I18nProvider>,
     );
-    const row = view.getByRole("button", { name: /Text\.color/ });
+    // The section shows the count; the rows are the Overrides menu's (2026-12-03).
+    const trigger = view.getByRole("button", { name: /Overrides, 1 changed/ });
+    // Closed: no row is drawn (nor read — the menu body mounts with the popover).
+    expect(view.queryAllByRole("menuitem")).toHaveLength(0);
+    fireEvent.click(trigger);
+    const row = view.getByRole("menuitem", { name: /Text\.color/ });
     const depth = workspace.runtime.historyDepth.undo;
     fireEvent.click(row);
     expect(workspace.runtime.historyDepth.undo).toBe(depth + 1);
@@ -392,7 +398,9 @@ describe("ADR-248 4e-8 instance override rows", () => {
     expect(useToastStore.getState().toasts.at(-1)).toMatchObject({
       type: "info",
     });
-    expect(view.queryByRole("button", { name: /Text\.color/ })).toBeNull();
+    expect(view.queryByRole("menuitem", { name: /Text\.color/ })).toBeNull();
+    // No change left: no Overrides field.
+    expect(view.queryByRole("button", { name: /Overrides/ })).toBeNull();
     // An instance has no instances to pick (the old app showed the count on the origin only).
     expect(view.queryByRole("button", { name: /Select instances/ })).toBeNull();
     // … nor its component's dissolve: one detach, its own (user 2026-10-14).
@@ -422,6 +430,43 @@ describe("ADR-248 4e-8 instance override rows", () => {
       origin.getByRole("button", { name: "Delete component" }),
     ).toBeTruthy();
     origin.unmount();
+  });
+
+  it("keeps the Component section collapsed across selections (2026-12-03 — persisted id)", async () => {
+    const workspace = await open();
+    workspace.execute(
+      insertNodes({
+        parent: { kind: "node", id: BODY },
+        entries: [
+          node("project:node:a", "lib:definition:text"),
+          node("project:node:b", "lib:definition:text"),
+        ],
+        rootIds: ["project:node:a", "project:node:b"] as NodeId[],
+        newId: workspace.newId,
+      }),
+    );
+    const before = useSectionCollapse.getState().collapsedSections;
+    useSectionCollapse.setState({ collapsedSections: new Set(before) });
+    const section = (id: string) => (
+      <I18nProvider initialLocale="en-US">
+        <CatalogWorkspaceProvider workspace={workspace}>
+          <CatalogComponentSection
+            key={id}
+            target={{ kind: "node", id: id as NodeId }}
+          />
+        </CatalogWorkspaceProvider>
+      </I18nProvider>
+    );
+    const view = render(section("project:node:a"));
+    const heading = () => view.getByRole("button", { name: "Component" });
+    expect(heading().getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(heading());
+    expect(heading().getAttribute("aria-expanded")).toBe("false");
+    // Another element: the section remounts (the panel keys it by selection) — still collapsed.
+    view.rerender(section("project:node:b"));
+    expect(heading().getAttribute("aria-expanded")).toBe("false");
+    view.unmount();
+    useSectionCollapse.setState({ collapsedSections: new Set(before) });
   });
 
   // ADR-262 review Round 3 m2 — a position's breakpoint sizing · layout is its override (only the
@@ -470,17 +515,37 @@ describe("ADR-248 4e-8 instance override rows", () => {
         </CatalogWorkspaceProvider>
       </I18nProvider>,
     );
+    const openMenu = () =>
+      fireEvent.click(
+        view.getByRole("button", { name: /Overrides, \d+ changed/ }),
+      );
     expect(
-      view.getByRole("button", { name: /Text\.tablet\.width/ }),
+      view.getByRole("button", { name: /Overrides, 2 changed/ }),
+    ).toBeTruthy();
+    openMenu();
+    expect(
+      view.getByRole("menuitem", { name: /Text\.tablet\.width/ }),
     ).toBeTruthy();
     expect(
-      view.getByRole("button", { name: /Text\.tablet\.display/ }),
+      view.getByRole("menuitem", { name: /Text\.tablet\.display/ }),
     ).toBeTruthy();
-    expect(view.getByRole("button", { name: /Push changes/ })).toBeTruthy();
+    expect(view.getByRole("menuitem", { name: /Push changes/ })).toBeTruthy();
     expect(
-      view.getByRole("button", { name: /Reset all changes/ }),
+      view.getByRole("menuitem", { name: /Reset all changes/ }),
     ).toBeTruthy();
-    fireEvent.click(view.getByRole("button", { name: /Text\.tablet\.width/ }));
+    // The trigger's count is the change rows (the two whole-list actions aside).
+    expect(
+      view
+        .getAllByRole("menuitem")
+        .filter((item) =>
+          /override$/.test(item.getAttribute("aria-label") ?? ""),
+        ),
+    ).toHaveLength(2);
+    // Rows group under their position's header.
+    expect(view.getByText("Text", { selector: "header" })).toBeTruthy();
+    fireEvent.click(
+      view.getByRole("menuitem", { name: /Text\.tablet\.width/ }),
+    );
     const layer = () => {
       const patch = (graph.getEntry(instance) as NodeEntry)
         .descendantOverrides[0];
@@ -489,8 +554,9 @@ describe("ADR-248 4e-8 instance override rows", () => {
     expect(layer()).toEqual({
       layout: { display: { kind: "set", value: "flex" } },
     });
+    openMenu();
     fireEvent.click(
-      view.getByRole("button", { name: /Text\.tablet\.display/ }),
+      view.getByRole("menuitem", { name: /Text\.tablet\.display/ }),
     );
     expect((graph.getEntry(instance) as NodeEntry).descendantOverrides).toEqual(
       [],
@@ -545,7 +611,8 @@ describe("ADR-248 4e-8 instance override rows", () => {
         </CatalogWorkspaceProvider>
       </I18nProvider>,
     );
-    expect(view.getAllByRole("button", { name: /Text\.color/ })).toHaveLength(
+    fireEvent.click(view.getByRole("button", { name: /Overrides, 2 changed/ }));
+    expect(view.getAllByRole("menuitem", { name: /Text\.color/ })).toHaveLength(
       2,
     );
     expect(

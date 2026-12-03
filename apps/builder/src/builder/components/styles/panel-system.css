@@ -809,54 +809,6 @@
       width: 100%;
     }
 
-    .component-semantics-field-list {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-
-    .component-semantics-field {
-      align-items: center;
-      background: transparent;
-      border: 1px solid transparent;
-      border-radius: var(--radius-sm);
-      color: var(--fg);
-      cursor: pointer;
-      display: grid;
-      font-size: var(--text-xs);
-      gap: var(--spacing-xs);
-      grid-template-columns: auto minmax(0, 1fr) auto;
-      line-height: var(--text-xs--line-height);
-      min-height: var(--control-size);
-      padding: var(--spacing-xs) var(--spacing-sm);
-      text-align: left;
-      width: 100%;
-    }
-
-    .component-semantics-field:hover {
-      background: var(--bg-raised);
-      border-color: var(--border);
-    }
-
-    .component-semantics-field-dot {
-      background: var(--editing-semantics-instance);
-      border-radius: 999px;
-      height: 6px;
-      width: 6px;
-    }
-
-    .component-semantics-field-name {
-      min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .component-semantics-field-reset {
-      color: var(--fg-muted);
-      font-size: var(--text-xs);
-    }
-
     /* Frame Slot 절 — 읽기 전용 값 (Status) 은 필드 어법, 추천 목록은 `.list-row` (2026-09-15) */
     .frame-slot-value {
       min-width: 0;
