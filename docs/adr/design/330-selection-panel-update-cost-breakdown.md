@@ -17,7 +17,7 @@
 
 - HEAD `341bc78` (그 앞 arm = `ea8bfe8`). production 빌드 `pnpm perf:build-dist`. 이름 확인용으로 축소하지 않은 빌드 (`VITE_COMPOSITION_HARNESS=1 vite build --minify false`).
 - `node apps/builder/scripts/perf-baseline.mjs --lane frame --serve-dist <dist> --fixture-kind many-pages --pages 22 --fixed-inputs [--call-counts] --classes select`.
-- 합성 fixture: 요소 25 · 페이지 22 · 노드 3,317 · record 6,887. 선택 31회, 같은 구조의 요소 사이. **규모 전용.**
+- 합성 fixture: 요소 25 · 페이지 22 · 노드 3,317 · record 6,887. 선택열은 seed 25 개를 돌며 선택 30 회 (Frame 24 · Text 6 — 리뷰 round 1 집계, 타입 전환 포함) 뒤 선택 해제 1 회 (`perf-baseline.mjs` `select` 드라이버 — `ids[i++ % ids.length]` · 끝에 `setSelectedElement(null)`). 같은 타입 전환만의 값이 아니다. **규모 전용.**
 - 4 core 클라우드 컨테이너 · headless Chromium (SwiftShader). wall-clock 은 방향만.
 - commit probe: `PERF_INIT_SCRIPT` 로 `__REACT_DEVTOOLS_GLOBAL_HOOK__.onCommitFiberRoot` 를 받아 commit 마다 fiber 를 걷는다. 「다시 그림」 = `alternate` 없음 (mount) 또는 `flags & 1` (PerformedWork). `alternate.child === child` 인 subtree 는 건너뛴다 (bailout — 그 아래 flag 는 앞 commit 의 것). 맨 위의 다시 그린 컴포넌트를 그 commit 의 「뿌리」 로 센다.
 
@@ -32,7 +32,7 @@
 
 `341bc78` 앞에는 1 과 2 사이에 `CatalogLayersSection` 155 / 10 이 한 번 더 있었다 (펼친 행이 layout effect 로 옴). 행을 열지 않는 선택은 1 (≈ 337 / 60) · 3 · 4 만.
 
-### 2.3 구간 합계 (선택 31회)
+### 2.3 구간 합계 (선택 30회 + 해제 1회)
 
 | 뿌리                   | 다시 그림 |  비율 | mount | commit |
 | ---------------------- | --------: | ----: | ----: | -----: |
@@ -44,13 +44,15 @@
 | 그 밖                  |       749 |  4.0% |       |        |
 | 합                     |    18,554 |       | 4,326 |    111 |
 
-Design 의 mount 상위 (31회 합): `Section` 142 · `PropertyInput` 93 · Tooltip 묶음 (`ActionTooltipTrigger` · `Tooltip` · `FocusableProvider`) 각 62 · `ActionButton` 60 · 구획 15 종이 각 30 (`CatalogComponentSection` · `CatalogLayoutBodySection` · `CatalogSlotSection` · `CatalogItemOriginNotice` · `CatalogCardFieldsSection` · `CatalogItemRolesSection` · `CatalogSlotItemInsert` · `CatalogItemInsertSection` · `CatalogTableColumnsSwitch` · `CatalogColumnEditableSwitch` · `CatalogAccessibilitySection` · `CatalogStateSection` …).
+Design 의 mount 상위 (구간 합): `Section` 142 · `PropertyInput` 93 · Tooltip 묶음 (`ActionTooltipTrigger` · `Tooltip` · `FocusableProvider`) 각 62 · `ActionButton` 60 · 구획 15 종이 각 30 (`CatalogComponentSection` · `CatalogLayoutBodySection` · `CatalogSlotSection` · `CatalogItemOriginNotice` · `CatalogCardFieldsSection` · `CatalogItemRolesSection` · `CatalogSlotItemInsert` · `CatalogItemInsertSection` · `CatalogTableColumnsSwitch` · `CatalogColumnEditableSwitch` · `CatalogAccessibilitySection` · `CatalogStateSection` …).
 
 전후 (`ea8bfe8` → `341bc78`): commit 130 → 112 · 다시 그림 20,824 → 18,478 · V8 호출 6,533,949 → 5,723,308.
 
 ### 2.4 이 측정이 말하지 않는 것
 
 - 다른 type 사이 선택 (구획 구성이 달라 mount 가 정당한 경우) · Style 탭이 열린 상태 · 다중 선택 · 5k 노드 문서 — 재지 않았다.
+- 같은 타입 전환 · 다른 타입 전환 · 해제를 가르지 않았다 — 위 합계는 셋이 섞인 값이다.
+- 이 값들은 ratchet 이 판정하는 키가 아니다: V8 총호출은 제외 키, 컴포넌트 수는 probe (리뷰 round 1).
 - probe 는 두 번 재면 commit 111 · 112, 다시 그림 18,478 · 18,554 로 흔들린다. 원인 후보는 rAF 스크롤 commit 의 합쳐짐 — 확인하지 않았다.
 - 컴포넌트 수는 비용의 대리 지표다. 판정은 V8 호출 · ratchet 카운트로 한다.
 
@@ -61,8 +63,11 @@ Design 의 mount 상위 (31회 합): `Section` 142 · `PropertyInput` 93 · Tool
 - 구획 조사표: Property 본문에서 id 로 key 가 잡힌 요소 전부 (`CatalogPropertiesPanel.components.tsx` · 그 구획 파일들) × { 로컬 `useState` · `useRef` · effect · 열리는 overlay · 입력 초안 } × 분류 (「유지 — 상태 없음」 · 「유지 — 초기화 필요」 · 「id key 유지」).
 - Style 탭 (`StylesTabBody`) · 헤더 액션 (`CatalogPropertiesHeaderActions`) · 액션 바의 선택 의존 조사.
 - 측정 목록 고정과 변경 전 arm: 같은 type · 다른 type · Style 탭 · 다중 선택 × 22 페이지 · 5k 노드. 하니스에 선택 순서 옵션이 없으면 더한다 (진단 옵션 — ratchet 키 아님).
-- probe 를 저장소 진단 스크립트로 (`apps/builder/scripts/`) · 등급 판정 (R3).
-- A 가 닿는 몫 = 조사표의 「유지」 구획이 차지하는 V8 호출 (구획을 하나씩 끄는 A/B 가 아니라, key 를 바꾼 시제품 1개로 실측).
+- probe 를 저장소 진단 스크립트로 (`apps/builder/scripts/`) — 진단 전용 (R3).
+- 패널 카운터 3 (Design 구획 mount · Layers 패널 render · 액션 바 render) 을 하니스 카운터로 더한다 (`window.__composition_DOC_COUNTERS__` 와 같은 길 — ratchet 게이트가 재는 개발 서버에서 센다. production 빌드의 하니스 flag 에서도 세되 그 값은 ratchet 과 따로 적는다). 2 회 같은 값이면 `--add-keys` 로 등급 A 등록, 아니면 원인 고정.
+- 다중 선택 실행을 ratchet 에 등록 (`--add-run`) · 판정기 자가 확인 셋 (카운터를 올린 결과 → 차단 · 카운터 키를 뺀 결과 → 「측정 누락」 차단 · 실측 0 → 통과). 판정기에 실행별 필수 키 목록을 두고 (`perf/ratchet.json`), 없는 키를 0 으로 읽는 길 (`judge` 의 `actual[key] ?? 0`) 을 필수 키에서는 막는다. 등록 보고는 pre-push 와 같은 경로 (`--serve-dist` 없이 — `harnessArgsFrom` 은 이 인자를 싣지 않고 `acquireServer` 는 개발 서버를 준다) 로 뜬 것만 받는다.
+- 선택열 옵션: 같은 타입만 · 다른 타입 교대 · 해제 포함 여부를 고를 수 있게 (진단 옵션).
+- Design 이 닿는 몫 = key 를 바꾼 시제품 1 개의 Design 구획 mount 카운터 (같은 타입 전환) 전후. 이 값은 Design 부분의 진행만 정한다 — Layers · 액션 바는 Phase 2 시작 때 각자의 시제품으로 (사용자 결정 2).
 
 ### Phase 1 — Design 구획 유지 (G1)
 
@@ -74,8 +79,8 @@ Design 의 mount 상위 (31회 합): `Section` 142 · `PropertyInput` 93 · Tool
 
 - `CatalogLayersSection` 의 선택 구독을 필요한 파생값으로 좁힌다 (패널 전체가 아니라 `selectedKeys` · 자동 펼침만 다시 계산).
 - 스크롤이 필요 없는 선택 (행이 이미 보임) 에서 `setVisibleRect` 를 부르지 않는지 확인 — 지금 `y === view.y` 면 건너뛰지만 그 앞의 commit 을 본다.
-- 액션 바: 같은 버튼 묶음이면 다시 그리지 않게.
-- ADR-203 G1 parity 재실행.
+- 액션 바: 같은 버튼 묶음이면 버튼 요소 유지. 선행 조건 — handler 가 누르는 순간 세션의 선택을 읽는다 (지금은 모델을 만들 때의 선택을 잡는다, `CatalogActionBar.tsx:50`). 대상 테스트를 먼저 쓴다 (RED 확인 뒤 구현) — 입력 셋: 단일 P → Q 뒤 액션 바 Duplicate (단일 선택 액션 바에는 Delete · Group 이 없다) · 단일 P → Q 뒤 Q 의 ⋯ 메뉴 Delete · 다중 {P, Q} → {Q, R} 뒤 액션 바 Group. 각각 최신 선택에 적용되고 undo 1 회로 돌아온다.
+- Layers 동작 검증: ADR-203 의 browser 명령 (`vitest.navigator.config.ts`) 은 지금 없다. Playwright live 스크립트를 새로 둔다 — 키보드 다중 선택 · 화면 밖 focus · 끌기 뒤 undo · ARIA 값.
 
 ### Phase 3 — 종결 (G3)
 
@@ -92,3 +97,56 @@ Design 의 mount 상위 (31회 합): `Section` 142 · `PropertyInput` 93 · Tool
 | 테스트      | 구획마다 「대상 바꾸기」 · 정적 목록 1 · `layersSelectionExpansion.test.tsx`                                          |
 
 추정 변경 ≈ 25 파일. 문서 스키마 · 명령 · contract 변경 0.
+
+## 5. 기록
+
+### 5.1 Phase 0 (G0) — 2026-12-03
+
+착수: 사용자 `/execute-adr 330` (reviews round 3 미해결 0 → Accepted). 커밋 앞 HEAD `5ade0bf`.
+
+**(a) 구획 조사표** — `CatalogPropertiesPanel.components.tsx` 에서 key 가 대상 id (`first.target.id` · `targetKey(…)` · `elementId` · `nodeId`) 인 요소 25. 페이지 구획 (`page:${settingsPage}` — 선택이 아니라 설정 페이지) · `CatalogFields` (`fields:${kind}:${type}` — 이미 type key) 는 대상이 아니다.
+
+| 분류               |  수 | 요소 (key 접두)                                                                                                                                                                                                                                                                                                                                                                                                                            | 근거                                                                                                                                    |
+| ------------------ | --: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| 유지 — 상태 없음   |  18 | Component (`component:`) · Component properties (`properties:`) · Layout body (`layout-body:`) · Prop follow (`follow:`) · Item origin (`origin:`) · Chart notices (`chart-notices:`) · Card fields (`cards:`) · Item roles (`roles:`) · Table search notice (`search:` elementId) · Show when (`show-when:`) · Table 스위치 · 알림 8 (`columns:` · `editable:` · `sort:` · `pins:` · `search:` nodeId · `totals:` · `detail:` · `whole:`) | 로컬 `useState` · `useRef` · effect 0 — 값은 workspace 구독에서 읽는다                                                                  |
+| 유지 — 초기화 필요 |   5 | Slot 2 (`slot:` — `CatalogSlotSection.tsx:263` `pickerOpen`) · Accessibility (`accessibility:` — `CatalogAccessibilitySection.tsx:79 ~ :80` `idError` · `idField`) · 항목 추가 2 (`items:` — `CatalogItemInsertSection.tsx:33 ~ :34` reducer + effect, `CatalogSlotItemInsert` 는 그것을 감쌈)                                                                                                                                             | 열린 picker · 오류 문구 · 입력 칸 번호가 앞 요소의 것으로 남는다 — Phase 1 의 공용 초기화 hook 대상                                     |
+| id key 유지        |   2 | State (`state:` — `CatalogStateSection.tsx:92 ~ :101` 이름 초안 · `cancelOnBlur` ref · `:266 ~ :269` focus 요청 effect) · 목록 필터 (`filterbar:` Suspense — `CatalogFilterSection.tsx` `CatalogListFilterSection` `adding` · `openId` · `madeId` + 하위 양식)                                                                                                                                                                             | 입력 초안 · 열린 하위 양식이 여럿이라 초기화 경로가 구획 밖 (focus 요청 store) 에 걸친다. 비용은 State 1 · 필터 1 (Table · 목록일 때만) |
+
+Style 탭 (`StylesTabBody` — `panels/styles/StylesPanel.components.tsx`): 구획이 memo 이고 id key 0. 헤더 액션 (`CatalogPropertiesHeaderActions`): key · 로컬 상태 0. 액션 바: 선택마다 모델을 새로 만든다 (`CatalogActionBar.tsx:50`) — Phase 2 의 선행 조건 (R6) 그대로.
+
+**(b) 패널 카운터 3** — `catalogRuntime/panelCounters.ts` (`usePanelMountCount` · `usePanelCommitCount`, `useLayoutEffect` 로 commit 을 센다) 가 shared `docCounters` 에 `panelSectionMounts` (`components/panel/Section.tsx` mount — Design 구획 mount 의 대리: ADR 실측의 Design mount 1 위가 `Section`) · `layersPanelRenders` (`CatalogLayersSection` commit) · `actionBarRenders` (`CatalogActionBar` commit) 를 더한다. 개발 · 테스트 · 하니스 production 빌드 (`VITE_COMPOSITION_HARNESS=1`) 에서 세고 일반 production 빌드에서는 no-op. 개발 서버 2 회 같은 값 (seed 60 select: 165 · 31 · 31, select-spread: 98 · 31 · 31) → 등급 A. 단위: `catalogRuntime/__tests__/panelCounters.test.tsx` (Section 은 다시 그림이 아니라 mount 만 · key 가 바뀌면 다시 셈).
+
+**(c) · (e) ratchet 등록 · 판정기**
+
+- 판정기 (`perf-ratchet-gate.mjs`): `grades.required` — 필수 키가 결과에 없으면 `missingKeys` → 「측정 누락」 차단 (`--judge` exit 1 · `--update` 거부 · pre-push 메시지). `--add-keys --required` · `--add-run --required-keys` 는 보고에 그 키가 없으면 거부. `harnessArgsFrom` 은 production 빌드 보고 (`--serve-dist`) · 진단 선택열 (`--select-order` · `--design-tab` 기본 밖) 을 기준으로 받지 않는다. 테스트 29 (`perf-ratchet-gate.test.mjs` — 새 3: 올림 차단 · 키 제거 차단 · 실측 0 통과 + 원복 RED (필수 표시 없으면 빠진 키가 통과) · 등록 거부 셋 · 기준 다시 잡기).
+- **기준이 낡아 있었다** — 등록 전 main 의 ratchet (11-26 `96a6f04`) 은 (1) recorder 해시가 달라 (`6bba324` 의 진단 채널 `reactRenderTop`) 게이트가 측정 전에 멈췄고, (2) seed 60 에서 등급 A 37 키를 HEAD 코드가 이미 넘었다. 이 ADR 의 변경을 뺀 HEAD 로 같은 37 키 → 이 ADR 탓이 아니다. 사용자 결정 카드 「지금 main 으로 다시 잡기」 (2026-12-03) → `--rebaseline` (새 명령 — 모든 run · run 마다 보고 2 개 · 인자 일치 필수) 로 13 run 을 다시 잡고, 오른 A 189 키를 `rebaselines[0]` (`fromHead` · `toHead` · 승인자 · 사유 · recorder from/to · `risenA` [키, 옛 상한, 새 값]) 에 남겼다. 오른 키의 채널: V8 함수별 83 · render 39 · zoom 22 · DOM mutation 14 · 캐시 8 · 문서 층 7 · perf label 6 · page-jump 6 · 그 밖 4. `reactRenderTop` 은 판정 제외 (`EXCLUDED` — 순위 번호가 키가 된다).
+- 모든 run · 부류에 패널 카운터 3 을 필수 키 · 등급 A 로. 새 run `60:many-pages22` (`--seed-count 60 --fixed-inputs --fixture-kind many-pages --pages 22 --classes select,multi-select-edit`) — select 71 · 31 · 31, multi-select-edit 10 · 4 · 26.
+- 실보고 자가 확인 (`60:many-pages22` select): 그대로 → 통과 · Section mount +1 → 차단 (overA 1) · `panelSectionMounts` 제거 → 차단 (측정 누락 1) · 문서 층 채널 없음 (production 빌드 보고 모양) → 차단 (측정 누락 3) · 실측 0 → 통과.
+
+**(d) production 빌드 값 (ratchet 과 따로)** — 하니스 production 빌드 (`pnpm perf:build-dist`, 이 Phase 의 작업 트리) · `--lane frame --fixed-inputs --call-counts --fixture-kind many-pages` · 선택 30 회 (+ 해제 선택열은 해제를 섞음) · 4 core 컨테이너 headless Chromium. 2 회 모두 카운터 같은 값, V8 은 ±0.3%. 선택열 옵션 (진단 전용 — `perf-baseline.mjs --select-order same-type|cross-type|deselect` · `--design-tab style`) 은 이 Phase 에서 더했다.
+
+| 전환 (22 페이지 · 노드 3,317)    | Section mount | Layers commit | 액션 바 commit |        V8 호출 (2 회) |
+| -------------------------------- | ------------: | ------------: | -------------: | --------------------: |
+| 기본 선택열 (섞임)               |            71 |            31 |             31 | 5,714,971 · 5,708,797 |
+| 같은 타입                        |            64 |            31 |             31 | 6,060,257 · 6,072,769 |
+| 다른 타입 교대                   |           165 |            31 |             31 | 7,305,550 · 7,302,558 |
+| 해제 교대                        |            90 |            30 |             30 | 5,709,332 · 5,715,108 |
+| Style 탭 (기본 선택열)           |             4 |            31 |             31 | 7,500,812 · 7,518,423 |
+| 다중 선택 편집                   |            10 |             4 |             26 | 2,526,710 · 2,519,544 |
+| 5k 노드 (34 페이지 · 5,108) 기본 |            71 |            31 |             31 | 5,749,274 · 5,725,039 |
+| 5k 노드 다중 선택 편집           |            10 |             4 |             26 | 2,676,726 · 2,676,282 |
+
+읽기: 패널 카운터는 노드 수에 따르지 않는다 (22 → 34 페이지 같은 값) — 선택 1 회의 패널 비용은 문서 크기가 아니라 선택된 요소의 구획 구성이 정한다. Layers · 액션 바는 선택마다 1 commit. Style 탭은 Section mount 가 거의 없지만 V8 호출은 Property 탭보다 많다 — 그 비용은 구획 mount 가 아닌 곳에 있고 이 Phase 는 원인을 가르지 않았다. Design 시제품 (Property 본문 key) 은 Style 탭에 닿지 않는다.
+
+**(f) Design 시제품** — 「유지 — 상태 없음」 18 의 key 에서 대상 id 를 뺀 작업 트리 (측정 뒤 되돌림, 커밋 안 함) · 개발 서버 · 22 페이지 · 2 회 같은 값.
+
+| 전환      | 변경 전 | 시제품 | 줄어듦 |
+| --------- | ------: | -----: | -----: |
+| 같은 타입 |      64 |     35 |   −45% |
+| 다른 타입 |     165 |    136 |   −18% |
+
+G1 의 판정 전환은 같은 타입이다 → Design 부분은 20% 를 넘어 **go** (사용자 결정 2 불필요). 남은 35 는 「초기화 필요」 5 · 「id key 유지」 2 의 구획과 type 이 바뀌는 다른 구획 — Phase 1 에서 초기화 hook 으로 5 를 더 유지한다. 다른 타입 전환은 구획 구성이 달라 mount 가 정당한 몫이 크다 (G1 은 이것을 따로 기록만). Layers · 액션 바의 시제품은 Phase 2 시작 때.
+
+**probe** — `apps/builder/scripts/perf-commit-probe.js` (`PERF_INIT_SCRIPT` 로 넣는 commit 순회) · `perf-commit-probe-summary.mjs` (뿌리별 합). 진단 전용 (R3). 옛 probe 보고로 §2.3 표를 다시 낸다 (commit 111 · 다시 그림 18,554 · `DesignPanelView` 30.5%).
+
+**범위 메모** — 측정 대리: Design 구획 mount 는 `Section` mount 로 센다. 구획 컴포넌트 (각 30 mount) 중 `Section` 을 그리지 않는 알림 · 스위치는 이 카운터에 잡히지 않는다 — 그 몫은 V8 호출 · probe 로 본다. 작업량: 계획 ≈ 25 파일 중 Phase 0 은 15 파일 (스크립트 6 · src 6 · 테스트 1 · ratchet 1 · 문서), 기준 다시 잡기는 계획 밖 (사용자 결정으로 추가).

@@ -27,6 +27,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - 오늘 들어온 의도된 변경 (Gantt 그룹 정의 · EventCalendar 등록 · Chart 레이어 프리셋 줄 · 버튼 수 · 상태 규칙 수 · Calendar 시트 선택자 · 불변식 수정 F3) 을 못 따라간 테스트 기대값을 갱신했다. 낡은 테스트를 건너뛰거나 지운 것은 없다.
 - 새 테스트: EventCalendar 주 보기의 빈 시간을 누르면 `onSlotSelect` 규칙이 돈다 (원복 RED 확인).
 
+## [요소 선택의 패널 비용 — 측정 기준선 (ADR-330 Phase 0)] - 2026-12-03
+
+### Added
+
+- **패널 카운터 3**: 요소를 고를 때 Design 패널 구획 (`Section`) 이 새로 만들어진 수 · Layers 패널 commit 수 · 캔버스 액션 바 commit 수를 센다 (`catalogRuntime/panelCounters.ts` → 문서 층 카운터 `panelSectionMounts` · `layersPanelRenders` · `actionBarRenders`). 개발 · 테스트 · 하니스 빌드에서만 세고 일반 production 빌드에서는 아무것도 하지 않는다. 동작 변경 없음.
+- **성능 ratchet 필수 키**: 등록된 필수 카운트가 측정 결과에 없으면 0 으로 읽지 않고 「측정 누락」 으로 push 를 막는다 (`perf-ratchet-gate.mjs` `grades.required`). production 빌드 보고 · 진단 선택열은 기준 등록에서 거부한다. 새 명령 `--rebaseline` (모든 run 을 한 번에 다시 잡고 오른 값 · 승인자 · 사유를 `rebaselines` 에 남긴다).
+- **하니스 진단 옵션**: `perf-baseline.mjs --select-order same-type|cross-type|deselect` · `--design-tab layout|style|text` (ratchet 키 아님). commit probe 진단 스크립트 `perf-commit-probe.js` · `perf-commit-probe-summary.mjs`.
+- ratchet 새 run `60:many-pages22` (선택 · 다중 선택 편집).
+
+### Changed
+
+- **ratchet 기준을 지금 main 값으로 다시 잡았다** (사용자 결정 2026-12-03): 11-26 기준은 recorder 해시가 달라 게이트가 측정 전에 멈췄고, main 코드가 seed 60 의 등급 A 37 키를 이미 넘어 있었다. 13 run 을 다시 재고 오른 A 189 키를 `apps/builder/perf/ratchet.json` `rebaselines[0]` 에 남겼다. 진단 채널 `reactRenderTop` 은 판정에서 뺐다.
+
+### Tests
+
+- `perf-ratchet-gate.test.mjs` 29 (새 3 — 필수 키 올림 · 제거 · 실측 0, 등록 거부, 기준 다시 잡기 · 원복 RED 포함) · `panelCounters.test.tsx`. 실측 (production 하니스 빌드, 22 페이지): Section mount 같은 타입 64 · 다른 타입 165 · 해제 90 · Style 탭 4 · 다중 선택 10 — 34 페이지 (노드 5,108) 도 같은 값. Design 시제품 같은 타입 64 → 35. 기록: ADR-330 breakdown §5.
+
 ## [Chart 강조 칸 — 규칙 · 항목 고르기 목록] - 2026-12-03
 
 ### Changed

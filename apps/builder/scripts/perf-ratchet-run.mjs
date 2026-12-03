@@ -57,7 +57,12 @@ export const RUNTIME_PATHS = [
  * 시드별 지난 측정 시간 (초) — 병렬 실행에서 오래 걸리는 시드부터 시작해 마지막 하나가 혼자 남지 않게 한다
  * (`many-pages100` 은 시드만 90초 — 2026-10-23). 값은 순서에만 쓴다 (판정 무관 · gitignored).
  */
-const DURATIONS_PATH = join(REPO_ROOT, ".cache", "perf-ratchet", "durations.json");
+const DURATIONS_PATH = join(
+  REPO_ROOT,
+  ".cache",
+  "perf-ratchet",
+  "durations.json",
+);
 
 function readDurations() {
   try {
@@ -364,7 +369,10 @@ export async function measureOnce({
     while (queue.length) await measureSeed(queue.shift());
   };
   await Promise.all(
-    Array.from({ length: Math.max(1, Math.min(concurrency, queue.length)) }, worker),
+    Array.from(
+      { length: Math.max(1, Math.min(concurrency, queue.length)) },
+      worker,
+    ),
   );
   writeDurations(durations);
   return measured;
@@ -486,6 +494,12 @@ export async function runGate(argv) {
         decision,
       }),
     );
+    if (decision === "block" && (second ?? first).missingKeys?.length) {
+      say(
+        "[ADR-330] push 를 막았다 — 필수 카운트가 결과에 없다 (측정 누락: 카운터 배선 · 서버 확인).",
+      );
+      return 1;
+    }
     if (decision === "block") {
       say("[ADR-246] push 를 막았다 — 등급 A 카운트가 두 번 다 상한을 넘었다.");
       say(

@@ -15,6 +15,9 @@ catalog·theme/tokens·panel 어법에 맞게 구현합니다. 기존 컴포넌�
   Preview·Skia 소비 경로를 적용합니다. 필요한 경로만 변경합니다.
 - 자식·slot·상태 조립은 [RAC 조립 계약](../composition-patterns/rules/domain-rac-composition.md)을
   적용합니다. 전환된 family와 미전환 제한을 현재 코드에서 구분합니다.
+- 기능의 동작 정책 (검증 시점 · 선택 · 필터 · 로딩 · 빈 상태 · 삭제와 되돌리기 · 끌기 대안) 을 정할 때는
+  [UX 동작 체크리스트](references/ux-behavior-checklist.md)로 빠진 결정을 찾습니다. 정본이 아니며
+  RAC·S2·catalog와 다르면 그쪽을 따릅니다.
 - RAC는 unstyled이며 시각 정본은 catalog입니다. Frame/Group/Slot도 같은 경로이며
   새 spec 파일이나 TAG_SPEC_MAP 경로를 추가하지 않습니다.
 - 새 의존성은 현재 ADR의 bundle 계약과 승인된 예외를 확인합니다. 오래된 500KB 예시를

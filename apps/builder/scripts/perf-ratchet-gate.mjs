@@ -23,8 +23,10 @@
  *   node apps/builder/scripts/perf-ratchet-gate.mjs --init <seed>=<frame.json>,<frame.json>,… …
  *   node apps/builder/scripts/perf-ratchet-gate.mjs --update <seed>=<frame.json> …
  *   node apps/builder/scripts/perf-ratchet-gate.mjs --add-class <seed>=<frame.json>,<frame.json>,…
- *   node apps/builder/scripts/perf-ratchet-gate.mjs --add-keys <seed>=<frame.json>,<frame.json> --keys <k1,k2|접두.*> [--accept-recorder]
- *   node apps/builder/scripts/perf-ratchet-gate.mjs --add-run <seed>[:<fixture>]=<frame.json>,<frame.json>,…
+ *   node apps/builder/scripts/perf-ratchet-gate.mjs --add-keys <seed>=<frame.json>,<frame.json> --keys <k1,k2|접두.*> [--accept-recorder] [--required]
+ *     (--required: 키를 그 부류의 필수 키로도 둔다 — 결과에 없으면 「측정 누락」 차단, ADR-330 R7)
+ *   node apps/builder/scripts/perf-ratchet-gate.mjs --add-run <seed>[:<fixture>]=<frame.json>,<frame.json>,… [--required-keys k1,k2]
+ *   node apps/builder/scripts/perf-ratchet-gate.mjs --rebaseline <run>=<a.json>,<b.json> …(모든 run) --approved-by <이름> --reason <사유> [--required-keys k1,k2]
  *   node apps/builder/scripts/perf-ratchet-gate.mjs --raise <path> --to <n> --approved-by <who> --reason <why> --expires <YYYY-MM-DD>
  */
 import { createHash } from "node:crypto";
@@ -46,6 +48,9 @@ const ALWAYS_B = [
 /** 판정에서 뺀다 — 카운트가 아니거나 (게이지 · 진단) run 마다 의미가 달라지는 값. */
 const EXCLUDED = [
   /^measuresTotal$/,
+  // 2026-12-02 진단 채널 (`6bba324`): React dev 렌더의 컴포넌트 이름별 상위 목록 — 배열이라 평탄화하면
+  // 순위 번호가 키가 된다 (`reactRenderTop.0.1`). 진단 전용, 판정하지 않는다 (ADR-330 Phase 0 에서 발견).
+  /^reactRenderTop/,
   // ADR-273: GrDirectContext 캐시 사용 바이트의 고수위 — 횟수가 아니라 게이지라 run 마다 수십 KB 흔들린다
   // (166,000,132 ↔ 165,946,884 같은 코드). 판정은 `render.grCacheNearLimitFrames` (A) 가 맡는다.
   /^render\.grCacheUsageMax$/,
@@ -170,7 +175,8 @@ export function effectiveCeiling(ratchet, seed, cls, grade, key, today) {
 
 /**
  * 판정. `measured` = { <seed>: { <cls>: flat counts } }.
- * 반환: overA (차단 후보) · overB (경고) · lowerable (--update 후보) · newKeys · missingClasses.
+ * 반환: overA (차단 후보) · overB (경고) · lowerable (--update 후보) · newKeys · missingClasses ·
+ * missingKeys (필수 키가 결과에 없음 — 측정 누락, 차단).
  */
 /**
  * 함수별 호출 수 (`v8.fn.*`) 는 상위 20 만 기록된다. 목록에 없으면 0 이 아니라 "순위 밖" 이다 — 0 으로 읽으면 다른
@@ -187,6 +193,7 @@ export function judge(ratchet, measured, { today = isoToday() } = {}) {
   const lowerable = [];
   const newKeys = [];
   const missingClasses = [];
+  const missingKeys = [];
   for (const [seed, classes] of Object.entries(ratchet.seeds ?? {})) {
     for (const [cls, grades] of Object.entries(classes)) {
       const actual = measured[seed]?.[cls];
@@ -194,6 +201,10 @@ export function judge(ratchet, measured, { today = isoToday() } = {}) {
         missingClasses.push(`${seed}.${cls}`);
         continue;
       }
+      // ADR-330 R7: 필수 키는 결과에 없으면 0 으로 읽지 않는다 — 카운터가 배선되지 않은 빌드
+      // (production · 다른 서버) 에서 잰 결과가 「상한 이하」 로 통과하던 길을 막는다. 실측 0 은 통과.
+      for (const key of grades.required ?? [])
+        if (!(key in actual)) missingKeys.push(`seeds.${seed}.${cls}.${key}`);
       for (const [key] of Object.entries(grades.A ?? {})) {
         if (isUnranked(actual, key)) continue;
         const ceiling = effectiveCeiling(ratchet, seed, cls, "A", key, today);
@@ -224,7 +235,7 @@ export function judge(ratchet, measured, { today = isoToday() } = {}) {
           });
     }
   }
-  return { overA, overB, lowerable, newKeys, missingClasses };
+  return { overA, overB, lowerable, newKeys, missingClasses, missingKeys };
 }
 
 /**
@@ -234,6 +245,8 @@ export function judge(ratchet, measured, { today = isoToday() } = {}) {
  *  pass: A 초과 없음 (B 초과는 경고)
  */
 export function decide(first, second = null) {
+  // 측정 누락은 다시 재도 같다 (배선이 없다) — 재실행 없이 차단 (ADR-330 R7).
+  if (first.missingKeys?.length) return "block";
   if (!first.overA.length) return "pass";
   if (!second) return "rerun";
   const sig = (j) =>
@@ -325,6 +338,10 @@ export function renderVerdict(verdict, { header = "", decision = null } = {}) {
   }
   if (verdict.missingClasses.length)
     lines.push(`  결과 없는 부류: ${verdict.missingClasses.join(", ")}`);
+  if (verdict.missingKeys?.length)
+    lines.push(
+      `  측정 누락 (필수 키가 결과에 없다) ${verdict.missingKeys.length}: ${verdict.missingKeys.join(", ")}`,
+    );
   if (verdict.lowerable.length)
     lines.push(
       `  하향 가능 ${verdict.lowerable.length} (--update 로 기록): ${verdict.lowerable
@@ -415,7 +432,12 @@ export function applyAddKeys(
   seed,
   reports,
   keys,
-  { recorderSha = null, acceptRecorder = false, today = isoToday() } = {},
+  {
+    recorderSha = null,
+    acceptRecorder = false,
+    required = false,
+    today = isoToday(),
+  } = {},
 ) {
   const run = ratchet.runs?.[seed];
   if (!run || !ratchet.seeds?.[seed])
@@ -480,12 +502,21 @@ export function applyAddKeys(
         throw new Error(
           `이미 상한이 있는 키: seeds.${seed}.${cls}.${key} — 기존 상한은 바꾸지 않는다`,
         );
+      // 필수 키는 실측값으로만 등록한다 — 보고에 없는 키를 0 으로 넣으면 그 키가 없는 빌드도 통과한다.
+      if (required && byReport.some((r) => !(key in (r[cls] ?? {}))))
+        throw new Error(
+          `필수 키가 보고에 없다: seeds.${seed}.${cls}.${key} — 카운터가 배선된 서버 (개발 서버) 에서 잰 보고만 받는다`,
+        );
       const values = byReport.map((r) => r[cls]?.[key] ?? 0);
       if (!values.every((v) => v === values[0]))
         throw new Error(
           `값이 갈린 키 (등급 A 아님): seeds.${seed}.${cls}.${key} ${values.join(" / ")}`,
         );
       grades.A[key] = values[0];
+      if (required)
+        grades.required = [
+          ...new Set([...(grades.required ?? []), key]),
+        ].sort();
       added += 1;
     }
   }
@@ -514,7 +545,7 @@ export function applyAddRun(
   ratchet,
   key,
   reports,
-  { recorderSha = null, today = isoToday() } = {},
+  { recorderSha = null, required = [], today = isoToday() } = {},
 ) {
   if (ratchet.runs?.[key] || ratchet.seeds?.[key])
     throw new Error(
@@ -540,7 +571,98 @@ export function applyAddRun(
     classes: reports[0].options.classes,
     args: harnessArgsFrom(reports[0].options),
   };
-  next.seeds[key] = buildSeedCeilings(reports.map(countsByClass));
+  const measured = reports.map(countsByClass);
+  next.seeds[key] = buildSeedCeilings(measured);
+  // ADR-330 R7: 필수 키 — 보고마다 있어야 하고, 결과에 없으면 판정이 「측정 누락」 으로 막는다.
+  if (required.length)
+    for (const [cls, grades] of Object.entries(next.seeds[key])) {
+      for (const k of required)
+        if (measured.some((r) => !(k in (r[cls] ?? {}))))
+          throw new Error(`필수 키가 보고에 없다: seeds.${key}.${cls}.${k}`);
+      grades.required = [...required].sort();
+    }
+  next.generatedAt = today;
+  return next;
+}
+
+/**
+ * ADR-330 Phase 0 — 기준 다시 잡기 (사용자 승인 2026-12-03 「지금 main 으로 다시 잡기」). 등록된 run
+ * 전부를 같은 인자로 다시 잰 보고 둘 이상씩으로 상한을 새로 정한다 — run · 인자 · band 는 그대로, 상한만
+ * 새 값. 옛 상한을 넘던 A 키 목록 · 사유 · 승인자를 `rebaselines` 에 남긴다 (올리기를 조용히 하지
+ * 않는다 — HC3). `required` 키는 각 부류의 필수 키가 된다 (보고마다 있어야 한다).
+ */
+export function applyRebaseline(
+  ratchet,
+  reportsByRun,
+  {
+    recorderSha = null,
+    approvedBy,
+    reason,
+    required = [],
+    today = isoToday(),
+  } = {},
+) {
+  if (!approvedBy || !reason)
+    throw new Error("기준 다시 잡기는 --approved-by · --reason 이 있어야 한다");
+  const runKeys = Object.keys(ratchet.runs ?? {});
+  const missing = runKeys.filter((k) => !reportsByRun[k]);
+  if (missing.length)
+    throw new Error(
+      `모든 run 을 다시 재야 한다 — 빠진 run: ${missing.join(", ")}`,
+    );
+  const next = structuredClone(ratchet);
+  const risen = [];
+  let head = null;
+  for (const key of runKeys) {
+    const reports = reportsByRun[key];
+    if (reports.length < 2)
+      throw new Error(`run ${key}: 같은 조건 보고가 둘 이상 있어야 한다`);
+    const args = JSON.stringify(ratchet.runs[key].args);
+    for (const report of reports) {
+      if (runKeyOf(report.options ?? {}) !== key)
+        throw new Error(
+          `run 불일치: 결과 ${runKeyOf(report.options ?? {})} ≠ ${key}`,
+        );
+      if (JSON.stringify(harnessArgsFrom(report.options)) !== args)
+        throw new Error(
+          `조건 불일치: run ${key} 는 ${ratchet.runs[key].args.join(" ")} 로 재야 한다`,
+        );
+    }
+    head = reports[0].head ?? head;
+    const measured = reports.map(countsByClass);
+    const verdict = judge(
+      { ...ratchet, seeds: { [key]: ratchet.seeds[key] } },
+      { [key]: measured[0] },
+      { today },
+    );
+    for (const o of verdict.overA) risen.push([o.path, o.ceiling, o.value]);
+    next.seeds[key] = buildSeedCeilings(measured);
+    for (const [cls, grades] of Object.entries(next.seeds[key])) {
+      const keys = required.filter((k) => measured.some((r) => r[cls]));
+      for (const k of keys) {
+        if (measured.some((r) => !(k in (r[cls] ?? {}))))
+          throw new Error(`필수 키가 보고에 없다: seeds.${key}.${cls}.${k}`);
+      }
+      if (keys.length) grades.required = [...keys].sort();
+    }
+  }
+  next.rebaselines = [
+    ...(next.rebaselines ?? []),
+    {
+      on: today,
+      fromHead: ratchet.head ?? null,
+      toHead: head,
+      approvedBy,
+      reason,
+      ...(recorderSha !== null && recorderSha !== ratchet.recorderSha256
+        ? { recorder: { from: ratchet.recorderSha256, to: recorderSha } }
+        : {}),
+      risenA: risen,
+    },
+  ];
+  if (recorderSha !== null) next.recorderSha256 = recorderSha;
+  next.raises = [];
+  next.head = head;
   next.generatedAt = today;
   return next;
 }
@@ -595,6 +717,20 @@ export function runKeyOf(options) {
 export function harnessArgsFrom(options) {
   if (!options.fixedInputs)
     throw new Error("--fixed-inputs 로 잰 결과만 기준이 될 수 있다");
+  // ADR-330 R7: 게이트 (pre-push) 는 개발 서버로 잰다 (`perf-ratchet-run.mjs` `acquireServer`) — production
+  // 빌드 보고는 dev 전용 카운터가 없어 다른 값을 낸다. 재실행 인자로 옮길 수 없는 진단 옵션도 받지 않는다.
+  if (options.serveDist)
+    throw new Error(
+      "production 빌드 (--serve-dist) 보고는 기준이 될 수 없다 — 게이트는 개발 서버로 잰다",
+    );
+  if ((options.selectOrder ?? "default") !== "default")
+    throw new Error(
+      `진단 옵션 --select-order ${options.selectOrder} 로 잰 보고는 기준이 될 수 없다`,
+    );
+  if ((options.designTab ?? "properties") !== "properties")
+    throw new Error(
+      `진단 옵션 --design-tab ${options.designTab} 로 잰 보고는 기준이 될 수 없다`,
+    );
   const args = [
     "--lane",
     "frame",
@@ -680,6 +816,10 @@ async function cliMain(argv) {
     if (cmd === "--update") {
       if (verdict.overA.length)
         throw new Error("A 초과가 있는 결과로 --update 할 수 없다");
+      if (verdict.missingKeys.length)
+        throw new Error(
+          `측정 누락이 있는 결과로 --update 할 수 없다: ${verdict.missingKeys.join(", ")}`,
+        );
       writeFileSync(
         RATCHET_PATH,
         JSON.stringify(applyUpdate(ratchet, verdict, { head }), null, 2) + "\n",
@@ -693,7 +833,7 @@ async function cliMain(argv) {
       renderVerdict(verdict, { header: "[ADR-246] perf ratchet (판정만)" }) +
         "\n",
     );
-    process.exit(verdict.overA.length ? 1 : 0);
+    process.exit(verdict.overA.length || verdict.missingKeys.length ? 1 : 0);
   }
   if (cmd === "--add-class") {
     if (ratchet.recorderSha256 !== recorderSha)
@@ -707,10 +847,44 @@ async function cliMain(argv) {
     process.stdout.write(`[ADR-246] 부류 추가 기록 → ${RATCHET_PATH}\n`);
     return;
   }
+  const flagValue = (flag) => {
+    const at = rest.indexOf(flag);
+    return at < 0 ? undefined : rest[at + 1];
+  };
+  const requiredKeys = (flagValue("--required-keys") ?? "")
+    .split(",")
+    .filter(Boolean);
+  const fileArgs = rest.filter(
+    (a, i) =>
+      a.includes("=") && !a.startsWith("--") && !rest[i - 1]?.startsWith("--"),
+  );
+  if (cmd === "--rebaseline") {
+    const byRun = Object.fromEntries(
+      Object.entries(parseSeedFiles(fileArgs)).map(([k, files]) => [
+        k,
+        files.map(readReport),
+      ]),
+    );
+    const next = applyRebaseline(ratchet, byRun, {
+      recorderSha,
+      approvedBy: flagValue("--approved-by"),
+      reason: flagValue("--reason"),
+      required: requiredKeys,
+    });
+    writeFileSync(RATCHET_PATH, JSON.stringify(next, null, 2) + "\n");
+    const last = next.rebaselines.at(-1);
+    process.stdout.write(
+      `[ADR-330] 기준 다시 잡기 → ${RATCHET_PATH} (옛 A 초과 ${last.risenA.length})\n`,
+    );
+    return;
+  }
   if (cmd === "--add-run") {
     let next = ratchet;
-    for (const [key, files] of Object.entries(parseSeedFiles(rest)))
-      next = applyAddRun(next, key, files.map(readReport), { recorderSha });
+    for (const [key, files] of Object.entries(parseSeedFiles(fileArgs)))
+      next = applyAddRun(next, key, files.map(readReport), {
+        recorderSha,
+        required: requiredKeys,
+      });
     writeFileSync(RATCHET_PATH, JSON.stringify(next, null, 2) + "\n");
     process.stdout.write(`[ADR-264] run 추가 기록 → ${RATCHET_PATH}\n`);
     return;
@@ -723,6 +897,7 @@ async function cliMain(argv) {
       );
     const keys = rest[at + 1].split(",").filter(Boolean);
     const acceptRecorder = rest.includes("--accept-recorder");
+    const required = rest.includes("--required");
     let next = ratchet;
     for (const [seed, files] of Object.entries(
       parseSeedFiles(
@@ -732,6 +907,7 @@ async function cliMain(argv) {
       next = applyAddKeys(next, seed, files.map(readReport), keys, {
         recorderSha,
         acceptRecorder,
+        required,
       });
     writeFileSync(RATCHET_PATH, JSON.stringify(next, null, 2) + "\n");
     process.stdout.write(`[ADR-263] 새 카운트 A 등록 → ${RATCHET_PATH}\n`);
@@ -751,7 +927,7 @@ async function cliMain(argv) {
     return;
   }
   throw new Error(
-    `명령: --run | --judge | --init | --update | --add-class | --add-keys | --add-run | --raise`,
+    `명령: --run | --judge | --init | --update | --add-class | --add-keys | --add-run | --rebaseline | --raise`,
   );
 }
 

@@ -78,6 +78,14 @@ export interface DocCounters {
   measureKeySerializations: number;
   measureSourceCalls: number;
   paragraphBuilds: number;
+  /**
+   * ADR-330 Phase 0 — 요소 선택의 패널 비용 (빌더 `catalogRuntime/panelCounters.ts` 가 더한다 — dev 와
+   * 하니스 빌드에서만). 패널 `Section` 의 mount 수 (Design 구획이 선택마다 다시 만들어지는 몫) ·
+   * `CatalogLayersSection` 의 commit 수 · `CatalogActionBar` 의 commit 수.
+   */
+  panelSectionMounts: number;
+  layersPanelRenders: number;
+  actionBarRenders: number;
 }
 
 const counters: DocCounters = {
@@ -127,6 +135,9 @@ const counters: DocCounters = {
   measureKeySerializations: 0,
   measureSourceCalls: 0,
   paragraphBuilds: 0,
+  panelSectionMounts: 0,
+  layersPanelRenders: 0,
+  actionBarRenders: 0,
 };
 
 /** 카운터 객체 — 호출부가 필드를 직접 더한다 (dev 게이트 안에서만). */

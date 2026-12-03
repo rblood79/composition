@@ -6,6 +6,7 @@ import {
   applyAddKeys,
   applyAddRun,
   applyRaise,
+  applyRebaseline,
   applyUpdate,
   bLimit,
   buildSeedCeilings,
@@ -773,7 +774,11 @@ test("ADR-274: 열 수 고정 run 은 run 키 · 저장 args 가 auto run 과 �
     assert.equal(runKeyOf(rerun), runKeyOf(variant));
   }
   // 모니터 크기 run 도 키 · 재현 인자가 갈린다.
-  const wide = { ...many, pageColumns: null, screen: { width: 2560, height: 1440 } };
+  const wide = {
+    ...many,
+    pageColumns: null,
+    screen: { width: 2560, height: 1440 },
+  };
   assert.equal(runKeyOf(wide), "60:many-pages100@zoom0.1@screen2560x1440");
   assert.equal(runKeyOf(parseArgs(harnessArgsFrom(wide))), runKeyOf(wide));
 });
@@ -819,11 +824,211 @@ test("HC2 재실행 시드 — 점이 든 시드 이름 (`@zoom0.1`) 과 접두�
   const seeds = ["60", "600", "60:app-pages", "60:app-pages@zoom0.1"];
   const verdict = {
     overA: [
-      { path: "seeds.60:app-pages@zoom0.1.zoom.A.render.x", ceiling: 1, value: 2 },
+      {
+        path: "seeds.60:app-pages@zoom0.1.zoom.A.render.x",
+        ceiling: 1,
+        value: 2,
+      },
       { path: "seeds.600.select.A.doc.readStale", ceiling: 1, value: 2 },
       { path: "seeds.600.edit.A.doc.readStale", ceiling: 1, value: 2 },
     ],
   };
-  assert.deepEqual(overASeeds(verdict, seeds).sort(), ["600", "60:app-pages@zoom0.1"]);
+  assert.deepEqual(overASeeds(verdict, seeds).sort(), [
+    "600",
+    "60:app-pages@zoom0.1",
+  ]);
   assert.deepEqual(overASeeds({ overA: [] }, seeds), []);
+});
+
+// ADR-330 G0 (e) — 판정기 자가 확인 셋: 필수 키를 올리면 차단 · 빼면 「측정 누락」 차단 · 실측 0 은 통과.
+// 리뷰 round 2 재현: 등급 A 상한 10 에 11 → block 인데 키를 빼면 0 으로 읽어 pass 였다.
+test("ADR-330 필수 키 — 올리면 차단 · 빼면 측정 누락 차단 · 실측 0 은 통과", () => {
+  const panelReport = (doc) =>
+    addReport(["select"], {
+      select: {
+        perfLabels: { "render.frame": 60 },
+        caches: { commandStream: { misses: 0 } },
+        reactRenderMeasures: 5900,
+        ...(doc ? { doc } : {}),
+      },
+    });
+  const base = keysBase();
+  const at10 = { panelSectionMounts: 10, actionBarRenders: 0 };
+  const next = applyAddKeys(
+    base,
+    "60",
+    [panelReport(at10), panelReport(at10)],
+    ["doc.panelSectionMounts", "doc.actionBarRenders"],
+    { recorderSha: "old", required: true },
+  );
+  assert.deepEqual(next.seeds[60].select.required, [
+    "doc.actionBarRenders",
+    "doc.panelSectionMounts",
+  ]);
+  const verdict = (doc) => judge(next, { 60: countsByClass(panelReport(doc)) });
+
+  // (1) 올림 → 두 번 같으면 block
+  const over = verdict({ panelSectionMounts: 11, actionBarRenders: 0 });
+  assert.equal(decide(over, over), "block");
+  // (2) 키를 뺌 → 재실행 없이 block (측정 누락)
+  const missing = verdict(null);
+  assert.deepEqual(missing.overA, []);
+  assert.deepEqual(missing.missingKeys, [
+    "seeds.60.select.doc.actionBarRenders",
+    "seeds.60.select.doc.panelSectionMounts",
+  ]);
+  assert.equal(decide(missing), "block");
+  // (3) 실측 0 → pass (필수 키는 있으면 된다)
+  assert.equal(
+    decide(verdict({ panelSectionMounts: 0, actionBarRenders: 0 })),
+    "pass",
+  );
+  // 원복 RED: 필수 표시가 없으면 같은 누락이 pass 였다
+  assert.equal(
+    decide(
+      judge(
+        applyAddKeys(
+          base,
+          "60",
+          [panelReport(at10), panelReport(at10)],
+          ["doc.panelSectionMounts"],
+          { recorderSha: "old" },
+        ),
+        {
+          60: countsByClass(panelReport(null)),
+        },
+      ),
+    ),
+    "pass",
+  );
+});
+
+test("ADR-330 필수 키 등록 — 보고에 없는 키 · production 빌드 보고 · 진단 선택열은 거부한다", () => {
+  const base = keysBase();
+  const report = (doc, opts) =>
+    addReport(
+      ["select"],
+      {
+        select: {
+          perfLabels: { "render.frame": 60 },
+          caches: { commandStream: { misses: 0 } },
+          reactRenderMeasures: 5900,
+          ...(doc ? { doc } : {}),
+        },
+      },
+      opts,
+    );
+  assert.throws(
+    () =>
+      applyAddKeys(
+        base,
+        "60",
+        [report(null), report(null)],
+        ["doc.panelSectionMounts"],
+        {
+          recorderSha: "old",
+          required: true,
+        },
+      ),
+    /필수 키가 보고에 없다/,
+  );
+  const doc = { panelSectionMounts: 3 };
+  assert.throws(
+    () =>
+      applyAddKeys(
+        base,
+        "60",
+        [
+          report(doc, { serveDist: "/tmp/dist" }),
+          report(doc, { serveDist: "/tmp/dist" }),
+        ],
+        ["doc.panelSectionMounts"],
+        { recorderSha: "old", required: true },
+      ),
+    /production 빌드/,
+  );
+  assert.throws(
+    () =>
+      harnessArgsFrom({
+        fixedInputs: true,
+        classes: ["select"],
+        seedCount: 60,
+        selectOrder: "same-type",
+      }),
+    /진단 옵션/,
+  );
+  assert.throws(
+    () =>
+      harnessArgsFrom({
+        fixedInputs: true,
+        classes: ["select"],
+        seedCount: 60,
+        designTab: "styles",
+      }),
+    /진단 옵션/,
+  );
+});
+
+test("ADR-330 기준 다시 잡기 — 모든 run 필요 · 옛 A 초과를 기록 · 필수 키 · recorder 갱신", () => {
+  const base = keysBase();
+  base.recorderSha256 = "old";
+  const rep = (frame, doc) =>
+    addReport(["select"], {
+      select: {
+        perfLabels: { "render.frame": frame },
+        caches: { commandStream: { misses: 0 } },
+        reactRenderMeasures: 5900,
+        doc,
+      },
+    });
+  const doc = { panelSectionMounts: 165 };
+  assert.throws(
+    () =>
+      applyRebaseline(
+        base,
+        { 60: [rep(70, doc), rep(70, doc)] },
+        { reason: "x" },
+      ),
+    /approved-by/,
+  );
+  assert.throws(
+    () => applyRebaseline(base, {}, { approvedBy: "u", reason: "x" }),
+    /빠진 run: 60/,
+  );
+  const next = applyRebaseline(
+    base,
+    { 60: [rep(70, doc), rep(70, doc)] },
+    {
+      recorderSha: "new",
+      approvedBy: "u",
+      reason: "stale",
+      required: ["doc.panelSectionMounts"],
+      today: "2026-12-03",
+    },
+  );
+  assert.equal(next.seeds[60].select.A["perfLabels.render.frame"], 70);
+  assert.deepEqual(next.seeds[60].select.required, ["doc.panelSectionMounts"]);
+  assert.equal(next.recorderSha256, "new");
+  assert.deepEqual(next.rebaselines[0].risenA, [
+    ["seeds.60.select.A.perfLabels.render.frame", 60, 70],
+  ]);
+  assert.deepEqual(next.rebaselines[0].recorder, { from: "old", to: "new" });
+  // 새 기준에서 패널 카운터를 빼면 측정 누락 차단
+  assert.equal(
+    decide(judge(next, { 60: countsByClass(rep(70, undefined)) })),
+    "block",
+  );
+  assert.throws(
+    () =>
+      applyRebaseline(
+        base,
+        { 60: [rep(70, undefined), rep(70, undefined)] },
+        {
+          approvedBy: "u",
+          reason: "x",
+          required: ["doc.panelSectionMounts"],
+        },
+      ),
+    /필수 키가 보고에 없다/,
+  );
 });
