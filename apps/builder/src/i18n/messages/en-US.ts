@@ -964,6 +964,18 @@ const catalog: TranslationKeys = {
         onSizeChange: "On panel resize",
       },
       // (ADR-322 Phase 5 — a Cascader's value.)
+      // (ADR-323 — EventCalendar's view · period and a schedule's edited event.)
+      scheduleView: {
+        onViewChange: "On view change",
+        onEventChange: "On event change",
+        onSlotSelect: "On empty slot pick",
+      },
+      schedulePeriod: {
+        onPeriodChange: "On period change",
+      },
+      scheduleTaskChange: {
+        onEventChange: "On task dates change",
+      },
       cascaderValue: {
         onChange: "On change",
       },
@@ -1025,6 +1037,9 @@ const catalog: TranslationKeys = {
       resize: "Panel size",
       stepSelection: "Current step",
       stepCompletion: "Completed step",
+      scheduleView: "View · events",
+      schedulePeriod: "Period",
+      scheduleTaskChange: "Task dates",
       cascaderValue: "Value",
       filterConditions: "Filters",
       groupAction: "Group action",

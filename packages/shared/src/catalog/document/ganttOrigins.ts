@@ -332,9 +332,37 @@ export const GANTT_TEMPLATES: readonly LibraryTemplateNode[] = [
   ...GANTT_GROUP_PARTS,
   ...navParts,
   {
-    ...part("", "Table", { selectionMode: "none" }, ["header", "body"]),
+    ...part("", "Table", { selectionMode: "none" }, [
+      "header",
+      "body",
+      "empty-state",
+    ]),
     visual: { width: 720, height: 320 },
   },
+  // The collection's empty state (catalog-subparts.md — every collection origin holds one, the
+  // Table's after its TableBody; user decision 2026-12-03 for the Gantt).
+  {
+    id: id("empty-state"),
+    definitionId: "lib:definition:origin-component-illustratedmessage",
+    children: [],
+    props: {},
+    visual: {},
+    layout: {
+      marginTop: "40px",
+      marginRight: "auto",
+      marginBottom: "40px",
+      marginLeft: "auto",
+    },
+    descendantPatches: [
+      {
+        templatePath: [
+          "lib:template:component-illustratedmessage",
+          "lib:template:component-illustratedmessage__illustration",
+        ],
+        props: { iconName: "folder-open" },
+      },
+    ],
+  } as LibraryTemplateNode,
   {
     ...part("header", "TableHeader", {}, [
       "col-selection",

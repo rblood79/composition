@@ -236,9 +236,11 @@ export const CATALOG_SCHEMA_VERSION = 1 as const;
  *      옵션). 옛 92 문서는 열리지 않는다 (변환 없음).
  * 94 — Chart 격자선 한 칸 (`gridLine` — none · dashed · solid, 사용자 결정 2026-12-03): `showGrid` 스위치를
  *      지웠다. 옛 93 문서는 열리지 않는다 (변환 없음).
+ * 95 — Gantt 표의 기본 빈 상태 (`component-gantt__empty-state` — 다른 컬렉션 원본처럼 IllustratedMessage,
+ *      사용자 결정 2026-12-03). 옛 94 문서는 열리지 않는다 (변환 없음).
  * An earlier contract's document is refused, never re-mapped.
  */
-export const LIBRARY_CONTRACT_VERSION = 94 as const;
+export const LIBRARY_CONTRACT_VERSION = 95 as const;
 
 export type EntryKind =
   | "project"

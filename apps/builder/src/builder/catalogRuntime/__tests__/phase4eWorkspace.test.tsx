@@ -4,6 +4,10 @@ import { describe, expect, it } from "vitest";
 import { CatalogGraph } from "../../../../../../packages/shared/src/catalog/document/graph";
 import { buildCodeCatalogLibrary } from "../../../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
 import { REUSABLE_ORIGIN_DEFINITIONS } from "../../../../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary";
+import {
+  GANTT_GROUP_DEFINITIONS,
+  GANTT_VIEW_ID,
+} from "../../../../../../packages/shared/src/catalog/document/ganttOrigins";
 import type {
   CatalogLibrary,
   EntryId,
@@ -108,9 +112,16 @@ async function open(nodes: NodeEntry[], roots: string[]) {
 
 describe("ADR-248 Phase 4e-1 workspace host", () => {
   it("every drawn element record maps back to its Layers row (all code library origins)", async () => {
-    const origins = REUSABLE_ORIGIN_DEFINITIONS.map((definition, index) =>
-      node(`origin${index}`, definition.id),
-    );
+    // (ADR-323 — the GanttView is a part of the Gantt group: the palette places the group (its
+    //  GanttNav + GanttView), so the group stands in for it. A lone GanttView is only an older
+    //  document's Gantt (contract ≤ 90 — it no longer opens), drawn with a library toolbar that has
+    //  no document rows — `legacyGanttGroup`.)
+    const origins = [
+      ...REUSABLE_ORIGIN_DEFINITIONS.filter(
+        (definition) => definition.id !== GANTT_VIEW_ID,
+      ),
+      GANTT_GROUP_DEFINITIONS[0]!,
+    ].map((definition, index) => node(`origin${index}`, definition.id));
     const workspace = await open(
       origins,
       origins.map((_, index) => `origin${index}`),

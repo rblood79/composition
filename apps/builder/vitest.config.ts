@@ -56,6 +56,11 @@ export const browserPlugins = () => [wasm()];
 
 export const unitTest: TestUserConfig = {
   environment: "jsdom",
+  // 무거운 jsdom 통합 테스트 (250 행 목록 · 가상 Table · Library 페이지 열기) 는 4 core 컨테이너의 전체
+  // 실행에서 한 건에 5 ~ 20 s 다 — vitest 기본 5 s 로는 부하에 따라 시간 초과가 나고, 초과한 테스트의
+  // 비동기 작업이 같은 파일의 다음 테스트를 오염시켜 빈 목록 같은 가짜 실패를 낸다 (2026-12-03 실측:
+  // main 의 실패 65 건 중 약 40 건). 더 긴 테스트는 지금처럼 자기 timeout 을 둔다.
+  testTimeout: 30_000,
   setupFiles: [
     "./src/test/vmRealm.ts",
     "./src/test/rtlCleanup.ts",

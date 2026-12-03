@@ -102,14 +102,20 @@ function open(origin: string) {
   return { fields, own, edit };
 }
 
-/** The fields a panel edits by choice: a boolean or a list of options. */
+/**
+ * The fields a panel edits by choice: a boolean or a list of options — shown ones only. (A hidden
+ * field is no panel choice: Checkbox · Switch `variant` is the carried value of `isEmphasized`, and
+ * since 24fc2b8 (invariant F3) its old `emphasized` is refused as a value the next load rewrites.)
+ */
 const choosable = (field: {
   type?: unknown;
   options?: readonly { value: unknown }[];
   baseValue?: unknown;
+  editorHidden?: boolean;
 }) =>
-  (Array.isArray(field.options) && field.options.length > 1) ||
-  typeof field.baseValue === "boolean";
+  !field.editorHidden &&
+  ((Array.isArray(field.options) && field.options.length > 1) ||
+    typeof field.baseValue === "boolean");
 
 describe("Properties — a value set back leaves no override (b2e4789fe)", () => {
   for (const origin of ORIGINS) {

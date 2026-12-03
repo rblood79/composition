@@ -7,6 +7,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [main 단위 테스트 정리 — 실패 68 건 해소] - 2026-12-03
+
+### Fixed
+
+- **Components 탭의 Library 페이지가 열리지 않던 문제**: Table 카드의 「Types」 줄이 팔레트의 Gantt 변형 (`schedulePreset: "gantt"`) 을 Table instance 로 그려, Table 이 받지 않는 prop 이라 문서 검증에서 막혔다 (12-01 부터). 이제 팔레트가 실제로 넣는 Gantt 그룹 원본을 그린다 — 팔레트 넣기와 카드가 같은 함수 (`paletteInsert.ts` `catalogPaletteItemDefinition`) 를 읽는다.
+- **Interactions 패널의 EventCalendar · Gantt When 이름**: 보기 · 일정 · 빈 시간 · 기간 · 작업 일정의 When 8 개가 i18n 키 그대로 보였다. 한국어 · 영어 이름을 넣었다.
+- EventCalendar 의 오늘 열 제목 글자색이 `--accent` (칠 역할) 였다 — 글자 역할 `--accent-content` 로 (ADR-290, DOM · Canvas 둘 다).
+- Chart 작성 안내가 같은 collection 에 묶인 다른 Table 을 아직 안 읽은 페이지에서 찾지 못할 수 있었다 — `recordsOfNode` (그 페이지를 먼저 채운다, ADR-307) 로 읽는다.
+- 일정 편집의 필드 찾기를 `resolveField` 로 (ADR-152 — id 로 저장된 필드도 찾는다).
+
+### Changed
+
+- **Breaking**: library contract 94 → 95. Gantt 표 원본에 다른 컬렉션 원본처럼 기본 빈 상태 (IllustratedMessage — 「folder-open」) 를 넣었다 (사용자 결정 2026-12-03). 94 로 저장한 프로젝트는 열리지 않는다 (변환 없음).
+- 단위 테스트 기본 시간 상한 5 초 → 30 초 (builder · shared · rendering). 4 core 클라우드 컨테이너에서 무거운 jsdom 통합 테스트가 한 건에 5 ~ 20 초라 부하에 따라 시간 초과가 났고, 초과한 테스트의 비동기 작업이 다음 테스트를 오염시켜 빈 목록 같은 가짜 실패를 냈다 (main 실패의 약 40 건).
+
+### Tests
+
+- 오늘 들어온 의도된 변경 (Gantt 그룹 정의 · EventCalendar 등록 · Chart 레이어 프리셋 줄 · 버튼 수 · 상태 규칙 수 · Calendar 시트 선택자 · 불변식 수정 F3) 을 못 따라간 테스트 기대값을 갱신했다. 낡은 테스트를 건너뛰거나 지운 것은 없다.
+- 새 테스트: EventCalendar 주 보기의 빈 시간을 누르면 `onSlotSelect` 규칙이 돈다 (원복 RED 확인).
+
 ## [Chart 강조 칸 — 규칙 · 항목 고르기 목록] - 2026-12-03
 
 ### Changed

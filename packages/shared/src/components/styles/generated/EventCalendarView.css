@@ -104,7 +104,7 @@
   }
 
   .react-aria-EventCalendarView .schedule-time-column[data-schedule-today] .schedule-column-title {
-    color: var(--accent);
+    color: var(--accent-content);
   }
 
   .react-aria-EventCalendarView .schedule-time-rules {

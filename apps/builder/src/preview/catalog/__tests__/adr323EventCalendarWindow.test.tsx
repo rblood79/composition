@@ -1048,6 +1048,57 @@ describe("EventCalendar의 기간 조회", () => {
       h.view.unmount();
     }
   });
+  it("주 보기의 빈 시간을 누르면 onSlotSelect 규칙이 돌고 그 시간의 새 일정 폼이 열린다 ('Create event' 버튼은 돌리지 않는다)", async () => {
+    const { h } = await calendar("local", 0, ["2026-11-23"], "UTC", []);
+    try {
+      act(() =>
+        h.rule(h.ids[0] as NodeId, "onSlotSelect", {
+          opcode: "toast",
+          message: "slot",
+        }),
+      );
+      // 머리줄의 만들기 버튼은 빈 시간을 고른 것이 아니다.
+      fireEvent.click(
+        await h.view.findByRole("button", { name: "Create event" }),
+      );
+      await h.view.findByRole("dialog");
+      fireEvent.keyDown(document.activeElement ?? document.body, {
+        key: "Escape",
+      });
+      await waitFor(() => expect(h.view.queryByRole("dialog")).toBeNull());
+      expect(h.toasts).toEqual([]);
+      fireEvent.click(h.view.getByRole("radio", { name: "Week" }));
+      const slots = await waitFor(() => {
+        const found = h.view.container.querySelector<HTMLElement>(
+          ".schedule-empty-slots",
+        );
+        expect(found).toBeTruthy();
+        return found!;
+      });
+      // jsdom 에는 pointer capture 가 없다.
+      Object.assign(slots, {
+        hasPointerCapture: () => false,
+        setPointerCapture: () => {},
+        releasePointerCapture: () => {},
+      });
+      const at = {
+        pointerId: 1,
+        pointerType: "mouse",
+        isPrimary: true,
+        button: 0,
+        clientX: 10,
+        clientY: 10,
+      };
+      fireEvent.pointerDown(slots, { ...at, buttons: 1 });
+      fireEvent.pointerUp(slots, { ...at, buttons: 0 });
+      await act(async () => {});
+      await waitFor(() => expect(h.toasts).toEqual(["slot"]));
+      expect(await h.view.findByRole("dialog")).toBeTruthy();
+    } finally {
+      h.view.unmount();
+    }
+  });
+
   it("기간의 양 끝을 편집 기록 한 건으로 바꾸고, 한 필드라도 거절되면 원래 기간을 보존한다", async () => {
     const { h, titles } = await calendar("local");
     try {

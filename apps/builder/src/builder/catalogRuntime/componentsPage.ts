@@ -60,6 +60,7 @@ import {
   catalogCreationProps,
   catalogCreationStyle,
   catalogPaletteDefinitionId,
+  catalogPaletteItemDefinition,
 } from "./paletteInsert";
 
 /**
@@ -1275,26 +1276,40 @@ export function catalogComponentsPageEntries(
         ...line(
           base("line", "types"),
           "Types",
-          origin.kinds.map((kind) => ({
-            sample: fixed(
-              node(originInstanceId(origin.id, `type/${kind.key}`), origin.id, {
-                name: `${origin.name} / ${kind.label}`,
-                props: catalogCreationProps(
-                  graph,
-                  origin.id,
-                  origin.name,
-                  // ADR-306 — a Chart family type's sample rows come from its chunk: filled when
-                  //   the family is loaded; a page laid out before that holds no rows (open item —
-                  //   breakdown §10 Phase 2).
-                  completeChartCreationPropsSync(kind.initialProps),
+          origin.kinds.map((kind) => {
+            // The definition the palette item places — a Table card's Gantt is the Gantt group
+            // origin, not a Table (`catalogPaletteItemDefinition`).
+            const placed = catalogPaletteItemDefinition(
+              graph.library,
+              origin.name,
+              kind.initialProps,
+            );
+            return {
+              sample: fixed(
+                node(
+                  originInstanceId(origin.id, `type/${kind.key}`),
+                  placed.definitionId,
+                  {
+                    name: `${origin.name} / ${kind.label}`,
+                    props: catalogCreationProps(
+                      graph,
+                      placed.definitionId,
+                      origin.name,
+                      // ADR-306 — a Chart family type's sample rows come from its chunk: filled
+                      //   when the family is loaded; a page laid out before that holds no rows
+                      //   (open item — breakdown §10 Phase 2).
+                      placed.initialProps &&
+                        completeChartCreationPropsSync(placed.initialProps),
+                    ),
+                    ...sampleFields(
+                      SAMPLE_VISUAL[origin.name] ?? { width: "100%" },
+                    ),
+                  },
                 ),
-                ...sampleFields(
-                  SAMPLE_VISUAL[origin.name] ?? { width: "100%" },
-                ),
-              }),
-            ),
-            captions: [],
-          })),
+              ),
+              captions: [],
+            };
+          }),
           { perLine: 2, fill: true },
         ),
       );

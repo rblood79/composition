@@ -1,6 +1,7 @@
 import { ROW_KEY_FIELDS } from "./cascaderLevels";
 import { catalogBindingValue } from "./dataBinding";
 import { resolveDateAxisRoles } from "../../collections/dateAxisRoles";
+import { resolveField } from "../../collections/resolveBoundCollection";
 import { resolveFieldRoles } from "../../collections/resolveCollectionItems";
 import {
   readScheduleInstant,
@@ -100,7 +101,8 @@ export function scheduleBinding(
   );
   const writable = (key?: string) => {
     if (!key) return false;
-    const field = collection?.schema?.find((f) => f.key === key);
+    // (ADR-152 — a field by its id or key through the one helper.)
+    const field = resolveField(collection?.schema, key) ?? undefined;
     return (
       !!collection &&
       (!collection.schema?.length || !!field) &&

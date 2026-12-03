@@ -966,7 +966,7 @@ describe("ADR-284 G8 follow-up — 「검색 추가」 offers every value contro
     // (Every control starts on the value that skips its condition: the list shows every row.)
     expect(h.shown()).toEqual(["Kim", "Park", "Lee"]);
     h.view.unmount();
-  });
+  }, 60_000);
 
   it("Slider on a number field: spans the field's values, starts at the smallest (「이상」 — all rows), moving it narrows", async () => {
     const h = await boundList();

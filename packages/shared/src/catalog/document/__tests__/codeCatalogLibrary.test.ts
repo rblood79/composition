@@ -10,6 +10,7 @@ import {
   CODE_CATALOG_SUPPORTED_TYPES,
 } from "../codeCatalogLibrary";
 import { createG1Fixture } from "../fixture";
+import { GANTT_GROUP_DEFINITIONS } from "../ganttOrigins";
 import {
   REUSABLE_ORIGIN_DEFINITIONS,
   REUSABLE_ORIGIN_TEMPLATES,
@@ -313,8 +314,15 @@ describe("ADR-248 Phase 3 source-derived immutable code library", () => {
     expect(selectValue.propVisualRules?.size?.M).not.toHaveProperty("height");
     for (const definition of REUSABLE_ORIGIN_DEFINITIONS)
       expect(library.definitions.get(definition.id)?.mode).toBe("composite");
+    // (ADR-323: the Gantt group and its navigation are library definitions over their own
+    //  templates — `ganttOrigins.ts` `GANTT_GROUP_DEFINITIONS`.)
+    for (const definition of GANTT_GROUP_DEFINITIONS)
+      expect(library.definitions.get(definition.id)?.mode).toBe("composite");
     expect(library.definitions.size).toBe(
-      2 + typeDefinitions.length + REUSABLE_ORIGIN_DEFINITIONS.length,
+      2 +
+        typeDefinitions.length +
+        REUSABLE_ORIGIN_DEFINITIONS.length +
+        GANTT_GROUP_DEFINITIONS.length,
     );
     // (46a4d7a8c — contract 60: the Menu item shares the ListBox item's selection · check parts, so
     //  the library adds those two templates under the Menu item — `selectionItemTemplates.ts`.)

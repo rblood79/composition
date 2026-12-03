@@ -1232,6 +1232,15 @@ describe("RAC event audit — every offered When runs its rule in the Preview", 
       // (ADR-320 Phase 5 — a filter bar's change needs its lists' data and the connection:
       //  `adr320FilterBarRun.test.tsx` runs its rule from the chip line's field and comparison menus.)
       "FilterBar.onFilterChange",
+      // (ADR-323 — a schedule's Whens need a bound calendar · Gantt and its period query:
+      //  `adr323EventCalendarWindow.test.tsx` runs onPeriodChange · onViewChange (「규칙의 날짜·보기
+      //  Do …」), onEventChange (「저장이 거절되면 …」) and onSlotSelect (「주 보기의 빈 시간을 누르면 …」);
+      //  `adr323GanttTable.test.tsx` runs a Gantt task's onEventChange.)
+      "EventCalendar.onViewChange",
+      "EventCalendar.onEventChange",
+      "EventCalendar.onSlotSelect",
+      "EventCalendar.onPeriodChange",
+      "Table.onEventChange",
     ]);
     const offered = Object.entries(CAPABILITY_REGISTRY).flatMap(
       ([type, entry]) =>

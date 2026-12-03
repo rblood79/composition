@@ -113,7 +113,7 @@ async function openStandalone(definitionId: string) {
   const document: CatalogDocument = {
     format: "composition-catalog",
     schemaVersion: 1,
-    libraryContractVersion: 94,
+    libraryContractVersion: 95,
     revision: 0,
     projectId,
     rootId: projectId,
@@ -238,8 +238,10 @@ describe("Calendar nav buttons — no generic Button min-width", () => {
     const block = css.slice(
       // (2026-10-13: the header's own Buttons only — a picker's Select trigger keeps its own box.)
       // (2026-11-18 S2: the Buttons sit in the header row's heading group — `.month`.)
+      // (2026-12-03 `f5b6ebc` — a Gantt toolbar's period header shares the block: its selector
+      //  follows the RangeCalendar's, so the block is found by its first selector.)
       css.indexOf(
-        ".react-aria-RangeCalendar header > .month > .react-aria-Button {",
+        ".react-aria-Calendar header > .month > .react-aria-Button,\n  .react-aria-RangeCalendar header > .month > .react-aria-Button,",
       ),
     );
     expect(block.slice(0, block.indexOf("&["))).toContain("min-width: unset;");

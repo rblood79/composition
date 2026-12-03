@@ -43,6 +43,8 @@ export function eventCalendarShapes(
   const border = color("{color.border}");
   const muted = color("{color.neutral-subtle}");
   const accent = color("{color.accent}");
+  // 글자에 쓰는 accent — ADR-290 의 글자 역할 (DOM rule 의 오늘 제목과 같은 토큰).
+  const accentText = color("{color.accent-content}");
   const shapes: Shape[] = [];
   const { layout, words } = scene;
   const { line, font, bar, lane, head } = layout;
@@ -266,7 +268,7 @@ export function eventCalendarShapes(
       rect(x, 0, 1, gridHeight, border);
       rect(x, head - 1, columnWidth, 1, border);
       text(column.label, x + 4, 0, columnWidth - 8, {
-        fill: column.today ? accent : subdued,
+        fill: column.today ? accentText : subdued,
         weight: EVENT_CALENDAR_HEAD_WEIGHT,
         align: "center",
         h: head,

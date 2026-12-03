@@ -134,6 +134,22 @@ describe("ADR-276 Button origin template", () => {
       "lib:template:component-eventcalendar__month": "Month",
       "lib:template:component-eventcalendar__agenda": "Agenda",
       "lib:template:component-eventcalendar__today": "Today",
+      // (ADR-323 2026-12-03 `032cde8` · `f5b6ebc` — the EventCalendar header's icon-only previous · next,
+      //  「Create event」 and its other views; the Gantt toolbar `GanttNav` — icon-only zoom · settings ·
+      //  create, 「Today」 · 「Add task」.)
+      "lib:template:component-eventcalendar__previous": "",
+      "lib:template:component-eventcalendar__next": "",
+      "lib:template:component-eventcalendar__create": "Create event",
+      "lib:template:component-eventcalendar__week": "Week",
+      "lib:template:component-eventcalendar__day": "Day",
+      "lib:template:component-eventcalendar__days": "Several days",
+      "lib:template:component-eventcalendar__resource": "Resources",
+      "lib:template:gantt-nav__today": "Today",
+      "lib:template:gantt-nav__minus": "",
+      "lib:template:gantt-nav__plus": "",
+      "lib:template:gantt-nav__settings": "",
+      "lib:template:gantt-nav__create": "",
+      "lib:template:gantt-nav__addTask": "Add task",
       "lib:template:component-numberfield__2_2": "",
       "lib:template:component-numberfield__2_3": "",
       "lib:template:component-searchfield__2_3": "",
@@ -182,8 +198,9 @@ describe("ADR-276 Button origin template", () => {
     //  Pagination's pages are ActionButtons too — page navigation, not a toggle; its 「Rows per page」 is a
     //  Select origin instance. 2026-11-22: a FileTrigger's Button — S2 `FileTrigger > Button`.)
     //  2026-11-27: ADR-322 — a Cascader's open Button (Select's trigger, `label: ""`).)
-    // ADR-323 월·목록 전환과 오늘 버튼.
-    expect(nested).toHaveLength(43);
+    // ADR-323 월·목록 전환과 오늘 버튼. 2026-12-03: EventCalendar 머리줄의 이전 · 다음 · 일정 만들기 ·
+    //  보기 넷 (+7) 과 GanttNav 의 여섯 (+6).
+    expect(nested).toHaveLength(56);
     const labels = Object.fromEntries(
       nested
         .filter((template) => !template.displayState)

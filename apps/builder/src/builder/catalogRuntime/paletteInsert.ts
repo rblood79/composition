@@ -61,6 +61,30 @@ export function catalogPaletteDefinitionId(
 }
 
 /**
+ * The definition a palette item places and the initial props it gives that definition. A creation
+ * variant may place another definition than its type's origin: the palette's Gantt (a Table
+ * variant, `schedulePreset: "gantt"`) is the Gantt group origin (ADR-323 — `GANTT_GROUP_ID`),
+ * which takes none of the Table's props. The palette insert and the Library card's Types line
+ * read this one answer (2026-12-03: the card drew a Table with `schedulePreset`, a prop the
+ * Table does not accept, and the Library page failed to open).
+ */
+export function catalogPaletteItemDefinition(
+  library: CatalogLibrary,
+  type: string,
+  initialProps?: Readonly<Record<string, unknown>>,
+): {
+  definitionId: LibraryDefinitionId;
+  initialProps?: Readonly<Record<string, unknown>>;
+} {
+  if (type === "Table" && initialProps?.schedulePreset === "gantt")
+    return { definitionId: GANTT_GROUP_ID };
+  return {
+    definitionId: catalogPaletteDefinitionId(library, type),
+    initialProps,
+  };
+}
+
+/**
  * The own props a new node of a palette type starts with: the type's creation defaults (the old
  * palette's `getDefaultProps` — a Text's text, an Icon's glyph …) and the item's initial props,
  * kept where the definition accepts the key and the value differs from what a new node of it shows
@@ -171,15 +195,17 @@ export function catalogPaletteInsertPlan(
   /** `beside`: never inside the selection — right after it (a list's Pagination, `pagedList.ts`). */
   options?: { readonly beside?: boolean },
 ): CatalogPaletteInsertPlan | { command?: undefined; refusal: unknown } {
-  const gantt = type === "Table" && initialProps?.schedulePreset === "gantt";
-  const definitionId = gantt
-    ? GANTT_GROUP_ID
-    : catalogPaletteDefinitionId(host.graph.library, type);
+  const item = catalogPaletteItemDefinition(
+    host.graph.library,
+    type,
+    initialProps,
+  );
+  const definitionId = item.definitionId;
   const props = catalogCreationProps(
     host.graph,
     definitionId,
     type,
-    gantt ? undefined : initialProps,
+    item.initialProps,
   );
   const entry: NodeEntry = {
     kind: "node",

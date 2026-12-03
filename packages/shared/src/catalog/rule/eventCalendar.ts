@@ -94,8 +94,9 @@ export const EVENT_CALENDAR_VIEW_RULE: ComponentRule = {
             ...clipped,
           },
         },
+        // 오늘 제목은 글자라 accent 의 글자 역할 (ADR-290 — `accent-content`).
         "& .schedule-time-column[data-schedule-today] .schedule-column-title": {
-          styles: { color: "var(--accent)" },
+          styles: { color: "var(--accent-content)" },
         },
         "& .schedule-time-rules": {
           styles: {

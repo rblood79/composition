@@ -46,8 +46,10 @@ import type { CatalogWorkspace } from "./workspace";
 
 /** The Canvas records and the document (a workspace — or a session's root and graph in tests). */
 interface Reading {
-  root: Pick<CatalogWorkspace["root"], "domInputs" | "recordsOfSource">;
+  root: Pick<CatalogWorkspace["root"], "domInputs">;
   runtime: { graph: CatalogWorkspace["runtime"]["graph"] };
+  /** A node's records, its page filled first (ADR-307 — `workspace.recordsOfNode`). */
+  recordsOfNode(id: string): readonly string[];
 }
 
 export type ChartKeyNotice = "duplicate" | "none" | "differs";
@@ -150,7 +152,7 @@ export function chartAuthoringNotices(
     for (const id of graph.bindingsOf(bound.binding.collectionId)) {
       if (id === bound.nodeId) continue;
       const table = graph.getEntry(id as never);
-      const drawn = reading.root.recordsOfSource(id)[0];
+      const drawn = reading.recordsOfNode(id)[0];
       if (
         table?.kind !== "node" ||
         !table.binding ||

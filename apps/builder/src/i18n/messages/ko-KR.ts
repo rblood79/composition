@@ -962,6 +962,18 @@ const catalog: TranslationKeys = {
         onSizeChange: "패널 크기가 바뀔 때",
       },
       // (ADR-322 Phase 5 — Cascader 의 값.)
+      // (ADR-323 — EventCalendar's view · period and a schedule's edited event.)
+      scheduleView: {
+        onViewChange: "보기가 바뀔 때",
+        onEventChange: "일정이 바뀔 때",
+        onSlotSelect: "빈 시간을 고를 때",
+      },
+      schedulePeriod: {
+        onPeriodChange: "기간이 바뀔 때",
+      },
+      scheduleTaskChange: {
+        onEventChange: "작업 일정이 바뀔 때",
+      },
       cascaderValue: {
         onChange: "값이 바뀔 때",
       },
@@ -1022,6 +1034,9 @@ const catalog: TranslationKeys = {
       collapse: "패널 접힘",
       resize: "패널 크기",
       stepSelection: "현재 단계",
+      scheduleView: "보기 · 일정",
+      schedulePeriod: "기간",
+      scheduleTaskChange: "작업 일정",
       cascaderValue: "값",
       filterConditions: "필터",
       stepCompletion: "완료 단계",

@@ -261,7 +261,7 @@ function documentFor(fixture: Fixture): CatalogDocument {
   return {
     format: "composition-catalog",
     schemaVersion: 1,
-    libraryContractVersion: 94,
+    libraryContractVersion: 95,
     revision: 0,
     projectId,
     rootId: projectId,

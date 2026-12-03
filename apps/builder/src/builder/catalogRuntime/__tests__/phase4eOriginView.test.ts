@@ -677,8 +677,12 @@ describe("ADR-248 4e library origin view", () => {
       ).originOf,
     ).toBe("lib:definition:origin-component-meter");
     const chartRows = linesOf("Chart");
-    // (No Variants row — the Chart has no variant axis, 2026-10-12.)
-    expect(chartRows.map((row) => row.name)).toEqual(["Types"]);
+    // (No Variants row — the Chart has no variant axis, 2026-10-12. ADR-328 Decision 15: its
+    //  layer presets are a second two-column line.)
+    expect(chartRows.map((row) => row.name)).toEqual([
+      "Types",
+      "Layer presets",
+    ]);
     const chartTypes = cellsOf(chartRows[0]!);
     // Every palette chart type, in palette order (ADR-306 — the families' types join the 7 series
     //   types as their Phase lands: kpi 3 · category 12).
@@ -924,7 +928,9 @@ describe("ADR-248 4e library origin view", () => {
         .filter((line) => line.layout?.flexWrap === undefined)
         .every(
           (line) =>
-            captioned(line.children.map(nodeOf)) || line.name === "Types",
+            captioned(line.children.map(nodeOf)) ||
+            line.name === "Types" ||
+            line.name === "Layer presets",
         ),
     ).toBe(true);
     workspace.setBreakpoint("desktop");

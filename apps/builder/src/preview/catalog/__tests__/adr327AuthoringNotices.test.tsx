@@ -127,6 +127,7 @@ async function fixture(
   const reading = {
     root: h.session.root!,
     runtime: { graph: h.workspace.runtime.graph },
+    recordsOfNode: (id: string) => h.session.root!.recordsOfSource(id),
   };
   const record = (id: NodeId) => reading.root.recordsOfSource(id)[0]!;
   return {
@@ -181,8 +182,8 @@ function stub(options: {
   return {
     root: {
       domInputs: new Map([["chart", record]]),
-      recordsOfSource: () => [],
     },
+    recordsOfNode: () => [],
     runtime: {
       graph: {
         projectId: "project",
