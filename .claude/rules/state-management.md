@@ -17,6 +17,8 @@ paths:
 
 # 상태 관리 규칙
 
+> 항목에서 뺀 사건 · 실측 기록 (Why) 일부는 [rule-why/state-management.md](../skills/composition-patterns/reference/rule-why/state-management.md) 에 있다 — 같은 증상을 디버깅하거나 규칙을 바꿀 때 읽는다.
+
 - 복원한 필터 트리 안에서 새 규칙 ID의 고유성을 확인한다. **Why** 재방문 뒤 첫 규칙이 기존 조건을 덮었다 (ADR-320 h12).
 - 일반 Property에는 RAC context `slot` 선택·해제를 노출하지 않는다. 역할 이름·미지정·명시 해제의 문서·Code 계약과 자식 추가용 Slot은 보존한다. **Why (2026-11-07)** 모든 컴포넌트에 적용한 사용자 결정으로 공통 본문 두 경로의 RAC slot 선택창과 Sheet의 일반 필드를 숨긴다. 두 Slot 계약을 함께 지우면 Items 삽입이나 기존 역할 연결까지 사라진다 (`propertyRacSlotVisibility.test.tsx`).
 - catalog의 Slot 제공자·소비자 및 상태 수신 등록은 실제 RAC context와 함께 갱신한다. **Why (2026-11-07):** SelectBox의 ListBoxItem Text와 ActionBar의 clear Button은 실제 context가 있어도 제공자 등록 누락으로 새 자식의 Slot 편집이 숨겨졌고, 새 타입의 disabled 수신 누락은 Canvas와 DOM의 활성 상태를 갈랐다 (`s2CompositionPatterns.test.tsx`).
@@ -42,7 +44,7 @@ paths:
 
 ## 1. 무엇이 어디에 있나
 
-- **Collection 보기 캐시 (2026-11-03)**: 평가기가 실제 읽은 참조 대상의 행·schema와 미존재 대상까지 의존성으로 기록하고, 참조도 `resolveCollectionSnapshot` 정책을 따른다. **Why**: 직접 참조만 추적하면 Users → Teams → Organizations의 마지막 행 변경 후 필터가 이전 결과를 재사용했고, 참조의 별도 데이터 선택은 mock fallback·loading 상태를 직접 바인딩과 다르게 읽었다.
+- **Collection 보기 캐시 (2026-11-03)**: 평가기가 실제 읽은 참조 대상의 행·schema와 미존재 대상까지 의존성으로 기록하고, 참조도 `resolveCollectionSnapshot` 정책을 따른다.
 
 | 상태                                                     | 정본                                                                                                                               | 읽기                                                                                                                  |
 | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
@@ -56,7 +58,7 @@ paths:
 
 요소 · 문서 Zustand store 는 없다 (§금지 패턴).
 
-- **Home = 프로젝트 첫 페이지 (`catalogHomePageId` — `commands/project.ts`, 사용자 결정 2026-11-11)**: Navigator 트리 · Canvas 페이지 격자 · 페이지 설정이 이 함수 하나를 읽는다. Home 은 다른 페이지 아래로 들어가지 않고 route 는 `/` 다 — `updatePage` 가 `HOME_PAGE_FIXED` 로 거절하고 패널은 Parent page 칸을 내지 않는다. **Why**: Navigator (「부모 없는 route `/`, 없으면 첫 root」) 와 Canvas (첫 페이지) 의 판정이 달라, Home 에 부모를 주면 Navigator 의 Home 표시만 다른 페이지로 옮겨 갔다.
+- **Home = 프로젝트 첫 페이지 (`catalogHomePageId` — `commands/project.ts`, 사용자 결정 2026-11-11)**: Navigator 트리 · Canvas 페이지 격자 · 페이지 설정이 이 함수 하나를 읽는다. Home 은 다른 페이지 아래로 들어가지 않고 route 는 `/` 다 — `updatePage` 가 `HOME_PAGE_FIXED` 로 거절하고 패널은 Parent page 칸을 내지 않는다.
 
 ## 2. 편집 파이프라인 (순서 필수 보존)
 
@@ -78,7 +80,7 @@ paths:
 ## 3. 핵심 규칙
 
 - 작성된 상태가 자식의 존재 여부를 결정하면 소유자 값 해석과 증분 의존성 갱신을 함께 연결한다. **Why (2026-11-03)**: Sheet의 `defaultOpen=true`가 Preview에서는 열렸지만 Canvas는 overlay를 항상 숨겼다. Sheet의 열림 우선순위와 trigger → overlay 재판정을 함께 연결해야 편집·Undo·재로딩이 같은 결과를 낸다.
-- 소유자 속성으로 자식 장식을 그릴 때도 derived props와 의존성 전파를 함께 선언한다. **Why (2026-11-03)**: SheetOverlay의 `preventDismissal`과 `swipeDirection`을 자식 Sheet에 전달하여 Canvas·CSS handle 표시와 방향을 맞추고, 속성 편집·Undo에 따른 갱신을 검증했다.
+- 소유자 속성으로 자식 장식을 그릴 때도 derived props와 의존성 전파를 함께 선언한다.
 
 - 텍스트 편집 범위의 focus 이탈은 editor DOM뿐 아니라 Typography와 portal을 포함해 감시한다. **Why (2026-11-02, ADR-299)**: editor에만 붙은 focusout은 패널 input→Tab 범위 이탈을 놓쳐 Chromium·WebKit에서 커밋 0회였다. document capture와 1회 커밋 guard로 처리한다.
 
@@ -93,8 +95,8 @@ paths:
 - **컴포넌트 원본은 정의가 소유하는 template 이고 Local page 가 그것을 그린다 (ADR-279, 2026-10-21 — ADR-260 의 참조 모양 폐기)**: `createComponent` 는 정의 (`templateRootId` 소유 edge) 가 노드를 넘겨받고 부모 child list 의 그 자리에 새 instance 를 둔다 — 위치 키 (`POSITION_LAYOUT_KEYS`) 는 base · `responsive[bp]` 층마다 instance 의 같은 층으로 (`splitPositionLayers`), 중첩 추출 (Local 카드 안 노드) 은 바깥 instance 의 `descendantOverrides` · interaction · `showWhen` 주소를 같은 transaction 에서 새 instance 를 지나도록 재작성 (`rewriteAddressesThroughExtracted`, 바깥 정의의 property target 은 뺀다). 원본 판정은 `componentOriginOf` (= `definitionOfTemplateRoot` 가 component 정의) — 역색인은 소유 template 에도 같다. `dissolveComponent` = instance 전부 detach + 정의 · template 삭제, `duplicateDefinition` = ◆ ⌘D, 복사한 template 루트의 붙여넣기 = instance. Create component 의 이름은 `utils/componentNamePrompt.ts` (host 없으면 동기 기본 이름). **Why (2026-10-21)**: 기본 원본이 Library page 에 사는데 사용자 원본만 page 에 남아 비대칭 (사용자 「잘못된 선택」) — ADR-260 의 `originRef` 세 모양 · Restore · 숨은 template 은 모두 삭제, contract 46.
 - **Components 탭의 Library · Local page 는 문서의 page 다 (ADR-282 Phase 3, 2026-10-25)**: `ProjectEntry.componentPageIds` (라우트 · Pages 목록 · Preview · publish 밖 — `withoutComponentPages`), 처음 열 때 runtime `load` step (History 없음) 으로 만든다. ◆ 칸은 원본을 `NodeEntry.originOf` 로 참조하고, Builder 가 그 원본 (표본 view entry 또는 정의 · override 소유 template 루트) 을 `graph.setViewChildren` 으로 그 칸의 `children` 앞에 그린다 — 저장 · export · 색인에는 없다. 명령 · transaction 은 `graph.commandReader` (그리는 자식 없는 graph) 로 읽고 stage 가 쓰기 · inverse 에서 그 id 를 지운다. **Why**: 그리는 자식을 명령이 보면 칸을 걷는 명령 (해제의 주소 재작성) 이 view 표본을 쓰려 했다 (`INVALID_ID`). 사용자에게 보이는 instance 수는 page 의 ◇ 를 빼고 센다 (`projectInstancesOf`). 저장 노드 id 는 `project:node:cp-<역할>-<hash>` (`componentPageNodeId` — 역할 `card` · `inst` · `theme` · `origin` · `local` 을 pick · hover helper 가 id 로 읽는다), body 는 3 열 grid 에 카드 직속, 카드는 제목 바로 뒤에 ◆ (와 slot 을 채운 ◇) 를 직접 담고 (Origin 줄 없음 — 그리는 위치는 `setViewChildren` 의 `at`), 그 뒤 줄은 grid 하나 — 컴포넌트 카드는 캡션 없이 샘플만 (◆ · ◇ 는 Layers 가 표시, 사용자 2026-10-25), theme 카드는 샘플 행 + 캡션 행 (값 이름 · 값). **Why (2026-10-25)**: 경로형 id (평균 99 B, 부모 `children` 이 반복) 와 Column · 줄 · 칸 frame 으로 Library page 가 867 KB 였다 (사용자 「Library 가 왜 1mb」) → 464 KB. page 가 만든 값 (body grid · gap · padding …) 은 그 노드의 기본값 — Styles dirty · Reset 은 `catalogComponentPageBaseline` (`workspace.componentPageBaseline`) 과 비교하고 되돌린다 (사용자 보고 2026-10-25 「리셋 시 초기화」). `componentPageIds` 는 History 밖 load step 만 쓴다 — undo · redo 는 그 목록을 지금 값으로 둔다 (`withCurrentComponentPages`), 남아 있는 page 를 목록에서 빼는 step 은 `UNOWNED_ENTRY` 로 거부된다 (Why 2026-10-27: skill `domain-history-integration.md` 규칙 6). Library 가 잠긴 동안 (기본 — `workspace.setLibraryUnlocked`) 그 page 의 노드 · 표본 · 해제 사본은 어떤 편집도 받지 않는다 (`originView.ts` `catalogOriginEditCommand` → `LIBRARY_LOCKED` 안내). **Why (2026-10-25)**: Phase 3 로 page 노드가 문서 노드가 되자 잠금이 사본만 막아 「잠금해제 하지 않아도 수정 가능」 했다.
 - **template 노드 자신의 override 도 instance 에 투영된다 (ADR-260 Decision 11)**: 투영 자리의 override 는 「투영 경로의 owner 들 (바깥 instance → 안쪽 project template 노드), 바깥이 이김」 으로 읽는다 — `resolution/templateOwners.ts` (`overridesAt` · `layeredOverride` · `innerOwnerPlace`) 를 resolver · positions · fieldSource 가 같이 쓴다. template 노드의 `fillSlot` · `replace` 자식은 바깥 instance 의 template 자리 (`templatePath` 가 그 노드의 owned children 으로 들어간다 — `address.ts`) 이고 detach 는 사본으로 물질화한다. 한쪽 소비자만 바꾸면 Canvas · Layers · 패널 값이 갈린다.
-- **원본 instance 인 template 자리는 자기 값을 안쪽 원본의 루트로 넘긴다** (`resolver.ts` `instanceRoot(...)` — Menu 의 Button 자리는 Button 원본의 instance 라 record 는 Button 원본의 루트다). 넘기는 visual 키 목록 · layout 에 그 자리 patch 의 breakpoint 층 (`patchLayers` · `templateLayers`) 과 patch layout 을 넣는다. **Why (2026-10-15)**: 목록이 base `visual` 키만 들고 layout 은 patch 를 뺀 `authoredLayout` 이라, Mobile 에서 쓴 Menu Button 의 border 와 desktop margin 이 문서에만 있고 화면에 없었다 (사용자 보고).
-- **바뀐 데이터를 Canvas 에 알리기**: 정의 (mock 행 · schema · 프로젝트 변수 시작값) 는 문서 step 이라 consume plan 이 그것을 읽는 root 를 다시 그린다 (`compositionRoot.ts` `dataReaderRoots` — ADR-286 R8, store 구독 없음). API 결과 (`runtimeRows`) 만 `CatalogBuilderCore.tsx` 의 store 구독이 `workspace.refreshRows(changedRuntimeCollectionIds(...))` 로 알린다. mount 는 root 가 읽은 행 (`rowsSource`) 과 다른 것만 — 무조건 `refreshRows()` 를 부르지 않는다. **Why (2026-10-21)**: boot 가 data store 초기화를 await 한 뒤 root 를 만들어 행이 이미 있는데 mount 가 바인딩 page root 전부를 다시 해석했다 (22 페이지 문서 첫 프레임의 ~1/4, 4x 에서 ~~520 ms). `refreshRows` 1회는 page root 전부 재 flatten + 장면 전체 재 bind 라 (324~~370 ms · 4x 1.3 s) 호출 수가 곧 비용이다.
+- **원본 instance 인 template 자리는 자기 값을 안쪽 원본의 루트로 넘긴다** (`resolver.ts` `instanceRoot(...)` — Menu 의 Button 자리는 Button 원본의 instance 라 record 는 Button 원본의 루트다). 넘기는 visual 키 목록 · layout 에 그 자리 patch 의 breakpoint 층 (`patchLayers` · `templateLayers`) 과 patch layout 을 넣는다.
+- **바뀐 데이터를 Canvas 에 알리기**: 정의 (mock 행 · schema · 프로젝트 변수 시작값) 는 문서 step 이라 consume plan 이 그것을 읽는 root 를 다시 그린다 (`compositionRoot.ts` `dataReaderRoots` — ADR-286 R8, store 구독 없음). API 결과 (`runtimeRows`) 만 `CatalogBuilderCore.tsx` 의 store 구독이 `workspace.refreshRows(changedRuntimeCollectionIds(...))` 로 알린다. mount 는 root 가 읽은 행 (`rowsSource`) 과 다른 것만 — 무조건 `refreshRows()` 를 부르지 않는다.
 - **구독은 field 단위**: 패널 · 오버레이는 `runtime.subscribeEntryField` / `subscribeResolvedField` 나 `useCatalog*` hook 으로 읽는다. step 전체를 구독해 매번 다시 계산하지 않는다 (`subscribeSteps` 는 read model 처럼 집계가 필요한 곳만). 집계 읽기는 손으로 구독하지 않고 `useCatalogStepReading(workspace, read)` (JSON 이 같으면 같은 값) · `useCatalogRevision(workspace)` (문서 전체를 읽는 view — Code 보기 · Interactions 규칙 목록) 로 한다 (`catalogRuntime/react.runtime.ts`, 정적 게이트 `panels/core/panelStepReading.static.test.ts`).
 - **지운 대상을 읽는 구독은 마지막 값을 든다**: `CatalogReadModel` 의 읽기가 대상이 사라져 다시 계산에 실패하면 캐시를 지우지 않고 `orphan` 으로 마지막 값을 돌려주고, 대상이 돌아오면 (Undo) 다시 따른다 (`readModel.ts` `revive`). **Why (2026-11-16 /fix)**: 실패한 읽기를 지웠더니, 트리가 줄을 빼기 전에 한 번 더 그려지는 Layers 의 Chart 줄 아이콘 (`useCatalogPropSource(chartType)`) 이 새로 계산하다 `CatalogValidationError` 를 던져 Chart 를 Backspace 로 지우면 앱이 멈췄다 (회귀 `phase4cReadModel.test.ts`).
 - **Zustand 규칙은 남은 store 에만**: 슬라이스로 나눈 store (`builderUiStore` · `useDataStore`) 는 StateCreator 팩토리 · 슬라이스 파일 분리 — 단일 관심사 store 는 직접 `create`. selector 는 개별 값 단위로 쓰고 배열 / 객체가 필요하면 ref 캐싱 (Zustand v5 는 `equalityFn` 을 무시 · 그룹 selector 와 `useShallow` 는 로컬 ESLint 금지 — `apps/builder/eslint-local-rules/index.js`), `setTimeout` / `queueMicrotask` 안에서는 `get()` 으로 최신 값.
@@ -110,13 +112,13 @@ paths:
 
 ## 7. Styles · Properties 패널 입력
 
-- 항목을 추가하는 원본은 자식 Slot 선언과 `GROUP_ITEM_TYPES` 또는 `COLLECTION_FAMILIES`를 함께 등록한다. 내부 묶음의 Slot 선택창은 `GROUP_ITEMS_WRAPPER`의 그룹 항목을 읽는다. **Why (2026-11-07)** SegmentedControl·SelectBoxGroup의 두 등록, Pagination·ColorSwatchPicker·ActionBar의 Slot 선언이 빠져 있었다. 전체 팔레트와 13개 그룹의 명령·Slot 계약을 대조했다.
+- 항목을 추가하는 원본은 자식 Slot 선언과 `GROUP_ITEM_TYPES` 또는 `COLLECTION_FAMILIES`를 함께 등록한다. 내부 묶음의 Slot 선택창은 `GROUP_ITEMS_WRAPPER`의 그룹 항목을 읽는다.
 
-- RAC 항목의 `id`는 HTML ID와 별개로 보존하며, locale 기본 행간과 상태 부품의 시각은 공통 record 투영과 DOM 스타일에서 함께 소비한다. **Why (2026-11-07)** Slot 소유 SegmentedControlItem의 자동 HTML ID가 선택 key를 덮어 Preview에서 모두 미선택으로 보였다. CJK 행간은 CSS 기본값에 가려졌고 disabled 테두리는 증분 갱신에서 누락됐다. 초기 선택·사용자 편집·Undo와 설치 S2의 실제 출력을 대조했다.
+- RAC 항목의 `id`는 HTML ID와 별개로 보존하며, locale 기본 행간과 상태 부품의 시각은 공통 record 투영과 DOM 스타일에서 함께 소비한다.
 
-- Avatar의 숫자·`lh` 크기는 별도 scalar 값 계약으로 검증하고, `lh` 기하는 실제 상속 font·line-height와 같은 갱신 의존성을 사용한다. **Why (2026-11-07)** 상위 fontSize 20→24 편집에서 leaf를 typography 의존성에서 제외하면 Canvas 지름은 60에 남고 Preview는 72로 변했다. 상속 font의 leaf 갱신과 숫자·문자열 저장 왕복을 인접 회귀 검사로 확인했다.
+- Avatar의 숫자·`lh` 크기는 별도 scalar 값 계약으로 검증하고, `lh` 기하는 실제 상속 font·line-height와 같은 갱신 의존성을 사용한다.
 
-- partRules의 `via` 적용과 변경 전파는 같은 `CATALOG_PART_RULE_PASS_HOSTS`를 읽는다. **Why (2026-11-07)** Disclosure XL의 resolver는 제목을 20px·700으로 해석했으나 Heading을 통과하는 Button 자식이 증분 갱신에서 빠져 Canvas는 14px·600에 남았다. 제목·아이콘의 재해석과 Undo/Redo를 회귀 검사로 확인했다.
+- partRules의 `via` 적용과 변경 전파는 같은 `CATALOG_PART_RULE_PASS_HOSTS`를 읽는다.
 
 - **글자 편집 상자 = ProseMirror 입력 층 (ADR-299)**: 텍스트 선택 때 `textEditor/EditorField` chunk 를 미리 준비하고 편집 진입 때 lazy 로 연다 (로드 전 plain은 textarea, RichText는 서식을 보존한 read-only 화면), 매 입력은 `fromDoc` (정규형 run) → `previewRecord` (문서 쓰기 0), 커밋은 `setFields` 한 명령. 편집 범위 = 편집 상자 + Typography 절 (`[data-section-id="typography"]`) + 팝오버 — 그 안의 press · focus 는 편집을 끝내지 않고, 패널은 `textEditorHandle` (선택 구간 marks 읽기 · PM transaction 쓰기) 로만 편집기에 닿는다. 편집 밖 패널 쓰기는 노드 값 + run 의 그 축 지우기 (사용자 결정 3, `catalogStylesHost` `styleCommandOf`). Properties 의 글자 칸은 plain 을 보이고 거기서 쓰면 run 이 사라진다 (Decision 6). **Why (2026-11-02 live)**: Properties 가 작성 값을 그대로 읽어 `[object Object]` 를 보였다.
 

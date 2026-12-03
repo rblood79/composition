@@ -12,10 +12,12 @@ paths:
 
 # CSS 토큰 규칙 — S2 + React Aria Hybrid Naming (ADR-022)
 
+> 항목에서 뺀 사건 · 실측 기록 (Why) 일부는 [rule-why/css-tokens.md](../skills/composition-patterns/reference/rule-why/css-tokens.md) 에 있다 — 같은 증상을 디버깅하거나 규칙을 바꿀 때 읽는다.
+
 - Typography 크기 샘플은 `TYPOGRAPHY_STEPS`의 키로 열거하고 값은 설치된 `typography` 맵에서 읽는다. **Why (2026-11-08):** 테마 resolver가 같은 맵에 `sans` 글꼴 문자열도 설치하므로 행간 키만 제외하고 숫자로 변환하면 Library 첫 진입·baseline 생성에서 `fontSize = NaN` 예외가 발생한다 (`phase4eTheme.test.tsx` 원복 RED → 수정 PASS). Library 의 Typography 카드는 2026-11-27 사용자 요청으로 삭제됐다 — 이 규칙은 `typography` 맵을 크기로 열거하는 다른 곳에 그대로 적용한다.
 
 - RAC 공유 선택 표시는 실제 indicator 자식에 `translate`·크기 전환을 선언하고, 모션 감소 규칙도 그 자식에 적용한다. **Why (2026-11-07):** SegmentedControl이 SharedElementTransition을 사용해도 indicator의 전환 시간이 0s여서 즉시 이동했다. 루트에만 적용한 reduced-motion은 자식 전환을 끄지 못한다.
-- 복합 버튼의 Text가 owner 글꼴을 상속할 때 DOM binding도 명시적 `inherit`를 유지하고, 저작한 값은 보존한다. **Why (2026-11-07):** SegmentedControl 내용 Frame의 Text에서 bound 값을 삭제만 하면 기본 Text 스타일이 16px/20px로 복귀해 owner의 14px/18px 및 Canvas와 항목 폭이 달라졌다.
+- 복합 버튼의 Text가 owner 글꼴을 상속할 때 DOM binding도 명시적 `inherit`를 유지하고, 저작한 값은 보존한다.
 
 - Button의 `fillStyle`별 border 폭과 그 폭을 뺀 control padding은 같은 catalog 조건 트리에서 파생한다. DOM에는 저작한 border 제거만 인라인으로 쓴다. **Why (2026-11-02)**: 크기별 thin 토큰 고정으로 outline이 2px 대신 1px이었고, 파생된 fill 0px을 인라인으로 쓰면 quiet Select의 CSS 밑줄을 덮는다 (Builder 21조건 Canvas·Preview 두께/크기 및 reload 일치, 인접 field 회귀 통과).
 
@@ -132,7 +134,7 @@ Dark: `bg(zinc-900) → raised(zinc-850) → overlay(zinc-800) → muted(zinc-70
 - ❌ chrome 에 `border` / `outline` 링 추가 (구 `--border-pressed` + placed outline = 링 2겹). dark 의 테두리 선은 `--chrome-shadow` 안의 고리 하나다 — 크기가 바뀌지 않는다
 - ❌ 뒤 가림막이 있는 Dialog 에 그림자 (Hub drop shadow — overlay 가 있으면 더하지 않는다)
 - ❌ 표면색 3종 분기 (`--bg-muted` / `--bg-overlay` 혼용)
-- 그림자 토큰의 dark 값은 `[data-builder-theme="dark"]` 에 건다 — 빌더 문서는 `data-theme` 을 세우지 않는다. **Why (2026-11-10)**: `builder-shadow-tokens.css` 의 dark 값이 `[data-theme="dark"]` 에 걸려 빌더 dark 에서도 light 값 (8% · 4%) 이 그려졌고, 패널 · toolbar 가 캔버스에 묻혔다 (스냅샷 69 화면 실측 — Hub 는 dark 에서 3 배).
+- 그림자 토큰의 dark 값은 `[data-builder-theme="dark"]` 에 건다 — 빌더 문서는 `data-theme` 을 세우지 않는다.
 - `--bg-raised` (gray-50) 는 떠 있는 표면이 아니라 그 안의 한 단 낮은 면이다 (section 머리글 · 표 머리글 · 읽기 전용 칸). **Why (2026-11-10)**: light 의 `--bg-raised` 를 흰색으로 올리면 Data 표의 읽기 전용 칸 · 머리글이 편집 칸과 같은 색이 된다 — 떠 있는 표면색은 `--chrome-surface` 로만 바꾼다. 패널 머리글 (제목 · 탭 행) 은 프레임과 같은 `--chrome-surface` 다.
 - 게이트: `apps/builder/src/builder/styles/chromeIsland.static.test.ts`
 
@@ -277,5 +279,3 @@ resolver 가 accent 사다리 16 단 (`--tint-100` ~ `--tint-1600`) 과 tone 사
 
 - `specShapesToSkia()` 두 번째 인자 `theme` 에 현재 테마 전달 (하드코딩 `"light"` 금지)
 - 다크 모드 · 테마 전환은 문서의 활성 테마가 정본이다 — `workspace.applyTheme` 이 테마 key 변화를 보고 `install()` (토큰 맵 `installThemeMaps` + 패널 store `applyResolvedTheme` 의 `themeVersion` +1) 뒤 Canvas root 를 다시 만든다. store 를 직접 바꾸는 setter 는 없다 (옛 `setTint` · `setDarkMode` 계열은 2026-10-27 삭제)
-
-- **Why (2026-11-05, Select)**: 빌더 전역 Select 상태 선택자가 catalog 요소에 누출돼 Compare 32px/0px border · Preview 34px/1px 로 갈렸다. ADR-305 (2026-11-10) 뒤 `/publish` 는 빌더 번들을 싣지 않고 빌더 문서의 `[data-catalog-id]` 는 0 이라, 그때 넣은 제외 선택자는 전부 지웠다.

@@ -14,9 +14,11 @@ paths:
 
 # Canvas 렌더링 규칙
 
-- Skeleton 로딩 글자의 Canvas 막대는 DOM 로딩 span 의 줄 상자를 따른다 — 높이 = span 자기 서체 content area (`measureFontBox`, 줄 baseline 기준), `pre` · `pre-wrap` 은 줄 끝 공백 포함, 말줄임은 host padding box 끝 (`skeletonLines.ts`). host 장식선은 시트가 투명으로 지운다. **Why (2026-11-19):** 줄의 모든 글자 사각형을 합쳐 큰 RichText 구간에서 막대가 높아졌고, 공백 제외 · border box 끝으로 막대 폭이 DOM 과 갈렸다. Link 밑줄은 WebKit 만 막대 위에 그렸다 (Chromium · WebKit 실측).
+> 항목에서 뺀 사건 · 실측 기록 (Why) 일부는 [rule-why/canvas-rendering.md](../skills/composition-patterns/reference/rule-why/canvas-rendering.md) 에 있다 — 같은 증상을 디버깅하거나 규칙을 바꿀 때 읽는다.
 
-- DOM pass 의 노드 props 에는 RAC context 가 합쳐져 있다 — 「작성값」 (`catalogAuthoredVisual`) 은 문서 record (`root.domInputs.get(id)`) 로 판정하고, 상위가 비활성화하는 Button (ButtonGroup · field) 의 글자 · 아이콘은 그 Button 의 상태 칠을 따른다 (`catalogToggleButtonGlyphOwner`). **Why (2026-11-09):** context `isDisabled` 로 규칙 disabled 칠이 휴지 `visual` 과 달라져 휴지 #292929 가 inline 에 실렸다 — disabled Select 가 Preview 진한 색 · Canvas 회색, ButtonGroup Save 는 Canvas 회색 바탕에 흰 글자.
+- Skeleton 로딩 글자의 Canvas 막대는 DOM 로딩 span 의 줄 상자를 따른다 — 높이 = span 자기 서체 content area (`measureFontBox`, 줄 baseline 기준), `pre` · `pre-wrap` 은 줄 끝 공백 포함, 말줄임은 host padding box 끝 (`skeletonLines.ts`). host 장식선은 시트가 투명으로 지운다.
+
+- DOM pass 의 노드 props 에는 RAC context 가 합쳐져 있다 — 「작성값」 (`catalogAuthoredVisual`) 은 문서 record (`root.domInputs.get(id)`) 로 판정하고, 상위가 비활성화하는 Button (ButtonGroup · field) 의 글자 · 아이콘은 그 Button 의 상태 칠을 따른다 (`catalogToggleButtonGlyphOwner`).
 
 - 글자 모양 입력 (OpenType 기능 · 가변 축) 은 서체 이름으로 가르지 않고 CSS 규칙 하나로 두 consumer 에 준다 — 기능은 `CATALOG_FONT_FEATURES` 를 Canvas paragraph 와 문서 root (`applyCatalogPreviewTheme`) 가 읽고, 축은 `cssFontVariations` (`wght` · `wdth` · `opsz` = 글자 크기) 를 측정 · 그리기가 쓴다. **Why (2026-11-09):** Publish 에 기능이 없어 Pretendard 14px 문장이 Canvas 343.35 / DOM 341.80 으로 Label 줄 나눔이 갈렸고, Canvas 가 `opsz` 를 빼 Inter 16px 이 531.26 / 525.86 이었다 (`wdth` 는 Adobe Clean 에만 넘기는 분기였다). 게이트 `documentFontFeatures` · `variableFontAxes` (내장 서체 전부).
 
@@ -44,7 +46,7 @@ paths:
 
 - fixed 상자 (Portal · Sheet · 저작 fixed) 는 top layer 목록에 들어도 명령은 자기 페이지 자식 안에 페이지 기준 좌표로 기록된다 — 명령을 잘라 실행하는 경로 (viewport · damage sequence) 는 drag top layer (`topLayerSubtree`) 만 조상 없이 실행한다. **Why (2026-11-12):** sequence 가 fixed 상자를 root 로 잘라 페이지 이동이 빠져, Page 2 에서 연 Sheet 가 장면 원점의 Home 위에 그려졌다 (선택 테두리는 Page 2). 원점의 페이지에서는 드러나지 않아 두 번째 페이지로 시험한다 (`viewportExecution.test.ts`).
 
-- Portal·Sheet는 일반 fixed와 구분해 페이지 마지막에 그리며 hit-test도 같은 stream 순서를 쓴다. 모달 배경막의 pointer 영역과 본체 선택 테두리는 분리한다. **Why (2026-11-06):** 열린 overlay 뒤에 Button을 추가하면 10개 계열에서 Button이 먼저 선택됐다. Dialog 배경막도 viewport 전체를 그리면서 본체 310×176만 hit에 등록해 뒤 요소로 클릭이 통과했다.
+- Portal·Sheet는 일반 fixed와 구분해 페이지 마지막에 그리며 hit-test도 같은 stream 순서를 쓴다. 모달 배경막의 pointer 영역과 본체 선택 테두리는 분리한다.
 
 - 열린 overlay owner의 선택·hover·측정·눈금자는 본체의 최종 scene 경계를 읽고, 문서 선택 identity와 분리한다. resize는 표시 본체의 override에 쓰며 portal 표시를 끌어 흐름의 트리거를 이동시키지 않는다. **Why (2026-11-04)**: DialogTrigger 선택 테두리 310×176이 화면 상단에 남고 Modal 본체만 중앙에 그려졌다. Sheet·Popover·Menu·PreviewTrigger도 같은 경계 소비 누락이었다. 전체 페이지 순회 대신 선택 owner의 조립 경로만 해석한다.
 
@@ -61,14 +63,14 @@ paths:
 
 - 말줄임은 같은 서체·문자열의 레이아웃 측정 폭과 실제 가용 폭을 비교하고, 문단 캐시도 같은 판정을 사용한다. **Why (2026-11-08)** SegmentedControl Text의 기본 truncate가 빠져 있었고, 추가한 뒤에는 소수 폭에 꼭 맞는 Grid도 Skia 문단에서 잘렸다. 측정 캐시의 정확한 advance를 f32 레이아웃 폭과 같은 표현으로 비교해 긴 문장은 줄이고 들어가는 짧은 단어를 보존한다.
 
-- 컨테이너 기본 모서리는 CSS와 Canvas가 함께 읽는 크기 규칙에 둔다. 래퍼가 data 속성을 생성하면 해당 prop을 넘기고, 균등 flex의 basis는 Hug 콘텐츠 계산을 보존한다. **Why (2026-11-08)** SegmentedControl은 CSS 전용 모서리로 Canvas가 직각이었고, 래퍼가 `data-justified`를 지웠다. 엔진의 `0px` basis는 Hug 항목을 32px로 줄였다. 공용 크기 모서리·`isJustified` 전달·`0%` basis 후 실제 Hug 48.18px과 고정 폭 항목 218px이 양쪽에서 일치했다.
+- 컨테이너 기본 모서리는 CSS와 Canvas가 함께 읽는 크기 규칙에 둔다. 래퍼가 data 속성을 생성하면 해당 prop을 넘기고, 균등 flex의 basis는 Hug 콘텐츠 계산을 보존한다.
 
 2개 렌더링 타겟 (CSS/Skia)의 catalog 정의·origin template → CSS·DOM·Skia consumer → editor 경로를 함께 확인하고 `/cross-check`로 검증한다. 구조·상태 조립은 [RAC 조립 계약](../skills/composition-patterns/rules/domain-rac-composition.md)을 따른다. 동일 패턴은 관련 소비자를 검색하되 요청 범위만 수정한다.
 
 - 같은 루트 상자는 CSS `structure.containerStyles`와 Canvas `containerStyles` 정의를 공유하고 typed box 변환을 거친다. **Why:** Button·ToggleButton의 Canvas 복사본에서 `width: fit-content`가 빠져 flex column에서 342px로 늘어났으며, CSS는 각각 약 68px·115px를 유지했다. trigger와 popover처럼 서로 다른 상자는 합치지 않는다.
 - rule `containerStyles` 의 키는 Canvas 상자 키 (`CATALOG_CANVAS_BOX_KEYS` · `BOX_LAYOUT_KEYS`) 와 CSS 생성기 (`emitContainerStyles`) 양쪽에 있어야 닿는다 — 한쪽에 없으면 rule 에 적어도 조용히 버려진다. DOM 어댑터에 직접 쓴 상자 값 (inline style) 은 rule 로 옮긴다. **Why (2026-11-13):** ProgressCircle 의 `flex-shrink: 0` 이 DOM 어댑터 inline 에만 있어 Height 100% 세로 flex body 에서 Canvas 만 원을 32 → 11 로 눌렀고, SegmentedControlItem 이 rule 에 적은 S2 `flexShrink: 0` 은 두 consumer 모두 버리고 있었다 (`bodyColumnFlexSqueeze.test.tsx`).
 - 콘텐츠 높이를 유지하는 버튼 루트는 `height: fit-content`를 선언하고 CSS size 축의 `auto`로 덮거나 typed box에서 숫자만 남기지 않는다. **Why:** row Frame 400px에서 기본 버튼이 양쪽 renderer 모두 400px로 stretch됐고, ButtonGroup은 별도 DOM 경로에서 catalog 높이 전달도 누락됐다.
-- 배경 이미지는 box의 fill 층에서 border·inset shadow·content보다 먼저 그리며, 각 fill 층의 alpha를 독립 적용한다. **Why (2026-11-02):** genai·premium Button의 gradient를 내부 자식으로 그리면 authored 4px 테두리를 덮었고, 같은 Paint의 반투명 단색 alpha를 다음 shader에 남기면 gradient alpha가 중복 곱해졌다 (CanvasKit 픽셀 회귀).
+- 배경 이미지는 box의 fill 층에서 border·inset shadow·content보다 먼저 그리며, 각 fill 층의 alpha를 독립 적용한다.
 
 - RichText baseline은 해당 폭에서 측정한 첫 줄 metrics가 소유하고 rewrap 뒤 엔진 입력도 같이 갱신한다. **Why (2026-11-02, ADR-299)**: 모든 run의 baseline 최댓값을 쓰면 둘째 줄만 48px인 글자가 첫 줄 16px의 baseline을 53으로 올렸다. 실제 DOM baseline은 17이며, 넓힘→재줄바꿈에서도 같은 값으로 복귀해야 한다.
 
@@ -84,10 +86,10 @@ paths:
 
 ## 1. Skia 단일 렌더러 (ADR-900)
 
-- grid 안내선·셀 교환은 `hidden` 또는 `display: none`인 자식을 배치 항목에서 제외한다. **Why (2026-10-31):** Side 라벨의 CheckboxGroup·RadioGroup·SearchField에서 숨긴 Description·FieldError의 0 높이 상자를 포함해 실제 1행을 3행으로 계산하고 선택 영역 아래에 선 두 개를 그렸다.
-- 레이아웃 입력·편집 계산은 shared `layoutParticipation.ts`의 참여 판정을 사용한다. Grid·간격 표시는 조상의 표시 여부도 확인하고, 삭제·Hug 점유 계산과 숨긴 자식의 저작 Grid line 재매핑을 분리한다. **Why (2026-10-31):** 숨긴 flex 자식이 가짜 간격 두 개를 만들고, 상위가 숨겨진 Grid에 셀 네 개가 남았으며, A/B/C 중 B를 숨긴 2열 Grid에서 2열 내용 삭제가 C 대신 B를 지웠다 (실제 엔진 회귀 재현).
+- grid 안내선·셀 교환은 `hidden` 또는 `display: none`인 자식을 배치 항목에서 제외한다.
+- 레이아웃 입력·편집 계산은 shared `layoutParticipation.ts`의 참여 판정을 사용한다. Grid·간격 표시는 조상의 표시 여부도 확인하고, 삭제·Hug 점유 계산과 숨긴 자식의 저작 Grid line 재매핑을 분리한다.
 - Skia 가 화면을 그리고, 포인터 판정은 같은 command stream 의 맵을 읽는다 (`CatalogCanvas.tsx` 핸들러 · `canvasPick.ts`). 엔진 계산 결과 (x/y/w/h) 로 직접 배치한다. 다른 렌더러 · 레이아웃 층을 끼우지 않는다.
-- 부분 갱신 영역은 device pixel 정수 경계로 바깥 정렬하고, clear·재렌더·standby 복사에 같은 AA 없는 clip을 쓴다. contributor 조회도 정렬된 영역을 scene 좌표로 역변환한다. **Why (2026-10-30)**: 소수점 AA clip에서 clear와 SrcOver를 반복하면 불투명 경계 alpha가 255→191→171로 줄어 어두운 배경에 선택선 같은 잔상이 남았다 (실제 CanvasKit 재현).
+- 부분 갱신 영역은 device pixel 정수 경계로 바깥 정렬하고, clear·재렌더·standby 복사에 같은 AA 없는 clip을 쓴다. contributor 조회도 정렬된 영역을 scene 좌표로 역변환한다.
 
 ## 2. Component Spec 규칙
 
@@ -134,7 +136,6 @@ shape는 Builder `catalogRuntime/ruleShapes.ts`와 shared `runtime/rulePaint.ts`
 - Canvas 텍스트의 line-height는 자기 visual 다음 inheritedText를 읽고, 부모 변경 때 상속 leaf를 다시 계획한다. Canvas 검증은 상자 좌표와 글자 내부 여백을 함께 본다.
   **Why (2026-10-14)**: SelectValue는 버튼의 줄 높이를 상속한다. 측정에만 반영하면 상자는 중앙이어도 placeholder 글자가 어긋난다. 직접 형제 textarea만 찾는 CSS는 Prefix Group 삽입 후 매칭되지 않아 Side Label이 Canvas보다 22.5px 아래에 놓였다. Prefix Input의 paddingTop=0이 rule paint에서 누락되어 상자가 일치해도 placeholder에 기본 size 여백(S/M/L/XL: 2/4/8/12px)이 다시 붙었다.
 - Canvas 글자 binding (`canvasBinding.ts` `bindings.text` — `textInset`) 의 글자 inset · 폭은 `catalogBoxModel` 의 변 padding + border 로 잡는다 — rule 의 `visual.paddingX` 를 직접 읽거나 inset 0 으로 두지 않는다. **ADR-276 (2026-10-20)**: Button · ToggleButton 은 자체 글자를 그리지 않는다 — 글자는 template 의 Text{label} 자식 (`Button > Icon{icon} + Text{label}`, 옛 IconButton template) 이고 Layout 정렬을 따른다. `bindings.button` 은 상자 (+ pending 원) 만.
-  **Why (2026-10-14)**: Button 에 네 변 padding 4 를 쓰면 배치 · DOM 은 상자를 줄이는데 글자만 `paddingX` 12 inset 에 24px 좁은 maxWidth 로 놓여 줄이 넘쳐 밖으로 나갔다 (사용자 Compare Mode 재현). Text · Label · Heading · Paragraph 는 inset 0 고정이라 padding-left 24 를 써도 글자가 상자 모서리에 붙었다.
 - 노드 트리의 자식 배치는 엔진이 계산한다. 삭제된 `calculateContentHeight` 분기나
   컴포넌트별 spec·옛 renderer 등록표를 재생성하지 않는다.
 - 검증은 변경된 spacing/typed field를 기본값과 다르게 설정해 DOM·Canvas·레이아웃에
@@ -261,7 +262,6 @@ shape는 Builder `catalogRuntime/ruleShapes.ts`와 shared `runtime/rulePaint.ts`
 - **Canvas 무효화**: 전역 `sceneVersion` 카운터는 없다. `canvasBinding.ts` 가 `root.subscribeCanvas` dirty → rect diff 로 바뀐 subtree 만 다시 만든다 ([layout-engine.md](layout-engine.md) 「레이아웃 재계산 경로」 6단계).
 - **root 에 붙인 구독은 root 교체를 따라간다**: breakpoint · 테마를 바꾸면 workspace 가 root 를 새로 만든다 (`workspace.subscribeRoot`). Canvas 가 root 에 직접 붙인 구독 (`subscribePreviews` 등) 은 그 콜백에서 새 root 로 옮긴다 (`CatalogCanvas.tsx`). **Why (2026-10-15)**: 미리보기 구독이 처음 root 에 남아, Tablet · Mobile 에서 Styles 드래그 (border · fill) 가 commit 전까지 그려지지 않았다 (사용자 보고).
 - 증분 step 에서 「이 instance 의 template 이 바뀐 prop 을 묶는가」 는 노드 자신의 정의만이 아니라 record 가 접은 층 (`collapsedSourceIds`) 의 정의 전부로 판정한다 (`compositionRoot.ts` `bindingDependents`).
-  **Why (2026-10-15)**: Create component 로 만든 TextField 컴포넌트의 instance 는 정의가 `accepts: {}` 라 Label · Description · placeholder 쓰기가 Canvas · Preview 에 다음 구조 변경 뒤에야 반영됐다 (사용자 보고). `{label}` 을 묶는 composite 는 원본 (lib 컴포넌트 instance) 의 정의이고, record 는 그 층을 접어 가장 안쪽 primitive 정의를 든다.
 
 ## 9.5 페이지 레이아웃 적용 — 해석은 한 곳, consumer 는 둘 (2026-10-04 개정)
 

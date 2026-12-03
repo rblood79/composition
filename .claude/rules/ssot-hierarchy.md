@@ -2,7 +2,7 @@
 
 > **정본**: composition 프로젝트 전체의 SSOT/권위 관계를 규정하는 최상위 규칙. 모든 ADR, skill, agent, 규칙 파일은 본 문서를 참조한다. 본 문서가 ADR-063(charter)의 명시적 부연이며, D3 SSOT 메커니즘은 ADR-142(2026-06-02 Implemented)로 재정의됐다. 다른 문서와 충돌 시 본 문서 우선.
 
-> §0 역사적 맥락 · §2 용어 사전 · §5 주요 ADR 관계 (2026-08-31 분리) 와 §9 사례 · 집행 · 허용 패턴 (2026-11-19 분리) 은 [ssot-hierarchy-context.md](ssot-hierarchy-context.md) 에 있다 — 그 파일의 frontmatter `paths` (ADR 문서 · catalog · rendering · Canvas) 작업 시 자동 로드. 절 번호는 인용 안정성을 위해 그대로 둔다.
+> §9 사례 · 집행 · 허용 패턴 (2026-11-19 분리) 은 [ssot-hierarchy-context.md](ssot-hierarchy-context.md) — ADR 문서 · catalog · rendering · Canvas 작업 시 자동 로드. §0 역사적 맥락 · §2 용어 사전 · §5 주요 ADR 관계 (2026-08-31 분리) 는 [ssot-history.md](../skills/composition-patterns/reference/ssot-history.md) (필요할 때 읽는 참조). 절 번호는 인용 안정성을 위해 그대로 둔다.
 
 ## 1. 3-Domain 분할 (핵심)
 
