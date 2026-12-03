@@ -1,5 +1,7 @@
 # ADR (Architecture Decision Records) 관리 대시보드
 
+> **2026-12-03 ADR-331 Proposed 추가** (사용자 「ADR로 진행」 — 「빌더 속도를 개선할 요소는 없나」 → 외부 조사 → 「1번부터 시작」 (그림 캐시 퇴거) 의 시험 결과 보고 뒤): 미리 기록 picture 의 카메라 거리 교체. 실측 (HEAD `4674b7f`, dev · `many-pages` 66): 캐시는 미리 기록으로 4,096 상한에 차 있고, 먼 page 로 이동하면 새 기록 1 개가 411 개를 한 번에 버린다 (넘칠 때 미리 기록분은 삽입 순서 = 가장 가까운 것부터). 11-11 의 drag 퇴거 411 은 지금 재현되지 않는다. 시험 (고정 여유 + 먼 것부터) 은 이동 → 줌의 프레임 안 기록을 648 → 820 (+27 %) 로 늘려 되돌렸다 (대안 B 기각). 채택 후보 A: 자리가 없어도 카메라 칸이 바뀐 idle 차례가 먼 미리 기록분을 가까운 후보로 바꿔 끼운다 (Chromium 우선순위 · Penpot 거리 퇴거). 판정 = 프레임 안 기록 (사용자 지정). 사용자 결정 3 (차례당 교체 수 · 교체 비율 · 넘침 퇴거의 거리 순서). 열림 5.
+
 > **2026-12-03 ADR-330 Implemented** (사용자 `/execute-adr 330` — Phase 0 ~ 3 · G0 ~ G3): 요소 선택 1회의 패널 갱신 비용. 들어간 것: 패널 카운터 3 · 판정기 필수 키 · 다중 선택 run (Phase 0) · 액션 바 버튼 유지 (Phase 2 — 개발 서버 React 렌더 −8.2%). 측정 기록으로 닫은 것 (사용자 결정): Design 구획 유지 (mount −45% 인데 V8 변화 없음) · Layers 패널 몫 (불가능한 상한도 −4.5%). G3 — production 전 · 후 전환 8 종에서 패널 카운터 같은 값 · V8 −0.1 ~ −1.4% (1 회씩) · wall-clock 교대 3 쌍은 방향이 갈려 체감 미확인 · Builder initial gzip 1,742,179 B ≤ 1,745,000 · live 7/7. 사용자 결정 1 (Layers 자체 트리) 은 조건 미달 (RAC 몫 28 ~ 29% < 절반). 본문을 `completed/` 로 옮겼다. 열림 4 (Proposed 4 — 329 · 311 · 304 · 245 보류), 완료 348, 합계 352. [breakdown §5.4](design/330-selection-panel-update-cost-breakdown.md)
 
 > **2026-12-03 ADR-330 Phase 2 — 액션 바 버튼 유지 (Layers 는 측정 기록)** (사용자 결정 카드 「액션 바만 진행」): 선택이 바뀌어도 버튼 구성이 같으면 버튼을 다시 그리지 않고, 누르는 순간의 선택으로 실행한다 (`stableActionBarModel`). 테스트 6 (그린 명령으로 되돌리면 3 RED) · live 7/7 (Duplicate · ⋯ Delete · Group + undo). 개발 서버 22 페이지 선택 31 회: React 렌더 9,718 · 9,783 → 8,979 · 8,962 (−8.2%), V8 호출은 노이즈 폭. 선택 부류 7 개의 React 렌더 상한 (등급 B) 을 낮췄다. Layers 는 불가능한 상한도 −4.5% 라 기록으로 둔다. 다음 Phase 3 (종결).
@@ -956,6 +958,11 @@
 
 ### 진행 중 / 미구현 (Proposed / Accepted / In Progress)
 
+#### [331](331-warm-picture-camera-distance-replacement.md) — 미리 기록 picture 의 카메라 거리 교체 — 자리가 찬 뒤에도 새 화면 주변을 준비한다
+
+- **상태**: Proposed 2026-12-03 (사용자 「ADR로 진행」 — 판정 기준 = 프레임 안 기록). 리뷰 전.
+- **규모**: 하니스 부류 `page-jump-zoom` · render counter 3 · ratchet run `60:many-pages66` (Phase 0) · 미리 기록 교체 모드 + 넘침 퇴거의 거리 순서 (Phase 1) · production 짝 · live (Phase 2). 보유량 상수 · 문서 스키마 변경 0. 추정 신규 ≈ 2 + 변경 ≈ 6 파일, Phase 0 ~ 2, G0 ~ G4. 사용자 결정 3. [breakdown](design/331-warm-picture-camera-distance-replacement-breakdown.md).
+
 #### [329](329-component-blocks-recipe-insert.md) — Blocks — Components 패널 컴포넌트의 조합을 한 걸음으로 넣는다 (recipe · 기존 명령 열 · 13 분류)
 
 - **상태**: Proposed 2026-12-03 (사용자 `/create-adr` — 방향 원문 · 이미 정한 것은 본문 Status). 리뷰 전. ADR-311 의 `block` 종류 활성화 (311 사용자 결정 1 을 이 ADR 결정 1 로).
@@ -1003,6 +1010,7 @@
 |  1   | [304](304-app-frame-layout-presets.md)                                                         | Proposed 2026-11-08 · 리뷰 전 · 문서 스키마 · 명령 신설 0                         | 리뷰 (`/review-adr 304`) pending 0 뒤 · 사용자 결정 6 (흡수 · 사이드 폭 · 랜드마크 · 콘텐츠 집합 · 번들 · tablet 판정) · 번들 여유 G0 재측정 (Builder ≈ 1.5 KB · Preview ≈ 1.9 KB 추정)                                                  |
 |  2   | [311](311-catalog-anatomy-svg-asset-previews.md)                                               | Proposed 2026-11-15 · 방향 확정 · 리뷰 전                                         | G0에서 inventory·후처리 경계·기준선 확정. 304/306은 착수 선행 조건 아님; Blocks/Templates 활성화 결정 2건은 해당 시점에 확정                                                                                                             |
 |  3   | [329](329-component-blocks-recipe-insert.md)                                                   | Proposed 2026-12-03 · 리뷰 전 · 문서 스키마 · 명령 신설 0                         | 리뷰 (`/review-adr 329`) pending 0 뒤 · 사용자 결정 7 · Builder 번들 여유 272 B (ADR-328 종결 뒤 작업 트리 값 — recipe 는 lazy, G0 재측정) · 카드 그림은 ADR-311 (결정 4) · `chart-layers` 블록의 선행 ADR-328 은 Implemented 2026-12-03 |
+|  4   | [331](331-warm-picture-camera-distance-replacement.md)                                         | Proposed 2026-12-03 · 리뷰 전 · 보유량 · 문서 스키마 변경 0                       | 리뷰 (`/review-adr 331`) pending 0 뒤 · G0 몫 표 (미리 기록 후보였던 프레임 안 기록 ≥ 30 % 면 go) · 사용자 결정 3 (R · r · 넘침 퇴거 거리 순서)                                                                                          |
 |  —   | [245](245-ai-panel-on-device-model-path.md)                                                    | **사용자 보류 2026-10-16** 「adr 245는 미뤄졌다」 — 선택 경로 (no-go 종결도 정상) | 재개는 사용자 지시 · 사용자 결정 5건 (G0 절대 목표 · 요청 세트 · 소속 · 채택 근거 · 자격 기기)                                                                                                                                           |
 |  —   | [921](completed/921-render-scene-backend-integration.md)                                       | **Deprecated 2026-10-07** (사용자 결정)                                           | 재개 = native · SDK · Rust compile 요구 확정 시 새 ADR                                                                                                                                                                                   |
 |  —   | 부분 완료 [019](completed/019-icon-system.md) · [025](completed/025-s2-named-color-palette.md) | P4                                                                                | 각 항목의 재개 조건 발생 시                                                                                                                                                                                                              |
