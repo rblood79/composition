@@ -7,6 +7,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [요소 선택 — Layers 패널의 두 번째 갱신 제거] - 2026-12-03
+
+### Changed
+
+- Canvas 에서 요소를 고르면 Layers 가 그 행을 펼치는데, 펼친 행이 layout effect 를 거쳐 한 commit 늦게 와서 선택마다 패널이 두 번 그려졌다. 이제 선택과 같은 commit 에 온다 (`CatalogLayerTreeStore.snapshotWith`). 실측 (production 빌드, 22 페이지 fixture, 선택 구간 `--fixed-inputs --call-counts`): V8 호출 6,533,949 → 5,723,308 (−12.4%), React commit 130 → 112, 다시 그린 컴포넌트 20,824 → 18,478. 화면에 보이는 행은 같다.
+
 ## [builder 단위 테스트 — jsdom 을 worker 마다 한 번] - 2026-12-03
 
 ### Changed

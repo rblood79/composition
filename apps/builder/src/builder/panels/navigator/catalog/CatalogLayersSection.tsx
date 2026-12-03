@@ -208,7 +208,6 @@ export const CatalogLayersSection = memo(function CatalogLayersSection({
     [workspace, ownerId],
   );
   useEffect(() => tree.connect(), [tree]);
-  const items = useSyncExternalStore(tree.subscribe, tree.getSnapshot);
 
   // Expanded rows = user toggles + every selection's ancestors (+ a single selection itself) −
   // rows the user closed.
@@ -252,9 +251,15 @@ export const CatalogLayersSection = memo(function CatalogLayersSection({
     );
     if (opened.length) setExpandedKeys(new Set([...expandedKeys, ...opened]));
   }
-  useLayoutEffect(() => {
-    tree.setExpanded(new Set([...expandedKeys].map(String)));
-  }, [expandedKeys, tree]);
+  // The rows are read with this render's expanded rows — a row a selection opens shows in the
+  // selection's own commit (set in a layout effect before, its rows came one commit late).
+  const expandedIds = useMemo(
+    () => new Set([...expandedKeys].map(String)),
+    [expandedKeys],
+  );
+  const items = useSyncExternalStore(tree.subscribe, () =>
+    tree.snapshotWith(expandedIds),
+  );
 
   const handleExpandedChange = useCallback(
     (next: Set<Key>) => {

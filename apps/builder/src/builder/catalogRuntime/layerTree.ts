@@ -236,6 +236,8 @@ const sameNode = (a: CatalogLayerNode, b: CatalogLayerNode) =>
  */
 export class CatalogLayerTreeStore {
   private expanded: ReadonlySet<string> = new Set();
+  /** `snapshotWith` is reading: the rebuild tells no listener. */
+  private silent = false;
   private snapshot: readonly CatalogLayerNode[] = [];
   private nodes = new Map<string, CatalogLayerNode>();
   /** Row-list subscriptions: "page" or a row identity → unsubscribe. */
@@ -418,6 +420,21 @@ export class CatalogLayerTreeStore {
       return;
     this.expanded = new Set(keys);
     this.rebuild();
+  }
+  /**
+   * The rows with `keys` expanded, read now and told to no listener — for the reader's own render
+   * (`useSyncExternalStore`'s snapshot). The Layers panel set the expanded rows in a layout effect
+   * before: the rows of a selection that opened a row arrived one commit late, so every such
+   * selection rendered the panel twice (2026-12-03 실측 — 선택 한 번의 두 번째 commit).
+   */
+  snapshotWith(keys: ReadonlySet<string>): readonly CatalogLayerNode[] {
+    this.silent = true;
+    try {
+      this.setExpanded(keys);
+    } finally {
+      this.silent = false;
+    }
+    return this.snapshot;
   }
   /** A row by identity (only the rows built: visible ones and their parents). */
   node(identity: string): CatalogLayerNode | undefined {
@@ -664,6 +681,7 @@ export class CatalogLayerTreeStore {
       top.some((node, index) => node !== this.snapshot[index]);
     if (!changed) return;
     this.snapshot = top;
+    if (this.silent) return;
     for (const listener of [...this.listeners]) listener();
   }
 

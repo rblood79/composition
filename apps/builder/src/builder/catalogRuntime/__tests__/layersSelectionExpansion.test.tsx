@@ -1,5 +1,6 @@
 import "fake-indexeddb/auto";
 import { act, render } from "@testing-library/react";
+import { Profiler } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
 import { CatalogGraph } from "../../../../../../packages/shared/src/catalog/document/graph";
@@ -31,6 +32,9 @@ import { getPaletteItems } from "../../panels/components/paletteItems";
  */
 const BODY = "project:node:home-body" as NodeId;
 const PAGE = "project:page:home" as EntryId<"page">;
+
+/** Commits of the Layers panel for one selection that opens a row. */
+const COMMITS = 3;
 
 const cleanups: Array<() => void> = [];
 afterEach(() => {
@@ -105,10 +109,13 @@ async function open() {
     [...workspace.root.domInputs.values()].find(
       (item) => item.sourceId === sourceId,
     )!.id;
+  const commits = { count: 0 };
   const view = render(
     <I18nProvider initialLocale="en-US">
       <CatalogWorkspaceProvider workspace={workspace}>
-        <CatalogLayersSection ownerId={PAGE} />
+        <Profiler id="layers" onRender={() => commits.count++}>
+          <CatalogLayersSection ownerId={PAGE} />
+        </Profiler>
       </CatalogWorkspaceProvider>
     </I18nProvider>,
   );
@@ -123,7 +130,7 @@ async function open() {
     row(sourceId)
       ?.querySelector(".elementItem")
       ?.getAttribute("data-selection-region") ?? undefined;
-  return { workspace, select, row, region };
+  return { workspace, select, row, region, commits };
 }
 
 describe("Layers — rows a selection opened stay open", () => {
@@ -178,6 +185,17 @@ describe("Layers — rows a selection opened stay open", () => {
         row(chartId)?.querySelector('[data-layer-icon="component"]')?.innerHTML,
       ).toBe(expected.firstElementChild?.innerHTML);
     }
+  });
+
+  it("a selection that opens a row shows its rows in the selection's own commit", async () => {
+    const { select, row, commits } = await open();
+    select("project:node:a-text");
+    const before = commits.count;
+    select("project:node:b-text");
+    expect(row("project:node:b-text")).toBeTruthy();
+    // 2026-12-03: the opened rows came from a layout effect — one more commit of the whole panel
+    // per selection (COMMITS + 1). What remains is RAC's own (the collection, then its rows).
+    expect(commits.count - before).toBe(COMMITS);
   });
 
   it("selecting elsewhere keeps the last selection's ancestors open", async () => {
