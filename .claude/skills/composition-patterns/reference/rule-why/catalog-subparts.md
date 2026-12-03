@@ -1,0 +1,30 @@
+# catalog-subparts.md — 사건 · 실측 기록 (Why)
+
+> [catalog-subparts.md](../../../../rules/catalog-subparts.md) 의 항목에서 옮긴 이력 · 사건 기록 (2026-12-03, 경로별 rule 자동 로드 크기 축소). 규칙 문장은 rule 에 그대로 있고, 각 항목 앞의 인용이 그 규칙의 첫머리다. 같은 증상을 디버깅할 때 · 규칙을 바꾸거나 예외를 판단할 때 읽는다.
+
+## field 가족의 부품 노드
+
+- 「field 가족의 부품 노드 (ADR-253 Phase 3)」 — 2026-10-07 결정이고, ADR-923 Phase 5 후속의 2026-09-03 · 09-04 판정을 대체했다. 이 파일은 2026-10-15 ssot-hierarchy.md 에서 분리됐다.
+- 「field 의 control `Group` 은 자기 style 의 주인이다」 — 2026-11-13 사용자 보고 「ComboBox · DatePicker 의 Group Layout 탭 사용 안 됨」. 그전에는 두 축 모두 부모 소유였다.
+- 「SearchField 는 S2 대로 `SearchField > Label + Group(Icon + Input + Button) + …`」 — 2026-11-13 사용자 「NumberField 처럼 S2 구조로」. 전에는 ADR-256 G5 예제 5 의 레퍼런스 grid 였다: 글리프 · 지우기 버튼을 margin 으로 Input 위에 겹쳤다.
+- 「앞 글자 없이도 상자 Group」 — **Why (2026-11-13)**: 버튼 margin 으로 주자 Group 의 right padding · gap 이 0 으로 보이고 고쳐도 margin 이 남아 화면과 맞지 않았다 (사용자 보고). TextField · TextArea · ColorField · DateField · TimeField 의 Group 상자화는 2026-11-14 사용자 「S2 구조 패턴으로」. prefix 를 지워도 Group 이 남는 것 · 그전에 저장된 문서를 마이그레이션하지 않는 것도 사용자 2026-11-14 결정 (prefix 를 넣을 때 감싸던 분기도 삭제).
+- 「quiet — Select (trigger Button) 는 Button rule 의 `isPicker` · `isQuiet` 가지」 — 커밋 71922bd0f (S2 Picker quiet: 테두리 · 여백 0, focus 는 밑줄 inset shadow). Canvas 가 `quietStyles.ts` 의 rootSelectors 를 읽는 것은 ADR-253 Round 3 수리. DateRangePicker 의 `isQuiet` 제외는 2026-10-07 ADR-253 후속.
+- 「라벨 행 · 앞 글자 · 도움말 (ADR-259)」 — 2026-10-13. 도움말 구조는 2026-11-18, 행을 늘 두는 것은 2026-11-18 사용자 결정 「노드로 늘 둠」.
+- 「date field 상자 = TextField 와 같은 S2 `FieldGroup`」 — **Why (2026-11-09)**: S2 는 DateField · DatePicker · DateRangePicker 상자를 TextField 와 같은 `fieldGroupStyles` 로 그리는데, 3ca03f661 이 Input 만 옮겨 날짜 상자가 1px · accent outline 으로 남았다. range Group 은 2026-11-14 부터 공용 field 상자다. 그전에는 칠을 Canvas 사본 (`DATE_RANGE_GROUP_PAINT`) 이 part rule 로 DOM inline 에 새어 시트의 focus · hover 테두리를 덮어 DOM 이 따로 걸렀다 (메모리 `feedback-part-rule-value-reads-as-authored`) — 사본 · 거르기 모두 삭제.
+
+## 오버레이 · 컬렉션 · 감싸개
+
+- 「오버레이 본체 = slot (ADR-278)」 — 2026-10-21. **Why**: ADR-279 로 원본이 Local page 에 서자 Dialog · Popover 컴포넌트의 본체가 Canvas 에서 0×0 (`display: none`) 이라 Design 패널은 240 을 보여도 편집할 상자가 없었다. picker 의 Popover 는 본체가 부품이라 slot 이 아니다 (Local 카드에서도 닫힌 채).
+- 「컬렉션 빈 상태 = 직계 자식 IllustratedMessage」 — 사용자 결정 2026-10-23.
+
+## 제목 · 설명 · 글자
+
+- 「바탕의 제목 · 설명 (ADR-254)」 — 2026-10-07. **Why (2026-11-09)**: Description 사다리가 field 도움말 (S2 `controlFont` 12 · 14 · 16) 로 한 단계 오른 뒤에도 field 밖 instance 가 옛 사다리 기준 크기를 들고 있어 Tooltip 이 12 → 14, IllustratedMessage · InlineAlert 설명이 S2 보다 2px 컸다. Card 예외는 사용자 결정 2026-10-11.
+- 「원본이 prop 으로 고르는 값 · 자리」 — S2 체크리스트 §9.3 AlertDialog, 사용자 결정 2026-11-23 · contract 77.
+- 「Button · ToggleButton 의 글자 · 글리프 (ADR-276)」 — 2026-10-20. **Why (2026-10-30)**: 글자 Text 에 Canvas 휴지 색이 inline 으로 박혀, Preview 에서 클릭으로 선택하면 (RAC `[data-selected]` 가 버튼 색만 바꾼다) 글자가 배경과 같은 색이 되어 사라졌다 — Properties `isSelected` 로는 재현되지 않는다 (휴지 색이 선택 색으로 다시 계산된다). IconButton origin · 팔레트 항목 삭제는 contract 43.
+- 「Button 모양 = S2 pill, 필드 안 버튼은 크기 모서리」 — 2026-10-28 사용자 「Button 모서리를 S2 처럼」. **Why**: 크기 모서리만 pill 로 바꾸면 Select 트리거 · NumberField 증감까지 pill 이 된다 (ADR-253 이 그 모양을 Button 규칙에 둔다).
+
+## 묶음 · indicator · 조작기 노드
+
+- 「그룹 항목 묶음 노드 — RadioItems · CheckboxItems (ADR-251)」 — 2026-10-03. **Why (2026-11-13 전수 감사)**: 전에는 DOM 이 작성 style 을 버리고 Canvas 는 그려, 패널의 padding 이 Canvas 에만 보였다.
+- 「StepList · Rating (ADR-321)」 — 2026-11-27. Rating 모드를 바꿀 때 이름 붙인 상태를 맞추는 이유: 이전에는 표시 전용 3.5 를 입력으로 전환하면 폼에 4, 상태에 3.5 가 남았다.

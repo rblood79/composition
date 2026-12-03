@@ -3,7 +3,7 @@
   "defaultBytes": 24000,
   "files": {
     ".claude/rules/canvas-rendering.md": 53754,
-    ".claude/rules/catalog-subparts.md": 37157,
+    ".claude/rules/catalog-subparts.md": 33936,
     ".claude/rules/css-tokens.md": 39599,
     ".claude/rules/data-interaction.md": 53210,
     ".claude/rules/git-workflow.md": 5100,
@@ -13,7 +13,7 @@
     ".claude/rules/review-loop-closure.md": 4300,
     ".claude/rules/ssot-d1-exceptions.md": 10200,
     ".claude/rules/ssot-hierarchy.md": 16800,
-    ".claude/rules/state-management.md": 33610,
+    ".claude/rules/state-management.md": 28393,
     ".claude/rules/style-ssot.md": 24894
   },
   "lineLimited": {
