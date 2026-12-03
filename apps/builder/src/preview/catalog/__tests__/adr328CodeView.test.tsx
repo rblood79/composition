@@ -101,6 +101,9 @@ describe("ADR-328 G5 — code view: a Chart's `layers`", () => {
       "dotRadius: 5",
       "dotRadius: 5, onClick: 'x'",
     ],
+    ["잘못된 계산 속성", "window: 3", "window: 3, typo: 1"],
+    ["추세에 허용되지 않는 window", "kind: 'movingAverage'", "kind: 'trend'"],
+    ["유효하지 않은 이동평균 구간", "window: 3", "window: 1"],
     ["a chart-wide option", "dotRadius: 5", "dotRadius: 5, showLegend: true"],
     ["a function", "dotRadius: 5", "dotRadius: 5, label: () => 'x'"],
     ["a nested object cell", "label: 'Plan'", "label: {text: 'Plan'}"],
@@ -114,6 +117,29 @@ describe("ADR-328 G5 — code view: a Chart's `layers`", () => {
     expect(result.rejected.length).toBeGreaterThan(0);
     expect(h.workspace.runtime.historyDepth.undo).toBe(before);
     expect(stored()).toEqual(LAYERS);
+  });
+
+  it("기존 문서의 잘못된 계산식을 열고 수정한 뒤 한 번에 Undo 한다", async () => {
+    const legacy = [
+      {
+        id: "L1",
+        type: "line",
+        value: "plan",
+        derive: { kind: "movingAverage", window: 3, typo: 1 },
+      },
+    ];
+    const { h, stored } = await open(legacy);
+    const code = h.code();
+    expect(code).toContain(", typo: 1");
+    expect(h.apply(code.replace(", typo: 1", ""))).toMatchObject({
+      applied: true,
+      rejected: [],
+    });
+    expect(stored()).toEqual([
+      { ...legacy[0], derive: { kind: "movingAverage", window: 3 } },
+    ]);
+    h.workspace.undo();
+    expect(stored()).toEqual(legacy);
   });
 
   it("refused — a free key on a layer of scalar cells only (no nested cell to trip the generic list check)", async () => {

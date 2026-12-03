@@ -39,35 +39,6 @@ export function measureTokenWidth(
   return w;
 }
 
-/**
- * CanvasKit ParagraphBuilder로 스페이스(' ') 한 칸의 폭을 측정한다.
- *
- * 'x x'와 'xx'의 폭 차이로 계산 (단독 공백은 trailing space로 잘릴 수 있음).
- */
-export function measureSpaceWidth(
-  ck: CanvasKit,
-  paraStyle: ParagraphStyle,
-  fontMgr: FontMgr,
-): number {
-  const bs = ck.ParagraphBuilder.Make(paraStyle, fontMgr);
-  bs.addText("x x");
-  const ps = bs.build();
-  ps.layout(1e6);
-  const xxSpace = ps.getMaxIntrinsicWidth();
-  ps.delete();
-  bs.delete();
-
-  const bx = ck.ParagraphBuilder.Make(paraStyle, fontMgr);
-  bx.addText("xx");
-  const px = bx.build();
-  px.layout(1e6);
-  const xxNoSpace = px.getMaxIntrinsicWidth();
-  px.delete();
-  bx.delete();
-
-  return xxSpace - xxNoSpace;
-}
-
 // ============================================
 // CSS 줄바꿈 에뮬레이션
 // ============================================

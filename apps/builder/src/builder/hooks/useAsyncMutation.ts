@@ -165,9 +165,3 @@ export function useAsyncMutation<TData = unknown, TVariables = void>(
   };
 }
 
-/**
- * useAsyncMutation의 반환 타입
- */
-export type UseAsyncMutationResultType<TData, TVariables> = ReturnType<
-  typeof useAsyncMutation<TData, TVariables>
->;

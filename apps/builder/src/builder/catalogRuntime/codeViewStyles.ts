@@ -1166,6 +1166,3 @@ export function compareThemeFile(
     (rule) => rule.selector,
   );
 }
-
-/** The read-only marker text a page style block writes for a value the CSS cannot hold. */
-export const CODE_VIEW_FILLS_MARKER = CODE_VIEW_DESIGN_PANEL_MARKER("fills");

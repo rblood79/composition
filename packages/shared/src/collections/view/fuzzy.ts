@@ -26,15 +26,6 @@ import type { ViewCondition } from "../../catalog/document/types";
 
 /** The grade of no match. */
 export const VIEW_FUZZY_NO_MATCH = -1;
-/** The grades, best first (`VIEW_FUZZY_GRADES[grade]`). */
-export const VIEW_FUZZY_GRADES = [
-  "equal",
-  "startsWith",
-  "wordStartsWith",
-  "contains",
-  "acronym",
-  "scattered",
-] as const;
 
 const HANGUL_FIRST = 0xac00;
 const HANGUL_LAST = 0xd7a3;

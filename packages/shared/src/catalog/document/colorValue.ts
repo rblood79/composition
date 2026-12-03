@@ -33,12 +33,6 @@ export const CATALOG_COLOR_DEFAULT_VALUE: Readonly<
 /** ColorSlider's binding default channel (the reference's first example). */
 export const CATALOG_COLOR_SLIDER_DEFAULT_CHANNEL: ColorChannel = "hue";
 
-export const CATALOG_COLOR_SPACES: readonly ColorSpace[] = [
-  "rgb",
-  "hsl",
-  "hsb",
-];
-
 /** The channels of each color space, in RAC's order (`getColorChannels`). */
 export const CATALOG_COLOR_SPACE_CHANNELS: Readonly<
   Record<ColorSpace, readonly ColorChannel[]>

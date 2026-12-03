@@ -375,7 +375,6 @@ import {
   catalogToggleGroupOf,
   catalogTreeItemExpanded,
   catalogSelectionCheckboxHidden,
-  FIELD_HINT_OWNERS,
 } from "./presence";
 import {
   catalogEmptyStateType,
@@ -1740,22 +1739,6 @@ const container =
 export { CATALOG_LABEL_NODE_FIELDS };
 
 /**
- * The hint part nodes (`Description` · `FieldError`) of a field that draws them from its nodes
- * (`FIELD_HINT_OWNERS`): instances of the part origins, each drawn by its own binding inside the
- * field's RAC context.
- */
-export function catalogFieldHintNodes(
-  root: CatalogCompositionRoot,
-  field: CatalogConsumerNode,
-): { description?: CatalogConsumerNode; error?: CatalogConsumerNode } {
-  if (!FIELD_HINT_OWNERS.has(catalogTypeName(root, field))) return {};
-  const kids = childrenOf(root, field);
-  const find = (type: string) =>
-    kids.find((child) => catalogTypeName(root, child) === type);
-  return { description: find("Description"), error: find("FieldError") };
-}
-
-/**
  * Fields whose control is their Input node (ADR-253): an instance of the Input origin, drawn by
  * its own binding inside the field's RAC context (a RAC `Input`; the `<textarea>` of a TextArea).
  */
@@ -1907,26 +1890,6 @@ export const CATALOG_DATE_INPUT_NODE_FIELDS: ReadonlySet<string> = new Set([
   "datepicker",
   "daterangepicker",
 ]);
-
-/**
- * The Input (a date field's DateInput) node of a field that draws its control from it;
- * `undefined` = the field composes it.
- */
-export function catalogFieldInputNode(
-  root: CatalogCompositionRoot,
-  field: CatalogConsumerNode,
-): CatalogConsumerNode | undefined {
-  const type = CATALOG_INPUT_NODE_FIELDS.has(field.bindingId ?? "")
-    ? "Input"
-    : CATALOG_DATE_INPUT_NODE_FIELDS.has(field.bindingId ?? "")
-      ? "DateInput"
-      : undefined;
-  if (!type) return undefined;
-  return [
-    ...childrenOf(root, field),
-    ...catalogFieldControlNodes(root, field),
-  ].find((child) => catalogTypeName(root, child) === type);
-}
 
 /**
  * A field's `isInvalid` for RAC: `true` while the document says so, else left unset. An explicit

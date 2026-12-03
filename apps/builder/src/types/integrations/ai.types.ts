@@ -4,7 +4,7 @@
  * Defines types for AI integration and natural language processing
  */
 
-import type { ChatMessage, BuilderContext } from "./chat.types";
+import type { ChatMessage } from "./chat.types";
 
 // ─── 신규 타입 (Tool Calling + Agent Loop) ───
 
@@ -73,16 +73,4 @@ export interface AgentLoopOptions {
    * 같은 모양으로 다시 나간다 (`ChatMessage.metadata.turnContext`).
    */
   onTurnContext?: (turnContext: string) => void;
-}
-
-/**
- * Agent 방식 AI 서비스 인터페이스
- */
-export interface AIAgentProvider {
-  runAgentLoop(
-    messages: ChatMessage[],
-    context: BuilderContext,
-    options?: AgentLoopOptions,
-  ): AsyncGenerator<AgentEvent>;
-  stop(): void;
 }

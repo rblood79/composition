@@ -68,33 +68,3 @@ interface LayoutContext {
   /** 요소의 자식 CanvasLayoutNode 배열을 반환하는 accessor (컨테이너 intrinsic size 계산용) */
   getChildElements?: (elementId: string) => CanvasLayoutNode[];
 }
-
-/**
- * 레이아웃 엔진 인터페이스
- *
- * 각 display 타입별로 구현
- */
-export interface LayoutEngine {
-  /**
-   * 자식 요소들의 레이아웃 계산
-   *
-   * @param parent - 부모 요소
-   * @param children - 자식 요소 배열
-   * @param availableWidth - 사용 가능한 너비 (부모 content-box)
-   * @param availableHeight - 사용 가능한 높이
-   * @param context - 레이아웃 컨텍스트 (BFC 정보 등)
-   * @returns 각 자식의 계산된 레이아웃
-   */
-  calculate(
-    parent: CanvasLayoutNode,
-    children: CanvasLayoutNode[],
-    availableWidth: number,
-    availableHeight: number,
-    context?: LayoutContext,
-  ): ComputedLayout[];
-
-  /**
-   * 엔진이 처리하는 display 타입
-   */
-  readonly displayTypes: string[];
-}

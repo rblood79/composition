@@ -17,7 +17,6 @@ import { rawJsonNumber, type RawJsonNumber } from "./parseJsonLossless";
 
 export {
   ENCODING_FIELD_TYPE,
-  FIELD_ENCODING_KINDS,
   encodingProblem,
   type EncodingProblem,
   type FieldEncoding,

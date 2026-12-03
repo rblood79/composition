@@ -28,15 +28,3 @@ export interface RuntimeBreadcrumbItem extends StoredBreadcrumbItem {
   /** items 배열 내 위치 (0-based). _isLast 계산용 */
   index: number;
 }
-
-/**
- * Stored → Runtime 변환
- * @param stored 저장 모델
- * @param index items 배열 내 위치
- */
-export function toRuntimeBreadcrumbItem(
-  stored: StoredBreadcrumbItem,
-  index: number,
-): RuntimeBreadcrumbItem {
-  return { ...stored, index };
-}

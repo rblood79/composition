@@ -105,12 +105,6 @@ export const useThemeConfigVersion = () =>
 export const useThemeConfigDarkMode = () =>
   useThemeConfigStore((s) => s.darkMode);
 
-export const useThemeConfigRadiusScale = () =>
-  useThemeConfigStore((s) => s.radiusScale);
-
-export const useThemeConfigBaseTypography = () =>
-  useThemeConfigStore((s) => s.baseTypography);
-
 /**
  * DarkModePreference → 실제 "light" | "dark" 해석.
  * "system"이면 OS 미디어 쿼리 기준. Skia theme 파라미터로 사용.

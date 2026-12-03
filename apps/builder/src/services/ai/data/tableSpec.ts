@@ -91,8 +91,6 @@ export const GENERATE_RULE_TYPES = [
   "colorName",
 ] as const satisfies readonly SampleRule["kind"][];
 
-export type GenerateRuleType = (typeof GENERATE_RULE_TYPES)[number];
-
 const GenerateRuleSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z

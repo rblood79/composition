@@ -1,3 +1,4 @@
+import { isChartLayerDerive } from "@composition/rendering/chart/layerDerive";
 import { catalogPropValueFits } from "../../../../../packages/shared/src/catalog/document/valueType";
 import { descendantPatchOf } from "../../../../../packages/shared/src/catalog/document/types";
 import { isLibraryOrigin } from "../../../../../packages/shared/src/catalog/runtime/originViewNode";
@@ -80,7 +81,10 @@ import {
   updatePage,
 } from "../../../../../packages/shared/src/catalog/commands/project";
 import { getPrimitiveBinding } from "../../../../../packages/shared/src/catalog/bindings";
-import { definitionTypeName } from "../../../../../packages/shared/src/catalog/commands/context";
+import {
+  definitionTypeName,
+  templateDefinitionId,
+} from "../../../../../packages/shared/src/catalog/commands/context";
 import type { CatalogReader } from "../../../../../packages/shared/src/catalog/transactions/transaction";
 import type {
   CatalogEntry,
@@ -623,7 +627,7 @@ class Planner {
         continue;
       if (!edited) write(name, undefined);
       else {
-        const value = this.propValue(edited);
+        const value = this.propValue(edited, template.definitionId);
         if (value !== undefined) write(name, value as AuthoredValue);
       }
     }
@@ -1815,7 +1819,7 @@ class Planner {
         this.selectionOwned(attribute)
       )
         continue;
-      const value = this.propValue(attribute);
+      const value = this.propValue(attribute, definitionId);
       if (value !== undefined)
         props[attribute.name] = { kind: "set", value } as never;
     }
@@ -2106,17 +2110,23 @@ class Planner {
           props[prop] = { kind: "remove" };
           continue;
         }
-        const value = this.propValue({
-          name: prop,
-          from: from + next.from,
-          to: from + next.from,
-          value: {
-            kind: "expression",
-            code: next.code,
+        const templateId = address.templatePath.at(-1);
+        const value = this.propValue(
+          {
+            name: prop,
             from: from + next.from,
             to: from + next.from,
-          },
-        } as CodeViewAttribute);
+            value: {
+              kind: "expression",
+              code: next.code,
+              from: from + next.from,
+              to: from + next.from,
+            },
+          } as CodeViewAttribute,
+          prop === "layers" && templateId
+            ? templateDefinitionId(this.reader, templateId)
+            : undefined,
+        );
         if (value === undefined) continue;
         props[prop] = { kind: "set", value: value as AuthoredValue };
       }
@@ -2697,7 +2707,11 @@ class Planner {
         continue;
       }
       if (source && source !== "prop") continue; // (the regenerated code tells)
-      const value = this.propValue(attribute);
+      const value = this.propValue(
+        attribute,
+        node.definitionId,
+        propKey(attribute.name),
+      );
       if (value !== undefined)
         props[propKey(attribute.name)] = {
           kind: "set",
@@ -2752,7 +2766,11 @@ class Planner {
   /* ── values ── */
 
   /** A prop's code → its document value (`propCode`'s inverse); undefined = refused. */
-  private propValue(attribute: CodeViewAttribute): unknown {
+  private propValue(
+    attribute: CodeViewAttribute,
+    definitionId: NodeEntry["definitionId"] | undefined,
+    prop = attribute.name,
+  ): unknown {
     const value = attribute.value;
     if (!value) return true;
     if (value.kind === "string") return value.code.replace(/\\(.)/g, "$1");
@@ -2804,7 +2822,22 @@ class Planner {
     // `expandedKeys` · a CheckboxGroup `value`) — the graph checks its items.
     if (text.startsWith("[")) {
       const list = structuredLiteralOf(text)?.value;
-      if (Array.isArray(list)) return list;
+      if (Array.isArray(list)) {
+        // 기존 문서의 잘못된 계산식도 열어서 고칠 수 있도록 편집을 읽는 경계에서 검사한다.
+        if (
+          prop === "layers" &&
+          definitionId &&
+          definitionTypeName(this.reader, definitionId) === "Chart" &&
+          list.some(
+            (layer) =>
+              layer?.derive !== undefined && !isChartLayerDerive(layer.derive),
+          )
+        ) {
+          this.reject(value.from, "outsideVocabulary", prop + ".derive");
+          return undefined;
+        }
+        return list;
+      }
     }
     if (/^`[\s\S]*`$/.test(text)) {
       const template = this.textValue(`{${text}}`, value.from);

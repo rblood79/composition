@@ -4284,7 +4284,4 @@ class Generator {
   }
 }
 
-/** A helper the `withinLast` comparison reads (emitted only when used — kept in the module). */
-export const CODE_VIEW_DAYS_SINCE = `function daysSince(date) {\n  return Math.floor((Date.now() - new Date(date).getTime()) / 86400000);\n}`;
-
 export type { Scalar };

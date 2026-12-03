@@ -10,6 +10,7 @@ import { approxTextWidth, linearScale, r2 } from "../../scales";
 import type {
   AxisScene,
   ChartTarget,
+  ChartRow,
   LineMark,
   Mark,
   TextMark,
@@ -54,12 +55,15 @@ export interface ValueGroup {
   name: string;
   values: number[];
   rows: number[];
+  /** Box 레이어의 자리에는 기본 측정값이 없는 행도 들어간다. */
+  layerRows?: number[];
 }
 
 /** 그룹 (dimension, 없으면 하나) 마다 숫자 값 — 데이터에 처음 나온 순서. */
 export function groupValues(
   ctx: CategoryContext,
   groupRequired: boolean,
+  hasLayerValue?: (row: ChartRow) => boolean,
 ): ValueGroup[] | null {
   const { props, rows, input } = ctx;
   const metric = requireField(input, "Value", props.metric);
@@ -70,12 +74,24 @@ export function groupValues(
   const by = new Map<string, ValueGroup>();
   rows.forEach((row, i) => {
     const v = readNumber(row, metric);
-    if (!Number.isFinite(v)) return;
+    const hasSample = Number.isFinite(v);
+    if (!hasSample && !hasLayerValue?.(row)) return;
     const name = group === null ? "" : readLabel(row, group);
     let g = by.get(name);
-    if (!g) by.set(name, (g = { name, values: [], rows: [] }));
-    g.values.push(v);
-    g.rows.push(i);
+    if (!g) {
+      g = {
+        name,
+        values: [],
+        rows: [],
+        ...(hasLayerValue ? { layerRows: [] } : {}),
+      };
+      by.set(name, g);
+    }
+    g.layerRows?.push(i);
+    if (hasSample) {
+      g.values.push(v);
+      g.rows.push(i);
+    }
   });
   return [...by.values()];
 }
@@ -98,7 +114,13 @@ function argMaxOf(values: readonly number[]): number {
 // ── box ────────────────────────────────────────────────────────────────────
 
 export interface BoxModel {
-  groups: { name: string; stats: BoxStats; rows: number[]; dens: number[] }[];
+  groups: {
+    name: string;
+    stats: BoxStats;
+    rows: number[];
+    layerRows?: number[];
+    dens: number[];
+  }[];
   domain: [number, number];
   /** 밀도 표본 위치 (violin) */
   ys: number[];
@@ -115,7 +137,7 @@ export function boxModel(
   /** ADR-328 — 레이어 값도 값 축에 담는다 (없으면 지금 그대로). */
   layers: FamilyLayerPlan | null = null,
 ): BoxModel | null {
-  const groups = groupValues(ctx, true);
+  const groups = groupValues(ctx, true, layers?.hasLayerValue);
   if (groups === null) return null;
   const { props } = ctx;
   const shape =
@@ -127,10 +149,14 @@ export function boxModel(
     : null;
   const stats = groups.map((g) => boxStats(g.values, whiskers ?? undefined));
   const medians = stats.map((s) => s.median);
+  const samples = groups.flatMap((g) => g.values);
+  const baseExtent: [number, number] = samples.length
+    ? finiteExtent(samples)
+    : [Infinity, -Infinity];
   const [mn, mx] = withLayerExtent(
     layers,
-    ...finiteExtent(groups.flatMap((g) => g.values)),
-    groups.map((g) => g.rows),
+    ...baseExtent,
+    groups.map((g) => g.layerRows ?? g.rows),
   );
   const domain = fitDomain(mn, mx, 4, {
     zero: props.includeZero === true,
@@ -149,6 +175,7 @@ export function boxModel(
       name: g.name,
       stats: stats[k],
       rows: g.rows,
+      ...(g.layerRows ? { layerRows: g.layerRows } : {}),
       dens: dens[k],
     })),
     domain,
@@ -228,6 +255,24 @@ export function boxScene(given: CategoryContext) {
     const cx = band.at(k) + band.bandwidth / 2;
     brighten = [`group-${k}`];
     centers.push(r2(cx));
+    const rect = {
+      x: r2(cx - band.step / 2),
+      y: r2(top),
+      w: r2(band.step),
+      h: r2(bottom - top),
+    };
+    if (st.n === 0) {
+      targets.push({
+        id: `group-${k}`,
+        x: r2(cx),
+        y: r2(bottom),
+        rect,
+        rows: [],
+        title: g.name,
+        entries: [],
+      });
+      return;
+    }
     const [q1, q3, lo, hiY, med] = [
       y(st.q1),
       y(st.q3),
@@ -322,12 +367,7 @@ export function boxScene(given: CategoryContext) {
       id: `group-${k}`,
       x: r2(cx),
       y: r2(hiY),
-      rect: {
-        x: r2(cx - band.step / 2),
-        y: r2(top),
-        w: r2(band.step),
-        h: r2(bottom - top),
-      },
+      rect,
       rows: g.rows,
       title: g.name,
       entries: [
@@ -357,14 +397,17 @@ export function boxScene(given: CategoryContext) {
   );
   const over = layers?.draw({
     orientation: "vertical",
-    slots: groups.map((g, k) => ({ rows: g.rows, center: centers[k]! })),
+    slots: groups.map((g, k) => ({
+      rows: g.layerRows ?? g.rows,
+      center: centers[k]!,
+    })),
     value: y,
     targets,
   });
   return sceneOf(ctx, {
     marks: [...marks, ...(over?.marks ?? [])],
     axes,
-    targets: over?.targets ?? targets,
+    targets: over ? over.targets.filter((t) => t.entries?.length) : targets,
     legend: layers?.legend,
   });
 }

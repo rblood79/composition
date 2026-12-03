@@ -44,22 +44,7 @@ export interface SelectedElement {
 
 declare const IMMEDIATE_SELECTION_SNAPSHOT_BRAND: unique symbol;
 
-export interface ImmediateSelectionSnapshot {
-  readonly [IMMEDIATE_SELECTION_SNAPSHOT_BRAND]: true;
-  readonly selectedElementId: string | null;
-  readonly currentPageId: string | null;
-}
-
 declare const DEFERRED_SELECTED_ELEMENT_BRAND: unique symbol;
-
-export type DeferredSelectedElement = SelectedElement & {
-  readonly [DEFERRED_SELECTED_ELEMENT_BRAND]: true;
-};
-
-/**
- * 데이터 바인딩 타입
- */
-export type DataBindingType = "collection" | "value";
 
 /**
  * 데이터 바인딩
@@ -67,31 +52,6 @@ export type DataBindingType = "collection" | "value";
 // Element/Builder runtime와 동일한 shared DataBinding SSOT를 사용한다.
 // Inspector 전용 축소 타입을 별도로 두면 getElementDataBinding() 반환값과 불일치한다.
 export type DataBinding = SharedDataBinding;
-
-/**
- * Collection 바인딩 (Table, ListBox, GridList 등)
- */
-export interface CollectionBinding {
-  type: "collection";
-  source: "static" | "state" | "api";
-  config:
-    | StateCollectionConfig
-    | StaticCollectionConfig
-    | APICollectionConfig;
-}
-
-/**
- * Value 바인딩 (TextField, Select 등)
- */
-export interface ValueBinding {
-  type: "value";
-  source: "static" | "state" | "computed" | "api";
-  config:
-    | StaticValueConfig
-    | StateValueConfig
-    | ComputedValueConfig
-    | APIValueConfig;
-}
 
 /**
  * API Collection 설정
@@ -125,15 +85,6 @@ export interface APIValueConfig {
   dataMapping: {
     resultPath: string; // 응답에서 값 경로
   };
-}
-
-/**
- * 필터 조건
- */
-export interface FilterCondition {
-  column: string;
-  operator: "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "like" | "in";
-  value: unknown;
 }
 
 /**
@@ -189,15 +140,6 @@ export interface ComputedValueConfig {
 // 이고, 트리거·기능 어휘는 `CAPABILITY_REGISTRY` 가 소유한다.
 
 /**
- * 컴포넌트 에디터 Props (기존 PropertyEditorProps와 호환)
- */
-export interface ComponentEditorProps {
-  elementId: string;
-  currentProps: Record<string, unknown>;
-  onUpdate: (updatedProps: Record<string, unknown>) => void;
-}
-
-/**
  * 의미 클래스
  */
 export interface SemanticClass {
@@ -207,12 +149,3 @@ export interface SemanticClass {
   description?: string;
 }
 
-/**
- * 의미 클래스 카테고리
- */
-export interface SemanticClassCategory {
-  id: string;
-  label: string;
-  icon?: string;
-  classes: SemanticClass[];
-}

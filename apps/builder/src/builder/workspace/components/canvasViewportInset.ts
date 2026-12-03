@@ -42,34 +42,3 @@ export function measureCanvasViewportInset(): CanvasViewportInset {
     top: edge(TOP_CHROME_SELECTOR, "bottom"),
   };
 }
-
-/**
- * 인셋 변화를 관측한다 — 두 chrome 의 크기 변화와 창 크기 변화. 값이 바뀔 때만 알린다.
- */
-export function observeCanvasViewportInset(
-  onChange: (inset: CanvasViewportInset) => void,
-): () => void {
-  if (
-    typeof document === "undefined" ||
-    typeof ResizeObserver === "undefined"
-  ) {
-    return () => {};
-  }
-  let last = measureCanvasViewportInset();
-  const check = () => {
-    const next = measureCanvasViewportInset();
-    if (next.left === last.left && next.top === last.top) return;
-    last = next;
-    onChange(next);
-  };
-  const observer = new ResizeObserver(check);
-  for (const selector of [TOP_CHROME_SELECTOR, LEFT_CHROME_SELECTOR]) {
-    const el = document.querySelector(selector);
-    if (el) observer.observe(el);
-  }
-  window.addEventListener("resize", check);
-  return () => {
-    observer.disconnect();
-    window.removeEventListener("resize", check);
-  };
-}

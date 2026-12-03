@@ -34,7 +34,7 @@ import {
   codeViewLibraryOrigins,
   codeViewLibraryReader,
 } from "./library";
-import { codeViewProjectNames, pascal } from "./names";
+import { codeViewProjectNames } from "./names";
 import {
   codeName,
   generateCollectionFile,
@@ -216,8 +216,3 @@ export function generateCodeViewFile(
       throw new Error(`CODE_VIEW_FILE_KIND: ${file.kind as string}`);
   }
 }
-
-/** A collection's · endpoint's file name (used from Phase 3). */
-export const codeViewEntryFileName = (
-  entry: Pick<CollectionEntry | EndpointEntry, "name">,
-) => pascal(entry.name, "Data");

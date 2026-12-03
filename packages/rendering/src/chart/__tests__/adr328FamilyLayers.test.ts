@@ -576,3 +576,85 @@ describe("ADR-328 G4 — family base 의 방향 · 값 규칙", () => {
     }
   });
 });
+
+describe("ADR-328 — 원본 행을 쓰는 family 레이어", () => {
+  it("Lollipop의 2만 행과 점 레이어 8개가 예산 안에서 그려진다", () => {
+    const rows = Array.from({ length: 20_000 }, (_, i) => ({
+      name: "A",
+      v: 1,
+      goal: i,
+    }));
+    const layers = Array.from({ length: 8 }, (_, i) =>
+      DOTS("goal", { id: String(i) }),
+    );
+    const scene = computeChartScene(
+      propsOf("lollipop", layers),
+      rows,
+      SIZE,
+      CHART_DEFAULT_METRICS,
+    );
+    const dots = scene.targets!.filter((t) => t.layer !== undefined);
+    expect(dots).toHaveLength(CHART_DEFAULT_METRICS.pointBudget);
+    for (const layer of layers)
+      expect(dots.filter((t) => t.layer === layer.id)).toHaveLength(625);
+  });
+
+  it("Lollipop의 열 판정은 행 상한 안의 묶음이 대표하는 원본 행을 쓴다", () => {
+    const a = { name: "A", v: 1 },
+      b = { name: "A", v: 2, goal: 42 };
+    const omitted = { name: "B", v: 1, outside: 99 };
+    for (const rows of [
+      [a, b, omitted],
+      [b, a, omitted],
+    ]) {
+      const props = propsOf("lollipop", [DOTS("goal"), LINE("outside")]);
+      const scene = computeChartScene(props, rows, SIZE, {
+        ...CHART_DEFAULT_METRICS,
+        rowCap: 1,
+      });
+      expect(
+        scene
+          .targets!.filter((t) => t.layer === "P1")
+          .map((t) => rows[t.rows[0]!]),
+      ).toEqual([b]);
+      expect(
+        scene.diagnostics
+          ?.filter((d) => d.code === "layers.valueMissing")
+          .map((d) => d.value),
+      ).toEqual(["L1:value"]);
+    }
+  });
+
+  it("Box의 레이어는 기본값이 빈 행과 범주를 보존하고 상자 통계는 유효한 표본만 센다", () => {
+    const rows = [
+      { g: "B", v: null, goal: 55 },
+      { g: "A", v: 1, goal: 20 },
+      { g: "A", v: null, goal: 42 },
+      { g: "C", v: null, goal: null },
+    ];
+    const props = propsOf("box", [DOTS("goal"), LINE("goal")], {
+      selectionMode: "single",
+    });
+    const scene = computeChartScene(props, rows, SIZE, CHART_DEFAULT_METRICS);
+    const dots = scene.targets!.filter((t) => t.layer === "P1");
+    expect(dots.map((t) => t.rows[0])).toEqual([0, 1, 2]);
+    const groups = baseTargets(scene);
+    expect(groups.map((t) => t.title)).toEqual(["B", "A"]);
+    expect(groups[0]!.rows).toEqual([]);
+    expect(groups[0]!.entries!.map((e) => [e.label, e.text])).toEqual([
+      ["goal", "55"],
+    ]);
+    expect(groups[1]!.rows).toEqual([1]);
+    expect(groups[1]!.entries).toEqual(
+      expect.arrayContaining([
+        { label: "Samples", text: "1" },
+        expect.objectContaining({ label: "goal", text: "31" }),
+      ]),
+    );
+    expect(
+      scene.marks.filter(
+        (m) => "brighten" in m && m.brighten?.includes("group-0"),
+      ),
+    ).toHaveLength(0);
+  });
+});

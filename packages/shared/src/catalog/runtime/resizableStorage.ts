@@ -13,9 +13,6 @@ export interface CatalogResizableStorage {
 
 export const CATALOG_RESIZABLE_STORAGE_PREFIX = "composition:resizable:v1:";
 
-/** The state a Panel keeps — its share and its collapse. */
-export const RESIZABLE_REMEMBERED_PROPS = ["size", "isCollapsed"] as const;
-
 type RememberedPanels = Record<string, Record<string, unknown>>;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

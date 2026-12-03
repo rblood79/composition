@@ -32,7 +32,6 @@ import { PAGE_STACK_GAP } from "../workspace/canvas/pageLayoutConstants";
 
 /** 페이지 배치 방향 */
 export type PageLayoutDirection = "auto" | "horizontal" | "vertical";
-export type LegacyPageLayoutDirection = PageLayoutDirection | "zigzag";
 
 /** 이전에 저장되거나 HMR 중 남은 zigzag 값은 새 auto 레이아웃으로 읽는다. */
 export function normalizePageLayoutDirection(

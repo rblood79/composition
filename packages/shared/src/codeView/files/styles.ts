@@ -707,10 +707,6 @@ export const codeViewBlockSelector = (
       : ""
   }${state ? CODE_VIEW_STATE_SELECTORS[state] : ""}`;
 
-/** The page's style file path (`src/pages/<Page>.css`). */
-export const codeViewPageStylePath = (pageName: string) =>
-  `src/pages/${pageName}.css`;
-
 /** Generate `src/pages/<Page>.css`. */
 export function generatePageStyleFile(input: {
   reader: CodeViewReader;

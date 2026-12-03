@@ -5,14 +5,11 @@ import type {
   PanelWorkspaceResult,
 } from "./panelWorkspaceLayoutV2";
 import {
-  createDefaultPanelWorkspaceLayoutV4,
   normalizePanelWorkspaceLayoutV4,
   parsePanelWorkspaceLayoutV4,
-  solvePanelWorkspaceLayoutV4,
   type PanelWorkspaceClusterV4,
   type PanelWorkspaceColumnV4,
   type PanelWorkspaceLayoutV4,
-  type PanelWorkspaceRowV4,
   type PanelWorkspaceSolvedClusterGeometryV4,
   type PanelWorkspaceSolvedFrameGeometryV4,
 } from "./panelWorkspaceLayoutV4";
@@ -35,7 +32,6 @@ export interface PanelWorkspaceMigrationSourceV3 {
   migrationId: string;
 }
 
-export type PanelWorkspaceRowV3 = PanelWorkspaceRowV4;
 export type PanelWorkspaceColumnV3 = PanelWorkspaceColumnV4;
 export type PanelWorkspaceClusterV3 = PanelWorkspaceClusterV4;
 export type PanelWorkspaceSolvedClusterGeometryV3 =
@@ -169,45 +165,5 @@ export function parsePanelWorkspaceLayoutV3(
   return {
     ok: true,
     value: downgradePanelWorkspaceLayoutV4ToV3(parsed.value, source.value),
-  };
-}
-
-export function solvePanelWorkspaceLayoutV3(
-  layout: PanelWorkspaceLayoutV3,
-  registry: readonly PanelWorkspaceRegistryEntry[],
-  surfaceRect: PanelWorkspaceRect,
-): PanelWorkspaceResult<PanelWorkspaceLayoutSolutionV3> {
-  const solved = solvePanelWorkspaceLayoutV4(
-    upgradePanelWorkspaceLayoutV3ToV4(layout),
-    registry,
-    surfaceRect,
-  );
-  if (!solved.ok) return solved;
-  return {
-    ok: true,
-    value: {
-      ...solved.value,
-      layout: downgradePanelWorkspaceLayoutV4ToV3(
-        solved.value.layout,
-        layout.migrationSource,
-      ),
-    },
-  };
-}
-
-export function createDefaultPanelWorkspaceLayoutV3(
-  registry: readonly PanelWorkspaceRegistryEntry[],
-  surfaceRect: PanelWorkspaceRect,
-  visibility?: Partial<Record<PanelId, boolean>>,
-): PanelWorkspaceResult<PanelWorkspaceLayoutV3> {
-  const created = createDefaultPanelWorkspaceLayoutV4(
-    registry,
-    surfaceRect,
-    visibility,
-  );
-  if (!created.ok) return created;
-  return {
-    ok: true,
-    value: downgradePanelWorkspaceLayoutV4ToV3(created.value),
   };
 }

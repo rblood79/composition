@@ -1,20 +1,3 @@
-/**
- * Unified Theme Type Definitions
- *
- * This file is the Single Source of Truth (SSoT) for all theme-related types.
- * It combines and supersedes:
- * - types/theme.ts (will be deprecated)
- * - types/theme/token.types.ts (will be deprecated)
- *
- * Design Principles:
- * - 100% compatible with existing database schema
- * - Strong typing with Zod validation
- * - Type guards for runtime safety
- * - Supports Figma and W3C token formats
- */
-
-import { z } from 'zod';
-
 // ===== Core Token Types (DB Schema Compatible) =====
 export type TokenType = 'color' | 'typography' | 'spacing' | 'shadow' | 'border' | 'radius' | 'font' | 'size' | 'motion' | 'other';
 export type DesignTokenScope = 'raw' | 'semantic';
@@ -105,58 +88,12 @@ export interface ResolvedToken extends DesignToken {
   inheritance_depth: number;
 }
 
-// ===== Design Theme Interface =====
-export interface DesignTheme {
-  id: string;
-  project_id: string;
-  name: string;
-  status: 'active' | 'draft' | 'archived';
-  version: number;
-  parent_theme_id?: string | null;
-  supports_dark_mode?: boolean;   // Default: true
-  created_at: string;
-  updated_at: string;
-}
-
 // ===== Token CRUD Input Types =====
 export type CreateTokenInput = Omit<DesignToken, 'id' | 'created_at' | 'updated_at'>;
-export type UpdateTokenInput = Partial<Omit<DesignToken, 'id' | 'project_id' | 'theme_id' | 'created_at'>>;
-
-// ===== Token Filter Options =====
-export interface TokenFilter {
-  category?: string;
-  group?: string;
-  scope?: 'raw' | 'semantic';
-  search?: string;
-  showInherited?: boolean;
-}
 
 // ===== Token Sort Options =====
 export type TokenSortBy = 'name' | 'type' | 'updated_at' | 'category';
 export type TokenSortOrder = 'asc' | 'desc';
-
-export interface TokenSortOptions {
-  sortBy: TokenSortBy;
-  order: TokenSortOrder;
-}
-
-// ===== Token Group (For UI Display) =====
-export interface TokenGroup {
-  category: string;
-  groups: {
-    [groupName: string]: ParsedToken[];
-  };
-}
-
-// ===== Token Collection (Special Token) =====
-export interface TokenCollection {
-  id: string;
-  name: string;
-  description?: string;
-  component_type?: string;
-  tokens: string[];               // token IDs
-  presets: TokenPreset[];
-}
 
 export interface TokenPreset {
   id: string;
@@ -179,19 +116,11 @@ export interface FigmaToken {
   };
 }
 
-export interface FigmaTokenCollection {
-  [key: string]: FigmaToken | FigmaTokenCollection;
-}
-
 // ===== W3C Design Token Format =====
 export interface W3CToken {
   $type: string;
   $value: unknown;
   $description?: string;
-}
-
-export interface W3CTokenCollection {
-  [key: string]: W3CToken | W3CTokenCollection;
 }
 
 // ===== Tailwind Color Integration =====
@@ -201,22 +130,6 @@ export type TailwindColorName =
   | 'green' | 'emerald' | 'teal' | 'cyan' | 'sky'
   | 'blue' | 'indigo' | 'violet' | 'purple' | 'fuchsia'
   | 'pink' | 'rose';
-
-export type NeutralColorName = 'slate' | 'gray' | 'zinc' | 'neutral' | 'stone';
-
-export type ThemeColor =
-  | { type: 'tailwind'; color: TailwindColorName }
-  | { type: 'custom'; color: ColorValue };
-
-export type ScaleStep = 50 | 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900 | 950;
-
-export interface ColorScaleMap {
-  [key: number]: ColorValue;
-}
-
-export interface ColorUsage {
-  [key: number]: string;
-}
 
 // ===== Constants =====
 export const TOKEN_CATEGORIES = [
@@ -230,8 +143,6 @@ export const TOKEN_CATEGORIES = [
   'other',
 ] as const;
 
-export type TokenCategory = (typeof TOKEN_CATEGORIES)[number];
-
 // ===== Token Type Metadata =====
 export interface TokenTypeMeta {
   icon: string;
@@ -239,102 +150,7 @@ export interface TokenTypeMeta {
   description: string;
 }
 
-export const TOKEN_TYPE_META: Record<string, TokenTypeMeta> = {
-  color: {
-    icon: '🎨',
-    label: 'Color',
-    description: '색상 토큰',
-  },
-  typography: {
-    icon: '📝',
-    label: 'Typography',
-    description: '타이포그래피 토큰',
-  },
-  spacing: {
-    icon: '📏',
-    label: 'Spacing',
-    description: '간격 토큰',
-  },
-  shadow: {
-    icon: '🌑',
-    label: 'Shadow',
-    description: '그림자 토큰',
-  },
-  border: {
-    icon: '🔲',
-    label: 'Border',
-    description: '테두리 토큰',
-  },
-  radius: {
-    icon: '⚪',
-    label: 'Radius',
-    description: '모서리 반경 토큰',
-  },
-  motion: {
-    icon: '⚡',
-    label: 'Motion',
-    description: '모션/애니메이션 토큰',
-  },
-  other: {
-    icon: '📦',
-    label: 'Other',
-    description: '기타 토큰',
-  },
-};
-
-// ===== Zod Validation Schemas =====
-export const ColorValueSchema = z.union([
-  z.object({
-    h: z.number().min(0).max(360),
-    s: z.number().min(0).max(100),
-    l: z.number().min(0).max(100),
-    a: z.number().min(0).max(1),
-  }),
-  z.object({
-    r: z.number().min(0).max(255),
-    g: z.number().min(0).max(255),
-    b: z.number().min(0).max(255),
-    a: z.number().min(0).max(1),
-  }),
-  z.string().regex(/^#[0-9A-Fa-f]{6}$/),
-]);
-
-export const TypographyValueSchema = z.object({
-  fontFamily: z.string(),
-  fontSize: z.string(),
-  fontWeight: z.number().min(100).max(900),
-  lineHeight: z.number().positive(),
-  letterSpacing: z.string().optional(),
-});
-
-export const TokenFilterSchema = z.object({
-  category: z.string().optional(),
-  group: z.string().optional(),
-  scope: z.enum(['raw', 'semantic']).optional(),
-  search: z.string().optional(),
-  showInherited: z.boolean().optional(),
-});
-
 // ===== Type Guards =====
-
-export function isMotionValue(value: unknown): value is MotionValue {
-  return (
-    value !== null &&
-    value !== undefined &&
-    typeof value === 'object' &&
-    'duration' in value &&
-    'easing' in value
-  );
-}
-
-export function isResolvedToken(token: DesignToken | ResolvedToken): token is ResolvedToken {
-  return 'is_inherited' in token && 'source_theme_id' in token;
-}
-
-// ===== Legacy Type Aliases (For Backward Compatibility) =====
-// These will be removed in v2.0
-// NewTokenInput: TokenForm에서 project_id/theme_id 없이 토큰 정보 수집용
-export type NewTokenInput = Omit<CreateTokenInput, 'project_id' | 'theme_id'>;
 
 // ===== G.2: Design Variable Types =====
 // DesignToken과 별개 — Token은 HCT 구조화 값, Variable은 $-- 경량 참조
@@ -364,5 +180,3 @@ export interface DesignVariable {
   updated_at?: string;
 }
 
-export type CreateDesignVariableInput = Omit<DesignVariable, 'id' | 'created_at' | 'updated_at'>;
-export type UpdateDesignVariableInput = Partial<Omit<DesignVariable, 'id' | 'project_id' | 'created_at'>>;

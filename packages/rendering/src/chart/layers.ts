@@ -7,6 +7,7 @@
  * 레이어 = 표식 종류 하나 + 값 필드 하나 + 그 종류의 표식 모양 옵션 (닫힌 어휘 — HC5). 레이어 = 시리즈 하나다
  * (레이어 안에서 색 필드로 나누지 않는다). 데이터는 Chart 의 행을 같이 읽는다 (사용자 결정 1).
  */
+import { isChartLayerDerive, type ChartLayerDerive } from "./layerDerive";
 import { fieldKey, hasColumn } from "./fieldRef";
 import { chartLayerIdentity } from "./presentation";
 import {
@@ -76,8 +77,7 @@ export type ChartLayer = {
   derive?: ChartLayerDerive;
 } & Partial<Pick<ChartProps, ChartLayerOptionKey>>;
 
-export type ChartLayerDerive =
-  { kind: "movingAverage"; window: number } | { kind: "trend" };
+export type { ChartLayerDerive } from "./layerDerive";
 
 /** 검증을 지난 레이어 — 표식 조립이 읽는다. */
 export interface ResolvedChartLayer {
@@ -159,19 +159,8 @@ function shapeOk(item: Record<string, unknown>, type: ChartLayerType): boolean {
     )
       return false;
   }
-  if (item.derive !== undefined) {
-    const d = item.derive as Record<string, unknown> | null;
-    if (!d || typeof d !== "object") return false;
-    const ok =
-      d.kind === "trend"
-        ? Object.keys(d).length === 1
-        : d.kind === "movingAverage" &&
-          Object.keys(d).length === 2 &&
-          typeof d.window === "number" &&
-          Number.isInteger(d.window) &&
-          d.window >= 2;
-    if (!ok) return false;
-  }
+  if (item.derive !== undefined && !isChartLayerDerive(item.derive))
+    return false;
   return true;
 }
 
