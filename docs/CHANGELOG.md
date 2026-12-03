@@ -23,15 +23,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Candlestick은 점 레이어를 더한 뒤에도 봉 구간을 드래그해서 선택하거나 확대할 수 있다.
 - Code 보기는 이동평균·추세의 잘못된 계산 설정을 저장 전에 거절한다. 이전 문서에 저장된 설정은 열어서 수정할 수 있다.
 
-## [불변식 탐색 반례 수정 — undo · 큰 정수 key · waterfall 열] - 2026-12-03
+## [불변식 탐색 반례 수정 — undo · 큰 정수 key · waterfall 열 · 다시 열면 사라지는 값 · override 색인 · 다시 열리지 않는 문서] - 2026-12-03
 
-암묵적 불변식 판정 (`packages/shared/src/catalog/__tests__/invariants/README.md`) 에서 나온 반례 중 셋을 고쳤다. 남은 둘 (F2 · F3) 은 같은 문서에 `it.fails` 로 남아 있다.
+암묵적 불변식 판정 (`packages/shared/src/catalog/__tests__/invariants/README.md`) 에서 나온 반례 열셋 (F1 ~ F13) 을 모두 고쳤다. I1 (거부된 transaction 은 아무것도 바꾸지 않는다) · I2 · I3 (undo · redo) · I4 (증분 색인 = 처음부터 만든 색인) · I6 (`revertCommit`) · I7 (합친 history) 는 경계 탐색에서 증명으로 올렸고, I5 (커밋된 문서는 다시 열린다) 는 다른 entry 를 읽는 검사를 모두 감사했다.
 
 ### Fixed
 
 - `constructor` · `toString` 처럼 `Object.prototype` 이름의 prop · style 키를 지우는 편집의 undo 가 거부되어 그 뒤 undo 가 모두 막히던 것 — transaction 이 이전 값을 own 키로만 읽는다. `__proto__` 키는 거부한다 (F1).
 - `bigInt` 값 표현 필드에 JSON 으로 들어온 `"007"` 이 그대로 저장되고 (글자 진입은 `"7"`), 그 값을 보내는 요청이 `SyntaxError` 로 실패하던 것 — 두 진입 모두 `"7"` 로 저장하고, 이미 저장된 값도 정규형으로 보낸다 (F4).
 - waterfall CardView · GridList 에서 열 높이 차가 1px 근처일 때 Preview 가 Canvas 와 다른 열에 카드를 놓던 것 — DOM 배치도 엔진처럼 f32 로 더한다 (F5).
+- 한 transaction 안에서 잘못된 값을 쓴 뒤 다른 op 가 덮어쓰면 커밋은 되는데 그 undo 가 거부되던 것 — 중간 값도 커밋 전에 검증해 transaction 을 거부한다 (F2).
+- Table Cell 의 Width 를 Design 패널에서 쓰면 그 세션에는 보이다가 다시 열면 사라지던 것 — 다시 열 때 바뀌거나 사라지는 값 (Cell · Column 의 Styles 폭, TextField `type: number`, toggle 의 옛 `variant` 등) 은 쓸 때 `LOAD_REWRITES_VALUE` 로 거부하고, Cell 의 Width · Min W · Max W 칸은 꺼진다 (Cell 폭은 Column 의 것). Canvas 크기 손잡이는 Cell 의 높이만 쓴다 (F3).
+- 한 transaction 이 library 정의의 override 를 다른 override 로 넘기면 (두 override 가 target 을 맞바꾸거나, 새 override 를 옛것을 지우기 전에 쓰면) 그 정의가 다시 열 때까지 project 기본값 없이 그려지던 것 — 색인 갱신이 옛 override 를 모두 지운 뒤 새것을 넣는다 (F6). 지금 명령은 이 순서를 내지 않아 실제 화면 재현은 없다.
+  - **Why**: `graph.ts` `replace` 가 entry 마다 지우기 · 넣기를 번갈아 해서, 먼저 처리된 새 주인을 뒤 entry 의 지우기가 지웠다.
+- 컴포넌트 입력 변수 (Design ▸ State) 의 타입을 바꾸면 instance 가 넘긴 옛 타입 값이 남아, 저장한 프로젝트가 다시 열리지 않던 것 — 타입 변경이 그 값과 맞지 않으면 거부된다. 바깥 컴포넌트의 instance 가 안쪽 컴포넌트 자리에 넘긴 값도 같다 (F10 · F12).
+  - **Why**: 값은 정의의 속성을 거쳐 변수에 닿아 (두 단계) 변수를 바꾸는 step 이 그 instance 를 다시 검사하지 않았다. 이제 변수 · 정의의 속성이 바뀌면 instance 와, 그 instance 를 주소로 가리키는 entry 를 다시 검사한다 (`graph.ts` `validateStructuralDelta`).
+- 필터 막대가 거르는 목록 하나를 다른 collection 에 연결하면 커밋되고 프로젝트가 다시 열리지 않던 것 — 연결이 거부된다 (F8, Chromium 에서 재현 · 확인).
+  - **Why**: 막대의 「한 collection」 검사는 구조 step 에서만 돌았는데 연결 변경 (`setNodeBinding`) 은 구조 step 이 아니다. 이제 모든 step 이 그 step 이 쓴 entry 를 거르는 막대를 다시 검사한다 (`validateFilterScopeDelta`).
+- 빈 `layout` · `responsive` · breakpoint 층 · override 의 빈 state 아래 값을 쓰고 undo 하면 그 빈 그릇이 돌아오지 않던 것 (보이는 것은 같다) — 그런 쓰기는 record 전체로 되돌린다 (F7).
+- op 를 직접 만드는 경로 (Code 보기 · AI · 동기화) 에서만 닿던 세 가지 — 정의의 event 속성을 지운 뒤 남은 `property:` 규칙 · `emit` Do (F9), 연결 하나로 「모아서 저장」 collection 에 편집을 바로 보내는 규칙을 남기는 것 (F11), 해제한 Library 원본 사본의 노드를 그 binding (`"{isQuiet}"`) 과 함께 사본 밖으로 옮기는 것 (F13) — 을 커밋 때 거부한다. 각 명령 (속성 삭제 · 연결 · 이동) 은 이미 막고 있었다.
+  - **Why**: 셋 다 검사가 다른 entry 를 두 단계 건너 읽는데, 그쪽이 바뀌는 step 이 검사를 다시 돌리지 않았다. 옮긴 subtree 를 걷는 검사는 capability 대상 검사와 합쳐, 시작점이 page 소유자까지 넓어졌다 (`transaction.ts`).
 
 ## [type-check 를 TypeScript 7 증분 검사로 · Layers 행 재렌더] - 2026-12-03
 

@@ -61,27 +61,20 @@ const TOKEN_WRITE = {
   value: { kind: "token", tokenId: "project:token:brand" },
 } as const;
 
-export interface GeneratorOptions {
-  /**
-   * Include the known open undo hazard (finding F2 in README.md): more than one op on the same
-   * entry in one transaction. (Keys named after `Object.prototype` members — F1, fixed — are
-   * always generated.)
-   */
-  readonly knownHazards: boolean;
-}
+const OVERRIDE_IDS = [
+  "project:definitionOverride:o1",
+  "project:definitionOverride:o2",
+] as const;
+const OVERRIDE_TARGETS = ["lib:definition:text", "lib:definition:box"] as const;
 
-export function randomOp(
-  graph: CatalogGraph,
-  r: Rng,
-  options: GeneratorOptions = { knownHazards: true },
-): CatalogOperation[] {
+export function randomOp(graph: CatalogGraph, r: Rng): CatalogOperation[] {
   const nodes = nodesOf(graph);
   const owners = ownersOf(graph);
   if (!nodes.length) return [];
   const n = r.pick(nodes);
   const owner = graph.ownerOf(n.id);
   const ownerEntry = owner ? graph.getEntry(owner) : undefined;
-  switch (r.int(16)) {
+  switch (r.int(18)) {
     case 0:
     case 1: {
       // Move n to another owner (or reorder in the same one).
@@ -294,6 +287,76 @@ export function randomOp(
     }
     case 14:
       return [{ kind: "setNodeBinding", id: n.id, binding: undefined }];
+    case 15: {
+      // A project default for a library definition: create, retarget or remove one of two
+      // overrides (finding F6 — two in one transaction hand a target over).
+      const project = graph.getEntry(graph.projectId);
+      if (project?.kind !== "project") return [];
+      const id = r.pick(OVERRIDE_IDS);
+      const existing = graph.getEntry(id);
+      if (existing?.kind === "definitionOverride" && r.chance(0.3))
+        return [
+          {
+            kind: "patchDefinitionOverride",
+            id,
+            scope: "stateRules",
+            state: "hover",
+            key: "color",
+            write: r.chance(0.5)
+              ? { kind: "remove" }
+              : { kind: "set", value: "red" },
+          },
+        ];
+      if (existing && r.chance(0.35)) {
+        const ops: CatalogOperation[] = [
+          {
+            kind: "put",
+            entry: {
+              ...project,
+              overrideIds: project.overrideIds.filter((other) => other !== id),
+            },
+          },
+          { kind: "remove", id },
+        ];
+        return r.chance(0.5) ? ops : ops.reverse();
+      }
+      const ops: CatalogOperation[] = [
+        {
+          kind: "put",
+          entry: {
+            kind: "definitionOverride",
+            id,
+            targetId: r.pick(OVERRIDE_TARGETS),
+            defaults: {},
+            visual: r.chance(0.5) ? {} : { color: TOKEN_WRITE },
+            // (An empty state — finding F7: the key-by-key inverse dropped it.)
+            stateRules: r.chance(0.3) ? { hover: {} } : {},
+          },
+        },
+      ];
+      if (!project.overrideIds.includes(id))
+        ops.push({
+          kind: "put",
+          entry: { ...project, overrideIds: [...project.overrideIds, id] },
+        });
+      return r.chance(0.5) ? ops : ops.reverse();
+    }
+    case 16:
+      // Empty containers a node may hold (finding F7 — an undo of a write under them dropped them).
+      return [
+        {
+          kind: "put",
+          entry: {
+            ...n,
+            ...r.pick([
+              { layout: {} },
+              { responsive: {} },
+              { responsive: { tablet: {} } },
+              { responsive: { mobile: { visual: {} } } },
+            ]),
+          } as CatalogEntry,
+        },
+      ];
     default: {
       // Retarget the interaction to n (valid when n is a page node).
       const interaction = graph.getEntry("project:interaction:go");
@@ -318,26 +381,13 @@ export function randomOp(
   }
 }
 
-/** The entry an op writes. */
-const targetOf = (op: CatalogOperation) =>
-  op.kind === "put" ? op.entry.id : op.id;
-
+/** 1–4 random ops — several may write the same entry (finding F2, fixed, lives there). */
 export function randomTransaction(
   graph: CatalogGraph,
   r: Rng,
-  options: GeneratorOptions = { knownHazards: true },
 ): CatalogOperation[] {
   const ops: CatalogOperation[] = [];
   const count = 1 + r.int(r.chance(0.7) ? 1 : 4);
-  for (let i = 0; i < count; i++) {
-    const next = randomOp(graph, r, options);
-    // (Without the hazards: one op per entry — the staged state of every entry is its final one.)
-    if (
-      !options.knownHazards &&
-      next.some((op) => ops.some((prior) => targetOf(prior) === targetOf(op)))
-    )
-      continue;
-    ops.push(...next);
-  }
+  for (let i = 0; i < count; i++) ops.push(...randomOp(graph, r));
   return ops;
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CatalogGraph } from "../../document/graph";
+import type { CatalogEntry, NodeEntry } from "../../document/types";
 import {
   applyCatalogTransaction,
   type CatalogOperation,
@@ -29,6 +30,9 @@ import { rng, seeds } from "./rng";
  *    same document, and the merged inverse takes it back
  */
 
+const rebuild = (graph: CatalogGraph) =>
+  new CatalogGraph(graph.exportDocument(), invariantLibrary());
+
 const request = (
   graph: CatalogGraph,
   ops: readonly CatalogOperation[],
@@ -50,7 +54,7 @@ describe("transaction invariants (random search)", () => {
       const r = rng(seed);
       const graph = freshGraph();
       for (let step = 0; step < 40; step++) {
-        const ops = randomTransaction(graph, r, { knownHazards: false });
+        const ops = randomTransaction(graph, r);
         if (!ops.length) continue;
         const where = `seed ${seed} step ${step}: ${JSON.stringify(ops)}`;
         const before = documentState(graph);
@@ -108,7 +112,7 @@ describe("transaction invariants (random search)", () => {
       const forwards: CatalogOperation[][] = [];
       const inverses: CatalogOperation[][] = [];
       for (let step = 0; step < 12; step++) {
-        const ops = randomTransaction(graph, r, { knownHazards: false });
+        const ops = randomTransaction(graph, r);
         if (!ops.length) continue;
         try {
           const result = applyCatalogTransaction(graph, request(graph, ops));
@@ -145,7 +149,7 @@ describe("transaction invariants (random search)", () => {
     const startIndex = indexState(graph);
     const seen = new Set<string>();
     for (let seed = 1; seed <= 20_000; seed++) {
-      const ops = randomOp(graph, rng(seed), { knownHazards: false });
+      const ops = randomOp(graph, rng(seed));
       const key = JSON.stringify(ops).replace(/fresh\d+/g, "fresh");
       if (!ops.length || seen.has(key)) continue;
       seen.add(key);
@@ -169,9 +173,8 @@ describe("transaction invariants (random search)", () => {
 });
 
 /**
- * Counterexamples to I2 (undo restores the document). F1 is fixed (own keys only); F2 is still
- * open. `it.fails`: each passes while the defect is
- * there and turns red once fixed — then flip it to `it`.
+ * Counterexamples to I2 (undo restores the document), both fixed: F1 (own keys only) and F2 (an
+ * entry left invalid by an earlier op is refused even when a later op overwrites it).
  */
 describe("I2 counterexamples", () => {
   const text = "project:node:leafA1" as const;
@@ -199,15 +202,17 @@ describe("I2 counterexamples", () => {
     expect(documentState(graph)).toBe(before);
   });
 
-  it.fails(
-    "F2 an op the same transaction later overwrites leaves an invalid record in the inverse",
-    () => {
-      const graph = freshGraph();
-      const before = documentState(graph);
-      const leaf = graph.getEntry(text)!;
-      // The first write (a number color) is invalid but overwritten by the put, so the commit
-      // validates; the put's inverse captured the invalid staged record.
-      const result = applyCatalogTransaction(
+  it("F2 (fixed) an invalid write a later op of the same transaction overwrites: the transaction is refused", () => {
+    const graph = freshGraph();
+    const before = documentState(graph);
+    const revision = graph.revision;
+    const leaf = graph.getEntry(text)!;
+    // The first write (a number color) is invalid and the put overwrites it. Before the fix the
+    // commit validated only the final record, and the put's inverse captured the invalid staged
+    // record — the undo was refused.
+    let code: string | undefined;
+    try {
+      applyCatalogTransaction(
         graph,
         request(graph, [
           {
@@ -219,12 +224,172 @@ describe("I2 counterexamples", () => {
           { kind: "put", entry: leaf },
         ]),
       );
-      try {
+    } catch (error) {
+      code = codeOf(error);
+    }
+    expect(code).toBe("VISUAL_VALUE_TYPE");
+    expect(documentState(graph)).toBe(before);
+    expect(graph.revision).toBe(revision);
+  });
+  describe("F6 (fixed) one transaction hands a library definition's override to another", () => {
+    const o1 = "project:definitionOverride:o1" as const;
+    const o2 = "project:definitionOverride:o2" as const;
+    const override = (id: string, targetId: string) =>
+      ({
+        kind: "definitionOverride",
+        id,
+        targetId,
+        defaults: {},
+        visual: {},
+        stateRules: {},
+      }) as CatalogEntry;
+    const withOverrides = (graph: CatalogGraph, ids: string[]) => {
+      const project = graph.getEntry(graph.projectId)!;
+      return { ...project, overrideIds: ids } as CatalogEntry;
+    };
+    const overrideOf = (graph: CatalogGraph) =>
+      ["lib:definition:text", "lib:definition:box"].map(
+        (id) => graph.getDefinitionOverride(id as never)?.id ?? null,
+      );
+    // Before the fix `replace` dropped an old override's target and set the new one entry by
+    // entry: when the new owner of a target came first, the old one's delete removed it. The
+    // library definition then read no project default until the document was opened again.
+    it("two overrides swap targets", () => {
+      const graph = freshGraph();
+      applyCatalogTransaction(
+        graph,
+        request(graph, [
+          { kind: "put", entry: withOverrides(graph, [o1, o2]) },
+          { kind: "put", entry: override(o1, "lib:definition:text") },
+          { kind: "put", entry: override(o2, "lib:definition:box") },
+        ]),
+      );
+      applyCatalogTransaction(
+        graph,
+        request(graph, [
+          { kind: "put", entry: override(o1, "lib:definition:box") },
+          { kind: "put", entry: override(o2, "lib:definition:text") },
+        ]),
+      );
+      expect(overrideOf(graph)).toEqual([o2, o1]);
+      expect(indexState(graph)).toBe(indexState(rebuild(graph)));
+    });
+    it("a new override is staged before the old one's removal", () => {
+      const graph = freshGraph();
+      applyCatalogTransaction(
+        graph,
+        request(graph, [
+          { kind: "put", entry: withOverrides(graph, [o1]) },
+          { kind: "put", entry: override(o1, "lib:definition:text") },
+        ]),
+      );
+      applyCatalogTransaction(
+        graph,
+        request(graph, [
+          { kind: "put", entry: withOverrides(graph, [o2]) },
+          { kind: "put", entry: override(o2, "lib:definition:text") },
+          { kind: "remove", id: o1 },
+        ]),
+      );
+      expect(overrideOf(graph)).toEqual([o2, null]);
+      expect(indexState(graph)).toBe(indexState(rebuild(graph)));
+    });
+  });
+  describe("F7 (fixed) the undo of a write under an empty container brings the container back", () => {
+    // Before the fix the inverse of a layout · responsive · override-state write was the old key
+    // value alone, and writing it back dropped a container left empty — the document after the
+    // undo was not the document before it.
+    const leaf = "project:node:leafA1";
+    const cases: [string, Partial<NodeEntry>, CatalogOperation][] = [
+      [
+        "layout {}",
+        { layout: {} },
+        {
+          kind: "patchNodeLayout",
+          id: leaf,
+          key: "display",
+          write: { kind: "set", value: "flex" },
+        } as CatalogOperation,
+      ],
+      ...(
+        [
+          { responsive: {} },
+          { responsive: { tablet: {} } },
+          { responsive: { tablet: { visual: {} } } },
+        ] as Partial<NodeEntry>[]
+      ).map(
+        (field): [string, Partial<NodeEntry>, CatalogOperation] => [
+          JSON.stringify(field),
+          field,
+          {
+            kind: "patchNodeVisual",
+            id: leaf,
+            breakpoint: "tablet",
+            key: "color",
+            write: { kind: "set", value: "red" },
+          } as CatalogOperation,
+        ],
+      ),
+    ];
+    for (const [name, field, op] of cases)
+      it(name, () => {
+        const graph = freshGraph();
+        applyCatalogTransaction(
+          graph,
+          request(graph, [
+            {
+              kind: "put",
+              entry: { ...(graph.getEntry(leaf) as NodeEntry), ...field },
+            },
+          ]),
+        );
+        const before = documentState(graph);
+        const result = applyCatalogTransaction(graph, request(graph, [op]));
         applyCatalogTransaction(graph, request(graph, result.inverse, "undo"));
-      } catch (error) {
-        throw new Error(`undo refused: ${codeOf(error)}`);
-      }
+        expect(documentState(graph)).toBe(before);
+      });
+    it("an override's empty state", () => {
+      const graph = freshGraph();
+      const id = "project:definitionOverride:o1";
+      applyCatalogTransaction(
+        graph,
+        request(graph, [
+          {
+            kind: "put",
+            entry: {
+              ...graph.getEntry(graph.projectId)!,
+              overrideIds: [id],
+            } as CatalogEntry,
+          },
+          {
+            kind: "put",
+            entry: {
+              kind: "definitionOverride",
+              id,
+              targetId: "lib:definition:text",
+              defaults: {},
+              visual: {},
+              stateRules: { hover: {} },
+            } as CatalogEntry,
+          },
+        ]),
+      );
+      const before = documentState(graph);
+      const result = applyCatalogTransaction(
+        graph,
+        request(graph, [
+          {
+            kind: "patchDefinitionOverride",
+            id,
+            scope: "stateRules",
+            state: "hover",
+            key: "color",
+            write: { kind: "set", value: "red" },
+          } as CatalogOperation,
+        ]),
+      );
+      applyCatalogTransaction(graph, request(graph, result.inverse, "undo"));
       expect(documentState(graph)).toBe(before);
-    },
-  );
+    });
+  });
 });

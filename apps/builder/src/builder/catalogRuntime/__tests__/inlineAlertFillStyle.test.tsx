@@ -117,7 +117,7 @@ describe("S2 InlineAlert fillStyle", () => {
   });
 
   it("default (border): base background, the variant border, dark text", async () => {
-    const { html, painted } = await open({ variant: "info" });
+    const { html, painted } = await open({ variant: "informative" });
     expect(html).toContain('data-fill-style="border"');
     // {color.base} — white in light mode.
     expect(rgb(painted.box?.fillColor)).toEqual([255, 255, 255]);
@@ -125,7 +125,7 @@ describe("S2 InlineAlert fillStyle", () => {
 
   it("subtleFill: the variant subtle background", async () => {
     const { html, painted } = await open({
-      variant: "info",
+      variant: "informative",
       fillStyle: "subtleFill",
     });
     expect(html).toContain('data-fill-style="subtleFill"');

@@ -20,6 +20,8 @@ import {
 } from "../../../../../../packages/shared/src/catalog/runtime/inputVariable";
 import { catalogBindingQuery } from "../../../../../../packages/shared/src/catalog/runtime/viewQuery";
 import { openAdr280Preview } from "./support/adr280Harness";
+import { catalogVariableCommands } from "../../../builder/catalogRuntime/stateVariables";
+import { CatalogGraph } from "../../../../../../packages/shared/src/catalog/document/graph";
 
 /**
  * ADR-294 Phase 4 (G1 · R4) — a component's variable property on the whole Builder → Preview path:
@@ -300,6 +302,53 @@ describe("ADR-294 regression — nested input overrides", () => {
     };
     return { ...h, outer, inner, target };
   }
+
+  it("invariants F12 — the input's type change re-checks an outer instance's value for it", async () => {
+    const h = await nested();
+    // (Only the outer instance passes a value — the inner instances' own values are cleared.)
+    for (const id of [h.inner, h.J2])
+      h.run(
+        setFields({
+          targets: [{ kind: "node", id: id as NodeId }],
+          props: { role: { kind: "remove" } },
+        } as never),
+      );
+    h.run(
+      setFields({
+        targets: [h.target],
+        props: { role: { kind: "set", value: "override-value" } },
+      }),
+    );
+    const code = (run: () => unknown) => {
+      try {
+        run();
+        return undefined;
+      } catch (error) {
+        return (error as { code?: string }).code ?? String(error);
+      }
+    };
+    const graph = () => h.graph();
+    expect(
+      code(() =>
+        h.workspace.execute(
+          catalogVariableCommands.setType(
+            graph().getEntry(h.role) as never,
+            "number",
+          ),
+        ),
+      ),
+    ).toBe("PROP_TYPE_MISMATCH");
+    expect(
+      code(
+        () =>
+          new CatalogGraph(
+            JSON.parse(JSON.stringify(graph().exportDocument())),
+            graph().codeLibrary,
+          ),
+      ),
+    ).toBeUndefined();
+    h.view.unmount();
+  });
 
   it("uses the nested occurrence's literal in Canvas, Preview, rule values and view values; Undo/Redo restores it", async () => {
     const h = await nested();

@@ -296,6 +296,33 @@ describe("ADR-324 G1 — 「모아서 저장」 문서 계약", () => {
     expect(rules()).toHaveLength(8);
   });
 
+  it("invariants F11 — a raw connection op that binds the Table under a rule saving at once is refused too", async () => {
+    const { workspace, turnOn, rule, graphOf } = await open();
+    workspace.execute(
+      catalogBindingCommand([{ kind: "node", id: TABLE }], undefined),
+    );
+    rule(TABLE, "onCellsChange", [
+      { opcode: "callEndpoint", endpointId: "data:endpoint:patch" },
+    ]);
+    turnOn(ROWS);
+    // (The connection alone — not structural, so the structural check did not run.)
+    expect(
+      refusal(() =>
+        workspace.execute(() => ({
+          label: "Connect",
+          ops: [
+            {
+              kind: "setNodeBinding",
+              id: TABLE,
+              binding: { collectionId: COLLECTION, fieldMap: {} },
+            },
+          ],
+        })),
+      ),
+    ).toBe("IMMEDIATE_SAVE_RULE");
+    expect((graphOf().getEntry(TABLE) as NodeEntry).binding).toBeUndefined();
+  });
+
   it("round 3 h9 — each write connection takes its own methods: an update is never a DELETE", async () => {
     const { turnOn } = await open();
     const rows = (send: object) =>

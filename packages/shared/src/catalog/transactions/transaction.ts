@@ -1,3 +1,4 @@
+import { catalogEntryLoadRewrites } from "../document/s2PropAlignment";
 import { docCounters } from "../docCounters";
 import { catalogActionsDeep } from "../document/interactionActions";
 import type {
@@ -338,6 +339,16 @@ function ownWrite<T>(scope: object, key: string): T | undefined {
     : undefined;
 }
 
+/** An own field holding an empty object — a container a key-by-key inverse would not bring back. */
+function emptyObject(value: unknown): boolean {
+  return (
+    !!value &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    Object.keys(value).length === 0
+  );
+}
+
 function requireNode(value: CatalogEntry | undefined, id: string): NodeEntry {
   if (value?.kind !== "node")
     throw new CatalogValidationError("NODE_REQUIRED", id);
@@ -487,6 +498,16 @@ export class CatalogStage implements CatalogReader {
     }
     this.staged.set(id, value);
   }
+  /**
+   * The inverse that puts `entry` back. An undo applies a `put` with its entry checked on the spot,
+   * so a record this transaction staged earlier (an intermediate the commit never validates — a
+   * later op overwrote it) is checked now: an invalid one refuses the transaction instead of
+   * committing an edit whose undo is refused (invariants F2).
+   */
+  private inversePut(entry: CatalogEntry): CatalogOperation {
+    if (this.staged.has(entry.id)) validateCatalogEntry(entry);
+    return { kind: "put", entry };
+  }
   private applyOne(op: CatalogOperation): void {
     if (
       ![
@@ -509,7 +530,7 @@ export class CatalogStage implements CatalogReader {
       const old = this.get(entry.id);
       this.inverse.unshift(
         old
-          ? { kind: "put", entry: this.stored(old) }
+          ? this.inversePut(this.stored(old))
           : { kind: "remove", id: entry.id },
       );
       this.stage(entry.id, entry);
@@ -519,7 +540,7 @@ export class CatalogStage implements CatalogReader {
     if (op.kind === "remove") {
       const old = this.get(op.id);
       if (!old) throw new CatalogValidationError("ENTRY_NOT_FOUND", op.id);
-      this.inverse.unshift({ kind: "put", entry: this.stored(old) });
+      this.inverse.unshift(this.inversePut(this.stored(old)));
       this.stage(op.id, null);
       this.structural = true;
       return;
@@ -540,10 +561,16 @@ export class CatalogStage implements CatalogReader {
           ? (entry.stateRules[op.state!] ?? {})
           : entry[op.scope];
       const previousWrite = ownWrite(prior, op.key);
-      this.inverse.unshift({
-        ...op,
-        write: previousWrite ?? { kind: "remove" },
-      } as CatalogOperation);
+      // (An empty state the write would drop or refill: the key-by-key inverse would leave it out —
+      // invariants F7. The whole record puts it back.)
+      this.inverse.unshift(
+        op.scope === "stateRules" && emptyObject(entry.stateRules[op.state!])
+          ? this.inversePut(entry)
+          : ({
+              ...op,
+              write: previousWrite ?? { kind: "remove" },
+            } as CatalogOperation),
+      );
       const next = { ...prior } as Record<string, unknown>;
       if (op.write.kind === "remove") delete next[op.key];
       else next[op.key] = op.write;
@@ -594,10 +621,18 @@ export class CatalogStage implements CatalogReader {
             : "layout";
       const layer = node.responsive?.[op.breakpoint] ?? {};
       const prior = (layer[scope] ?? {}) as Record<string, WriteValue<unknown>>;
-      this.inverse.unshift({
-        ...op,
-        write: ownWrite(prior, op.key) ?? { kind: "remove" },
-      } as CatalogOperation);
+      // (An empty `responsive` · layer · scope is dropped by this write or by its key-by-key
+      // inverse — invariants F7. The whole record puts it back.)
+      this.inverse.unshift(
+        emptyObject(node.responsive) ||
+          emptyObject(node.responsive?.[op.breakpoint]) ||
+          emptyObject(layer[scope])
+          ? this.inversePut(this.stored(node))
+          : ({
+              ...op,
+              write: ownWrite(prior, op.key) ?? { kind: "remove" },
+            } as CatalogOperation),
+      );
       const nextScope = { ...prior };
       if (op.write.kind === "remove") delete nextScope[op.key];
       else nextScope[op.key] = op.write;
@@ -615,12 +650,17 @@ export class CatalogStage implements CatalogReader {
     }
     if (op.kind === "patchNodeLayout") {
       const prior = node.layout ?? {};
-      this.inverse.unshift({
-        ...op,
-        write: ownWrite<WriteValue<LayoutWriteValue>>(prior, op.key) ?? {
-          kind: "remove",
-        },
-      });
+      // (An empty `layout` is dropped by the key-by-key inverse — invariants F7.)
+      this.inverse.unshift(
+        emptyObject(node.layout)
+          ? this.inversePut(this.stored(node))
+          : {
+              ...op,
+              write: ownWrite<WriteValue<LayoutWriteValue>>(prior, op.key) ?? {
+                kind: "remove",
+              },
+            },
+      );
       const next = { ...prior } as Record<string, WriteValue<LayoutWriteValue>>;
       if (op.write.kind === "remove") delete next[op.key];
       else next[op.key] = op.write;
@@ -672,7 +712,7 @@ export class CatalogStage implements CatalogReader {
             "INVALID_PATCH_CLEAR",
             String(field),
           );
-      this.inverse.unshift({ kind: "put", entry: node });
+      this.inverse.unshift(this.inversePut(node));
       const key = keyOfOverride(op.override);
       const found = node.descendantOverrides.findIndex(
         (item) => keyOfOverride(item) === key,
@@ -704,7 +744,7 @@ export class CatalogStage implements CatalogReader {
       return;
     }
     const key = JSON.stringify(op.address);
-    this.inverse.unshift({ kind: "put", entry: node });
+    this.inverse.unshift(this.inversePut(node));
     const overrides = node.descendantOverrides.filter(
       (item) => keyOfOverride(item) !== key,
     );
@@ -759,26 +799,41 @@ export function applyCatalogTransaction(
       if (counting) docCounters.validatedEntries += 1;
       validateCatalogEntry(entry);
       graph.validateEntryReferences(entry, get, library, ownerOf);
+      // F3: a value the next load would rewrite is refused now (the session would show it).
+      if (catalogEntryLoadRewrites(entry, library))
+        throw new CatalogValidationError("LOAD_REWRITES_VALUE", id);
     }
     if (!structural && before.get(id)?.kind !== entry?.kind)
       throw new CatalogValidationError("LEAF_KIND_CHANGED", id);
   }
+  if (!structural) {
+    graph.validateFilterScopeDelta(staged, get);
+    graph.validateBindingDelta(staged, get);
+  }
   if (structural) {
     graph.validateStructuralDelta(staged, get, library);
-    // ADR-283 Decision 1: a rule's capability target is checked against its owner chain (a page
-    // node, not a template's) — a node moved into a template re-checks the rules naming it.
+    // Nodes that changed owner — the children a staged page · node · definition · override gained,
+    // and their subtrees — are read through their owner chain by two checks:
+    // - ADR-283 Decision 1: a rule's capability target (a page node, not a template's) — the rules
+    //   naming a moved node are checked again (a target moved to a page root too — the walk used to
+    //   start from node and definition owners only);
+    // - ADR-282 Decision 8: a node of an unlocked origin's copy may hold the library template's
+    //   bindings (`"{isQuiet}"`), accepted through its owner chain — a node holding one is checked
+    //   again, or one that left the copy would keep it and the document would not open (invariants
+    //   F13).
+    const holdsBinding = (entry: NodeEntry) =>
+      Object.values(entry.props).some(
+        (write) =>
+          write.kind === "set" &&
+          typeof write.value === "string" &&
+          /^\{[^{}]+\}$/.test(write.value),
+      );
     const rechecked = new Set<string>();
     const visited = new Set<string>();
-    // (Only what changed owner: the children a staged record gained, and their subtrees.)
     const stack = [...staged].flatMap(([id, entry]) => {
-      if (!entry || (entry.kind !== "node" && entry.kind !== "definition"))
-        return [];
+      if (!entry) return [];
       const old = before.get(id);
-      const had = new Set<string>(
-        old && (old.kind === "node" || old.kind === "definition")
-          ? ownedChildren(old)
-          : [],
-      );
+      const had = new Set<string>(old ? ownedChildren(old) : []);
       return (ownedChildren(entry) as string[]).filter(
         (child) => !had.has(child),
       );
@@ -788,7 +843,10 @@ export function applyCatalogTransaction(
       if (visited.has(id)) continue;
       visited.add(id);
       const node = get(id);
-      if (node?.kind === "node") stack.push(...ownedChildren(node));
+      if (node?.kind !== "node") continue;
+      stack.push(...ownedChildren(node));
+      if (!staged.has(id) && holdsBinding(node))
+        graph.validateEntryReferences(node, get, library, ownerOf);
       for (const referrerId of stage.referrersOf(id)) {
         if (staged.has(referrerId) || rechecked.has(referrerId)) continue;
         rechecked.add(referrerId);
