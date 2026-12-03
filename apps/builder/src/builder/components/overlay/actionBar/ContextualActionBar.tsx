@@ -114,8 +114,8 @@ const ActionBarItem = memo(function ActionBarItem({
   );
 });
 
-/** 정렬 서브메뉴 → 4×2 아이콘 popover (A1) */
-function AlignPopover({
+/** 정렬 서브메뉴 → 4×2 아이콘 popover (A1) — 같은 item 이면 다시 그리지 않는다 (ADR-330) */
+const AlignPopover = memo(function AlignPopover({
   item,
 }: {
   item: Extract<ContextMenuItem, { kind: "submenu" }>;
@@ -168,7 +168,7 @@ function AlignPopover({
       </Popover>
     </MenuTrigger>
   );
-}
+});
 
 type OptionKey = "pin" | "reset" | "hide";
 
