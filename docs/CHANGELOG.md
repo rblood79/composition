@@ -28,6 +28,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - `catalogOverrideRows.test.ts` — 루트 Fill · 자리 patch · 숨김 · 상태 · breakpoint (visual · sizing · layout) · replace 가 다 있는 instance 에서 개수 = 메뉴 행 수 (원복 RED 4건: replace · 상태 · breakpoint visual · layout 중 하나를 세지 않으면 어긋남). `phase4e8Chrome.test.tsx` — 접은 Component 절이 다른 요소에서도 접힘 (id 를 빼면 실패) · 닫힌 칸은 항목 0 · 「N changed」 → 메뉴 항목 Reset · Reset all · Push · 자리 머리글.
 - live `apps/builder/scripts/panel-popover-ring-live.mjs` 8/8 — 아이콘 · 글꼴 · Slot 넣기 칸이 열린 동안 링 · Add effect 메뉴의 칠한 행 하나 (hover 뒤 방향키에도) · 강제 색상 모드에서 방향키로 옮긴 항목 = 시스템 강조색 · 그 모드의 Overrides 「Reset」 글자 = 강조 글자색 (cascade) · 필드 고르기 메뉴는 그 화면에 연결 목록이 필요해 builder 문서의 cascade 만 (메뉴 class · 상태 속성 그대로의 요소).
 - live `apps/builder/scripts/adr262-override-push-reset-live.mjs` 20/20 — Overrides 칸 「3 changed」 · 메뉴 묶음 · 항목 하나 Reset (→ 「2 changed」) · 토스트 undo · Push (다른 instance 확인 대화상자 · Canvas = Preview) · Reset all · Canvas 오른쪽 클릭 메뉴 · 숨김 행 · 긴 목록 (16 항목 — 팝오버가 화면 안에서 스크롤, End 로 마지막 항목) · Component 절 접힘 (다른 요소 선택 · reload 뒤) · 열린 동안 칸 링 · 칠한 행 하나 (hover 뒤 방향키에도 Enter 대상 하나) · 손 커서. 스크립트 fixture 를 ADR-279 (원본 자리에 instance) 에 맞췄고, Canvas 오른쪽 클릭은 Compare Mode 의 Canvas 쪽 절반을 누른다 (왼쪽 절반은 CSS 층). `adr261-instance-property-live.mjs` 의 fixture 도 같이 맞췄다 — 그 스크립트는 1a 단계에서 따로 낡아 있다.
+
 ## [Collection 필드 key 변경 — Object 이름 열] - 2026-12-03
 
 ### Fixed
