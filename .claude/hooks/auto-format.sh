@@ -19,7 +19,8 @@ if echo "$FILE_PATH" | grep -qE '\.(ts|tsx|js|jsx|css|json|md)$'; then
   if [ -x "$PRETTIER" ]; then
     "$PRETTIER" --write "$FILE_PATH" 2>/dev/null || true
   else
-    npx prettier --write "$FILE_PATH" 2>/dev/null || true
+    # 설치본이 없으면 내려받지 않는다 (--no-install) — 의존성 없는 checkout 에서 Edit 마다 네트워크를 기다리지 않게
+    npx --no-install prettier --write "$FILE_PATH" 2>/dev/null || true
   fi
 fi
 

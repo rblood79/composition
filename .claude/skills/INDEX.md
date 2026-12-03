@@ -37,5 +37,5 @@ skill 은 자연어 발동 + `/name` 직접 호출이 가능하다 — create-ad
 | 완료 직전 검증     | CLAUDE.md §완료 기준 (live behavior 게이트) + `/review`                           |
 | 코드 리뷰          | `/review` (메인 세션) / 런타임은 `/evaluate` / ADR 은 `review-adr`                |
 | 격리 작업 공간     | worktree — `.claude/rules/git-workflow.md` §3                                     |
-| 2+ 독립 작업 병렬  | CLAUDE.md §병렬 워크플로                                                          |
+| 2+ 독립 작업 병렬  | CLAUDE.md §작업 워크플로 (대규모 작업)                                            |
 | 머지 전 정리       | `.claude/rules/git-workflow.md` (main 직접 push, web PR 금지)                     |

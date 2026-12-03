@@ -11,10 +11,11 @@ if [ -f "$CHANGELOG_PATH" ]; then
               | grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}' | head -1 || true)
   if [ -n "$last_date" ]; then
     today_epoch=$(date +%s)
-    last_epoch=$(date -j -f "%Y-%m-%d" "$last_date" +%s 2>/dev/null || echo 0)
+    # BSD (macOS) `date -j -f` 와 GNU (Linux · 클라우드 세션) `date -d` 둘 다 — 한쪽만 쓰면 다른 OS 에서 검사가 조용히 꺼진다
+    last_epoch=$(date -j -f "%Y-%m-%d" "$last_date" +%s 2>/dev/null || date -d "$last_date" +%s 2>/dev/null || echo 0)
     if [ "$last_epoch" -gt 0 ]; then
       days_diff=$(( (today_epoch - last_epoch) / 86400 ))
-      commits_since=$(git -C "$CLAUDE_PROJECT_DIR" log --since="$last_date" --oneline 2>/dev/null | wc -l | tr -d ' ')
+      commits_since=$({ git -C "$CLAUDE_PROJECT_DIR" log --since="$last_date" --oneline 2>/dev/null || true; } | wc -l | tr -d ' ')
       if [ "$days_diff" -gt 14 ] || [ "$commits_since" -gt 100 ]; then
         drift_block=$(cat <<DRIFT_EOF
 
@@ -34,7 +35,8 @@ fi
 # MEMORY.md 비대화 감시 (harness 가 인덱스 로드 시 ~24KB 초과분을 truncate → 뒷부분 항목 소실)
 #   임계 30KB 초과 시 세션 시작에 1회 경고. 비차단 — 압축 권고만.
 memory_block=""
-MEMORY_PATH="$HOME/.claude/projects/-Users-admin-work-composition/memory/MEMORY.md"
+# 프로젝트 경로에서 memory 폴더 이름을 만든다 (경로의 / 를 - 로) — 다른 checkout · worktree 에서도 맞는다
+MEMORY_PATH="$HOME/.claude/projects/$(printf '%s' "$CLAUDE_PROJECT_DIR" | tr '/' '-')/memory/MEMORY.md"
 if [ -f "$MEMORY_PATH" ]; then
   mem_bytes=$(wc -c < "$MEMORY_PATH" 2>/dev/null | tr -d ' ' || echo 0)
   if [ "$mem_bytes" -gt 30000 ]; then
@@ -53,6 +55,8 @@ fi
 
 # 로스터 (skill 목록) 는 2026-09-09 제거 — 시스템 프롬프트의 skill description · CLAUDE.md §작업 워크플로 와
 # 같은 정보였다 (PROMPT_AUDIT_2026-09 A1, 세션당 ~1k tok). 상시 컨텍스트가 계산하지 못하는 두 경고만 낸다.
+# 경고가 없으면 아무것도 내지 않는다 — 빈 태그도 매 세션 컨텍스트에 들어간다
+[ -z "${drift_block}${memory_block}" ] && exit 0
 cat <<EOF
 <composition-session-warnings>
 ${drift_block}${memory_block}

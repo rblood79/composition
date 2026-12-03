@@ -1,0 +1,1 @@
+../../.claude/rules/ssot-d1-exceptions.md

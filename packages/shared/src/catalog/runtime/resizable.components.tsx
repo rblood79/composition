@@ -2,7 +2,7 @@
  * ADR-318 Phase 2 · 3 — the Resizable Handle's interaction (a lazy chunk: the static renderer draws
  * the same box until it loads — `delegatedDom.runtime.ts` `resizablehandle`).
  *
- * D1 exception (ADR-318 breakdown §4 — the closed list, `.claude/rules/ssot-hierarchy.md` §1 D1): on
+ * D1 exception (ADR-318 breakdown §4 — the closed list, `.claude/rules/ssot-d1-exceptions.md`): on
  * the Handle element only — `role="separator"` · `aria-orientation` · `aria-valuenow` · `aria-valuemin`
  * · `aria-valuemax` · `aria-controls` · `aria-label` · `aria-disabled` · `tabIndex`; the Group axis's
  * arrows · Home · End · Enter (collapse · expand the front Panel); pointer drag and double click

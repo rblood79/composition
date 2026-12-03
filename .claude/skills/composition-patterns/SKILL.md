@@ -1,6 +1,6 @@
 ---
 name: composition-patterns
-description: Composition의 catalog runtime 상태, 레이아웃, catalog·Canvas·Preview 계약을 확인할 때 사용.
+description: Composition 코드 작업 전에 변경 영역의 정본 규칙 (SSOT · catalog runtime 상태 · Canvas · 레이아웃 · CSS 토큰 · RAC 조립 · Preview 동기화) 을 찾을 때 사용하는 색인.
 ---
 
 # Composition 코드 계약

@@ -1,5 +1,5 @@
 /**
- * ADR-327 Phase 3 — the Chart plot area's D1 exception is a closed list (`ssot-hierarchy.md` §1 「Chart
+ * ADR-327 Phase 3 — the Chart plot area's D1 exception is a closed list (`ssot-d1-exceptions.md` 「Chart
  * 표식 선택 예외」 · breakdown §6): the roles · ARIA attributes · keys · pointer handlers the shared
  * hook (`chartTargets.tsx`) writes are exactly the list's, and the two hosts write none of their own
  * beyond what they had (`aria-label` · `aria-hidden` · the tooltip's `role="status"`).
@@ -85,7 +85,9 @@ describe("ADR-327 — the Chart plot area's D1 list", () => {
     const toggles = code("legendToggles.tsx");
     expect(toggles).toContain("<ToggleButton");
     // (`aria-label` is the RAC prop — the name; `aria-pressed` comes from RAC's `isSelected`.)
-    expect(uniq(toggles.match(/(?<![-a-z])aria-[a-z]+/g))).toEqual(["aria-label"]);
+    expect(uniq(toggles.match(/(?<![-a-z])aria-[a-z]+/g))).toEqual([
+      "aria-label",
+    ]);
     expect(toggles).not.toMatch(/role=|onKey|tabIndex/);
     // (Pointer handlers only note the pointer type for the hover dimming — RAC handles the press.)
     expect(uniq(toggles.match(/on[A-Z][A-Za-z]+(?==)/g))).toEqual([

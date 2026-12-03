@@ -2,7 +2,6 @@
 description: CHANGELOG.md 자동 갱신 규칙 — 커밋/ADR Implemented 시 의무 업데이트
 paths:
   - "docs/CHANGELOG.md"
-  - "docs/CHANGELOG-*-archived.md"
 ---
 
 # CHANGELOG 관리 규칙 — 자동 업데이트 의무화
@@ -60,7 +59,7 @@ paths:
 
 **이름의 출처**: CHANGELOG.md 머리말이 선언한 대로 [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.0.0/) 의 원 규격 이름을 쓴다 (`Added / Changed / Deprecated / Removed / Fixed / Security`). `Performance` / `Tests` / `Documentation` / `Infrastructure` 는 composition 확장이다.
 
-**과거 엔트리는 다시 쓰지 않는다**: 아카이브의 2026-08-25 이전 엔트리는 구 확장 이름 (`Bug Fixes` / `Features` / `Architecture`) 을 쓴다. 그 시점의 규약이었으므로 개명하지 않는다 — CHANGELOG 는 기록이고, 사후 편집은 기록을 왜곡한다. 본문의 엔트리는 모두 위 이름을 쓴다.
+**과거 엔트리는 다시 쓰지 않는다**: CHANGELOG 는 기록이고, 사후 편집은 기록을 왜곡한다. 본문의 엔트리는 모두 위 이름을 쓴다.
 
 ### 항목 작성 규칙
 
@@ -79,7 +78,7 @@ paths:
   - 위치: `componentRulesTable.ts` Popover `sizes` · `reusableOriginLibrary.ts` Popover 제목 template · 생성 `Popover.css`
 ```
 
-## 4. 아카이빙 — 달 단위
+## 4. 달 단위 정리
 
 - 달이 바뀌면 지난달 엔트리를 지운다 — 본문에는 이번 달만 둔다. 월 중간을 쪼개지 않는다. 지난 기록은 git 이력에 있다 (아카이브 파일은 2026-12-03 사용자 결정으로 지웠다 — 현재 코드 기준이 아닌 기록은 두지 않는다)
 - **Why**: 크기 기준 (500KB) 은 지킬 수 없었다 — 2026-09 ~ 11 은 한 달 분량이 584 ~ 934KB 였고, 2026-09-09 에는 본문이 1,979KB (652 엔트리) 였다
@@ -100,7 +99,7 @@ paths:
 - ❌ 커밋 SHA / 커밋 메시지를 그대로 복붙 — 사용자 관점 요약으로 재작성
 - ❌ `v1.0.0` 같은 버전 헤더 (SemVer 미적용 프로젝트)
 - ❌ 14일 이상 drift 를 무시하고 새 엔트리만 추가 — 반드시 catch-up 블록 먼저
-- ❌ 아카이브 파일 (`CHANGELOG-*-archived.md`) 재편집
+- ❌ 지난달 엔트리를 보관 파일 (`CHANGELOG-*-archived.md` 류) 로 옮기기 — 지운다 (§4)
 - ❌ `### Breaking Changes` 를 최상단이 아닌 곳에 두기 (나머지 섹션 순서는 권장일 뿐 강제 아님)
 - ❌ 변경 이유 ("Why:") 없는 버그 수정 항목
 - ❌ 달이 바뀐 뒤에도 지난달 엔트리를 본문에 둔 채 새 달 엔트리 추가 (§4)

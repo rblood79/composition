@@ -8,7 +8,7 @@ import type { CatalogCascaderFieldProps } from "./cascader.components";
 /**
  * ADR-322 Phase 6 — a Cascader's run in a form, mounted synchronously with the field:
  *
- * - breakdown §3.1 (the closed D1 exception, `ssot-hierarchy.md` §1 D1): the form value input —
+ * - breakdown §3.1 (the closed D1 exception, `ssot-d1-exceptions.md`): the form value input —
  *   RAC `HiddenSelect`'s input — drawn when the field has a `name` (its value) or a native Form
  *   requires it (its check): one per key while it carries the value, one `""` when empty. The
  *   Form's validation way is RAC `FormContext`'s; the field's state is react-stately's (a required

@@ -172,8 +172,12 @@ if [ ! -f "$CSS_FLAG" ] && [ ! -f "$SPEC_FLAG" ]; then pass; else fail "flag 가
 
 # ---------- session-start.sh / precompact-snapshot.sh / type-check-gate.sh ----------
 printf '\n== session-start.sh · precompact-snapshot.sh · type-check-gate.sh ==\n'
-case_start "session-start → 세션 경고 블록 출력 (로스터는 2026-09-09 제거)"
-run_hook session-start.sh '{"hook_event_name":"SessionStart"}'; assert_contains '<composition-session-warnings>'
+case_start "session-start → 경고 없으면 출력 없음 (빈 블록도 컨텍스트를 먹는다, 2026-12-03)"
+run_hook session-start.sh '{"hook_event_name":"SessionStart"}'; assert_allow
+case_start "session-start → CHANGELOG drift 경고 (BSD · GNU date 둘 다)"
+printf '# CHANGELOG\n\n## [old] - 2020-01-01\n' > "$TMP/proj/docs/CHANGELOG.md"
+run_hook session-start.sh '{"hook_event_name":"SessionStart"}'; assert_contains 'CHANGELOG DRIFT'
+rm -f "$TMP/proj/docs/CHANGELOG.md"
 case_start "precompact-snapshot (SessionStart compact) → 스냅샷 헤더 출력"
 run_hook precompact-snapshot.sh '{"hook_event_name":"SessionStart","source":"compact"}'; assert_contains '=== Compact Context Snapshot ==='
 

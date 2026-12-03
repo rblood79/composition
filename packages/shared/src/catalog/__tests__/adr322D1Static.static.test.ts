@@ -43,7 +43,7 @@ describe("ADR-322 G2 — D1: the assembly's role · aria · key handler are RAC'
 });
 
 /**
- * ADR-322 G6 — the closed D1 exception (breakdown §3.1, `ssot-hierarchy.md` §1 D1): the one element
+ * ADR-322 G6 — the closed D1 exception (breakdown §3.1, `ssot-d1-exceptions.md`): the one element
  * the assembly draws itself is the form value `input`, with RAC `HiddenSelect`'s props and nothing
  * else — no role, `aria-*`, focus or key handler; no other native element.
  */

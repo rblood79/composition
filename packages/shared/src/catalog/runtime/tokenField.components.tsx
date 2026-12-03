@@ -32,7 +32,7 @@ class CatalogTokenFieldValue extends TokenFieldValue {
 /**
  * S2 체크리스트 §4.1 TokenField Phase 4 — the necessity · error state a screen reader needs, which RAC
  * TokenField does not carry (`AriaTokenFieldProps` has no `isRequired` · validation, its TokenInput
- * passes on no `aria-*` prop). D1 exception (사용자 결정 2026-11-23, `ssot-hierarchy.md` §1): the
+ * passes on no `aria-*` prop). D1 exception (사용자 결정 2026-11-23, `ssot-d1-exceptions.md`): the
  * TokenInput (`role="textbox"`) gets `aria-required` · `aria-invalid` by ref, and the error text is
  * named by RAC's own `aria-describedby` (`useField` joins it to the description's).
  */

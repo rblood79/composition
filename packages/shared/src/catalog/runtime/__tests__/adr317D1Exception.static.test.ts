@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * ADR-317 G6 — the Table cell selection's D1 exception (`.claude/rules/ssot-hierarchy.md` §1 「Table
+ * ADR-317 G6 — the Table cell selection's D1 exception (`.claude/rules/ssot-d1-exceptions.md` 「Table
  * 칸 범위 선택 예외」, ADR-315 Phase 6 + the ADR-317 widening — list 정본 ADR-317 breakdown §4) and
  * the module that implements it (`tableCellSelection.ts` — the lazy chunk): the events it listens
  * to, the keys it handles and the ARIA it writes are exactly the listed ones, and each is named in
@@ -15,7 +15,7 @@ const source = readFileSync(
   "utf8",
 );
 const rule = readFileSync(
-  resolve(repo, ".claude/rules/ssot-hierarchy.md"),
+  resolve(repo, ".claude/rules/ssot-d1-exceptions.md"),
   "utf8",
 );
 /** The rule's Table exception paragraph (ADR-315 Phase 6 · ADR-317 widening). */
