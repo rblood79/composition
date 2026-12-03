@@ -14,7 +14,13 @@ export {
   snapshotDocCounters,
 } from "../../../../../packages/shared/src/catalog/docCounters";
 
-if (process.env.NODE_ENV === "development" && typeof window !== "undefined")
+// ADR-330: 하니스 production 빌드도 핸들을 둔다 — 패널 카운터 (`panelCounters.ts`) 만 그 빌드에서 센다
+// (shared 문서 층 카운터는 dev 게이트라 그 빌드에서는 0).
+if (
+  (process.env.NODE_ENV === "development" ||
+    import.meta.env.VITE_COMPOSITION_HARNESS === "1") &&
+  typeof window !== "undefined"
+)
   (
     window as unknown as {
       __composition_DOC_COUNTERS__?: {

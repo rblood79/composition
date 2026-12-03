@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "recorderSha256": "ea9cf64582c7c1fcba32bd7c3157973850bfd358081d7f4cdb4a98f122f57c60",
-  "generatedAt": "2026-11-26",
-  "head": "96a6f0479a077ada69851e6ac58718d4fa388b45",
+  "recorderSha256": "ad394f470bfd90181ad32fd1c83a36ecfa3f28d5d73aa60f8a643aeffbdd3ef9",
+  "generatedAt": "2026-12-03",
+  "head": "5ade0bf48637b8ffd5626ba40e2b621689d4d99b",
   "band": 1.05,
   "minSlack": 2,
   "runs": {
@@ -245,6 +245,25 @@
         "--classes",
         "theme-switch"
       ]
+    },
+    "60:many-pages22": {
+      "classes": [
+        "select",
+        "multi-select-edit"
+      ],
+      "args": [
+        "--lane",
+        "frame",
+        "--seed-count",
+        "60",
+        "--fixed-inputs",
+        "--fixture-kind",
+        "many-pages",
+        "--pages",
+        "22",
+        "--classes",
+        "select,multi-select-edit"
+      ]
     }
   },
   "seeds": {
@@ -262,6 +281,7 @@
           "caches.paintPool.misses": 1,
           "caches.paragraph.hits": 0,
           "caches.paragraph.misses": 0,
+          "doc.actionBarRenders": 31,
           "doc.affectedCalls": 0,
           "doc.affectedResult": 0,
           "doc.affectedSubtree": 0,
@@ -276,6 +296,7 @@
           "doc.editContractIncludes": 0,
           "doc.htmlIdProbes": 62,
           "doc.layersGatedChecked": 0,
+          "doc.layersPanelRenders": 31,
           "doc.layersRebuilds": 0,
           "doc.layersRenameChecked": 0,
           "doc.layersRowsBuilt": 0,
@@ -289,6 +310,7 @@
           "doc.opsCloneBytes": 0,
           "doc.overrideDependentsScanned": 0,
           "doc.paintedNodeCalls": 0,
+          "doc.panelSectionMounts": 165,
           "doc.paragraphBuilds": 0,
           "doc.persistStringifyBytes": 0,
           "doc.readCompareBytes": 0,
@@ -308,7 +330,7 @@
           "doc.steps": 0,
           "doc.themeStateComputed": 0,
           "doc.validatedEntries": 0,
-          "domMutations.attributes": 196,
+          "domMutations.attributes": 464,
           "domMutations.characterData": 31,
           "engine.intrinsicMeasureMiss": 0,
           "engine.solveVisits": 0,
@@ -441,8 +463,6 @@
           "render.warmCandidatesScanned": 0,
           "render.warmCandidatesSorted": 0,
           "render.warmPassRebuilt": 0,
-          "v8.fn.src/builder/catalogRuntime/react.tsx#(anonymous)": 2028,
-          "v8.fn.src/builder/catalogRuntime/react.tsx#useCatalogWorkspace": 2248,
           "v8.fn.src/builder/catalogRuntime/readModel.ts#read": 3420,
           "v8.fn.src/builder/catalogRuntime/readModel.ts#rowsCompute": 1830,
           "v8.fn.src/builder/catalogRuntime/readModel.ts#rowsKey": 1830,
@@ -450,27 +470,34 @@
           "v8.fn.src/builder/catalogRuntime/workspace.ts#get root": 3144,
           "v8.fn.src/builder/catalogRuntime/workspace.ts#isElementRecord": 2400,
           "v8.fn.src/catalog/commands/structure.ts#(anonymous)": 1800,
-          "v8.fn.src/catalog/document/graph.ts#get library": 2475,
-          "v8.fn.src/catalog/document/graph.ts#getEntry": 6135,
           "v8.fn.src/catalog/document/graph.ts#ownerOf": 2910,
-          "v8.fn.src/catalog/document/library.ts#get": 2610,
           "v8.fn.src/catalog/runtime/compositionRoot.ts#get domInputs": 2795,
-          "v8.fn.src/catalog/runtime/controller.ts#current": 4436,
-          "v8.fn.src/catalog/runtime/controller.ts#get graph": 3428,
           "warmAfter.pictureWarmRecorded": 0,
           "warmAfter.warmCandidatesScanned": 0,
           "warmAfter.warmCandidatesSorted": 0,
           "warmAfter.warmPassRebuilt": 0
         },
         "B": {
-          "cdp.LayoutCount": 136,
-          "cdp.RecalcStyleCount": 172,
-          "domMutations.childList": 472,
-          "reactRenderMeasures": 6873,
-          "v8.app": 173066,
-          "v8.fn.src/builder/components/property/PropertySelect.components.tsx#(anonymous)": 1739,
-          "v8.fn.src/i18n/I18nProvider.tsx#(anonymous)": 2281
-        }
+          "cdp.LayoutCount": 164,
+          "cdp.RecalcStyleCount": 208,
+          "domMutations.childList": 535,
+          "reactRenderMeasures": 7735,
+          "v8.app": 178663,
+          "v8.fn.src/builder/catalogRuntime/react.tsx#(anonymous)": 2097,
+          "v8.fn.src/builder/catalogRuntime/react.tsx#useCatalogWorkspace": 2288,
+          "v8.fn.src/builder/components/property/PropertySelect.components.tsx#(anonymous)": 1850,
+          "v8.fn.src/catalog/document/graph.ts#get library": 2544,
+          "v8.fn.src/catalog/document/graph.ts#getEntry": 6294,
+          "v8.fn.src/catalog/document/library.ts#get": 2679,
+          "v8.fn.src/catalog/runtime/controller.ts#current": 4528,
+          "v8.fn.src/catalog/runtime/controller.ts#get graph": 3497,
+          "v8.fn.src/i18n/I18nProvider.tsx#(anonymous)": 2298
+        },
+        "required": [
+          "doc.actionBarRenders",
+          "doc.layersPanelRenders",
+          "doc.panelSectionMounts"
+        ]
       },
       "edit": {
         "A": {
@@ -486,6 +513,7 @@
           "caches.paintPool.misses": 0,
           "caches.paragraph.hits": 0,
           "caches.paragraph.misses": 0,
+          "doc.actionBarRenders": 16,
           "doc.affectedCalls": 16,
           "doc.affectedResult": 48,
           "doc.affectedSubtree": 0,
@@ -500,12 +528,13 @@
           "doc.editContractIncludes": 0,
           "doc.htmlIdProbes": 0,
           "doc.layersGatedChecked": 0,
+          "doc.layersPanelRenders": 0,
           "doc.layersRebuilds": 0,
           "doc.layersRenameChecked": 16,
           "doc.layersRowsBuilt": 0,
           "doc.layoutQueryCalls": 109,
           "doc.layoutQueryHandles": 141,
-          "doc.libraryVisualCalls": 76,
+          "doc.libraryVisualCalls": 92,
           "doc.measureKeySerializations": 0,
           "doc.measureSourceCalls": 0,
           "doc.menuDryRuns": 0,
@@ -513,6 +542,7 @@
           "doc.opsCloneBytes": 7216,
           "doc.overrideDependentsScanned": 0,
           "doc.paintedNodeCalls": 15,
+          "doc.panelSectionMounts": 0,
           "doc.paragraphBuilds": 0,
           "doc.persistStringifyBytes": 7872,
           "doc.readCompareBytes": 0,
@@ -667,34 +697,39 @@
           "render.warmPassRebuilt": 0,
           "v8.fn.src/builder/workspace/canvas/wasm-bindings/engine-pkg/engine_bg.js#getDataViewMemory0": 496,
           "v8.fn.src/catalog/document/graph.ts#get": 528,
-          "v8.fn.src/catalog/document/graph.ts#get library": 1201,
-          "v8.fn.src/catalog/document/graph.ts#getDefinition": 796,
-          "v8.fn.src/catalog/document/graph.ts#getEntry": 638,
+          "v8.fn.src/catalog/document/graph.ts#get library": 1249,
+          "v8.fn.src/catalog/document/graph.ts#get revision": 442,
+          "v8.fn.src/catalog/document/graph.ts#getDefinition": 812,
+          "v8.fn.src/catalog/document/graph.ts#getEntry": 718,
           "v8.fn.src/catalog/document/graph.ts#tokenRefs": 1232,
-          "v8.fn.src/catalog/document/library.ts#get": 1170,
+          "v8.fn.src/catalog/document/library.ts#get": 1250,
           "v8.fn.src/catalog/resolution/resolver.ts#lookupDefinition": 704,
-          "v8.fn.src/catalog/resolution/resolver.ts#tokenRefOf": 432,
-          "v8.fn.src/catalog/runtime/boxModel.ts#length": 1422,
+          "v8.fn.src/catalog/runtime/boxModel.ts#(anonymous)": 948,
+          "v8.fn.src/catalog/runtime/boxModel.ts#length": 2054,
           "v8.fn.src/catalog/runtime/boxModel.ts#read": 720,
           "v8.fn.src/catalog/runtime/boxModel.ts#text": 640,
-          "v8.fn.src/catalog/runtime/compositionRoot.ts#get": 752,
-          "v8.fn.src/catalog/runtime/compositionRoot.ts#typeOf": 5500,
-          "v8.fn.src/catalog/runtime/containerLayer.ts#(anonymous)": 1577,
-          "v8.fn.src/catalog/runtime/containerLayer.ts#mentions": 440,
-          "v8.fn.src/catalog/runtime/controller.ts#current": 1075,
-          "v8.fn.src/catalog/runtime/controller.ts#get graph": 1043,
+          "v8.fn.src/catalog/runtime/compositionRoot.ts#get": 1152,
+          "v8.fn.src/catalog/runtime/compositionRoot.ts#typeOf": 8330,
+          "v8.fn.src/catalog/runtime/containerLayer.ts#(anonymous)": 1591,
+          "v8.fn.src/catalog/runtime/controller.ts#current": 1219,
+          "v8.fn.src/catalog/runtime/controller.ts#get graph": 1187,
           "warmAfter.pictureWarmRecorded": 0,
           "warmAfter.warmCandidatesScanned": 62,
           "warmAfter.warmCandidatesSorted": 0,
           "warmAfter.warmPassRebuilt": 1
         },
         "B": {
-          "cdp.LayoutCount": 20,
-          "cdp.RecalcStyleCount": 20,
+          "cdp.LayoutCount": 29,
+          "cdp.RecalcStyleCount": 30,
           "domMutations.childList": 32,
-          "reactRenderMeasures": 596,
-          "v8.app": 67203
-        }
+          "reactRenderMeasures": 603,
+          "v8.app": 76593
+        },
+        "required": [
+          "doc.actionBarRenders",
+          "doc.layersPanelRenders",
+          "doc.panelSectionMounts"
+        ]
       },
       "page-switch": {
         "A": {
@@ -708,6 +743,7 @@
           "caches.paintPool.misses": 0,
           "caches.paragraph.hits": 0,
           "caches.paragraph.misses": 0,
+          "doc.actionBarRenders": 11,
           "doc.affectedCalls": 0,
           "doc.affectedResult": 0,
           "doc.affectedSubtree": 0,
@@ -722,6 +758,7 @@
           "doc.editContractIncludes": 0,
           "doc.htmlIdProbes": 0,
           "doc.layersGatedChecked": 0,
+          "doc.layersPanelRenders": 10,
           "doc.layersRebuilds": 10,
           "doc.layersRenameChecked": 0,
           "doc.layersRowsBuilt": 10,
@@ -735,6 +772,7 @@
           "doc.opsCloneBytes": 0,
           "doc.overrideDependentsScanned": 0,
           "doc.paintedNodeCalls": 0,
+          "doc.panelSectionMounts": 10,
           "doc.paragraphBuilds": 0,
           "doc.persistStringifyBytes": 0,
           "doc.readCompareBytes": 0,
@@ -891,17 +929,17 @@
           "v8.fn.src/builder/catalogRuntime/react.tsx#(anonymous)": 263,
           "v8.fn.src/builder/catalogRuntime/react.tsx#useCatalogWorkspace": 184,
           "v8.fn.src/builder/catalogRuntime/session.ts#getSnapshot": 703,
-          "v8.fn.src/builder/components/overlay/CommandPalette.tsx#(anonymous)": 213,
-          "v8.fn.src/builder/components/overlay/CommandPalette.tsx#hintKeyFor": 186,
+          "v8.fn.src/builder/components/overlay/CommandPalette.tsx#(anonymous)": 216,
+          "v8.fn.src/builder/components/overlay/CommandPalette.tsx#hintKeyFor": 189,
           "v8.fn.src/builder/hooks/useActiveScope.ts#(anonymous)": 378,
-          "v8.fn.src/builder/hooks/useActiveScope.ts#matchesScope": 162,
-          "v8.fn.src/builder/hooks/useKeyboardShortcutsRegistry.ts#(anonymous)": 122,
-          "v8.fn.src/builder/hooks/useKeyboardShortcutsRegistry.ts#formatShortcut": 187,
-          "v8.fn.src/builder/hooks/useKeyboardShortcutsRegistry.ts#formatShortcutKey": 187,
+          "v8.fn.src/builder/hooks/useActiveScope.ts#matchesScope": 165,
+          "v8.fn.src/builder/hooks/useKeyboardShortcutsRegistry.ts#(anonymous)": 123,
+          "v8.fn.src/builder/hooks/useKeyboardShortcutsRegistry.ts#formatShortcut": 190,
+          "v8.fn.src/builder/hooks/useKeyboardShortcutsRegistry.ts#formatShortcutKey": 190,
           "v8.fn.src/builder/layout/panelWorkspaceLayoutCoordinator.ts#get": 198,
           "v8.fn.src/catalog/runtime/controller.ts#current": 187,
           "v8.fn.src/catalog/runtime/controller.ts#get graph": 166,
-          "v8.fn.src/i18n/I18nProvider.tsx#(anonymous)": 513,
+          "v8.fn.src/i18n/I18nProvider.tsx#(anonymous)": 516,
           "v8.fn.src/i18n/useI18n.ts#useI18n": 140,
           "warmAfter.pictureWarmRecorded": 0,
           "warmAfter.warmCandidatesScanned": 0,
@@ -910,11 +948,16 @@
         },
         "B": {
           "cdp.LayoutCount": 51,
-          "cdp.RecalcStyleCount": 144,
+          "cdp.RecalcStyleCount": 147,
           "domMutations.childList": 50,
-          "reactRenderMeasures": 1465,
-          "v8.app": 17307
-        }
+          "reactRenderMeasures": 1467,
+          "v8.app": 17189
+        },
+        "required": [
+          "doc.actionBarRenders",
+          "doc.layersPanelRenders",
+          "doc.panelSectionMounts"
+        ]
       },
       "panel-toggle": {
         "A": {
@@ -928,6 +971,7 @@
           "caches.paintPool.misses": 0,
           "caches.paragraph.hits": 0,
           "caches.paragraph.misses": 0,
+          "doc.actionBarRenders": 10,
           "doc.affectedCalls": 0,
           "doc.affectedResult": 0,
           "doc.affectedSubtree": 0,
@@ -942,6 +986,7 @@
           "doc.editContractIncludes": 0,
           "doc.htmlIdProbes": 0,
           "doc.layersGatedChecked": 0,
+          "doc.layersPanelRenders": 5,
           "doc.layersRebuilds": 0,
           "doc.layersRenameChecked": 0,
           "doc.layersRowsBuilt": 0,
@@ -955,6 +1000,7 @@
           "doc.opsCloneBytes": 0,
           "doc.overrideDependentsScanned": 0,
           "doc.paintedNodeCalls": 0,
+          "doc.panelSectionMounts": 10,
           "doc.paragraphBuilds": 0,
           "doc.persistStringifyBytes": 0,
           "doc.readCompareBytes": 0,
@@ -1105,9 +1151,8 @@
           "render.warmCandidatesScanned": 0,
           "render.warmCandidatesSorted": 0,
           "render.warmPassRebuilt": 0,
-          "v8.app": 36959,
           "v8.fn.src/builder/hooks/useActiveScope.ts#(anonymous)": 558,
-          "v8.fn.src/builder/hooks/useKeyboardShortcutsRegistry.ts#(anonymous)": 1150,
+          "v8.fn.src/builder/hooks/useKeyboardShortcutsRegistry.ts#(anonymous)": 1170,
           "v8.fn.src/builder/layout/PanelWorkspace.tsx#(anonymous)": 470,
           "v8.fn.src/builder/layout/PanelWorkspace.tsx#frameFocusRank": 470,
           "v8.fn.src/builder/layout/PanelWorkspace.tsx#panelBelongsToMultiPanelCluster": 470,
@@ -1125,10 +1170,16 @@
         },
         "B": {
           "cdp.LayoutCount": 35,
-          "cdp.RecalcStyleCount": 215,
+          "cdp.RecalcStyleCount": 211,
           "domMutations.childList": 80,
-          "reactRenderMeasures": 2663
-        }
+          "reactRenderMeasures": 2666,
+          "v8.app": 37014
+        },
+        "required": [
+          "doc.actionBarRenders",
+          "doc.layersPanelRenders",
+          "doc.panelSectionMounts"
+        ]
       },
       "drag": {
         "A": {
@@ -1144,6 +1195,7 @@
           "caches.paintPool.misses": 0,
           "caches.paragraph.hits": 0,
           "caches.paragraph.misses": 1,
+          "doc.actionBarRenders": 2,
           "doc.affectedCalls": 1,
           "doc.affectedResult": 3,
           "doc.affectedSubtree": 0,
@@ -1158,12 +1210,13 @@
           "doc.editContractIncludes": 0,
           "doc.htmlIdProbes": 31,
           "doc.layersGatedChecked": 0,
+          "doc.layersPanelRenders": 0,
           "doc.layersRebuilds": 0,
           "doc.layersRenameChecked": 1,
           "doc.layersRowsBuilt": 0,
           "doc.layoutQueryCalls": 12,
           "doc.layoutQueryHandles": 18,
-          "doc.libraryVisualCalls": 3,
+          "doc.libraryVisualCalls": 4,
           "doc.measureKeySerializations": 5,
           "doc.measureSourceCalls": 0,
           "doc.menuDryRuns": 3,
@@ -1171,6 +1224,7 @@
           "doc.opsCloneBytes": 232,
           "doc.overrideDependentsScanned": 0,
           "doc.paintedNodeCalls": 1,
+          "doc.panelSectionMounts": 0,
           "doc.paragraphBuilds": 0,
           "doc.persistStringifyBytes": 477,
           "doc.readCompareBytes": 483,
@@ -1190,7 +1244,6 @@
           "doc.steps": 1,
           "doc.themeStateComputed": 0,
           "doc.validatedEntries": 1,
-          "domMutations.attributes": 372,
           "domMutations.characterData": 3,
           "engine.intrinsicMeasureMiss": 0,
           "engine.solveVisits": 65,
@@ -1348,11 +1401,17 @@
         },
         "B": {
           "cdp.LayoutCount": 3,
-          "cdp.RecalcStyleCount": 221,
+          "cdp.RecalcStyleCount": 206,
+          "domMutations.attributes": 371,
           "domMutations.childList": 2,
-          "reactRenderMeasures": 286,
-          "v8.app": 1241238
-        }
+          "reactRenderMeasures": 290,
+          "v8.app": 1266105
+        },
+        "required": [
+          "doc.actionBarRenders",
+          "doc.layersPanelRenders",
+          "doc.panelSectionMounts"
+        ]
       },
       "select-spread": {
         "A": {
@@ -1366,6 +1425,7 @@
           "caches.paintPool.misses": 0,
           "caches.paragraph.hits": 0,
           "caches.paragraph.misses": 0,
+          "doc.actionBarRenders": 31,
           "doc.affectedCalls": 0,
           "doc.affectedResult": 0,
           "doc.affectedSubtree": 0,
@@ -1380,6 +1440,7 @@
           "doc.editContractIncludes": 0,
           "doc.htmlIdProbes": 31,
           "doc.layersGatedChecked": 0,
+          "doc.layersPanelRenders": 31,
           "doc.layersRebuilds": 0,
           "doc.layersRenameChecked": 0,
           "doc.layersRowsBuilt": 0,
@@ -1393,6 +1454,7 @@
           "doc.opsCloneBytes": 0,
           "doc.overrideDependentsScanned": 0,
           "doc.paintedNodeCalls": 0,
+          "doc.panelSectionMounts": 98,
           "doc.paragraphBuilds": 0,
           "doc.persistStringifyBytes": 0,
           "doc.readCompareBytes": 0,
@@ -1412,7 +1474,7 @@
           "doc.steps": 0,
           "doc.themeStateComputed": 0,
           "doc.validatedEntries": 0,
-          "domMutations.attributes": 136,
+          "domMutations.attributes": 1424,
           "domMutations.characterData": 12,
           "engine.intrinsicMeasureMiss": 0,
           "engine.solveVisits": 0,
@@ -1545,8 +1607,7 @@
           "render.warmCandidatesScanned": 0,
           "render.warmCandidatesSorted": 0,
           "render.warmPassRebuilt": 0,
-          "v8.fn.src/builder/catalogRuntime/react.tsx#(anonymous)": 2028,
-          "v8.fn.src/builder/catalogRuntime/react.tsx#useCatalogWorkspace": 2230,
+          "v8.fn.src/builder/catalogRuntime/react.tsx#(anonymous)": 2118,
           "v8.fn.src/builder/catalogRuntime/readModel.ts#read": 3510,
           "v8.fn.src/builder/catalogRuntime/readModel.ts#rowsCompute": 1920,
           "v8.fn.src/builder/catalogRuntime/readModel.ts#rowsKey": 1920,
@@ -1554,26 +1615,32 @@
           "v8.fn.src/builder/catalogRuntime/workspace.ts#get root": 3324,
           "v8.fn.src/builder/catalogRuntime/workspace.ts#isElementRecord": 2580,
           "v8.fn.src/catalog/commands/structure.ts#(anonymous)": 1800,
-          "v8.fn.src/catalog/document/graph.ts#get library": 2422,
-          "v8.fn.src/catalog/document/graph.ts#getEntry": 6102,
+          "v8.fn.src/catalog/document/graph.ts#get library": 2512,
+          "v8.fn.src/catalog/document/graph.ts#getEntry": 6278,
           "v8.fn.src/catalog/document/graph.ts#ownerOf": 2970,
-          "v8.fn.src/catalog/document/library.ts#get": 2517,
+          "v8.fn.src/catalog/document/library.ts#get": 2607,
           "v8.fn.src/catalog/runtime/compositionRoot.ts#get domInputs": 2975,
-          "v8.fn.src/catalog/runtime/controller.ts#current": 4206,
-          "v8.fn.src/catalog/runtime/controller.ts#get graph": 3495,
+          "v8.fn.src/catalog/runtime/controller.ts#current": 4326,
+          "v8.fn.src/catalog/runtime/controller.ts#get graph": 3585,
           "warmAfter.pictureWarmRecorded": 0,
           "warmAfter.warmCandidatesScanned": 0,
           "warmAfter.warmCandidatesSorted": 0,
           "warmAfter.warmPassRebuilt": 0
         },
         "B": {
-          "cdp.LayoutCount": 107,
-          "cdp.RecalcStyleCount": 164,
-          "domMutations.childList": 276,
-          "reactRenderMeasures": 6422,
-          "v8.app": 162664,
-          "v8.fn.src/i18n/I18nProvider.tsx#(anonymous)": 1668
-        }
+          "cdp.LayoutCount": 138,
+          "cdp.RecalcStyleCount": 176,
+          "domMutations.childList": 746,
+          "reactRenderMeasures": 9278,
+          "v8.app": 172124,
+          "v8.fn.src/builder/catalogRuntime/react.tsx#useCatalogWorkspace": 2304,
+          "v8.fn.src/i18n/I18nProvider.tsx#(anonymous)": 1670
+        },
+        "required": [
+          "doc.actionBarRenders",
+          "doc.layersPanelRenders",
+          "doc.panelSectionMounts"
+        ]
       }
     },
     "600": {
@@ -1590,6 +1657,7 @@
           "caches.paintPool.misses": 1,
           "caches.paragraph.hits": 0,
           "caches.paragraph.misses": 0,
+          "doc.actionBarRenders": 31,
           "doc.affectedCalls": 0,
           "doc.affectedResult": 0,
           "doc.affectedSubtree": 0,
@@ -1604,6 +1672,7 @@
           "doc.editContractIncludes": 0,
           "doc.htmlIdProbes": 602,
           "doc.layersGatedChecked": 0,
+          "doc.layersPanelRenders": 31,
           "doc.layersRebuilds": 0,
           "doc.layersRenameChecked": 0,
           "doc.layersRowsBuilt": 0,
@@ -1617,6 +1686,7 @@
           "doc.opsCloneBytes": 0,
           "doc.overrideDependentsScanned": 0,
           "doc.paintedNodeCalls": 0,
+          "doc.panelSectionMounts": 165,
           "doc.paragraphBuilds": 0,
           "doc.persistStringifyBytes": 0,
           "doc.readCompareBytes": 0,
@@ -1636,7 +1706,6 @@
           "doc.steps": 0,
           "doc.themeStateComputed": 0,
           "doc.validatedEntries": 0,
-          "domMutations.attributes": 196,
           "domMutations.characterData": 31,
           "engine.intrinsicMeasureMiss": 0,
           "engine.solveVisits": 0,
@@ -1775,11 +1844,17 @@
           "warmAfter.warmPassRebuilt": 0
         },
         "B": {
-          "cdp.LayoutCount": 137,
-          "cdp.RecalcStyleCount": 173,
-          "domMutations.childList": 472,
-          "reactRenderMeasures": 6633
-        }
+          "cdp.LayoutCount": 163,
+          "cdp.RecalcStyleCount": 235,
+          "domMutations.attributes": 468,
+          "domMutations.childList": 543,
+          "reactRenderMeasures": 7533
+        },
+        "required": [
+          "doc.actionBarRenders",
+          "doc.layersPanelRenders",
+          "doc.panelSectionMounts"
+        ]
       },
       "edit": {
         "A": {
@@ -1795,6 +1870,7 @@
           "caches.paintPool.misses": 0,
           "caches.paragraph.hits": 0,
           "caches.paragraph.misses": 0,
+          "doc.actionBarRenders": 16,
           "doc.affectedCalls": 16,
           "doc.affectedResult": 48,
           "doc.affectedSubtree": 0,
@@ -1809,12 +1885,13 @@
           "doc.editContractIncludes": 0,
           "doc.htmlIdProbes": 0,
           "doc.layersGatedChecked": 0,
+          "doc.layersPanelRenders": 0,
           "doc.layersRebuilds": 0,
           "doc.layersRenameChecked": 16,
           "doc.layersRowsBuilt": 0,
           "doc.layoutQueryCalls": 109,
           "doc.layoutQueryHandles": 141,
-          "doc.libraryVisualCalls": 76,
+          "doc.libraryVisualCalls": 92,
           "doc.measureKeySerializations": 0,
           "doc.measureSourceCalls": 0,
           "doc.menuDryRuns": 0,
@@ -1822,6 +1899,7 @@
           "doc.opsCloneBytes": 7216,
           "doc.overrideDependentsScanned": 0,
           "doc.paintedNodeCalls": 15,
+          "doc.panelSectionMounts": 0,
           "doc.paragraphBuilds": 0,
           "doc.persistStringifyBytes": 7872,
           "doc.readCompareBytes": 0,
@@ -1980,22 +2058,26 @@
           "warmAfter.warmPassRebuilt": 1
         },
         "B": {
-          "cdp.LayoutCount": 19,
-          "cdp.RecalcStyleCount": 19,
+          "cdp.LayoutCount": 27,
+          "cdp.RecalcStyleCount": 31,
           "domMutations.childList": 32,
-          "reactRenderMeasures": 596
-        }
+          "reactRenderMeasures": 601
+        },
+        "required": [
+          "doc.actionBarRenders",
+          "doc.layersPanelRenders",
+          "doc.panelSectionMounts"
+        ]
       },
       "zoom": {
         "A": {
-          "caches.contentSurface.missReasons.coverage-refresh": 28,
-          "caches.contentSurface.missReasons.zoom-refresh": 21,
           "caches.dragSubtreePicture.hits": 0,
           "caches.dragSubtreePicture.misses": 0,
           "caches.nodePicture.misses": 0,
           "caches.paintPool.misses": 0,
           "caches.paragraph.hits": 0,
           "caches.paragraph.misses": 0,
+          "doc.actionBarRenders": 0,
           "doc.affectedCalls": 0,
           "doc.affectedResult": 0,
           "doc.affectedSubtree": 0,
@@ -2010,6 +2092,7 @@
           "doc.editContractIncludes": 0,
           "doc.htmlIdProbes": 0,
           "doc.layersGatedChecked": 0,
+          "doc.layersPanelRenders": 0,
           "doc.layersRebuilds": 0,
           "doc.layersRenameChecked": 0,
           "doc.layersRowsBuilt": 0,
@@ -2023,6 +2106,7 @@
           "doc.opsCloneBytes": 0,
           "doc.overrideDependentsScanned": 0,
           "doc.paintedNodeCalls": 0,
+          "doc.panelSectionMounts": 0,
           "doc.paragraphBuilds": 0,
           "doc.persistStringifyBytes": 0,
           "doc.readCompareBytes": 0,
@@ -2046,8 +2130,6 @@
           "engine.intrinsicMeasureMiss": 0,
           "engine.solveVisits": 0,
           "perfLabels.input.viewport.wheel-zoom": 180,
-          "perfLabels.render.skia.flush.main": 153,
-          "perfLabels.render.skia.overlay": 153,
           "render.bufferProxyReads": 0,
           "render.bufferSegmentsPeak": 0,
           "render.cameraJumpFrames": 0,
@@ -2055,7 +2137,6 @@
           "render.contentDamageRenders": 0,
           "render.contentRecordedElements": 0,
           "render.contentRecordedText": 0,
-          "render.contentRedrawsOutOfPad": 28,
           "render.contentTouchedMax": 74,
           "render.damageTouchedElements": 0,
           "render.execCulledJumped": 0,
@@ -2168,19 +2249,24 @@
           "warmAfter.warmPassRebuilt": 0
         },
         "B": {
-          "caches.contentSurface.hits": 104,
-          "caches.contentSurface.missReasons.cleanup": 1,
+          "caches.contentSurface.hits": 109,
+          "caches.contentSurface.missReasons.cleanup": 6,
+          "caches.contentSurface.missReasons.coverage-refresh": 28,
+          "caches.contentSurface.missReasons.zoom-refresh": 21,
           "caches.contentSurface.misses": 50,
           "caches.nodePicture.hits": 3218,
           "caches.paintPool.hits": 50,
-          "cdp.LayoutCount": 459,
-          "cdp.RecalcStyleCount": 537,
-          "domMutations.attributes": 2586,
+          "cdp.LayoutCount": 462,
+          "cdp.RecalcStyleCount": 543,
+          "domMutations.attributes": 2606,
           "domMutations.childList": 0,
           "perfLabels.render.skia.flush.content": 50,
+          "perfLabels.render.skia.flush.main": 154,
+          "perfLabels.render.skia.overlay": 154,
           "perfLabels.render.skia.record.content": 50,
           "reactRenderMeasures": 0,
           "render.contentFullRenders": 50,
+          "render.contentRedrawsOutOfPad": 28,
           "render.contentTouchedElements": 3218,
           "render.execCalls": 50,
           "render.execPictureJumped": 3218,
@@ -2188,12 +2274,17 @@
           "render.execVisited": 6578,
           "render.propertyNodeReads": 50,
           "render.spanCursorSteps": 19212,
-          "render.spatialCellsVisited": 2932,
+          "render.spatialCellsVisited": 2957,
           "render.spatialItemsVisited": 10294,
           "render.spatialQueries": 50,
           "render.spatialResults": 3218,
           "render.viewportSequences": 50
-        }
+        },
+        "required": [
+          "doc.actionBarRenders",
+          "doc.layersPanelRenders",
+          "doc.panelSectionMounts"
+        ]
       },
       "select-spread": {
         "A": {
@@ -2207,6 +2298,7 @@
           "caches.paintPool.misses": 0,
           "caches.paragraph.hits": 0,
           "caches.paragraph.misses": 0,
+          "doc.actionBarRenders": 31,
           "doc.affectedCalls": 0,
           "doc.affectedResult": 0,
           "doc.affectedSubtree": 0,
@@ -2221,6 +2313,7 @@
           "doc.editContractIncludes": 0,
           "doc.htmlIdProbes": 602,
           "doc.layersGatedChecked": 0,
+          "doc.layersPanelRenders": 31,
           "doc.layersRebuilds": 0,
           "doc.layersRenameChecked": 0,
           "doc.layersRowsBuilt": 0,
@@ -2234,6 +2327,7 @@
           "doc.opsCloneBytes": 0,
           "doc.overrideDependentsScanned": 0,
           "doc.paintedNodeCalls": 0,
+          "doc.panelSectionMounts": 98,
           "doc.paragraphBuilds": 0,
           "doc.persistStringifyBytes": 0,
           "doc.readCompareBytes": 0,
@@ -2253,7 +2347,7 @@
           "doc.steps": 0,
           "doc.themeStateComputed": 0,
           "doc.validatedEntries": 0,
-          "domMutations.attributes": 136,
+          "domMutations.attributes": 1366,
           "domMutations.characterData": 12,
           "engine.intrinsicMeasureMiss": 0,
           "engine.solveVisits": 0,
@@ -2392,28 +2486,29 @@
           "warmAfter.warmPassRebuilt": 0
         },
         "B": {
-          "cdp.LayoutCount": 128,
-          "cdp.RecalcStyleCount": 180,
-          "domMutations.childList": 307,
-          "reactRenderMeasures": 6158
-        }
+          "cdp.LayoutCount": 157,
+          "cdp.RecalcStyleCount": 191,
+          "domMutations.childList": 765,
+          "reactRenderMeasures": 9035
+        },
+        "required": [
+          "doc.actionBarRenders",
+          "doc.layersPanelRenders",
+          "doc.panelSectionMounts"
+        ]
       }
     },
     "60:app-pages": {
       "zoom": {
         "A": {
-          "caches.contentSurface.hits": 104,
-          "caches.contentSurface.missReasons.coverage-refresh": 28,
-          "caches.contentSurface.missReasons.zoom-refresh": 21,
-          "caches.contentSurface.misses": 49,
           "caches.dragSubtreePicture.hits": 0,
           "caches.dragSubtreePicture.misses": 0,
-          "caches.nodePicture.hits": 7715,
           "caches.nodePicture.misses": 0,
           "caches.paintPool.hits": 0,
           "caches.paintPool.misses": 0,
           "caches.paragraph.hits": 0,
           "caches.paragraph.misses": 0,
+          "doc.actionBarRenders": 0,
           "doc.affectedCalls": 0,
           "doc.affectedResult": 0,
           "doc.affectedSubtree": 0,
@@ -2428,6 +2523,7 @@
           "doc.editContractIncludes": 0,
           "doc.htmlIdProbes": 0,
           "doc.layersGatedChecked": 0,
+          "doc.layersPanelRenders": 0,
           "doc.layersRebuilds": 0,
           "doc.layersRenameChecked": 0,
           "doc.layersRowsBuilt": 0,
@@ -2441,6 +2537,7 @@
           "doc.opsCloneBytes": 0,
           "doc.overrideDependentsScanned": 0,
           "doc.paintedNodeCalls": 0,
+          "doc.panelSectionMounts": 0,
           "doc.paragraphBuilds": 0,
           "doc.persistStringifyBytes": 0,
           "doc.readCompareBytes": 0,
@@ -2460,32 +2557,20 @@
           "doc.steps": 0,
           "doc.themeStateComputed": 0,
           "doc.validatedEntries": 0,
-          "domMutations.attributes": 2512,
-          "domMutations.characterData": 0,
+          "domMutations.attributes": 2541,
+          "domMutations.characterData": 1,
           "engine.intrinsicMeasureMiss": 0,
           "engine.solveVisits": 0,
           "perfLabels.input.viewport.wheel-zoom": 180,
-          "perfLabels.render.skia.flush.content": 49,
-          "perfLabels.render.skia.flush.main": 153,
-          "perfLabels.render.skia.overlay": 153,
-          "perfLabels.render.skia.record.content": 49,
           "render.bufferProxyReads": 0,
           "render.bufferSegmentsPeak": 0,
           "render.cameraJumpFrames": 0,
           "render.contentDamageFallbacks": 0,
           "render.contentDamageRenders": 0,
-          "render.contentFullRenders": 49,
           "render.contentRecordedElements": 0,
           "render.contentRecordedText": 0,
-          "render.contentRedrawsOutOfPad": 28,
-          "render.contentTouchedElements": 7715,
-          "render.contentTouchedMax": 606,
           "render.damageTouchedElements": 0,
-          "render.execCalls": 49,
           "render.execCulledJumped": 0,
-          "render.execPictureJumped": 8720,
-          "render.execSkipped": 4056,
-          "render.execVisited": 32134,
           "render.gpuContextsCreated": 0,
           "render.gpuContextsDeleted": 0,
           "render.grCacheNearLimitFrames": 0,
@@ -2547,7 +2632,6 @@
           "render.placeFallbackSeedContext": 0,
           "render.placeFallbackShape": 0,
           "render.placeFallbackTranslate": 0,
-          "render.propertyNodeReads": 64,
           "render.rebindImageLoaded": 0,
           "render.rebindOther": 0,
           "render.rebindPageGrid": 0,
@@ -2573,10 +2657,6 @@
           "render.scrollRecordCommands": 0,
           "render.scrollSubtreeVisits": 0,
           "render.spanCursorSteps": 0,
-          "render.spatialCellsVisited": 5004,
-          "render.spatialItemsVisited": 40838,
-          "render.spatialQueries": 49,
-          "render.spatialResults": 9657,
           "render.spatialUpsertCells": 0,
           "render.surfaceBytesMax": 43109888,
           "render.translateCalls": 0,
@@ -2591,7 +2671,6 @@
           "render.viewportFallbackNoSequence": 0,
           "render.viewportFallbackUnsafePaint": 0,
           "render.viewportFallbacks": 0,
-          "render.viewportSequences": 49,
           "render.warmCandidatesLinear": 0,
           "render.warmCandidatesScanned": 0,
           "render.warmCandidatesSorted": 0,
@@ -2602,11 +2681,40 @@
           "warmAfter.warmPassRebuilt": 0
         },
         "B": {
-          "cdp.LayoutCount": 389,
-          "cdp.RecalcStyleCount": 557,
-          "domMutations.childList": 0,
-          "reactRenderMeasures": 0
-        }
+          "caches.contentSurface.hits": 108,
+          "caches.contentSurface.missReasons.cleanup": 5,
+          "caches.contentSurface.missReasons.coverage-refresh": 27,
+          "caches.contentSurface.missReasons.zoom-refresh": 20,
+          "caches.contentSurface.misses": 50,
+          "caches.nodePicture.hits": 8487,
+          "cdp.LayoutCount": 392,
+          "cdp.RecalcStyleCount": 565,
+          "domMutations.childList": 3,
+          "perfLabels.render.skia.flush.content": 50,
+          "perfLabels.render.skia.flush.main": 154,
+          "perfLabels.render.skia.overlay": 154,
+          "perfLabels.render.skia.record.content": 50,
+          "reactRenderMeasures": 33,
+          "render.contentFullRenders": 50,
+          "render.contentRedrawsOutOfPad": 27,
+          "render.contentTouchedElements": 8487,
+          "render.contentTouchedMax": 606,
+          "render.execCalls": 50,
+          "render.execPictureJumped": 9540,
+          "render.execSkipped": 4132,
+          "render.execVisited": 34599,
+          "render.propertyNodeReads": 67,
+          "render.spatialCellsVisited": 5449,
+          "render.spatialItemsVisited": 44747,
+          "render.spatialQueries": 50,
+          "render.spatialResults": 10616,
+          "render.viewportSequences": 50
+        },
+        "required": [
+          "doc.actionBarRenders",
+          "doc.layersPanelRenders",
+          "doc.panelSectionMounts"
+        ]
       },
       "edit": {
         "A": {
@@ -2623,6 +2731,7 @@
           "caches.paintPool.misses": 0,
           "caches.paragraph.hits": 0,
           "caches.paragraph.misses": 0,
+          "doc.actionBarRenders": 24,
           "doc.affectedCalls": 15,
           "doc.affectedResult": 135,
           "doc.affectedSubtree": 45,
@@ -2637,6 +2746,7 @@
           "doc.editContractIncludes": 0,
           "doc.htmlIdProbes": 0,
           "doc.layersGatedChecked": 0,
+          "doc.layersPanelRenders": 0,
           "doc.layersRebuilds": 0,
           "doc.layersRenameChecked": 0,
           "doc.layersRowsBuilt": 0,
@@ -2650,6 +2760,7 @@
           "doc.opsCloneBytes": 1635,
           "doc.overrideDependentsScanned": 0,
           "doc.paintedNodeCalls": 408,
+          "doc.panelSectionMounts": 0,
           "doc.paragraphBuilds": 10,
           "doc.persistStringifyBytes": 8295,
           "doc.readCompareBytes": 0,
@@ -2785,7 +2896,7 @@
           "render.spatialItemsVisited": 630,
           "render.spatialQueries": 9,
           "render.spatialResults": 108,
-          "render.spatialUpsertCells": 24712,
+          "render.spatialUpsertCells": 24716,
           "render.surfaceBytesMax": 43109888,
           "render.translateCalls": 201,
           "render.translateCheckCommands": 0,
@@ -2810,11 +2921,16 @@
           "warmAfter.warmPassRebuilt": 1
         },
         "B": {
-          "cdp.LayoutCount": 22,
-          "cdp.RecalcStyleCount": 31,
+          "cdp.LayoutCount": 31,
+          "cdp.RecalcStyleCount": 40,
           "domMutations.childList": 34,
-          "reactRenderMeasures": 623
-        }
+          "reactRenderMeasures": 627
+        },
+        "required": [
+          "doc.actionBarRenders",
+          "doc.layersPanelRenders",
+          "doc.panelSectionMounts"
+        ]
       },
       "pan": {
         "A": {
@@ -2829,6 +2945,7 @@
           "caches.paintPool.misses": 0,
           "caches.paragraph.hits": 0,
           "caches.paragraph.misses": 0,
+          "doc.actionBarRenders": 0,
           "doc.affectedCalls": 0,
           "doc.affectedResult": 0,
           "doc.affectedSubtree": 0,
@@ -2843,6 +2960,7 @@
           "doc.editContractIncludes": 0,
           "doc.htmlIdProbes": 0,
           "doc.layersGatedChecked": 0,
+          "doc.layersPanelRenders": 0,
           "doc.layersRebuilds": 0,
           "doc.layersRenameChecked": 0,
           "doc.layersRowsBuilt": 0,
@@ -2856,6 +2974,7 @@
           "doc.opsCloneBytes": 0,
           "doc.overrideDependentsScanned": 0,
           "doc.paintedNodeCalls": 0,
+          "doc.panelSectionMounts": 0,
           "doc.paragraphBuilds": 0,
           "doc.persistStringifyBytes": 0,
           "doc.readCompareBytes": 0,
@@ -2875,7 +2994,7 @@
           "doc.steps": 0,
           "doc.themeStateComputed": 0,
           "doc.validatedEntries": 0,
-          "domMutations.attributes": 1076,
+          "domMutations.attributes": 1078,
           "domMutations.characterData": 0,
           "engine.intrinsicMeasureMiss": 0,
           "engine.solveVisits": 0,
@@ -3018,10 +3137,15 @@
         },
         "B": {
           "cdp.LayoutCount": 0,
-          "cdp.RecalcStyleCount": 538,
+          "cdp.RecalcStyleCount": 541,
           "domMutations.childList": 0,
           "reactRenderMeasures": 0
-        }
+        },
+        "required": [
+          "doc.actionBarRenders",
+          "doc.layersPanelRenders",
+          "doc.panelSectionMounts"
+        ]
       },
       "page-switch": {
         "A": {
@@ -3035,6 +3159,7 @@
           "caches.paintPool.misses": 0,
           "caches.paragraph.hits": 0,
           "caches.paragraph.misses": 0,
+          "doc.actionBarRenders": 11,
           "doc.affectedCalls": 0,
           "doc.affectedResult": 0,
           "doc.affectedSubtree": 0,
@@ -3049,6 +3174,7 @@
           "doc.editContractIncludes": 0,
           "doc.htmlIdProbes": 0,
           "doc.layersGatedChecked": 0,
+          "doc.layersPanelRenders": 10,
           "doc.layersRebuilds": 10,
           "doc.layersRenameChecked": 0,
           "doc.layersRowsBuilt": 10,
@@ -3062,6 +3188,7 @@
           "doc.opsCloneBytes": 0,
           "doc.overrideDependentsScanned": 0,
           "doc.paintedNodeCalls": 0,
+          "doc.panelSectionMounts": 10,
           "doc.paragraphBuilds": 0,
           "doc.persistStringifyBytes": 0,
           "doc.readCompareBytes": 0,
@@ -3223,8 +3350,13 @@
           "cdp.LayoutCount": 40,
           "cdp.RecalcStyleCount": 150,
           "domMutations.childList": 50,
-          "reactRenderMeasures": 1551
-        }
+          "reactRenderMeasures": 1596
+        },
+        "required": [
+          "doc.actionBarRenders",
+          "doc.layersPanelRenders",
+          "doc.panelSectionMounts"
+        ]
       }
     },
     "60:app-pages@dpr2": {
@@ -3241,6 +3373,7 @@
           "caches.paintPool.misses": 0,
           "caches.paragraph.hits": 0,
           "caches.paragraph.misses": 0,
+          "doc.actionBarRenders": 0,
           "doc.affectedCalls": 0,
           "doc.affectedResult": 0,
           "doc.affectedSubtree": 0,
@@ -3255,6 +3388,7 @@
           "doc.editContractIncludes": 0,
           "doc.htmlIdProbes": 0,
           "doc.layersGatedChecked": 0,
+          "doc.layersPanelRenders": 0,
           "doc.layersRebuilds": 0,
           "doc.layersRenameChecked": 0,
           "doc.layersRowsBuilt": 0,
@@ -3268,6 +3402,7 @@
           "doc.opsCloneBytes": 0,
           "doc.overrideDependentsScanned": 0,
           "doc.paintedNodeCalls": 0,
+          "doc.panelSectionMounts": 0,
           "doc.paragraphBuilds": 0,
           "doc.persistStringifyBytes": 0,
           "doc.readCompareBytes": 0,
@@ -3287,8 +3422,6 @@
           "doc.steps": 0,
           "doc.themeStateComputed": 0,
           "doc.validatedEntries": 0,
-          "domMutations.attributes": 1424,
-          "domMutations.characterData": 0,
           "engine.intrinsicMeasureMiss": 0,
           "engine.solveVisits": 0,
           "perfLabels.input.viewport.wheel-pan": 180,
@@ -3429,26 +3562,30 @@
           "warmAfter.warmPassRebuilt": 0
         },
         "B": {
-          "cdp.LayoutCount": 169,
-          "cdp.RecalcStyleCount": 539,
-          "domMutations.childList": 0,
-          "reactRenderMeasures": 0
-        }
+          "cdp.LayoutCount": 171,
+          "cdp.RecalcStyleCount": 543,
+          "domMutations.attributes": 1435,
+          "domMutations.characterData": 1,
+          "domMutations.childList": 3,
+          "reactRenderMeasures": 33
+        },
+        "required": [
+          "doc.actionBarRenders",
+          "doc.layersPanelRenders",
+          "doc.panelSectionMounts"
+        ]
       },
       "zoom": {
         "A": {
-          "caches.contentSurface.hits": 82,
-          "caches.contentSurface.missReasons.coverage-refresh": 51,
-          "caches.contentSurface.missReasons.zoom-refresh": 20,
-          "caches.contentSurface.misses": 71,
+          "caches.contentSurface.missReasons.cleanup": 52,
           "caches.dragSubtreePicture.hits": 0,
           "caches.dragSubtreePicture.misses": 0,
-          "caches.nodePicture.hits": 8746,
           "caches.nodePicture.misses": 0,
           "caches.paintPool.hits": 0,
           "caches.paintPool.misses": 0,
           "caches.paragraph.hits": 0,
           "caches.paragraph.misses": 0,
+          "doc.actionBarRenders": 0,
           "doc.affectedCalls": 0,
           "doc.affectedResult": 0,
           "doc.affectedSubtree": 0,
@@ -3463,6 +3600,7 @@
           "doc.editContractIncludes": 0,
           "doc.htmlIdProbes": 0,
           "doc.layersGatedChecked": 0,
+          "doc.layersPanelRenders": 0,
           "doc.layersRebuilds": 0,
           "doc.layersRenameChecked": 0,
           "doc.layersRowsBuilt": 0,
@@ -3476,6 +3614,7 @@
           "doc.opsCloneBytes": 0,
           "doc.overrideDependentsScanned": 0,
           "doc.paintedNodeCalls": 0,
+          "doc.panelSectionMounts": 0,
           "doc.paragraphBuilds": 0,
           "doc.persistStringifyBytes": 0,
           "doc.readCompareBytes": 0,
@@ -3495,32 +3634,22 @@
           "doc.steps": 0,
           "doc.themeStateComputed": 0,
           "doc.validatedEntries": 0,
-          "domMutations.attributes": 2525,
           "domMutations.characterData": 0,
           "engine.intrinsicMeasureMiss": 0,
           "engine.solveVisits": 0,
           "perfLabels.input.viewport.wheel-zoom": 180,
-          "perfLabels.render.skia.flush.content": 71,
-          "perfLabels.render.skia.flush.main": 153,
-          "perfLabels.render.skia.overlay": 153,
-          "perfLabels.render.skia.record.content": 71,
+          "perfLabels.render.skia.flush.main": 161,
+          "perfLabels.render.skia.overlay": 161,
           "render.bufferProxyReads": 0,
           "render.bufferSegmentsPeak": 0,
           "render.cameraJumpFrames": 0,
           "render.contentDamageFallbacks": 0,
           "render.contentDamageRenders": 0,
-          "render.contentFullRenders": 71,
           "render.contentRecordedElements": 0,
           "render.contentRecordedText": 0,
-          "render.contentRedrawsOutOfPad": 51,
-          "render.contentTouchedElements": 8746,
-          "render.contentTouchedMax": 455,
+          "render.contentTouchedMax": 523,
           "render.damageTouchedElements": 0,
-          "render.execCalls": 71,
           "render.execCulledJumped": 0,
-          "render.execPictureJumped": 10081,
-          "render.execSkipped": 5912,
-          "render.execVisited": 38492,
           "render.gpuContextsCreated": 0,
           "render.gpuContextsDeleted": 0,
           "render.grCacheNearLimitFrames": 0,
@@ -3582,7 +3711,6 @@
           "render.placeFallbackSeedContext": 0,
           "render.placeFallbackShape": 0,
           "render.placeFallbackTranslate": 0,
-          "render.propertyNodeReads": 84,
           "render.rebindImageLoaded": 0,
           "render.rebindOther": 0,
           "render.rebindPageGrid": 0,
@@ -3608,10 +3736,6 @@
           "render.scrollRecordCommands": 0,
           "render.scrollSubtreeVisits": 0,
           "render.spanCursorSteps": 0,
-          "render.spatialCellsVisited": 6007,
-          "render.spatialItemsVisited": 47465,
-          "render.spatialQueries": 71,
-          "render.spatialResults": 11044,
           "render.spatialUpsertCells": 0,
           "render.surfaceBytesMax": 138590208,
           "render.translateCalls": 0,
@@ -3626,7 +3750,6 @@
           "render.viewportFallbackNoSequence": 0,
           "render.viewportFallbackUnsafePaint": 0,
           "render.viewportFallbacks": 0,
-          "render.viewportSequences": 71,
           "render.warmCandidatesLinear": 0,
           "render.warmCandidatesScanned": 0,
           "render.warmCandidatesSorted": 0,
@@ -3637,11 +3760,36 @@
           "warmAfter.warmPassRebuilt": 0
         },
         "B": {
-          "cdp.LayoutCount": 403,
-          "cdp.RecalcStyleCount": 556,
+          "caches.contentSurface.hits": 56,
+          "caches.contentSurface.missReasons.coverage-refresh": 54,
+          "caches.contentSurface.misses": 106,
+          "caches.nodePicture.hits": 15019,
+          "cdp.LayoutCount": 404,
+          "cdp.RecalcStyleCount": 580,
+          "domMutations.attributes": 2645,
           "domMutations.childList": 0,
-          "reactRenderMeasures": 0
-        }
+          "perfLabels.render.skia.flush.content": 106,
+          "perfLabels.render.skia.record.content": 106,
+          "reactRenderMeasures": 0,
+          "render.contentFullRenders": 106,
+          "render.contentRedrawsOutOfPad": 54,
+          "render.contentTouchedElements": 15019,
+          "render.execCalls": 106,
+          "render.execPictureJumped": 17065,
+          "render.execSkipped": 8768,
+          "render.execVisited": 63994,
+          "render.propertyNodeReads": 140,
+          "render.spatialCellsVisited": 9947,
+          "render.spatialItemsVisited": 79114,
+          "render.spatialQueries": 106,
+          "render.spatialResults": 18850,
+          "render.viewportSequences": 106
+        },
+        "required": [
+          "doc.actionBarRenders",
+          "doc.layersPanelRenders",
+          "doc.panelSectionMounts"
+        ]
       }
     },
     "60:app-pages-images": {
@@ -3660,6 +3808,7 @@
           "caches.paintPool.misses": 0,
           "caches.paragraph.hits": 0,
           "caches.paragraph.misses": 44,
+          "doc.actionBarRenders": 36,
           "doc.affectedCalls": 22,
           "doc.affectedResult": 198,
           "doc.affectedSubtree": 66,
@@ -3674,6 +3823,7 @@
           "doc.editContractIncludes": 0,
           "doc.htmlIdProbes": 0,
           "doc.layersGatedChecked": 0,
+          "doc.layersPanelRenders": 0,
           "doc.layersRebuilds": 0,
           "doc.layersRenameChecked": 0,
           "doc.layersRowsBuilt": 0,
@@ -3687,6 +3837,7 @@
           "doc.opsCloneBytes": 2398,
           "doc.overrideDependentsScanned": 0,
           "doc.paintedNodeCalls": 695,
+          "doc.panelSectionMounts": 0,
           "doc.paragraphBuilds": 10,
           "doc.persistStringifyBytes": 12166,
           "doc.readCompareBytes": 0,
@@ -3825,7 +3976,7 @@
           "render.spatialItemsVisited": 8462,
           "render.spatialQueries": 24,
           "render.spatialResults": 1561,
-          "render.spatialUpsertCells": 38971,
+          "render.spatialUpsertCells": 39008,
           "render.surfaceBytesMax": 43109888,
           "render.translateCalls": 310,
           "render.translateCheckCommands": 0,
@@ -3847,22 +3998,22 @@
           "v8.fn.src/builder/catalogRuntime/canvasBinding.ts#childrenOf": 11017,
           "v8.fn.src/builder/catalogRuntime/canvasBinding.ts#overflowOf": 12150,
           "v8.fn.src/builder/catalogRuntime/canvasOverflow.ts#catalogOverflowClips": 14693,
-          "v8.fn.src/builder/workspace/canvas/skia/pageSpace.ts#get": 25673,
+          "v8.fn.src/builder/workspace/canvas/skia/pageSpace.ts#get": 25897,
           "v8.fn.src/builder/workspace/canvas/skia/pageSpace.ts#pageOf": 9789,
           "v8.fn.src/builder/workspace/canvas/skia/pageSpace.ts#set": 20848,
           "v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#(anonymous)": 28405,
           "v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#commandCursorIndex": 16578,
-          "v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#get": 9628,
           "v8.fn.src/builder/workspace/canvas/skia/subtreeTranslate.ts#cloneClip": 9818,
           "v8.fn.src/builder/workspace/canvas/skia/subtreeTranslate.ts#union": 9923,
-          "v8.fn.src/catalog/document/graph.ts#get library": 15267,
-          "v8.fn.src/catalog/document/library.ts#get": 14622,
-          "v8.fn.src/catalog/runtime/boxModel.ts#length": 18566,
+          "v8.fn.src/catalog/document/graph.ts#get library": 15543,
+          "v8.fn.src/catalog/document/library.ts#get": 14942,
+          "v8.fn.src/catalog/runtime/boxModel.ts#(anonymous)": 12612,
+          "v8.fn.src/catalog/runtime/boxModel.ts#length": 26974,
           "v8.fn.src/catalog/runtime/boxModel.ts#read": 9981,
-          "v8.fn.src/catalog/runtime/compositionRoot.ts#get canvasInputs": 32086,
-          "v8.fn.src/catalog/runtime/compositionRoot.ts#typeOf": 32908,
-          "v8.fn.src/catalog/runtime/controller.ts#current": 13915,
-          "v8.fn.src/catalog/runtime/controller.ts#get graph": 13857,
+          "v8.fn.src/catalog/runtime/compositionRoot.ts#get canvasInputs": 33088,
+          "v8.fn.src/catalog/runtime/compositionRoot.ts#typeOf": 38680,
+          "v8.fn.src/catalog/runtime/controller.ts#current": 14345,
+          "v8.fn.src/catalog/runtime/controller.ts#get graph": 14287,
           "warmAfter.pictureWarmRecorded": 69,
           "warmAfter.warmCandidatesScanned": 7117,
           "warmAfter.warmCandidatesSorted": 69,
@@ -3872,9 +4023,14 @@
           "cdp.LayoutCount": 48,
           "cdp.RecalcStyleCount": 61,
           "domMutations.childList": 50,
-          "reactRenderMeasures": 917,
-          "v8.app": 889866
-        }
+          "reactRenderMeasures": 931,
+          "v8.app": 938013
+        },
+        "required": [
+          "doc.actionBarRenders",
+          "doc.layersPanelRenders",
+          "doc.panelSectionMounts"
+        ]
       },
       "load-same-frame": {
         "A": {
@@ -3891,6 +4047,7 @@
           "caches.paintPool.misses": 0,
           "caches.paragraph.hits": 0,
           "caches.paragraph.misses": 44,
+          "doc.actionBarRenders": 36,
           "doc.affectedCalls": 22,
           "doc.affectedResult": 198,
           "doc.affectedSubtree": 66,
@@ -3905,6 +4062,7 @@
           "doc.editContractIncludes": 0,
           "doc.htmlIdProbes": 0,
           "doc.layersGatedChecked": 0,
+          "doc.layersPanelRenders": 0,
           "doc.layersRebuilds": 0,
           "doc.layersRenameChecked": 0,
           "doc.layersRowsBuilt": 0,
@@ -3918,6 +4076,7 @@
           "doc.opsCloneBytes": 2398,
           "doc.overrideDependentsScanned": 0,
           "doc.paintedNodeCalls": 695,
+          "doc.panelSectionMounts": 0,
           "doc.paragraphBuilds": 0,
           "doc.persistStringifyBytes": 12166,
           "doc.readCompareBytes": 0,
@@ -4056,7 +4215,7 @@
           "render.spatialItemsVisited": 7637,
           "render.spatialQueries": 22,
           "render.spatialResults": 1398,
-          "render.spatialUpsertCells": 38980,
+          "render.spatialUpsertCells": 39014,
           "render.surfaceBytesMax": 43109888,
           "render.translateCalls": 312,
           "render.translateCheckCommands": 0,
@@ -4078,39 +4237,43 @@
           "v8.fn.src/builder/catalogRuntime/canvasBinding.ts#childrenOf": 11017,
           "v8.fn.src/builder/catalogRuntime/canvasBinding.ts#overflowOf": 12150,
           "v8.fn.src/builder/catalogRuntime/canvasOverflow.ts#catalogOverflowClips": 14693,
-          "v8.fn.src/builder/workspace/canvas/skia/pageSpace.ts#get": 24077,
+          "v8.fn.src/builder/workspace/canvas/skia/pageSpace.ts#get": 24649,
           "v8.fn.src/builder/workspace/canvas/skia/pageSpace.ts#pageOf": 9790,
           "v8.fn.src/builder/workspace/canvas/skia/pageSpace.ts#set": 20848,
           "v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#(anonymous)": 27611,
           "v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#commandCursorIndex": 15322,
-          "v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#get": 8874,
           "v8.fn.src/builder/workspace/canvas/skia/subtreeTranslate.ts#cloneClip": 9816,
           "v8.fn.src/builder/workspace/canvas/skia/subtreeTranslate.ts#union": 9923,
-          "v8.fn.src/catalog/document/graph.ts#get library": 15283,
-          "v8.fn.src/catalog/document/library.ts#get": 14638,
-          "v8.fn.src/catalog/runtime/boxModel.ts#length": 18548,
+          "v8.fn.src/catalog/document/graph.ts#get library": 15559,
+          "v8.fn.src/catalog/document/library.ts#get": 14958,
+          "v8.fn.src/catalog/runtime/boxModel.ts#(anonymous)": 12600,
+          "v8.fn.src/catalog/runtime/boxModel.ts#length": 26948,
           "v8.fn.src/catalog/runtime/boxModel.ts#read": 9972,
-          "v8.fn.src/catalog/runtime/compositionRoot.ts#get canvasInputs": 32042,
-          "v8.fn.src/catalog/runtime/compositionRoot.ts#typeOf": 32922,
-          "v8.fn.src/catalog/runtime/controller.ts#current": 13829,
-          "v8.fn.src/catalog/runtime/controller.ts#get graph": 13771,
+          "v8.fn.src/catalog/runtime/compositionRoot.ts#get canvasInputs": 33044,
+          "v8.fn.src/catalog/runtime/compositionRoot.ts#typeOf": 38694,
+          "v8.fn.src/catalog/runtime/controller.ts#current": 14259,
+          "v8.fn.src/catalog/runtime/controller.ts#get graph": 14201,
           "warmAfter.pictureWarmRecorded": 69,
           "warmAfter.warmCandidatesScanned": 7117,
           "warmAfter.warmCandidatesSorted": 69,
           "warmAfter.warmPassRebuilt": 1
         },
         "B": {
-          "cdp.LayoutCount": 28,
-          "cdp.RecalcStyleCount": 42,
+          "cdp.LayoutCount": 43,
+          "cdp.RecalcStyleCount": 57,
           "domMutations.childList": 44,
-          "reactRenderMeasures": 918,
-          "v8.app": 859653
-        }
+          "reactRenderMeasures": 926,
+          "v8.app": 909960
+        },
+        "required": [
+          "doc.actionBarRenders",
+          "doc.layersPanelRenders",
+          "doc.panelSectionMounts"
+        ]
       },
       "load-zoom": {
         "A": {
           "caches.contentSurface.missReasons.invalidate": 22,
-          "caches.contentSurface.missReasons.zoom-refresh": 14,
           "caches.dragSubtreePicture.hits": 0,
           "caches.dragSubtreePicture.misses": 0,
           "caches.nodePicture.missReasons.cold": 3,
@@ -4119,6 +4282,7 @@
           "caches.paintPool.misses": 0,
           "caches.paragraph.hits": 0,
           "caches.paragraph.misses": 0,
+          "doc.actionBarRenders": 0,
           "doc.affectedCalls": 0,
           "doc.affectedResult": 0,
           "doc.affectedSubtree": 0,
@@ -4133,6 +4297,7 @@
           "doc.editContractIncludes": 0,
           "doc.htmlIdProbes": 0,
           "doc.layersGatedChecked": 0,
+          "doc.layersPanelRenders": 0,
           "doc.layersRebuilds": 0,
           "doc.layersRenameChecked": 0,
           "doc.layersRowsBuilt": 0,
@@ -4146,6 +4311,7 @@
           "doc.opsCloneBytes": 0,
           "doc.overrideDependentsScanned": 0,
           "doc.paintedNodeCalls": 67,
+          "doc.panelSectionMounts": 0,
           "doc.paragraphBuilds": 0,
           "doc.persistStringifyBytes": 0,
           "doc.readCompareBytes": 0,
@@ -4165,11 +4331,13 @@
           "doc.steps": 0,
           "doc.themeStateComputed": 0,
           "doc.validatedEntries": 0,
-          "domMutations.attributes": 2464,
+          "domMutations.attributes": 2472,
           "domMutations.characterData": 0,
           "engine.intrinsicMeasureMiss": 0,
           "engine.solveVisits": 0,
           "perfLabels.input.viewport.wheel-zoom": 176,
+          "perfLabels.render.skia.flush.main": 151,
+          "perfLabels.render.skia.overlay": 151,
           "render.bufferProxyReads": 0,
           "render.bufferSegmentsPeak": 136,
           "render.cameraJumpFrames": 0,
@@ -4177,7 +4345,7 @@
           "render.contentDamageRenders": 0,
           "render.contentRecordedElements": 3,
           "render.contentRecordedText": 0,
-          "render.contentTouchedMax": 581,
+          "render.contentTouchedMax": 580,
           "render.damageTouchedElements": 0,
           "render.execCulledJumped": 0,
           "render.gpuContextsCreated": 0,
@@ -4265,7 +4433,7 @@
           "render.scrollRecordCalls": 0,
           "render.scrollRecordCommands": 0,
           "render.scrollSubtreeVisits": 0,
-          "render.spatialUpsertCells": 688,
+          "render.spatialUpsertCells": 744,
           "render.surfaceBytesMax": 43109888,
           "render.translateCalls": 0,
           "render.translateCheckCommands": 0,
@@ -4289,67 +4457,68 @@
           "warmAfter.warmPassRebuilt": 1
         },
         "B": {
-          "caches.contentSurface.hits": 92,
-          "caches.contentSurface.missReasons.coverage-refresh": 27,
-          "caches.contentSurface.misses": 63,
-          "caches.nodePicture.hits": 11197,
-          "cdp.LayoutCount": 335,
-          "cdp.RecalcStyleCount": 425,
+          "caches.contentSurface.hits": 94,
+          "caches.contentSurface.missReasons.cleanup": 1,
+          "caches.contentSurface.missReasons.coverage-refresh": 23,
+          "caches.contentSurface.missReasons.zoom-refresh": 14,
+          "caches.contentSurface.misses": 59,
+          "caches.nodePicture.hits": 11674,
+          "cdp.LayoutCount": 336,
+          "cdp.RecalcStyleCount": 418,
           "domMutations.childList": 0,
-          "perfLabels.render.skia.flush.content": 63,
-          "perfLabels.render.skia.flush.main": 153,
-          "perfLabels.render.skia.overlay": 153,
-          "perfLabels.render.skia.record.content": 63,
+          "perfLabels.render.skia.flush.content": 59,
+          "perfLabels.render.skia.record.content": 59,
           "reactRenderMeasures": 0,
-          "render.contentFullRenders": 63,
-          "render.contentRedrawsOutOfPad": 27,
-          "render.contentTouchedElements": 11200,
-          "render.execCalls": 63,
-          "render.execPictureJumped": 12907,
-          "render.execSkipped": 5188,
-          "render.execVisited": 45626,
-          "render.propertyNodeReads": 89,
-          "render.spanCursorSteps": 565077,
-          "render.spatialCellsVisited": 7559,
-          "render.spatialItemsVisited": 60035,
-          "render.spatialQueries": 63,
-          "render.spatialResults": 13996,
-          "render.viewportSequences": 63,
-          "v8.app": 742649,
-          "v8.fn.src/builder/workspace/canvas/skia/cacheMetrics.ts#getCacheMetrics": 11621,
-          "v8.fn.src/builder/workspace/canvas/skia/cacheMetrics.ts#recordHit": 11289,
-          "v8.fn.src/builder/workspace/canvas/skia/effects.ts#endRenderEffects": 13996,
-          "v8.fn.src/builder/workspace/canvas/skia/nodeRendererTree.ts#_get": 15445,
-          "v8.fn.src/builder/workspace/canvas/skia/nodeRendererTree.ts#getDragVisualOffset": 15445,
-          "v8.fn.src/builder/workspace/canvas/skia/nodeRendererTree.ts#getSiblingOffset": 15293,
-          "v8.fn.src/builder/workspace/canvas/skia/pageSpace.ts#get": 20225,
-          "v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#(anonymous)": 59602,
-          "v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#appendCommandRange": 22163,
-          "v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#appendElement": 15293,
-          "v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#commandCursorIndex": 95176,
-          "v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#createCommandReader": 22634,
-          "v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#get": 58874,
-          "v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#has": 15427,
-          "v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#segments.segments": 45629,
-          "v8.fn.src/builder/workspace/canvas/skia/useSkiaNode.ts#getSkiaNode": 11267,
-          "v8.fn.src/builder/workspace/canvas/wasm-bindings/idMapper.ts#getStringId": 13996
-        }
+          "render.contentFullRenders": 59,
+          "render.contentRedrawsOutOfPad": 23,
+          "render.contentTouchedElements": 11677,
+          "render.execCalls": 59,
+          "render.execPictureJumped": 13492,
+          "render.execSkipped": 4840,
+          "render.execVisited": 47047,
+          "render.propertyNodeReads": 88,
+          "render.spanCursorSteps": 585428,
+          "render.spatialCellsVisited": 7755,
+          "render.spatialItemsVisited": 61977,
+          "render.spatialQueries": 59,
+          "render.spatialResults": 14639,
+          "render.viewportSequences": 59,
+          "v8.app": 781538,
+          "v8.fn.src/builder/workspace/canvas/skia/cacheMetrics.ts#getCacheMetrics": 12089,
+          "v8.fn.src/builder/workspace/canvas/skia/cacheMetrics.ts#recordHit": 11769,
+          "v8.fn.src/builder/workspace/canvas/skia/effects.ts#endRenderEffects": 14639,
+          "v8.fn.src/builder/workspace/canvas/skia/nodeRendererTree.ts#_get": 15997,
+          "v8.fn.src/builder/workspace/canvas/skia/nodeRendererTree.ts#getDragVisualOffset": 15997,
+          "v8.fn.src/builder/workspace/canvas/skia/nodeRendererTree.ts#getSiblingOffset": 15849,
+          "v8.fn.src/builder/workspace/canvas/skia/pageSpace.ts#get": 22909,
+          "v8.fn.src/builder/workspace/canvas/skia/propertyNodes.ts#scrollNodeOf": 10608,
+          "v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#(anonymous)": 61608,
+          "v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#appendCommandRange": 22917,
+          "v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#appendElement": 15849,
+          "v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#commandCursorIndex": 98616,
+          "v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#createCommandReader": 23384,
+          "v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#get": 61118,
+          "v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#has": 15983,
+          "v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#segments.segments": 47050,
+          "v8.fn.src/builder/workspace/canvas/skia/useSkiaNode.ts#getSkiaNode": 11744,
+          "v8.fn.src/builder/workspace/canvas/wasm-bindings/idMapper.ts#getStringId": 14639
+        },
+        "required": [
+          "doc.actionBarRenders",
+          "doc.layersPanelRenders",
+          "doc.panelSectionMounts"
+        ]
       },
       "zoom": {
         "A": {
-          "caches.contentSurface.hits": 104,
-          "caches.contentSurface.missReasons.cleanup": 1,
-          "caches.contentSurface.missReasons.coverage-refresh": 27,
-          "caches.contentSurface.missReasons.zoom-refresh": 20,
-          "caches.contentSurface.misses": 48,
           "caches.dragSubtreePicture.hits": 0,
           "caches.dragSubtreePicture.misses": 0,
-          "caches.nodePicture.hits": 6863,
           "caches.nodePicture.misses": 0,
           "caches.paintPool.hits": 0,
           "caches.paintPool.misses": 0,
           "caches.paragraph.hits": 0,
           "caches.paragraph.misses": 0,
+          "doc.actionBarRenders": 0,
           "doc.affectedCalls": 0,
           "doc.affectedResult": 0,
           "doc.affectedSubtree": 0,
@@ -4364,6 +4533,7 @@
           "doc.editContractIncludes": 0,
           "doc.htmlIdProbes": 0,
           "doc.layersGatedChecked": 0,
+          "doc.layersPanelRenders": 0,
           "doc.layersRebuilds": 0,
           "doc.layersRenameChecked": 0,
           "doc.layersRowsBuilt": 0,
@@ -4377,6 +4547,7 @@
           "doc.opsCloneBytes": 0,
           "doc.overrideDependentsScanned": 0,
           "doc.paintedNodeCalls": 0,
+          "doc.panelSectionMounts": 0,
           "doc.paragraphBuilds": 0,
           "doc.persistStringifyBytes": 0,
           "doc.readCompareBytes": 0,
@@ -4396,32 +4567,22 @@
           "doc.steps": 0,
           "doc.themeStateComputed": 0,
           "doc.validatedEntries": 0,
-          "domMutations.attributes": 2481,
           "domMutations.characterData": 0,
           "engine.intrinsicMeasureMiss": 0,
           "engine.solveVisits": 0,
           "perfLabels.input.viewport.wheel-zoom": 180,
-          "perfLabels.render.skia.flush.content": 48,
           "perfLabels.render.skia.flush.main": 152,
           "perfLabels.render.skia.overlay": 152,
-          "perfLabels.render.skia.record.content": 48,
           "render.bufferProxyReads": 0,
           "render.bufferSegmentsPeak": 0,
           "render.cameraJumpFrames": 0,
           "render.contentDamageFallbacks": 0,
           "render.contentDamageRenders": 0,
-          "render.contentFullRenders": 48,
           "render.contentRecordedElements": 0,
           "render.contentRecordedText": 0,
-          "render.contentRedrawsOutOfPad": 27,
-          "render.contentTouchedElements": 6863,
-          "render.contentTouchedMax": 523,
+          "render.contentTouchedMax": 519,
           "render.damageTouchedElements": 0,
-          "render.execCalls": 48,
           "render.execCulledJumped": 0,
-          "render.execPictureJumped": 7724,
-          "render.execSkipped": 3980,
-          "render.execVisited": 29181,
           "render.gpuContextsCreated": 0,
           "render.gpuContextsDeleted": 0,
           "render.grCacheNearLimitFrames": 0,
@@ -4508,11 +4669,6 @@
           "render.scrollRecordCalls": 0,
           "render.scrollRecordCommands": 0,
           "render.scrollSubtreeVisits": 0,
-          "render.spanCursorSteps": 355089,
-          "render.spatialCellsVisited": 4726,
-          "render.spatialItemsVisited": 37393,
-          "render.spatialQueries": 48,
-          "render.spatialResults": 8644,
           "render.spatialUpsertCells": 0,
           "render.surfaceBytesMax": 43109888,
           "render.translateCalls": 0,
@@ -4527,40 +4683,65 @@
           "render.viewportFallbackNoSequence": 0,
           "render.viewportFallbackUnsafePaint": 0,
           "render.viewportFallbacks": 0,
-          "render.viewportSequences": 48,
           "render.warmCandidatesLinear": 0,
           "render.warmCandidatesScanned": 0,
           "render.warmCandidatesSorted": 0,
           "render.warmPassRebuilt": 0,
-          "v8.fn.src/builder/workspace/canvas/skia/cacheMetrics.ts#getCacheMetrics": 7111,
-          "v8.fn.src/builder/workspace/canvas/skia/cacheMetrics.ts#recordHit": 6967,
-          "v8.fn.src/builder/workspace/canvas/skia/effects.ts#endRenderEffects": 8644,
-          "v8.fn.src/builder/workspace/canvas/skia/nodeRendererTree.ts#_get": 9687,
-          "v8.fn.src/builder/workspace/canvas/skia/nodeRendererTree.ts#getDragVisualOffset": 9687,
-          "v8.fn.src/builder/workspace/canvas/skia/nodeRendererTree.ts#getSiblingOffset": 9639,
-          "v8.fn.src/builder/workspace/canvas/skia/pageSpace.ts#get": 11685,
-          "v8.fn.src/builder/workspace/canvas/skia/propertyNodes.ts#scrollNodeOf": 6918,
-          "v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#(anonymous)": 36905,
-          "v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#appendCommandRange": 14093,
-          "v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#appendElement": 9639,
-          "v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#commandCursorIndex": 59572,
-          "v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#createCommandReader": 14141,
-          "v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#get": 36752,
-          "v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#has": 9639,
-          "v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#segments.segments": 29181,
-          "v8.fn.src/builder/workspace/canvas/wasm-bindings/idMapper.ts#getStringId": 8644,
           "warmAfter.pictureWarmRecorded": 0,
           "warmAfter.warmCandidatesScanned": 0,
           "warmAfter.warmCandidatesSorted": 0,
           "warmAfter.warmPassRebuilt": 0
         },
         "B": {
-          "cdp.LayoutCount": 385,
+          "caches.contentSurface.hits": 106,
+          "caches.contentSurface.missReasons.cleanup": 3,
+          "caches.contentSurface.missReasons.coverage-refresh": 26,
+          "caches.contentSurface.missReasons.zoom-refresh": 19,
+          "caches.contentSurface.misses": 47,
+          "caches.nodePicture.hits": 7391,
+          "cdp.LayoutCount": 386,
           "cdp.RecalcStyleCount": 553,
+          "domMutations.attributes": 2497,
           "domMutations.childList": 0,
+          "perfLabels.render.skia.flush.content": 47,
+          "perfLabels.render.skia.record.content": 47,
           "reactRenderMeasures": 0,
-          "v8.app": 444999
-        }
+          "render.contentFullRenders": 47,
+          "render.contentRedrawsOutOfPad": 26,
+          "render.contentTouchedElements": 7391,
+          "render.execCalls": 47,
+          "render.execPictureJumped": 8318,
+          "render.execSkipped": 3892,
+          "render.execVisited": 30775,
+          "render.spanCursorSteps": 377371,
+          "render.spatialCellsVisited": 5060,
+          "render.spatialItemsVisited": 40164,
+          "render.spatialQueries": 47,
+          "render.spatialResults": 9299,
+          "render.viewportSequences": 47,
+          "v8.app": 487997,
+          "v8.fn.src/builder/workspace/canvas/skia/cacheMetrics.ts#getCacheMetrics": 7647,
+          "v8.fn.src/builder/workspace/canvas/skia/cacheMetrics.ts#recordHit": 7506,
+          "v8.fn.src/builder/workspace/canvas/skia/effects.ts#endRenderEffects": 9311,
+          "v8.fn.src/builder/workspace/canvas/skia/nodeRendererTree.ts#_get": 10330,
+          "v8.fn.src/builder/workspace/canvas/skia/nodeRendererTree.ts#getDragVisualOffset": 10330,
+          "v8.fn.src/builder/workspace/canvas/skia/nodeRendererTree.ts#getSiblingOffset": 10283,
+          "v8.fn.src/builder/workspace/canvas/skia/pageSpace.ts#get": 14457,
+          "v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#(anonymous)": 39243,
+          "v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#appendCommandRange": 14972,
+          "v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#appendElement": 10283,
+          "v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#commandCursorIndex": 63536,
+          "v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#createCommandReader": 15019,
+          "v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#get": 39273,
+          "v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#has": 10283,
+          "v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#segments.segments": 30916,
+          "v8.fn.src/builder/workspace/canvas/wasm-bindings/idMapper.ts#getStringId": 9311
+        },
+        "required": [
+          "doc.actionBarRenders",
+          "doc.layersPanelRenders",
+          "doc.panelSectionMounts"
+        ]
       },
       "edit": {
         "A": {
@@ -4577,6 +4758,7 @@
           "caches.paintPool.misses": 0,
           "caches.paragraph.hits": 0,
           "caches.paragraph.misses": 0,
+          "doc.actionBarRenders": 24,
           "doc.affectedCalls": 15,
           "doc.affectedResult": 135,
           "doc.affectedSubtree": 45,
@@ -4591,6 +4773,7 @@
           "doc.editContractIncludes": 0,
           "doc.htmlIdProbes": 0,
           "doc.layersGatedChecked": 0,
+          "doc.layersPanelRenders": 0,
           "doc.layersRebuilds": 0,
           "doc.layersRenameChecked": 0,
           "doc.layersRowsBuilt": 0,
@@ -4604,6 +4787,7 @@
           "doc.opsCloneBytes": 1635,
           "doc.overrideDependentsScanned": 0,
           "doc.paintedNodeCalls": 408,
+          "doc.panelSectionMounts": 0,
           "doc.paragraphBuilds": 0,
           "doc.persistStringifyBytes": 8295,
           "doc.readCompareBytes": 0,
@@ -4739,7 +4923,7 @@
           "render.spatialItemsVisited": 630,
           "render.spatialQueries": 9,
           "render.spatialResults": 108,
-          "render.spatialUpsertCells": 24745,
+          "render.spatialUpsertCells": 24746,
           "render.surfaceBytesMax": 43109888,
           "render.translateCalls": 201,
           "render.translateCheckCommands": 0,
@@ -4761,35 +4945,40 @@
           "v8.fn.src/builder/catalogRuntime/canvasBinding.ts#childrenOf": 7248,
           "v8.fn.src/builder/catalogRuntime/canvasBinding.ts#overflowOf": 7995,
           "v8.fn.src/builder/catalogRuntime/canvasOverflow.ts#catalogOverflowClips": 9534,
-          "v8.fn.src/builder/workspace/canvas/skia/pageSpace.ts#get": 13944,
+          "v8.fn.src/builder/workspace/canvas/skia/pageSpace.ts#get": 14058,
           "v8.fn.src/builder/workspace/canvas/skia/pageSpace.ts#pageOf": 6108,
           "v8.fn.src/builder/workspace/canvas/skia/pageSpace.ts#set": 13122,
           "v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#(anonymous)": 14337,
-          "v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#commandCursorIndex": 4458,
           "v8.fn.src/builder/workspace/canvas/skia/subtreeTranslate.ts#cloneClip": 6327,
           "v8.fn.src/builder/workspace/canvas/skia/subtreeTranslate.ts#union": 6354,
-          "v8.fn.src/catalog/document/graph.ts#get library": 9570,
-          "v8.fn.src/catalog/document/graph.ts#getDefinition": 5604,
-          "v8.fn.src/catalog/document/library.ts#get": 9195,
-          "v8.fn.src/catalog/runtime/boxModel.ts#length": 12450,
+          "v8.fn.src/catalog/document/graph.ts#get library": 9756,
+          "v8.fn.src/catalog/document/graph.ts#getDefinition": 5790,
+          "v8.fn.src/catalog/document/library.ts#get": 9411,
+          "v8.fn.src/catalog/runtime/boxModel.ts#(anonymous)": 8460,
+          "v8.fn.src/catalog/runtime/boxModel.ts#length": 18090,
           "v8.fn.src/catalog/runtime/boxModel.ts#read": 5859,
           "v8.fn.src/catalog/runtime/boxModel.ts#text": 5208,
-          "v8.fn.src/catalog/runtime/compositionRoot.ts#get canvasInputs": 20280,
-          "v8.fn.src/catalog/runtime/compositionRoot.ts#typeOf": 20931,
-          "v8.fn.src/catalog/runtime/controller.ts#current": 8583,
-          "v8.fn.src/catalog/runtime/controller.ts#get graph": 8544,
+          "v8.fn.src/catalog/runtime/compositionRoot.ts#get canvasInputs": 20937,
+          "v8.fn.src/catalog/runtime/compositionRoot.ts#typeOf": 24849,
+          "v8.fn.src/catalog/runtime/controller.ts#current": 8874,
+          "v8.fn.src/catalog/runtime/controller.ts#get graph": 8835,
           "warmAfter.pictureWarmRecorded": 15,
           "warmAfter.warmCandidatesScanned": 1161,
           "warmAfter.warmCandidatesSorted": 15,
           "warmAfter.warmPassRebuilt": 1
         },
         "B": {
-          "cdp.LayoutCount": 20,
-          "cdp.RecalcStyleCount": 29,
+          "cdp.LayoutCount": 30,
+          "cdp.RecalcStyleCount": 39,
           "domMutations.childList": 30,
-          "reactRenderMeasures": 621,
-          "v8.app": 480807
-        }
+          "reactRenderMeasures": 627,
+          "v8.app": 512588
+        },
+        "required": [
+          "doc.actionBarRenders",
+          "doc.layersPanelRenders",
+          "doc.panelSectionMounts"
+        ]
       }
     },
     "60:app-pages-images-asset": {
@@ -4808,6 +4997,7 @@
           "caches.paintPool.misses": 0,
           "caches.paragraph.hits": 0,
           "caches.paragraph.misses": 44,
+          "doc.actionBarRenders": 58,
           "doc.affectedCalls": 44,
           "doc.affectedResult": 617,
           "doc.affectedSubtree": 66,
@@ -4822,12 +5012,13 @@
           "doc.editContractIncludes": 0,
           "doc.htmlIdProbes": 0,
           "doc.layersGatedChecked": 0,
+          "doc.layersPanelRenders": 0,
           "doc.layersRebuilds": 0,
           "doc.layersRenameChecked": 0,
           "doc.layersRowsBuilt": 0,
           "doc.layoutQueryCalls": 826,
           "doc.layoutQueryHandles": 7960,
-          "doc.libraryVisualCalls": 2386,
+          "doc.libraryVisualCalls": 2453,
           "doc.measureKeySerializations": 411,
           "doc.measureSourceCalls": 10,
           "doc.menuDryRuns": 0,
@@ -4835,6 +5026,7 @@
           "doc.opsCloneBytes": 22489,
           "doc.overrideDependentsScanned": 0,
           "doc.paintedNodeCalls": 762,
+          "doc.panelSectionMounts": 0,
           "doc.paragraphBuilds": 10,
           "doc.persistStringifyBytes": 45157,
           "doc.readCompareBytes": 0,
@@ -4854,8 +5046,6 @@
           "doc.steps": 44,
           "doc.themeStateComputed": 0,
           "doc.validatedEntries": 89,
-          "domMutations.attributes": 278,
-          "domMutations.characterData": 132,
           "engine.intrinsicMeasureMiss": 540,
           "engine.solveVisits": 23544,
           "perfLabels.render.skia.flush.content": 18,
@@ -4973,7 +5163,7 @@
           "render.spatialItemsVisited": 9287,
           "render.spatialQueries": 26,
           "render.spatialResults": 1724,
-          "render.spatialUpsertCells": 39659,
+          "render.spatialUpsertCells": 39752,
           "render.surfaceBytesMax": 43109888,
           "render.translateCalls": 310,
           "render.translateCheckCommands": 0,
@@ -4992,54 +5182,59 @@
           "render.warmCandidatesScanned": 0,
           "render.warmCandidatesSorted": 0,
           "render.warmPassRebuilt": 0,
-          "v8.fn.src/builder/catalogRuntime/canvasBinding.ts#childrenOf": 11017,
           "v8.fn.src/builder/catalogRuntime/canvasBinding.ts#overflowOf": 12150,
           "v8.fn.src/builder/catalogRuntime/canvasOverflow.ts#catalogOverflowClips": 14894,
-          "v8.fn.src/builder/workspace/canvas/skia/pageSpace.ts#get": 28340,
+          "v8.fn.src/builder/workspace/canvas/skia/pageSpace.ts#get": 28216,
           "v8.fn.src/builder/workspace/canvas/skia/pageSpace.ts#set": 21380,
           "v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#(anonymous)": 30272,
           "v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#commandCursorIndex": 18524,
-          "v8.fn.src/catalog/document/graph.ts#get library": 29034,
-          "v8.fn.src/catalog/document/graph.ts#getDefinition": 20290,
-          "v8.fn.src/catalog/document/library.ts#get": 28300,
+          "v8.fn.src/catalog/document/graph.ts#get library": 29511,
+          "v8.fn.src/catalog/document/graph.ts#getDefinition": 20633,
+          "v8.fn.src/catalog/document/library.ts#get": 28955,
           "v8.fn.src/catalog/resolution/resolver.ts#lookupDefinition": 15001,
-          "v8.fn.src/catalog/runtime/boxModel.ts#length": 24466,
+          "v8.fn.src/catalog/runtime/boxModel.ts#(anonymous)": 16632,
+          "v8.fn.src/catalog/runtime/boxModel.ts#length": 35554,
           "v8.fn.src/catalog/runtime/boxModel.ts#read": 15183,
           "v8.fn.src/catalog/runtime/boxModel.ts#text": 13496,
-          "v8.fn.src/catalog/runtime/compositionRoot.ts#get": 10980,
-          "v8.fn.src/catalog/runtime/compositionRoot.ts#get canvasInputs": 33337,
-          "v8.fn.src/catalog/runtime/compositionRoot.ts#typeOf": 58809,
-          "v8.fn.src/catalog/runtime/controller.ts#current": 17061,
-          "v8.fn.src/catalog/runtime/controller.ts#get graph": 16959,
+          "v8.fn.src/catalog/runtime/compositionRoot.ts#get": 14673,
+          "v8.fn.src/catalog/runtime/compositionRoot.ts#get canvasInputs": 34339,
+          "v8.fn.src/catalog/runtime/compositionRoot.ts#typeOf": 77768,
+          "v8.fn.src/catalog/runtime/controller.ts#current": 18094,
+          "v8.fn.src/catalog/runtime/controller.ts#get graph": 17992,
           "warmAfter.pictureWarmRecorded": 69,
           "warmAfter.warmCandidatesScanned": 7117,
           "warmAfter.warmCandidatesSorted": 69,
           "warmAfter.warmPassRebuilt": 1
         },
         "B": {
-          "cdp.LayoutCount": 91,
-          "cdp.RecalcStyleCount": 104,
-          "domMutations.childList": 94,
-          "reactRenderMeasures": 1738,
-          "v8.app": 1212246
-        }
+          "cdp.LayoutCount": 81,
+          "cdp.RecalcStyleCount": 94,
+          "domMutations.attributes": 258,
+          "domMutations.characterData": 122,
+          "domMutations.childList": 74,
+          "reactRenderMeasures": 1733,
+          "v8.app": 1299691
+        },
+        "required": [
+          "doc.actionBarRenders",
+          "doc.layersPanelRenders",
+          "doc.panelSectionMounts"
+        ]
       }
     },
     "60:app-pages@zoom0.1": {
       "zoom": {
         "A": {
           "caches.contentSurface.hits": 107,
-          "caches.contentSurface.missReasons.coverage-refresh": 28,
-          "caches.contentSurface.missReasons.zoom-refresh": 23,
           "caches.contentSurface.misses": 51,
           "caches.dragSubtreePicture.hits": 0,
           "caches.dragSubtreePicture.misses": 0,
-          "caches.nodePicture.hits": 5236,
           "caches.nodePicture.misses": 0,
           "caches.paintPool.hits": 0,
           "caches.paintPool.misses": 0,
           "caches.paragraph.hits": 0,
           "caches.paragraph.misses": 0,
+          "doc.actionBarRenders": 0,
           "doc.affectedCalls": 0,
           "doc.affectedResult": 0,
           "doc.affectedSubtree": 0,
@@ -5054,6 +5249,7 @@
           "doc.editContractIncludes": 0,
           "doc.htmlIdProbes": 0,
           "doc.layersGatedChecked": 0,
+          "doc.layersPanelRenders": 0,
           "doc.layersRebuilds": 0,
           "doc.layersRenameChecked": 0,
           "doc.layersRowsBuilt": 0,
@@ -5067,6 +5263,7 @@
           "doc.opsCloneBytes": 0,
           "doc.overrideDependentsScanned": 0,
           "doc.paintedNodeCalls": 0,
+          "doc.panelSectionMounts": 0,
           "doc.paragraphBuilds": 0,
           "doc.persistStringifyBytes": 0,
           "doc.readCompareBytes": 0,
@@ -5086,8 +5283,7 @@
           "doc.steps": 0,
           "doc.themeStateComputed": 0,
           "doc.validatedEntries": 0,
-          "domMutations.attributes": 2626,
-          "domMutations.characterData": 0,
+          "domMutations.characterData": 1,
           "engine.intrinsicMeasureMiss": 0,
           "engine.solveVisits": 0,
           "perfLabels.input.viewport.wheel-zoom": 180,
@@ -5103,15 +5299,10 @@
           "render.contentFullRenders": 51,
           "render.contentRecordedElements": 0,
           "render.contentRecordedText": 0,
-          "render.contentRedrawsOutOfPad": 28,
-          "render.contentTouchedElements": 5236,
           "render.contentTouchedMax": 748,
           "render.damageTouchedElements": 0,
           "render.execCalls": 51,
           "render.execCulledJumped": 0,
-          "render.execPictureJumped": 7399,
-          "render.execSkipped": 4439,
-          "render.execVisited": 22998,
           "render.gpuContextsCreated": 0,
           "render.gpuContextsDeleted": 0,
           "render.grCacheNearLimitFrames": 0,
@@ -5173,7 +5364,6 @@
           "render.placeFallbackSeedContext": 0,
           "render.placeFallbackShape": 0,
           "render.placeFallbackTranslate": 0,
-          "render.propertyNodeReads": 28,
           "render.rebindImageLoaded": 0,
           "render.rebindOther": 0,
           "render.rebindPageGrid": 0,
@@ -5199,10 +5389,7 @@
           "render.scrollRecordCommands": 0,
           "render.scrollSubtreeVisits": 0,
           "render.spanCursorSteps": 0,
-          "render.spatialCellsVisited": 2856,
-          "render.spatialItemsVisited": 24017,
           "render.spatialQueries": 51,
-          "render.spatialResults": 6398,
           "render.spatialUpsertCells": 0,
           "render.surfaceBytesMax": 43109888,
           "render.translateCalls": 0,
@@ -5228,11 +5415,30 @@
           "warmAfter.warmPassRebuilt": 0
         },
         "B": {
-          "cdp.LayoutCount": 399,
-          "cdp.RecalcStyleCount": 633,
-          "domMutations.childList": 0,
-          "reactRenderMeasures": 0
-        }
+          "caches.contentSurface.missReasons.cleanup": 2,
+          "caches.contentSurface.missReasons.coverage-refresh": 28,
+          "caches.contentSurface.missReasons.zoom-refresh": 23,
+          "caches.nodePicture.hits": 6542,
+          "cdp.LayoutCount": 402,
+          "cdp.RecalcStyleCount": 639,
+          "domMutations.attributes": 2643,
+          "domMutations.childList": 3,
+          "reactRenderMeasures": 33,
+          "render.contentRedrawsOutOfPad": 28,
+          "render.contentTouchedElements": 6542,
+          "render.execPictureJumped": 9197,
+          "render.execSkipped": 4439,
+          "render.execVisited": 27440,
+          "render.propertyNodeReads": 34,
+          "render.spatialCellsVisited": 3576,
+          "render.spatialItemsVisited": 29991,
+          "render.spatialResults": 8012
+        },
+        "required": [
+          "doc.actionBarRenders",
+          "doc.layersPanelRenders",
+          "doc.panelSectionMounts"
+        ]
       },
       "zoom-ladder": {
         "A": {
@@ -5242,12 +5448,13 @@
           "caches.contentSurface.misses": 23,
           "caches.dragSubtreePicture.hits": 0,
           "caches.dragSubtreePicture.misses": 0,
-          "caches.nodePicture.hits": 7534,
+          "caches.nodePicture.hits": 7523,
           "caches.nodePicture.misses": 0,
           "caches.paintPool.hits": 0,
           "caches.paintPool.misses": 0,
           "caches.paragraph.hits": 0,
           "caches.paragraph.misses": 0,
+          "doc.actionBarRenders": 0,
           "doc.affectedCalls": 0,
           "doc.affectedResult": 0,
           "doc.affectedSubtree": 0,
@@ -5262,6 +5469,7 @@
           "doc.editContractIncludes": 0,
           "doc.htmlIdProbes": 0,
           "doc.layersGatedChecked": 0,
+          "doc.layersPanelRenders": 0,
           "doc.layersRebuilds": 0,
           "doc.layersRenameChecked": 0,
           "doc.layersRowsBuilt": 0,
@@ -5275,6 +5483,7 @@
           "doc.opsCloneBytes": 0,
           "doc.overrideDependentsScanned": 0,
           "doc.paintedNodeCalls": 0,
+          "doc.panelSectionMounts": 0,
           "doc.paragraphBuilds": 0,
           "doc.persistStringifyBytes": 0,
           "doc.readCompareBytes": 0,
@@ -5294,7 +5503,7 @@
           "doc.steps": 0,
           "doc.themeStateComputed": 0,
           "doc.validatedEntries": 0,
-          "domMutations.attributes": 398,
+          "domMutations.attributes": 400,
           "domMutations.characterData": 0,
           "engine.intrinsicMeasureMiss": 0,
           "engine.solveVisits": 0,
@@ -5311,14 +5520,14 @@
           "render.contentRecordedElements": 0,
           "render.contentRecordedText": 0,
           "render.contentRedrawsOutOfPad": 11,
-          "render.contentTouchedElements": 7534,
+          "render.contentTouchedElements": 7523,
           "render.contentTouchedMax": 802,
           "render.damageTouchedElements": 0,
           "render.execCalls": 23,
           "render.execCulledJumped": 0,
-          "render.execPictureJumped": 9433,
+          "render.execPictureJumped": 9422,
           "render.execSkipped": 1859,
-          "render.execVisited": 28108,
+          "render.execVisited": 28074,
           "render.gpuContextsCreated": 0,
           "render.gpuContextsDeleted": 0,
           "render.grCacheNearLimitFrames": 0,
@@ -5407,9 +5616,9 @@
           "render.scrollSubtreeVisits": 0,
           "render.spanCursorSteps": 0,
           "render.spatialCellsVisited": 4552,
-          "render.spatialItemsVisited": 37282,
+          "render.spatialItemsVisited": 37197,
           "render.spatialQueries": 23,
-          "render.spatialResults": 9292,
+          "render.spatialResults": 9281,
           "render.spatialUpsertCells": 0,
           "render.surfaceBytesMax": 43109888,
           "render.translateCalls": 0,
@@ -5439,24 +5648,25 @@
           "cdp.RecalcStyleCount": 122,
           "domMutations.childList": 0,
           "reactRenderMeasures": 0
-        }
+        },
+        "required": [
+          "doc.actionBarRenders",
+          "doc.layersPanelRenders",
+          "doc.panelSectionMounts"
+        ]
       }
     },
     "60:app-pages@zoom0.25": {
       "zoom": {
         "A": {
-          "caches.contentSurface.hits": 106,
-          "caches.contentSurface.missReasons.coverage-refresh": 28,
-          "caches.contentSurface.missReasons.zoom-refresh": 22,
-          "caches.contentSurface.misses": 50,
           "caches.dragSubtreePicture.hits": 0,
           "caches.dragSubtreePicture.misses": 0,
-          "caches.nodePicture.hits": 8311,
           "caches.nodePicture.misses": 0,
           "caches.paintPool.hits": 0,
           "caches.paintPool.misses": 0,
           "caches.paragraph.hits": 0,
           "caches.paragraph.misses": 0,
+          "doc.actionBarRenders": 0,
           "doc.affectedCalls": 0,
           "doc.affectedResult": 0,
           "doc.affectedSubtree": 0,
@@ -5471,6 +5681,7 @@
           "doc.editContractIncludes": 0,
           "doc.htmlIdProbes": 0,
           "doc.layersGatedChecked": 0,
+          "doc.layersPanelRenders": 0,
           "doc.layersRebuilds": 0,
           "doc.layersRenameChecked": 0,
           "doc.layersRowsBuilt": 0,
@@ -5484,6 +5695,7 @@
           "doc.opsCloneBytes": 0,
           "doc.overrideDependentsScanned": 0,
           "doc.paintedNodeCalls": 0,
+          "doc.panelSectionMounts": 0,
           "doc.paragraphBuilds": 0,
           "doc.persistStringifyBytes": 0,
           "doc.readCompareBytes": 0,
@@ -5503,32 +5715,20 @@
           "doc.steps": 0,
           "doc.themeStateComputed": 0,
           "doc.validatedEntries": 0,
-          "domMutations.attributes": 2574,
-          "domMutations.characterData": 0,
           "engine.intrinsicMeasureMiss": 0,
           "engine.solveVisits": 0,
           "perfLabels.input.viewport.wheel-zoom": 180,
-          "perfLabels.render.skia.flush.content": 50,
           "perfLabels.render.skia.flush.main": 156,
           "perfLabels.render.skia.overlay": 156,
-          "perfLabels.render.skia.record.content": 50,
           "render.bufferProxyReads": 0,
           "render.bufferSegmentsPeak": 0,
           "render.cameraJumpFrames": 0,
           "render.contentDamageFallbacks": 0,
           "render.contentDamageRenders": 0,
-          "render.contentFullRenders": 50,
           "render.contentRecordedElements": 0,
           "render.contentRecordedText": 0,
-          "render.contentRedrawsOutOfPad": 28,
-          "render.contentTouchedElements": 8311,
-          "render.contentTouchedMax": 687,
           "render.damageTouchedElements": 0,
-          "render.execCalls": 50,
           "render.execCulledJumped": 0,
-          "render.execPictureJumped": 10129,
-          "render.execSkipped": 4168,
-          "render.execVisited": 34540,
           "render.gpuContextsCreated": 0,
           "render.gpuContextsDeleted": 0,
           "render.grCacheNearLimitFrames": 0,
@@ -5590,7 +5790,7 @@
           "render.placeFallbackSeedContext": 0,
           "render.placeFallbackShape": 0,
           "render.placeFallbackTranslate": 0,
-          "render.propertyNodeReads": 58,
+          "render.propertyNodeReads": 59,
           "render.rebindImageLoaded": 0,
           "render.rebindOther": 0,
           "render.rebindPageGrid": 0,
@@ -5616,10 +5816,234 @@
           "render.scrollRecordCommands": 0,
           "render.scrollSubtreeVisits": 0,
           "render.spanCursorSteps": 0,
-          "render.spatialCellsVisited": 5139,
-          "render.spatialItemsVisited": 42143,
+          "render.spatialUpsertCells": 0,
+          "render.surfaceBytesMax": 43109888,
+          "render.translateCalls": 0,
+          "render.translateCheckCommands": 0,
+          "render.translateIndexUpserts": 0,
+          "render.translateMapWrites": 0,
+          "render.translateNodes": 0,
+          "render.viewportFallbackDragOffset": 0,
+          "render.viewportFallbackHalfRule": 0,
+          "render.viewportFallbackLinearOnly": 0,
+          "render.viewportFallbackNoIndex": 0,
+          "render.viewportFallbackNoSequence": 0,
+          "render.viewportFallbackUnsafePaint": 0,
+          "render.viewportFallbacks": 0,
+          "render.warmCandidatesLinear": 0,
+          "render.warmCandidatesScanned": 0,
+          "render.warmCandidatesSorted": 0,
+          "render.warmPassRebuilt": 0,
+          "warmAfter.pictureWarmRecorded": 0,
+          "warmAfter.warmCandidatesScanned": 0,
+          "warmAfter.warmCandidatesSorted": 0,
+          "warmAfter.warmPassRebuilt": 0
+        },
+        "B": {
+          "caches.contentSurface.hits": 109,
+          "caches.contentSurface.missReasons.cleanup": 5,
+          "caches.contentSurface.missReasons.coverage-refresh": 27,
+          "caches.contentSurface.missReasons.zoom-refresh": 21,
+          "caches.contentSurface.misses": 49,
+          "caches.nodePicture.hits": 9821,
+          "cdp.LayoutCount": 399,
+          "cdp.RecalcStyleCount": 605,
+          "domMutations.attributes": 2603,
+          "domMutations.characterData": 1,
+          "domMutations.childList": 3,
+          "perfLabels.render.skia.flush.content": 49,
+          "perfLabels.render.skia.record.content": 49,
+          "reactRenderMeasures": 33,
+          "render.contentFullRenders": 49,
+          "render.contentRedrawsOutOfPad": 27,
+          "render.contentTouchedElements": 9821,
+          "render.contentTouchedMax": 687,
+          "render.execCalls": 49,
+          "render.execPictureJumped": 11648,
+          "render.execSkipped": 4076,
+          "render.execVisited": 39539,
+          "render.spatialCellsVisited": 5962,
+          "render.spatialItemsVisited": 49761,
+          "render.spatialQueries": 49,
+          "render.spatialResults": 12323,
+          "render.viewportSequences": 49
+        },
+        "required": [
+          "doc.actionBarRenders",
+          "doc.layersPanelRenders",
+          "doc.panelSectionMounts"
+        ]
+      }
+    },
+    "60:many-pages100@zoom0.1": {
+      "zoom": {
+        "A": {
+          "caches.contentSurface.hits": 108,
+          "caches.contentSurface.missReasons.coverage-refresh": 27,
+          "caches.contentSurface.misses": 50,
+          "caches.dragSubtreePicture.hits": 0,
+          "caches.dragSubtreePicture.misses": 0,
+          "caches.nodePicture.misses": 0,
+          "caches.paintPool.hits": 0,
+          "caches.paintPool.misses": 0,
+          "caches.paragraph.hits": 0,
+          "caches.paragraph.misses": 0,
+          "doc.actionBarRenders": 0,
+          "doc.affectedCalls": 0,
+          "doc.affectedResult": 0,
+          "doc.affectedSubtree": 0,
+          "doc.affectedVisited": 0,
+          "doc.appliedStyleParses": 0,
+          "doc.commitChildrenCloned": 0,
+          "doc.componentsKeyBytes": 0,
+          "doc.definitionCycleChecks": 0,
+          "doc.deliverCanvas": 0,
+          "doc.deliverDom": 0,
+          "doc.deliverNotices": 0,
+          "doc.editContractIncludes": 0,
+          "doc.htmlIdProbes": 0,
+          "doc.layersGatedChecked": 0,
+          "doc.layersPanelRenders": 0,
+          "doc.layersRebuilds": 0,
+          "doc.layersRenameChecked": 0,
+          "doc.layersRowsBuilt": 0,
+          "doc.layoutQueryCalls": 0,
+          "doc.layoutQueryHandles": 0,
+          "doc.libraryVisualCalls": 0,
+          "doc.measureKeySerializations": 0,
+          "doc.measureSourceCalls": 0,
+          "doc.menuDryRuns": 0,
+          "doc.menuRefusals": 0,
+          "doc.opsCloneBytes": 0,
+          "doc.overrideDependentsScanned": 0,
+          "doc.paintedNodeCalls": 0,
+          "doc.panelSectionMounts": 0,
+          "doc.paragraphBuilds": 0,
+          "doc.persistStringifyBytes": 0,
+          "doc.readCompareBytes": 0,
+          "doc.readRecomputed": 0,
+          "doc.readStale": 0,
+          "doc.readStaleByIndex": 0,
+          "doc.replaceEdges": 0,
+          "doc.rootLayoutInputVisits": 0,
+          "doc.rootMembersCopied": 0,
+          "doc.rootReplaced": 0,
+          "doc.rootResolverVisits": 0,
+          "doc.rootWholeGraphSteps": 0,
+          "doc.selectSiblingCompares": 0,
+          "doc.stagedEntries": 0,
+          "doc.stateReadersScanned": 0,
+          "doc.stepInvalidated": 0,
+          "doc.steps": 0,
+          "doc.themeStateComputed": 0,
+          "doc.validatedEntries": 0,
+          "domMutations.characterData": 0,
+          "engine.intrinsicMeasureMiss": 0,
+          "engine.solveVisits": 0,
+          "perfLabels.input.viewport.wheel-zoom": 180,
+          "perfLabels.render.skia.flush.content": 50,
+          "perfLabels.render.skia.flush.main": 158,
+          "perfLabels.render.skia.overlay": 158,
+          "perfLabels.render.skia.record.content": 50,
+          "render.bufferProxyReads": 0,
+          "render.bufferSegmentsPeak": 0,
+          "render.cameraJumpFrames": 0,
+          "render.contentDamageFallbacks": 0,
+          "render.contentDamageRenders": 0,
+          "render.contentFullRenders": 50,
+          "render.contentRecordedElements": 0,
+          "render.contentRecordedText": 0,
+          "render.contentRedrawsOutOfPad": 27,
+          "render.damageTouchedElements": 0,
+          "render.execCalls": 50,
+          "render.execCulledJumped": 0,
+          "render.gpuContextsCreated": 0,
+          "render.gpuContextsDeleted": 0,
+          "render.grCacheNearLimitFrames": 0,
+          "render.imageCompletions": 0,
+          "render.imageEncodedDecodeCalls": 0,
+          "render.imageLoadedPerFrameMax": 0,
+          "render.imagePatchFallbackRebind": 0,
+          "render.imagePatchSyncs": 0,
+          "render.imageReadbackBytes": 0,
+          "render.imageSeedOwners": 0,
+          "render.imageSwFallbacks": 0,
+          "render.imageTextureImages": 0,
+          "render.overlayChromeBuilt": 0,
+          "render.pageGridMoveBlockedRoots": 0,
+          "render.pageGridMoveMovableRoots": 0,
+          "render.pageGridMoveNullDirty": 0,
+          "render.pageGridMoveNullDragOffset": 0,
+          "render.pageGridMoveNullFixedOrSticky": 0,
+          "render.pageGridMoveNullInvalidSpan": 0,
+          "render.pageGridMoveNullMissing": 0,
+          "render.pageGridMoveNullMissingSpan": 0,
+          "render.pageGridMoveNullResized": 0,
+          "render.pageGridMoveNullSubtreeContext": 0,
+          "render.pageGridMoveNullTopLayer": 0,
+          "render.pageGridMovedRoots": 0,
+          "render.pageGridResized": 0,
+          "render.pageShiftCalls": 0,
+          "render.panDeviceGt128": 0,
+          "render.panDeviceLe128": 0,
+          "render.panDeviceLe16": 0,
+          "render.panDeviceLe32": 0,
+          "render.panDeviceLe64": 0,
+          "render.panDeviceMax": 0,
+          "render.panFrames": 0,
+          "render.paragraphMissFirst": 0,
+          "render.paragraphMissFontMgr": 0,
+          "render.paragraphMissKey": 0,
+          "render.paragraphMissReleased": 0,
+          "render.patchCalls": 0,
+          "render.patchMovedDescendantChanged": 0,
+          "render.patchMovedOnlyCommands": 0,
+          "render.patchMovedOnlyNodes": 0,
+          "render.patchMovedUnderResizedCommands": 0,
+          "render.patchPathCommands": 0,
+          "render.patchScanCommands": 0,
+          "render.patchSeedCommands": 0,
+          "render.patchUnchangedCommands": 0,
+          "render.patchWrites": 0,
+          "render.pathSelfPatches": 0,
+          "render.pathSelfWrites": 0,
+          "render.pictureColdCleared": 0,
+          "render.pictureColdEvicted": 0,
+          "render.pictureColdFirst": 0,
+          "render.pictureColdInvalidated": 0,
+          "render.pictureColdReleased": 0,
+          "render.pictureEvictions": 0,
+          "render.pictureWarmRecorded": 0,
+          "render.placeFallbackChild": 0,
+          "render.placeFallbackSeedContext": 0,
+          "render.placeFallbackShape": 0,
+          "render.placeFallbackTranslate": 0,
+          "render.rebindImageLoaded": 0,
+          "render.rebindOther": 0,
+          "render.rebindPageGrid": 0,
+          "render.rebindReleasedParagraphsImageLoaded": 0,
+          "render.rebindReleasedParagraphsOther": 0,
+          "render.rebindReleasedParagraphsPageGrid": 0,
+          "render.rebindReleasedPicturesImageLoaded": 0,
+          "render.rebindReleasedPicturesOther": 0,
+          "render.rebindReleasedPicturesPageGrid": 0,
+          "render.rebindReregistered": 0,
+          "render.rebindSameContent": 0,
+          "render.rebindSpliceRejectedClipContext": 0,
+          "render.rebindSpliceRejectedOther": 0,
+          "render.rebindSpliceRejectedScrollContext": 0,
+          "render.scrollDeltaCalls": 0,
+          "render.scrollDeltaIndexUpserts": 0,
+          "render.scrollDeltaMapWrites": 0,
+          "render.scrollDeltaNodes": 0,
+          "render.scrollDeltaRerecords": 0,
+          "render.scrollRangeCalls": 0,
+          "render.scrollRangeVisits": 0,
+          "render.scrollRecordCalls": 0,
+          "render.scrollRecordCommands": 0,
+          "render.scrollSubtreeVisits": 0,
+          "render.spanCursorSteps": 0,
           "render.spatialQueries": 50,
-          "render.spatialResults": 10410,
           "render.spatialUpsertCells": 0,
           "render.surfaceBytesMax": 43109888,
           "render.translateCalls": 0,
@@ -5645,221 +6069,29 @@
           "warmAfter.warmPassRebuilt": 0
         },
         "B": {
-          "cdp.LayoutCount": 396,
-          "cdp.RecalcStyleCount": 596,
-          "domMutations.childList": 0,
-          "reactRenderMeasures": 0
-        }
-      }
-    },
-    "60:many-pages100@zoom0.1": {
-      "zoom": {
-        "A": {
-          "caches.contentSurface.hits": 107,
-          "caches.contentSurface.missReasons.coverage-refresh": 28,
-          "caches.contentSurface.missReasons.zoom-refresh": 23,
-          "caches.contentSurface.misses": 51,
-          "caches.dragSubtreePicture.hits": 0,
-          "caches.dragSubtreePicture.misses": 0,
-          "caches.nodePicture.hits": 5236,
-          "caches.nodePicture.misses": 0,
-          "caches.paintPool.hits": 0,
-          "caches.paintPool.misses": 0,
-          "caches.paragraph.hits": 0,
-          "caches.paragraph.misses": 0,
-          "doc.affectedCalls": 0,
-          "doc.affectedResult": 0,
-          "doc.affectedSubtree": 0,
-          "doc.affectedVisited": 0,
-          "doc.appliedStyleParses": 0,
-          "doc.commitChildrenCloned": 0,
-          "doc.componentsKeyBytes": 0,
-          "doc.definitionCycleChecks": 0,
-          "doc.deliverCanvas": 0,
-          "doc.deliverDom": 0,
-          "doc.deliverNotices": 0,
-          "doc.editContractIncludes": 0,
-          "doc.htmlIdProbes": 0,
-          "doc.layersGatedChecked": 0,
-          "doc.layersRebuilds": 0,
-          "doc.layersRenameChecked": 0,
-          "doc.layersRowsBuilt": 0,
-          "doc.layoutQueryCalls": 0,
-          "doc.layoutQueryHandles": 0,
-          "doc.libraryVisualCalls": 0,
-          "doc.measureKeySerializations": 0,
-          "doc.measureSourceCalls": 0,
-          "doc.menuDryRuns": 0,
-          "doc.menuRefusals": 0,
-          "doc.opsCloneBytes": 0,
-          "doc.overrideDependentsScanned": 0,
-          "doc.paintedNodeCalls": 0,
-          "doc.paragraphBuilds": 0,
-          "doc.persistStringifyBytes": 0,
-          "doc.readCompareBytes": 0,
-          "doc.readRecomputed": 0,
-          "doc.readStale": 0,
-          "doc.readStaleByIndex": 0,
-          "doc.replaceEdges": 0,
-          "doc.rootLayoutInputVisits": 0,
-          "doc.rootMembersCopied": 0,
-          "doc.rootReplaced": 0,
-          "doc.rootResolverVisits": 0,
-          "doc.rootWholeGraphSteps": 0,
-          "doc.selectSiblingCompares": 0,
-          "doc.stagedEntries": 0,
-          "doc.stateReadersScanned": 0,
-          "doc.stepInvalidated": 0,
-          "doc.steps": 0,
-          "doc.themeStateComputed": 0,
-          "doc.validatedEntries": 0,
-          "domMutations.characterData": 0,
-          "engine.intrinsicMeasureMiss": 0,
-          "engine.solveVisits": 0,
-          "perfLabels.input.viewport.wheel-zoom": 180,
-          "perfLabels.render.skia.flush.content": 51,
-          "perfLabels.render.skia.flush.main": 158,
-          "perfLabels.render.skia.overlay": 158,
-          "perfLabels.render.skia.record.content": 51,
-          "render.bufferProxyReads": 0,
-          "render.bufferSegmentsPeak": 0,
-          "render.cameraJumpFrames": 0,
-          "render.contentDamageFallbacks": 0,
-          "render.contentDamageRenders": 0,
-          "render.contentFullRenders": 51,
-          "render.contentRecordedElements": 0,
-          "render.contentRecordedText": 0,
-          "render.contentRedrawsOutOfPad": 28,
-          "render.contentTouchedElements": 5236,
-          "render.contentTouchedMax": 748,
-          "render.damageTouchedElements": 0,
-          "render.execCalls": 51,
-          "render.execCulledJumped": 0,
-          "render.execPictureJumped": 7399,
-          "render.execSkipped": 20351,
-          "render.execVisited": 42888,
-          "render.gpuContextsCreated": 0,
-          "render.gpuContextsDeleted": 0,
-          "render.grCacheNearLimitFrames": 0,
-          "render.imageCompletions": 0,
-          "render.imageEncodedDecodeCalls": 0,
-          "render.imageLoadedPerFrameMax": 0,
-          "render.imagePatchFallbackRebind": 0,
-          "render.imagePatchSyncs": 0,
-          "render.imageReadbackBytes": 0,
-          "render.imageSeedOwners": 0,
-          "render.imageSwFallbacks": 0,
-          "render.imageTextureImages": 0,
-          "render.overlayChromeBuilt": 0,
-          "render.pageGridMoveBlockedRoots": 0,
-          "render.pageGridMoveMovableRoots": 0,
-          "render.pageGridMoveNullDirty": 0,
-          "render.pageGridMoveNullDragOffset": 0,
-          "render.pageGridMoveNullFixedOrSticky": 0,
-          "render.pageGridMoveNullInvalidSpan": 0,
-          "render.pageGridMoveNullMissing": 0,
-          "render.pageGridMoveNullMissingSpan": 0,
-          "render.pageGridMoveNullResized": 0,
-          "render.pageGridMoveNullSubtreeContext": 0,
-          "render.pageGridMoveNullTopLayer": 0,
-          "render.pageGridMovedRoots": 0,
-          "render.pageGridResized": 0,
-          "render.pageShiftCalls": 0,
-          "render.panDeviceGt128": 0,
-          "render.panDeviceLe128": 0,
-          "render.panDeviceLe16": 0,
-          "render.panDeviceLe32": 0,
-          "render.panDeviceLe64": 0,
-          "render.panDeviceMax": 0,
-          "render.panFrames": 0,
-          "render.paragraphMissFirst": 0,
-          "render.paragraphMissFontMgr": 0,
-          "render.paragraphMissKey": 0,
-          "render.paragraphMissReleased": 0,
-          "render.patchCalls": 0,
-          "render.patchMovedDescendantChanged": 0,
-          "render.patchMovedOnlyCommands": 0,
-          "render.patchMovedOnlyNodes": 0,
-          "render.patchMovedUnderResizedCommands": 0,
-          "render.patchPathCommands": 0,
-          "render.patchScanCommands": 0,
-          "render.patchSeedCommands": 0,
-          "render.patchUnchangedCommands": 0,
-          "render.patchWrites": 0,
-          "render.pathSelfPatches": 0,
-          "render.pathSelfWrites": 0,
-          "render.pictureColdCleared": 0,
-          "render.pictureColdEvicted": 0,
-          "render.pictureColdFirst": 0,
-          "render.pictureColdInvalidated": 0,
-          "render.pictureColdReleased": 0,
-          "render.pictureEvictions": 0,
-          "render.pictureWarmRecorded": 0,
-          "render.placeFallbackChild": 0,
-          "render.placeFallbackSeedContext": 0,
-          "render.placeFallbackShape": 0,
-          "render.placeFallbackTranslate": 0,
-          "render.propertyNodeReads": 28,
-          "render.rebindImageLoaded": 0,
-          "render.rebindOther": 0,
-          "render.rebindPageGrid": 0,
-          "render.rebindReleasedParagraphsImageLoaded": 0,
-          "render.rebindReleasedParagraphsOther": 0,
-          "render.rebindReleasedParagraphsPageGrid": 0,
-          "render.rebindReleasedPicturesImageLoaded": 0,
-          "render.rebindReleasedPicturesOther": 0,
-          "render.rebindReleasedPicturesPageGrid": 0,
-          "render.rebindReregistered": 0,
-          "render.rebindSameContent": 0,
-          "render.rebindSpliceRejectedClipContext": 0,
-          "render.rebindSpliceRejectedOther": 0,
-          "render.rebindSpliceRejectedScrollContext": 0,
-          "render.scrollDeltaCalls": 0,
-          "render.scrollDeltaIndexUpserts": 0,
-          "render.scrollDeltaMapWrites": 0,
-          "render.scrollDeltaNodes": 0,
-          "render.scrollDeltaRerecords": 0,
-          "render.scrollRangeCalls": 0,
-          "render.scrollRangeVisits": 0,
-          "render.scrollRecordCalls": 0,
-          "render.scrollRecordCommands": 0,
-          "render.scrollSubtreeVisits": 0,
-          "render.spanCursorSteps": 0,
-          "render.spatialCellsVisited": 2856,
-          "render.spatialItemsVisited": 24017,
-          "render.spatialQueries": 51,
-          "render.spatialResults": 6398,
-          "render.spatialUpsertCells": 0,
-          "render.surfaceBytesMax": 43109888,
-          "render.translateCalls": 0,
-          "render.translateCheckCommands": 0,
-          "render.translateIndexUpserts": 0,
-          "render.translateMapWrites": 0,
-          "render.translateNodes": 0,
-          "render.viewportFallbackDragOffset": 0,
-          "render.viewportFallbackHalfRule": 0,
-          "render.viewportFallbackLinearOnly": 0,
-          "render.viewportFallbackNoIndex": 0,
-          "render.viewportFallbackNoSequence": 0,
-          "render.viewportFallbackUnsafePaint": 0,
-          "render.viewportFallbacks": 0,
-          "render.viewportSequences": 51,
-          "render.warmCandidatesLinear": 0,
-          "render.warmCandidatesScanned": 0,
-          "render.warmCandidatesSorted": 0,
-          "render.warmPassRebuilt": 0,
-          "warmAfter.pictureWarmRecorded": 0,
-          "warmAfter.warmCandidatesScanned": 0,
-          "warmAfter.warmCandidatesSorted": 0,
-          "warmAfter.warmPassRebuilt": 0
-        },
-        "B": {
+          "caches.contentSurface.missReasons.cleanup": 2,
+          "caches.contentSurface.missReasons.zoom-refresh": 22,
+          "caches.nodePicture.hits": 6959,
           "cdp.LayoutCount": 340,
           "cdp.RecalcStyleCount": 630,
           "domMutations.attributes": 2578,
           "domMutations.childList": 0,
-          "reactRenderMeasures": 0
-        }
+          "reactRenderMeasures": 0,
+          "render.contentTouchedElements": 6959,
+          "render.contentTouchedMax": 802,
+          "render.execPictureJumped": 9548,
+          "render.execSkipped": 19939,
+          "render.execVisited": 48319,
+          "render.propertyNodeReads": 37,
+          "render.spatialCellsVisited": 3856,
+          "render.spatialItemsVisited": 32328,
+          "render.spatialResults": 8533
+        },
+        "required": [
+          "doc.actionBarRenders",
+          "doc.layersPanelRenders",
+          "doc.panelSectionMounts"
+        ]
       },
       "pan": {
         "A": {
@@ -5874,6 +6106,7 @@
           "caches.paintPool.misses": 0,
           "caches.paragraph.hits": 0,
           "caches.paragraph.misses": 0,
+          "doc.actionBarRenders": 0,
           "doc.affectedCalls": 0,
           "doc.affectedResult": 0,
           "doc.affectedSubtree": 0,
@@ -5888,6 +6121,7 @@
           "doc.editContractIncludes": 0,
           "doc.htmlIdProbes": 0,
           "doc.layersGatedChecked": 0,
+          "doc.layersPanelRenders": 0,
           "doc.layersRebuilds": 0,
           "doc.layersRenameChecked": 0,
           "doc.layersRowsBuilt": 0,
@@ -5901,6 +6135,7 @@
           "doc.opsCloneBytes": 0,
           "doc.overrideDependentsScanned": 0,
           "doc.paintedNodeCalls": 0,
+          "doc.panelSectionMounts": 0,
           "doc.paragraphBuilds": 0,
           "doc.persistStringifyBytes": 0,
           "doc.readCompareBytes": 0,
@@ -5920,8 +6155,7 @@
           "doc.steps": 0,
           "doc.themeStateComputed": 0,
           "doc.validatedEntries": 0,
-          "domMutations.attributes": 897,
-          "domMutations.characterData": 0,
+          "domMutations.characterData": 1,
           "engine.intrinsicMeasureMiss": 0,
           "engine.solveVisits": 0,
           "perfLabels.input.viewport.wheel-pan": 180,
@@ -6062,25 +6296,33 @@
           "warmAfter.warmPassRebuilt": 0
         },
         "B": {
-          "cdp.LayoutCount": 0,
-          "cdp.RecalcStyleCount": 360,
-          "domMutations.childList": 0,
-          "reactRenderMeasures": 0
-        }
+          "cdp.LayoutCount": 2,
+          "cdp.RecalcStyleCount": 364,
+          "domMutations.attributes": 904,
+          "domMutations.childList": 3,
+          "reactRenderMeasures": 33
+        },
+        "required": [
+          "doc.actionBarRenders",
+          "doc.layersPanelRenders",
+          "doc.panelSectionMounts"
+        ]
       },
       "page-jump": {
         "A": {
+          "caches.contentSurface.hits": 121,
           "caches.contentSurface.missReasons.coverage-refresh": 20,
           "caches.contentSurface.misses": 20,
           "caches.dragSubtreePicture.hits": 0,
           "caches.dragSubtreePicture.misses": 0,
-          "caches.nodePicture.hits": 173,
+          "caches.nodePicture.hits": 177,
           "caches.nodePicture.missReasons.cold": 15,
           "caches.nodePicture.misses": 15,
           "caches.paintPool.hits": 15,
           "caches.paintPool.misses": 0,
           "caches.paragraph.hits": 0,
           "caches.paragraph.misses": 3,
+          "doc.actionBarRenders": 3,
           "doc.affectedCalls": 0,
           "doc.affectedResult": 0,
           "doc.affectedSubtree": 0,
@@ -6095,6 +6337,7 @@
           "doc.editContractIncludes": 0,
           "doc.htmlIdProbes": 0,
           "doc.layersGatedChecked": 0,
+          "doc.layersPanelRenders": 2,
           "doc.layersRebuilds": 2,
           "doc.layersRenameChecked": 0,
           "doc.layersRowsBuilt": 2,
@@ -6108,6 +6351,7 @@
           "doc.opsCloneBytes": 0,
           "doc.overrideDependentsScanned": 0,
           "doc.paintedNodeCalls": 0,
+          "doc.panelSectionMounts": 2,
           "doc.paragraphBuilds": 0,
           "doc.persistStringifyBytes": 0,
           "doc.readCompareBytes": 0,
@@ -6127,11 +6371,14 @@
           "doc.steps": 0,
           "doc.themeStateComputed": 0,
           "doc.validatedEntries": 0,
+          "domMutations.attributes": 1064,
           "domMutations.characterData": 0,
           "engine.intrinsicMeasureMiss": 0,
           "engine.solveVisits": 0,
           "perfLabels.input.viewport.wheel-pan": 138,
           "perfLabels.render.skia.flush.content": 20,
+          "perfLabels.render.skia.flush.main": 141,
+          "perfLabels.render.skia.overlay": 141,
           "perfLabels.render.skia.record.content": 20,
           "perfLabels.render.text.fontCollection": 3,
           "perfLabels.render.text.paragraph.build": 3,
@@ -6145,14 +6392,14 @@
           "render.contentRecordedElements": 15,
           "render.contentRecordedText": 3,
           "render.contentRedrawsOutOfPad": 20,
-          "render.contentTouchedElements": 188,
+          "render.contentTouchedElements": 192,
           "render.contentTouchedMax": 18,
           "render.damageTouchedElements": 0,
           "render.execCalls": 20,
           "render.execCulledJumped": 0,
-          "render.execPictureJumped": 296,
+          "render.execPictureJumped": 294,
           "render.execSkipped": 8020,
-          "render.execVisited": 11062,
+          "render.execVisited": 11070,
           "render.gpuContextsCreated": 0,
           "render.gpuContextsDeleted": 0,
           "render.grCacheNearLimitFrames": 0,
@@ -6181,10 +6428,12 @@
           "render.pageGridResized": 0,
           "render.pageShiftCalls": 0,
           "render.panDeviceGt128": 0,
+          "render.panDeviceLe128": 138,
           "render.panDeviceLe16": 0,
           "render.panDeviceLe32": 0,
           "render.panDeviceLe64": 0,
           "render.panDeviceMax": 96,
+          "render.panFrames": 138,
           "render.paragraphMissFirst": 3,
           "render.paragraphMissFontMgr": 0,
           "render.paragraphMissKey": 0,
@@ -6238,10 +6487,10 @@
           "render.scrollRecordCommands": 0,
           "render.scrollSubtreeVisits": 0,
           "render.spanCursorSteps": 0,
-          "render.spatialCellsVisited": 185,
-          "render.spatialItemsVisited": 1496,
+          "render.spatialCellsVisited": 198,
+          "render.spatialItemsVisited": 1589,
           "render.spatialQueries": 20,
-          "render.spatialResults": 307,
+          "render.spatialResults": 311,
           "render.spatialUpsertCells": 0,
           "render.surfaceBytesMax": 43109888,
           "render.translateCalls": 0,
@@ -6267,17 +6516,16 @@
           "warmAfter.warmPassRebuilt": 0
         },
         "B": {
-          "caches.contentSurface.hits": 121,
           "cdp.LayoutCount": 9,
-          "cdp.RecalcStyleCount": 484,
-          "domMutations.attributes": 1064,
+          "cdp.RecalcStyleCount": 482,
           "domMutations.childList": 10,
-          "perfLabels.render.skia.flush.main": 141,
-          "perfLabels.render.skia.overlay": 141,
-          "reactRenderMeasures": 394,
-          "render.panDeviceLe128": 138,
-          "render.panFrames": 138
-        }
+          "reactRenderMeasures": 395
+        },
+        "required": [
+          "doc.actionBarRenders",
+          "doc.layersPanelRenders",
+          "doc.panelSectionMounts"
+        ]
       },
       "edit": {
         "A": {
@@ -6294,6 +6542,7 @@
           "caches.paintPool.misses": 0,
           "caches.paragraph.hits": 0,
           "caches.paragraph.misses": 0,
+          "doc.actionBarRenders": 24,
           "doc.affectedCalls": 15,
           "doc.affectedResult": 135,
           "doc.affectedSubtree": 45,
@@ -6308,6 +6557,7 @@
           "doc.editContractIncludes": 0,
           "doc.htmlIdProbes": 0,
           "doc.layersGatedChecked": 0,
+          "doc.layersPanelRenders": 0,
           "doc.layersRebuilds": 0,
           "doc.layersRenameChecked": 0,
           "doc.layersRowsBuilt": 0,
@@ -6321,6 +6571,7 @@
           "doc.opsCloneBytes": 1635,
           "doc.overrideDependentsScanned": 0,
           "doc.paintedNodeCalls": 1110,
+          "doc.panelSectionMounts": 0,
           "doc.paragraphBuilds": 36,
           "doc.persistStringifyBytes": 8295,
           "doc.readCompareBytes": 0,
@@ -6456,7 +6707,7 @@
           "render.spatialItemsVisited": 537,
           "render.spatialQueries": 9,
           "render.spatialResults": 102,
-          "render.spatialUpsertCells": 24712,
+          "render.spatialUpsertCells": 24716,
           "render.surfaceBytesMax": 43109888,
           "render.translateCalls": 201,
           "render.translateCheckCommands": 0,
@@ -6481,11 +6732,16 @@
           "warmAfter.warmPassRebuilt": 1
         },
         "B": {
-          "cdp.LayoutCount": 27,
-          "cdp.RecalcStyleCount": 36,
+          "cdp.LayoutCount": 31,
+          "cdp.RecalcStyleCount": 40,
           "domMutations.childList": 34,
-          "reactRenderMeasures": 624
-        }
+          "reactRenderMeasures": 625
+        },
+        "required": [
+          "doc.actionBarRenders",
+          "doc.layersPanelRenders",
+          "doc.panelSectionMounts"
+        ]
       }
     },
     "60:sticky-lists": {
@@ -6503,6 +6759,7 @@
           "caches.paintPool.misses": 0,
           "caches.paragraph.hits": 0,
           "caches.paragraph.misses": 45,
+          "doc.actionBarRenders": 15,
           "doc.affectedCalls": 15,
           "doc.affectedResult": 240,
           "doc.affectedSubtree": 180,
@@ -6517,12 +6774,13 @@
           "doc.editContractIncludes": 0,
           "doc.htmlIdProbes": 0,
           "doc.layersGatedChecked": 0,
+          "doc.layersPanelRenders": 0,
           "doc.layersRebuilds": 0,
           "doc.layersRenameChecked": 0,
           "doc.layersRowsBuilt": 0,
           "doc.layoutQueryCalls": 330,
-          "doc.layoutQueryHandles": 5295,
-          "doc.libraryVisualCalls": 1530,
+          "doc.layoutQueryHandles": 5475,
+          "doc.libraryVisualCalls": 1635,
           "doc.measureKeySerializations": 990,
           "doc.measureSourceCalls": 0,
           "doc.menuDryRuns": 0,
@@ -6530,6 +6788,7 @@
           "doc.opsCloneBytes": 1650,
           "doc.overrideDependentsScanned": 0,
           "doc.paintedNodeCalls": 255,
+          "doc.panelSectionMounts": 0,
           "doc.paragraphBuilds": 0,
           "doc.persistStringifyBytes": 6045,
           "doc.readCompareBytes": 0,
@@ -6537,7 +6796,7 @@
           "doc.readStale": 0,
           "doc.readStaleByIndex": 0,
           "doc.replaceEdges": 60,
-          "doc.rootLayoutInputVisits": 375,
+          "doc.rootLayoutInputVisits": 465,
           "doc.rootMembersCopied": 0,
           "doc.rootReplaced": 0,
           "doc.rootResolverVisits": 45,
@@ -6691,11 +6950,16 @@
           "warmAfter.warmPassRebuilt": 1
         },
         "B": {
-          "cdp.LayoutCount": 22,
-          "cdp.RecalcStyleCount": 22,
+          "cdp.LayoutCount": 30,
+          "cdp.RecalcStyleCount": 30,
           "domMutations.childList": 32,
-          "reactRenderMeasures": 560
-        }
+          "reactRenderMeasures": 564
+        },
+        "required": [
+          "doc.actionBarRenders",
+          "doc.layersPanelRenders",
+          "doc.panelSectionMounts"
+        ]
       },
       "select": {
         "A": {
@@ -6710,6 +6974,7 @@
           "caches.paintPool.misses": 1,
           "caches.paragraph.hits": 0,
           "caches.paragraph.misses": 0,
+          "doc.actionBarRenders": 31,
           "doc.affectedCalls": 0,
           "doc.affectedResult": 0,
           "doc.affectedSubtree": 0,
@@ -6724,6 +6989,7 @@
           "doc.editContractIncludes": 0,
           "doc.htmlIdProbes": 7,
           "doc.layersGatedChecked": 0,
+          "doc.layersPanelRenders": 31,
           "doc.layersRebuilds": 6,
           "doc.layersRenameChecked": 0,
           "doc.layersRowsBuilt": 111,
@@ -6737,6 +7003,7 @@
           "doc.opsCloneBytes": 0,
           "doc.overrideDependentsScanned": 0,
           "doc.paintedNodeCalls": 0,
+          "doc.panelSectionMounts": 64,
           "doc.paragraphBuilds": 0,
           "doc.persistStringifyBytes": 0,
           "doc.readCompareBytes": 0,
@@ -6756,7 +7023,7 @@
           "doc.steps": 0,
           "doc.themeStateComputed": 0,
           "doc.validatedEntries": 0,
-          "domMutations.attributes": 430,
+          "domMutations.attributes": 1663,
           "domMutations.characterData": 2,
           "engine.intrinsicMeasureMiss": 0,
           "engine.solveVisits": 0,
@@ -6895,11 +7162,16 @@
           "warmAfter.warmPassRebuilt": 0
         },
         "B": {
-          "cdp.LayoutCount": 118,
-          "cdp.RecalcStyleCount": 245,
-          "domMutations.childList": 491,
-          "reactRenderMeasures": 11512
-        }
+          "cdp.LayoutCount": 128,
+          "cdp.RecalcStyleCount": 228,
+          "domMutations.childList": 757,
+          "reactRenderMeasures": 13686
+        },
+        "required": [
+          "doc.actionBarRenders",
+          "doc.layersPanelRenders",
+          "doc.panelSectionMounts"
+        ]
       }
     },
     "600:nested-flex": {
@@ -6918,6 +7190,7 @@
           "caches.paintPool.misses": 0,
           "caches.paragraph.hits": 0,
           "caches.paragraph.misses": 45,
+          "doc.actionBarRenders": 21,
           "doc.affectedCalls": 15,
           "doc.affectedResult": 360,
           "doc.affectedSubtree": 285,
@@ -6932,6 +7205,7 @@
           "doc.editContractIncludes": 0,
           "doc.htmlIdProbes": 0,
           "doc.layersGatedChecked": 0,
+          "doc.layersPanelRenders": 0,
           "doc.layersRebuilds": 0,
           "doc.layersRenameChecked": 0,
           "doc.layersRowsBuilt": 0,
@@ -6945,6 +7219,7 @@
           "doc.opsCloneBytes": 1650,
           "doc.overrideDependentsScanned": 0,
           "doc.paintedNodeCalls": 211,
+          "doc.panelSectionMounts": 0,
           "doc.paragraphBuilds": 5,
           "doc.persistStringifyBytes": 8055,
           "doc.readCompareBytes": 0,
@@ -7108,11 +7383,16 @@
           "warmAfter.warmPassRebuilt": 1
         },
         "B": {
-          "cdp.LayoutCount": 31,
-          "cdp.RecalcStyleCount": 31,
+          "cdp.LayoutCount": 35,
+          "cdp.RecalcStyleCount": 35,
           "domMutations.childList": 32,
-          "reactRenderMeasures": 605
-        }
+          "reactRenderMeasures": 606
+        },
+        "required": [
+          "doc.actionBarRenders",
+          "doc.layersPanelRenders",
+          "doc.panelSectionMounts"
+        ]
       }
     },
     "600:scroll-boxes": {
@@ -7130,6 +7410,7 @@
           "caches.paintPool.misses": 1,
           "caches.paragraph.hits": 0,
           "caches.paragraph.misses": 0,
+          "doc.actionBarRenders": 2,
           "doc.affectedCalls": 0,
           "doc.affectedResult": 0,
           "doc.affectedSubtree": 0,
@@ -7144,6 +7425,7 @@
           "doc.editContractIncludes": 0,
           "doc.htmlIdProbes": 185,
           "doc.layersGatedChecked": 0,
+          "doc.layersPanelRenders": 2,
           "doc.layersRebuilds": 2,
           "doc.layersRenameChecked": 0,
           "doc.layersRowsBuilt": 368,
@@ -7157,6 +7439,7 @@
           "doc.opsCloneBytes": 0,
           "doc.overrideDependentsScanned": 0,
           "doc.paintedNodeCalls": 0,
+          "doc.panelSectionMounts": 12,
           "doc.paragraphBuilds": 0,
           "doc.persistStringifyBytes": 0,
           "doc.readCompareBytes": 0,
@@ -7176,7 +7459,7 @@
           "doc.steps": 0,
           "doc.themeStateComputed": 0,
           "doc.validatedEntries": 0,
-          "domMutations.attributes": 70,
+          "domMutations.attributes": 129,
           "domMutations.characterData": 2,
           "engine.intrinsicMeasureMiss": 0,
           "engine.solveVisits": 0,
@@ -7317,10 +7600,15 @@
         },
         "B": {
           "cdp.LayoutCount": 16,
-          "cdp.RecalcStyleCount": 68,
-          "domMutations.childList": 37,
-          "reactRenderMeasures": 960
-        }
+          "cdp.RecalcStyleCount": 53,
+          "domMutations.childList": 55,
+          "reactRenderMeasures": 964
+        },
+        "required": [
+          "doc.actionBarRenders",
+          "doc.layersPanelRenders",
+          "doc.panelSectionMounts"
+        ]
       }
     },
     "600@zoom1": {
@@ -7338,6 +7626,7 @@
           "caches.paintPool.misses": 0,
           "caches.paragraph.hits": 0,
           "caches.paragraph.misses": 432,
+          "doc.actionBarRenders": 12,
           "doc.affectedCalls": 14,
           "doc.affectedResult": 16,
           "doc.affectedSubtree": 0,
@@ -7352,6 +7641,7 @@
           "doc.editContractIncludes": 0,
           "doc.htmlIdProbes": 0,
           "doc.layersGatedChecked": 0,
+          "doc.layersPanelRenders": 0,
           "doc.layersRebuilds": 0,
           "doc.layersRenameChecked": 0,
           "doc.layersRowsBuilt": 0,
@@ -7365,6 +7655,7 @@
           "doc.opsCloneBytes": 7324,
           "doc.overrideDependentsScanned": 0,
           "doc.paintedNodeCalls": 8428,
+          "doc.panelSectionMounts": 0,
           "doc.paragraphBuilds": 0,
           "doc.persistStringifyBytes": 6926,
           "doc.readCompareBytes": 3542,
@@ -7384,8 +7675,6 @@
           "doc.steps": 14,
           "doc.themeStateComputed": 15,
           "doc.validatedEntries": 16,
-          "domMutations.attributes": 64,
-          "domMutations.characterData": 32,
           "engine.intrinsicMeasureMiss": 0,
           "engine.solveVisits": 8499,
           "perfLabels.render.skia.flush.content": 12,
@@ -7533,13 +7822,1413 @@
           "warmAfter.warmPassRebuilt": 1
         },
         "B": {
-          "cdp.LayoutCount": 20,
-          "cdp.RecalcStyleCount": 20,
-          "domMutations.childList": 20,
-          "reactRenderMeasures": 421
-        }
+          "cdp.LayoutCount": 6,
+          "cdp.RecalcStyleCount": 9,
+          "domMutations.attributes": 18,
+          "domMutations.characterData": 9,
+          "domMutations.childList": 2,
+          "reactRenderMeasures": 242
+        },
+        "required": [
+          "doc.actionBarRenders",
+          "doc.layersPanelRenders",
+          "doc.panelSectionMounts"
+        ]
+      }
+    },
+    "60:many-pages22": {
+      "select": {
+        "A": {
+          "caches.contentSurface.hits": 31,
+          "caches.contentSurface.misses": 0,
+          "caches.dragSubtreePicture.hits": 0,
+          "caches.dragSubtreePicture.misses": 0,
+          "caches.nodePicture.hits": 0,
+          "caches.nodePicture.misses": 0,
+          "caches.paintPool.hits": 441,
+          "caches.paintPool.missReasons.grow": 1,
+          "caches.paintPool.misses": 1,
+          "caches.paragraph.hits": 0,
+          "caches.paragraph.misses": 0,
+          "doc.actionBarRenders": 31,
+          "doc.affectedCalls": 0,
+          "doc.affectedResult": 0,
+          "doc.affectedSubtree": 0,
+          "doc.affectedVisited": 0,
+          "doc.appliedStyleParses": 0,
+          "doc.commitChildrenCloned": 0,
+          "doc.componentsKeyBytes": 0,
+          "doc.definitionCycleChecks": 0,
+          "doc.deliverCanvas": 0,
+          "doc.deliverDom": 0,
+          "doc.deliverNotices": 0,
+          "doc.editContractIncludes": 0,
+          "doc.htmlIdProbes": 2362,
+          "doc.layersGatedChecked": 0,
+          "doc.layersPanelRenders": 31,
+          "doc.layersRebuilds": 20,
+          "doc.layersRenameChecked": 0,
+          "doc.layersRowsBuilt": 1210,
+          "doc.layoutQueryCalls": 0,
+          "doc.layoutQueryHandles": 0,
+          "doc.libraryVisualCalls": 26,
+          "doc.measureKeySerializations": 0,
+          "doc.measureSourceCalls": 0,
+          "doc.menuDryRuns": 114,
+          "doc.menuRefusals": 0,
+          "doc.opsCloneBytes": 0,
+          "doc.overrideDependentsScanned": 0,
+          "doc.paintedNodeCalls": 0,
+          "doc.panelSectionMounts": 71,
+          "doc.paragraphBuilds": 0,
+          "doc.persistStringifyBytes": 0,
+          "doc.readCompareBytes": 0,
+          "doc.readRecomputed": 0,
+          "doc.readStale": 0,
+          "doc.readStaleByIndex": 0,
+          "doc.replaceEdges": 0,
+          "doc.rootLayoutInputVisits": 0,
+          "doc.rootMembersCopied": 0,
+          "doc.rootReplaced": 0,
+          "doc.rootResolverVisits": 0,
+          "doc.rootWholeGraphSteps": 0,
+          "doc.selectSiblingCompares": 38,
+          "doc.stagedEntries": 0,
+          "doc.stateReadersScanned": 0,
+          "doc.stepInvalidated": 0,
+          "doc.steps": 0,
+          "doc.themeStateComputed": 0,
+          "doc.validatedEntries": 0,
+          "domMutations.attributes": 1216,
+          "domMutations.characterData": 4,
+          "engine.intrinsicMeasureMiss": 0,
+          "engine.solveVisits": 0,
+          "perfLabels.render.skia.flush.main": 31,
+          "perfLabels.render.skia.overlay": 31,
+          "render.bufferProxyReads": 0,
+          "render.bufferSegmentsPeak": 0,
+          "render.cameraJumpFrames": 0,
+          "render.contentDamageFallbacks": 0,
+          "render.contentDamageRenders": 0,
+          "render.contentFullRenders": 0,
+          "render.contentRecordedElements": 0,
+          "render.contentRecordedText": 0,
+          "render.contentRedrawsOutOfPad": 0,
+          "render.contentTouchedElements": 0,
+          "render.contentTouchedMax": 0,
+          "render.damageTouchedElements": 0,
+          "render.execCalls": 0,
+          "render.execCulledJumped": 0,
+          "render.execPictureJumped": 0,
+          "render.execSkipped": 0,
+          "render.execVisited": 0,
+          "render.gpuContextsCreated": 0,
+          "render.gpuContextsDeleted": 0,
+          "render.grCacheNearLimitFrames": 0,
+          "render.imageCompletions": 0,
+          "render.imageEncodedDecodeCalls": 0,
+          "render.imageLoadedPerFrameMax": 0,
+          "render.imagePatchFallbackRebind": 0,
+          "render.imagePatchSyncs": 0,
+          "render.imageReadbackBytes": 0,
+          "render.imageSeedOwners": 0,
+          "render.imageSwFallbacks": 0,
+          "render.imageTextureImages": 0,
+          "render.overlayChromeBuilt": 0,
+          "render.pageGridMoveBlockedRoots": 0,
+          "render.pageGridMoveMovableRoots": 0,
+          "render.pageGridMoveNullDirty": 0,
+          "render.pageGridMoveNullDragOffset": 0,
+          "render.pageGridMoveNullFixedOrSticky": 0,
+          "render.pageGridMoveNullInvalidSpan": 0,
+          "render.pageGridMoveNullMissing": 0,
+          "render.pageGridMoveNullMissingSpan": 0,
+          "render.pageGridMoveNullResized": 0,
+          "render.pageGridMoveNullSubtreeContext": 0,
+          "render.pageGridMoveNullTopLayer": 0,
+          "render.pageGridMovedRoots": 0,
+          "render.pageGridResized": 0,
+          "render.pageShiftCalls": 0,
+          "render.panDeviceGt128": 0,
+          "render.panDeviceLe128": 0,
+          "render.panDeviceLe16": 0,
+          "render.panDeviceLe32": 0,
+          "render.panDeviceLe64": 0,
+          "render.panDeviceMax": 0,
+          "render.panFrames": 0,
+          "render.paragraphMissFirst": 0,
+          "render.paragraphMissFontMgr": 0,
+          "render.paragraphMissKey": 0,
+          "render.paragraphMissReleased": 0,
+          "render.patchCalls": 0,
+          "render.patchMovedDescendantChanged": 0,
+          "render.patchMovedOnlyCommands": 0,
+          "render.patchMovedOnlyNodes": 0,
+          "render.patchMovedUnderResizedCommands": 0,
+          "render.patchPathCommands": 0,
+          "render.patchScanCommands": 0,
+          "render.patchSeedCommands": 0,
+          "render.patchUnchangedCommands": 0,
+          "render.patchWrites": 0,
+          "render.pathSelfPatches": 0,
+          "render.pathSelfWrites": 0,
+          "render.pictureColdCleared": 0,
+          "render.pictureColdEvicted": 0,
+          "render.pictureColdFirst": 0,
+          "render.pictureColdInvalidated": 0,
+          "render.pictureColdReleased": 0,
+          "render.pictureEvictions": 0,
+          "render.pictureWarmRecorded": 0,
+          "render.placeFallbackChild": 0,
+          "render.placeFallbackSeedContext": 0,
+          "render.placeFallbackShape": 0,
+          "render.placeFallbackTranslate": 0,
+          "render.propertyNodeReads": 0,
+          "render.rebindImageLoaded": 0,
+          "render.rebindOther": 0,
+          "render.rebindPageGrid": 0,
+          "render.rebindReleasedParagraphsImageLoaded": 0,
+          "render.rebindReleasedParagraphsOther": 0,
+          "render.rebindReleasedParagraphsPageGrid": 0,
+          "render.rebindReleasedPicturesImageLoaded": 0,
+          "render.rebindReleasedPicturesOther": 0,
+          "render.rebindReleasedPicturesPageGrid": 0,
+          "render.rebindReregistered": 0,
+          "render.rebindSameContent": 0,
+          "render.rebindSpliceRejectedClipContext": 0,
+          "render.rebindSpliceRejectedOther": 0,
+          "render.rebindSpliceRejectedScrollContext": 0,
+          "render.scrollDeltaCalls": 0,
+          "render.scrollDeltaIndexUpserts": 0,
+          "render.scrollDeltaMapWrites": 0,
+          "render.scrollDeltaNodes": 0,
+          "render.scrollDeltaRerecords": 0,
+          "render.scrollRangeCalls": 0,
+          "render.scrollRangeVisits": 0,
+          "render.scrollRecordCalls": 0,
+          "render.scrollRecordCommands": 0,
+          "render.scrollSubtreeVisits": 0,
+          "render.spanCursorSteps": 0,
+          "render.spatialCellsVisited": 0,
+          "render.spatialItemsVisited": 0,
+          "render.spatialQueries": 0,
+          "render.spatialResults": 0,
+          "render.spatialUpsertCells": 0,
+          "render.surfaceBytesMax": 43109888,
+          "render.translateCalls": 0,
+          "render.translateCheckCommands": 0,
+          "render.translateIndexUpserts": 0,
+          "render.translateMapWrites": 0,
+          "render.translateNodes": 0,
+          "render.viewportFallbackDragOffset": 0,
+          "render.viewportFallbackHalfRule": 0,
+          "render.viewportFallbackLinearOnly": 0,
+          "render.viewportFallbackNoIndex": 0,
+          "render.viewportFallbackNoSequence": 0,
+          "render.viewportFallbackUnsafePaint": 0,
+          "render.viewportFallbacks": 0,
+          "render.viewportSequences": 0,
+          "render.warmCandidatesLinear": 0,
+          "render.warmCandidatesScanned": 0,
+          "render.warmCandidatesSorted": 0,
+          "render.warmPassRebuilt": 0,
+          "warmAfter.pictureWarmRecorded": 0,
+          "warmAfter.warmCandidatesScanned": 0,
+          "warmAfter.warmCandidatesSorted": 0,
+          "warmAfter.warmPassRebuilt": 0
+        },
+        "B": {
+          "cdp.LayoutCount": 164,
+          "cdp.RecalcStyleCount": 208,
+          "domMutations.childList": 453,
+          "reactRenderMeasures": 9588
+        },
+        "required": [
+          "doc.actionBarRenders",
+          "doc.layersPanelRenders",
+          "doc.panelSectionMounts"
+        ]
+      },
+      "multi-select-edit": {
+        "A": {
+          "caches.contentSurface.hits": 1,
+          "caches.contentSurface.missReasons.damage": 2,
+          "caches.contentSurface.missReasons.invalidate": 13,
+          "caches.contentSurface.misses": 15,
+          "caches.dragSubtreePicture.hits": 0,
+          "caches.dragSubtreePicture.misses": 0,
+          "caches.nodePicture.hits": 669,
+          "caches.nodePicture.missReasons.cold": 29,
+          "caches.nodePicture.misses": 29,
+          "caches.paintPool.hits": 279,
+          "caches.paintPool.misses": 0,
+          "caches.paragraph.hits": 0,
+          "caches.paragraph.misses": 7,
+          "doc.actionBarRenders": 26,
+          "doc.affectedCalls": 15,
+          "doc.affectedResult": 155,
+          "doc.affectedSubtree": 75,
+          "doc.affectedVisited": 155,
+          "doc.appliedStyleParses": 26,
+          "doc.commitChildrenCloned": 0,
+          "doc.componentsKeyBytes": 0,
+          "doc.definitionCycleChecks": 0,
+          "doc.deliverCanvas": 15,
+          "doc.deliverDom": 0,
+          "doc.deliverNotices": 15,
+          "doc.editContractIncludes": 63,
+          "doc.htmlIdProbes": 11850,
+          "doc.layersGatedChecked": 90,
+          "doc.layersPanelRenders": 4,
+          "doc.layersRebuilds": 0,
+          "doc.layersRenameChecked": 15,
+          "doc.layersRowsBuilt": 0,
+          "doc.layoutQueryCalls": 327,
+          "doc.layoutQueryHandles": 5159,
+          "doc.libraryVisualCalls": 1249,
+          "doc.measureKeySerializations": 978,
+          "doc.measureSourceCalls": 22,
+          "doc.menuDryRuns": 40,
+          "doc.menuRefusals": 0,
+          "doc.opsCloneBytes": 1635,
+          "doc.overrideDependentsScanned": 0,
+          "doc.paintedNodeCalls": 383,
+          "doc.panelSectionMounts": 10,
+          "doc.paragraphBuilds": 22,
+          "doc.persistStringifyBytes": 8290,
+          "doc.readCompareBytes": 4788,
+          "doc.readRecomputed": 72,
+          "doc.readStale": 105,
+          "doc.readStaleByIndex": 0,
+          "doc.replaceEdges": 60,
+          "doc.rootLayoutInputVisits": 45,
+          "doc.rootMembersCopied": 0,
+          "doc.rootReplaced": 0,
+          "doc.rootResolverVisits": 65,
+          "doc.rootWholeGraphSteps": 0,
+          "doc.selectSiblingCompares": 0,
+          "doc.stagedEntries": 15,
+          "doc.stateReadersScanned": 0,
+          "doc.stepInvalidated": 155,
+          "doc.steps": 15,
+          "doc.themeStateComputed": 0,
+          "doc.validatedEntries": 15,
+          "domMutations.attributes": 193,
+          "domMutations.characterData": 47,
+          "engine.intrinsicMeasureMiss": 375,
+          "engine.solveVisits": 16274,
+          "perfLabels.render.skia.flush.content": 13,
+          "perfLabels.render.skia.flush.main": 16,
+          "perfLabels.render.skia.overlay": 16,
+          "perfLabels.render.skia.record.content": 13,
+          "perfLabels.render.text.fontCollection": 7,
+          "perfLabels.render.text.paragraph.build": 7,
+          "perfLabels.render.text.paragraph.layout": 7,
+          "render.bufferProxyReads": 0,
+          "render.bufferSegmentsPeak": 7,
+          "render.cameraJumpFrames": 0,
+          "render.contentDamageFallbacks": 0,
+          "render.contentDamageRenders": 2,
+          "render.contentFullRenders": 13,
+          "render.contentRecordedElements": 29,
+          "render.contentRecordedText": 7,
+          "render.contentRedrawsOutOfPad": 0,
+          "render.contentTouchedElements": 698,
+          "render.contentTouchedMax": 74,
+          "render.damageTouchedElements": 0,
+          "render.execCalls": 13,
+          "render.execCulledJumped": 0,
+          "render.execPictureJumped": 698,
+          "render.execSkipped": 1092,
+          "render.execVisited": 3694,
+          "render.gpuContextsCreated": 0,
+          "render.gpuContextsDeleted": 0,
+          "render.grCacheNearLimitFrames": 0,
+          "render.imageCompletions": 0,
+          "render.imageEncodedDecodeCalls": 0,
+          "render.imageLoadedPerFrameMax": 0,
+          "render.imagePatchFallbackRebind": 0,
+          "render.imagePatchSyncs": 0,
+          "render.imageReadbackBytes": 0,
+          "render.imageSeedOwners": 0,
+          "render.imageSwFallbacks": 0,
+          "render.imageTextureImages": 0,
+          "render.overlayChromeBuilt": 15,
+          "render.pageGridMoveBlockedRoots": 0,
+          "render.pageGridMoveMovableRoots": 0,
+          "render.pageGridMoveNullDirty": 0,
+          "render.pageGridMoveNullDragOffset": 0,
+          "render.pageGridMoveNullFixedOrSticky": 0,
+          "render.pageGridMoveNullInvalidSpan": 0,
+          "render.pageGridMoveNullMissing": 0,
+          "render.pageGridMoveNullMissingSpan": 0,
+          "render.pageGridMoveNullResized": 0,
+          "render.pageGridMoveNullSubtreeContext": 0,
+          "render.pageGridMoveNullTopLayer": 0,
+          "render.pageGridMovedRoots": 0,
+          "render.pageGridResized": 0,
+          "render.pageShiftCalls": 210,
+          "render.panDeviceGt128": 0,
+          "render.panDeviceLe128": 0,
+          "render.panDeviceLe16": 0,
+          "render.panDeviceLe32": 0,
+          "render.panDeviceLe64": 0,
+          "render.panDeviceMax": 0,
+          "render.panFrames": 0,
+          "render.paragraphMissFirst": 0,
+          "render.paragraphMissFontMgr": 0,
+          "render.paragraphMissKey": 0,
+          "render.paragraphMissReleased": 7,
+          "render.patchCalls": 15,
+          "render.patchMovedDescendantChanged": 0,
+          "render.patchMovedOnlyCommands": 0,
+          "render.patchMovedOnlyNodes": 0,
+          "render.patchMovedUnderResizedCommands": 0,
+          "render.patchPathCommands": 0,
+          "render.patchScanCommands": 830,
+          "render.patchSeedCommands": 415,
+          "render.patchUnchangedCommands": 0,
+          "render.patchWrites": 415,
+          "render.pathSelfPatches": 53,
+          "render.pathSelfWrites": 238,
+          "render.pictureColdCleared": 0,
+          "render.pictureColdEvicted": 0,
+          "render.pictureColdFirst": 0,
+          "render.pictureColdInvalidated": 29,
+          "render.pictureColdReleased": 0,
+          "render.pictureEvictions": 0,
+          "render.pictureWarmRecorded": 0,
+          "render.placeFallbackChild": 0,
+          "render.placeFallbackSeedContext": 0,
+          "render.placeFallbackShape": 0,
+          "render.placeFallbackTranslate": 0,
+          "render.propertyNodeReads": 3292,
+          "render.rebindImageLoaded": 0,
+          "render.rebindOther": 0,
+          "render.rebindPageGrid": 0,
+          "render.rebindReleasedParagraphsImageLoaded": 0,
+          "render.rebindReleasedParagraphsOther": 0,
+          "render.rebindReleasedParagraphsPageGrid": 0,
+          "render.rebindReleasedPicturesImageLoaded": 0,
+          "render.rebindReleasedPicturesOther": 0,
+          "render.rebindReleasedPicturesPageGrid": 0,
+          "render.rebindReregistered": 0,
+          "render.rebindSameContent": 0,
+          "render.rebindSpliceRejectedClipContext": 0,
+          "render.rebindSpliceRejectedOther": 0,
+          "render.rebindSpliceRejectedScrollContext": 0,
+          "render.scrollDeltaCalls": 0,
+          "render.scrollDeltaIndexUpserts": 0,
+          "render.scrollDeltaMapWrites": 0,
+          "render.scrollDeltaNodes": 0,
+          "render.scrollDeltaRerecords": 0,
+          "render.scrollRangeCalls": 8,
+          "render.scrollRangeVisits": 2704,
+          "render.scrollRecordCalls": 0,
+          "render.scrollRecordCommands": 0,
+          "render.scrollSubtreeVisits": 6186,
+          "render.spanCursorSteps": 13556,
+          "render.spatialCellsVisited": 832,
+          "render.spatialItemsVisited": 3663,
+          "render.spatialQueries": 13,
+          "render.spatialResults": 827,
+          "render.spatialUpsertCells": 26956,
+          "render.surfaceBytesMax": 43109888,
+          "render.translateCalls": 159,
+          "render.translateCheckCommands": 0,
+          "render.translateIndexUpserts": 3213,
+          "render.translateMapWrites": 13275,
+          "render.translateNodes": 3279,
+          "render.viewportFallbackDragOffset": 0,
+          "render.viewportFallbackHalfRule": 0,
+          "render.viewportFallbackLinearOnly": 0,
+          "render.viewportFallbackNoIndex": 0,
+          "render.viewportFallbackNoSequence": 0,
+          "render.viewportFallbackUnsafePaint": 0,
+          "render.viewportFallbacks": 0,
+          "render.viewportSequences": 13,
+          "render.warmCandidatesLinear": 0,
+          "render.warmCandidatesScanned": 0,
+          "render.warmCandidatesSorted": 0,
+          "render.warmPassRebuilt": 0,
+          "warmAfter.pictureWarmRecorded": 17,
+          "warmAfter.warmCandidatesScanned": 1156,
+          "warmAfter.warmCandidatesSorted": 17,
+          "warmAfter.warmPassRebuilt": 1
+        },
+        "B": {
+          "cdp.LayoutCount": 65,
+          "cdp.RecalcStyleCount": 89,
+          "domMutations.childList": 78,
+          "reactRenderMeasures": 3433
+        },
+        "required": [
+          "doc.actionBarRenders",
+          "doc.layersPanelRenders",
+          "doc.panelSectionMounts"
+        ]
       }
     }
   },
-  "raises": []
+  "raises": [],
+  "rebaselines": [
+    {
+      "on": "2026-12-03",
+      "fromHead": "96a6f0479a077ada69851e6ac58718d4fa388b45",
+      "toHead": "5ade0bf48637b8ffd5626ba40e2b621689d4d99b",
+      "approvedBy": "주인 (스레드 결정 카드 2026-12-03)",
+      "reason": "ADR-330 Phase 0: 11-26 기준이 낡음 — recorder 해시 (6bba324 진단 채널) 불일치로 게이트가 측정 전에 멈췄고 HEAD 코드가 등급 A 를 이미 넘었다. 지금 main 값으로 다시 잡고 패널 카운터 3 을 필수 키로",
+      "recorder": {
+        "from": "ea9cf64582c7c1fcba32bd7c3157973850bfd358081d7f4cdb4a98f122f57c60",
+        "to": "ad394f470bfd90181ad32fd1c83a36ecfa3f28d5d73aa60f8a643aeffbdd3ef9"
+      },
+      "risenA": [
+        [
+          "seeds.60.select.A.domMutations.attributes",
+          196,
+          464
+        ],
+        [
+          "seeds.60.select.A.v8.fn.src/builder/catalogRuntime/react.tsx#(anonymous)",
+          2028,
+          2094
+        ],
+        [
+          "seeds.60.select.A.v8.fn.src/builder/catalogRuntime/react.tsx#useCatalogWorkspace",
+          2248,
+          2282
+        ],
+        [
+          "seeds.60.select.A.v8.fn.src/catalog/document/graph.ts#get library",
+          2475,
+          2541
+        ],
+        [
+          "seeds.60.select.A.v8.fn.src/catalog/document/graph.ts#getEntry",
+          6135,
+          6291
+        ],
+        [
+          "seeds.60.select.A.v8.fn.src/catalog/document/library.ts#get",
+          2610,
+          2676
+        ],
+        [
+          "seeds.60.select.A.v8.fn.src/catalog/runtime/controller.ts#current",
+          4436,
+          4524
+        ],
+        [
+          "seeds.60.select.A.v8.fn.src/catalog/runtime/controller.ts#get graph",
+          3428,
+          3494
+        ],
+        [
+          "seeds.60.edit.A.doc.libraryVisualCalls",
+          76,
+          92
+        ],
+        [
+          "seeds.60.edit.A.v8.fn.src/catalog/document/graph.ts#get library",
+          1201,
+          1249
+        ],
+        [
+          "seeds.60.edit.A.v8.fn.src/catalog/document/graph.ts#getDefinition",
+          796,
+          812
+        ],
+        [
+          "seeds.60.edit.A.v8.fn.src/catalog/document/graph.ts#getEntry",
+          638,
+          718
+        ],
+        [
+          "seeds.60.edit.A.v8.fn.src/catalog/document/library.ts#get",
+          1170,
+          1250
+        ],
+        [
+          "seeds.60.edit.A.v8.fn.src/catalog/runtime/boxModel.ts#length",
+          1422,
+          2054
+        ],
+        [
+          "seeds.60.edit.A.v8.fn.src/catalog/runtime/compositionRoot.ts#get",
+          752,
+          1152
+        ],
+        [
+          "seeds.60.edit.A.v8.fn.src/catalog/runtime/compositionRoot.ts#typeOf",
+          5500,
+          8330
+        ],
+        [
+          "seeds.60.edit.A.v8.fn.src/catalog/runtime/containerLayer.ts#(anonymous)",
+          1577,
+          1591
+        ],
+        [
+          "seeds.60.edit.A.v8.fn.src/catalog/runtime/controller.ts#current",
+          1075,
+          1219
+        ],
+        [
+          "seeds.60.edit.A.v8.fn.src/catalog/runtime/controller.ts#get graph",
+          1043,
+          1187
+        ],
+        [
+          "seeds.60.page-switch.A.v8.fn.src/builder/components/overlay/CommandPalette.tsx#(anonymous)",
+          213,
+          216
+        ],
+        [
+          "seeds.60.page-switch.A.v8.fn.src/builder/components/overlay/CommandPalette.tsx#hintKeyFor",
+          186,
+          189
+        ],
+        [
+          "seeds.60.page-switch.A.v8.fn.src/builder/hooks/useActiveScope.ts#matchesScope",
+          162,
+          165
+        ],
+        [
+          "seeds.60.page-switch.A.v8.fn.src/builder/hooks/useKeyboardShortcutsRegistry.ts#(anonymous)",
+          122,
+          123
+        ],
+        [
+          "seeds.60.page-switch.A.v8.fn.src/builder/hooks/useKeyboardShortcutsRegistry.ts#formatShortcut",
+          187,
+          190
+        ],
+        [
+          "seeds.60.page-switch.A.v8.fn.src/builder/hooks/useKeyboardShortcutsRegistry.ts#formatShortcutKey",
+          187,
+          190
+        ],
+        [
+          "seeds.60.page-switch.A.v8.fn.src/i18n/I18nProvider.tsx#(anonymous)",
+          513,
+          516
+        ],
+        [
+          "seeds.60.panel-toggle.A.v8.app",
+          36959,
+          36986
+        ],
+        [
+          "seeds.60.panel-toggle.A.v8.fn.src/builder/hooks/useKeyboardShortcutsRegistry.ts#(anonymous)",
+          1150,
+          1170
+        ],
+        [
+          "seeds.60.drag.A.doc.libraryVisualCalls",
+          3,
+          4
+        ],
+        [
+          "seeds.60.select-spread.A.domMutations.attributes",
+          136,
+          1424
+        ],
+        [
+          "seeds.60.select-spread.A.v8.fn.src/builder/catalogRuntime/react.tsx#(anonymous)",
+          2028,
+          2118
+        ],
+        [
+          "seeds.60.select-spread.A.v8.fn.src/builder/catalogRuntime/react.tsx#useCatalogWorkspace",
+          2230,
+          2302
+        ],
+        [
+          "seeds.60.select-spread.A.v8.fn.src/catalog/document/graph.ts#get library",
+          2422,
+          2512
+        ],
+        [
+          "seeds.60.select-spread.A.v8.fn.src/catalog/document/graph.ts#getEntry",
+          6102,
+          6278
+        ],
+        [
+          "seeds.60.select-spread.A.v8.fn.src/catalog/document/library.ts#get",
+          2517,
+          2607
+        ],
+        [
+          "seeds.60.select-spread.A.v8.fn.src/catalog/runtime/controller.ts#current",
+          4206,
+          4326
+        ],
+        [
+          "seeds.60.select-spread.A.v8.fn.src/catalog/runtime/controller.ts#get graph",
+          3495,
+          3585
+        ],
+        [
+          "seeds.600.select.A.domMutations.attributes",
+          196,
+          468
+        ],
+        [
+          "seeds.600.edit.A.doc.libraryVisualCalls",
+          76,
+          92
+        ],
+        [
+          "seeds.600.select-spread.A.domMutations.attributes",
+          136,
+          1366
+        ],
+        [
+          "seeds.60:app-pages.zoom.A.caches.contentSurface.misses",
+          49,
+          50
+        ],
+        [
+          "seeds.60:app-pages.zoom.A.caches.nodePicture.hits",
+          7715,
+          8371
+        ],
+        [
+          "seeds.60:app-pages.zoom.A.domMutations.attributes",
+          2512,
+          2541
+        ],
+        [
+          "seeds.60:app-pages.zoom.A.domMutations.characterData",
+          0,
+          1
+        ],
+        [
+          "seeds.60:app-pages.zoom.A.perfLabels.render.skia.flush.content",
+          49,
+          50
+        ],
+        [
+          "seeds.60:app-pages.zoom.A.perfLabels.render.skia.record.content",
+          49,
+          50
+        ],
+        [
+          "seeds.60:app-pages.zoom.A.render.contentFullRenders",
+          49,
+          50
+        ],
+        [
+          "seeds.60:app-pages.zoom.A.render.contentTouchedElements",
+          7715,
+          8371
+        ],
+        [
+          "seeds.60:app-pages.zoom.A.render.execCalls",
+          49,
+          50
+        ],
+        [
+          "seeds.60:app-pages.zoom.A.render.execPictureJumped",
+          8720,
+          9466
+        ],
+        [
+          "seeds.60:app-pages.zoom.A.render.execSkipped",
+          4056,
+          4132
+        ],
+        [
+          "seeds.60:app-pages.zoom.A.render.execVisited",
+          32134,
+          34553
+        ],
+        [
+          "seeds.60:app-pages.zoom.A.render.propertyNodeReads",
+          64,
+          67
+        ],
+        [
+          "seeds.60:app-pages.zoom.A.render.spatialCellsVisited",
+          5004,
+          5398
+        ],
+        [
+          "seeds.60:app-pages.zoom.A.render.spatialItemsVisited",
+          40838,
+          44152
+        ],
+        [
+          "seeds.60:app-pages.zoom.A.render.spatialQueries",
+          49,
+          50
+        ],
+        [
+          "seeds.60:app-pages.zoom.A.render.spatialResults",
+          9657,
+          10470
+        ],
+        [
+          "seeds.60:app-pages.zoom.A.render.viewportSequences",
+          49,
+          50
+        ],
+        [
+          "seeds.60:app-pages.edit.A.render.spatialUpsertCells",
+          24712,
+          24716
+        ],
+        [
+          "seeds.60:app-pages.pan.A.domMutations.attributes",
+          1076,
+          1078
+        ],
+        [
+          "seeds.60:app-pages@dpr2.pan.A.domMutations.attributes",
+          1424,
+          1435
+        ],
+        [
+          "seeds.60:app-pages@dpr2.pan.A.domMutations.characterData",
+          0,
+          1
+        ],
+        [
+          "seeds.60:app-pages@dpr2.zoom.A.caches.contentSurface.missReasons.coverage-refresh",
+          51,
+          54
+        ],
+        [
+          "seeds.60:app-pages@dpr2.zoom.A.caches.contentSurface.misses",
+          71,
+          106
+        ],
+        [
+          "seeds.60:app-pages@dpr2.zoom.A.caches.nodePicture.hits",
+          8746,
+          15019
+        ],
+        [
+          "seeds.60:app-pages@dpr2.zoom.A.domMutations.attributes",
+          2525,
+          2645
+        ],
+        [
+          "seeds.60:app-pages@dpr2.zoom.A.perfLabels.render.skia.flush.content",
+          71,
+          106
+        ],
+        [
+          "seeds.60:app-pages@dpr2.zoom.A.perfLabels.render.skia.flush.main",
+          153,
+          161
+        ],
+        [
+          "seeds.60:app-pages@dpr2.zoom.A.perfLabels.render.skia.overlay",
+          153,
+          161
+        ],
+        [
+          "seeds.60:app-pages@dpr2.zoom.A.perfLabels.render.skia.record.content",
+          71,
+          106
+        ],
+        [
+          "seeds.60:app-pages@dpr2.zoom.A.render.contentFullRenders",
+          71,
+          106
+        ],
+        [
+          "seeds.60:app-pages@dpr2.zoom.A.render.contentRedrawsOutOfPad",
+          51,
+          54
+        ],
+        [
+          "seeds.60:app-pages@dpr2.zoom.A.render.contentTouchedElements",
+          8746,
+          15019
+        ],
+        [
+          "seeds.60:app-pages@dpr2.zoom.A.render.contentTouchedMax",
+          455,
+          523
+        ],
+        [
+          "seeds.60:app-pages@dpr2.zoom.A.render.execCalls",
+          71,
+          106
+        ],
+        [
+          "seeds.60:app-pages@dpr2.zoom.A.render.execPictureJumped",
+          10081,
+          17065
+        ],
+        [
+          "seeds.60:app-pages@dpr2.zoom.A.render.execSkipped",
+          5912,
+          8768
+        ],
+        [
+          "seeds.60:app-pages@dpr2.zoom.A.render.execVisited",
+          38492,
+          63994
+        ],
+        [
+          "seeds.60:app-pages@dpr2.zoom.A.render.propertyNodeReads",
+          84,
+          140
+        ],
+        [
+          "seeds.60:app-pages@dpr2.zoom.A.render.spatialCellsVisited",
+          6007,
+          9947
+        ],
+        [
+          "seeds.60:app-pages@dpr2.zoom.A.render.spatialItemsVisited",
+          47465,
+          79114
+        ],
+        [
+          "seeds.60:app-pages@dpr2.zoom.A.render.spatialQueries",
+          71,
+          106
+        ],
+        [
+          "seeds.60:app-pages@dpr2.zoom.A.render.spatialResults",
+          11044,
+          18850
+        ],
+        [
+          "seeds.60:app-pages@dpr2.zoom.A.render.viewportSequences",
+          71,
+          106
+        ],
+        [
+          "seeds.60:app-pages-images.load-edit.A.render.spatialUpsertCells",
+          38971,
+          39008
+        ],
+        [
+          "seeds.60:app-pages-images.load-edit.A.v8.fn.src/builder/workspace/canvas/skia/pageSpace.ts#get",
+          25673,
+          25897
+        ],
+        [
+          "seeds.60:app-pages-images.load-edit.A.v8.fn.src/catalog/document/graph.ts#get library",
+          15267,
+          15543
+        ],
+        [
+          "seeds.60:app-pages-images.load-edit.A.v8.fn.src/catalog/document/library.ts#get",
+          14622,
+          14942
+        ],
+        [
+          "seeds.60:app-pages-images.load-edit.A.v8.fn.src/catalog/runtime/boxModel.ts#length",
+          18566,
+          26974
+        ],
+        [
+          "seeds.60:app-pages-images.load-edit.A.v8.fn.src/catalog/runtime/compositionRoot.ts#get canvasInputs",
+          32086,
+          33088
+        ],
+        [
+          "seeds.60:app-pages-images.load-edit.A.v8.fn.src/catalog/runtime/compositionRoot.ts#typeOf",
+          32908,
+          38680
+        ],
+        [
+          "seeds.60:app-pages-images.load-edit.A.v8.fn.src/catalog/runtime/controller.ts#current",
+          13915,
+          14345
+        ],
+        [
+          "seeds.60:app-pages-images.load-edit.A.v8.fn.src/catalog/runtime/controller.ts#get graph",
+          13857,
+          14287
+        ],
+        [
+          "seeds.60:app-pages-images.load-same-frame.A.render.spatialUpsertCells",
+          38980,
+          39014
+        ],
+        [
+          "seeds.60:app-pages-images.load-same-frame.A.v8.fn.src/builder/workspace/canvas/skia/pageSpace.ts#get",
+          24077,
+          24649
+        ],
+        [
+          "seeds.60:app-pages-images.load-same-frame.A.v8.fn.src/catalog/document/graph.ts#get library",
+          15283,
+          15559
+        ],
+        [
+          "seeds.60:app-pages-images.load-same-frame.A.v8.fn.src/catalog/document/library.ts#get",
+          14638,
+          14958
+        ],
+        [
+          "seeds.60:app-pages-images.load-same-frame.A.v8.fn.src/catalog/runtime/boxModel.ts#length",
+          18548,
+          26948
+        ],
+        [
+          "seeds.60:app-pages-images.load-same-frame.A.v8.fn.src/catalog/runtime/compositionRoot.ts#get canvasInputs",
+          32042,
+          33044
+        ],
+        [
+          "seeds.60:app-pages-images.load-same-frame.A.v8.fn.src/catalog/runtime/compositionRoot.ts#typeOf",
+          32922,
+          38694
+        ],
+        [
+          "seeds.60:app-pages-images.load-same-frame.A.v8.fn.src/catalog/runtime/controller.ts#current",
+          13829,
+          14259
+        ],
+        [
+          "seeds.60:app-pages-images.load-same-frame.A.v8.fn.src/catalog/runtime/controller.ts#get graph",
+          13771,
+          14201
+        ],
+        [
+          "seeds.60:app-pages-images.load-zoom.A.domMutations.attributes",
+          2464,
+          2472
+        ],
+        [
+          "seeds.60:app-pages-images.load-zoom.A.render.spatialUpsertCells",
+          688,
+          744
+        ],
+        [
+          "seeds.60:app-pages-images.zoom.A.caches.contentSurface.hits",
+          104,
+          106
+        ],
+        [
+          "seeds.60:app-pages-images.zoom.A.caches.contentSurface.missReasons.cleanup",
+          1,
+          3
+        ],
+        [
+          "seeds.60:app-pages-images.zoom.A.caches.nodePicture.hits",
+          6863,
+          7391
+        ],
+        [
+          "seeds.60:app-pages-images.zoom.A.domMutations.attributes",
+          2481,
+          2497
+        ],
+        [
+          "seeds.60:app-pages-images.zoom.A.render.contentTouchedElements",
+          6863,
+          7391
+        ],
+        [
+          "seeds.60:app-pages-images.zoom.A.render.execPictureJumped",
+          7724,
+          8318
+        ],
+        [
+          "seeds.60:app-pages-images.zoom.A.render.execVisited",
+          29181,
+          30775
+        ],
+        [
+          "seeds.60:app-pages-images.zoom.A.render.spanCursorSteps",
+          355089,
+          377371
+        ],
+        [
+          "seeds.60:app-pages-images.zoom.A.render.spatialCellsVisited",
+          4726,
+          5060
+        ],
+        [
+          "seeds.60:app-pages-images.zoom.A.render.spatialItemsVisited",
+          37393,
+          40164
+        ],
+        [
+          "seeds.60:app-pages-images.zoom.A.render.spatialResults",
+          8644,
+          9299
+        ],
+        [
+          "seeds.60:app-pages-images.zoom.A.v8.fn.src/builder/workspace/canvas/skia/cacheMetrics.ts#getCacheMetrics",
+          7111,
+          7647
+        ],
+        [
+          "seeds.60:app-pages-images.zoom.A.v8.fn.src/builder/workspace/canvas/skia/cacheMetrics.ts#recordHit",
+          6967,
+          7506
+        ],
+        [
+          "seeds.60:app-pages-images.zoom.A.v8.fn.src/builder/workspace/canvas/skia/effects.ts#endRenderEffects",
+          8644,
+          9311
+        ],
+        [
+          "seeds.60:app-pages-images.zoom.A.v8.fn.src/builder/workspace/canvas/skia/nodeRendererTree.ts#_get",
+          9687,
+          10330
+        ],
+        [
+          "seeds.60:app-pages-images.zoom.A.v8.fn.src/builder/workspace/canvas/skia/nodeRendererTree.ts#getDragVisualOffset",
+          9687,
+          10330
+        ],
+        [
+          "seeds.60:app-pages-images.zoom.A.v8.fn.src/builder/workspace/canvas/skia/nodeRendererTree.ts#getSiblingOffset",
+          9639,
+          10283
+        ],
+        [
+          "seeds.60:app-pages-images.zoom.A.v8.fn.src/builder/workspace/canvas/skia/pageSpace.ts#get",
+          11685,
+          14457
+        ],
+        [
+          "seeds.60:app-pages-images.zoom.A.v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#(anonymous)",
+          36905,
+          39243
+        ],
+        [
+          "seeds.60:app-pages-images.zoom.A.v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#appendCommandRange",
+          14093,
+          14972
+        ],
+        [
+          "seeds.60:app-pages-images.zoom.A.v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#appendElement",
+          9639,
+          10283
+        ],
+        [
+          "seeds.60:app-pages-images.zoom.A.v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#commandCursorIndex",
+          59572,
+          63536
+        ],
+        [
+          "seeds.60:app-pages-images.zoom.A.v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#createCommandReader",
+          14141,
+          15019
+        ],
+        [
+          "seeds.60:app-pages-images.zoom.A.v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#get",
+          36752,
+          39273
+        ],
+        [
+          "seeds.60:app-pages-images.zoom.A.v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#has",
+          9639,
+          10283
+        ],
+        [
+          "seeds.60:app-pages-images.zoom.A.v8.fn.src/builder/workspace/canvas/skia/renderCommands.ts#segments.segments",
+          29181,
+          30916
+        ],
+        [
+          "seeds.60:app-pages-images.zoom.A.v8.fn.src/builder/workspace/canvas/wasm-bindings/idMapper.ts#getStringId",
+          8644,
+          9311
+        ],
+        [
+          "seeds.60:app-pages-images.edit.A.render.spatialUpsertCells",
+          24745,
+          24746
+        ],
+        [
+          "seeds.60:app-pages-images.edit.A.v8.fn.src/builder/workspace/canvas/skia/pageSpace.ts#get",
+          13944,
+          14058
+        ],
+        [
+          "seeds.60:app-pages-images.edit.A.v8.fn.src/catalog/document/graph.ts#get library",
+          9570,
+          9756
+        ],
+        [
+          "seeds.60:app-pages-images.edit.A.v8.fn.src/catalog/document/graph.ts#getDefinition",
+          5604,
+          5790
+        ],
+        [
+          "seeds.60:app-pages-images.edit.A.v8.fn.src/catalog/document/library.ts#get",
+          9195,
+          9411
+        ],
+        [
+          "seeds.60:app-pages-images.edit.A.v8.fn.src/catalog/runtime/boxModel.ts#length",
+          12450,
+          18090
+        ],
+        [
+          "seeds.60:app-pages-images.edit.A.v8.fn.src/catalog/runtime/compositionRoot.ts#get canvasInputs",
+          20280,
+          20937
+        ],
+        [
+          "seeds.60:app-pages-images.edit.A.v8.fn.src/catalog/runtime/compositionRoot.ts#typeOf",
+          20931,
+          24849
+        ],
+        [
+          "seeds.60:app-pages-images.edit.A.v8.fn.src/catalog/runtime/controller.ts#current",
+          8583,
+          8874
+        ],
+        [
+          "seeds.60:app-pages-images.edit.A.v8.fn.src/catalog/runtime/controller.ts#get graph",
+          8544,
+          8835
+        ],
+        [
+          "seeds.60:app-pages-images-asset.load-edit.A.doc.libraryVisualCalls",
+          2386,
+          2453
+        ],
+        [
+          "seeds.60:app-pages-images-asset.load-edit.A.render.spatialUpsertCells",
+          39659,
+          39752
+        ],
+        [
+          "seeds.60:app-pages-images-asset.load-edit.A.v8.fn.src/catalog/document/graph.ts#get library",
+          29034,
+          29511
+        ],
+        [
+          "seeds.60:app-pages-images-asset.load-edit.A.v8.fn.src/catalog/document/graph.ts#getDefinition",
+          20290,
+          20633
+        ],
+        [
+          "seeds.60:app-pages-images-asset.load-edit.A.v8.fn.src/catalog/document/library.ts#get",
+          28300,
+          28955
+        ],
+        [
+          "seeds.60:app-pages-images-asset.load-edit.A.v8.fn.src/catalog/runtime/boxModel.ts#length",
+          24466,
+          35554
+        ],
+        [
+          "seeds.60:app-pages-images-asset.load-edit.A.v8.fn.src/catalog/runtime/compositionRoot.ts#get",
+          10980,
+          14673
+        ],
+        [
+          "seeds.60:app-pages-images-asset.load-edit.A.v8.fn.src/catalog/runtime/compositionRoot.ts#get canvasInputs",
+          33337,
+          34339
+        ],
+        [
+          "seeds.60:app-pages-images-asset.load-edit.A.v8.fn.src/catalog/runtime/compositionRoot.ts#typeOf",
+          58809,
+          77768
+        ],
+        [
+          "seeds.60:app-pages-images-asset.load-edit.A.v8.fn.src/catalog/runtime/controller.ts#current",
+          17061,
+          18094
+        ],
+        [
+          "seeds.60:app-pages-images-asset.load-edit.A.v8.fn.src/catalog/runtime/controller.ts#get graph",
+          16959,
+          17992
+        ],
+        [
+          "seeds.60:app-pages@zoom0.1.zoom.A.domMutations.attributes",
+          2626,
+          2639
+        ],
+        [
+          "seeds.60:app-pages@zoom0.1.zoom.A.domMutations.characterData",
+          0,
+          1
+        ],
+        [
+          "seeds.60:app-pages@zoom0.1.zoom-ladder.A.domMutations.attributes",
+          398,
+          400
+        ],
+        [
+          "seeds.60:app-pages@zoom0.25.zoom.A.caches.contentSurface.hits",
+          106,
+          109
+        ],
+        [
+          "seeds.60:app-pages@zoom0.25.zoom.A.caches.nodePicture.hits",
+          8311,
+          9821
+        ],
+        [
+          "seeds.60:app-pages@zoom0.25.zoom.A.domMutations.attributes",
+          2574,
+          2603
+        ],
+        [
+          "seeds.60:app-pages@zoom0.25.zoom.A.domMutations.characterData",
+          0,
+          1
+        ],
+        [
+          "seeds.60:app-pages@zoom0.25.zoom.A.render.contentTouchedElements",
+          8311,
+          9821
+        ],
+        [
+          "seeds.60:app-pages@zoom0.25.zoom.A.render.execPictureJumped",
+          10129,
+          11648
+        ],
+        [
+          "seeds.60:app-pages@zoom0.25.zoom.A.render.execVisited",
+          34540,
+          39539
+        ],
+        [
+          "seeds.60:app-pages@zoom0.25.zoom.A.render.propertyNodeReads",
+          58,
+          59
+        ],
+        [
+          "seeds.60:app-pages@zoom0.25.zoom.A.render.spatialCellsVisited",
+          5139,
+          5962
+        ],
+        [
+          "seeds.60:app-pages@zoom0.25.zoom.A.render.spatialItemsVisited",
+          42143,
+          49761
+        ],
+        [
+          "seeds.60:app-pages@zoom0.25.zoom.A.render.spatialResults",
+          10410,
+          12323
+        ],
+        [
+          "seeds.60:many-pages100@zoom0.1.zoom.A.caches.contentSurface.hits",
+          107,
+          108
+        ],
+        [
+          "seeds.60:many-pages100@zoom0.1.zoom.A.caches.nodePicture.hits",
+          5236,
+          5889
+        ],
+        [
+          "seeds.60:many-pages100@zoom0.1.zoom.A.render.contentTouchedElements",
+          5236,
+          5889
+        ],
+        [
+          "seeds.60:many-pages100@zoom0.1.zoom.A.render.execPictureJumped",
+          7399,
+          8298
+        ],
+        [
+          "seeds.60:many-pages100@zoom0.1.zoom.A.render.execVisited",
+          42888,
+          44609
+        ],
+        [
+          "seeds.60:many-pages100@zoom0.1.zoom.A.render.propertyNodeReads",
+          28,
+          31
+        ],
+        [
+          "seeds.60:many-pages100@zoom0.1.zoom.A.render.spatialCellsVisited",
+          2856,
+          3216
+        ],
+        [
+          "seeds.60:many-pages100@zoom0.1.zoom.A.render.spatialItemsVisited",
+          24017,
+          26913
+        ],
+        [
+          "seeds.60:many-pages100@zoom0.1.zoom.A.render.spatialResults",
+          6398,
+          7205
+        ],
+        [
+          "seeds.60:many-pages100@zoom0.1.pan.A.domMutations.attributes",
+          897,
+          902
+        ],
+        [
+          "seeds.60:many-pages100@zoom0.1.pan.A.domMutations.characterData",
+          0,
+          1
+        ],
+        [
+          "seeds.60:many-pages100@zoom0.1.page-jump.A.caches.nodePicture.hits",
+          173,
+          177
+        ],
+        [
+          "seeds.60:many-pages100@zoom0.1.page-jump.A.render.contentTouchedElements",
+          188,
+          192
+        ],
+        [
+          "seeds.60:many-pages100@zoom0.1.page-jump.A.render.execVisited",
+          11062,
+          11070
+        ],
+        [
+          "seeds.60:many-pages100@zoom0.1.page-jump.A.render.spatialCellsVisited",
+          185,
+          198
+        ],
+        [
+          "seeds.60:many-pages100@zoom0.1.page-jump.A.render.spatialItemsVisited",
+          1496,
+          1589
+        ],
+        [
+          "seeds.60:many-pages100@zoom0.1.page-jump.A.render.spatialResults",
+          307,
+          311
+        ],
+        [
+          "seeds.60:many-pages100@zoom0.1.edit.A.render.spatialUpsertCells",
+          24712,
+          24716
+        ],
+        [
+          "seeds.60:sticky-lists.edit.A.doc.layoutQueryHandles",
+          5295,
+          5475
+        ],
+        [
+          "seeds.60:sticky-lists.edit.A.doc.libraryVisualCalls",
+          1530,
+          1635
+        ],
+        [
+          "seeds.60:sticky-lists.edit.A.doc.rootLayoutInputVisits",
+          375,
+          465
+        ],
+        [
+          "seeds.60:sticky-lists.select.A.domMutations.attributes",
+          430,
+          1663
+        ],
+        [
+          "seeds.600:scroll-boxes.scroll.A.domMutations.attributes",
+          70,
+          129
+        ]
+      ]
+    }
+  ]
 }

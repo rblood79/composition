@@ -46,6 +46,7 @@ import type {
   ContextMenuRequest,
 } from "../../../components/overlay/contextMenu/types";
 import { useToastStore } from "../../../stores/toast";
+import { usePanelCommitCount } from "../../../catalogRuntime/panelCounters";
 import { resolveCommand } from "../../../stores/commandRegistry";
 
 // Stable item accessors (ADR-265): a new function each render made `TreeBase` re-index every row.
@@ -172,6 +173,7 @@ export const CatalogLayersSection = memo(function CatalogLayersSection({
   /** The open page, or the definition of the definition edit view. */
   ownerId: EntryId<"page"> | CatalogDefinitionViewId;
 }) {
+  usePanelCommitCount("layersPanelRenders"); // ADR-330 하니스 카운터
   const { t } = useI18n();
   const workspace = useCatalogWorkspace();
   const run = useCatalogCommandRunner();

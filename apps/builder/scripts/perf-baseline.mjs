@@ -106,6 +106,11 @@ const DEFAULTS = {
   callCounts: false,
   coldEntries: 0,
   selectionDriver: "external-props",
+  // ADR-330 Phase 0 (진단 — ratchet 기준이 될 수 없다, `harnessArgsFrom` 이 거부): select 부류의 선택열.
+  //   default = seed 를 차례로 · same-type = 가장 많은 type 만 · cross-type = 많은 두 type 을 번갈아 ·
+  //   deselect = 같은 type 의 선택 · 해제를 번갈아. designTab = Design 패널 탭 (properties · layout · style · text).
+  selectOrder: "default",
+  designTab: "properties",
   // ADR-273 Phase 0: DPR · viewport · 팬 속도 (normal = 휠 24 CSS px, fast = 96)
   dpr: 1,
   viewport: { width: 1440, height: 900 },
@@ -153,6 +158,8 @@ export function parseArgs(argv) {
       options.retainerSamples = Number(next);
     else if (value === "--duration-ms") options.durationMs = Number(next);
     else if (value === "--selection-driver") options.selectionDriver = next;
+    else if (value === "--select-order") options.selectOrder = next;
+    else if (value === "--design-tab") options.designTab = next;
     else if (value === "--instrumentation") options.instrumentation = next;
     else if (value === "--cpu-throttle") options.cpuThrottle = Number(next);
     else if (value === "--cpu-time-domain") options.cpuTimeDomain = next;
@@ -210,6 +217,14 @@ export function parseArgs(argv) {
   }
   if (!["external-props", "id-only"].includes(options.selectionDriver))
     throw new Error(`selection driver ${options.selectionDriver}`);
+  if (
+    !["default", "same-type", "cross-type", "deselect"].includes(
+      options.selectOrder,
+    )
+  )
+    throw new Error(`select order ${options.selectOrder}`);
+  if (!["properties", "layout", "style", "text"].includes(options.designTab))
+    throw new Error(`design tab ${options.designTab}`);
   if (!["on", "off"].includes(options.instrumentation))
     throw new Error(`instrumentation ${options.instrumentation}`);
   if (!Number.isFinite(options.cpuThrottle) || options.cpuThrottle < 1)
@@ -600,6 +615,24 @@ export async function openPanels(page, names) {
     await page.waitForTimeout(300);
   }
   await page.waitForTimeout(500);
+}
+
+// ADR-330 진단: Design 패널의 탭을 고른다 (기본 Property). 탭 이름은 영어 UI 라벨.
+export async function openDesignTab(page, tab) {
+  const label = { layout: "Layout", style: "Style", text: "Text" }[tab];
+  const target = page
+    .locator('[data-panel="properties"] [role="tab"]')
+    .filter({ hasText: label })
+    .or(
+      page.locator(
+        `[data-panel="properties"] [role="tab"][aria-label="${label}"]`,
+      ),
+    )
+    .first();
+  await target.click();
+  await page.waitForTimeout(300);
+  const selected = await target.getAttribute("aria-selected");
+  if (selected !== "true") throw new Error(`design tab ${tab} 를 열지 못했다`);
 }
 
 // 결정적 시드: 현재 페이지에 Text/frame 을 격자로 추가 + 페이지 셸 pageCount 장 (기본 2).
@@ -2448,8 +2481,37 @@ export const FRAME_CLASSES = {
   // 선택 전환 (store 경로 — hit-test 는 안 거친다): 100ms 마다 다음 요소
   select: (page, ctx, ms) =>
     page.evaluate(
-      async ({ ids, ms, selectionDriver, fixedInputs }) => {
+      async ({
+        ids: seedIds,
+        ms,
+        selectionDriver,
+        fixedInputs,
+        selectOrder,
+      }) => {
         const store = window.__composition_STORE__;
+        // ADR-330 진단 선택열 — type 은 seed 의 element type (많은 순, 같으면 이름 순).
+        let ids = seedIds;
+        if (selectOrder !== "default") {
+          const typeOf = new Map(
+            store.getState().elements.map((e) => [e.id, e.type]),
+          );
+          const byType = new Map();
+          for (const id of seedIds) {
+            const type = typeOf.get(id) ?? "?";
+            byType.set(type, [...(byType.get(type) ?? []), id]);
+          }
+          const ranked = [...byType.entries()].sort(
+            (a, b) => b[1].length - a[1].length || (a[0] < b[0] ? -1 : 1),
+          );
+          const [first = [], second = []] = ranked.map(([, list]) => list);
+          if (selectOrder === "cross-type") {
+            if (!second.length)
+              throw new Error("cross-type: seed 에 type 이 하나뿐이다");
+            ids = first.flatMap((id, k) => [id, second[k % second.length]]);
+          } else if (selectOrder === "deselect")
+            ids = first.flatMap((id) => [id, null]);
+          else ids = first;
+        }
         const t0 = performance.now();
         let i = 0;
         while (
@@ -2457,6 +2519,11 @@ export const FRAME_CLASSES = {
         ) {
           const id = ids[i++ % ids.length];
           const s = store.getState();
+          if (id === null) {
+            s.setSelectedElement(null);
+            await new Promise((r) => setTimeout(r, 100));
+            continue;
+          }
           if (selectionDriver === "id-only") s.setSelectedElement(id);
           else {
             const el = s.elements.find((e) => e.id === id);
@@ -2472,6 +2539,7 @@ export const FRAME_CLASSES = {
         ms,
         selectionDriver: ctx.selectionDriver,
         fixedInputs: ctx.fixedInputs,
+        selectOrder: ctx.selectOrder,
       },
     ),
   // ADR-265 (리뷰 r1 M2): 규모와 함께 움직이는 선택열 — 앞 · 중간 · 끝을 같은 비율로 방문하는 결정적
@@ -3435,6 +3503,7 @@ async function runFrameLane(page, cdp, seed, options) {
       {
         ...seed,
         selectionDriver: options.selectionDriver,
+        selectOrder: options.selectOrder,
         fixedInputs: options.fixedInputs,
         editTarget: options.editTarget,
         panSpeed: options.panSpeed,
@@ -3896,6 +3965,8 @@ async function main() {
       : await createIsolatedProject(page, options.baseUrl);
     process.stderr.write(`[boot] ${project.projectUrl}\n`);
     await openPanels(page, options.openPanels);
+    if (options.designTab !== "properties")
+      await openDesignTab(page, options.designTab);
     if (imageFixtureKind(options.fixtureKind) === "static")
       imageFixture.routes = await installPerfImageRoutes(page);
     const seed = await seedDocument(

@@ -37,6 +37,7 @@ import {
   useOptionalI18n,
 } from "../../../i18n";
 import { Button } from "react-aria-components/Button";
+import { usePanelMountCount } from "../../catalogRuntime/panelCounters";
 
 type LazyChildren = React.ReactNode | (() => React.ReactNode);
 
@@ -73,6 +74,8 @@ export const Section = memo(
     collapsible = true,
     className,
   }: SectionProps) {
+    // ADR-330: 선택마다 다시 만들어지는 Design 구획의 몫 (하니스 카운터).
+    usePanelMountCount("panelSectionMounts");
     const i18n = useOptionalI18n();
     const displayTitle = i18n
       ? translateKey(i18n.t, semanticLabelKeys[title] ?? title, title)

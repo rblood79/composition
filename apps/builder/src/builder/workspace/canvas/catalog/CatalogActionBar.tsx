@@ -7,6 +7,7 @@ import {
 import { catalogMenuHost } from "../../../catalogRuntime/shortcuts";
 import { catalogMenuView } from "./catalogMenuView";
 import type { CatalogWorkspace } from "../../../catalogRuntime/workspace";
+import { usePanelCommitCount } from "../../../catalogRuntime/panelCounters";
 
 /**
  * ADR-248 Phase 4e: the Contextual Action Bar (ADR-192) of the catalog Builder — the same bar
@@ -24,6 +25,7 @@ export function CatalogActionBar({
   /** ⋯ — the Canvas context menu at a screen point, over the selection. */
   openMenu: (clientX: number, clientY: number) => void;
 }) {
+  usePanelCommitCount("actionBarRenders"); // ADR-330 하니스 카운터
   const store = useMemo(
     () => ({
       subscribe: (notify: () => void) => {
