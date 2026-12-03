@@ -11,13 +11,22 @@ export function renameRowKey<T extends Record<string, unknown>>(
   oldKey: string,
   newKey: string,
 ): Record<string, unknown> {
-  if (oldKey === newKey || !(oldKey in row)) return row;
+  // (자기 key 만 본다 — `in` 은 `constructor` 같은 Object 이름을 있다고 보고, `next[k] = v` 는
+  //  `__proto__` 열을 열이 아니라 prototype 으로 쓴다. 2026-12-03 속성 테스트가 찾았다.)
+  if (oldKey === newKey || !Object.hasOwn(row, oldKey)) return row;
   const next: Record<string, unknown> = {};
+  const put = (key: string, value: unknown) =>
+    Object.defineProperty(next, key, {
+      value,
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
   for (const [k, v] of Object.entries(row)) {
-    if (k === oldKey) next[newKey] = v;
+    if (k === oldKey) put(newKey, v);
     else if (k === newKey)
       continue; // 새 key 가 이미 있으면 옛 값이 이긴다 (같은 컬럼)
-    else next[k] = v;
+    else put(k, v);
   }
   return next;
 }
