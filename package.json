@@ -67,7 +67,7 @@
   "devDependencies": {
     "gray-matter": "^4.0.3",
     "prettier": "^3.9.6",
-    "turbo": "^2.11.9",
+    "turbo": "^2.11.13",
     "typescript-native": "npm:typescript@7.0.2"
   },
   "engines": {
