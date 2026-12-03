@@ -85,7 +85,7 @@ unit-test / type-check / codex:preflight 는 코드의 자기 정합만 본다. 
 | 코드 패턴/규칙   | [SKILL.md](.claude/skills/composition-patterns/SKILL.md)                                                            |
 | ADR 현황 · 규칙  | [docs/adr/README.md](docs/adr/README.md) · [adr-writing.md](.claude/rules/adr-writing.md) (`docs/adr/**` 자동 로드) |
 | 측정·검증 무결성 | [.claude/rules/measurement-validity.md](.claude/rules/measurement-validity.md)                                      |
-| Agent            | [.claude/agents/](.claude/agents/) — reviewer, debugger (얇은 persona, 절차는 skills)                               |
+| Agent            | [.claude/agents/](.claude/agents/) — reviewer, debugger, security (얇은 persona, 절차는 skills)                     |
 | 디자인 캔버스    | [docs/design/](docs/design/) — 새 캔버스는 `docs/design/<주제>/` 에만 (루트 `design/` 금지)                         |
 
 ## 마이그레이션/리네임/삭제
