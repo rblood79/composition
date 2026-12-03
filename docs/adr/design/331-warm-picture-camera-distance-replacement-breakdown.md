@@ -39,18 +39,27 @@
 
 ### Phase 0 — 카운트와 불리 부류 (G0)
 
-- 하니스 부류 `page-jump-zoom`: 먼 page 로 이동 (`page-jump` 의 `jump(true)` 와 같은 카메라) → 줌 burst (`zoom` 부류와 같은 입력) → 홈 복귀. `--fixed-inputs` 에서 결정적.
-- render counter 추가 (dev 전용): `warmReplaced` (교체 기록 수) · `warmReplaceScanned` (거리 계산한 미리 기록분) · `pictureColdWarmMissed` (프레임 안 cold 기록 중 그 차례의 후보 사각형 안이었던 것 — 몫 표의 분자).
-- ratchet run `60:many-pages66` 등록 (`--add-run`) — 부류 `page-jump,page-jump-zoom,drag,edit`.
-- 몫 표: 프레임 안 기록 = 첫 기록 / 미리 기록 후보였는데 자리 없어 못 한 것 / 그 밖. go = 둘째 몫 ≥ 30 %.
+- 하니스 부류 `page-jump-zoom`: 먼 page 로 이동 (`page-jump` 의 `jump(true)` 와 같은 카메라) → 도착 2 rAF → **`flushWarmup` 1 회** (두 arm 같은 호출 — 리뷰 h2: 기존 `page-jump` 는 도착부터 홈 복귀까지 wheel 90 회 동안 `flushWarmup` 0 회라 교체가 일할 기회가 없다) → 줌 burst (`zoom` 부류와 같은 입력) → 팬 burst → 홈 복귀. 판정 카운트는 flush 뒤 구간의 프레임 안 기록 (`counts.render.contentRecordedElements` 를 구간 표지로 나눠 싣는다). `--fixed-inputs` 에서 결정적. 2026-12-03 의 init-script probe (도착 뒤 부류 사이 `warmAfter` 가 idle 을 준 경우 — main 648) 와 같은 모양을 부류 하나로 옮긴다.
+- render counter 추가 (dev 전용): `pictureColdReplaceable` — 프레임 안 cold 기록 가운데 (1) 지금 카메라 칸의 idle 차례가 그 프레임 전에 한 번 이상 돌았고 (2) 그 요소가 그 차례의 후보 상위 k 안이었고 (3) 그 차례 끝에 스탬프 ≤ 0 인 미리 기록분이 1 개 이상 있었던 것 (리뷰 h1 — 캐시 4,096 개를 모두 프레임이 쓴 경우의 첫 기록은 교체로 줄일 수 없으니 세지 않는다). 차례는 끝날 때 (카메라 칸 · 후보 상위 k 집합 · 희생 가능 수) 를 남긴다.
+- ratchet run `60:many-pages66` 등록 (`--add-run`) — 부류 `page-jump,page-jump-zoom,drag,edit`. 등록 키 = 프레임 안 기록 · 퇴거 · `warmAfter` 기록 (등급 A, 필수). **idle 교체 키 (`warmReplaced` · `warmReplaceScanned`) 는 Phase 0 에 없다** — 0 으로 등록하면 Phase 1 의 정상 교체 1 회가 A 초과로 `--update` 를 막는다 (리뷰 h4 — 판정기에 프레임 기록 50 → 49 · 교체 · 탐색 0 → 1 을 넣으면 A 초과 2).
+- 몫 표: 프레임 안 기록 = `pictureColdReplaceable` / 그 밖 (첫 기록 · 후보 밖 · 희생 없음). go = 첫째 몫 ≥ 30 %.
 
 ### Phase 1 — 교체 (G1 · G2)
 
-- `nodePictureCache.ts`: 미리 기록분 (스탬프 ≤ 0) 목록과 한 개 퇴거 API (`evictWarmNodePicture(id)` — `invalidateNodePicture(id, "evicted")` 경유, 지연 해제). 거리 순위 setter (`setWarmEvictionRank(rank | null)` — 차례의 stream · revision 과 함께, 맞지 않으면 무시) 를 `evictLeastRecentlyUsed` 가 스탬프 ≤ 0 끼리의 순서에 쓴다 (사용자 결정 3).
-- `nodePictureWarmup.ts`: `warmupOrder` 의 `room <= 0` 조기 반환을 「카메라 칸이 같을 때만」 으로. 자리가 없으면 교체 모드 — 후보 k = min(R, 후보 수) (사용자 결정 1), 미리 기록분의 거리를 `PREPARE_BATCH` 단위로 계산해 먼 순서 큐, 후보 거리 < 희생 거리 × r (사용자 결정 2) 일 때만 1 버림 + 1 기록.
-- `canvasMemoryBudget.ts`: R · r 을 표에 둔다 (값은 사용자 결정).
-- unit (G1): 먼 미리 기록분만 교체 · 프레임 사용분 (스탬프 > 0) 불변 · R 상한 · r 히스테리시스 (왕복 2 회에 교체 왕복 0) · 지연 해제 큐 경유 · 낡은 순위 무시 · 넘침 퇴거가 미리 기록분끼리 먼 것부터. 원복 RED.
-- G2: Phase 0 run 으로 main 대비 — `page-jump-zoom` · `page-jump` 프레임 안 기록 감소, 나머지 ≤, `page-jump` 의 `warmAfter` 기록 ≤. ratchet 하향 같은 커밋.
+- `nodePictureCache.ts`:
+  - 미리 기록분 (스탬프 ≤ 0) 목록 (세대 번호 포함).
+  - **교체 거래** `replaceWarmNodePicture(victimId, candidate…)` — (1) 후보 picture 가 이미 기록돼 손에 있고 (2) 희생이 있고 스탬프 ≤ 0 이고 그 세대가 보호 창 밖이며 (3) `totalBytes − victim.bytes + candidate.bytes ≤ MAX_NODE_PICTURE_BYTES × 0.9` 일 때만 희생 해제 (지연) + 후보 저장을 한 번에. 아니면 `false` — 호출자가 후보를 지연 해제하고 차례를 멈춘다. **`evictLeastRecentlyUsed` 를 부르지 않는다** (리뷰 h3 — 지금 `storeNodePicture` 는 바이트 초과 때 넘침 퇴거를 불러 1 KiB 희생 → 2 MiB 후보 교체가 프레임 사용분 6 개와 새 후보까지 밀어냈다).
+  - 거리 순위 setter `setWarmEvictionRank({ stream, revision, cameraKey, order } | null)` — `evictLeastRecentlyUsed` 는 스탬프 ≤ 0 끼리의 순서에 쓰되, 넘침 때의 stream · revision · **카메라 칸** 이 순위와 다르면 버리고 지금 순서로 (리뷰 m1 — 같은 stream 에서 카메라만 옮긴 뒤 첫 퇴거가 이전 화면 순위를 쓰는 경우). 프레임 쪽 카메라 칸은 `requestNodePictureWarmup` 이 매 full 기록 끝에 넘기는 값.
+- `nodePictureWarmup.ts`: `warmupOrder` 의 `room <= 0` 조기 반환을 「카메라 칸이 같을 때만」 으로. 자리가 없으면 교체 모드 — 후보는 **사각형 질의 결과만** (선형 보충 `collectLinearCandidates` 금지 — 리뷰 m3), k = min(R, 후보 수) (사용자 결정 1), 희생 후보의 거리를 `PREPARE_BATCH` 단위로 계산해 먼 순서, 후보 거리 < 희생 거리 × r 이고 희생 세대가 최근 K 칸 밖일 때 (사용자 결정 2) 거래. `warmReplaceScanned` = 후보 거리 계산 + 희생 거리 계산.
+- `canvasMemoryBudget.ts`: R · r · K 를 표에 둔다 (값은 사용자 결정).
+- unit (G1, 실제 캐시 API + 모의 `approximateBytesUsed`):
+  - 먼 미리 기록분만 교체 · 스탬프 > 0 불변 · 차례당 R.
+  - 바이트 반례: 총바이트를 64 MiB × 0.9 근처로 채운 뒤 1 KiB 희생 → 2 MiB 후보 — 거래 거부 · 넘침 퇴거 0 · 프레임 사용분 퇴거 0 · 후보 지연 해제.
+  - 왕복 반례: 홈 → 먼 page → 홈 → 먼 page (두 왕복) — r 만이면 교체 4 회 (리뷰 m2 재현), K 2 면 첫 이동분만.
+  - 카메라만 옮긴 뒤 (stream · revision 같음) 첫 넘침 퇴거가 이전 순위를 쓰지 않음.
+  - 교체 모드에서 후보가 사각형보다 적어도 선형 보충 0 · `warmReplaceScanned` ≤ 사각형 항목 + 미리 기록분.
+  - 원복 RED (각 항목).
+- G2: Phase 0 run 으로 main 대비 — `page-jump-zoom` 의 flush 뒤 프레임 안 기록 감소 (판정), `page-jump` · 나머지 ≤, `page-jump` 의 `warmAfter` 기록 ≤. 같은 커밋에서 (1) 프레임 키 `--update` 하향 (2) idle 키 등록 — 상한은 측정값이 아니라 HC4 산식 (교체 ≤ R × 그 부류의 카메라 칸 수, 탐색 ≤ 사각형 항목 + 미리 기록분 × 칸 수) 을 ratchet 에 적고 사유를 커밋 메시지에 (3) 커밋 전에 판정기를 새 보고로 돌려 A 초과 0 · 측정 누락 0.
 
 ### Phase 2 — production 짝 · live (G3 · G4)
 
