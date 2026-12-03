@@ -81,12 +81,8 @@ paths:
 
 ## 4. 아카이빙 — 달 단위
 
-- 달이 바뀌면 지난달 엔트리를 `docs/CHANGELOG-YYYY-MM-archived.md` 로 옮긴다 — 본문에는 이번 달만 둔다. 월 중간을 쪼개지 않는다
+- 달이 바뀌면 지난달 엔트리를 지운다 — 본문에는 이번 달만 둔다. 월 중간을 쪼개지 않는다. 지난 기록은 git 이력에 있다 (아카이브 파일은 2026-12-03 사용자 결정으로 지웠다 — 현재 코드 기준이 아닌 기록은 두지 않는다)
 - **Why**: 크기 기준 (500KB) 은 지킬 수 없었다 — 2026-09 ~ 11 은 한 달 분량이 584 ~ 934KB 였고, 2026-09-09 에는 본문이 1,979KB (652 엔트리) 였다
-- 달 단위 이전에 만든 구간 파일 (`CHANGELOG-2025-archived.md` · `CHANGELOG-2026-H1-archived.md` · `CHANGELOG-2026-Q3-archived.md`) 은 그대로 둔다 — 다시 나누지 않는다
-- 옮길 때 엔트리 본문은 한 글자도 고치지 않는다 — 이동 전후 엔트리 합의 해시가 같은지 확인한다
-- `CHANGELOG.md` 최상단에 아카이브 전부의 링크를 목록으로 유지 (구간·엔트리 수 병기)
-- 아카이브 파일은 **append-only** — 재편집 금지
 
 ## 5. Catch-up 진행 시 권장 절차
 
@@ -118,10 +114,5 @@ paths:
 ## 관련 파일
 
 - `docs/CHANGELOG.md` — 현재 엔트리
-- `docs/CHANGELOG-2026-10-archived.md` — 2026-10-03 ~ 10-31 아카이브 (append-only)
-- `docs/CHANGELOG-2026-09-archived.md` — 2026-09-01 ~ 09-30 아카이브 (append-only)
-- `docs/CHANGELOG-2026-Q3-archived.md` — 2026-07-01 ~ 08-31 아카이브 (append-only)
-- `docs/CHANGELOG-2026-H1-archived.md` — 2026-02-22 ~ 06-30 아카이브 (append-only)
-- `docs/CHANGELOG-2025-archived.md` — 2025 년 아카이브 (append-only)
 - `AGENTS.md` §Git·문서·보호 파일 — Codex 엔트리포인트 요약
 - `CLAUDE.md` §CHANGELOG 관리 — Claude 엔트리포인트 요약

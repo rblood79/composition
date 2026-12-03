@@ -203,7 +203,6 @@ paths:
 
 - **상자를 바꿀 수 있는 키를 `PAINT_ONLY_VISUAL_KEYS` 에 넣기 금지** → transaction 이 재계산을 건너뛴다 (§레이아웃 재계산 경로 1단계)
 - **`styleOf` 를 거치지 않고 엔진 입력을 만들거나 덧쓰기 금지** → 직렬화 계약 (문자열 길이 · track 배열) 이 한 곳에 있어야 한다. grid track 문자열 (`gridTemplateColumns: "1fr auto"`) 도 그대로 보내지 않는다 — `containerTracks` 가 `parseGridTemplate` 로 배열화
-- **`editorMutationEffectRegistry.ts` 의 `LAYOUT_*` 상수에 키를 넣어 레이아웃 반영을 고치려 하기 금지** → 테스트용 파생 view 라 production 판정에 쓰이지 않는다
 - **TS IFC 시뮬레이션 재도입 금지** (ADR-923 Phase 5, 2026-09-02) → block 부모 + inline-level 자식을 flex row wrap 으로 합성 / inline-block 을 크기 고정 block leaf 로 / block 형제 width:100% 보정 / TS blockify / vertical-align→alignItems 근사 — 전부 삭제됐고 엔진 `display.rs` (outer/inner) + `block.rs` (line box) + `tree.rs` (blockify) 가 맡는다. 엔진 입력의 기본 display 는 `catalogBoxModel` (`boxModel.ts`) 하나가 정한다 — record 의 `layout.display`, 없으면 `blockBindings` 는 block · 그 밖은 flex (`resolveDefaultDisplay` 는 Styles 패널 tier seed 전용)
 - 텍스트 leaf 에 width/minWidth 주입 재도입 금지 → 측정 스칼라 계약 (`contentMinWidth`/`contentMaxWidth`) 이 대체 (ADR-165 — 재도입 시 스칼라와 이중 적용)
 - 자식 보유 컨테이너의 intrinsic 키워드(`min/max/fit-content`) 를 TS 에서 선해석해 주입 금지 → 엔진 소유 (ADR-170 — `measure_intrinsic_width` + `solve_node` 키워드 해소). 자식 없는 합성 leaf 만 예외

@@ -4,7 +4,7 @@ import type { LayoutResult } from "../../wasm-bindings/engine";
 import {
   PersistentLayoutTree,
   type PersistentBatchNode,
-} from "./persistentLayoutTree";
+} from "../../../../../../../../packages/shared/src/catalog/runtime/persistentLayoutTree";
 
 class FakeLayoutEngine implements LayoutEngineAPI {
   readonly computedRoots: Array<{

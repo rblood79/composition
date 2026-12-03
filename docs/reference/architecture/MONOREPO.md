@@ -2,9 +2,6 @@
 
 > **최종 검증일**: 2026-09-09 — 아래 표·트리는 `pnpm-workspace.yaml` · 각 `package.json` ·
 > 디렉토리 실물로 대조했다.
-> **전환 이력**: 2025-12-31 에 끝난 전환의 실행 계획서 (Phase 별 `git mv` 절차 · 롤백 계획) 는
-> [legacy/MONOREPO_MIGRATION-2025-12.md](../../legacy/MONOREPO_MIGRATION-2025-12.md) 로 옮겼다.
-> 그 문서의 "현재 구조" 절은 PixiJS 시대 기준이라 현행과 다르다.
 
 ---
 
@@ -95,6 +92,4 @@ pnpm wasm:build:engine
 ## 4. 관련 문서
 
 - SSOT 3-Domain 분할: [.claude/rules/ssot-hierarchy.md](../../../.claude/rules/ssot-hierarchy.md)
-- 컴포넌트 정본: [components/COMPONENT_SPEC.md](../../legacy/COMPONENT_SPEC.md)
-- 스토어 구조: [STRUCTURE_STORE.md](../../legacy/STRUCTURE_STORE.md) · 훅 구조: [STRUCTURE_HOOKS.md](../../legacy/STRUCTURE_HOOKS.md)
 - 문서 체계: [../DOCUMENT_STRUCTURE.md](../DOCUMENT_STRUCTURE.md)

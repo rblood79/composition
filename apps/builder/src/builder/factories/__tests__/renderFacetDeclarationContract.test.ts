@@ -31,7 +31,7 @@ import {
   deriveDelegatingInternalRenderers,
   deriveDelegatingRacRenderers,
   deriveDelegatingLowerLookup,
-} from "@/preview/components/renderFacetDeclaration";
+} from "../../../../../../packages/shared/src/catalog/runtime/renderFacetDeclaration";
 
 // inventory freeze 정본 카운트 (914-entry-universe-inventory.md §2.3/§2.4, 2026-06-20)
 // rac 10 → 12 (2026-06-22): ToggleButtonGroup/ToggleButton 추가. ADR-912 cutover 시점부터
