@@ -11,6 +11,11 @@
 //!   → 증분 계산 (style 편집 · viewport 변경을 어떤 순서로 섞어도) 의 결과는 같은 style · viewport 로
 //!   새로 만든 트리의 결과와 같다.
 //!
+//! - 463ccc83c: 양쪽 inset 으로 늘어난 absolute 상자가 absolute 자식만 다시 놓고 in-flow 자식은
+//!   늘이기 전 크기로 둔 채였다 (`left · right` 10 안 `width: 100%` 자식 200 / Chrome 180). → 양쪽
+//!   inset 의 auto 크기 absolute 상자는 containing block 에서 inset 을 뺀 크기이고, 그 안 `100%`
+//!   자식은 상자와 같은 크기다 (block · flex · grid, 다시 계산해도 같다).
+//!
 //! 한 입력씩의 정답 (Chrome 실측) 은 `tree_golden.rs` 와 `tree.rs` 의 단위 테스트.
 
 use engine::tree::{LayoutTree, NodeStyle};
@@ -139,6 +144,45 @@ proptest! {
             "{batch}\n100% child {} ≠ box {}",
             inner.width, middle.width
         );
+    }
+
+    /// 463ccc83c
+    #[test]
+    fn stretched_absolute_box_lays_out_its_children_in_the_stretched_size(
+        boxed in prop::sample::select(vec![
+            r#""display":"block""#,
+            r#""display":"flex","flexDirection":"column""#,
+            r#""display":"flex","flexDirection":"row""#,
+            r#""display":"grid","gridTemplateColumns":["1fr"]"#,
+        ]),
+        parent_w in 120u32..400,
+        parent_h in 80u32..300,
+        insets in (0u32..50, 0u32..50, 0u32..30, 0u32..30),
+    ) {
+        let (l, r, t, b) = insets;
+        let batch = format!(
+            r#"[
+              {{"style":{{"display":"block","width":"100%","height":"100%"}},"children":[]}},
+              {{"style":{{{boxed},"position":"absolute","insetLeft":"{l}px","insetRight":"{r}px","insetTop":"{t}px","insetBottom":"{b}px"}},"children":[0]}},
+              {{"style":{{"display":"block","position":"relative","width":"{parent_w}px","height":"{parent_h}px"}},"children":[1]}}
+            ]"#
+        );
+        let mut tree = LayoutTree::new();
+        let handles = tree.build_tree_batch(&batch).expect("batch build");
+        for pass in 0..2 {
+            tree.compute_layout(handles[2], parent_w as f32, parent_h as f32);
+            let inner = tree.get_layout(handles[0]);
+            let boxed = tree.get_layout(handles[1]);
+            prop_assert!(
+                (boxed.width - (parent_w - l - r) as f32).abs() <= TOL
+                    && (boxed.height - (parent_h - t - b) as f32).abs() <= TOL,
+                "pass {pass}\n{batch}\nbox {boxed:?}"
+            );
+            prop_assert!(
+                (inner.width - boxed.width).abs() <= TOL && (inner.height - boxed.height).abs() <= TOL,
+                "pass {pass}\n{batch}\n100% child {inner:?} ≠ box {boxed:?}"
+            );
+        }
     }
 
     /// 94c9a0d52 — 증분 = 처음부터
