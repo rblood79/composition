@@ -49,9 +49,13 @@ catalogs:
     zod: ^4.6.7
     zustand: ^5.0.16
 
-onlyBuiltDependencies:
-  - '@swc/core'
-  - esbuild
+# package.json engines.node 미만 (보안 패치 이전 Node) 에서는 설치 거부
+engineStrict: true
+
+# 네이티브 모듈 빌드 설정
+allowBuilds:
+  '@swc/core': true
+  esbuild: true
 
 patchedDependencies:
   react-aria@3.53.1: patches/react-aria@3.53.1.patch

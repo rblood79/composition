@@ -73,11 +73,5 @@
   "engines": {
     "node": ">=24.22.1 <25"
   },
-  "packageManager": "pnpm@10.26.2",
-  "pnpm": {
-    "patchedDependencies": {
-      "react-aria@3.53.1": "patches/react-aria@3.53.1.patch",
-      "react-dom@19.3.0": "patches/react-dom@19.3.0.patch"
-    }
-  }
+  "packageManager": "pnpm@12.25.1"
 }
