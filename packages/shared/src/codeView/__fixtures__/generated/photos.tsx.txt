@@ -2,7 +2,8 @@
 // Golden output of apps/builder/src/preview/catalog/__tests__/adr284CodeView.test.tsx (UPDATE_CODE_VIEW=1 rewrites).
 
 import {useState} from 'react';
-import {GridList, GridListItem, Tree, TreeItem} from 'react-aria-components';
+import {GridList, GridListItem} from '@composition/components/GridList';
+import {Tree, TreeItem} from '@composition/components/Tree';
 import {useListData} from 'react-aria-components/useListData';
 import {isTextDropItem, useDragAndDrop} from 'react-aria-components/useDragAndDrop';
 import albums from './data/albums';

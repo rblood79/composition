@@ -2,7 +2,7 @@
 // Golden output of apps/builder/src/preview/catalog/__tests__/adr284CodeView.test.tsx (UPDATE_CODE_VIEW=1 rewrites).
 
 import {useFilter} from 'react-aria';
-import {ListBox, ListBoxItem} from 'react-aria-components';
+import {ListBox, ListBoxItem} from '@composition/components/ListBox';
 import emojis from './data/emojis';
 
 export default function Home() {

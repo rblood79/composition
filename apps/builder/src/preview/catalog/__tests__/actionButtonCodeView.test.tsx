@@ -14,7 +14,12 @@ describe("ActionButton family Code and Events", () => {
       { trigger: "onPress", actions: [{ opcode: "toast", message: "Copied" }] },
     ]);
     const code = h.code();
-    expect(code).toContain("from '@composition/shared/components'");
+    expect(code).toContain(
+      "import {ActionButton} from '@composition/components/ActionButton';",
+    );
+    expect(code).toContain(
+      "import {ActionButtonGroup} from '@composition/components/ActionButtonGroup';",
+    );
     expect(code).toContain("<ActionButton");
     expect(code).toContain("<ActionButtonGroup");
     expect(code).toContain("onPress=");
@@ -42,8 +47,10 @@ describe("ActionButton family Code and Events", () => {
     // write it; the edit adds the attribute.)
     expect(before).not.toContain("density=");
     const result = h.apply(
-      before
-        .replace("<ActionButtonGroup>", '<ActionButtonGroup density="compact">'),
+      before.replace(
+        "<ActionButtonGroup>",
+        '<ActionButtonGroup density="compact">',
+      ),
     );
     expect(result.rejected).toEqual([]);
     expect(h.code()).toContain('density="compact"');

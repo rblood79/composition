@@ -494,7 +494,7 @@ describe("ADR-296 Phase 5 — component files and instances", () => {
     const s = session(h);
     const before = history(h);
     const card = [
-      "import {Button} from 'react-aria-components';",
+      "import {Button} from '@composition/components/Button';",
       "",
       "type TileProps = {};",
       "",
@@ -880,7 +880,7 @@ describe("ADR-296 Phase 5 — component files and instances", () => {
     const h = await openAdr296();
     const s = session(h);
     const tile = [
-      "import {ListBox, ListBoxItem} from 'react-aria-components';",
+      "import {ListBox, ListBoxItem} from '@composition/components/ListBox';",
       "",
       "type TileProps = {};",
       "",

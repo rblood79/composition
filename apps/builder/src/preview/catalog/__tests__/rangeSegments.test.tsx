@@ -11,7 +11,7 @@ it("SegmentedControl Code View writes the executable public composition with its
     // (5745593c4 — the origin root declares slot `Items`, so the placed instance owns its two
     // items and Code View writes them as public SegmentedControlItem children.)
     expect(code).toContain(
-      "import {SegmentedControl, SegmentedControlItem} from '@composition/shared/components'",
+      "import {SegmentedControl, SegmentedControlItem} from '@composition/components/SegmentedControl'",
     );
     expect(code).toMatch(
       /<SegmentedControl>\s*<SegmentedControlItem id="first" label="List" \/>\s*<SegmentedControlItem id="second" label="Grid" \/>\s*<\/SegmentedControl>/,

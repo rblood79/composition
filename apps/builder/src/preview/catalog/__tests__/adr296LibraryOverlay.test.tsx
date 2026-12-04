@@ -58,7 +58,7 @@ const fills = (h: Adr296Harness, id: string) =>
   );
 
 describe("ADR-296 follow-up — a Library overlay instance in the page's code", () => {
-  it('a Popover is its template tree — `<DialogTrigger>` · `<Popover>` · the frame in place, no `<Slot>`', async () => {
+  it("a Popover is its template tree — `<DialogTrigger>` · `<Popover>` · the frame in place, no `<Slot>`", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const h = await openAdr296();
     h.add("Popover");
@@ -68,7 +68,7 @@ describe("ADR-296 follow-up — a Library overlay instance in the page's code", 
     expect(page).toContain('<div className="frame">');
     expect(page).not.toContain("<Slot");
     expect(page).toMatch(
-      /import \{[^}]*\bDialogTrigger\b[^}]*\} from 'react-aria-components'/,
+      /import \{[^}]*\bDialogTrigger\b[^}]*\} from '@composition\/components\/Dialog'/,
     );
   });
 

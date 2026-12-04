@@ -214,7 +214,9 @@ describe("ADR-256 Phase 8d — Accordion takes free content", () => {
     const path = "src/pages/Home.tsx";
     catalogCodeViewFileBaseline(session, graph, path);
     const before = session.baselines.get(path)!.result.code;
-    expect(before).toContain("DisclosureGroup as Accordion");
+    expect(before).toContain(
+      "import {Accordion} from '@composition/components/Accordion';",
+    );
     const fromA = before.indexOf("allowsMultipleExpanded={false}");
     expect(fromA).toBeGreaterThan(-1);
     const start = fromA + "allowsMultipleExpanded={".length;
@@ -255,7 +257,7 @@ describe("ADR-256 Phase 8d — Accordion takes free content", () => {
     });
     expect(code.code).toContain("<Accordion");
     expect(code.code).toMatch(
-      /import \{[^}]*DisclosureGroup as Accordion[^}]*\} from 'react-aria-components'/,
+      /import \{Accordion\} from '@composition\/components\/Accordion'/,
     );
     expect(code.code).not.toContain("<DisclosureGroup");
     const document = graph.exportDocument();
@@ -359,7 +361,8 @@ describe("ADR-256 Phase 8d — Accordion takes free content", () => {
   });
   it("a column flex body of a fixed Height does not squeeze it to 0 (no overflow clip — the content height is its floor, as in Chrome)", async () => {
     const { workspace, root, placed } = await place("accordion");
-    const height = () => root.getGeometry([placed().id]).get(placed().id)!.height;
+    const height = () =>
+      root.getGeometry([placed().id]).get(placed().id)!.height;
     const natural = height();
     expect(natural).toBeGreaterThan(0);
     const breakpoint = workspace.session.getSnapshot().breakpoint;

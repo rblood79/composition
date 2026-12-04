@@ -2,7 +2,8 @@
 // Golden output of apps/builder/src/preview/catalog/__tests__/adr284CodeView.test.tsx (UPDATE_CODE_VIEW=1 rewrites).
 
 import {useState} from 'react';
-import {Button, GridList, GridListItem} from 'react-aria-components';
+import {Button} from '@composition/components/Button';
+import {GridList, GridListItem} from '@composition/components/GridList';
 import {useListData} from 'react-aria-components/useListData';
 import emailsData from './data/emails';
 

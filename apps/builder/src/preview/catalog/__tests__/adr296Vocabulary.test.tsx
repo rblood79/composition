@@ -219,10 +219,13 @@ const CASES: Record<string, Case> = {
     },
   "import {…} from '…'": {
     build: (h) => void h.add("Button"),
-    shows: /import \{Button\} from 'react-aria-components';/,
+    shows: /import \{Button\} from '@composition\/components\/Button';/,
     edit: (code) =>
       code
-        .replace("import {Button}", "import {Button, Text}")
+        .replace(
+          "import {Button} from '@composition/components/Button';",
+          "import {Button} from '@composition/components/Button';\nimport {Text} from '@composition/components/Text';",
+        )
         .replace("<Button />", "<Button />\n      <Text>Added</Text>"),
     check: (h) => expect(h.node(BODY).children).toHaveLength(2),
   },
@@ -1464,8 +1467,14 @@ describe("ADR-296 G1 — every vocabulary form is read (R2)", () => {
 
 describe("ADR-315 사용자 결정 4 — the six aggregates read back from code", () => {
   const FORMS: [string, string][] = [
-    ["median", "rows.map(row => Number(row.age)).toSorted((a, b) => a - b)[rows.length >> 1]"],
-    ["extent", "[rows.map(row => row.age).toSorted()[0], rows.map(row => row.age).toSorted().at(-1)]"],
+    [
+      "median",
+      "rows.map(row => Number(row.age)).toSorted((a, b) => a - b)[rows.length >> 1]",
+    ],
+    [
+      "extent",
+      "[rows.map(row => row.age).toSorted()[0], rows.map(row => row.age).toSorted().at(-1)]",
+    ],
     ["unique", "[...new Set(rows.map(row => row.age))]"],
     ["uniqueCount", "new Set(rows.map(row => row.age)).size"],
     ["first", "rows[0]?.age"],

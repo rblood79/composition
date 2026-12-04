@@ -120,7 +120,7 @@ describe("ADR-301 G1 — the expanded instances are the reference's use code", (
     h.add("Popover");
     const page = code(session(h));
     expect(page).toMatch(
-      /import \{[^}]*\bDialogTrigger\b[^}]*\} from 'react-aria-components'/,
+      /import \{[^}]*\bDialogTrigger\b[^}]*\} from '@composition\/components\/Dialog'/,
     );
     expect(page).toContain('<OverlayArrow className="overlay-arrow" />');
     expect(page).toContain('<div className="frame">');
@@ -144,7 +144,11 @@ describe("ADR-301 G1 — the expanded instances are the reference's use code", (
     vi.spyOn(console, "warn").mockImplementation(() => {});
     for (const type of PALETTE_REUSABLE_ORIGIN_TYPES) {
       // (A CardView · a SkeletonCollection hold a Card origin — its positions expand, tested above.)
-      if (type in EXPANDED || type === "CardView" || type === "SkeletonCollection")
+      if (
+        type in EXPANDED ||
+        type === "CardView" ||
+        type === "SkeletonCollection"
+      )
         continue;
       const h = await openAdr296();
       h.add(type);

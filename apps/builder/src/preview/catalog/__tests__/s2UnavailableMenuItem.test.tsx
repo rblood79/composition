@@ -161,7 +161,7 @@ describe("S2 §9.3 UnavailableMenuItemTrigger — code view", () => {
       /<UnavailableMenuItemTrigger isUnavailable=\{true\}>\s*<MenuItem/,
     );
     expect(code).toMatch(
-      /import \{[^}]*UnavailableMenuItemTrigger[^}]*\} from '@composition\/shared\/components'/,
+      /import \{[^}]*UnavailableMenuItemTrigger[^}]*\} from '@composition\/components\/Menu'/,
     );
     expect(code).toContain("Permission required");
     const data = h.dataOf();

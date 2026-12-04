@@ -256,7 +256,7 @@ describe("ADR-296 Phase 3 — data · api · state files", () => {
           )
           .replace(
             "export default function Home() {",
-            "import {ListBox, ListBoxItem} from 'react-aria-components';\nimport teams from './data/teams';\n\nexport default function Home() {",
+            "import {ListBox, ListBoxItem} from '@composition/components/ListBox';\nimport teams from './data/teams';\n\nexport default function Home() {",
           ),
         changes: [],
       },

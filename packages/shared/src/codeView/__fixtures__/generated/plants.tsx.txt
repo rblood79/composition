@@ -3,7 +3,15 @@
 
 import {useState} from 'react';
 import {useCollator, useFilter} from 'react-aria';
-import {Button, Cell, Checkbox, Collection, Column, GridList, GridListItem, IllustratedMessage, Row, SearchField, Table, Tag, TagGroup, Text, type Selection, type SortDescriptor} from 'react-aria-components';
+import {Button} from '@composition/components/Button';
+import {Checkbox} from '@composition/components/Checkbox';
+import {GridList, GridListItem} from '@composition/components/GridList';
+import {IllustratedMessage} from '@composition/components/IllustratedMessage';
+import {SearchField} from '@composition/components/SearchField';
+import {Cell, Column, Row, Table} from '@composition/components/Table';
+import {Tag, TagGroup} from '@composition/components/TagGroup';
+import {Text} from '@composition/components/Text';
+import {Collection, type Selection, type SortDescriptor} from 'react-aria-components';
 import {Slot} from '@composition/code';
 import plants from './data/plants';
 

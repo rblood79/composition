@@ -161,7 +161,9 @@ it("the real Property command exposes SelectBox props and Code preserves native 
   expect(command).toBeDefined();
   h.run(command!);
   const code = h.code();
-  expect(code).toContain("@composition/shared/components");
+  expect(code).toContain(
+    "import {SelectBox, SelectBoxGroup} from '@composition/components/SelectBoxGroup';",
+  );
   expect(code).toContain('selectedKeys="all"');
   expect(code).toMatch(/disabledKeys=\{\[['"]two['"]\]\}/);
   expect(code).toContain('autoFocus="last"');

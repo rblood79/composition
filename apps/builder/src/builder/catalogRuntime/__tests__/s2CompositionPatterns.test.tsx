@@ -222,7 +222,9 @@ it.each(["Link", "LinkButton"])(
         download: "report.pdf",
         "aria-label": "Download report",
       });
-      expect(code.code()).toContain("@composition/shared/components");
+      expect(code.code()).toMatch(
+        new RegExp(`\\b${type}\\b[^}]*\\} from '@composition/components/`),
+      );
       code.apply(
         code.code().replace('download="report.pdf"', 'download="updated.pdf"'),
       );

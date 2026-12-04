@@ -2,7 +2,13 @@
 // Golden output of apps/builder/src/preview/catalog/__tests__/adr296Vocabulary.test.tsx (UPDATE_CODE_VIEW=1 rewrites).
 
 import {useRef, useState} from 'react';
-import {Button, ButtonGroup, Calendar, Form, ProgressBar, Text, TextField} from 'react-aria-components';
+import {Button} from '@composition/components/Button';
+import {ButtonGroup} from '@composition/components/ButtonGroup';
+import {Calendar} from '@composition/components/Calendar';
+import {Form} from '@composition/components/Form';
+import {ProgressBar} from '@composition/components/ProgressBar';
+import {Text} from '@composition/components/Text';
+import {TextField} from '@composition/components/TextField';
 import {useListData} from 'react-aria-components/useListData';
 import {capability, token} from '@composition/code';
 import {queue} from '../Toast';

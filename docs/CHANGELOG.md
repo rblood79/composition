@@ -7,6 +7,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [Code 보기 — 컴포넌트를 파일마다 `@composition/components/<파일>` 에서 import] - 2026-12-04
+
+### Changed
+
+- **Code 보기의 컴포넌트 import 가 컴포넌트 파일마다 한 줄이 됐다** (사용자 결정 「@composition/components/<파일>」): Code 보기가 `import {Tag, TagGroup} from '@composition/components/TagGroup'` 처럼 파일마다 한 줄로 쓰고, hook · type · `Collection` 만 지금처럼 `react-aria-components…` 에서 가져온다. 전에는 RAC 에 없는 컴포넌트 (Badge · Timeline · Rating · Description …) 까지 `react-aria-components` 에서 가져온다고 썼고, S2 보충 컴포넌트 몇 개만 `@composition/shared/components` 였다. Accordion 은 `DisclosureGroup as Accordion` 별칭 없이 `Accordion` 이다.
+  - 파일 묶음은 손 목록이 아니라 생성 표다 — RAC 예제 starter 의 묶음은 읽지 않는다 (권위 없음 — `ssot-hierarchy.md` §1 D1) (`packages/shared/src/codeView/generated/componentFiles.ts` — `apps/builder/scripts/gen-code-view-component-files.mjs`): 설치된 RAC 의 공개 모듈 (Tag → TagGroup · Row → Table · TimeField 는 자기 파일) → 설치된 S2 의 소스 파일 (CardPreview → Card · UnavailableMenuItemTrigger → Menu) → catalog binding 파일 (TimelineItem → Timeline) → 자기 이름. RAC · S2 를 올려 묶음이 바뀌면 `componentFiles.test.ts` 가 막는다.
+  - 위치: `packages/shared/src/codeView/generate.ts` (`CODE_VIEW_COMPONENTS_MODULE` · `codeViewComponentModule` — `CODE_VIEW_SHARED_COMPONENTS` 삭제). Code 보기 golden 7 개를 다시 만들었다.
+
 ## [Gantt — 툴바 정리 · GanttNav 속성 적용] - 2026-12-04
 
 ### Changed

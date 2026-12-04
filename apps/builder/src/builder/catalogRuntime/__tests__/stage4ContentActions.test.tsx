@@ -109,7 +109,11 @@ it.each(["LinkButton", "LabeledValue"])(
     h.run(command!);
     const code = h.code();
     expect(code).toContain(type);
-    expect(code).toContain("@composition/shared/components");
+    expect(code).toMatch(
+      new RegExp(
+        `import \\{[^}]*\\b${type}\\b[^}]*\\} from '@composition/components/`,
+      ),
+    );
     const host = document.createElement("div");
     document.body.append(host);
     const renderer = createRoot(host);

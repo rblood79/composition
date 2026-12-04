@@ -27,6 +27,7 @@ import {
   GROUP_REPEAT_ITEMS,
 } from "../catalog/document/collectionItems";
 import { catalogHasRowTemplate } from "../catalog/commands/rowTemplate";
+import { CODE_VIEW_COMPONENT_FILES } from "./generated/componentFiles";
 import { catalogIsLinkedActionBar } from "../catalog/nesting/nestingRules";
 import { isRichText } from "../catalog/document/textRuns";
 import {
@@ -136,7 +137,6 @@ import type {
 } from "./types";
 
 const COLLECTION = "data:collection:";
-/** The S2 components the shared package carries (not in `react-aria-components`). */
 /** The HTML elements the code writes as they are — a frame's (`frameElementType.ts`); no import. */
 const HTML_ELEMENT_TAGS: ReadonlySet<string> = new Set(
   CATALOG_FRAME_ELEMENT_TYPES,
@@ -148,22 +148,6 @@ const writtenValue = (write: unknown): unknown =>
   (write as { kind?: string }).kind === "set"
     ? (write as { value?: unknown }).value
     : undefined;
-const CODE_VIEW_SHARED_COMPONENTS = new Set([
-  "ActionButton",
-  "ActionButtonGroup",
-  "Link",
-  "LinkButton",
-  "LabeledValue",
-  "RangeSlider",
-  "SliderThumb",
-  "SegmentedControl",
-  "SegmentedControlItem",
-  "ActionBar",
-  "SelectBoxGroup",
-  "SelectBox",
-  // S2 체크리스트 §9.3 — S2's, not RAC's.
-  "UnavailableMenuItemTrigger",
-]);
 const FIELD = "data:field:";
 /** The drops that bring items from elsewhere — their keys are read from the drag data. */
 /** Why a condition is not in a request (`viewQueryLimits` codes). */
@@ -230,6 +214,15 @@ export function kebab(raw: string): string {
 }
 /** ADR-296 — the composition helpers the code calls (closed vocabulary — `capability` · `keep` · `token`). */
 export const CODE_VIEW_HELPERS_MODULE = "@composition/code";
+/**
+ * The components' module (사용자 결정 2026-12-04): one import line per component file — RAC's
+ * parts, S2's and composition's alike (the file grouping is `generated/componentFiles.ts`).
+ */
+export const CODE_VIEW_COMPONENTS_MODULE = "@composition/components";
+/** The module a component is imported from: its file's (`Tag` → `@composition/components/TagGroup`). */
+export function codeViewComponentModule(type: string): string {
+  return `${CODE_VIEW_COMPONENTS_MODULE}/${CODE_VIEW_COMPONENT_FILES[type] ?? type}`;
+}
 
 class Names {
   private readonly used = new Set<string>(RESERVED);
@@ -973,12 +966,7 @@ class Generator {
 
   private import(from: string, name: string): void {
     const names = this.imports.get(from) ?? new Set<string>();
-    // Accordion is the catalog name; RAC exports the primitive as DisclosureGroup.
-    names.add(
-      from === "react-aria-components" && name === "Accordion"
-        ? "DisclosureGroup as Accordion"
-        : name,
-    );
+    names.add(name);
     this.imports.set(from, names);
   }
 
@@ -1003,8 +991,13 @@ class Generator {
     if (this.collator) this.import("react-aria", "useCollator");
     if (this.toasts) this.import("../Toast", "queue");
     if (this.navigate) this.import("react-router", "useNavigate");
+    // The component files sit where RAC's components did — after `react-aria`, by file name.
+    const rank = (from: string) =>
+      from.startsWith(CODE_VIEW_COMPONENTS_MODULE + "/")
+        ? order.indexOf("react-aria") + 0.5
+        : order.indexOf(from);
     for (const from of [...this.imports.keys()].sort(
-      (a, b) => order.indexOf(a) - order.indexOf(b),
+      (a, b) => rank(a) - rank(b) || a.localeCompare(b),
     )) {
       const names = [...this.imports.get(from)!].sort();
       const types = names.filter((name) => name.startsWith("type "));
@@ -3011,12 +3004,13 @@ class Generator {
       : undefined;
   }
 
-  /** A tag's import (the shared S2 components' module · RAC; an HTML element — a frame's — is none). */
+  /**
+   * A tag's import: its component file (`@composition/components/<file>`, 사용자 결정 2026-12-04).
+   * An HTML element (a frame's, the page's `body`) is none.
+   */
   private importType(type: string): void {
-    if (CODE_VIEW_SHARED_COMPONENTS.has(type))
-      this.import("@composition/shared/components", type);
-    else if (!HTML_ELEMENT_TAGS.has(type))
-      this.import("react-aria-components", type);
+    if (HTML_ELEMENT_TAGS.has(type) || !/^[A-Z]/.test(type)) return;
+    this.import(codeViewComponentModule(type), type);
   }
 
   /**
@@ -3705,7 +3699,7 @@ class Generator {
           source: "items",
         });
         out.write(">").end().in();
-        this.import("react-aria-components", item);
+        this.importType(item);
         const key =
           resolveField(this.doc.collection(binding.collectionId)?.schema, "id")
             ?.key ?? "id";
