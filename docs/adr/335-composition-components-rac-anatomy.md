@@ -55,7 +55,7 @@ RAC 에 없어서 추가한 컴포넌트는 RAC 컴포넌트처럼 만들어져 
 - **F5 catalog 결합.** 구현 파일이 catalog 타입 (`CatalogConsumerNode` · `CatalogCompositionRoot` · `CatalogDomContext` · `CatalogDomRuntime`) 을 직접 읽는 횟수: Gantt 38 · EventCalendar 6 · FilterBar 3, 나머지 0. 나머지는 조각이 plain props 를 받지만 조립과 값 계산이 `DELEGATED` 쪽에 있다.
 - **F6 순수 모델은 이미 있다.** Canvas 와 DOM 이 같이 읽는 계산이 컴포넌트마다 파일로 있다 — `catalog/runtime/stepListState.ts` · `rating.ts` · `timeline.ts` · `resizablePanels.ts` · `cascaderLevels.ts` · `eventCalendarScene.ts` · `tableTimelineScene.ts` · `calendarModel.ts`. react-stately 의 상태 계산에 해당하는 층이다.
 - **F7 저장소 안의 선례.** `components/` 의 77 파일 중 RAC 해부 (`useContextProps` · `useSlottedContext`) 를 쓰는 것은 7 — ActionBar · ContextualHelp · FieldLabel · LinkPrimitive · SegmentedControl · SelectBoxGroup · RangeSlider (모두 S2 유래).
-- **F8 Code 보기.** 페이지 코드는 컴포넌트를 `@composition/components/<파일>` 에서 가져온다 (`codeView/generate.ts` `CODE_VIEW_COMPONENTS_MODULE`, 사용자 결정 2026-12-04). 이 경로는 Code 보기의 모듈 이름이고 RAC · S2 · composition type 모두 같은 규칙이다. 파일 묶음 (`codeView/generated/componentFiles.ts`) 은 Timeline · EventCalendar · Cascader · Resizable · StepList · FilterBar 를 이미 파일 이름으로 쓴다.
+- **F8 Code 보기.** 페이지 코드는 컴포넌트를 `@composition/components/<파일>` 에서 가져온다 (`codeView/generate.ts` `CODE_VIEW_COMPONENTS_MODULE`, 사용자 결정 2026-12-04). 이 경로는 Code 보기의 모듈 이름이고 RAC · S2 · composition type 모두 같은 규칙이다. 파일 묶음 (`codeView/generated/componentFiles.ts`) 은 Timeline · EventCalendar · Cascader · Resizable · StepList · FilterBar 를 이미 파일 이름으로 쓴다. 2026-12-05 사용자 결정 (S2 방식): 파일은 자기 원본이 놓는 부품도 내보내고 (S2 `exports/Dialog.ts` 처럼 — `codeView/files/componentExports.ts`), 페이지의 부품은 그것을 담은 가장 바깥 컴포넌트의 파일에서 가져온다.
 - **F9 D1 예외와 게이트.** 대상 중 예외 목록에 있는 것: Resizable 손잡이 (`adr318D1List.static.test.ts`) · Cascader 폼 값 input (`adr322D1Static.static.test.ts`) · 일정 · 공정 끌기 (ADR-323 §4.2) · Chart 표식 선택 (`adr327D1List.static.test.ts`). 게이트는 규칙 문서의 항목 문구와 구현 파일 경로를 읽는다.
 - **F10 번들.** 판정 기준은 배포 결과물이다 (사용자 답 3). Builder · Preview 의 절대 상한은 2026-12-04 에 없앴다 (사용자 지시 — 배포 단계 `.github/workflows/deploy.yml` 은 Builder · Preview · Publish 의 크기를 기록만 한다). Preview · Publish 의 지금 크기는 이번에 재지 않았다 — Phase 0 이 재고 그 값이 기준선이다.
 - **F11 같은 파일을 고치는 ADR.** [ADR-332](completed/332-runtime-dialogs-as-origin-nodes.md) 는 실측 때 진행 중이었고 같은 날 Implemented 가 됐다 (`66d226b9d`). [ADR-334](completed/334-gantt-root-type-context.md) (Accepted · Phase 1 · 2 미커밋) 가 `delegatedDom.runtime.ts` · `gantt*` 를 고치고 있다. 332 가 고친 `cascader*.components.tsx` · `filterBar*` · `eventCalendar*` 는 2 묶음을 시작할 때 다시 잰다 (R5).
@@ -179,7 +179,7 @@ RAC 에 없어서 추가한 컴포넌트는 RAC 컴포넌트처럼 만들어져 
 
 > 구현 상세: [335-composition-components-rac-anatomy-breakdown.md](design/335-composition-components-rac-anatomy-breakdown.md)
 
-### 사용자 결정 (7건)
+### 사용자 결정 (8건)
 
 1. **S2 유래 컴포넌트를 범위에 넣을지** (Phase 0 끝) — 권고: 이번 범위에 넣지 않는다. 사용자 원문은 「RAC 에 없어서 추가적으로 만든 컴퍼넌트들」 이고, S2 유래 (Avatar · Badge · StatusLight · Card · AvatarGroup · LabeledValue …) 도 RAC 에는 없다. 다만 그쪽은 S2 소스가 모양의 기준이고 대부분 RAC 컴포넌트를 얇게 감싼 것이다. `components/` 77 파일 중 해부를 쓰는 것이 7 뿐이라는 실측 (F7) 을 Phase 0 에서 「S2 소스는 Context 를 쓰는데 우리는 안 쓰는 파일」 목록으로 바꿔 보고한 뒤 정한다. 대안: 그 목록을 4 묶음으로 더한다.
 2. **hook 을 Code 보기에 드러낼지** (Phase 0) — 권고: 드러내지 않는다. Code 보기의 어휘 · 모듈 · 생성 코드는 그대로다. 대안: `use<이름>State` 를 Code 보기의 import 어휘에 넣는다 — 코드 → 문서 round trip 이 그 hook 을 읽어야 한다.
@@ -188,6 +188,7 @@ RAC 에 없어서 추가한 컴포넌트는 RAC 컴포넌트처럼 만들어져 
 5. **배포 결과물의 번들 몫** (Phase 0 끝 · 묶음마다) — Phase 0 이 Preview · Publish 의 지금 값과 Timeline 하나의 순증을 재고, 묶음마다 절대값으로 정한다. Builder 번들은 값만 적는다 (사용자 답 3 — 절대 상한은 2026-12-04 에 없앴다).
 6. **소스 파일 이동 · 삭제** (각 Phase) — `catalog/runtime/*.components.tsx` 를 `components/` 로 옮긴 뒤 원본을 지우는 일은 그때마다 파일 이름을 들어 따로 승인받는다.
 7. **완성도 표의 판정과 빠진 기능** (Phase 0 끝 · 가족마다) — 기준은 React Spectrum 의 개념으로 정해졌다 (사용자 답 6). 남은 것: (a) 낭독기 확인을 어디까지 할지 — React Aria 는 VoiceOver · JAWS · NVDA · TalkBack 에서 시험한다. 권고: 접근성 트리 대조 + macOS VoiceOver 1 회. (b) forced colors · 움직임 줄이기를 닫는 조건에 넣을지 — 권고: 넣는다 (S2 지침에 있다). (c) 표에서 나온 빠진 기능과 D1 예외를 넓혀야 하는 키 동작을 가족마다 넣을지. (d) 가족별 기준 컴포넌트의 짝 (breakdown §3.9 는 제안이다). 빠진 기능이 새 prop 을 요구하면 문서 스키마가 바뀌므로 (HC2 · contract) 그 결정에 같이 묻는다.
+8. **파일의 다시 내보내기** (확정 — 사용자 답 2026-12-05 「권장대로」) — 이 ADR 이 만드는 `components/<파일>.tsx` 는 Code 보기의 `@composition/components/<파일>` 과 같은 이름을 다시 내보낸다 (F8 — S2 `exports/<Component>.ts` 처럼 원본이 놓는 부품까지, `codeView/files/componentExports.ts` 의 `codeViewFileExports` 가 목록이다. S2 가 자기 이름만 내보내는 모듈 (`s2/Form` …) 은 자기 부품만). 생성된 페이지 코드의 import 가 실제 파일에서 풀린다.
 
 ## Risks
 

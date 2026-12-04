@@ -6,12 +6,11 @@ import {useCollator, useFilter} from 'react-aria';
 import {Button} from '@composition/components/Button';
 import {Checkbox} from '@composition/components/Checkbox';
 import {GridList, GridListItem} from '@composition/components/GridList';
-import {IllustratedMessage} from '@composition/components/IllustratedMessage';
 import {SearchField} from '@composition/components/SearchField';
-import {Cell, Column, Row, Table} from '@composition/components/Table';
-import {Tag, TagGroup} from '@composition/components/TagGroup';
+import {Cell, Collection, Column, Row, Table} from '@composition/components/Table';
+import {IllustratedMessage, Tag, TagGroup} from '@composition/components/TagGroup';
 import {Text} from '@composition/components/Text';
-import {Collection, type Selection, type SortDescriptor} from 'react-aria-components';
+import {type Selection, type SortDescriptor} from 'react-aria-components';
 import {Slot} from '@composition/code';
 import plants from './data/plants';
 

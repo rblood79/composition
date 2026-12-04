@@ -113,7 +113,8 @@ try {
   const imports = code.split("\n").filter((line) => line.startsWith("import "));
   console.log(imports.join("\n"));
   const expect = [
-    "import {Tag, TagGroup} from '@composition/components/TagGroup';",
+    // (S2 방식 2026-12-05 — the TagGroup origin's empty state comes from the TagGroup's file.)
+    "import {IllustratedMessage, Tag, TagGroup} from '@composition/components/TagGroup';",
     "from '@composition/components/Table';",
     "import {ActionButton} from '@composition/components/ActionButton';",
     "from '@composition/components/Timeline';",

@@ -7,6 +7,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [Code 보기 — 부품 import 를 S2 방식으로] - 2026-12-05
+
+### Changed
+
+- **Code 보기가 부품을 그것을 담은 컴포넌트의 파일에서 가져온다** (사용자 결정 「모든 컴포넌트에 적용」 — S2 방식): 팔레트 Gantt 를 놓은 페이지의 import 가 부품마다 14 줄 남짓이던 것이 `import {ActionButton, Cell, Column, Gantt, Row, Select, Table, Toolbar, …} from '@composition/components/Gantt'` 한 줄이 된다. S2 의 컴포넌트 파일이 자기 구성의 부품을 함께 내보내는 것과 같은 규칙이다 (`s2/Dialog` = Dialog · DialogTrigger · Heading · Content · ButtonGroup · Button …, `s2/TableView` = … · Collection). Dialog · Accordion · TagGroup 도 같다. S2 가 자기 이름만 내보내는 모듈 (`s2/Form` · `s2/TextField` · `s2/DatePicker` … — 설치본에서 읽은 41 개, 생성 표 `CODE_VIEW_SOLE_FILES`) 은 원본 부품을 내보내지 않는다 (사용자 결정 「S2 와 동일하게 Form 만」) — Form 안의 TextField 는 `@composition/components/TextField` 에서, ButtonGroup 안의 Button 은 `s2/ButtonGroup` 처럼 ButtonGroup 파일에서.
+  - 파일이 내보내는 것 = 파일 표의 자기 부품 + 그 컴포넌트의 원본이 놓는 컴포넌트 (안쪽 원본 포함 — Library template 에서 읽는다, 손 목록 없음) + 목록 컴포넌트가 있으면 RAC `Collection` (RAC 공개 모듈이 다시 내보내는 파일 — 생성 표 `CODE_VIEW_COLLECTION_FILES`).
+  - 부품은 그것을 담은 **가장 바깥** 컴포넌트 중 그것을 내보내는 파일에서 (S2 문서의 FullscreenDialog 예제와 같다). 원본이 놓지 않는 컴포넌트 (사용자가 넣은 것) 는 자기 파일. 한 이름이 두 파일에서 오면 코드가 컴파일되지 않으므로, 모든 사용처가 같은 파일을 고를 수 있을 때만 그 파일이고 아니면 자기 파일이다 (페이지의 Button 과 Gantt 안 Button → `@composition/components/Button`).
+  - 컴포넌트 파일 (Library 원본 `node_modules/@composition/library/<Name>.tsx` · 사용자 컴포넌트 `src/components/<Name>.tsx`) 은 그대로다 — 그 파일은 컴포넌트를 정의하는 쪽이라 부품을 모두 자기 파일에서 가져온다 (S2 `src/Picker.tsx` 가 Text 를 `./Content` 에서 가져오는 것처럼). 테스트 `adr296Component` +1 (Table · Gantt 원본 파일의 모든 import 가 자기 파일, 원복 RED).
+  - 위치: `packages/shared/src/codeView/files/componentExports.ts` (새) · `generate.ts` (사용처별 후보 → 이름마다 한 파일) · `apps/builder/scripts/gen-code-view-component-files.mjs` (Collection 파일).
+  - 테스트: `adr334GanttCodeView` +3 (Gantt 한 줄 · 이름 충돌 + strict 왕복 · Form 줄은 Form 만 — 변이 RED) · `accordion` 2 · golden 1 (`plants`, import 줄만 바뀜) · 생성 표 대조 +1. 원복 RED 3 + 충돌 판정 변이 RED 1. live: 새 `code-view-s2-imports-live.mjs` 8/8 (Gantt · Dialog · 페이지 Button) · `code-view-component-imports-live.mjs` 통과 (TagGroup 줄 기대값에 IllustratedMessage — 빈 상태 부품).
+
 ## [Canvas — 작업 추가의 Parent task 목록] - 2026-12-05
 
 ### Fixed

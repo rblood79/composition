@@ -126,7 +126,64 @@ export function buildCodeViewComponentFiles() {
   return table;
 }
 
-export function renderCodeViewComponentFiles(table) {
+/**
+ * The component files that also export RAC's `Collection` (S2 방식, 사용자 결정 2026-12-05): the
+ * installed RAC's public modules that re-export it (`react-aria-components/Table` · `ListBox` …) — as
+ * S2's `TableView` · `Picker` re-export it.
+ */
+export function buildCodeViewCollectionFiles() {
+  const dir = join(packageDir("react-aria-components"), "dist/exports");
+  return readdirSync(dir)
+    .filter((f) => /^[A-Z]\w*\.mjs$/.test(f) && f !== "Collection.mjs")
+    .filter((f) =>
+      /\bCollection\b/.test(
+        [...readFileSync(join(dir, f), "utf8").matchAll(/export \{([^}]*)\}/g)]
+          .map((m) => m[1])
+          .join(","),
+      ),
+    )
+    .map((f) => f.slice(0, -4))
+    .filter((module) => module !== "CollectionBuilder")
+    .sort((a, b) => a.localeCompare(b));
+}
+
+/**
+ * The component files S2 exports alone (사용자 결정 2026-12-05 — 「S2 와 동일하게 Form 만」): the
+ * installed S2's `exports/<Module>.ts` whose only component is the module's own (`s2/Form` = Form ·
+ * FormContext). Such a file exports no part its origin places — a TextField in a Form comes from
+ * its own file.
+ */
+export function buildCodeViewSoleFiles() {
+  const dir = join(packageDir("@react-spectrum/s2"), "exports");
+  return readdirSync(dir)
+    .filter((f) => /^[A-Z]\w*\.ts$/.test(f))
+    .filter((f) => {
+      const module = f.slice(0, -3);
+      const names = [
+        ...readFileSync(join(dir, f), "utf8").matchAll(/^export \{([^}]*)\}/gm),
+      ]
+        .flatMap((m) =>
+          m[1].split(",").map((part) =>
+            part
+              .trim()
+              .split(/\s+as\s+/)
+              .pop(),
+          ),
+        )
+        .filter(
+          (name) => name && /^[A-Z]/.test(name) && !/Context$/.test(name),
+        );
+      return names.length === 1 && names[0] === module;
+    })
+    .map((f) => f.slice(0, -3))
+    .sort((a, b) => a.localeCompare(b));
+}
+
+export function renderCodeViewComponentFiles(
+  table,
+  collection = buildCodeViewCollectionFiles(),
+  sole = buildCodeViewSoleFiles(),
+) {
   const body = Object.entries(table)
     .map(([type, file]) => `  ${type}: ${JSON.stringify(file)},`)
     .join("\n");
@@ -137,6 +194,13 @@ export function renderCodeViewComponentFiles(table) {
 export const CODE_VIEW_COMPONENT_FILES: Readonly<Record<string, string>> = {
 ${body}
 };
+
+// The files that also export RAC's \`Collection\` — RAC's public modules re-exporting it (as S2's
+// TableView · Picker do).
+export const CODE_VIEW_COLLECTION_FILES: readonly string[] = ${JSON.stringify(collection)};
+
+// The files S2 exports alone (\`s2/Form\` = Form) — they export no part their origin places.
+export const CODE_VIEW_SOLE_FILES: readonly string[] = ${JSON.stringify(sole)};
 `;
 }
 

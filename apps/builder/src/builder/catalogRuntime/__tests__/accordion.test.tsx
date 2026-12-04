@@ -214,8 +214,9 @@ describe("ADR-256 Phase 8d — Accordion takes free content", () => {
     const path = "src/pages/Home.tsx";
     catalogCodeViewFileBaseline(session, graph, path);
     const before = session.baselines.get(path)!.result.code;
+    // (S2 방식 — the Disclosures the Accordion's origin places come from the Accordion's file.)
     expect(before).toContain(
-      "import {Accordion} from '@composition/components/Accordion';",
+      "import {Accordion, Disclosure} from '@composition/components/Accordion';",
     );
     const fromA = before.indexOf("allowsMultipleExpanded={false}");
     expect(fromA).toBeGreaterThan(-1);
@@ -257,7 +258,7 @@ describe("ADR-256 Phase 8d — Accordion takes free content", () => {
     });
     expect(code.code).toContain("<Accordion");
     expect(code.code).toMatch(
-      /import \{Accordion\} from '@composition\/components\/Accordion'/,
+      /import \{Accordion, Disclosure\} from '@composition\/components\/Accordion'/,
     );
     expect(code.code).not.toContain("<DisclosureGroup");
     const document = graph.exportDocument();

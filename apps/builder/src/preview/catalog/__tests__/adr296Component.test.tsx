@@ -1,5 +1,6 @@
 import { codeViewTreeClasses } from "../../../../../../packages/shared/src/codeView/files/overrides";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { codeViewComponentModule } from "../../../../../../packages/shared/src/codeView/generate";
 import {
   addComponentOutputProperty,
   createComponent,
@@ -515,6 +516,32 @@ describe("ADR-296 Phase 5 — component files and instances", () => {
     expect(code(s, HOME)).toContain(
       "import {ActionButton} from '@composition/components/ActionButton';",
     );
+  });
+
+  it("S2 방식 (사용자 결정 2026-12-05) — a Library original file imports every part from its own file (S2's `src/Picker.tsx` takes Text from `./Content`): no part from a component around it", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const h = await openAdr296();
+    h.add("Table");
+    h.add("Gantt");
+    const s = session(h);
+    for (const name of ["Table", "Gantt"]) {
+      const text = code(s, `node_modules/@composition/library/${name}.tsx`);
+      for (const line of text.split("\n")) {
+        const m =
+          /^import \{([^}]*)\} from '(@composition\/components\/[^']+)';$/.exec(
+            line,
+          );
+        if (!m) continue;
+        for (const part of m[1]!.split(", ")) {
+          const type = part.split(" as ")[0]!;
+          expect([name, type, m[2]]).toEqual([
+            name,
+            type,
+            codeViewComponentModule(type),
+          ]);
+        }
+      }
+    }
   });
 
   it("사용자 결정 2026-12-04 — a page named like a component (「Button」) writes it under the alias and reads its code back unchanged (strict)", async () => {

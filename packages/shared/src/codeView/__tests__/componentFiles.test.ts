@@ -8,14 +8,28 @@
  *   node apps/builder/scripts/gen-code-view-component-files.mjs
  */
 import { describe, expect, it } from "vitest";
-import { CODE_VIEW_COMPONENT_FILES } from "../generated/componentFiles";
+import {
+  CODE_VIEW_COLLECTION_FILES,
+  CODE_VIEW_COMPONENT_FILES,
+  CODE_VIEW_SOLE_FILES,
+} from "../generated/componentFiles";
 import { codeViewComponentModule } from "../generate";
-// @ts-expect-error — a plain .mjs script, no declarations.
-import { buildCodeViewComponentFiles } from "../../../../../apps/builder/scripts/gen-code-view-component-files.mjs";
+import {
+  buildCodeViewCollectionFiles,
+  buildCodeViewComponentFiles,
+  buildCodeViewSoleFiles,
+  // @ts-expect-error — a plain .mjs script, no declarations.
+} from "../../../../../apps/builder/scripts/gen-code-view-component-files.mjs";
 
 describe("Code view component files", () => {
   it("the committed table is what the generator builds from the installed packages", () => {
     expect(CODE_VIEW_COMPONENT_FILES).toEqual(buildCodeViewComponentFiles());
+    // (S2 방식 2026-12-05 — the files that also export RAC's Collection: RAC's modules re-exporting it.)
+    expect(CODE_VIEW_COLLECTION_FILES).toEqual(buildCodeViewCollectionFiles());
+    // (「S2 와 동일하게 Form 만」 2026-12-05 — the files S2 exports alone.)
+    expect(CODE_VIEW_SOLE_FILES).toEqual(buildCodeViewSoleFiles());
+    expect(CODE_VIEW_SOLE_FILES).toContain("Form");
+    expect(CODE_VIEW_SOLE_FILES).not.toContain("Dialog");
   });
 
   it.each([

@@ -27,7 +27,10 @@ import {
   GROUP_REPEAT_ITEMS,
 } from "../catalog/document/collectionItems";
 import { catalogHasRowTemplate } from "../catalog/commands/rowTemplate";
-import { CODE_VIEW_COMPONENT_FILES } from "./generated/componentFiles";
+import {
+  codeViewComponentFile,
+  codeViewFileExports,
+} from "./files/componentExports";
 import { catalogIsLinkedActionBar } from "../catalog/nesting/nestingRules";
 import { isRichText } from "../catalog/document/textRuns";
 import {
@@ -220,13 +223,15 @@ export function kebab(raw: string): string {
 /** ADR-296 — the composition helpers the code calls (closed vocabulary — `capability` · `keep` · `token`). */
 export const CODE_VIEW_HELPERS_MODULE = "@composition/code";
 /**
- * The components' module (사용자 결정 2026-12-04): one import line per component file — RAC's
- * parts, S2's and composition's alike (the file grouping is `generated/componentFiles.ts`).
+ * The components' module (사용자 결정 2026-12-04): a component file per import line — RAC's parts,
+ * S2's and composition's alike (the file grouping is `generated/componentFiles.ts`). A part inside
+ * a component comes from the outermost one whose file exports it (S2 방식, 사용자 결정 2026-12-05 —
+ * `files/componentExports.ts`).
  */
 export const CODE_VIEW_COMPONENTS_MODULE = "@composition/components";
-/** The module a component is imported from: its file's (`Tag` → `@composition/components/TagGroup`). */
+/** A component's own module: its file's (`Tag` → `@composition/components/TagGroup`). */
 export function codeViewComponentModule(type: string): string {
-  return `${CODE_VIEW_COMPONENTS_MODULE}/${CODE_VIEW_COMPONENT_FILES[type] ?? type}`;
+  return `${CODE_VIEW_COMPONENTS_MODULE}/${codeViewComponentFile(type)}`;
 }
 
 class Names {
@@ -541,6 +546,16 @@ class Generator {
   private readonly ruleStates = new Map<string, VariableCode>();
   private readonly nodeNames = new Map<string, string>();
   private readonly imports = new Map<string, Set<string>>();
+  /**
+   * S2 방식 (사용자 결정 2026-12-05) — the components written around the element being written
+   * (outermost first), and each component name's uses: the modules each use may import it from
+   * (the files of the components around it that export it, outermost first, then its own module).
+   */
+  private readonly holders: string[] = [];
+  private readonly componentUses = new Map<
+    string,
+    { readonly name: string; readonly uses: (readonly string[])[] }
+  >();
   /** The file's own function's name (a component's · the page's) — a tag of it takes the alias. */
   private ownName = "";
   /** Its alias in this file (`ComponentsActionButton` — past the project's own names). */
@@ -1009,6 +1024,7 @@ class Generator {
     if (this.collator) this.import("react-aria", "useCollator");
     if (this.toasts) this.import("../Toast", "queue");
     if (this.navigate) this.import("react-router", "useNavigate");
+    this.importComponents();
     // The component files sit where RAC's components did — after `react-aria`, by file name.
     const rank = (from: string) =>
       from.startsWith(CODE_VIEW_COMPONENTS_MODULE + "/")
@@ -3030,11 +3046,66 @@ class Generator {
   private importType(type: string): string {
     if (HTML_ELEMENT_TAGS.has(type) || !/^[A-Z]/.test(type)) return type;
     const tag = this.ownTag(type);
-    this.import(
-      codeViewComponentModule(type),
+    this.useComponent(
+      type,
       tag === type ? type : `${type} as ${tag}`,
+      codeViewComponentModule(type),
     );
     return tag;
+  }
+
+  /**
+   * One use of a component name here: the files of the components around it that export it
+   * (outermost first — S2 방식, 사용자 결정 2026-12-05), then its own module.
+   */
+  private useComponent(type: string, name: string, own: string): void {
+    const reader = this.doc.input.reader as never;
+    const modules = [
+      ...new Set(
+        this.holders
+          .filter((file) => codeViewFileExports(reader, file).has(type))
+          .map((file) => `${CODE_VIEW_COMPONENTS_MODULE}/${file}`),
+      ),
+    ];
+    const entry = this.componentUses.get(type) ?? { name, uses: [] };
+    entry.uses.push([...modules.filter((module) => module !== own), own]);
+    this.componentUses.set(type, entry);
+  }
+
+  /**
+   * Each component name from one module (two would be a duplicate import): the outermost module
+   * every use may import it from — its own when the uses share none (a Button on the page and a
+   * Button in a Gantt).
+   */
+  private importComponents(): void {
+    for (const { name, uses } of this.componentUses.values()) {
+      const module = uses[0]!.find((candidate) =>
+        uses.every((use) => use.includes(candidate)),
+      )!;
+      this.import(module, name);
+    }
+  }
+
+  /**
+   * The component being written is around what is written next (its parts' imports read it) —
+   * until the element's writer returns (`writeNode` · `writePosition` restore the depth).
+   */
+  private hold(type: string): void {
+    // (A component's own file — a Library original, a user component — defines it: every part from
+    //  its own file, as S2's `src/Picker.tsx` imports Text from `./Content`.)
+    if (this.component) return;
+    if (/^[A-Z]/.test(type) && !HTML_ELEMENT_TAGS.has(type))
+      this.holders.push(codeViewComponentFile(type));
+  }
+
+  /** Runs an element's writer and drops the components it held. */
+  private held(write: () => void): void {
+    const depth = this.holders.length;
+    try {
+      write();
+    } finally {
+      this.holders.length = depth;
+    }
   }
 
   /** A component's tag in this file — its alias when it is the file's own function's name. */
@@ -3124,6 +3195,16 @@ class Generator {
     /** The class table of the root's tree (`path[0]`) — a position's key (`codeViewAddressKey`). */
     classes: ReadonlyMap<string, string>,
   ): void {
+    this.held(() => this.writePositionElement(out, node, path, row, classes));
+  }
+
+  private writePositionElement(
+    out: CodeWriter,
+    node: NodeEntry,
+    path: readonly string[],
+    row: string | undefined,
+    classes: ReadonlyMap<string, string>,
+  ): void {
     const reader = this.doc.input.reader as never;
     const template = this.doc.input.reader.library.templates.get(
       path.at(-1) as never,
@@ -3148,9 +3229,10 @@ class Generator {
       type = catalogFrameElementType({
         elementType: writtenValue(patch?.props?.elementType),
       });
-    const tag = this.importType(
-      (nested ? this.originTag(template, type) : undefined) ?? type,
-    );
+    const written =
+      (nested ? this.originTag(template, type) : undefined) ?? type;
+    const tag = this.importType(written);
+    this.hold(written);
     const attributes: { part: CodeWriter; target: CodeViewAnchorTarget }[] = [];
     const attribute = (
       name: string,
@@ -3333,6 +3415,16 @@ class Generator {
     /** Elements written first inside it (the page's `<title>` · `<meta>`). */
     head?: (out: CodeWriter) => void,
   ): void {
+    this.held(() => this.writeNodeElement(out, id, row, as, head));
+  }
+
+  private writeNodeElement(
+    out: CodeWriter,
+    id: string,
+    row: string | undefined,
+    as?: string,
+    head?: (out: CodeWriter) => void,
+  ): void {
     const node = this.rowView(this.doc.node(id));
     if (!node) return;
     let type = this.doc.typeOf(node);
@@ -3354,7 +3446,10 @@ class Generator {
     else if (component) {
       const line = `import {${component}} from './components/${component}';`;
       if (!this.dataImports.includes(line)) this.dataImports.push(line);
-    } else this.importType(origin ?? type);
+    } else {
+      this.importType(origin ?? type);
+      this.hold(origin ?? type);
+    }
     const attributes: { part: CodeWriter; target: CodeViewAnchorTarget }[] = [];
     const attribute = (
       name: string,
@@ -3771,7 +3866,11 @@ class Generator {
         for (const child of children) this.writeChild(out, child, row);
         writeSlots(out);
         if (treeRows?.children) {
-          this.import("react-aria-components", "Collection");
+          this.useComponent(
+            "Collection",
+            "Collection",
+            "react-aria-components",
+          );
           out.line(
             `<Collection items={item.${treeRows.tree ? "children" : treeRows.children}}>{renderItem}</Collection>`,
           );
@@ -3966,7 +4065,7 @@ class Generator {
       this.writeRender(out, id, frame, id, true);
       out.write(")}");
     } else {
-      this.import("react-aria-components", "Collection");
+      this.useComponent("Collection", "Collection", "react-aria-components");
       out.write("<Collection ");
       const at = out.length;
       out.write(`items={${frame.rows}}`).anchor(at, {

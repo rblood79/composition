@@ -90,8 +90,8 @@ describe("ADR-334 G5 — the Gantt in Code view", () => {
   it("is `<Gantt>` from its own file over the Toolbar and the Table (no Group)", async () => {
     const h = await openGantt();
     const code = h.result().code;
-    expect(code).toContain(
-      "import {Gantt} from '@composition/components/Gantt';",
+    expect(code).toMatch(
+      /^import \{[^}]*\bGantt\b[^}]*\} from '@composition\/components\/Gantt';$/m,
     );
     const open = code.indexOf("<Gantt");
     const close = code.indexOf("</Gantt>");
@@ -203,6 +203,132 @@ describe("ADR-334 G5 — the Gantt in Code view", () => {
       h.workspace.undo();
     });
     expect(h.result().code).toBe(before.code);
+    h.view.unmount();
+  });
+});
+
+describe("Code view imports — S2 방식 (사용자 결정 2026-12-05)", () => {
+  const imports = (code: string) =>
+    code.split("\n").filter((line) => line.startsWith("import {"));
+  const components = (code: string) =>
+    imports(code).filter((line) => line.includes("'@composition/components/"));
+
+  it("a Gantt's parts come from the Gantt's file — one import line, as S2's `s2/Dialog` exports its parts", async () => {
+    const h = await openGantt();
+    const code = h.result().code;
+    expect(components(code)).toEqual([
+      expect.stringMatching(/from '@composition\/components\/Gantt';$/),
+    ]);
+    const names = /^import \{([^}]*)\}/
+      .exec(components(code)[0]!)![1]!
+      .split(", ")
+      .sort();
+    for (const name of [
+      "Gantt",
+      "Toolbar",
+      "ActionButton",
+      "Select",
+      "Table",
+      "Column",
+      "Row",
+      "Cell",
+      "Collection",
+    ])
+      expect(names).toContain(name);
+    // (RAC's Collection comes with the Table's — no `react-aria-components` line.)
+    expect(code).not.toContain("from 'react-aria-components'");
+    h.view.unmount();
+  });
+
+  it("a Form's fields come from their own files — S2 exports Form alone (사용자 결정 「S2 와 동일하게 Form 만」)", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const h = await openAdr280Preview([]);
+    const workspace = h.workspace;
+    workspace.execute(
+      catalogPaletteInsertCommand(
+        {
+          graph: workspace.runtime.graph,
+          get records() {
+            return workspace.root.domInputs;
+          },
+          selection: () => [],
+          itemOfRecord: (id: string) => workspace.itemOfRecord(id),
+          pageContent: () => ({ kind: "node" as const, id: BODY }),
+          newId: workspace.newId,
+        },
+        "Form",
+        {},
+      )!,
+    );
+    const code = catalogCodeView(workspace.runtime.graph, HOME, DATA)!.code;
+    expect(code).toMatch(/<Form[\s>][\s\S]*<\/Form>/);
+    expect(components(code)).toContain(
+      "import {Form} from '@composition/components/Form';",
+    );
+    // (Nothing rides on the Form's line: its fields come from their own files — a ButtonGroup's
+    //  Button from the ButtonGroup's, as S2's `s2/ButtonGroup` exports Button.)
+    const fromForm = components(code).filter((line) =>
+      line.endsWith("'@composition/components/Form';"),
+    );
+    expect(fromForm).toEqual([
+      "import {Form} from '@composition/components/Form';",
+    ]);
+    expect(code).toMatch(
+      /^import \{[^}]*\bTextField\b[^}]*\} from '@composition\/components\/TextField';$/m,
+    );
+    expect(components(code).length).toBeGreaterThan(1);
+    h.view.unmount();
+  });
+
+  it("one name from one file: a page Button outside the Gantt keeps the Button's own file, and the code reads back", async () => {
+    const h = await openGantt();
+    const workspace = h.workspace;
+    act(() => {
+      workspace.execute(
+        catalogPaletteInsertCommand(
+          {
+            graph: workspace.runtime.graph,
+            get records() {
+              return workspace.root.domInputs;
+            },
+            selection: () => [],
+            itemOfRecord: (id: string) => workspace.itemOfRecord(id),
+            pageContent: () => ({ kind: "node" as const, id: BODY }),
+            newId: workspace.newId,
+          },
+          "Button",
+          {},
+        )!,
+      );
+    });
+    const code = h.result().code;
+    const lines = components(code);
+    const button = lines.filter((line) => /[{ ]Button[,}]/.test(line));
+    expect(button).toEqual([
+      "import {Button} from '@composition/components/Button';",
+    ]);
+    expect(lines.find((line) => line.endsWith("/Gantt';"))).not.toMatch(
+      /[{ ]Button[,}]/,
+    );
+    const session = catalogCodeViewSession(h.graph(), HOME, DATA)!;
+    const whole = [
+      {
+        fromA: 0,
+        toA: session.baseline.code.length,
+        insert: session.baseline.code,
+      },
+    ];
+    const plan = catalogCodeViewPlan({
+      reader: h.graph().commandReader,
+      session,
+      edited: session.baseline.code,
+      changes: whole,
+      data: DATA,
+      newId: h.workspace.newId,
+      strict: true,
+    });
+    expect(plan.rejected).toEqual([]);
     h.view.unmount();
   });
 });
