@@ -4,6 +4,8 @@
 
 Proposed — 2026-12-04
 
+> **리뷰 Round 1 반영 (2026-12-04, [기록](reviews/335.md) — Round 2 pending 0).** HIGH 2 · MEDIUM 3 · LOW 3 을 본문과 breakdown 에 넣었다. (1) Pagination 의 버튼을 slot 으로 잇는 커밋에서 contract 를 한 번 올린다 — contract +0 이 아니다 (HC2 · Decision 5 · G1). (2) 구조 이동의 허용 DOM 차이에 `data-rac` 를 처음부터 넣었다 — 설치본 `useRenderProps` 가 내는 속성이다 (HC1 · G0). (3) 「무변경」 은 구조 이동분에 한한다 — 완성도 채우기는 D3 rule 을 고칠 수 있다 (Context 도메인). (4) lazy 경계는 지금 그대로 — 동기로 그려지는 루트는 동기로 둔다 (HC4). (5) 게이트의 집행은 로컬 실행과 run ledger 다. (6) ADR-332 는 Implemented 라 2 묶음의 선행 조건은 충족이다. (7) 정적 검사 8 의 범위 · Chart 성능 조건 · 사용자 결정 번호를 맞췄다.
+
 - 사용자 요청: `/create-adr` (2026-12-04). 방향을 정한 원문:
   - 「현재 빌더에서 제공되는 컴퍼넌트들중 gantt chart 처럼 RAC 구조가 아닌 컴퍼넌트들 모두 조사해줘」
   - 「gantt도 RAC 컴퍼넌트 화로 설계를 했다 ADR-334 나머지도 RAC 컴퍼넌트 구조화 하는것이 좋을듯한데」
@@ -18,7 +20,7 @@ Proposed — 2026-12-04
   7. **기준에 이미 완성된 컴포넌트도.** 이어진 답 — 「그리고 이미 완성된 컴퍼넌트들」. 저장소에서 이미 완성된 RAC · S2 기반 컴포넌트가 두 번째 기준이다. 가족마다 가장 가까운 완성된 컴포넌트를 기준 컴포넌트로 정하고, 같은 개념에서 그 컴포넌트와 같게 동작하는지 대조한다.
 - 분리 점검 (4 질문 — 이 ADR 은 기존 ADR 을 나누지 않는다. 점검은 그대로 적는다):
   1. base / 응용: 이 ADR 이 base (「RAC 구조」 의 정의와 게이트), 컴포넌트별 Phase 가 응용이다. [ADR-334](334-gantt-root-type-context.md) 는 Gantt 의 문서 쪽 (type · 루트 속성 · slot) 응용이고 이 ADR 의 Gantt Phase 는 그 뒤에 온다.
-  2. schema: 문서 스키마를 바꾸지 않는다 (type · prop 이름 그대로 — contract +0). 334 의 schema 변경과 겹치지 않는다.
+  2. schema: type · prop 이름은 그대로다. contract 는 Pagination 원본의 버튼에 slot 을 넣는 커밋에서 한 번 오른다 (HC2). 334 의 schema 변경 (Gantt type) 과 겹치지 않는다.
   3. 선행 전제 확인: 334 의 범위를 넓히지 않는다. 334 는 리뷰가 끝나 Accepted 이고 (전제 확정) 문서 쪽만 다룬다. 이 ADR 은 334 가 만든 `Gantt` type 위에서 구현 쪽을 다룬다. 334 를 넓힐지는 사용자 결정으로 남기지 않고 「넓히지 않음」 으로 둔다 — 넓히려면 사용자가 다시 말해야 한다.
   4. 전제 확인은 판독 전에 마쳤다 (위 1 ~ 3).
 
@@ -26,9 +28,9 @@ Proposed — 2026-12-04
 
 ### 도메인
 
-- **D1 (DOM/접근성) — 주 영역.** 대상 컴포넌트는 RAC 에 없다. 그래서 D1 의 권위 (설치된 RAC) 가 DOM 을 직접 정해 주지 않고, composition 이 DOM · ARIA · 키 동작을 만든다. 이 ADR 은 그 만드는 **방식**을 RAC 가 자기 컴포넌트를 만드는 방식으로 맞춘다. 구조를 옮기는 것으로는 나가는 DOM · ARIA 가 바뀌지 않는다. 완성도 표가 요구하는 차이만 적어서 바꾼다 (HC1) — D1 예외 목록 ([ssot-d1-exceptions.md](../../.claude/rules/ssot-d1-exceptions.md)) 의 항목 수 · 범위 무변경.
-- **D2 (Props/API) — 이름 무변경.** prop 이름 · 값은 그대로다 (`d2Provenance.ts` 의 `composition` · `design-data` 출처 그대로). 달라지는 것은 그 prop 이 실제 TypeScript `Props` 타입으로 선언된다는 점이다.
-- **D3 (시각) — 무변경.** 생성 CSS 가 읽는 class (`react-aria-*`) · `data-*` 상태 이름을 유지한다. Canvas 와 Preview 의 그림이 같은지는 기존 parity 하니스로 본다.
+- **D1 (DOM/접근성) — 주 영역.** 대상 컴포넌트는 RAC 에 없다. 그래서 D1 의 권위 (설치된 RAC) 가 DOM 을 직접 정해 주지 않고, composition 이 DOM · ARIA · 키 동작을 만든다. 이 ADR 은 그 만드는 **방식**을 RAC 가 자기 컴포넌트를 만드는 방식으로 맞춘다. 구조를 옮기는 것으로 나가는 DOM 의 차이는 `data-rac` 속성 하나이고 ARIA 는 그대로다. 그 밖에는 완성도 표가 요구하는 차이만 적어서 바꾼다 (HC1) — D1 예외 목록 ([ssot-d1-exceptions.md](../../.claude/rules/ssot-d1-exceptions.md)) 의 항목 수 · 범위 무변경.
+- **D2 (Props/API) — 이름 무변경.** prop 이름 · 값은 그대로다 (`d2Provenance.ts` 의 `composition` · `design-data` 출처 그대로). 달라지는 것은 그 prop 이 실제 TypeScript `Props` 타입으로 선언된다는 점이다. 완성도 표가 새 prop 을 요구하면 그 항목은 사용자 결정 7 로 따로 정한다.
+- **D3 (시각) — 구조 이동은 무변경, 완성도 채우기는 rule 을 고친다.** 구조 이동은 생성 CSS 가 읽는 class (`react-aria-*`) · `data-*` 상태 이름을 유지한다. 완성도 표의 빈칸 (hover · focus · press · disabled 칠 · forced colors · press 축소 — Decision 9) 은 catalog rule 의 `paint` 조건 트리와 rule 값을 고쳐 채운다 — rule 이 정본이고 Canvas 와 생성 CSS 가 같은 rule 을 읽는다. Canvas 와 Preview 의 그림이 같은지는 기존 parity 하니스로 본다.
 
 ### 문제
 
@@ -54,7 +56,7 @@ RAC 에 없어서 추가한 컴포넌트는 RAC 컴포넌트처럼 만들어져 
 - **F8 Code 보기.** 페이지 코드는 컴포넌트를 `@composition/components/<파일>` 에서 가져온다 (`codeView/generate.ts` `CODE_VIEW_COMPONENTS_MODULE`, 사용자 결정 2026-12-04). 이 경로는 Code 보기의 모듈 이름이고 RAC · S2 · composition type 모두 같은 규칙이다. 파일 묶음 (`codeView/generated/componentFiles.ts`) 은 Timeline · EventCalendar · Cascader · Resizable · StepList · FilterBar 를 이미 파일 이름으로 쓴다.
 - **F9 D1 예외와 게이트.** 대상 중 예외 목록에 있는 것: Resizable 손잡이 (`adr318D1List.static.test.ts`) · Cascader 폼 값 input (`adr322D1Static.static.test.ts`) · 일정 · 공정 끌기 (ADR-323 §4.2) · Chart 표식 선택 (`adr327D1List.static.test.ts`). 게이트는 규칙 문서의 항목 문구와 구현 파일 경로를 읽는다.
 - **F10 번들.** 판정 기준은 배포 결과물이다 (사용자 답 3). Builder · Preview 의 절대 상한은 2026-12-04 에 없앴다 (사용자 지시 — 배포 단계 `.github/workflows/deploy.yml` 은 Builder · Preview · Publish 의 크기를 기록만 한다). Preview · Publish 의 지금 크기는 이번에 재지 않았다 — Phase 0 이 재고 그 값이 기준선이다.
-- **F11 같은 파일을 고치는 진행 중 ADR.** [ADR-332](completed/332-runtime-dialogs-as-origin-nodes.md) (In Progress) 와 [ADR-334](334-gantt-root-type-context.md) (Accepted · Phase 0) 가 `delegatedDom.runtime.ts` · `cascader*.components.tsx` · `filterBar*` · `gantt*` · `eventCalendar*` 를 고치고 있다.
+- **F11 같은 파일을 고치는 ADR.** [ADR-332](completed/332-runtime-dialogs-as-origin-nodes.md) 는 실측 때 진행 중이었고 같은 날 Implemented 가 됐다 (`66d226b9d`). [ADR-334](334-gantt-root-type-context.md) (Accepted · Phase 1 · 2 미커밋) 가 `delegatedDom.runtime.ts` · `gantt*` 를 고치고 있다. 332 가 고친 `cascader*.components.tsx` · `filterBar*` · `eventCalendar*` 는 2 묶음을 시작할 때 다시 잰다 (R5).
 
 ### 레퍼런스
 
@@ -71,17 +73,17 @@ RAC 에 없어서 추가한 컴포넌트는 RAC 컴포넌트처럼 만들어져 
 
 ### Hard constraints
 
-- **HC1** 나가는 DOM · ARIA 는 적어 둔 차이만 바뀐다. 구조를 옮기면서 생기는 차이는 0 이고, 완성도 표가 요구하는 차이 (빠진 상태 표시 · 키 동작) 는 가족별 표에 적은 것만이다. D1 예외 목록을 넓혀야 하는 차이는 그때 사용자가 정한 뒤에만 넣는다 — 그 전까지 목록의 항목 · 범위 무변경, 대조 게이트 4 (F9) 통과.
-- **HC2** 문서 스키마 무변경 — type · prop 이름 · 기본값 그대로, contract +0. 마이그레이션 코드 0.
+- **HC1** 나가는 DOM · ARIA 는 적어 둔 차이만 바뀐다. 구조를 옮기면서 생기는 차이는 `data-rac=""` 하나이고 (설치본 `useRenderProps` 가 루트에 낸다 — `react-aria-components/dist/private/utils.mjs` · 저장소의 생성 CSS 와 소스는 이 속성을 읽지 않는다), 완성도 표가 요구하는 차이 (빠진 상태 표시 · 키 동작) 는 가족별 표에 적은 것만이다. D1 예외 목록을 넓혀야 하는 차이는 그때 사용자가 정한 뒤에만 넣는다 — 그 전까지 목록의 항목 · 범위 무변경, 대조 게이트 4 (F9) 통과.
+- **HC2** 문서 스키마 — type · prop 이름 · 기본값 그대로. contract 는 Pagination 원본의 버튼에 slot 을 넣는 커밋에서 한 번 오른다 (원본 template 의 부품이 바뀌면 올린다 — `catalog/document/types.ts` `LIBRARY_CONTRACT_VERSION` 의 95 · 96 · 97 과 같다). 그 전 contract 의 문서는 열리지 않는다. 마이그레이션 코드 0. 그 밖의 가족은 contract +0.
 - **HC3** Canvas 와 Preview 의 그림이 같다 — `pnpm gate:g3-ratchet` 의 새 실패 0.
-- **HC4** 번들 — 배포 결과물 기준: Preview · Publish 가 사용자 결정 5 가 정한 값 안 (F10 — 절대 상한은 없고 Phase 0 기준선에서 정한다). Builder 번들은 기준이 아니다. 대상 컴포넌트의 실행 코드는 지금 lazy 인 것은 lazy 로 둔다 (Timeline · Rating · Resizable · Cascader 메뉴 · FilterBar · EventCalendar · Gantt — `import()` 실측).
+- **HC4** 번들 — 배포 결과물 기준: Preview · Publish 가 사용자 결정 5 가 정한 값 안 (F10 — 절대 상한은 없고 Phase 0 기준선에서 정한다). Builder 번들은 기준이 아니다. lazy 경계는 지금 그대로 둔다 — 지금 lazy 인 부분은 lazy 로, 지금 동기로 그려지는 루트 host 는 동기로 (첫 그림에서 자식 내용이 비지 않는다). 무엇이 lazy 인지는 가족마다 다르다: Timeline 은 상태 글자만, Resizable 은 Handle 만, Rating 은 실행 중 Slider · Meter (`delegatedDom.runtime.ts` 의 `lazy(() => import(…))`). Cascader 메뉴 · FilterBar · EventCalendar · Gantt 의 경계는 Phase 0 이 가족마다 적는다.
 - **HC5** 성능 — Gantt 는 ADR-334 HC3 (폭 유지 이동 · 확대의 열 재투영 0 회 · 5,000 행 세로 스크롤 p95 가 일반 Table 과 같은 범위) 를 그대로 지킨다. EventCalendar · Chart 는 Phase 0 에서 기준선을 잡고 그보다 나빠지지 않는다.
 - **HC6** Preview · Publish 의 상태는 첫 render 부터 controlled 다 (`catalog/runtime/runtimeStateProps.ts` `catalogControlledProps`). 새 컴포넌트의 상태 prop 도 같은 길로 받는다.
 - **HC7** prop 은 `d2S2Alignment.static.test.ts` 를 통과한다 — 출처 등록 무변경.
 
 ### Soft constraints
 
-- ADR-332 · 334 가 같은 파일을 고치는 중이다 (F11). 겹치는 컴포넌트 (Cascader · FilterBar · EventCalendar · Gantt) 는 두 ADR 이 닫힌 뒤에 한다.
+- ADR-334 가 같은 파일을 고치는 중이다 (F11). Gantt 는 334 가 닫힌 뒤에 한다. ADR-332 는 닫혔다 — Cascader · FilterBar · EventCalendar 는 332 뒤의 코드에서 시작한다.
 - 대상의 최근 30일 fix 가 많다 (chart 6 · adr-326 6 · adr-323 5 · gantt 3). 회귀 테스트가 붙어 있고 그 테스트가 이번 변경의 안전망이다.
 - 소스 파일을 옮기거나 지우는 일은 그때 따로 승인받는다 (새 경로 생성 → 검증 → 승인 후 원본 삭제).
 
@@ -94,7 +96,7 @@ RAC 에 없어서 추가한 컴포넌트는 RAC 컴포넌트처럼 만들어져 
 - 위험: 기술(M) / 성능(H) / 유지보수(L) / 마이그레이션(M)
   - 기술 M — 대상이 15 가족이고 Chart · Gantt · EventCalendar 가 크다 (5,542 · 1,810 · 1,328 줄). 순수 모델이 이미 나뉘어 있어 (F6) Canvas 쪽은 그대로다.
   - 성능 H — 행 수가 많은 Gantt · EventCalendar 는 부품마다 컴포넌트 층이 하나씩 늘고, Gantt 는 334 HC3 의 경로 (이동 · 확대의 열 재투영 0 회) 를 같은 코드에서 지켜야 한다. Context · render props 층이 배포 결과물 (Preview · Publish) 의 바이트를 더한다.
-  - 마이그레이션 M — 문서는 그대로지만 D1 게이트와 규칙 문서가 구현 파일 경로를 읽는다 (F9). 파일이 옮겨지면 같이 고친다.
+  - 마이그레이션 M — D1 게이트와 규칙 문서가 구현 파일 경로를 읽는다 (F9). 파일이 옮겨지면 같이 고친다. 문서는 Pagination 의 slot 때문에 contract 가 한 번 오른다 (HC2).
 
 ### 대안 B: 문서 쪽만 — ADR-334 방식 (전용 type · 루트 속성 · slot 표) 을 나머지에
 
@@ -143,14 +145,14 @@ RAC 에 없어서 추가한 컴포넌트는 RAC 컴포넌트처럼 만들어져 
 4. **D1 예외** — 목록의 항목과 범위는 그대로다. 직접 적는 ARIA 의 자리만 동작 hook 한 곳으로 모인다. 규칙 문서와 대조 게이트의 파일 경로를 같이 고친다. RAC 가 해당 컴포넌트를 내면 예외를 지우고 RAC 것을 쓴다는 문구는 유지한다.
 5. **범위와 순서** — F1 의 대상 전부. 작은 것부터 한다 (순서와 가족 묶음은 breakdown §5, 사용자 결정 4).
    - 1 묶음 (332 · 334 와 겹치지 않음): Timeline · Pagination · Rating · StepList · Nav · Resizable · 정적 leaf.
-   - 2 묶음 (332 종결 뒤): Cascader · FilterBar · EventCalendar · FileUpload · Toast · Field.
+   - 2 묶음 (332 종결 뒤 — 2026-12-04 충족): Cascader · FilterBar · EventCalendar · FileUpload · Toast · Field.
    - 3 묶음: Gantt (334 Implemented 뒤) · Chart.
-   - Pagination 은 버튼 연결을 slot 으로 바꾼다 (지금은 type 순서 — `catalog/runtime/catalogPreviewInteractions.ts` `paginationClick`). 문서 쪽 변경이 드는 유일한 대상이다 — slot 은 원본 template 의 prop 값이라 contract 는 그대로다.
+   - Pagination 은 버튼 연결을 slot 으로 바꾼다 (지금은 type 순서 — `catalog/runtime/catalogPreviewInteractions.ts` `paginationClick`). 문서 쪽 변경이 드는 유일한 대상이다 — 원본 template 의 버튼에 slot 값이 들어가므로 그 커밋에서 contract 를 한 번 올린다 (HC2). type 순서로 찾는 옛 길은 남기지 않는다 (옛 문서는 거절 — 변환 없음).
 6. **부품을 노드로 바꾸지 않는다** — Step 의 표식 · Rating 의 별 · Toast 의 아이콘처럼 owner 가 그리는 장식은 그대로 owner 가 그린다. RAC 도 같은 모양이다 (render props 의 children 이 그린다). 문서의 노드 트리는 이 ADR 로 바뀌지 않는다.
 7. **새 컴포넌트의 규칙** — 이 ADR 이 닫힌 뒤 추가하는 컴포넌트는 처음부터 1 의 다섯을 갖춘다. 정적 검사가 막는다 (breakdown §7).
 8. **선행 ADR 과의 관계**
    - ADR-334 — 범위 무변경. 334 가 `Gantt` type · 루트 속성 · slot 표를 만들고, 이 ADR 의 Gantt Phase 가 그 위에서 구현을 컴포넌트로 옮긴다.
-   - ADR-332 — 대화상자 부품을 원본 노드로 옮기는 일은 332 의 것이다. 이 ADR 은 332 가 닫힌 뒤의 코드에서 2 묶음을 시작한다.
+   - ADR-332 (Implemented 2026-12-04) — 대화상자 부품을 원본 노드로 옮기는 일은 332 의 것이었다. 이 ADR 의 2 묶음은 332 뒤의 코드에서 시작한다.
    - ADR-318 · 322 · 323 · 327 — D1 예외의 결정은 그대로다.
 9. **완성도 기준 = React Spectrum 의 개념** (사용자 답 6) — 가족마다 아래 개념으로 표를 채우고, 빈칸이 없을 때 그 가족을 닫는다 (판정 방법은 breakdown §3.8). 구조를 옮기는 일과 빠진 것을 채우는 일을 같은 Phase 에서 한다. 기준 문서는 로컬 스냅샷 (`.claude/skills/react-aria/references/guides/` · `.claude/skills/react-spectrum/references/guides/`) 이고 설치본과 다르면 설치본이다.
    1. **Quality 의 세 원칙** (React Aria `guides/quality.md`)
@@ -193,24 +195,25 @@ RAC 에 없어서 추가한 컴포넌트는 RAC 컴포넌트처럼 만들어져 
 | R2  | 부품 층이 늘어 행 수 많은 화면이 느려진다 — Gantt 막대 · EventCalendar 일정 (`catalog/runtime/tableTimelineColumn.components.tsx` · `useGanttScene.ts` · `eventCalendarTimeGrid.components.tsx` · `catalogTableController.ts` `subscribeTimelineView`)                                                                                                        |  HIGH  | Phase 0 에서 기준선, 묶음 끝에 같은 조건으로 대조 (G2 · G3). Gantt 는 334 HC3 의 두 조건 그대로                                                                               |
 | R3  | 나가는 DOM 이 달라져 생성 CSS · D1 게이트가 어긋난다 — class · `data-*` · 요소 순서 (`packages/rendering/scripts/generate-css.ts` · `catalog/generated/componentRulesTable.ts` 의 `rootSelectors` · `adr318D1List.static.test.ts` · `adr322D1Static.static.test.ts`)                                                                                          |  HIGH  | 컴포넌트마다 변경 전 · 후 DOM 을 실제 브라우저에서 떠서 대조 (허용 차이는 목록으로). parity 하니스 · D1 게이트 4 (G1 ~ G3)                                                    |
 | R4  | 상태가 두 곳에 생긴다 — 컴포넌트의 상태 hook 과 Preview 세션의 실행 값 (`catalog/runtime/runtimeStateProps.ts` `catalogControlledProps` · `catalogPreviewSession.ts` · `tableState.ts`)                                                                                                                                                                       |  MED   | Preview · Publish 는 늘 controlled 로 넘긴다 (HC6). 상태 hook 의 내부 값은 controlled prop 이 없을 때만 쓰인다                                                                |
-| R5  | ADR-332 · 334 가 같은 파일을 고치는 중이다 (F11) — 이 문서의 실측과 착수 때의 코드가 다르다                                                                                                                                                                                                                                                                   |  MED   | 묶음을 시작할 때마다 그 묶음의 실측을 다시 한다 (breakdown §2 표 갱신). 2 · 3 묶음은 두 ADR 이 닫힌 뒤                                                                        |
+| R5  | ADR-332 · 334 가 같은 파일을 고치는 중이다 (F11) — 이 문서의 실측과 착수 때의 코드가 다르다                                                                                                                                                                                                                                                                   |  MED   | 묶음을 시작할 때마다 그 묶음의 실측을 다시 한다 (breakdown §2 표 갱신). Gantt 는 334 가 닫힌 뒤 (332 는 닫혔다)                                                               |
 | R6  | 대상이 넓어 중간에 두 모양이 같이 산다 — 일부만 옮긴 채 멈추면 대안 D 와 같아진다                                                                                                                                                                                                                                                                             |  MED   | 정적 검사가 남은 대상을 목록으로 든다 (줄어드는 방향만 허용). 묶음 단위로 닫는다                                                                                              |
 | R7  | 순수 모델과 상태 hook 이 갈린다 — Canvas 는 모델을, DOM 은 hook 을 읽어 값이 달라진다                                                                                                                                                                                                                                                                         |  MED   | 상태 hook 은 계산을 갖지 않고 모델 함수를 부른다. 정적 검사 (breakdown §7) 와 parity 하니스                                                                                   |
 | R8  | 완성도 표가 낸 빈칸으로 범위가 커진다 — 가족마다 닫히지 않고 늘어진다                                                                                                                                                                                                                                                                                         |  MED   | 닫는 조건은 React Spectrum 의 개념과 저장소 고유 항목뿐이다. 다른 라이브러리와의 기능 대조는 목록만 내고 항목마다 사용자 결정 (사용자 결정 7). 가족 단위로 닫고 다음으로 간다 |
+| R9  | Pagination 원본이 바뀌어 그 전 contract 의 문서가 열리지 않는다 (`catalog/document/types.ts` `LIBRARY_CONTRACT_VERSION` · `catalogPreviewInteractions.ts` `paginationClick`)                                                                                                                                                                                  |  MED   | contract +1 한 번 (HC2) — 334 의 올림과 번호가 겹치지 않게 push 전 확인. 변환 코드 없음                                                                                       |
 
 ## Gates
 
-| Gate | 시점         | 통과 조건                                                                                                                                                                                                                                                                                                                                                                                        | 실패 시 대안                                                      |
-| ---- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
-| G0   | Phase 0 끝   | (1) 대상 목록 · 실측 표 확정 (작업 트리 기준 재측정). (2) 시제품 Timeline — Decision 1 의 다섯을 갖추고, 변경 전 · 후 DOM 이 같고 (실제 브라우저 `outerHTML`, 허용 차이 0), parity 통과. (3) 번들 — 일반 `vite build` 로 Preview · Publish 의 지금 값과 순증 실측 (Builder 는 값만 기록). (4) 정적 검사가 Timeline 을 통과시키고 나머지를 「남은 대상」 으로 든다. (5) 사용자 결정 1 · 2 · 4 · 5 | 시제품의 순증이 묶음 전체로 크다고 보이면 사용자 결정 5 로        |
-| G1   | 1 묶음 끝    | 1 묶음 대상이 정적 검사 통과. 컴포넌트마다 변경 전 · 후 DOM 대조 (허용 차이 목록) · `pnpm gate:g3-ratchet` 새 실패 0 · `adr318D1List.static.test.ts` 통과 · Pagination 의 버튼을 옮기거나 사이에 다른 버튼을 넣어도 쪽 이동이 동작 (Preview). Preview · Publish 는 사용자 결정 5 의 값 안                                                                                                        | DOM 차이는 컴포넌트를 고친다. 번들 초과는 사용자 결정 5           |
-| G2   | 2 묶음 끝    | 2 묶음 대상이 정적 검사 통과. DOM 대조 · parity · `adr322D1Static.static.test.ts` 통과. EventCalendar — 일정이 많은 달 (Phase 0 이 정한 불리한 문서: 하루에 겹친 일정 · 주 보기 전환 · 끌기) 에서 Phase 0 기준선보다 나빠지지 않음 (production 빌드 · 변경 전 · 후 교대 3 쌍). Preview · Publish 는 사용자 결정 5 의 값 안                                                                       | 느려진 부품은 층을 합친다 (부품 컴포넌트를 루트가 직접 그림)      |
-| G3   | 3 묶음 끝    | Gantt · Chart 가 정적 검사 통과. Gantt — 334 HC3 의 두 조건 (폭 유지 이동 · 확대 100 회의 열 재투영 0 회 · 5,000 행 세로 스크롤 p95) 과 `adr323GanttParity.browser.test.ts`. Chart — `adr327D1List.static.test.ts` · 표식 선택의 키 동작. Preview · Publish 는 사용자 결정 5 의 값 안                                                                                                            | Gantt 의 막대 층은 scene 그리기를 유지하고 경계만 컴포넌트로 둔다 |
-| G4   | 마지막 Phase | 「남은 대상」 0. `DELEGATED` 의 대상 type render 함수가 host 요소를 만들지 않음 (정적 검사). 규칙 문서 (`ssot-d1-exceptions.md` · `catalog-subparts.md`) 의 경로 갱신. Builder · Preview · Publish live — 대상 컴포넌트마다 놓기 · 값 바꾸기 · 키 조작 1 회. `pnpm codex:preflight` 통과                                                                                                         | 남은 대상은 사유와 함께 사용자에게 보고                           |
+| Gate | 시점         | 통과 조건                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 실패 시 대안                                                      |
+| ---- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| G0   | Phase 0 끝   | (1) 대상 목록 · 실측 표 확정 (작업 트리 기준 재측정 — 가족마다 무엇이 lazy 인지 포함). (2) 시제품 Timeline — Decision 1 의 다섯을 갖추고, 변경 전 · 후 DOM 이 같고 (실제 브라우저 `outerHTML` — 허용 차이는 `useRenderProps` 가 내는 `data-rac=""` 하나), parity 통과. (3) 번들 — 일반 `vite build` 로 Preview · Publish 의 지금 값과 순증 실측 (Builder 는 값만 기록). (4) 정적 검사가 Timeline 을 통과시키고 나머지를 「남은 대상」 으로 든다. (5) 사용자 결정 1 · 2 · 4 · 5 · 7 | 시제품의 순증이 묶음 전체로 크다고 보이면 사용자 결정 5 로        |
+| G1   | 1 묶음 끝    | 1 묶음 대상이 정적 검사 통과. 컴포넌트마다 변경 전 · 후 DOM 대조 (허용 차이 목록) · `pnpm gate:g3-ratchet` 새 실패 0 · `adr318D1List.static.test.ts` 통과 · Pagination 의 버튼을 옮기거나 사이에 다른 버튼을 넣어도 쪽 이동이 동작 (Preview) · Pagination 커밋에서 contract +1 이고 그 전 contract 의 문서는 거절된다 (변환 없음). Preview · Publish 는 사용자 결정 5 의 값 안                                                                                                     | DOM 차이는 컴포넌트를 고친다. 번들 초과는 사용자 결정 5           |
+| G2   | 2 묶음 끝    | 2 묶음 대상이 정적 검사 통과. DOM 대조 · parity · `adr322D1Static.static.test.ts` 통과. EventCalendar — 일정이 많은 달 (Phase 0 이 정한 불리한 문서: 하루에 겹친 일정 · 주 보기 전환 · 끌기) 에서 Phase 0 기준선보다 나빠지지 않음 (production 빌드 · 변경 전 · 후 교대 3 쌍). Preview · Publish 는 사용자 결정 5 의 값 안                                                                                                                                                         | 느려진 부품은 층을 합친다 (부품 컴포넌트를 루트가 직접 그림)      |
+| G3   | 3 묶음 끝    | Gantt · Chart 가 정적 검사 통과. Gantt — 334 HC3 의 두 조건 (폭 유지 이동 · 확대 100 회의 열 재투영 0 회 · 5,000 행 세로 스크롤 p95) 과 `adr323GanttParity.browser.test.ts`. Chart — `adr327D1List.static.test.ts` · 표식 선택의 키 동작 · Phase 0 기준선 (표식이 많은 문서 · 선택 · 범례 토글) 보다 나빠지지 않음 (HC5). Preview · Publish 는 사용자 결정 5 의 값 안                                                                                                              | Gantt 의 막대 층은 scene 그리기를 유지하고 경계만 컴포넌트로 둔다 |
+| G4   | 마지막 Phase | 「남은 대상」 0. `DELEGATED` 의 대상 type render 함수가 host 요소를 만들지 않음 (정적 검사). 규칙 문서 (`ssot-d1-exceptions.md` · `catalog-subparts.md`) 의 경로 갱신. Builder · Preview · Publish live — 대상 컴포넌트마다 놓기 · 값 바꾸기 · 키 조작 1 회. `pnpm codex:preflight` 통과                                                                                                                                                                                           | 남은 대상은 사유와 함께 사용자에게 보고                           |
 
 - 완성도 (G0 ~ G3 공통): G0 은 대상 가족 전부의 완성도 표 초안 (breakdown §3.8) 을 낸다. G1 ~ G3 은 그 묶음 가족의 표에 빈칸이 없어야 통과다 — 채우지 않고 넘기는 항목은 사유와 함께 사용자가 확인한 것만이다. 표의 판정은 실제 Builder · Preview 에서 조작한 결과로 적는다 (코드만 읽고 채우지 않는다).
 - 측정 조건 (G0 · G2 · G3 공통): production 빌드 · 사용자 Chrome 은 CPU throttle 4x 로 따로 적는다 · 보이는 탭 · 같은 문서로 변경 전 · 후를 교대로 잰다. DOM 대조의 기준은 변경 전 구현이 실제 브라우저에서 낸 DOM 이다 — 「같은 DOM」 은 그 입력에 대해서만 증명하므로, 컴포넌트마다 상태가 갈리는 입력 (disabled · 선택 · 빈 목록 · 방향) 을 fixture 에 넣는다 (목록은 breakdown §6).
-- 게이트의 집행은 로컬 실행과 pre-push 게이트다 (`pnpm gate:g3-ratchet` · `adr201-bundle-gate.mjs`).
+- 게이트의 집행은 로컬 실행이고 결과를 run ledger (`pnpm agent:run`) 에 남긴다 — `pnpm gate:g3-ratchet` · 정적 검사 · D1 게이트 4 · 번들은 `adr209-bundle-closure.mjs` (`--entry preview.html` · `--entry publish/index.html`) 의 값을 사용자 결정 5 의 값과 견준다. pre-push 가 자동으로 돌리는 것은 없다 (`.githooks/pre-push` 는 성능 ratchet 뿐이고 기본이 꺼져 있다).
 
 ## Consequences
 
@@ -230,4 +233,5 @@ RAC 에 없어서 추가한 컴포넌트는 RAC 컴포넌트처럼 만들어져 
 - D1 게이트 · 규칙 문서 · 회귀 테스트가 구현 파일 경로를 읽는다 — 파일이 옮겨질 때 같이 고친다.
 - 완성도 표가 빈칸을 얼마나 낼지 아직 모른다. 가족마다 일이 구조 이동보다 커질 수 있다 (R8).
 - D1 예외 목록은 줄지 않는다. RAC 에 없는 컴포넌트의 ARIA 는 여전히 composition 이 적는다.
-- ADR-332 · 334 가 닫히기 전에는 1 묶음만 할 수 있다.
+- ADR-334 가 닫히기 전에는 Gantt 를 할 수 없다 (332 는 닫혔다).
+- Pagination 을 옮기는 커밋에서 contract 가 한 번 오른다 — 그 전 문서는 열리지 않는다 (변환 없음).
