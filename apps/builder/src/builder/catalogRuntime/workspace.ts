@@ -309,6 +309,9 @@ export class CatalogWorkspace {
             }
           : {}),
         consumeStep: this.consumeStep,
+        onDialogProjectionReady: (root) => {
+          if (this.currentRoot === root) this.tellRows();
+        },
         // ADR-157 sample: a list built with the wrong row count is built again after the step.
         onRowSampleStale: () => this.scheduleResample(),
         // A new root derives its own tier's columns from the same monitor width (ADR-274 F5 —

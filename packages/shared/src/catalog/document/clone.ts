@@ -182,12 +182,13 @@ export function cloneNodeSubgraph(
         };
       // ADR-320 (R5): a copied filter bar filters the copies of its lists copied with it — a list
       // outside the copy stays in the original's scope (one bar per list), so the copy drops it.
-      const { filtersOf, ...rest } = structuredClone(entry);
+      const { filtersOf, fixedPartOf, ...rest } = structuredClone(entry);
       const copiedTargets = filtersOf?.flatMap((id) =>
         cloned.has(id) ? [map(id)] : [],
       );
       return {
         ...rest,
+        ...(fixedPartOf && entry.id !== rootId ? { fixedPartOf } : {}),
         ...(copiedTargets?.length ? { filtersOf: copiedTargets } : {}),
         id: map(entry.id),
         children: entry.children.map(map),

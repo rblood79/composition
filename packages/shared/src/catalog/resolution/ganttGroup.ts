@@ -1,10 +1,12 @@
+import { catalogPartSource } from "../document/originFork";
+import type { CatalogLibrary } from "../document/types";
 import {
   GANTT_GROUP_PARTS,
   GANTT_NAV_ID,
   GANTT_VIEW_ID,
   ganttNavPart,
 } from "../document/ganttOrigins";
-import { ganttWords } from "../document/ganttLabels";
+import { ganttNavWords } from "../document/ganttNavLabels";
 import {
   ganttAxisAnchor,
   ganttAxisWindow,
@@ -47,6 +49,7 @@ function ganttAxisText(source: TimelineTableSource, locale: string) {
 /** Resolve the toolbar's data-dependent parts before Canvas and DOM consume the same tree. */
 export function projectGanttNav(
   children: readonly ResolvedCatalogNode[],
+  library: CatalogLibrary,
   language?: string,
 ) {
   const view = children.find(
@@ -60,7 +63,7 @@ export function projectGanttNav(
         (part) => typeof part.props.catalogTimelineSource === "string",
       );
   const locale = language || "en-US";
-  const words = locale.startsWith("ko") ? ganttWords.ko : ganttWords.en;
+  const words = locale.startsWith("ko") ? ganttNavWords.ko : ganttNavWords.en;
   // (A Gantt whose time axis is gone — its timeline Column made a Text one — keeps the toolbar:
   //  the icon-only buttons' names are not the axis', only the period · scale text is.)
   const source = table
@@ -70,7 +73,7 @@ export function projectGanttNav(
     : undefined;
   const axisText = source && ganttAxisText(source, locale);
   function project(node: ResolvedCatalogNode): ResolvedCatalogNode {
-    const key = ganttNavPart(node.sourceId);
+    const key = ganttNavPart(catalogPartSource(library, node.sourceId));
     if (key === "scale-popover") return node;
     let props = node.props;
     // (The period heading — a Calendar's `CalendarHeading` outside a Calendar: its text is the
@@ -92,7 +95,9 @@ export function projectGanttNav(
     const children =
       source?.readOnly && node.props.catalogGanttNavigation
         ? node.children.filter(
-            (child) => ganttNavPart(child.sourceId) !== "addTask",
+            (child) =>
+              ganttNavPart(catalogPartSource(library, child.sourceId)) !==
+              "create",
           )
         : node.children;
     return {
@@ -114,6 +119,7 @@ export function projectGanttNav(
 export function legacyGanttGroup(
   view: ResolvedCatalogNode,
   nav: ResolvedCatalogNode | undefined,
+  library: CatalogLibrary,
   language?: string,
 ): ResolvedCatalogNode {
   const [group, , , viewPart] = GANTT_GROUP_PARTS;
@@ -152,6 +158,7 @@ export function legacyGanttGroup(
           children: [inner, ...view.children.slice(1)],
         },
       ],
+      library,
       language,
     ),
   };

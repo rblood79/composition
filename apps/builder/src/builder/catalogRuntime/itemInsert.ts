@@ -1,5 +1,5 @@
 import { authoredGanttViewOf } from "../../../../../packages/shared/src/catalog/document/ganttIdentity";
-import { ganttWords } from "../../../../../packages/shared/src/catalog/document/ganttLabels";
+import { ganttNavWords } from "../../../../../packages/shared/src/catalog/document/ganttNavLabels";
 import { COLLECTION_ITEM_PARTS } from "../../../../../packages/shared/src/catalog/document/collectionItems";
 import {
   COLLECTION_FAMILIES,
@@ -546,8 +546,8 @@ export function catalogItemInsertChoices(
         body: parent,
         buildRow: (columnCount, keys) => {
           const title = catalogSiteLanguage(graph).startsWith("ko")
-            ? ganttWords.ko.title
-            : ganttWords.en.title;
+            ? ganttNavWords.ko.title
+            : ganttNavWords.en.title;
           const cells = Array.from({ length: columnCount }, (_, i) =>
             gantt
               ? entry(catalogTypeDefinitionId("Cell"), "Cell", {

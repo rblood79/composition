@@ -150,7 +150,18 @@ export function observeSpectrumLocaleFonts(
       if (disposed) return;
       // (Each text's language is its nearest `lang` — a frame's own (S2 `Provider` `locale`), else
       //  the document's.)
-      const requests = new Map<string, { locale: string; weight: number; text: string }>();
+      // 열기·선택 시에도 DOM이 바뀐다. 언어 경계에서 한 번 판정해 필요한 서체가
+      // 없는 문서는 텍스트 순회를 생략하고, 혼합 언어 문서에서는 기존 상속을 따른다.
+      const fonts = new Map<string, ReturnType<typeof spectrumLocaleFont>>();
+      for (const region of doc.querySelectorAll("[lang]")) {
+        const lang = region.getAttribute("lang")!;
+        if (!fonts.has(lang)) fonts.set(lang, spectrumLocaleFont(lang));
+      }
+      if (![...fonts.values()].some(Boolean)) return;
+      const requests = new Map<
+        string,
+        { locale: string; weight: number; text: string }
+      >();
       const walker = doc.createTreeWalker(doc.body, 4);
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         const parent = node.parentElement;
@@ -160,7 +171,7 @@ export function observeSpectrumLocaleFonts(
         const locale =
           parent.closest("[lang]")?.getAttribute("lang") ||
           doc.documentElement.lang;
-        const font = spectrumLocaleFont(locale);
+        const font = fonts.get(locale);
         if (!font) continue;
         const style = doc.defaultView!.getComputedStyle(parent);
         if (!style.fontFamily.includes(font.family)) continue;

@@ -1,3 +1,4 @@
+import { catalogFixedPart } from "../document/originFork";
 import { componentTypeSet } from "../../domain/componentTraits";
 import {
   CATALOG_ACTION_BAR_COLLECTIONS,
@@ -985,6 +986,8 @@ export const moveNodes =
           ? input.parent.ownerId
           : undefined;
     for (const id of roots) {
+      if (catalogFixedPart(reader, { kind: "node", id }))
+        fail("REQUIRED_PART_NOT_REMOVABLE", id);
       if (parentNode && isWithin(reader, parentNode, id))
         fail("MOVE_INTO_SELF", id);
       // (Reordered inside its collection, an EmptyState stays; out of it, it is refused.)
@@ -1339,6 +1342,15 @@ export const removeTargets =
         ? { ...given, targets: [...given.targets, ...paired, ...handles] }
         : given;
     for (const target of input.targets) {
+      if (
+        target.kind === "descendant" &&
+        catalogFixedPart(reader, target) &&
+        !input.targets.some(
+          (other) =>
+            other.kind === "node" && isWithin(reader, target.ownerId, other.id),
+        )
+      )
+        fail("REQUIRED_PART_NOT_REMOVABLE", targetKey(target));
       const collection = emptyStateCollectionOf(draft, target);
       if (
         collection &&
@@ -1455,6 +1467,9 @@ export const removeTargets =
       if (templateId && target.address.templatePath.length > 1)
         assertTemplatePartsKept(draft, target, templateId);
     }
+    for (const id of nodeIds)
+      if (catalogFixedPart(reader, { kind: "node", id }))
+        fail("REQUIRED_PART_NOT_REMOVABLE", id);
     dropRemovedItemKeys(reader, draft, nodeIds, removed);
     removeWithReferrers(draft, removed);
     assertRequiredPartsKept(draft, nodeIds);

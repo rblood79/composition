@@ -2,6 +2,7 @@ import {
   eventCalendarParts,
   eventCalendarSelectedView,
 } from "./eventCalendarSource";
+import { catalogPartSource } from "../document/originFork";
 import { scheduleToday } from "../../collections/scheduleTimeZone";
 import { CATALOG_COMPONENT_SLOT_CONTEXTS } from "../../components/catalogSlotContexts";
 import type { CatalogFilterBarAccess } from "./filterBarAccess";
@@ -417,13 +418,33 @@ import { catalogLocalized } from "./localizedStrings";
  * parent, or the component composes that part itself); every other child renders through
  * `renderChild` (its own binding, with its `data-catalog-id`).
  */
+/** An owner supplies the draft directly to the RAC field, inside its locale provider. */
+export interface CatalogFieldControl {
+  readonly inputType?: "number" | "date" | "text" | "search";
+  readonly autoFocus?: boolean;
+  readonly granularity?: "day" | "minute";
+  readonly value: unknown;
+  readonly onChange: (value: unknown) => void;
+  readonly isDisabled?: boolean;
+  readonly isReadOnly?: boolean;
+}
+
 export interface DelegatedDomInput {
+  readonly fieldOf?: (
+    node: CatalogConsumerNode,
+  ) => CatalogFieldControl | undefined;
   readonly schedule?: import("./scheduleEditing").ScheduleSession;
   readonly root: CatalogCompositionRoot;
   readonly node: CatalogConsumerNode;
   /** Authored inline style (library visuals come from the class CSS). */
   readonly style: CSSProperties;
-  readonly renderChild: (id: string) => ReactElement;
+  readonly renderChild: (
+    id: string,
+    scope?: Pick<
+      import("./domBinding.runtime").CatalogDomContext,
+      "controlPart" | "fieldOf"
+    >,
+  ) => ReactElement;
   /**
    * A running Preview's runtime props (ADR-250): the component's own state (expansion) goes here
    * and comes back as the node's props; absent = a static render of the declared state.
@@ -1209,8 +1230,11 @@ function filterBarDom(input: DelegatedDomInput, type: string): ReactElement {
         props: input.node.props,
         // (None set: the environment's — what RAC and the Canvas read too.)
         locale: input.root.environmentLocale ?? "en",
+        root: input.root,
+        renderPart: input.renderChild,
         access: input.filterBar && (() => input.filterBar!(input.node.id)),
         parts: children(input).map((child) => ({
+          id: child.id,
           source: child.sourceId,
           element: input.renderChild(child.id),
         })),
@@ -2244,6 +2268,7 @@ function nodeTreeField(
         ...base
       } = fieldBase(input);
       const ownProps = own(props, input);
+      const field = input.fieldOf?.(input.node);
       const element = createElement(
         component,
         {
@@ -2273,6 +2298,19 @@ function nodeTreeField(
               : { key: `${input.node.id}:${String(ownProps.defaultValue)}` }
             : {}),
           ...states?.(input),
+          ...(field && {
+            key: input.node.id,
+            defaultValue: undefined,
+            ...(field.inputType && { type: field.inputType }),
+            ...(field.granularity && { granularity: field.granularity }),
+            ...(field.autoFocus !== undefined && {
+              autoFocus: field.autoFocus,
+            }),
+            value: field.value,
+            onChange: field.onChange,
+            isReadOnly: !!(base.isReadOnly || field.isReadOnly),
+            isDisabled: !!(base.isDisabled || field.isDisabled),
+          }),
         },
         ...renderAll(input),
       );
@@ -2573,7 +2611,7 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
             createElement(
               Fragment,
               null,
-              ...input.node.children.map(input.renderChild),
+              ...input.node.children.map((id) => input.renderChild(id)),
             ),
           ),
       }),
@@ -3959,6 +3997,7 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
           ),
         });
       const inGroup = !!domToggleGroupOf(input.root, input.node);
+      const field = !inGroup && input.fieldOf?.(input.node);
       return createElement(RacSlotScope, {
         // A static render: RAC holds the selection and an authored change of the default starts the
         // element over (2026-10-09). A running Preview: controlled — ADR-280.
@@ -4006,6 +4045,13 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
               ? bool(props.isRequired) || undefined
               : bool(props.isRequired),
             autoFocus: bool(props.autoFocus),
+            ...(field && {
+              defaultSelected: undefined,
+              isSelected: !!field.value,
+              onChange: field.onChange,
+              isReadOnly: !!(props.isReadOnly || field.isReadOnly),
+              isDisabled: !!(props.isDisabled || field.isDisabled),
+            }),
             // (Its render props are the state frame of the `showWhen` nodes inside — Decision 7.)
             children: catalogStateChildren(input.node.id, () =>
               renderAll(input),
@@ -4601,11 +4647,29 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
         .filter(
           (part) =>
             part.ruleId === "EventCalendarView" ||
-            part.ruleId === "ToggleButtonGroup",
+            part.ruleId === "ToggleButtonGroup" ||
+            part.ruleId === "Modal",
         )
         .map((part) => part.id),
     render: (input) => {
       const { key, ...base } = marker(input);
+      const parts = children(input);
+      const editorSurface = parts.find((child) => {
+        if (child.ruleId !== "Modal") return false;
+        const body = input.root.domInputs.get(child.children[0]!);
+        return (
+          !!body &&
+          catalogPartSource(input.root.runtime.graph.library, body.sourceId) ===
+            "lib:template:component-event-editor__body"
+        );
+      });
+      const daySurface = parts.find(
+        (child) =>
+          child.ruleId === "Popover" &&
+          input.root.domInputs
+            .get(child.children[0]!)
+            ?.sourceId.endsWith("__day-list-dialog"),
+      );
       return createElement(
         Suspense,
         { key, fallback: null },
@@ -4616,12 +4680,17 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
             ...chrome(input, "EventCalendar"),
             style: input.style,
             input,
+            daySurface,
+            editorSurface,
           },
           // 일정 레코드는 View의 날짜·목록 모델이 소비한다. 빈 DOM 구독을 행마다 만들지 않는다.
           ...renderAll(
             input,
-            children(input).filter(
-              (child) => child.ruleId !== "EventCalendarEvent",
+            parts.filter(
+              (child) =>
+                child.ruleId !== "EventCalendarEvent" &&
+                child !== daySurface &&
+                child !== editorSurface,
             ),
           ),
         ),

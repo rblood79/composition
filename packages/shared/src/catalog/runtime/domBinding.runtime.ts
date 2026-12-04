@@ -1,3 +1,4 @@
+import { catalogForwardHandlers } from "./stateFrames.runtime";
 import { lazy, Suspense } from "react";
 import { timelineOwner } from "../resolution/tableTimelineSource";
 import { catalogS2RacProps } from "../bindings/s2RacProps";
@@ -622,10 +623,12 @@ export interface CatalogDomRuntime {
 
 export interface CatalogDomContext {
   ganttPeriodLabel?: string;
-  ganttControl?: (
+  fieldOf?: import("./delegatedDom.runtime").DelegatedDomInput["fieldOf"];
+  /** Undefined delegates to the enclosing owner. Null hides this part. */
+  controlPart?: (
     node: CatalogConsumerNode,
     element: ReactElement,
-  ) => ReactElement | null;
+  ) => ReactElement | null | undefined;
   slotMode?: "edit" | "page";
   /** The Preview's runtime (rules and capability overrides); absent = a static render. */
   runtime?: CatalogDomRuntime;
@@ -3821,21 +3824,21 @@ function ruleDom(
                   // (ADR-315 Phase 4 증분 4c — 「Filter…」's dialog reads · writes the session's.)
                   ...(runtime.tableColumnFilter && runtime.setTableColumnFilter
                     ? {
-                        filter: {
-                          read: () =>
-                            runtime.tableColumnFilter!(
-                              operationsTable.id,
-                              racKey,
-                            ),
-                          write: (
-                            condition:
-                              CatalogTableColumnFilter["condition"] | undefined,
-                          ) =>
-                            runtime.setTableColumnFilter!(
-                              operationsTable.id,
-                              racKey,
-                              condition,
-                            ),
+                        openFilter: (anchor: string) => {
+                          const surface = operationsTable.children
+                            .map((id) => root.domInputs.get(id))
+                            .find(
+                              (part) =>
+                                part?.props.catalogColumnFilter === true,
+                            );
+                          if (!surface) return;
+                          root.setDialogBodyExpanded(surface.id, true);
+                          runtime.setRuntimeProps?.(surface.id, {
+                            isOpen: true,
+                            catalogDialogTarget: racKey,
+                            catalogDialogColumn: anchor,
+                            catalogDialogUnavailable: false,
+                          });
                         },
                       }
                     : {}),
@@ -3977,7 +3980,10 @@ function ruleDom(
   // S2 체크리스트 §9.3: an unavailable item's help Popover is named by its `slot="title"` Heading
   // (S2 `ContextualHelpPopover` `aria-labelledby={titleId}` over the item RAC's SubmenuTrigger names
   // it by) — the Heading's element id, which an automatic HTML id always gives.
+  if (node.props.catalogDialogUnavailable) rest.isOpen = false;
   if (lower === "popover") {
+    if (typeof node.props.catalogDialogColumn === "string")
+      rest.anchorRecordId = node.props.catalogDialogColumn;
     const title = catalogUnavailableHelpTitle(root, node);
     if (title) rest["aria-labelledby"] = title;
   }
@@ -5443,20 +5449,9 @@ export function withRuntime(
   element: ReactElement | null,
   handlers: Readonly<Record<string, (...args: unknown[]) => void>> | undefined,
 ): ReactElement | null {
-  if (!element || !handlers || !Object.keys(handlers).length) return element;
-  const own = element.props as Record<string, unknown>;
-  const patch: Record<string, (...args: unknown[]) => void> = {};
-  for (const [name, handler] of Object.entries(handlers)) {
-    const existing = own[name];
-    patch[name] =
-      typeof existing === "function"
-        ? (...args: unknown[]) => {
-            (existing as (...a: unknown[]) => void)(...args);
-            handler(...args);
-          }
-        : handler;
-  }
-  return cloneElement(element, patch);
+  return element && handlers
+    ? catalogForwardHandlers(element, handlers)
+    : element;
 }
 
 /** A Table's Columns' document widths (their ids and S2 width props). */
@@ -6145,6 +6140,7 @@ export function renderNode(
 ): ReactElement | null {
   // ADR-256 Decision 7: an optional text part with nothing to say is not there.
   if (
+    node.props.catalogDialogHidden === true ||
     catalogAbsentByValue(node) ||
     (node.props.slot === "create" && node.hidden) ||
     // (2026-11-14: an ActionButton's unfilled Avatar · count Badge.)
@@ -6379,13 +6375,22 @@ export function renderNode(
                 root,
                 owner: owner.id,
                 runtime: context.runtime,
-                renderControls: (ganttControl, ganttPeriodLabel) =>
+                renderControls: (controlPart, ganttPeriodLabel) =>
                   node.children.map((id) =>
                     createElement(CatalogDomNode, {
                       key: id,
                       root,
                       id,
-                      context: { ...context, ganttControl, ganttPeriodLabel },
+                      context: {
+                        ...context,
+                        controlPart: (node, element) => {
+                          const own = controlPart(node, element);
+                          return own === undefined
+                            ? context.controlPart?.(node, element)
+                            : own;
+                        },
+                        ganttPeriodLabel,
+                      },
                     }),
                   ),
               }),
@@ -6400,6 +6405,7 @@ export function renderNode(
       root,
       node,
       delegated.render({
+        fieldOf: context.fieldOf,
         root,
         node,
         style: styleOverride
@@ -6412,12 +6418,12 @@ export function renderNode(
                 withoutOwnerPartValues(root, node, partParent),
               )
             : authoredStyle(root, node),
-        renderChild: (childId) =>
+        renderChild: (childId, scope) =>
           createElement(CatalogDomNode, {
             key: catalogChildKey(node, childId),
             root,
             id: childId,
-            context,
+            context: scope ? { ...context, ...scope } : context,
           }),
         ...(context.runtime
           ? {

@@ -37,6 +37,7 @@ import { SearchField } from "react-aria-components/SearchField";
 import { useFilter } from "react-aria/useFilter";
 import { PressResponder } from "react-aria/private/interactions/PressResponder";
 import { announce } from "react-aria/private/live-announcer/LiveAnnouncer";
+import { FilterMenuOrigin } from "./filterMenuOrigin.components";
 import type { CatalogFilterPreset } from "../document/filterQuery";
 import type { ViewComparison, ViewCondition } from "../document/types";
 import type {
@@ -57,6 +58,7 @@ import {
   valueFor,
   type Item,
   type Pending,
+  type BarRun,
 } from "./filterBarRun";
 import { CATALOG_FILTER_TREE_ID } from "./filterScope";
 import { catalogFilterWords } from "./filterWording";
@@ -65,6 +67,8 @@ import { catalogLocalized } from "./localizedStrings";
 
 /** What the bar's · a chip's renderer gives its DOM (`delegatedDom` `filterBarDom`). */
 interface FilterBarDomProps {
+  readonly root: BarRun["root"];
+  readonly renderPart: BarRun["renderPart"];
   /** The element's props (its marker · class · style). */
   readonly base: Record<string, unknown>;
   /** The record's props. */
@@ -73,14 +77,26 @@ interface FilterBarDomProps {
   /** The bar's scope in a running Preview (absent = a static render). */
   readonly access?: () => CatalogFilterBarAccess | undefined;
   /** The children: each one's source (its origin template position) and element. */
-  readonly parts: readonly { source: string; element: ReactElement }[];
+  readonly parts: readonly {
+    id: string;
+    source: string;
+    element: ReactElement;
+  }[];
 }
 
 /** Which authored part of the bar · a chip a child is (its origin template position's name). */
 const partOf = (source: string): string | undefined =>
   /component-filter(?:bar|chip)__([a-z]+)$/.exec(source)?.[1];
+const isDialog = (part: string | undefined) =>
+  part === "valueeditor" ||
+  part === "builderdialog" ||
+  part?.endsWith("menu") === true;
 const withParts = (parts: FilterBarDomProps["parts"]) =>
-  parts.map(({ source, element }) => ({ part: partOf(source), element }));
+  parts.map(({ id, source, element }) => ({
+    id,
+    part: partOf(source),
+    element,
+  }));
 
 /**
  * ADR-320 — a filter bar: RAC `Toolbar` named in the site's language (breakdown §4); in a running
@@ -88,6 +104,8 @@ const withParts = (parts: FilterBarDomProps["parts"]) =>
  * bar runs nothing.
  */
 export function CatalogFilterBarDom({
+  root,
+  renderPart,
   base,
   props,
   locale,
@@ -96,7 +114,9 @@ export function CatalogFilterBarDom({
 }: FilterBarDomProps): ReactNode {
   const { isDisabled, isReadOnly } = props;
   const scope = isDisabled || isReadOnly ? undefined : access?.();
-  const plain = parts.map((part) => part.element);
+  const plain = parts
+    .filter((p) => !isDialog(partOf(p.source)))
+    .map((part) => part.element);
   return (
     <Toolbar {...base} aria-label={catalogFilterWords(locale).name}>
       {isDisabled === true ? (
@@ -105,6 +125,8 @@ export function CatalogFilterBarDom({
         </ButtonContext.Provider>
       ) : scope ? (
         <CatalogFilterBarRun
+          root={root}
+          renderPart={renderPart}
           access={scope}
           locale={locale}
           inPlace={props.variant === "builder"}
@@ -150,8 +172,10 @@ export function CatalogFilterChipDom({
   );
 }
 
-const CatalogColumnFilterDialog = lazy(
-  () => import("./tableColumnFilter.components"),
+const FilterValueOrigin = lazy(() =>
+  import("./columnFilterOrigin.components").then((m) => ({
+    default: m.FilterValueOrigin,
+  })),
 );
 /** The condition builder (Phase 4 — its own chunk: the Tree · drag and drop load when it opens). */
 const CatalogFilterBuilder = lazy(() => import("./filterBuilder.components"));
@@ -161,19 +185,27 @@ const CatalogFilterBuilder = lazy(() => import("./filterBuilder.components"));
  * notice of the items its scope left out after them.
  */
 function CatalogFilterBarRun({
+  root,
+  renderPart,
   access,
   locale,
   inPlace,
   presets,
   parts,
 }: {
+  root: BarRun["root"];
+  renderPart: BarRun["renderPart"];
   access: CatalogFilterBarAccess;
   locale: string;
   /** `variant: "builder"` — the builder in the chips' place (§5.6), no 「Edit conditions」. */
   inPlace: boolean;
   /** Phase 5 (사용자 결정 6) — the author's named sets 「Saved filters」 lists. */
   presets: readonly CatalogFilterPreset[];
-  parts: readonly { part: string | undefined; element: ReactElement }[];
+  parts: readonly {
+    id: string;
+    part: string | undefined;
+    element: ReactElement;
+  }[];
 }): ReactNode {
   const strings = catalogLocalized(BAR_STRINGS, locale);
   const [pending, setPending] = useState<Pending | undefined>();
@@ -192,8 +224,20 @@ function CatalogFilterBarRun({
     announced.current = applied;
     announce(strings.applied(applied), "polite");
   }, [applied, strings]);
+  const dialogs = useMemo(
+    () =>
+      new Map(
+        parts
+          .filter((p) => p.part && isDialog(p.part))
+          .map((p) => [p.part!, p.id]),
+      ),
+    [parts],
+  );
   const run = useMemo(
     () => ({
+      root,
+      renderPart,
+      dialogs,
       access,
       strings,
       locale,
@@ -201,12 +245,12 @@ function CatalogFilterBarRun({
       setPending,
       openBuilder: () => afterKeyRelease(() => setBuilderOpen(true)),
     }),
-    [access, strings, locale, pending],
+    [root, renderPart, dialogs, access, strings, locale, pending],
   );
   return (
     <BarRunContext.Provider value={run}>
       {parts.map(({ part, element }) =>
-        part === "add" ? (
+        isDialog(part) ? null : part === "add" ? (
           <AddFilter key={element.key} trigger={element} />
         ) : part === "edit" ? (
           inPlace ? null : (
@@ -216,19 +260,7 @@ function CatalogFilterBarRun({
               onOpenChange={setBuilderOpen}
             >
               {element}
-              <Popover placement="bottom start">
-                <Dialog
-                  style={{ padding: 12, minWidth: 360, maxWidth: "90vw" }}
-                >
-                  <Heading
-                    slot="title"
-                    style={{ margin: "0 0 8px", fontSize: "1em" }}
-                  >
-                    {strings.editConditions}
-                  </Heading>
-                  <FilterBuilderSlot />
-                </Dialog>
-              </Popover>
+              <FilterBuilderSlot overlay />
             </DialogTrigger>
           )
         ) : part === "chips" && inPlace ? (
@@ -238,19 +270,18 @@ function CatalogFilterBarRun({
         ) : part === "presets" ? (
           <MenuTrigger key={element.key}>
             {element}
-            <Popover placement="bottom start">
-              <Menu
-                aria-label={strings.presets}
-                items={presets}
-                onAction={(key) => {
-                  // (The set as any tree — the scope's one assignment judges it, §5.3.)
-                  const preset = presets.find((item) => item.id === key);
-                  if (preset) access.write(preset.query);
-                }}
-              >
-                {(preset) => <MenuItem id={preset.id}>{preset.name}</MenuItem>}
-              </Menu>
-            </Popover>
+            <FilterMenuOrigin
+              name="savedmenu"
+              label={strings.presets}
+              options={presets.map((preset) => ({
+                id: preset.id,
+                label: preset.name,
+              }))}
+              onAction={(key) => {
+                const preset = presets.find((item) => item.id === key);
+                if (preset) access.write(preset.query);
+              }}
+            />
           </MenuTrigger>
         ) : part === "clear" ? (
           <PressResponder key={element.key} onPress={() => access.clear()}>
@@ -268,12 +299,16 @@ function CatalogFilterBarRun({
 }
 
 /** The builder (lazy), speaking the site's language. */
-function FilterBuilderSlot(): ReactNode {
+function FilterBuilderSlot({
+  overlay = false,
+}: {
+  overlay?: boolean;
+}): ReactNode {
   const run = useContext(BarRunContext)!;
   return (
     <I18nProvider locale={run.locale}>
       <Suspense fallback={null}>
-        <CatalogFilterBuilder />
+        <CatalogFilterBuilder overlay={overlay} />
       </Suspense>
     </I18nProvider>
   );
@@ -466,32 +501,25 @@ export function ComparisonMenu({
   return (
     <MenuTrigger isOpen={open} onOpenChange={setOpen}>
       {trigger}
-      <Popover placement="bottom start">
-        <Menu
-          aria-label={run.strings.comparisons}
-          selectionMode="single"
-          selectedKeys={[now.op]}
-          onAction={(key) => {
-            const op = key as ViewComparison;
-            write((item) => {
-              const at = item as ViewCondition;
-              const { value: _v, unit: _u, ...rest } = at;
-              return [{ ...rest, op, ...valueFor(at, op) }];
-            });
-            // (A comparison that takes a value opens its editor next — §5.5.)
-            if (op !== "exists" && op !== "notExists")
-              afterKeyRelease(() =>
-                run.setPending({ id: condition.id, step: "value", place }),
-              );
-          }}
-        >
-          {ops.map((op) => (
-            <MenuItem key={op} id={op} textValue={words.ops[op]}>
-              {words.ops[op]}
-            </MenuItem>
-          ))}
-        </Menu>
-      </Popover>
+      <FilterMenuOrigin
+        name="comparisonmenu"
+        label={run.strings.comparisons}
+        options={ops.map((op) => ({ id: op, label: words.ops[op] }))}
+        selected={now.op}
+        onAction={(key) => {
+          const op = key as ViewComparison;
+          write((item) => {
+            const at = item as ViewCondition;
+            const { value: _v, unit: _u, ...rest } = at;
+            return [{ ...rest, op, ...valueFor(at, op) }];
+          });
+          // (A comparison that takes a value opens its editor next — §5.5.)
+          if (op !== "exists" && op !== "notExists")
+            afterKeyRelease(() =>
+              run.setPending({ id: condition.id, step: "value", place }),
+            );
+        }}
+      />
     </MenuTrigger>
   );
 }
@@ -553,23 +581,24 @@ export function ValueEditor({
     }),
     [condition, run, write],
   );
+  const valueEditor = run.dialogs.get("valueeditor");
   return (
     <DialogTrigger isOpen={open} onOpenChange={setOpen}>
       {trigger}
-      <Popover
-        placement="bottom start"
-        style={{ padding: 0, width: "auto", minWidth: 0 }}
-      >
-        {/* (The editor speaks the site's language, as the chips do — not the browser's.) */}
+      {open && valueEditor && run.root.domInputs.get(valueEditor) && (
         <I18nProvider locale={run.locale}>
           <Suspense fallback={null}>
-            <CatalogColumnFilterDialog
-              access={access as never}
-              onClose={() => setOpen(false)}
+            <FilterValueOrigin
+              key={condition.id}
+              root={run.root}
+              node={run.root.domInputs.get(valueEditor)!}
+              access={access}
+              close={() => setOpen(false)}
+              draw={(scope) => run.renderPart(valueEditor!, scope)}
             />
           </Suspense>
         </I18nProvider>
-      </Popover>
+      )}
     </DialogTrigger>
   );
 }
@@ -592,32 +621,35 @@ function ConditionMenu({
   return (
     <MenuTrigger>
       {trigger}
-      <Popover placement="bottom end">
-        <Menu
-          aria-label={run.strings.actions}
-          onAction={(key) => {
-            if (key === "edit") onEdit();
-            else if (key === "duplicate") write((at) => [at, renewed(at)]);
-            else if (key === "toggle" && condition)
-              write(() => {
-                const { enabled: _e, ...rest } = condition;
-                return [off ? rest : { ...rest, enabled: false }];
-              });
-            else if (key === "delete") write(() => []);
-          }}
-        >
-          {condition ? null : (
-            <MenuItem id="edit">{run.strings.editConditions}</MenuItem>
-          )}
-          <MenuItem id="duplicate">{run.strings.duplicate}</MenuItem>
-          {condition ? (
-            <MenuItem id="toggle">
-              {off ? run.strings.turnOn : run.strings.turnOff}
-            </MenuItem>
-          ) : null}
-          <MenuItem id="delete">{run.strings.remove}</MenuItem>
-        </Menu>
-      </Popover>
+      <FilterMenuOrigin
+        name="actionmenu"
+        label={run.strings.actions}
+        options={[
+          ...(!condition
+            ? [{ id: "edit", label: run.strings.editConditions }]
+            : []),
+          { id: "duplicate", label: run.strings.duplicate },
+          ...(condition
+            ? [
+                {
+                  id: "toggle",
+                  label: off ? run.strings.turnOn : run.strings.turnOff,
+                },
+              ]
+            : []),
+          { id: "delete", label: run.strings.remove },
+        ]}
+        onAction={(key) => {
+          if (key === "edit") onEdit();
+          else if (key === "duplicate") write((at) => [at, renewed(at)]);
+          else if (key === "toggle" && condition)
+            write(() => {
+              const { enabled: _e, ...rest } = condition;
+              return [off ? rest : { ...rest, enabled: false }];
+            });
+          else if (key === "delete") write(() => []);
+        }}
+      />
     </MenuTrigger>
   );
 }

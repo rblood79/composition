@@ -1,3 +1,4 @@
+import { catalogPartSource } from "../document/originFork";
 import {
   GANTT_GROUP_ID,
   GANTT_GROUP_TEMPLATE,
@@ -51,6 +52,7 @@ import type {
   DisplayStateName,
   InstanceAddress,
   LibraryDescendantPatch,
+  LibraryTemplateId,
   NodeEntry,
   NodeId,
   PropValue,
@@ -71,6 +73,7 @@ import {
   overridesAt,
 } from "./templateOwners";
 import type { CatalogRowQuery } from "../runtime/viewQuery";
+import type { DialogProjection } from "./dialogProjection";
 import { CatalogGraph } from "../document/graph";
 import {
   componentPropertiesOf,
@@ -1631,6 +1634,7 @@ export function resolveCatalogNode(
   rowSample?: CatalogRowSampleBasis,
   /** The Preview · Publish's row windows (a virtual-scrolled Table); absent = every row. */
   rowWindow?: CatalogRowWindowSource,
+  dialogProjection?: DialogProjection,
 ): ResolvedCatalogNode {
   const library: CatalogLibrary = graph.library;
   /** A library origin's literal texts are shown in it (`catalogTemplateProps`). */
@@ -2979,6 +2983,15 @@ export function resolveCatalogNode(
       CATALOG_SIZE_PASS_THROUGH.has(lookupDefinition(owner.definitionId).name)
     )
       owner = structuralParent(owner.parent);
+    // GanttNav의 작업 추가 버튼은 DialogTrigger 바로 안에서 같은 툴바 크기를 받는다.
+    if (
+      owner &&
+      lookupDefinition(owner.definitionId).name === "DialogTrigger" &&
+      definition.name === "ActionButton"
+    ) {
+      const toolbar = structuralParent(owner.parent);
+      if (toolbar?.props.catalogGanttNavigation) owner = toolbar;
+    }
     const ownerSize = owner?.props.size;
     if (typeof ownerSize !== "string" && typeof ownerSize !== "number") return;
     const ownerName = lookupDefinition(owner!.definitionId).name;
@@ -3318,7 +3331,7 @@ export function resolveCatalogNode(
           const nav = projectTemplate(args[0], GANTT_NAV_TEMPLATE, args[1], [
             GANTT_NAV_TEMPLATE,
           ]);
-          return legacyGanttGroup(resolved, nav, siteLanguage);
+          return legacyGanttGroup(resolved, nav, library, siteLanguage);
         }
       }
       return resolved;
@@ -3977,8 +3990,7 @@ export function resolveCatalogNode(
       // (ADR-315 Phase 4 — the columns shown and their order: the authored defaults, a Table
       //  state's over them. The rows above were read by every authored Column — a hidden one is
       //  searched · sorted · filtered as before, breakdown §4.4.)
-      push(
-        children,
+      const projectedBody =
         finished && lookupDefinition(finished.definitionId).name === "Table"
           ? catalogProjectTableColumns(
               finished,
@@ -4032,8 +4044,20 @@ export function resolveCatalogNode(
                   }
                 : undefined,
             )
-          : finished,
-      );
+          : finished;
+      if (projectedBody)
+        push(
+          children,
+          dialogProjection?.(
+            graph,
+            node,
+            projectedBody,
+            (value) => lookupDefinition(value.definitionId).name,
+            headerColumnsOf,
+            siteLanguage,
+            ownTableState,
+          ) ?? projectedBody,
+        );
     }
     if (!rowsRead && nodeBinding && rows)
       rowSet = rows(nodeBinding, "items", node.id, instancePath);
@@ -4555,6 +4579,7 @@ export function resolveCatalogNode(
        */
       sampleOwner?: NodeId;
     },
+    tableChildren?: readonly ResolvedCatalogNode[],
   ): ResolvedCatalogNode | undefined => {
     selection?.onVisit?.(templateId);
     const template = templateId.startsWith("lib:")
@@ -4689,14 +4714,27 @@ export function resolveCatalogNode(
     //  owner's fill — stands by the bindings of the composite whose fill it sits in.)
     const presence =
       bindings ?? ("kind" in template ? ownedPresence : undefined);
-    if (
-      template.presentWith &&
-      String(
-        (presence ? presenceOf(presence) : undefined)?.[template.presentWith] ??
-          "",
-      ) === ""
-    )
-      return undefined;
+    if (template.presentWith) {
+      const key = template.presentWith;
+      if (
+        tableChildren &&
+        (key === "timelineColumn" || key === "filterColumn")
+      ) {
+        // Table의 두 자리 모두 Header 다음에 온다. 이미 투영한 열의 instance 설정을 읽는다.
+        const header = tableChildren.find(
+          (child) =>
+            lookupDefinition(child.definitionId).name === "TableHeader",
+        );
+        const shown = header?.children.some((column) =>
+          key === "timelineColumn"
+            ? column.props.columnKind === "timeline"
+            : column.props.allowsFiltering === true,
+        );
+        if (!shown) return undefined;
+      } else if (String((presence && presenceOf(presence)[key]) ?? "") === "") {
+        return undefined;
+      }
+    }
     // A path patch's authoring fields (Phase 4b) layer over the template node's own.
     // (A position holding the instance's own child list carries its field writes too.)
     const patch = layeredPatch;
@@ -4728,9 +4766,10 @@ export function resolveCatalogNode(
           : template.props,
       );
     else applyValues(props, catalogTemplateProps(template, siteLanguage));
-    if (templateId === GANTT_NAV_TEMPLATE) {
+    const controlSource = catalogPartSource(library, templateId);
+    if (controlSource === GANTT_NAV_TEMPLATE) {
       Object.assign(props, ganttNavigationProps(siteLanguage));
-    } else if (templateId === GANTT_GROUP_TEMPLATE)
+    } else if (controlSource === GANTT_GROUP_TEMPLATE)
       props["aria-label"] = "Gantt";
     if (libraryPatch?.props) applyValues(props, libraryPatch.props);
     if (bindings) {
@@ -4980,7 +5019,7 @@ export function resolveCatalogNode(
     //  resolve of the record passes. Only the template's own width yields: a width written on the
     //  origin, the library, the instance or a path patch — at any breakpoint — stays.)
     if (
-      templateId === GANTT_NAV_TEMPLATE &&
+      controlSource === GANTT_NAV_TEMPLATE &&
       props.orientation === "vertical" &&
       ![
         originOverride?.visual,
@@ -5136,6 +5175,7 @@ export function resolveCatalogNode(
           undefined,
           patches,
           childRowing,
+          definition.name === "Table" ? out : undefined,
         );
         if (repeatsPerMonth(templateTypeName(childId), childrenParent))
           pushCalendarMonths(out, projected, childrenParent);
@@ -5317,6 +5357,16 @@ export function resolveCatalogNode(
         : undefined;
     if (libraryFill) children.push(...libraryFill.project(self));
     else children.push(...projectChildren(ownChildIds, childParent, self));
+    // EventCalendar의 Events 슬롯을 채워도 고정 편집기는 달력에 한 자리 남는다.
+    // 새 문서의 슬롯에 이미 소유된 편집기가 있으면 그 위치와 override를 사용한다.
+    const calendarSurfaces =
+      change?.kind === "fillSlot" && definition.name === "EventCalendar"
+        ? children.filter(
+            (part) =>
+              part.definitionId === "lib:definition:origin-event-editor" ||
+              part.definitionId === "lib:definition:origin-event-day-list",
+          )
+        : [];
     let ownedRowItems = 0;
     const outerPresence = ownedPresence;
     if (change?.kind === "fillSlot" && innerPlace) {
@@ -5515,6 +5565,23 @@ export function resolveCatalogNode(
       // (ADR-310: a bound collection with no item of its own has no row template — binding it adds
       //  one, marked `repeat` (`catalogBindingCommand`); the origin's items are not read as one.)
     }
+    for (const surface of calendarSurfaces) {
+      if (
+        change?.kind === "fillSlot" &&
+        !change.childIds.some((childId) => {
+          const id: TemplateId = childId;
+          const placed = id.startsWith("lib:")
+            ? library.templates.get(id as LibraryTemplateId)
+            : graph.getEntry(id);
+          return (
+            placed &&
+            "definitionId" in placed &&
+            placed.definitionId === surface.definitionId
+          );
+        })
+      )
+        children.push(surface);
+    }
     for (const rule of stateVisual(template.definitionId, nodeState))
       applyWrites(visual, rule);
     if (nodeState && template.stateRules?.[nodeState])
@@ -5565,8 +5632,8 @@ export function resolveCatalogNode(
         ? { rowCount: rowCountOf(rowSet), rowsShown: rowsShownOf(rowSet) }
         : {}),
       children:
-        templateId === GANTT_GROUP_TEMPLATE
-          ? projectGanttNav(children, siteLanguage)
+        controlSource === GANTT_GROUP_TEMPLATE
+          ? projectGanttNav(children, library, siteLanguage)
           : children,
     };
   };

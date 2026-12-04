@@ -59,6 +59,7 @@ export function catalogOverlayOpen(
   get: OverlayLookup,
   typeOf: OverlayTypeOf,
 ): boolean {
+  if (node.props.catalogDialogUnavailable) return false;
   if (node.props.isOpen !== undefined || node.props.defaultOpen !== undefined)
     return catalogAuthoredOpen(node);
   const owner = catalogOverlayOwner(node, get, typeOf);

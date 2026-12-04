@@ -1,3 +1,4 @@
+import { openGanttDialog } from "./ganttDialogTarget";
 import { useState } from "react";
 import { Button } from "react-aria-components/Button";
 import { announce } from "react-aria/private/live-announcer/LiveAnnouncer";
@@ -45,19 +46,26 @@ export function GanttSlot({
     !(row.events ?? [row]).some((event) => event.start);
   const title =
     track && !track.events && !track.start ? track.title : words.create;
-  const open = (a: number, b: number) =>
-    setForm({
-      draft: {
-        ...ganttSlot(scene, a, b, title),
-        progress:
-          track && !track.events && !track.start
-            ? Number(track.progress) || 0
-            : 0,
-        color: track && !track.events && !track.start ? track.color : undefined,
-        storeKey: track?.storeKey,
-      },
-      binding,
-    });
+  const open = (a: number, b: number) => {
+    const draft = {
+      ...ganttSlot(scene, a, b, title),
+      progress:
+        track && !track.events && !track.start
+          ? Number(track.progress) || 0
+          : 0,
+      color: track && !track.events && !track.start ? track.color : undefined,
+      storeKey: track?.storeKey,
+    };
+    if (
+      !openGanttDialog(root, owner, runtime, {
+        kind: "create",
+        key: part,
+        initial: draft,
+        binding,
+      })
+    )
+      setForm({ draft, binding });
+  };
   const drag = useScheduleDrag((e) => {
     const rect = e.currentTarget.getBoundingClientRect();
     if (!rect.width) return;

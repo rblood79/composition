@@ -61,6 +61,11 @@ function registerCatalogPreviewSelectClick(
  * snapshot and its page.
  */
 async function startCatalogPreview(): Promise<void> {
+  if (
+    window.parent !== window &&
+    new URLSearchParams(location.search).get("compare") === "1"
+  )
+    document.documentElement.setAttribute("data-catalog-compare", "");
   const library = await buildCodeCatalogLibrary();
   const origin = window.location.origin;
   const session = new CatalogPreviewSession(library, {

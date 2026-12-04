@@ -974,7 +974,11 @@ describe("EventCalendar의 기간 조회", () => {
     }
   });
   it("편집 폼의 부품은 palette 의 TextField · Checkbox · Button 과 같은 catalog 모양이다 (사용자 보고 2026-12-04)", async () => {
-    const { h } = await calendar("local");
+    const h = await openAdr280Preview(["EventCalendar", "TextField"]);
+    const paletteInput = h.view.container.querySelector<HTMLElement>(
+      ".react-aria-TextField .react-aria-Input",
+    )!;
+    expect(paletteInput).toBeTruthy();
     try {
       fireEvent.click(
         await h.view.findByRole("button", { name: "Create event" }),
@@ -983,25 +987,30 @@ describe("EventCalendar의 기간 조회", () => {
       expect(
         dialog.querySelectorAll(".react-aria-Label").length,
       ).toBeGreaterThan(0);
-      for (const label of dialog.querySelectorAll(".react-aria-Label"))
+      for (const label of dialog.querySelectorAll(
+        ".react-aria-TextField .react-aria-Label, .react-aria-DateField .react-aria-Label",
+      ))
         expect(
           label.parentElement!.classList.contains("react-aria-FieldLabel"),
         ).toBe(true);
       for (const input of dialog.querySelectorAll<HTMLElement>(
         ".react-aria-Input",
-      ))
-        expect(input.dataset).toMatchObject({ variant: "default", size: "M" });
+      )) {
+        expect(input.dataset.variant).toBe(paletteInput.dataset.variant);
+        expect(input.dataset.size).toBe(paletteInput.dataset.size);
+      }
       const allDay = dialog.querySelector<HTMLElement>(".react-aria-Checkbox")!;
       expect(allDay.dataset.size).toBe("M");
       expect(
         allDay.querySelector(".react-aria-CheckboxButton .checkbox"),
       ).not.toBeNull();
       expect(
-        [
-          ...dialog.querySelectorAll<HTMLElement>(
-            ".catalog-dialog-actions > button",
-          ),
-        ].map((button) => [button.textContent?.trim(), button.dataset.variant]),
+        within(dialog)
+          .getAllByRole("button")
+          .map((button) => [
+            button.textContent?.trim(),
+            button.dataset.variant,
+          ]),
       ).toEqual([
         ["Close", "secondary"],
         ["Save", "accent"],
@@ -1098,10 +1107,11 @@ describe("EventCalendar의 기간 조회", () => {
       fireEvent.click(
         await h.view.findByRole("button", { name: "Create event" }),
       );
-      await h.view.findByRole("dialog");
-      fireEvent.keyDown(document.activeElement ?? document.body, {
-        key: "Escape",
-      });
+      const form = await h.view.findByRole("dialog");
+      await waitFor(() =>
+        expect(form.contains(document.activeElement)).toBe(true),
+      );
+      fireEvent.keyDown(document.activeElement!, { key: "Escape" });
       await waitFor(() => expect(h.view.queryByRole("dialog")).toBeNull());
       expect(h.toasts).toEqual([]);
       fireEvent.click(h.view.getByRole("radio", { name: "Week" }));

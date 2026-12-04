@@ -6,7 +6,7 @@
 
 - 방향 (사용자 2026-12-04 「1번 ADR설계 내용부터 정리」): 코드가 그리는 화면도 palette 컴포넌트와 같은 catalog 경로로 그린다.
 - 분리 점검 4 질문은 본문 Status 에 있다 (ADR-315 · 320 · 323 이 선행, 323 breakdown F10 의 그리는 길만 대체).
-- 사용자 결정 (본문): 1 「고칠수있게」 · 2 「커밋먼저」 · 3 「다른 컴퍼넌트도 open칸을 두고있다 동일한 방식으로」 는 2026-12-04 확정. 4 (번들 몫) 는 Phase 0 끝에 묻고, 답이 오기 전에는 Phase 1 을 시작하지 않는다.
+- 사용자 결정 (본문): 1 「고칠수있게」 · 2 「커밋먼저」 · 3 「다른 컴퍼넌트도 open칸을 두고있다 동일한 방식으로」 는 2026-12-04 확정. 4 (번들 몫)는 Phase 0에서 사용자 선택 1로 확정했다. Builder 누적 순증 ≤ 1,448 B이다.
 - 12-04 의 하드코딩 수정 (`runtime/dialogParts.components.tsx` 와 그것을 쓰는 여섯 파일 · `Table.css` · 테스트 셋) 은 커밋 `f62fcc63a` 다 (사용자 결정 2 — Phase 0 기준선). 아래 줄 번호는 그 커밋 기준이다.
 
 ## 2. 인벤토리 — 화면별 부품과 대응할 원본
@@ -174,4 +174,105 @@ RAC 부품을 직접 import 하는 파일을 세 부류로 가른다.
 
 ## 9. Phase 결과
 
-(Phase 를 닫을 때 적는다.)
+### Phase 0 실측 (2026-12-04, G0 통과)
+
+- 사용자 결정 4는 선택 1이다. 기준 셸 `f796b932a`의 production initial은 Builder 1,743,552 B, Preview 198,158 B였다. 임시 수정 `f62fcc63a` 이후 Code 보기 변경을 포함한 수치다.
+- 실제 Publish 기준 문서에서 Gantt 추가·부모 선택·막대 편집·기간 달력, 일정 생성·하루 목록·상세, 열 메뉴·열 필터, 조건 값·필드 메뉴·비교 메뉴·조건 편집기, Cascader를 열었다. 14개 경로 각각 Chrome 1×·4×와 WebKit 1×에서 3회 측정했다. 스냅샷·focus·Tab·Escape·시간은 run의 `artifacts/baseline`에 있다. WebKit은 종료 시 ResizeObserver 진단 3건을 냈다. 이 측정은 전환 전 대조군이다.
+- P1. Chrome의 CDP IME로 ‘가다’ 중간에 ‘나’를 넣은 뒤 같은 input에 focus와 커서 2가 유지됐다. WebKit은 합성 이벤트와 실제 텍스트 삽입으로 같은 결과를 확인했다. 두 브라우저에서 ko-KR 날짜 1일→4일, 읽기 전용 변경 차단, 허용 후 5일·콜백 1회를 확인했다.
+- P2. 두 브라우저에서 부모 후보 0·1·200과 마지막 항목 키 선택, B 메뉴 열기→재정렬→B만 수정→B 삭제→C 닫힘을 확인했다. 실제 Select·MenuTrigger와 시제품의 행별 runtime 주소를 사용했다.
+- P3. TextField에만 type을 주면 자식 Input이 text였다. 실제 Input에도 실행 type 및 숫자 step을 전달한 뒤 숫자 −12·125·12.5, 양쪽 각각 한쪽이 빈 범위와 날짜 문자열이 Apply 후 다시 열어도 보존됐다. Chrome·WebKit에서 같은 Form을 연 뒤 날짜 입력의 방향키 네 번과 Tab의 값·포커스 이동을 기존 Publish와 대조했다.
+- P4. 시제품 Library에서 시간축·필터 조건을 바꾸면 해당 자리만 생겼다. 일반 Table 10개는 기준·시제품 모두 421 records, 열 이름 변경당 Rust solve 1회였다. 자리 판정 코드만 넣은 production Builder는 1,743,848 B(+296 B)였다. 이 수치에는 최종 원본과 제어 코드가 들어 있지 않다.
+- P5. 일반 모드에서 Design 패널의 Open 버튼으로 GanttNav, GanttView와 일반 시간축 Table, 일정 생성·읽기 전용 상세·빈 달력, 숫자 열 필터 세 비교 방식을 확인했다. 막대 편집의 첫 값은 각각 Project brief와 Plain table task였다. 읽기 전용 달력은 Project kickoff를 열고 빈 달력은 닫혔다. 숫자 필터는 입력 0·1·2개였고, 숨은 끝 칸을 Layers에서 선택해 바꾼 라벨이 between에서도 유지됐다. Canvas와 Publish의 실제 모달 사각형은 일치했고 열 필터 위치 차이는 0.43 CSS px 이내였다.
+- 비교 모드에서는 같은 문서의 Preview iframe도 첫 대상과 값을 표시했다. Layers에서 끝 칸을 고른 뒤 Design의 Label에 입력하면 iframe이 포커스를 가져가고 override가 생기지 않거나 일부 글자만 저장됐다. 마지막 재현에서는 선택 행이 그대로인 채 포커스가 `previewFrame`으로 이동했고, 입력한 `Upper limit` 대신 `UText Field`가 남았다. iframe에 편집 중 `inert`를 적용한 수리 시제품은 한 번에 값을 채웠을 때 저장됐으나, 실제 키를 연속 입력하고 Tab으로 확정하는 전체 재검증에서 실패했다. 이 변경은 적용을 해제했고 로컬 run에 패치를 남겼다.
+
+#### 화면별 기준선과 비용
+
+- 19개 열기 경로를 Chrome 1×·4×, WebKit 1×에서 각각 세 번 측정했다. 기존 14개에 저장된 필터, 조건 행 동작, 조건 비교, 행 고정, 셀 편집을 더했다. 총 171개 표본의 경로별 중앙값은 run의 `artifacts/baseline-medians.json`에 있다. Gantt 막대 편집은 각각 28.8·136.9·67.0ms, 열 필터는 219.2·362.5·151.0ms였다. 같은 화면에 놓은 팔레트 TextField의 Input은 18px·padding 0, 조건 값 대화상자의 직접 그린 Input은 32px·padding 5px 12px였다.
+- F8 추가 범위는 `eventCalendar.components`의 하루 목록 Popover·Dialog, `tableOperationsDom.components`의 열 메뉴와 행 고정 메뉴, `editableCell.components`의 Popover와 저장·취소 버튼이다. 셀의 편집 Form과 필드는 이미 원본이다. Cascader의 일반 행은 항목 원본에 연결되며, 하위 단계 컨테이너와 별도로 로딩·재시도 행이 있다. 실제 Chrome에서 자식 조회 500 후 재시도로 항목이 나타나는 경로를 확인했다. 재시도 행은 Phase 5 대상이다. 원본 renderer와 context·드래그·가상화 공급자는 열린 내용의 부품 목록에서 제외했다.
+- 기준 문서의 record는 646개였다. 일반 Table 10개 중 한 표에 시간축과 필터를 함께 켜면 기준 421개, 시제품 605개로 184개 늘었다. 같은 열 이름 편집당 Rust solve는 양쪽 1회였다. 이 값은 작은 시제품의 비용이며 완성된 대화상자 원본의 예산 승인 근거로 사용할 수 없다.
+- 자동화의 보조 캡처에서 초기 배치 중 막대 클릭이 열림으로 이어지지 않은 표본은 타임아웃으로 남겼다. 완료한 기준 표본의 시작점은 열린 내용을 요청한 pointerdown이다. WebKit의 한글 검사는 합성 조합 이벤트와 텍스트 입력을 사용했다.
+
+#### 첫 재검증과 수리
+
+| 측정 대상                                                                               | Builder initial gzip |
+| --------------------------------------------------------------------------------------- | -------------------: |
+| 실행 전 production 기준선                                                               |          1,743,552 B |
+| 대상을 즉시 계산한 시제품                                                               |          1,756,547 B |
+| 열린 본문에서만 대상 코드를 요청하고 열 위치를 보정한 중간 시제품                       |          1,744,744 B |
+| 열 필터 위치 코드 지연 로드·대상 계산 공유·비교 모드 입력 수리까지 포함한 재검증 시제품 |          1,745,242 B |
+| 현재 작업 트리의 일반 제품 빌드 (시제품 원본 미등록·실패한 포커스 처리 제외)            |          1,744,494 B |
+
+실패한 비교 모드 포커스 수리를 제외한 같은 시제품도 다시 빌드했다. Builder initial은 **1,745,147 B**로 상한보다 147 B 컸다. 저장소에 남긴 재현용 Vite 설정으로도 1,745,135 B(+135 B 초과)였다. 그 사이 HEAD에 추가된 `6eb3dc922`의 변경 파일은 ADR-334 문서뿐이었다.
+
+결정 4의 상한은 1,745,000 B이다. 재검증 시제품은 기준선 대비 +1,690 B, 절대 상한 대비 +242 B였다. 현재 일반 제품 빌드의 Preview initial은 198,157 B였다. 비교 모드 입력과 시제품의 누적 번들이 §6의 재검증 기준을 충족하지 못해 G0를 보류한다. 재개 판정에는 같은 문서의 연속 키 입력 후 원본 override 보존과 시제품 원본을 실은 production 빌드의 상한 통과가 모두 필요하다. Phase 1~7, contract 승격, 기존 대화상자 삭제는 미실행이다.
+
+비교 모드 재현은 `apps/builder/scripts/adr332-open-live.mjs`의 기본 경로다. 같은 스크립트의 `--canvas-only`가 일반 모드 대조군이다. 시제품 번들은 저장소 루트에서 `pnpm -F @composition/builder exec vite build --config scripts/adr332-prototype-build.config.mts --manifest --outDir /tmp/composition-adr332-g0-repro`로 생성하고 `adr209-bundle-closure.mjs`의 `index.html` initial gzip으로 판정한다.
+
+#### G0 통과
+
+React Aria의 FocusScope와 Dialog가 비교 iframe이 포커스를 잃은 뒤 수행하는 자동 복구를 해당 iframe에서만 제한했다. Chrome과 WebKit에서 Layers의 숨은 값 칸에 키보드로 `Upper limit` 전체를 입력하고 Tab으로 확정한 뒤, between에서 같은 원본 라벨을 확인했다. 두 브라우저 모두 모달 안을 클릭하고 Tab을 누르면 다음 컨트롤이 모달 안에서 포커스를 받았다. 9개 저장 Open 상태의 Publish·Preview 입력값과 Canvas·Publish 배치를 대조했다. 빈 달력은 세 표면에서 닫혔다.
+
+시제품과 같은 원본 생성 경로를 사용한 production 빌드에서 Builder initial은 **1,744,990 B**였다. 기준 대비 +1,438 B, 절대 상한까지 10 B다. 대상 데이터 해석을 열린 대화상자의 lazy 모듈로 옮기고, primitive와 composite가 가리키는 실제 대화상자 층을 한 함수로 찾는다. run의 `artifacts/surface-bundle.json`, `artifacts/compare-interaction/p5-builder.json`, `artifacts/webkit-compare/p5-builder.json`에 결과가 있다.
+
+실행 기록은 로컬 `.agent/runs/20261204-133442-adr-332-phase-0-7/`에 있다.
+
+### Phase 1 (G1 통과)
+
+Gantt 툴바를 공용 부품 제어로 옮겼다. 안쪽 소유자가 처리하지 않는 부품은 바깥 소유자가 받는다. 필드의 값과 권한은 locale provider 안의 RAC 필드에서 결합한다. 같은 문서의 일반 필드와 원본 이벤트는 기존 handler 합성을 사용한다. GanttNav가 조작하는 자리는 Library template에서 고정한다. 원본 잠금 전후에 Delete 거절, desktop 숨기기, Undo, 작성한 라벨 보존을 workspace 명령으로 확인했다.
+
+Chrome·WebKit에서 변경 전후 툴바의 접근성 트리와 기간 변경·줌·추가·닫기 결과가 일치했다. 같은 필드에서 한글 중간 삽입과 ko-KR 날짜 대상 교체·권한·콜백 1회를 재검증했고, 소유자 연결을 제거하면 제목 초깃값과 날짜가 사라졌다. Gantt와 조건부 부품 관련 44건, 구조·원본 잠금·필드 출처 25건을 검증했다. 툴바에 필요한 번역과 지연 로드 대화상자의 번역을 분리한 뒤 시제품 포함 Builder initial은 1,744,027 B (G0 대비 −963 B)였다. 상세 결과는 run의 `artifacts/g1-*`에 있다.
+
+### Phase 2 (G2 통과)
+
+contract 97에서 GanttNav의 작업 추가와 두 시간축 표가 공유하는 편집기 원본을 제품 Library에 등록했다. 구버전(96) 거절과 신버전 열기를 확인했다. Chrome과 WebKit에서 같은 contract 97 문서를 Publish에 열어 한글 제목, 상위 작업, 색상을 저장하고 다시 열었다. GanttView와 일반 시간축 Table의 선택한 막대를 수정한 뒤 같은 표의 빈 칸에서 새 일정을 만들었다. 각 제목이 해당 표에 딱 한 번 나타났다. 일반 표 10개는 421 records이고 열 이름 변경당 Rust solve는 1회다.
+
+색상 키가 다른 Accent와 Informative는 같은 RGB를 쓸 수 있다. RAC ColorSwatchPicker는 두 항목을 같은 키로 읽어 열기에 실패했다. ListBoxItem은 저장할 의미 키로 선택하고 ColorSwatch는 색상 표시를 맡는다. 실제 원본에 색상 행을 한 번 두고 후보별로 그렸다.
+
+| 경로           | Chrome 1× 기준 → 현재 | Chrome 4× 기준 → 현재 | WebKit 기준 → 현재 |
+| -------------- | --------------------- | --------------------- | ------------------ |
+| 작업 추가      | 25.6 → 38.4 ms        | 94.7 → 138.4 ms       | 63 → 76 ms         |
+| 작업 편집      | 28.8 → 41.9 ms        | 136.9 → 157.4 ms      | 67 → 76 ms         |
+| 상위 작업 목록 | 35.8 → 35.5 ms        | 68.3 → 71.7 ms        | 37 → 45 ms         |
+| 기간 달력      | 37.1 → 32.5 ms        | 95.0 → 97.2 ms        | 47 → 60 ms         |
+
+production Publish에서 조건마다 3회 측정했다. 부모 선택 목록은 원본 행을 한 번 구독하고 각 항목에는 고유 키와 라벨을 전달한다. 전환 전 접근성 트리를 보존했고 열기 12개 조건이 G0의 1.5배 이내다. 작업 추가는 Chrome 4×에서 이전 수리판 146.8 ms에서 138.4 ms로 줄었다.
+
+Chrome·WebKit의 네 경로 모두 이전 제품과 접근성 트리가 일치했다. 기간 달력에서 Tab은 이전 달 버튼으로, 작업 추가에서 Esc는 원래 버튼으로 이동했다. 두 종류의 표에서 Enter로 제목을 저장하고 빈 칸에서 일정을 생성했다. Chrome에서 동작 줄 크기와 닫기 버튼 variant를 바꾸자 높이가 32 px에서 48 px로 바뀌었다. 두 설정 모두 같은 화면의 팔레트 버튼과 크기·글꼴·여백·색이 일치했다.
+
+Builder initial은 1,744,898 B(상한 1,745,000 B), Preview는 198,156 B다. 인접 테스트 47건과 preflight가 통과했다. 실행 근거는 run의 `artifacts/g2-rows-medians.json`, `g2-rows-crud.log`, `g2-rows-bundle.json`, `g2-stable-preflight.log`에 있다.
+
+### Phase 3 (G3 통과)
+
+EventCalendar가 원본 Modal 하나로 생성·편집·읽기 전용 상세를 연다. 제목·자원·종일·시작·끝과 동작 버튼을 편집할 수 있다. 같은 contract 97에서 G2 때 저장한 문서와 G3 달력을 각각 Chrome과 WebKit의 production Publish로 열었다. 두 문서에서 일정 생성·종일 전환·수정·삭제를 확인했다. 읽기 전용 일정은 상세와 닫기만 제공했다. ko-KR의 연·월·일 순서, 방향키로 일 변경, 다른 일정으로 전환한 뒤 일 값이 23으로 갱신되는 것을 확인했다.
+
+생성·기존 일정 상세·하루 목록의 접근성 트리와 Tab·Esc 포커스는 G0와 일치한다. 세 경로 모두 브라우저별 3회 중앙값이 G0의 1.5배 이내였다.
+
+| 경로           | Chrome 1×       | Chrome 4×        | WebKit      |
+| -------------- | --------------- | ---------------- | ----------- |
+| 일정 생성      | 336.7 → 35.9 ms | 401.3 → 177.7 ms | 375 → 85 ms |
+| 기존 일정 상세 | 336.7 → 37.4 ms | 363.2 → 101.3 ms | 336 → 37 ms |
+| 하루 목록      | 24.2 → 25.3 ms  | 93.7 → 96.8 ms   | 65 → 66 ms  |
+
+제목 입력과 라벨의 글꼴·색·높이·여백·모서리가 같은 문서의 팔레트 TextField와 일치했다. Builder initial은 1,743,212 B, Preview는 198,156 B였다. 읽기 전용·필드별 권한·쓰기 실패 재시도·복합 키 삭제는 인접 테스트로 확인했다. 검증 기록은 run의 `artifacts/g3-release-medians.json`, `g3-crud.log`, `g3-prior-doc.log`, `g3-form-release-unit.log`, `g3-owner-unit.log`에 있다.
+
+### Phase 4 (G4 보류)
+
+production Publish에서 열 필터를 처음 열 때까지 걸린 시간을 같은 조건으로 3회씩 재측정했다. 닫힌 필터 본문의 생성을 열 때까지 미루고, 열 때 갱신하는 범위를 해당 필터로 좁힌 뒤에도 세 조건 모두 G0의 1.5배를 넘었다. §6의 비용 기준에 따라 G4를 보류했다. G5–G7은 미착수다.
+
+| 조건      | G0 중앙값 | 허용 상한 | G4 재측정 중앙값 |
+| --------- | --------: | --------: | ---------------: |
+| Chrome 1× |  219.2 ms |  328.8 ms |         432.7 ms |
+| Chrome 4× |  362.5 ms | 543.75 ms |         808.3 ms |
+| WebKit    |    151 ms |  226.5 ms |           470 ms |
+
+Chrome과 WebKit에서 음수·소수·한쪽 범위·값 존재 조건·날짜를 적용하고 다시 열어 확인했다. 접근성 트리, Tab 이동, Esc 후 포커스 복귀가 G0와 일치했다. 일반 표 10개의 record는 421개였고, 기능을 켠 조건에서는 닫힌 본문 생성을 미룬 뒤 804개에서 605개로 줄었다. 5,000행 × 20열 가상 표에서 열 메뉴를 양쪽에 켜고 열 이름을 네 번 바꿨다. 필터를 끄고 켰을 때 Rust 방문 수는 매회 각각 46이었고 resolver 방문 수는 1,274에서 1,275로 늘었다. Builder initial은 1,744,372 B로 상한 1,745,000 B 이내였다.
+
+실측은 run의 `artifacts/g4-region-medians.json`, `g4-region-crud.log`, `g4-region-bundle.json`, `g4-large-menu-edit.log`에 있다.
+
+### 기능 구현과 성능 최적화 순서 변경
+
+2026-12-04 사용자 결정 「보류 조건이라도 완료까지 진행해 완료후 최적화 진행해」에 따라 G4의 첫 열기 실측을 보존하고 G5에 착수했다. G5–G7 기능 검증 뒤 같은 조건으로 G4를 최적화하고 HC3를 판정한다.
+
+### Phase 5 중간 검증
+
+기존 contract 97 문서를 production Publish로 열어 Chrome 1×·4× 및 WebKit에서 저장된 필터, 비교 메뉴, 값 편집기, 조건 편집기와 행 동작 메뉴가 열리는 것을 확인했다. 같은 세 조건에서 달력 하루 목록과 기존 일정 상세도 열렸다. 필터·조건 편집기·달력 인접 테스트 57개가 통과했다. G5 전체의 재정렬·삭제 후 행 상태, 나머지 표·Cascader 경로와 G6·G7은 후속 검증 대상이다. 사용자는 이전 파일을 새 경로 검증 후 삭제하도록 승인했다.

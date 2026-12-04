@@ -1,7 +1,9 @@
 import type {
   CatalogEntry,
   CatalogLibrary,
+  CatalogReader,
   DefinitionOverrideEntry,
+  EditTarget,
   EntryId,
   LibraryDefinition,
   LibraryDefinitionId,
@@ -84,6 +86,64 @@ class OverlayMap<K, V> implements ReadonlyMap<K, V> {
 
 const BASE = Symbol("catalogBaseLibrary");
 
+const originalParts = new WeakMap<
+  CatalogLibrary,
+  ReadonlyMap<string, string>
+>();
+
+/** A fork changes document addresses. Its controls still use the original part identity. */
+export function catalogPartSource(library: CatalogLibrary, id: string): string {
+  return originalParts.get(library)?.get(id) ?? id;
+}
+
+/** A filled library slot may already have owned children. Its fixed positions retain their source. */
+export function catalogOwnedPartSource(
+  reader: CatalogReader,
+  id: string,
+): string {
+  const source = catalogPartSource(reader.library, id);
+  if (source !== id || !id.startsWith("project:node:")) return source;
+  const entry = reader.getEntry(id);
+  if (entry?.kind !== "node") return id;
+  if (entry.fixedPartOf) return entry.fixedPartOf;
+  const owner = reader.getEntry(reader.ownerOf(id) ?? "");
+  if (owner?.kind !== "node") return id;
+  for (const fill of owner.descendantOverrides) {
+    if (fill.kind !== "fillSlot") continue;
+    const index = fill.childIds.indexOf(entry.id);
+    if (index === -1) continue;
+    const host = fill.address.instances.at(-1);
+    const slot = reader.library.templates
+      .get(host as LibraryTemplateId)
+      ?.slotFills?.find(
+        (item) =>
+          item.templatePath.length === fill.address.templatePath.length &&
+          item.templatePath.every(
+            (step, i) => step === fill.address.templatePath[i],
+          ),
+      );
+    if (slot?.childIds.length !== fill.childIds.length) continue;
+    const original = reader.library.templates.get(slot.childIds[index]!);
+    if (original?.fixedPart && original.definitionId === entry.definitionId)
+      return original.id;
+  }
+  return id;
+}
+
+export function catalogFixedPart(
+  reader: CatalogReader,
+  target: EditTarget,
+): boolean {
+  const id =
+    target.kind === "node" ? target.id : target.address.templatePath.at(-1);
+  return (
+    !!id &&
+    reader.library.templates.get(
+      catalogOwnedPartSource(reader, id) as LibraryTemplateId,
+    )?.fixedPart === true
+  );
+}
+
 /** The code library under a forked view (the view itself is not one). */
 export function catalogBaseLibrary(library: CatalogLibrary): CatalogLibrary {
   return (library as { [BASE]?: CatalogLibrary })[BASE] ?? library;
@@ -143,10 +203,15 @@ export function forkedCatalogLibrary(
       ...(fills ? { slotFills: fills } : {}),
     });
   }
-  return {
+  const view = {
     ...base,
     definitions: new OverlayMap(base.definitions, definitions),
     templates: new OverlayMap(base.templates, templates),
     [BASE]: base,
   } as CatalogLibrary;
+  originalParts.set(
+    view,
+    new Map([...copyOf].map(([source, copy]) => [copy, source])),
+  );
+  return view;
 }

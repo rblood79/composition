@@ -80,7 +80,7 @@ export interface CatalogColumnMenu {
   readonly items?: () => readonly CatalogColumnMenuItem[];
   readonly run?: (id: CatalogColumnMenuItemId) => void;
   /** ADR-315 Phase 4 증분 4c — 「Filter…」 opens the dialog on this (absent: no session). */
-  readonly filter?: CatalogColumnFilterAccess;
+  readonly openFilter?: (anchor: string) => void;
   /** S2 `menuItems` (§9.2) — the Column's own MenuItem elements, after the Table's items. */
   readonly authorItems?: readonly ReactElement[];
 }
@@ -126,7 +126,7 @@ export function catalogColumnChildren(
     readonly menuItems?: () => readonly CatalogColumnMenuItem[];
     readonly runMenu?: (id: CatalogColumnMenuItemId) => void;
     /** ADR-315 Phase 4 증분 4c — the session's filter dialog access (`CatalogColumnMenu.filter`). */
-    readonly filter?: CatalogColumnFilterAccess;
+    readonly openFilter?: (anchor: string) => void;
     /** S2 `menuItems` (§9.2) — the Column's own MenuItem elements (`CatalogColumnMenu.authorItems`). */
     readonly authorItems?: readonly ReactElement[];
     readonly writesTracks: boolean;
@@ -170,7 +170,9 @@ export function catalogColumnChildren(
                 ...(options.menuItems && options.runMenu
                   ? { items: options.menuItems, run: options.runMenu }
                   : {}),
-                ...(options.filter ? { filter: options.filter } : {}),
+                ...(options.openFilter
+                  ? { openFilter: options.openFilter }
+                  : {}),
                 ...(options.authorItems
                   ? { authorItems: options.authorItems }
                   : {}),

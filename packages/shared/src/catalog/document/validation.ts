@@ -2034,6 +2034,7 @@ export function validateCatalogEntry(value: unknown): CatalogEntry {
           "visual",
           "sizing",
           "stateRules",
+          "fixedPartOf",
           "descendantOverrides",
           "binding",
           "repeat",
@@ -2075,6 +2076,8 @@ export function validateCatalogEntry(value: unknown): CatalogEntry {
         )
           invalid("ROW_DISPLAY", "entry.rowDisplay");
       }
+      if (item.fixedPartOf !== undefined)
+        id(item.fixedPartOf, "lib:template:", "entry.fixedPartOf");
       if (item.pagesOf !== undefined)
         id(item.pagesOf, "project:node:", "entry.pagesOf");
       if (item.columnsOf !== undefined)
@@ -3124,6 +3127,7 @@ export function validateLibraryTemplate(value: unknown): LibraryTemplateNode {
     [
       "id",
       "definitionId",
+      "fixedPart",
       "children",
       "props",
       "localizedProps",
@@ -3142,6 +3146,8 @@ export function validateLibraryTemplate(value: unknown): LibraryTemplateNode {
     ],
     "library.template",
   );
+  if (item.fixedPart !== undefined && item.fixedPart !== true)
+    invalid("FIXED_PART_TRUE", "library.template.fixedPart");
   if (item.localizedProps !== undefined) {
     const at = "library.template.localizedProps";
     const props = object(item.props, "library.template.props");

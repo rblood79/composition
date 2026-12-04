@@ -1597,6 +1597,7 @@ export function catalogHiddenAtRest(
   )
     return true;
   if (
+    node.props.catalogDialogHidden === true ||
     catalogAbsentByValue(node) ||
     catalogFieldLabelPartsHidden(node, get, typeOf) ||
     catalogFieldLabelRowAbsent(node, get, typeOf) ||

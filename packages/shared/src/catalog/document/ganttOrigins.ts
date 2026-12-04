@@ -1,4 +1,10 @@
 import {
+  ganttDialogParts,
+  ganttEditorId,
+  ganttEditorTemplate,
+  ganttEditorSlot,
+} from "./ganttDialogOrigins";
+import {
   GANTT_GROUP_ID,
   GANTT_VIEW_ID,
   GANTT_NAV_ID,
@@ -13,7 +19,7 @@ export {
   GANTT_NAV_TEMPLATE,
   ganttNavPart,
 } from "./ganttIdentity";
-import { ganttWords } from "./ganttLabels";
+import { ganttNavWords } from "./ganttNavLabels";
 import { TABLE_TIMELINE_SCALES } from "../runtime/tableState";
 import type { LibraryDefinition, LibraryTemplateNode } from "./types";
 
@@ -33,6 +39,12 @@ export const GANTT_DEFINITION: LibraryDefinition = {
 };
 
 export const GANTT_GROUP_DEFINITIONS: readonly LibraryDefinition[] = [
+  {
+    ...GANTT_DEFINITION,
+    id: ganttEditorId,
+    name: "Task editor",
+    templateRootId: ganttEditorTemplate,
+  },
   {
     ...GANTT_DEFINITION,
     id: GANTT_GROUP_ID,
@@ -116,7 +128,7 @@ function part(
     visual: {},
   };
 }
-type Word = keyof typeof ganttWords.en;
+type Word = keyof typeof ganttNavWords.en;
 const navId = (key: string) => `${GANTT_NAV_TEMPLATE}__${key}` as const;
 function navPart(
   key: string,
@@ -129,9 +141,9 @@ function navPart(
     id: navId(key),
     definitionId: `lib:definition:${type}`,
     children: children.map(navId),
-    props: { ...props, ...(word ? { children: ganttWords.en[word] } : {}) },
+    props: { ...props, ...(word ? { children: ganttNavWords.en[word] } : {}) },
     ...(word
-      ? { localizedProps: { children: { ko: ganttWords.ko[word] } } }
+      ? { localizedProps: { children: { ko: ganttNavWords.ko[word] } } }
       : {}),
     visual: {},
   };
@@ -145,16 +157,20 @@ function navButton(
   word?: Word,
 ): LibraryTemplateNode {
   return {
+    fixedPart: true,
     ...navPart(key, "origin-component-actionbutton", [], {
       icon: icon ?? "",
-      label: word ? ganttWords.en[word] : "",
+      label: word ? ganttNavWords.en[word] : "",
     }),
-    ...(word ? { localizedProps: { label: { ko: ganttWords.ko[word] } } } : {}),
+    ...(word
+      ? { localizedProps: { label: { ko: ganttNavWords.ko[word] } } }
+      : {}),
   };
 }
 const navParts: LibraryTemplateNode[] = [
   navButton("today", undefined, "today"),
   {
+    fixedPart: true,
     ...navPart("scale", "type-Select", ["scale-button", "scale-popover"], {
       placeholder: "Time scale",
       defaultValue: "week",
@@ -203,6 +219,7 @@ const navParts: LibraryTemplateNode[] = [
     props: { icon: "chevron-right", label: "", isQuiet: true },
   },
   {
+    fixedPart: true,
     ...navPart("period", "type-CalendarHeading"),
     visual: { width: 128 },
     layout: { flexShrink: "0" },
@@ -241,7 +258,7 @@ export const GANTT_GROUP_PARTS = [
       "period-header",
       "minus",
       "plus",
-      "addTask",
+      "create",
     ].map(navId),
     props: { orientation: "horizontal" },
     // (The Toolbar rule lays it out — flex · centre · S2 group gap, its orientation · density blocks;
@@ -298,11 +315,14 @@ function taskTemplates(task: SampleTask): LibraryTemplateNode[] {
 export const GANTT_TEMPLATES: readonly LibraryTemplateNode[] = [
   ...GANTT_GROUP_PARTS,
   ...navParts,
+  ...ganttDialogParts,
+  ganttEditorSlot(root),
   {
     ...part("", "Table", { selectionMode: "none" }, [
       "header",
       "body",
       "empty-state",
+      "task-editor",
     ]),
     // (The Gantt's own default — its parent's width, as tall as its rows: user decision 2026-12-03.)
     visual: { width: "100%", height: "fit-content" },

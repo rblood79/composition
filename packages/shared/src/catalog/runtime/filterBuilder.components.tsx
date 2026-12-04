@@ -18,7 +18,8 @@ import {
   type ReactNode,
 } from "react";
 import type { Key } from "react-aria-components";
-import { Button } from "react-aria-components/Button";
+import { FilterBuilderPart } from "./filterBuilderPart";
+import { FilterMenuOrigin } from "./filterMenuOrigin.components";
 import { Collection } from "react-aria-components/Collection";
 import {
   Menu,
@@ -27,7 +28,6 @@ import {
   SubmenuTrigger,
 } from "react-aria-components/Menu";
 import { Popover } from "react-aria-components/Popover";
-import { Tree, TreeItem, TreeItemContent } from "react-aria-components/Tree";
 import { useDragAndDrop } from "react-aria-components/useDragAndDrop";
 import type { ViewCondition, ViewConditionGroup } from "../document/types";
 import {
@@ -64,27 +64,6 @@ import {
   type CatalogFilterDropPosition,
 } from "./filterTreeEdit";
 import { catalogFilterValueText, catalogFilterWords } from "./filterWording";
-import { catalogLucideGlyph } from "./lucideGlyph";
-
-const ROW_STYLE = {
-  display: "flex",
-  alignItems: "center",
-  gap: 4,
-  minHeight: 32,
-} as const;
-const GLYPH = { width: 16, height: 16 } as const;
-/**
- * The builder's buttons are drawn as the bar's own buttons are: the catalog's quiet ActionButton
- * (its generated rule — `.react-aria-ActionButton[data-quiet]`, size S), not the Button's fill.
- */
-const QUIET = {
-  className: "react-aria-ActionButton",
-  "data-variant": "default",
-  "data-quiet": "",
-  "data-size": "S",
-} as const;
-/** A row's indent per level (the root's items are level 1). */
-const INDENT = 20;
 
 const isGroup = (item: Item): item is ViewConditionGroup => "items" in item;
 const groupIds = (items: readonly Item[]): string[] =>
@@ -92,7 +71,11 @@ const groupIds = (items: readonly Item[]): string[] =>
     isGroup(item) ? [item.id, ...groupIds(item.items)] : [],
   );
 
-export default function CatalogFilterBuilder(): ReactNode {
+export default function CatalogFilterBuilder({
+  overlay,
+}: {
+  overlay: boolean;
+}): ReactNode {
   const run = useContext(BarRunContext)!;
   const tree = useScopeTree(run.access);
   const items = useMemo(() => tree?.items ?? [], [tree]);
@@ -150,48 +133,62 @@ export default function CatalogFilterBuilder(): ReactNode {
       return next !== undefined;
     };
   const context = { run, fields, groups, tree, write };
-  return (
-    <FilterPlaceContext.Provider value="builder">
-      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        {items.length ? (
-          <Tree
-            aria-label={run.strings.conditions}
-            items={items}
-            expandedKeys={expanded}
-            onExpandedChange={(keys) =>
+  const body = (
+    <FilterBuilderPart name="body">
+      {items.length ? (
+        <FilterBuilderPart
+          name="tree"
+          props={{
+            "aria-label": run.strings.conditions,
+            items,
+            expandedKeys: expanded,
+            onExpandedChange: (keys: Set<Key>) =>
               setCollapsed(
                 new Set(groupIds(items).filter((id) => !keys.has(id))),
-              )
-            }
-            dragAndDropHooks={dragAndDropHooks}
+              ),
+            dragAndDropHooks,
             // (A row's menus read the tree · the group judgment · the fields: rows whose item did
             //  not change draw again when these do.)
-            dependencies={[tree, groups, fields]}
-          >
-            {function row(item: Item): ReactElement {
-              return (
-                <BuilderRow key={item.id} item={item} {...context}>
-                  {isGroup(item) ? (
-                    <Collection items={item.items}>{row}</Collection>
-                  ) : null}
-                </BuilderRow>
-              );
-            }}
-          </Tree>
-        ) : null}
-        <div style={{ display: "flex", gap: 8 }}>
+            dependencies: [tree, groups, fields],
+          }}
+        >
+          {function row(item: Item): ReactElement {
+            return (
+              <BuilderRow key={item.id} item={item} {...context}>
+                {isGroup(item) ? (
+                  <Collection items={item.items}>{row}</Collection>
+                ) : null}
+              </BuilderRow>
+            );
+          }}
+        </FilterBuilderPart>
+      ) : null}
+      <FilterBuilderPart name="actions">
+        <FieldMenu
+          trigger={<FilterBuilderPart name="add" />}
+          add={added(undefined, false)}
+        />
+        {groups ? (
           <FieldMenu
-            trigger={<Button {...QUIET}>{run.strings.addCondition}</Button>}
-            add={added(undefined, false)}
+            trigger={<FilterBuilderPart name="addgroup" />}
+            add={added(undefined, true)}
           />
-          {groups ? (
-            <FieldMenu
-              trigger={<Button {...QUIET}>{run.strings.addGroup}</Button>}
-              add={added(undefined, true)}
-            />
-          ) : null}
-        </div>
-      </div>
+        ) : null}
+      </FilterBuilderPart>
+    </FilterBuilderPart>
+  );
+  return (
+    <FilterPlaceContext.Provider value="builder">
+      {overlay ? (
+        <FilterBuilderPart name="">
+          <FilterBuilderPart name="dialog">
+            <FilterBuilderPart name="title" />
+            {body}
+          </FilterBuilderPart>
+        </FilterBuilderPart>
+      ) : (
+        body
+      )}
     </FilterPlaceContext.Provider>
   );
 }
@@ -231,114 +228,100 @@ function BuilderRow({
         .join(" ")
     : `${run.strings.conditions} ${item.op === "and" ? run.strings.and : run.strings.or}`;
   return (
-    <TreeItem
-      id={item.id}
-      textValue={label}
-      style={({ level }) => ({
-        paddingInlineStart: (level - 1) * INDENT,
-        opacity: off ? 0.55 : undefined,
-      })}
-    >
-      <TreeItemContent>
-        {({ isExpanded }) => (
-          <div style={ROW_STYLE}>
-            <Button slot="drag" {...QUIET}>
-              {catalogLucideGlyph("grip-vertical", GLYPH)}
-            </Button>
-            {isGroup(item) ? (
-              <>
-                <Button slot="chevron" {...QUIET}>
-                  {catalogLucideGlyph(
-                    isExpanded ? "chevron-down" : "chevron-right",
-                    GLYPH,
-                  )}
-                </Button>
-                {groups ? (
-                  <Button
-                    {...QUIET}
-                    onPress={() =>
-                      write(catalogFilterSwitched(run.access.tree(), item.id))
-                    }
-                  >
-                    {item.op === "and" ? run.strings.and : run.strings.or}
-                  </Button>
-                ) : null}
-                <GroupMenu
-                  group={item}
-                  run={run}
-                  fields={fields}
-                  groups={groups}
-                  tree={tree}
-                  write={write}
-                  at={at}
+    <FilterBuilderPart name="row" props={{ id: item.id, textValue: label }}>
+      <FilterBuilderPart name="content">
+        <FilterBuilderPart name="rowline">
+          <FilterBuilderPart name="drag" />
+          {isGroup(item) ? (
+            <>
+              <FilterBuilderPart name="expand" />
+              {groups ? (
+                <FilterBuilderPart
+                  name="groupop"
+                  label={item.op === "and" ? run.strings.and : run.strings.or}
+                  onPress={() =>
+                    write(catalogFilterSwitched(run.access.tree(), item.id))
+                  }
                 />
-              </>
-            ) : (
-              <>
-                <FieldMenu
-                  trigger={<Button {...QUIET}>{field?.label ?? ""}</Button>}
-                  add={(next) => {
-                    // (Another field: its start comparison, the value kept only while it means
-                    //  the same — §5.5.)
-                    at(() => [
-                      {
-                        ...next,
-                        id: item.id,
-                        ...(off ? { enabled: false } : {}),
-                        ...valueFor(condition!, next.op),
-                      },
-                    ]);
-                    return false;
-                  }}
-                />
-                <ComparisonMenu
+              ) : null}
+              <GroupMenu
+                group={item}
+                run={run}
+                fields={fields}
+                groups={groups}
+                tree={tree}
+                write={write}
+                at={at}
+              />
+            </>
+          ) : (
+            <>
+              <FieldMenu
+                trigger={
+                  <FilterBuilderPart name="field" label={field?.label ?? ""} />
+                }
+                add={(next) => {
+                  // (Another field: its start comparison, the value kept only while it means
+                  //  the same — §5.5.)
+                  at(() => [
+                    {
+                      ...next,
+                      id: item.id,
+                      ...(off ? { enabled: false } : {}),
+                      ...valueFor(condition!, next.op),
+                    },
+                  ]);
+                  return false;
+                }}
+              />
+              <ComparisonMenu
+                condition={condition!}
+                trigger={
+                  <FilterBuilderPart
+                    name="comparison"
+                    label={words.ops[condition!.op]}
+                  />
+                }
+                write={at}
+              />
+              {condition!.op === "exists" ||
+              condition!.op === "notExists" ? null : (
+                <ValueEditor
                   condition={condition!}
                   trigger={
-                    <Button {...QUIET}>{words.ops[condition!.op]}</Button>
-                  }
-                  write={at}
-                />
-                {condition!.op === "exists" ||
-                condition!.op === "notExists" ? null : (
-                  <ValueEditor
-                    condition={condition!}
-                    trigger={
-                      <Button {...QUIET}>
-                        {catalogFilterValueText(
+                    <FilterBuilderPart
+                      name="value"
+                      label={
+                        catalogFilterValueText(
                           condition!,
                           words,
                           field?.kind,
-                        ) ||
-                          words.unset}
-                      </Button>
-                    }
-                    write={at}
-                  />
-                )}
-                <RowMenu
-                  item={item}
-                  run={run}
-                  groups={groups}
-                  tree={tree}
-                  write={write}
-                  at={at}
+                        ) || words.unset
+                      }
+                    />
+                  }
+                  write={at}
                 />
-              </>
-            )}
-          </div>
-        )}
-      </TreeItemContent>
+              )}
+              <RowMenu
+                item={item}
+                run={run}
+                groups={groups}
+                tree={tree}
+                write={write}
+                at={at}
+              />
+            </>
+          )}
+        </FilterBuilderPart>
+      </FilterBuilderPart>
       {children}
-    </TreeItem>
+    </FilterBuilderPart>
   );
 }
 
 function MenuButton({ name }: { name: string }): ReactElement {
-  return (
-    <Button aria-label={name} {...QUIET}>
-      {catalogLucideGlyph("ellipsis", GLYPH)}
-    </Button>
-  );
+  return <FilterBuilderPart name="rowactions" props={{ "aria-label": name }} />;
 }
 
 /** The moves of a row's menu (the items its group's order allows). */
@@ -346,19 +329,15 @@ function moveItems(
   tree: ViewConditionGroup | undefined,
   id: string,
   run: BarRun,
-): ReactNode[] {
+) {
   return [
-    catalogFilterShifted(tree, id, -1) !== undefined ? (
-      <MenuItem key="up" id="up">
-        {run.strings.moveUp}
-      </MenuItem>
-    ) : null,
-    catalogFilterShifted(tree, id, 1) !== undefined ? (
-      <MenuItem key="down" id="down">
-        {run.strings.moveDown}
-      </MenuItem>
-    ) : null,
-  ].filter(Boolean);
+    ...(catalogFilterShifted(tree, id, -1) !== undefined
+      ? [{ id: "up", label: run.strings.moveUp }]
+      : []),
+    ...(catalogFilterShifted(tree, id, 1) !== undefined
+      ? [{ id: "down", label: run.strings.moveDown }]
+      : []),
+  ];
 }
 
 function RowMenu({
@@ -382,35 +361,34 @@ function RowMenu({
   return (
     <MenuTrigger>
       <MenuButton name={run.strings.actions} />
-      <Popover placement="bottom end">
-        <Menu
-          aria-label={run.strings.actions}
-          onAction={(key) => {
-            const now = run.access.tree();
-            if (key === "duplicate") at((self) => [self, renewed(self)]);
-            else if (key === "toggle")
-              at(() => {
-                const { enabled: _e, ...rest } = item;
-                return [off ? rest : { ...rest, enabled: false }];
-              });
-            else if (key === "wrap")
-              write(catalogFilterWrapped(now, item.id, newId()));
-            else if (key === "up")
-              write(catalogFilterShifted(now, item.id, -1));
-            else if (key === "down")
-              write(catalogFilterShifted(now, item.id, 1));
-            else if (key === "delete") at(() => []);
-          }}
-        >
-          <MenuItem id="duplicate">{run.strings.duplicate}</MenuItem>
-          <MenuItem id="toggle">
-            {off ? run.strings.turnOn : run.strings.turnOff}
-          </MenuItem>
-          {wrap ? <MenuItem id="wrap">{run.strings.group}</MenuItem> : null}
-          {moveItems(tree, item.id, run)}
-          <MenuItem id="delete">{run.strings.remove}</MenuItem>
-        </Menu>
-      </Popover>
+      <FilterMenuOrigin
+        name="rowmenu"
+        label={run.strings.actions}
+        options={[
+          { id: "duplicate", label: run.strings.duplicate },
+          {
+            id: "toggle",
+            label: off ? run.strings.turnOn : run.strings.turnOff,
+          },
+          ...(wrap ? [{ id: "wrap", label: run.strings.group }] : []),
+          ...moveItems(tree, item.id, run),
+          { id: "delete", label: run.strings.remove },
+        ]}
+        onAction={(key) => {
+          const now = run.access.tree();
+          if (key === "duplicate") at((self) => [self, renewed(self)]);
+          else if (key === "toggle")
+            at(() => {
+              const { enabled: _e, ...rest } = item;
+              return [off ? rest : { ...rest, enabled: false }];
+            });
+          else if (key === "wrap")
+            write(catalogFilterWrapped(now, item.id, newId()));
+          else if (key === "up") write(catalogFilterShifted(now, item.id, -1));
+          else if (key === "down") write(catalogFilterShifted(now, item.id, 1));
+          else if (key === "delete") at(() => []);
+        }}
+      />
     </MenuTrigger>
   );
 }
@@ -459,40 +437,43 @@ function GroupMenu({
   return (
     <MenuTrigger isOpen={open} onOpenChange={setOpen}>
       <MenuButton name={run.strings.groupActions} />
-      <Popover placement="bottom end">
-        <Menu
-          aria-label={run.strings.groupActions}
-          onAction={(key) => {
-            const now = run.access.tree();
-            if (key === "ungroup") write(catalogFilterUngrouped(now, group.id));
-            else if (key === "duplicate") at((self) => [self, renewed(self)]);
-            else if (key === "up")
-              write(catalogFilterShifted(now, group.id, -1));
-            else if (key === "down")
-              write(catalogFilterShifted(now, group.id, 1));
-            else if (key === "delete") at(() => []);
-          }}
-        >
-          <SubmenuTrigger>
-            <MenuItem id="add">{run.strings.addCondition}</MenuItem>
-            <Popover placement="end top">
-              <FieldSearch fields={fields} pick={add(false)} />
-            </Popover>
-          </SubmenuTrigger>
-          {deeper ? (
+      <FilterMenuOrigin
+        name="groupmenu"
+        label={run.strings.groupActions}
+        options={[
+          { id: "ungroup", label: run.strings.ungroup },
+          { id: "duplicate", label: run.strings.duplicate },
+          ...moveItems(tree, group.id, run),
+          { id: "delete", label: run.strings.remove },
+        ]}
+        onAction={(key) => {
+          const now = run.access.tree();
+          if (key === "ungroup") write(catalogFilterUngrouped(now, group.id));
+          else if (key === "duplicate") at((self) => [self, renewed(self)]);
+          else if (key === "up") write(catalogFilterShifted(now, group.id, -1));
+          else if (key === "down")
+            write(catalogFilterShifted(now, group.id, 1));
+          else if (key === "delete") at(() => []);
+        }}
+        before={
+          <>
             <SubmenuTrigger>
-              <MenuItem id="addGroup">{run.strings.addGroup}</MenuItem>
+              <MenuItem id="add">{run.strings.addCondition}</MenuItem>
               <Popover placement="end top">
-                <FieldSearch fields={fields} pick={add(true)} />
+                <FieldSearch fields={fields} pick={add(false)} />
               </Popover>
             </SubmenuTrigger>
-          ) : null}
-          <MenuItem id="ungroup">{run.strings.ungroup}</MenuItem>
-          <MenuItem id="duplicate">{run.strings.duplicate}</MenuItem>
-          {moveItems(tree, group.id, run)}
-          <MenuItem id="delete">{run.strings.remove}</MenuItem>
-        </Menu>
-      </Popover>
+            {deeper ? (
+              <SubmenuTrigger>
+                <MenuItem id="addGroup">{run.strings.addGroup}</MenuItem>
+                <Popover placement="end top">
+                  <FieldSearch fields={fields} pick={add(true)} />
+                </Popover>
+              </SubmenuTrigger>
+            ) : null}
+          </>
+        }
+      />
     </MenuTrigger>
   );
 }

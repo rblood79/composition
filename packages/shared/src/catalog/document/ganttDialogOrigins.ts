@@ -1,0 +1,172 @@
+import { GANTT_NAV_TEMPLATE } from "./ganttIdentity";
+import { ganttDialogWords } from "./ganttDialogLabels";
+import type {
+  LibraryTemplateId,
+  LibraryTemplateNode,
+  PropValues,
+} from "./types";
+
+/** 두 시간축 Table 원본에서 같은 편집기를 인스턴스화한다. */
+const editor: LibraryTemplateId = "lib:template:gantt-task-editor";
+export const ganttEditorId = "lib:definition:gantt-task-editor";
+type Word = keyof typeof ganttDialogWords.en;
+
+function taskForm(
+  root: LibraryTemplateId,
+  add: boolean,
+): LibraryTemplateNode[] {
+  const nodes: LibraryTemplateNode[] = [];
+  const id = (name: string): LibraryTemplateId =>
+    name ? `${root}__${name}` : root;
+  const part = (
+    name: string,
+    definition: string,
+    children: string[] = [],
+    props: PropValues = {},
+    text?: [string, Word],
+  ) => {
+    const node: LibraryTemplateNode = {
+      id: id(name),
+      definitionId: `lib:definition:${definition}`,
+      children: children.map(id),
+      props: text
+        ? { ...props, [text[0]]: ganttDialogWords.en[text[1]] }
+        : props,
+      visual: {},
+      ...(text
+        ? {
+            localizedProps: { [text[0]]: { ko: ganttDialogWords.ko[text[1]] } },
+          }
+        : {}),
+      ...(name ? { fixedPart: true } : {}),
+    };
+    nodes.push(node);
+    return node;
+  };
+  const field = (
+    name: string,
+    type: string,
+    label: Word,
+    props: PropValues = {},
+  ) => part(name, "origin-component-" + type, [], props, ["label", label]);
+  const button = (name: string, label: Word, props: PropValues = {}) =>
+    field(name, "button", label, props);
+  part("", "type-Modal", ["dialog"], { isDismissable: true });
+  part("dialog", "type-Dialog", ["heading", "form"]);
+  part("heading", "origin-component-heading", [], { slot: "title" }, [
+    "children",
+    add ? "addTask" : "edit",
+  ]);
+  part(
+    "form",
+    "type-Form",
+    add
+      ? ["title", "parent", "color-label", "color", "error", "actions"]
+      : [
+          "title",
+          "date",
+          "period",
+          "add-end",
+          "remove-end",
+          "resource",
+          "color-label",
+          "color",
+          "progress",
+          "error",
+          "actions",
+        ],
+  );
+  field(
+    "title",
+    "textfield",
+    "title",
+    add
+      ? {
+          placeholder: "",
+          name: "title",
+          isRequired: true,
+          autoFocus: true,
+        }
+      : { placeholder: "" },
+  );
+  if (add) field("parent", "select", "parentTask");
+  else {
+    field("date", "datefield", "date", { isRequired: true });
+    field("period", "daterangepicker", "period", { isRequired: true });
+    button("add-end", "addEnd");
+    button("remove-end", "removeEnd");
+    field("resource", "select", "resource");
+    field("progress", "numberfield", "progress", {
+      hideStepper: true,
+      minValue: 0,
+      maxValue: 100,
+    }).descendantPatches = [
+      {
+        templatePath: [
+          "lib:template:component-numberfield",
+          "lib:template:component-numberfield__2",
+        ],
+        props: { role: "presentation" },
+      },
+    ];
+  }
+  part("color-label", "text", [], {}, ["children", "color"]);
+  part("color", "type-ListBox", ["choice"], {
+    selectionMode: "single",
+  }).layout = {
+    display: "grid",
+    gridTemplateColumns: "repeat(5, minmax(0, 1fr))",
+    rowGap: "4px",
+    columnGap: "4px",
+  };
+  part("choice", "type-ListBoxItem", ["swatch"]);
+  part("swatch", "origin-component-colorswatch");
+  part("error", "type-FieldError", [], {}, [
+    "children",
+    add ? "taskFailed" : "failed",
+  ]);
+  const buttons = add ? ["close", "save"] : ["delete", "close", "save"];
+  const actions = part("actions", "origin-component-buttongroup", buttons);
+  actions.slotFills = [
+    {
+      templatePath: ["lib:template:component-buttongroup"],
+      childIds: buttons.map(id),
+    },
+  ];
+  if (!add) button("delete", "remove", { variant: "negative" });
+  button("close", "close", { variant: "secondary" });
+  button("save", add ? "addTask" : "save", {
+    variant: "accent",
+    type: "submit",
+  });
+  return nodes;
+}
+
+const create: LibraryTemplateId = `${GANTT_NAV_TEMPLATE}__create`;
+const modal: LibraryTemplateId = `${create}__modal`;
+
+export function ganttEditorSlot(owner: LibraryTemplateId): LibraryTemplateNode {
+  return {
+    id: `${owner}__task-editor`,
+    definitionId: ganttEditorId,
+    children: [],
+    props: {},
+    visual: {},
+    presentWith: "timelineColumn",
+    fixedPart: true,
+  };
+}
+
+export const ganttDialogParts: LibraryTemplateNode[] = [
+  {
+    id: create,
+    definitionId: "lib:definition:type-DialogTrigger",
+    children: [`${GANTT_NAV_TEMPLATE}__addTask`, modal],
+    props: {},
+    visual: {},
+    fixedPart: true,
+  },
+  ...taskForm(modal, true),
+  ...taskForm(editor, false),
+];
+export const ganttEditorTemplate = editor;

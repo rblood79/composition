@@ -91,3 +91,114 @@ diff --git a/dist/private/color/useColorArea.mjs b/dist/private/color/useColorAr
              onChange: onChange
          }
      };
+diff --git a/dist/private/dialog/useDialog.js b/dist/private/dialog/useDialog.js
+--- a/dist/private/dialog/useDialog.js
++++ b/dist/private/dialog/useDialog.js
+@@ -30,7 +30,12 @@
+     let isRefocusing = (0, $9DK7h$useRef)(false);
+     // Focus the dialog itself on mount (or once it has entered), unless a child element is already focused.
+     (0, $9DK7h$useEffect)(()=>{
+-        if (!isEntering && ref.current && !(0, $d8ac7ed472840322$export$b4f377a2b6254582)(ref.current)) {
++        // A Builder compare frame displays saved dialogs while the author edits the host.
++        const mayFocus = () => {
++            const doc = ref.current?.ownerDocument;
++            return !doc?.documentElement.hasAttribute('data-catalog-compare') || doc.hasFocus();
++        };
++        if (!isEntering && ref.current && mayFocus() && !(0, $d8ac7ed472840322$export$b4f377a2b6254582)(ref.current)) {
+             (0, $56c81cdebdc6a696$export$80f3e147d781571c)(ref.current);
+             // Safari on iOS does not move the VoiceOver cursor to the dialog
+             // or announce that it has opened until it has rendered. A workaround
+@@ -38,6 +43,7 @@
+             let timeout = setTimeout(()=>{
+                 // Check that the dialog is still focused, or focused was lost to the body.
+                 if ((0, $d8ac7ed472840322$export$cd4e5573fbe2b576)() === ref.current || (0, $d8ac7ed472840322$export$cd4e5573fbe2b576)() === document.body) {
++                    if (!mayFocus()) return;
+                     isRefocusing.current = true;
+                     if (ref.current) {
+                         ref.current.blur();
+diff --git a/dist/private/focus/FocusScope.js b/dist/private/focus/FocusScope.js
+--- a/dist/private/focus/FocusScope.js
++++ b/dist/private/focus/FocusScope.js
+@@ -298,6 +298,8 @@
+                 // if within a containing focus scope. Bug filed against Chrome: https://issuetracker.google.com/issues/384844019.
+                 // Note that this means focus can leave focus containing modals due to this, but it is isolated to Chrome Talkback.
+                 let modality = (0, $b50b1cc8a843ace7$export$630ff653c5ada6a9)();
++                // Focus may have intentionally left this embedded comparison for the editor.
++                if (ownerDocument.documentElement.hasAttribute('data-catalog-compare') && !ownerDocument.hasFocus()) return;
+                 let shouldSkipFocusRestore = (modality === 'virtual' || modality === null) && (0, $d5a2be505488529f$export$a11b0059900ceec8)() && (0, $d5a2be505488529f$export$6446a186d09e379e)();
+                 // Use document.activeElement instead of e.relatedTarget so we can tell if user clicked into iframe
+                 let activeElement = (0, $d8ac7ed472840322$export$cd4e5573fbe2b576)(ownerDocument);
+diff --git a/dist/private/dialog/useDialog.mjs b/dist/private/dialog/useDialog.mjs
+--- a/dist/private/dialog/useDialog.mjs
++++ b/dist/private/dialog/useDialog.mjs
+@@ -30,7 +30,12 @@
+     let isRefocusing = (0, $8glMc$useRef)(false);
+     // Focus the dialog itself on mount (or once it has entered), unless a child element is already focused.
+     (0, $8glMc$useEffect)(()=>{
+-        if (!isEntering && ref.current && !(0, $23f2114a1b82827e$export$b4f377a2b6254582)(ref.current)) {
++        // A Builder compare frame displays saved dialogs while the author edits the host.
++        const mayFocus = () => {
++            const doc = ref.current?.ownerDocument;
++            return !doc?.documentElement.hasAttribute('data-catalog-compare') || doc.hasFocus();
++        };
++        if (!isEntering && ref.current && mayFocus() && !(0, $23f2114a1b82827e$export$b4f377a2b6254582)(ref.current)) {
+             (0, $f192c2f16961cbe0$export$80f3e147d781571c)(ref.current);
+             // Safari on iOS does not move the VoiceOver cursor to the dialog
+             // or announce that it has opened until it has rendered. A workaround
+@@ -38,6 +43,7 @@
+             let timeout = setTimeout(()=>{
+                 // Check that the dialog is still focused, or focused was lost to the body.
+                 if ((0, $23f2114a1b82827e$export$cd4e5573fbe2b576)() === ref.current || (0, $23f2114a1b82827e$export$cd4e5573fbe2b576)() === document.body) {
++                    if (!mayFocus()) return;
+                     isRefocusing.current = true;
+                     if (ref.current) {
+                         ref.current.blur();
+diff --git a/dist/private/focus/FocusScope.mjs b/dist/private/focus/FocusScope.mjs
+--- a/dist/private/focus/FocusScope.mjs
++++ b/dist/private/focus/FocusScope.mjs
+@@ -292,6 +292,8 @@
+                 // if within a containing focus scope. Bug filed against Chrome: https://issuetracker.google.com/issues/384844019.
+                 // Note that this means focus can leave focus containing modals due to this, but it is isolated to Chrome Talkback.
+                 let modality = (0, $8f5a2122b0992be3$export$630ff653c5ada6a9)();
++                // Focus may have intentionally left this embedded comparison for the editor.
++                if (ownerDocument.documentElement.hasAttribute('data-catalog-compare') && !ownerDocument.hasFocus()) return;
+                 let shouldSkipFocusRestore = (modality === 'virtual' || modality === null) && (0, $2add3ce32c6007eb$export$a11b0059900ceec8)() && (0, $2add3ce32c6007eb$export$6446a186d09e379e)();
+                 // Use document.activeElement instead of e.relatedTarget so we can tell if user clicked into iframe
+                 let activeElement = (0, $23f2114a1b82827e$export$cd4e5573fbe2b576)(ownerDocument);
+diff --git a/dist/private/dialog/useDialog.cjs b/dist/private/dialog/useDialog.cjs
+--- a/dist/private/dialog/useDialog.cjs
++++ b/dist/private/dialog/useDialog.cjs
+@@ -36,7 +36,12 @@
+     let isRefocusing = (0, $9X3JZ$react.useRef)(false);
+     // Focus the dialog itself on mount (or once it has entered), unless a child element is already focused.
+     (0, $9X3JZ$react.useEffect)(()=>{
+-        if (!isEntering && ref.current && !(0, $da02ee888921bc9e$exports.isFocusWithin)(ref.current)) {
++        // A Builder compare frame displays saved dialogs while the author edits the host.
++        const mayFocus = () => {
++            const doc = ref.current?.ownerDocument;
++            return !doc?.documentElement.hasAttribute('data-catalog-compare') || doc.hasFocus();
++        };
++        if (!isEntering && ref.current && mayFocus() && !(0, $da02ee888921bc9e$exports.isFocusWithin)(ref.current)) {
+             (0, $4a053a4bf25e52fb$exports.focusSafely)(ref.current);
+             // Safari on iOS does not move the VoiceOver cursor to the dialog
+             // or announce that it has opened until it has rendered. A workaround
+@@ -44,6 +49,7 @@
+             let timeout = setTimeout(()=>{
+                 // Check that the dialog is still focused, or focused was lost to the body.
+                 if ((0, $da02ee888921bc9e$exports.getActiveElement)() === ref.current || (0, $da02ee888921bc9e$exports.getActiveElement)() === document.body) {
++                    if (!mayFocus()) return;
+                     isRefocusing.current = true;
+                     if (ref.current) {
+                         ref.current.blur();
+diff --git a/dist/private/focus/FocusScope.cjs b/dist/private/focus/FocusScope.cjs
+--- a/dist/private/focus/FocusScope.cjs
++++ b/dist/private/focus/FocusScope.cjs
+@@ -306,6 +306,8 @@
+                 // if within a containing focus scope. Bug filed against Chrome: https://issuetracker.google.com/issues/384844019.
+                 // Note that this means focus can leave focus containing modals due to this, but it is isolated to Chrome Talkback.
+                 let modality = (0, $d0df89f3abe2c2ca$exports.getInteractionModality)();
++                // Focus may have intentionally left this embedded comparison for the editor.
++                if (ownerDocument.documentElement.hasAttribute('data-catalog-compare') && !ownerDocument.hasFocus()) return;
+                 let shouldSkipFocusRestore = (modality === 'virtual' || modality === null) && (0, $d0b4a781cf26e80b$exports.isAndroid)() && (0, $d0b4a781cf26e80b$exports.isChrome)();
+                 // Use document.activeElement instead of e.relatedTarget so we can tell if user clicked into iframe
+                 let activeElement = (0, $da02ee888921bc9e$exports.getActiveElement)(ownerDocument);

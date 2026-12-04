@@ -409,6 +409,10 @@ export const DEFINITION_OVERRIDE_COVERAGE: CodeViewCoverage<DefinitionOverrideEn
 /* ─── nodes ───────────────────────────────────────────────────────────────────────────── */
 
 export const NODE_COVERAGE: CodeViewCoverage<NodeEntry> = {
+  fixedPartOf: {
+    notInCode:
+      "the catalog source of a required part copied into an instance slot",
+  },
   kind: KIND,
   id: IDENTITY,
   name: at(

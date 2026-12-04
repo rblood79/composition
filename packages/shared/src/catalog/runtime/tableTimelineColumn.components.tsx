@@ -1,3 +1,4 @@
+import { openGanttDialog } from "./ganttDialogTarget";
 import { tokenToCSSVar } from "@composition/rendering/renderers/utils/tokenResolver";
 import { ganttBarColor, GANTT_BAR_OPACITY } from "../rule/ganttBarColors";
 import { ganttTimeAxis, timelineDayText } from "./tableTimelineDates";
@@ -640,7 +641,17 @@ function TimelineBar({
           onPress={() => {
             if (drag.pressed()) {
               const draft = ganttDraft(bar.task, scene.zone);
-              if (draft) setDialog({ draft, binding, bar });
+              if (
+                draft &&
+                !openGanttDialog(root, owner, runtime, {
+                  kind: "edit",
+                  key: bar.key,
+                  initial: draft,
+                  binding,
+                  bar,
+                })
+              )
+                setDialog({ draft, binding, bar });
             }
           }}
           aria-label={bar.label}

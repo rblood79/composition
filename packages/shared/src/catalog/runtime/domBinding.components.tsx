@@ -1,3 +1,4 @@
+import { openedGanttEditor, isGanttEditor } from "./ganttDialogSurface";
 import { catalogRowDisplay } from "../document/types";
 import { CATALOG_SKELETON_INERT } from "./skeletonContext";
 import { CatalogImageCoordinator } from "./imageCoordinator.components";
@@ -12,6 +13,7 @@ import { useCatalogDomInput } from "./domBinding.runtime";
 import {
   createElement,
   cloneElement,
+  Fragment,
   lazy,
   memo,
   Suspense,
@@ -44,6 +46,12 @@ import { catalogVirtualGridOptions } from "./virtualGrid";
 import { catalogTableRowTracks } from "./tableTracks";
 
 /** A Gantt's row reorder — RAC `useDragAndDrop` on its Table (2026-12-03). */
+const ColumnFilterOrigin = lazy(
+  () => import("./columnFilterOrigin.components"),
+);
+const GanttTaskEditorOrigin = lazy(
+  () => import("./ganttTaskEditorOrigin.components"),
+);
 const GanttRowDragAndDrop = lazy(
   () => import("./ganttRowDragAndDrop.components"),
 );
@@ -567,10 +575,65 @@ export const CatalogDomNode = memo(function CatalogDomNode({
           props: inheritedProps,
         } as CatalogConsumerNode);
   const draw = (record: CatalogConsumerNode) => {
+    // RAC Table builds its collection in a synthetic DOM. Its dialogs are document children
+    // of the table, but their portals must mount beside the completed RAC collection.
+    if (record.ruleId === "Table") {
+      const bodies = record.children.filter((id) => {
+        const type = root.domInputs.get(id)?.ruleId;
+        return type === "Modal" || type === "Popover";
+      });
+      if (bodies.length) {
+        const table = drawElement({
+          ...record,
+          children: record.children.filter((id) => !bodies.includes(id)),
+        });
+        return createElement(
+          Fragment,
+          null,
+          table,
+          ...bodies.map((id) =>
+            createElement(CatalogDomNode, { key: id, root, id, context }),
+          ),
+        );
+      }
+    }
+    if (
+      runtime &&
+      (record.props.isOpen ?? record.props.defaultOpen) &&
+      isGanttEditor(root, record)
+    ) {
+      return createElement(
+        Suspense,
+        { fallback: null },
+        createElement(openedGanttEditor ?? GanttTaskEditorOrigin, {
+          root,
+          node: record,
+          runtime,
+          draw: (scoped) => drawElement(record, { ...context, ...scoped }),
+        }),
+      );
+    }
+    if (
+      runtime &&
+      record.ruleId === "Popover" &&
+      (record.props.isOpen ?? record.props.defaultOpen) &&
+      record.props.catalogColumnFilter === true
+    ) {
+      return createElement(
+        Suspense,
+        { fallback: null },
+        createElement(ColumnFilterOrigin, {
+          key: String(record.props.catalogDialogTarget),
+          root,
+          node: record,
+          runtime,
+          draw: (scope) => drawElement(record, { ...context, ...scope }),
+        }),
+      );
+    }
     const element = imageCoordinated(record, drawElement(record));
-    return element && context.ganttControl
-      ? context.ganttControl(record, element)
-      : element;
+    const controlled = element && context.controlPart?.(record, element);
+    return controlled === undefined ? element : controlled;
   };
   // S2 `CardView.tsx`: its GridList inside an `ImageCoordinator` (부록 D.2, 2026-11-24) — around the
   // finished element, so the rules' handlers · HTML id · state styles still reach the GridList.
@@ -585,7 +648,7 @@ export const CatalogDomNode = memo(function CatalogDomNode({
           element,
         )
       : element;
-  const drawElement = (record: CatalogConsumerNode) =>
+  const drawElement = (record: CatalogConsumerNode, scopedContext = context) =>
     (windowRow === undefined || !rowShape
       ? catalogRowStableElement
       : (row: CatalogConsumerNode, element: ReactElement | null) =>
@@ -607,7 +670,7 @@ export const CatalogDomNode = memo(function CatalogDomNode({
                 renderNode(
                   root,
                   record,
-                  context,
+                  scopedContext,
                   parentInput,
                   partParent,
                   watchedParent,

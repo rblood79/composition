@@ -1,3 +1,4 @@
+import { catalogFixedPart } from "../../../../../packages/shared/src/catalog/document/originFork";
 import { docCounters } from "../../../../../packages/shared/src/catalog/docCounters";
 import { isBodyType } from "@composition/shared";
 import { moveNodes } from "../../../../../packages/shared/src/catalog/commands";
@@ -66,6 +67,7 @@ export interface CatalogLayerNode {
    * has no delete button (the card's delete button deletes the component).
    */
   readonly keptOrigin?: true;
+  readonly fixedPart?: true;
   /**
    * A collection's EmptyState (its IllustratedMessage — RAC `renderEmptyState`, 2026-10-23): it
    * goes only with its collection, so its row has no delete button (`removeTargets` refuses too).
@@ -212,6 +214,7 @@ const sameNode = (a: CatalogLayerNode, b: CatalogLayerNode) =>
   a.insideComponent === b.insideComponent &&
   a.slot === b.slot &&
   a.keptOrigin === b.keptOrigin &&
+  a.fixedPart === b.fixedPart &&
   a.emptyState === b.emptyState &&
   a.columnHidden === b.columnHidden &&
   a.repeat?.count === b.repeat?.count &&
@@ -570,6 +573,9 @@ export class CatalogLayerTreeStore {
           : {}),
         typeName,
         position,
+        ...(catalogFixedPart(graph, position.target)
+          ? { fixedPart: true as const }
+          : {}),
         body: parentId === null && isBodyType(typeName),
         ...(role ? { role } : {}),
         ...(insideComponent ? { insideComponent: true as const } : {}),

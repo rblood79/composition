@@ -1,9 +1,10 @@
 import { localCalendarRows } from "./eventCalendarLocal";
 import type { DelegatedDomInput } from "./delegatedDom.runtime";
 import {
+  cloneElement,
+  type ReactElement,
+  type RefObject,
   createContext,
-  lazy,
-  Suspense,
   useContext,
   useMemo,
   useRef,
@@ -24,7 +25,6 @@ import {
   type CalendarProps,
 } from "react-aria-components/Calendar";
 import { DEFAULT_SLOT } from "react-aria-components";
-import { Dialog } from "react-aria-components/Dialog";
 import {
   GridList,
   GridListHeader,
@@ -33,7 +33,6 @@ import {
 } from "react-aria-components/GridList";
 import { HeadingContext } from "react-aria-components/Heading";
 import { I18nProvider } from "react-aria-components/I18nProvider";
-import { Popover } from "react-aria-components/Popover";
 import { Text } from "react-aria-components/Text";
 import { ToggleButtonGroupContext } from "react-aria-components/ToggleButtonGroup";
 import {
@@ -68,11 +67,8 @@ import {
 } from "./scheduleEditing";
 import { announce } from "react-aria/private/live-announcer/LiveAnnouncer";
 import type { CalendarDragAccess } from "./eventCalendarDrag.components";
-const EditDialog = lazy(() =>
-  import("./scheduleEditDialog.components").then((m) => ({
-    default: m.ScheduleEditDialog,
-  })),
-);
+import { EventEditorOrigin } from "./eventEditorOrigin.components";
+import type { CatalogConsumerNode } from "./compositionRoot";
 import type {
   CalendarEventRow,
   EventCalendarSource,
@@ -108,6 +104,11 @@ const words = {
   },
 };
 const ViewContext = createContext<{
+  dayList: (
+    date: string,
+    anchor: RefObject<HTMLElement | null>,
+    close: () => void,
+  ) => ReactNode;
   scene: EventCalendarScene;
   navigate: (day: string) => void;
   open: (row: CalendarEventRow) => void;
@@ -124,10 +125,14 @@ const noSubscription = () => () => {};
 
 export function EventCalendarRoot({
   input,
+  daySurface,
+  editorSurface,
   children,
   ...base
 }: {
   input: DelegatedDomInput;
+  daySurface?: CatalogConsumerNode;
+  editorSurface?: CatalogConsumerNode;
   children?: ReactNode;
   style?: CSSProperties;
 }) {
@@ -219,7 +224,7 @@ export function EventCalendarRoot({
     );
     change(day, period.from, period.until);
   }
-  const [editor, setEditor] = useState<{
+  const [opened, setEditor] = useState<{
     target: ScheduleTarget;
     binding: ReturnType<typeof scheduleBinding>;
   }>();
@@ -231,6 +236,36 @@ export function EventCalendarRoot({
       23,
       Math.max(0, Math.trunc(Number(source.props.dayStartHour) || 0)),
     ) * 60;
+  const [dismissed, dismiss] = useState<CatalogConsumerNode>();
+  const sample = editorSurface?.props.catalogDialogTarget;
+  const savedOpen =
+    editorSurface &&
+    editorSurface !== dismissed &&
+    !editorSurface.props.catalogDialogUnavailable &&
+    (input.runtimeProps?.(editorSurface.id)?.isOpen ??
+      editorSurface.props.isOpen ??
+      editorSurface.props.defaultOpen);
+  const sampleTarget = useMemo(() => {
+    if (!savedOpen) return;
+    if (sample === "create" && writable)
+      return newScheduleTarget(
+        scene.timeGrid?.columns[0]?.date ?? scene.window.from,
+        startMinute,
+        slot,
+      );
+    for (const { row } of scene.byKey.values())
+      if (row.key === sample || row.collectionKey === sample)
+        return editScheduleTarget(row, scene.input.timeZone, slot);
+  }, [savedOpen, sample, scene, writable, startMinute, slot]);
+  const editor =
+    opened ?? (sampleTarget && { target: sampleTarget, binding: access });
+  function closeEditor() {
+    setEditor(undefined);
+    if (editorSurface && savedOpen) {
+      dismiss(editorSurface);
+      input.setRuntimeProps?.(editorSurface.id, { isOpen: false });
+    }
+  }
   const resourceField = access?.roles?.resource;
   const showResource = access
     ? !!resourceField
@@ -396,6 +431,37 @@ export function EventCalendarRoot({
               <ViewContext.Provider
                 value={{
                   scene,
+                  dayList: (date, anchor, close) =>
+                    daySurface &&
+                    input.renderChild(daySurface.id, {
+                      controlPart(part, el) {
+                        const patch = (props: Record<string, unknown>) =>
+                          cloneElement(
+                            el as ReactElement<Record<string, unknown>>,
+                            props,
+                          );
+                        if (part.id === daySurface.id)
+                          return patch({
+                            isOpen: true,
+                            triggerRef: anchor,
+                            onOpenChange: (open: boolean) => {
+                              if (!open) close();
+                            },
+                          });
+                        if (part.ruleId === "Dialog")
+                          return patch({
+                            "aria-label": part.ariaLabel ?? date,
+                          });
+                        if (part.ruleId === "GridList")
+                          return (
+                            <EventList
+                              scene={scene}
+                              picked={date}
+                              element={el}
+                            />
+                          );
+                      },
+                    }),
                   navigate,
                   open,
                   drag,
@@ -403,37 +469,37 @@ export function EventCalendarRoot({
                 }}
               >
                 {children}
-                {editor && (
-                  <Suspense fallback={null}>
-                    <EditDialog
-                      target={editor.target}
-                      writable={
-                        writable &&
-                        (!access ||
-                          !editor.target.row ||
-                          editor.target.row.storeKey !== undefined)
-                      }
-                      hasEnd={!access || !!access.roles?.end}
-                      resourceWritable={
-                        showResource
-                          ? !access || access.writable(resourceField)
-                          : undefined
-                      }
-                      remove={
-                        editor.target.row
-                          ? () =>
-                              removeEvent(editor.target.row!, editor.binding)
-                          : undefined
-                      }
-                      titleWritable={
-                        !access || access.writable(access.roles?.title)
-                      }
-                      close={() => setEditor(undefined)}
-                      save={(draft) =>
-                        commit(editor.target, draft, editor.binding)
-                      }
-                    />
-                  </Suspense>
+                {editor && editorSurface && (
+                  <EventEditorOrigin
+                    key={editor.target.row?.key ?? "create"}
+                    input={input}
+                    surface={editorSurface}
+                    target={editor.target}
+                    writable={
+                      writable &&
+                      (!access ||
+                        !editor.target.row ||
+                        editor.target.row.storeKey !== undefined)
+                    }
+                    hasEnd={!access || !!access.roles?.end}
+                    resourceWritable={
+                      showResource
+                        ? !access || access.writable(resourceField)
+                        : undefined
+                    }
+                    remove={
+                      editor.target.row
+                        ? () => removeEvent(editor.target.row!, editor.binding)
+                        : undefined
+                    }
+                    titleWritable={
+                      !access || access.writable(access.roles?.title)
+                    }
+                    close={closeEditor}
+                    save={(draft) =>
+                      commit(editor.target, draft, editor.binding)
+                    }
+                  />
                 )}
               </ViewContext.Provider>
             </ToggleButtonGroupContext.Provider>
@@ -447,9 +513,11 @@ export function EventCalendarRoot({
 function EventList({
   scene,
   picked,
+  element,
 }: {
   scene: EventCalendarScene;
   picked?: string;
+  element?: ReactElement;
 }) {
   const text = useCatalogLocalized(words);
   const context = useContext(ViewContext);
@@ -459,71 +527,73 @@ function EventList({
   // 목록은 GridList 의 행 · 구역 머리 모양 그대로다 (`GridList.css` · GridListItem rule) — 일정 색은
   // 행 앞 표시 자리의 점, 시각은 설명 줄. Canvas 가 같은 값 (`EVENT_CALENDAR_LIST`) 으로 그린다.
   const clipped: CSSProperties = { overflow: "hidden", whiteSpace: "nowrap" };
-  return (
-    <GridList
-      className="schedule-agenda"
-      aria-label={picked ?? text.calendar}
-      onAction={(id) => {
-        for (const day of days) {
-          const event = day.events.find(
-            ({ row }) => day.date + "/" + row.key === id,
-          );
-          if (event) {
-            context?.open(event.row);
-            return;
-          }
+  const props = {
+    "aria-label": picked ?? text.calendar,
+    onAction: (id: string | number) => {
+      for (const day of days) {
+        const event = day.events.find(
+          ({ row }) => day.date + "/" + row.key === id,
+        );
+        if (event) {
+          context?.open(event.row);
+          return;
         }
-      }}
-      renderEmptyState={() => (
-        <div
-          style={{
-            padding: `${list.row.padY}px ${list.row.padX}px`,
-            fontSize: list.row.font,
-            lineHeight: list.row.line + "px",
-            color: "var(--fg-muted)",
-          }}
+      }
+    },
+    renderEmptyState: () => (
+      <div
+        style={{
+          padding: `${list.row.padY}px ${list.row.padX}px`,
+          fontSize: list.row.font,
+          lineHeight: list.row.line + "px",
+          color: "var(--fg-muted)",
+        }}
+      >
+        {text.empty}
+      </div>
+    ),
+    children: days.map((day) => (
+      <GridListSection key={day.date} id={day.date}>
+        <GridListHeader
+          style={{ ...clipped, top: 0, lineHeight: list.head.line + "px" }}
         >
-          {text.empty}
-        </div>
-      )}
-    >
-      {days.map((day) => (
-        <GridListSection key={day.date} id={day.date}>
-          <GridListHeader
-            style={{ ...clipped, top: 0, lineHeight: list.head.line + "px" }}
+          {day.title}
+        </GridListHeader>
+        {day.events.map((event) => (
+          <GridListItem
+            key={event.row.key}
+            id={day.date + "/" + event.row.key}
+            textValue={event.row.label}
           >
-            {day.title}
-          </GridListHeader>
-          {day.events.map((event) => (
-            <GridListItem
-              key={event.row.key}
-              id={day.date + "/" + event.row.key}
-              textValue={event.row.label}
-            >
-              <span
-                style={{
-                  gridRow: "1 / span 2",
-                  width: list.dot.size,
-                  height: list.dot.size,
-                  marginInlineEnd: list.dot.gap,
-                  borderRadius: "50%",
-                  background: "var(--schedule-color)",
-                  ...scheduleColorStyle(event.row.color),
-                }}
-              />
-              <Text style={clipped}>{event.row.label}</Text>
-              <Text slot="description" style={clipped}>
-                {event.time}
-              </Text>
-            </GridListItem>
-          ))}
-        </GridListSection>
-      ))}
-    </GridList>
+            <span
+              style={{
+                gridRow: "1 / span 2",
+                width: list.dot.size,
+                height: list.dot.size,
+                marginInlineEnd: list.dot.gap,
+                borderRadius: "50%",
+                background: "var(--schedule-color)",
+                ...scheduleColorStyle(event.row.color),
+              }}
+            />
+            <Text style={clipped}>{event.row.label}</Text>
+            <Text slot="description" style={clipped}>
+              {event.time}
+            </Text>
+          </GridListItem>
+        ))}
+      </GridListSection>
+    )),
+  };
+  return element ? (
+    cloneElement(element as ReactElement<Record<string, unknown>>, props)
+  ) : (
+    <GridList className="schedule-agenda" {...props} />
   );
 }
 
 function Month({
+  dayList,
   scene,
   navigate,
 }: NonNullable<React.ContextType<typeof ViewContext>>) {
@@ -647,20 +717,7 @@ function Month({
           </CalendarGridBody>
         </CalendarGrid>
       </Calendar>
-      {picked && (
-        <Popover
-          isOpen
-          triggerRef={anchor}
-          onOpenChange={(open) => {
-            if (!open) setPicked(undefined);
-          }}
-          placement="bottom start"
-        >
-          <Dialog aria-label={picked} style={{ minWidth: 320 }}>
-            <EventList scene={scene} picked={picked} />
-          </Dialog>
-        </Popover>
-      )}
+      {picked && dayList(picked, anchor, () => setPicked(undefined))}
     </>
   );
 }

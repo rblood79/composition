@@ -1,0 +1,31 @@
+/** 원본 툴바와 작성 시점의 작업 이름에 필요한 문구. */
+export const ganttNavWords = {
+  en: {
+    day: "Day",
+    week: "Week",
+    month: "Month",
+    quarter: "Quarter",
+    year: "Year",
+    plus: "Zoom in",
+    minus: "Zoom out",
+    today: "Today",
+    prev: "Previous period",
+    next: "Next period",
+    addTask: "Add task",
+    title: "Task",
+  },
+  ko: {
+    day: "일",
+    week: "주",
+    month: "월",
+    quarter: "분기",
+    year: "년",
+    plus: "확대",
+    minus: "축소",
+    today: "오늘",
+    prev: "이전 기간",
+    next: "다음 기간",
+    addTask: "작업 추가",
+    title: "작업",
+  },
+};

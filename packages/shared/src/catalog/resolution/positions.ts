@@ -24,6 +24,7 @@ import {
   hasStateTemplateSyntax,
   resolveStateTemplateProps,
 } from "../../state/template";
+import { readTargetProp } from "./fieldSource";
 import { validateInstanceAddress } from "./address";
 import {
   innerOwnerPlace,
@@ -217,6 +218,39 @@ function presentWithGiven(
   path: readonly TemplateId[],
   key: string,
 ): boolean {
+  if (
+    (key === "timelineColumn" || key === "filterColumn") &&
+    path.length >= 2
+  ) {
+    const parentPath = path.slice(0, -1);
+    const table = readTemplate(reader, parentPath[parentPath.length - 1]!);
+    if (table.definitionId === "lib:definition:type-Table") {
+      const headerId = table.children.find(
+        (id) =>
+          readTemplate(reader, id).definitionId ===
+          "lib:definition:type-TableHeader",
+      );
+      const header =
+        headerId &&
+        templatePosition(
+          reader,
+          { owner: owner.id, path: [...parentPath, headerId] },
+          instancePath,
+        );
+      const prop = key === "timelineColumn" ? "columnKind" : "allowsFiltering";
+      return (
+        !!header &&
+        childPositions(reader, header).some(
+          (column) =>
+            canvasStateValue(
+              reader,
+              owner.id,
+              readTargetProp(reader, column.target, prop),
+            ) === (key === "timelineColumn" ? "timeline" : true),
+        )
+      );
+    }
+  }
   const unwrap = (value: unknown) => {
     const write = value as { kind?: string; value?: unknown } | undefined;
     return write && typeof write === "object" && "kind" in write

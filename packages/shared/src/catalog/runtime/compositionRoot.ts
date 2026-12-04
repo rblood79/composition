@@ -1,3 +1,4 @@
+import { createDialogProjection } from "../resolution/dialogProjection";
 import { GANTT_GROUP_TEMPLATE } from "../document/ganttOrigins";
 import { GANTT_NAV_ID } from "../document/ganttIdentity";
 import { catalogRowDisplay } from "../document/types";
@@ -1302,6 +1303,7 @@ export interface CatalogRootOptions {
   rows?: CatalogRowSource;
   /** ADR-315 — the Preview's state of a bound Table (runtime, never the document); absent = none. */
   tableState?: CatalogTableStateSource;
+  onDialogProjectionReady?: (root: CatalogCompositionRoot) => void;
   /**
    * The Preview · Publish's row windows (`resolveCatalogNode`'s `rowWindow` — a virtual-scrolled
    * Table's records are the rows around the ones shown). Absent = every row.
@@ -2667,6 +2669,16 @@ export class CatalogCompositionRoot {
   private undoLog: (() => void)[] | undefined;
   private layoutTouched = false;
   /** ADR-307 (`CatalogRootOptions.stagedLoad`). */
+  private readonly onDialogProjectionReady?: CatalogRootOptions["onDialogProjectionReady"];
+  private readonly expandedDialogBodies = new Set<string>();
+  private readonly dialogProjection = createDialogProjection(
+    (ids) => {
+      this.refreshNodes(ids);
+      this.onDialogProjectionReady?.(this);
+    },
+    (id) => this.domInputs.get(id),
+    this.expandedDialogBodies,
+  );
   private readonly stagedLoad: CatalogRootOptions["stagedLoad"];
   /** ADR-307: the page roots that still miss records (absent = filled). */
   private readonly fillStates = new Map<NodeId, FillState>();
@@ -2782,6 +2794,7 @@ export class CatalogCompositionRoot {
         },
       );
     this.tableState = options.tableState;
+    this.onDialogProjectionReady = options.onDialogProjectionReady;
     this.rowWindow = options.rowWindow;
     this.rowSample = options.rowSample;
     this.onRowSampleStale = options.onRowSampleStale;
@@ -3279,6 +3292,14 @@ export class CatalogCompositionRoot {
   refreshNodes(ids: ReadonlySet<string>): unknown[] {
     return ids.size ? (this.refreshSources(ids) ?? []) : [];
   }
+  /** 실제 열 필터를 여닫을 때만 소비자의 부품 record를 추가하거나 회수한다. */
+  setDialogBodyExpanded(id: string, open: boolean) {
+    if (this.expandedDialogBodies.has(id) === open) return;
+    if (open && !this.domInputs.has(id)) return;
+    if (open) this.expandedDialogBodies.add(id);
+    else this.expandedDialogBodies.delete(id);
+    if (this.records.has(id)) this.refreshSources(new Set(), "reorder", id);
+  }
   /**
    * A virtual-scrolled Table's row window moved (the session's `showRows`) and nothing else did:
    * re-resolve `ids` (document node ids), keeping the records of the rows that stay in the window —
@@ -3414,6 +3435,7 @@ export class CatalogCompositionRoot {
   private refreshSources(
     sources: ReadonlySet<string>,
     mode: CatalogRowRefresh = "rows",
+    regionId?: string,
   ): unknown[] | undefined {
     this.rowRefresh = mode;
     try {
@@ -3424,7 +3446,7 @@ export class CatalogCompositionRoot {
       if (mode === "values") this.rowsChanged = new Set();
       let plan: ConsumePlan;
       try {
-        plan = this.planBindingOwners(sources);
+        plan = this.planBindingOwners(sources, undefined, regionId);
       } finally {
         this.rowsKept = undefined;
         this.rowsKeptIds = undefined;
@@ -3573,8 +3595,9 @@ export class CatalogCompositionRoot {
   private planBindingOwners(
     sources: ReadonlySet<string>,
     result?: CatalogTransactionResult,
+    regionId?: string,
   ): ConsumePlan {
-    const candidates = new Set<string>();
+    const candidates = new Set<string>(regionId ? [regionId] : []);
     for (const source of sources) {
       // (ADR-310 ①: an item repeated over data of its own is laid out by the list it sits in —
       //  its rows are that list's children, so the list is the region; an empty run has no record
@@ -4995,6 +5018,7 @@ export class CatalogCompositionRoot {
       this.tableState,
       this.rowSampleBasis(),
       this.rowWindowOf,
+      this.dialogProjection,
     );
     const find = (
       node: ResolvedCatalogNode,
@@ -8788,6 +8812,7 @@ export class CatalogCompositionRoot {
       this.tableState,
       this.rowSampleBasis(),
       this.rowWindow,
+      this.dialogProjection,
     );
     const find = (
       node: ResolvedCatalogNode,
@@ -10472,6 +10497,7 @@ export class CatalogCompositionRoot {
             this.tableState,
             this.rowSampleBasis(),
             this.rowWindow,
+            this.dialogProjection,
           ),
         ),
       ),

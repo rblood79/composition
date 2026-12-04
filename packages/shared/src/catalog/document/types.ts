@@ -242,9 +242,11 @@ export const CATALOG_SCHEMA_VERSION = 1 as const;
  *      Add task · 이전 · 다음 기간이 ActionButton 원본의 instance 다 (이전 · 다음의 Icon 자리
  *      `gantt-nav__prev-icon` · `__next-icon` 은 없다 — 글리프는 `icon` prop). 옛 95 문서는 열리지 않는다
  *      (변환 없음).
+ * 97 — ADR-332 GanttNav 작업 추가와 시간축 Table의 작업 편집기가 작성 가능한 원본 부품이다.
+ *      옛 96 문서는 변환 없이 거절한다.
  * An earlier contract's document is refused, never re-mapped.
  */
-export const LIBRARY_CONTRACT_VERSION = 96 as const;
+export const LIBRARY_CONTRACT_VERSION = 97 as const;
 
 export type EntryKind =
   | "project"
@@ -1403,6 +1405,8 @@ export interface CatalogShowWhen {
 }
 
 export interface NodeEntry {
+  /** 고정 원본 부품이 슬롯의 소유 노드가 되어도 동작과 편집 제약을 유지한다. */
+  fixedPartOf?: LibraryTemplateId;
   kind: "node";
   id: NodeId;
   /** Display label only; IDs remain the stable reference address. */
@@ -2065,6 +2069,8 @@ export interface LibraryTemplateResponsiveLayer {
   visual?: VisualValues;
 }
 export interface LibraryTemplateNode {
+  /** An authored control's structural position. Its visibility and appearance remain editable. */
+  fixedPart?: true;
   id: LibraryTemplateId;
   definitionId: DefinitionId;
   children: readonly LibraryTemplateId[];

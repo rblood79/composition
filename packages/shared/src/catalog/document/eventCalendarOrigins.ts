@@ -1,3 +1,4 @@
+import { eventEditorDefinition, eventEditorParts } from "./eventEditorOrigins";
 import type { LibraryDefinition, LibraryTemplateNode } from "./types";
 
 const root = "lib:template:component-eventcalendar" as const;
@@ -12,6 +13,13 @@ export const EVENT_CALENDAR_DEFINITION: LibraryDefinition = {
   visual: {},
   stateRules: {},
   templateRootId: root,
+};
+
+export const eventDayListDefinition: LibraryDefinition = {
+  ...EVENT_CALENDAR_DEFINITION,
+  id: "lib:definition:origin-event-day-list",
+  name: "Day events",
+  templateRootId: id("day-list-popover"),
 };
 
 function part(
@@ -44,7 +52,7 @@ export const EVENT_CALENDAR_TEMPLATES: readonly LibraryTemplateNode[] = [
   {
     id: root,
     definitionId: "lib:definition:type-EventCalendar",
-    children: ["header", "view", "event"].map(id),
+    children: ["header", "view", "event", "event-dialog", "day-list"].map(id),
     slot: { name: "Events", required: false },
     props: { defaultDate: "2026-11-23", size: "M" },
     layout: { maxWidth: "100%" },
@@ -146,4 +154,34 @@ export const EVENT_CALENDAR_TEMPLATES: readonly LibraryTemplateNode[] = [
     [],
     { label: { ko: "프로젝트 시작" } },
   ),
+  {
+    ...part(
+      "event-dialog",
+      eventEditorDefinition.id as LibraryTemplateNode["definitionId"],
+      {},
+    ),
+    fixedPart: true,
+  },
+  { ...part("day-list", eventDayListDefinition.id, {}), fixedPart: true },
+  {
+    ...part(
+      "day-list-popover",
+      "lib:definition:type-Popover",
+      { placement: "bottom start" },
+      ["day-list-dialog"],
+    ),
+    fixedPart: true,
+  },
+  {
+    ...part("day-list-dialog", "lib:definition:type-Dialog", {}, [
+      "day-list-events",
+    ]),
+    visual: { minWidth: 320 },
+    fixedPart: true,
+  },
+  {
+    ...part("day-list-events", "lib:definition:type-GridList", {}),
+    fixedPart: true,
+  },
+  ...eventEditorParts,
 ];

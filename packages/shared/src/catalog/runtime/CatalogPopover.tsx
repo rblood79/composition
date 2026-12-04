@@ -1,5 +1,7 @@
 import {
   createContext,
+  lazy,
+  Suspense,
   useContext,
   useLayoutEffect,
   useState,
@@ -26,8 +28,28 @@ export interface CatalogPopoverContent {
 export const CatalogPopoverContentContext =
   createContext<CatalogPopoverContent | null>(null);
 
+const ColumnPopover = lazy(() => import("./ColumnPopover"));
+
 /** RAC owns positioning; the catalog shares its picker collision budget with Canvas. */
-export function CatalogPopover(props: PopoverProps) {
+export function CatalogPopover({
+  anchorRecordId,
+  anchorPositioner: Positioner = ColumnPopover,
+  ...props
+}: PopoverProps & {
+  anchorRecordId?: string;
+  anchorPositioner?:
+    typeof ColumnPopover | typeof import("./ColumnPopover").default;
+}) {
+  return anchorRecordId ? (
+    <Suspense fallback={null}>
+      <Positioner {...props} anchor={anchorRecordId} />
+    </Suspense>
+  ) : (
+    <PositionedPopover {...props} />
+  );
+}
+
+function PositionedPopover(props: PopoverProps) {
   const context = useSlottedContext(PopoverContext, props.slot);
   const state = useContext(OverlayTriggerStateContext);
   const trigger = props.trigger ?? context?.trigger;
@@ -83,6 +105,10 @@ export function CatalogPopover(props: PopoverProps) {
         ),
       }
     : {};
+  // RAC 날짜 선택기의 Dialog가 Tab 순환과 닫힌 뒤 포커스 복원을 담당한다.
+  // 안쪽 복원 scope가 먼저 Tab을 가로채면 마지막 날짜 셀에 포커스가 갇힌다.
+  if (trigger === "DatePicker" || trigger === "DateRangePicker")
+    return <Popover restoreFocus={false} {...props} {...own} />;
   if (!picker) return <Popover {...props} {...own} />;
   return (
     <Popover

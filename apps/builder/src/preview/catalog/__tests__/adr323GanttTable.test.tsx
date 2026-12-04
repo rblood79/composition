@@ -59,9 +59,10 @@ async function openGantt(
   count = 1,
   mode?: "tree" | "children" | "customKey" | "authored",
   legacy = false,
+  palette: string[] = [],
 ) {
   const remembered = new Map<string, string>();
-  const h = await openAdr280Preview([], {
+  const h = await openAdr280Preview(palette, {
     tableStateStorage: {
       getItem: (k) => remembered.get(k) ?? null,
       setItem: (k, v) => {
@@ -1257,7 +1258,7 @@ it("작업 기간의 마지막 날을 포함해 표시하고 마일스톤을 하
   }
   const days = () =>
     Array.from(
-      document.querySelectorAll(".gantt-period-input [data-type=day]"),
+      document.querySelectorAll(".react-aria-DateRangePicker [data-type=day]"),
       (segment) => segment.textContent,
     );
   try {
@@ -1951,20 +1952,21 @@ it("GanttNav 의 Toolbar 속성 (size · orientation · density · quiet) 이 �
  * They carry the catalog Select · TextField · Button · ListBox attributes at M (the palette's DOM).
  */
 describe("Gantt task dialogs — catalog parts", () => {
-  function expectField(dialog: HTMLElement) {
+  function expectField(dialog: HTMLElement, palette: HTMLElement | null) {
     for (const label of dialog.querySelectorAll(".react-aria-Label"))
       expect(label.parentElement?.classList).toContain("react-aria-FieldLabel");
     for (const field of dialog.querySelectorAll(
       ".react-aria-TextField, .react-aria-NumberField, .react-aria-Select",
     ))
       expect(field.getAttribute("data-size")).toBe("M");
-    for (const input of dialog.querySelectorAll(".react-aria-Input")) {
-      expect(input.getAttribute("data-variant")).toBe("default");
-      expect(input.getAttribute("data-size")).toBe("M");
-    }
+    const reference = palette?.querySelector(".react-aria-Input");
+    expect(reference).toBeTruthy();
+    for (const input of dialog.querySelectorAll(".react-aria-Input"))
+      for (const name of ["data-variant", "data-size"])
+        expect(input.getAttribute(name)).toBe(reference!.getAttribute(name));
   }
   it("Add task: picker · fields · actions · open list", async () => {
-    const { h } = await openGantt(2, "tree");
+    const { h } = await openGantt(2, "tree", false, ["TextField"]);
     try {
       const doc = within(document.body);
       // (A cold run's toolbar button is drawn before its lazy press handler — press until it opens.)
@@ -1976,7 +1978,7 @@ describe("Gantt task dialogs — catalog parts", () => {
         { timeout: 5000 },
       );
       const dialog = doc.getByRole("dialog", { name: "Add task" });
-      expectField(dialog);
+      expectField(dialog, h.element(h.ids[0]!));
       const trigger = within(dialog).getByRole("button", {
         name: /Parent task/,
       });
@@ -2023,7 +2025,7 @@ describe("Gantt task dialogs — catalog parts", () => {
     }
   });
   it("Edit task: fields · actions", async () => {
-    const { h } = await openGantt(1, "tree");
+    const { h } = await openGantt(1, "tree", false, ["TextField"]);
     try {
       const doc = within(document.body);
       act(() => {
@@ -2036,7 +2038,7 @@ describe("Gantt task dialogs — catalog parts", () => {
       });
       fireEvent.click(await doc.findByRole("button", { name: /^Release,/ }));
       const dialog = await doc.findByRole("dialog", { name: "Release" });
-      expectField(dialog);
+      expectField(dialog, h.element(h.ids[0]!));
       const save = within(dialog).getByRole("button", { name: "Save" });
       const close = within(dialog).getByRole("button", { name: "Close" });
       expect(save.getAttribute("data-variant")).toBe("accent");

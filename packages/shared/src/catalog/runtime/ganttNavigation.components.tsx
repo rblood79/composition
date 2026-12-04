@@ -5,6 +5,7 @@ import {
   useRef,
   type ReactNode,
 } from "react";
+import { catalogPartSource } from "../document/originFork";
 import { ganttNavPart } from "../document/ganttIdentity";
 import {
   withRuntime,
@@ -15,6 +16,7 @@ import type { CatalogCompositionRoot } from "./compositionRoot";
 import { useGanttScene } from "./useGanttScene";
 import { changeGanttView } from "./tableTimelineControls.components";
 import type { TableTimelineState } from "./tableState";
+import { GanttAddTaskOrigin } from "./ganttAddTaskOrigin.components";
 import { GanttAddTask } from "./ganttAddTask.components";
 
 /** Behaviour for the toolbar's authored catalog children, scoped to its sibling table. */
@@ -28,7 +30,7 @@ export default function GanttNavigation({
   owner: string;
   runtime: CatalogDomRuntime;
   renderControls: (
-    control: NonNullable<CatalogDomContext["ganttControl"]>,
+    control: NonNullable<CatalogDomContext["controlPart"]>,
     periodLabel?: string,
   ) => ReactNode;
 }) {
@@ -52,8 +54,7 @@ export default function GanttNavigation({
       hidden: [...recorded.hidden].sort(),
     });
   return useMemo(() => {
-    if (!shownKey || !tables)
-      return renderControls((_node, element) => element);
+    if (!shownKey || !tables) return renderControls(() => undefined);
     const scene = JSON.parse(shownKey) as {
       scale: string;
       hidden: string[];
@@ -66,7 +67,9 @@ export default function GanttNavigation({
       if (now && typeof key === "string") changeGanttView(now, key, change);
     };
     return renderControls((node, element) => {
-      const part = ganttNavPart(node.sourceId);
+      const part = ganttNavPart(
+        catalogPartSource(root.runtime.graph.library, node.sourceId),
+      );
       const patch = (props: Record<string, unknown>) =>
         cloneElement(element, props);
       switch (part) {
@@ -82,6 +85,21 @@ export default function GanttNavigation({
           return withRuntime(patch({ value: scene.scale }), {
             onChange: action,
           });
+        case "create":
+          return (
+            <WithScene root={root} owner={owner} runtime={runtime} live={false}>
+              {(now) => (
+                <GanttAddTaskOrigin
+                  root={root}
+                  owner={owner}
+                  runtime={runtime}
+                  scene={now}
+                  node={node}
+                  element={element}
+                />
+              )}
+            </WithScene>
+          );
         case "addTask":
           return (
             <WithScene root={root} owner={owner} runtime={runtime} live={false}>
@@ -98,7 +116,7 @@ export default function GanttNavigation({
             </WithScene>
           );
       }
-      return element;
+      return undefined;
     }, periodLabel);
   }, [shownKey, periodLabel, tables, renderControls, root, owner, runtime]);
 }

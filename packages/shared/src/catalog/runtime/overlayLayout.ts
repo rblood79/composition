@@ -76,6 +76,12 @@ export function catalogOverlayDescriptor(
     return;
   const owner = catalogOverlayOwner(node, get, typeOf);
   const modal = type === "Modal" || implicitDialog;
+  if (
+    !owner &&
+    type === "Popover" &&
+    typeof node.props.catalogDialogColumn === "string"
+  )
+    return { modal, anchor: get(node.props.catalogDialogColumn) };
   if (modal || !owner) return { modal, owner };
   const wanted = ["ComboBox", "DatePicker", "DateRangePicker"].includes(
     typeOf(owner),

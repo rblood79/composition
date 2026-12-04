@@ -36,7 +36,7 @@ const korean: Record<string, string> = {
   cinnamon: "계피색",
   silver: "은색",
 };
-const colorNames = { ko: korean, en: {} as Record<string, string> };
+export const colorNames = { ko: korean, en: {} as Record<string, string> };
 
 export function GanttColorGrid({
   value,

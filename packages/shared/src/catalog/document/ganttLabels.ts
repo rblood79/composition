@@ -1,5 +1,10 @@
+import { ganttDialogWords } from "./ganttDialogLabels";
+import { ganttNavWords } from "./ganttNavLabels";
+
 export const ganttWords = {
   en: {
+    ...ganttNavWords.en,
+    ...ganttDialogWords.en,
     zoomControl: "Zoom controls",
     hints: "Creation hint",
     infinite: "Scroll into adjacent periods",
@@ -10,7 +15,7 @@ export const ganttWords = {
     both: "Horizontal and vertical grid lines",
     none: "Hide grid lines",
     reset: "Reset view options",
-    resource: "Resource",
+
     treeWidth: "Resize task pane",
     settings: "Time axis",
     summary: "Summary progress",
@@ -30,40 +35,18 @@ export const ganttWords = {
     weekends: "Non-working days",
     reorder: "Reorder rows",
 
-    day: "Day",
-    week: "Week",
-    month: "Month",
-    quarter: "Quarter",
-    year: "Year",
-    plus: "Zoom in",
-    minus: "Zoom out",
-    today: "Today",
-    prev: "Previous period",
-    next: "Next period",
     create: "Create schedule",
-    addTask: "Add task",
-    parentTask: "Parent task",
+
     topLevel: "Top level",
-    taskFailed:
-      "Could not add the task. Check the parent and the writable fields.",
-    remove: "Delete schedule",
-    edit: "Edit task",
-    title: "Task",
-    color: "Color",
-    date: "Date",
-    period: "Task period",
-    addEnd: "Add end date",
-    removeEnd: "Remove end date",
+
     start: "Start",
     end: "End (exclusive)",
-    progress: "Progress (%)",
-    save: "Save",
-    close: "Close",
+
     cancelled: "Cancelled",
-    failed:
-      "Could not save the task. Check the period and the writable fields.",
   },
   ko: {
+    ...ganttNavWords.ko,
+    ...ganttDialogWords.ko,
     zoomControl: "확대·축소 조작",
     hints: "일정 추가 위치 표시",
     infinite: "인접 기간 스크롤",
@@ -74,7 +57,7 @@ export const ganttWords = {
     both: "가로·세로 격자선",
     none: "격자선 숨기기",
     reset: "보기 옵션 초기화",
-    resource: "리소스",
+
     treeWidth: "작업 목록 너비",
     settings: "시간축",
     summary: "요약 진행률",
@@ -94,36 +77,13 @@ export const ganttWords = {
     weekends: "휴무일 표시",
     reorder: "행 순서 변경",
 
-    day: "일",
-    week: "주",
-    month: "월",
-    quarter: "분기",
-    year: "년",
-    plus: "확대",
-    minus: "축소",
-    today: "오늘",
-    prev: "이전 기간",
-    next: "다음 기간",
     create: "일정 추가",
-    addTask: "작업 추가",
-    parentTask: "상위 작업",
+
     topLevel: "최상위",
-    taskFailed:
-      "작업을 추가할 수 없습니다. 상위 작업과 쓰기 가능한 필드를 확인하세요.",
-    remove: "일정 삭제",
-    edit: "작업 편집",
-    title: "작업",
-    color: "색상",
-    date: "날짜",
-    period: "작업 기간",
-    addEnd: "종료일 추가",
-    removeEnd: "종료일 제거",
+
     start: "시작",
     end: "끝 (미포함)",
-    progress: "진행률 (%)",
-    save: "저장",
-    close: "닫기",
+
     cancelled: "취소됨",
-    failed: "작업을 저장할 수 없습니다. 기간과 필드의 편집 권한을 확인하세요.",
   },
 };

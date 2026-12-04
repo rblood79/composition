@@ -4,6 +4,12 @@
 // palette's FilterBar (the chips' frame — slot 「Conditions」 — and 「Add filter」 · 「Edit conditions」
 // · 「Saved filters」 (Phase 5 — while the bar has named sets) · 「Clear」; the last is there while
 // `showClear` is on).
+import {
+  filterMenuRoots,
+  filterMenuParts,
+  filterBuilderRoot,
+  filterBuilderParts,
+} from "./filterMenuOrigins";
 import { CATALOG_FILTER_WORDS } from "../runtime/filterWording";
 import type { LibraryDefinition, LibraryTemplateNode } from "./types";
 
@@ -106,11 +112,12 @@ function sampleChip(language: string) {
  * A new saved filter's name by language (the Builder's 「+」 writes it into the page — the site's
  * language, not the Builder's).
  */
-export const FILTER_PRESET_NAME: Readonly<Record<string, (n: number) => string>> =
-  {
-    en: (n) => `Saved filter ${n}`,
-    ko: (n) => `저장된 필터 ${n}`,
-  };
+export const FILTER_PRESET_NAME: Readonly<
+  Record<string, (n: number) => string>
+> = {
+  en: (n) => `Saved filter ${n}`,
+  ko: (n) => `저장된 필터 ${n}`,
+};
 
 /** A prop's text in every language but English (the template's `props` holds the English). */
 const localized = (word: FilterBarWord): Record<string, string> =>
@@ -205,6 +212,9 @@ export const FILTER_BAR_TEMPLATES: readonly LibraryTemplateNode[] = [
       "lib:template:component-filterbar__edit",
       "lib:template:component-filterbar__presets",
       "lib:template:component-filterbar__clear",
+      "lib:template:component-filterbar__valueeditor",
+      ...filterMenuRoots,
+      filterBuilderRoot,
     ],
     props: { size: "M", variant: "chips", showClear: "{showClear}" },
     visual: {},
@@ -243,6 +253,16 @@ export const FILTER_BAR_TEMPLATES: readonly LibraryTemplateNode[] = [
     ),
     visual: {},
   },
+  {
+    id: "lib:template:component-filterbar__valueeditor",
+    definitionId: "lib:definition:column-filter",
+    fixedPart: true,
+    props: {},
+    children: [],
+    visual: {},
+  },
+  ...filterMenuParts,
+  ...filterBuilderParts,
   button("component-filterbar__add", { icon: "plus" }, {}, { label: "add" }),
   button(
     "component-filterbar__edit",

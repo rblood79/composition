@@ -182,6 +182,7 @@ export function eventCalendarScene(
     layout,
     words,
     refused,
+    byKey,
   };
 }
 export type EventCalendarScene = ReturnType<typeof eventCalendarScene>;

@@ -47,10 +47,10 @@ const USERS = {
   useMockData: true,
 };
 
-async function openTable(bound = true) {
+async function openTable(bound = true, extra: string[] = []) {
   vi.spyOn(console, "warn").mockImplementation(() => {});
   const errors = vi.spyOn(console, "error").mockImplementation(() => {});
-  const h = await openAdr280Preview(["Table"]);
+  const h = await openAdr280Preview(["Table", ...extra]);
   act(() => {
     h.session.receive({
       type: "CATALOG_DATA",
@@ -640,7 +640,11 @@ describe("a Column's menu (ADR-315 Phase 4 — S2 `ColumnWithMenu`)", () => {
 
 describe("a Column's filter (ADR-315 Phase 4 증분 4c — 열 메뉴 「필터」)", () => {
   it("「Filter…」 opens its dialog: a condition of the field kind, candidate values of the other slices' rows, Apply · Clear", async () => {
-    const t = await openTable();
+    const t = await openTable(true, ["TextField"]);
+    const standalone = t.h.view.container.querySelector<HTMLElement>(
+      ".react-aria-TextField .react-aria-Input",
+    )!;
+    expect(standalone).toBeTruthy();
     for (const key of ["type", "status"])
       t.h.workspace.execute(
         setFields({
@@ -685,7 +689,7 @@ describe("a Column's filter (ADR-315 Phase 4 증분 4c — 열 메뉴 「필터�
         fireEvent.click(item);
       });
       await settle();
-      return document.querySelector<HTMLElement>('[role="dialog"]')!;
+      return t.h.view.findByRole("dialog", { name: "Filter" });
     };
     const apply = async (box: HTMLElement) => {
       const button = [...box.querySelectorAll("button")].find(
@@ -717,19 +721,21 @@ describe("a Column's filter (ADR-315 Phase 4 증분 4c — 열 메뉴 「필터�
       expect(
         label.parentElement!.classList.contains("react-aria-FieldLabel"),
       ).toBe(true);
+    const input = box.querySelector<HTMLElement>(".react-aria-Input")!;
+    expect(input.dataset.variant).toBe(standalone.dataset.variant);
+    expect(input.dataset.size).toBe(standalone.dataset.size);
     expect(
-      box.querySelector<HTMLElement>(".react-aria-Input")!.dataset,
-    ).toMatchObject({ variant: "default", size: "M" });
-    expect(
-      [
-        ...box.querySelectorAll<HTMLElement>(
-          ".catalog-dialog-actions > button",
-        ),
-      ].map((button) => [
-        button.textContent?.trim(),
-        button.dataset.variant,
-        button.dataset.fillStyle,
-      ]),
+      [...box.querySelectorAll<HTMLButtonElement>("button")]
+        .filter(
+          (button) =>
+            button.textContent?.trim() === "Clear" ||
+            button.textContent?.trim() === "Apply",
+        )
+        .map((button) => [
+          button.textContent?.trim(),
+          button.dataset.variant,
+          button.dataset.fillStyle,
+        ]),
     ).toEqual([
       ["Clear", "secondary", "fill"],
       ["Apply", "accent", "fill"],

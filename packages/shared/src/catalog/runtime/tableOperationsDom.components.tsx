@@ -3,14 +3,10 @@ import { CATALOG_SORT_MARK } from "./presence";
 import {
   createElement,
   type CSSProperties,
-  Fragment,
-  lazy,
   type ReactElement,
-  Suspense,
   useContext,
   useLayoutEffect,
   useRef,
-  useState,
   type ReactNode,
 } from "react";
 
@@ -320,11 +316,6 @@ function CatalogColumnMenuItems({
   );
 }
 
-/** ADR-315 Phase 4 증분 4c — the filter dialog loads with the first one opened (HC5). */
-const CatalogColumnFilterDialog = lazy(
-  () => import("./tableColumnFilter.components"),
-);
-
 /** S2 `resizableMenuButtonWrapper` over the content wrapper's own (flex · padding) style. */
 const MENU_BUTTON_STYLE: CSSProperties = {
   height: "100%",
@@ -349,76 +340,36 @@ export function CatalogColumnMenuButton({
   element: ReactElement;
 }): ReactNode {
   const menu = useContext(CatalogColumnMenuContext);
-  const button = useRef<HTMLButtonElement>(null);
-  const [filtering, setFiltering] = useState(false);
   if (!menu) return element;
   const { children, style, ...props } = element.props as {
     children?: ReactNode;
     style?: CSSProperties;
   } & Record<string, unknown>;
-  const ownRef = props.ref as
-    | ((node: HTMLButtonElement | null) => void)
-    | { current: HTMLButtonElement | null }
-    | null
-    | undefined;
   return createElement(
-    Fragment,
+    MenuTrigger,
     null,
     createElement(
-      MenuTrigger,
-      null,
-      createElement(
-        Button,
-        {
-          ...props,
-          // (The filter dialog stands at the menu Button — the wrapper's own ref kept.)
-          ref: (node: HTMLButtonElement | null) => {
-            button.current = node;
-            if (typeof ownRef === "function") ownRef(node);
-            else if (ownRef) ownRef.current = node;
-          },
-          // (Not `react-aria-Button`: the generated Button sheet would center and size it — the
-          //  wrapper's own flex · padding · alignment are S2's `resizableMenuButtonWrapper`.)
-          className: "catalog-column-menu-button",
-          style: { ...style, ...MENU_BUTTON_STYLE },
-        },
-        children,
-      ),
-      createElement(
-        Popover,
-        {
-          placement: "bottom start",
-          // (S2: the menu is the popover's one surface — no inner frame, its own width from 128.)
-          style: { padding: 0, width: "auto", minWidth: 0 },
-        },
-        createElement(CatalogColumnMenuItems, {
-          openFilter: () => setFiltering(true),
-        }),
-      ),
+      Button,
+      {
+        ...props,
+        // (Not `react-aria-Button`: the generated Button sheet would center and size it — the
+        //  wrapper's own flex · padding · alignment are S2's `resizableMenuButtonWrapper`.)
+        className: "catalog-column-menu-button",
+        style: { ...style, ...MENU_BUTTON_STYLE },
+      },
+      children,
     ),
-    // (ADR-315 Phase 4 증분 4c — 「Filter…」: the Column's filter dialog, at its menu Button.)
-    menu.filter && filtering
-      ? createElement(
-          Popover,
-          {
-            triggerRef: button,
-            isOpen: true,
-            onOpenChange: (open: boolean) => {
-              if (!open) setFiltering(false);
-            },
-            placement: "bottom start",
-            style: { padding: 0, width: "auto", minWidth: 0 },
-          },
-          createElement(
-            Suspense,
-            { fallback: null },
-            createElement(CatalogColumnFilterDialog, {
-              access: menu.filter,
-              onClose: () => setFiltering(false),
-            }),
-          ),
-        )
-      : null,
+    createElement(
+      Popover,
+      {
+        placement: "bottom start",
+        // (S2: the menu is the popover's one surface — no inner frame, its own width from 128.)
+        style: { padding: 0, width: "auto", minWidth: 0 },
+      },
+      createElement(CatalogColumnMenuItems, {
+        openFilter: () => menu.openFilter?.(String(props["data-catalog-id"])),
+      }),
+    ),
   );
 }
 

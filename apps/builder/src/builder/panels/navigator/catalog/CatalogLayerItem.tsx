@@ -83,7 +83,11 @@ function CatalogLayerItemBody({
   // it stays where it is on its page (the derived page is no place to move it to).
   const onDerivedPage = !!node.parentId?.startsWith(ORIGIN_VIEW_NODE);
   const fixed =
-    body || derived || onDerivedPage || node.position.target.kind !== "node";
+    body ||
+    derived ||
+    onDerivedPage ||
+    node.fixedPart ||
+    node.position.target.kind !== "node";
   return (
     <div
       className={`elementItem ${isSelected ? "active" : ""} ${
@@ -206,6 +210,7 @@ function CatalogLayerItemBody({
         {!body &&
           !derived &&
           !node.keptOrigin &&
+          !node.fixedPart &&
           !node.emptyState &&
           !OWNER_DRAWN_PART_OWNERS[node.typeName] && (
             <Button

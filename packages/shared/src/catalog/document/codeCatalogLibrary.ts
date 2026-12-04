@@ -1,3 +1,11 @@
+import {
+  columnFilterDefinition,
+  columnFilterParts,
+  columnFilterSlot,
+} from "./columnFilterOrigins";
+import { eventDayListDefinition } from "./eventCalendarOrigins";
+import { eventEditorDefinition } from "./eventEditorOrigins";
+import { ganttEditorSlot } from "./ganttDialogOrigins";
 import { GANTT_GROUP_DEFINITIONS } from "./ganttOrigins";
 import { manualBoxRule } from "./manualBoxRules";
 import { catalogHasSlotContract } from "../racSlotContract";
@@ -1074,6 +1082,9 @@ export async function buildCodeCatalogLibrary(
       ),
       ...REUSABLE_ORIGIN_DEFINITIONS.map(withSlotContract),
       ...GANTT_GROUP_DEFINITIONS.map(withSlotContract),
+      withSlotContract(eventEditorDefinition),
+      withSlotContract(eventDayListDefinition),
+      withSlotContract(columnFilterDefinition),
     ],
     theme,
     tokens,
@@ -1084,6 +1095,23 @@ export async function buildCodeCatalogLibrary(
   const templateMap = new Map<TemplateId, (typeof templates)[number]>(
     templates.map((template) => [template.id, template]),
   );
+  const table = templateMap.get("lib:template:component-table")!;
+  const editor = ganttEditorSlot(table.id);
+  templateMap.set(editor.id, editor);
+  templateMap.set(table.id, {
+    ...table,
+    children: [...table.children, editor.id],
+  });
+  for (const part of columnFilterParts) templateMap.set(part.id, part);
+  for (const id of [
+    "lib:template:component-table",
+    "lib:template:component-gantt",
+  ] as const) {
+    const host = templateMap.get(id)!;
+    const slot = columnFilterSlot(id);
+    templateMap.set(slot.id, slot);
+    templateMap.set(id, { ...host, children: [...host.children, slot.id] });
+  }
   for (const definition of REUSABLE_ORIGIN_DEFINITIONS) {
     if (!catalogHasSlotContract(definition.name) || !definition.templateRootId)
       continue;

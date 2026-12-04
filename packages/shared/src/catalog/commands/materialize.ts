@@ -1,3 +1,5 @@
+import type { LibraryTemplateId } from "../document/types";
+import { catalogPartSource } from "../document/originFork";
 import { componentTypeSet } from "../../domain/componentTraits";
 import { mapCatalogActionsDeep } from "../document/interactionActions";
 import { ownedChildren } from "../document/graph";
@@ -321,7 +323,9 @@ export function createMaterializer(
   const propertyWrites = (() => {
     const step = instances[instances.length - 1];
     const scope =
-      instances.length === 1 ? owner : (draft.read(step) as NodeEntry | undefined);
+      instances.length === 1
+        ? owner
+        : (draft.read(step) as NodeEntry | undefined);
     if (scope?.kind !== "node" || !scope.definitionId.startsWith("project:"))
       return undefined;
     const properties = componentPropertiesOf(draft.read(scope.definitionId));
@@ -333,11 +337,15 @@ export function createMaterializer(
         descendantPatchOf(
           owner.descendantOverrides.find(
             (item) =>
-              item.address.templatePath[item.address.templatePath.length - 1] ===
-                step &&
+              item.address.templatePath[
+                item.address.templatePath.length - 1
+              ] === step &&
               sameAddress(
                 { instances: item.address.instances, templatePath: [] },
-                { instances: instances.slice(0, -1) as never, templatePath: [] },
+                {
+                  instances: instances.slice(0, -1) as never,
+                  templatePath: [],
+                },
               ),
           ),
         )?.props,
@@ -424,7 +432,14 @@ export function createMaterializer(
     const id = fixedId ?? newId("node");
     placed.set(key(path), id);
     placedByTemplate.set(templateId, id);
+    const source = catalogPartSource(
+      draft.reader.library,
+      templateId,
+    ) as LibraryTemplateId;
     let entry: NodeEntry = {
+      ...(draft.reader.library.templates.get(source)?.fixedPart
+        ? { fixedPartOf: source }
+        : {}),
       ...(template.extra as object),
       kind: "node",
       id,
@@ -568,9 +583,7 @@ export function createMaterializer(
         ...item.address,
         instances: [id, ...item.address.instances.slice(1)],
       } as InstanceAddress;
-      const outer = moved.find((other) =>
-        sameAddress(other.address, address),
-      );
+      const outer = moved.find((other) => sameAddress(other.address, address));
       if (item.kind === "patch" || (outer && outer.kind !== "patch")) {
         const fields = descendantPatchOf(item);
         if (fields) {
@@ -743,8 +756,7 @@ function librarySlotAddresses(
   const definition = library.definitions.get(
     definitionId as `lib:definition:${string}`,
   );
-  if (definition?.mode !== "composite" || !definition.templateRootId)
-    return [];
+  if (definition?.mode !== "composite" || !definition.templateRootId) return [];
   const typeOf = (templateId: string): string => {
     const template = library.templates.get(
       templateId as `lib:template:${string}`,
@@ -791,9 +803,7 @@ function librarySlotAddresses(
       return;
     }
     for (const child of node.children) {
-      const template = library.templates.get(
-        child as `lib:template:${string}`,
-      );
+      const template = library.templates.get(child as `lib:template:${string}`);
       const nested = template
         ? library.definitions.get(
             template.definitionId as `lib:definition:${string}`,
@@ -1130,45 +1140,46 @@ function reanchorInteractions(
     }
     // (ADR-284: every capability Do of the rule.)
     const actions = mapCatalogActionsDeep(next.actions, (action) => {
-    if (action.opcode === "capability" && "address" in action.target) {
-      const moved = move(action.target.address);
-      const target =
-        !moved || ("unplaced" in moved && unplaced === "keep")
-          ? undefined
-          : "unplaced" in moved
-            ? ({ unset: true } as const)
-            : moved;
-      return target ? { ...action, target } : action;
-    } else if (action.opcode === "capability" && "local" in action.target) {
-      // (Inside an origin, a nested instance materialized: its copied place is a node of the origin
-      // — a `local` from the origin root through the copies; a deeper step through a copied
-      // instance.)
-      const local = action.target.local as InstanceAddress;
-      const moved = move(local);
-      let target: CatalogCapabilityTarget | undefined;
-      if (!moved || ("unplaced" in moved && unplaced === "keep")) target = undefined;
-      else if ("unplaced" in moved) target = { unset: true };
-      else if ("address" in moved)
-        target = {
-          local: {
-            instances: moved.address.instances as TemplateId[],
-            templatePath: moved.address.templatePath,
-          },
-        };
-      else {
-        const path = originPathOf(draft, ownerId);
-        for (let at = 1; at <= local.templatePath.length; at++) {
-          const id = placed.get(local.templatePath.slice(0, at).join("\0"));
-          if (id && id !== path[path.length - 1]) path.push(id);
+      if (action.opcode === "capability" && "address" in action.target) {
+        const moved = move(action.target.address);
+        const target =
+          !moved || ("unplaced" in moved && unplaced === "keep")
+            ? undefined
+            : "unplaced" in moved
+              ? ({ unset: true } as const)
+              : moved;
+        return target ? { ...action, target } : action;
+      } else if (action.opcode === "capability" && "local" in action.target) {
+        // (Inside an origin, a nested instance materialized: its copied place is a node of the origin
+        // — a `local` from the origin root through the copies; a deeper step through a copied
+        // instance.)
+        const local = action.target.local as InstanceAddress;
+        const moved = move(local);
+        let target: CatalogCapabilityTarget | undefined;
+        if (!moved || ("unplaced" in moved && unplaced === "keep"))
+          target = undefined;
+        else if ("unplaced" in moved) target = { unset: true };
+        else if ("address" in moved)
+          target = {
+            local: {
+              instances: moved.address.instances as TemplateId[],
+              templatePath: moved.address.templatePath,
+            },
+          };
+        else {
+          const path = originPathOf(draft, ownerId);
+          for (let at = 1; at <= local.templatePath.length; at++) {
+            const id = placed.get(local.templatePath.slice(0, at).join("\0"));
+            if (id && id !== path[path.length - 1]) path.push(id);
+          }
+          target =
+            path.length && path[path.length - 1] === moved.nodeId
+              ? { local: { instances: [], templatePath: path as TemplateId[] } }
+              : { unset: true };
         }
-        target =
-          path.length && path[path.length - 1] === moved.nodeId
-            ? { local: { instances: [], templatePath: path as TemplateId[] } }
-            : { unset: true };
+        return target ? { ...action, target } : action;
       }
-      return target ? { ...action, target } : action;
-    }
-    return action;
+      return action;
     });
     if (actions.some((action, index) => action !== next.actions[index]))
       next = { ...next, actions };
@@ -1187,8 +1198,7 @@ function originPathOf(draft: CommandDraft, id: NodeId): string[] {
   ) {
     seen.add(cursor);
     const owner = draft.read(cursor as never) as
-      | { kind: string; id: string }
-      | undefined;
+      { kind: string; id: string } | undefined;
     if (owner?.kind === "definition" || owner?.kind === "definitionOverride")
       return path;
     if (owner?.kind !== "node") return [];
@@ -1215,7 +1225,11 @@ function definitionOf(reader: CatalogReader, id: DefinitionId): AnyDefinition {
  * selection stay valid). Template values, library patches, the instance's overrides and its own
  * authored root values carry over; `{key}` placeholders take the instance's current values.
  */
-export function detachInto(draft: CommandDraft, id: NodeId, newId: NewId): void {
+export function detachInto(
+  draft: CommandDraft,
+  id: NodeId,
+  newId: NewId,
+): void {
   const instance = draft.node(id);
   const definition = definitionOf(draft.reader, instance.definitionId);
   if (definition.mode !== "composite" || !definition.templateRootId)

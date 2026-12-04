@@ -59,7 +59,6 @@ import { isRacColorString } from "../../../../../../../packages/shared/src/catal
 import { NumberFormatField } from "./NumberFormatField";
 import { NumberRangeField } from "./NumberRangeField";
 import { ValidationRulesField } from "./ValidationRulesField";
-import { UnavailableDatesField } from "./UnavailableDatesField";
 import { catalogColumnTrack } from "../../../../../../../packages/shared/src/catalog/runtime/tableTracks";
 import { PropertyNumberInput } from "../../../components/property/PropertyNumberInput";
 import { PropertyPlacementPicker } from "../../../components/property/PropertyPlacementPicker";
@@ -884,6 +883,11 @@ const CalendarDurationField = memo(function CalendarDurationField({
  * ADR-309 — the date family's fields (`DateKindField` — `DateValueInput`) load with their first
  * use: the date input is not on the panel's first screen (Builder initial bundle, G3 c).
  */
+const UnavailableDatesField = lazy(() =>
+  import("./UnavailableDatesField").then(({ UnavailableDatesField }) => ({
+    default: UnavailableDatesField,
+  })),
+);
 const DateKindField = lazy(() => import("./DateKindField"));
 
 /** A prop value that reads a variable (ADR-284 Phase 6 — `{ kind: "var" }` · `{ kind: "when" }`). */
@@ -1178,11 +1182,13 @@ const GenericField = memo(function GenericField({
     // S2 `isDateUnavailable` as data (S2 체크리스트 부록 D.3 2단계).
     case "unavailable-dates":
       return (
-        <UnavailableDatesField
-          label={field.label}
-          value={value}
-          onChange={update}
-        />
+        <Suspense fallback={null}>
+          <UnavailableDatesField
+            label={field.label}
+            value={value}
+            onChange={update}
+          />
+        </Suspense>
       );
 
     // ADR-309 Decision 5 — the date family's value · bounds · placeholder (`DateValueInput`).

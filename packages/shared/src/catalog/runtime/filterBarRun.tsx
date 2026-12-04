@@ -108,6 +108,9 @@ export interface Pending {
   readonly place: FilterPlace;
 }
 export interface BarRun {
+  readonly root: import("./compositionRoot").CatalogCompositionRoot;
+  readonly dialogs: ReadonlyMap<string, string>;
+  readonly renderPart: import("./delegatedDom.runtime").DelegatedDomInput["renderChild"];
   readonly access: CatalogFilterBarAccess;
   readonly strings: BarStrings;
   readonly locale: string;
