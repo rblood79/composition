@@ -1,19 +1,12 @@
 import { openGanttDialog } from "./ganttDialogTarget";
 import { useState } from "react";
 import { Button } from "react-aria-components/Button";
-import { announce } from "react-aria/private/live-announcer/LiveAnnouncer";
 import {
-  createGanttSchedule,
   ganttBinding,
-  ganttColorWritable,
   ganttSlot,
-  type GanttDraft,
   type GanttScene,
 } from "./tableTimelineEditing";
-import {
-  ganttWords,
-  GanttTaskDialog,
-} from "./tableTimelineControls.components";
+import { ganttWords } from "../document/ganttLabels";
 import { useCatalogLocalized } from "./localizedStrings";
 import type { CatalogDomRuntime } from "./domBinding.runtime";
 import type { CatalogCompositionRoot } from "./compositionRoot";
@@ -35,10 +28,6 @@ export function GanttSlot({
   const words = useCatalogLocalized(ganttWords);
   const track = scene.trackOf.get(part);
   const binding = ganttBinding(root, owner, runtime);
-  const [form, setForm] = useState<{
-    draft: GanttDraft;
-    binding: typeof binding;
-  }>();
   const [hover, setHover] = useState<number>();
   const [hint, setHint] = useState<[number, number]>();
   const accepts = (row: NonNullable<typeof track>) =>
@@ -56,15 +45,12 @@ export function GanttSlot({
       color: track && !track.events && !track.start ? track.color : undefined,
       storeKey: track?.storeKey,
     };
-    if (
-      !openGanttDialog(root, owner, runtime, {
-        kind: "create",
-        key: part,
-        initial: draft,
-        binding,
-      })
-    )
-      setForm({ draft, binding });
+    openGanttDialog(root, owner, runtime, {
+      kind: "create",
+      key: part,
+      initial: draft,
+      binding,
+    });
   };
   const drag = useScheduleDrag((e) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -95,97 +81,67 @@ export function GanttSlot({
     (!binding || track.events || !track.start);
   if (!enabled) return null;
   return (
-    <>
-      <span
-        style={{ display: "contents" }}
-        onPointerMove={(e) => {
-          if (scene.hidden.has("hints") || e.buttons) return;
-          const rect = (e.target as Element)
-            .closest("button")
-            ?.getBoundingClientRect();
-          if (rect?.width) setHover((e.clientX - rect.left) / rect.width);
+    <span
+      style={{ display: "contents" }}
+      onPointerMove={(e) => {
+        if (scene.hidden.has("hints") || e.buttons) return;
+        const rect = (e.target as Element)
+          .closest("button")
+          ?.getBoundingClientRect();
+        if (rect?.width) setHover((e.clientX - rect.left) / rect.width);
+      }}
+      onPointerLeave={() => setHover(undefined)}
+    >
+      <Button
+        data-gantt-create="slot"
+        aria-label={words.create + (track ? " · " + track.title : "")}
+        {...drag.pointerProps}
+        onPress={(event) => {
+          if (
+            event.pointerType === "keyboard" ||
+            event.pointerType === "virtual"
+          )
+            open(0, 0);
         }}
-        onPointerLeave={() => setHover(undefined)}
+        style={{
+          position: "absolute",
+          inset: 0,
+          width: "100%",
+          height: "100%",
+          display: "block",
+          padding: 0,
+          minHeight: 0,
+          minWidth: 0,
+          background: "transparent",
+          border: 0,
+          cursor: "crosshair",
+        }}
       >
-        <Button
-          data-gantt-create="slot"
-          aria-label={words.create + (track ? " · " + track.title : "")}
-          {...drag.pointerProps}
-          onPress={(event) => {
-            if (
-              event.pointerType === "keyboard" ||
-              event.pointerType === "virtual"
-            )
-              open(0, 0);
-          }}
-          style={{
-            position: "absolute",
-            inset: 0,
-            width: "100%",
-            height: "100%",
-            display: "block",
-            padding: 0,
-            minHeight: 0,
-            minWidth: 0,
-            background: "transparent",
-            border: 0,
-            cursor: "crosshair",
-          }}
-        >
-          {hint ? (
-            <span
-              style={{
-                position: "absolute",
-                left: hint[0] * 100 + "%",
-                width: hint[1] * 100 + "%",
-                top: "30%",
-                bottom: "30%",
-                background: "var(--accent-subtle)",
-              }}
-            />
-          ) : hover !== undefined && !scene.hidden.has("hints") ? (
-            <span
-              aria-hidden="true"
-              style={{
-                position: "absolute",
-                left: hover * 100 + "%",
-                top: "25%",
-                bottom: "25%",
-                borderInlineStart: "2px dashed var(--accent)",
-                pointerEvents: "none",
-              }}
-            />
-          ) : null}
-        </Button>
-      </span>
-      {form && (
-        <GanttTaskDialog
-          creating
-          initial={form.draft}
-          access={{
-            color: ganttColorWritable(binding),
-            resource: false,
-            title: !binding || binding.writable(binding.roles?.title),
-            start: true,
-            end: !binding || !!binding.roles?.end,
-            progress: !binding || binding.writable(binding.roles?.progress),
-          }}
-          close={() => setForm(undefined)}
-          save={(draft) => {
-            const ok = createGanttSchedule(
-              root,
-              owner,
-              runtime,
-              part,
-              form.binding,
-              form.draft,
-              draft,
-            );
-            if (ok) announce(draft.title);
-            return ok;
-          }}
-        />
-      )}
-    </>
+        {hint ? (
+          <span
+            style={{
+              position: "absolute",
+              left: hint[0] * 100 + "%",
+              width: hint[1] * 100 + "%",
+              top: "30%",
+              bottom: "30%",
+              background: "var(--accent-subtle)",
+            }}
+          />
+        ) : hover !== undefined && !scene.hidden.has("hints") ? (
+          <span
+            aria-hidden="true"
+            style={{
+              position: "absolute",
+              left: hover * 100 + "%",
+              top: "25%",
+              bottom: "25%",
+              borderInlineStart: "2px dashed var(--accent)",
+              pointerEvents: "none",
+            }}
+          />
+        ) : null}
+      </Button>
+    </span>
   );
 }

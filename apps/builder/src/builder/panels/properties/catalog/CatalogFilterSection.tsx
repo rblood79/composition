@@ -1787,3 +1787,40 @@ function ConnectionRun({
     </div>
   );
 }
+
+/** 선택한 표의 상태 섹션에서만 열·행·필터 설정을 구성한다. */
+export function CatalogTableFilterSettings({
+  nodeId,
+  bound,
+}: {
+  nodeId: NodeId;
+  bound: boolean;
+}) {
+  // (ADR-315 Phase 4 — the Table's 「Column visibility menu」: a Menu of its columns — any Table,
+  //  bound or not: the columns are its authored Columns.)
+  const columns = (
+    <>
+      <CatalogTableColumnsSwitch key={`columns:${nodeId}`} listId={nodeId} />
+      {/* (S2 체크리스트 §9.3 — a Column's 「Editable」: S2 `EditableCell` for its body cells.) */}
+      <CatalogColumnEditableSwitch key={`editable:${nodeId}`} nodeId={nodeId} />
+    </>
+  );
+  return bound ? (
+    <>
+      <CatalogTableSortNotice key={`sort:${nodeId}`} listId={nodeId} />
+      {/* (ADR-315 Phase 5 증분 5g — why 「Row pinning」 pins no row on its endpoint.) */}
+      <CatalogTableRowPinsNotice key={`pins:${nodeId}`} listId={nodeId} />
+      {/* (ADR-315 Phase 3 — the Table's 「Search」: a SearchField wired to its search text.) */}
+      <CatalogTableSearchSwitch key={`search:${nodeId}`} listId={nodeId} />
+      {/* (ADR-315 Phase 5 증분 5c — the Table's 「Totals row」: its footer's row of aggregates.) */}
+      <CatalogTableTotalsSwitch key={`totals:${nodeId}`} listId={nodeId} />
+      {/* (ADR-315 Phase 5 증분 5e — the Table's 「Detail row」: a row each data row expands to.) */}
+      <CatalogTableDetailSwitch key={`detail:${nodeId}`} listId={nodeId} />
+      {/* (ADR-315 Phase 5 증분 5g — a paged endpoint's grouping · totals · tree load every row.) */}
+      <CatalogTableWholeRowsNotice key={`whole:${nodeId}`} listId={nodeId} />
+      {columns}
+    </>
+  ) : (
+    columns
+  );
+}

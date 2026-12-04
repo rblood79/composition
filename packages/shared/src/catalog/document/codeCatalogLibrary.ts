@@ -1,4 +1,9 @@
 import {
+  cellEditorParts,
+  tableMenuKinds,
+  tableMenuParts,
+} from "./tableActionOrigins";
+import {
   columnFilterDefinition,
   columnFilterParts,
   columnFilterSlot,
@@ -1110,7 +1115,17 @@ export async function buildCodeCatalogLibrary(
     const host = templateMap.get(id)!;
     const slot = columnFilterSlot(id);
     templateMap.set(slot.id, slot);
-    templateMap.set(id, { ...host, children: [...host.children, slot.id] });
+    const menus = tableMenuKinds.map((kind) => {
+      const parts = tableMenuParts(id, kind);
+      for (const part of parts) templateMap.set(part.id, part);
+      return parts[0]!.id;
+    });
+    const cell = cellEditorParts(id);
+    for (const part of cell) templateMap.set(part.id, part);
+    templateMap.set(id, {
+      ...host,
+      children: [...host.children, slot.id, ...menus, cell[0]!.id],
+    });
   }
   for (const definition of REUSABLE_ORIGIN_DEFINITIONS) {
     if (!catalogHasSlotContract(definition.name) || !definition.templateRootId)

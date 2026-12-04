@@ -1,3 +1,6 @@
+import { TableMenuOrigins } from "./tableMenuOrigin.components";
+import { tableMenuKinds } from "../document/tableActionOrigins";
+import { catalogOwnedPartSource } from "../document/originFork";
 import { openedGanttEditor, isGanttEditor } from "./ganttDialogSurface";
 import { catalogRowDisplay } from "../document/types";
 import { CATALOG_SKELETON_INERT } from "./skeletonContext";
@@ -26,6 +29,7 @@ import {
   type ReactNode,
 } from "react";
 
+import { loadColumnFilter, loadedColumnFilter } from "./columnFilterLoader";
 import { catalogRacSlotConsumer, racSlotProps } from "./racSlot";
 import { RacSlotScope } from "./racSlotScope";
 import { catalogHasAuthoredProp } from "./libraryVisual";
@@ -46,9 +50,7 @@ import { catalogVirtualGridOptions } from "./virtualGrid";
 import { catalogTableRowTracks } from "./tableTracks";
 
 /** A Gantt's row reorder — RAC `useDragAndDrop` on its Table (2026-12-03). */
-const ColumnFilterOrigin = lazy(
-  () => import("./columnFilterOrigin.components"),
-);
+const ColumnFilterOrigin = lazy(loadColumnFilter);
 const GanttTaskEditorOrigin = lazy(
   () => import("./ganttTaskEditorOrigin.components"),
 );
@@ -587,13 +589,44 @@ export const CatalogDomNode = memo(function CatalogDomNode({
           ...record,
           children: record.children.filter((id) => !bodies.includes(id)),
         });
+        const menus = Object.fromEntries(
+          bodies.flatMap((id) => {
+            const source = catalogOwnedPartSource(
+              root.runtime.graph,
+              root.domInputs.get(id)!.sourceId,
+            );
+            const kind = [...tableMenuKinds, "cell-editor"].find((name) =>
+              source.endsWith("__" + name),
+            );
+            return kind ? [[kind, id]] : [];
+          }),
+        );
         return createElement(
           Fragment,
           null,
-          table,
-          ...bodies.map((id) =>
-            createElement(CatalogDomNode, { key: id, root, id, context }),
-          ),
+          Object.keys(menus).length
+            ? createElement(
+                TableMenuOrigins.Provider,
+                {
+                  value: {
+                    root,
+                    ids: menus,
+                    render: (id, scope) =>
+                      createElement(CatalogDomNode, {
+                        root,
+                        id,
+                        context: { ...context, ...scope },
+                      }),
+                  },
+                },
+                table,
+              )
+            : table,
+          ...bodies
+            .filter((id) => !Object.values(menus).includes(id))
+            .map((id) =>
+              createElement(CatalogDomNode, { key: id, root, id, context }),
+            ),
         );
       }
     }
@@ -622,7 +655,7 @@ export const CatalogDomNode = memo(function CatalogDomNode({
       return createElement(
         Suspense,
         { fallback: null },
-        createElement(ColumnFilterOrigin, {
+        createElement(loadedColumnFilter() ?? ColumnFilterOrigin, {
           key: String(record.props.catalogDialogTarget),
           root,
           node: record,

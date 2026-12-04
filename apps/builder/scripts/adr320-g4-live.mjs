@@ -125,6 +125,7 @@ try {
       palette,
       binding,
     } = window.__COMPOSITION_CATALOG__;
+    ws.execute(c.setSiteSettings({ patch: { lang: "en" } }));
     ws.execute(
       c.setDataEntries({
         puts: [
@@ -291,7 +292,9 @@ try {
   const rowOf = (label) =>
     pub.locator(`[role="treegrid"] [role="row"][aria-label="${label}"]`);
   const rowAt = (level, index = 0) =>
-    pub.locator(`[role="treegrid"] [role="row"][aria-level="${level}"]`).nth(index);
+    pub
+      .locator(`[role="treegrid"] [role="row"][aria-level="${level}"]`)
+      .nth(index);
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
   let now = await read();
@@ -306,7 +309,11 @@ try {
   await pub.waitForSelector('[role="treegrid"]', { timeout: 15000 });
   await settle();
   now = await read();
-  record("1 「Edit conditions」 opens the builder", same(now.tree, ["1 Type Is one of A, B"]), now.tree);
+  record(
+    "1 「Edit conditions」 opens the builder",
+    same(now.tree, ["1 Type Is one of A, B"]),
+    now.tree,
+  );
   await pub.screenshot({ path: `${OUT}/1-builder.png` });
 
   // 2. Add group → Status → Equals → 1.
@@ -327,7 +334,11 @@ try {
   record(
     "2 「Add group」 · Status · Equals · 1 → `c1 or(status=1)` → Ann Cal",
     opened.includes("Equals") &&
-      same(now.tree, ["1 Type Is one of A, B", "1 Conditions Or", "2 Status Equals 1"]) &&
+      same(now.tree, [
+        "1 Type Is one of A, B",
+        "1 Conditions Or",
+        "2 Status Equals 1",
+      ]) &&
       same(now.rows, ["Ann", "Cal"]) &&
       now.chips.length === 2,
     { opened, now },
@@ -335,7 +346,9 @@ try {
   await pub.screenshot({ path: `${OUT}/2-group.png` });
 
   // 3. The group's menu → Add condition › Name → Equals → Dee.
-  await rowOf("Conditions Or").getByRole("button", { name: "Group actions" }).click();
+  await rowOf("Conditions Or")
+    .getByRole("button", { name: "Group actions" })
+    .click();
   await settle();
   await pub.getByRole("menuitem", { name: "Add condition" }).click();
   await settle();
@@ -364,20 +377,25 @@ try {
   record(
     "3 group menu · Add condition › Name · Equals (candidates Ann · Cal) · Dee → `c1 or(status=1 name=Dee)` → Ann Cal Dee",
     same(candidates, ["Ann", "Cal"]) &&
-    same(now.tree, [
-      "1 Type Is one of A, B",
-      "1 Conditions Or",
-      "2 Status Equals 1",
-      "2 Name Equals Dee",
-    ]) && same(now.rows, ["Ann", "Cal", "Dee"]),
+      same(now.tree, [
+        "1 Type Is one of A, B",
+        "1 Conditions Or",
+        "2 Status Equals 1",
+        "2 Name Equals Dee",
+      ]) &&
+      same(now.rows, ["Ann", "Cal", "Dee"]),
     { candidates, now },
   );
 
   // 4. Or → And → Or.
-  await rowOf("Conditions Or").getByRole("button", { name: "Or", exact: true }).click();
+  await rowOf("Conditions Or")
+    .getByRole("button", { name: "Or", exact: true })
+    .click();
   await settle(700);
   const anded = await read();
-  await rowOf("Conditions And").getByRole("button", { name: "And", exact: true }).click();
+  await rowOf("Conditions And")
+    .getByRole("button", { name: "And", exact: true })
+    .click();
   await settle(700);
   now = await read();
   record(
@@ -389,7 +407,9 @@ try {
   );
 
   // 5. Keyboard drag: the first row onto the group.
-  await rowOf("Type Is one of A, B").getByRole("button", { name: /drag/i }).focus();
+  await rowOf("Type Is one of A, B")
+    .getByRole("button", { name: /drag/i })
+    .focus();
   await pub.keyboard.press("Enter");
   await settle(500);
   const heard = [];
@@ -409,7 +429,10 @@ try {
   record(
     "5 keyboard drag — drag button · Enter · arrows to 「on」 the group · Enter → `or(status=1 name=Dee c1)`",
     onGroup &&
-      same(now.tree.map((row) => row.split(" ")[0]), ["1", "2", "2", "2"]) &&
+      same(
+        now.tree.map((row) => row.split(" ")[0]),
+        ["1", "2", "2", "2"],
+      ) &&
       now.tree[3] === "2 Type Is one of A, B" &&
       same(now.rows, ["Ann", "Ben", "Cal", "Dee", "Eve"]),
     { heard, now },
@@ -417,7 +440,9 @@ try {
   await pub.screenshot({ path: `${OUT}/5-keyboard-drag.png` });
 
   // 6. Pointer drag: that row before the group row.
-  const handle = rowOf("Type Is one of A, B").getByRole("button", { name: /drag/i });
+  const handle = rowOf("Type Is one of A, B").getByRole("button", {
+    name: /drag/i,
+  });
   const group = await rowOf("Conditions Or").boundingBox();
   const from = await handle.boundingBox();
   await pub.mouse.move(from.x + from.width / 2, from.y + from.height / 2);

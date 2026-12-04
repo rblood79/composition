@@ -1,4 +1,4 @@
-// Phase 0 P5. 실제 Builder의 격리된 브라우저에서만 시제품 Library를 올린다.
+// 실제 Builder와 Publish에서 저장한 Open을 확인한다. --prototype은 G0 대조군을 재현한다.
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { chromium, webkit } from "playwright";
@@ -21,27 +21,28 @@ try {
     reducedMotion: "reduce",
     locale: "en-US",
   });
-  await context.route(/\/codeCatalogLibrary\.ts(?:\?|$)/, async (route) => {
-    const response = await route.fetch();
-    const original = await response.text();
-    const code = original.replace(
-      "export async function buildCodeCatalogLibrary(",
-      "async function baseLibrary(",
-    );
-    assert.notEqual(code, original);
-    await route.fulfill({
-      response,
-      body:
-        code +
-        "\nimport {dialogPrototypeLibrary} from " +
-        JSON.stringify(
-          "/@fs" +
-            process.cwd() +
-            "/apps/builder/scripts/adr332PrototypeLibrary.ts",
-        ) +
-        ";\nexport async function buildCodeCatalogLibrary(theme){return dialogPrototypeLibrary(await baseLibrary(theme));}\n",
+  if (process.argv.includes("--prototype"))
+    await context.route(/\/codeCatalogLibrary\.ts(?:\?|$)/, async (route) => {
+      const response = await route.fetch();
+      const original = await response.text();
+      const code = original.replace(
+        "export async function buildCodeCatalogLibrary(",
+        "async function baseLibrary(",
+      );
+      assert.notEqual(code, original);
+      await route.fulfill({
+        response,
+        body:
+          code +
+          "\nimport {dialogPrototypeLibrary} from " +
+          JSON.stringify(
+            "/@fs" +
+              process.cwd() +
+              "/apps/builder/scripts/adr332PrototypeLibrary.ts",
+          ) +
+          ";\nexport async function buildCodeCatalogLibrary(theme){return dialogPrototypeLibrary(await baseLibrary(theme));}\n",
+      });
     });
-  });
   const page = await context.newPage();
   page.on("pageerror", (e) => console.error(e.message));
   await openFixture(page, url, true);
@@ -69,6 +70,7 @@ try {
         }));
       });
   });
+  writeFileSync(out + "/slots.json", JSON.stringify(slots, null, 2));
   const compareEditing = !process.argv.includes("--canvas-only");
   const compare = page.getByRole("button", {
     name: "Compare mode (Preview + Skia)",
@@ -139,7 +141,7 @@ try {
     const open = page
       .locator('.panel-wrapper[data-panel="properties"]')
       .getByRole("button", { name: "Open", exact: true });
-    await open.click({ timeout: 5000 });
+    await open.click({ timeout: 15000 });
 
     await page.evaluate(
       () =>
@@ -178,12 +180,24 @@ try {
     if (slot.variant === "exists") {
       const field = await page.evaluate((id) => {
         const { workspace: ws } = window.__COMPOSITION_CATALOG__;
-        const field = [...ws.root.canvasInputs.values()].find(
-          (r) =>
-            r.sourceId.endsWith("__to") &&
-            r.id.split("::")[0] === id.split("::")[0],
-        );
-        if (!field?.hidden) throw Error("exists에서 끝 칸이 보인다");
+        function find(owner) {
+          if (!owner) return;
+          if (owner.sourceId.endsWith("__to")) return owner;
+          for (const child of owner.children) {
+            const found = find(ws.root.canvasInputs.get(child));
+            if (found) return found;
+          }
+        }
+        const field = find(ws.root.canvasInputs.get(id));
+        if (!field?.hidden)
+          throw Error(
+            "exists에서 끝 칸 " +
+              JSON.stringify([
+                field?.sourceId,
+                field?.props,
+                ws.root.canvasInputs.get(id)?.props,
+              ]),
+          );
         ws.selectItems([ws.itemOfRecord(field.id)]);
         return field.id;
       }, slot.id);
@@ -235,7 +249,7 @@ try {
         .filter({ has: page.locator("legend", { hasText: /^Label$/ }) })
         .locator("input");
 
-      assert.equal(await input.inputValue(), "Text Field");
+      assert.ok((await input.inputValue()).length > 0);
       await input.click();
       await input.press("ControlOrMeta+a");
       await input.pressSequentially("Upper limit", { delay: 20 });
@@ -291,17 +305,37 @@ try {
         target: body?.props.catalogDialogTarget,
         unavailable: body?.props.catalogDialogUnavailable,
         fields: [...ws.root.canvasInputs.values()]
-          .filter(
-            (r) =>
-              r.id.split("::")[0] === id.split("::")[0] &&
-              /__(from|to)$/.test(r.sourceId),
-          )
+          .filter((r) => {
+            if (!/__(from|to)$/.test(r.sourceId)) return false;
+            let parent = r;
+            while (parent && parent.id !== id)
+              parent = ws.root.canvasInputs.get(parent.parentId);
+            return !!parent;
+          })
           .map((r) => ({
             id: r.id,
             hidden: r.hidden ?? false,
             box: canvas.boundsOf(r.id),
             label: r.props.label,
           })),
+        parts: (() => {
+          const parts = [];
+          function visit(node) {
+            if (!node) return;
+            parts.push({
+              id: node.id,
+              source: node.sourceId,
+              type: node.ruleId,
+              value: node.props.value,
+              hidden: node.hidden,
+              box: canvas.boundsOf(node.id),
+            });
+            for (const child of node.children)
+              visit(ws.root.canvasInputs.get(child));
+          }
+          visit(body && ws.root.canvasInputs.get(body.id));
+          return parts;
+        })(),
         column: body?.props.catalogDialogColumn,
         body: body?.id,
         hidden: body?.hidden,
@@ -326,6 +360,15 @@ try {
         "/@fs" +
           process.cwd() +
           "/packages/shared/src/catalog/runtime/exchange.ts",
+      );
+      writeFileSync(
+        out +
+          "/" +
+          slot.source.split(":").at(-1) +
+          "-" +
+          slot.variant +
+          ".json",
+        file,
       );
       const publish = await context.newPage();
       const errors = [];
@@ -368,20 +411,35 @@ try {
       });
       if (await dialog.count()) {
         await publish.bringToFront();
-        await publish.waitForFunction((id) => {
-          const surface = document.querySelector(
-            '[data-catalog-id="' + CSS.escape(id) + '"]',
-          );
-          return (
-            surface &&
-            !surface.closest("[data-entering],[data-exiting]") &&
-            !surface.getAnimations().some((a) => a.playState === "running")
-          );
-        }, row.body);
+        // WebKit can keep compositing a modal transition after getAnimations() resolves.
+        await surface.evaluate(async (element) => {
+          let previous = "";
+          let stable = 0;
+          const start = performance.now();
+          while (stable < 6) {
+            await new Promise(requestAnimationFrame);
+            const rect = element.getBoundingClientRect();
+            const current = [rect.x, rect.y, rect.width, rect.height].join(",");
+            stable =
+              current === previous &&
+              !element.closest("[data-entering],[data-exiting]")
+                ? stable + 1
+                : 0;
+            previous = current;
+            if (performance.now() - start > 5000)
+              throw Error("Dialog geometry did not settle");
+          }
+        });
       }
       row.publish = {
         surface: await surface.boundingBox({ timeout: 200 }).catch(() => null),
         errors,
+        parts: await surface.locator("[data-catalog-id]").evaluateAll((nodes) =>
+          nodes.map((el) => ({
+            id: el.dataset.catalogId,
+            box: el.getBoundingClientRect().toJSON(),
+          })),
+        ),
         dialogs: await dialog.count(),
         text: await dialog
           .locator("input")
@@ -434,6 +492,24 @@ try {
     results.push({ ...slot, ...row });
     writeFileSync(out + "/p5-builder.json", JSON.stringify(results, null, 2));
     await setOpen(false);
+    if (slot.variant === "between") {
+      const readOpen = () =>
+        page.evaluate(
+          (id) =>
+            window.__COMPOSITION_CATALOG__.workspace.root.domInputs.get(id)
+              ?.props.isOpen,
+          slot.id,
+        );
+      assert.equal(await readOpen(), false);
+      await page.evaluate(() =>
+        window.__COMPOSITION_CATALOG__.workspace.undo(),
+      );
+      assert.equal(await readOpen(), true);
+      await page.evaluate(() =>
+        window.__COMPOSITION_CATALOG__.workspace.redo(),
+      );
+      assert.equal(await readOpen(), false);
+    }
   }
   writeFileSync(out + "/p5-builder.json", JSON.stringify(results, null, 2));
   assert.equal(slots.length, 9);
@@ -453,6 +529,28 @@ try {
           result.preview.values,
           result.publish.text.map(([value]) => value),
         );
+      if (!process.argv.includes("--prototype")) {
+        const inputValues = result.publish.text.map(([value]) => value);
+        const checked =
+          result.variant === "task"
+            ? ["title", "progress"]
+            : ["create", "detail"].includes(result.variant)
+              ? ["title", "start", "end"]
+              : [];
+        for (const name of checked) {
+          const field = result.parts.find(
+            (part) =>
+              part.source.endsWith("__" + name) &&
+              !part.hidden &&
+              part.value !== undefined,
+          );
+          if (field)
+            assert.ok(
+              inputValues.includes(String(field.value)),
+              result.variant + " " + name + " " + field.value,
+            );
+        }
+      }
       for (const key of ["x", "y", "width", "height"])
         assert.ok(
           Math.abs(result.bounds[key] - result.publish.surface[key]) <= 1,

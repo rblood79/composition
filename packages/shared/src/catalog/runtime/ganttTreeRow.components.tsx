@@ -3,7 +3,7 @@ import { GanttDragColumnContext } from "./ganttRowMove";
 import { Button } from "react-aria-components/Button";
 import { Icon } from "../../components/Icon";
 import { useCatalogLocalized } from "./localizedStrings";
-import { ganttWords } from "./tableTimelineControls.components";
+import { ganttWords } from "../document/ganttLabels";
 import { tableTimelineScene } from "./tableTimelineScene";
 import {
   useCatalogDomInput,

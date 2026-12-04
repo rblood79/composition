@@ -1,4 +1,4 @@
-import { act, fireEvent } from "@testing-library/react";
+import { act, fireEvent, waitFor } from "@testing-library/react";
 import { columnCondition, columnFilters } from "./adr320ColumnFilters";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setFields } from "../../../../../../packages/shared/src/catalog/commands/fields";
@@ -227,11 +227,13 @@ describe("a Table's column slices (ADR-315 Phase 4)", () => {
     await settle();
     await t.set({ hiddenColumns: ["type"], columnOrder: ["status", "name"] });
     expect(t.columnKeys()).toEqual(["status", "name"]);
-    expect(
-      t.h.view.container
-        .querySelector("[role=grid]")
-        ?.getAttribute("aria-rowcount"),
-    ).toBe("6");
+    await waitFor(() =>
+      expect(
+        t.h.view.container
+          .querySelector("[role=grid]")
+          ?.getAttribute("aria-rowcount"),
+      ).toBe("6"),
+    );
     t.h.view.unmount();
   }, 120_000);
 

@@ -42,3 +42,32 @@ export const ganttDialogWords = {
     failed: "작업을 저장할 수 없습니다. 기간과 필드의 편집 권한을 확인하세요.",
   },
 };
+
+const korean: Record<string, string> = {
+  gray: "회색",
+  accent: "강조",
+  informative: "정보",
+  neutral: "중립",
+  positive: "긍정",
+  notice: "주의",
+  negative: "부정",
+  red: "빨강",
+  orange: "주황",
+  yellow: "노랑",
+  green: "초록",
+  blue: "파랑",
+  purple: "보라",
+  indigo: "남색",
+  cyan: "시안",
+  pink: "분홍",
+  turquoise: "청록",
+  fuchsia: "푸시아",
+  magenta: "마젠타",
+  chartreuse: "연두",
+  celery: "셀러리",
+  seafoam: "민트",
+  brown: "갈색",
+  cinnamon: "계피색",
+  silver: "은색",
+};
+export const colorNames = { ko: korean, en: {} as Record<string, string> };

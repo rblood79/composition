@@ -1,10 +1,5 @@
-import {
-  cloneElement,
-  Fragment,
-  useContext,
-  type ReactElement,
-  type ReactNode,
-} from "react";
+import { patchCatalogElement as patch } from "./patchCatalogElement";
+import { Fragment, useContext, type ReactNode } from "react";
 import { BarRunContext } from "./filterBarRun";
 import type { FilterMenuName } from "../document/filterMenuOrigins";
 import { catalogOwnedPartSource } from "../document/originFork";
@@ -34,12 +29,12 @@ export function FilterMenuOrigin({
   const id = run.dialogs.get(name);
   if (!id) return null;
   const prefix = "lib:template:component-filterbar__" + name;
-  const patch = (element: ReactElement, props: Record<string, unknown>) =>
-    cloneElement(element as ReactElement<Record<string, unknown>>, props);
   const scope: CatalogDomContext = {
     controlPart(part, element) {
       if (part.id === id)
         return patch(element, {
+          restoreFocus: false,
+          autoFocus: false,
           isOpen: undefined,
           defaultOpen: undefined,
           onOpenChange: undefined,
@@ -70,6 +65,7 @@ export function FilterMenuOrigin({
                       return patch(el, {
                         id: choice.id,
                         textValue: choice.label,
+                        "aria-label": choice.label,
                       });
                     if (
                       catalogOwnedPartSource(
@@ -78,7 +74,10 @@ export function FilterMenuOrigin({
                       ) ===
                       prefix + "__label"
                     )
-                      return patch(el, { children: choice.label });
+                      return patch(el, {
+                        id: undefined,
+                        children: choice.label,
+                      });
                   },
                 })}
               </Fragment>

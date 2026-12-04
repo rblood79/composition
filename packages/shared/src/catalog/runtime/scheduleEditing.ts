@@ -94,6 +94,20 @@ export function scheduleBinding(
   const collection = input.schedule?.collections.find(
     (c) => c.id === binding.collectionId,
   );
+  return scheduleFieldAccess(binding, collection, component);
+}
+
+export function scheduleFieldAccess(
+  binding: NonNullable<ReturnType<typeof catalogBindingValue>>,
+  collection:
+    | {
+        schema?: readonly { id?: string; key: string; formula?: unknown }[];
+        keyField?: string;
+      }
+    | undefined,
+  component: "EventCalendar" | "Gantt",
+) {
+  if (!binding.collectionId) return;
   const roles = resolveDateAxisRoles(
     binding.fieldMap,
     collection?.schema,

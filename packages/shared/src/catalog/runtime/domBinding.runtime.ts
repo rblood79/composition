@@ -1011,6 +1011,45 @@ function catalogEditableCellProps(
   return {
     editableCell: {
       formId: form.id,
+      beginDraft: () => {
+        if (!runtime?.setRuntimeProps) return;
+        const records: {
+          node: CatalogConsumerNode;
+          before: Readonly<Record<string, unknown>>;
+        }[] = [];
+        const visit = (part: CatalogConsumerNode) => {
+          records.push({
+            node: part,
+            before: runtime.overrideOf(part.id) ?? {},
+          });
+          for (const id of part.children) {
+            const child = domGet(id);
+            if (child) visit(child);
+          }
+        };
+        visit(form);
+        return () => {
+          for (const { node: field, before } of records) {
+            const current = runtime.overrideOf(field.id);
+            if (!current) continue;
+            const restore: Record<string, unknown> = {};
+            for (const key of [
+              "value",
+              "inputValue",
+              "isSelected",
+              "selectedKey",
+              "selectedKeys",
+            ]) {
+              if (!Object.is(before[key], current[key]))
+                restore[key] = Object.hasOwn(before, key)
+                  ? before[key]
+                  : field.props[key];
+            }
+            if (Object.keys(restore).length)
+              runtime.setRuntimeProps?.(field.id, restore);
+          }
+        };
+      },
       onSave: (values: Readonly<Record<string, unknown>>) =>
         runtime?.editTableRow?.(node.parentId, values),
     },
@@ -6140,7 +6179,7 @@ export function renderNode(
 ): ReactElement | null {
   // ADR-256 Decision 7: an optional text part with nothing to say is not there.
   if (
-    node.props.catalogDialogHidden === true ||
+    (node.props.catalogDialogHidden === true && !context.controlPart) ||
     catalogAbsentByValue(node) ||
     (node.props.slot === "create" && node.hidden) ||
     // (2026-11-14: an ActionButton's unfilled Avatar · count Badge.)

@@ -7,6 +7,8 @@ paths:
   - "apps/builder/src/preview/catalog/**"
 ---
 
+- **열린 대화상자 부품 (ADR-332)**. Gantt·EventCalendar 편집기, 표 열·행 메뉴와 열 필터, 셀 편집기, FilterBar의 필드·조건은 Library template에 둔다. DOM 제어는 record의 값·이벤트·표시 여부를 전달하고 Canvas는 같은 원본에 현재 대상의 값을 투영한다. 반복 항목은 한 원본을 안정적인 행 키로 구분한다. Cascader의 하위 단계 컨테이너와 RAC context·드래그·가상화는 실행 구조로 유지한다.
+
 # catalog 부품 노드 · 소유 축 참조표
 
 > D1/D2/D3 경계와 대칭 원칙은 [ssot-hierarchy.md](ssot-hierarchy.md) §1 D3 가 정본이다. 아래는 그 원칙이 컴포넌트 가족별로 어떤 노드 트리 · 소유 축 · 심볼로 구현돼 있는지의 사실 — 바뀌면 여기만 고친다. 항목에서 뺀 이력 · 사건 기록 (Why) 은 [rule-why/catalog-subparts.md](../skills/composition-patterns/reference/rule-why/catalog-subparts.md), 상세는 [catalog-subparts-details.md](../skills/composition-patterns/reference/catalog-subparts-details.md).

@@ -127,6 +127,12 @@ const renderDesign = () =>
     { wrapper: fixture.wrapper },
   );
 
+async function renderBoundDesign() {
+  const view = renderDesign();
+  await screen.findByText("Search · filter", { selector: "legend" });
+  return view;
+}
+
 /** A panel fieldset by its legend (the Collection section's other fields defeat a role-name query in jsdom). */
 const groupByLegend = (text: string): HTMLElement => {
   const legend = [...document.querySelectorAll("legend")].find(
@@ -147,9 +153,9 @@ const typeOf = (node: NodeEntry) =>
   definitionTypeName(fixture.workspace.runtime.graph, node.definitionId);
 
 describe("ADR-284 G3 — 「Search · filter」 in the Design panel", () => {
-  it("a bound list: Add search → Create makes a SearchField · variable · rule · condition in one step and shows it as a status", () => {
+  it("a bound list: Add search → Create makes a SearchField · variable · rule · condition in one step and shows it as a status", async () => {
     act(() => fixture.select("list"));
-    renderDesign();
+    await renderBoundDesign();
     const group = groupByLegend("Search · filter");
     fireEvent.click(buttonByText(group, "Add search"));
     const depth = fixture.workspace.runtime.historyDepth.undo;
@@ -186,7 +192,7 @@ describe("ADR-284 G3 — 「Search · filter」 in the Design panel", () => {
     ).not.toContain("Filter a list");
     radioView.unmount();
     act(() => fixture.select("list"));
-    renderDesign();
+    await renderBoundDesign();
     const group = groupByLegend("Search · filter");
     fireEvent.click(buttonByText(group, "Add search"));
     await act(async () => {
@@ -229,9 +235,9 @@ describe("ADR-284 G3 — 「Search · filter」 in the Design panel", () => {
     );
   });
 
-  it("「Follow sort」 from the GridList: it follows the page's Table — the sort variable, the Table's rule, both views", () => {
+  it("「Follow sort」 from the GridList: it follows the page's Table — the sort variable, the Table's rule, both views", async () => {
     act(() => fixture.select("list"));
-    renderDesign();
+    await renderBoundDesign();
     const group = groupByLegend("Search · filter");
     fireEvent.click(buttonByText(group, "Follow sort"));
     act(() => {
@@ -252,7 +258,7 @@ describe("ADR-284 G3 — 「Search · filter」 in the Design panel", () => {
     );
   });
 
-  it("a shared view says how many read it and offers 「This list only」; a hand-made variable no list reads is named with 「Connect」", () => {
+  it("a shared view says how many read it and offers 「This list only」; a hand-made variable no list reads is named with 「Connect」", async () => {
     const w = fixture.workspace;
     const gender = { id: "f-gender", key: "gender", type: "string" };
     // (A filter on the GridList, shared with the Table.)
@@ -281,7 +287,7 @@ describe("ADR-284 G3 — 「Search · filter」 in the Design panel", () => {
       ),
     );
     act(() => fixture.select("table"));
-    const view = renderDesign();
+    const view = await renderBoundDesign();
     const group = groupByLegend("Search · filter");
     expect(group.textContent).toContain('Shared view "People" — read by 2');
     act(() => {
@@ -302,7 +308,7 @@ describe("ADR-284 G3 — 「Search · filter」 in the Design panel", () => {
         ),
       );
     act(() => fixture.select("list"));
-    renderDesign();
+    await renderBoundDesign();
     const listGroup = groupByLegend("Search · filter");
     expect(listGroup.querySelector('[role="note"]')?.textContent).toContain(
       "No list reads the variable genderFilter that RadioGroup sets",
@@ -331,7 +337,7 @@ describe("ADR-284 G3 — 「Search · filter」 in the Design panel", () => {
     expect(catalogDefaultFilterKind(undefined)).toBe("SearchField");
   });
 
-  it("a view already shared (a result count promoted it): another list on the data joins it with 「Also read by」", () => {
+  it("a view already shared (a result count promoted it): another list on the data joins it with 「Also read by」", async () => {
     const w = fixture.workspace;
     const made = catalogFilterCommand(
       w.runtime.graph,
@@ -355,7 +361,7 @@ describe("ADR-284 G3 — 「Search · filter」 in the Design panel", () => {
       ).command,
     );
     act(() => fixture.select("list"));
-    renderDesign();
+    await renderBoundDesign();
     const group = groupByLegend("Search · filter");
     expect(group.textContent).toContain('Shared view "People" — read by 2');
     // (The choices are the lists — not the result count's Text.)
@@ -379,7 +385,7 @@ describe("ADR-284 G3 — 「Search · filter」 in the Design panel", () => {
     );
   });
 
-  it("a connection's detail: 「Not running」 and the default, then the Preview's value — each local row's verdict from the evaluator", () => {
+  it("a connection's detail: 「Not running」 and the default, then the Preview's value — each local row's verdict from the evaluator", async () => {
     const w = fixture.workspace;
     const made = catalogFilterCommand(
       w.runtime.graph,
@@ -395,7 +401,7 @@ describe("ADR-284 G3 — 「Search · filter」 in the Design panel", () => {
     );
     w.execute(made.command);
     act(() => fixture.select("list"));
-    renderDesign();
+    await renderBoundDesign();
     const group = groupByLegend("Search · filter");
     fireEvent.click(buttonByText(group, "gender Equals · RadioGroup"));
     const run = () => group.querySelector(".data-view-run")!;
@@ -458,7 +464,7 @@ describe("ADR-284 G3 — 「Search · filter」 in the Design panel", () => {
     );
     w.execute(made.command);
     act(() => fixture.select("list"));
-    renderDesign();
+    await renderBoundDesign();
     const group = groupByLegend("Search · filter");
     fireEvent.click(group.querySelector(".data-view-connection-summary")!);
     act(() => {
@@ -475,7 +481,7 @@ describe("ADR-284 G3 — 「Search · filter」 in the Design panel", () => {
     expect(run.querySelectorAll("li")).toHaveLength(0);
   });
 
-  it("walkthrough §9.3 ③ ⑦ ⑩ — names carry their meaning; an `or` the API cannot send is named in the condition's own detail", () => {
+  it("walkthrough §9.3 ③ ⑦ ⑩ — names carry their meaning; an `or` the API cannot send is named in the condition's own detail", async () => {
     const w = fixture.workspace;
     const store = useDataStore.getState();
     const users = store.collections.get("users")!;
@@ -523,7 +529,7 @@ describe("ADR-284 G3 — 「Search · filter」 in the Design panel", () => {
       ),
     );
     act(() => fixture.select("list"));
-    renderDesign();
+    await renderBoundDesign();
     const group = groupByLegend("Search · filter");
     fireEvent.click(group.querySelector(".data-view-connection-summary")!);
     // ⑦ at authoring time: the `or` the suffix format cannot carry.
@@ -577,7 +583,7 @@ describe("ADR-284 G3 — 「Search · filter」 in the Design panel", () => {
     );
     w.execute(made.command);
     act(() => fixture.select("list"));
-    renderDesign();
+    await renderBoundDesign();
     const group = groupByLegend("Search · filter");
     fireEvent.click(buttonByText(group, "mark Equals · RadioGroup"));
     act(() => {
@@ -604,9 +610,9 @@ describe("ADR-284 G4 — derived views in the Design panel", () => {
       (entry): entry is NodeEntry => entry.kind === "node",
     );
 
-  it("「Show result count」: one step — the list's view promoted, a count view, a Text reading its row", () => {
+  it("「Show result count」: one step — the list's view promoted, a count view, a Text reading its row", async () => {
     act(() => fixture.select("list"));
-    renderDesign();
+    await renderBoundDesign();
     const depth = fixture.workspace.runtime.historyDepth.undo;
     act(() => {
       fireEvent.click(
@@ -628,9 +634,9 @@ describe("ADR-284 G4 — derived views in the Design panel", () => {
     expect(count.aggregates).toEqual([{ fn: "count", as: "count" }]);
   });
 
-  it("「Group into columns」 → field → Create: a column per value with its list and heading", () => {
+  it("「Group into columns」 → field → Create: a column per value with its list and heading", async () => {
     act(() => fixture.select("list"));
-    renderDesign();
+    await renderBoundDesign();
     fireEvent.click(
       buttonByText(groupByLegend("Search · filter"), "Group into columns"),
     );
@@ -648,7 +654,7 @@ describe("ADR-284 G4 — derived views in the Design panel", () => {
     expect(headings.map((node) => node.binding!.key)).toEqual(["Kim", "Park"]);
   });
 
-  it("references: 「Show a referenced value」 keys a row Text by teamId; 「Count referencing rows」 groups Orders by userId", () => {
+  it("references: 「Show a referenced value」 keys a row Text by teamId; 「Count referencing rows」 groups Orders by userId", async () => {
     const users = useDataStore.getState().collections.get("users") as never as {
       schema: unknown[];
     };
@@ -708,7 +714,7 @@ describe("ADR-284 G4 — derived views in the Design panel", () => {
       ]),
     });
     act(() => fixture.select("list"));
-    renderDesign();
+    await renderBoundDesign();
     fireEvent.click(
       buttonByText(groupByLegend("Search · filter"), "Show a referenced value"),
     );

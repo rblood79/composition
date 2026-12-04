@@ -1,0 +1,9 @@
+import { cloneElement, type ReactElement } from "react";
+
+/** 원본 요소의 ref와 key를 유지하면서 실행 중인 부품의 props를 덧붙인다. */
+export function patchCatalogElement(
+  element: ReactElement,
+  props: Record<string, unknown>,
+) {
+  return cloneElement(element as ReactElement<Record<string, unknown>>, props);
+}

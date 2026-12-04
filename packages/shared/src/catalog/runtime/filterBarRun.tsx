@@ -5,9 +5,9 @@
  * after its release), new ids, the tree read, a field by path, a value kept across a comparison
  * change, a new condition and the field menu's items. No component here.
  */
-import { createContext, useSyncExternalStore, type ReactNode } from "react";
-import { Menu, MenuItem, SubmenuTrigger } from "react-aria-components/Menu";
-import { Popover } from "react-aria-components/Popover";
+import { catalogOwnedPartSource } from "../document/originFork";
+import type { CatalogConsumerNode } from "./compositionRoot";
+import { createContext, useSyncExternalStore } from "react";
 import type {
   ViewComparison,
   ViewCondition,
@@ -119,6 +119,40 @@ export interface BarRun {
   /** 「Edit conditions」 — the builder's popover (a group chip opens it too). */
   readonly openBuilder: () => void;
 }
+// DOM records are immutable. A document edit may replace descendants under a retained owner.
+const partIndexes = new WeakMap<
+  CatalogConsumerNode,
+  { revision: number; ids: ReadonlyMap<string, string> }
+>();
+const noParts: ReadonlyMap<string, string> = new Map();
+
+export function filterDialogPartIds(
+  run: BarRun,
+  name: "builderdialog" | "fieldmenu",
+): ReadonlyMap<string, string> {
+  const ownerId = run.dialogs.get(name);
+  const owner = ownerId && run.root.domInputs.get(ownerId);
+  if (!owner) return noParts;
+  const graph = run.root.runtime.graph;
+  const cached = partIndexes.get(owner);
+  if (cached?.revision === graph.revision) return cached.ids;
+  const prefix = "lib:template:component-filterbar__" + name;
+  const ids = new Map<string, string>();
+  function visit(part: CatalogConsumerNode) {
+    const source = catalogOwnedPartSource(graph, part.sourceId);
+    if (!source.startsWith(prefix)) return;
+    const key = source.slice(prefix.length);
+    if (name === "fieldmenu" || !ids.has(key)) ids.set(key, part.id);
+    for (const id of part.children) {
+      const child = run.root.domInputs.get(id);
+      if (child) visit(child);
+    }
+  }
+  visit(owner);
+  partIndexes.set(owner, { revision: graph.revision, ids });
+  return ids;
+}
+
 export const BarRunContext = createContext<BarRun | null>(null);
 /** The place the menus below run in (the builder provides 「builder」). */
 export const FilterPlaceContext = createContext<FilterPlace>("chips");
@@ -195,54 +229,6 @@ export function newCondition(
 ): ViewCondition | undefined {
   const op = catalogFilterStartOp(field.kind, field.ops);
   return op ? { id: newId(), fields: [[...field.path]], op } : undefined;
-}
-
-/** The field menu's items: a field · a reference field's submenu of its fields. */
-export function fieldItems(
-  list: readonly CatalogFilterBarField[],
-  pick: (field: CatalogFilterBarField) => void,
-): ReactNode[] {
-  return list.map((field) =>
-    field.fields ? (
-      <SubmenuTrigger key={field.path.join("/")}>
-        <MenuItem textValue={field.label}>{field.label}</MenuItem>
-        <Popover placement="end top">
-          <Menu aria-label={field.label}>
-            {[
-              ...(field.ops.length
-                ? [
-                    <MenuItem
-                      key="own"
-                      textValue={field.label}
-                      onAction={() => pick(field)}
-                    >
-                      {field.label}
-                    </MenuItem>,
-                  ]
-                : []),
-              ...field.fields.map((sub) => (
-                <MenuItem
-                  key={sub.path.join("/")}
-                  textValue={sub.label}
-                  onAction={() => pick(sub)}
-                >
-                  {sub.label}
-                </MenuItem>
-              )),
-            ]}
-          </Menu>
-        </Popover>
-      </SubmenuTrigger>
-    ) : (
-      <MenuItem
-        key={field.path.join("/")}
-        textValue={field.label}
-        onAction={() => pick(field)}
-      >
-        {field.label}
-      </MenuItem>
-    ),
-  );
 }
 
 /** `condition` as the scope's tree holds it now (by id — the given one when it is gone). */

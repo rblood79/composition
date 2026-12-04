@@ -1,5 +1,7 @@
 # ADR-323: Timeline · Event Calendar · Gantt — 날짜 축 컴포넌트 셋 (조작 정본은 RAC 목록 · 표, 시간 격자 · 막대는 공용 기하의 그림, 닫힌 D1 예외)
 
+작업·일정 편집기의 부품 조립은 ADR-332에서 Library 원본으로 옮겼다. 시간축 제스처와 저장 동작은 이 ADR의 계약을 따른다.
+
 ## Status
 
 Implemented — 2026-11-29 (사용자 `/execute-adr 323` — Phase 0 ~ 8 · G0 ~ G8 닫힘, G8 의 HC5 는 사용자 결정 「A」: 1× 통과 · 4× 는 한계로 기록, VoiceOver 청취 사용자 「확인」). Accepted 2026-11-28 (사용자 `/execute-adr 323` · [리뷰](../reviews/323.md) 최신 round 3 이슈 0 · pending 0 — 승격 근거). 제안 2026-11-26.

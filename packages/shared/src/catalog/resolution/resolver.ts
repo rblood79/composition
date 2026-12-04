@@ -1,3 +1,4 @@
+import { presentWithGiven } from "./positions";
 import { catalogPartSource } from "../document/originFork";
 import {
   GANTT_GROUP_ID,
@@ -1196,7 +1197,7 @@ function tableCellText(value: unknown): string {
     : `${display.items.join(", ")}${display.overflow ? ` +${display.overflow}` : ""}`;
 }
 /** Stamp a row's key on a projected row subtree. */
-function withRowKey(
+export function withRowKey(
   node: ResolvedCatalogNode,
   key: string,
 ): ResolvedCatalogNode {
@@ -3990,8 +3991,9 @@ export function resolveCatalogNode(
       // (ADR-315 Phase 4 — the columns shown and their order: the authored defaults, a Table
       //  state's over them. The rows above were read by every authored Column — a hidden one is
       //  searched · sorted · filtered as before, breakdown §4.4.)
+      const bodyType = finished && lookupDefinition(finished.definitionId).name;
       const projectedBody =
-        finished && lookupDefinition(finished.definitionId).name === "Table"
+        finished && bodyType === "Table"
           ? catalogProjectTableColumns(
               finished,
               // (A kept row's place holder has no definition — `keptRowOf`.)
@@ -4045,19 +4047,27 @@ export function resolveCatalogNode(
                 : undefined,
             )
           : finished;
-      if (projectedBody)
+      if (projectedBody) {
+        const hasDialogOwner =
+          bodyType === "Table" ||
+          bodyType === "EventCalendar" ||
+          projectedBody.sourceId === "lib:template:gantt-nav";
         push(
           children,
-          dialogProjection?.(
-            graph,
-            node,
-            projectedBody,
-            (value) => lookupDefinition(value.definitionId).name,
-            headerColumnsOf,
-            siteLanguage,
-            ownTableState,
-          ) ?? projectedBody,
+          hasDialogOwner && dialogProjection
+            ? dialogProjection(
+                graph,
+                node,
+                projectedBody,
+                (value) => lookupDefinition(value.definitionId).name,
+                headerColumnsOf,
+                siteLanguage,
+                ownTableState,
+                tokenMode,
+              )
+            : projectedBody,
         );
+      }
     }
     if (!rowsRead && nodeBinding && rows)
       rowSet = rows(nodeBinding, "items", node.id, instancePath);
@@ -4715,8 +4725,32 @@ export function resolveCatalogNode(
     const presence =
       bindings ?? ("kind" in template ? ownedPresence : undefined);
     if (template.presentWith) {
+      // 표 아래 도구의 메뉴 항목은 행 데이터가 아니라 작성한 항목을 반복한다.
+      if (tableChildren) rowing = undefined;
       const key = template.presentWith;
-      if (
+      if (tableChildren && key === "cell-editor") {
+        if (!presentWithGiven(graph, owner, instancePath, path, key))
+          return undefined;
+      } else if (tableChildren && key === "row-menu") {
+        if (parent?.props.allowsRowPinning !== true) return undefined;
+      } else if (tableChildren && key === "column-menu") {
+        const header = tableChildren.find(
+          (child) =>
+            ruleDefinitionOf(child.definitionId).name === "TableHeader",
+        );
+        if (
+          !header?.children.some(
+            (column) =>
+              column.props[CATALOG_COLUMN_MENU_PROP] === true ||
+              catalogColumnHasMenu(column.props, parent?.props) ||
+              column.children.some(
+                (child) =>
+                  ruleDefinitionOf(child.definitionId).name === "MenuItem",
+              ),
+          )
+        )
+          return undefined;
+      } else if (
         tableChildren &&
         (key === "timelineColumn" || key === "filterColumn")
       ) {
@@ -5073,10 +5107,18 @@ export function resolveCatalogNode(
       catalogGrowsWithRows(visual, sizing)
         ? sampledRows(availableRows, `${instancePath.join("/")}::${templateId}`)
         : availableRows;
+    // A Cascader's Popover owns fixed status rows. Only the list and its nested
+    // items consume data rows, so the Popover must pass the rows on to the list.
+    const cascaderStatusOwner =
+      rowSet && templateTypeName(templateId) === "Popover";
     const itemPositions = rowSet
-      ? template.children.filter((childId) =>
-          CATALOG_ROW_ITEM_TYPES.has(templateTypeName(childId)),
-        )
+      ? template.children.filter((childId) => {
+          const type = templateTypeName(childId);
+          return (
+            CATALOG_ROW_ITEM_TYPES.has(type) &&
+            !(cascaderStatusOwner && type === "CascaderItem")
+          );
+        })
       : [];
     // The rows reach the item positions below a part without them (TagGroup > TagList > Tag).
     const passRows =
@@ -5118,6 +5160,7 @@ export function resolveCatalogNode(
         if (
           rowSet &&
           childId.startsWith("lib:") &&
+          !cascaderStatusOwner &&
           templateTypeName(childId) === "CascaderItem"
         )
           continue;

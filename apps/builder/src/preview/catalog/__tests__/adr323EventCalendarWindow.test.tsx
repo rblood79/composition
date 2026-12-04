@@ -150,9 +150,11 @@ describe("EventCalendar의 기간 조회", () => {
       try {
         if (view !== "Month")
           fireEvent.click(await h.view.findByRole("radio", { name: view }));
-        const button = await h.view.findByRole("button", {
-          name: "Create event",
-        });
+        const button = await h.view.findByRole(
+          "button",
+          { name: "Create event" },
+          { timeout: 5000 },
+        );
         fireEvent.click(button);
         const dialog = within(await h.view.findByRole("dialog"));
         fireEvent.change(dialog.getByRole("textbox", { name: "Title" }), {

@@ -270,7 +270,13 @@ export const CASCADER_TEMPLATES: readonly LibraryTemplateNode[] = [
   {
     id: `${T}__popover`,
     definitionId: "lib:definition:type-Popover",
-    children: [`${T}__head`, `${T}__trail`, `${T}__list`],
+    children: [
+      `${T}__head`,
+      `${T}__trail`,
+      `${T}__list`,
+      `${T}__loading`,
+      `${T}__retry`,
+    ],
     props: {},
     visual: {},
   },
@@ -329,6 +335,30 @@ export const CASCADER_TEMPLATES: readonly LibraryTemplateNode[] = [
     props: {},
     visual: {},
   },
+  ...(
+    [
+      ["loading", "Loading…", "불러오는 중…"],
+      ["retry", "Couldn't load — Retry", "불러오지 못함 — 다시 시도"],
+    ] as const
+  ).flatMap(([kind, label, ko]): LibraryTemplateNode[] => [
+    {
+      id: `${T}__${kind}`,
+      definitionId: "lib:definition:type-CascaderItem",
+      children: [`${T}__${kind}-label`],
+      props: {},
+      visual: {},
+      fixedPart: true,
+    },
+    {
+      id: `${T}__${kind}-label`,
+      definitionId: "lib:definition:text",
+      children: [],
+      props: { slot: "label", children: label },
+      localizedProps: { children: { ko } },
+      visual: {},
+      fixedPart: true,
+    },
+  ]),
   item("1", "electronics", "Electronics", ["1-1", "1-2"]),
   item("1-1", "computers", "Computers", ["1-1-1", "1-1-2"]),
   item("1-1-1", "laptops", "Laptops"),

@@ -109,6 +109,17 @@ function PositionedPopover(props: PopoverProps) {
   // 안쪽 복원 scope가 먼저 Tab을 가로채면 마지막 날짜 셀에 포커스가 갇힌다.
   if (trigger === "DatePicker" || trigger === "DateRangePicker")
     return <Popover restoreFocus={false} {...props} {...own} />;
+  if (trigger === "Cell")
+    return (
+      <Popover
+        {...props}
+        {...own}
+        style={composeRenderProps(props.style, (style) => ({
+          minWidth: "var(--trigger-width)",
+          ...style,
+        }))}
+      />
+    );
   if (!picker) return <Popover {...props} {...own} />;
   return (
     <Popover

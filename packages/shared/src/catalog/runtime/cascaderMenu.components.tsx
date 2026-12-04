@@ -76,6 +76,9 @@ import { catalogLocalized } from "./localizedStrings";
  */
 
 export interface CascaderListBodyProps {
+  readonly statusRows?: Partial<
+    Record<"loading" | "retry", { readonly id: string; readonly label: string }>
+  >;
   /** The field's open values (`cascader.components.tsx` — given as a prop, see its note). */
   readonly open: CascaderOpenValue;
   /** The list box node's element props (its catalog id · class · `data-size` · style). */
@@ -307,6 +310,7 @@ function Levels(props: LevelProps) {
       : undefined;
     const statusId = parent ? `${parent.pathId}${CASCADER_LEVEL_STATUS}` : "";
     const failed = !!parent && levels?.stateOf(parent.levelKey) === "error";
+    const statusOrigin = props.statusRows?.[failed ? "retry" : "loading"];
     // (A long level draws the rows in view — ADR-326 Phase 3 HC5.)
     return (
       <CascaderInView rows={childrenOf(here).length}>
@@ -355,12 +359,29 @@ function Levels(props: LevelProps) {
               : []),
             ...(parent && waits(parent)
               ? [
-                  addedRow(
-                    base,
-                    statusId,
-                    failed ? status.retry : status.loading,
-                    // (「Retry」 asks again in place — the menu stays open.)
-                    { shouldCloseOnSelect: false },
+                  statusOrigin ? (
+                    <props.Row
+                      key={statusId}
+                      value={(row) => (
+                        <MenuItem
+                          {...row.props}
+                          id={statusId}
+                          textValue={statusOrigin.label}
+                          shouldCloseOnSelect={false}
+                        >
+                          {row.frame(row.parts)}
+                        </MenuItem>
+                      )}
+                    >
+                      {props.renderRow(statusOrigin.id)}
+                    </props.Row>
+                  ) : (
+                    addedRow(
+                      base,
+                      statusId,
+                      failed ? status.retry : status.loading,
+                      { shouldCloseOnSelect: false },
+                    )
                   ),
                 ]
               : []),

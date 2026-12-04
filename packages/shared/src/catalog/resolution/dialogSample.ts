@@ -1,9 +1,36 @@
+import {
+  FILTER_STRINGS,
+  CATALOG_FILTER_SHOWN_VALUES,
+  SEARCHED_VALUES,
+  candidateText,
+} from "../runtime/columnFilterStrings";
+import { catalogLocalized } from "../runtime/localizedStrings";
+import { resolveToken } from "@composition/rendering/renderers/utils/tokenResolver";
+import { catalogOwnedPartSource } from "../document/originFork";
+import { catalogBindingValue } from "../runtime/dataBinding";
+import { ganttAccess, ganttDraft } from "../runtime/tableTimelineEditing";
+import {
+  editScheduleTarget,
+  newScheduleTarget,
+  scheduleFieldAccess,
+  type ScheduleDraft,
+} from "../runtime/scheduleEditing";
+import { ganttBadgeColors, ganttBarColor } from "../rule/ganttBarColors";
+import type { CatalogDateRange } from "../document/dateRangeValue";
+import { withRowKey } from "./resolver";
 // 저장된 Open에서 최초로 보여줄 데이터를 읽는다. 표시용 값만 투영하며 Layers의 주소는 보존한다.
 import type { CatalogGraph } from "../document/graph";
 import type { NodeEntry, NodeId, PropValue } from "../document/types";
 import { FILTER_BAR_ORIGIN_ID } from "../document/filterBarOrigins";
 import { catalogFilterBarStartTree } from "../runtime/filterBar";
-import { catalogFilterColumnCondition } from "../runtime/filterScope";
+import {
+  catalogTableFacetQueries,
+  CATALOG_FACET_COUNT,
+} from "../runtime/tableStateQuery";
+import {
+  catalogColumnFilterConditionId,
+  catalogFilterColumnCondition,
+} from "../runtime/filterScope";
 import {
   catalogColumnFilterDraft,
   catalogFilterPicksMany,
@@ -23,7 +50,7 @@ import type { CatalogTableState } from "../runtime/tableState";
 import { CATALOG_COLUMN_HIDDEN_PROP } from "../runtime/tableTracks";
 import type { CatalogRecordLookup } from "../runtime/presence";
 import type { EventCalendarSource } from "../runtime/eventCalendarSource";
-import type { ResolvedCatalogNode } from "./resolver";
+import type { CatalogRowSource, ResolvedCatalogNode } from "./resolver";
 import { tableTimelineScene } from "../runtime/tableTimelineScene";
 import {
   catalogEventCalendarInput,
@@ -38,6 +65,9 @@ type Sample = {
   target: string;
   fields?: Readonly<Record<string, Values>>;
   anchor?: string;
+  colors?: readonly string[];
+  mode?: "light" | "dark";
+  values?: readonly { label: string; count: string }[];
 };
 type TypeOf = (node: ResolvedCatalogNode) => string;
 type Columns = (
@@ -49,6 +79,8 @@ function columnSample(
   owner: NodeEntry,
   table: ResolvedCatalogNode,
   columns: Columns,
+  rows: CatalogRowSource,
+  locale: string,
   state?: CatalogTableState,
 ): Sample | undefined {
   const binding = owner.binding;
@@ -93,10 +125,92 @@ function columnSample(
         CATALOG_RELATIVE_DATE_OPS.includes(draft.op) &&
         catalogRelativeDateOf(draft.text)
       );
+    const facetRows =
+      rows(
+        {
+          ...binding,
+          query: {
+            values: query?.values ?? {},
+            names: query?.names ?? [],
+            queries: catalogTableFacetQueries(
+              query?.queries,
+              filters && { where: filters.items },
+              `data:field:${field.id.replace(/^data:field:/, "")}`,
+              catalogColumnFilterConditionId(key),
+            ),
+          },
+        },
+        "records",
+        owner.id,
+        table.instancePath,
+      ) ?? [];
+    const items =
+      kind === "boolean"
+        ? [
+            { value: true, count: "" },
+            { value: false, count: "" },
+          ]
+        : facetRows.map((row) => ({
+            value: row.values[key],
+            count: String(row.values[CATALOG_FACET_COUNT] ?? ""),
+          }));
+    const collator = new Intl.Collator(locale, { numeric: true });
+    const ordered = items
+      .filter((it) => it.value != null && it.value !== "")
+      .sort((a, b) =>
+        typeof a.value === "number" && typeof b.value === "number"
+          ? a.value - b.value
+          : collator.compare(String(a.value), String(b.value)),
+      );
+    const relative =
+      kind === "date" &&
+      draft.op !== "between" &&
+      CATALOG_RELATIVE_DATE_OPS.includes(draft.op);
+    const listed =
+      !(relative && catalogRelativeDateOf(draft.text)) &&
+      (catalogFilterPicksMany(draft.op) ||
+        ((draft.op === "equals" || draft.op === "notEquals") &&
+          items.length > 0));
+    const ranged = ordered.length > 0 && (kind === "number" || kind === "date");
+    const visible = (show: boolean) => ({ catalogDialogHidden: !show });
+    const strings = catalogLocalized(FILTER_STRINGS, locale);
+    const labels = [
+      ...ordered,
+      ...items.filter((it) => it.value == null || it.value === ""),
+    ]
+      .slice(0, CATALOG_FILTER_SHOWN_VALUES)
+      .map(({ value, count }) => ({
+        label:
+          kind === "boolean"
+            ? value
+              ? strings.yes
+              : strings.no
+            : candidateText(value, strings),
+        count,
+      }));
     return {
       target: key,
+      values: listed ? labels : undefined,
       anchor: `${column.instancePath.join("/")}::${column.sourceId}`,
       fields: {
+        op: { value: draft.op },
+        date: visible(relative),
+        "range-fields": visible(direct),
+        unit: visible(draft.op === "withinLast"),
+        range: {
+          ...visible(ranged),
+          ...(ranged
+            ? { children: `${ordered[0]!.value} – ${ordered.at(-1)!.value}` }
+            : {}),
+        },
+        search: visible(listed && items.length > SEARCHED_VALUES),
+        values: visible(listed),
+        failed: visible(false),
+        more: {
+          ...visible(listed && items.length > labels.length),
+          children: strings.more(items.length - labels.length),
+        },
+        loaded: visible(false),
         from: { catalogDialogHidden: !direct, value: draft.text },
         to: {
           catalogDialogHidden: !direct || draft.op !== "between",
@@ -107,20 +221,84 @@ function columnSample(
   }
 }
 
+function calendarDraftFields(draft: ScheduleDraft): Record<string, Values> {
+  const granularity = draft.allDay ? "day" : "minute";
+  return {
+    title: { value: draft.label },
+    resource: { value: String(draft.resource ?? "") },
+    allDay: { isSelected: draft.allDay },
+    start: { value: draft.start, granularity },
+    end: { value: draft.end, granularity },
+  };
+}
+
 function sampleParts(
+  graph: CatalogGraph,
   node: ResolvedCatalogNode,
-  values: Sample["fields"],
+  sample: Sample,
+  prefix: string,
   inherited?: Values,
 ): ResolvedCatalogNode {
-  const key = node.sourceId.split("__").at(-1)!;
-  const writes = values?.[key] ?? inherited;
+  const source = catalogOwnedPartSource(graph, node.sourceId);
+  const key = source.startsWith(prefix) ? source.slice(prefix.length) : "";
+  const writes = sample.fields?.[key] ?? inherited;
+  if (key === "values" && sample.values && node.children[0]) {
+    const template = node.children[0];
+    return {
+      ...node,
+      props: { ...node.props, ...writes },
+      children: sample.values.map(({ label, count }, index) => {
+        const row = sampleParts(
+          graph,
+          template,
+          {
+            target: String(index),
+            fields: {
+              "row-label": { children: label },
+              "row-count": { children: count },
+            },
+          },
+          prefix,
+        );
+        return index ? withRowKey(row, String(index)) : row;
+      }),
+    };
+  }
+  if (key === "color" && sample.colors && node.children[0]) {
+    const template = node.children[0];
+    return {
+      ...node,
+      props: { ...node.props, ...writes },
+      children: sample.colors.map((color, index) => {
+        const choice = sampleParts(
+          graph,
+          template,
+          {
+            target: color,
+            fields: {
+              choice: { id: color },
+              swatch: {
+                color: ganttBarColor(color, (ref) =>
+                  String(resolveToken(ref, sample.mode ?? "light")),
+                ),
+              },
+            },
+          },
+          prefix,
+        );
+        return index ? withRowKey(choice, color) : choice;
+      }),
+    };
+  }
   return {
     ...node,
     props: { ...node.props, ...writes },
     children: node.children.map((child, i) =>
       sampleParts(
+        graph,
         child,
-        values,
+        sample,
+        prefix,
         i === 0 && node.definitionId.includes("origin-component-")
           ? writes
           : undefined,
@@ -137,6 +315,7 @@ export type DialogInputs = [
   columns: Columns,
   locale: string,
   state?: CatalogTableState,
+  mode?: "light" | "dark",
 ];
 
 export function projectDialogSample(
@@ -146,7 +325,8 @@ export function projectDialogSample(
     props: Values,
   ) => ResolvedCatalogNode,
   lookup: CatalogRecordLookup,
-  ...[graph, owner, body, typeOf, columns, locale, state]: DialogInputs
+  rows: CatalogRowSource,
+  ...[graph, owner, body, typeOf, columns, locale, state, mode]: DialogInputs
 ): ResolvedCatalogNode {
   const type = typeOf(body);
   return {
@@ -154,9 +334,26 @@ export function projectDialogSample(
     children: body.children.map((child) => {
       if (!opened.includes(child)) return child;
       let sample: Sample | undefined;
+      const ref = owner.binding;
+      const collection = ref && graph.getEntry(ref.collectionId);
+      const data = catalogBindingValue(ref);
+      const access =
+        data &&
+        scheduleFieldAccess(
+          data,
+          collection?.kind === "collection" ? collection : undefined,
+          type === "Table" ? "Gantt" : "EventCalendar",
+        );
+      const hidden = (value: boolean) => ({ catalogDialogHidden: value });
       if (child.sourceId.endsWith("__column-filter"))
-        sample = columnSample(graph, owner, body, columns, state);
-      else if (type === "Table") {
+        sample = columnSample(graph, owner, body, columns, rows, locale, state);
+      else if (type === "Toolbar") {
+        sample = {
+          target: "create",
+          colors: ganttBadgeColors,
+          fields: { error: hidden(true) },
+        };
+      } else if (type === "Table") {
         const scene = tableTimelineScene(
           body.props,
           locale,
@@ -167,13 +364,81 @@ export function projectDialogSample(
         const bar =
           scene &&
           [...scene.bars.values()].find((bar) => bar.kind !== "summary");
-        if (bar)
+        if (scene && bar) {
+          const rights = ganttAccess(access, scene, bar);
+          const draft = ganttDraft(bar.task, scene.zone);
+          const range =
+            !!draft?.end &&
+            (rights.end || !rights.start) &&
+            (draft.start !== draft.end ||
+              draft.instants?.start !== draft.instants?.end);
+          const ownColor = draft?.color;
           sample = {
             target: bar.key,
-            fields: { title: { value: bar.task.title } },
+            colors:
+              ownColor && !ganttBadgeColors.includes(ownColor)
+                ? [ownColor, ...ganttBadgeColors]
+                : ganttBadgeColors,
+            fields: {
+              title: { value: bar.task.title },
+              error: hidden(true),
+              progress: { value: draft?.progress ?? 0 },
+              date: {
+                ...hidden(range),
+                value: draft?.start ?? "",
+                granularity: draft?.start.length === 10 ? "day" : "minute",
+              },
+              period: {
+                ...hidden(!range),
+                value: {
+                  start: draft?.start ?? "",
+                  end: draft?.end ?? "",
+                } satisfies CatalogDateRange as unknown as PropValue,
+                granularity:
+                  draft?.start.length === 10 && draft.end.length === 10
+                    ? "day"
+                    : "minute",
+              },
+              "add-end": hidden(range || !rights.end),
+              "remove-end": hidden(!range || !rights.end),
+              resource: hidden(
+                !rights.resource ||
+                  ![...scene.trackOf.values()].some(
+                    (t) => t.events && t.resource && !t.readOnly,
+                  ),
+              ),
+              "color-label": hidden(!rights.color),
+              color: hidden(!rights.color),
+              delete: hidden(!rights.start || !!bar.task.series),
+              save: hidden(!Object.values(rights).some(Boolean)),
+            },
           };
-      } else if (body.props.isReadOnly !== true) sample = { target: "create" };
-      else {
+        }
+      } else if (
+        body.props.isReadOnly !== true &&
+        (!access || access.datesWritable)
+      ) {
+        const input = catalogEventCalendarInput(
+          body.props,
+          body.props.defaultDate,
+          locale,
+        );
+        const window = catalogEventCalendarWindow(
+          input,
+          catalogEventCalendarViewOf(body.props.defaultView),
+        );
+        const minutes =
+          Math.min(
+            23,
+            Math.max(0, Math.trunc(Number(body.props.dayStartHour) || 0)),
+          ) * 60;
+        const { draft } = newScheduleTarget(
+          window.from,
+          minutes,
+          eventCalendarSlotMinutes(body.props.slotDuration),
+        );
+        sample = { target: "create", fields: calendarDraftFields(draft) };
+      } else {
         const calendar = lookup(`${body.instancePath.join("/")}::${owner.id}`);
         const view = calendar?.children
           .map(lookup)
@@ -189,6 +454,7 @@ export function projectDialogSample(
             start: n.props.start,
             end: n.props.end,
             allDay: n.props.allDay,
+            resource: n.props.resource,
             label: String(n.props.label ?? ""),
           }));
         const rows = projected.length
@@ -198,6 +464,7 @@ export function projectDialogSample(
               start: n.start,
               end: n.end,
               allDay: n.allDay,
+              resource: n.resource,
               label: n.label,
             }));
         const input = catalogEventCalendarInput(
@@ -216,12 +483,59 @@ export function projectDialogSample(
           ),
         });
         const row = kept.rows[0]?.row;
-        if (row)
-          sample = { target: row.id, fields: { title: { value: row.label } } };
+        const draft =
+          row &&
+          editScheduleTarget(
+            { ...row, key: row.id },
+            input.timeZone,
+            eventCalendarSlotMinutes(body.props.slotDuration),
+          )?.draft;
+        if (row && draft)
+          sample = {
+            target: row.id,
+            fields: {
+              ...calendarDraftFields(draft),
+              "edit-heading": { children: row.label },
+            },
+          };
       }
       if (!sample)
         return dialogBodyProps(child, { catalogDialogUnavailable: true });
-      const drawn = sampleParts(child, sample.fields);
+      if (type === "EventCalendar") {
+        const create = sample.target === "create";
+        sample.fields = {
+          ...sample.fields,
+          heading: hidden(!create),
+          "edit-heading": {
+            ...sample.fields?.["edit-heading"],
+            ...hidden(create),
+          },
+          error: hidden(true),
+          remove: hidden(true),
+          save: hidden(!create),
+          resource: {
+            ...sample.fields?.resource,
+            ...hidden(
+              access
+                ? !access.roles?.resource
+                : body.props.defaultView !== "resource" &&
+                    !sample.fields?.resource?.value,
+            ),
+          },
+          end: {
+            ...sample.fields?.end,
+            ...hidden(!!access && !access.roles?.end),
+          },
+        };
+      }
+      const prefix = child.sourceId.endsWith("__column-filter")
+        ? "lib:template:column-filter__"
+        : type === "Toolbar"
+          ? "lib:template:gantt-nav__create__modal__"
+          : type === "Table"
+            ? "lib:template:gantt-task-editor__"
+            : "lib:template:component-event-editor__";
+      const drawn = sampleParts(graph, child, { ...sample, mode }, prefix);
       return dialogBodyProps(drawn, {
         catalogDialogTarget: sample.target,
         ...(sample.anchor ? { catalogDialogColumn: sample.anchor } : {}),

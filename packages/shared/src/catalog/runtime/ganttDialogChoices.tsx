@@ -1,3 +1,4 @@
+import { patchCatalogElement as patch } from "./patchCatalogElement";
 import {
   Fragment,
   createElement,
@@ -23,7 +24,7 @@ import type {
 } from "./compositionRoot";
 import { renderCatalogDom } from "./domBinding.runtime";
 import { useCatalogLocalized } from "./localizedStrings";
-import { colorNames } from "./ganttColorGrid.components";
+import { colorNames } from "../document/ganttDialogLabels";
 type Option = { key: string; label: string };
 type ElementProps = Record<string, unknown>;
 const OptionLabel = createContext("");
@@ -66,8 +67,6 @@ export function useGanttDialogChoices(
       parent = root.domInputs.get(parent.parentId);
     return !!parent && partName(parent) === field;
   }
-  const patch = (el: ReactElement, props: ElementProps) =>
-    cloneElement(el as ReactElement<ElementProps>, props);
   function options(
     list: CatalogConsumerNode,
     el: ReactElement,
@@ -138,7 +137,7 @@ export function useGanttDialogChoices(
       : key);
   // 의미 키와 선택 상태는 option이 읽어 주며 swatch는 장식이다.
   const decorative = (element: ReactElement) =>
-    createElement("span", { "aria-hidden": true }, element);
+    patch(element, { "aria-hidden": true });
   function colors(
     record: CatalogConsumerNode,
     el: ReactElement,

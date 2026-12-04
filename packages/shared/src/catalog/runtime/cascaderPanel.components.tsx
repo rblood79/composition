@@ -202,13 +202,25 @@ export function CascaderTreeBody(props: BodyProps): ReactElement | null {
       <TreeItemContent>{text}</TreeItemContent>
     </TreeItem>
   );
-  const statusRow = (entry: CascaderEntry): ReactElement =>
-    plain(
-      `${entry.pathId}${CASCADER_LEVEL_STATUS}`,
-      levels?.stateOf(entry.levelKey) === "error"
-        ? status.retry
-        : status.loading,
+  const statusRow = (entry: CascaderEntry): ReactElement => {
+    const id = entry.pathId + CASCADER_LEVEL_STATUS;
+    const kind =
+      levels?.stateOf(entry.levelKey) === "error" ? "retry" : "loading";
+    const origin = props.statusRows?.[kind];
+    if (!origin) return plain(id, status[kind]);
+    return (
+      <Row
+        key={id}
+        value={(row) => (
+          <TreeItem {...row.props} id={id} textValue={origin.label}>
+            <TreeItemContent>{row.parts}</TreeItemContent>
+          </TreeItem>
+        )}
+      >
+        {renderRow(origin.id)}
+      </Row>
     );
+  };
   const nested = (entry: CascaderEntry): ReactElement | null =>
     entry.hasChildren ? (
       expanded.has(entry.pathId) ? (
@@ -319,6 +331,7 @@ export function CascaderDrillBody(props: BodyProps): ReactElement | null {
   const parent = level === null ? undefined : table.byPathId.get(level);
   const statusId = parent ? `${parent.pathId}${CASCADER_LEVEL_STATUS}` : "";
   const failed = !!parent && levels?.stateOf(parent.levelKey) === "error";
+  const statusOrigin = props.statusRows?.[failed ? "retry" : "loading"];
   // (ADR-322 사용자 결정 2 — a pickable branch's own row first in its level: 「<branch> 전체」.)
   const own = parent?.pickable
     ? `${parent.pathId}${CASCADER_LEVEL_ITEM}`
@@ -416,7 +429,26 @@ export function CascaderDrillBody(props: BodyProps): ReactElement | null {
               ]
             : []),
           ...(waits(parent)
-            ? [plain(statusId, failed ? status.retry : status.loading)]
+            ? [
+                statusOrigin ? (
+                  <Row
+                    key={statusId}
+                    value={(row) => (
+                      <GridListItem
+                        {...row.props}
+                        id={statusId}
+                        textValue={statusOrigin.label}
+                      >
+                        {row.frame(row.parts)}
+                      </GridListItem>
+                    )}
+                  >
+                    {renderRow(statusOrigin.id)}
+                  </Row>
+                ) : (
+                  plain(statusId, failed ? status.retry : status.loading)
+                ),
+              ]
             : []),
           ...childrenOf(level)
             .filter((entry) => cascaderNameMatch(entry.name, query, locale))

@@ -2,7 +2,8 @@ import { act, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { NodeId } from "../../../../../../packages/shared/src/catalog/document/types";
 import { setFilterBarTargets } from "../../../../../../packages/shared/src/catalog/commands/filterBar";
-import CatalogColumnFilterDialog from "../../../../../../packages/shared/src/catalog/runtime/tableColumnFilter.components";
+import { FilterValueOrigin } from "../../../../../../packages/shared/src/catalog/runtime/columnFilterOrigin.components";
+import { renderCatalogDom } from "../../../../../../packages/shared/src/catalog/runtime/domBinding.runtime";
 import type { CatalogTableFacet } from "../../../../../../packages/shared/src/catalog/runtime/tableColumnMenu";
 import { catalogBindingRef } from "../../../builder/catalogRuntime/dataBinding";
 import { catalogBindingCommand } from "../../../builder/catalogRuntime/dataBindingCommand";
@@ -117,8 +118,7 @@ async function remoteBar(facets: boolean) {
     h.workspace.execute(setFilterBarTargets(bar, [list]));
   });
   h.flush();
-  await settle();
-  await settle();
+  await waitFor(() => expect(h.element(bar)).toBeTruthy());
   const access = () =>
     h.session.tables.filterBarAccess(
       h.element(bar)!.getAttribute("data-catalog-id")!,
@@ -193,26 +193,39 @@ describe("ADR-320 G6 — the server's candidate values (사용자 결정 9)", ()
 });
 
 describe("ADR-320 G6 — the value editor reads the server's values", () => {
-  function open(server: CatalogTableFacet["server"]) {
+  async function open(
+    server: CatalogTableFacet["server"],
+    op: "oneOf" | "exists" = "oneOf",
+  ) {
     const facet: CatalogTableFacet = {
       values: [{ value: "loaded-only", count: 1 }],
       partial: true,
       loaded: 1,
       server,
     };
+    const h = await openAdr280Preview(["FilterBar"]);
+    const root = h.workspace.root;
+    const surface = [...root.domInputs.values()].find((part) =>
+      part.sourceId.endsWith("__valueeditor"),
+    )!;
+    const dialog = surface.children[0]!;
+    h.view.unmount();
     return render(
-      <CatalogColumnFilterDialog
+      <FilterValueOrigin
+        root={root}
+        node={surface}
+        draw={(scope) => renderCatalogDom(root, dialog, scope)}
         access={{
           read: () =>
             ({
               kind: "string",
-              ops: ["oneOf", "equals"],
-              condition: { op: "oneOf", value: [] },
+              ops: ["oneOf", "equals", "exists"],
+              condition: op === "exists" ? { op } : { op, value: [] },
               facet,
             }) as never,
           write: () => {},
         }}
-        onClose={() => {}}
+        close={() => {}}
       />,
     );
   }
@@ -220,6 +233,17 @@ describe("ADR-320 G6 — the value editor reads the server's values", () => {
     [...document.querySelectorAll('[role="option"]')].map(
       (item) => item.querySelector('[slot="label"]')?.textContent,
     );
+
+  it("값이 없는 조건을 열고 다시 열어도 서버에 후보 목록을 요청하지 않는다", async () => {
+    const server = vi.fn(async () => ({ values: [] }));
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const view = await open(server, "exists");
+      await settle();
+      expect(view.queryByRole("listbox")).toBeNull();
+      expect(server).not.toHaveBeenCalled();
+      view.unmount();
+    }
+  });
 
   it("the first page at once, a typed search after 250 ms (the one before it aborted), the next page appended", async () => {
     const calls: { search?: string; cursor?: string; signal: AbortSignal }[] =
@@ -237,7 +261,7 @@ describe("ADR-320 G6 — the value editor reads the server's values", () => {
             cursor: "next",
           };
     };
-    const view = open(server);
+    const view = await open(server);
     await waitFor(() => expect(options()).toEqual(["a", "b"]));
     // (The loaded rows' value is not a candidate — the server's are.)
     expect(view.container.textContent).not.toContain("loaded-only");
@@ -289,7 +313,7 @@ describe("ADR-320 G6 — the value editor reads the server's values", () => {
         cursor: "next",
       };
     };
-    const view = open(server);
+    const view = await open(server);
     await waitFor(() => expect(options()).toEqual(["a", "b"]));
     // (jsdom has no layout: RAC's sentinel asks when its IntersectionObserver reports it in view.)
     await waitFor(() => expect(observed.length).toBeGreaterThan(0));
@@ -303,7 +327,7 @@ describe("ADR-320 G6 — the value editor reads the server's values", () => {
   });
 
   it("a failed read says so", async () => {
-    const view = open(async () => {
+    const view = await open(async () => {
       throw new Error("down");
     });
     await waitFor(() =>

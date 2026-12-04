@@ -28,7 +28,6 @@ import {
   ganttAccess,
   ganttDraft,
   saveGanttTask,
-  deleteGanttSchedule,
   type GanttDraft,
   type GanttScene,
   type GanttBar,
@@ -39,10 +38,7 @@ import {
   ganttResizeHitWidth,
   useGanttDrag,
 } from "./tableTimelineGesture";
-import {
-  GanttTaskDialog,
-  ganttWords,
-} from "./tableTimelineControls.components";
+import { ganttWords } from "../document/ganttLabels";
 import { useCatalogLocalized } from "./localizedStrings";
 import { tableTimelineZoomStep, type TableTimelineState } from "./tableState";
 import type { CatalogCompositionRoot } from "./compositionRoot";
@@ -588,11 +584,6 @@ function TimelineBar({
   const access =
     scene && bar && runtime ? ganttAccess(binding, scene, bar) : undefined;
   const text = useCatalogLocalized(ganttWords);
-  const [dialog, setDialog] = useState<{
-    draft: GanttDraft;
-    bar: GanttBar;
-    binding: typeof binding;
-  }>();
   const [failure, setFailure] = useState(false);
   const commit = (
     opened: typeof binding,
@@ -641,17 +632,14 @@ function TimelineBar({
           onPress={() => {
             if (drag.pressed()) {
               const draft = ganttDraft(bar.task, scene.zone);
-              if (
-                draft &&
-                !openGanttDialog(root, owner, runtime, {
+              if (draft)
+                openGanttDialog(root, owner, runtime, {
                   kind: "edit",
                   key: bar.key,
                   initial: draft,
                   binding,
                   bar,
-                })
-              )
-                setDialog({ draft, binding, bar });
+                });
             }
           }}
           aria-label={bar.label}
@@ -753,41 +741,12 @@ function TimelineBar({
           {bar.task.title}
         </span>
       )}
-      {failure && !dialog && (
+      {failure && (
         <span
           style={{ position: "absolute", inset: 0, background: "var(--bg)" }}
         >
           {text.failed}
         </span>
-      )}
-      {dialog && access && (
-        <GanttTaskDialog
-          initial={dialog.draft}
-          resources={[
-            ...new Set(
-              [...scene.trackOf.values()].flatMap((track) =>
-                track.events && track.resource && !track.readOnly
-                  ? [track.resource]
-                  : [],
-              ),
-            ),
-          ].map((key) => ({ key, label: key }))}
-          remove={
-            runtime && access.start && !bar.task.series
-              ? () =>
-                  deleteGanttSchedule(
-                    root,
-                    owner,
-                    runtime,
-                    dialog.bar,
-                    dialog.binding,
-                  )
-              : undefined
-          }
-          access={access}
-          save={(draft) => commit(dialog.binding, dialog.draft, draft)}
-          close={() => setDialog(undefined)}
-        />
       )}
     </>
   );

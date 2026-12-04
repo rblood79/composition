@@ -238,11 +238,11 @@ try {
   const save = async (text) => {
     await row.hover();
     await row.locator('[slot="edit"]').click();
-    await pub.waitForSelector(".catalog-edit-cell-popover form", {
+    await pub.waitForSelector("[data-catalog-id$=__cell-editor] form", {
       timeout: 10000,
     });
     const input = pub.locator(
-      '.catalog-edit-cell-popover input[name="status"]',
+      '[data-catalog-id$=__cell-editor] input[name="status"]',
     );
     const start = await input.inputValue();
     await input.fill(text);

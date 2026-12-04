@@ -1,3 +1,5 @@
+import { tableHasEditingForm } from "./tableEditorPresence";
+import { catalogColumnHasMenu } from "./tableColumns";
 import {
   GANTT_VIEW_ID,
   GANTT_GROUP_ID,
@@ -211,7 +213,7 @@ function positionOverride(
  * position — the owner instance, or the last composite position on the path — its prop, else its
  * definition's default.
  */
-function presentWithGiven(
+export function presentWithGiven(
   reader: CatalogReader,
   owner: NodeEntry,
   instancePath: readonly (NodeId | TemplateId)[],
@@ -219,12 +221,62 @@ function presentWithGiven(
   key: string,
 ): boolean {
   if (
-    (key === "timelineColumn" || key === "filterColumn") &&
+    [
+      "timelineColumn",
+      "filterColumn",
+      "column-menu",
+      "row-menu",
+      "cell-editor",
+    ].includes(key) &&
     path.length >= 2
   ) {
     const parentPath = path.slice(0, -1);
     const table = readTemplate(reader, parentPath[parentPath.length - 1]!);
     if (table.definitionId === "lib:definition:type-Table") {
+      const tableTarget = templatePosition(
+        reader,
+        { owner: owner.id, path: parentPath },
+        instancePath,
+      )?.target;
+      const tableProp = (name: string) =>
+        tableTarget &&
+        canvasStateValue(
+          reader,
+          owner.id,
+          readTargetProp(reader, tableTarget, name),
+        );
+      if (key === "cell-editor") {
+        const bodyId = table.children.find(
+          (id) =>
+            readTemplate(reader, id).definitionId ===
+            "lib:definition:type-TableBody",
+        );
+        const body =
+          bodyId &&
+          templatePosition(
+            reader,
+            { owner: owner.id, path: [...parentPath, bodyId] },
+            instancePath,
+          );
+        return (
+          !!body &&
+          tableHasEditingForm(
+            [body],
+            (node) => {
+              const root = templateRootOf(reader, node.definitionId);
+              return (
+                root
+                  ? readTemplate(reader, root).definitionId
+                  : node.definitionId
+              )
+                .split("type-")
+                .at(-1)!;
+            },
+            (node) => childPositions(reader, node),
+          )
+        );
+      }
+      if (key === "row-menu") return tableProp("allowsRowPinning") === true;
       const headerId = table.children.find(
         (id) =>
           readTemplate(reader, id).definitionId ===
@@ -237,6 +289,42 @@ function presentWithGiven(
           { owner: owner.id, path: [...parentPath, headerId] },
           instancePath,
         );
+      if (key === "column-menu") {
+        return (
+          !!header &&
+          childPositions(reader, header).some((column) => {
+            const props = Object.fromEntries(
+              [
+                "allowsResizing",
+                "allowsHiding",
+                "allowsPinning",
+                "allowsFiltering",
+                "allowsGrouping",
+              ].map((name) => [
+                name,
+                canvasStateValue(
+                  reader,
+                  owner.id,
+                  readTargetProp(reader, column.target, name),
+                ),
+              ]),
+            );
+            return (
+              catalogColumnHasMenu(props, {
+                allowsColumnReordering: tableProp("allowsColumnReordering"),
+              }) ||
+              childPositions(reader, column).some((child) => {
+                const root = templateRootOf(reader, child.definitionId);
+                return (
+                  (root
+                    ? readTemplate(reader, root).definitionId
+                    : child.definitionId) === "lib:definition:type-MenuItem"
+                );
+              })
+            );
+          })
+        );
+      }
       const prop = key === "timelineColumn" ? "columnKind" : "allowsFiltering";
       return (
         !!header &&

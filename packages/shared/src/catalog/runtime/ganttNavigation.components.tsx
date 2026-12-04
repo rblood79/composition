@@ -14,10 +14,9 @@ import {
 } from "./domBinding.runtime";
 import type { CatalogCompositionRoot } from "./compositionRoot";
 import { useGanttScene } from "./useGanttScene";
-import { changeGanttView } from "./tableTimelineControls.components";
+import { changeGanttView } from "./ganttNavigationState";
 import type { TableTimelineState } from "./tableState";
 import { GanttAddTaskOrigin } from "./ganttAddTaskOrigin.components";
-import { GanttAddTask } from "./ganttAddTask.components";
 
 /** Behaviour for the toolbar's authored catalog children, scoped to its sibling table. */
 export default function GanttNavigation({
@@ -96,21 +95,6 @@ export default function GanttNavigation({
                   scene={now}
                   node={node}
                   element={element}
-                />
-              )}
-            </WithScene>
-          );
-        case "addTask":
-          return (
-            <WithScene root={root} owner={owner} runtime={runtime} live={false}>
-              {(now) => (
-                <GanttAddTask
-                  triggerId={node.id}
-                  root={root}
-                  owner={owner}
-                  runtime={runtime}
-                  scene={now}
-                  trigger={element}
                 />
               )}
             </WithScene>

@@ -1,14 +1,13 @@
-import {
-  CatalogListFilterSection,
-  CatalogTableColumnsSwitch,
-  CatalogTableTotalsSwitch,
-  CatalogColumnEditableSwitch,
-  CatalogTableDetailSwitch,
-  CatalogTableSearchSwitch,
-  CatalogTableSortNotice,
-  CatalogTableWholeRowsNotice,
-  CatalogTableRowPinsNotice,
-} from "./CatalogFilterSection";
+const CatalogTableFilterSettings = lazy(() =>
+  import("./CatalogFilterSection").then((module) => ({
+    default: module.CatalogTableFilterSettings,
+  })),
+);
+const CatalogListFilterSection = lazy(() =>
+  import("./CatalogFilterSection").then((module) => ({
+    default: module.CatalogListFilterSection,
+  })),
+);
 /** ADR-320 — a filter bar's lists and fields (lazy: a bar's panel only). */
 const CatalogFilterBarSection = lazy(() => import("./CatalogFilterBarSection"));
 import { pinFunnelOrientation } from "@composition/rendering";
@@ -700,6 +699,7 @@ const CatalogFields = memo(function CatalogFields({
         withFixedSections(extras.sectionExtras, fixedSections),
         filterNode,
         isBound,
+        contract.type,
       )}
     />
   );
@@ -721,16 +721,17 @@ function withFilterSections(
   sectionExtras: Partial<Record<string, ReactNode>> | undefined,
   nodeId: NodeId | undefined,
   isBound: boolean,
+  type?: string,
 ): Partial<Record<string, ReactNode>> | undefined {
   if (!nodeId) return sectionExtras;
-  // (ADR-315 Phase 4 — the Table's 「Column visibility menu」: a Menu of its columns — any Table,
-  //  bound or not: the columns are its authored Columns.)
-  const columns = (
-    <>
-      <CatalogTableColumnsSwitch key={`columns:${nodeId}`} listId={nodeId} />
-      {/* (S2 체크리스트 §9.3 — a Column's 「Editable」: S2 `EditableCell` for its body cells.) */}
-      <CatalogColumnEditableSwitch key={`editable:${nodeId}`} nodeId={nodeId} />
-    </>
+  const tableSettings = (isBound || type === "Table" || type === "Column") && (
+    <Suspense fallback={null}>
+      <CatalogTableFilterSettings
+        key={nodeId}
+        nodeId={nodeId}
+        bound={isBound}
+      />
+    </Suspense>
   );
   if (!isBound)
     return {
@@ -747,7 +748,7 @@ function withFilterSections(
       state: (
         <>
           {sectionExtras?.state}
-          {columns}
+          {tableSettings}
         </>
       ),
     };
@@ -757,25 +758,16 @@ function withFilterSections(
       <>
         {sectionExtras?.collection}
         {/* Its add · share forms belong to the list they were opened on. */}
-        <CatalogListFilterSection key={nodeId} listId={nodeId} />
+        <Suspense fallback={null}>
+          <CatalogListFilterSection key={nodeId} listId={nodeId} />
+        </Suspense>
       </>
     ),
     // (ADR-315 Phase 2 — why a Table's 「Multi-column sort」 sorts by one column on its endpoint.)
     state: (
       <>
         {sectionExtras?.state}
-        <CatalogTableSortNotice key={`sort:${nodeId}`} listId={nodeId} />
-        {/* (ADR-315 Phase 5 증분 5g — why 「Row pinning」 pins no row on its endpoint.) */}
-        <CatalogTableRowPinsNotice key={`pins:${nodeId}`} listId={nodeId} />
-        {/* (ADR-315 Phase 3 — the Table's 「Search」: a SearchField wired to its search text.) */}
-        <CatalogTableSearchSwitch key={`search:${nodeId}`} listId={nodeId} />
-        {/* (ADR-315 Phase 5 증분 5c — the Table's 「Totals row」: its footer's row of aggregates.) */}
-        <CatalogTableTotalsSwitch key={`totals:${nodeId}`} listId={nodeId} />
-        {/* (ADR-315 Phase 5 증분 5e — the Table's 「Detail row」: a row each data row expands to.) */}
-        <CatalogTableDetailSwitch key={`detail:${nodeId}`} listId={nodeId} />
-        {/* (ADR-315 Phase 5 증분 5g — a paged endpoint's grouping · totals · tree load every row.) */}
-        <CatalogTableWholeRowsNotice key={`whole:${nodeId}`} listId={nodeId} />
-        {columns}
+        {tableSettings}
       </>
     ),
   };

@@ -1,6 +1,8 @@
 import type { FormEvent, ReactElement, ReactNode, RefObject } from "react";
 import {
   Children,
+  cloneElement,
+  useContext,
   createElement,
   Fragment,
   isValidElement,
@@ -8,13 +10,13 @@ import {
   useRef,
 } from "react";
 import { DEFAULT_SLOT } from "react-aria-components";
-import { Button, ButtonContext } from "react-aria-components/Button";
+import { ButtonContext } from "react-aria-components/Button";
 import { FormContext } from "react-aria-components/Form";
 import { useLocale } from "react-aria-components/I18nProvider";
-import { Popover } from "react-aria-components/Popover";
+import { TableMenuOrigins } from "./tableMenuOrigin.components";
+import { catalogOwnedPartSource } from "../document/originFork";
 import { CATALOG_EVENT_EDITS } from "../../interactions/bindings";
 import { catalogLocalized } from "./localizedStrings";
-import { CATALOG_GLYPH_1EM, catalogLucideGlyph } from "./lucideGlyph";
 
 /**
  * S2 체크리스트 §9.3 (6-6) — S2 `EditableCell` (`TableView.tsx` `EditableCellInner`): a Cell holding
@@ -30,6 +32,7 @@ import { CATALOG_GLYPH_1EM, catalogLucideGlyph } from "./lucideGlyph";
 export interface CatalogEditableCellProps {
   /** The editing Form's record id (the child drawn in the popover, not in the cell). */
   formId: string;
+  beginDraft: () => (() => void) | undefined;
   /** The submitted fields (by `name` — the column key) onto the cell's row. */
   /** The save — the edit's number (ADR-317 Phase 4), absent when nothing was written. */
   onSave: (values: Record<string, unknown>) => number | undefined;
@@ -60,6 +63,12 @@ export function CatalogEditableCellContent({
   const { locale } = useLocale();
   const labels = catalogLocalized(LABELS, locale);
   const formRef = useRef<HTMLFormElement | null>(null);
+  const revert = useRef<(() => void) | undefined>(undefined);
+  const cancel = () => {
+    revert.current?.();
+    revert.current = undefined;
+    setOpen(false);
+  };
   const parts = Children.toArray(children);
   const isForm = (child: ReactNode) =>
     isValidElement(child) &&
@@ -80,11 +89,13 @@ export function CatalogEditableCellContent({
         (event as unknown as Record<symbol, unknown>)[CATALOG_EVENT_EDITS] = [
           seq,
         ];
+      revert.current = undefined;
       setOpen(false);
     },
     [onSave, setOpen],
   );
-  const width = cellRef.current?.clientWidth ?? 0;
+  const catalog = useContext(TableMenuOrigins);
+  const surface = catalog?.ids["cell-editor"];
   return createElement(
     Fragment,
     null,
@@ -94,63 +105,62 @@ export function CatalogEditableCellContent({
         value: {
           slots: {
             [DEFAULT_SLOT]: {},
-            edit: { onPress: () => setOpen(true) },
+            edit: {
+              onPress: () => {
+                revert.current = editable.beginDraft();
+                setOpen(true);
+              },
+            },
           },
         },
       },
       content,
     ),
-    isOpen
-      ? createElement(
-          Popover,
-          {
-            isOpen,
-            onOpenChange: (open: boolean) => {
-              if (!open) setOpen(false);
-            },
-            triggerRef: cellRef,
-            placement: "bottom start",
-            "aria-label": labels.edit,
-            className: "react-aria-Popover catalog-edit-cell-popover",
-            style: { minWidth: width ? `${width}px` : undefined },
-            // (S2: a press outside saves the edit.)
-            shouldCloseOnInteractOutside: () => {
-              formRef.current?.requestSubmit();
-              return false;
-            },
+    isOpen && catalog && surface
+      ? catalog.render(surface, {
+          controlPart(part, element) {
+            const control = element as ReactElement<Record<string, unknown>>;
+            if (part.id === surface)
+              return cloneElement(control, {
+                isOpen,
+                triggerRef: cellRef,
+                trigger: "Cell",
+                "aria-label": labels.edit,
+                onOpenChange: (open: boolean) => {
+                  if (!open) cancel();
+                },
+                shouldCloseOnInteractOutside: () => {
+                  formRef.current?.requestSubmit();
+                  return false;
+                },
+              });
+            const source = catalogOwnedPartSource(
+              catalog.root.runtime.graph,
+              part.sourceId,
+            );
+            if (source.endsWith("__cell-editor__form"))
+              return cloneElement(control, {
+                children: createElement(
+                  FormContext.Provider,
+                  { value: { ref: formRef, onSubmit: submit } },
+                  form,
+                ),
+              });
+            if (
+              source.endsWith("__cell-editor__cancel") ||
+              source.endsWith("__cell-editor__save")
+            ) {
+              const save = source.endsWith("__save");
+              return cloneElement(control, {
+                "aria-label":
+                  part.ariaLabel ??
+                  part.props["aria-label"] ??
+                  (save ? labels.save : labels.cancel),
+                onPress: save ? () => formRef.current?.requestSubmit() : cancel,
+              });
+            }
           },
-          createElement(
-            "div",
-            { className: "catalog-edit-cell-body" },
-            createElement(
-              FormContext.Provider,
-              { value: { ref: formRef, onSubmit: submit } },
-              form,
-            ),
-            createElement(
-              "div",
-              { className: "catalog-edit-cell-actions" },
-              createElement(
-                Button,
-                {
-                  className: "catalog-edit-cell-button",
-                  "aria-label": labels.cancel,
-                  onPress: () => setOpen(false),
-                },
-                catalogLucideGlyph("x", CATALOG_GLYPH_1EM),
-              ),
-              createElement(
-                Button,
-                {
-                  className: "catalog-edit-cell-button",
-                  "aria-label": labels.save,
-                  onPress: () => formRef.current?.requestSubmit(),
-                },
-                catalogLucideGlyph("check", CATALOG_GLYPH_1EM),
-              ),
-            ),
-          ),
-        )
+        })
       : null,
   );
 }

@@ -65,7 +65,7 @@ Proposed — 2026-12-04
 - **F8 Code 보기의 import.** 컴포넌트는 파일마다 `@composition/components/<파일>` 에서 가져온다 (`codeView/generate.ts:225-229`, 사용자 결정 2026-12-04). type 이 생기면 `import {Gantt} from '@composition/components/Gantt'` 가 같은 규칙으로 나온다.
 - **F9 contract.** `LIBRARY_CONTRACT_VERSION = 96` (`document/types.ts:247`). 앞 판 문서는 변환 없이 거절한다 (`types.ts:245`).
 - **F10 번들.** Builder 절대 상한 1,745,000 B · Preview 327,000 B · 만료 2026-12-25 (`apps/builder/scripts/adr201-bundle-gate.mjs:28-30`). ADR-332 가 적은 Builder 기준선은 1,743,552 B 다 — 여유가 약 1.4 KB 다.
-- **F11 [ADR-332](332-runtime-dialogs-as-origin-nodes.md) (Proposed) 가 같은 영역을 고친다.** 툴바 부품 제어 `ganttControl` 을 일반화하고 (`runtime/ganttNavigation.components.tsx` · `domBinding.components.tsx` · `domBinding.runtime.ts`), 작업 편집 대화상자의 소유자를 「시간축 열을 가진 일반 Table 과 독립 원본 GanttView」 둘로 적었다 (332 Decision 2).
+- **F11 [ADR-332](completed/332-runtime-dialogs-as-origin-nodes.md) (Proposed) 가 같은 영역을 고친다.** 툴바 부품 제어 `ganttControl` 을 일반화하고 (`runtime/ganttNavigation.components.tsx` · `domBinding.components.tsx` · `domBinding.runtime.ts`), 작업 편집 대화상자의 소유자를 「시간축 열을 가진 일반 Table 과 독립 원본 GanttView」 둘로 적었다 (332 Decision 2).
 
 ### 레퍼런스
 

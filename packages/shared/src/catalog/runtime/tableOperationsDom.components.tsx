@@ -12,8 +12,9 @@ import {
 
 import { Button } from "react-aria-components/Button";
 import { useLocale } from "react-aria-components/I18nProvider";
-import { Menu, MenuItem, MenuTrigger } from "react-aria-components/Menu";
-import { Popover } from "react-aria-components/Popover";
+import { MenuTrigger } from "react-aria-components/Menu";
+import { loadColumnFilter } from "./columnFilterLoader";
+import { TableMenuOrigin } from "./tableMenuOrigin.components";
 import { TableColumnResizeStateContext } from "react-aria-components/Table";
 import {
   CATALOG_RESIZED_TRACKS_VAR,
@@ -289,12 +290,13 @@ function CatalogColumnMenuItems({
         ...(menu.startResize ? [{ id: "resize" as const }] : []),
       ];
   return createElement(
-    Menu,
+    TableMenuOrigin,
     {
-      style: { minWidth: 128, border: "none" },
-      disabledKeys: items
-        .filter((item) => item.disabled)
-        .map((item) => item.id),
+      kind: "column-menu",
+      items: items.map((item) => ({
+        ...item,
+        label: columnMenuLabel(item.id, strings, direction === "rtl"),
+      })),
       onAction: (key) => {
         const id = key as CatalogColumnMenuItemId;
         if (id === "resize") menu.startResize?.();
@@ -304,13 +306,6 @@ function CatalogColumnMenuItems({
         else if (id === "sort-desc") menu.sort("descending");
       },
     },
-    ...items.map((item) =>
-      createElement(
-        MenuItem,
-        { key: item.id, id: item.id },
-        columnMenuLabel(item.id, strings, direction === "rtl"),
-      ),
-    ),
     // (S2 `menuItems` — the Column's own items after the Table's, §9.2.)
     ...(menu.authorItems ?? []),
   );
@@ -345,31 +340,25 @@ export function CatalogColumnMenuButton({
     children?: ReactNode;
     style?: CSSProperties;
   } & Record<string, unknown>;
-  return createElement(
-    MenuTrigger,
-    null,
-    createElement(
-      Button,
-      {
-        ...props,
-        // (Not `react-aria-Button`: the generated Button sheet would center and size it — the
-        //  wrapper's own flex · padding · alignment are S2's `resizableMenuButtonWrapper`.)
-        className: "catalog-column-menu-button",
-        style: { ...style, ...MENU_BUTTON_STYLE },
-      },
-      children,
-    ),
-    createElement(
-      Popover,
-      {
-        placement: "bottom start",
-        // (S2: the menu is the popover's one surface — no inner frame, its own width from 128.)
-        style: { padding: 0, width: "auto", minWidth: 0 },
-      },
-      createElement(CatalogColumnMenuItems, {
-        openFilter: () => menu.openFilter?.(String(props["data-catalog-id"])),
-      }),
-    ),
+  return (
+    <MenuTrigger
+      onOpenChange={(open) => {
+        if (open && menu.openFilter) void loadColumnFilter().catch(() => {});
+      }}
+    >
+      {createElement(
+        Button,
+        {
+          ...props,
+          className: "catalog-column-menu-button",
+          style: { ...style, ...MENU_BUTTON_STYLE },
+        },
+        children,
+      )}
+      <CatalogColumnMenuItems
+        openFilter={() => menu.openFilter?.(String(props["data-catalog-id"]))}
+      />
+    </MenuTrigger>
   );
 }
 
@@ -422,23 +411,11 @@ export function CatalogRowPinMenu({ pin }: { pin: CatalogRowPin }): ReactNode {
         CATALOG_GLYPH_1EM,
       ),
     ),
-    createElement(
-      Popover,
-      {
-        placement: "bottom end",
-        style: { padding: 0, width: "auto", minWidth: 0 },
-      },
-      createElement(
-        Menu,
-        {
-          style: { minWidth: 128, border: "none" },
-          onAction: (key) => pin.pin(key as "top" | "bottom" | "none"),
-        },
-        ...items.map((side) =>
-          createElement(MenuItem, { key: side, id: side }, strings[side]),
-        ),
-      ),
-    ),
+    createElement(TableMenuOrigin, {
+      kind: "row-menu",
+      items: items.map((side) => ({ id: side, label: strings[side] })),
+      onAction: (key) => pin.pin(key as "top" | "bottom" | "none"),
+    }),
   );
 }
 

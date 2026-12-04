@@ -1,5 +1,5 @@
 import type { CatalogRecordLookup } from "../runtime/presence";
-import type { ResolvedCatalogNode } from "./resolver";
+import type { CatalogRowSource, ResolvedCatalogNode } from "./resolver";
 import type { PropValue } from "../document/types";
 import type { DialogInputs, projectDialogSample } from "./dialogSample";
 
@@ -30,6 +30,7 @@ function isOpenDialog(child: ResolvedCatalogNode) {
   if (
     surface === child &&
     !child.sourceId.endsWith("__column-filter") &&
+    child.sourceId !== "lib:template:gantt-nav__create" &&
     !child.sourceId.endsWith("__task-editor")
   )
     return false;
@@ -46,6 +47,7 @@ export function createDialogProjection(
   refresh: (owners: ReadonlySet<string>) => void,
   lookup: CatalogRecordLookup,
   expanded: ReadonlySet<string>,
+  rows: CatalogRowSource,
 ): DialogProjection {
   const owners = new Set<string>();
   let loaded: typeof projectDialogSample | undefined;
@@ -53,7 +55,12 @@ export function createDialogProjection(
   return (...args) => {
     const [, owner, body, typeOf] = args;
     const type = typeOf(body);
-    if (type !== "Table" && type !== "EventCalendar") return body;
+    if (
+      type !== "Table" &&
+      type !== "EventCalendar" &&
+      body.sourceId !== "lib:template:gantt-nav"
+    )
+      return body;
     // Layers는 문서 위치를 직접 읽는다. 닫힌 열 필터는 두 소비자에 Popover 한 자리만 등록한다.
     const children =
       type === "Table" &&
@@ -87,6 +94,7 @@ export function createDialogProjection(
         opened,
         dialogBodyProps,
         lookup,
+        rows,
         args[0],
         owner,
         projected,
@@ -94,6 +102,7 @@ export function createDialogProjection(
         args[4],
         args[5],
         args[6],
+        args[7],
       );
     owners.add(owner.id);
     pending ??= import("./dialogSample")
@@ -109,7 +118,7 @@ export function createDialogProjection(
     return {
       ...projected,
       children: children.map((child) =>
-        opened.includes(child)
+        opened.includes(child) && type !== "Toolbar"
           ? dialogBodyProps(child, { catalogDialogUnavailable: true })
           : child,
       ),

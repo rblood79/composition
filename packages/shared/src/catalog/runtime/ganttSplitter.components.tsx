@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useMove } from "react-aria/useMove";
 import { useCatalogLocalized } from "./localizedStrings";
-import { ganttWords } from "./tableTimelineControls.components";
+import { ganttWords } from "../document/ganttLabels";
 import {
   useCatalogDomInput,
   type CatalogDomRuntime,

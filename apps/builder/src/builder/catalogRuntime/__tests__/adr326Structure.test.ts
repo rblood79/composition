@@ -136,12 +136,15 @@ async function place() {
 
 // (The head row's parts are read through — `Popover > frame > 「Back」 + SearchField`, 사용자 결정
 //  2026-11-29: 「Back」 stands before the search box while the mode is `drill`.)
-const COLUMNS_PARTS = ["SearchField", "CascaderList"];
+// ADR-332 — 로딩 및 재시도 행은 세 모드에서 같은 원본을 사용한다.
+const STATUS_PARTS = ["CascaderItem", "CascaderItem"];
+const COLUMNS_PARTS = ["SearchField", "CascaderList", ...STATUS_PARTS];
 const DRILL_PARTS = [
   "ActionButton",
   "SearchField",
   "Breadcrumbs",
   "CascaderList",
+  ...STATUS_PARTS,
 ];
 
 /** The Layers rows of a Cascader's Popover (its positions' types). */

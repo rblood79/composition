@@ -39,7 +39,7 @@ const file = {
 const selectors = {
   rowPin: [menu, (p) => p.locator(".table-row-pin-button").first()],
   cellEditor: [
-    ".catalog-edit-cell-popover",
+    "[data-catalog-id$=__cell-editor]",
     (p) => p.locator('[slot="edit"]').first(),
   ],
   saved: [menu, (p) => p.getByRole("button", { name: "Saved filters" })],
@@ -190,7 +190,11 @@ for (const engine of ["chrome", "webkit"]) {
             );
           });
           if (name === "cellEditor")
-            await button.locator("xpath=ancestor::*[@role='row'][1]").hover();
+            await button
+              .locator(
+                "xpath=ancestor::*[@role='gridcell' or @role='rowheader'][1]",
+              )
+              .hover();
           else await button.hover();
           const target =
             name === "builder"

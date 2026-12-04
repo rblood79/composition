@@ -2,7 +2,10 @@ import {
   eventCalendarParts,
   eventCalendarSelectedView,
 } from "./eventCalendarSource";
-import { catalogPartSource } from "../document/originFork";
+import {
+  catalogOwnedPartSource,
+  catalogPartSource,
+} from "../document/originFork";
 import { scheduleToday } from "../../collections/scheduleTimeZone";
 import { CATALOG_COMPONENT_SLOT_CONTEXTS } from "../../components/catalogSlotContexts";
 import type { CatalogFilterBarAccess } from "./filterBarAccess";
@@ -4636,8 +4639,8 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
     },
   },
   eventcalendar: {
-    watchesChildren: (node, root) =>
-      [
+    watchesChildren: (node, root) => [
+      ...[
         ...eventCalendarParts(
           node,
           (id) => root.domInputs.get(id),
@@ -4647,10 +4650,14 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
         .filter(
           (part) =>
             part.ruleId === "EventCalendarView" ||
-            part.ruleId === "ToggleButtonGroup" ||
-            part.ruleId === "Modal",
+            part.ruleId === "ToggleButtonGroup",
         )
         .map((part) => part.id),
+      // 저장한 Open은 첫 투영 때 대상을 기다린다. 숨겨진 Modal도 대상 도착을 구독한다.
+      ...node.children.filter(
+        (id) => root.domInputs.get(id)?.ruleId === "Modal",
+      ),
+    ],
     render: (input) => {
       const { key, ...base } = marker(input);
       const parts = children(input);
@@ -5049,8 +5056,33 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
   cascaderlist: {
     render: (input) => {
       const { key, slot: _slot, ...base } = marker(input);
+      const popover = input.root.domInputs.get(input.node.parentId);
+      const statusRows: Partial<
+        Record<"loading" | "retry", { id: string; label: string }>
+      > = {};
+      for (const id of popover?.children ?? []) {
+        const row = input.root.domInputs.get(id);
+        if (row?.ruleId !== "CascaderItem") continue;
+        const source = catalogOwnedPartSource(
+          input.root.runtime.graph,
+          row.sourceId,
+        );
+        const kind = source.endsWith("__retry")
+          ? "retry"
+          : source.endsWith("__loading")
+            ? "loading"
+            : undefined;
+        if (kind)
+          statusRows[kind] = {
+            id,
+            label: String(
+              input.root.domInputs.get(row.children[0]!)?.props.children ?? "",
+            ),
+          };
+      }
       return createElement(CatalogCascaderListHost, {
         key,
+        statusRows,
         base: {
           ...base,
           className: "react-aria-CascaderList",

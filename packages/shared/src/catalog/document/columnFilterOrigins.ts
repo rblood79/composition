@@ -71,7 +71,10 @@ export const columnFilterParts: readonly LibraryTemplateNode[] = [
     ...part("", "type-Popover", ["dialog"], { placement: "bottom start" }),
     visual: { width: 280 },
   },
-  { ...part("dialog", "type-Dialog", ["form"]), visual: { padding: 16 } },
+  {
+    ...part("dialog", "type-Dialog", ["form"]),
+    visual: { paddingX: 16, paddingY: 16 },
+  },
   {
     ...part("form", "type-Form", [
       "heading",
@@ -98,10 +101,12 @@ export const columnFilterParts: readonly LibraryTemplateNode[] = [
   {
     ...part("range-fields", "type-frame", ["from", "to"]),
     layout: { display: "flex" },
-    visual: { gap: 8 },
+    visual: { gap: 8, width: "100%" },
   },
-  field("from", "textfield", "Value", "값"),
-  field("to", "textfield", "To", "끝"),
+  ...[
+    field("from", "textfield", "Value", "값"),
+    field("to", "textfield", "To", "끝"),
+  ].map((node) => ({ ...node, layout: { flexBasis: "0px", flexGrow: "1" } })),
   field("unit", "select", "Unit", "단위"),
   part("range", "text", [], { slot: "description" }),
   field("search", "textfield", "Search values", "값 검색"),

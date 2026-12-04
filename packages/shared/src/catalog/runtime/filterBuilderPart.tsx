@@ -4,22 +4,8 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-import { catalogOwnedPartSource } from "../document/originFork";
-import { BarRunContext, type BarRun } from "./filterBarRun";
+import { BarRunContext, filterDialogPartIds } from "./filterBarRun";
 import { withRuntime } from "./domBinding.runtime";
-
-const prefix = "lib:template:component-filterbar__builderdialog";
-function find(run: BarRun, id: string, source: string): string | undefined {
-  const node = run.root.domInputs.get(id);
-  if (!node) return;
-  const path = catalogOwnedPartSource(run.root.runtime.graph, node.sourceId);
-  if (path === source) return id;
-  if (!path.startsWith(prefix)) return;
-  for (const child of node.children) {
-    const result = find(run, child, source);
-    if (result) return result;
-  }
-}
 
 /** 주소는 행들이 공유하며 선택·열림·편집 대상은 RAC의 조건 id가 소유한다. */
 export function FilterBuilderPart({
@@ -36,8 +22,9 @@ export function FilterBuilderPart({
   onPress?: () => void;
 }) {
   const run = useContext(BarRunContext)!;
-  const owner = run.dialogs.get("builderdialog");
-  const id = owner && find(run, owner, prefix + (name ? "__" + name : ""));
+  const id = filterDialogPartIds(run, "builderdialog").get(
+    name ? "__" + name : "",
+  );
   if (!id) return null;
   return run.renderPart(id, {
     controlPart(part, el) {
@@ -48,6 +35,21 @@ export function FilterBuilderPart({
         };
         if (part.ruleId === "Popover")
           Object.assign(patch, {
+            shouldCloseOnInteractOutside(target: Element) {
+              // 안쪽 필드의 autofocus는 RAC가 새 FocusScope를 등록하기 전에 발생할 수 있다.
+              const record =
+                target.closest<HTMLElement>("[data-catalog-id]")?.dataset
+                  .catalogId;
+              let part = record && run.root.domInputs.get(record);
+              const surfaces = new Set(run.dialogs.values());
+              while (part) {
+                if (part.id !== id && surfaces.has(part.id)) return false;
+                part = run.root.domInputs.get(part.parentId);
+              }
+              return true;
+            },
+            restoreFocus: false,
+            autoFocus: false,
             isOpen: undefined,
             defaultOpen: undefined,
             onOpenChange: undefined,

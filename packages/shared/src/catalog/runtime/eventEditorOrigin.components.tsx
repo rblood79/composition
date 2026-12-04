@@ -1,9 +1,5 @@
-import {
-  cloneElement,
-  useState,
-  type FormEvent,
-  type ReactElement,
-} from "react";
+import { patchCatalogElement as patch } from "./patchCatalogElement";
+import { useState, type FormEvent } from "react";
 import { parseDate, parseDateTime } from "@internationalized/date";
 import { catalogOwnedPartSource } from "../document/originFork";
 import type { CatalogConsumerNode } from "./compositionRoot";
@@ -54,8 +50,6 @@ export function EventEditorOrigin({
     const prefix = "lib:template:component-event-editor__";
     return source.startsWith(prefix) ? source.slice(prefix.length) : undefined;
   }
-  const patch = (el: ReactElement, props: Record<string, unknown>) =>
-    cloneElement(el as ReactElement<Record<string, unknown>>, props);
   const context: CatalogDomContext = {
     fieldOf(part) {
       const key = name(part);

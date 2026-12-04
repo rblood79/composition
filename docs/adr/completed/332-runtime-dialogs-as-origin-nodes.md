@@ -2,9 +2,11 @@
 
 ## Status
 
-In Progress — 2026-12-04. G0–G3 통과. G4의 첫 열기 성능은 미달이다. 2026-12-04 사용자 결정에 따라 G5–G7 기능 구현·검증을 먼저 진행하고 이후 HC3 최적화와 종결 측정을 진행한다. [G4 실측](design/332-runtime-dialogs-as-origin-nodes-breakdown.md#phase-4-g4-보류) · Chrome·WebKit에서 간트 작업과 달력 일정의 쓰기·접근성·열기 시간을 확인했다. 달력 상세는 읽기 전용 권한과 ko-KR 날짜 입력을 보존한다. [G2 실측](design/332-runtime-dialogs-as-origin-nodes-breakdown.md#phase-2-g2-통과) · [G3 실측](design/332-runtime-dialogs-as-origin-nodes-breakdown.md#phase-3-g3-통과)
+Implemented — 2026-12-04. G0–G7 통과. Gantt·EventCalendar·Table·FilterBar의 실행 중 대화상자가 Library 원본을 사용한다. 19개 첫 열기 경로를 Chrome 1×·4×, WebKit에서 각각 3회 측정한 중앙값 57개가 상한을 충족했다. [단계별 실측](../design/332-runtime-dialogs-as-origin-nodes-breakdown.md#9-phase-결과)
 
-> **Round 2 설계 수리.** 작업 편집기 소유자, 일정 열람 권한, 필터 입력, 행별 상태, Canvas 가시성, 비용 초과 처리, locale 필드의 값 전달을 결정 2–5와 G0–G6에 반영했다. 설계 미결 지적은 0건이다. 사용자 결정 4와 Phase 0 재측정 결과는 아래에 기록했다. [리뷰 기록](reviews/332.md)
+> **Phase 4–7 종결.** 열 필터 첫 열기 중앙값은 90.6·423.2·166 ms였다. 저장된 Open 9개에서 Canvas와 Publish의 최대 좌표 차이는 0.43 CSS px였다. 반복 조회를 줄인 후 Builder 초기 JS는 Phase 0 대비 4,499 B 줄었고 Preview는 198,157 B였다. [후속 실측](../design/332-runtime-dialogs-as-origin-nodes-breakdown.md#종결-후-반복-조회와-부품-탐색-개선)
+
+> **Round 2 설계 수리.** 작업 편집기 소유자, 일정 열람 권한, 필터 입력, 행별 상태, Canvas 가시성, 비용 초과 처리, locale 필드의 값 전달을 결정 2–5와 G0–G6에 반영했다. 설계 미결 지적은 0건이다. 사용자 결정 4와 Phase 0 재측정 결과는 아래에 기록했다. [리뷰 기록](../reviews/332.md)
 
 - **출처**: 사용자 요청 `/create-adr` (2026-12-04). 방향을 정한 사용자 원문 (같은 날):
   - 「add task - popover 의 컴퍼넌트들의 스타일이 부모의 스타일과 다른 스타일을 가지고있다. Parent task의 select 컴퍼넌트등 모두 체크해줘」
@@ -73,7 +75,7 @@ ADR-326 §4.3 개정 (2026-11-28) 이 Cascader 의 행에서 같은 원인을 �
 
 - **이 저장소**: Gantt 툴바 (F1 · F2) · Select 의 열린 목록 · Cascader (ADR-326) — 열린 내용이 부품 노드이고 코드는 값 · 동작만 덧붙인다.
 - **S2 Dialog** (`@react-spectrum/s2` 1.8.2): 대화상자 안의 필드 · 버튼은 일반 컴포넌트 그대로이고 주 동작 `accent` · 나머지 `secondary` 다 — 대화상자 전용 필드 모양은 없다.
-- 부품별 대조 표는 [breakdown §2](design/332-runtime-dialogs-as-origin-nodes-breakdown.md).
+- 부품별 대조 표는 [breakdown §2](../design/332-runtime-dialogs-as-origin-nodes-breakdown.md).
 
 ### Hard constraints
 
@@ -154,7 +156,7 @@ HIGH 0 인 대안이 둘 (A · B) 이라 루프는 필요 없다. B 는 문제 3
 - **C**: 값의 출처만 바뀔 뿐 연결은 여전히 손이다 — 일반 노드가 받는 것을 부품마다 다시 이어야 한다 (유지보수 HIGH).
 - **D**: 어긋남을 막지 못한다 — 검사는 속성의 유무만 본다 (유지보수 HIGH).
 
-> 구현 상세: [332-runtime-dialogs-as-origin-nodes-breakdown.md](design/332-runtime-dialogs-as-origin-nodes-breakdown.md)
+> 구현 상세: [332-runtime-dialogs-as-origin-nodes-breakdown.md](../design/332-runtime-dialogs-as-origin-nodes-breakdown.md)
 
 ### 사용자 결정 (4건 확정)
 
@@ -179,6 +181,8 @@ HIGH 0 인 대안이 둘 (A · B) 이라 루프는 필요 없다. B 는 문제 3
 ### Live Exercise
 
 G1에서 Chrome·WebKit으로 Gantt의 기간 단위·이전·다음·확대·축소·작업 추가와 Escape 후 포커스를 변경 전 Publish와 대조했다. 두 브라우저 모두 결과가 일치했다. 소유자 필드 연결을 제거한 대조군은 한글 초깃값과 날짜 대상 교체에서 실패했다. 고정 자리의 삭제 거절·가시성·라벨은 원본 잠금 전후에 확인했다. 시제품 포함 Builder initial은 1,744,027 B다.
+
+Chrome·WebKit에서 작업과 일정의 생성·편집·삭제, 셀 편집 취소, 숫자·날짜 필터 적용 후 재열기, 키보드·포인터로 중첩 조건 이동, Cascader 원격 목록 재시도를 확인했다. 저장된 Open 상태 9개의 대상·값·위치를 Builder Canvas와 Preview, Publish에서 비교했다. [브라우저 검증 결과](../design/332-runtime-dialogs-as-origin-nodes-breakdown.md#phase-6-저장된-open)
 
 ## Gates
 

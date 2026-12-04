@@ -13,7 +13,6 @@
  * Menus · the field search). Loads with the first running bar (a lazy chunk — HC5).
  */
 import {
-  lazy,
   Suspense,
   useContext,
   useEffect,
@@ -24,19 +23,18 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-import { Autocomplete } from "react-aria-components/Autocomplete";
+import { createLazyModule } from "../../utils/lazyModule";
+import { useLazyModule } from "../../hooks/useLazyModule";
+import { FieldSearch } from "./filterFieldsOrigin.components";
 import { ButtonContext } from "react-aria-components/Button";
 import { Group } from "react-aria-components/Group";
 import { Toolbar } from "react-aria-components/Toolbar";
-import { Dialog, DialogTrigger, Heading } from "react-aria-components/Dialog";
+import { DialogTrigger } from "react-aria-components/Dialog";
 import { I18nProvider } from "react-aria-components/I18nProvider";
-import { Input } from "react-aria-components/Input";
-import { Menu, MenuItem, MenuTrigger } from "react-aria-components/Menu";
-import { Popover } from "react-aria-components/Popover";
-import { SearchField } from "react-aria-components/SearchField";
-import { useFilter } from "react-aria/useFilter";
+import { MenuTrigger } from "react-aria-components/Menu";
 import { PressResponder } from "react-aria/private/interactions/PressResponder";
 import { announce } from "react-aria/private/live-announcer/LiveAnnouncer";
+import { FilterValueOrigin } from "./columnFilterOrigin.components";
 import { FilterMenuOrigin } from "./filterMenuOrigin.components";
 import type { CatalogFilterPreset } from "../document/filterQuery";
 import type { ViewComparison, ViewCondition } from "../document/types";
@@ -49,7 +47,6 @@ import {
   BAR_STRINGS,
   BarRunContext,
   fieldAt,
-  fieldItems,
   FilterPlaceContext,
   liveCondition,
   newCondition,
@@ -172,13 +169,14 @@ export function CatalogFilterChipDom({
   );
 }
 
-const FilterValueOrigin = lazy(() =>
-  import("./columnFilterOrigin.components").then((m) => ({
-    default: m.FilterValueOrigin,
+/** The condition builder (Phase 4 — its own chunk: the Tree · drag and drop load when it opens). */
+const filterBuilderModule = createLazyModule(() =>
+  import("./filterBuilder.components").catch((error: unknown) => ({
+    default: function FilterBuilderLoadError(): never {
+      throw error;
+    },
   })),
 );
-/** The condition builder (Phase 4 — its own chunk: the Tree · drag and drop load when it opens). */
-const CatalogFilterBuilder = lazy(() => import("./filterBuilder.components"));
 
 /**
  * The bar: its parts with the run (`parts` — each rendered child with its authored part), the
@@ -260,7 +258,7 @@ function CatalogFilterBarRun({
               onOpenChange={setBuilderOpen}
             >
               {element}
-              <FilterBuilderSlot overlay />
+              {builderOpen && <FilterBuilderSlot overlay />}
             </DialogTrigger>
           )
         ) : part === "chips" && inPlace ? (
@@ -305,33 +303,12 @@ function FilterBuilderSlot({
   overlay?: boolean;
 }): ReactNode {
   const run = useContext(BarRunContext)!;
-  return (
+  const Editor = useLazyModule(filterBuilderModule)?.default;
+  return Editor ? (
     <I18nProvider locale={run.locale}>
-      <Suspense fallback={null}>
-        <CatalogFilterBuilder overlay={overlay} />
-      </Suspense>
+      <Editor overlay={overlay} />
     </I18nProvider>
-  );
-}
-
-/** The fields searched (RAC `Autocomplete` over the field `Menu`) — a menu's popover content. */
-export function FieldSearch({
-  fields,
-  pick,
-}: {
-  fields: readonly CatalogFilterBarField[];
-  pick: (field: CatalogFilterBarField) => void;
-}): ReactNode {
-  const run = useContext(BarRunContext)!;
-  const { contains } = useFilter({ sensitivity: "base" });
-  return (
-    <Autocomplete filter={contains}>
-      <SearchField aria-label={run.strings.searchFields} autoFocus>
-        <Input placeholder={run.strings.searchFields} />
-      </SearchField>
-      <Menu aria-label={run.strings.fields}>{fieldItems(fields, pick)}</Menu>
-    </Autocomplete>
-  );
+  ) : null;
 }
 
 /**
@@ -361,9 +338,7 @@ export function FieldMenu({
   return (
     <MenuTrigger isOpen={open} onOpenChange={setOpen}>
       {trigger}
-      <Popover placement="bottom start">
-        <FieldSearch fields={fields} pick={pick} />
-      </Popover>
+      {open && <FieldSearch fields={fields} pick={pick} />}
     </MenuTrigger>
   );
 }

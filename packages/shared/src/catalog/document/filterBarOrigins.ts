@@ -7,6 +7,8 @@
 import {
   filterMenuRoots,
   filterMenuParts,
+  filterFieldsRoot,
+  filterFieldsParts,
   filterBuilderRoot,
   filterBuilderParts,
 } from "./filterMenuOrigins";
@@ -215,6 +217,7 @@ export const FILTER_BAR_TEMPLATES: readonly LibraryTemplateNode[] = [
       "lib:template:component-filterbar__valueeditor",
       ...filterMenuRoots,
       filterBuilderRoot,
+      filterFieldsRoot,
     ],
     props: { size: "M", variant: "chips", showClear: "{showClear}" },
     visual: {},
@@ -263,6 +266,7 @@ export const FILTER_BAR_TEMPLATES: readonly LibraryTemplateNode[] = [
   },
   ...filterMenuParts,
   ...filterBuilderParts,
+  ...filterFieldsParts,
   button("component-filterbar__add", { icon: "plus" }, {}, { label: "add" }),
   button(
     "component-filterbar__edit",

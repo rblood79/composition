@@ -2671,6 +2671,7 @@ export class CatalogCompositionRoot {
   /** ADR-307 (`CatalogRootOptions.stagedLoad`). */
   private readonly onDialogProjectionReady?: CatalogRootOptions["onDialogProjectionReady"];
   private readonly expandedDialogBodies = new Set<string>();
+  private readonly dialogRows?: CatalogRowSource;
   private readonly dialogProjection = createDialogProjection(
     (ids) => {
       this.refreshNodes(ids);
@@ -2678,6 +2679,7 @@ export class CatalogCompositionRoot {
     },
     (id) => this.domInputs.get(id),
     this.expandedDialogBodies,
+    (...args) => this.dialogRows?.(...args),
   );
   private readonly stagedLoad: CatalogRootOptions["stagedLoad"];
   /** ADR-307: the page roots that still miss records (absent = filled). */
@@ -2706,6 +2708,7 @@ export class CatalogCompositionRoot {
     this.screenWidth = options.screenWidth;
     this.colorMode = options.colorMode ?? "light";
     const rows = options.rows;
+    this.dialogRows = rows;
     // A keyed binding (`useListData.getItem(key)`) reads its key here, once for both consumers:
     // resolved = that item; not resolvable (the Canvas — no route, no runtime values) = a sample.
     this.rows =
@@ -10171,6 +10174,33 @@ export class CatalogCompositionRoot {
         this.dataReaderSources([...result.changedIds]),
         result,
       );
+    }
+    // An owned calendar editor projects its initial fields from the calendar. Toggling
+    // Open changes their presence as well as the modal's own visibility.
+    if (
+      !isComponentsView(this.definitionView) &&
+      result.forward.length &&
+      result.forward.every(
+        (op) =>
+          op.kind === "patchNodeProp" &&
+          (op.key === "isOpen" || op.key === "defaultOpen"),
+      )
+    ) {
+      const calendars = new Set<string>();
+      for (const id of result.changedIds) {
+        const parent = this.runtime.graph.ownerOf(id);
+        const entry = parent ? this.runtime.graph.getEntry(parent) : undefined;
+        if (
+          entry?.kind !== "node" ||
+          definitionTypeName(this.runtime.graph, entry.definitionId) !==
+            "EventCalendar"
+        ) {
+          calendars.clear();
+          break;
+        }
+        calendars.add(entry.id);
+      }
+      if (calendars.size) return this.planBindingOwners(calendars, result);
     }
     const ownedStructure = this.planOwnedRemovalOrOrder(result);
     if (ownedStructure) return ownedStructure;

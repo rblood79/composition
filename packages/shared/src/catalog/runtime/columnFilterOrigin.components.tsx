@@ -1,5 +1,5 @@
+import { patchCatalogElement as patch } from "./patchCatalogElement";
 import {
-  cloneElement,
   createContext,
   Fragment,
   useContext,
@@ -10,6 +10,8 @@ import {
 } from "react";
 import type { CatalogColumnFilterAccess } from "./tableOperationsDom.runtime";
 import ColumnPopover from "./ColumnPopover";
+import { catalogTableColumnKey } from "./tableSort";
+import { Virtualizer, ListLayout } from "react-aria-components/Virtualizer";
 import { ListBoxLoadMoreItem } from "react-aria-components/ListBox";
 import { catalogOwnedPartSource } from "../document/originFork";
 import type {
@@ -39,9 +41,6 @@ import {
 } from "./useColumnFilterDraft";
 
 type Option = { id: string; label: string; count?: number };
-type Props = Record<string, unknown>;
-const patch = (el: ReactElement, props: Props) =>
-  cloneElement(el as ReactElement<Props>, props);
 const RowValue = createContext<Option | undefined>(undefined);
 function RowText({
   element,
@@ -166,7 +165,11 @@ export default function ColumnFilterOrigin({
   draw,
 }: OriginProps) {
   const table = node.parentId;
-  const target = String(node.props.catalogDialogTarget);
+  const anchor = root.domInputs.get(String(node.props.catalogDialogColumn));
+  const target =
+    anchor?.ruleId === "Column"
+      ? catalogTableColumnKey(anchor)
+      : String(node.props.catalogDialogTarget);
   const access = useMemo(
     () => ({
       read: () => runtime.tableColumnFilter?.(table, target),
@@ -354,7 +357,7 @@ export function FilterValueOrigin({
                 : candidateText(item.value, strings),
             count: item.count,
           }));
-          return patch(el, {
+          const list = patch(el, {
             "aria-label": part.ariaLabel ?? strings.values,
             selectionMode: many ? "multiple" : "single",
             selectedKeys,
@@ -388,6 +391,16 @@ export function FilterValueOrigin({
               </Fragment>
             ),
           });
+          return rows.length > 50 ? (
+            <Virtualizer
+              layout={ListLayout}
+              layoutOptions={{ estimatedRowHeight: 32 }}
+            >
+              {list}
+            </Virtualizer>
+          ) : (
+            list
+          );
         }
       }
       if (part.ruleId === "Input") {
@@ -425,6 +438,8 @@ export function FilterValueOrigin({
   };
   const overlayProps = {
     anchorPositioner: ColumnPopover,
+    restoreFocus: false,
+    autoFocus: false,
     isOpen: true,
     onOpenChange: (open: boolean) => {
       if (!open) close();

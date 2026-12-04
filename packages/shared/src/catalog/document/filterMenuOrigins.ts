@@ -137,3 +137,31 @@ export const filterBuilderParts: readonly LibraryTemplateNode[] = [
   button("__add", "Add condition", "조건 추가"),
   button("__addgroup", "Add group", "묶음 추가"),
 ];
+
+export const filterFieldsRoot = `${prefix}fieldmenu` as const;
+const fieldPart = (
+  name: string,
+  type: string,
+  children: string[] = [],
+  props: LibraryTemplateNode["props"] = {},
+): LibraryTemplateNode => ({
+  id: `${filterFieldsRoot}${name}`,
+  definitionId: `lib:definition:type-${type}`,
+  children: children.map((child) => `${filterFieldsRoot}${child}` as const),
+  props,
+  visual: {},
+  fixedPart: true,
+});
+export const filterFieldsParts = [
+  fieldPart("", "Popover", ["__autocomplete"], { placement: "bottom start" }),
+  fieldPart("__autocomplete", "Autocomplete", ["__search", "__list"]),
+  fieldPart("__search", "SearchField", ["__input"]),
+  fieldPart("__input", "Input"),
+  fieldPart("__list", "Menu", ["__row", "__submenu"]),
+  fieldPart("__row", "MenuItem"),
+  fieldPart("__submenu", "SubmenuTrigger", ["__parent", "__subpopover"]),
+  fieldPart("__parent", "MenuItem"),
+  fieldPart("__subpopover", "Popover", ["__sublist"], { placement: "end top" }),
+  fieldPart("__sublist", "Menu", ["__subrow"]),
+  fieldPart("__subrow", "MenuItem"),
+];

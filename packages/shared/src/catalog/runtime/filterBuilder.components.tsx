@@ -21,21 +21,11 @@ import type { Key } from "react-aria-components";
 import { FilterBuilderPart } from "./filterBuilderPart";
 import { FilterMenuOrigin } from "./filterMenuOrigin.components";
 import { Collection } from "react-aria-components/Collection";
-import {
-  Menu,
-  MenuItem,
-  MenuTrigger,
-  SubmenuTrigger,
-} from "react-aria-components/Menu";
-import { Popover } from "react-aria-components/Popover";
+import { MenuTrigger } from "react-aria-components/Menu";
+import { FieldSubmenu } from "./filterFieldsOrigin.components";
 import { useDragAndDrop } from "react-aria-components/useDragAndDrop";
 import type { ViewCondition, ViewConditionGroup } from "../document/types";
-import {
-  ComparisonMenu,
-  FieldMenu,
-  FieldSearch,
-  ValueEditor,
-} from "./filterBar.components";
+import { ComparisonMenu, FieldMenu, ValueEditor } from "./filterBar.components";
 import {
   afterKeyRelease,
   BarRunContext,
@@ -80,11 +70,11 @@ export default function CatalogFilterBuilder({
   const tree = useScopeTree(run.access);
   const items = useMemo(() => tree?.items ?? [], [tree]);
   // (The scope's judgment of groups is the tree's — §5.3.)
-  const groups = useMemo(
-    () => catalogFilterGroupsTaken(run.access.fields(), tree, run.access.takes),
-    [run.access, tree],
-  );
   const fields = useMemo(() => run.access.fields(), [run.access, tree]); // eslint-disable-line react-hooks/exhaustive-deps
+  const groups = useMemo(
+    () => catalogFilterGroupsTaken(fields, tree, run.access.takes),
+    [fields, run.access, tree],
+  );
   const [collapsed, setCollapsed] = useState<ReadonlySet<Key>>(new Set());
   const expanded = useMemo(
     () => groupIds(items).filter((id) => !collapsed.has(id)),
@@ -457,20 +447,20 @@ function GroupMenu({
         }}
         before={
           <>
-            <SubmenuTrigger>
-              <MenuItem id="add">{run.strings.addCondition}</MenuItem>
-              <Popover placement="end top">
-                <FieldSearch fields={fields} pick={add(false)} />
-              </Popover>
-            </SubmenuTrigger>
-            {deeper ? (
-              <SubmenuTrigger>
-                <MenuItem id="addGroup">{run.strings.addGroup}</MenuItem>
-                <Popover placement="end top">
-                  <FieldSearch fields={fields} pick={add(true)} />
-                </Popover>
-              </SubmenuTrigger>
-            ) : null}
+            <FieldSubmenu
+              id="add"
+              label={run.strings.addCondition}
+              fields={fields}
+              pick={add(false)}
+            />
+            {deeper && (
+              <FieldSubmenu
+                id="addGroup"
+                label={run.strings.addGroup}
+                fields={fields}
+                pick={add(true)}
+              />
+            )}
           </>
         }
       />

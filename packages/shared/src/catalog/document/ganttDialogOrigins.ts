@@ -119,7 +119,7 @@ function taskForm(
     rowGap: "4px",
     columnGap: "4px",
   };
-  part("choice", "type-ListBoxItem", ["swatch"]);
+  part("choice", "type-ListBoxItem", ["swatch"]).visual = { paddingY: 4 };
   part("swatch", "origin-component-colorswatch");
   part("error", "type-FieldError", [], {}, [
     "children",

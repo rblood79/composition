@@ -292,14 +292,16 @@ try {
   );
   await pub.screenshot({ path: `${OUT}/publish-hover.png` });
   await editButton.click();
-  await pub.waitForSelector(".catalog-edit-cell-popover form", {
+  await pub.waitForSelector("[data-catalog-id$=__cell-editor] form", {
     timeout: 10000,
   });
   await pub.waitForTimeout(500);
-  const input = pub.locator('.catalog-edit-cell-popover input[name="name"]');
+  const input = pub.locator(
+    '[data-catalog-id$=__cell-editor] input[name="name"]',
+  );
   const startValue = await input.inputValue();
   const popoverBox = await pub
-    .locator(".catalog-edit-cell-popover")
+    .locator("[data-catalog-id$=__cell-editor]")
     .evaluate((el) => {
       const b = el.getBoundingClientRect();
       return {
@@ -314,10 +316,10 @@ try {
   await pub.waitForTimeout(800);
   const saved = await firstName();
   const closedAfterSave =
-    (await pub.locator(".catalog-edit-cell-popover").count()) === 0;
+    (await pub.locator("[data-catalog-id$=__cell-editor]").count()) === 0;
   await pub.locator('tbody [role="row"]').first().hover();
   await editButton.click();
-  await pub.waitForSelector(".catalog-edit-cell-popover form", {
+  await pub.waitForSelector("[data-catalog-id$=__cell-editor] form", {
     timeout: 10000,
   });
   await input.fill("Zed");
