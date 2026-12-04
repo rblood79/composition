@@ -1,6 +1,6 @@
 # ADR-331 breakdown — 미리 기록 picture 의 카메라 거리 교체
 
-> 본문: [331-warm-picture-camera-distance-replacement.md](../331-warm-picture-camera-distance-replacement.md). 이 문서는 실측 근거 · Phase · 파일 범위를 둔다.
+> 본문: [331-warm-picture-camera-distance-replacement.md](../completed/331-warm-picture-camera-distance-replacement.md). 이 문서는 실측 근거 · Phase · 파일 범위를 둔다.
 
 ## 1. 분리 점검 (4 질문)
 
@@ -79,6 +79,39 @@
 | H4   | 격리된 보고서로 저장소 ratchet CLI의 `--add-keys --required`, `--update` 2회, `--judge` 실행                        | 교체 1→2회 허용, 프레임 상한 50→49→48, 위반 상한 0 유지. 교체 411회(R=410), 탐색 예산 +1, 필수 키 누락 각각 차단                      |
 | M1   | renderer의 zoom 설정과 scene의 full 기록 시작·draw·idle 요청 순서를 소스로 확인하고 첫 퇴거를 키 비교 모형으로 검증 | A 순위만 있는 B 첫 draw는 스탬프 순서, B 순위 발행 후에는 B 순서. 실제 첫 draw의 캐시 퇴거는 G1 대상                                  |
 | M2   | R=1·r=0.5·K=2 왕복 모형에서 삽입·희생 ID를 대조                                                                     | 슬롯 1개와 3개 모두 보호 ID 재퇴거 0회. 슬롯 3개의 두 번째 방문에서는 다른 후보를 1회 준비. 보호를 끈 슬롯 1개 대조군에서 재퇴거 발생 |
+
+### Phase 0 착수 기록 (2026-12-04)
+
+HEAD `91c8127bc` 작업 트리에서 dev Builder와 headless Chrome으로 66페이지 합성 문서를 생성했다. `--fixed-inputs --classes page-jump,page-jump-zoom,drag,edit`로 새 브라우저 컨텍스트에서 두 번 측정했다. 두 보고서의 아래 카운트가 일치했고 page 오류와 console 오류는 모두 0건이었다.
+
+| 부류           | 전체 프레임 기록 | 퇴거 | warmAfter 기록 |
+| -------------- | ---------------: | ---: | -------------: |
+| page-jump      |              417 |  822 |              0 |
+| page-jump-zoom |              215 |  411 |            196 |
+| drag           |               12 |    0 |              2 |
+| edit           |               54 |    0 |             10 |
+
+`page-jump-zoom`의 도착 후 flush부터 줌·팬 settle까지 기록한 분모도 각각 215건이다. `60:many-pages66`에 표의 세 카운트와 해당 부류의 `postFlush.contentRecordedElements`를 필수 등급 A로 등록했다. 두 보고서 모두 해당 run 판정을 통과했다. 분모를 216으로 올린 입력은 초과, 분모를 제거한 입력은 측정 누락으로 검출됐다.
+
+착수 당시 G0는 진행 중이었다. 사용자 결정 1·2의 R·r·K를 확정한 뒤 동일 구간의 `pictureColdReplaceable`을 측정한다. 분모가 215건이면 Phase 1 진입 기준은 65건 이상이다.
+
+### G0 판정 (2026-12-04)
+
+제안값 R=410, r=0.5, K=2로 판정했다. HEAD `91c8127bc`의 격리 checkout에서 측정 하니스와 dev 캐시의 빈자리 조회를 적용하고, 위 네 부류를 같은 순서로 두 번 실행했다. 각 실행에서 새 66페이지 문서를 사용했다.
+
+| 도착 직후 관측값                  | 1회 | 2회 |
+| --------------------------------- | --: | --: |
+| idle 호출 직전 빈자리             | 405 | 405 |
+| 시작한 차례                       |   1 |   1 |
+| 일반 채우기로 기록한 picture      | 405 | 405 |
+| 줌·팬 구간의 프레임 기록          | 215 | 215 |
+| 교체로 준비 가능한 후속 cold 기록 |   0 |   0 |
+
+교체 후보는 빈자리가 0개인 상태에서 시작한 차례에만 배정한다. 일반 채우기가 405번째 자리를 채우면 그 차례는 끝난다. 따라서 이번 구간에서 교체로 배정 가능한 키는 공집합이고, `pictureColdReplaceable`은 0이다. 두 보고서 모두 네 부류의 필수 카운트가 기준선과 같았고 page·console 오류는 0건이었다.
+
+예비 probe 실행은 idle 기록이 0건이고 후속 기록이 620건으로 기준선과 달랐다. 공유 checkout의 재시도도 edit 단계에서 중단됐다. 판정에는 기존 flush를 호출한 격리 실행 2회의 보고서를 사용했다.
+
+**G0 no-go.** 0/215건(0%)으로 기준 65건(30%)에 미달해 Phase 1·2를 종결했다. 검증 범위는 이 66페이지 합성 시나리오다. 실제 프로젝트에서 교체 모드가 발생하는 빈도는 측정하지 않았다.
 
 ## 4. 파일 범위 (추정)
 

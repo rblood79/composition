@@ -264,6 +264,27 @@
         "--classes",
         "select,multi-select-edit"
       ]
+    },
+    "60:many-pages66": {
+      "classes": [
+        "page-jump",
+        "page-jump-zoom",
+        "drag",
+        "edit"
+      ],
+      "args": [
+        "--lane",
+        "frame",
+        "--seed-count",
+        "60",
+        "--fixed-inputs",
+        "--fixture-kind",
+        "many-pages",
+        "--pages",
+        "66",
+        "--classes",
+        "page-jump,page-jump-zoom,drag,edit"
+      ]
     }
   },
   "seeds": {
@@ -8266,6 +8287,62 @@
           "doc.actionBarRenders",
           "doc.layersPanelRenders",
           "doc.panelSectionMounts"
+        ]
+      }
+    },
+    "60:many-pages66": {
+      "page-jump": {
+        "A": {
+          "render.contentRecordedElements": 417,
+          "render.pictureEvictions": 822,
+          "warmAfter.pictureWarmRecorded": 0
+        },
+        "B": {},
+        "required": [
+          "render.contentRecordedElements",
+          "render.pictureEvictions",
+          "warmAfter.pictureWarmRecorded"
+        ]
+      },
+      "page-jump-zoom": {
+        "A": {
+          "postFlush.contentRecordedElements": 215,
+          "render.contentRecordedElements": 215,
+          "render.pictureEvictions": 411,
+          "warmAfter.pictureWarmRecorded": 196
+        },
+        "B": {},
+        "required": [
+          "postFlush.contentRecordedElements",
+          "render.contentRecordedElements",
+          "render.pictureEvictions",
+          "warmAfter.pictureWarmRecorded"
+        ]
+      },
+      "drag": {
+        "A": {
+          "render.contentRecordedElements": 12,
+          "render.pictureEvictions": 0,
+          "warmAfter.pictureWarmRecorded": 2
+        },
+        "B": {},
+        "required": [
+          "render.contentRecordedElements",
+          "render.pictureEvictions",
+          "warmAfter.pictureWarmRecorded"
+        ]
+      },
+      "edit": {
+        "A": {
+          "render.contentRecordedElements": 54,
+          "render.pictureEvictions": 0,
+          "warmAfter.pictureWarmRecorded": 10
+        },
+        "B": {},
+        "required": [
+          "render.contentRecordedElements",
+          "render.pictureEvictions",
+          "warmAfter.pictureWarmRecorded"
         ]
       }
     }

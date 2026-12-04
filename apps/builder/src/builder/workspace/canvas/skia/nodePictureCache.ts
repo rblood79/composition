@@ -652,6 +652,7 @@ if (typeof window !== "undefined" && import.meta.env?.DEV) {
     window as unknown as Record<string, unknown>
   ).__composition_NODE_PICTURE_CACHE_DEBUG__ = {
     size: getNodePictureCacheSize,
+    warmRoom: getNodePictureWarmRoom,
     clear: clearNodePictureCache,
     // ADR-266 HC5: 보유 picture 의 CanvasKit 추정 바이트 합 (WASM 힙 고수위는 예약 크기라 보유량을 못 본다).
     bytes: getNodePictureBytes,

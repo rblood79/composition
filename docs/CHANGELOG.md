@@ -17,6 +17,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Library 원본 파일이 자기 이름의 컴포넌트를 별칭으로 가져온다** (사용자 결정 「Components<이름>」): `node_modules/@composition/library/ActionButton.tsx` 가 `import {ActionButton} …` 와 `export function ActionButton` 으로 같은 이름을 두 번 선언하던 것을 `import {ActionButton as ComponentsActionButton} from '@composition/components/ActionButton'` + `<ComponentsActionButton …>` 로 쓴다 — S2 소스의 `Button as RACButton` 과 같은 규칙 (별칭 앞머리 = 가져온 모듈). 자식 구조 · prop 은 그대로이고, 원본 이름과 같은 자손 (Popover 원본 안의 `<Popover>` 등 5종) 도 같은 별칭이다. 사용자 컴포넌트 파일 · 페이지 파일에도 같은 규칙이 적용되고, 역편집은 별칭을 원래 type 으로 읽는다. 별칭이 프로젝트의 이름 (그 파일이 놓을 수 있는 사용자 컴포넌트 `ComponentsButton` 등) 과 겹치면 번호를 붙이고 (`ComponentsButton2`), 역편집은 별칭을 규칙으로 추측하지 않고 그 파일의 import 줄에서 읽는다.
   - 위치: `packages/shared/src/codeView/files/names.ts` (`codeViewComponentsAlias` · `codeViewComponentsAliases` · `codeViewComponentsTagType`) · `generate.ts` (`ownTag`) · `inverse/parse.ts` · `apps/builder/src/builder/catalogRuntime/codeViewEdit.ts` (identity unit type)
 
+## [ADR-331 — 카메라 이동 후 picture 교체 실험 종결] - 2026-12-04
+
+- 66페이지 성능 하니스에 도착 후 idle의 빈자리와 실제 기록 수를 남긴다. 동일 입력 2회 모두 일반 채우기로 405개를 기록했고, 거리 교체로 준비 가능한 후속 기록은 0/215건이었다. [G0 측정 기록](adr/design/331-warm-picture-camera-distance-replacement-breakdown.md#g0-판정-2026-12-04)
+
 ## [Gantt — 툴바 정리 · GanttNav 속성 적용] - 2026-12-04
 
 ### Changed

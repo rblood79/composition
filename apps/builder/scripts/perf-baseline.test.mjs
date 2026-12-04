@@ -214,6 +214,90 @@ test("고정 wheel 입력은 RAF 속도가 달라도 같은 입력 개수와 순
   assert.deepEqual(traces[0], traces[1]);
 });
 
+test("page-jump-zoom은 먼 페이지에서 한 번 flush하고 줌·팬 기록만 센다", async () => {
+  const events = [];
+  let recorded = 0;
+  let flushed = false;
+  const frames = new Map([
+    ["home", { x: 0, y: 0, width: 100, height: 100 }],
+    ["far", { x: 10000, y: 0, width: 100, height: 100 }],
+  ]);
+  const canvas = {
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 100 }),
+    dispatchEvent(e) {
+      events.push(e.ctrlKey ? "zoom" : "pan");
+      recorded++;
+    },
+  };
+  const window = {
+    __COMPOSITION_CATALOG__: {
+      workspace: {
+        root: { pageFrameRects: () => frames },
+        session: { setPage: (id) => events.push(id) },
+      },
+      canvas: {
+        camera: () => ({ zoom: 1 }),
+        setCamera: () => {
+          recorded += 20;
+        },
+      },
+    },
+    __composition_STORE__: { getState: () => ({ setSelectedElement() {} }) },
+    __composition_RENDER_PATH_DEBUG__: {
+      flushWarmup: () => {
+        events.push("flush");
+        recorded += 10;
+        flushed = true;
+      },
+    },
+    __composition_NODE_PICTURE_CACHE_DEBUG__: { warmRoom: () => 10 },
+    __composition_RENDER_COUNTERS__: {
+      snapshot: () => ({
+        contentRecordedElements: recorded,
+        warmPassRebuilt: flushed ? 3 : 2,
+        pictureWarmRecorded: flushed ? 15 : 5,
+      }),
+    },
+  };
+  const page = {
+    evaluate: (fn, args) =>
+      runInNewContext(`(${fn})(args)`, {
+        args,
+        window,
+        document: { querySelector: () => canvas },
+        performance: { now: () => 0 },
+        WheelEvent: class {
+          constructor(_type, init) {
+            Object.assign(this, init);
+          }
+        },
+        requestAnimationFrame: (cb) => cb(),
+        setTimeout: (cb) => cb(),
+      }),
+  };
+  const counts = await FRAME_CLASSES["page-jump-zoom"](
+    page,
+    { fixedInputs: true },
+    50,
+  );
+  assert.deepEqual(events, [
+    "far",
+    "flush",
+    "zoom",
+    "zoom",
+    "zoom",
+    "pan",
+    "pan",
+    "pan",
+    "home",
+  ]);
+  assert.equal(counts.contentRecordedElements, 6);
+  assert.deepEqual(
+    { ...counts.warmupAtArrival },
+    { warmRoom: 10, passesStarted: 1, picturesRecorded: 10 },
+  );
+});
+
 test("summary는 최근 버퍼와 전체 호출 수·누적 시간·p99를 구분한다", async () => {
   const rec = await record([[10, 11]]);
   rec.ms = 10000;
@@ -353,7 +437,8 @@ test("--pages N 은 N 페이지를 시드하고 두 번째 페이지 선택은 �
   // ADR-274: 열 수 고정은 1 ~ 24 정수 (문서 상한) · app-pages · many-pages 전용
   assert.equal(parseArgs([]).pageColumns, null);
   assert.equal(
-    parseArgs(["--fixture-kind", "app-pages", "--page-columns", "6"]).pageColumns,
+    parseArgs(["--fixture-kind", "app-pages", "--page-columns", "6"])
+      .pageColumns,
     6,
   );
   for (const bad of ["0", "2.5", "25"])
@@ -376,7 +461,14 @@ test("--pages N 은 N 페이지를 시드하고 두 번째 페이지 선택은 �
   // ADR-272: grid 간격은 many-pages 전용
   assert.equal(parseArgs([]).gridGap, null);
   assert.equal(
-    parseArgs(["--fixture-kind", "many-pages", "--pages", "100", "--grid-gap", "320"]).gridGap,
+    parseArgs([
+      "--fixture-kind",
+      "many-pages",
+      "--pages",
+      "100",
+      "--grid-gap",
+      "320",
+    ]).gridGap,
     320,
   );
   assert.throws(

@@ -2424,6 +2424,42 @@ export function summarizeSettleWindows(rec) {
   };
 }
 
+const jumpToFixturePage = (page, ctx, toFar) =>
+  page.evaluate(
+    async ({ toFar, fixedInputs }) => {
+      const h = window.__COMPOSITION_CATALOG__;
+      const ws = h.workspace;
+      const rects = ws.root.pageFrameRects();
+      const ids = [...rects.keys()];
+      const home = rects.get(ids[0]);
+      const dist = (r) => Math.hypot(r.x - home.x, r.y - home.y);
+      const target = toFar
+        ? ids.reduce((a, b) =>
+            dist(rects.get(b)) > dist(rects.get(a)) ? b : a,
+          )
+        : ids[0];
+      const frame = rects.get(target);
+      ws.session.setPage(target);
+      if (fixedInputs) {
+        const zoom = h.canvas.camera().zoom;
+        const el = document.querySelector(
+          '[data-testid="skia-canvas-unified"]',
+        );
+        const { width, height } = el.getBoundingClientRect();
+        await h.canvas.setCamera({
+          scale: zoom,
+          x: width / 2 - (frame.x + frame.width / 2) * zoom,
+          y: height / 2 - (frame.y + frame.height / 2) * zoom,
+        });
+      } else ws.revealPage(target);
+      await new Promise((r) => setTimeout(r, fixedInputs ? 0 : 400));
+      await new Promise((r) =>
+        requestAnimationFrame(() => requestAnimationFrame(r)),
+      );
+    },
+    { toFar, fixedInputs: ctx.fixedInputs },
+  );
+
 export const FRAME_CLASSES = {
   idle: async (page, ctx, ms) => {
     await page.waitForTimeout(ms);
@@ -2704,44 +2740,9 @@ export const FRAME_CLASSES = {
   // 는 애니메이션 시각이 카운트를 흔들지 않게 끝 자리로 `setCamera`) → 그 주변 팬 3 회 → 홈으로 돌아와 같은
   // 팬 — 캐시 · 미리 기록 차례에 불리한 경우 (Q2). 먼 페이지 = 홈 frame 에서 가장 먼 page frame.
   "page-jump": async (page, ctx, ms) => {
-    const jump = (toFar) =>
-      page.evaluate(
-        async ({ toFar, fixedInputs }) => {
-          const h = window.__COMPOSITION_CATALOG__;
-          const ws = h.workspace;
-          const rects = ws.root.pageFrameRects();
-          const ids = [...rects.keys()];
-          const home = rects.get(ids[0]);
-          const dist = (r) => Math.hypot(r.x - home.x, r.y - home.y);
-          const target = toFar
-            ? ids.reduce((a, b) =>
-                dist(rects.get(b)) > dist(rects.get(a)) ? b : a,
-              )
-            : ids[0];
-          const frame = rects.get(target);
-          ws.session.setPage(target);
-          if (fixedInputs) {
-            const zoom = h.canvas.camera().zoom;
-            const el = document.querySelector(
-              '[data-testid="skia-canvas-unified"]',
-            );
-            const { width, height } = el.getBoundingClientRect();
-            await h.canvas.setCamera({
-              scale: zoom,
-              x: width / 2 - (frame.x + frame.width / 2) * zoom,
-              y: height / 2 - (frame.y + frame.height / 2) * zoom,
-            });
-          } else ws.revealPage(target);
-          await new Promise((r) => setTimeout(r, fixedInputs ? 0 : 400));
-          await new Promise((r) =>
-            requestAnimationFrame(() => requestAnimationFrame(r)),
-          );
-        },
-        { toFar, fixedInputs: ctx.fixedInputs },
-      );
     const panMs = Math.max(250, Math.round(ms / 8));
     for (const toFar of [true, false]) {
-      await jump(toFar);
+      await jumpToFixturePage(page, ctx, toFar);
       for (let k = 0; k < 3; k += 1)
         await wheelBurst(
           page,
@@ -2750,6 +2751,41 @@ export const FRAME_CLASSES = {
           ctx.fixedInputs,
         );
     }
+  },
+  "page-jump-zoom": async (page, ctx, ms) => {
+    await jumpToFixturePage(page, ctx, true);
+    const arrival = await page.evaluate(() => {
+      const debug = window.__composition_RENDER_PATH_DEBUG__;
+      const counters = window.__composition_RENDER_COUNTERS__;
+      if (!debug?.flushWarmup || !counters) {
+        throw new Error(
+          "page-jump-zoom 기준선에 필요한 warmup 또는 render 계측이 없습니다",
+        );
+      }
+      const before = counters.snapshot();
+      const warmRoom =
+        window.__composition_NODE_PICTURE_CACHE_DEBUG__.warmRoom();
+      debug.flushWarmup();
+      const after = counters.snapshot();
+      return {
+        start: after.contentRecordedElements,
+        warmRoom,
+        passesStarted: after.warmPassRebuilt - before.warmPassRebuilt,
+        picturesRecorded:
+          after.pictureWarmRecorded - before.pictureWarmRecorded,
+      };
+    });
+    await FRAME_CLASSES.zoom(page, ctx, ms);
+    await FRAME_CLASSES.pan(page, ctx, ms);
+    await waitForCameraSettle(page);
+    const afterPan = await page.evaluate(
+      () =>
+        window.__composition_RENDER_COUNTERS__.snapshot()
+          .contentRecordedElements,
+    );
+    await jumpToFixturePage(page, ctx, false);
+    const { start, ...warmupAtArrival } = arrival;
+    return { contentRecordedElements: afterPan - start, warmupAtArrival };
   },
   "page-switch": (page, ctx, ms) =>
     page.evaluate(
@@ -3583,6 +3619,11 @@ async function runFrameLane(page, cdp, seed, options) {
       after.metrics,
       coverage,
     );
+    if (cls === "page-jump-zoom") {
+      const { warmupAtArrival, ...postFlush } = actionCounts;
+      results[cls].counts.postFlush = postFlush;
+      results[cls].warmupAtArrival = warmupAtArrival;
+    }
     if (cls === "theme-switch") results[cls].counts.themeSwitch = actionCounts;
     if (warmAfter) {
       const { ms, ...warmCounts } = warmAfter;
