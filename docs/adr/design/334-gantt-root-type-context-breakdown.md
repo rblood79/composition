@@ -1,6 +1,6 @@
 # ADR-334 breakdown — Gantt 를 전용 type 으로
 
-> ADR: [334-gantt-root-type-context.md](../334-gantt-root-type-context.md). 이 문서는 구현 상세다 — 결정은 ADR 본문이 정본이다.
+> ADR: [334-gantt-root-type-context.md](../completed/334-gantt-root-type-context.md). 이 문서는 구현 상세다 — 결정은 ADR 본문이 정본이다.
 > 경로는 따로 적지 않으면 `packages/shared/src/catalog/` 기준. 줄 번호는 HEAD `f796b932a` (2026-12-04) 실측이고 Phase 0 에서 다시 대조한다.
 
 ## 1. 분리 점검 (4 질문)
@@ -476,3 +476,25 @@ G4 실측:
 - 원복 RED (복원 cmp): 상태 주소 4/4 (첫 쓰기 기준 · When 알림 · 이름 붙인 상태 반영 · Do 경로) + 스크롤 5/5 (축이 창을 읽음 → 평면 · 트리 둘 다 축 행 60 ≠ 200 · 창 이동이 Gantt 로 넓힘 → region 에 Gantt record · scene 이 모든 행 배치 → 트랙 5 ≠ 3 · 그리는 요약이 블록 밖 자식을 버림 → 요약 폭 0.14 ≠ 0.71 — `/review` 판독에서 찾아 고침 · 상단 고정 행이 그려지면 창 위 상대를 아래에 둠 → 트랙 a · d · b ≠ a · b · d — 종료 리뷰에서 찾아 고침, 그리는 행과 상대를 source 순서로 둔다). 축 JSON 기억 (`TIMELINE_SOURCES`) 은 비용만 줄인다 — 끄면 단위 GREEN (record 는 값 비교로 같다), 측정으로 판정. `useGanttScene` 이 창을 넘기는 연결은 측정으로만 확인된다 (LOW).
 - live 회귀: `adr334-gantt-live.mjs` 24/24 · `adr334-gantt-state-live.mjs` 4/4 · `adr334-gantt-lordhowe-live.mjs` 6/6 · `adr332-open-live.mjs` 통과.
 - 번들 (`vite build` → `adr209-bundle-closure.mjs`, `4960768a3` 대비): Builder JS gzip +0 (raw +102) · CSS 0 / Preview 0 / Publish 0.
+
+### Phase 5 (G5 통과 — 2026-12-05)
+
+사용자 `/execute-adr 334`. 기준 = `b553c9793` (Phase 4 커밋 — 위 Phase 1 ~ 4 의 「미커밋」 은 기록 당시 상태다: Phase 1 ~ 3 과 rebase 는 `4960768a3`, Phase 4 는 `b553c9793`). Phase 5 는 동작 변경 0 — 테스트 · live 스크립트 · 문서.
+
+| G5 항목                                       | 결과                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Code 보기 `<Gantt>` 와 import                 | 통과 — `import {Gantt} from '@composition/components/Gantt'` · `<Gantt defaultScale="month" showWeekends={false} onScaleChange={…}>` 안에 `<Toolbar>` 다음 `<Table>`, `<Group>` 0, 시간축 `Column` 은 `columnKind="timeline"` 뿐 (축 속성 0). 생성 파일 표 (`codeView/generated/componentFiles.ts`) 에는 Gantt 줄이 없다 — type 이름 = 파일 이름                                                                                                                                                                                                                    |
+| 코드 → 문서 round trip                        | 통과 — 전체 붙여넣기: 거절 0 · 명령 0, strict 재계획도 같은 코드. When `onScaleChange` → `onPeriodChange` 편집 = 규칙 trigger 한 step (Undo 한 번에 원래 코드), Gantt 에 없는 When (`onSlotSelect`) 은 `unreadable` 거절 (`adr334GanttCodeView.test.tsx` 3). 원복 RED: 생성 파일 표에 `Gantt: "Table"` → 1 실패 (복원 cmp 일치)                                                                                                                                                                                                                                     |
+| 번들                                          | Phase 5 는 소스 변경 0 → 334 누적은 기록 그대로: `15e234456` 대비 Preview +43 B (JS −2 · `Gantt.css` +45 — 사용자 「넘어가」 로 수용) · Builder JS gzip +76 B · Phase 4 Builder gzip +0 · Preview 0 · Publish 0. Builder +76 B 는 사용자 결정 5 「순증 ≤ 0 B」 를 넘어 사용자 답 2026-12-05 「수용하고 종결」 로 받아들였다                                                                                                                                                                                                                                         |
+| live — Builder · Preview                      | `adr334-gantt-live.mjs` 24/24 (HEAD)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| live — Publish                                | `adr334-gantt-publish-live.mjs` 8/8 (새 — 기존 334 스크립트는 작업 추가 버튼을 지우는 흐름이라 Publish 길을 따로 둔다): 놓기 · 연결 (Gantt 선택 → Property 탭 Collection 「Data source」 에서 Tasks, 같은 패널의 역할 칸 다섯 (Value field · Title · Date · End · Parent ID) 에서 필드 — 모두 패널 UI 조작, 저장은 안쪽 Table · 사용자 결정 1. 필드 이름 `name` · `begin` · `parent` 는 Auto 로 대응되지 않는다) · 척도 Select 월 → Select 표시와 시간축 머리글 · 막대 끌기 Dec 2 ~ 4 → Dec 3 ~ 5 · 행 손잡이 키보드 끌기 · 작업 추가 (부모 Design) · 페이지 오류 0 |
+| `pnpm codex:preflight` · `docs:stale-symbols` | 통과 · 낡은 심볼 0                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+
+측정 조건: Playwright Chrome channel · headless · CPU throttle 없음 · Builder dev `localhost:5173` · Publish dev `localhost:4638`. 증거 `.agent/runs/20261205-adr334-phase5/` (로컬).
+
+LOW deferred (production 재현 없음 — Gantt 고유가 아님):
+
+- Code 보기의 편집기 `<Modal>` 이 `<Slot name="button-group/Buttons">` 버튼 셋만 쓴다 (Dialog · Form 없음). EventCalendar 의 Code 보기도 같은 모양이다 — ADR-332 의 열린 대화상자 부품 출력이고 334 가 만든 것이 아니다.
+- 작업 추가 대화상자의 「Parent task」 Select 가 Code 보기에서 ListBox 원본 표본 (Aardvark …) 을 보인다. 실행에서는 Gantt 의 행이 채운다.
+
+ADR-323 결정 5 (본문 Status · Decision 5 · 사용자 결정 표 5 행) 에 「Superseded by ADR-334」 를 넣었다. 본문을 `completed/` 로 옮겼다.

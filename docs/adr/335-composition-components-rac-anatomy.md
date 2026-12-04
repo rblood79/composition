@@ -21,7 +21,7 @@ Proposed — 2026-12-04
   6. **완성도 기준 = React Spectrum 의 개념.** 초안 아홉 항목을 보고한 뒤의 답 — 「완성도 기준은 react-spectrum 의 개념을 기준으로 잡으면 되지않을까」. 직접 만든 항목 대신 React Spectrum 문서의 개념 (Quality 의 세 원칙 · 개념 가이드 · S2 의 custom component 지침) 을 기준으로 쓴다.
   7. **기준에 이미 완성된 컴포넌트도.** 이어진 답 — 「그리고 이미 완성된 컴퍼넌트들」. 저장소에서 이미 완성된 RAC · S2 기반 컴포넌트가 두 번째 기준이다. 가족마다 가장 가까운 완성된 컴포넌트를 기준 컴포넌트로 정하고, 같은 개념에서 그 컴포넌트와 같게 동작하는지 대조한다.
 - 분리 점검 (4 질문 — 이 ADR 은 기존 ADR 을 나누지 않는다. 점검은 그대로 적는다):
-  1. base / 응용: 이 ADR 이 base (「RAC 구조」 의 정의와 게이트), 컴포넌트별 Phase 가 응용이다. [ADR-334](334-gantt-root-type-context.md) 는 Gantt 의 문서 쪽 (type · 루트 속성 · slot) 응용이고 이 ADR 의 Gantt Phase 는 그 뒤에 온다.
+  1. base / 응용: 이 ADR 이 base (「RAC 구조」 의 정의와 게이트), 컴포넌트별 Phase 가 응용이다. [ADR-334](completed/334-gantt-root-type-context.md) 는 Gantt 의 문서 쪽 (type · 루트 속성 · slot) 응용이고 이 ADR 의 Gantt Phase 는 그 뒤에 온다.
   2. schema: type · prop 이름은 그대로다. contract 는 Pagination 원본의 버튼에 slot 을 넣는 커밋에서 한 번 오른다 (HC2). 334 의 schema 변경 (Gantt type) 과 겹치지 않는다.
   3. 선행 전제 확인: 334 의 범위를 넓히지 않는다. 334 는 리뷰가 끝나 Accepted 이고 (전제 확정) 문서 쪽만 다룬다. 이 ADR 은 334 가 만든 `Gantt` type 위에서 구현 쪽을 다룬다. 334 를 넓힐지는 사용자 결정으로 남기지 않고 「넓히지 않음」 으로 둔다 — 넓히려면 사용자가 다시 말해야 한다.
   4. 전제 확인은 판독 전에 마쳤다 (위 1 ~ 3).
@@ -58,7 +58,7 @@ RAC 에 없어서 추가한 컴포넌트는 RAC 컴포넌트처럼 만들어져 
 - **F8 Code 보기.** 페이지 코드는 컴포넌트를 `@composition/components/<파일>` 에서 가져온다 (`codeView/generate.ts` `CODE_VIEW_COMPONENTS_MODULE`, 사용자 결정 2026-12-04). 이 경로는 Code 보기의 모듈 이름이고 RAC · S2 · composition type 모두 같은 규칙이다. 파일 묶음 (`codeView/generated/componentFiles.ts`) 은 Timeline · EventCalendar · Cascader · Resizable · StepList · FilterBar 를 이미 파일 이름으로 쓴다.
 - **F9 D1 예외와 게이트.** 대상 중 예외 목록에 있는 것: Resizable 손잡이 (`adr318D1List.static.test.ts`) · Cascader 폼 값 input (`adr322D1Static.static.test.ts`) · 일정 · 공정 끌기 (ADR-323 §4.2) · Chart 표식 선택 (`adr327D1List.static.test.ts`). 게이트는 규칙 문서의 항목 문구와 구현 파일 경로를 읽는다.
 - **F10 번들.** 판정 기준은 배포 결과물이다 (사용자 답 3). Builder · Preview 의 절대 상한은 2026-12-04 에 없앴다 (사용자 지시 — 배포 단계 `.github/workflows/deploy.yml` 은 Builder · Preview · Publish 의 크기를 기록만 한다). Preview · Publish 의 지금 크기는 이번에 재지 않았다 — Phase 0 이 재고 그 값이 기준선이다.
-- **F11 같은 파일을 고치는 ADR.** [ADR-332](completed/332-runtime-dialogs-as-origin-nodes.md) 는 실측 때 진행 중이었고 같은 날 Implemented 가 됐다 (`66d226b9d`). [ADR-334](334-gantt-root-type-context.md) (Accepted · Phase 1 · 2 미커밋) 가 `delegatedDom.runtime.ts` · `gantt*` 를 고치고 있다. 332 가 고친 `cascader*.components.tsx` · `filterBar*` · `eventCalendar*` 는 2 묶음을 시작할 때 다시 잰다 (R5).
+- **F11 같은 파일을 고치는 ADR.** [ADR-332](completed/332-runtime-dialogs-as-origin-nodes.md) 는 실측 때 진행 중이었고 같은 날 Implemented 가 됐다 (`66d226b9d`). [ADR-334](completed/334-gantt-root-type-context.md) (Accepted · Phase 1 · 2 미커밋) 가 `delegatedDom.runtime.ts` · `gantt*` 를 고치고 있다. 332 가 고친 `cascader*.components.tsx` · `filterBar*` · `eventCalendar*` 는 2 묶음을 시작할 때 다시 잰다 (R5).
 
 ### 레퍼런스
 

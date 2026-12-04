@@ -7,6 +7,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [ADR-334 Implemented — Gantt Code 보기 왕복 · Publish live · ADR-323 결정 5 대체] - 2026-12-05
+
+### Changed
+
+- **ADR-334 Implemented** (Phase 5 · G5): Gantt 는 전용 type `Gantt` (`Gantt > Toolbar + Table`) 이고 ADR-323 의 결정 5 (Group + GanttNav · GanttView 형제) 를 대체했다 — ADR-323 본문에 「Superseded by ADR-334」. 동작 변경은 Phase 1 ~ 4 에서 끝났고 Phase 5 는 확인 · 문서다. 번들 (`15e234456` 대비, 334 누적): Preview +43 B · Builder JS gzip +76 B — 사용자 결정 5 (순증 ≤ 0 B) 를 넘은 두 값은 사용자가 받아들였다 (12-04 · 12-05).
+
+### Tests
+
+- `adr334GanttCodeView` (3) — Code 보기의 팔레트 Gantt 가 `import {Gantt} from '@composition/components/Gantt'` 와 루트 속성을 단 `<Gantt>` 안의 `<Toolbar>` · `<Table>` 이고 (`<Group>` 0 · 시간축 `Column` 은 `columnKind` 뿐), 전체 붙여넣기 왕복이 거절 0 · 명령 0 · strict 같은 코드, 코드의 When 편집이 규칙 trigger 한 step (Undo 한 번) · Gantt 에 없는 When 은 거절. 원복 RED 1.
+- live `adr334-gantt-publish-live.mjs` (새, 8/8) — Builder 에서 놓고 Property 패널의 「Data source」 · 역할 칸으로 연결한 Gantt (저장은 안쪽 Table) 를 Publish 에서 열어 척도 Select · 막대 끌기 · 행 끌기 · 작업 추가. `adr334-gantt-live.mjs` 24/24.
+
 ## [ADR-334 Phase 4 — Gantt 척도 · 기간 상태 주소 · 세로 스크롤] - 2026-12-05
 
 ### Added

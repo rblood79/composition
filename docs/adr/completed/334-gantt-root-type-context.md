@@ -2,26 +2,28 @@
 
 ## Status
 
-Accepted — 2026-12-04 (사용자 `/execute-adr 334` · [리뷰](reviews/334.md) Round 2 pending 0 · Round 1 HIGH 4 · MEDIUM 1 전부 fixed).
+Implemented — 2026-12-05 (사용자 `/execute-adr 334` — Phase 0 ~ 5 · G0 ~ G5 통과, [Live Exercise](#live-exercise)). Accepted 2026-12-04 (사용자 `/execute-adr 334` · [리뷰](../reviews/334.md) Round 2 pending 0 · Round 1 HIGH 4 · MEDIUM 1 전부 fixed).
 
-> **Phase 0 (G0 통과, 2026-12-04)** — HEAD `0a44e671d` 기준. P1: RAC `ButtonContext` slot 이 툴바 · 중첩 frame 안 ActionButton 에 닿고 옮김 · 삭제 뒤에도 동작, scale Select 는 자기 제어값 없이 context 가 값을 소유할 때 월 표시 · 선택 1 회 · Do 와 복원이 표시를 바꿈. P2: 리셋 상태에서 첫 확대가 열을 1 회 투영 (HC3 미달 — 비교 앞 값을 루트 시작값으로 두는 처리를 Phase 4 에). 번들: HEAD Builder 1,744,835 B (여유 165 B), 334 시제품 −384 B → 사용자 결정 5 「334 순증 ≤ 0 B」. 재대조로 전용 분기 30 파일 · 332 의 툴바 `fixedPart` 와 결정 4 의 겹침을 찾았다 (Phase 1 이 걷는다). [breakdown §11](design/334-gantt-root-type-context-breakdown.md#11-기록)
+> **Phase 0 (G0 통과, 2026-12-04)** — HEAD `0a44e671d` 기준. P1: RAC `ButtonContext` slot 이 툴바 · 중첩 frame 안 ActionButton 에 닿고 옮김 · 삭제 뒤에도 동작, scale Select 는 자기 제어값 없이 context 가 값을 소유할 때 월 표시 · 선택 1 회 · Do 와 복원이 표시를 바꿈. P2: 리셋 상태에서 첫 확대가 열을 1 회 투영 (HC3 미달 — 비교 앞 값을 루트 시작값으로 두는 처리를 Phase 4 에). 번들: HEAD Builder 1,744,835 B (여유 165 B), 334 시제품 −384 B → 사용자 결정 5 「334 순증 ≤ 0 B」. 재대조로 전용 분기 30 파일 · 332 의 툴바 `fixedPart` 와 결정 4 의 겹침을 찾았다 (Phase 1 이 걷는다). [breakdown §11](../design/334-gantt-root-type-context-breakdown.md#11-기록)
 
-> **Phase 1 · 2 (G1 · G2 통과, 미커밋 — 2026-12-04)** — worktree 에서 Gantt type (원본 하나 · 툴바 RAC slot · 루트 속성 · Column 축 속성 14 삭제 · 편집기 소유 = 루트 · 「일정 변경」 When = 루트 · contract 98). 통과: 타입 검사 · 새 실패 0 (HEAD 에서도 실패하는 10 건은 그대로 — 단 When 이동 뒤의 `capabilityLabelKeys` 등록표 개수 76 → 77 은 놓쳤다가 Phase 3 에서 고침) · Preview Gantt 42 (두 Gantt 쓰기 격리 · When 1 회 — 원복 RED 확인) · G3 패리티 29 · live 24 (팔레트 · 부품 · Design 패널 · 루트 → 축 · 버튼 삭제 · Compare Mode · Preview 조작 · 저장 · 다시 열기 · Code 보기 `<Gantt>` · Library page) · Round 1 h3 반례 해소 (Unlock 뒤 리소스 행 유지). 번들: Builder JS −412 B · Preview JS 0 · Preview CSS +45 B (`Gantt.css`). 구현 판단: Table 자리는 Gantt 의 Table 원본 instance. 커밋은 ADR-332 G5 ~ G7 (겹치는 9 파일) 뒤. [breakdown §11](design/334-gantt-root-type-context-breakdown.md#11-기록)
+> **Phase 1 · 2 (G1 · G2 통과, 미커밋 — 2026-12-04)** — worktree 에서 Gantt type (원본 하나 · 툴바 RAC slot · 루트 속성 · Column 축 속성 14 삭제 · 편집기 소유 = 루트 · 「일정 변경」 When = 루트 · contract 98). 통과: 타입 검사 · 새 실패 0 (HEAD 에서도 실패하는 10 건은 그대로 — 단 When 이동 뒤의 `capabilityLabelKeys` 등록표 개수 76 → 77 은 놓쳤다가 Phase 3 에서 고침) · Preview Gantt 42 (두 Gantt 쓰기 격리 · When 1 회 — 원복 RED 확인) · G3 패리티 29 · live 24 (팔레트 · 부품 · Design 패널 · 루트 → 축 · 버튼 삭제 · Compare Mode · Preview 조작 · 저장 · 다시 열기 · Code 보기 `<Gantt>` · Library page) · Round 1 h3 반례 해소 (Unlock 뒤 리소스 행 유지). 번들: Builder JS −412 B · Preview JS 0 · Preview CSS +45 B (`Gantt.css`). 구현 판단: Table 자리는 Gantt 의 Table 원본 instance. 커밋은 ADR-332 G5 ~ G7 (겹치는 9 파일) 뒤. [breakdown §11](../design/334-gantt-root-type-context-breakdown.md#11-기록)
 
-> **Phase 3 (G3 통과, 미커밋 — 2026-12-04)** — 사용자 「다음 phase 진행해」. Gantt 루트가 RAC `ButtonContext` · `HeadingContext` · `SelectContext` 를 Table 밖 부품에 준다 (`runtime/ganttSlots.ts` — 첫 렌더부터 slot 이름 전부 · 값은 lazy controller) — 툴바 전용 DOM 분기와 부품 제어 (`controlPart` 의 slot 매핑) 를 지웠고 작업 추가는 332 의 DialogTrigger 제어 그대로. Canvas 투영 (`projectGanttNav`) · 증분 영역 · Canvas 다시 그림이 「Table 밖 Gantt 부품」 한 기준. 연결된 scale Select 는 자기 제어값을 내려놓고 (`catalogGanttScale`), 기간 머리는 `title` slot 글자. 「zoomControl」 숨김은 resolver 로 옮겨 Canvas 도 숨긴다 (전에는 DOM 만). 통과 (본문 G3 행 대조): 옛 id 실행 분기 0 (정적 검사 · RED) · §6.3 리소스 행 — 잠긴 원본과 Unlock 두 원본이 리소스 2 행 · 작업 키 · Ops 먼저 이동과 보기 복원까지 같고 일반 Table 은 3 행 (RED) · Properties slot 예측 · 툴바 밖으로 옮긴 버튼 · 버튼 삭제 · scale Select 선택 · 바깥 변경 · 복원 (단독 RED) · 가로 이동의 기간 머리 (단독 RED) · zoom 숨김 Canvas · Preview. 새 실패 0 · Preview Gantt 51 · G3 패리티 29 · live 24. ADR-332 가 `66d226b9d` 로 커밋됨 — 이식 대상 겹침 12 파일, contract 97 그대로 (이 ADR 98). 번들 (HEAD 대비): Builder JS −340 B · Preview JS −2 B · Preview CSS +45 B. [breakdown §11](design/334-gantt-root-type-context-breakdown.md#phase-3-g3-통과-미커밋--2026-12-04)
+> **Phase 3 (G3 통과, 미커밋 — 2026-12-04)** — 사용자 「다음 phase 진행해」. Gantt 루트가 RAC `ButtonContext` · `HeadingContext` · `SelectContext` 를 Table 밖 부품에 준다 (`runtime/ganttSlots.ts` — 첫 렌더부터 slot 이름 전부 · 값은 lazy controller) — 툴바 전용 DOM 분기와 부품 제어 (`controlPart` 의 slot 매핑) 를 지웠고 작업 추가는 332 의 DialogTrigger 제어 그대로. Canvas 투영 (`projectGanttNav`) · 증분 영역 · Canvas 다시 그림이 「Table 밖 Gantt 부품」 한 기준. 연결된 scale Select 는 자기 제어값을 내려놓고 (`catalogGanttScale`), 기간 머리는 `title` slot 글자. 「zoomControl」 숨김은 resolver 로 옮겨 Canvas 도 숨긴다 (전에는 DOM 만). 통과 (본문 G3 행 대조): 옛 id 실행 분기 0 (정적 검사 · RED) · §6.3 리소스 행 — 잠긴 원본과 Unlock 두 원본이 리소스 2 행 · 작업 키 · Ops 먼저 이동과 보기 복원까지 같고 일반 Table 은 3 행 (RED) · Properties slot 예측 · 툴바 밖으로 옮긴 버튼 · 버튼 삭제 · scale Select 선택 · 바깥 변경 · 복원 (단독 RED) · 가로 이동의 기간 머리 (단독 RED) · zoom 숨김 Canvas · Preview. 새 실패 0 · Preview Gantt 51 · G3 패리티 29 · live 24. ADR-332 가 `66d226b9d` 로 커밋됨 — 이식 대상 겹침 12 파일, contract 97 그대로 (이 ADR 98). 번들 (HEAD 대비): Builder JS −340 B · Preview JS −2 B · Preview CSS +45 B. [breakdown §11](../design/334-gantt-root-type-context-breakdown.md#phase-3-g3-통과-미커밋--2026-12-04)
 
-> **rebase · 커밋 (2026-12-04)** — Phase 1 ~ 3 의 worktree 변경을 main `15e234456` (ADR-332 최종 · 후속 수리 `e4017324b` 포함) 위로 두 번 rebase (conflict 5 + 8). 332 가 들인 Gantt 원본 id 분기 4 를 slot · type 판정으로 바꿨고 (정적 검사가 문자열 id · `GANTT_CREATE_TEMPLATE` 도 잡게 넓힘 — RED), 저장된 Open 대화상자 결함 3 을 고쳤다 — 놓은 Gantt 의 작업 추가에 표본이 안 들어감 · 작업 추가만 다시 풀리면 trigger 를 못 찾음 · 표본 모듈 load 뒤 편집기만 다시 풀리면 Table 을 못 찾음 (잠긴 · Unlock 두 원본 · 옮긴 trigger, 각각 원복 RED). 새 실패 0 · G3 패리티 29 · live: 334 24/24 · 332 저장된 Open (334 구조로 고친 스크립트). 번들 `15e234456` 대비: Preview +43 B (JS −2 · CSS +45 — 결정 5 판단으로 수용) · Builder JS +76 B. 사용자 「커밋」 으로 Phase 1 ~ 3 과 rebase 를 한 커밋으로 main 에 넣었다 (contract 98). [breakdown §11](design/334-gantt-root-type-context-breakdown.md#rebase--5bc4d97f3-위로-2026-12-04-미커밋)
+> **rebase · 커밋 (2026-12-04)** — Phase 1 ~ 3 의 worktree 변경을 main `15e234456` (ADR-332 최종 · 후속 수리 `e4017324b` 포함) 위로 두 번 rebase (conflict 5 + 8). 332 가 들인 Gantt 원본 id 분기 4 를 slot · type 판정으로 바꿨고 (정적 검사가 문자열 id · `GANTT_CREATE_TEMPLATE` 도 잡게 넓힘 — RED), 저장된 Open 대화상자 결함 3 을 고쳤다 — 놓은 Gantt 의 작업 추가에 표본이 안 들어감 · 작업 추가만 다시 풀리면 trigger 를 못 찾음 · 표본 모듈 load 뒤 편집기만 다시 풀리면 Table 을 못 찾음 (잠긴 · Unlock 두 원본 · 옮긴 trigger, 각각 원복 RED). 새 실패 0 · G3 패리티 29 · live: 334 24/24 · 332 저장된 Open (334 구조로 고친 스크립트). 번들 `15e234456` 대비: Preview +43 B (JS −2 · CSS +45 — 결정 5 판단으로 수용) · Builder JS +76 B. 사용자 「커밋」 으로 Phase 1 ~ 3 과 rebase 를 한 커밋으로 main 에 넣었다 (contract 98). [breakdown §11](../design/334-gantt-root-type-context-breakdown.md#rebase--5bc4d97f3-위로-2026-12-04-미커밋)
 
-> **Phase 4 (G4 통과, 미커밋 — 2026-12-05)** — 사용자 「phase 4 시작」. §6.2 는 (나) — 보기는 Table 상태에 두고 공개 주소만 Gantt 루트 (P2 에서 성능으로 갈리지 않고, (가) 는 읽는 곳 10 의 열쇠 이동뿐 사용자 차이 없음). Gantt 에 없던 척도 · 기간의 이름 붙인 상태 · When (「척도가 바뀔 때」 · 「기간이 바뀔 때」) · Do (「척도 바꾸기」 · 「날짜로 이동」 · 「오늘로 이동」) 를 EventCalendar 모양으로 더했고, 리셋 뒤 첫 확대의 열 투영을 0 회로. 5,000 행 세로 스크롤은 처음 Gantt ≈ 일반 Table × 2 (Phase 4 전과 같은 기존 차이) → 사용자 「Phase 4 에서 원인 찾아 줄이기」 · 「Phase 4 에서 진행」: 시간축이 행 창을 읽어 창 이동마다 Table record 가 바뀌었고, 창 이동이 Gantt 전체 (툴바) 를 다시 resolve 했다 — 축은 보이는 모든 행을 읽고 창 이동의 region 은 Table, scene 은 그리는 행 (100 행 블록) 과 의존선 상대만 배치한다 (모든 행을 배치하면 가로 이동이 나빠졌다). 통과: 주소 (단위 · live 패널 · Preview 실행) · 재투영 0 회 (100 회) · Lord Howe 왕복 (Canvas = Preview 2016 px, +72 h 4032, 원위치 2016) · 세로 스크롤 (dev 5,000 행 · 선행 작업 p95 1x Gantt 33.4 ~ 50.1 대 Table 33.4 · 4x 183.4 ~ 200 대 183.3, 전 66.6 · 383.3). 남은 차이: prod 1,000 행 4x 세로 스크롤 Gantt 100 대 Table 66.7 (전 200 — 막대 칸의 새 행 style 계산) · 막대 끌기 놓을 때 long task +8 ~ 11 % (축 source 를 모든 행으로 다시 만듦, p95 같음). 가로 이동은 기준선과 같다. 원복 RED 9 · G3 Gantt · Timeline 29 · live 회귀 4 스크립트 통과 · 번들 Builder gzip +0 · Preview 0. [breakdown §11](design/334-gantt-root-type-context-breakdown.md#phase-4-g4-통과-미커밋--2026-12-05)
+> **Phase 4 (G4 통과 — 2026-12-05, `b553c9793`)** — 사용자 「phase 4 시작」. §6.2 는 (나) — 보기는 Table 상태에 두고 공개 주소만 Gantt 루트 (P2 에서 성능으로 갈리지 않고, (가) 는 읽는 곳 10 의 열쇠 이동뿐 사용자 차이 없음). Gantt 에 없던 척도 · 기간의 이름 붙인 상태 · When (「척도가 바뀔 때」 · 「기간이 바뀔 때」) · Do (「척도 바꾸기」 · 「날짜로 이동」 · 「오늘로 이동」) 를 EventCalendar 모양으로 더했고, 리셋 뒤 첫 확대의 열 투영을 0 회로. 5,000 행 세로 스크롤은 처음 Gantt ≈ 일반 Table × 2 (Phase 4 전과 같은 기존 차이) → 사용자 「Phase 4 에서 원인 찾아 줄이기」 · 「Phase 4 에서 진행」: 시간축이 행 창을 읽어 창 이동마다 Table record 가 바뀌었고, 창 이동이 Gantt 전체 (툴바) 를 다시 resolve 했다 — 축은 보이는 모든 행을 읽고 창 이동의 region 은 Table, scene 은 그리는 행 (100 행 블록) 과 의존선 상대만 배치한다 (모든 행을 배치하면 가로 이동이 나빠졌다). 통과: 주소 (단위 · live 패널 · Preview 실행) · 재투영 0 회 (100 회) · Lord Howe 왕복 (Canvas = Preview 2016 px, +72 h 4032, 원위치 2016) · 세로 스크롤 (dev 5,000 행 · 선행 작업 p95 1x Gantt 33.4 ~ 50.1 대 Table 33.4 · 4x 183.4 ~ 200 대 183.3, 전 66.6 · 383.3). 남은 차이: prod 1,000 행 4x 세로 스크롤 Gantt 100 대 Table 66.7 (전 200 — 막대 칸의 새 행 style 계산) · 막대 끌기 놓을 때 long task +8 ~ 11 % (축 source 를 모든 행으로 다시 만듦, p95 같음). 가로 이동은 기준선과 같다. 원복 RED 9 · G3 Gantt · Timeline 29 · live 회귀 4 스크립트 통과 · 번들 Builder gzip +0 · Preview 0. [breakdown §11](../design/334-gantt-root-type-context-breakdown.md#phase-4-g4-통과-미커밋--2026-12-05)
+
+> **Phase 5 (G5 통과 — 2026-12-05)** — 사용자 `/execute-adr 334`. 동작 변경 0 (테스트 · live 스크립트 · 문서). Code 보기: 팔레트 Gantt 의 페이지 코드가 `import {Gantt} from '@composition/components/Gantt'` 와 `<Gantt defaultScale="month" showWeekends={false} onScaleChange={…}><Toolbar>…</Toolbar><Table>…</Table>…</Gantt>` 이고 (`<Group>` 0, 시간축 `Column` 은 `columnKind` 뿐), 전체 붙여넣기 왕복이 거절 0 · 명령 0 · strict 같은 코드, 코드에서 When 을 바꾸면 규칙 trigger 한 step · Undo, Gantt 가 받지 않는 When 은 거절 (`adr334GanttCodeView` 3, 원복 RED — 생성 파일 표에 `Gantt: "Table"`). live: Builder · Preview 24/24 (HEAD) · Publish 8/8 (새 `adr334-gantt-publish-live.mjs` — 놓기 · Gantt 의 Property 패널 연결 (「Data source」 와 일정 역할 다섯을 패널에서 고름, 저장은 안쪽 Table) · 척도 Select · 막대 끌기 · 행 끌기 · 작업 추가). 번들: Phase 5 는 소스 변경 0 이라 334 누적은 기록 그대로 — `15e234456` 대비 Preview +43 B (사용자 「넘어가」 로 수용) · Builder JS gzip +76 B · Phase 4 +0. Builder +76 B 는 사용자 결정 5 「순증 ≤ 0 B」 를 넘어 사용자 답 2026-12-05 「수용하고 종결」 로 받아들였다. `pnpm codex:preflight` · `docs:stale-symbols` 통과. 남긴 것 (LOW deferred): Code 보기의 편집기 `<Modal>` 이 버튼 slot 만 쓰는 모양은 EventCalendar 와 같은 ADR-332 의 기존 출력. [breakdown §11](../design/334-gantt-root-type-context-breakdown.md#phase-5-g5-통과--2026-12-05)
 
 - 사용자 요청: `/create-adr` (2026-12-04). 방향을 정한 원문:
   - 2026-12-03 「gantt chart 컴퍼넌트도 RAC 컴퍼넌트 처럼 구조화(패키지) 가능한가? 예를 들어 tags컴퍼넌트 는 `<TagGroup label="tag group"><Slot name="Tags"><Tag/>...</Slot></TagGroup>` 으로 tag가되어있다. gantt 는 `<Group>`로 단순 컴퍼넌트 조합으로 되어있다」
   - 2026-12-04 「이전에 말한 gantt chart - RAC 컴퍼넌트구조로 만드는것 체크해」 → 실측 보고 뒤 「Gantt 루트에 속성은 모두 , /create-adr Gantt type + Context」
 - 사용자가 이미 답한 것 (2026-12-04):
-  1. **구조 = 전용 type `Gantt` + Context.** [ADR-323](completed/323-timeline-event-calendar-gantt.md) 결정 5 (「Gantt 그룹 안에 GanttNav 와 Table 기반 GanttView 를 형제로 둔다 — 새 type 은 같은 기구를 두 번 등록하게 한다」, 사용자 확정 2026-11-28 · 개정 2026-12-02) 를 바꾼다. 결정 지점 4 (승인한 scope 의 변경) 의 확정이다 — 보고에서 「결정 5 를 바꿔 RAC 방식으로 갈지, 결정 5 는 두고 루트에 속성만 더할지」 를 물었고 위 답이 왔다.
+  1. **구조 = 전용 type `Gantt` + Context.** [ADR-323](323-timeline-event-calendar-gantt.md) 결정 5 (「Gantt 그룹 안에 GanttNav 와 Table 기반 GanttView 를 형제로 둔다 — 새 type 은 같은 기구를 두 번 등록하게 한다」, 사용자 확정 2026-11-28 · 개정 2026-12-02) 를 바꾼다. 결정 지점 4 (승인한 scope 의 변경) 의 확정이다 — 보고에서 「결정 5 를 바꿔 RAC 방식으로 갈지, 결정 5 는 두고 루트에 속성만 더할지」 를 물었고 위 답이 왔다.
   2. **속성 = Gantt 루트에 모두.** Gantt 단위 속성은 전부 루트가 갖는다.
 - 분리 점검 (4 질문 — 이 ADR 은 323 을 나누지 않고 결정 하나를 대체한다. 점검은 그대로 적는다):
-  1. base / 응용: [ADR-315](completed/315-table-data-grid-state-model.md) (Table) 가 base, Gantt 가 응용이다. 방향은 그대로다 — Gantt 루트는 Table 을 감싸고 Table 의 기구를 다시 만들지 않는다.
+  1. base / 응용: [ADR-315](315-table-data-grid-state-model.md) (Table) 가 base, Gantt 가 응용이다. 방향은 그대로다 — Gantt 루트는 Table 을 감싸고 Table 의 기구를 다시 만들지 않는다.
   2. schema: 이 ADR 의 `Gantt` type 은 323 의 Gantt 그룹 원본을 대체한다 (같은 것의 다른 모양 — 직교 아님). contract +1.
   3. 선행 전제 확인: 결정 5 의 근거 「새 type 은 같은 기구를 두 번 등록하게 한다」 를 코드로 다시 봤다. 새 type 이 등록하는 것은 루트 (속성 · 상태 주소 · Context) 뿐이고 정렬 · 필터 · 묶음 · 편집 · 가상 스크롤은 안쪽 Table 이 그대로 한다 (Context F4 · HC2). 같은 ADR 의 EventCalendar 가 이미 이 방식이다 (F6).
   4. 전제 확인은 판독 전에 마쳤다 (위 1 ~ 3).
@@ -33,16 +35,17 @@ Accepted — 2026-12-04 (사용자 `/execute-adr 334` · [리뷰](reviews/334.md
   4. 결정 4 = 권고 그대로 — 「권고대로」. 시작값은 `default*`, 기능 스위치는 묶음 칸 하나.
   - 결정 5 = **「334 순증 ≤ 0 B」** (사용자 답 2026-12-04, Phase 0 끝 — 권고 그대로).
     - 판단 (사용자 답 2026-12-04 「넘어가」): Phase 3 · rebase 뒤 Preview +43 B (JS −2 · 새 type 생성 시트 `Gantt.css` CSS +45) 를 받아들이고 넘어간다.
-- 착수 (2026-12-04, `/execute-adr 334`): 착수 시점을 물었고 사용자 답은 「332 커밋 뒤 착수」 → 같은 날 「커밋되었다」 (ADR-332 의 Gantt 부분 G1 ~ G3 이 `0a44e671d` · contract 97 로 들어감 — 332 전체는 In Progress). 사용자 결정 3 의 선행 조건이 채워져 Phase 0 을 시작했다. 재대조 기록은 [breakdown §11](design/334-gantt-root-type-context-breakdown.md#11-기록).
+    - 판단 (사용자 답 2026-12-05 「수용하고 종결」): 334 누적 Builder JS gzip +76 B (`15e234456` 대비 기록값) 를 받아들이고 Implemented 로 닫는다.
+- 착수 (2026-12-04, `/execute-adr 334`): 착수 시점을 물었고 사용자 답은 「332 커밋 뒤 착수」 → 같은 날 「커밋되었다」 (ADR-332 의 Gantt 부분 G1 ~ G3 이 `0a44e671d` · contract 97 로 들어감 — 332 전체는 In Progress). 사용자 결정 3 의 선행 조건이 채워져 Phase 0 을 시작했다. 재대조 기록은 [breakdown §11](../design/334-gantt-root-type-context-breakdown.md#11-기록).
 
-> [설계 리뷰 Round 2](reviews/334.md) (2026-12-04, Codex) — Round 1의 HIGH 4건·MEDIUM 1건을 설계와 게이트에 반영했다. 미해결 0건. 구현은 ADR-332의 Gantt 부분 종결 뒤 사용자 `/execute-adr 334`로 착수한다.
+> [설계 리뷰 Round 2](../reviews/334.md) (2026-12-04, Codex) — Round 1의 HIGH 4건·MEDIUM 1건을 설계와 게이트에 반영했다. 미해결 0건. 구현은 ADR-332의 Gantt 부분 종결 뒤 사용자 `/execute-adr 334`로 착수한다.
 
 ## Context
 
 ### 도메인
 
 - **D2 (Props/API) — 주 영역.** `Gantt` 는 RAC · S2 · design-data · v3 에 없다 (ADR-323 Phase 0 확인). 정본 순서 4번 (composition 확장) 이고 `d2Provenance.ts` 에 등록한다. 지금도 Gantt 속성 14 개는 `Column` 의 composition 확장으로 등록돼 있다 (F2) — 등록 자리가 `Gantt` 로 옮겨진다.
-- **D1 (DOM/접근성) — 변경 없음.** 부품 연결은 RAC 의 Context · `slot` 계약을 그대로 쓴다 (Calendar 가 `ButtonContext` 의 `previous` · `next` 를 주는 것과 같다). 새 ARIA 0, D1 예외 목록 ([ssot-d1-exceptions.md](../../.claude/rules/ssot-d1-exceptions.md) 의 일정 · 공정 끌기) 무변경.
+- **D1 (DOM/접근성) — 변경 없음.** 부품 연결은 RAC 의 Context · `slot` 계약을 그대로 쓴다 (Calendar 가 `ButtonContext` 의 `previous` · `next` 를 주는 것과 같다). 새 ARIA 0, D1 예외 목록 ([ssot-d1-exceptions.md](../../../.claude/rules/ssot-d1-exceptions.md) 의 일정 · 공정 끌기) 무변경.
 - **D3 (시각) — 배치만.** 지금 Gantt 그룹 원본 template 의 `layout` (세로 flex) 이 `Gantt` type 의 rule 로 간다. 색 · 크기 값은 바뀌지 않는다. Canvas 와 Preview 가 같은 결과를 내는지는 기존 parity 하니스로 본다.
 
 ### 문제
@@ -77,7 +80,7 @@ Accepted — 2026-12-04 (사용자 `/execute-adr 334` · [리뷰](reviews/334.md
 - **F8 Code 보기의 import.** 컴포넌트는 파일마다 `@composition/components/<파일>` 에서 가져온다 (`codeView/generate.ts:225-229`, 사용자 결정 2026-12-04). type 이 생기면 `import {Gantt} from '@composition/components/Gantt'` 가 같은 규칙으로 나온다.
 - **F9 contract.** `LIBRARY_CONTRACT_VERSION = 96` (`document/types.ts:247`). 앞 판 문서는 변환 없이 거절한다 (`types.ts:245`).
 - **F10 번들.** Builder 절대 상한 1,745,000 B · Preview 327,000 B · 만료 2026-12-25 (`apps/builder/scripts/adr201-bundle-gate.mjs:28-30`). ADR-332 가 적은 Builder 기준선은 1,743,552 B 다 — 여유가 약 1.4 KB 다.
-- **F11 [ADR-332](completed/332-runtime-dialogs-as-origin-nodes.md) (Proposed) 가 같은 영역을 고친다.** 툴바 부품 제어 `ganttControl` 을 일반화하고 (`runtime/ganttNavigation.components.tsx` · `domBinding.components.tsx` · `domBinding.runtime.ts`), 작업 편집 대화상자의 소유자를 「시간축 열을 가진 일반 Table 과 독립 원본 GanttView」 둘로 적었다 (332 Decision 2).
+- **F11 [ADR-332](332-runtime-dialogs-as-origin-nodes.md) (Proposed) 가 같은 영역을 고친다.** 툴바 부품 제어 `ganttControl` 을 일반화하고 (`runtime/ganttNavigation.components.tsx` · `domBinding.components.tsx` · `domBinding.runtime.ts`), 작업 편집 대화상자의 소유자를 「시간축 열을 가진 일반 Table 과 독립 원본 GanttView」 둘로 적었다 (332 Decision 2).
 
 ### 레퍼런스
 
@@ -179,7 +182,7 @@ Accepted — 2026-12-04 (사용자 `/execute-adr 334` · [리뷰](reviews/334.md
 - **C**: Table 의 기구를 Gantt 가 다시 드러내야 한다 — HC2 위반이고 HIGH 가 셋이다.
 - **D**: 문제 넷을 그대로 둔다.
 
-> 구현 상세: [334-gantt-root-type-context-breakdown.md](design/334-gantt-root-type-context-breakdown.md)
+> 구현 상세: [334-gantt-root-type-context-breakdown.md](../design/334-gantt-root-type-context-breakdown.md)
 
 ### 사용자 결정 (5건 — 모두 확정 2026-12-04)
 
@@ -213,6 +216,14 @@ Accepted — 2026-12-04 (사용자 `/execute-adr 334` · [리뷰](reviews/334.md
 | G5   | Phase 5 끝 | Code 보기에 `<Gantt>` 와 그 import, 코드 → 문서 round trip. 번들 절대 상한 안 (R6). Builder · Preview · Publish live (놓기 · 연결 · 보기 전환 · 막대 끌기 · 행 순서 바꾸기 · 작업 추가). `pnpm codex:preflight` 통과 | 번들 초과는 사용자 결정 5 로                                                  |
 
 표의 § 번호는 breakdown 기준이다. 게이트의 집행은 로컬 실행과 pre-push 게이트다 (`pnpm gate:g3-ratchet` · `adr201-bundle-gate.mjs`).
+
+### Live Exercise
+
+2026-12-05, Playwright (Chrome channel · headless · CPU throttle 없음 — 사용자 Chrome 4x 아님), Builder dev `localhost:5173` · Publish dev `localhost:4638`, HEAD `b553c9793` + Phase 5 (테스트 · 스크립트만).
+
+- **Builder · Preview** (`apps/builder/scripts/adr334-gantt-live.mjs`, 24/24): 팔레트 Gantt 놓기 → Layers `Gantt > Toolbar + Table` · Design 패널의 루트 속성 · 루트 → 시간축 · 툴바 slot 7 · 작업 추가 버튼 삭제 뒤 나머지 동작 · Compare Mode Preview 가 같은 그림 · 저장 · 다시 열기 (월 보기 유지) · Code 보기 `<Gantt>` 가 `<Toolbar>` · `<Table>` 을 품음 · Library page.
+- **Publish** (`apps/builder/scripts/adr334-gantt-publish-live.mjs`, 8/8): Builder 에서 놓은 Gantt 를 선택하고 Property 탭 Collection 의 「Data source」 에서 Tasks 표 (부모 key 트리) 를, 같은 패널의 역할 칸에서 값 · 제목 · 시작 (Date) · 끝 · 부모 필드를 고름 (패널 UI 조작 — 필드 이름이 자동 대응되지 않아 Auto 로 두지 않았다) — 저장은 안쪽 Table (사용자 결정 1) · Canvas 행 = 표의 최상위 작업 → 프로젝트 파일로 Publish 에서 열기 → 행 = 연결된 표 · 척도 Select 「Month」 → Select 표시와 시간축 머리글이 월 보기 · 「Launch」 막대 끌기 Dec 2 ~ 4 → Dec 3 ~ 5 · 행 손잡이 키보드 끌기로 「Launch」 가 맨 위로 · 작업 추가 대화상자 (부모 Design) 로 행 추가 · 페이지 오류 0.
+- 이전 Phase 의 live (같은 소스 계열): `adr334-gantt-state-live.mjs` 4/4 (이름 붙인 상태 · When · Do) · `adr334-gantt-lordhowe-live.mjs` 6/6 (시계 변경일 열 너비 · 눈금) · `adr332-open-live.mjs` (저장된 Open 대화상자) — Phase 4 기록.
 
 ## Consequences
 

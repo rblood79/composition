@@ -1,0 +1,190 @@
+import { act } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type {
+  EntryId,
+  InteractionEntry,
+  NodeId,
+} from "../../../../../../packages/shared/src/catalog/document/types";
+import { catalogBindingRef } from "../../../builder/catalogRuntime/dataBinding";
+import { catalogBindingCommand } from "../../../builder/catalogRuntime/dataBindingCommand";
+import {
+  catalogCodeView,
+  catalogCodeViewCommand,
+  catalogCodeViewInverse,
+} from "../../../builder/catalogRuntime/codeView";
+import {
+  catalogCodeViewPlan,
+  catalogCodeViewSession,
+} from "../../../builder/catalogRuntime/codeViewEdit";
+import { catalogPaletteInsertCommand } from "../../../builder/catalogRuntime/paletteInsert";
+import { openAdr280Preview } from "./support/adr280Harness";
+
+/**
+ * ADR-334 Phase 5 (G5) — the palette's Gantt in Code view is `<Gantt>` imported from its own file
+ * (Decision 6 · F8), the code reads back with no refusal and no command, and a Gantt When edited in
+ * the code writes the rule's trigger (one Undo).
+ */
+const HOME = "project:page:home" as EntryId<"page">;
+const BODY = "project:node:home-body" as NodeId;
+const TASKS = {
+  id: "project-tasks",
+  name: "Tasks",
+  schema: [
+    { id: "key-field", key: "id", type: "string" },
+    { id: "name-field", key: "name", type: "string" },
+    { id: "begin-field", key: "begin", type: "date" },
+    { id: "end-field", key: "end", type: "date" },
+  ],
+} as const;
+const DATA = { collections: [TASKS as never], endpoints: [] };
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+async function openGantt() {
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const h = await openAdr280Preview([]);
+  const workspace = h.workspace;
+  const host = {
+    graph: workspace.runtime.graph,
+    get records() {
+      return workspace.root.domInputs;
+    },
+    selection: () => workspace.session.getSnapshot().selection,
+    itemOfRecord: (id: string) => workspace.itemOfRecord(id),
+    pageContent: () => ({ kind: "node" as const, id: BODY }),
+    newId: workspace.newId,
+  };
+  const gantt = workspace.execute(
+    catalogPaletteInsertCommand(host, "Gantt", {})!,
+  ).plan.selectAfter![0] as NodeId;
+  act(() => {
+    workspace.execute(
+      catalogBindingCommand(
+        [{ kind: "node", id: gantt }],
+        catalogBindingRef({
+          source: "dataTable",
+          collectionId: TASKS.id,
+          name: TASKS.name,
+          fieldMap: {
+            value: "key-field",
+            start: "begin-field",
+            end: "end-field",
+            title: "name-field",
+          },
+        })!,
+      ),
+    );
+    h.rule(gantt, "onScaleChange", { opcode: "toast", message: "scale" });
+    // (Root props off their defaults — Decision 2: every Gantt prop is the root's.)
+    h.declare(gantt, { defaultScale: "month", showWeekends: false });
+  });
+  const graph = () => workspace.runtime.graph;
+  const result = () => catalogCodeView(graph(), HOME, DATA)!;
+  return { ...h, gantt, graph, result };
+}
+
+describe("ADR-334 G5 — the Gantt in Code view", () => {
+  it("is `<Gantt>` from its own file over the Toolbar and the Table (no Group)", async () => {
+    const h = await openGantt();
+    const code = h.result().code;
+    expect(code).toContain(
+      "import {Gantt} from '@composition/components/Gantt';",
+    );
+    const open = code.indexOf("<Gantt");
+    const close = code.indexOf("</Gantt>");
+    expect(open).toBeGreaterThan(-1);
+    expect(close).toBeGreaterThan(open);
+    const inside = code.slice(open, close);
+    expect(inside).toContain("<Toolbar");
+    expect(inside).toContain("<Table");
+    expect(inside.indexOf("<Toolbar")).toBeLessThan(inside.indexOf("<Table"));
+    // (The Gantt's When is on the Gantt — the root owns its state's events.)
+    expect(code.slice(open, code.indexOf(">", open))).toContain(
+      "onScaleChange=",
+    );
+    expect(code).not.toMatch(/<Group[\s>]/);
+    // (The root's authored props are on `<Gantt …>`; the time axis Column keeps only its kind.)
+    const tag = code.slice(open, code.indexOf("onScaleChange=", open));
+    expect(tag).toContain('defaultScale="month"');
+    expect(tag).toContain("showWeekends={false}");
+    const axis = code.split("\n").find((line) => line.includes("columnKind="));
+    expect(axis).toMatch(/<Column columnKind="timeline" key="timeline"/);
+    expect(axis).not.toMatch(
+      /axisScale|axisStart|axisEnd|axisZoom|showWeekends|showToday|timeZone|isReadOnly|scheduleMode|holidays/,
+    );
+    h.view.unmount();
+  });
+
+  it("reads back with no refusal and no command (strict: the same code)", async () => {
+    const h = await openGantt();
+    const session = catalogCodeViewSession(h.graph(), HOME, DATA)!;
+    const code = session.baseline.code;
+    const whole = [{ fromA: 0, toA: code.length, insert: code }];
+    const plan = catalogCodeViewPlan({
+      reader: h.graph().commandReader,
+      session,
+      edited: code,
+      changes: whole,
+      data: DATA,
+      newId: h.workspace.newId,
+    });
+    expect(plan.rejected).toEqual([]);
+    expect(plan.command).toBeUndefined();
+    const strict = catalogCodeViewPlan({
+      reader: h.graph().commandReader,
+      session,
+      edited: code,
+      changes: whole,
+      data: DATA,
+      newId: h.workspace.newId,
+      strict: true,
+    });
+    expect(strict.rejected).toEqual([]);
+    if (strict.command) h.workspace.execute(strict.command);
+    expect(catalogCodeViewSession(h.graph(), HOME, DATA)!.baseline.code).toBe(
+      code,
+    );
+    h.view.unmount();
+  });
+
+  it("a Gantt When edited in the code writes the rule's trigger (one Undo)", async () => {
+    const h = await openGantt();
+    const before = h.result();
+    const edited = before.code.replace("onScaleChange=", "onPeriodChange=");
+    expect(edited).not.toBe(before.code);
+    const inverse = catalogCodeViewInverse(before, edited);
+    expect(inverse.rejected).toEqual([]);
+    expect(inverse.edits.map((edit) => edit.kind)).toEqual(["trigger"]);
+    const depth = h.workspace.runtime.historyDepth.undo;
+    act(() => {
+      h.workspace.execute(catalogCodeViewCommand(inverse.edits));
+    });
+    expect(h.workspace.runtime.historyDepth.undo).toBe(depth + 1);
+    const project = h.graph().getEntry(h.graph().projectId) as unknown as {
+      interactionIds: readonly string[];
+    };
+    const rules = project.interactionIds
+      .map((id) => h.graph().getEntry(id))
+      .filter(
+        (entry): entry is InteractionEntry =>
+          entry?.kind === "interaction" && entry.ownerId === h.gantt,
+      );
+    expect(rules.map((rule) => rule.trigger)).toEqual(["onPeriodChange"]);
+    expect(h.result().code).toContain("onPeriodChange=");
+    // (A When the Gantt does not offer — EventCalendar's slot select — is refused.)
+    const hidden = catalogCodeViewInverse(
+      before,
+      before.code.replace("onScaleChange=", "onSlotSelect="),
+    );
+    expect(hidden.edits).toEqual([]);
+    expect(hidden.rejected[0]).toMatchObject({ reason: "unreadable" });
+    act(() => {
+      h.workspace.undo();
+    });
+    expect(h.result().code).toBe(before.code);
+    h.view.unmount();
+  });
+});
