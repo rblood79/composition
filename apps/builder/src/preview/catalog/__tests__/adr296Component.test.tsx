@@ -7,6 +7,7 @@ import {
   setEndpoint,
   setSlotDeclaration,
   unlockOrigin,
+  updatePage,
 } from "../../../../../../packages/shared/src/catalog/commands";
 import type {
   EntryId,
@@ -486,6 +487,71 @@ describe("ADR-296 Phase 5 — component files and instances", () => {
       ]).rejected,
     ).toEqual([]);
     expect(h.graph().revision).toBe(revision);
+  });
+
+  it("사용자 결정 2026-12-04 — a file's own name's component is imported under its module's name (`ActionButton as ComponentsActionButton` — S2's `Button as RACButton`), root and descendants alike", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const h = await openAdr296();
+    h.add("ActionButton");
+    h.add("Popover");
+    const s = session(h);
+    const file = (name: string) =>
+      code(s, `node_modules/@composition/library/${name}.tsx`);
+    const action = file("ActionButton");
+    expect(action).toContain(
+      "import {ActionButton as ComponentsActionButton} from '@composition/components/ActionButton';",
+    );
+    expect(action).toContain("export function ActionButton(");
+    expect(action).toMatch(
+      /<ComponentsActionButton [^>]*>[\s\S]*<\/ComponentsActionButton>/,
+    );
+    expect(action).not.toMatch(/<\/?ActionButton[ >]/);
+    // (A descendant of the origin's name — Popover's body under its DialogTrigger — too.)
+    const popover = file("Popover");
+    expect(popover).toContain("Popover as ComponentsPopover");
+    expect(popover).toMatch(/<DialogTrigger>[\s\S]*<ComponentsPopover /);
+    expect(popover).not.toMatch(/<\/?Popover[ >]/);
+    // The page writes the component by its own name.
+    expect(code(s, HOME)).toContain(
+      "import {ActionButton} from '@composition/components/ActionButton';",
+    );
+  });
+
+  it("사용자 결정 2026-12-04 — a page named like a component (「Button」) writes it under the alias and reads its code back unchanged (strict)", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const h = await openAdr296();
+    h.add("Button");
+    const project = h.graph().getEntry(h.graph().projectId) as unknown as {
+      pageIds: string[];
+    };
+    h.run(
+      updatePage({
+        id: project.pageIds[0] as never,
+        fields: { name: "Button" },
+      }),
+    );
+    const s = session(h);
+    const path = codeViewFileTree(h.graph()).find(
+      (file) => file.kind === "page",
+    )!.path;
+    const text = code(s, path);
+    expect(text).toContain("export default function Button() {");
+    expect(text).toContain(
+      "import {Button as ComponentsButton} from '@composition/components/Button';",
+    );
+    expect(text).toContain("<ComponentsButton />");
+    // An edit of the aliased element's prop is that node's (not a new element and a deletion).
+    const edited = text.replace(
+      "<ComponentsButton />",
+      '<ComponentsButton label="Save" />',
+    );
+    expect(
+      catalogCodeViewProjectApply(h.workspace, s, [
+        { path, edited, changes: editorChanges(text, edited) },
+      ]).rejected,
+    ).toEqual([]);
+    expect(code(session(h), path)).toMatch(/<ComponentsButton label="Save"/);
+    expect(code(session(h), path).match(/<ComponentsButton /g)).toHaveLength(1);
   });
 
   it("G2 — a new components/Tile.tsx and a page that places <Tile /> — one Apply, one step (a React Aria · Library name like Card would be Card2 — R6)", async () => {

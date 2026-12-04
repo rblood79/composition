@@ -113,3 +113,48 @@ export function codeViewPageLayout(
     ? definition.id
     : undefined;
 }
+
+/**
+ * A component a file's own function shares its name with (a Library origin's root `ActionButton`
+ * in `export function ActionButton`) is imported under its module's name — S2's way with RAC
+ * (`Button as RACButton`), 사용자 결정 2026-12-04: `ActionButton as ComponentsActionButton`. A name
+ * the project already uses (a user component `ComponentsButton` the file may place) takes the next
+ * number (`ComponentsButton2`).
+ */
+export function codeViewComponentsAlias(
+  type: string,
+  taken: ReadonlySet<string> = new Set(),
+): string {
+  const base = `Components${type}`;
+  let name = base;
+  for (let index = 2; taken.has(name); index += 1) name = `${base}${index}`;
+  return name;
+}
+
+/**
+ * The aliases a file's imports declare for its own name (`ActionButton as ComponentsActionButton`):
+ * alias → type. The code reads them back from the import lines — the generator chose them.
+ */
+export function codeViewComponentsAliases(
+  imports: readonly string[],
+  ownName: string | undefined,
+): ReadonlyMap<string, string> {
+  const aliases = new Map<string, string>();
+  if (!ownName) return aliases;
+  for (const line of imports) {
+    const names = /^import \{([^}]*)\} from /.exec(line.trim())?.[1] ?? "";
+    for (const part of names.split(",")) {
+      const m = /^([\w$]+) as ([\w$]+)$/.exec(part.trim());
+      if (m?.[1] === ownName) aliases.set(m[2]!, ownName);
+    }
+  }
+  return aliases;
+}
+
+/** A tag as its type: the file's own name's alias back (`ComponentsActionButton` → `ActionButton`). */
+export function codeViewComponentsTagType(
+  tag: string,
+  aliases: ReadonlyMap<string, string> | undefined,
+): string {
+  return aliases?.get(tag) ?? tag;
+}

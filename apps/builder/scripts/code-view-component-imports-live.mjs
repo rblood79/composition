@@ -16,7 +16,7 @@ mkdirSync(OUT, { recursive: true });
 const HEADED = process.argv.includes("--headed");
 const REPO = process.cwd();
 const BASE = process.env.BUILDER_URL ?? "http://localhost:5173";
-const TYPES = ["TagGroup", "Table", "ActionButton", "Timeline"];
+const TYPES = ["TagGroup", "Table", "ActionButton", "Timeline", "Popover"];
 
 const state = loadStorageState(
   `${REPO}/apps/builder/scripts/.auth-session.json`,
@@ -95,7 +95,8 @@ try {
   );
   writeFileSync(`${OUT}/code.tsx`, code);
   // Each Library origin file the panel lists (read only) — its text, for the report.
-  for (const name of ["ActionButton", "Table"]) {
+  const libraryText = {};
+  for (const name of ["ActionButton", "Table", "Popover"]) {
     const file = page.getByText(
       `node_modules/@composition/library/${name}.tsx`,
       {
@@ -105,14 +106,12 @@ try {
     if (!(await file.isVisible().catch(() => false))) continue;
     await file.click();
     await page.waitForTimeout(600);
-    writeFileSync(
-      `${OUT}/library-${name}.tsx`,
-      await page.evaluate(() =>
-        [...document.querySelectorAll(".cm-content .cm-line")]
-          .map((line) => line.textContent)
-          .join("\n"),
-      ),
+    libraryText[name] = await page.evaluate(() =>
+      [...document.querySelectorAll(".cm-content .cm-line")]
+        .map((line) => line.textContent)
+        .join("\n"),
     );
+    writeFileSync(`${OUT}/library-${name}.tsx`, libraryText[name]);
   }
   await page.screenshot({ path: `${OUT}/code-view.png` });
   const imports = code.split("\n").filter((line) => line.startsWith("import "));
@@ -139,6 +138,18 @@ try {
     imports.filter((i) => i.includes("react-aria-components")).join(" | ") ||
       "none",
   );
+  // A Library origin file imports its own name's component under the module's name (S2's
+  // `Button as RACButton` — 사용자 결정 2026-12-04), root and descendants alike.
+  for (const name of ["ActionButton", "Popover"]) {
+    const text = libraryText[name] ?? "";
+    check(
+      `${name} origin file: ${name} as Components${name}`,
+      text.includes(`${name} as Components${name}`) &&
+        text.includes(`<Components${name} `) &&
+        !new RegExp(`</?${name}[ >]`).test(text),
+      text.split("\n").find((line) => line.includes(`${name}`)) ?? "no file",
+    );
+  }
   check("page errors", errors.length === 0, errors.join(" | ") || "0");
 } finally {
   await browser.close();

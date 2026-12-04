@@ -10,7 +10,10 @@ import type {
   RichText,
   TextRun,
 } from "../../../../../packages/shared/src/catalog/document/types";
-import { codeViewProjectNames } from "../../../../../packages/shared/src/codeView/files/names";
+import {
+  codeViewComponentsTagType,
+  codeViewProjectNames,
+} from "../../../../../packages/shared/src/codeView/files/names";
 import { catalogInteractionOverridesAt } from "../../../../../packages/shared/src/catalog/resolution/effectiveInteractions";
 import {
   catalogInheritedRuleEnabledCommand,
@@ -1369,11 +1372,14 @@ class Planner {
         return {
           id,
           ...(parent ? { parentId: unitOf(parent.anchor.target) } : {}),
-          type:
+          // (The file's own name's component is written under its alias — the parser's type.)
+          type: codeViewComponentsTagType(
             /^\{?[\w$]+ && <([\w$.]+)|^<([\w$.]+)|^\{[\w$.]+\.(map)\(/
               .exec(this.code(anchor))
               ?.slice(1)
               .find(Boolean) ?? "",
+            this.parsed.componentAliases,
+          ),
           code: this.code(anchor),
           // (A position is its owner's — two instances' same position never pair by text.)
           state: node

@@ -7,6 +7,10 @@
  */
 import type { SyntaxNode } from "@lezer/common";
 import { parser } from "@lezer/javascript";
+import {
+  codeViewComponentsAliases,
+  codeViewComponentsTagType,
+} from "../files/names";
 
 const tsx = parser.configure({ dialect: "jsx ts" });
 
@@ -88,6 +92,8 @@ export interface CodeViewParsed {
   readonly statements: readonly CodeViewStatement[];
   /** `export default function <name>() { … }`. */
   readonly component?: CodeViewSpan & { readonly name: string };
+  /** Its imports' aliases of its own name (`ComponentsActionButton` → `ActionButton`). */
+  readonly componentAliases?: ReadonlyMap<string, string>;
   /** `return (<> … </>)` — the page's elements. */
   readonly jsx?: CodeViewSpan & {
     readonly roots: readonly CodeViewElement[];
@@ -151,6 +157,7 @@ export function parseCodeView(code: string): CodeViewParsed {
     });
   const statements: CodeViewStatement[] = [];
   let component: CodeViewParsed["component"];
+  let componentAliases: ReadonlyMap<string, string> | undefined;
   let jsx: CodeViewParsed["jsx"];
 
   const statement = (node: SyntaxNode, kind: CodeViewStatementKind) => {
@@ -207,6 +214,12 @@ export function parseCodeView(code: string): CodeViewParsed {
       continue;
     }
     component = { from: node.from, to: node.to, name: text(name) };
+    componentAliases = codeViewComponentsAliases(
+      statements
+        .filter((item) => item.kind === "import")
+        .map((item) => item.code),
+      component.name,
+    );
     for (let child = block.firstChild; child; child = child.nextSibling) {
       if (child.name === "{" || child.name === "}" || isComment(child))
         continue;
@@ -453,7 +466,8 @@ export function parseCodeView(code: string): CodeViewParsed {
     return {
       from: node.from,
       to: node.to,
-      type: name ? text(name) : "",
+      // (The file's own name's component is written under its alias — read back as the type.)
+      type: name ? codeViewComponentsTagType(text(name), componentAliases) : "",
       ...(visibleState ? { visibleState } : {}),
       attributes,
       ...contents(node),
@@ -464,6 +478,7 @@ export function parseCodeView(code: string): CodeViewParsed {
     code,
     statements,
     ...(component ? { component } : {}),
+    ...(componentAliases?.size ? { componentAliases } : {}),
     ...(jsx ? { jsx } : {}),
     problems,
   };

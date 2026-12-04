@@ -112,7 +112,11 @@ import {
   conceptStateOf,
 } from "../interactions/conceptState";
 import { CodeWriter } from "./writer";
-import { codeViewPageNames, codeViewProjectNames } from "./files/names";
+import {
+  codeViewComponentsAlias,
+  codeViewPageNames,
+  codeViewProjectNames,
+} from "./files/names";
 import { componentPropertiesOf } from "../catalog/document/componentProperties";
 import {
   COMPONENT_EVENT_ARGS,
@@ -536,6 +540,10 @@ class Generator {
   private readonly ruleStates = new Map<string, VariableCode>();
   private readonly nodeNames = new Map<string, string>();
   private readonly imports = new Map<string, Set<string>>();
+  /** The file's own function's name (a component's · the page's) — a tag of it takes the alias. */
+  private ownName = "";
+  /** Its alias in this file (`ComponentsActionButton` — past the project's own names). */
+  private ownAlias = "";
   private readonly dataImports: string[] = [];
   /** ADR-291 — the json-formula helpers written once a collection has a computed column. */
   private formulaHelpers = false;
@@ -575,6 +583,21 @@ class Generator {
   ) {}
 
   run(): CodeViewResult {
+    this.ownName = this.component
+      ? (codeViewProjectNames(this.doc.input.reader as never).components.get(
+          this.component.id,
+        ) ?? capital(identifier(this.component.name, "component")))
+      : (codeViewPageNames(this.doc.input.reader as never).get(this.page.id) ??
+        capital(identifier(this.page.name, "page")));
+    const names = codeViewProjectNames(this.doc.input.reader as never);
+    this.ownAlias = codeViewComponentsAlias(
+      this.ownName,
+      new Set([
+        ...names.pages.values(),
+        ...names.layouts.values(),
+        ...names.components.values(),
+      ]),
+    );
     this.collect();
     const body = new CodeWriter();
     body.in();
@@ -636,20 +659,14 @@ class Generator {
     out.line();
     if (this.component) {
       // ADR-296 Phase 5 — the component's function and its props (derived from its properties).
-      const name =
-        codeViewProjectNames(this.doc.input.reader as never).components.get(
-          this.component.id,
-        ) ?? capital(identifier(this.component.name, "component"));
+      const name = this.ownName;
       out.anchorLine(componentPropsType(this.component, name), {
         kind: "derived",
         key: "propsType",
       });
       out.line();
       out.line(`export function ${name}(props: ${name}Props) {`);
-    } else
-      out.line(
-        `export default function ${codeViewPageNames(this.doc.input.reader as never).get(this.page.id) ?? capital(identifier(this.page.name, "page"))}() {`,
-      );
+    } else out.line(`export default function ${this.ownName}() {`);
     out.append(body);
     out.line("}");
     const variables: Record<string, string> = {};
@@ -3006,11 +3023,22 @@ class Generator {
 
   /**
    * A tag's import: its component file (`@composition/components/<file>`, 사용자 결정 2026-12-04).
-   * An HTML element (a frame's, the page's `body`) is none.
+   * An HTML element (a frame's, the page's `body`) is none. Returns the tag to write: the file's own
+   * name's component takes its alias (`codeViewComponentsAlias`).
    */
-  private importType(type: string): void {
-    if (HTML_ELEMENT_TAGS.has(type) || !/^[A-Z]/.test(type)) return;
-    this.import(codeViewComponentModule(type), type);
+  private importType(type: string): string {
+    if (HTML_ELEMENT_TAGS.has(type) || !/^[A-Z]/.test(type)) return type;
+    const tag = this.ownTag(type);
+    this.import(
+      codeViewComponentModule(type),
+      tag === type ? type : `${type} as ${tag}`,
+    );
+    return tag;
+  }
+
+  /** A component's tag in this file — its alias when it is the file's own function's name. */
+  private ownTag(type: string): string {
+    return type === this.ownName ? this.ownAlias : type;
   }
 
   /**
@@ -3118,8 +3146,9 @@ class Generator {
       type = catalogFrameElementType({
         elementType: writtenValue(patch?.props?.elementType),
       });
-    const tag = (nested ? this.originTag(template, type) : undefined) ?? type;
-    this.importType(tag);
+    const tag = this.importType(
+      (nested ? this.originTag(template, type) : undefined) ?? type,
+    );
     const attributes: { part: CodeWriter; target: CodeViewAnchorTarget }[] = [];
     const attribute = (
       name: string,
@@ -3639,7 +3668,7 @@ class Generator {
     if (off) out.write("{false && ");
     else if (visible && !as) out.write(`{${visible.name} && `);
     if (as) type = as;
-    const tag = component ?? origin ?? type;
+    const tag = component ?? (as ? type : this.ownTag(origin ?? type));
     out.write(`<${tag}`);
     for (const { part, target } of attributes) {
       out.write(" ");
@@ -3699,7 +3728,7 @@ class Generator {
           source: "items",
         });
         out.write(">").end().in();
-        this.importType(item);
+        const itemTag = this.importType(item);
         const key =
           resolveField(this.doc.collection(binding.collectionId)?.schema, "id")
             ?.key ?? "id";
@@ -3716,7 +3745,7 @@ class Generator {
           ? this.doc.fieldKey(binding.collectionId, label)
           : key;
         out.anchorLine(
-          `{item => <${item} id={item.${key}} textValue={String(${member("item", labelKey)})}>{${member("item", labelKey)}}</${item}>}`,
+          `{item => <${itemTag} id={item.${key}} textValue={String(${member("item", labelKey)})}>{${member("item", labelKey)}}</${itemTag}>}`,
           { kind: "rows", nodeId: node.id },
         );
         out.out().start().write(`</${tag}>`);
