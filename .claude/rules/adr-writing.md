@@ -80,7 +80,7 @@ design breakdown 의 phase 실행 중 다음은 통상 구현 판단이다. 질�
 
 ### Context
 
-- **측정 가능한 제약** (hard constraints): 성능 수치 (CLAUDE.md §성능 기준 — frame time 60Hz floor · 초기 로드 <3초 · ADR-201 이 승인한 현재 번들 상한), API 계약, 하위 호환
+- **측정 가능한 제약** (hard constraints): 성능 수치 (CLAUDE.md §성능 기준 — frame time 60Hz floor · 초기 로드 <3초. 번들 절대 상한은 없다 — 2026-12-04 사용자 결정, Builder 번들 크기를 제약 · 위험으로 올리지 않는다), API 계약, 하위 호환
 - **측정 불가능한 제약**: 팀 역량, 일정, 외부 의존성 성숙도
 - 제약이 없으면 결정의 자유도가 무한 → Context가 약하면 Decision도 약하다
 

@@ -34,7 +34,7 @@ env: `apps/builder/.env.example` → `.env` (필수 키 없음 — 인증은 로
 
 ## 성능 기준
 
-Canvas/Skia: native refresh target, 60Hz floor (p95) · 초기 로드 < 3초 · 초기 번들 (gzip) 은 ADR-201 §initial 번들 상한 재승인 절의 현재 값 (`adr201-bundle-gate.mjs`). `60fps` 는 호환성 최소선이지 목표 상한이 아니다 — 판정은 frame time p50/p95/p99 우선, FPS 는 파생 지표.
+Canvas/Skia: native refresh target, 60Hz floor (p95) · 초기 로드 < 3초 · 초기 번들 (gzip) 에 절대 상한은 없다 (사용자 결정 2026-12-04 — Builder · Preview 모두, 배포 단계는 크기를 기록만 한다. 번들로 판정할 것은 퍼블리시 결과물이다). `60fps` 는 호환성 최소선이지 목표 상한이 아니다 — 판정은 frame time p50/p95/p99 우선, FPS 는 파생 지표.
 
 ## 공용 작업 상태
 

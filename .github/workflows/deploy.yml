@@ -85,33 +85,32 @@ jobs:
           VITE_FEATURE_FILL_V2: "true"
           # VITE_CANVAS_COMPARE_MODE: 프로덕션에서는 기본값 false 사용 (디버그 전용)
 
-      # ADR-300 G4 (a) — ADR-201 initial 번들 절대 상한 (재승인 절의 현재 값). 넘은 main 은 배포하지
-      # 않는다. Δ (before/after) 는 실행자가 push 전에 `adr201-bundle-gate.mjs` 로 잰다 (before 빌드가
-      # 필요해 여기서 돌리지 않는다).
-      - name: Initial bundle ceiling (ADR-201)
-        env:
-          BUILDER_CEILING: "1745000" # 2026-12-03 사용자 재승인 (Chart 강조 칸 뒤 「상한 다시 승인」 — adr201-bundle-gate.mjs 와 같은 값). 1740000 대체. 그 전: 2026-12-02 사용자 재승인 (ADR-327 Phase 6 HC4 뒤 「1,740,000 으로 재승인」 — adr201-bundle-gate.mjs 와 같은 값). 1705000 대체. 그 전: 2026-12-01 사용자 재승인 (Chart reaviz 새 종류 뒤 「번들 상한 올려 재승인」 — adr201-bundle-gate.mjs 와 같은 값). 1687000 대체. 그 전: 2026-11-29 사용자 재승인 (ADR-326 Phase 5 뒤 「+5,000」 — adr201-bundle-gate.mjs 와 같은 값). 1682000 대체. 그 전: 2026-11-28 사용자 재승인 (ADR-326 행 그리기 시제품 뒤 「+5,000」 — adr201-bundle-gate.mjs 와 같은 값). 1677000 대체
-          PREVIEW_CEILING: "327000" # 2026-11-08 사용자 재승인 (ADR-303 결정 6 b) — adr201-bundle-gate.mjs 와 같은 값
+      # 배포할 진입 파일이 빌드에 있는지 — 없으면 깨진 빌드라 배포하지 않는다. 옛 번들 상한 단계가
+      # 측정하면서 같이 잡던 것 (`adr209-bundle-closure.mjs` 의 `entry not found`) 을 크기와 떼어 둔다.
+      - name: Verify deploy entries
+        run: |
+          for entry in index.html preview.html publish/index.html; do
+            if [ ! -s "apps/builder/dist/$entry" ]; then
+              echo "::error::배포 진입 파일이 없다: apps/builder/dist/$entry"
+              exit 1
+            fi
+          done
+
+      # initial 번들 크기 기록 — 절대 상한 없음 (사용자 결정 2026-12-04 「Builder에 절대 상한 조건 제거해 …
+      # 배포가 멈추는 일 없도록. Preview 도 절대 상한 제거 해」). 2026-11-03 ~ 12-03 의 ADR-201 절대
+      # 상한 단계 (Builder 1,745,000 · Preview 327,000 B) 를 대체한다. 이 단계는 값만 찍고, 측정이
+      # 실패해도 배포를 막지 않는다 (`continue-on-error`) — 진입 파일 누락은 위 단계가 막는다.
+      - name: Initial bundle size (record only)
+        continue-on-error: true
         run: |
           node apps/builder/scripts/adr209-bundle-closure.mjs --repo . --dist apps/builder/dist --entry index.html --label builder --out /tmp/bundle-builder.json
           node apps/builder/scripts/adr209-bundle-closure.mjs --repo . --dist apps/builder/dist --entry preview.html --label preview --out /tmp/bundle-preview.json
-          # ADR-305 — Publish 별도 진입 (publish/index.html). ADR-201 상한 없음 — 기록만
+          # ADR-305 — Publish 별도 진입 (publish/index.html)
           node apps/builder/scripts/adr209-bundle-closure.mjs --repo . --dist apps/builder/dist --entry publish/index.html --label publish --out /tmp/bundle-publish.json
           node -e '
             const read = (f) => JSON.parse(require("fs").readFileSync(f, "utf8")).initial.js.gzipBytes;
-            const rows = [
-              ["builder", read("/tmp/bundle-builder.json"), Number(process.env.BUILDER_CEILING)],
-              ["preview", read("/tmp/bundle-preview.json"), Number(process.env.PREVIEW_CEILING)],
-            ];
-            let over = false;
-            for (const [label, bytes, ceiling] of rows) {
-              console.log(`${label}: initial JS gzip ${bytes} / ceiling ${ceiling}`);
-              if (!(bytes <= ceiling)) {
-                over = true;
-                console.log(`::error::${label} initial bundle ${bytes} B > ${ceiling} B (ADR-201)`);
-              }
-            }
-            process.exit(over ? 1 : 0);
+            for (const label of ["builder", "preview", "publish"])
+              console.log(`${label}: initial JS gzip ${read(`/tmp/bundle-${label}.json`)} B`);
           '
 
       - name: Deploy to gh-pages

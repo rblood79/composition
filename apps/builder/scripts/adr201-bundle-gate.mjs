@@ -15,19 +15,14 @@
  *      ADR-201 후속) 가 builder·preview initial closure 밖
  *   ② 등록 8지점 + renderer shell 의 initial Δ 가 201 허용치 안 (Builder ≤ +4,096 · Preview ≤ +3,584 —
  *      2026-09-17 실측 +3,875 / +3,507 을 올림한 값, 등록 구조상 Δ 0 은 불가)
- *   ③ 절대 상한 = ADR-201 initial 상한 재승인 절의 현재 값 (아래 상수 — 값마다 승인 출처를 적었다),
- *      만료 2026-12-25 (2026-11-15 사용자 연장 승인 — 값 무변경). `APPROVED` 는 사용자 재승인
- *      기록 (2026-09-25 true) — 실행자가 임의로 켜지 않는다.
+ *   ③ (없음) 절대 상한 · 만료 · 승인 상수는 2026-12-04 에 뺐다 — 사용자 결정 「Builder에 절대 상한 조건
+ *      제거해 … Preview 도 절대 상한 제거 해」. 크기는 배포 단계 (`deploy.yml`) 가 기록만 한다.
  *   ④ 202 lazy 조건 (AIPanel · runCommand) 보존 · before/after 각각 같은 revision
  *   sameLockfile 은 검사하지 않는다 — 201 은 workspace package 를 추가하므로 lockfile 이 달라지는 것이
  *   정상이다 (대신 lockfile diff 가 upload-engine 항목뿐임을 통합 세션이 `git diff pnpm-lock.yaml` 로 확인).
  */
 import { readFileSync, writeFileSync } from "node:fs";
 
-export const APPROVED = true; // 2026-11-03 사용자 재승인 (ADR-300 Phase 3 「상한 재 승인 필요시 승인한다」 → Builder 1,414,000 · ADR-299 결정 5 의 1,410,000 대체) — ADR-201 §initial 번들 상한 재승인 절
-export const BUILDER_CEILING = 1_745_000; // 2026-12-03 사용자 재승인 (Chart 강조 칸 고르기 목록 뒤 「상한 다시 승인」 — 9692e0212 (격자선 한 칸) 1,740,317 B 로 이미 초과, 강조 칸 +392 → 1,740,709 B). 1,740,000 대체. 그 전: 2026-12-02 사용자 재승인 (ADR-327 Phase 6 HC4 보고 뒤 「1,740,000 으로 재승인」 — 2f8b1a068 (reaviz D2 ~ D7) 이 이미 1,712,502 B, ADR-327 Phase 0 ~ 4 뒤 1,731,107 B, Phase 5 · 6 + Gantt 작업 트리 1,735,334 B). 1,705,000 대체
-export const PREVIEW_CEILING = 327_000; // 2026-11-08 사용자 재승인 (ADR-303 결정 6 b 「+2 KB 재승인」 — 302 로 Preview 여유 소진)
-export const CEILING_EXPIRES = "2026-12-25"; // 2026-11-15 사용자 연장 승인 「번들 상한 만료 연장 승인한다」 (ADR-306 재대조 m3) — 11-25 대체, 값 무변경
 export const BUILDER_DELTA_LIMIT = 4_096;
 export const PREVIEW_DELTA_LIMIT = 3_584;
 const UPLOAD_ENGINE_KEY = /packages\/upload-engine\/dist\//;
@@ -54,8 +49,6 @@ export function judge({
   afterBuilder,
   afterPreview,
   manifest,
-  approved = APPROVED,
-  today = new Date().toISOString().slice(0, 10),
 }) {
   const initialFiles = new Set([
     ...afterBuilder.initial.js.files,
@@ -103,10 +96,6 @@ export function judge({
     uploadActiveLazy: activeChunks.every((c) => !initialFiles.has(c.file)),
     builderDelta: delta.builder <= BUILDER_DELTA_LIMIT,
     previewDelta: delta.preview <= PREVIEW_DELTA_LIMIT,
-    builderAbsolute: after.builder <= BUILDER_CEILING,
-    previewAbsolute: after.preview <= PREVIEW_CEILING,
-    budgetCurrent: today <= CEILING_EXPIRES,
-    ceilingApproved: approved,
     aiImplementationLazy: !initialFiles.has(chunkFile(AI_ENTRY)),
     commandLazy: !initialFiles.has(chunkFile(COMMAND_ENTRY)),
   };
@@ -117,9 +106,6 @@ export function judge({
     limits: {
       builderDelta: BUILDER_DELTA_LIMIT,
       previewDelta: PREVIEW_DELTA_LIMIT,
-      builderCeiling: BUILDER_CEILING,
-      previewCeiling: PREVIEW_CEILING,
-      expires: CEILING_EXPIRES,
     },
     chunks: {
       uploadEngine: uploadChunks.map((c) => c.file),
@@ -132,7 +118,7 @@ export function judge({
   };
 }
 
-/** 음성 fixture 5 — ① 미승인 ② react entry 가 initial 편입 ③ FileUploadActive 가 initial 편입 ④ Builder Δ 초과 ⑤ 만료 */
+/** 음성 fixture — react entry 가 initial 편입 · FileUploadActive (세 파일) 가 initial 편입 · Builder Δ 초과. 절대 크기는 판정하지 않는다. */
 export function selfTest() {
   const revision = { sha: "a", dirtyFiles: [], dirtyPatchSha256: null };
   const closure = (gzipBytes, files) => ({
@@ -159,33 +145,34 @@ export function selfTest() {
     [COMMAND_ENTRY]: { file: "assets/runCommand-x.js" },
   };
   const initial = ["assets/index-x.js"];
-  // 상한 · 만료는 상수에서 — 재승인으로 값이 바뀌어도 음성 fixture 가 같은 경계를 본다.
-  const builderAfter = BUILDER_CEILING - 1_000;
-  const previewAfter = PREVIEW_CEILING - 1_000;
+  // (절대 상한이 없다 — 크기가 얼마든 Δ 와 lazy 조건만 본다.)
+  const builderAfter = 9_000_000;
+  const previewAfter = 9_000_000;
   const builderBefore = builderAfter - 3_875;
-  const dayAfterExpiry = new Date(`${CEILING_EXPIRES}T00:00:00Z`);
-  dayAfterExpiry.setUTCDate(dayAfterExpiry.getUTCDate() + 1);
   const base = {
     beforeBuilder: closure(builderBefore, initial),
     beforePreview: closure(previewAfter - 3_507, initial),
     afterBuilder: closure(builderAfter, initial),
     afterPreview: closure(previewAfter, initial),
     manifest,
-    today: CEILING_EXPIRES,
   };
   const results = {
-    approvedPasses: judge({ ...base, approved: true }).pass === true,
-    unapprovedFails: judge({ ...base, approved: false }).pass === false,
+    passes: judge(base).pass === true,
+    // 크기가 커도 Δ 가 허용치 안이면 통과한다 (절대 상한 없음)
+    hugeBundlePasses:
+      judge({
+        ...base,
+        beforeBuilder: closure(90_000_000, initial),
+        afterBuilder: closure(90_000_000, initial),
+      }).pass === true,
     reactEntryInInitialFails:
       judge({
         ...base,
-        approved: true,
         afterBuilder: closure(builderAfter, [...initial, "assets/react-x.js"]),
       }).checks.uploadEngineLazy === false,
     activeInInitialFails:
       judge({
         ...base,
-        approved: true,
         afterPreview: closure(previewAfter, [
           ...initial,
           "assets/FileUploadActive-x.js",
@@ -194,7 +181,6 @@ export function selfTest() {
     activeComponentsInInitialFails:
       judge({
         ...base,
-        approved: true,
         afterBuilder: closure(builderAfter, [
           ...initial,
           "assets/FileUploadActive-components-x.js",
@@ -203,7 +189,6 @@ export function selfTest() {
     activeRuntimeInInitialFails:
       judge({
         ...base,
-        approved: true,
         afterPreview: closure(previewAfter, [
           ...initial,
           "assets/FileUploadActive-runtime-x.js",
@@ -212,30 +197,8 @@ export function selfTest() {
     builderDeltaOverFails:
       judge({
         ...base,
-        approved: true,
         afterBuilder: closure(builderBefore + BUILDER_DELTA_LIMIT + 1, initial),
       }).checks.builderDelta === false,
-    expiredFails:
-      judge({
-        ...base,
-        approved: true,
-        today: dayAfterExpiry.toISOString().slice(0, 10),
-      }).checks.budgetCurrent === false,
-    // 새 상한 (낮춘 값) 을 넘으면 막는다
-    builderAbsoluteOverFails:
-      judge({
-        ...base,
-        approved: true,
-        beforeBuilder: closure(BUILDER_CEILING - 2_000, initial),
-        afterBuilder: closure(BUILDER_CEILING + 1, initial),
-      }).checks.builderAbsolute === false,
-    previewAbsoluteOverFails:
-      judge({
-        ...base,
-        approved: true,
-        beforePreview: closure(PREVIEW_CEILING - 2_000, initial),
-        afterPreview: closure(PREVIEW_CEILING + 1, initial),
-      }).checks.previewAbsolute === false,
   };
   return { results, pass: Object.values(results).every(Boolean) };
 }

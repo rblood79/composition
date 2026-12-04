@@ -237,6 +237,6 @@ Icon · Illustration · MeterValue · ProgressBarValue 는 3.1 · 3.2 · 3.5 만
 - browser: `pnpm gate:g3-ratchet` (새 실패 0), 가족별 parity 시험 (`adr323GanttParity.browser.test.ts` 등).
 - DOM 대조: §6 의 fixture — 변경 전 구현이 낸 DOM 과 같다. 「같다」 는 그 입력에 대해서만이다.
 - 접근성: 가족마다 Preview 에서 키 조작 1 회 (Tab · 화살표 · Enter · Esc) 와 접근성 트리 스냅샷 대조 (chrome-devtools-mcp) — 변경 전 · 후 같은 트리.
-- 번들: 묶음마다 Preview (`adr201-bundle-gate.mjs` `PREVIEW_CEILING`) · Publish (`adr209-bundle-closure.mjs --entry publish/index.html`) 를 잰다. Builder 는 기록만.
+- 번들: 묶음마다 Preview · Publish (`adr209-bundle-closure.mjs --entry preview.html` · `--entry publish/index.html`) 를 재고 Phase 0 기준선과 견준다 (절대 상한 없음). Builder 는 기록만.
 - 성능: 본문 G2 · G3 의 조건. 측정 조건을 기록한다 (production dist · 보이는 탭 · 기기 · 변경 전 · 후 교대 3 쌍).
 - live: Builder · Preview · Publish 에서 대상 컴포넌트마다 놓기 · 값 바꾸기 · 키 조작 1 회.
