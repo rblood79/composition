@@ -5,59 +5,58 @@ import {
   ganttEditorSlot,
 } from "./ganttDialogOrigins";
 import {
-  GANTT_GROUP_ID,
-  GANTT_VIEW_ID,
-  GANTT_NAV_ID,
-  GANTT_GROUP_TEMPLATE,
+  GANTT_ID,
   GANTT_NAV_TEMPLATE,
+  GANTT_ROOT_TEMPLATE,
+  GANTT_TABLE_ID,
+  GANTT_TABLE_TEMPLATE,
 } from "./ganttIdentity";
 export {
-  GANTT_GROUP_ID,
-  GANTT_VIEW_ID,
-  GANTT_NAV_ID,
-  GANTT_GROUP_TEMPLATE,
+  GANTT_ID,
   GANTT_NAV_TEMPLATE,
-  ganttNavPart,
+  GANTT_ROOT_TEMPLATE,
+  GANTT_TABLE_ID,
+  GANTT_TABLE_TEMPLATE,
 } from "./ganttIdentity";
 import { ganttNavWords } from "./ganttNavLabels";
 import { TABLE_TIMELINE_SCALES } from "../runtime/tableState";
 import type { LibraryDefinition, LibraryTemplateNode } from "./types";
 
-/** Keep the original table identity for bindings, virtual windows and saved edits. */
-const root = "lib:template:component-gantt" as const;
+/** The Table part keeps its id: bindings, virtual windows and saved edits address its rows. */
+const root = GANTT_TABLE_TEMPLATE;
 const headerHeight = 2 * 32;
 const id = (part: string) => (part ? (`${root}__${part}` as const) : root);
+/**
+ * ADR-334 — one origin: `Gantt` (type) > Toolbar + Table (+ the task editor). Its parts are the
+ * template's positions; a placed Gantt owns them (`Parts`). The Toolbar's controls are linked by
+ * RAC `slot`, not by their template ids.
+ */
 export const GANTT_DEFINITION: LibraryDefinition = {
-  id: GANTT_VIEW_ID,
-  name: "GanttView",
+  id: GANTT_ID,
+  name: "Gantt",
   mode: "composite",
   accepts: {},
   defaults: {},
   visual: {},
   stateRules: {},
+  templateRootId: GANTT_ROOT_TEMPLATE,
+};
+
+/** The Gantt's Table (named Table — Layers · Code view show the RAC part). */
+export const GANTT_TABLE_DEFINITION: LibraryDefinition = {
+  ...GANTT_DEFINITION,
+  id: GANTT_TABLE_ID,
+  name: "Table",
   templateRootId: root,
 };
 
-export const GANTT_GROUP_DEFINITIONS: readonly LibraryDefinition[] = [
-  {
-    ...GANTT_DEFINITION,
-    id: ganttEditorId,
-    name: "Task editor",
-    templateRootId: ganttEditorTemplate,
-  },
-  {
-    ...GANTT_DEFINITION,
-    id: GANTT_GROUP_ID,
-    name: "Gantt",
-    templateRootId: GANTT_GROUP_TEMPLATE,
-  },
-  {
-    ...GANTT_DEFINITION,
-    id: GANTT_NAV_ID,
-    name: "GanttNav",
-    templateRootId: GANTT_NAV_TEMPLATE,
-  },
-];
+/** The task editor the Gantt root opens (ADR-332 — an origin part of its own). */
+export const GANTT_EDITOR_DEFINITION: LibraryDefinition = {
+  ...GANTT_DEFINITION,
+  id: ganttEditorId,
+  name: "Task editor",
+  templateRootId: ganttEditorTemplate,
+};
 const columns = [
   ["task", "Task", 200],
   ["timeline", "Timeline", 560],
@@ -149,16 +148,18 @@ function navPart(
   };
 }
 // (2026-12-04 — S2 `Toolbar` = `ActionButtonGroup`: the toolbar's buttons are ActionButtons, so the
-//  GanttNav's size · density · quiet · static color · disabled reach them through the group context,
-//  as in the palette Toolbar. No size of their own — the group's wins.)
+//  Gantt's size · density · quiet · static color · disabled reach them through the group context,
+//  as in the palette Toolbar. ADR-334: each control is a RAC `slot` of the Gantt's ButtonContext —
+//  moved or removed, the others keep working.)
 function navButton(
   key: string,
+  slot: string,
   icon?: string,
   word?: Word,
 ): LibraryTemplateNode {
   return {
-    fixedPart: true,
     ...navPart(key, "origin-component-actionbutton", [], {
+      slot,
       icon: icon ?? "",
       label: word ? ganttNavWords.en[word] : "",
     }),
@@ -168,18 +169,17 @@ function navButton(
   };
 }
 const navParts: LibraryTemplateNode[] = [
-  navButton("today", undefined, "today"),
+  navButton("today", "today", undefined, "today"),
   {
-    fixedPart: true,
     ...navPart("scale", "type-Select", ["scale-button", "scale-popover"], {
+      slot: "scale",
       placeholder: "Time scale",
-      defaultValue: "week",
     }),
-    // (As wide as the scale's name at the GanttNav's size, at least 90 — the toolbar does not move
+    // (As wide as the scale's name at the Gantt's size, at least 90 — the toolbar does not move
     //  between the short names at M. Fit content reads the value text's width since 2026-12-04.)
     visual: { width: "fit-content", minWidth: 90 },
   },
-  // (The Select takes the GanttNav's size — the resolver's `applyOwnerSize` — and gives it to its
+  // (The Select takes the Gantt's size — the resolver's `applyOwnerSize` — and gives it to its
   //  trigger and list.)
   navPart("scale-button", "type-Button", ["scale-value", "scale-chevron"], {
     variant: "secondary",
@@ -200,8 +200,8 @@ const navParts: LibraryTemplateNode[] = [
   ),
   // The period is a Calendar's header as it stands (사용자 결정 2026-12-03): `CalendarHeader >
   // CalendarMonth > previous + CalendarHeading + next` — the Calendar rule's bold heading. The
-  // heading shows the Gantt's period (`projectGanttNav`); there is no date popover. The previous ·
-  // next buttons are S2 `CalendarButton`s — quiet icon-only ActionButtons — and take the GanttNav's
+  // heading is the Gantt's `title` slot (its period); there is no date popover. The previous ·
+  // next buttons are S2 `CalendarButton`s — quiet icon-only ActionButtons — and take the Gantt's
   // size (사용자 요청 2026-12-04). A set heading width keeps the next button in place while the month
   // name changes; the header is as wide as its parts.
   {
@@ -211,43 +211,38 @@ const navParts: LibraryTemplateNode[] = [
   },
   navPart("period-month", "type-CalendarMonth", ["prev", "period", "next"]),
   {
-    ...navButton("prev", "chevron-left"),
-    props: { icon: "chevron-left", label: "", isQuiet: true },
+    ...navButton("prev", "previous", "chevron-left"),
+    props: { slot: "previous", icon: "chevron-left", label: "", isQuiet: true },
   },
   {
-    ...navButton("next", "chevron-right"),
-    props: { icon: "chevron-right", label: "", isQuiet: true },
+    ...navButton("next", "next", "chevron-right"),
+    props: { slot: "next", icon: "chevron-right", label: "", isQuiet: true },
   },
   {
-    fixedPart: true,
-    ...navPart("period", "type-CalendarHeading"),
+    ...navPart("period", "type-CalendarHeading", [], { slot: "title" }),
     visual: { width: 128 },
     layout: { flexShrink: "0" },
   },
   // (−/+ = S2 icon-only ActionButtons: the size's square — 7px on each side at M (32 − 18 glyph),
   //  사용자 요청 2026-12-04. An authored 7px held them at 30px under S — 사용자 보고 2026-12-04.)
-  navButton("minus", "minus"),
-  navButton("plus", "plus"),
-  navButton("addTask", undefined, "addTask"),
+  navButton("minus", "zoomOut", "minus"),
+  navButton("plus", "zoomIn", "plus"),
+  navButton("addTask", "addTask", undefined, "addTask"),
 ];
-export const GANTT_GROUP_PARTS = [
+export const GANTT_ROOT_PARTS = [
   {
-    id: GANTT_GROUP_TEMPLATE,
-    definitionId: "lib:definition:type-Group",
-    props: {},
+    id: GANTT_ROOT_TEMPLATE,
+    definitionId: "lib:definition:type-Gantt",
+    props: { defaultScale: "week", defaultDate: "2026-11-23" },
     // (User decision 2026-12-03: a placed Gantt spans its parent and is as tall as its toolbar and
     //  Table — every task row, the Table not scrolling inside a fixed height.)
     visual: { width: "100%", height: "fit-content" },
-    layout: { display: "flex", flexDirection: "column", alignItems: "stretch" },
-    children: [`${GANTT_GROUP_TEMPLATE}__nav`, `${GANTT_GROUP_TEMPLATE}__view`],
+    children: [
+      GANTT_NAV_TEMPLATE,
+      `${GANTT_ROOT_TEMPLATE}__table`,
+      `${GANTT_ROOT_TEMPLATE}__task-editor`,
+    ],
     slot: { name: "Parts", required: false },
-  },
-  {
-    id: `${GANTT_GROUP_TEMPLATE}__nav`,
-    definitionId: GANTT_NAV_ID,
-    children: [],
-    props: {},
-    visual: {},
   },
   {
     id: GANTT_NAV_TEMPLATE,
@@ -261,21 +256,23 @@ export const GANTT_GROUP_PARTS = [
       "create",
     ].map(navId),
     props: { orientation: "horizontal" },
-    // (The Toolbar rule lays it out — flex · centre · S2 group gap, its orientation · density blocks;
-    //  an authored direction or gap here beat the GanttNav's own props.)
+    // (The Toolbar rule lays it out — flex · centre · S2 group gap, its orientation · density blocks.
+    //  No width: the Gantt stretches a horizontal toolbar; a vertical one stands at its start.)
     layout: { flexShrink: "0" },
-    visual: { width: "100%", height: "fit-content" },
+    visual: { height: "fit-content" },
   },
   {
-    id: `${GANTT_GROUP_TEMPLATE}__view`,
-    definitionId: GANTT_VIEW_ID,
+    id: `${GANTT_ROOT_TEMPLATE}__table`,
+    definitionId: GANTT_TABLE_ID,
     children: [],
     props: {},
-    // Grow · shrink from the Table's own height (basis auto), not from 0: a set group height is
-    // filled, a Fit content group is as tall as the Table's content. A 0 basis collapsed the Table
-    // (`overflow: auto` — no content minimum) to its min-height in a Fit content group.
+    // Grow · shrink from the Table's own height (basis auto), not from 0: a set Gantt height is
+    // filled, a Fit content Gantt is as tall as the Table's content. A 0 basis collapsed the Table
+    // (`overflow: auto` — no content minimum) to its min-height in a Fit content Gantt.
     visual: { width: "100%", height: "100%" },
     layout: { flexGrow: "1", flexShrink: "1" },
+    // (A Gantt's rows are virtual — the owned Table keeps it, ADR-323 사용자 결정.)
+    rowDisplay: { mode: "virtual" },
   },
 ] as const satisfies readonly LibraryTemplateNode[];
 
@@ -313,16 +310,15 @@ function taskTemplates(task: SampleTask): LibraryTemplateNode[] {
 }
 
 export const GANTT_TEMPLATES: readonly LibraryTemplateNode[] = [
-  ...GANTT_GROUP_PARTS,
+  ...GANTT_ROOT_PARTS,
   ...navParts,
   ...ganttDialogParts,
-  ganttEditorSlot(root),
+  ganttEditorSlot(GANTT_ROOT_TEMPLATE),
   {
     ...part("", "Table", { selectionMode: "none" }, [
       "header",
       "body",
       "empty-state",
-      "task-editor",
     ]),
     // (The Gantt's own default — its parent's width, as tall as its rows: user decision 2026-12-03.)
     visual: { width: "100%", height: "fit-content" },
@@ -369,13 +365,7 @@ export const GANTT_TEMPLATES: readonly LibraryTemplateNode[] = [
         ? { defaultHidden: true, allowsHiding: true }
         : {}),
       ...(key === "task" ? { isRowHeader: true, defaultPinned: "start" } : {}),
-      ...(key === "timeline"
-        ? {
-            columnKind: "timeline",
-            axisScale: "week",
-            axisStart: "2026-11-23",
-          }
-        : {}),
+      ...(key === "timeline" ? { columnKind: "timeline" } : {}),
     }),
     visual: { height: headerHeight },
   })),

@@ -3292,9 +3292,19 @@ function bindInColorMode(
               }
           };
           visit(owner);
-          for (const sibling of input(owner.parentId)?.children ?? [])
-            if (input(sibling)?.props.catalogGanttNavigation)
-              dirty.add(sibling);
+          // (ADR-334 — the Gantt's other parts draw its axis' period · scale: the root's
+          //  projection, wherever they sit.)
+          for (
+            let at = input(owner.parentId), hops = 0;
+            at && hops < 2;
+            at = input(at.parentId), hops++
+          )
+            if (at.ruleId === "Gantt") {
+              for (const sibling of at.children)
+                if (sibling !== owner.id && sibling !== owner.parentId)
+                  dirty.add(sibling);
+              break;
+            }
         }
         const part = owner && ownerDrawnPart(root, owner);
         if (part) dirty.add(part.id);

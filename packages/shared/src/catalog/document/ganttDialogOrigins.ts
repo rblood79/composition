@@ -13,7 +13,7 @@ import type {
   PropValues,
 } from "./types";
 
-/** 두 시간축 Table 원본에서 같은 편집기를 인스턴스화한다. */
+/** Gantt 루트가 여는 작업 편집기 (ADR-334 — 소유자는 Gantt 하나). */
 const editor: LibraryTemplateId = GANTT_EDITOR_TEMPLATE;
 export const ganttEditorId = GANTT_EDITOR_DEFINITION;
 type Word = keyof typeof ganttDialogWords.en;
@@ -154,7 +154,6 @@ export function ganttEditorSlot(owner: LibraryTemplateId): LibraryTemplateNode {
     children: [],
     props: {},
     visual: {},
-    presentWith: "timelineColumn",
     fixedPart: true,
   };
 }
@@ -166,7 +165,6 @@ export const ganttDialogParts: LibraryTemplateNode[] = [
     children: [`${GANTT_NAV_TEMPLATE}__addTask`, modal],
     props: {},
     visual: {},
-    fixedPart: true,
   },
   ...taskForm(modal, true),
   ...taskForm(editor, false),

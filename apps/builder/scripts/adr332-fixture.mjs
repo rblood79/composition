@@ -48,7 +48,8 @@ export async function openFixture(
         ws.execute(plan.command);
         return plan.id;
       };
-      put("Table", { schedulePreset: "gantt" });
+      // (ADR-334 — the Gantt is its own type, no longer a Table creation preset.)
+      put("Gantt");
       put("EventCalendar");
       const table = put("Table");
       ws.execute(

@@ -1,4 +1,4 @@
-import { authoredGanttViewOf } from "../../../../../packages/shared/src/catalog/document/ganttIdentity";
+import { authoredGanttTableOf } from "../../../../../packages/shared/src/catalog/document/ganttIdentity";
 import { ganttNavWords } from "../../../../../packages/shared/src/catalog/document/ganttNavLabels";
 import { COLLECTION_ITEM_PARTS } from "../../../../../packages/shared/src/catalog/document/collectionItems";
 import {
@@ -152,7 +152,7 @@ function itemTypesOf(
     return cardPart(graph, position) ? CARD_PART_ITEM_TYPES[type] : [];
   if (type === "TableHeader") return ["Column"];
   if (type === "TableBody") return ["Row"];
-  if (type === "Row" && authoredGanttViewOf(graph, position.target))
+  if (type === "Row" && authoredGanttTableOf(graph, position.target))
     return ["Row"];
   const group = GROUP_ITEM_TYPES[type];
   // A group's items go to an owned group or a group instance (`insertGroupItem` takes a node).
@@ -530,7 +530,7 @@ export function catalogItemInsertChoices(
       });
     }
     if (itemType === "Row") {
-      const gantt = authoredGanttViewOf(graph, position.target);
+      const gantt = authoredGanttTableOf(graph, position.target);
       const row = rows.find(
         (child) => typeOf(graph, child.definitionId) === "Row",
       );

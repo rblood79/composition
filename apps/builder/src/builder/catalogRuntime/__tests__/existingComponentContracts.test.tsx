@@ -25,7 +25,12 @@ it("every slotted controller has an authorable contract and a real context", asy
     const instances = [];
     for (const [type, consumer] of Object.entries(CATALOG_RAC_SLOT_CONSUMERS)) {
       expect(RAC_SLOT_CONTEXTS[consumer], type).toBeTruthy();
-      if (type === "DateInput" || type === "SegmentedControlItem") {
+      // (Parts placed only in their owner — a CalendarHeading in a calendar's · Gantt's header.)
+      if (
+        type === "DateInput" ||
+        type === "SegmentedControlItem" ||
+        type === "CalendarHeading"
+      ) {
         const registration = h
           .graph()
           .library.definitions.get(`lib:definition:type-${type}`);

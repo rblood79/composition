@@ -19,6 +19,8 @@ import {
   GANTT_CREATE_MODAL_TEMPLATE,
   GANTT_EDITOR_TEMPLATE,
 } from "../document/dialogIdentity";
+import { catalogGanttTableOf } from "../document/ganttIdentity";
+import { ganttAddTaskNode } from "./ganttGroup";
 import { catalogBindingValue } from "../runtime/dataBinding";
 import { ganttAccess, ganttDraft } from "../runtime/tableTimelineEditing";
 import {
@@ -369,7 +371,12 @@ export function projectDialogSample(
         child.sourceId,
       ).endsWith("__column-filter");
       let sample: Sample | undefined;
-      const ref = owner.binding;
+      // (ADR-334 — a Gantt's data is its Table's binding; the add-task trigger reads the same.)
+      const addTask = ganttAddTaskNode(graph, child);
+      const ref =
+        type === "EventCalendar"
+          ? owner.binding
+          : (catalogGanttTableOf(graph, owner)?.binding ?? owner.binding);
       const collection = ref && graph.getEntry(ref.collectionId);
       const data = catalogBindingValue(ref);
       const access =
@@ -377,25 +384,46 @@ export function projectDialogSample(
         scheduleFieldAccess(
           data,
           collection?.kind === "collection" ? collection : undefined,
-          type === "Table" ? "Gantt" : "EventCalendar",
+          type === "EventCalendar" ? "EventCalendar" : "Gantt",
         );
       const hidden = (value: boolean) => ({ catalogDialogHidden: value });
       if (columnFilter)
         sample = columnSample(graph, owner, body, columns, rows, locale, state);
-      else if (type === "Toolbar") {
+      else if (addTask) {
         sample = {
           target: "create",
           colors: ganttBadgeColors,
           fields: { error: hidden(true) },
         };
-      } else if (type === "Table") {
-        const scene = tableTimelineScene(
-          body.props,
-          locale,
-          Date.now(),
-          undefined,
-          state?.timeline,
-        );
+      } else if (type === "Gantt") {
+        // (ADR-334 — the Gantt's editor reads its Table's axis: the Table instance or its
+        //  collapsed template root.)
+        // (A re-resolve of the editor alone leaves the Table out of the body: read it from the
+        //  Gantt's drawn record then.)
+        const timed = (part: { props: Readonly<Record<string, unknown>> }) =>
+          typeof part.props.catalogTimelineSource === "string";
+        const path = body.instancePath.join("/");
+        const drawn =
+          lookup(`${path}::${body.sourceId}`) ?? lookup(`${path}::${owner.id}`);
+        const table =
+          body.children
+            .flatMap((part) => [part, ...part.children.slice(0, 1)])
+            .find(timed) ??
+          drawn?.children
+            .map(lookup)
+            .flatMap((part) =>
+              part ? [part, ...part.children.slice(0, 1).map(lookup)] : [],
+            )
+            .find((part) => !!part && timed(part));
+        const scene =
+          table &&
+          tableTimelineScene(
+            table.props,
+            locale,
+            Date.now(),
+            undefined,
+            undefined,
+          );
         const bar =
           scene &&
           firstOf(scene.bars.values(), (bar) => bar.kind !== "summary");
@@ -570,9 +598,9 @@ export function projectDialogSample(
       const prefix = `${
         columnFilter
           ? COLUMN_FILTER_TEMPLATE
-          : type === "Toolbar"
+          : addTask
             ? GANTT_CREATE_MODAL_TEMPLATE
-            : type === "Table"
+            : type === "Gantt"
               ? GANTT_EDITOR_TEMPLATE
               : EVENT_EDITOR_TEMPLATE
       }__`;

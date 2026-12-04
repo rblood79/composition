@@ -10,8 +10,10 @@ import {
 } from "./columnFilterOrigins";
 import { eventDayListDefinition } from "./eventCalendarOrigins";
 import { eventEditorDefinition } from "./eventEditorOrigins";
-import { ganttEditorSlot } from "./ganttDialogOrigins";
-import { GANTT_GROUP_DEFINITIONS } from "./ganttOrigins";
+import {
+  GANTT_EDITOR_DEFINITION,
+  GANTT_TABLE_DEFINITION,
+} from "./ganttOrigins";
 import { manualBoxRule } from "./manualBoxRules";
 import { catalogHasSlotContract } from "../racSlotContract";
 import { selectionItemTemplates } from "./selectionItemTemplates";
@@ -1086,7 +1088,8 @@ export async function buildCodeCatalogLibrary(
         withRuleBox(definition, theme, tokens),
       ),
       ...REUSABLE_ORIGIN_DEFINITIONS.map(withSlotContract),
-      ...GANTT_GROUP_DEFINITIONS.map(withSlotContract),
+      withSlotContract(GANTT_TABLE_DEFINITION),
+      withSlotContract(GANTT_EDITOR_DEFINITION),
       withSlotContract(eventEditorDefinition),
       withSlotContract(eventDayListDefinition),
       withSlotContract(columnFilterDefinition),
@@ -1100,13 +1103,6 @@ export async function buildCodeCatalogLibrary(
   const templateMap = new Map<TemplateId, (typeof templates)[number]>(
     templates.map((template) => [template.id, template]),
   );
-  const table = templateMap.get("lib:template:component-table")!;
-  const editor = ganttEditorSlot(table.id);
-  templateMap.set(editor.id, editor);
-  templateMap.set(table.id, {
-    ...table,
-    children: [...table.children, editor.id],
-  });
   for (const part of columnFilterParts) templateMap.set(part.id, part);
   for (const id of [
     "lib:template:component-table",

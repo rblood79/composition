@@ -1,5 +1,4 @@
-import { GANTT_GROUP_ID, GANTT_VIEW_ID } from "../document/ganttOrigins";
-import { nodeOwnedChildren } from "../resolution/templateOwners";
+import { catalogGanttTableOf, catalogIsGantt } from "../document/ganttIdentity";
 import {
   buildCollectionRowTemplateItem,
   COLLECTION_ROW_PROJECTION_WINDOW_LIMIT,
@@ -141,20 +140,19 @@ export function catalogBindingValue(
   };
 }
 
-/** Selecting a Gantt group binds the view whose rows it displays. */
+/**
+ * Selecting a Gantt binds its Table (ADR-334 사용자 결정 1 — the field is the Gantt's, the binding
+ * is stored on the Table that displays the rows). A Gantt with no single Table keeps its target.
+ */
 export function catalogBindingTarget(
   graph: CatalogReader,
   target: EditTarget,
 ): EditTarget {
   if (target.kind !== "node") return target;
   const node = graph.getEntry(target.id);
-  if (node?.kind !== "node" || node.definitionId !== GANTT_GROUP_ID)
-    return target;
-  const view = nodeOwnedChildren(node).find((id) => {
-    const child = graph.getEntry(id);
-    return child?.kind === "node" && child.definitionId === GANTT_VIEW_ID;
-  });
-  return view ? { ...target, id: view } : target;
+  if (node?.kind !== "node" || !catalogIsGantt(graph, node)) return target;
+  const table = catalogGanttTableOf(graph, node);
+  return table ? { ...target, id: table.id } : target;
 }
 
 /** The owned node's binding (a template position has none of its own). */

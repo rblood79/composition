@@ -210,6 +210,7 @@ import {
   eventCalendarViewBinding,
   eventCalendarEventBinding,
 } from "./EventCalendar.binding";
+import { ganttBinding } from "./Gantt.binding";
 import { timelineBinding, timelineItemBinding } from "./Timeline.binding";
 import { ratingBinding } from "./Rating.binding";
 import {
@@ -356,6 +357,7 @@ export * from "./Resizable.binding";
 export * from "./FilterBar.binding";
 export * from "./StepList.binding";
 export * from "./EventCalendar.binding";
+export * from "./Gantt.binding";
 export * from "./Timeline.binding";
 export * from "./Rating.binding";
 export * from "./Cascader.binding";
@@ -633,6 +635,7 @@ const PRIMITIVE_BINDINGS: Readonly<Record<string, PrimitiveBinding>> = {
   FilterChip: filterChipBinding,
   // ADR-323 Phase 2: Timeline · TimelineItem (`Timeline.binding.ts`).
   EventCalendar: eventCalendarBinding,
+  Gantt: ganttBinding,
   EventCalendarEvent: eventCalendarEventBinding,
   EventCalendarView: eventCalendarViewBinding,
   Timeline: timelineBinding,

@@ -182,8 +182,17 @@ export function readTemplate(
       visual: sets(node.visual) as VisualWrites,
       ...(node.layout ? { layout: sets(node.layout) as LayoutWrites } : {}),
       // (Its breakpoint layers — an owned copy's `responsive`.)
-      ...(node.responsive
-        ? { extra: { responsive: libraryResponsiveWrites(node.responsive) } }
+      ...(node.responsive || node.rowDisplay
+        ? {
+            extra: {
+              ...(node.responsive
+                ? { responsive: libraryResponsiveWrites(node.responsive) }
+                : {}),
+              ...(node.rowDisplay
+                ? { rowDisplay: { ...node.rowDisplay } }
+                : {}),
+            },
+          }
         : {}),
       descendantPatches: node.descendantPatches,
       slotFills: node.slotFills,

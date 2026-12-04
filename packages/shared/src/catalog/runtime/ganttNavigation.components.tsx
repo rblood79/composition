@@ -1,42 +1,40 @@
 import {
-  cloneElement,
   useLayoutEffect,
   useMemo,
   useRef,
+  type ReactElement,
   type ReactNode,
 } from "react";
-import { catalogPartSource } from "../document/originFork";
-import { ganttNavPart } from "../document/ganttIdentity";
-import {
-  withRuntime,
-  type CatalogDomContext,
-  type CatalogDomRuntime,
-} from "./domBinding.runtime";
-import type { CatalogCompositionRoot } from "./compositionRoot";
+import { DEFAULT_SLOT } from "react-aria-components";
+import type { CatalogDomRuntime } from "./domBinding.runtime";
+import type {
+  CatalogCompositionRoot,
+  CatalogConsumerNode,
+} from "./compositionRoot";
 import { useGanttScene } from "./useGanttScene";
 import { changeGanttView } from "./ganttNavigationState";
 import type { TableTimelineState } from "./tableState";
 import { GanttAddTaskOrigin } from "./ganttAddTaskOrigin.components";
+import { GANTT_SLOT_DEFAULTS, type GanttSlotStore } from "./ganttSlots";
 
-/** Behaviour for the toolbar's authored catalog children, scoped to its sibling table. */
-export default function GanttNavigation({
+/**
+ * ADR-334 §5.1 — the Gantt root's controller: writes its slots' values (`ganttSlots`) from the
+ * Gantt's scene. The presses and the scale's change read the scene drawn last (`latest`), so the
+ * Button and Select values keep their identity across a pan · zoom and a row window move; only the
+ * period heading follows the live view.
+ */
+export default function GanttSlotsController({
   root,
   owner,
   runtime,
-  renderControls,
+  store,
 }: {
   root: CatalogCompositionRoot;
+  /** The Gantt's Table record (its timeline source). */
   owner: string;
   runtime: CatalogDomRuntime;
-  renderControls: (
-    control: NonNullable<CatalogDomContext["controlPart"]>,
-    periodLabel?: string,
-  ) => ReactNode;
+  store: GanttSlotStore;
 }) {
-  // The toolbar draws the view its controls show (scale · hidden parts) and the live period: a
-  // pan · zoom, or a row window move (the record's source holds the rows in view), redraws its
-  // controls only when those change. A press reads the scene drawn last (`latest`); the add-task
-  // menu lists the record's rows, so it follows its scene itself.
   const live = useGanttScene(root, owner, runtime);
   const recorded = useGanttScene(root, owner, runtime, false);
   const tables = runtime.schedule?.tables;
@@ -44,68 +42,92 @@ export default function GanttNavigation({
   useLayoutEffect(() => {
     latest.current = live ?? recorded;
   });
-  const periodLabel = live?.periodLabel;
-  // (A key, so the memo sees a value: the record's scene is a new object at every window move.)
-  const shownKey =
-    recorded &&
-    JSON.stringify({
-      scale: recorded.scale,
-      hidden: [...recorded.hidden].sort(),
-    });
-  return useMemo(() => {
-    if (!shownKey || !tables) return renderControls(() => undefined);
-    const scene = JSON.parse(shownKey) as {
-      scale: string;
-      hidden: string[];
-    };
-    const hidden = new Set(scene.hidden);
+  const action = useMemo(() => {
+    if (!tables) return undefined;
     const change = (timeline: TableTimelineState) =>
       tables.setTableState(owner, { timeline });
-    const action = (key: unknown) => {
+    return (key: unknown) => {
       const now = latest.current;
       if (now && typeof key === "string") changeGanttView(now, key, change);
     };
-    return renderControls((node, element) => {
-      const part = ganttNavPart(
-        catalogPartSource(root.runtime.graph.library, node.sourceId),
-      );
-      const patch = (props: Record<string, unknown>) =>
-        cloneElement(element, props);
-      switch (part) {
-        case "minus":
-        case "plus":
-          if (hidden.has("zoomControl")) return null;
-          return withRuntime(element, { onPress: () => action(part) });
-        case "today":
-        case "prev":
-        case "next":
-          return withRuntime(element, { onPress: () => action(part) });
-        case "scale":
-          return withRuntime(patch({ value: scene.scale }), {
-            onChange: action,
-          });
-        case "create":
-          return (
-            <WithScene root={root} owner={owner} runtime={runtime} live={false}>
-              {(now) => (
-                <GanttAddTaskOrigin
-                  root={root}
-                  owner={owner}
-                  runtime={runtime}
-                  scene={now}
-                  node={node}
-                  element={element}
-                />
-              )}
-            </WithScene>
-          );
-      }
-      return undefined;
-    }, periodLabel);
-  }, [shownKey, periodLabel, tables, renderControls, root, owner, runtime]);
+  }, [tables, owner]);
+  const button = useMemo(
+    () =>
+      action
+        ? {
+            slots: {
+              [DEFAULT_SLOT]: {},
+              today: { onPress: () => action("today") },
+              previous: { onPress: () => action("prev") },
+              next: { onPress: () => action("next") },
+              zoomOut: { onPress: () => action("minus") },
+              zoomIn: { onPress: () => action("plus") },
+              // (Its DialogTrigger opens the add-task dialog — no press of its own.)
+              addTask: {},
+            },
+          }
+        : GANTT_SLOT_DEFAULTS.button,
+    [action],
+  );
+  const scale = recorded?.scale;
+  const select = useMemo(
+    () =>
+      action && scale
+        ? {
+            slots: {
+              [DEFAULT_SLOT]: {},
+              scale: { value: scale, onChange: action },
+            },
+          }
+        : GANTT_SLOT_DEFAULTS.select,
+    [action, scale],
+  );
+  const period = live?.periodLabel;
+  const heading = useMemo(
+    () =>
+      period === undefined
+        ? GANTT_SLOT_DEFAULTS.heading
+        : { slots: { [DEFAULT_SLOT]: {}, title: { children: period } } },
+    [period],
+  );
+  useLayoutEffect(() => {
+    store.set({ button, heading, select });
+  }, [store, button, heading, select]);
+  useLayoutEffect(() => () => store.set(GANTT_SLOT_DEFAULTS), [store]);
+  return null;
 }
 
-/** A toolbar part that reads the scene itself (`live` false = the record's view). */
+/** The add-task part (332's dialog opener): its DialogTrigger with the dialog the scene lists. */
+export function GanttAddTaskPart({
+  root,
+  owner,
+  runtime,
+  node,
+  element,
+}: {
+  root: CatalogCompositionRoot;
+  owner: string;
+  runtime: CatalogDomRuntime;
+  node: CatalogConsumerNode;
+  element: ReactElement;
+}) {
+  return (
+    <WithScene root={root} owner={owner} runtime={runtime} live={false}>
+      {(now) => (
+        <GanttAddTaskOrigin
+          root={root}
+          owner={owner}
+          runtime={runtime}
+          scene={now}
+          node={node}
+          element={element}
+        />
+      )}
+    </WithScene>
+  );
+}
+
+/** A Gantt part that reads the scene itself (`live` false = the record's view). */
 function WithScene({
   root,
   owner,

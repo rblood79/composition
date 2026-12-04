@@ -1,4 +1,8 @@
 // @vitest-environment jsdom
+import {
+  GANTT_ID,
+  GANTT_ROOT_TEMPLATE,
+} from "../../../../../../packages/shared/src/catalog/document/ganttIdentity";
 import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
 import { buildCodeCatalogLibrary } from "../../../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
@@ -27,7 +31,7 @@ import { CatalogStorage } from "../storage";
 import { countedNodeLayoutEngine } from "./support/nodeLayoutEngine";
 
 const TABLE = "lib:definition:origin-component-table";
-const GANTT = "lib:definition:origin-component-gantt";
+const GANTT = GANTT_ID;
 
 async function open(library: CatalogLibrary) {
   const graph = new CatalogGraph(
@@ -88,22 +92,23 @@ async function open(library: CatalogLibrary) {
 }
 
 describe("ADR-332 Table 조건부 원본 자리", () => {
-  it("작업 추가 버튼은 원본 잠금 전후에 삭제를 거절하고 가시성과 라벨 편집을 허용한다", async () => {
+  // ADR-334 — the toolbar's controls are linked by RAC slot, so the add-task button is no fixed
+  // part any more (332 G1 refused its Delete): removed, the other controls stay; its label and
+  // visibility stay editable.
+  it("Gantt 툴바의 작업 추가 버튼은 지울 수 있고 나머지 slot 부품은 그대로다", async () => {
     const { ws } = await open(await buildCodeCatalogLibrary());
-    const nav = "project:node:nav" as NodeId;
-    const navDef = "lib:definition:gantt-nav" as const;
-    const add = "lib:template:gantt-nav__addTask" as const;
+    const gantt = "project:node:gantt-nav" as NodeId;
     try {
       ws.execute(
         insertNodes({
           parent: { kind: "node", id: "project:node:home-body" as NodeId },
-          rootIds: [nav],
+          rootIds: [gantt],
           newId: ws.newId,
           entries: [
             {
               kind: "node",
-              id: nav,
-              definitionId: navDef,
+              id: gantt,
+              definitionId: GANTT,
               children: [],
               props: {},
               visual: {},
@@ -113,51 +118,44 @@ describe("ADR-332 Table 조건부 원본 자리", () => {
           ],
         }),
       );
-      for (const unlocked of [false, true]) {
-        if (unlocked)
-          ws.execute(unlockOrigin({ definitionId: navDef, newId: ws.newId }));
-        const source =
-          ws.runtime.graph.getDefinitionOverride(navDef)?.templateMap?.[add] ??
-          add;
-        const button = [...ws.root.domInputs.values()].find(
-          (node) => node.sourceId === source,
-        )!;
-        const target = ws.positionOfRecord(button.id)!.target;
-        expect(() => ws.execute(removeTargets({ targets: [target] }))).toThrow(
-          expect.objectContaining({ code: "REQUIRED_PART_NOT_REMOVABLE" }),
+      const slotted = (slot: string) =>
+        [...ws.root.domInputs.values()].find(
+          (node) => node.props.slot === slot,
         );
-        if (unlocked)
-          expect(() =>
-            ws.execute(
-              removeTargets({
-                targets: [{ kind: "node", id: source as NodeId }],
-              }),
-            ),
-          ).toThrow(
-            expect.objectContaining({ code: "REQUIRED_PART_NOT_REMOVABLE" }),
-          );
-        ws.execute(
-          setFields({
-            targets: [target],
-            props: { label: { kind: "set", value: "New task" } },
-          }),
-        );
-        ws.execute(
-          setWholeField({
-            targets: [target],
-            field: "visibility",
-            value: { desktop: false },
-          }),
-        );
-        expect(ws.root.canvasInputs.has(button.id)).toBe(false);
-        ws.undo();
-        const restored = ws.root.domInputs.get(button.id)!;
-        expect(restored).toBeDefined();
-        const text = restored.children.map(
-          (id) => ws.root.domInputs.get(id)?.props.children,
-        );
-        expect(text).toContain("New task");
-      }
+      const button = slotted("addTask")!;
+      const target = ws.positionOfRecord(button.id)!.target;
+      ws.execute(
+        setFields({
+          targets: [target],
+          props: { label: { kind: "set", value: "New task" } },
+        }),
+      );
+      ws.execute(
+        setWholeField({
+          targets: [target],
+          field: "visibility",
+          value: { desktop: false },
+        }),
+      );
+      expect(ws.root.canvasInputs.has(button.id)).toBe(false);
+      ws.undo();
+      const restored = ws.root.domInputs.get(button.id)!;
+      const text = restored.children.map(
+        (id) => ws.root.domInputs.get(id)?.props.children,
+      );
+      expect(text).toContain("New task");
+      ws.execute(removeTargets({ targets: [target] }));
+      expect(slotted("addTask")).toBeUndefined();
+      for (const slot of [
+        "today",
+        "previous",
+        "next",
+        "zoomOut",
+        "zoomIn",
+        "scale",
+        "title",
+      ])
+        expect(slotted(slot)).toBeDefined();
     } finally {
       ws.dispose();
     }
@@ -225,17 +223,19 @@ describe("ADR-332 Table 조건부 원본 자리", () => {
       projectId: "project:project:gantt" as EntryId<"project">,
       name: "Gantt",
     });
-    expect(library.contractVersion).toBe(97);
+    expect(library.contractVersion).toBe(98);
     expect(
       () =>
         new CatalogGraph(
           {
             ...document,
-            libraryContractVersion: 96,
+            libraryContractVersion: 97,
           } as unknown as typeof document,
           library,
         ),
-    ).toThrow();
+    ).toThrow(
+      expect.objectContaining({ code: "UNSUPPORTED_LIBRARY_CONTRACT" }),
+    );
     expect(new CatalogGraph(document, library)).toBeDefined();
   });
   it("G2 작업 편집기는 시간축이 없는 표에 record를 추가하지 않고 조건부 편집의 G0 상한을 지킨다", async () => {
@@ -299,8 +299,9 @@ describe("ADR-332 Table 조건부 원본 자리", () => {
         expect(h.ws.root.domInputs.get(endField.id)?.props.label).toBe(
           "Upper limit",
         );
+        // (ADR-334 사용자 결정 2 — a timeline Column outside a Gantt opens no task editor.)
         h.set(column.id, { columnKind: { kind: "set", value: "timeline" } });
-        expect(h.count("task-editor")).toBe(1);
+        expect(h.count("task-editor")).toBe(0);
         h.set(column.id, {
           allowsFiltering: { kind: "set", value: false },
           columnKind: { kind: "set", value: "text" },
@@ -337,18 +338,19 @@ describe("ADR-332 Table 조건부 원본 자리", () => {
           );
         };
         insertAxis(column.parentId);
-        expect(h.count("task-editor")).toBe(1);
+        expect(h.count("task-editor")).toBe(0);
         expect(h.count("column-filter")).toBe(1);
         h.ws.undo();
         expect(h.count("task-editor") + h.count("column-filter")).toBe(0);
-        const view = "project:node:gantt" as NodeId;
+        // (The Gantt owns one task editor — its root's, whatever its Table's columns.)
+        const gantt = "project:node:gantt" as NodeId;
         h.ws.execute(
           insertNodes({
             parent: { kind: "node", id: "project:node:home-body" as NodeId },
             entries: [
               {
                 kind: "node",
-                id: view,
+                id: gantt,
                 definitionId: GANTT,
                 children: [],
                 props: {},
@@ -357,28 +359,19 @@ describe("ADR-332 Table 조건부 원본 자리", () => {
                 descendantOverrides: [],
               },
             ],
-            rootIds: [view],
+            rootIds: [gantt],
             newId: h.ws.newId,
           }),
         );
-        expect(h.count("task-editor")).toBe(1);
-        const axis = h.column(view, "timeline");
-        h.set(axis.id, {
-          columnKind: { kind: "set", value: "text" },
-          allowsFiltering: { kind: "set", value: true },
-        });
-        expect(h.count("task-editor")).toBe(0);
-        expect(h.count("column-filter")).toBe(1);
-        insertAxis(axis.parentId);
-        expect(h.count("task-editor")).toBe(1);
-        h.ws.undo();
-        expect(h.count("task-editor")).toBe(0);
-        h.set(axis.id, {
-          columnKind: { kind: "set", value: "timeline" },
-          allowsFiltering: { kind: "set", value: false },
-        });
-        expect(h.count("task-editor")).toBe(1);
-        expect(h.count("column-filter")).toBe(0);
+        const editors = Object.values(
+          h.ws.runtime.graph.exportDocument().entries,
+        ).filter(
+          (entry) =>
+            entry.kind === "node" &&
+            (entry as NodeEntry).fixedPartOf ===
+              `${GANTT_ROOT_TEMPLATE}__task-editor`,
+        );
+        expect(editors).toHaveLength(1);
       } finally {
         h.ws.dispose();
       }
@@ -394,7 +387,8 @@ describe("ADR-332 Table 조건부 원본 자리", () => {
   });
   it("잠금 해제한 원본에서도 Open 대화상자가 표본 대상을 받는다 (작업 추가 · 작업 편집기)", async () => {
     // 잠금 해제한 원본의 record 는 사본 id (`project:node:…`) 를 source 로 갖는다.
-    // 대화상자 판정은 사본을 원래 template id 로 읽어야 한다.
+    // ADR-334: 대화상자는 Gantt 가 소유하고 — 작업 추가는 버튼의 `addTask` slot, 편집기는 Gantt
+    // 바로 아래 Modal — 사본에서도 같은 판정으로 찾는다.
     const { ws } = await open(await buildCodeCatalogLibrary());
     const group = "project:node:gantt-group" as NodeId;
     try {
@@ -407,7 +401,7 @@ describe("ADR-332 Table 조건부 원본 자리", () => {
             {
               kind: "node",
               id: group,
-              definitionId: "lib:definition:origin-component-gantt-chart",
+              definitionId: "lib:definition:origin-component-gantt",
               children: [],
               props: {},
               visual: {},
@@ -417,16 +411,21 @@ describe("ADR-332 Table 조건부 원본 자리", () => {
           ],
         }),
       );
+      const records = () => [...ws.root.domInputs.values()];
+      const partOf = (part: "create" | "editor") =>
+        records().find((n) =>
+          part === "create"
+            ? n.ruleId === "DialogTrigger" &&
+              n.children.some(
+                (id) => ws.root.domInputs.get(id)?.props.slot === "addTask",
+              )
+            : n.ruleId === "Modal" &&
+              ws.root.domInputs.get(n.parentId)?.ruleId === "Gantt",
+        )!;
       const targets = async () => {
         const result: Record<string, unknown> = {};
-        for (const part of ["gantt-nav__create", "__task-editor"]) {
-          const record = [...ws.root.domInputs.values()].find(
-            (n) =>
-              n.id.includes(group) &&
-              catalogPartSource(ws.runtime.graph.library, n.sourceId).endsWith(
-                part,
-              ),
-          )!;
+        for (const part of ["create", "editor"] as const) {
+          const record = partOf(part);
           const target = ws.positionOfRecord(record.id)!.target;
           ws.execute(
             setFields({
@@ -453,21 +452,15 @@ describe("ADR-332 Table 조건부 원본 자리", () => {
       };
       const locked = await targets();
       expect(locked).toEqual({
-        "gantt-nav__create": "create",
-        "__task-editor": expect.any(String),
+        create: "create",
+        editor: expect.any(String),
       });
       for (const definitionId of [
-        "lib:definition:gantt-nav",
         "lib:definition:origin-component-gantt",
+        "lib:definition:origin-component-gantt-table",
       ] as const)
         ws.execute(unlockOrigin({ definitionId, newId: ws.newId }));
-      const nav = [...ws.root.domInputs.values()].find(
-        (n) =>
-          n.id.includes(group) &&
-          catalogPartSource(ws.runtime.graph.library, n.sourceId) ===
-            "lib:template:gantt-nav__create",
-      )!;
-      expect(nav.sourceId).toMatch(/^project:node:/);
+      expect(partOf("create").sourceId).toMatch(/^project:node:/);
       expect(await targets()).toEqual(locked);
     } finally {
       ws.dispose();

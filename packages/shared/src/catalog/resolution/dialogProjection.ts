@@ -5,11 +5,10 @@ import type { DialogInputs, projectDialogSample } from "./dialogSample";
 import {
   COLUMN_FILTER_DEFINITION,
   EVENT_EDITOR_DEFINITION,
-  GANTT_CREATE_TEMPLATE,
   GANTT_EDITOR_DEFINITION,
 } from "../document/dialogIdentity";
-import { GANTT_NAV_TEMPLATE } from "../document/ganttIdentity";
 import { catalogPartSource } from "../document/originFork";
+import { ganttAddTaskNode } from "./ganttGroup";
 
 export type DialogProjection = (...args: DialogInputs) => ResolvedCatalogNode;
 
@@ -34,12 +33,16 @@ function dialogBodyProps(
 }
 
 /** `source` is the child's template id — an unlocked origin's copy read back as its original. */
-function isOpenDialog(child: ResolvedCatalogNode, source: string) {
+function isOpenDialog(
+  child: ResolvedCatalogNode,
+  source: string,
+  addTask: boolean,
+) {
   const surface = dialogSurface(child);
   if (
     surface === child &&
     !source.endsWith("__column-filter") &&
-    source !== GANTT_CREATE_TEMPLATE &&
+    !addTask &&
     !source.endsWith("__task-editor")
   )
     return false;
@@ -64,16 +67,22 @@ export function createDialogProjection(
   return (...args) => {
     const [graph, owner, body, typeOf] = args;
     const type = typeOf(body);
+    // (The Gantt's add-task DialogTrigger — its button's `addTask` slot, ADR-334.)
+    const isAddTask = (child: ResolvedCatalogNode) =>
+      ganttAddTaskNode(graph, child);
     const sourceOf = (node: ResolvedCatalogNode) =>
       catalogPartSource(graph.library, node.sourceId);
+    // (ADR-334 — the Gantt owns its task editor; its add-task trigger is found by its `addTask`
+    //  slot wherever the Gantt's parts sit.)
     if (
       type !== "Table" &&
       type !== "EventCalendar" &&
-      sourceOf(body) !== GANTT_NAV_TEMPLATE
+      type !== "Gantt" &&
+      !body.children.some(isAddTask)
     )
       return body;
     const isOpen = (child: ResolvedCatalogNode) =>
-      isOpenDialog(child, sourceOf(child));
+      isOpenDialog(child, sourceOf(child), isAddTask(child));
     // Layers는 문서 위치를 직접 읽는다. 닫힌 열 필터는 두 소비자에 Popover 한 자리만 등록한다.
     const children =
       type === "Table" &&
@@ -130,7 +139,7 @@ export function createDialogProjection(
     return {
       ...projected,
       children: children.map((child) =>
-        opened.includes(child) && type !== "Toolbar"
+        opened.includes(child) && !isAddTask(child)
           ? dialogBodyProps(child, { catalogDialogUnavailable: true })
           : child,
       ),

@@ -88,19 +88,6 @@ export const CATALOG_COLUMN_PINNED_AT_PROP = "_pinnedAt";
  */
 export const CATALOG_COLUMN_PROJECTION_PROPS: ReadonlySet<string> = new Set([
   "columnKind",
-  "axisScale",
-  "axisStart",
-  "axisEnd",
-  "snapUnits",
-  "workingDayMoves",
-  "holidays",
-  "nonWorkingDays",
-  "overlapPolicy",
-  "axisZoom",
-  "isReadOnly",
-  "timeZone",
-  "showWeekends",
-  "showToday",
   "defaultHidden",
   "defaultPinned",
   "isRowHeader",
@@ -368,6 +355,11 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
     keys: readonly string[],
     selection: readonly boolean[],
   ) => T,
+  /**
+   * ADR-334 — the props of the Gantt that owns this Table: its time axis reads them (사용자 결정 2 —
+   * a timeline Column outside a Gantt draws as a text column).
+   */
+  ganttAxis?: Readonly<Record<string, unknown>>,
 ): T {
   /**
    * A node's layers: itself, then its collapsed template roots (each the first child of the one
@@ -512,10 +504,11 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
     (child) => typeOf(child) === "TableBody" || typeOf(child) === "TableFooter",
   );
   const isRow = (row: T) => !row.rowKept && typeOf(row) === "Row";
-  // Only the first timeline column draws the axis, including documents authored with duplicates.
-  const axisPlace = columns.findIndex(
-    (column) => propsOf(column).columnKind === "timeline",
-  );
+  // Only the first timeline column draws the axis, including documents authored with duplicates —
+  // and only in a Gantt (its root holds the axis props).
+  const axisPlace = ganttAxis
+    ? columns.findIndex((column) => propsOf(column).columnKind === "timeline")
+    : -1;
   const rowKey = (row: T) => String(propsOf(row).id ?? row.sourceId ?? "");
   const reordered = new Map<T, readonly T[]>();
   if (taskRow && !boundRows && axisPlace >= 0 && state?.ganttTasks?.length) {
@@ -575,7 +568,7 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
     axisPlace < 0
       ? undefined
       : tableTimelineSource(
-          propsOf(columns[axisPlace]!),
+          ganttAxis!,
           rows,
           propsOf,
           kidsOf,
@@ -1025,7 +1018,7 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
       ...(axis
         ? {
             catalogTimelineSource: axis,
-            catalogTimelineZone: propsOf(columns[axisPlace]!).timeZone,
+            catalogTimelineZone: ganttAxis!.timeZone,
           }
         : {}),
       ...(sideOf.size ? { [CATALOG_TABLE_PINNED_COLUMNS_PROP]: true } : {}),

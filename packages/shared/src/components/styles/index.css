@@ -117,6 +117,7 @@
 /* ADR-323 Phase 2 — Timeline · TimelineItem. */
 @import "./generated/EventCalendar.css";
 @import "./generated/EventCalendarView.css";
+@import "./generated/Gantt.css";
 @import "./generated/Timeline.css";
 @import "./generated/TimelineItem.css";
 /* ADR-321 — StepList · Step. */

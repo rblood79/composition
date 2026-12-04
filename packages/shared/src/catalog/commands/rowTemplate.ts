@@ -20,7 +20,7 @@ import {
 import type { NewId } from "./materialize";
 import { duplicateNodes, removeTargets } from "./structure";
 import { catalogInSelectValue } from "../document/selectValueShape";
-import { GANTT_VIEW_ID } from "../document/ganttIdentity";
+import { catalogGanttOfTable } from "../document/ganttIdentity";
 import { catalogFixedPart } from "../document/originFork";
 
 /**
@@ -203,7 +203,7 @@ export const markRowTemplates =
     const levels = tabs ? [tabs] : groups;
     const mark = (id: NodeId) => {
       const owner = stage.getEntry(input.ownerId);
-      if (owner?.kind === "node" && owner.definitionId === GANTT_VIEW_ID) {
+      if (owner?.kind === "node" && catalogGanttOfTable(stage, owner.id)) {
         // The repeated task takes its children from the collection's hierarchy.
         // In keep mode only the copy becomes a template.
         const children = childPositions(stage, nodePosition(stage, id))

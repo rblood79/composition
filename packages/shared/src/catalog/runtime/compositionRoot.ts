@@ -1,7 +1,5 @@
 import { createDialogProjection } from "../resolution/dialogProjection";
-import { GANTT_GROUP_TEMPLATE } from "../document/ganttOrigins";
-import { GANTT_NAV_ID } from "../document/ganttIdentity";
-import { catalogRowDisplay } from "../document/types";
+import { catalogIsGantt } from "../document/ganttIdentity";
 import { catalogActionBadgeNodeLayout } from "../rule/actionBadge";
 import { FILTER_BAR_ORIGIN_ID } from "../document/filterBarOrigins";
 import { catalogFilterBarCollection } from "./filterBar";
@@ -3475,28 +3473,42 @@ export class CatalogCompositionRoot {
 
   /** The candidates no other candidate contains (their subtrees are disjoint). */
   /**
-   * The Gantt group around a Table: the toolbar beside it shows that Table's time axis (its
-   * period · scale text — the resolver's `projectGanttNav`, run on the group's children), so the
+   * The Gantt around a Table: the toolbar beside it shows that Table's time axis (its
+   * period · scale text — the resolver's `projectGanttNav`, run on the Gantt's children), so the
    * Table resolved again alone leaves the toolbar what the axis was. 2026-12-03: the Preview
    * replica takes a Column's `columnKind` as a `put` — the Table was the region, and the toolbar
    * kept 「November 2026」 of a time axis that was gone.
    */
   private ganttGroupOf(id: string): string | undefined {
     const record = this.records.get(id);
-    if (!record || this.typeOf(record) !== "Table") return undefined;
-    // (Table → the view frame → the group; an older Gantt's Table is the view itself.)
+    if (!record) return undefined;
+    // (ADR-334 — a part of the Gantt outside its Table and its overlay bodies: its texts are the
+    //  Gantt's projection too — an edit of a button re-resolved the toolbar alone and left the
+    //  period heading empty. A part inside the Table is the Table's region.)
+    for (
+      let at: CatalogConsumerNode | undefined = record;
+      at;
+      at = this.records.get(at.parentId)
+    ) {
+      if (at.ruleId === "Gantt") return at.id === id ? undefined : at.id;
+      // (Its Table, an overlay body — the task editor, the scale list: nothing of the Gantt's
+      //  projection is there, as `projectGanttNav` leaves them.)
+      if (
+        at !== record &&
+        (typeof at.props.catalogTimelineSource === "string" ||
+          at.ruleId === "Popover" ||
+          at.ruleId === "Modal")
+      )
+        break;
+    }
+    if (this.typeOf(record) !== "Table") return undefined;
+    // (The Gantt's Table — its instance, or the collapsed template root under it.)
     for (
       let hops = 0, parent = this.records.get(record.parentId);
       parent && hops < 2;
       hops++, parent = this.records.get(parent.parentId)
     )
-      if (
-        parent.children.some(
-          (child) =>
-            this.records.get(child)?.props.catalogGanttNavigation === true,
-        )
-      )
-        return parent.id;
+      if (parent.ruleId === "Gantt") return parent.id;
     return undefined;
   }
   private outermostRegions(regions: ReadonlySet<string>): string[] {
@@ -5143,7 +5155,7 @@ export class CatalogCompositionRoot {
     //  out: a virtual grid's columns are the `GridLayout`'s — `rewrap`.)
     const source = this.runtime.graph.getEntry(record.sourceId as never);
     const derived =
-      source?.kind === "node" && catalogRowDisplay(source)?.mode === "virtual"
+      source?.kind === "node" && source.rowDisplay?.mode === "virtual"
         ? { ...own, _rowDisplay: "virtual" }
         : own;
     // (A Tree row box's written padding · gap — on the record, so an undo of the item's write
@@ -8421,12 +8433,7 @@ export class CatalogCompositionRoot {
   ): NodeId | "scan" | undefined {
     const path = parent.instancePath;
     const childPath = child.instancePath;
-    // The displayed parent of an older Gantt is its library group. The authored edge
-    // still leads to the original Table, whose record id must survive a partial refresh.
-    const source =
-      child.sourceId === GANTT_GROUP_TEMPLATE
-        ? childPath.at(-1)
-        : child.sourceId;
+    const source = child.sourceId;
     if (
       childPath.length !== path.length + 1 ||
       childPath[path.length] !== source ||
@@ -10048,15 +10055,21 @@ export class CatalogCompositionRoot {
    * template exist (a template node's `presentWith` — S2 AlertDialog's button labels).
    */
   /**
-   * A GanttNav's size (2026-12-04) reaches its scale Select (`catalogSizedChildTypes`), whose
-   * value text the Gantt group's projection writes (`projectGanttNav` — run on the group's
-   * children): the value plan resolving the Select alone left it empty. The step takes the general planner,
-   * which resolves the group.
+   * ADR-334 — a Gantt root's prop reaches its parts: the Table's time axis reads it (the axis
+   * values · the settings), the toolbar's text and size follow it (`projectGanttNav`). The value
+   * plan resolving the Gantt alone leaves them what they were; the step takes the general planner,
+   * which resolves the Gantt with its parts. A size written on its toolbar too.
    */
-  private writesGanttNavSize(op: { id: string; key: string }): boolean {
+  private writesGanttRoot(op: { id: string; key: string }): boolean {
+    const graph = this.runtime.graph;
+    const node = graph.getEntry(op.id);
+    if (node?.kind !== "node") return false;
+    if (catalogIsGantt(graph, node)) return true;
+    // (The Gantt toolbar's size reaches its scale Select and the add-task button in its
+    //  DialogTrigger — not its direct children only.)
     if (op.key !== "size") return false;
-    const node = this.runtime.graph.getEntry(op.id);
-    return node?.kind === "node" && node.definitionId === GANTT_NAV_ID;
+    const owner = graph.getEntry(graph.ownerOf(op.id) ?? "");
+    return owner?.kind === "node" && catalogIsGantt(graph, owner);
   }
   private writesPresentWith(op: { id: string; key: string }): boolean {
     const node = this.runtime.graph.getEntry(op.id);
@@ -10213,7 +10226,7 @@ export class CatalogCompositionRoot {
         (op.kind === "patchNodeProp" &&
           !this.writesComponentProperty(op) &&
           !this.writesPresentWith(op) &&
-          !this.writesGanttNavSize(op) &&
+          !this.writesGanttRoot(op) &&
           !this.writesFilterChips(op) &&
           !this.writesCascaderRows(op)) ||
         [

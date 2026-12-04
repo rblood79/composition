@@ -3470,19 +3470,23 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
       (input) =>
         isCalendarPicker(input, input.node)
           ? {}
-          : {
-              // (RAC 1.22 Select's selection is `value` · `onChange` — S2 Picker's; the deprecated
-              // `selectedKey` is single only, RAC ignores it with `selectionMode: "multiple"`.)
-              ...controlled(
-                input,
-                VALUE,
-                catalogSelectValue(
-                  runtimeState(input, "value"),
-                  input.node.props.selectionMode === "multiple",
+          : input.node.props.catalogGanttScale === true && input.setRuntimeProps
+            ? // (ADR-334 — a Gantt's scale Select: its value is the Gantt's `SelectContext`; its own
+              //  controlled value would win over it.)
+              openState(input)
+            : {
+                // (RAC 1.22 Select's selection is `value` · `onChange` — S2 Picker's; the deprecated
+                // `selectedKey` is single only, RAC ignores it with `selectionMode: "multiple"`.)
+                ...controlled(
+                  input,
+                  VALUE,
+                  catalogSelectValue(
+                    runtimeState(input, "value"),
+                    input.node.props.selectionMode === "multiple",
+                  ),
                 ),
-              ),
-              ...openState(input),
-            },
+                ...openState(input),
+              },
     ),
   ),
   // ADR-256 Phase 6d: the reference's tree — `ComboBox > Label + Group(Input + Button) +
@@ -4359,6 +4363,12 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
         ActionButtonGroup,
         {
           ...marker(input),
+          // (RAC Toolbar's name — a Gantt's toolbar is 「Gantt navigation」, resolver.)
+          "aria-label":
+            input.node.ariaLabel ??
+            (typeof input.node.props["aria-label"] === "string"
+              ? input.node.props["aria-label"]
+              : undefined),
           rootClassName: "react-aria-Toolbar",
           size: input.node.props.size,
           orientation: input.node.props.orientation,

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CatalogGraph } from "../../../../../../packages/shared/src/catalog/document/graph";
 import { buildCodeCatalogLibrary } from "../../../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
-import { GANTT_GROUP_ID } from "../../../../../../packages/shared/src/catalog/document/ganttOrigins";
+import { GANTT_ID } from "../../../../../../packages/shared/src/catalog/document/ganttOrigins";
 import {
   insertNodes,
   setFields,
@@ -57,7 +57,7 @@ describe("Gantt group height", () => {
     const entry: NodeEntry = {
       kind: "node",
       id: GANTT,
-      definitionId: GANTT_GROUP_ID,
+      definitionId: GANTT_ID,
       children: [],
       props: {},
       visual: {},

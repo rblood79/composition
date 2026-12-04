@@ -103,4 +103,32 @@ describe("predictRacSlot — the generated provider table", () => {
       slot: "x",
     });
   });
+  it("ADR-334 — a Gantt root provides its parts' slots wherever they sit (Properties' prediction)", () => {
+    const toolbar = ["Toolbar", "Gantt"];
+    const month = ["CalendarMonth", "CalendarHeader", ...toolbar];
+    expect(predictRacSlot("ActionButton", month, "next")).toMatchObject({
+      kind: "named",
+      slot: "next",
+      provider: "Gantt",
+    });
+    expect(predictRacSlot("CalendarHeading", month, "title")).toMatchObject({
+      kind: "named",
+      provider: "Gantt",
+    });
+    expect(predictRacSlot("Select", toolbar, "scale")).toMatchObject({
+      kind: "named",
+      provider: "Gantt",
+    });
+    // (Moved out of the toolbar — still the Gantt's.)
+    expect(predictRacSlot("ActionButton", ["Gantt"], "zoomIn")).toMatchObject({
+      kind: "named",
+      provider: "Gantt",
+    });
+    expect(predictRacSlot("ActionButton", toolbar, undefined)).toMatchObject({
+      kind: "default",
+    });
+    expect(predictRacSlot("ActionButton", toolbar, "nope")).toMatchObject({
+      kind: "unconnected",
+    });
+  });
 });

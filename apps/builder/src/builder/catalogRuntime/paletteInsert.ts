@@ -1,4 +1,3 @@
-import { GANTT_GROUP_ID } from "../../../../../packages/shared/src/catalog/document/ganttOrigins";
 import { getReusableOriginId } from "../../../../../packages/shared/src/catalog/componentCatalog";
 import { insertNodes } from "../../../../../packages/shared/src/catalog/commands";
 import type { CatalogCommand } from "../../../../../packages/shared/src/catalog/commands/compose";
@@ -61,12 +60,9 @@ export function catalogPaletteDefinitionId(
 }
 
 /**
- * The definition a palette item places and the initial props it gives that definition. A creation
- * variant may place another definition than its type's origin: the palette's Gantt (a Table
- * variant, `schedulePreset: "gantt"`) is the Gantt group origin (ADR-323 — `GANTT_GROUP_ID`),
- * which takes none of the Table's props. The palette insert and the Library card's Types line
- * read this one answer (2026-12-03: the card drew a Table with `schedulePreset`, a prop the
- * Table does not accept, and the Library page failed to open).
+ * The definition a palette item places and the initial props it gives that definition. The palette
+ * insert and the Library card's Types line read this one answer (2026-12-03: the card drew a Table
+ * with a prop the Table does not accept, and the Library page failed to open).
  */
 export function catalogPaletteItemDefinition(
   library: CatalogLibrary,
@@ -76,8 +72,6 @@ export function catalogPaletteItemDefinition(
   definitionId: LibraryDefinitionId;
   initialProps?: Readonly<Record<string, unknown>>;
 } {
-  if (type === "Table" && initialProps?.schedulePreset === "gantt")
-    return { definitionId: GANTT_GROUP_ID };
   return {
     definitionId: catalogPaletteDefinitionId(library, type),
     initialProps,

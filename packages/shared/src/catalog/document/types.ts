@@ -244,9 +244,12 @@ export const CATALOG_SCHEMA_VERSION = 1 as const;
  *      (변환 없음).
  * 97 — ADR-332 GanttNav 작업 추가와 시간축 Table의 작업 편집기가 작성 가능한 원본 부품이다.
  *      옛 96 문서는 변환 없이 거절한다.
+ * 98 — ADR-334 Gantt 가 type 이다 (`Gantt` > Toolbar + Table): 원본 하나 · 축 속성은 루트
+ *      (`defaultScale` · `defaultDate` …) · 툴바는 RAC slot 으로 잇는다. GanttNav · GanttView 정의와
+ *      Column 의 축 속성 14 개는 없다. 옛 97 문서는 변환 없이 거절한다.
  * An earlier contract's document is refused, never re-mapped.
  */
-export const LIBRARY_CONTRACT_VERSION = 97 as const;
+export const LIBRARY_CONTRACT_VERSION = 98 as const;
 
 export type EntryKind =
   | "project"
@@ -1947,19 +1950,6 @@ export interface CatalogRowDisplay {
   /** Rows a window grows by · a page holds (1 ~ 1,000); absent = 100. */
   readonly size?: number;
 }
-const ganttVirtualRows: CatalogRowDisplay = { mode: "virtual" };
-
-/** Gantt documents saved before the palette assigned rowDisplay use the same default. */
-export function catalogRowDisplay(
-  entry: NodeEntry,
-): CatalogRowDisplay | undefined {
-  return (
-    entry.rowDisplay ??
-    (entry.definitionId === "lib:definition:origin-component-gantt"
-      ? ganttVirtualRows
-      : undefined)
-  );
-}
 
 /** A row display's size: its own, else 100 (the 「더 보기」 window). */
 export function catalogRowDisplaySize(
@@ -2071,6 +2061,8 @@ export interface LibraryTemplateResponsiveLayer {
 export interface LibraryTemplateNode {
   /** An authored control's structural position. Its visibility and appearance remain editable. */
   fixedPart?: true;
+  /** A list position's row display — its owned copy keeps it (ADR-334: the Gantt's Table). */
+  rowDisplay?: CatalogRowDisplay;
   id: LibraryTemplateId;
   definitionId: DefinitionId;
   children: readonly LibraryTemplateId[];

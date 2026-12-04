@@ -1,10 +1,8 @@
+import { catalogGanttOfTable } from "../../../../../../packages/shared/src/catalog/document/ganttIdentity";
 import { SelectValue } from "react-aria-components/Select";
 import { useI18n } from "@/i18n";
 import { setRowDisplay } from "../../../../../../packages/shared/src/catalog/commands/rowDisplay";
-import {
-  catalogRowDisplay,
-  type NodeEntry,
-} from "../../../../../../packages/shared/src/catalog/document/types";
+import { type NodeEntry } from "../../../../../../packages/shared/src/catalog/document/types";
 import { catalogGrowsWithRows } from "../../../../../../packages/shared/src/catalog/resolution/resolver";
 import { catalogVirtualFlow } from "../../../../../../packages/shared/src/catalog/runtime/virtualFlow";
 import { runCatalogCommand } from "../../catalogRuntime/commandRunner";
@@ -81,8 +79,8 @@ export default function RowDisplayChoice({
     return {
       listId: target.id,
       ...(virtualBlocked ? { virtualBlocked } : {}),
-      mode: catalogRowDisplay(node)?.mode ?? "more",
-      gantt: node.definitionId === "lib:definition:origin-component-gantt",
+      mode: node.rowDisplay?.mode ?? "more",
+      gantt: !!catalogGanttOfTable(workspace.runtime.graph, node.id),
       size: node.rowDisplay?.size ?? 20,
       paginations: [...paginations].map(([id, value]) => ({ id, ...value })),
     };

@@ -71,12 +71,8 @@ try {
     };
     for (const type of types)
       ws.execute(h.palette.catalogPaletteInsertPlan(ctx, type).command);
-    // The palette's Gantt — the Table's creation variant (the Gantt group origin).
-    ws.execute(
-      h.palette.catalogPaletteInsertPlan(ctx, "Table", {
-        schedulePreset: "gantt",
-      }).command,
-    );
+    // The palette's Gantt — the `Gantt` type's origin (ADR-334).
+    ws.execute(h.palette.catalogPaletteInsertPlan(ctx, "Gantt").command);
   }, TYPES);
   await page.waitForTimeout(800);
   // The panel's toggle (toolbar, when the layout shows it) or its shortcut (⌥9).

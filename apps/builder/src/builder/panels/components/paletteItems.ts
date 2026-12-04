@@ -429,6 +429,8 @@ const PALETTE_ORDER: ReadonlyArray<{
   // ADR-320: the filter bar — before the lists it filters (「필터 바 추가」 puts it before its list).
   { type: "FilterBar", source: "catalog" },
   { type: "Table", source: "catalog" },
+  // ADR-334: Gantt is its own type (it was a Table creation variant).
+  { type: "Gantt", source: "catalog" },
   { type: "ListBox", source: "catalog" },
   { type: "GridList", source: "catalog" },
   { type: "Tree", source: "catalog" },

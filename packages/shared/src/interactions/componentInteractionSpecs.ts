@@ -289,6 +289,8 @@ export const COMPONENT_INTERACTION_SPECS = {
   EventCalendar: {
     concepts: [{ concept: scheduleView }, { concept: schedulePeriod }],
   },
+  // ADR-334 §6.1 — 「일정 변경」 is the Gantt's (it was its Table's): a task's schedule written.
+  Gantt: { concepts: [{ concept: scheduleTaskChange }] },
   Cascader: { concepts: [{ concept: cascaderValue }, { concept: open }] },
 
   // ── collections ──────────────────────────────────────────────────────
@@ -336,7 +338,6 @@ export const COMPONENT_INTERACTION_SPECS = {
   },
   Table: {
     concepts: [
-      { concept: scheduleTaskChange },
       { concept: multiSelection },
       { concept: sort },
       { concept: rowAction },
@@ -548,10 +549,8 @@ interface RacPropsOf {
   Chart: ChartSelectionProps & ChartLegendStateProps;
   body: PageRootProps;
   frame: Omit<PageRootProps, "colorScheme">;
-  Table: TableProps &
-    DragAndDropOptions &
-    TableColumnStateProps &
-    Pick<ScheduleStateProps, "onEventChange">;
+  Table: TableProps & DragAndDropOptions & TableColumnStateProps;
+  Gantt: Pick<ScheduleStateProps, "onEventChange">;
   Column: ColumnProps & ColumnStateProps;
   Tree: TreeProps<object> & DragAndDropOptions;
   SideNav: NavigationTreeProps<object>;

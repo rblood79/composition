@@ -1235,12 +1235,12 @@ describe("RAC event audit — every offered When runs its rule in the Preview", 
       // (ADR-323 — a schedule's Whens need a bound calendar · Gantt and its period query:
       //  `adr323EventCalendarWindow.test.tsx` runs onPeriodChange · onViewChange (「규칙의 날짜·보기
       //  Do …」), onEventChange (「저장이 거절되면 …」) and onSlotSelect (「주 보기의 빈 시간을 누르면 …」);
-      //  `adr323GanttTable.test.tsx` runs a Gantt task's onEventChange.)
+      //  `adr323GanttTable.test.tsx` runs a Gantt task's onEventChange — the Gantt root's, ADR-334.)
       "EventCalendar.onViewChange",
       "EventCalendar.onEventChange",
       "EventCalendar.onSlotSelect",
       "EventCalendar.onPeriodChange",
-      "Table.onEventChange",
+      "Gantt.onEventChange",
     ]);
     const offered = Object.entries(CAPABILITY_REGISTRY).flatMap(
       ([type, entry]) =>

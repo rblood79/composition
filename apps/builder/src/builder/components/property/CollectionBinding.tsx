@@ -361,9 +361,11 @@ export const CollectionBinding = memo(function CollectionBinding({
   const namesDates = !!ruleId && CATALOG_UNAVAILABLE_DATE_TYPES.has(ruleId);
   const fieldMapRoles: readonly FieldMapRole[] = namesDates
     ? UNAVAILABLE_FIELD_MAP_ROLES
-    : ruleId === "Table" &&
-        elementId &&
-        workspace?.root.domInputs.get(elementId)?.props.catalogTimelineSource
+    : // (ADR-334 — the Gantt's field, stored on its Table — 사용자 결정 1.)
+      ruleId === "Gantt" ||
+        (ruleId === "Table" &&
+          elementId &&
+          workspace?.root.domInputs.get(elementId)?.props.catalogTimelineSource)
       ? [...TREE_FIELD_MAP_ROLES, ...dateAxisRolesOf("Gantt")]
       : ruleId === "EventCalendar"
         ? ["value", ...dateAxisRolesOf("EventCalendar")]

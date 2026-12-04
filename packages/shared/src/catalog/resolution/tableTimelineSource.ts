@@ -1,4 +1,8 @@
-import type { GanttRowMove } from "../runtime/tableState";
+import {
+  GANTT_FEATURES,
+  type GanttFeature,
+  type GanttRowMove,
+} from "../runtime/tableState";
 import type { CatalogBoundRow, CatalogRowWindowKeys } from "./resolver";
 /** A Table's projected rows in its visible order. Geometry is read by the lazy renderers. */
 export interface TimelineTask {
@@ -173,6 +177,21 @@ function windowPeers(tasks: TimelineTask[], bound: TimelineBoundWindow) {
   return { before, after, ...summary };
 }
 type Props = Readonly<Record<string, unknown>>;
+const GANTT_BAR_LABELS = ["inside", "outside", "auto"] as const;
+const GANTT_LINES = ["vertical", "both", "none"] as const;
+function ganttEnum<V extends string>(value: unknown, values: readonly V[]) {
+  return values.find((item) => item === value);
+}
+function ganttHidden(value: unknown): GanttFeature[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const hidden = GANTT_FEATURES.filter((feature) => value.includes(feature));
+  return hidden.length ? hidden : undefined;
+}
+
+/**
+ * A Gantt's time axis: its Table's rows read with the Gantt root's props (`axis` — the start
+ * values and settings, ADR-334) and the Table state's view.
+ */
 export function tableTimelineSource<T extends { readonly sourceId?: string }>(
   axis: Props,
   rows: readonly T[],
@@ -232,16 +251,23 @@ export function tableTimelineSource<T extends { readonly sourceId?: string }>(
     rows: tasks,
     ...(summaryRows.length ? { summaryRows } : {}),
     ...(boundRows ? windowPeers(tasks, boundRows) : {}),
-    scale: state?.scale ?? axis.axisScale,
-    start: state?.anchor ?? state?.start ?? axis.axisStart,
-    end: state?.end ?? axis.axisEnd,
+    // (ADR-334 — the start values are the Gantt root's `default*` props, the view its state.)
+    scale: state?.scale ?? axis.defaultScale,
+    start: state?.anchor ?? state?.start ?? axis.defaultDate,
+    end: state?.end,
     offset: state?.offset,
-    zoom: state?.zoom ?? Math.max(0.5, Math.min(3, Number(axis.axisZoom) || 1)),
-    barLabel: state?.barLabel,
-    timelineLines: state?.timelineLines,
-    hidden: state?.hidden,
+    zoom:
+      state?.zoom ?? Math.max(0.5, Math.min(3, Number(axis.defaultZoom) || 1)),
+    barLabel: state?.barLabel ?? ganttEnum(axis.barLabel, GANTT_BAR_LABELS),
+    timelineLines:
+      state?.timelineLines ?? ganttEnum(axis.timelineLines, GANTT_LINES),
+    hidden: state?.hidden ?? ganttHidden(axis.hiddenFeatures),
     moves: state?.moves,
-    treeWidth: state?.treeWidth,
+    treeWidth:
+      state?.treeWidth ??
+      (typeof axis.defaultTreeWidth === "number"
+        ? axis.defaultTreeWidth
+        : undefined),
     overlapPolicy:
       axis.overlapPolicy === "clamp" || axis.overlapPolicy === "reject"
         ? axis.overlapPolicy
@@ -284,13 +310,6 @@ export function timelineOwner<
     props: Readonly<Record<string, unknown>>;
   },
 >(part: T, get: (id: string) => T | undefined) {
-  if (part.props.catalogGanttNavigation) {
-    return get(part.parentId)
-      ?.children.map(get)
-      .find(
-        (sibling) => typeof sibling?.props.catalogTimelineSource === "string",
-      );
-  }
   for (let owner = get(part.parentId); owner; owner = get(owner.parentId))
     if (typeof owner.props.catalogTimelineSource === "string") return owner;
 }

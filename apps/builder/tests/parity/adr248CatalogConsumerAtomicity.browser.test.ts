@@ -114,7 +114,7 @@ function scene(name: string) {
   const catalog: CatalogDocument = {
     format: "composition-catalog",
     schemaVersion: 1,
-    libraryContractVersion: 97,
+    libraryContractVersion: 98,
     revision: 0,
     projectId,
     rootId: projectId,

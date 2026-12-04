@@ -10,7 +10,10 @@ import {
   CODE_CATALOG_SUPPORTED_TYPES,
 } from "../codeCatalogLibrary";
 import { createG1Fixture } from "../fixture";
-import { GANTT_GROUP_DEFINITIONS } from "../ganttOrigins";
+import {
+  GANTT_EDITOR_DEFINITION,
+  GANTT_TABLE_DEFINITION,
+} from "../ganttOrigins";
 import {
   columnFilterDefinition,
   columnFilterParts,
@@ -326,8 +329,10 @@ describe("ADR-248 Phase 3 source-derived immutable code library", () => {
     for (const definition of REUSABLE_ORIGIN_DEFINITIONS)
       expect(library.definitions.get(definition.id)?.mode).toBe("composite");
     // (ADR-323: the Gantt group and its navigation are library definitions over their own
-    //  templates — `ganttOrigins.ts` `GANTT_GROUP_DEFINITIONS`.)
-    for (const definition of GANTT_GROUP_DEFINITIONS)
+    //  templates — `ganttOrigins.ts` `GANTT_TABLE_DEFINITION` · `GANTT_EDITOR_DEFINITION`; the
+    //  Gantt type's origin is a reusable one.)
+    const ganttDefinitions = [GANTT_TABLE_DEFINITION, GANTT_EDITOR_DEFINITION];
+    for (const definition of ganttDefinitions)
       expect(library.definitions.get(definition.id)?.mode).toBe("composite");
     // (ADR-332: the opened dialogs are composite origins over their own templates.)
     const dialogDefinitions = [
@@ -341,19 +346,19 @@ describe("ADR-248 Phase 3 source-derived immutable code library", () => {
       2 +
         typeDefinitions.length +
         REUSABLE_ORIGIN_DEFINITIONS.length +
-        GANTT_GROUP_DEFINITIONS.length +
+        ganttDefinitions.length +
         dialogDefinitions.length,
     );
     // (46a4d7a8c — contract 60: the Menu item shares the ListBox item's selection · check parts, so
     //  the library adds those two templates under the Menu item — `selectionItemTemplates.ts`.)
-    // (ADR-332: the library adds the Table · Gantt's dialog parts — the task editor slot, the column
-    //  filter's origin and its slot, each kind of menu and the cell editor under both hosts.)
+    // (ADR-332: the library adds the Table · Gantt's dialog parts — the column filter's origin and
+    //  its slot, each kind of menu and the cell editor under both hosts. ADR-334: the task editor
+    //  slot is the Gantt origin's own template part — one of the reusable templates.)
     const tableHosts = [
       "lib:template:component-table",
       "lib:template:component-gantt",
     ] as const;
     const dialogTemplates =
-      1 +
       columnFilterParts.length +
       tableHosts.reduce(
         (sum, host) =>

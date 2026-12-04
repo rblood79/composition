@@ -153,11 +153,13 @@ describe("ADR-301 G1 — the expanded instances are the reference's use code", (
   it("the rest of the Library instances keep their one element (field wrappers · TagGroup · ActionBar …)", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     for (const type of PALETTE_REUSABLE_ORIGIN_TYPES) {
-      // (A CardView · a SkeletonCollection hold a Card origin — its positions expand, tested above.)
+      // (A CardView · a SkeletonCollection hold a Card origin — its positions expand, tested above.
+      //  ADR-334: a Gantt holds its Table origin's instance — the Table's header · body expand.)
       if (
         type in EXPANDED ||
         type === "CardView" ||
-        type === "SkeletonCollection"
+        type === "SkeletonCollection" ||
+        type === "Gantt"
       )
         continue;
       const h = await openAdr296();
@@ -366,8 +368,9 @@ describe("ADR-332 — a Table origin's runtime parts are no code", () => {
     /__(column-menu|row-menu|cell-editor|column-filter|task-editor)/;
   it.each([
     ["Table", "lib:definition:origin-component-table"],
-    ["GanttView", "lib:definition:origin-component-gantt"],
-    ["Gantt", "lib:definition:origin-component-gantt-chart"],
+    // (ADR-334 — the Gantt type, and its Table origin placed alone.)
+    ["Gantt", "lib:definition:origin-component-gantt"],
+    ["GanttTable", "lib:definition:origin-component-gantt-table"],
   ])("%s", async (_name, definitionId) => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const h = await openAdr296();

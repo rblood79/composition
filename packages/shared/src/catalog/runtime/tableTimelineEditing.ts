@@ -44,6 +44,18 @@ export const ganttEdits = (
  * table state holds — a pan does not project the record again, so a bar it brought into view is
  * only in this one. An edit is checked against what is drawn.
  */
+/**
+ * ADR-334 §6.1 — the When 「일정 변경」 is the Gantt's: a schedule written on its Table (the row
+ * write's owner) is told to the Gantt root, once, after the write.
+ */
+export function ganttEventOwner(
+  root: CatalogCompositionRoot,
+  table: string,
+): string {
+  const parent = root.domInputs.get(root.domInputs.get(table)?.parentId ?? "");
+  return parent?.ruleId === "Gantt" ? parent.id : table;
+}
+
 export function ganttSceneNow(
   root: CatalogCompositionRoot,
   owner: string,
@@ -489,7 +501,9 @@ export function saveGanttTask(
       if (ownerNode) updateSampleCells(root, ownerNode, runtime, key, next);
     }
   }
-  runtime.handlersOf(owner).onEventChange?.(key, next.start, next.end);
+  runtime
+    .handlersOf(ganttEventOwner(root, owner))
+    .onEventChange?.(key, next.start, next.end);
   return true;
 }
 
@@ -681,7 +695,9 @@ export function createGanttSchedule(
       updateSampleCells(root, table!, runtime, track.key, next);
     }
   }
-  runtime.handlersOf(owner).onEventChange?.(key, start, end);
+  runtime
+    .handlersOf(ganttEventOwner(root, owner))
+    .onEventChange?.(key, start, end);
   return true;
 }
 
@@ -730,6 +746,8 @@ export function deleteGanttSchedule(
       updateSampleCells(root, table!, runtime, bar.key, next);
     }
   }
-  runtime.handlersOf(owner).onEventChange?.(bar.key, null, null);
+  runtime
+    .handlersOf(ganttEventOwner(root, owner))
+    .onEventChange?.(bar.key, null, null);
   return true;
 }

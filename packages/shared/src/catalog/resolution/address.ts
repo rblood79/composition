@@ -1,4 +1,3 @@
-import { GANTT_VIEW_ID, GANTT_NAV_TEMPLATE } from "../document/ganttIdentity";
 import type {
   CatalogEntry,
   CatalogLibrary,
@@ -71,16 +70,7 @@ export function validateInstanceAddress(
     }
     return null;
   };
-  // The original standalone Gantt owns its table and its projected navigation template.
   let rootId = getRoot(root.definitionId);
-  if (
-    root.definitionId === GANTT_VIEW_ID &&
-    (address.templatePath[0] === GANTT_NAV_TEMPLATE ||
-      (address.instances[1] &&
-        findInside(GANTT_NAV_TEMPLATE, address.instances[1])))
-  ) {
-    rootId = GANTT_NAV_TEMPLATE;
-  }
   for (const nestedId of address.instances.slice(1)) {
     const nested = findInside(rootId, nestedId);
     if (!nested)

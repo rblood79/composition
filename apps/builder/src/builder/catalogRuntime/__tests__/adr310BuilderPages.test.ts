@@ -2,7 +2,11 @@ import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
 import { CatalogGraph } from "../../../../../../packages/shared/src/catalog/document/graph";
 import { buildCodeCatalogLibrary } from "../../../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
-import { GANTT_VIEW_ID } from "../../../../../../packages/shared/src/catalog/document/ganttIdentity";
+import {
+  GANTT_ID,
+  catalogGanttTableOf,
+} from "../../../../../../packages/shared/src/catalog/document/ganttIdentity";
+import { catalogBindingCommand } from "../dataBindingCommand";
 import type {
   DataBindingRef,
   DefinitionId,
@@ -321,9 +325,9 @@ describe("ADR-310 — a Pagination's Rows per page Select on the Canvas", () => 
 /**
  * 2026-12-03 (Codex 종료 리뷰 — 200 행 Gantt 가 Canvas 4,196 · Preview 8,296): a virtual-scrolled
  * list's Canvas rows are every row, as the Preview reads them (`catalogPreviewSession` — the
- * `Virtualizer` lays out every row's height). The Gantt view is virtual with no `rowDisplay` of its
- * own (`catalogRowDisplay`); the Builder's reader read the node's field and cut its rows at the
- * 「더 보기」 window (100), so its sample's area was 100 rows tall.
+ * `Virtualizer` lays out every row's height). A Gantt's Table is virtual (ADR-334 — its origin's
+ * `rowDisplay`, kept by the placed copy); the Builder's reader cut its rows at the 「더 보기」
+ * window (100) before, so its sample's area was 100 rows tall.
  */
 describe("a virtual-scrolled list's Canvas rows are every row", () => {
   it("a Gantt view (virtual by default) and a Table set to virtual read all 150 rows; a plain Table its window", async () => {
@@ -373,8 +377,9 @@ describe("a virtual-scrolled list's Canvas rows are every row", () => {
       binding,
     });
     const table = catalogPaletteDefinitionId(library, "Table");
+    const { binding: _none, ...gantt } = node("project:node:gantt", GANTT_ID);
     const entries = [
-      node("project:node:gantt", GANTT_VIEW_ID),
+      gantt as NodeEntry,
       node("project:node:virtual", table),
       node("project:node:plain", table),
     ];
@@ -391,7 +396,20 @@ describe("a virtual-scrolled list's Canvas rows are every row", () => {
     );
     const read = (id: string) =>
       catalogBuilderBoundRows(graph, binding, "items", id as NodeId)?.length;
-    expect(read("project:node:gantt")).toBe(150);
+    // (ADR-334 — the data source is the Gantt's field, stored on its Table; the Table is virtual.)
+    workspace.execute(
+      catalogBindingCommand(
+        [{ kind: "node", id: "project:node:gantt" as NodeId }],
+        binding as DataBindingRef,
+      ),
+    );
+    const ganttEntry = graph.getEntry("project:node:gantt");
+    const ganttTable =
+      ganttEntry?.kind === "node"
+        ? catalogGanttTableOf(graph, ganttEntry)
+        : undefined;
+    expect(ganttTable?.rowDisplay).toEqual({ mode: "virtual" });
+    expect(read(ganttTable!.id)).toBe(150);
     expect(read("project:node:virtual")).toBe(150);
     expect(read("project:node:plain")).toBe(100);
   }, 60_000);

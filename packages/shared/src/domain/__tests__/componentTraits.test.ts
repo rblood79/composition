@@ -28,6 +28,8 @@ describe("componentTraits — 파생 집합 == 옛 리터럴", () => {
         "content",
         "footer",
         "frame",
+        // ADR-334: the Gantt root (its Toolbar · Table and the author's frames).
+        "gantt",
         "group",
         // ADR-318: the Resizable split view's Panel (free content).
         "resizablepanel",
@@ -49,6 +51,8 @@ describe("componentTraits — 파생 집합 == 옛 리터럴", () => {
         "content",
         "footer",
         "frame",
+        // ADR-334: the Gantt root (its Toolbar · Table and the author's frames).
+        "gantt",
         "group",
         // ADR-318: the Resizable split view's Panel (free content).
         "resizablepanel",
@@ -115,6 +119,7 @@ describe("componentTraits — 파생 집합 == 옛 리터럴", () => {
         "content",
         "footer",
         "frame",
+        "gantt",
         "group",
         "popover",
         "resizablepanel",

@@ -131,6 +131,15 @@ const S2_SLOT_PROVIDERS: Readonly<
     },
     Heading: { slots: ["title"], hasDefault: true },
   },
+  // ADR-334: the Gantt root gives its Toolbar's controls their values (EventCalendar's names).
+  Gantt: {
+    Button: {
+      slots: ["today", "previous", "next", "zoomOut", "zoomIn", "addTask"],
+      hasDefault: true,
+    },
+    Heading: { slots: ["title"], hasDefault: true },
+    Select: { slots: ["scale"], hasDefault: true },
+  },
   AvatarGroup: { Avatar: { plain: true } },
   ButtonGroup: { Button: { plain: true }, Link: { plain: true } },
 };

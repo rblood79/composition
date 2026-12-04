@@ -32,7 +32,6 @@ import { resolveInputVariableAt } from "./inputVariable";
 import type { CatalogGraph } from "../document/graph";
 import {
   catalogRowDisplaySize,
-  catalogRowDisplay,
   type BreakpointName,
   type CatalogLibrary,
   type CatalogRowDisplay,
@@ -5654,7 +5653,7 @@ export class CatalogPreviewSession {
   /** ADR-310 Phase 7 — a list node's row display (its document `rowDisplay`). */
   private rowDisplayOf(ownerId: string): CatalogRowDisplay | undefined {
     const entry = this.graph?.getEntry(ownerId as never);
-    return entry?.kind === "node" ? catalogRowDisplay(entry) : undefined;
+    return entry?.kind === "node" ? entry.rowDisplay : undefined;
   }
   /** A paged list's query unit (created at page 1). */
   private pageUnit(collectionId: string, ownerId: string): CatalogPageUnit {

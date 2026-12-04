@@ -1,6 +1,8 @@
 import { catalogForwardHandlers } from "./stateFrames.runtime";
 import { lazy, Suspense } from "react";
 import { timelineOwner } from "../resolution/tableTimelineSource";
+import { ganttAddTaskTrigger } from "../resolution/ganttGroup";
+import { CatalogGanttSlots, ganttSlotStore } from "./ganttSlots";
 import { catalogS2RacProps } from "../bindings/s2RacProps";
 import {
   CatalogCascaderCrumbText,
@@ -468,7 +470,12 @@ import {
  * A running Preview's per-record behavior (ADR-248 4e-6): the interaction rules' event handlers
  * and the prop overrides capabilities write (runtime state, never the document).
  */
-const GanttNavigation = lazy(() => import("./ganttNavigation.components"));
+const GanttSlotsController = lazy(() => import("./ganttNavigation.components"));
+const GanttAddTaskPart = lazy(() =>
+  import("./ganttNavigation.components").then((module) => ({
+    default: module.GanttAddTaskPart,
+  })),
+);
 const GanttSplitter = lazy(() => import("./ganttSplitter.components"));
 const GanttTreeRow = lazy(() => import("./ganttTreeRow.components"));
 const TableTimelineColumn = lazy(
@@ -622,7 +629,6 @@ export interface CatalogDomRuntime {
 }
 
 export interface CatalogDomContext {
-  ganttPeriodLabel?: string;
   fieldOf?: import("./delegatedDom.runtime").DelegatedDomInput["fieldOf"];
   /** Undefined delegates to the enclosing owner. Null hides this part. */
   controlPart?: (
@@ -6378,65 +6384,78 @@ export function renderNode(
   const pickerSpinner = catalogPickerSpinner(pickerType, partParent?.props);
   if (pickerSpinner)
     children.splice(Math.max(children.length - 1, 0), 0, pickerSpinner);
-  if (node.props.catalogGanttNavigation) {
-    const owner = timelineOwner(node, (id) => root.domInputs.get(id));
-    // (A GanttNav is a Toolbar — the S2 action group its ActionButtons read, as the palette
-    //  Toolbar's `toolbar` renderer: its size · orientation · density · quiet · static color.)
-    const toolbarProps = {
-      "data-catalog-id": node.id,
-      "aria-label": node.ariaLabel ?? String(node.props["aria-label"]),
-      "aria-controls": owner?.htmlId,
-      rootClassName: "react-aria-Toolbar",
-      size: node.props.size,
-      orientation: node.props.orientation,
-      density: node.props.density,
-      isQuiet: node.props.isQuiet,
-      isJustified: node.props.isJustified,
-      staticColor: catalogEffectiveStaticColor(node),
-      isDisabled: node.props.isDisabled === true,
-      style: {
-        overflowX: "auto" as const,
-        ...authoredStyle(root, node),
-        ...styleOverride,
-      },
-    };
-    return withHtmlId(
-      root,
-      node,
-      createElement(
-        ActionButtonGroup,
-        toolbarProps as Parameters<typeof ActionButtonGroup>[0],
-        owner && context.runtime
+  // ADR-334 §5.1 — a Gantt root gives its parts (not its Table) its RAC contexts by slot, and its
+  // add-task DialogTrigger its dialog (332's part control).
+  if (node.ruleId === "Gantt" && context.runtime) {
+    const get = (id: string) => root.domInputs.get(id);
+    const part = node.children.find(
+      (id) =>
+        typeof get(id)?.props.catalogTimelineSource === "string" ||
+        typeof get(get(id)?.children[0] ?? "")?.props.catalogTimelineSource ===
+          "string",
+    );
+    const table =
+      part &&
+      (typeof get(part)?.props.catalogTimelineSource === "string"
+        ? part
+        : get(part)?.children[0]);
+    // (Its parts keep their wrapper while the Gantt has no time axis — a Column made a Text one —
+    //  so they keep their elements; only the controller needs the Table.)
+    const runtime = context.runtime;
+    const store = ganttSlotStore(root, node.id);
+    const partContext: CatalogDomContext = {
+      ...context,
+      controlPart: (record, element) =>
+        table &&
+        record.ruleId === "DialogTrigger" &&
+        ganttAddTaskTrigger(
+          record,
+          record.children.flatMap((id) => get(id) ?? []),
+        )
           ? createElement(
               Suspense,
-              { fallback: children },
-              createElement(GanttNavigation, {
+              { fallback: element },
+              createElement(GanttAddTaskPart, {
                 root,
-                owner: owner.id,
-                runtime: context.runtime,
-                renderControls: (controlPart, ganttPeriodLabel) =>
-                  node.children.map((id) =>
-                    createElement(CatalogDomNode, {
-                      key: id,
-                      root,
-                      id,
-                      context: {
-                        ...context,
-                        controlPart: (node, element) => {
-                          const own = controlPart(node, element);
-                          return own === undefined
-                            ? context.controlPart?.(node, element)
-                            : own;
-                        },
-                        ganttPeriodLabel,
-                      },
-                    }),
-                  ),
+                owner: table,
+                runtime,
+                node: record,
+                element,
               }),
             )
-          : children,
-      ),
-    );
+          : context.controlPart?.(record, element),
+    };
+    // (Its Table — the time axis' owner, or the Table of a Gantt without one — stays outside.)
+    const tablePart =
+      part ??
+      node.children.find(
+        (id) =>
+          get(id)?.ruleId === "Table" ||
+          get(get(id)?.children[0] ?? "")?.ruleId === "Table",
+      );
+    for (const [index, element] of children.entries()) {
+      if ((element.props as { id?: unknown }).id === tablePart) continue;
+      children[index] = createElement(
+        CatalogGanttSlots,
+        { key: element.key, store },
+        cloneElement(element as ReactElement<{ context?: unknown }>, {
+          context: partContext,
+        }),
+      );
+    }
+    if (table)
+      children.push(
+        createElement(
+          Suspense,
+          { key: "gantt-slots", fallback: null },
+          createElement(GanttSlotsController, {
+            root,
+            owner: table,
+            runtime,
+            store,
+          }),
+        ),
+      );
   }
   const delegated = CATALOG_DELEGATED_DOM[node.bindingId ?? ""];
   if (delegated && !bindings[node.bindingId ?? ""])

@@ -29,6 +29,7 @@ import {
   patchCatalogElement as patch,
 } from "./patchCatalogElement";
 import { useGanttScene } from "./useGanttScene";
+import { ganttTableOf } from "./ganttDialogSurface";
 import {
   ganttDraft,
   ganttAccess,
@@ -48,7 +49,9 @@ type EditorProps = {
 };
 export default function GanttTaskEditorOrigin(props: EditorProps) {
   const { root, node, runtime } = props;
-  const scene = useGanttScene(root, node.parentId!, runtime);
+  // (ADR-334 — the editor is the Gantt root's part: its Table is the timeline sibling.)
+  const ganttOwner = ganttTableOf(root, node) ?? node.parentId!;
+  const scene = useGanttScene(root, ganttOwner, runtime);
   const current = ganttDialogTarget(runtime, node.id);
   const bar =
     current?.kind === "edit" ? scene?.bars.get(current.key) : undefined;
@@ -83,7 +86,7 @@ export default function GanttTaskEditorOrigin(props: EditorProps) {
         key: sample.key,
         initial,
         bar: sample,
-        binding: ganttBinding(root, node.parentId!, runtime),
+        binding: ganttBinding(root, ganttOwner, runtime),
       }}
     />
   ) : null;
@@ -108,7 +111,7 @@ function Editor({
   scene,
   target,
 }: EditorProps & { scene: GanttScene; target: GanttDialogTarget }) {
-  const owner = node.parentId!;
+  const owner = ganttTableOf(root, node) ?? node.parentId!;
   const { partName, options, colors, words, ownsPicker, colorLabel } =
     useGanttDialogChoices(root, `${GANTT_EDITOR_TEMPLATE}__`);
   // 사용자가 편집하는 동안 원래 행과 binding을 고정한다.

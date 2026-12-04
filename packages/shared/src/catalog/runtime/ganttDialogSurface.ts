@@ -17,6 +17,19 @@ export function isGanttEditor(
   );
 }
 
+/** ADR-334 — the Table a Gantt part (its editor, its toolbar) works on: its timeline sibling. */
+export function ganttTableOf(
+  root: CatalogCompositionRoot,
+  part: CatalogConsumerNode,
+): string | undefined {
+  return root.domInputs
+    .get(part.parentId)
+    ?.children.find(
+      (id) =>
+        typeof root.domInputs.get(id)?.props.catalogTimelineSource === "string",
+    );
+}
+
 // 막대와 빈 칸은 이미 시간축의 lazy 모듈 안에 있다. 첫 클릭에서 같은 편집기를 다시 suspend하지 않는다.
 type Editor = typeof import("./ganttTaskEditorOrigin.components").default;
 export let openedGanttEditor: Editor | undefined;

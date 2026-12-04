@@ -3143,9 +3143,17 @@ export function validateLibraryTemplate(value: unknown): LibraryTemplateNode {
       "presentWhen",
       "presentWith",
       "showWhen",
+      "rowDisplay",
     ],
     "library.template",
   );
+  // (ADR-334 — a list position's row display, kept by its owned copy: the Gantt's Table is virtual.)
+  if (item.rowDisplay !== undefined) {
+    const display = object(item.rowDisplay, "library.template.rowDisplay");
+    exact(display, ["mode", "size"], "library.template.rowDisplay");
+    if (!["more", "pages", "virtual"].includes(display.mode as string))
+      invalid("ROW_DISPLAY", "library.template.rowDisplay");
+  }
   if (item.fixedPart !== undefined && item.fixedPart !== true)
     invalid("FIXED_PART_TRUE", "library.template.fixedPart");
   if (item.localizedProps !== undefined) {

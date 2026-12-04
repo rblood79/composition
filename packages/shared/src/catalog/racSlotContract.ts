@@ -3,6 +3,8 @@ export const CATALOG_RAC_SLOT_CONSUMERS = {
   Text: "Text",
   Description: "Text",
   Heading: "Heading",
+  // (ADR-334 — outside a Calendar the heading is RAC's `Heading`: a Gantt's period is its `title` slot.)
+  CalendarHeading: "Heading",
   Button: "Button",
   ActionButton: "Button",
   DateInput: "DateField",

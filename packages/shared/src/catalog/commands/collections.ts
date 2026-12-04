@@ -1,4 +1,4 @@
-import { authoredGanttViewOf, GANTT_VIEW_ID } from "../document/ganttIdentity";
+import { authoredGanttTableOf } from "../document/ganttIdentity";
 import type {
   AuthoredValue,
   BreakpointName,
@@ -1415,7 +1415,7 @@ export function tableAlignedIn(
   const groups = tableRowGroupsOf(draft, header);
   const columns = partChildren(draft, header);
   const rowsOf = (group: NodeParent) =>
-    (table.definitionId === GANTT_VIEW_ID && !table.binding
+    (authoredGanttTableOf(draft.reader, { kind: "node", id: tableId })
       ? taskRowsOf(draft, partChildren(draft, group))
       : partChildren(draft, group)
     ).map((row) => ({
@@ -1455,7 +1455,7 @@ function tableColumnGrid(draft: CommandDraft, column: NodeParent) {
   // (The body's rows and a totals row's — ADR-315 Phase 5 증분 5c.)
   const rows = tableRowGroupsOf(draft, header)
     .flatMap((group) =>
-      table.kind !== "page" && authoredGanttViewOf(draft.reader, table)
+      table.kind !== "page" && authoredGanttTableOf(draft.reader, table)
         ? taskRowsOf(draft, partChildren(draft, group))
         : partChildren(draft, group),
     )
@@ -1804,7 +1804,7 @@ export const insertTableColumns =
     for (const body of tableRowGroupsOf(draft, input.header)) {
       const roots = ensureChildList(draft, body, input.newId);
       const rows =
-        body.kind !== "page" && authoredGanttViewOf(draft.reader, body)
+        body.kind !== "page" && authoredGanttTableOf(draft.reader, body)
           ? taskRowsOf(
               draft,
               roots.map((id) => ({ kind: "node", id })),
@@ -2079,7 +2079,7 @@ export const insertTableRow =
     const nested =
       positionType(draft, input.body) === "Row" &&
       input.body.kind !== "page" &&
-      authoredGanttViewOf(reader, input.body);
+      authoredGanttTableOf(reader, input.body);
     if (!nested && positionType(draft, input.body) !== "TableBody")
       fail("NOT_A_TABLE_BODY", positionId(input.body));
     let body = input.body;

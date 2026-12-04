@@ -204,7 +204,7 @@ describe("ReUI Radix Gantt 일정 계약", () => {
       window: { owner: "table", start: 1, keys: ordered.map((row) => row.key) },
     });
     const source = tableTimelineSource(
-      { axisScale: "week", axisStart: "2026-11-23" },
+      { defaultScale: "week", defaultDate: "2026-11-23" },
       [],
       () => ({}),
       () => [],
@@ -244,7 +244,7 @@ describe("ReUI Radix Gantt 일정 계약", () => {
       },
     ]);
     const source = tableTimelineSource(
-      { axisScale: "week", axisStart: "2026-11-23" },
+      { defaultScale: "week", defaultDate: "2026-11-23" },
       [],
       () => ({}),
       () => [],

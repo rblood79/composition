@@ -63,6 +63,8 @@ export const CATALOG_D2_COMPOSITION_TYPES: ReadonlySet<string> = new Set([
   "EventCalendar",
   "EventCalendarView",
   "EventCalendarEvent",
+  // (ADR-334: S2 · design-data · v3 have no Gantt — ADR-323 Phase 0.)
+  "Gantt",
   // (ADR-320: S2 · design-data · v3 have no filter bar — Phase 0 「D2 확인」.)
   "FilterBar",
   "FilterChip",
@@ -116,22 +118,7 @@ export const CATALOG_D2_PROVENANCE: Readonly<
   // ADR-315 Phase 2 — a sortable Column's first direction · its empty values' place.
   // ADR-315 Phase 3 — whether the Table's search reads the Column.
   Column: {
-    // Gantt schedule controls on the authored timeline column.
-    scheduleMode: "composition",
-    workingDayMoves: "composition",
-    overlapPolicy: "composition",
-    holidays: "composition",
-    nonWorkingDays: "composition",
     columnKind: "composition",
-    axisScale: "composition",
-    axisStart: "composition",
-    axisEnd: "composition",
-    timeZone: "composition",
-    snapUnits: "composition",
-    axisZoom: "composition",
-    showToday: "composition",
-    showWeekends: "composition",
-    isReadOnly: "composition",
     sortFirstDirection: "composition",
     sortEmptyValues: "composition",
     allowsSearching: "composition",

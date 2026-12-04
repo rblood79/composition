@@ -2,7 +2,15 @@
 
 ## Status
 
-Proposed — 2026-12-04
+Accepted — 2026-12-04 (사용자 `/execute-adr 334` · [리뷰](reviews/334.md) Round 2 pending 0 · Round 1 HIGH 4 · MEDIUM 1 전부 fixed).
+
+> **Phase 0 (G0 통과, 2026-12-04)** — HEAD `0a44e671d` 기준. P1: RAC `ButtonContext` slot 이 툴바 · 중첩 frame 안 ActionButton 에 닿고 옮김 · 삭제 뒤에도 동작, scale Select 는 자기 제어값 없이 context 가 값을 소유할 때 월 표시 · 선택 1 회 · Do 와 복원이 표시를 바꿈. P2: 리셋 상태에서 첫 확대가 열을 1 회 투영 (HC3 미달 — 비교 앞 값을 루트 시작값으로 두는 처리를 Phase 4 에). 번들: HEAD Builder 1,744,835 B (여유 165 B), 334 시제품 −384 B → 사용자 결정 5 「334 순증 ≤ 0 B」. 재대조로 전용 분기 30 파일 · 332 의 툴바 `fixedPart` 와 결정 4 의 겹침을 찾았다 (Phase 1 이 걷는다). [breakdown §11](design/334-gantt-root-type-context-breakdown.md#11-기록)
+
+> **Phase 1 · 2 (G1 · G2 통과, 미커밋 — 2026-12-04)** — worktree 에서 Gantt type (원본 하나 · 툴바 RAC slot · 루트 속성 · Column 축 속성 14 삭제 · 편집기 소유 = 루트 · 「일정 변경」 When = 루트 · contract 98). 통과: 타입 검사 · 새 실패 0 (HEAD 에서도 실패하는 10 건은 그대로 — 단 When 이동 뒤의 `capabilityLabelKeys` 등록표 개수 76 → 77 은 놓쳤다가 Phase 3 에서 고침) · Preview Gantt 42 (두 Gantt 쓰기 격리 · When 1 회 — 원복 RED 확인) · G3 패리티 29 · live 24 (팔레트 · 부품 · Design 패널 · 루트 → 축 · 버튼 삭제 · Compare Mode · Preview 조작 · 저장 · 다시 열기 · Code 보기 `<Gantt>` · Library page) · Round 1 h3 반례 해소 (Unlock 뒤 리소스 행 유지). 번들: Builder JS −412 B · Preview JS 0 · Preview CSS +45 B (`Gantt.css`). 구현 판단: Table 자리는 Gantt 의 Table 원본 instance. 커밋은 ADR-332 G5 ~ G7 (겹치는 9 파일) 뒤. [breakdown §11](design/334-gantt-root-type-context-breakdown.md#11-기록)
+
+> **Phase 3 (G3 통과, 미커밋 — 2026-12-04)** — 사용자 「다음 phase 진행해」. Gantt 루트가 RAC `ButtonContext` · `HeadingContext` · `SelectContext` 를 Table 밖 부품에 준다 (`runtime/ganttSlots.ts` — 첫 렌더부터 slot 이름 전부 · 값은 lazy controller) — 툴바 전용 DOM 분기와 부품 제어 (`controlPart` 의 slot 매핑) 를 지웠고 작업 추가는 332 의 DialogTrigger 제어 그대로. Canvas 투영 (`projectGanttNav`) · 증분 영역 · Canvas 다시 그림이 「Table 밖 Gantt 부품」 한 기준. 연결된 scale Select 는 자기 제어값을 내려놓고 (`catalogGanttScale`), 기간 머리는 `title` slot 글자. 「zoomControl」 숨김은 resolver 로 옮겨 Canvas 도 숨긴다 (전에는 DOM 만). 통과 (본문 G3 행 대조): 옛 id 실행 분기 0 (정적 검사 · RED) · §6.3 리소스 행 — 잠긴 원본과 Unlock 두 원본이 리소스 2 행 · 작업 키 · Ops 먼저 이동과 보기 복원까지 같고 일반 Table 은 3 행 (RED) · Properties slot 예측 · 툴바 밖으로 옮긴 버튼 · 버튼 삭제 · scale Select 선택 · 바깥 변경 · 복원 (단독 RED) · 가로 이동의 기간 머리 (단독 RED) · zoom 숨김 Canvas · Preview. 새 실패 0 · Preview Gantt 51 · G3 패리티 29 · live 24. ADR-332 가 `66d226b9d` 로 커밋됨 — 이식 대상 겹침 12 파일, contract 97 그대로 (이 ADR 98). 번들 (HEAD 대비): Builder JS −340 B · Preview JS −2 B · Preview CSS +45 B. [breakdown §11](design/334-gantt-root-type-context-breakdown.md#phase-3-g3-통과-미커밋--2026-12-04)
+
+> **rebase · 커밋 (2026-12-04)** — Phase 1 ~ 3 의 worktree 변경을 main `15e234456` (ADR-332 최종 · 후속 수리 `e4017324b` 포함) 위로 두 번 rebase (conflict 5 + 8). 332 가 들인 Gantt 원본 id 분기 4 를 slot · type 판정으로 바꿨고 (정적 검사가 문자열 id · `GANTT_CREATE_TEMPLATE` 도 잡게 넓힘 — RED), 저장된 Open 대화상자 결함 3 을 고쳤다 — 놓은 Gantt 의 작업 추가에 표본이 안 들어감 · 작업 추가만 다시 풀리면 trigger 를 못 찾음 · 표본 모듈 load 뒤 편집기만 다시 풀리면 Table 을 못 찾음 (잠긴 · Unlock 두 원본 · 옮긴 trigger, 각각 원복 RED). 새 실패 0 · G3 패리티 29 · live: 334 24/24 · 332 저장된 Open (334 구조로 고친 스크립트). 번들 `15e234456` 대비: Preview +43 B (JS −2 · CSS +45 — 결정 5 판단으로 수용) · Builder JS +76 B. 사용자 「커밋」 으로 Phase 1 ~ 3 과 rebase 를 한 커밋으로 main 에 넣었다 (contract 98). [breakdown §11](design/334-gantt-root-type-context-breakdown.md#rebase--5bc4d97f3-위로-2026-12-04-미커밋)
 
 - 사용자 요청: `/create-adr` (2026-12-04). 방향을 정한 원문:
   - 2026-12-03 「gantt chart 컴퍼넌트도 RAC 컴퍼넌트 처럼 구조화(패키지) 가능한가? 예를 들어 tags컴퍼넌트 는 `<TagGroup label="tag group"><Slot name="Tags"><Tag/>...</Slot></TagGroup>` 으로 tag가되어있다. gantt 는 `<Group>`로 단순 컴퍼넌트 조합으로 되어있다」
@@ -21,7 +29,9 @@ Proposed — 2026-12-04
   2. 결정 2 = 권고 그대로 — 「권고대로 안에서만」. 시간축 열은 Gantt 안에서만 동작한다.
   3. 결정 3 = **ADR-332 가 먼저** — 「332을 이미 착수중이다」. 권고 (이 ADR 의 구조 Phase 먼저) 는 쓰지 않는다. 이 ADR 은 332 의 Gantt 부분이 닫힌 뒤에 착수하고, 그때의 코드를 Phase 0 에서 다시 대조한다.
   4. 결정 4 = 권고 그대로 — 「권고대로」. 시작값은 `default*`, 기능 스위치는 묶음 칸 하나.
-  - 남은 사용자 결정은 5 (번들 몫) 하나다.
+  - 결정 5 = **「334 순증 ≤ 0 B」** (사용자 답 2026-12-04, Phase 0 끝 — 권고 그대로).
+    - 판단 (사용자 답 2026-12-04 「넘어가」): Phase 3 · rebase 뒤 Preview +43 B (JS −2 · 새 type 생성 시트 `Gantt.css` CSS +45) 를 받아들이고 넘어간다.
+- 착수 (2026-12-04, `/execute-adr 334`): 착수 시점을 물었고 사용자 답은 「332 커밋 뒤 착수」 → 같은 날 「커밋되었다」 (ADR-332 의 Gantt 부분 G1 ~ G3 이 `0a44e671d` · contract 97 로 들어감 — 332 전체는 In Progress). 사용자 결정 3 의 선행 조건이 채워져 Phase 0 을 시작했다. 재대조 기록은 [breakdown §11](design/334-gantt-root-type-context-breakdown.md#11-기록).
 
 > [설계 리뷰 Round 2](reviews/334.md) (2026-12-04, Codex) — Round 1의 HIGH 4건·MEDIUM 1건을 설계와 게이트에 반영했다. 미해결 0건. 구현은 ADR-332의 Gantt 부분 종결 뒤 사용자 `/execute-adr 334`로 착수한다.
 
@@ -169,13 +179,13 @@ Proposed — 2026-12-04
 
 > 구현 상세: [334-gantt-root-type-context-breakdown.md](design/334-gantt-root-type-context-breakdown.md)
 
-### 사용자 결정 (5건 — 1 ~ 4 확정 2026-12-04 · 5 는 Phase 0 끝에 묻는다)
+### 사용자 결정 (5건 — 모두 확정 2026-12-04)
 
 1. **데이터 연결의 저장 자리** (Phase 2) — **확정 (사용자 답 2026-12-04 「데이터연결은 권고 대로 gantt프러퍼티패널에서」): 권고 그대로.** 권고: Design 패널에서는 Gantt 의 칸으로 보이고 저장은 안쪽 Table 에 한다. RAC 가 `items` 를 `TableBody` 에 두는 것과 같고, Table 의 정렬 · 필터 · 쪽 나누기가 자기 노드의 연결을 읽는 길 (`runtime/dataBinding.ts` · `catalogTableController.ts`) 을 건드리지 않는다. 대안: Gantt 노드에 저장하고 Table 이 조상의 연결을 읽는다 — 「모두 루트」 에 글자 그대로 맞지만 Table 의 읽는 길 전부가 바뀐다.
 2. **시간축 열을 Gantt 밖의 Table 에 둘 수 있는지** (Phase 2) — **확정 (사용자 답 2026-12-04 「권고대로 안에서만」): Gantt 안에서만.** 권고: Gantt 안에서만. 속성이 루트로 가면 Gantt 밖의 시간축 열은 읽을 값이 없다. 밖에 있는 열은 글자 열로 그리고 Properties 에 「연결되지 않음」 으로 알린다 (slot 이 맞지 않을 때와 같은 표시). 대안: 열에도 속성을 남겨 Gantt 가 없을 때 쓴다 — 값의 자리가 두 곳이 된다.
 3. **ADR-332 와의 순서** (착수 전) — **확정 (사용자 답 2026-12-04 「332을 이미 착수중이다」): 대안 — 332 를 먼저 끝낸다. 권고였던 「이 ADR 의 구조 Phase 먼저」 는 쓰지 않는다.** 권고: 이 ADR 의 구조 Phase (1 ~ 3) 를 먼저, 332 의 Gantt 대화상자 Phase 를 그 뒤에. 대화상자의 소유자가 하나로 줄고 332 가 일반화하는 부품 제어가 slot 연결 위에 놓인다. 대안: 332 를 먼저 끝내고 이 ADR 이 대화상자 부품을 Gantt 루트로 옮긴다.
 4. **속성의 이름과 모양** (Phase 2) — **확정 (사용자 답 2026-12-04 「권고대로」): 권고 그대로.** 권고: 시작값은 RAC 규칙의 `default*` (`defaultScale` · `defaultDate` · `defaultZoom` — EventCalendar 의 `defaultDate` 와 같다), 나머지는 지금 이름 그대로. 기능 켜고 끄기 16 개는 스위치를 하나씩 두지 않고 묶음 칸 하나로 둔다. 전체 표는 breakdown §4.
-5. **번들 몫** (Phase 0 끝) — Builder 여유가 약 1.4 KB 다 (F10). Phase 0 에서 type 추가분과 지우는 분기의 차를 재고 절대값으로 정한다. 상한 만료 (2026-12-25) 연장은 이 결정에 들지 않는다.
+5. **번들 몫** (Phase 0 끝) — **확정 (사용자 답 2026-12-04): 334 순증 ≤ 0 B.** 착수 직전 HEAD 대비 Builder · Preview initial 을 늘리지 않는다. 절대 상한 1,745,000 B 는 그대로. 근거 (breakdown §11): HEAD `0a44e671d` Builder 1,744,835 B (여유 165 B), 334 시제품 −384 B, ADR-332 G5 미커밋 작업 +407 B 가 같은 여유를 쓴다. 상한 만료 (2026-12-25) 연장은 이 결정에 들지 않는다.
 
 ## Risks
 

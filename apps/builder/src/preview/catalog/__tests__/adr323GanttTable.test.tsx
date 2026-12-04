@@ -3,11 +3,17 @@ import { catalogItemInsertChoices } from "../../../builder/catalogRuntime/itemIn
 import { catalogRuleShapes } from "../../../builder/catalogRuntime/ruleShapes";
 import { setFields } from "../../../../../../packages/shared/src/catalog/commands/fields";
 import { setLibraryDefault } from "../../../../../../packages/shared/src/catalog/commands/components";
-import { GANTT_NAV_ID } from "../../../../../../packages/shared/src/catalog/document/ganttIdentity";
-import { insertNodes } from "../../../../../../packages/shared/src/catalog/commands";
-import { GANTT_VIEW_ID } from "../../../../../../packages/shared/src/catalog/document/ganttOrigins";
+import {
+  GANTT_ID,
+  GANTT_TABLE_ID,
+} from "../../../../../../packages/shared/src/catalog/document/ganttIdentity";
+import { definitionTypeName } from "../../../../../../packages/shared/src/catalog/commands/context";
+import {
+  insertNodes,
+  moveNodes,
+  unlockOrigin,
+} from "../../../../../../packages/shared/src/catalog/commands";
 import { nodeOwnedChildren } from "../../../../../../packages/shared/src/catalog/resolution/templateOwners";
-import { catalogRowDisplay } from "../../../../../../packages/shared/src/catalog/document/types";
 import { tableTimelineScene } from "../../../../../../packages/shared/src/catalog/runtime/tableTimelineScene";
 import {
   dragGanttDraft,
@@ -33,32 +39,14 @@ import type { NodeId } from "../../../../../../packages/shared/src/catalog/docum
 import type { CatalogCompositionRoot } from "../../../../../../packages/shared/src/catalog/runtime/compositionRoot";
 import type { CatalogConsumerNode } from "../../../../../../packages/shared/src/catalog/runtime/compositionRoot";
 import { openAdr280Preview } from "./support/adr280Harness";
-
-// Counts the Gantt toolbar's control wiring (`withRuntime` called from `ganttNavigation.components` —
-// once per control a toolbar render draws). The original runs.
-const toolbarWires = vi.hoisted(() => ({ count: 0 }));
-vi.mock(
-  "../../../../../../packages/shared/src/catalog/runtime/domBinding.runtime",
-  async (importOriginal) => {
-    const original =
-      await importOriginal<
-        typeof import("../../../../../../packages/shared/src/catalog/runtime/domBinding.runtime")
-      >();
-    return {
-      ...original,
-      withRuntime: (...args: Parameters<typeof original.withRuntime>) => {
-        if (new Error().stack?.includes("ganttNavigation.components"))
-          toolbarWires.count += 1;
-        return original.withRuntime(...args);
-      },
-    };
-  },
-);
+import {
+  GANTT_SLOT_DEFAULTS,
+  ganttSlotStore,
+} from "../../../../../../packages/shared/src/catalog/runtime/ganttSlots";
 
 async function openGantt(
   count = 1,
-  mode?: "tree" | "children" | "customKey" | "authored",
-  legacy = false,
+  mode?: "tree" | "children" | "customKey" | "authored" | "resource",
   palette: string[] = [],
 ) {
   const remembered = new Map<string, string>();
@@ -89,38 +77,23 @@ async function openGantt(
     }),
     newId: workspace.newId,
   };
-  const oldId = "project:node:original-gantt" as NodeId;
-  const cmd = legacy
-    ? insertNodes({
-        parent: host.pageContent(),
-        rootIds: [oldId],
-        newId: host.newId,
-        entries: [
-          {
-            kind: "node",
-            id: oldId,
-            definitionId: GANTT_VIEW_ID,
-            children: [],
-            descendantOverrides: [],
-            props: {},
-            visual: {},
-            sizing: {},
-          },
-        ],
-      })
-    : catalogPaletteInsertCommand(host, "Table", { schedulePreset: "gantt" });
+  // ADR-334 — the palette's Gantt is the `Gantt` type's origin: `Gantt > Toolbar + Table`.
+  const cmd = catalogPaletteInsertCommand(host, "Gantt", {});
   expect(cmd).toBeDefined();
   const groupId = workspace.execute(cmd!).plan.selectAfter![0] as NodeId;
   const group = workspace.runtime.graph.getEntry(groupId);
   if (group?.kind !== "node") throw Error("Missing Gantt");
-  const id = legacy ? oldId : nodeOwnedChildren(group)[1];
-  if (!id) throw Error("Missing Gantt view");
-  if (!legacy) {
-    const layers = [groupId, ...nodeOwnedChildren(group)].map((nodeId) =>
-      catalogNamedAt(workspace.runtime.graph, { kind: "node", id: nodeId }),
-    );
-    expect(layers).toEqual(["Gantt", "GanttNav", "GanttView"]);
-  }
+  const id = nodeOwnedChildren(group)[1];
+  if (!id) throw Error("Missing Gantt table");
+  const types = [groupId, ...nodeOwnedChildren(group).slice(0, 2)].map(
+    (nodeId) => {
+      const entry = workspace.runtime.graph.getEntry(nodeId);
+      return entry?.kind === "node"
+        ? definitionTypeName(workspace.runtime.graph, entry.definitionId)
+        : undefined;
+    },
+  );
+  expect(types).toEqual(["Gantt", "Toolbar", "Table"]);
   act(() => {
     if (mode === "authored") {
       h.flush();
@@ -145,13 +118,14 @@ async function openGantt(
             progress: "percent-field",
             color: "tone-field",
             predecessors: "deps-field",
+            ...(mode === "resource" ? { resource: "team-field" } : {}),
           },
         })!,
       ),
     );
     h.declare(id, { rememberState: true });
     const entry = workspace.runtime.graph.getEntry(id);
-    expect(entry?.kind === "node" && catalogRowDisplay(entry)).toEqual({
+    expect(entry?.kind === "node" && entry.rowDisplay).toEqual({
       mode: "virtual",
     });
     h.session.receive({
@@ -166,6 +140,7 @@ async function openGantt(
           useMockData: true,
           schema: [
             { id: "parent", key: "parent", type: "string" },
+            { id: "team-field", key: "team", type: "string" },
             { id: "tone-field", key: "tone", type: "string" },
             { id: "subtasks", key: "subtasks", type: "array" },
             { id: "code", key: "code", type: "string" },
@@ -181,6 +156,7 @@ async function openGantt(
               id: "release",
               ...(mode === "customKey" ? { code: "r0" } : {}),
               name: "Release",
+              ...(mode === "resource" ? { team: "Studio" } : {}),
               ...(mode === "tree"
                 ? {}
                 : { begin: "2026-11-23", finish: "2026-11-26" }),
@@ -191,6 +167,9 @@ async function openGantt(
               ...(mode === "customKey" ? { code: "code" + i } : {}),
               ...(mode === "tree" ? { parent: "release" } : {}),
               name: "Task " + i,
+              ...(mode === "resource"
+                ? { team: i === 0 ? "Ops" : "Studio" }
+                : {}),
               begin: "2026-11-23",
               finish: "2026-11-26",
               percent: 10,
@@ -207,7 +186,7 @@ async function openGantt(
   const window = () =>
     [...h.session.root!.domInputs.values()].find((n) => n.rowWindow)
       ?.rowWindow!;
-  return { h, id, showRows, table, window, remembered };
+  return { h, id, gantt: groupId, showRows, table, window, remembered };
 }
 
 it("그룹을 모두 접어도 요약을 유지하며, 일반 작업에 하위 행을 추가해 그룹으로 편집할 수 있다", async () => {
@@ -462,16 +441,14 @@ it("계산식으로 바뀐 색상 필드에 열려 있던 폼의 선택을 저�
 });
 
 it("읽기 전용으로 바뀐 Gantt에서는 열려 있던 작업 추가 폼으로 쓸 수 없다", async () => {
-  const { h } = await openGantt(2, "tree");
+  const { h, gantt } = await openGantt(2, "tree");
   try {
     const doc = within(document.body);
     await doc.findByRole("button", { name: "Add task" });
     fireEvent.click(await doc.findByRole("button", { name: "Add task" }));
     await doc.findByRole("dialog", { name: "Add task" });
-    const column = [...h.workspace.root.domInputs.values()].find(
-      (n) => n.ruleId === "Column" && n.props.columnKind === "timeline",
-    )!;
-    act(() => h.declare(column.sourceId as NodeId, { isReadOnly: true }));
+    // (ADR-334 — Read only is the Gantt root's.)
+    act(() => h.declare(gantt, { isReadOnly: true }));
     await waitFor(() =>
       expect(doc.queryByRole("dialog", { name: "Add task" })).toBeNull(),
     );
@@ -483,96 +460,87 @@ it("읽기 전용으로 바뀐 Gantt에서는 열려 있던 작업 추가 폼으
 });
 
 describe("Collection에 연결한 Gantt", () => {
-  it.each([false, true])(
-    "탐색 도구와 가상 표의 형제 구조 및 월 보기 변경 (기존 문서 %s)",
-    async (legacy) => {
-      const { h, id, table } = await openGantt(160, undefined, legacy);
-      try {
-        const toolbar = await h.view.findByRole("toolbar", {
-          name: "Gantt navigation",
-        });
-        await waitFor(() =>
-          expect(h.view.getByRole("grid").tagName).toBe("DIV"),
+  it("탐색 도구와 가상 표의 형제 구조 및 월 보기 변경", async () => {
+    const { h, table } = await openGantt(160);
+    try {
+      const toolbar = await h.view.findByRole("toolbar", {
+        name: "Gantt navigation",
+      });
+      await waitFor(() => expect(h.view.getByRole("grid").tagName).toBe("DIV"));
+      const grid = h.view.getByRole("grid");
+      expect(toolbar.parentElement).toBe(grid.parentElement);
+      expect(
+        toolbar.compareDocumentPosition(grid) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(within(grid).queryByRole("button", { name: "Today" })).toBeNull();
+      expect(
+        within(toolbar).getByRole("button", { name: "Today" }),
+      ).toBeTruthy();
+      const today = within(toolbar).getByRole("button", { name: "Today" });
+      const canvasToday = h.workspace.root.canvasInputs.get(
+        today.getAttribute("data-catalog-id")!,
+      );
+      // (S2 Toolbar = action group — its buttons are ActionButtons, 2026-12-04.)
+      expect(canvasToday?.bindingId).toBe("actionbutton");
+      const todayTarget = h.workspace.itemOfRecord(canvasToday!.id)?.target;
+      // (ADR-334 — a placed Gantt owns its toolbar: the button is its node.)
+      expect(todayTarget?.kind).toBe("node");
+      act(() => {
+        h.workspace.execute(
+          setFields({
+            targets: [todayTarget!],
+            props: { label: { kind: "set", value: "Jump to today" } },
+          }),
         );
-        const grid = h.view.getByRole("grid");
-        expect(toolbar.parentElement).toBe(grid.parentElement);
-        expect(toolbar.parentElement?.getAttribute("aria-label")).toBe("Gantt");
-        if (legacy)
-          expect(table().id).toBe(`project:node:home-body/${id}::${id}`);
+        h.flush();
+      });
+      await within(toolbar).findByRole("button", { name: "Jump to today" });
+      const labelId = within(toolbar)
+        .getByText("Jump to today")
+        .getAttribute("data-catalog-id")!;
+      expect(h.workspace.root.canvasInputs.get(labelId)?.props.children).toBe(
+        "Jump to today",
+      );
+      expect(within(grid).queryAllByRole("checkbox")).toHaveLength(0);
+      // The period is a Calendar's header (사용자 결정 2026-12-03): previous · heading · next in
+      // its heading group, the heading the Gantt's period — no date popover button.
+      const month = toolbar.querySelector<HTMLElement>("header > .month")!;
+      expect([...month.children].map((part) => part.tagName)).toEqual([
+        "BUTTON",
+        "H2",
+        "BUTTON",
+      ]);
+      expect(
+        within(month).getByRole("button", { name: "Previous period" }),
+      ).toBe(month.firstElementChild);
+      expect(within(month).getByRole("button", { name: "Next period" })).toBe(
+        month.lastElementChild,
+      );
+      const heading = within(month).getByRole("heading");
+      expect(heading.className).toBe("react-aria-CalendarHeading");
+      expect(heading.textContent).toMatch(/^[A-Z][a-z]+ \d{4}$/);
+      const canvasHeading = h.workspace.root.canvasInputs.get(
+        heading.getAttribute("data-catalog-id")!,
+      );
+      expect(canvasHeading?.bindingId).toBe("calendarheading");
+      expect(canvasHeading?.props.children).toBe(heading.textContent);
+      expect(within(toolbar).queryByRole("dialog")).toBeNull();
+      expect(
+        within(toolbar).queryByRole("button", { name: heading.textContent! }),
+      ).toBeNull();
+      fireEvent.click(within(toolbar).getByRole("button", { name: /Week/ }));
+      fireEvent.click(await h.view.findByRole("option", { name: "Month" }));
+      await waitFor(() =>
         expect(
-          toolbar.compareDocumentPosition(grid) &
-            Node.DOCUMENT_POSITION_FOLLOWING,
-        ).toBeTruthy();
-        expect(
-          within(grid).queryByRole("button", { name: "Today" }),
-        ).toBeNull();
-        expect(
-          within(toolbar).getByRole("button", { name: "Today" }),
-        ).toBeTruthy();
-        const today = within(toolbar).getByRole("button", { name: "Today" });
-        const canvasToday = h.workspace.root.canvasInputs.get(
-          today.getAttribute("data-catalog-id")!,
-        );
-        // (S2 Toolbar = action group — its buttons are ActionButtons, 2026-12-04.)
-        expect(canvasToday?.bindingId).toBe("actionbutton");
-        const todayTarget = h.workspace.itemOfRecord(canvasToday!.id)?.target;
-        expect(todayTarget?.kind).toBe("descendant");
-        act(() => {
-          h.workspace.execute(
-            setFields({
-              targets: [todayTarget!],
-              props: { label: { kind: "set", value: "Jump to today" } },
-            }),
-          );
-          h.flush();
-        });
-        await within(toolbar).findByRole("button", { name: "Jump to today" });
-        const labelId = within(toolbar)
-          .getByText("Jump to today")
-          .getAttribute("data-catalog-id")!;
-        expect(h.workspace.root.canvasInputs.get(labelId)?.props.children).toBe(
-          "Jump to today",
-        );
-        expect(within(grid).queryAllByRole("checkbox")).toHaveLength(0);
-        // The period is a Calendar's header (사용자 결정 2026-12-03): previous · heading · next in
-        // its heading group, the heading the Gantt's period — no date popover button.
-        const month = toolbar.querySelector<HTMLElement>("header > .month")!;
-        expect([...month.children].map((part) => part.tagName)).toEqual([
-          "BUTTON",
-          "H2",
-          "BUTTON",
-        ]);
-        expect(
-          within(month).getByRole("button", { name: "Previous period" }),
-        ).toBe(month.firstElementChild);
-        expect(within(month).getByRole("button", { name: "Next period" })).toBe(
-          month.lastElementChild,
-        );
-        const heading = within(month).getByRole("heading");
-        expect(heading.className).toBe("react-aria-CalendarHeading");
-        expect(heading.textContent).toMatch(/^[A-Z][a-z]+ \d{4}$/);
-        const canvasHeading = h.workspace.root.canvasInputs.get(
-          heading.getAttribute("data-catalog-id")!,
-        );
-        expect(canvasHeading?.bindingId).toBe("calendarheading");
-        expect(canvasHeading?.props.children).toBe(heading.textContent);
-        expect(within(toolbar).queryByRole("dialog")).toBeNull();
-        expect(
-          within(toolbar).queryByRole("button", { name: heading.textContent! }),
-        ).toBeNull();
-        fireEvent.click(within(toolbar).getByRole("button", { name: /Week/ }));
-        fireEvent.click(await h.view.findByRole("option", { name: "Month" }));
-        await waitFor(() =>
-          expect(
-            JSON.parse(String(table().props.catalogTimelineSource)).scale,
-          ).toBe("month"),
-        );
-      } finally {
-        h.view.unmount();
-        vi.restoreAllMocks();
-      }
-    },
-  );
+          JSON.parse(String(table().props.catalogTimelineSource)).scale,
+        ).toBe("month"),
+      );
+    } finally {
+      h.view.unmount();
+      vi.restoreAllMocks();
+    }
+  });
   it("시간축 열을 Text 로 바꾼 Gantt 의 기간 제목은 일반 Heading 으로 그려진다 (Calendar 밖)", async () => {
     const { h } = await openGantt(2);
     try {
@@ -601,10 +569,10 @@ describe("Collection에 연결한 Gantt", () => {
       // Without a timeline column the toolbar's parts are not projected: the heading record has
       // no period text and no Gantt mark — what a reloaded Preview · Publish draws. RAC's own
       // `CalendarHeading` throws there (no calendar state); ours is the plain Heading.
-      const record = [...h.workspace.root.domInputs.values()].find((node) =>
-        /gantt-nav__period$/.test(node.sourceId ?? ""),
+      const record = [...h.workspace.root.domInputs.values()].find(
+        (node) => node.props.slot === "title",
       )!;
-      expect(record.props).toEqual({});
+      expect(record.props).toEqual({ slot: "title" });
       const drawn = render(
         createElement(CatalogCalendarHeading, { node: record, style: {} }),
       );
@@ -644,21 +612,31 @@ describe("Collection에 연결한 Gantt", () => {
         );
         h.flush();
       });
+      // (ADR-334 — a toolbar part is the Gantt's slot.)
+      const slots: Record<string, string> = {
+        period: "title",
+        prev: "previous",
+        next: "next",
+        plus: "zoomIn",
+        minus: "zoomOut",
+      };
       const part = (
         root: { domInputs: ReadonlyMap<string, CatalogConsumerNode> },
         key: string,
       ) =>
-        [...root.domInputs.values()].find((node) =>
-          node.sourceId.endsWith(`gantt-nav__${key}`),
+        [...root.domInputs.values()].find(
+          (node) => node.props.slot === slots[key],
         )!;
       // The Preview replica takes the edit as a `put` of the Column: the Table alone was the
       // region resolved again, and the toolbar beside it kept the period of a time axis that is
       // gone (2026-12-03).
       await waitFor(() =>
-        expect(part(h.session.root!, "period").props).toEqual({}),
+        expect(part(h.session.root!, "period").props).toEqual({
+          slot: "title",
+        }),
       );
       for (const root of [h.workspace.root, h.session.root!]) {
-        expect(part(root, "period").props).toEqual({});
+        expect(part(root, "period").props).toEqual({ slot: "title" });
         // (An icon-only button's name is not the time axis' — it stays without one.)
         expect(part(root, "prev").ariaLabel).toBe("Previous period");
         expect(part(root, "next").ariaLabel).toBe("Next period");
@@ -711,7 +689,7 @@ describe("Collection에 연결한 Gantt", () => {
     }
   });
   it("폼의 쓰기·거절·재시도가 한 행과 한 변경 이벤트에 반영된다", async () => {
-    const { h, id } = await openGantt();
+    const { h, id, gantt } = await openGantt();
     try {
       const bar = await h.view.findByRole("button", { name: /Release.*50%/ });
       expect(h.view.getByRole("rowheader", { name: "Release" })).toBeTruthy();
@@ -773,8 +751,9 @@ describe("Collection에 연결한 Gantt", () => {
         } as never),
       );
 
+      // (ADR-334 §6.1 — 「일정 변경」 is the Gantt root's When.)
       act(() =>
-        h.rule(id, "onEventChange", { opcode: "toast", message: "saved" }),
+        h.rule(gantt, "onEventChange", { opcode: "toast", message: "saved" }),
       );
       const seq = h.session.editSeq();
       fireEvent.click(bar);
@@ -903,10 +882,20 @@ describe("Collection에 연결한 Gantt", () => {
     const { h, showRows, window } = await openGantt(200);
     try {
       await h.view.findByRole("button", { name: /Release.*50%/ });
-      toolbarWires.count = 0;
+      // (ADR-334 — the Gantt root's slot values: the buttons' and the scale's keep their identity,
+      //  so RAC's consumers of them do not render again.)
+      const record = [...h.session.root!.domInputs.values()].find(
+        (node) => node.ruleId === "Gantt",
+      )!;
+      const store = ganttSlotStore(h.session.root!, record.id);
+      await waitFor(() =>
+        expect(store.get().button).not.toBe(GANTT_SLOT_DEFAULTS.button),
+      );
+      const before = store.get();
       act(() => showRows(window().owner, 40, 50, 200));
       await waitFor(() => expect(window().start).toBeGreaterThan(0));
-      expect(toolbarWires.count).toBe(0);
+      expect(store.get().button).toBe(before.button);
+      expect(store.get().select).toBe(before.select);
     } finally {
       h.view.unmount();
       vi.restoreAllMocks();
@@ -1304,7 +1293,7 @@ it("표시 key가 다른 작업의 id와 겹쳐도 선택한 작업만 바뀐다
 });
 
 it("DST 두 번째 01시로 끌어도 Collection에 다른 instant를 한 번 저장한다", async () => {
-  const { h, table } = await openGantt();
+  const { h, table, gantt } = await openGantt();
   const zone = "America/New_York";
   try {
     await h.view.findByRole("button", { name: /^Release,/ });
@@ -1312,9 +1301,10 @@ it("DST 두 번째 01시로 끌어도 Collection에 다른 instant를 한 번 �
       (n) => n.ruleId === "Column" && n.props.columnKind === "timeline",
     )!;
     act(() => {
-      h.declare(column.sourceId as NodeId, {
-        axisScale: "day",
-        axisStart: "2026-11-01",
+      // (ADR-334 — the axis start values are the Gantt root's.)
+      h.declare(gantt, {
+        defaultScale: "day",
+        defaultDate: "2026-11-01",
         timeZone: zone,
       });
       h.session.updateMany(
@@ -1833,9 +1823,9 @@ it("GanttNav 의 Toolbar 속성 (size · orientation · density · quiet) 이 �
     // (Its value text is the group projection's — still the scale's name after the size step.)
     expect(trigger.textContent).toContain("Week");
     expect(
-      [...h.workspace.root.canvasInputs.values()].find((r) =>
-        r.sourceId?.endsWith("gantt-nav__scale-value"),
-      )?.props.children,
+      record(trigger)!
+        .children.map((id) => h.workspace.root.canvasInputs.get(id))
+        .find((r) => r?.bindingId === "selectvalue")?.props.children,
     ).toBe("Week");
     const triggerId = trigger.getAttribute("data-catalog-id")!;
     expect(
@@ -1897,7 +1887,7 @@ it("GanttNav 의 Toolbar 속성 (size · orientation · density · quiet) 이 �
     )!;
     const full = h.workspace.root.getGeometry([toolbarId, groupRecord.id]);
     expect(full.get(toolbarId)?.width).toBe(full.get(groupRecord.id)?.width);
-    // (…and one written on the GanttNav's origin — the project's default for the definition.)
+    // (…and removed, the copied origin width yields again.)
     act(() => {
       h.workspace.execute(
         setFields({
@@ -1914,10 +1904,9 @@ it("GanttNav 의 Toolbar 속성 (size · orientation · density · quiet) 이 �
     const unlocked = [...h.workspace.root.canvasInputs.values()].find(
       (r) => r.props.catalogGanttNavigation,
     )!;
-    const unlockedZoom = [...h.workspace.root.canvasInputs.values()].find((r) =>
-      r.sourceId?.endsWith("gantt-nav__plus"),
+    const unlockedZoom = [...h.workspace.root.canvasInputs.values()].find(
+      (r) => r.props.slot === "zoomIn",
     )!;
-    expect(unlocked.visual.width).toBe("fit-content");
     expect(
       h.workspace.root.getGeometry([unlocked.id]).get(unlocked.id)?.width,
     ).toBe(
@@ -1925,21 +1914,6 @@ it("GanttNav 의 Toolbar 속성 (size · orientation · density · quiet) 이 �
         ?.width,
     );
     act(() => h.workspace.setLibraryUnlocked(false));
-    act(() => {
-      h.workspace.execute(
-        setLibraryDefault({
-          definitionId: GANTT_NAV_ID,
-          scope: "visual",
-          key: "width",
-          write: { kind: "set", value: "100%" },
-          newId: h.workspace.newId,
-        }),
-      );
-    });
-    const origin = h.workspace.root.getGeometry([toolbarId, groupRecord.id]);
-    expect(origin.get(toolbarId)?.width).toBe(
-      origin.get(groupRecord.id)?.width,
-    );
   } finally {
     h.view.unmount();
   }
@@ -1966,7 +1940,7 @@ describe("Gantt task dialogs — catalog parts", () => {
         expect(input.getAttribute(name)).toBe(reference!.getAttribute(name));
   }
   it("Add task: picker · fields · actions · open list", async () => {
-    const { h } = await openGantt(2, "tree", false, ["TextField"]);
+    const { h } = await openGantt(2, "tree", ["TextField"]);
     try {
       const doc = within(document.body);
       // (A cold run's toolbar button is drawn before its lazy press handler — press until it opens.)
@@ -2025,7 +1999,7 @@ describe("Gantt task dialogs — catalog parts", () => {
     }
   });
   it("Edit task: fields · actions", async () => {
-    const { h } = await openGantt(1, "tree", false, ["TextField"]);
+    const { h } = await openGantt(1, "tree", ["TextField"]);
     try {
       const doc = within(document.body);
       act(() => {
@@ -2046,6 +2020,532 @@ describe("Gantt task dialogs — catalog parts", () => {
       expect(save.parentElement).toBe(close.parentElement);
     } finally {
       h.view.unmount();
+    }
+  });
+});
+
+/**
+ * ADR-334 §6.3 (G2) — two Gantts bound to different collections that share task keys: a schedule
+ * written in the first changes only its collection, and 「일정 변경」 runs once, on the first Gantt
+ * root's rule. A refused write changes nothing and runs no rule.
+ */
+it("두 Gantt 의 같은 작업 키 — 쓰기는 자기 컬렉션만, 일정 변경 When 은 그 Gantt 루트에 한 번", async () => {
+  const { h, gantt } = await openGantt(1);
+  try {
+    await h.view.findByRole("button", { name: /Release.*50%/ });
+    const workspace = h.workspace;
+    const host = {
+      graph: workspace.runtime.graph,
+      get records() {
+        return workspace.root.domInputs;
+      },
+      selection: () => workspace.session.getSnapshot().selection,
+      itemOfRecord: (id: string) => workspace.itemOfRecord(id),
+      pageContent: () => ({
+        kind: "node" as const,
+        id: "project:node:home-body" as NodeId,
+      }),
+      newId: workspace.newId,
+    };
+    const second = workspace.execute(
+      catalogPaletteInsertCommand(host, "Gantt", {})!,
+    ).plan.selectAfter![0] as NodeId;
+    const schema = [
+      { id: "key-field", key: "id", type: "string" },
+      { id: "name-field", key: "name", type: "string" },
+      { id: "begin-field", key: "begin", type: "date" },
+      { id: "end-field", key: "finish", type: "date" },
+    ];
+    const rows = [
+      {
+        id: "release",
+        name: "Release",
+        begin: "2026-11-23",
+        finish: "2026-11-26",
+      },
+    ];
+    act(() => {
+      workspace.execute(
+        catalogBindingCommand(
+          [{ kind: "node", id: second }],
+          catalogBindingRef({
+            source: "dataTable",
+            collectionId: "other-tasks",
+            name: "Other",
+            fieldMap: {
+              value: "key-field",
+              title: "name-field",
+              start: "begin-field",
+              end: "end-field",
+            },
+          })!,
+        ),
+      );
+      h.session.receive({
+        type: "CATALOG_DATA",
+        version: 1,
+        variables: [],
+        apiEndpoints: [],
+        collections: [
+          {
+            id: "project-tasks",
+            name: "Tasks",
+            useMockData: true,
+            schema: [
+              ...schema,
+              { id: "percent-field", key: "percent", type: "number" },
+            ],
+            mockData: [{ ...rows[0], percent: 50 }],
+          },
+          {
+            id: "other-tasks",
+            name: "Other",
+            useMockData: true,
+            schema,
+            mockData: rows,
+          },
+        ],
+      } as never);
+      h.rule(gantt, "onEventChange", { opcode: "toast", message: "first" });
+      h.rule(second, "onEventChange", { opcode: "toast", message: "second" });
+      h.flush();
+    });
+    const root = h.session.root!;
+    const tableOf = (ganttId: string) =>
+      [...root.domInputs.values()].find(
+        (record) =>
+          record.ruleId === "Table" &&
+          root.domInputs.get(record.parentId)?.sourceId === ganttId,
+      )!;
+    const owner = tableOf(gantt);
+    expect(tableOf(second).id).not.toBe(owner.id);
+    const scene = tableTimelineScene(owner.props, "en-US")!;
+    const bar = scene.bars.get("release")!;
+    const original = ganttDraft(bar.task, "UTC")!;
+    const after = dragGanttDraft(scene, bar, original, "move", 1, 1);
+    const binding = ganttBinding(root, owner.id, h.runtime);
+    expect(binding?.collectionId).toBe("project-tasks");
+    // A refused write: no row, no rule.
+    const write = vi.spyOn(h.session, "updateMany");
+    write.mockReturnValueOnce({ ok: false, count: 0, refused: 1 } as never);
+    act(() => {
+      saveGanttTask(
+        root,
+        owner.id,
+        h.runtime,
+        "release",
+        binding,
+        original,
+        after,
+      );
+    });
+    write.mockRestore();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(h.toasts).toEqual([]);
+    expect(h.session.collectionItems("other-tasks")[0]).toMatchObject({
+      begin: "2026-11-23",
+    });
+    // The write: the first collection only, the first root's rule once.
+    act(() => {
+      expect(
+        saveGanttTask(
+          root,
+          owner.id,
+          h.runtime,
+          "release",
+          binding,
+          original,
+          after,
+        ),
+      ).toBe(true);
+    });
+    await waitFor(() => expect(h.toasts).toEqual(["first"]));
+    expect(h.session.collectionItems("project-tasks")[0]).not.toMatchObject({
+      begin: "2026-11-23",
+    });
+    expect(h.session.collectionItems("other-tasks")[0]).toMatchObject({
+      begin: "2026-11-23",
+      finish: "2026-11-26",
+    });
+  } finally {
+    h.view.unmount();
+    vi.restoreAllMocks();
+  }
+}, 20000);
+
+// ADR-334 Phase 3 — the Gantt root gives its parts their values through RAC contexts (slot), not a
+// toolbar wrapper: a part works wherever it sits in the Gantt, outside its Table.
+describe("Gantt 루트의 slot Provider", () => {
+  it("다음 기간 버튼을 툴바 밖 Gantt 바로 아래로 옮겨도 루트의 slot 값으로 기간을 넘긴다", async () => {
+    const { h, gantt, table } = await openGantt(3);
+    try {
+      const toolbar = await h.view.findByRole("toolbar", {
+        name: "Gantt navigation",
+      });
+      // (A month view: the next period is another month — the heading's text changes.)
+      act(() => {
+        h.workspace.execute(
+          setFields({
+            targets: [{ kind: "node", id: gantt as NodeId }],
+            props: { defaultScale: { kind: "set", value: "month" } },
+          }),
+        );
+        h.flush();
+      });
+      const heading = () =>
+        toolbar.querySelector<HTMLElement>(".react-aria-CalendarHeading")!
+          .textContent;
+      await waitFor(() => expect(heading()).toBe("November 2026"));
+      const next = within(toolbar)
+        .getByRole("button", { name: "Next period" })
+        .getAttribute("data-catalog-id")!;
+      const target = h.workspace.itemOfRecord(next)!.target;
+      expect(target.kind).toBe("node");
+      // (Into the Gantt's parts — its origin root's `Parts` slot, beside the toolbar.)
+      const entry = h.workspace.runtime.graph.getEntry(gantt as NodeId);
+      const parts =
+        entry?.kind === "node"
+          ? entry.descendantOverrides.find(
+              (item) =>
+                item.kind === "fillSlot" &&
+                item.address.templatePath.length === 1,
+            )
+          : undefined;
+      expect(parts).toBeDefined();
+      act(() => {
+        h.workspace.execute(
+          moveNodes({
+            ids: [target.kind === "node" ? target.id : ("" as NodeId)],
+            parent: {
+              kind: "descendant",
+              ownerId: gantt as NodeId,
+              address: parts!.address,
+            },
+            newId: h.workspace.newId,
+          }),
+        );
+        h.flush();
+      });
+      const moved = await h.view.findByRole("button", { name: "Next period" });
+      expect(toolbar.contains(moved)).toBe(false);
+      const view = () =>
+        JSON.stringify(h.session.tables.tableState(table().id).timeline);
+      const before = view();
+      await waitFor(
+        () => {
+          fireEvent.click(moved);
+          expect(view()).not.toBe(before);
+        },
+        { timeout: 5000 },
+      );
+      // (The period heading is the Gantt's `title` slot: the live period, not its resolved text.)
+      await waitFor(() => expect(heading()).toBe("December 2026"));
+      // (A pan — a view-only write: no resolve — moves the heading through the slot alone; the
+      //  record keeps the projected period.)
+      const timeline = h.session.tables.tableState(table().id).timeline!;
+      act(() => {
+        h.session.tables.setTableState(table().id, {
+          timeline: { ...timeline, offset: 31 * 86_400_000 },
+        });
+      });
+      await waitFor(() => expect(heading()).toBe("January 2027"));
+      const headingRecord = toolbar
+        .querySelector(".react-aria-CalendarHeading")!
+        .getAttribute("data-catalog-id")!;
+      expect(h.session.root!.domInputs.get(headingRecord)?.props.children).toBe(
+        "December 2026",
+      );
+      // (Canvas names the moved button too — the resolver's projection covers the Gantt's parts.)
+      expect(
+        h.workspace.root.domInputs.get(moved.getAttribute("data-catalog-id")!)
+          ?.ariaLabel,
+      ).toBe("Next period");
+    } finally {
+      h.view.unmount();
+      vi.restoreAllMocks();
+    }
+  });
+  it("scale Select 는 루트 보기를 보인다 — 루트 시작값 · 바깥 쓰기 · 고르기 한 번", async () => {
+    const { h, gantt, table } = await openGantt(3);
+    try {
+      const toolbar = await h.view.findByRole("toolbar", {
+        name: "Gantt navigation",
+      });
+      act(() => {
+        h.workspace.execute(
+          setFields({
+            targets: [{ kind: "node", id: gantt as NodeId }],
+            props: { defaultScale: { kind: "set", value: "month" } },
+          }),
+        );
+        h.flush();
+      });
+      await within(toolbar).findByRole("button", { name: /Month/ });
+      act(() => {
+        h.session.tables.setTableState(table().id, {
+          timeline: {
+            scale: "week",
+            start: "2026-11-23",
+            end: "2026-11-29",
+            zoom: 1,
+          },
+        });
+        h.flush();
+      });
+      await within(toolbar).findByRole("button", { name: /Week/ });
+      // (A restore — the remembered month view written back — shows again.)
+      act(() => {
+        h.session.tables.setTableState(table().id, {
+          timeline: {
+            scale: "month",
+            start: "2026-11-01",
+            end: "2026-12-01",
+            zoom: 1,
+          },
+        });
+        h.flush();
+      });
+      await within(toolbar).findByRole("button", { name: /Month/ });
+      act(() => {
+        h.session.tables.setTableState(table().id, {
+          timeline: {
+            scale: "week",
+            start: "2026-11-23",
+            end: "2026-11-29",
+            zoom: 1,
+          },
+        });
+        h.flush();
+      });
+      await within(toolbar).findByRole("button", { name: /Week/ });
+      const writes = vi.spyOn(h.session.tables, "setTableState");
+      fireEvent.click(within(toolbar).getByRole("button", { name: /Week/ }));
+      fireEvent.click(await h.view.findByRole("option", { name: "Day" }));
+      await within(toolbar).findByRole("button", { name: /Day/ });
+      expect(
+        JSON.parse(String(table().props.catalogTimelineSource)).scale,
+      ).toBe("day");
+      expect(writes).toHaveBeenCalledTimes(1);
+    } finally {
+      h.view.unmount();
+      vi.restoreAllMocks();
+    }
+  });
+  it("「zoomControl」 을 숨기면 Canvas 와 Preview 모두 확대 · 축소 버튼이 없다", async () => {
+    const { h, gantt } = await openGantt(3);
+    try {
+      const toolbar = await h.view.findByRole("toolbar", {
+        name: "Gantt navigation",
+      });
+      await within(toolbar).findByRole("button", { name: "Zoom in" });
+      act(() => {
+        h.workspace.execute(
+          setFields({
+            targets: [{ kind: "node", id: gantt as NodeId }],
+            props: {
+              hiddenFeatures: { kind: "set", value: ["zoomControl"] },
+            },
+          }),
+        );
+        h.flush();
+      });
+      await waitFor(() =>
+        expect(
+          within(toolbar).queryByRole("button", { name: "Zoom in" }),
+        ).toBeNull(),
+      );
+      expect(
+        within(toolbar).queryByRole("button", { name: "Zoom out" }),
+      ).toBeNull();
+      expect(
+        within(toolbar).getByRole("button", { name: "Today" }),
+      ).toBeTruthy();
+      const canvas = [...h.workspace.root.canvasInputs.values()];
+      expect(
+        canvas.filter((record) =>
+          ["zoomIn", "zoomOut"].includes(String(record.props.slot)),
+        ),
+      ).toEqual([]);
+    } finally {
+      h.view.unmount();
+      vi.restoreAllMocks();
+    }
+  });
+  for (const definitionId of [GANTT_ID, GANTT_TABLE_ID] as const)
+    it(`Unlock 한 원본 (${definitionId}) 에서도 작업 추가 · 편집 대화상자가 열린다`, async () => {
+      const { h } = await openGantt(1, "tree", ["TextField"]);
+      try {
+        act(() => {
+          h.workspace.execute(
+            unlockOrigin({ definitionId, newId: h.workspace.newId }),
+          );
+          h.flush();
+        });
+        const doc = within(document.body);
+        await waitFor(
+          () => {
+            fireEvent.click(
+              doc.getAllByRole("button", { name: "Add task" })[0]!,
+            );
+            expect(doc.getByRole("dialog", { name: "Add task" })).toBeTruthy();
+          },
+          { timeout: 5000 },
+        );
+        const dialog = doc.getByRole("dialog", { name: "Add task" });
+        expect(
+          within(dialog).getByRole("button", { name: /Parent task/ }),
+        ).toBeTruthy();
+        fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+        await waitFor(() =>
+          expect(doc.queryByRole("dialog", { name: "Add task" })).toBeNull(),
+        );
+        // (The task editor: a bar's press opens the Gantt root's editor part.)
+        act(() => {
+          h.session.updateMany("project-tasks", [
+            {
+              key: "release",
+              fields: { begin: "2026-11-23", finish: "2026-11-25" },
+            },
+          ]);
+        });
+        fireEvent.click(await doc.findByRole("button", { name: /^Release,/ }));
+        const editor = await doc.findByRole("dialog", { name: "Release" });
+        expect(
+          within(editor).getByRole("button", { name: "Save" }),
+        ).toBeTruthy();
+      } finally {
+        h.view.unmount();
+        vi.restoreAllMocks();
+      }
+    });
+});
+
+/**
+ * ADR-334 §6.3 (G3) — resource rows on the Gantt's own Table, read from the tree: a locked origin
+ * and an unlocked one (the Gantt origin, the Table origin) give the same two resource rows with
+ * the same task store keys, and a row move (Ops before Studio) holds — written, cleared, and
+ * restored from the remembered view. A palette Table bound to the same tasks shows three rows.
+ */
+describe("Gantt 리소스 행 — 잠긴 원본과 Unlock 원본", () => {
+  const RESOURCES = [
+    ["gantt-resource:Studio", ["release", "r1"]],
+    ["gantt-resource:Ops", ["r0"]],
+  ];
+  for (const definitionId of [undefined, GANTT_ID, GANTT_TABLE_ID] as const)
+    it(`리소스 2행 · 작업 키 · Ops 먼저 이동이 보기 복원 뒤에도 같다 (${definitionId ?? "잠김"})`, async () => {
+      const { h, table, remembered } = await openGantt(3, "resource");
+      try {
+        await waitFor(() =>
+          expect(
+            JSON.parse(String(table()?.props.catalogTimelineSource ?? "{}"))
+              .rows?.length,
+          ).toBe(2),
+        );
+        if (definitionId)
+          act(() => {
+            h.workspace.execute(
+              unlockOrigin({ definitionId, newId: h.workspace.newId }),
+            );
+            h.flush();
+          });
+        const rows = () =>
+          (
+            JSON.parse(String(table().props.catalogTimelineSource)).rows as {
+              key: string;
+              events?: { key: string; storeKey?: string }[];
+            }[]
+          ).map((row) => [
+            row.key,
+            (row.events ?? []).map((event) => event.storeKey ?? event.key),
+          ]);
+        expect(rows()).toEqual(RESOURCES);
+        const axis = h.session.tables.tableState(table().id).timeline ?? {
+          scale: "week" as const,
+          start: "2026-11-23",
+          end: "2026-11-29",
+          zoom: 1,
+        };
+        const moved = {
+          ...axis,
+          moves: [
+            { key: "gantt-resource:Ops", before: "gantt-resource:Studio" },
+          ],
+        };
+        act(() => {
+          h.session.tables.setTableState(table().id, { timeline: moved });
+          h.flush();
+        });
+        await waitFor(() => expect(rows()).toEqual([...RESOURCES].reverse()));
+        const saved = [...remembered.values()]
+          .map((value) => JSON.parse(value)[table().id]?.timeline)
+          .find((timeline) => timeline?.moves?.length);
+        expect(saved?.moves).toEqual(moved.moves);
+        act(() => {
+          h.session.tables.setTableState(table().id, {
+            timeline: { ...axis, moves: [] },
+          });
+          h.flush();
+        });
+        await waitFor(() => expect(rows()).toEqual(RESOURCES));
+        act(() => {
+          h.session.tables.setTableState(table().id, { timeline: saved });
+          h.flush();
+        });
+        await waitFor(() => expect(rows()).toEqual([...RESOURCES].reverse()));
+      } finally {
+        h.view.unmount();
+        vi.restoreAllMocks();
+      }
+    });
+  it("같은 작업을 연결한 팔레트 Table 은 작업 3행이다 (대조군)", async () => {
+    const { h } = await openGantt(3, "resource");
+    try {
+      const workspace = h.workspace;
+      const host = {
+        graph: workspace.runtime.graph,
+        get records() {
+          return workspace.root.domInputs;
+        },
+        // (Nothing selected: the Table goes to the page, not into the Gantt.)
+        selection: () => [] as never,
+        itemOfRecord: (id: string) => workspace.itemOfRecord(id),
+        pageContent: () => ({
+          kind: "node" as const,
+          id: "project:node:home-body" as NodeId,
+        }),
+        newId: workspace.newId,
+      };
+      act(() => {
+        const plain = workspace.execute(
+          catalogPaletteInsertCommand(host, "Table", {})!,
+        ).plan.selectAfter![0] as NodeId;
+        workspace.execute(
+          catalogBindingCommand(
+            [{ kind: "node", id: plain }],
+            catalogBindingRef({
+              source: "dataTable",
+              collectionId: "project-tasks",
+              name: "Tasks",
+              fieldMap: { value: "key-field" },
+            })!,
+          ),
+        );
+        h.flush();
+      });
+      await waitFor(() => {
+        const plainGrid = h.view
+          .getAllByRole("grid")
+          .find((grid) => !grid.closest(".react-aria-Gantt"));
+        expect(plainGrid).toBeDefined();
+        expect(
+          within(plainGrid!)
+            .getAllByRole("row")
+            .filter((row) => !row.querySelector('[role="columnheader"]')),
+        ).toHaveLength(3);
+      });
+    } finally {
+      h.view.unmount();
+      vi.restoreAllMocks();
     }
   });
 });

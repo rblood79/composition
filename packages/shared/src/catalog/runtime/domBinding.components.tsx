@@ -2,7 +2,6 @@ import { TableMenuOrigins } from "./tableMenuOrigin.components";
 import { tableMenuKinds } from "../document/tableActionOrigins";
 import { catalogOwnedPartSource } from "../document/originFork";
 import { openedGanttEditor, isGanttEditor } from "./ganttDialogSurface";
-import { catalogRowDisplay } from "../document/types";
 import { CATALOG_SKELETON_INERT } from "./skeletonContext";
 import { CatalogImageCoordinator } from "./imageCoordinator.components";
 import {
@@ -86,7 +85,7 @@ function withVirtualizer(
 ): ReactElement | null {
   if (!element) return element;
   const source = root.runtime.graph.getEntry(record.sourceId as never);
-  if (source?.kind !== "node" || catalogRowDisplay(source)?.mode !== "virtual")
+  if (source?.kind !== "node" || source.rowDisplay?.mode !== "virtual")
     return element;
   return createElement(
     Suspense,
@@ -289,6 +288,16 @@ export function CatalogCalendarHeading({
   // own reads the state and throws without one.
   const calendar = useContext(RAC.CalendarStateContext);
   const range = useContext(RAC.RangeCalendarStateContext);
+  // (ADR-334 — a Gantt's period heading takes the Gantt's `title` slot: its live period. Its own
+  //  text — the resolver's, the Canvas' — would win over the context, so it is the fallback.)
+  const slots = (
+    useContext(RAC.HeadingContext) as {
+      slots?: Record<string, { children?: unknown }>;
+    } | null
+  )?.slots;
+  const period = node.props.catalogGanttPeriodLabel
+    ? slots?.title?.children
+    : undefined;
   if (!calendar && !range)
     return createElement(
       RAC.Heading,
@@ -298,7 +307,11 @@ export function CatalogCalendarHeading({
         level: 2,
         style,
       } as RAC.HeadingProps,
-      typeof node.props.children === "string" ? node.props.children : "",
+      typeof period === "string"
+        ? period
+        : typeof node.props.children === "string"
+          ? node.props.children
+          : "",
     );
   return createElement(RAC.CalendarHeading, {
     "data-catalog-id": node.id,
@@ -559,12 +572,7 @@ export const CatalogDomNode = memo(function CatalogDomNode({
       : null;
   context.onNodeRender?.(id);
   const override = runtime?.overrideOf(id);
-  const { rendered: overridden, styleOverride } = withOverride(
-    node,
-    node.props.catalogGanttPeriodLabel && context.ganttPeriodLabel
-      ? { children: context.ganttPeriodLabel, ...override }
-      : override,
-  );
+  const { rendered: overridden, styleOverride } = withOverride(node, override);
   // ADR-281 Decision 3 — the flags a page root · frame passes down (ORed into the receiver's props).
   const inheritedProps = catalogInheritedFlags(
     overridden.props,

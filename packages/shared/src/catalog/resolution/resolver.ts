@@ -1,18 +1,12 @@
 import { presentWithGiven } from "./positions";
 import { catalogPartSource } from "../document/originFork";
+import { GANTT_TASK_TEMPLATE } from "../document/ganttOrigins";
 import {
   EVENT_DAY_LIST_DEFINITION,
   EVENT_EDITOR_DEFINITION,
 } from "../document/dialogIdentity";
 import {
-  GANTT_GROUP_ID,
-  GANTT_GROUP_TEMPLATE,
-  GANTT_NAV_TEMPLATE,
-  GANTT_VIEW_ID,
-  GANTT_TASK_TEMPLATE,
-} from "../document/ganttOrigins";
-import {
-  legacyGanttGroup,
+  ganttAddTaskNode,
   ganttNavigationProps,
   projectGanttNav,
 } from "./ganttGroup";
@@ -2956,6 +2950,29 @@ export function resolveCatalogNode(
    * a group's size reaches its items, an item's its label). The owner wins over the child's own
    * value, like the old `override: true` propagation; a size the child does not offer stays out.
    */
+  /** ADR-334 — the props of the Gantt a part sits straight in (its Toolbar · Table), if any. */
+  const ganttParentProps = (
+    parent: ParentContext | undefined,
+  ): Props | undefined => {
+    // (A placed Gantt is an origin instance: its own context is the collapsed one its parts sit in
+    //  — its definition is the Gantt origin, its props the resolved root's.)
+    for (let at = parent; at; at = at.collapsed ? at.parent : undefined)
+      if (lookupDefinition(at.definitionId).name === "Gantt") return at.props;
+    return undefined;
+  };
+  /** A Toolbar straight in a Gantt — the Gantt's navigation (its controls are the Gantt's slots). */
+  const isGanttToolbar = (
+    definitionId: DefinitionId,
+    parent: ParentContext | undefined,
+  ): boolean =>
+    lookupDefinition(definitionId).name === "Toolbar" &&
+    !!ganttParentProps(parent);
+  /** Whether a context is inside a Gantt (its Table's cells read the Gantt's date roles). */
+  const insideGantt = (context: ParentContext | undefined): boolean => {
+    for (let at = context; at; at = at.parent)
+      if (lookupDefinition(at.definitionId).name === "Gantt") return true;
+    return false;
+  };
   const applyOwnerSize = (
     definitionId: DefinitionId,
     props: Props,
@@ -3325,20 +3342,6 @@ export function resolveCatalogNode(
     const origin = graph.definitionOfTemplateRoot(args[0].id);
     if (!origin?.startsWith("lib:")) {
       const resolved = resolveOwnedNode(...args);
-      if (resolved && args[0].definitionId === GANTT_VIEW_ID) {
-        const parentId = graph.ownerOf(args[0].id);
-        const parent = parentId && graph.getEntry(parentId);
-        if (!(
-          parent &&
-          parent.kind === "node" &&
-          parent.definitionId === GANTT_GROUP_ID
-        )) {
-          const nav = projectTemplate(args[0], GANTT_NAV_TEMPLATE, args[1], [
-            GANTT_NAV_TEMPLATE,
-          ]);
-          return legacyGanttGroup(resolved, nav, library, siteLanguage);
-        }
-      }
       return resolved;
     }
     const outer = ownedForkBindings;
@@ -3578,13 +3581,7 @@ export function resolveCatalogNode(
         (role === "title" || role === "start" || role === "end") &&
         ownedRow.dateAxis &&
         role in ownedRow.dateAxis &&
-        instancePath.some((id) => {
-          const parent = graph.getEntry(id as NodeId);
-          return (
-            parent?.kind === "node" &&
-            parent.definitionId === "lib:definition:origin-component-gantt"
-          );
-        })
+        insideGantt(parent)
       )
         props.children = tableCellText(ownedRow.dateAxis[role]);
     }
@@ -3646,6 +3643,9 @@ export function resolveCatalogNode(
       ]),
     );
     applyOwnerSize(node.definitionId, props, parent);
+    const ownedGanttToolbar = isGanttToolbar(node.definitionId, parent);
+    if (ownedGanttToolbar)
+      Object.assign(props, ganttNavigationProps(siteLanguage));
     applyOwnerDensity(node.definitionId, props, parent);
     applyOwnerOverflowMode(node.definitionId, props, parent);
     applyColumnMenu(node.definitionId, props, parent, node.children);
@@ -3674,6 +3674,14 @@ export function resolveCatalogNode(
       applyLayoutWrites(layout, layer.layout);
       applyLayoutWrites(ownLayout, layer.layout);
     }
+    // (A vertical Gantt toolbar stands at the Gantt's start — the template-path rule below.)
+    if (
+      ownedGanttToolbar &&
+      props.orientation === "vertical" &&
+      visual.width === undefined &&
+      layout.alignSelf === undefined
+    )
+      layout.alignSelf = "flex-start";
     finishLineHeight(visual);
     const self: ParentContext = {
       definitionId: node.definitionId,
@@ -3878,6 +3886,7 @@ export function resolveCatalogNode(
                 mergeKeys,
                 props.isStriped === true,
                 headerState?.timeline?.moves,
+                !!ganttParentProps(parent),
               )
             : undefined;
         timelineTableRows = table;
@@ -3984,10 +3993,10 @@ export function resolveCatalogNode(
         }
       }
       canvasTreeColumn = outerTreeColumn;
+      // (ADR-334 — a Gantt's Table reads its axis from the Gantt root.)
+      const ganttAxis = ganttParentProps(parent);
       const taskTemplate =
-        node.definitionId === GANTT_VIEW_ID &&
-        !nodeBinding &&
-        ownTableState?.ganttTasks?.length
+        ganttAxis && !nodeBinding && ownTableState?.ganttTasks?.length
           ? projectTemplate(node, GANTT_TASK_TEMPLATE, instancePath, [
               GANTT_TASK_TEMPLATE,
             ])
@@ -4049,17 +4058,15 @@ export function resolveCatalogNode(
                     );
                   }
                 : undefined,
+              ganttAxis,
             )
           : finished;
       if (projectedBody) {
-        const hasDialogOwner =
-          bodyType === "Table" ||
-          bodyType === "EventCalendar" ||
-          catalogPartSource(library, projectedBody.sourceId) ===
-            GANTT_NAV_TEMPLATE;
+        // (The projection keeps a body that holds no dialog — a Table · EventCalendar · Gantt, or
+        //  the Gantt's add-task trigger's parent, ADR-334.)
         push(
           children,
-          hasDialogOwner && dialogProjection
+          dialogProjection
             ? dialogProjection(
                 graph,
                 node,
@@ -4314,6 +4321,8 @@ export function resolveCatalogNode(
     /** ADR-317 Phase 5 — the Table's 「Striped rows」. */
     striped = false,
     moves?: import("../runtime/tableState").GanttRowMove[],
+    /** ADR-334 — a Gantt's Table: its resources group the tasks before a window cuts. */
+    ganttRows = false,
   ): BoundTableRows => {
     const variableSort = (rowSet as { view?: CatalogViewResultMeta }).view
       ?.sort;
@@ -4353,8 +4362,7 @@ export function resolveCatalogNode(
     //  되지않는다」.)
     const fixed = typeof height === "number" && !!rowSample;
     // (ADR-315 Phase 6 — over every row in the order shown: before a box height · a window cuts.)
-    if (rootId === "lib:template:component-gantt")
-      ordered = orderGanttTree(ganttResourceRows(ordered), moves);
+    if (ganttRows) ordered = orderGanttTree(ganttResourceRows(ordered), moves);
     ordered = catalogMergedRows(ordered, mergeKeys);
     // (ADR-317 Phase 5 — over every row in the order shown too: a window keeps each row's.)
     if (striped) ordered = catalogStripedRows(ordered);
@@ -4755,19 +4763,14 @@ export function resolveCatalogNode(
           )
         )
           return undefined;
-      } else if (
-        tableChildren &&
-        (key === "timelineColumn" || key === "filterColumn")
-      ) {
-        // Table의 두 자리 모두 Header 다음에 온다. 이미 투영한 열의 instance 설정을 읽는다.
+      } else if (tableChildren && key === "filterColumn") {
+        // Table의 필터 자리는 Header 다음에 온다. 이미 투영한 열의 instance 설정을 읽는다.
         const header = tableChildren.find(
           (child) =>
             lookupDefinition(child.definitionId).name === "TableHeader",
         );
-        const shown = header?.children.some((column) =>
-          key === "timelineColumn"
-            ? column.props.columnKind === "timeline"
-            : column.props.allowsFiltering === true,
+        const shown = header?.children.some(
+          (column) => column.props.allowsFiltering === true,
         );
         if (!shown) return undefined;
       } else if (String((presence && presenceOf(presence)[key]) ?? "") === "") {
@@ -4805,11 +4808,8 @@ export function resolveCatalogNode(
           : template.props,
       );
     else applyValues(props, catalogTemplateProps(template, siteLanguage));
-    const controlSource = catalogPartSource(library, templateId);
-    if (controlSource === GANTT_NAV_TEMPLATE) {
-      Object.assign(props, ganttNavigationProps(siteLanguage));
-    } else if (controlSource === GANTT_GROUP_TEMPLATE)
-      props["aria-label"] = "Gantt";
+    const ganttToolbar = isGanttToolbar(template.definitionId, parent);
+    if (ganttToolbar) Object.assign(props, ganttNavigationProps(siteLanguage));
     if (libraryPatch?.props) applyValues(props, libraryPatch.props);
     if (bindings) {
       for (const key of Object.keys(template.props))
@@ -5052,34 +5052,18 @@ export function resolveCatalogNode(
     if (patch?.visual) applyWrites(visual, patch.visual);
     for (const layer of patchLayers)
       if (layer.visual) applyWrites(visual, layer.visual);
-    // (A vertical GanttNav is as wide as its buttons — S2's vertical action group fills its
-    //  buttons to the group's width, and the template's full-width toolbar made each icon-only
-    //  −·+ a square of the Gantt's width: Codex 종료 리뷰 2026-12-04. Decided here, where every
-    //  resolve of the record passes. Only the template's own width yields: a width written on the
-    //  origin, the library, the instance or a path patch — at any breakpoint — stays.)
+    // (A vertical Gantt toolbar is as wide as its buttons — S2's vertical action group fills its
+    //  buttons to the group's width, and the Gantt's stretch made each icon-only −·+ a square of
+    //  the Gantt's width: Codex 종료 리뷰 2026-12-04. The toolbar has no width of its own — a
+    //  horizontal one fills the Gantt by its stretch; a vertical one stands at its start. A width
+    //  or self alignment the author writes stays.)
     if (
-      controlSource === GANTT_NAV_TEMPLATE &&
+      ganttToolbar &&
       props.orientation === "vertical" &&
-      ![
-        originOverride?.visual,
-        libraryPatch?.visual,
-        root?.visual,
-        patch?.visual,
-        ...patchLayers.map((layer) => layer.visual),
-        // (An unlocked project copy of the template: its breakpoint layers, and a base width
-        //  other than the library's `100%`.)
-        ...("kind" in template
-          ? [
-              template.visual.width?.kind === "set" &&
-              template.visual.width.value === "100%"
-                ? undefined
-                : template.visual,
-              ...templateLayers.map((layer) => layer.visual),
-            ]
-          : []),
-      ].some((written) => written?.width !== undefined)
+      visual.width === undefined &&
+      layout.alignSelf === undefined
     )
-      visual.width = "fit-content";
+      layout.alignSelf = "flex-start";
     finishLineHeight(visual);
     // This position's fills: a path patch's, else the owning instance's (template root), else the
     // template node's own — the output fields below and a nested instance's root read the same.
@@ -5646,7 +5630,8 @@ export function resolveCatalogNode(
       ...receivedStateRules,
       patch?.stateRules,
     ]);
-    return {
+    const gantt = templateTypeName(templateId) === "Gantt";
+    const resolvedTemplate: ResolvedCatalogNode = {
       sourceId: templateId,
       instancePath,
       definitionId: template.definitionId,
@@ -5679,11 +5664,44 @@ export function resolveCatalogNode(
       catalogGrowsWithRows(visual, sizing)
         ? { rowCount: rowCountOf(rowSet), rowsShown: rowsShownOf(rowSet) }
         : {}),
-      children:
-        controlSource === GANTT_GROUP_TEMPLATE
-          ? projectGanttNav(children, library, siteLanguage)
-          : children,
+      children: gantt
+        ? projectGanttNav(children, graph, siteLanguage)
+        : children,
     };
+    if (!gantt || !dialogProjection) return resolvedTemplate;
+    const typeOf = (value: ResolvedCatalogNode) =>
+      lookupDefinition(value.definitionId).name;
+    const projectDialogs = (body: ResolvedCatalogNode) =>
+      dialogProjection(
+        graph,
+        owner,
+        body,
+        typeOf,
+        headerColumnsOf,
+        siteLanguage,
+        undefined,
+        tokenMode,
+      );
+    // (ADR-334 × 332 — the add-task trigger is a part of the Gantt wherever it sits outside its
+    //  Table: the part that holds it is projected too — a saved Open shows a new task. The Table's
+    //  own dialogs are its own.)
+    const withAddTask = (node: ResolvedCatalogNode): ResolvedCatalogNode => {
+      if (typeOf(node) === "Table") return node;
+      const children = node.children.map(withAddTask);
+      const next = children.some((child, i) => child !== node.children[i])
+        ? { ...node, children }
+        : node;
+      return next.children.some((child) => ganttAddTaskNode(graph, child))
+        ? projectDialogs(next)
+        : next;
+    };
+    const parts = resolvedTemplate.children.map(withAddTask);
+    // (ADR-334 — the Gantt root owns the task editor: an Open editor shows its first task.)
+    return projectDialogs(
+      parts.some((part, i) => part !== resolvedTemplate.children[i])
+        ? { ...resolvedTemplate, children: parts }
+        : resolvedTemplate,
+    );
   };
   const resolved = resolveOwned(source, [source.id]);
   if (!resolved) throw new CatalogValidationError("NODE_DISABLED", id);

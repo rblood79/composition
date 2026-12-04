@@ -14,7 +14,6 @@ import type {
   ProjectVariableEntry,
 } from "../../../../../packages/shared/src/catalog/document/types";
 import {
-  catalogRowDisplay,
   catalogRowDisplaySize,
   type NodeId,
 } from "../../../../../packages/shared/src/catalog/document/types";
@@ -139,8 +138,8 @@ export function catalogBuilderBoundRows(
 ): CatalogBoundRows | undefined {
   const tables = catalogCollectionTables(reader);
   const owner = ownerId ? reader.getEntry(ownerId) : undefined;
-  // (The display as the Preview reads it — a Gantt view is virtual by default, `catalogRowDisplay`.)
-  const display = owner?.kind === "node" ? catalogRowDisplay(owner) : undefined;
+  // (The display as the Preview reads it — a Gantt's Table is virtual by default, `rowDisplay`.)
+  const display = owner?.kind === "node" ? owner.rowDisplay : undefined;
   const levels =
     owner?.kind === "node" && kind !== "records"
       ? cascaderLevelsRead(reader, owner, binding, tables)

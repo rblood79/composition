@@ -28,9 +28,11 @@ export function openGanttDialog(
   runtime: CatalogDomRuntime | undefined,
   target: GanttDialogTarget,
 ) {
-  const surface = root.domInputs
-    .get(owner)
-    ?.children.map((id) => root.domInputs.get(id))
+  // (ADR-334 — the editor is the Gantt root's part, the Table's sibling.)
+  const table = root.domInputs.get(owner);
+  const gantt = table && root.domInputs.get(table.parentId);
+  const surface = gantt?.children
+    .map((id) => root.domInputs.get(id))
     .find((child) => isGanttEditor(root, child));
   if (!surface || !runtime?.setRuntimeProps) return false;
   let open = targets.get(runtime);

@@ -1,11 +1,7 @@
-import { catalogPartSource } from "../document/originFork";
-import type { CatalogLibrary } from "../document/types";
-import {
-  GANTT_GROUP_PARTS,
-  GANTT_NAV_ID,
-  GANTT_VIEW_ID,
-  ganttNavPart,
-} from "../document/ganttOrigins";
+import type {
+  CatalogReader,
+  LibraryTemplateId,
+} from "../document/types";
 import { ganttNavWords } from "../document/ganttNavLabels";
 import {
   ganttAxisAnchor,
@@ -46,22 +42,76 @@ function ganttAxisText(source: TimelineTableSource, locale: string) {
   return { scale, period };
 }
 
-/** Resolve the toolbar's data-dependent parts before Canvas and DOM consume the same tree. */
+/**
+ * ADR-334 — the RAC `slot` a Gantt toolbar part is linked by (`slot` on the Gantt's Button ·
+ * Heading · Select contexts): its template id no longer names it.
+ */
+export function ganttSlotOf(node: {
+  readonly props: Readonly<Record<string, unknown>>;
+}): string | undefined {
+  const slot = node.props.slot;
+  return typeof slot === "string" ? slot : undefined;
+}
+
+/** The `addTask` button's DialogTrigger (the toolbar's add-task part — 332's dialog opener). */
+export function ganttAddTaskTrigger<
+  T extends { readonly props: Readonly<Record<string, unknown>> },
+>(node: T, children: readonly T[]): boolean {
+  return children.some((child) => ganttSlotOf(child) === "addTask");
+}
+
+/**
+ * The add-task trigger of a resolved node — by its resolved children, or (a re-resolve of the
+ * trigger alone leaves them out) by the children its source authors: a library template's, a
+ * project node's (an owned · unlocked copy).
+ */
+export function ganttAddTaskNode(
+  reader: CatalogReader,
+  node: ResolvedCatalogNode,
+): boolean {
+  if (ganttAddTaskTrigger(node, node.children)) return true;
+  if (node.children.length) return false;
+  const authored = (id: string) =>
+    id.startsWith("lib:template:")
+      ? reader.library.templates.get(id as LibraryTemplateId)
+      : reader.getEntry(id);
+  const source = authored(node.sourceId);
+  if (!source || !("children" in source) || !("props" in source)) return false;
+  return source.children.some((id) => {
+    const child = authored(id);
+    if (!child || !("props" in child)) return false;
+    // (A document node's props are writes — `{ kind: "set", value }`; a template's are values.)
+    const slot = child.props.slot as unknown;
+    return (
+      slot === "addTask" ||
+      (typeof slot === "object" &&
+        slot !== null &&
+        (slot as { value?: unknown }).value === "addTask")
+    );
+  });
+}
+
+/**
+ * The Gantt's data-dependent toolbar values, written on the parts its slots name before Canvas and
+ * DOM consume the same tree (the DOM's Provider reads the same `ganttAxisText`).
+ */
 export function projectGanttNav(
   children: readonly ResolvedCatalogNode[],
-  library: CatalogLibrary,
+  reader: CatalogReader,
   language?: string,
 ) {
-  const view = children.find(
+  // (The Gantt's Table is an instance of its Table origin: the axis sits on the instance or on its
+  //  collapsed template root.)
+  const tablePart = children.find(
     (part) =>
-      part.definitionId === GANTT_VIEW_ID ||
-      typeof part.props.catalogTimelineSource === "string",
+      typeof part.props.catalogTimelineSource === "string" ||
+      typeof part.children[0]?.props.catalogTimelineSource === "string",
   );
-  const table = view?.props.catalogTimelineSource
-    ? view
-    : view?.children.find(
-        (part) => typeof part.props.catalogTimelineSource === "string",
-      );
+  const table =
+    tablePart &&
+    (typeof tablePart.props.catalogTimelineSource === "string"
+      ? tablePart
+      : tablePart.children[0]);
   const locale = language || "en-US";
   const words = locale.startsWith("ko") ? ganttNavWords.ko : ganttNavWords.en;
   // (A Gantt whose time axis is gone — its timeline Column made a Text one — keeps the toolbar:
@@ -72,94 +122,68 @@ export function projectGanttNav(
       ) as TimelineTableSource)
     : undefined;
   const axisText = source && ganttAxisText(source, locale);
-  function project(node: ResolvedCatalogNode): ResolvedCatalogNode {
-    const key = ganttNavPart(catalogPartSource(library, node.sourceId));
-    if (key === "scale-popover") return node;
+  const labels: Record<string, keyof typeof words> = {
+    previous: "prev",
+    next: "next",
+    zoomIn: "plus",
+    zoomOut: "minus",
+  };
+  function project(
+    node: ResolvedCatalogNode,
+    inScale = false,
+  ): ResolvedCatalogNode {
+    // (An overlay body is not the toolbar's: the scale list, the add-task dialog — its `title` is
+    //  the dialog's, RAC Dialog's own Heading slot.)
+    if (
+      node.definitionId === "lib:definition:type-Popover" ||
+      node.definitionId === "lib:definition:type-Modal"
+    )
+      return node;
+    const slot = ganttSlotOf(node);
     let props = node.props;
     // (The period heading — a Calendar's `CalendarHeading` outside a Calendar: its text is the
     //  Gantt's period, not RAC's month.)
-    if (axisText && key === "period")
+    if (axisText && slot === "title")
       props = {
         ...props,
         children: axisText.period,
         catalogGanttPeriodLabel: true,
       };
-    if (axisText && key === "scale")
-      props = { ...props, defaultValue: axisText.scale };
-    if (axisText && key === "scale-value")
+    // (The connected scale Select: the DOM's value is the Gantt's `SelectContext` — its own
+    //  running value would win over it — `catalogGanttScale`; the Canvas draws this start value.)
+    if (slot === "scale")
+      props = {
+        ...props,
+        catalogGanttScale: true,
+        ...(axisText ? { defaultValue: axisText.scale } : {}),
+      };
+    if (
+      axisText &&
+      inScale &&
+      node.definitionId === "lib:definition:type-SelectValue"
+    )
       props = { ...props, children: words[axisText.scale] };
-    const label = (["prev", "next", "plus", "minus"] as const).find(
-      (control) => control === key,
-    );
+    const label = slot ? labels[slot] : undefined;
     if (!node.children.length && props === node.props && !label) return node;
-    const children =
-      source?.readOnly && node.props.catalogGanttNavigation
-        ? node.children.filter(
-            (child) =>
-              ganttNavPart(catalogPartSource(library, child.sourceId)) !==
-              "create",
-          )
-        : node.children;
     return {
       ...node,
       props,
       ...(label && !node.ariaLabel ? { ariaLabel: words[label] } : {}),
-      children: children.map((child) => project(child)),
+      children: node.children
+        .filter(shown)
+        .map((child) => project(child, inScale || slot === "scale")),
     };
   }
-  return children.map((child) =>
-    child.definitionId === GANTT_NAV_ID || child.props.catalogGanttNavigation
-      ? project(child)
-      : child,
-  );
-}
-
-/** Older documents have an authored Gantt Table with no surrounding group. Project the
- * same library parts while keeping its record path, saved view state and override addresses. */
-export function legacyGanttGroup(
-  view: ResolvedCatalogNode,
-  nav: ResolvedCatalogNode | undefined,
-  library: CatalogLibrary,
-  language?: string,
-): ResolvedCatalogNode {
-  const [group, , , viewPart] = GANTT_GROUP_PARTS;
-  const table = view.children[0];
-  if (!table) return view;
-  const instancePath = view.instancePath;
-  const inner: ResolvedCatalogNode = {
-    ...table,
-    sizing: {},
-    visual: { ...table.visual, ...viewPart.visual },
-    layout: { ...table.layout, ...viewPart.layout, position: "relative" },
-    authoredLayout: viewPart.layout,
-  };
-  return {
-    sourceId: group.id,
-    instancePath,
-    definitionId: group.definitionId,
-    name: "Gantt",
-    props: { "aria-label": "Gantt" },
-    visual: {
-      width: table.visual.width ?? group.visual.width,
-      height: table.visual.height ?? group.visual.height,
-    },
-    sizing: table.sizing,
-    layout: { ...view.layout, ...group.layout },
-    authoredLayout: { ...view.authoredLayout, ...group.layout },
-    children: projectGanttNav(
-      [
-        ...(nav ? [nav] : []),
-        {
-          ...view,
-          sizing: {},
-          visual: viewPart.visual,
-          layout: viewPart.layout,
-          authoredLayout: viewPart.layout,
-          children: [inner, ...view.children.slice(1)],
-        },
-      ],
-      library,
-      language,
-    ),
-  };
+  // (A part the Gantt's view leaves out: the add-task trigger of a read-only Gantt, the zoom
+  //  buttons while 「zoomControl」 is hidden — gone in the Canvas and the DOM alike.)
+  const zoomHidden = source?.hidden?.includes("zoomControl") === true;
+  function shown(node: ResolvedCatalogNode) {
+    const slot = ganttSlotOf(node);
+    if (zoomHidden && (slot === "zoomIn" || slot === "zoomOut")) return false;
+    return !(source?.readOnly && ganttAddTaskNode(reader, node));
+  }
+  // (Every part of the Gantt outside its Table — wherever its toolbar's parts sit.)
+  return children
+    .filter(shown)
+    .map((child) => (child === tablePart ? child : project(child)));
 }

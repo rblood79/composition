@@ -1,11 +1,5 @@
 import { tableHasEditingForm } from "./tableEditorPresence";
 import { catalogColumnHasMenu } from "./tableColumns";
-import {
-  GANTT_VIEW_ID,
-  GANTT_GROUP_ID,
-  GANTT_GROUP_TEMPLATE,
-  GANTT_NAV_TEMPLATE,
-} from "../document/ganttIdentity";
 import type {
   CatalogReader,
   DefinitionId,
@@ -145,24 +139,6 @@ function ownedPosition(
   };
 }
 
-/** A standalone saved Gantt keeps its table identity below the same group shown by the resolver. */
-function ownedTreePosition(
-  reader: CatalogReader,
-  node: NodeEntry,
-  path: CatalogPosition["instancePath"],
-): CatalogPosition {
-  const view = ownedPosition(node, path);
-  if (node.definitionId !== GANTT_VIEW_ID) return view;
-  const parent = reader.getEntry(reader.ownerOf(node.id) ?? "");
-  return parent?.kind === "node" && parent.definitionId === GANTT_GROUP_ID
-    ? view
-    : {
-        ...view,
-        definitionId: GANTT_GROUP_ID,
-        identity: identityOf(path, GANTT_GROUP_TEMPLATE),
-      };
-}
-
 /**
  * The overrides at a template position, as the resolver layers them (ADR-260 Decision 11): the
  * owner's and those of the project template nodes on the way, the outer ones winning. `inner` is
@@ -209,7 +185,6 @@ function positionOverride(
 
 /** `presentWith` keys a Table answers from its own columns and props, not from an origin prop. */
 const TABLE_PRESENT_WITH: ReadonlySet<string> = new Set([
-  "timelineColumn",
   "filterColumn",
   "column-menu",
   "row-menu",
@@ -326,7 +301,6 @@ export function presentWithGiven(
           })
         );
       }
-      const prop = key === "timelineColumn" ? "columnKind" : "allowsFiltering";
       return (
         !!header &&
         childPositions(reader, header).some(
@@ -334,8 +308,8 @@ export function presentWithGiven(
             canvasStateValue(
               reader,
               owner.id,
-              readTargetProp(reader, column.target, prop),
-            ) === (key === "timelineColumn" ? "timeline" : true),
+              readTargetProp(reader, column.target, "allowsFiltering"),
+            ) === true,
         )
       );
     }
@@ -552,7 +526,7 @@ function templatePosition(
           inner.instancePath,
           options,
         )
-      : ownedTreePosition(reader, readNode(reader, change.replacementId), [
+      : ownedPosition(readNode(reader, change.replacementId), [
           ...instancePath,
           change.replacementId,
         ]);
@@ -615,9 +589,7 @@ export function pagePositions(
   const page = reader.getEntry(pageId);
   if (page?.kind !== "page")
     throw new CatalogValidationError("PAGE_REQUIRED", pageId);
-  return page.children.map((id) =>
-    ownedTreePosition(reader, readNode(reader, id), [id]),
-  );
+  return page.children.map((id) => ownedPosition(readNode(reader, id), [id]));
 }
 
 /**
@@ -632,9 +604,7 @@ export function definitionPositions(
   if (definition?.kind !== "definition")
     throw new CatalogValidationError("DEFINITION_REQUIRED", definitionId);
   const rootId = definition.templateRootId;
-  return rootId
-    ? [ownedTreePosition(reader, readNode(reader, rootId), [rootId])]
-    : [];
+  return rootId ? [ownedPosition(readNode(reader, rootId), [rootId])] : [];
 }
 
 /** The top position of one owned node (a derived view's root). */
@@ -654,19 +624,6 @@ export function childPositions(
   const { instancePath } = position;
   if (!position.scope) {
     const node = readNode(reader, position.sourceId);
-    if (
-      position.definitionId === GANTT_GROUP_ID &&
-      node.definitionId === GANTT_VIEW_ID
-    ) {
-      const nav = templatePosition(
-        reader,
-        { owner: node.id, path: [GANTT_NAV_TEMPLATE] },
-        instancePath,
-        options,
-      );
-      const view = ownedPosition(node, instancePath);
-      return nav ? [nav, view] : [view];
-    }
     const rootId = templateRootOf(reader, node.definitionId);
     return [
       ...(rootId
@@ -680,9 +637,7 @@ export function childPositions(
       ...node.children
         .map((id) => readNode(reader, id))
         .filter((child) => ownedPresentWithGiven(reader, child))
-        .map((child) =>
-          ownedTreePosition(reader, child, [...instancePath, child.id]),
-        ),
+        .map((child) => ownedPosition(child, [...instancePath, child.id])),
     ];
   }
   const { scope } = position;
@@ -709,9 +664,7 @@ export function childPositions(
     return change.childIds
       .map((id) => readNode(reader, id))
       .filter((child) => ownedPresentWithGiven(reader, child))
-      .map((child) =>
-        ownedTreePosition(reader, child, [...instancePath, child.id]),
-      );
+      .map((child) => ownedPosition(child, [...instancePath, child.id]));
   const template = readTemplate(reader, templateId);
   const nestedRoot = templateRootOf(reader, template.definitionId);
   const nestedPath = [...instancePath, templateId];

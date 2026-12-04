@@ -7,6 +7,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [ADR-334 Phase 1 ~ 3 — Gantt 를 전용 type 으로 · 루트 속성 · RAC slot 툴바] - 2026-12-04
+
+### Breaking Changes
+
+- **Gantt 의 문서 구조 (ADR-334, contract 98)**: 팔레트의 Gantt 가 `<Group><Toolbar/><Table/></Group>` 묶음이 아니라 type `Gantt` 하나다. 원본 셋 (묶음 · 툴바 · 보기) 은 Gantt 원본 하나로 합쳤다. 시간축 `Column` 의 Gantt 속성 14 개는 지웠고 Gantt 루트로 옮겼다. 옛 구조로 저장한 Gantt 는 옮기지 않는다 (마이그레이션 코드 0).
+
+### Changed
+
+- **루트가 속성을 갖는다**: Design 패널에서 Gantt 를 고르면 척도 · 날짜 · 확대 시작값 (`defaultScale` · `defaultDate` · `defaultZoom`) 과 기능 스위치 묶음 칸이 보인다. 데이터 연결은 Gantt 패널에 보이고 저장은 안쪽 Table 에 한다. 작업 편집기와 「일정 변경」 When 도 루트 것이다.
+- **툴바는 RAC slot 으로 이어진다**: Gantt 루트가 `ButtonContext` · `HeadingContext` · `SelectContext` 를 Table 밖 부품에 준다 (`runtime/ganttSlots.ts`). 이전 · 다음 기간 · 확대 · 축소 · 척도 Select · 기간 머리 · 작업 추가를 툴바 밖으로 옮기거나 지워도 나머지가 동작한다. 툴바 부품의 「지울 수 없음」 (`fixedPart`) 은 걷었다.
+- **Code 보기**: 페이지 코드가 `<Gantt>` 로 나온다.
+
+### Fixed
+
+- **「zoomControl」 숨김이 Canvas 에서도 적용된다**: 전에는 Preview · Publish 만 확대 · 축소 버튼을 숨겼다. 이제 resolver 가 숨겨 두 화면이 같다.
+- **저장된 Open 대화상자 (ADR-332 × 334)**: 놓은 Gantt 에서 작업 추가 대화상자를 Open 으로 저장하면 Canvas 에 새 작업 표본이 보인다. 작업 추가나 편집기 하나만 다시 풀려도 표본이 남는다 (잠긴 원본 · Unlock 한 원본 · 옮긴 작업 추가 버튼).
+  - **Why**: 작업 추가 버튼을 원본 template id 로 찾았고, 다시 풀린 노드에는 자식 · Table 이 빠져 있었다. 이제 버튼의 `addTask` slot 으로 찾고, 자식이 없으면 작성된 자식을, Table 이 없으면 그려진 record 를 읽는다.
+  - 위치: `resolution/ganttGroup.ts` `ganttAddTaskNode` · `resolution/dialogProjection.ts` · `resolution/dialogSample.ts` · `resolution/resolver.ts`
+
+### Performance
+
+- 번들 (`15e234456` 대비): Builder JS +76 B · Preview JS −2 B · Preview CSS +45 B (`Gantt.css`, 사용자 결정 5 판단으로 수용).
+
+### Tests
+
+- `adr334GanttDialogOpen` (저장된 Open — 네 경우) · `adr334GanttIdentity.static` (옛 Gantt id 실행 분기 0 — 문자열 id 포함) · 334 구조로 고친 `adr332TableSlots` · `adr301Expansion` · `codeCatalogLibrary`. G3 Gantt · Timeline 패리티 29 · live `adr334-gantt-live.mjs` 24/24 · `adr332-open-live.mjs`.
+
 ## [ADR-332 후속 수정 — 잠금 해제 원본 · 열 필터 라벨 · Cascader 연결 · Code 보기] - 2026-12-04
 
 ### Fixed

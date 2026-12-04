@@ -495,6 +495,7 @@ export const COMPONENT_TRAITS: Readonly<Record<string, ComponentTraits>> = {
     children: ["frame", "EventCalendarView", "EventCalendarEvent"],
   },
   EventCalendarView: { owners: ["EventCalendar"] },
+  Gantt: { container: "structural", families: ["freeContentHost"] },
   EventCalendarEvent: {
     families: ["staticCollectionItem"],
     owners: ["EventCalendar"],

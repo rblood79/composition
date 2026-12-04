@@ -45,13 +45,22 @@ try {
     });
   const page = await context.newPage();
   page.on("pageerror", (e) => console.error(e.message));
-  await openFixture(page, url, true);
+  // (ADR-334 — a timeline column stands only in a Gantt: no ordinary timeline Table.)
+  await openFixture(page, url);
   const slots = await page.evaluate(() => {
     const { workspace: ws } = window.__COMPOSITION_CATALOG__;
     return [...ws.root.domInputs.values()]
       .filter(
         (n) =>
           /__create$|__task-editor$|__column-filter$/.test(n.sourceId) ||
+          // (ADR-334 — a placed Gantt owns its parts (project ids): its editor is the Modal
+          //  straight in the Gantt, its add-task trigger holds the `addTask` button.)
+          (n.ruleId === "Modal" &&
+            ws.root.domInputs.get(n.parentId)?.ruleId === "Gantt") ||
+          (n.ruleId === "DialogTrigger" &&
+            n.children.some(
+              (id) => ws.root.domInputs.get(id)?.props.slot === "addTask",
+            )) ||
           (n.ruleId === "Modal" &&
             ws.root.domInputs.get(n.parentId)?.ruleId === "EventCalendar"),
       )
@@ -71,6 +80,18 @@ try {
       });
   });
   writeFileSync(out + "/slots.json", JSON.stringify(slots, null, 2));
+  // (The Gantt's two dialogs are found — a stale lookup would skip them and still pass.)
+  assert.equal(
+    slots.filter((slot) => slot.type === "DialogTrigger").length,
+    1,
+    JSON.stringify(slots),
+  );
+  assert.equal(
+    slots.filter((slot) => slot.type === "Modal" && slot.variant === "task")
+      .length,
+    1,
+    JSON.stringify(slots),
+  );
   const compareEditing = !process.argv.includes("--canvas-only");
   const compare = page.getByRole("button", {
     name: "Compare mode (Preview + Skia)",
@@ -512,7 +533,9 @@ try {
     }
   }
   writeFileSync(out + "/p5-builder.json", JSON.stringify(results, null, 2));
-  assert.equal(slots.length, 9);
+  // (ADR-334 — 8: no ordinary timeline Table's task editor; the Gantt's editor · add-task, the
+  //  EventCalendar's three, the column filter's three.)
+  assert.equal(slots.length, 8);
   for (const result of results) {
     if (result.variant === "empty") {
       assert.equal(result.unavailable, true);

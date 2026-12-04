@@ -1127,6 +1127,21 @@ const FAMILY_4_ENTRIES: ComponentCatalogEntry[] = [
     label: "event calendar",
     icon: "CalendarDays",
   }),
+  // ADR-334: Gantt — a type whose origin holds a Toolbar and a Table (`ganttOrigins.ts`).
+  primitiveEntry("Gantt", "collections", FAMILY_4_CUTOVER, {
+    category: "collections",
+    label: "Gantt",
+    icon: "ChartNoAxesGantt",
+    creationVariants: [
+      {
+        paletteId: "Gantt",
+        label: "Gantt",
+        icon: "ChartNoAxesGantt",
+        searchLabels: ["간트", "공정"],
+        initialProps: {},
+      },
+    ],
+  }),
   primitiveEntry("EventCalendarView", "collections", FAMILY_4_CUTOVER, {
     category: "collections",
     label: "calendar view",
@@ -1319,13 +1334,6 @@ const FAMILY_5_ENTRIES: ComponentCatalogEntry[] = [
         icon: "TableProperties",
         searchLabels: [],
         initialProps: {},
-      },
-      {
-        paletteId: "Gantt",
-        label: "Gantt",
-        icon: "ChartNoAxesGantt",
-        searchLabels: ["간트", "공정"],
-        initialProps: { schedulePreset: "gantt" },
       },
     ],
   }),
@@ -1813,6 +1821,7 @@ export const PALETTE_REUSABLE_ORIGIN_TYPES: readonly string[] = [
   // ADR-323 Phase 2: Timeline — three items, one per status (`timelineOrigins.ts`).
   "Timeline",
   "EventCalendar",
+  "Gantt",
   // charts
   "Chart",
   // dateTime

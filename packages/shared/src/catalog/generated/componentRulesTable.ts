@@ -31,6 +31,7 @@ import {
   EVENT_CALENDAR_EVENT_RULE,
 } from "../rule/eventCalendar";
 import { TIMELINE_ITEM_RULE, TIMELINE_RULE } from "../rule/timeline";
+import { GANTT_RULE } from "../rule/gantt";
 import { RATING_RULE } from "../rule/rating";
 /**
  * SSOT (직접 편집 정본) — theme rule base D3 시각 SSOT (ADR-912 ②-6-A).
@@ -3778,6 +3779,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
   ResizableHandle: RESIZABLE_HANDLE_RULE,
   // ADR-323 Phase 2: Timeline · TimelineItem (`rule/timeline.ts`).
   EventCalendar: EVENT_CALENDAR_RULE,
+  // ADR-334: the Gantt root (`rule/gantt.ts`).
+  Gantt: GANTT_RULE,
   EventCalendarView: EVENT_CALENDAR_VIEW_RULE,
   EventCalendarEvent: EVENT_CALENDAR_EVENT_RULE,
   Timeline: TIMELINE_RULE,
