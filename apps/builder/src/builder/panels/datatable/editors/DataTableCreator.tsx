@@ -296,6 +296,8 @@ export function DataTableCreator({
   // 생성 조건 (randomuser `?seed=` · mockaroo Blank %) — preset 에만
   const [seed, setSeed] = useState("");
   const [blankPercent, setBlankPercent] = useState(0);
+  // 개발용 — 최악 데이터 (`/evaluate` §최악 데이터 점검). production 에서는 보이지 않는다
+  const [worstCase, setWorstCase] = useState(false);
   // paste · file
   const [pasteText, setPasteText] = useState("");
   const [fileRows, setFileRows] = useState<
@@ -467,6 +469,7 @@ export function DataTableCreator({
         const sampleData = selectedPreset.generateSampleData(sampleCount, tr, {
           seed: seed.trim() || undefined,
           blankRate: blankPercent / 100,
+          worstCase,
         });
         draft = {
           name: tableName.trim() || selectedPreset.name,
@@ -591,6 +594,7 @@ export function DataTableCreator({
     sampleCount,
     seed,
     blankPercent,
+    worstCase,
     imported,
     keyColumn,
     schemaDraft,
@@ -1007,6 +1011,13 @@ export function DataTableCreator({
               autoComplete="off"
             />
           </PropertyFieldset>
+          {import.meta.env.DEV && (
+            <PropertyCheckbox
+              label={localize("worstCase", "Worst-case data (dev)")}
+              isSelected={worstCase}
+              onChange={setWorstCase}
+            />
+          )}
           {selectedPreset.schema.map((field) => (
             <div key={field.key} className="creator-schema-field">
               <span className="schema-field-name">

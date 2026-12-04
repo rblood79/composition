@@ -27,6 +27,7 @@ export type {
   RangeOptions,
 } from "./generators";
 export { generateRow, generateRows, generateValue } from "./rules";
+export { WORST_CASE_TEXT, generateWorstCaseRows } from "./worstCase";
 export type {
   GeneratedRows,
   GenerateRowsOptions,

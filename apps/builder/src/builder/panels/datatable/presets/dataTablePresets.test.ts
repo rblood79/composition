@@ -115,6 +115,48 @@ describe("DATATABLE_PRESETS — 카탈로그 전수", () => {
     },
   );
 
+  it.each(presets.map((preset) => [preset.id, preset] as const))(
+    "%s — 최악 데이터 (개발용 worstCase) 도 스키마와 정합 (키 집합 · required · 타입)",
+    (_id, preset) => {
+      const { rows } = preset.generateSample(25, tEn, {
+        seed: "worst",
+        worstCase: true,
+      });
+      const keys = preset.schema.map((field) => field.key);
+      if (keys.includes("id")) {
+        const ids = rows.map((row) => row.id);
+        expect(new Set(ids).size, `${preset.id}.id unique`).toBe(ids.length);
+      }
+      for (const row of rows) {
+        expect(Object.keys(row)).toEqual(keys);
+        for (const field of preset.schema) {
+          const value = row[field.key];
+          if (field.required)
+            expect(isEmpty(value), `${preset.id}.${field.key} required`).toBe(
+              false,
+            );
+          if (!isEmpty(value))
+            expect(
+              typeMatches(field.type, value),
+              `${preset.id}.${field.key} (${field.type}) = ${JSON.stringify(value)}`,
+            ).toBe(true);
+        }
+      }
+    },
+  );
+
+  it("worstCase 선택지가 생성기를 바꾼다 — 끄면 정상 행 그대로", () => {
+    const users = DATATABLE_PRESETS.users;
+    const normal = users.generateSample(10, tEn, { seed: 7 }).rows;
+    const off = users.generateSample(10, tEn, { seed: 7, worstCase: false });
+    const worst = users.generateSample(10, tEn, { seed: 7, worstCase: true });
+    expect(off.rows).toEqual(normal);
+    expect(worst.rows).not.toEqual(normal);
+    expect(JSON.stringify(worst.rows)).toContain(
+      "Aleksandra Wiśniewska-Kowalczyk",
+    );
+  });
+
   it("같은 seed 는 같은 행, seed 없이는 매번 다른 행 (users)", () => {
     const users = DATATABLE_PRESETS.users;
     const a = users.generateSample(5, tKo, { seed: 7 });

@@ -9,6 +9,7 @@
 import type { DataField } from "../../../../types/builder/data.types";
 import {
   generateRows,
+  generateWorstCaseRows,
   resolveSampleLocale,
   type SampleColumn,
   type SampleRule,
@@ -71,6 +72,11 @@ export interface PresetGenerateOptions {
   blankRate?: number;
   /** `reference` 규칙의 FK 풀 (이름 → 값 목록) */
   references?: Readonly<Record<string, readonly unknown[]>>;
+  /**
+   * 최악 데이터 (break-ui 어법 — 긴 이름 · 빈 목록 · 0 · 먼 날짜 · 빠진 필드). 개발 빌드에서만 읽는다 —
+   * production 에서는 분기가 상수로 접혀 생성기가 번들에 들어가지 않는다. `/evaluate` §최악 데이터 점검.
+   */
+  worstCase?: boolean;
 }
 
 export interface PresetSample {
@@ -146,7 +152,9 @@ export function definePreset(definition: PresetDefinition): DataTablePreset {
     t,
     options = {},
   ) =>
-    generateRows(mockColumns, {
+    (import.meta.env.DEV && options.worstCase
+      ? generateWorstCaseRows
+      : generateRows)(mockColumns, {
       count,
       seed: options.seed,
       blankRate: options.blankRate,
