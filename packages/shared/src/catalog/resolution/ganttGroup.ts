@@ -1,7 +1,4 @@
-import type {
-  CatalogReader,
-  LibraryTemplateId,
-} from "../document/types";
+import type { CatalogReader, LibraryTemplateId } from "../document/types";
 import { ganttNavWords } from "../document/ganttNavLabels";
 import {
   ganttAxisAnchor,
@@ -62,15 +59,17 @@ export function ganttAddTaskTrigger<
 
 /**
  * The add-task trigger of a resolved node — by its resolved children, or (a re-resolve of the
- * trigger alone leaves them out) by the children its source authors: a library template's, a
- * project node's (an owned · unlocked copy).
+ * trigger alone leaves them out — and a re-resolve of a part in its open dialog keeps only the
+ * Modal on its path) by the children its source authors: a library template's, a project node's
+ * (an owned · unlocked copy).
  */
 export function ganttAddTaskNode(
   reader: CatalogReader,
   node: ResolvedCatalogNode,
 ): boolean {
   if (ganttAddTaskTrigger(node, node.children)) return true;
-  if (node.children.length) return false;
+  // (Only a DialogTrigger can be it — every body's children are asked: no document reads for the rest.)
+  if (node.definitionId !== "lib:definition:type-DialogTrigger") return false;
   const authored = (id: string) =>
     id.startsWith("lib:template:")
       ? reader.library.templates.get(id as LibraryTemplateId)

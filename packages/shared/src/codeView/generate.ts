@@ -3619,12 +3619,16 @@ class Generator {
       this.rowTemplate?.nodeId === node.id && type === "TreeItem"
         ? this.rowFrames.at(-1)
         : undefined;
+    // (An owned copy of an origin's fixed runtime part — a Gantt's task editor · its Add task form —
+    //  is the origin's, no position of the user's code: the same rule as a template position's.)
     const children = [
       ...node.children,
       ...fills.filter((fill) => fill.root).flatMap((fill) => fill.childIds),
     ].filter(
       (id) =>
-        !treeRows || this.doc.typeOf(this.doc.node(id) ?? node) !== "TreeItem",
+        !codeViewRuntimePart(this.doc.input.reader as never, id) &&
+        (!treeRows ||
+          this.doc.typeOf(this.doc.node(id) ?? node) !== "TreeItem"),
     );
     const slots = fills.filter((fill) => !fill.root);
     // (What makes the element a block — anything but its text inside.)

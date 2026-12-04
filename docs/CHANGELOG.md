@@ -7,6 +7,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [Canvas — 작업 추가의 Parent task 목록] - 2026-12-05
+
+### Fixed
+
+- **Gantt 작업 추가 대화상자의 「Parent task」 를 Open 하면 Canvas 가 Preview 와 같은 목록을 그 칸 아래에 그린다**: 전에는 Select 원본의 표본 (Aardvark · Cat · Dog · Kangaroo) 이 대화상자 왼쪽 바깥에 떴고, 칸은 「Choose an option…」 였다. 이제 「Top level」 + 부모가 될 수 있는 작업 (DOM 의 `GanttAddTaskOrigin` 과 같은 판정 `canParentGanttTask`) 이고 칸은 「Top level」 이다. 부모가 될 작업이 없으면 (연결에 부모 필드가 없거나 쓸 수 없으면) DOM 처럼 칸을 숨긴다.
+  - **Why 1 (위치)**: 목록 자리의 기준이 되는 칸의 화면 좌표를 조상 상자의 위치를 더해 구하는데, 열린 Modal 에서 멈출 때 Modal 의 부모 기준 위치 (툴바의 trigger 기준) 를 화면 좌표처럼 더했다 — trigger 가 툴바에서 오른쪽에 있는 만큼 (≈458) 목록이 왼쪽으로 갔다. 열린 overlay 는 자기 배치값 (화면 좌표) 을 쓴다 (`compositionRoot.ts`).
+  - **Why 2 (항목)**: 작업 추가 표본이 Parent 칸을 투영하지 않았다 (`dialogSample.ts` — 이제 장면에서 목록을 만들어 가장 안쪽 ListBox 의 첫 항목을 틀로 쓰고, 칸 글자도 고른 항목). 그리고 Select 를 열 때의 가지 친 재해석은 DialogTrigger 의 자식이 Modal 경로만 남아 작업 추가 trigger 로 알아보지 못했다 (`ganttGroup.ts` `ganttAddTaskNode` — DialogTrigger 면 문서의 자식으로 확인).
+  - 테스트: `adr334GanttDialogOpen` +3 (목록 · 부모 필드 없는 연결의 숨김 · 위치 — Canvas 장면 경계 대조), 원복 RED 5. live: Builder Canvas 화면 · Publish `adr334-gantt-publish-live.mjs` 8/8.
+
+## [Code 보기 — 고정 부품이 코드에 나오던 것] - 2026-12-05
+
+### Fixed
+
+- **Gantt · EventCalendar 의 Code 보기에 원본이 실행하는 대화상자가 나오지 않는다**: 팔레트 Gantt 를 놓으면 페이지 코드 끝에 작업 편집기가 `<Modal><Slot name="button-group/Buttons">…` (버튼만) 로, 작업 추가 버튼 안에 Form 전체와 「Parent task」 Select 원본의 표본 항목 (Aardvark · Cat …) 이 나왔다. 이제 `<DialogTrigger><ActionButton slot="addTask" /><Modal isDismissable /></DialogTrigger>` 까지만 쓴다.
+  - **Why**: 고정 부품 (ADR-332 — 편집기 · 작업 추가 Form) 을 거르는 검사가 원본 template 자리를 쓰는 길에만 있었다. 놓은 Gantt 는 부품을 소유 노드 (루트 `Parts` slot 채움) 로 갖는데, 그 노드는 `fixedPartOf` 를 달고도 노드 children 경로로 쓰였다.
+  - 위치: `packages/shared/src/codeView/generate.ts` (소유 노드 목록에 `codeViewRuntimePart`).
+  - 테스트: `adr334GanttCodeView` +2 (Gantt · EventCalendar, 원복 RED 2) · live `adr334-gantt-live.mjs` 25/25 (Code 보기 검사 +1).
+
 ## [ADR-334 Implemented — Gantt Code 보기 왕복 · Publish live · ADR-323 결정 5 대체] - 2026-12-05
 
 ### Changed

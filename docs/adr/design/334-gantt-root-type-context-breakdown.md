@@ -492,7 +492,7 @@ G4 실측:
 
 측정 조건: Playwright Chrome channel · headless · CPU throttle 없음 · Builder dev `localhost:5173` · Publish dev `localhost:4638`. 증거 `.agent/runs/20261205-adr334-phase5/` (로컬).
 
-LOW deferred (production 재현 없음 — Gantt 고유가 아님):
+LOW deferred 로 두었던 둘 → 같은 날 사용자 보고로 고쳤다 (Code 보기의 소유 노드 경로가 고정 부품 `fixedPartOf` 를 거르지 않던 결함 — `codeView/generate.ts`, CHANGELOG 「Code 보기 — 고정 부품」). 당시 기록:
 
 - Code 보기의 편집기 `<Modal>` 이 `<Slot name="button-group/Buttons">` 버튼 셋만 쓴다 (Dialog · Form 없음). EventCalendar 의 Code 보기도 같은 모양이다 — ADR-332 의 열린 대화상자 부품 출력이고 334 가 만든 것이 아니다.
 - 작업 추가 대화상자의 「Parent task」 Select 가 Code 보기에서 ListBox 원본 표본 (Aardvark …) 을 보인다. 실행에서는 Gantt 의 행이 채운다.

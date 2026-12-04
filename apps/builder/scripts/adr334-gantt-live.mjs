@@ -380,6 +380,17 @@ try {
       .filter((l) => /Gantt|Toolbar|<Table/.test(l))
       .slice(0, 6),
   );
+  // (ADR-332 fixed runtime parts — the task editor · the Add task form — are no code positions.)
+  check(
+    "code view: no fixed runtime part (task editor Modal · Add task form)",
+    !code.includes('<Slot name="button-group/Buttons">') &&
+      !code.includes("Aardvark") &&
+      !/<Form[\s>]/.test(code),
+    code
+      .split("\n")
+      .filter((l) => /Modal|Slot name|Aardvark|<Form/.test(l))
+      .slice(0, 6),
+  );
   await page.screenshot({ path: `${OUT}/6-code.png` });
   await page.keyboard.press("Alt+Digit9");
   // 8. The Library page opens with the Gantt origin's card.

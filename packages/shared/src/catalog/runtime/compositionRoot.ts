@@ -6845,8 +6845,19 @@ export class CatalogCompositionRoot {
         }
         for (const item of path.reverse()) {
           const rect = geometry.get(item);
-          x += rect?.x ?? 0;
-          y += rect?.y ?? 0;
+          // (An open overlay the walk stops at — a Modal over a toolbar trigger — stands where its
+          //  placement put it in page coordinates; its rect is from its parent record, so a Select
+          //  in it read the trigger's offset off its list's place — 사용자 보고 2026-12-05.)
+          const placed = get(item)?.derivedProps?._overlayPortal
+            ? this.overlayPlacements.get(item)
+            : undefined;
+          if (placed) {
+            x = placed.x;
+            y = placed.y;
+          } else {
+            x += rect?.x ?? 0;
+            y += rect?.y ?? 0;
+          }
           origins.set(item, { x, y });
         }
         return { ...box, x: box.x + x, y: box.y + y };

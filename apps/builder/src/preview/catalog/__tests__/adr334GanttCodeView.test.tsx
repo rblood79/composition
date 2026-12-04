@@ -118,6 +118,24 @@ describe("ADR-334 G5 — the Gantt in Code view", () => {
     h.view.unmount();
   });
 
+  it("writes no fixed runtime part — the task editor · the Add task form are the origin's (ADR-332)", async () => {
+    const h = await openGantt();
+    const code = h.result().code;
+    // (The task editor the Gantt root opens: no `<Modal>` holding its buttons' slot after the Table.)
+    expect(code).not.toContain('<Slot name="button-group/Buttons">');
+    expect(
+      code.slice(code.indexOf("</Table>"), code.indexOf("</Gantt>")),
+    ).not.toContain("<Modal");
+    // (The Add task dialog's form runs from the origin: the trigger and its Modal only — no Select
+    //  origin's sample items in 「Parent task」.)
+    expect(code).toContain('<ActionButton slot="addTask"');
+    expect(code).toMatch(/<Modal isDismissable=\{true\} \/>/);
+    for (const text of ["Aardvark", "Parent task", "<Form"])
+      expect(code).not.toContain(text);
+    expect(code).not.toMatch(/<Dialog[\s>]/);
+    h.view.unmount();
+  });
+
   it("reads back with no refusal and no command (strict: the same code)", async () => {
     const h = await openGantt();
     const session = catalogCodeViewSession(h.graph(), HOME, DATA)!;
@@ -185,6 +203,38 @@ describe("ADR-334 G5 — the Gantt in Code view", () => {
       h.workspace.undo();
     });
     expect(h.result().code).toBe(before.code);
+    h.view.unmount();
+  });
+});
+
+describe("ADR-332 fixed runtime parts in Code view — the same path for EventCalendar", () => {
+  it("the palette EventCalendar writes no editor `<Modal>` with its buttons' slot", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const h = await openAdr280Preview([]);
+    const workspace = h.workspace;
+    workspace.execute(
+      catalogPaletteInsertCommand(
+        {
+          graph: workspace.runtime.graph,
+          get records() {
+            return workspace.root.domInputs;
+          },
+          selection: () => workspace.session.getSnapshot().selection,
+          itemOfRecord: (id: string) => workspace.itemOfRecord(id),
+          pageContent: () => ({ kind: "node" as const, id: BODY }),
+          newId: workspace.newId,
+        },
+        "EventCalendar",
+        {},
+      )!,
+    );
+    const code = catalogCodeView(workspace.runtime.graph, HOME, {
+      collections: [],
+      endpoints: [],
+    })!.code;
+    expect(code).toContain("<EventCalendar");
+    expect(code).not.toContain('<Slot name="button-group/Buttons">');
     h.view.unmount();
   });
 });

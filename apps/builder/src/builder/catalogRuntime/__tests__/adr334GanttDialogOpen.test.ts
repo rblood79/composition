@@ -9,6 +9,7 @@ import {
 import {
   insertNodes,
   moveNodes,
+  setDataEntries,
   setFields,
   unlockOrigin,
 } from "../../../../../../packages/shared/src/catalog/commands";
@@ -21,6 +22,10 @@ import { CatalogStorage } from "../storage";
 import { CatalogWorkspace } from "../workspace";
 import type { CatalogTextMeasure } from "../compositionRoot";
 import { nodeLayoutEngine } from "./support/nodeLayoutEngine";
+import { CatalogCanvasScene } from "../canvasScene";
+import { catalogBindingRef } from "../dataBinding";
+import { catalogBindingCommand } from "../dataBindingCommand";
+import { catalogOverlayDescriptor } from "../../../../../../packages/shared/src/catalog/runtime/overlayLayout";
 
 const measure: CatalogTextMeasure = (text, font) => ({
   width: text.length * font.fontSize * 0.5,
@@ -163,12 +168,159 @@ describe("Gantt dialogs saved Open", () => {
           .get(id)!
           .children.flatMap((child) => [child, ...below(child)]);
       expect(
-        below(trigger.id).filter(
-          (id) => props(id).catalogDialogHidden === true,
-        ).length,
+        below(trigger.id).filter((id) => props(id).catalogDialogHidden === true)
+          .length,
       ).toBeGreaterThan(0);
       // (Loaded, neither is left with the placeholder of the first pass.)
       expect(props(trigger.id).catalogDialogUnavailable).toBeUndefined();
       expect(props(editor.id).catalogDialogUnavailable).toBeUndefined();
     });
+});
+
+/**
+ * 사용자 보고 2026-12-05 — the Add task dialog saved Open with its Parent task Select Open: Canvas
+ * drew the Select origin's sample items (Aardvark …) at a place left of the field by the toolbar
+ * trigger's offset. The list is the DOM's choices (`GanttAddTaskOrigin`) under its field.
+ */
+describe("Gantt Add task — the Parent task Select saved Open", () => {
+  async function openParent(flat = false) {
+    const workspace = await placedGantt();
+    if (flat) {
+      // (Tasks with no parent field: no task can take a new one under it — the DOM drops the field.)
+      workspace.execute(
+        setDataEntries({
+          puts: [
+            {
+              kind: "collection",
+              id: "data:collection:flat",
+              name: "Flat",
+              schema: ["id", "name", "begin", "end"].map((key) => ({
+                id: "f-" + key,
+                key,
+                type: key === "begin" || key === "end" ? "date" : "string",
+              })),
+              useMockData: true,
+              mockData: [
+                { id: "a", name: "A", begin: "2026-11-23", end: "2026-11-25" },
+              ],
+            },
+          ] as never,
+        }),
+      );
+      workspace.execute(
+        catalogBindingCommand(
+          [{ kind: "node", id: GANTT }],
+          catalogBindingRef({
+            source: "dataTable",
+            collectionId: "flat",
+            name: "Flat",
+            fieldMap: {
+              value: "f-id",
+              title: "f-name",
+              start: "f-begin",
+              end: "f-end",
+            },
+          })!,
+        ),
+      );
+    }
+    const root = workspace.root;
+    const records = () => [...root.canvasInputs.values()];
+    const open = (id: string) =>
+      workspace.execute(
+        setFields({
+          targets: [workspace.positionOfRecord(id)!.target],
+          props: { isOpen: { kind: "set", value: true } },
+        }),
+      );
+    const trigger = records().find(
+      (n) =>
+        root.typeOf(n) === "DialogTrigger" &&
+        n.children.some(
+          (id) => root.canvasInputs.get(id)?.props.slot === "addTask",
+        ),
+    )!;
+    open(trigger.id);
+    await vi.waitFor(() =>
+      expect(root.canvasInputs.get(trigger.id)!.props.catalogDialogTarget).toBe(
+        "create",
+      ),
+    );
+    const select = () =>
+      records().find(
+        (n) =>
+          root.typeOf(n) === "Select" && /Parent/.test(String(n.props.label)),
+      )!;
+    open(select().id);
+    const popover = () =>
+      select()
+        .children.map((id) => root.canvasInputs.get(id)!)
+        .find((n) => root.typeOf(n) === "Popover")!;
+    return { workspace, root, select, popover };
+  }
+
+  it("lists 「Top level」 and the tasks, not the Select origin's sample items", async () => {
+    const { root, select, popover } = await openParent();
+    const below = (id: string): string[] =>
+      root.canvasInputs
+        .get(id)!
+        .children.flatMap((child) => [child, ...below(child)]);
+    const items = below(popover().id)
+      .map((id) => root.canvasInputs.get(id)!)
+      .filter((n) => root.typeOf(n) === "ListBoxItem");
+    const labels = items.map((item) =>
+      below(item.id)
+        .map((id) => root.canvasInputs.get(id)!)
+        .filter((n) => n.props.slot === "label")
+        .map((n) => String(n.props.children))
+        .join(""),
+    );
+    // (The DOM's list: 「Top level」, then every task a new one may go under — each once.)
+    expect(labels).toEqual([
+      "Top level",
+      "Planning",
+      "Project brief",
+      "Scope review",
+      "Design",
+      "Wireframes",
+      "Visual design",
+      "Review",
+    ]);
+    expect(new Set(items.map((item) => item.id)).size).toBe(items.length);
+    for (const sample of ["Aardvark", "Cat", "Dog", "Kangaroo"])
+      expect(labels).not.toContain(sample);
+    expect(items.map((item) => item.props.id)[0]).toBe("root");
+    // (The field shows the DOM's start — 「Top level」 chosen.)
+    expect(select().props.value).toBe("root");
+    const value = below(select().id)
+      .map((id) => root.canvasInputs.get(id)!)
+      .find((n) => root.typeOf(n) === "SelectValue")!;
+    expect(value.props.children).toBe("Top level");
+  });
+
+  it("drops the field when no task can take a new one under it (no parent field — the DOM's)", async () => {
+    const { select } = await openParent(true);
+    expect(select().props.catalogDialogHidden).toBe(true);
+  });
+
+  it("places the list under its field (the Modal's trigger is offset in the toolbar)", async () => {
+    const { root, popover } = await openParent();
+    const pop = popover();
+    const descriptor = catalogOverlayDescriptor(
+      pop,
+      (id) => root.canvasInputs.get(id),
+      root.typeOf,
+    )!;
+    const scene = new CatalogCanvasScene(root);
+    try {
+      const anchor = scene.stream.boundsMap.get(descriptor.anchor!.id)!;
+      const list = scene.stream.boundsMap.get(pop.id)!;
+      // (S2 Picker — `bottom start`: the list's start edge is the field's, just below it.)
+      expect(Math.abs(list.x - anchor.x)).toBeLessThan(1);
+      expect(list.y).toBeGreaterThanOrEqual(anchor.y + anchor.height);
+      expect(list.y - (anchor.y + anchor.height)).toBeLessThan(16);
+    } finally {
+      scene.dispose();
+    }
+  });
 });

@@ -21,6 +21,8 @@ import {
 } from "../document/dialogIdentity";
 import { catalogGanttTableOf } from "../document/ganttIdentity";
 import { ganttAddTaskNode } from "./ganttGroup";
+import { ganttWords } from "../document/ganttLabels";
+import { canParentGanttTask } from "../runtime/ganttTaskCreation";
 import { catalogBindingValue } from "../runtime/dataBinding";
 import { ganttAccess, ganttDraft } from "../runtime/tableTimelineEditing";
 import {
@@ -82,6 +84,10 @@ type Sample = {
   colors?: readonly string[];
   mode?: "light" | "dark";
   values?: readonly { label: string; count: string }[];
+  /** A picker part's options in place of its list's items, by part name (its first item the row). */
+  options?: Readonly<Record<string, readonly { key: string; label: string }[]>>;
+  /** The record types `options` finds the list and its label Text by. */
+  typeOf?: TypeOf;
   /** A part's label shown in place of its own (`undefined` keeps it), by part name. */
   relabel?: Readonly<Record<string, (label: unknown) => string | undefined>>;
 };
@@ -97,6 +103,64 @@ function firstOf<T>(
 ): T | undefined {
   for (const value of values) if (test(value)) return value;
   return undefined;
+}
+
+/**
+ * A picker's options drawn as its list's items — the DOM's `ganttDialogChoices` `options`: the
+ * list's first item is the row, each option its `id` and its label Text (`slot="label"`).
+ */
+function withOptions(
+  picker: ResolvedCatalogNode,
+  options: readonly { key: string; label: string }[],
+  typeOf: TypeOf,
+): ResolvedCatalogNode {
+  const relabel = (
+    node: ResolvedCatalogNode,
+    label: string,
+  ): ResolvedCatalogNode =>
+    node.props.slot === "label"
+      ? { ...node, props: { ...node.props, children: label } }
+      : {
+          ...node,
+          children: node.children.map((child) => relabel(child, label)),
+        };
+  // (An item is an origin instance whose first child is its ListBoxItem root: the key goes on both.)
+  const keyed = (
+    node: ResolvedCatalogNode,
+    key: string,
+  ): ResolvedCatalogNode =>
+    typeOf(node) === "ListBoxItem" || !node.children[0]
+      ? { ...node, props: { ...node.props, id: key } }
+      : {
+          ...node,
+          props: { ...node.props, id: key },
+          children: [keyed(node.children[0], key), ...node.children.slice(1)],
+        };
+  // (The field shows the chosen option's label — Canvas draws a SelectValue's own text, bound to
+  //  the Select's `{placeholder}` before this projection; the DOM's RAC reads the value.)
+  const chosen = options.find((option) => option.key === picker.props.value);
+  const visit = (node: ResolvedCatalogNode): ResolvedCatalogNode => {
+    if (chosen && typeOf(node) === "SelectValue")
+      return { ...node, props: { ...node.props, children: chosen.label } };
+    // (A picker's ListBox holds the ListBox origin's instance, which holds its root: the items are
+    //  under the innermost.)
+    if (
+      typeOf(node) === "ListBox" &&
+      node.children[0] &&
+      typeOf(node.children[0]) !== "ListBox"
+    ) {
+      const row = node.children[0];
+      return {
+        ...node,
+        children: options.map(({ key, label }, index) => {
+          const item = relabel(keyed(row, key), label);
+          return index ? withRowKey(item, key) : item;
+        }),
+      };
+    }
+    return { ...node, children: node.children.map(visit) };
+  };
+  return visit(picker);
 }
 
 function columnSample(
@@ -323,7 +387,7 @@ function sampleParts(
       }),
     };
   }
-  return {
+  const drawn = {
     ...node,
     props: { ...node.props, ...writes },
     children: node.children.map((child, i) =>
@@ -338,6 +402,10 @@ function sampleParts(
       ),
     ),
   };
+  const options = sample.options?.[key];
+  return options && sample.typeOf
+    ? withOptions(drawn, options, sample.typeOf)
+    : drawn;
 }
 
 export type DialogInputs = [
@@ -387,24 +455,19 @@ export function projectDialogSample(
           type === "EventCalendar" ? "EventCalendar" : "Gantt",
         );
       const hidden = (value: boolean) => ({ catalogDialogHidden: value });
-      if (columnFilter)
-        sample = columnSample(graph, owner, body, columns, rows, locale, state);
-      else if (addTask) {
-        sample = {
-          target: "create",
-          colors: ganttBadgeColors,
-          fields: { error: hidden(true) },
-        };
-      } else if (type === "Gantt") {
-        // (ADR-334 — the Gantt's editor reads its Table's axis: the Table instance or its
-        //  collapsed template root.)
-        // (A re-resolve of the editor alone leaves the Table out of the body: read it from the
-        //  Gantt's drawn record then.)
+      /**
+       * ADR-334 — the Gantt's axis, read from its Table: the Table instance or its collapsed
+       * template root. A re-resolve of a dialog alone leaves the Table out of the body (and the
+       * add-task trigger stands in the toolbar): read it from the Gantt's drawn record then.
+       */
+      const ganttScene = () => {
         const timed = (part: { props: Readonly<Record<string, unknown>> }) =>
           typeof part.props.catalogTimelineSource === "string";
         const path = body.instancePath.join("/");
-        const drawn =
+        let drawn =
           lookup(`${path}::${body.sourceId}`) ?? lookup(`${path}::${owner.id}`);
+        while (drawn && drawn.ruleId !== "Gantt")
+          drawn = lookup(drawn.parentId);
         const table =
           body.children
             .flatMap((part) => [part, ...part.children.slice(0, 1)])
@@ -415,7 +478,7 @@ export function projectDialogSample(
               part ? [part, ...part.children.slice(0, 1).map(lookup)] : [],
             )
             .find((part) => !!part && timed(part));
-        const scene =
+        return (
           table &&
           tableTimelineScene(
             table.props,
@@ -423,7 +486,47 @@ export function projectDialogSample(
             Date.now(),
             undefined,
             undefined,
-          );
+          )
+        );
+      };
+      if (columnFilter)
+        sample = columnSample(graph, owner, body, columns, rows, locale, state);
+      else if (addTask) {
+        // (The parent picker lists the DOM's choices — 「Top level」 and the tasks a new one may
+        //  go under (`GanttAddTaskOrigin` — the same `canParentGanttTask` over the same field
+        //  access), not the Select origin's sample items, 사용자 보고 2026-12-05. None — no parent
+        //  field, or not writable — drops the field, as the DOM does.)
+        const scene = ganttScene();
+        const parents = scene
+          ? [...scene.trackOf.values()].filter((task) =>
+              canParentGanttTask(task, access),
+            )
+          : [];
+        sample = {
+          target: "create",
+          colors: ganttBadgeColors,
+          typeOf,
+          options: parents.length
+            ? {
+                parent: [
+                  {
+                    key: "root",
+                    label: catalogLocalized(ganttWords, locale).topLevel,
+                  },
+                  ...parents.map((task) => ({
+                    key: task.key,
+                    label: task.title,
+                  })),
+                ],
+              }
+            : undefined,
+          fields: {
+            error: hidden(true),
+            parent: parents.length ? { value: "root" } : hidden(true),
+          },
+        };
+      } else if (type === "Gantt") {
+        const scene = ganttScene();
         const bar =
           scene &&
           firstOf(scene.bars.values(), (bar) => bar.kind !== "summary");
