@@ -1943,3 +1943,107 @@ it("GanttNav 의 Toolbar 속성 (size · orientation · density · quiet) 이 �
     h.view.unmount();
   }
 });
+
+/**
+ * The task dialogs' parts are the catalog's own (사용자 보고 2026-12-04 「add task popover 의 컴포넌트들이
+ * 부모와 다른 스타일」): bare RAC parts took the generated sheet's defaults — the Parent task picker
+ * a primary pill with no chevron, every button primary, labels 500 · dark, the list inset twice.
+ * They carry the catalog Select · TextField · Button · ListBox attributes at M (the palette's DOM).
+ */
+describe("Gantt task dialogs — catalog parts", () => {
+  function expectField(dialog: HTMLElement) {
+    for (const label of dialog.querySelectorAll(".react-aria-Label"))
+      expect(label.parentElement?.classList).toContain("react-aria-FieldLabel");
+    for (const field of dialog.querySelectorAll(
+      ".react-aria-TextField, .react-aria-NumberField, .react-aria-Select",
+    ))
+      expect(field.getAttribute("data-size")).toBe("M");
+    for (const input of dialog.querySelectorAll(".react-aria-Input")) {
+      expect(input.getAttribute("data-variant")).toBe("default");
+      expect(input.getAttribute("data-size")).toBe("M");
+    }
+  }
+  it("Add task: picker · fields · actions · open list", async () => {
+    const { h } = await openGantt(2, "tree");
+    try {
+      const doc = within(document.body);
+      // (A cold run's toolbar button is drawn before its lazy press handler — press until it opens.)
+      await waitFor(
+        () => {
+          fireEvent.click(doc.getAllByRole("button", { name: "Add task" })[0]!);
+          expect(doc.getByRole("dialog", { name: "Add task" })).toBeTruthy();
+        },
+        { timeout: 5000 },
+      );
+      const dialog = doc.getByRole("dialog", { name: "Add task" });
+      expectField(dialog);
+      const trigger = within(dialog).getByRole("button", {
+        name: /Parent task/,
+      });
+      expect(trigger.getAttribute("data-variant")).toBe("secondary");
+      expect(trigger.getAttribute("data-picker")).toBe("true");
+      expect(trigger.getAttribute("data-size")).toBe("M");
+      expect(trigger.querySelector("svg")).not.toBeNull();
+      // (The value is the item's text alone — no selection mark in the trigger.)
+      expect(
+        trigger.querySelector(".react-aria-SelectValue")?.textContent,
+      ).toBe("Top level");
+      expect(
+        trigger.querySelector('.react-aria-SelectValue [slot="selection"]'),
+      ).toBeNull();
+      const submit = within(dialog).getByRole("button", { name: "Add task" });
+      const close = within(dialog).getByRole("button", { name: "Close" });
+      expect(submit.getAttribute("data-variant")).toBe("accent");
+      expect(close.getAttribute("data-variant")).toBe("secondary");
+      expect(submit.parentElement).toBe(close.parentElement);
+      fireEvent.click(trigger);
+      const listbox = await doc.findByRole("listbox", { name: /Parent task/ });
+      expect(listbox.getAttribute("data-size")).toBe("M");
+      expect(
+        listbox.closest(".react-aria-Popover")?.getAttribute("data-size"),
+      ).toBe("M");
+      const options = within(listbox).getAllByRole("option");
+      for (const option of options) {
+        expect(option.getAttribute("data-size")).toBe("M");
+        expect(option.getAttribute("data-variant")).toBe("default");
+        expect(option.hasAttribute("data-selection-mark")).toBe(true);
+      }
+      // (Every option keeps the mark's column — shown on the selected one only, as a palette Select.)
+      const marks = options.map(
+        (option) =>
+          (option.querySelector('[slot="selection"]') as SVGElement | null)
+            ?.style.visibility,
+      );
+      const selected = within(listbox).getByRole("option", { selected: true });
+      expect(marks).toEqual(
+        options.map((option) => (option === selected ? "visible" : "hidden")),
+      );
+    } finally {
+      h.view.unmount();
+    }
+  });
+  it("Edit task: fields · actions", async () => {
+    const { h } = await openGantt(1, "tree");
+    try {
+      const doc = within(document.body);
+      act(() => {
+        h.session.updateMany("project-tasks", [
+          {
+            key: "release",
+            fields: { begin: "2026-11-23", finish: "2026-11-25" },
+          },
+        ]);
+      });
+      fireEvent.click(await doc.findByRole("button", { name: /^Release,/ }));
+      const dialog = await doc.findByRole("dialog", { name: "Release" });
+      expectField(dialog);
+      const save = within(dialog).getByRole("button", { name: "Save" });
+      const close = within(dialog).getByRole("button", { name: "Close" });
+      expect(save.getAttribute("data-variant")).toBe("accent");
+      expect(close.getAttribute("data-variant")).toBe("secondary");
+      expect(save.parentElement).toBe(close.parentElement);
+    } finally {
+      h.view.unmount();
+    }
+  });
+});

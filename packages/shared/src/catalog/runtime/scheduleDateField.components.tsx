@@ -4,7 +4,11 @@ import {
   DateInput,
   DateSegment,
 } from "react-aria-components/DateField";
-import { Label } from "react-aria-components/Label";
+import {
+  DIALOG_FIELD,
+  DIALOG_INPUT,
+  DialogFieldLabel,
+} from "./dialogParts.components";
 
 /** A schedule dialog's date field (EventCalendar's event · Gantt's task): a day, or to the minute. */
 export function ScheduleDateField({
@@ -24,14 +28,17 @@ export function ScheduleDateField({
 }) {
   return (
     <DateField<CalendarDate | CalendarDateTime>
+      {...DIALOG_FIELD}
       value={value}
       isRequired={isRequired}
       granularity={day ? "day" : "minute"}
       isReadOnly={isReadOnly}
       onChange={(next) => onChange(next?.toString() ?? "")}
     >
-      <Label>{label}</Label>
-      <DateInput>{(segment) => <DateSegment segment={segment} />}</DateInput>
+      <DialogFieldLabel>{label}</DialogFieldLabel>
+      <DateInput {...DIALOG_INPUT}>
+        {(segment) => <DateSegment segment={segment} />}
+      </DateInput>
     </DateField>
   );
 }

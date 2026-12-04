@@ -23,12 +23,12 @@ import { DateRangePicker } from "react-aria-components/DateRangePicker";
 import { Dialog } from "react-aria-components/Dialog";
 import { FieldError } from "react-aria-components/FieldError";
 import { Group } from "react-aria-components/Group";
-import { Label } from "react-aria-components/Label";
 import { Popover } from "react-aria-components/Popover";
 import { RangeCalendar } from "react-aria-components/RangeCalendar";
 import { ganttWords } from "../document/ganttLabels";
 import { useCatalogLocalized } from "./localizedStrings";
 import { ScheduleDateField } from "./scheduleDateField.components";
+import { DIALOG_SECONDARY, DialogFieldLabel } from "./dialogParts.components";
 import type { GanttDraft, ganttAccess } from "./tableTimelineEditing";
 
 const parseWall = (text: string) =>
@@ -70,6 +70,7 @@ export function GanttTaskDates({
         />
         {access.end && (
           <Button
+            {...DIALOG_SECONDARY}
             isDisabled={!start}
             onPress={() => {
               const from = parseWall(start);
@@ -126,7 +127,7 @@ export function GanttTaskDates({
           );
         }}
       >
-        <Label>{words.period}</Label>
+        <DialogFieldLabel>{words.period}</DialogFieldLabel>
         <Group className="gantt-period-input">
           <DateInput slot="start">
             {(segment) => <DateSegment segment={segment} />}
@@ -163,6 +164,7 @@ export function GanttTaskDates({
       </DateRangePicker>
       {access.end && !creating && (
         <Button
+          {...DIALOG_SECONDARY}
           onPress={() => {
             onChange(start, "");
             setRange(false);

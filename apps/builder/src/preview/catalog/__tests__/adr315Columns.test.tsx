@@ -702,6 +702,38 @@ describe("a Column's filter (ADR-315 Phase 4 증분 4c — 열 메뉴 「필터�
     // (text: 「Contains」 first — a typed value)
     let box = await dialog("Type");
     expect(box.textContent).toContain("Contains");
+    // (The catalog dialogs' parts — 사용자 보고 2026-12-04: the picker · fields · actions are the
+    //  palette's Select · TextField · Button at M, not bare RAC parts on the sheet's defaults.)
+    const picker = box.querySelector<HTMLElement>(
+      ".react-aria-Select .react-aria-Button",
+    )!;
+    expect(picker.dataset).toMatchObject({
+      variant: "secondary",
+      picker: "true",
+      size: "M",
+    });
+    expect(picker.querySelector("svg")).not.toBeNull();
+    for (const label of box.querySelectorAll(".react-aria-Label"))
+      expect(
+        label.parentElement!.classList.contains("react-aria-FieldLabel"),
+      ).toBe(true);
+    expect(
+      box.querySelector<HTMLElement>(".react-aria-Input")!.dataset,
+    ).toMatchObject({ variant: "default", size: "M" });
+    expect(
+      [
+        ...box.querySelectorAll<HTMLElement>(
+          ".catalog-dialog-actions > button",
+        ),
+      ].map((button) => [
+        button.textContent?.trim(),
+        button.dataset.variant,
+        button.dataset.fillStyle,
+      ]),
+    ).toEqual([
+      ["Clear", "secondary", "fill"],
+      ["Apply", "accent", "fill"],
+    ]);
     const value = box.querySelector<HTMLInputElement>("input")!;
     act(() => {
       fireEvent.change(value, { target: { value: "a" } });

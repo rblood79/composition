@@ -973,6 +973,43 @@ describe("EventCalendar의 기간 조회", () => {
       h.view.unmount();
     }
   });
+  it("편집 폼의 부품은 palette 의 TextField · Checkbox · Button 과 같은 catalog 모양이다 (사용자 보고 2026-12-04)", async () => {
+    const { h } = await calendar("local");
+    try {
+      fireEvent.click(
+        await h.view.findByRole("button", { name: "Create event" }),
+      );
+      const dialog = await h.view.findByRole("dialog");
+      expect(
+        dialog.querySelectorAll(".react-aria-Label").length,
+      ).toBeGreaterThan(0);
+      for (const label of dialog.querySelectorAll(".react-aria-Label"))
+        expect(
+          label.parentElement!.classList.contains("react-aria-FieldLabel"),
+        ).toBe(true);
+      for (const input of dialog.querySelectorAll<HTMLElement>(
+        ".react-aria-Input",
+      ))
+        expect(input.dataset).toMatchObject({ variant: "default", size: "M" });
+      const allDay = dialog.querySelector<HTMLElement>(".react-aria-Checkbox")!;
+      expect(allDay.dataset.size).toBe("M");
+      expect(
+        allDay.querySelector(".react-aria-CheckboxButton .checkbox"),
+      ).not.toBeNull();
+      expect(
+        [
+          ...dialog.querySelectorAll<HTMLElement>(
+            ".catalog-dialog-actions > button",
+          ),
+        ].map((button) => [button.textContent?.trim(), button.dataset.variant]),
+      ).toEqual([
+        ["Close", "secondary"],
+        ["Save", "accent"],
+      ]);
+    } finally {
+      h.view.unmount();
+    }
+  });
   it("저장이 거절되면 일정·편집 횟수·When을 보존하고, 재시도 성공 때 한 번씩 기록한다", async () => {
     const { h } = await calendar("local", 0, ["2026-11-23"], "UTC", []);
     try {

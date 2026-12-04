@@ -1,14 +1,22 @@
 import { useState } from "react";
 import { parseDate, parseDateTime } from "@internationalized/date";
 import { Button } from "react-aria-components/Button";
-import { Checkbox } from "react-aria-components/Checkbox";
 import { Dialog } from "react-aria-components/Dialog";
 import { Form } from "react-aria-components/Form";
 import { Input, TextField } from "react-aria-components/TextField";
-import { Label } from "react-aria-components/Label";
 import { Modal } from "react-aria-components/Modal";
 import { Heading } from "react-aria-components/Heading";
 import { useCatalogLocalized } from "./localizedStrings";
+import {
+  DIALOG_ACCENT,
+  DIALOG_FIELD,
+  DIALOG_INPUT,
+  DIALOG_NEGATIVE,
+  DIALOG_SECONDARY,
+  DialogActions,
+  DialogCheckbox,
+  DialogFieldLabel,
+} from "./dialogParts.components";
 import { ScheduleDateField } from "./scheduleDateField.components";
 import type { ScheduleDraft, ScheduleTarget } from "./scheduleEditing";
 
@@ -91,25 +99,27 @@ export function ScheduleEditDialog({
           }}
         >
           <TextField
+            {...DIALOG_FIELD}
             value={draft.label}
             onChange={(label) => setDraft({ ...draft, label })}
             isReadOnly={!writable || !titleWritable}
             autoFocus={writable && titleWritable}
           >
-            <Label>{text.title}</Label>
-            <Input />
+            <DialogFieldLabel>{text.title}</DialogFieldLabel>
+            <Input {...DIALOG_INPUT} />
           </TextField>
           {resourceWritable !== undefined && (
             <TextField
+              {...DIALOG_FIELD}
               value={String(draft.resource ?? "")}
               isReadOnly={!writable || !resourceWritable}
               onChange={(resource) => setDraft({ ...draft, resource })}
             >
-              <Label>{text.resource}</Label>
-              <Input />
+              <DialogFieldLabel>{text.resource}</DialogFieldLabel>
+              <Input {...DIALOG_INPUT} />
             </TextField>
           )}
-          <Checkbox
+          <DialogCheckbox
             isSelected={draft.allDay}
             isDisabled={!writable}
             onChange={(allDay) => {
@@ -123,7 +133,7 @@ export function ScheduleEditDialog({
             }}
           >
             {text.allDay}
-          </Checkbox>
+          </DialogCheckbox>
           {(["start", "end"] as const)
             .filter((key) => key === "start" || hasEnd)
             .map((key) => (
@@ -138,19 +148,28 @@ export function ScheduleEditDialog({
               />
             ))}
           {error && <p role="alert">{text.error}</p>}
-          {writable && <Button type="submit">{text.save}</Button>}
-          {writable && remove && (
-            <Button
-              type="button"
-              onPress={() => {
-                if (remove()) close();
-                else setError(true);
-              }}
-            >
-              {text.remove}
+          <DialogActions>
+            {writable && remove && (
+              <Button
+                {...DIALOG_NEGATIVE}
+                type="button"
+                onPress={() => {
+                  if (remove()) close();
+                  else setError(true);
+                }}
+              >
+                {text.remove}
+              </Button>
+            )}
+            <Button {...DIALOG_SECONDARY} type="button" onPress={close}>
+              {text.close}
             </Button>
-          )}
-          <Button onPress={close}>{text.close}</Button>
+            {writable && (
+              <Button {...DIALOG_ACCENT} type="submit">
+                {text.save}
+              </Button>
+            )}
+          </DialogActions>
         </Form>
       </Dialog>
     </Modal>

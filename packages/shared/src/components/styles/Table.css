@@ -1054,6 +1054,14 @@
   .react-aria-Dialog[data-gantt-task-dialog] {
     max-block-size: calc(var(--visual-viewport-height, 100dvh) - 16px);
   }
+  /* (S2 `ButtonGroup` at a dialog's end — the catalog dialogs' actions (Gantt · EventCalendar · Table column filter), `dialogParts`.) */
+  .catalog-dialog-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--spacing-sm);
+    inline-size: 100%;
+  }
   .gantt-period-input {
     display: flex;
     flex-wrap: wrap;
@@ -1088,11 +1096,15 @@
     gap: 6px;
     inline-size: 100%;
   }
+  /* (The color row reads as the dialog's other field labels — S2 `fieldLabel()`: the M text, muted.) */
   .gantt-color-label {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
     gap: 8px;
+    font-size: var(--catalog-token-text-sm);
+    line-height: var(--catalog-token-text-sm--line-height);
+    color: var(--fg-muted);
     > :last-child {
       color: var(--fg-muted);
     }

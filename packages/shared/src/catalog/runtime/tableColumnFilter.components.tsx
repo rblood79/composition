@@ -6,7 +6,8 @@
  * write (`catalogColumnFilterPatch`). Loads with the first dialog opened (a lazy chunk — HC5).
  *
  * RAC parts as they are (D1): `Dialog` · `Form` · `Select` · `TextField` · `ListBox`; their look is
- * the catalog's generated sheet for those classes (D3).
+ * the catalog's generated sheet for those classes (D3) — the fields, picker and actions are the
+ * catalog dialogs' parts (`dialogParts`).
  */
 import {
   useEffect,
@@ -22,15 +23,12 @@ import { Dialog, Heading } from "react-aria-components/Dialog";
 import { Form } from "react-aria-components/Form";
 import { useLocale } from "react-aria-components/I18nProvider";
 import { Input } from "react-aria-components/Input";
-import { Label } from "react-aria-components/Label";
 import { Collection } from "react-aria-components/Collection";
 import {
   ListBox,
   ListBoxItem,
   ListBoxLoadMoreItem,
 } from "react-aria-components/ListBox";
-import { Popover } from "react-aria-components/Popover";
-import { Select, SelectValue } from "react-aria-components/Select";
 import { Text } from "react-aria-components/Text";
 import { TextField } from "react-aria-components/TextField";
 import type { CatalogColumnFilterAccess } from "./tableOperationsDom.runtime";
@@ -48,7 +46,15 @@ import {
   catalogRelativeDateWord,
   type CatalogFilterWords,
 } from "./filterWording";
-import { catalogLucideGlyph } from "./lucideGlyph";
+import {
+  DIALOG_ACCENT,
+  DIALOG_FIELD,
+  DIALOG_INPUT,
+  DIALOG_SECONDARY,
+  DialogActions,
+  DialogFieldLabel,
+  DialogPicker,
+} from "./dialogParts.components";
 import {
   CATALOG_RELATIVE_DATE_OPS,
   CATALOG_RELATIVE_DATES,
@@ -129,62 +135,6 @@ const SEARCHED_VALUES = 20;
 const FIELD_STYLE: CSSProperties = { width: "100%" };
 const ROW_STYLE: CSSProperties = { display: "flex", gap: 8, width: "100%" };
 
-const CHEVRON_STYLE: CSSProperties = {
-  flexShrink: 0,
-  marginInlineStart: "auto",
-};
-
-/** The picker's chevron (S2 `Picker` — the catalog Select's glyph). */
-function Chevron(): ReactNode {
-  return catalogLucideGlyph("chevron-down", {
-    className: "react-aria-Icon",
-    width: 16,
-    height: 16,
-    style: CHEVRON_STYLE,
-  });
-}
-
-/**
- * S2 `Picker` — a Select of the dialog: the catalog Select's trigger look (the generated sheet's
- * `secondary` picker Button — `data-picker`, size M) and list.
- */
-function FilterSelect<K extends string>({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: K;
-  options: readonly { readonly id: K; readonly label: string }[];
-  onChange: (value: K) => void;
-}): ReactNode {
-  return (
-    <Select
-      selectedKey={value}
-      onSelectionChange={(key) => key !== null && onChange(key as K)}
-      data-size="M"
-      style={FIELD_STYLE}
-    >
-      <Label>{label}</Label>
-      <Button
-        data-variant="secondary"
-        data-picker="true"
-        data-size="M"
-        style={{ ...FIELD_STYLE, display: "flex", alignItems: "center" }}
-      >
-        <SelectValue />
-        <Chevron />
-      </Button>
-      <Popover>
-        <ListBox items={options}>
-          {(option) => <ListBoxItem id={option.id}>{option.label}</ListBoxItem>}
-        </ListBox>
-      </Popover>
-    </Select>
-  );
-}
-
 function ValueField({
   label,
   type,
@@ -200,14 +150,15 @@ function ValueField({
 }): ReactNode {
   return (
     <TextField
+      {...DIALOG_FIELD}
       value={value}
       onChange={onChange}
       type={type}
       style={FIELD_STYLE}
       {...(autoFocus ? { autoFocus } : {})}
     >
-      <Label>{label}</Label>
-      <Input style={FIELD_STYLE} />
+      <DialogFieldLabel>{label}</DialogFieldLabel>
+      <Input {...DIALOG_INPUT} style={FIELD_STYLE} />
     </TextField>
   );
 }
@@ -263,7 +214,9 @@ function useServerFacet(
         asking.current = undefined;
         setState((now) => ({
           search: term,
-          values: cursor ? [...(now.values ?? []), ...page.values] : page.values,
+          values: cursor
+            ? [...(now.values ?? []), ...page.values]
+            : page.values,
           ...(page.cursor !== undefined ? { cursor: page.cursor } : {}),
           loading: false,
           failed: false,
@@ -404,7 +357,7 @@ export default function CatalogColumnFilterDialog({
         <Heading slot="title" style={{ margin: 0, fontSize: "1em" }}>
           {strings.title}
         </Heading>
-        <FilterSelect
+        <DialogPicker
           label={strings.condition}
           value={op}
           options={view.ops.map((id) => ({ id, label: strings.ops[id] }))}
@@ -437,7 +390,7 @@ export default function CatalogColumnFilterDialog({
               onChange={(text) => set({ text })}
               autoFocus
             />
-            <FilterSelect
+            <DialogPicker
               label={strings.unit}
               value={draft.unit}
               options={(["day", "week", "month", "year"] as const).map(
@@ -449,7 +402,7 @@ export default function CatalogColumnFilterDialog({
         ) : (
           <>
             {relative ? (
-              <FilterSelect
+              <DialogPicker
                 label={strings.date}
                 value={token ?? "exact"}
                 options={[
@@ -487,8 +440,7 @@ export default function CatalogColumnFilterDialog({
         ) : null}
         {listed ? (
           <>
-            {facet?.server ||
-            (facet?.values.length ?? 0) > SEARCHED_VALUES ? (
+            {facet?.server || (facet?.values.length ?? 0) > SEARCHED_VALUES ? (
               <ValueField
                 label={strings.searchValues}
                 type="search"
@@ -497,6 +449,7 @@ export default function CatalogColumnFilterDialog({
               />
             ) : null}
             <ListBox
+              data-size="M"
               aria-label={strings.values}
               selectionMode={many ? "multiple" : "single"}
               selectedKeys={selectedKeys}
@@ -518,25 +471,27 @@ export default function CatalogColumnFilterDialog({
               style={{ maxHeight: 200, overflow: "auto", width: "100%" }}
             >
               <Collection items={shown}>
-              {(item) => (
-                <ListBoxItem
-                  id={item.id}
-                  textValue={candidateText(item.value, strings)}
-                >
-                  {/* (RAC's label · description slots: the value names the option, its row
+                {(item) => (
+                  <ListBoxItem
+                    data-size="M"
+                    data-variant="default"
+                    id={item.id}
+                    textValue={candidateText(item.value, strings)}
+                  >
+                    {/* (RAC's label · description slots: the value names the option, its row
                        count describes it — not one run-together name.) */}
-                  <Text slot="label">
-                    {view.kind === "boolean"
-                      ? item.value
-                        ? strings.yes
-                        : strings.no
-                      : candidateText(item.value, strings)}
-                  </Text>
-                  {Number.isFinite(item.count) ? (
-                    <Text slot="description">{item.count}</Text>
-                  ) : null}
-                </ListBoxItem>
-              )}
+                    <Text slot="label">
+                      {view.kind === "boolean"
+                        ? item.value
+                          ? strings.yes
+                          : strings.no
+                        : candidateText(item.value, strings)}
+                    </Text>
+                    {Number.isFinite(item.count) ? (
+                      <Text slot="description">{item.count}</Text>
+                    ) : null}
+                  </ListBoxItem>
+                )}
               </Collection>
               {/* (ADR-320 사용자 결정 9 — the server's next page, when it has one.) */}
               {facet?.server ? (
@@ -567,10 +522,9 @@ export default function CatalogColumnFilterDialog({
             ) : null}
           </>
         ) : null}
-        <div style={{ ...ROW_STYLE, justifyContent: "flex-end" }}>
+        <DialogActions>
           <Button
-            data-variant="secondary"
-            data-fill-style="outline"
+            {...DIALOG_SECONDARY}
             onPress={() => {
               access.write(undefined);
               onClose();
@@ -578,10 +532,10 @@ export default function CatalogColumnFilterDialog({
           >
             {strings.clear}
           </Button>
-          <Button type="submit" data-variant="accent">
+          <Button {...DIALOG_ACCENT} type="submit">
             {strings.apply}
           </Button>
-        </div>
+        </DialogActions>
       </Form>
     </Dialog>
   );

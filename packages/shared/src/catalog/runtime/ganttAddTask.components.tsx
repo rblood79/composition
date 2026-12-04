@@ -3,11 +3,7 @@ import { Button } from "react-aria-components/Button";
 import { Dialog } from "react-aria-components/Dialog";
 import { Form } from "react-aria-components/Form";
 import { Heading } from "react-aria-components/Heading";
-import { Label } from "react-aria-components/Label";
-import { ListBox, ListBoxItem } from "react-aria-components/ListBox";
 import { Modal } from "react-aria-components/Modal";
-import { Popover } from "react-aria-components/Popover";
-import { Select, SelectValue } from "react-aria-components/Select";
 import { Input, TextField } from "react-aria-components/TextField";
 import type { TimelineTask } from "../resolution/tableTimelineSource";
 import { ganttWords } from "../document/ganttLabels";
@@ -19,6 +15,15 @@ import {
   canParentGanttTask,
 } from "./ganttTaskCreation";
 import { GanttColorGrid } from "./ganttColorGrid.components";
+import {
+  DIALOG_ACCENT,
+  DIALOG_FIELD,
+  DIALOG_INPUT,
+  DIALOG_SECONDARY,
+  DialogActions,
+  DialogFieldLabel,
+  DialogPicker,
+} from "./dialogParts.components";
 import { useCatalogLocalized } from "./localizedStrings";
 import {
   ganttBinding,
@@ -103,48 +108,42 @@ export function GanttAddTask({
               }}
             >
               <TextField
+                {...DIALOG_FIELD}
                 autoFocus
                 isRequired
                 name="title"
                 value={form.title}
                 onChange={(title) => setForm({ ...form, title })}
               >
-                <Label>{words.title}</Label>
-                <Input />
+                <DialogFieldLabel>{words.title}</DialogFieldLabel>
+                <Input {...DIALOG_INPUT} />
               </TextField>
               {(parents.length > 0 || form.parent !== undefined) && (
-                <Select
+                <DialogPicker
                   name="parent"
+                  label={words.parentTask}
                   value={
                     form.parent === undefined
                       ? "root"
                       : "task:" + form.parent.key
                   }
+                  options={[
+                    { id: "root", label: words.topLevel },
+                    ...parents.map((task) => ({
+                      id: "task:" + task.key,
+                      label: task.title,
+                    })),
+                  ]}
                   onChange={(key) =>
                     setForm({
                       ...form,
                       parent:
                         key === "root"
                           ? undefined
-                          : scene.trackOf.get(String(key).slice(5)),
+                          : scene.trackOf.get(key.slice(5)),
                     })
                   }
-                >
-                  <Label>{words.parentTask}</Label>
-                  <Button>
-                    <SelectValue />
-                  </Button>
-                  <Popover>
-                    <ListBox>
-                      <ListBoxItem id="root">{words.topLevel}</ListBoxItem>
-                      {parents.map((task) => (
-                        <ListBoxItem key={task.key} id={"task:" + task.key}>
-                          {task.title}
-                        </ListBoxItem>
-                      ))}
-                    </ListBox>
-                  </Popover>
-                </Select>
+                />
               )}
               {ganttColorWritable(binding) && (
                 <GanttColorGrid
@@ -153,10 +152,18 @@ export function GanttAddTask({
                 />
               )}
               {form.failed && <p role="alert">{words.taskFailed}</p>}
-              <Button type="submit">{words.addTask}</Button>
-              <Button type="button" onPress={() => setForm(undefined)}>
-                {words.close}
-              </Button>
+              <DialogActions>
+                <Button
+                  {...DIALOG_SECONDARY}
+                  type="button"
+                  onPress={() => setForm(undefined)}
+                >
+                  {words.close}
+                </Button>
+                <Button {...DIALOG_ACCENT} type="submit">
+                  {words.addTask}
+                </Button>
+              </DialogActions>
             </Form>
           </Dialog>
         </Modal>

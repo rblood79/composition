@@ -1,5 +1,3 @@
-import { Select, SelectValue } from "react-aria-components/Select";
-import { ListBox, ListBoxItem } from "react-aria-components/ListBox";
 import { useState } from "react";
 import { Button } from "react-aria-components/Button";
 import { Modal } from "react-aria-components/Modal";
@@ -8,11 +6,19 @@ import { Heading } from "react-aria-components/Heading";
 import { Form } from "react-aria-components/Form";
 import { TextField, Input } from "react-aria-components/TextField";
 import { NumberField } from "react-aria-components/NumberField";
-import { Label } from "react-aria-components/Label";
-import { Popover } from "react-aria-components/Popover";
 import { useCatalogLocalized } from "./localizedStrings";
 import { GanttColorGrid } from "./ganttColorGrid.components";
 import { GanttTaskDates } from "./ganttTaskDates.components";
+import {
+  DIALOG_ACCENT,
+  DIALOG_FIELD,
+  DIALOG_INPUT,
+  DIALOG_NEGATIVE,
+  DIALOG_SECONDARY,
+  DialogActions,
+  DialogFieldLabel,
+  DialogPicker,
+} from "./dialogParts.components";
 import {
   ganttPeriod,
   shiftTimelineWall,
@@ -101,12 +107,13 @@ export function GanttTaskDialog({
           }}
         >
           <TextField
+            {...DIALOG_FIELD}
             value={draft.title}
             isReadOnly={!access.title}
             onChange={(title) => set({ ...draft, title })}
           >
-            <Label>{text.title}</Label>
-            <Input />
+            <DialogFieldLabel>{text.title}</DialogFieldLabel>
+            <Input {...DIALOG_INPUT} />
           </TextField>
           <GanttTaskDates
             initial={initial}
@@ -116,26 +123,15 @@ export function GanttTaskDialog({
             onChange={(start, end) => set({ ...draft, start, end })}
           />
           {access.resource && resources?.length ? (
-            <Select
+            <DialogPicker
+              label={text.resource}
               value={draft.resource ?? null}
-              onChange={(key) => {
-                if (typeof key === "string") set({ ...draft, resource: key });
-              }}
-            >
-              <Label>{text.resource}</Label>
-              <Button>
-                <SelectValue />
-              </Button>
-              <Popover>
-                <ListBox>
-                  {resources.map((resource) => (
-                    <ListBoxItem key={resource.key} id={resource.key}>
-                      {resource.label}
-                    </ListBoxItem>
-                  ))}
-                </ListBox>
-              </Popover>
-            </Select>
+              options={resources.map((resource) => ({
+                id: resource.key,
+                label: resource.label,
+              }))}
+              onChange={(resource) => set({ ...draft, resource })}
+            />
           ) : null}
           {access.color && (
             <GanttColorGrid
@@ -145,23 +141,35 @@ export function GanttTaskDialog({
             />
           )}
           <NumberField
+            {...DIALOG_FIELD}
             value={draft.progress}
             minValue={0}
             maxValue={100}
             isReadOnly={!access.progress}
             onChange={(progress) => set({ ...draft, progress })}
           >
-            <Label>{text.progress}</Label>
-            <Input />
+            <DialogFieldLabel>{text.progress}</DialogFieldLabel>
+            <Input {...DIALOG_INPUT} />
           </NumberField>
           {failed && <p>{text.failed}</p>}
-          {editable && <Button type="submit">{text.save}</Button>}
-          {remove && (
-            <Button onPress={() => (remove() ? close() : report(true))}>
-              {text.remove}
+          <DialogActions>
+            {remove && (
+              <Button
+                {...DIALOG_NEGATIVE}
+                onPress={() => (remove() ? close() : report(true))}
+              >
+                {text.remove}
+              </Button>
+            )}
+            <Button {...DIALOG_SECONDARY} onPress={close}>
+              {text.close}
             </Button>
-          )}
-          <Button onPress={close}>{text.close}</Button>
+            {editable && (
+              <Button {...DIALOG_ACCENT} type="submit">
+                {text.save}
+              </Button>
+            )}
+          </DialogActions>
         </Form>
       </Dialog>
     </Modal>
