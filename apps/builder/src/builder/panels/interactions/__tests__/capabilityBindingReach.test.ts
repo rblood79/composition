@@ -41,6 +41,9 @@ const TESTS = [
   // ADR-323 — an EventCalendar's 「보기 바꾸기」 · 「날짜로 이동」: the header's view radio and the
   // period title after each (「규칙의 날짜·보기 Do는 …」).
   "../../../../preview/catalog/__tests__/adr323EventCalendarWindow.test.tsx",
+  // ADR-334 Phase 4 — a Gantt root's 「척도 바꾸기」 · 「날짜로 이동」: its Table's axis and the named
+  // state after each (「Gantt 루트의 척도 · 기간 …」).
+  "../../../../preview/catalog/__tests__/adr323GanttTable.test.tsx",
 ].map((path) => readFileSync(resolve(import.meta.dirname, path), "utf8"));
 
 /**

@@ -13,6 +13,7 @@ import type {
 } from "./compositionRoot";
 import { useGanttScene } from "./useGanttScene";
 import { changeGanttView } from "./ganttNavigationState";
+import { writeGanttView } from "./ganttViewChange";
 import type { TableTimelineState } from "./tableState";
 import { GanttAddTaskOrigin } from "./ganttAddTaskOrigin.components";
 import { GANTT_SLOT_DEFAULTS, type GanttSlotStore } from "./ganttSlots";
@@ -35,8 +36,8 @@ export default function GanttSlotsController({
   runtime: CatalogDomRuntime;
   store: GanttSlotStore;
 }) {
-  const live = useGanttScene(root, owner, runtime);
-  const recorded = useGanttScene(root, owner, runtime, false);
+  const live = useGanttScene(root, owner, runtime, true, "none");
+  const recorded = useGanttScene(root, owner, runtime, false, "none");
   const tables = runtime.schedule?.tables;
   const latest = useRef(live ?? recorded);
   useLayoutEffect(() => {
@@ -44,13 +45,14 @@ export default function GanttSlotsController({
   });
   const action = useMemo(() => {
     if (!tables) return undefined;
-    const change = (timeline: TableTimelineState) =>
-      tables.setTableState(owner, { timeline });
     return (key: unknown) => {
       const now = latest.current;
-      if (now && typeof key === "string") changeGanttView(now, key, change);
+      if (now && typeof key === "string")
+        changeGanttView(now, key, (timeline: TableTimelineState) =>
+          writeGanttView(root, runtime, owner, now, timeline),
+        );
     };
-  }, [tables, owner]);
+  }, [tables, root, runtime, owner]);
   const button = useMemo(
     () =>
       action
@@ -141,6 +143,13 @@ function WithScene({
   live?: boolean;
   children: (scene: NonNullable<ReturnType<typeof useGanttScene>>) => ReactNode;
 }) {
-  const scene = useGanttScene(root, owner, runtime, live);
+  // (The add-task dialog's parent choices: every row — the record's view is laid out once.)
+  const scene = useGanttScene(
+    root,
+    owner,
+    runtime,
+    live,
+    live ? "drawn" : "all",
+  );
   return scene ? children(scene) : null;
 }

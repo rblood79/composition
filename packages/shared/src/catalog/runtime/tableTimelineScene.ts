@@ -65,15 +65,7 @@ function layout(
       ? { ...row, events: undefined, recurrence: undefined }
       : row;
   }
-  const visible = source.rows.map(currentTask);
-  const tracks =
-    source.before?.length || source.after?.length
-      ? [
-          ...(source.before ?? []).map(currentTask),
-          ...visible,
-          ...(source.after ?? []).map(currentTask),
-        ]
-      : visible;
+  const tracks = source.rows.map(currentTask);
   function axisRow(task: TimelineTask): DateAxisRow {
     const result = readScheduleSpan(task, {
       timeZone: zone,
@@ -357,12 +349,133 @@ function layout(
 }
 
 /** 표마다 한 번 계산한다. DOM의 가변 열 너비와 Canvas의 px 사각형은 같은 비율을 사용한다. */
+/**
+ * ADR-334 Phase 4 — the tracks a scene lays out (`tableTimelineScene`'s `drawn`): the record's
+ * source holds every row shown, so a window move leaves the Table record as it is; a pan · zoom
+ * redraws the rows drawn, not every row. Kept: the rows drawn, the tracks one of their tasks
+ * links to (before or after them — their links to rows not drawn are dropped) and the collapsed
+ * children of a summary drawn. `GANTT_VIEW_ONLY`: no track (the toolbar, a view write).
+ */
+export const GANTT_VIEW_ONLY: readonly string[] = Object.freeze([]);
+// (By source, then by drawn list — the cells' window and the toolbar's none at once.)
+const drawnSources = new WeakMap<
+  TimelineTableSource,
+  WeakMap<readonly string[], TimelineTableSource>
+>();
+const linkIndexes = new WeakMap<
+  TimelineTableSource,
+  {
+    place: Map<string, number>;
+    trackByEvent: Map<string, string>;
+    successors: Map<string, string[]>;
+    parentOf: Map<string, string | undefined>;
+  }
+>();
+function linkIndexOf(source: TimelineTableSource) {
+  let index = linkIndexes.get(source);
+  if (index) return index;
+  index = {
+    place: new Map(),
+    trackByEvent: new Map(),
+    successors: new Map(),
+    parentOf: new Map(
+      [...source.rows, ...(source.summaryRows ?? [])].map((task) => [
+        task.key,
+        task.parentKey,
+      ]),
+    ),
+  };
+  source.rows.forEach((track, i) => {
+    index!.place.set(track.key, i);
+    for (const event of track.events ?? [track]) {
+      index!.trackByEvent.set(event.key, track.key);
+      if (Array.isArray(event.predecessors))
+        for (const key of event.predecessors) {
+          const list = index!.successors.get(String(key)) ?? [];
+          list.push(track.key);
+          index!.successors.set(String(key), list);
+        }
+    }
+  });
+  linkIndexes.set(source, index);
+  return index;
+}
+function drawnSource(
+  source: TimelineTableSource,
+  drawn: readonly string[],
+): TimelineTableSource {
+  let byDrawn = drawnSources.get(source);
+  if (!byDrawn) drawnSources.set(source, (byDrawn = new WeakMap()));
+  const held = byDrawn.get(drawn);
+  if (held) return held;
+  const shown = new Set(drawn);
+  const visible = source.rows.filter((track) => shown.has(track.key));
+  const index = linkIndexOf(source);
+  const events = new Set<string>();
+  const peers = new Set<string>();
+  for (const track of visible)
+    for (const event of track.events ?? [track]) {
+      events.add(event.key);
+      if (Array.isArray(event.predecessors))
+        for (const key of event.predecessors) {
+          const peer = index.trackByEvent.get(String(key));
+          if (peer) peers.add(peer);
+        }
+      for (const key of index.successors.get(event.key) ?? []) peers.add(key);
+    }
+  const linked = <T extends TimelineTask>(task: T): T =>
+    Array.isArray(task.predecessors)
+      ? {
+          ...task,
+          predecessors: task.predecessors.filter((key) =>
+            events.has(String(key)),
+          ),
+        }
+      : task;
+  // (Each where it is in the rows shown — a pinned row drawn at the top keeps a peer above the
+  //  window above it: a link to it goes up, as in the Table.)
+  const places = [...shown, ...peers]
+    .map((key) => index.place.get(key))
+    .filter((place): place is number => place !== undefined)
+    .sort((a, b) => a - b);
+  const rows = [...new Set(places)].map((place) => {
+    const task = source.rows[place]!;
+    if (shown.has(task.key)) return task;
+    return task.events
+      ? { ...linked(task), events: task.events.map(linked) }
+      : linked(task);
+  });
+  // (A summary drawn spans all its children: the ones not drawn — collapsed, or rows past the
+  //  window — are its summary rows.)
+  const underDrawn = (task: TimelineTask) => {
+    let at = task.parentKey;
+    while (at !== undefined && !shown.has(at)) at = index.parentOf.get(at);
+    return at !== undefined;
+  };
+  const summaryRows = visible.some((task) => task.summary)
+    ? [
+        ...source.rows.filter(
+          (task) => !shown.has(task.key) && underDrawn(task),
+        ),
+        ...(source.summaryRows ?? []).filter(underDrawn),
+      ]
+    : undefined;
+  const result: TimelineTableSource = {
+    ...source,
+    rows,
+    summaryRows: summaryRows?.length ? summaryRows : undefined,
+  };
+  byDrawn.set(drawn, result);
+  return result;
+}
+
 export function tableTimelineScene(
   props: Readonly<Record<string, unknown>>,
   locale = globalThis.navigator?.language || "en-US",
   now = Date.now(),
   edits?: GanttEdits,
   view?: GanttView,
+  drawn?: readonly string[],
 ) {
   const encoded = props.catalogTimelineSource;
   if (typeof encoded !== "string") return undefined;
@@ -372,6 +485,7 @@ export function tableTimelineScene(
     parsed = JSON.parse(encoded) as TimelineTableSource;
     sources.set(props, parsed);
   }
+  if (drawn) parsed = drawnSource(parsed, drawn);
   const offset = view ? view.offset : parsed.offset;
   const zoom = view?.zoom ?? parsed.zoom;
   const day = (scale: string) =>

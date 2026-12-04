@@ -291,6 +291,10 @@ describe("ADR-280 G1 — the derived registry covers the hand registry", () => {
       "EventCalendar.setCalendarView",
       "EventCalendar.goToDate",
       "EventCalendar.goToToday",
+      // (ADR-334 Phase 4 — a read-only Gantt moves its view too: the toolbar's period · scale.)
+      "Gantt.setGanttScale",
+      "Gantt.goToDate",
+      "Gantt.goToToday",
       // (8ac17dc12: S2 ActionBarProps has no `isDisabled` — its selected count · clear take no
       // condition, `concepts/actionBarSelection.ts` `conditions: []`.)
       "ActionBar.setValue",

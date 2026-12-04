@@ -412,3 +412,67 @@ production 빌드 (`vite build` → `adr209-bundle-closure.mjs` 의 `index.html`
 - G3 패리티 Gantt · Timeline 29/29.
 - live (dev 서버 다시 띄움): `adr334-gantt-live.mjs` 24/24 · `adr332-open-live.mjs` 통과 — 작업 추가 (빈 새 작업) · 편집기 (Project brief · 11-23 ~ 24 · 60) 가 Canvas 와 Preview 에서 열림, 대화상자 8.
 - 번들 (`vite build` → `adr209-bundle-closure.mjs`, `15e234456` 대비): Builder JS +76 B · CSS 0 / Preview JS −2 B · CSS +45 B → 결정 5 의 Preview 합 +43 B.
+
+### Phase 4 (G4 통과, 미커밋 — 2026-12-05)
+
+사용자 「phase 4 시작」. 기준 = `4960768a3` (Phase 1 ~ 3 커밋). worktree `.cache/adr334-wt`.
+
+**§6.2 판정 — (나)**. 보기 조각은 Table 상태에 두고, 공개 주소 (이름 붙인 상태 · When · Do) 만 Gantt 루트로 잇는다. P2 에서 두 대안은 같은 controller 채널 (`timelineViewOnly` · `subscribeTimelineView`) 을 써서 성능으로 갈리지 않았다. (가) 로 옮기면 조각을 읽고 쓰는 10 곳 (`useGanttScene` · 툴바 · 시간축 wheel · 목록 폭 손잡이 · 행 끌기 · `tableTimelineEditing` · 열 투영 `tableColumns` · resolver 의 `moves` · 「Remember state」 저장 · 복원) 의 열쇠를 Gantt id 로 바꾸고, Gantt 상태가 바뀔 때 Table 열을 투영하는 교차 효과를 새로 둬야 한다. 사용자에게 보이는 차이는 없다 (브라우저 저장 열쇠만 다르다).
+
+재대조 (착수 전 실측):
+
+- Gantt 의 interaction 은 「일정 변경」 (`scheduleTaskChange`) 하나뿐이었다. ADR-323 결정 8 의 「scale · 보이는 기간은 이름 붙인 상태」 는 Gantt 에 구현된 적이 없다 → Phase 4 가 새 표면을 만든다 (EventCalendar 의 `scheduleView` · `schedulePeriod` 와 같은 모양).
+- 「빈 자리 선택」 (`onSlotSelect`) 은 EventCalendar 에만 있다 — Gantt 의 빈 시간 영역 끌기는 없어 해당 없음.
+- 「Remember state」 는 Table 의 `rememberState` 와 Table record id 열쇠 — (나) 라 그대로.
+
+구현:
+
+- **첫 확대의 열 투영 0 회** (P2 미달 항목): 보기 상태가 없을 때 (리셋 · 처음) 첫 쓰기의 비교 대상을 「상태 없음」 이 아니라 record 가 그리는 보기 (루트 시작값 — 툴바와 같은 `tableTimelineScene(...).view`) 로 둔다 (`catalogTableController.timelineViewOnly`).
+- **concept `ganttScale`** (`interactions/concepts/schedule.ts`): 상태 `scale` (시작값 `defaultScale`) · When `onScaleChange` · Do `setGanttScale`. 기간은 EventCalendar 의 `schedulePeriod` 를 그대로 (`referenceDate` · `defaultDate` · `onPeriodChange` · `goToDate` · `goToToday`). spec `Gantt` = 셋 + 「일정 변경」. 라벨 ko · en.
+- **주소 = 루트, 저장 = Table 상태**: 루트의 `scale` · `referenceDate` 쓰기 · 읽기를 Table 상태로 보낸다 (`TABLE_COLUMN_STATE_PROPS.Gantt` → `CatalogTableController.ganttView` · `setGanttView`, 보기는 `ganttViewAt` — 툴바의 기간 · 척도 버튼과 같은 계산). 그 길로 쓴 값도 이름 붙인 상태가 따른다 (`mirrorRuntimeProps` — 그 분기가 빠뜨리고 있었다).
+- **When 은 사용자 변경에만**: 툴바와 시간축 wheel 의 쓰기를 `writeGanttView` 하나로 모으고, 척도가 바뀌면 「척도가 바뀔 때」, 기간의 기준 날짜가 바뀌면 「기간이 바뀔 때」 를 루트에 한 번 알린다. 규칙의 Do 는 알리지 않는다 (RAC 의 controlled 값과 같다 — 규칙이 자기 When 을 다시 돌리지 않는다).
+- 읽기 전용 Gantt 도 보기는 옮긴다 — Do 셋은 guard 없음 (EventCalendar 와 같다).
+
+G4 실측:
+
+| 항목                                                  | 결과                                                                                                                                                                                                                                                        |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 이름 붙인 상태 · When · 저장 보기가 Gantt 를 가리킨다 | 통과 — 단위 (이름 붙인 상태가 툴바 척도 · 규칙 Do 를 따름, When 은 사용자 변경에만, Do 가 Table 축을 옮김) · live 패널 (Gantt 의 When 3 · 다른 요소 규칙의 대상 Gantt 에 Do 3) · live Preview (척도 고르기 → When 토스트 → Do 「날짜로 이동」 → 2027년 3월) |
+| 폭 유지 이동 · 확대 100 회 = 열 재투영 0 회           | 통과 — 리셋 상태에서 툴바 확대로 시작 · 이동 · 확대 100 회 합계 0 (전에는 1), 척도 변경은 1 회 투영 (원복 RED)                                                                                                                                              |
+| 시계 변경일 왕복 — 실제 열 너비 · 눈금 가시성         | 통과 (live `adr334-gantt-lordhowe-live.mjs` 6/6) — Lord Howe · 일 보기 · 2026-10-01 · 0.5 배: Canvas 2016 px = Preview 2016 px, +1 h 2016 (투영 없음), +72 h 4032, 원위치 2016, 눈금 글자 50 · 51 · 52 · 50                                                 |
+| 5,000 행 세로 스크롤 p95 = 일반 Table 과 같은 범위    | 통과 — 아래 (처음 측정은 미달: Gantt ≈ Table × 2, Phase 4 전과 같은 기존 차이 → 사용자 「Phase 4 에서 원인 찾아 줄이기」 · 「Phase 4 에서 진행」)                                                                                                           |
+
+**세로 스크롤 — 원인과 수리** (사용자 「Phase 4 에서 원인 찾아 줄이기」 → 원인 보고 → 「Phase 4 에서 진행」). DOM · 행 record 는 처음부터 가상이었다 (5,001 행 중 DOM 14 · 16 행, 16 행 이동마다 record 160 추가 · 삭제). 차이는 창 이동 한 번의 resolve 범위에 있었다 (dev 프로파일 `moveRowWindow` Gantt 783 대 Table 360 ms):
+
+1. **시간축이 창을 읽었다.** 축 (`catalogTimelineSource`) 은 Table record 의 것인데 창 안 행과 창 밖 의존선 상대 (`before` · `after`) 로 만들어, 창이 옮길 때마다 Table record 가 바뀌었다 — Table 이 머리글 · 툴바 ListBox 까지 다시 resolve. → 축은 창이 아니라 보이는 모든 행을 읽는다 (`resolver.ts` `ganttAxisRows`). 그 목록은 창 이동 사이 같은 객체라 축 JSON 을 행 목록 단위로 기억한다 (`tableColumns.ts` `TIMELINE_SOURCES`).
+2. **창 이동이 Gantt 전체를 다시 resolve 했다.** Table 의 region 을 툴바 투영 (`projectGanttNav`) 때문에 Gantt 로 넓히는 처리 (`compositionRoot.ts` `outermostRegions` → `ganttGroupOf`, 2026-12-03) 가 창 이동에도 걸렸다. 1 뒤로 창 이동은 축을 바꾸지 않으므로 `window` 갱신은 Table 만 region 이다 (다른 갱신은 그대로 넓힌다). 1 뒤 dev 프로파일 (1x) `moveRowWindow` Gantt 190 대 Table 87 ms 의 남은 차이가 툴바 부품의 resolve 였다.
+3. **scene 은 그리는 행만 배치한다** (수리 검증에서 찾음 — 1 뒤 축이 모든 행을 담아, 가로 이동 · 확대 프레임마다 scene 이 모든 트랙을 배치했다: prod 1,000 행 가로 이동 4x p95 16.8 → 33.3 ms, 프로파일 `tableTimelineScene` 448 ms). → `tableTimelineScene` 의 `drawn` 인자: 그리는 행 + 의존선 상대 (앞 · 뒤 — 그리지 않는 행으로의 선은 뺀다) + 그리는 요약의 그리지 않는 자식 (접힌 것 · 블록 밖 — 요약 막대의 구간) 만 배치한다 (`drawnSource` — 1 전 `windowPeers` 와 같은 규칙을 record 밖에서). 셀 · 편집기는 TableBody 의 행 창을 100 행 블록으로 넓혀 넘기고 (`useGanttScene` `drawnRows` — 블록 안의 창 이동은 셀을 다시 그리지 않는다), 툴바와 보기 쓰기 (`writeGanttView` · `setGanttView`) 는 트랙 없이 (`GANTT_VIEW_ONLY`), 작업 추가의 부모 목록은 record 보기의 모든 행 (source 하나에 한 번 배치). 창 밖 상대를 source 에 싣던 경로 (`windowPeers` 의 창 분기 · source 의 `before` · `after` · scene 의 합치기) 는 지웠다.
+
+| 5,000 행 · dev (Compare Mode iframe · 높이 440 · 프레임마다 `scrollTop` +120 × 40, `g4-scroll.mjs`) | 1x Table p95 |              1x Gantt p95 | 4x Table p95 |                4x Gantt p95 |
+| --------------------------------------------------------------------------------------------------- | -----------: | ------------------------: | -----------: | --------------------------: |
+| Phase 4 전 (`4960768a3`, 선행 작업 있음)                                                            |  33.4 · 33.4 |               66.6 · 66.6 |        183.3 |               366.7 · 383.3 |
+| 1 + 2 + 3 (선행 작업 있음, 4 회)                                                                    |  33.3 ~ 33.4 | 33.4 · 50.1 · 49.9 · 33.4 |        183.3 | 183.4 · 199.9 · 183.4 · 200 |
+
+1x 의 50 은 블록 경계를 넘는 프레임이다 (max 는 Table 과 같은 50). 4x 최댓값 Gantt 350 대 Table 366 ~ 383, long task 합 Gantt 1,292 ~ 1,325 대 Table 1,250 ~ 1,269 ms.
+
+| 1,000 행 · prod perf dist · 선행 작업 있음 (Publish 창, `g4-scroll-dist.mjs` — mock 상한 1,000 · 2 회) | `4960768a3`             | 수리 뒤                 |
+| ------------------------------------------------------------------------------------------------------ | ----------------------- | ----------------------- |
+| 세로 스크롤 1x p95 Table · Gantt                                                                       | 16.7 · 50               | 16.8 · 16.8             |
+| 세로 스크롤 4x p95 Table · Gantt                                                                       | 66.6 · 200              | 66.7 · 100              |
+| 가로 이동 1x long task 합 · 4x p95                                                                     | 66 · 16.8               | 0 · 16.8                |
+| 막대 끌기 p95 (1x · 4x) · 4x long task 합                                                              | 16.7 · 16.7 · 365 ~ 372 | 16.8 · 16.7 · 403 ~ 406 |
+
+남은 차이 둘은 그대로 둔다:
+
+- **prod 4x 세로 스크롤 Gantt 100 대 Table 66.7** (같은 run 안, 기준선 200). 새 행의 style 계산이 Gantt 행에 더 있다 (`checkVisibility` — RAC `useVirtualizerItem` 이 새 행을 처음 재는 곳에서 강제 style, Gantt 168 대 Table 40 ms) — Gantt 행은 막대 칸이 있다. 막대 · 의존선을 CSS 로 숨긴 ablation 은 다른 run 조건 (Table 도 100) 에서 쟀어 이 귀속의 근거로 쓰지 않는다.
+- **막대 끌기의 long task 합 +8 ~ 11 %** (4x). 놓을 때 한 번의 값 편집이 축 source 를 다시 만든다 — 축이 창 (~200) 이 아니라 보이는 모든 행 (1,000) 을 읽는다 (프로파일 `finish` 232 대 202 ms). 프레임마다가 아니라 놓을 때 한 번이고 p95 는 같다.
+
+창 이동 뒤 live (prod Preview · 1,000 행 · 선행 작업 있음, scrollTop 0 → 12,000 → 30,330): 툴바 기간 글자 「November 2026」 유지, 막대와 의존선 (어긋난 선행은 빨강) 이 그려지고 창 끝의 상대는 가장자리 표시로 이어진다. 기간 밖 행은 가장자리 표시, 구간이 성립하지 않는 fixture 행 (끝 < 시작) 만 둘 다 없다.
+
+나머지 실측:
+
+- type-check shared · builder · publish 통과.
+- 단위: shared 3,384 통과 · builder 실패 1 건은 이 변경과 무관 (`s2C1EnumValues` ColorArea oracle = worktree node_modules 에 패치 해시 경로가 없음). 등록 게이트 셋은 Gantt 행을 더해 통과 (`deriveRegistry` guard 없는 Do 목록 · `capabilityBindingReach` · `interactionWhenReach`). G3 Gantt · Timeline 패리티 29/29.
+- 원복 RED (복원 cmp): 상태 주소 4/4 (첫 쓰기 기준 · When 알림 · 이름 붙인 상태 반영 · Do 경로) + 스크롤 5/5 (축이 창을 읽음 → 평면 · 트리 둘 다 축 행 60 ≠ 200 · 창 이동이 Gantt 로 넓힘 → region 에 Gantt record · scene 이 모든 행 배치 → 트랙 5 ≠ 3 · 그리는 요약이 블록 밖 자식을 버림 → 요약 폭 0.14 ≠ 0.71 — `/review` 판독에서 찾아 고침 · 상단 고정 행이 그려지면 창 위 상대를 아래에 둠 → 트랙 a · d · b ≠ a · b · d — 종료 리뷰에서 찾아 고침, 그리는 행과 상대를 source 순서로 둔다). 축 JSON 기억 (`TIMELINE_SOURCES`) 은 비용만 줄인다 — 끄면 단위 GREEN (record 는 값 비교로 같다), 측정으로 판정. `useGanttScene` 이 창을 넘기는 연결은 측정으로만 확인된다 (LOW).
+- live 회귀: `adr334-gantt-live.mjs` 24/24 · `adr334-gantt-state-live.mjs` 4/4 · `adr334-gantt-lordhowe-live.mjs` 6/6 · `adr332-open-live.mjs` 통과.
+- 번들 (`vite build` → `adr209-bundle-closure.mjs`, `4960768a3` 대비): Builder JS gzip +0 (raw +102) · CSS 0 / Preview 0 / Publish 0.

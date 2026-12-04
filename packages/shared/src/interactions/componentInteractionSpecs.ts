@@ -130,6 +130,8 @@ import {
   scheduleView,
   schedulePeriod,
   scheduleTaskChange,
+  ganttScale,
+  type GanttScaleProps,
   type ScheduleStateProps,
 } from "./concepts/schedule";
 import { cascaderValue, type CascaderStateProps } from "./concepts/cascader";
@@ -290,7 +292,15 @@ export const COMPONENT_INTERACTION_SPECS = {
     concepts: [{ concept: scheduleView }, { concept: schedulePeriod }],
   },
   // ADR-334 §6.1 — 「일정 변경」 is the Gantt's (it was its Table's): a task's schedule written.
-  Gantt: { concepts: [{ concept: scheduleTaskChange }] },
+  // Phase 4 (ADR-323 결정 8) — its scale · period are the root's running state, named states as
+  // EventCalendar's (the period is EventCalendar's concept: 「날짜로 이동」 · 「오늘」).
+  Gantt: {
+    concepts: [
+      { concept: ganttScale },
+      { concept: schedulePeriod },
+      { concept: scheduleTaskChange },
+    ],
+  },
   Cascader: { concepts: [{ concept: cascaderValue }, { concept: open }] },
 
   // ── collections ──────────────────────────────────────────────────────
@@ -550,7 +560,11 @@ interface RacPropsOf {
   body: PageRootProps;
   frame: Omit<PageRootProps, "colorScheme">;
   Table: TableProps & DragAndDropOptions & TableColumnStateProps;
-  Gantt: Pick<ScheduleStateProps, "onEventChange">;
+  Gantt: Pick<
+    ScheduleStateProps,
+    "onEventChange" | "referenceDate" | "defaultDate" | "onPeriodChange"
+  > &
+    GanttScaleProps;
   Column: ColumnProps & ColumnStateProps;
   Tree: TreeProps<object> & DragAndDropOptions;
   SideNav: NavigationTreeProps<object>;

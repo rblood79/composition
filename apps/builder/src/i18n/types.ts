@@ -736,6 +736,7 @@ export interface TranslationKeys {
     goToStep: string;
     completeStep: string;
     setCalendarView: string;
+    setGanttScale: string;
     goToToday: string;
     addFilterCondition: string;
     removeFilterCondition: string;

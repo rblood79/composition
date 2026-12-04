@@ -3512,8 +3512,14 @@ export class CatalogCompositionRoot {
     return undefined;
   }
   private outermostRegions(regions: ReadonlySet<string>): string[] {
+    // (ADR-334 Phase 4 — a row window move leaves the Gantt's axis as it is: the axis reads every
+    //  row shown, not the window's (`ganttAxisRows`), so the toolbar has nothing new and the Table
+    //  is the region, as a plain Table's. 5,000 rows: the toolbar resolved at each move was half
+    //  the scroll cost.)
     const candidates = new Set(
-      [...regions].map((id) => this.ganttGroupOf(id) ?? id),
+      [...regions].map((id) =>
+        this.rowRefresh === "window" ? id : (this.ganttGroupOf(id) ?? id),
+      ),
     );
     return [...candidates].filter((id) => {
       for (

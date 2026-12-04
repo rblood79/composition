@@ -22,8 +22,15 @@ export function ganttTableOf(
   root: CatalogCompositionRoot,
   part: CatalogConsumerNode,
 ): string | undefined {
+  return part.parentId ? ganttTableIn(root, part.parentId) : undefined;
+}
+/** The Table a Gantt record's view and rows are kept on: its part with the time axis. */
+export function ganttTableIn(
+  root: CatalogCompositionRoot,
+  ganttId: string,
+): string | undefined {
   return root.domInputs
-    .get(part.parentId)
+    .get(ganttId)
     ?.children.find(
       (id) =>
         typeof root.domInputs.get(id)?.props.catalogTimelineSource === "string",

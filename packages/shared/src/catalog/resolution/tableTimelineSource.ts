@@ -3,7 +3,7 @@ import {
   type GanttFeature,
   type GanttRowMove,
 } from "../runtime/tableState";
-import type { CatalogBoundRow, CatalogRowWindowKeys } from "./resolver";
+import type { CatalogBoundRow } from "./resolver";
 /** A Table's projected rows in its visible order. Geometry is read by the lazy renderers. */
 export interface TimelineTask {
   storeKey?: string;
@@ -33,8 +33,6 @@ export interface TimelineBoundWindow {
   readonly ordered: readonly CatalogBoundRow[];
 }
 export interface TimelineTableSource {
-  before?: TimelineTask[];
-  after?: TimelineTask[];
   summaryRows?: TimelineTask[];
   rows: TimelineTask[];
   zoom?: number;
@@ -58,30 +56,16 @@ export interface TimelineTableSource {
   weekends: boolean;
   today: boolean;
 }
-const linksByOrder = new WeakMap<object, ReturnType<typeof linkIndex>>();
-function linkIndex(ordered: readonly CatalogBoundRow[]) {
-  const byKey = new Map<string, CatalogBoundRow>(),
-    trackByEvent = new Map<string, string>(),
-    successors = new Map<string, string[]>();
+const rowsByOrder = new WeakMap<object, Map<string, CatalogBoundRow>>();
+function rowIndex(ordered: readonly CatalogBoundRow[]) {
+  const byKey = new Map<string, CatalogBoundRow>();
   function visit(row: CatalogBoundRow) {
     byKey.set(row.key, row);
-    for (const event of row.scheduleEvents ?? [row]) {
-      trackByEvent.set(event.key, row.key);
-      const predecessors = event.dateAxis?.predecessors;
-      if (!Array.isArray(predecessors)) continue;
-      for (const predecessor of predecessors) {
-        const key = String(predecessor);
-        const list = successors.get(key) ?? [];
-        list.push(row.key);
-        successors.set(key, list);
-      }
-    }
     row.children?.forEach(visit);
   }
   ordered.forEach(visit);
-  return { byKey, successors, trackByEvent };
+  return byKey;
 }
-const positions = new WeakMap<object, Map<string, number>>();
 function taskOf(row: CatalogBoundRow, parentKey?: string): TimelineTask {
   const axis = row.dateAxis;
   return {
@@ -112,14 +96,16 @@ function taskOf(row: CatalogBoundRow, parentKey?: string): TimelineTask {
     predecessors: axis?.predecessors,
   };
 }
-/** 양쪽 중 한 작업만 창에 있으면 반대쪽은 가장자리 바깥의 행으로 둔다. 표 전체의 선을 매번 만들지 않는다. */
-function windowPeers(tasks: TimelineTask[], bound: TimelineBoundWindow) {
-  const window = (bound.shown as { window?: CatalogRowWindowKeys }).window;
-  if (!window && !tasks.some((task) => task.summary)) return;
-  let index = linksByOrder.get(bound.ordered);
-  if (!index) {
-    index = linkIndex(bound.ordered);
-    linksByOrder.set(bound.ordered, index);
+/**
+ * A summary row's children that are not drawn (a collapsed tree's) — its span reads them. (ADR-334
+ * Phase 4 — the axis reads every row shown, never a window's: `ganttAxisRows`.)
+ */
+function summaryChildren(tasks: TimelineTask[], bound: TimelineBoundWindow) {
+  if (!tasks.some((task) => task.summary)) return;
+  let byKey = rowsByOrder.get(bound.ordered);
+  if (!byKey) {
+    byKey = rowIndex(bound.ordered);
+    rowsByOrder.set(bound.ordered, byKey);
   }
   const visible = new Map(tasks.map((task) => [task.key, task]));
   const summaryRows: TimelineTask[] = [];
@@ -136,45 +122,10 @@ function windowPeers(tasks: TimelineTask[], bound: TimelineBoundWindow) {
     }
   }
   for (const task of tasks) {
-    const row = task.summary && index.byKey.get(task.key);
+    const row = task.summary && byKey.get(task.key);
     if (row) collectChildren(row);
   }
-  const summary = summaryRows.length ? { summaryRows } : {};
-  if (!window) return summary;
-  let order = positions.get(window.keys);
-  if (!order) {
-    order = new Map(window.keys.map((key, i) => [key, i]));
-    positions.set(window.keys, order);
-  }
-  const peers = new Set<string>();
-  const visibleEvents = new Set<string>();
-  for (const track of tasks) {
-    for (const task of track.events ?? [track]) {
-      visibleEvents.add(task.key);
-      if (Array.isArray(task.predecessors))
-        for (const key of task.predecessors) {
-          const peer = index.trackByEvent.get(String(key));
-          if (peer) peers.add(peer);
-        }
-      for (const key of index.successors.get(task.key) ?? []) peers.add(key);
-    }
-  }
-  const before: TimelineTask[] = [],
-    after: TimelineTask[] = [];
-  for (const key of peers) {
-    const row = index.byKey.get(key),
-      place = order.get(key);
-    if (!row || visible.has(key) || place === undefined) continue;
-    const task = taskOf(row);
-    for (const event of task.events ?? [task]) {
-      if (Array.isArray(event.predecessors))
-        event.predecessors = event.predecessors.filter((key) =>
-          visibleEvents.has(String(key)),
-        );
-    }
-    (place < window.start ? before : after).push(task);
-  }
-  return { before, after, ...summary };
+  return summaryRows.length ? { summaryRows } : undefined;
 }
 type Props = Readonly<Record<string, unknown>>;
 const GANTT_BAR_LABELS = ["inside", "outside", "auto"] as const;
@@ -250,7 +201,7 @@ export function tableTimelineSource<T extends { readonly sourceId?: string }>(
   return {
     rows: tasks,
     ...(summaryRows.length ? { summaryRows } : {}),
-    ...(boundRows ? windowPeers(tasks, boundRows) : {}),
+    ...(boundRows ? summaryChildren(tasks, boundRows) : {}),
     // (ADR-334 — the start values are the Gantt root's `default*` props, the view its state.)
     scale: state?.scale ?? axis.defaultScale,
     start: state?.anchor ?? state?.start ?? axis.defaultDate,

@@ -3,6 +3,7 @@ import { tokenToCSSVar } from "@composition/rendering/renderers/utils/tokenResol
 import { ganttBarColor, GANTT_BAR_OPACITY } from "../rule/ganttBarColors";
 import { ganttTimeAxis, timelineDayText } from "./tableTimelineDates";
 import { useScheduleDrag } from "./scheduleDrag";
+import { writeGanttView } from "./ganttViewChange";
 import { GanttSlot } from "./ganttSlot.components";
 import {
   ganttLabelOutside,
@@ -72,10 +73,14 @@ export default function TableTimelineColumn({
   const words = useCatalogLocalized(ganttWords);
   const scene = useGanttScene(root, owner, runtime);
   const track = useRef<HTMLSpanElement>(null);
+  const drawn = useRef(scene);
+  useLayoutEffect(() => {
+    drawn.current = scene;
+  });
   const change = useCallback(
     (view: TableTimelineState) =>
-      runtime?.schedule?.tables?.setTableState(owner, { timeline: view }),
-    [runtime, owner],
+      writeGanttView(root, runtime, owner, drawn.current, view),
+    [root, runtime, owner],
   );
   const jumpFocus = useRef<string | undefined>(undefined);
   useEffect(() => {

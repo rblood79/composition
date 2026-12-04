@@ -64,7 +64,16 @@ import {
   type CatalogTableServedSlice,
 } from "./tableStateQuery";
 import { catalogScopeSearchFields } from "./scopeSearchFields";
-import { CATALOG_NO_TABLE_STATE, catalogTimelineViewOnly } from "./tableState";
+import {
+  CATALOG_NO_TABLE_STATE,
+  catalogTimelineDay,
+  catalogTimelineViewOnly,
+  TABLE_TIMELINE_SCALES,
+  type TableTimelineState,
+} from "./tableState";
+import { GANTT_VIEW_ONLY, tableTimelineScene } from "./tableTimelineScene";
+import { ganttViewAt } from "./ganttNavigationState";
+import { ganttTableIn } from "./ganttDialogSurface";
 import { ganttTimelineTrackShifts } from "./tableTimelineDates";
 import { resolveScheduleTimeZone } from "../../collections/scheduleSpan";
 import { CatalogFilterScopes } from "./filterScopeSession";
@@ -962,11 +971,24 @@ export class CatalogTableController {
     before: CatalogTableState,
     next: CatalogTableState,
   ): boolean {
-    if (!catalogTimelineViewOnly(before.timeline, next.timeline)) return false;
-    const zone = resolveScheduleTimeZone(
-      this.host.currentRoot?.domInputs.get(tableId)?.props.catalogTimelineZone,
-    );
-    return !ganttTimelineTrackShifts(before.timeline!, next.timeline!, zone);
+    const root = this.host.currentRoot;
+    const record = root?.domInputs.get(tableId);
+    // (ADR-334 Phase 4 — a first write, no state yet, moves from the view the record draws: its
+    //  Gantt root's start values, as the toolbar's scene read them.)
+    const from =
+      before.timeline ??
+      (record &&
+        (tableTimelineScene(
+          record.props,
+          root!.environmentLocale,
+          undefined,
+          undefined,
+          undefined,
+          GANTT_VIEW_ONLY,
+        )?.view as TableTimelineState | undefined));
+    if (!catalogTimelineViewOnly(from, next.timeline)) return false;
+    const zone = resolveScheduleTimeZone(record?.props.catalogTimelineZone);
+    return !ganttTimelineTrackShifts(from!, next.timeline!, zone);
   }
 
   /** ADR-315 Phase 5 증분 5f — a Table record's rows read again for its pinned rows. */
@@ -1109,6 +1131,58 @@ export class CatalogTableController {
     this.showTableColumns(tableId, keys);
     this.chooserEchoed.set(menuId, "");
     this.echoColumnChoosers();
+  }
+
+  /**
+   * ADR-334 Phase 4 — a Gantt root's running view, kept on its Table's state (§6.2 (나) — the
+   * column projection, the pan · zoom channel and 「Remember state」 stay the Table's): its named
+   * states and Do read and write it here by the root's address. `scale` = the time scale shown,
+   * `referenceDate` = the day the period is around (the toolbar's period).
+   */
+  ganttView(ganttId: string, prop: string): string | undefined {
+    const scene = this.ganttScene(ganttId);
+    if (!scene) return undefined;
+    return prop === "scale" ? scene.view.scale : scene.navigationDate;
+  }
+  /** A rule's 「척도 바꾸기」 · 「날짜로 이동」 · 「오늘」 on a Gantt root (`ganttView`). */
+  setGanttView(ganttId: string, prop: string, value: unknown): void {
+    const scene = this.ganttScene(ganttId);
+    const tableId = this.ganttTable(ganttId);
+    if (!scene || !tableId) return;
+    const scale =
+      prop === "scale"
+        ? TABLE_TIMELINE_SCALES.find((item) => item === value)
+        : scene.view.scale;
+    const day =
+      prop === "referenceDate"
+        ? catalogTimelineDay(value)
+        : scene.navigationDate;
+    if (!scale || !day) return;
+    this.setTableState(tableId, {
+      timeline: ganttViewAt(scene, scale, Date.parse(day)),
+    });
+  }
+  private ganttTable(ganttId: string): string | undefined {
+    const root = this.host.currentRoot;
+    return root?.domInputs.get(ganttId)?.ruleId === "Gantt"
+      ? ganttTableIn(root, ganttId)
+      : undefined;
+  }
+  private ganttScene(ganttId: string) {
+    const root = this.host.currentRoot;
+    const tableId = this.ganttTable(ganttId);
+    const table = tableId ? root?.domInputs.get(tableId) : undefined;
+    return (
+      table &&
+      tableTimelineScene(
+        table.props,
+        root!.environmentLocale,
+        Date.now(),
+        undefined,
+        this.tableState(tableId!).timeline,
+        GANTT_VIEW_ONLY,
+      )
+    );
   }
 
   /**

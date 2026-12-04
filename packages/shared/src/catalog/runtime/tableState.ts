@@ -113,6 +113,16 @@ export function catalogTimelineViewOnly(
   return true;
 }
 
+/** A Gregorian `YYYY-MM-DD` day as a timeline's view keeps it — else `undefined`. */
+export function catalogTimelineDay(value: unknown): string | undefined {
+  return typeof value === "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    Number.isFinite(Date.parse(value)) &&
+    new Date(value).toISOString().slice(0, 10) === value
+    ? value
+    : undefined;
+}
+
 export interface CatalogTableState {
   /** Tasks entered in an unbound running Gantt, scoped to this session like its schedule edits. */
   readonly ganttTasks?: readonly GanttTaskItem[];
@@ -375,10 +385,7 @@ function sliceOf(
       if (!isRecord(value)) return;
       const { scale, start, end, zoom } = value;
       const validDay = (v: unknown): v is string =>
-        typeof v === "string" &&
-        /^\d{4}-\d{2}-\d{2}$/.test(v) &&
-        Number.isFinite(Date.parse(v)) &&
-        new Date(v).toISOString().slice(0, 10) === v;
+        catalogTimelineDay(v) !== undefined;
       if (
         !(TABLE_TIMELINE_SCALES as readonly string[]).includes(String(scale)) ||
         !validDay(start) ||

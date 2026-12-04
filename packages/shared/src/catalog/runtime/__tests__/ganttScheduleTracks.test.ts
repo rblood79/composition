@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ganttDropRange, workingDayMove } from "../ganttDropPolicy";
-import { tableTimelineScene } from "../tableTimelineScene";
+import { GANTT_VIEW_ONLY, tableTimelineScene } from "../tableTimelineScene";
 import { ganttSlot } from "../tableTimelineEditing";
 import {
   ganttResourceRows,
@@ -186,7 +186,7 @@ describe("ReUI Radix Gantt 일정 계약", () => {
       orderGanttTree(tracks, [{ key: tracks[1]!.key, before: tracks[0]!.key }]),
     ).toEqual([tracks[1], tracks[0]]);
   });
-  it("선행 작업의 리소스가 가상 창 밖에 있어도 현재 리소스의 의존선을 연결한다", () => {
+  it("선행 작업의 리소스가 다른 리소스여도 현재 리소스의 의존선을 연결한다 (축은 창이 아니라 보이는 모든 행을 읽는다)", () => {
     const ordered = ganttResourceRows(
       ["a", "b"].map((key, i) => ({
         key,
@@ -200,9 +200,6 @@ describe("ReUI Radix Gantt 일정 계약", () => {
         },
       })),
     );
-    const shown = Object.assign(ordered.slice(1), {
-      window: { owner: "table", start: 1, keys: ordered.map((row) => row.key) },
-    });
     const source = tableTimelineSource(
       { defaultScale: "week", defaultDate: "2026-11-23" },
       [],
@@ -210,14 +207,118 @@ describe("ReUI Radix Gantt 일정 계약", () => {
       () => [],
       () => "",
       [],
-      { ordered, shown },
+      { ordered, shown: ordered },
     );
-    expect(source.before?.[0]?.events?.[0]?.key).toBe("a");
+    expect(source.rows[0]?.events?.[0]?.key).toBe("a");
     expect(
       scene(source.rows, source)
         .lines.get(ordered[1]!.key)
         ?.some((line) => line.violated),
     ).toBe(true);
+  });
+  it("그리는 창만 배치한다 — 창 밖 의존선 상대는 앞 · 뒤에 두고, 보기만 읽는 쪽은 막대를 두지 않는다 (ADR-334 Phase 4)", () => {
+    const rows: TimelineTask[] = ["a", "b", "c", "d", "e"].map((key, i) => ({
+      key,
+      title: key,
+      start: `2026-11-2${3 + i}`,
+      end: `2026-11-2${4 + i}`,
+      predecessors: key === "c" ? ["a"] : key === "e" ? ["c", "b"] : [],
+    }));
+    const props = {
+      catalogTimelineZone: "UTC",
+      catalogTimelineSource: JSON.stringify({
+        scale: "week",
+        start: "2026-11-23",
+        rows,
+      }),
+    };
+    const drawn = ["c"];
+    const windowed = tableTimelineScene(
+      props,
+      "en-US",
+      0,
+      undefined,
+      undefined,
+      drawn,
+    )!;
+    // (c's predecessor a before it, its successor e after it — not b · d.)
+    expect([...windowed.trackOf.keys()]).toEqual(["a", "c", "e"]);
+    // (e's link to b, a row not drawn, is dropped; its link to c stays.)
+    expect(windowed.trackOf.get("e")?.predecessors).toEqual(["c"]);
+    expect(windowed.lines.get("c")?.length).toBeGreaterThan(0);
+    // (The same window is one layout.)
+    expect(
+      tableTimelineScene(props, "en-US", 0, undefined, undefined, drawn),
+    ).toBe(windowed);
+    const whole = tableTimelineScene(props, "en-US", 0)!;
+    expect(whole.trackOf.size).toBe(5);
+    const viewOnly = tableTimelineScene(
+      props,
+      "en-US",
+      0,
+      undefined,
+      undefined,
+      GANTT_VIEW_ONLY,
+    )!;
+    expect(viewOnly.bars.size).toBe(0);
+    expect(viewOnly.view).toEqual(whole.view);
+  });
+  it("상단 고정 행이 그려져도 창 위의 선행 작업은 창 위에 둔다 (ADR-334 Phase 4)", () => {
+    const rows: TimelineTask[] = ["a", "b", "c", "d", "e"].map((key, i) => ({
+      key,
+      title: key,
+      start: `2026-11-2${3 + i}`,
+      end: `2026-11-2${4 + i}`,
+      predecessors: key === "d" ? ["b"] : [],
+    }));
+    const props = {
+      catalogTimelineZone: "UTC",
+      catalogTimelineSource: JSON.stringify({
+        scale: "week",
+        start: "2026-11-23",
+        rows,
+      }),
+    };
+    // (a pinned at the top, the window at d: b sits between them, as in the Table.)
+    const scene = tableTimelineScene(props, "en-US", 0, undefined, undefined, [
+      "a",
+      "d",
+    ])!;
+    expect([...scene.trackOf.keys()]).toEqual(["a", "b", "d"]);
+  });
+  it("그리는 요약의 구간은 창 밖 자식까지 읽는다 (ADR-334 Phase 4)", () => {
+    const rows: TimelineTask[] = [
+      { key: "p", title: "p", start: undefined, summary: true },
+      {
+        key: "a",
+        title: "a",
+        parentKey: "p",
+        start: "2026-11-23",
+        end: "2026-11-24",
+      },
+      {
+        key: "b",
+        title: "b",
+        parentKey: "p",
+        start: "2026-11-25",
+        end: "2026-11-28",
+      },
+    ];
+    const props = {
+      catalogTimelineZone: "UTC",
+      catalogTimelineSource: JSON.stringify({
+        scale: "week",
+        start: "2026-11-23",
+        rows,
+      }),
+    };
+    const whole = tableTimelineScene(props, "en-US", 0)!.bars.get("p")!;
+    const drawn = tableTimelineScene(props, "en-US", 0, undefined, undefined, [
+      "p",
+      "a",
+    ])!;
+    expect(drawn.bars.get("p")?.width).toBe(whole.width);
+    expect(drawn.bars.has("b")).toBe(false);
   });
   it("다른 리소스로 옮긴 반복 회차가 화면 밖에 있어도 같은 회차를 중복 표시하지 않는다", () => {
     const ordered = ganttResourceRows([

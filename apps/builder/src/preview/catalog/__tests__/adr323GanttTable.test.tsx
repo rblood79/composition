@@ -2,6 +2,7 @@ import { catalogNamedAt } from "../../../builder/catalogRuntime/frameName";
 import { catalogItemInsertChoices } from "../../../builder/catalogRuntime/itemInsert";
 import { catalogRuleShapes } from "../../../builder/catalogRuntime/ruleShapes";
 import { setFields } from "../../../../../../packages/shared/src/catalog/commands/fields";
+import { addRecord } from "../../../../../../packages/shared/src/catalog/commands/project";
 import { setLibraryDefault } from "../../../../../../packages/shared/src/catalog/commands/components";
 import {
   GANTT_ID,
@@ -35,7 +36,10 @@ import { describe, expect, it, vi } from "vitest";
 import { catalogPaletteInsertCommand } from "../../../builder/catalogRuntime/paletteInsert";
 import { catalogBindingRef } from "../../../builder/catalogRuntime/dataBinding";
 import { catalogBindingCommand } from "../../../builder/catalogRuntime/dataBindingCommand";
-import type { NodeId } from "../../../../../../packages/shared/src/catalog/document/types";
+import type {
+  NodeId,
+  StateVariableEntry,
+} from "../../../../../../packages/shared/src/catalog/document/types";
 import type { CatalogCompositionRoot } from "../../../../../../packages/shared/src/catalog/runtime/compositionRoot";
 import type { CatalogConsumerNode } from "../../../../../../packages/shared/src/catalog/runtime/compositionRoot";
 import { openAdr280Preview } from "./support/adr280Harness";
@@ -901,35 +905,83 @@ describe("Collection에 연결한 Gantt", () => {
       vi.restoreAllMocks();
     }
   }, 15000);
-  it("200행 창을 옮기면 겹치는 막대와 창 위아래의 의존선을 보존한다", async () => {
+  // ADR-334 Phase 4 (G4) — the axis reads every row shown, not the window's: a window move leaves
+  // the Table record (and its axis) as it is, as a plain Table's — the rows change, the bars and the
+  // lines over the window's edge stay (5,000 rows scrolled twice a plain Table's cost before).
+  it("200행 창을 옮겨도 Table record 와 시간축은 그대로이고 창 밖과 이어진 의존선을 그린다", async () => {
     const { h, showRows, table, window } = await openGantt(200);
     try {
       await h.view.findByRole("button", { name: /Release.*50%/ });
       expect(
         h.view.container.querySelector("[data-gantt-link=violated]"),
       ).not.toBeNull();
-      const startKeys = JSON.parse(
-        String(table().props.catalogTimelineSource),
-      ).rows.map((r: { key: string }) => r.key);
+      const record = table();
+      const source = JSON.parse(String(record.props.catalogTimelineSource));
+      expect(source.rows.map((r: { key: string }) => r.key)).toEqual(
+        window().keys,
+      );
+      // (ADR-334 Phase 4 — the move resolves the Table, as a plain Table's: not the Gantt with its
+      //  toolbar, which reads the axis a move leaves as it is.)
+      const regions = vi.spyOn(
+        h.session.root! as unknown as {
+          flatten: (rootId: string, id: string, onVisit: () => void) => unknown;
+        },
+        "flatten",
+      );
       act(() => showRows(window().owner, 60, 80, 200));
       await waitFor(() => expect(window().start).toBeGreaterThan(0));
-      const movedKeys = JSON.parse(
-        String(table().props.catalogTimelineSource),
-      ).rows.map((r: { key: string }) => r.key);
-      expect(movedKeys).toEqual(
-        window().keys.slice(window().start, window().start + startKeys.length),
-      );
-      const moved = JSON.parse(String(table().props.catalogTimelineSource));
-      // r110의 선행 작업은 화면 위, 두 끝이 창 밖인 의존선은 없다.
+      expect(table()).toBe(record);
+      const resolved = regions.mock.calls.map((call) => call[1]);
+      expect(resolved.length).toBeGreaterThan(0);
+      const ganttRecord = [...h.session.root!.domInputs.values()].find(
+        (n) => n.ruleId === "Gantt",
+      )!;
+      expect(ganttRecord).toBeDefined();
+      expect(resolved).not.toContain(ganttRecord.id);
+      // r110의 선행 작업 (release) 은 창 위 — 그 선은 창 안 막대에 그대로 그려진다.
       act(() => showRows(window().owner, 107, 119, 200));
       await waitFor(() => expect(window().start).toBeGreaterThan(60));
-      const latest = JSON.parse(String(table().props.catalogTimelineSource));
-      expect(latest.before.map((t: { key: string }) => t.key)).toContain(
-        "release",
+      expect(table()).toBe(record);
+      await waitFor(() =>
+        expect(
+          h.view.container.querySelector("[data-gantt-link]"),
+        ).not.toBeNull(),
       );
-      expect(moved.before.length + moved.after.length).toBeLessThanOrEqual(2);
-      expect(movedKeys.some((k: string) => startKeys.includes(k))).toBe(true);
       expect(h.view.queryByRole("button", { name: /Planning/ })).toBeNull();
+    } finally {
+      h.view.unmount();
+      vi.restoreAllMocks();
+    }
+  }, 15000);
+  it("트리 Gantt 의 창 이동도 Table record 를 두고, 축은 펼친 행 전부 · 접으면 요약의 자식을 읽는다 (ADR-334 Phase 4)", async () => {
+    const { h, showRows, table, window } = await openGantt(200, "tree");
+    try {
+      await h.view.findByText("Release", { exact: true });
+      const source = () =>
+        JSON.parse(String(table().props.catalogTimelineSource)) as {
+          rows: { key: string }[];
+          summaryRows?: { key: string }[];
+        };
+      act(() => {
+        h.session.tables.setTableState(table().id, {
+          expandedKeys: ["release"],
+        });
+        h.flush();
+      });
+      await waitFor(() => expect(window()?.keys.length).toBe(200));
+      expect(source().rows.map((r) => r.key)).toEqual(window().keys);
+      const record = table();
+      act(() => showRows(window().owner, 60, 80, 200));
+      await waitFor(() => expect(window().start).toBeGreaterThan(0));
+      expect(table()).toBe(record);
+      act(() => {
+        h.session.tables.setTableState(table().id, { expandedKeys: [] });
+        h.flush();
+      });
+      await waitFor(() =>
+        expect(source().rows.map((r) => r.key)).toEqual(["release"]),
+      );
+      expect(source().summaryRows).toHaveLength(199);
     } finally {
       h.view.unmount();
       vi.restoreAllMocks();
@@ -1055,6 +1107,161 @@ describe("Collection에 연결한 Gantt", () => {
       vi.restoreAllMocks();
     }
   }, 15000);
+  // ADR-334 Phase 4 (G4 · P2) — from no view state at all: the first toolbar zoom compares with the
+  // record's own view (its root's start values), not with 「no state」 — 100 pans · zooms project
+  // the columns 0 times. A first write that changes what the columns show (the scale) still does.
+  it("보기 상태 없이 시작한 확대 · 이동 100 회는 표 열을 한 번도 다시 투영하지 않는다", async () => {
+    const { h, table } = await openGantt(3);
+    try {
+      await h.view.findByRole("button", { name: /Release.*50%/ });
+      const id = table().id;
+      expect(h.session.tables.tableState(id).timeline).toBeUndefined();
+      const project = vi.spyOn(
+        h.session.tables as unknown as {
+          projectTableColumns(tableId: string): void;
+        },
+        "projectTableColumns",
+      );
+      const toolbar = () =>
+        document.querySelector<HTMLElement>("[role=toolbar]")!;
+      const zoomIn = within(toolbar()).getByRole("button", { name: "Zoom in" });
+      const zoomOut = within(toolbar()).getByRole("button", {
+        name: "Zoom out",
+      });
+      const view = () => h.session.tables.tableState(id).timeline;
+      await waitFor(
+        () => {
+          fireEvent.click(zoomIn);
+          expect(view()).toBeDefined();
+        },
+        { timeout: 5000 },
+      );
+      expect(project).not.toHaveBeenCalled();
+      for (let step = 1; step < 100; step++) {
+        if (step % 3 === 0)
+          act(() => {
+            fireEvent.click(step % 2 ? zoomIn : zoomOut);
+          });
+        else
+          act(() =>
+            h.session.tables.setTableState(id, {
+              timeline: {
+                ...view()!,
+                offset: (view()!.offset ?? 0) + 3_600_000,
+              },
+            }),
+          );
+      }
+      expect(project).not.toHaveBeenCalled();
+      // (What the columns show — the scale — projects them.)
+      act(() =>
+        h.session.tables.setTableState(id, {
+          timeline: { ...view()!, scale: "month" },
+        }),
+      );
+      expect(project).toHaveBeenCalledTimes(1);
+    } finally {
+      h.view.unmount();
+      vi.restoreAllMocks();
+    }
+  }, 20000);
+  // ADR-334 Phase 4 (G4) — the Gantt root is the view's address: its named states (scale · period)
+  // follow the toolbar, its When 「척도가 바뀔 때」 · 「기간이 바뀔 때」 run on the user's change, and
+  // a rule's Do 「척도 바꾸기」 · 「날짜로 이동」 moves the axis — all through the root's id.
+  it("Gantt 루트의 척도 · 기간: 이름 붙인 상태 · When · Do 가 루트를 가리킨다", async () => {
+    const { h, table, gantt } = await openGantt(3);
+    try {
+      await h.view.findByRole("button", { name: /Release.*50%/ });
+      const id = table().id;
+      const scaleVar = "project:stateVariable:gscale";
+      act(() => {
+        h.workspace.execute(
+          addRecord({
+            entry: {
+              kind: "stateVariable",
+              id: scaleVar,
+              ownerId: "project:page:home",
+              name: "ganttScale",
+              valueType: "string",
+              defaultValue: "week",
+              source: { nodeId: gantt, prop: "scale" },
+            } as StateVariableEntry,
+          }),
+        );
+        h.flush();
+      });
+      act(() =>
+        h.rule(gantt, "onPeriodChange", { opcode: "toast", message: "period" }),
+      );
+      const ganttRecord = () =>
+        [...h.session.root!.domInputs.values()].find(
+          (n) => n.ruleId === "Gantt",
+        )!.id;
+      const view = () => h.session.tables.tableState(id).timeline;
+      const toolbar = () =>
+        document.querySelector<HTMLElement>("[role=toolbar]")!;
+      const next = within(toolbar()).getByRole("button", {
+        name: "Next period",
+      });
+      await waitFor(
+        () => {
+          fireEvent.click(next);
+          expect(view()).toBeDefined();
+        },
+        { timeout: 5000 },
+      );
+      // (The toolbar's period: 「기간이 바뀔 때」 once — the scale is the same.)
+      await waitFor(() => expect(h.toasts).toEqual(["period"]));
+      // (`h.rule` sets the root's rule list: this one replaces the period's.)
+      // (A rule's Do on the root — 「날짜로 이동」 — moves its Table's axis and runs no When.)
+      act(() =>
+        h.rule(gantt, "onScaleChange", [
+          { opcode: "toast", message: "scale" },
+          {
+            opcode: "capability",
+            target: { nodeId: gantt },
+            capabilityId: "goToDate",
+            value: "2027-03-10",
+          },
+        ] as never),
+      );
+      // The scale Select's pick (its `SelectContext` slot): 「척도가 바뀔 때」 runs, the named state
+      // follows, and the rule's Do sets the period.
+      const select = ganttSlotStore(h.session.root!, ganttRecord()).get().select
+        .slots.scale as { onChange: (key: string) => void };
+      act(() => select.onChange("month"));
+      await waitFor(() => expect(h.toasts).toEqual(["period", "scale"]));
+      expect(h.session.readVariable({ variableId: scaleVar })?.value).toBe(
+        "month",
+      );
+      expect(view()).toMatchObject({
+        scale: "month",
+        start: "2027-03-01",
+        offset: 0,
+      });
+      expect(h.session.tables.ganttView(ganttRecord(), "referenceDate")).toBe(
+        "2027-03-10",
+      );
+      // 「척도 바꾸기」 from a rule (its Do id · `scale` prop): no When of its own.
+      act(() =>
+        h.rule(gantt, "onScaleChange", {
+          opcode: "capability",
+          target: { nodeId: gantt },
+          capabilityId: "setGanttScale",
+          value: "quarter",
+        }),
+      );
+      act(() => select.onChange("day"));
+      await waitFor(() => expect(view()?.scale).toBe("quarter"));
+      expect(h.toasts).toEqual(["period", "scale"]);
+      expect(h.session.readVariable({ variableId: scaleVar })?.value).toBe(
+        "quarter",
+      );
+    } finally {
+      h.view.unmount();
+      vi.restoreAllMocks();
+    }
+  }, 20000);
   // Codex stop review 2026-12-03: the edit paths read the record's axis — a bar a pan brought into
   // view was not in it, and its save · delete were refused.
   it("가로 이동으로 보이게 된 막대도 편집을 저장하고 일정을 지운다", async () => {

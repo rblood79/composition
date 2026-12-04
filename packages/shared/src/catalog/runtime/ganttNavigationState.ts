@@ -29,15 +29,27 @@ export function changeGanttView(
     let anchor = Date.parse(id === "today" ? todayDate : navigationDate);
     if (id === "prev" || id === "next")
       anchor = shiftTimelineWall(anchor, scale, id === "prev" ? -1 : 1);
-    const period = ganttPeriod(scale, anchor, firstDay);
-    change({
-      ...view,
-      offset: 0,
-      scale,
-      anchor: timelineDayText(anchor),
-      start: timelineDayText(period.start),
-      end: timelineDayText(period.end),
-      zoom: view.zoom,
-    });
+    change(ganttViewAt(scene, scale, anchor));
   }
+}
+
+/**
+ * The view at a scale and a day — the period around that day, unmoved (the toolbar's period · scale
+ * buttons, a rule's 「척도 바꾸기」 · 「날짜로 이동」 — ADR-334 Phase 4).
+ */
+export function ganttViewAt(
+  scene: GanttScene,
+  scale: (typeof TABLE_TIMELINE_SCALES)[number],
+  anchor: number,
+): TableTimelineState {
+  const period = ganttPeriod(scale, anchor, scene.firstDay);
+  return {
+    ...scene.view,
+    offset: 0,
+    scale,
+    anchor: timelineDayText(anchor),
+    start: timelineDayText(period.start),
+    end: timelineDayText(period.end),
+    zoom: scene.view.zoom,
+  };
 }

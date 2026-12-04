@@ -66,3 +66,35 @@ export const scheduleTaskChange = {
   conditions: [],
   capabilities: {},
 } as const satisfies InteractionConcept;
+
+/**
+ * ADR-334 Phase 4 — a Gantt's time scale, its root's (the start is its `defaultScale`): the
+ * toolbar's scale Select and a rule's Do change it, its named state reads it. The values are the
+ * Gantt's scales (`TABLE_TIMELINE_SCALES`).
+ */
+export interface GanttScaleProps {
+  scale?: string;
+  defaultScale?: string;
+  onScaleChange?: (scale: string) => void;
+}
+export const ganttScale = {
+  id: "ganttScale",
+  racDoc: "ADR-334 — Gantt time scale",
+  racType: "GanttScaleProps",
+  events: ["onScaleChange"],
+  args: { onScaleChange: ["scale"] },
+  state: {
+    prop: "scale",
+    defaultProp: "defaultScale",
+    callback: "onScaleChange",
+    valueType: "string",
+  },
+  conditions: [],
+  capabilities: {
+    setGanttScale: {
+      labelKey: "capabilities.setGanttScale",
+      value: "!param",
+      param: { kind: "text", labelKey: "capabilities.paramValue" },
+    },
+  },
+} as const satisfies InteractionConcept;

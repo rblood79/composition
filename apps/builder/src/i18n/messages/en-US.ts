@@ -975,6 +975,9 @@ const catalog: TranslationKeys = {
       scheduleTaskChange: {
         onEventChange: "On task dates change",
       },
+      ganttScale: {
+        onScaleChange: "On time scale change",
+      },
       cascaderValue: {
         onChange: "On change",
       },
@@ -1039,6 +1042,7 @@ const catalog: TranslationKeys = {
       scheduleView: "View · events",
       schedulePeriod: "Period",
       scheduleTaskChange: "Task dates",
+      ganttScale: "Time scale",
       cascaderValue: "Value",
       filterConditions: "Filters",
       groupAction: "Group action",
@@ -1152,6 +1156,7 @@ const catalog: TranslationKeys = {
     goToStep: "Go to step",
     completeStep: "Complete step",
     setCalendarView: "Set calendar view",
+    setGanttScale: "Set time scale",
     goToToday: "Go to today",
     addFilterCondition: "Add condition",
     removeFilterCondition: "Remove a field's conditions",

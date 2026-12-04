@@ -48,7 +48,11 @@ import type {
   CatalogColumnMenuItem,
   CatalogColumnMenuItemId,
 } from "./tableColumnMenu";
-import type { CatalogTableColumnFilter } from "./tableState";
+import {
+  catalogTimelineDay,
+  TABLE_TIMELINE_SCALES,
+  type CatalogTableColumnFilter,
+} from "./tableState";
 import { catalogTableSortOf, type CatalogTableSort } from "./tableSort";
 import {
   catalogCollectionItemKeys,
@@ -678,10 +682,13 @@ const TABLE_COLUMN_STATE_PROPS = {
   Column: ["pinned", "filterValue"],
   // (ADR-315 Phase 5 증분 5f — a data row's pinned side: the Table state's `pinnedRows`.)
   Row: ["pinned"],
+  // (ADR-334 Phase 4 — a Gantt root's scale · period: its Table state's `timeline`.)
+  Gantt: ["scale", "referenceDate"],
 } as const satisfies Record<string, readonly string[]>;
 const TABLE_COLUMN_STATE_KEYS: readonly string[] = [
   ...TABLE_COLUMN_STATE_PROPS.Table,
   ...TABLE_COLUMN_STATE_PROPS.Column,
+  ...TABLE_COLUMN_STATE_PROPS.Gantt,
 ];
 
 /**
@@ -1072,6 +1079,20 @@ export class CatalogPreviewInteractions implements CatalogDomRuntime {
                   }
                   return undefined;
                 },
+              }
+            : {}),
+          // (ADR-334 Phase 4 — a Gantt's scale is one of its scales, its period a day.)
+          ...(record.ruleId === "Gantt"
+            ? {
+                refuseValue: (prop: string | undefined, value: unknown) =>
+                  prop === "scale" &&
+                  !(TABLE_TIMELINE_SCALES as readonly unknown[]).includes(value)
+                    ? "간트에 없는 척도입니다."
+                    : prop === "referenceDate" &&
+                        value !== "!today" &&
+                        !catalogTimelineDay(value)
+                      ? "유효한 날짜가 필요합니다."
+                      : undefined,
               }
             : {}),
           ...(catalogTypeName(root, record) === CASCADER_TYPE
@@ -1807,11 +1828,15 @@ export class CatalogPreviewInteractions implements CatalogDomRuntime {
       : [];
     if (columnProps.some((prop) => prop in patch)) {
       const rest: Record<string, unknown> = { ...patch };
+      const routed: Record<string, unknown> = {};
       for (const prop of columnProps)
         if (prop in rest) {
           this.options.tableColumnState?.write(id, prop, rest[prop]);
+          routed[prop] = this.options.tableColumnState?.read(id, prop);
           delete rest[prop];
         }
+      // (A named state follows the table state a rule wrote — its value as written there.)
+      this.mirrorRuntimeProps(id, routed);
       if (Object.keys(rest).length) this.setRuntimeProps(id, rest);
       return;
     }

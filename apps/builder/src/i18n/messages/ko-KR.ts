@@ -973,6 +973,9 @@ const catalog: TranslationKeys = {
       scheduleTaskChange: {
         onEventChange: "작업 일정이 바뀔 때",
       },
+      ganttScale: {
+        onScaleChange: "척도가 바뀔 때",
+      },
       cascaderValue: {
         onChange: "값이 바뀔 때",
       },
@@ -1036,6 +1039,7 @@ const catalog: TranslationKeys = {
       scheduleView: "보기 · 일정",
       schedulePeriod: "기간",
       scheduleTaskChange: "작업 일정",
+      ganttScale: "척도",
       cascaderValue: "값",
       filterConditions: "필터",
       stepCompletion: "완료 단계",
@@ -1148,6 +1152,7 @@ const catalog: TranslationKeys = {
     toggleCollapse: "접힘 전환",
     nextStep: "다음 단계",
     setCalendarView: "보기 바꾸기",
+    setGanttScale: "척도 바꾸기",
     goToToday: "오늘로 이동",
     addFilterCondition: "조건 추가",
     removeFilterCondition: "필드의 조건 지우기",

@@ -130,15 +130,19 @@ export function catalogPreviewRuntime(
       session.rememberRuntimeProps(id, patch),
     tableColumnState: {
       read: (id, prop) =>
-        prop === "visibleColumns"
-          ? session.tables.tableVisibleColumns(id)
-          : prop === "pinned"
-            ? // (A Column's side · ADR-315 Phase 5 증분 5f — a Row's.)
-              (session.tables.tableColumnPinned(id) ??
-              session.tables.tableRowPinned(id))
-            : session.tables.tableColumnFilterValue(id),
+        prop === "scale" || prop === "referenceDate"
+          ? session.tables.ganttView(id, prop)
+          : prop === "visibleColumns"
+            ? session.tables.tableVisibleColumns(id)
+            : prop === "pinned"
+              ? // (A Column's side · ADR-315 Phase 5 증분 5f — a Row's.)
+                (session.tables.tableColumnPinned(id) ??
+                session.tables.tableRowPinned(id))
+              : session.tables.tableColumnFilterValue(id),
       write: (id, prop, value) => {
-        if (prop === "visibleColumns")
+        if (prop === "scale" || prop === "referenceDate")
+          session.tables.setGanttView(id, prop, value);
+        else if (prop === "visibleColumns")
           session.tables.showTableColumns(id, value);
         else if (prop === "pinned") {
           session.tables.pinTableColumn(id, value);

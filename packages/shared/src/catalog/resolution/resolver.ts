@@ -839,6 +839,24 @@ function catalogShownGroupRows(
   return shown;
 }
 /**
+ * ADR-334 Phase 4 (G4) — the rows a Gantt's time axis reads: every row shown, not the window's. The
+ * axis is the Table record's (`catalogTimelineSource`), so a window that cut it changed the record
+ * at each window move — the Table resolved again with its header and toolbar parts, a plain
+ * Table's window move changes its rows only (5,000 rows: twice the scroll cost). Every row shown is
+ * the same list from move to move (each step above is held by its input), so the axis is too.
+ */
+function ganttAxisRows(table: BoundTableRows): BoundTableRows {
+  if (!rowWindowOf(table.shown)) return table;
+  const first = table.ordered.find((row) => !row.pinned);
+  return {
+    ...table,
+    shown:
+      first?.group || first?.tree
+        ? catalogShownGroupRows(table.ordered).rows
+        : table.ordered,
+  };
+}
+/**
  * ADR-315 Phase 5 증분 5e — a bound Table's rows with its detail rows (breakdown §5.4 「상세 행」):
  * each data row with no child rows of its own (a group's · a tree's leaf too) is expandable — an
  * open one holds its detail row (`detail` — its values, the Row template's detail Row), a closed
@@ -3889,7 +3907,7 @@ export function resolveCatalogNode(
                 !!ganttParentProps(parent),
               )
             : undefined;
-        timelineTableRows = table;
+        timelineTableRows = table && ganttAxisRows(table);
         groupedBy =
           rowSlices?.groups && rowSet?.[0]?.group
             ? rowSlices.groups.keys

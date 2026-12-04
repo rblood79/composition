@@ -9,6 +9,7 @@ import { ganttLanes } from "../runtime/ganttLanes";
 import {
   orderGanttHierarchy,
   type TimelineBoundWindow,
+  type TimelineTableSource,
 } from "./tableTimelineSource";
 import { tableTimelineSource } from "./tableTimelineSource";
 /**
@@ -339,6 +340,11 @@ export function catalogTableColumnsNow(
  * instance's first child, of the same type): a Column · Row · Cell is read and written at its
  * innermost layer, and a prop written on it is written on every layer.
  */
+/** A bound Gantt's axis by the rows it reads (`catalogProjectTableColumns` — the window's moves). */
+const TIMELINE_SOURCES = new WeakMap<
+  object,
+  { signature: string; source: TimelineTableSource; axis: string }
+>();
 export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
   table: T,
   typeOf: (node: T) => string,
@@ -564,20 +570,38 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
   const rows = bodies.flatMap((body) =>
     (reordered.get(body) ?? kidsOf(body)).filter(isRow),
   );
+  // (ADR-334 Phase 4 — a bound Gantt's axis over the same rows and settings is the same: a window
+  //  move reads it again — the rows the axis reads are every row shown, `ganttAxisRows`.)
+  const signature =
+    boundRows && axisPlace >= 0
+      ? JSON.stringify([
+          ganttAxis,
+          keys,
+          state?.timeline,
+          state?.expandedKeys,
+        ])
+      : undefined;
+  const held =
+    signature &&
+    TIMELINE_SOURCES.get(boundRows!.shown)?.signature === signature
+      ? TIMELINE_SOURCES.get(boundRows!.shown)
+      : undefined;
   const source =
     axisPlace < 0
       ? undefined
-      : tableTimelineSource(
-          ganttAxis!,
-          rows,
-          propsOf,
-          kidsOf,
-          typeOf,
-          keys,
-          boundRows,
-          state?.timeline,
-          state?.expandedKeys,
-        );
+      : held
+        ? held.source
+        : tableTimelineSource(
+            ganttAxis!,
+            rows,
+            propsOf,
+            kidsOf,
+            typeOf,
+            keys,
+            boundRows,
+            state?.timeline,
+            state?.expandedKeys,
+          );
   const authoredGroups =
     !boundRows && source
       ? [...source.rows, ...(source.summaryRows ?? [])]
@@ -587,7 +611,9 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
   const expanded = Array.isArray(state?.expandedKeys)
     ? state.expandedKeys
     : authoredGroups;
-  const axis = source && JSON.stringify(source);
+  const axis = held ? held.axis : source && JSON.stringify(source);
+  if (signature && source && axis && !held)
+    TIMELINE_SOURCES.set(boundRows!.shown, { signature, source, axis });
   const scale =
     TABLE_TIMELINE_SCALES.find((value) => value === source?.scale) ?? "day";
   let dayColumnMin = 0;

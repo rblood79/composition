@@ -7,6 +7,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [ADR-334 Phase 4 — Gantt 척도 · 기간 상태 주소 · 세로 스크롤] - 2026-12-05
+
+### Added
+
+- **Gantt 의 척도 · 기간을 규칙으로 읽고 쓴다**: Gantt 루트에 이름 붙인 상태 (척도 · 기준 날짜), When 「척도가 바뀔 때」 · 「기간이 바뀔 때」, Do 「척도 바꾸기」 · 「날짜로 이동」 · 「오늘로 이동」이 생겼다 (EventCalendar 와 같은 모양). 보기 값은 안쪽 Table 의 상태에 그대로 두고 (「Remember state」 열쇠 그대로), 주소만 Gantt 다. When 은 사용자가 툴바 · 시간축에서 바꿀 때만 실행된다 — 규칙의 Do 는 When 을 다시 부르지 않는다.
+
+### Fixed
+
+- **Do 가 바꾼 Gantt 보기를 이름 붙인 상태가 따른다**: Table 상태로 보내는 값 (`TABLE_COLUMN_STATE_PROPS`) 은 상태 변수 반영 (`mirrorRuntimeProps`) 을 빠뜨리고 있었다.
+
+### Performance
+
+- **Gantt 세로 스크롤이 일반 Table 과 같은 범위다**: 5,000 행 (선행 작업 있음) dev p95 1x 66.6 → 33.4 ~ 50.1 ms (Table 33.4) · 4x 383.3 → 183.4 ~ 200 ms (Table 183.3). prod 1,000 행 1x 50 → 16.8 ms (Table 16.8) · 4x 200 → 100 ms (Table 66.7 — 막대 칸이 있는 새 행의 style 계산이 남는다).
+  - **Why**: 시간축이 행 창 안의 작업만 읽어 창이 옮길 때마다 Table record 가 바뀌었고 (머리글 · 툴바 목록까지 다시 풀림), 창 이동이 Gantt 툴바까지 다시 풀었다. 이제 축은 보이는 모든 행을 읽고 (그 목록 단위로 기억), 창 이동은 Table 만 다시 풀고, 가로 이동 · 확대 · 창 이동의 막대 배치는 그리는 행 (100 행 블록) 과 의존선 상대만 한다 — 모든 행을 배치하면 가로 이동 프레임이 늘었다 (수리 중 측정). 창 밖 의존선 상대를 record 에 싣던 경로는 지웠다.
+  - 놓을 때 한 번의 축 재계산이 모든 행을 읽어 막대 끌기의 long task 합이 8 ~ 11 % 늘었다 (prod 1,000 행 4x, p95 같음).
+  - 위치: `resolution/resolver.ts` `ganttAxisRows` · `resolution/tableColumns.ts` `TIMELINE_SOURCES` · `runtime/compositionRoot.ts` `outermostRegions` · `runtime/tableTimelineScene.ts` `drawnSource` · `runtime/useGanttScene.ts` `drawnRows`
+- 리셋 뒤 첫 확대 · 이동이 열을 다시 투영하지 않는다 (100 회 0 회).
+- 번들 (`4960768a3` 대비, gzip): Builder JS +0 · Preview 0 · Publish 0.
+
+### Tests
+
+- `adr323GanttTable` — 보기 상태 없이 확대 · 이동 100 회 투영 0 · 루트 주소 (이름 붙인 상태 · When · Do) · 200 행 창 이동에 Table record · 축 유지와 region = Table · 트리 Gantt 의 창과 접힌 요약 · scene 의 그리는 창 · 창 밖 자식까지 읽는 요약 구간 · 상단 고정 행이 있어도 창 위 선행 작업은 위 (`ganttScheduleTracks`). 등록 게이트 셋에 Gantt 행. 원복 RED 9 · G3 Gantt · Timeline 29. live `adr334-gantt-state-live.mjs` 4/4 · `adr334-gantt-lordhowe-live.mjs` 6/6 (새) · `adr334-gantt-live.mjs` 24/24 · `adr332-open-live.mjs`.
+
 ## [ADR-334 Phase 1 ~ 3 — Gantt 를 전용 type 으로 · 루트 속성 · RAC slot 툴바] - 2026-12-04
 
 ### Breaking Changes
