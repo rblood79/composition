@@ -32,6 +32,7 @@ playwright-report/
 blob-report/
 coverage/
 .playwright-cli/
+.playwright-mcp/
 /output/
 # 하니스 덤프
 **/.artifacts/
