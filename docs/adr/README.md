@@ -1,5 +1,7 @@
 # ADR (Architecture Decision Records) 관리 대시보드
 
+> **2026-12-04 ADR-332 Proposed 추가** (사용자 `/create-adr` — 「add task - popover 의 컴퍼넌트들의 스타일이 부모의 스타일과 다른 스타일을 가지고있다」 → 「근본적인 해결 방법은?」 → 「1번 ADR설계 내용부터 정리」): 실행 중 대화상자를 원본 노드로. 실측 (HEAD `f62fcc63a`): Gantt 툴바의 Select · 버튼은 원본 template 노드이고 코드는 값 · 동작만 덧붙이는데 (`ganttControl`), 같은 툴바의 「Add task」 와 Edit task · 일정 · 열 필터 · FilterBar 의 열린 내용은 lazy chunk 가 RAC 부품을 JSX 로 직접 그린다 (9 파일 · 부품 태그 131) — 노드가 아니라서 variant · size · 테마 · 작성 style 을 받지 못한다. 12-04 의 임시 수정 (`f62fcc63a`) 은 속성 21 곳을 하드코딩했다. 채택 후보 A: 대화상자 부품을 소유 컴포넌트의 원본 template 노드로 두고 부품 제어 하나로 값 · 동작만 붙인다 (ADR-326 §4.3 과 같은 길 · Canvas 는 기존 overlay 장치). 차선 B (실행 전용 파생 subtree) 는 성능 기준을 넘는 대화상자의 대체 길. 사용자 결정 4 — 셋 확정 (같은 날: 작성자가 고칠 수 있게 · 임시 수정 먼저 커밋 · Open 칸은 다른 컴포넌트와 같은 방식), 번들 몫만 남음. 열림 5 · 완료 349 · 합계 354. [332](332-runtime-dialogs-as-origin-nodes.md)
+
 > **2026-12-04 ADR-331 Round 2 설계 수리** — 후보와 희생 항목의 일대일 배정, 차례별 idle 예산 위반 횟수, 첫 draw 이전 카메라 키 전달, 보호 ID 재퇴거 검사로 네 지적을 반영했다. G0~G4 실행 전. [breakdown §3](design/331-warm-picture-camera-distance-replacement-breakdown.md)
 >
 > **2026-12-03 ADR-331 Round 1 반영** (Codex 설계 리뷰 — 승인 보류, HIGH 4 · MEDIUM 3): G0 분자를 교체로 줄일 수 있는 기록 (`pictureColdReplaceable` — idle 차례가 돌았고 · 후보 상위 k 안 · 희생 가능 미리 기록분 있음) 으로 좁힘 · 판정 구간을 「도착 → flushWarmup 1 회 → 줌 · 팬」 (`page-jump-zoom`) 으로, `page-jump` 는 나빠지지 않음 확인용 · 교체를 한 번에 반영하는 거래 (`replaceWarmNodePicture` — 넘침 퇴거를 부르지 않음, 교체 뒤 총바이트 ≤ 상한 × 0.9) · idle 키는 Phase 0 ratchet 에서 빼고 Phase 1 이 산식 상한으로 등록 · 순위 키에 카메라 칸 · 세대 보호 K · 교체 모드에서 선형 보충 금지. 잔존 HIGH 2 (R6 · R7) ↔ G1 · G2. 수리 검증 round 전. [reviews/331.md](reviews/331.md).
@@ -962,6 +964,11 @@
 
 ### 진행 중 / 미구현 (Proposed / Accepted / In Progress)
 
+#### [332](332-runtime-dialogs-as-origin-nodes.md) — 실행 중 대화상자를 원본 노드로 — Gantt · EventCalendar · Table 열 필터 · FilterBar 의 열린 내용을 catalog 경로로 그린다
+
+- **상태**: Proposed 2026-12-04 (사용자 `/create-adr` — 방향 원문은 본문 Status). 리뷰 전. ADR-323 breakdown F10 의 그리는 길을 대체 (315 · 320 · 323 의 나머지 결정은 그대로).
+- **규모**: 부품 제어 일반화 (`ganttControl` → 컴포넌트 이름 없는 장치) · 실행 중 값 전달 · 원본 template 에 대화상자 부품 (Gantt · Table · EventCalendar · FilterBar) · 실행 화면 11 파일을 원본 부품 + 제어로 · Canvas 열림 · `dialogParts` 와 전용 CSS 삭제 · 정적 검사. contract +1 (묶음) · 새 부품 type 0 · 새 사용자 prop 0 목표. Phase 0 ~ 7, G0 ~ G7, 시제품 5. 사용자 결정 4 (셋 확정 · 번들 몫 남음). [breakdown](design/332-runtime-dialogs-as-origin-nodes-breakdown.md)
+
 #### [331](331-warm-picture-camera-distance-replacement.md) — 미리 기록 picture 의 카메라 거리 교체 — 자리가 찬 뒤에도 새 화면 주변을 준비한다
 
 - **상태**: Proposed 2026-12-03 (사용자 「ADR로 진행」 — 판정 기준 = 프레임 안 기록). Round 2 설계 수리 완료.
@@ -1003,7 +1010,7 @@
 
 > **참고**: ADR-029에 동일 번호의 [Text Edit Overlay UX 개선](completed/029-text-edit-overlay-improvements.md) 문서가 존재하며, ADR-027의 후속 개선으로 Phase 1-2 모두 구현 완료 (Accepted).
 
-### 권장 착수 순서 — 2026-12-03 갱신
+### 권장 착수 순서 — 2026-12-04 갱신
 
 > **완료 이력** (execute-adr): 915(2026-07-16) → 151(07-17) → 148(07-17) → 149(07-19) → 150-A1(07-19, 이후 07-20 철회) → 154(07-19) → 153(07-27~~28, P4 는 G4 미달 미도입 종결) → 이후 155~~193 순차 종결 → 117(2026-08-28, Phase 0~~4 / G0~~G5 종결) → 195(2026-08-27) → 196(2026-08-28, Phase 0~~4 / G0~~G4 종결) → 206(09-07) → 194(09-08) → 209·210(09-10) → 211·215(09-11) → 212·213·216·217(09-12) → 218(09-13) → 214·219(09-14) → 202(09-16) → 013(09-17, Phase 0~~3 / G0~~G3 종결) → 221(09-17, Phase 0~~4) → 201(09-17, worktree 3 병렬 Phase 0~~4 / G0~~G5 종결 + 후속 2 같은 날) → 222(09-17, Phase 0~~3 / G0~~G5 종결 같은 날) → 223(09-18, Phase 0~~3 / G0~~G5 종결 같은 날) → 225(09-19, Phase 0~~4 / G0~~G6 종결 같은 날) → 224(09-19, G5 소유자 확인으로 종결) → 226(09-19, Phase 0~~3 / G0~~G4 종결 같은 날 + ADR-221 잔존 gesture session 결함 수리) → 228(09-21, Phase 0~~4 / G0~~G4 종결 같은 날 — live 가 잡은 결함 3 수리: chartType canonical diff · scene origin props · ref resolve O(n²); codex round 3 같은 날 — Button 안 Button · origin 재정렬 보존 · parity 56 pair Skia 픽셀 · scene.build 계측) → 229(09-21, Phase 0~~4 / G0~~G4 종결 같은 날 — live 가 잡은 결함 9 + 사용자 지적 3 수리).
 >
@@ -1015,6 +1022,7 @@
 |  2   | [311](311-catalog-anatomy-svg-asset-previews.md)                                               | Proposed 2026-11-15 · 방향 확정 · 리뷰 전                                         | G0에서 inventory·후처리 경계·기준선 확정. 304/306은 착수 선행 조건 아님; Blocks/Templates 활성화 결정 2건은 해당 시점에 확정                                                                                                             |
 |  3   | [329](329-component-blocks-recipe-insert.md)                                                   | Proposed 2026-12-03 · 리뷰 전 · 문서 스키마 · 명령 신설 0                         | 리뷰 (`/review-adr 329`) pending 0 뒤 · 사용자 결정 7 · Builder 번들 여유 272 B (ADR-328 종결 뒤 작업 트리 값 — recipe 는 lazy, G0 재측정) · 카드 그림은 ADR-311 (결정 4) · `chart-layers` 블록의 선행 ADR-328 은 Implemented 2026-12-03 |
 |  4   | [331](331-warm-picture-camera-distance-replacement.md)                                         | Proposed 2026-12-03 · round 2 설계 수리 (HIGH 2 · MED 2 fixed) · 구현 전          | G0 일대일 배정 키의 첫 cold 기록 비율 ≥ 30%면 Phase 1 실험 · 사용자 결정 3 (R · r/K · 넘침 퇴거 순서)                                                                                                                                    |
+|  4   | [332](332-runtime-dialogs-as-origin-nodes.md)                                                  | Proposed 2026-12-04 · 리뷰 전 · 새 부품 type · 사용자 prop 0 목표                 | 리뷰 (`/review-adr 332`) pending 0 뒤 · 사용자 결정 1 남음 (번들 몫 — 나머지 셋은 2026-12-04 확정) · Phase 0 시제품 5 (입력 중 focus · 항목 행 · 종류 바뀌는 칸 · record 비용 · Canvas 열림) · 번들 절대 상한 만료 2026-12-25            |
 |  —   | [245](245-ai-panel-on-device-model-path.md)                                                    | **사용자 보류 2026-10-16** 「adr 245는 미뤄졌다」 — 선택 경로 (no-go 종결도 정상) | 재개는 사용자 지시 · 사용자 결정 5건 (G0 절대 목표 · 요청 세트 · 소속 · 채택 근거 · 자격 기기)                                                                                                                                           |
 |  —   | [921](completed/921-render-scene-backend-integration.md)                                       | **Deprecated 2026-10-07** (사용자 결정)                                           | 재개 = native · SDK · Rust compile 요구 확정 시 새 ADR                                                                                                                                                                                   |
 |  —   | 부분 완료 [019](completed/019-icon-system.md) · [025](completed/025-s2-named-color-palette.md) | P4                                                                                | 각 항목의 재개 조건 발생 시                                                                                                                                                                                                              |
