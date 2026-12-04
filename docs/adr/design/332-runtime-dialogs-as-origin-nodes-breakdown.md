@@ -37,15 +37,19 @@
 | `NumberField` (진행률)                                                    | NumberField 원본                      | 값 · `onChange`             |
 | 삭제 `Button` (negative)                                                  | Button 원본 (`variant: negative`)     | `onPress` · 보임 여부       |
 
-소유자: 시간축 열을 가진 Table. 여는 버튼이 없다 (막대 더블클릭 · 키) — 열림은 실행 중 상태다.
+시간축 열을 가진 일반 Table과 팔레트 Gantt의 GanttView는 같은 작업 편집기 원본을 한 자리씩 참조한다. GanttView는 `document/ganttOrigins.ts:302`에서 직접 `type-Table`을 조립한다. 양쪽 template에 참조를 등록하고 소유 instance에서 대상과 닫힘을 관리한다.
+
+막대에서 열면 해당 작업·열 때의 binding을 기존 `saveGanttTask`로 보낸다. 빈 시간 칸에서는 `GanttSlot`이 선택한 행·시작·끝과 binding을 `createGanttSchedule`로 보낸다(`runtime/ganttSlot.components.tsx:154`). 생성 모드의 초기 기간과 삭제 버튼의 가시성을 보존한다. 대상이 사라지거나 요약 행으로 바뀌면 기존 편집을 닫고, 제출 시점에 권한과 binding을 다시 확인한다. 툴바에서 날짜 없는 작업을 추가하는 §2.1은 별도 진입점이다.
 
 ### 2.3 EventCalendar 일정 대화상자 (`runtime/scheduleEditDialog.components.tsx:83-175`)
 
-`Modal > Dialog > Heading + Form > TextField (제목) + TextField (자원) + Checkbox (하루 종일) + ScheduleDateField (DateField) 둘 + 버튼 줄 (삭제 · 닫기 · 저장)`. 대응: TextField · Checkbox · DateField · ButtonGroup · Button 원본. 소유자: EventCalendar. 여는 버튼 없음 (일정 · 빈 칸에서 열림).
+EventCalendar 원본은 상세·생성·편집이 공유하는 Modal 한 자리를 항상 제공한다. 폼은 제목·자원·하루 종일·시작·끝·버튼 줄로 구성한다. 기존 일정 선택은 `open(row)`가 가리키는 일정을 읽기 전용에서도 연다. 읽기 전용이면 현재 값과 닫기 동작을 제공하며 빈 칸·생성 버튼은 새 폼을 열 수 없고 저장·삭제도 실행할 수 없다. 쓰기 가능하면 현재 날짜 binding, 행의 storeKey, 제목·자원 등 필드별 권한으로 입력과 동작을 결정한다. 제출·삭제 때 기존 경로가 binding과 권한을 다시 확인한다(`runtime/eventCalendar.components.tsx:227-256,309-320,406-435`).
 
 ### 2.4 Table 열 필터 (`runtime/tableColumnFilter.components.tsx:345-540`)
 
-`Dialog > Form > Heading + 비교 방식 Select + 값 칸 (비교 방식 · 열 type 에 따라 TextField · NumberField · DateField 1 ~ 2 개) + 값 목록 ListBox (건수 · 더 읽기) + 설명 Text + 버튼 줄 (Clear · Apply)`. 소유자: Table (열마다 두지 않는다). 값 칸의 종류가 실행 중 바뀌는 것이 이 화면의 어려운 점이다 (R3 · P3).
+Table이 열 필터 Popover 하나를 소유하고 누른 열 머리글을 닻으로 삼는다. 기존 Dialog > Form의 비교 방식 Select, 문자열 초안의 값 칸, 후보 ListBox(건수·더 읽기), 설명, Clear·Apply를 원본에 둔다.
+
+비교값 칸은 현재 `ValueField`와 같이 TextField 아래에 Label과 Input을 둔다. 숫자·날짜·텍스트는 실제 native input의 `type`으로 구별하고 비교값·범위 끝을 문자열로 보관한다. 숫자에는 min/max를 주지 않으며 소수 입력이 유효하도록 숫자 Input의 실행 속성에 `step="any"`를 준다. 날짜는 `type="date"`의 문자열과 기존 키 동작을 보존한다. TextField의 공개 type 목록에는 number·date가 없으므로 내부 binding이 해당 RAC 필드와 Input을 생성할 때 적용한다(§4.2). 공개 prop 목록은 그대로 사용한다. Apply 시에만 `catalogColumnFilterCondition`으로 변환하며 한쪽이 빈 between 경계는 빈 문자열로 보존한다. Gantt 진행률의 NumberField에는 기존 0~100 제한이 계속 적용된다.
 
 ### 2.5 FilterBar · FilterBuilder (`runtime/filterBar.components.tsx` · `filterBarRun.tsx` · `filterBuilder.components.tsx`)
 
@@ -75,15 +79,15 @@ RAC 부품을 직접 import 하는 파일을 세 부류로 가른다.
 
 ### 3.1 template 자리
 
-| 소유 원본                 | 더하는 부품                                                                     | 서는 조건 (`presentWith`)            |
-| ------------------------- | ------------------------------------------------------------------------------- | ------------------------------------ |
-| Gantt (`ganttOrigins.ts`) | 툴바 「Add task」 자리를 `DialogTrigger > ActionButton + Modal > Dialog > …` 로 | 「Add task」 버튼이 서는 조건 그대로 |
-| Table (생성기 입력)       | `Modal > Dialog > …` (Edit task)                                                | 시간축 열이 있을 때                  |
-| Table                     | `Popover > Dialog > …` (열 필터)                                                | 필터를 켠 열이 있을 때               |
-| EventCalendar             | `Modal > Dialog > …` (일정)                                                     | 편집을 켰을 때                       |
-| FilterBar                 | 조건 값 편집 `Popover > Dialog > …` · 메뉴 `Popover > Menu > MenuItem (행)`     | 늘                                   |
+| 소유 원본                               | 더하는 부품                                                                     | 서는 조건 (`presentWith`)            |
+| --------------------------------------- | ------------------------------------------------------------------------------- | ------------------------------------ |
+| Gantt (`ganttOrigins.ts`)               | 툴바 「Add task」 자리를 `DialogTrigger > ActionButton + Modal > Dialog > …` 로 | 「Add task」 버튼이 서는 조건 그대로 |
+| 일반 Table 원본과 GanttView 원본        | 같은 작업 편집기 원본의 instance 하나씩                                         | 각 표에 시간축 열이 있을 때          |
+| 필터 열을 지원하는 일반 Table·GanttView | 열 필터 원본의 instance 하나                                                    | 필터를 켠 열이 있을 때               |
+| EventCalendar                           | 상세·생성·편집이 공유하는 Modal                                                 | 항상. 권한은 생성·수정·삭제를 제어   |
+| FilterBar                               | 조건 값 편집 `Popover > Dialog > …` · 메뉴 `Popover > Menu > MenuItem (행)`     | 늘                                   |
 
-- Table 원본은 `accepts: {}` 다 — 조건의 입력 (「시간축 열 있음」 · 「필터 열 있음」) 을 어디서 읽을지는 P4 가 정한다. 후보: Table 의 파생 속성을 `bindingMaps` 의 입력으로 (FilterBar 의 `presets` 처럼 글자로 읽는다), 또는 Column 쪽 표시를 Table 이 모아 읽는다.
+- 일반 Table과 GanttView의 composite 정의는 모두 `accepts: {}`다. 시간축·필터 자리의 존재 여부는 현재 표의 유효 Column 설정에서 구한다. P4에서 열 추가·제거와 속성 변경 직후 양쪽 원본의 자리가 갱신되는지 측정한다. 이 내부 조건은 작성자가 두 번째 prop으로 동기화할 필요가 없어야 한다.
 - 대화상자 부품의 id 는 소유 원본의 template id 규칙을 따른다 (Gantt 는 `navPart` 와 같은 이름 규칙 — `document/ganttIdentity.ts` 가 부품 이름을 돌려준다).
 
 ### 3.2 필수 부품
@@ -95,38 +99,40 @@ RAC 부품을 직접 import 하는 파일을 세 부류로 가른다.
 ### 4.1 부품 제어의 일반화
 
 - 지금: `CatalogDomContext.ganttControl(node, element)` 하나 (`runtime/domBinding.runtime.ts:625`, 적용 `runtime/domBinding.components.tsx:571-572`, 주입 `runtime/domBinding.runtime.ts:6382-6388`).
-- 바꿈: 컴포넌트 이름 없는 `partControl(node, element)` — 소유 컴포넌트의 renderer 가 자기 subtree 의 context 에 넣는다. 겹친 소유자 (Gantt 안의 Table) 는 안쪽 것이 먼저 받고, 모르는 부품은 바깥으로 넘긴다.
-- 제어가 돌려줄 수 있는 것: 그대로 · `withRuntime(element, handlers)` · prop 덧씌움 (값 · 선택지 · `isOpen`) · `null` (보이지 않음).
+- 소유 renderer가 subtree에 부품 제어를 제공한다. 안쪽 소유자가 자기 부품을 해석하고 나머지는 바깥 소유자에게 넘긴다. 기존 툴바 버튼의 press 연결은 원래 handler와 합성한다.
+- 필드·trigger 제어는 binding에 값·권한·핸들러·선택지·열림을 제공한다. 조건부 부품의 표시 여부는 §4.3에서 정한다.
 - 모양 속성 (`data-variant` · `data-size` · class · style) 은 제어가 건드리지 않는다 — HC1 의 정적 검사가 제어 코드에서 그 키를 막는다.
 
 ### 4.2 값 전달
 
-- 1 순위: 제어가 `value` · `onChange` 를 덧씌운다 (지금 「Time scale」 Select 의 `patch({value})` 와 같은 길 — `runtime/ganttNavigation.components.tsx:82`).
-- P1 이 no-go 면 (입력 중 요소가 다시 만들어져 focus · 조합이 끊김): 필드는 uncontrolled 로 두고 (`defaultValue` 만 넘김) 제출 때 RAC `Form` 의 `FormData` 로 읽는다. 값에 따라 다른 부품이 바뀌는 곳 (열 필터의 비교 방식 → 값 칸) 만 `onChange` 를 받는다.
-- 열 때의 초기화: 대화상자가 열릴 때마다 Dialog subtree 의 key 를 바꿔 새 상태로 시작한다 (지금 JSX 가 `form &&` 로 mount 하는 것과 같은 결과).
+`nodeTreeField`가 실제 RAC 필드를 생성하는 지점에서 소유자의 실행 값을 반영한 다음 `withI18n`으로 감싼다(`runtime/delegatedDom.runtime.ts:2247-2281`). 날짜·범위는 대상의 RAC DateValue·범위 값으로, 숫자 열 필터는 문자열로 전달한다. 읽기 전용·disabled는 해당 대상의 권한 및 작성자가 설정한 제한을 함께 적용한다. 변경 한 번은 해당 draft에 한 번 반영하며 기존 작성 이벤트도 한 번만 전달한다. 소유자가 제어하는 값에는 필드의 일반 record override가 초깃값을 덮어쓰지 않게 한다. locale provider는 핸들러만 전달하므로 값과 권한을 합성하는 위치는 provider 안의 필드다(`runtime/stateFrames.runtime.ts:89`).
+
+열기 또는 대상 교체 시 대상 데이터로 draft를 초기화하고, 같은 대상을 입력하는 동안 React key를 유지한다. P1에서 한글 조합이 끊기면 독립적인 텍스트 칸에 한해 이름 있는 RAC 입력의 `defaultValue`와 제출 시 FormData를 시험한다. 다른 칸을 바꾸는 입력과 날짜 필드는 제어 상태를 유지한다. 대체 경로도 같은 P1을 통과해야 한다.
 
 ### 4.3 실행 중 정해지는 내용
 
-- **보임 여부**: 제어가 `null` 을 돌려준다. Canvas 는 template 의 모든 부품을 그린다 (작성 화면 = 모든 칸이 보이는 모습).
-- **목록**: template 에 항목 record 하나 (예: Select 의 ListBoxItem, Menu 의 MenuItem) 를 두고, 제어가 그 record 의 renderer 를 선택지 수만큼 부른다 — ADR-326 §4.3 의 행 경로 (`cascaderitem` renderer 를 항목 표의 행마다). 행마다 다른 것은 key · 글자 · 선택 여부뿐이다.
-- **종류가 바뀌는 칸** (열 필터의 값 칸): 종류마다 부품을 하나씩 두고 (TextField · NumberField · DateField) 제어가 맞는 것만 보인다. 범위 비교의 둘째 칸도 같은 방식이다.
+**보임 여부.** 소유자의 대상·권한·draft와 후보 정보를 입력으로, 표시할 부품과 순서를 구하는 순수 함수를 Canvas와 DOM이 함께 쓴다. 계산에는 열 종류, 비교 연산, 상대 날짜 토큰, 후보 유무와 서버 조회 상태를 포함한다. 예를 들어 숫자 열에서 `exists`는 직접 값 칸 0개, `equals`는 1개, `between`은 2개다. boolean·복수 선택은 후보 목록을 사용하고 상대 날짜 토큰을 고르면 직접 날짜 칸은 숨긴다. 공개 화면과 Canvas 레이아웃에서 숨은 칸은 공간을 차지하지 않으며 Layers에는 편집 가능한 원본 주소가 남는다.
+
+**목록과 상태 주소.** 이름·스타일·구조는 반복 행의 공통 template에서 읽는다. Cascader는 각 항목의 `child.id`로 그린다(`runtime/cascader.ts:380`). 하나의 template을 여러 번 그릴 때에는 소유 instance ID, 안정된 항목 ID, template 부품 경로의 튜플로 행별 실행 주소를 만든다. 이 주소를 모든 자손의 runtime props 읽기·쓰기·구독과 이벤트 대상에 일관되게 사용한다. RAC collection key는 항목 ID이고 React key도 재정렬 시 같은 항목을 가리킨다. FilterBuilder는 조건·그룹 ID, Parent task는 작업 키를 사용한다. 필터 후보는 검색이나 페이지 순서가 달라져도 식별할 수 있는 타입과 값으로 구분한다. 각 행은 label·description·권한과 자기 동작을 받는다. 제거된 항목의 실행 상태는 폐기하고 대화상자를 닫을 때 세션 초안을 정리한다. 반복 행은 문서에 저장하지 않으며 Layers는 공통 원본을 편집한다.
 
 ## 5. Canvas
 
 - 여는 버튼이 있는 대화상자 (Gantt 「Add task」): `DialogTrigger` 가 이미 열림 소유자다 (`runtime/overlayState.ts:12-24`) — Design 패널의 Open 과 Canvas 그리기가 그대로 온다. 확인할 것: 툴바 안의 `DialogTrigger` 에서 Modal 의 배치 (화면 가운데) 와 Gantt 툴바 레이아웃 (감싸개가 `display: contents` 여야 버튼 자리가 그대로다).
 - 여는 버튼이 없는 대화상자 (사용자 결정 3 — 다른 컴포넌트와 같은 Open 칸): 대화상자의 `Modal` · `Popover` 노드가 자기 `isOpen` 을 갖는다. binding 은 이미 받고 (`bindings/Modal.binding.ts:32`, `bindings/Popover.binding.ts:32`), 열림 판정은 본문의 값을 먼저 읽는다 (`catalogOverlayOpen` — `runtime/overlayState.ts:57-66`). 확인할 것 (P5): 소유자 없는 본문의 Open 칸이 Design 패널에 보이는지 (`catalogOwnerDecidedProps` — `runtime/ownerDecidedProps.ts:102` 가 감추지 않는지), 소유 컴포넌트 (Table · EventCalendar) 를 골랐을 때도 그 칸에 닿는 길 (Select 가 안쪽 Popover 대신 자기 Open 을 보이는 것과 같은 편의 — 대화상자가 둘인 Table 은 대화상자 이름으로 두 칸).
-- 실행 중 뜻: Open 을 켠 문서는 Preview · Publish 도 열린 채 시작한다. 대상이 필요한 대화상자는 첫 대상으로 연다 — Edit task = 첫 작업, 열 필터 = 첫 필터 열, 일정 = 새 일정 (오늘), 조건 값 = 첫 조건. 대상이 없으면 닫힌 채다. Canvas 도 같은 대상의 값으로 그린다 (표본 행).
-- Popover 로 뜨는 것 (열 필터 · 조건 값 편집) 의 닻: 작성 화면에서는 소유 컴포넌트의 첫 대상 (첫 필터 열 머리글 · 첫 chip) 으로 둔다.
+- 저장된 Open의 첫 대상은 Canvas·Preview·Publish에서 같은 함수로 정한다. Edit task는 열 수 있는 첫 막대, 열 필터는 현재 사용할 수 있는 첫 필터 열, 조건 값은 값 편집이 가능한 첫 조건이다. EventCalendar는 생성 권한이 있으면 오늘의 새 일정, 읽기 전용이면 현재 보기에 있는 첫 열람 가능 일정이다. 유효 대상이 없으면 닫힌다. 직접 누른 막대·시간 칸·열·일정·조건은 그 대상을 사용한다. Canvas의 표본과 DOM의 초기 draft에는 같은 입력으로 §4.3을 적용한다.
+- Popover 로 뜨는 것 (열 필터 · 조건 값 편집) 의 닻: 작성 화면에서는 같은 함수가 선택한 대상의 열 머리글이나 chip으로 둔다.
 
 ## 6. Phase 0 시제품
 
-| ID  | 묻는 것                                                                                                                                       | 방법                                                                                                | no-go 면                                            |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| P1  | 노드로 그린 TextField 에 제어가 값을 넣어도 한글 조합 · 커서 · focus 가 유지되는가                                                            | Gantt 툴바에 임시 TextField 부품 + 제어 — Chrome · WebKit 에서 조합 입력 · 중간 삽입 · Tab          | §4.2 의 uncontrolled 길                             |
-| P2  | 항목 record 하나를 선택지 수만큼 그릴 수 있는가 (Select 의 열린 목록 · 선택 표시 · 키 이동)                                                   | 「Parent task」 를 Select 원본 부품으로 — 선택지 0 · 1 · 200                                        | 선택지를 Select 의 `items` 로 넘기는 길 (모양 대조) |
-| P3  | 종류가 바뀌는 칸을 「부품 여럿 중 하나만 보임」 으로 그렸을 때 focus 순서 · 접근성 트리가 지금과 같은가                                       | 열 필터의 비교 방식 → 값 칸 1 ~ 2 개                                                                | 그 대화상자만 대안 B                                |
-| P4  | 조건부 자리의 입력과 record 비용 — 일반 Table 의 증가 0 이 가능한가, 대화상자를 가진 Table 의 증가량                                          | Table 10 개 문서에서 열기 · 편집 1 회 (`workspace.execute`) 의 record 수 · 호출 수 — before / after | 대화상자를 대안 B 로 (닫힌 동안 record 0)           |
-| P5  | Canvas 가 툴바 안 `DialogTrigger` 의 Modal 을, 그리고 자기 Open 을 켠 소유자 없는 `Modal` · `Popover` 를 그리는가 (패널에 Open 칸이 보이는가) | Gantt 「Add task」 Open · Table 아래 Modal 노드의 Open                                              | 열림 판정 · 패널 표시를 고친다 (결정은 그대로)      |
+| ID  | 묻는 것                                                 | 방법                                                                                                                                                    | no-go 면                                                                              |
+| --- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| P1  | 실제 RAC 필드가 대상 값과 권한을 받고 입력이 유지되는가 | Chrome·WebKit에서 한글 중간 삽입·Tab, locale=ko-KR 날짜 필드의 대상 A→B(12월 1일→4일), B 읽기 전용과 변경 차단, 쓰기 허용 시 콜백 1회                   | §4.2의 입력별 대체 경로를 같은 조건으로 재검증                                        |
+| P2  | 반복 원본의 각 행이 자기 상태만 읽고 쓰는가             | Parent task 후보 0·1·200의 선택·키 이동. FilterBuilder 조건 A·B에서 B의 메뉴만 열고 순서를 바꿔 B만 수정. B를 삭제한 뒤 새 조건은 닫힘                  | 행별 runtime 주소·구독·핸들러를 수리하고 동일 입력 재검증                             |
+| P3  | 열 필터의 입력 수·값·접근성이 유지되는가                | 숫자 열 exists·equals·between에서 0·1·2칸. -12·125·12.5와 한쪽이 빈 범위를 열기→Apply→다시 열기. 날짜의 native 키 동작·focus를 기준선과 대조            | 편집 가능한 입력 원본과 조건 함수를 수리해 재검증                                     |
+| P4  | 두 표 원본의 조건부 자리와 비용이 HC3를 만족하는가      | 일반 Table·GanttView에서 시간축 열 추가·제거, 필터 열 설정·해제. 일반 Table 10개에서 불필요한 record 증가 0과 편집 호출 수를 before/after 대조          | 작성 원본을 보존해 닫힌 본문·반복 행 생성을 지연하고 재측정. 초과하면 해당 Phase 보류 |
+| P5  | 작성한 Open이 같은 대상·부품·배치를 보여 주는가         | GanttNav와 두 표 원본, 읽기 전용 달력(기존 일정 1·0개). 숫자 필터 exists에서 안 보이는 값 칸을 Layers에서 편집한 뒤 between으로 바꿔 표시와 편집값 확인 | 대상·가시성·패널 표시를 수리해 재검증                                                 |
+
+기능 또는 비용 기준을 재검증해도 미달이면 해당 Phase를 보류한다. 대안 B처럼 Layers 편집과 Canvas Open을 축소하는 변경은 별도 사용자 결정이 필요하다.
 
 기준선 (같은 Phase): 대화상자마다 접근성 트리 스냅샷 (Chrome · WebKit) · 열기 → 첫 그리기 시간 (production 빌드 · CPU 1x · 4x) · 문서 record 수 · 편집 1 회 비용 · 번들 (일반 `vite build`).
 
@@ -141,10 +147,10 @@ RAC 부품을 직접 import 하는 파일을 세 부류로 가른다.
 
 | Phase | 내용                                                                                                    | contract | Gate |
 | ----- | ------------------------------------------------------------------------------------------------------- | :------: | ---- |
-| 0     | F1 ~ F12 재대조 · §2 화면 대조와 §2.7 분류 · 기준선 · 시제품 P1 ~ P5 · 사용자 결정 1 · 4                |    —     | G0   |
+| 0     | F1 ~ F12 재대조 · §2 화면 대조와 §2.7 분류 · 기준선 · 시제품 P1 ~ P5 · 번들 몫(사용자 결정 4)           |    —     | G0   |
 | 1     | 부품 제어 일반화 (§4.1) · 값 전달 (§4.2) · 고정 자리 (§3.2) — Gantt 툴바를 새 장치로 옮김 (동작 변경 0) |    —     | G1   |
-| 2     | Gantt 「Add task」 · 「Edit task」 (날짜 · 색 · 진행률)                                                 |    +1    | G2   |
-| 3     | EventCalendar 일정 대화상자                                                                             |  (묶음)  | G3   |
+| 2     | GanttNav 작업 추가, 일반 Table·GanttView의 막대 편집·빈 시간 칸 생성                                    |    +1    | G2   |
+| 3     | EventCalendar 상세·생성·편집 및 읽기 전용                                                               |  (묶음)  | G3   |
 | 4     | Table 열 필터                                                                                           |  (묶음)  | G4   |
 | 5     | FilterBar · FilterBuilder · §2.7 에서 넘어온 것                                                         |  (묶음)  | G5   |
 | 6     | Open 칸 — 여는 버튼 없는 대화상자의 `Modal` · `Popover` Open · Preview 시작 열림 (첫 대상)              |    —     | G6   |
@@ -156,15 +162,15 @@ RAC 부품을 직접 import 하는 파일을 세 부류로 가른다.
 
 ### 파일
 
-| 영역        | 파일                                                                                                                                                                                                                                          |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 원본        | `document/ganttOrigins.ts` · `document/ganttIdentity.ts` · `document/eventCalendarOrigins.ts` · `document/filterBarOrigins.ts` · Table 원본 (생성기 입력 → `document/generated/reusableOriginLibrary.ts`) · `document/types.ts`               |
-| 장치        | `runtime/domBinding.runtime.ts` · `runtime/domBinding.components.tsx` · `runtime/overlayState.ts`                                                                                                                                             |
-| 화면        | `runtime/ganttNavigation.components.tsx` · `ganttAddTask` · `tableTimelineControls` · `ganttTaskDates` · `ganttColorGrid` · `scheduleEditDialog` · `scheduleDateField` · `tableColumnFilter` · `filterBar` · `filterBarRun` · `filterBuilder` |
-| 모양        | `generated/componentRulesTable.ts` (대화상자 안 배치가 rule 에 없을 때만) · `components/styles/Table.css`                                                                                                                                     |
-| 삭제 (승인) | `runtime/dialogParts.components.tsx`                                                                                                                                                                                                          |
-| 검사 · live | 정적 검사 1 · 단위 (`adr323GanttTable` · `adr323EventCalendarWindow` · `adr315Columns` 와 FilterBar 쪽) · `apps/builder/scripts/adr332-*-live.mjs`                                                                                            |
-| 문서        | `.claude/rules/catalog-subparts.md` (실행 화면 = 원본 부품 + 부품 제어) · `docs/CHANGELOG.md` · ADR-323 breakdown F10 대체 표시                                                                                                               |
+| 영역        | 파일                                                                                                                                                                                                                                                                                |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 원본        | `document/ganttOrigins.ts` · `document/ganttIdentity.ts` · `document/eventCalendarOrigins.ts` · `document/filterBarOrigins.ts` · Table 원본 (생성기 입력 → `document/generated/reusableOriginLibrary.ts`) · `document/types.ts`                                                     |
+| 장치        | `runtime/domBinding.runtime.ts` · `runtime/domBinding.components.tsx` · `runtime/delegatedDom.runtime.ts` · `runtime/runtimeStateProps.ts` · `runtime/overlayState.ts`                                                                                                              |
+| 화면        | `runtime/ganttNavigation.components.tsx` · `ganttAddTask` · `tableTimelineControls` · `tableTimelineColumn` · `ganttSlot` · `ganttTaskDates` · `ganttColorGrid` · `scheduleEditDialog` · `scheduleDateField` · `tableColumnFilter` · `filterBar` · `filterBarRun` · `filterBuilder` |
+| 모양        | `generated/componentRulesTable.ts` (대화상자 안 배치가 rule 에 없을 때만) · `components/styles/Table.css`                                                                                                                                                                           |
+| 삭제 (승인) | `runtime/dialogParts.components.tsx`                                                                                                                                                                                                                                                |
+| 검사 · live | 정적 검사 1 · 단위 (`adr323GanttTable` · `adr323EventCalendarWindow` · `adr315Columns` 와 FilterBar 쪽) · `apps/builder/scripts/adr332-*-live.mjs`                                                                                                                                  |
+| 문서        | `.claude/rules/catalog-subparts.md` (실행 화면 = 원본 부품 + 부품 제어) · `docs/CHANGELOG.md` · ADR-323 breakdown F10 대체 표시                                                                                                                                                     |
 
 ## 9. Phase 결과
 
