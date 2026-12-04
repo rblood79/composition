@@ -1,3 +1,4 @@
+import { EVENT_DAY_LIST_DEFINITION } from "./dialogIdentity";
 import { eventEditorDefinition, eventEditorParts } from "./eventEditorOrigins";
 import type { LibraryDefinition, LibraryTemplateNode } from "./types";
 
@@ -17,7 +18,7 @@ export const EVENT_CALENDAR_DEFINITION: LibraryDefinition = {
 
 export const eventDayListDefinition: LibraryDefinition = {
   ...EVENT_CALENDAR_DEFINITION,
-  id: "lib:definition:origin-event-day-list",
+  id: EVENT_DAY_LIST_DEFINITION,
   name: "Day events",
   templateRootId: id("day-list-popover"),
 };

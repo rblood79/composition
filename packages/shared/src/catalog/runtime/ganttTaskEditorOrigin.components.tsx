@@ -8,6 +8,7 @@ import {
   type CalendarDateTime,
 } from "@internationalized/date";
 import { announce } from "react-aria/private/live-announcer/LiveAnnouncer";
+import { GANTT_EDITOR_TEMPLATE } from "../document/dialogIdentity";
 import type {
   CatalogCompositionRoot,
   CatalogConsumerNode,
@@ -23,6 +24,10 @@ import {
   type GanttDialogTarget,
 } from "./ganttDialogTarget";
 import { useGanttDialogChoices } from "./ganttDialogChoices";
+import {
+  catalogDialogActions,
+  patchCatalogElement as patch,
+} from "./patchCatalogElement";
 import { useGanttScene } from "./useGanttScene";
 import {
   ganttDraft,
@@ -104,8 +109,8 @@ function Editor({
   target,
 }: EditorProps & { scene: GanttScene; target: GanttDialogTarget }) {
   const owner = node.parentId!;
-  const { partName, patch, options, colors, words, ownsPicker, colorLabel } =
-    useGanttDialogChoices(root, "lib:template:gantt-task-editor__");
+  const { partName, options, colors, words, ownsPicker, colorLabel } =
+    useGanttDialogChoices(root, `${GANTT_EDITOR_TEMPLATE}__`);
   // 사용자가 편집하는 동안 원래 행과 binding을 고정한다.
   const [opened] = useState(target);
   const { initial } = opened;
@@ -277,7 +282,7 @@ function Editor({
               })
             : null;
         case "actions":
-          return part.ariaLabel ? el : patch(el, { role: undefined });
+          return catalogDialogActions(part, el);
         case "color-label":
           return access.color
             ? patch(el, {

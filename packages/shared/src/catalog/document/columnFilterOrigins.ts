@@ -4,12 +4,17 @@ import type {
   LibraryTemplateNode,
   PropValues,
 } from "./types";
+import {
+  COLUMN_FILTER_DEFINITION,
+  COLUMN_FILTER_TEMPLATE,
+} from "./dialogIdentity";
+import { buttonGroupFill, fixedTemplateParts } from "./fixedTemplateParts";
 
-const root = "lib:template:column-filter";
+const root = COLUMN_FILTER_TEMPLATE;
 const id = (name: string): LibraryTemplateId =>
   name ? `${root}__${name}` : root;
 export const columnFilterDefinition: LibraryDefinition = {
-  id: "lib:definition:column-filter",
+  id: COLUMN_FILTER_DEFINITION,
   name: "Column filter",
   templateRootId: root,
   mode: "composite",
@@ -33,19 +38,7 @@ export function columnFilterSlot(
   };
 }
 
-const part = (
-  name: string,
-  def: string,
-  children: string[] = [],
-  props: PropValues = {},
-): LibraryTemplateNode => ({
-  id: id(name),
-  definitionId: `lib:definition:${def}`,
-  children: children.map(id),
-  props,
-  visual: {},
-  fixedPart: true,
-});
+const { part, labeled } = fixedTemplateParts(id);
 const named = (
   name: string,
   def: string,
@@ -53,10 +46,7 @@ const named = (
   ko: string,
   prop: string,
   props: PropValues = {},
-): LibraryTemplateNode => ({
-  ...part(name, def, [], { ...props, [prop]: en }),
-  localizedProps: { [prop]: { ko } },
-});
+) => labeled(name, def, prop, en, ko, props);
 const field = (name: string, def: string, en: string, ko: string) =>
   named(
     name,
@@ -123,12 +113,7 @@ export const columnFilterParts: readonly LibraryTemplateNode[] = [
   part("loaded", "text", [], { slot: "description" }),
   {
     ...part("actions", "origin-component-buttongroup", ["clear", "apply"]),
-    slotFills: [
-      {
-        templatePath: ["lib:template:component-buttongroup"],
-        childIds: [id("clear"), id("apply")],
-      },
-    ],
+    slotFills: buttonGroupFill([id("clear"), id("apply")]),
   },
   named("clear", "origin-component-button", "Clear", "지우기", "label", {
     variant: "secondary",

@@ -5,7 +5,7 @@
  * after its release), new ids, the tree read, a field by path, a value kept across a comparison
  * change, a new condition and the field menu's items. No component here.
  */
-import { catalogOwnedPartSource } from "../document/originFork";
+import { catalogOwnedPartName } from "../document/originFork";
 import type { CatalogConsumerNode } from "./compositionRoot";
 import { createContext, useSyncExternalStore } from "react";
 import type {
@@ -139,9 +139,8 @@ export function filterDialogPartIds(
   const prefix = "lib:template:component-filterbar__" + name;
   const ids = new Map<string, string>();
   function visit(part: CatalogConsumerNode) {
-    const source = catalogOwnedPartSource(graph, part.sourceId);
-    if (!source.startsWith(prefix)) return;
-    const key = source.slice(prefix.length);
+    const key = catalogOwnedPartName(graph, part.sourceId, prefix);
+    if (key === undefined) return;
     if (name === "fieldmenu" || !ids.has(key)) ids.set(key, part.id);
     for (const id of part.children) {
       const child = run.root.domInputs.get(id);

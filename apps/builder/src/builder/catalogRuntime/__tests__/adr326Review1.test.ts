@@ -8,6 +8,10 @@ import {
   setFields,
 } from "../../../../../../packages/shared/src/catalog/commands";
 import { setProjectVariable } from "../../../../../../packages/shared/src/catalog/commands/data";
+import {
+  catalogHasRowTemplate,
+  catalogRowItemGroups,
+} from "../../../../../../packages/shared/src/catalog/commands/rowTemplate";
 import { buildCodeCatalogLibrary } from "../../../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
 import { CatalogGraph } from "../../../../../../packages/shared/src/catalog/document/graph";
 import type {
@@ -230,12 +234,15 @@ function layersOfPopover(workspace: CatalogWorkspace, id: NodeId): string[] {
 
 // (The head row's parts are read through — `Popover > frame > 「Back」 + SearchField`, 사용자 결정
 //  2026-11-29: 「Back」 stands before the search box while the mode is `drill`.)
-const COLUMNS_PARTS = ["SearchField", "CascaderList"];
+// ADR-332 — 로딩 및 재시도 행은 세 모드에서 같은 원본을 사용한다 (`adr326Structure.test.ts`).
+const STATUS_PARTS = ["CascaderItem", "CascaderItem"];
+const COLUMNS_PARTS = ["SearchField", "CascaderList", ...STATUS_PARTS];
 const DRILL_PARTS = [
   "ActionButton",
   "SearchField",
   "Breadcrumbs",
   "CascaderList",
+  ...STATUS_PARTS,
 ];
 
 describe("ADR-326 Phase 1 판독 수리 — 구조", () => {
@@ -273,6 +280,41 @@ describe("ADR-326 Phase 1 판독 수리 — 구조", () => {
       "Clothing",
       "My books",
     ]);
+  });
+
+  it("ADR-332 — the Popover's fixed loading · retry rows are no row items: an owned list's first item is the rows' template", async () => {
+    const { workspace, labels } = await placed();
+    // (Renaming an item makes the list own its items — the bind then reads the owned positions.)
+    const books = positionsOf(workspace, listPosition(workspace)).find(
+      (position) =>
+        workspace.readModel.propSource(position.target, "label").value ===
+        "Books",
+    )!;
+    workspace.execute(
+      setFields({
+        targets: [books.target],
+        props: { label: { kind: "set", value: "My books" } },
+      } as never),
+    );
+    const groups = catalogRowItemGroups(workspace.runtime.graph, PLACED);
+    expect(
+      groups
+        .flat()
+        .filter((position) => /__(loading|retry)$/.test(position.sourceId)),
+    ).toEqual([]);
+    expect(groups.flat()).toHaveLength(3);
+    workspace.execute(
+      catalogBindingCommand(
+        [{ kind: "node", id: PLACED }],
+        {
+          collectionId: col("t"),
+          fieldMap: { value: ref("f-id"), label: ref("f-name") },
+        },
+        workspace.newId,
+      ),
+    );
+    expect(catalogHasRowTemplate(workspace.runtime.graph, PLACED)).toBe(true);
+    expect(labels()).toContain("Remote");
   });
 
   it("h1: 「첫 항목을 템플릿으로」 — 표본 항목이 행에 자리를 내준다 (그대로)", async () => {

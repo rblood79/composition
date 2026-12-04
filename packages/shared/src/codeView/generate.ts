@@ -63,6 +63,7 @@ import {
   codeViewExpandedRoot,
   codeViewOwnerDrawnPosition,
   codeViewEmptyStatePosition,
+  codeViewRuntimePart,
   codeViewPositionBindings,
   codeViewPositionUnit,
   codeViewRuleKeys,
@@ -3102,7 +3103,8 @@ class Generator {
           this.doc.input.reader as never,
           template!.definitionId,
           child as string,
-        )
+        ) &&
+        !codeViewRuntimePart(this.doc.input.reader as never, child as string)
       )
         this.writePosition(out, node, [root, child as string], row, classes);
   }

@@ -50,6 +50,8 @@ import { catalogVirtualGridOptions } from "./virtualGrid";
 import { catalogTableRowTracks } from "./tableTracks";
 
 /** A Gantt's row reorder — RAC `useDragAndDrop` on its Table (2026-12-03). */
+/** The Table's dialog parts, by the end of their template id. */
+const TABLE_DIALOG_PARTS = [...tableMenuKinds, "cell-editor"] as const;
 const ColumnFilterOrigin = lazy(loadColumnFilter);
 const GanttTaskEditorOrigin = lazy(
   () => import("./ganttTaskEditorOrigin.components"),
@@ -595,7 +597,7 @@ export const CatalogDomNode = memo(function CatalogDomNode({
               root.runtime.graph,
               root.domInputs.get(id)!.sourceId,
             );
-            const kind = [...tableMenuKinds, "cell-editor"].find((name) =>
+            const kind = TABLE_DIALOG_PARTS.find((name) =>
               source.endsWith("__" + name),
             );
             return kind ? [[kind, id]] : [];

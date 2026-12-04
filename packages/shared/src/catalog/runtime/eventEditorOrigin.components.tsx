@@ -1,7 +1,11 @@
-import { patchCatalogElement as patch } from "./patchCatalogElement";
+import {
+  catalogDialogActions,
+  patchCatalogElement as patch,
+} from "./patchCatalogElement";
 import { useState, type FormEvent } from "react";
 import { parseDate, parseDateTime } from "@internationalized/date";
-import { catalogOwnedPartSource } from "../document/originFork";
+import { catalogOwnedPartName } from "../document/originFork";
+import { EVENT_EDITOR_TEMPLATE } from "../document/dialogIdentity";
 import type { CatalogConsumerNode } from "./compositionRoot";
 import type { DelegatedDomInput } from "./delegatedDom.runtime";
 import { withRuntime, type CatalogDomContext } from "./domBinding.runtime";
@@ -43,12 +47,11 @@ export function EventEditorOrigin({
   const [draft, setDraft] = useState(target.draft);
   const [invalid, report] = useState(false);
   function name(part: CatalogConsumerNode) {
-    const source = catalogOwnedPartSource(
+    return catalogOwnedPartName(
       input.root.runtime.graph,
       part.sourceId,
+      `${EVENT_EDITOR_TEMPLATE}__`,
     );
-    const prefix = "lib:template:component-event-editor__";
-    return source.startsWith(prefix) ? source.slice(prefix.length) : undefined;
   }
   const context: CatalogDomContext = {
     fieldOf(part) {
@@ -123,7 +126,7 @@ export function EventEditorOrigin({
         case "error":
           return invalid ? patch(el, { role: "alert" }) : null;
         case "actions":
-          return part.ariaLabel ? el : patch(el, { role: undefined });
+          return catalogDialogActions(part, el);
         case "close":
           return withRuntime(el, { onPress: close });
         case "save":

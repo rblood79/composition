@@ -1,17 +1,13 @@
-import { patchCatalogElement as patch } from "./patchCatalogElement";
+import {
+  CATALOG_TRIGGER_OWNED_OVERLAY as fromTrigger,
+  patchCatalogElement as patch,
+} from "./patchCatalogElement";
 import { Fragment, useContext, useState } from "react";
 import { BarRunContext, filterDialogPartIds } from "./filterBarRun";
 import type { CatalogFilterBarField } from "./filterBarAccess";
 type SearchProps = {
   fields: readonly CatalogFilterBarField[];
   pick: (field: CatalogFilterBarField) => void;
-};
-const fromTrigger = {
-  restoreFocus: false,
-  autoFocus: false,
-  isOpen: undefined,
-  defaultOpen: undefined,
-  onOpenChange: undefined,
 };
 
 function useFieldParts() {

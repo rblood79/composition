@@ -4,12 +4,17 @@ import type {
   LibraryTemplateNode,
   PropValues,
 } from "./types";
+import {
+  EVENT_EDITOR_DEFINITION,
+  EVENT_EDITOR_TEMPLATE,
+} from "./dialogIdentity";
+import { buttonGroupFill, fixedTemplateParts } from "./fixedTemplateParts";
 
-const root = "lib:template:component-event-editor";
+const root = EVENT_EDITOR_TEMPLATE;
 const id = (name: string): LibraryTemplateId =>
   name ? `${root}__${name}` : root;
 export const eventEditorDefinition: LibraryDefinition = {
-  id: "lib:definition:origin-event-editor",
+  id: EVENT_EDITOR_DEFINITION,
   name: "Event editor",
   mode: "composite",
   templateRootId: root,
@@ -19,21 +24,7 @@ export const eventEditorDefinition: LibraryDefinition = {
   stateRules: {},
 };
 
-function part(
-  name: string,
-  definition: string,
-  children: string[] = [],
-  props: PropValues = {},
-): LibraryTemplateNode {
-  return {
-    id: id(name),
-    definitionId: `lib:definition:${definition}`,
-    children: children.map(id),
-    props,
-    visual: {},
-    fixedPart: true,
-  };
-}
+const { part, labeled } = fixedTemplateParts(id);
 function field(
   name: string,
   type: string,
@@ -42,10 +33,7 @@ function field(
   props: PropValues = {},
   key = "label",
 ) {
-  return {
-    ...part(name, type, [], { ...props, [key]: en }),
-    localizedProps: { [key]: { ko } },
-  };
+  return labeled(name, type, key, en, ko, props);
 }
 
 const buttons = ["remove", "close", "save"];
@@ -109,12 +97,7 @@ export const eventEditorParts: readonly LibraryTemplateNode[] = [
   ),
   {
     ...part("actions", "origin-component-buttongroup", buttons),
-    slotFills: [
-      {
-        templatePath: ["lib:template:component-buttongroup"],
-        childIds: buttons.map(id),
-      },
-    ],
+    slotFills: buttonGroupFill(buttons.map(id)),
   },
   field("remove", "origin-component-button", "Delete", "삭제", {
     variant: "negative",

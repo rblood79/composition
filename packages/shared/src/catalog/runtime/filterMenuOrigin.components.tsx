@@ -1,9 +1,13 @@
-import { patchCatalogElement as patch } from "./patchCatalogElement";
+import {
+  CATALOG_TRIGGER_OWNED_OVERLAY,
+  patchCatalogElement as patch,
+} from "./patchCatalogElement";
 import { Fragment, useContext, type ReactNode } from "react";
 import { BarRunContext } from "./filterBarRun";
 import type { FilterMenuName } from "../document/filterMenuOrigins";
 import { catalogOwnedPartSource } from "../document/originFork";
 import type { CatalogDomContext } from "./domBinding.runtime";
+import { catalogMenuChoiceRows } from "./menuChoiceRows";
 
 interface MenuChoice {
   id: string;
@@ -31,14 +35,7 @@ export function FilterMenuOrigin({
   const prefix = "lib:template:component-filterbar__" + name;
   const scope: CatalogDomContext = {
     controlPart(part, element) {
-      if (part.id === id)
-        return patch(element, {
-          restoreFocus: false,
-          autoFocus: false,
-          isOpen: undefined,
-          defaultOpen: undefined,
-          onOpenChange: undefined,
-        });
+      if (part.id === id) return patch(element, CATALOG_TRIGGER_OWNED_OVERLAY);
       const source = catalogOwnedPartSource(
         run.root.runtime.graph,
         part.sourceId,
@@ -57,31 +54,17 @@ export function FilterMenuOrigin({
         children: (
           <Fragment>
             {before}
-            {options.map((choice) => (
-              <Fragment key={choice.id}>
-                {run.renderPart(row, {
-                  controlPart(record, el) {
-                    if (record.id === row)
-                      return patch(el, {
-                        id: choice.id,
-                        textValue: choice.label,
-                        "aria-label": choice.label,
-                      });
-                    if (
-                      catalogOwnedPartSource(
-                        run.root.runtime.graph,
-                        record.sourceId,
-                      ) ===
-                      prefix + "__label"
-                    )
-                      return patch(el, {
-                        id: undefined,
-                        children: choice.label,
-                      });
-                  },
-                })}
-              </Fragment>
-            ))}
+            {catalogMenuChoiceRows(
+              (part, scope) => run.renderPart(part, scope),
+              row,
+              options,
+              (record) =>
+                catalogOwnedPartSource(
+                  run.root.runtime.graph,
+                  record.sourceId,
+                ) ===
+                prefix + "__label",
+            )}
           </Fragment>
         ),
       });

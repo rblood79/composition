@@ -152,7 +152,10 @@ describe("ADR-322 G1 — Cascader 등록 · 닫힌 필드", () => {
   // (ADR-326 Phase 4 replaces R6: the open field draws its first level — `adr326CanvasOpen`.)
   it("the items are the hierarchy — the closed field draws or lays out none of them", async () => {
     const t = await place();
-    const items = t.inField("CascaderItem");
+    // (ADR-332 — not the Popover's fixed loading · retry rows: the hierarchy's items only.)
+    const items = t
+      .inField("CascaderItem")
+      .filter((record) => !/__(loading|retry)$/.test(record.sourceId));
     // Electronics (Computers: Laptops · Desktops, Phones: Smartphones · Accessories),
     // Clothing (Men · Women), Books — 11 items.
     expect(items).toHaveLength(11);

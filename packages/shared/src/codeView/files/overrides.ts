@@ -261,6 +261,12 @@ export function codeViewSlotFills(
   const out: CodeViewSlotFill[] = [];
   for (const override of node.descendantOverrides ?? []) {
     if (override.kind !== "fillSlot") continue;
+    if (
+      override.address.templatePath.some((id) =>
+        codeViewRuntimePart(reader, id),
+      )
+    )
+      continue;
     const key = codeViewSlotKey(reader, override.address);
     if (!key) continue;
     out.push({
@@ -380,6 +386,20 @@ export function codeViewOwnerDrawnPosition(
 }
 
 /**
+ * ADR-332 — an origin's fixed runtime part (a Table's column filter · column and row menus · cell
+ * editor · task editor): the origin runs it, so it is no position of the user's code — nor is a
+ * slot inside it.
+ */
+export function codeViewRuntimePart(reader: Reader, id: string): boolean {
+  const node = treeNode(reader, id);
+  return (
+    !!node &&
+    ((node as { fixedPart?: boolean }).fixedPart === true ||
+      !!(node as { fixedPartOf?: string }).fixedPartOf)
+  );
+}
+
+/**
  * A collection origin's empty-state position (S2 체크리스트 부록 D.3 2단계 — a Table's IllustratedMessage):
  * no position of the reference's use code — S2 writes it as TableBody's `renderEmptyState`, not an
  * element of the structure.
@@ -428,7 +448,9 @@ export function codeViewExpandedRoot(
       !(
         typeOf(reader, template.definitionId) === "Card" &&
         codeViewOwnerDrawnPosition(reader, id)
-      ) && !codeViewEmptyStatePosition(reader, template.definitionId, id),
+      ) &&
+      !codeViewEmptyStatePosition(reader, template.definitionId, id) &&
+      !codeViewRuntimePart(reader, id),
   );
   return positions.length > 0 &&
     positions.every((id) => {

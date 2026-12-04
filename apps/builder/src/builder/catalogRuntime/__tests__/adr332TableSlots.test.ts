@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { buildCodeCatalogLibrary } from "../../../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
 import { dialogPrototypeLibrary } from "../../../../scripts/adr332PrototypeLibrary";
 import { CatalogGraph } from "../../../../../../packages/shared/src/catalog/document/graph";
+import { catalogPartSource } from "../../../../../../packages/shared/src/catalog/document/originFork";
 import {
   duplicateNodes,
   moveNodes,
@@ -390,5 +391,86 @@ describe("ADR-332 Table 조건부 원본 자리", () => {
       "시간축·필터를 켠 표 1개 포함",
       eligible,
     );
+  });
+  it("잠금 해제한 원본에서도 Open 대화상자가 표본 대상을 받는다 (작업 추가 · 작업 편집기)", async () => {
+    // 잠금 해제한 원본의 record 는 사본 id (`project:node:…`) 를 source 로 갖는다.
+    // 대화상자 판정은 사본을 원래 template id 로 읽어야 한다.
+    const { ws } = await open(await buildCodeCatalogLibrary());
+    const group = "project:node:gantt-group" as NodeId;
+    try {
+      ws.execute(
+        insertNodes({
+          parent: { kind: "node", id: "project:node:home-body" as NodeId },
+          rootIds: [group],
+          newId: ws.newId,
+          entries: [
+            {
+              kind: "node",
+              id: group,
+              definitionId: "lib:definition:origin-component-gantt-chart",
+              children: [],
+              props: {},
+              visual: {},
+              sizing: {},
+              descendantOverrides: [],
+            },
+          ],
+        }),
+      );
+      const targets = async () => {
+        const result: Record<string, unknown> = {};
+        for (const part of ["gantt-nav__create", "__task-editor"]) {
+          const record = [...ws.root.domInputs.values()].find(
+            (n) =>
+              n.id.includes(group) &&
+              catalogPartSource(ws.runtime.graph.library, n.sourceId).endsWith(
+                part,
+              ),
+          )!;
+          const target = ws.positionOfRecord(record.id)!.target;
+          ws.execute(
+            setFields({
+              targets: [target],
+              props: { isOpen: { kind: "set", value: true } },
+            }),
+          );
+          // 표본 모듈은 lazy 로 받는다 — 받은 뒤 owner 를 다시 해석한다.
+          for (let i = 0; i < 20; i++)
+            await new Promise((done) => setTimeout(done, 10));
+          const opened = ws.root.domInputs.get(record.id)!;
+          const surface = ws.root.domInputs.get(opened.children[0]!);
+          result[part] =
+            opened.props.catalogDialogTarget ??
+            surface?.props.catalogDialogTarget;
+          ws.execute(
+            setFields({
+              targets: [target],
+              props: { isOpen: { kind: "set", value: false } },
+            }),
+          );
+        }
+        return result;
+      };
+      const locked = await targets();
+      expect(locked).toEqual({
+        "gantt-nav__create": "create",
+        "__task-editor": expect.any(String),
+      });
+      for (const definitionId of [
+        "lib:definition:gantt-nav",
+        "lib:definition:origin-component-gantt",
+      ] as const)
+        ws.execute(unlockOrigin({ definitionId, newId: ws.newId }));
+      const nav = [...ws.root.domInputs.values()].find(
+        (n) =>
+          n.id.includes(group) &&
+          catalogPartSource(ws.runtime.graph.library, n.sourceId) ===
+            "lib:template:gantt-nav__create",
+      )!;
+      expect(nav.sourceId).toMatch(/^project:node:/);
+      expect(await targets()).toEqual(locked);
+    } finally {
+      ws.dispose();
+    }
   });
 });

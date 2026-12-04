@@ -207,6 +207,15 @@ function positionOverride(
   };
 }
 
+/** `presentWith` keys a Table answers from its own columns and props, not from an origin prop. */
+const TABLE_PRESENT_WITH: ReadonlySet<string> = new Set([
+  "timelineColumn",
+  "filterColumn",
+  "column-menu",
+  "row-menu",
+  "cell-editor",
+]);
+
 /**
  * S2 체크리스트 §9.3 (contract 77) — whether the origin prop a position's `presentWith` names is
  * given, as the resolver reads it (its template's bindings): the composite whose template holds the
@@ -220,31 +229,10 @@ export function presentWithGiven(
   path: readonly TemplateId[],
   key: string,
 ): boolean {
-  if (
-    [
-      "timelineColumn",
-      "filterColumn",
-      "column-menu",
-      "row-menu",
-      "cell-editor",
-    ].includes(key) &&
-    path.length >= 2
-  ) {
+  if (TABLE_PRESENT_WITH.has(key) && path.length >= 2) {
     const parentPath = path.slice(0, -1);
     const table = readTemplate(reader, parentPath[parentPath.length - 1]!);
     if (table.definitionId === "lib:definition:type-Table") {
-      const tableTarget = templatePosition(
-        reader,
-        { owner: owner.id, path: parentPath },
-        instancePath,
-      )?.target;
-      const tableProp = (name: string) =>
-        tableTarget &&
-        canvasStateValue(
-          reader,
-          owner.id,
-          readTargetProp(reader, tableTarget, name),
-        );
       if (key === "cell-editor") {
         const bodyId = table.children.find(
           (id) =>
@@ -276,6 +264,19 @@ export function presentWithGiven(
           )
         );
       }
+      // (Only the menus read the Table's own props — `cell-editor` returned above.)
+      const tableTarget = templatePosition(
+        reader,
+        { owner: owner.id, path: parentPath },
+        instancePath,
+      )?.target;
+      const tableProp = (name: string) =>
+        tableTarget &&
+        canvasStateValue(
+          reader,
+          owner.id,
+          readTargetProp(reader, tableTarget, name),
+        );
       if (key === "row-menu") return tableProp("allowsRowPinning") === true;
       const headerId = table.children.find(
         (id) =>

@@ -181,9 +181,13 @@ async function open(lang?: string) {
     "";
   const records = () => [...workspace.root.canvasInputs.values()];
   const recordOf = (id: string) => workspace.root.canvasInputs.get(id)!;
-  /** A record's texts, depth first (a Text's `children`). */
+  /**
+   * A record's drawn texts, depth first (a Text's `children`). Hidden records — the closed dialogs
+   * and menus the bar holds as origin parts since ADR-332 — draw nothing.
+   */
   const texts = (id: string): string[] => {
     const record = recordOf(id);
+    if (record.hidden) return [];
     const own =
       typeOf(record.definitionId) === "Text" &&
       typeof record.props.children === "string" &&
@@ -383,9 +387,9 @@ describe("ADR-320 G2 — the filter bar", () => {
       "FILTER_TARGET_COLLECTION",
     );
     const graph = t.workspace.runtime.graph;
-    expect(
-      (graph.getEntry(OTHER) as NodeEntry).binding?.collectionId,
-    ).toBe(USERS);
+    expect((graph.getEntry(OTHER) as NodeEntry).binding?.collectionId).toBe(
+      USERS,
+    );
     expect(
       () =>
         new CatalogGraph(

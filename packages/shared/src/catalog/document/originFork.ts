@@ -130,6 +130,16 @@ export function catalogOwnedPartSource(
   return id;
 }
 
+/** The part's name under an origin template (`prefix` ends with `__`) — `undefined` for another origin's part. */
+export function catalogOwnedPartName(
+  reader: CatalogReader,
+  id: string,
+  prefix: string,
+): string | undefined {
+  const source = catalogOwnedPartSource(reader, id);
+  return source.startsWith(prefix) ? source.slice(prefix.length) : undefined;
+}
+
 export function catalogFixedPart(
   reader: CatalogReader,
   target: EditTarget,

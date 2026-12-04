@@ -1,4 +1,7 @@
-import { patchCatalogElement as patch } from "./patchCatalogElement";
+import {
+  catalogDialogActions,
+  patchCatalogElement as patch,
+} from "./patchCatalogElement";
 import {
   createContext,
   Fragment,
@@ -13,7 +16,8 @@ import ColumnPopover from "./ColumnPopover";
 import { catalogTableColumnKey } from "./tableSort";
 import { Virtualizer, ListLayout } from "react-aria-components/Virtualizer";
 import { ListBoxLoadMoreItem } from "react-aria-components/ListBox";
-import { catalogOwnedPartSource } from "../document/originFork";
+import { catalogOwnedPartName } from "../document/originFork";
+import { COLUMN_FILTER_TEMPLATE } from "../document/dialogIdentity";
 import type {
   CatalogCompositionRoot,
   CatalogConsumerNode,
@@ -39,6 +43,7 @@ import {
   candidateText,
   SEARCHED_VALUES,
 } from "./useColumnFilterDraft";
+import { filterRangeStartLabel } from "./columnFilterStrings";
 
 type Option = { id: string; label: string; count?: number };
 const RowValue = createContext<Option | undefined>(undefined);
@@ -232,17 +237,22 @@ export function FilterValueOrigin({
     range,
     locale,
   } = model;
-  const prefix = "lib:template:column-filter__";
-  const keyOf = (part: CatalogConsumerNode) => {
-    const id = catalogOwnedPartSource(root.runtime.graph, part.sourceId);
-    return id.startsWith(prefix) ? id.slice(prefix.length) : undefined;
-  };
-  const parentField = (part: CatalogConsumerNode, rule: string) => {
+  const keyOf = (part: CatalogConsumerNode) =>
+    catalogOwnedPartName(
+      root.runtime.graph,
+      part.sourceId,
+      `${COLUMN_FILTER_TEMPLATE}__`,
+    );
+  const parentRecord = (part: CatalogConsumerNode, rule: string) => {
     let parent = root.domInputs.get(part.parentId);
     while (parent && parent.id !== node.id) {
-      if (parent.ruleId === rule) return keyOf(parent);
+      if (parent.ruleId === rule) return parent;
       parent = root.domInputs.get(parent.parentId);
     }
+  };
+  const parentField = (part: CatalogConsumerNode, rule: string) => {
+    const parent = parentRecord(part, rule);
+    return parent && keyOf(parent);
   };
   const direct =
     !many && !catalogFilterValueless(op) && view.kind !== "boolean" && !token;
@@ -337,7 +347,7 @@ export function FilterValueOrigin({
             ? patch(el, { children: strings.loaded(facet.loaded) })
             : null;
         case "actions":
-          return part.ariaLabel ? el : patch(el, { role: undefined });
+          return catalogDialogActions(part, el);
         case "clear":
           return withRuntime(el, {
             onPress: () => {
@@ -427,13 +437,18 @@ export function FilterValueOrigin({
             ),
           });
       }
+      // The field Label's text node shows its field's `label` (the Label part has no rule of its own).
       if (
-        part.ruleId === "Label" &&
-        parentField(part, "TextField") === "from" &&
-        op === "between" &&
-        part.props.children === strings.value
-      )
-        return patch(el, { children: strings.from });
+        part.bindingId === "text" &&
+        root.domInputs.get(part.parentId)?.bindingId === "label"
+      ) {
+        const field = parentRecord(part, "TextField");
+        const label =
+          field &&
+          keyOf(field) === "from" &&
+          filterRangeStartLabel(op, field.props.label, strings);
+        if (label) return patch(el, { children: label });
+      }
     },
   };
   const overlayProps = {

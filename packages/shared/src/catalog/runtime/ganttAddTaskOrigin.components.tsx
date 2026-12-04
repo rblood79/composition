@@ -1,4 +1,9 @@
+import { GANTT_CREATE_MODAL_TEMPLATE } from "../document/dialogIdentity";
 import { useGanttDialogChoices } from "./ganttDialogChoices";
+import {
+  catalogDialogActions,
+  patchCatalogElement as patch,
+} from "./patchCatalogElement";
 import {
   useLayoutEffect,
   useRef,
@@ -43,8 +48,8 @@ export function GanttAddTaskOrigin({
   node: CatalogConsumerNode;
   element: ReactElement;
 }) {
-  const { partName, patch, options, colors, words, ownsPicker, colorLabel } =
-    useGanttDialogChoices(root, "lib:template:gantt-nav__create__modal__");
+  const { partName, options, colors, words, ownsPicker, colorLabel } =
+    useGanttDialogChoices(root, `${GANTT_CREATE_MODAL_TEMPLATE}__`);
   const binding = ganttBinding(root, owner, runtime);
   const [initial, setInitial] = useState(() => ({ binding }));
   const [title, setTitle] = useState("");
@@ -147,7 +152,7 @@ export function GanttAddTaskOrigin({
               })
             : null;
         case "actions":
-          return part.ariaLabel ? el : patch(el, { role: undefined });
+          return catalogDialogActions(part, el);
         case "color-label":
           return ganttColorWritable(binding)
             ? patch(el, {

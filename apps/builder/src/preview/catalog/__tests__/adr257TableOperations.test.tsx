@@ -136,13 +136,35 @@ async function open(
   return { workspace, session, view, flush };
 }
 
+/**
+ * ADR-332 — a Table's column menu is its origin's part (`Popover > Menu > MenuItem > label Text`):
+ * the hand-built Table owns a copy of it, as a detached origin does (`fixedPartOf`).
+ */
+const COLUMN_MENU = "lib:template:component-table__column-menu";
+const columnMenuParts = (): NodeEntry[] => [
+  { ...node("cm", "Popover", ["cm-list"]), fixedPartOf: COLUMN_MENU },
+  {
+    ...node("cm-list", "Menu", ["cm-row"]),
+    fixedPartOf: `${COLUMN_MENU}__list`,
+  },
+  {
+    ...node("cm-row", "MenuItem", ["cm-label"]),
+    fixedPartOf: `${COLUMN_MENU}__row`,
+  },
+  {
+    ...node("cm-label", "Text", [], { slot: "label" }),
+    definitionId: "lib:definition:text",
+    fixedPartOf: `${COLUMN_MENU}__label`,
+  } as NodeEntry,
+];
+
 function authoredTable(
   columnProps: Record<string, unknown>,
   tableProps: Record<string, unknown> = {},
 ) {
   const values = ["b10", "a", "b9", "C"];
   return () => [
-    node("t", "Table", ["th", "tb"], tableProps),
+    node("t", "Table", ["th", "tb", "cm"], tableProps),
     node("th", "TableHeader", ["c0", "c1"]),
     node("c0", "Column", [], { children: "Name", width: 120, ...columnProps }),
     node("c1", "Column", [], { children: "Index" }),
@@ -156,6 +178,8 @@ function authoredTable(
       node(`r${index}c0`, "Cell", [], { children: value }),
       node(`r${index}c1`, "Cell", [], { children: String(index) }),
     ]),
+    // (last — the cases destructure the Table, its header and first Column)
+    ...columnMenuParts(),
   ];
 }
 

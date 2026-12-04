@@ -160,7 +160,7 @@ function useBoundTable(nodeId: NodeId | undefined): DataTable | undefined {
  * sort list (breakdown §4.3.1 · §6): the Table sorts by one column there, and the panel says why —
  * the session's own judgment (`catalogTableSliceServable`), so the notice and the Preview agree.
  */
-export function CatalogTableSortNotice({ listId }: { listId: NodeId }) {
+function CatalogTableSortNotice({ listId }: { listId: NodeId }) {
   const { t } = useI18n();
   const workspace = useCatalogWorkspace();
   const revision = useGraphRevision();
@@ -204,7 +204,7 @@ export function CatalogTableSortNotice({ listId }: { listId: NodeId }) {
  * on an endpoint that names no request for rows by key (breakdown §4.3.1 · §6): the Table pins no
  * row (a pinned row of another page could not be shown) — the session's own judgment.
  */
-export function CatalogTableRowPinsNotice({ listId }: { listId: NodeId }) {
+function CatalogTableRowPinsNotice({ listId }: { listId: NodeId }) {
   const { t } = useI18n();
   const workspace = useCatalogWorkspace();
   const revision = useGraphRevision();
@@ -249,7 +249,7 @@ export function CatalogTableRowPinsNotice({ listId }: { listId: NodeId }) {
  * server answers says it is the server's 「Contains」 — the session's own judgment
  * (`catalogTableSliceServable`), so the panel and the Preview agree.
  */
-export function CatalogTableSearchSwitch({ listId }: { listId: NodeId }) {
+function CatalogTableSearchSwitch({ listId }: { listId: NodeId }) {
   const { t } = useI18n();
   const workspace = useCatalogWorkspace();
   const run = useCatalogCommandRunner();
@@ -327,7 +327,7 @@ export function CatalogTableSearchSwitch({ listId }: { listId: NodeId }) {
  * state); off takes the menus connected to the Table away. Any Table — the columns are its
  * authored Columns, bound or not.
  */
-export function CatalogTableColumnsSwitch({ listId }: { listId: NodeId }) {
+function CatalogTableColumnsSwitch({ listId }: { listId: NodeId }) {
   const { t } = useI18n();
   const workspace = useCatalogWorkspace();
   const run = useCatalogCommandRunner();
@@ -372,7 +372,7 @@ export function CatalogTableColumnsSwitch({ listId }: { listId: NodeId }) {
  * cells S2's editable cell (the value with its edit button, the Form its popover opens — a save
  * updates the row, the Form's When `onSubmit` saves it with a `callEndpoint` Do); off undoes it.
  */
-export function CatalogColumnEditableSwitch({ nodeId }: { nodeId: NodeId }) {
+function CatalogColumnEditableSwitch({ nodeId }: { nodeId: NodeId }) {
   const { t } = useI18n();
   const workspace = useCatalogWorkspace();
   const run = useCatalogCommandRunner();
@@ -422,7 +422,7 @@ export function CatalogColumnEditableSwitch({ nodeId }: { nodeId: NodeId }) {
  * ADR-315 Phase 5 증분 5c — a bound Table's 「Totals row」: on fills its footer with a row whose cells
  * read each Column's 「Group · totals aggregate」 over every row its state keeps; off removes it.
  */
-export function CatalogTableTotalsSwitch({ listId }: { listId: NodeId }) {
+function CatalogTableTotalsSwitch({ listId }: { listId: NodeId }) {
   const { t } = useI18n();
   const workspace = useCatalogWorkspace();
   const run = useCatalogCommandRunner();
@@ -461,7 +461,7 @@ export function CatalogTableTotalsSwitch({ listId }: { listId: NodeId }) {
  * Table loads every row up to the cap and runs those here (breakdown §4.3.1 · §6 — not blocked,
  * said). The session's own judgment (`catalogTableSliceServable` `loaded`).
  */
-export function CatalogTableWholeRowsNotice({ listId }: { listId: NodeId }) {
+function CatalogTableWholeRowsNotice({ listId }: { listId: NodeId }) {
   const { t } = useI18n();
   const workspace = useCatalogWorkspace();
   const revision = useGraphRevision();
@@ -540,7 +540,7 @@ export function CatalogTableWholeRowsNotice({ listId }: { listId: NodeId }) {
  * ADR-315 Phase 5 증분 5e — a bound Table's 「Detail row」 switch: a Row after its Row template's
  * cells (one cell over every column) that each data row expands to (`tableDetail.ts`).
  */
-export function CatalogTableDetailSwitch({ listId }: { listId: NodeId }) {
+function CatalogTableDetailSwitch({ listId }: { listId: NodeId }) {
   const { t } = useI18n();
   const workspace = useCatalogWorkspace();
   const run = useCatalogCommandRunner();

@@ -1,3 +1,4 @@
+import { fixedTemplateParts } from "./fixedTemplateParts";
 import type { LibraryTemplateNode } from "./types";
 
 const prefix = "lib:template:component-filterbar__";
@@ -16,19 +17,9 @@ export const filterMenuRoots = menuNames.map(
 /** 각 메뉴가 공유하는 후보 행의 원본. 후보 키와 이름은 조건·저장된 묶음에서 읽는다. */
 export const filterMenuParts: readonly LibraryTemplateNode[] =
   menuNames.flatMap((name) => {
-    const part = (
-      suffix: string,
-      type: string,
-      children: string[],
-      props: LibraryTemplateNode["props"] = {},
-    ): LibraryTemplateNode => ({
-      id: `${prefix}${name}${suffix}`,
-      definitionId: `lib:definition:${type}`,
-      children: children.map((child) => `${prefix}${name}${child}` as const),
-      props,
-      visual: {},
-      fixedPart: true,
-    });
+    const { part } = fixedTemplateParts(
+      (suffix) => `${prefix}${name}${suffix}` as const,
+    );
     return [
       part("", "type-Popover", ["__list"], {
         placement:
@@ -44,6 +35,7 @@ export const filterMenuParts: readonly LibraryTemplateNode[] =
 
 const builder = `${prefix}builderdialog` as const;
 export const filterBuilderRoot = builder;
+const builderParts = fixedTemplateParts((name) => `${builder}${name}` as const);
 const builderPart = (
   name: string,
   definition: string,
@@ -51,12 +43,7 @@ const builderPart = (
   props: LibraryTemplateNode["props"] = {},
   extra: Partial<LibraryTemplateNode> = {},
 ): LibraryTemplateNode => ({
-  id: `${builder}${name}`,
-  definitionId: `lib:definition:${definition}`,
-  children: children.map((child) => `${builder}${child}` as const),
-  props,
-  visual: {},
-  fixedPart: true,
+  ...builderParts.part(name, definition, children, props),
   ...extra,
 });
 const button = (
@@ -139,19 +126,15 @@ export const filterBuilderParts: readonly LibraryTemplateNode[] = [
 ];
 
 export const filterFieldsRoot = `${prefix}fieldmenu` as const;
+const fieldParts = fixedTemplateParts(
+  (name) => `${filterFieldsRoot}${name}` as const,
+);
 const fieldPart = (
   name: string,
   type: string,
   children: string[] = [],
   props: LibraryTemplateNode["props"] = {},
-): LibraryTemplateNode => ({
-  id: `${filterFieldsRoot}${name}`,
-  definitionId: `lib:definition:type-${type}`,
-  children: children.map((child) => `${filterFieldsRoot}${child}` as const),
-  props,
-  visual: {},
-  fixedPart: true,
-});
+) => fieldParts.part(name, `type-${type}`, children, props);
 export const filterFieldsParts = [
   fieldPart("", "Popover", ["__autocomplete"], { placement: "bottom start" }),
   fieldPart("__autocomplete", "Autocomplete", ["__search", "__list"]),

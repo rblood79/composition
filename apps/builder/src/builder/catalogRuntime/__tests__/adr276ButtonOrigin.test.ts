@@ -177,6 +177,18 @@ describe("ADR-276 Button origin template", () => {
       "lib:template:component-fullscreendialog__save": "Save Changes",
       // S2 체크리스트 §9.3 (6-7): S2 ProductCard's Footer Button.
       "lib:template:component-productcard__button": "Buy now",
+      // (ADR-332 2026-12-04 — the opened dialogs are origin parts: the EventCalendar's event editor,
+      //  GanttNav's 「Add task」 dialog and the timeline Table's task editor.)
+      "lib:template:component-event-editor__remove": "Delete",
+      "lib:template:component-event-editor__close": "Close",
+      "lib:template:component-event-editor__save": "Save",
+      "lib:template:gantt-nav__create__modal__close": "Close",
+      "lib:template:gantt-nav__create__modal__save": "Add task",
+      "lib:template:gantt-task-editor__add-end": "Add end date",
+      "lib:template:gantt-task-editor__remove-end": "Remove end date",
+      "lib:template:gantt-task-editor__delete": "Delete schedule",
+      "lib:template:gantt-task-editor__close": "Close",
+      "lib:template:gantt-task-editor__save": "Save",
     };
     const nested = REUSABLE_ORIGIN_TEMPLATES.filter(
       (template) =>
@@ -194,8 +206,8 @@ describe("ADR-276 Button origin template", () => {
     //  2026-11-27: ADR-322 — a Cascader's open Button (Select's trigger, `label: ""`).)
     // ADR-323 월·목록 전환과 오늘 버튼. 2026-12-03: EventCalendar 머리줄의 이전 · 다음 · 일정 만들기 ·
     //  보기 넷 (+7) 과 GanttNav 의 여섯 (+6). 2026-12-04: GanttNav 의 메뉴 (⋯) · 일정 추가 버튼 삭제 (−2),
-    //  남은 넷은 S2 Toolbar 의 ActionButton (−4).
-    expect(nested).toHaveLength(50);
+    //  남은 넷은 S2 Toolbar 의 ActionButton (−4). ADR-332: 대화상자 원본의 버튼 (+10).
+    expect(nested).toHaveLength(60);
     const labels = Object.fromEntries(
       nested
         .filter((template) => !template.displayState)

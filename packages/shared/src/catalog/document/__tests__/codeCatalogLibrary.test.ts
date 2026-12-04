@@ -12,6 +12,17 @@ import {
 import { createG1Fixture } from "../fixture";
 import { GANTT_GROUP_DEFINITIONS } from "../ganttOrigins";
 import {
+  columnFilterDefinition,
+  columnFilterParts,
+} from "../columnFilterOrigins";
+import {
+  cellEditorParts,
+  tableMenuKinds,
+  tableMenuParts,
+} from "../tableActionOrigins";
+import { eventDayListDefinition } from "../eventCalendarOrigins";
+import { eventEditorDefinition } from "../eventEditorOrigins";
+import {
   REUSABLE_ORIGIN_DEFINITIONS,
   REUSABLE_ORIGIN_TEMPLATES,
 } from "../generated/reusableOriginLibrary";
@@ -318,15 +329,46 @@ describe("ADR-248 Phase 3 source-derived immutable code library", () => {
     //  templates — `ganttOrigins.ts` `GANTT_GROUP_DEFINITIONS`.)
     for (const definition of GANTT_GROUP_DEFINITIONS)
       expect(library.definitions.get(definition.id)?.mode).toBe("composite");
+    // (ADR-332: the opened dialogs are composite origins over their own templates.)
+    const dialogDefinitions = [
+      eventEditorDefinition,
+      eventDayListDefinition,
+      columnFilterDefinition,
+    ];
+    for (const definition of dialogDefinitions)
+      expect(library.definitions.get(definition.id)?.mode).toBe("composite");
     expect(library.definitions.size).toBe(
       2 +
         typeDefinitions.length +
         REUSABLE_ORIGIN_DEFINITIONS.length +
-        GANTT_GROUP_DEFINITIONS.length,
+        GANTT_GROUP_DEFINITIONS.length +
+        dialogDefinitions.length,
     );
     // (46a4d7a8c — contract 60: the Menu item shares the ListBox item's selection · check parts, so
     //  the library adds those two templates under the Menu item — `selectionItemTemplates.ts`.)
-    expect(library.templates.size).toBe(REUSABLE_ORIGIN_TEMPLATES.length + 2);
+    // (ADR-332: the library adds the Table · Gantt's dialog parts — the task editor slot, the column
+    //  filter's origin and its slot, each kind of menu and the cell editor under both hosts.)
+    const tableHosts = [
+      "lib:template:component-table",
+      "lib:template:component-gantt",
+    ] as const;
+    const dialogTemplates =
+      1 +
+      columnFilterParts.length +
+      tableHosts.reduce(
+        (sum, host) =>
+          sum +
+          1 +
+          tableMenuKinds.reduce(
+            (menus, kind) => menus + tableMenuParts(host, kind).length,
+            0,
+          ) +
+          cellEditorParts(host).length,
+        0,
+      );
+    expect(library.templates.size).toBe(
+      REUSABLE_ORIGIN_TEMPLATES.length + 2 + dialogTemplates,
+    );
     for (const suffix of ["__selection", "__check"])
       expect(
         library.templates.has(

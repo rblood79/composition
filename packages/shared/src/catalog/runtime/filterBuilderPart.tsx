@@ -1,11 +1,10 @@
-import {
-  cloneElement,
-  useContext,
-  type ReactElement,
-  type ReactNode,
-} from "react";
+import { useContext, type ReactElement, type ReactNode } from "react";
 import { BarRunContext, filterDialogPartIds } from "./filterBarRun";
 import { withRuntime } from "./domBinding.runtime";
+import {
+  CATALOG_TRIGGER_OWNED_OVERLAY,
+  patchCatalogElement,
+} from "./patchCatalogElement";
 
 /** 주소는 행들이 공유하며 선택·열림·편집 대상은 RAC의 조건 id가 소유한다. */
 export function FilterBuilderPart({
@@ -48,27 +47,16 @@ export function FilterBuilderPart({
               }
               return true;
             },
-            restoreFocus: false,
-            autoFocus: false,
-            isOpen: undefined,
-            defaultOpen: undefined,
-            onOpenChange: undefined,
+            ...CATALOG_TRIGGER_OWNED_OVERLAY,
           });
         if (part.ruleId === "TreeItem") {
           // TreeItem의 단독 렌더러는 표본 Tree로 감싼다. 실제 Tree에는 같은 record의 행만 전달한다.
           const row = (el.props as { children?: ReactElement[] | ReactElement })
             .children;
           const item = Array.isArray(row) ? row[0] : row;
-          if (item)
-            return cloneElement(
-              item as ReactElement<Record<string, unknown>>,
-              patch,
-            );
+          if (item) return patchCatalogElement(item, patch);
         }
-        const element = cloneElement(
-          el as ReactElement<Record<string, unknown>>,
-          patch,
-        );
+        const element = patchCatalogElement(el, patch);
         return onPress ? withRuntime(element, { onPress }) : element;
       }
       if (
@@ -76,9 +64,7 @@ export function FilterBuilderPart({
         part.bindingId === "text" &&
         part.props.slot === "label"
       )
-        return cloneElement(el as ReactElement<Record<string, unknown>>, {
-          children: label,
-        });
+        return patchCatalogElement(el, { children: label });
     },
   });
 }

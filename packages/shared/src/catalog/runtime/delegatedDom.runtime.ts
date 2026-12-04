@@ -6,6 +6,7 @@ import {
   catalogOwnedPartSource,
   catalogPartSource,
 } from "../document/originFork";
+import { EVENT_EDITOR_TEMPLATE } from "../document/dialogIdentity";
 import { scheduleToday } from "../../collections/scheduleTimeZone";
 import { CATALOG_COMPONENT_SLOT_CONTEXTS } from "../../components/catalogSlotContexts";
 import type { CatalogFilterBarAccess } from "./filterBarAccess";
@@ -4667,16 +4668,20 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
         return (
           !!body &&
           catalogPartSource(input.root.runtime.graph.library, body.sourceId) ===
-            "lib:template:component-event-editor__body"
+            `${EVENT_EDITOR_TEMPLATE}__body`
         );
       });
-      const daySurface = parts.find(
-        (child) =>
-          child.ruleId === "Popover" &&
-          input.root.domInputs
-            .get(child.children[0]!)
-            ?.sourceId.endsWith("__day-list-dialog"),
-      );
+      const daySurface = parts.find((child) => {
+        if (child.ruleId !== "Popover") return false;
+        const body = input.root.domInputs.get(child.children[0]!);
+        return (
+          !!body &&
+          catalogPartSource(
+            input.root.runtime.graph.library,
+            body.sourceId,
+          ).endsWith("__day-list-dialog")
+        );
+      });
       return createElement(
         Suspense,
         { key, fallback: null },

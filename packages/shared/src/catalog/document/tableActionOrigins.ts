@@ -1,8 +1,5 @@
-import type {
-  LibraryTemplateId,
-  LibraryTemplateNode,
-  PropValues,
-} from "./types";
+import { fixedTemplateParts } from "./fixedTemplateParts";
+import type { LibraryTemplateId, LibraryTemplateNode } from "./types";
 
 export const tableMenuKinds = ["column-menu", "row-menu"] as const;
 export type TableMenuKind = (typeof tableMenuKinds)[number];
@@ -11,21 +8,9 @@ export function tableMenuParts(
   owner: LibraryTemplateId,
   kind: TableMenuKind,
 ): LibraryTemplateNode[] {
-  const id = (suffix: string): LibraryTemplateId =>
-    `${owner}__${kind}${suffix}`;
-  const part = (
-    suffix: string,
-    definition: string,
-    children: string[],
-    props: PropValues = {},
-  ): LibraryTemplateNode => ({
-    id: id(suffix),
-    definitionId: `lib:definition:${definition}`,
-    children: children.map(id),
-    props,
-    visual: {},
-    fixedPart: true,
-  });
+  const { part } = fixedTemplateParts(
+    (suffix): LibraryTemplateId => `${owner}__${kind}${suffix}`,
+  );
   return [
     {
       ...part("", "type-Popover", ["__list"], {
@@ -46,35 +31,15 @@ export function tableMenuParts(
 export function cellEditorParts(
   owner: LibraryTemplateId,
 ): LibraryTemplateNode[] {
-  const id = (suffix: string): LibraryTemplateId =>
-    `${owner}__cell-editor${suffix}`;
-  const part = (
-    suffix: string,
-    definition: string,
-    children: string[],
-    props: PropValues = {},
-  ): LibraryTemplateNode => ({
-    id: id(suffix),
-    definitionId: `lib:definition:${definition}`,
-    children: children.map(id),
-    props,
-    visual: {},
-    fixedPart: true,
-  });
-  const action = (
-    suffix: string,
-    icon: string,
-    label: string,
-    ko: string,
-  ): LibraryTemplateNode => ({
-    ...part(suffix, "origin-component-actionbutton", [], {
+  const { part, labeled } = fixedTemplateParts(
+    (suffix): LibraryTemplateId => `${owner}__cell-editor${suffix}`,
+  );
+  const action = (suffix: string, icon: string, label: string, ko: string) =>
+    labeled(suffix, "origin-component-actionbutton", "aria-label", label, ko, {
       label: "",
       icon,
       isQuiet: true,
-      "aria-label": label,
-    }),
-    localizedProps: { "aria-label": { ko } },
-  });
+    });
   return [
     {
       ...part("", "type-Popover", ["__body"], { placement: "bottom start" }),

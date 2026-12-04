@@ -7,6 +7,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [ADR-332 후속 수정 — 잠금 해제 원본 · 열 필터 라벨 · Cascader 연결 · Code 보기] - 2026-12-04
+
+### Fixed
+
+- **잠금 해제한 원본의 대화상자 (ADR-332)**: Gantt 작업 추가 · 열 필터 · 달력 하루 목록이 잠금을 푼 원본에서도 Canvas 표본과 Preview · Publish 대화상자로 열린다.
+  - **Why**: 판정이 record 의 `sourceId` 를 원래 template id 글자와 비교했다. 잠금 해제한 원본의 record 는 사본 id (`project:node:…`) 라 맞지 않았다. 이제 `catalogPartSource` 로 되돌린 id 를 비교한다.
+  - 위치: `resolution/resolver.ts` · `resolution/dialogProjection.ts` · `resolution/dialogSample.ts` · `runtime/delegatedDom.runtime.ts`
+- **열 필터 「사이」 의 첫 칸 라벨 (ADR-332)**: 다시 「From」 (한국어 「시작」) 으로 보인다. Canvas 와 Preview · Publish 가 같은 판정을 쓰고, 작성자가 바꾼 라벨은 그대로 둔다.
+  - **Why**: DOM 은 Label 부품을 `ruleId === "Label"` 로 찾았는데, 그 record 에는 `ruleId` 가 없어 치환이 실행되지 않았다. Canvas 표본에는 치환이 아예 없었다.
+  - 위치: `runtime/columnFilterStrings.ts` `filterRangeStartLabel` · `runtime/columnFilterOrigin.components.tsx` · `resolution/dialogSample.ts`
+- **Cascader 데이터 연결 (ADR-332)**: 연결하면 데이터 행이 다시 그려진다. 「기존 항목 N개」 선택과 연결 해제도 실제 목록 항목을 기준으로 한다.
+  - **Why**: 팝오버의 고정 로딩 · 재시도 행이 행 항목으로 잡혀, 목록의 항목까지 내려가지 못했다. 이제 원본의 고정 부품 (`fixedPart`) 은 행 항목이 아니다.
+  - 위치: `commands/rowTemplate.ts` `catalogRowItemGroups`
+- **Table 의 Code 보기 (ADR-332)**: 새로 놓은 Table 이 다시 `<TableHeader>` · `<TableBody>` · `<TableFooter>` 구조로 나온다. 표의 메뉴 · 필터 · 셀 편집기 부품은 사용자 코드에 쓰지 않는다.
+  - **Why**: Table 원본 루트에 붙은 고정 부품 때문에 펼침 조건이 깨져 `<Slot>` 형태로 떨어졌고, 메뉴의 `<MenuItem>` 채움도 코드에 들어갔다.
+  - 위치: `codeView/files/overrides.ts` `codeViewRuntimePart` · `codeView/generate.ts`
+
+### Tests
+
+- ADR-332 이후 낡은 기대값 갱신: 정의 · template 개수 (`codeCatalogLibrary`), 원본 부품 props 의 RAC 이름 (`adr320D1ChipLine`), 숨은 record 제외 (`adr320FilterBar`), 대화상자 버튼 (`adr276ButtonOrigin`), Cascader 상태 행 (`adr326Review1` · `adr322CascaderWiring`), 손 조립 Table 의 열 메뉴 부품 (`adr257TableOperations`), 코드에 쓰지 않는 문서 필드 `fixedPartOf` (`fieldCoverage` 스냅샷).
+
 ## [ADR-332 완료 · 간트·달력·표 대화상자와 조건 편집기] - 2026-12-04
 
 - 간트 작업 추가·수정과 달력 일정의 열린 내용을 Library에서 편집할 수 있다. 일반 시간축 표에서도 작업 편집기가 같은 부품을 사용한다.

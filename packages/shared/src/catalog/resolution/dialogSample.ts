@@ -3,10 +3,22 @@ import {
   CATALOG_FILTER_SHOWN_VALUES,
   SEARCHED_VALUES,
   candidateText,
+  filterRangeStartLabel,
+  filterValueCollator,
+  isEmptyValue,
 } from "../runtime/columnFilterStrings";
 import { catalogLocalized } from "../runtime/localizedStrings";
 import { resolveToken } from "@composition/rendering/renderers/utils/tokenResolver";
-import { catalogOwnedPartSource } from "../document/originFork";
+import {
+  catalogOwnedPartName,
+  catalogPartSource,
+} from "../document/originFork";
+import {
+  COLUMN_FILTER_TEMPLATE,
+  EVENT_EDITOR_TEMPLATE,
+  GANTT_CREATE_MODAL_TEMPLATE,
+  GANTT_EDITOR_TEMPLATE,
+} from "../document/dialogIdentity";
 import { catalogBindingValue } from "../runtime/dataBinding";
 import { ganttAccess, ganttDraft } from "../runtime/tableTimelineEditing";
 import {
@@ -68,11 +80,22 @@ type Sample = {
   colors?: readonly string[];
   mode?: "light" | "dark";
   values?: readonly { label: string; count: string }[];
+  /** A part's label shown in place of its own (`undefined` keeps it), by part name. */
+  relabel?: Readonly<Record<string, (label: unknown) => string | undefined>>;
 };
 type TypeOf = (node: ResolvedCatalogNode) => string;
 type Columns = (
   node: ResolvedCatalogNode,
 ) => { column: ResolvedCatalogNode; key: string }[];
+
+/** The first value that passes — without copying a Map's values into an array. */
+function firstOf<T>(
+  values: Iterable<T>,
+  test: (value: T) => unknown,
+): T | undefined {
+  for (const value of values) if (test(value)) return value;
+  return undefined;
+}
 
 function columnSample(
   graph: CatalogGraph,
@@ -154,9 +177,9 @@ function columnSample(
             value: row.values[key],
             count: String(row.values[CATALOG_FACET_COUNT] ?? ""),
           }));
-    const collator = new Intl.Collator(locale, { numeric: true });
+    const collator = filterValueCollator(locale);
     const ordered = items
-      .filter((it) => it.value != null && it.value !== "")
+      .filter((it) => !isEmptyValue(it.value))
       .sort((a, b) =>
         typeof a.value === "number" && typeof b.value === "number"
           ? a.value - b.value
@@ -174,10 +197,7 @@ function columnSample(
     const ranged = ordered.length > 0 && (kind === "number" || kind === "date");
     const visible = (show: boolean) => ({ catalogDialogHidden: !show });
     const strings = catalogLocalized(FILTER_STRINGS, locale);
-    const labels = [
-      ...ordered,
-      ...items.filter((it) => it.value == null || it.value === ""),
-    ]
+    const labels = [...ordered, ...items.filter((it) => isEmptyValue(it.value))]
       .slice(0, CATALOG_FILTER_SHOWN_VALUES)
       .map(({ value, count }) => ({
         label:
@@ -200,7 +220,12 @@ function columnSample(
         range: {
           ...visible(ranged),
           ...(ranged
-            ? { children: `${ordered[0]!.value} – ${ordered.at(-1)!.value}` }
+            ? {
+                children: strings.range(
+                  String(ordered[0]!.value),
+                  String(ordered.at(-1)!.value),
+                ),
+              }
             : {}),
         },
         search: visible(listed && items.length > SEARCHED_VALUES),
@@ -216,6 +241,9 @@ function columnSample(
           catalogDialogHidden: !direct || draft.op !== "between",
           value: draft.to,
         },
+      },
+      relabel: {
+        from: (label) => filterRangeStartLabel(draft.op, label, strings),
       },
     };
   }
@@ -239,9 +267,12 @@ function sampleParts(
   prefix: string,
   inherited?: Values,
 ): ResolvedCatalogNode {
-  const source = catalogOwnedPartSource(graph, node.sourceId);
-  const key = source.startsWith(prefix) ? source.slice(prefix.length) : "";
-  const writes = sample.fields?.[key] ?? inherited;
+  const key = catalogOwnedPartName(graph, node.sourceId, prefix) ?? "";
+  const label = sample.relabel?.[key]?.(node.props.label);
+  const writes =
+    label === undefined
+      ? (sample.fields?.[key] ?? inherited)
+      : { ...(sample.fields?.[key] ?? inherited), label };
   if (key === "values" && sample.values && node.children[0]) {
     const template = node.children[0];
     return {
@@ -333,6 +364,10 @@ export function projectDialogSample(
     ...body,
     children: body.children.map((child) => {
       if (!opened.includes(child)) return child;
+      const columnFilter = catalogPartSource(
+        graph.library,
+        child.sourceId,
+      ).endsWith("__column-filter");
       let sample: Sample | undefined;
       const ref = owner.binding;
       const collection = ref && graph.getEntry(ref.collectionId);
@@ -345,7 +380,7 @@ export function projectDialogSample(
           type === "Table" ? "Gantt" : "EventCalendar",
         );
       const hidden = (value: boolean) => ({ catalogDialogHidden: value });
-      if (child.sourceId.endsWith("__column-filter"))
+      if (columnFilter)
         sample = columnSample(graph, owner, body, columns, rows, locale, state);
       else if (type === "Toolbar") {
         sample = {
@@ -363,7 +398,7 @@ export function projectDialogSample(
         );
         const bar =
           scene &&
-          [...scene.bars.values()].find((bar) => bar.kind !== "summary");
+          firstOf(scene.bars.values(), (bar) => bar.kind !== "summary");
         if (scene && bar) {
           const rights = ganttAccess(access, scene, bar);
           const draft = ganttDraft(bar.task, scene.zone);
@@ -403,7 +438,8 @@ export function projectDialogSample(
               "remove-end": hidden(!range || !rights.end),
               resource: hidden(
                 !rights.resource ||
-                  ![...scene.trackOf.values()].some(
+                  !firstOf(
+                    scene.trackOf.values(),
                     (t) => t.events && t.resource && !t.readOnly,
                   ),
               ),
@@ -440,9 +476,12 @@ export function projectDialogSample(
         sample = { target: "create", fields: calendarDraftFields(draft) };
       } else {
         const calendar = lookup(`${body.instancePath.join("/")}::${owner.id}`);
-        const view = calendar?.children
-          .map(lookup)
-          .find((child) => child?.ruleId === "EventCalendarView");
+        let view: ReturnType<CatalogRecordLookup>;
+        for (const id of calendar?.children ?? []) {
+          view = lookup(id);
+          if (view?.ruleId === "EventCalendarView") break;
+          view = undefined;
+        }
         const serialized = view?.derivedProps?._eventCalendarView;
         const existing: EventCalendarSource | undefined =
           typeof serialized === "string" ? JSON.parse(serialized) : undefined;
@@ -528,13 +567,15 @@ export function projectDialogSample(
           },
         };
       }
-      const prefix = child.sourceId.endsWith("__column-filter")
-        ? "lib:template:column-filter__"
-        : type === "Toolbar"
-          ? "lib:template:gantt-nav__create__modal__"
-          : type === "Table"
-            ? "lib:template:gantt-task-editor__"
-            : "lib:template:component-event-editor__";
+      const prefix = `${
+        columnFilter
+          ? COLUMN_FILTER_TEMPLATE
+          : type === "Toolbar"
+            ? GANTT_CREATE_MODAL_TEMPLATE
+            : type === "Table"
+              ? GANTT_EDITOR_TEMPLATE
+              : EVENT_EDITOR_TEMPLATE
+      }__`;
       const drawn = sampleParts(graph, child, { ...sample, mode }, prefix);
       return dialogBodyProps(drawn, {
         catalogDialogTarget: sample.target,

@@ -1,3 +1,4 @@
+import { GANTT_EDITOR_TEMPLATE } from "../document/dialogIdentity";
 import { catalogPartSource } from "../document/originFork";
 import type {
   CatalogCompositionRoot,
@@ -12,7 +13,7 @@ export function isGanttEditor(
   return (
     !!body &&
     catalogPartSource(root.runtime.graph.library, body.sourceId) ===
-      "lib:template:gantt-task-editor__dialog"
+      `${GANTT_EDITOR_TEMPLATE}__dialog`
   );
 }
 

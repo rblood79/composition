@@ -2,14 +2,22 @@ import type { CatalogRecordLookup } from "../runtime/presence";
 import type { CatalogRowSource, ResolvedCatalogNode } from "./resolver";
 import type { PropValue } from "../document/types";
 import type { DialogInputs, projectDialogSample } from "./dialogSample";
+import {
+  COLUMN_FILTER_DEFINITION,
+  EVENT_EDITOR_DEFINITION,
+  GANTT_CREATE_TEMPLATE,
+  GANTT_EDITOR_DEFINITION,
+} from "../document/dialogIdentity";
+import { GANTT_NAV_TEMPLATE } from "../document/ganttIdentity";
+import { catalogPartSource } from "../document/originFork";
 
 export type DialogProjection = (...args: DialogInputs) => ResolvedCatalogNode;
 
 /** composite 대화상자의 실제 Modal이 실행 속성과 Open 상태를 소유한다. */
 function dialogSurface(node: ResolvedCatalogNode) {
-  return node.definitionId === "lib:definition:origin-event-editor" ||
-    node.definitionId === "lib:definition:column-filter" ||
-    node.definitionId === "lib:definition:gantt-task-editor"
+  return node.definitionId === EVENT_EDITOR_DEFINITION ||
+    node.definitionId === COLUMN_FILTER_DEFINITION ||
+    node.definitionId === GANTT_EDITOR_DEFINITION
     ? (node.children[0] ?? node)
     : node;
 }
@@ -25,13 +33,14 @@ function dialogBodyProps(
     : { ...node, children: [updated, ...node.children.slice(1)] };
 }
 
-function isOpenDialog(child: ResolvedCatalogNode) {
+/** `source` is the child's template id — an unlocked origin's copy read back as its original. */
+function isOpenDialog(child: ResolvedCatalogNode, source: string) {
   const surface = dialogSurface(child);
   if (
     surface === child &&
-    !child.sourceId.endsWith("__column-filter") &&
-    child.sourceId !== "lib:template:gantt-nav__create" &&
-    !child.sourceId.endsWith("__task-editor")
+    !source.endsWith("__column-filter") &&
+    source !== GANTT_CREATE_TEMPLATE &&
+    !source.endsWith("__task-editor")
   )
     return false;
   return (
@@ -53,27 +62,30 @@ export function createDialogProjection(
   let loaded: typeof projectDialogSample | undefined;
   let pending: Promise<void> | undefined;
   return (...args) => {
-    const [, owner, body, typeOf] = args;
+    const [graph, owner, body, typeOf] = args;
     const type = typeOf(body);
+    const sourceOf = (node: ResolvedCatalogNode) =>
+      catalogPartSource(graph.library, node.sourceId);
     if (
       type !== "Table" &&
       type !== "EventCalendar" &&
-      body.sourceId !== "lib:template:gantt-nav"
+      sourceOf(body) !== GANTT_NAV_TEMPLATE
     )
       return body;
+    const isOpen = (child: ResolvedCatalogNode) =>
+      isOpenDialog(child, sourceOf(child));
     // Layers는 문서 위치를 직접 읽는다. 닫힌 열 필터는 두 소비자에 Popover 한 자리만 등록한다.
     const children =
       type === "Table" &&
       body.children.some(
-        (child) => child.definitionId === "lib:definition:column-filter",
+        (child) => child.definitionId === COLUMN_FILTER_DEFINITION,
       )
         ? body.children.map((child) => {
-            if (child.definitionId !== "lib:definition:column-filter")
-              return child;
+            if (child.definitionId !== COLUMN_FILTER_DEFINITION) return child;
             const surface = dialogSurface(child);
             const recordId =
               child.instancePath.join("/") + "::" + child.sourceId;
-            const include = isOpenDialog(child) || expanded.has(recordId);
+            const include = isOpen(child) || expanded.has(recordId);
             return {
               ...child,
               children: [
@@ -87,7 +99,7 @@ export function createDialogProjection(
           })
         : body.children;
     const projected = children === body.children ? body : { ...body, children };
-    const opened = children.filter(isOpenDialog);
+    const opened = children.filter(isOpen);
     if (!opened.length) return projected;
     if (loaded)
       return loaded(
@@ -95,7 +107,7 @@ export function createDialogProjection(
         dialogBodyProps,
         lookup,
         rows,
-        args[0],
+        graph,
         owner,
         projected,
         typeOf,

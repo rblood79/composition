@@ -1,3 +1,10 @@
+import {
+  GANTT_CREATE_MODAL_TEMPLATE,
+  GANTT_CREATE_TEMPLATE,
+  GANTT_EDITOR_DEFINITION,
+  GANTT_EDITOR_TEMPLATE,
+} from "./dialogIdentity";
+import { buttonGroupFill } from "./fixedTemplateParts";
 import { GANTT_NAV_TEMPLATE } from "./ganttIdentity";
 import { ganttDialogWords } from "./ganttDialogLabels";
 import type {
@@ -7,8 +14,8 @@ import type {
 } from "./types";
 
 /** 두 시간축 Table 원본에서 같은 편집기를 인스턴스화한다. */
-const editor: LibraryTemplateId = "lib:template:gantt-task-editor";
-export const ganttEditorId = "lib:definition:gantt-task-editor";
+const editor: LibraryTemplateId = GANTT_EDITOR_TEMPLATE;
+export const ganttEditorId = GANTT_EDITOR_DEFINITION;
 type Word = keyof typeof ganttDialogWords.en;
 
 function taskForm(
@@ -127,12 +134,7 @@ function taskForm(
   ]);
   const buttons = add ? ["close", "save"] : ["delete", "close", "save"];
   const actions = part("actions", "origin-component-buttongroup", buttons);
-  actions.slotFills = [
-    {
-      templatePath: ["lib:template:component-buttongroup"],
-      childIds: buttons.map(id),
-    },
-  ];
+  actions.slotFills = buttonGroupFill(buttons.map(id));
   if (!add) button("delete", "remove", { variant: "negative" });
   button("close", "close", { variant: "secondary" });
   button("save", add ? "addTask" : "save", {
@@ -142,8 +144,8 @@ function taskForm(
   return nodes;
 }
 
-const create: LibraryTemplateId = `${GANTT_NAV_TEMPLATE}__create`;
-const modal: LibraryTemplateId = `${create}__modal`;
+const create: LibraryTemplateId = GANTT_CREATE_TEMPLATE;
+const modal: LibraryTemplateId = GANTT_CREATE_MODAL_TEMPLATE;
 
 export function ganttEditorSlot(owner: LibraryTemplateId): LibraryTemplateNode {
   return {

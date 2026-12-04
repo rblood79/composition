@@ -11,8 +11,18 @@ import {
   catalogCodeViewProjectSession,
   type CatalogCodeViewProjectSession,
 } from "../../../builder/catalogRuntime/codeViewApply";
-import { createComponent } from "../../../../../../packages/shared/src/catalog/commands";
-import { BODY, openAdr296, type Adr296Harness } from "./support/adr296Harness";
+import {
+  createComponent,
+  insertNodes,
+} from "../../../../../../packages/shared/src/catalog/commands";
+import { catalogPartSource } from "../../../../../../packages/shared/src/catalog/document/originFork";
+import type { NodeId } from "../../../../../../packages/shared/src/catalog/document/types";
+import {
+  BODY,
+  edit,
+  openAdr296,
+  type Adr296Harness,
+} from "./support/adr296Harness";
 
 /**
  * ADR-301 Phase 1 (G1) — a trigger · structure Library instance is written as its template tree,
@@ -345,5 +355,63 @@ describe("ADR-301 G1 — a new expanded instance written with its props (판독 
   it("a value the positions do not hold is still refused", async () => {
     const { result } = await insert('<Popover nope="x" />');
     expect(result.rejected.length).toBeGreaterThan(0);
+  });
+});
+
+describe("ADR-332 — a Table origin's runtime parts are no code", () => {
+  // (The column · row menus, cell editor, column filter and task editor are the origin's to run:
+  //  the code stays the reference's structure, and applying it — unchanged or edited — leaves
+  //  those parts' overrides as they were.)
+  const RUNTIME =
+    /__(column-menu|row-menu|cell-editor|column-filter|task-editor)/;
+  it.each([
+    ["Table", "lib:definition:origin-component-table"],
+    ["GanttView", "lib:definition:origin-component-gantt"],
+    ["Gantt", "lib:definition:origin-component-gantt-chart"],
+  ])("%s", async (_name, definitionId) => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const h = await openAdr296();
+    const id = "project:node:runtime-parts" as NodeId;
+    h.run(
+      insertNodes({
+        parent: { kind: "node", id: BODY },
+        entries: [
+          {
+            kind: "node",
+            id,
+            definitionId: definitionId as never,
+            children: [],
+            props: {},
+            visual: {},
+            sizing: {},
+            descendantOverrides: [],
+          },
+        ],
+        rootIds: [id],
+        newId: h.workspace.newId,
+      }),
+    );
+    const parts = () =>
+      JSON.stringify(
+        h
+          .node(id)
+          .descendantOverrides.filter((override) =>
+            override.address.templatePath.some((step) =>
+              RUNTIME.test(catalogPartSource(h.graph().library, step)),
+            ),
+          ),
+      );
+    const before = parts();
+    const code = h.code();
+    const table = code.slice(code.indexOf("<Table"), code.indexOf("</Table>"));
+    expect(table).toContain("<TableHeader");
+    expect(table).not.toContain("<Slot");
+    expect(table).not.toContain("<MenuItem");
+    h.apply(code);
+    expect(parts()).toBe(before);
+    const header = /<Column[^>]*>([^<]+)<\/Column>/.exec(code)!;
+    h.apply(edit(h.code(), `>${header[1]}</Column>`, ">Renamed</Column>"));
+    expect(h.code()).toContain(">Renamed</Column>");
+    expect(parts()).toBe(before);
   });
 });

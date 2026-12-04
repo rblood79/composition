@@ -810,6 +810,76 @@ describe("a Column's filter (ADR-315 Phase 4 증분 4c — 열 메뉴 「필터�
     expect(t.errors).not.toHaveBeenCalled();
   });
 
+  it("「Between」's first field reads 「From」 — unless the author named it (ADR-332 원본 라벨)", async () => {
+    // (Its Label shows the field's `label` — the origin's 「Value」 — the part has no text of its own.)
+    const t = await openTable(true);
+    t.h.workspace.execute(
+      setFields({
+        targets: [
+          t.h.workspace.positionOfRecord(t.column("status").id)!.target,
+        ],
+        props: { allowsFiltering: { kind: "set", value: true } },
+      }),
+    );
+    t.h.flush();
+    await settle();
+    await t.set({
+      filters: columnFilters({
+        column: "status",
+        condition: { op: "between", value: [1, 9] },
+      }),
+    });
+    const labels = async () => {
+      const header = [
+        ...t.h.view.container.querySelectorAll<HTMLElement>(
+          '[role="columnheader"]',
+        ),
+      ].find((cell) => (cell.textContent ?? "").trim().startsWith("Status"))!;
+      const button = header.querySelector("button")!;
+      act(() => {
+        fireEvent.click(button);
+      });
+      const menu = document.getElementById(
+        button.getAttribute("aria-controls")!,
+      )!;
+      const item = [
+        ...menu.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+      ].find((entry) => (entry.textContent ?? "").trim() === "Filter…")!;
+      act(() => {
+        fireEvent.click(item);
+      });
+      await settle();
+      const box = await t.h.view.findByRole("dialog", { name: "Filter" });
+      const out = [
+        ...box.querySelectorAll(".react-aria-TextField .react-aria-Label"),
+      ].map((label) => (label.textContent ?? "").trim());
+      act(() => {
+        fireEvent.keyDown(box, { key: "Escape" });
+      });
+      await settle();
+      return out;
+    };
+    expect(await labels()).toEqual(["From", "To"]);
+    // (An author's own label is kept — the Builder writes it on the origin's field.)
+    const ws = t.h.workspace;
+    const surface = [...ws.root.domInputs.values()].find(
+      (n) => n.props.catalogColumnFilter,
+    )!;
+    ws.root.setDialogBodyExpanded(surface.id, true);
+    const from = [...ws.root.domInputs.values()].find((n) =>
+      n.sourceId.endsWith("column-filter__from"),
+    )!;
+    ws.execute(
+      setFields({
+        targets: [ws.positionOfRecord(from.id)!.target],
+        props: { label: { kind: "set", value: "Lower limit" } },
+      }),
+    );
+    t.h.flush();
+    await settle();
+    expect(await labels()).toEqual(["Lower limit", "To"]);
+    expect(t.errors).not.toHaveBeenCalled();
+  });
   it("a Table not bound to data offers 「Filter…」 off (no field to compare)", async () => {
     const t = await openTable(false);
     // (the selection Column first, then Name · Type · Status — the Builder's records)

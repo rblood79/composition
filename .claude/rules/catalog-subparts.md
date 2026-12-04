@@ -8,6 +8,7 @@ paths:
 ---
 
 - **열린 대화상자 부품 (ADR-332)**. Gantt·EventCalendar 편집기, 표 열·행 메뉴와 열 필터, 셀 편집기, FilterBar의 필드·조건은 Library template에 둔다. DOM 제어는 record의 값·이벤트·표시 여부를 전달하고 Canvas는 같은 원본에 현재 대상의 값을 투영한다. 반복 항목은 한 원본을 안정적인 행 키로 구분한다. Cascader의 하위 단계 컨테이너와 RAC context·드래그·가상화는 실행 구조로 유지한다.
+- **원본 부품 판정은 되돌린 id로 한다**. record의 `sourceId`를 template id 글자와 직접 비교하지 않는다 — 잠금 해제한 원본의 record는 사본 id(`project:node:…`)를 갖는다. `catalogPartSource`·`catalogOwnedPartSource`로 되돌린 id를 비교한다. 필드 Label 부품의 DOM record에는 `ruleId`가 없으니 `bindingId`(`label`·`text`)로 고른다. 고정 부품(`fixedPart`)은 행 항목도(`catalogRowItemGroups`), Code 보기의 위치·slot 채움도(`codeViewRuntimePart`) 아니다. Why (2026-12-04): 잠금 해제한 Gantt nav의 작업 추가·열 필터·달력 하루 목록이 표본과 DOM 대화상자를 잃었다. 열 필터 between의 「From」 치환은 `ruleId === "Label"` 조건이라 한 번도 실행되지 않았다. Cascader의 로딩·재시도 행이 행 항목으로 잡혀 데이터 연결 뒤 데이터 행이 사라졌다. Table의 메뉴·편집기 부품 때문에 Code 보기가 `<TableHeader>` 대신 `<Slot>`을 썼다.
 
 # catalog 부품 노드 · 소유 축 참조표
 

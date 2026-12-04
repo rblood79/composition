@@ -13,6 +13,7 @@ import {
   filterBuilderParts,
 } from "./filterMenuOrigins";
 import { CATALOG_FILTER_WORDS } from "../runtime/filterWording";
+import { COLUMN_FILTER_DEFINITION } from "./dialogIdentity";
 import type { LibraryDefinition, LibraryTemplateNode } from "./types";
 
 /** The palette FilterBar's origin (`filtersOf` stands on its instances only — graph). */
@@ -258,7 +259,7 @@ export const FILTER_BAR_TEMPLATES: readonly LibraryTemplateNode[] = [
   },
   {
     id: "lib:template:component-filterbar__valueeditor",
-    definitionId: "lib:definition:column-filter",
+    definitionId: COLUMN_FILTER_DEFINITION,
     fixedPart: true,
     props: {},
     children: [],

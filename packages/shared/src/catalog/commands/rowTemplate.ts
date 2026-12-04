@@ -21,6 +21,7 @@ import type { NewId } from "./materialize";
 import { duplicateNodes, removeTargets } from "./structure";
 import { catalogInSelectValue } from "../document/selectValueShape";
 import { GANTT_VIEW_ID } from "../document/ganttIdentity";
+import { catalogFixedPart } from "../document/originFork";
 
 /**
  * ADR-310 Decision 2 — how a list that already holds items takes its data: `template` = its first
@@ -70,7 +71,12 @@ export function catalogRowItemGroups(
         GROUP_REPEAT_ITEMS[type] === ownerType;
   const walk = (position: CatalogPosition) => {
     const rows = childPositions(reader, position);
-    const items = rows.filter((row) => isItem(typeOf(reader, row)));
+    // (ADR-332 — an origin's fixed parts are no row items: a Cascader's loading · retry rows, a
+    //  Table's menu rows. The resolver passes the rows past them the same way.)
+    const items = rows.filter(
+      (row) =>
+        isItem(typeOf(reader, row)) && !catalogFixedPart(reader, row.target),
+    );
     if (items.length) groups.push(items);
     if (items.length && typeOf(reader, position) !== "Tabs") return;
     for (const row of rows) {

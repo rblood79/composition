@@ -1,6 +1,10 @@
 import { presentWithGiven } from "./positions";
 import { catalogPartSource } from "../document/originFork";
 import {
+  EVENT_DAY_LIST_DEFINITION,
+  EVENT_EDITOR_DEFINITION,
+} from "../document/dialogIdentity";
+import {
   GANTT_GROUP_ID,
   GANTT_GROUP_TEMPLATE,
   GANTT_NAV_TEMPLATE,
@@ -4051,7 +4055,8 @@ export function resolveCatalogNode(
         const hasDialogOwner =
           bodyType === "Table" ||
           bodyType === "EventCalendar" ||
-          projectedBody.sourceId === "lib:template:gantt-nav";
+          catalogPartSource(library, projectedBody.sourceId) ===
+            GANTT_NAV_TEMPLATE;
         push(
           children,
           hasDialogOwner && dialogProjection
@@ -5406,8 +5411,8 @@ export function resolveCatalogNode(
       change?.kind === "fillSlot" && definition.name === "EventCalendar"
         ? children.filter(
             (part) =>
-              part.definitionId === "lib:definition:origin-event-editor" ||
-              part.definitionId === "lib:definition:origin-event-day-list",
+              part.definitionId === EVENT_EDITOR_DEFINITION ||
+              part.definitionId === EVENT_DAY_LIST_DEFINITION,
           )
         : [];
     let ownedRowItems = 0;

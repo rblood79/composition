@@ -13,12 +13,9 @@ import {
   CATALOG_FILTER_SHOWN_VALUES,
   isEmptyValue,
   candidateText,
+  filterValueCollator,
 } from "./columnFilterStrings";
-export {
-  candidateText,
-  CATALOG_FILTER_SHOWN_VALUES,
-  SEARCHED_VALUES,
-} from "./columnFilterStrings";
+export { candidateText, SEARCHED_VALUES } from "./columnFilterStrings";
 import {
   CATALOG_RELATIVE_DATE_OPS,
   catalogRelativeDateOf,
@@ -144,7 +141,7 @@ export function useColumnFilterDraft(access: CatalogColumnFilterAccess) {
             { value: false, count: NaN },
           ]
         : (served.values ?? (facet?.server ? [] : (facet?.values ?? [])));
-    const collator = new Intl.Collator(locale, { numeric: true });
+    const collator = filterValueCollator(locale);
     return values
       .map((item, index) => ({ ...item, id: String(index) }))
       .sort((a, b) =>

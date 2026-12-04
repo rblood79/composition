@@ -5,13 +5,12 @@ import {
   createContext,
   useContext,
   type ReactNode,
-  cloneElement,
   useRef,
   type ReactElement,
 } from "react";
 import { parseColor } from "react-aria-components/ColorField";
 import { resolveToken } from "@composition/rendering/renderers/utils/tokenResolver";
-import { catalogOwnedPartSource } from "../document/originFork";
+import { catalogOwnedPartName } from "../document/originFork";
 import { ganttWords } from "../document/ganttLabels";
 import {
   ganttBadgeColors,
@@ -29,7 +28,7 @@ type Option = { key: string; label: string };
 type ElementProps = Record<string, unknown>;
 const OptionLabel = createContext("");
 function ChoiceLabel({ element }: { element: ReactElement<ElementProps> }) {
-  return cloneElement(element, { children: useContext(OptionLabel) });
+  return patch(element, { children: useContext(OptionLabel) });
 }
 export function useGanttDialogChoices(
   root: CatalogCompositionRoot,
@@ -55,12 +54,8 @@ export function useGanttDialogChoices(
   }>(undefined);
   const words = useCatalogLocalized(ganttWords);
   const names = useCatalogLocalized(colorNames);
-  const source = (part: CatalogConsumerNode) =>
-    catalogOwnedPartSource(root.runtime.graph, part.sourceId);
-  const partName = (part: CatalogConsumerNode) => {
-    const id = source(part);
-    return id.startsWith(prefix) ? id.slice(prefix.length) : undefined;
-  };
+  const partName = (part: CatalogConsumerNode) =>
+    catalogOwnedPartName(root.runtime.graph, part.sourceId, prefix);
   function ownsPicker(list: CatalogConsumerNode, field: string) {
     let parent = root.domInputs.get(list.parentId);
     while (parent && parent.ruleId !== "Select")
@@ -220,7 +215,7 @@ export function useGanttDialogChoices(
         };
       } else
         children = rows.map((row) =>
-          cloneElement(
+          patch(
             renderCatalogDom(root, sample, {
               controlPart: (part, content) => {
                 if (part.id === sample)
@@ -255,5 +250,5 @@ export function useGanttDialogChoices(
       },
     });
   }
-  return { partName, patch, options, colors, words, ownsPicker, colorLabel };
+  return { partName, options, colors, words, ownsPicker, colorLabel };
 }

@@ -1,7 +1,9 @@
-import { patchCatalogElement as patch } from "./patchCatalogElement";
+import {
+  CATALOG_TRIGGER_OWNED_OVERLAY,
+  patchCatalogElement as patch,
+} from "./patchCatalogElement";
 import {
   createContext,
-  Fragment,
   useContext,
   type ReactElement,
   type ReactNode,
@@ -9,6 +11,7 @@ import {
 import type { TableMenuKind } from "../document/tableActionOrigins";
 import type { CatalogCompositionRoot } from "./compositionRoot";
 import type { CatalogDomContext } from "./domBinding.runtime";
+import { catalogMenuChoiceRows } from "./menuChoiceRows";
 
 export const TableMenuOrigins = createContext<{
   root: CatalogCompositionRoot;
@@ -34,13 +37,7 @@ export function TableMenuOrigin({
   return catalog.render(id, {
     controlPart(record, element) {
       if (record.id === id)
-        return patch(element, {
-          isOpen: undefined,
-          defaultOpen: undefined,
-          onOpenChange: undefined,
-          autoFocus: false,
-          restoreFocus: false,
-        });
+        return patch(element, CATALOG_TRIGGER_OWNED_OVERLAY);
       if (record.ruleId !== "Menu") return;
       const row = record.children.find(
         (child) => catalog.root.domInputs.get(child)?.ruleId === "MenuItem",
@@ -53,22 +50,12 @@ export function TableMenuOrigin({
           .map((item) => item.id),
         children: (
           <>
-            {items.map((item) => (
-              <Fragment key={item.id}>
-                {catalog.render(row, {
-                  controlPart(part, el) {
-                    if (part.id === row)
-                      return patch(el, {
-                        id: item.id,
-                        textValue: item.label,
-                        "aria-label": item.label,
-                      });
-                    if (part.props.slot === "label")
-                      return patch(el, { id: undefined, children: item.label });
-                  },
-                })}
-              </Fragment>
-            ))}
+            {catalogMenuChoiceRows(
+              catalog.render,
+              row,
+              items,
+              (part) => part.props.slot === "label",
+            )}
             {children}
           </>
         ),
