@@ -83,6 +83,16 @@ ADR-248 Phase 4 이전의 Zustand store · spec 경로 항목은 걷어냈습니
 - Canvas 선택 · hover · 편집 맥락은 `CatalogSession.reconcile()` 이 사라진 대상을 뺍니다.
   삭제 뒤 stale id 가 남는 경로를 새로 만들면 결함입니다.
 
+## 손 목록 — 집합이 바뀌면 같이 바뀌는 표
+
+컴포넌트 · 부품 · 절 · prop 을 추가 · 삭제 · 개명하는 변경은 그 이름을 손으로 나열한 표 ·
+상수 · fixture 를 대조합니다. 찾는 법: 같은 종류 이웃 이름을 grep 한다 — 이웃이 등록된 곳이
+새 이름이 등록돼야 할 곳이다 (SliderOutput 을 넣으면 MeterValue 가 있는 목록). 빠지면
+결함입니다. 대개 기본값으로 떨어져 증상이 없다가 그 기능에서만 드러납니다.
+새 손 목록을 만드는 변경은 등록표 (`componentInteractionSpecs` · `PRIMITIVE_BINDINGS`) 에서
+유도하거나, 목록 ↔ 실제 집합 대조 정적 테스트를 같이 둡니다 (`styleSectionIds.static.test.ts`).
+(5회: `1b988b05b` · `63d38cfd0` · `f9501fe2c` · `1f7112fbe` · `bdc6d3980`)
+
 ## 이력 — 같은 결함의 재발인가
 
 변경 파일마다 `git log --oneline -15 -- <path>` 로 최근 fix/revert 를 보고 다음을 확인합니다.
