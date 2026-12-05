@@ -154,6 +154,10 @@ describe("S2 D.3 renderActionBar — the collection's ActionBar child", () => {
       expect(bar(), "the bar is the wrapper's child").not.toBeNull();
       expect(bar()!.textContent).toContain("1 selected");
       expect(bar()!.style.position).toBe("absolute");
+      // (S2 `maxWidth: 960` — a sizing number over the device set: touch × 1.25, D3 3단계 2026-12-06.)
+      expect(bar()!.style.maxWidth).toBe(
+        "calc(var(--catalog-token-size-unit) * 960 / 1)",
+      );
       expect(element().style.paddingBottom).toBe(
         `${catalogActionBarSpace(type, {})}px`,
       );

@@ -552,6 +552,16 @@ describe("ADR-248 Phase 3 source-derived immutable code library", () => {
     });
   });
 
+  it("lays out an S2 sizing maximum's length ref as its desktop px (ActionBar `maxWidth: 960`)", async () => {
+    // (A raw `{length.…}` string is no engine length — the sheet writes the device formula, the Canvas
+    //  engine the desktop number.)
+    const library = await buildCodeCatalogLibrary();
+    const bar = library.definitions.get(
+      catalogTypeDefinitionId("ActionBar"),
+    ) as unknown as { layout?: Record<string, unknown> };
+    expect(bar.layout?.maxWidth).toBe("960px");
+  });
+
   it("resolves Button outline and glyph size from their registered rules", async () => {
     const { document } = createG1Fixture();
     const project = document.entries[document.projectId];

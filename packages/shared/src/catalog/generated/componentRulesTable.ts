@@ -3686,7 +3686,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           },
           '.react-aria-Text[slot="title"]': { "font-weight": "700" },
           // S2 체크리스트 §9.3 (6-7): S2 ProductCard's thumbnail (`Image slot="thumbnail"` — `Card.tsx`
-          //   `ProductCard` ImageContext): its corner, square at the card's size (below). Over the
+          //   `ProductCard` ImageContext): its corner, square at the card's size (below — S2 `size` 24 · 36 ·
+          //   40 · 44 · 56, sizing numbers: touch × 1.25). Over the
           //   preview it moves up half its height (`catalogCardSection`).
           '> .react-aria-Image[slot="thumbnail"]': {
             "border-radius": "var(--radius-md)",
@@ -3699,8 +3700,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             '.react-aria-Text[slot="title"]': { "font-size": "12px" },
             '.react-aria-Text[slot="description"]': { "font-size": "11px" },
             '> .react-aria-Image[slot="thumbnail"]': {
-              width: "24px",
-              height: "24px",
+              width: scaledLengthRef(24),
+              height: scaledLengthRef(24),
               "border-radius": "var(--radius-sm)",
             },
           },
@@ -3709,8 +3710,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             '.react-aria-Text[slot="title"]': { "font-size": "12px" },
             '.react-aria-Text[slot="description"]': { "font-size": "11px" },
             '> .react-aria-Image[slot="thumbnail"]': {
-              width: "36px",
-              height: "36px",
+              width: scaledLengthRef(36),
+              height: scaledLengthRef(36),
               "border-radius": "var(--radius-sm)",
             },
           },
@@ -3719,8 +3720,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             '.react-aria-Text[slot="title"]': { "font-size": "14px" },
             '.react-aria-Text[slot="description"]': { "font-size": "12px" },
             '> .react-aria-Image[slot="thumbnail"]': {
-              width: "40px",
-              height: "40px",
+              width: scaledLengthRef(40),
+              height: scaledLengthRef(40),
             },
           },
           L: {
@@ -3728,8 +3729,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             '.react-aria-Text[slot="title"]': { "font-size": "16px" },
             '.react-aria-Text[slot="description"]': { "font-size": "14px" },
             '> .react-aria-Image[slot="thumbnail"]': {
-              width: "44px",
-              height: "44px",
+              width: scaledLengthRef(44),
+              height: scaledLengthRef(44),
             },
           },
           XL: {
@@ -3737,8 +3738,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             '.react-aria-Text[slot="title"]': { "font-size": "18px" },
             '.react-aria-Text[slot="description"]': { "font-size": "16px" },
             '> .react-aria-Image[slot="thumbnail"]': {
-              width: "56px",
-              height: "56px",
+              width: scaledLengthRef(56),
+              height: scaledLengthRef(56),
             },
           },
         },
@@ -3751,13 +3752,13 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         containerVariantsOverride: true,
         containerVariants: {
           // S2 `Card.tsx` `width` per size (a standalone card — XS 112 · S 192 · M 240 · L 320 ·
-          //   XL 400); in a CardView it fills its cell (`isCardView: 'full'` — `catalogCardSection`).
+          //   XL 400 — sizing numbers: touch × 1.25, `scaledLengthRef`); in a CardView it fills its cell (`isCardView: 'full'` — `catalogCardSection`).
           size: {
-            XS: { styles: { width: "112px" } },
-            S: { styles: { width: "192px" } },
-            M: { styles: { width: "240px" } },
-            L: { styles: { width: "320px" } },
-            XL: { styles: { width: "400px" } },
+            XS: { styles: { width: scaledLengthRef(112) } },
+            S: { styles: { width: scaledLengthRef(192) } },
+            M: { styles: { width: scaledLengthRef(240) } },
+            L: { styles: { width: scaledLengthRef(320) } },
+            XL: { styles: { width: scaledLengthRef(400) } },
           },
           density: {
             compact: {
@@ -6088,8 +6089,9 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         // Sheet 본체가 Dialog의 Modal과 같은 elevation을 소유한다.
         display: "flex",
         flexDirection: "column",
-        // S2 Modal `size` M (기본) 480 — S 400 · M 480 (`Modal.tsx`, 사용자 결정 2026-11-22 「S2 값 그대로」).
-        width: "480px",
+        // S2 Modal `size` M (기본) 480 — S 400 · M 480 (`Modal.tsx`, 사용자 결정 2026-11-22 「S2 값 그대로」) —
+        //   a sizing number: touch × 1.25.
+        width: scaledLengthRef(480),
         maxWidth: "100%",
         maxHeight: "90%",
         overflow: "hidden",
@@ -9250,7 +9252,9 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             styles: {
               padding: "0",
               width: "fit-content",
-              "max-width": "320px",
+              // (S2 `menu` `maxWidth: { isPopover: 320 }` — a sizing number: touch × 1.25 — inside S2
+              //  `Popover`'s `maxWidth: calc(100vw - 24px)`, which this declaration replaces: both bound it.)
+              "max-width": `min(${scaledLengthRef(320)}, calc(100vw - 24px))`,
             },
             nested: [
               {
@@ -9273,7 +9277,9 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             styles: {
               padding: "0",
               width: "fit-content",
-              "max-width": "320px",
+              // (S2 `menu` `maxWidth: { isPopover: 320 }` — a sizing number: touch × 1.25 — inside S2
+              //  `Popover`'s `maxWidth: calc(100vw - 24px)`, which this declaration replaces: both bound it.)
+              "max-width": `min(${scaledLengthRef(320)}, calc(100vw - 24px))`,
             },
             nested: [
               {
@@ -10429,7 +10435,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
                 size,
                 {
                   styles: {
-                    width: `${width}px`,
+                    // (S2 sizing numbers — touch × 1.25.)
+                    width: scaledLengthRef(width),
                     "max-width": "90vw",
                     // (S2 `90%` of its wrapper — the viewport's height; a fixed box's `%` is not the
                     //  Canvas engine's viewport, so the unit says it.)

@@ -811,16 +811,23 @@ export function catalogCardSection(
     const index = flow.findIndex((child) => child.id === node.id);
     const before = index > 0 ? flow[index - 1] : undefined;
     if (!before || typeOf(before) !== "CardPreview") return undefined;
+    const thumbnail =
+      type === "Image" && node.props.slot === "thumbnail"
+        ? catalogCardThumbnailSize(card)
+        : undefined;
     const height =
       type === "Avatar"
         ? node.props.isOverBackground === true
           ? Number(node.props.size)
           : Number.NaN
-        : node.props.slot === "thumbnail"
-          ? catalogCardThumbnailSize(card)
-          : Number.NaN;
+        : (thumbnail?.px ?? Number.NaN);
+    // (The thumbnail's side is an S2 sizing number — its length ref goes with the overlap, so the DOM
+    //  writes `calc(<side> / -2)` over the device set: touch × 1.25.)
     return Number.isFinite(height) && height > 0
-      ? { _cardOverlap: height / 2 }
+      ? {
+          _cardOverlap: height / 2,
+          ...(thumbnail?.ref ? { _cardOverlapRef: thumbnail.ref } : {}),
+        }
       : undefined;
   }
   const first = flow[0]?.id === node.id;
@@ -862,16 +869,24 @@ const CARD_SECTION_TYPES: ReadonlySet<string> = new Set([
 ]);
 
 /** S2 ProductCard's thumbnail side at the card's size — the Card rule's `sizeSelectors`. */
-function catalogCardThumbnailSize(card: CatalogConsumerNode): number {
+function catalogCardThumbnailSize(card: CatalogConsumerNode): {
+  px: number;
+  ref?: string;
+} {
   const composition = (COMPONENT_RULES_TABLE as Record<string, ComponentRule>)
     .Card?.structure?.composition as
     | { sizeSelectors?: Record<string, Record<string, Record<string, string>>> }
     | undefined;
-  return Number.parseFloat(
+  const side =
     composition?.sizeSelectors?.[String(card.props.size ?? "M")]?.[
       '> .react-aria-Image[slot="thumbnail"]'
-    ]?.height ?? "",
-  );
+    ]?.height ?? "";
+  // (A length ref — S2 ProductCard's thumbnail `size` — reads as its desktop number.)
+  if (/^\{length\.[^{}]+\}$/.test(side)) {
+    const px = resolveToken(side as TokenRef);
+    return { px: typeof px === "number" ? px : Number.NaN, ref: side };
+  }
+  return { px: Number.parseFloat(side) };
 }
 
 /**

@@ -72,7 +72,7 @@
 .react-aria-Popover[data-trigger="MenuTrigger"][data-size] {
   padding: 0;
   width: fit-content;
-  max-width: 320px;
+  max-width: min(calc(var(--catalog-token-size-unit) * 320 / 1), calc(100vw - 24px));
 }
 
 .react-aria-Popover[data-trigger="MenuTrigger"][data-size] > .react-aria-Menu {
@@ -88,7 +88,7 @@
 .react-aria-Popover[data-trigger="SubmenuTrigger"][data-size] {
   padding: 0;
   width: fit-content;
-  max-width: 320px;
+  max-width: min(calc(var(--catalog-token-size-unit) * 320 / 1), calc(100vw - 24px));
 }
 
 .react-aria-Popover[data-trigger="SubmenuTrigger"][data-size] > .react-aria-Menu {

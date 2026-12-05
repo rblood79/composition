@@ -99,7 +99,12 @@ describe("S2 §9.3 Card presets — AssetCard · UserCard · ProductCard · Coll
     const domThumb = t
       .dom()
       .querySelector<HTMLElement>(":scope > .react-aria-Image")!;
-    expect(domThumb.style.marginTop).toBe("-20px");
+    // (D3 3단계 2026-12-06: the thumbnail's S2 `size` is a sizing number — the DOM moves it up half its
+    //  side over the device set (touch × 1.25); the engine's `fillLayout` keeps the desktop −20.)
+    expect(domThumb.style.marginTop).toBe(
+      "calc(calc(var(--catalog-token-size-unit) * 40 / 1) / -2)",
+    );
+    expect(domThumb.style.width).not.toBe("40px");
     // (S2 `borderRadius: default` — the Card's part rule.)
     expect(domThumb.style.borderRadius).toBe("8px");
     expect(thumbnail.visual.radius).toBeGreaterThan(0);

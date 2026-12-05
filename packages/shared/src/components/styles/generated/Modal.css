@@ -42,7 +42,7 @@
 /* ── Tier 2: Composite Delegation ── */
 
 .react-aria-Modal[data-size="S"] {
-  width: 400px;
+  width: calc(var(--catalog-token-size-unit) * 400 / 1);
   max-width: 90vw;
   max-height: 90vh;
 }
@@ -52,7 +52,7 @@
 }
 
 .react-aria-Modal[data-size="M"] {
-  width: 480px;
+  width: calc(var(--catalog-token-size-unit) * 480 / 1);
   max-width: 90vw;
   max-height: 90vh;
 }
@@ -62,7 +62,7 @@
 }
 
 .react-aria-Modal[data-size="L"] {
-  width: 640px;
+  width: calc(var(--catalog-token-size-unit) * 640 / 1);
   max-width: 90vw;
   max-height: 90vh;
 }
@@ -72,7 +72,7 @@
 }
 
 .react-aria-Modal[data-size="XL"] {
-  width: 960px;
+  width: calc(var(--catalog-token-size-unit) * 960 / 1);
   max-width: 90vw;
   max-height: 90vh;
 }

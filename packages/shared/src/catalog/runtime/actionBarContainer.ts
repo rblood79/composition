@@ -1,4 +1,9 @@
-import { resolveToken, type TokenRef } from "@composition/rendering";
+import {
+  resolveToken,
+  ruleLengthCss,
+  scaledLengthRef,
+  type TokenRef,
+} from "@composition/rendering";
 import {
   CATALOG_ACTION_BAR_COLLECTIONS,
   CATALOG_ACTION_BAR_TYPE,
@@ -25,6 +30,13 @@ type TypeOf = (node: CatalogConsumerNode) => string;
 export const CATALOG_ACTION_BAR_INSET = 8;
 /** S2 `actionBarStyles` `maxWidth: 960`. */
 export const CATALOG_ACTION_BAR_MAX_WIDTH = 960;
+/**
+ * The same maximum over the device set (an S2 sizing number — touch × 1.25): the DOM's `max-width`. The
+ * Canvas engine reads the desktop number (`catalogActionBarPlacement`).
+ */
+export const CATALOG_ACTION_BAR_MAX_WIDTH_CSS =
+  ruleLengthCss(scaledLengthRef(CATALOG_ACTION_BAR_MAX_WIDTH)) ??
+  `${CATALOG_ACTION_BAR_MAX_WIDTH}px`;
 
 /** The collection whose action bar `bar` is (its parent CardView · Table · Tree), if any. */
 export function catalogActionBarCollectionOf(

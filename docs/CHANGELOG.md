@@ -7,6 +7,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [Modal · Sheet 폭 · Menu 팝오버 · ActionBar 최대 폭이 터치 배율을 따름] - 2026-12-06
+
+### Changed
+
+- **Modal 의 크기별 폭 (S 400 · M 480 · L 640 · XL 960) · Sheet 폭 480 · Menu 와 하위 메뉴 팝오버의 최대 폭 320 · ActionBar 최대 폭 960 이 터치 기기에서 S2 처럼 × 1.25 로 커진다** (D3 3단계 — 고정 px → S2 배율 형): 데스크톱 값은 그대로. Menu 팝오버는 S2 Popover 처럼 화면 폭 − 24 도 넘지 않는다 (좁은 휴대폰에서 화면 밖으로 나가지 않게 — Codex 종료 리뷰). 목록 팝오버의 최대 높이 300 은 S2 값이 아니라 그대로 둔다.
+  - **Why**: S2 `Modal.tsx` `width` · `menu` `maxWidth: { isPopover: 320 }` · `actionBarStyles` `maxWidth: 960` 은 sizing 숫자인데 px 고정값으로 적혀 있었다.
+  - 값은 `scaledLengthRef` (`componentRulesTable.ts` · `selectionComposites.ts`). 정의 layout 의 최대 크기에 온 길이 ref 는 엔진이 읽는 데스크톱 px 로 바꾸고 (`ruleDefinition.ts` `typedCanvasBox`) 생성 시트가 기기 식을 쓴다. 목록 안 ActionBar 의 DOM 최대 폭도 기기 식 (`actionBarContainer.ts` `CATALOG_ACTION_BAR_MAX_WIDTH_CSS`).
+  - 테스트: `codeCatalogLibrary` 「ActionBar 최대 폭 = 데스크톱 px」 · `s2D3ActionBar` (목록 안 막대의 DOM 최대 폭 — 각각 원복 RED) · `s2Sheet` (시트 식). Canvas 대조 (HEAD 판 ↔ 지금, ActionBar · Modal · Sheet · Menu · Dialog · Popover · CardView · Table · Tree 등 3,420 record) 차이 0. live (Chrome, `d3-scaled-overlay-live.mjs`): 데스크톱 = 종전 값, 터치 Modal 500 · 600 · 800 · 1200 · Sheet 600 · 팝오버 최대 400 · ActionBar 최대 1200, Canvas 데스크톱 숫자, 연 Dialog 에 inline px 폭 없음 (8/8) · 폭 360 화면 터치에서 팝오버 최대 336 (9/9).
+
+## [Card — 폭 · ProductCard 썸네일이 터치 배율을 따름] - 2026-12-06
+
+### Changed
+
+- **Card 의 크기별 폭 (XS 112 · S 192 · M 240 · L 320 · XL 400) 과 ProductCard 썸네일 (24 · 36 · 40 · 44 · 56) 이 터치 기기에서 S2 처럼 × 1.25 로 커지고, 썸네일이 미리보기 위로 올라오는 길이도 커진 썸네일의 절반이다** (D3 3단계 — 고정 px → S2 배율 형): 데스크톱 값은 그대로. 안쪽 여백 (S2 간격 단계) 은 그대로.
+  - **Why**: S2 `Card.tsx` 의 `width` · 썸네일 `size` 는 sizing 숫자 (터치 × `--s2-scale`) 인데 px 고정값으로 적혀 있었다.
+  - 값은 `scaledLengthRef` (`componentRulesTable.ts`). 겹침 (S2 `calc(self(height) / -2)`) 은 썸네일 높이의 길이 ref 를 같이 넘겨 (`presence.ts` `_cardOverlapRef`) DOM 이 기기 변수 위의 식으로 쓰고 (`domBinding.runtime.ts`), 엔진 입력은 데스크톱 숫자 그대로.
+  - 테스트: `s2CardPresets` (ProductCard 겹침 — presence · DOM 각각 원복 RED). Canvas 대조 (HEAD 판 ↔ 지금, Card · CardView · CardPreview · Image · Avatar · Content · Footer 1,041 record) 차이 0. live (Chrome, `d3-scaled-card-live.mjs`): 5 크기 모두 데스크톱 Canvas = Preview, 터치에서 폭 · 썸네일 × 1.25 · 겹침 = 썸네일 / 2 (11/11).
+
 ## [Disclosure — 제목 행 높이 · 여백이 터치 배율을 따름] - 2026-12-05
 
 ### Changed

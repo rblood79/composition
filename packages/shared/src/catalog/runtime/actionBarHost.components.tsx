@@ -22,6 +22,7 @@ import { mergeRefs } from "react-aria/mergeRefs";
 import { ActionBar } from "../../components/ActionBar";
 import {
   CATALOG_ACTION_BAR_INSET,
+  CATALOG_ACTION_BAR_MAX_WIDTH_CSS,
   catalogActionBarPlacement,
 } from "./actionBarContainer";
 import { catalogLocalized } from "./localizedStrings";
@@ -231,7 +232,8 @@ function LinkedActionBarInner({
         right: `${CATALOG_ACTION_BAR_INSET + (host?.scrollbarWidth ?? 0)}px`,
         bottom: 0,
         width: placement.width,
-        maxWidth: placement.maxWidth,
+        // (S2 `maxWidth: 960` over the device set — touch × 1.25.)
+        maxWidth: CATALOG_ACTION_BAR_MAX_WIDTH_CSS,
         marginLeft: placement.marginLeft,
         marginRight: placement.marginRight,
         boxSizing: "border-box",

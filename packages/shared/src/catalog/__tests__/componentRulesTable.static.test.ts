@@ -1072,3 +1072,24 @@ describe("S2 값으로 맞춘 자리 (4단계 3번 묶음 — 사용자 결정 2
     expect(vertical.styles?.["min-height"]).toMatch(/^\{length\.size\.unit\*48\/1\}$/);
   });
 });
+
+describe("S2 배율 형 최대 폭은 화면 상한과 같이 (3단계 — 2026-12-06)", () => {
+  it("Menu · 하위 메뉴 팝오버: S2 `menu` 320 (터치 × 1.25) 과 S2 Popover `calc(100vw - 24px)` 둘 다", () => {
+    // (Touch 400 on a 360 phone would leave the viewport — Codex 종료 리뷰 2026-12-06.)
+    const menu = COMPONENT_RULES_TABLE.Menu as unknown as {
+      structure: {
+        composition: {
+          externalStyles: Array<{ selector: string; styles: Record<string, string> }>;
+        };
+      };
+    };
+    const popovers = menu.structure.composition.externalStyles.filter((entry) =>
+      /data-trigger="(Sub)?[Mm]enuTrigger"/.test(entry.selector),
+    );
+    expect(popovers.length).toBe(2);
+    for (const popover of popovers)
+      expect(popover.styles["max-width"]).toBe(
+        "min({length.size.unit*320/1}, calc(100vw - 24px))",
+      );
+  });
+});

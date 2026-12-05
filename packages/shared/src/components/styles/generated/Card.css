@@ -224,23 +224,23 @@
 /* ── Tier 2: Composite Delegation ── */
 
 .react-aria-Card[data-size="XS"] {
-  width: 112px;
+  width: calc(var(--catalog-token-size-unit) * 112 / 1);
 }
 
 .react-aria-Card[data-size="S"] {
-  width: 192px;
+  width: calc(var(--catalog-token-size-unit) * 192 / 1);
 }
 
 .react-aria-Card[data-size="M"] {
-  width: 240px;
+  width: calc(var(--catalog-token-size-unit) * 240 / 1);
 }
 
 .react-aria-Card[data-size="L"] {
-  width: 320px;
+  width: calc(var(--catalog-token-size-unit) * 320 / 1);
 }
 
 .react-aria-Card[data-size="XL"] {
-  width: 400px;
+  width: calc(var(--catalog-token-size-unit) * 400 / 1);
 }
 
 .react-aria-Card[data-density="compact"][data-size="XS"] {
@@ -344,8 +344,8 @@
   }
 
   .react-aria-Card[data-size="XS"] > .react-aria-Image[slot="thumbnail"] {
-    width: 24px;
-    height: 24px;
+    width: calc(var(--catalog-token-size-unit) * 24 / 1);
+    height: calc(var(--catalog-token-size-unit) * 24 / 1);
     border-radius: var(--catalog-token-radius-sm);
   }
 
@@ -362,8 +362,8 @@
   }
 
   .react-aria-Card[data-size="S"] > .react-aria-Image[slot="thumbnail"] {
-    width: 36px;
-    height: 36px;
+    width: calc(var(--catalog-token-size-unit) * 36 / 1);
+    height: calc(var(--catalog-token-size-unit) * 36 / 1);
     border-radius: var(--catalog-token-radius-sm);
   }
 
@@ -380,8 +380,8 @@
   }
 
   .react-aria-Card[data-size="M"] > .react-aria-Image[slot="thumbnail"] {
-    width: 40px;
-    height: 40px;
+    width: calc(var(--catalog-token-size-unit) * 40 / 1);
+    height: calc(var(--catalog-token-size-unit) * 40 / 1);
   }
 
   .react-aria-Card[data-size="L"] > .react-aria-Content {
@@ -397,8 +397,8 @@
   }
 
   .react-aria-Card[data-size="L"] > .react-aria-Image[slot="thumbnail"] {
-    width: 44px;
-    height: 44px;
+    width: calc(var(--catalog-token-size-unit) * 44 / 1);
+    height: calc(var(--catalog-token-size-unit) * 44 / 1);
   }
 
   .react-aria-Card[data-size="XL"] > .react-aria-Content {
@@ -414,8 +414,8 @@
   }
 
   .react-aria-Card[data-size="XL"] > .react-aria-Image[slot="thumbnail"] {
-    width: 56px;
-    height: 56px;
+    width: calc(var(--catalog-token-size-unit) * 56 / 1);
+    height: calc(var(--catalog-token-size-unit) * 56 / 1);
   }
 
 

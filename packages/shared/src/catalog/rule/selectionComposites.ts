@@ -1,3 +1,4 @@
+import { scaledLengthRef } from "@composition/rendering";
 import type { ComponentRule } from "../../types/catalog-style.types";
 
 const clearPaint = {
@@ -12,7 +13,8 @@ const actionBarBox = {
   alignItems: "center",
   width: "100%",
   height: "fit-content",
-  maxWidth: "960px",
+  // S2 `actionBarStyles` `maxWidth: 960` — a sizing number: touch × 1.25.
+  maxWidth: scaledLengthRef(960),
   boxShadow: "{shadow.md}",
 };
 // S2 `SelectBoxGroup.tsx` `gridStyles`: a grid of equal columns, centred — `repeat(auto-fit,

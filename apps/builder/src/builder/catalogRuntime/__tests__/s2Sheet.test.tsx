@@ -127,7 +127,10 @@ describe("S2 Sheet — Modal M width, Dialog inset 32, close in an end ButtonGro
   });
 
   it("sheets: Sheet 480 · content 32 · the backdrop fades in 250, the overlay out 130", () => {
-    expect(generated("Sheet.css")).toMatch(/width:\s*480px/);
+    // (S2 Modal M 480 — a sizing number over the device set: touch × 1.25, D3 3단계 2026-12-06.)
+    expect(generated("Sheet.css")).toMatch(
+      /width:\s*calc\(var\(--catalog-token-size-unit\) \* 480 \/ 1\)/,
+    );
     expect(generated("SheetContent.css")).toMatch(/padding:\s*32px\s+32px/);
     const backdrop = generated("SheetBackdrop.css");
     expect(backdrop).toMatch(/transition:\s*opacity 250ms/);

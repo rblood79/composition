@@ -7412,6 +7412,16 @@ function catalogCardSectionStyle(
   node: CatalogConsumerNode,
 ): CSSProperties {
   const derived = node.derivedProps;
+  // (S2 ProductCard's thumbnail over the preview: up half its side — `calc(self(height) / -2)` — over the
+  //  device set; the record's `fillLayout` px is the desktop number the engine lays out. An authored
+  //  margin wins, as in `catalogCardPreviewLayout`.)
+  if (
+    typeof derived?._cardOverlapRef === "string" &&
+    node.layout.marginTop === undefined
+  ) {
+    const side = ruleLengthCss(derived._cardOverlapRef);
+    return side ? { marginTop: `calc(${side} / -2)` } : {};
+  }
   // (A quiet Card's preview: the card's corner — the CardPreview rule's derived `card-radius`
   //  block, the rest value the Canvas paints, `catalogDerivedRestVisual`.)
   if (typeof derived?.cardRadius === "string") {
