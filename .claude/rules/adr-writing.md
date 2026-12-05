@@ -144,12 +144,13 @@ design breakdown 의 phase 실행 중 다음은 통상 구현 판단이다. 질�
 ## Status 전이 규칙
 
 ```
-Proposed → Accepted    : Decision 섹션이 Gate를 모두 통과, 또는 Gate 없이 합의 완료
+Proposed → Accepted    : 사용자 착수 요청과 해당 설계의 승인 기록 (pending 0 · CRITICAL/HIGH 전부 fixed)
 Accepted → Implemented : 코드가 main에 머지, 검증 통과, 본문에 `### Live Exercise` 절 (실제 builder 에서 무엇을 exercise 했는지 — Stop hook 이 미커밋 승격에 요구)
 Any      → Deprecated  : 더 이상 유효하지 않으나 후속 ADR 없음
 Any      → Superseded  : 후속 ADR이 이 결정을 대체. 본문 상단에 "Superseded by ADR-NNN" 필수
 ```
 
+- 착수 시 첫 미완료 단계의 선행 조건을 확인한다. 변경 전 기준선은 그 단계에서 요구할 때 측정하고, 구현 결과를 판정하는 Gate는 해당 단계의 변경 후 실행한다.
 - Superseded 시 **후속 ADR 링크 필수** — 체인이 끊기면 히스토리 추적 불가
 - Status 변경 시 `docs/adr/README.md` 테이블도 동시 갱신
 

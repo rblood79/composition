@@ -12,11 +12,12 @@ disable-model-invocation: true
 ## 착수와 결정 경계
 
 - Accepted/In Progress와 선행 gate 충족을 확인합니다. 이미 종결된 Phase는 반복하지 않습니다.
-- Proposed의 승격은 승인 기록으로 판단합니다 — 사용자의 `/execute-adr NNN` 호출과
-  `docs/adr/reviews/NNN.md` 최신 round (pending 0 · CRITICAL/HIGH 전부 fixed) 가 있으면
+- Proposed의 승격은 승인 기록으로 판단합니다 — 사용자의 해당 ADR 착수 요청과
+  `docs/adr/reviews/NNN.md`에서 해당 설계를 다룬 최신 round (pending 0 · CRITICAL/HIGH 전부 fixed) 가 있으면
   되묻지 않고 Accepted 로 올리고 Status 에 근거를 적습니다. 본문의 「사용자 결정 N건」 중
   이번 Phase 가 닿는 항목만 묻습니다. 리뷰의 기술적 PASS만으로 사용자의 예산·스키마·정책
   승인까지 추정하지 않습니다.
+- 승인된 설계는 첫 미완료 단계의 변경 또는 그 단계가 요구하는 사전 측정부터 시작합니다. 후속 단계의 검증은 그 단계에서 실행합니다.
 - breakdown에 실행 범위·완료 기준이 없으면 승인된 ADR에서 구체화합니다.
   중요한 설계 결정이 새로 필요할 때만 해당 결정에 대해 질문합니다.
 - 기존 승인에 포함된 HIGH phase도 재승인 없이 실행합니다. 범위 밖의 스키마·migration·

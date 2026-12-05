@@ -30,6 +30,9 @@
 제외합니다. 원본은 변경 노드의 기존 표기를 유지하고 CSS는 생성 명령으로 갱신합니다.
 다른 작업자의 변경이 있으면 자신의 파일만 `codex:format -- <파일들>`로 처리하고, guard 및 변경에 해당하는
 typecheck·registration·catalog·engine(cargo test) 검사만 실행합니다.
+파일 범위를 지정한 `agent:work -- verify --files …`는 workspace의 검사 명령을 읽습니다.
+변경된 테스트는 해당 패키지에서 직접 실행합니다. Builder 패널 CSS는 해당 화면에서 확인하고,
+catalog·공용 렌더링 경로는 Canvas·Preview 비교도 실행합니다. 엔진 소스와 Cargo manifest·lock 변경은 Cargo와 WASM parity 대상입니다.
 명령 상세는 `pnpm run codex:harness -- help`를 참조합니다.
 
 ADR의 여러 Phase를 진행하거나 인수인계 근거가 필요하면

@@ -1,12 +1,25 @@
 ---
 description: Text · Heading 글자 값 (크기 · 굵기 · 행간) 이 어디서 오는가 — 층 순서와 구현 계약 (사용자 결정 2026-11-24)
 paths:
-  - "packages/shared/src/catalog/**"
+  - "packages/shared/src/catalog/bindings/Text.binding.ts"
+  - "packages/shared/src/catalog/bindings/Heading.binding.ts"
+  - "packages/shared/src/catalog/bindings/Content.binding.ts"
+  - "packages/shared/src/catalog/rule/**"
+  - "packages/shared/src/catalog/generated/**"
+  - "packages/shared/src/catalog/**/*[Ff]ont*.ts"
+  - "packages/shared/src/catalog/**/*[Tt]ypography*.ts"
+  - "packages/shared/src/catalog/document/textElementType.ts"
+  - "packages/shared/src/catalog/document/textRuns.ts"
+  - "packages/shared/src/catalog/document/sizePropagation.ts"
+  - "packages/shared/src/catalog/runtime/compositionRoot.ts"
   - "packages/shared/src/components/styles/**"
   - "packages/rendering/src/renderers/CSSGenerator.ts"
   - "packages/rendering/scripts/generate-css.ts"
-  - "apps/builder/src/builder/catalogRuntime/**"
-  - "apps/builder/src/preview/**"
+  - "apps/builder/src/builder/catalogRuntime/**/*[Ff]ont*.ts"
+  - "apps/builder/src/builder/catalogRuntime/*[Tt]ext*.ts"
+  - "apps/builder/src/builder/catalogRuntime/compositionRoot.ts"
+  - "apps/builder/src/preview/**/*[Ff]ont*.ts"
+  - "apps/builder/src/preview/**/baseStyles.ts"
   - "apps/publish/src/styles/**"
 ---
 

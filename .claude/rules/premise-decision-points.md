@@ -17,7 +17,7 @@
 
 **전제 확정 종결 계약 (terminal state)**: 다음 중 하나가 성립하면 해당 ADR 의 전제·관점은 **확정**이며, scope 무변경인 한 구현 전 과정 (execute-adr 포함) 에서 재질문·재검토 금지:
 
-1. `docs/adr/reviews/{NNN}.md` (Layer 0) 최신 round 가 이슈 0건, 또는 모든 이슈 outcome 이 종결 상태 (`fixed`/`deferred`/`rejected` — `pending` 0건) 이고 CRITICAL/HIGH 는 전부 `fixed`. "전부 fixed" 단독 기준 금지 (LOW deferred/rejected 로 종결된 실질 승인 ADR 을 미확정으로 잘못 판정 — 메모리 `feedback-premise-terminal-state-review-approval`)
+1. `docs/adr/reviews/{NNN}.md` (Layer 0) 중 해당 설계의 최신 round 가 이슈 0건, 또는 모든 이슈 outcome 이 종결 상태 (`fixed`/`deferred`/`rejected` — `pending` 0건) 이고 CRITICAL/HIGH 는 전부 `fixed`. "전부 fixed" 단독 기준 금지 (LOW deferred/rejected 로 종결된 실질 승인 ADR 을 미확정으로 잘못 판정 — 메모리 `feedback-premise-terminal-state-review-approval`)
 2. ADR 본문/design breakdown 의 fork checkpoint 4 질문 lock-in + 사용자 confirm 기록
 
 확정은 세션 경계로 소멸하지 않는다 — 기록이 confirm 의 지속 형태다. 재개 조건 3개뿐: (a) 사용자 재제기, (b) scope 자체 변경, (c) 의존 방향 반전의 코드 증거 발견. 이때만 위 4개 결정 지점 절차로 복귀한다.

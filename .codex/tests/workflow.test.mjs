@@ -15,6 +15,15 @@ function fixture(t) {
   for (const name of ["package.json", ".prettierignore"])
     if (fs.existsSync(path.join(root, name)))
       fs.copyFileSync(path.join(root, name), path.join(dir, name));
+  for (const parent of ["apps", "packages"]) {
+    for (const child of fs.readdirSync(path.join(root, parent))) {
+      const workspace = path.join(parent, child);
+      const manifest = path.join(workspace, "package.json");
+      if (!fs.existsSync(path.join(root, manifest))) continue;
+      fs.mkdirSync(path.join(dir, workspace), { recursive: true });
+      fs.copyFileSync(path.join(root, manifest), path.join(dir, manifest));
+    }
+  }
   fs.symlinkSync(
     path.join(root, "node_modules"),
     path.join(dir, "node_modules"),
@@ -54,6 +63,11 @@ function fixture(t) {
 }
 function plan(t, file) {
   const f = fixture(t);
+  for (const item of file.split(",")) {
+    const target = path.join(f.dir, item);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    if (!fs.existsSync(target)) fs.writeFileSync(target, "");
+  }
   const r = f.run([
     "bash",
     "scripts/agent/work.sh",
@@ -70,6 +84,51 @@ test("shared UI 변경은 시각·브라우저 검증을 선택한다", (t) => {
   const out = plan(t, "packages/shared/src/components/Popover.tsx");
   assert.match(out, /cross-check\s+plan/);
   assert.match(out, /live-exercise\s+plan/);
+});
+test("Publish 테스트만 수정하면 해당 Vitest를 한 번 실행한다", (t) => {
+  const out = plan(t, "apps/publish/src/__tests__/publishedApiRows.test.ts");
+  assert.match(out, /vitest run src\/__tests__\/publishedApiRows\.test\.ts/);
+  assert.doesNotMatch(
+    out,
+    /vitest related|(?:cross-check|live-exercise|g3-ratchet)\s+plan/,
+  );
+});
+test("Builder 패널 CSS는 패널 확인, 공용 컴포넌트 CSS는 시각 비교도 선택한다", (t) => {
+  const panel = plan(
+    t,
+    "apps/builder/src/builder/panels/codeView/CatalogCodeViewPanel.css",
+  );
+  assert.match(panel, /live-exercise\s+plan/);
+  assert.doesNotMatch(
+    panel,
+    /cross-check\s+plan|g3-ratchet\s+skip\s+기준선 없음/,
+  );
+  const mixed = plan(
+    t,
+    "packages/shared/src/components/styles/Text.css,apps/publish/src/__tests__/publishedApiRows.test.ts",
+  );
+  assert.match(mixed, /cross-check\s+plan/);
+  assert.match(mixed, /vitest run src\/__tests__\/publishedApiRows\.test\.ts/);
+});
+test("업로드·샘플 데이터 패키지의 테스트와 타입 검사를 고른다", (t) => {
+  const out = plan(
+    t,
+    "packages/upload-engine/src/core/queue.ts,packages/sample-data/src/generators.ts",
+  );
+  for (const file of ["src/core/queue.ts", "src/generators.ts"])
+    assert.ok(
+      out
+        .split("\n")
+        .some((line) => line.includes("vitest related") && line.includes(file)),
+    );
+  assert.equal((out.match(/typecheck\s+plan/g) || []).length, 2);
+  assert.doesNotMatch(out, /cross-check\s+plan|live-exercise\s+plan/);
+});
+test("Cargo manifest 변경은 엔진 소스와 같은 검증을 받는다", (t) => {
+  const out = plan(t, "packages/engine/Cargo.toml");
+  assert.match(out, /cargo-test\s+plan/);
+  assert.match(out, /wasm-build\s+plan/);
+  assert.match(out, /parity\s+skip\s+engine leg parity 파일 없음/);
 });
 test("shared 원본 변경은 등록 검증을 선택한다", (t) => {
   assert.match(

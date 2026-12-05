@@ -4,6 +4,8 @@
 
 ## 열린 대화상자 부품 · 고정 부품
 
+- **원본 부품 판정 (2026-12-04)** — 잠금 해제한 Gantt nav의 작업 추가·열 필터·달력 하루 목록이 표본과 DOM 대화상자를 잃었다. 열 필터 between의 「From」 치환은 `ruleId === "Label"` 조건이라 한 번도 실행되지 않았다. Cascader의 로딩·재시도 행이 행 항목으로 잡혀 데이터 연결 뒤 데이터 행이 사라졌다. Table의 메뉴·편집기 부품 때문에 Code 보기가 `<TableHeader>` 대신 `<Slot>`을 썼다.
+
 - 「고정 부품은 Code 보기의 위치 · slot 채움도 아니다 — 소유 노드(루트 slot 채움)도 같다」 — **Why (2026-12-05)**: 놓은 Gantt · EventCalendar 는 부품을 소유 노드 (루트 `Parts` slot 채움) 로 갖는다. 그 노드는 `fixedPartOf` 를 달고도 Code 보기 생성기의 노드 children 경로로 쓰였다 — 검사는 원본 template 자리를 쓰는 길 (`writePositions`) 에만 있었다. 그래서 페이지 코드 끝에 작업 편집기가 `<Modal><Slot name="button-group/Buttons">` (버튼만) 로, 작업 추가 버튼 안에 Form 과 「Parent task」 Select 원본의 표본 항목 (Aardvark …) 이 나왔다 (사용자 보고). 수리: `codeView/generate.ts` 의 소유 노드 목록에 `codeViewRuntimePart`. 회귀 `adr334GanttCodeView` (Gantt · EventCalendar, 원복 RED 2).
 
 - 「Canvas 는 같은 원본에 현재 대상의 값을 투영한다」 — **Why (2026-12-05)**: Gantt 작업 추가의 「Parent task」 Select 를 Open 하면 Canvas 는 Select 원본의 표본 항목을 그렸다 (표본 투영에 Parent 칸이 없었다). 투영을 더한 뒤에도 셋이 더 갈렸다 — 피커의 ListBox 아래 ListBox 원본 instance 가 한 겹 더 있어 그 instance 를 행 틀로 쓰면 표본 4 × 목록 8 이 됐고 (가장 안쪽 ListBox 의 첫 항목이 틀), Select 를 열 때의 가지 친 재해석은 DialogTrigger 의 자식이 Modal 경로만 남아 작업 추가 trigger 판정 (`ganttAddTaskNode`) 이 거짓이라 투영을 건너뛰었고, SelectValue 는 투영 전에 `{placeholder}` 로 묶여 값을 바꿔도 「Choose an option…」 였다. 회귀 `adr334GanttDialogOpen`.

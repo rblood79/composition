@@ -16,8 +16,8 @@
 #   2. vitest (focused) 변경 package 의 `vitest related` + 변경된 test 파일 직접 실행
 #   3. typecheck        변경 package 단위 (builder 는 baseline wrapper) — root turbo 전체 아님
 #   4. registration     builder·shared catalog/component 변경 시 등록 contract
-#   5. cargo test       packages/engine/src 변경 시
-#   5b. parity          packages/engine/src 변경 시 — wasm 이 낡았으면 다시 빌드 + engine leg parity (Chrome oracle)
+#   5. cargo test       엔진 소스·Cargo 설정 변경 시
+#   5b. parity          엔진 소스·Cargo 설정 변경 시 — wasm 이 낡았으면 다시 빌드 + engine leg parity (Chrome oracle)
 #   5c. g3-ratchet      render 경로 변경 시 — G3 하니스 실행 + 실패 기준선 대조 (새 실패만 fail, apps/builder/scripts/g3-failure-ratchet.mjs)
 #   6. preflight        --full 일 때만 (root type-check 를 한 번 더 도는 비용)
 #   7. cross-check      render 경로 변경 → ledger 에 `cross-check pass` 없으면 block (skill 은 CLI 로 못 돌린다)
@@ -74,33 +74,18 @@ changed_files() {
 # RE_RENDER · RE_ENGINE 은 validation-scope.sh (adr-autorun.sh 와 공유)
 RE_TS='\.(ts|tsx)$'
 RE_TEST='\.(test|spec)\.(ts|tsx)$'
-RE_LIVE='^(apps/builder/src/builder/(factories|panels|components|stores|hooks)/|apps/builder/src/builder/catalogRuntime/|packages/shared/src/schemas/)'
 RE_DOCS='^(docs/|\.claude/|\.agents/|\.agent/|scripts/|AGENTS\.md$|CLAUDE\.md$|README\.md$)|\.md$'
 
-pkg_of() {  # pkg_of <path> → builder|publish|shared|rendering|engine|other
-  case "$1" in
-    apps/builder/*) echo builder ;;
-    apps/publish/*) echo publish ;;
-    packages/shared/*) echo shared ;;
-    packages/rendering/*) echo rendering ;;
-    packages/engine/*) echo engine ;;
-    *) echo other ;;
-  esac
-}
-pkg_filter() { case "$1" in builder) echo @composition/builder ;; publish) echo @composition/publish ;; shared) echo @composition/shared ;; rendering) echo @composition/rendering ;; esac; }
-pkg_dir() { case "$1" in builder) echo apps/builder ;; publish) echo apps/publish ;; shared) echo packages/shared ;; rendering) echo packages/rendering ;; engine) echo packages/engine ;; esac; }
-pkg_has_vitest() { case "$1" in builder|shared|rendering) return 0 ;; *) return 1 ;; esac; }
-pkg_has_typecheck() { case "$1" in builder|publish|shared|rendering) return 0 ;; *) return 1 ;; esac; }
-
 # ---------- scope 계산 → 전역 ----------
-FILES=""; TS_FILES=""; RENDER_HIT=""; LIVE_HIT=""; ENGINE_HIT=""; PKGS=""; DOCS_ONLY=0
+FILES=""; TS_FILES=""; PRODUCT_FILES=""; RENDER_HIT=""; LIVE_HIT=""; ENGINE_HIT=""; PKGS=""; DOCS_ONLY=0
 compute_scope() {  # compute_scope <files-newline-list>
   FILES="$1"
   TS_FILES=$(printf '%s\n' "$FILES" | grep -E "$RE_TS" || true)
-  RENDER_HIT=$(printf '%s\n' "$FILES" | grep -E "$RE_RENDER" || true)
-  LIVE_HIT=$(printf '%s\n' "$FILES" | grep -E "$RE_LIVE|$RE_RENDER" || true)
-  ENGINE_HIT=$(printf '%s\n' "$FILES" | grep -E "$RE_ENGINE" || true)
-  PKGS=$(printf '%s\n' "$TS_FILES" | sed '/^$/d' | while IFS= read -r f; do pkg_of "$f"; done | sort -u | grep -v '^other$' || true)
+  PRODUCT_FILES=$(codex_product_paths <<< "$FILES")
+  RENDER_HIT=$(grep -E "$RE_RENDER" <<< "$PRODUCT_FILES" || true)
+  LIVE_HIT=$(grep -E "$RE_LIVE|$RE_RENDER" <<< "$PRODUCT_FILES" || true)
+  ENGINE_HIT=$(grep -E "$RE_ENGINE" <<< "$FILES" || true)
+  PKGS=$(sed -nE 's@^((apps|packages)/[^/]+)/.*@\1@p' <<< "$TS_FILES" | sort -u)
   DOCS_ONLY=1
   if [ -n "$FILES" ] && printf '%s\n' "$FILES" | grep -vE "$RE_DOCS" | grep -q .; then DOCS_ONLY=0; fi
   [ -z "$FILES" ] && DOCS_ONLY=0
@@ -151,6 +136,56 @@ human_step() {  # human_step <kind> <needed:0|1> <how>
   row "$kind" block "$how"
 }
 
+# pnpm workspace 경로와 manifest의 실제 명령을 사용한다.
+verify_package() {
+  local dir="$1" package="${1##*/}" test_script typecheck_script file rel
+  test_script=$(jq -r '.scripts.test // empty' "$dir/package.json")
+  typecheck_script=$(jq -r '.scripts["type-check"] // empty' "$dir/package.json")
+  local sources=() unit_tests=() parity_tests=() g3_tests=()
+  local related=(pnpm -C "$dir" exec vitest related --run --passWithNoTests)
+  if [[ "$dir" == apps/builder ]]; then related+=(--project unit --project unit-forks); fi
+
+  while IFS= read -r file; do
+    [[ "$file" == "$dir/"* ]] || continue
+    rel=${file#"$dir/"}
+    if [[ "$file" =~ $RE_TEST ]]; then
+      # 삭제된 테스트는 직접 실행할 수 없다.
+      [[ -f "$file" ]] || continue
+      case "$file" in
+        apps/builder/tests/adr248-g3/*) g3_tests+=("$rel") ;;
+        apps/builder/tests/parity/*) parity_tests+=("$rel") ;;
+        *) unit_tests+=("$rel") ;;
+      esac
+    else
+      sources+=("$rel")
+    fi
+  done <<< "$TS_FILES"
+
+  case "$test_script" in
+    *vitest*)
+      if (( ${#sources[@]} )); then
+        run_step vitest "$package" "${related[@]}" "${sources[@]}"
+      fi
+      if (( ${#unit_tests[@]} )); then
+        run_step vitest "$package:test-files" pnpm -C "$dir" exec vitest run "${unit_tests[@]}"
+      fi
+      if (( ${#g3_tests[@]} )); then
+        run_step vitest "$package:adr248-g3" pnpm -C "$dir" exec vitest run --config vitest.adr248-g3.browser.config.ts "${g3_tests[@]}"
+      fi
+      if (( ${#parity_tests[@]} )); then
+        run_step vitest "$package:browser-parity" pnpm -C "$dir" exec vitest run --project parity "${parity_tests[@]}"
+      fi
+      ;;
+    "") skip_step vitest "$package: test 스크립트 없음" ;;
+    *) run_step test "$package" pnpm -C "$dir" run test ;;
+  esac
+  if [[ -n "$typecheck_script" ]]; then
+    run_step typecheck "$package" pnpm -C "$dir" run type-check
+  else
+    skip_step typecheck "$package: type-check 스크립트 없음"
+  fi
+}
+
 do_verify() {
   DRY=0; SKIP_EXEC=0; FULL=0; NO_LIVE=0; OVERRIDE=""; BASE=""
   while [ "$#" -gt 0 ]; do
@@ -192,51 +227,15 @@ do_verify() {
   if [ -z "$TS_FILES" ]; then
     skip_step vitest "TS 변경 없음"; skip_step typecheck "TS 변경 없음"
   else
-    for p in $PKGS; do
-      local dir rel tests
-      dir=$(pkg_dir "$p")
-      if pkg_has_vitest "$p"; then
-        rel=$(printf '%s\n' "$TS_FILES" | grep "^$dir/" | sed "s|^$dir/||" | grep -vE '^tests/(adr248-g3|parity)/' | tr '\n' ' ' | sed 's/ $//' || true)
-        tests=$(printf '%s\n' "$TS_FILES" | grep "^$dir/" | grep -E "$RE_TEST" | sed "s|^$dir/||" | tr '\n' ' ' | sed 's/ $//' || true)
-        # builder 는 browser project (parity · chart) 를 함께 선언하므로 related 를 unit 에 한정한다.
-        local unit_project=""
-        [ "$p" = builder ] && unit_project="--project unit --project unit-forks"
-        # shellcheck disable=SC2086
-        [ -n "$rel" ] && run_step vitest "$p" pnpm -F "$(pkg_filter "$p")" exec vitest related --run --passWithNoTests $unit_project $rel
-        # 테스트 파일은 **자기 project · config 로** 돌린다. unit include 가
-        # `src/**` 라서 `tests/**` 를 그냥 넘기면 "No test files found" → exit 1 로
-        # 항상 빨간불이 된다 (ADR-198 Phase 3 에서 확인). `tests/parity` · `tests/adr248-g3`
-        # 는 builder 에만 있으므로 다른 패키지 동작은 그대로다.
-        if [ -n "$tests" ]; then
-          local browser_tests g3_tests default_tests
-          # shellcheck disable=SC2086
-          g3_tests=$(printf '%s\n' $tests | grep -E '^tests/adr248-g3/' | tr '\n' ' ' | sed 's/ $//' || true)
-          # shellcheck disable=SC2086
-          browser_tests=$(printf '%s\n' $tests | grep -E '^tests/parity/' | tr '\n' ' ' | sed 's/ $//' || true)
-          # shellcheck disable=SC2086
-          default_tests=$(printf '%s\n' $tests | grep -vE '^tests/(adr248-g3|parity)/' | tr '\n' ' ' | sed 's/ $//' || true)
-          # shellcheck disable=SC2086
-          [ -n "$default_tests" ] && run_step vitest "$p:test-files" pnpm -F "$(pkg_filter "$p")" exec vitest run $default_tests
-          if [ -n "$g3_tests" ]; then
-            # shellcheck disable=SC2086
-            run_step vitest "$p:adr248-g3" pnpm -F "$(pkg_filter "$p")" exec vitest run --config vitest.adr248-g3.browser.config.ts $g3_tests
-          fi
-          if [ -n "$browser_tests" ]; then
-            # shellcheck disable=SC2086
-            run_step vitest "$p:browser-parity" pnpm -F "$(pkg_filter "$p")" exec vitest run --project parity $browser_tests
-          fi
-        fi
-      fi
-      if pkg_has_typecheck "$p"; then
-        run_step typecheck "$p" pnpm -F "$(pkg_filter "$p")" type-check
-      else
-        skip_step typecheck "$p: type-check 스크립트 없음"
-      fi
+    local dir
+    for dir in $PKGS; do
+      [ -f "$dir/package.json" ] || continue
+      verify_package "$dir"
     done
   fi
 
   # 4. catalog·원본·binding 정본은 shared에 있다. base/삭제/명시 범위도 동일하게 검사한다.
-  if printf '%s\n' "$TS_FILES" | grep -qE '^(apps/builder/|packages/shared/src/(catalog/|components/|domain/componentTraits\.ts))'; then
+  if grep -E "$RE_TS" <<< "$PRODUCT_FILES" | grep -E "$RE_REGISTRATION" >/dev/null; then
     run_step registration "catalog/library/binding" pnpm run test:registration-contract
   else
     skip_step registration "등록 경로 TS 변경 없음"
@@ -262,7 +261,7 @@ do_verify() {
   if [ -n "$ENGINE_HIT" ]; then
     local wasm="apps/builder/src/builder/workspace/canvas/wasm-bindings/engine-pkg/engine_bg.wasm"
     local before_fail
-    if [ ! -f "$wasm" ] || [ -n "$(find packages/engine/src packages/engine/Cargo.toml -newer "$wasm" -print -quit 2>/dev/null)" ]; then
+    if [ ! -f "$wasm" ] || [ packages/engine/build.rs -nt "$wasm" ] || [ -n "$(find packages/engine/src packages/engine/Cargo.* -newer "$wasm" -print -quit 2>/dev/null)" ]; then
       if command -v wasm-pack >/dev/null 2>&1; then
         before_fail=$FAIL_N
         run_step wasm-build "engine" pnpm run wasm:build:engine
@@ -305,7 +304,7 @@ do_verify() {
 
   # 7. cross-check / 8. live exercise — 사람 단계
   human_step cross-check "$( [ -n "$RENDER_HIT" ] && echo 1 || echo 0 )" "/cross-check 실행 후 'pnpm agent:run -- evidence cross-check pass --detail \"<컴포넌트·결과>\"'"
-  human_step live-exercise "$( [ -n "$LIVE_HIT" ] && echo 1 || echo 0 )" "실제 builder 에서 exercise 후 'pnpm agent:run -- evidence live-exercise pass --detail \"<무엇을>\" --artifact artifacts/<증거 파일>' (run 폴더 artifacts/ 에 저장 → Read → 기록 · CLAUDE.md §완료 기준 · 관찰 못 했으면 block)"
+  human_step live-exercise "$( [ -n "$LIVE_HIT" ] && echo 1 || echo 0 )" "해당 화면(Builder·Preview·Publish)에서 exercise 후 'pnpm agent:run -- evidence live-exercise pass --detail \"<무엇을>\" --artifact artifacts/<증거 파일>' (run 폴더 artifacts/ 에 저장 → Read → 기록 · CLAUDE.md §완료 기준 · 관찰 못 했으면 block)"
 
   echo
   echo "== verify == pass $PASS_N · fail $FAIL_N · skip $SKIP_N · block $BLOCK_N"

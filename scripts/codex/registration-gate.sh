@@ -1,5 +1,5 @@
 #!/bin/bash
-# Codex gate: 컴포넌트 등록 contract — TS 변경 시에만 실행.
+# Codex gate: 컴포넌트 등록 contract — 등록에 관여하는 TS 경로에 적용.
 #
 # ADR-139 의 원래 대상 (rendererMap / TAG_SPEC_MAP / getDefaultProps / ComponentFactory 를
 # 오가는 `componentRegistrationContract.test.ts`) 은 ADR-248 Phase 4e-13-3 (0b0eaea28) 에서
@@ -18,18 +18,19 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 source "$ROOT_DIR/scripts/codex/env.sh"
+source "$ROOT_DIR/scripts/codex/validation-scope.sh"
 codex_activate_env
 cd "$ROOT_DIR"
 
-CHANGED_TS="$(codex_changed_files | grep -E '\.(ts|tsx)$' || true)"
+CHANGED_TS="$(codex_changed_files | grep -E "$RE_REGISTRATION" | grep -E '\.(ts|tsx)$' || true)"
 
 if [ -z "$CHANGED_TS" ]; then
-  echo "[codex:registration] TS 변경 없음 - 스킵"
-  CODEX_GATE_NAME=codex:registration codex_evidence registration skip --skip-reason "no TS changes"
+  echo "[codex:registration] 등록 경로 TS 변경 없음 - 스킵"
+  CODEX_GATE_NAME=codex:registration codex_evidence registration skip --skip-reason "no registration TS changes"
   exit 0
 fi
 
-echo "[codex:registration] TS 변경 감지 - 컴포넌트 등록 contract 실행 (catalog · library · binding)"
+echo "[codex:registration] 등록 경로 TS 변경 감지 - 컴포넌트 등록 contract 실행 (catalog · library · binding)"
 if codex_pnpm run test:registration-contract; then
   CODEX_GATE_NAME=codex:registration codex_evidence registration pass --target test:registration-contract
 else

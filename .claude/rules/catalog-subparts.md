@@ -1,14 +1,26 @@
 ---
 description: catalog 컴포넌트별 부품 노드 · 소유 축 · 노드 트리 구현 사실 (ADR-251 이후) — D3 경계 판정 정본은 ssot-hierarchy.md, 이 파일은 catalog · catalogRuntime · Canvas catalog 작업 시 자동 로드되는 참조표
 paths:
-  - "packages/shared/src/catalog/**"
+  - "packages/shared/src/catalog/bindings/**"
+  - "packages/shared/src/catalog/rule/**"
+  - "packages/shared/src/catalog/generated/**"
+  - "packages/shared/src/catalog/nesting/**"
+  - "packages/shared/src/catalog/runtime/**"
+  - "packages/shared/src/catalog/resolution/**"
+  - "packages/shared/src/catalog/document/*[Oo]rigin*.ts"
+  - "packages/shared/src/catalog/document/*[Tt]emplate*.ts"
+  - "packages/shared/src/catalog/document/*[Pp]art*.ts"
+  - "packages/shared/src/catalog/document/generated/**"
+  - "packages/shared/src/catalog/commands/*[Oo]rigin*.ts"
+  - "packages/shared/src/catalog/commands/materialize.ts"
+  - "packages/shared/src/catalog/commands/structure.ts"
   - "apps/builder/src/builder/catalogRuntime/**"
   - "apps/builder/src/builder/workspace/canvas/catalog/**"
   - "apps/builder/src/preview/catalog/**"
 ---
 
 - **열린 대화상자 부품 (ADR-332)**. Gantt·EventCalendar 편집기, 표 열·행 메뉴와 열 필터, 셀 편집기, FilterBar의 필드·조건은 Library template에 둔다. DOM 제어는 record의 값·이벤트·표시 여부를 전달하고 Canvas는 같은 원본에 현재 대상의 값을 투영한다. 반복 항목은 한 원본을 안정적인 행 키로 구분한다. Cascader의 하위 단계 컨테이너와 RAC context·드래그·가상화는 실행 구조로 유지한다.
-- **원본 부품 판정은 되돌린 id로 한다**. record의 `sourceId`를 template id 글자와 직접 비교하지 않는다 — 잠금 해제한 원본의 record는 사본 id(`project:node:…`)를 갖는다. `catalogPartSource`·`catalogOwnedPartSource`로 되돌린 id를 비교한다. 필드 Label 부품의 DOM record에는 `ruleId`가 없으니 `bindingId`(`label`·`text`)로 고른다. 고정 부품(`fixedPart`)은 행 항목도(`catalogRowItemGroups`), Code 보기의 위치·slot 채움도(`codeViewRuntimePart`) 아니다. Why (2026-12-04): 잠금 해제한 Gantt nav의 작업 추가·열 필터·달력 하루 목록이 표본과 DOM 대화상자를 잃었다. 열 필터 between의 「From」 치환은 `ruleId === "Label"` 조건이라 한 번도 실행되지 않았다. Cascader의 로딩·재시도 행이 행 항목으로 잡혀 데이터 연결 뒤 데이터 행이 사라졌다. Table의 메뉴·편집기 부품 때문에 Code 보기가 `<TableHeader>` 대신 `<Slot>`을 썼다. 소유 노드(루트 slot 채움)도 같다 — Why 2026-12-05 는 rule-why.
+- **원본 부품 판정은 되돌린 id로 한다**. record의 `sourceId`를 template id 글자와 직접 비교하지 않는다 — 잠금 해제한 원본의 record는 사본 id(`project:node:…`)를 갖는다. `catalogPartSource`·`catalogOwnedPartSource`로 되돌린 id를 비교한다. 필드 Label 부품의 DOM record에는 `ruleId`가 없으니 `bindingId`(`label`·`text`)로 고른다. 고정 부품(`fixedPart`)은 행 항목도(`catalogRowItemGroups`), Code 보기의 위치·slot 채움도(`codeViewRuntimePart`) 아니다. 루트 slot 채움에도 같은 판정을 적용한다.
 
 # catalog 부품 노드 · 소유 축 참조표
 
@@ -21,7 +33,7 @@ paths:
 - **field 의 control `Group` 은 자기 style 의 주인이다 (사용자 보고 2026-11-13)**: `FIELD_CONTROL_GROUP_HOSTS` (`componentTraits.ts`) 의 field 바로 아래 RAC `Group` 노드 (ADR-256 Phase 6b). 기본 모양 · 배치는 field rule 의 delegation 이 주고 Group 에 작성한 값이 두 consumer 에서 이긴다 — DOM `nodeTreeControlGroup` 이 작성 style 을 inline 으로, Canvas 는 record 의 작성값 (상자 Group 은 `fieldBoxLayout` 이 작성한 키를 비운다). `ownsSubpartDirect` 는 control Group 을 부모 소유로 세지 않는다 (게이트 `drawnBoxModel.test.ts` 「a field's control Group is edited directly」). field 의 size 는 Group 을 건너 부품에 닿는다.
   - 노드를 RAC `Group` 으로 그리는 field: NumberField · ComboBox (`.combobox-container` — RAC picker 가 그 Group 을 Popover 기준으로 삼는다) · DatePicker · DateRangePicker · SearchField. SearchField 는 S2 대로 `SearchField > Label + Group(Icon + Input + Button) + Description + FieldError` 이고, RAC SearchField 가 `GroupContext` 를 주지 않아 Group 이 field 의 disabled · invalid · read-only 를 직접 받는다. 지우기 버튼의 글리프 크기는 Group 을 건너 field rule 에서 (`CATALOG_PART_RULE_PASS_HOSTS.Group`).
   - NumberField 의 Group 은 S2 `FieldGroup` 상자 자체다 (`CATALOG_BOXED_FIELDS`). 패널 실효값은 상자 레이아웃 입력을 읽고, radius · 칠 · Min H 는 그리는 값 (`catalogDrawnFieldBoxVisual` · `catalogFieldBoxRole` → Styles context `drawnPaint`): Group = Input rule 의 크기별 radius · 테두리 · 바탕, 안의 Input · DateInput = radius 0 · 투명 · min-height 0 (`CATALOG_FIELD_BOX_INPUT_STYLE`). 작성값이 이긴다.
-- **picker 의 선택 목록 · 달력 · Menu (ADR-253 Phase 4 · ADR-256)**: Select · ComboBox 의 항목은 Popover 안 ListBox (ListBox 원본의 instance) 의 slot 채움, DatePicker · DateRangePicker 의 달력은 `Popover > Dialog > 달력` (S2 `CalendarPopover`), Menu 는 `MenuTrigger > ActionButton + Popover > Menu`. 항목을 picker 루트의 직계 자식으로 두지 않는다 (소유자 계약 `RAC_SUBPART_OWNER_TYPES`). Canvas 는 닫힌 목록을 그리지 않는다 (`presence.ts` `catalogHiddenAtRest` 의 `OVERLAY_BODY_TYPES` 분기). 요소가 없는 노드 (`catalogElementlessType` — trigger · `display: contents` · RAC 부품) 의 Design Layout · Style · Text 탭은 안내만 낸다. **Cascader (ADR-326)** 도 같은 Popover 노드 구조 (`Popover > 머리줄 frame + Breadcrumbs + CascaderList > CascaderItem`) 이고 Canvas 가 Open 이면 막 연 화면을 그린다. 트리 · 값 소유 · 선택 표시 글리프 · Autocomplete · 하위 메뉴 · MenuItem grid · Cascader 의 열린 목록은 [catalog-subparts-details.md](../skills/composition-patterns/reference/catalog-subparts-details.md) — 고치기 전에 읽는다.
+- **picker · 달력 · Menu (ADR-253·256·326)**: Select·ComboBox 항목은 Popover 안 ListBox의 slot 채움이다. 날짜 필드는 `Popover > Dialog > 달력`, Menu는 `MenuTrigger > ActionButton + Popover > Menu` 구조를 쓴다. Canvas는 닫힌 목록을 숨기고 Cascader Open은 첫 화면을 그린다. 요소 없는 노드의 Layout·Style·Text 탭은 안내만 표시한다. [가족별 구조·소유자·표시 조건](../skills/composition-patterns/reference/catalog-subparts-details.md)
 - **quiet (`isQuiet`)**: field 의 상자 부품 (Input · DateInput) 이 자기 상태로 그린다 — 부품 rule 의 `&[data-quiet]` 한 정의, 요소의 `data-quiet` 는 quiet field 의 부품에 파생 값 (`presence.ts` `derivedProps.isQuiet`) 으로 실린다. Canvas 도 같은 rootSelectors 를 `quietStyles.ts` 에서 읽어 배경 · 모서리 · 밑줄을 그린다. 부모의 invalid/disabled 는 부품 파생 값으로 전달한다. Select (상자 = trigger Button) 는 Button rule 의 `isPicker` · `isQuiet` 조건 가지가 정본 (S2 Picker quiet: 테두리 · 여백 0, focus 는 밑줄 inset shadow) — trigger 에 `_quietOwner` 파생 값, quiet trigger 는 `.button-base` 칠을 끈다. DateRangePicker 는 `isQuiet` 를 받지 않는다 (S2 에 없음).
 - **라벨 행 · 앞 글자 · 도움말 (ADR-259)**:
   - 라벨 행 = `FieldLabel` (S2 `FieldLabel` 의 `div`, 사용자 prop 0). 라벨을 가진 모든 원본이 늘 갖고 (사용자 결정 2026-11-18 「노드로 늘 둠」), 라벨 글자가 비면 행도 없다 (`catalogFieldLabelRowAbsent`). 안 Label 의 색은 S2 `fieldLabel()` `neutral-subdued` (FieldLabel rule 의 `.react-aria-Label` — 글자가 자기 것인 Meter · ProgressBar · LabeledValue 라벨은 파생 `catalogFieldLabelRowColor`). field 레이아웃에서 행이 Label 의 자리를 이어받는다 — 별칭 하나 (`CATALOG_FIELD_LABEL_PART_ALIASES`) 를 생성 CSS (`partAliases` → `:is(.react-aria-Label, .react-aria-FieldLabel)`) 와 Canvas part rule (글자 값 제외) 이 같이 읽는다. 부품 조회는 행을 건너서 (`PART_FRAME_TYPES`) 행 안 Label 이 field 의 라벨로 남는다.

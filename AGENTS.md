@@ -51,13 +51,15 @@ Skill/rule 정본은 `.claude/`, `.agents/skills`·`.agents/rules`의 항목은 
 Node/Turbo/pnpm 명령은 repo root에서 `pnpm` 스크립트로 실행합니다.
 `scripts/codex/env.sh`는 mise가 있으면 활성화합니다.
 
-- 변경 모듈의 인접 Vitest와, TS 변경 시 `pnpm run codex:typecheck`를 사용합니다.
-- UI·상태 동기화·Canvas/Preview 동작이 바뀌면 실제 브라우저로 해당 흐름을
-  확인합니다. Codex의 기본은 앱 내 브라우저(`iab`)입니다. Chrome을 지정했거나 사용자 로그인·
+- 변경 모듈의 인접 Vitest를 실행합니다. TS 변경에는 `pnpm run codex:typecheck`를 사용하며,
+  동시 작업 중에는 아래 범위별 검증이 실행한 패키지 타입 검사 결과를 사용합니다.
+- UI·상태 동기화가 바뀌면 영향을 받는 화면에서 확인합니다. Builder 패널은 해당 패널을,
+  공용 시각 정의는 같은 상태의 Canvas·Preview를 대조합니다. Codex의 기본은 앱 내
+  브라우저(`iab`)입니다. Chrome을 지정했거나 사용자 로그인·
   프로젝트 상태가 필요하면 실행 중인 Chrome의 Builder 탭에 연결합니다. 연결 방법은
   [evaluate의 Codex 절](.agents/skills/evaluate/SKILL.md#codex)을 따릅니다.
 - 완료 전 기본 게이트는 `pnpm run codex:preflight`입니다. 포맷은 검사만 수행합니다.
-  동시 변경이 있으면 `.agents/README.md`의 범위별 검증을 사용합니다.
+  동시 변경이 있으면 `.agents/README.md`에 따라 `agent:work -- verify --files …`로 이번 작업의 파일을 지정합니다.
   영향 없는 검사나 이미 통과한 검사는 새 근거 없이 반복하지 않습니다.
 
 ## Git·문서·보호 파일

@@ -3,8 +3,16 @@
 
 # 경로 scope (ERE) — work.sh verify 와 adr-autorun.sh gate 가 같이 쓴다.
 # render 경로 = G3 ratchet 대상 · engine 경로 = cargo test 대상.
-RE_RENDER='^(apps/builder/src/builder/(workspace/canvas/|catalogRuntime/)|packages/rendering/src/|packages/shared/src/(catalog/|components/|domain/componentTraits\.ts)|apps/builder/src/preview/|apps/publish/src/|packages/engine/src/)|\.css$'
-RE_ENGINE='^packages/engine/src/'
+RE_ENGINE='^packages/engine/(src/|Cargo\.(toml|lock)$|build\.rs$)'
+RE_RENDER='^(apps/builder/src/(builder/(workspace/canvas/|catalogRuntime/)|preview/)|packages/rendering/(src/|scripts/(generate-css|generate-palette|generate-theme-colors|paletteGenerator)\.ts$)|packages/shared/src/(catalog/|components/|theme/|domain/componentTraits\.ts|.*\.css$)|apps/publish/src/((App|main)\.tsx$|catalog(Project|Session)\.ts$|styles/))'
+RE_RENDER="$RE_RENDER|$RE_ENGINE"
+RE_LIVE='^(apps/builder/src/builder/(factories|panels|components|stores|hooks)/|apps/builder/src/.*\.css$|apps/publish/src/|packages/shared/src/schemas/)'
+RE_REGISTRATION='^(apps/builder/src/builder/(catalogRuntime|factories|panels/(components|library))/|packages/shared/src/(catalog/|components/|domain/componentTraits\.ts$))'
+
+# 테스트는 소속 패키지에서 실행하고 제품 화면 검증은 실제 제품 변경으로 선택한다.
+codex_product_paths() {
+  grep -Ev '(^|/)(__tests__|__snapshots__|tests)/|\.(test|spec)\.[^/]+$' || [[ $? == 1 ]]
+}
 
 codex_instruction_checks() {
   local files="$1"

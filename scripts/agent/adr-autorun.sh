@@ -39,7 +39,6 @@ SCHEMA_FILE="scripts/agent/adr-autorun.review-schema.json"
 STATE_DIR=".agent/autorun"
 STATUS_FILE="$STATE_DIR/status.json"
 BUILDER_URL="${BUILDER_URL:-http://localhost:5173}"
-UNIT_PACKAGES="apps/builder apps/publish packages/rendering packages/sample-data packages/shared packages/upload-engine"
 
 usage() {
   sed -n 2,2p "$0" | sed 's/^# //'
@@ -332,8 +331,10 @@ gates() {
   log "gate: type-check"
   pnpm type-check >>"$glog" 2>&1 || { GATE_FAIL="type-check"; return 1; }
 
-  local pkg extra
-  for pkg in $UNIT_PACKAGES; do
+  local manifest pkg extra
+  for manifest in apps/*/package.json packages/*/package.json; do
+    pkg=${manifest%/package.json}
+    jq -e '(.scripts.test // "") | contains("vitest")' "$manifest" >/dev/null || continue
     extra=""
     if [ "$pkg" = apps/builder ]; then
       extra="--project unit --project unit-forks"
@@ -354,7 +355,7 @@ gates() {
     pnpm wasm:build:engine >>"$glog" 2>&1 || { GATE_FAIL="wasm:build:engine"; return 1; }
   fi
 
-  if grep -qE "$RE_RENDER" "$flist"; then
+  if codex_product_paths <"$flist" | grep -E "$RE_RENDER" >/dev/null; then
     log "gate: G3 ratchet"
     pnpm gate:g3-ratchet >>"$glog" 2>&1 || { GATE_FAIL="g3-ratchet"; return 1; }
   fi
