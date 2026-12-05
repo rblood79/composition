@@ -71,7 +71,13 @@ export default function GanttTaskEditorOrigin(props: EditorProps) {
   if (!scene || lost) return null;
   if (current)
     return (
-      <Editor key={current.key} {...props} scene={scene} target={current} />
+      <Editor
+        key={current.key}
+        {...props}
+        owner={ganttOwner}
+        scene={scene}
+        target={current}
+      />
     );
   const sample = scene.bars.get(String(node.props.catalogDialogTarget));
   if (!sample || sample.kind === "summary") return null;
@@ -80,6 +86,7 @@ export default function GanttTaskEditorOrigin(props: EditorProps) {
     <Editor
       key={sample.key}
       {...props}
+      owner={ganttOwner}
       scene={scene}
       target={{
         kind: "edit",
@@ -108,10 +115,15 @@ function Editor({
   runtime,
   node,
   draw,
+  owner,
   scene,
   target,
-}: EditorProps & { scene: GanttScene; target: GanttDialogTarget }) {
-  const owner = ganttTableOf(root, node) ?? node.parentId!;
+}: EditorProps & {
+  /** The Gantt's Table (`GanttTaskEditorOrigin`'s `ganttOwner`). */
+  owner: string;
+  scene: GanttScene;
+  target: GanttDialogTarget;
+}) {
   const { partName, options, colors, words, ownsPicker, colorLabel } =
     useGanttDialogChoices(root, `${GANTT_EDITOR_TEMPLATE}__`);
   // 사용자가 편집하는 동안 원래 행과 binding을 고정한다.

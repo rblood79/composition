@@ -156,12 +156,14 @@ function navButton(
   slot: string,
   icon?: string,
   word?: Word,
+  extra: LibraryTemplateNode["props"] = {},
 ): LibraryTemplateNode {
   return {
     ...navPart(key, "origin-component-actionbutton", [], {
       slot,
       icon: icon ?? "",
       label: word ? ganttNavWords.en[word] : "",
+      ...extra,
     }),
     ...(word
       ? { localizedProps: { label: { ko: ganttNavWords.ko[word] } } }
@@ -210,14 +212,8 @@ const navParts: LibraryTemplateNode[] = [
     layout: { flexShrink: "0" },
   },
   navPart("period-month", "type-CalendarMonth", ["prev", "period", "next"]),
-  {
-    ...navButton("prev", "previous", "chevron-left"),
-    props: { slot: "previous", icon: "chevron-left", label: "", isQuiet: true },
-  },
-  {
-    ...navButton("next", "next", "chevron-right"),
-    props: { slot: "next", icon: "chevron-right", label: "", isQuiet: true },
-  },
+  navButton("prev", "previous", "chevron-left", undefined, { isQuiet: true }),
+  navButton("next", "next", "chevron-right", undefined, { isQuiet: true }),
   {
     ...navPart("period", "type-CalendarHeading", [], { slot: "title" }),
     visual: { width: 128 },
@@ -229,7 +225,7 @@ const navParts: LibraryTemplateNode[] = [
   navButton("plus", "zoomIn", "plus"),
   navButton("addTask", "addTask", undefined, "addTask"),
 ];
-export const GANTT_ROOT_PARTS = [
+const GANTT_ROOT_PARTS = [
   {
     id: GANTT_ROOT_TEMPLATE,
     definitionId: "lib:definition:type-Gantt",
@@ -240,7 +236,7 @@ export const GANTT_ROOT_PARTS = [
     children: [
       GANTT_NAV_TEMPLATE,
       `${GANTT_ROOT_TEMPLATE}__table`,
-      `${GANTT_ROOT_TEMPLATE}__task-editor`,
+      ganttEditorSlot.id,
     ],
     slot: { name: "Parts", required: false },
   },
@@ -313,7 +309,7 @@ export const GANTT_TEMPLATES: readonly LibraryTemplateNode[] = [
   ...GANTT_ROOT_PARTS,
   ...navParts,
   ...ganttDialogParts,
-  ganttEditorSlot(GANTT_ROOT_TEMPLATE),
+  ganttEditorSlot,
   {
     ...part("", "Table", { selectionMode: "none" }, [
       "header",

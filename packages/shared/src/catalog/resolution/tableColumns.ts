@@ -332,6 +332,11 @@ export function catalogTableColumnsNow(
   };
 }
 
+/** A bound Gantt's axis by the rows it reads (`catalogProjectTableColumns` — the window's moves). */
+const TIMELINE_SOURCES = new WeakMap<
+  object,
+  { signature: string; source: TimelineTableSource; axis: string }
+>();
 /**
  * A resolved Table with its columns projected (the file's head). `typeOf` names a node's type;
  * the same node comes back when it is no Table with a header.
@@ -340,11 +345,6 @@ export function catalogTableColumnsNow(
  * instance's first child, of the same type): a Column · Row · Cell is read and written at its
  * innermost layer, and a prop written on it is written on every layer.
  */
-/** A bound Gantt's axis by the rows it reads (`catalogProjectTableColumns` — the window's moves). */
-const TIMELINE_SOURCES = new WeakMap<
-  object,
-  { signature: string; source: TimelineTableSource; axis: string }
->();
 export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
   table: T,
   typeOf: (node: T) => string,
@@ -574,16 +574,10 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
   //  move reads it again — the rows the axis reads are every row shown, `ganttAxisRows`.)
   const signature =
     boundRows && axisPlace >= 0
-      ? JSON.stringify([
-          ganttAxis,
-          keys,
-          state?.timeline,
-          state?.expandedKeys,
-        ])
+      ? JSON.stringify([ganttAxis, keys, state?.timeline, state?.expandedKeys])
       : undefined;
   const held =
-    signature &&
-    TIMELINE_SOURCES.get(boundRows!.shown)?.signature === signature
+    signature && TIMELINE_SOURCES.get(boundRows!.shown)?.signature === signature
       ? TIMELINE_SOURCES.get(boundRows!.shown)
       : undefined;
   const source =

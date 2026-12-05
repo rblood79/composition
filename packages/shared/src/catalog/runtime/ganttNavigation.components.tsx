@@ -1,21 +1,11 @@
-import {
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  type ReactElement,
-  type ReactNode,
-} from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import { DEFAULT_SLOT } from "react-aria-components";
 import type { CatalogDomRuntime } from "./domBinding.runtime";
-import type {
-  CatalogCompositionRoot,
-  CatalogConsumerNode,
-} from "./compositionRoot";
+import type { CatalogCompositionRoot } from "./compositionRoot";
 import { useGanttScene } from "./useGanttScene";
 import { changeGanttView } from "./ganttNavigationState";
 import { writeGanttView } from "./ganttViewChange";
 import type { TableTimelineState } from "./tableState";
-import { GanttAddTaskOrigin } from "./ganttAddTaskOrigin.components";
 import { GANTT_SLOT_DEFAULTS, type GanttSlotStore } from "./ganttSlots";
 
 /**
@@ -100,56 +90,4 @@ export default function GanttSlotsController({
 }
 
 /** The add-task part (332's dialog opener): its DialogTrigger with the dialog the scene lists. */
-export function GanttAddTaskPart({
-  root,
-  owner,
-  runtime,
-  node,
-  element,
-}: {
-  root: CatalogCompositionRoot;
-  owner: string;
-  runtime: CatalogDomRuntime;
-  node: CatalogConsumerNode;
-  element: ReactElement;
-}) {
-  return (
-    <WithScene root={root} owner={owner} runtime={runtime} live={false}>
-      {(now) => (
-        <GanttAddTaskOrigin
-          root={root}
-          owner={owner}
-          runtime={runtime}
-          scene={now}
-          node={node}
-          element={element}
-        />
-      )}
-    </WithScene>
-  );
-}
-
-/** A Gantt part that reads the scene itself (`live` false = the record's view). */
-function WithScene({
-  root,
-  owner,
-  runtime,
-  live = true,
-  children,
-}: {
-  root: CatalogCompositionRoot;
-  owner: string;
-  runtime: CatalogDomRuntime;
-  live?: boolean;
-  children: (scene: NonNullable<ReturnType<typeof useGanttScene>>) => ReactNode;
-}) {
-  // (The add-task dialog's parent choices: every row — the record's view is laid out once.)
-  const scene = useGanttScene(
-    root,
-    owner,
-    runtime,
-    live,
-    live ? "drawn" : "all",
-  );
-  return scene ? children(scene) : null;
-}
+export { GanttAddTaskOrigin as GanttAddTaskPart } from "./ganttAddTaskOrigin.components";

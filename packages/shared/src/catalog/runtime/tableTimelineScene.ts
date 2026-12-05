@@ -348,7 +348,6 @@ function layout(
   };
 }
 
-/** 표마다 한 번 계산한다. DOM의 가변 열 너비와 Canvas의 px 사각형은 같은 비율을 사용한다. */
 /**
  * ADR-334 Phase 4 — the tracks a scene lays out (`tableTimelineScene`'s `drawn`): the record's
  * source holds every row shown, so a window move leaves the Table record as it is; a pan · zoom
@@ -408,9 +407,22 @@ function drawnSource(
   if (!byDrawn) drawnSources.set(source, (byDrawn = new WeakMap()));
   const held = byDrawn.get(drawn);
   if (held) return held;
+  if (!drawn.length) {
+    // (`GANTT_VIEW_ONLY` — the view without tracks: no row, so no link index.)
+    const empty: TimelineTableSource = {
+      ...source,
+      rows: [],
+      summaryRows: undefined,
+    };
+    byDrawn.set(drawn, empty);
+    return empty;
+  }
   const shown = new Set(drawn);
-  const visible = source.rows.filter((track) => shown.has(track.key));
   const index = linkIndexOf(source);
+  const visible = drawn.flatMap((key) => {
+    const place = index.place.get(key);
+    return place === undefined ? [] : [source.rows[place]!];
+  });
   const events = new Set<string>();
   const peers = new Set<string>();
   for (const track of visible)
@@ -469,6 +481,7 @@ function drawnSource(
   return result;
 }
 
+/** 표마다 한 번 계산한다. DOM의 가변 열 너비와 Canvas의 px 사각형은 같은 비율을 사용한다. */
 export function tableTimelineScene(
   props: Readonly<Record<string, unknown>>,
   locale = globalThis.navigator?.language || "en-US",

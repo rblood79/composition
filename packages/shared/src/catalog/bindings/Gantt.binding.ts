@@ -1,5 +1,10 @@
 import type { PrimitiveBinding } from "../types";
-import { GANTT_FEATURES, TABLE_TIMELINE_SCALES } from "../runtime/tableState";
+import {
+  GANTT_BAR_LABELS,
+  GANTT_FEATURES,
+  GANTT_TIMELINE_LINES,
+  TABLE_TIMELINE_SCALES,
+} from "../runtime/tableState";
 
 const options = (values: readonly string[]) =>
   values.map((value) => ({ value, label: value }));
@@ -98,14 +103,14 @@ export const ganttBinding: PrimitiveBinding = {
         label: "Bar label",
         section: "appearance",
         default: "auto",
-        options: options(["inside", "outside", "auto"]),
+        options: options(GANTT_BAR_LABELS),
       },
       timelineLines: {
         kind: "enum",
         label: "Grid lines",
         section: "appearance",
         default: "vertical",
-        options: options(["vertical", "both", "none"]),
+        options: options(GANTT_TIMELINE_LINES),
       },
       // (One field for the 16 feature switches — 사용자 결정 4 「묶음 칸 하나」.)
       hiddenFeatures: {

@@ -2,11 +2,11 @@ import type { CatalogCompositionRoot } from "./compositionRoot";
 import type { CatalogDomRuntime } from "./domBinding.runtime";
 import type { TableTimelineState } from "./tableState";
 import {
-  ganttEdits,
   ganttEventOwner,
+  ganttSceneNow,
   type GanttScene,
 } from "./tableTimelineEditing";
-import { GANTT_VIEW_ONLY, tableTimelineScene } from "./tableTimelineScene";
+import { GANTT_VIEW_ONLY } from "./tableTimelineScene";
 
 /**
  * ADR-334 Phase 4 — a user's view change on a running Gantt (its toolbar, its axis wheel): written
@@ -26,16 +26,8 @@ export function writeGanttView(
   if (!tables) return;
   tables.setTableState(owner, { timeline: view });
   const gantt = ganttEventOwner(root, owner);
-  const table = root.domInputs.get(owner);
-  if (!before || gantt === owner || !table) return;
-  const after = tableTimelineScene(
-    table.props,
-    root.environmentLocale,
-    Date.now(),
-    ganttEdits(runtime, owner),
-    tables.tableState(owner).timeline,
-    GANTT_VIEW_ONLY,
-  );
+  if (!before || gantt === owner) return;
+  const after = ganttSceneNow(root, owner, runtime, undefined, GANTT_VIEW_ONLY);
   if (!after) return;
   const handlers = runtime!.handlersOf(gantt) as {
     onScaleChange?: (scale: string) => void;

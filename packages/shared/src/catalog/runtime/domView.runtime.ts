@@ -1,7 +1,10 @@
 import type { CatalogToastPlacement } from "../document/types";
 import type { CatalogToastOptions } from "../../interactions/interactionRule.types";
 
-import { CatalogPreviewInteractions } from "./catalogPreviewInteractions";
+import {
+  CatalogPreviewInteractions,
+  GANTT_VIEW_PROPS,
+} from "./catalogPreviewInteractions";
 
 import { CatalogPreviewSession } from "./catalogPreviewSession";
 
@@ -130,7 +133,7 @@ export function catalogPreviewRuntime(
       session.rememberRuntimeProps(id, patch),
     tableColumnState: {
       read: (id, prop) =>
-        prop === "scale" || prop === "referenceDate"
+        GANTT_VIEW_PROPS.includes(prop)
           ? session.tables.ganttView(id, prop)
           : prop === "visibleColumns"
             ? session.tables.tableVisibleColumns(id)
@@ -140,7 +143,7 @@ export function catalogPreviewRuntime(
                 session.tables.tableRowPinned(id))
               : session.tables.tableColumnFilterValue(id),
       write: (id, prop, value) => {
-        if (prop === "scale" || prop === "referenceDate")
+        if (GANTT_VIEW_PROPS.includes(prop))
           session.tables.setGanttView(id, prop, value);
         else if (prop === "visibleColumns")
           session.tables.showTableColumns(id, value);

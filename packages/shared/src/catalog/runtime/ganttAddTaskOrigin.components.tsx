@@ -26,25 +26,20 @@ import {
   canAddGanttTask,
   canParentGanttTask,
 } from "./ganttTaskCreation";
-import {
-  ganttBinding,
-  ganttColorWritable,
-  type GanttScene,
-} from "./tableTimelineEditing";
+import { ganttBinding, ganttColorWritable } from "./tableTimelineEditing";
+import { useGanttScene } from "./useGanttScene";
 
 /** The authored trigger owns focus and dismissal. A new draft captures the binding at open. */
 export function GanttAddTaskOrigin({
   root,
   owner,
   runtime,
-  scene,
   node,
   element,
 }: {
   root: CatalogCompositionRoot;
   owner: string;
   runtime: CatalogDomRuntime;
-  scene: GanttScene;
   node: CatalogConsumerNode;
   element: ReactElement;
 }) {
@@ -64,13 +59,22 @@ export function GanttAddTaskOrigin({
     rememberAuthored(authored);
     setOpen(authored);
   }
+  // (The record's view: closed, the trigger reads the axis settings only — open, the dialog's
+  //  parent choices are every row, laid out then.)
+  const scene = useGanttScene(
+    root,
+    owner,
+    runtime,
+    false,
+    open ? "all" : "none",
+  );
   useLayoutEffect(() => {
     if (open || !opener.current) return;
     const button = opener.current;
     if (button.isConnected) button.focus({ preventScroll: true });
     opener.current = null;
   }, [open]);
-  if (!canAddGanttTask(scene, binding)) return null;
+  if (!scene || !canAddGanttTask(scene, binding)) return null;
   const changeOpen = (value: boolean) => {
     if (value) {
       const trigger = document.querySelector<HTMLElement>(

@@ -40,11 +40,6 @@ export const ganttEdits = (
 ) => runtime?.overrideOf(owner)?.ganttEdits as GanttEdits | undefined;
 
 /**
- * The scene a running Gantt draws now (`useGanttScene`): the record's source at the axis view its
- * table state holds — a pan does not project the record again, so a bar it brought into view is
- * only in this one. An edit is checked against what is drawn.
- */
-/**
  * ADR-334 §6.1 — the When 「일정 변경」 is the Gantt's: a schedule written on its Table (the row
  * write's owner) is told to the Gantt root, once, after the write.
  */
@@ -56,11 +51,17 @@ export function ganttEventOwner(
   return parent?.ruleId === "Gantt" ? parent.id : table;
 }
 
+/**
+ * The scene a running Gantt draws now (`useGanttScene`): the record's source at the axis view its
+ * table state holds — a pan does not project the record again, so a bar it brought into view is
+ * only in this one. An edit is checked against what is drawn.
+ */
 export function ganttSceneNow(
   root: CatalogCompositionRoot,
   owner: string,
   runtime: CatalogDomRuntime | undefined,
   edits = ganttEdits(runtime, owner),
+  drawn?: readonly string[],
 ) {
   const table = root.domInputs.get(owner);
   return (
@@ -71,6 +72,7 @@ export function ganttSceneNow(
       Date.now(),
       edits,
       runtime?.schedule?.tables?.tableState(owner).timeline,
+      drawn,
     )
   );
 }

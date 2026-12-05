@@ -1,5 +1,7 @@
 import {
+  GANTT_BAR_LABELS,
   GANTT_FEATURES,
+  GANTT_TIMELINE_LINES,
   type GanttFeature,
   type GanttRowMove,
 } from "../runtime/tableState";
@@ -128,8 +130,6 @@ function summaryChildren(tasks: TimelineTask[], bound: TimelineBoundWindow) {
   return summaryRows.length ? { summaryRows } : undefined;
 }
 type Props = Readonly<Record<string, unknown>>;
-const GANTT_BAR_LABELS = ["inside", "outside", "auto"] as const;
-const GANTT_LINES = ["vertical", "both", "none"] as const;
 function ganttEnum<V extends string>(value: unknown, values: readonly V[]) {
   return values.find((item) => item === value);
 }
@@ -211,7 +211,8 @@ export function tableTimelineSource<T extends { readonly sourceId?: string }>(
       state?.zoom ?? Math.max(0.5, Math.min(3, Number(axis.defaultZoom) || 1)),
     barLabel: state?.barLabel ?? ganttEnum(axis.barLabel, GANTT_BAR_LABELS),
     timelineLines:
-      state?.timelineLines ?? ganttEnum(axis.timelineLines, GANTT_LINES),
+      state?.timelineLines ??
+      ganttEnum(axis.timelineLines, GANTT_TIMELINE_LINES),
     hidden: state?.hidden ?? ganttHidden(axis.hiddenFeatures),
     moves: state?.moves,
     treeWidth:

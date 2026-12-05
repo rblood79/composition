@@ -677,13 +677,14 @@ const LOADED_MULTIPLE_SELECTION_TYPES: ReadonlySet<string> = new Set([
 ]);
 
 /** ADR-315 증분 4d — the Do-written props that are the Table state's column slices. */
+/** ADR-334 Phase 4 — a Gantt root's state props: its Table state's `timeline` (scale · period). */
+export const GANTT_VIEW_PROPS: readonly string[] = ["scale", "referenceDate"];
 const TABLE_COLUMN_STATE_PROPS = {
   Table: ["visibleColumns"],
   Column: ["pinned", "filterValue"],
   // (ADR-315 Phase 5 증분 5f — a data row's pinned side: the Table state's `pinnedRows`.)
   Row: ["pinned"],
-  // (ADR-334 Phase 4 — a Gantt root's scale · period: its Table state's `timeline`.)
-  Gantt: ["scale", "referenceDate"],
+  Gantt: GANTT_VIEW_PROPS,
 } as const satisfies Record<string, readonly string[]>;
 const TABLE_COLUMN_STATE_KEYS: readonly string[] = [
   ...TABLE_COLUMN_STATE_PROPS.Table,

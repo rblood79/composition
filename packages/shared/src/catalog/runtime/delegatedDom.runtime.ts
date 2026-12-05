@@ -5886,24 +5886,21 @@ export function catalogStateSourceValue(
 ): unknown {
   const props = node.props;
   const type = catalogTypeName(root, node);
-  if (type === "EventCalendar") {
-    if (prop === "calendarView")
-      return eventCalendarSelectedView(
-        node,
-        (id) => root.domInputs.get(id),
-        (n) => root.typeOf(n),
-        runtimeOf,
-      ).view;
-    if (prop === "referenceDate")
-      return props.defaultDate || scheduleToday(props.timeZone);
-  }
+  if (type === "EventCalendar" && prop === "calendarView")
+    return eventCalendarSelectedView(
+      node,
+      (id) => root.domInputs.get(id),
+      (n) => root.typeOf(n),
+      runtimeOf,
+    ).view;
   // (ADR-334 Phase 4 — a Gantt's scale · period start at its root's start values; running, they
   //  are read from its Table's state — `CatalogTableController.ganttView`.)
-  if (type === "Gantt") {
-    if (prop === "scale") return props.defaultScale ?? "week";
-    if (prop === "referenceDate")
-      return props.defaultDate || scheduleToday(props.timeZone);
-  }
+  if (type === "Gantt" && prop === "scale") return props.defaultScale ?? "week";
+  if (
+    (type === "EventCalendar" || type === "Gantt") &&
+    prop === "referenceDate"
+  )
+    return props.defaultDate || scheduleToday(props.timeZone);
   // (ADR-284 Phase 6 — a state prop that reads a variable (「검색 추가」 · 「변수로 정하기」) is the
   //  variable's value: it beats the items' start selection — a RadioGroup's 「전체」 after a pick.)
   if (

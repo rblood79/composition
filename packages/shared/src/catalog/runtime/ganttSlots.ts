@@ -23,20 +23,24 @@ export interface GanttSlotValues {
   readonly select: { readonly slots: Readonly<Record<string, object>> };
 }
 
+/** The Gantt's slot names by context — the one list its provider and Properties' lookup read. */
+export const GANTT_SLOT_NAMES = {
+  Button: ["today", "previous", "next", "zoomOut", "zoomIn", "addTask"],
+  Heading: ["title"],
+  Select: ["scale"],
+} as const;
+
+const emptySlots = (names: readonly string[]) => ({
+  slots: Object.fromEntries([
+    [DEFAULT_SLOT, {}],
+    ...names.map((name) => [name, {}]),
+  ]) as Record<string, object>,
+});
+
 export const GANTT_SLOT_DEFAULTS: GanttSlotValues = {
-  button: {
-    slots: {
-      [DEFAULT_SLOT]: {},
-      today: {},
-      previous: {},
-      next: {},
-      zoomOut: {},
-      zoomIn: {},
-      addTask: {},
-    },
-  },
-  heading: { slots: { [DEFAULT_SLOT]: {}, title: {} } },
-  select: { slots: { [DEFAULT_SLOT]: {}, scale: {} } },
+  button: emptySlots(GANTT_SLOT_NAMES.Button),
+  heading: emptySlots(GANTT_SLOT_NAMES.Heading),
+  select: emptySlots(GANTT_SLOT_NAMES.Select),
 };
 
 export interface GanttSlotStore {

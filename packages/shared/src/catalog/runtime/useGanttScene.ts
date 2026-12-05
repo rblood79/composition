@@ -13,6 +13,13 @@ const none = () => () => {};
 /** The drawn rows are laid out in blocks of this many: a window move within one redraws nothing. */
 const DRAWN_BLOCK = 100;
 const DRAWN = new WeakMap<readonly string[], Map<string, readonly string[]>>();
+/** Block ranges kept per window keys: a scroll back to one of the last few reuses its list. */
+const DRAWN_KEPT = 4;
+// (By body record: every timeline cell of the window reads the same list — one scan per move.)
+const DRAWN_BY_BODY = new WeakMap<
+  CatalogConsumerNode,
+  readonly string[] | undefined
+>();
 /**
  * ADR-334 Phase 4 — the rows a virtual Table draws now (its body's row window), widened to whole
  * blocks of `DRAWN_BLOCK` rows of the window's keys, with its pinned rows. None = not windowed
@@ -25,6 +32,7 @@ function drawnRows(
 ): readonly string[] | undefined {
   const window = body?.rowWindow;
   if (!body || !window) return undefined;
+  if (DRAWN_BY_BODY.has(body)) return DRAWN_BY_BODY.get(body);
   const top = window.pinned?.top ?? 0;
   const bottom = window.keys.length - (window.pinned?.bottom ?? 0);
   let low = Infinity,
@@ -60,7 +68,9 @@ function drawnRows(
       ...window.keys.slice(bottom),
     ];
     byRange.set(range, keys);
+    if (byRange.size > DRAWN_KEPT) byRange.delete(byRange.keys().next().value!);
   }
+  DRAWN_BY_BODY.set(body, keys);
   return keys;
 }
 

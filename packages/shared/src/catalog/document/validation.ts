@@ -362,6 +362,19 @@ const placementFields = new Set([
 const idPattern =
   /^(project:(project|page|definition|definitionOverride|node|theme|token|stateVariable|interaction|asset|view):[A-Za-z0-9][A-Za-z0-9_-]*|lib:(definition|template|token):[A-Za-z0-9][A-Za-z0-9_-]*|data:(collection|field|endpoint|variable):[A-Za-z0-9][A-Za-z0-9_-]*)$/;
 
+/** A list's row display (ADR-310 Phase 7 — a node's, or a template position's: ADR-334). */
+function rowDisplay(value: unknown, at: string): void {
+  const display = object(value, at);
+  exact(display, ["mode", "size"], at);
+  const size = display.size as number | undefined;
+  if (
+    typeof display.mode !== "string" ||
+    !["more", "pages", "virtual"].includes(display.mode) ||
+    (size !== undefined &&
+      !(Number.isInteger(size) && size >= 1 && size <= 1000))
+  )
+    invalid("ROW_DISPLAY", at);
+}
 function invalid(code: string, at: string): never {
   throw new CatalogValidationError(code, at);
 }
@@ -2065,17 +2078,8 @@ export function validateCatalogEntry(value: unknown): CatalogEntry {
       presentWith(item.presentWith, "entry.presentWith");
       if (item.repeat !== undefined && item.repeat !== true)
         invalid("REPEAT_TRUE", "entry.repeat");
-      if (item.rowDisplay !== undefined) {
-        const display = object(item.rowDisplay, "entry.rowDisplay");
-        exact(display, ["mode", "size"], "entry.rowDisplay");
-        const size = display.size as number | undefined;
-        if (
-          !["more", "pages", "virtual"].includes(String(display.mode)) ||
-          (size !== undefined &&
-            !(Number.isInteger(size) && size >= 1 && size <= 1000))
-        )
-          invalid("ROW_DISPLAY", "entry.rowDisplay");
-      }
+      if (item.rowDisplay !== undefined)
+        rowDisplay(item.rowDisplay, "entry.rowDisplay");
       if (item.fixedPartOf !== undefined)
         id(item.fixedPartOf, "lib:template:", "entry.fixedPartOf");
       if (item.pagesOf !== undefined)
@@ -3148,12 +3152,8 @@ export function validateLibraryTemplate(value: unknown): LibraryTemplateNode {
     "library.template",
   );
   // (ADR-334 — a list position's row display, kept by its owned copy: the Gantt's Table is virtual.)
-  if (item.rowDisplay !== undefined) {
-    const display = object(item.rowDisplay, "library.template.rowDisplay");
-    exact(display, ["mode", "size"], "library.template.rowDisplay");
-    if (!["more", "pages", "virtual"].includes(display.mode as string))
-      invalid("ROW_DISPLAY", "library.template.rowDisplay");
-  }
+  if (item.rowDisplay !== undefined)
+    rowDisplay(item.rowDisplay, "library.template.rowDisplay");
   if (item.fixedPart !== undefined && item.fixedPart !== true)
     invalid("FIXED_PART_TRUE", "library.template.fixedPart");
   if (item.localizedProps !== undefined) {

@@ -2963,11 +2963,6 @@ export function resolveCatalogNode(
     const own = new Set(properties.map((property) => property.key));
     return keys.filter((key) => !own.has(key));
   };
-  /**
-   * An owner's `size` set on the child it propagates to (`CATALOG_SIZE_PROPAGATION` — RSP context:
-   * a group's size reaches its items, an item's its label). The owner wins over the child's own
-   * value, like the old `override: true` propagation; a size the child does not offer stays out.
-   */
   /** ADR-334 — the props of the Gantt a part sits straight in (its Toolbar · Table), if any. */
   const ganttParentProps = (
     parent: ParentContext | undefined,
@@ -2985,12 +2980,36 @@ export function resolveCatalogNode(
   ): boolean =>
     lookupDefinition(definitionId).name === "Toolbar" &&
     !!ganttParentProps(parent);
+  /**
+   * A vertical Gantt toolbar is as wide as its buttons — S2's vertical action group fills its
+   * buttons to the group's width, and the Gantt's stretch made each icon-only −·+ a square of the
+   * Gantt's width: Codex 종료 리뷰 2026-12-04. The toolbar has no width of its own — a horizontal
+   * one fills the Gantt by its stretch; a vertical one stands at its start. A width or self
+   * alignment the author writes stays. (Owned and template paths alike.)
+   */
+  const alignGanttToolbar = (
+    props: Props,
+    visual: Values,
+    layout: Record<string, string>,
+  ): void => {
+    if (
+      props.orientation === "vertical" &&
+      visual.width === undefined &&
+      layout.alignSelf === undefined
+    )
+      layout.alignSelf = "flex-start";
+  };
   /** Whether a context is inside a Gantt (its Table's cells read the Gantt's date roles). */
   const insideGantt = (context: ParentContext | undefined): boolean => {
     for (let at = context; at; at = at.parent)
       if (lookupDefinition(at.definitionId).name === "Gantt") return true;
     return false;
   };
+  /**
+   * An owner's `size` set on the child it propagates to (`CATALOG_SIZE_PROPAGATION` — RSP context:
+   * a group's size reaches its items, an item's its label). The owner wins over the child's own
+   * value, like the old `override: true` propagation; a size the child does not offer stays out.
+   */
   const applyOwnerSize = (
     definitionId: DefinitionId,
     props: Props,
@@ -3023,7 +3042,7 @@ export function resolveCatalogNode(
       CATALOG_SIZE_PASS_THROUGH.has(lookupDefinition(owner.definitionId).name)
     )
       owner = structuralParent(owner.parent);
-    // GanttNav의 작업 추가 버튼은 DialogTrigger 바로 안에서 같은 툴바 크기를 받는다.
+    // Gantt 툴바의 작업 추가 버튼은 DialogTrigger 바로 안에서 같은 툴바 크기를 받는다.
     if (
       owner &&
       lookupDefinition(owner.definitionId).name === "DialogTrigger" &&
@@ -3692,14 +3711,7 @@ export function resolveCatalogNode(
       applyLayoutWrites(layout, layer.layout);
       applyLayoutWrites(ownLayout, layer.layout);
     }
-    // (A vertical Gantt toolbar stands at the Gantt's start — the template-path rule below.)
-    if (
-      ownedGanttToolbar &&
-      props.orientation === "vertical" &&
-      visual.width === undefined &&
-      layout.alignSelf === undefined
-    )
-      layout.alignSelf = "flex-start";
+    if (ownedGanttToolbar) alignGanttToolbar(props, visual, layout);
     finishLineHeight(visual);
     const self: ParentContext = {
       definitionId: node.definitionId,
@@ -5070,18 +5082,7 @@ export function resolveCatalogNode(
     if (patch?.visual) applyWrites(visual, patch.visual);
     for (const layer of patchLayers)
       if (layer.visual) applyWrites(visual, layer.visual);
-    // (A vertical Gantt toolbar is as wide as its buttons — S2's vertical action group fills its
-    //  buttons to the group's width, and the Gantt's stretch made each icon-only −·+ a square of
-    //  the Gantt's width: Codex 종료 리뷰 2026-12-04. The toolbar has no width of its own — a
-    //  horizontal one fills the Gantt by its stretch; a vertical one stands at its start. A width
-    //  or self alignment the author writes stays.)
-    if (
-      ganttToolbar &&
-      props.orientation === "vertical" &&
-      visual.width === undefined &&
-      layout.alignSelf === undefined
-    )
-      layout.alignSelf = "flex-start";
+    if (ganttToolbar) alignGanttToolbar(props, visual, layout);
     finishLineHeight(visual);
     // This position's fills: a path patch's, else the owning instance's (template root), else the
     // template node's own — the output fields below and a nested instance's root read the same.

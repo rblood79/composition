@@ -50,10 +50,31 @@ export function ganttSlotOf(node: {
   return typeof slot === "string" ? slot : undefined;
 }
 
+/**
+ * ADR-334 — a Gantt's Table among its parts: the part whose `catalogTimelineSource` is set, on
+ * the Table instance or on its collapsed template root (the part's first child). `part` = the
+ * Gantt's child, `table` = the node holding the axis. Resolved nodes and DOM records alike.
+ */
+export function ganttAxisPart<T>(
+  parts: readonly T[],
+  propsOf: (node: T) => Readonly<Record<string, unknown>> | undefined,
+  firstChildOf: (node: T) => T | undefined,
+): { part: T; table: T } | undefined {
+  const timed = (node: T | undefined): node is T =>
+    node !== undefined &&
+    typeof propsOf(node)?.catalogTimelineSource === "string";
+  for (const part of parts) {
+    if (timed(part)) return { part, table: part };
+    const root = firstChildOf(part);
+    if (timed(root)) return { part, table: root };
+  }
+  return undefined;
+}
+
 /** The `addTask` button's DialogTrigger (the toolbar's add-task part — 332's dialog opener). */
-export function ganttAddTaskTrigger<
-  T extends { readonly props: Readonly<Record<string, unknown>> },
->(node: T, children: readonly T[]): boolean {
+export function ganttAddTaskTrigger(
+  children: readonly { readonly props: Readonly<Record<string, unknown>> }[],
+): boolean {
   return children.some((child) => ganttSlotOf(child) === "addTask");
 }
 
@@ -67,7 +88,7 @@ export function ganttAddTaskNode(
   reader: CatalogReader,
   node: ResolvedCatalogNode,
 ): boolean {
-  if (ganttAddTaskTrigger(node, node.children)) return true;
+  if (ganttAddTaskTrigger(node.children)) return true;
   // (Only a DialogTrigger can be it — every body's children are asked: no document reads for the rest.)
   if (node.definitionId !== "lib:definition:type-DialogTrigger") return false;
   const authored = (id: string) =>
@@ -101,16 +122,13 @@ export function projectGanttNav(
 ) {
   // (The Gantt's Table is an instance of its Table origin: the axis sits on the instance or on its
   //  collapsed template root.)
-  const tablePart = children.find(
-    (part) =>
-      typeof part.props.catalogTimelineSource === "string" ||
-      typeof part.children[0]?.props.catalogTimelineSource === "string",
+  const axis = ganttAxisPart(
+    children,
+    (node) => node.props,
+    (node) => node.children[0],
   );
-  const table =
-    tablePart &&
-    (typeof tablePart.props.catalogTimelineSource === "string"
-      ? tablePart
-      : tablePart.children[0]);
+  const tablePart = axis?.part;
+  const table = axis?.table;
   const locale = language || "en-US";
   const words = locale.startsWith("ko") ? ganttNavWords.ko : ganttNavWords.en;
   // (A Gantt whose time axis is gone — its timeline Column made a Text one — keeps the toolbar:

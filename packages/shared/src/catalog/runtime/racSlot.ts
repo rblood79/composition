@@ -13,6 +13,7 @@
  * table generated from the installed RAC's run (`catalogRacSlotProvider`).
  */
 import { DEFAULT_SLOT } from "react-aria-components";
+import { GANTT_SLOT_NAMES } from "./ganttSlots";
 import {
   RAC_SLOT_PROVIDERS,
   type RacSlotProvision,
@@ -133,12 +134,9 @@ const S2_SLOT_PROVIDERS: Readonly<
   },
   // ADR-334: the Gantt root gives its Toolbar's controls their values (EventCalendar's names).
   Gantt: {
-    Button: {
-      slots: ["today", "previous", "next", "zoomOut", "zoomIn", "addTask"],
-      hasDefault: true,
-    },
-    Heading: { slots: ["title"], hasDefault: true },
-    Select: { slots: ["scale"], hasDefault: true },
+    Button: { slots: GANTT_SLOT_NAMES.Button, hasDefault: true },
+    Heading: { slots: GANTT_SLOT_NAMES.Heading, hasDefault: true },
+    Select: { slots: GANTT_SLOT_NAMES.Select, hasDefault: true },
   },
   AvatarGroup: { Avatar: { plain: true } },
   ButtonGroup: { Button: { plain: true }, Link: { plain: true } },

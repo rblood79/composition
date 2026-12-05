@@ -54,6 +54,13 @@ export const GANTT_FEATURES = [
   "infinite",
 ] as const;
 export type GanttFeature = (typeof GANTT_FEATURES)[number];
+/** The Gantt's bar label places and grid lines (its root props and its view). */
+export const GANTT_BAR_LABELS = ["inside", "outside", "auto"] as const;
+export const GANTT_TIMELINE_LINES = ["vertical", "both", "none"] as const;
+const isOneOf = <V extends string>(
+  values: readonly V[],
+  value: unknown,
+): value is V => values.includes(value as V);
 export interface GanttRowMove {
   key: string;
   /** The row it lands beside — or, `into`, the group row it goes into. */
@@ -67,8 +74,8 @@ export interface TableTimelineState {
   hidden?: GanttFeature[];
   moves?: GanttRowMove[];
   treeWidth?: number;
-  barLabel?: "inside" | "outside" | "auto";
-  timelineLines?: "vertical" | "both" | "none";
+  barLabel?: (typeof GANTT_BAR_LABELS)[number];
+  timelineLines?: (typeof GANTT_TIMELINE_LINES)[number];
   anchor?: string;
   /** Elapsed milliseconds scrolled from the period start. */
   offset?: number;
@@ -408,14 +415,10 @@ function sliceOf(
         scale,
         start,
         end,
-        ...(value.barLabel === "inside" ||
-        value.barLabel === "outside" ||
-        value.barLabel === "auto"
+        ...(isOneOf(GANTT_BAR_LABELS, value.barLabel)
           ? { barLabel: value.barLabel }
           : {}),
-        ...(value.timelineLines === "vertical" ||
-        value.timelineLines === "both" ||
-        value.timelineLines === "none"
+        ...(isOneOf(GANTT_TIMELINE_LINES, value.timelineLines)
           ? { timelineLines: value.timelineLines }
           : {}),
         ...(typeof value.treeWidth === "number" &&

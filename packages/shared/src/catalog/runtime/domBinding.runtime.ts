@@ -1,7 +1,7 @@
 import { catalogForwardHandlers } from "./stateFrames.runtime";
 import { lazy, Suspense } from "react";
 import { timelineOwner } from "../resolution/tableTimelineSource";
-import { ganttAddTaskTrigger } from "../resolution/ganttGroup";
+import { ganttAddTaskTrigger, ganttAxisPart } from "../resolution/ganttGroup";
 import { CatalogGanttSlots, ganttSlotStore } from "./ganttSlots";
 import { catalogS2RacProps } from "../bindings/s2RacProps";
 import {
@@ -6388,17 +6388,13 @@ export function renderNode(
   // add-task DialogTrigger its dialog (332's part control).
   if (node.ruleId === "Gantt" && context.runtime) {
     const get = (id: string) => root.domInputs.get(id);
-    const part = node.children.find(
-      (id) =>
-        typeof get(id)?.props.catalogTimelineSource === "string" ||
-        typeof get(get(id)?.children[0] ?? "")?.props.catalogTimelineSource ===
-          "string",
+    const axis = ganttAxisPart(
+      node.children,
+      (id) => get(id)?.props,
+      (id) => get(id)?.children[0],
     );
-    const table =
-      part &&
-      (typeof get(part)?.props.catalogTimelineSource === "string"
-        ? part
-        : get(part)?.children[0]);
+    const part = axis?.part;
+    const table = axis?.table;
     // (Its parts keep their wrapper while the Gantt has no time axis — a Column made a Text one —
     //  so they keep their elements; only the controller needs the Table.)
     const runtime = context.runtime;
@@ -6408,10 +6404,7 @@ export function renderNode(
       controlPart: (record, element) =>
         table &&
         record.ruleId === "DialogTrigger" &&
-        ganttAddTaskTrigger(
-          record,
-          record.children.flatMap((id) => get(id) ?? []),
-        )
+        ganttAddTaskTrigger(record.children.flatMap((id) => get(id) ?? []))
           ? createElement(
               Suspense,
               { fallback: element },

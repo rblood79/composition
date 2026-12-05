@@ -5,7 +5,7 @@ import {
   GANTT_EDITOR_TEMPLATE,
 } from "./dialogIdentity";
 import { buttonGroupFill } from "./fixedTemplateParts";
-import { GANTT_NAV_TEMPLATE } from "./ganttIdentity";
+import { GANTT_NAV_TEMPLATE, GANTT_ROOT_TEMPLATE } from "./ganttIdentity";
 import { ganttDialogWords } from "./ganttDialogLabels";
 import type {
   LibraryTemplateId,
@@ -147,16 +147,15 @@ function taskForm(
 const create: LibraryTemplateId = GANTT_CREATE_TEMPLATE;
 const modal: LibraryTemplateId = GANTT_CREATE_MODAL_TEMPLATE;
 
-export function ganttEditorSlot(owner: LibraryTemplateId): LibraryTemplateNode {
-  return {
-    id: `${owner}__task-editor`,
-    definitionId: ganttEditorId,
-    children: [],
-    props: {},
-    visual: {},
-    fixedPart: true,
-  };
-}
+/** The Gantt root's task-editor place (its `presentWith: "timelineColumn"` part). */
+export const ganttEditorSlot: LibraryTemplateNode = {
+  id: `${GANTT_ROOT_TEMPLATE}__task-editor`,
+  definitionId: ganttEditorId,
+  children: [],
+  props: {},
+  visual: {},
+  fixedPart: true,
+};
 
 export const ganttDialogParts: LibraryTemplateNode[] = [
   {

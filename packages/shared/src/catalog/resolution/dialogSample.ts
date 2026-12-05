@@ -20,7 +20,7 @@ import {
   GANTT_EDITOR_TEMPLATE,
 } from "../document/dialogIdentity";
 import { catalogGanttTableOf } from "../document/ganttIdentity";
-import { ganttAddTaskNode } from "./ganttGroup";
+import { ganttAddTaskNode, ganttAxisPart } from "./ganttGroup";
 import { ganttWords } from "../document/ganttLabels";
 import { canParentGanttTask } from "../runtime/ganttTaskCreation";
 import { catalogBindingValue } from "../runtime/dataBinding";
@@ -461,23 +461,24 @@ export function projectDialogSample(
        * add-task trigger stands in the toolbar): read it from the Gantt's drawn record then.
        */
       const ganttScene = () => {
-        const timed = (part: { props: Readonly<Record<string, unknown>> }) =>
-          typeof part.props.catalogTimelineSource === "string";
         const path = body.instancePath.join("/");
         let drawn =
           lookup(`${path}::${body.sourceId}`) ?? lookup(`${path}::${owner.id}`);
         while (drawn && drawn.ruleId !== "Gantt")
           drawn = lookup(drawn.parentId);
+        const drawnAxis =
+          drawn &&
+          ganttAxisPart(
+            drawn.children,
+            (id) => lookup(id)?.props,
+            (id) => lookup(id)?.children[0],
+          );
         const table =
-          body.children
-            .flatMap((part) => [part, ...part.children.slice(0, 1)])
-            .find(timed) ??
-          drawn?.children
-            .map(lookup)
-            .flatMap((part) =>
-              part ? [part, ...part.children.slice(0, 1).map(lookup)] : [],
-            )
-            .find((part) => !!part && timed(part));
+          ganttAxisPart(
+            body.children,
+            (node) => node.props,
+            (node) => node.children[0],
+          )?.table ?? (drawnAxis ? lookup(drawnAxis.table) : undefined);
         return (
           table &&
           tableTimelineScene(
