@@ -7,6 +7,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [Gantt — Parts 칸의 넣기 목록이 Gantt 와 이어지는 부품만] - 2026-12-05
+
+### Fixed
+
+- **Gantt 를 고르면 Design 패널 Parts 칸이 Library 전체 (Chart · Calendar … 104 개) 를 넣기 목록으로 보이던 것** (사용자 질문 「parts(slot) 는 전체 컴퍼넌트가 모두 추가되게 되어있는데 gantt에 slot 기능이 필요한것인가?」 → 「목록만 좁힘」): 이제 Toolbar 와 Gantt 루트의 RAC context 가 slot 이름으로 잇는 부품 — Heading · Button · ActionButton · Select — 다섯만 나온다.
+  - **Why**: `Parts` slot 은 남긴다 — 놓은 Gantt 가 Toolbar · Table · 작업 편집기를 자기 노드로 갖는 것이 이 slot 이고 (`ownSlotContents`), ADR-334 가 툴바 부품을 Gantt 안 어디로든 옮기고 작성자가 둔 Button 도 slot 이름으로 동작하게 정했다. 그 자리는 자유 내용이라 목록이 Library 전체였다.
+  - 목록 = 그 host 의 자기 그릇 (`SLOT_LINKED_PART_HOSTS` — `catalogRuntime/slots.ts`) + 루트가 주는 context 의 소비 type (`catalogRacSlotLinkedTypes` — `runtime/racSlot.ts`, Properties slot 예측 · Preview 가 읽는 같은 slot 표). Layers 끌어 넣기는 전처럼 열려 있다.
+  - 테스트: `adr256SlotInsertOptions` 「a Gantt's Parts slot lists …」 (놓은 Gantt 의 소유 부품 3 · 목록 5 · 다섯 모두 들어감 — 원복 RED). live (Chrome): Gantt 선택 → Parts 목록 Toolbar · Heading · Button · ActionButton · Select.
+
 ## [Gantt — 「Grid lines」 가 가로줄 (행 구분선) 까지 정한다] - 2026-12-05
 
 ### Fixed

@@ -272,4 +272,54 @@ describe("ADR-256 G1 — slot insert list = children kind", () => {
       undefined,
     );
   });
+
+  // 2026-12-05 user 「parts(slot) 는 전체 컴퍼넌트가 모두 추가되게 되어있는데 gantt에 slot 기능이
+  // 필요한것인가?」 → 「목록만 좁힘」: the Gantt's `Parts` slot stays (a placed Gantt owns its
+  // Toolbar · Table · editor, ADR-334 parts move anywhere in it), its list offers what the root's
+  // RAC contexts link — not the ~70 Library origins.
+  it("a Gantt's Parts slot lists its toolbar and the parts its contexts link", async () => {
+    const { workspace, graph } = await open();
+    const gantt = workspace.newId("node") as NodeId;
+    workspace.execute(
+      insertNodes({
+        parent: { kind: "node", id: BODY },
+        entries: [
+          {
+            kind: "node",
+            id: gantt,
+            definitionId:
+              "lib:definition:origin-component-gantt" as DefinitionId,
+            children: [],
+            props: {},
+            visual: {},
+            sizing: {},
+            descendantOverrides: [],
+          },
+        ],
+        rootIds: [gantt],
+        newId: workspace.newId,
+      }),
+    );
+    const target = { kind: "node" as const, id: gantt };
+    const position = catalogSlotPosition(graph, target);
+    expect(position?.slot.name).toBe("Parts");
+    // (Placed, it owns its parts — the slot is what makes them its nodes.)
+    expect(position?.fillIds?.length).toBe(3);
+    const options = catalogSlotInsertOptions(graph, target);
+    expect(
+      options.map((option) => definitionTypeName(graph, option.definitionId)),
+    ).toEqual(["Toolbar", "Heading", "Button", "ActionButton", "Select"]);
+    // Each one goes in (the list is checked like the insert).
+    for (const option of options)
+      workspace.execute(
+        catalogSlotCommands.fill(
+          catalogSlotTarget(graph, target)!,
+          option.definitionId as DefinitionId,
+          workspace.newId,
+        ),
+      );
+    expect(catalogSlotPosition(graph, target)?.fillIds).toHaveLength(
+      3 + options.length,
+    );
+  });
 });

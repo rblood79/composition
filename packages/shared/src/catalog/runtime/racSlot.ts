@@ -149,6 +149,23 @@ const RAC_PROVIDERS: Readonly<
   >
 > = RAC_SLOT_PROVIDERS;
 
+/**
+ * The catalog types a provider's contexts link by `slot` (the consumers of every context it
+ * provides — a Gantt's Button · ActionButton · Heading · Select), in the consumer table's order.
+ */
+export function catalogRacSlotLinkedTypes(provider: string): string[] {
+  const provided = {
+    ...RAC_PROVIDERS[PROVIDER_ALIAS[provider] ?? provider],
+    ...S2_SLOT_PROVIDERS[provider],
+  };
+  return Object.entries(CONSUMER_OF_TYPE)
+    .filter(([, key]) => {
+      const provision = provided[key];
+      return provision !== undefined && !provision.cleared;
+    })
+    .map(([type]) => type);
+}
+
 export function catalogRacSlotConsumer(
   type: string,
 ): CatalogSlotContextKey | undefined {

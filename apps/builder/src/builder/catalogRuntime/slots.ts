@@ -40,6 +40,7 @@ import type {
   NodeId,
 } from "../../../../../packages/shared/src/catalog/document/types";
 import { getPaletteItems } from "../panels/components/paletteItems";
+import { catalogRacSlotLinkedTypes } from "../../../../../packages/shared/src/catalog/runtime/racSlot";
 import { catalogBuiltinOrigins } from "./layouts";
 import { catalogPaletteDefinitionId } from "./paletteInsert";
 import { catalogTemplateNodeAt as templateNodeAt } from "./insertParent";
@@ -388,6 +389,17 @@ export const CATALOG_PART_INSERT_HOSTS: ReadonlySet<string> = new Set([
   "CalendarMonth",
 ]);
 
+/**
+ * A composite root whose parts are linked by RAC `slot` (ADR-334 — the Gantt gives its toolbar's
+ * controls their values through its contexts, wherever they sit in it): its slot lists its own
+ * containers here and the types its contexts link (`catalogRacSlotLinkedTypes`) — what works in it,
+ * not the ~70 Library origins (2026-12-05 user 「gantt에 slot 기능이 필요한것인가?」 → 「목록만
+ * 좁힘」). Its nesting stays open, like a group's.
+ */
+const SLOT_LINKED_PART_HOSTS: Readonly<Record<string, readonly string[]>> = {
+  Gantt: ["Toolbar"],
+};
+
 export function catalogSlotInsertOptions(
   graph: CatalogSlotReader,
   target: EditTarget,
@@ -445,10 +457,13 @@ export function catalogSlotInsertOptions(
   const wrapperGroup = Object.entries(GROUP_ITEMS_WRAPPER).find(
     ([, wrapper]) => wrapper === type,
   )?.[0];
+  const linkedHost = SLOT_LINKED_PART_HOSTS[type];
   const itemTypes = (
     kind.kind === "items"
       ? kind.items
-      : (GROUP_ITEM_TYPES[type] ?? GROUP_ITEM_TYPES[wrapperGroup ?? ""])
+      : linkedHost
+        ? [...linkedHost, ...catalogRacSlotLinkedTypes(type)]
+        : (GROUP_ITEM_TYPES[type] ?? GROUP_ITEM_TYPES[wrapperGroup ?? ""])
   )?.filter(
     // (ADR-318 Phase 6 — a Resizable Handle comes with its Panel, never alone.)
     (itemType) => itemType !== RESIZABLE_HANDLE_TYPE,
