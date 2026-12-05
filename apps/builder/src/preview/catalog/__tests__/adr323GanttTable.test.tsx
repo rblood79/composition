@@ -1,10 +1,13 @@
 import { catalogNamedAt } from "../../../builder/catalogRuntime/frameName";
+import { catalogOwnerDecidedProps } from "../../../../../../packages/shared/src/catalog/runtime/ownerDecidedProps";
 import { CATALOG_CELL_LINE_PROP } from "../../../../../../packages/shared/src/catalog/runtime/tableCellMerge";
 import { catalogItemInsertChoices } from "../../../builder/catalogRuntime/itemInsert";
 import { catalogRuleShapes } from "../../../builder/catalogRuntime/ruleShapes";
 import { tableTimelineShapes } from "../../../builder/catalogRuntime/tableTimelineShapes";
 import { catalogDerivedRestVisual } from "../../../../../../packages/shared/src/catalog/runtime/libraryVisual";
 import { setFields } from "../../../../../../packages/shared/src/catalog/commands/fields";
+import { createComponent } from "../../../../../../packages/shared/src/catalog/commands";
+import { detachInstances } from "../../../../../../packages/shared/src/catalog/commands/components";
 import { addRecord } from "../../../../../../packages/shared/src/catalog/commands/project";
 import { setLibraryDefault } from "../../../../../../packages/shared/src/catalog/commands/components";
 import {
@@ -2774,6 +2777,259 @@ it("GanttNav 의 Toolbar 속성 (size · orientation · density · quiet) 이 �
         ?.width,
     );
     act(() => h.workspace.setLibraryUnlocked(false));
+  } finally {
+    h.view.unmount();
+  }
+});
+
+it("Gantt 루트에 적은 Size · Density 가 툴바 (버튼 · Select) 와 표에 닿고, 적지 않으면 툴바 자기 값", async () => {
+  // 2026-12-05 live: 루트 Size XL 에 툴바 버튼 · Select 가 M (32px · 14px) 그대로 — ADR-334 「size · density —
+  // 루트의 값이 툴바와 표로 내려간다」 가 연결되지 않았다 (놓인 Gantt 는 접힌 context 라 owner 를 못 찾음).
+  const { h, id } = await openGantt(2, "authored");
+  try {
+    const graph = h.workspace.runtime.graph;
+    const ganttId = graph.ownerOf(id) as NodeId;
+    const group = graph.getEntry(ganttId);
+    if (group?.kind !== "node") throw Error("Missing Gantt");
+    const navId = nodeOwnedChildren(group)[0]!;
+    const toolbar = () =>
+      document.querySelector<HTMLElement>("[role=toolbar]")!;
+    const record = (el: Element) =>
+      h.workspace.root.canvasInputs.get(el.getAttribute("data-catalog-id")!);
+    const sizes = () => {
+      const buttons = ["Today", "Previous period", "Zoom in", "Add task"].map(
+        (name) => within(toolbar()).getByRole("button", { name }),
+      );
+      const trigger = toolbar().querySelector("button[data-picker]")!;
+      return [...buttons, trigger].flatMap((b) => [
+        b.getAttribute("data-size"),
+        record(b)?.props.size,
+      ]);
+    };
+    const table = () =>
+      document.querySelector<HTMLElement>("[role=treegrid], [role=grid]")!;
+    await within(document.body).findByRole("button", { name: "Add task" });
+    expect(new Set(sizes())).toEqual(new Set(["M"]));
+    // The toolbar's own Size, with nothing on the root: the toolbar's.
+    act(() => {
+      h.workspace.execute(
+        setFields({
+          targets: [{ kind: "node", id: navId }],
+          props: { size: { kind: "set", value: "L" } },
+        }),
+      );
+      h.flush();
+    });
+    await waitFor(() => expect(new Set(sizes())).toEqual(new Set(["L"])));
+    // The root's Size · Density: the toolbar's buttons · Select and the Table follow it.
+    act(() => {
+      h.workspace.execute(
+        setFields({
+          targets: [{ kind: "node", id: ganttId }],
+          props: {
+            size: { kind: "set", value: "XL" },
+            density: { kind: "set", value: "compact" },
+          },
+        }),
+      );
+      h.flush();
+    });
+    await waitFor(() => expect(new Set(sizes())).toEqual(new Set(["XL"])));
+    expect(toolbar().getAttribute("data-size")).toBe("XL");
+    expect(toolbar().getAttribute("data-density")).toBe("compact");
+    expect(record(table())?.props.density).toBe("compact");
+    // The Design panel: the toolbar's Size · Density and the Table's Density are the Gantt's.
+    const decided = (el: Element) =>
+      catalogOwnerDecidedProps(h.workspace.root, record(el)!);
+    expect(decided(toolbar())?.owner).toBe("Gantt");
+    expect([...decided(toolbar())!.keys].sort()).toEqual(["density", "size"]);
+    expect(decided(table())?.owner).toBe("Gantt");
+    expect([...decided(table())!.keys]).toEqual(["density"]);
+    const triggerId = toolbar()
+      .querySelector("button[data-picker]")!
+      .getAttribute("data-catalog-id")!;
+    expect(
+      h.workspace.root.getGeometry([triggerId]).get(triggerId)?.height,
+    ).toBe(48);
+    // Removed from the root, the toolbar's own value again.
+    act(() => {
+      h.workspace.execute(
+        setFields({
+          targets: [{ kind: "node", id: ganttId }],
+          props: { size: { kind: "remove" }, density: { kind: "remove" } },
+        }),
+      );
+      h.flush();
+    });
+    await waitFor(() => expect(new Set(sizes())).toEqual(new Set(["L"])));
+    expect(record(table())?.props.density).not.toBe("compact");
+    expect(decided(toolbar())?.keys.has("size")).not.toBe(true);
+    expect(decided(table())).toBeUndefined();
+  } finally {
+    h.view.unmount();
+  }
+});
+
+it("분리한 Gantt 에 적은 Size · Density 도 툴바와 표에 닿는다", async () => {
+  // Codex 종료 리뷰 2026-12-05: 분리한 Gantt 는 원본 instance 가 아니다 — 그 루트의 작성 키도 읽는다.
+  const { h, id } = await openGantt(2, "authored");
+  try {
+    const graph = h.workspace.runtime.graph;
+    const ganttId = graph.ownerOf(id) as NodeId;
+    act(() => {
+      h.workspace.execute(
+        detachInstances({ ids: [ganttId], newId: h.workspace.newId }),
+      );
+      h.flush();
+    });
+    const toolbar = () =>
+      document.querySelector<HTMLElement>("[role=toolbar]")!;
+    const table = () =>
+      document.querySelector<HTMLElement>("[role=treegrid], [role=grid]")!;
+    await waitFor(() => expect(toolbar()).toBeTruthy());
+    expect(toolbar().getAttribute("data-size")).toBe("M");
+    act(() => {
+      h.workspace.execute(
+        setFields({
+          targets: [{ kind: "node", id: ganttId }],
+          props: {
+            size: { kind: "set", value: "XL" },
+            density: { kind: "set", value: "compact" },
+          },
+        }),
+      );
+      h.flush();
+    });
+    await waitFor(() =>
+      expect(toolbar().getAttribute("data-size")).toBe("XL"),
+    );
+    expect(
+      within(toolbar())
+        .getByRole("button", { name: "Today" })
+        .getAttribute("data-size"),
+    ).toBe("XL");
+    expect(table().getAttribute("data-density")).toBe("compact");
+    // …and made into a component: the instance's written Size · Density, then the main's.
+    act(() => {
+      h.workspace.execute(
+        setFields({
+          targets: [{ kind: "node", id: ganttId }],
+          props: { size: { kind: "remove" }, density: { kind: "remove" } },
+        }),
+      );
+      h.workspace.execute(
+        createComponent({ id: ganttId, name: "Detached", newId: h.workspace.newId }),
+      );
+      h.flush();
+    });
+    const body = graph.getEntry("project:node:home-body" as NodeId);
+    if (body?.kind !== "node") throw Error("Missing body");
+    const instanceId = body.children.find((child) => {
+      const entry = graph.getEntry(child);
+      return entry?.kind === "node" && entry.definitionId.startsWith("project:");
+    }) as NodeId;
+    await waitFor(() => expect(toolbar().getAttribute("data-size")).toBe("M"));
+    act(() => {
+      h.workspace.execute(
+        setFields({
+          targets: [{ kind: "node", id: instanceId }],
+          props: {
+            size: { kind: "set", value: "L" },
+            density: { kind: "set", value: "compact" },
+          },
+        }),
+      );
+      h.flush();
+    });
+    await waitFor(() => expect(toolbar().getAttribute("data-size")).toBe("L"));
+    expect(table().getAttribute("data-density")).toBe("compact");
+    const instance = graph.getEntry(instanceId);
+    if (instance?.kind !== "node") throw Error("Missing instance");
+    const main = (
+      graph.getEntry(instance.definitionId) as { templateRootId: NodeId }
+    ).templateRootId;
+    act(() => {
+      h.workspace.execute(
+        setFields({
+          targets: [{ kind: "node", id: instanceId }],
+          props: { size: { kind: "remove" }, density: { kind: "remove" } },
+        }),
+      );
+      h.workspace.execute(
+        setFields({
+          targets: [{ kind: "node", id: main }],
+          props: { size: { kind: "set", value: "XL" } },
+        }),
+      );
+      h.flush();
+    });
+    await waitFor(() => expect(toolbar().getAttribute("data-size")).toBe("XL"));
+  } finally {
+    h.view.unmount();
+  }
+});
+
+it("컴포넌트로 만든 Gantt 의 instance 에 적은 Size 도 툴바에 닿는다", async () => {
+  const { h, id } = await openGantt(2, "authored");
+  try {
+    const graph = h.workspace.runtime.graph;
+    const ganttId = graph.ownerOf(id) as NodeId;
+    act(() => {
+      h.workspace.execute(
+        createComponent({ id: ganttId, name: "My Gantt", newId: h.workspace.newId }),
+      );
+      h.flush();
+    });
+    const body = graph.getEntry("project:node:home-body" as NodeId);
+    if (body?.kind !== "node") throw Error("Missing body");
+    const instanceId = body.children.find((child) => {
+      const entry = graph.getEntry(child);
+      return entry?.kind === "node" && entry.definitionId.startsWith("project:");
+    }) as NodeId;
+    expect(instanceId).toBeDefined();
+    const toolbar = () =>
+      document.querySelector<HTMLElement>("[role=toolbar]")!;
+    await waitFor(() => expect(toolbar()).toBeTruthy());
+    expect(toolbar().getAttribute("data-size")).toBe("M");
+    act(() => {
+      h.workspace.execute(
+        setFields({
+          targets: [{ kind: "node", id: instanceId }],
+          props: { size: { kind: "set", value: "XL" } },
+        }),
+      );
+      h.flush();
+    });
+    await waitFor(() =>
+      expect(toolbar().getAttribute("data-size")).toBe("XL"),
+    );
+    expect(
+      within(toolbar())
+        .getByRole("button", { name: "Today" })
+        .getAttribute("data-size"),
+    ).toBe("XL");
+    // Written on the component's own Gantt (its main), with nothing on the instance: the main's.
+    const instance = graph.getEntry(instanceId);
+    if (instance?.kind !== "node") throw Error("Missing instance");
+    const main = (
+      graph.getEntry(instance.definitionId) as { templateRootId: NodeId }
+    ).templateRootId;
+    act(() => {
+      h.workspace.execute(
+        setFields({
+          targets: [{ kind: "node", id: instanceId }],
+          props: { size: { kind: "remove" } },
+        }),
+      );
+      h.workspace.execute(
+        setFields({
+          targets: [{ kind: "node", id: main }],
+          props: { size: { kind: "set", value: "L" } },
+        }),
+      );
+      h.flush();
+    });
+    await waitFor(() => expect(toolbar().getAttribute("data-size")).toBe("L"));
   } finally {
     h.view.unmount();
   }

@@ -197,6 +197,13 @@ export function catalogSizedChildTypes(
 }
 const GANTT_NAV_SIZED = [...CATALOG_SIZE_PROPAGATION.Toolbar!, "Select"];
 
+/**
+ * ADR-334 — the props of a Gantt's Toolbar · Table its root decided (the root's written Size ·
+ * Density — the resolver's `ganttWrittenProp`): an internal record value, read by the Design panel's
+ * owner notice (`catalogOwnerDecidedProps`).
+ */
+export const CATALOG_GANTT_DECIDED_PROP = "catalogGanttDecided";
+
 export const CATALOG_SIZE_PASS_THROUGH: ReadonlySet<string> = new Set([
   "Group",
   "frame",

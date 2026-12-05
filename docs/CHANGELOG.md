@@ -7,6 +7,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [Gantt — 루트의 Size · Density 가 툴바와 표에 닿음] - 2026-12-05
+
+### Fixed
+
+- **Gantt 를 고르고 Size · Density 를 바꿔도 툴바 버튼 · Time scale Select · 표가 그대로이던 것** (Canvas · Preview 둘 다 M · regular).
+  - **Why**: ADR-334 는 「size · density — 루트의 값이 툴바와 표로 내려간다」 로 정했지만 연결이 없었다. 크기 전달은 가까운 구조 부모를 owner 로 찾는데, 놓인 Gantt 는 원본 instance 라 그 context 가 접혀 있어 걸음에서 빠졌다.
+  - 루트에 **적은** Size · Density 만 툴바 (와 그 안 버튼 · Select) 의 Size · Density, 표의 Density 가 된다 (`resolver.ts` `ganttWrittenProp` — 놓인 노드 · 분리한 Gantt · 컴포넌트 instance · 컴포넌트 원본 (분리한 Gantt 로 만든 것 포함) 의 작성 키, Library 원본의 기본값은 세지 않는다). 적지 않으면 툴바 자기 값 그대로. Size 는 표 글자를 바꾸지 않는다 (S2 Table 에 크기 축이 없다).
+  - 루트가 정한 동안 Design 패널의 툴바 · 표에는 그 칸이 나오지 않는다 (`ownerDecidedProps.ts` — record 의 내부 값 `catalogGanttDecided`, DOM 속성으로 나가지 않음).
+  - 테스트: `adr323GanttTable` 「Gantt 루트에 적은 Size · Density …」 · 「분리한 Gantt 에 적은 Size · Density 도 …」 (Codex 종료 리뷰) · 「컴포넌트로 만든 Gantt 의 instance 에 적은 Size 도 툴바에 닿는다」 (원복 RED — resolver · template 경로 · 패널 각각) · G3 Gantt parity 9. live (Chrome): 루트 XL · compact → Canvas 툴바 record XL · compact · ActionButton 6 개 XL, Preview 툴바 버튼 7 개 48px · 18px · `data-density=compact` · 새 속성 0 · 콘솔 경고 0, 툴바 선택 시 Size · Density 칸 없음 → 루트 값 지우면 다시 나옴.
+  - 남은 차이 (이번 변경 전부터): compact 표의 행 높이가 Canvas 33 · Preview 41 — 표에 직접 compact 를 적어도 같다.
+
 ## [Gantt — 머리글 둘째 줄 칸은 보기 끝에서도 단위 폭 그대로] - 2026-12-05
 
 ### Changed

@@ -1,5 +1,6 @@
 import { CATALOG_EMPHASIS_FROM_GROUP } from "../document/s2PropAlignment";
 import {
+  CATALOG_GANTT_DECIDED_PROP,
   CATALOG_SIZE_PASS_THROUGH,
   CATALOG_SIZE_PROPAGATION,
   CATALOG_SIZE_CONTEXT_OF,
@@ -87,6 +88,9 @@ export const CATALOG_OWNER_DECIDED_TYPES: ReadonlySet<string> = new Set([
   ...Object.values(CATALOG_SIZE_PROPAGATION).flat(),
   "ListBox",
   "ListBoxItem",
+  // (ADR-334: a Gantt's Toolbar · Table — the Size · Density written on the Gantt root.)
+  "Toolbar",
+  "Table",
   // (ADR-308: a standalone-capable item in a selection group — its Selected is the group's.)
   "Card",
   "ToggleButton",
@@ -118,6 +122,13 @@ export function catalogOwnerDecidedProps(
     owner ??= catalogTypeName(root, from);
     for (const key of list) keys.add(key);
   };
+
+  // ADR-334 — a Gantt's Toolbar · Table: the Size · Density written on the Gantt root are its.
+  const ganttDecided = node.props[CATALOG_GANTT_DECIDED_PROP];
+  if (Array.isArray(ganttDecided)) {
+    const gantt = ancestor("Gantt");
+    if (gantt) add(gantt, ganttDecided.map(String));
+  }
 
   const groupType = CATALOG_SIZE_CONTEXT_OF[type];
   // (An ActionButton in a Toolbar — the same S2 action group context, 2026-11-14.)

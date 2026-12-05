@@ -84,6 +84,7 @@ import { isInOwnCollection, isInOwnGroup } from "../document/collectionItems";
 import {
   CATALOG_SIZE_PASS_THROUGH,
   CATALOG_DENSITY_PROPAGATION_OWNER,
+  CATALOG_GANTT_DECIDED_PROP,
   catalogSizedChildTypes,
   CATALOG_OVERFLOW_MODE_OWNERS,
   CATALOG_SIZE_STEP,
@@ -1513,6 +1514,11 @@ type ParentContext = {
    * (the consumer tree collapses the two), so part rules read past it to the structural parent.
    */
   collapsed?: boolean;
+  /**
+   * ADR-334 — a Gantt root's written prop keys (its node's, not the origin's defaults): the root's
+   * Size · Density reach its Toolbar · Table only when written (`ganttWrittenProp`).
+   */
+  authored?: ReadonlySet<string>;
 };
 /** The nearest context that is an element of its own (collapsed composite instances skipped). */
 const structuralParent = (
@@ -2973,6 +2979,38 @@ export function resolveCatalogNode(
       if (lookupDefinition(at.definitionId).name === "Gantt") return at.props;
     return undefined;
   };
+  /**
+   * ADR-334 「size · density — 루트의 값이 툴바와 표로 내려간다」: the value of `key` the Gantt a part
+   * sits straight in has written (2026-12-05 — the root's Size reached nothing: a placed Gantt's
+   * context is collapsed, so the owner walk never found it). Unwritten, the part keeps its own.
+   */
+  const ganttWrittenProp = (
+    parent: ParentContext | undefined,
+    key: string,
+  ): unknown => {
+    // (The part's parent is the Gantt origin's template root; the placed node — a collapsed
+    //  context above it: the Gantt, or an instance of a component made from it — holds what was
+    //  written. The value reaches the root through the instance, so the root's is the one.)
+    // (Past the part's own instance layers first — a Table part is a Table origin instance.)
+    let gantt = parent;
+    while (gantt?.collapsed && lookupDefinition(gantt.definitionId).name !== "Gantt")
+      gantt = gantt.parent;
+    if (!gantt || lookupDefinition(gantt.definitionId).name !== "Gantt")
+      return undefined;
+    for (let at: ParentContext | undefined = gantt; at; at = at.parent) {
+      if (at.authored?.has(key)) return gantt.props[key];
+      if (at !== gantt && !at.collapsed) break;
+    }
+    return undefined;
+  };
+  /** The part's keys the Gantt root decided (the Design panel's owner notice reads them). */
+  const ganttDecided = (props: Props, key: string): void => {
+    const decided = props[CATALOG_GANTT_DECIDED_PROP];
+    props[CATALOG_GANTT_DECIDED_PROP] = [
+      ...(Array.isArray(decided) ? decided : []),
+      key,
+    ];
+  };
   /** A Toolbar straight in a Gantt — the Gantt's navigation (its controls are the Gantt's slots). */
   const isGanttToolbar = (
     definitionId: DefinitionId,
@@ -3016,6 +3054,15 @@ export function resolveCatalogNode(
     parent: ParentContext | undefined,
   ): void => {
     const definition = lookupDefinition(definitionId);
+    // (ADR-334 — a Gantt's toolbar takes the Size written on the Gantt root, over its own.)
+    if (definition.name === "Toolbar") {
+      const ganttSize = ganttWrittenProp(parent, "size");
+      if (typeof ganttSize === "string") {
+        props.size = ganttSize;
+        ganttDecided(props, "size");
+        return;
+      }
+    }
     // (A toggle takes its group's size wherever it sits in the group — the nearest group of its
     // type, as its values do: straight in the group, not only in its items box — Codex Round 21.)
     const groupType = CATALOG_SIZE_CONTEXT_OF[definition.name];
@@ -3087,6 +3134,15 @@ export function resolveCatalogNode(
     parent: ParentContext | undefined,
   ): void => {
     const definition = lookupDefinition(definitionId);
+    // (ADR-334 — a Gantt's Toolbar · Table take the Density written on the Gantt root.)
+    if (definition.name === "Toolbar" || definition.name === "Table") {
+      const ganttDensity = ganttWrittenProp(parent, "density");
+      if (typeof ganttDensity === "string") {
+        props.density = ganttDensity;
+        ganttDecided(props, "density");
+        return;
+      }
+    }
     const ownerType = CATALOG_DENSITY_PROPAGATION_OWNER[definition.name];
     if (!ownerType || definition.accepts.density !== "string") return;
     let owner = structuralParent(parent);
@@ -3717,6 +3773,17 @@ export function resolveCatalogNode(
       definitionId: node.definitionId,
       props,
       parent,
+      // (A placed instance's written keys, and a detached Gantt's — a Gantt's root reads them,
+      //  `ganttWrittenProp`.)
+      ...(lookupDefinition(node.definitionId).mode === "composite" ||
+      lookupDefinition(node.definitionId).name === "Gantt"
+        ? {
+            authored: new Set([
+              ...Object.keys(inherited?.props ?? {}),
+              ...Object.keys(node.props),
+            ]),
+          }
+        : {}),
     };
     const sizing: Record<string, number | null> = {};
     applyWrites(sizing, node.sizing);
@@ -5078,6 +5145,18 @@ export function resolveCatalogNode(
       props,
       parent,
       ...(nodeState ? { state: nodeState } : {}),
+      // (A component's own instance node — written in the project, not a library origin's
+      //  default — and the instance position's: a Gantt's root reads them, `ganttWrittenProp`.)
+      ...(definition.mode === "composite" || definition.name === "Gantt"
+        ? {
+            authored: new Set([
+              ...instanceAuthored,
+              ...(String(template.id).startsWith("project:")
+                ? Object.keys(template.props ?? {})
+                : []),
+            ]),
+          }
+        : {}),
     };
     if (patch?.visual) applyWrites(visual, patch.visual);
     for (const layer of patchLayers)
