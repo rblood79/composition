@@ -289,6 +289,21 @@ export function catalogRuleShapes(input: CatalogRuleShapeInput): Shape[] {
       height: 1,
       fill: resolveToken("{color.border}", input.theme ?? "light") as string,
     });
+    // (The start side's edge column: its end line in its last pixel, where its body cells draw
+    //  their pinned edge — the time axis right after it draws no start tick line,
+    //  `tableTimelineShapes.ts`.)
+    if (
+      input.node.props._pinnedEdge === true &&
+      input.node.props._pinned === "start"
+    )
+      base.push({
+        type: "rect",
+        x: input.rect.width - 1,
+        y: 0,
+        width: 1,
+        height: bottom,
+        fill: resolveToken("{color.border}", input.theme ?? "light") as string,
+      });
   }
   const shapes = [
     ...base,

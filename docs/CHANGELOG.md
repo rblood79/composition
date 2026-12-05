@@ -7,6 +7,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [Gantt — 작업 목록과 시간축 경계선이 머리글과 본문에서 같은 자리] - 2026-12-05
+
+### Fixed
+
+- **Task 머리글 칸과 그 아래 목록 칸의 세로 경계선이 1px 어긋나던 것** (사용자 지적 — Canvas · Preview 둘 다): 본문의 선은 고정한 작업 칸의 끝 선 (칸의 마지막 픽셀) 인데, 머리글의 선은 시간축 첫 눈금의 시작 선 (다음 열의 첫 픽셀) 이었다. 전에는 지운 손잡이 (`a838146dc`) 가 머리글 끝 선을 그렸다.
+  - **Why**: 목록 머리글은 칸 자신의 선을 지우고 (2026-12-04 `gantt-list-header`) 손잡이에 끝 선을 맡겼는데, 손잡이를 RAC ColumnResizer 로 바꾸며 그 선이 사라져 머리글에는 다음 열의 눈금 선만 남았다.
+  - 이제 시작 쪽 고정 경계 열 (본문 칸이 끝 선을 그리는 열 — 기본은 Task) 의 머리글 이름 칸이 끝 선을 그리고 (DOM `[data-gantt-list-header]` · Canvas `ruleShapes.ts`), 시간축이 그 열 바로 뒤일 때만 축 시작 (x 0) 의 머리글 눈금이 선을 그리지 않는다 (열 투영 `tableColumns.ts` 의 `catalogGanttAxisAfterEdge` → DOM `tableTimelineColumn.components.tsx` · Canvas `tableTimelineShapes.ts`). Start · End 를 표시해도 그 둘 사이에 머리글만의 선이 없고, Task 고정을 풀면 축 시작 눈금 선이 돌아온다.
+  - 테스트: `adr323GanttTable` 「Gantt 목록 · 시간축 경계선」 (기본 · Start · End 표시 · Task 고정 해제 — 원복 RED: 파일 4개 각각, 조건 4개 각각). live: Preview 머리글 · 본문 선 모두 x 200 (전 201 · 200), Canvas 76% 머리글 226–227 → 225–226 = 본문. G3 Gantt parity 9.
+
 ## [D3 static 색 — 하드코딩 리터럴을 상수 토큰으로] - 2026-12-05
 
 ### Changed

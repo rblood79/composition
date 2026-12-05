@@ -4219,6 +4219,11 @@ function ruleDom(
           paddingInline: "inherit",
           overflow: "hidden",
           borderBottom: "1px solid var(--border)",
+          // (The start side's edge column: its end line in its last pixel, where its body cells
+          //  draw their pinned edge — the time axis right after it draws no start tick line.)
+          ...(node.props._pinnedEdge === true && node.props._pinned === "start"
+            ? { borderInlineEnd: "1px solid var(--border)" }
+            : {}),
         },
       },
       ...content,
@@ -4265,6 +4270,7 @@ function ruleDom(
             runtime: context.runtime,
             part: node.props.catalogTimelinePart,
             header: type === "Column",
+            afterEdge: node.props.catalogGanttAxisAfterEdge === true,
           }),
         ),
       );

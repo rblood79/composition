@@ -104,12 +104,16 @@ export function tableTimelineShapes(
   }
   if (header) {
     const border = color("{color.border}");
+    const afterEdge = input.node.props.catalogGanttAxisAfterEdge === true;
     for (const [tier, group] of [scene.major, scene.minor].entries()) {
       if (!group.length) continue;
       const y = scene.major.length ? tier * tierHeight : 0;
       box(0, y + tierHeight - 1, width, 1, border);
       for (const tick of group) {
-        box(tick.x * width, y, 1, tierHeight - 1, border);
+        // (At the axis's start, right after the start side's edge column, the line is that
+        //  column's list header's — `ruleShapes.ts`.)
+        if (!(afterEdge && tick.x <= 0))
+          box(tick.x * width, y, 1, tierHeight - 1, border);
         shapes.push({
           type: "text",
           x: tick.x * width + metrics.tickInset,

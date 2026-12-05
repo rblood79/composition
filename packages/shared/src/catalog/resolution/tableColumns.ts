@@ -785,6 +785,17 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
         }
       : undefined;
 
+  // (A Gantt's time axis right after the start side's edge column: the line between them is that
+  //  column's — its list header draws it where its body cells draw their pinned edge, and the
+  //  axis's start tick draws none.)
+  const shownPlaces = places.filter((place) => !keptPlaces.has(place));
+  const beforeAxis = shownPlaces[shownPlaces.indexOf(axisPlace) - 1];
+  const axisAfterEdge =
+    axisPlace >= 0 &&
+    beforeAxis !== undefined &&
+    edges.has(beforeAxis) &&
+    sideOf.get(beforeAxis) === "start";
+
   const nextHeader = rebuilt(header, undefined, () =>
     (moved ? places : columns.map((_, index) => index)).map((place) =>
       rebuilt(columns[place]!, {
@@ -804,6 +815,7 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
         ...(place === axisPlace
           ? {
               catalogTimelinePart: "header",
+              ...(axisAfterEdge ? { catalogGanttAxisAfterEdge: true } : {}),
               ...(dayColumnMin
                 ? {
                     minWidth: Math.max(

@@ -1,6 +1,7 @@
 import { catalogNamedAt } from "../../../builder/catalogRuntime/frameName";
 import { catalogItemInsertChoices } from "../../../builder/catalogRuntime/itemInsert";
 import { catalogRuleShapes } from "../../../builder/catalogRuntime/ruleShapes";
+import { tableTimelineShapes } from "../../../builder/catalogRuntime/tableTimelineShapes";
 import { setFields } from "../../../../../../packages/shared/src/catalog/commands/fields";
 import { addRecord } from "../../../../../../packages/shared/src/catalog/commands/project";
 import { setLibraryDefault } from "../../../../../../packages/shared/src/catalog/commands/components";
@@ -1811,6 +1812,158 @@ describe("Gantt 목록 머리글", () => {
         h.flush();
       });
       expect(layoutOf().borderRight).toBe("0px");
+    } finally {
+      h.view.unmount();
+    }
+  });
+});
+
+describe("Gantt 목록 · 시간축 경계선", () => {
+  // 2026-12-05 (사용자 지적 「Task 머리글 칸과 그 아래 목록 칸이 세로로 1px 어긋난다」): the body's
+  // line is the pinned task cell's end edge (its last pixel); the header's was the time axis's first
+  // tick (the next column's first pixel). The list header now draws the end line in the same pixel,
+  // and a tick at the axis's start draws none — on both consumers. Only the start side's edge
+  // column (the one whose body cells draw the line) and the axis right after it: with Start · End
+  // shown, Start · End draw no end line and the axis's start tick keeps its line (Codex 2026-12-05).
+  it("목록 머리글이 끝 선을 그리고, 축 시작의 눈금은 선이 없다 (Canvas · Preview)", async () => {
+    const { h, table: tableRecord } = await openGantt(1);
+    try {
+      await h.view.findByRole("button", { name: /Release.*50%/ });
+      const label = h.view.container.querySelector<HTMLElement>(
+        "[data-gantt-list-header]",
+      )!;
+      expect(label.style.borderInlineEnd).toBe("1px solid var(--border)");
+      const ticks = () => [
+        ...h.view.container.querySelectorAll<HTMLElement>("[data-gantt-tick]"),
+      ];
+      const startTicks = () =>
+        ticks().filter((tick) => parseFloat(tick.style.left) <= 0);
+      expect(startTicks().length).toBeGreaterThan(0);
+      for (const tick of startTicks())
+        expect(tick.style.borderInlineStart).toBe("1px solid transparent");
+      const inside = ticks().filter((tick) => parseFloat(tick.style.left) > 0);
+      expect(inside.length).toBeGreaterThan(0);
+      for (const tick of inside)
+        expect(tick.style.borderInlineStart).toBe("1px solid var(--border)");
+
+      const w = h.workspace;
+      const records = [...w.root.canvasInputs.values()];
+      const listHeader = records.find(
+        (node) => node.props.catalogGanttListHeader === true,
+      )!;
+      const headerShapes = catalogRuleShapes({
+        node: listHeader,
+        type: "Column",
+        rule: w.runtime.graph.library.rules.get(listHeader.ruleId!)!,
+        rect: { width: 200, height: 64 },
+        authoredVisual: {},
+      });
+      expect(headerShapes).toContainEqual(
+        expect.objectContaining({
+          type: "rect",
+          x: 199,
+          y: 0,
+          width: 1,
+          height: 64,
+        }),
+      );
+      const axis = records.find(
+        (node) =>
+          node.ruleId === "Column" &&
+          node.props.catalogTimelinePart !== undefined,
+      )!;
+      const table = records.find(
+        (node) => typeof node.props.catalogTimelineSource === "string",
+      )!;
+      const lines = tableTimelineShapes(
+        {
+          node: axis,
+          type: "Column",
+          rule: w.runtime.graph.library.rules.get(axis.ruleId!)!,
+          rect: { width: 700, height: 64 },
+          authoredVisual: {},
+          paintProps: { table: table.props },
+        },
+        "sans-serif",
+        (ref) => ref,
+      ).filter(
+        (shape) =>
+          shape.type === "rect" &&
+          shape.width === 1 &&
+          Number(shape.height) > 1,
+      ) as { x: number }[];
+      expect(lines.length).toBeGreaterThan(0);
+      expect(lines.filter((shape) => shape.x <= 0)).toEqual([]);
+
+      // Start · End shown (after the axis — Task | Timeline | Start | End): only the task column,
+      // the start side's edge, draws the end line — none between Start and End (Codex 2026-12-05).
+      act(() => {
+        h.session.tables.setTableState(tableRecord().id, {
+          hiddenColumns: [],
+        });
+        h.flush();
+      });
+      const listLines = () =>
+        [
+          ...h.view.container.querySelectorAll<HTMLElement>(
+            "[data-gantt-list-header]",
+          ),
+        ].map((el) => el.style.borderInlineEnd);
+      await waitFor(() =>
+        expect(listLines()).toEqual(["1px solid var(--border)", "", ""]),
+      );
+      const shown = () => [...h.session.root!.domInputs.values()];
+      const lists = shown().filter(
+        (node) => node.props.catalogGanttListHeader === true,
+      );
+      for (const node of lists.filter((n) => n.props._pinnedEdge !== true))
+        expect(
+          catalogRuleShapes({
+            node,
+            type: "Column",
+            rule: w.runtime.graph.library.rules.get(listHeader.ruleId!)!,
+            rect: { width: 200, height: 64 },
+            authoredVisual: {},
+          }).filter((shape) => shape.type === "rect" && shape.x === 199),
+        ).toEqual([]);
+
+      // The task column unpinned: no edge — no end line, and the axis's start tick keeps its line.
+      act(() => {
+        h.session.tables.setTableState(tableRecord().id, {
+          pinnedColumns: { start: [], end: [] },
+        });
+        h.flush();
+      });
+      await waitFor(() => expect(listLines()).toEqual(["", "", ""]));
+      await waitFor(() => {
+        expect(startTicks().length).toBeGreaterThan(0);
+        for (const tick of startTicks())
+          expect(tick.style.borderInlineStart).toBe("1px solid var(--border)");
+      });
+      const freeAxis = shown().find(
+        (node) => node.props.catalogTimelinePart === "header",
+      )!;
+      expect(freeAxis.props.catalogGanttAxisAfterEdge).toBeUndefined();
+      expect(
+        tableTimelineShapes(
+          {
+            node: freeAxis,
+            type: "Column",
+            rule: w.runtime.graph.library.rules.get(axis.ruleId!)!,
+            rect: { width: 700, height: 64 },
+            authoredVisual: {},
+            paintProps: { table: table.props },
+          },
+          "sans-serif",
+          (ref) => ref,
+        ).filter(
+          (shape) =>
+            shape.type === "rect" &&
+            shape.width === 1 &&
+            Number(shape.height) > 1 &&
+            shape.x === 0,
+        ).length,
+      ).toBeGreaterThan(0);
     } finally {
       h.view.unmount();
     }

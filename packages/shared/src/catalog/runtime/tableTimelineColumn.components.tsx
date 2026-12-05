@@ -63,12 +63,15 @@ export default function TableTimelineColumn({
   part,
   header,
   runtime,
+  afterEdge = false,
 }: {
   root: CatalogCompositionRoot;
   owner: string;
   part: string;
   header: boolean;
   runtime?: CatalogDomRuntime;
+  /** Right after the start side's edge column — its list header draws the line between them. */
+  afterEdge?: boolean;
 }) {
   const words = useCatalogLocalized(ganttWords);
   const scene = useGanttScene(root, owner, runtime);
@@ -281,7 +284,12 @@ export default function TableTimelineColumn({
                       lineHeight: "1.1",
                       overflow: "hidden",
                       whiteSpace: "nowrap",
-                      borderInlineStart: "1px solid var(--border)",
+                      // (At the axis's start, right after the start side's edge column, the
+                      //  line is that column's — one pixel left, where its body cells draw it.)
+                      borderInlineStart:
+                        afterEdge && tick.x <= 0
+                          ? "1px solid transparent"
+                          : "1px solid var(--border)",
                       paddingInlineStart: metrics.tickInset - 1,
                       paddingInlineEnd: metrics.tickInset,
                     }}
