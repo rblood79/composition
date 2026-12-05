@@ -476,7 +476,6 @@ const GanttAddTaskPart = lazy(() =>
     default: module.GanttAddTaskPart,
   })),
 );
-const GanttSplitter = lazy(() => import("./ganttSplitter.components"));
 const GanttTreeRow = lazy(() => import("./ganttTreeRow.components"));
 const TableTimelineColumn = lazy(
   () => import("./tableTimelineColumn.components"),
@@ -4225,23 +4224,6 @@ function ruleDom(
       ...content,
     );
     content.splice(0, content.length, label);
-  }
-  if (node.props.catalogGanttSplitter && context.runtime) {
-    const owner = timelineOwner(node, domGet);
-    if (owner) {
-      style = { ...style, position: "relative" };
-      content.push(
-        createElement(
-          Suspense,
-          { key: "splitter", fallback: null },
-          createElement(GanttSplitter, {
-            root,
-            owner: owner.id,
-            runtime: context.runtime,
-          }),
-        ),
-      );
-    }
   }
   if (typeof node.props.catalogGanttTreeRow === "string" && context.runtime) {
     const owner = timelineOwner(node, domGet);

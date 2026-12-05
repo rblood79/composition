@@ -792,12 +792,14 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
         ...(axis && place !== axisPlace && !selection[place]
           ? { catalogGanttListHeader: true }
           : {}),
-        ...(axis && keys[place] === "task"
-          ? {
-              catalogGanttSplitter: true,
-              // (The view's — a splitter drag, else the Gantt root's 「List width」.)
-              ...(view?.treeWidth ? { width: view.treeWidth } : {}),
-            }
+        // (The Gantt root's 「List width」: the task Column's width — where its resize (RAC
+        //  `ColumnResizer`, the Column's `allowsResizing`) starts; the width a resize leaves is
+        //  the Table state's `columnWidths`, as any Table's.)
+        ...(axis &&
+        keys[place] === "task" &&
+        typeof ganttAxis!.defaultTreeWidth === "number" &&
+        ganttAxis!.defaultTreeWidth > 0
+          ? { width: ganttAxis!.defaultTreeWidth }
           : {}),
         ...(place === axisPlace
           ? {

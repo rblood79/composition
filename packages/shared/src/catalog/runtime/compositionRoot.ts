@@ -6308,6 +6308,13 @@ export class CatalogCompositionRoot {
       ...frame,
       ...thumb,
       ...chevron,
+      // (A Gantt's list column header holding a content wrapper — the Table's Column origin: its
+      //  label spans the header, centered — the DOM's `[data-gantt-list-header]` span.)
+      ...(record.derivedProps?.ganttListHeader !== undefined &&
+      record.children.length > 0 &&
+      !record.hidden
+        ? { display: "flex", alignItems: "center" }
+        : {}),
       ...(typeof record.derivedProps?._treeRow === "string" && !record.hidden
         ? (JSON.parse(record.derivedProps._treeRow) as Record<string, string>)
         : undefined),

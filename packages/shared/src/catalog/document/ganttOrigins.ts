@@ -354,15 +354,31 @@ export const GANTT_TEMPLATES: readonly LibraryTemplateNode[] = [
   part("col-selection", "Column", {}, ["select-all"]),
   selectionCheckbox("select-all"),
   ...columns.map(([key, label, width]) => ({
+    // (A data column is the Table's Column origin — its name Text and menu mark, as the palette
+    //  Table's: a column that resizes · hides has S2's column menu. The time axis is a bare Column.)
     ...part("col-" + key, "Column", {
       children: label,
       ...(key === "timeline" ? {} : { width }),
       ...(key === "start" || key === "end"
         ? { defaultHidden: true, allowsHiding: true }
         : {}),
-      ...(key === "task" ? { isRowHeader: true, defaultPinned: "start" } : {}),
+      // (The task list's width is the Table's column resize — RAC `ColumnResizer`, S2
+      //  `allowsResizing`: its start is the Gantt root's 「List width」, its least that field's.)
+      ...(key === "task"
+        ? {
+            isRowHeader: true,
+            defaultPinned: "start",
+            allowsResizing: true,
+            minWidth: 120,
+          }
+        : {}),
       ...(key === "timeline" ? { columnKind: "timeline" } : {}),
     }),
+    ...(key === "timeline"
+      ? {}
+      : {
+          definitionId: "lib:definition:origin-component-table-column" as const,
+        }),
     visual: { height: headerHeight },
   })),
   {

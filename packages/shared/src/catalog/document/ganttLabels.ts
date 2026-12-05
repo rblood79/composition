@@ -16,7 +16,6 @@ export const ganttWords = {
     none: "Hide grid lines",
     reset: "Reset view options",
 
-    treeWidth: "Resize task pane",
     settings: "Time axis",
     summary: "Summary progress",
     dependencies: "Dependency arrows",
@@ -58,7 +57,6 @@ export const ganttWords = {
     none: "격자선 숨기기",
     reset: "보기 옵션 초기화",
 
-    treeWidth: "작업 목록 너비",
     settings: "시간축",
     summary: "요약 진행률",
     dependencies: "의존선",

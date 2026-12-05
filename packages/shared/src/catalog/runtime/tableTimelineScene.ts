@@ -328,9 +328,6 @@ function layout(
       timelineLines: source.timelineLines ?? "vertical",
       scale,
       ...(source.hidden ? { hidden: source.hidden } : {}),
-      ...(source.treeWidth !== undefined
-        ? { treeWidth: source.treeWidth }
-        : {}),
       ...(source.moves ? { moves: source.moves } : {}),
       anchor: timelineDayText(anchor),
       start: timelineDayText(activeStart),

@@ -247,9 +247,14 @@ export const CATALOG_SCHEMA_VERSION = 1 as const;
  * 98 — ADR-334 Gantt 가 type 이다 (`Gantt` > Toolbar + Table): 원본 하나 · 축 속성은 루트
  *      (`defaultScale` · `defaultDate` …) · 툴바는 RAC slot 으로 잇는다. GanttNav · GanttView 정의와
  *      Column 의 축 속성 14 개는 없다. 옛 97 문서는 변환 없이 거절한다.
+ * 99 — Gantt 의 작업 목록 너비 = Table 의 열 크기 조절 (RAC `ColumnResizer` — 사용자 결정 2026-12-05):
+ *      Gantt 원본의 데이터 열 (Task · Start · End) 이 Table 의 Column 원본 instance 이고 Task 열이
+ *      `allowsResizing` · `minWidth` 를 갖는다. 직접 만든 손잡이와 표 상태 `timeline.treeWidth` 는 없다
+ *      — 옛 문서의 Gantt 는 열을 맨 Column 으로 갖고 있어 너비를 조절할 수 없게 된다. 옛 98 문서는
+ *      변환 없이 거절한다.
  * An earlier contract's document is refused, never re-mapped.
  */
-export const LIBRARY_CONTRACT_VERSION = 98 as const;
+export const LIBRARY_CONTRACT_VERSION = 99 as const;
 
 export type EntryKind =
   | "project"

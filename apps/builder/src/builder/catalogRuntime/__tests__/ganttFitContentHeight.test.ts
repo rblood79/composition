@@ -117,5 +117,22 @@ describe("Gantt group height", () => {
 
     workspace.execute(height(600));
     expect(box(table).height).toBeCloseTo(600 - box(nav).height, 4);
+
+    // The task Column is the Table's Column origin (its name wrapper — S2's column menu, since it
+    // resizes): the wrapper stands in the middle of the Gantt's tall header, as the DOM's
+    // `[data-gantt-list-header]` label.
+    const task = [...root.canvasInputs.values()].find(
+      (n) => root.typeOf(n) === "Column" && n.props.isRowHeader === true,
+    )!;
+    expect(task.props.allowsResizing).toBe(true);
+    const name = root.canvasInputs.get(task.children[0]!)!;
+    expect(root.typeOf(name)).toBe("frame");
+    const header = box(task.id);
+    const wrapper = box(name.id);
+    expect(header.height).toBeGreaterThan(wrapper.height * 2);
+    expect(wrapper.y + wrapper.height / 2).toBeCloseTo(
+      header.y + header.height / 2,
+      0,
+    );
   });
 });

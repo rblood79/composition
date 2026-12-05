@@ -73,7 +73,6 @@ export interface TableTimelineState {
   scale: (typeof TABLE_TIMELINE_SCALES)[number];
   hidden?: GanttFeature[];
   moves?: GanttRowMove[];
-  treeWidth?: number;
   barLabel?: (typeof GANTT_BAR_LABELS)[number];
   timelineLines?: (typeof GANTT_TIMELINE_LINES)[number];
   anchor?: string;
@@ -420,10 +419,6 @@ function sliceOf(
           : {}),
         ...(isOneOf(GANTT_TIMELINE_LINES, value.timelineLines)
           ? { timelineLines: value.timelineLines }
-          : {}),
-        ...(typeof value.treeWidth === "number" &&
-        Number.isFinite(value.treeWidth)
-          ? { treeWidth: Math.max(80, value.treeWidth) }
           : {}),
         ...(Array.isArray(hidden)
           ? { hidden: GANTT_FEATURES.filter((k) => hidden.includes(k)) }

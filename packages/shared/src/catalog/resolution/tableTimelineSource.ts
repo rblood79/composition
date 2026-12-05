@@ -41,7 +41,6 @@ export interface TimelineTableSource {
   offset?: number;
   snapUnits?: number;
   hidden?: import("../runtime/tableState").GanttFeature[];
-  treeWidth?: number;
   barLabel?: "inside" | "outside" | "auto";
   timelineLines?: "vertical" | "both" | "none";
   moves?: GanttRowMove[];
@@ -151,7 +150,6 @@ export type TimelineAxisView = Pick<
   | "timelineLines"
   | "hidden"
   | "moves"
-  | "treeWidth"
 >;
 /** A Gantt time axis without its view: the tasks and the Gantt root's settings. */
 export type TimelineAxisTasks = Omit<
@@ -271,11 +269,6 @@ export function tableTimelineView(
       ganttEnum(axis.timelineLines, GANTT_TIMELINE_LINES),
     hidden: state?.hidden ?? ganttHidden(axis.hiddenFeatures),
     moves: state?.moves,
-    treeWidth:
-      state?.treeWidth ??
-      (typeof axis.defaultTreeWidth === "number"
-        ? axis.defaultTreeWidth
-        : undefined),
   };
 }
 

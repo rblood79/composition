@@ -506,3 +506,14 @@ ADR-323 결정 5 (본문 Status · Decision 5 · 사용자 결정 표 5 행) 에
 - 단위 게이트 `adr323GanttTable.test.tsx` 「나무 폭 · 척도 쓰기는 시간축 작업을 다시 만들지 않고 view 만 바꾼다」 — 200 행 연결 Gantt 에 view 세 번 쓰기, 작업 글자 stringify 0. 원복 RED: signature 에 `state?.timeline` 을 되돌리면 3 (복원 cmp 일치).
 - live (Playwright Chrome · headless · CPU throttle 없음 · dev `localhost:5173`, 1,000 행 연결 Gantt) 14/14: Canvas 척도 쓰기 → view prop 만 바뀌고 작업 글자 그대로 · Canvas 의 바뀐 픽셀이 행 영역까지 (100 ~ 938 px). 원복 RED: `canvasBinding.ts` 의 view 비교를 빼면 툴바 띠 (100 ~ 107 px) 만 바뀐다. Preview splitter 끌기 20 번 · 척도 Select · 다음 / 이전 기간 — 보이는 행 막대 그대로, 작업 글자 stringify **HEAD 20 · 21 · 22 회 → 0 회** (같은 스크립트를 HEAD 소스로 돌린 대조).
 - 같은 live 에서 찾은 결함 (HEAD 도 같음) → 같은 날 고쳤다: Gantt 루트의 「List width」 (`defaultTreeWidth`) 가 작업 열 너비에 닿지 않았다 — Canvas 는 바뀐 픽셀 0, Preview 는 splitter 만 320 을 알리고 열은 200. 열 머리글 `width` 가 실행 중 상태만 읽었다 → view 의 `treeWidth` (`tableColumns.ts`). 단위 원복 RED · live 열 320 = splitter 320 · 끌기 240 = 열 240 · Canvas 다시 그림 (행 영역까지).
+
+### 작업 목록 손잡이 = RAC ColumnResizer (2026-12-05 — 사용자 결정)
+
+사용자 질문 「Task - Schedule 사이 resize 가 하드코딩인가」 → 「RAC 레퍼런스에 ColumnResizer 가 존재한다면 그것을 사용하는 것이 맞다」. `ganttSplitter.components.tsx` (2026-12-02 `17ef34307`, 결정 기록 없음) 는 최소 80 · 최대 표 − 100 · 화살표 16 · 폭 8 · 선 색을 코드에 적은 `button role="separator"` 였고 D1 예외 목록 밖이었다. Resizable 컴포넌트는 형제 상자 둘의 flex 몫을 나누는 것이라 한 표의 열 경계에는 맞지 않는다 (F4 — 시간축은 Table 의 열 하나).
+
+- **구조**: Gantt 원본의 데이터 열 = Table 의 Column 원본 instance (`origin-component-table-column` — 이름 frame + Text + 메뉴 표식), Task 열 `allowsResizing: true` · `minWidth: 120`. contract 98 → 99 — 이미 놓은 Gantt 의 열은 자기 노드 (옛 맨 Column) 로 남아 손잡이도 크기 조절도 없게 되므로 옛 문서는 변환 없이 거절한다 (처음엔 올리지 않았다가 Codex 종료 리뷰가 잡았다).
+- **상태**: `TableTimelineState.treeWidth` · view 의 `treeWidth` 삭제. 끈 너비 = Table 상태 `columnWidths` (ADR-315 Phase 4 의 길 그대로 — `resizeTableColumns`), 시작 너비 = 루트 `defaultTreeWidth` 를 Task 열 `width` 로 투영 (`tableColumns.ts`).
+- **Canvas**: S2 는 메뉴 버튼이 머리글 높이를 채운다. Gantt 머리글은 64 라 이름 frame 이 위에 붙었다 (15.5 ≠ 32) → 목록 머리글 (`ganttListHeader`) 이 자식을 가지면 엔진 입력에 flex · 가운데 (`compositionRoot.ts` — DOM 은 `[data-gantt-list-header]` span 이 가운데).
+- **없어진 것**: 더블클릭 되돌리기. 손잡이가 잡히는 폭은 머리글 안쪽 6 px 다 (머리글 `overflow: hidden` — 일반 Table 과 같다).
+- **확인**: 단위 원복 RED 2 (template 의 `allowsResizing` · Canvas 가운데 — 복원 cmp 일치) · shared 3,407 · Gantt · Table 관련 builder 14 파일 148 · G3 Gantt parity 9 · live 22/22 (끌기 · 메뉴 키보드 · 최소 120) · 1,000 행 스크롤 4/4 · lordhowe 6/6 · `adr334-gantt-live` 24 통과 + Code 보기 단언 1 (기존과 같은 스크립트 한계). Publish dev 서버가 꺼져 있어 Publish live 는 돌리지 않았다 (같은 shared runtime). 측정 조건: Playwright Chrome · headless · CPU throttle 없음 · dev `localhost:5173` — 다른 세션의 테스트로 부하 30 ~ 50.
+- **다른 문서**: ADR-335 breakdown 의 Gantt 줄이 `ganttSplitter` 파일과 `useGanttSplitter` 를 적고 있다 — 갱신이 필요하다 (이 작업에서는 고치지 않았다).

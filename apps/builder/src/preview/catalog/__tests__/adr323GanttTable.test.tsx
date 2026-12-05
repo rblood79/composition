@@ -473,7 +473,10 @@ describe("Collection에 연결한 Gantt", () => {
       });
       await waitFor(() => expect(h.view.getByRole("grid").tagName).toBe("DIV"));
       const grid = h.view.getByRole("grid");
-      expect(toolbar.parentElement).toBe(grid.parentElement);
+      // (The Table's box is RAC's resizable container — its task Column resizes.)
+      expect(toolbar.parentElement).toBe(
+        grid.closest(".react-aria-ResizableTableContainer")?.parentElement,
+      );
       expect(
         toolbar.compareDocumentPosition(grid) &
           Node.DOCUMENT_POSITION_FOLLOWING,
@@ -953,9 +956,9 @@ describe("Collection에 연결한 Gantt", () => {
     }
   }, 15000);
   // ADR-334 — the axis view is apart from its tasks (`catalogTimelineView`): a view write (the
-  // tree's width a splitter drag writes at each move, the scale) makes no task list again and
-  // writes no text of it again — the readers keep their parse.
-  it("나무 폭 · 척도 쓰기는 시간축 작업을 다시 만들지 않고 view 만 바꾼다", async () => {
+  // scale, the period) makes no task list again and writes no text of it again — the readers keep
+  // their parse.
+  it("척도 · 기간 쓰기는 시간축 작업을 다시 만들지 않고 view 만 바꾼다", async () => {
     const { h, table } = await openGantt(200);
     try {
       await h.view.findByRole("button", { name: /Release.*50%/ });
@@ -978,15 +981,15 @@ describe("Collection에 연결한 Gantt", () => {
         zoom: 1,
       };
       for (const next of [
-        { ...timeline, treeWidth: 240 },
-        { ...timeline, treeWidth: 260 },
-        { ...timeline, treeWidth: 260, scale: "month" as const },
+        { ...timeline, barLabel: "outside" as const },
+        { ...timeline, scale: "month" as const },
+        { ...timeline, scale: "month" as const, start: "2026-12-01" },
       ]) {
         act(() => h.session.tables.setTableState(id, { timeline: next }));
         await waitFor(() =>
           expect(catalogTimelineSourceOf(table().props)).toMatchObject({
-            treeWidth: next.treeWidth,
             scale: next.scale,
+            start: next.start,
           }),
         );
       }
@@ -997,15 +1000,37 @@ describe("Collection에 연결한 Gantt", () => {
       vi.restoreAllMocks();
     }
   }, 15000);
-  // The Gantt root's 「List width」 (`defaultTreeWidth`) is the task column's width on the Canvas and
-  // in the Preview — a splitter drag (the Table state's `treeWidth`) wins in the Preview.
-  it("목록 너비 (defaultTreeWidth) 가 Canvas · Preview 의 작업 열 너비이고, splitter 값이 이긴다", async () => {
+  // The task list's width is the Table's column resize (RAC `ColumnResizer` — the origin's task
+  // Column `allowsResizing`, the Table's Column origin with S2's column menu): the Gantt root's
+  // 「List width」 (`defaultTreeWidth`) is that Column's width on the Canvas and in the Preview, the
+  // width a resize leaves is the Table state's `columnWidths` — no Gantt handle, no Gantt state.
+  it("작업 열은 Table 의 열 크기 조절을 쓰고, 목록 너비 (defaultTreeWidth) 가 그 열의 너비다", async () => {
     const { h, table } = await openGantt(2);
     try {
       await h.view.findByRole("button", { name: /Release.*50%/ });
-      const splitterWidth = (records: Iterable<CatalogConsumerNode>) =>
-        [...records].find((record) => record.props.catalogGanttSplitter)?.props
-          .width;
+      const taskColumn = (records: Iterable<CatalogConsumerNode>) =>
+        [...records].find(
+          (record) => record.ruleId === "Column" && record.props.isRowHeader,
+        )!;
+      const drawn = taskColumn(h.session.root!.domInputs.values());
+      expect(drawn.props).toMatchObject({
+        allowsResizing: true,
+        minWidth: 120,
+        width: 200,
+      });
+      expect(h.view.container.querySelector("[role=separator]")).toBeNull();
+      expect(
+        h.view.container.querySelector(".react-aria-ResizableTableContainer"),
+      ).not.toBeNull();
+      expect(
+        h.view.container.querySelectorAll(".react-aria-ColumnResizer"),
+      ).toHaveLength(1);
+      // (S2 `ColumnWithMenu` — a column that resizes has its menu: the keyboard's way to resize.)
+      expect(
+        h.view.container.querySelector(
+          "[role=columnheader] .catalog-column-menu-button",
+        ),
+      ).not.toBeNull();
       const gantt = [...h.workspace.root.canvasInputs.values()].find(
         (record) => record.ruleId === "Gantt",
       )!;
@@ -1019,25 +1044,26 @@ describe("Collection에 연결한 Gantt", () => {
         h.flush();
       });
       await waitFor(() =>
-        expect(splitterWidth(h.session.root!.domInputs.values())).toBe(320),
+        expect(taskColumn(h.session.root!.domInputs.values()).props.width).toBe(
+          320,
+        ),
       );
-      expect(splitterWidth(h.workspace.root.canvasInputs.values())).toBe(320);
-      const timeline = h.session.tables.tableState(table().id).timeline;
+      expect(
+        taskColumn(h.workspace.root.canvasInputs.values()).props.width,
+      ).toBe(320);
+      // (A resize's width is the Table's — RAC's `onResizeEnd`, by the Column's RAC key.)
+      const racKey = String(
+        h.view.container
+          .querySelector("[role=columnheader][data-pinned]")
+          ?.getAttribute("data-key"),
+      );
       act(() =>
-        h.session.tables.setTableState(table().id, {
-          timeline: {
-            scale: "week",
-            start: "2026-11-22",
-            end: "2026-12-06",
-            zoom: 1,
-            ...timeline,
-            treeWidth: 260,
-          },
-        }),
+        h.session.tables.resizeTableColumns(table().id, { [racKey]: 260 }),
       );
-      await waitFor(() =>
-        expect(splitterWidth(h.session.root!.domInputs.values())).toBe(260),
-      );
+      expect(h.session.tables.tableColumnWidths(table().id)).toEqual({
+        [racKey]: 260,
+      });
+      expect(h.session.tables.tableState(table().id).timeline).toBeUndefined();
     } finally {
       h.view.unmount();
       vi.restoreAllMocks();

@@ -7,6 +7,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [Gantt — 작업 목록 너비 조절을 RAC ColumnResizer 로] - 2026-12-05
+
+### Changed
+
+- **Gantt 의 Task | Schedule 경계 손잡이가 Table 의 열 크기 조절이다** (사용자 결정 「RAC 레퍼런스에 ColumnResizer 가 있으면 그것을 사용」): 직접 만든 손잡이 (`role="separator"` 버튼 — 숫자 · 모양 · ARIA 를 코드에 적었고 D1 예외 목록에 없었다) 를 지우고, Gantt 원본의 Task 열이 S2 `allowsResizing` 을 갖는다 — 일반 Table 과 같은 RAC `ResizableTableContainer` · `ColumnResizer`.
+  - Task 머리글은 S2 `ColumnWithMenu` 모양이다 (「Task ⋮」 — 메뉴의 「Resize column」 이 키보드로 너비를 바꾸는 길). Gantt 원본의 데이터 열 (Task · Start · End) 은 Table 의 Column 원본 instance 다 (전에는 맨 Column — 메뉴가 붙는 열의 글자 여백이 0 이었다).
+  - 너비: 시작 = Gantt 의 「List width」 (없으면 열의 200), 최소 = 120 (List width 칸의 최소와 같다 — 전 손잡이는 80), 끈 뒤의 너비는 Table 상태 `columnWidths` (다른 Table 열과 같이 기억). 표 상태 `timeline.treeWidth` 는 없다.
+  - 없어진 것: 손잡이 더블클릭으로 기본 너비 되돌리기 (RAC 에 없다).
+  - **contract 98 → 99**: 이미 놓은 Gantt 는 열을 맨 Column 으로 갖고 있어 너비를 조절할 수 없게 되므로 옛 98 문서는 변환 없이 거절한다 (Codex 종료 리뷰 지적 — 저장소 관례대로).
+  - Canvas: Task 머리글의 이름 상자가 Gantt 의 높은 머리글 가운데에 선다 (DOM 의 `[data-gantt-list-header]` 와 같은 자리 — `compositionRoot.ts`).
+  - 위치: `document/ganttOrigins.ts` (열 정의) · `resolution/tableColumns.ts` (List width → 열 width) · 삭제 `runtime/ganttSplitter.components.tsx`.
+  - 테스트: `adr323GanttTable` (작업 열 = Table 열 크기 조절 · List width · `columnWidths`, 원복 RED) · `ganttFitContentHeight` +머리글 가운데 (원복 RED 15.5 ≠ 32). live: Canvas 머리글 가운데 · List width 320, Preview 끌기 320 → 400 · 메뉴 「Resize column」 + 화살표 · 최소 120 · 척도 · 기간 이동 22/22, 1,000 행 스크롤 4/4, `adr334-gantt-lordhowe-live` 6/6, G3 Gantt parity 9. Code 보기: `<Column … allowsResizing={true} minWidth={120}>Task</Column>`.
+
 ## [Gantt — 목록 너비 · 보기 값 쓰기] - 2026-12-05
 
 ### Fixed
