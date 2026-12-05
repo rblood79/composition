@@ -159,8 +159,8 @@ describe("density 채널 — ToggleButtonGroup(segmented ↔ 분리)", () => {
     expect(cv()?.density?.regular).toBeUndefined();
   });
 
-  it("compact 는 gap 2px — 연결 bar 의 간격 성분 (S2 1.8.2)", () => {
-    expect(cv()?.density?.compact?.styles).toEqual({ gap: "2px" });
+  it("compact 는 gap 2px (`var(--spacing-2xs)`) — 연결 bar 의 간격 성분 (S2 1.8.2 — gap 은 rem)", () => {
+    expect(cv()?.density?.compact?.styles).toEqual({ gap: "var(--spacing-2xs)" });
   });
 
   it("연결 규칙은 그룹의 nested 가 아니라 자식 rule 의 compact rootSelectors 에 있다", () => {

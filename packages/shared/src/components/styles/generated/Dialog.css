@@ -98,7 +98,7 @@
 
 
   .react-aria-Dialog > .react-aria-ButtonGroup {
-    margin-top: 16px;
+    margin-top: var(--spacing-lg);
   }
 
 
@@ -113,7 +113,7 @@
     height: var(--catalog-token-size-height-M);
     padding: 0;
     border: none;
-    border-radius: 9999px;
+    border-radius: var(--catalog-token-radius-full);
     background: transparent;
     color: inherit;
     outline: none;
@@ -135,8 +135,8 @@
   }
 
   .react-aria-Dialog > .dialog-close-button[data-focus-visible] {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: 2px;
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: var(--focus-ring-offset);
   }
 
 

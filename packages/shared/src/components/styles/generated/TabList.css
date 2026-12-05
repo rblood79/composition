@@ -42,17 +42,17 @@
 /* ── Tier 2: Composite Delegation ── */
 
 .react-aria-TabList[data-label-behavior="hide"] {
-  gap: 24px;
+  gap: var(--spacing-xl);
 }
 
 .react-aria-TabList[data-label-behavior="hide"][data-density="compact"] {
-  gap: 16px;
+  gap: var(--spacing-lg);
 }
 
 .react-aria-TabList[data-orientation="vertical"] {
   flex-direction: column;
   gap: 0px;
-  margin-inline-start: 12px;
+  margin-inline-start: var(--spacing-md);
   margin-inline-end: 20px;
 }
 

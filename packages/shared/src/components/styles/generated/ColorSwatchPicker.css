@@ -13,7 +13,7 @@
     font-family: var(--font-sans);
 
   /* Container styles (ADR-071 + ADR-083 Phase 1) */
-  gap: 4px;
+  gap: var(--spacing-xs);
   display: flex;
   flex-wrap: wrap;
 
@@ -52,14 +52,14 @@
 }
 
 .react-aria-ColorSwatchPicker.react-aria-ColorSwatchPicker .react-aria-ColorSwatchPickerItem:where([data-focus-visible]) {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
 }
 
 /* ── Tier 2: Composite Delegation ── */
 
 .react-aria-ColorSwatchPicker[data-density="compact"] {
-  gap: 2px;
+  gap: var(--spacing-2xs);
 }
 
 .react-aria-ColorSwatchPicker[data-density="spacious"] {

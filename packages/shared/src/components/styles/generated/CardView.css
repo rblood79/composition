@@ -65,15 +65,15 @@
 /* ── Tier 2: Composite Delegation ── */
 
 .react-aria-CardView[data-size="XS"] {
-  gap: 8px;
+  gap: var(--spacing-sm);
 }
 
 .react-aria-CardView[data-size="S"] {
-  gap: 12px;
+  gap: var(--spacing-md);
 }
 
 .react-aria-CardView[data-size="M"] {
-  gap: 16px;
+  gap: var(--spacing-lg);
 }
 
 .react-aria-CardView[data-size="L"] {
@@ -81,7 +81,7 @@
 }
 
 .react-aria-CardView[data-size="XL"] {
-  gap: 24px;
+  gap: var(--spacing-xl);
 }
 
 .react-aria-CardView[data-density="compact"][data-size="XS"] {
@@ -89,15 +89,15 @@
 }
 
 .react-aria-CardView[data-density="compact"][data-size="S"] {
-  gap: 8px;
+  gap: var(--spacing-sm);
 }
 
 .react-aria-CardView[data-density="compact"][data-size="M"] {
-  gap: 12px;
+  gap: var(--spacing-md);
 }
 
 .react-aria-CardView[data-density="compact"][data-size="L"] {
-  gap: 16px;
+  gap: var(--spacing-lg);
 }
 
 .react-aria-CardView[data-density="compact"][data-size="XL"] {
@@ -105,11 +105,11 @@
 }
 
 .react-aria-CardView[data-density="spacious"][data-size="XS"] {
-  gap: 12px;
+  gap: var(--spacing-md);
 }
 
 .react-aria-CardView[data-density="spacious"][data-size="S"] {
-  gap: 16px;
+  gap: var(--spacing-lg);
 }
 
 .react-aria-CardView[data-density="spacious"][data-size="M"] {
@@ -117,7 +117,7 @@
 }
 
 .react-aria-CardView[data-density="spacious"][data-size="L"] {
-  gap: 24px;
+  gap: var(--spacing-xl);
 }
 
 .react-aria-CardView[data-density="spacious"][data-size="XL"] {

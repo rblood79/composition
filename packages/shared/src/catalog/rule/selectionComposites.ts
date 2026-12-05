@@ -149,8 +149,8 @@ export const SELECT_BOX_RULE: ComponentRule = {
         isSelected: "{shadow.md}",
         isDisabled: "none",
       },
-      outline: { isFocusVisible: "2px solid var(--focus-ring)" },
-      outlineOffset: { isFocusVisible: "2px" },
+      outline: { isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)" },
+      outlineOffset: { isFocusVisible: "var(--focus-ring-offset)" },
     },
     composition: {
       rootPaint: "variant",

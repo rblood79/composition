@@ -61,7 +61,7 @@
 
 .react-aria-LabeledValue[data-label-position="side"] {
   grid-template-columns: auto 1fr;
-  column-gap: 12px;
+  column-gap: var(--spacing-md);
 }
 
 .react-aria-LabeledValue[data-label-position="top"] {

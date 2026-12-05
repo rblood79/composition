@@ -70,7 +70,7 @@
 }
 
 .react-aria-ActionButtonGroup[data-density="compact"] {
-  gap: 2px;
+  gap: var(--spacing-2xs);
 }
 
 

@@ -64,7 +64,7 @@
 }
 
 .react-aria-Tree.react-aria-Tree .react-aria-TreeItem:where([data-focus-visible]) {
-  outline-offset: -2px;
+  outline-offset: var(--focus-ring-inset-offset);
 }
 
 .react-aria-Tree.react-aria-Tree .react-aria-TreeItem:where([data-focus-visible][data-selected]) {

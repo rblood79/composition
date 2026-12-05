@@ -67,7 +67,7 @@
 }
 
 .react-aria-Table.react-aria-Table .react-aria-Row:where([data-focus-visible]) {
-  outline-offset: -2px;
+  outline-offset: var(--focus-ring-inset-offset);
 }
 
 .react-aria-Table.react-aria-Table .react-aria-Row:where([data-focus-visible][data-selected]) {
@@ -114,12 +114,12 @@
 
 .react-aria-Table.react-aria-Table .react-aria-Cell:where([data-focus-visible]) {
   outline: 2px solid var(--accent);
-  outline-offset: -2px;
+  outline-offset: var(--focus-ring-inset-offset);
 }
 
 .react-aria-Table.react-aria-Table .react-aria-Column:where([data-focus-visible]) {
   outline: 2px solid var(--accent);
-  outline-offset: -2px;
+  outline-offset: var(--focus-ring-inset-offset);
 }
 
 .react-aria-Table.react-aria-Table .react-aria-Row [slot="drag"]:where([data-focus-visible]) {
@@ -128,7 +128,7 @@
 }
 
 .react-aria-Table.react-aria-Table[data-node-table] .react-aria-Cell[data-drag-cell] > .catalog-drag-handle:where([data-focus-visible]) {
-  outline: 2px solid var(--focus-ring);
+  outline: var(--focus-ring-width) solid var(--focus-ring);
 }
 
 .react-aria-Table.react-aria-Table .react-aria-ColumnResizer:where([data-focus-visible]) {

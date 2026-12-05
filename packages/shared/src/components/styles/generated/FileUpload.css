@@ -53,14 +53,14 @@
   .react-aria-FileUpload > .react-aria-FileUpload-list {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: var(--spacing-md);
     width: 100%;
   }
 
   .react-aria-FileUpload .react-aria-FileUpload-item {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: var(--spacing-sm);
     border-radius: var(--catalog-token-radius-sm);
     outline: none;
   }
@@ -73,7 +73,7 @@
   .react-aria-FileUpload .react-aria-FileUpload-row {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: var(--spacing-md);
   }
 
   .react-aria-FileUpload .react-aria-FileUpload-row > .react-aria-ProgressBar {

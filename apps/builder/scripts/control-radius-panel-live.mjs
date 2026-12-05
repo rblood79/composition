@@ -11,6 +11,9 @@ import { railButton } from "./railButton.mjs";
 const OUT = process.argv[2];
 mkdirSync(OUT, { recursive: true });
 const BASE = process.env.BUILDER_URL ?? "http://localhost:5173";
+// (The saved auth session goes only to a local dev server — never to another origin.)
+if (!/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(BASE))
+  throw new Error(`BUILDER_URL must be a local dev server (http://localhost:<port>), got ${BASE}`);
 const state = JSON.parse(readFileSync(`${process.cwd()}/apps/builder/scripts/.auth-session.json`, "utf8"));
 state.origins = (state.origins ?? []).map((o) => ({ ...o, origin: BASE }));
 const browser = await chromium.launch({ headless: false, channel: "chrome" });
@@ -136,3 +139,4 @@ record("Radius lg: 증감 버튼 Radius 칸 = 6 · 메뉴 S·6 · 단계 밖 표
 record("page errors 0", errors.length === 0, errors.slice(0, 10));
 writeFileSync(`${OUT}/results.json`, JSON.stringify({ results, errors, shots }, null, 2));
 await browser.close();
+process.exitCode = results.every((r) => r.pass) ? 0 : 1;

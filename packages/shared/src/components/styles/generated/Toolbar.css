@@ -13,7 +13,7 @@
     font-family: var(--font-sans);
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: var(--spacing-sm);
     width: fit-content;
 
   /* Container styles (ADR-071 + ADR-083 Phase 1) */
@@ -75,7 +75,7 @@
 }
 
 .react-aria-Toolbar[data-density="compact"] {
-  gap: 2px;
+  gap: var(--spacing-2xs);
 }
 
 

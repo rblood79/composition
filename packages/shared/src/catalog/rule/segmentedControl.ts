@@ -1,7 +1,7 @@
 /** S2 SegmentedControl's selected surface: shared authored part and generated selector. */
 export const SEGMENTED_GROUP_CONTAINER = {
   display: "flex",
-  gap: "4px",
+  gap: "var(--spacing-xs)",
   width: "fit-content",
   height: "fit-content",
 } as const;

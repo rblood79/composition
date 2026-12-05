@@ -12,6 +12,9 @@ const DISCOVER = process.argv.includes("--discover");
 mkdirSync(OUT, { recursive: true });
 const REPO = process.cwd();
 const BASE = process.env.BUILDER_URL ?? "http://localhost:5173";
+// (The saved auth session goes only to a local dev server — never to another origin.)
+if (!/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(BASE))
+  throw new Error(`BUILDER_URL must be a local dev server (http://localhost:<port>), got ${BASE}`);
 const state = JSON.parse(
   readFileSync(`${REPO}/apps/builder/scripts/.auth-session.json`, "utf8"),
 );
@@ -181,3 +184,4 @@ for (const scale of ["md", "sm", "lg", "xl", "none", "md"]) {
 record("page errors 0", errors.length === 0, errors.slice(0, 10));
 writeFileSync(`${OUT}/results.json`, JSON.stringify({ results, errors }, null, 2));
 await browser.close();
+process.exitCode = results.every((r) => r.pass) ? 0 : 1;

@@ -125,7 +125,7 @@
 }
 
 .react-aria-ToggleButtonGroup[data-density="compact"] {
-  gap: 2px;
+  gap: var(--spacing-2xs);
 }
 
 

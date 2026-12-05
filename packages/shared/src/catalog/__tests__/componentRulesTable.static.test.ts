@@ -809,3 +809,124 @@ describe("control 모서리 = 토큰 (테마 Radius 배율)", () => {
     expect(resolveRadiusTokens("xl")["control-sm-xl"]).toBe(10);
   });
 });
+
+/**
+ * 기존 토큰으로 옮긴 문자열 리터럴 (2026-12-05 사용자 「1번 묶음」) — 값이 그대로인 토큰 · 변수가 있는 px 글자는
+ * 그 이름으로 쓴다: `9999px` → `var(--radius-full)`, focus ring `2px` → `var(--focus-ring-width)`, ring 위치
+ * `2px` · `-2px` → `var(--focus-ring-offset)` · `var(--focus-ring-inset-offset)`, gap · margin 의 spacing 단
+ * (2 · 4 · 8 · 12 · 16 · 24 · 32) → `var(--spacing-*)` (S2 gap · margin 은 rem — 터치에서도 html 글자 크기는
+ * 16 그대로, `page.css`). 남은 글자는 아래 목록의 사유로만 — 목록은 줄기만 한다.
+ */
+interface StringLiteral {
+  component: string;
+  path: string;
+  key: string;
+  value: string;
+}
+
+function stringLiterals(): StringLiteral[] {
+  const out: StringLiteral[] = [];
+  const walk = (node: unknown, component: string, path: string[]) => {
+    if (!node || typeof node !== "object") return;
+    for (const [key, value] of Object.entries(node)) {
+      if (typeof value === "string")
+        out.push({ component, path: path.join("."), key, value: value.trim() });
+      else walk(value, component, [...path, key]);
+    }
+  };
+  for (const [component, rule] of Object.entries(
+    COMPONENT_RULES_TABLE as Record<string, unknown>,
+  ))
+    walk(rule, component, []);
+  return out;
+}
+
+const SPACING_STEP_PX = new Set([
+  "2px",
+  "4px",
+  "8px",
+  "12px",
+  "16px",
+  "24px",
+  "32px",
+]);
+const SPACING_KEY = /gap|margin/i;
+
+/** S2 와 값이 달라 4단계 결정을 기다리는 자리 — 토큰 글자로 바꾸면 차이 목록에서 사라진다. */
+const S2_DELTA_PENDING =
+  "S2 와 값이 다르다 — 값 결정 대기 (D3 리터럴 조사 2026-12-05 「값이 S2 와 다른 것」)";
+/** `containerStyles` 의 camelCase 값은 library 정의의 layout 으로 복사되고 px 만 받는다. */
+const DEFINITION_LAYOUT =
+  "camelCase containerStyles — library 정의 layout 이 px 만 받는다 (`library.definition.layout.*`)";
+
+const SPACING_LITERAL_ALLOWED: Readonly<Record<string, string>> = {
+  Card: `${S2_DELTA_PENDING} (Card footer gap 4 · S2 8)`,
+  CheckboxGroup: `${S2_DELTA_PENDING} (항목 gap — S2 세로 control 높이 − 1lh · 가로 16)`,
+  RadioGroup: `${S2_DELTA_PENDING} (항목 gap — S2 세로 control 높이 − 1lh · 가로 16)`,
+  Form: `${S2_DELTA_PENDING} (S2 16 · 20 · 24 · 32 · 40)`,
+  SideNavItem: `${S2_DELTA_PENDING} (아이콘 뒤 8 · S2 text-to-visual 약 6)`,
+  SideNavItemLink: `${S2_DELTA_PENDING} (아이콘 뒤 8 · S2 text-to-visual 약 6)`,
+  SideNav:
+    "구획 margin-top 24 — Canvas 가 이 글자를 px 로 읽는다 (`runtime/sideNav.ts` SideNavSection 자리)",
+  TabPanel: DEFINITION_LAYOUT,
+  SideNavHeader: DEFINITION_LAYOUT,
+  TimelineItem: DEFINITION_LAYOUT,
+  Rating: DEFINITION_LAYOUT,
+};
+
+describe("D3 문자열 리터럴 — 기존 토큰 · 변수가 있는 px 는 그 이름으로", () => {
+  const all = stringLiterals();
+
+  it("radius `9999px` 0 (`var(--radius-full)`)", () => {
+    expect(
+      all
+        .filter((l) => l.value === "9999px")
+        .map((l) => `${l.component} ${l.path}.${l.key}`),
+    ).toEqual([]);
+  });
+
+  it("focus ring 폭 `2px solid …` 0 (`var(--focus-ring-width)`) — accent 색 ring 16 은 값 결정 대기 (줄기만)", () => {
+    const rings = all.filter(
+      (l) =>
+        /(^|\s)2px solid /.test(l.value) &&
+        /outline/i.test(`${l.path}.${l.key}`),
+    );
+    // (S2 의 focus ring 은 전부 focus-ring 색이다 — accent ring 은 색 · 폭을 같이 정할 자리, S2_DELTA_PENDING.)
+    const accent = rings.filter((l) => l.value === "2px solid var(--accent)");
+    expect(accent.length).toBeLessThanOrEqual(16);
+    expect(
+      rings
+        .filter((l) => !accent.includes(l))
+        .map((l) => `${l.component} ${l.path}.${l.key} = ${l.value}`),
+    ).toEqual([]);
+  });
+
+  it("focus ring 위치 `2px` · `-2px` 0 — Calendar 칸만 (S2 −2 와 다름 · 값 결정 대기)", () => {
+    expect(
+      all
+        .filter(
+          (l) =>
+            /outline-?offset/i.test(`${l.path}.${l.key}`) &&
+            (l.value === "2px" || l.value === "-2px"),
+        )
+        .map((l) => `${l.component} ${l.value}`),
+    ).toEqual(["Calendar 2px"]);
+  });
+
+  it("gap · margin 의 spacing 단 px 는 `var(--spacing-*)` — 남은 글자는 사유 목록의 컴포넌트뿐", () => {
+    const left = all.filter(
+      (l) => SPACING_KEY.test(l.key) && SPACING_STEP_PX.has(l.value),
+    );
+    expect(
+      left
+        .filter((l) => !(l.component in SPACING_LITERAL_ALLOWED))
+        .map((l) => `${l.component} ${l.path}.${l.key} = ${l.value}`),
+    ).toEqual([]);
+    // (낡은 등재 0 — 목록의 컴포넌트마다 남은 글자가 있다.)
+    expect(
+      Object.keys(SPACING_LITERAL_ALLOWED).filter(
+        (component) => !left.some((l) => l.component === component),
+      ),
+    ).toEqual([]);
+  });
+});

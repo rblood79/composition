@@ -298,13 +298,13 @@
   .react-aria-Switch[data-size="S"] .react-aria-SwitchButton .indicator {
     width: calc(var(--catalog-token-text-xs) * 26 / 14);
     height: var(--catalog-token-size-height-sm-S);
-    border-radius: 9999px;
+    border-radius: var(--catalog-token-radius-full);
   }
 
   .react-aria-Switch[data-size="S"] .react-aria-SwitchButton .indicator::before {
     width: calc(var(--catalog-token-size-height-sm-S) - 8px);
     height: calc(var(--catalog-token-size-height-sm-S) - 8px);
-    border-radius: 9999px;
+    border-radius: var(--catalog-token-radius-full);
     margin: 0 2px;
   }
 
@@ -317,13 +317,13 @@
   .react-aria-Switch[data-size="M"] .react-aria-SwitchButton .indicator {
     width: calc(var(--catalog-token-text-sm) * 26 / 14);
     height: var(--catalog-token-size-height-sm-M);
-    border-radius: 9999px;
+    border-radius: var(--catalog-token-radius-full);
   }
 
   .react-aria-Switch[data-size="M"] .react-aria-SwitchButton .indicator::before {
     width: calc(var(--catalog-token-size-height-sm-M) - 8px);
     height: calc(var(--catalog-token-size-height-sm-M) - 8px);
-    border-radius: 9999px;
+    border-radius: var(--catalog-token-radius-full);
     margin: 0 2px;
   }
 
@@ -336,13 +336,13 @@
   .react-aria-Switch[data-size="L"] .react-aria-SwitchButton .indicator {
     width: calc(var(--catalog-token-text-base) * 26 / 14);
     height: var(--catalog-token-size-height-sm-L);
-    border-radius: 9999px;
+    border-radius: var(--catalog-token-radius-full);
   }
 
   .react-aria-Switch[data-size="L"] .react-aria-SwitchButton .indicator::before {
     width: calc(var(--catalog-token-size-height-sm-L) - 8px);
     height: calc(var(--catalog-token-size-height-sm-L) - 8px);
-    border-radius: 9999px;
+    border-radius: var(--catalog-token-radius-full);
     margin: 0 2px;
   }
 
@@ -355,13 +355,13 @@
   .react-aria-Switch[data-size="XL"] .react-aria-SwitchButton .indicator {
     width: calc(var(--catalog-token-text-lg) * 26 / 14);
     height: var(--catalog-token-size-height-sm-XL);
-    border-radius: 9999px;
+    border-radius: var(--catalog-token-radius-full);
   }
 
   .react-aria-Switch[data-size="XL"] .react-aria-SwitchButton .indicator::before {
     width: calc(var(--catalog-token-size-height-sm-XL) - 8px);
     height: calc(var(--catalog-token-size-height-sm-XL) - 8px);
-    border-radius: 9999px;
+    border-radius: var(--catalog-token-radius-full);
     margin: 0 2px;
   }
 

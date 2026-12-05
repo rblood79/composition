@@ -14,7 +14,7 @@
     display: grid;
     grid-template-areas: "label output" "track track";
     grid-template-columns: 1fr auto;
-    gap: 4px;
+    gap: var(--spacing-xs);
     width: calc(var(--catalog-token-size-unit) * 192 / 1);
     contain: layout style;
 

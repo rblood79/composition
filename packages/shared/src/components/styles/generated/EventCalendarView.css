@@ -187,7 +187,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 9999px;
+    border-radius: var(--catalog-token-radius-full);
   }
 
   .react-aria-EventCalendarView .schedule-cell[data-outside-month] .schedule-day {
@@ -211,7 +211,7 @@
     transform: translateX(-50%);
     width: 6px;
     height: 6px;
-    border-radius: 9999px;
+    border-radius: var(--catalog-token-radius-full);
     background: var(--accent);
   }
 
@@ -221,7 +221,7 @@
 
   .react-aria-EventCalendarView :is(.schedule-cell, .schedule-time-event)[data-focus-visible] {
     outline: var(--focus-ring-width) solid var(--focus-ring);
-    outline-offset: -2px;
+    outline-offset: var(--focus-ring-inset-offset);
   }
 
   .react-aria-EventCalendarView .schedule-band {

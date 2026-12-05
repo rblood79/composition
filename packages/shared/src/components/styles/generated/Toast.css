@@ -165,7 +165,7 @@
     height: var(--catalog-token-size-height-M);
     padding: 0;
     border: none;
-    border-radius: 9999px;
+    border-radius: var(--catalog-token-radius-full);
     background: transparent;
     color: inherit;
     outline: none;
@@ -187,8 +187,8 @@
   }
 
   .react-aria-Toast > .toast-close-button[data-focus-visible] {
-    outline: 2px solid white;
-    outline-offset: 2px;
+    outline: var(--focus-ring-width) solid white;
+    outline-offset: var(--focus-ring-offset);
   }
 
 

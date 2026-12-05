@@ -49,8 +49,8 @@
 }
 
 .react-aria-SideNavItem.react-aria-SideNavItem:where([data-focus-visible]) {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: var(--focus-ring-inset-offset);
 }
 
 .react-aria-SideNavItem.react-aria-SideNavItem {
@@ -92,7 +92,7 @@
     flex-direction: row;
     align-items: center;
     gap: 0;
-    padding-inline-start: calc(12px + (var(--tree-item-level, 1) - 1) * 16px);
+    padding-inline-start: calc(12px + (var(--tree-item-level, 1) - 1) * var(--indent, 16px));
     padding-inline-end: 4px;
     min-height: 32px;
     width: 100%;
@@ -109,8 +109,8 @@
     height: 18px;
     top: 50%;
     transform: translateY(-50%);
-    inset-inline-start: calc((var(--tree-item-level, 1) - 1) * 16px + 4px);
-    border-radius: 9999px;
+    inset-inline-start: calc((var(--tree-item-level, 1) - 1) * var(--indent, 16px) + 4px);
+    border-radius: var(--catalog-token-radius-full);
   }
 
   .react-aria-SideNavItem > [role=gridcell] > .react-aria-Icon {

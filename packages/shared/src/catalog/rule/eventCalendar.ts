@@ -8,7 +8,7 @@ import {
 } from "./eventCalendarMetrics";
 
 const container = { archetype: "container", element: "div" } as const;
-const calendarBox = { display: "flex", flexDirection: "column", gap: "8px" };
+const calendarBox = { display: "flex", flexDirection: "column", gap: "var(--spacing-sm)" };
 
 export const EVENT_CALENDAR_RULE: ComponentRule = {
   defaultVariant: "default",
@@ -181,7 +181,7 @@ export const EVENT_CALENDAR_VIEW_RULE: ComponentRule = {
             display: "flex",
             "align-items": "center",
             "justify-content": "center",
-            "border-radius": "9999px",
+            "border-radius": "var(--radius-full)",
           },
         },
         "& .schedule-cell[data-outside-month] .schedule-day": {
@@ -205,7 +205,7 @@ export const EVENT_CALENDAR_VIEW_RULE: ComponentRule = {
             transform: "translateX(-50%)",
             width: "6px",
             height: "6px",
-            "border-radius": "9999px",
+            "border-radius": "var(--radius-full)",
             background: "var(--accent)",
           },
         },
@@ -214,7 +214,7 @@ export const EVENT_CALENDAR_VIEW_RULE: ComponentRule = {
         "& :is(.schedule-cell, .schedule-time-event)[data-focus-visible]": {
           styles: {
             outline: "var(--focus-ring-width) solid var(--focus-ring)",
-            "outline-offset": "-2px",
+            "outline-offset": "var(--focus-ring-inset-offset)",
           },
         },
         // 월 chip — 시작 칸에서 이어진 칸을 덮는다 (조작은 칸이 받는다). 시각 자리는 chip 이

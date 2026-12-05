@@ -221,7 +221,7 @@ const RADIO_INDICATOR_SELECTORS = togglePerSize(
     [`&[data-size="${size}"] .react-aria-RadioButton .indicator`]: {
       width: toggleBox(size),
       height: toggleBox(size),
-      "border-radius": "9999px",
+      "border-radius": "var(--radius-full)",
     },
     [`&[data-size="${size}"][data-selected] .react-aria-RadioButton .indicator`]:
       {
@@ -236,13 +236,13 @@ const SWITCH_INDICATOR_SELECTORS = togglePerSize(
     [`&[data-size="${size}"] .react-aria-SwitchButton .indicator`]: {
       width: switchTrackWidth(size),
       height: toggleBox(size),
-      "border-radius": "9999px",
+      "border-radius": "var(--radius-full)",
     },
     // (The track's border is 2 — the thumb's start margin is its inset less the border.)
     [`&[data-size="${size}"] .react-aria-SwitchButton .indicator::before`]: {
       width: `calc(${toggleBox(size)} - ${SWITCH_THUMB_INSET * 2}px)`,
       height: `calc(${toggleBox(size)} - ${SWITCH_THUMB_INSET * 2}px)`,
-      "border-radius": "9999px",
+      "border-radius": "var(--radius-full)",
       margin: `0 ${SWITCH_THUMB_INSET - 2}px`,
     },
     // Selected: the thumb grows to height − 6 and its end sits 3 from the track's end.
@@ -428,7 +428,7 @@ const CALENDAR_CELL_UNAVAILABLE = {
   right: { isUnavailable: "calc(25% - 1px)" },
   height: { isUnavailable: "2px" },
   transform: { isUnavailable: "rotate(-16deg)" },
-  borderRadius: { isUnavailable: "9999px" },
+  borderRadius: { isUnavailable: "var(--radius-full)" },
   background: { isUnavailable: "currentColor" },
   pointerEvents: { isUnavailable: "none" },
 } as const;
@@ -443,12 +443,12 @@ const RANGE_CALENDAR_CELL_STATE = {
   },
   color: { isSelected: "var(--fg)", isDisabled: "var(--fg-disabled)" },
   cursor: { isDisabled: "not-allowed", isUnavailable: "default" },
-  outline: { isFocusVisible: "2px solid var(--focus-ring)" },
+  outline: { isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)" },
   outlineOffset: {
     isFocusVisible: {
-      default: "-2px",
-      isSelectionStart: "2px",
-      isSelectionEnd: "2px",
+      default: "var(--focus-ring-inset-offset)",
+      isSelectionStart: "var(--focus-ring-offset)",
+      isSelectionEnd: "var(--focus-ring-offset)",
     },
   },
   ...CALENDAR_CELL_PRESS,
@@ -3068,7 +3068,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         outline: {
           isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)",
         },
-        outlineOffset: { isFocusVisible: "2px" },
+        outlineOffset: { isFocusVisible: "var(--focus-ring-offset)" },
         textDecoration: { isFocusVisible: "underline" },
       },
     },
@@ -3949,28 +3949,28 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         delegation: [],
         containerVariants: {
           size: {
-            XS: { styles: { gap: "8px" } },
-            S: { styles: { gap: "12px" } },
-            M: { styles: { gap: "16px" } },
+            XS: { styles: { gap: "var(--spacing-sm)" } },
+            S: { styles: { gap: "var(--spacing-md)" } },
+            M: { styles: { gap: "var(--spacing-lg)" } },
             L: { styles: { gap: "20px" } },
-            XL: { styles: { gap: "24px" } },
+            XL: { styles: { gap: "var(--spacing-xl)" } },
           },
           density: {
             compact: {
               nested: [
                 { selector: '&[data-size="XS"]', styles: { gap: "6px" } },
-                { selector: '&[data-size="S"]', styles: { gap: "8px" } },
-                { selector: '&[data-size="M"]', styles: { gap: "12px" } },
-                { selector: '&[data-size="L"]', styles: { gap: "16px" } },
+                { selector: '&[data-size="S"]', styles: { gap: "var(--spacing-sm)" } },
+                { selector: '&[data-size="M"]', styles: { gap: "var(--spacing-md)" } },
+                { selector: '&[data-size="L"]', styles: { gap: "var(--spacing-lg)" } },
                 { selector: '&[data-size="XL"]', styles: { gap: "20px" } },
               ],
             },
             spacious: {
               nested: [
-                { selector: '&[data-size="XS"]', styles: { gap: "12px" } },
-                { selector: '&[data-size="S"]', styles: { gap: "16px" } },
+                { selector: '&[data-size="XS"]', styles: { gap: "var(--spacing-md)" } },
+                { selector: '&[data-size="S"]', styles: { gap: "var(--spacing-lg)" } },
                 { selector: '&[data-size="M"]', styles: { gap: "20px" } },
-                { selector: '&[data-size="L"]', styles: { gap: "24px" } },
+                { selector: '&[data-size="L"]', styles: { gap: "var(--spacing-xl)" } },
                 { selector: '&[data-size="XL"]', styles: { gap: "28px" } },
               ],
             },
@@ -4614,7 +4614,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           display: "grid",
           "grid-template-areas": '"label output" "track track"',
           "grid-template-columns": "1fr auto",
-          gap: "4px",
+          gap: "var(--spacing-xs)",
           width: scaledLengthRef(192),
           contain: "layout style",
         },
@@ -4792,7 +4792,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     containerStyles: {
       display: "flex",
       flexWrap: "wrap",
-      gap: "4px",
+      gap: "var(--spacing-xs)",
     },
     structure: {
       archetype: "container",
@@ -4800,13 +4800,13 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       containerStyles: {
         display: "flex",
         flexWrap: "wrap",
-        gap: "4px",
+        gap: "var(--spacing-xs)",
       },
       composition: {
         delegation: [],
         containerVariants: {
           density: {
-            compact: { styles: { gap: "2px" } },
+            compact: { styles: { gap: "var(--spacing-2xs)" } },
             spacious: { styles: { gap: "6px" } },
           },
         },
@@ -4818,8 +4818,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     //   `color_swatch`, values `colorHandle.ts`.
     partStateStyles: {
       "& .react-aria-ColorSwatchPickerItem%": {
-        outline: { isFocusVisible: "2px solid var(--focus-ring)" },
-        outlineOffset: { isFocusVisible: "2px" },
+        outline: { isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)" },
+        outlineOffset: { isFocusVisible: "var(--focus-ring-offset)" },
       },
     },
     defaultVariant: "default",
@@ -6184,7 +6184,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         //   32 = the Dialog's gap 16 + this 16. Its own ButtonGroup only (`>` — a FullscreenDialog's sits in
         //   its header row; a dismissible Dialog hides it).
         staticSelectors: {
-          "> .react-aria-ButtonGroup": { "margin-top": "16px" },
+          "> .react-aria-ButtonGroup": { "margin-top": "var(--spacing-lg)" },
         },
         // S2 CustomDialog `padding: none` (S2 체크리스트 §9.3, 2026-11-23) — `dialogStyle` padding 0.
         containerVariantsOverride: true,
@@ -6204,7 +6204,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               height: "var(--catalog-token-size-height-M)",
               padding: "0",
               border: "none",
-              "border-radius": "9999px",
+              "border-radius": "var(--radius-full)",
               background: "transparent",
               color: "inherit",
               outline: "none",
@@ -6224,8 +6224,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             },
           "& > .dialog-close-button[data-focus-visible]": {
             styles: {
-              outline: "2px solid var(--focus-ring)",
-              "outline-offset": "2px",
+              outline: "var(--focus-ring-width) solid var(--focus-ring)",
+              "outline-offset": "var(--focus-ring-offset)",
             },
           },
         },
@@ -6596,7 +6596,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         display: "flex",
         flexDirection: "row",
         alignItems: "center",
-        gap: "4px",
+        gap: "var(--spacing-xs)",
       },
     },
   },
@@ -6803,7 +6803,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         display: "flex",
         flexDirection: "row",
         alignItems: "center",
-        gap: "4px",
+        gap: "var(--spacing-xs)",
         width: "fit-content",
         // (Not stretched to its grid · flex line — as the Label, whose sheet is `height:
         //   fit-content`: a Slider's label row beside its output. A side field's rule centers it.)
@@ -6898,13 +6898,13 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           "> .react-aria-FileUpload-list": {
             display: "flex",
             "flex-direction": "column",
-            gap: "12px",
+            gap: "var(--spacing-md)",
             width: "100%",
           },
           ".react-aria-FileUpload-item": {
             display: "flex",
             "flex-direction": "column",
-            gap: "8px",
+            gap: "var(--spacing-sm)",
             "border-radius": "var(--catalog-token-radius-sm)",
             outline: "none",
           },
@@ -6915,7 +6915,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           ".react-aria-FileUpload-row": {
             display: "flex",
             "align-items": "center",
-            gap: "12px",
+            gap: "var(--spacing-md)",
           },
           ".react-aria-FileUpload-row > .react-aria-ProgressBar": {
             flex: "1 1 0",
@@ -7049,7 +7049,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       "&%": {
         background: { isDropTarget: "var(--accent-subtle)" },
         outline: {
-          isFocusVisible: "2px solid var(--focus-ring)",
+          isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)",
           isDropTarget: "2px solid var(--accent)",
         },
         outlineOffset: { isDropTarget: "-1px" },
@@ -7098,7 +7098,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     partStateStyles: {
       '& .react-aria-Button[slot="drag"]%': {
         borderRadius: { isFocusVisible: "4px" },
-        outline: { isFocusVisible: "2px solid var(--focus-ring)" },
+        outline: { isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)" },
       },
     },
     defaultVariant: "default",
@@ -7156,8 +7156,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       //   ListBoxItem, read by both consumers.
       stateStyles: {
         // (ADR-297 Phase 3g: the row's keyboard ring sits inside it — was the manual `GridList.css`)
-        outline: { isFocusVisible: "2px solid var(--focus-ring)" },
-        outlineOffset: { isFocusVisible: "-2px" },
+        outline: { isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)" },
+        outlineOffset: { isFocusVisible: "var(--focus-ring-inset-offset)" },
         ...DISABLED_STATE,
         // (ADR-297 Phase 3b: the row's resting cursor — was the manual `GridList.css` root, which a `:where` state
         //   block no longer outranks)
@@ -8719,8 +8719,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
                 "border-start-end-radius": "0",
               },
               ".react-aria-ListBoxItem[data-focus-visible]": {
-                outline: "2px solid var(--focus-ring)",
-                "outline-offset": "-2px",
+                outline: "var(--focus-ring-width) solid var(--focus-ring)",
+                "outline-offset": "var(--focus-ring-inset-offset)",
                 "z-index": "2",
               },
               ".react-aria-ListBoxItem[data-selected][data-focus-visible]": {
@@ -9011,9 +9011,9 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         },
         outlineOffset: {
           isFocusVisible: {
-            default: "-2px",
+            default: "var(--focus-ring-inset-offset)",
             isSelected: "-4px",
-            inPopover: "2px",
+            inPopover: "var(--focus-ring-offset)",
           },
         },
         // (S2: a disabled option is its words' disabled color — the paint tree — not an opacity.)
@@ -9465,12 +9465,12 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           ".react-aria-Keyboard": {
             "grid-column": "4",
             "grid-row": "1",
-            "margin-left": "8px",
+            "margin-left": "var(--spacing-sm)",
           },
           '.react-aria-Icon[slot="descriptor"]': {
             "grid-column": "5",
             "grid-row": "1",
-            "margin-left": "8px",
+            "margin-left": "var(--spacing-sm)",
           },
         },
         rootSelectors: {},
@@ -10852,7 +10852,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               "box-sizing": "border-box",
               display: "flex",
               "align-items": "center",
-              gap: "16px",
+              gap: "var(--spacing-lg)",
               width: "100%",
             },
           },
@@ -10881,8 +10881,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             { styles: { background: "var(--neutral-surface-hover)" } },
           "& .catalog-edit-cell-button[data-focus-visible]": {
             styles: {
-              outline: "2px solid var(--focus-ring)",
-              "outline-offset": "2px",
+              outline: "var(--focus-ring-width) solid var(--focus-ring)",
+              "outline-offset": "var(--focus-ring-offset)",
             },
           },
         },
@@ -12652,7 +12652,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             styles: {
               display: "flex",
               "align-items": "center",
-              gap: "8px",
+              gap: "var(--spacing-sm)",
               "min-width": "0",
             },
           },
@@ -13287,11 +13287,11 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         containerVariants: {
           "label-behavior": {
             hide: {
-              styles: { gap: "24px" },
+              styles: { gap: "var(--spacing-xl)" },
               nested: [
                 {
                   selector: '&[data-density="compact"]',
-                  styles: { gap: "16px" },
+                  styles: { gap: "var(--spacing-lg)" },
                 },
               ],
             },
@@ -13301,7 +13301,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               styles: {
                 "flex-direction": "column",
                 gap: "0px",
-                "margin-inline-start": "12px",
+                "margin-inline-start": "var(--spacing-md)",
                 "margin-inline-end": "20px",
               },
             },
@@ -13938,7 +13938,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           isDropTarget: "2px solid var(--accent)",
         },
         outlineOffset: {
-          isFocusVisible: { default: "-2px", isSelected: "-4px" },
+          isFocusVisible: { default: "var(--focus-ring-inset-offset)", isSelected: "-4px" },
         },
       },
       "& .react-aria-Row[data-selected] .react-aria-Cell%": {
@@ -13977,11 +13977,11 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       },
       "& .react-aria-Cell%": {
         outline: { isFocusVisible: "2px solid var(--accent)" },
-        outlineOffset: { isFocusVisible: "-2px" },
+        outlineOffset: { isFocusVisible: "var(--focus-ring-inset-offset)" },
       },
       "& .react-aria-Column%": {
         outline: { isFocusVisible: "2px solid var(--accent)" },
-        outlineOffset: { isFocusVisible: "-2px" },
+        outlineOffset: { isFocusVisible: "var(--focus-ring-inset-offset)" },
       },
       '& .react-aria-Row [slot="drag"]%': {
         borderRadius: { isFocusVisible: "4px" },
@@ -13989,7 +13989,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       },
       "&[data-node-table] .react-aria-Cell[data-drag-cell] > .catalog-drag-handle%":
         {
-          outline: { isFocusVisible: "2px solid var(--focus-ring)" },
+          outline: { isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)" },
         },
       "& .react-aria-ColumnResizer%": {
         display: { isFocusVisible: "block" },
@@ -14550,7 +14550,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         "--tag-text": { isSelected: "var(--bg)" },
         "--tag-border": { isSelected: "var(--fg)" },
         outline: { isFocusVisible: "2px solid var(--accent)" },
-        outlineOffset: { isFocusVisible: "2px" },
+        outlineOffset: { isFocusVisible: "var(--focus-ring-offset)" },
         // S2 `TagGroup.tsx:599` — the tag presses (the manual sheet's `scale: 0.96` was the Builder
         //   widgets' — ADR-305 moved it to the Builder copy; a catalog tag turns it off).
         scale: { isPressed: "none" },
@@ -14560,7 +14560,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         color: { isSelected: "inherit" },
       },
       "& .react-aria-Tag .tag-remove-btn%": {
-        outline: { isFocusVisible: "2px solid var(--focus-ring)" },
+        outline: { isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)" },
         outlineOffset: { isFocusVisible: "-1px" },
         // S2 ClearButton (`ClearButton.tsx:73`) — likewise for the manual `scale: 0.9`.
         scale: { isPressed: "none" },
@@ -14574,7 +14574,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       },
       "& .tag-show-all-btn:focus-visible": {
         outline: "2px solid var(--accent)",
-        outlineOffset: "2px",
+        outlineOffset: "var(--focus-ring-offset)",
       },
     },
     defaultVariant: "default",
@@ -15755,7 +15755,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               height: "var(--catalog-token-size-height-M)",
               padding: "0",
               border: "none",
-              "border-radius": "9999px",
+              "border-radius": "var(--radius-full)",
               background: "transparent",
               color: "inherit",
               outline: "none",
@@ -15774,7 +15774,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             styles: { background: "rgb(255 255 255 / 0.1)" },
           },
           "& > .toast-close-button[data-focus-visible]": {
-            styles: { outline: "2px solid white", "outline-offset": "2px" },
+            styles: { outline: "var(--focus-ring-width) solid white", "outline-offset": "var(--focus-ring-offset)" },
           },
         },
       },
@@ -15838,7 +15838,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             horizontal: { styles: { "flex-direction": "row" } },
             vertical: { styles: { "flex-direction": "column" } },
           },
-          density: { compact: { styles: { gap: "2px" } } },
+          density: { compact: { styles: { gap: "var(--spacing-2xs)" } } },
         },
       },
     },
@@ -15984,7 +15984,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               },
             },
           },
-          density: { compact: { styles: { gap: "2px" } } },
+          density: { compact: { styles: { gap: "var(--spacing-2xs)" } } },
         },
         // S2 ToggleButtonGroup은 버튼 전체가 눌린다. 내부 press는 custom indicator만 사용한다.
         staticSelectors: {
@@ -16047,7 +16047,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         containerStyles: {
           display: "flex",
           "flex-wrap": "wrap",
-          gap: "8px",
+          gap: "var(--spacing-sm)",
           width: "fit-content",
         },
         containerVariants: {
@@ -16066,7 +16066,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           },
           // S2 `ActionButtonGroup.tsx:73-86` — compact: gap 2 (the buttons' joined corners are the
           //   ActionButton rule's `[data-density="compact"]` selectors).
-          density: { compact: { styles: { gap: "2px" } } },
+          density: { compact: { styles: { gap: "var(--spacing-2xs)" } } },
         },
         staticSelectors: {
           ".react-aria-Group": {
@@ -16218,7 +16218,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           isDropTarget: "2px solid var(--accent)",
         },
         outlineOffset: {
-          isFocusVisible: { default: "-2px", isSelected: "-4px" },
+          isFocusVisible: { default: "var(--focus-ring-inset-offset)", isSelected: "-4px" },
         },
         outlineColor: { forcedColors: { isFocusVisible: "Highlight" } },
       },
@@ -16500,8 +16500,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     partStateStyles: {
       // S2 `tree` focus ring (`outlineOffset: -2`).
       "&%": {
-        outline: { isFocusVisible: "2px solid var(--focus-ring)" },
-        outlineOffset: { isFocusVisible: "-2px" },
+        outline: { isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)" },
+        outlineOffset: { isFocusVisible: "var(--focus-ring-inset-offset)" },
       },
     },
     defaultVariant: "default",
@@ -16635,8 +16635,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       // S2 `treeCellGrid` bold current row · `treeRowFocusRing` (2, offset −2).
       stateStyles: {
         fontWeight: { isCurrent: "700" },
-        outline: { isFocusVisible: "2px solid var(--focus-ring)" },
-        outlineOffset: { isFocusVisible: "-2px" },
+        outline: { isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)" },
+        outlineOffset: { isFocusVisible: "var(--focus-ring-inset-offset)" },
         // S2 `SideNav.tsx:365` — the row presses, its link's press too (`partStateStyles`).
         ...PRESS_STATE,
         transition: CATALOG_PRESS_TRANSITION,
@@ -16663,7 +16663,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               // (The column gap is the Canvas's item column — the DOM row's parts are S2's grid line.)
               gap: "0",
               "padding-inline-start":
-                "calc(12px + (var(--tree-item-level, 1) - 1) * 16px)",
+                "calc(12px + (var(--tree-item-level, 1) - 1) * var(--indent, 16px))",
               "padding-inline-end": "4px",
               "min-height": "32px",
               width: "100%",
@@ -16685,8 +16685,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               top: "50%",
               transform: "translateY(-50%)",
               "inset-inline-start":
-                "calc((var(--tree-item-level, 1) - 1) * 16px + 4px)",
-              "border-radius": "9999px",
+                "calc((var(--tree-item-level, 1) - 1) * var(--indent, 16px) + 4px)",
+              "border-radius": "var(--radius-full)",
             },
           },
           // The row's nodes (S2 `treeIcon` · `treeContent` · `expandButton`) — RAC's gridcell is
@@ -16879,7 +16879,7 @@ COMPONENT_RULES_TABLE.CascaderItem = (() => {
           '.react-aria-Text[slot="count"]': {
             "grid-column": "4",
             "grid-row": "1",
-            "margin-left": "8px",
+            "margin-left": "var(--spacing-sm)",
           },
         },
       },
@@ -16942,7 +16942,7 @@ COMPONENT_RULES_TABLE.LabeledValue = {
           side: {
             styles: {
               "grid-template-columns": "auto 1fr",
-              "column-gap": "12px",
+              "column-gap": "var(--spacing-md)",
             },
           },
           top: { styles: { "grid-template-columns": "1fr" } },

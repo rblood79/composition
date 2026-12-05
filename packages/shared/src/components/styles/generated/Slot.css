@@ -61,7 +61,7 @@
 .react-aria-Slot > .react-aria-Slot-placeholder {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--spacing-sm);
   min-width: 0;
 }
 

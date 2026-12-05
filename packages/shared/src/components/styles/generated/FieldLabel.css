@@ -13,7 +13,7 @@
     font-family: var(--font-sans);
 
   /* Container styles (ADR-071 + ADR-083 Phase 1) */
-  gap: 4px;
+  gap: var(--spacing-xs);
   width: fit-content;
   display: flex;
   flex-direction: row;

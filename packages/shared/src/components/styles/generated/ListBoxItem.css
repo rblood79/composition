@@ -165,7 +165,7 @@
 
 .react-aria-ListBoxItem.react-aria-ListBoxItem:where([data-focus-visible]) {
   outline: 2px solid var(--accent);
-  outline-offset: -2px;
+  outline-offset: var(--focus-ring-inset-offset);
 }
 
 .react-aria-ListBoxItem.react-aria-ListBoxItem:where([data-focus-visible][data-selected]) {
@@ -173,7 +173,7 @@
 }
 
 .react-aria-ListBoxItem.react-aria-ListBoxItem:where([data-focus-visible]:is(.react-aria-Popover *)) {
-  outline-offset: 2px;
+  outline-offset: var(--focus-ring-offset);
 }
 
 .react-aria-ListBoxItem.react-aria-ListBoxItem:where([data-disabled]) {

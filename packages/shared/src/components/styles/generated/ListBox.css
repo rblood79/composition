@@ -159,8 +159,8 @@
   }
 
   .react-aria-ListBox:not(.react-aria-Popover *) .react-aria-ListBoxItem[data-focus-visible] {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: -2px;
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: var(--focus-ring-inset-offset);
     z-index: 2;
   }
 
