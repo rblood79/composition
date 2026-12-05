@@ -2,6 +2,7 @@ import { catalogNamedAt } from "../../../builder/catalogRuntime/frameName";
 import { catalogItemInsertChoices } from "../../../builder/catalogRuntime/itemInsert";
 import { catalogRuleShapes } from "../../../builder/catalogRuntime/ruleShapes";
 import { tableTimelineShapes } from "../../../builder/catalogRuntime/tableTimelineShapes";
+import { catalogDerivedRestVisual } from "../../../../../../packages/shared/src/catalog/runtime/libraryVisual";
 import { setFields } from "../../../../../../packages/shared/src/catalog/commands/fields";
 import { addRecord } from "../../../../../../packages/shared/src/catalog/commands/project";
 import { setLibraryDefault } from "../../../../../../packages/shared/src/catalog/commands/components";
@@ -1964,6 +1965,254 @@ describe("Gantt 목록 · 시간축 경계선", () => {
             shape.x === 0,
         ).length,
       ).toBeGreaterThan(0);
+    } finally {
+      h.view.unmount();
+    }
+  });
+});
+
+describe("Gantt 「Grid lines」", () => {
+  // 2026-12-05 (사용자 지적 「none 일 때도 가로줄은 항상 나타난다」): the rows' lines were the Table's
+  // — every value drew them, and `both` drew a second one on the time axis. Now the rows' lines
+  // show with `both` only — in the list and on the axis, once; `vertical` · `none` keep the line's
+  // pixel unseen, so a row is as tall either way (사용자 「ReUI 는 높이가 동일」). The ticks:
+  // `vertical` · `both`. Canvas and Preview read the same records.
+  it("vertical · both · none — 가로줄은 both 에서만 한 줄, 세로 눈금은 vertical · both", async () => {
+    const { h, gantt, table } = await openGantt(3);
+    try {
+      await h.view.findByRole("button", { name: /Release.*50%/ });
+      const ticksOf = (el: HTMLElement) =>
+        (el.style.backgroundImage.match(/var\(--border\) 40%/g) ?? []).length;
+      for (const value of ["vertical", "both", "none"] as const) {
+        act(() => {
+          h.workspace.execute(
+            setFields({
+              targets: [{ kind: "node", id: gantt as NodeId }],
+              props: { timelineLines: { kind: "set", value } },
+            }),
+          );
+          h.flush();
+        });
+        const lines = value === "both";
+        // Preview: the rows · cells as drawn.
+        await waitFor(() => {
+          const rows = [...h.session.root!.domInputs.values()].filter(
+            (node) =>
+              node.ruleId === "Row" &&
+              [...node.children].some(
+                (id) =>
+                  h.session.root!.domInputs.get(id)?.props
+                    .catalogTimelinePart !== undefined,
+              ),
+          );
+          expect(rows.length).toBe(3);
+          for (const row of rows) {
+            expect(row.derivedProps?.cellLines).toBeUndefined();
+            expect(row.derivedProps?.rowLine).toBe(lines ? undefined : "clear");
+          }
+        });
+        const tracks = [
+          ...h.view.container.querySelectorAll<HTMLElement>("span"),
+        ].filter((el) => el.style.backgroundImage.includes("40%"));
+        // (A row whose line is unseen: a 1px strip of its grid over the row above's line pixel — no
+        //  white gap under the off days · ticks (사용자 「흰색 줄이 보인다」); the track keeps its
+        //  box (the bars stand where the Canvas draws them), and the cell does not clip the strip.)
+        for (const track of h.view.container.querySelectorAll<HTMLElement>(
+          '[data-gantt-part="cell"]',
+        )) {
+          expect(track.style.inset).toMatch(/^0(px)?$/);
+          const strip = track.parentElement!.querySelector<HTMLElement>(
+            "[data-gantt-line-reach]",
+          );
+          expect([value, strip?.style.top]).toEqual([
+            value,
+            lines ? undefined : "-1px",
+          ]);
+          if (strip) {
+            expect(strip.style.height).toBe("1px");
+            expect(strip.style.backgroundImage).toBe(
+              track.style.backgroundImage,
+            );
+          }
+          expect(track.parentElement!.style.overflow).toBe("visible");
+        }
+        if (value === "none") expect(tracks).toEqual([]);
+        else {
+          expect(tracks.length).toBeGreaterThan(0);
+          for (const el of tracks) {
+            expect(ticksOf(el)).toBeGreaterThan(0);
+            // (No row line of the track's own — the row's.)
+            expect(el.style.backgroundSize).not.toContain("100% 1px");
+          }
+        }
+        // Canvas: the same rows; their line in the layout input — 1px with `both` only.
+        const canvasRows = [...h.workspace.root.canvasInputs.values()].filter(
+          (node) =>
+            node.ruleId === "Row" &&
+            node.children.some(
+              (id) =>
+                h.workspace.root.canvasInputs.get(id)?.props
+                  .catalogTimelinePart !== undefined,
+            ),
+        );
+        expect(canvasRows.length).toBeGreaterThan(0);
+        for (const row of canvasRows) {
+          const input = JSON.parse(
+            h.workspace.root.getAppliedLayoutInput(row.id) ?? "{}",
+          );
+          // (The line's pixel stays: a row is as tall with lines or without.)
+          expect([value, input.borderBottom]).toEqual([value, "1px"]);
+          expect([
+            value,
+            catalogDerivedRestVisual(h.workspace.root, row).borderColor,
+          ]).toEqual([value, lines ? undefined : "transparent"]);
+          const tableNode = [...h.workspace.root.canvasInputs.values()].find(
+            (node) => typeof node.props.catalogTimelineSource === "string",
+          )!;
+          const axisCell = row.children
+            .map((id) => h.workspace.root.canvasInputs.get(id)!)
+            .find((cell) => cell.props.catalogTimelinePart !== undefined)!;
+          const rect = { width: 700, height: 40 };
+          // (The Canvas's grid reaches down into the row's unseen line pixel.)
+          const weekend = tableTimelineShapes(
+            {
+              node: axisCell,
+              type: "Cell",
+              rule: h.workspace.runtime.graph.library.rules.get(
+                axisCell.ruleId!,
+              )!,
+              rect,
+              authoredVisual: {},
+              paintProps: { table: tableNode.props },
+            },
+            "sans-serif",
+            (ref) => ref,
+          ).find(
+            (shape) => shape.type === "rect" && shape.fillAlpha !== undefined,
+          ) as { height: number };
+          expect([value, weekend.height]).toEqual([
+            value,
+            rect.height + (lines ? 0 : 1),
+          ]);
+          // (The axis cell paints no row line of its own — `both` had drawn a second one.)
+          expect(
+            tableTimelineShapes(
+              {
+                node: axisCell,
+                type: "Cell",
+                rule: h.workspace.runtime.graph.library.rules.get(
+                  axisCell.ruleId!,
+                )!,
+                rect,
+                authoredVisual: {},
+                paintProps: { table: tableNode.props },
+              },
+              "sans-serif",
+              (ref) => ref,
+            ).filter(
+              (shape) =>
+                shape.type === "rect" &&
+                shape.y === rect.height - 1 &&
+                shape.width === rect.width,
+            ),
+          ).toEqual([]);
+          for (const id of row.children) {
+            // (No cell carries the row's line: `both` — the row's; else none.)
+            const cellInput = JSON.parse(
+              h.workspace.root.getAppliedLayoutInput(id) ?? "{}",
+            );
+            expect([value, cellInput.borderBottom ?? "0px"]).toEqual([
+              value,
+              "0px",
+            ]);
+          }
+        }
+      }
+      // (A running Gantt's view write — the Table state's timeline — re-projects the rows too.)
+      act(() => {
+        h.session.tables.setTableState(table().id, {
+          timeline: {
+            scale: "week",
+            start: "2026-11-22",
+            end: "2026-12-06",
+            zoom: 1,
+            timelineLines: "both",
+          },
+        });
+        h.flush();
+      });
+      await waitFor(() => {
+        const rows = [...h.session.root!.domInputs.values()].filter(
+          (node) =>
+            node.ruleId === "Row" &&
+            node.children.some(
+              (id) =>
+                h.session.root!.domInputs.get(id)?.props.catalogTimelinePart !==
+                undefined,
+            ),
+        );
+        expect(rows.length).toBe(3);
+        for (const row of rows)
+          expect(row.derivedProps?.rowLine).toBeUndefined();
+      });
+    } finally {
+      h.view.unmount();
+    }
+  });
+  // (A tree's group rows on the Canvas carry their line by their cells — the same pixel, unseen.)
+  it("묶음 Gantt 의 Canvas 묶음 행: 칸이 그리는 선도 none 에서 자리만 남는다", async () => {
+    const { h, gantt } = await openGantt(1, "authored");
+    try {
+      await h.view.findAllByRole("row");
+      const lines = (value: "both" | "none") => {
+        act(() => {
+          h.workspace.execute(
+            setFields({
+              targets: [{ kind: "node", id: gantt as NodeId }],
+              props: { timelineLines: { kind: "set", value } },
+            }),
+          );
+          h.flush();
+        });
+        const root = h.workspace.root;
+        const cells = [...root.canvasInputs.values()].filter(
+          (node) => node.ruleId === "Cell" && node.derivedProps?.mergeLine,
+        );
+        // (A pinned edge's cell draws its end line in the border color — one color for every
+        //  side: its unseen bottom line is none — else it showed the border color, Codex.)
+        const edged = cells.filter((cell) => cell.derivedProps?.pinnedEdge);
+        expect(edged.length).toBeGreaterThan(0);
+        for (const cell of edged)
+          expect([value, cell.derivedProps!.mergeLine]).toEqual([
+            value,
+            value === "both" ? "bottom" : "none",
+          ]);
+        const drawn = cells.filter((cell) => !cell.derivedProps?.pinnedEdge);
+        if (value === "none")
+          for (const cell of drawn)
+            expect(catalogDerivedRestVisual(root, cell).borderColor).toBe(
+              "transparent",
+            );
+        return {
+          kinds: [
+            ...new Set(drawn.map((cell) => cell.derivedProps!.mergeLine)),
+          ],
+          widths: [
+            ...new Set(
+              drawn.map(
+                (cell) =>
+                  JSON.parse(root.getAppliedLayoutInput(cell.id) ?? "{}")
+                    .borderBottom,
+              ),
+            ),
+          ],
+        };
+      };
+      const both = lines("both");
+      expect(both.kinds).toEqual(["bottom"]);
+      const none = lines("none");
+      expect(none.kinds).toEqual(["clear"]);
+      expect(none.widths).toEqual(both.widths);
     } finally {
       h.view.unmount();
     }

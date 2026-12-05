@@ -221,6 +221,8 @@ export function catalogDerivedRestVisual(
   // (ADR-315 Phase 6 — a merged Table's body Row: its line is its Cells', over the Table's part
   //  value for a body row's bottom line.)
   const cellLines = node.derivedProps.cellLines !== undefined;
+  // (2026-12-05 — a Gantt's row without its line: its color over the Table's part value.)
+  const rowLine = node.derivedProps.rowLine !== undefined;
   // (2026-12-04 — a Gantt's list column header: no line, over the Table's part value and the
   //  pinned edge — not over a width the cell is given otherwise. Judged on the record, so a
   //  breakpoint layer's width and a Styles preview count: a side whose value is not the Table's
@@ -244,7 +246,8 @@ export function catalogDerivedRestVisual(
           ? allSides !== undefined || listHeaderZero(key)
           : authored[key] === undefined ||
             (edge && PINNED_EDGE_WIDTH_KEYS.has(key)) ||
-            (cellLines && key === "borderBottomWidth"),
+            (cellLines && key === "borderBottomWidth") ||
+            (rowLine && key === "borderColor"),
       )
       .map((key) => [
         key,
@@ -288,6 +291,7 @@ const DERIVED_VARIANT_DRAW: Readonly<
   ganttListHeader: "layout",
   cellLines: "layout",
   mergeLine: "layout",
+  rowLine: "paint",
   inFooter: "layout",
   cardRadius: "paint",
   striped: "sheet",

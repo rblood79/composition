@@ -4257,7 +4257,12 @@ function ruleDom(
   if (typeof node.props.catalogTimelinePart === "string") {
     const owner = timelineOwner(node, domGet);
     if (owner) {
-      style = { ...style, position: "relative", padding: 0 };
+      style = {
+        ...style,
+        position: "relative",
+        padding: 0,
+        ...(type === "Cell" ? { overflow: "visible" } : {}),
+      };
       content.splice(
         0,
         content.length,

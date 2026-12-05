@@ -161,6 +161,7 @@ import {
   CATALOG_CELL_LINE_PROP,
   CATALOG_CELL_MERGED_PROP,
   CATALOG_ROW_CELL_LINES_PROP,
+  CATALOG_ROW_LINE_PROP,
 } from "./tableCellMerge";
 import { catalogCellStripe } from "./tableStripes";
 import { isDisclosureExpandedByIntent } from "../../utils/accordionExpansion";
@@ -3643,6 +3644,10 @@ function derivedPropsBeforeSkeleton(
     ...(node.props[CATALOG_ROW_CELL_LINES_PROP] === true
       ? { cellLines: "cells" }
       : {}),
+    // (2026-12-05 — a Gantt's row without its line: the Row rule's `row-line` block.)
+    ...(node.props[CATALOG_ROW_LINE_PROP] === "clear"
+      ? { rowLine: "clear" }
+      : {}),
     // (S2 체크리스트 §9.3 — a Row in its Table's footer (the totals row) and its Cells: S2
     //  `TableFooter`'s row look, the Row · Cell rule's `in-footer` block.)
     ...(catalogTableFooterPart(node, get, typeOf) ? { inFooter: "true" } : {}),
@@ -3659,7 +3664,8 @@ function derivedPropsBeforeSkeleton(
       ? { _editButtonHidden: true }
       : {}),
     ...(node.props[CATALOG_CELL_LINE_PROP] === "bottom" ||
-    node.props[CATALOG_CELL_LINE_PROP] === "none"
+    node.props[CATALOG_CELL_LINE_PROP] === "none" ||
+    node.props[CATALOG_CELL_LINE_PROP] === "clear"
       ? { mergeLine: node.props[CATALOG_CELL_LINE_PROP] as string }
       : {}),
     ...(catalogCellMergedContent(node, get, typeOf)

@@ -12,6 +12,7 @@ import type { Shape, TokenRef } from "@composition/rendering";
 import type { CatalogRuleShapeInput } from "./rulePaint";
 import { tableTimelineScene } from "../../../../../packages/shared/src/catalog/runtime/tableTimelineScene";
 import { CATALOG_CELL_LINE_PROP } from "../../../../../packages/shared/src/catalog/runtime/tableCellMerge";
+import { ganttRowLinesShown } from "../../../../../packages/shared/src/catalog/runtime/ganttTrackBackground";
 
 export function tableTimelineShapes(
   input: CatalogRuleShapeInput,
@@ -64,12 +65,19 @@ export function tableTimelineShapes(
   };
   const header = input.type === "Column";
   const tierHeight = header && scene.major.length ? height / 2 : height;
+  // (A body row whose line is unseen: its grid reaches into the line's pixel under the cell —
+  //  `ganttRowLinesShown`, the DOM track's inset.)
+  const reach =
+    header ||
+    ganttRowLinesShown(scene.view.timelineLines, scene.hidden.has("grid"))
+      ? 0
+      : 1;
   for (const weekend of scene.weekends) {
     const bounds = {
       x: weekend.x * width,
       y: height - tierHeight,
       width: weekend.width * width,
-      height: tierHeight,
+      height: tierHeight + reach,
     };
     shapes.push({
       type: "rect",
@@ -147,7 +155,7 @@ export function tableTimelineShapes(
         x1: tick.x * width,
         x2: tick.x * width,
         y1: 0,
-        y2: height,
+        y2: height + reach,
         stroke: color("{color.border}"),
         strokeAlpha: 0.4,
         strokeWidth: 1,
@@ -186,10 +194,11 @@ export function tableTimelineShapes(
         });
     }
   }
+  // (The row divider is the row's — 「Grid lines」 `both`, `tableColumns.ts`; a row whose cells
+  //  carry it marks this one.)
   if (
     input.type === "Cell" &&
-    (input.node.props[CATALOG_CELL_LINE_PROP] === "bottom" ||
-      (!scene.hidden.has("grid") && scene.view.timelineLines === "both"))
+    input.node.props[CATALOG_CELL_LINE_PROP] === "bottom"
   )
     box(0, height - 1, width, 1, color("{color.border}"));
   const accent = color("{color.accent}");

@@ -51,6 +51,7 @@ import {
   CATALOG_CELL_LINE_PROP,
   CATALOG_CELL_MERGED_PROP,
   CATALOG_ROW_CELL_LINES_PROP,
+  CATALOG_ROW_LINE_PROP,
   CATALOG_ROW_MERGE_DOWN_PROP,
   CATALOG_ROW_MERGE_UP_PROP,
   CATALOG_CELL_EDITED_PROP,
@@ -60,6 +61,7 @@ import {
   CATALOG_CELL_ROW_EDIT_NOTE_PROP,
   CATALOG_ROW_EDITED_FIELDS_PROP,
 } from "../runtime/tableCellMerge";
+import { ganttRowLinesShown } from "../runtime/ganttTrackBackground";
 import {
   CATALOG_CELL_STRIPE_PROP,
   CATALOG_ROW_STRIPED_PROP,
@@ -893,6 +895,11 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
     }
   const authoredParentKeys = new Set(authoredGroups);
   const openGroups = new Set(expanded);
+  // (A Gantt's 「Grid lines」 (`timelineLines`): the row lines only with `both`, and none with the
+  //  grid feature hidden — the time axis's ticks follow the same value, `tableTimelineScene`.)
+  const ganttRowLines =
+    !view ||
+    ganttRowLinesShown(view.timelineLines, !!view.hidden?.includes("grid"));
   const markedRow = (row: T): T => {
     const props = propsOf(row);
     const taskKey = rowKey(row);
@@ -912,9 +919,13 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
     // Canvas nests each subtree inside its parent grid. Its own cells carry the row divider.
     const cellLines =
       merging || (keepHidden && authoredParentKeys.has(taskKey));
+    // (A Gantt shows its rows' lines only with 「Grid lines」 `both` — `vertical` · `none` keep the
+    //  line's pixel unseen, in the list and on the time axis: a row is as tall either way.)
     const rowProps = cellLines
       ? { [CATALOG_ROW_CELL_LINES_PROP]: true }
-      : undefined;
+      : !ganttRowLines
+        ? { [CATALOG_ROW_LINE_PROP]: "clear" }
+        : undefined;
     return rebuilt(
       row,
       authoredParentKeys.size && props.id == null
@@ -967,8 +978,17 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
                 : {}),
               ...(cellLines
                 ? {
+                    // (A pinned edge's cell draws its end line in the border color — one color
+                    //  for every side: its unseen bottom line is none, the row keeps its height
+                    //  by its other cells' pixel — Codex 2026-12-05.)
                     [CATALOG_CELL_LINE_PROP]:
-                      key !== undefined && down.has(key) ? "none" : "bottom",
+                      key !== undefined && down.has(key)
+                        ? "none"
+                        : ganttRowLines
+                          ? "bottom"
+                          : edges.has(place - span)
+                            ? "none"
+                            : "clear",
                     ...(key !== undefined && up.has(key)
                       ? { [CATALOG_CELL_MERGED_PROP]: true }
                       : {}),

@@ -44,7 +44,11 @@ import { useCatalogLocalized } from "./localizedStrings";
 import { tableTimelineZoomStep, type TableTimelineState } from "./tableState";
 import type { CatalogCompositionRoot } from "./compositionRoot";
 import { useGanttScene } from "./useGanttScene";
-import { ganttOffDayTint, ganttTrackBackground } from "./ganttTrackBackground";
+import {
+  ganttOffDayTint,
+  ganttRowLinesShown,
+  ganttTrackBackground,
+} from "./ganttTrackBackground";
 
 const percent = (n: number) => 100 * n + "%";
 const region = (x: number, w: number): CSSProperties => ({
@@ -202,6 +206,13 @@ export default function TableTimelineColumn({
     },
   );
   if (!scene) return null;
+  // (A body row whose line is unseen — `ganttRowLinesShown`: the row above's line pixel gets this
+  //  row's grid, a 1px strip over it — no white gap under the off days and ticks (사용자 「흰색
+  //  줄이 보인다」). Above, not below: RAC sizes a row by its scroll height, which an overflow below
+  //  grows (41 → 42); the track keeps its box, so the bars stand where the Canvas draws them.)
+  const reach =
+    !header &&
+    !ganttRowLinesShown(scene.view.timelineLines, scene.hidden.has("grid"));
   const hidden = scene.offscreen.get(part);
   const firstBar = scene.byTrack.get(part)?.[0];
   const minHeight = firstBar
@@ -220,6 +231,21 @@ export default function TableTimelineColumn({
           }}
         />
       )}
+      {reach && (
+        <span
+          aria-hidden="true"
+          data-gantt-line-reach=""
+          style={{
+            position: "absolute",
+            top: -1,
+            left: 0,
+            right: 0,
+            height: 1,
+            pointerEvents: "none",
+            ...ganttTrackBackground(scene),
+          }}
+        />
+      )}
       <span
         ref={track}
         {...(header ? pan.pointerProps : {})}
@@ -231,7 +257,7 @@ export default function TableTimelineColumn({
           position: "absolute",
           inset: 0,
           overflow: "hidden",
-          // (A body cell's off days, ticks and divider: its background — `ganttTrackBackground`.)
+          // (A body cell's off days and ticks: its background — `ganttTrackBackground`.)
           ...(header ? {} : ganttTrackBackground(scene)),
         }}
       >

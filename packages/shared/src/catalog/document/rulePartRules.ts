@@ -1711,6 +1711,8 @@ const TYPE_CONTAINER_VARIANT_AXES: Readonly<
   //   `mergeLine` — `derivedVariantProps.ts`). The line axis first: the end lines after it win.
   Row: {
     "cell-lines": "cellLines",
+    // (2026-12-05 — a Gantt without row lines: derived `rowLine`.)
+    "row-line": "rowLine",
     "in-footer": "inFooter",
     // (ADR-317 Phase 5 — the derived `striped` · `cellStripe`.)
     striped: "striped",

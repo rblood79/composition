@@ -21,7 +21,16 @@ export const CATALOG_ROW_MERGE_DOWN_PROP = "_mergeDown";
  * bottom line — `CATALOG_CELL_LINE_PROP`), not the row's (the Row rule's `cell-lines` block).
  */
 export const CATALOG_ROW_CELL_LINES_PROP = "_cellLines";
-/** Such a row's Cell: `bottom` draws the row's line under it, `none` runs into the row below. */
+/**
+ * A Gantt's body Row whose 「Grid lines」 draw no row line (2026-12-05): `clear` — the row keeps its
+ * 1px line, unseen (the Row rule's `row-line` block), so a row is as tall with lines or without
+ * (as ReUI's Gantt).
+ */
+export const CATALOG_ROW_LINE_PROP = "_rowLine";
+/**
+ * Such a row's Cell: `bottom` draws the row's line under it, `none` runs into the row below,
+ * `clear` keeps the line's pixel unseen (a Gantt without row lines).
+ */
 export const CATALOG_CELL_LINE_PROP = "_cellLine";
 /** A Cell its row above runs into: its content is not drawn (the box and the DOM text stay). */
 export const CATALOG_CELL_MERGED_PROP = "_cellMerged";

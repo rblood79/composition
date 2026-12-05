@@ -13511,6 +13511,12 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       "cell-lines": {
         cells: { styles: { "border-bottom-width": "0px" } },
       },
+      // (2026-12-05 사용자 — a Gantt's 「Grid lines」 `vertical` · `none` (derived `rowLine` —
+      //   `tableColumns.ts`): the row keeps its 1px line, unseen — a row is as tall with lines as
+      //   without, as ReUI's Gantt.)
+      "row-line": {
+        clear: { styles: { "border-color": "transparent" } },
+      },
       // S2 체크리스트 §9.3 (6-6) — S2 `TableFooter`'s row (`TableView.tsx` Row `isInFooter`):
       //   `rowBackgroundColor` gray-200 (its bold — the Cells' `in-footer`; its text `neutral` — the
       //   Cell's own). Derived for a Row in the Table's footer (`presence.ts` `inFooter` — the totals row).
@@ -13776,6 +13782,17 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             "border-left-width": "0px",
             "border-style": "solid",
             "border-color": "var(--border)",
+          },
+        },
+        // (A Gantt without row lines (`row-line` clear on its Row): the line's pixel, unseen.)
+        clear: {
+          styles: {
+            "border-top-width": "0px",
+            "border-right-width": "0px",
+            "border-bottom-width": "1px",
+            "border-left-width": "0px",
+            "border-style": "solid",
+            "border-color": "transparent",
           },
         },
         // (No line: every side 0 and no line style — a `pinned-edge` · `show-divider` end line after

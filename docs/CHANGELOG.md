@@ -7,6 +7,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [Gantt — 「Grid lines」 가 가로줄 (행 구분선) 까지 정한다] - 2026-12-05
+
+### Fixed
+
+- **「Grid lines」 를 `none` · `vertical` 로 두어도 가로줄이 늘 그려지던 것** (사용자 지적 — Canvas · Preview 둘 다): 이제 가로줄은 `both` 에서만, 작업 목록과 시간축에 한 줄로 보인다. 세로 눈금은 전처럼 `vertical` · `both`. 행 높이는 세 값 모두 41px 로 같다 (사용자 「ReUI 의 Gantt 는 가로줄이 있을 때나 없을 때나 높이가 동일」).
+  - **Why**: 행 구분선은 Table 의 행 선이라 Gantt 의 Grid lines 값을 읽지 않았고, `both` 는 시간축 칸이 자기 바닥선을 한 번 더 그려 시간축에서만 두 줄 (Canvas 의 진한 선) 이었다.
+  - 열 투영이 Grid lines 를 읽어 (`ganttRowLinesShown` — `runtime/ganttTrackBackground.ts`) `both` 가 아닌 행에 `_rowLine: clear` 를 붙이고, Row 규칙의 `row-line` 블록이 행 선을 투명하게 한다 — 1px 자리는 남는다 (`componentRulesTable.ts` Row · 파생 `rowLine` — `presence.ts` · `rulePartRules.ts` · `derivedVariantProps.ts` · `libraryVisual.ts`). Canvas 의 묶음 행처럼 칸이 선을 그리는 행은 칸의 `merge-line: clear` — 고정 경계 칸은 끝 선을 테두리 색 하나로 그리므로 (변마다 색이 없다) 아래 선 폭 0 (`none`), 행 높이는 다른 칸의 1px 이 지킨다 (Codex 종료 리뷰 지적). 시간축 칸의 자기 바닥선은 지웠다 (DOM `ganttTrackBackground.ts` · Canvas `tableTimelineShapes.ts`). 실행 중 보기 쓰기 (표 상태 `timeline.timelineLines`) 도 같은 투영을 지난다.
+  - 투명한 선 자리에 흰 줄이 보이던 것 (사용자 지적): 시간축의 주말 음영 · 눈금이 그 1px 까지 이어진다 — Canvas 는 칸의 음영 · 눈금이 1px 아래로, DOM 은 아래 행이 1px 띠 (`[data-gantt-line-reach]`) 로 윗 행의 선 자리를 칠한다 (칸은 자르지 않는다). 아래로 넘치지 않는 것은 RAC 가 행을 `scrollHeight` 로 재기 때문이다 (아래로 넘치면 41 → 42). 막대가 든 트랙은 제 자리 그대로라 막대 위치는 Canvas 와 같다.
+  - 테스트: `adr323GanttTable` 「Gantt 「Grid lines」」 (세 값 × Canvas · Preview 의 행 선 색 · 높이 · 칸 선 · 눈금 · 1px 띠 + 실행 중 쓰기 + Canvas 묶음 행의 칸 선 — 원복 RED: 투영 · 규칙 · 파생 · 투명 색 · 띠 · 칸 overflow · Canvas 확장 · 바닥선 각각). live (Chrome, 값마다 Preview 새로 열기): 행 30 · 막대 끌기 뒤 30, 행 높이 41 · 41 · 41, 행 선 색 투명 · `--border` · 투명, 주말 · 눈금 열에 흰 픽셀 0, 막대는 행 안 10px (세 값 같음), Canvas 행 41. G3 Gantt · Timeline parity 29.
+
 ## [D3 control 모서리 — 테마 Radius 배율을 따른다] - 2026-12-05
 
 ### Changed

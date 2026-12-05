@@ -116,6 +116,7 @@ describe("ADR-248 Phase 4c prop sources", () => {
       "_treeCell",
       "_cellLine",
       "_cellLines",
+      "_rowLine",
       "_treeColumn",
       "_expandedKeys",
       "catalogGanttListHeader",

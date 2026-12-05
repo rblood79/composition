@@ -10,6 +10,19 @@ export const ganttOffDayHatch = `repeating-linear-gradient(${GANTT_OFF_DAY.angle
 const tickLine = "color-mix(in srgb, var(--border) 40%, transparent)";
 const solid = (color: string) => `linear-gradient(${color}, ${color})`;
 
+/**
+ * A Gantt's rows show their line (2026-12-05): 「Grid lines」 `both` with the grid feature shown.
+ * Without it each row keeps the line's pixel, unseen (the Row rule's `row-line` — a row is as tall
+ * either way), and a body timeline cell's grid reaches into that pixel: no gap under the off days
+ * and ticks (사용자 「흰색 줄이 보인다」).
+ */
+export function ganttRowLinesShown(
+  timelineLines: string | undefined,
+  gridHidden: boolean,
+): boolean {
+  return (timelineLines ?? "vertical") === "both" && !gridHidden;
+}
+
 interface TrackDecor {
   readonly weekends: readonly { readonly x: number; readonly width: number }[];
   readonly minor: readonly { readonly x: number }[];
@@ -19,10 +32,11 @@ interface TrackDecor {
 const drawn = new WeakMap<TrackDecor, CSSProperties>();
 
 /**
- * A body timeline cell's grid — the off days (tint + hatch), the minor tick lines and the row
- * divider — as one background on its track: the same in every row of a scene, so a row draws no
+ * A body timeline cell's grid — the off days (tint + hatch) and the minor tick lines — as one
+ * background on its track: the same in every row of a scene, so a row draws no
  * element for it (2026-12-03: nine of a row's 33 elements, restyled at every row a scroll brought
- * in). Layers paint top first: ticks over off days over the divider, as the elements were ordered.
+ * in). Layers paint top first: ticks over off days, as the elements were ordered. The row divider
+ * is the row's (「Grid lines」 `both` — `tableColumns.ts`), not the track's.
  * A layer's percentage position places p % of the layer at p % of the track, so a left edge at
  * `x` of the track is `x / (1 − width)`, and a 1px line `x·100 % + x px` (CSS Backgrounds 3
  * §background-position).
@@ -52,8 +66,6 @@ export function ganttTrackBackground(scene: TrackDecor): CSSProperties {
     layer(ganttOffDayHatch, span, `${at} 0`);
     layer(solid(ganttOffDayTint(GANTT_OFF_DAY.bodyOpacity)), span, `${at} 0`);
   }
-  if (grid && scene.view.timelineLines === "both")
-    layer(solid("var(--border)"), "100% 1px", "0 100%");
   const style: CSSProperties = image.length
     ? {
         backgroundImage: image.join(", "),
