@@ -38,6 +38,8 @@ const measure: CatalogTextMeasure = (text, font) => ({
  * xl `topY` 48 (ADR-253): the group Label is sized by the Label rule at the group's size — its xl
  * line is the token's 28px (the group rule declared no xl line height: 18 × 20/14 = 25.71 before).
  */
+/** S2 `CheckboxGroup.tsx` · `RadioGroup.tsx` horizontal `columnGap: 16` (any size). */
+const HORIZONTAL_ITEMS_GAP = 16;
 const G0: Record<
   string,
   Record<string, { gap: number; height: number; labelX: number; topY: number }>
@@ -46,17 +48,19 @@ const G0: Record<
   // (ADR-295 Phase 3c-2b: the item indicator is S2 `controlSize('sm')` 14 · 16 · 18 · 20 — shorter than the
   //   item Label line 16 · 18 · 20 · 22, so the item height is the line; Label x = indicator + gap.)
   // (ADR-295 Phase 3c-3: the item gap is S2 `text-to-control` — font 12 · 14 · 16 · 18 × 10 / 14.)
+  // (2026-12-05 S2 값: the items' vertical gap is S2 `--field-gap` = control height − the item line —
+  //   24 − 16 · 32 − 18 · 40 − 20 · 48 − 22; horizontal a fixed 16 — `HORIZONTAL_ITEMS_GAP`.)
   RadioGroup: {
     S: { gap: 8, height: 16, labelX: 14 + (12 * 10) / 14, topY: 24 },
-    M: { gap: 12, height: 18, labelX: 16 + (14 * 10) / 14, topY: 30 },
-    L: { gap: 16, height: 20, labelX: 18 + (16 * 10) / 14, topY: 36 },
-    XL: { gap: 12, height: 22, labelX: 20 + (18 * 10) / 14, topY: 42 },
+    M: { gap: 14, height: 18, labelX: 16 + (14 * 10) / 14, topY: 30 },
+    L: { gap: 20, height: 20, labelX: 18 + (16 * 10) / 14, topY: 36 },
+    XL: { gap: 26, height: 22, labelX: 20 + (18 * 10) / 14, topY: 42 },
   },
   CheckboxGroup: {
     S: { gap: 8, height: 16, labelX: 14 + (12 * 10) / 14, topY: 24 },
-    M: { gap: 12, height: 18, labelX: 16 + (14 * 10) / 14, topY: 30 },
-    L: { gap: 16, height: 20, labelX: 18 + (16 * 10) / 14, topY: 36 },
-    XL: { gap: 12, height: 22, labelX: 20 + (18 * 10) / 14, topY: 42 },
+    M: { gap: 14, height: 18, labelX: 16 + (14 * 10) / 14, topY: 30 },
+    L: { gap: 20, height: 20, labelX: 18 + (16 * 10) / 14, topY: 36 },
+    XL: { gap: 26, height: 22, labelX: 20 + (18 * 10) / 14, topY: 42 },
   },
 };
 
@@ -176,7 +180,11 @@ describe("ADR-251 RadioItems · CheckboxItems node", () => {
       // Items (relative to the wrapper) at the size's gap along the orientation.
       if (orientation === "vertical")
         expect(second.y - (first.y + first.height)).toBeCloseTo(g0.gap, 3);
-      else expect(second.x - (first.x + first.width)).toBeCloseTo(g0.gap, 3);
+      else
+        expect(second.x - (first.x + first.width)).toBeCloseTo(
+          HORIZONTAL_ITEMS_GAP,
+          3,
+        );
       expect(first.height).toBeCloseTo(g0.height, 3);
       expect(geometry.get(labelOf(items[0]).id)!.x).toBeCloseTo(g0.labelX, 3);
       // The wrapper under the label (top) or beside it (side), as the composed part was.

@@ -44,7 +44,7 @@
 
   .react-aria-SideNavItemLink > .react-aria-Icon {
     flex-shrink: 0;
-    margin-inline-end: 8px;
+    margin-inline-end: calc(var(--catalog-token-text-sm) * (6 / 14 + (8 / 17 - 6 / 14) * var(--catalog-token-size-device-touch)));
   }
 
   .react-aria-SideNavItemLink > .react-aria-Text {

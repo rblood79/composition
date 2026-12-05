@@ -325,7 +325,7 @@ describe("group size reaches the items", () => {
       if (item === "checkbox")
         for (const tag of tags) expect(tag).toContain('data-size="L"');
       // The group root carries `data-size` (the generated per-size blocks apply), and the Canvas
-      // reads the same catalog size: lg items gap 16.
+      // reads the same catalog size: lg items gap 20 (S2 40 − the item line 20).
       expect(html).toMatch(
         new RegExp(
           `class="react-aria-${owner}"[^>]*data-size="L"|data-size="L"[^>]*class="react-aria-${owner}"`,
@@ -336,7 +336,7 @@ describe("group size reaches the items", () => {
       );
       const geometry = root.getGeometry(boxes.map((record) => record.id));
       const [first, second] = boxes.map((record) => geometry.get(record.id)!);
-      expect(second.y - (first.y + first.height)).toBe(16);
+      expect(second.y - (first.y + first.height)).toBe(20);
       workspace.dispose();
     },
   );

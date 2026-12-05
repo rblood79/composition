@@ -1,3 +1,4 @@
+import { resolveToken, type TokenRef } from "@composition/rendering";
 import { COMPONENT_RULES_TABLE } from "../generated/componentRulesTable";
 import { evaluateConditionTree } from "../rule/conditionTree";
 import { resolveStaticItemKey } from "../slotRoles";
@@ -440,9 +441,14 @@ function engineStyle(
       key === "margin-inline-end"
         ? "marginRight"
         : key.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
-    // (The engine's flex factors are numbers, lengths strings — `styleOf`'s contract.)
+    // (The engine's flex factors are numbers, lengths strings — `styleOf`'s contract. A length ref —
+    //  the icon's S2 `text-to-visual` — is its desktop number in the installed maps, as the DOM's formula.)
     if (ENGINE_KEYS.has(name))
-      out[name] = name.startsWith("flex") ? Number(value) : value;
+      out[name] = name.startsWith("flex")
+        ? Number(value)
+        : /^\{length\.[^{}]+\}$/.test(value)
+          ? `${resolveToken(value as TokenRef)}px`
+          : value;
   }
   // (`all: unset` — the button's own box: no padding · border of the Button rule.)
   if (block.styles.all === "unset")

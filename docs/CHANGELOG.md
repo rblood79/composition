@@ -7,6 +7,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [catalog — CheckboxGroup · RadioGroup 항목 간격 · SideNav 여백 · 세로 Tab 높이를 S2 값으로] - 2026-12-05
+
+### Changed
+
+- **CheckboxGroup · RadioGroup 항목 사이 간격이 S2 식을 따른다** (사용자 결정 「S2 식으로」): 세로 = control 높이 − 항목 글자 줄 (S 8 · M 14 · L 20 · XL 26 — 전에는 8 · 12 · 16 · 12), 가로 = 크기와 무관하게 16 (전에는 세로와 같은 값).
+  - **Why**: 값이 S2 (`CheckboxGroup.tsx` · `RadioGroup.tsx` 의 `--field-gap` = `calc(var(--field-height) - 1lh)` · `columnGap: 16`) 가 아니라 옛 spec 의 크기별 고정값이었고, XL 은 변수가 없어 M 값이 남았다. `1lh` 는 한 단계 큰 그룹 글자가 아니라 항목 (Checkbox · Radio) 글자의 줄로 둔다.
+  - 값은 length ref 하나 (`{length.size.height.<S>*1/1+typography.<항목 글자>--line-height*-1/1}`) 를 Canvas (`rulePartRules` 항목 묶음) 와 생성 CSS 가 같이 읽는다 — 터치 기기 값도 같은 식.
+- **SideNav 행 아이콘 뒤 간격 8 → 6 (S2 `text-to-visual`, 터치 8/17 em) · SideNavHeader 시작 여백 12 → 6 (S2 `edge-to-text` = 높이 16 × 3/8)** (사용자 결정 「작은 차이 전부 S2」). Canvas 의 행 부품 배치 (`runtime/sideNav.ts`) 가 length ref 를 읽는다.
+- **세로 Tab 최소 높이 regular 48** (사용자 결정 「S2 값으로」): Canvas 는 이미 48 이었고 Preview · Publish 는 최소 높이가 없었다 (compact 32 는 그대로).
+  - 테스트: `componentRulesTable.static.test.ts` 「4단계 3번 묶음」 (원복 RED 5) · builder `adr251ItemsNode` · `drawnBoxModel` · `phase4e11PreviewFollow` · `s2MenuTagGroupParts` (원복 RED 28 + 1). live (`d3-s2-delta-c-live.mjs`, Compare Mode): 두 그룹 × S · M · L · XL × 세로 · 가로 항목 간격 Canvas = Preview · SideNav 아이콘 뒤 6 · 헤더 6 · Tab 높이 가로 48 · 세로 48 · 32 — 11/11.
+
 ## [catalog — field 버튼의 크기별 모서리 · SegmentedControl 선택 표시가 테마 Radius 를 따름] - 2026-12-05
 
 ### Changed

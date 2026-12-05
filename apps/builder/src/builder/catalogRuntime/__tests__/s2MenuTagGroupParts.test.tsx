@@ -299,8 +299,8 @@ describe("S2 SideNav — the icon in its link, the panel's content · footer", (
     expect(root.typeOf(text!)).toBe("Text");
     const iconBox = box(icon!.id);
     const textBox = box(text!.id);
-    // (the icon's end margin — 8 — before the text, one centred row)
-    expect(textBox.x).toBe(iconBox.x + iconBox.width + 8);
+    // (the icon's end margin — S2 `text-to-visual` 14 × 6/14 = 6 — before the text, one centred row)
+    expect(textBox.x).toBe(iconBox.x + iconBox.width + 6);
     expect(textBox.y + textBox.height / 2).toBeCloseTo(
       iconBox.y + iconBox.height / 2,
     );

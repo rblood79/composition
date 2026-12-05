@@ -1517,6 +1517,35 @@ const MENU_SURFACE_VARIANTS = {
   },
 } satisfies ComponentRule["variants"];
 
+/**
+ * CheckboxGroup · RadioGroup 항목 사이 세로 간격 (S2 `CheckboxGroup.tsx:108` · `RadioGroup.tsx:121` — 항목 묶음의
+ * `rowGap` = `--field-gap` = `calc(var(--field-height) - 1lh)`). `1lh` 는 항목 글자의 줄 (S2 `controlFont(size)` —
+ * Checkbox · Radio 의 S · M · L · XL `text-xs` · `text-sm` · `text-base` · `text-lg`) 이고, 한 단계 큰 그룹 루트 글자가
+ * 아니다: desktop 8 · 14 · 20 · 26. 가로 배치는 S2 `columnGap: 16` 고정 (사용자 결정 2026-12-05 「S2 식으로」).
+ */
+const TOGGLE_ITEM_FONT = {
+  S: "text-xs",
+  M: "text-sm",
+  L: "text-base",
+  XL: "text-lg",
+} as const;
+function toggleItemsGap(size: keyof typeof TOGGLE_ITEM_FONT): string {
+  return `{length.size.height.${size}*1/1+typography.${TOGGLE_ITEM_FONT[size]}--line-height*-1/1}`;
+}
+function toggleItemsGapSizes(variable: string) {
+  return {
+    S: { styles: { [variable]: toggleItemsGap("S") } },
+    L: { styles: { [variable]: toggleItemsGap("L") } },
+    XL: { styles: { [variable]: toggleItemsGap("XL") } },
+  };
+}
+
+/**
+ * SideNav 행 아이콘 뒤 간격 — S2 `treeIcon` · `treeRowLink` 의 `marginEnd: 'text-to-visual'` (행 글자 `ui` = `text-sm`
+ * × 6/14, 터치 8/17). 사용자 결정 2026-12-05 「작은 차이 전부 S2」 (종전 8).
+ */
+const SIDE_NAV_ICON_GAP = "{length.typography.text-sm*6/14~8/17}";
+
 /** CheckboxGroup · RadioGroup. */
 const TOGGLE_GROUP_VARIANTS = {
   default: {
@@ -4205,21 +4234,10 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         gap: "var(--spacing-xs)",
         containerStyles: {
           color: "var(--fg)",
-          "--cb-items-gap": "12px",
+          "--cb-items-gap": toggleItemsGap("M"),
         },
         containerVariants: {
-          size: {
-            S: {
-              styles: {
-                "--cb-items-gap": "8px",
-              },
-            },
-            L: {
-              styles: {
-                "--cb-items-gap": "16px",
-              },
-            },
-          },
+          size: toggleItemsGapSizes("--cb-items-gap"),
           "label-position": {
             side: {
               styles: {
@@ -4286,7 +4304,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
                   styles: {
                     display: "flex",
                     "flex-direction": "column",
-                    gap: "var(--cb-items-gap, var(--spacing-md))",
+                    gap: "var(--cb-items-gap)",
                   },
                 },
               ],
@@ -4299,7 +4317,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
                     display: "flex",
                     "flex-direction": "row",
                     "align-items": "center",
-                    gap: "var(--cb-items-gap, var(--spacing-md))",
+                    // (S2 가로 `columnGap: 16` — 크기와 무관.)
+                    gap: "var(--spacing-lg)",
                   },
                 },
               ],
@@ -11566,21 +11585,10 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         gap: "var(--spacing-xs)",
         containerStyles: {
           color: "var(--fg)",
-          "--radio-items-gap": "12px",
+          "--radio-items-gap": toggleItemsGap("M"),
         },
         containerVariants: {
-          size: {
-            S: {
-              styles: {
-                "--radio-items-gap": "8px",
-              },
-            },
-            L: {
-              styles: {
-                "--radio-items-gap": "16px",
-              },
-            },
-          },
+          size: toggleItemsGapSizes("--radio-items-gap"),
           "label-position": {
             side: {
               styles: {
@@ -11647,7 +11655,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
                   styles: {
                     display: "flex",
                     "flex-direction": "column",
-                    gap: "var(--radio-items-gap, var(--spacing-md))",
+                    gap: "var(--radio-items-gap)",
                   },
                 },
               ],
@@ -11660,7 +11668,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
                     display: "flex",
                     "flex-direction": "row",
                     "align-items": "center",
-                    gap: "var(--radio-items-gap, var(--spacing-md))",
+                    // (S2 가로 `columnGap: 16` — 크기와 무관.)
+                    gap: "var(--spacing-lg)",
                   },
                 },
               ],
@@ -13235,8 +13244,10 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             regular: { styles: { height: "48px" } },
           },
           orientation: {
+            // S2 `Tabs.tsx:432` vertical `minHeight`: regular 48 · compact 32 (the Canvas's
+            //   `manualBoxRules` Tab conditional — 사용자 결정 2026-12-05 「S2 값으로」, the DOM had no regular 48).
             vertical: {
-              styles: { height: "auto" },
+              styles: { height: "auto", "min-height": "48px" },
               nested: [
                 {
                   selector: '&[data-density="compact"]',
@@ -16722,8 +16733,12 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           },
           // The row's nodes (S2 `treeIcon` · `treeContent` · `expandButton`) — RAC's gridcell is
           //   `display: contents`, so they are the row's flex items (the Canvas's SideNavItemContent row).
+          // (S2 `treeIcon` `marginEnd: text-to-visual` — the row's `ui` font × 6/14, touch 8/17.)
           "& > [role=gridcell] > .react-aria-Icon": {
-            styles: { "flex-shrink": "0", "margin-inline-end": "8px" },
+            styles: {
+              "flex-shrink": "0",
+              "margin-inline-end": SIDE_NAV_ICON_GAP,
+            },
           },
           // (Its label takes the row's type and color — S2 `treeCellGrid` · `font: ui`; the Text sheet's
           //   own color · size would win over the inheritance.)
@@ -16820,7 +16835,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         staticSelectors: {
           "> .react-aria-Icon": {
             "flex-shrink": "0",
-            "margin-inline-end": "8px",
+            "margin-inline-end": SIDE_NAV_ICON_GAP,
           },
           "> .react-aria-Text": { "flex-grow": "1", "min-width": "0px" },
         },
@@ -16869,7 +16884,9 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       containerStyles: {
         display: "flex",
         alignItems: "center",
-        paddingLeft: "12px",
+        // S2 `SideNav.tsx:648` `paddingStart: 'edge-to-text'` = its height 16 × 3/8 (사용자 결정 2026-12-05
+        //   「작은 차이 전부 S2」, 종전 12 — the rows' 12 is S2 `treeCellGrid`'s first column, not the header's).
+        paddingLeft: "6px",
         marginBottom: "8px",
       },
       composition: {

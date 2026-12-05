@@ -112,6 +112,7 @@
 
 .react-aria-Tab[data-orientation="vertical"] {
   height: auto;
+  min-height: 48px;
 }
 
 .react-aria-Tab[data-orientation="vertical"][data-density="compact"] {

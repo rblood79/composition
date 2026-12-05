@@ -130,10 +130,10 @@ describe("catalogDrawnBoxModel — the box the layout draws", () => {
     );
   });
 
-  it("reads a group's items gap from its rule (CheckboxItems 12)", async () => {
+  it("reads a group's items gap from its rule (CheckboxItems M 14 — S2 32 − the item line 18)", async () => {
     const workspace = await open("checkboxgroup");
     const items = recordOf(workspace, "CheckboxItems");
-    expect(catalogDrawnBoxModel(workspace.root, items).gap).toBe(12);
+    expect(catalogDrawnBoxModel(workspace.root, items).gap).toBe(14);
   });
 
   it("keeps a page body's own box — padding · display · gap — not its viewport box's (block, 0)", async () => {

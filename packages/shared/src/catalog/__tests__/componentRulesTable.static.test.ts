@@ -14,9 +14,11 @@ import { describe, expect, it } from "vitest";
 import {
   controlRadiusToken,
   controlRadiusVar,
+  resolveToken,
   ruleSizeLengthRef,
   s2ControlPaddingY,
   S2_SPACING_SCALE,
+  type TokenRef,
 } from "@composition/rendering";
 import { COMPONENT_RULES_TABLE } from "../generated/componentRulesTable";
 import { resolveRadiusTokens } from "../runtime/radiusScaleToSkia";
@@ -877,11 +879,7 @@ const DEFINITION_LAYOUT =
   "camelCase containerStyles — library 정의 layout 이 px 만 받는다 (`library.definition.layout.*`)";
 
 const SPACING_LITERAL_ALLOWED: Readonly<Record<string, string>> = {
-  CheckboxGroup: `${S2_DELTA_PENDING} (항목 gap — S2 세로 control 높이 − 1lh · 가로 16)`,
-  RadioGroup: `${S2_DELTA_PENDING} (항목 gap — S2 세로 control 높이 − 1lh · 가로 16)`,
   Form: `${S2_DELTA_PENDING} (S2 16 · 20 · 24 · 32 · 40)`,
-  SideNavItem: `${S2_DELTA_PENDING} (아이콘 뒤 8 · S2 text-to-visual 약 6)`,
-  SideNavItemLink: `${S2_DELTA_PENDING} (아이콘 뒤 8 · S2 text-to-visual 약 6)`,
   SideNav:
     "구획 margin-top 24 — Canvas 가 이 글자를 px 로 읽는다 (`runtime/sideNav.ts` SideNavSection 자리)",
   TabPanel: DEFINITION_LAYOUT,
@@ -980,5 +978,65 @@ describe("S2 값으로 맞춘 자리 (4단계 — 사용자 결정 2026-12-05 �
           l.value === "0 2px",
       ),
     ).toBe(true);
+  });
+});
+
+describe("S2 값으로 맞춘 자리 (4단계 3번 묶음 — 사용자 결정 2026-12-05)", () => {
+  type Composition = {
+    containerStyles: Record<string, string>;
+    containerVariants: {
+      size: Record<string, { styles: Record<string, string> }>;
+      orientation: Record<
+        string,
+        { styles?: Record<string, string>; nested?: { selector: string; styles: Record<string, string> }[] }
+      >;
+    };
+  };
+  const composition = (type: string) =>
+    (COMPONENT_RULES_TABLE as unknown as Record<string, { structure: { composition: Composition } }>)[type]
+      .structure.composition;
+  const px = (value: string) => resolveToken(value as TokenRef);
+
+  it.each([
+    ["CheckboxGroup", "--cb-items-gap", ".checkbox-items"],
+    ["RadioGroup", "--radio-items-gap", ".radio-items"],
+  ])("%s 항목 세로 gap = control 높이 − 항목 글자 줄 (8 · 14 · 20 · 26) · 가로 16", (type, variable, items) => {
+    const c = composition(type);
+    const bySize = {
+      M: c.containerStyles[variable],
+      ...Object.fromEntries(
+        Object.entries(c.containerVariants.size).map(([size, v]) => [size, v.styles[variable]]),
+      ),
+    };
+    expect(Object.fromEntries(Object.entries(bySize).map(([size, v]) => [size, px(v)]))).toEqual({
+      S: 8,
+      M: 14,
+      L: 20,
+      XL: 26,
+    });
+    const gapOf = (orientation: string) =>
+      c.containerVariants.orientation[orientation].nested?.find((n) => n.selector === items)?.styles.gap;
+    expect(gapOf("vertical")).toBe(`var(${variable})`);
+    expect(gapOf("horizontal")).toBe("var(--spacing-lg)");
+  });
+
+  it("SideNav 행 아이콘 뒤 = `text-to-visual` 6 · 헤더 시작 여백 = `edge-to-text` 6", () => {
+    const rules = COMPONENT_RULES_TABLE as unknown as Record<string, { structure: Record<string, any> }>;
+    const row =
+      rules.SideNavItem.structure.composition.rootSelectors["& > [role=gridcell] > .react-aria-Icon"].styles[
+        "margin-inline-end"
+      ];
+    const link =
+      rules.SideNavItemLink.structure.composition.staticSelectors["> .react-aria-Icon"]["margin-inline-end"];
+    expect([px(row), px(link)]).toEqual([6, 6]);
+    expect(rules.SideNavHeader.structure.containerStyles.paddingLeft).toBe("6px");
+  });
+
+  it("세로 Tab 최소 높이 regular 48 · compact 32 (S2 `Tabs.tsx` `minHeight`)", () => {
+    const vertical = composition("Tab").containerVariants.orientation.vertical;
+    expect(vertical.styles?.["min-height"]).toBe("48px");
+    expect(
+      vertical.nested?.find((n) => n.selector === '&[data-density="compact"]')?.styles["min-height"],
+    ).toBe("32px");
   });
 });

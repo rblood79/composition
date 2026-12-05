@@ -13,7 +13,7 @@
     align-items: flex-start;
     box-sizing: border-box;
     color: var(--fg);
-    --cb-items-gap: 12px;
+    --cb-items-gap: calc(var(--catalog-token-size-height-M) * 1 / 1 + calc(var(--catalog-token-text-sm) * var(--catalog-token-text-sm--line-height)) * -1 / 1);
 
   /* Container styles (ADR-071 + ADR-083 Phase 1) */
   display: flex;
@@ -68,11 +68,15 @@
 /* ── Tier 2: Composite Delegation ── */
 
 .react-aria-CheckboxGroup[data-size="S"] {
-  --cb-items-gap: 8px;
+  --cb-items-gap: calc(var(--catalog-token-size-height-S) * 1 / 1 + calc(var(--catalog-token-text-xs) * var(--catalog-token-text-xs--line-height)) * -1 / 1);
 }
 
 .react-aria-CheckboxGroup[data-size="L"] {
-  --cb-items-gap: 16px;
+  --cb-items-gap: calc(var(--catalog-token-size-height-L) * 1 / 1 + calc(var(--catalog-token-text-base) * var(--catalog-token-text-base--line-height)) * -1 / 1);
+}
+
+.react-aria-CheckboxGroup[data-size="XL"] {
+  --cb-items-gap: calc(var(--catalog-token-size-height-XL) * 1 / 1 + calc(var(--catalog-token-text-lg) * var(--catalog-token-text-lg--line-height)) * -1 / 1);
 }
 
 .react-aria-CheckboxGroup[data-label-position="side"] {
@@ -108,14 +112,14 @@
 .react-aria-CheckboxGroup[data-orientation="vertical"] .checkbox-items {
   display: flex;
   flex-direction: column;
-  gap: var(--cb-items-gap, var(--spacing-md));
+  gap: var(--cb-items-gap);
 }
 
 .react-aria-CheckboxGroup[data-orientation="horizontal"] .checkbox-items {
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: var(--cb-items-gap, var(--spacing-md));
+  gap: var(--spacing-lg);
 }
 
 
