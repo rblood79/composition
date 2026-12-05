@@ -5,10 +5,16 @@ import { ganttSlot } from "../tableTimelineEditing";
 import {
   ganttResourceRows,
   orderGanttTree,
-  tableTimelineSource,
+  tableTimelineTasks,
+  tableTimelineView,
   type TimelineTask,
   type TimelineTableSource,
 } from "../../resolution/tableTimelineSource";
+/** A Gantt's axis as its record's readers see it: its tasks with its view. */
+const axisSource = (...args: Parameters<typeof tableTimelineTasks>) => ({
+  ...tableTimelineTasks(...args),
+  ...tableTimelineView(args[0]),
+});
 const t = (
   key: string,
   start: string,
@@ -200,7 +206,7 @@ describe("ReUI Radix Gantt 일정 계약", () => {
         },
       })),
     );
-    const source = tableTimelineSource(
+    const source = axisSource(
       { defaultScale: "week", defaultDate: "2026-11-23" },
       [],
       () => ({}),
@@ -344,7 +350,7 @@ describe("ReUI Radix Gantt 일정 계약", () => {
         },
       },
     ]);
-    const source = tableTimelineSource(
+    const source = axisSource(
       { defaultScale: "week", defaultDate: "2026-11-23" },
       [],
       () => ({}),
@@ -382,5 +388,23 @@ describe("ReUI Radix Gantt 일정 계약", () => {
     expect(moved.map((row) => row.key)).toEqual(["a", "b"]);
     expect(moved[0]?.children).toBeUndefined();
     expect(moved[1]?.children?.map((row) => row.key)).toEqual(["x", "y"]);
+  });
+});
+describe("Gantt 축 읽기 (ADR-334 — 작업과 view 는 따로)", () => {
+  it("다른 Gantt 9 개를 그린 뒤에도 바뀌지 않은 record 는 다시 parse · 배치하지 않는다", () => {
+    const records = Array.from({ length: 10 }, (_, i) => ({
+      catalogTimelineZone: "UTC",
+      catalogTimelineSource: JSON.stringify({
+        rows: [t(`a${i}`, "2026-11-23", "2026-11-24")],
+        scale: "week",
+        start: "2026-11-23",
+        timeZone: "UTC",
+        weekends: true,
+        today: true,
+      }),
+    }));
+    const first = records.map((props) => tableTimelineScene(props, "en-US", 0));
+    const again = records.map((props) => tableTimelineScene(props, "en-US", 0));
+    again.forEach((scene, i) => expect(scene).toBe(first[i]));
   });
 });

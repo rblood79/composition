@@ -87,7 +87,11 @@ try {
     const table = records.find(
       (r) => typeof r.props.catalogTimelineSource === "string",
     );
-    const source = JSON.parse(table.props.catalogTimelineSource);
+    // (Its tasks and its view are two props — `catalogTimelineSourceOf`.)
+    const source = {
+      ...JSON.parse(table.props.catalogTimelineSource),
+      ...JSON.parse(table.props.catalogTimelineView ?? "{}"),
+    };
     const column = records.find(
       (r) => r.ruleId === "Column" && r.props.columnKind === "timeline",
     );

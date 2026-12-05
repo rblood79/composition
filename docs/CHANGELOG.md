@@ -7,6 +7,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [Gantt — 목록 너비 · 보기 값 쓰기] - 2026-12-05
+
+### Fixed
+
+- **Gantt 의 「List width」 (`defaultTreeWidth`) 가 Canvas 와 Preview · Publish 의 작업 열 너비가 된다**: 전에는 값을 바꿔도 작업 열이 Column 작성값 (200) 그대로였고, Preview 의 splitter 만 그 값을 알렸다 (`aria-valuenow` 320 · 실제 열 200 — 끌기가 실제 너비에서 시작해 80 px 끌면 240 이 아니라 120). 이제 열 너비 = splitter 로 끈 값, 없으면 List width.
+  - **Why**: 작업 열 머리글의 `width` 가 실행 중 표 상태 (`state.timeline.treeWidth` — splitter 를 끌어야 생김) 만 읽었다. 기본값은 축의 view 에만 실렸다. 이제 view 의 `treeWidth` (상태 → 기본값) 를 읽는다 (`resolution/tableColumns.ts`).
+  - 테스트: `adr323GanttTable` +1 (Canvas · Preview 열 320, splitter 260 이 이김 — 원복 RED).
+
+### Changed
+
+- **Gantt 의 보기 값 쓰기 (splitter 끌기 · 척도 · 이전 / 다음 기간) 가 작업 목록을 다시 만들지 않는다**: 축을 작업 · 설정 (`catalogTimelineSource`) 과 view (`catalogTimelineView`) 두 prop 으로 나눴다 — 1,000 행 Preview 에서 splitter 끌기 20 번의 작업 JSON 다시 쓰기 20 회 → 0 회, 척도 · 기간 이동 각 1 → 0 (같은 스크립트로 HEAD 대조 · 프레임 시간은 재지 않음). 읽는 곳은 `catalogTimelineSourceOf` · `catalogTimelineTasksOf` (record 마다 parse 하나 · 새 props 는 같은 글자의 최근 parse 에서). Canvas 는 view 가 바뀌어도 시간축 부품을 다시 그린다 (`canvasBinding.ts`).
+  - 테스트: `adr323GanttTable` +1 (view 세 번 쓰기 — 작업 글자 0, 원복 RED 3) · `ganttScheduleTracks` +1 (Gantt 10 개를 다시 그려도 같은 scene, 원복 RED). live: Canvas 척도 · 목록 너비 다시 그리기 (원복 RED — view 비교를 빼면 툴바 띠만) · Preview splitter · 척도 · 기간 15/15 · `adr334-gantt-lordhowe-live` 6/6.
+
 ## [Code 보기 — 부품 import 를 S2 방식으로] - 2026-12-05
 
 ### Changed

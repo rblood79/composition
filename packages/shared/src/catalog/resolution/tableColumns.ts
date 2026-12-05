@@ -9,9 +9,10 @@ import { ganttLanes } from "../runtime/ganttLanes";
 import {
   orderGanttHierarchy,
   type TimelineBoundWindow,
-  type TimelineTableSource,
+  tableTimelineTasks,
+  tableTimelineView,
+  type TimelineAxisTasks,
 } from "./tableTimelineSource";
-import { tableTimelineSource } from "./tableTimelineSource";
 /**
  * ADR-315 Phase 4 — a Table's column projection (breakdown §5.3 · §4.5): which of its authored
  * Columns show and in what order — [pinned at the start · the rest in `columnOrder` · pinned at
@@ -335,7 +336,7 @@ export function catalogTableColumnsNow(
 /** A bound Gantt's axis by the rows it reads (`catalogProjectTableColumns` — the window's moves). */
 const TIMELINE_SOURCES = new WeakMap<
   object,
-  { signature: string; source: TimelineTableSource; axis: string }
+  { signature: string; source: TimelineAxisTasks; axis: string }
 >();
 /**
  * A resolved Table with its columns projected (the file's head). `typeOf` names a node's type;
@@ -572,9 +573,11 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
   );
   // (ADR-334 Phase 4 — a bound Gantt's axis over the same rows and settings is the same: a window
   //  move reads it again — the rows the axis reads are every row shown, `ganttAxisRows`.)
+  // (Its view is apart — `catalogTimelineView`: a view write (the tree's width, the scale) keeps
+  //  the tasks and their text, so the readers keep their parse — `catalogTimelineTasksOf`.)
   const signature =
     boundRows && axisPlace >= 0
-      ? JSON.stringify([ganttAxis, keys, state?.timeline, state?.expandedKeys])
+      ? JSON.stringify([ganttAxis, keys, state?.expandedKeys])
       : undefined;
   const held =
     signature && TIMELINE_SOURCES.get(boundRows!.shown)?.signature === signature
@@ -585,7 +588,7 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
       ? undefined
       : held
         ? held.source
-        : tableTimelineSource(
+        : tableTimelineTasks(
             ganttAxis!,
             rows,
             propsOf,
@@ -593,9 +596,9 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
             typeOf,
             keys,
             boundRows,
-            state?.timeline,
             state?.expandedKeys,
           );
+  const view = source && tableTimelineView(ganttAxis!, state?.timeline);
   const authoredGroups =
     !boundRows && source
       ? [...source.rows, ...(source.summaryRows ?? [])]
@@ -609,14 +612,14 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
   if (signature && source && axis && !held)
     TIMELINE_SOURCES.set(boundRows!.shown, { signature, source, axis });
   const scale =
-    TABLE_TIMELINE_SCALES.find((value) => value === source?.scale) ?? "day";
+    TABLE_TIMELINE_SCALES.find((value) => value === view?.scale) ?? "day";
   let dayColumnMin = 0;
-  if (source && scale === "day") {
+  if (source && view && scale === "day") {
     const zone = resolveScheduleTimeZone(source.timeZone);
-    const anchor = ganttAxisAnchor(source.start, source.end, zone, Date.now());
+    const anchor = ganttAxisAnchor(view.start, view.end, zone, Date.now());
     dayColumnMin = ganttDayTrackWidth(
       anchor,
-      source.offset,
+      view.offset,
       zone,
       GANTT_HOUR_TICK_WIDTH,
     );
@@ -792,9 +795,8 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
         ...(axis && keys[place] === "task"
           ? {
               catalogGanttSplitter: true,
-              ...(state?.timeline?.treeWidth
-                ? { width: state.timeline.treeWidth }
-                : {}),
+              // (The view's — a splitter drag, else the Gantt root's 「List width」.)
+              ...(view?.treeWidth ? { width: view.treeWidth } : {}),
             }
           : {}),
         ...(place === axisPlace
@@ -1038,6 +1040,7 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
       ...(axis
         ? {
             catalogTimelineSource: axis,
+            catalogTimelineView: JSON.stringify(view),
             catalogTimelineZone: ganttAxis!.timeZone,
           }
         : {}),

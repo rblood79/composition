@@ -22,23 +22,28 @@ import {
   scheduleWallDayStart,
   SCHEDULE_DAY_MS,
 } from "../../collections/scheduleSpan";
-import type { TimelineTableSource } from "../resolution/tableTimelineSource";
+import {
+  catalogTimelineTasksOf,
+  catalogTimelineViewOf,
+  type TimelineTableSource,
+  type TimelineTask,
+} from "../resolution/tableTimelineSource";
 
 import { timelineLineSegments } from "./tableTimelineLinks";
-import type { TimelineTask } from "../resolution/tableTimelineSource";
 export type GanttEdits = Readonly<Record<string, Partial<TimelineTask>>>;
 /** The axis view a running Gantt's cells draw (its table state) over the record's. */
 export type GanttView = { readonly offset?: number; readonly zoom?: number };
-const sources = new WeakMap<object, TimelineTableSource>();
 type Laid = {
   day: number;
+  viewText: unknown;
   locale: string;
   edits?: GanttEdits;
   offset?: number;
   zoom?: number;
   scene: ReturnType<typeof layout>;
 };
-// A few views a source: the live one every cell of a wheel step shares, the record's (a tree row).
+// A few views a source (its tasks — the record's view is apart): the live one every cell of a
+// wheel step shares, the record's (a tree row).
 const memory = new WeakMap<TimelineTableSource, Laid[]>();
 const LAID_KEPT = 4;
 
@@ -490,17 +495,16 @@ export function tableTimelineScene(
   view?: GanttView,
   drawn?: readonly string[],
 ) {
-  const encoded = props.catalogTimelineSource;
-  if (typeof encoded !== "string") return undefined;
+  const tasks = catalogTimelineTasksOf(props);
+  if (!tasks) return undefined;
   const zone = resolveScheduleTimeZone(props.catalogTimelineZone);
-  let parsed = sources.get(props);
-  if (!parsed) {
-    parsed = JSON.parse(encoded) as TimelineTableSource;
-    sources.set(props, parsed);
-  }
-  if (drawn) parsed = drawnSource(parsed, drawn);
-  const offset = view ? view.offset : parsed.offset;
-  const zoom = view?.zoom ?? parsed.zoom;
+  // (The record's view is apart from its tasks, so the tasks — and the scenes laid over them —
+  //  outlive a view write: the view's text keys a scene with the live offset · zoom.)
+  const own = catalogTimelineViewOf(props);
+  const viewText = props.catalogTimelineView;
+  const parsed = drawn ? drawnSource(tasks, drawn) : tasks;
+  const offset = view ? view.offset : own ? own.offset : parsed.offset;
+  const zoom = view?.zoom ?? own?.zoom ?? parsed.zoom;
   const day = (scale: string) =>
     scale === "day"
       ? Math.floor(now / 60_000)
@@ -508,6 +512,7 @@ export function tableTimelineScene(
   const laid = memory.get(parsed) ?? [];
   const hit = laid.findIndex(
     (entry) =>
+      entry.viewText === viewText &&
       entry.offset === offset &&
       entry.zoom === zoom &&
       entry.locale === locale &&
@@ -521,15 +526,23 @@ export function tableTimelineScene(
     return entry!.scene;
   }
   const scene = layout(
-    offset === parsed.offset && zoom === parsed.zoom
+    !own && offset === parsed.offset && zoom === parsed.zoom
       ? parsed
-      : { ...parsed, offset, zoom },
+      : { ...parsed, ...own, offset, zoom },
     now,
     zone,
     locale,
     edits,
   );
-  laid.unshift({ day: day(scene.scale), locale, edits, offset, zoom, scene });
+  laid.unshift({
+    day: day(scene.scale),
+    viewText,
+    locale,
+    edits,
+    offset,
+    zoom,
+    scene,
+  });
   memory.set(parsed, laid.slice(0, LAID_KEPT));
   return scene;
 }

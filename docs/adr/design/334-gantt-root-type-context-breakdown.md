@@ -34,7 +34,7 @@ Code 보기 (2026-12-04 live): 페이지는 `<Group><Toolbar>…</Toolbar><Table
 
 ### 2.3 연결
 
-- resolver: `tableColumns.ts:515-590` 이 첫 시간축 열의 prop 과 `state.timeline` 으로 축 값을 만들고 `:1027` 에서 Table record 의 `catalogTimelineSource` (JSON) 에 싣는다.
+- resolver: `tableColumns.ts:515-590` 이 첫 시간축 열의 prop 과 `state.timeline` 으로 축 값을 만들고 `:1027` 에서 Table record 의 `catalogTimelineSource` (JSON) 에 싣는다. (2026-12-05 이후: 작업 · 설정은 `catalogTimelineSource`, view 는 `catalogTimelineView` — 아래 「축 view 분리」.)
 - 툴바 투영: `resolution/ganttGroup.ts:48-110` `projectGanttNav` 가 형제에서 그 값을 읽어 `period` (CalendarHeading 글자) · `scale` (Select 값) · `scale-value` 를 채우고 이전 · 다음 · − · + 의 `aria-label` 을 넣는다. 호출은 `resolver.ts:5568` (template id 가 `GANTT_GROUP_TEMPLATE` 일 때).
 - DOM: `runtime/ganttNavigation.components.tsx:21-104` 가 `ganttNavPart(sourceId)` 로 부품을 가려 `onPress` · `onChange` 를 붙인다 (`ganttControl` — `domBinding.components.tsx` · `domBinding.runtime.ts`). 상태 쓰기는 `runtime.schedule.tables.setTableState(owner, { timeline })`.
 - Canvas: builder `catalogRuntime/canvasBinding.ts:1190` · `:3287-3296` · `:4081` 이 `isGanttPart` · `catalogGanttNavigation` 으로 다시 그릴 record 를 고른다. 막대 · 눈금 그림은 `tableTimelineShapes.ts`.
@@ -498,3 +498,11 @@ LOW deferred 로 두었던 둘 → 같은 날 사용자 보고로 고쳤다 (Cod
 - 작업 추가 대화상자의 「Parent task」 Select 가 Code 보기에서 ListBox 원본 표본 (Aardvark …) 을 보인다. 실행에서는 Gantt 의 행이 채운다.
 
 ADR-323 결정 5 (본문 Status · Decision 5 · 사용자 결정 표 5 행) 에 「Superseded by ADR-334」 를 넣었다. 본문을 `completed/` 로 옮겼다.
+
+### 축 view 분리 (2026-12-05 — `/simplify` 보류 E1, 동작 변경 0)
+
+`tableColumns.ts` 의 축 JSON 기억 (`TIMELINE_SOURCES`) signature 에 `state.timeline` 전체가 들어 있어, view 쓰기 (splitter 의 나무 폭 · 척도 · 이전 / 다음) 마다 작업 N 개를 다시 만들고 JSON 전체를 다시 쓰고 읽었다. 작업은 view 를 읽지 않는다 — 측정 등급 A (결과 같음 · 일만 적음). 축을 둘로 나눴다: 작업 · 설정 = `catalogTimelineSource` (`tableTimelineTasks`), view = `catalogTimelineView` (`tableTimelineView`). 읽는 곳은 `catalogTimelineSourceOf` (합친 값) · `catalogTimelineTasksOf` (parse 기억 — record props 마다 하나, 새 props (view 쓰기) 는 같은 글자의 최근 parse 8 개에서 찾는다. 글자 기억만 두면 Gantt 9 개를 번갈아 그릴 때 밀려나 다시 parse · 배치한다 — Codex 종료 리뷰, 단위 `ganttScheduleTracks.test.ts` 원복 RED). scene 의 연결 색인 · 그리는 창 · 배치 기억은 작업 객체에 묶여 view 쓰기를 지나 남는다. Canvas 는 view prop 이 바뀌어도 시간축 부품을 다시 그린다 (`canvasBinding.ts`).
+
+- 단위 게이트 `adr323GanttTable.test.tsx` 「나무 폭 · 척도 쓰기는 시간축 작업을 다시 만들지 않고 view 만 바꾼다」 — 200 행 연결 Gantt 에 view 세 번 쓰기, 작업 글자 stringify 0. 원복 RED: signature 에 `state?.timeline` 을 되돌리면 3 (복원 cmp 일치).
+- live (Playwright Chrome · headless · CPU throttle 없음 · dev `localhost:5173`, 1,000 행 연결 Gantt) 14/14: Canvas 척도 쓰기 → view prop 만 바뀌고 작업 글자 그대로 · Canvas 의 바뀐 픽셀이 행 영역까지 (100 ~ 938 px). 원복 RED: `canvasBinding.ts` 의 view 비교를 빼면 툴바 띠 (100 ~ 107 px) 만 바뀐다. Preview splitter 끌기 20 번 · 척도 Select · 다음 / 이전 기간 — 보이는 행 막대 그대로, 작업 글자 stringify **HEAD 20 · 21 · 22 회 → 0 회** (같은 스크립트를 HEAD 소스로 돌린 대조).
+- 같은 live 에서 찾은 결함 (HEAD 도 같음) → 같은 날 고쳤다: Gantt 루트의 「List width」 (`defaultTreeWidth`) 가 작업 열 너비에 닿지 않았다 — Canvas 는 바뀐 픽셀 0, Preview 는 splitter 만 320 을 알리고 열은 200. 열 머리글 `width` 가 실행 중 상태만 읽었다 → view 의 `treeWidth` (`tableColumns.ts`). 단위 원복 RED · live 열 320 = splitter 320 · 끌기 240 = 열 240 · Canvas 다시 그림 (행 영역까지).

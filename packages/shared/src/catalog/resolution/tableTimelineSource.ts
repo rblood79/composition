@@ -139,11 +139,32 @@ function ganttHidden(value: unknown): GanttFeature[] | undefined {
   return hidden.length ? hidden : undefined;
 }
 
+/** A Gantt time axis' view — its Table state's, else the Gantt root's start values (ADR-334). */
+export type TimelineAxisView = Pick<
+  TimelineTableSource,
+  | "scale"
+  | "start"
+  | "end"
+  | "offset"
+  | "zoom"
+  | "barLabel"
+  | "timelineLines"
+  | "hidden"
+  | "moves"
+  | "treeWidth"
+>;
+/** A Gantt time axis without its view: the tasks and the Gantt root's settings. */
+export type TimelineAxisTasks = Omit<
+  TimelineTableSource,
+  keyof TimelineAxisView
+>;
+
 /**
- * A Gantt's time axis: its Table's rows read with the Gantt root's props (`axis` — the start
- * values and settings, ADR-334) and the Table state's view.
+ * A Gantt's time axis tasks: its Table's rows read with the Gantt root's props (`axis` — its
+ * settings, ADR-334). The view is apart (`tableTimelineView`): a view write (the tree's width, the
+ * scale) leaves the tasks — and their text on the record — as they were.
  */
-export function tableTimelineSource<T extends { readonly sourceId?: string }>(
+export function tableTimelineTasks<T extends { readonly sourceId?: string }>(
   axis: Props,
   rows: readonly T[],
   propsOf: (node: T) => Props,
@@ -151,9 +172,8 @@ export function tableTimelineSource<T extends { readonly sourceId?: string }>(
   typeOf: (node: T) => string,
   columns: readonly string[],
   boundRows?: TimelineBoundWindow,
-  state?: import("../runtime/tableState").TableTimelineState,
   expandedKeys?: "all" | readonly string[],
-): TimelineTableSource {
+): TimelineAxisTasks {
   const index = (key: string, fallback: number) => {
     const i = columns.indexOf(key);
     return i < 0 ? fallback : i;
@@ -202,24 +222,6 @@ export function tableTimelineSource<T extends { readonly sourceId?: string }>(
     rows: tasks,
     ...(summaryRows.length ? { summaryRows } : {}),
     ...(boundRows ? summaryChildren(tasks, boundRows) : {}),
-    // (ADR-334 — the start values are the Gantt root's `default*` props, the view its state.)
-    scale: state?.scale ?? axis.defaultScale,
-    start: state?.anchor ?? state?.start ?? axis.defaultDate,
-    end: state?.end,
-    offset: state?.offset,
-    zoom:
-      state?.zoom ?? Math.max(0.5, Math.min(3, Number(axis.defaultZoom) || 1)),
-    barLabel: state?.barLabel ?? ganttEnum(axis.barLabel, GANTT_BAR_LABELS),
-    timelineLines:
-      state?.timelineLines ??
-      ganttEnum(axis.timelineLines, GANTT_TIMELINE_LINES),
-    hidden: state?.hidden ?? ganttHidden(axis.hiddenFeatures),
-    moves: state?.moves,
-    treeWidth:
-      state?.treeWidth ??
-      (typeof axis.defaultTreeWidth === "number"
-        ? axis.defaultTreeWidth
-        : undefined),
     overlapPolicy:
       axis.overlapPolicy === "clamp" || axis.overlapPolicy === "reject"
         ? axis.overlapPolicy
@@ -249,6 +251,87 @@ export function tableTimelineSource<T extends { readonly sourceId?: string }>(
     weekends: axis.showWeekends !== false,
     today: axis.showToday !== false,
   };
+}
+
+/** A Gantt time axis' view: its Table state's (`state`), else the Gantt root's `default*` props. */
+export function tableTimelineView(
+  axis: Props,
+  state?: import("../runtime/tableState").TableTimelineState,
+): TimelineAxisView {
+  return {
+    scale: state?.scale ?? axis.defaultScale,
+    start: state?.anchor ?? state?.start ?? axis.defaultDate,
+    end: state?.end,
+    offset: state?.offset,
+    zoom:
+      state?.zoom ?? Math.max(0.5, Math.min(3, Number(axis.defaultZoom) || 1)),
+    barLabel: state?.barLabel ?? ganttEnum(axis.barLabel, GANTT_BAR_LABELS),
+    timelineLines:
+      state?.timelineLines ??
+      ganttEnum(axis.timelineLines, GANTT_TIMELINE_LINES),
+    hidden: state?.hidden ?? ganttHidden(axis.hiddenFeatures),
+    moves: state?.moves,
+    treeWidth:
+      state?.treeWidth ??
+      (typeof axis.defaultTreeWidth === "number"
+        ? axis.defaultTreeWidth
+        : undefined),
+  };
+}
+
+/**
+ * The parsed tasks of a Gantt Table record (`catalogTimelineSource`): each record's props hold
+ * theirs (any number of Gantts drawn again parse nothing), and a record's new props — a view write
+ * — find the parse of the same text (`tableColumns` keeps the text while the rows and settings are
+ * the same) among the few last ones, most recent last: the 5,000 tasks are not parsed again.
+ */
+const TASKS_BY_PROPS = new WeakMap<object, TimelineTableSource>();
+const TASK_TEXTS = new Map<string, TimelineTableSource>();
+const TASK_TEXTS_KEPT = 8;
+/**
+ * A Gantt Table record's axis tasks — without its view (`catalogTimelineSourceOf` has both).
+ * (A text that holds the view too — a test's record — reads as it is.)
+ */
+export function catalogTimelineTasksOf(
+  props: Readonly<Record<string, unknown>>,
+): TimelineTableSource | undefined {
+  const held = TASKS_BY_PROPS.get(props);
+  if (held) return held;
+  const text = props.catalogTimelineSource;
+  if (typeof text !== "string") return undefined;
+  let parsed = TASK_TEXTS.get(text);
+  if (parsed) TASK_TEXTS.delete(text);
+  else parsed = JSON.parse(text) as TimelineTableSource;
+  TASK_TEXTS.set(text, parsed);
+  if (TASK_TEXTS.size > TASK_TEXTS_KEPT)
+    TASK_TEXTS.delete(TASK_TEXTS.keys().next().value!);
+  TASKS_BY_PROPS.set(props, parsed);
+  return parsed;
+}
+const VIEWS = new WeakMap<object, Partial<TimelineAxisView>>();
+/** A Gantt Table record's axis view (`catalogTimelineView`) — `undefined` when it has none. */
+export function catalogTimelineViewOf(
+  props: Readonly<Record<string, unknown>>,
+): Partial<TimelineAxisView> | undefined {
+  const text = props.catalogTimelineView;
+  if (typeof text !== "string") return undefined;
+  let view = VIEWS.get(props);
+  if (!view) VIEWS.set(props, (view = JSON.parse(text) as TimelineAxisView));
+  return view;
+}
+const SOURCES = new WeakMap<object, TimelineTableSource>();
+/** A Gantt Table record's time axis: its tasks with its view. */
+export function catalogTimelineSourceOf(
+  props: Readonly<Record<string, unknown>>,
+): TimelineTableSource | undefined {
+  const held = SOURCES.get(props);
+  if (held) return held;
+  const tasks = catalogTimelineTasksOf(props);
+  if (!tasks) return undefined;
+  const view = catalogTimelineViewOf(props);
+  const source = view ? { ...tasks, ...view } : tasks;
+  SOURCES.set(props, source);
+  return source;
 }
 
 export function isGanttPart(props: Readonly<Record<string, unknown>>) {

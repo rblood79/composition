@@ -47,8 +47,12 @@ const read = () =>
     const table = records.find(
       (r) => typeof r.props.catalogTimelineSource === "string",
     );
+    // (Its tasks and its view are two props — `catalogTimelineSourceOf`.)
     const source = table
-      ? JSON.parse(table.props.catalogTimelineSource)
+      ? {
+          ...JSON.parse(table.props.catalogTimelineSource),
+          ...JSON.parse(table.props.catalogTimelineView ?? "{}"),
+        }
       : undefined;
     const slotted = (slot) => records.find((r) => r.props.slot === slot);
     const node = gantt && graph.getEntry(ws.itemOfRecord(gantt.id)?.target?.id);

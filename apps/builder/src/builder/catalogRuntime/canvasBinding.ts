@@ -3278,10 +3278,13 @@ function bindInColorMode(
       // its own record is unchanged.
       for (const id of [...dirty]) {
         const owner = input(id);
+        // (ADR-334 — its tasks and its view are apart: a view write — the scale, the tree's
+        //  width — leaves the tasks' text as it was.)
+        const was = bound.get(id)?.props;
         if (
           owner?.props.catalogTimelineSource &&
-          owner.props.catalogTimelineSource !==
-            bound.get(id)?.props.catalogTimelineSource
+          (owner.props.catalogTimelineSource !== was?.catalogTimelineSource ||
+            owner.props.catalogTimelineView !== was?.catalogTimelineView)
         ) {
           const visit = (entry: CatalogConsumerNode) => {
             if (isGanttPart(entry.props)) dirty.add(entry.id);

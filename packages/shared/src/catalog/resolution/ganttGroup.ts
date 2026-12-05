@@ -6,7 +6,10 @@ import {
 } from "../runtime/tableTimelineDates";
 import { TABLE_TIMELINE_SCALES } from "../runtime/tableState";
 import { resolveScheduleTimeZone } from "../../collections/scheduleSpan";
-import type { TimelineTableSource } from "./tableTimelineSource";
+import {
+  catalogTimelineSourceOf,
+  type TimelineTableSource,
+} from "./tableTimelineSource";
 import type { ResolvedCatalogNode } from "./resolver";
 
 export function ganttNavigationProps(language?: string) {
@@ -133,11 +136,7 @@ export function projectGanttNav(
   const words = locale.startsWith("ko") ? ganttNavWords.ko : ganttNavWords.en;
   // (A Gantt whose time axis is gone — its timeline Column made a Text one — keeps the toolbar:
   //  the icon-only buttons' names are not the axis', only the period · scale text is.)
-  const source = table
-    ? (JSON.parse(
-        String(table.props.catalogTimelineSource),
-      ) as TimelineTableSource)
-    : undefined;
+  const source = table && catalogTimelineSourceOf(table.props);
   const axisText = source && ganttAxisText(source, locale);
   const labels: Record<string, keyof typeof words> = {
     previous: "prev",

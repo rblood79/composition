@@ -16,6 +16,7 @@ import {
 } from "../../../../../../packages/shared/src/catalog/commands";
 import { nodeOwnedChildren } from "../../../../../../packages/shared/src/catalog/resolution/templateOwners";
 import { tableTimelineScene } from "../../../../../../packages/shared/src/catalog/runtime/tableTimelineScene";
+import { catalogTimelineSourceOf } from "../../../../../../packages/shared/src/catalog/resolution/tableTimelineSource";
 import {
   dragGanttDraft,
   ganttBinding,
@@ -536,9 +537,7 @@ describe("Collection에 연결한 Gantt", () => {
       fireEvent.click(within(toolbar).getByRole("button", { name: /Week/ }));
       fireEvent.click(await h.view.findByRole("option", { name: "Month" }));
       await waitFor(() =>
-        expect(
-          JSON.parse(String(table().props.catalogTimelineSource)).scale,
-        ).toBe("month"),
+        expect(catalogTimelineSourceOf(table().props)!.scale).toBe("month"),
       );
     } finally {
       h.view.unmount();
@@ -916,7 +915,7 @@ describe("Collection에 연결한 Gantt", () => {
         h.view.container.querySelector("[data-gantt-link=violated]"),
       ).not.toBeNull();
       const record = table();
-      const source = JSON.parse(String(record.props.catalogTimelineSource));
+      const source = catalogTimelineSourceOf(record.props)!;
       expect(source.rows.map((r: { key: string }) => r.key)).toEqual(
         window().keys,
       );
@@ -953,12 +952,103 @@ describe("Collection에 연결한 Gantt", () => {
       vi.restoreAllMocks();
     }
   }, 15000);
+  // ADR-334 — the axis view is apart from its tasks (`catalogTimelineView`): a view write (the
+  // tree's width a splitter drag writes at each move, the scale) makes no task list again and
+  // writes no text of it again — the readers keep their parse.
+  it("나무 폭 · 척도 쓰기는 시간축 작업을 다시 만들지 않고 view 만 바꾼다", async () => {
+    const { h, table } = await openGantt(200);
+    try {
+      await h.view.findByRole("button", { name: /Release.*50%/ });
+      const id = table().id;
+      const tasks = table().props.catalogTimelineSource;
+      const stringify = vi.spyOn(JSON, "stringify");
+      // (The axis tasks: their rows with the Gantt root's settings — `tableTimelineTasks`.)
+      const taskTexts = () =>
+        stringify.mock.calls.filter(
+          ([value]) =>
+            typeof value === "object" &&
+            value !== null &&
+            "overlapPolicy" in value &&
+            "rows" in value,
+        ).length;
+      const timeline = {
+        scale: "week" as const,
+        start: "2026-11-22",
+        end: "2026-12-06",
+        zoom: 1,
+      };
+      for (const next of [
+        { ...timeline, treeWidth: 240 },
+        { ...timeline, treeWidth: 260 },
+        { ...timeline, treeWidth: 260, scale: "month" as const },
+      ]) {
+        act(() => h.session.tables.setTableState(id, { timeline: next }));
+        await waitFor(() =>
+          expect(catalogTimelineSourceOf(table().props)).toMatchObject({
+            treeWidth: next.treeWidth,
+            scale: next.scale,
+          }),
+        );
+      }
+      expect(table().props.catalogTimelineSource).toBe(tasks);
+      expect(taskTexts()).toBe(0);
+    } finally {
+      h.view.unmount();
+      vi.restoreAllMocks();
+    }
+  }, 15000);
+  // The Gantt root's 「List width」 (`defaultTreeWidth`) is the task column's width on the Canvas and
+  // in the Preview — a splitter drag (the Table state's `treeWidth`) wins in the Preview.
+  it("목록 너비 (defaultTreeWidth) 가 Canvas · Preview 의 작업 열 너비이고, splitter 값이 이긴다", async () => {
+    const { h, table } = await openGantt(2);
+    try {
+      await h.view.findByRole("button", { name: /Release.*50%/ });
+      const splitterWidth = (records: Iterable<CatalogConsumerNode>) =>
+        [...records].find((record) => record.props.catalogGanttSplitter)?.props
+          .width;
+      const gantt = [...h.workspace.root.canvasInputs.values()].find(
+        (record) => record.ruleId === "Gantt",
+      )!;
+      act(() => {
+        h.workspace.execute(
+          setFields({
+            targets: [h.workspace.itemOfRecord(gantt.id)!.target],
+            props: { defaultTreeWidth: { kind: "set", value: 320 } },
+          }),
+        );
+        h.flush();
+      });
+      await waitFor(() =>
+        expect(splitterWidth(h.session.root!.domInputs.values())).toBe(320),
+      );
+      expect(splitterWidth(h.workspace.root.canvasInputs.values())).toBe(320);
+      const timeline = h.session.tables.tableState(table().id).timeline;
+      act(() =>
+        h.session.tables.setTableState(table().id, {
+          timeline: {
+            scale: "week",
+            start: "2026-11-22",
+            end: "2026-12-06",
+            zoom: 1,
+            ...timeline,
+            treeWidth: 260,
+          },
+        }),
+      );
+      await waitFor(() =>
+        expect(splitterWidth(h.session.root!.domInputs.values())).toBe(260),
+      );
+    } finally {
+      h.view.unmount();
+      vi.restoreAllMocks();
+    }
+  }, 15000);
   it("트리 Gantt 의 창 이동도 Table record 를 두고, 축은 펼친 행 전부 · 접으면 요약의 자식을 읽는다 (ADR-334 Phase 4)", async () => {
     const { h, showRows, table, window } = await openGantt(200, "tree");
     try {
       await h.view.findByText("Release", { exact: true });
       const source = () =>
-        JSON.parse(String(table().props.catalogTimelineSource)) as {
+        catalogTimelineSourceOf(table().props)! as {
           rows: { key: string }[];
           summaryRows?: { key: string }[];
         };
@@ -1000,9 +1090,7 @@ describe("Collection에 연결한 Gantt", () => {
       };
       act(() => h.session.tables.setTableState(first.id, { timeline: axis }));
       await waitFor(() =>
-        expect(
-          JSON.parse(String(table().props.catalogTimelineSource)).zoom,
-        ).toBe(1.25),
+        expect(catalogTimelineSourceOf(table().props)!.zoom).toBe(1.25),
       );
       const stored = [...remembered.values()].map((v) => JSON.parse(v));
       expect(
@@ -1027,9 +1115,10 @@ describe("Collection에 연결한 Gantt", () => {
       };
       act(() => h.session.tables.setTableState(first.id, { timeline: panned }));
       await waitFor(() =>
-        expect(
-          JSON.parse(String(table().props.catalogTimelineSource)),
-        ).toMatchObject({ start: panned.anchor, offset: panned.offset }),
+        expect(catalogTimelineSourceOf(table().props)!).toMatchObject({
+          start: panned.anchor,
+          offset: panned.offset,
+        }),
       );
       expect(h.session.tables.tableState(first.id).timeline).toEqual(panned);
     } finally {
@@ -1052,9 +1141,7 @@ describe("Collection에 연결한 Gantt", () => {
       } as const;
       act(() => h.session.tables.setTableState(id, { timeline: axis }));
       await waitFor(() =>
-        expect(
-          JSON.parse(String(table().props.catalogTimelineSource)).start,
-        ).toBe(axis.start),
+        expect(catalogTimelineSourceOf(table().props)!.start).toBe(axis.start),
       );
       const barLeft = () =>
         h.view.getByRole("button", { name: /Release.*50%/ }).style.left;
@@ -1099,9 +1186,10 @@ describe("Collection에 연결한 Gantt", () => {
         }),
       );
       expect(project).toHaveBeenCalledTimes(1);
-      expect(
-        JSON.parse(String(table().props.catalogTimelineSource)),
-      ).toMatchObject({ offset: 86_400_000, zoom: 2 });
+      expect(catalogTimelineSourceOf(table().props)!).toMatchObject({
+        offset: 86_400_000,
+        zoom: 2,
+      });
     } finally {
       h.view.unmount();
       vi.restoreAllMocks();
@@ -2529,9 +2617,7 @@ describe("Gantt 루트의 slot Provider", () => {
       fireEvent.click(within(toolbar).getByRole("button", { name: /Week/ }));
       fireEvent.click(await h.view.findByRole("option", { name: "Day" }));
       await within(toolbar).findByRole("button", { name: /Day/ });
-      expect(
-        JSON.parse(String(table().props.catalogTimelineSource)).scale,
-      ).toBe("day");
+      expect(catalogTimelineSourceOf(table().props)!.scale).toBe("day");
       expect(writes).toHaveBeenCalledTimes(1);
     } finally {
       h.view.unmount();
@@ -2644,8 +2730,7 @@ describe("Gantt 리소스 행 — 잠긴 원본과 Unlock 원본", () => {
       try {
         await waitFor(() =>
           expect(
-            JSON.parse(String(table()?.props.catalogTimelineSource ?? "{}"))
-              .rows?.length,
+            catalogTimelineSourceOf(table()?.props ?? {})?.rows.length,
           ).toBe(2),
         );
         if (definitionId)
@@ -2657,7 +2742,7 @@ describe("Gantt 리소스 행 — 잠긴 원본과 Unlock 원본", () => {
           });
         const rows = () =>
           (
-            JSON.parse(String(table().props.catalogTimelineSource)).rows as {
+            catalogTimelineSourceOf(table().props)!.rows as {
               key: string;
               events?: { key: string; storeKey?: string }[];
             }[]
