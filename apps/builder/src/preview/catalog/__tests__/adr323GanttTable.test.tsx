@@ -1,4 +1,5 @@
 import { catalogNamedAt } from "../../../builder/catalogRuntime/frameName";
+import { CATALOG_CELL_LINE_PROP } from "../../../../../../packages/shared/src/catalog/runtime/tableCellMerge";
 import { catalogItemInsertChoices } from "../../../builder/catalogRuntime/itemInsert";
 import { catalogRuleShapes } from "../../../builder/catalogRuntime/ruleShapes";
 import { tableTimelineShapes } from "../../../builder/catalogRuntime/tableTimelineShapes";
@@ -1972,6 +1973,103 @@ describe("Gantt 목록 · 시간축 경계선", () => {
 });
 
 describe("Gantt 「Grid lines」", () => {
+  // 2026-12-05 user 「day line 이 셀마다 생성하는것은 비효율 적이지 않나? task가 늘어날수록 day line
+  // 늘어나며 grid lines:vertical 일때도 … 가운데 흰 dot 처럼 보이게 된다」: a body cell drew the
+  // today line as an element of its own (one per row) that stopped short of the row line's pixel —
+  // a gap at every row. Now it is the track background's top layer (no element) and the 1px strip
+  // carries it over the row line — the whole strip with `vertical` · `none`, the today line alone
+  // with `both` (the row line shows beside it). The Canvas line runs into that pixel too.
+  it("오늘 선은 칸 배경의 한 층이고, 행 사이 1px 를 건너 한 줄로 이어진다", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-11-25T18:00:00Z"));
+    const { h, gantt } = await openGantt(3);
+    try {
+      await h.view.findByRole("button", { name: /Release.*50%/ });
+      for (const value of ["vertical", "both", "none"] as const) {
+        act(() => {
+          h.workspace.execute(
+            setFields({
+              targets: [{ kind: "node", id: gantt as NodeId }],
+              props: { timelineLines: { kind: "set", value } },
+            }),
+          );
+          h.flush();
+        });
+        const tracks = [
+          ...h.view.container.querySelectorAll<HTMLElement>(
+            '[data-gantt-part="cell"]',
+          ),
+        ];
+        expect(tracks.length).toBe(3);
+        // (One element in the header; none in the rows.)
+        expect(
+          h.view.container.querySelectorAll("[data-gantt-today]").length,
+        ).toBe(1);
+        for (const track of tracks) {
+          expect(
+            track.parentElement!.querySelector("[data-gantt-today]"),
+          ).toBeNull();
+          expect(track.style.backgroundImage).toMatch(
+            /^linear-gradient\(var\(--accent\), var\(--accent\)\)/,
+          );
+          const strip = track.parentElement!.querySelector<HTMLElement>(
+            "[data-gantt-line-reach]",
+          )!;
+          expect([value, strip.style.top]).toEqual([value, "-1px"]);
+          expect([value, strip.style.backgroundImage]).toEqual([
+            value,
+            value === "both"
+              ? "linear-gradient(var(--accent), var(--accent))"
+              : track.style.backgroundImage,
+          ]);
+        }
+        // Canvas: the body cell's today line runs 1px into the row line under it.
+        const tableNode = [...h.workspace.root.canvasInputs.values()].find(
+          (node) => typeof node.props.catalogTimelineSource === "string",
+        )!;
+        const axisCell = [...h.workspace.root.canvasInputs.values()].find(
+          (node) =>
+            node.ruleId === "Cell" &&
+            node.props.catalogTimelinePart !== undefined,
+        )!;
+        const rect = { width: 700, height: 40 };
+        const shapes = tableTimelineShapes(
+          {
+            node: axisCell,
+            type: "Cell",
+            rule: h.workspace.runtime.graph.library.rules.get(
+              axisCell.ruleId!,
+            )!,
+            rect,
+            authoredVisual: {},
+            paintProps: { table: tableNode.props },
+          },
+          "sans-serif",
+          (ref) => ref,
+        );
+        const at = shapes.findIndex(
+          (shape) => shape.type === "rect" && shape.fill === "{color.accent}",
+        );
+        const today = shapes[at] as { height: number } | undefined;
+        expect([value, today?.height]).toEqual([value, rect.height + 1]);
+        // (Over the grid and the cell's row line only — under the links · bars, as the DOM's
+        //  background layer is under the track's elements and its strip over the row line.
+        //  Codex 종료 리뷰: the Canvas had drawn it over the links, then under a group row's line.)
+        for (const shape of shapes.slice(0, at))
+          expect([
+            value,
+            shape.type === "gradient" ||
+              (shape.type === "rect" &&
+                (shape.fillAlpha !== undefined ||
+                  shape.fill === "{color.border}")) ||
+              (shape.type === "line" && shape.strokeAlpha !== undefined),
+          ]).toEqual([value, true]);
+      }
+    } finally {
+      h.view.unmount();
+      vi.restoreAllMocks();
+    }
+  }, 20000);
+
   // 2026-12-05 (사용자 지적 「none 일 때도 가로줄은 항상 나타난다」): the rows' lines were the Table's
   // — every value drew them, and `both` drew a second one on the time axis. Now the rows' lines
   // show with `both` only — in the list and on the axis, once; `vertical` · `none` keep the line's
@@ -2024,13 +2122,13 @@ describe("Gantt 「Grid lines」", () => {
           const strip = track.parentElement!.querySelector<HTMLElement>(
             "[data-gantt-line-reach]",
           );
-          expect([value, strip?.style.top]).toEqual([
-            value,
-            lines ? undefined : "-1px",
-          ]);
-          if (strip) {
-            expect(strip.style.height).toBe("1px");
-            expect(strip.style.backgroundImage).toBe(
+          // (With `both` the strip carries the today line alone, when today is in view.)
+          if (lines)
+            expect(strip?.style.backgroundImage ?? "").not.toContain("40%");
+          else {
+            expect([value, strip?.style.top]).toEqual([value, "-1px"]);
+            expect(strip!.style.height).toBe("1px");
+            expect(strip!.style.backgroundImage).toBe(
               track.style.backgroundImage,
             );
           }
@@ -2161,6 +2259,8 @@ describe("Gantt 「Grid lines」", () => {
   });
   // (A tree's group rows on the Canvas carry their line by their cells — the same pixel, unseen.)
   it("묶음 Gantt 의 Canvas 묶음 행: 칸이 그리는 선도 none 에서 자리만 남는다", async () => {
+    // (Today in view: the today line crosses the cells' lines.)
+    vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-11-25T18:00:00Z"));
     const { h, gantt } = await openGantt(1, "authored");
     try {
       await h.view.findAllByRole("row");
@@ -2210,11 +2310,48 @@ describe("Gantt 「Grid lines」", () => {
       };
       const both = lines("both");
       expect(both.kinds).toEqual(["bottom"]);
+      // (The today line over a group row's line — the DOM's strip carries it over the line; Codex
+      //  종료 리뷰: the Canvas cell drew its line after the today line, a 1px cut.)
+      const root = h.workspace.root;
+      const tableNode = [...root.canvasInputs.values()].find(
+        (node) => typeof node.props.catalogTimelineSource === "string",
+      )!;
+      const axisCells = [...root.canvasInputs.values()].filter(
+        (node) =>
+          node.ruleId === "Cell" &&
+          node.props.catalogTimelinePart !== undefined &&
+          node.props[CATALOG_CELL_LINE_PROP] === "bottom",
+      );
+      expect(axisCells.length).toBeGreaterThan(0);
+      for (const cell of axisCells) {
+        const shapes = tableTimelineShapes(
+          {
+            node: cell,
+            type: "Cell",
+            rule: h.workspace.runtime.graph.library.rules.get(cell.ruleId!)!,
+            rect: { width: 700, height: 40 },
+            authoredVisual: {},
+            paintProps: { table: tableNode.props },
+          },
+          "sans-serif",
+          (ref) => ref,
+        );
+        const today = shapes.findIndex(
+          (shape) => shape.type === "rect" && shape.fill === "{color.accent}",
+        );
+        const line = shapes.findIndex(
+          (shape) => shape.type === "rect" && shape.fill === "{color.border}",
+        );
+        expect(today).toBeGreaterThanOrEqual(0);
+        expect(line).toBeGreaterThanOrEqual(0);
+        expect(today).toBeGreaterThan(line);
+      }
       const none = lines("none");
       expect(none.kinds).toEqual(["clear"]);
       expect(none.widths).toEqual(both.widths);
     } finally {
       h.view.unmount();
+      vi.restoreAllMocks();
     }
   });
 });

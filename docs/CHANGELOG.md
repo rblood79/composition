@@ -7,6 +7,43 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [Gantt — 머리글 둘째 줄 칸은 보기 끝에서도 단위 폭 그대로] - 2026-12-05
+
+### Changed
+
+- **머리글 둘째 줄 (day · time) 의 처음 · 마지막 칸이 보기 끝에 걸려도 다른 칸과 같은 폭이고, 보기 끝에서 잘린다** (사용자 「헤더 두번째줄 칸 day, time 표시되는 셀 left, right 마지막 셀 width 가 다른 셀처럼 고정으로 하면 어떨까」 → 「시작해」 — ReUI Gantt 와 같다): 전에는 보이는 부분만큼 좁아져 글자가 짧은 형태 (`25`) 로 바뀌거나 사라졌다. 이제 글자는 칸 전체의 가운데에 있고 가로로 옮기면 칸과 함께 밀려 나간다. 첫째 줄 (주 · 월) 과 세로 눈금선 · 음영은 그대로.
+  - **Why**: 축이 모든 눈금을 보기 (0 ~ 1) 로 잘라 냈다 — 글자 상자도 잘린 폭이었다.
+  - 눈금에 칸 전체 범위 (`tick.cell` — `tableTimelineDates.ts`) 를 더하고 글자 상자만 그것을 쓴다. DOM 은 칸이 넘치는 부분을 시간축 영역이 자르고 (보기 시작에 걸린 칸의 선은 줄의 inset 그림자), Canvas 는 그 줄의 글자를 칸 상자로 자르는 `container` (`clip`) 안에 둔다 — `container` 도형의 `clip` 을 렌더 변환이 읽는다 (`specShapeConverter.ts`, 전에는 무시).
+  - 테스트: `ganttScheduleTracks` 「보기 끝에 걸린 둘째 줄 칸은 단위 폭 그대로」 · `specShapeConverter.containerClip` (각 원복 RED) · G3 Gantt parity 9. live (Chrome): Preview 를 가로로 밀어 처음 · 마지막 칸이 잘린 상태에서 칸 8 개 모두 228px, Canvas (Initial zoom 0.75 로 잠시 바꿔 끝 칸을 자른 뒤 되돌림) 의 끝 칸이 Gantt 경계에서 잘림.
+
+## [Gantt — 오늘 선을 행마다의 요소 대신 칸 배경의 한 층으로] - 2026-12-05
+
+### Fixed
+
+- **오늘 선이 행마다 요소 하나씩 생기고, 행 사이 1px 에서 끊겨 흰 점처럼 보이던 것** (사용자 「day line 이 셀마다 생성하는것은 비효율 적이지 않나? task가 늘어날수록 day line 늘어나며 grid lines:vertical 일때도 … 가운데 흰 dot 처럼 보이게 된다」): 이제 본문 칸의 오늘 선은 칸 배경의 맨 위 층이다 (주말 · 눈금과 같은 방식 — 행이 늘어도 요소가 늘지 않는다). 머리글의 오늘 선 요소 하나만 남는다.
+  - **Why**: 오늘 선은 행의 칸마다 그리는 `span` 이었고 칸 상자 안에서 끝났다 — 행 사이 1px (보이지 않는 행 선 자리) 에는 그려지지 않았다.
+  - 행 사이 1px 띠 (`[data-gantt-line-reach]`) 가 오늘 선을 건네준다: `vertical` · `none` 은 칸 배경 전체, `both` 는 오늘 선만 (`ganttTodayBackground` — 나머지 행 선은 보인다). Canvas 는 본문 칸의 오늘 선이 아래 1px 까지, 그리고 눈금 · 묶음 행의 선 위, 의존선과 막대 아래 (DOM 의 배경 층이 칸의 요소 아래이고 띠가 행 선 위인 것과 같은 순서 — Codex 종료 리뷰 두 번) (`tableTimelineShapes.ts`).
+  - 위치: `runtime/ganttTrackBackground.ts` · `tableTimelineColumn.components.tsx` · builder `tableTimelineShapes.ts`.
+  - 테스트: `adr323GanttTable` 「오늘 선은 칸 배경의 한 층이고, 행 사이 1px 를 건너 한 줄로 이어진다」 (세 값 × 요소 수 · 배경 층 · 띠 · Canvas 높이 — 원복 RED) · 「묶음 Gantt 의 Canvas 묶음 행」 (오늘 선이 칸의 행 선 위 — 원복 RED) · G3 Gantt parity 9 (본문 칸은 배경 층 위치 · 의존선보다 아래인 순서로 대조 — 원복 RED). live (Chrome Publish, 7행): 오늘 선 요소 1 (머리글) · 배경 층 7 · 띠 7, 화면에서 한 줄.
+
+## [Gantt — 오늘 선을 하루 안의 지금 시각 자리에] - 2026-12-05
+
+### Changed
+
+- **Week · Month · Quarter 보기에서도 오늘 선이 그날 칸 안의 현재 시각 자리에 선다** (사용자 「reui.io/components/gantt 처럼 today 를 하루 범위내 시간 계산해서 위치를 표시」): 전에는 Day 보기만 현재 시각이고 나머지는 그날 0시 (칸 왼쪽 끝) 였다.
+  - **Why**: 오늘 선 자리를 보기 단위로 갈라 하루 단위 보기는 날의 시작을 썼다 — ReUI Gantt 는 모든 보기에서 지금 시각이다.
+  - 위치: `tableTimelineScene.ts` — 오늘 선 = 축 위의 지금 시각, 장면 캐시는 모든 보기에서 분 단위 (`Laid.minute`). Canvas · DOM 이 같은 장면 값을 그린다.
+  - 테스트: `ganttScheduleTracks` 「오늘 선은 모든 보기에서 하루 안의 지금 시각 자리다」 (Week · Month, 원복 RED) · G3 Gantt parity 9. live (Chrome Publish, 19:32): 오늘 선이 12/5 칸의 0.814 자리 (지금 시각 비율 0.814).
+
+## [Table — 열 크기 조절 중 커서가 머리글 위에서 기본으로 돌아가던 것] - 2026-12-05
+
+### Fixed
+
+- **Gantt Task 열 (와 모든 Table 열) 경계를 끄는 중 포인터가 손잡이를 벗어나 머리글 줄 위로 가면 커서가 기본으로 돌아갔다가 손잡이가 따라오면 좌우 커서로 바뀌던 것** (사용자 보고, Preview · Publish).
+  - **Why**: RAC `ColumnResizer` 는 마우스로 끄는 동안 화면 전체를 덮는 커서 막 (`body` 의 고정 `div`) 을 띄우는데 z-index 가 없어, z-index 가 있는 고정 머리글 칸이 그 위에 섰다 — 머리글 줄에서는 칸의 커서 (auto) 가 보였다.
+  - 그 막을 맨 위에 둔다 (`Table.css` — `body > [data-testid="cursor-overlay"]`).
+  - 테스트: `columnResizerCursorOverlay.static.test.ts` (원복 RED). live (Chrome Publish): 끄는 중 머리글 · 본문 · 표 바깥 다섯 점 모두 맨 위가 커서 막 (`col-resize`) — 전에는 머리글 줄 두 점이 칸 (`auto` · `default`).
+
 ## [catalog — CheckboxGroup · RadioGroup 항목 간격 · SideNav 여백 · 세로 Tab 높이를 S2 값으로] - 2026-12-05
 
 ### Changed

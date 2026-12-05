@@ -1167,6 +1167,17 @@ export function specShapesToSkia(
         );
         containerNode.x = shape.x;
         containerNode.y = shape.y;
+        // (`clip` — its children are cut at its box: a Gantt header's unit cells that keep their
+        //  whole width at the view's edge, 2026-12-05.)
+        if (shape.clip)
+          containerNode.clipPath = {
+            type: "inset",
+            top: 0,
+            right: 0,
+            bottom: 0,
+            left: 0,
+            borderRadius: 0,
+          };
         children.push(containerNode);
         break;
       }

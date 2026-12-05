@@ -47,6 +47,7 @@ import { useGanttScene } from "./useGanttScene";
 import {
   ganttOffDayTint,
   ganttRowLinesShown,
+  ganttTodayBackground,
   ganttTrackBackground,
 } from "./ganttTrackBackground";
 
@@ -231,7 +232,7 @@ export default function TableTimelineColumn({
           }}
         />
       )}
-      {reach && (
+      {!header && (reach || scene.today !== undefined) && (
         <span
           aria-hidden="true"
           data-gantt-line-reach=""
@@ -242,7 +243,10 @@ export default function TableTimelineColumn({
             right: 0,
             height: 1,
             pointerEvents: "none",
-            ...ganttTrackBackground(scene),
+            // (Over a shown row line only the today line crosses it.)
+            ...(reach
+              ? ganttTrackBackground(scene)
+              : ganttTodayBackground(scene)),
           }}
         />
       )}
@@ -286,6 +290,11 @@ export default function TableTimelineColumn({
                   // The surrounding RAC Column supplies the header's bottom edge.
                   borderBottom:
                     tier === 0 ? "1px solid var(--border)" : undefined,
+                  // (A unit cell the view cuts at the start keeps its whole width — its own line is
+                  //  past the edge: the edge's line is the row's, as the cut cell's was.)
+                  ...(tier === 1 && !afterEdge && (group[0]?.cell?.x ?? 0) < 0
+                    ? { boxShadow: "inset 1px 0 0 var(--border)" }
+                    : {}),
                 }}
               >
                 {group.map((tick) => (
@@ -294,7 +303,11 @@ export default function TableTimelineColumn({
                     data-gantt-tick={tier}
                     title={tick.label}
                     style={{
-                      ...region(tick.x, tick.width),
+                      // (A unit cell keeps its whole width — the track cuts it at the view's edge.)
+                      ...region(
+                        (tick.cell ?? tick).x,
+                        (tick.cell ?? tick).width,
+                      ),
                       boxSizing: "border-box",
                       alignContent: "center",
                       textAlign: tier === 0 ? "start" : "center",
@@ -320,7 +333,10 @@ export default function TableTimelineColumn({
                       paddingInlineEnd: metrics.tickInset,
                     }}
                   >
-                    {ganttTickText(tick, tick.width * headerWidth)}
+                    {ganttTickText(
+                      tick,
+                      (tick.cell ?? tick).width * headerWidth,
+                    )}
                   </span>
                 ))}
               </span>
@@ -362,7 +378,8 @@ export default function TableTimelineColumn({
               )}
             </span>
           ))}
-        {scene.today !== undefined && (
+        {/* (A body cell's today line is its background's top layer — `ganttTrackBackground`.) */}
+        {header && scene.today !== undefined && (
           <span
             aria-hidden="true"
             data-gantt-today=""

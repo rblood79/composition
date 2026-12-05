@@ -209,6 +209,52 @@ describe("ReUI Radix Gantt 일정 계약", () => {
       ),
     ).toBeUndefined();
   });
+  // (2026-12-05 user 「헤더 두번째줄 칸 day, time 표시되는 셀 left, right 마지막 셀 width 가 다른 셀처럼
+  //  고정」: a unit cell the view cuts keeps its whole width — its lines stay the shown part.)
+  it("보기 끝에 걸린 둘째 줄 칸은 단위 폭 그대로, 선은 보이는 자리", () => {
+    const read = scene([], { offset: 12 * 3_600_000 });
+    const units = read.minor;
+    expect(units.length).toBeGreaterThan(3);
+    const whole = units[1]!.cell!.width;
+    const first = units[0]!,
+      last = units[units.length - 1]!;
+    // (Cut at the start: the cell starts before the view, its line at the view's edge.)
+    expect(first.cell!.x).toBeLessThan(0);
+    expect(first.x).toBe(0);
+    expect(first.cell!.width).toBeCloseTo(whole, 9);
+    expect(first.width).toBeLessThan(whole);
+    // (Cut at the end: the cell runs past the view.)
+    expect(last.cell!.x + last.cell!.width).toBeGreaterThan(1);
+    expect(last.cell!.width).toBeCloseTo(whole, 9);
+    // (A whole cell: the same as its shown part.)
+    expect(units[1]!.cell).toEqual({ x: units[1]!.x, width: units[1]!.width });
+  });
+  // (2026-12-05 user 「reui.io/components/gantt 처럼 today 를 하루 범위내 시간 계산해서 위치를
+  //  표시」: a Week · Month view put the line at the day's start — the time of day is its place.)
+  it("오늘 선은 모든 보기에서 하루 안의 지금 시각 자리다", () => {
+    for (const scale of ["week", "month"] as const) {
+      const at = (now: string) =>
+        tableTimelineScene(
+          {
+            catalogTimelineZone: "UTC",
+            catalogTimelineSource: JSON.stringify({
+              scale,
+              start: "2026-11-23",
+              today: true,
+              rows: [],
+            }),
+          },
+          "en-US",
+          ms(now),
+        )!.today!;
+      const midnight = at("2026-11-25T00:00:00Z");
+      const nextDay = at("2026-11-26T00:00:00Z") - midnight;
+      expect(at("2026-11-25T18:00:00Z") - midnight, scale).toBeCloseTo(
+        nextDay * 0.75,
+        6,
+      );
+    }
+  });
   it("휴일·주말 이동은 영업일 수를 유지하고, 빈 행을 거꾸로 끌어도 시작과 끝이 정렬된다", () => {
     const read = scene([], { workingDayMoves: true, holidays: ["2026-11-27"] });
     expect(

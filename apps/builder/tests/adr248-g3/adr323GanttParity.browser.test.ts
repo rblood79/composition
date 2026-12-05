@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
+import type { Shape } from "@composition/rendering";
 import { userEvent } from "vitest/browser";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import styles from "@composition/shared/components/styles/index.css?inline";
@@ -49,6 +50,11 @@ const pair = (value: string) => {
   const [a, b] = topLevel(value.replace(/\s+(?![^(]*\))/g, ","));
   return [a!, b ?? a!] as const;
 };
+/** The shapes with a clipping container's children in its place (the header's unit labels). */
+const flatShapes = (shapes: Shape[]): Shape[] =>
+  shapes.flatMap((shape) =>
+    shape.type === "container" ? shape.children : [shape],
+  );
 const backgroundLayers = (el: HTMLElement) => {
   const style = getComputedStyle(el);
   const images = topLevel(style.backgroundImage),
@@ -112,15 +118,17 @@ describe("ADR-323 G6 Gantt 시간축", () => {
           }),
         ),
       );
-      const shapes = tableTimelineShapes(
-        {
-          node: { props: { catalogTimelinePart: "header" } },
-          paintProps: { table: props, locale: "ko-KR" },
-          type: "Column",
-          rect: { width, height },
-        } as unknown as CatalogRuleShapeInput,
-        "sans-serif",
-        (s) => s,
+      const shapes = flatShapes(
+        tableTimelineShapes(
+          {
+            node: { props: { catalogTimelinePart: "header" } },
+            paintProps: { table: props, locale: "ko-KR" },
+            type: "Column",
+            rect: { width, height },
+          } as unknown as CatalogRuleShapeInput,
+          "sans-serif",
+          (s) => s,
+        ),
       );
       const ticks = Array.from(
         host.querySelectorAll<HTMLElement>('[data-gantt-tick="1"]'),
@@ -214,27 +222,51 @@ describe("ADR-323 G6 Gantt 시간축", () => {
               }),
             ),
           );
-          const shapes = tableTimelineShapes(
-            {
-              node: { props: { catalogTimelinePart: key } },
-              paintProps: { table: props, locale: "en-US" },
-              type: header ? "Column" : "Cell",
-              rect: { width, height },
-            } as unknown as CatalogRuleShapeInput,
-            "sans-serif",
-            (s) => s,
+          const shapes = flatShapes(
+            tableTimelineShapes(
+              {
+                node: { props: { catalogTimelinePart: key } },
+                paintProps: { table: props, locale: "en-US" },
+                type: header ? "Column" : "Cell",
+                rect: { width, height },
+              } as unknown as CatalogRuleShapeInput,
+              "sans-serif",
+              (s) => s,
+            ),
           );
           const start = host.getBoundingClientRect();
-          const today = host
-            .querySelector("[data-gantt-today]")!
-            .getBoundingClientRect();
           const accent = shapes.filter(
             (s) => s.type === "rect" && s.fill === "{color.accent}",
           );
           const line = accent[0]!;
           if (line.type !== "rect") throw Error("missing today");
-          near(today.left - start.left, line.x);
-          near(today.width, Number(line.width));
+          // (The header's today line is an element; a body cell's is its background's top layer.)
+          const today = header
+            ? host.querySelector("[data-gantt-today]")!.getBoundingClientRect()
+            : undefined;
+          if (today) {
+            near(today.left - start.left, line.x);
+            near(today.width, Number(line.width));
+          } else {
+            // (2026-12-05 user 「day line 이 셀마다 생성하는것은 비효율」: a body cell's today line is
+            //  its track's top background layer, no element — and it runs 1px into the row line
+            //  under it on the Canvas, as the DOM's strip carries it over.)
+            expect(host.querySelector("[data-gantt-today]")).toBeNull();
+            const track = host.querySelector<HTMLElement>(
+              "[data-gantt-part=cell]",
+            )!;
+            const top = backgroundLayers(track)[0]!;
+            expect(top.size[0]).toBe("1px");
+            near(offset(top.position[0]!, width, 1), line.x);
+            expect(Number(line.height)).toBe(height + 1);
+            // (Under the dependency lines, as the DOM's background layer is under the track's link
+            //  elements — Codex 종료 리뷰: the Canvas had drawn it over them.)
+            const linkAt = shapes.findIndex(
+              (s) => s.type === "line" && s.strokeAlpha === undefined,
+            );
+            if (key === "task") expect(linkAt).toBeGreaterThanOrEqual(0);
+            if (linkAt >= 0) expect(shapes.indexOf(line)).toBeLessThan(linkAt);
+          }
           const weekendRects = shapes.filter(
             (s): s is Extract<typeof s, { type: "rect" }> =>
               s.type === "rect" && s.fill === "{color.neutral-subtle}",
@@ -328,7 +360,10 @@ describe("ADR-323 G6 Gantt 시간축", () => {
               (s): s is Extract<typeof s, { type: "line" }> =>
                 s.type === "line" && s.strokeAlpha === 0.4,
             );
-            const tickLayers = layers.filter((l) => l.size[0] === "1px");
+            // (Under the today line — the first layer.)
+            const tickLayers = layers.filter(
+              (l, i) => i > 0 && l.size[0] === "1px",
+            );
             expect(tickLayers.length).toBe(tickLines.length);
             expect(tickLines.length).toBeGreaterThan(0);
             tickLayers.forEach((layer, i) => {
@@ -410,7 +445,7 @@ describe("ADR-323 G6 Gantt 시간축", () => {
             });
             if (scale === "day") {
               expect(elements.length).toBe(25);
-              near(today.left - start.left, (width * 17) / 24);
+              near(today!.left - start.left, (width * 17) / 24);
             }
           } else {
             const el = host.querySelector<HTMLElement>("[data-gantt-bar]")!;

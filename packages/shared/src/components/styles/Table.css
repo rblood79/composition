@@ -1050,3 +1050,13 @@
     visibility: visible;
   }
 }
+
+/* RAC's column resize cursor overlay (`ColumnResizer` — a fixed `div` in `body` with the resizer's
+   cursor, mounted while a mouse drag resizes) has no z-index: the sticky header's cells stood over it
+   and the pointer over the header row showed their cursor, not the resize one (2026-12-05 user
+   report). It goes over everything — nothing else is used while the drag holds the pointer. */
+@layer components {
+  body > [data-testid="cursor-overlay"] {
+    z-index: 2147483647;
+  }
+}

@@ -34,7 +34,8 @@ export type GanttEdits = Readonly<Record<string, Partial<TimelineTask>>>;
 /** The axis view a running Gantt's cells draw (its table state) over the record's. */
 export type GanttView = { readonly offset?: number; readonly zoom?: number };
 type Laid = {
-  day: number;
+  /** The minute it was laid at (the today line's place). */
+  minute: number;
   viewText: unknown;
   locale: string;
   edits?: GanttEdits;
@@ -286,9 +287,9 @@ function layout(
       ] as const;
     }),
   );
-  const marker =
-    dateAxisX(axis, scale === "day" ? now : scheduleWallDayStart(day, zone)) /
-    axis.width;
+  // (Every view: the time of day is the line's place — ReUI Gantt; a Week · Month view put it at
+  //  the day's start before, 2026-12-05 user report.)
+  const marker = dateAxisX(axis, now) / axis.width;
   return {
     hidden,
     bars,
@@ -502,10 +503,8 @@ export function tableTimelineScene(
   const parsed = drawn ? drawnSource(tasks, drawn) : tasks;
   const offset = view ? view.offset : own ? own.offset : parsed.offset;
   const zoom = view?.zoom ?? own?.zoom ?? parsed.zoom;
-  const day = (scale: string) =>
-    scale === "day"
-      ? Math.floor(now / 60_000)
-      : scheduleWallDay(scheduleWallOf(now, zone));
+  // (The today line moves by the minute in every view.)
+  const minute = Math.floor(now / 60_000);
   const laid = memory.get(parsed) ?? [];
   const hit = laid.findIndex(
     (entry) =>
@@ -514,7 +513,7 @@ export function tableTimelineScene(
       entry.zoom === zoom &&
       entry.locale === locale &&
       entry.edits === edits &&
-      entry.day === day(entry.scene.scale),
+      entry.minute === minute,
   );
   // (Most recent first: the record's view a toolbar keeps asking for stays while a pan's views pass.)
   if (hit >= 0) {
@@ -532,7 +531,7 @@ export function tableTimelineScene(
     edits,
   );
   laid.unshift({
-    day: day(scene.scale),
+    minute,
     viewText,
     locale,
     edits,

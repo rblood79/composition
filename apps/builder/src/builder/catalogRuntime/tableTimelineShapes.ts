@@ -117,17 +117,21 @@ export function tableTimelineShapes(
       if (!group.length) continue;
       const y = scene.major.length ? tier * tierHeight : 0;
       box(0, y + tierHeight - 1, width, 1, border);
+      // (A unit cell keeps its whole width — `tick.cell` — and the cell's edge cuts it: its labels
+      //  stand in a box clipped to the cell, as the DOM's track cuts them.)
+      const labels: Shape[] = [];
       for (const tick of group) {
         // (At the axis's start, right after the start side's edge column, the line is that
         //  column's list header's — `ruleShapes.ts`.)
         if (!(afterEdge && tick.x <= 0))
           box(tick.x * width, y, 1, tierHeight - 1, border);
-        shapes.push({
+        const cell = tick.cell ?? tick;
+        labels.push({
           type: "text",
-          x: tick.x * width + metrics.tickInset,
+          x: cell.x * width + metrics.tickInset,
           y: y + (tierHeight - 1) / 2,
-          text: ganttTickText(tick, tick.width * width),
-          maxWidth: Math.max(0, tick.width * width - 2 * metrics.tickInset),
+          text: ganttTickText(tick, cell.width * width),
+          maxWidth: Math.max(0, cell.width * width - 2 * metrics.tickInset),
           fontFamily:
             tier === 1 && scene.scale === "day"
               ? metrics.hourFontFamily
@@ -142,6 +146,15 @@ export function tableTimelineShapes(
           overflow: "clip",
         });
       }
+      shapes.push({
+        type: "container",
+        x: 0,
+        y: 0,
+        width,
+        height,
+        clip: true,
+        children: labels,
+      });
     }
   }
   if (
@@ -161,6 +174,24 @@ export function tableTimelineShapes(
         strokeWidth: 1,
       });
   }
+  // (The row divider is the row's — 「Grid lines」 `both`, `tableColumns.ts`; a row whose cells
+  //  carry it marks this one.)
+  if (
+    input.type === "Cell" &&
+    input.node.props[CATALOG_CELL_LINE_PROP] === "bottom"
+  )
+    box(0, height - 1, width, 1, color("{color.border}"));
+  // (The today line over the grid, under the links · bars — the DOM's track background's top
+  //  layer, below the track's elements. A body cell's runs into the row line pixel under it —
+  //  shown or not, one line down the rows like the DOM's strip.)
+  if (scene.today !== undefined)
+    box(
+      scene.today * width,
+      0,
+      1,
+      height + (header ? 0 : 1),
+      color("{color.accent}"),
+    );
   if (input.type === "Cell" && !scene.hidden.has("dependencies")) {
     for (const line of scene.lines.get(
       String(input.node.props.catalogTimelinePart),
@@ -194,15 +225,7 @@ export function tableTimelineShapes(
         });
     }
   }
-  // (The row divider is the row's — 「Grid lines」 `both`, `tableColumns.ts`; a row whose cells
-  //  carry it marks this one.)
-  if (
-    input.type === "Cell" &&
-    input.node.props[CATALOG_CELL_LINE_PROP] === "bottom"
-  )
-    box(0, height - 1, width, 1, color("{color.border}"));
-  const accent = color("{color.accent}");
-  if (scene.today !== undefined) box(scene.today * width, 0, 1, height, accent);
+
   const part = String(input.node.props.catalogTimelinePart);
   if (input.type !== "Cell") return shapes;
   if (!scene.hidden.has("baseline"))

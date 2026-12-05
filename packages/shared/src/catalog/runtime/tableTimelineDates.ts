@@ -62,9 +62,7 @@ export function ganttHolidayThrough(
     if (end !== undefined && (through === undefined || end > through))
       through = end;
   }
-  return through === undefined
-    ? undefined
-    : Date.parse(`${through}T00:00:00Z`);
+  return through === undefined ? undefined : Date.parse(`${through}T00:00:00Z`);
 }
 
 export function shiftTimelineWall(
@@ -300,6 +298,13 @@ export function ganttTimeAxis(
     label: string;
     compact: string;
     clippedHour?: boolean;
+    /**
+     * A unit cell's whole extent (a second header row tick — 0 ~ 1, past the edges when the view
+     * cuts it): its label box keeps the unit's width and the view cuts it, as ReUI's Gantt
+     * (2026-12-05 user 「마지막 셀 width 가 다른 셀처럼 고정」). `x` · `width` stay the shown part —
+     * the lines.
+     */
+    cell?: { x: number; width: number };
   };
   const major: Tick[] = [],
     minor: Tick[] = [];
@@ -361,6 +366,10 @@ export function ganttTimeAxis(
               : {}),
             x: left,
             width: stop - left,
+            cell: {
+              x: fraction(at),
+              width: fraction(Math.min(to, at + step)) - fraction(at),
+            },
             label,
             compact:
               scale !== "day" && unit === "day"
