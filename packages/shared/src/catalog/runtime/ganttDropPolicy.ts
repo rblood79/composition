@@ -5,7 +5,7 @@ import {
   scheduleWallOf,
   SCHEDULE_DAY_MS,
 } from "../../collections/scheduleSpan";
-import { timelineDayText } from "./tableTimelineDates";
+import { ganttHolidayThrough } from "./tableTimelineDates";
 import type { GanttScene } from "./tableTimelineEditing";
 
 type Interval = { start: number; end: number };
@@ -60,28 +60,52 @@ export function ganttDropRange(
   return start < floor ? undefined : { start, end: start + duration };
 }
 
-/** A whole-day move preserves its number of working days across weekends, holidays and DST. */
+/** The last day a schedule date can name (ISO `YYYY-MM-DD` — a later day has no such text). */
+const LAST_SCHEDULE_DAY = Date.parse("9999-12-31T00:00:00Z");
+
+/**
+ * A whole-day move preserves its number of working days across weekends, holidays and DST.
+ * Undefined when no working day is left for it (holidays to 9999-12-31 — the move is refused, not
+ * placed in a holiday: Codex 종료 리뷰 2026-12-05).
+ */
 export function workingDayMove(
   scene: GanttScene,
   original: Interval,
   proposedStart: number,
-): Interval {
+): Interval | undefined {
   const zone = scene.zone,
     day = (n: number) => scheduleWallDay(scheduleWallOf(n, zone));
-  const off = (d: number) =>
-    scene.nonWorkingDays.includes(new Date(d).getUTCDay()) ||
-    scene.holidays.includes(timelineDayText(d));
+  const weekdayOff = (d: number) =>
+    scene.nonWorkingDays.includes(new Date(d).getUTCDay());
+  // The first working day from `d` on — a holiday period is passed in one step.
+  const working = (d: number): number | undefined => {
+    for (;;) {
+      if (d > LAST_SCHEDULE_DAY) return undefined;
+      const through = ganttHolidayThrough(scene.holidays, d);
+      if (through !== undefined) d = through + SCHEDULE_DAY_MS;
+      else if (weekdayOff(d)) d += SCHEDULE_DAY_MS;
+      else return d;
+    }
+  };
   const first = day(original.start),
     last = day(original.end);
-  let from = day(proposedStart);
-  while (off(from)) from += SCHEDULE_DAY_MS;
+  const from = working(day(proposedStart));
+  if (from === undefined) return undefined;
   let days = 0;
-  for (let d = first; d < last; d += SCHEDULE_DAY_MS) if (!off(d)) ++days;
+  for (
+    let d = working(first);
+    d !== undefined && d < last;
+    d = working(d + SCHEDULE_DAY_MS)
+  )
+    ++days;
   let to = from;
-  while (days > 0) {
-    if (!off(to)) --days;
-    to += SCHEDULE_DAY_MS;
+  for (; days > 0; --days) {
+    const next = working(to);
+    if (next === undefined) return undefined;
+    to = next + SCHEDULE_DAY_MS;
   }
+  // (The end is the day after the last one — after 9999-12-31 it has no date: refused.)
+  if (to > LAST_SCHEDULE_DAY) return undefined;
   return {
     start: scheduleWallDayStart(from, zone),
     end: scheduleWallDayStart(to, zone),

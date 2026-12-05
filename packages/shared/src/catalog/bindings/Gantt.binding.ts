@@ -1,4 +1,5 @@
 import type { PrimitiveBinding } from "../types";
+import { UNAVAILABLE_DATES_PROP } from "./unavailableDatesProp";
 import {
   GANTT_BAR_LABELS,
   GANTT_FEATURES,
@@ -81,16 +82,9 @@ export const ganttBinding: PrimitiveBinding = {
         label: "Keep working-day duration when moving",
         section: "behavior",
       },
-      nonWorkingDays: {
-        kind: "string",
-        label: "Non-working weekdays (0=Sun, 6=Sat)",
-        section: "value",
-      },
-      holidays: {
-        kind: "string",
-        label: "Holidays (YYYY-MM-DD, comma separated)",
-        section: "value",
-      },
+      // (The Calendar's 「Unavailable dates」 value and field — weekdays · days · periods; 2026-12-05
+      //  user 「calendar 의 value section과 중복 … 공통화」. Replaces the two text fields.)
+      nonWorkingDays: { ...UNAVAILABLE_DATES_PROP, label: "Non-working days" },
       snapUnits: {
         kind: "number",
         label: "Drag increment (15 min in Day, days otherwise)",

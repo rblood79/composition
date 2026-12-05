@@ -248,6 +248,8 @@ export function dragGanttDraft(
           proposedStart,
         )
       : { start: proposedStart, end: proposedEnd };
+  // (No working day left for the move — holidays to the last date.)
+  if (!proposal) return { ...draft, rejected: true };
   const permitted = ganttDropRange(
     scene,
     targetTrack,

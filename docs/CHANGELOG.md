@@ -7,6 +7,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [Gantt — 쉬는 날을 Calendar 의 「Unavailable dates」 칸으로] - 2026-12-05
+
+### Breaking Changes
+
+- **Gantt 의 `holidays` prop 을 없애고 `nonWorkingDays` 를 `{weekdays, dates}` 값으로 바꿨다** — 전에 글자 (`"0,6"` · `"2026-12-25, …"`) 로 저장한 Gantt 는 옮기지 않는다 (마이그레이션 코드 없음 — 그 값이 든 문서는 prop 검사에서 거절된다).
+
+### Changed
+
+- **Gantt Value 섹션의 「Non-working weekdays (0=Sun, 6=Sat)」 · 「Holidays (YYYY-MM-DD, comma separated)」 두 글자 칸 → 「Non-working days」 한 칸** (사용자 「value section은 calendar 의 value section과 중복 내용들이 많은데 공통화해서 사용해도 되지않나」 → 「진행」): Calendar 의 「Unavailable dates」 와 같은 값 (`CatalogUnavailableDates` — 요일 · 날짜 · 기간) 과 같은 편집기 (요일 단추 · 날짜 · 기간 추가).
+  - **Why**: 두 컴포넌트가 「요일 + 날짜 목록」 을 각자 다른 모양으로 받았다 — Gantt 는 번호와 쉼표로 직접 쳐야 했다.
+  - 일정 계산은 그 값 하나를 읽는다 (`tableTimelineSource.ts` `ganttNonWorkingDays` — 요일이 없으면 기본 주말). 기간은 날짜로 펼치지 않고 비교한다 (`tableTimelineDates.ts` `ganttHolidayThrough` — 음영 · 작업일 유지 이동이 기간 하나를 한 번에 건넌다). 처음에는 기간을 하루씩 펼쳐 수백 년 기간 하나로 그리기가 멈췄다 (Codex 종료 리뷰). 9999-12-31 까지 쉬는 날이라 남은 작업일이 없거나 끝날 (마지막 날의 다음 날) 이 9999-12-31 을 넘으면 이동을 거절한다 (전에는 휴일 안 9999-01-03 에 놓이거나 끝이 시작보다 앞섰다 — `ganttDropPolicy.ts` `workingDayMove`, Codex 종료 리뷰). binding `Gantt.binding.ts` 는 `UNAVAILABLE_DATES_PROP` 에 이름만 바꿔 쓴다.
+  - 테스트: `ganttNonWorkingDays` · `ganttScheduleTracks` 「휴일 기간은 날짜를 펼치지 않는다」 (원복 RED). live (Chrome): 칸에서 수요일 · 12/5 를 고르면 Canvas · Preview 의 음영이 수요일 · 12/5 로 바뀌고 주말 음영은 빠진다. 2026-11-26 ~ 2900-12-31 기간 하나를 넣어도 명령 76 ms 에 그려진다.
+
 ## [Gantt — Parts 칸의 넣기 목록이 Gantt 와 이어지는 부품만] - 2026-12-05
 
 ### Fixed

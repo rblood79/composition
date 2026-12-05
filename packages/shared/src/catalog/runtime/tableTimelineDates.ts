@@ -15,6 +15,7 @@ import {
 
 import { GANTT_HOUR_TICK_WIDTH } from "../rule/tableTimeline";
 import { TIMELINE_ZOOM_MIN, type TableTimelineState } from "./tableState";
+import type { CatalogUnavailableDate } from "../document/unavailableDates";
 
 const HOUR = 3_600_000;
 const sunday = new CalendarDate(2024, 1, 7);
@@ -34,6 +35,37 @@ function wallOfDay(date: CalendarDate) {
 
 export const timelineDayText = (wall: number) =>
   new Date(wall).toISOString().slice(0, 10);
+
+/** A Gantt's holidays — its 「Non-working days」 days and periods (ISO days, both ends in). */
+export type GanttHolidays = readonly CatalogUnavailableDate[];
+
+/**
+ * The last holiday day (a wall day) of the holidays `wall` falls in — a period's end, a day itself —
+ * or undefined when `wall` is no holiday. A period is compared, never spread into its days (a
+ * period of centuries stalled the schedule — Codex 종료 리뷰 2026-12-05).
+ */
+export function ganttHolidayThrough(
+  holidays: GanttHolidays,
+  wall: number,
+): number | undefined {
+  const day = timelineDayText(wall);
+  let through: string | undefined;
+  for (const entry of holidays) {
+    const end =
+      typeof entry === "string"
+        ? entry === day
+          ? entry
+          : undefined
+        : entry.start <= day && day <= entry.end
+          ? entry.end
+          : undefined;
+    if (end !== undefined && (through === undefined || end > through))
+      through = end;
+  }
+  return through === undefined
+    ? undefined
+    : Date.parse(`${through}T00:00:00Z`);
+}
 
 export function shiftTimelineWall(
   wall: number,
@@ -194,7 +226,7 @@ export function ganttTimeAxis(
   zone: string,
   locale: string,
   nonWorkingDays?: readonly number[],
-  holidays: readonly string[] = [],
+  holidays: GanttHolidays = [],
   bounded = false,
 ) {
   const window = ganttAxisWindow(
@@ -291,7 +323,7 @@ export function ganttTimeAxis(
     const weekend =
       unit === "day" &&
       (offDays.includes(new Date(cursor).getUTCDay()) ||
-        holidays.includes(timelineDayText(cursor)));
+        ganttHolidayThrough(holidays, cursor) !== undefined);
     const x = Math.max(0, fraction(from)),
       right = Math.min(1, fraction(to));
     if (right > x) {

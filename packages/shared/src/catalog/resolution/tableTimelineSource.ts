@@ -6,6 +6,10 @@ import {
   type GanttRowMove,
 } from "../runtime/tableState";
 import type { CatalogBoundRow } from "./resolver";
+import {
+  catalogUnavailableDatesFit,
+  type CatalogUnavailableDate,
+} from "../document/unavailableDates";
 /** A Table's projected rows in its visible order. Geometry is read by the lazy renderers. */
 export interface TimelineTask {
   storeKey?: string;
@@ -45,7 +49,7 @@ export interface TimelineTableSource {
   timelineLines?: "vertical" | "both" | "none";
   moves?: GanttRowMove[];
   overlapPolicy?: "allow" | "clamp" | "reject";
-  holidays?: string[];
+  holidays?: CatalogUnavailableDate[];
   nonWorkingDays?: number[];
   workingDayMoves?: boolean;
   scheduleMode?: "single" | "multiple";
@@ -129,6 +133,25 @@ function summaryChildren(tasks: TimelineTask[], bound: TimelineBoundWindow) {
   return summaryRows.length ? { summaryRows } : undefined;
 }
 type Props = Readonly<Record<string, unknown>>;
+/**
+ * The Gantt root's 「Non-working days」 — the Calendar's 「Unavailable dates」 value (weekdays ·
+ * days · periods, `unavailableDates.ts`) as the schedule's off weekdays and holidays. A period
+ * stays a period (`ganttHolidayThrough` compares it). No weekdays = the default weekend
+ * (`tableTimelineDates.ts`).
+ */
+function ganttNonWorkingDays(value: unknown): {
+  holidays: CatalogUnavailableDate[];
+  nonWorkingDays?: number[];
+} {
+  if (!catalogUnavailableDatesFit(value)) return { holidays: [] };
+  return {
+    holidays: [...(value.dates ?? [])],
+    ...(value.weekdays?.length
+      ? { nonWorkingDays: [...value.weekdays] }
+      : {}),
+  };
+}
+
 function ganttEnum<V extends string>(value: unknown, values: readonly V[]) {
   return values.find((item) => item === value);
 }
@@ -226,23 +249,7 @@ export function tableTimelineTasks<T extends { readonly sourceId?: string }>(
         : "allow",
     scheduleMode: axis.scheduleMode === "single" ? "single" : "multiple",
     workingDayMoves: axis.workingDayMoves === true,
-    holidays:
-      typeof axis.holidays === "string"
-        ? axis.holidays
-            .split(/[,\s]+/)
-            .filter((day) => /^\d{4}-\d{2}-\d{2}$/.test(day))
-        : [],
-    nonWorkingDays:
-      typeof axis.nonWorkingDays === "string"
-        ? [
-            ...new Set(
-              axis.nonWorkingDays
-                .split(/[,\s]+/)
-                .filter((day) => /^[0-6]$/.test(day))
-                .map(Number),
-            ),
-          ]
-        : undefined,
+    ...ganttNonWorkingDays(axis.nonWorkingDays),
     snapUnits: Math.max(1, Math.round(Number(axis.snapUnits) || 1)),
     readOnly: axis.isReadOnly === true,
     timeZone: axis.timeZone,

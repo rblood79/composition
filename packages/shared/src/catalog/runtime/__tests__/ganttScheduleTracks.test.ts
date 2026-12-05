@@ -161,6 +161,54 @@ describe("ReUI Radix Gantt 일정 계약", () => {
       ),
     ).toEqual(range("2026-11-24", "2026-11-25"));
   });
+  // (Codex 종료 리뷰 2026-12-05: a holiday period was spread into its days — one period of
+  //  centuries stalled the scene and the move. Now it is compared, never spread.)
+  it("휴일 기간은 날짜를 펼치지 않는다 — 수백 년 기간 하나로도 장면 · 이동이 바로 끝난다", () => {
+    const began = performance.now();
+    const read = scene([], {
+      workingDayMoves: true,
+      holidays: [
+        "2026-11-24",
+        { start: "2026-11-26", end: "2026-11-27" },
+        { start: "1900-01-01", end: "2026-11-22" },
+        { start: "2026-12-07", end: "2900-12-31" },
+      ],
+    });
+    // Mon 23 · Wed 25 work (2 days); Tue 24 · Thu 26 · Fri 27 are holidays, Sat · Sun the
+    // weekend: from Tue 24 the move starts Wed 25 and its 2nd day is Mon 30.
+    expect(
+      workingDayMove(
+        read,
+        { start: ms("2026-11-23"), end: ms("2026-11-26") },
+        ms("2026-11-24"),
+      ),
+    ).toEqual({ start: ms("2026-11-25"), end: ms("2026-12-01") });
+    // Shaded days in the week view: Sun 22 (period · weekend) · Tue 24 · Thu 26 · Fri 27 · Sat 28.
+    expect(read.weekends.length).toBe(5);
+    expect(performance.now() - began).toBeLessThan(200);
+    // (Codex 종료 리뷰 2026-12-05: holidays to the last date left no working day — the move landed
+    //  on 9999-01-03, inside the holiday. It is refused.)
+    const closed = scene([], {
+      workingDayMoves: true,
+      holidays: [{ start: "2026-11-24", end: "9999-12-31" }],
+    });
+    expect(
+      workingDayMove(
+        closed,
+        { start: ms("2026-11-23"), end: ms("2026-11-24") },
+        ms("2026-11-24"),
+      ),
+    ).toBeUndefined();
+    // (Codex 종료 리뷰: a one-day bar moved onto the last day ended before it began — its end,
+    //  the day after 9999-12-31, has no date. Refused too.)
+    expect(
+      workingDayMove(
+        scene([], { workingDayMoves: true, holidays: [] }),
+        { start: ms("2026-11-23"), end: ms("2026-11-24") },
+        ms("9999-12-31"),
+      ),
+    ).toBeUndefined();
+  });
   it("휴일·주말 이동은 영업일 수를 유지하고, 빈 행을 거꾸로 끌어도 시작과 끝이 정렬된다", () => {
     const read = scene([], { workingDayMoves: true, holidays: ["2026-11-27"] });
     expect(
