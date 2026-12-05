@@ -243,8 +243,26 @@ describe("S2 Disclosure isQuiet · density", () => {
     expect(sheet).toMatch(
       /\.react-aria-Disclosure\.react-aria-Disclosure:where\(\[data-in-group\]:not\(:last-child\)\) \{\s*border-bottom-width: 0;/,
     );
-    expect(sheet).toMatch(
-      /\.react-aria-Disclosure\[data-size="M"\] \{\s*--disclosure-trigger-px: 11px;\s*--disclosure-trigger-px-compact: 8px;\s*--disclosure-trigger-px-spacious: 14px;\s*--disclosure-trigger-h: 32px;\s*--disclosure-trigger-py: 6px;\s*--disclosure-trigger-h-compact: 24px;\s*--disclosure-trigger-py-compact: 2px;\s*--disclosure-trigger-h-spacious: 40px;\s*--disclosure-trigger-py-spacious: 10px;/,
+    // (2026-12-05 D3 3단계: S2 `minHeight` is a sizing number — the trigger's height, its `minHeight × 3/8 − 1px`
+    //   inline padding and its `centerPadding()` follow the touch scale: formulas over the device variables.)
+    const m =
+      /\.react-aria-Disclosure\[data-size="M"\] \{(\s*--disclosure-trigger[^}]*)\}/.exec(
+        sheet,
+      )?.[1] ?? "";
+    expect(m).toContain(
+      "--disclosure-trigger-h: calc(var(--catalog-token-size-unit) * 32 / 1);",
+    );
+    expect(m).toContain(
+      "--disclosure-trigger-px: calc(var(--catalog-token-size-unit) * 96 / 8 - 1px);",
+    );
+    expect(m).toContain(
+      "--disclosure-trigger-py: calc(var(--catalog-token-size-unit) * 32 / 2 + calc(var(--catalog-token-text-base) * var(--catalog-token-text-base--line-height)) * -1 / 2);",
+    );
+    expect(m).toContain(
+      "--disclosure-trigger-h-compact: calc(var(--catalog-token-size-unit) * 24 / 1);",
+    );
+    expect(m).toContain(
+      "--disclosure-trigger-h-spacious: calc(var(--catalog-token-size-unit) * 40 / 1);",
     );
     expect(sheet).toMatch(
       /\.react-aria-Disclosure\[data-quiet="true"\] \.react-aria-Button\[slot='trigger'\] \{\s*border-radius: var\(--catalog-token-radius-md\);/,

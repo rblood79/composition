@@ -1546,6 +1546,31 @@ function toggleItemsGapSizes(variable: string) {
  */
 const SIDE_NAV_ICON_GAP = "{length.typography.text-sm*6/14~8/17}";
 
+/**
+ * Disclosure trigger 치수 — S2 `Disclosure.tsx` `buttonStyles`: `minHeight` (size × density 의 sizing 숫자 —
+ * 터치 × 1.25), `paddingX` · `gap` = `calc(self(minHeight) * 3/8 - 1px)`, `paddingY` = `centerPadding()` =
+ * (minHeight − 1lh) / 2 (1lh = 제목 글자 `title-*` 의 줄 — 크기 글자 `text-sm` ~ `text-xl`). 세 값 모두 그 높이에서
+ * 나오므로 길이 ref 로 적어 터치 배율이 같이 닿는다 (desktop 값은 종전 px 그대로).
+ */
+const DISCLOSURE_TRIGGER = {
+  S: { font: "text-sm", compact: 18, regular: 24, spacious: 32 },
+  M: { font: "text-base", compact: 24, regular: 32, spacious: 40 },
+  L: { font: "text-lg", compact: 32, regular: 40, spacious: 48 },
+  XL: { font: "text-xl", compact: 40, regular: 48, spacious: 56 },
+} as const;
+function disclosureTriggerVariables(size: keyof typeof DISCLOSURE_TRIGGER) {
+  const { font, ...heights } = DISCLOSURE_TRIGGER[size];
+  const out: Record<string, string> = {};
+  for (const [density, h] of Object.entries(heights)) {
+    const suffix = density === "regular" ? "" : `-${density}`;
+    out[`--disclosure-trigger-px${suffix}`] = `{length.size.unit*${h * 3}/8-1}`;
+    out[`--disclosure-trigger-h${suffix}`] = scaledLengthRef(h);
+    out[`--disclosure-trigger-py${suffix}`] =
+      `{length.size.unit*${h}/2+typography.${font}--line-height*-1/2}`;
+  }
+  return out;
+}
+
 /** CheckboxGroup · RadioGroup. */
 const TOGGLE_GROUP_VARIANTS = {
   default: {
@@ -6370,57 +6395,22 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           size: {
             S: {
               styles: {
-                // (S2 `paddingX` · `gap`: `minHeight * 3/8 - 1px` per density.)
-                "--disclosure-trigger-px": "8px",
-                "--disclosure-trigger-px-compact": "5.75px",
-                "--disclosure-trigger-px-spacious": "11px",
-                "--disclosure-trigger-h": "24px",
-                "--disclosure-trigger-py": "3px",
-                "--disclosure-trigger-h-compact": "18px",
-                "--disclosure-trigger-py-compact": "0px",
-                "--disclosure-trigger-h-spacious": "32px",
-                "--disclosure-trigger-py-spacious": "7px",
+                ...disclosureTriggerVariables("S"),
               },
             },
             M: {
               styles: {
-                // (S2 `paddingX` · `gap`: `minHeight * 3/8 - 1px` per density.)
-                "--disclosure-trigger-px": "11px",
-                "--disclosure-trigger-px-compact": "8px",
-                "--disclosure-trigger-px-spacious": "14px",
-                "--disclosure-trigger-h": "32px",
-                "--disclosure-trigger-py": "6px",
-                "--disclosure-trigger-h-compact": "24px",
-                "--disclosure-trigger-py-compact": "2px",
-                "--disclosure-trigger-h-spacious": "40px",
-                "--disclosure-trigger-py-spacious": "10px",
+                ...disclosureTriggerVariables("M"),
               },
             },
             L: {
               styles: {
-                // (S2 `paddingX` · `gap`: `minHeight * 3/8 - 1px` per density.)
-                "--disclosure-trigger-px": "14px",
-                "--disclosure-trigger-px-compact": "11px",
-                "--disclosure-trigger-px-spacious": "17px",
-                "--disclosure-trigger-h": "40px",
-                "--disclosure-trigger-py": "9px",
-                "--disclosure-trigger-h-compact": "32px",
-                "--disclosure-trigger-py-compact": "5px",
-                "--disclosure-trigger-h-spacious": "48px",
-                "--disclosure-trigger-py-spacious": "13px",
+                ...disclosureTriggerVariables("L"),
               },
             },
             XL: {
               styles: {
-                "--disclosure-trigger-px": "17px",
-                "--disclosure-trigger-px-compact": "14px",
-                "--disclosure-trigger-px-spacious": "20px",
-                "--disclosure-trigger-h": "48px",
-                "--disclosure-trigger-py": "12px",
-                "--disclosure-trigger-h-compact": "40px",
-                "--disclosure-trigger-py-compact": "8px",
-                "--disclosure-trigger-h-spacious": "56px",
-                "--disclosure-trigger-py-spacious": "16px",
+                ...disclosureTriggerVariables("XL"),
               },
             },
           },

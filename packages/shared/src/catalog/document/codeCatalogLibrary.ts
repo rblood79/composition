@@ -984,6 +984,11 @@ function withRuleParts(
                         "gap",
                         "paddingLeft",
                         "paddingRight",
+                        // (S2 Disclosure trigger's `centerPadding()` — (height − 1lh) / 2.)
+                        "paddingTop",
+                        "paddingBottom",
+                        "paddingX",
+                        "paddingY",
                         "width",
                         "height",
                         "minWidth",

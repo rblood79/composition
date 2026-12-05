@@ -474,14 +474,18 @@ describe("ADR-248 Phase 3 source-derived immutable code library", () => {
   it("carries a manual conditional S2 sizing number as a token value (icon-only Tab padding — S2 `size(6)`)", async () => {
     // (A desktop number in the definition is written inline by the DOM — the touch set never reached it.)
     const library = await buildCodeCatalogLibrary();
-    const tab = library.definitions.get(catalogTypeDefinitionId("Tab")) as unknown as {
+    const tab = library.definitions.get(
+      catalogTypeDefinitionId("Tab"),
+    ) as unknown as {
       conditionalRules?: Array<{
         when: Record<string, unknown>;
         visual?: Record<string, unknown>;
       }>;
     };
     const hide = (tab.conditionalRules ?? []).find(
-      (rule) => rule.when.labelBehavior === "hide" && rule.visual?.paddingLeft !== undefined,
+      (rule) =>
+        rule.when.labelBehavior === "hide" &&
+        rule.visual?.paddingLeft !== undefined,
     );
     expect(hide?.visual?.paddingLeft).toMatchObject({ kind: "token" });
     const token = library.tokens.get(
@@ -510,6 +514,42 @@ describe("ADR-248 Phase 3 source-derived immutable code library", () => {
       ) as { value: unknown; ref: string } | undefined;
       expect(token).toMatchObject({ value: 2, ref: "{border.width.thick}" });
     }
+  });
+
+  it("carries the Disclosure trigger's S2 height-relative padding as token values (touch × 1.25)", async () => {
+    // (S2 `Disclosure.tsx` `buttonStyles`: `paddingY: centerPadding()` = (minHeight − 1lh) / 2 · `paddingX` =
+    //  `minHeight × 3/8 − 1px` — a length ref the library must not refuse.)
+    const library = await buildCodeCatalogLibrary();
+    const disclosure = library.definitions.get(
+      catalogTypeDefinitionId("Disclosure"),
+    ) as unknown as {
+      partRules?: Array<{
+        when?: Record<string, unknown>;
+        visual?: Record<string, unknown>;
+      }>;
+    };
+    const tokenOf = (value: unknown) =>
+      library.tokens.get((value as { tokenId: string }).tokenId as never) as
+        { value: unknown; ref: string } | undefined;
+    const trigger = (disclosure.partRules ?? []).find(
+      (rule) =>
+        rule.when?.size === "M" &&
+        rule.when?.density === undefined &&
+        rule.visual?.paddingY !== undefined,
+    );
+    expect(trigger?.visual?.paddingY).toMatchObject({ kind: "token" });
+    expect(tokenOf(trigger!.visual!.paddingY)).toMatchObject({
+      value: 6,
+      ref: "{length.size.unit*32/2+typography.text-base--line-height*-1/2}",
+    });
+    expect(tokenOf(trigger!.visual!.paddingX)).toMatchObject({
+      value: 11,
+      ref: "{length.size.unit*96/8-1}",
+    });
+    expect(tokenOf(trigger!.visual!.minHeight)).toMatchObject({
+      value: 32,
+      ref: "{length.size.unit*32/1}",
+    });
   });
 
   it("resolves Button outline and glyph size from their registered rules", async () => {

@@ -683,7 +683,20 @@ function compileDeclarations(
       else if (/^\d+(?:\.\d+)?(?:%|ch|vw|vh)$/.test(value))
         layout[field] = value;
     } else if (key === "padding") {
-      const [t, r = t, b = t, l = r] = spacing(value) ?? [];
+      // (A side of a length ref keeps its ref — S2 Disclosure trigger's `centerPadding()` and
+      //   `minHeight × 3/8 − 1px` sides, the touch scale reaching the DOM through the token value.)
+      const parts = value.trim().split(/\s+/);
+      const refSides = parts.some((part) => /^\{length\.[^{}]+\}$/.test(part))
+        ? parts.map((part) =>
+            /^\{length\.[^{}]+\}$/.test(part) && lengthPx(part) !== undefined
+              ? part
+              : lengthPx(part),
+          )
+        : undefined;
+      const [t, r = t, b = t, l = r] =
+        refSides && refSides.every((side) => side !== undefined)
+          ? (refSides as Array<number | string>)
+          : (spacing(value) ?? []);
       if (t !== undefined && t === b && r === l) {
         visual.paddingY = t;
         visual.paddingX = r;

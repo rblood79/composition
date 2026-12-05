@@ -7,6 +7,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [Disclosure — 제목 행 높이 · 여백이 터치 배율을 따름] - 2026-12-05
+
+### Changed
+
+- **Disclosure 제목 행 (trigger) 의 높이 · 좌우 여백 · 위아래 여백 · 아이콘 간격이 터치 기기에서 S2 처럼 × 1.25 로 커진다** (D3 3단계 — 고정 px → S2 배율 형): 데스크톱 값은 그대로 (S 24 · M 32 · L 40 · XL 48, compact · spacious 포함).
+  - **Why**: 크기 × 밀도별 높이 (S2 `minHeight` — sizing 숫자) 와 그 높이에서 나오는 여백 (`minHeight × 3/8 − 1px` · `centerPadding()` = (높이 − 제목 줄) / 2) 이 px 고정값으로 적혀 있었다.
+  - 값은 S2 식 그대로의 길이 ref (`componentRulesTable.ts` `disclosureTriggerVariables`) — 생성 CSS 는 기기 변수 위의 식, Canvas 는 데스크톱 숫자. 부품 규칙의 `padding` 축약형도 칸마다 길이 ref 를 유지하고 (`rulePartRules.ts`), 라이브러리가 부품의 위아래 여백 ref 를 토큰 값으로 받는다 (`codeCatalogLibrary.ts`).
+  - 테스트: `codeCatalogLibrary` 「Disclosure trigger 의 높이 기준 여백은 토큰 값」 (축약형 · 라이브러리 각각 원복 RED) · `disclosureQuietDensity` (크기 × 밀도 9 · 시트 식). Canvas 대조 (HEAD 판 ↔ 지금, 전체 컴포넌트 30,512 record) 차이 0. live (Chrome, `d3-scaled-disclosure-live.mjs`): 4 크기 × 3 밀도 모두 데스크톱 Canvas = Preview, 터치에서 높이 · 여백 · 간격 = S2 식 × 1.25 (13/13).
+
 ## [Gantt — 루트의 Size · Density 가 툴바와 표에 닿음] - 2026-12-05
 
 ### Fixed
