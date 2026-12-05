@@ -325,22 +325,22 @@ export function catalogSideNavPartLayout(
   if (type === "SideNavPanel")
     return catalogSideNavPanelCollapsed(node)
       ? {
-          width: String(
+          width: `${length(
             evaluateConditionTree(
               RULES.SideNavPanel?.structure?.stateStyles?.width as never,
               { isCollapsed: true },
             ),
-          ),
+          )}px`,
         }
       : undefined;
   if (type === "SideNavItemContent") {
     const item = get(node.parentId);
     if (!item || typeOf(item) !== ITEM) return undefined;
     const row = RULES.SideNavItemContent?.structure;
-    const indent = px(RULES.SideNav?.structure?.containerStyles?.["--indent"]);
+    const indent = length(RULES.SideNav?.structure?.containerStyles?.["--indent"]);
     const level = catalogSideNavItemLevel(item, get, typeOf);
     return {
-      paddingLeft: `${px(row?.containerStyles?.paddingLeft) + (level - 1) * indent}px`,
+      paddingLeft: `${length(row?.containerStyles?.paddingLeft) + (level - 1) * indent}px`,
       // (The end too: the rule's box keys reach the engine as one horizontal padding.)
       paddingRight: catalogSideNavCollapsed(node, get, typeOf)
         ? collapsedPart("& .react-aria-SideNavItem%", "paddingInlineEnd")
@@ -411,6 +411,15 @@ export function catalogSideNavPartLayout(
 }
 
 const CHEVRON = '& > [role=gridcell] > .react-aria-Button[slot="chevron"]';
+/**
+ * A rule length in px — a px text, or an S2 sizing number's length ref (`scaled` — `{length.size.unit*n/1}`):
+ * its desktop number in the installed maps (the DOM writes the ref's device formula).
+ */
+function length(value: unknown): number {
+  return typeof value === "string" && /^\{length\.[^{}]+\}$/.test(value)
+    ? Number(resolveToken(value as TokenRef))
+    : px(value);
+}
 /** A collapsed panel's value for a part (the SideNavPanel rule's `partStateStyles` — the DOM's too). */
 function collapsedPart(selector: string, key: string): string {
   const states = (
@@ -583,12 +592,13 @@ export function catalogSideNavIndicator(
   const start = /\+\s*(\d+(?:\.\d+)?)px\)$/.exec(
     box["inset-inline-start"] ?? "",
   );
-  const indent = px(RULES.SideNav?.structure?.containerStyles?.["--indent"]);
+  // (S2 sizing numbers — length refs: their desktop numbers, as the row's.)
+  const indent = length(RULES.SideNav?.structure?.containerStyles?.["--indent"]);
   const level = Number(derived._sideNavLevel ?? 1);
   return {
     x: (level - 1) * indent + px(start?.[1]),
-    width: px(box.width),
-    height: px(box.height),
+    width: length(box.width),
+    height: length(box.height),
     color: String(color),
   };
 }

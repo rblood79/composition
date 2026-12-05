@@ -121,9 +121,9 @@ describe("S2 Slider trackStyle · thumbStyle · fillOffset", () => {
     expect(geometry(root, bar.id).height).toBe(16);
     // (ADR-295 후속: the DOM writes S2 `size()` numbers as the device formula — 16 px on desktop.)
     expect(html).toMatch(
-      /<div [^>]*height:calc\(var\(--catalog-token-size-unit\) \* 16 \/ 1\);border-radius:4px[^>]*class="react-aria-SliderTrackBar"/,
+      /<div [^>]*height:calc\(var\(--catalog-token-size-unit\) \* 16 \/ 1\);border-radius:var\(--radius-sm\)[^>]*class="react-aria-SliderTrackBar"/,
     );
-    expect(html).toMatch(/class="react-aria-SliderFill"[^>]*border-radius:4px|border-radius:4px[^>]*class="react-aria-SliderFill"/);
+    expect(html).toMatch(/class="react-aria-SliderFill"[^>]*border-radius:var\(--radius-sm\)|border-radius:var\(--radius-sm\)[^>]*class="react-aria-SliderFill"/);
     // (The row stays S2 M 32 — both consumers.)
     expect(geometry(root, part("SliderTrack")!.id).height).toBe(32);
     const thin = await open({});

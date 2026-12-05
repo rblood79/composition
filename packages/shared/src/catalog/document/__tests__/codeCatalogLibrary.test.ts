@@ -471,6 +471,47 @@ describe("ADR-248 Phase 3 source-derived immutable code library", () => {
     );
   });
 
+  it("carries a manual conditional S2 sizing number as a token value (icon-only Tab padding — S2 `size(6)`)", async () => {
+    // (A desktop number in the definition is written inline by the DOM — the touch set never reached it.)
+    const library = await buildCodeCatalogLibrary();
+    const tab = library.definitions.get(catalogTypeDefinitionId("Tab")) as unknown as {
+      conditionalRules?: Array<{
+        when: Record<string, unknown>;
+        visual?: Record<string, unknown>;
+      }>;
+    };
+    const hide = (tab.conditionalRules ?? []).find(
+      (rule) => rule.when.labelBehavior === "hide" && rule.visual?.paddingLeft !== undefined,
+    );
+    expect(hide?.visual?.paddingLeft).toMatchObject({ kind: "token" });
+    const token = library.tokens.get(
+      (hide!.visual!.paddingLeft as { tokenId: string }).tokenId as never,
+    ) as { value: unknown; ref: string } | undefined;
+    expect(token).toMatchObject({ value: 6, ref: "{length.size.unit*6/1}" });
+  });
+
+  it("carries a part's border width step as a token value (SegmentedControl indicator — S2 `borderWidth: 2`)", async () => {
+    // (A raw `{border.width.thick}` string is not a width: the Canvas fell back to the thin default 1 —
+    //  live 2026-12-05.)
+    const library = await buildCodeCatalogLibrary();
+    const item = library.definitions.get(
+      catalogTypeDefinitionId("SegmentedControlItem"),
+    ) as unknown as {
+      partRules?: Array<{ visual?: { borderWidth?: unknown } }>;
+    };
+    const widths = (item.partRules ?? [])
+      .map((rule) => rule.visual?.borderWidth)
+      .filter((width) => width !== undefined);
+    expect(widths.length).toBeGreaterThan(0);
+    for (const width of widths) {
+      expect(width).toMatchObject({ kind: "token" });
+      const token = library.tokens.get(
+        (width as { tokenId: string }).tokenId as never,
+      ) as { value: unknown; ref: string } | undefined;
+      expect(token).toMatchObject({ value: 2, ref: "{border.width.thick}" });
+    }
+  });
+
   it("resolves Button outline and glyph size from their registered rules", async () => {
     const { document } = createG1Fixture();
     const project = document.entries[document.projectId];

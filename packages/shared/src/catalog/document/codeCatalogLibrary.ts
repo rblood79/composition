@@ -121,6 +121,7 @@ function sourceToken(
     | "color"
     | "fontSize"
     | "radius"
+    | "borderWidth"
     | "minHeight"
     | "iconSize"
     | "paddingX"
@@ -918,6 +919,20 @@ function withRuleParts(
                         radius: sourceToken(
                           part.visual.radius,
                           "radius",
+                          theme,
+                          tokens,
+                        ),
+                      }
+                    : {}),
+                  // A border width step (`{border.width.thick}` — S2 SegmentedControl's indicator) is a
+                  //   token value: the theme's border axis (ADR-227) reaches the part as the DOM's variable.
+                  //   (A raw token string is not a width — the Canvas would fall back to the thin default.)
+                  ...(typeof part.visual.borderWidth === "string" &&
+                  /^\{border\.width\.[^{}]+\}$/.test(part.visual.borderWidth)
+                    ? {
+                        borderWidth: sourceToken(
+                          part.visual.borderWidth,
+                          "borderWidth",
                           theme,
                           tokens,
                         ),

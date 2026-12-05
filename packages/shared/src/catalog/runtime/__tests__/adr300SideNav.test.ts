@@ -20,6 +20,7 @@ import {
   catalogSideNavEffectiveKeys,
   catalogSideNavPanelCollapsed,
   catalogSideNavStoredKeys,
+  catalogSideNavIndicator,
 } from "../sideNav";
 
 type Spec = {
@@ -279,5 +280,16 @@ describe("ADR-300 Phase 4 — a Library card's state samples (displayState)", ()
     expect(
       catalogSideNavPanelCollapsed(lone("SideNavPanel").node("sample")),
     ).toBe(false);
+  });
+});
+
+describe("S2 indicator — the Canvas current-route bar (D3 3단계 2026-12-05)", () => {
+  it("is 2 × 18 at (level − 1) × 16 + 4 — the rule's S2 sizing numbers read as their desktop px", () => {
+    // (The rule writes them as length refs — `scaledLengthRef`: a px read gave 0 and the bar vanished.)
+    expect(
+      catalogSideNavIndicator({
+        derivedProps: { _sideNavCurrent: true, _sideNavLevel: 2 },
+      } as never),
+    ).toMatchObject({ x: 20, width: 2, height: 18 });
   });
 });

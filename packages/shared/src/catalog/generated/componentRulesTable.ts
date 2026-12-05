@@ -1588,10 +1588,10 @@ const PROGRESS_LABEL_SIDE_VARIANTS = {
   },
 } satisfies ComponentRule["containerVariants"];
 
-/** Slider 굵은 track 의 모서리 (SliderFill · SliderTrackBar). */
+/** Slider 굵은 track 의 모서리 (SliderFill · SliderTrackBar) — S2 `Slider.tsx:298` `thick: 'sm'`, 테마 Radius 배율을 따른다. */
 const SLIDER_THICK_TRACK_VARIANTS = {
   "track-style": {
-    thick: { styles: { "border-radius": "4px" } },
+    thick: { styles: { "border-radius": "var(--radius-sm)" } },
   },
 } satisfies ComponentRule["containerVariants"];
 
@@ -7041,6 +7041,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       },
       composition: {
         layout: "flex-column",
+        // (S2 와 일부러 다른 값 — field 사이 12 · 16 · 20 · 24, S2 `Form.tsx` rowGap 은 16 · 20 · 24 · 32 · 40.
+        //   사용자 결정 2026-12-05 「지금 값 유지」.)
         gap: "16px",
         containerStyles: {
           "align-items": "start",
@@ -7142,7 +7144,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     // ADR-297 Phase 3g — the row's drag handle focus (옛 수동 `GridList.css`).
     partStateStyles: {
       '& .react-aria-Button[slot="drag"]%': {
-        borderRadius: { isFocusVisible: "4px" },
+        // (S2 `dnd-utils.tsx` `dragButton` `borderRadius: 'sm'`.)
+        borderRadius: { isFocusVisible: "var(--radius-sm)" },
         outline: { isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)" },
       },
     },
@@ -13239,26 +13242,28 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         // ADR-295 Phase 3c-3c ②c: S2 tab height per density (the Tabs' value, carried by the
         //   resolver — `CATALOG_DENSITY_PROPAGATION_OWNER.Tab`).
         containerVariants: {
+          // (S2 sizing numbers — `scaled`: desktop px, touch × 1.25.)
           density: {
-            compact: { styles: { height: "32px" } },
-            regular: { styles: { height: "48px" } },
+            compact: { styles: { height: scaledLengthRef(32) } },
+            regular: { styles: { height: scaledLengthRef(48) } },
           },
           orientation: {
             // S2 `Tabs.tsx:432` vertical `minHeight`: regular 48 · compact 32 (the Canvas's
             //   `manualBoxRules` Tab conditional — 사용자 결정 2026-12-05 「S2 값으로」, the DOM had no regular 48).
             vertical: {
-              styles: { height: "auto", "min-height": "48px" },
+              styles: { height: "auto", "min-height": scaledLengthRef(48) },
               nested: [
                 {
                   selector: '&[data-density="compact"]',
-                  styles: { "min-height": "32px" },
+                  styles: { "min-height": scaledLengthRef(32) },
                 },
               ],
             },
           },
           "label-behavior": {
             hide: {
-              styles: { "padding-inline": "6px" },
+              // (S2 `paddingX: { labelBehavior: { hide: size(6) } }`.)
+              styles: { "padding-inline": scaledLengthRef(6) },
               nested: [
                 { selector: "> .react-aria-Text", styles: { display: "none" } },
               ],
@@ -14022,7 +14027,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         outlineOffset: { isFocusVisible: "var(--focus-ring-inset-offset)" },
       },
       '& .react-aria-Row [slot="drag"]%': {
-        borderRadius: { isFocusVisible: "4px" },
+        // (S2 `dnd-utils.tsx` `dragButton` `borderRadius: 'sm'`.)
+        borderRadius: { isFocusVisible: "var(--radius-sm)" },
         outline: { isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)" },
       },
       "&[data-node-table] .react-aria-Cell[data-drag-cell] > .catalog-drag-handle%":
@@ -16510,7 +16516,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       element: "div",
       // S2 `--collapsedWidth` 42 — the DOM binding and the Canvas both read this value
       //   (`catalogSideNavPartLayout`): it beats an authored width as S2's inline style does.
-      stateStyles: { width: { isCollapsed: "42px" } },
+      // (S2 `SideNavPanel.tsx` `--collapsedWidth: 42` — a sizing number, touch × 1.25.)
+      stateStyles: { width: { isCollapsed: scaledLengthRef(42) } },
       // S2 `sideNavPanelStyle`: a column — the nav fills it, the collapse button stays below.
       containerStyles: {
         display: "flex",
@@ -16568,11 +16575,12 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       containerStyles: {
         display: "flex",
         flexDirection: "column",
-        minWidth: "160px",
+        // (S2 sizing numbers — `minWidth: 160` · `--indent: 16`; touch × 1.25.)
+        minWidth: scaledLengthRef(160),
         minHeight: "0px",
         overflow: "auto",
         gap: "6px",
-        "--indent": "16px",
+        "--indent": scaledLengthRef(16),
       },
       composition: {
         delegation: [],
@@ -16704,10 +16712,9 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               "align-items": "center",
               // (The column gap is the Canvas's item column — the DOM row's parts are S2's grid line.)
               gap: "0",
-              "padding-inline-start":
-                "calc(12px + (var(--tree-item-level, 1) - 1) * var(--indent, 16px))",
+              "padding-inline-start": `calc(${scaledLengthRef(12)} + (var(--tree-item-level, 1) - 1) * var(--indent))`,
               "padding-inline-end": "4px",
-              "min-height": "32px",
+              "min-height": scaledLengthRef(32),
               width: "100%",
               "box-sizing": "border-box",
               // (Its color · font size are the paint tree's and the size's — a resting color here
@@ -16722,8 +16729,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               content: '""',
               position: "absolute",
               display: "none",
-              width: "2px",
-              height: "18px",
+              width: scaledLengthRef(2),
+              height: scaledLengthRef(18),
               top: "50%",
               transform: "translateY(-50%)",
               "inset-inline-start":
@@ -16765,8 +16772,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               display: "flex",
               "align-items": "center",
               "justify-content": "center",
-              width: "32px",
-              height: "32px",
+              width: scaledLengthRef(32),
+              height: scaledLengthRef(32),
               "flex-shrink": "0",
               color: "inherit",
               cursor: "default",
@@ -16796,8 +16803,10 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         display: "flex",
         flexDirection: "row",
         alignItems: "center",
-        minHeight: "32px",
-        paddingLeft: "12px",
+        // (S2 `treeRow` `minHeight: 32` · `treeCellGrid` first column 12 — sizing numbers, touch × 1.25;
+        //   `paddingEnd: 4` is S2 spacing.)
+        minHeight: scaledLengthRef(32),
+        paddingLeft: scaledLengthRef(12),
         paddingRight: "4px",
       },
       // (Its DOM is RAC's gridcell — the row's nodes are placed by the `SideNavItem` rule.)
@@ -16886,7 +16895,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         alignItems: "center",
         // S2 `SideNav.tsx:648` `paddingStart: 'edge-to-text'` = its height 16 × 3/8 (사용자 결정 2026-12-05
         //   「작은 차이 전부 S2」, 종전 12 — the rows' 12 is S2 `treeCellGrid`'s first column, not the header's).
-        paddingLeft: "6px",
+        //   Its height is an S2 sizing number, so the ratio is too — touch × 1.25.
+        paddingLeft: scaledLengthRef(6),
         marginBottom: "8px",
       },
       composition: {
@@ -17159,7 +17169,8 @@ COMPONENT_RULES_TABLE.SegmentedControlItem = {
             width: "100%",
             height: "100%",
             background: "var(--bg)",
-            "border-width": "2px",
+            // S2 `borderWidth: 2` — the theme's thick width (`SEGMENTED_INDICATOR_VISUAL.borderWidth`).
+            "border-width": "var(--border-width-thick)",
             "border-style": "solid",
             // S2 `borderRadius: 'lg'` — `SEGMENTED_INDICATOR_VISUAL.radius` (the Canvas part).
             "border-radius": "var(--radius-lg)",

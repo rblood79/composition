@@ -2289,9 +2289,13 @@ export function catalogSliderThumbLayout(
  * S2 1.8.0 Slider `trackStyle: 'thick'` (2026-10-10): the bar is 16px with the S2 sm corner (S2
  * `trackStyling` — thin 4 · thick 16, radius sm). The Canvas height (`styleOf`) and the DOM
  * track inline (`domBinding`) read this one value; the Canvas paint radius is the SliderTrack
- * rule's `containerVariants["track-style"]` (the same 4px).
+ * rule's `containerVariants["track-style"]` (the same `var(--radius-sm)`).
  */
-export const CATALOG_SLIDER_THICK_TRACK = { height: 16, radius: 4 } as const;
+export const CATALOG_SLIDER_THICK_TRACK = {
+  height: 16,
+  // (S2 `'sm'` — the theme's Radius scale moves it: the rule's `track-style` block says the same.)
+  radius: "var(--radius-sm)",
+} as const;
 
 /**
  * ADR-295 후속 — an S2 fixed sizing number (`size(n)` — rem × `--s2-scale`) in the installed maps: n × the

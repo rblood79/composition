@@ -232,6 +232,11 @@ function withLengthTokens(
       visual[key] = lengthValue(value, theme, tokens)!;
 }
 
+/** A length ref (`{length.…}` — an S2 sizing number's `scaledLengthRef`). */
+function lengthRef(value: unknown): value is string {
+  return typeof value === "string" && /^\{length\.[^{}]+\}$/.test(value);
+}
+
 /** `12` / `"12px"` → 12; other values (auto, %, var) → undefined. */
 function boxPixels(value: string | number | undefined): number | undefined {
   if (typeof value === "number") return value;
@@ -271,6 +276,12 @@ export function typedCanvasBox(
     else if (key === "whiteSpace") visual.whiteSpace = String(value);
     else if (key === "aspectRatio") visual.aspectRatio = String(value);
     else if (key === "minWidth") visual.minWidth = boxPixels(value) ?? value;
+    // (An S2 sizing number's length ref — `scaledLengthRef(n)` — stays the ref: the definition makes it a
+    //  token use (`withLengthTokens`), the Canvas reads its desktop number, the DOM its device formula.)
+    else if (lengthRef(value))
+      visual[
+        key === "paddingTop" ? "paddingY" : key === "paddingLeft" ? "paddingX" : key
+      ] = value;
     else if (key === "minHeight" || key === "padding") {
       const px = boxPixels(value);
       if (px !== undefined) visual[key] = px;
@@ -872,11 +883,22 @@ export function applyManualBox(
     );
   const conditional = (manual.conditional ?? [])
     .filter((rule) => accepted(rule.when))
-    .map((rule) => ({
-      when: rule.when,
-      ...(rule.layout ? { layout: rule.layout as LayoutValues } : {}),
-      ...(rule.visual ? { visual: rule.visual as VisualValues } : {}),
-    }));
+    .map((rule) => {
+      // (A conditional S2 sizing number — an icon-only Tab's `scaledLengthRef(6)` — is a token use as
+      //  the base visual's: the DOM writes its device formula, not the desktop px.)
+      const visual = rule.visual ? { ...rule.visual } : undefined;
+      if (visual)
+        withLengthTokens(
+          visual as Record<string, VisualValues[keyof VisualValues]>,
+          theme,
+          tokens,
+        );
+      return {
+        when: rule.when,
+        ...(rule.layout ? { layout: rule.layout as LayoutValues } : {}),
+        ...(visual ? { visual: visual as VisualValues } : {}),
+      };
+    });
   const present = new Set(
     (definition.conditionalRules ?? []).map((rule) => JSON.stringify(rule)),
   );

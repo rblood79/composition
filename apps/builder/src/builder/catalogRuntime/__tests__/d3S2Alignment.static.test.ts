@@ -1101,8 +1101,9 @@ describe("ADR-295 G4 — 3c-3c ②c Tab 높이 · TabList 간격 = S2 density", 
     expect(s2).toEqual({ compact: 32, regular: 48 });
     const variants =
       rules.Tab!.structure!.composition!.containerVariants!.density!;
+    // (S2 sizing numbers — the scaled length ref: desktop px, touch × 1.25 — D3 3단계 2026-12-05.)
     for (const [density, height] of Object.entries(s2))
-      expect(variants[density]?.styles?.height).toBe(`${height}px`);
+      expect(variants[density]?.styles?.height).toBe(`{length.size.unit*${height}/1}`);
     for (const block of Object.values(rules.Tab!.sizes)) {
       expect(block.height).toBe(0);
       expect(block.paddingX).toBe(0);

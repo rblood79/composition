@@ -44,6 +44,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - 그 막을 맨 위에 둔다 (`Table.css` — `body > [data-testid="cursor-overlay"]`).
   - 테스트: `columnResizerCursorOverlay.static.test.ts` (원복 RED). live (Chrome Publish): 끄는 중 머리글 · 본문 · 표 바깥 다섯 점 모두 맨 위가 커서 막 (`col-resize`) — 전에는 머리글 줄 두 점이 칸 (`auto` · `default`).
 
+## [catalog — Tab · SideNav 치수가 터치 기기에서 S2 처럼 1.25 배] - 2026-12-05
+
+### Changed
+
+- **Tab 과 SideNav 의 S2 sizing 값이 터치 기기에서 1.25 배로 커진다** (D3 3단계 — 고정 px → S2 배율 형 `scaled`). 데스크톱 값은 그대로다.
+  - Tab: 높이 48 · compact 32, 세로 최소 높이 48 · 32, 아이콘만 있는 탭의 좌우 여백 6.
+  - SideNav: 최소 폭 160 · 들여쓰기 16 · 행 최소 높이 32 · 행 첫 칸 12 · 현재 표시 막대 2 × 18 · 펼침 버튼 32 · 접힌 패널 폭 42 · 헤더 시작 여백 6.
+  - **Why**: S2 는 sizing 숫자를 `--s2-scale` (터치 1.25) 로 키우는데 rule 이 px 를 적어 터치에서 S2 보다 작았다. S2 spacing (행 사이 6 · 끝 여백 4 · 헤더 아래 8) 은 고정 값이라 그대로 둔다.
+  - 배율 형이 정의의 상자 값까지 닿게 했다 (사용자 결정 「정의 layout 이 배율 형을 받게 확장」): rule 상자의 `{length.…}` 를 정의 visual 의 토큰으로 옮기고 (`typedCanvasBox`), manual 조건 규칙 visual 도 같게 (`ruleDefinition.ts`), 생성 CSS 의 사용자 정의 속성 (`--indent`) 도 식으로 (`CSSGenerator`), Canvas 의 SideNav 배치 (`runtime/sideNav.ts`) 는 데스크톱 숫자로 읽는다.
+  - 테스트: `componentRulesTable.static.test.ts` · `d3S2Alignment` · `codeCatalogLibrary.test.ts` 「manual 조건의 S2 sizing 숫자는 토큰 값」 · `adr300SideNav.test.ts` 「Canvas 현재 경로 막대 2 × 18」 (원복 RED — px 로 읽으면 0 이 돼 막대가 사라졌다, Codex 종료 리뷰). Canvas 대조 (Tab 133 · SideNav 727 record, 데스크톱) 차이 0. live (`d3-scaled-step3-live.mjs`, Compare Mode — Preview 뿌리 `data-catalog-touch`): Tab 다섯 경우 · SideNav 최소 폭 · 헤더 · 행 높이 · 행 시작 · 들여쓴 행 · 접힌 폭이 데스크톱 그대로 (Canvas = Preview) · 터치 × 1.25, 현재 경로 막대 Canvas = DOM 2 × 18 — 11/11.
+
+## [catalog — Slider 굵은 트랙 · 끌기 손잡이 모서리가 테마 Radius 를 따름] - 2026-12-05
+
+### Changed
+
+- **Slider 굵은 트랙 (막대 · 채움) 과 GridList · Table 끌기 손잡이의 focus 모서리가 테마 Radius 배율을 따른다** (S2 `'sm'` — 기본 4, Large 6 · Extra large 8). 전에는 어느 테마에서도 4px 고정이었다.
+  - **Why**: S2 (`Slider.tsx` `thick: 'sm'` · `dnd-utils.tsx` `dragButton` `borderRadius: 'sm'`) 는 radius 단계인데 rule 과 DOM inline 이 px 를 적었다.
+  - SegmentedControl 선택 표시 테두리 (S2 `borderWidth: 2`) 는 테마 테두리 축 `{border.width.thick}` 으로 — Canvas part 와 DOM 이 같은 이름을 읽는다 (기본 값 2 그대로).
+  - S2 에 없는 컴포넌트의 4px (ResizableHandle grip · EventCalendar 일정 칩) 은 그대로 — 일정 칩은 Gantt 막대와 같은 모양이라 함께 정한다.
+  - 테스트: `componentRulesTable.static.test.ts` 「radius `4px` 은 S2 대응이 없는 자리뿐」 · 「SegmentedControl 선택 표시 테두리」 (원복 RED 2) · `codeCatalogLibrary.test.ts` 「part 의 테두리 폭 단계는 토큰 값」 (원복 RED — 토큰 글자 그대로면 Canvas 가 기본 1 로 그렸다). live (`d3-radius-leftover-live.mjs`, Compare Mode): Radius md · lg · xl 에서 Slider 굵은 트랙 bar · fill 4 · 6 · 8 Canvas = Preview · 끌기 손잡이 focus 4 · 6 · 8 · SegmentedControl 테두리 2 — 10/10.
+
 ## [catalog — CheckboxGroup · RadioGroup 항목 간격 · SideNav 여백 · 세로 Tab 높이를 S2 값으로] - 2026-12-05
 
 ### Changed

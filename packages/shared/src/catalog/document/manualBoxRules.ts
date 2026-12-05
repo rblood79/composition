@@ -1002,7 +1002,11 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
       },
       {
         when: { labelBehavior: "hide" },
-        visual: { paddingLeft: 6, paddingRight: 6 },
+        // (S2 `paddingX: { labelBehavior: { hide: size(6) } }` — the Tab rule's `label-behavior` block.)
+        visual: {
+          paddingLeft: scaledLengthRef(6),
+          paddingRight: scaledLengthRef(6),
+        },
       },
     ],
     parts: [

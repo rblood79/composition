@@ -761,7 +761,8 @@ export function emitContainerStyles(c: ContainerStylesSchema): string[] {
       continue;
     const text = String(value);
     lines.push(
-      `  ${key.startsWith("--") ? key : key.replace(/[A-Z]/g, (ch) => `-${ch.toLowerCase()}`)}: ${text.startsWith("{") ? tokenToCSSVar(text as TokenRef) : text};`,
+      // (A length ref — `scaledLengthRef(n)` — stays for the sheet's `ruleLengthCss` pass: its device formula.)
+      `  ${key.startsWith("--") ? key : key.replace(/[A-Z]/g, (ch) => `-${ch.toLowerCase()}`)}: ${text.startsWith("{") && !text.startsWith("{length.") ? tokenToCSSVar(text as TokenRef) : text};`,
     );
   }
 

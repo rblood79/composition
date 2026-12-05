@@ -36,7 +36,7 @@
 }
 
 .react-aria-SideNavPanel.react-aria-SideNavPanel:where(:is([data-side-panel-collapsed], [data-side-panel-collapsed] *)) {
-  width: 42px;
+  width: calc(var(--catalog-token-size-unit) * 42 / 1);
 }
 
 .react-aria-SideNavPanel.react-aria-SideNavPanel .react-aria-SideNavItem .react-aria-Text:where(:is([data-side-panel-collapsed], [data-side-panel-collapsed] *)) {

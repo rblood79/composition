@@ -14,12 +14,12 @@
 
   /* Container styles (ADR-071 + ADR-083 Phase 1) */
   gap: 6px;
-  min-width: 160px;
+  min-width: calc(var(--catalog-token-size-unit) * 160 / 1);
   min-height: 0px;
   overflow: auto;
   display: flex;
   flex-direction: column;
-  --indent: 16px;
+  --indent: calc(var(--catalog-token-size-unit) * 16 / 1);
 
   /* Default variant */
   background: transparent;

@@ -92,9 +92,9 @@
     flex-direction: row;
     align-items: center;
     gap: 0;
-    padding-inline-start: calc(12px + (var(--tree-item-level, 1) - 1) * var(--indent, 16px));
+    padding-inline-start: calc(calc(var(--catalog-token-size-unit) * 12 / 1) + (var(--tree-item-level, 1) - 1) * var(--indent));
     padding-inline-end: 4px;
-    min-height: 32px;
+    min-height: calc(var(--catalog-token-size-unit) * 32 / 1);
     width: 100%;
     box-sizing: border-box;
     outline: none;
@@ -105,8 +105,8 @@
     content: "";
     position: absolute;
     display: none;
-    width: 2px;
-    height: 18px;
+    width: calc(var(--catalog-token-size-unit) * 2 / 1);
+    height: calc(var(--catalog-token-size-unit) * 18 / 1);
     top: 50%;
     transform: translateY(-50%);
     inset-inline-start: calc((var(--tree-item-level, 1) - 1) * var(--indent, 16px) + 4px);
@@ -140,8 +140,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 32px;
-    height: 32px;
+    width: calc(var(--catalog-token-size-unit) * 32 / 1);
+    height: calc(var(--catalog-token-size-unit) * 32 / 1);
     flex-shrink: 0;
     color: inherit;
     cursor: default;

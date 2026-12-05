@@ -24,6 +24,7 @@ import { COMPONENT_RULES_TABLE } from "../generated/componentRulesTable";
 import { resolveRadiusTokens } from "../runtime/radiusScaleToSkia";
 import { REUSABLE_ORIGIN_TEMPLATES } from "../document/generated/reusableOriginLibrary";
 import { SEGMENTED_INDICATOR_VISUAL } from "../rule/segmentedControl";
+import { CATALOG_SLIDER_THICK_TRACK } from "../runtime/presence";
 import {
   CONDITIONS,
   DOM_CONDITIONS,
@@ -871,15 +872,13 @@ const SPACING_STEP_PX = new Set([
 ]);
 const SPACING_KEY = /gap|margin/i;
 
-/** S2 와 값이 달라 4단계 결정을 기다리는 자리 — 토큰 글자로 바꾸면 차이 목록에서 사라진다. */
-const S2_DELTA_PENDING =
-  "S2 와 값이 다르다 — 값 결정 대기 (D3 리터럴 조사 2026-12-05 「값이 S2 와 다른 것」)";
 /** `containerStyles` 의 camelCase 값은 library 정의의 layout 으로 복사되고 px 만 받는다. */
 const DEFINITION_LAYOUT =
   "camelCase containerStyles — library 정의 layout 이 px 만 받는다 (`library.definition.layout.*`)";
 
 const SPACING_LITERAL_ALLOWED: Readonly<Record<string, string>> = {
-  Form: `${S2_DELTA_PENDING} (S2 16 · 20 · 24 · 32 · 40)`,
+  Form:
+    "S2 와 일부러 다르게 둔 값 — field 사이 12 · 16 · 20 · 24 (S2 `Form.tsx` rowGap 16 · 20 · 24 · 32 · 40). 사용자 결정 2026-12-05 「지금 값 유지」",
   SideNav:
     "구획 margin-top 24 — Canvas 가 이 글자를 px 로 읽는다 (`runtime/sideNav.ts` SideNavSection 자리)",
   TabPanel: DEFINITION_LAYOUT,
@@ -890,6 +889,34 @@ const SPACING_LITERAL_ALLOWED: Readonly<Record<string, string>> = {
 
 describe("D3 문자열 리터럴 — 기존 토큰 · 변수가 있는 px 는 그 이름으로", () => {
   const all = stringLiterals();
+
+  it("radius `4px` 은 S2 대응이 없는 자리뿐 — S2 `'sm'` 자리는 `var(--radius-sm)` (테마 Radius 배율 — Slider 굵은 트랙 · 끌기 손잡이)", () => {
+    // (S2 에 없는 컴포넌트의 모양 — ResizableHandle grip 은 reui, EventCalendar 일정 칩은 Gantt 막대와 같은
+    //  모양 (`eventCalendarMetrics.ts`). 테마 Radius 를 따를지는 Gantt 막대와 함께 정한다.)
+    expect(
+      all
+        .filter((l) => /radius/i.test(`${l.path}.${l.key}`) && l.value === "4px")
+        .map((l) => `${l.component} ${l.path}.${l.key}`)
+        .sort(),
+    ).toEqual([
+      "EventCalendarView structure.composition.rootSelectors.& .schedule-band.styles.border-radius",
+      "EventCalendarView structure.composition.rootSelectors.& .schedule-time-event.styles.border-radius",
+      "ResizableHandle structure.composition.rootSelectors.& > .resizable-grip.styles.border-radius",
+    ]);
+    expect(CATALOG_SLIDER_THICK_TRACK.radius).toBe("var(--radius-sm)");
+  });
+
+  it("SegmentedControl 선택 표시 테두리 = 테마 thick 폭 (S2 `borderWidth: 2`) — Canvas part · DOM 같은 축", () => {
+    expect(SEGMENTED_INDICATOR_VISUAL.borderWidth).toBe("{border.width.thick}");
+    expect(
+      all.find(
+        (l) =>
+          l.component === "SegmentedControlItem" &&
+          l.path.endsWith("& .react-aria-SelectionIndicator.styles") &&
+          l.key === "border-width",
+      )?.value,
+    ).toBe("var(--border-width-thick)");
+  });
 
   it("radius `9999px` 0 (`var(--radius-full)`)", () => {
     expect(
@@ -1029,14 +1056,19 @@ describe("S2 값으로 맞춘 자리 (4단계 3번 묶음 — 사용자 결정 2
     const link =
       rules.SideNavItemLink.structure.composition.staticSelectors["> .react-aria-Icon"]["margin-inline-end"];
     expect([px(row), px(link)]).toEqual([6, 6]);
-    expect(rules.SideNavHeader.structure.containerStyles.paddingLeft).toBe("6px");
+    expect(px(rules.SideNavHeader.structure.containerStyles.paddingLeft)).toBe(6);
   });
 
   it("세로 Tab 최소 높이 regular 48 · compact 32 (S2 `Tabs.tsx` `minHeight`)", () => {
+    // (S2 sizing numbers — the scaled length ref: desktop 48 · 32, touch × 1.25.)
     const vertical = composition("Tab").containerVariants.orientation.vertical;
-    expect(vertical.styles?.["min-height"]).toBe("48px");
+    expect(px(vertical.styles?.["min-height"] ?? "")).toBe(48);
     expect(
-      vertical.nested?.find((n) => n.selector === '&[data-density="compact"]')?.styles["min-height"],
-    ).toBe("32px");
+      px(
+        vertical.nested?.find((n) => n.selector === '&[data-density="compact"]')?.styles["min-height"] ??
+          "",
+      ),
+    ).toBe(32);
+    expect(vertical.styles?.["min-height"]).toMatch(/^\{length\.size\.unit\*48\/1\}$/);
   });
 });
