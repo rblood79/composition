@@ -84,7 +84,8 @@ export const ganttBinding: PrimitiveBinding = {
       },
       // (The Calendar's 「Unavailable dates」 value and field — weekdays · days · periods; 2026-12-05
       //  user 「calendar 의 value section과 중복 … 공통화」. Replaces the two text fields.)
-      nonWorkingDays: { ...UNAVAILABLE_DATES_PROP, label: "Non-working days" },
+      // (The same field as a Calendar's — its label too, 사용자 2026-12-06 「label 통일」.)
+      nonWorkingDays: UNAVAILABLE_DATES_PROP,
       snapUnits: {
         kind: "number",
         label: "Drag increment (15 min in Day, days otherwise)",

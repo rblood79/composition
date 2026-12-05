@@ -31,7 +31,7 @@ export const ganttWords = {
     resize: "Drag to resize",
     createSlot: "Create on track",
     todayMarker: "Today marker",
-    weekends: "Non-working days",
+    weekends: "Unavailable dates",
     reorder: "Reorder rows",
 
     create: "Create schedule",
@@ -72,7 +72,7 @@ export const ganttWords = {
     resize: "끌어서 기간 조절",
     createSlot: "행에서 일정 추가",
     todayMarker: "오늘 표시",
-    weekends: "휴무일 표시",
+    weekends: "고를 수 없는 날짜 표시",
     reorder: "행 순서 변경",
 
     create: "일정 추가",

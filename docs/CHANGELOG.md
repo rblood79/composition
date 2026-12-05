@@ -7,6 +7,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [Gantt · Calendar 속성 — 놓은 날이 Start date, 「Unavailable dates」 라벨 통일, 「+ Date」 · 「+ Period」] - 2026-12-06
+
+### Changed
+
+- **팔레트에서 page 에 놓은 Gantt 의 Start date 가 놓은 날 (로컬 날짜) 이다** (사용자 「start date 값: 컴퍼넌트를 page에 등록하는 날로 변경」): 종전에는 원본의 고정일 (2026-11-23).
+  - 표본 작업 행의 날짜도 같은 날수만큼 옮겨 첫 화면에 막대가 보인다 (원본이 지금 보이는 Start date — `readDefinitionProp`, 없으면 `ganttOrigins.ts` `GANTT_SAMPLE_START` — 에서 놓은 날까지, 같은 삽입 명령 안 · Undo 한 번). **알려진 한계**: Library 잠금을 푼 동안 놓은 Gantt 는 표본 행을 소유하지 않고 원본 template 을 그린다 (`materialize.ts` `librarySlotAddresses` 가 library template 만 읽는다 — 잠금 해제한 모든 composite 가 같다) — Start date 는 놓은 날이지만 표본 막대는 원본 날짜에 남아 첫 주가 빌 수 있다. **Why**: Start date 만 오늘로 바꾸면 표본 작업 (11-23 ~ 28) 이 첫 주 밖이라 빈 일정이 보였다 (Codex 종료 리뷰).
+  - 팔레트 삽입만 읽는다 (`paletteInsert.ts` `catalogPlacementProps` · `catalogPlacementCommand`) — Library 표본 · Code 보기의 `<Gantt />` 는 원본의 고정일 그대로 (날마다 바뀌지 않게).
+- **Gantt 의 「Non-working days」 를 Calendar 와 같은 「Unavailable dates」 로** (사용자 「label 통일해야하지않나」): 같은 값 · 같은 필드 (`UNAVAILABLE_DATES_PROP`) 라 라벨도 같게 — Parts 목록의 같은 항목 (`ganttLabels.ts` `weekends`) 도 「Unavailable dates」 · 「고를 수 없는 날짜 표시」.
+- **「Unavailable dates」 의 추가 버튼이 「+ Date」 · 「+ Period」** (사용자 「"Add" 텍스트 제거」 — Gantt · Calendar 같은 필드): 보이는 글자에서 「Add」 를 빼고 접근 이름은 「Add date」 · 「Add period」 그대로 (`UnavailableDatesField.tsx`).
+  - 테스트: `phase4ePalette` 「a Gantt starts at the day it is placed」 (Start date · 표본 첫날 = 놓은 날 · 기간 5 일 유지) · 「… placed while the Library is unlocked still starts at the placed day」 · `ganttNonWorkingDays` (Gantt 라벨 = Calendar 라벨) · `UnavailableDatesField` (버튼 글자) — 각각 원복 RED. live (Chrome, 새 검증 프로젝트): 놓은 Gantt 의 Start date 12/06/2026 · 첫 화면에 표본 막대 (Project brief 12/6 ~), Gantt · Calendar 모두 「Unavailable dates」 · 「+ Date」 · 「+ Period」.
+- **Gantt 본문 층의 고정 행 규칙이 고정 행이 있는 표에만 `:has()` 를 건다** (ADR-315 Phase 7 게이트 `tablePinnedHasScope`): `Table.css` 의 행 상자 규칙을 `[data-pinned-rows]` 로 나눴다 — 동작 무변경 (Preview: 행 상자 `z-index: auto` · `contain: size style` 유지).
+
+## [Gantt — 오늘 선 · 격자를 표 본문이 한 번 그림, ReUI 처럼 옅어지는 오늘 선과 머리글 점] - 2026-12-06
+
+### Changed
+
+- **본문의 오늘 선과 격자 (주말 음영 · 눈금) 를 행마다 그리지 않고 표 본문 상자가 한 번 그린다** (사용자 「role="presentation" dom 요소에 ::after 로 세로 라인을 그리게 되면 1개로 전체 높이 만큼 그릴수있지않을까?」 · ReUI Gantt 의 `gantt-timeline-backdrop` 확인).
+  - **Why**: 오늘 선 · 격자가 행의 칸 배경이었고, 행 사이 1px 를 메우는 띠가 보이는 행마다 하나씩 있었다.
+  - RAC Table 의 본문 상자 (가상 스크롤의 내용 — 모든 행 높이의 합, 「더 보기」 · 「페이지」 는 `tbody`) 의 `::after` 한 층이 오늘 선 (맨 위) 과 격자를 시간축 상자 안에 그린다 (`Table.css` `[data-gantt-body]`). 값은 머리글의 시간축이 Table 의 CSS 변수로 준다 — 축의 상자 (측정한 왼쪽 끝 · 폭 — Task 열을 끄는 동안 매 프레임, 뒤에 Start · End 열이 보여도 축 안) · 층 (`tableTimelineColumn.components.tsx` `useGanttBodyLayers`). 행 사이 띠 (`data-gantt-line-reach`) 와 칸 배경은 없어졌다 — 행마다의 장식 요소 0 개. 빗금은 본문 위에서부터 끊김 없이 이어진다.
+  - 층은 행의 칠 (줄무늬 · hover · 선택 · `both` 의 행 선) 위, 칸 (막대 · 연결선 · 묶음 행의 칸 선) 과 고정 Task 칸 아래다 — ReUI 와 같은 순서, Canvas (칸이 행 다음에 그린다) 와 같은 결과. 그러려고 Gantt 본문의 가상 행 상자는 쌓임 맥락을 만들지 않는다 (RAC 행 상자의 `z-index: 0` · layout containment 와 Row 의 `transform` 을 Gantt 본문에서만 해제 — size containment 는 남김, 고정한 행은 제외 — 스크롤되는 행과 그 행들의 고정 칸 위에 남는다). 시간축 칸과 그 상자는 바탕을 칠하지 않는다 (고정 열이 있는 표는 모든 상자가 행 바탕을 이어받는다 — 줄무늬가 층을 덮었다, Codex 종료 리뷰). Canvas 는 칸마다 같은 선의 자기 구간을 행 선 픽셀까지 그린다 (본문 안 위치 · 높이 — `canvasBinding.ts` `ganttBodyPlace`, 빗금 무늬도 본문 위에서부터).
+- **오늘 선이 위에서 아래로 옅어지고 (accent 80 % → 45 % → 15 %), 머리글 아래에 6px 점이 선다** (사용자 「ReUI 의 색 처리는 가져와 (우리는 accent 컬러로)」 · 「머리글에는 따로 6px 점도 추가」). 값은 `rule/tableTimeline.ts` `GANTT_TODAY` 하나를 두 consumer 가 읽는다. 머리글의 선은 그대로 진하다.
+- **Gantt 행의 hover · pressed 바탕이 반투명** (사용자 「Gantt 행 배경 반투명」): S2 `TableView.tsx` `rowBackgroundColor` 의 `colorMix(gray-25, gray-900, 7 · 10)` 을 덧칠 그대로 (`componentRulesTable.ts` `GANTT_ROW_STATE`) — 바탕 위에서는 S2 와 같은 색. 선택 행은 Table 의 accent 그대로 (Canvas 의 Row 규칙이 같은 색).
+  - 테스트: `adr323GanttTable` 「오늘 선 · 격자는 표 본문 상자가 한 번 그리고, 행에는 요소도 배경도 없다」 (본문 상자가 하나인지 — RAC 구조가 바뀌면 실패) · G3 「표 본문 상자가 오늘 선 · 격자를 …」 (`Table.css` — 축 상자 · 층 순서 · 행 상자의 쌓임 해제 (고정 행 제외) · 고정 열 표의 줄무늬 행에서 시간축 칸 투명 · hover 7 % · pressed 10 % · 선택 불투명) · 「「더 보기」 · 「페이지」 의 표 (tbody) 도 …」 · G3 Gantt parity (머리글 점 · 본문 선 x · 격자 층) — 원복 RED 6 묶음. live (Chrome): Canvas · Preview 모두 옅어지는 선 · 점 · 끊김 없는 빗금, Task 열을 끄는 동안 본문 선 = 머리글 선 (457.6 → 524.7px), Preview 의 시간축 칸 → 본문 상자 사이 쌓임 맥락은 칸 상자 (z 1) 하나 · 층 z 0 · 폭 = 축 폭.
+  - 옅어지는 정도는 목록 전체 높이 기준이라, Canvas (표본 행) 와 Preview (모든 행) 의 행 수가 다르면 같은 행에서 진하기가 다르다 (설계된 비대칭). 고정한 행 (`data-pinned-row`) 은 스크롤되는 행 · 층 위에 남아 그 행에서는 층을 덮는다.
+
 ## [Modal · Sheet 폭 · Menu 팝오버 · ActionBar 최대 폭이 터치 배율을 따름] - 2026-12-06
 
 ### Changed

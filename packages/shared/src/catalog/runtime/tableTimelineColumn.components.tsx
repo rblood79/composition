@@ -11,6 +11,7 @@ import {
   GANTT_OFF_DAY,
   ganttTickText,
   GANTT_METRICS as metrics,
+  GANTT_TODAY,
 } from "../rule/tableTimeline";
 import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip";
 import { Button } from "react-aria-components/Button";
@@ -21,6 +22,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type RefObject,
 } from "react";
 import { announce } from "react-aria/private/live-announcer/LiveAnnouncer";
 import type { CatalogDomRuntime } from "./domBinding.runtime";
@@ -45,9 +47,9 @@ import { tableTimelineZoomStep, type TableTimelineState } from "./tableState";
 import type { CatalogCompositionRoot } from "./compositionRoot";
 import { useGanttScene } from "./useGanttScene";
 import {
+  ganttLineAt,
   ganttOffDayTint,
-  ganttRowLinesShown,
-  ganttTodayBackground,
+  ganttTodayFade,
   ganttTrackBackground,
 } from "./ganttTrackBackground";
 
@@ -60,6 +62,84 @@ const region = (x: number, w: number): CSSProperties => ({
   bottom: 0,
 });
 const subdued = tokenToCSSVar("{color.neutral-subdued}");
+
+const BODY_VARS = [
+  "--gantt-axis-left",
+  "--gantt-axis-width",
+  "--gantt-grid-image",
+  "--gantt-grid-size",
+  "--gantt-grid-position",
+] as const;
+
+/**
+ * 2026-12-05 (사용자 「role="presentation" dom 요소에 ::after 로 세로 라인을 그리게 되면 1개로 전체
+ * 높이 만큼」 · ReUI Gantt 의 `gantt-timeline-backdrop`): the body's grid and today line are drawn once,
+ * by the RAC Table's body box (the virtualizer's content — as tall as every row, the unrendered
+ * ones too), not per row. The header's time axis — one per Table, always rendered — gives that box
+ * what it draws as the Table's CSS variables (`Table.css` — `[data-gantt-body]`): the axis' box in
+ * the body (measured — left edge and width: a Task column drag moves it every frame) and the layers — the today
+ * line on top (`ganttTodayFade`, ReUI's fading now indicator), then the grid (`ganttTrackBackground`).
+ * One layer over the rows' paint and under the cells (`Table.css`): the bars · the pinned Task cells
+ * cover the line, as in ReUI, and it crosses a shown row line (「Grid lines」 `both`) · a stripe.
+ */
+function useGanttBodyLayers(
+  track: RefObject<HTMLSpanElement | null>,
+  scene: GanttScene | undefined,
+  enabled: boolean,
+) {
+  const grid = scene && enabled ? ganttTrackBackground(scene) : undefined;
+  const today = scene?.today;
+  useLayoutEffect(() => {
+    const el = track.current;
+    const table = el?.closest<HTMLElement>('[role="treegrid"], [role="grid"]');
+    if (!el || !table || !grid) return;
+    const content = table.firstElementChild as HTMLElement | null;
+    // (The axis' box in the body — not to the body's end: shown columns may follow it, Start · End.)
+    const place = () => {
+      const box = el.getBoundingClientRect();
+      const left = box.left - (content ?? table).getBoundingClientRect().left;
+      table.style.setProperty("--gantt-axis-left", `${left}px`);
+      table.style.setProperty("--gantt-axis-width", `${box.width}px`);
+    };
+    place();
+    table.setAttribute("data-gantt-body", "");
+    const layers = (value: unknown, todayLayer: string) =>
+      [...(today === undefined ? [] : [todayLayer]), ...(value ? [value] : [])]
+        .join(", ") || "none";
+    table.style.setProperty(
+      "--gantt-grid-image",
+      layers(grid.backgroundImage, ganttTodayFade),
+    );
+    table.style.setProperty(
+      "--gantt-grid-size",
+      layers(grid.backgroundSize, "1px 100%"),
+    );
+    table.style.setProperty(
+      "--gantt-grid-position",
+      layers(
+        grid.backgroundPosition,
+        today === undefined ? "" : ganttLineAt(today),
+      ),
+    );
+    const resize = new ResizeObserver(place);
+    resize.observe(el);
+    if (content) resize.observe(content);
+    return () => resize.disconnect();
+  }, [track, grid, today]);
+  // (Gone — the Table's vars and marker too.)
+  useLayoutEffect(() => {
+    const el = track.current;
+    if (!enabled) return;
+    return () => {
+      const table = el?.closest<HTMLElement>(
+        '[role="treegrid"], [role="grid"]',
+      );
+      if (!table) return;
+      table.removeAttribute("data-gantt-body");
+      for (const name of BODY_VARS) table.style.removeProperty(name);
+    };
+  }, [track, enabled]);
+}
 
 /** RAC owns the surrounding Column/Cell and the focusable task button. */
 export default function TableTimelineColumn({
@@ -81,6 +161,7 @@ export default function TableTimelineColumn({
   const words = useCatalogLocalized(ganttWords);
   const scene = useGanttScene(root, owner, runtime);
   const track = useRef<HTMLSpanElement>(null);
+  useGanttBodyLayers(track, scene, header);
   const drawn = useRef(scene);
   useLayoutEffect(() => {
     drawn.current = scene;
@@ -207,13 +288,6 @@ export default function TableTimelineColumn({
     },
   );
   if (!scene) return null;
-  // (A body row whose line is unseen — `ganttRowLinesShown`: the row above's line pixel gets this
-  //  row's grid, a 1px strip over it — no white gap under the off days and ticks (사용자 「흰색
-  //  줄이 보인다」). Above, not below: RAC sizes a row by its scroll height, which an overflow below
-  //  grows (41 → 42); the track keeps its box, so the bars stand where the Canvas draws them.)
-  const reach =
-    !header &&
-    !ganttRowLinesShown(scene.view.timelineLines, scene.hidden.has("grid"));
   const hidden = scene.offscreen.get(part);
   const firstBar = scene.byTrack.get(part)?.[0];
   const minHeight = firstBar
@@ -232,24 +306,6 @@ export default function TableTimelineColumn({
           }}
         />
       )}
-      {!header && (reach || scene.today !== undefined) && (
-        <span
-          aria-hidden="true"
-          data-gantt-line-reach=""
-          style={{
-            position: "absolute",
-            top: -1,
-            left: 0,
-            right: 0,
-            height: 1,
-            pointerEvents: "none",
-            // (Over a shown row line only the today line crosses it.)
-            ...(reach
-              ? ganttTrackBackground(scene)
-              : ganttTodayBackground(scene)),
-          }}
-        />
-      )}
       <span
         ref={track}
         {...(header ? pan.pointerProps : {})}
@@ -261,8 +317,9 @@ export default function TableTimelineColumn({
           position: "absolute",
           inset: 0,
           overflow: "hidden",
-          // (A body cell's off days and ticks: its background — `ganttTrackBackground`.)
-          ...(header ? {} : ganttTrackBackground(scene)),
+          // (A body cell draws no grid: the Table's body draws it under the rows and the today line
+          //  over them — `useGanttBodyLayers`; the bars · links over the line.)
+          ...(header ? {} : { zIndex: 1 }),
         }}
       >
         {header &&
@@ -378,17 +435,34 @@ export default function TableTimelineColumn({
               )}
             </span>
           ))}
-        {/* (A body cell's today line is its background's top layer — `ganttTrackBackground`.) */}
+        {/* (The body's today line is one, down the whole list — `useGanttBodyLayers`.) */}
         {header && scene.today !== undefined && (
-          <span
-            aria-hidden="true"
-            data-gantt-today=""
-            style={{
-              ...region(scene.today, 0),
-              width: 1,
-              background: "var(--accent)",
-            }}
-          />
+          <>
+            <span
+              aria-hidden="true"
+              data-gantt-today=""
+              style={{
+                ...region(scene.today, 0),
+                width: 1,
+                background: "var(--accent)",
+              }}
+            />
+            <span
+              aria-hidden="true"
+              data-gantt-today-dot=""
+              style={{
+                position: "absolute",
+                left: percent(scene.today),
+                bottom: 0,
+                width: GANTT_TODAY.dot,
+                height: GANTT_TODAY.dot,
+                marginLeft: -GANTT_TODAY.dot / 2,
+                borderRadius: "50%",
+                background: "var(--accent)",
+                pointerEvents: "none",
+              }}
+            />
+          </>
         )}
         {runtime && !header && (
           <GanttSlot

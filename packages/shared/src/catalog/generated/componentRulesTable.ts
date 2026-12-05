@@ -149,6 +149,16 @@ const FIELD_PREFIX_SIZES = {
  */
 const STRIPE_PAINT = "var(--table-stripe)";
 const STRIPE_BASE = "var(--bg)";
+/**
+ * A Gantt's row hover · press (2026-12-06 사용자 「Gantt 행 배경 반투명」): its body's grid and today line
+ * lie under the rows (`Table.css` `[data-gantt-body]`), so the state paint is see-through — S2
+ * `TableView.tsx` `rowBackgroundColor`'s `colorMix('gray-25', 'gray-900', 7 · 10)` as the overlay it
+ * is (`gray-900` = `--fg-emphasis`): over the base the same color, over the grid the grid shows.
+ */
+const GANTT_ROW_STATE = {
+  rest: "color-mix(in srgb, var(--fg-emphasis) 7%, transparent)",
+  active: "color-mix(in srgb, var(--fg-emphasis) 10%, transparent)",
+} as const;
 const FIELD_BUTTON_CORNERS = {
   XS: "var(--radius-sm)",
   S: controlRadiusVar("S"),
@@ -13979,6 +13989,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         },
         outlineOffset: {
           isFocusVisible: { default: "var(--focus-ring-inset-offset)", isSelected: "-4px" },
+        },
+      },
+      // (A Gantt's rows hovered · pressed — see-through: `GANTT_ROW_STATE`. The Canvas draws neither
+      //  state. A selected row keeps the Table's accent, as the Canvas's Row rule paints it.)
+      "&[data-gantt-body] .react-aria-Row:where(:not([data-selected]))%": {
+        background: {
+          isHovered: GANTT_ROW_STATE.rest,
+          isPressed: GANTT_ROW_STATE.active,
         },
       },
       "& .react-aria-Row[data-selected] .react-aria-Cell%": {

@@ -1151,6 +1151,31 @@ function ownerDrawnPartNodeData(
   return { ...data, elementId: node.id, x: rect.x, y: rect.y };
 }
 
+/**
+ * A Gantt body cell's place in the Table's body (2026-12-05): its top from the body's top and the
+ * body's height — the DOM draws the today line once down the body and the off days' hatch from the
+ * body's top (`Table.css` `[data-gantt-body]`); a cell draws its slice (`tableTimelineShapes.ts`).
+ * Layout boxes are parent-relative (a group row holds its child rows).
+ */
+function ganttBodyPlace(
+  root: CatalogCompositionRoot,
+  node: CatalogConsumerNode,
+): { bodyY: number; bodyHeight: number } | undefined {
+  let y = 0;
+  for (let at: CatalogConsumerNode | undefined = node; at; ) {
+    const parent = root.canvasInputs.get(at.parentId);
+    const box = root.getGeometry([at.id]).get(at.id);
+    if (!parent || !box) return undefined;
+    y += box.y;
+    if (root.typeOf(parent) === "TableBody") {
+      const body = root.getGeometry([parent.id]).get(parent.id);
+      return body ? { bodyY: y, bodyHeight: body.height } : undefined;
+    }
+    at = parent;
+  }
+  return undefined;
+}
+
 /** The rule executor's input for a rule-backed node. */
 function ruleShapeInput(
   root: CatalogCompositionRoot,
@@ -1193,6 +1218,7 @@ function ruleShapeInput(
             table: timelineOwner(node, (id) => root.canvasInputs.get(id))
               ?.props,
             locale: root.environmentLocale,
+            ...ganttBodyPlace(root, node),
           },
         }
       : {}),

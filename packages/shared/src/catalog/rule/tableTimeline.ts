@@ -61,6 +61,27 @@ export const GANTT_OFF_DAY = {
   stripeOpacity: 0.35,
 } as const;
 
+/**
+ * The today line (2026-12-05 사용자 「ReUI 의 색 처리는 가져와 — accent 로」 · 「머리글에는 6px 점」): ReUI
+ * Gantt's now indicator — one line down the whole list, fading top to bottom (`from-…/80 via-…/45
+ * to-…/15`), and a dot on the header. The accent here, not ReUI's destructive.
+ */
+export const GANTT_TODAY = {
+  /** The line's alpha at the list's top, middle and bottom. */
+  fade: [0.8, 0.45, 0.15],
+  /** The header dot's diameter. */
+  dot: 6,
+} as const;
+
+/** The today line's alpha at `at` (0 = the list's top, 1 = its bottom) — `GANTT_TODAY.fade`. */
+export function ganttTodayAlpha(at: number): number {
+  const [top, middle, bottom] = GANTT_TODAY.fade;
+  const t = Math.min(1, Math.max(0, at));
+  return t <= 0.5
+    ? top + (middle - top) * (t / 0.5)
+    : middle + (bottom - middle) * ((t - 0.5) / 0.5);
+}
+
 export const GANTT_HOUR_TICK_WIDTH =
   GANTT_METRICS.hourLabelWidth + 2 * GANTT_METRICS.tickInset;
 

@@ -133,23 +133,26 @@ export function UnavailableDatesField({
           );
         })}
         <div className="unavailable-dates-add">
+          {/* (「+ Date」 · 「+ Period」 — the plus says add, 사용자 2026-12-06; the name keeps it.) */}
           <Button
             className="control-button"
             data-variant="add"
+            aria-label={t("unavailableDates.addDate")}
             onPress={() => setDates([...dates, today()])}
           >
             <AddIcon size={14} aria-hidden="true" />
-            {t("unavailableDates.addDate")}
+            {t("unavailableDates.date")}
           </Button>
           <Button
             className="control-button"
             data-variant="add"
+            aria-label={t("unavailableDates.addPeriod")}
             onPress={() =>
               setDates([...dates, { start: today(), end: today() }])
             }
           >
             <AddIcon size={14} aria-hidden="true" />
-            {t("unavailableDates.addPeriod")}
+            {t("unavailableDates.period")}
           </Button>
         </div>
       </div>

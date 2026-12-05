@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { calendarBinding } from "../../bindings/Calendar.binding";
+import { ganttBinding } from "../../bindings/Gantt.binding";
 import { tableTimelineTasks } from "../tableTimelineSource";
 
 // 2026-12-05 user 「value section은 calendar 의 value section과 중복 내용들이 많은데 공통화」 →
@@ -14,7 +16,15 @@ const read = (nonWorkingDays: unknown) =>
     [],
   );
 
-describe("Gantt 「Non-working days」", () => {
+describe("Gantt 「Unavailable dates」", () => {
+  it("the field's label is the Calendar's — 「label 통일」 (사용자 2026-12-06)", () => {
+    const gantt = ganttBinding.props.accepts.nonWorkingDays as { label?: string };
+    const calendar = calendarBinding.props.accepts.isDateUnavailable as {
+      label?: string;
+    };
+    expect(gantt.label).toBe(calendar.label);
+  });
+
   it("요일과 날짜 · 기간을 일정 계산의 쉬는 요일 · 휴일로 읽는다", () => {
     const source = read({
       weekdays: [0, 6],

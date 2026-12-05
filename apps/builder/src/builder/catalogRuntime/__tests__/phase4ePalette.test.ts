@@ -2,8 +2,12 @@ import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
 import { CatalogGraph } from "../../../../../../packages/shared/src/catalog/document/graph";
 import { buildCodeCatalogLibrary } from "../../../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
+import { ownedChildren } from "../../../../../../packages/shared/src/catalog/document/graph";
+import { setFields } from "../../../../../../packages/shared/src/catalog/commands";
+import { readDefinitionProp } from "../../../../../../packages/shared/src/catalog/resolution/fieldSource";
 import type {
   EntryId,
+  LibraryDefinitionId,
   NodeId,
 } from "../../../../../../packages/shared/src/catalog/document/types";
 import { getPaletteItems } from "../../panels/components/paletteItems";
@@ -124,6 +128,98 @@ describe("ADR-248 Phase 4e-4 Components palette", () => {
     expect(typeof own(add("Icon")).iconName?.value).toBe("string");
     // Keys the definition does not accept (factory style …) stay out.
     expect(own(add("Text"))).not.toHaveProperty("style");
+  });
+
+  it("a Gantt starts at the day it is placed on the page (사용자 2026-12-06)", async () => {
+    const { workspace, add } = await open();
+    const id = add("Gantt");
+    const props = (
+      workspace.runtime.graph.getEntry(id) as {
+        props: Record<string, { value?: unknown }>;
+      }
+    ).props;
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    expect(props.defaultDate?.value).toBe(today);
+    // The sample tasks move with it — the first screen shows their bars (Codex 종료 리뷰).
+    const graph = workspace.runtime.graph;
+    const dates: string[] = [];
+    const stack = [id];
+    while (stack.length) {
+      const entry = graph.getEntry(stack.pop()!);
+      if (entry?.kind !== "node") continue;
+      const text = (entry.props.children as { value?: unknown } | undefined)
+        ?.value;
+      if (typeof text === "string" && /^\d{4}-\d{2}-\d{2}$/.test(text))
+        dates.push(text);
+      stack.push(...ownedChildren(entry));
+    }
+    const days = (iso: string) => Date.parse(`${iso}T00:00:00Z`) / 86_400_000;
+    expect(dates.length).toBeGreaterThan(0);
+    expect(dates.toSorted()[0]).toBe(today);
+    // (The origin's tasks span 2026-11-23 … 11-28 — the same five days from the placed day.)
+    expect(days(dates.toSorted().at(-1)!) - days(today)).toBe(5);
+  });
+
+  it("a Gantt placed while the Library is unlocked still starts at the placed day — its rows stay the origin's (known limit, Codex 종료 리뷰 2026-12-06)", async () => {
+    const { workspace, add } = await open();
+    const graph = workspace.runtime.graph;
+    const dayCells = (rootId: NodeId) => {
+      const cells: { id: NodeId; day: string }[] = [];
+      const stack = [rootId];
+      while (stack.length) {
+        const entry = graph.getEntry(stack.pop()!);
+        if (entry?.kind !== "node") continue;
+        const text = (entry.props.children as { value?: unknown } | undefined)
+          ?.value;
+        if (typeof text === "string" && /^\d{4}-\d{2}-\d{2}$/.test(text))
+          cells.push({ id: entry.id, day: text });
+        stack.push(...ownedChildren(entry));
+      }
+      return cells;
+    };
+    const plus = (iso: string, n: number) =>
+      new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+    // The user moves the origin a week and a day later — its Start date and its tasks.
+    workspace.setLibraryUnlocked(true);
+    const origin = graph.getDefinitionOverride(
+      "lib:definition:origin-component-gantt" as never,
+    )!.templateRootId! as NodeId;
+    workspace.execute(
+      setFields({
+        targets: [{ kind: "node", id: origin }],
+        props: { defaultDate: { kind: "set", value: "2026-12-01" } },
+        label: "Start date",
+      }),
+    );
+    for (const { id, day } of dayCells(origin))
+      workspace.execute(
+        setFields({
+          targets: [{ kind: "node", id }],
+          props: { children: { kind: "set", value: plus(day, 8) } },
+          label: "Cell",
+        }),
+      );
+    // An unlocked origin's rows are its template's — the placed Gantt owns none of them (known
+    // limit: `librarySlotAddresses` reads library templates only), so only its Start date moves.
+    const placedId = add("Gantt");
+    const own = graph.getEntry(placedId) as {
+      definitionId: LibraryDefinitionId;
+      props: Record<string, unknown>;
+    };
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    expect(own.props.defaultDate).toEqual({
+      kind: "set",
+      value: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`,
+    });
+    expect(readDefinitionProp(graph, own.definitionId, "defaultDate")).toBe(
+      "2026-12-01",
+    );
+    expect(dayCells(placedId)).toEqual([]);
   });
 
   it("every palette item has a library definition the page body accepts", async () => {

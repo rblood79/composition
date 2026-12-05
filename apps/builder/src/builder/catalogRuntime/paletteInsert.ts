@@ -1,6 +1,12 @@
 import { getReusableOriginId } from "../../../../../packages/shared/src/catalog/componentCatalog";
-import { insertNodes } from "../../../../../packages/shared/src/catalog/commands";
-import type { CatalogCommand } from "../../../../../packages/shared/src/catalog/commands/compose";
+import {
+  insertNodes,
+  setFields,
+} from "../../../../../packages/shared/src/catalog/commands";
+import {
+  composeOver,
+  type CatalogCommand,
+} from "../../../../../packages/shared/src/catalog/commands/compose";
 import type { NewId } from "../../../../../packages/shared/src/catalog/commands/materialize";
 import { catalogTypeDefinitionId } from "../../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
 import type {
@@ -13,6 +19,8 @@ import type {
   NodeParent,
   PropWrites,
 } from "../../../../../packages/shared/src/catalog/document/types";
+import { ownedChildren } from "../../../../../packages/shared/src/catalog/document/graph";
+import { GANTT_SAMPLE_START } from "../../../../../packages/shared/src/catalog/document/ganttOrigins";
 import { readDefinitionProp } from "../../../../../packages/shared/src/catalog/resolution/fieldSource";
 import { getDefaultProps } from "../../types/builder/unified.types";
 import type { CatalogConsumerNode } from "./compositionRoot";
@@ -117,6 +125,83 @@ export function catalogCreationProps(
 }
 
 /**
+ * Props a palette type takes from the moment it is placed — a Gantt's Start date is the local day
+ * it goes on the page (사용자 2026-12-06 「컴포넌트를 page 에 등록하는 날」). Only the palette insert
+ * reads it: Library samples and Code view keep the origin's fixed day.
+ */
+export function catalogPlacementProps(
+  type: string,
+  now: Date = new Date(),
+): Record<string, unknown> | undefined {
+  if (type !== "Gantt") return undefined;
+  return { defaultDate: localIsoDay(now) };
+}
+
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+const DAY_MS = 86_400_000;
+
+function localIsoDay(now: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+/**
+ * What the insert of `rootId` writes after placing it: a Gantt's sample tasks (its owned Cells' day
+ * texts) move with its Start date `start` — by the days from the origin's own Start date
+ * `originStart` (an unlocked, edited origin's included) — so the first screen shows their bars
+ * (Codex 종료 리뷰 2026-12-06: an empty week otherwise). Known limit: a Gantt placed while the
+ * Library is unlocked owns none of its rows (`materialize.ts` `librarySlotAddresses` reads library
+ * templates only) — it draws the origin's rows at their days, so only its Start date moves.
+ */
+export function catalogPlacementCommand(
+  type: string,
+  rootId: NodeId,
+  start: unknown,
+  originStart: unknown,
+): CatalogCommand | undefined {
+  if (type !== "Gantt" || typeof start !== "string" || !ISO_DAY.test(start))
+    return undefined;
+  const from =
+    typeof originStart === "string" && ISO_DAY.test(originStart)
+      ? originStart
+      : GANTT_SAMPLE_START;
+  const shift =
+    (Date.parse(`${start}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) /
+    DAY_MS;
+  if (!shift) return undefined;
+  return (reader) => {
+    const commands: CatalogCommand[] = [];
+    const stack: NodeId[] = [rootId];
+    while (stack.length) {
+      const entry = reader.getEntry(stack.pop()!);
+      if (entry?.kind !== "node") continue;
+      stack.push(...ownedChildren(entry));
+      const write = entry.props.children;
+      if (
+        entry.id === rootId ||
+        write?.kind !== "set" ||
+        typeof write.value !== "string" ||
+        !ISO_DAY.test(write.value)
+      )
+        continue;
+      const day = new Date(
+        Date.parse(`${write.value}T00:00:00Z`) + shift * DAY_MS,
+      )
+        .toISOString()
+        .slice(0, 10);
+      commands.push(
+        setFields({
+          targets: [{ kind: "node", id: entry.id }],
+          props: { children: { kind: "set", value: day } },
+          label: "Add element",
+        }),
+      );
+    }
+    return composeOver(reader, "Add element", commands);
+  };
+}
+
+/**
  * The typed fields (`visual` · `layout` · `sizing`) of a palette item's initial `style` — the old
  * element model's creation size (a palette item's `style: { width: … }`). Only set writes: a new node
  * has nothing to remove.
@@ -195,12 +280,8 @@ export function catalogPaletteInsertPlan(
     initialProps,
   );
   const definitionId = item.definitionId;
-  const props = catalogCreationProps(
-    host.graph,
-    definitionId,
-    type,
-    item.initialProps,
-  );
+  const given = { ...catalogPlacementProps(type), ...item.initialProps };
+  const props = catalogCreationProps(host.graph, definitionId, type, given);
   const entry: NodeEntry = {
     kind: "node",
     id: host.newId("node") as NodeId,
@@ -210,17 +291,27 @@ export function catalogPaletteInsertPlan(
     ...catalogCreationStyle(initialProps),
     descendantOverrides: [],
   };
+  const placement = catalogPlacementCommand(
+    type,
+    entry.id,
+    given.defaultDate,
+    readDefinitionProp(host.graph, definitionId, "defaultDate"),
+  );
   const placed = catalogInsertPlacement(
     host,
-    (candidate) =>
-      insertNodes({
+    (candidate) => {
+      const insert = insertNodes({
         parent: parentOf(candidate.target),
         index: candidate.index,
         entries: [entry],
         rootIds: [entry.id],
         newId: host.newId,
         label: "Add element",
-      }),
+      });
+      return placement
+        ? (reader) => composeOver(reader, "Add element", [insert, placement])
+        : insert;
+    },
     options,
   );
   if (!placed.command) return placed;

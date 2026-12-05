@@ -53,6 +53,14 @@ describe("UnavailableDatesField", () => {
     expect(onChange).toHaveBeenLastCalledWith(undefined);
   });
 
+  it("the add buttons read 「Date」 · 「Period」 without 「Add」 (사용자 2026-12-06)", () => {
+    renderField(undefined);
+    const date = screen.getByRole("button", { name: "Add date" });
+    const period = screen.getByRole("button", { name: "Add period" });
+    expect(date.textContent?.trim()).toBe("Date");
+    expect(period.textContent?.trim()).toBe("Period");
+  });
+
   it("a value that does not fit shows as empty", () => {
     renderField({ weekdays: [9] });
     expect(screen.queryAllByRole("button", { pressed: true })).toEqual([]);

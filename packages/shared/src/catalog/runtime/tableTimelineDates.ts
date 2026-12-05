@@ -36,7 +36,7 @@ function wallOfDay(date: CalendarDate) {
 export const timelineDayText = (wall: number) =>
   new Date(wall).toISOString().slice(0, 10);
 
-/** A Gantt's holidays — its 「Non-working days」 days and periods (ISO days, both ends in). */
+/** A Gantt's holidays — its 「Unavailable dates」 days and periods (ISO days, both ends in). */
 export type GanttHolidays = readonly CatalogUnavailableDate[];
 
 /**

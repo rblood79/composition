@@ -3,6 +3,8 @@ import {
   ganttLabelOutside,
   GANTT_OFF_DAY,
   GANTT_METRICS as metrics,
+  GANTT_TODAY,
+  ganttTodayAlpha,
 } from "../../../../../packages/shared/src/catalog/rule/tableTimeline";
 import {
   ganttBarColor,
@@ -12,7 +14,6 @@ import type { Shape, TokenRef } from "@composition/rendering";
 import type { CatalogRuleShapeInput } from "./rulePaint";
 import { tableTimelineScene } from "../../../../../packages/shared/src/catalog/runtime/tableTimelineScene";
 import { CATALOG_CELL_LINE_PROP } from "../../../../../packages/shared/src/catalog/runtime/tableCellMerge";
-import { ganttRowLinesShown } from "../../../../../packages/shared/src/catalog/runtime/ganttTrackBackground";
 
 export function tableTimelineShapes(
   input: CatalogRuleShapeInput,
@@ -65,13 +66,13 @@ export function tableTimelineShapes(
   };
   const header = input.type === "Column";
   const tierHeight = header && scene.major.length ? height / 2 : height;
-  // (A body row whose line is unseen: its grid reaches into the line's pixel under the cell —
-  //  `ganttRowLinesShown`, the DOM track's inset.)
-  const reach =
-    header ||
-    ganttRowLinesShown(scene.view.timelineLines, scene.hidden.has("grid"))
-      ? 0
-      : 1;
+  // (A body cell's place in the Table's body — `canvasBinding.ts` `ganttBodyPlace`: the DOM draws the
+  //  grid and the today line once down the body, `Table.css` `[data-gantt-body]`.)
+  const bodyY = Number(input.paintProps?.bodyY ?? 0);
+  const bodyHeight = Number(input.paintProps?.bodyHeight ?? 0);
+  // (A body cell's grid reaches into the row line's pixel under it — the DOM's body layer is over the
+  //  rows' paint, their line among it, `Table.css` `[data-gantt-body]`.)
+  const reach = header ? 0 : 1;
   for (const weekend of scene.weekends) {
     const bounds = {
       x: weekend.x * width,
@@ -91,10 +92,23 @@ export function tableTimelineShapes(
       const radians = (GANTT_OFF_DAY.angle * Math.PI) / 180;
       const stop = 1 - GANTT_OFF_DAY.stripeWidth / GANTT_OFF_DAY.period;
       const border = color("{color.border}");
+      // (The hatch runs from the body's top, as the DOM's one body layer: the cell starts its tile
+      //  where the body's reaches it — a row's height down, the stripes repeat every
+      //  `period / |cos angle|`.)
+      const repeat = GANTT_OFF_DAY.period / Math.abs(Math.cos(radians));
+      const phase = ((bodyY % repeat) + repeat) % repeat;
       shapes.push({
-        type: "gradient",
+        type: "container",
         ...bounds,
-        gradient: {
+        clip: true,
+        children: [
+          {
+            type: "gradient",
+            x: 0,
+            y: -phase,
+            width: bounds.width,
+            height: bounds.height + phase,
+            gradient: {
           type: "linear",
           repeatVector: [
             Math.sin(radians) * GANTT_OFF_DAY.period,
@@ -106,7 +120,9 @@ export function tableTimelineShapes(
             { offset: stop, color: border, alpha: GANTT_OFF_DAY.stripeOpacity },
             { offset: 1, color: border, alpha: GANTT_OFF_DAY.stripeOpacity },
           ],
-        },
+            },
+          },
+        ],
       });
     }
   }
@@ -174,6 +190,45 @@ export function tableTimelineShapes(
         strokeWidth: 1,
       });
   }
+  // (The today line over the grid and the row's line, under a group row's cell line and the links ·
+  //  bars. The DOM draws it once down the body, fading top to bottom (ReUI — `GANTT_TODAY.fade`), in
+  //  the body's layer over the rows' paint and under the cells: a body cell draws its slice, into the
+  //  row line pixel under it. The header's is solid, with a dot at its foot.)
+  if (scene.today !== undefined && header) {
+    const x = scene.today * width;
+    box(x, 0, 1, height, color("{color.accent}"));
+    shapes.push({
+      type: "roundRect",
+      x: x - GANTT_TODAY.dot / 2,
+      y: height - 1 - GANTT_TODAY.dot,
+      width: GANTT_TODAY.dot,
+      height: GANTT_TODAY.dot,
+      radius: GANTT_TODAY.dot / 2,
+      fill: color("{color.accent}"),
+    });
+  } else if (scene.today !== undefined) {
+    const span = height + reach;
+    const at = (y: number) => (bodyHeight > 0 ? y / bodyHeight : 0);
+    const top = at(bodyY),
+      bottom = at(bodyY + span);
+    const accent = color("{color.accent}");
+    const stops = [{ offset: 0, color: accent, alpha: ganttTodayAlpha(top) }];
+    if (top < 0.5 && bottom > 0.5)
+      stops.push({
+        offset: (0.5 - top) / (bottom - top),
+        color: accent,
+        alpha: ganttTodayAlpha(0.5),
+      });
+    stops.push({ offset: 1, color: accent, alpha: ganttTodayAlpha(bottom) });
+    shapes.push({
+      type: "gradient",
+      x: scene.today * width,
+      y: 0,
+      width: 1,
+      height: span,
+      gradient: { type: "linear", angle: 0, stops },
+    });
+  }
   // (The row divider is the row's — 「Grid lines」 `both`, `tableColumns.ts`; a row whose cells
   //  carry it marks this one.)
   if (
@@ -181,17 +236,6 @@ export function tableTimelineShapes(
     input.node.props[CATALOG_CELL_LINE_PROP] === "bottom"
   )
     box(0, height - 1, width, 1, color("{color.border}"));
-  // (The today line over the grid, under the links · bars — the DOM's track background's top
-  //  layer, below the track's elements. A body cell's runs into the row line pixel under it —
-  //  shown or not, one line down the rows like the DOM's strip.)
-  if (scene.today !== undefined)
-    box(
-      scene.today * width,
-      0,
-      1,
-      height + (header ? 0 : 1),
-      color("{color.accent}"),
-    );
   if (input.type === "Cell" && !scene.hidden.has("dependencies")) {
     for (const line of scene.lines.get(
       String(input.node.props.catalogTimelinePart),

@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { GANTT_OFF_DAY } from "../rule/tableTimeline";
+import { GANTT_OFF_DAY, GANTT_TODAY } from "../rule/tableTimeline";
 
 export const ganttOffDayTint = (opacity: number) =>
   `color-mix(in oklab, var(--bg-muted) ${opacity * 100}%, transparent)`;
@@ -13,8 +13,8 @@ const solid = (color: string) => `linear-gradient(${color}, ${color})`;
 /**
  * A Gantt's rows show their line (2026-12-05): 「Grid lines」 `both` with the grid feature shown.
  * Without it each row keeps the line's pixel, unseen (the Row rule's `row-line` — a row is as tall
- * either way), and a body timeline cell's grid reaches into that pixel: no gap under the off days
- * and ticks (사용자 「흰색 줄이 보인다」).
+ * either way), and the Table body's grid — over the rows' paint — runs across that pixel (the Canvas
+ * cell reaches into it): no gap under the off days and ticks (사용자 「흰색 줄이 보인다」).
  */
 export function ganttRowLinesShown(
   timelineLines: string | undefined,
@@ -24,45 +24,33 @@ export function ganttRowLinesShown(
 }
 
 interface TrackDecor {
-  /** The today line's place on the axis (0 ~ 1), when it is shown. */
-  readonly today?: number;
   readonly weekends: readonly { readonly x: number; readonly width: number }[];
   readonly minor: readonly { readonly x: number }[];
   readonly hidden: ReadonlySet<string>;
   readonly view: { readonly timelineLines: string };
 }
 const drawn = new WeakMap<TrackDecor, CSSProperties>();
-const drawnToday = new WeakMap<TrackDecor, CSSProperties>();
 /** A 1px line at `x` (0 ~ 1) of the track (see `ganttTrackBackground` — `x·100 % + x px`). */
-const lineAt = (x: number) => `calc(${x * 100}% + ${x}px) 0`;
-const todayLine = solid("var(--accent)");
+export const ganttLineAt = (x: number) => `calc(${x * 100}% + ${x}px) 0`;
 
 /**
- * The today line alone, for the 1px strip over a shown row line (「Grid lines」 `both`): the line
- * crosses the row lines as one line (ReUI Gantt), the rest of the row line shows.
+ * The today line's fill down the list (`GANTT_TODAY.fade` — ReUI's now indicator in the accent):
+ * the Table's body draws it once down all its rows, the top layer over the grid
+ * (`tableTimelineColumn.components.tsx` `useGanttBodyLayers` — `Table.css`).
  */
-export function ganttTodayBackground(scene: TrackDecor): CSSProperties {
-  const known = drawnToday.get(scene);
-  if (known) return known;
-  const style: CSSProperties =
-    scene.today === undefined
-      ? {}
-      : {
-          backgroundImage: todayLine,
-          backgroundSize: "1px 100%",
-          backgroundPosition: lineAt(scene.today),
-          backgroundRepeat: "no-repeat",
-        };
-  drawnToday.set(scene, style);
-  return style;
-}
+export const ganttTodayFade = `linear-gradient(to bottom, ${GANTT_TODAY.fade
+  .map(
+    (alpha, i) =>
+      `color-mix(in oklab, var(--accent) ${alpha * 100}%, transparent) ${i * 50}%`,
+  )
+  .join(", ")})`;
 
 /**
- * A body timeline cell's grid — the today line, the off days (tint + hatch) and the minor tick
- * lines — as one background on its track: the same in every row of a scene, so a row draws no
- * element for it (2026-12-03: nine of a row's 33 elements, restyled at every row a scroll brought
- * in). Layers paint top first: ticks over off days, as the elements were ordered. The row divider
- * is the row's (「Grid lines」 `both` — `tableColumns.ts`), not the track's.
+ * The time axis' grid — the off days (tint + hatch) and the minor tick lines — as one background:
+ * the Table's body draws it once over all its rows' paint, in the axis' box (`Table.css` — the
+ * body's `::after`; 2026-12-05 사용자 「셀마다 생성하는것은 비효율」 — the rows draw no element and no
+ * background for it, and it runs across the line pixel between two rows). Layers paint top first:
+ * ticks over off days. The row divider is the row's (「Grid lines」 `both` — `tableColumns.ts`).
  * A layer's percentage position places p % of the layer at p % of the track, so a left edge at
  * `x` of the track is `x / (1 − width)`, and a 1px line `x·100 % + x px` (CSS Backgrounds 3
  * §background-position).
@@ -78,14 +66,10 @@ export function ganttTrackBackground(scene: TrackDecor): CSSProperties {
     size.push(s);
     position.push(p);
   };
-  // (The today line on top — a layer, not an element per row: 2026-12-05 user 「day line 이
-  //  셀마다 생성하는것은 비효율」 — and with the row's line pixel strip, one line down the rows.)
-  if (scene.today !== undefined)
-    layer(todayLine, "1px 100%", lineAt(scene.today));
   const grid = !scene.hidden.has("grid");
   if (grid && scene.view.timelineLines !== "none")
     for (const tick of scene.minor)
-      layer(solid(tickLine), "1px 100%", lineAt(tick.x));
+      layer(solid(tickLine), "1px 100%", ganttLineAt(tick.x));
   for (const off of scene.weekends) {
     const at = off.width < 1 ? (off.x / (1 - off.width)) * 100 + "%" : "0";
     const span = `${off.width * 100}% 100%`;

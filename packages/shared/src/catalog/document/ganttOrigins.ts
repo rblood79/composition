@@ -113,6 +113,10 @@ const sample: SampleTask[] = [
   },
   { key: "review", title: "Review", start: "2026-11-26", end: "2026-11-26" },
 ];
+/** The first day of the sample tasks — the origin's Start date. A palette insert moves both to the
+ *  day the Gantt is placed (`paletteInsert.ts` `catalogPlacementCommand`). */
+export const GANTT_SAMPLE_START = "2026-11-23";
+
 function part(
   key: string,
   type: string,
@@ -229,7 +233,7 @@ const GANTT_ROOT_PARTS = [
   {
     id: GANTT_ROOT_TEMPLATE,
     definitionId: "lib:definition:type-Gantt",
-    props: { defaultScale: "week", defaultDate: "2026-11-23" },
+    props: { defaultScale: "week", defaultDate: GANTT_SAMPLE_START },
     // (User decision 2026-12-03: a placed Gantt spans its parent and is as tall as its toolbar and
     //  Table — every task row, the Table not scrolling inside a fixed height.)
     visual: { width: "100%", height: "fit-content" },

@@ -134,7 +134,7 @@ function summaryChildren(tasks: TimelineTask[], bound: TimelineBoundWindow) {
 }
 type Props = Readonly<Record<string, unknown>>;
 /**
- * The Gantt root's 「Non-working days」 — the Calendar's 「Unavailable dates」 value (weekdays ·
+ * The Gantt root's 「Unavailable dates」 (`nonWorkingDays` — the Calendar's same value: weekdays ·
  * days · periods, `unavailableDates.ts`) as the schedule's off weekdays and holidays. A period
  * stays a period (`ganttHolidayThrough` compares it). No weekdays = the default weekend
  * (`tableTimelineDates.ts`).

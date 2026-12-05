@@ -12,6 +12,12 @@ import {
   GANTT_METRICS,
 } from "../../../../packages/shared/src/catalog/rule/tableTimeline";
 import { ganttDayTrackWidth } from "../../../../packages/shared/src/catalog/runtime/tableTimelineDates";
+import { tableTimelineScene } from "../../../../packages/shared/src/catalog/runtime/tableTimelineScene";
+import {
+  ganttLineAt,
+  ganttTodayFade,
+  ganttTrackBackground,
+} from "../../../../packages/shared/src/catalog/runtime/ganttTrackBackground";
 import { tableTimelineShapes } from "@/builder/catalogRuntime/tableTimelineShapes";
 import type { CatalogCompositionRoot } from "../../../../packages/shared/src/catalog/runtime/compositionRoot";
 import type { CatalogRuleShapeInput } from "@/builder/catalogRuntime/rulePaint";
@@ -222,42 +228,58 @@ describe("ADR-323 G6 Gantt 시간축", () => {
               }),
             ),
           );
-          const shapes = flatShapes(
-            tableTimelineShapes(
-              {
-                node: { props: { catalogTimelinePart: key } },
-                paintProps: { table: props, locale: "en-US" },
-                type: header ? "Column" : "Cell",
-                rect: { width, height },
-              } as unknown as CatalogRuleShapeInput,
-              "sans-serif",
-              (s) => s,
-            ),
+          const raw = tableTimelineShapes(
+            {
+              node: { props: { catalogTimelinePart: key } },
+              paintProps: {
+                table: props,
+                locale: "en-US",
+                ...(header ? {} : { bodyY: 0, bodyHeight: 4 * height }),
+              },
+              type: header ? "Column" : "Cell",
+              rect: { width, height },
+            } as unknown as CatalogRuleShapeInput,
+            "sans-serif",
+            (s) => s,
           );
+          const shapes = flatShapes(raw);
           const start = host.getBoundingClientRect();
-          const accent = shapes.filter(
-            (s) => s.type === "rect" && s.fill === "{color.accent}",
-          );
-          const line = accent[0]!;
-          if (line.type !== "rect") throw Error("missing today");
-          // (The header's today line is an element; a body cell's is its background's top layer.)
-          const today = header
-            ? host.querySelector("[data-gantt-today]")!.getBoundingClientRect()
-            : undefined;
-          if (today) {
-            near(today.left - start.left, line.x);
-            near(today.width, Number(line.width));
+          const scene = tableTimelineScene(props, "en-US")!;
+          // (The header's today line is an element, with a dot at its foot; the body's is one line
+          //  down the Table's body — `Table.css` — at the same x: the Canvas cell draws its slice.)
+          const today = host.querySelector("[data-gantt-today]");
+          const line = shapes.find((s) =>
+            header
+              ? s.type === "rect" && s.fill === "{color.accent}"
+              : s.type === "gradient" &&
+                s.gradient.stops[0]?.color === "{color.accent}",
+          )!;
+          if (!line || (line.type !== "rect" && line.type !== "gradient"))
+            throw Error("missing today");
+          if (header) {
+            const box = today!.getBoundingClientRect();
+            near(box.left - start.left, line.x);
+            near(box.width, Number(line.width));
+            const dot = host
+              .querySelector("[data-gantt-today-dot]")!
+              .getBoundingClientRect();
+            const dotShape = shapes.find(
+              (s) => s.type === "roundRect" && s.fill === "{color.accent}",
+            )!;
+            if (dotShape.type !== "roundRect") throw Error("missing dot");
+            near(dot.left - start.left, dotShape.x);
+            near(dot.width, Number(dotShape.width));
+            near(dot.bottom - start.top, dotShape.y + Number(dotShape.height));
           } else {
-            // (2026-12-05 user 「day line 이 셀마다 생성하는것은 비효율」: a body cell's today line is
-            //  its track's top background layer, no element — and it runs 1px into the row line
-            //  under it on the Canvas, as the DOM's strip carries it over.)
-            expect(host.querySelector("[data-gantt-today]")).toBeNull();
+            // (2026-12-05 user 「day line 이 셀마다 생성하는것은 비효율」 → the Table's body draws it once:
+            //  no element and no background in the row; the Canvas slice runs 1px into the row line.)
+            expect(today).toBeNull();
             const track = host.querySelector<HTMLElement>(
               "[data-gantt-part=cell]",
             )!;
-            const top = backgroundLayers(track)[0]!;
-            expect(top.size[0]).toBe("1px");
-            near(offset(top.position[0]!, width, 1), line.x);
+            expect(getComputedStyle(track).backgroundImage).toBe("none");
+            near(scene.today! * width, line.x);
+            expect(Number(line.width)).toBe(1);
             expect(Number(line.height)).toBe(height + 1);
             // (Under the dependency lines, as the DOM's background layer is under the track's link
             //  elements — Codex 종료 리뷰: the Canvas had drawn it over them.)
@@ -271,7 +293,17 @@ describe("ADR-323 G6 Gantt 시간축", () => {
             (s): s is Extract<typeof s, { type: "rect" }> =>
               s.type === "rect" && s.fill === "{color.neutral-subtle}",
           );
-          const hatches = shapes.filter((shape) => shape.type === "gradient");
+          const hatches = shapes.filter(
+            (shape): shape is Extract<Shape, { type: "gradient" }> =>
+              shape.type === "gradient" && !!shape.gradient.repeatVector,
+          );
+          // (A hatch stands in a box clipped to the off day, its tile from the body's top.)
+          const hatchBoxes = raw.filter(
+            (shape): shape is Extract<Shape, { type: "container" }> =>
+              shape.type === "container" &&
+              shape.children[0]?.type === "gradient" &&
+              !!shape.children[0].gradient.repeatVector,
+          );
           if (header) {
             const weekends = Array.from(
               host.querySelectorAll("[data-gantt-weekend]"),
@@ -293,13 +325,21 @@ describe("ADR-323 G6 Gantt 시간축", () => {
               }
             });
           } else {
-            // A body cell draws its off days, minor ticks and divider as its track's background
-            // layers (`ganttTrackBackground`): each layer's box is read from the computed style.
+            // The body's off days and minor ticks are the Table body's background layers
+            // (`ganttTrackBackground` — `Table.css` `[data-gantt-body]::after`, from the axis' left
+            // edge): drawn on a box the cell's size, each layer's box is read from the computed style.
             const track = host.querySelector<HTMLElement>(
               "[data-gantt-part=cell]",
             )!;
             expect(track.querySelector("[data-gantt-weekend]")).toBeNull();
-            const layers = backgroundLayers(track);
+            const probe = document.createElement("div");
+            Object.assign(probe.style, ganttTrackBackground(scene), {
+              position: "absolute",
+              inset: "0",
+            });
+            host.append(probe);
+            const layers = backgroundLayers(probe);
+            probe.remove();
             const boxOf = (layer: (typeof layers)[number]) => {
               const w = length(layer.size[0], width),
                 h = length(layer.size[1], height);
@@ -327,12 +367,15 @@ describe("ADR-323 G6 Gantt 시간축", () => {
               expect(tintLayers[i]!.image).toMatch(/\/ 0\.25\)/);
               const box = boxOf(layer);
               expect(boxOf(tintLayers[i]!)).toEqual(box);
-              expect(hatch).toMatchObject({
+              expect(hatchBoxes[i]).toMatchObject({
                 x: rect.x,
                 y: rect.y,
                 width: rect.width,
                 height: rect.height,
+                clip: true,
               });
+              // (At the body's top: the tile starts at the box's.)
+              expect(hatch).toMatchObject({ x: 0, y: -0, width: rect.width });
               expect(hatch.gradient.repeatVector![0]).toBeCloseTo(
                 6 / Math.SQRT2,
               );
@@ -360,10 +403,7 @@ describe("ADR-323 G6 Gantt 시간축", () => {
               (s): s is Extract<typeof s, { type: "line" }> =>
                 s.type === "line" && s.strokeAlpha === 0.4,
             );
-            // (Under the today line — the first layer.)
-            const tickLayers = layers.filter(
-              (l, i) => i > 0 && l.size[0] === "1px",
-            );
+            const tickLayers = layers.filter((l) => l.size[0] === "1px");
             expect(tickLayers.length).toBe(tickLines.length);
             expect(tickLines.length).toBeGreaterThan(0);
             tickLayers.forEach((layer, i) => {
@@ -445,7 +485,10 @@ describe("ADR-323 G6 Gantt 시간축", () => {
             });
             if (scale === "day") {
               expect(elements.length).toBe(25);
-              near(today!.left - start.left, (width * 17) / 24);
+              near(
+                today!.getBoundingClientRect().left - start.left,
+                (width * 17) / 24,
+              );
             }
           } else {
             const el = host.querySelector<HTMLElement>("[data-gantt-bar]")!;
@@ -883,6 +926,172 @@ describe("ADR-323 G6 Gantt 시간축", () => {
     } finally {
       flushSync(() => react.unmount());
       host.remove();
+    }
+  });
+
+  it("표 본문 상자가 오늘 선 · 격자를 행 아래 한 층으로 한 번 그린다 (Table.css)", () => {
+    // (2026-12-05 — the RAC Table's body box: the virtualizer content, `Table.css`
+    //  `[data-gantt-body]`. The structure RAC draws: Table > content > body box > TableBody.)
+    const table = document.createElement("div");
+    table.className = "react-aria-Table";
+    table.setAttribute("role", "treegrid");
+    table.setAttribute("data-gantt-body", "");
+    table.style.cssText = "position:relative;width:800px;height:300px";
+    table.style.setProperty("--gantt-axis-left", "200px");
+    // (Start · End shown after the axis: the axis is 500 of the 600 after the list.)
+    table.style.setProperty("--gantt-axis-width", "500px");
+    table.style.setProperty(
+      "--gantt-grid-image",
+      `${ganttTodayFade}, linear-gradient(red, red)`,
+    );
+    table.style.setProperty("--gantt-grid-size", "1px 100%, 1px 100%");
+    table.style.setProperty(
+      "--gantt-grid-position",
+      `${ganttLineAt(0.25)}, 0 0`,
+    );
+    const content = document.createElement("div");
+    content.setAttribute("role", "presentation");
+    content.style.cssText = "position:relative;width:800px;height:300px";
+    const body = document.createElement("div");
+    body.setAttribute("role", "presentation");
+    body.style.cssText =
+      "position:absolute;top:40px;left:0;width:800px;height:240px";
+    const rows = document.createElement("div");
+    rows.className = "react-aria-TableBody";
+    rows.setAttribute("role", "rowgroup");
+    // (RAC's virtual row box: `z-index: 0` · layout containment inline — a stacking context.)
+    const rowBox = document.createElement("div");
+    rowBox.setAttribute("role", "presentation");
+    rowBox.style.cssText =
+      "position:absolute;top:0;left:0;width:800px;height:40px;z-index:0;contain:size layout style";
+    const row = document.createElement("div");
+    row.className = "react-aria-Row";
+    row.setAttribute("role", "row");
+    row.setAttribute("data-hovered", "true");
+    // (The time axis' cell box — with pinned columns every box takes its row's paint.)
+    const cellBox = document.createElement("div");
+    cellBox.setAttribute("role", "presentation");
+    cellBox.style.cssText = "position:absolute;z-index:1";
+    const cell = document.createElement("div");
+    cell.className = "react-aria-Cell";
+    cell.setAttribute("role", "gridcell");
+    const track = document.createElement("span");
+    track.setAttribute("data-gantt-part", "cell");
+    cell.append(track);
+    cellBox.append(cell);
+    row.append(cellBox);
+    rowBox.append(row);
+    // (A pinned row's box keeps its stacking — it stays over the rows scrolling under it.)
+    const pinnedBox = document.createElement("div");
+    pinnedBox.setAttribute("role", "presentation");
+    pinnedBox.style.cssText =
+      "position:absolute;top:40px;left:0;width:800px;height:40px;z-index:1;contain:size layout style";
+    const pinned = document.createElement("div");
+    pinned.className = "react-aria-Row";
+    pinned.setAttribute("role", "row");
+    pinned.setAttribute("data-pinned-row", "top");
+    pinnedBox.append(pinned);
+    rows.append(rowBox, pinnedBox);
+    body.append(rows);
+    content.append(body);
+    table.append(content);
+    document.body.append(table);
+    try {
+      const layer = getComputedStyle(body, "::after");
+      expect(layer.content).not.toBe("none");
+      // (The axis' box — its left edge and width, as tall as the body — under the rows.)
+      expect(layer.left).toBe("200px");
+      expect(layer.width).toBe("500px");
+      expect(layer.height).toBe("240px");
+      // (Over the rows' paint, under the cells: the rows are no stacking contexts here.)
+      expect(layer.zIndex).toBe("0");
+      expect(getComputedStyle(rowBox).zIndex).toBe("auto");
+      expect(getComputedStyle(rowBox).contain).not.toMatch(/layout/);
+      expect(getComputedStyle(row).transform).toBe("none");
+      // (Over the other rows' pinned cells — RAC's `z-index: 1000` — now loose in the body box.)
+      expect(Number(getComputedStyle(pinnedBox).zIndex)).toBeGreaterThan(1000);
+      expect(getComputedStyle(pinnedBox).contain).toMatch(/layout/);
+      // (A striped row under pinned columns — the Table's rule hands every box its row's paint: the
+      //  time axis' cell box and cell stay see-through.)
+      table.setAttribute("data-node-table", "");
+      table.setAttribute("data-pinned-columns", "start");
+      row.style.backgroundColor = "rgb(248, 248, 248)";
+      expect(getComputedStyle(pinnedBox).backgroundColor).not.toBe(
+        "rgba(0, 0, 0, 0)",
+      );
+      expect(getComputedStyle(cellBox).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+      expect(getComputedStyle(cell).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+      row.style.backgroundColor = "";
+      table.removeAttribute("data-pinned-columns");
+      expect(getComputedStyle(body).isolation).toBe("isolate");
+      const images = topLevel(layer.backgroundImage);
+      expect(images).toHaveLength(2);
+      expect(images[0]).toMatch(/^linear-gradient\(/);
+      // (The today line at 0.25 of the axis: 0.25 × 500 = 125.)
+      const position = topLevel(layer.backgroundPosition)[0]!;
+      expect(offset(pair(position)[0], 500, 1)).toBeCloseTo(125, 1);
+      // (A hovered · pressed row lets the layer show through — 2026-12-06 사용자 「Gantt 행 배경 반투명」,
+      //  S2's 7 · 10 % overlay.)
+      const alpha = (color: string) =>
+        /\/\s*([\d.]+)\)$/.exec(color)?.[1] ??
+        /rgba\([^)]*,\s*([\d.]+)\)$/.exec(color)?.[1] ??
+        "1";
+      expect(Number(alpha(getComputedStyle(row).backgroundColor))).toBeCloseTo(
+        0.07,
+        2,
+      );
+      row.setAttribute("data-pressed", "true");
+      expect(Number(alpha(getComputedStyle(row).backgroundColor))).toBeCloseTo(
+        0.1,
+        2,
+      );
+      // (A selected row keeps the Table's accent — the Canvas's Row rule paints the same.)
+      row.removeAttribute("data-hovered");
+      row.removeAttribute("data-pressed");
+      row.setAttribute("data-selected", "true");
+      expect(Number(alpha(getComputedStyle(row).backgroundColor))).toBe(1);
+      // (No Gantt marker: nothing.)
+      table.removeAttribute("data-gantt-body");
+      expect(getComputedStyle(body, "::after").content).toBe("none");
+    } finally {
+      table.remove();
+    }
+  });
+  it("「더 보기」 · 「페이지」 의 표 (tbody) 도 본문 층을 같은 자리에 그린다 (Table.css)", () => {
+    // (RAC's non-virtual Table is a `table`: `thead` + `tbody` — the `tbody` is the body box.)
+    const table = document.createElement("table");
+    table.className = "react-aria-Table";
+    table.setAttribute("role", "treegrid");
+    table.setAttribute("data-gantt-body", "");
+    table.style.cssText = "width:800px;border-spacing:0";
+    table.style.setProperty("--gantt-axis-left", "200px");
+    table.style.setProperty("--gantt-axis-width", "600px");
+    table.style.setProperty("--gantt-grid-image", "linear-gradient(red, red)");
+    table.style.setProperty("--gantt-grid-size", "1px 100%");
+    table.style.setProperty("--gantt-grid-position", "0 0");
+    const body = document.createElement("tbody");
+    body.className = "react-aria-TableBody";
+    for (let i = 0; i < 3; i++) {
+      const tr = document.createElement("tr");
+      tr.innerHTML = '<td style="height:40px;padding:0"></td>';
+      body.append(tr);
+    }
+    table.append(body);
+    document.body.append(table);
+    try {
+      const layer = getComputedStyle(body, "::after");
+      expect(layer.content).not.toBe("none");
+      expect(layer.left).toBe("200px");
+      expect(parseFloat(layer.height)).toBe(body.getBoundingClientRect().height);
+      expect(getComputedStyle(body).position).toBe("relative");
+      // (A pinned row over the other rows' pinned cells — `[data-pinned]` cells are z 1.)
+      body.firstElementChild!.setAttribute("data-pinned-row", "top");
+      (body.firstElementChild as HTMLElement).className = "react-aria-Row";
+      expect(
+        Number(getComputedStyle(body.firstElementChild!).zIndex),
+      ).toBeGreaterThan(1);
+    } finally {
+      table.remove();
     }
   });
 });

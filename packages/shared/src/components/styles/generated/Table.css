@@ -74,6 +74,14 @@
   outline-offset: -4px;
 }
 
+.react-aria-Table.react-aria-Table[data-gantt-body] .react-aria-Row:where(:not([data-selected])):where([data-hovered]) {
+  background: color-mix(in srgb, var(--fg-emphasis) 7%, transparent);
+}
+
+.react-aria-Table.react-aria-Table[data-gantt-body] .react-aria-Row:where(:not([data-selected])):where([data-pressed]) {
+  background: color-mix(in srgb, var(--fg-emphasis) 10%, transparent);
+}
+
 .react-aria-Table.react-aria-Table .react-aria-Row[data-selected] .react-aria-Cell:where([data-focus-visible]) {
   outline-color: var(--focus-ring);
   outline-offset: -4px;

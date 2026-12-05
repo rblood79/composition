@@ -1060,3 +1060,80 @@
     z-index: 2147483647;
   }
 }
+
+/* A Gantt's body grid and today line (2026-12-05 — 사용자 「::after 로 세로 라인을 … 1개로 전체 높이 만큼」,
+   ReUI Gantt's timeline backdrop): drawn once by the RAC Table's body box — the virtualizer's content
+   (as tall as every row) or the `tbody` — not per row. The header's time axis gives the layers as the
+   Table's variables (`tableTimelineColumn.components.tsx` `useGanttBodyLayers` — the axis' box, the
+   today line `GANTT_TODAY` on top of the grid `ganttTrackBackground`).
+   Over the rows' paint (a stripe, a hover, a selection, a row line `both` — as the Canvas, whose cells
+   draw after their row), under the cells (the bars, the links, a group row's cell line) and the pinned
+   cells: the rows here are no stacking contexts (RAC's virtual row box sets `z-index: 0` and layout
+   containment; the Row rule's `transform`), so the layer at `z-index: 0` — last in the tree — paints
+   after them and the cell boxes (`z-index` 1 · 1000) after it. */
+@layer components {
+  /* (Virtual — RAC's row box: no stacking context — its size containment stays. A pinned row keeps
+     its own: it stays over the rows scrolling under it, and over the layer.) */
+  .react-aria-Table[data-gantt-body]:not([data-pinned-rows])
+    .react-aria-TableBody
+    > [role="presentation"],
+  .react-aria-Table[data-gantt-body][data-pinned-rows]
+    .react-aria-TableBody
+    > [role="presentation"]:not(:has(> .react-aria-Row[data-pinned-row])) {
+    z-index: auto !important;
+    contain: size style !important;
+  }
+
+  .react-aria-Table[data-gantt-body] .react-aria-TableBody .react-aria-Row:not([data-pinned-row]) {
+    transform: none;
+  }
+
+  /* (A pinned row over the other rows' pinned cells — they are no longer held in their rows: RAC's
+     pinned column box is `z-index: 1000`; the body box holds them all, under the header.) */
+  .react-aria-Table[data-gantt-body][data-pinned-rows]
+    .react-aria-TableBody
+    > [role="presentation"]:has(> .react-aria-Row[data-pinned-row]) {
+    z-index: 1001 !important;
+  }
+
+  .react-aria-Table[data-gantt-body] > .react-aria-TableBody > .react-aria-Row[data-pinned-row] {
+    z-index: 2;
+  }
+
+  /* (The time axis' cell and its box draw no paint of their own — with pinned columns every box takes
+     its row's: a stripe, a hover — over the layer.) */
+  .react-aria-Table[data-gantt-body]
+    .react-aria-Row
+    > [role="presentation"]:has(> .react-aria-Cell > [data-gantt-part="cell"]),
+  .react-aria-Table[data-gantt-body] .react-aria-Cell:has(> [data-gantt-part="cell"]) {
+    background: none;
+  }
+
+  /* (「Show more」 · 「Pages」 — RAC's `table`: the body box is the `tbody`.) */
+  .react-aria-Table[data-gantt-body] > .react-aria-TableBody {
+    position: relative;
+  }
+
+  /* (Virtual — RAC's virtualizer content.) */
+  .react-aria-Table[data-gantt-body]
+    > [role="presentation"]
+    > [role="presentation"]:has(> .react-aria-TableBody),
+  .react-aria-Table[data-gantt-body] > .react-aria-TableBody {
+    isolation: isolate;
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: var(--gantt-axis-left, 0px);
+      /* (The axis' own width — Start · End columns may follow it.) */
+      width: var(--gantt-axis-width, 0px);
+      z-index: 0;
+      pointer-events: none;
+      background-image: var(--gantt-grid-image, none);
+      background-size: var(--gantt-grid-size, auto);
+      background-position: var(--gantt-grid-position, 0 0);
+      background-repeat: no-repeat;
+    }
+  }
+}
