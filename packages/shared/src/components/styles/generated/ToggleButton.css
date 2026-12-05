@@ -143,24 +143,24 @@
 }
 
 .react-aria-ToggleButton:where([data-variant="default"][data-static-color="black"]) {
-  background: rgb(0 0 0 / 0.11);
-  color: #000000;
+  background: var(--static-black-100);
+  color: var(--color-black);
 }
 
 .react-aria-ToggleButton:where([data-variant="default"][data-static-color="black"][data-hovered]) {
-  background: rgb(0 0 0 / 0.14);
+  background: var(--static-black-200);
 }
 
 .react-aria-ToggleButton:where([data-variant="default"][data-static-color="black"][aria-expanded="true"]) {
-  background: rgb(0 0 0 / 0.14);
+  background: var(--static-black-200);
 }
 
 .react-aria-ToggleButton:where([data-variant="default"][data-static-color="black"][data-pressed]) {
-  background: rgb(0 0 0 / 0.14);
+  background: var(--static-black-200);
 }
 
 .react-aria-ToggleButton:where([data-variant="default"][data-static-color="black"][data-focus-visible]) {
-  background: rgb(0 0 0 / 0.14);
+  background: var(--static-black-200);
 }
 
 .react-aria-ToggleButton:where([data-variant="default"][data-static-color="black"][data-quiet]) {
@@ -168,45 +168,45 @@
 }
 
 .react-aria-ToggleButton:where([data-variant="default"][data-static-color="black"][data-quiet][data-hovered]) {
-  background: rgb(0 0 0 / 0.14);
+  background: var(--static-black-200);
 }
 
 .react-aria-ToggleButton:where([data-variant="default"][data-static-color="black"][data-quiet][aria-expanded="true"]) {
-  background: rgb(0 0 0 / 0.14);
+  background: var(--static-black-200);
 }
 
 .react-aria-ToggleButton:where([data-variant="default"][data-static-color="black"][data-quiet][data-pressed]) {
-  background: rgb(0 0 0 / 0.14);
+  background: var(--static-black-200);
 }
 
 .react-aria-ToggleButton:where([data-variant="default"][data-static-color="black"][data-quiet][data-focus-visible]) {
-  background: rgb(0 0 0 / 0.14);
+  background: var(--static-black-200);
 }
 
 .react-aria-ToggleButton:where([data-variant="default"][data-static-color="black"][data-selected]) {
-  background: rgb(0 0 0 / 0.85);
-  color: #ffffff;
+  background: var(--static-black-800);
+  color: var(--color-white);
 }
 
 .react-aria-ToggleButton:where([data-variant="default"][data-static-color="black"][data-selected][data-hovered]) {
-  background: rgb(0 0 0 / 0.94);
+  background: var(--static-black-900);
 }
 
 .react-aria-ToggleButton:where([data-variant="default"][data-static-color="black"][data-selected][aria-expanded="true"]) {
-  background: rgb(0 0 0 / 0.94);
+  background: var(--static-black-900);
 }
 
 .react-aria-ToggleButton:where([data-variant="default"][data-static-color="black"][data-selected][data-pressed]) {
-  background: rgb(0 0 0 / 0.94);
+  background: var(--static-black-900);
 }
 
 .react-aria-ToggleButton:where([data-variant="default"][data-static-color="black"][data-selected][data-focus-visible]) {
-  background: rgb(0 0 0 / 0.94);
+  background: var(--static-black-900);
 }
 
 .react-aria-ToggleButton:where([data-variant="default"][data-static-color="black"][data-disabled]) {
-  background: rgb(0 0 0 / 0.11);
-  color: rgb(0 0 0 / 0.21);
+  background: var(--static-black-100);
+  color: var(--static-black-400);
 }
 
 .react-aria-ToggleButton:where([data-variant="default"][data-static-color="black"][data-disabled][data-quiet]) {
@@ -214,24 +214,24 @@
 }
 
 .react-aria-ToggleButton:where([data-variant="default"][data-static-color="white"]) {
-  background: rgb(255 255 255 / 0.11);
-  color: #ffffff;
+  background: var(--static-white-100);
+  color: var(--color-white);
 }
 
 .react-aria-ToggleButton:where([data-variant="default"][data-static-color="white"][data-hovered]) {
-  background: rgb(255 255 255 / 0.14);
+  background: var(--static-white-200);
 }
 
 .react-aria-ToggleButton:where([data-variant="default"][data-static-color="white"][aria-expanded="true"]) {
-  background: rgb(255 255 255 / 0.14);
+  background: var(--static-white-200);
 }
 
 .react-aria-ToggleButton:where([data-variant="default"][data-static-color="white"][data-pressed]) {
-  background: rgb(255 255 255 / 0.14);
+  background: var(--static-white-200);
 }
 
 .react-aria-ToggleButton:where([data-variant="default"][data-static-color="white"][data-focus-visible]) {
-  background: rgb(255 255 255 / 0.14);
+  background: var(--static-white-200);
 }
 
 .react-aria-ToggleButton:where([data-variant="default"][data-static-color="white"][data-quiet]) {
@@ -239,45 +239,45 @@
 }
 
 .react-aria-ToggleButton:where([data-variant="default"][data-static-color="white"][data-quiet][data-hovered]) {
-  background: rgb(255 255 255 / 0.14);
+  background: var(--static-white-200);
 }
 
 .react-aria-ToggleButton:where([data-variant="default"][data-static-color="white"][data-quiet][aria-expanded="true"]) {
-  background: rgb(255 255 255 / 0.14);
+  background: var(--static-white-200);
 }
 
 .react-aria-ToggleButton:where([data-variant="default"][data-static-color="white"][data-quiet][data-pressed]) {
-  background: rgb(255 255 255 / 0.14);
+  background: var(--static-white-200);
 }
 
 .react-aria-ToggleButton:where([data-variant="default"][data-static-color="white"][data-quiet][data-focus-visible]) {
-  background: rgb(255 255 255 / 0.14);
+  background: var(--static-white-200);
 }
 
 .react-aria-ToggleButton:where([data-variant="default"][data-static-color="white"][data-selected]) {
-  background: rgb(255 255 255 / 0.85);
-  color: #000000;
+  background: var(--static-white-800);
+  color: var(--color-black);
 }
 
 .react-aria-ToggleButton:where([data-variant="default"][data-static-color="white"][data-selected][data-hovered]) {
-  background: rgb(255 255 255 / 0.94);
+  background: var(--static-white-900);
 }
 
 .react-aria-ToggleButton:where([data-variant="default"][data-static-color="white"][data-selected][aria-expanded="true"]) {
-  background: rgb(255 255 255 / 0.94);
+  background: var(--static-white-900);
 }
 
 .react-aria-ToggleButton:where([data-variant="default"][data-static-color="white"][data-selected][data-pressed]) {
-  background: rgb(255 255 255 / 0.94);
+  background: var(--static-white-900);
 }
 
 .react-aria-ToggleButton:where([data-variant="default"][data-static-color="white"][data-selected][data-focus-visible]) {
-  background: rgb(255 255 255 / 0.94);
+  background: var(--static-white-900);
 }
 
 .react-aria-ToggleButton:where([data-variant="default"][data-static-color="white"][data-disabled]) {
-  background: rgb(255 255 255 / 0.11);
-  color: rgb(255 255 255 / 0.21);
+  background: var(--static-white-100);
+  color: var(--static-white-400);
 }
 
 .react-aria-ToggleButton:where([data-variant="default"][data-static-color="white"][data-disabled][data-quiet]) {
@@ -360,11 +360,11 @@
 }
 
 .react-aria-ToggleButton.react-aria-ToggleButton:where([data-focus-visible][data-static-color="black"]) {
-  outline: var(--focus-ring-width) solid #000000;
+  outline: var(--focus-ring-width) solid var(--color-black);
 }
 
 .react-aria-ToggleButton.react-aria-ToggleButton:where([data-focus-visible][data-static-color="white"]) {
-  outline: var(--focus-ring-width) solid #ffffff;
+  outline: var(--focus-ring-width) solid var(--color-white);
 }
 
 .react-aria-ToggleButton.react-aria-ToggleButton {

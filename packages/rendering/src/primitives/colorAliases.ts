@@ -53,6 +53,57 @@ const constant = (value: string, source: string): ColorAliasEntry => ({
   source,
 });
 
+/**
+ * static 색 (`staticColor` white · black) 의 α — S2 `transparent-overlay-N` (`style/tokens.ts`
+ * `generateOverlayColorScale`: 흰색 · 검정을 바탕에 따라 고르고 α 는 두 tone 모두 `transparent-white-N` 의 것).
+ * 불투명 (1000 단) 은 `white` · `black` 상수. 이 표 하나를 `{color.static-<tone>-<N>}` 상수 토큰 (테마 resolver 가
+ * DOM 변수 `--static-<tone>-<N>` 로도 싣는다 — `overlay-backdrop` 과 같은 길) 과 Meter · ProgressBar rule 의
+ * `staticAlpha` 가 읽는다 — 설치본과의 대조는 `d3S2Alignment.static.test.ts`.
+ */
+export const S2_STATIC_OVERLAY_ALPHA = {
+  100: 0.11,
+  200: 0.14,
+  300: 0.17,
+  400: 0.21,
+  800: 0.85,
+  900: 0.94,
+} as const;
+
+export type StaticOverlayStep = keyof typeof S2_STATIC_OVERLAY_ALPHA;
+
+/** `{color.static-<tone>-<N>}` — static 색 위 overlay 단의 토큰 이름. */
+export const staticOverlayToken = (
+  tone: "white" | "black",
+  step: StaticOverlayStep,
+) => `{color.static-${tone}-${step}}` as const;
+
+/**
+ * static 색 overlay 토큰 이름 전부. 테마 색이 아니다 — S2 static 색은 테마와 무관하게 고정이라 테마 델타가
+ * 덮지 못한다 (`resolveThemeSnapshot`).
+ */
+export const STATIC_OVERLAY_TOKEN_KEYS: readonly string[] = (
+  ["white", "black"] as const
+).flatMap((tone) =>
+  Object.keys(S2_STATIC_OVERLAY_ALPHA).map((step) => `static-${tone}-${step}`),
+);
+
+function staticOverlayEntries(): Record<string, ColorAliasEntry> {
+  const out: Record<string, ColorAliasEntry> = {};
+  // (값은 다른 테마 색과 같은 8자리 hex — α 는 1/255 단위로 맞춘다: 0.14 → 0x24. 화면 출력 (8 bit) 은 같다.)
+  for (const [tone, channel] of [
+    ["white", "ff"],
+    ["black", "00"],
+  ] as const)
+    for (const [step, alpha] of Object.entries(S2_STATIC_OVERLAY_ALPHA))
+      out[`static-${tone}-${step}`] = constant(
+        `#${channel.repeat(3)}${Math.round(alpha * 255)
+          .toString(16)
+          .padStart(2, "0")}`,
+        `S2 transparent-overlay-${step} (transparent-white-${step} 의 α ${alpha})`,
+      );
+  return out;
+}
+
 /** status 4 의 고정 사다리 — Decision 1. */
 export const STATUS_FAMILIES = {
   negative: "red",
@@ -416,6 +467,7 @@ export const COLOR_ALIASES: Readonly<Record<string, ColorAliasEntry>> = {
   transparent: constant("transparent", "CSS keyword"),
   white: constant("#ffffff", "팔레트 상수"),
   black: constant("#000000", "팔레트 상수"),
+  ...staticOverlayEntries(),
 };
 
 /**

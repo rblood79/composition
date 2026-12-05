@@ -30,7 +30,11 @@ import { ProgressBar as RACProgressBar } from "react-aria-components/ProgressBar
 import { resolveComponentRule } from "../catalog/resolvers/resolveComponentRule";
 import { colorTokenToCss } from "../catalog/resolvers/colorTokenToCss";
 import { paintAt } from "../catalog/rule/rulePaintTree";
-import { ruleLengthCss, ruleSizeLengthRef } from "@composition/rendering";
+import {
+  ruleLengthCss,
+  ruleSizeLengthRef,
+  S2_STATIC_OVERLAY_ALPHA,
+} from "@composition/rendering";
 
 export interface ProgressCircleProps {
   slot?: string | null;
@@ -149,7 +153,8 @@ export function ProgressCircle(
   // track 색 = rule fill base, indicator 색 = {color.accent}. Skia escape(value_fill_arc) 와 동일 source.
   // staticColor(white/black) 시 over-background 스킴 — S2 1.8.0 `ProgressCircle` (2026-10-10):
   //   track = static 색 0.17 (`transparent-overlay-300`) / indicator = 0.94 (`-900`). Skia
-  //   value_fill_arc 동일 상수 (고정 흑백은 catalog 토큰 표현 불가라 리터럴).
+  //   value_fill_arc 와 같은 α 표 (`S2_STATIC_OVERLAY_ALPHA`). 테마 변수가 없는 자리 (Button pending ·
+  //   목록 로딩) 에서도 그려지므로 `var(--static-*)` 가 아니라 값으로 쓴다.
   const rule = resolveComponentRule("ProgressCircle");
   const variant = rule?.variants?.default;
   const isStatic = staticColor === "white" || staticColor === "black";
@@ -157,7 +162,7 @@ export function ProgressCircle(
   const trackColor =
     trackColorProp ??
     (isStatic
-      ? `rgb(${staticRgb} / 0.17)`
+      ? `rgb(${staticRgb} / ${S2_STATIC_OVERLAY_ALPHA[300]})`
       : colorTokenToCss(
           paintAt(variant?.paint.backgroundColor),
           "var(--bg-muted)",
@@ -165,7 +170,7 @@ export function ProgressCircle(
   const indicatorColor =
     indicatorColorProp ??
     (isStatic
-      ? `rgb(${staticRgb} / 0.94)`
+      ? `rgb(${staticRgb} / ${S2_STATIC_OVERLAY_ALPHA[900]})`
       : colorTokenToCss("{color.accent}", "var(--accent)"));
 
   // 루트 = RAC `ProgressBar` (S2 `ProgressCircle.tsx` 와 같다 — role · aria-value* · valuetext 는 RAC 가 낸다).

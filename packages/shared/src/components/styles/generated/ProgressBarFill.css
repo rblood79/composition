@@ -44,33 +44,33 @@
 }
 
 .react-aria-ProgressBarFill:where([data-variant="default"][data-static-color="black"]) {
-  background: #000000;
-  color: #ffffff;
+  background: var(--color-black);
+  color: var(--color-white);
 }
 
 .react-aria-ProgressBarFill:where([data-variant="default"][data-static-color="black"][data-hovered]) {
-  background: #000000;
-  color: #ffffff;
+  background: var(--color-black);
+  color: var(--color-white);
 }
 
 .react-aria-ProgressBarFill:where([data-variant="default"][data-static-color="black"][data-pressed]) {
-  background: #000000;
-  color: #ffffff;
+  background: var(--color-black);
+  color: var(--color-white);
 }
 
 .react-aria-ProgressBarFill:where([data-variant="default"][data-static-color="white"]) {
-  background: #ffffff;
-  color: #000000;
+  background: var(--color-white);
+  color: var(--color-black);
 }
 
 .react-aria-ProgressBarFill:where([data-variant="default"][data-static-color="white"][data-hovered]) {
-  background: #ffffff;
-  color: #000000;
+  background: var(--color-white);
+  color: var(--color-black);
 }
 
 .react-aria-ProgressBarFill:where([data-variant="default"][data-static-color="white"][data-pressed]) {
-  background: #ffffff;
-  color: #000000;
+  background: var(--color-white);
+  color: var(--color-black);
 }
 
 .react-aria-ProgressBarFill[data-size="S"] {

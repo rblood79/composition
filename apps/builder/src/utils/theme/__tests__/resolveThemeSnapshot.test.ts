@@ -32,7 +32,10 @@ import {
   catalogFontFamilies,
   catalogTextTypography,
 } from "../../../../../../packages/shared/src/catalog/runtime/boxModel";
-import { RADIUS_BASE_PX, resolveRadiusTokens } from "../../../../../../packages/shared/src/catalog/runtime/radiusScaleToSkia";
+import {
+  RADIUS_BASE_PX,
+  resolveRadiusTokens,
+} from "../../../../../../packages/shared/src/catalog/runtime/radiusScaleToSkia";
 import { TINT_PRESETS } from "../tintToSkiaColors";
 import { buildThemeColors } from "../../../../../../packages/shared/src/catalog/runtime/ladderGenerate";
 import { loadThemeLadders } from "../../../../../../packages/shared/src/catalog/runtime/themeLadders";
@@ -223,6 +226,41 @@ describe("resolveThemeSnapshot — 명시 델타 (축별 비기본값 · reset �
     );
     expect(colorTokenCssVarName("neutral")).toBe("--fg");
     expect(colorTokenCssVarName("accent-hover")).toBe("--accent-hover");
+  });
+
+  // 2026-12-05 — static 색 (`staticColor`) overlay 는 테마 색이 아니다 (S2 static 색은 테마와 무관하게 고정).
+  //   델타로 덮이면 Canvas 맵만 바뀌고 같은 α 를 읽는 다른 경로 (Meter · ProgressBar 의 `staticAlpha` ·
+  //   ProgressCircle 의 호) 는 그대로라 Canvas 와 Preview 가 갈린다.
+  it("static 색 overlay 토큰은 델타로 덮이지 않는다 (경고만)", () => {
+    const seed = resolve(theme({}));
+    const s = resolve(
+      theme({
+        "color.static-white-300": {
+          type: "color",
+          value: "#ff0000",
+          source: "spec-token",
+        },
+        "color.static-black-900": {
+          type: "color",
+          value: "#00ff00",
+          source: "spec-token",
+        },
+      }),
+    );
+    for (const key of ["static-white-300", "static-black-900"]) {
+      expect([key, s.colors.light[key]]).toEqual([key, seed.colors.light[key]]);
+      expect([key, s.colors.dark[key]]).toEqual([key, seed.colors.dark[key]]);
+      expect(s.warnings.some((w) => w.includes(`color.${key}`))).toBe(true);
+      for (const dark of [false, true])
+        expect([key, dark, varOf(s, `--${key}`, dark)]).toEqual([
+          key,
+          dark,
+          varOf(seed, `--${key}`, dark),
+        ]);
+    }
+    expect(varOf(seed, "--static-white-300")).toBe(
+      lightColors["static-white-300"],
+    );
   });
 
   it("명시 hover 가 파생보다 우선 — color.negative + color.negative-hover 둘 다 명시", () => {

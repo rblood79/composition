@@ -124,12 +124,12 @@ describe("ADR-297 후속 ⑥ — premium · genai gradient = S2", () => {
     ).toBe("{color.neutral-surface}");
     // (static: transparent-overlay-100 under the gradient, which stays; disabled text overlay-400)
     const statics = paint("genai", { staticColor: "white" });
-    expect(statics.backgroundColor).toBe("rgba(255, 255, 255, 0.11)");
-    expect(statics.color).toBe("#ffffff");
+    expect(statics.backgroundColor).toBe("{color.static-white-100}");
+    expect(statics.color).toBe("{color.white}");
     expect(statics.backgroundImage).toEqual(paint("genai").backgroundImage);
     expect(
       paint("genai", { staticColor: "black", isDisabled: true }).color,
-    ).toBe("rgba(0, 0, 0, 0.21)");
+    ).toBe("{color.static-black-400}");
   });
 
   it("an authored background turns the gradient off; other variants have none", () => {

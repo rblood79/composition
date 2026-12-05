@@ -55,27 +55,27 @@
 }
 
 .react-aria-Link:where([data-variant="primary"][data-static-color="black"]) {
-  color: #000000;
+  color: var(--color-black);
 }
 
 .react-aria-Link:where([data-variant="primary"][data-static-color="black"][data-hovered]) {
-  color: #000000;
+  color: var(--color-black);
 }
 
 .react-aria-Link:where([data-variant="primary"][data-static-color="black"][data-pressed]) {
-  color: #000000;
+  color: var(--color-black);
 }
 
 .react-aria-Link:where([data-variant="primary"][data-static-color="white"]) {
-  color: #ffffff;
+  color: var(--color-white);
 }
 
 .react-aria-Link:where([data-variant="primary"][data-static-color="white"][data-hovered]) {
-  color: #ffffff;
+  color: var(--color-white);
 }
 
 .react-aria-Link:where([data-variant="primary"][data-static-color="white"][data-pressed]) {
-  color: #ffffff;
+  color: var(--color-white);
 }
 
 .react-aria-Link:where([data-variant="secondary"]) {
@@ -87,27 +87,27 @@
 }
 
 .react-aria-Link:where([data-variant="secondary"][data-static-color="black"]) {
-  color: #000000;
+  color: var(--color-black);
 }
 
 .react-aria-Link:where([data-variant="secondary"][data-static-color="black"][data-hovered]) {
-  color: #000000;
+  color: var(--color-black);
 }
 
 .react-aria-Link:where([data-variant="secondary"][data-static-color="black"][data-pressed]) {
-  color: #000000;
+  color: var(--color-black);
 }
 
 .react-aria-Link:where([data-variant="secondary"][data-static-color="white"]) {
-  color: #ffffff;
+  color: var(--color-white);
 }
 
 .react-aria-Link:where([data-variant="secondary"][data-static-color="white"][data-hovered]) {
-  color: #ffffff;
+  color: var(--color-white);
 }
 
 .react-aria-Link:where([data-variant="secondary"][data-static-color="white"][data-pressed]) {
-  color: #ffffff;
+  color: var(--color-white);
 }
 
 .react-aria-Link[data-icon-only] {

@@ -110,7 +110,9 @@ function tokensOf(value: unknown): string[] {
 
 /**
  * 글자 · 테두리 leaf 가 놓이는 배경 가지 — `fillStyle.<값>` 가지의 leaf 는 배경 트리의 같은 fillStyle 가지, 나머지는
- * fillStyle · quiet 가지를 뺀 배경 트리 (옛 `fill.default` — 모든 상태).
+ * fillStyle · quiet · staticColor 가지를 뺀 배경 트리 (옛 `fill.default` — 모든 상태). static 색 가지는 고정 흑백
+ * 짝 (`{color.white}` · `{color.black}` · `{color.static-*}`) 이라 accent 의 바탕이 아니다 — 그 가지에서는 글자도
+ * static 색으로 바뀐다.
  */
 function backgroundFor(variant: Json, path: string[]): unknown {
   const bg = (variant.paint as Json | undefined)?.backgroundColor;
@@ -118,7 +120,7 @@ function backgroundFor(variant: Json, path: string[]): unknown {
   const at = path.indexOf("fillStyle");
   if (at >= 0)
     return ((bg as Json).fillStyle as Json | undefined)?.[path[at + 1]!];
-  const { fillStyle: _f, isQuiet: _q, ...rest } = bg as Json;
+  const { fillStyle: _f, isQuiet: _q, staticColor: _s, ...rest } = bg as Json;
   return rest;
 }
 
@@ -136,7 +138,7 @@ function backdropsOf(type: string, path: string[]): string[] {
     fill = Object.values(track.variants as Record<string, Json>).map((v) => {
       const bg = backgroundFor(v, []);
       if (!bg || typeof bg !== "object") return bg;
-      const { isDisabled: _d, ...rest } = bg as Json;
+      const { isDisabled: _d, staticColor: _s, ...rest } = bg as Json;
       return rest;
     });
   }

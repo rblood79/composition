@@ -12,6 +12,7 @@ import {
   lightColors,
   lightShadows,
   radius as radiusSeed,
+  STATIC_OVERLAY_TOKEN_KEYS,
   typography as typographySeed,
 } from "@composition/rendering";
 
@@ -40,13 +41,20 @@ function isDerivedColorKey(key: string): boolean {
   return /-(hover|pressed)$/.test(key);
 }
 
+/** static 색 overlay 는 테마 색이 아니다 — resolver 가 델타를 거절한다 (`resolveThemeSnapshot`). */
+const STATIC_OVERLAY_KEYS: ReadonlySet<string> = new Set(
+  STATIC_OVERLAY_TOKEN_KEYS,
+);
+
 /** 카테고리별 편집 가능한 키 (seed 맵 키 순서). `border` 는 `width.<k>` 형태. */
 export function themeTokenKeys(
   category: ThemeTokenCategory,
 ): readonly string[] {
   switch (category) {
     case "color":
-      return Object.keys(lightColors).filter((k) => !isDerivedColorKey(k));
+      return Object.keys(lightColors).filter(
+        (k) => !isDerivedColorKey(k) && !STATIC_OVERLAY_KEYS.has(k),
+      );
     case "typography":
       return Object.keys(typographySeed);
     case "radius":

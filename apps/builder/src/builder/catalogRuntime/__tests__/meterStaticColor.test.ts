@@ -179,32 +179,30 @@ for (const type of ["Meter", "ProgressBar"] as const)
 describe("the sheet", () => {
   it("gives a static Meter · ProgressBar S2's track · fill · text", () => {
     const sheet = readFileSync(SHEET, "utf8");
-    for (const [color, rgb] of [
-      ["white", "255 255 255"],
-      ["black", "0 0 0"],
-    ]) {
-      const at = (alpha: string) =>
-        `rgb\\(${rgb} \\/ ${alpha.replace(".", "\\.")}\\)`;
+    // (the static color's overlay stops are the theme's constant tokens — `--static-<tone>-<N>`,
+    //  the resolver's variables; their α against the installed S2 is `d3S2Alignment.static.test.ts`)
+    for (const color of ["white", "black"]) {
+      const at = (step: number) => `var\\(--static-${color}-${step}\\)`;
       for (const type of ["ProgressBar", "Meter"])
         expect(sheet).toMatch(
           new RegExp(
-            `\\.react-aria-${type}\\[data-static-color="${color}"\\] \\{\\s*--fill-color: ${at("0.94")};`,
+            `\\.react-aria-${type}\\[data-static-color="${color}"\\] \\{\\s*--fill-color: ${at(900)};`,
           ),
         );
       expect(sheet).toMatch(
         new RegExp(
-          `\\.react-aria-ProgressBar\\[data-static-color="${color}"\\] \\{[^}]*--track-color: ${at("0.17")};`,
+          `\\.react-aria-ProgressBar\\[data-static-color="${color}"\\] \\{[^}]*--track-color: ${at(300)};`,
         ),
       );
       expect(sheet).toMatch(
         new RegExp(
-          `\\.react-aria-Meter\\[data-static-color="${color}"\\] \\.bar \\{\\s*background: ${at("0.17")};`,
+          `\\.react-aria-Meter\\[data-static-color="${color}"\\] \\.bar \\{\\s*background: ${at(300)};`,
         ),
       );
       for (const type of ["ProgressBar", "Meter"])
         expect(sheet).toMatch(
           new RegExp(
-            `\\.react-aria-${type}\\[data-static-color="${color}"\\] :is\\(\\.react-aria-Label, \\.value\\) \\{\\s*color: rgb\\(${rgb}\\);`,
+            `\\.react-aria-${type}\\[data-static-color="${color}"\\]\\s+:is\\(\\.react-aria-Label, \\.value\\) \\{\\s*color: var\\(--color-${color}\\);`,
           ),
         );
     }

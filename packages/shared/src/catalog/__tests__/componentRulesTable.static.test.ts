@@ -709,3 +709,34 @@ describe("ADR-297 G3 (e) — & 자신의 상태 분기 = 상태 트리 (3c)", ()
     expect(registered.filter((r) => !offenders.includes(r))).toEqual([]);
   });
 });
+
+/**
+ * static 색 (`staticColor` white · black) 은 상수 토큰이다 — S2 `transparent-overlay-N` 의 α 는
+ * `{color.static-white-N}` · `{color.static-black-N}`, 불투명은 `{color.white}` · `{color.black}`. rule 에 α 를
+ * 다시 적지 않는다 (2026-12-05 — 같은 α 표가 Button · ActionButton · Separator · Meter · 수동 ProgressBar.css
+ * 다섯 군데에 따로 있었다). 값과 설치본의 대조는 `d3S2Alignment.static.test.ts`.
+ */
+describe("static 색 = 상수 토큰", () => {
+  it("staticColor 가지에 hex · rgb() 리터럴 0 · 흑백 hex 리터럴 0", () => {
+    const offenders: string[] = [];
+    const check = (value: string, component: string, path: string[]) => {
+      const literal = /#[0-9a-f]{3,8}\b|rgba?\(/i.test(value);
+      if (
+        (literal && path.includes("staticColor")) ||
+        /^#(?:fff|ffffff|000|000000)$/i.test(value)
+      )
+        offenders.push(`${component} ${path.join(".")} = ${value}`);
+    };
+    const walk = (node: unknown, component: string, path: string[]) => {
+      if (typeof node === "string") return check(node, component, path);
+      if (!node || typeof node !== "object") return;
+      for (const [key, value] of Object.entries(node))
+        walk(value, component, [...path, key]);
+    };
+    for (const [component, rule] of Object.entries(
+      COMPONENT_RULES_TABLE as Record<string, unknown>,
+    ))
+      walk(rule, component, []);
+    expect(offenders).toEqual([]);
+  });
+});

@@ -26,6 +26,7 @@ import {
   parseBorderWidth,
   parsePxValue,
   parseShadow,
+  S2_STATIC_OVERLAY_ALPHA,
   snapBorderWidth,
 } from "../primitives";
 import {
@@ -2597,7 +2598,7 @@ const valueFillArc: SkiaPrimitiveDrawFn = ({
 
   // staticColor(over background, §2-F 2026-08-21): S2 1.8.0 `ProgressCircle` (2026-10-10) — track =
   //   static 색 0.17 (`transparent-overlay-300`) / indicator = 0.94 (`-900`). 사용자
-  //   style.backgroundColor/color 가 항상 우선. DOM ProgressCircle.tsx 동일 상수.
+  //   style.backgroundColor/color 가 항상 우선. α 는 DOM `ProgressCircle.tsx` 와 같은 `S2_STATIC_OVERLAY_ALPHA`.
   const staticArc =
     props.staticColor === "white"
       ? "#ffffff"
@@ -2607,9 +2608,13 @@ const valueFillArc: SkiaPrimitiveDrawFn = ({
   const trackColor =
     paint.backgroundColor ?? ("{color.neutral-subtle}" as TokenRef);
   const trackAlpha =
-    staticArc != null && style?.backgroundColor == null ? 0.17 : undefined;
+    staticArc != null && style?.backgroundColor == null
+      ? S2_STATIC_OVERLAY_ALPHA[300]
+      : undefined;
   const indicatorAlpha =
-    staticArc != null && style?.color == null ? 0.94 : undefined;
+    staticArc != null && style?.color == null
+      ? S2_STATIC_OVERLAY_ALPHA[900]
+      : undefined;
   const indicatorColor =
     (style?.color as string | undefined) ??
     staticArc ??

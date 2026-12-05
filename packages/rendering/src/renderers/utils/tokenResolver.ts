@@ -10,7 +10,10 @@ import type { TokenRef } from "../../types/token.types";
 import type { ColorValue } from "../../types/shape.types";
 import type { ShadowTokenRef } from "../../types/token.types";
 import { lightColors, darkColors } from "../../primitives/colors";
-import { SEMANTIC_CSS_VARS } from "../../primitives/colorAliases";
+import {
+  SEMANTIC_CSS_VARS,
+  STATIC_OVERLAY_TOKEN_KEYS,
+} from "../../primitives/colorAliases";
 import { spacing } from "../../primitives/spacing";
 import { typography } from "../../primitives/typography";
 import { radius } from "../../primitives/radius";
@@ -339,6 +342,10 @@ for (const token of Object.keys(SEMANTIC_CSS_VARS)) {
   target[`${token}-hover`] ??= `var(--${token}-hover)`;
   target[`${token}-pressed`] ??= `var(--${token}-pressed)`;
 }
+
+/** static 색 overlay 상수 (`S2_STATIC_OVERLAY_ALPHA`) — 변수는 테마 resolver 가 싣는다 (`overlay-backdrop` 과 같다). */
+for (const key of STATIC_OVERLAY_TOKEN_KEYS)
+  COLOR_TOKEN_TO_CSS[key] = `var(--${key})`;
 
 /**
  * `{color.<name>}` 의 CSS 값 — 생성 CSS (`tokenToCSSVar`) · DOM 인라인 (shared `colorTokenToCss`) ·

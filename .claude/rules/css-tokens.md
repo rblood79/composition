@@ -236,6 +236,7 @@ Spec TokenRef: {color.primary}, {color.secondary}, {color.tertiary},
 | `{color.border}` · `-hover` · `-disabled`                 | `--border` · `--border-hover` · `--border-disabled`    | 테두리                                                                                        |
 | `{color.transparent}`                                     | `transparent`                                          | 투명                                                                                          |
 | `{color.white}` · `{color.black}`                         | `--color-white` · `--color-black`                      | 팔레트 상수 (테마가 덮지 않는다)                                                              |
+| `{color.static-white-<N>}` · `{color.static-black-<N>}`   | `--static-white-<N>` · `--static-black-<N>`            | static 색 위 overlay — S2 `transparent-overlay-N` (α 표 = `S2_STATIC_OVERLAY_ALPHA` 하나)     |
 
 ### Named Color (글로벌 시맨틱 없는 색상)
 

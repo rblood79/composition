@@ -250,7 +250,7 @@ describe("Style Panel catalog color values", () => {
       // (ADR-297 3h #9: S2 static primary = `transparent-overlay-800` of the static color, `auto` text,
       //  no fill border — accent has no S2 static branch)
       expect(readColorValues("button-1")).toEqual({
-        backgroundColor: "rgba(0, 0, 0, 0.85)",
+        backgroundColor: lightColors["static-black-800"],
         borderColor: "#00000000",
         color: "#ffffff",
       });
@@ -306,7 +306,7 @@ describe("Style Panel catalog color values", () => {
       appearance.rerender({ id: record("button-static") });
       typography.rerender({ id: record("button-static") });
       expect(appearance.result.current?.backgroundColor).toBe(
-        "rgba(0, 0, 0, 0.85)",
+        lightColors["static-black-800"],
       );
       expect(typography.result.current?.color).toBe("#ffffff");
 

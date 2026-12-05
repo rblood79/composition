@@ -79,9 +79,12 @@ import {
   em,
   ofHeight,
   resolveToken,
+  S2_STATIC_OVERLAY_ALPHA,
   scaled,
   scaledLengthRef,
+  staticOverlayToken,
   tokenToCSSVar,
+  type StaticOverlayStep,
 } from "@composition/rendering";
 
 // S2 Menu/Picker: hover로 이동한 focus와 키보드 focus의 공통 배경.
@@ -547,20 +550,13 @@ const BUTTON_INLINE_ROOT_BOX = {
  *   disabled 바탕 100 · 글자 400 · outline 테두리 primary 800 → 900 · secondary 300 → 400. primary 글자 `auto` =
  *   바탕 반대색. accent · negative fill 기본색은 유지하고 outline·disabled 공통 static 가지를 적용한다. premium · genai 는 `gradientButtonPaint`.
  */
-const S2_OVERLAY_ALPHA = {
-  100: 0.11,
-  200: 0.14,
-  300: 0.17,
-  400: 0.21,
-  800: 0.85,
-  900: 0.94,
-} as const;
+// (α 표는 rendering `S2_STATIC_OVERLAY_ALPHA` 하나 — 여기는 그 상수 토큰 `{color.static-<tone>-<N>}` 을 참조한다.)
 type StaticTone = "white" | "black";
-const overlay = (tone: StaticTone, step: keyof typeof S2_OVERLAY_ALPHA) =>
-  `rgba(${tone === "white" ? "255, 255, 255" : "0, 0, 0"}, ${S2_OVERLAY_ALPHA[step]})`;
-const opaque = (tone: StaticTone) => (tone === "white" ? "#ffffff" : "#000000");
+const overlay = staticOverlayToken;
+const opaque = (tone: StaticTone) =>
+  tone === "white" ? "{color.white}" : "{color.black}";
 const opposite = (tone: StaticTone) =>
-  tone === "white" ? "#000000" : "#ffffff";
+  opaque(tone === "white" ? "black" : "white");
 const TRANSPARENT = "{color.transparent}";
 const OUTLINE_HOVER_FILL = "{color.neutral-surface}";
 
@@ -582,7 +578,7 @@ interface ButtonPaintSpec {
 }
 
 function buttonStaticPaint(spec: ButtonPaintSpec, tone: StaticTone) {
-  const ov = (step: keyof typeof S2_OVERLAY_ALPHA) => overlay(tone, step);
+  const ov = (step: StaticOverlayStep) => overlay(tone, step);
   const [rest, hover] =
     spec.static === "primary"
       ? [ov(800), ov(900)]
@@ -743,7 +739,7 @@ function gradientButtonPaint(
   const hover = gradient(spec.hover);
   const staticTone = (tone: StaticTone) => ({
     background: overlay(tone, 100),
-    color: { default: "#ffffff", isDisabled: overlay(tone, 400) },
+    color: { default: "{color.white}", isDisabled: overlay(tone, 400) },
   });
   return {
     paint: {
@@ -1017,15 +1013,12 @@ const actionRest = (color: string) => ({
   default: color,
   isQuiet: "{color.transparent}",
 });
-const actionStaticBackground = (channels: string) => {
-  const rest = `rgb(${channels} / 0.11)`;
+const actionStaticBackground = (tone: StaticTone) => {
+  const rest = overlay(tone, 100);
   return {
-    ...actionActive(rest, `rgb(${channels} / 0.14)`),
-    isQuiet: actionActive("{color.transparent}", `rgb(${channels} / 0.14)`),
-    isSelected: actionActive(
-      `rgb(${channels} / 0.85)`,
-      `rgb(${channels} / 0.94)`,
-    ),
+    ...actionActive(rest, overlay(tone, 200)),
+    isQuiet: actionActive("{color.transparent}", overlay(tone, 200)),
+    isSelected: actionActive(overlay(tone, 800), overlay(tone, 900)),
     isDisabled: actionRest(rest),
   };
 };
@@ -1045,8 +1038,8 @@ const ACTION_BUTTON_PAINT = {
     },
     isDisabled: actionRest("{color.neutral-surface}"),
     staticColor: {
-      black: actionStaticBackground("0 0 0"),
-      white: actionStaticBackground("255 255 255"),
+      black: actionStaticBackground("black"),
+      white: actionStaticBackground("white"),
     },
   },
   color: {
@@ -1058,14 +1051,14 @@ const ACTION_BUTTON_PAINT = {
     isDisabled: "{color.disabled-content}",
     staticColor: {
       black: {
-        default: "#000000",
-        isSelected: "#ffffff",
-        isDisabled: "rgb(0 0 0 / 0.21)",
+        default: "{color.black}",
+        isSelected: "{color.white}",
+        isDisabled: overlay("black", 400),
       },
       white: {
-        default: "#ffffff",
-        isSelected: "#000000",
-        isDisabled: "rgb(255 255 255 / 0.21)",
+        default: "{color.white}",
+        isSelected: "{color.black}",
+        isDisabled: overlay("white", 400),
       },
     },
   },
@@ -1077,8 +1070,8 @@ const ACTION_FOCUS_RING_STATE = {
     isFocusVisible: {
       default: "var(--focus-ring-width) solid var(--focus-ring)",
       staticColor: {
-        black: "var(--focus-ring-width) solid #000000",
-        white: "var(--focus-ring-width) solid #ffffff",
+        black: "var(--focus-ring-width) solid var(--color-black)",
+        white: "var(--focus-ring-width) solid var(--color-white)",
       },
     },
   },
@@ -8272,14 +8265,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             isDisabled: "{color.disabled-content}",
             staticColor: {
               black: {
-                default: "#000000",
-                isHovered: "#000000",
-                isPressed: "#000000",
+                default: "{color.black}",
+                isHovered: "{color.black}",
+                isPressed: "{color.black}",
               },
               white: {
-                default: "#ffffff",
-                isHovered: "#ffffff",
-                isPressed: "#ffffff",
+                default: "{color.white}",
+                isHovered: "{color.white}",
+                isPressed: "{color.white}",
               },
             },
           },
@@ -8402,14 +8395,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             isHovered: "{color.accent-content-hover}",
             staticColor: {
               black: {
-                default: "#000000",
-                isHovered: "#000000",
-                isPressed: "#000000",
+                default: "{color.black}",
+                isHovered: "{color.black}",
+                isPressed: "{color.black}",
               },
               white: {
-                default: "#ffffff",
-                isHovered: "#ffffff",
-                isPressed: "#ffffff",
+                default: "{color.white}",
+                isHovered: "{color.white}",
+                isPressed: "{color.white}",
               },
             },
           },
@@ -8443,14 +8436,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             isHovered: "{color.accent-content}",
             staticColor: {
               black: {
-                default: "#000000",
-                isHovered: "#000000",
-                isPressed: "#000000",
+                default: "{color.black}",
+                isHovered: "{color.black}",
+                isPressed: "{color.black}",
               },
               white: {
-                default: "#ffffff",
-                isHovered: "#ffffff",
-                isPressed: "#ffffff",
+                default: "{color.white}",
+                isHovered: "{color.white}",
+                isPressed: "{color.white}",
               },
             },
           },
@@ -9511,14 +9504,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             default: "{color.neutral}",
             staticColor: {
               black: {
-                default: "#000000",
-                isHovered: "#000000",
-                isPressed: "#000000",
+                default: "{color.black}",
+                isHovered: "{color.black}",
+                isPressed: "{color.black}",
               },
               white: {
-                default: "#ffffff",
-                isHovered: "#ffffff",
-                isPressed: "#ffffff",
+                default: "{color.white}",
+                isHovered: "{color.white}",
+                isPressed: "{color.white}",
               },
             },
           },
@@ -9547,14 +9540,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             default: "{color.neutral}",
             staticColor: {
               black: {
-                default: "#000000",
-                isHovered: "#000000",
-                isPressed: "#000000",
+                default: "{color.black}",
+                isHovered: "{color.black}",
+                isPressed: "{color.black}",
               },
               white: {
-                default: "#ffffff",
-                isHovered: "#ffffff",
-                isPressed: "#ffffff",
+                default: "{color.white}",
+                isHovered: "{color.white}",
+                isPressed: "{color.white}",
               },
             },
           },
@@ -9584,14 +9577,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             default: "{color.neutral}",
             staticColor: {
               black: {
-                default: "#000000",
-                isHovered: "#000000",
-                isPressed: "#000000",
+                default: "{color.black}",
+                isHovered: "{color.black}",
+                isPressed: "{color.black}",
               },
               white: {
-                default: "#ffffff",
-                isHovered: "#ffffff",
-                isPressed: "#ffffff",
+                default: "{color.white}",
+                isHovered: "{color.white}",
+                isPressed: "{color.white}",
               },
             },
           },
@@ -9621,14 +9614,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             default: "{color.neutral}",
             staticColor: {
               black: {
-                default: "#000000",
-                isHovered: "#000000",
-                isPressed: "#000000",
+                default: "{color.black}",
+                isHovered: "{color.black}",
+                isPressed: "{color.black}",
               },
               white: {
-                default: "#ffffff",
-                isHovered: "#ffffff",
-                isPressed: "#ffffff",
+                default: "{color.white}",
+                isHovered: "{color.white}",
+                isPressed: "{color.white}",
               },
             },
           },
@@ -9837,14 +9830,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             isPressed: "{color.informative-visual}",
             staticColor: {
               black: {
-                default: "#000000",
-                isHovered: "#000000",
-                isPressed: "#000000",
+                default: "{color.black}",
+                isHovered: "{color.black}",
+                isPressed: "{color.black}",
               },
               white: {
-                default: "#ffffff",
-                isHovered: "#ffffff",
-                isPressed: "#ffffff",
+                default: "{color.white}",
+                isHovered: "{color.white}",
+                isPressed: "{color.white}",
               },
             },
           },
@@ -9852,21 +9845,21 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             default: "{color.neutral}",
             staticColor: {
               black: {
-                default: "#ffffff",
-                isHovered: "#ffffff",
-                isPressed: "#ffffff",
+                default: "{color.white}",
+                isHovered: "{color.white}",
+                isPressed: "{color.white}",
               },
               white: {
-                default: "#000000",
-                isHovered: "#000000",
-                isPressed: "#000000",
+                default: "{color.black}",
+                isHovered: "{color.black}",
+                isPressed: "{color.black}",
               },
             },
           },
         },
 
         // (A static color fills at S2 `transparent-overlay-900` — 0.94.)
-        staticAlpha: 0.94,
+        staticAlpha: S2_STATIC_OVERLAY_ALPHA[900],
       },
       positive: {
         paint: {
@@ -9876,14 +9869,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             isPressed: "{color.positive-visual}",
             staticColor: {
               black: {
-                default: "#000000",
-                isHovered: "#000000",
-                isPressed: "#000000",
+                default: "{color.black}",
+                isHovered: "{color.black}",
+                isPressed: "{color.black}",
               },
               white: {
-                default: "#ffffff",
-                isHovered: "#ffffff",
-                isPressed: "#ffffff",
+                default: "{color.white}",
+                isHovered: "{color.white}",
+                isPressed: "{color.white}",
               },
             },
           },
@@ -9891,21 +9884,21 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             default: "{color.neutral}",
             staticColor: {
               black: {
-                default: "#ffffff",
-                isHovered: "#ffffff",
-                isPressed: "#ffffff",
+                default: "{color.white}",
+                isHovered: "{color.white}",
+                isPressed: "{color.white}",
               },
               white: {
-                default: "#000000",
-                isHovered: "#000000",
-                isPressed: "#000000",
+                default: "{color.black}",
+                isHovered: "{color.black}",
+                isPressed: "{color.black}",
               },
             },
           },
         },
 
         // (A static color fills at S2 `transparent-overlay-900` — 0.94.)
-        staticAlpha: 0.94,
+        staticAlpha: S2_STATIC_OVERLAY_ALPHA[900],
       },
       // S2 1.8.0 값 정렬 (2026-10-10): warning → notice.
       notice: {
@@ -9916,14 +9909,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             isPressed: "{color.notice-visual}",
             staticColor: {
               black: {
-                default: "#000000",
-                isHovered: "#000000",
-                isPressed: "#000000",
+                default: "{color.black}",
+                isHovered: "{color.black}",
+                isPressed: "{color.black}",
               },
               white: {
-                default: "#ffffff",
-                isHovered: "#ffffff",
-                isPressed: "#ffffff",
+                default: "{color.white}",
+                isHovered: "{color.white}",
+                isPressed: "{color.white}",
               },
             },
           },
@@ -9931,21 +9924,21 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             default: "{color.neutral}",
             staticColor: {
               black: {
-                default: "#ffffff",
-                isHovered: "#ffffff",
-                isPressed: "#ffffff",
+                default: "{color.white}",
+                isHovered: "{color.white}",
+                isPressed: "{color.white}",
               },
               white: {
-                default: "#000000",
-                isHovered: "#000000",
-                isPressed: "#000000",
+                default: "{color.black}",
+                isHovered: "{color.black}",
+                isPressed: "{color.black}",
               },
             },
           },
         },
 
         // (A static color fills at S2 `transparent-overlay-900` — 0.94.)
-        staticAlpha: 0.94,
+        staticAlpha: S2_STATIC_OVERLAY_ALPHA[900],
       },
       // S2 1.8.0 값 정렬 (2026-10-10): critical → negative.
       negative: {
@@ -9956,14 +9949,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             isPressed: "{color.negative-visual}",
             staticColor: {
               black: {
-                default: "#000000",
-                isHovered: "#000000",
-                isPressed: "#000000",
+                default: "{color.black}",
+                isHovered: "{color.black}",
+                isPressed: "{color.black}",
               },
               white: {
-                default: "#ffffff",
-                isHovered: "#ffffff",
-                isPressed: "#ffffff",
+                default: "{color.white}",
+                isHovered: "{color.white}",
+                isPressed: "{color.white}",
               },
             },
           },
@@ -9971,21 +9964,21 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             default: "{color.neutral}",
             staticColor: {
               black: {
-                default: "#ffffff",
-                isHovered: "#ffffff",
-                isPressed: "#ffffff",
+                default: "{color.white}",
+                isHovered: "{color.white}",
+                isPressed: "{color.white}",
               },
               white: {
-                default: "#000000",
-                isHovered: "#000000",
-                isPressed: "#000000",
+                default: "{color.black}",
+                isHovered: "{color.black}",
+                isPressed: "{color.black}",
               },
             },
           },
         },
 
         // (A static color fills at S2 `transparent-overlay-900` — 0.94.)
-        staticAlpha: 0.94,
+        staticAlpha: S2_STATIC_OVERLAY_ALPHA[900],
       },
     },
     // ADR-256 후속 11: the track's corners (the DOM fill is clipped by the rounded `.bar`; the Canvas
@@ -10012,14 +10005,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             isPressed: "{color.neutral-subtle}",
             staticColor: {
               black: {
-                default: "#000000",
-                isHovered: "#000000",
-                isPressed: "#000000",
+                default: "{color.black}",
+                isHovered: "{color.black}",
+                isPressed: "{color.black}",
               },
               white: {
-                default: "#ffffff",
-                isHovered: "#ffffff",
-                isPressed: "#ffffff",
+                default: "{color.white}",
+                isHovered: "{color.white}",
+                isPressed: "{color.white}",
               },
             },
           },
@@ -10027,14 +10020,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             default: "{color.neutral}",
             staticColor: {
               black: {
-                default: "#000000",
-                isHovered: "#000000",
-                isPressed: "#000000",
+                default: "{color.black}",
+                isHovered: "{color.black}",
+                isPressed: "{color.black}",
               },
               white: {
-                default: "#ffffff",
-                isHovered: "#ffffff",
-                isPressed: "#ffffff",
+                default: "{color.white}",
+                isHovered: "{color.white}",
+                isPressed: "{color.white}",
               },
             },
           },
@@ -10043,7 +10036,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         // (A value-fill track: a static color paints it at S2 `transparent-overlay-300` — 0.17.)
         fillBar: "{color.informative}",
 
-        staticAlpha: 0.17,
+        staticAlpha: S2_STATIC_OVERLAY_ALPHA[300],
       },
       positive: {
         paint: {
@@ -10053,14 +10046,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             isPressed: "{color.neutral-subtle}",
             staticColor: {
               black: {
-                default: "#000000",
-                isHovered: "#000000",
-                isPressed: "#000000",
+                default: "{color.black}",
+                isHovered: "{color.black}",
+                isPressed: "{color.black}",
               },
               white: {
-                default: "#ffffff",
-                isHovered: "#ffffff",
-                isPressed: "#ffffff",
+                default: "{color.white}",
+                isHovered: "{color.white}",
+                isPressed: "{color.white}",
               },
             },
           },
@@ -10068,14 +10061,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             default: "{color.neutral}",
             staticColor: {
               black: {
-                default: "#000000",
-                isHovered: "#000000",
-                isPressed: "#000000",
+                default: "{color.black}",
+                isHovered: "{color.black}",
+                isPressed: "{color.black}",
               },
               white: {
-                default: "#ffffff",
-                isHovered: "#ffffff",
-                isPressed: "#ffffff",
+                default: "{color.white}",
+                isHovered: "{color.white}",
+                isPressed: "{color.white}",
               },
             },
           },
@@ -10084,7 +10077,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         // (A value-fill track: a static color paints it at S2 `transparent-overlay-300` — 0.17.)
         fillBar: "{color.positive}",
 
-        staticAlpha: 0.17,
+        staticAlpha: S2_STATIC_OVERLAY_ALPHA[300],
       },
       // S2 1.8.0 값 정렬 (2026-10-10): warning → notice.
       notice: {
@@ -10095,14 +10088,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             isPressed: "{color.neutral-subtle}",
             staticColor: {
               black: {
-                default: "#000000",
-                isHovered: "#000000",
-                isPressed: "#000000",
+                default: "{color.black}",
+                isHovered: "{color.black}",
+                isPressed: "{color.black}",
               },
               white: {
-                default: "#ffffff",
-                isHovered: "#ffffff",
-                isPressed: "#ffffff",
+                default: "{color.white}",
+                isHovered: "{color.white}",
+                isPressed: "{color.white}",
               },
             },
           },
@@ -10110,14 +10103,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             default: "{color.neutral}",
             staticColor: {
               black: {
-                default: "#000000",
-                isHovered: "#000000",
-                isPressed: "#000000",
+                default: "{color.black}",
+                isHovered: "{color.black}",
+                isPressed: "{color.black}",
               },
               white: {
-                default: "#ffffff",
-                isHovered: "#ffffff",
-                isPressed: "#ffffff",
+                default: "{color.white}",
+                isHovered: "{color.white}",
+                isPressed: "{color.white}",
               },
             },
           },
@@ -10126,7 +10119,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         // (A value-fill track: a static color paints it at S2 `transparent-overlay-300` — 0.17.)
         fillBar: "{color.notice}",
 
-        staticAlpha: 0.17,
+        staticAlpha: S2_STATIC_OVERLAY_ALPHA[300],
       },
       // S2 1.8.0 값 정렬 (2026-10-10): critical → negative.
       negative: {
@@ -10137,14 +10130,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             isPressed: "{color.neutral-subtle}",
             staticColor: {
               black: {
-                default: "#000000",
-                isHovered: "#000000",
-                isPressed: "#000000",
+                default: "{color.black}",
+                isHovered: "{color.black}",
+                isPressed: "{color.black}",
               },
               white: {
-                default: "#ffffff",
-                isHovered: "#ffffff",
-                isPressed: "#ffffff",
+                default: "{color.white}",
+                isHovered: "{color.white}",
+                isPressed: "{color.white}",
               },
             },
           },
@@ -10152,14 +10145,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             default: "{color.neutral}",
             staticColor: {
               black: {
-                default: "#000000",
-                isHovered: "#000000",
-                isPressed: "#000000",
+                default: "{color.black}",
+                isHovered: "{color.black}",
+                isPressed: "{color.black}",
               },
               white: {
-                default: "#ffffff",
-                isHovered: "#ffffff",
-                isPressed: "#ffffff",
+                default: "{color.white}",
+                isHovered: "{color.white}",
+                isPressed: "{color.white}",
               },
             },
           },
@@ -10168,7 +10161,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         // (A value-fill track: a static color paints it at S2 `transparent-overlay-300` — 0.17.)
         fillBar: "{color.negative}",
 
-        staticAlpha: 0.17,
+        staticAlpha: S2_STATIC_OVERLAY_ALPHA[300],
       },
     },
     // ADR-256 후속 11: the corners of the ProgressBar · Meter sheet's `.bar` · `.fill` (per size).
@@ -10204,14 +10197,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             default: "{color.neutral-subdued}",
             staticColor: {
               black: {
-                default: "#000000",
-                isHovered: "#000000",
-                isPressed: "#000000",
+                default: "{color.black}",
+                isHovered: "{color.black}",
+                isPressed: "{color.black}",
               },
               white: {
-                default: "#ffffff",
-                isHovered: "#ffffff",
-                isPressed: "#ffffff",
+                default: "{color.white}",
+                isHovered: "{color.white}",
+                isPressed: "{color.white}",
               },
             },
           },
@@ -10240,14 +10233,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             default: "{color.neutral-subdued}",
             staticColor: {
               black: {
-                default: "#000000",
-                isHovered: "#000000",
-                isPressed: "#000000",
+                default: "{color.black}",
+                isHovered: "{color.black}",
+                isPressed: "{color.black}",
               },
               white: {
-                default: "#ffffff",
-                isHovered: "#ffffff",
-                isPressed: "#ffffff",
+                default: "{color.white}",
+                isHovered: "{color.white}",
+                isPressed: "{color.white}",
               },
             },
           },
@@ -10277,14 +10270,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             default: "{color.neutral-subdued}",
             staticColor: {
               black: {
-                default: "#000000",
-                isHovered: "#000000",
-                isPressed: "#000000",
+                default: "{color.black}",
+                isHovered: "{color.black}",
+                isPressed: "{color.black}",
               },
               white: {
-                default: "#ffffff",
-                isHovered: "#ffffff",
-                isPressed: "#ffffff",
+                default: "{color.white}",
+                isHovered: "{color.white}",
+                isPressed: "{color.white}",
               },
             },
           },
@@ -10314,14 +10307,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             default: "{color.neutral-subdued}",
             staticColor: {
               black: {
-                default: "#000000",
-                isHovered: "#000000",
-                isPressed: "#000000",
+                default: "{color.black}",
+                isHovered: "{color.black}",
+                isPressed: "{color.black}",
               },
               white: {
-                default: "#ffffff",
-                isHovered: "#ffffff",
-                isPressed: "#ffffff",
+                default: "{color.white}",
+                isHovered: "{color.white}",
+                isPressed: "{color.white}",
               },
             },
           },
@@ -10922,14 +10915,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             default: "{color.neutral}",
             staticColor: {
               black: {
-                default: "#000000",
-                isHovered: "#000000",
-                isPressed: "#000000",
+                default: "{color.black}",
+                isHovered: "{color.black}",
+                isPressed: "{color.black}",
               },
               white: {
-                default: "#ffffff",
-                isHovered: "#ffffff",
-                isPressed: "#ffffff",
+                default: "{color.white}",
+                isHovered: "{color.white}",
+                isPressed: "{color.white}",
               },
             },
           },
@@ -11159,14 +11152,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             isPressed: "{color.accent-subtle}",
             staticColor: {
               black: {
-                default: "#000000",
-                isHovered: "#000000",
-                isPressed: "#000000",
+                default: "{color.black}",
+                isHovered: "{color.black}",
+                isPressed: "{color.black}",
               },
               white: {
-                default: "#ffffff",
-                isHovered: "#ffffff",
-                isPressed: "#ffffff",
+                default: "{color.white}",
+                isHovered: "{color.white}",
+                isPressed: "{color.white}",
               },
             },
           },
@@ -11174,14 +11167,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             default: "{color.neutral}",
             staticColor: {
               black: {
-                default: "#000000",
-                isHovered: "#000000",
-                isPressed: "#000000",
+                default: "{color.black}",
+                isHovered: "{color.black}",
+                isPressed: "{color.black}",
               },
               white: {
-                default: "#ffffff",
-                isHovered: "#ffffff",
-                isPressed: "#ffffff",
+                default: "{color.white}",
+                isHovered: "{color.white}",
+                isPressed: "{color.white}",
               },
             },
           },
@@ -11190,7 +11183,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         // (A value-fill track: a static color paints it at S2 `transparent-overlay-300` — 0.17.)
         fillBar: "{color.accent-content}",
 
-        staticAlpha: 0.17,
+        staticAlpha: S2_STATIC_OVERLAY_ALPHA[300],
       },
     },
     // ADR-256 후속 11: the corners of the ProgressBar · Meter sheet's `.bar` · `.fill` (per size).
@@ -11213,14 +11206,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             isPressed: "{color.accent-content}",
             staticColor: {
               black: {
-                default: "#000000",
-                isHovered: "#000000",
-                isPressed: "#000000",
+                default: "{color.black}",
+                isHovered: "{color.black}",
+                isPressed: "{color.black}",
               },
               white: {
-                default: "#ffffff",
-                isHovered: "#ffffff",
-                isPressed: "#ffffff",
+                default: "{color.white}",
+                isHovered: "{color.white}",
+                isPressed: "{color.white}",
               },
             },
           },
@@ -11228,21 +11221,21 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             default: "{color.neutral}",
             staticColor: {
               black: {
-                default: "#ffffff",
-                isHovered: "#ffffff",
-                isPressed: "#ffffff",
+                default: "{color.white}",
+                isHovered: "{color.white}",
+                isPressed: "{color.white}",
               },
               white: {
-                default: "#000000",
-                isHovered: "#000000",
-                isPressed: "#000000",
+                default: "{color.black}",
+                isHovered: "{color.black}",
+                isPressed: "{color.black}",
               },
             },
           },
         },
 
         // (A static color fills at S2 `transparent-overlay-900` — 0.94.)
-        staticAlpha: 0.94,
+        staticAlpha: S2_STATIC_OVERLAY_ALPHA[900],
       },
     },
     // ADR-256 후속 11: the corners of the ProgressBar · Meter sheet's `.bar` · `.fill` (per size).
@@ -11283,14 +11276,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             default: "{color.neutral-subdued}",
             staticColor: {
               black: {
-                default: "#000000",
-                isHovered: "#000000",
-                isPressed: "#000000",
+                default: "{color.black}",
+                isHovered: "{color.black}",
+                isPressed: "{color.black}",
               },
               white: {
-                default: "#ffffff",
-                isHovered: "#ffffff",
-                isPressed: "#ffffff",
+                default: "{color.white}",
+                isHovered: "{color.white}",
+                isPressed: "{color.white}",
               },
             },
           },
@@ -11312,14 +11305,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             isPressed: "{color.neutral-subtle}",
             staticColor: {
               black: {
-                default: "#000000",
-                isHovered: "#000000",
-                isPressed: "#000000",
+                default: "{color.black}",
+                isHovered: "{color.black}",
+                isPressed: "{color.black}",
               },
               white: {
-                default: "#ffffff",
-                isHovered: "#ffffff",
-                isPressed: "#ffffff",
+                default: "{color.white}",
+                isHovered: "{color.white}",
+                isPressed: "{color.white}",
               },
             },
           },
@@ -11327,14 +11320,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             default: "{color.neutral}",
             staticColor: {
               black: {
-                default: "#ffffff",
-                isHovered: "#ffffff",
-                isPressed: "#ffffff",
+                default: "{color.white}",
+                isHovered: "{color.white}",
+                isPressed: "{color.white}",
               },
               white: {
-                default: "#000000",
-                isHovered: "#000000",
-                isPressed: "#000000",
+                default: "{color.black}",
+                isHovered: "{color.black}",
+                isPressed: "{color.black}",
               },
             },
           },
@@ -12049,12 +12042,12 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             size: { L: "{color.neutral-content}" },
             staticColor: {
               white: {
-                default: "rgba(255, 255, 255, 0.14)",
-                size: { L: "rgba(255, 255, 255, 0.85)" },
+                default: overlay("white", 200),
+                size: { L: overlay("white", 800) },
               },
               black: {
-                default: "rgba(0, 0, 0, 0.14)",
-                size: { L: "rgba(0, 0, 0, 0.85)" },
+                default: overlay("black", 200),
+                size: { L: overlay("black", 800) },
               },
             },
           },
@@ -15886,14 +15879,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             default: "{color.neutral}",
             staticColor: {
               black: {
-                default: "#000000",
-                isHovered: "#000000",
-                isPressed: "#000000",
+                default: "{color.black}",
+                isHovered: "{color.black}",
+                isPressed: "{color.black}",
               },
               white: {
-                default: "#ffffff",
-                isHovered: "#ffffff",
-                isPressed: "#ffffff",
+                default: "{color.white}",
+                isHovered: "{color.white}",
+                isPressed: "{color.white}",
               },
             },
           },

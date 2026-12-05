@@ -211,7 +211,9 @@ it.each(cases)(
       const color = painted.box!.fillColor!;
       for (let channel = 0; channel < 3; channel++)
         expect(color[channel] * 255).toBeCloseTo(rgba[channel], 1);
-      expect(color[3]).toBeCloseTo(rgba[3] ?? 1, 3);
+      // (α 는 8 bit 로 대조 — static overlay 는 8자리 hex 상수라 0.14 가 36/255 이고, Chrome 의 계산값
+      //  글자는 그 α 를 두 자리로 줄여 적는다)
+      expect(Math.round(color[3] * 255)).toBe(Math.round((rgba[3] ?? 1) * 255));
     } finally {
       canvas?.dispose();
       await act(async () => reactRoot.unmount());

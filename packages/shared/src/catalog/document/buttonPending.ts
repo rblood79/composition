@@ -15,6 +15,7 @@
  * must contrast with the fill it sits on): the indicator at full alpha, the track at S2's
  * `transparent-overlay-300` alpha.
  */
+import { S2_STATIC_OVERLAY_ALPHA } from "@composition/rendering";
 
 /** S2 `usePendingState`: the progress circle shows this long after `isPending` turns on. */
 export const CATALOG_BUTTON_PENDING_DELAY_MS = 1000;
@@ -27,7 +28,7 @@ export const CATALOG_BUTTON_PENDING_DIAMETER: Readonly<Record<string, number>> =
 export const CATALOG_BUTTON_PENDING_STROKE_WIDTH = 2;
 
 /** The track's alpha over the button (S2 `transparent-overlay-300`). */
-export const CATALOG_BUTTON_PENDING_TRACK_ALPHA = 0.17;
+export const CATALOG_BUTTON_PENDING_TRACK_ALPHA = S2_STATIC_OVERLAY_ALPHA[300];
 
 /** S2 `button.pending` (`@react-spectrum/s2` intl) in the languages the Builder ships. */
 export const CATALOG_BUTTON_PENDING_LABELS: Readonly<Record<string, string>> = {

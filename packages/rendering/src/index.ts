@@ -215,6 +215,10 @@ export {
   STATUS_FAMILIES,
   NAMED_HUE_FAMILIES,
   SEMANTIC_CSS_VARS,
+  S2_STATIC_OVERLAY_ALPHA,
+  STATIC_OVERLAY_TOKEN_KEYS,
+  staticOverlayToken,
+  type StaticOverlayStep,
   SPECTRUM_LADDERS,
   SPECTRUM_DEFAULT_LADDERS,
 } from "./primitives";

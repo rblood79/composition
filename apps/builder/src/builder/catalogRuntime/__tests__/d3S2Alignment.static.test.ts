@@ -36,6 +36,9 @@ import {
   TYPOGRAPHY_STEPS,
   type TokenRef,
   COLOR_ALIASES,
+  darkColors,
+  lightColors,
+  S2_STATIC_OVERLAY_ALPHA,
 } from "@composition/rendering";
 import { COMPONENT_RULES_TABLE } from "../../../../../../packages/shared/src/catalog/generated/componentRulesTable";
 import { CATALOG_SKELETON_LOOK } from "../../../../../../packages/shared/src/catalog/rule/skeletonLook";
@@ -2094,5 +2097,76 @@ describe("ADR-314 Skeleton loading look = S2 1.8.2", () => {
     expect(CATALOG_SKELETON_LOOK.statusLight).toBe(
       "{color.skeleton-status-light}",
     );
+  });
+});
+
+/**
+ * static 색 토큰 (2026-12-05) — S2 `transparent-overlay-N` 은 바탕에 따라 흰색 · 검정을 고르고 α 는 두 tone 모두
+ * `transparent-white-N` 의 것이다 (`style/tokens.ts` `generateOverlayColorScale`). 저장소는 그 α 를
+ * `S2_STATIC_OVERLAY_ALPHA` 한 표에 두고 `{color.static-white-N}` · `{color.static-black-N}` 상수 토큰과 Meter ·
+ * ProgressBar 의 `staticAlpha` 가 그 표를 읽는다. DOM 변수 `--static-*` 는 테마 resolver 가 다른 색과 같이 싣는다
+ * (`themeCssVarsCoverSkia.static.test.ts` · `themeColorParity.browser.test.ts` 가 모든 색 키를 본다).
+ */
+describe("static 색 토큰 = S2 `transparent-overlay-N` (설치본)", () => {
+  const theme = readFileSync(
+    resolve(
+      __dirname,
+      "../../../../node_modules/@react-spectrum/s2/style/dist/spectrum-theme.mjs",
+    ),
+    "utf8",
+  );
+  const s2Alpha = (step: number) =>
+    Number(
+      new RegExp(
+        `"transparent-white-${step}": "rgba\\(255, 255, 255, ([\\d.]+)\\)"`,
+      ).exec(theme)![1],
+    );
+  const steps = Object.keys(S2_STATIC_OVERLAY_ALPHA).map(Number);
+  const hex = (channel: string, alpha: number) =>
+    `#${channel.repeat(3)}${Math.round(alpha * 255)
+      .toString(16)
+      .padStart(2, "0")}`;
+
+  it("α 표 = 설치본 `transparent-white-N`", () => {
+    expect(steps).toEqual([100, 200, 300, 400, 800, 900]);
+    for (const step of steps)
+      expect([step, S2_STATIC_OVERLAY_ALPHA[step as 100]]).toEqual([
+        step,
+        s2Alpha(step),
+      ]);
+  });
+
+  it("토큰 값 — light · dark 같은 상수, 두 tone 같은 α", () => {
+    const colors = [lightColors, darkColors] as readonly Record<
+      string,
+      string
+    >[];
+    for (const step of steps) {
+      const alpha = S2_STATIC_OVERLAY_ALPHA[step as 100];
+      for (const map of colors) {
+        expect(map[`static-white-${step}`]).toBe(hex("ff", alpha));
+        expect(map[`static-black-${step}`]).toBe(hex("00", alpha));
+      }
+    }
+  });
+
+  it("Meter · ProgressBar 의 static 칠 α = track 300 · fill 900 (S2 `bar-utils.ts` · `Meter.tsx` · `ProgressBar.tsx`)", () => {
+    const alphas = (type: string) =>
+      Object.values(
+        (
+          COMPONENT_RULES_TABLE as unknown as Record<
+            string,
+            { variants: Record<string, { staticAlpha?: number }> }
+          >
+        )[type]!.variants,
+      ).map((variant) => variant.staticAlpha);
+    for (const type of ["MeterTrack", "ProgressBarTrack"])
+      expect(new Set(alphas(type))).toEqual(
+        new Set([S2_STATIC_OVERLAY_ALPHA[300]]),
+      );
+    for (const type of ["MeterFill", "ProgressBarFill"])
+      expect(new Set(alphas(type))).toEqual(
+        new Set([S2_STATIC_OVERLAY_ALPHA[900]]),
+      );
   });
 });

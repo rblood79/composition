@@ -20,6 +20,10 @@ export {
   STATUS_FAMILIES,
   NAMED_HUE_FAMILIES,
   SEMANTIC_CSS_VARS,
+  S2_STATIC_OVERLAY_ALPHA,
+  STATIC_OVERLAY_TOKEN_KEYS,
+  staticOverlayToken,
+  type StaticOverlayStep,
 } from "./colorAliases";
 export type {
   ColorAxis,

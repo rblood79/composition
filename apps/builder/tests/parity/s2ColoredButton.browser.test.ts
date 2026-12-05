@@ -43,7 +43,13 @@ const fills = {
 const rgb = (value: string) => {
   if (value === "transparent") return "rgba(0, 0, 0, 0)";
   if (value.startsWith("rgba")) return value;
-  return `rgb(${[1, 3, 5].map((i) => parseInt(value.slice(i, i + 2), 16)).join(", ")})`;
+  const channels = [1, 3, 5]
+    .map((i) => parseInt(value.slice(i, i + 2), 16))
+    .join(", ");
+  // (8자리 hex — static overlay 상수: Chrome 은 α 를 두 자리로 적는다 — 0x1c → 0.11)
+  if (value.length === 9)
+    return `rgba(${channels}, ${Math.round((parseInt(value.slice(7, 9), 16) / 255) * 100) / 100})`;
+  return `rgb(${channels})`;
 };
 it.each(cases)(
   "$mode $variant $fillStyle $state static=$staticColor",

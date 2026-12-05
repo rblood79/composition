@@ -221,10 +221,10 @@ describe("ADR-256 후속 B — 진행 막대 · Slider · Swatch", () => {
     };
     expect(all("ProgressBarFill")[0]!.derivedProps?.staticColor).toBe("white");
     const fill = paint("ProgressBarFill");
-    expect(fill.backgroundColor).toBe("#ffffff");
+    expect(fill.backgroundColor).toBe("{color.white}");
     expect(fill.backgroundAlpha).toBeCloseTo(0.94);
     const track = paint("ProgressBarTrack");
-    expect(track.backgroundColor).toBe("#ffffff");
+    expect(track.backgroundColor).toBe("{color.white}");
     expect(track.backgroundAlpha).toBeCloseTo(0.17);
   });
 

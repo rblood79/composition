@@ -189,6 +189,18 @@ export const SPECTRUM_LIGHT_COLORS = {
   transparent: "transparent",
   white: "#ffffff",
   black: "#000000",
+  "static-white-100": "#ffffff1c",
+  "static-white-200": "#ffffff24",
+  "static-white-300": "#ffffff2b",
+  "static-white-400": "#ffffff36",
+  "static-white-800": "#ffffffd9",
+  "static-white-900": "#fffffff0",
+  "static-black-100": "#0000001c",
+  "static-black-200": "#00000024",
+  "static-black-300": "#0000002b",
+  "static-black-400": "#00000036",
+  "static-black-800": "#000000d9",
+  "static-black-900": "#000000f0",
 } as const;
 
 export const SPECTRUM_DARK_COLORS = {
@@ -378,6 +390,18 @@ export const SPECTRUM_DARK_COLORS = {
   transparent: "transparent",
   white: "#ffffff",
   black: "#000000",
+  "static-white-100": "#ffffff1c",
+  "static-white-200": "#ffffff24",
+  "static-white-300": "#ffffff2b",
+  "static-white-400": "#ffffff36",
+  "static-white-800": "#ffffffd9",
+  "static-white-900": "#fffffff0",
+  "static-black-100": "#0000001c",
+  "static-black-200": "#00000024",
+  "static-black-300": "#0000002b",
+  "static-black-400": "#00000036",
+  "static-black-800": "#000000d9",
+  "static-black-900": "#000000f0",
 } as const;
 
 /**

@@ -102,7 +102,7 @@
 }
 
 .react-aria-Button:where([data-variant="accent"][data-static-color="black"][data-disabled]) {
-  background: rgba(0, 0, 0, 0.11);
+  background: var(--static-black-100);
 }
 
 .react-aria-Button:where([data-variant="accent"][data-static-color="black"][data-fill-style="outline"]) {
@@ -110,15 +110,15 @@
 }
 
 .react-aria-Button:where([data-variant="accent"][data-static-color="black"][data-fill-style="outline"][data-hovered]) {
-  background: rgba(0, 0, 0, 0.11);
+  background: var(--static-black-100);
 }
 
 .react-aria-Button:where([data-variant="accent"][data-static-color="black"][data-fill-style="outline"][data-pressed]) {
-  background: rgba(0, 0, 0, 0.11);
+  background: var(--static-black-100);
 }
 
 .react-aria-Button:where([data-variant="accent"][data-static-color="black"][data-fill-style="outline"][data-focus-visible]) {
-  background: rgba(0, 0, 0, 0.11);
+  background: var(--static-black-100);
 }
 
 .react-aria-Button:where([data-variant="accent"][data-static-color="black"][data-fill-style="outline"][data-disabled]) {
@@ -142,7 +142,7 @@
 }
 
 .react-aria-Button:where([data-variant="accent"][data-static-color="white"][data-disabled]) {
-  background: rgba(255, 255, 255, 0.11);
+  background: var(--static-white-100);
 }
 
 .react-aria-Button:where([data-variant="accent"][data-static-color="white"][data-fill-style="outline"]) {
@@ -150,15 +150,15 @@
 }
 
 .react-aria-Button:where([data-variant="accent"][data-static-color="white"][data-fill-style="outline"][data-hovered]) {
-  background: rgba(255, 255, 255, 0.11);
+  background: var(--static-white-100);
 }
 
 .react-aria-Button:where([data-variant="accent"][data-static-color="white"][data-fill-style="outline"][data-pressed]) {
-  background: rgba(255, 255, 255, 0.11);
+  background: var(--static-white-100);
 }
 
 .react-aria-Button:where([data-variant="accent"][data-static-color="white"][data-fill-style="outline"][data-focus-visible]) {
-  background: rgba(255, 255, 255, 0.11);
+  background: var(--static-white-100);
 }
 
 .react-aria-Button:where([data-variant="accent"][data-static-color="white"][data-fill-style="outline"][data-disabled]) {
@@ -238,23 +238,23 @@
 }
 
 .react-aria-Button:where([data-variant="primary"][data-static-color="black"]) {
-  background: rgba(0, 0, 0, 0.85);
+  background: var(--static-black-800);
 }
 
 .react-aria-Button:where([data-variant="primary"][data-static-color="black"][data-hovered]) {
-  background: rgba(0, 0, 0, 0.94);
+  background: var(--static-black-900);
 }
 
 .react-aria-Button:where([data-variant="primary"][data-static-color="black"][data-pressed]) {
-  background: rgba(0, 0, 0, 0.94);
+  background: var(--static-black-900);
 }
 
 .react-aria-Button:where([data-variant="primary"][data-static-color="black"][data-focus-visible]) {
-  background: rgba(0, 0, 0, 0.94);
+  background: var(--static-black-900);
 }
 
 .react-aria-Button:where([data-variant="primary"][data-static-color="black"][data-disabled]) {
-  background: rgba(0, 0, 0, 0.11);
+  background: var(--static-black-100);
 }
 
 .react-aria-Button:where([data-variant="primary"][data-static-color="black"][data-fill-style="outline"]) {
@@ -262,15 +262,15 @@
 }
 
 .react-aria-Button:where([data-variant="primary"][data-static-color="black"][data-fill-style="outline"][data-hovered]) {
-  background: rgba(0, 0, 0, 0.11);
+  background: var(--static-black-100);
 }
 
 .react-aria-Button:where([data-variant="primary"][data-static-color="black"][data-fill-style="outline"][data-pressed]) {
-  background: rgba(0, 0, 0, 0.11);
+  background: var(--static-black-100);
 }
 
 .react-aria-Button:where([data-variant="primary"][data-static-color="black"][data-fill-style="outline"][data-focus-visible]) {
-  background: rgba(0, 0, 0, 0.11);
+  background: var(--static-black-100);
 }
 
 .react-aria-Button:where([data-variant="primary"][data-static-color="black"][data-fill-style="outline"][data-disabled]) {
@@ -278,23 +278,23 @@
 }
 
 .react-aria-Button:where([data-variant="primary"][data-static-color="white"]) {
-  background: rgba(255, 255, 255, 0.85);
+  background: var(--static-white-800);
 }
 
 .react-aria-Button:where([data-variant="primary"][data-static-color="white"][data-hovered]) {
-  background: rgba(255, 255, 255, 0.94);
+  background: var(--static-white-900);
 }
 
 .react-aria-Button:where([data-variant="primary"][data-static-color="white"][data-pressed]) {
-  background: rgba(255, 255, 255, 0.94);
+  background: var(--static-white-900);
 }
 
 .react-aria-Button:where([data-variant="primary"][data-static-color="white"][data-focus-visible]) {
-  background: rgba(255, 255, 255, 0.94);
+  background: var(--static-white-900);
 }
 
 .react-aria-Button:where([data-variant="primary"][data-static-color="white"][data-disabled]) {
-  background: rgba(255, 255, 255, 0.11);
+  background: var(--static-white-100);
 }
 
 .react-aria-Button:where([data-variant="primary"][data-static-color="white"][data-fill-style="outline"]) {
@@ -302,15 +302,15 @@
 }
 
 .react-aria-Button:where([data-variant="primary"][data-static-color="white"][data-fill-style="outline"][data-hovered]) {
-  background: rgba(255, 255, 255, 0.11);
+  background: var(--static-white-100);
 }
 
 .react-aria-Button:where([data-variant="primary"][data-static-color="white"][data-fill-style="outline"][data-pressed]) {
-  background: rgba(255, 255, 255, 0.11);
+  background: var(--static-white-100);
 }
 
 .react-aria-Button:where([data-variant="primary"][data-static-color="white"][data-fill-style="outline"][data-focus-visible]) {
-  background: rgba(255, 255, 255, 0.11);
+  background: var(--static-white-100);
 }
 
 .react-aria-Button:where([data-variant="primary"][data-static-color="white"][data-fill-style="outline"][data-disabled]) {
@@ -390,23 +390,23 @@
 }
 
 .react-aria-Button:where([data-variant="secondary"][data-static-color="black"]) {
-  background: rgba(0, 0, 0, 0.11);
+  background: var(--static-black-100);
 }
 
 .react-aria-Button:where([data-variant="secondary"][data-static-color="black"][data-hovered]) {
-  background: rgba(0, 0, 0, 0.14);
+  background: var(--static-black-200);
 }
 
 .react-aria-Button:where([data-variant="secondary"][data-static-color="black"][data-pressed]) {
-  background: rgba(0, 0, 0, 0.14);
+  background: var(--static-black-200);
 }
 
 .react-aria-Button:where([data-variant="secondary"][data-static-color="black"][data-focus-visible]) {
-  background: rgba(0, 0, 0, 0.14);
+  background: var(--static-black-200);
 }
 
 .react-aria-Button:where([data-variant="secondary"][data-static-color="black"][data-disabled]) {
-  background: rgba(0, 0, 0, 0.11);
+  background: var(--static-black-100);
 }
 
 .react-aria-Button:where([data-variant="secondary"][data-static-color="black"][data-fill-style="outline"]) {
@@ -414,15 +414,15 @@
 }
 
 .react-aria-Button:where([data-variant="secondary"][data-static-color="black"][data-fill-style="outline"][data-hovered]) {
-  background: rgba(0, 0, 0, 0.11);
+  background: var(--static-black-100);
 }
 
 .react-aria-Button:where([data-variant="secondary"][data-static-color="black"][data-fill-style="outline"][data-pressed]) {
-  background: rgba(0, 0, 0, 0.11);
+  background: var(--static-black-100);
 }
 
 .react-aria-Button:where([data-variant="secondary"][data-static-color="black"][data-fill-style="outline"][data-focus-visible]) {
-  background: rgba(0, 0, 0, 0.11);
+  background: var(--static-black-100);
 }
 
 .react-aria-Button:where([data-variant="secondary"][data-static-color="black"][data-fill-style="outline"][data-disabled]) {
@@ -430,23 +430,23 @@
 }
 
 .react-aria-Button:where([data-variant="secondary"][data-static-color="white"]) {
-  background: rgba(255, 255, 255, 0.11);
+  background: var(--static-white-100);
 }
 
 .react-aria-Button:where([data-variant="secondary"][data-static-color="white"][data-hovered]) {
-  background: rgba(255, 255, 255, 0.14);
+  background: var(--static-white-200);
 }
 
 .react-aria-Button:where([data-variant="secondary"][data-static-color="white"][data-pressed]) {
-  background: rgba(255, 255, 255, 0.14);
+  background: var(--static-white-200);
 }
 
 .react-aria-Button:where([data-variant="secondary"][data-static-color="white"][data-focus-visible]) {
-  background: rgba(255, 255, 255, 0.14);
+  background: var(--static-white-200);
 }
 
 .react-aria-Button:where([data-variant="secondary"][data-static-color="white"][data-disabled]) {
-  background: rgba(255, 255, 255, 0.11);
+  background: var(--static-white-100);
 }
 
 .react-aria-Button:where([data-variant="secondary"][data-static-color="white"][data-fill-style="outline"]) {
@@ -454,15 +454,15 @@
 }
 
 .react-aria-Button:where([data-variant="secondary"][data-static-color="white"][data-fill-style="outline"][data-hovered]) {
-  background: rgba(255, 255, 255, 0.11);
+  background: var(--static-white-100);
 }
 
 .react-aria-Button:where([data-variant="secondary"][data-static-color="white"][data-fill-style="outline"][data-pressed]) {
-  background: rgba(255, 255, 255, 0.11);
+  background: var(--static-white-100);
 }
 
 .react-aria-Button:where([data-variant="secondary"][data-static-color="white"][data-fill-style="outline"][data-focus-visible]) {
-  background: rgba(255, 255, 255, 0.11);
+  background: var(--static-white-100);
 }
 
 .react-aria-Button:where([data-variant="secondary"][data-static-color="white"][data-fill-style="outline"][data-disabled]) {
@@ -558,7 +558,7 @@
 }
 
 .react-aria-Button:where([data-variant="negative"][data-static-color="black"][data-disabled]) {
-  background: rgba(0, 0, 0, 0.11);
+  background: var(--static-black-100);
 }
 
 .react-aria-Button:where([data-variant="negative"][data-static-color="black"][data-fill-style="outline"]) {
@@ -566,15 +566,15 @@
 }
 
 .react-aria-Button:where([data-variant="negative"][data-static-color="black"][data-fill-style="outline"][data-hovered]) {
-  background: rgba(0, 0, 0, 0.11);
+  background: var(--static-black-100);
 }
 
 .react-aria-Button:where([data-variant="negative"][data-static-color="black"][data-fill-style="outline"][data-pressed]) {
-  background: rgba(0, 0, 0, 0.11);
+  background: var(--static-black-100);
 }
 
 .react-aria-Button:where([data-variant="negative"][data-static-color="black"][data-fill-style="outline"][data-focus-visible]) {
-  background: rgba(0, 0, 0, 0.11);
+  background: var(--static-black-100);
 }
 
 .react-aria-Button:where([data-variant="negative"][data-static-color="black"][data-fill-style="outline"][data-disabled]) {
@@ -598,7 +598,7 @@
 }
 
 .react-aria-Button:where([data-variant="negative"][data-static-color="white"][data-disabled]) {
-  background: rgba(255, 255, 255, 0.11);
+  background: var(--static-white-100);
 }
 
 .react-aria-Button:where([data-variant="negative"][data-static-color="white"][data-fill-style="outline"]) {
@@ -606,15 +606,15 @@
 }
 
 .react-aria-Button:where([data-variant="negative"][data-static-color="white"][data-fill-style="outline"][data-hovered]) {
-  background: rgba(255, 255, 255, 0.11);
+  background: var(--static-white-100);
 }
 
 .react-aria-Button:where([data-variant="negative"][data-static-color="white"][data-fill-style="outline"][data-pressed]) {
-  background: rgba(255, 255, 255, 0.11);
+  background: var(--static-white-100);
 }
 
 .react-aria-Button:where([data-variant="negative"][data-static-color="white"][data-fill-style="outline"][data-focus-visible]) {
-  background: rgba(255, 255, 255, 0.11);
+  background: var(--static-white-100);
 }
 
 .react-aria-Button:where([data-variant="negative"][data-static-color="white"][data-fill-style="outline"][data-disabled]) {
@@ -666,11 +666,11 @@
 }
 
 .react-aria-Button:where([data-variant="premium"][data-static-color="black"]) {
-  background: rgba(0, 0, 0, 0.11);
+  background: var(--static-black-100);
 }
 
 .react-aria-Button:where([data-variant="premium"][data-static-color="white"]) {
-  background: rgba(255, 255, 255, 0.11);
+  background: var(--static-white-100);
 }
 
 .react-aria-Button:where([data-variant="premium"][data-picker]) {
@@ -718,11 +718,11 @@
 }
 
 .react-aria-Button:where([data-variant="genai"][data-static-color="black"]) {
-  background: rgba(0, 0, 0, 0.11);
+  background: var(--static-black-100);
 }
 
 .react-aria-Button:where([data-variant="genai"][data-static-color="white"]) {
-  background: rgba(255, 255, 255, 0.11);
+  background: var(--static-white-100);
 }
 
 .react-aria-Button:where([data-variant="genai"][data-picker]) {
@@ -802,11 +802,11 @@
 }
 
 .react-aria-Button:where([data-variant="accent"][data-static-color="black"][data-fill-style="outline"]) {
-  color: #000000;
+  color: var(--color-black);
 }
 
 .react-aria-Button:where([data-variant="accent"][data-static-color="black"][data-disabled]) {
-  color: rgba(0, 0, 0, 0.21);
+  color: var(--static-black-400);
 }
 
 .react-aria-Button:where([data-variant="accent"][data-static-color="white"]) {
@@ -814,11 +814,11 @@
 }
 
 .react-aria-Button:where([data-variant="accent"][data-static-color="white"][data-fill-style="outline"]) {
-  color: #ffffff;
+  color: var(--color-white);
 }
 
 .react-aria-Button:where([data-variant="accent"][data-static-color="white"][data-disabled]) {
-  color: rgba(255, 255, 255, 0.21);
+  color: var(--static-white-400);
 }
 
 .react-aria-Button:where([data-variant="accent"][data-picker]) {
@@ -890,27 +890,27 @@
 }
 
 .react-aria-Button:where([data-variant="primary"][data-static-color="black"]) {
-  color: #ffffff;
+  color: var(--color-white);
 }
 
 .react-aria-Button:where([data-variant="primary"][data-static-color="black"][data-fill-style="outline"]) {
-  color: #000000;
+  color: var(--color-black);
 }
 
 .react-aria-Button:where([data-variant="primary"][data-static-color="black"][data-disabled]) {
-  color: rgba(0, 0, 0, 0.21);
+  color: var(--static-black-400);
 }
 
 .react-aria-Button:where([data-variant="primary"][data-static-color="white"]) {
-  color: #000000;
+  color: var(--color-black);
 }
 
 .react-aria-Button:where([data-variant="primary"][data-static-color="white"][data-fill-style="outline"]) {
-  color: #ffffff;
+  color: var(--color-white);
 }
 
 .react-aria-Button:where([data-variant="primary"][data-static-color="white"][data-disabled]) {
-  color: rgba(255, 255, 255, 0.21);
+  color: var(--static-white-400);
 }
 
 .react-aria-Button:where([data-variant="primary"][data-picker]) {
@@ -982,27 +982,27 @@
 }
 
 .react-aria-Button:where([data-variant="secondary"][data-static-color="black"]) {
-  color: #000000;
+  color: var(--color-black);
 }
 
 .react-aria-Button:where([data-variant="secondary"][data-static-color="black"][data-fill-style="outline"]) {
-  color: #000000;
+  color: var(--color-black);
 }
 
 .react-aria-Button:where([data-variant="secondary"][data-static-color="black"][data-disabled]) {
-  color: rgba(0, 0, 0, 0.21);
+  color: var(--static-black-400);
 }
 
 .react-aria-Button:where([data-variant="secondary"][data-static-color="white"]) {
-  color: #ffffff;
+  color: var(--color-white);
 }
 
 .react-aria-Button:where([data-variant="secondary"][data-static-color="white"][data-fill-style="outline"]) {
-  color: #ffffff;
+  color: var(--color-white);
 }
 
 .react-aria-Button:where([data-variant="secondary"][data-static-color="white"][data-disabled]) {
-  color: rgba(255, 255, 255, 0.21);
+  color: var(--static-white-400);
 }
 
 .react-aria-Button:where([data-variant="secondary"][data-picker]) {
@@ -1078,11 +1078,11 @@
 }
 
 .react-aria-Button:where([data-variant="negative"][data-static-color="black"][data-fill-style="outline"]) {
-  color: #000000;
+  color: var(--color-black);
 }
 
 .react-aria-Button:where([data-variant="negative"][data-static-color="black"][data-disabled]) {
-  color: rgba(0, 0, 0, 0.21);
+  color: var(--static-black-400);
 }
 
 .react-aria-Button:where([data-variant="negative"][data-static-color="white"]) {
@@ -1090,11 +1090,11 @@
 }
 
 .react-aria-Button:where([data-variant="negative"][data-static-color="white"][data-fill-style="outline"]) {
-  color: #ffffff;
+  color: var(--color-white);
 }
 
 .react-aria-Button:where([data-variant="negative"][data-static-color="white"][data-disabled]) {
-  color: rgba(255, 255, 255, 0.21);
+  color: var(--static-white-400);
 }
 
 .react-aria-Button:where([data-variant="negative"][data-picker]) {
@@ -1134,19 +1134,19 @@
 }
 
 .react-aria-Button:where([data-variant="premium"][data-static-color="black"]) {
-  color: #ffffff;
+  color: var(--color-white);
 }
 
 .react-aria-Button:where([data-variant="premium"][data-static-color="black"][data-disabled]) {
-  color: rgba(0, 0, 0, 0.21);
+  color: var(--static-black-400);
 }
 
 .react-aria-Button:where([data-variant="premium"][data-static-color="white"]) {
-  color: #ffffff;
+  color: var(--color-white);
 }
 
 .react-aria-Button:where([data-variant="premium"][data-static-color="white"][data-disabled]) {
-  color: rgba(255, 255, 255, 0.21);
+  color: var(--static-white-400);
 }
 
 .react-aria-Button:where([data-variant="premium"][data-picker]) {
@@ -1186,19 +1186,19 @@
 }
 
 .react-aria-Button:where([data-variant="genai"][data-static-color="black"]) {
-  color: #ffffff;
+  color: var(--color-white);
 }
 
 .react-aria-Button:where([data-variant="genai"][data-static-color="black"][data-disabled]) {
-  color: rgba(0, 0, 0, 0.21);
+  color: var(--static-black-400);
 }
 
 .react-aria-Button:where([data-variant="genai"][data-static-color="white"]) {
-  color: #ffffff;
+  color: var(--color-white);
 }
 
 .react-aria-Button:where([data-variant="genai"][data-static-color="white"][data-disabled]) {
-  color: rgba(255, 255, 255, 0.21);
+  color: var(--static-white-400);
 }
 
 .react-aria-Button:where([data-variant="genai"][data-picker]) {
@@ -1290,7 +1290,7 @@
 }
 
 .react-aria-Button:where([data-variant="accent"][data-static-color="black"][data-fill-style="outline"][data-disabled]) {
-  border-color: rgba(0, 0, 0, 0.17);
+  border-color: var(--static-black-300);
 }
 
 .react-aria-Button:where([data-variant="accent"][data-static-color="white"]) {
@@ -1314,7 +1314,7 @@
 }
 
 .react-aria-Button:where([data-variant="accent"][data-static-color="white"][data-fill-style="outline"][data-disabled]) {
-  border-color: rgba(255, 255, 255, 0.17);
+  border-color: var(--static-white-300);
 }
 
 .react-aria-Button:where([data-variant="primary"]) {
@@ -1362,23 +1362,23 @@
 }
 
 .react-aria-Button:where([data-variant="primary"][data-static-color="black"][data-fill-style="outline"]) {
-  border-color: rgba(0, 0, 0, 0.85);
+  border-color: var(--static-black-800);
 }
 
 .react-aria-Button:where([data-variant="primary"][data-static-color="black"][data-fill-style="outline"][data-hovered]) {
-  border-color: rgba(0, 0, 0, 0.94);
+  border-color: var(--static-black-900);
 }
 
 .react-aria-Button:where([data-variant="primary"][data-static-color="black"][data-fill-style="outline"][data-pressed]) {
-  border-color: rgba(0, 0, 0, 0.94);
+  border-color: var(--static-black-900);
 }
 
 .react-aria-Button:where([data-variant="primary"][data-static-color="black"][data-fill-style="outline"][data-focus-visible]) {
-  border-color: rgba(0, 0, 0, 0.94);
+  border-color: var(--static-black-900);
 }
 
 .react-aria-Button:where([data-variant="primary"][data-static-color="black"][data-fill-style="outline"][data-disabled]) {
-  border-color: rgba(0, 0, 0, 0.17);
+  border-color: var(--static-black-300);
 }
 
 .react-aria-Button:where([data-variant="primary"][data-static-color="white"]) {
@@ -1386,23 +1386,23 @@
 }
 
 .react-aria-Button:where([data-variant="primary"][data-static-color="white"][data-fill-style="outline"]) {
-  border-color: rgba(255, 255, 255, 0.85);
+  border-color: var(--static-white-800);
 }
 
 .react-aria-Button:where([data-variant="primary"][data-static-color="white"][data-fill-style="outline"][data-hovered]) {
-  border-color: rgba(255, 255, 255, 0.94);
+  border-color: var(--static-white-900);
 }
 
 .react-aria-Button:where([data-variant="primary"][data-static-color="white"][data-fill-style="outline"][data-pressed]) {
-  border-color: rgba(255, 255, 255, 0.94);
+  border-color: var(--static-white-900);
 }
 
 .react-aria-Button:where([data-variant="primary"][data-static-color="white"][data-fill-style="outline"][data-focus-visible]) {
-  border-color: rgba(255, 255, 255, 0.94);
+  border-color: var(--static-white-900);
 }
 
 .react-aria-Button:where([data-variant="primary"][data-static-color="white"][data-fill-style="outline"][data-disabled]) {
-  border-color: rgba(255, 255, 255, 0.17);
+  border-color: var(--static-white-300);
 }
 
 .react-aria-Button:where([data-variant="secondary"]) {
@@ -1450,23 +1450,23 @@
 }
 
 .react-aria-Button:where([data-variant="secondary"][data-static-color="black"][data-fill-style="outline"]) {
-  border-color: rgba(0, 0, 0, 0.17);
+  border-color: var(--static-black-300);
 }
 
 .react-aria-Button:where([data-variant="secondary"][data-static-color="black"][data-fill-style="outline"][data-hovered]) {
-  border-color: rgba(0, 0, 0, 0.21);
+  border-color: var(--static-black-400);
 }
 
 .react-aria-Button:where([data-variant="secondary"][data-static-color="black"][data-fill-style="outline"][data-pressed]) {
-  border-color: rgba(0, 0, 0, 0.21);
+  border-color: var(--static-black-400);
 }
 
 .react-aria-Button:where([data-variant="secondary"][data-static-color="black"][data-fill-style="outline"][data-focus-visible]) {
-  border-color: rgba(0, 0, 0, 0.21);
+  border-color: var(--static-black-400);
 }
 
 .react-aria-Button:where([data-variant="secondary"][data-static-color="black"][data-fill-style="outline"][data-disabled]) {
-  border-color: rgba(0, 0, 0, 0.17);
+  border-color: var(--static-black-300);
 }
 
 .react-aria-Button:where([data-variant="secondary"][data-static-color="white"]) {
@@ -1474,23 +1474,23 @@
 }
 
 .react-aria-Button:where([data-variant="secondary"][data-static-color="white"][data-fill-style="outline"]) {
-  border-color: rgba(255, 255, 255, 0.17);
+  border-color: var(--static-white-300);
 }
 
 .react-aria-Button:where([data-variant="secondary"][data-static-color="white"][data-fill-style="outline"][data-hovered]) {
-  border-color: rgba(255, 255, 255, 0.21);
+  border-color: var(--static-white-400);
 }
 
 .react-aria-Button:where([data-variant="secondary"][data-static-color="white"][data-fill-style="outline"][data-pressed]) {
-  border-color: rgba(255, 255, 255, 0.21);
+  border-color: var(--static-white-400);
 }
 
 .react-aria-Button:where([data-variant="secondary"][data-static-color="white"][data-fill-style="outline"][data-focus-visible]) {
-  border-color: rgba(255, 255, 255, 0.21);
+  border-color: var(--static-white-400);
 }
 
 .react-aria-Button:where([data-variant="secondary"][data-static-color="white"][data-fill-style="outline"][data-disabled]) {
-  border-color: rgba(255, 255, 255, 0.17);
+  border-color: var(--static-white-300);
 }
 
 .react-aria-Button:where([data-variant="negative"]) {
@@ -1554,7 +1554,7 @@
 }
 
 .react-aria-Button:where([data-variant="negative"][data-static-color="black"][data-fill-style="outline"][data-disabled]) {
-  border-color: rgba(0, 0, 0, 0.17);
+  border-color: var(--static-black-300);
 }
 
 .react-aria-Button:where([data-variant="negative"][data-static-color="white"]) {
@@ -1578,7 +1578,7 @@
 }
 
 .react-aria-Button:where([data-variant="negative"][data-static-color="white"][data-fill-style="outline"][data-disabled]) {
-  border-color: rgba(255, 255, 255, 0.17);
+  border-color: var(--static-white-300);
 }
 
 .react-aria-Button:where([data-variant="premium"]) {

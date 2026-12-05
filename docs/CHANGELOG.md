@@ -7,6 +7,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [D3 static 색 — 하드코딩 리터럴을 상수 토큰으로] - 2026-12-05
+
+### Changed
+
+- **staticColor (흰 · 검정 바탕 위) 칠이 S2 `transparent-overlay-N` 과 같은 상수 토큰을 쓴다**: 규칙 표의 `#000000` · `#ffffff` 110 · 110 곳과 `rgb(… / α)` 리터럴을 `{color.white}` · `{color.black}` · `{color.static-<white|black>-<100|200|300|400|800|900>}` 로 바꿨다. α 는 S2 설치본 `transparent-white-N` 값 하나 (`S2_STATIC_OVERLAY_ALPHA`) 에서 읽는다 — Canvas (`skiaPrimitives` 의 원호 · Meter · ProgressBar `staticAlpha`) 와 DOM (생성 CSS · 수동 `ProgressBar.css` · `ProgressCircle`) 이 같은 표를 본다. 화면 결과는 같다 (α 8bit 반올림 차이만).
+  - **Why**: 같은 α 를 규칙 표 · Skia primitive · 컴포넌트 세 곳이 각자 숫자로 적고 있었고, S2 와의 대조 게이트가 없었다.
+  - 테마: static 토큰은 테마 색이 아니다 — 테마 편집 목록에 나오지 않고, 테마 델타로 바꾸려 하면 경고를 내고 무시한다 (Canvas 와 Preview 가 다른 색을 그리지 않도록 — Codex 종료 리뷰 지적).
+  - 위치: `rendering/primitives/colorAliases.ts` (α 표 · 토큰) · `tokenResolver.ts` · `componentRulesTable.ts` · `runtime/resolveThemeSnapshot.ts` · `panels/themes/themeTokenEditor.ts` · 생성 CSS 17 개.
+  - 테스트: `componentRulesTable.static` (staticColor 가지의 hex · rgb 리터럴 0) · `d3S2Alignment.static` (S2 `transparent-white-N` α 대조) · `resolveThemeSnapshot` (static 델타 무시) · `themeTokenEditor` (목록에 static 0). live: LinkButton 5/5 · Separator 4/4, Meter · ProgressBar · ToggleButtonGroup · ProgressCircle 의 남은 실패는 HEAD 와 같다.
+
 ## [Gantt — 작업 목록 너비 조절을 RAC ColumnResizer 로] - 2026-12-05
 
 ### Changed

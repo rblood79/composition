@@ -91,18 +91,18 @@ describe("ADR-297 3h — Button · ToggleButton · InlineAlert paint = S2", () =
 
   it("#9 static: the transparent-overlay stops of the static color", () => {
     expect(paint("Button", "primary", { staticColor: "white" })).toEqual({
-      background: "rgba(255, 255, 255, 0.85)",
-      color: "#000000",
+      background: "{color.static-white-800}",
+      color: "{color.black}",
       border: "{color.transparent}",
     });
     expect(
       paint("Button", "primary", { staticColor: "white" }, "hover").background,
-    ).toBe("rgba(255, 255, 255, 0.94)");
+    ).toBe("{color.static-white-900}");
     expect(
       paint("Button", "secondary", { staticColor: "black" }, "hover"),
     ).toEqual({
-      background: "rgba(0, 0, 0, 0.14)",
-      color: "#000000",
+      background: "{color.static-black-200}",
+      color: "{color.black}",
       border: "{color.transparent}",
     });
     expect(
@@ -113,14 +113,14 @@ describe("ADR-297 3h — Button · ToggleButton · InlineAlert paint = S2", () =
         "hover",
       ),
     ).toEqual({
-      background: "rgba(255, 255, 255, 0.11)",
-      color: "#ffffff",
-      border: "rgba(255, 255, 255, 0.21)",
+      background: "{color.static-white-100}",
+      color: "{color.white}",
+      border: "{color.static-white-400}",
     });
     expect(
       paint("Button", "primary", { staticColor: "white", isDisabled: true })
         .color,
-    ).toBe("rgba(255, 255, 255, 0.21)");
+    ).toBe("{color.static-white-400}");
     // S2 accent/negative의 enabled fill 색은 staticColor에서도 유지된다.
     expect(paint("Button", "accent", { staticColor: "white" })).toEqual({
       ...paint("Button", "accent", {}),

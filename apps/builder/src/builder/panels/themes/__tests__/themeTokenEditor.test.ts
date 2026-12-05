@@ -21,6 +21,8 @@ describe("themeTokenEditor — 카테고리 · 키 · 값 검증 (ADR-227 Phase 
     const color = themeTokenKeys("color");
     expect(color).toContain("accent");
     expect(color.some((k) => /-(hover|pressed)$/.test(k))).toBe(false);
+    // (static 색 overlay 는 테마 색이 아니다 — resolver 가 델타를 거절하므로 편집 칸도 없다, 2026-12-05)
+    expect(color.filter((k) => k.startsWith("static-"))).toEqual([]);
     expect(color.length).toBeLessThan(Object.keys(lightColors).length);
     expect(themeTokenKeys("typography")).toEqual(Object.keys(typography));
     expect(themeTokenKeys("radius")).toEqual(

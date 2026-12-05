@@ -85,7 +85,11 @@ describe("S2 Separator staticColor", () => {
   it("the Design panel offers Static Color (none · auto · white · black)", async () => {
     const { definitionId } = await open({});
     const contract = catalogSemanticContracts(definitionId, "Separator")
-      .staticColor as { kind: string; default?: unknown; options?: Array<{ value: string }> };
+      .staticColor as {
+      kind: string;
+      default?: unknown;
+      options?: Array<{ value: string }>;
+    };
     expect(contract).toMatchObject({ kind: "enum" });
     expect(contract.default).toBeUndefined();
     expect(contract.options?.map((option) => option.value)).toEqual([
@@ -106,7 +110,8 @@ describe("S2 Separator staticColor", () => {
       expect(html).toContain(`data-static-color="${staticColor}"`);
       const color = painted.box!.fillColor!;
       expect([color[0], color[1], color[2]]).toEqual([rgb, rgb, rgb]);
-      expect(color[3]).toBeCloseTo(alpha, 5);
+      // (the static overlay is a theme color constant — 8-digit hex, α in 1/255 steps)
+      expect(color[3]).toBeCloseTo(Math.round(alpha * 255) / 255, 5);
     },
   );
 });

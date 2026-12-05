@@ -44,33 +44,33 @@
 }
 
 .react-aria-MeterFill:where([data-variant="informative"][data-static-color="black"]) {
-  background: #000000;
-  color: #ffffff;
+  background: var(--color-black);
+  color: var(--color-white);
 }
 
 .react-aria-MeterFill:where([data-variant="informative"][data-static-color="black"][data-hovered]) {
-  background: #000000;
-  color: #ffffff;
+  background: var(--color-black);
+  color: var(--color-white);
 }
 
 .react-aria-MeterFill:where([data-variant="informative"][data-static-color="black"][data-pressed]) {
-  background: #000000;
-  color: #ffffff;
+  background: var(--color-black);
+  color: var(--color-white);
 }
 
 .react-aria-MeterFill:where([data-variant="informative"][data-static-color="white"]) {
-  background: #ffffff;
-  color: #000000;
+  background: var(--color-white);
+  color: var(--color-black);
 }
 
 .react-aria-MeterFill:where([data-variant="informative"][data-static-color="white"][data-hovered]) {
-  background: #ffffff;
-  color: #000000;
+  background: var(--color-white);
+  color: var(--color-black);
 }
 
 .react-aria-MeterFill:where([data-variant="informative"][data-static-color="white"][data-pressed]) {
-  background: #ffffff;
-  color: #000000;
+  background: var(--color-white);
+  color: var(--color-black);
 }
 
 .react-aria-MeterFill:where([data-variant="positive"]) {
@@ -87,33 +87,33 @@
 }
 
 .react-aria-MeterFill:where([data-variant="positive"][data-static-color="black"]) {
-  background: #000000;
-  color: #ffffff;
+  background: var(--color-black);
+  color: var(--color-white);
 }
 
 .react-aria-MeterFill:where([data-variant="positive"][data-static-color="black"][data-hovered]) {
-  background: #000000;
-  color: #ffffff;
+  background: var(--color-black);
+  color: var(--color-white);
 }
 
 .react-aria-MeterFill:where([data-variant="positive"][data-static-color="black"][data-pressed]) {
-  background: #000000;
-  color: #ffffff;
+  background: var(--color-black);
+  color: var(--color-white);
 }
 
 .react-aria-MeterFill:where([data-variant="positive"][data-static-color="white"]) {
-  background: #ffffff;
-  color: #000000;
+  background: var(--color-white);
+  color: var(--color-black);
 }
 
 .react-aria-MeterFill:where([data-variant="positive"][data-static-color="white"][data-hovered]) {
-  background: #ffffff;
-  color: #000000;
+  background: var(--color-white);
+  color: var(--color-black);
 }
 
 .react-aria-MeterFill:where([data-variant="positive"][data-static-color="white"][data-pressed]) {
-  background: #ffffff;
-  color: #000000;
+  background: var(--color-white);
+  color: var(--color-black);
 }
 
 .react-aria-MeterFill:where([data-variant="notice"]) {
@@ -130,33 +130,33 @@
 }
 
 .react-aria-MeterFill:where([data-variant="notice"][data-static-color="black"]) {
-  background: #000000;
-  color: #ffffff;
+  background: var(--color-black);
+  color: var(--color-white);
 }
 
 .react-aria-MeterFill:where([data-variant="notice"][data-static-color="black"][data-hovered]) {
-  background: #000000;
-  color: #ffffff;
+  background: var(--color-black);
+  color: var(--color-white);
 }
 
 .react-aria-MeterFill:where([data-variant="notice"][data-static-color="black"][data-pressed]) {
-  background: #000000;
-  color: #ffffff;
+  background: var(--color-black);
+  color: var(--color-white);
 }
 
 .react-aria-MeterFill:where([data-variant="notice"][data-static-color="white"]) {
-  background: #ffffff;
-  color: #000000;
+  background: var(--color-white);
+  color: var(--color-black);
 }
 
 .react-aria-MeterFill:where([data-variant="notice"][data-static-color="white"][data-hovered]) {
-  background: #ffffff;
-  color: #000000;
+  background: var(--color-white);
+  color: var(--color-black);
 }
 
 .react-aria-MeterFill:where([data-variant="notice"][data-static-color="white"][data-pressed]) {
-  background: #ffffff;
-  color: #000000;
+  background: var(--color-white);
+  color: var(--color-black);
 }
 
 .react-aria-MeterFill:where([data-variant="negative"]) {
@@ -173,33 +173,33 @@
 }
 
 .react-aria-MeterFill:where([data-variant="negative"][data-static-color="black"]) {
-  background: #000000;
-  color: #ffffff;
+  background: var(--color-black);
+  color: var(--color-white);
 }
 
 .react-aria-MeterFill:where([data-variant="negative"][data-static-color="black"][data-hovered]) {
-  background: #000000;
-  color: #ffffff;
+  background: var(--color-black);
+  color: var(--color-white);
 }
 
 .react-aria-MeterFill:where([data-variant="negative"][data-static-color="black"][data-pressed]) {
-  background: #000000;
-  color: #ffffff;
+  background: var(--color-black);
+  color: var(--color-white);
 }
 
 .react-aria-MeterFill:where([data-variant="negative"][data-static-color="white"]) {
-  background: #ffffff;
-  color: #000000;
+  background: var(--color-white);
+  color: var(--color-black);
 }
 
 .react-aria-MeterFill:where([data-variant="negative"][data-static-color="white"][data-hovered]) {
-  background: #ffffff;
-  color: #000000;
+  background: var(--color-white);
+  color: var(--color-black);
 }
 
 .react-aria-MeterFill:where([data-variant="negative"][data-static-color="white"][data-pressed]) {
-  background: #ffffff;
-  color: #000000;
+  background: var(--color-white);
+  color: var(--color-black);
 }
 
 .react-aria-MeterFill[data-size="S"] {

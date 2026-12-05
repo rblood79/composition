@@ -73,11 +73,11 @@
 }
 
 .react-aria-SegmentedControlItem.react-aria-SegmentedControlItem:where([data-focus-visible][data-static-color="black"]) {
-  outline: var(--focus-ring-width) solid #000000;
+  outline: var(--focus-ring-width) solid var(--color-black);
 }
 
 .react-aria-SegmentedControlItem.react-aria-SegmentedControlItem:where([data-focus-visible][data-static-color="white"]) {
-  outline: var(--focus-ring-width) solid #ffffff;
+  outline: var(--focus-ring-width) solid var(--color-white);
 }
 
 .react-aria-SegmentedControlItem.react-aria-SegmentedControlItem .react-aria-SelectionIndicator {

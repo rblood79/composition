@@ -41,19 +41,19 @@
 }
 
 .react-aria-Separator:where([data-variant="default"][data-static-color="white"]) {
-  background: rgba(255, 255, 255, 0.14);
+  background: var(--static-white-200);
 }
 
 .react-aria-Separator:where([data-variant="default"][data-static-color="white"][data-size="L"]) {
-  background: rgba(255, 255, 255, 0.85);
+  background: var(--static-white-800);
 }
 
 .react-aria-Separator:where([data-variant="default"][data-static-color="black"]) {
-  background: rgba(0, 0, 0, 0.14);
+  background: var(--static-black-200);
 }
 
 .react-aria-Separator:where([data-variant="default"][data-static-color="black"][data-size="L"]) {
-  background: rgba(0, 0, 0, 0.85);
+  background: var(--static-black-800);
 }
 
 .react-aria-Separator[data-size="S"] {

@@ -297,8 +297,8 @@ describe("resolveCatalogPaint — catalog Link (§9 매트릭스 행)", () => {
 
   it("staticColor=black/white 는 text 만 고정색으로 바꾼다 (역상 아님)", () => {
     // alpha:0 이라 opaque background 가 아니므로 역상 규칙이 아니라 static 색 그대로다.
-    expect(link({ staticColor: "black" }).color).toBe("#000000");
-    expect(link({ staticColor: "white" }).color).toBe("#ffffff");
+    expect(link({ staticColor: "black" }).color).toBe("{color.black}");
+    expect(link({ staticColor: "white" }).color).toBe("{color.white}");
   });
 
   it("staticColor 가 Link 에 새 border 나 opaque box 를 만들지 않는다", () => {
@@ -324,7 +324,7 @@ describe("resolveCatalogPaint — catalog Link (§9 매트릭스 행)", () => {
 
   it("secondary variant 도 같은 text-only 계약을 따른다", () => {
     const paint = link({ staticColor: "white" }, "secondary");
-    expect(paint.color).toBe("#ffffff");
+    expect(paint.color).toBe("{color.white}");
     expect(paint.borderColor).toBeUndefined();
     expect(paint.hasVisibleBoxPaint).toBe(false);
   });

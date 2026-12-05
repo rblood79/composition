@@ -45,6 +45,7 @@ import {
   s2TypographyTokens,
   typography as typographySeed,
   type S2Device,
+  STATIC_OVERLAY_TOKEN_KEYS,
 } from "@composition/rendering";
 import {
   catalogCssFontFamily,
@@ -85,6 +86,15 @@ const PALETTE_CONSTANT_COLOR_TOKENS: ReadonlySet<string> = new Set([
   "white",
   "black",
 ]);
+
+/**
+ * 테마 델타가 덮지 못하는 색 — static 색 overlay (S2 static 색은 테마와 무관하게 고정). 덮이면 Canvas 맵만
+ * 바뀌고 같은 α 를 읽는 다른 경로 (Meter · ProgressBar 의 `staticAlpha` · ProgressCircle 의 호) 는 그대로라
+ * Canvas 와 DOM 이 갈린다.
+ */
+const NON_THEME_COLOR_TOKENS: ReadonlySet<string> = new Set(
+  STATIC_OVERLAY_TOKEN_KEYS,
+);
 
 export interface ResolvedThemeSnapshot {
   themeId: string;
@@ -298,6 +308,10 @@ export function resolveThemeSnapshot(
         if (key === "accent") break; // tint 대체 — 위에서 처리 (파생까지)
         if (typeof value !== "string" || value.trim() === "") {
           warnings.push(`${tokenKey} 무효 색 값 — 무시`);
+          break;
+        }
+        if (NON_THEME_COLOR_TOKENS.has(key)) {
+          warnings.push(`${tokenKey} 는 테마 색이 아닌 static 색 상수 — 무시`);
           break;
         }
         light[key] = value;
