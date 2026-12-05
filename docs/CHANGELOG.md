@@ -7,6 +7,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [catalog — S2 와 달랐던 작은 값 · focus 표시를 S2 로] - 2026-12-05
+
+### Changed
+
+- **사용자 컴포넌트의 작은 값 차이를 S2 설치본 값으로 맞췄다** (사용자 결정 「작은 차이 전부 S2」 — D3 리터럴 4단계):
+  - focus ring 이 accent 색이던 16곳 (Calendar 칸 · GridList · ListBoxItem · Table 의 표 · 행 · 칸 · 열 · drag 손잡이 · TagGroup · Tree 의 목록 · 항목 · drag 손잡이, drop target 테두리 포함) → focus-ring 색 · 폭 변수 (S2 `focusRing()` — drop target 의 S2 `blue-800` 은 기본 테마의 focus-ring 단).
+  - Calendar 칸 focus 위치: 늘 바깥 2 → 기본 안쪽 2, 선택한 칸만 바깥 2 (S2 `Calendar.tsx:207`).
+  - focus 위치: Table 루트 −1 → 바깥 2 (S2 `focusRing()`), Tree 루트 −1 → 안쪽 2 (S2 `TreeView.tsx:195` `outlineOffset: -2`).
+  - Tree 항목 hover · 누름: 투명 위 글자색 8 · 12% → `gray-25` 에 `gray-900` 7% 를 섞은 색 (S2 `rowBackgroundColor` `colorMix('gray-25', 'gray-900', 7)`).
+  - Card footer 간격 4 → 8 (S2 `Card.tsx:368`), DateRangePicker 대시 좌우 여백 4 → 2 (S2 `paddingX: 2`). Card 내용 간격 4 · 8 은 값 그대로 spacing 변수 이름으로.
+  - 테스트: `componentRulesTable.static.test.ts` 「S2 값으로 맞춘 자리」 · focus ring 게이트 (원복 RED 6). Canvas 대조: 바꾼 15 종류 × 변형 11 레코드 5,391 에서 차이는 DateRangePicker 대시 (Canvas 폭이 DOM 과 같이 줄어듦) 뿐. live (Chrome, `d3-s2-delta-a-live.mjs`): focus 색 · 폭 · 위치, Tree hover, Card footer 8, 대시 2 (Canvas 10.59 = DOM 10.59) 8/8.
+
 ## [Gantt — 쉬는 날을 Calendar 의 「Unavailable dates」 칸으로] - 2026-12-05
 
 ### Breaking Changes

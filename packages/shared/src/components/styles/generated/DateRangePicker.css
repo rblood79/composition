@@ -100,7 +100,7 @@
 .react-aria-DateRangePicker .react-aria-Group > .react-aria-Text {
   flex: 0 0 auto;
   width: auto;
-  padding: 0 4px;
+  padding: 0 2px;
   font-size: var(--drp-dash-font-size);
 }
 

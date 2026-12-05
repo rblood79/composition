@@ -13,7 +13,7 @@
 }
 
 .react-aria-TagGroup.react-aria-TagGroup .react-aria-Tag:where([data-focus-visible]) {
-  outline: 2px solid var(--accent);
+  outline: var(--focus-ring-width) solid var(--focus-ring);
   outline-offset: var(--focus-ring-offset);
 }
 
@@ -52,7 +52,7 @@
 }
 
 .react-aria-TagGroup.react-aria-TagGroup .tag-show-all-btn:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: var(--focus-ring-width) solid var(--focus-ring);
   outline-offset: var(--focus-ring-offset);
 }
 

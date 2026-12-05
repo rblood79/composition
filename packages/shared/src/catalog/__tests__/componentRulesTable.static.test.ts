@@ -860,7 +860,6 @@ const DEFINITION_LAYOUT =
   "camelCase containerStyles — library 정의 layout 이 px 만 받는다 (`library.definition.layout.*`)";
 
 const SPACING_LITERAL_ALLOWED: Readonly<Record<string, string>> = {
-  Card: `${S2_DELTA_PENDING} (Card footer gap 4 · S2 8)`,
   CheckboxGroup: `${S2_DELTA_PENDING} (항목 gap — S2 세로 control 높이 − 1lh · 가로 16)`,
   RadioGroup: `${S2_DELTA_PENDING} (항목 gap — S2 세로 control 높이 − 1lh · 가로 16)`,
   Form: `${S2_DELTA_PENDING} (S2 16 · 20 · 24 · 32 · 40)`,
@@ -885,23 +884,21 @@ describe("D3 문자열 리터럴 — 기존 토큰 · 변수가 있는 px 는 �
     ).toEqual([]);
   });
 
-  it("focus ring 폭 `2px solid …` 0 (`var(--focus-ring-width)`) — accent 색 ring 16 은 값 결정 대기 (줄기만)", () => {
-    const rings = all.filter(
-      (l) =>
-        /(^|\s)2px solid /.test(l.value) &&
-        /outline/i.test(`${l.path}.${l.key}`),
-    );
-    // (S2 의 focus ring 은 전부 focus-ring 색이다 — accent ring 은 색 · 폭을 같이 정할 자리, S2_DELTA_PENDING.)
-    const accent = rings.filter((l) => l.value === "2px solid var(--accent)");
-    expect(accent.length).toBeLessThanOrEqual(16);
+  it("focus ring 은 `var(--focus-ring-width) solid var(--focus-ring)` — `2px solid …` · accent 색 ring 0", () => {
+    // (S2 의 focus ring 은 전부 `focus-ring` 색이다 — `focusRing()`. drop target 의 S2 `blue-800` 도
+    //  기본 테마의 accent 800 = focus-ring 단이다 — 사용자 결정 2026-12-05 「작은 차이 전부 S2」.)
     expect(
-      rings
-        .filter((l) => !accent.includes(l))
+      all
+        .filter(
+          (l) =>
+            /outline/i.test(`${l.path}.${l.key}`) &&
+            (/(^|\s)2px solid /.test(l.value) || /solid var\(--accent\)/.test(l.value)),
+        )
         .map((l) => `${l.component} ${l.path}.${l.key} = ${l.value}`),
     ).toEqual([]);
   });
 
-  it("focus ring 위치 `2px` · `-2px` 0 — Calendar 칸만 (S2 −2 와 다름 · 값 결정 대기)", () => {
+  it("focus ring 위치 `2px` · `-2px` 0 (`var(--focus-ring-offset)` · `var(--focus-ring-inset-offset)`)", () => {
     expect(
       all
         .filter(
@@ -910,7 +907,7 @@ describe("D3 문자열 리터럴 — 기존 토큰 · 변수가 있는 px 는 �
             (l.value === "2px" || l.value === "-2px"),
         )
         .map((l) => `${l.component} ${l.value}`),
-    ).toEqual(["Calendar 2px"]);
+    ).toEqual([]);
   });
 
   it("gap · margin 의 spacing 단 px 는 `var(--spacing-*)` — 남은 글자는 사유 목록의 컴포넌트뿐", () => {
@@ -928,5 +925,43 @@ describe("D3 문자열 리터럴 — 기존 토큰 · 변수가 있는 px 는 �
         (component) => !left.some((l) => l.component === component),
       ),
     ).toEqual([]);
+  });
+});
+
+describe("S2 값으로 맞춘 자리 (4단계 — 사용자 결정 2026-12-05 「작은 차이 전부 S2」)", () => {
+  const all = stringLiterals();
+  const at = (component: string, path: string, key: string) =>
+    all.find((l) => l.component === component && l.path === path && l.key === key)?.value;
+
+  it("Table 루트 focus 는 바깥 (S2 `focusRing()` +2) · Tree 루트는 안쪽 (S2 `outlineOffset: -2`)", () => {
+    expect(at("Table", "partStateStyles.&%.outlineOffset", "isFocusVisible")).toBe(
+      "var(--focus-ring-offset)",
+    );
+    expect(at("Tree", "partStateStyles.&%.outlineOffset", "isFocusVisible")).toBe(
+      "var(--focus-ring-inset-offset)",
+    );
+  });
+
+  it("Tree 항목 hover · 누름 = `gray-25` 에 `gray-900` 7% (S2 `TreeView.tsx` `rowBackgroundColor`)", () => {
+    const path = "partStateStyles.& .react-aria-TreeItem%.background";
+    const s2 = "color-mix(in srgb, var(--fg-emphasis) 7%, var(--bg))";
+    expect([at("Tree", path, "isHovered"), at("Tree", path, "isPressed")]).toEqual([s2, s2]);
+  });
+
+  it("Card footer gap 8 · DateRangePicker 대시 좌우 2", () => {
+    expect(
+      all.find(
+        (l) => l.component === "Card" && l.path.endsWith("> .react-aria-Footer") && l.key === "gap",
+      )?.value,
+    ).toBe("var(--spacing-sm)");
+    expect(
+      all.some(
+        (l) =>
+          l.component === "DateRangePicker" &&
+          l.path.endsWith("bridges") &&
+          l.key === "padding" &&
+          l.value === "0 2px",
+      ),
+    ).toBe(true);
   });
 });

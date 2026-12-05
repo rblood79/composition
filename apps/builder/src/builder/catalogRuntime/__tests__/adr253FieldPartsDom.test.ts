@@ -2315,7 +2315,8 @@ describe("ADR-253 Phase 3 — a field's DOM is the document it composed from its
       expect(separator.props.children).toBe("–");
       expect(separator.visual).toMatchObject({
         color: "var(--fg-muted)",
-        paddingX: 4,
+        // S2 `DateRangePicker.tsx` dash `paddingX: 2`.
+        paddingX: 2,
         fontSize: 14,
       });
       // The end input takes the free space up to the button, 4px inside the Group's end (S2 `paddingEnd: 4`);

@@ -11,15 +11,15 @@
 }
 
 .react-aria-Table.react-aria-Table:where([data-focus-visible]) {
-  outline: 2px solid var(--accent);
+  outline: var(--focus-ring-width) solid var(--focus-ring);
 }
 
 .react-aria-Table.react-aria-Table:where([data-drop-target]) {
-  outline: 2px solid var(--accent);
+  outline: var(--focus-ring-width) solid var(--focus-ring);
 }
 
 .react-aria-Table.react-aria-Table:where([data-focus-visible]) {
-  outline-offset: -1px;
+  outline-offset: var(--focus-ring-offset);
 }
 
 .react-aria-Table.react-aria-Table:where([data-drop-target]) {
@@ -59,11 +59,11 @@
 }
 
 .react-aria-Table.react-aria-Table .react-aria-Row:where([data-focus-visible]) {
-  outline: 2px solid var(--accent);
+  outline: var(--focus-ring-width) solid var(--focus-ring);
 }
 
 .react-aria-Table.react-aria-Table .react-aria-Row:where([data-drop-target]) {
-  outline: 2px solid var(--accent);
+  outline: var(--focus-ring-width) solid var(--focus-ring);
 }
 
 .react-aria-Table.react-aria-Table .react-aria-Row:where([data-focus-visible]) {
@@ -75,7 +75,7 @@
 }
 
 .react-aria-Table.react-aria-Table .react-aria-Row[data-selected] .react-aria-Cell:where([data-focus-visible]) {
-  outline-color: var(--accent);
+  outline-color: var(--focus-ring);
   outline-offset: -4px;
 }
 
@@ -113,18 +113,18 @@
 }
 
 .react-aria-Table.react-aria-Table .react-aria-Cell:where([data-focus-visible]) {
-  outline: 2px solid var(--accent);
+  outline: var(--focus-ring-width) solid var(--focus-ring);
   outline-offset: var(--focus-ring-inset-offset);
 }
 
 .react-aria-Table.react-aria-Table .react-aria-Column:where([data-focus-visible]) {
-  outline: 2px solid var(--accent);
+  outline: var(--focus-ring-width) solid var(--focus-ring);
   outline-offset: var(--focus-ring-inset-offset);
 }
 
 .react-aria-Table.react-aria-Table .react-aria-Row [slot="drag"]:where([data-focus-visible]) {
   border-radius: 4px;
-  outline: 2px solid var(--accent);
+  outline: var(--focus-ring-width) solid var(--focus-ring);
 }
 
 .react-aria-Table.react-aria-Table[data-node-table] .react-aria-Cell[data-drag-cell] > .catalog-drag-handle:where([data-focus-visible]) {

@@ -411,8 +411,14 @@ const CALENDAR_CELL_STATE = {
     isDisabled: "var(--fg-disabled)",
   },
   cursor: { isDisabled: "not-allowed", isUnavailable: "default" },
-  outline: { isFocusVisible: "2px solid var(--accent)" },
-  outlineOffset: { isFocusVisible: "2px" },
+  // S2 `Calendar.tsx:202-213` `focusRing()` — inside the day (−2), outside a selected one (+2, single).
+  outline: { isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)" },
+  outlineOffset: {
+    isFocusVisible: {
+      default: "var(--focus-ring-inset-offset)",
+      isSelected: "var(--focus-ring-offset)",
+    },
+  },
   ...CALENDAR_CELL_PRESS,
 } as const;
 /**
@@ -3603,7 +3609,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             "flex-direction": "row",
             "align-items": "center",
             "justify-content": "flex-end",
-            gap: "4px",
+            // S2 `Card.tsx:368` footer `gap: 8`.
+            gap: "var(--spacing-sm)",
           },
           '.react-aria-Text[slot="title"]': { "font-weight": "700" },
           // S2 체크리스트 §9.3 (6-7): S2 ProductCard's thumbnail (`Image slot="thumbnail"` — `Card.tsx`
@@ -3616,7 +3623,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         },
         sizeSelectors: {
           XS: {
-            "> .react-aria-Content": { gap: "4px" },
+            "> .react-aria-Content": { gap: "var(--spacing-xs)" },
             '.react-aria-Text[slot="title"]': { "font-size": "12px" },
             '.react-aria-Text[slot="description"]': { "font-size": "11px" },
             '> .react-aria-Image[slot="thumbnail"]': {
@@ -3626,7 +3633,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             },
           },
           S: {
-            "> .react-aria-Content": { gap: "4px" },
+            "> .react-aria-Content": { gap: "var(--spacing-xs)" },
             '.react-aria-Text[slot="title"]': { "font-size": "12px" },
             '.react-aria-Text[slot="description"]': { "font-size": "11px" },
             '> .react-aria-Image[slot="thumbnail"]': {
@@ -3654,7 +3661,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             },
           },
           XL: {
-            "> .react-aria-Content": { gap: "8px" },
+            "> .react-aria-Content": { gap: "var(--spacing-sm)" },
             '.react-aria-Text[slot="title"]': { "font-size": "18px" },
             '.react-aria-Text[slot="description"]': { "font-size": "16px" },
             '> .react-aria-Image[slot="thumbnail"]': {
@@ -5823,7 +5830,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             bridges: {
               flex: "0 0 auto",
               width: "auto",
-              padding: "0 4px",
+              // S2 `DateRangePicker.tsx:175` `paddingX: 2`.
+              padding: "0 2px",
               "font-size": "var(--drp-dash-font-size)",
             },
           },
@@ -7050,7 +7058,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         background: { isDropTarget: "var(--accent-subtle)" },
         outline: {
           isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)",
-          isDropTarget: "2px solid var(--accent)",
+          isDropTarget: "var(--focus-ring-width) solid var(--focus-ring)",
         },
         outlineOffset: { isDropTarget: "-1px" },
       },
@@ -9007,7 +9015,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         //   `ListBox.css`)
         outline: {
           default: "none",
-          isFocusVisible: "2px solid var(--accent)",
+          isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)",
         },
         outlineOffset: {
           isFocusVisible: {
@@ -13907,10 +13915,11 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           isDropTarget: "color-mix(in srgb, var(--accent) 8%, transparent)",
         },
         outline: {
-          isFocusVisible: "2px solid var(--accent)",
-          isDropTarget: "2px solid var(--accent)",
+          isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)",
+          isDropTarget: "var(--focus-ring-width) solid var(--focus-ring)",
         },
-        outlineOffset: { isFocusVisible: "-1px", isDropTarget: "-1px" },
+        // S2 `TableView.tsx:282` `focusRing()` — the table's ring is outside (+2).
+        outlineOffset: { isFocusVisible: "var(--focus-ring-offset)", isDropTarget: "-1px" },
       },
       // ADR-317 Phase 5 — a 「Striped rows」 Table (`data-striped` — every second data row in the
       //   order shown, `catalogStripedRows`): before the row's states below, so its hover · press ·
@@ -13934,15 +13943,15 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         },
         color: { isSelected: "var(--tbl-selected-color)" },
         outline: {
-          isFocusVisible: "2px solid var(--accent)",
-          isDropTarget: "2px solid var(--accent)",
+          isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)",
+          isDropTarget: "var(--focus-ring-width) solid var(--focus-ring)",
         },
         outlineOffset: {
           isFocusVisible: { default: "var(--focus-ring-inset-offset)", isSelected: "-4px" },
         },
       },
       "& .react-aria-Row[data-selected] .react-aria-Cell%": {
-        outlineColor: { isFocusVisible: "var(--accent)" },
+        outlineColor: { isFocusVisible: "var(--focus-ring)" },
         outlineOffset: { isFocusVisible: "-4px" },
       },
       "& .react-aria-Row%:has(+ [data-selected])": {
@@ -13976,16 +13985,16 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         visibility: { default: "visible" },
       },
       "& .react-aria-Cell%": {
-        outline: { isFocusVisible: "2px solid var(--accent)" },
+        outline: { isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)" },
         outlineOffset: { isFocusVisible: "var(--focus-ring-inset-offset)" },
       },
       "& .react-aria-Column%": {
-        outline: { isFocusVisible: "2px solid var(--accent)" },
+        outline: { isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)" },
         outlineOffset: { isFocusVisible: "var(--focus-ring-inset-offset)" },
       },
       '& .react-aria-Row [slot="drag"]%': {
         borderRadius: { isFocusVisible: "4px" },
-        outline: { isFocusVisible: "2px solid var(--accent)" },
+        outline: { isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)" },
       },
       "&[data-node-table] .react-aria-Cell[data-drag-cell] > .catalog-drag-handle%":
         {
@@ -14549,7 +14558,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         "--tag-color": { isSelected: "var(--fg)" },
         "--tag-text": { isSelected: "var(--bg)" },
         "--tag-border": { isSelected: "var(--fg)" },
-        outline: { isFocusVisible: "2px solid var(--accent)" },
+        outline: { isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)" },
         outlineOffset: { isFocusVisible: "var(--focus-ring-offset)" },
         // S2 `TagGroup.tsx:599` — the tag presses (the manual sheet's `scale: 0.96` was the Builder
         //   widgets' — ADR-305 moved it to the Builder copy; a catalog tag turns it off).
@@ -14573,7 +14582,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         "--tag-border": { isSelected: "var(--accent)" },
       },
       "& .tag-show-all-btn:focus-visible": {
-        outline: "2px solid var(--accent)",
+        outline: "var(--focus-ring-width) solid var(--focus-ring)",
         outlineOffset: "var(--focus-ring-offset)",
       },
     },
@@ -16193,13 +16202,17 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     //   글자에서 옛 순서 그대로 (forced-colors 의 선택 · focus 가 마지막).
     partStateStyles: {
       "&%": {
-        outline: { isFocusVisible: "2px solid var(--accent)" },
-        outlineOffset: { isFocusVisible: "-1px" },
+        outline: { isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)" },
+        // S2 `TreeView.tsx:194-195` `focusRing()` then `outlineOffset: -2` — inside, visible in an
+        //   overflow-hidden container.
+        outlineOffset: { isFocusVisible: "var(--focus-ring-inset-offset)" },
       },
       "& .react-aria-TreeItem%": {
         background: {
-          isHovered: "color-mix(in srgb, var(--fg) 8%, transparent)",
-          isPressed: "color-mix(in srgb, var(--fg) 12%, transparent)",
+          // S2 `TreeView.tsx:304` `rowBackgroundColor` — `colorMix('gray-25', 'gray-900', 7)` hovered
+          //   and pressed (`gray-25` = `{color.base}` · `gray-900` = `--fg-emphasis`).
+          isHovered: "color-mix(in srgb, var(--fg-emphasis) 7%, var(--bg))",
+          isPressed: "color-mix(in srgb, var(--fg-emphasis) 7%, var(--bg))",
           isSelected: "var(--accent-subtle)",
           isDropTarget: "color-mix(in srgb, var(--accent) 8%, transparent)",
           forcedColors: { isSelected: "Highlight" },
@@ -16214,8 +16227,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         cursor: { isDisabled: "not-allowed" },
         pointerEvents: { isDisabled: "none" },
         outline: {
-          isFocusVisible: "2px solid var(--accent)",
-          isDropTarget: "2px solid var(--accent)",
+          isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)",
+          isDropTarget: "var(--focus-ring-width) solid var(--focus-ring)",
         },
         outlineOffset: {
           isFocusVisible: { default: "var(--focus-ring-inset-offset)", isSelected: "-4px" },
@@ -16238,7 +16251,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         },
       '& .react-aria-TreeItem [slot="drag"]%': {
         borderRadius: { isFocusVisible: "var(--radius-xs)" },
-        outline: { isFocusVisible: "2px solid var(--accent)" },
+        outline: { isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)" },
       },
       // (선택이 이어진 항목끼리 모서리를 붙인다)
       "& .react-aria-TreeItem%:has(+ [data-selected])": {

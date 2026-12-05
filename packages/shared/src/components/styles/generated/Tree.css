@@ -7,16 +7,16 @@
 @layer components {
 
 .react-aria-Tree.react-aria-Tree:where([data-focus-visible]) {
-  outline: 2px solid var(--accent);
-  outline-offset: -1px;
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: var(--focus-ring-inset-offset);
 }
 
 .react-aria-Tree.react-aria-Tree .react-aria-TreeItem:where([data-hovered]) {
-  background: color-mix(in srgb, var(--fg) 8%, transparent);
+  background: color-mix(in srgb, var(--fg-emphasis) 7%, var(--bg));
 }
 
 .react-aria-Tree.react-aria-Tree .react-aria-TreeItem:where([data-pressed]) {
-  background: color-mix(in srgb, var(--fg) 12%, transparent);
+  background: color-mix(in srgb, var(--fg-emphasis) 7%, var(--bg));
 }
 
 .react-aria-Tree.react-aria-Tree .react-aria-TreeItem:where([data-selected]) {
@@ -56,11 +56,11 @@
 }
 
 .react-aria-Tree.react-aria-Tree .react-aria-TreeItem:where([data-focus-visible]) {
-  outline: 2px solid var(--accent);
+  outline: var(--focus-ring-width) solid var(--focus-ring);
 }
 
 .react-aria-Tree.react-aria-Tree .react-aria-TreeItem:where([data-drop-target]) {
-  outline: 2px solid var(--accent);
+  outline: var(--focus-ring-width) solid var(--focus-ring);
 }
 
 .react-aria-Tree.react-aria-Tree .react-aria-TreeItem:where([data-focus-visible]) {
@@ -91,7 +91,7 @@
 
 .react-aria-Tree.react-aria-Tree .react-aria-TreeItem [slot="drag"]:where([data-focus-visible]) {
   border-radius: var(--radius-xs);
-  outline: 2px solid var(--accent);
+  outline: var(--focus-ring-width) solid var(--focus-ring);
 }
 
 .react-aria-Tree.react-aria-Tree .react-aria-TreeItem:where([data-selected]):has(+ [data-selected]) {

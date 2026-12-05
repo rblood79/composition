@@ -315,7 +315,7 @@
     flex-direction: row;
     align-items: center;
     justify-content: flex-end;
-    gap: 4px;
+    gap: var(--spacing-sm);
   }
 
   .react-aria-Card .react-aria-Text[slot="title"] {
@@ -332,7 +332,7 @@
 
 
   .react-aria-Card[data-size="XS"] > .react-aria-Content {
-    gap: 4px;
+    gap: var(--spacing-xs);
   }
 
   .react-aria-Card[data-size="XS"] .react-aria-Text[slot="title"] {
@@ -350,7 +350,7 @@
   }
 
   .react-aria-Card[data-size="S"] > .react-aria-Content {
-    gap: 4px;
+    gap: var(--spacing-xs);
   }
 
   .react-aria-Card[data-size="S"] .react-aria-Text[slot="title"] {
@@ -402,7 +402,7 @@
   }
 
   .react-aria-Card[data-size="XL"] > .react-aria-Content {
-    gap: 8px;
+    gap: var(--spacing-sm);
   }
 
   .react-aria-Card[data-size="XL"] .react-aria-Text[slot="title"] {

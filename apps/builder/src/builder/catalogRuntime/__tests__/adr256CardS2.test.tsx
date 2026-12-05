@@ -172,6 +172,11 @@ const S2_CARD_TEXT: Record<
   L: { title: 16, description: 14, gap: 6 },
   XL: { title: 18, description: 16, gap: 8 },
 };
+/** S2 gaps are rem — the sheet names a spacing step by its variable (`--spacing-xs` 4 · `-sm` 8). */
+const SPACING_VAR: Record<number, string> = {
+  4: "var\\(--spacing-xs\\)",
+  8: "var\\(--spacing-sm\\)",
+};
 
 describe("ADR-256 Phase 10a — the S2 Card", () => {
   it("is the S2 tree: CardPreview + Content (Text[title] + Text[description]) + Footer", async () => {
@@ -335,7 +340,7 @@ describe("ADR-256 Phase 10a — the S2 Card", () => {
       );
       expect(css).toMatch(
         new RegExp(
-          `\\.react-aria-Card\\[data-size="${size}"\\] > \\.react-aria-Content \\{\\s*gap: ${expected.gap}px;`,
+          `\\.react-aria-Card\\[data-size="${size}"\\] > \\.react-aria-Content \\{\\s*gap: ${SPACING_VAR[expected.gap] ?? `${expected.gap}px`};`,
         ),
       );
     }
