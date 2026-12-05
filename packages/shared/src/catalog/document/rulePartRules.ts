@@ -1185,7 +1185,9 @@ export function catalogToggleIndicatorMetrics(
   const out: ToggleIndicatorMetrics = {};
   const boxSize = length(indicator.boxSize);
   if (boxSize !== undefined) out.boxSize = boxSize;
-  if (indicator.boxRadius !== undefined) out.boxRadius = indicator.boxRadius;
+  // (Checkbox 상자 = S2 `controlBorderRadius('sm')` — `{radius.control-sm-<S>}`, 테마 Radius 배율을 받는다.)
+  const boxRadius = length(indicator.boxRadius);
+  if (boxRadius !== undefined) out.boxRadius = boxRadius;
   if (indicator.dotSize !== undefined) out.dotSize = indicator.dotSize;
   const trackHeight = length(indicator.trackHeight);
   if (trackHeight !== undefined) out.trackHeight = trackHeight;

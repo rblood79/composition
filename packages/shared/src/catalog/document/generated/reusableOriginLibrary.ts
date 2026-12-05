@@ -5994,7 +5994,7 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
     "visual": {
       "paddingX": 0,
       "paddingY": 0,
-      "radius": 4
+      "radius": { "kind": "token", "tokenId": "lib:token:radius_control-sm-m" }
     }
   },
   {
@@ -6010,7 +6010,7 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
     "visual": {
       "paddingX": 0,
       "paddingY": 0,
-      "radius": 4
+      "radius": { "kind": "token", "tokenId": "lib:token:radius_control-sm-m" }
     }
   },
   {
@@ -9949,7 +9949,7 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
     "visual": {
       "fill": "var(--accent-subtle)",
       "borderWidth": 0,
-      "radius": 4,
+      "radius": { "kind": "token", "tokenId": "lib:token:radius_control-sm-m" },
       "paddingX": 0,
       "paddingY": 0,
       "minWidth": 0

@@ -1714,19 +1714,19 @@
 }
 
 .react-aria-LinkButton.react-aria-LinkButton:where([data-field-button="S"]) {
-  border-radius: 7px;
+  border-radius: var(--catalog-token-radius-control-s);
 }
 
 .react-aria-LinkButton.react-aria-LinkButton:where([data-field-button="M"]) {
-  border-radius: 8px;
+  border-radius: var(--catalog-token-radius-control-m);
 }
 
 .react-aria-LinkButton.react-aria-LinkButton:where([data-field-button="L"]) {
-  border-radius: 9px;
+  border-radius: var(--catalog-token-radius-control-l);
 }
 
 .react-aria-LinkButton.react-aria-LinkButton:where([data-field-button="XL"]) {
-  border-radius: 10px;
+  border-radius: var(--catalog-token-radius-control-xl);
 }
 
 .react-aria-LinkButton.react-aria-LinkButton {

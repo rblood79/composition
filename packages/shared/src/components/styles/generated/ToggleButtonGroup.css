@@ -100,19 +100,19 @@
 }
 
 .react-aria-ToggleButtonGroup[data-size="S"] {
-  --btn-border-radius: 7px;
+  --btn-border-radius: var(--catalog-token-radius-control-s);
 }
 
 .react-aria-ToggleButtonGroup[data-size="M"] {
-  --btn-border-radius: 8px;
+  --btn-border-radius: var(--catalog-token-radius-control-m);
 }
 
 .react-aria-ToggleButtonGroup[data-size="L"] {
-  --btn-border-radius: 9px;
+  --btn-border-radius: var(--catalog-token-radius-control-l);
 }
 
 .react-aria-ToggleButtonGroup[data-size="XL"] {
-  --btn-border-radius: 10px;
+  --btn-border-radius: var(--catalog-token-radius-control-xl);
 }
 
 .react-aria-ToggleButtonGroup[data-orientation="horizontal"] {

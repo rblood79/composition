@@ -39,6 +39,8 @@ import {
   darkColors,
   lightColors,
   S2_STATIC_OVERLAY_ALPHA,
+  controlRadiusToken,
+  CONTROL_RADIUS_KEYS,
 } from "@composition/rendering";
 import { COMPONENT_RULES_TABLE } from "../../../../../../packages/shared/src/catalog/generated/componentRulesTable";
 import { CATALOG_SKELETON_LOOK } from "../../../../../../packages/shared/src/catalog/rule/skeletonLook";
@@ -231,11 +233,32 @@ describe("ADR-295 G4 (c) — 컴포넌트 값 = S2 computed", () => {
     "TextArea",
     "ToggleButton",
     "Badge",
-  ])("%s: field 모서리 S · M · L · XL = S2 control 모서리", (type) => {
-    for (const size of ["S", "M", "L", "XL"])
+  ])("%s: field 모서리 S · M · L · XL = S2 control 모서리 토큰", (type) => {
+    // (값은 토큰 표 — 아래 「control 모서리 토큰 표」 가 S2 와 대조한다. 테마 Radius 배율을 같이 받는다.)
+    for (const size of ["S", "M", "L", "XL"] as const)
       expect(rules[type]!.sizes[size]!.borderRadius, `${type} ${size}`).toBe(
-        oracle.tokens.controlRadius.default[size as "S"],
+        controlRadiusToken(size),
       );
+  });
+
+  it("control 모서리 토큰 표 = S2 `controlBorderRadius` (default · sm) — 배율 전 값", () => {
+    const table = radius as unknown as Record<string, number>;
+    const sm = oracle.tokens.controlRadius.sm as Record<string, number>;
+    const all = oracle.tokens.controlRadius.default as Record<string, number>;
+    const checked: string[] = [];
+    for (const [size, px] of Object.entries(all)) {
+      const key = `control-${size.toLowerCase()}`;
+      expect(table[key], key).toBe(px);
+      checked.push(key);
+    }
+    // (sm 은 Checkbox 상자뿐 — Checkbox 에 XS 가 없다.)
+    for (const [size, px] of Object.entries(sm)) {
+      if (size === "XS") continue;
+      const key = `control-sm-${size.toLowerCase()}`;
+      expect(table[key], key).toBe(px);
+      checked.push(key);
+    }
+    expect([...checked].sort()).toEqual([...CONTROL_RADIUS_KEYS].sort());
   });
 
   it("TextField · Picker 높이 (두 벌) = `{size.height.<S>}` 의 기기 값", () => {
@@ -324,7 +347,7 @@ describe("ADR-295 G4 (c) — 컴포넌트 값 = S2 computed", () => {
         const rule = rules[type]!.sizes[size]!;
         const indicator = rule.indicator as {
           boxSize?: string;
-          boxRadius?: number;
+          boxRadius?: string;
           trackHeight?: string;
           trackWidthEm?: number;
         };
@@ -357,7 +380,7 @@ describe("ADR-295 G4 (c) — 컴포넌트 값 = S2 computed", () => {
         }
         if (type === "Checkbox")
           expect(indicator.boxRadius).toBe(
-            oracle.tokens.controlRadius.sm[size as "S"],
+            controlRadiusToken(size as "S", "sm"),
           );
       }
     for (const type of ["Meter", "ProgressBar"])

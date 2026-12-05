@@ -27,7 +27,7 @@
   height: auto;
   padding: calc((var(--catalog-token-size-height-S) - var(--catalog-token-text-xs) * var(--catalog-token-text-xs--line-height) - 2 * var(--border-width-thin)) / 2) var(--catalog-token-badge-padding-x-S, calc(var(--catalog-token-size-height-S) * 3 / 8));
   font-size: var(--catalog-token-text-xs);
-  border-radius: 7px;
+  border-radius: var(--catalog-token-radius-control-s);
   line-height: var(--catalog-token-text-xs--line-height);
   font-weight: 600;
   border-width: var(--border-width-thin);
@@ -726,7 +726,7 @@
   height: auto;
   padding: calc((var(--catalog-token-size-height-S) - var(--catalog-token-text-xs) * var(--catalog-token-text-xs--line-height) - 2 * var(--border-width-thin)) / 2) var(--catalog-token-badge-padding-x-S, calc(var(--catalog-token-size-height-S) * 3 / 8));
   font-size: var(--catalog-token-text-xs);
-  border-radius: 7px;
+  border-radius: var(--catalog-token-radius-control-s);
   line-height: var(--catalog-token-text-xs--line-height);
   font-weight: 600;
   border-width: var(--border-width-thin);
@@ -738,7 +738,7 @@
   height: auto;
   padding: calc((var(--catalog-token-size-height-M) - var(--catalog-token-text-sm) * var(--catalog-token-text-sm--line-height) - 2 * var(--border-width-thin)) / 2) var(--catalog-token-badge-padding-x-M, calc(var(--catalog-token-size-height-M) * 3 / 8));
   font-size: var(--catalog-token-text-sm);
-  border-radius: 8px;
+  border-radius: var(--catalog-token-radius-control-m);
   line-height: var(--catalog-token-text-sm--line-height);
   font-weight: 600;
   border-width: var(--border-width-thin);
@@ -750,7 +750,7 @@
   height: auto;
   padding: calc((var(--catalog-token-size-height-L) - var(--catalog-token-text-base) * var(--catalog-token-text-base--line-height) - 2 * var(--border-width-thin)) / 2) var(--catalog-token-badge-padding-x-L, calc(var(--catalog-token-size-height-L) * 3 / 8));
   font-size: var(--catalog-token-text-base);
-  border-radius: 9px;
+  border-radius: var(--catalog-token-radius-control-l);
   line-height: var(--catalog-token-text-base--line-height);
   font-weight: 600;
   border-width: var(--border-width-thin);
@@ -762,7 +762,7 @@
   height: auto;
   padding: calc((var(--catalog-token-size-height-XL) - var(--catalog-token-text-lg) * var(--catalog-token-text-lg--line-height) - 2 * var(--border-width-thin)) / 2) var(--catalog-token-badge-padding-x-XL, calc(var(--catalog-token-size-height-XL) * 3 / 8));
   font-size: var(--catalog-token-text-lg);
-  border-radius: 10px;
+  border-radius: var(--catalog-token-radius-control-xl);
   line-height: var(--catalog-token-text-lg--line-height);
   font-weight: 600;
   border-width: var(--border-width-thin);

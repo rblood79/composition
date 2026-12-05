@@ -77,6 +77,7 @@ export type {
   SpacingTokens,
   TypographyTokens,
   RadiusTokens,
+  ControlRadiusTokens,
   ShadowTokens,
   BorderWidthTokens,
   BorderWidthTokenRef,

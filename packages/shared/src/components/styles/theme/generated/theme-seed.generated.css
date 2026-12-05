@@ -12,6 +12,15 @@
     --catalog-token-radius-xl: 16px;
     --catalog-token-radius-2xl: 24px;
     --catalog-token-radius-full: 9999px;
+    --catalog-token-radius-control-xs: 6px;
+    --catalog-token-radius-control-s: 7px;
+    --catalog-token-radius-control-m: 8px;
+    --catalog-token-radius-control-l: 9px;
+    --catalog-token-radius-control-xl: 10px;
+    --catalog-token-radius-control-sm-s: 4px;
+    --catalog-token-radius-control-sm-m: 4px;
+    --catalog-token-radius-control-sm-l: 5px;
+    --catalog-token-radius-control-sm-xl: 5px;
     --catalog-token-scale: 1;
     --catalog-token-font-base: 14px;
     --catalog-token-size-height-XS: 20px;

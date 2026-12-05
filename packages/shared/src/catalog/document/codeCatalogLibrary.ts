@@ -498,7 +498,7 @@ function buttonDefinition(
   ).containerVariants?.["field-button"];
   for (const [size, block] of Object.entries(fieldButton ?? {})) {
     const value = block.styles?.["border-radius"] ?? "";
-    const corner = /^var\(--radius-([a-z0-9]+)\)$/.exec(value)?.[1];
+    const corner = /^var\(--radius-([a-z0-9-]+)\)$/.exec(value)?.[1];
     const px = /^(\d+(?:\.\d+)?)px$/.exec(value)?.[1];
     if (!corner && px === undefined)
       throw new Error(`CODE_CATALOG_BUTTON_FIELD_CORNER_UNSUPPORTED:${size}`);

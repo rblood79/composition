@@ -402,7 +402,7 @@
   .react-aria-Checkbox[data-size="S"] .react-aria-CheckboxButton .checkbox {
     width: var(--catalog-token-size-height-sm-S);
     height: var(--catalog-token-size-height-sm-S);
-    border-radius: 4px;
+    border-radius: var(--catalog-token-radius-control-sm-s);
   }
 
   .react-aria-Checkbox[data-size="S"] .react-aria-CheckboxButton .checkbox svg {
@@ -413,7 +413,7 @@
   .react-aria-Checkbox[data-size="M"] .react-aria-CheckboxButton .checkbox {
     width: var(--catalog-token-size-height-sm-M);
     height: var(--catalog-token-size-height-sm-M);
-    border-radius: 4px;
+    border-radius: var(--catalog-token-radius-control-sm-m);
   }
 
   .react-aria-Checkbox[data-size="M"] .react-aria-CheckboxButton .checkbox svg {
@@ -424,7 +424,7 @@
   .react-aria-Checkbox[data-size="L"] .react-aria-CheckboxButton .checkbox {
     width: var(--catalog-token-size-height-sm-L);
     height: var(--catalog-token-size-height-sm-L);
-    border-radius: 5px;
+    border-radius: var(--catalog-token-radius-control-sm-l);
   }
 
   .react-aria-Checkbox[data-size="L"] .react-aria-CheckboxButton .checkbox svg {
@@ -435,7 +435,7 @@
   .react-aria-Checkbox[data-size="XL"] .react-aria-CheckboxButton .checkbox {
     width: var(--catalog-token-size-height-sm-XL);
     height: var(--catalog-token-size-height-sm-XL);
-    border-radius: 5px;
+    border-radius: var(--catalog-token-radius-control-sm-xl);
   }
 
   .react-aria-Checkbox[data-size="XL"] .react-aria-CheckboxButton .checkbox svg {

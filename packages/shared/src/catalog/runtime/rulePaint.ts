@@ -93,7 +93,7 @@ const CONTAINER_VARIANT_COLOR_KEYS: Readonly<Record<string, string>> = {
 
 /** `var(--radius-x)` · `Npx` · `N` of a containerVariants geometry value → px number. */
 function containerVariantLength(value: string): number {
-  const token = /^var\(--radius-([a-z0-9]+)\)$/.exec(value);
+  const token = /^var\(--radius-([a-z0-9-]+)\)$/.exec(value);
   if (token) {
     const resolved = resolveToken(`{radius.${token[1]}}` as TokenRef, "light");
     if (typeof resolved === "number") return resolved;

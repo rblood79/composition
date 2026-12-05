@@ -13,6 +13,7 @@ import {
   lightShadows,
   radius as radiusSeed,
   STATIC_OVERLAY_TOKEN_KEYS,
+  CONTROL_RADIUS_KEYS,
   typography as typographySeed,
 } from "@composition/rendering";
 
@@ -42,6 +43,7 @@ function isDerivedColorKey(key: string): boolean {
 }
 
 /** static 색 overlay 는 테마 색이 아니다 — resolver 가 델타를 거절한다 (`resolveThemeSnapshot`). */
+const CONTROL_RADIUS_SET: ReadonlySet<string> = new Set(CONTROL_RADIUS_KEYS);
 const STATIC_OVERLAY_KEYS: ReadonlySet<string> = new Set(
   STATIC_OVERLAY_TOKEN_KEYS,
 );
@@ -58,7 +60,10 @@ export function themeTokenKeys(
     case "typography":
       return Object.keys(typographySeed);
     case "radius":
-      return Object.keys(radiusSeed).filter((k) => k !== "full");
+      // (control 모서리 `control-*` 는 S2 식의 파생 값이라 목록에 내지 않는다 — 테마 Radius 배율을 같이 받는다.)
+      return Object.keys(radiusSeed).filter(
+        (k) => k !== "full" && !CONTROL_RADIUS_SET.has(k),
+      );
     case "border":
       return Object.keys(borderWidthSeed).map((k) => `width.${k}`);
     case "shadow":

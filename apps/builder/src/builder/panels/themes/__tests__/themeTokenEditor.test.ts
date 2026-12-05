@@ -3,6 +3,7 @@ import {
   borderWidth,
   lightColors,
   radius,
+  CONTROL_RADIUS_KEYS,
   typography,
 } from "@composition/rendering";
 import {
@@ -26,7 +27,10 @@ describe("themeTokenEditor — 카테고리 · 키 · 값 검증 (ADR-227 Phase 
     expect(color.length).toBeLessThan(Object.keys(lightColors).length);
     expect(themeTokenKeys("typography")).toEqual(Object.keys(typography));
     expect(themeTokenKeys("radius")).toEqual(
-      Object.keys(radius).filter((k) => k !== "full"),
+      // (control 모서리 `control-*` 는 S2 식의 파생 값이라 목록에 없다 — 테마 Radius 배율을 같이 받는다.)
+      Object.keys(radius).filter(
+        (k) => k !== "full" && !CONTROL_RADIUS_KEYS.includes(k),
+      ),
     );
     expect(themeTokenKeys("border")).toEqual(
       Object.keys(borderWidth).map((k) => `width.${k}`),

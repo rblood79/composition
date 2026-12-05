@@ -96,7 +96,17 @@ export {
 } from "./typography";
 
 // Radius
-export { radius, getRadiusToken } from "./radius";
+export {
+  radius,
+  getRadiusToken,
+  CONTROL_RADIUS_KEYS,
+  CONTROL_RADIUS_STEPS,
+  controlRadiusPx,
+  controlRadiusToken,
+  controlRadiusVar,
+  type ControlRadiusKind,
+  type ControlRadiusSize,
+} from "./radius";
 
 // Device axis (ADR-295 Decision 2)
 export {

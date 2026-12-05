@@ -36,7 +36,7 @@
   height: calc(var(--catalog-token-size-unit) * 32 / 1);
   padding: 0px var(--catalog-token-segmented-control-item-padding-x-M, calc(var(--catalog-token-size-unit) * 12 / 1));
   font-size: var(--catalog-token-text-sm);
-  border-radius: 8px;
+  border-radius: var(--catalog-token-radius-control-m);
   line-height: var(--catalog-token-text-sm--line-height);
   font-weight: 400;
   border-width: 0px;

@@ -354,8 +354,9 @@ describe("S2 Button shape — a pill; a field's own button keeps its corner", ()
     expect(css.slice(sizeBlock, css.indexOf("}", sizeBlock))).toContain(
       "border-radius: var(--catalog-token-radius-full)",
     );
+    // (2026-12-05: the control corner is a token — it follows the theme's Radius scale.)
     expect(css.slice(fieldBlock, css.indexOf("}", fieldBlock))).toContain(
-      "border-radius: 8px",
+      "border-radius: var(--catalog-token-radius-control-m)",
     );
   });
 });

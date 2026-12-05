@@ -7,6 +7,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [D3 control 모서리 — 테마 Radius 배율을 따른다] - 2026-12-05
+
+### Changed
+
+- **field 상자 · field 버튼 · NumberField 증감 · ActionButton · ToggleButton · Badge · ToggleButtonGroup · Checkbox 상자의 모서리가 테마 Radius (None · Small · Medium · Large · Extra large) 를 따른다** (사용자 결정 「2단계 모서리 값이 테마의 Radius 배율을 따르게」): 전에는 S2 control 모서리 (7 · 8 · 9 · 10, XS 6, Checkbox · 증감 버튼 4 · 5) 를 rule 과 원본 template 에 숫자로 적어, 테마 Radius 를 바꿔도 이 자리만 그대로였다. 이제 `{radius.control-<s>}` · `{radius.control-sm-<s>}` 토큰이고, 값은 S2 식 `round(8 · 4 × 1.125^단계)` × 테마 배율 (반 올림) — Medium 은 전과 같다.
+  - **Why**: 같은 컴포넌트의 다른 radius 단 (`{radius.sm}` · `{radius.full}`) 은 배율을 받는데 control 모서리만 숫자 리터럴이었다.
+  - Canvas 의 var 파서 (`rulePaint.ts` · `codeCatalogLibrary.ts`) 가 하이픈 든 radius 이름 (`--radius-control-m`) 을 읽는다. 테마 편집 목록에는 control 키를 내지 않는다 (S2 식의 파생 값).
+  - 위치: `rendering/primitives/radius.ts` (`controlRadiusToken` · `controlRadiusVar` · `CONTROL_RADIUS_KEYS`) · `componentRulesTable.ts` (40 자리 + field 버튼 · ActionButton XS · ToggleButtonGroup · Checkbox) · `reusableOriginLibrary.ts` (NumberField 증감 2 · FieldButton) · `rulePartRules.ts` (Checkbox 상자 토큰 풀기) · 생성 CSS 20 개.
+  - 테스트: `componentRulesTable.static` 「control 모서리 = 토큰」 (rule · template, 배율 sm 7 → 4 · 9 → 5, lg 10 → 15, none 0 — 원복 RED 16) · `d3S2Alignment.static` (토큰 표 = S2 `controlBorderRadius` default · sm). live (`control-radius-theme-live.mjs` — Canvas 는 painter 가 받는 node data): Radius Medium → Small → Large → Extra large → None → Medium 마다 TextField 상자 · NumberField 상자 · 증감 버튼 · Select 버튼 · ComboBox 버튼 · Checkbox · ActionButton · ToggleButtonGroup 8 자리의 Canvas = Preview = 기대값 7/7, 페이지 오류 0.
+  - 남은 것: SegmentedControl 의 선택 표시는 10 고정이다 (묶음 바탕은 전부터 `{radius.md}` 로 배율을 따른다 — 이번 변경 전부터 있던 차이).
+
 ## [Gantt — 작업 목록과 시간축 경계선이 머리글과 본문에서 같은 자리] - 2026-12-05
 
 ### Fixed

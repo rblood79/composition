@@ -130,7 +130,7 @@ export interface TypographyTokens {
 /**
  * 둥근 모서리 토큰
  */
-export interface RadiusTokens {
+export interface RadiusTokens extends ControlRadiusTokens {
   // ADR-295: S2 radius (sm 4 · default 8 · lg 10 · xl 16) + 저장소 단 xs 2 · 2xl 24 (사용자 결정 5)
   none: number; // 0
   xs: number; // 2 (S2 없음)
@@ -140,6 +140,19 @@ export interface RadiusTokens {
   xl: number; // 16
   "2xl": number; // 24 (S2 없음)
   full: number; // 9999
+}
+
+/** S2 control 모서리 (`primitives/radius.ts` `controlRadiusPx`) — 테마 Radius 배율을 같이 받는다. */
+export interface ControlRadiusTokens {
+  "control-xs": number; // 6
+  "control-s": number; // 7
+  "control-m": number; // 8
+  "control-l": number; // 9
+  "control-xl": number; // 10
+  "control-sm-s": number; // 4
+  "control-sm-m": number; // 4
+  "control-sm-l": number; // 5
+  "control-sm-xl": number; // 5
 }
 
 /**

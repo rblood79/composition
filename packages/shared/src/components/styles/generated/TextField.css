@@ -19,7 +19,7 @@
 
   /* Default size */
   font-size: var(--catalog-token-text-sm);
-  border-radius: 8px;
+  border-radius: var(--catalog-token-radius-control-m);
   gap: var(--catalog-token-text-field-gap-M, calc(var(--catalog-token-size-height-M) * 1 / 2 + calc(var(--catalog-token-text-sm) * var(--catalog-token-text-sm--line-height)) * -1 / 2));
 }
 
@@ -39,25 +39,25 @@
 
 .react-aria-TextField[data-size="S"] {
   font-size: var(--catalog-token-text-xs);
-  border-radius: 7px;
+  border-radius: var(--catalog-token-radius-control-s);
   gap: var(--catalog-token-text-field-gap-S, calc(var(--catalog-token-size-height-S) * 1 / 2 + calc(var(--catalog-token-text-xs) * var(--catalog-token-text-xs--line-height)) * -1 / 2));
 }
 
 .react-aria-TextField[data-size="M"] {
   font-size: var(--catalog-token-text-sm);
-  border-radius: 8px;
+  border-radius: var(--catalog-token-radius-control-m);
   gap: var(--catalog-token-text-field-gap-M, calc(var(--catalog-token-size-height-M) * 1 / 2 + calc(var(--catalog-token-text-sm) * var(--catalog-token-text-sm--line-height)) * -1 / 2));
 }
 
 .react-aria-TextField[data-size="L"] {
   font-size: var(--catalog-token-text-base);
-  border-radius: 9px;
+  border-radius: var(--catalog-token-radius-control-l);
   gap: var(--catalog-token-text-field-gap-L, calc(var(--catalog-token-size-height-L) * 1 / 2 + calc(var(--catalog-token-text-base) * var(--catalog-token-text-base--line-height)) * -1 / 2));
 }
 
 .react-aria-TextField[data-size="XL"] {
   font-size: var(--catalog-token-text-lg);
-  border-radius: 10px;
+  border-radius: var(--catalog-token-radius-control-xl);
   gap: var(--catalog-token-text-field-gap-XL, calc(var(--catalog-token-size-height-XL) * 1 / 2 + calc(var(--catalog-token-text-lg) * var(--catalog-token-text-lg--line-height)) * -1 / 2));
 }
 

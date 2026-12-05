@@ -3,6 +3,15 @@
 exports[`ADR-081 G1 — primitives resolved-value snapshot > radius tokens resolved values 1`] = `
 {
   "2xl": 24,
+  "control-l": 9,
+  "control-m": 8,
+  "control-s": 7,
+  "control-sm-l": 5,
+  "control-sm-m": 4,
+  "control-sm-s": 4,
+  "control-sm-xl": 5,
+  "control-xl": 10,
+  "control-xs": 6,
   "full": 9999,
   "lg": 10,
   "md": 8,

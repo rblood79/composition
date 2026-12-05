@@ -12,11 +12,15 @@
  */
 import { describe, expect, it } from "vitest";
 import {
+  controlRadiusToken,
+  controlRadiusVar,
   ruleSizeLengthRef,
   s2ControlPaddingY,
   S2_SPACING_SCALE,
 } from "@composition/rendering";
 import { COMPONENT_RULES_TABLE } from "../generated/componentRulesTable";
+import { resolveRadiusTokens } from "../runtime/radiusScaleToSkia";
+import { REUSABLE_ORIGIN_TEMPLATES } from "../document/generated/reusableOriginLibrary";
 import {
   CONDITIONS,
   DOM_CONDITIONS,
@@ -38,9 +42,6 @@ const STRICT_KEYS = [
   "iconGap",
 ] as const;
 
-const CONTROL_RADIUS = { S: 7, M: 8, L: 9, XL: 10 } as const;
-const CONTROL_RADIUS_REASON =
-  "S2 control 모서리 (`controlBorderRadius` — round(8 × 1.125^size 단계)) — 기기 배율 없음 · d3S2Alignment 가 설치본과 대조";
 const UI_ICON_REASON =
   "lucide 글리프로 그리는 S2 ui-icon 자리 (chevron · 지우기 · 구분자) — S2 ui-icon 표 (Chevron S 10 · M 10 · L 12 · XL 14 …) 는 여백 없는 전용 글리프의 상자라 lucide 24 격자 글리프에 옮기지 않는다";
 
@@ -51,13 +52,6 @@ interface IntentionalLiteral {
   readonly values: Readonly<Record<string, number>>;
   readonly reason: string;
 }
-
-const controlRadius = (component: string): IntentionalLiteral => ({
-  component,
-  key: "borderRadius",
-  values: CONTROL_RADIUS,
-  reason: CONTROL_RADIUS_REASON,
-});
 
 const sizes = (
   component: string,
@@ -117,34 +111,6 @@ export const INTENTIONAL_LITERAL: readonly IntentionalLiteral[] = [
       "localeTypography.zh": 1.5,
     },
     "S2 1.8.2 controlFont의 CJK 행간은 크기·서체와 무관한 단위 없는 1.5 비율이다",
-  ),
-  ...[
-    "ColorField",
-    "ComboBox",
-    "DateInput",
-    "DatePicker",
-    "DateRangePicker",
-    "Input",
-    "NumberField",
-    "Select",
-    // (ADR-322: Cascader's closed field is Select's rule.)
-    "Cascader",
-    "TextArea",
-    "TextField",
-    "Badge",
-  ].map(controlRadius),
-  // (S2 1.8.2 정렬 `3ca03f661`: ActionButton · ToggleButton 은 XS 도 control 모서리 — XS 6 = round(8 × 1.125^-2).)
-  ...["ActionButton", "ToggleButton"].map((component): IntentionalLiteral => ({
-    component,
-    key: "borderRadius",
-    values: { XS: 6, ...CONTROL_RADIUS },
-    reason: `${CONTROL_RADIUS_REASON} · XS 6 = round(8 × 1.125^-2) (S2 ActionButton · ToggleButton XS)`,
-  })),
-  sizes(
-    "SegmentedControlItem",
-    "borderRadius",
-    { M: 8 },
-    `${CONTROL_RADIUS_REASON} — ActionButton M 크기를 펼친 값 (5745593c4)`,
   ),
   ...["ActionButtonGroup", "ToggleButtonGroup", "Toolbar", "Pagination"].map(
     (component): IntentionalLiteral => ({
@@ -738,5 +704,108 @@ describe("static 색 = 상수 토큰", () => {
     ))
       walk(rule, component, []);
     expect(offenders).toEqual([]);
+  });
+});
+
+/**
+ * 2026-12-05 — S2 control 모서리 (`controlBorderRadius` — field 상자 · field 버튼 · ActionButton ·
+ * ToggleButton · Badge · ToggleButtonGroup · Checkbox 상자) 는 숫자가 아니라 `{radius.control-*}` 토큰이다:
+ * 테마 Radius 배율 (none · sm · md · lg · xl) 을 다른 radius 단과 같이 받는다 (사용자 결정). 토큰 값과
+ * 설치본의 대조는 `d3S2Alignment.static.test.ts`.
+ */
+describe("control 모서리 = 토큰 (테마 Radius 배율)", () => {
+  const rules = COMPONENT_RULES_TABLE as unknown as Record<
+    string,
+    {
+      sizes: Record<string, Record<string, unknown>>;
+    }
+  >;
+  const FIELD_CORNER = [
+    "ColorField",
+    "ComboBox",
+    "DateInput",
+    "DatePicker",
+    "DateRangePicker",
+    "Input",
+    "NumberField",
+    "Select",
+    "Cascader",
+    "TextArea",
+    "TextField",
+    "Badge",
+    "ActionButton",
+    "ToggleButton",
+    "SegmentedControlItem",
+  ];
+
+  it.each(FIELD_CORNER)(
+    "%s: sizes S · M · L · XL 의 모서리 = `{radius.control-<S>}`",
+    (type) => {
+      for (const size of ["S", "M", "L", "XL"] as const)
+        if (rules[type]!.sizes[size])
+          expect(
+            rules[type]!.sizes[size]!.borderRadius,
+            `${type} ${size}`,
+          ).toBe(controlRadiusToken(size));
+    },
+  );
+
+  it("ActionButton · ToggleButton XS = `{radius.control-xs}` · Checkbox 상자 = `{radius.control-sm-<S>}`", () => {
+    for (const type of ["ActionButton", "ToggleButton"])
+      expect(rules[type]!.sizes.XS!.borderRadius).toBe(
+        controlRadiusToken("XS"),
+      );
+    for (const size of ["S", "M", "L", "XL"] as const)
+      expect(
+        (rules.Checkbox!.sizes[size]!.indicator as { boxRadius?: unknown })
+          .boxRadius,
+      ).toBe(controlRadiusToken(size, "sm"));
+  });
+
+  it("ToggleButtonGroup 연결 모서리 변수 = control 모서리 토큰", () => {
+    const found: Record<string, unknown> = {};
+    const walk = (value: unknown) => {
+      if (!value || typeof value !== "object") return;
+      for (const [key, child] of Object.entries(value)) {
+        if (
+          /^(S|M|L|XL)$/.test(key) &&
+          child &&
+          typeof child === "object" &&
+          "--btn-border-radius" in child
+        )
+          found[key] = (child as Record<string, unknown>)[
+            "--btn-border-radius"
+          ];
+        walk(child);
+      }
+    };
+    walk(rules.ToggleButtonGroup);
+    for (const size of ["S", "M", "L", "XL"] as const)
+      expect(found[size], size).toBe(controlRadiusVar(size));
+  });
+
+  it("template 작성값의 control 모서리 (NumberField 증감 · FieldButton — S2 `controlBorderRadius('sm')`) 도 토큰", () => {
+    const corners = REUSABLE_ORIGIN_TEMPLATES.filter((node) =>
+      [
+        "lib:template:component-numberfield__2_2",
+        "lib:template:component-numberfield__2_3",
+        "lib:template:component-fieldbutton",
+      ].includes(node.id),
+    ).map((node) => (node.visual as { radius?: unknown } | undefined)?.radius);
+    expect(corners).toEqual(
+      Array(3).fill({
+        kind: "token",
+        tokenId: "lib:token:radius_control-sm-m",
+      }),
+    );
+  });
+
+  it("테마 Radius 배율이 control 모서리에도 닿는다 (반은 올림)", () => {
+    expect(resolveRadiusTokens("md")["control-s"]).toBe(7);
+    expect(resolveRadiusTokens("sm")["control-s"]).toBe(4); // 3.5
+    expect(resolveRadiusTokens("sm")["control-l"]).toBe(5); // 4.5
+    expect(resolveRadiusTokens("lg")["control-xl"]).toBe(15);
+    expect(resolveRadiusTokens("none")["control-m"]).toBe(0);
+    expect(resolveRadiusTokens("xl")["control-sm-xl"]).toBe(10);
   });
 });

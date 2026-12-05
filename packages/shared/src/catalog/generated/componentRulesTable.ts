@@ -75,6 +75,8 @@ import {
 } from "../rule/pressScale";
 import {
   centerPadding,
+  controlRadiusToken,
+  controlRadiusVar,
   defineRuleLengthForms,
   em,
   ofHeight,
@@ -149,10 +151,10 @@ const STRIPE_PAINT = "var(--table-stripe)";
 const STRIPE_BASE = "var(--bg)";
 const FIELD_BUTTON_CORNERS = {
   XS: "var(--radius-sm)",
-  S: "7px",
-  M: "8px",
-  L: "9px",
-  XL: "10px",
+  S: controlRadiusVar("S"),
+  M: controlRadiusVar("M"),
+  L: controlRadiusVar("L"),
+  XL: controlRadiusVar("XL"),
 } as const;
 const FIELD_BUTTON_CORNER_VARIANTS = Object.fromEntries(
   Object.entries(FIELD_BUTTON_CORNERS).map(([size, corner]) => [
@@ -183,7 +185,9 @@ const FIELD_BUTTON_CORNER_STATE = {
 //   RAC 버튼 (`*Button`) 을 넣어 수동 시트의 그룹 위임 (`[data-radio-size]` …) 보다 specificity 가 같거나 높다.
 const toggleBox = (size: ToggleSize) =>
   `var(--catalog-token-size-height-sm-${size})`;
-const CHECKBOX_RADIUS: Record<ToggleSize, number> = { S: 4, M: 4, L: 5, XL: 5 };
+const CHECKBOX_RADIUS = Object.fromEntries(
+  TOGGLE_SIZES.map((size) => [size, controlRadiusToken(size, "sm")]),
+) as Record<ToggleSize, ReturnType<typeof controlRadiusToken>>;
 const RADIO_DOT = 4;
 const SWITCH_TRACK_EM = 26 / 14;
 const SWITCH_THUMB_INSET = 4;
@@ -204,7 +208,7 @@ const CHECKBOX_INDICATOR_SELECTORS = togglePerSize(
     [`&[data-size="${size}"] .react-aria-CheckboxButton .checkbox`]: {
       width: toggleBox(size),
       height: toggleBox(size),
-      "border-radius": `${CHECKBOX_RADIUS[size]}px`,
+      "border-radius": controlRadiusVar(size, "sm"),
     },
     [`&[data-size="${size}"] .react-aria-CheckboxButton .checkbox svg`]: {
       width: toggleBox(size),
@@ -952,7 +956,7 @@ const ACTION_CONTROL_SIZES = {
     fontSize: "{typography.text-xs}",
     lineHeight: "{typography.text-xs--line-height}",
     fontWeight: 500,
-    borderRadius: 7,
+    borderRadius: controlRadiusToken("S"),
     borderWidth: "{border.width.thin}",
     height: 0,
     minHeight: "{size.height.S}",
@@ -965,7 +969,7 @@ const ACTION_CONTROL_SIZES = {
     fontSize: "{typography.text-sm}",
     lineHeight: "{typography.text-sm--line-height}",
     fontWeight: 500,
-    borderRadius: 8,
+    borderRadius: controlRadiusToken("M"),
     borderWidth: "{border.width.thin}",
     height: 0,
     minHeight: "{size.height.M}",
@@ -978,7 +982,7 @@ const ACTION_CONTROL_SIZES = {
     fontSize: "{typography.text-base}",
     lineHeight: "{typography.text-base--line-height}",
     fontWeight: 500,
-    borderRadius: 9,
+    borderRadius: controlRadiusToken("L"),
     borderWidth: "{border.width.thin}",
     height: 0,
     minHeight: "{size.height.L}",
@@ -991,7 +995,7 @@ const ACTION_CONTROL_SIZES = {
     fontSize: "{typography.text-lg}",
     lineHeight: "{typography.text-lg--line-height}",
     fontWeight: 500,
-    borderRadius: 10,
+    borderRadius: controlRadiusToken("XL"),
     borderWidth: "{border.width.thin}",
     height: 0,
     minHeight: "{size.height.XL}",
@@ -1118,7 +1122,7 @@ const ACTION_GROUP_BUTTON_COMPOSITION = {
       styles: { "border-start-end-radius": "var(--action-corner)" },
     },
     ...Object.fromEntries(
-      Object.entries({ ...FIELD_BUTTON_CORNERS, XS: "6px" }).map(
+      Object.entries({ ...FIELD_BUTTON_CORNERS, XS: controlRadiusVar("XS") }).map(
         ([size, corner]) => [
           `&[data-size="${size}"]`,
           { styles: { "--action-corner": corner } },
@@ -1147,7 +1151,7 @@ const ACTION_BUTTON_SIZES = Object.fromEntries(
     {
       ...rule,
       minWidth: rule.minHeight,
-      borderRadius: size === "XS" ? 6 : rule.borderRadius,
+      borderRadius: size === "XS" ? controlRadiusToken("XS") : rule.borderRadius,
       borderWidth: 0,
       paddingY: rule.paddingY + 1,
     },
@@ -1279,28 +1283,28 @@ const PICKER_SIZES = {
   S: {
     paddingX: 8,
     fontSize: "{typography.text-xs}",
-    borderRadius: 7,
+    borderRadius: controlRadiusToken("S"),
     height: 0,
     gap: centerPadding("S"),
   },
   M: {
     paddingX: 12,
     fontSize: "{typography.text-sm}",
-    borderRadius: 8,
+    borderRadius: controlRadiusToken("M"),
     height: 0,
     gap: centerPadding("M"),
   },
   L: {
     paddingX: 16,
     fontSize: "{typography.text-base}",
-    borderRadius: 9,
+    borderRadius: controlRadiusToken("L"),
     height: 0,
     gap: centerPadding("L"),
   },
   XL: {
     paddingX: 24,
     fontSize: "{typography.text-lg}",
-    borderRadius: 10,
+    borderRadius: controlRadiusToken("XL"),
     height: 0,
     gap: centerPadding("XL"),
   },
@@ -1350,22 +1354,22 @@ const DATE_PICKER_SIZES = {
   },
   S: {
     fontSize: "{typography.text-xs}",
-    borderRadius: 7,
+    borderRadius: controlRadiusToken("S"),
     gap: centerPadding("S"),
   },
   M: {
     fontSize: "{typography.text-sm}",
-    borderRadius: 8,
+    borderRadius: controlRadiusToken("M"),
     gap: centerPadding("M"),
   },
   L: {
     fontSize: "{typography.text-base}",
-    borderRadius: 9,
+    borderRadius: controlRadiusToken("L"),
     gap: centerPadding("L"),
   },
   XL: {
     fontSize: "{typography.text-lg}",
-    borderRadius: 10,
+    borderRadius: controlRadiusToken("XL"),
     gap: centerPadding("XL"),
   },
 } satisfies ComponentRule["sizes"];
@@ -2858,7 +2862,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         fontSize: "{typography.text-xs}",
         lineHeight: "{typography.text-xs--line-height}",
         fontWeight: 600,
-        borderRadius: 7,
+        borderRadius: controlRadiusToken("S"),
         borderWidth: "{border.width.thin}",
         height: 0,
         minHeight: "{size.height.S}",
@@ -2870,7 +2874,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         fontSize: "{typography.text-sm}",
         lineHeight: "{typography.text-sm--line-height}",
         fontWeight: 600,
-        borderRadius: 8,
+        borderRadius: controlRadiusToken("M"),
         borderWidth: "{border.width.thin}",
         height: 0,
         minHeight: "{size.height.M}",
@@ -2882,7 +2886,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         fontSize: "{typography.text-base}",
         lineHeight: "{typography.text-base--line-height}",
         fontWeight: 600,
-        borderRadius: 9,
+        borderRadius: controlRadiusToken("L"),
         borderWidth: "{border.width.thin}",
         height: 0,
         minHeight: "{size.height.L}",
@@ -2894,7 +2898,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         fontSize: "{typography.text-lg}",
         lineHeight: "{typography.text-lg--line-height}",
         fontWeight: 600,
-        borderRadius: 10,
+        borderRadius: controlRadiusToken("XL"),
         borderWidth: "{border.width.thin}",
         height: 0,
         minHeight: "{size.height.XL}",
@@ -4424,25 +4428,25 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       },
       S: {
         fontSize: "{typography.text-xs}",
-        borderRadius: 7,
+        borderRadius: controlRadiusToken("S"),
         height: 0,
         gap: centerPadding("S"),
       },
       M: {
         fontSize: "{typography.text-sm}",
-        borderRadius: 8,
+        borderRadius: controlRadiusToken("M"),
         height: 0,
         gap: centerPadding("M"),
       },
       L: {
         fontSize: "{typography.text-base}",
-        borderRadius: 9,
+        borderRadius: controlRadiusToken("L"),
         height: 0,
         gap: centerPadding("L"),
       },
       XL: {
         fontSize: "{typography.text-lg}",
-        borderRadius: 10,
+        borderRadius: controlRadiusToken("XL"),
         height: 0,
         gap: centerPadding("XL"),
       },
@@ -5322,7 +5326,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       S: {
         fontSize: "{typography.text-xs}",
         lineHeight: "{typography.text-xs--line-height}",
-        borderRadius: 7,
+        borderRadius: controlRadiusToken("S"),
         borderWidth: "{border.width.thick}",
         height: 0,
         minHeight: "{size.height.S}",
@@ -5332,7 +5336,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       M: {
         fontSize: "{typography.text-sm}",
         lineHeight: "{typography.text-sm--line-height}",
-        borderRadius: 8,
+        borderRadius: controlRadiusToken("M"),
         borderWidth: "{border.width.thick}",
         height: 0,
         minHeight: "{size.height.M}",
@@ -5342,7 +5346,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       L: {
         fontSize: "{typography.text-base}",
         lineHeight: "{typography.text-base--line-height}",
-        borderRadius: 9,
+        borderRadius: controlRadiusToken("L"),
         borderWidth: "{border.width.thick}",
         height: 0,
         minHeight: "{size.height.L}",
@@ -5352,7 +5356,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       XL: {
         fontSize: "{typography.text-lg}",
         lineHeight: "{typography.text-lg--line-height}",
-        borderRadius: 10,
+        borderRadius: controlRadiusToken("XL"),
         borderWidth: "{border.width.thick}",
         height: 0,
         minHeight: "{size.height.XL}",
@@ -8013,7 +8017,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         fontSize: "{typography.text-xs}",
         lineHeight: "{typography.text-xs--line-height}",
         fontWeight: 400,
-        borderRadius: 7,
+        borderRadius: controlRadiusToken("S"),
         borderWidth: "{border.width.thick}",
         height: 0,
         minHeight: "{size.height.S}",
@@ -8024,7 +8028,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         fontSize: "{typography.text-sm}",
         lineHeight: "{typography.text-sm--line-height}",
         fontWeight: 400,
-        borderRadius: 8,
+        borderRadius: controlRadiusToken("M"),
         borderWidth: "{border.width.thick}",
         height: 0,
         minHeight: "{size.height.M}",
@@ -8035,7 +8039,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         fontSize: "{typography.text-base}",
         lineHeight: "{typography.text-base--line-height}",
         fontWeight: 400,
-        borderRadius: 9,
+        borderRadius: controlRadiusToken("L"),
         borderWidth: "{border.width.thick}",
         height: 0,
         minHeight: "{size.height.L}",
@@ -8046,7 +8050,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         fontSize: "{typography.text-lg}",
         lineHeight: "{typography.text-lg--line-height}",
         fontWeight: 400,
-        borderRadius: 10,
+        borderRadius: controlRadiusToken("XL"),
         borderWidth: "{border.width.thick}",
         height: 0,
         minHeight: "{size.height.XL}",
@@ -10511,28 +10515,28 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       S: {
         paddingX: 8,
         fontSize: "{typography.text-xs}",
-        borderRadius: 7,
+        borderRadius: controlRadiusToken("S"),
         height: 0,
         gap: centerPadding("S"),
       },
       M: {
         paddingX: 12,
         fontSize: "{typography.text-sm}",
-        borderRadius: 8,
+        borderRadius: controlRadiusToken("M"),
         height: 0,
         gap: centerPadding("M"),
       },
       L: {
         paddingX: 16,
         fontSize: "{typography.text-base}",
-        borderRadius: 9,
+        borderRadius: controlRadiusToken("L"),
         height: 0,
         gap: centerPadding("L"),
       },
       XL: {
         paddingX: 24,
         fontSize: "{typography.text-lg}",
-        borderRadius: 10,
+        borderRadius: controlRadiusToken("XL"),
         height: 0,
         gap: centerPadding("XL"),
       },
@@ -14828,25 +14832,25 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       S: {
         paddingX: 8,
         fontSize: "{typography.text-xs}",
-        borderRadius: 7,
+        borderRadius: controlRadiusToken("S"),
         gap: centerPadding("S"),
       },
       M: {
         paddingX: 12,
         fontSize: "{typography.text-sm}",
-        borderRadius: 8,
+        borderRadius: controlRadiusToken("M"),
         gap: centerPadding("M"),
       },
       L: {
         paddingX: 16,
         fontSize: "{typography.text-base}",
-        borderRadius: 9,
+        borderRadius: controlRadiusToken("L"),
         gap: centerPadding("L"),
       },
       XL: {
         paddingX: 24,
         fontSize: "{typography.text-lg}",
-        borderRadius: 10,
+        borderRadius: controlRadiusToken("XL"),
         gap: centerPadding("XL"),
       },
     },
@@ -15241,28 +15245,28 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       S: {
         paddingX: 8,
         fontSize: "{typography.text-xs}",
-        borderRadius: 7,
+        borderRadius: controlRadiusToken("S"),
         height: 0,
         gap: centerPadding("S"),
       },
       M: {
         paddingX: 12,
         fontSize: "{typography.text-sm}",
-        borderRadius: 8,
+        borderRadius: controlRadiusToken("M"),
         height: 0,
         gap: centerPadding("M"),
       },
       L: {
         paddingX: 16,
         fontSize: "{typography.text-base}",
-        borderRadius: 9,
+        borderRadius: controlRadiusToken("L"),
         height: 0,
         gap: centerPadding("L"),
       },
       XL: {
         paddingX: 24,
         fontSize: "{typography.text-lg}",
-        borderRadius: 10,
+        borderRadius: controlRadiusToken("XL"),
         height: 0,
         gap: centerPadding("XL"),
       },
@@ -15935,16 +15939,16 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
                 "--btn-border-radius": "var(--radius-sm)",
               },
               S: {
-                "--btn-border-radius": "7px",
+                "--btn-border-radius": controlRadiusVar("S"),
               },
               M: {
-                "--btn-border-radius": "8px",
+                "--btn-border-radius": controlRadiusVar("M"),
               },
               L: {
-                "--btn-border-radius": "9px",
+                "--btn-border-radius": controlRadiusVar("L"),
               },
               XL: {
-                "--btn-border-radius": "10px",
+                "--btn-border-radius": controlRadiusVar("XL"),
               },
             },
           },

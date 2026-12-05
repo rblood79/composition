@@ -319,7 +319,8 @@ export interface ComponentRuleSize {
   indicator?: {
     /** px 또는 size 맵 토큰 (`{size.height-sm.<S>}` — ADR-295 Phase 3c-2b). */
     boxSize?: number | string;
-    boxRadius?: number;
+    /** px 또는 radius 토큰 (Checkbox — `{radius.control-sm-<S>}`). */
+    boxRadius?: number | string;
     dotSize?: number;
     trackWidth?: number;
     /** px 또는 size 맵 토큰 (Switch — `{size.height-sm.<S>}`). */

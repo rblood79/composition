@@ -143,19 +143,19 @@
 }
 
 .react-aria-ListBoxItem.react-aria-ListBoxItem:where(:is(.react-aria-Popover *)[data-size="S"]) {
-  border-radius: 7px;
+  border-radius: var(--catalog-token-radius-control-s);
 }
 
 .react-aria-ListBoxItem.react-aria-ListBoxItem:where(:is(.react-aria-Popover *)[data-size="M"]) {
-  border-radius: 8px;
+  border-radius: var(--catalog-token-radius-control-m);
 }
 
 .react-aria-ListBoxItem.react-aria-ListBoxItem:where(:is(.react-aria-Popover *)[data-size="L"]) {
-  border-radius: 9px;
+  border-radius: var(--catalog-token-radius-control-l);
 }
 
 .react-aria-ListBoxItem.react-aria-ListBoxItem:where(:is(.react-aria-Popover *)[data-size="XL"]) {
-  border-radius: 10px;
+  border-radius: var(--catalog-token-radius-control-xl);
 }
 
 .react-aria-ListBoxItem.react-aria-ListBoxItem {

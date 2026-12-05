@@ -242,6 +242,10 @@ Spec TokenRef: {color.primary}, {color.secondary}, {color.tertiary},
 
 named hue (`--hue-{token}` + `-subtle`, hover · pressed 는 `--{token}-hover` · `--{token}-pressed`) 와 status 의 단은 alias 표가 정본이다 (ADR-302 — 옛 Tailwind 좌표 표는 삭제). 변수 목록은 `SEMANTIC_CSS_VARS` (alias 표가 만든다) 하나를 Skia seed · 생성 `semantic-palette.css` · 변환표 (`tokenResolver.ts` — shared `colorTokenToCss.ts` 는 그것을 읽는다, ADR-293) 가 같이 읽는다. `--indigo` 류 접두 없는 이름은 쓰지 않는다 (named hue 는 `--hue-` 접두). 게이트: `semanticAlias.symmetry.test.ts` (light+dark 전 토큰) · `tailwindPalette.drift.test.ts` (생성 byte-diff 0) · `adr302TwoAxis.static.test.ts` (G2 — 모든 `{color.*}` 가 alias 표, hover = pressed = 다음 단, 고정 hex 0).
 
+### control 모서리 — `{radius.control-<s>}` · `{radius.control-sm-<s>}` (2026-12-05)
+
+S2 `controlBorderRadius` (field 상자 · field 버튼 · ActionButton · ToggleButton · Badge · ToggleButtonGroup · Checkbox 상자) 는 rule 에 숫자 (`7` · `"8px"`) 로 적지 않고 토큰으로 쓴다 — 숫자 칸은 `controlRadiusToken(size[, "sm"])`, CSS 문자열 칸은 `controlRadiusVar(size[, "sm"])` (`primitives/radius.ts`), 원본 template 작성값은 `lib:token:radius_control-sm-m` 같은 토큰 참조. 값은 S2 식 `round(8 · 4 × 1.125^단계)` 이고 테마 Radius 배율을 다른 radius 단과 같이 받는다 (사용자 결정). 테마 편집 목록에는 내지 않는다 (`CONTROL_RADIUS_KEYS` — Library 토큰 축에는 있다: rule 토큰마다 축에 짝이 있어야 한다, ADR-298 G1). var 를 읽는 파서는 하이픈 이름을 받는다 (`--radius-([a-z0-9-]+)`).
+
 ## 테마 색은 resolver 한 곳 (ADR-293 · ADR-302)
 
 catalog 가 `{color.X}` 로 읽는 테마 색은 `resolveThemeSnapshot` (`packages/shared/src/catalog/runtime/`) 이 preset 의 두 축 (accent = tint 또는 `color.accent` hex · tone = Tone) 과 델타에서 만든다 — 사다리 → alias 표 → 역할 두 벌 → 명시 델타 덮기. 기본 preset (blue · neutral) 은 seed (`colors.ts` ← 생성 `spectrumThemeColors.ts`), 다른 축은 생성 사다리 (`ladderGenerate.ts` — lazy chunk, `themeLadders.ts` 로더: 로드 전에는 seed + `THEME_LADDERS_PENDING`, 로드 뒤 Builder · Preview · Publish 가 다시 적용). 최종 `colors.light` / `colors.dark` 가 Canvas (Skia 맵) 와 Preview · Publish DOM 변수 (`cssVars` `color: true` → `applyCatalogPreviewTheme` 의 `@media not (forced-colors: active)` 블록) 에 **같은 객체**로 간다. 변수 이름은 생성 CSS 와 같은 표 하나 (`@composition/rendering` `colorTokenCssValue`).
