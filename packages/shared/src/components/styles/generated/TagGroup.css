@@ -45,6 +45,10 @@
   transition: color 200ms, transform 150ms cubic-bezier(0.45, 0, 0.4, 1);
 }
 
+.react-aria-TagGroup.react-aria-TagGroup .react-aria-Tag .react-aria-Button[slot=remove]:where([data-focus-visible]) {
+  outline-offset: -4px;
+}
+
 .react-aria-TagGroup.react-aria-TagGroup[data-emphasized] .react-aria-Tag:where([data-selected]) {
   --tag-color: var(--accent);
   --tag-text: var(--fg-on-accent);

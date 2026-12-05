@@ -422,6 +422,40 @@ export function catalogHasExplicitVisual(
   );
 }
 
+/**
+ * `catalogHasExplicitVisual` at the root's breakpoint: the base writes, and the tablet · mobile layers
+ * the breakpoint cascades through (the node's own `responsive`, its position patch's). A line written
+ * on the mobile layer is the author's at mobile (Codex 종료 리뷰 2026-12-06).
+ */
+export function catalogHasExplicitVisualAt(
+  root: CatalogCompositionRoot,
+  node: CatalogConsumerNode,
+  key: VisualField,
+): boolean {
+  if (catalogHasExplicitVisual(root, node, key)) return true;
+  const layers =
+    root.breakpoint === "mobile"
+      ? (["tablet", "mobile"] as const)
+      : root.breakpoint === "tablet"
+        ? (["tablet"] as const)
+        : [];
+  if (!layers.length) return false;
+  const graph = root.runtime.graph;
+  type Layered = {
+    responsive?: Partial<
+      Record<string, { visual?: Record<string, { kind: string } | undefined> }>
+    >;
+  };
+  const written = (layered: Layered | undefined) =>
+    layers.some((bp) => layered?.responsive?.[bp]?.visual?.[key]?.kind === "set");
+  return (
+    [node.sourceId, ...(node.collapsedSourceIds ?? [])].some((id) => {
+      const entry = graph.getEntry(id);
+      return entry?.kind === "node" && written(entry as unknown as Layered);
+    }) || written(templatePositionWrites(root, node) as Layered | undefined)
+  );
+}
+
 /** Explicit semantic writes retain precedence over a controller's Slot defaults. */
 export function catalogHasAuthoredProp(
   root: CatalogCompositionRoot,

@@ -31,8 +31,10 @@ describe("LabeledValue — the value's S2 default width (`fieldInput()`)", () =>
         `.react-aria-LabeledValue[data-size="${size}"] > .react-aria-Text[slot="value"]`,
       );
       expect(declarations).toContain("contain: inline-size;");
+      // (S2 `--defaultWidth` is a sizing number — the sheet writes it over the device set, touch × 1.25;
+      //  the Canvas reads the desktop px below. D3 3단계 2026-12-06.)
       expect(declarations).toContain(
-        `contain-intrinsic-width: ${WIDTH[size]}px;`,
+        `contain-intrinsic-width: calc(var(--catalog-token-size-unit) * ${WIDTH[size]} / 1);`,
       );
     }
   });

@@ -3827,12 +3827,15 @@ const FIELD_BUTTON_SM_OWNERS: ReadonlySet<string> = new Set([
   "DatePicker",
   "DateRangePicker",
 ]);
+/** The fields whose button is a circle — S2 `ClearButton.tsx` `borderRadius: 'full'` (`fieldButton` `full`). */
+const FIELD_BUTTON_FULL_OWNERS: ReadonlySet<string> = new Set(["SearchField"]);
 
 /**
  * S2 `Button` is `control({shape: 'pill'})` (Button.tsx); a field's own button keeps the corner of
  * its size (2026-10-28 — 사용자 「Button 모서리를 S2 처럼 완전히 둥글게」). The Button's own size for
  * a button a field owns (through its part frames and control Group — `triggerOwner`), `sm-<size>` for
- * the `sm`-corner fields (`FIELD_BUTTON_SM_OWNERS`) — the key of the Button rule's `field-button`
+ * the `sm`-corner fields (`FIELD_BUTTON_SM_OWNERS`), `full` for a SearchField's clear button
+ * (`FIELD_BUTTON_FULL_OWNERS`) — the key of the Button rule's `field-button`
  * blocks (DOM `data-field-button`, Canvas `containerVariants`).
  * Undefined for any other node.
  */
@@ -3854,6 +3857,7 @@ export function catalogFieldButtonSize(
       )
       ? `sm-${size}`
       : undefined;
+  if (FIELD_BUTTON_FULL_OWNERS.has(typeOf(owner))) return "full";
   return FIELD_BUTTON_SM_OWNERS.has(typeOf(owner)) ? `sm-${size}` : size;
 }
 

@@ -910,7 +910,7 @@ describe("ADR-253 Phase 3 — a field's DOM is the document it composed from its
         // (2026-10-28: a field's own Button marks its corner — `data-field-button`, after this
         //  fixture; `s2ButtonPill.test.ts` checks it.)
         const markup = normalize(rendered.html).replace(
-          / data-field-button=(?:sm-)?[A-Z]+/g,
+          / data-field-button=(?:(?:sm-)?[A-Z]+|full)/g,
           "",
         );
         if (write) {

@@ -18,7 +18,10 @@ import { catalogTimelineDomStyle } from "./timeline";
 import { TIMELINE_COLORS } from "../rule/timeline";
 import { CatalogTokenFieldError } from "./tokenField.components";
 import { catalogSkeletonText } from "./skeletonAnimation";
-import { catalogActionBadgeNodeLayout } from "../rule/actionBadge";
+import {
+  catalogActionBadgeLineCss,
+  catalogActionBadgeNodeLayoutCss,
+} from "../rule/actionBadge";
 import { catalogToggleItemHelpRefs } from "../rule/toggleLayout";
 import { catalogEffectiveStaticColor } from "./staticBackdrop";
 import { ActionButtonGroup } from "../../components/ActionButtonGroup";
@@ -182,6 +185,7 @@ import {
   catalogColorWheelDiameter,
 } from "../resolvers/resolveCatalogRuleCanvasBox";
 import {
+  catalogResolvedTokenRef,
   copyResolvedTokenRefs,
   type CatalogRowWindowKeys,
 } from "../resolution/resolver";
@@ -275,6 +279,7 @@ import {
   catalogHasAuthoredColor,
   catalogHasAuthoredVisual,
   catalogHasExplicitVisual,
+  catalogHasExplicitVisualAt,
 } from "./libraryVisual";
 import {
   catalogFieldLabelPartsHidden,
@@ -296,6 +301,7 @@ import { catalogContainerCss } from "./containerLayer";
 import {
   catalogDeviceControlCss,
   catalogDeviceLayoutCss,
+  catalogDeviceTrackCss,
   catalogDeviceGlyphSize,
   catalogDeviceRowsHeightCss,
   catalogDeviceScaledCss,
@@ -5257,9 +5263,22 @@ function authoredStyle(
   )
     for (const side of CATALOG_SIDE_WIDTH_KEYS)
       if (style[side] === undefined) style[side] = 0;
-  // ADR-295 Phase 2: a token font size over the rule sheet (a part rule's) — its device variable.
-  if (node.bindingId !== "icon") catalogDeviceTypographyCss(style, node.visual);
-  catalogDeviceControlCss(style, node.visual);
+  // (A count badge's line is its height — S2 `NotificationBadge`: the height's device formula, not the
+  //  desktop ratio.)
+  const badgeLine = catalogActionBadgeLineCss(node.derivedProps, node.visual);
+  if (
+    badgeLine &&
+    typeof style.lineHeight === "number" &&
+    // (A line the document records — even the rule's number — is the author's: it stays.)
+    !catalogHasExplicitVisualAt(root, node, "lineHeight")
+  )
+    style.lineHeight = badgeLine.lineHeight;
+  // ADR-295 Phase 2: a token font size over the rule sheet (a part rule's) — its device variable. (A
+  //  line the document records stays the author's ratio — Codex 종료 리뷰 2026-12-06.)
+  const keepLine = catalogWrittenLineNumber(root, node);
+  if (node.bindingId !== "icon")
+    catalogDeviceTypographyCss(style, node.visual, keepLine);
+  catalogDeviceControlCss(style, node.visual, keepLine);
   // ADR-298 D5: a value read from a theme token goes inline as the token's variable.
   catalogNodeTokenCss(style, node.visual);
   for (const key of ["width", "height", "minWidth", "minHeight"] as const) {
@@ -5272,13 +5291,36 @@ function authoredStyle(
   if (!catalogIsAuthoredPlaced(node))
     Object.assign(
       style,
-      catalogLayoutCss(catalogActionBadgeNodeLayout(node.derivedProps)),
+      // (Over the device variables — the badge moves with the touch button and badge, × 1.25.)
+      catalogLayoutCss(catalogActionBadgeNodeLayoutCss(node.derivedProps)),
     );
   Object.assign(
     style,
     catalogLayoutCss(noSheet ? node.layout : catalogAuthoredLayout(root, node)),
   );
   catalogDeviceLayoutCss(style, node.layout);
+  // (Authored keys stay as written — a layout key, or a maximum the Styles panel keeps in `sizing`.)
+  catalogDeviceTrackCss(
+    style,
+    rule as unknown as Readonly<Record<string, unknown>> | undefined,
+    {
+      ...node.authoredLayout,
+      ...(node.sizing.maxWidth !== undefined
+        ? { maxWidth: node.sizing.maxWidth }
+        : {}),
+      ...(node.sizing.maxHeight !== undefined
+        ? { maxHeight: node.sizing.maxHeight }
+        : {}),
+    },
+  );
+  // (An authored maximum — the Styles panel's px, in `sizing` — wins over the rule's inline one, as on
+  //  the Canvas — `containerTracks`; an authored layout value wins over both.)
+  for (const key of ["maxWidth", "maxHeight"] as const) {
+    const value = node.sizing[key];
+    // (An authored layout value — a breakpoint's `60%` — stays over the base px.)
+    if (typeof value === "number" && node.authoredLayout?.[key] === undefined)
+      style[key] = value;
+  }
   if (node.fillLayout) Object.assign(style, catalogLayoutCss(node.fillLayout));
   // (S2 체크리스트 §9.3 (6-7): an S2 Card's Content · Footer spacing — `catalogCardSection`, the
   //  Canvas's same `catalogBoxModel` value; an authored padding wins.)
@@ -6700,11 +6742,12 @@ export function renderNode(
   // ADR-295 Phase 2: a font size the resolver read from a typography token goes out as the token's
   //   variable, so the touch set reaches it as it reaches the generated sheets (a literal stays px). An
   //   Icon's font size is its glyph size, not a text step (S2 icon sizes — Phase 3).
+  const keepLine = !!bound && catalogWrittenLineNumber(root, node);
   if (bound && node.bindingId !== "icon")
-    catalogDeviceTypographyCss(bound, node.visual);
+    catalogDeviceTypographyCss(bound, node.visual, keepLine);
   // ADR-295 Phase 3: an S2 control box (`{size.height.<S>}` minimum) — its height and centring padding
   //   as the device variables.
-  if (bound) catalogDeviceControlCss(bound, node.visual);
+  if (bound) catalogDeviceControlCss(bound, node.visual, keepLine);
   // ADR-295 Phase 3c-3b: a part rule's length margin (a field button's overlap) — its device formula.
   if (bound) catalogDeviceLayoutCss(bound, node.layout);
   // (2026-11-15: a grouped Checkbox's help text — S2 `isInCheckboxGroup`, over its own field margins;
@@ -7449,4 +7492,18 @@ function catalogCardSectionStyle(
   )
     out.paddingBottom = cssLength(padding?.bottom ?? 0);
   return out;
+}
+
+/**
+ * A line the document records as a number at this breakpoint — the author's ratio, which stays inline
+ * (`catalogDeviceTypographyCss` `keepLine`). A written line-height token is the token's: it follows the
+ * touch set as the rule's line does (Codex 종료 리뷰 2026-12-06).
+ */
+function catalogWrittenLineNumber(
+  root: CatalogCompositionRoot,
+  node: CatalogConsumerNode,
+): boolean {
+  const ref = catalogResolvedTokenRef(node.visual, "lineHeight");
+  if (ref && /--line-height\}$/.test(ref)) return false;
+  return catalogHasExplicitVisualAt(root, node, "lineHeight");
 }

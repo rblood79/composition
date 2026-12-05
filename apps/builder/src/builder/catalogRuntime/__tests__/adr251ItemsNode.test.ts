@@ -64,7 +64,11 @@ const G0: Record<
   },
 };
 
-async function openGroup(owner: string, props: Record<string, string>) {
+async function openGroup(
+  owner: string,
+  props: Record<string, string>,
+  width = 300,
+) {
   const library = await buildCodeCatalogLibrary();
   const workspace = new CatalogWorkspace(
     new CatalogGraph(
@@ -98,7 +102,7 @@ async function openGroup(owner: string, props: Record<string, string>) {
             ]),
           ),
           visual: {},
-          sizing: { width: { kind: "set", value: 300 } },
+          sizing: { width: { kind: "set", value: width } },
           descendantOverrides: [],
         } as NodeEntry,
       ],
@@ -123,6 +127,31 @@ const CASES = ["RadioGroup", "CheckboxGroup"].flatMap((owner) =>
 );
 
 describe("ADR-251 RadioItems · CheckboxItems node", () => {
+  // 2026-12-06 (D3 작은 값 차이 — S2 `CheckboxGroup.tsx` · `RadioGroup.tsx` horizontal
+  // `flexWrap: 'wrap'`, `rowGap: '--field-gap'`, `columnGap: 16`): a horizontal group too narrow for
+  // its items wraps them, the next line at the vertical items gap.
+  it.each(
+    ["RadioGroup", "CheckboxGroup"].flatMap((owner) =>
+      ["S", "M", "L", "XL"].map((size) => ({ owner, size })),
+    ),
+  )("$owner $size horizontal in 60px wraps its items (row gap = --field-gap)", async ({ owner, size }) => {
+    const workspace = await openGroup(owner, { size, orientation: "horizontal" }, 60);
+    const root = workspace.root;
+    const item = owner === "RadioGroup" ? "radio" : "checkbox";
+    const group = [...root.layoutInputs.values()].find(
+      (record) =>
+        record.sourceId === "project:node:owner" &&
+        record.bindingId === owner.toLowerCase(),
+    )!;
+    const wrapper = group.children
+      .map((id) => root.layoutInputs.get(id)!)
+      .find((record) => record.bindingId === `${item}items`)!;
+    const geometry = root.getGeometry(wrapper.children);
+    const [first, second] = wrapper.children.map((id) => geometry.get(id)!);
+    expect(second.x).toBeCloseTo(first.x, 3);
+    expect(second.y - (first.y + first.height)).toBeCloseTo(G0[owner][size].gap, 3);
+  });
+
   it.each(CASES)(
     "$owner $size $orientation $labelPosition: the wrapper node lays the items out as G0",
     async ({ owner, size, orientation, labelPosition }) => {
@@ -180,7 +209,12 @@ describe("ADR-251 RadioItems · CheckboxItems node", () => {
       // Items (relative to the wrapper) at the size's gap along the orientation.
       if (orientation === "vertical")
         expect(second.y - (first.y + first.height)).toBeCloseTo(g0.gap, 3);
-      else
+      // (Horizontal items wrap when the row is too narrow — S2 `flexWrap: 'wrap'`; the side label's
+      //  L · XL leave less than two items' width in 300: the next line at the vertical gap.)
+      else if (second.y > first.y) {
+        expect(second.x).toBeCloseTo(first.x, 3);
+        expect(second.y - (first.y + first.height)).toBeCloseTo(g0.gap, 3);
+      } else
         expect(second.x - (first.x + first.width)).toBeCloseTo(
           HORIZONTAL_ITEMS_GAP,
           3,

@@ -31,11 +31,11 @@
 /* ── Tier 2: Composite Delegation ── */
 
 .react-aria-SelectBoxGroup[data-orientation="vertical"] {
-  grid-template-columns: repeat(auto-fit, minmax(144px, 170px));
+  grid-template-columns: repeat(auto-fit, minmax(calc(var(--catalog-token-size-unit) * 144 / 1), min(calc(var(--catalog-token-size-unit) * 170 / 1), 100%)));
 }
 
 .react-aria-SelectBoxGroup[data-orientation="horizontal"] {
-  grid-template-columns: repeat(auto-fit, minmax(188px, 368px));
+  grid-template-columns: repeat(auto-fit, minmax(calc(var(--catalog-token-size-unit) * 188 / 1), min(calc(var(--catalog-token-size-unit) * 368 / 1), 100%)));
 }
 
 

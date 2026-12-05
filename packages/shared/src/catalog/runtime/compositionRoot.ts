@@ -2179,9 +2179,13 @@ function containerTracks(
   }
   for (const key of ["maxWidth", "maxHeight"] as const) {
     const sized = node.sizing[key];
+    // (An authored maximum wins over the rule's — a horizontal SelectBox's `max-width`, an ActionBar's:
+    //  an authored layout value first (a breakpoint's `60%` — not a number, so not `sizing`), then the
+    //  Styles panel's px in `sizing`, then the rule's. The DOM inlines the same, `authoredStyle`.)
     const value =
-      node.layout[key] ??
-      (typeof sized === "number" ? `${sized}px` : undefined);
+      node.authoredLayout?.[key] ??
+      (typeof sized === "number" ? `${sized}px` : undefined) ??
+      node.layout[key];
     if (value === undefined || value === "none") continue;
     const ch = /^(\d+(?:\.\d+)?)ch$/.exec(value);
     if (!ch) out[key] = value;

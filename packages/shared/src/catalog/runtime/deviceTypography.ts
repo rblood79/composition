@@ -19,6 +19,7 @@ import {
   type TokenRef,
 } from "@composition/rendering";
 import { catalogResolvedTokenRef } from "../resolution/resolver";
+import { catalogEngineLengthText } from "../document/engineLength";
 
 const TYPOGRAPHY_SIZE_REF = /^\{typography\.(text-[a-z0-9-]+)\}$/;
 
@@ -36,10 +37,15 @@ export function catalogFontSizeToken(
   return name === "text-md" ? "text-base" : name;
 }
 
-/** Rewrites `style.fontSize` / `style.lineHeight` to the device-set variables of the font size's token. */
+/**
+ * Rewrites `style.fontSize` / `style.lineHeight` to the device-set variables of the font size's token.
+ * `keepLine`: the document records the line (the Styles panel's ratio) — it is the author's, not the
+ * token's, even when it is the token's number: it stays the ratio (Codex 종료 리뷰 2026-12-06).
+ */
 export function catalogDeviceTypographyCss(
   style: CSSProperties,
   visual: Readonly<Record<string, unknown>>,
+  keepLine = false,
 ): void {
   if (typeof style.fontSize !== "number") return;
   const name = catalogFontSizeToken(visual);
@@ -50,6 +56,7 @@ export function catalogDeviceTypographyCss(
     `{typography.${name}--line-height}` as TokenRef,
   );
   if (
+    !keepLine &&
     typeof style.lineHeight === "number" &&
     typeof lineHeight === "number" &&
     Math.abs(style.lineHeight - lineHeight / fontSize) < 1e-4
@@ -127,6 +134,8 @@ const px = (value: unknown): number | undefined =>
 export function catalogDeviceControlCss(
   style: CSSProperties,
   visual: Readonly<Record<string, unknown>>,
+  /** The document records the line — `catalogDeviceTypographyCss` keeps it. */
+  keepLine = false,
 ): void {
   catalogDeviceSpacingCss(style, visual);
   // A square of the control height (a NumberField stepper — `--nf-btn-size`) or of an S2 icon step
@@ -137,6 +146,14 @@ export function catalogDeviceControlCss(
     if (side && resolveToken(sideRef as TokenRef) === px(style[key]))
       style[key] = side;
   }
+  // (A corner of a length ref — an ActionButton badge's pill, half its S2 sizing height — goes inline as
+  //  its formula.)
+  const cornerRef = catalogResolvedTokenRef(visual, "radius");
+  if (
+    cornerRef?.startsWith("{length.") &&
+    resolveToken(cornerRef as TokenRef) === px(style.borderRadius)
+  )
+    style.borderRadius = ruleLengthCss(cornerRef);
   // (ADR-295 후속: a fixed S2 minimum — `scaled(n)`'s length ref — goes inline as its formula.)
   for (const key of ["minWidth", "minHeight"] as const) {
     const lengthRef = catalogResolvedTokenRef(visual, key);
@@ -173,7 +190,8 @@ export function catalogDeviceControlCss(
     fontSize: style.fontSize ?? fontSize,
     lineHeight: style.lineHeight ?? lineHeight,
   };
-  if (style.fontSize === undefined) catalogDeviceTypographyCss(text, visual);
+  if (style.fontSize === undefined)
+    catalogDeviceTypographyCss(text, visual, keepLine);
   const font =
     typeof text.fontSize === "number" ? `${text.fontSize}px` : text.fontSize;
   const line = String(text.lineHeight);
@@ -214,6 +232,68 @@ function catalogDeviceSpacingCss(
       if (current !== undefined && Math.abs(current - value) < 1e-3)
         inline[property] = css;
     }
+  }
+}
+
+/**
+ * A layout value of S2 sizing numbers a rule writes as length refs inside a declaration — a SelectBoxGroup's
+ * `repeat(auto-fit, minmax(<ref>, min(<ref>, 100%)))` per orientation, a SelectBox's `max-width: min(100%,
+ * <ref>)`: the record holds the engine's desktop px (`catalogEngineLengthText`) and the DOM inlines a
+ * prop-driven block's layout over the sheet — so the inline value goes out as the rule's declaration over
+ * the device variables (touch × 1.25, and the S2 viewport bound) when it is that engine value. An authored
+ * key stays as written.
+ */
+const RULE_LENGTH_KEYS = {
+  "grid-template-columns": "gridTemplateColumns",
+  "grid-template-rows": "gridTemplateRows",
+  "max-width": "maxWidth",
+  "max-height": "maxHeight",
+} as const;
+type RuleLengthKey = (typeof RULE_LENGTH_KEYS)[keyof typeof RULE_LENGTH_KEYS];
+const ruleLengthValues = new Map<
+  Readonly<Record<string, unknown>> | undefined,
+  ReadonlyMap<RuleLengthKey, ReadonlyMap<string, string>>
+>();
+function ruleLengthDeclarations(
+  rule: Readonly<Record<string, unknown>> | undefined,
+): ReadonlyMap<RuleLengthKey, ReadonlyMap<string, string>> {
+  const cached = ruleLengthValues.get(rule);
+  if (cached) return cached;
+  const out = new Map<RuleLengthKey, Map<string, string>>();
+  const visit = (value: unknown, depth: number) => {
+    if (depth > 8 || typeof value !== "object" || value === null) return;
+    for (const [key, item] of Object.entries(value)) {
+      const field = RULE_LENGTH_KEYS[key as keyof typeof RULE_LENGTH_KEYS];
+      if (field && typeof item === "string" && item.includes("{length.")) {
+        const engine = catalogEngineLengthText(item);
+        if (engine === undefined) continue;
+        const css = item.replace(
+          /\{length\.[^{}]+\}/g,
+          (ref) => ruleLengthCss(ref) ?? ref,
+        );
+        const map = out.get(field) ?? new Map<string, string>();
+        map.set(engine, css);
+        out.set(field, map);
+      } else visit(item, depth + 1);
+    }
+  };
+  visit(rule, 0);
+  ruleLengthValues.set(rule, out);
+  return out;
+}
+export function catalogDeviceTrackCss(
+  style: CSSProperties,
+  rule: Readonly<Record<string, unknown>> | undefined,
+  authored?: Readonly<Record<string, unknown>>,
+): void {
+  const declarations = ruleLengthDeclarations(rule);
+  if (!declarations.size) return;
+  const inline = style as Record<string, unknown>;
+  for (const [key, values] of declarations) {
+    if (authored?.[key] !== undefined || typeof inline[key] !== "string")
+      continue;
+    const css = values.get(inline[key] as string);
+    if (css) inline[key] = css;
   }
 }
 

@@ -22,6 +22,7 @@ import type {
 import {
   catalogActionBadgeHeight,
   catalogActionBadgeLayout,
+  catalogActionBadgeLayoutCss,
 } from "../../../../../../packages/shared/src/catalog/rule/actionBadge";
 import { resolveToken } from "@composition/rendering";
 import { COMPONENT_RULES_TABLE } from "../../../../../../packages/shared/src/catalog/generated/componentRulesTable";
@@ -140,6 +141,209 @@ describe("ActionButton Avatar · Badge (S2)", () => {
     }
   });
 
+  it("D3 3단계 (2026-12-06): the badge's pill corner goes inline over the device set — not the Canvas's desktop px", async () => {
+    // (S2 `NotificationBadge` S 12 — a sizing number: touch × 1.25. The Canvas part's corner is 6; the DOM
+    //  wrote that 6px inline over the sheet's formula, so a touch badge kept the desktop corner.)
+    const { workspace, read } = await open({ badge: 12, size: "S" });
+    try {
+      const { badge, dom } = read();
+      expect(badge.visual.radius).toBe(6);
+      const el = dom.querySelector(".react-aria-Badge") as HTMLElement;
+      expect(el.style.borderRadius).toBe(
+        "calc(var(--catalog-token-size-unit) * 12 / 2)",
+      );
+    } finally {
+      workspace.dispose();
+    }
+  });
+
+  it.each(["S", "M", "L", "XL"])(
+    "%s: the badge's line is its height over the device set — not a desktop ratio",
+    async (size) => {
+      // (2026-12-06: S2 `NotificationBadge` `lineHeight` = its height — `1lh` of `ui-xs` at M, the
+      //  sizing number elsewhere; a desktop ratio inline put the touch line off the touch height.)
+      const { workspace, read } = await open({ badge: 3, size });
+      try {
+        const el = read().dom.querySelector(".react-aria-Badge") as HTMLElement;
+        // (No inline line = the sheet's `line-height: <height>`; an inline one is the height's formula.)
+        const { lineHeight, height } = el.style;
+        expect(lineHeight === "" || lineHeight.includes(height), lineHeight).toBe(true);
+      } finally {
+        workspace.dispose();
+      }
+    },
+  );
+
+  it("a line the Styles panel wrote stays — even one equal to the badge height (Codex 종료 리뷰)", async () => {
+    // (The rule's line is replaced by the height's device formula; a written one is the author's — the
+    //  same number as the rule's on the desktop must not turn into the touch formula.)
+    const { workspace, read } = await open({ badge: 3, size: "S" });
+    try {
+      const badge = read().badge;
+      const ratio = Number(badge.visual.lineHeight);
+      expect(ratio * Number(badge.visual.fontSize)).toBeCloseTo(12, 3);
+      workspace.execute(
+        setFields({
+          targets: [workspace.itemOfRecord(badge.id)!.target],
+          visual: { lineHeight: { kind: "set", value: ratio } },
+        }),
+      );
+      const el = read().dom.querySelector(".react-aria-Badge") as HTMLElement;
+      expect(el.style.lineHeight).toBe(String(ratio));
+    } finally {
+      workspace.dispose();
+    }
+  });
+
+  // (Codex 종료 리뷰 2026-12-06: `catalogDeviceTypographyCss` turned a written line ratio equal to the
+  //  token's into the token's touch variable — every component, the M · XL badge among them. A line the
+  //  document records is the author's: it stays the ratio; a rule's line still follows the touch set.)
+  const writeVisual = (
+    workspace: CatalogWorkspace,
+    id: string,
+    visual: Record<string, unknown>,
+  ) =>
+    workspace.execute(
+      setFields({
+        targets: [workspace.itemOfRecord(id as never)!.target],
+        visual: Object.fromEntries(
+          Object.entries(visual).map(([key, value]) => [key, { kind: "set", value }]),
+        ) as never,
+      }),
+    );
+  it.each(["M", "XL"])(
+    "%s badge: a written line ratio equal to the token's stays the ratio",
+    async (size) => {
+      const { workspace, read } = await open({ badge: 3, size });
+      try {
+        const badge = read().badge;
+        const ratio = Number(badge.visual.lineHeight);
+        writeVisual(workspace, badge.id, { lineHeight: ratio });
+        const el = read().dom.querySelector(".react-aria-Badge") as HTMLElement;
+        expect(el.style.lineHeight).toBe(String(ratio));
+      } finally {
+        workspace.dispose();
+      }
+    },
+  );
+  it("a button's words: a written line equal to the token's stays; the rule's follows the touch set; a written px size stays px", async () => {
+    const { workspace, read } = await open({ size: "M" });
+    try {
+      const text = () => {
+        const { record } = read();
+        return record.children
+          .map((id) => workspace.root.canvasInputs.get(id)!)
+          .find((item) => workspace.root.typeOf(item) === "Text")!;
+      };
+      const words = () =>
+        read().dom.querySelector(
+          `[data-catalog-id="${text().id}"]`,
+        ) as HTMLElement;
+      // (The control: the rule's line — the token's touch variable.)
+      expect(words().style.lineHeight).toMatch(/^var\(--catalog-token-text-sm--line-height\)$/);
+      const ratio = Number(text().visual.lineHeight);
+      writeVisual(workspace, text().id, { lineHeight: ratio });
+      expect(words().style.lineHeight).toBe(String(ratio));
+      // (A written literal size equal to a token's value is px — S2's fixed form.)
+      writeVisual(workspace, text().id, { fontSize: Number(text().visual.fontSize) });
+      expect(words().style.fontSize).toBe(`${text().visual.fontSize}px`);
+    } finally {
+      workspace.dispose();
+    }
+  });
+
+  it("a line written on the mobile layer stays the ratio at mobile (Codex 종료 리뷰)", async () => {
+    const { workspace } = await open({ size: "M" });
+    try {
+      // (The breakpoint switch builds a new root — read the current one.)
+      const text = () => {
+        const root = workspace.root;
+        const button = [...root.canvasInputs.values()].find(
+          (item) => root.typeOf(item) === "ActionButton",
+        )!;
+        return button.children
+          .map((id) => root.canvasInputs.get(id)!)
+          .find((item) => root.typeOf(item) === "Text")!;
+      };
+      const words = () => {
+        const root = workspace.root;
+        const button = [...root.canvasInputs.values()].find(
+          (item) => root.typeOf(item) === "ActionButton",
+        )!;
+        const host = document.createElement("div");
+        host.innerHTML = renderToStaticMarkup(renderCatalogDom(root, button.id));
+        return host.querySelector(`[data-catalog-id="${text().id}"]`) as HTMLElement;
+      };
+      const ratio = Number(text().visual.lineHeight);
+      workspace.execute(
+        setFields({
+          targets: [workspace.itemOfRecord(text().id)!.target],
+          breakpoint: "mobile",
+          visual: { lineHeight: { kind: "set", value: ratio } },
+        } as never),
+      );
+      workspace.setBreakpoint("mobile");
+      expect(words().style.lineHeight).toBe(String(ratio));
+      // (The desktop layer has no written line: the rule's touch variable.)
+      workspace.setBreakpoint("desktop");
+      expect(words().style.lineHeight).toMatch(/^var\(--catalog-token-text-sm--line-height\)$/);
+    } finally {
+      workspace.dispose();
+    }
+  });
+
+  it("a written line-height token (or a number over it) — the token follows the touch set, the number stays (Codex 종료 리뷰)", async () => {
+    const { workspace } = await open({ size: "M" });
+    try {
+      const text = () => {
+        const root = workspace.root;
+        const button = [...root.canvasInputs.values()].find(
+          (item) => root.typeOf(item) === "ActionButton",
+        )!;
+        return button.children
+          .map((id) => root.canvasInputs.get(id)!)
+          .find((item) => root.typeOf(item) === "Text")!;
+      };
+      const words = () => {
+        const root = workspace.root;
+        const button = [...root.canvasInputs.values()].find(
+          (item) => root.typeOf(item) === "ActionButton",
+        )!;
+        const host = document.createElement("div");
+        host.innerHTML = renderToStaticMarkup(renderCatalogDom(root, button.id));
+        return host.querySelector(`[data-catalog-id="${text().id}"]`) as HTMLElement;
+      };
+      const write = (visual: Record<string, unknown>, breakpoint?: string) =>
+        workspace.execute(
+          setFields({
+            targets: [workspace.itemOfRecord(text().id)!.target],
+            ...(breakpoint ? { breakpoint } : {}),
+            visual: Object.fromEntries(
+              Object.entries(visual).map(([key, value]) => [key, { kind: "set", value }]),
+            ),
+          } as never),
+        );
+      const tokenLine = {
+        kind: "token",
+        tokenId: "lib:token:typography_text-sm--line-height",
+      };
+      const ratio = Number(text().visual.lineHeight);
+      // (The token on the base layer: its touch variable, as the rule's line.)
+      write({ lineHeight: tokenLine });
+      expect(words().style.lineHeight).toMatch(/^var\(--catalog-token-text-sm--line-height\)$/);
+      // (The token on the mobile layer over a base number: at mobile, the token.)
+      write({ lineHeight: ratio });
+      write({ lineHeight: tokenLine }, "mobile");
+      workspace.setBreakpoint("mobile");
+      expect(words().style.lineHeight).toMatch(/^var\(--catalog-token-text-sm--line-height\)$/);
+      // (At desktop the base number stays.)
+      workspace.setBreakpoint("desktop");
+      expect(words().style.lineHeight).toBe(String(ratio));
+    } finally {
+      workspace.dispose();
+    }
+  });
+
   it("a words-only button's count sits on its top-right corner — Canvas and DOM alike", async () => {
     const { workspace, read } = await open({ badge: 12 });
     try {
@@ -147,6 +351,7 @@ describe("ActionButton Avatar · Badge (S2)", () => {
       expect(badge.hidden).toBeFalsy();
       expect(record.derivedProps?._actionIconOnly).toBe(false);
       const place = catalogActionBadgeLayout("M", "textOnly");
+      const cssPlace = catalogActionBadgeLayoutCss("M", "textOnly");
       const height = catalogActionBadgeHeight("M");
       expect(badgeBox!.height).toBeCloseTo(height, 1);
       // (A two-digit count is a pill: S2 `edge-to-text` on each side — the test env measures no text.)
@@ -158,6 +363,7 @@ describe("ActionButton Avatar · Badge (S2)", () => {
       expect(badgeBox!.y).toBeCloseTo(-height / 2, 1);
       const el = dom.querySelector(".react-aria-Badge") as HTMLElement;
       expect(el.textContent).toBe("12");
+
       expect(el.getAttribute("data-notification")).toBe("double");
       expect({
         position: el.style.position,
@@ -166,12 +372,17 @@ describe("ActionButton Avatar · Badge (S2)", () => {
         marginTop: el.style.marginTop,
         marginLeft: el.style.marginLeft,
       }).toEqual({
+        // (D3 3단계 2026-12-06: the DOM writes the place over the device variables — the Canvas engine's
+        //  `place` is its desktop px; touch × 1.25 moves the badge with the button and the badge.)
         position: "absolute",
-        top: place.insetTop,
-        left: place.insetLeft,
-        marginTop: place.marginTop,
-        marginLeft: place.marginLeft,
+        top: cssPlace.insetTop,
+        left: cssPlace.insetLeft,
+        marginTop: cssPlace.marginTop,
+        marginLeft: cssPlace.marginLeft,
       });
+      expect(cssPlace.marginTop).toBe(
+        "calc(calc(var(--catalog-token-text-2xs) * var(--catalog-token-text-2xs--line-height)) * -1 / 2)",
+      );
     } finally {
       workspace.dispose();
     }

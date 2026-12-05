@@ -179,10 +179,16 @@ const FIELD_BUTTON_SM_CORNERS = {
   "sm-L": controlRadiusVar("L", "sm"),
   "sm-XL": controlRadiusVar("XL", "sm"),
 } as const;
-/** Every `fieldButton` value's corner (the field's own size corners and the `sm` kind). */
+/**
+ * S2 `ClearButton.tsx` `borderRadius: 'full'` — a SearchField's clear button is a circle at every
+ * size (`fieldButton` `full` — `presence.ts` `FIELD_BUTTON_FULL_OWNERS`).
+ */
+const FIELD_BUTTON_FULL_CORNERS = { full: "var(--radius-full)" } as const;
+/** Every `fieldButton` value's corner (the field's own size corners, the `sm` kind and `full`). */
 const FIELD_BUTTON_KIND_CORNERS = {
   ...FIELD_BUTTON_CORNERS,
   ...FIELD_BUTTON_SM_CORNERS,
+  ...FIELD_BUTTON_FULL_CORNERS,
 } as const;
 const FIELD_BUTTON_CORNER_VARIANTS = Object.fromEntries(
   Object.entries(FIELD_BUTTON_KIND_CORNERS).map(([size, corner]) => [
@@ -4353,8 +4359,11 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
                     display: "flex",
                     "flex-direction": "row",
                     "align-items": "center",
-                    // (S2 가로 `columnGap: 16` — 크기와 무관.)
-                    gap: "var(--spacing-lg)",
+                    // (S2 가로: `flexWrap: 'wrap'` — 좁으면 다음 줄로, 줄 사이 `rowGap: '--field-gap'` (세로와
+                    //  같은 --cb-items-gap), 항목 사이 `columnGap: 16` — 크기와 무관.)
+                    "flex-wrap": "wrap",
+                    "row-gap": "var(--cb-items-gap)",
+                    "column-gap": "var(--spacing-lg)",
                   },
                 },
               ],
@@ -8570,7 +8579,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         ...FOCUS_RING_STATE,
         ...DISABLED_STATE,
         // S2 `Link.tsx` (2026-11-18): only a standalone quiet Link rests without its underline — an
-        //   inline Link keeps it (accessibility); hover and keyboard focus bring it back. Hover thins it.
+        //   inline Link keeps it (accessibility); hover and keyboard focus bring it back. (2026-12-06: no
+        //   hover thickness — S2 `Link.tsx` sets none; the 1.5px was the old manual sheet's.)
         textDecoration: {
           isStandalone: {
             isQuiet: {
@@ -8580,7 +8590,6 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             },
           },
         },
-        textDecorationThickness: { isHovered: "1.5px" },
         // (2026-11-14) A Nav's current Link (RAC `data-current` — its `aria-current`): bold, S2 SideNav's
         //   current row weight. The Canvas reads the same value (`navRoute.ts` `catalogNavCurrentWeight`).
         fontWeight: { isCurrent: "700" },
@@ -11678,8 +11687,11 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
                     display: "flex",
                     "flex-direction": "row",
                     "align-items": "center",
-                    // (S2 가로 `columnGap: 16` — 크기와 무관.)
-                    gap: "var(--spacing-lg)",
+                    // (S2 가로: `flexWrap: 'wrap'` — 좁으면 다음 줄로, 줄 사이 `rowGap: '--field-gap'` (세로와
+                    //  같은 --radio-items-gap), 항목 사이 `columnGap: 16` — 크기와 무관.)
+                    "flex-wrap": "wrap",
+                    "row-gap": "var(--radio-items-gap)",
+                    "column-gap": "var(--spacing-lg)",
                   },
                 },
               ],
@@ -14626,6 +14638,12 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         ...PRESS_STATE,
         transition: `color 200ms, ${CATALOG_PRESS_TRANSITION}`,
       },
+      // (The catalog's Tag draws its remove button as the template's `Button[slot=remove]` — S2 `TagGroup.tsx`
+      //  `ClearButton`, `outlineOffset: -4` (`ClearButton.tsx:50`). The `.tag-remove-btn` keys above are the
+      //  old shared component's — 2026-12-06.)
+      "& .react-aria-Tag .react-aria-Button[slot=remove]%": {
+        outlineOffset: { isFocusVisible: "-4px" },
+      },
       "&[data-emphasized] .react-aria-Tag%": {
         "--tag-color": { isSelected: "var(--accent)" },
         "--tag-text": { isSelected: "var(--fg-on-accent)" },
@@ -15829,8 +15847,10 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           "& > .toast-close-button svg": {
             styles: { width: "12px", height: "12px" },
           },
-          "& > .toast-close-button:is([data-hovered], [data-pressed])": {
-            styles: { background: "rgb(255 255 255 / 0.1)" },
+          // (S2 `CloseButton.tsx` static color: `transparent-overlay-200` on hover · keyboard focus · press —
+          //  2026-12-06, was white 10% on hover · press.)
+          "& > .toast-close-button:is([data-hovered], [data-pressed], [data-focus-visible])": {
+            styles: { background: "var(--static-white-200)" },
           },
           "& > .toast-close-button[data-focus-visible]": {
             styles: { outline: "var(--focus-ring-width) solid white", "outline-offset": "var(--focus-ring-offset)" },
@@ -16993,7 +17013,8 @@ COMPONENT_RULES_TABLE.LabeledValue = {
         },
       },
       // S2 `fieldInput()` (`style-utils.ts`): the value's default width — size containment with an
-      //   intrinsic width of `--defaultWidth` (S 192 · M 208 · L 224 · XL 240). Compiled into the
+      //   intrinsic width of `--defaultWidth` (S 192 · M 208 · L 224 · XL 240 — S2 `type: 'width'`, sizing
+      //   numbers: touch × 1.25). Compiled into the
       //   value Text's part rule too, so the Canvas and the generated sheet read this one block.
       //   **Why (2026-11-27)**: the part rule alone carried it — the Canvas drew 208 and the DOM the
       //   value's text width (G3 palette LabeledValue@S · M · L · XL).
@@ -17004,7 +17025,8 @@ COMPONENT_RULES_TABLE.LabeledValue = {
             {
               '> .react-aria-Text[slot="value"]': {
                 contain: "inline-size",
-                "contain-intrinsic-width": `${width}px`,
+                // (A sizing number — touch × 1.25.)
+                "contain-intrinsic-width": scaledLengthRef(width),
               },
             },
           ],

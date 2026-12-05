@@ -78,22 +78,22 @@
 
   .react-aria-LabeledValue[data-size="S"] > .react-aria-Text[slot="value"] {
     contain: inline-size;
-    contain-intrinsic-width: 192px;
+    contain-intrinsic-width: calc(var(--catalog-token-size-unit) * 192 / 1);
   }
 
   .react-aria-LabeledValue[data-size="M"] > .react-aria-Text[slot="value"] {
     contain: inline-size;
-    contain-intrinsic-width: 208px;
+    contain-intrinsic-width: calc(var(--catalog-token-size-unit) * 208 / 1);
   }
 
   .react-aria-LabeledValue[data-size="L"] > .react-aria-Text[slot="value"] {
     contain: inline-size;
-    contain-intrinsic-width: 224px;
+    contain-intrinsic-width: calc(var(--catalog-token-size-unit) * 224 / 1);
   }
 
   .react-aria-LabeledValue[data-size="XL"] > .react-aria-Text[slot="value"] {
     contain: inline-size;
-    contain-intrinsic-width: 240px;
+    contain-intrinsic-width: calc(var(--catalog-token-size-unit) * 240 / 1);
   }
 
 

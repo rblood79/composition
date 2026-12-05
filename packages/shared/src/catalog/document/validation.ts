@@ -195,6 +195,9 @@ const gridLine = (value: string): boolean =>
 /** Track list tokens: lengths, `fr`, `%`, keywords and `repeat()`/`minmax()` groups. */
 const gridTracks = (value: string): boolean =>
   /^[\w.%(), -]+$/.test(value) && value.trim() !== "";
+/** `min(<length>, <length>)` of two px · % lengths (S2 SelectBox `min(100%, 480px)`). */
+const MIN_OF_TWO_LENGTHS =
+  /^min\(\s*\d+(?:\.\d+)?(?:px|%)\s*,\s*\d+(?:\.\d+)?(?:px|%)\s*\)$/;
 const alignKeywords = [
   "flex-start",
   "flex-end",
@@ -267,15 +270,18 @@ const layoutValueChoices: Readonly<
   gridTemplateRows: gridTracks,
   gridTemplateAreas: (value) => /^("[\w. ]+"\s*)+$/.test(value.trim()),
   order: (value) => /^-?\d+$/.test(value),
-  // (S2 Modal: at most 90vw · 90% — viewport units the engine resolves.)
+  // (S2 Modal: at most 90vw · 90% — viewport units the engine resolves. S2 SelectBox: `min(100%, 480px)`
+  //  — the smaller of two px · % lengths, which the engine resolves too, 2026-12-06.)
   maxWidth: (value) =>
     value === "none" ||
     cssLength(value) ||
-    /^\d+(?:\.\d+)?(?:%|ch|vw|vh)$/.test(value),
+    /^\d+(?:\.\d+)?(?:%|ch|vw|vh)$/.test(value) ||
+    MIN_OF_TWO_LENGTHS.test(value),
   maxHeight: (value) =>
     value === "none" ||
     cssLength(value) ||
-    /^\d+(?:\.\d+)?(?:%|vw|vh)$/.test(value),
+    /^\d+(?:\.\d+)?(?:%|vw|vh)$/.test(value) ||
+    MIN_OF_TWO_LENGTHS.test(value),
 };
 const sizingFields = new Set([
   "width",

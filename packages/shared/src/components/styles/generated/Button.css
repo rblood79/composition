@@ -1749,6 +1749,10 @@
   border-radius: var(--catalog-token-radius-control-sm-xl);
 }
 
+.react-aria-Button.react-aria-Button:where([data-field-button="full"]) {
+  border-radius: var(--catalog-token-radius-full);
+}
+
 .react-aria-Button.react-aria-Button {
   border-width: 0px;
 }
@@ -1802,6 +1806,10 @@
 }
 
 .react-aria-Button.react-aria-Button:where([data-field-button="sm-XL"]) {
+  border-width: 0px;
+}
+
+.react-aria-Button.react-aria-Button:where([data-field-button="full"]) {
   border-width: 0px;
 }
 
@@ -1878,6 +1886,10 @@
 }
 
 .react-aria-Button.react-aria-Button:where([data-field-button="sm-XL"]) {
+  --catalog-button-border-width: 0px;
+}
+
+.react-aria-Button.react-aria-Button:where([data-field-button="full"]) {
   --catalog-button-border-width: 0px;
 }
 

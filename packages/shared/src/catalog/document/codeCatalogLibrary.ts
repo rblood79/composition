@@ -913,8 +913,9 @@ function withRuleParts(
                     : {}),
                   // A radius step (`{radius.lg}` — S2 SegmentedControl's indicator) is a token value: the
                   //   theme's Radius scale reaches the part as it does the rule's own corner.
+                  // (A length ref — an ActionButton badge's pill, half its S2 sizing height — too.)
                   ...(typeof part.visual.radius === "string" &&
-                  /^\{radius\.[^{}]+\}$/.test(part.visual.radius)
+                  /^\{(radius|length)\.[^{}]+\}$/.test(part.visual.radius)
                     ? {
                         radius: sourceToken(
                           part.visual.radius,

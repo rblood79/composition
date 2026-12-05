@@ -10,6 +10,8 @@
  * - `S2_PENDING_LITERAL` — S2 와 다르거나 아직 대조하지 않은 값 (S2 쪽 값 · 출처와 함께 — 값 대조 대기).
  * 등재 없는 리터럴 · 값이 바뀐 리터럴 · 쓰이지 않는 등재 모두 FAIL — 두 목록은 줄기만 한다.
  */
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   controlRadiusToken,
@@ -1044,7 +1046,39 @@ describe("S2 값으로 맞춘 자리 (4단계 3번 묶음 — 사용자 결정 2
     const gapOf = (orientation: string) =>
       c.containerVariants.orientation[orientation].nested?.find((n) => n.selector === items)?.styles.gap;
     expect(gapOf("vertical")).toBe(`var(${variable})`);
-    expect(gapOf("horizontal")).toBe("var(--spacing-lg)");
+    const horizontal = c.containerVariants.orientation.horizontal.nested?.find((n) => n.selector === items)?.styles;
+    expect(gapOf("horizontal")).toBeUndefined();
+    // (S2 가로: 줄바꿈 · 줄 사이 `--field-gap` · 항목 사이 16.)
+    expect(horizontal?.["flex-wrap"]).toBe("wrap");
+    expect(horizontal?.["row-gap"]).toBe(`var(${variable})`);
+    expect(horizontal?.["column-gap"]).toBe("var(--spacing-lg)");
+  });
+
+  it("Toast 닫기 버튼 hover · 누름 · focus 바탕 = S2 `CloseButton` static `transparent-overlay-200`", () => {
+    const rules = COMPONENT_RULES_TABLE as unknown as Record<string, { structure: Record<string, any> }>;
+    const selectors = rules.Toast.structure.composition.rootSelectors as Record<string, { styles: Record<string, string> }>;
+    expect(
+      selectors["& > .toast-close-button:is([data-hovered], [data-pressed], [data-focus-visible])"]?.styles
+        .background,
+    ).toBe("var(--static-white-200)");
+    expect(selectors["& > .toast-close-button:is([data-hovered], [data-pressed])"]).toBeUndefined();
+  });
+
+  it("Tag 지우기 버튼 focus 위치 = S2 `ClearButton` −4 — catalog 가 그리는 `Button[slot=remove]` 에", () => {
+    const rules = COMPONENT_RULES_TABLE as unknown as Record<string, any>;
+    const part = rules.TagGroup.partStateStyles["& .react-aria-Tag .react-aria-Button[slot=remove]%"];
+    expect(part?.outlineOffset).toEqual({ isFocusVisible: "-4px" });
+  });
+
+  it("Link hover 밑줄 두께 · 위치 없음 (S2 `Link.tsx` 는 `textDecoration` 만 — 2026-12-06)", () => {
+    const rules = COMPONENT_RULES_TABLE as unknown as Record<string, { structure: Record<string, any> }>;
+    expect(rules.Link.structure.stateStyles.textDecorationThickness).toBeUndefined();
+    // (The shared manual sheet outranks the generated `:where` block — it must not set them either.)
+    const sheet = readFileSync(
+      resolve(__dirname, "../../components/styles/Link.css"),
+      "utf8",
+    );
+    expect(sheet).not.toMatch(/text-decoration-thickness|text-underline-offset/);
   });
 
   it("SideNav 행 아이콘 뒤 = `text-to-visual` 6 · 헤더 시작 여백 = `edge-to-text` 6", () => {

@@ -232,6 +232,14 @@ function withLengthTokens(
       visual[key] = lengthValue(value, theme, tokens)!;
 }
 
+/** Each length ref in a declaration (`{length.…}`) → its desktop px (`resolveToken`). */
+function withLengthPixels(value: string): string {
+  return value.replace(/\{length\.[^{}]+\}/g, (ref) => {
+    const px = resolveToken(ref as TokenRef);
+    return typeof px === "number" ? `${px}px` : ref;
+  });
+}
+
 /** A length ref (`{length.…}` — an S2 sizing number's `scaledLengthRef`). */
 function lengthRef(value: unknown): value is string {
   return typeof value === "string" && /^\{length\.[^{}]+\}$/.test(value);
@@ -259,12 +267,10 @@ export function typedCanvasBox(
   const layout: Record<string, string> = {};
   const visual: Record<string, Scalar> = {};
   for (const [key, value] of Object.entries(box)) {
-    // (An S2 sizing number's length ref on a layout side — ActionBar `maxWidth: 960` — is the engine's
-    //  desktop px; the generated sheet writes its device formula.)
-    if (BOX_LAYOUT_KEYS.has(key) && lengthRef(value)) {
-      const px = resolveToken(value as TokenRef);
-      layout[key] = typeof px === "number" ? `${px}px` : String(value);
-    } else if (BOX_LAYOUT_KEYS.has(key)) layout[key] = String(value);
+    // (An S2 sizing number's length ref on a layout side — ActionBar `maxWidth: 960`, a SelectBoxGroup's
+    //  track `minmax(<ref>, <ref>)` — is the engine's desktop px; the generated sheet writes its device
+    //  formula.)
+    if (BOX_LAYOUT_KEYS.has(key)) layout[key] = withLengthPixels(String(value));
     else if (key === "position") {
       // `sticky` stays in flow; the engine gives its constraints (ADR-267 — the renderer moves
       // it by its scroll container's position).

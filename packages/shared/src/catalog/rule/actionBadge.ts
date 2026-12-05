@@ -1,4 +1,10 @@
-import { resolveToken, type TokenRef } from "@composition/rendering";
+import {
+  resolveToken,
+  ruleLengthCss,
+  ruleLengthPx,
+  scaledLengthRef,
+  type TokenRef,
+} from "@composition/rendering";
 
 /**
  * (2026-11-14, 사용자 「ActionButton 에 Avatar · Badge — Badge 에 value」) S2 1.8.2 `ActionButton.tsx`
@@ -55,8 +61,23 @@ export function catalogActionBadgeHeight(size: unknown): number {
 const round = (value: number) => Math.round(value * 100) / 100;
 
 /**
+ * The badge height × a / b as a length ref over the device set: S2 sizing numbers (S 12 · L 16 · XL 18 —
+ * touch × 1.25) or the `ui-xs` line (M `1lh` — the touch font's line). The sheet and the part rules write
+ * it; the Canvas reads its desktop number.
+ */
+function badgeLength(size: ButtonSize, a = 1, b = 1): string {
+  const height = BADGE[size].height;
+  return typeof height === "number"
+    ? b === 1
+      ? scaledLengthRef((height * a) / b)
+      : `{length.size.unit*${height * a}/${b}}`
+    : `{length.${height.slice(1, -1)}*${a}/${b}}`;
+}
+
+/**
  * The ActionButton rule's `sizeSelectors` badge blocks — the generated sheet, and (compiled) the Canvas
- * part rules: box, font, line and the double-digit padding.
+ * part rules: box, font, line and the double-digit padding, as length refs (`badgeLength` — touch × 1.25
+ * in the DOM, the desktop number on the Canvas).
  */
 export function catalogActionBadgeSizeSelectors(): Record<
   string,
@@ -64,23 +85,23 @@ export function catalogActionBadgeSizeSelectors(): Record<
 > {
   return Object.fromEntries(
     (Object.keys(BADGE) as ButtonSize[]).map((size) => {
-      const height = catalogActionBadgeHeight(size);
+      const height = badgeLength(size);
       return [
         size,
         {
           ".react-aria-Badge": {
-            height: `${height}px`,
-            "min-height": `${height}px`,
-            "min-width": `${height}px`,
+            height,
+            "min-height": height,
+            "min-width": height,
             padding: "0px",
             "border-width": "0px",
-            "border-radius": `${height / 2}px`,
+            "border-radius": badgeLength(size, 1, 2),
             "font-size": `var(--${BADGE[size].font})`,
-            "line-height": `${height}px`,
+            "line-height": height,
             "font-weight": "400",
           },
           '.react-aria-Badge[data-notification="double"]': {
-            padding: `0px ${round((height * 3) / 8)}px`,
+            padding: `0px ${badgeLength(size, 3, 8)}`,
           },
         },
       ];
@@ -93,60 +114,100 @@ export function catalogActionBadgeCornerParts(): Array<{
   childType: string;
   size: string;
   layout: Record<string, string>;
-  visual: Record<string, number>;
+  visual: Record<string, string>;
 }> {
+  // (A pill — half the badge height, as its length ref: the Canvas reads the desktop number, the DOM's
+  //  inline corner the device formula — `catalogDeviceControlCss`.)
   return (Object.keys(BADGE) as ButtonSize[]).map((size) => ({
     childType: "Badge",
     size,
     layout: {},
-    visual: { radius: catalogActionBadgeHeight(size) / 2 },
+    visual: { radius: badgeLength(size, 1, 2) },
   }));
 }
 
 /**
  * The badge's place in its ActionButton (padding-box coordinates — the button is `position: relative`,
- * no border): what the Canvas engine and the DOM inline style both take.
+ * no border) as length refs over the button's height · icon line · font and the badge height (S2 sizing
+ * numbers and font lines): `catalogActionBadgeLayout` reads them as the Canvas engine's desktop px, the
+ * DOM's inline place as the device formulas (`catalogActionBadgeLayoutCss` — touch × 1.25 moves the badge
+ * with the button and the badge it grew).
  */
-export function catalogActionBadgeLayout(
+function badgeLayoutRefs(
   size: unknown,
   content: CatalogActionBadgeContent,
 ): Record<string, string> {
   const name = sizeOf(size);
   const text = BUTTON_TEXT[name];
-  const buttonHeight = px(`{size.height.${name}}`);
-  const iconWidth = px(`{typography.${text}--line-height}`);
-  const fontSize = px(`{typography.${text}}`);
-  const paddingX = (buttonHeight * 3) / 8;
-  // S2 `fontRelative(-2)` — the icon's start margin beside a label (0 alone).
-  const iconMargin = (-2 / 14) * fontSize;
-  const badge = catalogActionBadgeHeight(name);
-  const iconTop = (buttonHeight - iconWidth) / 2;
-  const at = (value: number) => `${round(value)}px`;
+  const H = `size.height.${name}`;
+  const I = `typography.${text}--line-height`;
+  const F = `typography.${text}`;
+  const badge = BADGE[name].height;
+  // (The badge height × a / b — a sizing number on the size unit, or the M badge's `ui-xs` line.)
+  const B = (a: number, b: number) =>
+    typeof badge === "number"
+      ? `size.unit*${badge * a}/${b}`
+      : `${badge.slice(1, -1)}*${a}/${b}`;
+  const ref = (...terms: string[]) => `{length.${terms.join("+")}}`;
+  const marginTop = ref(B(-1, 2));
   if (content === "textOnly")
+    // (S2 `--badgeTop: 0` · `--badgePosition: full`; `marginStart: calc(var(--iconMargin) * 2 - height/4)`
+    //  from the content edge back over the padding — paddingX = height × 3/8, iconMargin = fontRelative(-2).)
     return {
       position: "absolute",
       insetTop: "0px",
       insetLeft: "100%",
-      marginTop: at(-badge / 2),
-      marginLeft: at(-paddingX + iconMargin * 2 - badge / 4),
+      marginTop,
+      marginLeft: ref(`${H}*-3/8`, `${F}*-4/14`, B(-1, 4)),
     };
   // (Our icon starts at the content edge — S2's own start margin is the one `iconMargin` the badge keeps
   //   past it; a glyph-only button is a square with its glyph centred.)
+  const iconTop = ref(`${H}*1/2`, `${I}*-1/2`);
   return content === "glyphOnly"
     ? {
         position: "absolute",
-        insetTop: at(iconTop),
-        insetLeft: at((buttonHeight - iconWidth) / 2),
-        marginTop: at(-badge / 2),
-        marginLeft: at(iconWidth - badge / 4),
+        insetTop: iconTop,
+        insetLeft: iconTop,
+        marginTop,
+        marginLeft: ref(`${I}*1/1`, B(-1, 4)),
       }
     : {
         position: "absolute",
-        insetTop: at(iconTop),
-        insetLeft: at(paddingX),
-        marginTop: at(-badge / 2),
-        marginLeft: at(iconWidth + iconMargin - badge / 4),
+        insetTop: iconTop,
+        insetLeft: ref(`${H}*3/8`),
+        marginTop,
+        marginLeft: ref(`${I}*1/1`, `${F}*-2/14`, B(-1, 4)),
       };
+}
+
+/** The badge's place as the Canvas engine's desktop px (`badgeLayoutRefs`). */
+export function catalogActionBadgeLayout(
+  size: unknown,
+  content: CatalogActionBadgeContent,
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(badgeLayoutRefs(size, content)).map(([key, value]) => {
+      const px = value.startsWith("{length.")
+        ? ruleLengthPx(value, (ref) => resolveToken(ref, "light"))
+        : undefined;
+      if (value.startsWith("{length.") && px === undefined)
+        throw new Error(`CATALOG_ACTION_BADGE_TOKEN:${value}`);
+      return [key, px === undefined ? value : `${round(px)}px`];
+    }),
+  );
+}
+
+/** The badge's place as the DOM's inline formulas over the device variables (`badgeLayoutRefs`). */
+export function catalogActionBadgeLayoutCss(
+  size: unknown,
+  content: CatalogActionBadgeContent,
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(badgeLayoutRefs(size, content)).map(([key, value]) => [
+      key,
+      value.startsWith("{length.") ? (ruleLengthCss(value) ?? value) : value,
+    ]),
+  );
 }
 
 /** A record's badge place (its derived `_actionBadge` · `_actionBadgeSize`, `presence.ts`), or none. */
@@ -159,6 +220,36 @@ export function catalogActionBadgeNodeLayout(
     content === "textOnly"
     ? catalogActionBadgeLayout(derived?._actionBadgeSize, content)
     : {};
+}
+
+/** `catalogActionBadgeNodeLayout` as the DOM's device formulas (`catalogActionBadgeLayoutCss`). */
+export function catalogActionBadgeNodeLayoutCss(
+  derived: Readonly<Record<string, unknown>> | undefined,
+): Record<string, string> {
+  const content = derived?._actionBadge;
+  return content === "default" ||
+    content === "glyphOnly" ||
+    content === "textOnly"
+    ? catalogActionBadgeLayoutCss(derived?._actionBadgeSize, content)
+    : {};
+}
+
+/**
+ * The badge's line over the device set — S2 `NotificationBadge` `lineHeight` is its height (the sizing
+ * number · `ui-xs` `1lh`), so the DOM's inline line is the height's formula. The record's line is a
+ * ratio of the desktop font (S 12 / 11), which under the touch font missed the touch height.
+ */
+export function catalogActionBadgeLineCss(
+  derived: Readonly<Record<string, unknown>> | undefined,
+  visual: Readonly<Record<string, unknown>>,
+): { lineHeight: string } | undefined {
+  if (typeof derived?._actionBadge !== "string") return undefined;
+  const size = sizeOf(derived._actionBadgeSize);
+  // (Only a line as tall as the badge — the rule's; the caller keeps a line the document records.)
+  const line = Number(visual.lineHeight) * Number(visual.fontSize);
+  if (!(Math.abs(line - catalogActionBadgeHeight(size)) < 1e-3)) return undefined;
+  const css = ruleLengthCss(badgeLength(size));
+  return css ? { lineHeight: css } : undefined;
 }
 
 /**

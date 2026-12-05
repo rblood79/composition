@@ -7,6 +7,41 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [좁은 Canvas 의 가로 SelectBox · Link hover 밑줄 · Toast 닫기 · Tag 지우기 버튼을 S2 로] - 2026-12-06
+
+### Fixed
+
+- **좁은 그룹의 가로 SelectBox 가 Canvas 에서도 그룹 안에 선다** (D3 미뤄 둔 항목): 폭 300 그룹에서 Canvas 만 상자가 368 로 넘쳤다 (Preview 는 300).
+  - **Why**: S2 의 화면 상한 `min(100%, …)` 를 Canvas 입력에서 지우고 있었다 — 엔진의 grid 트랙 파서가 `minmax()` 를 모든 쉼표에서 나누고 안의 `min()` 을 읽지 못한다고 보고 우회했다. 엔진 (`grid.rs` `parse_minmax` · `parse_single_track_value`) 이 최상위 쉼표로 나누고 `min()` · `max()` · `clamp()` · `calc()` 를 컨테이너 기준으로 푼다 (크기의 `min()` 은 원래 풀었다). 그래서 Canvas 입력이 상한을 그대로 둔다 (`engineLength.ts` · `rulePartRules.ts` 최대 폭 · `validation.ts` 의 `min(<px|%>, <px|%>)`). 트랙 파서는 컨테이너만 알므로 px · % · 숫자로 된 식만 풀고, `vw` · `em` 같은 단위가 든 식은 전처럼 둔다 (기본 1920 화면으로 잘못 풀지 않게 — Codex 종료 리뷰).
+
+### Changed
+
+- **Link hover 밑줄이 S2 처럼 기본 두께 · 위치다** (D3 4단계 근거 미확인 항목 — S2 `Link.tsx` 는 `textDecoration` 만): 전에는 hover 에서 두께 2px (공용 `Link.css`, 생성 블록은 1.5px) · 글자에서 4px 아래로 밑줄이 옮겨 갔다.
+- **Toast 닫기 버튼의 hover · 누름 바탕이 S2 `CloseButton` static 색 `transparent-overlay-200` (흰색 14%) 이고 keyboard focus 에도 그린다** (전 흰색 10%, hover · 누름만).
+- **Tag 지우기 버튼의 focus 테두리가 S2 `ClearButton` 처럼 안쪽 4px 이다** (전 바깥 2px — 규칙의 `-1px` 은 옛 공용 컴포넌트의 class 에 걸려 catalog Tag 의 `Button[slot=remove]` 에 닿지 않았다).
+  - 테스트: engine `test_minmax_css_function_arguments` · `selectBoxGroupS2` 「300 wide group」 · `deviceTrackCss` · `componentRulesTable.static` 「Toast 닫기」 · 「Tag 지우기」 · 「Link hover」 (원복 RED 각 1). live (Chrome, Compare Mode, `d3-deferred-live.mjs`): 폭 300 그룹 Canvas · Preview 상자 300 · Link hover 두께 auto · Toast 시트 규칙 · Tag 지우기 버튼 keyboard focus outline −4px — 6/6.
+- **S2 와 다르지만 고치지 않은 것**: RangeCalendar 범위 hover 색 (S2 `blue-500` · `negative-300` — 테마에 그 색 단이 없다), 날짜 segment 위아래 여백 2 (DOM 입력 상자만 커져 Canvas 와 갈린다 — 상자 모델 확인 필요), Table 상자 최소 높이 40 (S2 0 — 높이 400 인 원본에서는 보이지 않고, 공용 `Table.css` 는 Gantt 작업 영역).
+
+## [SearchField 지우기 버튼 원 · 가로 그룹 줄바꿈 · 배지 줄 높이를 S2 로] - 2026-12-06
+
+### Changed
+
+- **SearchField 의 지우기 버튼이 모든 크기에서 원이다** (D3 작은 값 차이 — S2 `ClearButton.tsx` `borderRadius: 'full'`): 전에는 다른 field 버튼처럼 크기 모서리 (7 · 8 · 9 · 10) 였다. 파생 `fieldButton` 이 SearchField 의 버튼에서 `full` 이고 (`presence.ts` `FIELD_BUTTON_FULL_OWNERS`), Button 규칙의 `[data-field-button="full"]` 블록이 Canvas · Preview 에 같은 `{radius.full}` 을 준다.
+- **가로 CheckboxGroup · RadioGroup 이 좁으면 항목을 다음 줄로 넘긴다** (S2 `CheckboxGroup.tsx` · `RadioGroup.tsx` 가로 `flexWrap: 'wrap'`): 줄 사이는 세로 항목 간격 (`--field-gap` — control 높이 − 항목 글자 줄, M 14 · 터치 18), 항목 사이는 16 그대로. 전에는 한 줄로 넘쳤다. Canvas 는 그룹 규칙의 같은 블록을 읽는다 (`rulePartRules.ts` `itemsWrapperPartRules` — `flexWrap` · 행 · 열 간격 따로).
+- **ActionButton 개수 배지의 줄 높이가 터치에서도 배지 높이다** (S2 `NotificationBadge` `lineHeight` = 높이): Preview inline 줄 높이가 데스크톱 글자의 비율 (S `12 / 11`) · 데스크톱에서만 같은 글자 줄 변수 (XL) 여서 터치 배지 (15 · 22.5) 와 1px 미만 어긋났다. 이제 배지 높이와 같은 기기 식을 쓴다 (`actionBadge.ts` `catalogActionBadgeLineCss`). Styles 에서 적은 줄 높이는 규칙 값과 같은 숫자여도 그대로 둔다 (`catalogHasExplicitVisual` — Codex 종료 리뷰).
+- **Styles 에 적은 줄 높이 비율이 토큰 비율과 같아도 터치에서 그 비율이다** (모든 컴포넌트): 전에는 Preview 가 글자 크기 토큰과 같은 비율의 줄 높이를 그 토큰의 터치 줄 변수로 바꿔, 작성한 비율 대신 토큰의 터치 줄을 썼다 (M 14px 글자 · 비율 18/14 → 터치 22 대신 17 × 18/14 = 21.86 이어야 함).
+  - **Why**: `catalogDeviceTypographyCss` 가 값만 비교해 토큰에서 온 줄과 작성한 줄을 가르지 않았다. 이제 문서가 기록한 줄 (`catalogHasExplicitVisualAt` — 기본 층과 지금 breakpoint 가 거치는 tablet · mobile 층, 원본 template 은 줄 높이를 적지 않는다) 은 그대로 둔다 — Styles 에서 고른 줄 높이 **토큰**은 그 토큰의 것이라 규칙의 줄처럼 터치 변수를 따른다 (`keepLine` — `deviceTypography.ts` · `domBinding.runtime.ts` 두 경로, control 여백 식도 같은 줄). 규칙의 줄은 전처럼 터치 변수 (Codex 종료 리뷰).
+  - 테스트: `s2ButtonPill` 「SearchField's clear button … circle」 · `adr251ItemsNode` 「horizontal in 60px wraps」 (가로 · 라벨 옆 L · XL 은 폭 300 에서도 넘김) · `actionButtonAvatarBadge` 「badge's line is its height」 · 「a line the Styles panel wrote stays」 · 「a written line ratio equal to the token's stays」 · `componentRulesTable.static` (원복 RED 4 · 8 · 3 · 1 · 3). live (Chrome, Compare Mode, `d3-small-delta-live.mjs`): 지우기 버튼 Canvas 9999 = Preview 32 × 28 원, 두 그룹 폭 80 에서 둘째 항목 다음 줄 · 줄 사이 14 (Canvas = Preview) · 터치 18, 배지 S · M · L · XL 줄 높이 = 높이 (데스크톱 12 · 14 · 16 · 18, 터치 15 · 16 · 20 · 22.5), ActionButton 글자에 적은 비율 1.2857 이 터치 17px 에서 줄 21.86 · mobile 층에만 적은 비율이 mobile Preview 에서 그 비율 · 적은 `text-sm` 줄 토큰이 터치에서 22 — 12/12.
+
+## [SelectBox · LabeledValue · ActionButton 배지 치수가 터치 배율을 따름] - 2026-12-06
+
+### Changed
+
+- **SelectBox 의 크기 (세로 170 정사각 · 최소 144, 가로 폭 368 · 최소 188 · 80 · 최대 480 · 240) 와 SelectBoxGroup 의 격자 칸 폭, LabeledValue 의 값 기본 폭 (S 192 · M 208 · L 224 · XL 240), ActionButton 개수 배지 (높이 S 12 · M 글자 줄 · L 16 · XL 18, 모서리 = 높이 / 2, 두 자리 여백) 가 터치 기기에서 S2 처럼 × 1.25 로 커진다** (D3 3단계 — 고정 px → S2 배율 형, 3단계 마지막 묶음): 데스크톱 값은 그대로. 안쪽 여백 (S2 간격 단계) 은 그대로. 가로 SelectBox 와 그 격자 칸은 S2 처럼 `min(100%, …)` 로 좁은 화면을 넘지 않고, 배지 자리 (버튼 · 아이콘 줄 · 배지 높이의 식) 도 터치 버튼 · 배지를 따라간다 (Codex 종료 리뷰).
+  - **Why**: S2 `SelectBoxGroup.tsx` 의 크기 · `--select-box-group-width`, `fieldInput()` 의 `--defaultWidth`, `NotificationBadge.tsx` 높이는 sizing 숫자인데 px 고정값으로 적혀 있었다.
+  - 값은 `scaledLengthRef` · 배지는 `badgeLength` (`selectionComposites.ts` · `componentRulesTable.ts` · `actionBadge.ts`). 문자열 안의 길이 ref (격자 칸 `minmax(<ref>, <ref>)`) · `contain-intrinsic-width` 의 ref 는 엔진이 읽는 데스크톱 px 로 바꾸고 (`rulePartRules.ts` · `ruleDefinition.ts`), DOM 이 방향별 블록의 격자 칸을 inline 으로 쓸 때는 규칙의 기기 식으로 (`deviceTypography.ts` `catalogDeviceTrackCss` — 없으면 터치에서 상자 212.5 가 칸 170 을 넘쳤다), 배지 모서리는 부품 반지름의 길이 ref 를 DOM 이 기기 식으로 쓴다 (`catalogDeviceControlCss`). 배지 자리는 길이 ref 식 하나 (`actionBadge.ts` `badgeLayoutRefs`) 를 엔진은 px 로 (HEAD 와 같은 값), DOM 은 기기 식으로. 엔진이 못 읽는 S2 화면 상한 `min(100%, …)` 은 엔진에 데스크톱 px 로 (`engineLength.ts`), 작성한 격자 · 최대 크기는 기기 식으로 바꾸지 않는다. Styles 에서 쓴 최대 폭 · 높이 (`sizing` px) 가 규칙의 최대값을 이긴다 — 전에는 Canvas 엔진 입력 (`containerTracks`) 과 Preview inline 모두 규칙 값이 먼저라 가로 SelectBox · ActionBar 에서 무시됐다. 작성 layout 값 (breakpoint 의 `60%` 처럼 px 가 아닌 값) 은 그보다 먼저다 (Codex 종료 리뷰 두 번, 원복 RED 3).
+  - 테스트: `deviceTrackCss` · `actionButtonAvatarBadge` 「배지 모서리 = 기기 식」 · 라이브러리 (격자 칸 · 기본 폭) — 다섯 변경 각각 원복 RED. `g3SheetCanvasSameValue` · `CSSGenerator.compositionPaint` (시트 식). Canvas 대조 (HEAD 판 ↔ 지금, SelectBox · SelectBoxGroup · LabeledValue · ActionButton · Badge 등 902 record) 차이 0. live (Chrome, `d3-scaled-selectbox-badge-live.mjs`): 데스크톱 Canvas = Preview, 터치 SelectBox 212.5 · 460 · 칸 212.5 · 460, 값 폭 240 ~ 300, 배지 15 · 16 · 20 · 22.5 와 모서리 = 높이 / 2, 배지 중심 = S2 자리, 폭 360 화면 터치에서 가로 SelectBox 가 화면 안 (17/17). 수정 셋 (배지 자리 · 작성값 건너뛰기 · 100% 상한) 도 각각 원복 RED.
+
 ## [Gantt · Calendar 속성 — 놓은 날이 Start date, 「Unavailable dates」 라벨 통일, 「+ Date」 · 「+ Period」] - 2026-12-06
 
 ### Changed
@@ -18,19 +53,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **「Unavailable dates」 의 추가 버튼이 「+ Date」 · 「+ Period」** (사용자 「"Add" 텍스트 제거」 — Gantt · Calendar 같은 필드): 보이는 글자에서 「Add」 를 빼고 접근 이름은 「Add date」 · 「Add period」 그대로 (`UnavailableDatesField.tsx`).
   - 테스트: `phase4ePalette` 「a Gantt starts at the day it is placed」 (Start date · 표본 첫날 = 놓은 날 · 기간 5 일 유지) · 「… placed while the Library is unlocked still starts at the placed day」 · `ganttNonWorkingDays` (Gantt 라벨 = Calendar 라벨) · `UnavailableDatesField` (버튼 글자) — 각각 원복 RED. live (Chrome, 새 검증 프로젝트): 놓은 Gantt 의 Start date 12/06/2026 · 첫 화면에 표본 막대 (Project brief 12/6 ~), Gantt · Calendar 모두 「Unavailable dates」 · 「+ Date」 · 「+ Period」.
 - **Gantt 본문 층의 고정 행 규칙이 고정 행이 있는 표에만 `:has()` 를 건다** (ADR-315 Phase 7 게이트 `tablePinnedHasScope`): `Table.css` 의 행 상자 규칙을 `[data-pinned-rows]` 로 나눴다 — 동작 무변경 (Preview: 행 상자 `z-index: auto` · `contain: size style` 유지).
-
-## [Gantt — 오늘 선 · 격자를 표 본문이 한 번 그림, ReUI 처럼 옅어지는 오늘 선과 머리글 점] - 2026-12-06
-
-### Changed
-
-- **본문의 오늘 선과 격자 (주말 음영 · 눈금) 를 행마다 그리지 않고 표 본문 상자가 한 번 그린다** (사용자 「role="presentation" dom 요소에 ::after 로 세로 라인을 그리게 되면 1개로 전체 높이 만큼 그릴수있지않을까?」 · ReUI Gantt 의 `gantt-timeline-backdrop` 확인).
-  - **Why**: 오늘 선 · 격자가 행의 칸 배경이었고, 행 사이 1px 를 메우는 띠가 보이는 행마다 하나씩 있었다.
-  - RAC Table 의 본문 상자 (가상 스크롤의 내용 — 모든 행 높이의 합, 「더 보기」 · 「페이지」 는 `tbody`) 의 `::after` 한 층이 오늘 선 (맨 위) 과 격자를 시간축 상자 안에 그린다 (`Table.css` `[data-gantt-body]`). 값은 머리글의 시간축이 Table 의 CSS 변수로 준다 — 축의 상자 (측정한 왼쪽 끝 · 폭 — Task 열을 끄는 동안 매 프레임, 뒤에 Start · End 열이 보여도 축 안) · 층 (`tableTimelineColumn.components.tsx` `useGanttBodyLayers`). 행 사이 띠 (`data-gantt-line-reach`) 와 칸 배경은 없어졌다 — 행마다의 장식 요소 0 개. 빗금은 본문 위에서부터 끊김 없이 이어진다.
-  - 층은 행의 칠 (줄무늬 · hover · 선택 · `both` 의 행 선) 위, 칸 (막대 · 연결선 · 묶음 행의 칸 선) 과 고정 Task 칸 아래다 — ReUI 와 같은 순서, Canvas (칸이 행 다음에 그린다) 와 같은 결과. 그러려고 Gantt 본문의 가상 행 상자는 쌓임 맥락을 만들지 않는다 (RAC 행 상자의 `z-index: 0` · layout containment 와 Row 의 `transform` 을 Gantt 본문에서만 해제 — size containment 는 남김, 고정한 행은 제외 — 스크롤되는 행과 그 행들의 고정 칸 위에 남는다). 시간축 칸과 그 상자는 바탕을 칠하지 않는다 (고정 열이 있는 표는 모든 상자가 행 바탕을 이어받는다 — 줄무늬가 층을 덮었다, Codex 종료 리뷰). Canvas 는 칸마다 같은 선의 자기 구간을 행 선 픽셀까지 그린다 (본문 안 위치 · 높이 — `canvasBinding.ts` `ganttBodyPlace`, 빗금 무늬도 본문 위에서부터).
-- **오늘 선이 위에서 아래로 옅어지고 (accent 80 % → 45 % → 15 %), 머리글 아래에 6px 점이 선다** (사용자 「ReUI 의 색 처리는 가져와 (우리는 accent 컬러로)」 · 「머리글에는 따로 6px 점도 추가」). 값은 `rule/tableTimeline.ts` `GANTT_TODAY` 하나를 두 consumer 가 읽는다. 머리글의 선은 그대로 진하다.
-- **Gantt 행의 hover · pressed 바탕이 반투명** (사용자 「Gantt 행 배경 반투명」): S2 `TableView.tsx` `rowBackgroundColor` 의 `colorMix(gray-25, gray-900, 7 · 10)` 을 덧칠 그대로 (`componentRulesTable.ts` `GANTT_ROW_STATE`) — 바탕 위에서는 S2 와 같은 색. 선택 행은 Table 의 accent 그대로 (Canvas 의 Row 규칙이 같은 색).
-  - 테스트: `adr323GanttTable` 「오늘 선 · 격자는 표 본문 상자가 한 번 그리고, 행에는 요소도 배경도 없다」 (본문 상자가 하나인지 — RAC 구조가 바뀌면 실패) · G3 「표 본문 상자가 오늘 선 · 격자를 …」 (`Table.css` — 축 상자 · 층 순서 · 행 상자의 쌓임 해제 (고정 행 제외) · 고정 열 표의 줄무늬 행에서 시간축 칸 투명 · hover 7 % · pressed 10 % · 선택 불투명) · 「「더 보기」 · 「페이지」 의 표 (tbody) 도 …」 · G3 Gantt parity (머리글 점 · 본문 선 x · 격자 층) — 원복 RED 6 묶음. live (Chrome): Canvas · Preview 모두 옅어지는 선 · 점 · 끊김 없는 빗금, Task 열을 끄는 동안 본문 선 = 머리글 선 (457.6 → 524.7px), Preview 의 시간축 칸 → 본문 상자 사이 쌓임 맥락은 칸 상자 (z 1) 하나 · 층 z 0 · 폭 = 축 폭.
-  - 옅어지는 정도는 목록 전체 높이 기준이라, Canvas (표본 행) 와 Preview (모든 행) 의 행 수가 다르면 같은 행에서 진하기가 다르다 (설계된 비대칭). 고정한 행 (`data-pinned-row`) 은 스크롤되는 행 · 층 위에 남아 그 행에서는 층을 덮는다.
 
 ## [Modal · Sheet 폭 · Menu 팝오버 · ActionBar 최대 폭이 터치 배율을 따름] - 2026-12-06
 
@@ -49,6 +71,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - **Why**: S2 `Card.tsx` 의 `width` · 썸네일 `size` 는 sizing 숫자 (터치 × `--s2-scale`) 인데 px 고정값으로 적혀 있었다.
   - 값은 `scaledLengthRef` (`componentRulesTable.ts`). 겹침 (S2 `calc(self(height) / -2)`) 은 썸네일 높이의 길이 ref 를 같이 넘겨 (`presence.ts` `_cardOverlapRef`) DOM 이 기기 변수 위의 식으로 쓰고 (`domBinding.runtime.ts`), 엔진 입력은 데스크톱 숫자 그대로.
   - 테스트: `s2CardPresets` (ProductCard 겹침 — presence · DOM 각각 원복 RED). Canvas 대조 (HEAD 판 ↔ 지금, Card · CardView · CardPreview · Image · Avatar · Content · Footer 1,041 record) 차이 0. live (Chrome, `d3-scaled-card-live.mjs`): 5 크기 모두 데스크톱 Canvas = Preview, 터치에서 폭 · 썸네일 × 1.25 · 겹침 = 썸네일 / 2 (11/11).
+
+## [Gantt — 오늘 선 · 격자를 표 본문이 한 번 그림, ReUI 처럼 옅어지는 오늘 선과 머리글 점] - 2026-12-06
+
+### Changed
+
+- **본문의 오늘 선과 격자 (주말 음영 · 눈금) 를 행마다 그리지 않고 표 본문 상자가 한 번 그린다** (사용자 「role="presentation" dom 요소에 ::after 로 세로 라인을 그리게 되면 1개로 전체 높이 만큼 그릴수있지않을까?」 · ReUI Gantt 의 `gantt-timeline-backdrop` 확인).
+  - **Why**: 오늘 선 · 격자가 행의 칸 배경이었고, 행 사이 1px 를 메우는 띠가 보이는 행마다 하나씩 있었다.
+  - RAC Table 의 본문 상자 (가상 스크롤의 내용 — 모든 행 높이의 합, 「더 보기」 · 「페이지」 는 `tbody`) 의 `::after` 한 층이 오늘 선 (맨 위) 과 격자를 시간축 상자 안에 그린다 (`Table.css` `[data-gantt-body]`). 값은 머리글의 시간축이 Table 의 CSS 변수로 준다 — 축의 상자 (측정한 왼쪽 끝 · 폭 — Task 열을 끄는 동안 매 프레임, 뒤에 Start · End 열이 보여도 축 안) · 층 (`tableTimelineColumn.components.tsx` `useGanttBodyLayers`). 행 사이 띠 (`data-gantt-line-reach`) 와 칸 배경은 없어졌다 — 행마다의 장식 요소 0 개. 빗금은 본문 위에서부터 끊김 없이 이어진다.
+  - 층은 행의 칠 (줄무늬 · hover · 선택 · `both` 의 행 선) 위, 칸 (막대 · 연결선 · 묶음 행의 칸 선) 과 고정 Task 칸 아래다 — ReUI 와 같은 순서, Canvas (칸이 행 다음에 그린다) 와 같은 결과. 그러려고 Gantt 본문의 가상 행 상자는 쌓임 맥락을 만들지 않는다 (RAC 행 상자의 `z-index: 0` · layout containment 와 Row 의 `transform` 을 Gantt 본문에서만 해제 — size containment 는 남김, 고정한 행은 제외 — 스크롤되는 행과 그 행들의 고정 칸 위에 남는다). 시간축 칸과 그 상자는 바탕을 칠하지 않는다 (고정 열이 있는 표는 모든 상자가 행 바탕을 이어받는다 — 줄무늬가 층을 덮었다, Codex 종료 리뷰). Canvas 는 칸마다 같은 선의 자기 구간을 행 선 픽셀까지 그린다 (본문 안 위치 · 높이 — `canvasBinding.ts` `ganttBodyPlace`, 빗금 무늬도 본문 위에서부터).
+- **오늘 선이 위에서 아래로 옅어지고 (accent 80 % → 45 % → 15 %), 머리글 아래에 6px 점이 선다** (사용자 「ReUI 의 색 처리는 가져와 (우리는 accent 컬러로)」 · 「머리글에는 따로 6px 점도 추가」). 값은 `rule/tableTimeline.ts` `GANTT_TODAY` 하나를 두 consumer 가 읽는다. 머리글의 선은 그대로 진하다.
+- **Gantt 행의 hover · pressed 바탕이 반투명** (사용자 「Gantt 행 배경 반투명」): S2 `TableView.tsx` `rowBackgroundColor` 의 `colorMix(gray-25, gray-900, 7 · 10)` 을 덧칠 그대로 (`componentRulesTable.ts` `GANTT_ROW_STATE`) — 바탕 위에서는 S2 와 같은 색. 선택 행은 Table 의 accent 그대로 (Canvas 의 Row 규칙이 같은 색).
+  - 테스트: `adr323GanttTable` 「오늘 선 · 격자는 표 본문 상자가 한 번 그리고, 행에는 요소도 배경도 없다」 (본문 상자가 하나인지 — RAC 구조가 바뀌면 실패) · G3 「표 본문 상자가 오늘 선 · 격자를 …」 (`Table.css` — 축 상자 · 층 순서 · 행 상자의 쌓임 해제 (고정 행 제외) · 고정 열 표의 줄무늬 행에서 시간축 칸 투명 · hover 7 % · pressed 10 % · 선택 불투명) · 「「더 보기」 · 「페이지」 의 표 (tbody) 도 …」 · G3 Gantt parity (머리글 점 · 본문 선 x · 격자 층) — 원복 RED 6 묶음. live (Chrome): Canvas · Preview 모두 옅어지는 선 · 점 · 끊김 없는 빗금, Task 열을 끄는 동안 본문 선 = 머리글 선 (457.6 → 524.7px), Preview 의 시간축 칸 → 본문 상자 사이 쌓임 맥락은 칸 상자 (z 1) 하나 · 층 z 0 · 폭 = 축 폭.
+  - 옅어지는 정도는 목록 전체 높이 기준이라, Canvas (표본 행) 와 Preview (모든 행) 의 행 수가 다르면 같은 행에서 진하기가 다르다 (설계된 비대칭). 고정한 행 (`data-pinned-row`) 은 스크롤되는 행 · 층 위에 남아 그 행에서는 층을 덮는다.
 
 ## [Disclosure — 제목 행 높이 · 여백이 터치 배율을 따름] - 2026-12-05
 

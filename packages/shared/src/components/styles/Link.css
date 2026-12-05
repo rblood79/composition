@@ -14,10 +14,9 @@
     border-radius: var(--radius-sm);
     outline: none;
 
+    /* (S2 `Link.tsx`: hover brings the underline back — no thickness or offset of its own, 2026-12-06.) */
     &[data-hovered] {
       text-decoration: underline;
-      text-decoration-thickness: 2px;
-      text-underline-offset: 4px;
     }
 
     /* ADR-297 Phase 3b: a catalog Link's disabled dim and focus ring are the Link rule's state tree

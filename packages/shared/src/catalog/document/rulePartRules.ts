@@ -1,3 +1,4 @@
+import { catalogEngineLengthText } from "./engineLength";
 import { catalogSizeRuleValue } from "./avatarSizeValue";
 /**
  * ADR-248 Phase 3 — typed part rules compiled from a rule's child-selector declarations
@@ -580,7 +581,13 @@ function compileDeclarations(
       if (key === "contain" && value !== "inline-size" && value !== "none")
         continue;
       if (key === "display" && !DISPLAY_VALUES.has(value)) continue;
-      layout[LAYOUT_KEYWORDS[key]] = value;
+      // (An S2 sizing number's length ref — LabeledValue's `--defaultWidth` intrinsic width — is the
+      //  engine's desktop px; the generated sheet writes its device formula.)
+      const px =
+        key === "contain-intrinsic-width" && /^\{length\.[^{}]+\}$/.test(value)
+          ? lengthPx(value)
+          : undefined;
+      layout[LAYOUT_KEYWORDS[key]] = px !== undefined ? `${px}px` : value;
     } else if (key === "flex") {
       const parts = value.split(/\s+/);
       if (/^\d+(?:\.\d+)?$/.test(parts[0])) {
@@ -633,11 +640,15 @@ function compileDeclarations(
       key === "grid-template-columns" ||
       key === "grid-template-rows"
     ) {
+      // (A track of S2 sizing numbers — a SelectBoxGroup's `minmax(<ref>, <ref>)` — is the engine's desktop
+      //  px; the generated sheet writes its device formula.)
       layout[
         key === "grid-template-columns"
           ? "gridTemplateColumns"
           : "gridTemplateRows"
-      ] = value;
+      ] = value.includes("{length.")
+        ? (catalogEngineLengthText(value) ?? value)
+        : value;
     } else if (key === "row-gap" || key === "column-gap") {
       const px = lengthPx(value);
       if (px !== undefined)
@@ -679,7 +690,21 @@ function compileDeclarations(
     } else if (key === "max-width" || key === "max-height") {
       const px = lengthPx(value);
       const field = key === "max-width" ? "maxWidth" : "maxHeight";
-      if (px !== undefined) layoutLength(field, value, px);
+      // (An S2 bound of a sizing number — SelectBox `min(100%, <ref>)` — is the engine's text over the
+      //  desktop px: the engine resolves `min()`; the DOM's inline value maps back to the sheet's device
+      //  formula — `catalogDeviceTrackCss`.)
+      const engine =
+        px === undefined && value.includes("{length.")
+          ? catalogEngineLengthText(value)
+          : undefined;
+      const enginePx = engine !== undefined ? lengthPx(engine) : undefined;
+      if (enginePx !== undefined) layout[field] = `${enginePx}px`;
+      else if (
+        engine !== undefined &&
+        /^min\(\s*\d+(?:\.\d+)?(?:px|%)\s*,\s*\d+(?:\.\d+)?(?:px|%)\s*\)$/.test(engine)
+      )
+        layout[field] = engine;
+      else if (px !== undefined) layoutLength(field, value, px);
       else if (/^\d+(?:\.\d+)?(?:%|ch|vw|vh)$/.test(value))
         layout[field] = value;
     } else if (key === "padding") {
@@ -2751,8 +2776,13 @@ function itemsWrapperPartRules(parentType: string): CompiledPartRule[] {
       ])
         for (const [key, value] of Object.entries(source ?? {}))
           if (key.startsWith("--")) variables[key] = value;
-      const gapText = block.gap ? substitute(block.gap, variables) : undefined;
-      const gap = (gapText !== undefined ? lengthPx(gapText) : undefined) ?? 0;
+      // (S2 horizontal: `rowGap` · `columnGap` apart and `flexWrap` — the block's longhands win.)
+      const gapPx = (text: string | undefined) => {
+        const resolved = text ? substitute(text, variables) : undefined;
+        return (resolved !== undefined ? lengthPx(resolved) : undefined) ?? 0;
+      };
+      const rowGap = gapPx(block["row-gap"] ?? block.gap);
+      const columnGap = gapPx(block["column-gap"] ?? block.gap);
       out.push({
         childType: wrapper.childType,
         size,
@@ -2761,8 +2791,9 @@ function itemsWrapperPartRules(parentType: string): CompiledPartRule[] {
           display: block.display ?? "flex",
           flexDirection: block["flex-direction"] ?? "row",
           ...(block["align-items"] ? { alignItems: block["align-items"] } : {}),
-          rowGap: `${gap}px`,
-          columnGap: `${gap}px`,
+          ...(block["flex-wrap"] ? { flexWrap: block["flex-wrap"] } : {}),
+          rowGap: `${rowGap}px`,
+          columnGap: `${columnGap}px`,
         },
         visual: {},
       });

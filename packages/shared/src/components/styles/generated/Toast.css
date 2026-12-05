@@ -182,8 +182,8 @@
     height: 12px;
   }
 
-  .react-aria-Toast > .toast-close-button:is([data-hovered], [data-pressed]) {
-    background: rgb(255 255 255 / 0.1);
+  .react-aria-Toast > .toast-close-button:is([data-hovered], [data-pressed], [data-focus-visible]) {
+    background: var(--static-white-200);
   }
 
   .react-aria-Toast > .toast-close-button[data-focus-visible] {

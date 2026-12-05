@@ -197,10 +197,58 @@ pub(crate) const MAX_GRID_LINE: i32 = 10_000;
 
 // ─── 단일 트랙 파싱 ─────────────────────────────────────────────────────
 
+/// A CSS function length in a track (`min()` · `max()` · `clamp()` · `calc()`) → px against the
+/// container (S2 SelectBoxGroup `minmax(188px, min(368px, 100%))`, 2026-12-06). `None` for other values.
+fn track_function_px(value: &str, container_size: f32) -> Option<f32> {
+    let v = value.trim();
+    if !["min(", "max(", "clamp(", "calc("].iter().any(|f| v.starts_with(f)) {
+        return None;
+    }
+    // (Only lengths the container decides — px · % · numbers. The track parser does not know the
+    //  viewport or the font: a `vw` · `em` · `rem` function keeps the old fallback rather than a guess.)
+    let units_ok = v
+        .split(|c: char| !c.is_ascii_alphabetic() && c != '%')
+        .filter(|w| !w.is_empty())
+        .all(|w| matches!(w, "min" | "max" | "clamp" | "calc" | "px" | "%"));
+    if !units_ok {
+        return None;
+    }
+    let ctx = crate::style::CssValueContext {
+        container_size: Some(container_size),
+        ..Default::default()
+    };
+    crate::style::resolve_css_size_value(v, &ctx).filter(|n| n.is_finite() && *n >= 0.0)
+}
+
+/// Top-level comma split (a function argument's own commas stay — `min(368px, 100%)`).
+fn split_track_args(inner: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    let mut depth = 0i32;
+    let mut start = 0usize;
+    for (i, ch) in inner.char_indices() {
+        match ch {
+            '(' => depth += 1,
+            ')' => depth -= 1,
+            ',' if depth == 0 => {
+                out.push(&inner[start..i]);
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    out.push(&inner[start..]);
+    out
+}
+
 /// px / fr / % / auto 단일 값 파싱 (minmax 제외). fr/%/auto 는 size 미결정.
 /// (GridLayout.utils.ts parseSingleTrackValue 동일)
-fn parse_single_track_value(value: &str) -> GridTrack {
+fn parse_single_track_value(value: &str, container_size: f32) -> GridTrack {
     let v = value.trim();
+    if let Some(px) = track_function_px(v, container_size) {
+        let mut t = GridTrack::new(TrackUnit::Px);
+        t.size = px;
+        return t;
+    }
     if let Some(fr_str) = v.strip_suffix("fr") {
         let mut t = GridTrack::new(TrackUnit::Fr);
         // GridLayout.utils.ts 는 `parseFloat(v) || 1` — 0/파싱실패 모두 1 로 폴백.
@@ -239,12 +287,15 @@ fn parse_minmax(expr: &str, container_size: f32) -> GridTrack {
     let open = expr.find('(').map(|i| i + 1).unwrap_or(0);
     let close = expr.rfind(')').unwrap_or(expr.len());
     let inner = if open <= close { &expr[open..close] } else { "" };
-    let mut parts = inner.split(',');
+    let mut parts = split_track_args(inner).into_iter();
     let min_str = parts.next().unwrap_or("0px").trim();
     let max_str = parts.next().unwrap_or("1fr").trim();
 
-    // min: px/% 만 실값, 컨텐츠 기반(auto/min-content/max-content)은 0 폴백.
-    let min_val = if let Some(px) = min_str.strip_suffix("px") {
+    // min: px/% 만 실값, 컨텐츠 기반(auto/min-content/max-content)은 0 폴백. (A CSS function —
+    //  `min()` · `calc()` … — resolves against the container, as `%` does.)
+    let min_val = if let Some(px) = track_function_px(min_str, container_size) {
+        px
+    } else if let Some(px) = min_str.strip_suffix("px") {
         px.trim().parse::<f32>().unwrap_or(0.0)
     } else if let Some(pct) = min_str.strip_suffix('%') {
         pct.trim().parse::<f32>().unwrap_or(0.0) / 100.0 * container_size
@@ -253,7 +304,9 @@ fn parse_minmax(expr: &str, container_size: f32) -> GridTrack {
     };
 
     // max: fr → 음수(-fr), px/% → 양수, auto/max-content → -1 (1fr 동작).
-    let max_val = if let Some(fr) = max_str.strip_suffix("fr") {
+    let max_val = if let Some(px) = track_function_px(max_str, container_size) {
+        px
+    } else if let Some(fr) = max_str.strip_suffix("fr") {
         -(fr.trim().parse::<f32>().unwrap_or(1.0))
     } else if let Some(px) = max_str.strip_suffix("px") {
         px.trim().parse::<f32>().unwrap_or(0.0)
@@ -341,7 +394,7 @@ pub(crate) fn expand_auto_repeat_tokens(
         if token.starts_with("minmax(") {
             parse_minmax(token, container_size)
         } else {
-            parse_single_track_value(token)
+            parse_single_track_value(token, container_size)
         }
     };
     let outside_tracks: Vec<GridTrack> = tokens
@@ -423,7 +476,7 @@ fn expand_repeat(
             if token.starts_with("minmax(") {
                 parse_minmax(token, container_size)
             } else {
-                parse_single_track_value(token)
+                parse_single_track_value(token, container_size)
             }
         })
         .collect();
@@ -661,7 +714,7 @@ fn parse_template_to_tracks(template: &str, container_size: f32, gap: f32) -> Ve
             if token.starts_with("minmax(") {
                 parse_minmax(token, container_size)
             } else {
-                parse_single_track_value(token)
+                parse_single_track_value(token, container_size)
             }
         })
         .collect();
@@ -673,7 +726,7 @@ fn parse_template_to_tracks(template: &str, container_size: f32, gap: f32) -> Ve
         } else if token.starts_with("minmax(") {
             tracks.push(parse_minmax(token, container_size));
         } else {
-            tracks.push(parse_single_track_value(token));
+            tracks.push(parse_single_track_value(token, container_size));
         }
     }
 
@@ -1632,6 +1685,34 @@ mod tests {
         assert_eq!(result.len(), 3);
         // 3 tracks, each min 200 + fr 분배. fixed=600, remaining=40, 3fr → +13.3 each ≈ 213.3
         assert!(approx_eq(result[0], 213.333));
+    }
+
+    #[test]
+    fn test_minmax_css_function_arguments() {
+        // S2 SelectBoxGroup horizontal track (`minmax(188px, min(368px, 100%))`, 2026-12-06): a CSS
+        // function inside minmax — top-level comma split, the function resolved against the
+        // container. Narrower than 368 the track is the container; wider it stops at 368.
+        let narrow = parse_tracks("minmax(188px, min(368px, 100%))", 300.0, 0.0);
+        assert_eq!(narrow.len(), 1);
+        assert!(approx_eq(narrow[0], 300.0), "{:?}", narrow);
+        let wide = parse_tracks("minmax(188px, min(368px, 100%))", 500.0, 0.0);
+        assert!(approx_eq(wide[0], 368.0), "{:?}", wide);
+        // auto-fit counts the resolved max (min(170, 300) = 170 → 1 track at 300 / gap 0 … 300/170 = 1).
+        let fit = parse_tracks("repeat(auto-fit, minmax(144px, min(170px, 100%)))", 400.0, 0.0);
+        assert_eq!(fit.len(), 2, "{:?}", fit);
+        // A single function track is a definite length.
+        let single = parse_tracks("min(368px, 100%) 1fr", 300.0, 0.0);
+        assert!(approx_eq(single[0], 300.0), "{:?}", single);
+    }
+
+    #[test]
+    fn test_track_function_needs_only_container_units() {
+        // (Codex 종료 리뷰 2026-12-06: the track parser knows the container, not the viewport or the
+        //  font — a `vw` · `em` function must not resolve against the default 1920 viewport.)
+        assert_eq!(track_function_px("min(50vw, 300px)", 500.0), None);
+        assert_eq!(track_function_px("calc(2em + 10px)", 500.0), None);
+        assert_eq!(track_function_px("min(368px, 100%)", 300.0), Some(300.0));
+        assert_eq!(track_function_px("calc(100% - 20px)", 300.0), Some(280.0));
     }
 
     #[test]

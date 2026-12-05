@@ -116,7 +116,24 @@ async function open() {
     host.remove();
     return orientation;
   };
-  return { workspace, ofType, rect, shadowDy, domGroup };
+  /** Each DOM SelectBox's inline `max-width` (the Preview's own record styles). */
+  const domBoxMaxWidths = async () => {
+    const host = document.body.appendChild(document.createElement("div"));
+    const reactRoot = createRoot(host);
+    const id = [...workspace.root.domInputs.values()].find(
+      (r) => workspace.root.typeOf(r) === "SelectBoxGroup",
+    )!.id;
+    await act(async () =>
+      reactRoot.render(renderCatalogDom(workspace.root, id)),
+    );
+    const out = [
+      ...host.querySelectorAll<HTMLElement>(".react-aria-SelectBox"),
+    ].map((el) => ({ maxWidth: el.style.maxWidth, maxHeight: el.style.maxHeight }));
+    await act(async () => reactRoot.unmount());
+    host.remove();
+    return out;
+  };
+  return { workspace, ofType, rect, shadowDy, domGroup, domBoxMaxWidths };
 }
 
 describe("SelectBoxGroup — S2 grid and box elevation", () => {
@@ -147,6 +164,82 @@ describe("SelectBoxGroup — S2 grid and box elevation", () => {
     expect(boxes.map((b) => b.width)).toEqual([368, 368]);
     expect(boxes[1].x - boxes[0].x).toBe(368 + 24);
     expect(await scene.domGroup()).toBe("horizontal");
+  });
+
+  it("horizontal in a 300 wide group: the boxes stay inside (S2 `min(100%, …)` — Canvas = the sheet)", async () => {
+    // (2026-12-06: the engine resolves `min()` in a grid track — `minmax(188px, min(368px, 100%))`. The
+    //  Canvas used to strip the viewport bound, so a narrow group's boxes stood 368 wide past its edge.)
+    const scene = await open();
+    scene.workspace.execute(
+      setFields({
+        targets: [{ kind: "node", id: GROUP }],
+        props: { orientation: { kind: "set", value: "horizontal" } },
+        sizing: { width: { kind: "set", value: 300 } },
+      } as never),
+    );
+    const group = rect(scene, "SelectBoxGroup")[0]!;
+    const boxes = rect(scene, "SelectBox");
+    for (const box of boxes) {
+      expect(box.width).toBeLessThanOrEqual(group.width + 0.01);
+      expect(box.x).toBeGreaterThanOrEqual(group.x - 0.01);
+      expect(box.x + box.width).toBeLessThanOrEqual(group.x + group.width + 0.01);
+    }
+  });
+
+  it("D3 3단계 (2026-12-06): a horizontal box's maximum is S2's `min(100%, 480 × scale)` — a Styles maximum wins (Preview · Canvas)", async () => {
+    // (The Preview inlines the orientation block's maximum; as the rule's device formula it keeps the S2
+    //  viewport bound and grows on touch. A maximum the Styles panel wrote — even the rule's 480 — stays.)
+    const scene = await open();
+    scene.workspace.execute(
+      setFields({
+        targets: [{ kind: "node", id: GROUP }],
+        props: { orientation: { kind: "set", value: "horizontal" } },
+      }),
+    );
+    const [first] = scene.ofType("SelectBox");
+    // (Styles keeps a maximum in `sizing`; it wins over the rule's — the Preview and the Canvas. Before
+    //  2026-12-06 both took the rule's 480 · 240 over it.)
+    scene.workspace.execute(
+      setFields({
+        targets: [scene.workspace.itemOfRecord(first!.id)!.target],
+        sizing: {
+          maxWidth: { kind: "set", value: 300 },
+          maxHeight: { kind: "set", value: 200 },
+        },
+      } as never),
+    );
+    const widths = await scene.domBoxMaxWidths();
+    expect(widths[0]).toEqual({ maxWidth: "300px", maxHeight: "200px" });
+    expect(widths[1]).toEqual({
+      maxWidth: "min(100%, calc(var(--catalog-token-size-unit) * 480 / 1))",
+      maxHeight: "calc(var(--catalog-token-size-unit) * 240 / 1)",
+    });
+    const boxes = rect(scene, "SelectBox");
+    expect(boxes[0]!.width).toBe(300);
+    expect(boxes[1]!.width).toBe(368);
+  });
+
+  it("an authored layout maximum (`60%` — a breakpoint's, not a px) wins over a `sizing` px — Preview · Canvas", async () => {
+    // (Codex 종료 리뷰 2026-12-06: the `sizing` precedence must not cover a written layout value.)
+    const scene = await open();
+    scene.workspace.execute(
+      setFields({
+        targets: [{ kind: "node", id: GROUP }],
+        props: { orientation: { kind: "set", value: "horizontal" } },
+      }),
+    );
+    const [first] = scene.ofType("SelectBox");
+    scene.workspace.execute(
+      setFields({
+        targets: [scene.workspace.itemOfRecord(first!.id)!.target],
+        sizing: { maxWidth: { kind: "set", value: 300 } },
+        layout: { maxWidth: { kind: "set", value: "60%" } },
+      } as never),
+    );
+    const widths = await scene.domBoxMaxWidths();
+    expect(widths[0]!.maxWidth).toBe("60%");
+    const cell = rect(scene, "SelectBox")[0]!;
+    expect(cell.width).not.toBe(300);
   });
 
   it("a box holds its selection, illustration, label and description — no wrapper frame", async () => {

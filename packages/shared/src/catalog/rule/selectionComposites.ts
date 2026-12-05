@@ -92,12 +92,14 @@ export const SELECT_BOX_GROUP_RULE: ComponentRule = {
         orientation: {
           vertical: {
             styles: {
-              "grid-template-columns": "repeat(auto-fit, minmax(144px, 170px))",
+              // (S2 `--select-box-group-min-width` · `-width` — sizing numbers: touch × 1.25.)
+              // (… and S2's `min(<width>, 100%)` — a group narrower than one column keeps it.)
+              "grid-template-columns": `repeat(auto-fit, minmax(${scaledLengthRef(144)}, min(${scaledLengthRef(170)}, 100%)))`,
             },
           },
           horizontal: {
             styles: {
-              "grid-template-columns": "repeat(auto-fit, minmax(188px, 368px))",
+              "grid-template-columns": `repeat(auto-fit, minmax(${scaledLengthRef(188)}, min(${scaledLengthRef(368)}, 100%)))`,
             },
           },
         },
@@ -161,12 +163,14 @@ export const SELECT_BOX_RULE: ComponentRule = {
         orientation: {
           vertical: {
             styles: {
-              width: "170px",
-              height: "170px",
-              "min-width": "144px",
-              "min-height": "144px",
-              "max-width": "170px",
-              "max-height": "170px",
+              // (S2 `selectBoxStyles` sizes — sizing numbers: touch × 1.25. The padding is a spacing step.)
+              width: scaledLengthRef(170),
+              height: scaledLengthRef(170),
+              "min-width": scaledLengthRef(144),
+              "min-height": scaledLengthRef(144),
+              // (S2 `maxWidth: min(100%, var(--select-box-max-width))` — within its cell.)
+              "max-width": `min(100%, ${scaledLengthRef(170)})`,
+              "max-height": scaledLengthRef(170),
               padding: "24px",
               "flex-direction": "column",
               "justify-content": "center",
@@ -188,12 +192,12 @@ export const SELECT_BOX_RULE: ComponentRule = {
           // (`catalogSelectBoxContentLayout`).
           horizontal: {
             styles: {
-              width: "368px",
+              width: scaledLengthRef(368),
               height: "auto",
-              "min-width": "188px",
-              "min-height": "80px",
-              "max-width": "480px",
-              "max-height": "240px",
+              "min-width": scaledLengthRef(188),
+              "min-height": scaledLengthRef(80),
+              "max-width": `min(100%, ${scaledLengthRef(480)})`,
+              "max-height": scaledLengthRef(240),
               "padding-top": "16px",
               "padding-bottom": "16px",
               "padding-left": "32px",

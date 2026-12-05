@@ -119,7 +119,9 @@
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: var(--spacing-lg);
+  flex-wrap: wrap;
+  row-gap: var(--radio-items-gap);
+  column-gap: var(--spacing-lg);
 }
 
 
