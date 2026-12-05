@@ -156,8 +156,26 @@ const FIELD_BUTTON_CORNERS = {
   L: controlRadiusVar("L"),
   XL: controlRadiusVar("XL"),
 } as const;
+/**
+ * S2 `controlBorderRadius('sm')` — the NumberField steppers' · ComboBox · DatePicker buttons' smaller
+ * corner (`NumberField.tsx:95` · `ComboBox.tsx:172` · `DatePicker.tsx:94`; 4 · 4 · 5 · 5). The derived
+ * `fieldButton` is `sm-<size>` for those fields (`presence.ts` `catalogFieldButtonSize`). S2 has no XS
+ * — an XS field's button takes the S step (사용자 결정 2026-12-05 「작은 차이 전부 S2」).
+ */
+const FIELD_BUTTON_SM_CORNERS = {
+  "sm-XS": controlRadiusVar("S", "sm"),
+  "sm-S": controlRadiusVar("S", "sm"),
+  "sm-M": controlRadiusVar("M", "sm"),
+  "sm-L": controlRadiusVar("L", "sm"),
+  "sm-XL": controlRadiusVar("XL", "sm"),
+} as const;
+/** Every `fieldButton` value's corner (the field's own size corners and the `sm` kind). */
+const FIELD_BUTTON_KIND_CORNERS = {
+  ...FIELD_BUTTON_CORNERS,
+  ...FIELD_BUTTON_SM_CORNERS,
+} as const;
 const FIELD_BUTTON_CORNER_VARIANTS = Object.fromEntries(
-  Object.entries(FIELD_BUTTON_CORNERS).map(([size, corner]) => [
+  Object.entries(FIELD_BUTTON_KIND_CORNERS).map(([size, corner]) => [
     size,
     { styles: { "border-radius": corner, "border-width": "0" } },
   ]),
@@ -165,10 +183,10 @@ const FIELD_BUTTON_CORNER_VARIANTS = Object.fromEntries(
 /** ADR-297 Phase 3c — the field-button corners as the Button's state tree (value condition `fieldButton` —
  *  the DOM's `data-field-button`; the Canvas reads `containerVariants["field-button"]` of the same table). */
 const FIELD_BUTTON_CORNER_STATE = {
-  borderRadius: { fieldButton: { ...FIELD_BUTTON_CORNERS } },
+  borderRadius: { fieldButton: { ...FIELD_BUTTON_KIND_CORNERS } },
   borderWidth: {
     fieldButton: Object.fromEntries(
-      Object.keys(FIELD_BUTTON_CORNERS).map((size) => [size, "0"]),
+      Object.keys(FIELD_BUTTON_KIND_CORNERS).map((size) => [size, "0"]),
     ),
   },
 } as const;
@@ -855,7 +873,7 @@ function buttonBoxValue<T extends string | number>(fill: T, outline: T) {
     fillStyle: { outline },
     variant: { premium: fill, genai: fill },
     fieldButton: Object.fromEntries(
-      Object.keys(FIELD_BUTTON_CORNERS).map((size) => [size, fill]),
+      Object.keys(FIELD_BUTTON_KIND_CORNERS).map((size) => [size, fill]),
     ),
   };
 }
@@ -17126,7 +17144,8 @@ COMPONENT_RULES_TABLE.SegmentedControlItem = {
             background: "var(--bg)",
             "border-width": "2px",
             "border-style": "solid",
-            "border-radius": "10px",
+            // S2 `borderRadius: 'lg'` — `SEGMENTED_INDICATOR_VISUAL.radius` (the Canvas part).
+            "border-radius": "var(--radius-lg)",
           },
           reducedMotion: { transition: "none" },
         },

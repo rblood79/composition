@@ -29,7 +29,9 @@ export const SEGMENTED_INDICATOR_VISUAL = {
   fill: "var(--bg)",
   borderWidth: 2,
   borderColor: SEGMENTED_INDICATOR_BORDER.default,
-  radius: 10,
+  // S2 `SegmentedControl.tsx:147` `borderRadius: 'lg'` — the theme's Radius scale moves it with the
+  //   control's own corner (`'default'` = `{radius.md}`; 사용자 결정 2026-12-05 「작은 차이 전부 S2」).
+  radius: "{radius.lg}",
 } as const;
 
 // S2 SelectionIndicator: RAC supplies the shared-element translate and width snapshots.

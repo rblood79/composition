@@ -1,3 +1,4 @@
+import { catalogPartSource } from "../document/originFork";
 import { createDialogProjection } from "../resolution/dialogProjection";
 import { catalogIsGantt } from "../document/ganttIdentity";
 import { catalogActionBadgeNodeLayout } from "../rule/actionBadge";
@@ -5274,6 +5275,7 @@ export class CatalogCompositionRoot {
         this.typeOf,
         this.environmentLocale,
         shownRoute,
+        (id) => catalogPartSource(this.runtime.graph.library, id),
       ),
     );
     if (

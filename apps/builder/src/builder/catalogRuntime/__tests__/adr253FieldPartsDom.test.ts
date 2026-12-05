@@ -910,7 +910,7 @@ describe("ADR-253 Phase 3 — a field's DOM is the document it composed from its
         // (2026-10-28: a field's own Button marks its corner — `data-field-button`, after this
         //  fixture; `s2ButtonPill.test.ts` checks it.)
         const markup = normalize(rendered.html).replace(
-          / data-field-button=[A-Z]+/g,
+          / data-field-button=(?:sm-)?[A-Z]+/g,
           "",
         );
         if (write) {
@@ -1489,9 +1489,10 @@ describe("ADR-253 Phase 3 — a field's DOM is the document it composed from its
         rect(decrement.id).x + rect(decrement.id).width + 4,
       );
       expect(rect(increment.id).x + 20).toBe(group.width - 2 - 4);
-      // The steppers' S2 `controlBorderRadius('sm')` corner is written on the template positions.
-      expect(decrement.visual.radius).toBe(4);
-      expect(increment.visual.radius).toBe(4);
+      // The steppers' S2 `controlBorderRadius('sm')` corner is the Button rule's `sm-<size>` block (the
+      // derived `fieldButton`), not a template value (2026-12-05 — it follows the field's size).
+      expect(decrement.derivedProps?.fieldButton).toBe("sm-M");
+      expect(increment.derivedProps?.fieldButton).toBe("sm-M");
       // DOM: the Group's children are those nodes' elements, in order.
       const groupElement = host().querySelector(".react-aria-Group")!;
       expect(
@@ -1722,8 +1723,9 @@ describe("ADR-253 Phase 3 — a field's DOM is the document it composed from its
       expect(button.visual).toMatchObject({
         fill: "var(--accent-subtle)",
         borderWidth: 0,
-        radius: 4,
       });
+      // (its corner: the Button rule's `sm-<size>` block — S2 `controlBorderRadius('sm')`)
+      expect(button.derivedProps?.fieldButton).toBe("sm-M");
       const glyph = records.get(button.children[0]!)!;
       expect(glyph.props.iconName).toBe("chevron-down");
       // (M 16, centred in the 20 square — 사용자 2026-11-13.)

@@ -244,7 +244,7 @@ named hue (`--hue-{token}` + `-subtle`, hover · pressed 는 `--{token}-hover` �
 
 ### control 모서리 — `{radius.control-<s>}` · `{radius.control-sm-<s>}` (2026-12-05)
 
-S2 `controlBorderRadius` (field 상자 · field 버튼 · ActionButton · ToggleButton · Badge · ToggleButtonGroup · Checkbox 상자) 는 rule 에 숫자 (`7` · `"8px"`) 로 적지 않고 토큰으로 쓴다 — 숫자 칸은 `controlRadiusToken(size[, "sm"])`, CSS 문자열 칸은 `controlRadiusVar(size[, "sm"])` (`primitives/radius.ts`), 원본 template 작성값은 `lib:token:radius_control-sm-m` 같은 토큰 참조. 값은 S2 식 `round(8 · 4 × 1.125^단계)` 이고 테마 Radius 배율을 다른 radius 단과 같이 받는다 (사용자 결정). 테마 편집 목록에는 내지 않는다 (`CONTROL_RADIUS_KEYS` — Library 토큰 축에는 있다: rule 토큰마다 축에 짝이 있어야 한다, ADR-298 G1). var 를 읽는 파서는 하이픈 이름을 받는다 (`--radius-([a-z0-9-]+)`).
+S2 `controlBorderRadius` (field 상자 · field 버튼 · ActionButton · ToggleButton · Badge · ToggleButtonGroup · Checkbox 상자) 는 rule 에 숫자 (`7` · `"8px"`) 로 적지 않고 토큰으로 쓴다 — 숫자 칸은 `controlRadiusToken(size[, "sm"])`, CSS 문자열 칸은 `controlRadiusVar(size[, "sm"])` (`primitives/radius.ts`). 크기를 따라야 하는 모서리를 원본 template 에 작성하지 않는다 — 작성값은 크기와 무관하게 이긴다 (NumberField 증감 · field 버튼의 `sm` 은 Button 규칙의 `field-button` `sm-<크기>` 블록, 2026-12-05). part rule 의 `visual.radius` 도 `{radius.*}` 토큰을 받는다 (SegmentedControl 선택 표시 `{radius.lg}` — `codeCatalogLibrary.ts` 가 토큰 참조로 바꾼다). 값은 S2 식 `round(8 · 4 × 1.125^단계)` 이고 테마 Radius 배율을 다른 radius 단과 같이 받는다 (사용자 결정). 테마 편집 목록에는 내지 않는다 (`CONTROL_RADIUS_KEYS` — Library 토큰 축에는 있다: rule 토큰마다 축에 짝이 있어야 한다, ADR-298 G1). var 를 읽는 파서는 하이픈 이름을 받는다 (`--radius-([a-z0-9-]+)`).
 
 ## 테마 색은 resolver 한 곳 (ADR-293 · ADR-302)
 

@@ -155,7 +155,7 @@
     background: var(--bg);
     border-width: 2px;
     border-style: solid;
-    border-radius: 10px;
+    border-radius: var(--catalog-token-radius-lg);
   }
 
   @media (prefers-reduced-motion: reduce) {

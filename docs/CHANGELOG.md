@@ -7,6 +7,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [catalog — field 버튼의 크기별 모서리 · SegmentedControl 선택 표시가 테마 Radius 를 따름] - 2026-12-05
+
+### Changed
+
+- **NumberField 증감 · ComboBox · DatePicker · DateRangePicker 버튼의 모서리가 크기를 따른다** (사용자 결정 「작은 차이 전부 S2」 — D3 리터럴 4단계 2번 묶음): S2 `controlBorderRadius('sm')` 대로 S · M 4, L · XL 5 (× 테마 Radius 배율). 전에는 원본 template 에 적힌 M 값 4 가 모든 크기에서 이겼다.
+  - 위치: 파생 `fieldButton` 이 그 field 의 버튼이면 `sm-<크기>` (`presence.ts` `FIELD_BUTTON_SM_OWNERS`) → Button 규칙 `field-button` 의 `sm-*` 블록 (`componentRulesTable.ts` `FIELD_BUTTON_SM_CORNERS`). template 3 자리 (NumberField 증감 2 · FieldButton) 의 작성 모서리를 지웠다. S2 에 XS 가 없어 XS 는 S 단 (4). field 밖에 혼자 놓인 FieldButton (Library 샘플 · 놓은 것) 도 FieldButton 원본을 접은 record 라 `sm-<크기>` — pill 이 아니다. Library 잠금을 풀어 원본이 사본 id 가 되어도 같다 (`catalogPartSource` 로 원본 id 를 비교 — Codex 종료 리뷰 두 번).
+- **SegmentedControl 선택 표시 모서리가 테마 Radius 를 따른다**: 10 고정 → `{radius.lg}` (S2 `borderRadius: 'lg'`). 바깥 상자 (`{radius.md}`) 와 같이 움직인다 — Medium 은 그대로 10.
+  - 위치: `rule/segmentedControl.ts` (Canvas part) · SegmentedControlItem 규칙의 DOM 블록 `var(--radius-lg)`. part rule 의 `visual.radius` 토큰을 library 가 토큰 참조로 바꾼다 (`codeCatalogLibrary.ts`).
+  - 테스트: `componentRulesTable.static.test.ts` 2 · `s2ButtonPill` L · XL 5 · 혼자 놓인 FieldButton 잠금 · 해제 (원복 RED 2 + 8 + 4 + 4). Canvas 대조: 10 종류 × 변형 11 (레코드 4,951) 에서 차이는 네 field 버튼의 L · XL 4 → 5 뿐. live (Chrome): `d3-s2-delta-b-live.mjs` 15/15 (Radius Medium · Large × 크기 S ~ XL 의 버튼 3 곳, Radius 다섯 단계의 선택 표시 — Canvas = Preview, 혼자 놓은 FieldButton 이 Library 잠금 해제 앞뒤 4, Library 샘플 4), `control-radius-theme-live.mjs` 7/7 · `control-radius-panel-live.mjs` 4/4.
+
 ## [catalog — S2 와 달랐던 작은 값 · focus 표시를 S2 로] - 2026-12-05
 
 ### Changed

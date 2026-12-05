@@ -168,9 +168,9 @@ for (const scale of ["md", "sm", "lg", "xl", "none", "md"]) {
   const want = {
     textFieldBox: corner("M", scale),
     numberBox: corner("M", scale),
-    numberStepper: corner("M", scale, "sm"), // template 작성값 `{radius.control-sm-m}`
+    numberStepper: corner("M", scale, "sm"), // Button rule `field-button` `sm-M` (2026-12-05 — template 작성값 제거)
     selectButton: corner("M", scale),
-    comboButton: corner("M", scale, "sm"), // FieldButton template 작성값
+    comboButton: corner("M", scale, "sm"), // Button rule `field-button` `sm-M`
     checkbox: corner("M", scale, "sm"),
     actionButton: corner("M", scale),
     toggleFirst: corner("M", scale),

@@ -1729,6 +1729,26 @@
   border-radius: var(--catalog-token-radius-control-xl);
 }
 
+.react-aria-LinkButton.react-aria-LinkButton:where([data-field-button="sm-XS"]) {
+  border-radius: var(--catalog-token-radius-control-sm-s);
+}
+
+.react-aria-LinkButton.react-aria-LinkButton:where([data-field-button="sm-S"]) {
+  border-radius: var(--catalog-token-radius-control-sm-s);
+}
+
+.react-aria-LinkButton.react-aria-LinkButton:where([data-field-button="sm-M"]) {
+  border-radius: var(--catalog-token-radius-control-sm-m);
+}
+
+.react-aria-LinkButton.react-aria-LinkButton:where([data-field-button="sm-L"]) {
+  border-radius: var(--catalog-token-radius-control-sm-l);
+}
+
+.react-aria-LinkButton.react-aria-LinkButton:where([data-field-button="sm-XL"]) {
+  border-radius: var(--catalog-token-radius-control-sm-xl);
+}
+
 .react-aria-LinkButton.react-aria-LinkButton {
   border-width: 0px;
 }
@@ -1762,6 +1782,26 @@
 }
 
 .react-aria-LinkButton.react-aria-LinkButton:where([data-field-button="XL"]) {
+  border-width: 0px;
+}
+
+.react-aria-LinkButton.react-aria-LinkButton:where([data-field-button="sm-XS"]) {
+  border-width: 0px;
+}
+
+.react-aria-LinkButton.react-aria-LinkButton:where([data-field-button="sm-S"]) {
+  border-width: 0px;
+}
+
+.react-aria-LinkButton.react-aria-LinkButton:where([data-field-button="sm-M"]) {
+  border-width: 0px;
+}
+
+.react-aria-LinkButton.react-aria-LinkButton:where([data-field-button="sm-L"]) {
+  border-width: 0px;
+}
+
+.react-aria-LinkButton.react-aria-LinkButton:where([data-field-button="sm-XL"]) {
   border-width: 0px;
 }
 
@@ -1818,6 +1858,26 @@
 }
 
 .react-aria-LinkButton.react-aria-LinkButton:where([data-field-button="XL"]) {
+  --catalog-button-border-width: 0px;
+}
+
+.react-aria-LinkButton.react-aria-LinkButton:where([data-field-button="sm-XS"]) {
+  --catalog-button-border-width: 0px;
+}
+
+.react-aria-LinkButton.react-aria-LinkButton:where([data-field-button="sm-S"]) {
+  --catalog-button-border-width: 0px;
+}
+
+.react-aria-LinkButton.react-aria-LinkButton:where([data-field-button="sm-M"]) {
+  --catalog-button-border-width: 0px;
+}
+
+.react-aria-LinkButton.react-aria-LinkButton:where([data-field-button="sm-L"]) {
+  --catalog-button-border-width: 0px;
+}
+
+.react-aria-LinkButton.react-aria-LinkButton:where([data-field-button="sm-XL"]) {
   --catalog-button-border-width: 0px;
 }
 

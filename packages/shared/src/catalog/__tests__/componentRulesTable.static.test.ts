@@ -21,6 +21,7 @@ import {
 import { COMPONENT_RULES_TABLE } from "../generated/componentRulesTable";
 import { resolveRadiusTokens } from "../runtime/radiusScaleToSkia";
 import { REUSABLE_ORIGIN_TEMPLATES } from "../document/generated/reusableOriginLibrary";
+import { SEGMENTED_INDICATOR_VISUAL } from "../rule/segmentedControl";
 import {
   CONDITIONS,
   DOM_CONDITIONS,
@@ -784,7 +785,9 @@ describe("control 모서리 = 토큰 (테마 Radius 배율)", () => {
       expect(found[size], size).toBe(controlRadiusVar(size));
   });
 
-  it("template 작성값의 control 모서리 (NumberField 증감 · FieldButton — S2 `controlBorderRadius('sm')`) 도 토큰", () => {
+  it("NumberField 증감 · FieldButton 은 모서리를 작성하지 않는다 — Button rule 의 `sm-<크기>` (S2 `controlBorderRadius('sm')`)", () => {
+    // (사용자 결정 2026-12-05 「작은 차이 전부 S2」: template 의 M 모서리 하나가 모든 크기에서 이겼다 — S2 는
+    //  4 · 4 · 5 · 5. 크기별 값은 `fieldButton` 이 `sm-<크기>` 인 Button rule 블록이 준다.)
     const corners = REUSABLE_ORIGIN_TEMPLATES.filter((node) =>
       [
         "lib:template:component-numberfield__2_2",
@@ -792,12 +795,26 @@ describe("control 모서리 = 토큰 (테마 Radius 배율)", () => {
         "lib:template:component-fieldbutton",
       ].includes(node.id),
     ).map((node) => (node.visual as { radius?: unknown } | undefined)?.radius);
-    expect(corners).toEqual(
-      Array(3).fill({
-        kind: "token",
-        tokenId: "lib:token:radius_control-sm-m",
-      }),
-    );
+    expect(corners).toEqual([undefined, undefined, undefined]);
+    const variants = (
+      COMPONENT_RULES_TABLE.Button as unknown as {
+        containerVariants: Record<string, Record<string, { styles: Record<string, string> }>>;
+      }
+    ).containerVariants["field-button"]!;
+    for (const size of ["S", "M", "L", "XL"] as const)
+      expect(variants[`sm-${size}`]?.styles["border-radius"], size).toBe(
+        controlRadiusVar(size, "sm"),
+      );
+  });
+
+  it("SegmentedControl 선택 표시 = `{radius.lg}` (S2 `borderRadius: 'lg'`) — Canvas part · DOM 블록", () => {
+    expect(SEGMENTED_INDICATOR_VISUAL.radius).toBe("{radius.lg}");
+    expect(
+      stringLiterals().find(
+        (l) =>
+          l.component === "SegmentedControlItem" && l.path.endsWith("& .react-aria-SelectionIndicator.styles") && l.key === "border-radius",
+      )?.value,
+    ).toBe("var(--radius-lg)");
   });
 
   it("테마 Radius 배율이 control 모서리에도 닿는다 (반은 올림)", () => {

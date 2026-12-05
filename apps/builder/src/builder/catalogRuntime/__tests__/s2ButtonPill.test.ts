@@ -36,6 +36,8 @@ async function open(
   size: string,
   bindingId = "button",
   props: Record<string, string> = {},
+  // (An unlocked Library: its origins' template nodes are project copies — `project:node:` ids.)
+  unlocked = false,
 ) {
   const library = await buildCodeCatalogLibrary();
   const workspace = new CatalogWorkspace(
@@ -60,7 +62,10 @@ async function open(
         {
           kind: "node",
           id: OWNER,
-          definitionId: catalogPaletteDefinitionId(library, type),
+          // (A Library-only origin — the FieldButton — by its definition id.)
+          definitionId: type.startsWith("lib:definition:")
+            ? type
+            : catalogPaletteDefinitionId(library, type),
           children: [],
           // (No size: a component that takes none — the Dialog.)
           props: Object.fromEntries(
@@ -77,6 +82,7 @@ async function open(
       newId: workspace.newId,
     }),
   );
+  if (unlocked) workspace.setLibraryUnlocked(true);
   const root = workspace.root;
   const owner = [...root.domInputs.values()].find(
     (item) => item.sourceId === OWNER,
@@ -134,6 +140,9 @@ async function open(
  * 10; NumberField steppers 4 · 4 since 2026-11-13 — S2 `inputButton` squares inside the box, the
  * template's corner like the ComboBox button). The change must leave every one as it was: each is its Button's own size corner (a ComboBox ·
  * date picker button is size S at every field size).
+ * (2026-12-05 — 사용자 결정 「작은 차이 전부 S2」: the NumberField steppers' · ComboBox · date picker
+ * buttons are S2 `controlBorderRadius('sm')` per size — L · XL 5, the Button rule's `sm-<size>` block,
+ * no template corner.)
  */
 const FIELD_BUTTON_RADII_BEFORE: ReadonlyArray<[string, string, unknown[]]> = [
   ["Select", "XS", [4]],
@@ -144,13 +153,13 @@ const FIELD_BUTTON_RADII_BEFORE: ReadonlyArray<[string, string, unknown[]]> = [
   ["NumberField", "XS", [4, 4]],
   ["NumberField", "S", [4, 4]],
   ["NumberField", "M", [4, 4]],
-  ["NumberField", "L", [4, 4]],
-  ["NumberField", "XL", [4, 4]],
+  ["NumberField", "L", [5, 5]],
+  ["NumberField", "XL", [5, 5]],
   ["ComboBox", "XS", [4]],
   ["ComboBox", "S", [4]],
   ["ComboBox", "M", [4]],
-  ["ComboBox", "L", [4]],
-  ["ComboBox", "XL", [4]],
+  ["ComboBox", "L", [5]],
+  ["ComboBox", "XL", [5]],
   ["SearchField", "S", [null]],
   ["SearchField", "M", [null]],
   ["SearchField", "L", [null]],
@@ -158,13 +167,13 @@ const FIELD_BUTTON_RADII_BEFORE: ReadonlyArray<[string, string, unknown[]]> = [
   ["DatePicker", "XS", [4]],
   ["DatePicker", "S", [4]],
   ["DatePicker", "M", [4]],
-  ["DatePicker", "L", [4]],
-  ["DatePicker", "XL", [4]],
+  ["DatePicker", "L", [5]],
+  ["DatePicker", "XL", [5]],
   ["DateRangePicker", "XS", [4]],
   ["DateRangePicker", "S", [4]],
   ["DateRangePicker", "M", [4]],
-  ["DateRangePicker", "L", [4]],
-  ["DateRangePicker", "XL", [4]],
+  ["DateRangePicker", "L", [5]],
+  ["DateRangePicker", "XL", [5]],
 ];
 
 describe("S2 Button shape — a pill; a field's own button keeps its corner", () => {
@@ -204,6 +213,31 @@ describe("S2 Button shape — a pill; a field's own button keeps its corner", ()
         expect(tag).not.toMatch(/border(-[a-z]+)*-radius:\s*9999px/);
     },
   );
+
+  // 2026-12-05 (Codex 종료 리뷰): a FieldButton outside a field — its Library sample, a placed one —
+  // is still S2's field button (`controlBorderRadius('sm')`), not the Button pill: its corner left the
+  // template for the Button rule's `sm-<size>` block, which a field-less button reaches through the
+  // FieldButton origin it collapses.
+  it.each([
+    ["S", 4],
+    ["M", 4],
+    ["L", 5],
+    ["XL", 5],
+  ] as const)("a FieldButton on its own at %s keeps the sm corner %d", async (size, corner) => {
+    for (const unlocked of [false, true]) {
+      // (Unlocked, its record collapses the Library copy of the origin root — the original part id
+      //  `catalogPartSource` gives decides; Codex 종료 리뷰 2026-12-05.)
+      const { html, radii } = await open(
+        "lib:definition:origin-component-fieldbutton",
+        size,
+        "button",
+        {},
+        unlocked,
+      );
+      expect(radii, `unlocked ${unlocked}`).toEqual([corner]);
+      expect(html).toContain(`data-field-button="sm-${size}"`);
+    }
+  });
 
   // ADR-295 후속 — S2 field buttons draw no border (Picker `inputButton` · NumberField · ComboBox ·
   // DatePicker `borderStyle: 'none'`): the Canvas paints none, the DOM writes no inline border over

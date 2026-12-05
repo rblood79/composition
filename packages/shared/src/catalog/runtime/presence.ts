@@ -3319,8 +3319,18 @@ export function catalogDerivedProps(
   locale?: string,
   // (ADR-300 user decision 1: the shown page's route — a SideNav without `selectedRoute` marks it.)
   shownRoute?: CatalogSideNavShownRoute,
+  // A record source's original part id — an unlocked Library's copies carry `project:node:` ids
+  //   (`catalogPartSource`; identity otherwise).
+  partSource?: (id: string) => string,
 ): Readonly<Record<string, string | number | boolean>> | undefined {
-  const own = derivedPropsBeforeSkeleton(node, get, typeOf, locale, shownRoute);
+  const own = derivedPropsBeforeSkeleton(
+    node,
+    get,
+    typeOf,
+    locale,
+    shownRoute,
+    partSource,
+  );
   // S2 `renderActionBar` (부록 D.3 2단계, 2026-11-23): a collection's ActionBar floats over its
   //   bottom (`_actionBarInContainer` — its count is `catalogActionBarCount`); the collection
   //   keeps room under its items while it shows (`_actionBarSpace` — its bottom padding).
@@ -3367,6 +3377,7 @@ function derivedPropsBeforeSkeleton(
   typeOf: CatalogTypeOf,
   locale?: string,
   shownRoute?: CatalogSideNavShownRoute,
+  partSource?: (id: string) => string,
 ): Readonly<Record<string, string | number | boolean>> | undefined {
   const ownControl = ownDerivedProps(node, get, typeOf, locale);
   const toggleGroup = ["Radio", "Checkbox"].includes(typeOf(node))
@@ -3578,7 +3589,7 @@ function derivedPropsBeforeSkeleton(
   const stuck = sticky ? { ...selectionMarked, ...sticky } : selectionMarked;
   // (S2 Button is a pill; a field's own button keeps its size's corner — the Button rule's
   //  `field-button` blocks, `catalogFieldButtonSize`.)
-  const fieldButton = catalogFieldButtonSize(node, get, typeOf);
+  const fieldButton = catalogFieldButtonSize(node, get, typeOf, partSource);
   const pickerOwner = catalogOverlayOwner(node, get, typeOf);
   // (ADR-322: a Cascader's open Button and its value · glyph are Select's trigger parts — no overlay
   //  node owns them, the field does.)
@@ -3783,21 +3794,48 @@ const FIELD_BUTTON_OWNERS: ReadonlySet<string> = new Set([
   //  buttons take the same size corners, not the pill.)
   "Pagination",
 ]);
+/**
+ * The fields whose buttons take S2 `controlBorderRadius('sm')` (`NumberField.tsx:95` · `ComboBox.tsx:172` ·
+ * `DatePicker.tsx:94` — the range picker's is DatePicker's): their `fieldButton` is `sm-<size>`, the
+ * Button rule's smaller corner (사용자 결정 2026-12-05 「작은 차이 전부 S2」 — was the template's
+ * authored M corner at every size).
+ */
+/** The FieldButton origin's template root (ComboBox · date pickers' button — `reusableOriginLibrary.ts`). */
+const FIELD_BUTTON_ORIGIN_ROOT = "lib:template:component-fieldbutton";
+const FIELD_BUTTON_SM_OWNERS: ReadonlySet<string> = new Set([
+  "NumberField",
+  "ComboBox",
+  "DatePicker",
+  "DateRangePicker",
+]);
 
 /**
  * S2 `Button` is `control({shape: 'pill'})` (Button.tsx); a field's own button keeps the corner of
  * its size (2026-10-28 — 사용자 「Button 모서리를 S2 처럼 완전히 둥글게」). The Button's own size for
- * a button a field owns (through its part frames and control Group — `triggerOwner`) — the key of
- * the Button rule's `field-button` blocks (DOM `data-field-button`, Canvas `containerVariants`).
+ * a button a field owns (through its part frames and control Group — `triggerOwner`), `sm-<size>` for
+ * the `sm`-corner fields (`FIELD_BUTTON_SM_OWNERS`) — the key of the Button rule's `field-button`
+ * blocks (DOM `data-field-button`, Canvas `containerVariants`).
  * Undefined for any other node.
  */
 export function catalogFieldButtonSize(
   node: CatalogConsumerNode,
   get: CatalogRecordLookup,
   typeOf: CatalogTypeOf,
+  partSource: (id: string) => string = (id) => id,
 ): string | undefined {
-  if (!catalogFieldButtonOwner(node, get, typeOf)) return undefined;
-  return typeof node.props.size === "string" ? node.props.size : "M";
+  const owner = catalogFieldButtonOwner(node, get, typeOf);
+  const size = typeof node.props.size === "string" ? node.props.size : "M";
+  // (A FieldButton outside a field — its Library sample, a placed one — is still S2's field button:
+  //  the `sm` corner, not the Button pill. Its record collapses the FieldButton origin's root — an
+  //  unlocked Library's copy of it too, by its original part id.)
+  if (!owner)
+    return typeOf(node) === "Button" &&
+      [node.sourceId, ...(node.collapsedSourceIds ?? [])].some(
+        (id) => partSource(id) === FIELD_BUTTON_ORIGIN_ROOT,
+      )
+      ? `sm-${size}`
+      : undefined;
+  return FIELD_BUTTON_SM_OWNERS.has(typeOf(owner)) ? `sm-${size}` : size;
 }
 
 /** The field a field button (`catalogFieldButtonSize`) belongs to. */

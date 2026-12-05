@@ -910,6 +910,19 @@ function withRuleParts(
                         ),
                       }
                     : {}),
+                  // A radius step (`{radius.lg}` — S2 SegmentedControl's indicator) is a token value: the
+                  //   theme's Radius scale reaches the part as it does the rule's own corner.
+                  ...(typeof part.visual.radius === "string" &&
+                  /^\{radius\.[^{}]+\}$/.test(part.visual.radius)
+                    ? {
+                        radius: sourceToken(
+                          part.visual.radius,
+                          "radius",
+                          theme,
+                          tokens,
+                        ),
+                      }
+                    : {}),
                   // ADR-295 Phase 2: a typography token size (`compileDeclarations`) is a token value
                   ...(typeof part.visual.fontSize === "string" &&
                   /^\{typography\.[^{}]+\}$/.test(part.visual.fontSize)
