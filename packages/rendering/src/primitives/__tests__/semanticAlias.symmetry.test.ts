@@ -32,7 +32,7 @@ const semanticCss = read(
 const catalogMap = read(
   "packages/shared/src/catalog/resolvers/colorTokenToCss.ts",
 );
-const specMap = read("packages/rendering/src/renderers/utils/tokenResolver.ts");
+const specMap = read("packages/rendering/src/tokens/tokenResolver.ts");
 
 type Family = keyof typeof TAILWIND_PALETTE;
 type Step = keyof (typeof TAILWIND_PALETTE)["red"];

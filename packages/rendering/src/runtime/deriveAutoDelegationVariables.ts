@@ -16,8 +16,8 @@
 
 import type { ComponentSpec, DelegationSpec } from "../types/spec.types";
 import { type TokenRef, isValidTokenRef } from "../types/token.types";
-import { tokenToCSSVar } from "../renderers/utils/tokenResolver";
-import { lengthPinVar, ruleLengthCss } from "../renderers/utils/ruleLength";
+import { tokenToCSSVar } from "../tokens/tokenResolver";
+import { lengthPinVar, ruleLengthCss } from "../tokens/ruleLength";
 
 type SizeBucket = {
   paddingX?: number;

@@ -13,7 +13,7 @@
  * 데이터 의미가 바뀐다 (`[1000, 1]` 은 조각 2개가 정답).
  */
 import { pieLabelOverhang, pieLabeledRadius } from "./marks/pieLabels";
-import { remapExtras } from "./series";
+import { remapExtras } from "./remapExtras";
 import type { SeriesGrid, SeriesData } from "./series";
 import type {
   ChartBudgetAggregate,
@@ -732,9 +732,7 @@ export function groupOthers(
       ? {
           rowsAt: [
             ...base.rowsAt,
-            rest
-              .flatMap((ci) => grid.rowsAt![ci] ?? [])
-              .sort((a, b) => a - b),
+            rest.flatMap((ci) => grid.rowsAt![ci] ?? []).sort((a, b) => a - b),
           ],
         }
       : {}),

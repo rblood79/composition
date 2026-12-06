@@ -18,7 +18,7 @@ import type { SeriesPaths } from "./marks/seriesDecor";
 import { buildAxes } from "./axes";
 import type { AxesInput } from "./axes";
 import { parsePadding4Way } from "../primitives/cssValueParser";
-import { resolveToken } from "../renderers/utils/tokenResolver";
+import { resolveToken } from "../tokens/tokenResolver";
 import type { TokenRef } from "../types/token.types";
 import { buildPolarAxes } from "./polarAxes";
 import { angleScale, radiusScale } from "./polar";

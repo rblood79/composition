@@ -16,6 +16,8 @@ import type {
 import { parseIsoStrict } from "./budget";
 import { parseTime, resolveTimeLocale } from "./timeFormat";
 import type { ChartProps, ChartRow, ChartType } from "./types";
+import { type SeriesExtras, remapExtras } from "./remapExtras";
+export { type SeriesExtras, remapExtras } from "./remapExtras";
 
 export interface SeriesData {
   /**
@@ -92,7 +94,9 @@ export interface SeriesGrid {
 }
 
 /** 범례 종류 · 범주색 판정의 시리즈 수 — 숨김 전 수 (ADR-327 Phase 2). */
-export function gridSeriesCount(grid: Pick<SeriesGrid, "series" | "seriesTotal">): number {
+export function gridSeriesCount(
+  grid: Pick<SeriesGrid, "series" | "seriesTotal">,
+): number {
   return grid.seriesTotal ?? grid.series.length;
 }
 
@@ -112,35 +116,6 @@ function toLabel(value: unknown): string {
     return String(value);
   }
   return "";
-}
-
-export interface SeriesExtras {
-  /** 막대 목표 (`goalField` — bar group 형태, 3단계 D3b). */
-  goal?: Map<number, number>;
-  lower?: Map<number, number>;
-  upper?: Map<number, number>;
-  size?: Map<number, number>;
-  label?: Map<number, string>;
-}
-
-/** 보조 값을 새 범주 인덱스로 옮긴다 (`map` 이 undefined 면 버린다). */
-export function remapExtras(
-  extras: SeriesExtras | undefined,
-  map: (ci: number) => number | undefined,
-): SeriesExtras | undefined {
-  if (!extras) return undefined;
-  const out: SeriesExtras = {};
-  for (const key of ["goal", "lower", "upper", "size", "label"] as const) {
-    const src = extras[key] as Map<number, number | string> | undefined;
-    if (!src) continue;
-    const dst = new Map<number, number | string>();
-    for (const [ci, v] of src) {
-      const next = map(ci);
-      if (next !== undefined) dst.set(next, v);
-    }
-    (out as Record<string, unknown>)[key] = dst;
-  }
-  return out;
 }
 
 export type SeriesGridProps = Pick<

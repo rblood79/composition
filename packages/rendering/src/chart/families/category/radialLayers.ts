@@ -32,7 +32,7 @@ import {
   radialDomain,
   radialPointMark,
   radialValueScale,
-} from "./radial";
+} from "./radialMarks";
 import type { SeriesTableLimit } from "./lines";
 
 const DEG = Math.PI / 180;

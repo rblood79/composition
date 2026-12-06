@@ -30,7 +30,7 @@ import type {
   Mark,
 } from "../types";
 import { familyInput, fieldKey, numberOption } from "./fields";
-import { gaugeModel } from "./kpi";
+import { gaugeModel } from "./gaugeModel";
 import { ticksFor } from "./niceScale";
 
 /** 칸 높이 · 칸 사이 기본 (reaviz `MeterColumn` `height` · `Meter` `gap`). */

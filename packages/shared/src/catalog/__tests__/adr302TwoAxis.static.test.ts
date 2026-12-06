@@ -88,9 +88,7 @@ describe("ADR-302 G2 — 두 축", () => {
         .join("\n");
     const hits: string[] = [];
     if (
-      /color-mix\(/.test(
-        read("packages/rendering/src/renderers/utils/tokenResolver.ts"),
-      )
+      /color-mix\(/.test(read("packages/rendering/src/tokens/tokenResolver.ts"))
     )
       hits.push("tokenResolver.ts color-mix");
     const previewCss = readFileSync(
