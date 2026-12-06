@@ -413,7 +413,8 @@
 /* ── Tier 2: Composite Delegation ── */
 
 .react-aria-DateInput .react-aria-DateSegment {
-  padding: 0 2px;
+  padding: 2px 2px;
+  margin-block: -2px;
   border: none;
   background: transparent;
   height: auto;
@@ -425,7 +426,7 @@
 }
 
 .react-aria-DateInput .react-aria-DateSegment:where([data-type="literal"]) {
-  padding: 0;
+  padding: 2px 0;
 }
 
 .react-aria-DateInput .react-aria-DateSegment:where([data-placeholder]) {

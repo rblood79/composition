@@ -1565,8 +1565,13 @@ function disclosureChevronPartRules(parentType: string): CompiledPartRule[] {
             via: "Button",
             size,
             layout: {},
+            // (The title's line is the trigger's by inheritance — the sheet's `inherit`, S2's span in
+            //  `buttonStyles`: a line written on the trigger reaches it, and the Button rule's own words line
+            //  (`buttonChildScaleRules`) gives way. Its size stays the size's token — the trigger's, and the
+            //  DOM writes its device variable. 사용자 「S2처럼」 2026-12-06.)
             visual: {
-              ...font,
+              ...(font.fontSize !== undefined ? { fontSize: font.fontSize } : {}),
+              lineHeight: "inherit",
               ...(weight > 0 ? { fontWeight: weight } : {}),
               color: neutral,
             },

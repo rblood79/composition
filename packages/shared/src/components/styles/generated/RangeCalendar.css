@@ -121,12 +121,16 @@
   color: var(--fg);
 }
 
-.react-aria-RangeCalendar.react-aria-RangeCalendar .react-aria-CalendarCell:where([data-selected][data-hovered]) {
-  background: color-mix(in srgb, var(--accent-subtle) 50%, var(--accent));
-}
-
 .react-aria-RangeCalendar.react-aria-RangeCalendar .react-aria-CalendarCell:where([data-selected][data-invalid]) {
   background: transparent;
+}
+
+.react-aria-RangeCalendar.react-aria-RangeCalendar .react-aria-CalendarCell:where([data-selected][data-hovered]) {
+  background: var(--chart-accent-4);
+}
+
+.react-aria-RangeCalendar.react-aria-RangeCalendar .react-aria-CalendarCell:where([data-selected][data-hovered][data-invalid]) {
+  background: var(--negative-subtle);
 }
 
 .react-aria-RangeCalendar.react-aria-RangeCalendar .react-aria-CalendarCell:where([data-unavailable][data-hovered]) {

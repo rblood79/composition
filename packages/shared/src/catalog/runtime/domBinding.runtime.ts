@@ -1,3 +1,4 @@
+import { catalogLineCenterPaddingCss } from "./lineCenterPadding";
 import { catalogForwardHandlers } from "./stateFrames.runtime";
 import { lazy, Suspense } from "react";
 import { timelineOwner } from "../resolution/tableTimelineSource";
@@ -5279,6 +5280,10 @@ function authoredStyle(
   if (node.bindingId !== "icon")
     catalogDeviceTypographyCss(style, node.visual, keepLine);
   catalogDeviceControlCss(style, node.visual, keepLine);
+  // (S2 `centerPadding()` over the box's own line — a line written on a Disclosure trigger. The record's
+  //  whole visual: a node here may carry its authored values only.)
+  const centered = root.domInputs.get(node.id) ?? node;
+  catalogLineCenterPaddingCss(style, centered.visual, centered.sizing);
   // ADR-298 D5: a value read from a theme token goes inline as the token's variable.
   catalogNodeTokenCss(style, node.visual);
   for (const key of ["width", "height", "minWidth", "minHeight"] as const) {
@@ -6748,6 +6753,8 @@ export function renderNode(
   // ADR-295 Phase 3: an S2 control box (`{size.height.<S>}` minimum) — its height and centring padding
   //   as the device variables.
   if (bound) catalogDeviceControlCss(bound, node.visual, keepLine);
+  // (S2 `centerPadding()` over the box's own line — a line written on a Disclosure trigger.)
+  if (bound) catalogLineCenterPaddingCss(bound, node.visual, node.sizing);
   // ADR-295 Phase 3c-3b: a part rule's length margin (a field button's overlap) — its device formula.
   if (bound) catalogDeviceLayoutCss(bound, node.layout);
   // (2026-11-15: a grouped Checkbox's help text — S2 `isInCheckboxGroup`, over its own field margins;

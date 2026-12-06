@@ -1435,11 +1435,29 @@ function layoutTokenUses(rule: Record<string, unknown>, at: string): void {
   }
 }
 
-function ruleOutput(item: Record<string, unknown>, at: string): void {
+function ruleOutput(
+  item: Record<string, unknown>,
+  at: string,
+  /** A part rule's: its font size · line may be `inherit` (`applyRuleVisual`). */
+  partRule = false,
+): void {
   if (item.state !== undefined && !stateNames.has(item.state as string))
     invalid("UNKNOWN_STATE", `${at}.state`);
-  if (item.visual !== undefined)
-    values(item.visual, `${at}.visual`, visualFields);
+  if (item.visual !== undefined) {
+    // (A part rule's font size · line may be `inherit` — the sheet's: the child takes its parent's, an
+    //  earlier rule's value goes — `applyRuleVisual`. Not a document value.)
+    const visual = Object.fromEntries(
+      Object.entries(object(item.visual, `${at}.visual`)).filter(
+        ([key, value]) =>
+          !(
+            partRule &&
+            value === "inherit" &&
+            (key === "fontSize" || key === "lineHeight")
+          ),
+      ),
+    );
+    values(visual, `${at}.visual`, visualFields);
+  }
   if (item.layout !== undefined) layoutValues(item.layout, `${at}.layout`);
   const size =
     Object.keys((item.visual as object | undefined) ?? {}).length +
@@ -2991,7 +3009,7 @@ export function validateLibraryDefinition(value: unknown): LibraryDefinition {
       }
       if (rule.when !== undefined)
         propCondition(rule.when, `${at}.when`, acceptedProps, propChoices);
-      ruleOutput(rule, at);
+      ruleOutput(rule, at, true);
     });
   }
   if (item.bindingId !== undefined)

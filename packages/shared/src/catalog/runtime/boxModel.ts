@@ -1,3 +1,4 @@
+import { catalogLineCenterPadding } from "./lineCenterPadding";
 import {
   BUTTON_ICON_ONLY_STYLES,
   resolveToken,
@@ -276,7 +277,11 @@ export function catalogBoxModel(
     };
   const layout = node.layout;
   const paddingX = length(node.visual.paddingX ?? node.visual.padding);
-  const paddingY = length(node.visual.paddingY ?? node.visual.padding);
+  // (S2 `centerPadding()` over the box's own line — a line written on a centered box, `lineCenterPadding.ts`.)
+  const center = (key: "paddingY" | "paddingTop" | "paddingBottom") =>
+    catalogLineCenterPadding(node.visual, key, node.sizing)?.px;
+  const paddingY =
+    center("paddingY") ?? length(node.visual.paddingY ?? node.visual.padding);
   const model: CatalogBoxModel = {
     display:
       layout.display ??
@@ -312,7 +317,11 @@ export function catalogBoxModel(
   if (minHeight !== undefined) model.minHeight = minHeight;
   if (gap !== undefined) model.gap = gap;
   const side = (key: string, axis: CatalogLength | undefined) =>
-    length(node.visual[key]) ?? axis;
+    (key === "paddingTop" || key === "paddingBottom"
+      ? center(key)
+      : undefined) ??
+    length(node.visual[key]) ??
+    axis;
   // (ADR-321: a Step keeps room for its visual · track — `catalogStepDerived`'s pads, under an
   //  authored side; the DOM reads the Step rule's same formulas.)
   // (ADR-323 Phase 2: a TimelineItem keeps room for its marker · connector the same way —

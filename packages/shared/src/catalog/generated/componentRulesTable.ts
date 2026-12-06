@@ -476,8 +476,14 @@ const RANGE_CALENDAR_CELL_STATE = {
   background: {
     isSelected: {
       default: "transparent",
-      isHovered: "color-mix(in srgb, var(--accent-subtle) 50%, var(--accent))",
       isInvalid: "transparent",
+      // (S2 `cellInnerStyles` range hover `blue-500` · invalid `negative-300` — 테마 역할이 없는 단이라 가장 가까운
+      //  역할 (사용자 결정 2026-12-06): accent 400 · negative 200/300. invalid 는 띠와 같은 역할이라 hover 가
+      //  보이지 않는다 — 더 진한 negative 역할 (800 ~) 위에서는 글자 대비가 모자란다.)
+      isHovered: {
+        default: "var(--chart-accent-4)",
+        isInvalid: "var(--negative-subtle)",
+      },
     },
     isUnavailable: { isHovered: "transparent" },
   },
@@ -5492,10 +5498,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         },
         delegation: [
           // RAC 조각: 글자 크기 · 줄 높이는 DateInput 의 것을 상속한다.
+          // (S2 `DateField.tsx` `dateSegment` — paddingX 2 · 구두점 0 · paddingY 2. S2 의 조각은 block 안 inline
+          //  span 이라 위아래 padding 이 focus 바탕만 키우고 줄 자리는 그대로다 — 여기 조각은 inline-flex 의
+          //  flex item 이라 `margin-block` 음수로 같은 자리를 둔다. Canvas 는 가로 여백만 읽는다.)
           {
             childSelector: ".react-aria-DateSegment",
             bridges: {
-              padding: "0 2px",
+              padding: "2px 2px",
+              "margin-block": "-2px",
               border: "none",
               background: "transparent",
               height: "auto",
@@ -5507,7 +5517,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             },
             states: {
               '[data-type="literal"]': {
-                padding: "0",
+                padding: "2px 0",
               },
               "[data-placeholder]": {
                 color: "var(--fg-muted)",

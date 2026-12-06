@@ -36,12 +36,43 @@ export function catalogFieldsAt(
   breakpoint: BreakpointName,
 ): CatalogStyleFields {
   const result = layerValues(own);
-  for (const name of CASCADE[breakpoint]) {
-    const layer = layerValues(own.responsive?.[name]);
+  const layers = [
+    result,
+    ...CASCADE[breakpoint].map((name) => layerValues(own.responsive?.[name])),
+  ].map((layer) => ({
+    visual: { ...layer.visual },
+    layout: { ...layer.layout },
+    sizing: { ...layer.sizing },
+  }));
+  for (const layer of layers.slice(1)) {
     Object.assign(result.visual, layer.visual);
     Object.assign(result.layout, layer.layout);
     Object.assign(result.sizing, layer.sizing);
   }
+  // (A size is kept in two fields by its unit — px in `sizing`, `60%` · `100%` in `layout` (a maximum) or
+  //  `visual` (a width · height · minimum): the last layer's field wins and the other's earlier value goes,
+  //  as the resolver draws it — `dropShadowedSize`. Both in one layer keep the consumers' order (a maximum's
+  //  `layout` value, a width's px); a px cleared to `null` is no write, and a winner holding `null` hides
+  //  nothing — the other field's value shows again.)
+  const present = (value: unknown) => value !== undefined && value !== null;
+  for (const [field, keys] of [
+    ["layout", ["maxWidth", "maxHeight"]],
+    ["visual", ["width", "height", "minWidth", "minHeight"]],
+  ] as const)
+    for (const key of keys) {
+      let last: "sizing" | "other" | undefined;
+      for (const layer of layers) {
+        const px = present(layer.sizing[key]);
+        const unit = present((layer[field] as Record<string, unknown>)[key]);
+        if (px && unit) last = field === "layout" ? "other" : "sizing";
+        else if (px) last = "sizing";
+        else if (unit) last = "other";
+      }
+      const other = result[field] as Record<string, unknown>;
+      if (last === "sizing" && present(result.sizing[key])) delete other[key];
+      else if (last === "other" && present(other[key]))
+        delete result.sizing[key];
+    }
   return result;
 }
 

@@ -14,6 +14,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Group 에서 「Handle: Line」 을 골라도 손잡이가 Pill 처럼 보이던 것** (사용자 「기본에서 둘 다 Pill」): Handle 에 예전에 직접 쓴 Variant: Pill · With handle 이 Group 값보다 이겼는데, 그 두 칸은 이제 패널에 없어 보이지도 지워지지도 않았다. 모양은 Group 의 `handleVariant` (값이 없어도 Line) 가 정하고, Handle 문서에 남은 `variant` · `withHandle` 은 읽지 않는다 — 규칙 Do 가 Handle 에 쓴 실행 값만 그 손잡이에서 이긴다 (`resizablePanels.ts` `catalogResizableHandleLookOf`). 규칙 Do 의 현재 값 (토글) 도 그려진 값에서 시작한다 (`catalogStateSourceValue` — 남은 grip 은 꺼진 것이라 첫 토글이 켠다). 문서 이전 코드는 없다 (개발 단계).
   - 테스트: `resizableGroupHandleStyle` 「Group 에 쓴 Line · Pill 이 Handle 에 남은 옛 pill · grip 을 이긴다」 · 「Do 토글의 현재 값 = 그려진 값」 (둘 다 수정 전 RED) · Handle 문서 값을 그리지 않는 기대로 2건 갱신. live (`adr318-g4-live.mjs` Chrome 5/5): Group Pill 손잡이 휴지 4 × 24 gray-400 · hover 4 × 40 · 누름 6 × 48, Handle 에 pill · grip 이 남은 Group (기본 Line) 은 `data-variant` line · grip 없음 · `::before` 없음, Canvas 도 선만, 페이지 오류 0.
 
+## [Disclosure 제목 버튼에 쓴 줄 높이가 S2 처럼 제목 · 여백에 닿음] - 2026-12-06
+
+### Fixed
+
+- **Disclosure 제목 버튼 (trigger) 에 줄 높이를 쓰면 제목이 그 줄을 따르고 위아래 여백이 줄어 행 높이는 그대로다** (미뤄 둔 목록 · 사용자 「S2처럼 맞추는것이 근본적인 문제 해결」): S2 `Disclosure.tsx` `buttonStyles` 는 제목 span 이 버튼의 줄을 물려받고 여백이 `centerPadding()` = (minHeight − 위아래 테두리 − 1lh) / 2 다. 전에는 제목 Text 가 rule 의 줄 (20) 을 자기 값으로 가져 버튼 줄을 무시했고, 여백은 rule 글자의 줄로 고정이었다 — 그래서 버튼 줄을 써도 화면이 바뀌지 않았고, 제목에 쓴 줄과 함께는 행이 커졌다.
+  - 제목 Text 의 part rule 줄 높이가 `inherit` 다 (`rulePartRules.ts` — 시트의 `inherit` 와 같은 뜻: Button rule 이 준 글자 줄 (`buttonChildScaleRules`) 을 지우고 부모 줄을 물려받는다, resolver `applyRuleVisual`). 글자 크기는 크기 단계 토큰 그대로 (DOM 은 기기 변수).
+  - 여백: rule 이 S2 식 길이 ref (`{length.<높이>/2+typography.<글자>--line-height*-1/2}`) 로 쓴 여백이고 버튼 줄이 그 토큰 줄과 다를 때 — Canvas 는 (minHeight − 글자 × 줄 − 테두리) / 2 (0 아래로 안 감), DOM 은 `calc((<minHeight 식> - 1lh - 0px) / 2)` (터치에서도 버튼 줄을 따른다) — `runtime/lineCenterPadding.ts` 하나를 `catalogBoxModel` 과 DOM inline 이 읽는다. 직접 쓴 여백이 이기고, 줄을 쓰지 않은 버튼은 전과 같다 (시트의 여백 변수). 식과 px 는 같은 최소 높이에서 읽는다 — 직접 쓴 px 최소 높이 (`sizing.minHeight`) 가 먼저, 아니면 rule 의 것 (밀도의 `-compact` · `-spacious` — 값이 그 ref 일 때만 식, 아니면 px). rule 과 같은 32 를 직접 써도 여백이 같고, 최소 높이 0 을 쓰면 rule 줄에서도 여백 0 이다 (S2 `(0 − 1lh) / 2` — Codex 종료 리뷰 두 번). part rule 의 `inherit` 는 라이브러리 part rule 검증에서만 받는다.
+  - 테스트: `disclosureTriggerLine` (쓰지 않음 · 줄 26 · 줄 40 · 직접 쓴 여백 · 모바일 층 · compact (행 24 — 여백 0) · XL (행 48, 줄 30 — 여백 9) — 여백 helper · 제목 rule 각각 원복 RED 3) · `s2RemainingContracts` 의 XL 제목 줄 = 물려받은 1.2. live (Chrome, `d3-disclosure-trigger-line-live.mjs` 8/8): M — 쓰지 않음 32 · 여백 6 · 제목 20 (터치 보기 40 · 여백 8 · 제목 24), 줄 26 은 데스크톱 행 32 (Canvas = Preview) · 여백 3 · 제목 26, Preview 터치 보기 행 40 · 제목 줄 30.875 (1.625 × 19) · 여백 4.5625, 줄 40 은 여백 0 · 행 40 (Canvas = Preview), 지우면 처음과 같음, 페이지 오류 0 (여백 helper 를 끄면 줄 26 에서 행 38 로 FAIL).
+
 ## [Resizable 손잡이 — Group 에서 Line | Pill · pill 은 누르는 순간 · grip 은 reui 막대] - 2026-12-06
 
 ### Changed
@@ -26,6 +35,39 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **pill 손잡이가 누르는 순간 누름 모양 (6 × 48 accent) 이다** (reui 대조 · 사용자 「진행」): 전에는 끌기가 시작되는 첫 이동에서야 바뀌어, 누르고 가만히 있으면 hover 모양 (4 × 40) 이었다. reui 의 pill (`active:`) · react-resizable-panels (`data-separator="active"`) 는 pointerdown 순간이다. 손잡이가 pointerdown 부터 `data-pressed` 를 내고 (손잡이 밖에서 놓아도 window 의 그 pointer 의 pointerup · pointercancel 이 지운다 — 멀티터치의 다른 손가락은 지우지 않는다, 비활성이면 없음) pill 의 누름 선택자가 그것을 읽는다 (`resizableChrome.ts`). 끌기 (`data-resizing` · 문서 커서) 는 그대로 첫 이동부터.
 - **`withHandle` grip = reui 의 지금 모양 — 선 가운데 4 × 24 막대, glyph 없음, 색은 선보다 두 단 진한 gray-400 (`--border-hover`)** (사용자 「grip 변경」): 전에는 12 × 16 상자 (`--border`) 안 grip glyph — 옛 shadcn 모양이었다. reui 는 막대를 선과 같은 색으로 칠하는데, 그렇게 두니 선 위에서 막대가 구분되지 않았다 (사용자 「기존의 panel 구분선만 보인다」) — 선 gray-200 보다 진하게 둔다. 세로 Group 에서는 24 × 4 로 눕는다. 모서리는 전처럼 테마 Radius sm 단 (막대 폭의 절반이 상한이라 둥근 막대). DOM 막대는 배경이 아니라 2px 테두리로 채운다 — 강제 색상 모드에서 배경은 페이지 색이 되지만 테두리는 CanvasText 로 그려져 막대가 보인다 (종전 glyph 처럼). Canvas 도형 (`ruleShapes.ts`) 과 DOM (`span.resizable-grip`, 생성 시트) 이 `RESIZABLE_GRIP` 하나를 읽는다.
   - 테스트: `resizableHandlePressGrip` (pointerdown → `data-pressed` · 밖에서 놓음 · 다른 pointer · 같은 손잡이의 둘째 손가락은 유지 · pointercancel · 비활성, pill 누름 선택자, grip Canvas 도형 · DOM 규칙 (테두리 채움) — 구현을 되돌리면 FAIL) · `adr318HandleChrome` 갱신. live (`adr318-g4-live.mjs` Chrome · WebKit 각 5/5): pill 휴지 4 × 24 · hover 4 × 40 · 누르고 움직이기 전 6 × 48 accent · 끌기 6 × 48 · 놓으면 hover, grip 4 × 24 · 선 가운데 · svg 없음 · 색 `rgb(198, 198, 198)` (선 `rgb(225, 225, 225)`) — 4배 캡처에서 Canvas · Preview 모두 선 위의 진한 막대, 강제 색상 모드 (Chrome) grip `rgb(0, 0, 0)` · 페이지 `rgb(255, 255, 255)`, focus ring · 비활성 · 페이지 오류 0.
+
+## [breakpoint 마다 단위가 다른 크기 (폭 · 높이 · 최소 · 최대) 는 뒤 층이 이김] - 2026-12-06
+
+### Fixed
+
+- **기본 breakpoint 와 모바일에 단위가 다른 값을 쓴 크기가 모바일에서 모바일 값이다** (미뤄 둔 목록, 사용자 「진행」 · 폭 · 높이 · 최소 크기는 「넓혀서」): Styles 패널은 px 를 `sizing` 에, 그 밖을 `layout` (최대 — `60%`) · `visual` (폭 · 높이 · 최소 — `100%` · `fit-content`) 에 쓴다. 두 필드가 층마다 따로 합쳐져 한쪽이 늘 이겼다 — 최대는 `layout` 값 (기본 `60%` 가 모바일 px 를 가림), 폭 · 높이 · 최소는 px (기본 300px 가 모바일 `100%` 를 가림).
+  - resolver 가 쓰기의 순서 (노드 기본 → breakpoint 층, template → 그 층 → instance → 자리 patch → 그 층) 에서 마지막에 쓴 필드를 남기고 앞의 다른 필드 값을 지운다 (`resolver.ts` `dropShadowedSize`) — Canvas (`containerTracks` · `styleOf`) 와 DOM inline 이 남은 하나를 읽는다. 한 쓰기에 둘이 같이 있으면 전과 같은 순서 (최대는 `layout` 값, 폭 · 높이는 px). 값이 `null` 인 px 쓰기는 지우기라 세지 않고, 이긴 필드의 값이 `null` 이면 다른 필드 값을 지우지 않는다 — 뒤 층에서 px 를 지우면 앞의 `50%` 로 돌아간다. Styles 패널도 층을 다 합친 뒤 같은 판정을 해 그 `50%` 를 보인다 (Codex 종료 리뷰 두 번). Styles 패널의 breakpoint 값 (`responsiveFields.ts` `catalogFieldsAt`) 도 같은 규칙이다 — 기본 px · 모바일 `60%` 를 모바일에서 보면 전에는 그려진 60% 대신 300px 를 보였다.
+  - 테스트: `maxSizeBreakpointLayers` (page 의 frame · 놓은 Button × 최대 · 폭 · 높이 × 두 방향, Canvas 엔진 입력 = DOM inline · Styles 패널 breakpoint 값 — 원복 RED 6). live (Chrome, `d3-max-width-layers-live.mjs` 7/7): 폭 100% frame — 최대 기본 px 300 · 모바일 60% 는 모바일 234 · 데스크톱 300, 최대 기본 60% · 모바일 300 은 모바일 300 (종전 234) · 데스크톱 1152, 폭 기본 300px · 모바일 100% 는 모바일 390 (종전 300) · 데스크톱 300, 모든 경우 Canvas 엔진 입력 · Preview inline · 폭이 같음, 페이지 오류 0 (resolver 를 되돌리면 두 모바일 경우가 FAIL).
+
+## [글자 크기와 다른 단계의 줄 높이 토큰이 터치에서 그 토큰의 줄] - 2026-12-06
+
+### Fixed
+
+- **글자 크기와 다른 단계의 줄 높이 토큰 (예: 글자 text-sm · 줄 text-lg) 이 Preview · Publish 터치에서 그 토큰의 터치 줄 높이다** (Codex 종료 리뷰 · 사용자 「진행」): 줄 높이는 비율 (줄 px ÷ 글자 px) 로 쓰이는데, 터치에서는 글자와 줄 토큰이 서로 다른 배율로 바뀌어 데스크톱 비율을 그대로 두면 어긋났다 — text-sm 글자 · text-lg 줄이 터치에서 26.71px (맞는 값 26px). 글자 크기가 토큰이 아닌 px 이어도 같다.
+  - DOM 은 데스크톱 비율과 터치 비율 둘을 정확한 분수로 적고 기기 표시 (`--catalog-token-size-device-touch` — 데스크톱 0 · 터치 1) 로 고르는 숫자를 쓴다 (`deviceTypography.ts` `catalogDeviceLineTokenRatioCss`) — Canvas 기록과 같은 비율 숫자 형이다. 터치 값은 테마 해석기가 터치 변수를 만든 같은 표 (`snapshot.device.touch.typography` — `installThemeMaps` 가 같이 설치) 에서 읽는다. 같은 단계의 줄 (`var(--…--line-height)`) · 직접 쓴 줄 숫자 (`keepLine`) 는 전과 같다.
+  - 테스트: `deviceLineTokenRatio` (모든 글자 단계 × 줄 단계에서 식의 데스크톱 값 = 기록 비율 · 터치 값 = 테마 터치 변수의 L ÷ F — 기본 테마와 text-sm · text-lg 줄을 고친 테마, px 글자, 테마 없음) · `actionButtonAvatarBadge` 「a written line-height token of another step」 (원복 RED). live (Chrome, `d3-line-token-touch-live.mjs` 4/4): Text 글자 text-sm · 줄 text-lg 토큰 — 데스크톱 14 · 22px · Canvas 높이 = Preview = 22, Preview 터치 보기 17 · 26px, 기기 표시 0 · 1, 페이지 오류 0 (연결을 되돌리면 터치 26.71px 로 FAIL).
+
+## [날짜 입력 조각의 focus 바탕이 S2 크기] - 2026-12-06
+
+### Changed
+
+- **DateField · TimeField · DatePicker · DateRangePicker 의 날짜 조각 (`DateSegment`) 여백 = S2 `dateSegment` (가로 2 · 구두점 0 · 위아래 2)**: 전에는 위아래 0 이라 키보드로 고른 조각의 바탕이 글자 줄 높이에 딱 붙었다. 이제 위아래 2 씩 큰 바탕이고 상자 · 글자 자리는 그대로다.
+  - S2 의 조각은 block 안의 inline span 이라 위아래 padding 이 줄 자리를 늘리지 않는다. 여기 조각은 DateInput (inline-flex) 의 flex item 이라 같은 padding 이 DateInput 을 4 키운다 — `margin-block: -2px` 로 자리를 그대로 둔다 (DateInput rule 의 `.react-aria-DateSegment` delegation). Canvas 는 가로 여백만 읽고 focus 를 그리지 않는다.
+  - 테스트: `d3S2Alignment.static` 「DateSegment 여백」 (S2 설치본의 `dateSegment` 와 rule — 수정 전 RED). live (Chrome, `d3-date-segment-padding-live.mjs` 6/6): S · M · XL 에서 상자 높이 Canvas = Preview = 24 · 32 · 48, DateInput 높이 Canvas = Preview (16 · 18 · 22), 조각 = 줄 높이 + 4, 구두점 `2px 0`, focus 한 조각의 바탕이 상자 안, 페이지 오류 0 (`margin-block` 을 빼면 DateInput 이 Preview 에서만 4 커져 FAIL).
+
+## [RangeCalendar 기간 안 날짜 hover 색이 테마 역할 색] - 2026-12-06
+
+### Changed
+
+- **RangeCalendar 에서 고른 기간 안 날짜에 마우스를 올린 바탕 = `--chart-accent-4` (invalid 는 `--negative-subtle`)** (사용자 결정 「가까운 단계로」): S2 `cellInnerStyles` 는 `blue-500` · invalid `negative-300` 인데 테마에 그 단의 역할이 없어, 가장 가까운 역할 (accent 400 · negative 200/300) 을 쓴다. 종전에는 `color-mix(accent-subtle 50%, accent)` — 상태 칠을 두 번째 파생식으로 만들고 있었다. light · dark 가 테마 사다리를 따른다.
+  - invalid 기간은 hover 바탕이 띠 (`--negative-subtle`) 와 같아 보이는 변화가 없다 (종전에도 투명) — 더 진한 negative 역할 (800 ~) 위에서는 글자 대비가 모자란다.
+  - Canvas 는 hover 상태를 그리지 않는다 (휴지 상태만) — 바뀐 곳은 Preview · Publish.
+  - 테스트: `d3S2Alignment.static` 「RangeCalendar 기간 안 날짜 hover」 (S2 설치본의 `blue-500` · `negative-300` 과 rule 조건 트리 — 수정 전 RED). live (Chrome, `d3-range-calendar-hover-live.mjs` 5/5): 기간 12-08 ~ 12-12 의 가운데 날짜 hover — light `rgb(172, 207, 253)` · dark `rgb(18, 45, 154)` = 그 모드의 `--chart-accent-4`, invalid = `--negative-subtle`, 페이지 오류 0.
 
 ## [Library 잠금 해제 중 놓은 컴포넌트가 slot 내용을 소유함] - 2026-12-06
 

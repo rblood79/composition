@@ -272,7 +272,9 @@ it("Disclosure XL title consumes its header typography on Canvas", async () => {
     )!;
     expect(title.visual.fontSize).toBe(20);
     expect(title.visual.fontWeight).toBe(700);
-    expect(title.visual.lineHeight).toBe(1.2);
+    // (The title's line is its trigger's by inheritance — S2's span; 사용자 「S2처럼」 2026-12-06.)
+    expect(title.visual.lineHeight).toBeUndefined();
+    expect(title.inheritedText?.lineHeight).toBe(1.2);
     act(() => h.workspace.undo());
     // (M = S2 `title` 16 — 2026-11-24 S2 대조.)
     expect(root.canvasInputs.get(title.id)!.visual.fontSize).toBe(16);

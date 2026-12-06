@@ -66,6 +66,17 @@ export function installedBaseText(): { fontSize: number; lineHeight: number } {
   return baseText;
 }
 
+let touchTypography: Readonly<Record<string, number | string>> | undefined;
+/**
+ * 설치된 테마의 터치 벌 typography (글자 px · 줄 px — resolver 가 `touchCssVars` 를 만든 같은 표). Canvas 는
+ * 읽지 않는다 — DOM 이 터치 값으로 바뀌는 비율을 숫자로 낼 때 쓴다 (`catalogDeviceLineTokenRatioCss`).
+ */
+export function installedTouchTypography():
+  | Readonly<Record<string, number | string>>
+  | undefined {
+  return touchTypography;
+}
+
 let explicitTypography: Readonly<Record<string, number | string>> = {};
 /** Theme의 명시 typography 값. Seed와 같은 값도 명시 값으로 취급한다. */
 export function installedTypographyOverride(
@@ -94,6 +105,7 @@ export function installedFocusRingCss(
 /** Install a resolved theme into the specs maps, or the code catalog's values for `null`. */
 export function installThemeMaps(snapshot: ResolvedThemeSnapshot | null): void {
   explicitTypography = snapshot?.explicitTypography ?? {};
+  touchTypography = snapshot?.device.touch.typography;
   focusVars =
     snapshot?.cssVars.filter((entry) =>
       entry.name.startsWith("--focus-ring"),

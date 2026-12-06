@@ -908,6 +908,73 @@ describe("ADR-295 G4 — 3c-3c ②a 크기 축 없는 S2 고정 치수 (모든 �
     expect(every("RangeCalendar", "gap")).toEqual([s2]);
   });
 
+  // 사용자 결정 2026-12-06 「가까운 단계로」: S2 의 기간 안 날짜 hover (`blue-500` · invalid `negative-300`) 는
+  //   테마 역할이 없는 단이라 가장 가까운 역할 — accent 400 (`chart-accent-4`) · negative 200/300
+  //   (`negative-subtle`). 종전의 `color-mix(accent-subtle 50%, accent)` 는 두 번째 파생식이었다.
+  it("RangeCalendar 기간 안 날짜 hover = S2 `blue-500` · `negative-300` 의 가까운 테마 역할", () => {
+    const source = readFileSync(
+      resolve(
+        __dirname,
+        "../../../../node_modules/@react-spectrum/s2/src/Calendar.tsx",
+      ),
+      "utf8",
+    );
+    expect(source).toMatch(
+      /range: \{\s*isHovered: \{\s*default: 'blue-500',\s*isInvalid: \{\s*default: 'negative-300'/,
+    );
+    const cell = (
+      COMPONENT_RULES_TABLE.RangeCalendar as unknown as {
+        partStateStyles: Record<string, Record<string, unknown>>;
+      }
+    ).partStateStyles["& .react-aria-CalendarCell%"]!;
+    const at = (state: Record<string, boolean>) =>
+      evaluateConditionTree(cell.background as never, state as never);
+    expect(at({ isSelected: true, isHovered: true })).toBe(
+      "var(--chart-accent-4)",
+    );
+    expect(at({ isSelected: true, isHovered: true, isInvalid: true })).toBe(
+      "var(--negative-subtle)",
+    );
+    expect(at({ isSelected: true })).toBe("transparent");
+    expect(at({ isSelected: true, isInvalid: true })).toBe("transparent");
+    expect(JSON.stringify(cell.background)).not.toContain("color-mix");
+  });
+
+  // 사용자 「진행」 2026-12-06: S2 `DateField.tsx` `dateSegment` — paddingX 2 (구두점 0) · paddingY 2. S2 의 조각은
+  //   block 안 inline span 이라 위아래 padding 이 줄 자리를 늘리지 않고 focus 바탕만 키운다. 우리 조각은
+  //   DateInput (inline-flex) 의 flex item 이라 같은 padding 이 상자를 4 키운다 — `margin-block` 음수로 자리를
+  //   그대로 둔다.
+  it("DateSegment 여백 = S2 `dateSegment` (paddingX 2 · 구두점 0 · paddingY 2, 자리는 그대로)", () => {
+    const source = readFileSync(
+      resolve(
+        __dirname,
+        "../../../../node_modules/@react-spectrum/s2/src/DateField.tsx",
+      ),
+      "utf8",
+    );
+    expect(source).toMatch(
+      /paddingX: \{\s*default: 2,\s*isPunctuation: 0\s*\},\s*paddingY: 2,/,
+    );
+    const segment = (
+      COMPONENT_RULES_TABLE.DateInput as unknown as {
+        structure: {
+          composition: {
+            delegation: Array<{
+              childSelector?: string;
+              bridges?: Record<string, string>;
+              states?: Record<string, Record<string, string>>;
+            }>;
+          };
+        };
+      }
+    ).structure.composition.delegation.find(
+      (entry) => entry.childSelector === ".react-aria-DateSegment",
+    )!;
+    expect(segment.bridges?.padding).toBe("2px 2px");
+    expect(segment.bridges?.["margin-block"]).toBe("-2px");
+    expect(segment.states?.['[data-type="literal"]']?.padding).toBe("2px 0");
+  });
+
   it("DropZone 높이 = 내용 (S2 DropZone 에 높이 · 최소 높이 지정 없음)", () => {
     expect(new Set(every("DropZone", "height"))).toEqual(new Set([0]));
   });

@@ -20,6 +20,7 @@ import {
 } from "@composition/rendering";
 import { catalogResolvedTokenRef } from "../resolution/resolver";
 import { catalogEngineLengthText } from "../document/engineLength";
+import { installedTouchTypography } from "./themeMaps";
 
 const TYPOGRAPHY_SIZE_REF = /^\{typography\.(text-[a-z0-9-]+)\}$/;
 
@@ -48,9 +49,30 @@ export function catalogDeviceTypographyCss(
   keepLine = false,
 ): void {
   if (typeof style.fontSize !== "number") return;
-  const name = catalogFontSizeToken(visual);
-  if (!name || visual.fontSize !== style.fontSize) return;
+  const token = catalogFontSizeToken(visual);
+  const name = token && visual.fontSize === style.fontSize ? token : undefined;
   const fontSize = style.fontSize;
+  // (A line-height token of another step than the size — or over a literal px size: the record's ratio is
+  //  the token's px over the size's; at touch both change apart. Codex 종료 리뷰 5회째 · 사용자 2026-12-06.)
+  if (!keepLine && typeof style.lineHeight === "number") {
+    const line = LINE_HEIGHT_REF.exec(
+      catalogResolvedTokenRef(visual, "lineHeight") ?? "",
+    )?.[1];
+    const lineName = line === "text-md" ? "text-base" : line;
+    const desktop = lineName
+      ? resolveToken(`{typography.${lineName}--line-height}` as TokenRef)
+      : undefined;
+    if (
+      lineName &&
+      lineName !== name &&
+      typeof desktop === "number" &&
+      Math.abs(style.lineHeight - desktop / fontSize) < 1e-4
+    ) {
+      const css = catalogDeviceLineTokenRatioCss(lineName, fontSize, name);
+      if (css) style.lineHeight = css;
+    }
+  }
+  if (!name) return;
   style.fontSize = `var(${catalogTokenVarName(`--${name}`)})`;
   const lineHeight = resolveToken(
     `{typography.${name}--line-height}` as TokenRef,
@@ -62,6 +84,39 @@ export function catalogDeviceTypographyCss(
     Math.abs(style.lineHeight - lineHeight / fontSize) < 1e-4
   )
     style.lineHeight = `var(${catalogTokenVarName(`--${name}--line-height`)})`;
+}
+
+const LINE_HEIGHT_REF = /^\{typography\.(text-[a-z0-9-]+?)--line-height\}$/;
+
+/**
+ * A line-height token's line over a size it is not the pair of (another step's size, or a literal px size) as
+ * the unitless ratio the record holds (line px ÷ size px — Canvas hands the ratio down, so the DOM keeps a
+ * number): the desktop set's ratio, switched to the touch set's by the device flag
+ * (`--catalog-token-size-device-touch`, desktop 0 · touch 1) — exact fractions. `fontToken`: the size's token
+ * (its touch px from the installed touch table), else a literal px that stays at touch. `undefined` without an
+ * installed theme, or when both sets give the same ratio.
+ */
+export function catalogDeviceLineTokenRatioCss(
+  line: string,
+  fontPx: number,
+  fontToken: string | undefined,
+): string | undefined {
+  const touch = installedTouchTypography();
+  const lineDesktop = resolveToken(`{typography.${line}--line-height}` as TokenRef);
+  const lineTouch = touch?.[`${line}--line-height`];
+  const fontTouch = fontToken ? touch?.[fontToken] : fontPx;
+  if (
+    typeof lineDesktop !== "number" ||
+    typeof lineTouch !== "number" ||
+    typeof fontTouch !== "number" ||
+    !(fontPx > 0) ||
+    !(fontTouch > 0) ||
+    lineDesktop * fontTouch === lineTouch * fontPx
+  )
+    return undefined;
+  const desktop = `${lineDesktop} / ${fontPx}`;
+  const touchRatio = `${lineTouch} / ${fontTouch}`;
+  return `calc(${desktop} + (${touchRatio} - ${desktop}) * var(--catalog-token-size-device-touch))`;
 }
 
 const SIZE_HEIGHT_REF = /^\{size\.height\.([A-Z]+)\}$/;

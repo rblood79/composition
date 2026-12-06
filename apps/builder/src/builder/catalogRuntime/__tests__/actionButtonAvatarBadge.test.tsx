@@ -34,6 +34,13 @@ import { newCatalogProjectDocument } from "../project";
 import { CatalogStorage } from "../storage";
 import { CatalogWorkspace } from "../workspace";
 import { nodeLayoutEngine } from "./support/nodeLayoutEngine";
+import {
+  createThemeDefinition,
+  DEFAULT_THEME_PRESET,
+} from "@composition/shared";
+import { resolveThemeSnapshot } from "../../../../../../packages/shared/src/catalog/runtime/resolveThemeSnapshot";
+import { installThemeMaps } from "../../../../../../packages/shared/src/catalog/runtime/themeMaps";
+import { DEFAULT_BASE_TYPOGRAPHY } from "../../fonts/customFonts";
 
 const OWNER = "project:node:action" as NodeId;
 const AVATAR = "https://example.com/avatar.png";
@@ -340,6 +347,56 @@ describe("ActionButton Avatar · Badge (S2)", () => {
       workspace.setBreakpoint("desktop");
       expect(words().style.lineHeight).toBe(String(ratio));
     } finally {
+      workspace.dispose();
+    }
+  });
+
+  it("a written line-height token of another step than the size: the desktop ratio, at touch the token's touch line over the touch size (Codex 종료 리뷰 5회째 — 사용자 「진행」 2026-12-06)", async () => {
+    const { workspace } = await open({ size: "M" });
+    // (The workspace here has no theme option — install the default theme: its touch table.)
+    installThemeMaps(
+      resolveThemeSnapshot(
+        createThemeDefinition("t", "T", DEFAULT_THEME_PRESET),
+        { baseTypographySeed: DEFAULT_BASE_TYPOGRAPHY },
+      ),
+    );
+    try {
+      const text = () => {
+        const root = workspace.root;
+        const button = [...root.canvasInputs.values()].find(
+          (item) => root.typeOf(item) === "ActionButton",
+        )!;
+        return button.children
+          .map((id) => root.canvasInputs.get(id)!)
+          .find((item) => root.typeOf(item) === "Text")!;
+      };
+      const words = () => {
+        const root = workspace.root;
+        const button = [...root.canvasInputs.values()].find(
+          (item) => root.typeOf(item) === "ActionButton",
+        )!;
+        const host = document.createElement("div");
+        host.innerHTML = renderToStaticMarkup(renderCatalogDom(root, button.id));
+        return host.querySelector(`[data-catalog-id="${text().id}"]`) as HTMLElement;
+      };
+      workspace.execute(
+        setFields({
+          targets: [workspace.itemOfRecord(text().id)!.target],
+          visual: {
+            lineHeight: {
+              kind: "set",
+              value: { kind: "token", tokenId: "lib:token:typography_text-lg--line-height" },
+            },
+          },
+        } as never),
+      );
+      // (M words = text-sm: desktop 14 · touch 17. The text-lg line: desktop 22 · touch 26.)
+      expect(Number(text().visual.lineHeight)).toBeCloseTo(22 / 14, 6);
+      expect(words().style.lineHeight).toBe(
+        "calc(22 / 14 + (26 / 17 - 22 / 14) * var(--catalog-token-size-device-touch))",
+      );
+    } finally {
+      installThemeMaps(null);
       workspace.dispose();
     }
   });
