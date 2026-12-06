@@ -3,7 +3,7 @@
 //   1. pill 휴지 4 × 24 · hover 4 × 40 · 누름 (움직이기 전부터 — 2026-12-06) · 끌기 중 6 × 48 (::before 의 크기 × transform) · 색 = 상태 토큰
 //   2. 비활성 손잡이는 hover 에도 휴지 모양
 //   3. keyboard focus → focus ring (outline)
-//   4. withHandle: 4 × 24 grip 막대가 선 가운데 · glyph 없음 · 선보다 진한 gray-400 (2026-12-06) · 강제 색상 모드에서도 보임 (Chromium)
+//   4. Group Line (기본) — Handle 에 남은 pill · grip 은 그리지 않음 (2026-12-06 — 모양은 Group 의 「Handle: Line | Pill」, grip 은 규칙 Do 만 · 단위 resizableHandlePressGrip)
 //   5. Canvas 스크린샷 (pill · grip) 과 Publish 스크린샷 — 눈 대조용 · page error 0
 //
 //   BUILDER_URL=http://localhost:5173 node apps/builder/scripts/adr318-g4-live.mjs <out-dir>
@@ -197,8 +197,10 @@ try {
   const [a, b] = await groups();
   const hA = a.kids[1].id;
   const hB = b.kids[1].id;
-  await write(hA, { variant: "pill" });
-  await write(hB, { withHandle: true });
+  // (2026-12-06 — the look is the Group's 「Handle: Line | Pill」; B's Handle keeps an older document's
+  //  own pill · grip, which the Group's default Line hides.)
+  await write(a.id, { handleVariant: "pill" });
+  await write(hB, { variant: "pill", withHandle: true });
   await page.waitForTimeout(800);
   await page.evaluate(() =>
     window.__COMPOSITION_CATALOG__.workspace.selectItems([]),
@@ -256,54 +258,19 @@ try {
       released.pill.h === 40,
     { rest, hover, pressedStill, pressed, released, colors },
   );
-  // 4. grip.
-  const grip = await pub.locator(`[data-catalog-id="${hB}"]`).evaluate((el) => {
-    const g = el.querySelector(".resizable-grip");
-    const r = g?.getBoundingClientRect();
-    const hr = el.getBoundingClientRect();
-    return (
-      r && {
-        w: r.width,
-        h: r.height,
-        dx: Math.round((r.x + r.width / 2 - (hr.x + hr.width / 2)) * 10) / 10,
-        dy: Math.round((r.y + r.height / 2 - (hr.y + hr.height / 2)) * 10) / 10,
-        svg: !!g.querySelector("svg"),
-        bg: getComputedStyle(g).borderTopColor,
-        line: getComputedStyle(el).backgroundColor,
-      }
-    );
-  });
+  // 4. B: the Group's default Line — its Handle's own written pill · grip do not show.
+  const lineB = await pub
+    .locator(`[data-catalog-id="${hB}"]`)
+    .evaluate((el) => ({
+      variant: el.getAttribute("data-variant"),
+      grip: !!el.querySelector(".resizable-grip"),
+      before: getComputedStyle(el, "::before").content,
+    }));
   record(
-    "4 withHandle — 4 × 24 grip 막대가 선 가운데 · glyph 없음 · 색 = gray-400 (선보다 진함)",
-    !!grip &&
-      grip.w === 4 &&
-      grip.h === 24 &&
-      grip.dx === 0 &&
-      grip.dy === 0 &&
-      !grip.svg &&
-      grip.bg === colors.hover &&
-      grip.bg !== grip.line,
-    grip,
+    "4 Group Line — Handle 에 남은 pill · grip 을 그리지 않음 (선만)",
+    lineB.variant === "line" && !lineB.grip && lineB.before === "none",
+    lineB,
   );
-  // 4b. forced colours (Chromium only — WebKit has no emulation): the bar is its border, which the
-  //  browser draws in CanvasText — visible over the forced page background.
-  if (process.env.BROWSER !== "webkit") {
-    await pub.emulateMedia({ forcedColors: "active" });
-    await pub.waitForTimeout(300);
-    const forced = await pub
-      .locator(`[data-catalog-id="${hB}"] .resizable-grip`)
-      .evaluate((g) => ({
-        border: getComputedStyle(g).borderTopColor,
-        page: getComputedStyle(document.body).backgroundColor,
-      }));
-    await pub.emulateMedia({ forcedColors: "none" });
-    record(
-      "4b withHandle — 강제 색상 모드에서 grip 이 배경과 다른 색",
-      forced.border !== forced.page &&
-        !/rgba\(0, 0, 0, 0\)/.test(forced.border),
-      forced,
-    );
-  }
   // 3. focus ring.
   await pub.keyboard.press("Tab");
   let focused = null;

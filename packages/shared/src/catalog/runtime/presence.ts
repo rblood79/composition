@@ -4554,7 +4554,7 @@ function ownDerivedPropsBase(
       return catalogResizableHandleDerived(
         orientation,
         !!host && typeOf(host) === RESIZABLE_PANEL_TYPE,
-        { group: group.props, handle: node.props },
+        { group: group.props },
       );
     }
     const panels = childrenOf(group, get).filter(

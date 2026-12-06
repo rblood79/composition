@@ -191,19 +191,12 @@ export function catalogResizableHandleDerived(
   nested = false,
   /**
    * Its look (2026-12-06, 사용자 「Group 에 두기」): its Group's `handleVariant`, else a line —
-   * `_resizableHandleVariant` · `_resizableWithHandle`, the value the Canvas's shapes and the DOM's
-   * `data-variant` · grip read. A Handle's own `variant` wins only as `pill` (every record carries the
-   * definition's default `line`); the grip is its own `withHandle` only.
+   * `_resizableHandleVariant` · `_resizableWithHandle` (no grip from the document), the value the
+   * Canvas's shapes read (`catalogResizableHandleLookOf`).
    */
-  look: {
-    readonly group?: Readonly<Record<string, unknown>>;
-    readonly handle?: Readonly<Record<string, unknown>>;
-  } = {},
+  look: { readonly group?: Readonly<Record<string, unknown>> } = {},
 ): Record<string, string | boolean> {
-  const { variant, withHandle } = catalogResizableHandleLookOf(
-    look.handle,
-    look.group,
-  );
+  const { variant, withHandle } = catalogResizableHandleLookOf(look.group);
   return {
     orientation,
     _resizableHandleAxis: orientation === "vertical" ? "column" : "row",
@@ -214,30 +207,22 @@ export function catalogResizableHandleDerived(
 }
 
 /**
- * The one rule of a Handle's look: its Group's `handleVariant`, its own `variant` over it only as `pill`
- * (a rule's runtime `variant` as either), and its own `withHandle` (the grip — no Group field). The derived value (document values — the
- * Canvas) and the running DOM (with a rule's Do writes on the Handle · its Group) both read it.
+ * The one rule of a Handle's look: a rule's runtime values on the Handle first, then its Group's
+ * `handleVariant` (a Line when none; no grip). The derived value (document values — the Canvas), the
+ * running DOM and a rule's current state (with the Do writes on the Handle · its Group) all read it.
  */
 export function catalogResizableHandleLookOf(
-  handle: Readonly<Record<string, unknown>> | undefined,
   group: Readonly<Record<string, unknown>> | undefined,
-  /**
-   * The Handle's runtime values (a rule's Do on it): a choice — its `variant` wins even as `line`
-   * (the document's `line` is the definition default, told apart from nothing).
-   */
+  /** The Handle's runtime values (a rule's Do on it): a choice — they win, even `line` · off. */
   explicit?: Readonly<Record<string, unknown>>,
 ): { readonly variant: "line" | "pill"; readonly withHandle: boolean } {
+  // (The Group decides — its 「Handle: Line | Pill」, a Line when it names none. A Handle's own
+  //  written `variant` · `withHandle` are out of the panel, unseen and uncleared there, so they are not
+  //  drawn (사용자 2026-12-06 「기본에서 둘 다 Pill」); only a rule's runtime values on it count.)
   const variant =
-    explicit && "variant" in explicit
-      ? explicit.variant
-      : handle?.variant === "pill"
-        ? "pill"
-        : group?.handleVariant;
-  // (The grip is the Handle's own only — its Group offers Line | Pill, 사용자 2026-12-06.)
+    explicit && "variant" in explicit ? explicit.variant : group?.handleVariant;
   const withHandle =
-    explicit && "withHandle" in explicit
-      ? explicit.withHandle
-      : handle?.withHandle;
+    explicit && "withHandle" in explicit ? explicit.withHandle : false;
   return {
     variant: variant === "pill" ? "pill" : "line",
     withHandle: withHandle === true,
@@ -250,11 +235,7 @@ export function catalogResizableHandleLookOf(
  * them as the current state (a toggle flips what is drawn).
  */
 export function catalogResizableHandleStateProps(
-  handle: {
-    readonly id: string;
-    readonly parentId: string;
-    readonly props: Readonly<Record<string, unknown>>;
-  },
+  handle: { readonly id: string; readonly parentId: string },
   get: (
     id: string,
   ) => { readonly props: Readonly<Record<string, unknown>> } | undefined,
@@ -262,7 +243,6 @@ export function catalogResizableHandleStateProps(
 ): { readonly variant: "line" | "pill"; readonly withHandle: boolean } {
   const group = get(handle.parentId);
   return catalogResizableHandleLookOf(
-    handle.props,
     group && { ...group.props, ...overrideOf(handle.parentId) },
     overrideOf(handle.id),
   );

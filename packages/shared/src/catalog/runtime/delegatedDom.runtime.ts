@@ -17,6 +17,7 @@ import {
   catalogResizableDisplay,
   catalogResizableHandleStateProps,
   catalogResizablePanelDomId,
+  RESIZABLE_HANDLE_TYPE,
   RESIZABLE_PANEL_TYPE,
 } from "./resizablePanels";
 import { CatalogImageCoordinator } from "./imageCoordinator.components";
@@ -5904,6 +5905,17 @@ export function catalogStateSourceValue(
   // (ADR-334 Phase 4 — a Gantt's scale · period start at its root's start values; running, they
   //  are read from its Table's state — `CatalogTableController.ganttView`.)
   if (type === "Gantt" && prop === "scale") return props.defaultScale ?? "week";
+  // (A Resizable Handle's look starts as drawn — its Group's 「Handle: Line | Pill」, no grip; a rule's
+  //  toggle flips that, not a value the Handle's document still holds — 2026-12-06.)
+  if (
+    type === RESIZABLE_HANDLE_TYPE &&
+    (prop === "variant" || prop === "withHandle")
+  )
+    return catalogResizableHandleStateProps(
+      { id: "", parentId: node.parentId },
+      (id) => root.domInputs.get(id),
+      (id) => (id === node.parentId ? runtimeOf?.(id) : undefined),
+    )[prop];
   if (
     (type === "EventCalendar" || type === "Gantt") &&
     prop === "referenceDate"

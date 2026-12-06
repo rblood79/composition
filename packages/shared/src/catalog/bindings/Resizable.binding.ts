@@ -119,12 +119,10 @@ export const resizableHandleBinding: PrimitiveBinding = {
   props: {
     accepts: {
       // Phase 4 — reui's pill (사용자 결정 7: one) · `withHandle` grip (shadcn / reui name). Since
-      //   2026-12-06 its Group's `handleVariant` · `withHandle` are the Design panel's (사용자 「Group 에
-      //   두기」 — `withHandle` has no Group field: the pill at rest is that bar, 「Line | Pill 하나로」); these
-      //   stay for the code view, written documents and their rules' Do (`keepsCapabilities`) — a
-      //   written `withHandle` wins for
-      //   this Handle, `variant` only as `pill` (its `line` is the definition default, not told apart
-      //   from a written one) — `catalogResizableHandleDerived`.
+      //   2026-12-06 the look is its Group's 「Handle: Line | Pill」 (사용자 「Group 에 두기」 · 「Line | Pill
+      //   하나로」): these are out of the Design panel and a document's written values are not drawn
+      //   (they hid the Group's choice, unseen — 「기본에서 둘 다 Pill」); a rule's Do on them still runs
+      //   and wins for this Handle (`keepsCapabilities` — `catalogResizableHandleLookOf`).
       variant: {
         kind: "variant",
         label: "Variant",

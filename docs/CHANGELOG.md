@@ -7,6 +7,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [Resizable 손잡이 — Handle 에 남은 pill · grip 이 Group 의 Line 을 가리지 않음] - 2026-12-06
+
+### Fixed
+
+- **Group 에서 「Handle: Line」 을 골라도 손잡이가 Pill 처럼 보이던 것** (사용자 「기본에서 둘 다 Pill」): Handle 에 예전에 직접 쓴 Variant: Pill · With handle 이 Group 값보다 이겼는데, 그 두 칸은 이제 패널에 없어 보이지도 지워지지도 않았다. 모양은 Group 의 `handleVariant` (값이 없어도 Line) 가 정하고, Handle 문서에 남은 `variant` · `withHandle` 은 읽지 않는다 — 규칙 Do 가 Handle 에 쓴 실행 값만 그 손잡이에서 이긴다 (`resizablePanels.ts` `catalogResizableHandleLookOf`). 규칙 Do 의 현재 값 (토글) 도 그려진 값에서 시작한다 (`catalogStateSourceValue` — 남은 grip 은 꺼진 것이라 첫 토글이 켠다). 문서 이전 코드는 없다 (개발 단계).
+  - 테스트: `resizableGroupHandleStyle` 「Group 에 쓴 Line · Pill 이 Handle 에 남은 옛 pill · grip 을 이긴다」 · 「Do 토글의 현재 값 = 그려진 값」 (둘 다 수정 전 RED) · Handle 문서 값을 그리지 않는 기대로 2건 갱신. live (`adr318-g4-live.mjs` Chrome 5/5): Group Pill 손잡이 휴지 4 × 24 gray-400 · hover 4 × 40 · 누름 6 × 48, Handle 에 pill · grip 이 남은 Group (기본 Line) 은 `data-variant` line · grip 없음 · `::before` 없음, Canvas 도 선만, 페이지 오류 0.
+
 ## [Resizable 손잡이 — Group 에서 Line | Pill · pill 은 누르는 순간 · grip 은 reui 막대] - 2026-12-06
 
 ### Changed
