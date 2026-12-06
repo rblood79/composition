@@ -1,1 +1,0 @@
-import"./delegatedDom.runtime-D3uYyduH.js";function e(e,t){let n=e.map(e=>e.children.some(t)),r=e.some(e=>e.props.isRowHeader===!0),i=e.filter((e,t)=>!n[t]),a=r?void 0:i.find(e=>e.props.isRowHeader!==!1)??i[0]??e[0];return e.map((e,t)=>({selection:n[t],rowHeader:r?e.props.isRowHeader===!0:a?.id===e.id}))}export{e as t};
