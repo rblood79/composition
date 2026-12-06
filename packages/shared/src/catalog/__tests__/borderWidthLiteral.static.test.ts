@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
+import { RESIZABLE_GRIP } from "../document/resizableChrome";
 import { COMPONENT_RULES_TABLE } from "../generated/componentRulesTable";
 
 /**
@@ -17,10 +18,37 @@ import { COMPONENT_RULES_TABLE } from "../generated/componentRulesTable";
  *   - ColorThumb 의 고리 `border: 2px solid var(--color-white)` (S2 `ColorHandle` 2026-11-18 — 옛 ADR-258
  *     `4px solid var(--bg-inset)`): 테마 테두리 축이 아니라 손잡이 고리다 (Slider thumb 와 같은 축). Canvas 도
  *     같은 선언을 읽는다 (`catalogColorThumbRing` → `color_thumb`).
+ *   - Resizable Handle 의 grip 막대 `border: 2px solid var(--border-hover)` (2026-12-06, `b9e55cc4e`) — **`ResizableHandle`
+ *     rule 안에서만 한 번** 허용한다 (`HANDLE_RINGS` 처럼 전역 예외가 아니다 — 다른 rule 에 같은 값이 오면 걸린다).
+ *     막대 자체가 테두리다 — 두께 `RESIZABLE_GRIP.across` (4) 의 절반을 양쪽 테두리로 채운다 (forced colours 에서
+ *     배경은 사라지고 테두리는 CanvasText 로 남는다). 테마 테두리 폭이 바뀌어도 막대 두께는 그대로여야 하므로
+ *     폭 토큰을 쓰지 않는다. Canvas 도 같은 상수로 그린다. 값은 상수에서 만든다 — 두께가 바뀌면 같이 따라온다.
  */
 const HANDLE_RINGS: ReadonlySet<string> = new Set([
   "2px solid var(--color-white)",
 ]);
+/** The grip bar's border — allowed in the `ResizableHandle` rule only, once (other rules still fail). */
+const RESIZABLE_GRIP_BORDER = `${RESIZABLE_GRIP.across / 2}px solid ${RESIZABLE_GRIP.color}`;
+
+/** `border` shorthand values with a literal `Npx solid` width — the grip bar counts only in `ResizableHandle`. */
+function borderShorthandOffenders(table: Record<string, unknown>): {
+  offenders: string[];
+  gripBorders: number;
+} {
+  const offenders: string[] = [];
+  let gripBorders = 0;
+  for (const [type, rule] of Object.entries(table))
+    walk(rule, (key, v) => {
+      if (key !== "border" || typeof v !== "string") return;
+      if (HANDLE_RINGS.has(v)) return;
+      if (type === "ResizableHandle" && v === RESIZABLE_GRIP_BORDER) {
+        gripBorders += 1;
+        return;
+      }
+      if (/^\d+(\.\d+)?px\s+solid/.test(v)) offenders.push(`${type}: ${v}`);
+    });
+  return { offenders, gripBorders };
+}
 const TABLE_PATH = resolve(__dirname, "../generated/componentRulesTable.ts");
 
 /**
@@ -140,13 +168,24 @@ describe("ADR-227 G3 — catalog border 폭 리터럴 0 ratchet", () => {
   });
 
   it("`border` shorthand 문자열의 폭은 `var(--border-width-*)` — `Npx solid` 0", () => {
-    const offenders: string[] = [];
-    walk(COMPONENT_RULES_TABLE, (key, v) => {
-      if (key !== "border" || typeof v !== "string") return;
-      if (HANDLE_RINGS.has(v)) return;
-      if (/^\d+(\.\d+)?px\s+solid/.test(v)) offenders.push(v);
-    });
+    const { offenders, gripBorders } = borderShorthandOffenders(
+      COMPONENT_RULES_TABLE,
+    );
     expect(offenders).toEqual([]);
+    // (예외는 Handle 의 grip 한 곳이다 — 늘거나 사라지면 판정이 필요하다.)
+    expect(gripBorders).toBe(1);
+  });
+
+  it("grip 막대 예외는 `ResizableHandle` 밖의 rule 에는 적용되지 않는다 (같은 판정 함수 · 가짜 표)", () => {
+    expect(
+      borderShorthandOffenders({
+        ResizableHandle: { border: RESIZABLE_GRIP_BORDER },
+        Button: { border: RESIZABLE_GRIP_BORDER },
+      }),
+    ).toEqual({
+      offenders: [`Button: ${RESIZABLE_GRIP_BORDER}`],
+      gripBorders: 1,
+    });
   });
 
   it('소스 텍스트에도 `borderWidth: <숫자>` · `borderWidth: "Npx"` · `border: "Npx solid` 가 없다 (주석 제외)', () => {
