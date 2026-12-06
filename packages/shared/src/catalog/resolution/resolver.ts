@@ -26,6 +26,7 @@ import { CATALOG_UNAVAILABLE_DATA_PROP } from "../runtime/unavailableDates";
 import { catalogAvatarCssSize } from "../document/avatarSizeValue";
 import { bindTemplateValue } from "../document/templateBindingValue";
 import {
+  catalogCopyProps,
   catalogSiteLanguage,
   catalogTemplateProps,
 } from "../document/templateLocalizedProps";
@@ -3533,9 +3534,11 @@ export function resolveCatalogNode(
       copyResolvedTokenRefs(visual, inherited.visual);
     }
     if (ownedRow && ownedRowing?.rowStart) dropLiteralContent(props);
+    // (An unlocked origin's copy node: its library texts in the site's language.)
+    const nodeProps = catalogCopyProps(library, node, siteLanguage);
     applyWrites(
       props,
-      ownedRow && sampleOwner ? withoutSampleContent(node.props) : node.props,
+      ownedRow && sampleOwner ? withoutSampleContent(nodeProps) : nodeProps,
     );
     if (ownedForkBindings) {
       for (const key of Object.keys(node.props))
@@ -4897,13 +4900,16 @@ export function resolveCatalogNode(
     if (row && rowing?.rowStart) dropLiteralContent(props);
     // (An inner owner's row template item — its literal content is sample content, as an owned
     // one's is.)
-    if ("kind" in template)
+    if ("kind" in template) {
+      // (An unlocked origin's copy node: its library texts in the site's language.)
+      const templateProps = catalogCopyProps(library, template, siteLanguage);
       applyWrites(
         props,
         row && rowing?.sampleOwner === templateId
-          ? withoutSampleContent(template.props)
-          : template.props,
+          ? withoutSampleContent(templateProps)
+          : templateProps,
       );
+    }
     else applyValues(props, catalogTemplateProps(template, siteLanguage));
     const ganttToolbar = isGanttToolbar(template.definitionId, parent);
     if (ganttToolbar) Object.assign(props, ganttNavigationProps(siteLanguage));

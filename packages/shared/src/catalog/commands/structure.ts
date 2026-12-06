@@ -14,6 +14,7 @@ import {
   shiftAbsoluteLayout,
 } from "../document/absoluteLayout";
 import { cloneNodeSubgraph, connectCopiedFilterBars } from "../document/clone";
+import { catalogCopiedEntry } from "../document/templateLocalizedProps";
 import {
   CATALOG_EXPANSION_GROUP_TYPES,
   catalogGroupSelectionProps,
@@ -1614,7 +1615,8 @@ export const duplicateNodes =
       const { parent, index } = locate(draft, id);
       const clone = cloneNodeSubgraph(
         {
-          getEntry: (entryId) => draft.read(entryId),
+          getEntry: (entryId) =>
+            catalogCopiedEntry(reader, draft.read(entryId)),
           referrersOf: (entryId) => reader.referrersOf(entryId),
         },
         id,
@@ -1656,7 +1658,8 @@ export const duplicateNodes =
       if (pairHandle) {
         const handle = cloneNodeSubgraph(
           {
-            getEntry: (entryId) => draft.read(entryId),
+            getEntry: (entryId) =>
+              catalogCopiedEntry(reader, draft.read(entryId)),
             referrersOf: (entryId) => reader.referrersOf(entryId),
           },
           pairHandle,
@@ -1714,7 +1717,8 @@ function duplicatePairedPanels(
     const { parent, index } = locate(draft, panel.id);
     const clone = cloneNodeSubgraph(
       {
-        getEntry: (entryId) => draft.read(entryId),
+        getEntry: (entryId) =>
+          catalogCopiedEntry(draft.reader, draft.read(entryId)),
         referrersOf: (entryId) => draft.reader.referrersOf(entryId),
       },
       panel.id,
@@ -1762,7 +1766,7 @@ export function copyNodes(
   const entries: (NodeEntry | Related)[] = [];
   const related = new Set<string>();
   for (const id of nodes) {
-    entries.push(structuredClone(draft.node(id)));
+    entries.push(structuredClone(catalogCopiedEntry(reader, draft.node(id))));
     for (const referrerId of reader.referrersOf(id)) {
       const entry = reader.getEntry(referrerId);
       if (

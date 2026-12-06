@@ -7,6 +7,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [Library 잠금 해제 중 놓은 컴포넌트가 slot 내용을 소유함] - 2026-12-06
+
+### Fixed
+
+- **Library 잠금을 푼 동안 팔레트로 놓은 컴포넌트도 slot 내용 (Card 제목 · 설명 · 버튼, Tabs 의 탭 · 패널, Select · Menu 항목, Table · Gantt 의 행 …) 을 자기 노드로 갖는다** — 잠금 상태와 같다 (slot 이 있는 49종 전부). 전에는 원본 사본의 내용을 그대로 비춰 그려, 놓은 컴포넌트의 항목을 따로 고칠 수 없었고 Gantt 의 표본 날짜도 놓은 날로 옮겨지지 않았다. 잠금을 푼 원본에서 고친 내용 (제목 글자 등) 이 놓을 때 복사된다.
+  - **Why**: 잠금을 풀면 원본의 template 이 프로젝트 사본 (`project:node:…`) 이 되는데 (`originFork.ts` `forkedCatalogLibrary`), slot 자리를 찾는 `materialize.ts` `librarySlotAddresses` 가 library template 만 찾아 사본의 루트에서 빈 목록을 냈다. 이제 사본 노드도 같은 규칙으로 걷는다 — 선언된 slot · 항목을 담은 자리, 중첩 원본의 slot 채움 (사본에서는 그 노드의 `fillSlot`), `{prop}` 에 묶인 slot 은 template 자리로 둔다.
+  - 팔레트의 Slot 을 놓으면 「놓을 곳 없음」 대신 예외가 났다 (Gantt Start date 를 읽는 `readDefinitionProp` 를 모든 항목에서 불렀다 — `22e4e8a3b`). Gantt 에서만 읽는다.
+  - **잠금을 푼 원본의 글자도 사이트 언어로 보인다** (Timeline · StepList · Stepper · FilterBar · Gantt · EventCalendar 의 한국어 표본 글자): 잠금을 풀 때 만드는 사본 (`originFork.ts` `symbolicCopy`) 은 Library 의 영어 글자를 적고 언어별 글자 (`localizedProps`) 는 없어, 한국어 사이트에서 잠금 해제한 원본이 영어로 보이고 거기서 놓은 컴포넌트도 영어를 저장했다 (Codex 종료 리뷰). 이제 사본은 언어별 글자가 있는 prop 을 적지 않고 비워 둔다 — 비어 있으면 Library 글자를 사이트 언어로 보이고 (`templateLocalizedProps.ts` `catalogCopyProps` — resolver · 패널 값 `fieldSource` (출처 = 원본 글자, Reset 대상) · 놓을 때 복사 `materialize.ts` 가 같이 읽는다), 값이 있으면 사용자가 적은 글자다. 한국어 사이트에서 영어 표본 글자 (`Order placed`) 를 그대로 적어도 적은 대로 보이고, 다시 잠글 때 고친 사본으로 남는다. 잠그거나 풀어도 글자가 바뀌지 않고, 잠금을 푼 뒤 사이트 언어를 바꿔도 따라간다. 사본 노드를 복제 · 복사 · 분리하면 비워 둔 글자를 사이트 언어로 적어 옮기고 (`catalogCopiedEntry` — 새 id 는 Library 노드를 가리키지 않고, 분리한 노드의 안쪽 `{label}` 도 그 글자를 읽는다 — `materialize.ts` `instanceBindings` · `detachInto`), Code 보기는 잠긴 원본처럼 영어로 쓴다 (`codeViewLibraryReader` — 손대지 않은 줄을 적용해도 편집이 아니다). 이 변경 전에 저장된 사본 (영어가 적힌) 은 고친 사본으로 남고 영어로 보인다 — 변환 코드 없음. (사본 글자가 영어와 같으면 Library 글자로 보던 중간 판은 사용자가 같은 영어를 적은 경우와 구별하지 못해 되돌렸다 — Codex 종료 리뷰.)
+  - 다시 잠가도 (`lockOrigins` — 고치지 않은 사본은 library 로, 놓은 노드의 주소도 같이) 잠금 해제 중 저장한 프로젝트를 다시 열어도 놓은 내용은 그대로다.
+  - 테스트: `unlockedOriginSlotOwnership` (팔레트 전체 잠금 · 해제 소유 · 글자 비교 en · ko, 고친 원본 제목 복사, 다시 잠그기 · 다시 열기, 잠그기 · 풀기에 보이는 글자 불변 · 사이트 언어 따라감 ko·ko · en→ko · ko→en · zh-Hant-TW→fr-CA, 영어 사본을 한국어 표본 글자로 고친 편집이 다시 잠가도 남음, 한국어 사이트에서 적은 영어 표본 글자가 그대로 보이고 다시 잠가도 남음 · 패널 출처, 복제 · 복사 · 분리가 한국어 글자를 옮김) · `adr296Component` 「an unlocked origin's file writes the library's texts」 · `phase4ePalette` 「a Gantt placed while the Library is unlocked owns the origin's rows」 (원복 RED: slot 3 · 언어 4 · 비워 두기 · 복제 · Code 보기 · 분리 각 1). live (Chrome, `unlocked-origin-slots-live.mjs` 10/10): 잠금 해제 중 놓은 Card · Tabs · Select · Menu · Gantt 의 소유 slot (3 · 1 · 1 · 1 · 9), 고친 원본 제목이 놓은 Card 에 복사, 놓은 Card 제목을 고쳐도 원본 · 다른 Card 는 그대로, Canvas 글자 · Gantt 표본이 놓은 날 (12-06) 부터, Publish 에 두 Card 제목 · 탭 · Gantt 행, 다시 잠근 뒤 소유 slot 수 그대로 · 사라진 노드를 가리키는 주소 0, 한국어 사이트에서 잠금 · 해제 중 놓은 Timeline · StepList · Gantt 글자 동일 · 사본이 「주문 접수」로 보임 · 놓은 Timeline 이 잠금 · 해제 · 다시 잠금에서 같은 글자 · 다시 잠그면 사본 제거, Library 페이지에서 사본 라벨이 비어 있고 「주문 접수」로 보임 · 복제본에 「주문 접수」가 적힘 · 「Order placed」를 적으면 Canvas 가 그 글자를 그리고 다시 잠가도 남음 · Reset 하면 다시 「주문 접수」 · 다시 잠그면 사본 제거 · 사본의 첫 TimelineItem 을 분리해도 제목 · 안쪽 글자가 「주문 접수」 그대로 (`Event` 0), 페이지 오류 0.
+
 ## [좁은 Canvas 의 가로 SelectBox · Link hover 밑줄 · Toast 닫기 · Tag 지우기 버튼을 S2 로] - 2026-12-06
 
 ### Fixed
@@ -47,7 +58,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Changed
 
 - **팔레트에서 page 에 놓은 Gantt 의 Start date 가 놓은 날 (로컬 날짜) 이다** (사용자 「start date 값: 컴퍼넌트를 page에 등록하는 날로 변경」): 종전에는 원본의 고정일 (2026-11-23).
-  - 표본 작업 행의 날짜도 같은 날수만큼 옮겨 첫 화면에 막대가 보인다 (원본이 지금 보이는 Start date — `readDefinitionProp`, 없으면 `ganttOrigins.ts` `GANTT_SAMPLE_START` — 에서 놓은 날까지, 같은 삽입 명령 안 · Undo 한 번). **알려진 한계**: Library 잠금을 푼 동안 놓은 Gantt 는 표본 행을 소유하지 않고 원본 template 을 그린다 (`materialize.ts` `librarySlotAddresses` 가 library template 만 읽는다 — 잠금 해제한 모든 composite 가 같다) — Start date 는 놓은 날이지만 표본 막대는 원본 날짜에 남아 첫 주가 빌 수 있다. **Why**: Start date 만 오늘로 바꾸면 표본 작업 (11-23 ~ 28) 이 첫 주 밖이라 빈 일정이 보였다 (Codex 종료 리뷰).
+  - 표본 작업 행의 날짜도 같은 날수만큼 옮겨 첫 화면에 막대가 보인다 (원본이 지금 보이는 Start date — `readDefinitionProp`, 없으면 `ganttOrigins.ts` `GANTT_SAMPLE_START` — 에서 놓은 날까지, 같은 삽입 명령 안 · Undo 한 번). Library 잠금을 푼 동안 놓은 Gantt 도 같다 (아래 「잠금 해제 중 놓은 컴포넌트」). **Why**: Start date 만 오늘로 바꾸면 표본 작업 (11-23 ~ 28) 이 첫 주 밖이라 빈 일정이 보였다 (Codex 종료 리뷰).
   - 팔레트 삽입만 읽는다 (`paletteInsert.ts` `catalogPlacementProps` · `catalogPlacementCommand`) — Library 표본 · Code 보기의 `<Gantt />` 는 원본의 고정일 그대로 (날마다 바뀌지 않게).
 - **Gantt 의 「Non-working days」 를 Calendar 와 같은 「Unavailable dates」 로** (사용자 「label 통일해야하지않나」): 같은 값 · 같은 필드 (`UNAVAILABLE_DATES_PROP`) 라 라벨도 같게 — Parts 목록의 같은 항목 (`ganttLabels.ts` `weekends`) 도 「Unavailable dates」 · 「고를 수 없는 날짜 표시」.
 - **「Unavailable dates」 의 추가 버튼이 「+ Date」 · 「+ Period」** (사용자 「"Add" 텍스트 제거」 — Gantt · Calendar 같은 필드): 보이는 글자에서 「Add」 를 빼고 접근 이름은 「Add date」 · 「Add period」 그대로 (`UnavailableDatesField.tsx`).

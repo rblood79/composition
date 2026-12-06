@@ -490,6 +490,36 @@ describe("ADR-296 Phase 5 — component files and instances", () => {
     expect(h.graph().revision).toBe(revision);
   });
 
+  it("an unlocked origin's file writes the library's texts its copy leaves unwritten, as the locked file does — reading it back changes nothing", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const h = await openAdr296();
+    h.add("Timeline");
+    const libraryFile = codeViewFileTree(h.graph()).find(
+      (file) => file.kind === "library" && file.path.endsWith("/Timeline.tsx"),
+    )!;
+    const locked = code(session(h), libraryFile.path);
+    expect(locked).toContain("Order placed");
+    h.run(
+      unlockOrigin({
+        definitionId: libraryFile.id as never,
+        newId: h.workspace.newId,
+      }),
+    );
+    const path = "src/components/Timeline.tsx";
+    const s = session(h);
+    const unlocked = code(s, path);
+    const texts = (text: string) =>
+      [...text.matchAll(/label="([^"]*)"/g)].map((m) => m[1]);
+    expect(texts(unlocked)).toEqual(texts(locked));
+    const revision = h.graph().revision;
+    expect(
+      catalogCodeViewProjectApply(h.workspace, s, [
+        { path, edited: unlocked, changes: [] },
+      ]).rejected,
+    ).toEqual([]);
+    expect(h.graph().revision).toBe(revision);
+  });
+
   it("사용자 결정 2026-12-04 — a file's own name's component is imported under its module's name (`ActionButton as ComponentsActionButton` — S2's `Button as RACButton`), root and descendants alike", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const h = await openAdr296();

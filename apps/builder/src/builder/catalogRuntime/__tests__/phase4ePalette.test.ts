@@ -162,7 +162,7 @@ describe("ADR-248 Phase 4e-4 Components palette", () => {
     expect(days(dates.toSorted().at(-1)!) - days(today)).toBe(5);
   });
 
-  it("a Gantt placed while the Library is unlocked still starts at the placed day — its rows stay the origin's (known limit, Codex 종료 리뷰 2026-12-06)", async () => {
+  it("a Gantt placed while the Library is unlocked owns the origin's rows, moved by its days from the origin's Start date", async () => {
     const { workspace, add } = await open();
     const graph = workspace.runtime.graph;
     const dayCells = (rootId: NodeId) => {
@@ -195,7 +195,12 @@ describe("ADR-248 Phase 4e-4 Components palette", () => {
         label: "Start date",
       }),
     );
-    for (const { id, day } of dayCells(origin))
+    // (The sample tasks are the Gantt's table origin's — unlocked too, a copy of its own.)
+    const rows = graph.getDefinitionOverride(
+      "lib:definition:origin-component-gantt-table" as never,
+    )!.templateRootId! as NodeId;
+    expect(dayCells(rows).length).toBeGreaterThan(0);
+    for (const { id, day } of dayCells(rows))
       workspace.execute(
         setFields({
           targets: [{ kind: "node", id }],
@@ -203,8 +208,9 @@ describe("ADR-248 Phase 4e-4 Components palette", () => {
           label: "Cell",
         }),
       );
-    // An unlocked origin's rows are its template's — the placed Gantt owns none of them (known
-    // limit: `librarySlotAddresses` reads library templates only), so only its Start date moves.
+    // The placed Gantt owns the unlocked origin's rows (`librarySlotAddresses` walks its copy) and
+    // moves them by the days from the origin's Start date to the placed day.
+    const originDays = dayCells(rows).map((cell) => cell.day);
     const placedId = add("Gantt");
     const own = graph.getEntry(placedId) as {
       definitionId: LibraryDefinitionId;
@@ -212,14 +218,22 @@ describe("ADR-248 Phase 4e-4 Components palette", () => {
     };
     const now = new Date();
     const pad = (n: number) => String(n).padStart(2, "0");
-    expect(own.props.defaultDate).toEqual({
-      kind: "set",
-      value: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`,
-    });
+    const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    expect(own.props.defaultDate).toEqual({ kind: "set", value: today });
     expect(readDefinitionProp(graph, own.definitionId, "defaultDate")).toBe(
       "2026-12-01",
     );
-    expect(dayCells(placedId)).toEqual([]);
+    const shift =
+      (Date.parse(`${today}T00:00:00Z`) - Date.parse("2026-12-01T00:00:00Z")) /
+      86_400_000;
+    const placed = dayCells(placedId);
+    expect(placed.length).toBe(originDays.length);
+    expect(placed.length).toBeGreaterThan(0);
+    expect(placed.map((cell) => cell.day).sort()).toEqual(
+      originDays.map((day) => plus(day, shift)).sort(),
+    );
+    // The origin's own cells keep their days.
+    expect(dayCells(rows).map((cell) => cell.day)).toEqual(originDays);
   });
 
   it("every palette item has a library definition the page body accepts", async () => {

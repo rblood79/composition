@@ -13,6 +13,7 @@ import type {
 } from "../document/types";
 import { descendantPatchOf } from "../document/types";
 import {
+  catalogCopyProps,
   catalogSiteLanguage,
   catalogTemplateProps,
 } from "../document/templateLocalizedProps";
@@ -110,6 +111,19 @@ function readDefinition(reader: CatalogReader, id: DefinitionId) {
     defaults: Readonly<Record<string, unknown>>;
   };
 }
+/**
+ * A template position's props in the site's language: a library node's `localizedProps`, or an
+ * unlocked origin's copy node's library texts (`catalogCopyProps`).
+ */
+function templatePropsOf(
+  reader: CatalogReader,
+  template: TemplateRecord,
+): Readonly<Record<string, unknown>> {
+  const language = catalogSiteLanguage(reader);
+  return "kind" in template
+    ? catalogCopyProps(reader.library, template as NodeEntry, language)
+    : catalogTemplateProps(template, language);
+}
 /** A template value: a project template node holds writes, a library template plain values. */
 function templateLayer(value: unknown): PropLayer["value"] | typeof ABSENT {
   if (value === undefined) return ABSENT;
@@ -179,9 +193,7 @@ function templateChain(
     ancestors,
   );
   const layers: PropLayer[] = [];
-  const own = templateLayer(
-    catalogTemplateProps(template, catalogSiteLanguage(reader))[key],
-  );
+  const own = templateLayer(templatePropsOf(reader, template)[key]);
   // The state sets the node's own accepted boolean props (a composite accepts its schema; its
   // root's props take the state below its instance values).
   const forced =
@@ -419,6 +431,13 @@ function propLayers(
     if (node?.kind !== "node")
       throw new CatalogValidationError("NODE_REQUIRED", target.id);
     const own = node.props[key];
+    // (An unlocked origin's copy node leaves its library texts unwritten: they are its template's
+    // value, in the site's language — not the user's — and what a reset goes back to.)
+    const library = catalogCopyProps(
+      reader.library,
+      { id: node.id, props: {} },
+      catalogSiteLanguage(reader),
+    )[key];
     return followTemplateBinding(
       reader,
       target,
@@ -428,6 +447,9 @@ function propLayers(
           : own?.kind === "mask"
             ? [{ source: "own" as const, value: undefined }]
             : []),
+        ...(library?.kind === "set"
+          ? [{ source: "template" as const, value: library.value }]
+          : []),
         ...definitionChain(
           reader,
           node.definitionId,
@@ -488,9 +510,7 @@ function propLayers(
       const value =
         write?.kind === "set"
           ? write.value
-          : templateLayer(
-              catalogTemplateProps(position, catalogSiteLanguage(reader))[key],
-            );
+          : templateLayer(templatePropsOf(reader, position)[key]);
       if (value !== ABSENT && value !== undefined)
         layers.push({ source: "instance", value });
     }

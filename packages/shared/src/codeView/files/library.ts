@@ -14,6 +14,7 @@ import type {
   ProjectEntry,
   WriteValue,
 } from "../../catalog/document/types";
+import { catalogCopyProps } from "../../catalog/document/templateLocalizedProps";
 import { pascal } from "./names";
 
 type Reader = Pick<CatalogReader, "projectId" | "getEntry" | "library">;
@@ -107,7 +108,12 @@ export function codeViewLibraryReader<R extends Reader>(reader: R): R {
         descendantOverrides: [],
       } as unknown as NodeEntry;
     }
-    return reader.getEntry(id);
+    // (An unlocked origin's copy node as the locked template shows it: its unwritten library
+    // texts in English — an untouched line is no edit.)
+    const entry = reader.getEntry(id);
+    if (entry?.kind !== "node") return entry;
+    const props = catalogCopyProps(reader.library, entry, "en");
+    return props === entry.props ? entry : { ...entry, props };
   };
   return new Proxy(reader, {
     get(target, property) {

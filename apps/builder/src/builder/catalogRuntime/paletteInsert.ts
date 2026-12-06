@@ -149,18 +149,19 @@ function localIsoDay(now: Date): string {
  * What the insert of `rootId` writes after placing it: a Gantt's sample tasks (its owned Cells' day
  * texts) move with its Start date `start` — by the days from the origin's own Start date
  * `originStart` (an unlocked, edited origin's included) — so the first screen shows their bars
- * (Codex 종료 리뷰 2026-12-06: an empty week otherwise). Known limit: a Gantt placed while the
- * Library is unlocked owns none of its rows (`materialize.ts` `librarySlotAddresses` reads library
- * templates only) — it draws the origin's rows at their days, so only its Start date moves.
+ * (Codex 종료 리뷰 2026-12-06: an empty week otherwise). Placed while the Library is unlocked, the
+ * Gantt owns the unlocked origin's rows the same way (`materialize.ts` `librarySlotAddresses`).
  */
 export function catalogPlacementCommand(
   type: string,
   rootId: NodeId,
   start: unknown,
-  originStart: unknown,
+  readOriginStart: () => unknown,
 ): CatalogCommand | undefined {
   if (type !== "Gantt" || typeof start !== "string" || !ISO_DAY.test(start))
     return undefined;
+  // (Read only for a Gantt: an item without a library definition — Slot — has none to read.)
+  const originStart = readOriginStart();
   const from =
     typeof originStart === "string" && ISO_DAY.test(originStart)
       ? originStart
@@ -295,7 +296,7 @@ export function catalogPaletteInsertPlan(
     type,
     entry.id,
     given.defaultDate,
-    readDefinitionProp(host.graph, definitionId, "defaultDate"),
+    () => readDefinitionProp(host.graph, definitionId, "defaultDate"),
   );
   const placed = catalogInsertPlacement(
     host,

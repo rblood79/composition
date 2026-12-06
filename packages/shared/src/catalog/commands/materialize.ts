@@ -17,6 +17,8 @@ import {
 } from "../resolution/templateOwners";
 import { descendantPatchOf } from "../document/types";
 import {
+  catalogCopiedEntry,
+  catalogCopyProps,
   catalogSiteLanguage,
   catalogTemplateProps,
 } from "../document/templateLocalizedProps";
@@ -229,7 +231,13 @@ export function readTemplate(
     presentWhen,
     showWhen,
     stateRules,
-    props,
+    // (An unlocked origin's copy node: its library texts in the site's language — what the
+    //  instance shows, as the library branch writes them.)
+    props: catalogCopyProps(
+      draft.reader.library,
+      { id, props },
+      catalogSiteLanguage(draft.reader),
+    ),
     visual,
     sizing,
     ...(layout ? { layout } : {}),
@@ -766,13 +774,56 @@ function librarySlotAddresses(
     definitionId as `lib:definition:${string}`,
   );
   if (definition?.mode !== "composite" || !definition.templateRootId) return [];
-  const typeOf = (templateId: string): string => {
-    const template = library.templates.get(
-      templateId as `lib:template:${string}`,
-    );
+  // A position of the origin's template: a library template node, or — the Library unlocked — a
+  // node of the origin's copy (ADR-282: the copy's root is the definition's `templateRootId`, its
+  // slot fills are the copy nodes' own `fillSlot`s), read alike.
+  const placeOf = (id: string): SlotPlace | undefined => {
+    if (id.startsWith("lib:")) {
+      const template = library.templates.get(id as `lib:template:${string}`);
+      return (
+        template && {
+          definitionId: template.definitionId,
+          children: template.children,
+          slot: !!template.slot,
+          bound: Object.values(template.props).some(
+            (value) =>
+              typeof value === "string" && TEMPLATE_BINDING.test(value),
+          ),
+          fills: template.slotFills ?? [],
+        }
+      );
+    }
+    const node = reader.getEntry(id);
+    if (node?.kind !== "node") return undefined;
+    return {
+      definitionId: node.definitionId,
+      children: node.children,
+      slot: !!node.slot,
+      bound: Object.values(node.props).some(
+        (write) =>
+          write?.kind === "set" &&
+          typeof write.value === "string" &&
+          TEMPLATE_BINDING.test(write.value),
+      ),
+      fills: node.descendantOverrides.flatMap((override) =>
+        override.kind === "fillSlot" &&
+        override.address.instances.length === 1 &&
+        override.address.instances[0] === node.id
+          ? [
+              {
+                templatePath: override.address.templatePath,
+                childIds: override.childIds,
+              },
+            ]
+          : [],
+      ),
+    };
+  };
+  const typeOf = (id: string): string => {
+    const place = placeOf(id);
     try {
-      return template
-        ? definitionTypeName(reader, template.definitionId as DefinitionId)
+      return place
+        ? definitionTypeName(reader, place.definitionId as DefinitionId)
         : "";
     } catch {
       return "";
@@ -785,41 +836,34 @@ function librarySlotAddresses(
   // bound collection repeats its own first item per row — `resolver.ts` fill-slot rows.)
   const holdsBinding = (ids: readonly string[]): boolean =>
     ids.some((id) => {
-      const template = library.templates.get(id as `lib:template:${string}`);
-      return (
-        !!template &&
-        (Object.values(template.props).some(
-          (value) => typeof value === "string" && TEMPLATE_BINDING.test(value),
-        ) ||
-          holdsBinding(template.children))
-      );
+      const place = placeOf(id);
+      return !!place && (place.bound || holdsBinding(place.children));
     });
   // A list the instance owns: a declared slot, or collection items — in its own template and in a
   // nested composite's fill alike (a SideNavPanel's nav fills the SideNav's `Items`: SideNavItem is
   // no `staticCollectionItem`, the slot is what the fill writes. ADR-300).
   const holdsList = (slotId: string | undefined, ids: readonly string[]) =>
-    !!library.templates.get(slotId as `lib:template:${string}`)?.slot ||
-    holdsItems(ids);
+    (!!slotId && !!placeOf(slotId)?.slot) || holdsItems(ids);
   const out: { steps: TemplateId[]; templatePath: TemplateId[] }[] = [];
   const visit = (path: TemplateId[]) => {
-    const node = library.templates.get(
-      path[path.length - 1] as `lib:template:${string}`,
-    );
+    const id = path[path.length - 1];
+    const node = placeOf(id);
     if (!node) return;
-    if (holdsList(node.id, node.children)) {
+    if (holdsList(id, node.children)) {
       if (node.children.length && !holdsBinding(node.children))
         out.push({ steps: [], templatePath: path });
       return;
     }
     for (const child of node.children) {
-      const template = library.templates.get(child as `lib:template:${string}`);
-      const nested = template
+      const place = placeOf(child);
+      if (!place) continue;
+      const nested = place.definitionId.startsWith("lib:")
         ? library.definitions.get(
-            template.definitionId as `lib:definition:${string}`,
+            place.definitionId as `lib:definition:${string}`,
           )
         : undefined;
       if (nested?.mode === "composite") {
-        for (const fill of template?.slotFills ?? [])
+        for (const fill of place.fills)
           if (
             holdsList(fill.templatePath.at(-1), fill.childIds) &&
             !holdsBinding(fill.childIds)
@@ -830,11 +874,25 @@ function librarySlotAddresses(
             });
         continue;
       }
+      // (An instance of a project component in the copy keeps its slots — they are its own.)
+      if (!place.definitionId.startsWith("lib:")) continue;
       visit([...path, child as TemplateId]);
     }
   };
   visit([definition.templateRootId as TemplateId]);
   return out;
+}
+
+/** A position `librarySlotAddresses` reads: a library template node or an unlocked origin's copy node. */
+interface SlotPlace {
+  definitionId: string;
+  children: readonly string[];
+  slot: boolean;
+  bound: boolean;
+  fills: readonly {
+    templatePath: readonly TemplateId[];
+    childIds: readonly string[];
+  }[];
 }
 
 /**
@@ -914,7 +972,8 @@ export function instanceBindings(
   draft: CommandDraft,
   instanceId: NodeId,
 ): TemplateBindings {
-  const instance = draft.node(instanceId);
+  // (An unlocked origin's copy node: its unwritten library texts in the site's language.)
+  const instance = catalogCopiedEntry(draft.reader, draft.node(instanceId));
   const id = instance.definitionId as string;
   const definition = id.startsWith("lib:")
     ? draft.reader.library.definitions.get(id as `lib:definition:${string}`)
@@ -1239,7 +1298,8 @@ export function detachInto(
   id: NodeId,
   newId: NewId,
 ): void {
-  const instance = draft.node(id);
+  // (An unlocked origin's copy node keeps the texts it shows — written in the site's language.)
+  const instance = catalogCopiedEntry(draft.reader, draft.node(id));
   const definition = definitionOf(draft.reader, instance.definitionId);
   if (definition.mode !== "composite" || !definition.templateRootId)
     fail("NOT_AN_INSTANCE", id);

@@ -221,7 +221,18 @@ function symbolicCopy(
       id,
       definitionId: template.definitionId,
       children,
-      props: sets(template.props) as PropWrites,
+      // A library text the site's language translates (`localizedProps`) is left unwritten: the
+      // copy shows the library's text in the site's language until the user writes one
+      // (`catalogCopyProps`), and only a written text is an edit.
+      props: sets(
+        template.localizedProps
+          ? Object.fromEntries(
+              Object.entries(template.props).filter(
+                ([key]) => !(key in template.localizedProps!),
+              ),
+            )
+          : template.props,
+      ) as PropWrites,
       visual: sets(template.visual) as VisualWrites,
       sizing: {},
       descendantOverrides: overrides,
