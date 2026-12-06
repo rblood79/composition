@@ -10,7 +10,7 @@ import {
   catalogForwardHandlers,
   CatalogDomStateCondition,
   CatalogStateFrameContext,
-} from "./stateFrames.runtime";
+} from "./stateFrames.base";
 
 export function CatalogStateFrame({
   ownerId,

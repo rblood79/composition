@@ -87,7 +87,7 @@ import {
   tagGroupTags,
   tagKey,
   ToggleIndicatorContext,
-} from "./delegatedDom.runtime";
+} from "./delegatedDom.base";
 import { catalogBindValueText } from "./valueBindings";
 
 export function ToggleIndicatorPart({

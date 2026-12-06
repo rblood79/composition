@@ -22,7 +22,7 @@ import {
   ganttDialogTarget,
   forgetGanttDialog,
   type GanttDialogTarget,
-} from "./ganttDialogTarget";
+} from "./ganttDialogStore";
 import { useGanttDialogChoices } from "./ganttDialogChoices";
 import {
   catalogDialogActions,

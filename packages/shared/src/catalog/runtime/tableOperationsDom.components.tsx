@@ -22,7 +22,7 @@ import {
   CATALOG_RESIZED_TRACKS_VAR,
   CatalogColumnMenuContext,
   CatalogColumnSortContext,
-} from "./tableOperationsDom.runtime";
+} from "./tableOperationsDom.base";
 import type {
   CatalogColumnMenuItem,
   CatalogColumnMenuItemId,

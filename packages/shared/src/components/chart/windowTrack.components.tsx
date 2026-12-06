@@ -20,7 +20,7 @@ import {
   CHART_WINDOW_THUMB_LABELS,
   CHART_WINDOW_TRACK_LABEL,
   ChartWindowTrackProps,
-} from "./windowTrack.runtime";
+} from "./windowTrack.base";
 
 export function ChartWindowTrack({
   track,

@@ -16,7 +16,7 @@ import type {
   DataBindingValue,
 } from "../types";
 
-import { TableCellTags } from "./Table.components";
+import { TableCellTags } from "./TableCellTags.components";
 
 /** Rows per page a table offers. */
 export const PAGE_SIZES = [5, 10, 20, 50, 100] as const;

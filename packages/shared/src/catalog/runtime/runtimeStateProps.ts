@@ -2,7 +2,7 @@ import type {
   CatalogCompositionRoot,
   CatalogConsumerNode,
 } from "./compositionRoot";
-import { catalogStateSourceValue } from "./delegatedDom.runtime";
+import { catalogStateSourceValue } from "./delegatedDom.base";
 import { CATALOG_SUBMENU_TRIGGER_TYPES } from "./overlayState";
 
 /**

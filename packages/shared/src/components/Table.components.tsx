@@ -37,21 +37,16 @@ import {
   SelectValue,
 } from "react-aria-components/Select";
 
-import {
-  TagGroup as AriaTagGroup,
-  TagList as AriaTagList,
-  Tag,
-} from "react-aria-components/TagGroup";
-
 import { useResolvedCollectionItems } from "../hooks";
-
-import { useComponentStrings } from "../i18n";
 
 import type { DataBinding } from "../types";
 
 import { generateId } from "../utils";
 
-import { Button } from "./list";
+import { Button } from "./Button";
+
+// (공개 경로 `@composition/shared/components/Table.components` 의 export 를 유지한다 — 구현은 옮겼다.)
+export { TableCellTags } from "./TableCellTags.components";
 
 import {
   buildTableRowIdResolver,
@@ -104,39 +99,6 @@ function PageSizeSelect({
         </ListBox>
       </Popover>
     </AriaSelect>
-  );
-}
-
-/**
- * ADR-159 P5: 셀 값 렌더 — array → read-only TagGroup 칩 placeholder(cap + `+N`),
- * object(record) → 휴리스틱 label 텍스트(구 JSON.stringify 개선). scalar/React element 는
- * 기존 동작 그대로 통과 (BC). 분류는 shared classifyTableCellDisplay 단일 소스 —
- * Skia projection(appendTableRowProjection)과 동일 판정 (G2 대칭).
- */
-/**
- * 칩 placeholder 는 별도 컴포넌트다 — `renderTableCellValue` 는 순수 함수라 훅을 못 쓰는데
- * 그룹 이름표(`aria-label`)는 주변 locale 을 따라야 한다. 호출부 서명은 그대로 둔다.
- */
-export function TableCellTags({ chips }: { chips: readonly string[] }) {
-  const t = useComponentStrings();
-  return (
-    <AriaTagGroup
-      aria-label={t("collectionValue")}
-      className="react-aria-TagGroup table-cell-tag-group"
-    >
-      <AriaTagList className="react-aria-TagList">
-        {chips.map((chip, index) => (
-          <Tag
-            key={`${chip}-${index}`}
-            id={`${chip}-${index}`}
-            className="react-aria-Tag"
-            textValue={chip || `tag-${index + 1}`}
-          >
-            {chip}
-          </Tag>
-        ))}
-      </AriaTagList>
-    </AriaTagGroup>
   );
 }
 

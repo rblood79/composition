@@ -45,8 +45,15 @@ const KEPT: ReadonlyMap<string, [number, string]> = new Map([
   [
     "packages/shared/src/catalog/runtime/delegatedDom.runtime.ts",
     [
-      9,
+      7,
       "standalone Switch · Radio · Checkbox · ToggleButton · Card · Disclosure (RAC's own state) and the generic own-state reads",
+    ],
+  ],
+  [
+    "packages/shared/src/catalog/runtime/delegatedDom.base.ts",
+    [
+      2,
+      "`catalogStateSourceValue` — a standalone component's own start state (moved from delegatedDom.runtime.ts with the runtime ↔ components cycle split)",
     ],
   ],
   [

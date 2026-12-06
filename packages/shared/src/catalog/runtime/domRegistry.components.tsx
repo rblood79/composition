@@ -29,7 +29,7 @@ import {
 
 import { resolveSelectionBehavior } from "../../components/selectionStyle";
 
-import { RESIZABLE_TABLE_STYLE } from "./domRegistry.runtime";
+import { RESIZABLE_TABLE_STYLE } from "./domRegistry.base";
 import { CATALOG_GLYPH_1EM, catalogLucideGlyph } from "./lucideGlyph";
 import { catalogLocalized } from "./localizedStrings";
 import { CATALOG_EVENT_EDITS } from "../../interactions/bindings";

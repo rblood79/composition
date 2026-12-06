@@ -12,35 +12,26 @@
  * 읽는 별도 청크로 떼어내 gzip 순증 ~2.5 KiB 가 붙는다 (P4 실측). RechartsChart 는 render prop
  * 으로 받는다.
  */
-import type { Rect } from "@composition/rendering";
 
 import { type ReactNode } from "react";
 
 import { ChartWindowTrack } from "./windowTrack.components";
+import { type ChartWindowTrackProps } from "./windowTrack.base";
 
-export const CHART_WINDOW_TRACK_LABEL = "Visible range";
-
-export const CHART_WINDOW_THUMB_LABELS = ["Range start", "Range end"];
-
-export interface ChartWindowTrackProps {
-  track: Rect;
-  start: number;
-  /** 끝 (exclusive) */
-  end: number;
-  /** 범주 수 — Slider `maxValue` */
-  n: number;
-  /**
-   * 창 변경 (clamp 전 값). 최소 창 위반은 모델이 §2.3 규약 (`end = start + min(fitEff, n)`, n 에서
-   * 부족하면 start 축소) 으로 맞춘다 — 시작 thumb 을 최소 창에서 오른쪽으로 밀면 창이 통째로
-   * 밀리고 (211 의 화살표 1 슬롯 그대로), 끝 thumb 은 최소보다 좁아지지 않는다.
-   */
-  onChange: (start: number, end: number) => void;
-}
+// 공개 경로 `@composition/shared/components/chart/windowTrack.runtime` 의 export 를 유지한다 — 선언은
+// windowTrack.base.ts 로 옮겼다 (components 와의 순환을 끊으려고).
+export {
+  CHART_WINDOW_TRACK_LABEL,
+  CHART_WINDOW_THUMB_LABELS,
+  type ChartWindowTrackProps,
+} from "./windowTrack.base";
 
 export type RenderChartWindowTrack = (
   props: ChartWindowTrackProps,
 ) => ReactNode;
 
+// (컴포넌트가 아니라 render 함수다 — 상수를 base 로 옮긴 뒤 이 파일의 export 가 이것뿐이라 규칙이 컴포넌트 파일로 본다.)
+// eslint-disable-next-line react-refresh/only-export-components
 export const renderChartWindowTrack: RenderChartWindowTrack = (props) => (
   <ChartWindowTrack {...props} />
 );

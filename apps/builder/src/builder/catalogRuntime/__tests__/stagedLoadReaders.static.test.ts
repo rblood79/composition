@@ -59,7 +59,7 @@ const KNOWN = new Map<string, readonly [number, string, string]>([
     ],
   ],
   [
-    "packages/shared/src/catalog/runtime/delegatedDom.runtime.ts",
+    "packages/shared/src/catalog/runtime/delegatedDom.base.ts",
     [1, "P", "Preview tag list"],
   ],
 ]);
