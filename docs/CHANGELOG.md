@@ -7,6 +7,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [ADR-335 Phase 0 1차 — Timeline 을 RAC 모양 컴포넌트로 · 변경 전 · 후 DOM 대조 하니스] - 2026-12-06
+
+### Changed
+
+- **Timeline · TimelineItem 이 RAC 모양 독립 컴포넌트가 됐다** (ADR-335 Accepted · Phase 0 시제품): `packages/shared/src/components/Timeline.tsx` — 각 부품의 `Props` 타입 · `<Name>Context` (`useContextProps`) · `useRenderProps` (기본 class · render props, `data-rac`). 상태 · 동작이 없는 목록이라 상태 hook · 동작 hook 은 없다. 표식 · 연결선의 자리와 칠은 Canvas 와 같은 순수 모델 (`catalogTimelineChromeDom`) 에서 오고, catalog runtime 은 목록에 조회 함수 (`TimelineItemChromeContext`) 만 준다 — 항목은 runtime 이 돌려주는 요소 그대로라 규칙 handler · HTML id · 작성 class 가 닿는다. Code 보기의 `@composition/components/Timeline` 이 이 파일 (`Text` 포함) 이다. Preview · Publish DOM 은 `data-rac=""` 외에 그대로다.
+  - 테스트: 변경 전 · 후 DOM 대조 (`adr335DomCompare.browser.test.ts` — 8 입력, 기준선은 시작 커밋 e15973d78 에서 뜸) · 그린 뒤 항목 하나의 상태를 바꾸면 그 `li` · 표식이 따라감 · 구조 정적 검사 (`adr335RacAnatomy.static.test.ts`, 남은 가족 17) · 공개 `TimelineItem` 의 `status` prop. 번들 측정 스크립트에 `--family <이름>=<표식>` (Preview 처음 +2 B · Timeline lazy chunk 그대로). live: 새 프로젝트에 팔레트 Timeline 을 놓고 Publish 에서 항목 3 · 표식 3 · 연결선 2 · 상태 낱말 · 작성 class 확인.
+
 ## [Gantt 목록 경계 손잡이 — Line | Pill · 경계 전체에서 끌기] - 2026-12-06
 
 ### Added

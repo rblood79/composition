@@ -56,6 +56,13 @@ import {
 import { CatalogStep, CatalogStepListGroup } from "./stepList.components";
 import { catalogTimelineChromeDom } from "./timeline";
 import {
+  Timeline,
+  TimelineItem,
+  TimelineItemChromeContext,
+  type TimelineItemChrome,
+  type TimelineItemProps,
+} from "../../components/Timeline";
+import {
   CatalogCascaderField,
   CatalogCascaderListHost,
   CatalogCascaderRow,
@@ -1059,17 +1066,6 @@ const EventCalendarView = lazy(() =>
   })),
 );
 
-const CatalogTimelineStatusDom = lazy(() =>
-  import("./timeline.components").then((module) => ({
-    default: module.CatalogTimelineStatus,
-  })),
-);
-const CatalogTimelineStatus = (props: { status: string }) =>
-  createElement(
-    Suspense,
-    { fallback: null },
-    createElement(CatalogTimelineStatusDom, props),
-  );
 /** ADR-321 Phase 5 — a running Rating's RAC Slider · Meter (a lazy chunk). */
 const CatalogRatingDom = lazy(() => import("./rating.components"));
 /** (The element `withRuntime` gives the rules' · named states' handlers — they reach the Slider.) */
@@ -4431,64 +4427,65 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
   },
   eventcalendarevent: { render: () => createElement(Fragment) },
   // ADR-323 Phase 2 — a Timeline: an ordered list (`ol > li`, no RAC part — no interaction, no D1
-  //  exception). Each item's marker and connector are its own `span`s, placed and painted inline in
-  //  the item's padding (`catalogTimelineChromeDom` — the anchors · TokenRefs the Canvas draws its
-  //  shapes from). They carry no text and take no press (`pointer-events: none`).
+  //  exception). ADR-335 Phase 0: drawn by the RAC-shaped `components/Timeline.tsx`; here the
+  //  record → props only. An item's marker · connector place and paint (`catalogTimelineChromeDom` —
+  //  the anchors · TokenRefs the Canvas draws its shapes from) reach the item through its chrome
+  //  context. They carry no text and take no press (`pointer-events: none`).
   timeline: {
     render: (input) => {
       const { key, ...markerProps } = marker(input);
       const derived = input.node.derivedProps;
+      const { className: _className, ...dataProps } = chrome(input, "Timeline");
+      // (Each item's marker · connector by its record id — the item calls it with its props as it
+      //  renders, so the record is read then: an item re-renders alone when only its record
+      //  changes, and a lookup filled at the list's render would keep its first status.)
+      const records = input.root.domInputs;
+      const chromeOf = (item: TimelineItemProps) => {
+        const derived = records.get(
+          String(item["data-catalog-id"]),
+        )?.derivedProps;
+        const drawn = catalogTimelineChromeDom(derived);
+        return drawn
+          ? {
+              status: str(
+                derived?._timelineItemStatus,
+              ) as TimelineItemChrome["status"],
+              marker: drawn.marker,
+              connector: drawn.connector,
+            }
+          : undefined;
+      };
       return createElement(
-        "ol",
+        Timeline,
         {
           key,
           ...markerProps,
-          ...chrome(input, "Timeline"),
-          "data-orientation": str(derived?._timelineOrientation ?? "vertical"),
+          ...dataProps,
+          orientation:
+            derived?._timelineOrientation === "horizontal"
+              ? "horizontal"
+              : "vertical",
           style: input.style,
         },
-        ...renderAll(input),
+        createElement(
+          TimelineItemChromeContext.Provider,
+          { value: chromeOf },
+          ...renderAll(input),
+        ),
       );
     },
   },
   timelineitem: {
     render: (input) => {
       const { key, ...markerProps } = marker(input);
-      const derived = input.node.derivedProps;
-      const drawn = catalogTimelineChromeDom(derived);
+      const { className: _className, ...dataProps } = chrome(
+        input,
+        "TimelineItem",
+      );
       return createElement(
-        "li",
-        {
-          key,
-          ...markerProps,
-          ...chrome(input, "TimelineItem"),
-          ...(drawn
-            ? { "data-status": str(derived?._timelineItemStatus) }
-            : {}),
-          style: input.style,
-        },
+        TimelineItem,
+        { key, ...markerProps, ...dataProps, style: input.style },
         ...renderAll(input),
-        // (The status a screen reader reads after the texts — the marker says it with color.)
-        drawn
-          ? createElement(CatalogTimelineStatus, {
-              key: "timeline-status",
-              status: str(derived?._timelineItemStatus),
-            })
-          : null,
-        drawn
-          ? createElement("span", {
-              key: "timeline-marker",
-              className: "timeline-marker",
-              style: drawn.marker,
-            })
-          : null,
-        drawn?.connector
-          ? createElement("span", {
-              key: "timeline-connector",
-              className: "timeline-connector",
-              style: drawn.connector,
-            })
-          : null,
       );
     },
   },

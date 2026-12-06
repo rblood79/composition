@@ -12,6 +12,14 @@
 // 사용:
 //   node apps/builder/scripts/adr209-bundle-closure.mjs --repo <repo-root> --dist <dist-dir> --entry index.html --label builder --out <json>
 //   node apps/builder/scripts/adr209-bundle-closure.mjs --compare before.json after.json   # markdown 표
+//
+// ADR-335 G0 (breakdown §9 번들) — `--family <이름>=<표식>` (여러 번): 가족마다 그 표식이 이름에 든
+// lazy chunk 들의 정적 closure 에서 초기 closure 를 뺀 JS (가족별 추가 JS). 여러 가족이 같이 쓰는
+// chunk 는 `families.total` 에서 한 번만 센다. 표식이 chunk 를 하나도 잡지 못하면 exit 3 — 조용한
+// 0 B 를 내지 않는다. lazy 부분이 없는 가족은 `<이름>=-` 로 적는다 (「lazy 없음」, 0 B 와 구별).
+// 표식은 쉼표로 여럿 (`a=x,y` — 표식마다 chunk 를 하나 이상 잡아야 한다). 옮긴 컴포넌트는 catalog
+// DOM runtime chunk (`delegatedDom.runtime`) 에 실리므로 그 chunk 도 따로 잰다 — 예:
+// `--family dom-runtime=delegatedDom.runtime` (가족의 lazy 표식만 보면 그 증가를 못 본다).
 import {
   readFileSync,
   writeFileSync,
@@ -191,6 +199,53 @@ const lazyEntries = readdirSync(join(dist, assetsDir))
   .map((f) => `${assetsDir}/${f}`);
 const lazyClosure = closure(lazyEntries).filter((f) => !initialSet.has(f));
 
+const familyArgs = args.flatMap((arg, i) =>
+  arg === "--family" ? [args[i + 1]] : [],
+);
+const families = {};
+const familyFiles = new Set();
+const unmatched = [];
+for (const spec of familyArgs) {
+  const [name, marker, ...extra] = (spec ?? "").split("=");
+  // (Every family has a name and one marker list — `=-` · `a` · `a=b=c` · a trailing `--family`.)
+  if (!name?.trim() || marker === undefined || extra.length) {
+    console.error(`family spec is not <name>=<markers>: ${spec}`);
+    process.exit(2);
+  }
+  if (marker === "-") {
+    families[name] = { marker: null, lazy: "none" };
+    continue;
+  }
+  const markers = (marker ?? "").split(",");
+  // (An empty marker — `a=x,` · `a=` — is in every file name: it would pick every chunk.)
+  if (markers.some((m) => m.trim() === "")) {
+    console.error(`family spec has an empty marker: ${spec}`);
+    process.exit(2);
+  }
+  const entries = readdirSync(join(dist, assetsDir))
+    .filter((f) => f.endsWith(".js") && markers.some((m) => f.includes(m)))
+    .map((f) => `${assetsDir}/${f}`);
+  const missed = markers.filter(
+    (m) => !entries.some((entry) => basename(entry).includes(m)),
+  );
+  if (missed.length) unmatched.push(`${name}=${missed.join(",")}`);
+  const files = closure(entries).filter((f) => !initialSet.has(f));
+  for (const f of files) familyFiles.add(f);
+  families[name] = {
+    marker,
+    entries,
+    js: {
+      files,
+      rawBytes: sum(files, "rawBytes"),
+      gzipBytes: sum(files, "gzipBytes"),
+    },
+  };
+}
+if (unmatched.length) {
+  console.error(`family marker matched no chunk: ${unmatched.join(", ")}`);
+  process.exit(3);
+}
+
 const result = {
   label,
   measuredAt: new Date().toISOString(),
@@ -222,9 +277,25 @@ const result = {
       gzipBytes: sum(lazyClosure, "gzipBytes"),
     },
   },
+  ...(familyArgs.length
+    ? {
+        families: {
+          ...families,
+          total: {
+            files: [...familyFiles].sort(),
+            rawBytes: sum([...familyFiles], "rawBytes"),
+            gzipBytes: sum([...familyFiles], "gzipBytes"),
+          },
+        },
+      }
+    : {}),
 };
 const text = JSON.stringify(result, null, 2);
 if (out) writeFileSync(out, text);
 console.log(
   `[ADR-209 closure] ${label} @ ${revision.sha.slice(0, 9)}${revision.dirtyFiles.length ? ` (dirty ${revision.dirtyFiles.length})` : ""} — initial JS gzip ${result.initial.js.gzipBytes.toLocaleString("en-US")} B (${initialJs.length} files) · CSS gzip ${result.initial.css.gzipBytes.toLocaleString("en-US")} B · lazy ${lazyMarker} gzip ${result.lazy.js.gzipBytes.toLocaleString("en-US")} B (${lazyClosure.length} files, entry in initial=${result.lazy.entryInInitial}, dynamic-reachable=${result.lazy.entryReachableDynamically})`,
 );
+for (const [name, family] of Object.entries(families))
+  console.log(
+    `  family ${name}: ${family.js ? `+${family.js.gzipBytes.toLocaleString("en-US")} B gzip (${family.js.files.length} files)` : "lazy 없음"}`,
+  );

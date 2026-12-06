@@ -1,0 +1,438 @@
+/**
+ * ADR-335 breakdown §7 — the RAC anatomy of the components added because RAC has none (본문
+ * Decision 1 · 7). A family listed in `REMAINING` is not moved yet and is skipped; the list only
+ * shrinks (adding to it fails). Checks per moved family:
+ *  1. `components/<file>.tsx` exports each type's component and its `Props` type;
+ *  2. it imports nothing from `catalog/` but the allowed pure-model files (§3.1);
+ *  3. it exports `<Name>Context` and calls `useContextProps`;
+ *  4. it calls `useRenderProps` with each type's default class (`react-aria-<Name>` unless listed);
+ *  5. role · `aria-*` only inside a `use<Name>` hook (decorative `aria-hidden="true"` anywhere);
+ *  6. its state hook imports its pure model (families with a model);
+ *  7. the `DELEGATED` entries of its types create no host element by tag name;
+ *  9. the Code view: the file exports every name `codeViewFileExports` gives it — read from the
+ *     default Library's origins (a), and each type's own module file exports the type (b).
+ * Check 8 — the new-component rule: every type with no S2 · RAC counterpart (`CATALOG_D2_COMPOSITION_TYPES`
+ * and the design-data types of `CATALOG_D2_PROVENANCE`) is a target or excluded, and an `internal`
+ * renderer outside the baseline below is a target type's or fails.
+ */
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { resolve } from "node:path";
+import { beforeAll, describe, expect, it } from "vitest";
+import {
+  CATALOG_D2_COMPOSITION_TYPES,
+  CATALOG_D2_PROVENANCE,
+} from "../../document/d2Provenance";
+import {
+  codeViewComponentFile,
+  codeViewFileExports,
+} from "../../../codeView/files/componentExports";
+import { buildCodeCatalogLibrary } from "../../document/codeCatalogLibrary";
+
+const SRC = resolve(__dirname, "../../..");
+const read = (path: string) => readFileSync(resolve(SRC, path), "utf8");
+const code = (text: string) =>
+  text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
+
+type Family = {
+  /** `components/<file>.tsx`. */
+  file: string;
+  types: readonly string[];
+  /** A type whose current DOM class is not `react-aria-<Type>` (§3.6 — HC1). */
+  classes?: Readonly<Record<string, string>>;
+  /** The pure-model file its state hook imports (§3.3), when it has state. */
+  model?: string;
+};
+
+const FAMILIES: Readonly<Record<string, Family>> = {
+  Timeline: {
+    file: "Timeline",
+    types: ["Timeline", "TimelineItem"],
+  },
+  Pagination: { file: "Pagination", types: ["Pagination"] },
+  Rating: { file: "Rating", types: ["Rating"], model: "rating" },
+  StepList: {
+    file: "StepList",
+    types: ["Stepper", "StepList", "Step", "StepPanel"],
+    model: "stepListState",
+  },
+  Nav: { file: "Nav", types: ["Nav"] },
+  Resizable: {
+    file: "Resizable",
+    types: ["ResizablePanelGroup", "ResizablePanel", "ResizableHandle"],
+    model: "resizablePanels",
+  },
+  Icon: { file: "Icon", types: ["Icon"] },
+  Illustration: { file: "Illustration", types: ["Illustration"] },
+  MeterValue: {
+    file: "MeterValue",
+    types: ["MeterValue"],
+    classes: { MeterValue: "value" },
+  },
+  ProgressBarValue: {
+    file: "ProgressBarValue",
+    types: ["ProgressBarValue"],
+    classes: { ProgressBarValue: "value" },
+  },
+  Cascader: {
+    file: "Cascader",
+    types: ["Cascader", "CascaderList", "CascaderItem"],
+    model: "cascaderLevels",
+  },
+  FilterBar: { file: "FilterBar", types: ["FilterBar", "FilterChip"] },
+  EventCalendar: {
+    file: "EventCalendar",
+    types: ["EventCalendar", "EventCalendarView", "EventCalendarEvent"],
+    model: "eventCalendarScene",
+  },
+  FileUpload: { file: "FileUpload", types: ["FileUpload"] },
+  Toast: { file: "Toast", types: ["Toast"] },
+  Field: { file: "Field", types: ["Field"] },
+  Gantt: { file: "Gantt", types: ["Gantt"], model: "tableTimelineScene" },
+  Chart: { file: "Chart", types: ["Chart"] },
+};
+
+/** Not moved yet (본문 R6 — shrinks only; Phase 1 ~ 3 take them off). */
+const REMAINING: readonly string[] = [
+  "Pagination",
+  "Rating",
+  "StepList",
+  "Nav",
+  "Resizable",
+  "Icon",
+  "Illustration",
+  "MeterValue",
+  "ProgressBarValue",
+  "Cascader",
+  "FilterBar",
+  "EventCalendar",
+  "FileUpload",
+  "Toast",
+  "Field",
+  "Gantt",
+  "Chart",
+];
+/** The size `REMAINING` had at its last commit (it may only go down). */
+const REMAINING_CEILING = 17;
+
+/** Not a target: the builder's layout box (ADR-130 — no binding, no component). */
+const EXCLUDED = new Set(["frame"]);
+
+/**
+ * `components/` files a moved component may import from `catalog/` (§3.1 — pure model functions
+ * that read no record · graph, the localized-strings hook, and lazy chunks the move kept as they
+ * were — ADR HC4).
+ */
+const ALLOWED_CATALOG_IMPORTS = new Set([
+  "../catalog/runtime/timeline.components",
+  "../catalog/runtime/localizedStrings",
+]);
+/** A family's pure model file (§3.1 — the state hook reads it, check 6) is allowed too. */
+const allowedImport = (spec: string, family: Family) =>
+  ALLOWED_CATALOG_IMPORTS.has(spec) ||
+  (family.model !== undefined && spec === `../catalog/runtime/${family.model}`);
+
+/**
+ * The `internal` binding renderers at Phase 0 (2026-12-06, 160 — mostly RAC · S2 part wrappers,
+ * breakdown §7 check 8). A new one is a target type's (check 8 (a)) or is added here as a RAC · S2
+ * part wrapper with its reason (b).
+ */
+const INTERNAL_BASELINE = new Set([
+  "accordion",
+  "actionbar",
+  "actionbutton",
+  "actionbuttongroup",
+  "autocomplete",
+  "avatar",
+  "avatargroup",
+  "badge",
+  "body",
+  "breadcrumb",
+  "breadcrumbs",
+  "buttongroup",
+  "calendar",
+  "calendarcell",
+  "calendargrid",
+  "calendarheader",
+  "calendarheadercell",
+  "calendarheading",
+  "calendarmonth",
+  "calendarmonthpicker",
+  "calendaryearpicker",
+  "card",
+  "cardpreview",
+  "cardview",
+  "cascader",
+  "cascaderitem",
+  "cascaderlist",
+  "cell",
+  "chart",
+  "checkboxbutton",
+  "checkboxindicator",
+  "checkboxitems",
+  "code",
+  "colorpicker",
+  "colorswatchpicker",
+  "colorswatchpickeritem",
+  "colorthumb",
+  "colorwheeltrack",
+  "column",
+  "combobox",
+  "contextualhelp",
+  "dateinput",
+  "datepicker",
+  "daterangepicker",
+  "datesegment",
+  "description",
+  "dialog",
+  "dialogtrigger",
+  "disclosure",
+  "disclosureheader",
+  "disclosurepanel",
+  "dropzone",
+  "eventcalendar",
+  "eventcalendarevent",
+  "eventcalendarview",
+  "field",
+  "fielderror",
+  "fieldlabel",
+  "fileupload",
+  "filterbar",
+  "filterchip",
+  "gantt",
+  "gridlist",
+  "gridlistitem",
+  "group",
+  "heading",
+  "icon",
+  "illustratedmessage",
+  "illustration",
+  "imagecoordinator",
+  "inlinealert",
+  "kbd",
+  "keyboard",
+  "label",
+  "labeledvalue",
+  "linkbutton",
+  "listbox",
+  "listboxitem",
+  "menu",
+  "menutrigger",
+  "meter",
+  "meterfill",
+  "metertrack",
+  "metervalue",
+  "modal",
+  "nav",
+  "overlayarrow",
+  "pagination",
+  "paragraph",
+  "popover",
+  "progressbar",
+  "progressbarfill",
+  "progressbartrack",
+  "progressbarvalue",
+  "progresscircle",
+  "radiobutton",
+  "radioindicator",
+  "radioitems",
+  "rangecalendar",
+  "rangeslider",
+  "rating",
+  "resizablehandle",
+  "resizablepanel",
+  "resizablepanelgroup",
+  "row",
+  "s2content",
+  "s2footer",
+  "segmentedcontrol",
+  "segmentedcontrolitem",
+  "select",
+  "selectbox",
+  "selectboxgroup",
+  "selectionindicator",
+  "selectvalue",
+  "sidenav",
+  "sidenavheader",
+  "sidenavitem",
+  "sidenavitemcontent",
+  "sidenavitemlink",
+  "sidenavpanel",
+  "sidenavsection",
+  "skeleton",
+  "skeletoncollection",
+  "sliderfieldinput",
+  "sliderfill",
+  "sliderlabelcontainer",
+  "slideroutput",
+  "sliderthumb",
+  "slidertrack",
+  "slidertrackbar",
+  "statuslight",
+  "step",
+  "steplist",
+  "stepper",
+  "submenutrigger",
+  "switchbutton",
+  "switchindicator",
+  "tab",
+  "table",
+  "tablebody",
+  "tablefooter",
+  "tableheader",
+  "tablist",
+  "tabs",
+  "tag",
+  "taggroup",
+  "taglist",
+  "text",
+  "timeline",
+  "timelineitem",
+  "toast",
+  "tokenfield",
+  "tokeninput",
+  "toolbar",
+  "tooltip",
+  "tooltiptrigger",
+  "tree",
+  "treeitem",
+  "treeitemcontent",
+  "unavailablemenuitemtrigger",
+]);
+
+/** The default Library (check 9a reads the names its origins place — `codeViewFileExports`). */
+let reader: Parameters<typeof codeViewFileExports>[0];
+beforeAll(async () => {
+  reader = {
+    library: await buildCodeCatalogLibrary(),
+    getEntry: () => undefined,
+  };
+});
+
+const moved = Object.entries(FAMILIES).filter(
+  ([name]) => !REMAINING.includes(name),
+);
+const delegated = code(read("catalog/runtime/delegatedDom.runtime.ts"));
+/** A `DELEGATED` entry's body (`<key>: { … },` at the table's indent). */
+function delegatedEntry(key: string): string {
+  const start = delegated.search(new RegExp(`\\n  ${key}: \\{\\n`));
+  if (start < 0) return "";
+  const end = delegated.indexOf("\n  },\n", start);
+  return delegated.slice(start, end);
+}
+
+describe("ADR-335 — RAC anatomy of the added components", () => {
+  it("남은 대상은 줄어드는 방향만", () => {
+    expect(REMAINING.length).toBeLessThanOrEqual(REMAINING_CEILING);
+    for (const name of REMAINING) expect(FAMILIES[name], name).toBeDefined();
+  });
+
+  for (const [name, family] of moved) {
+    const path = `components/${family.file}.tsx`;
+    describe(name, () => {
+      const text = existsSync(resolve(SRC, path)) ? code(read(path)) : "";
+      it("1 · 3 · 4 — components, Props, Context, render props", () => {
+        expect(text, path).not.toBe("");
+        expect(text).toMatch(/\buseContextProps\(/);
+        expect(text).toMatch(/\buseRenderProps\(/);
+        for (const type of family.types) {
+          expect(text).toMatch(new RegExp(`export function ${type}\\(`));
+          expect(text).toMatch(new RegExp(`export interface ${type}Props\\b`));
+          expect(text).toMatch(
+            new RegExp(
+              `export const ${type}Context\\s*=\\s*\\n?\\s*createContext`,
+            ),
+          );
+          const expected = family.classes?.[type] ?? `react-aria-${type}`;
+          expect(text, `${type} default class`).toContain(
+            `defaultClassName: "${expected}"`,
+          );
+        }
+      });
+      it("2 — no catalog import but the allowed files", () => {
+        const imports = [
+          ...text.matchAll(/(?:\bfrom|\bimport\(?)\s*"([^"]+)"/g),
+        ].map((match) => match[1]!);
+        const catalog = imports.filter((spec) => spec.includes("catalog/"));
+        expect(catalog.filter((spec) => !allowedImport(spec, family))).toEqual(
+          [],
+        );
+      });
+      it("5 — role · aria only in the behavior hook", () => {
+        const outside = text.replace(
+          /export function use[A-Z]\w*\([\s\S]*?\n}\n/g,
+          "",
+        );
+        const aria = (
+          outside.match(/\b(role|aria-[a-z]+)\b(?=["'\s]*[:=])/g) ?? []
+        ).filter(Boolean);
+        const hidden =
+          outside.match(/"aria-hidden":\s*"true"|aria-hidden="true"/g) ?? [];
+        expect(
+          aria.length - hidden.length,
+          "role · aria outside a use<Name> hook",
+        ).toBe(0);
+      });
+      if (family.model)
+        it("6 — the state hook reads the pure model", () => {
+          expect(text).toContain(`catalog/runtime/${family.model}"`);
+        });
+      it("7 — the DELEGATED entries create no host element", () => {
+        for (const type of family.types) {
+          const entry = delegatedEntry(type.toLowerCase());
+          expect(entry, `DELEGATED.${type.toLowerCase()}`).not.toBe("");
+          expect(entry).not.toMatch(/createElement\(\s*"[a-z]+"/);
+        }
+      });
+      it("9 — the Code view's import paths resolve to this file's exports", () => {
+        const names = [...codeViewFileExports(reader, family.file)];
+        for (const exported of names)
+          expect(text).toMatch(
+            new RegExp(
+              `export (?:function |const |\\{[^}]*\\b)${exported}\\b|export \\{[^}]*\\b${exported}\\b`,
+            ),
+          );
+        for (const type of family.types) {
+          const own = `components/${codeViewComponentFile(type)}.tsx`;
+          expect(existsSync(resolve(SRC, own)), own).toBe(true);
+          expect(code(read(own))).toMatch(new RegExp(`\\b${type}\\b`));
+        }
+      });
+    });
+  }
+
+  it("8 — every type with no S2 · RAC counterpart is a target", () => {
+    const designData = Object.entries(CATALOG_D2_PROVENANCE)
+      .filter(([, keys]) => Object.values(keys).includes("design-data"))
+      .map(([type]) => type);
+    const targets = new Set(
+      Object.values(FAMILIES).flatMap((family) => family.types),
+    );
+    const missing = [...CATALOG_D2_COMPOSITION_TYPES, ...designData].filter(
+      (type) => !targets.has(type) && !EXCLUDED.has(type),
+    );
+    expect(missing).toEqual([]);
+  });
+
+  it("8 — a new internal renderer is a target's or in the baseline", () => {
+    const bindings = readdirSync(resolve(SRC, "catalog/bindings"))
+      .filter((file) => file.endsWith(".ts") && !file.includes(".test."))
+      .map((file) => code(read(`catalog/bindings/${file}`)))
+      .join("\n");
+    const renderers = new Set(
+      [
+        ...bindings.matchAll(/kind:\s*"internal"\s*,\s*renderer:\s*"([^"]+)"/g),
+      ].map((match) => match[1]!),
+    );
+    const targets = new Set(
+      Object.values(FAMILIES).flatMap((family) =>
+        family.types.map((type) => type.toLowerCase()),
+      ),
+    );
+    expect(
+      [...renderers].filter(
+        (renderer) =>
+          !INTERNAL_BASELINE.has(renderer) && !targets.has(renderer),
+      ),
+    ).toEqual([]);
+  });
+});

@@ -258,3 +258,36 @@ Icon · Illustration · MeterValue · ProgressBarValue 는 3.1 · 3.2 · 3.5 만
   - 감도 대조 1 회 (Phase 0): dist 사본에서 한 가족의 lazy chunk 를 일부러 키워 그 가족의 값이 오르는지 본다. 리뷰 Round 3 의 대조에서는 Timeline 상태 글자 chunk 를 gzip 132,472 B 키워도 지금 스크립트의 Preview · Publish 값이 0 B 변했다 (초기 closure 밖 · 표식 `RechartsChart` 밖).
 - 성능: 본문 G2 · G3 의 조건 (EventCalendar · Gantt · Chart). 측정 조건을 기록한다 (production dist · 보이는 탭 · 기기 · 변경 전 · 후 교대 3 쌍).
 - live: Builder · Preview · Publish 에서 대상 컴포넌트마다 놓기 · 값 바꾸기 · 키 조작 1 회.
+
+## 10. 기록
+
+### Phase 0 — 1차 (2026-12-06, 진행 중)
+
+Accepted (사용자 `/execute-adr 335` · 리뷰 Round 5 승인 · Round 6 pending 0). 이번에 한 것과 남은 것.
+
+- **DOM 대조 하니스** — `apps/builder/tests/adr248-g3/adr335DomCompare.browser.test.ts` (G3 config, 실제 Chrome). 가족마다 fixture 를 product DOM renderer (`renderCatalogDom`) 로 그려 루트 `outerHTML` 을 변경 전 기준선 (`adr335-dom/<가족>.json`, Phase 0 시작 커밋 `e15973d78` 에서 뜸) 과 대조한다. 허용 차이는 `data-rac` 하나이고 attribute 순서는 보지 않는다 (DOM 의미가 없다 — 컴포넌트의 props spread 순서가 바뀌면 순서만 다르다). 기준선 파일이 없으면 지금 DOM 을 적고 실패한다 (새 기준선을 통과로 읽지 않게). Timeline fixture 8 (방향 둘 × 배치 셋 · size S · 항목 0, 항목마다 status 넷 — 없음 · completed · current · upcoming · 날짜 · 설명 유무). 원복 RED: `data-orientation` 값 한 줄 → 실패.
+- **Timeline 시제품** — `packages/shared/src/components/Timeline.tsx`: `Timeline` · `TimelineItem` (공개 `Props` · `TimelineContext` · `TimelineItemContext` · `useContextProps` · `useRenderProps`). 상태 · 동작 hook 없음 (§5 표). `DELEGATED.timeline` · `timelineitem` 은 record → props 만 (host 요소 `createElement` 0). 표식 · 선은 TimelineItem 이 그린다 (Decision 6). 그 자리 · 칠은 순수 모델 `catalogTimelineChromeDom` (Canvas 와 같은 record 의 파생 값) 이고, Timeline 루트가 항목 record id → chrome 조회 함수를 `TimelineItemChromeContext` 로 준다 — 항목을 Provider 로 감싸지 않는다: HTML id · 작성 class · 규칙 handler 는 `domBinding.runtime.ts` 가 반환 요소에 `cloneElement` 로 붙이므로 (`withRuntime` · `catalogForwardHandlers`) 감싸면 Provider 에 붙어 사라진다 (첫 구현에서 live 로 찾음). 상태 글자는 지금 그대로 lazy chunk (`timeline.components`, 같은 hash).
+  - 결과: DOM 대조 8 fixture 통과 (구조 이동분 차이 = `data-rac`), `adr323TimelineParity` 20 통과, Timeline 관련 unit 23 파일 261 통과, `pnpm type-check` · `pnpm codex:preflight` (self-import 포함) 통과.
+  - live (2026-12-06, chrome-devtools-mcp · dev 5173): 새 프로젝트에 팔레트 Timeline 을 놓고 Publish 창 — `ol` 에 HTML id · `data-rac`, 항목 3 · 표식 3 · 선 2 · 상태 글자 (Completed · In progress · Upcoming). 첫 항목에 작성 class (`setNodeAttribute`) 를 쓰고 다시 열어 `li.react-aria-TimelineItem.zz-authored` 확인.
+- **정적 검사** — `packages/shared/src/catalog/runtime/__tests__/adr335RacAnatomy.static.test.ts`: §7 의 1 ~ 9 (9 는 Timeline 의 생성 결과 목록 `Timeline` · `TimelineItem` 과 type 마다 자기 모듈 파일). 「남은 대상」 17 가족 (상한 17 — 줄어드는 방향만). 검사 8 의 `internal` 기준선은 binding 소스의 renderer 160 종 (주석 제외 — breakdown 의 155 는 주석 안 문자열을 뺀 셈이 달랐다). 원복 RED: 4 (기본 class) · 5 (hook 밖 `role`) · 7 (`createElement("div")`) · 1 · 9 (`TimelineItem` 내보내기 제거) · 8 (renderer 이름 바꾸기) · 2 (side-effect `import "../catalog/runtime/presence"` — 처음 정규식이 놓쳐 고침) 모두 실패 → 복원 `cmp` 일치. 6 은 Timeline 에 상태가 없어 해당 없음.
+- **번들** — `apps/builder/scripts/adr209-bundle-closure.mjs` 에 `--family <이름>=<표식>` (여러 번 · 공유 chunk 한 번 · 표식이 chunk 를 못 잡으면 exit 3 · `<이름>=-` = lazy 없음). 일반 `vite build` (dist 는 로컬 scratch):
+
+  | 값 (gzip)                                               | 변경 전 (`e15973d78`) |   변경 후 |
+  | ------------------------------------------------------- | --------------------: | --------: |
+  | Preview 초기 JS                                         |             198,903 B | 198,905 B |
+  | Publish 초기 JS                                         |             273,752 B | 273,754 B |
+  | Timeline 추가 JS — Publish (`timeline.components`)      |                 450 B |     450 B |
+  | Timeline 추가 JS — Preview                              |             208,595 B | 208,595 B |
+  | `delegatedDom.runtime` chunk (Timeline 컴포넌트가 실림) |              27,327 B |  27,589 B |
+
+  Preview 의 가족 값이 큰 것은 Preview 초기 closure 밖의 공유 chunk (catalog runtime · RAC) 를 같이 세기 때문이다 (정의대로 — 초기 closure 만 뺀다). 시제품 순증 = `delegatedDom.runtime` +262 B gzip. 감도 대조: dist 사본의 `timeline.components` chunk 에 임의 글자를 붙이자 Publish 가족 값 450 → 201,393 B. Rating · Resizable 표식 (`rating.components` · `resizable.components`) 도 chunk 를 잡는다.
+
+- **판독 뒤 수리 (같은 날)**:
+  - 증분 회귀 — 첫 구현의 조회 함수는 Timeline 이 그릴 때 항목 record 를 Map 으로 떠 두었다. 항목 record 만 바뀌면 항목만 다시 그려져 첫 status · 표식을 그대로 썼다 (바운드 Timeline 의 행 편집 `refreshRows(…, "values")` · Builder Preview delta 의 길). 조회 함수가 호출 시점의 record (`root.domInputs`) 를 읽게 고쳤다. 증분 arm (`adr335DomCompare` 둘째 시험 — 마운트한 채 항목 label 다음 status 를 쓰고 `li` 의 `data-status` · 상태 글자 · 표식 칠) 이 고치기 전 실패 · 뒤 통과.
+  - 검사 9a 는 손으로 적은 이름이 아니라 `codeViewFileExports(기본 Library)` 를 읽는다 — 그 결과 Timeline 원본이 놓는 `Text` 가 빠져 있었다 (12-05 표의 「Timeline → Timeline · TimelineItem」 은 Text 를 빠뜨린 값). `Timeline.tsx` 가 `Text` 를 다시 내보낸다 (`./Content`). 검사 2 는 가족의 순수 모델 파일 (§3.1 · 검사 6) 을 허용한다.
+  - `pnpm gate:g3-ratchet`: 실행 608 · 실패 111 · 기준선 105 · 새 실패 6 (Gantt@S·M·L·XL palette 대칭 · Gantt 오늘 선 층 · EventCalendar 실제 클릭). 6 건 모두 HEAD 판 `delegatedDom.runtime.ts` 로 되돌려도 같게 실패 — 이번 변경과 무관한 기존 실패라 기준선에 넣지 않았다. Timeline 시험 (DOM 대조 · parity) 은 통과.
+- **Codex 종료 판독 수리 (같은 날)**:
+  - 공개 Timeline — Code 보기로 가져다 쓴 `<TimelineItem status="current">` 가 status 를 버렸다 (status 를 runtime 의 chrome 에서만 읽음). 이제 status = runtime chrome 의 것, 없으면 prop → `data-status` · render props · 상태 글자. catalog runtime 은 항목에 `status` prop 을 주지 않으므로 Preview DOM 은 그대로 (DOM 대조 통과). 시험 `components/__tests__/Timeline.test.tsx` — 고치기 전 판으로 되돌리면 실패.
+  - 번들 — 옮긴 컴포넌트는 catalog DOM runtime chunk 에 실려 가족의 lazy 표식으로는 증가가 안 보인다. 표식을 쉼표로 여럿 받고 (표식마다 chunk 를 잡아야 함 · 빈 이름 · 빈 표식 — 끝 쉼표 `a=x,` 는 모든 chunk 를 고르므로 exit 2), `--family dom-runtime=delegatedDom.runtime` 을 같이 잰다: Preview 588,220 → 588,479 B · Publish 574,658 → 574,917 B (+259 B, 이 수리 전 빌드 기준).
+  - DOM 대조 — 기준선이 없으면 시험이 지금 DOM 을 기준선으로 써서 다음 실행이 자기 출력으로 통과할 수 있었다. 이제 쓰지 않고 실패만 한다 (매 실행 `test-results/adr335-dom-<가족>.json` 을 남기고, 가족을 옮기기 전 커밋에서 손으로 기준선에 복사).
+- **남은 Phase 0** (다음 세션): §2 재측정 스크립트 (`apps/builder/scripts/`) · EventCalendar · Chart · Gantt 성능 기준선 · 완성도 표 초안 (§3.8 — 대상 가족 전부, 실제 조작) · Preview · Publish dist 이름으로 가족 → lazy 표식 표 · 사용자 결정 1 · 2 · 4 · 5 · 7.

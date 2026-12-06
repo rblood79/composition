@@ -2,8 +2,10 @@
 
 ## Status
 
-Proposed — 2026-12-04
+Accepted — 2026-12-06 (사용자 `/execute-adr 335`. 승인 근거: [리뷰 기록](reviews/335.md) Round 5 「설계 승인 가능」 · Round 6 설계 검증 — 전체 이슈 outcome `fixed`, pending 0, CRITICAL/HIGH 전부 fixed). Proposed — 2026-12-04
 
+> **Phase 0 1차 (2026-12-06, 진행 중 — [breakdown §10](design/335-composition-components-rac-anatomy-breakdown.md#10-기록)).** 변경 전 · 후 DOM 대조 하니스 (실제 Chrome · 기준선 `e15973d78`) · Timeline 시제품 (`components/Timeline.tsx` — DOM 대조 8 fixture 차이 = `data-rac` · parity 20 · live Publish) · 정적 검사 `adr335RacAnatomy` (남은 대상 17 · 검사마다 원복 RED) · 번들 스크립트의 가족별 lazy 표식 (감도 대조 450 → 201,393 B). 시제품 순증 `delegatedDom.runtime` +262 B gzip, 초기 JS +2 B. 남은 것: §2 재측정 · 성능 기준선 · 완성도 표 초안 · 사용자 결정 1 · 2 · 4 · 5 · 7.
+>
 > **리뷰 Round 1 반영 (2026-12-04, [기록](reviews/335.md) — Round 2 pending 0).** HIGH 2 · MEDIUM 3 · LOW 3 을 본문과 breakdown 에 넣었다. (1) Pagination 의 버튼을 slot 으로 잇는 커밋에서 contract 를 한 번 올린다 — contract +0 이 아니다 (HC2 · Decision 5 · G1). (2) 구조 이동의 허용 DOM 차이에 `data-rac` 를 처음부터 넣었다 — 설치본 `useRenderProps` 가 내는 속성이다 (HC1 · G0). (3) 「무변경」 은 구조 이동분에 한한다 — 완성도 채우기는 D3 rule 을 고칠 수 있다 (Context 도메인). (4) lazy 경계는 지금 그대로 — 동기로 그려지는 루트는 동기로 둔다 (HC4). (5) 게이트의 집행은 로컬 실행과 run ledger 다. (6) ADR-332 는 Implemented 라 2 묶음의 선행 조건은 충족이다. (7) 정적 검사 8 의 범위 · Chart 성능 조건 · 사용자 결정 번호를 맞췄다.
 >
 > **리뷰 Round 3 반영 (2026-12-04, codex 판독 — [기록](reviews/335.md) Round 4 pending 0).** HIGH 2 · MEDIUM 2 를 코드로 확인하고 넣었다. (1) controlled 값의 출처는 그 상태의 지금 소유자다 — Pagination 의 쪽은 연결된 목록의 세션 상태 (`pageOf(listId)` · `goToPage(listId, …)`) 이고 record 로 옮기지 않는다 (HC6 · R4 · G1, breakdown §4). (2) 번들은 초기 JS 와 가족별 추가 JS 를 따로 잰다 — 지금 `adr209-bundle-closure.mjs` 는 lazy chunk 의 증가를 세지 않는다 (HC4 · G0 · 게이트 집행, breakdown §9). (3) 기본 class 는 지금 DOM 의 것 (MeterValue · ProgressBarValue = `value`) 이고 장식 요소의 `aria-hidden` 은 허용한다 (breakdown §3.6 · §7 검사 4 · 5). (4) Code 보기가 import 하는 경로마다 파일을 둔다 — `StepPanel.tsx` (breakdown §5 · §7 검사 9).
