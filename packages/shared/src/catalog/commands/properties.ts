@@ -1,5 +1,8 @@
-import { ownedChildren } from "../document/graph";
-import { catalogActionsDeep, filterCatalogActionsDeep } from "../document/interactionActions";
+import { ownedChildren, referencedIds } from "../document/graph";
+import {
+  catalogActionsDeep,
+  filterCatalogActionsDeep,
+} from "../document/interactionActions";
 import {
   componentEventAttribute,
   componentEventKeyOf,
@@ -10,6 +13,7 @@ import {
 import { resolveTriggers } from "../../interactions/capabilityRegistry";
 import { definitionTypeName } from "./context";
 import type {
+  CatalogEntry,
   ComponentProperty,
   ComponentPropertyTarget,
   DefinitionEntry,
@@ -23,7 +27,8 @@ import type {
 } from "../document/types";
 import type { CatalogCommand } from "./compose";
 import { CommandDraft, fail } from "./context";
-import { removeWithReferrers } from "./structure";
+import { removeUnreadDerivedViews } from "./views";
+import { parseRuleValueRef } from "../../interactions/valueRef";
 
 /**
  * ADR-261 Decision 4 — a user component's properties (Figma component properties, Phase 4: text ·
@@ -132,7 +137,9 @@ function assertCodeNames(
   let triggers: readonly string[] = [];
   if (root?.kind === "node")
     try {
-      triggers = resolveTriggers(definitionTypeName(draft.reader, root.definitionId));
+      triggers = resolveTriggers(
+        definitionTypeName(draft.reader, root.definitionId),
+      );
     } catch {
       triggers = [];
     }
@@ -202,7 +209,8 @@ function removeComponentOutputs(
       }
       if (
         !catalogActionsDeep(rule.actions).some(
-          (action) => action.opcode === "emit" && events.has(action.propertyKey),
+          (action) =>
+            action.opcode === "emit" && events.has(action.propertyKey),
         ) ||
         emitDefinitionOf(rule, get, ownerOf) !== definitionId
       )
@@ -567,4 +575,178 @@ export function componentPropertiesOn(
       .filter((target) => target.id === nodeId)
       .map((target) => ({ property, target })),
   );
+}
+
+// 노드 지우기와 참조자 정리 — pruneComponentPropertyTargets 와 서로를 부르므로 같은 파일에 둔다 (structure.ts 가
+// properties.ts 를, properties.ts 가 structure.ts 를 import 하던 순환). structure.ts 가 다시 export 한다.
+/** Owned subtree of a node (children, fill-slot children and replacements), node first. */
+export function subtree(draft: CommandDraft, id: NodeId): NodeId[] {
+  const out: NodeId[] = [];
+  const stack = [id];
+  while (stack.length) {
+    const next = stack.pop()!;
+    out.push(next);
+    stack.push(...ownedChildren(draft.node(next)));
+  }
+  return out;
+}
+
+/**
+ * Remove records and everything that names them: owned state variables and interactions (and
+ * interactions that act on a removed variable or target), and other instances' overrides whose
+ * address passes through a removed node.
+ */
+export function removeWithReferrers(
+  draft: CommandDraft,
+  ids: readonly string[],
+): void {
+  const queue = [...ids];
+  for (const id of ids) draft.remove(id);
+  const removedRelated: string[] = [];
+  /** Every node this removal takes (the ids and the slot contents that go with them). */
+  const removedNodes = [...ids];
+  while (queue.length) {
+    const id = queue.shift()!;
+    for (const referrerId of draft.reader.referrersOf(id)) {
+      if (draft.removed(referrerId)) continue;
+      const entry = draft.read(referrerId);
+      if (!entry) continue;
+      if (entry.kind === "stateVariable" || entry.kind === "interaction") {
+        // (A record this command re-addressed away from the removed ids stays — ADR-282 reset.)
+        if (!referencedIds(entry).some((ref) => draft.removed(ref))) continue;
+        draft.remove(referrerId);
+        removedRelated.push(referrerId);
+        queue.push(referrerId);
+      } else if (entry.kind === "definition") {
+        // ADR-261 Decision 4: a removed origin node leaves the properties that drove it; a removed
+        // component leaves the preferred lists that named it (Phase 5).
+        const current = draft.read(entry.id) as typeof entry;
+        const preferredGone = current.properties?.some((property) =>
+          property.preferred?.some((id) => draft.removed(id)),
+        );
+        const pruned = preferredGone
+          ? {
+              ...current,
+              properties: current.properties!.map((property) => {
+                const preferred = property.preferred?.filter(
+                  (id) => !draft.removed(id),
+                );
+                const { preferred: _old, ...rest } = property;
+                return preferred?.length ? { ...rest, preferred } : rest;
+              }),
+            }
+          : current;
+        if (preferredGone) draft.write(pruned);
+        pruneComponentPropertyTargets(draft, pruned, (_property, target) =>
+          draft.removed(target.id),
+        );
+      } else if (entry.kind === "project") {
+        // (A deleted component that was the app's toast shape — the Library's Toast again.)
+        const { toastShapeId, ...rest } = draft.project();
+        if (toastShapeId && draft.removed(toastShapeId)) draft.write(rest);
+      } else if (entry.kind === "node") {
+        const kept = entry.descendantOverrides.filter(
+          (item) =>
+            !referencedIds({
+              ...entry,
+              descendantOverrides: [item],
+              slot: undefined,
+            } as CatalogEntry).some((ref) => draft.removed(ref)),
+        );
+        // ADR-261 Phase 5: a replacement standing in a removed position goes with it (an instance
+        // property's value when its origin node is deleted). So do the contents an instance filled
+        // a removed slot with: dropping the fillSlot alone left them unowned (`UNOWNED_NODE` —
+        // a Local page template slot deleted while an instance fills it, 2026-10-24).
+        for (const item of entry.descendantOverrides)
+          if (kept.includes(item)) continue;
+          else if (item.kind === "replace" || item.kind === "fillSlot")
+            for (const rootId of item.kind === "replace"
+              ? [item.replacementId]
+              : item.childIds) {
+              if (draft.removed(rootId)) continue;
+              const gone = subtree(draft, rootId);
+              for (const removedId of gone) draft.remove(removedId);
+              queue.push(...gone);
+              removedNodes.push(...gone);
+            }
+        // ADR-261 Decision 3: a removed component leaves the slots that suggested it.
+        const suggested = entry.slot?.suggested?.filter(
+          (id) => !draft.removed(id),
+        );
+        const slotChanged =
+          suggested !== undefined &&
+          suggested.length !== entry.slot!.suggested!.length;
+        // ADR-294: a variable property's value that read a removed variable goes back to the
+        // default (the reference is gone, not left dangling).
+        const props = Object.entries(entry.props).filter(([, write]) => {
+          const ref =
+            write.kind === "set" ? parseRuleValueRef(write.value) : undefined;
+          return !(ref?.from === "var" && draft.removed(ref.variableId));
+        });
+        const propsChanged = props.length !== Object.keys(entry.props).length;
+        if (
+          kept.length !== entry.descendantOverrides.length ||
+          slotChanged ||
+          propsChanged
+        )
+          draft.write({
+            ...entry,
+            descendantOverrides: kept,
+            ...(slotChanged
+              ? { slot: withSuggested(entry.slot!, suggested) }
+              : {}),
+            ...(propsChanged ? { props: Object.fromEntries(props) } : {}),
+          });
+      }
+    }
+  }
+  // ADR-261 (Phase 3 review): copies this command made (a detach's template copies) are not in
+  // the committed reference index — their suggestions of a removed component go too.
+  for (const entry of draft.writtenEntries()) {
+    if (entry.kind !== "node" || !entry.slot?.suggested) continue;
+    const suggested = entry.slot.suggested.filter((id) => !draft.removed(id));
+    if (suggested.length !== entry.slot.suggested.length)
+      draft.write({ ...entry, slot: withSuggested(entry.slot, suggested) });
+  }
+  // ADR-284 — a derived view (a result count's · a grouping's) goes with its last reader.
+  removeUnreadDerivedViews(draft, removedNodes);
+  // ADR-286 R9 — a removed page leaves the site's protected list, in this step (before the early
+  // return: a page with no variable · rule never reaches the project write below).
+  const access = draft.project().site?.access;
+  if (
+    access?.kind === "sso" &&
+    access.protectedPageIds !== "all" &&
+    access.protectedPageIds.some((id) => draft.removed(id))
+  ) {
+    const project = draft.project();
+    draft.write({
+      ...project,
+      site: {
+        ...project.site,
+        access: {
+          ...access,
+          protectedPageIds: access.protectedPageIds.filter(
+            (id) => !draft.removed(id),
+          ),
+        },
+      },
+    });
+  }
+  if (!removedRelated.length) return;
+  const gone = new Set(removedRelated);
+  const project = draft.project();
+  draft.write({
+    ...project,
+    stateVariableIds: project.stateVariableIds.filter((id) => !gone.has(id)),
+    interactionIds: project.interactionIds.filter((id) => !gone.has(id)),
+  });
+}
+
+/** A slot with these suggestions (none left = the field goes). */
+export function withSuggested(
+  slot: NonNullable<NodeEntry["slot"]>,
+  suggested: readonly DefinitionId[],
+): NonNullable<NodeEntry["slot"]> {
+  const { suggested: _old, ...rest } = slot;
+  return suggested.length ? { ...rest, suggested: [...suggested] } : rest;
 }

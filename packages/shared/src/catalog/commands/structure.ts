@@ -1,13 +1,6 @@
 import { catalogFixedPart } from "../document/originFork";
 import { componentTypeSet } from "../../domain/componentTraits";
-import {
-  CATALOG_ACTION_BAR_COLLECTIONS,
-  CATALOG_EMPTY_STATE_COLLECTIONS,
-  CATALOG_EMPTY_STATE_TYPE,
-  catalogEmptyStateType,
-  catalogIsEmptyState,
-  catalogIsLinkedActionBar,
-} from "../nesting/nestingRules";
+import { catalogIsEmptyState } from "../nesting/nestingRules";
 import {
   absoluteStart,
   layoutIsAbsolute,
@@ -40,9 +33,7 @@ import type {
   LayoutWrites,
 } from "../document/types";
 import { stageOver, type CatalogCommand } from "./compose";
-import { markRowTemplates } from "./rowTemplate";
-import { removeUnreadDerivedViews } from "./views";
-import { parseRuleValueRef } from "../../interactions/valueRef";
+
 import { CatalogStage } from "../transactions/transaction";
 import { OWNER_DRAWN_PART_OWNERS } from "../resolvers/resolveDelegatedChildFontSize";
 import {
@@ -69,10 +60,7 @@ import {
   ownSlotContents,
   type NewId,
 } from "./materialize";
-import {
-  pruneComponentPropertyTargets,
-  pruneMovedPropertyTargets,
-} from "./properties";
+import { pruneMovedPropertyTargets } from "./properties";
 import {
   catalogCopiesWithFreshKeys,
   catalogPairedTabPanels,
@@ -95,6 +83,25 @@ import {
   catalogResizablePanelInGroup,
   reweaveResizableGroup,
 } from "./resizablePairs";
+import { subtree, removeWithReferrers, withSuggested } from "./properties";
+import { catalogAppendIndex } from "./appendIndex";
+import {
+  CATALOG_ROW_ITEM_TYPES,
+  GROUP_REPEAT_ITEMS,
+} from "../document/collectionItems";
+
+import {
+  childPositions,
+  nodePosition,
+  type CatalogPosition,
+} from "../resolution/positions";
+import { fillTableTemplateCells } from "./collections";
+
+import { catalogGanttOfTable } from "../document/ganttIdentity";
+
+export { catalogAppendIndex } from "./appendIndex";
+
+export { subtree, removeWithReferrers } from "./properties";
 
 /**
  * ADR-248 Phase 4b structure commands: insert, move/reorder, remove, duplicate, copy and paste.
@@ -166,64 +173,6 @@ function itemContentParent(
     ownerId: node.id,
     address: { instances: [node.id], templatePath: [rootId as TemplateId] },
   };
-}
-
-/**
- * Where a node appended to `list` goes: before a collection's empty state (its IllustratedMessage —
- * RAC `renderEmptyState`, 2026-10-23), which stays after the items; the end otherwise (and for an
- * empty state itself).
- */
-export function catalogAppendIndex(
-  draft: CommandDraft,
-  list: readonly string[],
-  ids: readonly string[],
-  /** The list's owner type — a Menu's empty state is its Text (S2, 2026-11-18). */
-  parentType?: string,
-): number {
-  const emptyType =
-    parentType && CATALOG_EMPTY_STATE_COLLECTIONS.has(parentType)
-      ? catalogEmptyStateType(parentType)
-      : CATALOG_EMPTY_STATE_TYPE;
-  const emptyState = (id: string) => {
-    const entry = draft.read(id);
-    return (
-      entry?.kind === "node" &&
-      definitionTypeName(draft.reader, entry.definitionId) === emptyType
-    );
-  };
-  // (A CardView's · Table's · Tree's ActionBar — S2 `renderActionBar`, 부록 D.3 2단계 — stays after
-  //  the items too.)
-  const actionBar = (id: string) => {
-    if (!parentType || !CATALOG_ACTION_BAR_COLLECTIONS.has(parentType))
-      return false;
-    const entry = draft.read(id);
-    return (
-      entry?.kind === "node" &&
-      catalogIsLinkedActionBar(
-        definitionTypeName(draft.reader, entry.definitionId),
-        parentType,
-      )
-    );
-  };
-  const trailing = (id: string) => emptyState(id) || actionBar(id);
-  if (ids.some(trailing)) return list.length;
-  // S2 Tab (`Tabs.tsx` — `IconContext` `order: 0`, `TextContext` `order: 1`): an Icon put in a
-  // Tab sits before its words — the engine and the DOM keep the child order (no CSS `order`), so
-  // the place is the order (S2 마이그레이션 2026-11-18).
-  if (parentType === "Tab" && ids.length > 0) {
-    const typeOf = (id: string) => {
-      const entry = draft.read(id);
-      return entry?.kind === "node"
-        ? definitionTypeName(draft.reader, entry.definitionId)
-        : undefined;
-    };
-    if (ids.every((id) => typeOf(id) === "Icon")) {
-      const text = list.findIndex((id) => typeOf(id) === "Text");
-      if (text >= 0) return text;
-    }
-  }
-  const at = list.findIndex(trailing);
-  return at < 0 ? list.length : at;
 }
 
 function placeAt(
@@ -1139,169 +1088,6 @@ function dropAddressesLeftOrigin(
     );
 }
 
-/** Owned subtree of a node (children, fill-slot children and replacements), node first. */
-export function subtree(draft: CommandDraft, id: NodeId): NodeId[] {
-  const out: NodeId[] = [];
-  const stack = [id];
-  while (stack.length) {
-    const next = stack.pop()!;
-    out.push(next);
-    stack.push(...ownedChildren(draft.node(next)));
-  }
-  return out;
-}
-
-/**
- * Remove records and everything that names them: owned state variables and interactions (and
- * interactions that act on a removed variable or target), and other instances' overrides whose
- * address passes through a removed node.
- */
-export function removeWithReferrers(
-  draft: CommandDraft,
-  ids: readonly string[],
-): void {
-  const queue = [...ids];
-  for (const id of ids) draft.remove(id);
-  const removedRelated: string[] = [];
-  /** Every node this removal takes (the ids and the slot contents that go with them). */
-  const removedNodes = [...ids];
-  while (queue.length) {
-    const id = queue.shift()!;
-    for (const referrerId of draft.reader.referrersOf(id)) {
-      if (draft.removed(referrerId)) continue;
-      const entry = draft.read(referrerId);
-      if (!entry) continue;
-      if (entry.kind === "stateVariable" || entry.kind === "interaction") {
-        // (A record this command re-addressed away from the removed ids stays — ADR-282 reset.)
-        if (!referencedIds(entry).some((ref) => draft.removed(ref))) continue;
-        draft.remove(referrerId);
-        removedRelated.push(referrerId);
-        queue.push(referrerId);
-      } else if (entry.kind === "definition") {
-        // ADR-261 Decision 4: a removed origin node leaves the properties that drove it; a removed
-        // component leaves the preferred lists that named it (Phase 5).
-        const current = draft.read(entry.id) as typeof entry;
-        const preferredGone = current.properties?.some((property) =>
-          property.preferred?.some((id) => draft.removed(id)),
-        );
-        const pruned = preferredGone
-          ? {
-              ...current,
-              properties: current.properties!.map((property) => {
-                const preferred = property.preferred?.filter(
-                  (id) => !draft.removed(id),
-                );
-                const { preferred: _old, ...rest } = property;
-                return preferred?.length ? { ...rest, preferred } : rest;
-              }),
-            }
-          : current;
-        if (preferredGone) draft.write(pruned);
-        pruneComponentPropertyTargets(draft, pruned, (_property, target) =>
-          draft.removed(target.id),
-        );
-      } else if (entry.kind === "project") {
-        // (A deleted component that was the app's toast shape — the Library's Toast again.)
-        const { toastShapeId, ...rest } = draft.project();
-        if (toastShapeId && draft.removed(toastShapeId)) draft.write(rest);
-      } else if (entry.kind === "node") {
-        const kept = entry.descendantOverrides.filter(
-          (item) =>
-            !referencedIds({
-              ...entry,
-              descendantOverrides: [item],
-              slot: undefined,
-            } as CatalogEntry).some((ref) => draft.removed(ref)),
-        );
-        // ADR-261 Phase 5: a replacement standing in a removed position goes with it (an instance
-        // property's value when its origin node is deleted). So do the contents an instance filled
-        // a removed slot with: dropping the fillSlot alone left them unowned (`UNOWNED_NODE` —
-        // a Local page template slot deleted while an instance fills it, 2026-10-24).
-        for (const item of entry.descendantOverrides)
-          if (kept.includes(item)) continue;
-          else if (item.kind === "replace" || item.kind === "fillSlot")
-            for (const rootId of item.kind === "replace"
-              ? [item.replacementId]
-              : item.childIds) {
-              if (draft.removed(rootId)) continue;
-              const gone = subtree(draft, rootId);
-              for (const removedId of gone) draft.remove(removedId);
-              queue.push(...gone);
-              removedNodes.push(...gone);
-            }
-        // ADR-261 Decision 3: a removed component leaves the slots that suggested it.
-        const suggested = entry.slot?.suggested?.filter(
-          (id) => !draft.removed(id),
-        );
-        const slotChanged =
-          suggested !== undefined &&
-          suggested.length !== entry.slot!.suggested!.length;
-        // ADR-294: a variable property's value that read a removed variable goes back to the
-        // default (the reference is gone, not left dangling).
-        const props = Object.entries(entry.props).filter(([, write]) => {
-          const ref =
-            write.kind === "set" ? parseRuleValueRef(write.value) : undefined;
-          return !(ref?.from === "var" && draft.removed(ref.variableId));
-        });
-        const propsChanged = props.length !== Object.keys(entry.props).length;
-        if (
-          kept.length !== entry.descendantOverrides.length ||
-          slotChanged ||
-          propsChanged
-        )
-          draft.write({
-            ...entry,
-            descendantOverrides: kept,
-            ...(slotChanged
-              ? { slot: withSuggested(entry.slot!, suggested) }
-              : {}),
-            ...(propsChanged ? { props: Object.fromEntries(props) } : {}),
-          });
-      }
-    }
-  }
-  // ADR-261 (Phase 3 review): copies this command made (a detach's template copies) are not in
-  // the committed reference index — their suggestions of a removed component go too.
-  for (const entry of draft.writtenEntries()) {
-    if (entry.kind !== "node" || !entry.slot?.suggested) continue;
-    const suggested = entry.slot.suggested.filter((id) => !draft.removed(id));
-    if (suggested.length !== entry.slot.suggested.length)
-      draft.write({ ...entry, slot: withSuggested(entry.slot, suggested) });
-  }
-  // ADR-284 — a derived view (a result count's · a grouping's) goes with its last reader.
-  removeUnreadDerivedViews(draft, removedNodes);
-  // ADR-286 R9 — a removed page leaves the site's protected list, in this step (before the early
-  // return: a page with no variable · rule never reaches the project write below).
-  const access = draft.project().site?.access;
-  if (
-    access?.kind === "sso" &&
-    access.protectedPageIds !== "all" &&
-    access.protectedPageIds.some((id) => draft.removed(id))
-  ) {
-    const project = draft.project();
-    draft.write({
-      ...project,
-      site: {
-        ...project.site,
-        access: {
-          ...access,
-          protectedPageIds: access.protectedPageIds.filter(
-            (id) => !draft.removed(id),
-          ),
-        },
-      },
-    });
-  }
-  if (!removedRelated.length) return;
-  const gone = new Set(removedRelated);
-  const project = draft.project();
-  draft.write({
-    ...project,
-    stateVariableIds: project.stateVariableIds.filter((id) => !gone.has(id)),
-    interactionIds: project.interactionIds.filter((id) => !gone.has(id)),
-  });
-}
-
 export interface RemoveInput {
   /** Owned nodes are deleted; an instance's template position is hidden (`enabled: false`). */
   targets: readonly EditTarget[];
@@ -1963,15 +1749,6 @@ function materializeMissingDefinitions(
   return fail("PASTE_DEFINITION_DEPTH", rootIds[0] ?? "clipboard");
 }
 
-/** A slot with these suggestions (none left = the field goes). */
-function withSuggested(
-  slot: NonNullable<NodeEntry["slot"]>,
-  suggested: readonly DefinitionId[],
-): NonNullable<NodeEntry["slot"]> {
-  const { suggested: _old, ...rest } = slot;
-  return suggested.length ? { ...rest, suggested: [...suggested] } : rest;
-}
-
 /**
  * ADR-261 Decision 3 (review m1): a slot's suggestions of project components the target lacks are
  * dropped — another project's paste brings no definitions; a suggestion is a hint, not content.
@@ -2159,4 +1936,221 @@ export const ungroupNodes =
       ops: draft.ops(),
       selectAfter: released,
     };
+  };
+
+// 행 템플릿 표시 (ADR-310) — insertNodes 가 부르고 이것은 removeTargets · duplicateNodes 를 부르므로 structure.ts 에
+// 둔다 (structure ↔ rowTemplate 순환). rowTemplate.ts 가 다시 export 한다.
+/**
+ * ADR-310 Decision 2 — how a list that already holds items takes its data: `template` = its first
+ * item becomes the rows' template and the other items go (the default — what a bound list showed
+ * before), `keep` = every item stays a static item and a copy of the last one, after them, is the
+ * rows' template.
+ */
+export type CatalogRowTemplateMode = "template" | "keep";
+
+export function typeOf(
+  reader: CatalogReader,
+  position: CatalogPosition,
+): string {
+  try {
+    return definitionTypeName(reader, position.definitionId);
+  } catch {
+    return "";
+  }
+}
+
+export function nodeOf(
+  reader: CatalogReader,
+  position: CatalogPosition,
+): NodeEntry | undefined {
+  if (position.target.kind !== "node") return undefined;
+  const entry = reader.getEntry(position.target.id);
+  return entry?.kind === "node" ? entry : undefined;
+}
+
+/**
+ * ADR-310 — the item positions a bound owner's rows reach, one list per level that holds them: the
+ * rows pass down through the owner's non-item children until a level holds items (a Tabs passes
+ * them on to its TabList as well as repeating its TabPanels), and a node bound on its own reads its
+ * own rows. The resolver passes rows the same way.
+ */
+export function catalogRowItemGroups(
+  reader: CatalogReader,
+  ownerId: NodeId,
+): CatalogPosition[][] {
+  const groups: CatalogPosition[][] = [];
+  const start = nodePosition(reader, ownerId);
+  // (A RadioGroup's · CheckboxGroup's … items are its row items — ADR-310 Phase 5.)
+  const ownerType = typeOf(reader, start);
+  // (ADR-326 §4.1 — a Cascader's rows are its items': its drill trail's crumb positions are not
+  //  row items.)
+  const isItem = (type: string) =>
+    ownerType === "Cascader"
+      ? type === "CascaderItem"
+      : CATALOG_ROW_ITEM_TYPES.has(type) ||
+        GROUP_REPEAT_ITEMS[type] === ownerType;
+  const walk = (position: CatalogPosition) => {
+    const rows = childPositions(reader, position);
+    // (ADR-332 — an origin's fixed parts are no row items: a Cascader's loading · retry rows, a
+    //  Table's menu rows. The resolver passes the rows past them the same way.)
+    const items = rows.filter(
+      (row) =>
+        isItem(typeOf(reader, row)) && !catalogFixedPart(reader, row.target),
+    );
+    if (items.length) groups.push(items);
+    if (items.length && typeOf(reader, position) !== "Tabs") return;
+    for (const row of rows) {
+      if (items.includes(row)) continue;
+      if (nodeOf(reader, row)?.binding) continue;
+      if (ownerType === "Cascader" && typeOf(reader, row) === "Breadcrumbs")
+        continue;
+      walk(row);
+    }
+  };
+  walk(start);
+  return groups;
+}
+
+/**
+ * ADR-310 ① — an item repeated over its own binding (`<Collection items={other}>`): a run of its
+ * own, not the owner's template nor one of its static items.
+ */
+export function ownSegment(
+  reader: CatalogReader,
+  position: CatalogPosition,
+): boolean {
+  const node = nodeOf(reader, position);
+  return !!node?.repeat && !!node.binding && node.binding.key === undefined;
+}
+
+/** The owner's item levels without the items repeated over their own data (①). */
+export function ownerItemGroups(
+  reader: CatalogReader,
+  ownerId: NodeId,
+): CatalogPosition[][] {
+  return catalogRowItemGroups(reader, ownerId)
+    .map((group) => group.filter((position) => !ownSegment(reader, position)))
+    .filter((group) => group.length > 0);
+}
+
+/** Whether a bound owner already has its rows' template (an item marked `repeat`). */
+export function catalogHasRowTemplate(
+  reader: CatalogReader,
+  ownerId: NodeId,
+): boolean {
+  return ownerItemGroups(reader, ownerId).some((group) =>
+    group.some((position) => nodeOf(reader, position)?.repeat),
+  );
+}
+
+export const writeRepeat = (
+  draft: CommandDraft,
+  id: NodeId,
+  repeat: boolean,
+): void => {
+  const node = draft.node(id);
+  if (!!node.repeat === repeat) return;
+  const next: NodeEntry = { ...node };
+  if (repeat) next.repeat = true;
+  else delete next.repeat;
+  draft.write(next);
+};
+
+/** Mark an item `repeat` — a Table's Row also shows its columns' fields (`fillTableTemplateCells`). */
+export const markTemplate = (
+  draft: CommandDraft,
+  ownerId: NodeId,
+  id: NodeId,
+): void => {
+  writeRepeat(draft, id, true);
+  if (definitionTypeName(draft.reader, draft.node(id).definitionId) === "Row")
+    fillTableTemplateCells(draft, ownerId, id);
+};
+
+/**
+ * ADR-310 Decision 2 — give a bound owner its rows' template (no-op when it has one): `template`
+ * marks each level's first item `repeat` and removes the other items (a removed Tab takes its
+ * TabPanel — `removeTargets`); `keep` copies each level's last item (a Tab with its TabPanel —
+ * `duplicateNodes`) after it and marks the copy. Template positions an instance does not own are
+ * not marked (the library's items are never a row template). A Table's Row template reads its
+ * columns' fields (ADR-310 Phase 4).
+ */
+export const markRowTemplates =
+  (input: {
+    ownerId: NodeId;
+    mode?: CatalogRowTemplateMode;
+    /** Needed by `keep` (it copies an item). */
+    newId?: NewId;
+  }): CatalogCommand =>
+  (reader) => {
+    const label = "Bind data";
+    if (catalogHasRowTemplate(reader, input.ownerId)) return { label, ops: [] };
+    const stage = stageOver(reader);
+    const ops: ReturnType<CatalogCommand>["ops"][number][] = [];
+    const run = (command: CatalogCommand) => {
+      const plan = command(stage);
+      stage.apply(plan.ops);
+      ops.push(...plan.ops);
+      return plan;
+    };
+    const groups = ownerItemGroups(reader, input.ownerId).map((group) =>
+      group.filter((position) => position.target.kind === "node"),
+    );
+    const tabs = groups.find((group) =>
+      group.some((position) => typeOf(reader, position) === "Tab"),
+    );
+    // (A Tabs' panels follow their Tabs: the kept · copied Tab's panel is marked with it.)
+    const markPanels = (tabId: NodeId) => {
+      const draft = new CommandDraft(stage);
+      for (const panel of catalogPairedTabPanels(draft, {
+        kind: "node",
+        id: tabId,
+      }))
+        if (panel.kind === "node") writeRepeat(draft, panel.id, true);
+      run(() => ({ label, ops: draft.ops() }));
+    };
+    const levels = tabs ? [tabs] : groups;
+    const mark = (id: NodeId) => {
+      const owner = stage.getEntry(input.ownerId);
+      if (owner?.kind === "node" && catalogGanttOfTable(stage, owner.id)) {
+        // The repeated task takes its children from the collection's hierarchy.
+        // In keep mode only the copy becomes a template.
+        const children = childPositions(stage, nodePosition(stage, id))
+          .filter((child) => typeOf(stage, child) === "Row")
+          .map((child) => child.target);
+        if (children.length) run(removeTargets({ targets: children }));
+      }
+      const draft = new CommandDraft(stage);
+      markTemplate(draft, input.ownerId, id);
+      run(() => ({ label, ops: draft.ops() }));
+    };
+    if ((input.mode ?? "template") === "keep") {
+      const newId = input.newId;
+      if (!newId) return fail("NEW_ID_REQUIRED", input.ownerId);
+      for (const group of levels) {
+        const last = group[group.length - 1];
+        if (!last) continue;
+        const plan = run(
+          duplicateNodes({
+            ids: [(last.target as { id: NodeId }).id],
+            newId,
+          }),
+        );
+        const copy = plan.selectAfter?.[0];
+        if (!copy) continue;
+        mark(copy);
+        if (tabs) markPanels(copy);
+      }
+      return { label, ops };
+    }
+    const drop: EditTarget[] = [];
+    for (const group of levels) {
+      const [first, ...rest] = group;
+      if (!first) continue;
+      mark((first.target as { id: NodeId }).id);
+      if (tabs) markPanels((first.target as { id: NodeId }).id);
+      drop.push(...rest.map((position) => position.target));
+    }
+    if (drop.length) run(removeTargets({ targets: drop }));
+    return { label, ops };
   };

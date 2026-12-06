@@ -34,7 +34,7 @@ import {
   type EditTarget,
   type NodeParent,
 } from "./context";
-import { setFields } from "./fields";
+import { setFields } from "./setFields";
 import { readTargetProp } from "./items";
 import {
   ensureChildList,
@@ -42,7 +42,8 @@ import {
   readTemplate,
   type NewId,
 } from "./materialize";
-import { catalogAppendIndex, removeWithReferrers, subtree } from "./structure";
+import { removeWithReferrers, subtree } from "./properties";
+import { catalogAppendIndex } from "./appendIndex";
 
 /**
  * ADR-248 Phase 4b component-aware item insertion — the old Slot "+" planners (ADR-234 collection

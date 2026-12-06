@@ -7,7 +7,7 @@ import type {
 } from "../document/types";
 import type { CatalogCommand } from "./compose";
 import { fail, type EditTarget } from "./context";
-import { setFields } from "./fields";
+import { setFields } from "./setFields";
 import { readTargetProp } from "../resolution/fieldSource";
 
 export { readTargetProp };
