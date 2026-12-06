@@ -22,7 +22,7 @@ import { componentPropertiesOf } from "../document/componentProperties";
 import { CatalogValidationError } from "../document/validation";
 import { nodeOwnedChildren, overridesAt } from "./templateOwners";
 import { isInOwnCollection, isInOwnGroup } from "../document/collectionItems";
-import { DISPLAY_STATE_PROPS } from "./resolver";
+import { DISPLAY_STATE_PROPS } from "./displayStateProps";
 import {
   CATALOG_FORM_CONTEXT_KEYS,
   CATALOG_FORM_FIELDS,

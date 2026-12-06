@@ -1,6 +1,6 @@
 import { presentWithGiven } from "./positions";
 import { catalogDropShadowedSize, catalogHasSplitSizePx } from "./splitSize";
-import { catalogPartSource } from "../document/originFork";
+
 import { GANTT_TASK_TEMPLATE } from "../document/ganttOrigins";
 import {
   EVENT_DAY_LIST_DEFINITION,
@@ -14,7 +14,6 @@ import {
 import { ganttResourceRows, orderGanttTree } from "./tableTimelineSource";
 import {
   CATALOG_DATA_DISABLED_TYPES,
-  CATALOG_REPEAT_TYPES,
   CATALOG_ROW_ITEM_TYPES,
   CATALOG_SECTION_TYPES,
 } from "../document/collectionItems";
@@ -172,6 +171,8 @@ import type {
   CatalogTableState,
   CatalogTableStateSource,
 } from "../runtime/tableState";
+import { DISPLAY_STATE_PROPS } from "./displayStateProps";
+export { DISPLAY_STATE_PROPS } from "./displayStateProps";
 
 export interface ResolvedCatalogNode {
   sourceId: NodeId | TemplateId;
@@ -1553,18 +1554,6 @@ type InstanceRoot = {
   origin?: DefinitionId;
   /** State rules the instance position authored (outer layers last): over the origin's. */
   stateRules?: readonly StateRules[];
-};
-/**
- * Accepted boolean props a display state sets, the way the old Canvas and Preview read a state
- * origin (`readForcedVariantStates`: RAC `isSelected` / `isDisabled` / `isExpanded`).
- */
-export const DISPLAY_STATE_PROPS: Readonly<
-  Partial<Record<DisplayStateName, Readonly<Record<string, boolean>>>>
-> = {
-  selected: { isSelected: true },
-  unselected: { isSelected: false },
-  disabled: { isDisabled: true },
-  collapsed: { isExpanded: false },
 };
 /** The state rules a display state resolves (`ResolutionContext.state` of that node). */
 const DISPLAY_PAINT_STATE: Readonly<
@@ -3014,7 +3003,10 @@ export function resolveCatalogNode(
     //  written. The value reaches the root through the instance, so the root's is the one.)
     // (Past the part's own instance layers first — a Table part is a Table origin instance.)
     let gantt = parent;
-    while (gantt?.collapsed && lookupDefinition(gantt.definitionId).name !== "Gantt")
+    while (
+      gantt?.collapsed &&
+      lookupDefinition(gantt.definitionId).name !== "Gantt"
+    )
       gantt = gantt.parent;
     if (!gantt || lookupDefinition(gantt.definitionId).name !== "Gantt")
       return undefined;
@@ -4937,8 +4929,7 @@ export function resolveCatalogNode(
           ? withoutSampleContent(templateProps)
           : templateProps,
       );
-    }
-    else applyValues(props, catalogTemplateProps(template, siteLanguage));
+    } else applyValues(props, catalogTemplateProps(template, siteLanguage));
     const ganttToolbar = isGanttToolbar(template.definitionId, parent);
     if (ganttToolbar) Object.assign(props, ganttNavigationProps(siteLanguage));
     if (libraryPatch?.props) applyValues(props, libraryPatch.props);

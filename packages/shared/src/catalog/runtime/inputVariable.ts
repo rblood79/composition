@@ -13,10 +13,8 @@ import {
   type CatalogComponentBoundary,
 } from "./componentBoundaries";
 import type { CatalogConsumerNode } from "./compositionRoot";
-import {
-  catalogRecordVariables,
-  type CatalogStateSource,
-} from "./stateTemplate";
+import { catalogRecordVariables } from "./recordVariables";
+import { type CatalogStateSource } from "./stateTemplate";
 
 type InputBoundary = Pick<
   CatalogComponentBoundary,

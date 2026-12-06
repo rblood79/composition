@@ -5,7 +5,10 @@ import { catalogNumberFormatOptions } from "../document/numberFormatValue";
 import { colorSliderText } from "./colorControlGradient";
 import { RAC_VALUE_KEYS } from "../generated/racStateKeys";
 import type { CatalogConsumerNode } from "./compositionRoot";
-import { catalogLabelNecessityText, catalogSliderRange } from "./presence";
+import {
+  catalogLabelNecessityText,
+  catalogSliderRange,
+} from "./fieldValueRead";
 import { catalogActionBarCount } from "./actionBarContainer";
 
 /**

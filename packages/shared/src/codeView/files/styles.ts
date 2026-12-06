@@ -31,10 +31,10 @@ import type {
 } from "../../catalog/document/types";
 import type { CodeViewReader, CodeViewResult } from "../types";
 import { CodeWriter } from "../writer";
-import { definitionTypeName } from "../../catalog/commands/context";
-import { codeViewAddressKey, codeViewTreeClasses } from "./overrides";
 
-type Reader = Pick<CatalogReader, "projectId" | "getEntry" | "library">;
+import { codeViewAddressKey, codeViewTreeClasses } from "./overrides";
+import { type Reader, codeViewKebab } from "./styleNames";
+export { codeViewKebab, codeViewTypeName } from "./styleNames";
 
 /** Desktop-first media of the two smaller breakpoints (`BREAKPOINTS` — tablet ≤ 1279, mobile ≤ 767). */
 export const CODE_VIEW_BREAKPOINT_MEDIA: Readonly<
@@ -184,37 +184,6 @@ export const CODE_VIEW_THEME_TINT_CSS = "--theme-tint";
 /** The read-only marker a value the CSS cannot hold writes instead (a mesh fill …). */
 export const CODE_VIEW_DESIGN_PANEL_MARKER = (field: string) =>
   `/* composition: ${field} — Design panel */`;
-
-/** kebab-case of a display name (`Hero Title` → `hero-title`); empty → the fallback. */
-export function codeViewKebab(raw: string, fallback: string): string {
-  const kebab = raw
-    .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
-    .replace(/[^A-Za-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .toLowerCase();
-  const safe = kebab || fallback;
-  return /^[0-9]/.test(safe) ? `n-${safe}` : safe;
-}
-
-/** A node's definition type name (`Button` · `frame`). */
-
-/** A node's type for its class: a user component's name (an instance), else its definition type. */
-export function codeViewTypeName(reader: Reader, definitionId: string): string {
-  const own = definitionId.startsWith("lib:")
-    ? undefined
-    : (reader.getEntry(definitionId) as DefinitionEntry | undefined);
-  if (
-    own?.kind === "definition" &&
-    own.templateRootId &&
-    own.usage !== "layout"
-  )
-    return own.name;
-  try {
-    return definitionTypeName(reader as never, definitionId as never);
-  } catch {
-    return "node";
-  }
-}
 
 /** The page's nodes in document order (its owned tree — an instance's insides are not page nodes). */
 export function codeViewPageNodes(
@@ -377,8 +346,7 @@ export function codeViewFillsCss(
     if (layer.kind === "color") {
       const css = color(layer.color);
       parts.push(index === 0 ? css : `linear-gradient(${css}, ${css})`);
-    }
-    else if (layer.kind === "linear-gradient")
+    } else if (layer.kind === "linear-gradient")
       parts.push(
         `linear-gradient(${layer.rotation}deg, ${layer.stops
           .map(

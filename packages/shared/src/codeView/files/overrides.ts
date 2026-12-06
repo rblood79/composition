@@ -20,7 +20,7 @@ import type {
 import { WHOLE_TEMPLATE_BINDING } from "../../catalog/document/templateBindingValue";
 import { isLibraryOrigin } from "../../catalog/runtime/originViewNode";
 import { catalogIsEmptyState } from "../../catalog/nesting/nestingRules";
-import { codeViewKebab, codeViewTypeName } from "./styles";
+import { codeViewKebab, codeViewTypeName } from "./styleNames";
 
 type Reader = Pick<CatalogReader, "projectId" | "getEntry" | "library">;
 

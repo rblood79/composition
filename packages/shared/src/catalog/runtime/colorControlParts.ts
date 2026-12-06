@@ -27,7 +27,7 @@ import {
   catalogPartChildren,
   type CatalogRecordLookup,
   type CatalogTypeOf,
-} from "./presence";
+} from "./partTree";
 
 /**
  * ADR-258 Phase 2 — the Canvas side of a Color control's parts (RAC writes the same values inline in
