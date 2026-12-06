@@ -432,14 +432,42 @@ export function loadStorageState(path, targetOrigin) {
   return storageState;
 }
 
+// 열린 page 는 catalog workspace session 이 소유한다 — 옛 `window.__composition_STORE__` 는
+// ADR-248 (0b0eaea28, 2026-10-03) 에서 삭제돼 그 판정식만 보면 매번 90 초 timeout 이었다.
+// A/B 측정 (ADR-239 등) 은 그 이전 빌드도 띄우므로 두 전역 중 하나로 열린 page 를 읽는다. catalog 쪽을
+// 먼저 읽어, 대역 없이 연 하니스도 ready 까지는 온다 (store 를 읽는 순간 `guardMissingStore` 가 알린다).
 const READY_PREDICATE = (requireFrameCapture = false) =>
   Boolean(
-    window.__composition_STORE__ &&
-    window.__composition_STORE__.getState().currentPageId &&
+    (window.__COMPOSITION_CATALOG__?.workspace?.session?.getSnapshot?.()
+      ?.pageId ||
+      // (`guardMissingStore` 가 설치한 진단 getter 는 읽지 않는다 — 같은 문서에서 다시 부른 waitReady 가
+      //  catalog page 가 잠시 빈 틈에 그 오류로 끝나면 안 된다.)
+      (!window.__composition_STORE_MISSING__ &&
+        window.__composition_STORE__?.getState?.().currentPageId)) &&
     document.querySelector(".app:not(.builder-booting)") &&
     document.querySelector('[data-testid="skia-canvas-unified"]') &&
     (!requireFrameCapture || window.__composition_FRAME_CAPTURE__),
   );
+
+/**
+ * 옛 store 도 하니스 대역 (`perfCatalogFacade.mjs`) 도 없는 page 에서 `__composition_STORE__` 를 읽으면
+ * 원인을 말하는 오류로 멈춘다 — 그대로 두면 `undefined.getState` TypeError 라 무엇이 빠졌는지 안 보인다.
+ * store 를 안 쓰는 하니스 (`__COMPOSITION_CATALOG__` 만 쓰는 것) 는 영향이 없다.
+ */
+const guardMissingStore = () => {
+  if (Object.getOwnPropertyDescriptor(window, "__composition_STORE__")) return;
+  window.__composition_STORE_MISSING__ = true;
+  Object.defineProperty(window, "__composition_STORE__", {
+    configurable: true,
+    get() {
+      throw new Error(
+        "__composition_STORE__ 없음 — ADR-248 에서 삭제된 store 다. context 를 createInstrumentedContext 로 열거나 " +
+          "addInitScript({ content: CATALOG_STORE_FACADE_SCRIPT }) 를 넣는다 (성능 lane 용 대역). " +
+          "그 밖의 검증은 window.__COMPOSITION_CATALOG__ 로 옮긴다.",
+      );
+    },
+  });
+};
 
 /** ready 대기 상한 — 하니스별로 조정하지 않는다 (ready 정의가 하나이므로). */
 export const READY_TIMEOUT_MS = 90_000;
@@ -471,6 +499,7 @@ export async function waitReady(
   await page.waitForFunction(READY_PREDICATE, requireFrameCapture, {
     timeout: READY_TIMEOUT_MS,
   });
+  await page.evaluate(guardMissingStore);
   if (waitFill)
     await page.waitForFunction(
       () => !window.__COMPOSITION_CATALOG__?.workspace?.fillPending,
