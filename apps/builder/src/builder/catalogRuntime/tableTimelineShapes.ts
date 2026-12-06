@@ -12,6 +12,8 @@ import {
 } from "../../../../../packages/shared/src/catalog/rule/ganttBarColors";
 import type { Shape, TokenRef } from "@composition/rendering";
 import { catalogRadiusPx } from "../../../../../packages/shared/src/catalog/rule/themeRadius";
+import { RESIZABLE_PILL } from "../../../../../packages/shared/src/catalog/document/resizableChrome";
+import { cssVarColor } from "../../../../../packages/shared/src/catalog/runtime/rulePaint";
 import type { CatalogRuleShapeInput } from "./rulePaint";
 import { tableTimelineScene } from "../../../../../packages/shared/src/catalog/runtime/tableTimelineScene";
 import { CATALOG_CELL_LINE_PROP } from "../../../../../packages/shared/src/catalog/runtime/tableCellMerge";
@@ -110,17 +112,25 @@ export function tableTimelineShapes(
             width: bounds.width,
             height: bounds.height + phase,
             gradient: {
-          type: "linear",
-          repeatVector: [
-            Math.sin(radians) * GANTT_OFF_DAY.period,
-            -Math.cos(radians) * GANTT_OFF_DAY.period,
-          ],
-          stops: [
-            { offset: 0, color: border, alpha: 0 },
-            { offset: stop, color: border, alpha: 0 },
-            { offset: stop, color: border, alpha: GANTT_OFF_DAY.stripeOpacity },
-            { offset: 1, color: border, alpha: GANTT_OFF_DAY.stripeOpacity },
-          ],
+              type: "linear",
+              repeatVector: [
+                Math.sin(radians) * GANTT_OFF_DAY.period,
+                -Math.cos(radians) * GANTT_OFF_DAY.period,
+              ],
+              stops: [
+                { offset: 0, color: border, alpha: 0 },
+                { offset: stop, color: border, alpha: 0 },
+                {
+                  offset: stop,
+                  color: border,
+                  alpha: GANTT_OFF_DAY.stripeOpacity,
+                },
+                {
+                  offset: 1,
+                  color: border,
+                  alpha: GANTT_OFF_DAY.stripeOpacity,
+                },
+              ],
             },
           },
         ],
@@ -416,5 +426,33 @@ export function tableTimelineShapes(
         color("{color.neutral-subdued}"),
       );
     }
+  // (2026-12-06 — the Gantt's 「Handle: Pill」: the list boundary's pill, mid-body, at its rest shape — the
+  //  DOM's `catalogGanttResizerSelectors`. Each body row draws its slice, after its cells: over the bars,
+  //  as the DOM's header layer.)
+  const handleX = input.paintProps?.ganttHandleX;
+  if (typeof handleX === "number" && bodyHeight > 0) {
+    const { thickness, length, color: pillColor } = RESIZABLE_PILL.states.rest;
+    const middle = bodyHeight / 2 - bodyY;
+    if (middle + length / 2 > 0 && middle - length / 2 < height)
+      shapes.push({
+        type: "container",
+        x: handleX - thickness,
+        y: 0,
+        width: thickness * 2,
+        height,
+        clip: true,
+        children: [
+          {
+            type: "roundRect",
+            x: thickness / 2,
+            y: middle - length / 2,
+            width: thickness,
+            height: length,
+            radius: thickness / 2,
+            fill: cssVarColor(pillColor, input.theme ?? "light") as string,
+          },
+        ],
+      } as Shape);
+  }
   return shapes;
 }

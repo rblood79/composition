@@ -1,4 +1,5 @@
 import type { ComponentRule } from "../../types/catalog-style.types";
+import { catalogGanttResizerSelectors } from "../document/resizableChrome";
 
 // ADR-334 — the Gantt root lays its parts out in a column (the old Gantt group template's layout,
 // moved to its type's rule). It paints nothing; its size reaches the Toolbar and the Table.
@@ -23,5 +24,11 @@ export const GANTT_RULE: ComponentRule = {
     archetype: "container",
     element: "div",
     containerStyles: ganttBox,
+    // (Its list boundary handle — Line · Pill, `handleVariant`: DOM interaction values, the Canvas
+    //  draws the pill's rest shape — `tableTimelineShapes.ts`.)
+    composition: {
+      delegation: [],
+      rootSelectors: catalogGanttResizerSelectors(),
+    },
   },
 };

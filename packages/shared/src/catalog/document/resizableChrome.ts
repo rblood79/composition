@@ -155,6 +155,92 @@ const chromeStyles: Record<string, Record<string, string>> = {
   },
 };
 
+/**
+ * A Gantt's list · time axis boundary (2026-12-06, 사용자 「Gantt 에도 Line | Pill」 — 「경계 전체」): RAC's
+ * `ColumnResizer` of the list (task) Column, in a box on the Gantt root over the whole boundary
+ * (`CatalogResizerOutside` — `.gantt-list-resizer`: left = the list's end edge, from the header's top
+ * to the Table's visible bottom, `--gantt-resizer-header` the header's height) — so the body's boundary
+ * resizes too, with RAC's own pointer · keys · width state (no handler of ours). Its grab area is on
+ * the list side (a bar's start handle sits at the time axis' left edge). `line`: the S2 line shows
+ * while hovered · pressed (2 px informative while dragging); `pill`: this module's pill on the boundary,
+ * mid-body (`data-handle-variant` on the Gantt root). The Gantt rule's `rootSelectors`.
+ */
+export function catalogGanttResizerSelectors(): Record<
+  string,
+  { styles: Record<string, string> }
+> {
+  const box = "& > .gantt-list-resizer";
+  const resizer = `${box} .react-aria-ColumnResizer`;
+  const pill = `&[data-handle-variant="pill"] > .gantt-list-resizer .react-aria-ColumnResizer`;
+  const pillState = (state: ResizableChromeState) => ({
+    transform: scale(state, "row"),
+    background: RESIZABLE_PILL.states[state].color,
+  });
+  const styles: Record<string, Record<string, string>> = {
+    "&": { position: "relative" },
+    // (Over the Table's header and pinned cells — `Table.css` z 1000 · 1001.)
+    [box]: {
+      position: "absolute",
+      width: "12px",
+      transform: "translateX(-100%)",
+      "z-index": "1002",
+    },
+    [resizer]: {
+      position: "absolute",
+      inset: "0",
+      background: "none",
+      border: "none",
+      outline: "none",
+      cursor: "col-resize",
+      "touch-action": "none",
+    },
+    [`${resizer}::before`]: {
+      content: '""',
+      position: "absolute",
+      top: "0",
+      "inset-inline-end": "0",
+      width: "1px",
+      height: "100%",
+      background: "var(--border-hover)",
+      opacity: "0",
+      "pointer-events": "none",
+    },
+    [`${resizer}:is([data-hovered], :active, [data-resizing])::before`]: {
+      opacity: "1",
+    },
+    [`${resizer}[data-resizing]::before`]: {
+      width: "2px",
+      background: "var(--informative)",
+    },
+    [`${resizer}[data-focus-visible]`]: {
+      outline: "var(--focus-ring-width) solid var(--focus-ring)",
+      "outline-offset": "var(--focus-ring-inset-offset)",
+    },
+    [`${pill}::before`]: {
+      "inset-inline-end": "auto",
+      left: "100%",
+      top: "calc(50% + var(--gantt-resizer-header, 0px) / 2)",
+      width: `${RESIZABLE_PILL.thickness}px`,
+      height: `${RESIZABLE_PILL.length}px`,
+      "border-radius": "999px",
+      opacity: "1",
+      ...pillState("rest"),
+    },
+    [`${pill}[data-hovered]::before`]: pillState("hover"),
+    // (Pressed from the pointerdown on — `:active`, before RAC's `data-resizing` at the first move.)
+    [`${pill}:is(:active, [data-resizing])::before`]: {
+      ...pillState("pressed"),
+      width: `${RESIZABLE_PILL.thickness}px`,
+    },
+  };
+  return Object.fromEntries(
+    Object.entries(styles).map(([selector, value]) => [
+      selector,
+      { styles: value },
+    ]),
+  );
+}
+
 export const RESIZABLE_CHROME_SELECTORS = Object.fromEntries(
   Object.entries(chromeStyles).map(([selector, styles]) => [
     selector,

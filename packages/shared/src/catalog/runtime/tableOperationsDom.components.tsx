@@ -7,8 +7,10 @@ import {
   useContext,
   useLayoutEffect,
   useRef,
+  useState,
   type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 
 import { Button } from "react-aria-components/Button";
 import { useLocale } from "react-aria-components/I18nProvider";
@@ -47,6 +49,60 @@ export function CatalogTableResizeTracks(): ReactNode {
     else table.style.removeProperty(CATALOG_RESIZED_TRACKS_VAR);
   }, [tracks]);
   return <span ref={probe} hidden />;
+}
+
+/**
+ * (2026-12-06 — a Gantt's list boundary handle) A Column's resizer out of the Table: in a box on the
+ * Gantt root, over the list Column's end edge from the header's top to the Table's visible bottom
+ * (`catalogGanttResizerSelectors` — `.gantt-list-resizer`). A portal keeps RAC's Column context (one
+ * `ColumnResizer` — its pointer · keys · width state). Not in the Column (its label's clip) nor in the
+ * virtualizer's boxes (RAC measures them by `scrollHeight` — a resizer there grows the Table).
+ */
+export function CatalogResizerOutside(props: {
+  readonly children: ReactNode;
+}): ReactNode {
+  const probe = useRef<HTMLSpanElement>(null);
+  const [host, setHost] = useState<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    const container = probe.current?.closest<HTMLElement>(
+      ".react-aria-ResizableTableContainer",
+    );
+    const gantt = container?.parentElement;
+    if (!gantt) return;
+    const box = document.createElement("div");
+    box.className = "gantt-list-resizer";
+    gantt.append(box);
+    setHost(box);
+    return () => box.remove();
+  }, []);
+  // (Its place: every render — a resize re-renders the Column — and when the Table's box changes.)
+  useLayoutEffect(() => {
+    const column = probe.current?.closest<HTMLElement>('[role="columnheader"]');
+    const container = column?.closest<HTMLElement>(
+      ".react-aria-ResizableTableContainer",
+    );
+    const gantt = container?.parentElement;
+    if (!host || !column || !container || !gantt) return;
+    const place = () => {
+      const g = gantt.getBoundingClientRect();
+      const c = column.getBoundingClientRect();
+      const t = container.getBoundingClientRect();
+      host.style.left = `${c.right - g.left}px`;
+      host.style.top = `${c.top - g.top}px`;
+      host.style.height = `${t.top + container.clientTop + container.clientHeight - c.top}px`;
+      host.style.setProperty("--gantt-resizer-header", `${c.height}px`);
+    };
+    place();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(place);
+    observer.observe(container);
+    observer.observe(column);
+    return () => observer.disconnect();
+  });
+  return [
+    createElement("span", { key: "probe", ref: probe, hidden: true }),
+    host ? createPortal(props.children, host, "resizer") : null,
+  ];
 }
 
 /**

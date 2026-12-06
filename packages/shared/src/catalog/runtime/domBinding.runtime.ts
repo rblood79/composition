@@ -3837,6 +3837,10 @@ function ruleDom(
           // (ADR-315 Phase 2 — this Column's place in a sort of several: its order mark.)
           sortEntry: columnSortEntry(root, node, operationsTable, context),
           resizable: node.props.allowsResizing === true,
+          // (2026-12-06 — a Gantt's list: its resizer goes down the whole Table — `rule/gantt.ts`.)
+          resizerOutside:
+            node.props.allowsResizing === true &&
+            typeof operationsTable.props.catalogTimelineSource === "string",
           // (ADR-315 Phase 4 — S2 `isMenu`, the resolver's: the same value the rule's `is-menu`
           //  block and the Table's end line read.)
           menu: node.props[CATALOG_COLUMN_MENU_PROP] === true,
@@ -4330,6 +4334,10 @@ function ruleDom(
     // (S2 InlineAlert `fillStyle` — the generated `[data-fill-style]` blocks.)
     if (typeof node.props.fillStyle === "string")
       dataAttrs["data-fill-style"] = String(node.props.fillStyle);
+    // (2026-12-06 — a Gantt's list boundary handle, Line · Pill: its rule's `rootSelectors`.)
+    if (type === "Gantt")
+      dataAttrs["data-handle-variant"] =
+        node.props.handleVariant === "pill" ? "pill" : "line";
     // S2 `Image` (2026-11-18 — every Image, not only a Card preview's): a box around its `img`. Outside
     // an S2 Card's preview the box carries the placeholder — the Image rule's rest paint, S2 wrapper
     // `gray-100`, the Canvas box's; the rule has no generated sheet, so it goes inline under an

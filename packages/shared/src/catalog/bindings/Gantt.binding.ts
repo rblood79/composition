@@ -120,6 +120,19 @@ export const ganttBinding: PrimitiveBinding = {
         section: "appearance",
         min: 120,
       },
+      // (2026-12-06, 사용자 「Gantt 에도 Line | Pill」 — the list · time axis boundary's handle, the
+      //  Resizable Group's 「Handle: Line | Pill」: the whole boundary resizes the list (RAC's
+      //  `ColumnResizer` down the Table — `rule/gantt.ts`), a pill marks its middle. Labels = i18n keys.)
+      handleVariant: {
+        kind: "enum",
+        label: "Handle style",
+        section: "appearance",
+        default: "line",
+        options: [
+          { value: "line", label: "Line handle" },
+          { value: "pill", label: "Pill" },
+        ],
+      },
       size: {
         kind: "size",
         label: "Size",

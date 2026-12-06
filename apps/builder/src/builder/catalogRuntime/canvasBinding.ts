@@ -1162,7 +1162,7 @@ function ganttBodyPlace(
   node: CatalogConsumerNode,
 ): { bodyY: number; bodyHeight: number } | undefined {
   let y = 0;
-  for (let at: CatalogConsumerNode | undefined = node; at; ) {
+  for (let at: CatalogConsumerNode | undefined = node; at;) {
     const parent = root.canvasInputs.get(at.parentId);
     const box = root.getGeometry([at.id]).get(at.id);
     if (!parent || !box) return undefined;
@@ -1174,6 +1174,57 @@ function ganttBodyPlace(
     at = parent;
   }
   return undefined;
+}
+
+/**
+ * A Gantt body part's list boundary handle (2026-12-06 — the Gantt root's 「Handle: Pill」): where the
+ * list (the resizable task Column) ends, from the part's left — the DOM's pill on that boundary,
+ * mid-body (`catalogGanttResizerSelectors`); the part draws its row's slice (`tableTimelineShapes.ts`).
+ * None for a Line or a header part.
+ */
+function ganttHandlePlace(
+  root: CatalogCompositionRoot,
+  node: CatalogConsumerNode,
+  table: CatalogConsumerNode | undefined,
+): { ganttHandleX: number } | undefined {
+  // (The Gantt root's choice rides on its Table's view — `tableTimelineView` — so a change of it
+  //  draws the cells again, as the other view values do.)
+  const view = table?.props.catalogTimelineView;
+  if (
+    !table ||
+    typeof view !== "string" ||
+    !view.includes('"handleVariant":"pill"')
+  )
+    return undefined;
+  const left = (id: string): number | undefined => {
+    let x = 0;
+    for (let at = root.canvasInputs.get(id); at;) {
+      const box = root.getGeometry([at.id]).get(at.id);
+      if (!box) return undefined;
+      x += box.x;
+      if (at.id === table.id) return x;
+      at = root.canvasInputs.get(at.parentId);
+    }
+    return undefined;
+  };
+  const header = table.children
+    .map((id) => root.canvasInputs.get(id))
+    .find((child) => child && root.typeOf(child) === "TableHeader");
+  const column = header?.children
+    .map((id) => root.canvasInputs.get(id))
+    .find(
+      (child) =>
+        child &&
+        !child.hidden &&
+        root.typeOf(child) === "Column" &&
+        child.props.allowsResizing === true,
+    );
+  const columnBox = column && root.getGeometry([column.id]).get(column.id);
+  const columnLeft = column && left(column.id);
+  const partLeft = left(node.id);
+  if (!columnBox || columnLeft === undefined || partLeft === undefined)
+    return undefined;
+  return { ganttHandleX: columnLeft + columnBox.width - partLeft };
 }
 
 /** The rule executor's input for a rule-backed node. */
@@ -1213,14 +1264,18 @@ function ruleShapeInput(
     node: shapeNode,
     ...(segments ? { paintProps: segments } : {}),
     ...(isGanttPart(node.props)
-      ? {
-          paintProps: {
-            table: timelineOwner(node, (id) => root.canvasInputs.get(id))
-              ?.props,
-            locale: root.environmentLocale,
-            ...ganttBodyPlace(root, node),
-          },
-        }
+      ? (() => {
+          const table = timelineOwner(node, (id) => root.canvasInputs.get(id));
+          const body = ganttBodyPlace(root, node);
+          return {
+            paintProps: {
+              table: table?.props,
+              locale: root.environmentLocale,
+              ...body,
+              ...(body ? ganttHandlePlace(root, node, table) : {}),
+            },
+          };
+        })()
       : {}),
     rect,
     rule,

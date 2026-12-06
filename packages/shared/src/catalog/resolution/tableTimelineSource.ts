@@ -47,6 +47,8 @@ export interface TimelineTableSource {
   hidden?: import("../runtime/tableState").GanttFeature[];
   barLabel?: "inside" | "outside" | "auto";
   timelineLines?: "vertical" | "both" | "none";
+  /** 2026-12-06 — the list boundary's handle (the Gantt root's 「Handle: Line | Pill」). */
+  handleVariant?: "line" | "pill";
   moves?: GanttRowMove[];
   overlapPolicy?: "allow" | "clamp" | "reject";
   holidays?: CatalogUnavailableDate[];
@@ -146,9 +148,7 @@ function ganttNonWorkingDays(value: unknown): {
   if (!catalogUnavailableDatesFit(value)) return { holidays: [] };
   return {
     holidays: [...(value.dates ?? [])],
-    ...(value.weekdays?.length
-      ? { nonWorkingDays: [...value.weekdays] }
-      : {}),
+    ...(value.weekdays?.length ? { nonWorkingDays: [...value.weekdays] } : {}),
   };
 }
 
@@ -171,6 +171,7 @@ export type TimelineAxisView = Pick<
   | "zoom"
   | "barLabel"
   | "timelineLines"
+  | "handleVariant"
   | "hidden"
   | "moves"
 >;
@@ -274,6 +275,9 @@ export function tableTimelineView(
     timelineLines:
       state?.timelineLines ??
       ganttEnum(axis.timelineLines, GANTT_TIMELINE_LINES),
+    ...(axis.handleVariant === "pill"
+      ? { handleVariant: "pill" as const }
+      : {}),
     hidden: state?.hidden ?? ganttHidden(axis.hiddenFeatures),
     moves: state?.moves,
   };

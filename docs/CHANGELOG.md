@@ -7,6 +7,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [Gantt 목록 경계 손잡이 — Line | Pill · 경계 전체에서 끌기] - 2026-12-06
+
+### Added
+
+- **Gantt 의 Design 패널에 「Handle: Line | Pill」 (`handleVariant`) — 목록 (Task) 과 시간축 경계 손잡이 모양** (사용자 「Gantt 에도 Line | Pill」 · 「경계 전체」): 전에는 머리글 칸 끝 12px 에서만 끌 수 있었고 평소엔 보이지 않았다 (S2 Table 열 크기 조절 — 머리글 hover 때만 선). 이제 경계 전체 (머리글 위 ~ 표의 보이는 아래) 를 잡아 끈다. Line 은 hover · 누름 때 선 (끌기 중 2px informative), Pill 은 경계의 본문 가운데 막대 — 휴지 4 × 24 gray-400 · hover 4 × 40 · 누르는 순간 6 × 48 accent (Resizable 과 같은 값, `resizableChrome.ts` `RESIZABLE_PILL`).
+  - 손잡이는 RAC `ColumnResizer` 하나 그대로다 (포인터 · 키 · 너비 상태 `columnWidths` · 「Remember state」) — 새 포인터 코드 · D1 예외 추가 없음. 목록 Column 의 글자 잘림 (`overflow: hidden`) 과 가상 표의 크기 측정 (`scrollHeight` — 안에 두면 표가 커졌다) 밖에 두려고 React portal 로 Gantt 루트의 상자 (`.gantt-list-resizer`, `tableOperationsDom.components.tsx` `CatalogResizerOutside`) 에 그린다 — 위치 · 높이는 목록 Column 과 표 상자에서 잰다. 잡는 영역은 목록 쪽 12px (경계 바로 오른쪽은 막대 시작 손잡이).
+  - 모양 선택자는 `catalogGanttResizerSelectors` 가 만들어 Gantt rule 의 `rootSelectors` → 생성 `Gantt.css` (Gantt 요소의 `data-handle-variant` — 규칙 Do 의 실행 값 포함). Canvas 는 Table 의 시간축 view (`tableTimelineView` 의 `handleVariant` — 바꾸면 셀이 다시 그려진다) 를 읽어 시간축 본문 셀이 경계 pill 휴지 모양을 본문 가운데에 자기 행 높이만큼 그린다 (`canvasBinding.ts` `ganttHandlePlace` · `tableTimelineShapes.ts`).
+  - 테스트: `ganttHandleVariant` (Preview `data-handle-variant` · 경계 상자의 resizer 하나, 시간축 view · Canvas 본문 셀 pill, 생성 시트 — 구현을 되돌리면 2 FAIL). live (`gantt-handle-variant-live.mjs` Chrome · WebKit 각 6/6): Pill 휴지 4 × 24 · resizer 가 경계 전체 · 본문 hover 4 × 40 · 누름 6 × 48 accent · 본문 끌기 +40, 경계 오른쪽 3px 은 시간축, 키보드 (Enter → → Enter) +20, Line 쉴 때 숨김 · hover 표시 · 본문 끌기 +30, 표 높이 그대로, 페이지 오류 0. Canvas 도 Pill 로 바꾼 즉시 본문 가운데 경계에 막대.
+
 ## [Resizable 손잡이 — Handle 에 남은 pill · grip 이 Group 의 Line 을 가리지 않음] - 2026-12-06
 
 ### Fixed

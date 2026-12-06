@@ -15,6 +15,7 @@ import type {
 } from "./tableColumnMenu";
 import type { CatalogTableColumnFilter } from "./tableState";
 import {
+  CatalogResizerOutside,
   CatalogSortIndicator,
   CatalogTablePinMeasure,
   CatalogTableResizeTracks,
@@ -120,6 +121,8 @@ export function catalogColumnChildren(
       readonly direction: "ascending" | "descending";
     };
     readonly resizable: boolean;
+    /** 2026-12-06 — its resizer outside the Column's clip, down the whole Table (a Gantt's list). */
+    readonly resizerOutside?: boolean;
     /** ADR-315 Phase 4 — S2 `isMenu` (`catalogColumnHasMenu`): its content is the menu Button. */
     readonly menu: boolean;
     /** ADR-315 Phase 4 — the session's menu items and their run (`CatalogColumnMenu`). */
@@ -183,15 +186,23 @@ export function catalogColumnChildren(
         : sorted,
       // (S2: the resizer in a `div` RAC's focus skips — `data-react-aria-prevent-focus`.)
       options.resizable
-        ? createElement(
-            "div",
-            { key: "resizer", "data-react-aria-prevent-focus": "true" },
-            // (S2 marks the resizer too; RAC's `ColumnResizerProps` do not type data attributes.)
-            createElement(ColumnResizer, {
-              ...({ "data-react-aria-prevent-focus": "true" } as object),
-              "aria-label": "Resize column",
-            }),
-          )
+        ? (() => {
+            const resizer = createElement(
+              "div",
+              { key: "resizer", "data-react-aria-prevent-focus": "true" },
+              // (S2 marks the resizer too; RAC's `ColumnResizerProps` do not type data attributes.)
+              createElement(ColumnResizer, {
+                ...({ "data-react-aria-prevent-focus": "true" } as object),
+                "aria-label": "Resize column",
+              }),
+            );
+            return options.resizerOutside
+              ? createElement(CatalogResizerOutside, {
+                  key: "resizer",
+                  children: resizer,
+                })
+              : resizer;
+          })()
         : null,
       options.writesTracks
         ? createElement(CatalogTableResizeTracks, { key: "tracks" })
