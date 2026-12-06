@@ -1,13 +1,12 @@
 import { DEFAULT_SANS_STACK } from "@composition/rendering/primitives/spectrumFonts";
-import { radius } from "@composition/rendering/primitives/radius";
 
 /** Gantt 시간축 열의 CSS px 치수. DOM과 Skia가 같은 열·행 안에서 사용한다.
  *  막대 · 요약선 · 눈금 글자는 ReUI Gantt 블록 (reui.io/blocks/application/gantt — 2026-12-03 실측:
  *  막대 20px · 이름 12px/500 · 밖 이름 간격 8px · 요약선 6px + 끝 표시 2×12 · 눈금 12px/400) 을 따른다.
- *  모서리는 ReUI 6px 대신 저장소 radius 단계 `sm` (4px). */
+ *  모서리는 ReUI 6px 대신 테마 Radius 의 `sm` 단 (기본 4px — `themeRadius.ts`). */
 export const GANTT_METRICS = {
   taskHeight: 20,
-  taskRadius: radius.sm,
+  taskRadius: "sm",
   labelFont: 12,
   labelWeight: 500,
   labelInset: 5,

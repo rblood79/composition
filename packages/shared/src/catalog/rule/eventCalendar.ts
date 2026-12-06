@@ -6,6 +6,7 @@ import {
   EVENT_CALENDAR_OFF_DAY_OPACITY,
   eventCalendarLayout,
 } from "./eventCalendarMetrics";
+import { catalogRadiusVar } from "./themeRadius";
 
 const container = { archetype: "container", element: "div" } as const;
 const calendarBox = { display: "flex", flexDirection: "column", gap: "var(--spacing-sm)" };
@@ -43,7 +44,7 @@ const headText = {
 const chipPaint = {
   "box-sizing": "border-box",
   padding: `0 ${chip.pad}px`,
-  "border-radius": `${chip.radius}px`,
+  "border-radius": catalogRadiusVar(chip.radius),
   background: mix("var(--schedule-color, var(--accent))", chip.tint),
   ...clipped,
 };

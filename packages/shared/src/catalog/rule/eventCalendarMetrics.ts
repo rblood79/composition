@@ -1,4 +1,3 @@
-import { radius } from "@composition/rendering/primitives/radius";
 
 /** 월 셀과 일정 목록의 글자 행 높이. DOM과 Canvas가 같은 크기 단계를 읽는다. */
 export const EVENT_CALENDAR_METRICS = {
@@ -8,11 +7,12 @@ export const EVENT_CALENDAR_METRICS = {
 } as const;
 
 /**
- * 일정 chip 의 고정 값 — Gantt 작업 막대와 같은 모양 (일정 색의 옅은 칠 · radius `sm` · 이름 500).
+ * 일정 chip 의 고정 값 — Gantt 작업 막대와 같은 모양 (일정 색의 옅은 칠 · 테마 Radius `sm` · 이름 500).
  * DOM (rule `rootSelectors` · inline) 과 Canvas (`eventCalendarShapes`) 가 같이 읽는다.
  */
 export const EVENT_CALENDAR_CHIP = {
-  radius: radius.sm,
+  /** 테마 Radius 의 단 (`themeRadius.ts` — DOM 변수 · Canvas 설치값). */
+  radius: "sm",
   /** 일정 색 위 칠의 불투명도 — `GANTT_BAR_OPACITY.base` 와 같다 (모델 테스트가 대조). */
   tint: 0.2,
   /** chip 안 좌우 여백 · 제목과 시각 사이. */

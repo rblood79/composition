@@ -11,6 +11,7 @@ import {
   GANTT_HOUR_TICK_WIDTH,
   GANTT_METRICS,
 } from "../../../../packages/shared/src/catalog/rule/tableTimeline";
+import { catalogRadiusPx } from "../../../../packages/shared/src/catalog/rule/themeRadius";
 import { ganttDayTrackWidth } from "../../../../packages/shared/src/catalog/runtime/tableTimelineDates";
 import { tableTimelineScene } from "../../../../packages/shared/src/catalog/runtime/tableTimelineScene";
 import {
@@ -552,7 +553,7 @@ describe("ADR-323 G6 Gantt 시간축", () => {
               const corner =
                 key === "group"
                   ? GANTT_METRICS.summaryHeight / 2
-                  : GANTT_METRICS.taskRadius;
+                  : catalogRadiusPx(GANTT_METRICS.taskRadius);
               expect(shape.radius).toBe(corner);
               expect(getComputedStyle(el).borderRadius).toBe(corner + "px");
             }

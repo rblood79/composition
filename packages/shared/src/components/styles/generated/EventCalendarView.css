@@ -136,7 +136,7 @@
     cursor: pointer;
     box-sizing: border-box;
     padding: 0 5px;
-    border-radius: 4px;
+    border-radius: var(--catalog-token-radius-sm);
     background: color-mix(in srgb, var(--schedule-color, var(--accent)) 20%, transparent);
     overflow: hidden;
     white-space: nowrap;
@@ -232,7 +232,7 @@
     align-items: center;
     box-sizing: border-box;
     padding: 0 5px;
-    border-radius: 4px;
+    border-radius: var(--catalog-token-radius-sm);
     background: color-mix(in srgb, var(--schedule-color, var(--accent)) 20%, transparent);
     overflow: hidden;
     white-space: nowrap;

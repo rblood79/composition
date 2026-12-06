@@ -23,6 +23,7 @@ import {
   type StepState,
 } from "../../../../../packages/shared/src/catalog/rule/stepList";
 import { catalogStepLineHeight } from "../../../../../packages/shared/src/catalog/runtime/stepList";
+import { catalogRadiusPx } from "../../../../../packages/shared/src/catalog/rule/themeRadius";
 import {
   catalogTimelineChromeColors,
   catalogTimelineChromeRects,
@@ -576,7 +577,7 @@ export function catalogResizableHandleShapes(
       {
         type: "roundRect",
         ...box,
-        radius: RESIZABLE_GRIP.radius,
+        radius: catalogRadiusPx(RESIZABLE_GRIP.radius),
         fill: cssVarColor(RESIZABLE_GRIP.color, theme) as string,
       } as Shape,
       {

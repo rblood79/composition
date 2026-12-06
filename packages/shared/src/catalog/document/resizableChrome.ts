@@ -1,3 +1,4 @@
+import { catalogRadiusVar } from "../rule/themeRadius";
 /**
  * ADR-318 Phase 4 — a Resizable Handle's pill and grip (사용자 결정 7, 2026-11-26: one pill). The DOM
  * (the Handle rule's `rootSelectors` — the pill is its `::before`, the grip its child `span`) and the
@@ -30,7 +31,8 @@ export const RESIZABLE_GRIP = {
   /** Across × along the line (a horizontal Group's line is vertical: 12 wide, 16 tall). */
   across: 12,
   along: 16,
-  radius: 4,
+  /** 테마 Radius 의 단 (`themeRadius.ts` — DOM 변수 · Canvas 설치값). */
+  radius: "sm",
   color: "var(--border)",
   glyphSize: 10,
   glyphColor: "var(--neutral-content)",
@@ -133,7 +135,7 @@ const chromeStyles: Record<string, Record<string, string>> = {
     display: "flex",
     "align-items": "center",
     "justify-content": "center",
-    "border-radius": `${RESIZABLE_GRIP.radius}px`,
+    "border-radius": catalogRadiusVar(RESIZABLE_GRIP.radius),
     background: RESIZABLE_GRIP.color,
     color: RESIZABLE_GRIP.glyphColor,
     "pointer-events": "none",

@@ -18,6 +18,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - 다시 잠가도 (`lockOrigins` — 고치지 않은 사본은 library 로, 놓은 노드의 주소도 같이) 잠금 해제 중 저장한 프로젝트를 다시 열어도 놓은 내용은 그대로다.
   - 테스트: `unlockedOriginSlotOwnership` (팔레트 전체 잠금 · 해제 소유 · 글자 비교 en · ko, 고친 원본 제목 복사, 다시 잠그기 · 다시 열기, 잠그기 · 풀기에 보이는 글자 불변 · 사이트 언어 따라감 ko·ko · en→ko · ko→en · zh-Hant-TW→fr-CA, 영어 사본을 한국어 표본 글자로 고친 편집이 다시 잠가도 남음, 한국어 사이트에서 적은 영어 표본 글자가 그대로 보이고 다시 잠가도 남음 · 패널 출처, 복제 · 복사 · 분리가 한국어 글자를 옮김) · `adr296Component` 「an unlocked origin's file writes the library's texts」 · `phase4ePalette` 「a Gantt placed while the Library is unlocked owns the origin's rows」 (원복 RED: slot 3 · 언어 4 · 비워 두기 · 복제 · Code 보기 · 분리 각 1). live (Chrome, `unlocked-origin-slots-live.mjs` 10/10): 잠금 해제 중 놓은 Card · Tabs · Select · Menu · Gantt 의 소유 slot (3 · 1 · 1 · 1 · 9), 고친 원본 제목이 놓은 Card 에 복사, 놓은 Card 제목을 고쳐도 원본 · 다른 Card 는 그대로, Canvas 글자 · Gantt 표본이 놓은 날 (12-06) 부터, Publish 에 두 Card 제목 · 탭 · Gantt 행, 다시 잠근 뒤 소유 slot 수 그대로 · 사라진 노드를 가리키는 주소 0, 한국어 사이트에서 잠금 · 해제 중 놓은 Timeline · StepList · Gantt 글자 동일 · 사본이 「주문 접수」로 보임 · 놓은 Timeline 이 잠금 · 해제 · 다시 잠금에서 같은 글자 · 다시 잠그면 사본 제거, Library 페이지에서 사본 라벨이 비어 있고 「주문 접수」로 보임 · 복제본에 「주문 접수」가 적힘 · 「Order placed」를 적으면 Canvas 가 그 글자를 그리고 다시 잠가도 남음 · Reset 하면 다시 「주문 접수」 · 다시 잠그면 사본 제거 · 사본의 첫 TimelineItem 을 분리해도 제목 · 안쪽 글자가 「주문 접수」 그대로 (`Event` 0), 페이지 오류 0.
 
+## [EventCalendar 일정 칩 · Resizable 손잡이 · Gantt 막대 모서리가 테마 Radius 를 따름] - 2026-12-06
+
+### Changed
+
+- **EventCalendar 일정 칩 · ResizableHandle 손잡이 (`withHandle`) · Gantt 작업 막대의 모서리 = 테마 Radius 의 `sm` 단** (사용자 결정): 전에는 4px 고정이라 테마 Radius 를 바꿔도 그대로였다. 기본 테마에서는 같은 4px, Radius lg 에서 6px 이다. S2 에 대응 부품이 없는 그리기 모서리라 Slider 굵은 트랙처럼 `sm` 단에 둔다.
+  - 한 곳 (`rule/themeRadius.ts`) 에서 DOM 은 `var(--catalog-token-radius-sm)` (생성 시트 · Gantt 막대 inline), Canvas 는 설치된 테마의 `{radius.sm}` px 를 읽는다 — 세 metrics 상수 (`EVENT_CALENDAR_CHIP.radius` · `RESIZABLE_GRIP.radius` · `GANTT_METRICS.taskRadius`) 는 px 대신 단 이름이다.
+  - 테스트: `themeRadiusSmCorners` (Canvas 값 = 테마 sm · 생성 시트 · Canvas 손잡이 lg 6 — 원복 RED 2) · `componentRulesTable.static` (radius `4px` 리터럴 0). live (Chrome, `d3-theme-radius-sm-live.mjs` 4/4): 놓은 EventCalendar · Gantt · Resizable (grip) 의 실제 record 로 Canvas shape 함수 (`eventCalendarShapes` · `tableTimelineShapes` 의 작업 막대 · `catalogResizableHandleShapes`) 와 Preview 계산값을 잼 — 기본 테마에서 모두 4, 테마 Radius lg 에서 Canvas 6 · Preview 6px, 페이지 오류 0 (`tableTimelineShapes.ts` 만 되돌리면 Gantt 막대가 FAIL).
+
 ## [좁은 Canvas 의 가로 SelectBox · Link hover 밑줄 · Toast 닫기 · Tag 지우기 버튼을 S2 로] - 2026-12-06
 
 ### Fixed

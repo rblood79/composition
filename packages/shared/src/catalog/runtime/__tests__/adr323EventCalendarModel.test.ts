@@ -10,7 +10,7 @@ import {
   EVENT_CALENDAR_OFF_DAY_OPACITY,
 } from "../../rule/eventCalendarMetrics";
 import { GANTT_BAR_OPACITY } from "../../rule/ganttBarColors";
-import { GANTT_OFF_DAY } from "../../rule/tableTimeline";
+import { GANTT_METRICS, GANTT_OFF_DAY } from "../../rule/tableTimeline";
 import {
   catalogEventCalendarDayEvents,
   catalogEventCalendarStep,
@@ -300,7 +300,7 @@ describe("시간 격자의 시각 눈금", () => {
 describe("일정 chip = Gantt 작업 막대의 칠", () => {
   it("칠 · 모서리 단계 · 주말 바탕", () => {
     expect(EVENT_CALENDAR_CHIP.tint).toBe(GANTT_BAR_OPACITY.base);
-    expect(EVENT_CALENDAR_CHIP.radius).toBe(4);
+    expect(EVENT_CALENDAR_CHIP.radius).toBe(GANTT_METRICS.taskRadius);
     expect(EVENT_CALENDAR_OFF_DAY_OPACITY).toBe(GANTT_OFF_DAY.bodyOpacity);
   });
 });

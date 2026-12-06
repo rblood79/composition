@@ -13,6 +13,7 @@ import {
   GANTT_METRICS as metrics,
   GANTT_TODAY,
 } from "../rule/tableTimeline";
+import { catalogRadiusVar } from "../rule/themeRadius";
 import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip";
 import { Button } from "react-aria-components/Button";
 import {
@@ -669,7 +670,7 @@ function barStyle(bar: GanttBar): CSSProperties {
       bar.kind === "summary"
         ? metrics.summaryHeight / 2
         : bar.kind === "task"
-          ? metrics.taskRadius
+          ? catalogRadiusVar(metrics.taskRadius)
           : 0,
   };
 }
@@ -677,7 +678,7 @@ function barStyle(bar: GanttBar): CSSProperties {
 /** The fill follows the bar's corners: both ends once it is full (ReUI clips it to the bar). */
 function progressStyle(bar: GanttBar): CSSProperties {
   const full = bar.progressWidth >= bar.width;
-  const r = metrics.taskRadius;
+  const r = catalogRadiusVar(metrics.taskRadius);
   return {
     position: "absolute",
     pointerEvents: "none",
@@ -687,7 +688,7 @@ function progressStyle(bar: GanttBar): CSSProperties {
     boxSizing: "border-box",
     width: percent(bar.progressWidth / (bar.width || 1)),
     backgroundColor: barTint(bar, "progress"),
-    borderRadius: full ? r : `${r}px 0 0 ${r}px`,
+    borderRadius: full ? r : `${r} 0 0 ${r}`,
     borderInlineEnd:
       !full && bar.progressWidth > 0
         ? `1px solid ${barTint(bar, "progressEdge")}`

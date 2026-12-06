@@ -17,6 +17,7 @@ import {
   eventCalendarBlockText,
 } from "../../../../../packages/shared/src/catalog/rule/eventCalendarMetrics";
 import { scheduleEventColor } from "../../../../../packages/shared/src/catalog/rule/eventCalendarColors";
+import { catalogRadiusPx } from "../../../../../packages/shared/src/catalog/rule/themeRadius";
 import type { CatalogRuleShapeInput } from "./rulePaint";
 
 interface TextOptions {
@@ -112,8 +113,9 @@ export function eventCalendarShapes(
     after = false,
   ) {
     if (y >= height || w <= 0) return;
-    const start = before ? 0 : chip.radius;
-    const end = after ? 0 : chip.radius;
+    const corner = catalogRadiusPx(chip.radius);
+    const start = before ? 0 : corner;
+    const end = after ? 0 : corner;
     shapes.push({
       type: "roundRect",
       x,

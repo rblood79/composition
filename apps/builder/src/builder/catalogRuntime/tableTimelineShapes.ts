@@ -11,6 +11,7 @@ import {
   GANTT_BAR_OPACITY,
 } from "../../../../../packages/shared/src/catalog/rule/ganttBarColors";
 import type { Shape, TokenRef } from "@composition/rendering";
+import { catalogRadiusPx } from "../../../../../packages/shared/src/catalog/rule/themeRadius";
 import type { CatalogRuleShapeInput } from "./rulePaint";
 import { tableTimelineScene } from "../../../../../packages/shared/src/catalog/runtime/tableTimelineScene";
 import { CATALOG_CELL_LINE_PROP } from "../../../../../packages/shared/src/catalog/runtime/tableCellMerge";
@@ -307,7 +308,9 @@ export function tableTimelineShapes(
       const w = bar.width * width,
         top = center - h / 2,
         done = bar.progressWidth * width;
-      const corner = summary ? metrics.summaryHeight / 2 : metrics.taskRadius;
+      const corner = summary
+        ? metrics.summaryHeight / 2
+        : catalogRadiusPx(metrics.taskRadius);
       const round = (
         left: number,
         y: number,

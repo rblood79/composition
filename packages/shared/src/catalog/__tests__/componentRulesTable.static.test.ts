@@ -803,7 +803,10 @@ describe("control 모서리 = 토큰 (테마 Radius 배율)", () => {
     expect(corners).toEqual([undefined, undefined, undefined]);
     const variants = (
       COMPONENT_RULES_TABLE.Button as unknown as {
-        containerVariants: Record<string, Record<string, { styles: Record<string, string> }>>;
+        containerVariants: Record<
+          string,
+          Record<string, { styles: Record<string, string> }>
+        >;
       }
     ).containerVariants["field-button"]!;
     for (const size of ["S", "M", "L", "XL"] as const)
@@ -817,7 +820,9 @@ describe("control 모서리 = 토큰 (테마 Radius 배율)", () => {
     expect(
       stringLiterals().find(
         (l) =>
-          l.component === "SegmentedControlItem" && l.path.endsWith("& .react-aria-SelectionIndicator.styles") && l.key === "border-radius",
+          l.component === "SegmentedControlItem" &&
+          l.path.endsWith("& .react-aria-SelectionIndicator.styles") &&
+          l.key === "border-radius",
       )?.value,
     ).toBe("var(--radius-lg)");
   });
@@ -879,8 +884,7 @@ const DEFINITION_LAYOUT =
   "camelCase containerStyles — library 정의 layout 이 px 만 받는다 (`library.definition.layout.*`)";
 
 const SPACING_LITERAL_ALLOWED: Readonly<Record<string, string>> = {
-  Form:
-    "S2 와 일부러 다르게 둔 값 — field 사이 12 · 16 · 20 · 24 (S2 `Form.tsx` rowGap 16 · 20 · 24 · 32 · 40). 사용자 결정 2026-12-05 「지금 값 유지」",
+  Form: "S2 와 일부러 다르게 둔 값 — field 사이 12 · 16 · 20 · 24 (S2 `Form.tsx` rowGap 16 · 20 · 24 · 32 · 40). 사용자 결정 2026-12-05 「지금 값 유지」",
   SideNav:
     "구획 margin-top 24 — Canvas 가 이 글자를 px 로 읽는다 (`runtime/sideNav.ts` SideNavSection 자리)",
   TabPanel: DEFINITION_LAYOUT,
@@ -892,19 +896,31 @@ const SPACING_LITERAL_ALLOWED: Readonly<Record<string, string>> = {
 describe("D3 문자열 리터럴 — 기존 토큰 · 변수가 있는 px 는 그 이름으로", () => {
   const all = stringLiterals();
 
-  it("radius `4px` 은 S2 대응이 없는 자리뿐 — S2 `'sm'` 자리는 `var(--radius-sm)` (테마 Radius 배율 — Slider 굵은 트랙 · 끌기 손잡이)", () => {
-    // (S2 에 없는 컴포넌트의 모양 — ResizableHandle grip 은 reui, EventCalendar 일정 칩은 Gantt 막대와 같은
-    //  모양 (`eventCalendarMetrics.ts`). 테마 Radius 를 따를지는 Gantt 막대와 함께 정한다.)
+  it("radius `4px` 0 — S2 `'sm'` 자리 · S2 대응 없는 그리기 모서리 모두 테마 Radius 의 sm (Slider 굵은 트랙 · 끌기 손잡이 · 일정 칩 · Resizable 손잡이)", () => {
+    // (S2 에 없는 모양 — ResizableHandle grip (reui) · EventCalendar 일정 칩 (Gantt 막대와 같은 모양) 도 테마
+    //  Radius 를 따른다: 사용자 결정 2026-12-06, Gantt 막대와 함께 — `themeRadius.ts`.)
     expect(
       all
-        .filter((l) => /radius/i.test(`${l.path}.${l.key}`) && l.value === "4px")
-        .map((l) => `${l.component} ${l.path}.${l.key}`)
-        .sort(),
-    ).toEqual([
-      "EventCalendarView structure.composition.rootSelectors.& .schedule-band.styles.border-radius",
-      "EventCalendarView structure.composition.rootSelectors.& .schedule-time-event.styles.border-radius",
-      "ResizableHandle structure.composition.rootSelectors.& > .resizable-grip.styles.border-radius",
-    ]);
+        .filter(
+          (l) => /radius/i.test(`${l.path}.${l.key}`) && l.value === "4px",
+        )
+        .map((l) => `${l.component} ${l.path}.${l.key}`),
+    ).toEqual([]);
+    expect(
+      all
+        .filter(
+          (l) =>
+            /radius/i.test(`${l.path}.${l.key}`) &&
+            l.value === "var(--catalog-token-radius-sm)",
+        )
+        .map((l) => `${l.component} ${l.path}.${l.key}`),
+    ).toEqual(
+      expect.arrayContaining([
+        "EventCalendarView structure.composition.rootSelectors.& .schedule-band.styles.border-radius",
+        "EventCalendarView structure.composition.rootSelectors.& .schedule-time-event.styles.border-radius",
+        "ResizableHandle structure.composition.rootSelectors.& > .resizable-grip.styles.border-radius",
+      ]),
+    );
     expect(CATALOG_SLIDER_THICK_TRACK.radius).toBe("var(--radius-sm)");
   });
 
@@ -936,7 +952,8 @@ describe("D3 문자열 리터럴 — 기존 토큰 · 변수가 있는 px 는 �
         .filter(
           (l) =>
             /outline/i.test(`${l.path}.${l.key}`) &&
-            (/(^|\s)2px solid /.test(l.value) || /solid var\(--accent\)/.test(l.value)),
+            (/(^|\s)2px solid /.test(l.value) ||
+              /solid var\(--accent\)/.test(l.value)),
         )
         .map((l) => `${l.component} ${l.path}.${l.key} = ${l.value}`),
     ).toEqual([]);
@@ -975,27 +992,35 @@ describe("D3 문자열 리터럴 — 기존 토큰 · 변수가 있는 px 는 �
 describe("S2 값으로 맞춘 자리 (4단계 — 사용자 결정 2026-12-05 「작은 차이 전부 S2」)", () => {
   const all = stringLiterals();
   const at = (component: string, path: string, key: string) =>
-    all.find((l) => l.component === component && l.path === path && l.key === key)?.value;
+    all.find(
+      (l) => l.component === component && l.path === path && l.key === key,
+    )?.value;
 
   it("Table 루트 focus 는 바깥 (S2 `focusRing()` +2) · Tree 루트는 안쪽 (S2 `outlineOffset: -2`)", () => {
-    expect(at("Table", "partStateStyles.&%.outlineOffset", "isFocusVisible")).toBe(
-      "var(--focus-ring-offset)",
-    );
-    expect(at("Tree", "partStateStyles.&%.outlineOffset", "isFocusVisible")).toBe(
-      "var(--focus-ring-inset-offset)",
-    );
+    expect(
+      at("Table", "partStateStyles.&%.outlineOffset", "isFocusVisible"),
+    ).toBe("var(--focus-ring-offset)");
+    expect(
+      at("Tree", "partStateStyles.&%.outlineOffset", "isFocusVisible"),
+    ).toBe("var(--focus-ring-inset-offset)");
   });
 
   it("Tree 항목 hover · 누름 = `gray-25` 에 `gray-900` 7% (S2 `TreeView.tsx` `rowBackgroundColor`)", () => {
     const path = "partStateStyles.& .react-aria-TreeItem%.background";
     const s2 = "color-mix(in srgb, var(--fg-emphasis) 7%, var(--bg))";
-    expect([at("Tree", path, "isHovered"), at("Tree", path, "isPressed")]).toEqual([s2, s2]);
+    expect([
+      at("Tree", path, "isHovered"),
+      at("Tree", path, "isPressed"),
+    ]).toEqual([s2, s2]);
   });
 
   it("Card footer gap 8 · DateRangePicker 대시 좌우 2", () => {
     expect(
       all.find(
-        (l) => l.component === "Card" && l.path.endsWith("> .react-aria-Footer") && l.key === "gap",
+        (l) =>
+          l.component === "Card" &&
+          l.path.endsWith("> .react-aria-Footer") &&
+          l.key === "gap",
       )?.value,
     ).toBe("var(--spacing-sm)");
     expect(
@@ -1017,80 +1042,128 @@ describe("S2 값으로 맞춘 자리 (4단계 3번 묶음 — 사용자 결정 2
       size: Record<string, { styles: Record<string, string> }>;
       orientation: Record<
         string,
-        { styles?: Record<string, string>; nested?: { selector: string; styles: Record<string, string> }[] }
+        {
+          styles?: Record<string, string>;
+          nested?: { selector: string; styles: Record<string, string> }[];
+        }
       >;
     };
   };
   const composition = (type: string) =>
-    (COMPONENT_RULES_TABLE as unknown as Record<string, { structure: { composition: Composition } }>)[type]
-      .structure.composition;
+    (
+      COMPONENT_RULES_TABLE as unknown as Record<
+        string,
+        { structure: { composition: Composition } }
+      >
+    )[type].structure.composition;
   const px = (value: string) => resolveToken(value as TokenRef);
 
   it.each([
     ["CheckboxGroup", "--cb-items-gap", ".checkbox-items"],
     ["RadioGroup", "--radio-items-gap", ".radio-items"],
-  ])("%s 항목 세로 gap = control 높이 − 항목 글자 줄 (8 · 14 · 20 · 26) · 가로 16", (type, variable, items) => {
-    const c = composition(type);
-    const bySize = {
-      M: c.containerStyles[variable],
-      ...Object.fromEntries(
-        Object.entries(c.containerVariants.size).map(([size, v]) => [size, v.styles[variable]]),
-      ),
-    };
-    expect(Object.fromEntries(Object.entries(bySize).map(([size, v]) => [size, px(v)]))).toEqual({
-      S: 8,
-      M: 14,
-      L: 20,
-      XL: 26,
-    });
-    const gapOf = (orientation: string) =>
-      c.containerVariants.orientation[orientation].nested?.find((n) => n.selector === items)?.styles.gap;
-    expect(gapOf("vertical")).toBe(`var(${variable})`);
-    const horizontal = c.containerVariants.orientation.horizontal.nested?.find((n) => n.selector === items)?.styles;
-    expect(gapOf("horizontal")).toBeUndefined();
-    // (S2 가로: 줄바꿈 · 줄 사이 `--field-gap` · 항목 사이 16.)
-    expect(horizontal?.["flex-wrap"]).toBe("wrap");
-    expect(horizontal?.["row-gap"]).toBe(`var(${variable})`);
-    expect(horizontal?.["column-gap"]).toBe("var(--spacing-lg)");
-  });
+  ])(
+    "%s 항목 세로 gap = control 높이 − 항목 글자 줄 (8 · 14 · 20 · 26) · 가로 16",
+    (type, variable, items) => {
+      const c = composition(type);
+      const bySize = {
+        M: c.containerStyles[variable],
+        ...Object.fromEntries(
+          Object.entries(c.containerVariants.size).map(([size, v]) => [
+            size,
+            v.styles[variable],
+          ]),
+        ),
+      };
+      expect(
+        Object.fromEntries(
+          Object.entries(bySize).map(([size, v]) => [size, px(v)]),
+        ),
+      ).toEqual({
+        S: 8,
+        M: 14,
+        L: 20,
+        XL: 26,
+      });
+      const gapOf = (orientation: string) =>
+        c.containerVariants.orientation[orientation].nested?.find(
+          (n) => n.selector === items,
+        )?.styles.gap;
+      expect(gapOf("vertical")).toBe(`var(${variable})`);
+      const horizontal =
+        c.containerVariants.orientation.horizontal.nested?.find(
+          (n) => n.selector === items,
+        )?.styles;
+      expect(gapOf("horizontal")).toBeUndefined();
+      // (S2 가로: 줄바꿈 · 줄 사이 `--field-gap` · 항목 사이 16.)
+      expect(horizontal?.["flex-wrap"]).toBe("wrap");
+      expect(horizontal?.["row-gap"]).toBe(`var(${variable})`);
+      expect(horizontal?.["column-gap"]).toBe("var(--spacing-lg)");
+    },
+  );
 
   it("Toast 닫기 버튼 hover · 누름 · focus 바탕 = S2 `CloseButton` static `transparent-overlay-200`", () => {
-    const rules = COMPONENT_RULES_TABLE as unknown as Record<string, { structure: Record<string, any> }>;
-    const selectors = rules.Toast.structure.composition.rootSelectors as Record<string, { styles: Record<string, string> }>;
+    const rules = COMPONENT_RULES_TABLE as unknown as Record<
+      string,
+      { structure: Record<string, any> }
+    >;
+    const selectors = rules.Toast.structure.composition.rootSelectors as Record<
+      string,
+      { styles: Record<string, string> }
+    >;
     expect(
-      selectors["& > .toast-close-button:is([data-hovered], [data-pressed], [data-focus-visible])"]?.styles
-        .background,
+      selectors[
+        "& > .toast-close-button:is([data-hovered], [data-pressed], [data-focus-visible])"
+      ]?.styles.background,
     ).toBe("var(--static-white-200)");
-    expect(selectors["& > .toast-close-button:is([data-hovered], [data-pressed])"]).toBeUndefined();
+    expect(
+      selectors["& > .toast-close-button:is([data-hovered], [data-pressed])"],
+    ).toBeUndefined();
   });
 
   it("Tag 지우기 버튼 focus 위치 = S2 `ClearButton` −4 — catalog 가 그리는 `Button[slot=remove]` 에", () => {
     const rules = COMPONENT_RULES_TABLE as unknown as Record<string, any>;
-    const part = rules.TagGroup.partStateStyles["& .react-aria-Tag .react-aria-Button[slot=remove]%"];
+    const part =
+      rules.TagGroup.partStateStyles[
+        "& .react-aria-Tag .react-aria-Button[slot=remove]%"
+      ];
     expect(part?.outlineOffset).toEqual({ isFocusVisible: "-4px" });
   });
 
   it("Link hover 밑줄 두께 · 위치 없음 (S2 `Link.tsx` 는 `textDecoration` 만 — 2026-12-06)", () => {
-    const rules = COMPONENT_RULES_TABLE as unknown as Record<string, { structure: Record<string, any> }>;
-    expect(rules.Link.structure.stateStyles.textDecorationThickness).toBeUndefined();
+    const rules = COMPONENT_RULES_TABLE as unknown as Record<
+      string,
+      { structure: Record<string, any> }
+    >;
+    expect(
+      rules.Link.structure.stateStyles.textDecorationThickness,
+    ).toBeUndefined();
     // (The shared manual sheet outranks the generated `:where` block — it must not set them either.)
     const sheet = readFileSync(
       resolve(__dirname, "../../components/styles/Link.css"),
       "utf8",
     );
-    expect(sheet).not.toMatch(/text-decoration-thickness|text-underline-offset/);
+    expect(sheet).not.toMatch(
+      /text-decoration-thickness|text-underline-offset/,
+    );
   });
 
   it("SideNav 행 아이콘 뒤 = `text-to-visual` 6 · 헤더 시작 여백 = `edge-to-text` 6", () => {
-    const rules = COMPONENT_RULES_TABLE as unknown as Record<string, { structure: Record<string, any> }>;
+    const rules = COMPONENT_RULES_TABLE as unknown as Record<
+      string,
+      { structure: Record<string, any> }
+    >;
     const row =
-      rules.SideNavItem.structure.composition.rootSelectors["& > [role=gridcell] > .react-aria-Icon"].styles[
-        "margin-inline-end"
-      ];
+      rules.SideNavItem.structure.composition.rootSelectors[
+        "& > [role=gridcell] > .react-aria-Icon"
+      ].styles["margin-inline-end"];
     const link =
-      rules.SideNavItemLink.structure.composition.staticSelectors["> .react-aria-Icon"]["margin-inline-end"];
+      rules.SideNavItemLink.structure.composition.staticSelectors[
+        "> .react-aria-Icon"
+      ]["margin-inline-end"];
     expect([px(row), px(link)]).toEqual([6, 6]);
-    expect(px(rules.SideNavHeader.structure.containerStyles.paddingLeft)).toBe(6);
+    expect(px(rules.SideNavHeader.structure.containerStyles.paddingLeft)).toBe(
+      6,
+    );
   });
 
   it("세로 Tab 최소 높이 regular 48 · compact 32 (S2 `Tabs.tsx` `minHeight`)", () => {
@@ -1099,11 +1172,13 @@ describe("S2 값으로 맞춘 자리 (4단계 3번 묶음 — 사용자 결정 2
     expect(px(vertical.styles?.["min-height"] ?? "")).toBe(48);
     expect(
       px(
-        vertical.nested?.find((n) => n.selector === '&[data-density="compact"]')?.styles["min-height"] ??
-          "",
+        vertical.nested?.find((n) => n.selector === '&[data-density="compact"]')
+          ?.styles["min-height"] ?? "",
       ),
     ).toBe(32);
-    expect(vertical.styles?.["min-height"]).toMatch(/^\{length\.size\.unit\*48\/1\}$/);
+    expect(vertical.styles?.["min-height"]).toMatch(
+      /^\{length\.size\.unit\*48\/1\}$/,
+    );
   });
 });
 
@@ -1113,7 +1188,10 @@ describe("S2 배율 형 최대 폭은 화면 상한과 같이 (3단계 — 2026-
     const menu = COMPONENT_RULES_TABLE.Menu as unknown as {
       structure: {
         composition: {
-          externalStyles: Array<{ selector: string; styles: Record<string, string> }>;
+          externalStyles: Array<{
+            selector: string;
+            styles: Record<string, string>;
+          }>;
         };
       };
     };

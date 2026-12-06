@@ -139,7 +139,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 4px;
+    border-radius: var(--catalog-token-radius-sm);
     background: var(--border);
     color: var(--neutral-content);
     pointer-events: none;
