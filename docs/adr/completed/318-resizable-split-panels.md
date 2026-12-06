@@ -20,6 +20,8 @@ Accepted — 2026-11-26 (사용자 `/execute-adr 318` + 리뷰 [reviews/318.md](
 
 > **Phase 4 (G4) 닫힘 — 2026-11-26**: 사용자 결정 7 = pill 하나. Handle `variant` (`line` · `pill`) · `withHandle` grip — 값 한 모듈 (`document/resizableChrome.ts`) 을 DOM (`::before` · grip `span`) 과 Canvas 도형이 같이 읽음. live Chrome · WebKit 5/5 (상태별 pill 크기 · 색 · grip · focus ring) — live 가 잡은 결함 1 (끌기 중 모양이 hover 에 짐 — 선택자 우선순위) 수리.
 
+> **후속 (2026-12-06, reui 대조 · 사용자 「1 진행 · 2 grip 변경」)**: pill 의 누름 모양은 첫 이동이 아니라 pointerdown 부터 (Handle `data-pressed` — reui `active:` 와 같음, 끌기 `data-resizing` 은 그대로). `withHandle` grip 은 reui 의 지금 모양 — 4 × 24 막대 · glyph 없음 (12 × 16 glyph 상자는 옛 shadcn), 색은 선 (gray-200) 보다 진한 gray-400 `--border-hover` (reui 처럼 선 색이면 선 위에서 구분되지 않음 — 사용자 지적) · 강제 색상 모드에서도 보이도록 테두리로 채움. live `adr318-g4-live.mjs` Chrome 6/6 · WebKit 5/5. 같은 날 손잡이 모양 고르는 곳을 Group 으로 (사용자 「Group 에 두기」 · 「Line | Pill 하나로」 — Group `handleVariant` (Line · Pill) 이 Handle 파생 값으로, pill 휴지 색 gray-400 (선과 구분), Group 에 grip 칸 없음, Handle 의 `variant` · `withHandle` 은 패널에서 숨기고 작성값 · 규칙 Do 만 그 손잡이에 — `keepsCapabilities`).
+
 Proposed — 2026-11-26
 
 - 사용자 요청: `/create-adr` (2026-11-26). 방향을 정한 원문 (2026-11-25): 「https://reui.io/components/resizable 확인후 깃헙리포지토리에서 코드 체크후 우리 컴퍼넌트에도 동일한기능을 가진 컴퍼넌트를 추가해야한다」. 2026-11-26 「https://reui.io/components/resizable 분석후 설계한 것 찾아」 → `/create-adr`.

@@ -3500,6 +3500,8 @@ const semanticLabels: Record<string, string> = {
   "properties.withHandle": "With handle",
   "properties.rememberSizes": "Remember sizes",
   "properties.pill": "Pill",
+  "properties.handleVariant": "Handle",
+  "properties.lineHandle": "Line",
   "properties.currentStep": "Current step",
   "properties.lastCompletedStep": "Last completed step",
   "properties.freeNavigation": "Free navigation",

@@ -4,7 +4,7 @@ import { catalogRadiusVar } from "../rule/themeRadius";
  * (the Handle rule's `rootSelectors` — the pill is its `::before`, the grip its child `span`) and the
  * Canvas (`ruleShapes.ts` `resizableHandleShapes`) read these values (the Sheet handle's way —
  * `sheetChrome.ts`). reui examples 5 · 8: a capsule on the line's middle, 24 long at rest, longer on
- * hover, longest and thicker and accent while dragged.
+ * hover, longest and thicker and accent while pressed (from the pointerdown, before any move).
  *
  * The pill is 6 × 48 at its largest and scaled down per state (a `transform` — the compositor animates
  * it, no layout); the Canvas draws each state's resting shape (`같은 상태에서 같은 모양`, R8).
@@ -17,7 +17,9 @@ export const RESIZABLE_PILL = {
   thickness: 6,
   length: 48,
   states: {
-    rest: { thickness: 4, length: 24, color: "var(--border)" },
+    // (gray-400 at rest — reui's `muted-foreground/25` on its line read as the line alone here; the
+    //  bar is the Handle's visible mark (사용자 2026-12-06 「line · pill 이 같다」), hover is its length.)
+    rest: { thickness: 4, length: 24, color: "var(--border-hover)" },
     hover: { thickness: 4, length: 40, color: "var(--border-hover)" },
     pressed: { thickness: 6, length: 48, color: "var(--accent)" },
   },
@@ -26,22 +28,24 @@ export const RESIZABLE_PILL = {
   easing: "cubic-bezier(0.32, 0.72, 0, 1)",
 } as const;
 
-/** shadcn / reui `withHandle`: a small box with a grip glyph on the line's middle. */
+/**
+ * shadcn / reui `withHandle`: a bar on the line's middle, no glyph (reui's `cn-resizable-handle-icon`
+ * — `h-6 w-1 rounded-lg`, turned with the line; measured 2026-12-06, 사용자 「grip 변경」 — the
+ * 12 × 16 box with a grip glyph was the older shadcn one). Darker than the line (below).
+ */
 export const RESIZABLE_GRIP = {
-  /** Across × along the line (a horizontal Group's line is vertical: 12 wide, 16 tall). */
-  across: 12,
-  along: 16,
-  /** 테마 Radius 의 단 (`themeRadius.ts` — DOM 변수 · Canvas 설치값). */
+  /** Across × along the line (a horizontal Group's line is vertical: 4 wide, 24 tall). */
+  across: 4,
+  along: 24,
+  /** 테마 Radius 의 단 (`themeRadius.ts` — DOM 변수 · Canvas 설치값; the bar's half width caps it). */
   radius: "sm",
-  color: "var(--border)",
-  glyphSize: 10,
-  glyphColor: "var(--neutral-content)",
+  /**
+   * gray-400 — two steps over the line's gray-200 (`{color.neutral-surface-hover}`): reui draws the
+   * bar in the line's own colour, and on the line it read as the line alone (사용자 2026-12-06
+   * 「기존의 panel 구분선만 보인다」).
+   */
+  color: "var(--border-hover)",
 } as const;
-
-/** The grip glyph per Group axis (the box turns with the line — no rotation, the matching glyph). */
-export function catalogResizableGripGlyph(groupAxis: "row" | "column"): string {
-  return groupAxis === "row" ? "grip-vertical" : "grip-horizontal";
-}
 
 /**
  * The pill's box in the Handle's box (its middle), for a Group axis and a state — the Canvas's
@@ -112,18 +116,19 @@ const chromeStyles: Record<string, Record<string, string>> = {
       transform: scale("hover", "column"),
       background: RESIZABLE_PILL.states.hover.color,
     },
-  '&[data-orientation="horizontal"][data-variant="pill"][data-resizing]:not([aria-disabled="true"])::before':
+  '&[data-orientation="horizontal"][data-variant="pill"][data-pressed]:not([aria-disabled="true"])::before':
     {
       transform: scale("pressed", "row"),
       background: RESIZABLE_PILL.states.pressed.color,
     },
-  '&[data-orientation="vertical"][data-variant="pill"][data-resizing]:not([aria-disabled="true"])::before':
+  '&[data-orientation="vertical"][data-variant="pill"][data-pressed]:not([aria-disabled="true"])::before':
     {
       transform: scale("pressed", "column"),
       background: RESIZABLE_PILL.states.pressed.color,
     },
   // (The pressed blocks weigh what the hover blocks weigh and come after them — the pointer is over
-  //  the Handle while it drags. G4 live 2026-11-26.)
+  //  the Handle while it drags. G4 live 2026-11-26. Pressed = `data-pressed`, from the pointerdown on —
+  //  before any move, as reui's `active:` pill; 2026-12-06.)
   // (prefers-reduced-motion — the running Handle marks it; the generated sheet has no media block
   //  for a pseudo element.)
   "&[data-reduced-motion]::before": { transition: "none" },
@@ -132,12 +137,11 @@ const chromeStyles: Record<string, Record<string, string>> = {
     top: "50%",
     left: "50%",
     transform: "translate(-50%, -50%)",
-    display: "flex",
-    "align-items": "center",
-    "justify-content": "center",
     "border-radius": catalogRadiusVar(RESIZABLE_GRIP.radius),
-    background: RESIZABLE_GRIP.color,
-    color: RESIZABLE_GRIP.glyphColor,
+    // (The bar is its border — half its thickness each side fills it — so forced colours draw it in
+    //  CanvasText; a background there turns the page's Canvas colour and the bar would vanish.)
+    "box-sizing": "border-box",
+    border: `${RESIZABLE_GRIP.across / 2}px solid ${RESIZABLE_GRIP.color}`,
     "pointer-events": "none",
     "z-index": "2",
   },
@@ -148,10 +152,6 @@ const chromeStyles: Record<string, Record<string, string>> = {
   '&[data-orientation="vertical"] > .resizable-grip': {
     width: `${RESIZABLE_GRIP.along}px`,
     height: `${RESIZABLE_GRIP.across}px`,
-  },
-  "& > .resizable-grip svg": {
-    width: `${RESIZABLE_GRIP.glyphSize}px`,
-    height: `${RESIZABLE_GRIP.glyphSize}px`,
   },
 };
 

@@ -102,7 +102,11 @@ export function capabilitiesOfProp(
   prop: string,
   contract: PropContract,
 ): Record<string, CapabilityDef> {
-  if (contract.editorHidden || isExcludedProp(prop)) return {};
+  if (
+    (contract.editorHidden && !contract.keepsCapabilities) ||
+    isExcludedProp(prop)
+  )
+    return {};
   if (OWNER_STATE_PROPS[type]?.includes(prop)) return {};
   const kind = PARAM_KIND[contract.kind];
   if (!kind) return {};

@@ -2,13 +2,13 @@ import { isGanttPart } from "../../../../../packages/shared/src/catalog/resoluti
 import { calendarShapeRenderer } from "./eventCalendarShapeLoader";
 import { COMPONENT_RULES_TABLE } from "../../../../../packages/shared/src/catalog/generated/componentRulesTable";
 import {
-  catalogResizableGripGlyph,
   catalogResizableGripRect,
   catalogResizablePillRect,
   RESIZABLE_GRIP,
   RESIZABLE_PILL,
 } from "../../../../../packages/shared/src/catalog/document/resizableChrome";
 import { CATALOG_FIELD_ERROR_ICON } from "../../../../../packages/shared/src/catalog/runtime/fieldPrefix";
+import { catalogResizableHandleLook } from "../../../../../packages/shared/src/catalog/runtime/resizablePanels";
 import {
   catalogStepChromeColors,
   catalogStepChromeRects,
@@ -547,7 +547,9 @@ export function catalogResizableHandleShapes(
       ? "column"
       : "row";
   const shapes: Shape[] = [];
-  if (input.node.props.variant === "pill") {
+  // (Its own `variant` · `withHandle`, else its Group's — the derived look the DOM reads too.)
+  const look = catalogResizableHandleLook(input.node);
+  if (look.variant === "pill") {
     const state =
       input.state === "pressed"
         ? "pressed"
@@ -567,29 +569,18 @@ export function catalogResizableHandleShapes(
       fill: cssVarColor(RESIZABLE_PILL.states[state].color, theme) as string,
     } as Shape);
   }
-  if (input.node.props.withHandle === true) {
+  if (look.withHandle) {
     const box = catalogResizableGripRect(
       axis,
       input.rect.width,
       input.rect.height,
     );
-    shapes.push(
-      {
-        type: "roundRect",
-        ...box,
-        radius: catalogRadiusPx(RESIZABLE_GRIP.radius),
-        fill: cssVarColor(RESIZABLE_GRIP.color, theme) as string,
-      } as Shape,
-      {
-        type: "icon_font",
-        iconName: catalogResizableGripGlyph(axis),
-        x: box.x + box.width / 2,
-        y: box.y + box.height / 2,
-        fontSize: RESIZABLE_GRIP.glyphSize,
-        fill: cssVarColor(RESIZABLE_GRIP.glyphColor, theme) as string,
-        strokeWidth: 2,
-      } as Shape,
-    );
+    shapes.push({
+      type: "roundRect",
+      ...box,
+      radius: catalogRadiusPx(RESIZABLE_GRIP.radius),
+      fill: cssVarColor(RESIZABLE_GRIP.color, theme) as string,
+    } as Shape);
   }
   return shapes;
 }

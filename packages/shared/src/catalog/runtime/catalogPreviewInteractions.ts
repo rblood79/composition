@@ -1,4 +1,8 @@
 import { scheduleToday } from "../../collections/scheduleTimeZone";
+import {
+  catalogResizableHandleStateProps,
+  RESIZABLE_HANDLE_TYPE,
+} from "./resizablePanels";
 import { catalogChartItems } from "./chartItems";
 import { eventCalendarSelectedView } from "./eventCalendarSource";
 import type { CatalogCellWrite } from "./tableCellSelection";
@@ -768,6 +772,15 @@ export class CatalogPreviewInteractions implements CatalogDomRuntime {
           type,
           props: {
             ...(record.props as Record<string, unknown>),
+            // (A Resizable Handle's look is drawn from its Group too: a rule's toggle flips what is
+            //  drawn — `catalogResizableHandleStateProps`, the DOM's read; 2026-12-06.)
+            ...(type === RESIZABLE_HANDLE_TYPE
+              ? catalogResizableHandleStateProps(
+                  record,
+                  (recordId) => options.root()?.domInputs.get(recordId),
+                  (recordId) => this.overrideOf(recordId),
+                )
+              : {}),
             ...override,
           },
         };

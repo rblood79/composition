@@ -28,6 +28,21 @@ export const resizablePanelGroupBinding: PrimitiveBinding = {
           { value: "vertical", label: "Vertical" },
         ],
       },
+      // (2026-12-06, 사용자 「Group 에 두기」 · 「Line | Pill 하나로」 — its Handles' look, chosen where the split view is
+      //  picked (a Handle is a 1 px line, hard to select): every Handle of the Group takes it
+      //  (`catalogResizableHandleDerived`). reui puts them on each Handle — composition 확장
+      //  (`d2Provenance.ts` — the whole type).)
+      // (The labels are i18n keys — `labels.ts`: a bare 「Line」 is Chart's 「Line chart」.)
+      handleVariant: {
+        kind: "enum",
+        label: "Handle style",
+        section: "appearance",
+        default: "line",
+        options: [
+          { value: "line", label: "Line handle" },
+          { value: "pill", label: "Pill" },
+        ],
+      },
       // (Phase 2: none of its Handles drags — reui / react-resizable-panels `disabled`.)
       isDisabled: { kind: "boolean", label: "Disabled", section: "state" },
       // Phase 5 (사용자 결정 5) — a Publish app keeps its Panels' sizes · collapses in that browser
@@ -103,17 +118,27 @@ export const resizableHandleBinding: PrimitiveBinding = {
   source: { kind: "internal", renderer: "resizablehandle" },
   props: {
     accepts: {
-      // Phase 4 — reui's pill (사용자 결정 7: one) · `withHandle` grip (shadcn / reui name).
+      // Phase 4 — reui's pill (사용자 결정 7: one) · `withHandle` grip (shadcn / reui name). Since
+      //   2026-12-06 its Group's `handleVariant` · `withHandle` are the Design panel's (사용자 「Group 에
+      //   두기」 — `withHandle` has no Group field: the pill at rest is that bar, 「Line | Pill 하나로」); these
+      //   stay for the code view, written documents and their rules' Do (`keepsCapabilities`) — a
+      //   written `withHandle` wins for
+      //   this Handle, `variant` only as `pill` (its `line` is the definition default, not told apart
+      //   from a written one) — `catalogResizableHandleDerived`.
       variant: {
         kind: "variant",
         label: "Variant",
         section: "appearance",
         default: "line",
+        editorHidden: true,
+        keepsCapabilities: true,
       },
       withHandle: {
         kind: "boolean",
         label: "With handle",
         section: "appearance",
+        editorHidden: true,
+        keepsCapabilities: true,
       },
       isDisabled: { kind: "boolean", label: "Disabled", section: "state" },
       // (The separator's name — absent = the language's 「Resize panels」. The Design panel does not

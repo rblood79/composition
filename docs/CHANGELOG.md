@@ -7,6 +7,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [Resizable 손잡이 — Group 에서 Line | Pill · pill 은 누르는 순간 · grip 은 reui 막대] - 2026-12-06
+
+### Changed
+
+- **손잡이 모양을 ResizablePanelGroup 의 Design 패널에서 고른다 — Handle: Line | Pill** (사용자 「Group 에 두기」 · 「Line | Pill 하나로」): 전에는 각 ResizableHandle (1px 구분선) 에만 있어 Group 을 고른 상태에서는 보이지 않았고 선을 집기도 어려웠다. Group 의 `handleVariant` 가 그 Group 의 모든 손잡이에 닿는다 — Handle record 의 파생 값 (`_resizableHandleVariant`, `resizablePanels.ts` `catalogResizableHandleDerived`) 을 Canvas 도형이, 같은 규칙 (`catalogResizableHandleLookOf`) 을 DOM 이 실행 값과 함께 읽고, Group 을 바꾸면 손잡이가 다시 해석된다 (orientation 과 같은 길 · DOM 은 Group 을 구독 — `watchesChildren`).
+  - **pill 이 쉴 때 gray-400 (`--border-hover`)**: 전에는 `--border` (gray-300) 라 선 (gray-200) 과 거의 같아 Line 과 Pill 이 구분되지 않았다 (사용자 지적). hover 는 같은 색으로 길어지고 (24 → 40), 누르면 accent 6 × 48.
+  - **Group 에 With handle 칸 없음** — 진한 pill 이 쉴 때 그 막대라 grip 과 역할이 겹친다. Handle 의 `variant` · `withHandle` 은 패널에서 숨기고 코드 보기 · 이미 쓴 문서 · 그 규칙의 Do 용으로 받는다: 새 계약 필드 `keepsCapabilities` (`catalog/types.ts`) 가 `editorHidden` prop 의 유도 Do 를 남긴다 (`referenceCapabilities.ts`). 작성돼 있으면 그 손잡이만 — `withHandle` 은 값 그대로, `variant` 는 `pill` 일 때만 (`line` 은 모든 record 에 실리는 정의 기본값이라 작성값과 구별되지 않는다). 규칙의 Do 가 쓴 실행 값은 `line` 도 이기고, Do 의 현재 값 (토글) 은 그려진 값이다 (`catalogResizableHandleStateProps` — DOM · Preview `getElement` 가 같이 읽는다).
+  - 패널 라벨은 전용 i18n 키 (`properties.handleVariant` 「Handle」 · 「손잡이 모양」, `properties.lineHandle` 「Line」 · 「선」) — 맨 「Line」 은 Chart 종류 라벨 (`chart.lineChart` 「Line chart」) 로 번역돼 칸이 잘렸다.
+  - 테스트: `resizableGroupHandleStyle` (실제 root — Group 값 → Canvas 도형 · DOM `data-variant`, Handle 의 작성 grip · pill, 되돌리기, Preview 실행 값 (Group · Handle 의 Do), Do 등록표 (Handle 의 기존 Do · Group `setHandleVariant`), Do 현재 값 · 명시 `line` — 단계마다 구현 전 RED) · `resizableHandlePressGrip` 「pill 휴지 gray-400」 · `adr318ResizablePanels` 파생 값. live (Chrome): Group 을 고르고 패널 「Handle: Line | Pill」 에서 Pill → Group props 저장, Handle 파생 pill, Canvas 진한 막대 · Preview `data-variant` pill, Group 패널에 With handle 없음, 페이지 오류 0.
+- **pill 손잡이가 누르는 순간 누름 모양 (6 × 48 accent) 이다** (reui 대조 · 사용자 「진행」): 전에는 끌기가 시작되는 첫 이동에서야 바뀌어, 누르고 가만히 있으면 hover 모양 (4 × 40) 이었다. reui 의 pill (`active:`) · react-resizable-panels (`data-separator="active"`) 는 pointerdown 순간이다. 손잡이가 pointerdown 부터 `data-pressed` 를 내고 (손잡이 밖에서 놓아도 window 의 그 pointer 의 pointerup · pointercancel 이 지운다 — 멀티터치의 다른 손가락은 지우지 않는다, 비활성이면 없음) pill 의 누름 선택자가 그것을 읽는다 (`resizableChrome.ts`). 끌기 (`data-resizing` · 문서 커서) 는 그대로 첫 이동부터.
+- **`withHandle` grip = reui 의 지금 모양 — 선 가운데 4 × 24 막대, glyph 없음, 색은 선보다 두 단 진한 gray-400 (`--border-hover`)** (사용자 「grip 변경」): 전에는 12 × 16 상자 (`--border`) 안 grip glyph — 옛 shadcn 모양이었다. reui 는 막대를 선과 같은 색으로 칠하는데, 그렇게 두니 선 위에서 막대가 구분되지 않았다 (사용자 「기존의 panel 구분선만 보인다」) — 선 gray-200 보다 진하게 둔다. 세로 Group 에서는 24 × 4 로 눕는다. 모서리는 전처럼 테마 Radius sm 단 (막대 폭의 절반이 상한이라 둥근 막대). DOM 막대는 배경이 아니라 2px 테두리로 채운다 — 강제 색상 모드에서 배경은 페이지 색이 되지만 테두리는 CanvasText 로 그려져 막대가 보인다 (종전 glyph 처럼). Canvas 도형 (`ruleShapes.ts`) 과 DOM (`span.resizable-grip`, 생성 시트) 이 `RESIZABLE_GRIP` 하나를 읽는다.
+  - 테스트: `resizableHandlePressGrip` (pointerdown → `data-pressed` · 밖에서 놓음 · 다른 pointer · 같은 손잡이의 둘째 손가락은 유지 · pointercancel · 비활성, pill 누름 선택자, grip Canvas 도형 · DOM 규칙 (테두리 채움) — 구현을 되돌리면 FAIL) · `adr318HandleChrome` 갱신. live (`adr318-g4-live.mjs` Chrome · WebKit 각 5/5): pill 휴지 4 × 24 · hover 4 × 40 · 누르고 움직이기 전 6 × 48 accent · 끌기 6 × 48 · 놓으면 hover, grip 4 × 24 · 선 가운데 · svg 없음 · 색 `rgb(198, 198, 198)` (선 `rgb(225, 225, 225)`) — 4배 캡처에서 Canvas · Preview 모두 선 위의 진한 막대, 강제 색상 모드 (Chrome) grip `rgb(0, 0, 0)` · 페이지 `rgb(255, 255, 255)`, focus ring · 비활성 · 페이지 오류 0.
+
 ## [Library 잠금 해제 중 놓은 컴포넌트가 slot 내용을 소유함] - 2026-12-06
 
 ### Fixed

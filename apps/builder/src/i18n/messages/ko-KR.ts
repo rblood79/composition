@@ -3493,6 +3493,8 @@ const semanticLabels: Record<string, string> = {
   "properties.withHandle": "손잡이 표시",
   "properties.rememberSizes": "크기 기억",
   "properties.pill": "알약",
+  "properties.handleVariant": "손잡이 모양",
+  "properties.lineHandle": "선",
   "properties.currentStep": "현재 단계",
   "properties.lastCompletedStep": "마지막 완료 단계",
   "properties.freeNavigation": "자유 이동",

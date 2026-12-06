@@ -526,6 +526,9 @@ export const semanticLabelKeys: Record<string, string> = {
   "With handle": "properties.withHandle",
   "Remember sizes": "properties.rememberSizes",
   Pill: "properties.pill",
+  // (Resizable Group 의 손잡이 모양 — 「Line」 은 Chart 의 종류 라벨 (chart.lineChart) 이라 따로 둔다.)
+  "Handle style": "properties.handleVariant",
+  "Line handle": "properties.lineHandle",
   // ADR-321 — StepList 의 시작 단계 · 마친 단계.
   "Current step": "properties.currentStep",
   "Last completed step": "properties.lastCompletedStep",

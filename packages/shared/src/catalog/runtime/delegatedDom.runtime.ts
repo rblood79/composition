@@ -11,11 +11,11 @@ import { scheduleToday } from "../../collections/scheduleTimeZone";
 import { CATALOG_COMPONENT_SLOT_CONTEXTS } from "../../components/catalogSlotContexts";
 import type { CatalogFilterBarAccess } from "./filterBarAccess";
 import type { CatalogCascaderLevels } from "./cascaderLevels";
-import { catalogResizableGripGlyph } from "../document/resizableChrome";
 import {
   catalogRegisterResizablePanelEvents,
   catalogResizableStartCollapsed,
   catalogResizableDisplay,
+  catalogResizableHandleStateProps,
   catalogResizablePanelDomId,
   RESIZABLE_PANEL_TYPE,
 } from "./resizablePanels";
@@ -1686,9 +1686,18 @@ function resizableHandle(input: DelegatedDomInput): ReactElement {
   const node = input.node;
   const axis =
     node.derivedProps?._resizableHandleAxis === "column" ? "column" : "row";
+  // (Its look — `catalogResizableHandleLookOf`, the Canvas's derived value's rule — with the running
+  //  values: its own (a rule's Do — a choice, even `line`) and its Group's (`watchesChildren` names
+  //  the Group); 2026-12-06.)
+  const look = catalogResizableHandleStateProps(
+    node,
+    (id) => input.root.domInputs.get(id),
+    (id) => input.runtimeProps?.(id),
+  );
   const attrs = {
     ...marker(input),
     ...chrome(input, "ResizableHandle"),
+    "data-variant": look.variant,
     "data-orientation": axis === "row" ? "horizontal" : "vertical",
     "data-resizable-handle": "",
     ...(node.derivedProps?._resizableNested === true
@@ -1696,15 +1705,10 @@ function resizableHandle(input: DelegatedDomInput): ReactElement {
       : {}),
     style: input.style,
   };
-  // (Phase 4 — `withHandle`: the grip box on the line's middle, its glyph turned with the line.)
-  const grip =
-    node.props.withHandle === true
-      ? createElement(
-          "span",
-          { className: "resizable-grip" },
-          catalogLucideGlyph(catalogResizableGripGlyph(axis)),
-        )
-      : null;
+  // (Phase 4 — `withHandle`: the grip bar on the line's middle — reui's, no glyph; 2026-12-06.)
+  const grip = look.withHandle
+    ? createElement("span", { className: "resizable-grip" })
+    : null;
   const group = input.root.domInputs.get(node.parentId);
   if (!input.setRuntimeProps || !group)
     return createElement("div", attrs, grip);
@@ -4595,10 +4599,14 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
   //  `aria-valuenow` · range and the start of its next move.)
   resizablehandle: {
     render: resizableHandle,
-    watchesChildren: (node, root) =>
-      (root.domInputs.get(node.parentId)?.children ?? []).filter(
+    // (Its sibling Panels' sizes, and its Group — a rule's Do on the Group's `handleVariant` ·
+    //  `withHandle` redraws it.)
+    watchesChildren: (node, root) => [
+      node.parentId,
+      ...(root.domInputs.get(node.parentId)?.children ?? []).filter(
         (id) => id !== node.id,
       ),
+    ],
   },
   // ADR-321 — a StepList: RAC `Group` (the list's name) `> ol > li > RAC Link`, each step's visual and
   //  track its own `span`s, placed and painted inline in the step's padding (`catalogStepChromeDom` —

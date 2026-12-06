@@ -1,7 +1,7 @@
 /**
  * ADR-318 G4 — the Handle's pill and grip: the Canvas shapes (`catalogResizableHandleShapes`) and the
  * DOM rule (`RESIZABLE_CHROME_SELECTORS` — the pill's scale per state) give each state the same box,
- * written out from reui (rest 4 × 24 · hover 4 × 40 · pressed 6 × 48, grip 12 × 16).
+ * written out from reui (rest 4 × 24 · hover 4 × 40 · pressed 6 × 48, grip 4 × 24 — 2026-12-06).
  */
 import { describe, expect, it } from "vitest";
 import { RESIZABLE_CHROME_SELECTORS } from "../../../../../../packages/shared/src/catalog/document/resizableChrome";
@@ -53,20 +53,16 @@ describe("ADR-318 G4 — pill · grip shapes", () => {
     const [pill] = handle({ variant: "pill" }, "column");
     expect(pill).toMatchObject({ width: 24, height: 4 });
   });
-  it("withHandle: a 12 × 16 grip box and its glyph, turned with the line", () => {
+  it("withHandle: a 4 × 24 grip bar, no glyph, turned with the line", () => {
     const shapes = handle({ withHandle: true }, "row");
+    expect(shapes).toHaveLength(1);
     expect(shapes[0]).toMatchObject({
       type: "roundRect",
-      width: 12,
-      height: 16,
-    });
-    expect(shapes[1]).toMatchObject({
-      type: "icon_font",
-      iconName: "grip-vertical",
+      width: 4,
+      height: 24,
     });
     const across = handle({ withHandle: true }, "column");
-    expect(across[0]).toMatchObject({ width: 16, height: 12 });
-    expect(across[1]).toMatchObject({ iconName: "grip-horizontal" });
+    expect(across[0]).toMatchObject({ width: 24, height: 4 });
   });
   it("the DOM pill's scale per state = the Canvas sizes over the 6 × 48 box", () => {
     const transform = (selector: string) =>
@@ -87,7 +83,7 @@ describe("ADR-318 G4 — pill · grip shapes", () => {
     ).toBe(`translate(-50%, -50%) scale(${4 / 6}, ${40 / 48})`);
     expect(
       transform(
-        '&[data-orientation="horizontal"][data-variant="pill"][data-resizing]:not([aria-disabled="true"])::before',
+        '&[data-orientation="horizontal"][data-variant="pill"][data-pressed]:not([aria-disabled="true"])::before',
       ),
     ).toBe("translate(-50%, -50%) scale(1, 1)");
     expect(

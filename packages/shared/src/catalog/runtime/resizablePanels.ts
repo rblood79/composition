@@ -189,11 +189,96 @@ export function catalogResizableHandleDerived(
   orientation: ResizableOrientation,
   /** Its Group is inside another Group's Panel (its grab area goes under the outer line's). */
   nested = false,
+  /**
+   * Its look (2026-12-06, 사용자 「Group 에 두기」): its Group's `handleVariant`, else a line —
+   * `_resizableHandleVariant` · `_resizableWithHandle`, the value the Canvas's shapes and the DOM's
+   * `data-variant` · grip read. A Handle's own `variant` wins only as `pill` (every record carries the
+   * definition's default `line`); the grip is its own `withHandle` only.
+   */
+  look: {
+    readonly group?: Readonly<Record<string, unknown>>;
+    readonly handle?: Readonly<Record<string, unknown>>;
+  } = {},
 ): Record<string, string | boolean> {
+  const { variant, withHandle } = catalogResizableHandleLookOf(
+    look.handle,
+    look.group,
+  );
   return {
     orientation,
     _resizableHandleAxis: orientation === "vertical" ? "column" : "row",
+    _resizableHandleVariant: variant,
+    _resizableWithHandle: withHandle,
     ...(nested ? { _resizableNested: true } : {}),
+  };
+}
+
+/**
+ * The one rule of a Handle's look: its Group's `handleVariant`, its own `variant` over it only as `pill`
+ * (a rule's runtime `variant` as either), and its own `withHandle` (the grip — no Group field). The derived value (document values — the
+ * Canvas) and the running DOM (with a rule's Do writes on the Handle · its Group) both read it.
+ */
+export function catalogResizableHandleLookOf(
+  handle: Readonly<Record<string, unknown>> | undefined,
+  group: Readonly<Record<string, unknown>> | undefined,
+  /**
+   * The Handle's runtime values (a rule's Do on it): a choice — its `variant` wins even as `line`
+   * (the document's `line` is the definition default, told apart from nothing).
+   */
+  explicit?: Readonly<Record<string, unknown>>,
+): { readonly variant: "line" | "pill"; readonly withHandle: boolean } {
+  const variant =
+    explicit && "variant" in explicit
+      ? explicit.variant
+      : handle?.variant === "pill"
+        ? "pill"
+        : group?.handleVariant;
+  // (The grip is the Handle's own only — its Group offers Line | Pill, 사용자 2026-12-06.)
+  const withHandle =
+    explicit && "withHandle" in explicit
+      ? explicit.withHandle
+      : handle?.withHandle;
+  return {
+    variant: variant === "pill" ? "pill" : "line",
+    withHandle: withHandle === true,
+  };
+}
+
+/**
+ * A running Handle's drawn `variant` · `withHandle` — its document values, its Group's with the
+ * Group's runtime values, its own runtime values over them: the DOM draws them and a rule's Do reads
+ * them as the current state (a toggle flips what is drawn).
+ */
+export function catalogResizableHandleStateProps(
+  handle: {
+    readonly id: string;
+    readonly parentId: string;
+    readonly props: Readonly<Record<string, unknown>>;
+  },
+  get: (
+    id: string,
+  ) => { readonly props: Readonly<Record<string, unknown>> } | undefined,
+  overrideOf: (id: string) => Readonly<Record<string, unknown>> | undefined,
+): { readonly variant: "line" | "pill"; readonly withHandle: boolean } {
+  const group = get(handle.parentId);
+  return catalogResizableHandleLookOf(
+    handle.props,
+    group && { ...group.props, ...overrideOf(handle.parentId) },
+    overrideOf(handle.id),
+  );
+}
+
+/** A Handle's drawn look — its derived one (`catalogResizableHandleDerived`), else its own props. */
+export function catalogResizableHandleLook(node: {
+  readonly props: Readonly<Record<string, unknown>>;
+  readonly derivedProps?: Readonly<Record<string, unknown>>;
+}): { readonly variant: "line" | "pill"; readonly withHandle: boolean } {
+  const derived = node.derivedProps;
+  const variant = derived?._resizableHandleVariant ?? node.props.variant;
+  const withHandle = derived?._resizableWithHandle ?? node.props.withHandle;
+  return {
+    variant: variant === "pill" ? "pill" : "line",
+    withHandle: withHandle === true,
   };
 }
 

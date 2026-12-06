@@ -262,6 +262,12 @@ export interface PropContract {
   itemsManager?: ItemsManagerSchema;
   visibleWhen?: VisibilityCondition;
   editorHidden?: boolean;
+  /**
+   * An `editorHidden` prop that keeps its derived Do (`referenceCapabilities.ts`): moved out of the
+   * Design panel, while rules already written on it still run (Resizable Handle `variant` ·
+   * `withHandle` — their Group took the panel field, 2026-12-06).
+   */
+  keepsCapabilities?: boolean;
 }
 
 /**

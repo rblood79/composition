@@ -413,9 +413,30 @@ export default function CatalogResizableHandle(
   const reducedMotion =
     typeof matchMedia === "function" &&
     matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // (Pressed from the pointerdown on — before any move, as reui's `active:` pill · react-resizable-
+  //  panels' `data-separator="active"`; the drag itself starts at the first move — `useMove`. 사용자
+  //  2026-12-06. The release is the window's — a press let go off the Handle ends too — and only
+  //  that pointer's: another finger lifted elsewhere does not end it.)
+  const [pressedPointer, setPressedPointer] = useState<number | null>(null);
+  const pressed = pressedPointer !== null;
+  useLayoutEffect(() => {
+    if (pressedPointer === null) return;
+    const release = (event: PointerEvent) => {
+      if (event.pointerId === pressedPointer) setPressedPointer(null);
+    };
+    window.addEventListener("pointerup", release);
+    window.addEventListener("pointercancel", release);
+    return () => {
+      window.removeEventListener("pointerup", release);
+      window.removeEventListener("pointercancel", release);
+    };
+  }, [pressedPointer]);
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (event.button === 0)
-      event.currentTarget.setPointerCapture?.(event.pointerId);
+    if (event.button !== 0) return;
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    // (The first pointer holds the press — `useMove` follows that one too; a second finger on the
+    //  same Handle neither takes it over nor ends it.)
+    setPressedPointer((current) => current ?? event.pointerId);
   };
 
   return (
@@ -438,6 +459,7 @@ export default function CatalogResizableHandle(
       aria-label={props.label || defaultLabel}
       aria-disabled={disabled || undefined}
       data-focus-visible={isFocusVisible || undefined}
+      data-pressed={(pressed && !disabled) || undefined}
       data-resizing={resizing || undefined}
       data-reduced-motion={reducedMotion || undefined}
     >

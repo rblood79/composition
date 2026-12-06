@@ -91,7 +91,7 @@
     border-radius: 999px;
     pointer-events: none;
     z-index: 2;
-    background: var(--border);
+    background: var(--border-hover);
     transition: transform 300ms cubic-bezier(0.32, 0.72, 0, 1), background-color 300ms cubic-bezier(0.32, 0.72, 0, 1);
   }
 
@@ -117,12 +117,12 @@
     background: var(--border-hover);
   }
 
-  .react-aria-ResizableHandle[data-orientation="horizontal"][data-variant="pill"][data-resizing]:not([aria-disabled="true"])::before {
+  .react-aria-ResizableHandle[data-orientation="horizontal"][data-variant="pill"][data-pressed]:not([aria-disabled="true"])::before {
     transform: translate(-50%, -50%) scale(1, 1);
     background: var(--accent);
   }
 
-  .react-aria-ResizableHandle[data-orientation="vertical"][data-variant="pill"][data-resizing]:not([aria-disabled="true"])::before {
+  .react-aria-ResizableHandle[data-orientation="vertical"][data-variant="pill"][data-pressed]:not([aria-disabled="true"])::before {
     transform: translate(-50%, -50%) scale(1, 1);
     background: var(--accent);
   }
@@ -136,29 +136,21 @@
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    display: flex;
-    align-items: center;
-    justify-content: center;
     border-radius: var(--catalog-token-radius-sm);
-    background: var(--border);
-    color: var(--neutral-content);
+    box-sizing: border-box;
+    border: 2px solid var(--border-hover);
     pointer-events: none;
     z-index: 2;
   }
 
   .react-aria-ResizableHandle[data-orientation="horizontal"] > .resizable-grip {
-    width: 12px;
-    height: 16px;
+    width: 4px;
+    height: 24px;
   }
 
   .react-aria-ResizableHandle[data-orientation="vertical"] > .resizable-grip {
-    width: 16px;
-    height: 12px;
-  }
-
-  .react-aria-ResizableHandle > .resizable-grip svg {
-    width: 10px;
-    height: 10px;
+    width: 24px;
+    height: 4px;
   }
 
 
