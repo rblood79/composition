@@ -124,7 +124,7 @@ import { catalogDeviceValueCss } from "./deviceTypography";
 import {
   OWNER_DRAWN_PART_HOSTS,
   OWNER_DRAWN_PART_OWNERS,
-} from "@composition/shared";
+} from "../resolvers/resolveDelegatedChildFontSize";
 
 import {
   getLocalTimeZone,

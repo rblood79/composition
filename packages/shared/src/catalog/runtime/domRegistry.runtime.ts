@@ -1,58 +1,55 @@
-import { Avatar } from "@composition/shared/components/Avatar";
+import { Avatar } from "../../components/Avatar";
 
-import { Badge } from "@composition/shared/components/Badge";
+import { Badge } from "../../components/Badge";
 
-import { Breadcrumb } from "@composition/shared/components/Breadcrumb";
+import { Breadcrumb } from "../../components/Breadcrumb";
 
-import { Breadcrumbs } from "@composition/shared/components/Breadcrumbs";
+import { Breadcrumbs } from "../../components/Breadcrumbs";
 
-import { Chart } from "@composition/shared/components/Chart";
+import { Chart } from "../../components/Chart";
 
-import { Dialog } from "@composition/shared/components/Dialog";
+import { Dialog } from "../../components/Dialog";
 
-import { DialogTrigger } from "@composition/shared/components/DialogTrigger";
+import { DialogTrigger } from "../../components/DialogTrigger";
 
-import { ContextualHelp } from "@composition/shared/components/ContextualHelp";
+import { ContextualHelp } from "../../components/ContextualHelp";
 
-import { FieldLabel } from "@composition/shared/components/FieldLabel";
+import { FieldLabel } from "../../components/FieldLabel";
 
 // (S2 체크리스트 §4.1, 2026-11-23: the DropZone through its FileUpload intake — a drop goes to the
 //  nearest FileUpload's queue and its `isDisabled` disables the zone, as `FileTriggerIntake` does for the
 //  FileTrigger. Outside a FileUpload it is the plain DropZone.)
 import { DropZoneIntake } from "../../upload/intakeAdapters";
 
-import { FileUpload } from "@composition/shared/components/FileUpload";
+import { FileUpload } from "../../components/FileUpload";
 
-import {
-  GridList,
-  GridListItem,
-} from "@composition/shared/components/GridList";
+import { GridList, GridListItem } from "../../components/GridList";
 
-import { Icon } from "@composition/shared/components/Icon";
+import { Icon } from "../../components/Icon";
 
-import { ListBox, ListBoxItem } from "@composition/shared/components/ListBox";
+import { ListBox, ListBoxItem } from "../../components/ListBox";
 
-import { MenuButton } from "@composition/shared/components/Menu";
+import { MenuButton } from "../../components/Menu";
 
-import { MenuTrigger } from "@composition/shared/components/MenuTrigger";
+import { MenuTrigger } from "../../components/MenuTrigger";
 
-import { Modal } from "@composition/shared/components/Modal";
+import { Modal } from "../../components/Modal";
 
 import { CatalogPopover } from "./CatalogPopover";
 
-import { ProgressCircle } from "@composition/shared/components/ProgressCircle";
+import { ProgressCircle } from "../../components/ProgressCircle";
 
-import { StatusLight } from "@composition/shared/components/StatusLight";
+import { StatusLight } from "../../components/StatusLight";
 
-import { Tab, Tabs } from "@composition/shared/components/Tabs";
+import { Tab, Tabs } from "../../components/Tabs";
 
-import { Tag, TagGroup } from "@composition/shared/components/TagGroup";
+import { Tag, TagGroup } from "../../components/TagGroup";
 
-import { Tooltip } from "@composition/shared/components/Tooltip";
+import { Tooltip } from "../../components/Tooltip";
 
-import { TooltipTrigger } from "@composition/shared/components/TooltipTrigger";
+import { TooltipTrigger } from "../../components/TooltipTrigger";
 
-import { Tree } from "@composition/shared/components/Tree";
+import { Tree } from "../../components/Tree";
 
 import { type CSSProperties, type ElementType } from "react";
 

@@ -1,4 +1,4 @@
-import { CollectionDataContext } from "@composition/shared";
+import { CollectionDataContext } from "../../hooks/collectionDataContext";
 import { CatalogPreviewToastBridge } from "./toastBridge";
 import { RouterProvider } from "react-aria-components";
 
@@ -6,7 +6,7 @@ import {
   ToastProvider,
   useToast,
   type ToastRenderInput,
-} from "@composition/shared/components";
+} from "../../components";
 
 import {
   Fragment,

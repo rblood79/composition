@@ -2,7 +2,7 @@ import {
   hasDefiniteAxisSize,
   resolveFillProjection,
   type FillParentContext,
-} from "@composition/shared";
+} from "../../utils/fillSizing";
 import { catalogBoxModel } from "./boxModel";
 import type { CatalogConsumerNode } from "./compositionRoot";
 
@@ -139,7 +139,9 @@ export function catalogFixedMainShrink(
 export function catalogFillDependents(
   node: CatalogConsumerNode,
   get: (id: string) => CatalogConsumerNode | undefined,
-  authoredVisual?: (node: CatalogConsumerNode) => Readonly<Record<string, unknown>>,
+  authoredVisual?: (
+    node: CatalogConsumerNode,
+  ) => Readonly<Record<string, unknown>>,
 ): CatalogConsumerNode[] {
   const out: CatalogConsumerNode[] = [];
   for (const id of node.children) {

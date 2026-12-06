@@ -24,6 +24,6 @@ export interface CanvasLayoutNode {
    * ADR-154 반응형 override. resolve 파이프(useLayoutPublisher / renderCommands)가
    * activeBreakpoint 기준 base⊕override merge 에 사용. 저장은 raw, 소비 시 resolve.
    */
-  responsive?: import("@composition/shared").ElementResponsiveConfig;
-  sizing?: import("@composition/shared").FillAxes;
+  responsive?: import("../../types/responsive.types").ElementResponsiveConfig;
+  sizing?: import("../../types/sizing.types").FillAxes;
 }

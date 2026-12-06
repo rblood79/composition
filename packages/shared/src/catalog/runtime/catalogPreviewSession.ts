@@ -105,17 +105,19 @@ import type {
   CatalogLoadingState,
   CatalogViewResultMeta,
 } from "../resolution/resolver";
+import { type CollectionDataSource } from "../../collections/resolveCollectionItems";
+import { type DispatchDeps } from "../../interactions/dispatcher";
 import {
   createRuntimeState,
-  type ApiEndpointDefinition,
-  type CollectionDataServices,
-  type CollectionDataSource,
-  type DispatchDeps,
   type RuntimeKeyValueStorage,
   type RuntimeScope,
   type RuntimeStateHandle,
-  type VariableDef,
-} from "@composition/shared";
+} from "../../state/runtimeState";
+import { type VariableDef } from "../../state/variable.types";
+import {
+  type ApiEndpointDefinition,
+  type CollectionDataServices,
+} from "../../types/collection.types";
 import {
   CATALOG_PARAMS_ROOT,
   catalogBindingKey,

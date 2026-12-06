@@ -1,13 +1,15 @@
+import { type RuntimeScope } from "../../state/runtimeState";
+import { collectPropsStateRefs } from "../../state/stateDependencies";
 import {
-  collectPropsStateRefs,
   hasStateTemplateSyntax,
   resolveStateTemplateProps,
-  type RuntimeScope,
   type StateTemplateEnv,
+} from "../../state/template";
+import {
   type VariableDef,
   type VariableDefType,
-  type VisibleVariable,
-} from "@composition/shared";
+} from "../../state/variable.types";
+import { type VisibleVariable } from "../../state/visibility";
 import type { CatalogGraph } from "../document/graph";
 import type {
   EntryId,

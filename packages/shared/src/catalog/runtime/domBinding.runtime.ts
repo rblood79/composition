@@ -72,14 +72,12 @@ import {
   HIDDEN_SERIES,
   VALUE,
 } from "./runtimeStateProps";
-import {
-  componentTypeSet,
-  getPrimitiveBinding,
-  OWNER_DRAWN_PART_HOSTS,
-  resolveStaticItemKey,
-  toRacProps,
-  usesButtonBaseUtility,
-} from "@composition/shared";
+import { componentTypeSet } from "../../domain/componentTraits";
+import { getPrimitiveBinding } from "../bindings";
+import { toRacProps } from "../outputs/toRacProps";
+import { usesButtonBaseUtility } from "../resolvers/resolveComponentRule";
+import { OWNER_DRAWN_PART_HOSTS } from "../resolvers/resolveDelegatedChildFontSize";
+import { resolveStaticItemKey } from "../slotRoles";
 import {
   memo,
   useCallback,

@@ -16,14 +16,16 @@ import type { CatalogCascaderLevels } from "./cascaderLevels";
 import type { CatalogTableCellsWrite } from "./catalogTableController";
 import {
   buildInteractionIndex,
-  catalogFinalOutcome,
   createElementHandlers,
+  type InteractionIndex,
+} from "../../interactions/bindings";
+import {
+  catalogFinalOutcome,
   executeInteractionRule,
   type DispatchContext,
   type DispatchDeps,
-  type InteractionIndex,
-  type InteractionRule,
-} from "@composition/shared";
+} from "../../interactions/dispatcher";
+import { type InteractionRule } from "../../interactions/interactionRule.types";
 import type { CatalogToastOptions } from "../../interactions/interactionRule.types";
 import {
   composeEventHandlers,

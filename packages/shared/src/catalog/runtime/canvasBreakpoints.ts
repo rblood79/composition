@@ -10,7 +10,7 @@
  * 이건 캔버스가 실제로 그리는 프레임 크기다. **desktop 은 1280 이 아니라 1920** 이다.
  */
 
-import type { BreakpointName } from "@composition/shared";
+import type { BreakpointName } from "../../types/responsive.types";
 interface Breakpoint {
   id: string;
   label: string;

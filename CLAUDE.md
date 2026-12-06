@@ -13,7 +13,7 @@ pnpm dev                                            # builder dev 서버 (5173) 
 pnpm type-check                                     # Stop hook 이 같은 명령 실행
 pnpm -F @composition/builder exec vitest run <path> # 단일 테스트 (실패 count 는 per-package 만 정확 — turbo 합산 금지)
 pnpm -F @composition/builder test:parity            # browser vitest (parity project) · 시각 비교는 vitest.adr248-g3.browser.config.ts (G3 하니스)
-pnpm codex:preflight                                # guard · format · typecheck · registration · css-boundary · chart-contract · agent-catalog · skills gate · rule-size
+pnpm codex:preflight                                # guard · format · typecheck · registration · css-boundary · chart-contract · self-import · agent-catalog · skills gate · rule-size
 pnpm docs:stale-symbols [--all]                     # 규칙·skill·agent 문서가 소스에 없는 심볼을 인용하면 exit 1 — 삭제·개명 커밋 뒤 실행
 pnpm gate:g3-ratchet                                # G3 하니스 + 실패 기준선 (tests/adr248-g3/failures.baseline.json) 대조 — 새 실패만 exit 1 · 통과로 바뀐 것은 --update
 pnpm gate:perf-ratchet                              # 결정적 카운트 ratchet (ADR-246) — 성능 작업 때 수동 · push 때 같이: PERF_RATCHET=1 git push

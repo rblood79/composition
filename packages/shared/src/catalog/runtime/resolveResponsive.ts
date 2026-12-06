@@ -1,4 +1,4 @@
-import { resolveEffectiveFill } from "@composition/shared";
+import { resolveEffectiveFill } from "../../utils/fillSizing";
 /**
  * ADR-154 — 반응형 override resolve (base ⊕ cascade)
  *
@@ -23,7 +23,7 @@ import {
   isResponsiveEligibleStyleProp,
   type BreakpointName,
   type ResponsiveValue,
-} from "@composition/shared";
+} from "../../types/responsive.types";
 import type { CanvasLayoutNode } from "./layoutNode";
 
 type StyleMap = Record<string, unknown>;

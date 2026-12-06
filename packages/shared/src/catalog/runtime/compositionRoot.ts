@@ -228,10 +228,10 @@ import {
   hasLength,
 } from "./fillLayout";
 import type {
-  BreakpointName,
   PagePlacement,
   PageLayoutSettingsDocument,
-} from "@composition/shared";
+} from "../../types/catalog-style.types";
+import type { BreakpointName } from "../../types/responsive.types";
 import {
   buildContainerStyle,
   resolvePageLayout,

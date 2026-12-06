@@ -1,18 +1,20 @@
 import { catalogGanttTableOf, catalogIsGantt } from "../document/ganttIdentity";
+import { buildCollectionRowTemplateItem } from "../../collections/fieldTemplate";
 import {
-  buildCollectionRowTemplateItem,
+  resolveBoundCollection,
+  resolveField,
+} from "../../collections/resolveBoundCollection";
+import {
   COLLECTION_ROW_PROJECTION_WINDOW_LIMIT,
   getFlatProjectionRows,
   getItemKey,
   parentRowsToTree,
   readDataBindingRows,
-  resolveBoundCollection,
-  resolveField,
   resolveFieldRoles,
   toItemProjectionRow,
   type CollectionDataSource,
-  type DataBindingValue,
-} from "@composition/shared";
+} from "../../collections/resolveCollectionItems";
+import { type DataBindingValue } from "../../types/collection.types";
 import {
   CATALOG_UNAVAILABLE_END_FIELD,
   CATALOG_UNAVAILABLE_FIELD,

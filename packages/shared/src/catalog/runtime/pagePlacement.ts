@@ -29,16 +29,16 @@
  */
 
 import type {
-  BreakpointName,
   PagePlacement,
   PagePlacementModel,
   PageLayoutSettingsDocument,
   PagePositionPoint,
-} from "@composition/shared";
+} from "../../types/catalog-style.types";
+import type { BreakpointName } from "../../types/responsive.types";
 import {
   PAGE_PLACEMENT_STYLE_KEYS,
   getResponsiveValueWithCascade,
-} from "@composition/shared";
+} from "../../types/responsive.types";
 import { CANVAS_VIEWPORT } from "./canvasBreakpoints";
 import { resolveResponsiveStyleMap } from "./resolveResponsive";
 

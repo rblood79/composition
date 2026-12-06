@@ -27,8 +27,11 @@
  *   - 그 밖의 `color.<key>` 는 값 그대로 양 모드 맵에 (사용자 결정 5 — override 한 값). 그 `<x>-hover` ·
  *     `<x>-pressed` 는 사다리 값 그대로다 (혼합 파생 없음 — Decision 2).
  */
-import type { ThemeDefinition, TokensSnapshot } from "@composition/shared";
-import { BASE_TYPOGRAPHY_TOKEN_KEYS } from "@composition/shared";
+import type {
+  ThemeDefinition,
+  TokensSnapshot,
+} from "../../types/catalog-style.types";
+import { BASE_TYPOGRAPHY_TOKEN_KEYS } from "../../theme/themesCollection";
 import {
   catalogTokenVarName,
   colorTokenCssValue,

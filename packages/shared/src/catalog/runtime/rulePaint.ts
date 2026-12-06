@@ -5,10 +5,8 @@ import {
   resolveToken,
   type TokenRef,
 } from "@composition/rendering";
-import {
-  resolveCatalogPaint,
-  resolveCatalogVariantName,
-} from "@composition/shared";
+import { resolveCatalogPaint } from "../resolvers/resolveCatalogPaint";
+import { resolveCatalogVariantName } from "../resolvers/resolveCatalogVariantName";
 import type { ComponentRule } from "../../types/catalog-style.types";
 import type { StateName } from "../document/types";
 import { MANUAL_ITEM_LABEL_COLORS } from "../document/manualBoxRules";

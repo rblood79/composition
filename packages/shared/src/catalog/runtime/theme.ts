@@ -2,7 +2,7 @@ import type {
   ThemeDefinition,
   ThemesCollection,
   TokensSnapshot,
-} from "@composition/shared";
+} from "../../types/catalog-style.types";
 import type { CatalogGraph } from "../document/graph";
 import type {
   EntryId,

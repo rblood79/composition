@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { fillsToCssBackgroundStyle } from "@composition/shared";
+import { fillsToCssBackgroundStyle } from "../../utils/fillAdapter";
 import {
   shadowLiteralToCssVar,
   tokenToCSSVar,
