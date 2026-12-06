@@ -62,6 +62,7 @@ import {
   type TimelineItemChrome,
   type TimelineItemProps,
 } from "../../components/Timeline";
+import { Nav } from "../../components/Nav";
 import {
   CatalogCascaderField,
   CatalogCascaderListHost,
@@ -287,7 +288,6 @@ import { ListBox } from "../../components/ListBox";
 import { TabList, TabPanel, Tabs } from "../../components/Tabs";
 
 import { ActionButtonGroup } from "../../components/ActionButtonGroup";
-import { CatalogNavRouteContext } from "./navRoute.components";
 import { ToggleButton } from "../../components/ToggleButton";
 
 import { ToggleButtonGroup } from "../../components/ToggleButtonGroup";
@@ -5016,32 +5016,32 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
     })),
   },
   nav: {
-    render: (input) =>
-      createElement(
-        "nav",
+    render: (input) => {
+      const { key, ...markerProps } = marker(input);
+      const { className: _className, ...dataProps } = chrome(input, "Nav");
+      return createElement(
+        Nav,
         {
-          ...marker(input),
-          ...chrome(input, "Nav"),
-          // The `<nav>` name is the `aria-label` it accepts (no `label` — HTML · RSP have none);
-          // the Attributes axis (metadata `ariaLabel`) still overrides it (`domBinding.tsx` `withHtmlId`).
-          "aria-label": str(input.node.props["aria-label"] || "Navigation"),
+          key,
+          ...markerProps,
+          ...dataProps,
+          // The `<nav>` name is the `aria-label` it accepts (no `label` — HTML · RSP have none) —
+          // unset, the Nav's localized default (`useNav`); the Attributes axis (metadata `ariaLabel`)
+          // still overrides it (`domBinding.tsx` `withHtmlId`).
+          "aria-label": input.node.props["aria-label"]
+            ? str(input.node.props["aria-label"])
+            : undefined,
+          // (2026-11-14: the Nav's route for its Links — unset = the shown route, as a SideNav.)
+          selectedRoute:
+            typeof input.node.props.selectedRoute === "string"
+              ? input.node.props.selectedRoute
+              : null,
           // (The row layout is the Nav rule's `containerStyles` — the generated sheet, as the Canvas reads it.)
           style: input.style,
         },
-        // (2026-11-14: the Nav's route for its Links — `null` = the shown route, as a SideNav. Inside the
-        //  element: the root stays the `<nav>` the id · name attributes are written on.)
-        createElement(
-          CatalogNavRouteContext.Provider,
-          {
-            value:
-              typeof input.node.props.selectedRoute === "string" &&
-              input.node.props.selectedRoute
-                ? input.node.props.selectedRoute
-                : null,
-          },
-          ...renderAll(input),
-        ),
-      ),
+        ...renderAll(input),
+      );
+    },
   },
   toast: {
     render: (input) => {

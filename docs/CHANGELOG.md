@@ -7,6 +7,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [ADR-335 Phase 1 진행 — Nav 를 RAC 모양 컴포넌트로] - 2026-12-07
+
+### Changed
+
+- **Nav 가 `components/Nav.tsx` 의 컴포넌트로 그려진다** (ADR-335 Phase 1, 사용자 결정 6 · 7(c) · 7(d) 답 뒤 첫 가족): `Nav` · `NavContext` (RAC `useContextProps`) · `useRenderProps` (기본 class `react-aria-Nav`, `data-rac`) · route 를 Link 로 넘기는 `NavRouteContext`. Preview · Publish 의 DOM 은 그대로다 (변경 전 · 후 대조 5 입력 — 차이는 `data-rac` 하나).
+
+### Fixed
+
+- **Nav 의 기본 이름이 사이트 언어를 따른다** — 이름을 적지 않은 Nav (팔레트 원본 그대로) 가 영어 「Navigation」 고정이던 것을 ko 에서 「내비게이션」 으로 (`useNav`). 작성한 이름은 그대로다.
+- **Code 보기로 가져다 쓴 Nav 코드가 타입 검사를 지나고 선언대로 동작한다** — 공개 `Link` 에 S2 `isStandalone` (`data-standalone`), `<Nav selectedRoute>` 의 그 경로 `Link` 가 현재 항목 (`aria-current="page"`), `<Nav size>` 가 자기 `data-size` 와 크기를 적지 않은 Link 에, `render` 가 RAC 처럼 요소를 바꾼다 (Timeline · TimelineItem 도).
+
+## [ADR-335 Phase 0 끝 — 재측정 · 성능 기준선 · 완성도 표 초안 · 사용자 결정] - 2026-12-07
+
+### Tests
+
+- **ADR-335 Phase 0 의 측정 도구 셋** (사용자 결정 1 · 2 · 4 · 5 · 7(a · b) 답으로 Phase 0 을 닫았다 — 다음은 Phase 1):
+  - `apps/builder/scripts/adr335-inventory.mjs` — breakdown §2 표 (가족마다 줄 · Context · `useContextProps` · 직접 적은 role · aria · `DELEGATED` 줄 · 동적 import) 를 작업 트리에서 다시 잰다. 묶음을 시작할 때 그 행을 이 스크립트로 다시 잰다.
+  - `apps/builder/scripts/adr335-perf-baseline.mjs` — production perf dist 의 Preview 창에서 EventCalendar (일정 600 · 보기 전환 · 달 이동 · 주 보기 일정 끌기) · Chart (막대 600 행 · hover · 표식 선택 · 범례 토글) · Gantt (작업 1,000 · 세로 · 가로 스크롤 · 막대 끌기) 의 프레임 p95 · long task 합. 조작이 실제로 일어났는지 (제목 · 툴팁이 가리킨 범주 수 · 선택 수 · 범례 `aria-pressed` · scrollTop · 보이는 막대의 위치 · 끈 일정의 시각 · 끈 막대의 위치) 를 결과에 같이 적는다. G2 · G3 의 변경 전 · 후 대조가 이 스크립트를 쓴다.
+  - `apps/builder/scripts/adr335-completeness-live.mjs` — 완성도 표 (React Spectrum 개념) 의 실제 조작: 접근성 트리 · Tab · 화살표 키 · hover · press · 글자 대비 · forced colors · 움직임 줄이기 · 사이트 언어 ko · 데이터 연결 · Code 보기. Timeline 과 1 묶음 가족 · 기준 컴포넌트 12 의 초안이 breakdown §10 에 있다 — 찾은 빈칸: Timeline (forced colors 에서 표식 · 선이 사라짐 · 날짜가 ISO 글자 · 빈 목록 문구 없음 · 연결된 항목의 Code 보기가 template 리터럴), Pagination (1 쪽에서 Previous 가 disabled 아님 · ko 에서 Previous · Next 영어), Rating (별 `img` 5 개가 이름 없이 트리에), StepList · Resizable (forced colors).
+  - 사용자 결정 (본문 「사용자 결정」 답): S2 유래 컴포넌트는 범위 밖 · hook 은 Code 보기에 드러내지 않음 · 세 묶음 순서 · 묶음마다 Preview · Publish 초기 JS +1 KB · DOM runtime +5 KB 이하 · forced colors · 움직임 줄이기를 닫는 조건에 (기준 컴포넌트 Slider 트랙도 같이).
+
 ## [ADR-335 Phase 0 1차 — Timeline 을 RAC 모양 컴포넌트로 · 변경 전 · 후 DOM 대조 하니스] - 2026-12-06
 
 ### Changed

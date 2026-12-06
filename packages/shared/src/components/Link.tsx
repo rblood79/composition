@@ -4,6 +4,8 @@ import { LinkPrimitive as RACLink } from "./LinkPrimitive";
 import { useFocusRing } from "@react-aria/focus";
 import { mergeProps } from "@react-aria/utils";
 import type { LinkVariant, ComponentSize, StaticColor } from "../types";
+import { useContext } from "react";
+import { NavRouteContext, NavSizeContext } from "./navRouteContext";
 
 export interface LinkProps extends RACLinkProps {
   /**
@@ -17,6 +19,8 @@ export interface LinkProps extends RACLinkProps {
    */
   size?: ComponentSize;
   isQuiet?: boolean;
+  /** S2 Link `isStandalone` — a link outside a paragraph (`data-standalone`). */
+  isStandalone?: boolean;
   staticColor?: StaticColor;
 }
 
@@ -45,8 +49,9 @@ export function Link(props: LinkProps) {
   const { focusProps, isFocusVisible } = useFocusRing();
   const {
     variant = "primary",
-    size = "M",
+    size: ownSize,
     isQuiet = false,
+    isStandalone = false,
     staticColor,
     ...restProps
   } = props;
@@ -63,13 +68,28 @@ export function Link(props: LinkProps) {
       ? restProps.href
       : undefined;
 
+  // (In a Nav with a `selectedRoute`, the Link at that route is current — RAC `aria-current` →
+  //  `data-current`. The shown-route case (`null`) is the catalog runtime's Link.)
+  const navRoute = useContext(NavRouteContext);
+  // (Its own size, else its Nav's — `<Nav size>` in public use.)
+  const navSize = useContext(NavSizeContext);
+  const size = ownSize ?? navSize ?? "M";
+  const current =
+    typeof navRoute === "string" && normalizedHref === navRoute
+      ? "page"
+      : restProps["aria-current"];
+
   return (
     <RACLink
       {...(allProps as RACLinkProps)}
+      aria-current={current}
       href={normalizedHref}
       data-variant={variant}
       data-size={size}
       data-quiet={isQuiet || undefined}
+      // (Only when set — a caller may pass `data-standalone` itself: the catalog's `toRacProps`
+      //  maps `isStandalone` to it, and an `undefined` here would erase it.)
+      {...(isStandalone ? { "data-standalone": true } : {})}
       data-static-color={staticColor}
       data-focus-visible={isFocusVisible || undefined}
       className={composeRenderProps(props.className, (cls) =>

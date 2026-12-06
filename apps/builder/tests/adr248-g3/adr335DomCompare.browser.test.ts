@@ -166,8 +166,50 @@ const TIMELINE: Fixture[] = [
   },
 ];
 
+// ── Nav (the Nav's route marks its Links: authored `selectedRoute` · unset · no match · a Link
+//    under a frame · a nested Nav · the name — default · authored) ──
+const navLinks = (prefix: string): Spec[] =>
+  ["/", "/about", "/blog"].map((href, index) => ({
+    id: `project:node:${prefix}-l${index}`,
+    definitionId: "lib:definition:type-Link",
+    props: { href, children: `Link ${index}` },
+  }));
+const navTree = (
+  key: string,
+  props: Record<string, unknown>,
+  extra: Spec[] = [],
+): Fixture => ({
+  key,
+  tree: {
+    id: "project:node:nav",
+    definitionId: "lib:definition:type-Nav",
+    props,
+    children: [...navLinks(key), ...extra],
+  },
+});
+const NAV: Fixture[] = [
+  navTree("route-unset", {}),
+  navTree("route-about", { selectedRoute: "/about" }),
+  navTree("route-none", { selectedRoute: "/missing" }),
+  navTree("label", { "aria-label": "Main", size: "S" }),
+  navTree("frame-and-nested", { selectedRoute: "/blog" }, [
+    {
+      id: "project:node:frame-and-nested-frame",
+      definitionId: "lib:definition:type-frame",
+      children: navLinks("frame-and-nested-in-frame"),
+    },
+    {
+      id: "project:node:frame-and-nested-inner",
+      definitionId: "lib:definition:type-Nav",
+      props: { "aria-label": "Inner" },
+      children: navLinks("frame-and-nested-inner"),
+    },
+  ]),
+];
+
 const FAMILIES: Record<string, { root: string; fixtures: Fixture[] }> = {
   timeline: { root: "Timeline", fixtures: TIMELINE },
+  nav: { root: "Nav", fixtures: NAV },
 };
 
 beforeAll(async () => {

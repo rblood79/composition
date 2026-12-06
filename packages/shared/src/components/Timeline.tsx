@@ -16,6 +16,7 @@
 import {
   createContext,
   createElement,
+  Fragment,
   lazy,
   Suspense,
   useContext,
@@ -24,6 +25,7 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
+import { racDomElement } from "./racDomElement";
 import {
   useContextProps,
   type ContextValue,
@@ -53,7 +55,7 @@ export interface TimelineRenderProps {
 }
 
 export interface TimelineProps
-  extends RenderProps<TimelineRenderProps>, SlotProps, DomAttributes {
+  extends RenderProps<TimelineRenderProps, "ol">, SlotProps, DomAttributes {
   /** The list's direction. @default "vertical" */
   orientation?: TimelineOrientation;
   /** Where the items' texts sit against the line. @default "end" */
@@ -70,7 +72,7 @@ export interface TimelineItemRenderProps {
 }
 
 export interface TimelineItemProps
-  extends RenderProps<TimelineItemRenderProps>, SlotProps, DomAttributes {
+  extends RenderProps<TimelineItemRenderProps, "li">, SlotProps, DomAttributes {
   /** The item's status. */
   status?: TimelineItemStatus;
   ref?: Ref<HTMLLIElement>;
@@ -118,7 +120,7 @@ export function Timeline(input: TimelineProps): ReactNode {
     className,
     style,
     children,
-    render: _render,
+    render,
     ref: _ref,
     ...rest
   } = props;
@@ -128,8 +130,9 @@ export function Timeline(input: TimelineProps): ReactNode {
     children,
     defaultClassName: "react-aria-Timeline",
     values: { orientation },
+    render,
   });
-  return createElement(
+  return racDomElement(
     "ol",
     {
       ...rest,
@@ -138,8 +141,9 @@ export function Timeline(input: TimelineProps): ReactNode {
       style: renderProps.style,
       "data-rac": "",
       ref,
+      children: renderProps.children,
     },
-    renderProps.children,
+    renderProps.render,
   );
 }
 
@@ -156,7 +160,7 @@ export function TimelineItem(input: TimelineItemProps): ReactNode {
     className,
     style,
     children,
-    render: _render,
+    render,
     ref: _ref,
     ...rest
   } = props;
@@ -166,8 +170,9 @@ export function TimelineItem(input: TimelineItemProps): ReactNode {
     children,
     defaultClassName: "react-aria-TimelineItem",
     values: { status },
+    render,
   });
-  return createElement(
+  return racDomElement(
     "li",
     {
       ...rest,
@@ -176,29 +181,35 @@ export function TimelineItem(input: TimelineItemProps): ReactNode {
       style: renderProps.style,
       "data-rac": "",
       ref,
+      // (One Fragment, not an array — the parts keep variadic-child semantics, no list keys.)
+      children: createElement(
+        Fragment,
+        null,
+        renderProps.children,
+        // (The status a screen reader reads after the texts — the marker says it with color.)
+        status
+          ? createElement(
+              Suspense,
+              { key: "timeline-status", fallback: null },
+              createElement(TimelineStatusWord, { status }),
+            )
+          : null,
+        chrome
+          ? createElement("span", {
+              key: "timeline-marker",
+              className: "timeline-marker",
+              style: chrome.marker,
+            })
+          : null,
+        chrome?.connector
+          ? createElement("span", {
+              key: "timeline-connector",
+              className: "timeline-connector",
+              style: chrome.connector,
+            })
+          : null,
+      ),
     },
-    renderProps.children,
-    // (The status a screen reader reads after the texts — the marker says it with color.)
-    status
-      ? createElement(
-          Suspense,
-          { key: "timeline-status", fallback: null },
-          createElement(TimelineStatusWord, { status }),
-        )
-      : null,
-    chrome
-      ? createElement("span", {
-          key: "timeline-marker",
-          className: "timeline-marker",
-          style: chrome.marker,
-        })
-      : null,
-    chrome?.connector
-      ? createElement("span", {
-          key: "timeline-connector",
-          className: "timeline-connector",
-          style: chrome.connector,
-        })
-      : null,
+    renderProps.render,
   );
 }

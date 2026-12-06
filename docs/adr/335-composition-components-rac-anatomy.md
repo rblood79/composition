@@ -4,7 +4,9 @@
 
 Accepted — 2026-12-06 (사용자 `/execute-adr 335`. 승인 근거: [리뷰 기록](reviews/335.md) Round 5 「설계 승인 가능」 · Round 6 설계 검증 — 전체 이슈 outcome `fixed`, pending 0, CRITICAL/HIGH 전부 fixed). Proposed — 2026-12-04
 
-> **Phase 0 1차 (2026-12-06, 진행 중 — [breakdown §10](design/335-composition-components-rac-anatomy-breakdown.md#10-기록)).** 변경 전 · 후 DOM 대조 하니스 (실제 Chrome · 기준선 `e15973d78`) · Timeline 시제품 (`components/Timeline.tsx` — DOM 대조 8 fixture 차이 = `data-rac` · parity 20 · live Publish) · 정적 검사 `adr335RacAnatomy` (남은 대상 17 · 검사마다 원복 RED) · 번들 스크립트의 가족별 lazy 표식 (감도 대조 450 → 201,393 B). 시제품 순증 `delegatedDom.runtime` +262 B gzip, 초기 JS +2 B. 남은 것: §2 재측정 · 성능 기준선 · 완성도 표 초안 · 사용자 결정 1 · 2 · 4 · 5 · 7.
+> **Phase 0 끝 (2026-12-07 — 사용자 결정 1 · 2 · 4 · 5 · 7(a · b) 답, 아래 「사용자 결정」).** G0 의 다섯 조건이 찼다. 2 · 3 묶음 가족의 완성도 표는 그 묶음을 시작할 때 채운다 (사용자 답 — breakdown §6 · §10 2차). 다음은 Phase 1 — Pagination 착수 전에 사용자 결정 6 을 묻는다.
+
+> **Phase 0 1차 (2026-12-06 — [breakdown §10](design/335-composition-components-rac-anatomy-breakdown.md#10-기록)).** 변경 전 · 후 DOM 대조 하니스 (실제 Chrome · 기준선 `e15973d78`) · Timeline 시제품 (`components/Timeline.tsx` — DOM 대조 8 fixture 차이 = `data-rac` · parity 20 · live Publish) · 정적 검사 `adr335RacAnatomy` (남은 대상 17 · 검사마다 원복 RED) · 번들 스크립트의 가족별 lazy 표식 (감도 대조 450 → 201,393 B). 시제품 순증 `delegatedDom.runtime` +262 B gzip, 초기 JS +2 B. 2차 (같은 날): §2 재측정 스크립트 (`adr335-inventory.mjs`) · 가족 → lazy 표식 표 · 성능 기준선 (`adr335-perf-baseline.mjs` — EventCalendar · Chart · Gantt, production perf dist 2 회) · 완성도 표 초안 (`adr335-completeness-live.mjs` — Timeline 과 1 묶음 가족 · 기준 컴포넌트 12) · 사용자 결정 1 의 자료 (S2 가 Context 를 내보내는데 우리는 안 내보내는 파일 40). 사용자 결정 답과 남은 것은 위 「Phase 0 끝」.
 >
 > **리뷰 Round 1 반영 (2026-12-04, [기록](reviews/335.md) — Round 2 pending 0).** HIGH 2 · MEDIUM 3 · LOW 3 을 본문과 breakdown 에 넣었다. (1) Pagination 의 버튼을 slot 으로 잇는 커밋에서 contract 를 한 번 올린다 — contract +0 이 아니다 (HC2 · Decision 5 · G1). (2) 구조 이동의 허용 DOM 차이에 `data-rac` 를 처음부터 넣었다 — 설치본 `useRenderProps` 가 내는 속성이다 (HC1 · G0). (3) 「무변경」 은 구조 이동분에 한한다 — 완성도 채우기는 D3 rule 을 고칠 수 있다 (Context 도메인). (4) lazy 경계는 지금 그대로 — 동기로 그려지는 루트는 동기로 둔다 (HC4). (5) 게이트의 집행은 로컬 실행과 run ledger 다. (6) ADR-332 는 Implemented 라 2 묶음의 선행 조건은 충족이다. (7) 정적 검사 8 의 범위 · Chart 성능 조건 · 사용자 결정 번호를 맞췄다.
 >
@@ -186,6 +188,10 @@ RAC 에 없어서 추가한 컴포넌트는 RAC 컴포넌트처럼 만들어져 
 > 구현 상세: [335-composition-components-rac-anatomy-breakdown.md](design/335-composition-components-rac-anatomy-breakdown.md)
 
 ### 사용자 결정 (8건)
+
+> **답 (2026-12-07, Phase 0 자료를 보고 — breakdown §10 2차).** 1 = 넣지 않음 (S2 유래 40 파일은 범위 밖). 2 = hook 을 Code 보기에 드러내지 않음. 4 = 세 묶음 · 묶음 안 작은 것부터. 5 = 묶음마다 Preview · Publish 초기 JS +1 KB 이하 · catalog DOM runtime chunk (`delegatedDom.runtime` closure) +5 KB 이하 · 가족의 lazy chunk 는 변경 전보다 10 % 넘게 늘지 않음 (넘으면 멈추고 보고, 기준값 `b1fa9dbff` — Preview 198,904 · Publish 273,755 · runtime 588,499 / 574,937 B gzip). 7(a) = 낭독기는 접근성 트리 대조만 (VoiceOver 확인은 고르지 않음). 7(b) = forced colors · 움직임 줄이기를 닫는 조건에 넣는다 — 기준 컴포넌트가 안 되는 항목 (Slider 트랙의 forced colors) 도 같이 고친다. 7(c) · 7(d) 는 가족마다 그 묶음을 시작할 때 묻는다.
+>
+> **답 (2026-12-07, Phase 1 착수 전 — 1 묶음).** 6 = 옛 `components/Pagination.tsx` 를 새 Pagination 으로 바꾼다 (원본 파일 삭제는 그때 따로 승인). 7(c) = 1 묶음의 빈칸을 모두 채운다 — 새 prop 없이 닫는 조건인 것 (forced colors · 1 쪽 Previous disabled · Previous · Next 의 ko 문구 · Timeline 빈 목록 문구) 에 더해 Timeline 날짜를 사이트 언어 형식으로 (`time` 의 `datetime` 은 ISO 그대로) · Rating 별을 접근성 트리에서 뺌 (장식 SVG) · StepList 를 Tabs 처럼 Tab 정지 하나 + 화살표 이동 (D1 예외 목록에 더한다 — `ssot-d1-exceptions.md`) · Timeline 의 Code 보기에서 연결된 항목을 행 필드 연결로 (GridList 와 같이). 7(d) = breakdown §3.9 의 1 묶음 짝 그대로.
 
 1. **S2 유래 컴포넌트를 범위에 넣을지** (Phase 0 끝) — 권고: 이번 범위에 넣지 않는다. 사용자 원문은 「RAC 에 없어서 추가적으로 만든 컴퍼넌트들」 이고, S2 유래 (Avatar · Badge · StatusLight · Card · AvatarGroup · LabeledValue …) 도 RAC 에는 없다. 다만 그쪽은 S2 소스가 모양의 기준이고 대부분 RAC 컴포넌트를 얇게 감싼 것이다. `components/` 77 파일 중 해부를 쓰는 것이 7 뿐이라는 실측 (F7) 을 Phase 0 에서 「S2 소스는 Context 를 쓰는데 우리는 안 쓰는 파일」 목록으로 바꿔 보고한 뒤 정한다. 대안: 그 목록을 4 묶음으로 더한다.
 2. **hook 을 Code 보기에 드러낼지** (Phase 0) — 권고: 드러내지 않는다. Code 보기의 어휘 · 모듈 · 생성 코드는 그대로다. 대안: `use<이름>State` 를 Code 보기의 import 어휘에 넣는다 — 코드 → 문서 round trip 이 그 hook 을 읽어야 한다.

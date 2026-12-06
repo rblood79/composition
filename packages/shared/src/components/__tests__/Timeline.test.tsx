@@ -42,4 +42,25 @@ describe("ADR-335 — Timeline without the catalog runtime", () => {
     );
     expect(html).toContain('<li class="react-aria-TimelineItem" data-rac="">');
   });
+
+  it("render replaces the list and item elements, with their render values", () => {
+    const html = renderToStaticMarkup(
+      <Timeline
+        orientation="horizontal"
+        render={(props, { orientation }) => (
+          <ol {...props} data-custom={orientation} />
+        )}
+      >
+        <TimelineItem
+          status="completed"
+          render={(props, { status }) => <li {...props} data-custom={status} />}
+        >
+          Shipped
+        </TimelineItem>
+      </Timeline>,
+    );
+    expect(html).toContain('data-custom="horizontal"');
+    expect(html).toContain('data-custom="completed"');
+    expect(html).toContain("Shipped");
+  });
 });

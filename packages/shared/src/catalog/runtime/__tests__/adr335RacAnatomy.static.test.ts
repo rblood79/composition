@@ -96,7 +96,6 @@ const REMAINING: readonly string[] = [
   "Pagination",
   "Rating",
   "StepList",
-  "Nav",
   "Resizable",
   "Icon",
   "Illustration",
@@ -112,7 +111,7 @@ const REMAINING: readonly string[] = [
   "Chart",
 ];
 /** The size `REMAINING` had at its last commit (it may only go down). */
-const REMAINING_CEILING = 17;
+const REMAINING_CEILING = 16;
 
 /** Not a target: the builder's layout box (ADR-130 — no binding, no component). */
 const EXCLUDED = new Set(["frame"]);
