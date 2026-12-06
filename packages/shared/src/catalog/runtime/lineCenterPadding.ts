@@ -8,17 +8,14 @@
  * by `calc((<minHeight formula> − 1lh − borders) / 2)`, which follows the touch set by itself. A padding the
  * author wrote (its value is not the ref's) keeps winning; a box on the token's line keeps the sheet's.
  */
-import {
-  resolveToken,
-  ruleLengthCss,
-  type TokenRef,
-} from "@composition/rendering";
+import { resolveToken, type TokenRef } from "@composition/rendering";
 import { catalogResolvedTokenRef } from "../resolution/resolver";
+import { catalogDeviceValueCss } from "./deviceTypography";
 
 const CENTER_REF =
-  /^\{length\.(.+)\+typography\.(text-[a-z0-9-]+?)--line-height\*-1\/2\}$/;
-const CENTER_KEYS = ["paddingY", "paddingTop", "paddingBottom"] as const;
-export type CatalogCenterPaddingKey = (typeof CENTER_KEYS)[number];
+  /^\{length\..+\+typography\.(text-[a-z0-9-]+?)--line-height\*-1\/2\}$/;
+export type CatalogCenterPaddingKey =
+  "paddingY" | "paddingTop" | "paddingBottom";
 
 export interface CatalogLineCenterPadding {
   /** The Canvas's px. */
@@ -37,7 +34,7 @@ export function catalogLineCenterPadding(
   const match = ref ? CENTER_REF.exec(ref) : null;
   if (!match || resolveToken(ref as TokenRef) !== visual[key]) return undefined;
   const tokenLine = resolveToken(
-    `{typography.${match[2]}--line-height}` as TokenRef,
+    `{typography.${match[1]}--line-height}` as TokenRef,
   );
   const fontSize = Number(visual.fontSize);
   const ratio = Number(visual.lineHeight);
@@ -54,15 +51,10 @@ export function catalogLineCenterPadding(
     typeof written === "number" ? written : visual.minHeight,
   );
   if (!Number.isFinite(minHeight) || minHeight < 0) return undefined;
-  const minHeightRef =
-    typeof written === "number"
-      ? undefined
-      : catalogResolvedTokenRef(visual, "minHeight");
   const minHeightCss =
-    minHeightRef && resolveToken(minHeightRef as TokenRef) === minHeight
-      ? ruleLengthCss(minHeightRef)
-      : `${minHeight}px`;
-  if (!minHeightCss) return undefined;
+    (typeof written === "number"
+      ? undefined
+      : catalogDeviceValueCss(visual, "minHeight")) ?? `${minHeight}px`;
   const edge = (side: "Top" | "Bottom") =>
     Number(visual[`border${side}Width`] ?? visual.borderWidth) || 0;
   const borders = edge("Top") + edge("Bottom");

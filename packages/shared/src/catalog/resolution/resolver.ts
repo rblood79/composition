@@ -1,4 +1,5 @@
 import { presentWithGiven } from "./positions";
+import { catalogDropShadowedSize, catalogHasSplitSizePx } from "./splitSize";
 import { catalogPartSource } from "../document/originFork";
 import { GANTT_TASK_TEMPLATE } from "../document/ganttOrigins";
 import {
@@ -520,61 +521,6 @@ export interface CatalogViewResultMeta {
  */
 const RESOLVED_TOKEN_REFS = new WeakMap<object, Record<string, string>>();
 
-/**
- * A size the Styles panel keeps in two fields by its unit (style-ssot §1) — px in `sizing`, any other in
- * `layout` (a maximum's `60%`) or `visual` (a width's · height's · minimum's `100%` · `fit-content`): across
- * the cascade of writes (a node's base, its breakpoint layers, an instance's · a position patch's) the last
- * field written wins and the other's earlier value goes — base px under a mobile `60%` · `100%`, and the
- * reverse, alike (미뤄 둔 목록 5번 · 사용자 「넓혀서」, 2026-12-06). Both in one write keep the consumers'
- * own order: a maximum's `layout` value, a width's · height's px. Consumers then read whichever is left.
- */
-const SPLIT_SIZE_KEYS = {
-  layout: ["maxWidth", "maxHeight"],
-  visual: ["width", "height", "minWidth", "minHeight"],
-} as const;
-type SplitSizeSource =
-  | {
-      readonly sizing?: Readonly<Record<string, unknown>>;
-      readonly layout?: Readonly<Record<string, unknown>>;
-      readonly visual?: Readonly<Record<string, unknown>>;
-    }
-  | undefined;
-function writtenSize(value: unknown): boolean {
-  if (value === undefined || value === null) return false;
-  if (typeof value !== "object") return true;
-  // (A write: `set` with a value — a `set` of `null` clears the px, as `remove` does.)
-  const write = value as { kind?: string; value?: unknown };
-  return write.kind === "set" && write.value !== null && write.value !== undefined;
-}
-function dropShadowedSize(
-  sources: readonly SplitSizeSource[],
-  other: keyof typeof SPLIT_SIZE_KEYS,
-  sizing: Record<string, unknown>,
-  targets: ReadonlyArray<Record<string, unknown> | undefined>,
-): void {
-  for (const key of SPLIT_SIZE_KEYS[other]) {
-    let last: "sizing" | "other" | undefined;
-    for (const source of sources) {
-      const px = writtenSize(source?.sizing?.[key]);
-      const unit = writtenSize(source?.[other]?.[key]);
-      // (Both in one write: a maximum's other value — `containerTracks`' order, an authored `60%` over a px;
-      //  a width's · height's px — `sizing.width ?? visual.width`, the Canvas · DOM order.)
-      if (px && unit) last = other === "layout" ? "other" : "sizing";
-      else if (px) last = "sizing";
-      else if (unit) last = "other";
-    }
-    // (Only a value the winner holds hides the other: a px cleared to `null` on a later layer leaves the
-    //  other field's value — the consumers' `sizing ?? visual` falls to it, as before.)
-    if (last === "sizing") {
-      if (sizing[key] !== undefined && sizing[key] !== null)
-        for (const target of targets) if (target) delete target[key];
-    } else if (
-      last === "other" &&
-      targets.some((target) => target?.[key] !== undefined && target[key] !== null)
-    )
-      delete sizing[key];
-  }
-}
 /**
  * ADR-298 D4 행간 계약 — what the document's writes on one record's visual said about its line: a font
  * size from a typography token (its ref), a line-height token's px, an authored line height at all. The
@@ -2608,21 +2554,22 @@ export function resolveCatalogNode(
     }
   };
   /**
-   * A part rule's visual over a child's: a font size · line of `inherit` (the sheet's) takes away the value
-   * an earlier rule gave, so the child takes its parent's — a Disclosure title under its trigger's Button
-   * rule (S2's span in `buttonStyles` — 사용자 「S2처럼」 2026-12-06).
+   * A part rule's visual over a child's: a line of `inherit` (the sheet's) takes away the line an earlier rule
+   * gave, so the child takes its parent's — a Disclosure title under its trigger's Button rule (S2's span in
+   * `buttonStyles` — 사용자 「S2처럼」 2026-12-06).
    */
   const applyRuleVisual = (
     target: Props,
     values: Readonly<Record<string, AuthoredValue>>,
   ): void => {
-    const rest: Record<string, AuthoredValue> = {};
     for (const [key, value] of Object.entries(values))
-      if (value === "inherit" && (key === "fontSize" || key === "lineHeight")) {
+      if (key === "lineHeight" && value === "inherit") {
         delete target[key];
         noteTokenRef(target, key, undefined);
-      } else rest[key] = value;
-    applyValues(target, rest);
+      } else {
+        target[key] = tokenValue(value);
+        noteTokenRef(target, key, value);
+      }
   };
   const applyWrites = (
     target: Record<string, PropValue | null>,
@@ -3865,8 +3812,14 @@ export function resolveCatalogNode(
     applyWrites(sizing, node.sizing);
     for (const layer of layers)
       if (layer.sizing) applyWrites(sizing, layer.sizing);
-    dropShadowedSize([node, ...layers], "layout", sizing, [layout, ownLayout]);
-    dropShadowedSize([node, ...layers], "visual", sizing, [visual]);
+    // (A mixed-unit size across the node's base · its layers: the last field written wins — `splitSize.ts`.)
+    if (catalogHasSplitSizePx(sizing, "layout"))
+      catalogDropShadowedSize([node, ...layers], "layout", sizing, [
+        layout,
+        ownLayout,
+      ]);
+    if (catalogHasSplitSizePx(sizing, "visual"))
+      catalogDropShadowedSize([node, ...layers], "visual", sizing, [visual]);
     // The page's own height decides its sample (a page 500 tall shows fewer rows than 1,000).
     if (rowSample && node.id === id)
       samplePageHeight = catalogSamplePageHeight(
@@ -5208,23 +5161,22 @@ export function resolveCatalogNode(
       }
     }
     // (A mixed-unit maximum across the template · its layers · the instance · the position patch: the last
-    //  field written wins — `dropShadowedSize`.)
-    dropShadowedSize(
-      [
-        "kind" in template
-          ? { sizing: template.sizing, layout: template.layout }
-          : { layout: template.layout },
-        ...libraryLayers.map((layer) => ({ layout: layer.layout })),
-        libraryPatch ? { layout: libraryPatch.layout } : undefined,
-        ...templateLayers,
-        root,
-        patch,
-        ...patchLayers,
-      ],
-      "layout",
-      sizing,
-      [layout, authoredLayout, templateAuthored],
-    );
+    //  field written wins — `splitSize.ts`, in the layout writes' order above.)
+    if (catalogHasSplitSizePx(sizing, "layout"))
+      catalogDropShadowedSize(
+        [
+          template,
+          ...libraryLayers,
+          libraryPatch,
+          ...templateLayers,
+          root,
+          patch,
+          ...patchLayers,
+        ],
+        "layout",
+        sizing,
+        [layout, authoredLayout, templateAuthored],
+      );
     // Authored template visual is the node's own value: it wins over definition rules, the same
     // order as an authored node's visual writes in resolveOwned.
     if ("kind" in template) {
@@ -5260,24 +5212,23 @@ export function resolveCatalogNode(
     if (patch?.visual) applyWrites(visual, patch.visual);
     for (const layer of patchLayers)
       if (layer.visual) applyWrites(visual, layer.visual);
-    // (A mixed-unit width · height · minimum, the same cascade — `dropShadowedSize`.)
-    dropShadowedSize(
-      [
-        "kind" in template
-          ? { sizing: template.sizing, visual: template.visual }
-          : { visual: template.visual },
-        ...libraryLayers.map((layer) => ({ visual: layer.visual })),
-        ...templateLayers,
-        originOverride ? { visual: originOverride.visual } : undefined,
-        libraryPatch ? { visual: libraryPatch.visual } : undefined,
-        root,
-        patch,
-        ...patchLayers,
-      ],
-      "visual",
-      sizing,
-      [visual],
-    );
+    // (A mixed-unit width · height · minimum, in the visual writes' order above — `splitSize.ts`.)
+    if (catalogHasSplitSizePx(sizing, "visual"))
+      catalogDropShadowedSize(
+        [
+          template,
+          ...libraryLayers,
+          ...templateLayers,
+          originOverride,
+          libraryPatch,
+          root,
+          patch,
+          ...patchLayers,
+        ],
+        "visual",
+        sizing,
+        [visual],
+      );
     if (ganttToolbar) alignGanttToolbar(props, visual, layout);
     finishLineHeight(visual);
     // This position's fills: a path patch's, else the owning instance's (template root), else the

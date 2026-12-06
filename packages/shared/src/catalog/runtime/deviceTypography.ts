@@ -13,9 +13,11 @@
 import type { CSSProperties } from "react";
 import {
   catalogTokenVarName,
+  DEVICE_TOUCH_REF,
   resolveToken,
   ruleLengthCss,
   scaledLengthRef,
+  tokenToCSSVar,
   type TokenRef,
 } from "@composition/rendering";
 import { catalogResolvedTokenRef } from "../resolution/resolver";
@@ -23,6 +25,10 @@ import { catalogEngineLengthText } from "../document/engineLength";
 import { installedTouchTypography } from "./themeMaps";
 
 const TYPOGRAPHY_SIZE_REF = /^\{typography\.(text-[a-z0-9-]+)\}$/;
+const LINE_HEIGHT_REF = /^\{typography\.(text-[a-z0-9-]+?)--line-height\}$/;
+/** A typography step's CSS name — the token `text-md` is the variable `text-base`. */
+const cssTextName = (name: string): string =>
+  name === "text-md" ? "text-base" : name;
 
 /**
  * The typography token (CSS name — `text-md` is `text-base`) a record's font size comes from, when the
@@ -35,7 +41,7 @@ export function catalogFontSizeToken(
   const name = ref ? TYPOGRAPHY_SIZE_REF.exec(ref)?.[1] : undefined;
   if (!name || name.endsWith("--line-height")) return undefined;
   if (resolveToken(ref as TokenRef) !== visual.fontSize) return undefined;
-  return name === "text-md" ? "text-base" : name;
+  return cssTextName(name);
 }
 
 /**
@@ -54,17 +60,19 @@ export function catalogDeviceTypographyCss(
   const fontSize = style.fontSize;
   // (A line-height token of another step than the size — or over a literal px size: the record's ratio is
   //  the token's px over the size's; at touch both change apart. Codex 종료 리뷰 5회째 · 사용자 2026-12-06.)
-  if (!keepLine && typeof style.lineHeight === "number") {
-    const line = LINE_HEIGHT_REF.exec(
-      catalogResolvedTokenRef(visual, "lineHeight") ?? "",
-    )?.[1];
-    const lineName = line === "text-md" ? "text-base" : line;
-    const desktop = lineName
-      ? resolveToken(`{typography.${lineName}--line-height}` as TokenRef)
-      : undefined;
+  const lineRef = catalogResolvedTokenRef(visual, "lineHeight");
+  const line = lineRef ? LINE_HEIGHT_REF.exec(lineRef)?.[1] : undefined;
+  const lineName = line ? cssTextName(line) : undefined;
+  if (
+    !keepLine &&
+    typeof style.lineHeight === "number" &&
+    lineName &&
+    lineName !== name
+  ) {
+    const desktop = resolveToken(
+      `{typography.${lineName}--line-height}` as TokenRef,
+    );
     if (
-      lineName &&
-      lineName !== name &&
       typeof desktop === "number" &&
       Math.abs(style.lineHeight - desktop / fontSize) < 1e-4
     ) {
@@ -86,8 +94,6 @@ export function catalogDeviceTypographyCss(
     style.lineHeight = `var(${catalogTokenVarName(`--${name}--line-height`)})`;
 }
 
-const LINE_HEIGHT_REF = /^\{typography\.(text-[a-z0-9-]+?)--line-height\}$/;
-
 /**
  * A line-height token's line over a size it is not the pair of (another step's size, or a literal px size) as
  * the unitless ratio the record holds (line px ÷ size px — Canvas hands the ratio down, so the DOM keeps a
@@ -102,7 +108,9 @@ export function catalogDeviceLineTokenRatioCss(
   fontToken: string | undefined,
 ): string | undefined {
   const touch = installedTouchTypography();
-  const lineDesktop = resolveToken(`{typography.${line}--line-height}` as TokenRef);
+  const lineDesktop = resolveToken(
+    `{typography.${line}--line-height}` as TokenRef,
+  );
   const lineTouch = touch?.[`${line}--line-height`];
   const fontTouch = fontToken ? touch?.[fontToken] : fontPx;
   if (
@@ -116,7 +124,7 @@ export function catalogDeviceLineTokenRatioCss(
     return undefined;
   const desktop = `${lineDesktop} / ${fontPx}`;
   const touchRatio = `${lineTouch} / ${fontTouch}`;
-  return `calc(${desktop} + (${touchRatio} - ${desktop}) * var(--catalog-token-size-device-touch))`;
+  return `calc(${desktop} + (${touchRatio} - ${desktop}) * ${tokenToCSSVar(DEVICE_TOUCH_REF)})`;
 }
 
 const SIZE_HEIGHT_REF = /^\{size\.height\.([A-Z]+)\}$/;
@@ -141,7 +149,7 @@ export function catalogDeviceLength(ref: string): string | undefined {
   if (side) return `var(--catalog-token-size-${side[1]}-${side[2]})`;
   const text = TYPOGRAPHY_LENGTH_REF.exec(ref);
   if (!text) return undefined;
-  const name = text[1] === "text-md" ? "text-base" : text[1]!;
+  const name = cssTextName(text[1]!);
   const font = `var(${catalogTokenVarName(`--${name}`)})`;
   return text[2]
     ? `calc(${font} * var(${catalogTokenVarName(`--${name}--line-height`)}))`

@@ -1,4 +1,7 @@
-import { catalogLineCenterPadding } from "./lineCenterPadding";
+import {
+  catalogLineCenterPadding,
+  type CatalogCenterPaddingKey,
+} from "./lineCenterPadding";
 import {
   BUTTON_ICON_ONLY_STYLES,
   resolveToken,
@@ -278,7 +281,7 @@ export function catalogBoxModel(
   const layout = node.layout;
   const paddingX = length(node.visual.paddingX ?? node.visual.padding);
   // (S2 `centerPadding()` over the box's own line — a line written on a centered box, `lineCenterPadding.ts`.)
-  const center = (key: "paddingY" | "paddingTop" | "paddingBottom") =>
+  const center = (key: CatalogCenterPaddingKey) =>
     catalogLineCenterPadding(node.visual, key, node.sizing)?.px;
   const paddingY =
     center("paddingY") ?? length(node.visual.paddingY ?? node.visual.padding);
@@ -317,11 +320,7 @@ export function catalogBoxModel(
   if (minHeight !== undefined) model.minHeight = minHeight;
   if (gap !== undefined) model.gap = gap;
   const side = (key: string, axis: CatalogLength | undefined) =>
-    (key === "paddingTop" || key === "paddingBottom"
-      ? center(key)
-      : undefined) ??
-    length(node.visual[key]) ??
-    axis;
+    length(node.visual[key]) ?? axis;
   // (ADR-321: a Step keeps room for its visual · track — `catalogStepDerived`'s pads, under an
   //  authored side; the DOM reads the Step rule's same formulas.)
   // (ADR-323 Phase 2: a TimelineItem keeps room for its marker · connector the same way —
@@ -340,10 +339,12 @@ export function catalogBoxModel(
   const padding = {
     // (S2 Card's Content · Footer: their spacing in the card — `catalogCardSection`'s `_cardPadTop` ·
     //  `_cardPadBottom`; an authored padding wins.)
-    top: side(
-      "paddingTop",
-      stepPad("Top") ?? paddingY ?? length(node.derivedProps?._cardPadTop),
-    ),
+    top:
+      center("paddingTop") ??
+      side(
+        "paddingTop",
+        stepPad("Top") ?? paddingY ?? length(node.derivedProps?._cardPadTop),
+      ),
     // ADR-295 후속 C7 — S2's checkbox column (`TableView.tsx` `selectAllCheckboxColumn` ·
     //   `checkboxCellStyle` — `paddingStart: 16`, `paddingEnd: 8`): the Column · Cell holding the
     //   selection checkbox ends 8 in (`_tableSelectionPart`, `presence.ts`); an authored end wins.
@@ -358,6 +359,7 @@ export function catalogBoxModel(
     //  padding is the bar's room — `catalogActionBarSpace`, S2's inline `paddingBottom`.)
     bottom:
       length(node.derivedProps?._actionBarSpace) ??
+      center("paddingBottom") ??
       side(
         "paddingBottom",
         stepPad("Bottom") ??
