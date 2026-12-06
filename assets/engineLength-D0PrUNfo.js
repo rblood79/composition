@@ -1,0 +1,1 @@
+import"./src-4yc_EuuQ.js";import{$ as e}from"./computeChartScene-BmLh-ARe.js";function t(t){let n=!0,r=t.replace(/\{length\.[^{}]+\}/g,t=>{let r=e(t);return typeof r!=`number`&&(n=!1),`${r}px`});return n?r:void 0}export{t};
