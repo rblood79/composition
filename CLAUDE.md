@@ -38,23 +38,23 @@ Canvas/Skia: native refresh target, 60Hz floor (p95) · 초기 로드 < 3초 · 
 
 ## 공용 작업 상태
 
-영속 메모리는 사용자가 저장을 요청할 때만 기록한다. 아래 인수인계는 작업 상태에 사용한다.
+Codex와 Claude는 [프로젝트 메모리](AGENTS.md#프로젝트-메모리)의 조회·기록 기준을 공유한다. 아래 인수인계에는 작업 진행 상황을 남긴다.
 
 - Codex 와 Claude 는 `.agent/task-state.json` (로컬 전용, 커밋 금지) 을 같은 작업 상태로 쓴다. 작업 시작 · 단계 전환 · 검증 완료 · 차단 때 갱신한다. `goal` · `guard` · `stop` 은 사용자 승인 없이 바꾸지 않는다.
 - `next` 는 현재 작업의 체크리스트 — 끝난 항목은 `[x]`, 새로 찾은 일은 추가. 작업이 끝나면 그 키는 `.agent/archives/task-state-YYYY-MM.json` 으로 옮긴다. hook 렌더러가 읽는 키는 `goal` · `phase` · `next` · `guard` · `stop` · `tip` · `updatedAt` 뿐이다.
 
 ## 작업 워크플로
 
-- **설계·수정 제안 전**: 그 영역의 기존 ADR (`docs/adr`) 결정부터 확인한다 — 「제거 대상」 · 「정본」 이라 부르기 전에. 겹치면 새 결정을 따른다. S2 정렬은 색이 아니라 S2 컴포넌트 동작까지 가져온다 (예: Toast → ToastRegion). 목업은 실제 컴포넌트 구조를 읽은 뒤 그린다
-- **새 컴포넌트 · S2 기능 적용**: `/component-design` — RAC DOM · 동작은 `/react-aria`, S2 prop 표면은 `/react-spectrum` (설치본이 정본)
+- **설계·수정 제안**은 대상의 실제 구조와 그 결정을 다룬 ADR을 확인한다. 승인 뒤 구현은 [공용 작업 계약](AGENTS.md#작업-계약)에 따라 채택된 안에서 이어간다.
+- **컴포넌트 시각 설계·신규 등록·S2 기능 적용**은 `/component-design`을 따른다. RAC DOM·동작은 `/react-aria`, Spectrum prop은 `/react-spectrum`을 참조한다.
 - **버그 수정**은 `/fix`로 원인을 확인하고 회귀를 고정한다. Canvas·Preview 시각 결과를 바꿨을 때 `/cross-check`로 확인한다.
 - **렌더링 버그**: CSS/Skia 두 타겟의 catalog 정의·origin template·CSS/DOM·Skia·editor 경로를 함께 확인하고 `/cross-check` 로 검증 — 전문 `.claude/rules/canvas-rendering.md` §0
-- **구현**: TDD (RED-GREEN-REFACTOR) — 메인 세션이 직접 (구현·테스트 위임은 컨텍스트만 잃는다). 단순 작업 (한 줄 수정 · 설정 변경) 은 절차 생략 가능
+- **구현**: 한 변경의 회귀 테스트와 수리는 같은 담당자가 TDD (RED-GREEN-REFACTOR) 로 진행한다. 한 줄 수정·설정 변경은 절차를 생략할 수 있다.
 - **ADR**: 생성은 사용자가 `/create-adr` 직접 입력 (create-adr / execute-adr 는 모델 자동 호출 비활성). 다단계 계획은 ADR design breakdown (`docs/adr/design/*-breakdown.md`) 이 정본 — 별도 계획 문서 계층 신설 금지
 - **완료 직전**에는 아래 완료 기준과 `/review`를 적용한다. 사용자에게 보이는 변경은 해당 화면에서 확인하고, 커밋 직전 `/verify`는 같은 조건에서 이미 확인한 흐름을 재사용한다. 문서·테스트만 바뀌면 브라우저 검증은 생략한다.
 - **이슈 처리**: CRITICAL/HIGH 즉시 수정, MEDIUM 이하는 재현 여부로 가른다. 판독 루프는 phase 당 판독 1 + 수리 검증 1 — 정본 `.claude/rules/review-loop-closure.md` (상시 로드)
 - **`/simplify` · 리뷰의 정리 항목** (중복 · 죽은 코드 · 단순화): 이득이 작아도 적용한다 — 사용자가 빼라고 할 때만 skip
-- **대규모 작업**은 단계별로 검증하고 커밋 가능한 상태를 유지한다. 위임은 사용자가 명시했을 때만 하며, 위임한 결과는 파일·라인과 실행 출력으로 확인한다.
+- **대규모 작업**은 단계별로 검증하고 커밋 가능한 상태를 유지한다. 독립 작업의 위임과 결과 확인은 [공용 작업 계약](AGENTS.md#작업-계약)을 따른다.
 - **마크다운 표 편집**: 다중 Edit 대신 표 블록 전체를 Write 로 교체한다. 정렬은 Prettier hook 에 맡긴다 — 손으로 포맷터를 돌릴 때는 바꾼 파일 경로만 넘긴다
 - `/loop`: 렌더링 파리티 반복 검증에 적합 · 프롬프트 없이 실행하면 `.claude/loop.md` (task-state `next` 이어가기)
 

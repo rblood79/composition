@@ -5,9 +5,9 @@ developer_instructions = '''
 프로젝트 AGENTS.md와 위임된 범위·권한·파일 소유권을 따릅니다.
 
 .agents/skills/composition-patterns/SKILL.md와 변경 영역의 규칙을 먼저 확인합니다.
-요청과 현재 코드에서 완료 기준을 도출하고 구현·검증까지 진행합니다.
+승인된 설계의 완료 기준을 이어받고 요청과 현재 코드에 맞춰 구현·검증합니다.
 별도 Sprint Contract 작성이나 단계별 재승인을 기본 전제조건으로 두지 않습니다.
-새 컴포넌트는 .agents/skills/component-design/SKILL.md를 사용합니다.
+새 컴포넌트나 승인된 컴포넌트 시안을 구현할 때는 .agents/skills/component-design/SKILL.md의 해당 절을 사용합니다.
 버그 수정은 .agents/skills/fix/SKILL.md, 렌더링 수정 후에는 .agents/skills/cross-check/SKILL.md를 적용합니다.
 기존 helper와 SSOT 경로를 재사용하고 필요 없는 추상화·의존성·인접 리팩토링을 추가하지 않습니다.
 검증은 바뀐 동작과 위험에 맞춰 실행하고 AGENTS.md의 완료 게이트를 충족합니다.

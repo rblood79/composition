@@ -47,20 +47,20 @@ ADR의 목적은 **미래의 개발자가 "왜 이렇게 결정했는가"를 이
 
 ### 4 질문 통과 절차 (사용자 1회 confirm 필수)
 
-ADR 분리 결정을 commit 하기 **전에** 다음 4 질문을 ADR 본문 또는 design breakdown §1 에 1줄씩 lock-in 한다. 사용자 confirm 받기 전에는 sub-phase 분해 (α/β/γ/δ 류) 진입 금지.
+새 ADR 분리를 결정하기 전에 다음 4개 질문의 답을 ADR 본문 또는 design breakdown §1에 기록한다.
 
 1. **base / 응용 분류**: 두 ADR 중 하나가 추상 (component / format / SSOT) 이고 다른 하나가 응용 (frame / page / preset 같은 구체 적용) 인가? 그렇다면 base 가 응용의 prerequisite. 본 분류를 본문 §Context 또는 §Decision 에 1줄 명시.
 2. **schema 직교성**: 두 ADR 의 schema 가 직교인가, 한쪽이 다른 쪽의 specialization 인가? specialization 쪽이 base 의 후속.
 3. **선행 ADR 전제 reverse 검증**: 선행 ADR 의 의존 방향을 그대로 옮기는 것이 fork 후에도 valid 한가? grep + 사용자 1회 confirm. 선행 ADR 의 전제 자동 승계 금지.
 4. **판독 라운드에 전제 검증을 미루지 말 것**: 판독은 phase 당 1회 + 수리 검증 1회뿐이다 ([review-loop-closure.md](review-loop-closure.md)). fork 시점에 위 1-3 질문을 통과한 뒤 판독에 들어간다.
 
-### sub-phase 분해 진입 차단 게이트
+### 새 ADR 분리와 승인 범위 안의 작업 분할
 
-본 4 질문이 ADR 본문 또는 design §1 에 lock-in 되지 않았으면 design breakdown 의 sub-phase α/β/γ/δ 분해 자체 차단. 분해된 sub-phase 가 많을수록 전제·관점 위반 인지 비용이 piecewise 분산 누적되어 본질 검증 trigger 못 걸림.
+새 ADR을 분리·통합할 때는 4개 질문에 답하고 사용자 결정을 기록한 뒤 해당 설계의 sub-phase를 나눈다. 승인된 ADR 안에서 구현 파일·순서·작업 단위를 나누는 경우는 아래 실행 중 분할 기준을 따른다.
 
 ### Phase 실행 중 scope inflation · sub-group 분할 — 사후 보고
 
-design breakdown 의 phase 실행 중 다음은 통상 구현 판단이다. 질문하지 않고 진행하되, 그 사실을 커밋 메시지·완료 보고에 적는다.
+승인된 Phase 실행 중 다음은 실행자가 결정하고 breakdown과 완료 보고에 기록한다. 사용자가 커밋을 요청하면 메시지에도 반영한다.
 
 - **scope inflation 1.5x 이상**: design 추정 작업량 (예: ~28 file) 대비 실측 (예: 70 file) 이 1.5배 이상 — Phase 0 inventory 보강으로 흡수한다 (아래 M3)
 - **sub-group N≥3 분할**: 단일 phase 를 Phase 2-A/B/C/D/E 같이 3 개 이상 sub-group 으로 분할
@@ -71,7 +71,7 @@ design breakdown 의 phase 실행 중 다음은 통상 구현 판단이다. 질�
 ### 금지 패턴
 
 - ❌ 선행 ADR 의 전제를 자동 승계 (fork 시점 의존 방향 별도 검증 안 함)
-- ❌ "이미 ADR 본문 작성됐으니 분해 진입" — 본 4 질문 미통과 시 분해 차단
+- ❌ 새 ADR로 분리하는 결정을 본문 작성만으로 확정하고 사용자 확인을 생략
 - ❌ codex 1차 / 2차 review 가 전제·관점 검증을 한다고 가정 (codex review 는 본문 정합 layer, 전제·관점 layer 아님)
 - ❌ revision 사이클 (1→2→3) 이 전제·관점 검증을 cover 한다고 가정 (revision 은 표면 변경 layer)
 - ❌ design breakdown 에 추가 결정 (옵션 D1/D2/D3 / 결정 분기 등) 이 흘러 들어가서 ADR 본문 전제·관점 위반에 침묵

@@ -158,12 +158,50 @@ test("ADR 리뷰는 review-adr로 분기한다", () => {
   assert.doesNotMatch(output, /code-review:/);
 });
 
+test("위임 관련 요청은 공용 계약으로 안내하고 단순 수정에는 위임 힌트를 붙이지 않는다", () => {
+  for (const prompt of ["독립 조사 위임해", "위임 없이 일괄 확인해"]) {
+    assert.match(route(prompt), /parallel:.*AGENTS\.md/);
+  }
+  assert.doesNotMatch(route("설정 설명의 오타를 수정해"), /parallel:/);
+});
+
 test("ADR 실행 지시가 dirty 정리나 무승인 push를 유도하지 않는다", () => {
   const output = route("ADR-256 다음 Phase 실행해");
   assert.match(output, /adr-execute:/);
   assert.match(output, /dirty 변경 보존/);
   assert.match(output, /commit\/push는 별도 사용자 요청/);
   assert.doesNotMatch(output, /clean main|push main directly/);
+});
+
+test("시각 시안과 승인 후 구현은 요청 단계에 맞게 안내한다", () => {
+  const design = route("S2 Select 컴포넌트 시각 설계와 시안만 보여줘");
+  assert.match(design, /visual-design: component-design/);
+  assert.doesNotMatch(design, /design-handoff:|component:|adr-execute:/);
+  for (const prompt of [
+    "리뷰 끝난 설계대로 착수해",
+    "승인된 패널 시안대로 구현해 주세요",
+  ]) {
+    const output = route(prompt);
+    assert.match(output, /design-handoff:/);
+    assert.doesNotMatch(output, /visual-design:|code-review:|adr-execute:/);
+  }
+});
+
+test("승인된 설계의 검토와 ADR 착수를 구분한다", () => {
+  for (const prompt of [
+    "승인된 설계로 구현해도 될지 검토만 해줘",
+    "승인된 설계서 리뷰만 진행해",
+    "ADR-256 착수 전 다음 Phase를 리뷰만 해줘",
+    "ADR-256 설계 검토를 진행해",
+    "승인된 목업대로 만들어도 될지 의견 줘",
+    "승인된 설계를 바탕으로 시안만 만들어줘",
+    "새 ADR 문서 만들어줘",
+  ]) {
+    assert.doesNotMatch(route(prompt), /design-handoff:|adr-execute:/);
+  }
+  const start = route("리뷰 끝난 ADR-256 착수해");
+  assert.match(start, /adr-execute:/);
+  assert.doesNotMatch(start, /review-adr|code-review:/);
 });
 
 test("상태·선택·레이아웃 입력이 catalog runtime 계약으로 안내된다", () => {

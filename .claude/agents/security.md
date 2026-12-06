@@ -1,6 +1,6 @@
 ---
 name: security
-description: Reviews composition changes for project-specific security risks at its trust boundaries (project import and saved documents, data intake, special keys like __proto__, op-producing paths from Code view · AI · sync, endpoint calls and credentials, Preview/Publish messaging and rendering). Use when the user asks for a security check of composition code, or when a diff touches those boundaries and the user agrees to delegate. Also runs as hunter or verifier when the main session orchestrates a full audit with the security-audit skill. General vulnerability scanning stays with the built-in /security-review.
+description: Provides read-only independent source review of Composition trust boundaries within a requested security check. For a full audit, follow the scope selected with the security-audit skill.
 model: opus
 color: purple
 tools:

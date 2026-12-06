@@ -11,7 +11,7 @@
 3. SSOT 경계 재판정 (D1/D2/D3 소속 변경)
 4. 사용자가 승인한 scope 자체의 변경 (방향 전환 / 대폭 확장·축소)
 
-호출 규약: 의문문 형식 (statement 금지) + 차단 카테고리 메모리 (no-derived-adr-mid-execution / execute-adr-surface-minimization / consolidation-burden / pr-vs-direct-push / settings-precedence) 의 차단 사유 1줄 인용. 사용자 응답 전 새 ADR 작성 / fork / sub-group 분할 금지.
+새 결정이 필요하면 영향과 선택지를 제시하고, 답이 필요한 변경만 보류한다. 이미 승인된 Phase를 구현 단위로 나누는 일은 실행자가 맡는다.
 
 **질문 금지 — 자율 진행 대상**: 리뷰 승인된 ADR 의 phase 실행 중 통상 구현 판단 (파일 범위 / 테스트 구성 / 순서) · 추정 vs 실측 gap (본 ADR Phase 0 inventory 보강으로 흡수 — adr-writing.md M3) · 이미 확정된 전제의 재질문.
 

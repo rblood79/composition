@@ -80,6 +80,69 @@ function plan(t, file) {
   return r.stdout;
 }
 
+test("autorun은 공유 서버 없이 시작하고 필수 live 확인이 실패한 Phase에서 멈춘다", (t) => {
+  const f = fixture(t);
+  const bin = path.join(f.dir, ".agent", "fixture-bin");
+  fs.mkdirSync(bin, { recursive: true });
+  fs.mkdirSync(path.join(f.dir, "docs/adr"), { recursive: true });
+  fs.writeFileSync(path.join(f.dir, "docs/adr/901-example.md"), "# ADR-901\n");
+  for (const args of [
+    ["git", "branch", "-M", "main"],
+    ["git", "add", "docs/adr/901-example.md"],
+    [
+      "git",
+      "-c",
+      "user.name=Fixture",
+      "-c",
+      "user.email=fixture@example.invalid",
+      "commit",
+      "-qm",
+      "ADR",
+    ],
+    ["git", "update-ref", "refs/remotes/origin/main", "HEAD"],
+  ])
+    assert.equal(f.run(args).status, 0);
+  const realGit = f.run(["sh", "-c", "command -v git"]).stdout.trim();
+  const stub = (name, body) =>
+    fs.writeFileSync(path.join(bin, name), "#!/bin/sh\n" + body + "\n", {
+      mode: 0o755,
+    });
+  stub(
+    "git",
+    'case "$1" in fetch) exit 0;; push) exit 1;; esac\nexec "$FIXTURE_GIT" "$@"',
+  );
+  stub("curl", 'echo "$*" >> .agent/curl.log\nexit 7');
+  stub("osascript", "exit 0");
+  stub(
+    "claude",
+    `set -eu
+status=done
+reason=""
+if [ "$FIXTURE_PHASE" = live ] && ! curl -fsS --max-time 5 "$BUILDER_URL" >/dev/null; then
+  status=blocked
+  reason="필수 live 서버에 연결할 수 없음"
+fi
+jq -n --arg status "$status" --arg reason "$reason" '{status:$status,reason:$reason}' > .agent/autorun/status.json
+echo '{"type":"result","is_error":false}'`,
+  );
+  f.env.PATH = `${bin}:${f.env.PATH}`;
+  f.env.FIXTURE_GIT = realGit;
+  f.env.BUILDER_URL = "http://localhost:45123";
+  const args = ["bash", "scripts/agent/adr-autorun.sh", "901", "--no-codex"];
+  f.env.FIXTURE_PHASE = "docs";
+  const docs = f.run(args);
+  assert.equal(docs.status, 0, docs.stdout + docs.stderr);
+  assert.equal(fs.existsSync(path.join(f.dir, ".agent/curl.log")), false);
+  f.env.FIXTURE_PHASE = "live";
+  const live = f.run(args);
+  assert.equal(live.status, 3, live.stdout + live.stderr);
+  assert.match(live.stdout, /필수 live 서버에 연결할 수 없음/);
+  assert.match(
+    fs.readFileSync(path.join(f.dir, ".agent/curl.log"), "utf8"),
+    /localhost:45123/,
+  );
+});
+
 test("shared UI 변경은 시각·브라우저 검증을 선택한다", (t) => {
   const out = plan(t, "packages/shared/src/components/Popover.tsx");
   assert.match(out, /cross-check\s+plan/);

@@ -71,6 +71,7 @@ packages/shared/src/**/*.d.ts.map
 .worktrees/
 .claude/worktrees/
 .agent/runs/
+.agent/memory/
 .agent/autorun/
 .agent/archives/
 .agent/session-edits/

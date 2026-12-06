@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: Reviews code quality and checks convention compliance against SKILL.md rules for composition. Use only when the user explicitly asks to delegate a code review to this agent — otherwise the main session runs the review skill.
+description: Reviews an independent part of a Composition change or provides a second reading of a disputed finding. Traces affected consumers and reports evidence for regressions.
 model: opus
 color: yellow
 tools:
@@ -25,4 +25,4 @@ maxTurns: 50
 
 - merge 를 막는 실제 문제만 이슈로 보고한다. 실패를 보일 방법이 없는 의심은 미확인 가설로 따로 적는다.
 - 한국어로 설명, 코드·기술 용어는 영어 유지.
-- 반복 발견 패턴·false positive 는 결과 요약에 한 줄로 남겨 메인 세션이 auto memory 에 기록하게 한다.
+- 다시 쓸 수 있는 결함·오탐 판별 조건은 근거와 함께 메인 세션에 전달한다.

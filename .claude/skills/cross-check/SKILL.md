@@ -31,6 +31,7 @@ Canvas(Skia)와 Preview(DOM/CSS)는 catalog + theme/tokens의 대등한 소비�
 - 같은 fixture·viewport·theme·상태에서 Canvas와 Preview를 비교하고 필요하면 패널 값도 대조합니다.
   판정표의 한 행은 양쪽을 **같은 production 상태**에서 잰 값이어야 합니다 — 상태가 다른 두 값을
   설명문으로 제외하면 검증이 빕니다.
+- 승인 시안이나 레퍼런스가 있으면 같은 캡처·측정으로 설계 조건도 판정합니다. 양쪽의 선택 표시가 서로 같아도 승인안이 지정한 라벨 줄에 맞는지는 따로 확인합니다.
 - 자동 비교는 ADR-248 G3 하니스 (`apps/builder/vitest.adr248-g3.browser.config.ts`, 새 Canvas↔DOM 과
   옛 앱 기준선) 입니다. ADR-198 visual-parity smoke 는 옛 Skia 경로와 함께 지워졌습니다 (ADR-248 Phase 4e).
   하니스 PASS 를 전체 시각 동일성으로 확대하지 않습니다.

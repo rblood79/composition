@@ -41,7 +41,7 @@ Gate 통과 조건에 **측정 대상 대표성 · 불리 케이스 · 대조군
 
 ## 3. 실패 record (반복·고영향 실패만 — Codex P3)
 
-같은 failure class 가 **2회 이상** 재발했거나 revert 규모가 크면 (≥ 10 commit) prose 메모리가 아니라 아래 7 필드로 기록하고, 가능하면 정본을 regression test / gate 로 승격한다. 메모리 `feedback-*.md` 본문에 이 필드를 heading 으로 두고, `pnpm agent:run -- evidence <kind> fail --gate-added <test/gate>` 로 ledger 에 남긴다.
+같은 failure class 가 **2회 이상** 재발했거나 revert 규모가 크면 (≥ 10 commit) 아래 7개 필드를 [프로젝트 메모리](../../AGENTS.md#프로젝트-메모리)의 해당 항목에 기록하고, 가능하면 회귀 테스트나 게이트로 고정한다. `pnpm agent:run -- evidence <kind> fail --gate-added <test/gate>` 로 ledger 에 근거를 남긴다.
 
 | 필드                | 내용                                                |
 | ------------------- | --------------------------------------------------- |

@@ -1,6 +1,6 @@
 ---
 name: debugger
-description: Debugs issues, tracks down bugs, analyzes performance problems, and investigates crashes in composition. Use only when the user explicitly asks to delegate a bug investigation (rendering bugs, FPS drops, state management errors, communication failures) to this agent — otherwise the main session runs the fix skill.
+description: Independently investigates a distinct rendering, performance, state, or communication path in a Composition bug. Returns observations and supporting evidence to the main session.
 model: opus
 color: red
 tools:
@@ -25,4 +25,4 @@ maxTurns: 50
 
 - 증상 → 조사 → 근본 원인 → 수정안 타임라인, 파일 경로:라인 포함
 - 한국어 설명, 코드·기술 용어는 영어 유지
-- 새 근본 원인 패턴은 요약에 한 줄로 남겨 메인 세션이 auto memory 에 기록하게 한다
+- 재사용할 수 있는 원인을 확인하면 적용 조건과 재현 근거를 메인 세션에 전달한다.

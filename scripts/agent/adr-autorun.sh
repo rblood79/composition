@@ -16,7 +16,7 @@
 #
 # 두 방식:
 #   기본        이 checkout 의 main 에서 실행. 시작 조건: main · working tree clean · origin/main 과 같은
-#               커밋 · dev 서버 ($BUILDER_URL, 기본 5173) 응답. 이 checkout 을 혼자 쓴다고 가정한다.
+#               커밋. 공유 dev 서버 ($BUILDER_URL, 기본 5173) 는 live 검증 때 연결한다. 이 checkout 을 혼자 쓴다고 가정한다.
 #   --worktree  .claude/worktrees/autorun-adrNNN (로컬 브랜치 autorun/adr-NNN — 원격에 올리지 않는다) 에서
 #               실행. .worktreeinclude 파일 복사 · task-state (goal = 이 ADR) · pnpm install 뒤 그 worktree 의
 #               dev 서버를 --port 로 직접 띄운다. ADR 마다 포트를 달리 주면 병렬로 돌릴 수 있다 — 통합은
@@ -116,7 +116,8 @@ finish() {  # $1 = done|blocked|stopped · $2 = 메시지
 # ---------- 시작 조건 ----------
 preflight() {
   local miss=""
-  for c in claude jq git pnpm curl; do command -v "$c" >/dev/null 2>&1 || miss="$miss $c"; done
+  for c in claude jq git pnpm; do command -v "$c" >/dev/null 2>&1 || miss="$miss $c"; done
+  [ "$WORKTREE" = 1 ] && { command -v curl >/dev/null 2>&1 || miss="$miss curl"; }
   [ "$CODEX" = 1 ] && { command -v codex >/dev/null 2>&1 || miss="$miss codex"; }
   [ -z "$miss" ] || { echo "[autorun] 명령 없음:$miss" >&2; return 1; }
   # 세션의 push 차단은 pushurl 하나를 더하는 방식이다 — pushurl 은 여러 값이라 기존 값이 있으면 그쪽으로도 push 된다
@@ -136,7 +137,6 @@ preflight() {
   [ "$(git symbolic-ref --short HEAD 2>/dev/null)" = main ] || { echo "[autorun] main 이 아니다" >&2; return 1; }
   [ -z "$(git status --porcelain)" ] || { echo "[autorun] working tree 가 깨끗하지 않다 — 커밋하거나 치운 뒤 실행" >&2; git status --short >&2; return 1; }
   [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || { echo "[autorun] HEAD ≠ origin/main — pull 또는 push 먼저" >&2; return 1; }
-  curl -sf -o /dev/null --max-time 5 "$BUILDER_URL" || { echo "[autorun] dev 서버 응답 없음: $BUILDER_URL — pnpm dev 먼저" >&2; return 1; }
 }
 
 # ---------- worktree ----------

@@ -11,19 +11,14 @@ disable-model-invocation: true
 
 ## 착수와 결정 경계
 
-- Accepted/In Progress와 선행 gate 충족을 확인합니다. 이미 종결된 Phase는 반복하지 않습니다.
-- Proposed의 승격은 승인 기록으로 판단합니다 — 사용자의 해당 ADR 착수 요청과
-  `docs/adr/reviews/NNN.md`에서 해당 설계를 다룬 최신 round (pending 0 · CRITICAL/HIGH 전부 fixed) 가 있으면
-  되묻지 않고 Accepted 로 올리고 Status 에 근거를 적습니다. 본문의 「사용자 결정 N건」 중
-  이번 Phase 가 닿는 항목만 묻습니다. 리뷰의 기술적 PASS만으로 사용자의 예산·스키마·정책
-  승인까지 추정하지 않습니다.
-- 승인된 설계는 첫 미완료 단계의 변경 또는 그 단계가 요구하는 사전 측정부터 시작합니다. 후속 단계의 검증은 그 단계에서 실행합니다.
+- Proposed는 해당 ADR 착수 요청과 현재 설계를 다룬 최신 리뷰의 종결(pending 0 · CRITICAL/HIGH 전부 fixed)을 확인해 Accepted로 올리고 Status에 근거를 적습니다. 이미 Accepted/In Progress인 설계는 그 승인과 기존 Phase 기록을 이어받습니다.
+- 첫 미완료 Phase의 선행 gate와 현재 범위의 미해결 결함을 확인합니다. 근거가 현재 입력·코드에도 적용되면 재사용하고, 바뀐 전제나 실패한 선행 조건은 해당 부분부터 확인·수리합니다. 승인 기록은 실행 gate의 측정값을 대신할 수 없습니다.
+- 현재 요청·ADR·breakdown에 답이 있는 예산·스키마·정책 결정은 그대로 적용합니다. 이번 Phase를 실제로 막는 미결 선택만 묻습니다. 바로 첫 변경이나 필수 사전 측정에 착수하고 후속 Phase의 검증은 그때 실행합니다.
 - breakdown에 실행 범위·완료 기준이 없으면 승인된 ADR에서 구체화합니다.
   중요한 설계 결정이 새로 필요할 때만 해당 결정에 대해 질문합니다.
 - 기존 승인에 포함된 HIGH phase도 재승인 없이 실행합니다. 범위 밖의 스키마·migration·
   breaking change나 새로운 위험은 구체적인 영향과 선택안을 준비한 뒤 사용자에게 알립니다.
-- scope 1.5배 이상 · sub-group 3개 이상 · sliver 커밋 5개 이상은 질문 없이 진행하되
-  커밋 메시지와 breakdown 기록에 사후 보고합니다 ([ADR 작성 규칙](../../rules/adr-writing.md)).
+- 승인 범위 안에서 추정 작업량이 1.5배 이상이거나 sub-group 3개 이상·sliver 커밋 5개 이상이면 breakdown과 완료 보고에 남깁니다 ([ADR 작성 규칙](../../rules/adr-writing.md)).
 - dirty worktree는 다른 변경을 보존하며 진행합니다. 자동 stash·reset·branch 전환은 하지 않습니다.
 - `.agent/task-state.json` 을 작업 시작 · 단계 전환 · 검증 완료 · 차단 때 갱신합니다.
   끝난 작업의 키는 archive 파일로 옮깁니다.
