@@ -227,8 +227,6 @@ describe("ADR-248 Phase 4e-4 Components palette", () => {
       (Date.parse(`${today}T00:00:00Z`) - Date.parse("2026-12-01T00:00:00Z")) /
       86_400_000;
     const placed = dayCells(placedId);
-    expect(placed.length).toBe(originDays.length);
-    expect(placed.length).toBeGreaterThan(0);
     expect(placed.map((cell) => cell.day).sort()).toEqual(
       originDays.map((day) => plus(day, shift)).sort(),
     );

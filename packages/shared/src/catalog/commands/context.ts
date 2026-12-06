@@ -14,6 +14,7 @@ import type {
 } from "../document/types";
 import { descendantPatchOf } from "../document/types";
 import { CatalogValidationError } from "../document/validation";
+import { catalogCopiedEntry } from "../document/templateLocalizedProps";
 import type { CatalogOperation } from "../transactions/transaction";
 
 /**
@@ -47,6 +48,16 @@ export class CommandDraft {
   read(id: string): CatalogEntry | undefined {
     if (this.written.has(id)) return this.written.get(id) ?? undefined;
     return this.reader.getEntry(id);
+  }
+  /**
+   * The draft as a copy's source (`cloneNodeSubgraph` — duplicate): an unlocked origin's copy node
+   * carries its unwritten library texts in the site's language (`catalogCopiedEntry`).
+   */
+  copySource(): Pick<CatalogReader, "getEntry" | "referrersOf"> {
+    return {
+      getEntry: (id) => catalogCopiedEntry(this.reader, this.read(id)),
+      referrersOf: (id) => this.reader.referrersOf(id),
+    };
   }
   node(id: string): NodeEntry {
     const entry = this.read(id);

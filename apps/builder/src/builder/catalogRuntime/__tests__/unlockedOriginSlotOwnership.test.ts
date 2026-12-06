@@ -47,7 +47,20 @@ async function open(lang = "en") {
       autosaveSchedule: () => {},
     },
   );
-  const host = {
+  const host = hostOf(workspace);
+  const add = (type: string) => {
+    // (Into the page body each time — not into the last placed node.)
+    workspace.session.select([]);
+    const command = catalogPaletteInsertCommand(host, type);
+    if (!command) throw new Error(`no place for ${type}`);
+    return workspace.execute(command).plan.selectAfter![0] as NodeId;
+  };
+  return { workspace, add };
+}
+
+/** The palette's host over a workspace, inserting into the page body. */
+function hostOf(workspace: CatalogWorkspace) {
+  return {
     graph: workspace.runtime.graph,
     get records() {
       return workspace.root.domInputs;
@@ -57,14 +70,41 @@ async function open(lang = "en") {
     pageContent: () => ({ kind: "node" as const, id: BODY }),
     newId: workspace.newId,
   };
-  const add = (type: string) => {
-    // (Into the page body each time — not into the last placed node.)
-    workspace.session.select([]);
-    const command = catalogPaletteInsertCommand(host, type);
-    if (!command) throw new Error(`no place for ${type}`);
-    return workspace.execute(command).plan.selectAfter![0] as NodeId;
+}
+
+/** The root of the unlocked origin's copy (`origin-component-<name>`) — none while not copied. */
+function copyRootOf(
+  workspace: CatalogWorkspace,
+  name: string,
+): NodeId | undefined {
+  return workspace.runtime.graph.getDefinitionOverride(
+    `lib:definition:origin-component-${name}` as never,
+  )?.templateRootId as NodeId | undefined;
+}
+
+/** A placed instance's node and the nodes it owns, down its owned children. */
+function* ownedNodes(workspace: CatalogWorkspace, rootId: NodeId) {
+  const graph = workspace.runtime.graph;
+  const stack = [rootId];
+  while (stack.length) {
+    const entry = graph.getEntry(stack.pop()!);
+    if (entry?.kind !== "node") continue;
+    yield entry;
+    stack.push(...ownedChildren(entry));
+  }
+}
+
+/** The label and children texts a node shows (resolved), down its records. */
+function shownTexts(workspace: CatalogWorkspace, id: NodeId): string[] {
+  const out: string[] = [];
+  const walk = (record: ReturnType<typeof resolveCatalogNode>) => {
+    for (const key of ["label", "children"])
+      if (typeof record.props[key] === "string")
+        out.push(record.props[key] as string);
+    record.children.forEach(walk);
   };
-  return { workspace, add };
+  walk(resolveCatalogNode(workspace.runtime.graph, id));
+  return out;
 }
 
 /** The unlocked Timeline copy's nodes whose library node has the label `english`, by that label. */
@@ -88,48 +128,39 @@ function timelineCopies(
 
 /** The slot fills a placed instance owns, as (list size) per fill — down its owned nodes. */
 function ownedFills(workspace: CatalogWorkspace, rootId: NodeId): number[] {
-  const graph = workspace.runtime.graph;
   const sizes: number[] = [];
-  const stack = [rootId];
-  while (stack.length) {
-    const entry = graph.getEntry(stack.pop()!);
-    if (entry?.kind !== "node") continue;
+  for (const entry of ownedNodes(workspace, rootId))
     for (const override of entry.descendantOverrides)
       if (override.kind === "fillSlot") sizes.push(override.childIds.length);
-    stack.push(...ownedChildren(entry));
-  }
   return sizes.sort((a, b) => a - b);
 }
 
 /** The literal texts (string props) of the nodes a placed instance owns — ids left out. */
 function ownedTexts(workspace: CatalogWorkspace, rootId: NodeId): string[] {
-  const graph = workspace.runtime.graph;
   const texts: string[] = [];
-  const stack = [...ownedChildren(graph.getEntry(rootId)!)];
-  while (stack.length) {
-    const entry = graph.getEntry(stack.pop()!);
-    if (entry?.kind !== "node") continue;
-    for (const [key, write] of Object.entries(entry.props))
-      if (write?.kind === "set" && typeof write.value === "string")
-        texts.push(`${key}=${write.value}`);
-    stack.push(...ownedChildren(entry));
-  }
+  for (const entry of ownedNodes(workspace, rootId))
+    if (entry.id !== rootId)
+      for (const [key, write] of Object.entries(entry.props))
+        if (write?.kind === "set" && typeof write.value === "string")
+          texts.push(`${key}=${write.value}`);
   return texts.sort();
 }
 
 /** The text of the title Text a placed Card owns. */
 function cardTitle(workspace: CatalogWorkspace, rootId: NodeId): unknown {
-  const graph = workspace.runtime.graph;
-  const stack = [rootId];
-  while (stack.length) {
-    const entry = graph.getEntry(stack.pop()!);
-    if (entry?.kind !== "node") continue;
+  return (
+    titleOf(workspace, rootId)?.props.children as
+      { value?: unknown } | undefined
+  )?.value;
+}
+
+/** The title Text (`slot="title"`) among a node and the nodes it owns. */
+function titleOf(workspace: CatalogWorkspace, rootId: NodeId) {
+  for (const entry of ownedNodes(workspace, rootId))
     if (
       (entry.props.slot as { value?: unknown } | undefined)?.value === "title"
     )
-      return (entry.props.children as { value?: unknown } | undefined)?.value;
-    stack.push(...ownedChildren(entry));
-  }
+      return entry;
   return undefined;
 }
 
@@ -175,26 +206,8 @@ describe("an origin placed while the Library is unlocked owns its slots", () => 
     const { workspace, add } = await open();
     const graph = workspace.runtime.graph;
     workspace.setLibraryUnlocked(true);
-    const origin = graph.getDefinitionOverride(
-      "lib:definition:origin-component-card" as never,
-    )!.templateRootId! as NodeId;
     // The origin copy's title Text.
-    const texts: NodeId[] = [];
-    const stack = [origin];
-    while (stack.length) {
-      const entry = graph.getEntry(stack.pop()!);
-      if (entry?.kind !== "node") continue;
-      if (entry.slot?.name === "title" || entry.props.slot?.kind === "set")
-        texts.push(entry.id);
-      stack.push(...ownedChildren(entry));
-    }
-    const title = texts.find((id) => {
-      const entry = graph.getEntry(id);
-      return (
-        entry?.kind === "node" &&
-        (entry.props.slot as { value?: unknown } | undefined)?.value === "title"
-      );
-    });
+    const title = titleOf(workspace, copyRootOf(workspace, "card")!)?.id;
     expect(title).toBeDefined();
     workspace.execute(
       setFields({
@@ -204,16 +217,9 @@ describe("an origin placed while the Library is unlocked owns its slots", () => 
       }),
     );
     const placed = add("Card");
-    const owned: unknown[] = [];
-    const walk = [placed];
-    while (walk.length) {
-      const entry = graph.getEntry(walk.pop()!);
-      if (entry?.kind !== "node") continue;
-      if (entry.id !== placed)
-        owned.push((entry.props.children as { value?: unknown })?.value);
-      walk.push(...ownedChildren(entry));
-    }
-    expect(owned).toContain("Edited origin title");
+    expect(ownedTexts(workspace, placed)).toContain(
+      "children=Edited origin title",
+    );
     // The origin's own node is not one of the placed Card's.
     expect(ownedChildren(graph.getEntry(placed)!)).not.toContain(title);
   });
@@ -221,10 +227,7 @@ describe("an origin placed while the Library is unlocked owns its slots", () => 
   const copyIdsIn = (workspace: CatalogWorkspace, rootId: NodeId) => {
     const graph = workspace.runtime.graph;
     const found: string[] = [];
-    const stack = [rootId];
-    while (stack.length) {
-      const entry = graph.getEntry(stack.pop()!);
-      if (entry?.kind !== "node") continue;
+    for (const entry of ownedNodes(workspace, rootId))
       for (const override of entry.descendantOverrides)
         for (const id of [
           ...override.address.instances,
@@ -232,8 +235,6 @@ describe("an origin placed while the Library is unlocked owns its slots", () => 
         ])
           if (!id.startsWith("lib:") && graph.getEntry(id)?.kind !== "node")
             found.push(id);
-      stack.push(...ownedChildren(entry));
-    }
     return found;
   };
 
@@ -248,11 +249,7 @@ describe("an origin placed while the Library is unlocked owns its slots", () => 
     workspace.setLibraryUnlocked(false);
     const graph = workspace.runtime.graph;
     // (Nobody edited the copies: they went back to the library.)
-    expect(
-      graph.getDefinitionOverride(
-        "lib:definition:origin-component-card" as never,
-      )?.templateRootId,
-    ).toBeUndefined();
+    expect(copyRootOf(workspace, "card")).toBeUndefined();
     expect([ownedFills(workspace, card), ownedFills(workspace, gantt)]).toEqual(
       before,
     );
@@ -297,19 +294,7 @@ describe("an origin placed while the Library is unlocked owns its slots", () => 
     );
     await storage.create(workspace.runtime.graph.exportDocument(), library);
     workspace.setLibraryUnlocked(true);
-    const command = catalogPaletteInsertCommand(
-      {
-        graph: workspace.runtime.graph,
-        get records() {
-          return workspace.root.domInputs;
-        },
-        selection: () => [],
-        itemOfRecord: (identity: string) => workspace.itemOfRecord(identity),
-        pageContent: () => ({ kind: "node" as const, id: BODY }),
-        newId: workspace.newId,
-      },
-      "Card",
-    )!;
+    const command = catalogPaletteInsertCommand(hostOf(workspace), "Card")!;
     const card = workspace.execute(command).plan.selectAfter![0] as NodeId;
     const fills = ownedFills(workspace, card);
     expect(fills.length).toBeGreaterThan(0);
@@ -325,11 +310,7 @@ describe("an origin placed while the Library is unlocked owns its slots", () => 
       options,
     );
     expect(reopened.isLibraryUnlocked).toBe(false);
-    expect(
-      reopened.runtime.graph.getDefinitionOverride(
-        "lib:definition:origin-component-card" as never,
-      )?.templateRootId,
-    ).toBeUndefined();
+    expect(copyRootOf(reopened, "card")).toBeUndefined();
     expect(ownedFills(reopened, card)).toEqual(fills);
     expect(copyIdsIn(reopened, card)).toEqual([]);
     // The Card still draws its title.
@@ -349,28 +330,15 @@ describe("an origin placed while the Library is unlocked owns its slots", () => 
     "unlocking or locking changes no shown text, the site's language is followed (unlocked in %s, locked in %s)",
     async (unlockIn, lockIn) => {
       const { workspace, add } = await open(unlockIn);
-      const graph = workspace.runtime.graph;
       const placed = add("Timeline");
-      const shown = (id: NodeId) => {
-        const out: string[] = [];
-        const walk = (record: ReturnType<typeof resolveCatalogNode>) => {
-          for (const key of ["label", "children"])
-            if (typeof record.props[key] === "string")
-              out.push(record.props[key] as string);
-          record.children.forEach(walk);
-        };
-        walk(resolveCatalogNode(graph, id));
-        return out;
-      };
+      const shown = (id: NodeId) => shownTexts(workspace, id);
       const locked = shown(placed);
       expect(locked).toContain(
         unlockIn === "ko" ? "주문 접수" : "Order placed",
       );
       // (Any site language unlocks — the copy holds the library's texts.)
       workspace.setLibraryUnlocked(true);
-      const copy = graph.getDefinitionOverride(
-        "lib:definition:origin-component-timeline" as never,
-      )!.templateRootId! as NodeId;
+      const copy = copyRootOf(workspace, "timeline")!;
       expect(shown(placed)).toEqual(locked);
       // The Library card's unlocked copy shows what the locked origin showed.
       expect(shown(copy)).toContain(
@@ -385,11 +353,7 @@ describe("an origin placed while the Library is unlocked owns its slots", () => 
       const unlocked = shown(placed);
       workspace.setLibraryUnlocked(false);
       // (Nobody edited the copies: every one went back to the library.)
-      expect(
-        graph.getDefinitionOverride(
-          "lib:definition:origin-component-timeline" as never,
-        )?.templateRootId,
-      ).toBeUndefined();
+      expect(copyRootOf(workspace, "timeline")).toBeUndefined();
       expect(shown(placed)).toEqual(unlocked);
     },
   );
@@ -414,11 +378,7 @@ describe("an origin placed while the Library is unlocked owns its slots", () => 
       );
     workspace.setLibraryUnlocked(false);
     // The user's edits stay.
-    expect(
-      graph.getDefinitionOverride(
-        "lib:definition:origin-component-timeline" as never,
-      )?.templateRootId,
-    ).toBeDefined();
+    expect(copyRootOf(workspace, "timeline")).toBeDefined();
     expect(
       [...copies.values()]
         .map(
@@ -444,6 +404,10 @@ describe("an origin placed while the Library is unlocked owns its slots", () => 
     const source = () => readPropSource(graph, { kind: "node", id }, "label");
     expect(source()).toMatchObject({ value: "주문 접수", source: "template" });
     expect(source().own).toBeUndefined();
+    // (Only the library's own texts are a layer — no key the texts map inherits, `toString`.)
+    expect(
+      readPropSource(graph, { kind: "node", id }, "toString").source,
+    ).not.toBe("template");
     workspace.execute(
       setFields({
         targets: [{ kind: "node", id }],
@@ -458,11 +422,7 @@ describe("an origin placed while the Library is unlocked owns its slots", () => 
       inherited: { value: "주문 접수", source: "template" },
     });
     workspace.setLibraryUnlocked(false);
-    expect(
-      graph.getDefinitionOverride(
-        "lib:definition:origin-component-timeline" as never,
-      )?.templateRootId,
-    ).toBeDefined();
+    expect(copyRootOf(workspace, "timeline")).toBeDefined();
     expect(label()).toBe("Order placed");
   });
   it("keeps the shown text when a copy node of the unlocked origin is detached (Korean site)", async () => {
@@ -471,17 +431,7 @@ describe("an origin placed while the Library is unlocked owns its slots", () => 
     workspace.setLibraryUnlocked(true);
     const id = timelineCopies(workspace, ["Order placed"]).get("Order placed")!;
     expect(resolveCatalogNode(graph, id).props.label).toBe("주문 접수");
-    const shown = () => {
-      const out: string[] = [];
-      const walk = (record: ReturnType<typeof resolveCatalogNode>) => {
-        for (const key of ["label", "children"])
-          if (typeof record.props[key] === "string")
-            out.push(record.props[key] as string);
-        record.children.forEach(walk);
-      };
-      walk(resolveCatalogNode(graph, id));
-      return out;
-    };
+    const shown = () => shownTexts(workspace, id);
     const before = shown();
     workspace.execute(detachInstances({ ids: [id], newId: workspace.newId }));
     expect(graph.getEntry(id)).toMatchObject({ kind: "node" });

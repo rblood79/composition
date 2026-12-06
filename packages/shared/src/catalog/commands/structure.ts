@@ -1614,11 +1614,7 @@ export const duplicateNodes =
     for (const id of topLevel(reader, input.ids)) {
       const { parent, index } = locate(draft, id);
       const clone = cloneNodeSubgraph(
-        {
-          getEntry: (entryId) =>
-            catalogCopiedEntry(reader, draft.read(entryId)),
-          referrersOf: (entryId) => reader.referrersOf(entryId),
-        },
+        draft.copySource(),
         id,
         () => input.newId("node"),
         relatedId(input.newId),
@@ -1657,11 +1653,7 @@ export const duplicateNodes =
         : undefined;
       if (pairHandle) {
         const handle = cloneNodeSubgraph(
-          {
-            getEntry: (entryId) =>
-              catalogCopiedEntry(reader, draft.read(entryId)),
-            referrersOf: (entryId) => reader.referrersOf(entryId),
-          },
+          draft.copySource(),
           pairHandle,
           () => input.newId("node"),
           relatedId(input.newId),
@@ -1716,11 +1708,7 @@ function duplicatePairedPanels(
     if (panel.kind !== "node" || sources.includes(panel.id)) continue;
     const { parent, index } = locate(draft, panel.id);
     const clone = cloneNodeSubgraph(
-      {
-        getEntry: (entryId) =>
-          catalogCopiedEntry(draft.reader, draft.read(entryId)),
-        referrersOf: (entryId) => draft.reader.referrersOf(entryId),
-      },
+      draft.copySource(),
       panel.id,
       () => newId("node"),
       relatedId(newId),

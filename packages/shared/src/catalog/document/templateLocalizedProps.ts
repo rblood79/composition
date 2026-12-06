@@ -1,4 +1,5 @@
 import type {
+  AuthoredValue,
   CatalogLibrary,
   CatalogReader,
   LibraryTemplateId,
@@ -46,9 +47,34 @@ export function catalogTemplateProps<
 }
 
 /**
- * An unlocked origin's copy node's props in `language` (ADR-282): the copy leaves its library
- * node's translated texts (`localizedProps`) unwritten (`symbolicCopy`), and an unwritten one shows
- * the library's text in `language`, as the locked origin does — locking or unlocking changes no
+ * The library texts an unlocked origin's copy node `id` leaves unwritten (ADR-282 — its library
+ * node's translated texts, `localizedProps`, `symbolicCopy`), in `language`: what an unwritten one
+ * shows, as the locked origin does. Not a copy node, or no translated texts: `undefined`.
+ */
+export function catalogCopyLibraryTexts(
+  library: CatalogLibrary,
+  id: string,
+  language: string,
+): Readonly<Record<string, AuthoredValue>> | undefined {
+  const source = catalogPartSource(library, id);
+  if (source === id) return undefined;
+  const template = catalogBaseLibrary(library).templates.get(
+    source as LibraryTemplateId,
+  );
+  const localized = template?.localizedProps as
+    Readonly<Record<string, Readonly<Record<string, string>>>> | undefined;
+  if (!template || !localized) return undefined;
+  const lang = language.split("-")[0] ?? "en";
+  const texts: Record<string, AuthoredValue> = {};
+  for (const [key, translated] of Object.entries(localized))
+    if (key in template.props)
+      texts[key] = translated[lang] ?? template.props[key];
+  return texts;
+}
+
+/**
+ * An unlocked origin's copy node's props in `language` (ADR-282): an unwritten library text shows
+ * the library's text in `language` (`catalogCopyLibraryTexts`) — locking or unlocking changes no
  * text, and the site's language is followed after the unlock too. A written text is the user's.
  */
 export function catalogCopyProps(
@@ -56,33 +82,28 @@ export function catalogCopyProps(
   node: { readonly id: string; readonly props: PropWrites },
   language: string,
 ): PropWrites {
-  const source = catalogPartSource(library, node.id);
-  if (source === node.id) return node.props;
-  const template = catalogBaseLibrary(library).templates.get(
-    source as LibraryTemplateId,
-  );
-  if (!template?.localizedProps) return node.props;
-  const shown = catalogTemplateProps(template, language);
+  const texts = catalogCopyLibraryTexts(library, node.id, language);
+  if (!texts) return node.props;
   let props: Record<string, PropWrites[string]> | undefined;
-  for (const key of Object.keys(template.localizedProps)) {
-    if (key in node.props || !(key in shown)) continue;
+  for (const key of Object.keys(texts)) {
+    if (key in node.props) continue;
     props ??= { ...node.props };
-    props[key] = { kind: "set", value: shown[key] };
+    props[key] = { kind: "set", value: texts[key] };
   }
   return (props as PropWrites | undefined) ?? node.props;
 }
 
 /**
- * A node as a copy carries it out of the unlocked origin (duplicate · copy): its unwritten library
- * texts written in the site's language — the copy's id no longer names the library node.
+ * A node as a copy carries it out of the unlocked origin (duplicate · copy · detach): its unwritten
+ * library texts written in `language` (the site's) — the copy's id no longer names the library node.
  */
-export function catalogCopiedEntry<E>(reader: CatalogReader, entry: E): E {
+export function catalogCopiedEntry<E>(
+  reader: Pick<CatalogReader, "library" | "projectId" | "getEntry">,
+  entry: E,
+  language: string = catalogSiteLanguage(reader),
+): E {
   const node = entry as { kind?: string; id: string; props: PropWrites };
   if (node?.kind !== "node") return entry;
-  const props = catalogCopyProps(
-    reader.library,
-    node,
-    catalogSiteLanguage(reader),
-  );
+  const props = catalogCopyProps(reader.library, node, language);
   return props === node.props ? entry : ({ ...node, props } as E);
 }

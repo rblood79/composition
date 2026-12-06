@@ -1,7 +1,6 @@
 import { mapBindingViewVariables } from "../document/viewRefs";
 import { mapCatalogActionsDeep } from "../document/interactionActions";
 import { cloneNodeSubgraph, connectCopiedFilterBars } from "../document/clone";
-import { catalogCopiedEntry } from "../document/templateLocalizedProps";
 import type {
   CatalogReader,
   CatalogToastPlacement,
@@ -199,10 +198,7 @@ export const duplicatePage =
     const copies = new Map<NodeId, NodeId>();
     const clones = page.children.map((rootId) =>
       cloneNodeSubgraph(
-        {
-          getEntry: (id) => catalogCopiedEntry(reader, draft.read(id)),
-          referrersOf: (id) => reader.referrersOf(id),
-        },
+        draft.copySource(),
         rootId,
         (old) => {
           const id = input.newId("node");

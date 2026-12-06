@@ -63,6 +63,19 @@ import {
 export type NewId = <K extends EntryKind>(kind: K) => EntryId<K>;
 
 const TEMPLATE_BINDING = /\{[a-zA-Z][a-zA-Z0-9_-]*\}/;
+/** A library template's values follow the instance's props (`{label}`). */
+const valuesBound = (props: Readonly<Record<string, unknown>>) =>
+  Object.values(props).some(
+    (value) => typeof value === "string" && TEMPLATE_BINDING.test(value),
+  );
+/** A template node's writes do (a set `{label}`). */
+const writesBound = (props: PropWrites) =>
+  Object.values(props).some(
+    (write) =>
+      write?.kind === "set" &&
+      typeof write.value === "string" &&
+      TEMPLATE_BINDING.test(write.value),
+  );
 const TEMPLATE_BINDINGS = /\{([a-zA-Z][a-zA-Z0-9_-]*)\}/g;
 const WHOLE_TEMPLATE_BINDING = /^\{([a-zA-Z][a-zA-Z0-9_-]*)\}$/;
 /** A composite's values for its template's `{key}` placeholders (detach freezes them). */
@@ -198,9 +211,7 @@ export function readTemplate(
         : {}),
       descendantPatches: node.descendantPatches,
       slotFills: node.slotFills,
-      hasBinding: Object.values(node.props).some(
-        (value) => typeof value === "string" && TEMPLATE_BINDING.test(value),
-      ),
+      hasBinding: valuesBound(node.props),
       displayState: node.displayState,
     };
   }
@@ -244,12 +255,7 @@ export function readTemplate(
     extra,
     overrides: descendantOverrides,
     ...(displayState ? { displayState } : {}),
-    hasBinding: Object.values(props).some(
-      (write) =>
-        write.kind === "set" &&
-        typeof write.value === "string" &&
-        TEMPLATE_BINDING.test(write.value),
-    ),
+    hasBinding: writesBound(props),
   };
 }
 
@@ -777,7 +783,13 @@ function librarySlotAddresses(
   // A position of the origin's template: a library template node, or — the Library unlocked — a
   // node of the origin's copy (ADR-282: the copy's root is the definition's `templateRootId`, its
   // slot fills are the copy nodes' own `fillSlot`s), read alike.
+  // (Memoized — the walk reads a position again as list, binding and child.)
+  const places = new Map<string, SlotPlace | undefined>();
   const placeOf = (id: string): SlotPlace | undefined => {
+    if (!places.has(id)) places.set(id, readPlace(id));
+    return places.get(id);
+  };
+  const readPlace = (id: string): SlotPlace | undefined => {
     if (id.startsWith("lib:")) {
       const template = library.templates.get(id as `lib:template:${string}`);
       return (
@@ -785,10 +797,7 @@ function librarySlotAddresses(
           definitionId: template.definitionId,
           children: template.children,
           slot: !!template.slot,
-          bound: Object.values(template.props).some(
-            (value) =>
-              typeof value === "string" && TEMPLATE_BINDING.test(value),
-          ),
+          bound: valuesBound(template.props),
           fills: template.slotFills ?? [],
         }
       );
@@ -799,12 +808,7 @@ function librarySlotAddresses(
       definitionId: node.definitionId,
       children: node.children,
       slot: !!node.slot,
-      bound: Object.values(node.props).some(
-        (write) =>
-          write?.kind === "set" &&
-          typeof write.value === "string" &&
-          TEMPLATE_BINDING.test(write.value),
-      ),
+      bound: writesBound(node.props),
       fills: node.descendantOverrides.flatMap((override) =>
         override.kind === "fillSlot" &&
         override.address.instances.length === 1 &&
@@ -856,12 +860,11 @@ function librarySlotAddresses(
     }
     for (const child of node.children) {
       const place = placeOf(child);
-      if (!place) continue;
-      const nested = place.definitionId.startsWith("lib:")
-        ? library.definitions.get(
-            place.definitionId as `lib:definition:${string}`,
-          )
-        : undefined;
+      // (An instance of a project component in the copy keeps its slots — they are its own.)
+      if (!place?.definitionId.startsWith("lib:")) continue;
+      const nested = library.definitions.get(
+        place.definitionId as `lib:definition:${string}`,
+      );
       if (nested?.mode === "composite") {
         for (const fill of place.fills)
           if (
@@ -874,8 +877,6 @@ function librarySlotAddresses(
             });
         continue;
       }
-      // (An instance of a project component in the copy keeps its slots — they are its own.)
-      if (!place.definitionId.startsWith("lib:")) continue;
       visit([...path, child as TemplateId]);
     }
   };

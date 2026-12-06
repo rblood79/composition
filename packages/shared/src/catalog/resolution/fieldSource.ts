@@ -13,6 +13,7 @@ import type {
 } from "../document/types";
 import { descendantPatchOf } from "../document/types";
 import {
+  catalogCopyLibraryTexts,
   catalogCopyProps,
   catalogSiteLanguage,
   catalogTemplateProps,
@@ -433,11 +434,11 @@ function propLayers(
     const own = node.props[key];
     // (An unlocked origin's copy node leaves its library texts unwritten: they are its template's
     // value, in the site's language — not the user's — and what a reset goes back to.)
-    const library = catalogCopyProps(
+    const library = catalogCopyLibraryTexts(
       reader.library,
-      { id: node.id, props: {} },
+      node.id,
       catalogSiteLanguage(reader),
-    )[key];
+    );
     return followTemplateBinding(
       reader,
       target,
@@ -447,8 +448,8 @@ function propLayers(
           : own?.kind === "mask"
             ? [{ source: "own" as const, value: undefined }]
             : []),
-        ...(library?.kind === "set"
-          ? [{ source: "template" as const, value: library.value }]
+        ...(library && Object.hasOwn(library, key)
+          ? [{ source: "template" as const, value: library[key] }]
           : []),
         ...definitionChain(
           reader,
