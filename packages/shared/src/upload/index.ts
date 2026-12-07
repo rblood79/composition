@@ -8,7 +8,7 @@ export {
   type UploadReactModule,
 } from "./loadUploadEngine";
 export {
-  FileUploadContext,
+  FileUploadStateContext,
   useFileUploadIntake,
   filesFromDropEvent,
   type FileUploadIntake,

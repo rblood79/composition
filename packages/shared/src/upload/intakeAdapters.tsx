@@ -2,7 +2,7 @@
  * ADR-201 — DropZone / FileTrigger 의 큐 유입 어댑터.
  *
  * `renderDropZone` / `renderFileTrigger` 는 plain 함수라 hook 을 부를 수 없다. 이 두 컴포넌트가
- * 대신 `FileUploadContext` 를 읽어, 가장 가까운 `FileUpload` 가 있으면 드롭·선택 파일을
+ * 대신 `FileUploadStateContext` 를 읽어, 가장 가까운 `FileUpload` 가 있으면 드롭·선택 파일을
  * `addFiles` 로 넘긴다. FileUpload 밖 (단독 DropZone/FileTrigger) 에서는 컨텍스트가 null 이라
  * 종전과 **동일하게** 동작한다 — 기존 규칙 위임 (`onDrop`/`onSelect` 핸들러) 은 그대로 먼저 호출.
  */

@@ -352,7 +352,7 @@ describe("FileUpload — DOM consumer", () => {
     const { readFileSync } = await import("node:fs");
     const { resolve } = await import("node:path");
     // vitest cwd = apps/builder
-    const src = ["FileUpload.runtime.ts", "FileUpload.components.tsx"]
+    const src = ["FileUpload.runtime.ts", "FileUpload.tsx"]
       .map((path) =>
         readFileSync(
           resolve(process.cwd(), "../../packages/shared/src/components", path),
@@ -381,16 +381,16 @@ describe("catalog DOM DropZone = DropZoneIntake", () => {
   it("is disabled by its FileUpload and plain outside one", async () => {
     const { INTERNAL_RENDERERS } =
       await import("../../../../../../packages/shared/src/catalog/runtime/domRegistry.runtime");
-    const { FileUploadContext } = await import("@composition/shared");
+    const { FileUploadStateContext } = await import("@composition/shared");
     const Zone = INTERNAL_RENDERERS.dropzone as unknown as (
       props: Record<string, unknown>,
     ) => ReactElement;
     const inside = render(
-      <FileUploadContext.Provider
+      <FileUploadStateContext.Provider
         value={{ addFiles: () => {}, isDisabled: true }}
       >
         <Zone>zone</Zone>
-      </FileUploadContext.Provider>,
+      </FileUploadStateContext.Provider>,
     );
     expect(
       inside.container

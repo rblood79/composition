@@ -44,6 +44,29 @@ const TYPES = {
   Breadcrumbs: { item: "a,[role=link]" },
   SideNav: { item: "a,[role=link],[role=treeitem]" },
   ResizablePanelGroup: { item: "[role=separator]" },
+  // ── 2 묶음 (Phase 2) · 기준 컴포넌트 (breakdown §3.9) ──
+  Cascader: { item: "button,input:not([type=hidden]),[role=combobox]" },
+  Select: { item: "button" },
+  ComboBox: { item: "input,button" },
+  Menu: { item: "button,[role=menuitem]" },
+  FilterBar: { item: "button,input,[role=row]" },
+  TagGroup: { item: "[role=row],button" },
+  SearchField: { item: "input,button" },
+  Toolbar: { item: "button" },
+  EventCalendar: {
+    item: "button,[role=button],[role=gridcell]",
+    // (Events from a connected list — `dataItem` counts the drawn events, not the day cells.)
+    fieldMap: { value: "id", label: "title", start: "start" },
+    dataItem: "[data-event-key]",
+  },
+  Calendar: { item: "button,[role=button]" },
+  RangeCalendar: { item: "button,[role=button]" },
+  FileUpload: { item: "button,input,[role=button]" },
+  DropZone: { item: "button,input,[role=button]" },
+  FileTrigger: { item: "button" },
+  Toast: { item: "button" },
+  Field: { item: "input,textarea,button" },
+  TextField: { item: "input,textarea" },
 };
 
 const state = JSON.parse(
@@ -477,7 +500,10 @@ async function probe(type) {
     p = await openPreview(page, spec.root).catch(() => null);
     result.data[count] = p
       ? {
-          items: await p.locator(spec.root).locator(spec.item).count(),
+          items: await p
+            .locator(spec.root)
+            .locator(spec.dataItem ?? spec.item)
+            .count(),
           text: (await p.locator(spec.root).first().innerText()).slice(0, 80),
           height: (await p.locator(spec.root).first().boundingBox())?.height,
         }

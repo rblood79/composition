@@ -19,11 +19,13 @@ export interface FileUploadIntake {
   isDisabled: boolean;
 }
 
-export const FileUploadContext = createContext<FileUploadIntake | null>(null);
+export const FileUploadStateContext = createContext<FileUploadIntake | null>(
+  null,
+);
 
 /** 가장 가까운 FileUpload 의 유입 핸들 — FileUpload 밖이면 null. */
 export function useFileUploadIntake(): FileUploadIntake | null {
-  return useContext(FileUploadContext);
+  return useContext(FileUploadStateContext);
 }
 
 async function collectDropItem(item: DropItem, out: File[]): Promise<void> {

@@ -81,10 +81,7 @@ const FAMILIES = {
   },
   FileUpload: {
     types: ["fileupload"],
-    files: [
-      `${C}FileUpload.components.tsx`,
-      `${C}FileUploadActive.components.tsx`,
-    ],
+    files: [`${C}FileUpload.tsx`, `${C}FileUploadActive.components.tsx`],
   },
   Toast: {
     types: ["toast"],

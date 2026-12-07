@@ -86,7 +86,6 @@ const FAMILIES: Readonly<Record<string, Family>> = {
   },
   FileUpload: { file: "FileUpload", types: ["FileUpload"] },
   Toast: { file: "Toast", types: ["Toast"] },
-  Field: { file: "Field", types: ["Field"] },
   Gantt: { file: "Gantt", types: ["Gantt"], model: "tableTimelineScene" },
   Chart: { file: "Chart", types: ["Chart"] },
 };
@@ -96,17 +95,21 @@ const REMAINING: readonly string[] = [
   "Cascader",
   "FilterBar",
   "EventCalendar",
-  "FileUpload",
   "Toast",
-  "Field",
   "Gantt",
   "Chart",
 ];
 /** The size `REMAINING` had at its last commit (it may only go down). */
-const REMAINING_CEILING = 8;
+const REMAINING_CEILING = 6;
 
-/** Not a target: the builder's layout box (ADR-130 — no binding, no component). */
-const EXCLUDED = new Set(["frame"]);
+/** Not a target: the builder's layout box (ADR-130 — no binding, no component) and Field (below). */
+const EXCLUDED = new Set([
+  "frame",
+  // (사용자 답 2026-12-07 Phase 2: Field takes no value — its binding accepts `key` · `label` ·
+  //  `type` and nothing writes the `value` its DOM reads; no palette entry, no origin uses it. Not
+  //  moved; whether the type stays is separate work — breakdown §기록 Phase 2.)
+  "Field",
+]);
 
 /**
  * `components/` files a moved component may import from `catalog/` (§3.1 — pure model functions
@@ -131,13 +134,21 @@ const ALLOWED_CATALOG_IMPORTS = new Set([
  * Code view names a moved file cannot export: S2 components the shared `components/` has no module
  * for (the catalog draws them from its runtime). Per file, count fixed (2026-12-07 — Pagination's
  * 「Rows per page」 Select origin places its ListBox's empty state; Timeline's origin its own, user
- * decision 2026-12-07 — the public Timeline takes it as `renderEmptyState`).
+ * decision 2026-12-07 — the public Timeline takes it as `renderEmptyState`; FileUpload's DropZone
+ * origin places an IllustratedMessage and its sample ProgressBar rows their track · fill parts,
+ * Phase 2).
  */
 const CODE_VIEW_NAMES_WITHOUT_COMPONENT: Readonly<
   Record<string, readonly string[]>
 > = {
   Pagination: ["Content", "IllustratedMessage"],
   Timeline: ["Content", "IllustratedMessage"],
+  FileUpload: [
+    "Content",
+    "IllustratedMessage",
+    "ProgressBarTrack",
+    "ProgressBarFill",
+  ],
 };
 /** A family's pure model file (§3.1 — the state hook reads it, check 6) is allowed too. */
 const allowedImport = (spec: string, family: Family) =>

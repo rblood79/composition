@@ -7,6 +7,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [ADR-335 Phase 2 착수 — FileUpload 를 RAC 모양 컴포넌트로 · Field 제외] - 2026-12-07
+
+### Changed
+
+- **FileUpload 가 RAC 모양 컴포넌트 (`components/FileUpload.tsx`) 로 그려진다** (ADR-335 Phase 2 — 2 묶음 첫 가족): 공개 `FileUploadProps` (render props · slot) · `FileUploadContext` · `useFileUploadState`. Preview · Publish 의 DOM 은 그대로다 (변경 전 · 후 대조 5 입력 — `data-rac` 만). 엔진 · active 분기의 lazy 경계 (ADR-201 HC1) 는 그대로.
+  - DropZone · FileTrigger 가 읽는 유입 Context 의 이름이 `FileUploadContext` → **`FileUploadStateContext`** 로 바뀌었다 (`@composition/shared` — 값은 같다). `FileUploadContext` 는 이제 FileUpload 의 props Context 다.
+  - 위치: `components/FileUpload.tsx` (옛 `FileUpload.ts` · `FileUpload.components.tsx` 를 합침) · `upload/fileUploadContext.ts`
+- **Field 는 ADR-335 대상에서 뺐다** (사용자 답): 값을 받을 길이 없는 type 이라 (늘 「Field: -」) 옮기지 않고, type 을 둘지는 별도 작업으로 남긴다.
+
+### Fixed
+
+- **FileUpload 에 작성한 class 가 기본 class 를 두 번 붙이지 않는다** (`react-aria-FileUpload react-aria-FileUpload mine` → `react-aria-FileUpload mine`).
+
 ## [ADR-335 Phase 1 끝 — 1 묶음 (Nav · Pagination · Rating · 정적 leaf · StepList · Resizable · Timeline) 종료 조건 · 번들] - 2026-12-07
 
 ### Changed

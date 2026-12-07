@@ -482,6 +482,28 @@ const leaf = (
       }),
     ),
 });
+// ── FileUpload (Phase 2): the idle shell as the palette places it — default, disabled, transfer
+//    options, preview on, an endpoint id, an authored HTML id · class. (The active branch comes only
+//    with a file — its lazy module is outside this comparison.) ──
+const FILE_UPLOAD_ROOT = ".react-aria-FileUpload";
+const fileUpload = (key: string, props: Record<string, unknown>): Fixture =>
+  leaf(key, "FileUpload", props, FILE_UPLOAD_ROOT);
+const FILE_UPLOAD: Fixture[] = [
+  fileUpload("default", {}),
+  fileUpload("disabled", { isDisabled: true }),
+  fileUpload("transfer-options", {
+    chunkSize: 1024,
+    parallelUploads: 3,
+    autoProceed: false,
+  }),
+  fileUpload("preview-endpoint", {
+    showPreview: true,
+    endpoint: "endpoint-upload",
+  }),
+  leaf("html-id-class", "FileUpload", {}, FILE_UPLOAD_ROOT, {
+    metadata: { htmlId: "uploader", className: "mine" },
+  }),
+];
 const ICON = ".react-aria-Icon";
 const STATIC_LEAF: Fixture[] = [
   leaf("icon-default", "Icon", {}, ICON),
@@ -963,6 +985,20 @@ function withoutButtonSlots(html: string): string {
   return template.innerHTML;
 }
 
+/**
+ * FileUpload's change from the move: an authored class no longer repeats the default class (the old
+ * shell joined `react-aria-FileUpload` to a class the marker had already given it — RAC
+ * `useRenderProps` takes the given class as it is).
+ */
+function fileUploadExpected(key: string, before: string): string {
+  return key === "html-id-class"
+    ? before.replace(
+        'class="react-aria-FileUpload react-aria-FileUpload mine"',
+        'class="react-aria-FileUpload mine"',
+      )
+    : before;
+}
+
 const FAMILIES: Record<
   string,
   {
@@ -998,6 +1034,11 @@ const FAMILIES: Record<
     change: (key, before, now) => [stepListExpected(key, before), now],
   },
   resizable: { root: "ResizablePanelGroup", fixtures: RESIZABLE },
+  "file-upload": {
+    root: "FileUpload",
+    fixtures: FILE_UPLOAD,
+    change: (key, before, now) => [fileUploadExpected(key, before), now],
+  },
 };
 
 beforeAll(async () => {
