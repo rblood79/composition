@@ -26,6 +26,7 @@ import { Section as PropertySection } from "../../components/panel/Section";
 import { PropertySelect } from "../../components/property/PropertySelect";
 import { PanelContents } from "../../components/panel/PanelContents";
 import { useToneLadders } from "./useToneLadders";
+import { ThemePaletteSuggestions } from "./ThemePaletteSuggestions";
 import { ThemeListSection } from "./ThemeListSection";
 import { ThemeTokensSection } from "./ThemeTokensSection";
 import { useI18n } from "../../../i18n";
@@ -288,6 +289,7 @@ function ThemesContent() {
   const darkMode = preset.darkMode;
   const neutral = preset.neutral as NeutralPreset;
   const toneLadders = useToneLadders();
+  const toneHex = toneLadders[neutral]?.[NEUTRAL_SWATCH_STEP];
   const radiusScale = preset.radiusScale;
   const baseTypography = host.useBaseTypography();
 
@@ -421,6 +423,12 @@ function ThemesContent() {
               ))}
             </div>
           </fieldset>
+          {toneHex && (
+            <ThemePaletteSuggestions
+              accent={customAccent ?? TINT_HEX_MAP[currentTint]}
+              tone={toneHex}
+            />
+          )}
         </PropertySection>
 
         <PropertySection title="Appearance" id="theme-appearance">

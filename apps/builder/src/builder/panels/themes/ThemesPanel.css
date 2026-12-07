@@ -16,6 +16,30 @@
   padding: 0;
 }
 
+.theme-palette-list {
+  display: grid;
+  gap: var(--spacing-xs);
+  margin: 0;
+}
+
+.theme-palette-row {
+  display: grid;
+  grid-template-columns: 12ch minmax(0, 1fr);
+  align-items: center;
+  gap: var(--spacing-sm);
+  font-size: var(--text-xs);
+  color: var(--fg);
+}
+
+.theme-palette-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  height: var(--text-xl);
+  margin: 0;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
 .tint-swatch {
   position: relative;
   cursor: pointer;

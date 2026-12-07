@@ -18,6 +18,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
+- Themes 패널에서 Accent 또는 Tone을 바꾸면 Tone 아래의 Suggested palettes에 5색 조합 네 가지가 표시된다. 각 조합의 첫 칸은 선택한 Accent이고, 뒤 네 칸은 Tone을 반영해 Composition 색상표에서 고른다.
+
 - Themes 패널의 Tone 9종은 Slate부터 Neutral을 거쳐 Taupe까지 차가운 색에서 따뜻한 색 순으로 표시한다. Accent와 Tone 스와치는 패널 너비에 맞춰 줄바꿈한다.
 - Light 테마에서 Neutral의 페이지 바탕은 순백이고, 나머지 여덟 Tone은 페이지 바탕에 각자의 색온도를 옅게 입힌다. 기본 카드·팝오버는 흰색이다.
 
