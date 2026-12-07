@@ -1,4 +1,8 @@
-import type { LibraryTemplateId } from "../document/types";
+import type {
+  CatalogTextLink,
+  CatalogTextLinks,
+  LibraryTemplateId,
+} from "../document/types";
 import { catalogPartSource } from "../document/originFork";
 import { componentTypeSet } from "../../domain/componentTraits";
 import { mapCatalogActionsDeep } from "../document/interactionActions";
@@ -18,6 +22,9 @@ import {
 import { descendantPatchOf } from "../document/types";
 import {
   catalogCopiedEntry,
+  catalogLinkedCopyEntry,
+  catalogStoredTextLinks,
+  catalogUnwrittenTexts,
   catalogCopyProps,
   catalogSiteLanguage,
   catalogTemplateProps,
@@ -168,6 +175,11 @@ type TemplateView = Pick<
   overrides?: readonly DescendantOverride[];
   hasBinding: boolean;
   displayState?: LibraryTemplateNode["displayState"];
+  /**
+   * The library texts `props` shows in the site's language that a copy leaves unwritten (사용자
+   * 결정 2026-12-07 — `catalogUnwrittenTexts`): the copy names them (`textsOf`) instead.
+   */
+  texts?: CatalogTextLinks;
 };
 
 export function readTemplate(
@@ -179,7 +191,13 @@ export function readTemplate(
       id as `lib:template:${string}`,
     );
     if (!node) return fail("DANGLING_TEMPLATE", id);
+    const texts = catalogUnwrittenTexts(draft.reader.library, {
+      id,
+      textsOf: node.id,
+      props: {},
+    });
     return {
+      ...(texts ? { texts } : {}),
       definitionId: node.definitionId,
       children: node.children,
       slot: node.slot,
@@ -234,7 +252,13 @@ export function readTemplate(
     displayState,
     ...extra
   } = structuredClone(node);
+  const texts = catalogUnwrittenTexts(draft.reader.library, {
+    id,
+    props,
+    textsOf: (extra as Partial<NodeEntry>).textsOf,
+  });
   return {
+    ...(texts ? { texts } : {}),
     definitionId,
     children: children as readonly TemplateId[] as never,
     slot,
@@ -322,6 +346,11 @@ export function createMaterializer(
   instances: InstanceAddress["instances"],
   newId: NewId,
   bindings?: TemplateBindings,
+  /**
+   * The bindings that are untouched library texts (사용자 결정 2026-12-07): a prop that takes one
+   * whole (`{label}`) stays unwritten and names that text — it keeps following the site's language.
+   */
+  bindingTexts?: CatalogTextLinks,
 ): Materializer {
   const owner = draft.node(ownerId);
   const consumed = new Set<DescendantOverride>();
@@ -453,6 +482,9 @@ export function createMaterializer(
     if (template.hasBinding && !bindings)
       fail("POSITION_HAS_TEMPLATE_BINDING", templateId);
     const id = fixedId ?? newId("node");
+    // (The library texts the copy shows unwritten: its position's own, and those a `{key}` binding
+    //  brings whole.)
+    const texts = copiedTexts(template, bindings, bindingTexts);
     placed.set(key(path), id);
     placedByTemplate.set(templateId, id);
     const source = catalogPartSource(
@@ -468,10 +500,13 @@ export function createMaterializer(
       id,
       definitionId: template.definitionId,
       children: [],
-      props: withDisplayState(
-        draft,
-        template,
-        bindings ? bindProps(template.props, bindings) : template.props,
+      props: withoutKeys(
+        withDisplayState(
+          draft,
+          template,
+          bindings ? bindProps(template.props, bindings) : template.props,
+        ),
+        texts && Object.keys(texts),
       ),
       visual: template.visual,
       sizing: template.sizing ?? {},
@@ -483,6 +518,11 @@ export function createMaterializer(
       ...(template.stateRules ? { stateRules: template.stateRules } : {}),
       ...(template.presentWhen ? { presentWhen: template.presentWhen } : {}),
       ...(template.presentWith ? { presentWith: template.presentWith } : {}),
+      // (사용자 결정 2026-12-07 — its untouched library texts follow the site's language: unwritten,
+      //  the copy names their library node.)
+      ...(texts
+        ? { textsOf: catalogStoredTextLinks(draft.reader.library, texts) }
+        : {}),
       // ADR-256 §1-1: a reference to a position of this origin becomes that position's new node.
       ...(template.showWhen
         ? {
@@ -730,14 +770,20 @@ export function ensureChildList(
     // placeholders — its item label — as a detach does. A position of the instance's own template
     // takes the instance's current values: the copy keeps them and no longer follows the instance's
     // props — user decision 2026-10-12 「A」, the NumberField Group's Input `{placeholder}`.)
-    fill
-      ? undefined
+    ...((fill
+      ? []
       : parent !== at && at.kind === "descendant"
-        ? positionBindings(draft, at.ownerId, at.address)
+        ? [
+            positionBindings(draft, at.ownerId, at.address),
+            positionBindingTexts(draft, at.ownerId, at.address),
+          ]
         : parent.address.instances.length === 1 &&
             parent.address.instances[0] === parent.ownerId
-          ? instanceBindings(draft, parent.ownerId)
-          : undefined,
+          ? [
+              instanceBindings(draft, parent.ownerId),
+              instanceBindingTexts(draft, parent.ownerId),
+            ]
+          : []) as [TemplateBindings?, CatalogTextLinks?]),
   );
   const ids = fill
     ? fill.childIds.map((childId) => materializer.node([...fill.path, childId]))
@@ -928,6 +974,39 @@ export function ownSlotContents(
   }
 }
 
+/**
+ * The library texts a copy of `template` leaves unwritten: the position's own (`texts`) and, for a
+ * prop that is one `{key}` binding whose value is an untouched library text, that text.
+ */
+function copiedTexts(
+  template: TemplateView,
+  bindings: TemplateBindings | undefined,
+  bindingTexts: CatalogTextLinks | undefined,
+): CatalogTextLinks | undefined {
+  let out: Record<string, CatalogTextLink> | undefined = template.texts && {
+    ...template.texts,
+  };
+  if (bindings && bindingTexts)
+    for (const [prop, write] of Object.entries(template.props)) {
+      if (write?.kind !== "set" || typeof write.value !== "string") continue;
+      const whole = WHOLE_TEMPLATE_BINDING.exec(write.value)?.[1];
+      if (whole && Object.hasOwn(bindings, whole) && bindingTexts[whole])
+        (out ??= {})[prop] = bindingTexts[whole];
+    }
+  return out;
+}
+
+/** `props` without `keys` (a copy's unwritten library texts). */
+function withoutKeys(
+  props: PropWrites,
+  keys: readonly string[] | undefined,
+): PropWrites {
+  if (!keys?.length) return props;
+  const out = { ...props };
+  for (const key of keys) delete out[key];
+  return out;
+}
+
 /** A template position's display state as the accepted boolean props it sets (an owned node's). */
 function withDisplayState(
   draft: CommandDraft,
@@ -995,6 +1074,34 @@ export function instanceBindings(
     if (value !== undefined) bindings[key] = value;
   }
   return bindings;
+}
+
+/**
+ * The instance's values that are untouched library texts (`instanceBindings` — 사용자 결정
+ * 2026-12-07): a copy's prop that takes one whole keeps following the site's language.
+ */
+export function instanceBindingTexts(
+  draft: CommandDraft,
+  instanceId: NodeId,
+): CatalogTextLinks | undefined {
+  return catalogUnwrittenTexts(draft.reader.library, draft.node(instanceId));
+}
+
+/** A composite position's values that are untouched library texts (`positionBindings`). */
+function positionBindingTexts(
+  draft: CommandDraft,
+  ownerId: NodeId,
+  address: InstanceAddress,
+): CatalogTextLinks | undefined {
+  const templateId = address.templatePath[address.templatePath.length - 1];
+  const texts = readTemplate(draft, templateId).texts;
+  if (!texts) return undefined;
+  const patched =
+    descendantPatchOf(overrideAt(draft.node(ownerId), address))?.props ?? {};
+  let out: Record<string, CatalogTextLink> | undefined;
+  for (const [key, link] of Object.entries(texts))
+    if (!(key in patched)) (out ??= {})[key] = link;
+  return out;
 }
 
 /**
@@ -1299,8 +1406,9 @@ export function detachInto(
   id: NodeId,
   newId: NewId,
 ): void {
-  // (An unlocked origin's copy node keeps the texts it shows — written in the site's language.)
-  const instance = catalogCopiedEntry(draft.reader, draft.node(id));
+  // (Its untouched library texts stay unwritten and keep following the site's language — the
+  //  detached node names their library node, 사용자 결정 2026-12-07.)
+  const instance = catalogLinkedCopyEntry(draft.reader.library, draft.node(id));
   const definition = definitionOf(draft.reader, instance.definitionId);
   if (definition.mode !== "composite" || !definition.templateRootId)
     fail("NOT_AN_INSTANCE", id);
@@ -1310,6 +1418,7 @@ export function detachInto(
     [id],
     newId,
     instanceBindings(draft, id),
+    instanceBindingTexts(draft, id),
   );
   materializer.node([definition.templateRootId!], id);
   const root = draft.node(id);
@@ -1328,11 +1437,26 @@ export function detachInto(
     sizing,
     layout,
     descendantOverrides: _overrides,
+    textsOf: _texts,
     ...fields
   } = instance;
+  // (The library texts the root shows unwritten: its template's and those its `{key}` bindings
+  //  brought, then the instance's own for the keys the root takes.)
+  const library = draft.reader.library;
+  const links: Record<string, CatalogTextLink> = {
+    ...catalogUnwrittenTexts(library, { ...root, props }),
+  };
+  for (const [key, link] of Object.entries(
+    catalogUnwrittenTexts(library, instance) ?? {},
+  ))
+    if (key in rootAccepts && !(key in props)) links[key] = link;
+  const { textsOf: _rootTexts, ...rootFields } = root;
   draft.write({
-    ...root,
+    ...rootFields,
     ...fields,
+    ...(Object.keys(links).length
+      ? { textsOf: catalogStoredTextLinks(library, links) }
+      : {}),
     props,
     visual: { ...root.visual, ...visual },
     sizing: { ...sizing, ...root.sizing },

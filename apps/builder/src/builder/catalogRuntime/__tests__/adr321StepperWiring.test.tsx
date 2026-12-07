@@ -206,7 +206,7 @@ describe("ADR-321 G3 — Stepper · StepPanel (결정 2)", () => {
     expect(t.panels()).toHaveLength(3);
   });
 
-  it("a Stepper placed on a Korean site owns Korean steps and panels; 「+」 names the next step in Korean — and a later language change leaves the owned texts", async () => {
+  it("a Stepper placed on a Korean site owns Korean steps and panels; 「+」 names the next step in Korean — a later language change takes the origin's untouched steps, not the 「+」 one", async () => {
     const t = await place("Stepper", "ko");
     // (The text drawn: the Step's label Text.)
     const labels = () =>
@@ -236,9 +236,16 @@ describe("ADR-321 G3 — Stepper · StepPanel (결정 2)", () => {
     // (The DOM draws the record's text: the current step's label and panel.)
     const host = await dom(t);
     expect(host.textContent).toContain("단계 1 내용");
-    // (Placed steps are the page's own nodes — written once, in the site's language of the day.)
+    // (사용자 결정 2026-12-07: the origin's own steps the user did not edit follow the site's
+    //  language; the step 「+」 made is written once, in the language of the day.)
     t.workspace.execute(setSiteSettings({ patch: { lang: "en" } }));
-    expect(labels()).toEqual(["단계 1", "단계 2", "단계 3", "단계 4"]);
+    expect(labels()).toEqual(["Step 1", "Step 2", "Step 3", "단계 4"]);
+    // (The 「+」 panel has no content Text — the same before this change.)
+    expect(contents().slice(0, 3)).toEqual([
+      "Step 1 content",
+      "Step 2 content",
+      "Step 3 content",
+    ]);
   });
 
   it("a Stepper placed on an English site keeps the English sample texts", async () => {

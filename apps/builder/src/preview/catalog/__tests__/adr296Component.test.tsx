@@ -520,6 +520,43 @@ describe("ADR-296 Phase 5 — component files and instances", () => {
     expect(h.graph().revision).toBe(revision);
   });
 
+  it("사용자 결정 2026-12-07 — a page writes a placed origin's untouched texts (unwritten on its owned nodes) as shown; reading it back changes nothing, an edited one is the user's", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const h = await openAdr296();
+    h.add("Timeline");
+    const s = session(h);
+    const page = code(s, HOME);
+    expect(page).toContain("Order placed");
+    const revision = h.graph().revision;
+    expect(
+      catalogCodeViewProjectApply(h.workspace, s, [
+        { path: HOME, edited: page, changes: [] },
+      ]).rejected,
+    ).toEqual([]);
+    expect(h.graph().revision).toBe(revision);
+    // An edited text is written; the others stay unwritten.
+    expect(
+      apply(h, s, {
+        [HOME]: (text) => text.replace('"Shipped"', '"Sent"'),
+      }).rejected,
+    ).toEqual([]);
+    const written = Object.values(h.graph().exportDocument().entries)
+      .filter(
+        (entry): entry is NodeEntry =>
+          entry.kind === "node" && !!(entry as NodeEntry).textsOf,
+      )
+      .flatMap((entry) =>
+        Object.values(entry.props).flatMap((write) =>
+          write?.kind === "set" && typeof write.value === "string"
+            ? [write.value]
+            : [],
+        ),
+      );
+    expect(written).toContain("Sent");
+    expect(written).not.toContain("Order placed");
+    expect(written).not.toContain("Delivered");
+  });
+
   it("사용자 결정 2026-12-04 — a file's own name's component is imported under its module's name (`ActionButton as ComponentsActionButton` — S2's `Button as RACButton`), root and descendants alike", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const h = await openAdr296();

@@ -7,6 +7,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [원본의 기본 글자가 사이트 언어를 따른다 — 놓은 원본의 소유 노드 · textsOf (contract 102)] - 2026-12-07
+
+### Fixed
+
+- **놓은 원본의 기본 글자가 사이트 언어를 바꾸면 바로 따라 바뀐다** (사용자 결정 2026-12-07 — 「바꾼 것은 남고, 안 바꾼 것은 언어를 따른다」): 영어 사이트에 EventCalendar · Pagination · StepList · Stepper · Timeline · FilterBar · Gantt 를 놓은 뒤 사이트 언어를 ko 로 바꾸면 Today · Month · Previous · Step 1 · Order placed … 가 「오늘 · 월 · 이전 · 단계 1 · 주문 접수」 로 바뀐다 (Canvas · Preview · Publish). 한 번이라도 고친 글자는 사용자의 글자라 그대로 남고, Reset 하면 다시 언어를 따른다. 복제 · 복사 · 붙여넣기 · 분리한 노드도 손대지 않은 글자는 계속 따른다 — 글자를 `{label}` 로 안쪽 Text 에 넘기는 컴포넌트를 분리해도 (툴바의 Today Button 분리) 그 Text 가 따르고, 그 Text 를 고치면 고친 글자가 남는다. 「+」 로 만든 항목의 글자 (「단계 4」 · Gantt 새 행 제목) 는 만들 때의 언어 그대로다.
+  - **Why**: 놓을 때 원본 template 의 글자를 그날의 사이트 언어로 소유 노드에 적어 두어 (`materialize.ts` `readTemplate`), 노드가 어느 library 글자에서 왔는지 잃었다. 잠금 해제 사본만 비워 두고 읽을 때 언어별 글자로 채우고 있었다 (`catalogCopyProps`).
+  - 소유 노드가 자기 library 노드 (`NodeEntry.textsOf`) 를 갖고 번역이 있는 글자를 비워 둔다 — 같은 `catalogCopyProps` 가 resolver · 패널 값 · Code 보기에서 사이트 언어로 채운다. 글자가 다른 prop 에서 온 곳 (분리한 Button 의 안쪽 Text `children` ← Button `label`) 은 `textsOf` 가 prop → library 글자 표다. Code 보기는 보이는 글자를 쓰고, 바꾸지 않은 줄을 다시 읽어도 아무것도 쓰지 않는다.
+  - 문서 contract 101 → 102 — 옛 101 문서는 열리지 않는다 (변환 없음). 이미 놓인 글자는 옛 문서에서 고정된 그대로다.
+  - 위치: `catalog/document/templateLocalizedProps.ts` · `commands/materialize.ts` · `commands/context.ts` · `commands/structure.ts` `copyNodes` · `resolution/resolver.ts` · `resolution/fieldSource.ts` · `codeView/generate.ts` · `document/types.ts` · `document/validation.ts`
+
 ## [ADR-335 Phase 2 끝 — Cascader 를 RAC 모양 컴포넌트로 · 화살표 키 · 고대비 picker 경계 · ko 기본 문구] - 2026-12-07
 
 ### Changed

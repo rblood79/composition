@@ -259,9 +259,13 @@ export const CATALOG_SCHEMA_VERSION = 1 as const;
  * 101 — ADR-335 Phase 1: Timeline 원본의 기본 빈 상태 (`component-timeline__empty-state` — 다른 컬렉션
  *      원본처럼 IllustratedMessage, 항목이 없으면 목록이 `div`, 사용자 결정 2026-12-07). 옛 100 문서는
  *      변환 없이 거절한다.
+ * 102 — 원본의 기본 글자가 사이트 언어를 따른다 (사용자 결정 2026-12-07): 놓은 원본이 소유한 노드가
+ *      자기 library 노드 (`NodeEntry.textsOf`) 를 갖고 번역이 있는 글자를 비워 둔다 — 비운 글자는 사이트
+ *      언어의 library 글자로 보이고, 사용자가 쓴 글자는 그대로 남는다. 분리한 컴포넌트의 안쪽 Text 처럼
+ *      글자가 다른 prop 에서 온 곳은 prop → library 글자 표로 적는다. 옛 101 문서는 변환 없이 거절한다.
  * An earlier contract's document is refused, never re-mapped.
  */
-export const LIBRARY_CONTRACT_VERSION = 101 as const;
+export const LIBRARY_CONTRACT_VERSION = 102 as const;
 
 export type EntryKind =
   | "project"
@@ -1422,6 +1426,14 @@ export interface CatalogShowWhen {
 export interface NodeEntry {
   /** 고정 원본 부품이 슬롯의 소유 노드가 되어도 동작과 편집 제약을 유지한다. */
   fixedPartOf?: LibraryTemplateId;
+  /**
+   * The library texts the node shows where it leaves a prop unwritten (사용자 결정 2026-12-07) — in
+   * the site's language (`catalogCopyProps`); a written text is the user's and stays. A template id:
+   * an owned copy of that origin position, its translated props (`localizedProps`) by their own
+   * names. A map (prop → library text): a text that came to the prop from elsewhere — a detached
+   * component's inner Text whose `{label}` showed the Button's untouched label.
+   */
+  textsOf?: LibraryTemplateId | CatalogTextLinks;
   kind: "node";
   id: NodeId;
   /** Display label only; IDs remain the stable reference address. */
@@ -1520,6 +1532,12 @@ export interface NodeEntry {
    */
   metadata?: NodeMetadata;
 }
+/** A library text a prop shows: the template node and the prop of it (`NodeEntry.textsOf`). */
+export interface CatalogTextLink {
+  template: LibraryTemplateId;
+  key: string;
+}
+export type CatalogTextLinks = Readonly<Record<string, CatalogTextLink>>;
 export interface NodeMetadata {
   htmlId?: string;
   /** The author's DOM class names, after the element's own classes (every element — old `className`). */

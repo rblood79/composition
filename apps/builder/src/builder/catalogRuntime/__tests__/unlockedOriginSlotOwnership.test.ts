@@ -15,6 +15,7 @@ import type {
   NodeId,
 } from "../../../../../../packages/shared/src/catalog/document/types";
 import { getPaletteItems } from "../../panels/components/paletteItems";
+import { catalogPartSource } from "../../../../../../packages/shared/src/catalog/document/originFork";
 import { resolveCatalogNode } from "../../../../../../packages/shared/src/catalog/resolution/resolver";
 import { readPropSource } from "../../../../../../packages/shared/src/catalog/resolution/fieldSource";
 import { catalogPaletteInsertCommand } from "../paletteInsert";
@@ -431,31 +432,48 @@ describe("an origin placed while the Library is unlocked owns its slots", () => 
     workspace.setLibraryUnlocked(true);
     const id = timelineCopies(workspace, ["Order placed"]).get("Order placed")!;
     expect(resolveCatalogNode(graph, id).props.label).toBe("주문 접수");
-    const shown = () => shownTexts(workspace, id);
+    // (The texts shown — the instance's collapsed root record repeats its label, a detached node
+    //  has no such record.)
+    const shown = () => [...new Set(shownTexts(workspace, id))];
     const before = shown();
     workspace.execute(detachInstances({ ids: [id], newId: workspace.newId }));
     expect(graph.getEntry(id)).toMatchObject({ kind: "node" });
     expect(shown()).toEqual(before);
+    // (사용자 결정 2026-12-07 — the detached node's untouched texts keep following the language:
+    //  its own `label` and the Text child its `{label}` showed.)
+    workspace.execute(setSiteSettings({ patch: { lang: "en" } }));
+    expect(shown()).toContain("Order placed");
+    expect(shown()).not.toContain("주문 접수");
   });
-  it("carries the library's text in the site's language into a duplicate or a paste of a copy node", async () => {
+  it("a duplicate or a paste of a copy node keeps its untouched library text following the site's language (사용자 결정 2026-12-07)", async () => {
     const { workspace } = await open("ko");
     const graph = workspace.runtime.graph;
     workspace.setLibraryUnlocked(true);
     const id = timelineCopies(workspace, ["Order placed"]).get("Order placed")!;
-    const own = (nodeId: NodeId) =>
-      (graph.getEntry(nodeId) as { props: { label?: { value?: unknown } } })
-        .props.label?.value;
+    // (The library node the copy node stands for.)
+    const source = catalogPartSource(graph.library, id);
     const duplicate = workspace.execute(
       duplicateNodes({ ids: [id], newId: workspace.newId }),
     ).plan.selectAfter![0] as NodeId;
     expect(duplicate).not.toBe(id);
-    expect(own(duplicate)).toBe("주문 접수");
+    // (The copy's new id no longer names the library node: the copy names it, the text unwritten.)
+    expect(graph.getEntry(duplicate)).toMatchObject({ textsOf: source });
+    expect(
+      (graph.getEntry(duplicate) as { props: Record<string, unknown> }).props
+        .label,
+    ).toBeUndefined();
     expect(resolveCatalogNode(graph, duplicate).props.label).toBe("주문 접수");
-    // (A copy keeps the text: a paste gives the nodes new ids, anywhere.)
+    // (A paste gives the nodes new ids, anywhere — the clipboard names the library node too.)
     const clipboard = copyNodes(graph.commandReader, [id]);
     const copied = clipboard.entries.find((entry) => entry.id === id) as {
-      props: { label?: { value?: unknown } };
+      textsOf?: string;
+      props: { label?: unknown };
     };
-    expect(copied.props.label?.value).toBe("주문 접수");
+    expect(copied.props.label).toBeUndefined();
+    expect(copied.textsOf).toBe(source);
+    workspace.execute(setSiteSettings({ patch: { lang: "en" } }));
+    expect(resolveCatalogNode(graph, duplicate).props.label).toBe(
+      "Order placed",
+    );
   });
 });

@@ -413,6 +413,10 @@ export const NODE_COVERAGE: CodeViewCoverage<NodeEntry> = {
     notInCode:
       "the catalog source of a required part copied into an instance slot",
   },
+  textsOf: {
+    notInCode:
+      "the library node whose translated texts a copied origin position shows until written — the code writes the shown text",
+  },
   kind: KIND,
   id: IDENTITY,
   name: at(

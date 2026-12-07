@@ -432,11 +432,12 @@ function propLayers(
     if (node?.kind !== "node")
       throw new CatalogValidationError("NODE_REQUIRED", target.id);
     const own = node.props[key];
-    // (An unlocked origin's copy node leaves its library texts unwritten: they are its template's
-    // value, in the site's language — not the user's — and what a reset goes back to.)
+    // (An owned copy of an origin position · an unlocked origin's copy node leaves its library texts
+    // unwritten: they are its template's value, in the site's language — not the user's — and what
+    // a reset goes back to.)
     const library = catalogCopyLibraryTexts(
       reader.library,
-      node.id,
+      node,
       catalogSiteLanguage(reader),
     );
     return followTemplateBinding(

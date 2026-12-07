@@ -14,7 +14,7 @@ import type {
 } from "../document/types";
 import { descendantPatchOf } from "../document/types";
 import { CatalogValidationError } from "../document/validation";
-import { catalogCopiedEntry } from "../document/templateLocalizedProps";
+import { catalogLinkedCopyEntry } from "../document/templateLocalizedProps";
 import type { CatalogOperation } from "../transactions/transaction";
 
 /**
@@ -50,12 +50,13 @@ export class CommandDraft {
     return this.reader.getEntry(id);
   }
   /**
-   * The draft as a copy's source (`cloneNodeSubgraph` — duplicate): an unlocked origin's copy node
-   * carries its unwritten library texts in the site's language (`catalogCopiedEntry`).
+   * The draft as a copy's source (`cloneNodeSubgraph` — duplicate): a node's unwritten library
+   * texts stay unwritten and the copy names their library node (`catalogLinkedCopyEntry`).
    */
   copySource(): Pick<CatalogReader, "getEntry" | "referrersOf"> {
     return {
-      getEntry: (id) => catalogCopiedEntry(this.reader, this.read(id)),
+      getEntry: (id) =>
+        catalogLinkedCopyEntry(this.reader.library, this.read(id)),
       referrersOf: (id) => this.reader.referrersOf(id),
     };
   }

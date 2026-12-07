@@ -3600,7 +3600,8 @@ export function resolveCatalogNode(
     if (ownedType === "ActionButton") {
       const pagination = paginationAbove(node.id);
       const controls = pagination?.props.controls;
-      const word = node.props.label;
+      // (Its shown word — an unwritten library text in the site's language.)
+      const word = nodeProps.label;
       if (
         controls?.kind === "set" &&
         controls.value === "iconsOnly" &&
@@ -3926,7 +3927,9 @@ export function resolveCatalogNode(
           ),
           instanceRoot(
             withoutPropertyKeys(node.definitionId, [
-              ...Object.keys(node.props),
+              // (Its unwritten library texts too — shown in the site's language, 사용자 결정
+              //  2026-12-07.)
+              ...Object.keys(nodeProps),
               ...(ownedRowing?.rowStart ? ["id"] : []),
               // (The collection's load reaches the template root — the Table record.)
               ...(props.loadingState !== undefined ? ["loadingState"] : []),
@@ -5490,7 +5493,13 @@ export function resolveCatalogNode(
               displayState,
               instanceRoot(
                 withoutPropertyKeys(template.definitionId, [
-                  ...Object.keys(template.props),
+                  // (A project template node's unwritten library texts too — 사용자 결정
+                  //  2026-12-07.)
+                  ...Object.keys(
+                    "kind" in template
+                      ? catalogCopyProps(library, template, siteLanguage)
+                      : template.props,
+                  ),
                   ...Object.keys(patch?.props ?? {}),
                   // What the instance above authored for this root goes on to the root it
                   // collapses into, as its visual does (ADR-260 follow-up — a RadioGroup

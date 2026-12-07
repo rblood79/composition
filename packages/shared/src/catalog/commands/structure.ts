@@ -7,7 +7,7 @@ import {
   shiftAbsoluteLayout,
 } from "../document/absoluteLayout";
 import { cloneNodeSubgraph, connectCopiedFilterBars } from "../document/clone";
-import { catalogCopiedEntry } from "../document/templateLocalizedProps";
+import { catalogLinkedCopyEntry } from "../document/templateLocalizedProps";
 import {
   CATALOG_EXPANSION_GROUP_TYPES,
   catalogGroupSelectionProps,
@@ -1540,7 +1540,9 @@ export function copyNodes(
   const entries: (NodeEntry | Related)[] = [];
   const related = new Set<string>();
   for (const id of nodes) {
-    entries.push(structuredClone(catalogCopiedEntry(reader, draft.node(id))));
+    entries.push(
+      structuredClone(catalogLinkedCopyEntry(reader.library, draft.node(id))),
+    );
     for (const referrerId of reader.referrersOf(id)) {
       const entry = reader.getEntry(referrerId);
       if (

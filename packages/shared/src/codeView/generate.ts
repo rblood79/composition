@@ -27,6 +27,7 @@ import {
   GROUP_REPEAT_ITEMS,
 } from "../catalog/document/collectionItems";
 import { catalogHasRowTemplate } from "../catalog/commands/rowTemplate";
+import { catalogShownTextsReader } from "../catalog/document/templateLocalizedProps";
 import {
   codeViewComponentFile,
   codeViewFileExports,
@@ -465,7 +466,12 @@ interface ViewCode {
 }
 
 export function generateCodeView(input: CodeViewInput): CodeViewResult {
-  const doc = new Doc(input);
+  // (A node's unwritten library texts — a placed origin's owned nodes' — as shown, 사용자 결정
+  //  2026-12-07.)
+  const doc = new Doc({
+    ...input,
+    reader: catalogShownTextsReader(input.reader as never),
+  });
   // ADR-296 Phase 5 — a component's file: its origin template is the root.
   if (input.componentId) {
     const definition = doc.get(input.componentId);

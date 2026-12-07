@@ -68,7 +68,7 @@ async function open() {
   const document: CatalogDocument = {
     format: "composition-catalog",
     schemaVersion: 1,
-    libraryContractVersion: 101,
+    libraryContractVersion: 102,
     revision: 0,
     projectId,
     rootId: projectId,

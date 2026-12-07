@@ -2064,6 +2064,7 @@ export function validateCatalogEntry(value: unknown): CatalogEntry {
           "sizing",
           "stateRules",
           "fixedPartOf",
+          "textsOf",
           "descendantOverrides",
           "binding",
           "repeat",
@@ -2098,6 +2099,18 @@ export function validateCatalogEntry(value: unknown): CatalogEntry {
         rowDisplay(item.rowDisplay, "entry.rowDisplay");
       if (item.fixedPartOf !== undefined)
         id(item.fixedPartOf, "lib:template:", "entry.fixedPartOf");
+      if (typeof item.textsOf === "string")
+        id(item.textsOf, "lib:template:", "entry.textsOf");
+      else if (item.textsOf !== undefined)
+        for (const [key, raw] of Object.entries(
+          object(item.textsOf, "entry.textsOf"),
+        )) {
+          const at = `entry.textsOf.${key}`;
+          const link = object(raw, at);
+          exact(link, ["template", "key"], at);
+          id(link.template, "lib:template:", `${at}.template`);
+          string(link.key, `${at}.key`);
+        }
       if (item.pagesOf !== undefined)
         id(item.pagesOf, "project:node:", "entry.pagesOf");
       if (item.columnsOf !== undefined)
