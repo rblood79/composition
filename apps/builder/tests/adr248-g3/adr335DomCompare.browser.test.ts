@@ -519,6 +519,193 @@ const TOAST: Fixture[] = [
     metadata: { htmlId: "notice", className: "mine" },
   }),
 ];
+// ── FilterBar (Phase 2): the bar as the palette places it (no list — a static render: chips from
+//    the start conditions) — default, disabled, read-only, the builder variant, size, no clear
+//    button, the start conditions (a condition, a comparison without a value, an off one, an 「or」
+//    group), an authored HTML id · class. ──
+const FILTER_BAR_ROOT = ".react-aria-FilterBar";
+const filterBar = (key: string, props: Record<string, unknown>): Fixture =>
+  leaf(key, "FilterBar", props, FILTER_BAR_ROOT);
+const FILTER_START = {
+  id: "filter-scope",
+  op: "and",
+  items: [
+    { id: "c1", fields: [["data:field:name"]], op: "contains", value: "Bo" },
+    { id: "c2", fields: [["data:field:status"]], op: "gte" },
+    {
+      id: "c3",
+      fields: [["data:field:name"]],
+      op: "equals",
+      value: "x",
+      enabled: false,
+    },
+    {
+      id: "g1",
+      op: "or",
+      items: [
+        { id: "c4", fields: [["data:field:name"]], op: "equals", value: "A" },
+        { id: "c5", fields: [["data:field:name"]], op: "equals", value: "B" },
+      ],
+    },
+  ],
+};
+const FILTER_BAR: Fixture[] = [
+  filterBar("default", {}),
+  filterBar("disabled", { isDisabled: true }),
+  filterBar("read-only", { isReadOnly: true }),
+  filterBar("builder", { variant: "builder" }),
+  filterBar("size-S", { size: "S" }),
+  filterBar("no-clear", { showClear: false }),
+  filterBar("start-conditions", { defaultQuery: FILTER_START }),
+  filterBar("start-disabled", {
+    defaultQuery: FILTER_START,
+    isDisabled: true,
+  }),
+  leaf("html-id-class", "FilterBar", {}, FILTER_BAR_ROOT, {
+    metadata: { htmlId: "filters", className: "mine" },
+  }),
+];
+/**
+ * The move's one change: the bar's root takes the author's HTML id · class (before it the lazy
+ * root's `Suspense` took them — dropped).
+ */
+const filterBarExpected = (key: string, before: string) =>
+  key === "html-id-class"
+    ? before.replace(
+        'class="react-aria-FilterBar" data-rac=""',
+        'class="react-aria-FilterBar mine" data-rac="" id="filters"',
+      )
+    : before;
+// ── EventCalendar (Phase 2): the calendar as the palette places it (no list — a static render: its
+//    events are its EventCalendarEvent nodes) — each view (the view group's key), read-only, the
+//    agenda beside a time grid, the week from Monday, more events (all-day · timed · overlapping on
+//    one day), an authored HTML id · class (the view is a template position — no id of its own). ──
+const EVENT_CALENDAR_ROOT = ".react-aria-EventCalendar";
+const LEAF = "project:node:leaf" as NodeId;
+/** The placed calendar's owned node of a type (its view group — the palette owns its parts). */
+function eventCalendarPart(root: CatalogCompositionRoot, type: string): NodeId {
+  const graph = root.runtime.graph;
+  const stack: NodeId[] = [LEAF];
+  while (stack.length) {
+    const entry = graph.getEntry(stack.shift()!) as NodeEntry;
+    if (entry.definitionId === `lib:definition:type-${type}`) return entry.id;
+    stack.push(...ownedChildren(entry));
+  }
+  throw new Error(`no ${type}`);
+}
+const eventNode = (id: string, props: Record<string, unknown>): NodeEntry =>
+  ({
+    kind: "node",
+    id,
+    definitionId: "lib:definition:type-EventCalendarEvent",
+    children: [],
+    props: Object.fromEntries(
+      Object.entries(props).map(([key, value]) => [key, set(value)]),
+    ),
+    visual: {},
+    sizing: {},
+    descendantOverrides: [],
+  }) as unknown as NodeEntry;
+const MORE_EVENTS = [
+  eventNode("project:node:ev-all", {
+    id: "all",
+    label: "Offsite",
+    start: "2026-11-24",
+    end: "2026-11-25",
+    allDay: true,
+  }),
+  eventNode("project:node:ev-a", {
+    id: "a",
+    label: "Review",
+    start: "2026-11-24T09:00",
+    end: "2026-11-24T11:00",
+    color: "#e5484d",
+  }),
+  eventNode("project:node:ev-b", {
+    id: "b",
+    label: "Standup",
+    start: "2026-11-24T10:00",
+    end: "2026-11-24T10:30",
+  }),
+];
+const eventCalendar = (
+  key: string,
+  props: Record<string, unknown>,
+  options: {
+    view?: string;
+    events?: boolean;
+    fields?: Record<string, unknown>;
+  } = {},
+): Fixture => {
+  const place = leaf(
+    key,
+    "EventCalendar",
+    { defaultDate: "2026-11-24", ...props },
+    EVENT_CALENDAR_ROOT,
+    options.fields,
+  );
+  return {
+    ...place,
+    prepare: (root, newId) => {
+      place.prepare!(root, newId);
+      if (options.events)
+        root.execute(
+          insertNodes({
+            parent: { kind: "node", id: LEAF },
+            entries: MORE_EVENTS,
+            rootIds: MORE_EVENTS.map((entry) => entry.id as NodeId),
+            newId,
+          }),
+        );
+      if (options.view)
+        root.execute(
+          setFields({
+            targets: [
+              {
+                kind: "node",
+                id: eventCalendarPart(root, "ToggleButtonGroup"),
+              },
+            ],
+            props: { defaultSelectedKeys: set([options.view]) },
+          } as never),
+        );
+    },
+  };
+};
+const EVENT_CALENDAR: Fixture[] = [
+  eventCalendar("month", {}),
+  eventCalendar("month-events", {}, { events: true }),
+  eventCalendar("week", {}, { view: "week", events: true }),
+  eventCalendar("day", {}, { view: "day", events: true }),
+  eventCalendar("days", { daysInView: 3 }, { view: "days", events: true }),
+  eventCalendar("resource", {}, { view: "resource", events: true }),
+  eventCalendar("agenda", {}, { view: "agenda", events: true }),
+  eventCalendar("read-only", { isReadOnly: true }, { events: true }),
+  eventCalendar(
+    "week-agenda",
+    { showAgenda: true },
+    { view: "week", events: true },
+  ),
+  eventCalendar("monday", { firstDayOfWeek: "mon" }),
+  eventCalendar(
+    "html-id-class",
+    {},
+    {
+      fields: { metadata: { htmlId: "schedule", className: "mine" } },
+    },
+  ),
+];
+/**
+ * The move's one change: the calendar's root takes the author's HTML id · class (before it the lazy
+ * root's `Suspense` took them — dropped).
+ */
+const eventCalendarExpected = (key: string, before: string) =>
+  key === "html-id-class"
+    ? before.replace(
+        'class="react-aria-EventCalendar" data-size="M"',
+        'class="react-aria-EventCalendar mine" id="schedule" data-size="M"',
+      )
+    : before;
 const ICON = ".react-aria-Icon";
 const STATIC_LEAF: Fixture[] = [
   leaf("icon-default", "Icon", {}, ICON),
@@ -1050,6 +1237,16 @@ const FAMILIES: Record<
   },
   resizable: { root: "ResizablePanelGroup", fixtures: RESIZABLE },
   toast: { root: "Toast", fixtures: TOAST },
+  "event-calendar": {
+    root: "EventCalendar",
+    fixtures: EVENT_CALENDAR,
+    change: (key, before, now) => [eventCalendarExpected(key, before), now],
+  },
+  "filter-bar": {
+    root: "FilterBar",
+    fixtures: FILTER_BAR,
+    change: (key, before, now) => [filterBarExpected(key, before), now],
+  },
   "file-upload": {
     root: "FileUpload",
     fixtures: FILE_UPLOAD,

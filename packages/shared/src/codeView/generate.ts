@@ -3534,6 +3534,10 @@ class Generator {
           frame,
           node.props.date,
         );
+      // ADR-335 Phase 2 — a bound EventCalendar's event reads its row as the resolver draws it
+      //  (`applyCalendarRow`).
+      if (type === "EventCalendarEvent" && frame)
+        this.calendarRowAttributes(attributes, attribute, frame, node.props);
       if (
         !rowTemplate.mapped &&
         frame &&
@@ -4016,6 +4020,46 @@ class Generator {
     read("status", roles.color);
     if (written("description") < 0 && frame.fields?.has("description"))
       read("description", "description");
+  }
+
+  /**
+   * A bound EventCalendar's event as the resolver draws it (`applyCalendarRow`): its title is the
+   * `title` role's (else the row's label, else its key); `start` · `end` · `allDay` · `color` ·
+   * `resource` are their date-axis roles', else an author's `{field}` template (it reads the row
+   * through `propCode`), else nothing — the origin's sample dates are no row's.
+   */
+  private calendarRowAttributes(
+    attributes: { target: { kind: string; name?: string } }[],
+    attribute: (name: string, code: string) => void,
+    frame: RowFrame,
+    authored: NodeEntry["props"],
+  ): void {
+    const item = frame.row ?? "item";
+    const roles = frame.roles ?? {};
+    const drop = (name: string) => {
+      const at = attributes.findIndex(
+        (entry) =>
+          entry.target.kind === "attribute" && entry.target.name === name,
+      );
+      if (at >= 0) attributes.splice(at, 1);
+    };
+    drop("label");
+    attribute(
+      "label",
+      `{${member(item, roles.title ?? roles.label ?? (frame.fields?.has("label") ? "label" : frame.key))}}`,
+    );
+    for (const role of ["start", "end", "allDay", "color", "resource"]) {
+      const write = authored[role];
+      const value =
+        write && typeof write === "object" && "value" in write
+          ? (write as { value: unknown }).value
+          : write;
+      if (roles[role]) {
+        drop(role);
+        attribute(role, `{${member(item, roles[role])}}`);
+      } else if (!(typeof value === "string" && value.includes("{")))
+        drop(role);
+    }
   }
 
   /**

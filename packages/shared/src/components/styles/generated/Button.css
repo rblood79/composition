@@ -197,6 +197,144 @@
   background: transparent;
 }
 
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"]) {
+  background: ButtonText;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-hovered]) {
+  background: Highlight;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-disabled]) {
+  background: GrayText;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-fill-style="outline"]) {
+  background: ButtonFace;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-picker]) {
+  background: var(--bg-picker);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-picker][data-hovered]) {
+  background: var(--bg-picker-hover);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-picker][data-focus-visible]) {
+  background: var(--bg-picker-hover);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-picker][data-pressed]) {
+  background: var(--bg-picker-hover);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-picker][aria-expanded="true"]) {
+  background: var(--bg-picker-hover);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-picker][data-disabled]) {
+  background: var(--bg-picker);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-picker][data-quiet]) {
+  background: transparent;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-search-field-part]) {
+  background: transparent;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-field-button="XS"]) {
+  background: var(--accent-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-field-button="S"]) {
+  background: var(--accent-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-field-button="M"]) {
+  background: var(--accent-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-field-button="L"]) {
+  background: var(--accent-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-field-button="XL"]) {
+  background: var(--accent-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-field-button="sm-XS"]) {
+  background: var(--accent-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-field-button="sm-S"]) {
+  background: var(--accent-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-field-button="sm-M"]) {
+  background: var(--accent-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-field-button="sm-L"]) {
+  background: var(--accent-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-field-button="sm-XL"]) {
+  background: var(--accent-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-field-button="full"]) {
+  background: var(--accent-fill);
+}
+}
+
 .react-aria-Button:where([data-variant="primary"]) {
   background: var(--neutral-fill);
 }
@@ -347,6 +485,144 @@
 
 .react-aria-Button:where([data-variant="primary"][data-search-field-part]) {
   background: transparent;
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"]) {
+  background: ButtonText;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-hovered]) {
+  background: Highlight;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-disabled]) {
+  background: GrayText;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-fill-style="outline"]) {
+  background: ButtonFace;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-picker]) {
+  background: var(--bg-picker);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-picker][data-hovered]) {
+  background: var(--bg-picker-hover);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-picker][data-focus-visible]) {
+  background: var(--bg-picker-hover);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-picker][data-pressed]) {
+  background: var(--bg-picker-hover);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-picker][aria-expanded="true"]) {
+  background: var(--bg-picker-hover);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-picker][data-disabled]) {
+  background: var(--bg-picker);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-picker][data-quiet]) {
+  background: transparent;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-search-field-part]) {
+  background: transparent;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-field-button="XS"]) {
+  background: var(--neutral-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-field-button="S"]) {
+  background: var(--neutral-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-field-button="M"]) {
+  background: var(--neutral-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-field-button="L"]) {
+  background: var(--neutral-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-field-button="XL"]) {
+  background: var(--neutral-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-field-button="sm-XS"]) {
+  background: var(--neutral-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-field-button="sm-S"]) {
+  background: var(--neutral-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-field-button="sm-M"]) {
+  background: var(--neutral-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-field-button="sm-L"]) {
+  background: var(--neutral-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-field-button="sm-XL"]) {
+  background: var(--neutral-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-field-button="full"]) {
+  background: var(--neutral-fill);
+}
 }
 
 .react-aria-Button:where([data-variant="secondary"]) {
@@ -501,6 +777,144 @@
   background: transparent;
 }
 
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"]) {
+  background: ButtonText;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-hovered]) {
+  background: Highlight;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-disabled]) {
+  background: GrayText;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-fill-style="outline"]) {
+  background: ButtonFace;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-picker]) {
+  background: var(--bg-picker);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-picker][data-hovered]) {
+  background: var(--bg-picker-hover);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-picker][data-focus-visible]) {
+  background: var(--bg-picker-hover);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-picker][data-pressed]) {
+  background: var(--bg-picker-hover);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-picker][aria-expanded="true"]) {
+  background: var(--bg-picker-hover);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-picker][data-disabled]) {
+  background: var(--bg-picker);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-picker][data-quiet]) {
+  background: transparent;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-search-field-part]) {
+  background: transparent;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-field-button="XS"]) {
+  background: var(--neutral-surface);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-field-button="S"]) {
+  background: var(--neutral-surface);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-field-button="M"]) {
+  background: var(--neutral-surface);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-field-button="L"]) {
+  background: var(--neutral-surface);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-field-button="XL"]) {
+  background: var(--neutral-surface);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-field-button="sm-XS"]) {
+  background: var(--neutral-surface);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-field-button="sm-S"]) {
+  background: var(--neutral-surface);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-field-button="sm-M"]) {
+  background: var(--neutral-surface);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-field-button="sm-L"]) {
+  background: var(--neutral-surface);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-field-button="sm-XL"]) {
+  background: var(--neutral-surface);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-field-button="full"]) {
+  background: var(--neutral-surface);
+}
+}
+
 .react-aria-Button:where([data-variant="negative"]) {
   background: var(--negative-fill);
 }
@@ -653,6 +1067,144 @@
   background: transparent;
 }
 
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"]) {
+  background: ButtonText;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-hovered]) {
+  background: Highlight;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-disabled]) {
+  background: GrayText;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-fill-style="outline"]) {
+  background: ButtonFace;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-picker]) {
+  background: var(--bg-picker);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-picker][data-hovered]) {
+  background: var(--bg-picker-hover);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-picker][data-focus-visible]) {
+  background: var(--bg-picker-hover);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-picker][data-pressed]) {
+  background: var(--bg-picker-hover);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-picker][aria-expanded="true"]) {
+  background: var(--bg-picker-hover);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-picker][data-disabled]) {
+  background: var(--bg-picker);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-picker][data-quiet]) {
+  background: transparent;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-search-field-part]) {
+  background: transparent;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-field-button="XS"]) {
+  background: var(--negative-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-field-button="S"]) {
+  background: var(--negative-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-field-button="M"]) {
+  background: var(--negative-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-field-button="L"]) {
+  background: var(--negative-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-field-button="XL"]) {
+  background: var(--negative-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-field-button="sm-XS"]) {
+  background: var(--negative-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-field-button="sm-S"]) {
+  background: var(--negative-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-field-button="sm-M"]) {
+  background: var(--negative-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-field-button="sm-L"]) {
+  background: var(--negative-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-field-button="sm-XL"]) {
+  background: var(--negative-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-field-button="full"]) {
+  background: var(--negative-fill);
+}
+}
+
 .react-aria-Button:where([data-variant="premium"]) {
   background: var(--neutral-surface);
 }
@@ -705,6 +1257,144 @@
   background: transparent;
 }
 
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"]) {
+  background: ButtonText;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-hovered]) {
+  background: Highlight;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-disabled]) {
+  background: GrayText;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-fill-style="outline"]) {
+  background: ButtonFace;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-picker]) {
+  background: var(--bg-picker);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-picker][data-hovered]) {
+  background: var(--bg-picker-hover);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-picker][data-focus-visible]) {
+  background: var(--bg-picker-hover);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-picker][data-pressed]) {
+  background: var(--bg-picker-hover);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-picker][aria-expanded="true"]) {
+  background: var(--bg-picker-hover);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-picker][data-disabled]) {
+  background: var(--bg-picker);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-picker][data-quiet]) {
+  background: transparent;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-search-field-part]) {
+  background: transparent;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-field-button="XS"]) {
+  background: var(--neutral-surface);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-field-button="S"]) {
+  background: var(--neutral-surface);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-field-button="M"]) {
+  background: var(--neutral-surface);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-field-button="L"]) {
+  background: var(--neutral-surface);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-field-button="XL"]) {
+  background: var(--neutral-surface);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-field-button="sm-XS"]) {
+  background: var(--neutral-surface);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-field-button="sm-S"]) {
+  background: var(--neutral-surface);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-field-button="sm-M"]) {
+  background: var(--neutral-surface);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-field-button="sm-L"]) {
+  background: var(--neutral-surface);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-field-button="sm-XL"]) {
+  background: var(--neutral-surface);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-field-button="full"]) {
+  background: var(--neutral-surface);
+}
+}
+
 .react-aria-Button:where([data-variant="genai"]) {
   background: var(--neutral-surface);
 }
@@ -755,6 +1445,144 @@
 
 .react-aria-Button:where([data-variant="genai"][data-search-field-part]) {
   background: transparent;
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"]) {
+  background: ButtonText;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-hovered]) {
+  background: Highlight;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-disabled]) {
+  background: GrayText;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-fill-style="outline"]) {
+  background: ButtonFace;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-picker]) {
+  background: var(--bg-picker);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-picker][data-hovered]) {
+  background: var(--bg-picker-hover);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-picker][data-focus-visible]) {
+  background: var(--bg-picker-hover);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-picker][data-pressed]) {
+  background: var(--bg-picker-hover);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-picker][aria-expanded="true"]) {
+  background: var(--bg-picker-hover);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-picker][data-disabled]) {
+  background: var(--bg-picker);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-picker][data-quiet]) {
+  background: transparent;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-search-field-part]) {
+  background: transparent;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-field-button="XS"]) {
+  background: var(--neutral-surface);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-field-button="S"]) {
+  background: var(--neutral-surface);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-field-button="M"]) {
+  background: var(--neutral-surface);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-field-button="L"]) {
+  background: var(--neutral-surface);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-field-button="XL"]) {
+  background: var(--neutral-surface);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-field-button="sm-XS"]) {
+  background: var(--neutral-surface);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-field-button="sm-S"]) {
+  background: var(--neutral-surface);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-field-button="sm-M"]) {
+  background: var(--neutral-surface);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-field-button="sm-L"]) {
+  background: var(--neutral-surface);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-field-button="sm-XL"]) {
+  background: var(--neutral-surface);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-field-button="full"]) {
+  background: var(--neutral-surface);
+}
 }
 
 .react-aria-Button:where([data-variant="accent"]) {
@@ -849,6 +1677,138 @@
   color: var(--fg-disabled);
 }
 
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"]) {
+  color: ButtonFace;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-disabled]) {
+  color: HighlightText;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-fill-style="outline"]) {
+  color: ButtonText;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-fill-style="outline"][data-disabled]) {
+  color: GrayText;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-picker]) {
+  color: var(--fg-picker);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-picker][data-hovered]) {
+  color: var(--fg-picker-hover);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-picker][data-focus-visible]) {
+  color: var(--fg-picker-hover);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-picker][data-pressed]) {
+  color: var(--fg-picker-hover);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-picker][data-disabled]) {
+  color: var(--fg-picker-disabled);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-search-field-part]) {
+  color: var(--neutral-content);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-search-field-part][data-disabled]) {
+  color: var(--fg-disabled);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-field-button="XS"]) {
+  color: var(--fg-on-accent);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-field-button="S"]) {
+  color: var(--fg-on-accent);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-field-button="M"]) {
+  color: var(--fg-on-accent);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-field-button="L"]) {
+  color: var(--fg-on-accent);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-field-button="XL"]) {
+  color: var(--fg-on-accent);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-field-button="sm-XS"]) {
+  color: var(--fg-on-accent);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-field-button="sm-S"]) {
+  color: var(--fg-on-accent);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-field-button="sm-M"]) {
+  color: var(--fg-on-accent);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-field-button="sm-L"]) {
+  color: var(--fg-on-accent);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-field-button="sm-XL"]) {
+  color: var(--fg-on-accent);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-field-button="full"]) {
+  color: var(--fg-on-accent);
+}
+}
+
 .react-aria-Button:where([data-variant="primary"]) {
   color: var(--on-neutral);
 }
@@ -939,6 +1899,138 @@
 
 .react-aria-Button:where([data-variant="primary"][data-search-field-part][data-disabled]) {
   color: var(--fg-disabled);
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"]) {
+  color: ButtonFace;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-disabled]) {
+  color: HighlightText;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-fill-style="outline"]) {
+  color: ButtonText;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-fill-style="outline"][data-disabled]) {
+  color: GrayText;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-picker]) {
+  color: var(--fg-picker);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-picker][data-hovered]) {
+  color: var(--fg-picker-hover);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-picker][data-focus-visible]) {
+  color: var(--fg-picker-hover);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-picker][data-pressed]) {
+  color: var(--fg-picker-hover);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-picker][data-disabled]) {
+  color: var(--fg-picker-disabled);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-search-field-part]) {
+  color: var(--neutral-content);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-search-field-part][data-disabled]) {
+  color: var(--fg-disabled);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-field-button="XS"]) {
+  color: var(--on-neutral);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-field-button="S"]) {
+  color: var(--on-neutral);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-field-button="M"]) {
+  color: var(--on-neutral);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-field-button="L"]) {
+  color: var(--on-neutral);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-field-button="XL"]) {
+  color: var(--on-neutral);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-field-button="sm-XS"]) {
+  color: var(--on-neutral);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-field-button="sm-S"]) {
+  color: var(--on-neutral);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-field-button="sm-M"]) {
+  color: var(--on-neutral);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-field-button="sm-L"]) {
+  color: var(--on-neutral);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-field-button="sm-XL"]) {
+  color: var(--on-neutral);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-field-button="full"]) {
+  color: var(--on-neutral);
+}
 }
 
 .react-aria-Button:where([data-variant="secondary"]) {
@@ -1033,6 +2125,138 @@
   color: var(--fg-disabled);
 }
 
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"]) {
+  color: ButtonFace;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-disabled]) {
+  color: HighlightText;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-fill-style="outline"]) {
+  color: ButtonText;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-fill-style="outline"][data-disabled]) {
+  color: GrayText;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-picker]) {
+  color: var(--fg-picker);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-picker][data-hovered]) {
+  color: var(--fg-picker-hover);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-picker][data-focus-visible]) {
+  color: var(--fg-picker-hover);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-picker][data-pressed]) {
+  color: var(--fg-picker-hover);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-picker][data-disabled]) {
+  color: var(--fg-picker-disabled);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-search-field-part]) {
+  color: var(--neutral-content);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-search-field-part][data-disabled]) {
+  color: var(--fg-disabled);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-field-button="XS"]) {
+  color: var(--neutral-content);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-field-button="S"]) {
+  color: var(--neutral-content);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-field-button="M"]) {
+  color: var(--neutral-content);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-field-button="L"]) {
+  color: var(--neutral-content);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-field-button="XL"]) {
+  color: var(--neutral-content);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-field-button="sm-XS"]) {
+  color: var(--neutral-content);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-field-button="sm-S"]) {
+  color: var(--neutral-content);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-field-button="sm-M"]) {
+  color: var(--neutral-content);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-field-button="sm-L"]) {
+  color: var(--neutral-content);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-field-button="sm-XL"]) {
+  color: var(--neutral-content);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-field-button="full"]) {
+  color: var(--neutral-content);
+}
+}
+
 .react-aria-Button:where([data-variant="negative"]) {
   color: var(--fg-on-negative);
 }
@@ -1125,6 +2349,138 @@
   color: var(--fg-disabled);
 }
 
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"]) {
+  color: ButtonFace;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-disabled]) {
+  color: HighlightText;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-fill-style="outline"]) {
+  color: ButtonText;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-fill-style="outline"][data-disabled]) {
+  color: GrayText;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-picker]) {
+  color: var(--fg-picker);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-picker][data-hovered]) {
+  color: var(--fg-picker-hover);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-picker][data-focus-visible]) {
+  color: var(--fg-picker-hover);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-picker][data-pressed]) {
+  color: var(--fg-picker-hover);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-picker][data-disabled]) {
+  color: var(--fg-picker-disabled);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-search-field-part]) {
+  color: var(--neutral-content);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-search-field-part][data-disabled]) {
+  color: var(--fg-disabled);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-field-button="XS"]) {
+  color: var(--fg-on-negative);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-field-button="S"]) {
+  color: var(--fg-on-negative);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-field-button="M"]) {
+  color: var(--fg-on-negative);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-field-button="L"]) {
+  color: var(--fg-on-negative);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-field-button="XL"]) {
+  color: var(--fg-on-negative);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-field-button="sm-XS"]) {
+  color: var(--fg-on-negative);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-field-button="sm-S"]) {
+  color: var(--fg-on-negative);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-field-button="sm-M"]) {
+  color: var(--fg-on-negative);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-field-button="sm-L"]) {
+  color: var(--fg-on-negative);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-field-button="sm-XL"]) {
+  color: var(--fg-on-negative);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-field-button="full"]) {
+  color: var(--fg-on-negative);
+}
+}
+
 .react-aria-Button:where([data-variant="premium"]) {
   color: var(--color-white);
 }
@@ -1177,6 +2533,138 @@
   color: var(--fg-disabled);
 }
 
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"]) {
+  color: ButtonFace;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-disabled]) {
+  color: HighlightText;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-fill-style="outline"]) {
+  color: ButtonText;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-fill-style="outline"][data-disabled]) {
+  color: GrayText;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-picker]) {
+  color: var(--fg-picker);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-picker][data-hovered]) {
+  color: var(--fg-picker-hover);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-picker][data-focus-visible]) {
+  color: var(--fg-picker-hover);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-picker][data-pressed]) {
+  color: var(--fg-picker-hover);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-picker][data-disabled]) {
+  color: var(--fg-picker-disabled);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-search-field-part]) {
+  color: var(--neutral-content);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-search-field-part][data-disabled]) {
+  color: var(--fg-disabled);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-field-button="XS"]) {
+  color: var(--color-white);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-field-button="S"]) {
+  color: var(--color-white);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-field-button="M"]) {
+  color: var(--color-white);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-field-button="L"]) {
+  color: var(--color-white);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-field-button="XL"]) {
+  color: var(--color-white);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-field-button="sm-XS"]) {
+  color: var(--color-white);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-field-button="sm-S"]) {
+  color: var(--color-white);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-field-button="sm-M"]) {
+  color: var(--color-white);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-field-button="sm-L"]) {
+  color: var(--color-white);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-field-button="sm-XL"]) {
+  color: var(--color-white);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-field-button="full"]) {
+  color: var(--color-white);
+}
+}
+
 .react-aria-Button:where([data-variant="genai"]) {
   color: var(--color-white);
 }
@@ -1227,6 +2715,138 @@
 
 .react-aria-Button:where([data-variant="genai"][data-search-field-part][data-disabled]) {
   color: var(--fg-disabled);
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"]) {
+  color: ButtonFace;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-disabled]) {
+  color: HighlightText;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-fill-style="outline"]) {
+  color: ButtonText;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-fill-style="outline"][data-disabled]) {
+  color: GrayText;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-picker]) {
+  color: var(--fg-picker);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-picker][data-hovered]) {
+  color: var(--fg-picker-hover);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-picker][data-focus-visible]) {
+  color: var(--fg-picker-hover);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-picker][data-pressed]) {
+  color: var(--fg-picker-hover);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-picker][data-disabled]) {
+  color: var(--fg-picker-disabled);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-search-field-part]) {
+  color: var(--neutral-content);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-search-field-part][data-disabled]) {
+  color: var(--fg-disabled);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-field-button="XS"]) {
+  color: var(--color-white);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-field-button="S"]) {
+  color: var(--color-white);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-field-button="M"]) {
+  color: var(--color-white);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-field-button="L"]) {
+  color: var(--color-white);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-field-button="XL"]) {
+  color: var(--color-white);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-field-button="sm-XS"]) {
+  color: var(--color-white);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-field-button="sm-S"]) {
+  color: var(--color-white);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-field-button="sm-M"]) {
+  color: var(--color-white);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-field-button="sm-L"]) {
+  color: var(--color-white);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-field-button="sm-XL"]) {
+  color: var(--color-white);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-field-button="full"]) {
+  color: var(--color-white);
+}
 }
 
 .react-aria-Button:where([data-variant="accent"]) {
@@ -1317,6 +2937,102 @@
   border-color: var(--static-white-300);
 }
 
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"]) {
+  border-color: ButtonBorder;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-hovered]) {
+  border-color: Highlight;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-disabled]) {
+  border-color: GrayText;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-picker]) {
+  border-color: var(--accent-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-search-field-part]) {
+  border-color: var(--accent-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-field-button="XS"]) {
+  border-color: var(--accent-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-field-button="S"]) {
+  border-color: var(--accent-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-field-button="M"]) {
+  border-color: var(--accent-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-field-button="L"]) {
+  border-color: var(--accent-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-field-button="XL"]) {
+  border-color: var(--accent-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-field-button="sm-XS"]) {
+  border-color: var(--accent-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-field-button="sm-S"]) {
+  border-color: var(--accent-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-field-button="sm-M"]) {
+  border-color: var(--accent-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-field-button="sm-L"]) {
+  border-color: var(--accent-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-field-button="sm-XL"]) {
+  border-color: var(--accent-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="accent"][data-field-button="full"]) {
+  border-color: var(--accent-fill);
+}
+}
+
 .react-aria-Button:where([data-variant="primary"]) {
   border-color: var(--neutral-fill);
 }
@@ -1403,6 +3119,102 @@
 
 .react-aria-Button:where([data-variant="primary"][data-static-color="white"][data-fill-style="outline"][data-disabled]) {
   border-color: var(--static-white-300);
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"]) {
+  border-color: ButtonBorder;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-hovered]) {
+  border-color: Highlight;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-disabled]) {
+  border-color: GrayText;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-picker]) {
+  border-color: var(--neutral-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-search-field-part]) {
+  border-color: var(--neutral-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-field-button="XS"]) {
+  border-color: var(--neutral-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-field-button="S"]) {
+  border-color: var(--neutral-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-field-button="M"]) {
+  border-color: var(--neutral-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-field-button="L"]) {
+  border-color: var(--neutral-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-field-button="XL"]) {
+  border-color: var(--neutral-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-field-button="sm-XS"]) {
+  border-color: var(--neutral-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-field-button="sm-S"]) {
+  border-color: var(--neutral-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-field-button="sm-M"]) {
+  border-color: var(--neutral-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-field-button="sm-L"]) {
+  border-color: var(--neutral-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-field-button="sm-XL"]) {
+  border-color: var(--neutral-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="primary"][data-field-button="full"]) {
+  border-color: var(--neutral-fill);
+}
 }
 
 .react-aria-Button:where([data-variant="secondary"]) {
@@ -1493,6 +3305,102 @@
   border-color: var(--static-white-300);
 }
 
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"]) {
+  border-color: ButtonBorder;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-hovered]) {
+  border-color: Highlight;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-disabled]) {
+  border-color: GrayText;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-picker]) {
+  border-color: var(--neutral-outline);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-search-field-part]) {
+  border-color: var(--neutral-outline);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-field-button="XS"]) {
+  border-color: var(--neutral-outline);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-field-button="S"]) {
+  border-color: var(--neutral-outline);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-field-button="M"]) {
+  border-color: var(--neutral-outline);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-field-button="L"]) {
+  border-color: var(--neutral-outline);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-field-button="XL"]) {
+  border-color: var(--neutral-outline);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-field-button="sm-XS"]) {
+  border-color: var(--neutral-outline);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-field-button="sm-S"]) {
+  border-color: var(--neutral-outline);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-field-button="sm-M"]) {
+  border-color: var(--neutral-outline);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-field-button="sm-L"]) {
+  border-color: var(--neutral-outline);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-field-button="sm-XL"]) {
+  border-color: var(--neutral-outline);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="secondary"][data-field-button="full"]) {
+  border-color: var(--neutral-outline);
+}
+}
+
 .react-aria-Button:where([data-variant="negative"]) {
   border-color: var(--negative-fill);
 }
@@ -1581,12 +3489,300 @@
   border-color: var(--static-white-300);
 }
 
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"]) {
+  border-color: ButtonBorder;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-hovered]) {
+  border-color: Highlight;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-disabled]) {
+  border-color: GrayText;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-picker]) {
+  border-color: var(--negative-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-search-field-part]) {
+  border-color: var(--negative-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-field-button="XS"]) {
+  border-color: var(--negative-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-field-button="S"]) {
+  border-color: var(--negative-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-field-button="M"]) {
+  border-color: var(--negative-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-field-button="L"]) {
+  border-color: var(--negative-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-field-button="XL"]) {
+  border-color: var(--negative-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-field-button="sm-XS"]) {
+  border-color: var(--negative-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-field-button="sm-S"]) {
+  border-color: var(--negative-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-field-button="sm-M"]) {
+  border-color: var(--negative-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-field-button="sm-L"]) {
+  border-color: var(--negative-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-field-button="sm-XL"]) {
+  border-color: var(--negative-fill);
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="negative"][data-field-button="full"]) {
+  border-color: var(--negative-fill);
+}
+}
+
 .react-aria-Button:where([data-variant="premium"]) {
   border-color: transparent;
 }
 
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"]) {
+  border-color: ButtonBorder;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-hovered]) {
+  border-color: Highlight;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-disabled]) {
+  border-color: GrayText;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-picker]) {
+  border-color: transparent;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-search-field-part]) {
+  border-color: transparent;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-field-button="XS"]) {
+  border-color: transparent;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-field-button="S"]) {
+  border-color: transparent;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-field-button="M"]) {
+  border-color: transparent;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-field-button="L"]) {
+  border-color: transparent;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-field-button="XL"]) {
+  border-color: transparent;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-field-button="sm-XS"]) {
+  border-color: transparent;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-field-button="sm-S"]) {
+  border-color: transparent;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-field-button="sm-M"]) {
+  border-color: transparent;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-field-button="sm-L"]) {
+  border-color: transparent;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-field-button="sm-XL"]) {
+  border-color: transparent;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"][data-field-button="full"]) {
+  border-color: transparent;
+}
+}
+
 .react-aria-Button:where([data-variant="genai"]) {
   border-color: transparent;
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"]) {
+  border-color: ButtonBorder;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-hovered]) {
+  border-color: Highlight;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-disabled]) {
+  border-color: GrayText;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-picker]) {
+  border-color: transparent;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-search-field-part]) {
+  border-color: transparent;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-field-button="XS"]) {
+  border-color: transparent;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-field-button="S"]) {
+  border-color: transparent;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-field-button="M"]) {
+  border-color: transparent;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-field-button="L"]) {
+  border-color: transparent;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-field-button="XL"]) {
+  border-color: transparent;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-field-button="sm-XS"]) {
+  border-color: transparent;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-field-button="sm-S"]) {
+  border-color: transparent;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-field-button="sm-M"]) {
+  border-color: transparent;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-field-button="sm-L"]) {
+  border-color: transparent;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-field-button="sm-XL"]) {
+  border-color: transparent;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"][data-field-button="full"]) {
+  border-color: transparent;
+}
 }
 
 .react-aria-Button:where([data-variant="premium"]) {
@@ -1614,6 +3810,13 @@
   background-origin: border-box;
 }
 
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="premium"]) {
+  background-image: none;
+  background-origin: border-box;
+}
+}
+
 .react-aria-Button:where([data-variant="genai"]) {
   background-image: linear-gradient(to bottom right, #d73220 0%, #d92361 33%, #7155fa 100%);
   background-origin: border-box;
@@ -1637,6 +3840,13 @@
 .react-aria-Button:where([data-variant="genai"][data-disabled]) {
   background-image: none;
   background-origin: border-box;
+}
+
+@media (forced-colors: active) {
+.react-aria-Button:where([data-variant="genai"]) {
+  background-image: none;
+  background-origin: border-box;
+}
 }
 
 .react-aria-Button[data-icon-only] {
@@ -1891,6 +4101,126 @@
 
 .react-aria-Button.react-aria-Button:where([data-field-button="full"]) {
   --catalog-button-border-width: 0px;
+}
+
+@media (forced-colors: active) {
+.react-aria-Button.react-aria-Button:where([data-variant="accent"]) {
+  forced-color-adjust: none;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button.react-aria-Button:where([data-variant="primary"]) {
+  forced-color-adjust: none;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button.react-aria-Button:where([data-variant="secondary"]) {
+  forced-color-adjust: none;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button.react-aria-Button:where([data-variant="negative"]) {
+  forced-color-adjust: none;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button.react-aria-Button:where([data-variant="premium"]) {
+  forced-color-adjust: none;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button.react-aria-Button:where([data-variant="genai"]) {
+  forced-color-adjust: none;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button.react-aria-Button:where([data-picker]) {
+  forced-color-adjust: auto;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button.react-aria-Button:where([data-search-field-part]) {
+  forced-color-adjust: auto;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button.react-aria-Button:where([data-field-button="XS"]) {
+  forced-color-adjust: auto;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button.react-aria-Button:where([data-field-button="S"]) {
+  forced-color-adjust: auto;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button.react-aria-Button:where([data-field-button="M"]) {
+  forced-color-adjust: auto;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button.react-aria-Button:where([data-field-button="L"]) {
+  forced-color-adjust: auto;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button.react-aria-Button:where([data-field-button="XL"]) {
+  forced-color-adjust: auto;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button.react-aria-Button:where([data-field-button="sm-XS"]) {
+  forced-color-adjust: auto;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button.react-aria-Button:where([data-field-button="sm-S"]) {
+  forced-color-adjust: auto;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button.react-aria-Button:where([data-field-button="sm-M"]) {
+  forced-color-adjust: auto;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button.react-aria-Button:where([data-field-button="sm-L"]) {
+  forced-color-adjust: auto;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button.react-aria-Button:where([data-field-button="sm-XL"]) {
+  forced-color-adjust: auto;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button.react-aria-Button:where([data-field-button="full"]) {
+  forced-color-adjust: auto;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-Button.react-aria-Button {
+  outline-color: Highlight;
+}
 }
 
 .react-aria-Button.react-aria-Button {

@@ -7,6 +7,38 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [ADR-335 Phase 2 진행 — EventCalendar 를 RAC 모양 컴포넌트로 · 날짜 목록 이름 · Code 보기 연결 일정 · 고대비 버튼] - 2026-12-07
+
+### Changed
+
+- **EventCalendar · EventCalendarView · EventCalendarEvent 가 RAC 모양 컴포넌트 (`components/EventCalendar.tsx`) 로 그려진다** (ADR-335 Phase 2): `EventCalendarProps` · `EventCalendarContext` · `EventCalendarStateContext` · `useEventCalendarState` (달력 모델 `eventCalendarScene`) · `useEventCalendar` (머리줄 RAC slot — 이전 · 다음 · 오늘 · 만들기 · 제목 · 보기 그룹) · `useEventCalendarEvent`. 날짜 · 일정을 그리는 부분 (월 격자 · 시간 격자와 끌기 · 일정 목록 · 날짜 목록 · 편집기) 은 전처럼 lazy chunk 다 (변경 전 · 후 대조 11 입력).
+- **고대비 (forced colors) 에서 Button · ToggleButton · ActionButton 이 S2 처럼 스스로 칠한다** (ADR-335 Phase 2 — 기준 컴포넌트 쪽 수리): variant 가 있는 Button 은 ButtonText 바탕 (hover Highlight · disabled GrayText · outline 은 ButtonFace), 선택된 ToggleButton · ActionButton 은 Highlight, focus ring 은 Highlight. picker 의 trigger · SearchField 부품 · 필드 버튼과 variant 없는 Button (Calendar 이전 · 다음 등) 은 전처럼 브라우저 색이다.
+  - **Why**: 테두리 없는 fill 버튼이 고대비에서 경계가 사라지고 (EventCalendar · Calendar 의 이전 · 다음), 선택된 보기 버튼이 다른 버튼과 같아 보였다 — S2 `Button.tsx` · `ActionButton.tsx` 는 `forcedColorAdjust: 'none'` + 시스템 색으로 그린다.
+  - 위치: `componentRulesTable.ts` Button · ToggleButton · ActionButton paint 트리 · 생성 `Button.css` · `LinkButton.css` · `ToggleButton.css` · `ActionButton.css`
+
+### Fixed
+
+- **EventCalendar 의 날짜 목록 대화상자 이름이 사이트 언어의 날짜다** (「2026-12-31」 → 「Thursday, December 31, 2026」 · 「2026년 12월 31일 목요일」): 일정 목록의 날짜 머리와 같은 글자.
+  - **Why**: 대화상자 · 목록 이름에 ISO 날짜 글자를 그대로 넘겼다.
+  - 위치: `catalog/runtime/eventCalendar.components.tsx` · `eventCalendarScene.ts` `dayTitle`
+- **EventCalendar 에 작성한 HTML id · class 가 Preview · Publish 에 반영된다**: FilterBar 와 같은 원인 — lazy 루트의 `Suspense` 에 얹혀 버려졌다. 바로 그려지는 host 하나 (`LazyRootHost`) 를 FilterBar · FilterChip · EventCalendar · EventCalendarView 가 같이 쓴다.
+  - 위치: `catalog/runtime/delegatedDom.runtime.ts`
+- **Code 보기에서 연결된 EventCalendar 의 일정이 행을 읽는다**: 원본 표본 날짜 (`start="2026-11-23"` · `end`) 대신 날짜 축 역할의 필드 (`start={item.from}` · `end` · `allDay` · `color` · `resource`) 와 제목.
+  - **Why**: resolver 의 `applyCalendarRow` 와 달리 생성 코드는 표본 리터럴을 그대로 썼다.
+  - 위치: `codeView/generate.ts` `calendarRowAttributes`
+
+## [ADR-335 Phase 2 진행 — FilterBar 를 RAC 모양 컴포넌트로 · 작성한 HTML id · class 반영] - 2026-12-07
+
+### Changed
+
+- **FilterBar · FilterChip 이 RAC 모양 컴포넌트 (`components/FilterBar.tsx`) 로 그려진다** (ADR-335 Phase 2): `FilterBarProps` · `FilterChipProps` · `FilterBarContext` · `FilterChipContext` · `useFilterBarState` · `useFilterBar` · `useFilterChip`. DOM 은 RAC `Toolbar` · `Group` 그대로이고 실행 부분 (칩 편집 · 메뉴 · 값 대화상자 · 편집기) 은 전처럼 lazy chunk 다 (변경 전 · 후 대조 9 입력).
+
+### Fixed
+
+- **FilterBar · FilterChip 에 작성한 HTML id · class · 이름이 Preview · Publish 에 반영된다**: lazy 루트의 `Suspense` 에 얹혀 버려지던 값이 이제 막대 · 칩 요소에 닿는다.
+  - **Why**: runtime 이 lazy 루트의 `Suspense` 를 바로 내놓아 `withHtmlId` 가 id · class 를 `Suspense` 에 얹었다 — 이제 바로 그려지는 host (`LazyRootHost`) 가 받아 루트 props 로 넘긴다.
+  - 위치: `catalog/runtime/delegatedDom.runtime.ts` `filterBarDom`
+
 ## [ADR-335 Phase 2 진행 — Toast 를 RAC 모양 컴포넌트로 · 고대비 상자 윤곽] - 2026-12-07
 
 ### Changed

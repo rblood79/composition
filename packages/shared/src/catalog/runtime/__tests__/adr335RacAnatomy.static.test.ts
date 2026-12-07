@@ -41,6 +41,11 @@ type Family = {
   classes?: Readonly<Record<string, string>>;
   /** The pure-model file its state hook imports (§3.3), when it has state. */
   model?: string;
+  /**
+   * A data item its parent draws — no element of its own, so no class or render props (its
+   * `DELEGATED` entry was a Fragment before the move too). Count fixed: EventCalendarEvent.
+   */
+  elementless?: readonly string[];
 };
 
 const FAMILIES: Readonly<Record<string, Family>> = {
@@ -83,6 +88,7 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     file: "EventCalendar",
     types: ["EventCalendar", "EventCalendarView", "EventCalendarEvent"],
     model: "eventCalendarScene",
+    elementless: ["EventCalendarEvent"],
   },
   FileUpload: { file: "FileUpload", types: ["FileUpload"] },
   Toast: { file: "Toast", types: ["Toast"] },
@@ -91,15 +97,9 @@ const FAMILIES: Readonly<Record<string, Family>> = {
 };
 
 /** Not moved yet (본문 R6 — shrinks only; Phase 1 ~ 3 take them off). */
-const REMAINING: readonly string[] = [
-  "Cascader",
-  "FilterBar",
-  "EventCalendar",
-  "Gantt",
-  "Chart",
-];
+const REMAINING: readonly string[] = ["Cascader", "Gantt", "Chart"];
 /** The size `REMAINING` had at its last commit (it may only go down). */
-const REMAINING_CEILING = 5;
+const REMAINING_CEILING = 3;
 
 /** Not a target: the builder's layout box (ADR-130 — no binding, no component) and Field (below). */
 const EXCLUDED = new Set([
@@ -133,6 +133,9 @@ const ALLOWED_CATALOG_IMPORTS = new Set([
   "../catalog/document/toastChrome",
   "../catalog/runtime/lucideGlyph",
   "../catalog/runtime/toastShapeContext",
+  // (The bar's name 「Filters」 in the site's language — the words table its chips · the Column
+  //  filter dialog read too; no React, no record.)
+  "../catalog/runtime/filterWording",
 ]);
 /**
  * Code view names a moved file cannot export: S2 components the shared `components/` has no module
@@ -353,6 +356,9 @@ const delegated = code(read("catalog/runtime/delegatedDom.runtime.ts"));
 const domBinding = code(read("catalog/runtime/domBinding.runtime.ts"));
 /** A `DELEGATED` entry's body (`<key>: { … },` at the table's indent). */
 function delegatedEntry(key: string): string {
+  // (An entry on one line — `<key>: { render: (input) => … },`.)
+  const line = new RegExp(`\\n  ${key}: \\{ [^\\n]*\\},\\n`).exec(delegated);
+  if (line) return line[0];
   const start = delegated.search(new RegExp(`\\n  ${key}: \\{\\n`));
   if (start < 0) return "";
   const end = delegated.indexOf("\n  },\n", start);
@@ -370,6 +376,12 @@ function domBindingEntry(key: string): string {
 }
 
 describe("ADR-335 — RAC anatomy of the added components", () => {
+  it("an elementless type is only EventCalendarEvent", () => {
+    expect(
+      Object.values(FAMILIES).flatMap((family) => family.elementless ?? []),
+    ).toEqual(["EventCalendarEvent"]);
+  });
+
   it("남은 대상은 줄어드는 방향만", () => {
     expect(REMAINING.length).toBeLessThanOrEqual(REMAINING_CEILING);
     for (const name of REMAINING) expect(FAMILIES[name], name).toBeDefined();
@@ -394,6 +406,7 @@ describe("ADR-335 — RAC anatomy of the added components", () => {
               `export const ${type}Context\\s*=\\s*\\n?\\s*createContext`,
             ),
           );
+          if (family.elementless?.includes(type)) continue;
           const expected = family.classes?.[type] ?? `react-aria-${type}`;
           expect(text, `${type} default class`).toContain(
             `defaultClassName: "${expected}"`,

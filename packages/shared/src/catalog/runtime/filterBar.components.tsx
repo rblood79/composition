@@ -1,6 +1,7 @@
 /**
  * ADR-320 Phase 3 — the running filter bar's chip line (breakdown §5.5, Decision 7 · 9 · 10 · 14):
- * the bar's authored parts as they render (RAC `Toolbar` · each chip a RAC `Group` — `delegatedDom`)
+ * the bar's authored parts as they render (the public `FilterBar` · each chip a `FilterChip` —
+ * `components/FilterBar.tsx`, ADR-335)
  * with what they do in a running Preview — 「Add filter」 a field menu (RAC `Autocomplete` over a
  * `Menu`, a reference field's fields in a `SubmenuTrigger`) that adds the condition and opens its
  * comparison menu, a chip's comparison `MenuTrigger`, its value `DialogTrigger` (the Column filter
@@ -26,9 +27,7 @@ import {
 import { createLazyModule } from "../../utils/lazyModule";
 import { useLazyModule } from "../../hooks/useLazyModule";
 import { FieldSearch } from "./filterFieldsOrigin.components";
-import { ButtonContext } from "react-aria-components/Button";
-import { Group } from "react-aria-components/Group";
-import { Toolbar } from "react-aria-components/Toolbar";
+import { FilterBar, FilterChip } from "../../components/FilterBar";
 import { DialogTrigger } from "react-aria-components/Dialog";
 import { I18nProvider } from "react-aria-components/I18nProvider";
 import { MenuTrigger } from "react-aria-components/Menu";
@@ -96,7 +95,7 @@ const withParts = (parts: FilterBarDomProps["parts"]) =>
   }));
 
 /**
- * ADR-320 — a filter bar: RAC `Toolbar` named in the site's language (breakdown §4); in a running
+ * ADR-320 — a filter bar: the public `FilterBar` (RAC `Toolbar` named in the site's language); in a running
  * Preview its parts run. A disabled bar's buttons are RAC's disabled ones; a disabled · read-only
  * bar runs nothing.
  */
@@ -115,12 +114,13 @@ export function CatalogFilterBarDom({
     .filter((p) => !isDialog(partOf(p.source)))
     .map((part) => part.element);
   return (
-    <Toolbar {...base} aria-label={catalogFilterWords(locale).name}>
-      {isDisabled === true ? (
-        <ButtonContext.Provider value={{ isDisabled: true }}>
-          {plain}
-        </ButtonContext.Provider>
-      ) : scope ? (
+    <FilterBar
+      {...base}
+      isDisabled={isDisabled === true}
+      isReadOnly={isReadOnly === true}
+      variant={props.variant === "builder" ? "builder" : "chips"}
+    >
+      {scope ? (
         <CatalogFilterBarRun
           root={root}
           renderPart={renderPart}
@@ -139,11 +139,11 @@ export function CatalogFilterBarDom({
       ) : (
         plain
       )}
-    </Toolbar>
+    </FilterBar>
   );
 }
 
-/** ADR-320 — a chip: RAC `Group` named 「field comparison value」 (its row's — resolver). */
+/** ADR-320 — a chip: the public `FilterChip` named 「field comparison value」 (its row's — resolver). */
 export function CatalogFilterChipDom({
   base,
   props,
@@ -152,9 +152,9 @@ export function CatalogFilterChipDom({
 }: FilterBarDomProps): ReactNode {
   const conditionId = String(props.conditionId || "");
   return (
-    <Group
+    <FilterChip
       {...base}
-      aria-label={String(props.label || "")}
+      label={String(props.label || "")}
       isDisabled={props.isDisabled === true}
     >
       {access && conditionId ? (
@@ -165,7 +165,7 @@ export function CatalogFilterChipDom({
       ) : (
         parts.map((part) => part.element)
       )}
-    </Group>
+    </FilterChip>
   );
 }
 

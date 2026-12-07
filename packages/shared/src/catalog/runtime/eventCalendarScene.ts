@@ -15,6 +15,7 @@ import {
   eventCalendarSlotMinutes,
   catalogEventCalendarDayEvents,
   catalogEventCalendarViewOf,
+  catalogEventCalendarStep,
   EVENT_CALENDAR_WORDS,
 } from "./eventCalendar";
 import { catalogLocalized } from "./localizedStrings";
@@ -183,9 +184,19 @@ export function eventCalendarScene(
     words,
     refused,
     byKey,
+    /** An ISO day in words, as the agenda heads it (the day list's name — ADR-335 Phase 2). */
+    dayTitle: (day: string) => date.format(new Date(`${day}T00:00:00Z`)),
   };
 }
 export type EventCalendarScene = ReturnType<typeof eventCalendarScene>;
+
+/** The reference day one period back (`-1`) · on (`1`) · today (`0`) from the scene's, in its view. */
+export function eventCalendarSceneStep(
+  scene: EventCalendarScene,
+  step: -1 | 0 | 1,
+): string {
+  return catalogEventCalendarStep(scene.input, step, undefined, scene.view);
+}
 
 export function eventCalendarCellHeight(
   scene: EventCalendarScene,

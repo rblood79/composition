@@ -10,6 +10,7 @@ import type {
   TreeProps,
 } from "react-aria-components";
 import { expect, it } from "vitest";
+import type { TimelineProps } from "../../../../../../packages/shared/src/components/Timeline";
 import { CODE_VIEW_ITEMS_HOSTS } from "../../../../../../packages/shared/src/codeView/generate";
 
 /**
@@ -28,6 +29,8 @@ const TAKES_ITEMS = {
   TabList: true satisfies Items<TabListProps<object>>,
   Breadcrumbs: true satisfies Items<BreadcrumbsProps<object>>,
   CardView: true satisfies Items<CardViewProps<object>>,
+  // (ADR-335 — the public Timeline takes RAC's collection shape: `items` + a render function.)
+  Timeline: true satisfies Items<TimelineProps<object>>,
 } as const;
 
 it("ADR-310 §5: the Code view's `items` parts are the ones whose installed props take `items`", () => {

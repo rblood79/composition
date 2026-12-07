@@ -141,6 +141,7 @@ import {
   createElement,
   lazy,
   useContext,
+  type ComponentProps,
   type CSSProperties,
   type ElementType,
   type ReactElement,
@@ -1010,27 +1011,43 @@ function cardTitleText(input: DelegatedDomInput): string {
  */
 function filterBarDom(input: DelegatedDomInput, type: string): ReactElement {
   const { key, ...base } = marker(input);
-  return createElement(
-    Suspense,
-    { key, fallback: null },
-    createElement(
-      type === "FilterBar" ? CatalogFilterBarDom : CatalogFilterChipDom,
-      {
-        base: { ...base, ...chrome(input, type), style: input.style },
-        props: input.node.props,
-        // (None set: the environment's — what RAC and the Canvas read too.)
-        locale: input.root.environmentLocale ?? "en",
-        root: input.root,
-        renderPart: input.renderChild,
-        access: input.filterBar && (() => input.filterBar!(input.node.id)),
-        parts: children(input).map((child) => ({
-          id: child.id,
-          source: child.sourceId,
-          element: input.renderChild(child.id),
-        })),
-      },
-    ),
-  );
+  const dom: ComponentProps<typeof CatalogFilterBarDom> = {
+    base: { ...base, ...chrome(input, type), style: input.style },
+    props: input.node.props,
+    // (None set: the environment's — what RAC and the Canvas read too.)
+    locale: input.root.environmentLocale ?? "en",
+    root: input.root,
+    renderPart: input.renderChild,
+    access: input.filterBar && (() => input.filterBar!(input.node.id)),
+    parts: children(input).map((child) => ({
+      id: child.id,
+      source: child.sourceId,
+      element: input.renderChild(child.id),
+    })),
+  };
+  return createElement(LazyRootHost, {
+    key,
+    draw: (given) =>
+      createElement(
+        type === "FilterBar" ? CatalogFilterBarDom : CatalogFilterChipDom,
+        { ...dom, base: { ...dom.base, ...given } },
+      ),
+  });
+}
+
+/**
+ * A lazy root under a host drawn at once: what reaches the delegated element after it is made (the
+ * author's HTML id · class · name — `withHtmlId`) goes to the drawn root's props (`draw`), not to
+ * `Suspense` (ADR-335 Phase 2 — before it FilterBar · FilterChip · EventCalendar · its view dropped
+ * them).
+ */
+function LazyRootHost({
+  draw,
+  ...given
+}: {
+  draw: (given: Record<string, unknown>) => ReactElement;
+} & Record<string, unknown>): ReactElement {
+  return createElement(Suspense, { fallback: null }, draw(given));
 }
 const EventCalendarRoot = lazy(() =>
   import("./eventCalendar.components").then((m) => ({
@@ -4377,45 +4394,48 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
           ).endsWith("__day-list-dialog")
         );
       });
-      return createElement(
-        Suspense,
-        { key, fallback: null },
-        createElement(
-          EventCalendarRoot,
-          {
-            ...base,
-            ...chrome(input, "EventCalendar"),
-            style: input.style,
-            input,
-            daySurface,
-            editorSurface,
-          },
-          // 일정 레코드는 View의 날짜·목록 모델이 소비한다. 빈 DOM 구독을 행마다 만들지 않는다.
-          ...renderAll(
-            input,
-            parts.filter(
-              (child) =>
-                child.ruleId !== "EventCalendarEvent" &&
-                child !== daySurface &&
-                child !== editorSurface,
-            ),
-          ),
+      // 일정 레코드는 View의 날짜·목록 모델이 소비한다. 빈 DOM 구독을 행마다 만들지 않는다.
+      const drawn = renderAll(
+        input,
+        parts.filter(
+          (child) =>
+            child.ruleId !== "EventCalendarEvent" &&
+            child !== daySurface &&
+            child !== editorSurface,
         ),
       );
+      return createElement(LazyRootHost, {
+        key,
+        draw: (given) =>
+          createElement(
+            EventCalendarRoot,
+            {
+              ...base,
+              ...chrome(input, "EventCalendar"),
+              style: input.style,
+              input,
+              daySurface,
+              editorSurface,
+              ...given,
+            },
+            ...drawn,
+          ),
+      });
     },
   },
   eventcalendarview: {
     render: (input) => {
       const { key, ...base } = marker(input);
-      return createElement(
-        Suspense,
-        { key, fallback: null },
-        createElement(EventCalendarView, {
-          ...base,
-          ...chrome(input, "EventCalendarView"),
-          style: input.style,
-        }),
-      );
+      return createElement(LazyRootHost, {
+        key,
+        draw: (given) =>
+          createElement(EventCalendarView, {
+            ...base,
+            ...chrome(input, "EventCalendarView"),
+            style: input.style,
+            ...given,
+          }),
+      });
     },
   },
   eventcalendarevent: { render: () => createElement(Fragment) },

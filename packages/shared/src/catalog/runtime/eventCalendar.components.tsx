@@ -14,7 +14,6 @@ import {
   type ReactNode,
 } from "react";
 import { parseDate } from "@internationalized/date";
-import { ButtonContext } from "react-aria-components/Button";
 import {
   Calendar,
   CalendarCell,
@@ -24,21 +23,20 @@ import {
   CalendarHeaderCell,
   type CalendarProps,
 } from "react-aria-components/Calendar";
-import { DEFAULT_SLOT } from "react-aria-components";
 import {
   GridList,
   GridListHeader,
   GridListItem,
   GridListSection,
 } from "react-aria-components/GridList";
-import { HeadingContext } from "react-aria-components/Heading";
-import { I18nProvider } from "react-aria-components/I18nProvider";
 import { Text } from "react-aria-components/Text";
-import { ToggleButtonGroupContext } from "react-aria-components/ToggleButtonGroup";
+import {
+  EventCalendar,
+  EventCalendarView as EventCalendarViewBox,
+} from "../../components/EventCalendar";
 import {
   catalogEventCalendarWindow,
   catalogEventCalendarViewOf,
-  catalogEventCalendarStep,
   EVENT_CALENDAR_WORDS,
   eventCalendarSlotMinutes,
   type CatalogEventCalendarViewKind,
@@ -78,32 +76,26 @@ import { useCatalogLocalized } from "./localizedStrings";
 const words = {
   en: {
     calendar: "Event calendar",
-    previous: "Previous month",
-    next: "Next month",
-    previousPeriod: "Previous period",
-    nextPeriod: "Next period",
     cancelled: "Cancelled",
     removed: "Event deleted",
     failed: "The event could not be changed.",
-    views: "Calendar view",
     empty: EVENT_CALENDAR_WORDS.en.empty,
     loadError: "Events could not be loaded for this period.",
   },
   ko: {
     calendar: "일정 달력",
-    previous: "이전 달",
-    next: "다음 달",
-    previousPeriod: "이전 기간",
-    nextPeriod: "다음 기간",
     cancelled: "취소됨",
     removed: "일정을 삭제했습니다",
     failed: "일정을 변경할 수 없습니다.",
-    views: "달력 보기",
     empty: EVENT_CALENDAR_WORDS.ko.empty,
     loadError: "이 기간의 일정을 불러올 수 없습니다.",
   },
 };
-const ViewContext = createContext<{
+/**
+ * What the running calendar's view draws with (the day list, the editor, the drag — the catalog's
+ * run-time parts; the calendar's state is the public `EventCalendarStateContext`).
+ */
+const CalendarRunContext = createContext<{
   dayList: (
     date: string,
     anchor: RefObject<HTMLElement | null>,
@@ -374,139 +366,85 @@ export function EventCalendarRoot({
         cancelled: () => announce(text.cancelled),
       }
     : undefined;
-  const step = (n: -1 | 0 | 1) =>
-    navigate(catalogEventCalendarStep(scene.input, n, undefined, scene.view));
   return (
-    <div {...base}>
-      {(loadError || failure) && (
-        <div role="alert">{failure || text.loadError}</div>
-      )}
-      <I18nProvider locale={scene.locale}>
-        <ButtonContext.Provider
-          value={{
-            slots: {
-              [DEFAULT_SLOT]: {},
-              previous: {
-                onPress: () => step(-1),
-                "aria-label": scene.timeGrid
-                  ? text.previousPeriod
-                  : text.previous,
-              },
-              next: {
-                onPress: () => step(1),
-                "aria-label": scene.timeGrid ? text.nextPeriod : text.next,
-              },
-              today: { onPress: () => step(0) },
-              create: { onPress: createFirst, isDisabled: !writable },
-            },
-          }}
-        >
-          <HeadingContext.Provider
-            value={{
-              slots: {
-                [DEFAULT_SLOT]: {},
-                title: { children: scene.title },
-              },
-            }}
-          >
-            <ToggleButtonGroupContext.Provider
-              value={{
-                slots: {
-                  [DEFAULT_SLOT]: {},
-                  view: {
-                    "aria-label": text.views,
-                    onSelectionChange: (keys) => {
-                      const view = String([...keys][0] ?? "month");
-                      if (selection === undefined) setLocalView(view);
-                      handlers()?.onViewChange?.(view);
-                      reportPeriod(
-                        scene.reference,
-                        catalogEventCalendarViewOf(view),
-                      );
+    <EventCalendar
+      {...base}
+      scene={scene}
+      isReadOnly={!writable}
+      errorMessage={failure || (loadError ? text.loadError : undefined)}
+      onNavigate={navigate}
+      onViewChange={(view) => {
+        if (selection === undefined) setLocalView(view);
+        handlers()?.onViewChange?.(view);
+        reportPeriod(scene.reference, catalogEventCalendarViewOf(view));
+      }}
+      onCreate={createFirst}
+    >
+      <CalendarRunContext.Provider
+        value={{
+          scene,
+          dayList: (date, anchor, close) =>
+            daySurface &&
+            input.renderChild(daySurface.id, {
+              controlPart(part, el) {
+                const patch = (props: Record<string, unknown>) =>
+                  cloneElement(
+                    el as ReactElement<Record<string, unknown>>,
+                    props,
+                  );
+                if (part.id === daySurface.id)
+                  return patch({
+                    isOpen: true,
+                    triggerRef: anchor,
+                    onOpenChange: (open: boolean) => {
+                      if (!open) close();
                     },
-                  },
-                },
-              }}
-            >
-              <ViewContext.Provider
-                value={{
-                  scene,
-                  dayList: (date, anchor, close) =>
-                    daySurface &&
-                    input.renderChild(daySurface.id, {
-                      controlPart(part, el) {
-                        const patch = (props: Record<string, unknown>) =>
-                          cloneElement(
-                            el as ReactElement<Record<string, unknown>>,
-                            props,
-                          );
-                        if (part.id === daySurface.id)
-                          return patch({
-                            isOpen: true,
-                            triggerRef: anchor,
-                            onOpenChange: (open: boolean) => {
-                              if (!open) close();
-                            },
-                          });
-                        if (part.ruleId === "Dialog")
-                          return patch({
-                            "aria-label": part.ariaLabel ?? date,
-                          });
-                        if (part.ruleId === "GridList")
-                          return (
-                            <EventList
-                              scene={scene}
-                              picked={date}
-                              element={el}
-                            />
-                          );
-                      },
-                    }),
-                  navigate,
-                  open,
-                  drag,
-                  create: writable ? create : undefined,
-                }}
-              >
-                {children}
-                {editor && editorSurface && (
-                  <EventEditorOrigin
-                    key={editor.target.row?.key ?? "create"}
-                    input={input}
-                    surface={editorSurface}
-                    target={editor.target}
-                    writable={
-                      writable &&
-                      (!access ||
-                        !editor.target.row ||
-                        editor.target.row.storeKey !== undefined)
-                    }
-                    hasEnd={!access || !!access.roles?.end}
-                    resourceWritable={
-                      showResource
-                        ? !access || access.writable(resourceField)
-                        : undefined
-                    }
-                    remove={
-                      editor.target.row
-                        ? () => removeEvent(editor.target.row!, editor.binding)
-                        : undefined
-                    }
-                    titleWritable={
-                      !access || access.writable(access.roles?.title)
-                    }
-                    close={closeEditor}
-                    save={(draft) =>
-                      commit(editor.target, draft, editor.binding)
-                    }
-                  />
-                )}
-              </ViewContext.Provider>
-            </ToggleButtonGroupContext.Provider>
-          </HeadingContext.Provider>
-        </ButtonContext.Provider>
-      </I18nProvider>
-    </div>
+                  });
+                if (part.ruleId === "Dialog")
+                  return patch({
+                    "aria-label": part.ariaLabel ?? scene.dayTitle(date),
+                  });
+                if (part.ruleId === "GridList")
+                  return <EventList scene={scene} picked={date} element={el} />;
+              },
+            }),
+          navigate,
+          open,
+          drag,
+          create: writable ? create : undefined,
+        }}
+      >
+        {children}
+        {editor && editorSurface && (
+          <EventEditorOrigin
+            key={editor.target.row?.key ?? "create"}
+            input={input}
+            surface={editorSurface}
+            target={editor.target}
+            writable={
+              writable &&
+              (!access ||
+                !editor.target.row ||
+                editor.target.row.storeKey !== undefined)
+            }
+            hasEnd={!access || !!access.roles?.end}
+            resourceWritable={
+              showResource
+                ? !access || access.writable(resourceField)
+                : undefined
+            }
+            remove={
+              editor.target.row
+                ? () => removeEvent(editor.target.row!, editor.binding)
+                : undefined
+            }
+            titleWritable={!access || access.writable(access.roles?.title)}
+            close={closeEditor}
+            save={(draft) => commit(editor.target, draft, editor.binding)}
+          />
+        )}
+      </CalendarRunContext.Provider>
+    </EventCalendar>
   );
 }
 
@@ -520,7 +458,7 @@ function EventList({
   element?: ReactElement;
 }) {
   const text = useCatalogLocalized(words);
-  const context = useContext(ViewContext);
+  const context = useContext(CalendarRunContext);
   const days = picked
     ? scene.agenda.filter((day) => day.date === picked)
     : scene.agenda;
@@ -528,7 +466,7 @@ function EventList({
   // 행 앞 표시 자리의 점, 시각은 설명 줄. Canvas 가 같은 값 (`EVENT_CALENDAR_LIST`) 으로 그린다.
   const clipped: CSSProperties = { overflow: "hidden", whiteSpace: "nowrap" };
   const props = {
-    "aria-label": picked ?? text.calendar,
+    "aria-label": picked ? scene.dayTitle(picked) : text.calendar,
     onAction: (id: string | number) => {
       for (const day of days) {
         const event = day.events.find(
@@ -596,7 +534,7 @@ function Month({
   dayList,
   scene,
   navigate,
-}: NonNullable<React.ContextType<typeof ViewContext>>) {
+}: NonNullable<React.ContextType<typeof CalendarRunContext>>) {
   const text = useCatalogLocalized(words);
   const { cells, input, reference, layout, maxLines } = scene;
   const lookup = useMemo(
@@ -728,12 +666,12 @@ export function EventCalendarView({
 }: {
   style?: CSSProperties;
 }) {
-  const context = useContext(ViewContext);
+  const context = useContext(CalendarRunContext);
   if (!context) return null;
   const { scene } = context;
   const { layout } = scene;
   return (
-    <div
+    <EventCalendarViewBox
       {...base}
       style={
         {
@@ -772,6 +710,6 @@ export function EventCalendarView({
       ) : (
         <Month {...context} />
       )}
-    </div>
+    </EventCalendarViewBox>
   );
 }

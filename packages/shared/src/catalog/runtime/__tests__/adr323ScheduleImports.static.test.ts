@@ -91,6 +91,9 @@ describe("ADR-323 — the schedule geometry stays off the first screen", () => {
       "packages/shared/src/catalog/runtime/eventCalendar.components.tsx",
       "packages/shared/src/catalog/runtime/eventCalendarTimeGrid.components.tsx",
       "apps/builder/src/builder/catalogRuntime/eventCalendarShapes.ts",
+      // (ADR-335 Phase 2 — the public EventCalendar's state hook reads the scene; the lazy renderer
+      //  above is the only module that imports it — no barrel, no first-screen module.)
+      "packages/shared/src/components/EventCalendar.tsx",
     ];
     const calendar =
       /(^|\/)eventCalendar(Scene|TimeGrid)(\.components)?(\.tsx?)?$/;

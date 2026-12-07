@@ -51,7 +51,7 @@ import type {
   ComponentRule,
   ComponentRulesTable,
 } from "../../types/catalog-style.types";
-import type { PaintImage } from "../rule/rulePaintTree";
+import type { PaintImage, PaintTree } from "../rule/rulePaintTree";
 import {
   PICKER_BACKGROUND,
   PICKER_CONTENT,
@@ -870,6 +870,74 @@ const BUTTON_VARIANTS_BASE = {
   genai: gradientButtonPaint(S2_GRADIENT.genai),
 };
 
+/**
+ * ADR-335 Phase 2 (the completeness table — user answer 7(c), 「기준 쪽 수리 포함」): S2 `Button.tsx`
+ * paints a button in forced colors itself (`forcedColorAdjust: 'none'` + system colors) — a fill
+ * button is a ButtonText pill (Highlight hovered, GrayText disabled) with ButtonFace text, an outline
+ * one ButtonFace with ButtonText text, the edge ButtonBorder. Left to the browser, a fill button with
+ * no border lost its edge (the calendar's · Calendar's previous · next). A picker's trigger, a
+ * SearchField's part and a field's button keep the browser's colors (`forced-color-adjust: auto` —
+ * `BUTTON_FORCED_COLOR_ADJUST`; S2's Picker · field buttons paint differently): in forced colors they
+ * keep their own (non-system) values — the browser replaces those, as before. A system color there
+ * would stay (Chrome keeps an author's system color — a Select's trigger became a ButtonText pill).
+ */
+const BUTTON_FORCED_PAINT = {
+  backgroundColor: {
+    default: "ButtonText",
+    isHovered: "Highlight",
+    isDisabled: "GrayText",
+    fillStyle: { outline: "ButtonFace" },
+  },
+  color: {
+    default: "ButtonFace",
+    isDisabled: "HighlightText",
+    fillStyle: { outline: { default: "ButtonText", isDisabled: "GrayText" } },
+  },
+  borderColor: {
+    default: "ButtonBorder",
+    isHovered: "Highlight",
+    isDisabled: "GrayText",
+  },
+} as const;
+/**
+ * S2's forced-color branch, then the parts the browser paints (`BUTTON_FORCED_COLOR_ADJUST` auto) with
+ * their own values: a picker's · a SearchField part's, a field button's the variant's rest value.
+ */
+function browserPainted(
+  forced: Readonly<Record<string, unknown>>,
+  own: unknown,
+  picker?: unknown,
+  searchPart?: unknown,
+): PaintTree {
+  const rest =
+    own && typeof own === "object" && "default" in own
+      ? (own as { default: unknown }).default
+      : own;
+  return {
+    ...forced,
+    isPicker: picker ?? rest,
+    isSearchFieldPart: searchPart ?? rest,
+    fieldButton: Object.fromEntries(
+      Object.keys(FIELD_BUTTON_KIND_CORNERS).map((size) => [size, rest]),
+    ),
+  } as PaintTree;
+}
+const BUTTON_FORCED_COLOR_ADJUST = {
+  forcedColors: {
+    // (Only a Button with a variant — S2's paint above. A part with no variant (a Calendar's
+    //  previous · next, a chevron, a drag handle) keeps the browser's colors: its own color would
+    //  stay dark on a dark forced palette.)
+    variant: Object.fromEntries(
+      Object.keys(BUTTON_VARIANTS_BASE).map((name) => [name, "none"]),
+    ),
+    isPicker: "auto",
+    isSearchFieldPart: "auto",
+    fieldButton: Object.fromEntries(
+      Object.keys(FIELD_BUTTON_KIND_CORNERS).map((size) => [size, "auto"]),
+    ),
+  },
+};
+
 const BUTTON_VARIANTS = Object.fromEntries(
   Object.entries(BUTTON_VARIANTS_BASE).map(([name, variant]) => [
     name,
@@ -881,12 +949,42 @@ const BUTTON_VARIANTS = Object.fromEntries(
           ...variant.paint.backgroundColor,
           isPicker: PICKER_BACKGROUND,
           isSearchFieldPart: "{color.transparent}",
+          forcedColors: browserPainted(
+            BUTTON_FORCED_PAINT.backgroundColor,
+            variant.paint.backgroundColor,
+            PICKER_BACKGROUND,
+            "{color.transparent}",
+          ),
         },
         color: {
           ...variant.paint.color,
           isPicker: PICKER_CONTENT,
           isSearchFieldPart: SEARCH_FIELD_CONTENT,
+          forcedColors: browserPainted(
+            BUTTON_FORCED_PAINT.color,
+            variant.paint.color,
+            PICKER_CONTENT,
+            SEARCH_FIELD_CONTENT,
+          ),
         },
+        borderColor: {
+          ...(typeof variant.paint.borderColor === "object"
+            ? variant.paint.borderColor
+            : { default: variant.paint.borderColor }),
+          forcedColors: browserPainted(
+            BUTTON_FORCED_PAINT.borderColor,
+            variant.paint.borderColor,
+          ),
+        },
+        // (S2's premium · genai gradient is not drawn in forced colors.)
+        ...("backgroundImage" in variant.paint
+          ? {
+              backgroundImage: {
+                ...variant.paint.backgroundImage,
+                forcedColors: null,
+              },
+            }
+          : {}),
       },
     },
   ]),
@@ -1117,6 +1215,30 @@ const ACTION_BUTTON_PAINT = {
     },
   },
   borderColor: { default: "{color.transparent}" },
+};
+/**
+ * ADR-335 Phase 2 (the completeness table — user answer 7(c)): S2 `ActionButton.tsx` (ToggleButton's
+ * style too) paints itself in forced colors — ButtonFace, a selected one Highlight with HighlightText
+ * (`forcedColorAdjust: 'none'`). Left to the browser, the selected view of a ToggleButtonGroup (the
+ * calendar's view group) looked like the others.
+ */
+const ACTION_BUTTON_FORCED_PAINT = {
+  backgroundColor: {
+    ...ACTION_BUTTON_PAINT.backgroundColor,
+    forcedColors: {
+      default: "ButtonFace",
+      isSelected: { default: "Highlight", isDisabled: "ButtonFace" },
+    },
+  },
+  color: {
+    ...ACTION_BUTTON_PAINT.color,
+    forcedColors: {
+      default: "ButtonText",
+      isSelected: "HighlightText",
+      isDisabled: "GrayText",
+    },
+  },
+  borderColor: ACTION_BUTTON_PAINT.borderColor,
 };
 // S2 1.8.2 ActionButton과 ToggleButton의 그룹 레이아웃 정본.
 const ACTION_FOCUS_RING_STATE = {
@@ -3307,6 +3429,9 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         },
         borderWidth: BUTTON_BORDER_WIDTH,
         "--catalog-button-border-width": BUTTON_BORDER_WIDTH,
+        forcedColorAdjust: BUTTON_FORCED_COLOR_ADJUST,
+        // (S2 `Button.tsx` `outlineColor.forcedColors` — the focus ring in forced colors.)
+        outlineColor: { forcedColors: "Highlight" },
         paddingTop: BUTTON_PADDING_BLOCK,
         paddingBottom: BUTTON_PADDING_BLOCK,
         ...FOCUS_RING_STATE,
@@ -15963,7 +16088,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     defaultVariant: "default",
     defaultSize: "M",
     containerStyles: { ...BUTTON_ROOT_BOX, position: "relative" },
-    variants: { default: { paint: ACTION_BUTTON_PAINT } },
+    variants: { default: { paint: ACTION_BUTTON_FORCED_PAINT } },
     sizes: ACTION_BUTTON_SIZES,
     structure: {
       archetype: "button",
@@ -15978,6 +16103,10 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         willChange: CATALOG_PRESS_WILL_CHANGE,
         transform: { isPressed: catalogPressTransform() },
         cursor: { isDisabled: "default" },
+        // (S2 `ActionButton.tsx` — it paints itself in forced colors: `ACTION_BUTTON_FORCED_PAINT`, its
+        //  focus ring Highlight. Only with its variant's paint — `data-variant` — as a Button.)
+        forcedColorAdjust: { forcedColors: { variant: { default: "none" } } },
+        outlineColor: { forcedColors: "Highlight" },
       },
       // (2026-11-14, 사용자 「ActionButton 에 Avatar · Badge」) S2 NotificationBadge in the button — its
       //   box · font · double-digit padding per button size (`rule/actionBadge.ts`; the place is the badge's
@@ -16026,7 +16155,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     defaultVariant: "default",
     defaultSize: "M",
     containerStyles: BUTTON_ROOT_BOX,
-    variants: { default: { paint: ACTION_BUTTON_PAINT } },
+    variants: { default: { paint: ACTION_BUTTON_FORCED_PAINT } },
     sizes: ACTION_BUTTON_SIZES,
     structure: {
       archetype: "button",
@@ -16038,6 +16167,10 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         willChange: CATALOG_PRESS_WILL_CHANGE,
         transform: { isPressed: catalogPressTransform() },
         ...BUTTON_DISABLED_STATE,
+        // (S2 `ToggleButton.tsx` — it paints itself in forced colors: `ACTION_BUTTON_FORCED_PAINT`, its
+        //  focus ring Highlight. Only with its variant's paint — `data-variant` — as a Button.)
+        forcedColorAdjust: { forcedColors: { variant: { default: "none" } } },
+        outlineColor: { forcedColors: "Highlight" },
       },
       composition: ACTION_GROUP_BUTTON_COMPOSITION,
       // ADR-297 Phase 3: paint = the variant trees (generated `:where` blocks) — the class stays for
