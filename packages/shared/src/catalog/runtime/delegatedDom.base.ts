@@ -1,6 +1,7 @@
 // delegatedDom.runtime.ts 와 delegatedDom.components.tsx 가 같이 쓰는 선언 — 두 파일이 서로를 import 하는 순환을
 // 끊으려고 runtime 에서 옮겼다. runtimeStateProps.ts 가 읽는 시작 상태 값 (catalogStateSourceValue) 도 여기 있다.
 // 이 파일은 runtime · components 어느 쪽도 값으로 import 하지 않는다.
+import type { CatalogListPage } from "./listPage";
 import { eventCalendarSelectedView } from "./eventCalendarSource";
 import { scheduleToday } from "../../collections/scheduleTimeZone";
 import {
@@ -118,11 +119,12 @@ export interface DelegatedDomInput {
   readonly moreLoaded?: (collectionId: string, ownerId: string) => boolean;
   /** ADR-310 Decision 11 — a collection's load (a run's own load-more spinner). */
   readonly loadingOf?: (collectionId: string) => string | undefined;
-  /** ADR-310 Phase 7 — a click in a Pagination (a running Preview's — it steps its list). */
-  readonly paginationClick?: (
+  /** ADR-335 — a Pagination record's page in a running Preview (its list's). */
+  readonly paginationPage?: (recordId: string) => CatalogListPage | undefined;
+  /** ADR-335 — a Pagination's slot press in a running Preview: its list steps or shows a page. */
+  readonly paginate?: (
     recordId: string,
-    target: Element,
-    nav: Element,
+    to: number | "previous" | "next",
   ) => void;
   /** ADR-320 Phase 3 — a running filter bar's scope (absent = a static render). */
   readonly filterBar?: (recordId: string) => CatalogFilterBarAccess | undefined;

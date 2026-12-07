@@ -252,9 +252,13 @@ export const CATALOG_SCHEMA_VERSION = 1 as const;
  *      `allowsResizing` · `minWidth` 를 갖는다. 직접 만든 손잡이와 표 상태 `timeline.treeWidth` 는 없다
  *      — 옛 문서의 Gantt 는 열을 맨 Column 으로 갖고 있어 너비를 조절할 수 없게 된다. 옛 98 문서는
  *      변환 없이 거절한다.
+ * 100 — ADR-335 Phase 1 Pagination 이 RAC 모양 컴포넌트다: 원본의 이전 · 다음 버튼이 Pagination 의
+ *      `ButtonContext` slot (`previous` · `next`) 으로 press · disabled 를 받는다 (쪽 번호 버튼은 runtime 이
+ *      `page-<key>` slot 을 준다 — 문서에 쓰지 않는다). 이전 · 다음 · 「Pages」 · 「Rows per page」 문구가
+ *      사이트 언어 (ko) 를 따른다. 옛 99 문서는 변환 없이 거절한다.
  * An earlier contract's document is refused, never re-mapped.
  */
-export const LIBRARY_CONTRACT_VERSION = 99 as const;
+export const LIBRARY_CONTRACT_VERSION = 100 as const;
 
 export type EntryKind =
   | "project"

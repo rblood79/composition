@@ -9,12 +9,20 @@ import { describe, expect, it } from "vitest";
 import { COMPONENT_STRINGS } from "../componentStrings";
 
 const LOCALES = ["en-US", "ko-KR"] as const;
-const VARS = { message: "boom", title: "Row", page: 2, current: 1, total: 3, count: 7 };
+const VARS = {
+  message: "boom",
+  title: "Row",
+  page: 2,
+  current: 1,
+  total: 3,
+  count: 7,
+};
 
 function resolve(locale: (typeof LOCALES)[number], key: string): string {
-  const value = COMPONENT_STRINGS[locale][
-    key as keyof (typeof COMPONENT_STRINGS)[typeof locale]
-  ];
+  const value =
+    COMPONENT_STRINGS[locale][
+      key as keyof (typeof COMPONENT_STRINGS)[typeof locale]
+    ];
   return typeof value === "function" ? value(VARS) : value;
 }
 
@@ -22,7 +30,7 @@ describe("COMPONENT_STRINGS", () => {
   const keys = Object.keys(COMPONENT_STRINGS["en-US"]);
 
   it("사전이 비어 있지 않다", () => {
-    expect(keys.length).toBeGreaterThanOrEqual(23);
+    expect(keys.length).toBeGreaterThanOrEqual(22);
   });
 
   it.each(LOCALES)("%s 의 모든 값이 문구를 낸다", (locale) => {
@@ -38,12 +46,9 @@ describe("COMPONENT_STRINGS", () => {
   });
 
   it("변수를 받는 항목이 값을 실제로 싣는다", () => {
-    // 함수인데 변수를 안 쓰면 오류 사유·페이지 번호가 조용히 사라진다
+    // 함수인데 변수를 안 쓰면 오류 사유가 조용히 사라진다
     expect(resolve("ko-KR", "errorWithMessage")).toContain("boom");
     expect(resolve("en-US", "errorWithMessage")).toContain("boom");
-    expect(resolve("ko-KR", "goToPage")).toContain("2");
-    expect(resolve("en-US", "totalItems")).toContain("7");
     expect(resolve("ko-KR", "itemInfo")).toContain("Row");
-    expect(resolve("en-US", "pageOfTotal")).toContain("3");
   });
 });

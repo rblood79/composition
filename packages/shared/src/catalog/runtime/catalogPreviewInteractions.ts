@@ -1,4 +1,5 @@
 import { scheduleToday } from "../../collections/scheduleTimeZone";
+import type { CatalogListPage } from "./listPage";
 import {
   catalogResizableHandleStateProps,
   RESIZABLE_HANDLE_TYPE,
@@ -313,6 +314,7 @@ function actionOf(
 }
 
 /** Every interaction of the graph as shared rules keyed by record. */
+export type { CatalogListPage } from "./listPage";
 export function catalogPreviewRules(
   graph: CatalogGraph,
   root: CatalogCompositionRoot,
@@ -648,15 +650,6 @@ export interface CatalogPreviewInteractionsOptions {
   ) => Promise<unknown>;
   /** A Pagination's 「Rows per page」 pick (`CatalogPreviewSession.setPageSize`). */
   setPageSize?: (listId: string, size: number) => Promise<unknown>;
-}
-
-/** ADR-310 Phase 7 — a paged list's page and the steps it allows (absent count = unknown). */
-export interface CatalogListPage {
-  readonly page: number;
-  readonly count?: number;
-  readonly size?: number;
-  readonly canPrevious: boolean;
-  readonly canNext: boolean;
 }
 
 /**
@@ -1491,73 +1484,33 @@ export class CatalogPreviewInteractions implements CatalogDomRuntime {
   pageOf(listId: string): CatalogListPage | undefined {
     return this.options.pageOf?.(listId);
   }
-  /**
-   * ADR-310 Phase 7 (사용자 결정 6) — a click in a Pagination that pages a list: its first child
-   * steps back, its last forward, a button of its number group (the template repeated per page, the
-   * first · last page buttons) shows that page.
-   */
-  paginationClick(recordId: string, target: Element, nav: Element): void {
+  /** ADR-335 — the list a Pagination record pages (its source node's `pagesOf`). */
+  private pagedListOf(recordId: string): string | undefined {
     const root = this.options.root();
     const record = root?.domInputs.get(recordId);
     const source =
       record && root?.runtime.graph.getEntry(record.sourceId as never);
-    const listId = source?.kind === "node" ? source.pagesOf : undefined;
-    if (!root || !record || !listId) return;
-    // (Its parts — across its navigation frame, the step buttons' and number group's box beside a
-    //  「Rows per page」 Select: shadcn's `Field` + `nav` pair, 2026-11-19.)
-    const partsOf = (
-      ids: readonly string[],
-    ): NonNullable<ReturnType<typeof root.domInputs.get>>[] =>
-      ids.flatMap((id) => {
-        const kid = root.domInputs.get(id);
-        if (!kid) return [];
-        return catalogTypeName(root, kid) === "frame"
-          ? partsOf(kid.children)
-          : [kid];
-      });
-    const kids = partsOf(record.children);
-    const group = kids.find(
-      (kid) => catalogTypeName(root, kid) === "ActionButtonGroup",
-    );
-    for (
-      let element: Element | null = target;
-      element && element !== nav;
-      element = element.parentElement
-    ) {
-      const id = element.getAttribute("data-catalog-id");
-      if (!id) continue;
-      const current = this.pageOf(listId);
-      // (Its step buttons: its first and last ActionButton — a 「Rows per page」 Select may lead.)
-      const steps = kids.filter(
-        (kid) => catalogTypeName(root, kid) === "ActionButton",
-      );
-      if (id === steps[0]?.id) {
-        if (current?.canPrevious) this.goToPage(listId, "previous");
-        return;
-      }
-      if (id === steps.at(-1)?.id) {
-        if (current?.canNext) this.goToPage(listId, "next");
-        return;
-      }
-      // (A number's `id` is its page; the first · last page buttons are `first` · `last` — 2026-11-19.)
-      const key = String(root.domInputs.get(id)?.props.id ?? "");
-      const page =
-        key === "first"
-          ? 1
-          : key === "last"
-            ? (current?.count ?? Number.NaN)
-            : /^\d+$/.test(key)
-              ? Number(key)
-              : Number.NaN;
-      if (
-        root.domInputs.get(id)?.parentId === group?.id &&
-        Number.isInteger(page) &&
-        page > 0
-      ) {
-        this.goToPage(listId, page);
-        return;
-      }
-    }
+    return source?.kind === "node" ? source.pagesOf : undefined;
+  }
+  /** ADR-335 — a Pagination record's page (its list's — the session's), absent = not paging. */
+  paginationPage(recordId: string): CatalogListPage | undefined {
+    const listId = this.pagedListOf(recordId);
+    return listId ? this.pageOf(listId) : undefined;
+  }
+  /**
+   * ADR-335 Phase 1 (was ADR-310 Phase 7's click capture) — a Pagination's slot press: its list
+   * steps back · forward or shows a page. The Pagination's `ButtonContext` slots (`previous` ·
+   * `next` · `page-<n>` · `page-first` · `page-last`) call this; a step the page does not allow
+   * does nothing (its button is disabled too).
+   */
+  paginate(recordId: string, to: number | "previous" | "next"): void {
+    const listId = this.pagedListOf(recordId);
+    if (!listId) return;
+    const current = this.pageOf(listId);
+    if (to === "previous" && !current?.canPrevious) return;
+    if (to === "next" && !current?.canNext) return;
+    if (typeof to === "number" && !(Number.isInteger(to) && to > 0)) return;
+    this.goToPage(listId, to);
   }
   goToPage(listId: string, to: number | "previous" | "next"): void {
     this.options.goToPage?.(listId, to).catch((error: unknown) => {

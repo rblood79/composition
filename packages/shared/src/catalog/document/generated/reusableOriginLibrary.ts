@@ -4740,9 +4740,15 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
     "definitionId": "lib:definition:origin-component-actionbutton",
     "children": [],
     "props": {
+      "slot": "previous",
       "label": "Previous",
       "icon": "chevron-left",
       "isQuiet": true
+    },
+    "localizedProps": {
+      "label": {
+        "ko": "이전"
+      }
     },
     "visual": {}
   },
@@ -4762,6 +4768,11 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
       "orientation": "horizontal",
       "density": "regular",
       "aria-label": "Pages"
+    },
+    "localizedProps": {
+      "aria-label": {
+        "ko": "페이지"
+      }
     },
     "visual": {},
     "slot": {
@@ -4850,9 +4861,15 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
     "definitionId": "lib:definition:origin-component-actionbutton",
     "children": [],
     "props": {
+      "slot": "next",
       "label": "Next",
       "icon": "chevron-right",
       "isQuiet": true
+    },
+    "localizedProps": {
+      "label": {
+        "ko": "다음"
+      }
     },
     "visual": {},
     "layout": {
@@ -4868,6 +4885,11 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
       "placeholder": "10",
       "labelPosition": "side",
       "defaultValue": "10"
+    },
+    "localizedProps": {
+      "label": {
+        "ko": "페이지당 행 수"
+      }
     },
     "visual": {
       "width": "fit-content"

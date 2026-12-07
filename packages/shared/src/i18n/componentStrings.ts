@@ -46,12 +46,6 @@ interface ComponentStringTable {
   timeLabel: string;
   startTimeLabel: string;
   endTimeLabel: string;
-  previousPage: string;
-  nextPage: string;
-  nextPageLabel: string;
-  goToPage: (args: StringVariables) => string;
-  pageOfTotal: (args: StringVariables) => string;
-  totalItems: (args: StringVariables) => string;
   /** ADR-923 r20m2 — 보이는 글자가 없고 호출자 aria 도 없는 Menu trigger 의 접근성 이름 (속성만). */
   menuTriggerLabel: string;
   /** ADR-327 사용자 결정 2 — a Chart's rows short of its query's whole (the run screen's notice). */
@@ -99,13 +93,6 @@ export const COMPONENT_STRINGS: Record<
     timeLabel: "Time",
     startTimeLabel: "Start time",
     endTimeLabel: "End time",
-    previousPage: "Previous",
-    nextPage: "Next",
-    nextPageLabel: "Next page",
-    goToPage: (args: StringVariables) => `Go to page ${args?.page ?? ""}`,
-    pageOfTotal: (args: StringVariables) =>
-      `Page ${args?.current ?? ""} / ${args?.total ?? ""}`,
-    totalItems: (args: StringVariables) => `${args?.count ?? 0} items total`,
     menuTriggerLabel: "Menu",
     chartRowsRefused: "Too many rows to chart",
     chartRowsFailed: "Could not load every row",
@@ -131,13 +118,6 @@ export const COMPONENT_STRINGS: Record<
     timeLabel: "시간",
     startTimeLabel: "시작 시간",
     endTimeLabel: "종료 시간",
-    previousPage: "이전",
-    nextPage: "다음",
-    nextPageLabel: "다음 페이지",
-    goToPage: (args: StringVariables) => `페이지 ${args?.page ?? ""}로 이동`,
-    pageOfTotal: (args: StringVariables) =>
-      `페이지 ${args?.current ?? ""} / ${args?.total ?? ""}`,
-    totalItems: (args: StringVariables) => `총 ${args?.count ?? 0}개 항목`,
     menuTriggerLabel: "메뉴",
     chartRowsRefused: "행이 너무 많아 그릴 수 없습니다",
     chartRowsFailed: "모든 행을 불러오지 못했습니다",

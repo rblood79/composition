@@ -36,7 +36,18 @@ export type { Key } from "react-aria-components/Collection";
 
 // Missing re-exports (index.tsx에는 있지만 list.ts에 누락됐던 항목)
 export * from "./Form";
-export * from "./Pagination";
+export {
+  Pagination,
+  PaginationContext,
+  usePagination,
+  usePaginationState,
+} from "./Pagination";
+export type {
+  PaginationProps,
+  PaginationRenderProps,
+  PaginationState,
+  PaginationStep,
+} from "./Pagination";
 
 // Color 컴포넌트
 export * from "./ColorArea";

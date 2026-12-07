@@ -87,12 +87,13 @@ async function open(
   const owner = [...root.domInputs.values()].find(
     (item) => item.sourceId === OWNER,
   )!;
-  // The owner's own buttons (a picker's calendar nav buttons are the calendar's — not counted).
+  // The owner's own buttons (a picker's calendar nav buttons are the calendar's — not counted; a
+  // Pagination's step buttons take the same slot names since ADR-335 and are its own).
   const buttons = [...root.domInputs.values()].filter(
     (item) =>
       item.bindingId === bindingId &&
-      item.props.slot !== "previous" &&
-      item.props.slot !== "next" &&
+      (type === "Pagination" ||
+        (item.props.slot !== "previous" && item.props.slot !== "next")) &&
       // (Its records: the owner itself, or a position under it — the identity names the owner.)
       item.id.includes(OWNER),
   );

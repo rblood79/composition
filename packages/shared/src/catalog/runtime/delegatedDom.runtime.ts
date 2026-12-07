@@ -63,6 +63,7 @@ import {
   type TimelineItemProps,
 } from "../../components/Timeline";
 import { Nav } from "../../components/Nav";
+import { Pagination, type PaginationStep } from "../../components/Pagination";
 import {
   CatalogCascaderField,
   CatalogCascaderListHost,
@@ -4995,25 +4996,42 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
     },
   },
   pagination: {
-    // ADR-310 Phase 7 (사용자 결정 6) — a Pagination that pages a list steps it (the Preview's
-    // `paginationClick`). Capture: RAC's press handling stops the click at the button (`usePress`).
-    render: container("nav", (input) => ({
-      ...chrome(input, "Pagination"),
-      "aria-label": "Pagination",
-      ...(input.paginationClick
-        ? {
-            onClickCapture: (event: {
-              target: unknown;
-              currentTarget: unknown;
-            }) =>
-              input.paginationClick!(
-                input.node.id,
-                event.target as Element,
-                event.currentTarget as Element,
-              ),
-          }
-        : {}),
-    })),
+    // ADR-335 Phase 1 — the public Pagination (`components/Pagination.tsx`): its page is the
+    // record's (`_page` · `_pageCount` — the resolver reads the list's pages, a running Preview's),
+    // the steps it allows the session's (a list read by cursor knows its next), and its buttons
+    // take their press · disabled by `slot` from its `ButtonContext` (`paginate` — the session's
+    // `goToPage`). Not connected · the Builder: no page — the buttons stay as they are.
+    render: (input) => {
+      const { key, ...markerProps } = marker(input);
+      const { className: _className, ...dataProps } = chrome(
+        input,
+        "Pagination",
+      );
+      const props = input.node.props;
+      const page = typeof props._page === "number" ? props._page : undefined;
+      const known =
+        page !== undefined ? input.paginationPage?.(input.node.id) : undefined;
+      return createElement(
+        Pagination,
+        {
+          key,
+          ...markerProps,
+          ...dataProps,
+          page,
+          pageCount:
+            typeof props._pageCount === "number" ? props._pageCount : undefined,
+          pageRange:
+            typeof props.pageRange === "number" ? props.pageRange : undefined,
+          canPrevious: known?.canPrevious,
+          canNext: known?.canNext,
+          onPageChange: input.paginate
+            ? (step: PaginationStep) => input.paginate!(input.node.id, step)
+            : undefined,
+          style: input.style,
+        },
+        ...renderAll(input),
+      );
+    },
   },
   nav: {
     render: (input) => {

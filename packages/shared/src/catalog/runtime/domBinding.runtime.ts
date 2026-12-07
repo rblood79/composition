@@ -1,4 +1,5 @@
 import { catalogLineCenterPaddingCss } from "./lineCenterPadding";
+import type { CatalogListPage } from "./listPage";
 import { catalogForwardHandlers } from "./stateFrames.runtime";
 import { lazy, Suspense } from "react";
 import { timelineOwner } from "../resolution/tableTimelineSource";
@@ -539,6 +540,16 @@ const TableTimelineColumn = lazy(
   () => import("./tableTimelineColumn.components"),
 );
 
+/**
+ * The slot a record's RAC part asks its context for: a connected Pagination's page button its
+ * page's (`page-<key>` — the resolver's `_paginationSlot`, ADR-335), else the authored `slot`.
+ */
+function catalogRecordSlot(node: {
+  readonly props: Readonly<Record<string, unknown>>;
+}): unknown {
+  return node.props._paginationSlot ?? node.props.slot;
+}
+
 export interface CatalogDomRuntime {
   readonly schedule?: import("./scheduleEditing").ScheduleSession;
   /** Moves when the record's handlers or override change (the node renders again). */
@@ -668,8 +679,10 @@ export interface CatalogDomRuntime {
   moreLoaded?(collectionId: string, ownerId: string): boolean;
   /** ADR-310 Decision 11 — a collection's load (a run's own load-more spinner). */
   loadingOf?(collectionId: string): string | undefined;
-  /** ADR-310 Phase 7 — a click in a Pagination: its list steps (the session's page). */
-  paginationClick?(recordId: string, target: Element, nav: Element): void;
+  /** ADR-335 — a Pagination record's page (its list's — `CatalogPreviewInteractions`). */
+  paginationPage?(recordId: string): CatalogListPage | undefined;
+  /** ADR-335 — a Pagination's slot press: its list steps or shows a page (the session's). */
+  paginate?(recordId: string, to: number | "previous" | "next"): void;
   /** Whether a collection pages (its endpoint gives a cursor) — only those end in a load-more item. */
   pages?(collectionId: string): boolean;
   /**
@@ -1786,7 +1799,7 @@ const bindings: Readonly<Record<string, DomBinding>> = {
     createElement(RacSlotScope, {
       key: node.id,
       context: "Button",
-      authored: node.props.slot,
+      authored: catalogRecordSlot(node),
       render: (resolution: RacSlotResolution) =>
         createElement(
           ActionButton,
@@ -6615,13 +6628,12 @@ export function renderNode(
                 context.runtime!.loadingOf?.(collectionId),
             }
           : {}),
-        ...(context.runtime?.paginationClick
+        ...(context.runtime?.paginate
           ? {
-              paginationClick: (
-                recordId: string,
-                target: Element,
-                nav: Element,
-              ) => context.runtime!.paginationClick!(recordId, target, nav),
+              paginationPage: (recordId: string) =>
+                context.runtime!.paginationPage?.(recordId),
+              paginate: (recordId: string, to: number | "previous" | "next") =>
+                context.runtime!.paginate!(recordId, to),
             }
           : {}),
         ...(context.runtime?.cascaderLevels
@@ -8070,7 +8082,9 @@ export const CatalogDomNode = memo(function CatalogDomNode({
     if (!consumer) return draw(record);
     return createElement(RacSlotScope, {
       context: consumer,
-      authored: record.props.slot,
+      // (ADR-335 — a connected Pagination's page button takes its page's slot, the resolver's
+      //  `_paginationSlot`; every other part its authored one.)
+      authored: catalogRecordSlot(record),
       render: (resolution, inherited) => {
         const inheritedProps = Object.fromEntries(
           Object.entries(inherited ?? {}).filter(

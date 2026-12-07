@@ -7,6 +7,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [ADR-335 Phase 1 진행 — Pagination 을 RAC 모양 컴포넌트로 (contract 100)] - 2026-12-07
+
+### Changed
+
+- **Pagination 이 `components/Pagination.tsx` 의 컴포넌트로 그려진다** (옛 `currentPage` · `onPageChange` 컴포넌트를 바꿈): `PaginationContext` · `usePaginationState` · `usePagination` · `useRenderProps` (기본 class `react-aria-Pagination`). 이전 · 다음 · 쪽 번호 버튼은 Pagination 의 RAC `ButtonContext` 에서 `slot` (`previous` · `next` · `page-<n>` · `page-first` · `page-last`) 으로 press 와 disabled 를 받는다 — 클릭 위치를 거슬러 버튼을 찾던 방식은 지웠다. 버튼에 `slot` 속성이 생긴 것 말고 Preview · Publish 의 DOM 은 그대로다 (변경 전 · 후 대조 22 입력).
+- **contract 99 → 100** — Pagination 원본의 이전 · 다음 버튼에 `slot`, 문구에 ko. 옛 99 문서는 변환 없이 거절한다.
+
+### Fixed
+
+- **1 쪽의 Previous · 마지막 쪽의 Next 가 disabled 다** (눌러도 아무 일이 없던 버튼이 누를 수 있게 보였다).
+- **Pagination 의 문구가 사이트 언어를 따른다** — ko 에서 이전 · 다음 · 「페이지」 묶음 · 「페이지당 행 수」 · landmark 「페이지 탐색」.
+- **페이지에서 목록보다 앞에 놓인 Pagination 이 첫 화면에 쪽 번호를 보인다** — 쪽을 한 번 바꿔야 번호가 나타나던 것 (데이터가 바뀌어 쪽 수가 달라질 때도 따라간다).
+
 ## [ADR-335 Phase 1 진행 — Nav 를 RAC 모양 컴포넌트로] - 2026-12-07
 
 ### Changed

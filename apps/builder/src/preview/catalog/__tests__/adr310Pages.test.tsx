@@ -195,6 +195,37 @@ it("G7: 250 rows · size 20 — 13 pages, 5 numbers at once with the first · la
   expect(h.labels(list)).toHaveLength(100);
 });
 
+// ADR-335 Phase 1 — a Pagination above its list in the page reads the list's pages before the list
+// does (no count yet): it shows its numbers once the list is read, not only after a page change. Its
+// step buttons take their disabled from its ButtonContext: Previous on page 1, Next on the last.
+it("ADR-335: a Pagination above its list shows the list's pages at once · Previous · Next disabled at the ends", async () => {
+  const h = await open(["Pagination", "ListBox"]);
+  const [pagination, list] = h.ids as [NodeId, NodeId];
+  h.bind(list);
+  h.workspace.execute(setRowDisplay(list, { mode: "pages", size: 20 }));
+  h.workspace.execute(setPagination(pagination, list));
+  h.flush();
+  await settle();
+  expect(h.labels(list)[0]).toBe("Row 1");
+  expect(h.numbers(pagination)).toEqual(["1", "2", "3", "4", "5", "13"]);
+  const step = (slot: string) =>
+    h
+      .element(pagination)
+      ?.querySelector<HTMLButtonElement>(`button[slot="${slot}"]`);
+  expect(step("previous")?.disabled).toBe(true);
+  expect(step("next")?.disabled).toBe(false);
+  await h.press(pagination, "13");
+  expect(h.labels(list)[0]).toBe("Row 241");
+  expect(step("previous")?.disabled).toBe(false);
+  expect(step("next")?.disabled).toBe(true);
+  // (A disabled step does nothing.)
+  await act(async () => {
+    fireEvent.click(step("next")!);
+  });
+  await settle();
+  expect(h.labels(list)[0]).toBe("Row 241");
+});
+
 /** A remote People of 250 rows: `page` · `size` (else the first 20), or a cursor (`next`). */
 function serve(cursorOnly = false) {
   const urls: string[] = [];

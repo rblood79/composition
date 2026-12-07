@@ -93,7 +93,6 @@ const FAMILIES: Readonly<Record<string, Family>> = {
 
 /** Not moved yet (본문 R6 — shrinks only; Phase 1 ~ 3 take them off). */
 const REMAINING: readonly string[] = [
-  "Pagination",
   "Rating",
   "StepList",
   "Resizable",
@@ -111,7 +110,7 @@ const REMAINING: readonly string[] = [
   "Chart",
 ];
 /** The size `REMAINING` had at its last commit (it may only go down). */
-const REMAINING_CEILING = 16;
+const REMAINING_CEILING = 15;
 
 /** Not a target: the builder's layout box (ADR-130 — no binding, no component). */
 const EXCLUDED = new Set(["frame"]);
@@ -124,7 +123,19 @@ const EXCLUDED = new Set(["frame"]);
 const ALLOWED_CATALOG_IMPORTS = new Set([
   "../catalog/runtime/timeline.components",
   "../catalog/runtime/localizedStrings",
+  // (Pagination's page window — the pure function the catalog's number rows read too.)
+  "../catalog/document/pageWindow",
 ]);
+/**
+ * Code view names a moved file cannot export: S2 components the shared `components/` has no module
+ * for (the catalog draws them from its runtime). Per file, count fixed (2026-12-07 — Pagination's
+ * 「Rows per page」 Select origin places its ListBox's empty state).
+ */
+const CODE_VIEW_NAMES_WITHOUT_COMPONENT: Readonly<
+  Record<string, readonly string[]>
+> = {
+  Pagination: ["Content", "IllustratedMessage", "Illustration"],
+};
 /** A family's pure model file (§3.1 — the state hook reads it, check 6) is allowed too. */
 const allowedImport = (spec: string, family: Family) =>
   ALLOWED_CATALOG_IMPORTS.has(spec) ||
@@ -383,8 +394,11 @@ describe("ADR-335 — RAC anatomy of the added components", () => {
         }
       });
       it("9 — the Code view's import paths resolve to this file's exports", () => {
+        const without = CODE_VIEW_NAMES_WITHOUT_COMPONENT[family.file] ?? [];
         const names = [...codeViewFileExports(reader, family.file)];
-        for (const exported of names)
+        // (The exception holds only names the file is asked for — a stale one fails.)
+        for (const name of without) expect(names, family.file).toContain(name);
+        for (const exported of names.filter((name) => !without.includes(name)))
           expect(text).toMatch(
             new RegExp(
               `export (?:function |const |\\{[^}]*\\b)${exported}\\b|export \\{[^}]*\\b${exported}\\b`,

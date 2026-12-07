@@ -1555,6 +1555,8 @@ type InstanceRoot = {
   /** State rules the instance position authored (outer layers last): over the origin's. */
   stateRules?: readonly StateRules[];
 };
+/** ADR-335 — a connected Pagination's page button's slot (`page-<key>`), the resolver's mark. */
+export const CATALOG_PAGINATION_SLOT_PROP = "_paginationSlot";
 /** The state rules a display state resolves (`ResolutionContext.state` of that node). */
 const DISPLAY_PAINT_STATE: Readonly<
   Partial<Record<DisplayStateName, StateName>>
@@ -2184,6 +2186,18 @@ export function resolveCatalogNode(
    * its list: a row per page (`id` = `label` = the number). The Pagination is the nearest ancestor
    * with `pagesOf`.
    */
+  /**
+   * ADR-335 Phase 1 — a connected Pagination's page as its list has it (`_page` · `_pageCount` — the
+   * running Preview's `rows.pages`): the public Pagination reads it for its slots (step buttons'
+   * disabled · presses). Not connected · no pages (the Builder): nothing.
+   */
+  const writePaginationPage = (pager: NodeEntry, props: Props) => {
+    if (!pager.pagesOf) return;
+    const pages = rows?.pages?.(pager.pagesOf, pager.id);
+    if (!pages) return;
+    props._page = pages.page;
+    if (pages.count !== undefined) props._pageCount = pages.count;
+  };
   const paginationRows = (id: string): CatalogBoundRow[] | undefined => {
     let inSelect = false;
     for (
@@ -3640,6 +3654,23 @@ export function resolveCatalogNode(
         } else if (props.id === "last") props.label = String(pages.count ?? "");
       }
     }
+    // ADR-335 Phase 1 — a connected Pagination's page as its list has it (the Pagination's `page` ·
+    // `count`, the running Preview's), and each button of a page its slot of the Pagination's
+    // `ButtonContext` — `page-<key>` (the page number, `first`, `last`), wherever it sits in the
+    // Pagination (its number group or its navigation frame). Not connected · no pages (the Builder):
+    // neither — the slot-less buttons stay as they are.
+    if (ownedType === "Pagination") writePaginationPage(node, props);
+    if (ownedType === "ActionButton") {
+      const pager = pagerOf(graph.ownerOf(node.id));
+      const key = ownedRow && ownedRowing?.rowStart ? ownedRow.key : props.id;
+      if (
+        pager &&
+        rows?.pages?.(pager.pagesOf!, pager.id) &&
+        typeof key === "string" &&
+        (key === "first" || key === "last" || /^\d+$/.test(key))
+      )
+        props[CATALOG_PAGINATION_SLOT_PROP] = `page-${key}`;
+    }
     if (ownedRow) {
       // ADR-310 Phase 4: a Cell that shows one field (`{status}`) shows it as a Table's data cell
       // does (`classifyTableCellDisplay` — a list joined, the rest counted).
@@ -3909,6 +3940,10 @@ export function resolveCatalogNode(
               // (ADR-315 Phase 5 — a group row's tree cell mark reaches the Cell's root.)
               ...(props[CATALOG_TREE_CELL_PROP] !== undefined
                 ? [CATALOG_TREE_CELL_PROP]
+                : []),
+              // (ADR-335 — a connected Pagination's page button's slot reaches its root.)
+              ...(props[CATALOG_PAGINATION_SLOT_PROP] !== undefined
+                ? [CATALOG_PAGINATION_SLOT_PROP]
                 : []),
               // (An icons-only Pagination step button's word as its name · its 「Rows per page」
               //  Select's value — 2026-11-19.)
@@ -4955,9 +4990,14 @@ export function resolveCatalogNode(
           // (ADR-326 — the resolver's own marks: a bound Cascader item's level key · unread branch.)
           CASCADER_ROW_MARKS.includes(key) ||
           // (S2 `isDateUnavailable` from data — the dates the instance's binding names.)
-          key === CATALOG_UNAVAILABLE_DATA_PROP
+          key === CATALOG_UNAVAILABLE_DATA_PROP ||
+          // (ADR-335 — the resolver's own mark: a connected Pagination's page button's slot.)
+          key === CATALOG_PAGINATION_SLOT_PROP
         )
           props[key] = value;
+    // (ADR-335 — a placed Pagination's root: its instance's page.)
+    if (root && ruleDefinitionOf(template.definitionId).name === "Pagination")
+      writePaginationPage(owner, props);
     // The template node's px size, then the instance's (as visual · layout: the instance wins —
     // 2026-11-11, the root's spread first let a user component's template width beat it).
     const sizing: Record<string, number | null> = {};

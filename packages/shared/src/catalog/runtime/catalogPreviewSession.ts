@@ -5728,7 +5728,19 @@ export class CatalogPreviewSession {
       (unit.page - 1) * size,
       slices,
     );
-    if (rows) unit.total = rows.total ?? (unit.page - 1) * size + rows.length;
+    if (rows) {
+      const total = rows.total ?? (unit.page - 1) * size + rows.length;
+      // (ADR-335 — its count changed: a Pagination that read it before the list did (above the
+      //  list in the page) · a data edit — its Paginations resolve again, after this read.)
+      const paginations = this.paginationsOf.get(ownerId);
+      if (unit.total !== total && paginations?.size)
+        queueMicrotask(() => {
+          const errors = this.currentRoot?.refreshNodes(new Set(paginations));
+          if (errors?.length)
+            console.error("[CatalogPreview] page:", ...errors);
+        });
+      unit.total = total;
+    }
     return rows ? Object.assign(rows, { loadingState: "idle" as const }) : rows;
   }
   /**

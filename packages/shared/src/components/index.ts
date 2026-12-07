@@ -81,7 +81,8 @@ export { Tabs, Tab, TabList, TabPanel, Collection } from "./Tabs";
 export { Link } from "./Link";
 export { Breadcrumb } from "./Breadcrumb";
 export { Breadcrumbs } from "./Breadcrumbs";
-export { Pagination } from "./Pagination";
+export { Pagination, PaginationContext } from "./Pagination";
+export type { PaginationProps } from "./Pagination";
 
 // Layout Components
 export { Group } from "./Group";

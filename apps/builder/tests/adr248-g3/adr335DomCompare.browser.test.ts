@@ -31,11 +31,22 @@ import { initCanvasKit } from "@/builder/workspace/canvas/skia/initCanvasKit";
 import { loadBuiltinFontsToSkia } from "@/builder/fonts/loadCustomFontsToSkia";
 import { buildCodeCatalogLibrary } from "../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
 import { CatalogGraph } from "../../../../packages/shared/src/catalog/document/graph";
-import { setFields } from "../../../../packages/shared/src/catalog/commands";
+import {
+  insertNodes,
+  moveNodes,
+  setFields,
+} from "../../../../packages/shared/src/catalog/commands";
+import {
+  catalogPaginationPages,
+  setPagination,
+} from "../../../../packages/shared/src/catalog/commands/rowDisplay";
+import { catalogPaletteDefinitionId } from "@/builder/catalogRuntime/paletteInsert";
+import type { NewId } from "../../../../packages/shared/src/catalog/commands/materialize";
 import type {
   CatalogDocument,
   CatalogLibrary,
   NodeEntry,
+  NodeId,
 } from "../../../../packages/shared/src/catalog/document/types";
 
 const PAGE = { width: 1440, height: 900 };
@@ -50,8 +61,18 @@ type Spec = {
   definitionId: string;
   props?: Record<string, unknown>;
   children?: Spec[];
+  /** Entry fields beside the props (a Pagination's `pagesOf`). */
+  entry?: Record<string, unknown>;
 };
-type Fixture = { key: string; tree: Spec };
+/** A paged list's page as the running Preview gives it (`rows.pages`) — absent = not connected. */
+type Pages = { count?: number; page: number; size?: number };
+type Fixture = {
+  key: string;
+  tree: Spec;
+  pages?: Pages;
+  /** Commands run on the root before the draw (ids from a counter — the DOM carries them). */
+  prepare?: (root: CatalogCompositionRoot, newId: NewId) => void;
+};
 
 function documentFor(tree: Spec): CatalogDocument {
   const projectId = "project:project:adr335-dom";
@@ -73,6 +94,7 @@ function documentFor(tree: Spec): CatalogDocument {
       visual: {},
       sizing: {},
       descendantOverrides: [],
+      ...spec.entry,
     } as NodeEntry;
     return spec.id;
   };
@@ -99,6 +121,8 @@ function documentFor(tree: Spec): CatalogDocument {
         kind: "project",
         id: projectId,
         name: "adr335",
+        // (The site's language — unset, the library's texts follow `navigator.language`.)
+        site: { lang: "en" },
         pageIds: [pageId],
         definitionIds: [],
         overrideIds: [],
@@ -207,9 +231,217 @@ const NAV: Fixture[] = [
   ]),
 ];
 
-const FAMILIES: Record<string, { root: string; fixtures: Fixture[] }> = {
+// ── Pagination (breakdown §6: first · last page · one page · gaps · 「Rows per page」 leading · not
+//    connected · controls · a Pagination paging a list — its pages as the running Preview gives them).
+//    Placed as the palette places it (`insertNodes` owns its slot contents) and connected with
+//    `setPagination` (its first number repeats per page) — a raw entry would draw the sample. ──
+const LIST = "project:node:paged-list" as NodeId;
+const PAGINATION_ID = "project:node:pagination" as NodeId;
+/** Its number group and the navigation frame around it (owned nodes once placed). */
+function paginationParts(root: CatalogCompositionRoot) {
+  const graph = root.runtime.graph;
+  const group = catalogPaginationPages(graph as never, PAGINATION_ID)!;
+  const frame = graph.ownerOf(group) as NodeId;
+  const buttonOf = (key: string) =>
+    (graph.getEntry(group) as NodeEntry).children.find((id) => {
+      const entry = graph.getEntry(id as NodeId) as NodeEntry;
+      const value = entry.props.id;
+      return value?.kind === "set" && value.value === key;
+    }) as NodeId;
+  return { group, frame, buttonOf };
+}
+const actionButton = (id: string, key: string, label: string): NodeEntry =>
+  ({
+    kind: "node",
+    id,
+    definitionId: "lib:definition:origin-component-actionbutton",
+    children: [],
+    props: { id: set(key), label: set(label), isQuiet: set(true) },
+    visual: {},
+    sizing: {},
+    descendantOverrides: [],
+  }) as unknown as NodeEntry;
+type Edit = (root: CatalogCompositionRoot, newId: NewId) => void;
+// (Inside it: a slot-less Button in its navigation frame — the default slot keeps it as it is.)
+const plainButton: Edit = (root, newId) =>
+  root.execute(
+    insertNodes({
+      parent: { kind: "node", id: paginationParts(root).frame },
+      entries: [
+        {
+          kind: "node",
+          id: "project:node:plain-button",
+          definitionId: catalogPaletteDefinitionId(code, "Button"),
+          children: [],
+          props: { label: set("Help") },
+          visual: {},
+          sizing: {},
+          descendantOverrides: [],
+        } as unknown as NodeEntry,
+      ],
+      rootIds: ["project:node:plain-button" as NodeId],
+      newId,
+    }),
+  );
+// (An ActionButton in its number group whose key is no page — no slot of its table.)
+const otherKey: Edit = (root, newId) =>
+  root.execute(
+    insertNodes({
+      parent: { kind: "node", id: paginationParts(root).group },
+      entries: [actionButton("project:node:other-key", "more", "More")],
+      rootIds: ["project:node:other-key" as NodeId],
+      newId,
+    }),
+  );
+// (A page button moved out of its number group into the navigation frame.)
+const movedOut =
+  (key: string): Edit =>
+  (root, newId) => {
+    const parts = paginationParts(root);
+    root.execute(
+      moveNodes({
+        ids: [parts.buttonOf(key)],
+        parent: { kind: "node", id: parts.frame },
+        newId,
+      }),
+    );
+  };
+const pagination = (
+  key: string,
+  props: Record<string, unknown>,
+  pages?: Pages,
+  edit?: Edit,
+): Fixture => ({
+  key,
+  tree: { id: LIST, definitionId: "lib:definition:type-frame" },
+  pages,
+  prepare: (root, newId) => {
+    root.execute(
+      insertNodes({
+        parent: { kind: "node", id: BODY as NodeId },
+        entries: [
+          {
+            kind: "node",
+            id: PAGINATION_ID,
+            definitionId: "lib:definition:origin-component-pagination",
+            children: [],
+            props: Object.fromEntries(
+              Object.entries(props).map(([name, value]) => [name, set(value)]),
+            ),
+            visual: {},
+            sizing: {},
+            descendantOverrides: [],
+          } as unknown as NodeEntry,
+        ],
+        rootIds: [PAGINATION_ID],
+        newId,
+      }),
+    );
+    if (pages) root.execute(setPagination(PAGINATION_ID, LIST));
+    edit?.(root, newId);
+  },
+});
+const PAGINATION: Fixture[] = [
+  pagination("unconnected", {}),
+  pagination("unconnected-simple", { controls: "simple" }),
+  pagination("unconnected-icons-only", { controls: "iconsOnly" }),
+  pagination("unconnected-rows-per-page", { showRowsPerPage: true }),
+  pagination("unconnected-size-S", { size: "S" }),
+  pagination("page-1-of-10", {}, { page: 1, count: 10, size: 10 }),
+  pagination("page-5-of-10", {}, { page: 5, count: 10, size: 10 }),
+  pagination("page-10-of-10", {}, { page: 10, count: 10, size: 10 }),
+  pagination("page-1-of-1", {}, { page: 1, count: 1, size: 10 }),
+  pagination("page-1-of-0", {}, { page: 1, count: 0, size: 10 }),
+  pagination("page-3-of-4", {}, { page: 3, count: 4, size: 10 }),
+  pagination("count-unknown", {}, { page: 2, size: 10 }),
+  pagination(
+    "rows-per-page-20",
+    { showRowsPerPage: true },
+    { page: 2, count: 13, size: 20 },
+  ),
+  pagination("range-5", { pageRange: 5 }, { page: 6, count: 20, size: 10 }),
+  pagination("simple-connected", { controls: "simple" }, { page: 4, count: 9 }),
+  pagination(
+    "icons-only-connected",
+    { controls: "iconsOnly" },
+    { page: 4, count: 9 },
+  ),
+  pagination("unconnected-plain-button", {}, undefined, plainButton),
+  pagination(
+    "connected-plain-button",
+    {},
+    { page: 2, count: 5, size: 10 },
+    plainButton,
+  ),
+  pagination("unconnected-other-key", {}, undefined, otherKey),
+  pagination(
+    "connected-other-key",
+    {},
+    { page: 2, count: 5, size: 10 },
+    otherKey,
+  ),
+  pagination("unconnected-moved-out", {}, undefined, movedOut("2")),
+  pagination(
+    "connected-last-moved-out",
+    {},
+    { page: 2, count: 9, size: 10 },
+    movedOut("last"),
+  ),
+];
+
+/**
+ * Pagination's changes from the move (breakdown §5 · completeness table): its buttons write the
+ * `slot` they take from its `ButtonContext` (RAC `Button` writes `slot` — allowed), and a step the
+ * page allows not is disabled (required: the baseline's step button gets RAC's disabled marks).
+ */
+const PAGINATION_DISABLED: Readonly<Record<string, readonly string[]>> = {
+  "page-1-of-10": ["Previous"],
+  "page-10-of-10": ["Next"],
+  "page-1-of-1": ["Previous", "Next"],
+  "page-1-of-0": ["Previous", "Next"],
+};
+function paginationExpected(key: string, before: string): string {
+  const template = document.createElement("template");
+  template.innerHTML = before;
+  for (const word of PAGINATION_DISABLED[key] ?? []) {
+    const button = [...template.content.querySelectorAll("button")].find(
+      (element) => element.textContent?.trim() === word,
+    );
+    if (!button) throw new Error(`${key}: no ${word} button in the baseline`);
+    button.removeAttribute("tabindex");
+    button.setAttribute("disabled", "");
+    button.setAttribute("data-disabled", "true");
+  }
+  return template.innerHTML;
+}
+function withoutButtonSlots(html: string): string {
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  // (The buttons' only — an Icon's own `slot="icon"` stays compared.)
+  for (const element of template.content.querySelectorAll("button[slot]"))
+    element.removeAttribute("slot");
+  return template.innerHTML;
+}
+
+const FAMILIES: Record<
+  string,
+  {
+    root: string;
+    fixtures: Fixture[];
+    /** The move's allowed · required changes: (fixture, before, now) → [expected, now]. */
+    change?: (key: string, before: string, now: string) => [string, string];
+  }
+> = {
   timeline: { root: "Timeline", fixtures: TIMELINE },
   nav: { root: "Nav", fixtures: NAV },
+  pagination: {
+    root: "Pagination",
+    fixtures: PAGINATION,
+    change: (key, before, now) => [
+      paginationExpected(key, before),
+      withoutButtonSlots(now),
+    ],
+  },
 };
 
 beforeAll(async () => {
@@ -255,6 +487,19 @@ async function domOf(fixture: Fixture, rootType: string): Promise<string> {
     undefined,
     catalogTextMeasure,
     LOCALE,
+    fixture.pages
+      ? {
+          // (The running Preview's page of the list — the Builder passes none.)
+          rows: Object.assign(() => undefined, {
+            pages: () => fixture.pages,
+          }) as never,
+        }
+      : {},
+  );
+  let counter = 0;
+  fixture.prepare?.(
+    root,
+    ((kind: string) => `project:${kind}:adr335-${++counter}`) as NewId,
   );
   const rootInput = [...root.canvasInputs.values()].find(
     (input) => input.parentId === "catalog:root",
@@ -285,7 +530,7 @@ async function domOf(fixture: Fixture, rootType: string): Promise<string> {
 }
 
 describe("ADR-335 변경 전 · 후 DOM 대조", () => {
-  for (const [family, { root, fixtures }] of Object.entries(FAMILIES)) {
+  for (const [family, { root, fixtures, change }] of Object.entries(FAMILIES)) {
     it(`${family} — DOM 이 변경 전과 같다 (data-rac 만 허용)`, async () => {
       const now: Record<string, string> = {};
       for (const fixture of fixtures)
@@ -308,15 +553,57 @@ describe("ADR-335 변경 전 · 후 DOM 대조", () => {
         before,
         `no baseline ${file} — on the commit before the move, copy test-results/adr335-dom-${family}.json`,
       ).toBeDefined();
-      for (const fixture of fixtures)
-        expect(normalize(now[fixture.key]!), fixture.key).toBe(
-          normalize(before![fixture.key]!),
-        );
+      for (const fixture of fixtures) {
+        const [expected, actual] = change
+          ? change(fixture.key, before![fixture.key]!, now[fixture.key]!)
+          : [before![fixture.key]!, now[fixture.key]!];
+        expect(normalize(actual), fixture.key).toBe(normalize(expected));
+      }
       // (Every fixture drew its root.)
       for (const fixture of fixtures)
         expect(now[fixture.key], fixture.key).not.toBe("<none>");
     });
   }
+
+  // (Pagination's buttons take their slots: the step buttons `previous` · `next`, a page button
+  //  `page-<n>` · `page-first` · `page-last` wherever it sits — in its number group or moved out to
+  //  its frame — and only while it pages a list; a key no page is keeps the default slot.)
+  it("pagination — each button's slot", async () => {
+    const now: Record<string, string> = JSON.parse(
+      await commands.readFile("test-results/adr335-dom-pagination.json"),
+    );
+    const slots = (key: string) => {
+      const template = document.createElement("template");
+      template.innerHTML = now[key]!;
+      return [...template.content.querySelectorAll("button")].map(
+        (button) =>
+          `${button.textContent?.trim()}:${button.getAttribute("slot") ?? "-"}`,
+      );
+    };
+    expect(slots("unconnected")).toEqual([
+      "Previous:previous",
+      "1:-",
+      "2:-",
+      "3:-",
+      "10:-",
+      "Next:next",
+    ]);
+    expect(slots("page-5-of-10")).toEqual([
+      "Previous:previous",
+      "1:page-first",
+      "3:page-3",
+      "4:page-4",
+      "5:page-5",
+      "6:page-6",
+      "7:page-7",
+      "10:page-last",
+      "Next:next",
+    ]);
+    expect(slots("connected-other-key")).toContain("More:-");
+    expect(slots("connected-plain-button")).toContain("Help:-");
+    expect(slots("connected-last-moved-out")).toContain("9:page-last");
+    expect(slots("count-unknown")).toEqual(["Previous:previous", "Next:next"]);
+  });
 
   // (A mounted list, one item's record written after the first draw: the item re-renders alone —
   //  its status · marker must follow its record, not the list's first draw.)

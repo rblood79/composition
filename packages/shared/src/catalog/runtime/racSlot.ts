@@ -138,6 +138,9 @@ const S2_SLOT_PROVIDERS: Readonly<
     Heading: { slots: GANTT_SLOT_NAMES.Heading, hasDefault: true },
     Select: { slots: GANTT_SLOT_NAMES.Select, hasDefault: true },
   },
+  // ADR-335: a Pagination gives its step buttons their press · disabled (its number buttons take
+  // `page-<key>` slots the runtime writes — not authored, so not offered here).
+  Pagination: { Button: { slots: ["previous", "next"], hasDefault: true } },
   AvatarGroup: { Avatar: { plain: true } },
   ButtonGroup: { Button: { plain: true }, Link: { plain: true } },
 };
