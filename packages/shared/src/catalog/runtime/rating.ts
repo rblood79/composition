@@ -1,5 +1,19 @@
 import { RATING_STAR_COUNT } from "../rule/rating";
 
+// (ADR-335 — the public Rating (`components/Rating.tsx`) draws its stars from the same pure model the
+//  Canvas reads; it imports this file only (breakdown §3.1 — no rule · record · graph).)
+export {
+  catalogRatingBox,
+  catalogRatingSize,
+  catalogRatingStarColor,
+  catalogRatingStarFills,
+  catalogRatingStarPaths,
+  catalogRatingTrack,
+  RATING_STAR_COUNT,
+  type RatingSize,
+  type RatingStarFill,
+} from "../rule/rating";
+
 /**
  * ADR-321 Decision 8 — a Rating's effective value (the one number the stars · the form value · the
  * named state · the announced value use). Input mode: clamped to 0 ~ the star count and rounded to a

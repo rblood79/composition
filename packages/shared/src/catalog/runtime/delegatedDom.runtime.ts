@@ -81,16 +81,9 @@ import {
   cascaderValueKeys,
   cascaderTableMemo,
 } from "./cascader";
-import {
-  catalogRatingBox,
-  catalogRatingSize,
-  catalogRatingStarColor,
-  catalogRatingStarFills,
-  catalogRatingStarPaths,
-  catalogRatingTrack,
-  RATING_STAR_COUNT,
-} from "../rule/rating";
+import { catalogRatingSize } from "../rule/rating";
 import { catalogRatingValue } from "./rating";
+import { Rating } from "../../components/Rating";
 import { type StepListPatch } from "./stepListState";
 
 import {
@@ -1067,18 +1060,6 @@ const EventCalendarView = lazy(() =>
   })),
 );
 
-/** ADR-321 Phase 5 — a running Rating's RAC Slider · Meter (a lazy chunk). */
-const CatalogRatingDom = lazy(() => import("./rating.components"));
-/** (The element `withRuntime` gives the rules' · named states' handlers — they reach the Slider.) */
-const CatalogRatingHost = ({
-  fallback,
-  ...props
-}: { fallback: ReactNode } & Record<string, unknown>) =>
-  createElement(
-    Suspense,
-    { fallback },
-    createElement(CatalogRatingDom, props as never),
-  );
 /** ADR-320 — the filter bar's · its chip's DOM (a lazy chunk — one import for both). */
 const loadFilterBarDom = () => import("./filterBar.components");
 const CatalogFilterBarDom = lazy(() =>
@@ -4518,9 +4499,9 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
       );
     },
   },
-  // ADR-321 Phase 4 · 5: a Rating's five stars (S2 Star · StarFilled — `rule/rating.ts`), filled to its
-  //  effective value (`catalogRatingValue` — the running value, else the start). The RAC Slider ·
-  //  Meter around them is a lazy chunk; until it loads the stars stand in a plain box.
+  // ADR-321 Phase 4 · 5 · ADR-335: a Rating (`components/Rating.tsx` — its stars, its RAC Slider ·
+  //  Meter): the running value is its controlled state (`catalogRatingValue` — the running value, else
+  //  the start), the rules' · named states' handlers reach its `onChange` (`withRuntime`).
   rating: {
     render: (input) => {
       const props = {
@@ -4528,62 +4509,24 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
         ...input.node.derivedProps,
       } as Record<string, unknown>;
       const readOnly = props.isReadOnly === true;
-      const size = catalogRatingSize(props.size);
-      const { star } = catalogRatingBox(size);
-      const paths = catalogRatingStarPaths();
       const value = catalogRatingValue(runtimeState(input, "value"), readOnly);
-      const color = tokenToCSSVar(
-        catalogRatingStarColor({
-          emphasized: props.isEmphasized === true,
-          disabled: props.isDisabled === true,
-        }),
-      );
-      const svg = (d: string, className: string) =>
-        createElement(
-          "svg",
-          {
-            viewBox: "0 0 20 20",
-            width: star,
-            height: star,
-            fill: "currentColor",
-            fillRule: "evenodd",
-            className,
-          },
-          createElement("path", { d }),
-        );
-      const stars = catalogRatingStarFills(value).map((fill, index) =>
-        createElement(
-          "span",
-          {
-            key: index,
-            className: "rating-star",
-            "data-fill": fill,
-            style: { width: star, height: star, color },
-          },
-          svg(paths.outline, "rating-star-outline"),
-          svg(paths.filled, "rating-star-filled"),
-        ),
-      );
       const { key, ...root } = {
         ...marker(input),
         ...chrome(input, "Rating"),
         style: input.style,
       };
-      return createElement(CatalogRatingHost, {
+      return createElement(Rating, {
+        ...root,
         key: stateKey(input, `${key}:${value}`),
-        fallback: createElement("div", root, ...stars),
-        root,
-        readOnly,
-        state: controlled(input, VALUE, value, (next) =>
+        ...controlled(input, VALUE, value, (next) =>
           catalogRatingValue(next, false),
         ),
-        value,
-        count: RATING_STAR_COUNT,
+        isReadOnly: readOnly,
+        isDisabled: props.isDisabled === true,
+        isEmphasized: props.isEmphasized === true,
+        size: catalogRatingSize(props.size),
         label: str(props.label).trim(),
         name: opt(props.name),
-        isDisabled: props.isDisabled === true ? true : undefined,
-        track: catalogRatingTrack(size),
-        stars,
       });
     },
   },

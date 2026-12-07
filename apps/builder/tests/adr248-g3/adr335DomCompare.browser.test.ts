@@ -389,6 +389,69 @@ const PAGINATION: Fixture[] = [
   ),
 ];
 
+// ── Rating (breakdown §6: 입력 · 표시 전용 (0.5 단위) · disabled · read-only · 값 0 — and the
+//    rounding, the size · emphasis paint, the name · form name, a controlled value) ──
+const rating = (key: string, props: Record<string, unknown>): Fixture => ({
+  key,
+  tree: {
+    id: "project:node:rating",
+    definitionId: "lib:definition:type-Rating",
+    props,
+  },
+});
+const RATING: Fixture[] = [
+  rating("input-unset", {}),
+  rating("input-0", { defaultValue: 0 }),
+  rating("input-3", { defaultValue: 3 }),
+  rating("input-2.5-rounds", { defaultValue: 2.5 }),
+  rating("input-over", { defaultValue: 7 }),
+  rating("input-controlled-4", { value: 4 }),
+  rating("input-label-name", {
+    label: "Quality",
+    name: "quality",
+    defaultValue: 1,
+  }),
+  rating("input-S-emphasized", {
+    size: "S",
+    isEmphasized: true,
+    defaultValue: 4,
+  }),
+  rating("input-disabled", { isDisabled: true, defaultValue: 2 }),
+  rating("read-only-0", { isReadOnly: true, defaultValue: 0 }),
+  rating("read-only-3.5", { isReadOnly: true, defaultValue: 3.5 }),
+  rating("read-only-2.3-halves", { isReadOnly: true, defaultValue: 2.3 }),
+  rating("read-only-label", {
+    isReadOnly: true,
+    label: "Score",
+    defaultValue: 5,
+  }),
+  rating("read-only-disabled", {
+    isReadOnly: true,
+    isDisabled: true,
+    defaultValue: 1.5,
+  }),
+];
+
+/**
+ * Rating's changes from the move: its stars leave the accessibility tree (required — 사용자 결정
+ * 7(c), the completeness table's 「별 img 5 개」) and RAC's generated ids (`react-aria-_r_…` —
+ * React `useId`, numbered by the calls before it in the run) are compared by their order.
+ */
+function ratingExpected(before: string): string {
+  const template = document.createElement("template");
+  template.innerHTML = before;
+  for (const star of template.content.querySelectorAll(".rating-star"))
+    star.setAttribute("aria-hidden", "true");
+  return withRacIdsInOrder(template.innerHTML);
+}
+function withRacIdsInOrder(html: string): string {
+  const ids = new Map<string, string>();
+  return html.replace(/react-aria-_r_[0-9a-z]+_/g, (id) => {
+    if (!ids.has(id)) ids.set(id, `react-aria-id${ids.size}`);
+    return ids.get(id)!;
+  });
+}
+
 /**
  * Pagination's changes from the move (breakdown §5 · completeness table): its buttons write the
  * `slot` they take from its `ButtonContext` (RAC `Button` writes `slot` — allowed), and a step the
@@ -440,6 +503,15 @@ const FAMILIES: Record<
     change: (key, before, now) => [
       paginationExpected(key, before),
       withoutButtonSlots(now),
+    ],
+  },
+  // (Last: RAC's generated ids count the useId calls before — the families above keep theirs.)
+  rating: {
+    root: "Rating",
+    fixtures: RATING,
+    change: (_key, before, now) => [
+      ratingExpected(before),
+      withRacIdsInOrder(now),
     ],
   },
 };

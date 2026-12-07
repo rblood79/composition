@@ -7,6 +7,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [ADR-335 Phase 1 진행 — Rating 을 RAC 모양 컴포넌트로] - 2026-12-07
+
+### Changed
+
+- **Rating 이 `components/Rating.tsx` 의 컴포넌트로 그려진다**: `Rating` · `RatingContext` · `useRatingState` (값 — 유효값 함수 `catalogRatingValue` 하나, 제어 · 비제어) · `useRating` (이름 · 표시 전용의 읽히는 값) · `useRenderProps` (기본 class `react-aria-Rating`). 실행 중 RAC `Slider` · `Meter` 는 전처럼 lazy chunk 이고, 별 다섯은 Rating 이 그린다. Code 보기로 가져다 쓴 `<Rating defaultValue>` 는 혼자서 값을 바꾸고 별이 따라간다. Preview · Publish 의 DOM 은 별의 `aria-hidden` 말고 그대로다 (변경 전 · 후 대조 14 입력).
+
+### Fixed
+
+- **Rating 의 별이 접근성 트리에 이름 없는 그림 다섯으로 나오지 않는다** — 별은 장식이고 값은 Slider (입력) · Meter (표시 전용 — 「3.5 of 5 stars」 · 「5점 만점에 3.5점」) 가 말한다.
+
 ## [ADR-335 Phase 1 진행 — Pagination 을 RAC 모양 컴포넌트로 (contract 100)] - 2026-12-07
 
 ### Changed

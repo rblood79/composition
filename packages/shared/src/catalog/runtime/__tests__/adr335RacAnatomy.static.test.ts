@@ -93,7 +93,6 @@ const FAMILIES: Readonly<Record<string, Family>> = {
 
 /** Not moved yet (본문 R6 — shrinks only; Phase 1 ~ 3 take them off). */
 const REMAINING: readonly string[] = [
-  "Rating",
   "StepList",
   "Resizable",
   "Icon",
@@ -110,7 +109,7 @@ const REMAINING: readonly string[] = [
   "Chart",
 ];
 /** The size `REMAINING` had at its last commit (it may only go down). */
-const REMAINING_CEILING = 15;
+const REMAINING_CEILING = 14;
 
 /** Not a target: the builder's layout box (ADR-130 — no binding, no component). */
 const EXCLUDED = new Set(["frame"]);
@@ -122,6 +121,8 @@ const EXCLUDED = new Set(["frame"]);
  */
 const ALLOWED_CATALOG_IMPORTS = new Set([
   "../catalog/runtime/timeline.components",
+  // (Rating's running RAC Slider · Meter — the lazy chunk it was.)
+  "../catalog/runtime/rating.components",
   "../catalog/runtime/localizedStrings",
   // (Pagination's page window — the pure function the catalog's number rows read too.)
   "../catalog/document/pageWindow",
