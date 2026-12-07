@@ -21,7 +21,6 @@ import {
   useContext,
   useMemo,
   useState,
-  type HTMLAttributes,
   type ReactNode,
   type Ref,
 } from "react";
@@ -45,6 +44,7 @@ import {
   type EventCalendarScene,
 } from "../catalog/runtime/eventCalendarScene";
 import { useCatalogLocalized } from "../catalog/runtime/localizedStrings";
+import { dropOwnProps, type RacDomAttributes } from "./racDomElement";
 
 // (ADR-335 Decision 8 — the Code view imports the parts an EventCalendar origin places from this
 //  file, S2 `exports/<Component>.ts` style — `codeViewFileExports`: the header's buttons · title ·
@@ -59,11 +59,6 @@ export { Popover } from "./Popover";
 export { ToggleButton } from "./ToggleButton";
 export { ToggleButtonGroup } from "./ToggleButtonGroup";
 export { OverlayArrow } from "react-aria-components/Popover";
-
-type DomAttributes<T extends HTMLElement> = Omit<
-  HTMLAttributes<T>,
-  "className" | "style" | "children" | "slot" | "role"
->;
 
 /** The header's names (the calendar's own — its Buttons carry an icon, no text). */
 const words = {
@@ -96,7 +91,7 @@ export interface EventCalendarProps
   extends
     RenderProps<EventCalendarRenderProps, "div">,
     SlotProps,
-    DomAttributes<HTMLDivElement> {
+    RacDomAttributes<HTMLDivElement, "role"> {
   /**
    * The calendar's model (`eventCalendarScene` — its period, view, days and events). The catalog
    * gives it; without one the calendar reads its own props below.
@@ -187,17 +182,23 @@ export function useEventCalendarState(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [given, locale, day, view, ...CALENDAR_PROPS.map((name) => props[name])]);
   const scene = (given ?? own)!;
-  return {
-    scene,
-    view: scene.view,
-    isReadOnly: props.isReadOnly === true,
-    step: (direction) => eventCalendarSceneStep(scene, direction),
-    navigate: (next) => (props.onNavigate ?? setDay)(next),
-    selectView: (next) => {
-      if (!given) setView(next);
-      props.onViewChange?.(next);
-    },
-  };
+  const isReadOnly = props.isReadOnly === true;
+  const { onNavigate, onViewChange } = props;
+  // (One value while what it reads stays — the parts under the state context do not draw again.)
+  return useMemo<EventCalendarState>(
+    () => ({
+      scene,
+      view: scene.view,
+      isReadOnly,
+      step: (direction) => eventCalendarSceneStep(scene, direction),
+      navigate: (next) => (onNavigate ?? setDay)(next),
+      selectView: (next) => {
+        if (!given) setView(next);
+        onViewChange?.(next);
+      },
+    }),
+    [scene, given, isReadOnly, onNavigate, onViewChange],
+  );
 }
 
 /** The header's slots (RAC Button · Heading · ToggleButtonGroup) and the alert line. */
@@ -207,9 +208,11 @@ export function useEventCalendar(
 ) {
   const text = useCatalogLocalized(words);
   const timeGrid = !!state.scene.timeGrid;
-  return {
-    alertProps: { role: "alert" as const },
-    buttonSlots: {
+  const { onCreate } = props;
+  // (Each slot table keeps its identity while what it reads stays — the header's Buttons and the
+  //  calendar's event Buttons under the Button context do not draw again.)
+  const buttonSlots = useMemo(
+    () => ({
       [DEFAULT_SLOT]: {},
       previous: {
         onPress: () => state.navigate(state.step(-1)),
@@ -220,20 +223,33 @@ export function useEventCalendar(
         "aria-label": timeGrid ? text.nextPeriod : text.next,
       },
       today: { onPress: () => state.navigate(state.step(0)) },
-      create: { onPress: props.onCreate, isDisabled: state.isReadOnly },
-    },
-    headingSlots: {
+      create: { onPress: onCreate, isDisabled: state.isReadOnly },
+    }),
+    [state, text, timeGrid, onCreate],
+  );
+  const headingSlots = useMemo(
+    () => ({
       [DEFAULT_SLOT]: {},
       title: { children: state.scene.title },
-    },
-    viewGroupSlots: {
+    }),
+    [state.scene.title],
+  );
+  const viewGroupSlots = useMemo(
+    () => ({
       [DEFAULT_SLOT]: {},
       view: {
         "aria-label": text.views,
         onSelectionChange: (keys: Iterable<unknown>) =>
           state.selectView(String([...keys][0] ?? "month")),
       },
-    },
+    }),
+    [state, text],
+  );
+  return {
+    alertProps: { role: "alert" as const },
+    buttonSlots,
+    headingSlots,
+    viewGroupSlots,
   };
 }
 
@@ -246,6 +262,15 @@ export function EventCalendar(input: EventCalendarProps): ReactNode {
   const state = useEventCalendarState(props);
   const { alertProps, buttonSlots, headingSlots, viewGroupSlots } =
     useEventCalendar(props, state);
+  const buttonContext = useMemo(() => ({ slots: buttonSlots }), [buttonSlots]);
+  const headingContext = useMemo(
+    () => ({ slots: headingSlots }),
+    [headingSlots],
+  );
+  const viewGroupContext = useMemo(
+    () => ({ slots: viewGroupSlots }),
+    [viewGroupSlots],
+  );
   const {
     scene: _scene,
     isReadOnly: _isReadOnly,
@@ -261,8 +286,7 @@ export function EventCalendar(input: EventCalendarProps): ReactNode {
     ref: _ref,
     ...rest
   } = props;
-  for (const name of CALENDAR_PROPS)
-    delete (rest as Record<string, unknown>)[name];
+  dropOwnProps(rest, CALENDAR_PROPS);
   const renderProps = useRenderProps({
     className,
     style,
@@ -281,11 +305,9 @@ export function EventCalendar(input: EventCalendarProps): ReactNode {
     >
       {errorMessage && <div {...alertProps}>{errorMessage}</div>}
       <I18nProvider locale={state.scene.locale}>
-        <ButtonContext.Provider value={{ slots: buttonSlots }}>
-          <HeadingContext.Provider value={{ slots: headingSlots }}>
-            <ToggleButtonGroupContext.Provider
-              value={{ slots: viewGroupSlots }}
-            >
+        <ButtonContext.Provider value={buttonContext}>
+          <HeadingContext.Provider value={headingContext}>
+            <ToggleButtonGroupContext.Provider value={viewGroupContext}>
               <EventCalendarStateContext.Provider value={state}>
                 {renderProps.children}
               </EventCalendarStateContext.Provider>
@@ -308,7 +330,7 @@ export interface EventCalendarViewProps
   extends
     RenderProps<EventCalendarViewRenderProps, "div">,
     SlotProps,
-    DomAttributes<HTMLDivElement> {
+    RacDomAttributes<HTMLDivElement, "role"> {
   ref?: Ref<HTMLDivElement>;
 }
 

@@ -4,6 +4,10 @@
  * no token): the resolver's derived values (`presence.ts`) and the public `TimelineItem`
  * (`components/Timeline.tsx`) read the same functions.
  */
+/** An ISO day · day and time (· seconds · fraction · offset) — the one grammar both functions read. */
+const ISO_DATE_TIME =
+  /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
+
 /**
  * A date text's machine-readable value (the `time` element's `dateTime`): an ISO day · day and time
  * (· offset) as written, the space between day and time as `T`; undefined for any other text (the
@@ -12,11 +16,7 @@
 export function catalogTimelineDateTime(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
   const text = value.trim().replace(/^(\d{4}-\d{2}-\d{2}) (?=\d)/, "$1T");
-  return /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/.test(
-    text,
-  )
-    ? text
-    : undefined;
+  return ISO_DATE_TIME.test(text) ? text : undefined;
 }
 
 const dateTextFormats = new Map<string, Intl.DateTimeFormat>();
@@ -32,10 +32,7 @@ export function catalogTimelineDateText(
   dateTime: string,
   locale: string | undefined,
 ): string {
-  const [, y, m, d, hh, mm, ss, offset] =
-    /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?(Z|[+-]\d{2}:?\d{2})?)?$/.exec(
-      dateTime,
-    ) ?? [];
+  const [, y, m, d, hh, mm, ss, offset] = ISO_DATE_TIME.exec(dateTime) ?? [];
   if (!y) return dateTime;
   const kind = hh === undefined ? "date" : offset ? "instant" : "wall";
   const key = `${locale ?? ""}\u0000${kind}`;

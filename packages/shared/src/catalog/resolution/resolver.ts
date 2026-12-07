@@ -1557,7 +1557,7 @@ type InstanceRoot = {
   stateRules?: readonly StateRules[];
 };
 /** ADR-335 — a connected Pagination's page button's slot (`page-<key>`), the resolver's mark. */
-export const CATALOG_PAGINATION_SLOT_PROP = "_paginationSlot";
+const CATALOG_PAGINATION_SLOT_PROP = "_paginationSlot";
 /** The state rules a display state resolves (`ResolutionContext.state` of that node). */
 const DISPLAY_PAINT_STATE: Readonly<
   Partial<Record<DisplayStateName, StateName>>

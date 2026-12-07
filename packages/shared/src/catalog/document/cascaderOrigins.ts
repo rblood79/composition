@@ -29,7 +29,7 @@ export const CASCADER_DRILL_BINDING = "cascaderDrill";
 /** ADR-326 §4.4 — the trail's crumb positions (S2 Breadcrumbs draws four at most). */
 export const CASCADER_TRAIL_SLOTS = 4;
 /** The placeholder in Korean (the Cascader's and the Select's origins — S2 Picker's 「선택…」 in our words). */
-export const CASCADER_PLACEHOLDER_KO = "옵션 선택...";
+const CASCADER_PLACEHOLDER_KO = "옵션 선택...";
 
 export const CASCADER_DEFINITIONS: readonly LibraryDefinition[] = [
   {

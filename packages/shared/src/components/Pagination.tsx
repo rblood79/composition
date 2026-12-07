@@ -19,7 +19,6 @@ import {
   createContext,
   createElement,
   useMemo,
-  type HTMLAttributes,
   type ReactNode,
   type Ref,
 } from "react";
@@ -37,7 +36,7 @@ import {
 import type { ComponentSize } from "../types";
 import { catalogPageWindow } from "../catalog/document/pageWindow";
 import { useCatalogLocalized } from "../catalog/runtime/localizedStrings";
-import { racDomElement } from "./racDomElement";
+import { racDomElement, type RacDomAttributes } from "./racDomElement";
 
 // (ADR-335 Decision 8 — the Code view imports the parts a Pagination origin places from this file,
 //  nested origins' too (its 「Rows per page」 Select's), S2 `exports/<Component>.ts` style —
@@ -57,11 +56,6 @@ export { Popover } from "./Popover";
 export { Collection } from "react-aria-components/Collection";
 export { Select, SelectValue } from "react-aria-components/Select";
 
-type DomAttributes = Omit<
-  HTMLAttributes<HTMLElement>,
-  "className" | "style" | "children" | "slot"
->;
-
 /** A step a Pagination's button asks for: a page, or back · forward one. */
 export type PaginationStep = number | "previous" | "next";
 
@@ -73,7 +67,10 @@ export interface PaginationRenderProps {
 }
 
 export interface PaginationProps
-  extends RenderProps<PaginationRenderProps, "nav">, SlotProps, DomAttributes {
+  extends
+    RenderProps<PaginationRenderProps, "nav">,
+    SlotProps,
+    RacDomAttributes<HTMLElement> {
   /** The page shown (1-based). Unset: the Pagination pages nothing — its buttons stay as they are. */
   page?: number;
   /** The page count. Unset: unknown — a list read by cursor steps forward while it has more. */
@@ -208,6 +205,7 @@ export function Pagination(input: PaginationProps): ReactNode {
     { ...rest, onPageChange },
     state,
   );
+  const buttonContext = useMemo(() => ({ slots: buttonSlots }), [buttonSlots]);
   const renderProps = useRenderProps({
     className,
     style,
@@ -228,7 +226,7 @@ export function Pagination(input: PaginationProps): ReactNode {
       ref,
       children: createElement(
         ButtonContext.Provider,
-        { value: { slots: buttonSlots } as never },
+        { value: buttonContext as never },
         renderProps.children,
       ),
     },

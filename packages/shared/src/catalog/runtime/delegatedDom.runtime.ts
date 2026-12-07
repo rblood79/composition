@@ -99,8 +99,7 @@ import {
   cascaderValueKeys,
   cascaderTableMemo,
 } from "./cascader";
-import { catalogRatingSize } from "../rule/rating";
-import { catalogRatingValue } from "./rating";
+import { catalogRatingSize, catalogRatingValue } from "./rating";
 import { Rating } from "../../components/Rating";
 
 import {
@@ -963,15 +962,28 @@ function ButtonGroupMemberContexts({
     ),
   );
 }
-function chrome(input: DelegatedDomInput, type: string) {
+/** The rule's size · variant marks a node's element carries. */
+function chromeData(input: DelegatedDomInput, type: string) {
   const rule = input.root.runtime.graph.library.rules.get(type);
   return {
-    className: `react-aria-${type}`,
     "data-size": str(input.node.props.size ?? rule?.defaultSize ?? "M"),
     "data-variant": str(
       input.node.props.variant ?? rule?.defaultVariant ?? "default",
     ),
   };
+}
+/**
+ * A part's derived values, read by the record id its props carry — as the part renders, so it
+ * re-renders alone when only its record changes (Timeline items · StepList steps).
+ */
+function partDerived(input: DelegatedDomInput, props: object) {
+  const id = (props as { readonly "data-catalog-id"?: unknown })[
+    "data-catalog-id"
+  ];
+  return input.root.domInputs.get(String(id))?.derivedProps;
+}
+function chrome(input: DelegatedDomInput, type: string) {
+  return { className: `react-aria-${type}`, ...chromeData(input, type) };
 }
 
 /**
@@ -4294,9 +4306,8 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
       };
       // (Each step's place by its record id — the step calls it with its props as it renders, as a
       //  Timeline's items: a step re-renders alone when only its record changes.)
-      const records = input.root.domInputs;
       const chromeOf = (step: StepProps): StepChrome => ({
-        derived: records.get(String(step["data-catalog-id"]))?.derivedProps,
+        derived: partDerived(input, step),
         check: (size) =>
           catalogLucideGlyph(STEP_CHECK_ICON, {
             strokeWidth: STEP_CHECK_STROKE,
@@ -4445,18 +4456,15 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
     render: (input) => {
       const { key, ...markerProps } = marker(input);
       const derived = input.node.derivedProps;
-      const { className: _className, ...dataProps } = chrome(input, "Timeline");
+      const dataProps = chromeData(input, "Timeline");
       // (Each item's marker · connector by its record id — the item calls it with its props as it
       //  renders, so the record is read then: an item re-renders alone when only its record
       //  changes, and a lookup filled at the list's render would keep its first status.)
-      const records = input.root.domInputs;
       const items = children(input).filter(
         (child) => !isEmptyStateChild(child, input.root),
       );
       const chromeOf = (item: TimelineItemProps) => {
-        const derived = records.get(
-          String(item["data-catalog-id"]),
-        )?.derivedProps;
+        const derived = partDerived(input, item);
         const drawn = catalogTimelineChromeDom(derived);
         return drawn
           ? {
@@ -4498,10 +4506,7 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
   timelineitem: {
     render: (input) => {
       const { key, ...markerProps } = marker(input);
-      const { className: _className, ...dataProps } = chrome(
-        input,
-        "TimelineItem",
-      );
+      const dataProps = chromeData(input, "TimelineItem");
       return createElement(
         TimelineItem,
         { key, ...markerProps, ...dataProps, style: input.style },
@@ -4972,10 +4977,7 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
     // `goToPage`). Not connected · the Builder: no page — the buttons stay as they are.
     render: (input) => {
       const { key, ...markerProps } = marker(input);
-      const { className: _className, ...dataProps } = chrome(
-        input,
-        "Pagination",
-      );
+      const dataProps = chromeData(input, "Pagination");
       const props = input.node.props;
       const page = typeof props._page === "number" ? props._page : undefined;
       const known =
@@ -5005,7 +5007,7 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
   nav: {
     render: (input) => {
       const { key, ...markerProps } = marker(input);
-      const { className: _className, ...dataProps } = chrome(input, "Nav");
+      const dataProps = chromeData(input, "Nav");
       return createElement(
         Nav,
         {

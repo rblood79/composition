@@ -25,7 +25,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type HTMLAttributes,
   type ReactNode,
   type Ref,
 } from "react";
@@ -47,7 +46,7 @@ import {
 import { useCatalogLocalized } from "../catalog/runtime/localizedStrings";
 import { catalogLucideGlyph } from "../catalog/runtime/lucideGlyph";
 import { CatalogToastShapeContext } from "../catalog/runtime/toastShapeContext";
-import { racDomElement } from "./racDomElement";
+import { racDomElement, type RacDomAttributes } from "./racDomElement";
 import { ToastQueueContext } from "./ToastContext";
 
 // (ADR-335 Decision 8 — the Code view imports the parts a Toast origin places from this file, S2
@@ -171,11 +170,6 @@ export function ToastProvider({
   );
 }
 
-type DomAttributes = Omit<
-  HTMLAttributes<HTMLDivElement>,
-  "className" | "style" | "children" | "slot"
->;
-
 export interface ToastRenderProps {
   /** The toast's S2 variant (`data-variant`). */
   variant: ToastVariant;
@@ -189,7 +183,10 @@ export interface ToastRenderProps {
  * box and its close button closes that toast.
  */
 export interface ToastProps
-  extends RenderProps<ToastRenderProps, "div">, SlotProps, DomAttributes {
+  extends
+    RenderProps<ToastRenderProps, "div">,
+    SlotProps,
+    RacDomAttributes<HTMLDivElement> {
   /** S2 `SpectrumToastValue.variant` — absent = `info` (S2's). */
   variant?: ToastVariant;
   /** The rule's size (`data-size`). */

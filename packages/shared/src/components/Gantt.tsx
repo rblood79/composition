@@ -19,7 +19,6 @@ import {
   useMemo,
   useState,
   useSyncExternalStore,
-  type HTMLAttributes,
   type Key,
   type ReactNode,
   type Ref,
@@ -47,7 +46,11 @@ import {
   timelineDayText,
 } from "../catalog/runtime/tableTimelineDates";
 import { GANTT_SLOT_NAMES } from "./ganttSlotNames";
-import { racDomElement } from "./racDomElement";
+import {
+  dropOwnProps,
+  racDomElement,
+  type RacDomAttributes,
+} from "./racDomElement";
 
 // (ADR-335 Decision 8 — the Code view imports the parts a Gantt origin places from this file, S2
 //  `exports/<Component>.ts` style — `codeViewFileExports`: its toolbar, calendar header, Table and
@@ -91,11 +94,6 @@ export {
 export { TextField } from "react-aria-components/TextField";
 export { GANTT_SLOT_NAMES };
 
-type DomAttributes<T extends HTMLElement> = Omit<
-  HTMLAttributes<T>,
-  "className" | "style" | "children" | "slot" | "role"
->;
-
 type GanttScale = (typeof TABLE_TIMELINE_SCALES)[number];
 
 /**
@@ -125,7 +123,7 @@ export interface GanttProps
   extends
     RenderProps<GanttRenderProps, "div">,
     SlotProps,
-    DomAttributes<HTMLDivElement> {
+    RacDomAttributes<HTMLDivElement, "role"> {
   /** The scale the Gantt opens at. */
   defaultScale?: string;
   /** The day the Gantt opens on (ISO). */
@@ -319,8 +317,7 @@ export function Gantt(input: GanttProps): ReactNode {
     ref: _ref,
     ...rest
   } = props;
-  for (const name of GANTT_PROPS)
-    delete (rest as Record<string, unknown>)[name];
+  dropOwnProps(rest, GANTT_PROPS);
   const renderProps = useRenderProps({
     className,
     style,

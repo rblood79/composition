@@ -29,7 +29,6 @@ import {
   useMemo,
   useState,
   type CSSProperties,
-  type HTMLAttributes,
   type ReactElement,
   type ReactNode,
   type Ref,
@@ -57,12 +56,8 @@ import {
   catalogStoreResizablePanels,
   catalogStoredResizablePanels,
 } from "../catalog/runtime/resizableStorage";
-import { racDomElement } from "./racDomElement";
+import { racDomElement, type RacDomAttributes } from "./racDomElement";
 
-type DomAttributes<E> = Omit<
-  HTMLAttributes<E>,
-  "className" | "style" | "children" | "slot" | "id" | "onChange"
->;
 type HandleVariant = "line" | "pill";
 
 // ── ResizablePanelGroup ──
@@ -75,7 +70,7 @@ export interface ResizablePanelGroupProps
   extends
     RenderProps<ResizablePanelGroupRenderProps, "div">,
     SlotProps,
-    DomAttributes<HTMLDivElement> {
+    RacDomAttributes<HTMLDivElement, "id" | "onChange"> {
   id?: string;
   /** Panels side by side (`horizontal`) or stacked. @default "horizontal" */
   orientation?: ResizableOrientation;
@@ -102,7 +97,7 @@ export interface ResizablePanelProps
   extends
     RenderProps<ResizablePanelRenderProps, "div">,
     SlotProps,
-    DomAttributes<HTMLDivElement> {
+    RacDomAttributes<HTMLDivElement, "id" | "onChange"> {
   /** Its element's id (its Handles' `aria-controls`). */
   id?: string;
   /** Its start share of the Group, in % — absent = an equal part of what the others leave. */
@@ -139,7 +134,7 @@ export interface ResizableHandleProps
   extends
     RenderProps<ResizableHandleRenderProps, "div">,
     SlotProps,
-    DomAttributes<HTMLDivElement> {
+    RacDomAttributes<HTMLDivElement, "id" | "onChange"> {
   id?: string;
   /** Its look — else its Group's `handleVariant`. */
   variant?: HandleVariant;
@@ -273,23 +268,39 @@ export function useResizablePanelsState(props: {
       isDisabled: panel.isDisabled === true,
     }));
   }, [inputs, kept, orientation, base]);
-  return {
-    orientation,
-    isDisabled: props.isDisabled === true,
-    handleVariant: props.handleVariant === "pill" ? "pill" : "line",
-    panels,
-    write: (index, patch) => {
-      const key = inputs[index]?.key;
-      if (key === undefined) return;
-      setStore((current) => {
-        const base = current.key === storageKey ? current.kept : {};
-        const next = { ...base, [key]: { ...base[key], ...patch } };
-        if (storage && storageKey !== undefined)
-          catalogStoreResizablePanels(storage, storageKey, next);
-        return { key: storageKey, kept: next };
-      });
-    },
-  };
+  const isDisabled = props.isDisabled === true;
+  const handleVariant: HandleVariant =
+    props.handleVariant === "pill" ? "pill" : "line";
+  // (One value while what it reads stays — the Panels and Handles under the context do not draw
+  //  again.)
+  return useMemo<ResizablePanelsState>(
+    () => ({
+      orientation,
+      isDisabled,
+      handleVariant,
+      panels,
+      write: (index, patch) => {
+        const key = inputs[index]?.key;
+        if (key === undefined) return;
+        setStore((current) => {
+          const base = current.key === storageKey ? current.kept : {};
+          const next = { ...base, [key]: { ...base[key], ...patch } };
+          if (storage && storageKey !== undefined)
+            catalogStoreResizablePanels(storage, storageKey, next);
+          return { key: storageKey, kept: next };
+        });
+      },
+    }),
+    [
+      orientation,
+      isDisabled,
+      handleVariant,
+      panels,
+      inputs,
+      storage,
+      storageKey,
+    ],
+  );
 }
 
 /**
@@ -347,7 +358,8 @@ function useOwnParts(
     "orientation" | "isDisabled" | "handleVariant"
   > & { readonly storageKey?: string },
 ): GroupParts {
-  const placed = placeParts(children);
+  // (Placed once per children — the Panels' props are the state's input, kept while they stay.)
+  const placed = useMemo(() => placeParts(children), [children]);
   const state = useResizablePanelsState({ ...group, panels: placed.panels });
   return placed.panels.length > 0
     ? {

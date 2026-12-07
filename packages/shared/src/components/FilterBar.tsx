@@ -11,12 +11,7 @@
  * scope's write, the field · comparison · condition menus, the value dialog, the builder) is the
  * catalog's lazy chunk (`catalog/runtime/filterBar.components.tsx` — ADR HC4) that draws these.
  */
-import {
-  createContext,
-  type HTMLAttributes,
-  type ReactNode,
-  type Ref,
-} from "react";
+import { createContext, type ReactNode, type Ref } from "react";
 import { ButtonContext } from "react-aria-components/Button";
 import { Group } from "react-aria-components/Group";
 import { useLocale } from "react-aria-components/I18nProvider";
@@ -31,6 +26,7 @@ import {
   type RenderProps,
 } from "react-aria-components/useRenderProps";
 import { catalogFilterWords } from "../catalog/runtime/filterWording";
+import type { RacDomAttributes } from "./racDomElement";
 
 // (ADR-335 Decision 8 — the Code view imports the parts a FilterBar origin places from this file,
 //  S2 `exports/<Component>.ts` style — `codeViewFileExports`: the chips' texts · buttons · avatar ·
@@ -51,11 +47,6 @@ export { Collection } from "react-aria-components/Collection";
 export { Menu, SubmenuTrigger } from "react-aria-components/Menu";
 export { SearchField } from "react-aria-components/SearchField";
 
-type DomAttributes<T extends HTMLElement> = Omit<
-  HTMLAttributes<T>,
-  "className" | "style" | "children" | "slot" | "role"
->;
-
 // ── FilterBar ──────────────────────────────────────────────────────────
 
 export interface FilterBarRenderProps {
@@ -69,7 +60,7 @@ export interface FilterBarProps
   extends
     RenderProps<FilterBarRenderProps, "div">,
     SlotProps,
-    DomAttributes<HTMLDivElement> {
+    RacDomAttributes<HTMLDivElement, "role"> {
   /** Its buttons disabled (RAC's disabled buttons). */
   isDisabled?: boolean;
   /** Shown, not changed. */
@@ -166,7 +157,7 @@ export interface FilterChipProps
   extends
     RenderProps<FilterChipRenderProps, "div">,
     SlotProps,
-    DomAttributes<HTMLDivElement> {
+    RacDomAttributes<HTMLDivElement, "role"> {
   /** The condition said in words (「Name contains Bo」) — the chip's name. */
   label?: string;
   isDisabled?: boolean;

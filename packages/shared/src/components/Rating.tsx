@@ -17,7 +17,6 @@ import {
   lazy,
   Suspense,
   useMemo,
-  type HTMLAttributes,
   type ReactNode,
   type Ref,
 } from "react";
@@ -43,12 +42,8 @@ import {
   catalogRatingValue,
   RATING_STAR_COUNT,
 } from "../catalog/runtime/rating";
-import { racDomElement } from "./racDomElement";
-
-type DomAttributes = Omit<
-  HTMLAttributes<HTMLDivElement>,
-  "className" | "style" | "children" | "slot" | "onChange" | "defaultValue"
->;
+import { catalogLocalized } from "../catalog/runtime/localizedStrings";
+import { racDomElement, type RacDomAttributes } from "./racDomElement";
 
 export interface RatingRenderProps {
   /** The effective value (`catalogRatingValue` — whole stars, half stars when display only). */
@@ -62,7 +57,7 @@ export interface RatingProps
   extends
     Omit<RenderProps<RatingRenderProps, "div">, "children">,
     SlotProps,
-    DomAttributes {
+    RacDomAttributes<HTMLDivElement, "onChange" | "defaultValue"> {
   /** The value (controlled). */
   value?: number;
   /** The start value (uncontrolled). @default 0 */
@@ -132,6 +127,15 @@ const RATING_VALUE_LABEL: Readonly<
   ko: (value, count) => `${count}점 만점에 ${value}점`,
 };
 
+// (One formatter per locale — a Rating draws again on every value change.)
+const numberFormats = new Map<string, Intl.NumberFormat>();
+const numberFormatOf = (locale: string) => {
+  let format = numberFormats.get(locale);
+  if (!format)
+    numberFormats.set(locale, (format = new Intl.NumberFormat(locale)));
+  return format;
+};
+
 /**
  * The Rating's accessible name (its `label`, an authored name, else the site language's default)
  * and the display-only value said as stars, in the locale's digits (3.5 · 3,5).
@@ -141,15 +145,14 @@ export function useRating(
   state: RatingState,
 ): { ratingProps: { "aria-label"?: string }; valueLabel: string } {
   const { locale } = useLocale();
-  const language = locale.split("-")[0]!;
   const name =
     props.label ||
     props["aria-label"] ||
     (props["aria-labelledby"]
       ? undefined
-      : (RATING_NAME[language] ?? RATING_NAME.en!));
-  const valueLabel = (RATING_VALUE_LABEL[language] ?? RATING_VALUE_LABEL.en!)(
-    new Intl.NumberFormat(locale).format(state.value),
+      : catalogLocalized(RATING_NAME, locale));
+  const valueLabel = catalogLocalized(RATING_VALUE_LABEL, locale)(
+    numberFormatOf(locale).format(state.value),
     RATING_STAR_COUNT,
   );
   return { ratingProps: name ? { "aria-label": name } : {}, valueLabel };
@@ -241,13 +244,12 @@ export function Rating(input: RatingProps): ReactNode {
     () => ratingStars(state.value, size, color),
     [state.value, size, color],
   );
+  const dataSize = rest["data-size"] ?? sizeProp;
   const root = {
     ...rest,
     // (The size the rule's size blocks read — a placed Rating's chrome value first; an unset one
     //  (`undefined` · absent) does not hide the `size` prop.)
-    ...((rest["data-size"] ?? sizeProp)
-      ? { "data-size": rest["data-size"] ?? sizeProp }
-      : {}),
+    ...(dataSize ? { "data-size": dataSize } : {}),
     className: renderProps.className,
     style: renderProps.style,
   };
@@ -255,9 +257,8 @@ export function Rating(input: RatingProps): ReactNode {
   //  (`filterDOMProps`); the rest of the declared HTML attributes reach it through `render` — but
   //  `id`, which RAC keeps for the thumb's label link.)
   const { id: _id, ...attributes } = rest;
-  const control = renderProps.render;
   const renderRoot = (domProps: Record<string, unknown>) =>
-    racDomElement("div", { ...attributes, ...domProps }, control);
+    racDomElement("div", { ...attributes, ...domProps }, renderProps.render);
   return createElement(
     Suspense,
     {

@@ -33,7 +33,6 @@ import {
   useRef,
   useState,
   type CSSProperties,
-  type HTMLAttributes,
   type KeyboardEvent,
   type FocusEvent,
   type ReactNode,
@@ -66,17 +65,14 @@ import {
   type StepListStepState,
 } from "../catalog/runtime/stepListState";
 import { Text } from "./Content";
-import { racDomElement } from "./racDomElement";
+import { catalogLocalized } from "../catalog/runtime/localizedStrings";
+import { racDomElement, type RacDomAttributes } from "./racDomElement";
 
 // (ADR-335 Decision 8 — the Code view imports the parts a StepList · Stepper origin places from this
 //  file, S2 `exports/<Component>.ts` style: the steps' Text too — `codeViewFileExports`.)
 export { Text };
 
 type Key = string;
-type DomAttributes<E> = Omit<
-  HTMLAttributes<E>,
-  "className" | "style" | "children" | "slot" | "id" | "onChange"
->;
 type StepSize = "S" | "M" | "L" | "XL";
 export type StepListOrientation = "horizontal" | "vertical";
 
@@ -90,7 +86,7 @@ export interface StepperProps
   extends
     RenderProps<StepperRenderProps, "div">,
     SlotProps,
-    DomAttributes<HTMLDivElement> {
+    RacDomAttributes<HTMLDivElement, "id" | "onChange"> {
   id?: string;
   ref?: Ref<HTMLDivElement>;
   [data: `data-${string}`]: string | undefined;
@@ -109,7 +105,7 @@ export interface StepListProps
   extends
     RenderProps<StepListRenderProps, "div">,
     SlotProps,
-    DomAttributes<HTMLDivElement> {
+    RacDomAttributes<HTMLDivElement, "id" | "onChange"> {
   id?: string;
   /** The current step (controlled). */
   selectedKey?: Key | null;
@@ -150,7 +146,7 @@ export interface StepProps
   extends
     RenderProps<StepRenderProps, "li">,
     SlotProps,
-    DomAttributes<HTMLLIElement> {
+    RacDomAttributes<HTMLLIElement, "id" | "onChange"> {
   /** The step's key in its list. */
   id?: Key;
   /** The step cannot be gone to. */
@@ -173,7 +169,7 @@ export interface StepPanelProps
   extends
     RenderProps<StepPanelRenderProps, "div">,
     SlotProps,
-    DomAttributes<HTMLDivElement> {
+    RacDomAttributes<HTMLDivElement, "id" | "onChange"> {
   id?: string;
   /** Its Step's key — drawn while that step is its Stepper's current one. */
   itemId?: Key;
@@ -329,7 +325,6 @@ const STATE_TEXT: Readonly<Record<string, Record<StepListStepKind, string>>> = {
   },
   ko: { current: "현재", completed: "완료", incomplete: "남음" },
 };
-const languageOf = (locale: string) => locale.split("-")[0]!;
 
 /** The steps' Links that take focus, in order (a disabled one — RAC's `span` without `tabindex` — not). */
 function focusableSteps(list: HTMLElement): HTMLElement[] {
@@ -368,7 +363,7 @@ export function useStepList(
     props["aria-label"] ||
     (props["aria-labelledby"]
       ? undefined
-      : (LIST_NAME[languageOf(locale)] ?? LIST_NAME.en!));
+      : catalogLocalized(LIST_NAME, locale));
   const vertical = state.orientation === "vertical";
   const reverse = !vertical && direction === "rtl";
   const onKeyDown = (event: KeyboardEvent<HTMLOListElement>) => {
@@ -435,7 +430,7 @@ export function useStep(
 } {
   const { locale } = useLocale();
   const step = key === undefined ? undefined : state?.steps.get(key);
-  const words = STATE_TEXT[languageOf(locale)] ?? STATE_TEXT.en!;
+  const words = catalogLocalized(STATE_TEXT, locale);
   return {
     step,
     linkProps: {

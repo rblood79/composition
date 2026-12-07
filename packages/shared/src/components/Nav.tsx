@@ -11,13 +11,7 @@
  * `data-current`). `null` = the shown page's route, as a SideNav — the catalog runtime's Link reads
  * it (`navRoute.components.tsx`).
  */
-import {
-  createContext,
-  createElement,
-  type HTMLAttributes,
-  type ReactNode,
-  type Ref,
-} from "react";
+import { createContext, createElement, type ReactNode, type Ref } from "react";
 import type { ComponentSize } from "../types";
 import {
   useContextProps,
@@ -34,13 +28,8 @@ import { useCatalogLocalized } from "../catalog/runtime/localizedStrings";
 //  `exports/<Component>.ts` style — `codeViewFileExports`.)
 export { Link } from "./Link";
 import { NavRouteContext, NavSizeContext } from "./navRouteContext";
-import { racDomElement } from "./racDomElement";
+import { racDomElement, type RacDomAttributes } from "./racDomElement";
 export { NavRouteContext, NavSizeContext };
-
-type DomAttributes = Omit<
-  HTMLAttributes<HTMLElement>,
-  "className" | "style" | "children" | "slot"
->;
 
 export interface NavRenderProps {
   /** The route the Nav marks (`null` — the shown page's route). */
@@ -48,7 +37,10 @@ export interface NavRenderProps {
 }
 
 export interface NavProps
-  extends RenderProps<NavRenderProps, "nav">, SlotProps, DomAttributes {
+  extends
+    RenderProps<NavRenderProps, "nav">,
+    SlotProps,
+    RacDomAttributes<HTMLElement> {
   /** The route whose Link is current. Unset: the shown page's route, as a SideNav. */
   selectedRoute?: string | null;
   /** The Nav's size (`data-size`) — the Links below it take it unless they set their own. */

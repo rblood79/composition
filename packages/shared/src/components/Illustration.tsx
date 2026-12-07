@@ -11,6 +11,7 @@ import {
 } from "react-aria-components/slots";
 import { useRenderProps } from "react-aria-components/useRenderProps";
 import { Icon, type IconProps } from "./Icon";
+import { withOwnClass } from "./racDomElement";
 
 export interface IllustrationProps extends IconProps {
   /** The picture. @default "image" */
@@ -49,12 +50,7 @@ export function Illustration(input: IllustrationProps): ReactNode {
   } = props;
   const renderProps = useRenderProps({
     // (Its class once — a placed one's authored class list may start with it already.)
-    className:
-      className === undefined
-        ? undefined
-        : className.split(" ").includes(OWN_CLASS)
-          ? className
-          : `${OWN_CLASS} ${className}`,
+    className: withOwnClass(OWN_CLASS, className),
     style,
     defaultClassName: "react-aria-Illustration",
     values: {},

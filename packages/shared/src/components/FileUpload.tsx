@@ -33,7 +33,6 @@ import {
   useMemo,
   useState,
   useSyncExternalStore,
-  type HTMLAttributes,
   type ReactNode,
   type Ref,
 } from "react";
@@ -61,7 +60,7 @@ import {
   FileUploadInbox,
   FileUploadModuleResource,
 } from "./fileUploadResources";
-import { racDomElement } from "./racDomElement";
+import { racDomElement, type RacDomAttributes } from "./racDomElement";
 
 export { FILE_UPLOAD_INPUT_CHILD_TYPES } from "./FileUpload.runtime";
 // (ADR-335 Decision 8 — the Code view imports the parts a FileUpload origin places from this file,
@@ -79,11 +78,6 @@ export { ProgressBar } from "./ProgressBar";
 export { ProgressBarValue } from "./ProgressBarValue";
 export { FileUploadStateContext };
 
-type DomAttributes = Omit<
-  HTMLAttributes<HTMLDivElement>,
-  "className" | "style" | "children" | "slot"
->;
-
 export interface FileUploadRenderProps {
   /** Files came in and the transfer runs (`data-upload-state="active"`). */
   isActive: boolean;
@@ -95,7 +89,7 @@ export interface FileUploadProps
   extends
     Omit<RenderProps<FileUploadRenderProps, "div">, "children">,
     SlotProps,
-    DomAttributes {
+    RacDomAttributes<HTMLDivElement> {
   /** `ApiEndpointDefinition.id` (the Data panel's API endpoint). */
   endpoint?: string;
   chunkSize?: number;

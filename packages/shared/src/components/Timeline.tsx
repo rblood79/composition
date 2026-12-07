@@ -25,7 +25,6 @@ import {
   useContext,
   useMemo,
   type CSSProperties,
-  type HTMLAttributes,
   type ReactNode,
   type Ref,
 } from "react";
@@ -35,7 +34,7 @@ import {
   catalogTimelineDateTime,
 } from "../catalog/runtime/timelineDate";
 import { Text } from "./Content";
-import { racDomElement } from "./racDomElement";
+import { racDomElement, type RacDomAttributes } from "./racDomElement";
 import {
   useContextProps,
   type ContextValue,
@@ -58,11 +57,6 @@ export type TimelineOrientation = "vertical" | "horizontal";
 export type TimelinePosition = "start" | "end" | "alternate";
 export type TimelineItemStatus = "completed" | "current" | "upcoming";
 
-type DomAttributes = Omit<
-  HTMLAttributes<HTMLElement>,
-  "className" | "style" | "children" | "slot"
->;
-
 export interface TimelineRenderProps {
   /** The list's direction (`data-orientation`). */
   orientation: TimelineOrientation;
@@ -78,7 +72,7 @@ export interface TimelineProps<T = object>
   extends
     StyleRenderProps<TimelineRenderProps, "ol">,
     SlotProps,
-    DomAttributes {
+    RacDomAttributes<HTMLElement> {
   /** The items (a data list's rows) — drawn by the `children` function, one item each. */
   items?: Iterable<T>;
   /** The items, or with `items` the function that draws one. */
@@ -107,7 +101,10 @@ export interface TimelineItemRenderProps {
 }
 
 export interface TimelineItemProps
-  extends RenderProps<TimelineItemRenderProps, "li">, SlotProps, DomAttributes {
+  extends
+    RenderProps<TimelineItemRenderProps, "li">,
+    SlotProps,
+    RacDomAttributes<HTMLElement> {
   /**
    * The item's status. A row's status field is any text: read case-blind, a value outside the
    * three is `completed` (the resolver's rule — `catalogTimelineStatus`, history data's default).
@@ -197,18 +194,23 @@ export function Timeline<T extends object>(input: TimelineProps<T>): ReactNode {
     // eslint-disable-next-line react-hooks/use-memo, react-hooks/exhaustive-deps -- RAC `useCachedChildren` spreads `dependencies` the same way
     [rows, ...dependencies],
   );
-  const items: ReactNode =
-    list === undefined
-      ? (children as ReactNode)
-      : typeof children === "function"
-        ? list.map((item, index) => {
-            const element = (children as (item: T) => ReactNode)(item);
-            return isValidElement(element) && element.key == null
-              ? cloneElement(element, { key: itemKey(item, index) })
-              : element;
-          })
-        : null;
-  const isEmpty = !hasItems(items);
+  // (The drawn items and the empty check, once per list · render function — as RAC
+  //  `useCachedChildren` keeps them.)
+  const items = useMemo<ReactNode>(
+    () =>
+      list === undefined
+        ? (children as ReactNode)
+        : typeof children === "function"
+          ? list.map((item, index) => {
+              const element = (children as (item: T) => ReactNode)(item);
+              return isValidElement(element) && element.key == null
+                ? cloneElement(element, { key: itemKey(item, index) })
+                : element;
+            })
+          : null,
+    [list, children],
+  );
+  const isEmpty = useMemo(() => !hasItems(items), [items]);
   const renderProps = useRenderProps({
     className,
     style,

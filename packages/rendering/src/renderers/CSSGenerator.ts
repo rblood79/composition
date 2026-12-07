@@ -1607,29 +1607,39 @@ function generateRootSelectorRules<Props>(
     const reducedStyles = entry.reducedMotion
       ? rewriteAnimationNames(entry.reducedMotion, spec)
       : null;
-    if (reducedStyles && Object.keys(reducedStyles).length > 0) {
-      lines.push("  @media (prefers-reduced-motion: reduce) {");
-      lines.push(`    ${fullSel} {`);
-      for (const [prop, value] of Object.entries(reducedStyles)) {
-        lines.push(`      ${prop}: ${value};`);
-      }
-      lines.push("    }");
-      lines.push("  }");
-      lines.push("");
-    }
-    if (entry.forcedColors && Object.keys(entry.forcedColors).length > 0) {
-      lines.push("  @media (forced-colors: active) {");
-      lines.push(`    ${fullSel} {`);
-      for (const [prop, value] of Object.entries(entry.forcedColors)) {
-        lines.push(`      ${prop}: ${value};`);
-      }
-      lines.push("    }");
-      lines.push("  }");
-      lines.push("");
-    }
+    pushMediaBlock(
+      lines,
+      "(prefers-reduced-motion: reduce)",
+      fullSel,
+      reducedStyles,
+    );
+    pushMediaBlock(
+      lines,
+      "(forced-colors: active)",
+      fullSel,
+      entry.forcedColors,
+    );
   }
 
   return lines;
+}
+
+/** A root selector's styles under one `@media` query (nothing when it has none). */
+function pushMediaBlock(
+  lines: string[],
+  query: string,
+  selector: string,
+  styles: Readonly<Record<string, string>> | null | undefined,
+): void {
+  if (!styles || Object.keys(styles).length === 0) return;
+  lines.push(`  @media ${query} {`);
+  lines.push(`    ${selector} {`);
+  for (const [prop, value] of Object.entries(styles)) {
+    lines.push(`      ${prop}: ${value};`);
+  }
+  lines.push("    }");
+  lines.push("  }");
+  lines.push("");
 }
 
 // ─── Phase 4-infra 0-D.7/0-D.8: Animation At-Rules ──────────────────────────

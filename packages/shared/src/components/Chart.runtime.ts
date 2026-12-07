@@ -233,13 +233,11 @@ export interface ChartProps {
 export { renderChartScene, seriesVar } from "./chart/svgDecorations";
 
 /**
- * 컨테이너 실측 크기. scene 은 **실제 박스 크기** 위에 그려져야 Skia(엔진 layout 이
- * 준 w/h) 와 같은 좌표가 나온다 — 고정 viewBox 로 늘리면 텍스트만 왜곡돼 비대칭이 된다.
- */
-/**
- * The chart's border box, and the callback ref that gives it its element. The ref observes whatever
- * element React attaches — a custom `render` may draw another element, or a component that swaps
- * its own (ADR-335 Phase 3) — and the first measure is the mount's effect, as before.
+ * The chart's border box, and the callback ref that gives it its element. The scene is drawn on the
+ * measured box so it has the coordinates the Skia scene has (the engine layout's w/h) — a fixed
+ * viewBox stretched to fit would distort only the text. The ref observes whatever element React
+ * attaches — a custom `render` may draw another element, or a component that swaps its own
+ * (ADR-335 Phase 3) — and the first measure is the mount's effect, as before.
  */
 export function useBoxSize(): {
   size: {

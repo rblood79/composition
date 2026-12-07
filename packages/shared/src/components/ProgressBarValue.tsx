@@ -17,6 +17,7 @@ import {
   type SlotProps,
 } from "react-aria-components/slots";
 import { useRenderProps } from "react-aria-components/useRenderProps";
+import { withOwnClass } from "./racDomElement";
 
 export interface ProgressBarValueProps
   extends
@@ -46,12 +47,7 @@ export function ProgressBarValue(input: ProgressBarValueProps): ReactNode {
   const { className, style, children, ref: _ref, ...rest } = props;
   const renderProps = useRenderProps({
     // (After its sheet class, once — a placed one's authored list starts with it.)
-    className:
-      className === undefined
-        ? undefined
-        : className.split(" ").includes("value")
-          ? className
-          : `value ${className}`,
+    className: withOwnClass("value", className),
     style,
     children,
     defaultClassName: "value",
