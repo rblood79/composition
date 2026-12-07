@@ -72,6 +72,8 @@ type Fixture = {
   pages?: Pages;
   /** Commands run on the root before the draw (ids from a counter — the DOM carries them). */
   prepare?: (root: CatalogCompositionRoot, newId: NewId) => void;
+  /** The element compared, when not the family's root (`.react-aria-<root>`): a CSS selector. */
+  root?: string;
 };
 
 function documentFor(tree: Spec): CatalogDocument {
@@ -432,18 +434,127 @@ const RATING: Fixture[] = [
   }),
 ];
 
-/**
- * Rating's changes from the move: its stars leave the accessibility tree (required — 사용자 결정
- * 7(c), the completeness table's 「별 img 5 개」) and RAC's generated ids (`react-aria-_r_…` —
- * React `useId`, numbered by the calls before it in the run) are compared by their order.
- */
+// ── Static leaf (breakdown §3.6 — Icon · Illustration · MeterValue · ProgressBarValue): Icon's names ·
+//    sizes · stroke · authored box · HTML id · class (Illustration) · the slot and the necessity
+//    indicator's role (a required field's label — included in the name and not), placed as the
+//    palette places them; the value texts with an authored `whiteSpace`. ──
+const HOST = "project:node:leaf-host" as NodeId;
+const leaf = (
+  key: string,
+  type: string,
+  props: Record<string, unknown>,
+  root: string,
+  fields: Record<string, unknown> = {},
+): Fixture => ({
+  key,
+  tree: { id: HOST, definitionId: "lib:definition:type-frame" },
+  root,
+  prepare: (graphRoot, newId) =>
+    graphRoot.execute(
+      insertNodes({
+        parent: { kind: "node", id: HOST },
+        entries: [
+          {
+            kind: "node",
+            id: "project:node:leaf",
+            definitionId: catalogPaletteDefinitionId(code, type),
+            children: [],
+            props: Object.fromEntries(
+              Object.entries(props).map(([name, value]) => [name, set(value)]),
+            ),
+            visual: {},
+            sizing: {},
+            descendantOverrides: [],
+            ...fields,
+          } as unknown as NodeEntry,
+        ],
+        rootIds: ["project:node:leaf" as NodeId],
+        newId,
+      }),
+    ),
+});
+const ICON = ".react-aria-Icon";
+const STATIC_LEAF: Fixture[] = [
+  leaf("icon-default", "Icon", {}, ICON),
+  ...(["XS", "S", "L", "XL"] as const).map((size) =>
+    leaf(`icon-star-${size}`, "Icon", { iconName: "star", size }, ICON),
+  ),
+  leaf("icon-stroke-1", "Icon", { iconName: "check", strokeWidth: 1 }, ICON),
+  leaf("icon-px-box", "Icon", { iconName: "heart" }, ICON, {
+    sizing: { width: set(40), height: set(40) },
+  }),
+  leaf("icon-html-id", "Icon", { iconName: "bell" }, ICON, {
+    metadata: { htmlId: "bell-icon", className: "mine" },
+  }),
+  leaf(
+    "button-icon",
+    "Button",
+    { label: "Save", icon: "save" },
+    ".react-aria-Button",
+  ),
+  leaf(
+    "required-icon-indicator",
+    "TextField",
+    { label: "Name", isRequired: true, necessityIndicator: "icon" },
+    ".react-aria-TextField",
+  ),
+  // (A Select's indicator is in its name — `role="img"` · `aria-label`, `presence.ts` include.)
+  leaf(
+    "required-icon-indicator-in-name",
+    "Select",
+    { label: "Fruit", isRequired: true, necessityIndicator: "icon" },
+    ".react-aria-Select",
+  ),
+  leaf(
+    "illustrated-message",
+    "IllustratedMessage",
+    {},
+    ".react-aria-IllustratedMessage",
+  ),
+  leaf(
+    "illustrated-message-L",
+    "IllustratedMessage",
+    { size: "L" },
+    ".react-aria-IllustratedMessage",
+  ),
+  leaf(
+    "meter-value",
+    "Meter",
+    { label: "Storage", value: 30 },
+    ".react-aria-Meter",
+  ),
+  leaf(
+    "meter-value-label",
+    "Meter",
+    { label: "Storage", value: 30, valueLabel: "30 of 100 GB" },
+    ".react-aria-Meter",
+  ),
+  leaf(
+    "progress-bar-value",
+    "ProgressBar",
+    { label: "Loading", value: 60 },
+    ".react-aria-ProgressBar",
+  ),
+  leaf(
+    "progress-bar-value-L",
+    "ProgressBar",
+    { label: "Loading", value: 60, size: "L", labelPosition: "side" },
+    ".react-aria-ProgressBar",
+  ),
+];
+
+/** Rating's change from the move: its stars leave the accessibility tree (required — 사용자 결정 7(c), the completeness table's 「별 img 5 개」). */
 function ratingExpected(before: string): string {
   const template = document.createElement("template");
   template.innerHTML = before;
   for (const star of template.content.querySelectorAll(".rating-star"))
     star.setAttribute("aria-hidden", "true");
-  return withRacIdsInOrder(template.innerHTML);
+  return template.innerHTML;
 }
+/**
+ * RAC's generated ids (`react-aria-_r_…` — React `useId`, numbered by the calls before it in the
+ * run: a component that adds a hook shifts every later family's) compared by their order.
+ */
 function withRacIdsInOrder(html: string): string {
   const ids = new Map<string, string>();
   return html.replace(/react-aria-_r_[0-9a-z]+_/g, (id) => {
@@ -505,14 +616,11 @@ const FAMILIES: Record<
       withoutButtonSlots(now),
     ],
   },
-  // (Last: RAC's generated ids count the useId calls before — the families above keep theirs.)
+  "static-leaf": { root: "Icon", fixtures: STATIC_LEAF },
   rating: {
     root: "Rating",
     fixtures: RATING,
-    change: (_key, before, now) => [
-      ratingExpected(before),
-      withRacIdsInOrder(now),
-    ],
+    change: (_key, before, now) => [ratingExpected(before), now],
   },
 };
 
@@ -535,6 +643,7 @@ beforeAll(async () => {
 function normalize(html: string): string {
   const template = document.createElement("template");
   template.innerHTML = html;
+  template.innerHTML = withRacIdsInOrder(html);
   for (const element of template.content.querySelectorAll("*")) {
     element.removeAttribute("data-rac");
     const attributes = [...element.attributes]
@@ -592,7 +701,8 @@ async function domOf(fixture: Fixture, rootType: string): Promise<string> {
   for (let attempt = 0; attempt < 40; attempt++) {
     await new Promise((resolve) => setTimeout(resolve, 50));
     const next =
-      host.querySelector(`.react-aria-${rootType}`)?.outerHTML ?? "<none>";
+      host.querySelector(fixture.root ?? `.react-aria-${rootType}`)
+        ?.outerHTML ?? "<none>";
     if (next === html && attempt > 4) break;
     html = next;
   }

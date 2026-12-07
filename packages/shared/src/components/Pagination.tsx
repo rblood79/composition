@@ -51,6 +51,7 @@ export { Heading } from "./Content";
 export { Description, FieldError, Label, Text } from "./Field";
 export { FieldLabel } from "./FieldLabel";
 export { Icon } from "./Icon";
+export { Illustration } from "./Illustration";
 export { ListBox, ListBoxItem } from "./ListBox";
 export { Popover } from "./Popover";
 export { Collection } from "react-aria-components/Collection";

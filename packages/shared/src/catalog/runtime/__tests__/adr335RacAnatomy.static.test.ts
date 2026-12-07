@@ -95,10 +95,6 @@ const FAMILIES: Readonly<Record<string, Family>> = {
 const REMAINING: readonly string[] = [
   "StepList",
   "Resizable",
-  "Icon",
-  "Illustration",
-  "MeterValue",
-  "ProgressBarValue",
   "Cascader",
   "FilterBar",
   "EventCalendar",
@@ -109,7 +105,7 @@ const REMAINING: readonly string[] = [
   "Chart",
 ];
 /** The size `REMAINING` had at its last commit (it may only go down). */
-const REMAINING_CEILING = 14;
+const REMAINING_CEILING = 10;
 
 /** Not a target: the builder's layout box (ADR-130 — no binding, no component). */
 const EXCLUDED = new Set(["frame"]);
@@ -135,7 +131,7 @@ const ALLOWED_CATALOG_IMPORTS = new Set([
 const CODE_VIEW_NAMES_WITHOUT_COMPONENT: Readonly<
   Record<string, readonly string[]>
 > = {
-  Pagination: ["Content", "IllustratedMessage", "Illustration"],
+  Pagination: ["Content", "IllustratedMessage"],
 };
 /** A family's pure model file (§3.1 — the state hook reads it, check 6) is allowed too. */
 const allowedImport = (spec: string, family: Family) =>
@@ -323,12 +319,23 @@ const moved = Object.entries(FAMILIES).filter(
   ([name]) => !REMAINING.includes(name),
 );
 const delegated = code(read("catalog/runtime/delegatedDom.runtime.ts"));
+const domBinding = code(read("catalog/runtime/domBinding.runtime.ts"));
 /** A `DELEGATED` entry's body (`<key>: { … },` at the table's indent). */
 function delegatedEntry(key: string): string {
   const start = delegated.search(new RegExp(`\\n  ${key}: \\{\\n`));
   if (start < 0) return "";
   const end = delegated.indexOf("\n  },\n", start);
   return delegated.slice(start, end);
+}
+/**
+ * A static leaf's renderer in `domBinding.runtime.ts`'s table (breakdown §3.6 — they are not
+ * `DELEGATED`): `<key>: …` up to the next entry at the table's indent.
+ */
+function domBindingEntry(key: string): string {
+  const start = domBinding.search(new RegExp(`\\n  ${key}: [(a-z]`));
+  if (start < 0) return "";
+  const next = domBinding.slice(start + 1).search(/\n  [a-z]+: /);
+  return domBinding.slice(start, next < 0 ? undefined : start + 1 + next);
 }
 
 describe("ADR-335 — RAC anatomy of the added components", () => {
@@ -389,9 +396,13 @@ describe("ADR-335 — RAC anatomy of the added components", () => {
         });
       it("7 — the DELEGATED entries create no host element", () => {
         for (const type of family.types) {
-          const entry = delegatedEntry(type.toLowerCase());
-          expect(entry, `DELEGATED.${type.toLowerCase()}`).not.toBe("");
+          const key = type.toLowerCase();
+          // (A static leaf's renderer is the `domBinding` table's — it names its component.)
+          const entry = delegatedEntry(key) || domBindingEntry(key);
+          expect(entry, `DELEGATED.${key} · domBinding.${key}`).not.toBe("");
           expect(entry).not.toMatch(/createElement\(\s*"[a-z]+"/);
+          if (!delegatedEntry(key))
+            expect(entry, key).toMatch(new RegExp(`\\b${type}\\b`));
         }
       });
       it("9 — the Code view's import paths resolve to this file's exports", () => {

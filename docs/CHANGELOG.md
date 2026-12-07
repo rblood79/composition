@@ -7,6 +7,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [ADR-335 Phase 1 진행 — 정적 leaf (Icon · Illustration · MeterValue · ProgressBarValue) 를 RAC 모양 컴포넌트로] - 2026-12-07
+
+### Changed
+
+- **Icon · Illustration · MeterValue · ProgressBarValue 가 자기 이름의 컴포넌트 파일 (`components/<이름>.tsx`) 로 그려진다** — 각 `<이름>Context` (RAC `useContextProps`) · `useRenderProps` (기본 class `react-aria-Icon` · `react-aria-Illustration` · `value`). Preview · Publish 의 DOM 은 그대로다 (변경 전 · 후 대조 17 입력 — 차이 0). Code 보기로 가져다 쓴 `<Icon>` · `<Illustration />` 은 Context 로 크기 · class 를 받을 수 있다.
+
 ## [ADR-335 Phase 1 진행 — Rating 을 RAC 모양 컴포넌트로] - 2026-12-07
 
 ### Changed

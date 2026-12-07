@@ -132,6 +132,9 @@ import { CatalogImageCoordinator } from "./imageCoordinator.components";
 import { Group } from "../../components/Group";
 
 import { Icon } from "../../components/Icon";
+import { Illustration } from "../../components/Illustration";
+import { MeterValue } from "../../components/MeterValue";
+import { ProgressBarValue } from "../../components/ProgressBarValue";
 import { catalogPickerSpinner } from "./pickerSpinner";
 
 import { Slot } from "../../components/Slot";
@@ -1400,7 +1403,8 @@ const glyph =
   (
     fallbackName: string,
     fallbackSize: number,
-    className?: string,
+    // (ADR-335 — the static leaf it draws: an Icon, or the IllustratedMessage's Illustration.)
+    component: typeof Icon | typeof Illustration = Icon,
   ): DomBinding =>
   (node, style) => {
     // (Its glyph name: a sheet turns the chevron only — the Disclosure trigger's, Phase 8 판독 M3.)
@@ -1408,10 +1412,10 @@ const glyph =
     const name = String(
       node.derivedProps?._ownerIconName ?? node.props.iconName ?? fallbackName,
     );
-    return createElement(Icon, {
+    // (Both take the Icon's props — an Illustration's size is its node's S · M · L.)
+    return createElement(component as typeof Icon, {
       key: node.id,
       "data-catalog-id": node.id,
-      ...(className ? { className } : {}),
       "data-icon": name,
       iconName: name,
       elementType:
@@ -1974,7 +1978,7 @@ const bindings: Readonly<Record<string, DomBinding>> = {
         ),
     } as Parameters<typeof RAC.SelectValue>[0]);
   },
-  icon: glyph("circle", 24),
+  icon: glyph("circle", 24, Icon),
   // The S2 IllustratedMessage's picture: its own class (the owner sheet places it) and its glyph
   // box (the Icon sheet's `.react-aria-Icon` height is the Icon scale's).
   illustration: (node, style, children, context) => {
@@ -1985,7 +1989,7 @@ const bindings: Readonly<Record<string, DomBinding>> = {
       catalogDeviceGlyphSize(node.visual) ??
       catalogGlyphSize(node) ??
       96;
-    return glyph("image", 96, "react-aria-Illustration")(
+    return glyph("image", 96, Illustration)(
       node,
       { ...style, width: style.width ?? size, height: style.height ?? size },
       children,
@@ -2128,15 +2132,16 @@ const bindings: Readonly<Record<string, DomBinding>> = {
   // ADR-256 Phase 7a: a ProgressBar's parts in its RAC children — the reference's value text and
   // `div.track > div.fill`, with the classes the ProgressBar sheet styles (`.value` · `.bar` ·
   // `.fill`). Their bound text · width are the owner's render props (`valueBindings.ts`).
-  progressbarvalue: (node, style) => progressPart(node, style, "span", "value"),
+  progressbarvalue: (node, style) =>
+    progressValue(ProgressBarValue, node, style),
   progressbartrack: (node, style, children) =>
-    progressPart(node, style, "div", "bar", children),
-  progressbarfill: (node, style) => progressPart(node, style, "div", "fill"),
+    progressPart(node, style, "bar", children),
+  progressbarfill: (node, style) => progressPart(node, style, "fill"),
   // ADR-256 Phase 7b: a Meter's parts — the same elements (the Meter sheet's `.value` · `.bar` · `.fill`).
-  metervalue: (node, style) => progressPart(node, style, "span", "value"),
+  metervalue: (node, style) => progressValue(MeterValue, node, style),
   metertrack: (node, style, children) =>
-    progressPart(node, style, "div", "bar", children),
-  meterfill: (node, style) => progressPart(node, style, "div", "fill"),
+    progressPart(node, style, "bar", children),
+  meterfill: (node, style) => progressPart(node, style, "fill"),
   // ADR-256 Phase 7c: a Slider's parts are RAC's, in the Slider's context. The output writes RAC's
   // value text unless the node has its own; the fill and the thumbs keep RAC's placement (the
   // node's own style never moves them — `RAC_PLACED_KEYS`).
@@ -2550,26 +2555,38 @@ function withoutRacPlacement(style: CSSProperties): CSSProperties {
 function progressPart(
   node: CatalogConsumerNode,
   style: CSSProperties,
-  tag: "span" | "div",
   className: string,
   children: ReactElement[] = [],
 ): ReactElement {
   return createElement(
-    tag,
+    "div",
+    { key: node.id, "data-catalog-id": node.id, className, style },
+    ...children,
+  );
+}
+
+/** ADR-335 — a Meter's · ProgressBar's value text: its static leaf (`span.value`). */
+function progressValue(
+  component: typeof MeterValue | typeof ProgressBarValue,
+  node: CatalogConsumerNode,
+  style: CSSProperties,
+): ReactElement {
+  return createElement(
+    component,
     {
       key: node.id,
       "data-catalog-id": node.id,
-      className,
-      style: {
-        ...style,
-        ...(tag === "span" && node.visual.whiteSpace !== undefined
+      // (Its own class: an authored class follows it — `withHtmlId` — as on the `span` before.)
+      className: "value",
+      style:
+        node.visual.whiteSpace !== undefined
           ? {
+              ...style,
               whiteSpace: node.visual.whiteSpace as CSSProperties["whiteSpace"],
             }
-          : {}),
-      },
+          : style,
     },
-    ...(tag === "span" ? [String(node.props.children ?? "")] : children),
+    String(node.props.children ?? ""),
   );
 }
 
