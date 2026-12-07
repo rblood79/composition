@@ -93,7 +93,6 @@ const FAMILIES: Readonly<Record<string, Family>> = {
 
 /** Not moved yet (본문 R6 — shrinks only; Phase 1 ~ 3 take them off). */
 const REMAINING: readonly string[] = [
-  "Resizable",
   "Cascader",
   "FilterBar",
   "EventCalendar",
@@ -104,7 +103,7 @@ const REMAINING: readonly string[] = [
   "Chart",
 ];
 /** The size `REMAINING` had at its last commit (it may only go down). */
-const REMAINING_CEILING = 9;
+const REMAINING_CEILING = 8;
 
 /** Not a target: the builder's layout box (ADR-130 — no binding, no component). */
 const EXCLUDED = new Set(["frame"]);
@@ -123,6 +122,8 @@ const ALLOWED_CATALOG_IMPORTS = new Set([
   "../catalog/document/pageWindow",
   // (A step's place · paint — the pure model the Canvas's shapes read too.)
   "../catalog/runtime/stepList",
+  // (Resizable 「Remember sizes」 — the read · write of the kept sizes the Publish session uses too.)
+  "../catalog/runtime/resizableStorage",
 ]);
 /**
  * Code view names a moved file cannot export: S2 components the shared `components/` has no module
@@ -408,7 +409,13 @@ describe("ADR-335 — RAC anatomy of the added components", () => {
       });
       it("9 — the Code view's import paths resolve to this file's exports", () => {
         const without = CODE_VIEW_NAMES_WITHOUT_COMPONENT[family.file] ?? [];
-        const names = [...codeViewFileExports(reader, family.file)];
+        // (The file's own name is in the set whatever it is — `Resizable` names a file, no type: the
+        //  Code view imports its three parts, never `Resizable`.)
+        const names = [...codeViewFileExports(reader, family.file)].filter(
+          (name) =>
+            name !== family.file ||
+            (family.types as readonly string[]).includes(name),
+        );
         // (The exception holds only names the file is asked for — a stale one fails.)
         for (const name of without) expect(names, family.file).toContain(name);
         for (const exported of names.filter((name) => !without.includes(name)))

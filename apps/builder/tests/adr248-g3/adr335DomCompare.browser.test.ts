@@ -77,6 +77,11 @@ type Fixture = {
   prepare?: (root: CatalogCompositionRoot, newId: NewId) => void;
   /** The element compared, when not the family's root (`.react-aria-<root>`): a CSS selector. */
   root?: string;
+  /**
+   * Drawn as a running Preview draws it (a runtime with no rules · overrides — its state writes go
+   * nowhere): the parts that run only there (a Resizable Handle's separator) are compared too.
+   */
+  running?: boolean;
 };
 
 function documentFor(tree: Spec): CatalogDocument {
@@ -696,6 +701,178 @@ const STEP_LIST: Fixture[] = [
   },
 ];
 
+// ── Resizable (breakdown §6: 방향 둘 · 접힌 Panel · 끌 수 없는 Handle · Panel 3 개 · px 최소 크기).
+//    The separator is a running Preview's (`running`) — a static render draws the line only. ──
+const panel = (
+  id: string,
+  props: Record<string, unknown> = {},
+  entry?: Record<string, unknown>,
+  children?: Spec[],
+): Spec => ({
+  id: `project:node:${id}`,
+  definitionId: "lib:definition:type-ResizablePanel",
+  props,
+  ...(entry ? { entry } : {}),
+  ...(children ? { children } : {}),
+});
+const handle = (id: string, props: Record<string, unknown> = {}): Spec => ({
+  id: `project:node:${id}`,
+  definitionId: "lib:definition:type-ResizableHandle",
+  props,
+});
+const split = (
+  id: string,
+  props: Record<string, unknown>,
+  children: Spec[],
+  entry?: Record<string, unknown>,
+): Spec => ({
+  id: `project:node:${id}`,
+  definitionId: "lib:definition:type-ResizablePanelGroup",
+  props,
+  children,
+  ...(entry ? { entry } : {}),
+});
+const resizable = (key: string, tree: Spec, running = true): Fixture => ({
+  key,
+  tree,
+  running,
+  root: ".react-aria-ResizablePanelGroup",
+});
+const pair = (props: Record<string, unknown> = {}) => [
+  panel("one", { defaultSize: 30 }),
+  handle("handle", props),
+  panel("two"),
+];
+const RESIZABLE: Fixture[] = [
+  {
+    key: "palette-static",
+    tree: { id: HOST, definitionId: "lib:definition:type-frame" },
+    root: STEP_HOST,
+    prepare: (graphRoot, newId) =>
+      placed(
+        graphRoot,
+        newId,
+        HOST,
+        "project:node:split",
+        "ResizablePanelGroup",
+      ),
+  },
+  {
+    key: "palette-running",
+    tree: { id: HOST, definitionId: "lib:definition:type-frame" },
+    root: STEP_HOST,
+    running: true,
+    prepare: (graphRoot, newId) =>
+      placed(
+        graphRoot,
+        newId,
+        HOST,
+        "project:node:split",
+        "ResizablePanelGroup",
+      ),
+  },
+  resizable("horizontal-static", split("split", {}, pair()), false),
+  resizable("horizontal", split("split", {}, pair())),
+  resizable("vertical", split("split", { orientation: "vertical" }, pair())),
+  resizable(
+    "collapsed",
+    split("split", {}, [
+      panel("one", {
+        defaultSize: 30,
+        collapsible: true,
+        collapsedSize: "10%",
+        defaultCollapsed: true,
+      }),
+      handle("handle"),
+      panel("two"),
+    ]),
+  ),
+  resizable(
+    "collapsed-static",
+    split("split", {}, [
+      panel("one", { collapsible: true, defaultCollapsed: true }),
+      handle("handle"),
+      panel("two"),
+    ]),
+    false,
+  ),
+  resizable("handle-disabled", split("split", {}, pair({ isDisabled: true }))),
+  resizable("group-disabled", split("split", { isDisabled: true }, pair())),
+  resizable(
+    "panel-disabled",
+    split("split", {}, [
+      panel("one", { isDisabled: true }),
+      handle("handle"),
+      panel("two"),
+    ]),
+  ),
+  resizable(
+    "three-panels",
+    split("split", {}, [
+      panel("one", { defaultSize: 20 }),
+      handle("handle"),
+      panel("two"),
+      handle("handle-2"),
+      panel("three", { defaultSize: 30 }),
+    ]),
+  ),
+  resizable(
+    "px-min",
+    split("split", {}, [
+      panel("one", { minSize: "200px", maxSize: "70%" }),
+      handle("handle"),
+      panel("two", { minSize: "20" }),
+    ]),
+  ),
+  resizable("pill", split("split", { handleVariant: "pill" }, pair())),
+  resizable(
+    "authored-label",
+    split("split", {}, pair({ "aria-label": "Split" })),
+  ),
+  resizable(
+    "html-id-class",
+    split(
+      "split",
+      {},
+      [
+        panel("one", {}, { metadata: { htmlId: "left", className: "pane" } }),
+        handle("handle"),
+        panel("two"),
+      ],
+      { metadata: { htmlId: "split", className: "mine" } },
+    ),
+  ),
+  // (An authored HTML id · class on a Handle — a static line and a running separator.)
+  ...[false, true].map((running) =>
+    resizable(
+      running ? "handle-html-id-class" : "handle-html-id-class-static",
+      split("split", {}, [
+        panel("one"),
+        {
+          ...handle("handle"),
+          entry: { metadata: { htmlId: "grip", className: "grip-mine" } },
+        },
+        panel("two"),
+      ]),
+      running,
+    ),
+  ),
+  resizable(
+    "nested",
+    split("split", {}, [
+      panel("one", { defaultSize: 40 }, undefined, [
+        split("inner", { orientation: "vertical" }, [
+          panel("inner-one"),
+          handle("inner-handle"),
+          panel("inner-two"),
+        ]),
+      ]),
+      handle("handle"),
+      panel("two"),
+    ]),
+  ),
+];
+
 /** Rating's change from the move: its stars leave the accessibility tree (required — 사용자 결정 7(c), the completeness table's 「별 img 5 개」). */
 function ratingExpected(before: string): string {
   const template = document.createElement("template");
@@ -796,6 +973,7 @@ const FAMILIES: Record<
     fixtures: STEP_LIST,
     change: (key, before, now) => [stepListExpected(key, before), now],
   },
+  resizable: { root: "ResizablePanelGroup", fixtures: RESIZABLE },
 };
 
 beforeAll(async () => {
@@ -828,6 +1006,15 @@ function normalize(html: string): string {
   }
   return template.innerHTML;
 }
+
+/** A running Preview's runtime with no rules · overrides; a state write goes nowhere. */
+const RUNNING = {
+  revisionOf: () => 0,
+  handlersOf: () => ({}),
+  overrideOf: () => undefined,
+  setRuntimeProps: () => {},
+  subscribe: () => () => {},
+};
 
 async function domOf(fixture: Fixture, rootType: string): Promise<string> {
   const runtime = new CatalogRuntime(
@@ -866,7 +1053,11 @@ async function domOf(fixture: Fixture, rootType: string): Promise<string> {
     reactRoot.render(
       createElement(I18nProvider, {
         locale: LOCALE,
-        children: renderCatalogDom(root, rootInput.id),
+        children: renderCatalogDom(
+          root,
+          rootInput.id,
+          fixture.running ? { runtime: RUNNING } : {},
+        ),
       }),
     ),
   );
@@ -877,7 +1068,12 @@ async function domOf(fixture: Fixture, rootType: string): Promise<string> {
     const next =
       host.querySelector(fixture.root ?? `.react-aria-${rootType}`)
         ?.outerHTML ?? "<none>";
-    if (next === html && attempt > 4) break;
+    // (A running Resizable Handle settles once its lazy separator has drawn.)
+    const waiting =
+      fixture.running &&
+      next.includes("data-resizable-handle") &&
+      !next.includes('role="separator"');
+    if (next === html && attempt > 4 && !waiting) break;
     html = next;
   }
   reactRoot.unmount();

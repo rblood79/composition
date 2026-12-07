@@ -7,6 +7,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [ADR-335 Phase 1 진행 — Resizable 을 RAC 모양 컴포넌트로] - 2026-12-07
+
+### Changed
+
+- **ResizablePanelGroup · ResizablePanel · ResizableHandle 이 `components/Resizable.tsx` 의 컴포넌트로 그려진다**: 각 `<이름>Context` · `useResizablePanelsState` (Panel 마다 몫 · 접힘 — 크기 식 `resizablePanels.ts` 하나) · `useRenderProps` (기본 class `react-aria-<이름>`). 실행 중 손잡이의 동작 (D1 예외 — 속성 · 키 · 끌기) 은 `useResizableHandle` 한 곳으로 모였고 전처럼 lazy chunk 다. Code 보기로 가져다 쓴 `<ResizablePanelGroup>` 는 혼자서 Panel 크기를 바꾸고 접고 (`onSizeChange` · `onCollapsedChange`), `rememberSizes` 와 `id` 가 있으면 그 브라우저에 크기를 남긴다. Preview · Publish 의 DOM 은 그대로다 (변경 전 · 후 대조 16 입력 — 차이는 `data-rac` 뿐).
+
+### Fixed
+
+- **고대비 (forced colors) 에서 Resizable 의 손잡이 선 · pill 이 보인다** — Panel 사이 선이 사라지던 것을 시스템 글자 색으로 그린다 (끌 수 없는 손잡이는 GrayText, 누른 pill 은 강조 색).
+
 ## [ADR-335 Phase 1 진행 — StepList 를 RAC 모양 컴포넌트로 · 화살표 이동] - 2026-12-07
 
 ### Changed

@@ -1,22 +1,25 @@
 /**
- * ADR-318 Phase 2 · 3 — the Resizable Handle's interaction (a lazy chunk: the static renderer draws
- * the same box until it loads — `delegatedDom.runtime.ts` `resizablehandle`).
+ * ADR-318 Phase 2 · 3 → ADR-335 — a running Resizable Handle's behavior (a lazy chunk: the Handle
+ * draws its line until it loads — `Resizable.tsx` `ResizableHandle`).
  *
- * D1 exception (ADR-318 breakdown §4 — the closed list, `.claude/rules/ssot-d1-exceptions.md`): on
- * the Handle element only — `role="separator"` · `aria-orientation` · `aria-valuenow` · `aria-valuemin`
- * · `aria-valuemax` · `aria-controls` · `aria-label` · `aria-disabled` · `tabIndex`; the Group axis's
- * arrows · Home · End · Enter (collapse · expand the front Panel); pointer drag and double click
- * (collapse · expand). The keys of other kinds go on (`continuePropagation`). react-aria `useMove`
- * gives the pointer drag only — its key handler swallows all four arrows (`useMove.mjs:207-232`), so
- * it is left off; `useKeyboard` takes the axis keys. The drag holds the pointer (`setPointerCapture`
- * at pointerdown — Phase 0 P3: without it a drag released over a Panel's iframe never ends).
+ * D1 exception (ADR-318 breakdown §4 — the closed list, `.claude/rules/ssot-d1-exceptions.md`
+ * 「Resizable 손잡이 예외」), in `useResizableHandle` alone: on the Handle element only —
+ * `role="separator"` · `aria-orientation` · `aria-valuenow` · `aria-valuemin` · `aria-valuemax` ·
+ * `aria-controls` · `aria-label` · `aria-disabled` · `tabIndex`; the Group axis's arrows · Home · End
+ * · Enter (collapse · expand the front Panel); pointer drag and double click (collapse · expand). The
+ * keys of other kinds go on (`continuePropagation`). react-aria `useMove` gives the pointer drag only
+ * — its key handler swallows all four arrows (`useMove.mjs:207-232`), so it is left off;
+ * `useKeyboard` takes the axis keys. The drag holds the pointer (`setPointerCapture` at pointerdown —
+ * ADR-318 Phase 0 P3: without it a drag released over a Panel's iframe never ends).
  *
- * The runtime state is each Panel's `size` (its expanded share) and `isCollapsed` (breakdown §5.3).
- * During a drag that does not change a collapse, the two Panels' `flexGrow` and the Handle's
- * `aria-valuenow` are written to the DOM (no React commit) and the state at the end; a collapse
- * change is written at once (it moves a basis · a min). (ADR-318 G6 — HC5 2026-11-26: a state
- * written each frame cost a whole view render when a named state read it — a variable write
- * re-renders the session view; 4x p95 101 ms · LoAF 1,495 vs the end write's 21.7 ms · 0.)
+ * The state is each Panel's `size` (its expanded share) and collapse — the Group's
+ * (`ResizablePanelsState.write`). During a drag that does not change a collapse, the two Panels'
+ * `flexGrow` and the Handle's `aria-valuenow` are written to the DOM (no React commit) and the state
+ * at the end; a collapse change is written at once (it moves a basis · a min). (ADR-318 G6 — HC5
+ * 2026-11-26: a state written each frame cost a whole view render when a named state read it.)
+ *
+ * This chunk imports no shared component module (the Handle passes its look · drawing as props) —
+ * a module imported here and by the first load is split into a chunk of its own (ADR-320 Phase 4).
  */
 import {
   useLayoutEffect,
@@ -25,10 +28,12 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactElement,
   type ReactNode,
+  type Ref,
+  type RefObject,
 } from "react";
 import { mergeProps, useFocusRing, useKeyboard, useMove } from "react-aria";
-import { useCatalogLocalized } from "./localizedStrings";
-import { catalogResizablePanelEvents } from "./resizablePanels";
+import { useCatalogLocalized } from "../catalog/runtime/localizedStrings";
+import { catalogResizablePanelEvents } from "../catalog/runtime/resizablePanels";
 import {
   catalogResizableLimits,
   catalogResizableMoveCollapsing,
@@ -37,41 +42,9 @@ import {
   catalogResizableShareValue,
   type ResizableCollapseInfo,
   type ResizableLimits,
-} from "./resizableDrag";
+} from "../catalog/runtime/resizableDrag";
+import type { ResizablePanelState, ResizablePanelsState } from "./Resizable";
 
-export interface CatalogResizablePanelState {
-  readonly recordId: string;
-  readonly domId: string;
-  /** The Panel's derived values (`_panelMin` · `_panelMax`). */
-  readonly derived: Readonly<Record<string, unknown>> | undefined;
-  /** Its expanded share (the runtime `size`, else its derived share). */
-  readonly share: number;
-  readonly collapsed: boolean;
-  /** Its collapsed size as CSS when it collapses (`collapsible`), else none. */
-  readonly collapsedSize: string | undefined;
-  /** Its drawn flex values (`catalogResizableDisplay`). */
-  readonly display: { readonly grow: number; readonly basis?: string };
-}
-
-export interface CatalogResizableHandleProps {
-  /** The static renderer's attributes (marker · class · data · style). */
-  readonly attrs: Readonly<Record<string, unknown>>;
-  readonly axis: "row" | "column";
-  /** The Handle's front Panel (its index among the Group's Panels). */
-  readonly index: number;
-  readonly panels: readonly CatalogResizablePanelState[];
-  readonly disabled: boolean;
-  /** The author's `aria-label` (else the language's default). */
-  readonly label?: string;
-  readonly setRuntimeProps: (
-    recordId: string,
-    patch: Readonly<Record<string, unknown>>,
-  ) => void;
-  /** Phase 4 — the `withHandle` grip (drawn by the renderer — the static line's same child). */
-  readonly children?: ReactNode;
-}
-
-/** The Handle's default name (en · ko · ja · zh — the languages the other names ship). */
 /**
  * The axis cursor for the whole document while a drag holds the pointer (react-resizable-panels'
  * global cursor). The cursor is the grab area's (`::after` — the Handle rule); the pointer capture's
@@ -128,7 +101,7 @@ function shareOf(length: string | undefined, space: number): number {
  * split what is left in the ratio of their flex shares (CSS flex with a 0 basis).
  */
 function drawnShares(
-  panels: readonly CatalogResizablePanelState[],
+  panels: readonly ResizablePanelState[],
   space: number,
 ): number[] {
   const based = panels.map((panel) =>
@@ -148,11 +121,25 @@ function drawnShares(
   );
 }
 
-export default function CatalogResizableHandle(
-  props: CatalogResizableHandleProps,
-): ReactElement {
-  const { axis, index, panels, disabled, setRuntimeProps } = props;
-  const ref = useRef<HTMLDivElement>(null);
+/**
+ * The separator's props (react-aria's shape — `useSlider` gives `thumbProps`): the D1 exception's
+ * attributes, keys and pointer handling, and its state marks (`data-focus-visible` · `data-pressed` ·
+ * `data-resizing` · `data-reduced-motion`).
+ */
+export function useResizableHandle(
+  props: {
+    /** Its front Panel (its index among the Group's Panels). */
+    readonly index: number;
+    readonly disabled: boolean;
+    /** The author's name (else the language's default). */
+    readonly label?: string;
+  },
+  state: ResizablePanelsState,
+  ref: RefObject<HTMLDivElement | null>,
+): { readonly separatorProps: Record<string, unknown> } {
+  const { index, disabled } = props;
+  const panels = state.panels;
+  const axis = state.orientation === "vertical" ? "column" : "row";
   const defaultLabel = useCatalogLocalized(LABELS);
   const [geometry, setGeometry] = useState({ main: 0, space: 0 });
   useLayoutEffect(() => {
@@ -212,8 +199,7 @@ export default function CatalogResizableHandle(
     written: Written,
   ): Written => {
     next.sizes.forEach((size, i) => {
-      const panel = panels[i];
-      if (!panel) return;
+      if (!panels[i]) return;
       const patch: Record<string, unknown> = {};
       if (next.collapsed[i] !== written.collapsed[i])
         patch.isCollapsed = next.collapsed[i];
@@ -222,7 +208,7 @@ export default function CatalogResizableHandle(
         Math.abs(size - (written.shares[i] ?? 0)) > 1e-6
       )
         patch.size = catalogResizableShareValue(size);
-      if (Object.keys(patch).length) setRuntimeProps(panel.recordId, patch);
+      if (Object.keys(patch).length) state.write(i, patch);
     });
     return {
       shares: next.sizes.map((size, i) =>
@@ -328,7 +314,7 @@ export default function CatalogResizableHandle(
   };
   const toggleFront = () => {
     if (!front?.collapsedSize) return;
-    setRuntimeProps(front.recordId, { isCollapsed: !front.collapsed });
+    state.write(index, { isCollapsed: !front.collapsed });
     const before = fromProps();
     emit(before, {
       shares: before.shares,
@@ -439,31 +425,60 @@ export default function CatalogResizableHandle(
     setPressedPointer((current) => current ?? event.pointerId);
   };
 
-  return (
-    <div
-      {...props.attrs}
-      {...(disabled
+  return {
+    separatorProps: {
+      ...(disabled
         ? {}
         : mergeProps(pointerProps, keyboardProps, focusProps, {
             onPointerDown,
             onDoubleClick: toggleFront,
-          }))}
-      ref={ref}
-      role="separator"
-      tabIndex={disabled ? -1 : 0}
-      aria-orientation={axis === "row" ? "vertical" : "horizontal"}
-      aria-valuenow={Math.round(sizes[index] ?? 0)}
-      aria-valuemin={Math.round(range.lo)}
-      aria-valuemax={Math.round(range.hi)}
-      aria-controls={front?.domId}
-      aria-label={props.label || defaultLabel}
-      aria-disabled={disabled || undefined}
-      data-focus-visible={isFocusVisible || undefined}
-      data-pressed={(pressed && !disabled) || undefined}
-      data-resizing={resizing || undefined}
-      data-reduced-motion={reducedMotion || undefined}
-    >
-      {props.children}
-    </div>
-  );
+          })),
+      role: "separator",
+      tabIndex: disabled ? -1 : 0,
+      "aria-orientation": axis === "row" ? "vertical" : "horizontal",
+      "aria-valuenow": Math.round(sizes[index] ?? 0),
+      "aria-valuemin": Math.round(range.lo),
+      "aria-valuemax": Math.round(range.hi),
+      "aria-controls": front?.domId,
+      "aria-label": props.label || defaultLabel,
+      "aria-disabled": disabled || undefined,
+      "data-focus-visible": isFocusVisible || undefined,
+      "data-pressed": (pressed && !disabled) || undefined,
+      "data-resizing": resizing || undefined,
+      "data-reduced-motion": reducedMotion || undefined,
+    },
+  };
+}
+
+export interface ResizableHandleControlProps {
+  /** The Handle's DOM props (class · style · data). */
+  readonly attrs: Readonly<Record<string, unknown>>;
+  readonly forwardedRef: Ref<HTMLDivElement> | null;
+  /** The Handle's element (its `render` — `racDomElement`). */
+  readonly draw: (attrs: Record<string, unknown>) => ReactElement;
+  readonly state: ResizablePanelsState;
+  readonly index: number;
+  readonly disabled: boolean;
+  readonly label?: string;
+  /** The `withHandle` grip (the static line's same child). */
+  readonly children?: ReactNode;
+}
+
+/** The running Handle: its line with the separator's props (`ResizableHandle` loads it lazily). */
+export default function ResizableHandleControl(
+  props: ResizableHandleControlProps,
+): ReactElement {
+  const ref = useRef<HTMLDivElement>(null);
+  const { separatorProps } = useResizableHandle(props, props.state, ref);
+  const { forwardedRef } = props;
+  return props.draw({
+    ...props.attrs,
+    ...separatorProps,
+    ref: (element: HTMLDivElement | null) => {
+      ref.current = element;
+      if (typeof forwardedRef === "function") forwardedRef(element);
+      else if (forwardedRef) forwardedRef.current = element;
+    },
+    children: props.children,
+  });
 }

@@ -1,6 +1,6 @@
 /**
  * ADR-318 — the drag · key calculation of a Resizable Handle (Phase 2 · 3): limits, moves, the
- * collapse threshold. Pure; only the Handle (lazy `resizable.components.tsx`) reads it — apart from
+ * collapse threshold. Pure; only the Handle (lazy `components/useResizableHandle.tsx`) reads it — apart from
  * `resizablePanels.ts` (the layout the Canvas and every DOM render read) so it stays out of the
  * Builder's first load (G6 bundle).
  */

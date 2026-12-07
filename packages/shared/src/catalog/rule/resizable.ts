@@ -109,6 +109,15 @@ export const RESIZABLE_HANDLE_RULE: ComponentRule = {
             "touch-action": "none",
             "user-select": "none",
           },
+          // (ADR-335 — forced colors turn a background into the page's Canvas: the line vanished
+          //  between the Panels. It keeps the system text color there, a disabled one GrayText.)
+          forcedColors: {
+            "forced-color-adjust": "none",
+            background: "CanvasText !important",
+          },
+        },
+        '&[aria-disabled="true"]': {
+          forcedColors: { background: "GrayText !important" },
         },
         "&::after": {
           styles: { content: '""', position: "absolute", "z-index": "1" },
@@ -127,6 +136,17 @@ export const RESIZABLE_HANDLE_RULE: ComponentRule = {
         //  inner Handle's drag.)
         "&[data-nested]::after": { styles: { "z-index": "0" } },
         ...RESIZABLE_CHROME_SELECTORS,
+        // (The pill is the line's `::before` — the same: the text color at rest, the selection color
+        //  while pressed.)
+        '&[data-variant="pill"]::before': {
+          ...RESIZABLE_CHROME_SELECTORS['&[data-variant="pill"]::before'],
+          forcedColors: {
+            "forced-color-adjust": "none",
+            background: "CanvasText !important",
+          },
+        },
+        '&[data-variant="pill"][data-pressed]:not([aria-disabled="true"])::before':
+          { forcedColors: { background: "Highlight !important" } },
       },
     },
   },

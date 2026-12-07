@@ -12,7 +12,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 import { RESIZABLE_CHROME_SELECTORS } from "../../../../../../packages/shared/src/catalog/document/resizableChrome";
-import CatalogResizableHandle from "../../../../../../packages/shared/src/catalog/runtime/resizable.components";
+import type { ResizablePanelState } from "../../../../../../packages/shared/src/components/Resizable";
+import ResizableHandleControl from "../../../../../../packages/shared/src/components/useResizableHandle";
 import { cssVarColor } from "../../../../../../packages/shared/src/catalog/runtime/rulePaint";
 import { catalogResizableHandleShapes } from "../ruleShapes";
 
@@ -29,14 +30,14 @@ afterEach(() => {
   host = null;
 });
 
-const panel = (id: string) => ({
-  recordId: id,
+const panel = (id: string): ResizablePanelState => ({
   domId: id,
   derived: undefined,
   share: 50,
   collapsed: false,
   collapsedSize: undefined,
   display: { grow: 50 },
+  isDisabled: false,
 });
 
 function mountHandle(disabled = false): HTMLElement {
@@ -45,13 +46,19 @@ function mountHandle(disabled = false): HTMLElement {
   root = createRoot(host);
   act(() =>
     root!.render(
-      <CatalogResizableHandle
+      <ResizableHandleControl
         attrs={{ "data-variant": "pill" }}
-        axis="row"
+        forwardedRef={null}
+        draw={(attrs) => <div {...attrs} />}
+        state={{
+          orientation: "horizontal",
+          isDisabled: false,
+          handleVariant: "pill",
+          panels: [panel("a"), panel("b")],
+          write: () => {},
+        }}
         index={0}
-        panels={[panel("a"), panel("b")]}
         disabled={disabled}
-        setRuntimeProps={() => {}}
       />,
     ),
   );

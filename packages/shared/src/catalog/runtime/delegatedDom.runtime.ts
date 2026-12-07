@@ -8,12 +8,20 @@ import { EVENT_EDITOR_TEMPLATE } from "../document/dialogIdentity";
 import { CATALOG_COMPONENT_SLOT_CONTEXTS } from "../../components/catalogSlotContexts";
 
 import {
-  catalogRegisterResizablePanelEvents,
   catalogResizableDisplay,
   catalogResizableHandleStateProps,
+  catalogResizableOrientation,
   catalogResizablePanelDomId,
   RESIZABLE_PANEL_TYPE,
 } from "./resizablePanels";
+import {
+  ResizableHandle,
+  ResizableIndexContext,
+  ResizablePanel,
+  ResizablePanelGroup,
+  ResizablePanelsStateContext,
+  type ResizablePanelsState,
+} from "../../components/Resizable";
 import { CatalogImageCoordinator } from "./imageCoordinator.components";
 import { getPrimitiveBinding } from "../bindings";
 import { catalogS2RacProps } from "../bindings/s2RacProps";
@@ -1336,9 +1344,6 @@ const MENU_CHILD_TYPES: ReadonlySet<string> = new Set(
   RAC_COLLECTION_CHILD_TYPES.Menu,
 );
 
-/** ADR-318 Phase 2 — the Handle's interaction loads with the first Handle a running Preview draws. */
-const CatalogResizableHandle = lazy(() => import("./resizable.components"));
-
 /**
  * ADR-318 — a Group's Panels as a running Preview draws them: each one's expanded share (its runtime
  * `size`, else its derived share), its collapse (its runtime `isCollapsed`, else the start —
@@ -1398,9 +1403,11 @@ function resizableRuntimePanels(
 }
 
 /**
- * ADR-318 — a Resizable Panel. In a running Preview its drawn flex values come from its Group's
- * runtime state (a drag's · a key's `size`, a collapse) — a collapsed Panel's min gives way; a static
- * render keeps the derived values (`authoredStyle`). Its DOM id is its Handles' `aria-controls`.
+ * ADR-318 → ADR-335 — a Resizable Panel (`components/Resizable.tsx`). In a running Preview its drawn
+ * flex values come from its Group's runtime state (a drag's · a key's `size`, a collapse) — a
+ * collapsed Panel's min gives way; a static render keeps the derived values (`authoredStyle`). Its
+ * DOM id is its Handles' `aria-controls`; its rules' 「Resize」 · 「Collapse change」 handlers
+ * (`withRuntime` puts them on its props) are what its Handles call.
  */
 function resizablePanel(input: DelegatedDomInput): ReactElement {
   const group = input.root.domInputs.get(input.node.parentId);
@@ -1412,7 +1419,7 @@ function resizablePanel(input: DelegatedDomInput): ReactElement {
       : undefined;
   const row = input.node.derivedProps?._panelAxis !== "column";
   return createElement(
-    CatalogResizablePanelBox,
+    ResizablePanel,
     {
       ...marker(input),
       ...chrome(input, "ResizablePanel"),
@@ -1434,47 +1441,15 @@ function resizablePanel(input: DelegatedDomInput): ReactElement {
 }
 
 /**
- * ADR-318 Phase 5 — a Panel's element: it takes its rules' 「Resize」 · 「Collapse change」 handlers
- * (`withRuntime` puts them on its props) and registers them for the Handles that change it
- * (`catalogRegisterResizablePanelEvents`); the rest goes on its `div`.
- */
-function CatalogResizablePanelBox(
-  props: Record<string, unknown> & { children?: ReactNode },
-): ReactElement {
-  const { onSizeChange, onCollapsedChange, children, ...rest } = props;
-  return createElement(
-    "div",
-    {
-      ...rest,
-      ref: (element: Element | null) => {
-        if (element)
-          catalogRegisterResizablePanelEvents(element, {
-            ...(typeof onSizeChange === "function"
-              ? { onSizeChange: onSizeChange as (size: number) => void }
-              : {}),
-            ...(typeof onCollapsedChange === "function"
-              ? {
-                  onCollapsedChange: onCollapsedChange as (
-                    isCollapsed: boolean,
-                  ) => void,
-                }
-              : {}),
-          });
-      },
-    },
-    children,
-  );
-}
-
-/**
- * ADR-318 — a Resizable Handle: a static line (its look and box — the Canvas's and a static
- * render's), and in a running Preview the separator that drags, takes the keys and collapses (lazy —
- * the line stands before it loads). Its front Panel is the Group's Panel before it.
+ * ADR-318 → ADR-335 — a Resizable Handle (`components/Resizable.tsx`): a static line (its look and
+ * box — the Canvas's and a static render's), and in a running Preview the separator that drags, takes
+ * the keys and collapses — its Group's state from the records (`ResizablePanelsStateContext`, the
+ * writes the records' runtime `size` · `isCollapsed`) and its front Panel, the Group's Panel before it
+ * (`ResizableIndexContext`). The state is the Handle's own: it re-renders with its sibling Panels
+ * (`watchesChildren`) — the Group does not.
  */
 function resizableHandle(input: DelegatedDomInput): ReactElement {
   const node = input.node;
-  const axis =
-    node.derivedProps?._resizableHandleAxis === "column" ? "column" : "row";
   // (Its look — `catalogResizableHandleLookOf`, the Canvas's derived value's rule — with the running
   //  values: its own (a rule's Do — a choice, even `line`) and its Group's (`watchesChildren` names
   //  the Group); 2026-12-06.)
@@ -1483,24 +1458,27 @@ function resizableHandle(input: DelegatedDomInput): ReactElement {
     (id) => input.root.domInputs.get(id),
     (id) => input.runtimeProps?.(id),
   );
-  const attrs = {
+  const handle = createElement(ResizableHandle, {
     ...marker(input),
     ...chrome(input, "ResizableHandle"),
-    "data-variant": look.variant,
-    "data-orientation": axis === "row" ? "horizontal" : "vertical",
-    "data-resizable-handle": "",
+    variant: look.variant,
+    withHandle: look.withHandle,
+    ...(node.props.isDisabled === true ? { isDisabled: true } : {}),
+    ...(typeof node.props["aria-label"] === "string"
+      ? { "aria-label": node.props["aria-label"] }
+      : {}),
+    "data-orientation":
+      node.derivedProps?._resizableHandleAxis === "column"
+        ? "vertical"
+        : "horizontal",
     ...(node.derivedProps?._resizableNested === true
       ? { "data-nested": "" }
       : {}),
     style: input.style,
-  };
-  // (Phase 4 — `withHandle`: the grip bar on the line's middle — reui's, no glyph; 2026-12-06.)
-  const grip = look.withHandle
-    ? createElement("span", { className: "resizable-grip" })
-    : null;
+  });
   const group = input.root.domInputs.get(node.parentId);
-  if (!input.setRuntimeProps || !group)
-    return createElement("div", attrs, grip);
+  const setRuntimeProps = input.setRuntimeProps;
+  if (!setRuntimeProps || !group) return handle;
   const runtimePanels = resizableRuntimePanels(input, group);
   const siblings = group.children;
   const index =
@@ -1508,40 +1486,28 @@ function resizableHandle(input: DelegatedDomInput): ReactElement {
       .slice(0, siblings.indexOf(node.id))
       .filter((id) => runtimePanels.some((panel) => panel.record.id === id))
       .length - 1;
-  const panels = runtimePanels.map((panel) => ({
-    recordId: panel.record.id,
-    domId: catalogResizablePanelDomId(panel.record),
-    derived: panel.record.derivedProps,
-    share: panel.share,
-    collapsed: panel.collapsed,
-    collapsedSize: panel.collapsedSize,
-    display: panel.display,
-  }));
-  const disabled =
-    node.props.isDisabled === true ||
-    group.props.isDisabled === true ||
-    index < 0 ||
-    [runtimePanels[index], runtimePanels[index + 1]].some(
-      (panel) => !panel || panel.record.props.isDisabled === true,
-    );
+  const state: ResizablePanelsState = {
+    orientation: catalogResizableOrientation(group.props),
+    isDisabled: group.props.isDisabled === true,
+    handleVariant: look.variant,
+    panels: runtimePanels.map((panel) => ({
+      domId: catalogResizablePanelDomId(panel.record),
+      derived: panel.record.derivedProps,
+      share: panel.share,
+      collapsed: panel.collapsed,
+      collapsedSize: panel.collapsedSize,
+      display: panel.display,
+      isDisabled: panel.record.props.isDisabled === true,
+    })),
+    write: (i, patch) => {
+      const record = runtimePanels[i]?.record;
+      if (record) setRuntimeProps(record.id, patch);
+    },
+  };
   return createElement(
-    Suspense,
-    { key: node.id, fallback: createElement("div", attrs, grip) },
-    createElement(CatalogResizableHandle, {
-      // (The marker's `key` is the Suspense's; the separator takes the rest.)
-      attrs: Object.fromEntries(
-        Object.entries(attrs).filter(([name]) => name !== "key"),
-      ),
-      axis,
-      index: Math.max(0, index),
-      panels,
-      disabled,
-      ...(typeof node.props["aria-label"] === "string"
-        ? { label: node.props["aria-label"] }
-        : {}),
-      setRuntimeProps: input.setRuntimeProps,
-      children: grip,
-    }),
+    ResizablePanelsStateContext.Provider,
+    { key: node.id, value: state },
+    createElement(ResizableIndexContext.Provider, { value: index }, handle),
   );
 }
 
@@ -4285,15 +4251,21 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
   footer: {
     render: container("footer", (input) => chrome(input, "Footer")),
   },
-  // ADR-318: Resizable 분할창 — Group · Panel · Handle are plain `div`s (D1: no role on the Group ·
-  //   Panel; the Handle's separator semantics are Phase 2's closed exception). Their flex share and
-  //   size limits are the inline style (`catalogDomStyle` — `resizablePanels.ts`).
+  // ADR-318 → ADR-335: Resizable 분할창 — `components/Resizable.tsx` (D1: no role on the Group ·
+  //   Panel; the Handle's separator semantics are the closed exception in `useResizableHandle`).
+  //   Their flex share and size limits are the inline style (`catalogDomStyle` — `resizablePanels.ts`).
   resizablepanelgroup: {
-    render: container("div", (input) => ({
-      ...chrome(input, "ResizablePanelGroup"),
-      "data-orientation":
-        input.node.props.orientation === "vertical" ? "vertical" : "horizontal",
-    })),
+    render: (input) =>
+      createElement(
+        ResizablePanelGroup,
+        {
+          ...marker(input),
+          ...chrome(input, "ResizablePanelGroup"),
+          orientation: catalogResizableOrientation(input.node.props),
+          style: input.style,
+        },
+        ...renderAll(input),
+      ),
   },
   // (Phase 2: a running Preview's Panel takes its runtime `size` — the drag's and the keys' writes —
   //  over its derived share; its DOM id is its Handles' `aria-controls` target.)

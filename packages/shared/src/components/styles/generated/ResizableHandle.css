@@ -59,6 +59,19 @@
     user-select: none;
   }
 
+  @media (forced-colors: active) {
+    .react-aria-ResizableHandle {
+      forced-color-adjust: none;
+      background: CanvasText !important;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .react-aria-ResizableHandle[aria-disabled="true"] {
+      background: GrayText !important;
+    }
+  }
+
   .react-aria-ResizableHandle::after {
     content: "";
     position: absolute;
@@ -93,6 +106,13 @@
     z-index: 2;
     background: var(--border-hover);
     transition: transform 300ms cubic-bezier(0.32, 0.72, 0, 1), background-color 300ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  @media (forced-colors: active) {
+    .react-aria-ResizableHandle[data-variant="pill"]::before {
+      forced-color-adjust: none;
+      background: CanvasText !important;
+    }
   }
 
   .react-aria-ResizableHandle[data-orientation="horizontal"][data-variant="pill"]::before {
@@ -151,6 +171,12 @@
   .react-aria-ResizableHandle[data-orientation="vertical"] > .resizable-grip {
     width: 24px;
     height: 4px;
+  }
+
+  @media (forced-colors: active) {
+    .react-aria-ResizableHandle[data-variant="pill"][data-pressed]:not([aria-disabled="true"])::before {
+      background: Highlight !important;
+    }
   }
 
 

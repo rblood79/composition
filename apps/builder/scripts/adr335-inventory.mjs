@@ -36,9 +36,8 @@ const FAMILIES = {
   },
   Pagination: {
     types: ["pagination"],
-    files: [],
-    // (DELEGATED.pagination + click capture — 원본 template 의 노드는 코드가 아니다.)
-    extra: [[`${R}catalogPreviewInteractions.ts`, "paginationClick"]],
+    // (ADR-335 Phase 1 — the click capture `paginationClick` is gone; the component is its file.)
+    files: [`${C}Pagination.tsx`],
   },
   Rating: { types: ["rating"], files: [`${R}rating.components.tsx`] },
   StepList: {
@@ -48,7 +47,7 @@ const FAMILIES = {
   Nav: { types: ["nav"], files: [`${R}navRoute.components.tsx`] },
   Resizable: {
     types: ["resizablepanelgroup", "resizablepanel", "resizablehandle"],
-    files: [`${R}resizable.components.tsx`],
+    files: [`${C}Resizable.tsx`, `${C}useResizableHandle.tsx`],
   },
   "정적 leaf": {
     types: ["icon", "illustration", "metervalue", "progressbarvalue"],
