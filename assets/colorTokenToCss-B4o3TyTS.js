@@ -1,0 +1,1 @@
+import"./src-C_msBFbj.js";import{J as e,q as t}from"./computeChartScene-DUN7iItM.js";function n(n){let r=`var(--${n})`;for(let n of t())if(e(n)===r)return n}function r(t,n=`var(--fg-muted)`){if(t==null)return n;let r=String(t),i=r.match(/^\{color\.([a-z0-9-]+)\}$/i);return i?e(i[1])??n:r}export{r as n,n as t};
