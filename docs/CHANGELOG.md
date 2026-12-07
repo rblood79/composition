@@ -16,6 +16,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - 소유 노드가 자기 library 노드 (`NodeEntry.textsOf`) 를 갖고 번역이 있는 글자를 비워 둔다 — 같은 `catalogCopyProps` 가 resolver · 패널 값 · Code 보기에서 사이트 언어로 채운다. 글자가 다른 prop 에서 온 곳 (분리한 Button 의 안쪽 Text `children` ← Button `label`) 은 `textsOf` 가 prop → library 글자 표다. Code 보기는 보이는 글자를 쓰고, 바꾸지 않은 줄을 다시 읽어도 아무것도 쓰지 않는다.
   - 문서 contract 101 → 102 — 옛 101 문서는 열리지 않는다 (변환 없음). 이미 놓인 글자는 옛 문서에서 고정된 그대로다.
   - 위치: `catalog/document/templateLocalizedProps.ts` · `commands/materialize.ts` · `commands/context.ts` · `commands/structure.ts` `copyNodes` · `resolution/resolver.ts` · `resolution/fieldSource.ts` · `codeView/generate.ts` · `document/types.ts` · `document/validation.ts`
+- **ko 사이트의 SearchField · Cascader 검색 칸이 「검색」 · 「검색...」 이다** (전에는 「Search」 · 「Search...」): SearchField 원본의 `localizedProps`. 다른 원본 안에 놓인 원본 (Cascader 의 검색 칸) 은 원본 정의의 기본값을 binding 으로 받아, 원본 루트의 번역이 거기까지 닿게 했다 — 정의 기본값도 그 루트의 번역을 읽는다 (잠금 해제한 원본도 library 노드의 번역). 분리한 SearchField 도 손대지 않은 라벨 · placeholder 가 언어를 따른다. Library 에서 원본에 쓴 기본값 (placeholder 등) 은 사용자 글자라 번역으로 바뀌지 않고, 분리한 뒤에도 남는다 (전에는 분리하면 원본 정의의 기본값으로 돌아갔다).
+  - 위치: `templateLocalizedProps.ts` `catalogDefinitionTextLinks` · `catalogDefinitionDefaults` · `resolver.ts` · `fieldSource.ts` · `materialize.ts` `instanceBindingTexts` · `reusableOriginLibrary.ts` (SearchField)
 
 ## [ADR-335 Phase 2 끝 — Cascader 를 RAC 모양 컴포넌트로 · 화살표 키 · 고대비 picker 경계 · ko 기본 문구] - 2026-12-07
 

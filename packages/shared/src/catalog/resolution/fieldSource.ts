@@ -15,6 +15,7 @@ import { descendantPatchOf } from "../document/types";
 import {
   catalogCopyLibraryTexts,
   catalogCopyProps,
+  catalogDefinitionDefaults,
   catalogSiteLanguage,
   catalogTemplateProps,
 } from "../document/templateLocalizedProps";
@@ -160,7 +161,12 @@ function defaultLayers(
           layers.push({ source: "project-default", value: undefined });
       }
     }
-  const own = readDefinition(reader, definitionId).defaults[key];
+  // (A library origin's defaults in the site's language — `catalogDefinitionDefaults`.)
+  const own = catalogDefinitionDefaults(
+    reader.library,
+    readDefinition(reader, definitionId),
+    catalogSiteLanguage(reader),
+  )[key];
   if (own !== undefined)
     layers.push({
       source: "definition-default",

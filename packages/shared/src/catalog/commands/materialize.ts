@@ -22,6 +22,7 @@ import {
 import { descendantPatchOf } from "../document/types";
 import {
   catalogCopiedEntry,
+  catalogDefinitionTextLinks,
   catalogLinkedCopyEntry,
   catalogStoredTextLinks,
   catalogUnwrittenTexts,
@@ -1044,6 +1045,16 @@ function scalarValue(draft: CommandDraft, value: unknown): Scalar | undefined {
   return token && "value" in token ? (token.value as Scalar) : undefined;
 }
 
+/** The project's defaults for a definition, set in Library (its `definitionOverride`). */
+function libraryDefaultsOf(draft: CommandDraft, definitionId: string) {
+  for (const id of draft.project().overrideIds) {
+    const entry = draft.read(id);
+    if (entry?.kind === "definitionOverride" && entry.targetId === definitionId)
+      return entry.defaults;
+  }
+  return undefined;
+}
+
 /**
  * The values an instance gives its template's `{key}` placeholders (detach's bindings): its own
  * value, else the composite's default.
@@ -1060,10 +1071,15 @@ export function instanceBindings(
     : draft.reader.getEntry(id);
   const accepts =
     definition && "accepts" in definition ? definition.accepts : {};
-  const defaults =
-    definition && "defaults" in definition
+  // (The project's defaults for the origin, set in Library, over the definition's — as the
+  //  resolver reads them: a detached copy keeps what the instance showed.)
+  const defaults: Record<string, unknown> = {
+    ...(definition && "defaults" in definition
       ? (definition.defaults as Record<string, unknown>)
-      : {};
+      : {}),
+  };
+  for (const [key, write] of Object.entries(libraryDefaultsOf(draft, id) ?? {}))
+    defaults[key] = write.kind === "set" ? write.value : undefined;
   const bindings: Record<string, Scalar> = {};
   for (const key of Object.keys(accepts)) {
     const write = instance.props[key];
@@ -1084,7 +1100,39 @@ export function instanceBindingTexts(
   draft: CommandDraft,
   instanceId: NodeId,
 ): CatalogTextLinks | undefined {
-  return catalogUnwrittenTexts(draft.reader.library, draft.node(instanceId));
+  const instance = draft.node(instanceId);
+  // (The definition's untouched defaults its root translates — `catalogDefinitionTextLinks`.)
+  const defaults = unwrittenDefaultTexts(
+    draft,
+    instance.definitionId,
+    instance.props,
+  );
+  const own = catalogUnwrittenTexts(draft.reader.library, instance);
+  return defaults || own ? { ...defaults, ...own } : undefined;
+}
+
+/** A definition's translated defaults (`catalogDefinitionTextLinks`) a node leaves unwritten. */
+function unwrittenDefaultTexts(
+  draft: CommandDraft,
+  definitionId: string,
+  written: Readonly<Record<string, unknown>>,
+): CatalogTextLinks | undefined {
+  const definition = definitionId.startsWith("lib:")
+    ? draft.reader.library.definitions.get(
+        definitionId as `lib:definition:${string}`,
+      )
+    : draft.reader.getEntry(definitionId);
+  if (!definition || !("defaults" in definition)) return undefined;
+  const links = catalogDefinitionTextLinks(
+    draft.reader.library,
+    definition as Parameters<typeof catalogDefinitionTextLinks>[1],
+  );
+  // (A default the project wrote for the origin in Library is the user's text, not the origin's.)
+  const userWritten = libraryDefaultsOf(draft, definitionId) ?? {};
+  let out: Record<string, CatalogTextLink> | undefined;
+  for (const [key, link] of Object.entries(links ?? {}))
+    if (!(key in written) && !(key in userWritten)) (out ??= {})[key] = link;
+  return out;
 }
 
 /** A composite position's values that are untouched library texts (`positionBindings`). */

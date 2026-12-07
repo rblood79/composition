@@ -10,7 +10,9 @@ import {
   detachInstances,
   duplicateNodes,
   setFields,
+  setLibraryDefault,
   setSiteSettings,
+  unlockOrigin,
 } from "../../../../../../packages/shared/src/catalog/commands";
 import type {
   CatalogLibrary,
@@ -166,6 +168,135 @@ describe("an owned origin node's untouched texts follow the site's language", ()
     },
     120_000,
   );
+
+  // (사용자 요청 2026-12-07: the Cascader's search box — a SearchField origin's instance — showed
+  //  「Search...」 on a ko site; the SearchField origin's own texts follow the language too.)
+  it("a Cascader's search box and a placed SearchField show their texts in the site's language", async () => {
+    // (The placeholders a node shows, down its records, and its own label.)
+    const texts = (workspace: CatalogWorkspace, id: NodeId) => {
+      const out = new Set<string>();
+      const walk = (record: ReturnType<typeof resolveCatalogNode>) => {
+        const value = record.props.placeholder;
+        if (typeof value === "string" && value) out.add(value);
+        record.children.forEach(walk);
+      };
+      const root = resolveCatalogNode(workspace.runtime.graph, id);
+      walk(root);
+      return [String(root.props.label), ...[...out].sort()];
+    };
+    const { workspace, add } = await open("en");
+    const cascader = add("Cascader");
+    const search = add("SearchField");
+    expect(texts(workspace, cascader)).toEqual([
+      "Category",
+      "Choose an option...",
+      "Search...",
+    ]);
+    expect(texts(workspace, search)).toEqual(["Search", "Search..."]);
+    workspace.execute(setSiteSettings({ patch: { lang: "ko" } }));
+    expect(texts(workspace, cascader)).toEqual([
+      "Category",
+      "검색...",
+      "옵션 선택...",
+    ]);
+    expect(texts(workspace, search)).toEqual(["검색", "검색..."]);
+  });
+
+  // (Codex 종료 리뷰 2026-12-07: on a ko site a detached or unlocked SearchField kept 「Search」.)
+  it.each(["detach", "unlock"] as const)(
+    "a ko site's SearchField keeps 검색 · 검색... after %s",
+    async (how) => {
+      const shown = (workspace: CatalogWorkspace, id: NodeId) => {
+        const out = new Set<string>();
+        const walk = (record: ReturnType<typeof resolveCatalogNode>) => {
+          for (const key of ["label", "placeholder"]) {
+            const value = record.props[key];
+            if (typeof value === "string" && value) out.add(value);
+          }
+          record.children.forEach(walk);
+        };
+        walk(resolveCatalogNode(workspace.runtime.graph, id));
+        return [...out].sort();
+      };
+      const { workspace, add } = await open("ko");
+      const search = add("SearchField");
+      expect(shown(workspace, search)).toEqual(["검색", "검색..."]);
+      if (how === "detach")
+        workspace.execute(
+          detachInstances({ ids: [search], newId: workspace.newId }),
+        );
+      else
+        workspace.execute(
+          unlockOrigin({
+            definitionId: "lib:definition:origin-component-searchfield",
+            newId: workspace.newId,
+          }),
+        );
+      expect(shown(workspace, search)).toEqual(["검색", "검색..."]);
+      workspace.execute(setSiteSettings({ patch: { lang: "en" } }));
+      expect(shown(workspace, search)).toEqual(["Search", "Search..."]);
+    },
+  );
+
+  // (Codex 종료 리뷰 2026-12-07: a placeholder the user set on the origin in Library stays when
+  //  detached — it is not the origin's text, so no translation takes its place.)
+  it("a detached SearchField keeps the placeholder set in Library", async () => {
+    const { workspace, add } = await open("ko");
+    workspace.execute(
+      setLibraryDefault({
+        definitionId: "lib:definition:origin-component-searchfield",
+        scope: "defaults",
+        key: "placeholder",
+        write: { kind: "set", value: "Find a page" },
+        newId: workspace.newId,
+      }),
+    );
+    const search = add("SearchField");
+    const placeholders = () => {
+      const out = new Set<string>();
+      const walk = (record: ReturnType<typeof resolveCatalogNode>) => {
+        const value = record.props.placeholder;
+        // (The text box's — the field root's own `placeholder` is not drawn.)
+        if (typeof value === "string" && value && !record.children.length)
+          out.add(value);
+        record.children.forEach(walk);
+      };
+      walk(resolveCatalogNode(workspace.runtime.graph, search));
+      return [...out];
+    };
+    expect(placeholders()).toEqual(["Find a page"]);
+    workspace.execute(
+      detachInstances({ ids: [search], newId: workspace.newId }),
+    );
+    expect(placeholders()).toEqual(["Find a page"]);
+  });
+
+  it("a ko site's detached Cascader keeps its search box's 검색...", async () => {
+    const placeholders = (workspace: CatalogWorkspace, id: NodeId) => {
+      const out = new Set<string>();
+      const walk = (record: ReturnType<typeof resolveCatalogNode>) => {
+        const value = record.props.placeholder;
+        if (typeof value === "string" && value) out.add(value);
+        record.children.forEach(walk);
+      };
+      walk(resolveCatalogNode(workspace.runtime.graph, id));
+      return [...out].sort();
+    };
+    const { workspace, add } = await open("ko");
+    const cascader = add("Cascader");
+    workspace.execute(
+      detachInstances({ ids: [cascader], newId: workspace.newId }),
+    );
+    expect(placeholders(workspace, cascader)).toEqual([
+      "검색...",
+      "옵션 선택...",
+    ]);
+    workspace.execute(setSiteSettings({ patch: { lang: "en" } }));
+    expect(placeholders(workspace, cascader)).toEqual([
+      "Choose an option...",
+      "Search...",
+    ]);
+  });
 
   it("writes no translated text into the owned nodes — they name their library node", async () => {
     const { workspace, add, library } = await open("en");

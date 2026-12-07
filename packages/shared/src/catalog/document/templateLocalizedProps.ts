@@ -48,6 +48,59 @@ export function catalogTemplateProps<
   return (props as P | undefined) ?? template.props;
 }
 
+/**
+ * An origin definition's defaults its library template root translates (`localizedProps`): each
+ * default → the root's text (사용자 요청 2026-12-07 — an origin placed inside another origin, as the
+ * Cascader's search box, binds the definition's defaults: the root's translation reaches them; a
+ * detached instance keeps them following the site's language). An unlocked origin's definition
+ * names its copy root — its library node's texts (ADR-282).
+ */
+export function catalogDefinitionTextLinks(
+  library: CatalogLibrary,
+  definition: {
+    readonly defaults: Readonly<Record<string, unknown>>;
+    readonly templateRootId?: string;
+  },
+): CatalogTextLinks | undefined {
+  const source =
+    definition.templateRootId &&
+    catalogPartSource(library, definition.templateRootId);
+  const root = source?.startsWith("lib:")
+    ? catalogBaseLibrary(library).templates.get(source as LibraryTemplateId)
+    : undefined;
+  if (!root?.localizedProps) return undefined;
+  let out: Record<string, CatalogTextLink> | undefined;
+  for (const key of Object.keys(root.localizedProps))
+    if (
+      definition.defaults[key] !== undefined &&
+      definition.defaults[key] === root.props[key]
+    )
+      (out ??= {})[key] = { template: root.id, key };
+  return out;
+}
+
+/** An origin definition's defaults in `language` (`catalogDefinitionTextLinks`). */
+export function catalogDefinitionDefaults<
+  D extends Readonly<Record<string, unknown>>,
+>(
+  library: CatalogLibrary,
+  definition: { readonly defaults: D; readonly templateRootId?: string },
+  language: string,
+): D {
+  const links = catalogDefinitionTextLinks(library, definition);
+  if (!links) return definition.defaults;
+  const lang = language.split("-")[0] ?? "en";
+  let defaults: Record<string, unknown> | undefined;
+  for (const [key, link] of Object.entries(links)) {
+    const text = catalogBaseLibrary(library).templates.get(link.template)
+      ?.localizedProps?.[link.key]?.[lang];
+    if (text === undefined) continue;
+    defaults ??= { ...definition.defaults };
+    defaults[key] = text;
+  }
+  return (defaults as D | undefined) ?? definition.defaults;
+}
+
 /** A node as the language-following texts read it: its id and the library texts it names. */
 type TextNode = {
   readonly id: string;

@@ -6106,6 +6106,14 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
       "isReadOnly": false,
       "isRequired": false
     },
+    "localizedProps": {
+      "label": {
+        "ko": "검색"
+      },
+      "placeholder": {
+        "ko": "검색..."
+      }
+    },
     "visual": {}
   },
   {

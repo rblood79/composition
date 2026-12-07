@@ -27,6 +27,7 @@ import { catalogAvatarCssSize } from "../document/avatarSizeValue";
 import { bindTemplateValue } from "../document/templateBindingValue";
 import {
   catalogCopyProps,
+  catalogDefinitionDefaults,
   catalogSiteLanguage,
   catalogTemplateProps,
 } from "../document/templateLocalizedProps";
@@ -2684,7 +2685,11 @@ export function resolveCatalogNode(
     const layout: Record<string, string> = {
       ...("layout" in definition ? definition.layout : undefined),
     };
-    applyValues(props, definition.defaults);
+    // (A library origin's defaults in the site's language — `catalogDefinitionDefaults`.)
+    applyValues(
+      props,
+      catalogDefinitionDefaults(library, definition, siteLanguage),
+    );
     applyValues(visual, definition.visual);
     return { definition, props, visual, layout };
   };
