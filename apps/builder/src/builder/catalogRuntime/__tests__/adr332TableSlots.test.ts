@@ -223,7 +223,7 @@ describe("ADR-332 Table 조건부 원본 자리", () => {
       projectId: "project:project:gantt" as EntryId<"project">,
       name: "Gantt",
     });
-    expect(library.contractVersion).toBe(100);
+    expect(library.contractVersion).toBe(101);
     expect(
       () =>
         new CatalogGraph(

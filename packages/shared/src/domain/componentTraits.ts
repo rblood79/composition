@@ -501,7 +501,12 @@ export const COMPONENT_TRAITS: Readonly<Record<string, ComponentTraits>> = {
     owners: ["EventCalendar"],
   },
   // ADR-323 Phase 2: a Timeline's direct children are its items only; an item holds free content.
-  Timeline: { container: "collection", children: ["TimelineItem"] },
+  //  ADR-335 Phase 1 (user answer 2026-12-07): its empty state too — drawn while it has no items.
+  Timeline: {
+    container: "collection",
+    families: ["emptyStateCollection"],
+    children: ["TimelineItem"],
+  },
   TimelineItem: { families: ["staticCollectionItem"], owners: ["Timeline"] },
   // ADR-321: a StepList's direct children are its Steps only.
   StepList: { container: "collection", children: ["Step"] },

@@ -14,17 +14,27 @@
  * stays the element the runtime returns (rule handlers · HTML id reach it — `withRuntime`).
  */
 import {
+  Children,
+  cloneElement,
   createContext,
   createElement,
   Fragment,
+  isValidElement,
   lazy,
   Suspense,
   useContext,
+  useMemo,
   type CSSProperties,
   type HTMLAttributes,
   type ReactNode,
   type Ref,
 } from "react";
+import { useLocale } from "react-aria-components/I18nProvider";
+import {
+  catalogTimelineDateText,
+  catalogTimelineDateTime,
+} from "../catalog/runtime/timelineDate";
+import { Text } from "./Content";
 import { racDomElement } from "./racDomElement";
 import {
   useContextProps,
@@ -34,11 +44,15 @@ import {
 import {
   useRenderProps,
   type RenderProps,
+  type StyleRenderProps,
 } from "react-aria-components/useRenderProps";
 
 // (ADR-335 Decision 8 — the Code view imports the parts a Timeline origin places from this file,
 //  S2 `exports/<Component>.ts` style: the items' Text too — `codeViewFileExports`.)
 export { Text } from "./Content";
+// (Its empty state's parts — the IllustratedMessage origin's, ADR-335 Phase 1.)
+export { Heading } from "./Content";
+export { Illustration } from "./Illustration";
 
 export type TimelineOrientation = "vertical" | "horizontal";
 export type TimelinePosition = "start" | "end" | "alternate";
@@ -52,16 +66,37 @@ type DomAttributes = Omit<
 export interface TimelineRenderProps {
   /** The list's direction (`data-orientation`). */
   orientation: TimelineOrientation;
+  /** Whether it has no items (`data-empty` — RAC's collection render value). */
+  isEmpty: boolean;
 }
 
-export interface TimelineProps
-  extends RenderProps<TimelineRenderProps, "ol">, SlotProps, DomAttributes {
+/**
+ * A Timeline's props — RAC's collection shape (`ListBoxProps`: `CollectionProps` · `StyleRenderProps`):
+ * items as children, or `items` with a render function per item.
+ */
+export interface TimelineProps<T = object>
+  extends
+    StyleRenderProps<TimelineRenderProps, "ol">,
+    SlotProps,
+    DomAttributes {
+  /** The items (a data list's rows) — drawn by the `children` function, one item each. */
+  items?: Iterable<T>;
+  /** The items, or with `items` the function that draws one. */
+  children?: ReactNode | ((item: T) => ReactNode);
+  /** Values that, when they change, read `items` again (RAC `CollectionProps.dependencies`). */
+  dependencies?: ReadonlyArray<unknown>;
   /** The list's direction. @default "vertical" */
   orientation?: TimelineOrientation;
   /** Where the items' texts sit against the line. @default "end" */
   position?: TimelinePosition;
   /** The items' size. */
   size?: string;
+  /**
+   * What it shows while it has no items (RAC's collection prop — S2's IllustratedMessage). The list
+   * is then a `div` with it inside: an `ol` holds `li`s only, and no empty list is announced
+   * (user decision 2026-12-07).
+   */
+  renderEmptyState?: () => ReactNode;
   ref?: Ref<HTMLOListElement>;
   [data: `data-${string}`]: string | undefined;
 }
@@ -73,8 +108,19 @@ export interface TimelineItemRenderProps {
 
 export interface TimelineItemProps
   extends RenderProps<TimelineItemRenderProps, "li">, SlotProps, DomAttributes {
-  /** The item's status. */
-  status?: TimelineItemStatus;
+  /**
+   * The item's status. A row's status field is any text: read case-blind, a value outside the
+   * three is `completed` (the resolver's rule — `catalogTimelineStatus`, history data's default).
+   */
+  status?: TimelineItemStatus | (string & {});
+  /**
+   * The item's title, date and description — the TimelineItem origin's props (the Code view writes
+   * them on the item). Each draws its Text before the children (a date in the site's language, a
+   * `time` when it is an ISO day); the catalog runtime gives none — its Texts are nodes.
+   */
+  label?: string;
+  date?: string;
+  description?: string;
   ref?: Ref<HTMLLIElement>;
   [data: `data-${string}`]: string | undefined;
 }
@@ -107,16 +153,36 @@ const TimelineStatusWord = lazy(() =>
   })),
 );
 
-export function Timeline(input: TimelineProps): ReactNode {
+/** Whether children hold an item (an element, a Fragment's · an array's). */
+function hasItems(children: ReactNode): boolean {
+  return Children.toArray(children).some((child) =>
+    isValidElement(child) && child.type === Fragment
+      ? hasItems((child.props as { children?: ReactNode }).children)
+      : child !== "" && child !== null,
+  );
+}
+
+/** An item's key: its `id` · `key` (RAC's collection rule), else its place. */
+function itemKey(item: unknown, index: number): string | number {
+  const value = item as { id?: unknown; key?: unknown } | null;
+  const key =
+    value && typeof value === "object" ? (value.id ?? value.key) : undefined;
+  return typeof key === "string" || typeof key === "number" ? key : index;
+}
+
+export function Timeline<T extends object>(input: TimelineProps<T>): ReactNode {
   const [props, ref] = useContextProps(
     input,
     input.ref ?? null,
-    TimelineContext,
-  );
+    TimelineContext as never,
+  ) as [TimelineProps<T>, Ref<HTMLOListElement>];
   const {
+    items: rows,
+    dependencies = [],
     orientation = "vertical",
     position: _position,
     size: _size,
+    renderEmptyState,
     className,
     style,
     children,
@@ -124,27 +190,56 @@ export function Timeline(input: TimelineProps): ReactNode {
     ref: _ref,
     ...rest
   } = props;
+  // (`items` read once per list · dependencies — RAC `useCachedChildren`: a one-time iterable is read
+  //  once, and its count and its drawn items are the same array.)
+  const list = useMemo(
+    () => (rows === undefined ? undefined : Array.from(rows)),
+    // eslint-disable-next-line react-hooks/use-memo, react-hooks/exhaustive-deps -- RAC `useCachedChildren` spreads `dependencies` the same way
+    [rows, ...dependencies],
+  );
+  const items: ReactNode =
+    list === undefined
+      ? (children as ReactNode)
+      : typeof children === "function"
+        ? list.map((item, index) => {
+            const element = (children as (item: T) => ReactNode)(item);
+            return isValidElement(element) && element.key == null
+              ? cloneElement(element, { key: itemKey(item, index) })
+              : element;
+          })
+        : null;
+  const isEmpty = !hasItems(items);
   const renderProps = useRenderProps({
     className,
     style,
-    children,
+    children: items,
     defaultClassName: "react-aria-Timeline",
-    values: { orientation },
+    values: { orientation, isEmpty },
     render,
   });
+  const empty = isEmpty && renderEmptyState ? renderEmptyState() : undefined;
   return racDomElement(
-    "ol",
+    // (A `render` is the list's — given the `div`'s props while it shows its empty state.)
+    (empty === undefined ? "ol" : "div") as "ol",
     {
       ...rest,
       className: renderProps.className,
       "data-orientation": orientation,
+      ...(isEmpty ? { "data-empty": true } : {}),
       style: renderProps.style,
       "data-rac": "",
       ref,
-      children: renderProps.children,
+      children: empty === undefined ? renderProps.children : empty,
     },
     renderProps.render,
   );
+}
+
+const STATUSES: readonly string[] = ["completed", "current", "upcoming"];
+function itemStatus(value: unknown): TimelineItemStatus | undefined {
+  if (value === undefined || value === null) return undefined;
+  const text = String(value).trim().toLowerCase();
+  return (STATUSES.includes(text) ? text : "completed") as TimelineItemStatus;
 }
 
 export function TimelineItem(input: TimelineItemProps): ReactNode {
@@ -154,9 +249,13 @@ export function TimelineItem(input: TimelineItemProps): ReactNode {
     TimelineItemContext,
   );
   const chrome = useContext(TimelineItemChromeContext)?.(props);
-  const status = chrome?.status ?? props.status;
+  const status = chrome?.status ?? itemStatus(props.status);
+  const { locale } = useLocale();
   const {
     status: _status,
+    label,
+    date,
+    description,
     className,
     style,
     children,
@@ -164,6 +263,9 @@ export function TimelineItem(input: TimelineItemProps): ReactNode {
     ref: _ref,
     ...rest
   } = props;
+  // (RAC `Collection` hands each rendered item its row as `value` — no attribute of the `li`.)
+  delete (rest as Record<string, unknown>).value;
+  const dateTime = catalogTimelineDateTime(date);
   const renderProps = useRenderProps({
     className,
     style,
@@ -185,6 +287,27 @@ export function TimelineItem(input: TimelineItemProps): ReactNode {
       children: createElement(
         Fragment,
         null,
+        // (The origin's Texts — title, date, description — when given as props: an empty one is
+        //  not drawn, as the origin's `presentWhen`.)
+        label ? createElement(Text, { key: "timeline-label" }, label) : null,
+        date
+          ? createElement(
+              Text,
+              {
+                key: "timeline-date",
+                slot: "date",
+                ...(dateTime ? { elementType: "time", dateTime } : {}),
+              } as never,
+              dateTime ? catalogTimelineDateText(dateTime, locale) : date,
+            )
+          : null,
+        description
+          ? createElement(
+              Text,
+              { key: "timeline-description", slot: "description" },
+              description,
+            )
+          : null,
         renderProps.children,
         // (The status a screen reader reads after the texts — the marker says it with color.)
         status

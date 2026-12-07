@@ -125,6 +125,7 @@ export const COLLECTION_TYPE_TABLE: readonly CollectionTypeRow[] = [
   },
   // ADR-323 Phase 2: a Timeline's items — authored nodes, or one repeated per data row (its date ·
   //   title · status from the binding's date-axis roles — resolver `keyRowItem`); no selection.
+  //   ADR-335: the public Timeline takes `items` + a render function (RAC's collection shape).
   {
     owner: "Timeline",
     item: "TimelineItem",
@@ -132,7 +133,6 @@ export const COLLECTION_TYPE_TABLE: readonly CollectionTypeRow[] = [
     repeat: true,
     selects: false,
     codeItems: false,
-    itemsProp: false,
   },
   {
     owner: "Tree",

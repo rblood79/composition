@@ -8,6 +8,7 @@ import {
   insertNodes,
   removeTargets,
   setFields,
+  setSiteSettings,
 } from "../../../../../../packages/shared/src/catalog/commands";
 import { buildCodeCatalogLibrary } from "../../../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
 import { CatalogGraph } from "../../../../../../packages/shared/src/catalog/document/graph";
@@ -85,6 +86,8 @@ async function place(rows?: readonly CatalogBoundRow[]) {
         : {}),
     },
   );
+  // (The site's language — the date Text's words follow it, ADR-335.)
+  workspace.execute(setSiteSettings({ patch: { lang: "en-US" } }));
   workspace.execute(
     insertNodes({
       parent: { kind: "node", id: BODY },
@@ -107,7 +110,15 @@ async function place(rows?: readonly CatalogBoundRow[]) {
   const root = workspace.root;
   const list = () =>
     [...root.canvasInputs.values()].find((r) => r.sourceId === PLACED)!;
-  const items = () => list().children.map((id) => root.canvasInputs.get(id)!);
+  // (The list's items — its empty state is a child too, ADR-335.)
+  const items = () =>
+    list()
+      .children.map((id) => root.canvasInputs.get(id)!)
+      .filter((record) => root.typeOf(record) === "TimelineItem");
+  const emptyState = () =>
+    list()
+      .children.map((id) => root.canvasInputs.get(id)!)
+      .find((record) => root.typeOf(record) === "IllustratedMessage");
   // (The Texts drawn — an empty date · description is a hidden record, `presentWhen`.)
   const texts = (item: { children: readonly string[] }) =>
     item.children
@@ -132,7 +143,7 @@ async function place(rows?: readonly CatalogBoundRow[]) {
         ) as never,
       }),
     );
-  return { workspace, root, list, items, texts, places, write };
+  return { workspace, root, list, items, emptyState, texts, places, write };
 }
 
 const color = (ref: string) => String(resolveToken(ref as TokenRef, "light"));
@@ -184,6 +195,8 @@ describe("ADR-323 G2 — Timeline", () => {
     expect(date!.derivedProps).toMatchObject({
       _timeDateTime: "2026-11-24",
       color: color("{color.neutral-subdued}"),
+      // (ADR-335 — drawn in the site's language; the written value stays the `dateTime`.)
+      children: "November 24, 2026",
     });
     expect(title!.derivedProps?.color).toBeUndefined();
     // The item keeps room for its marker (M: 12 + 12) and the spacing to the next (16).
@@ -192,6 +205,20 @@ describe("ADR-323 G2 — Timeline", () => {
       _timelinePadBottom: 16,
       _timelinePadRight: 0,
     });
+  });
+
+  it("ADR-335 — the date in the site's language (ko), Canvas record and DOM `time` alike", async () => {
+    const t = await place();
+    t.workspace.execute(setSiteSettings({ patch: { lang: "ko-KR" } }));
+    const date = t.texts(t.items()[0]!)[1]!;
+    expect(date.props.children).toBe("2026-11-24");
+    expect(date.derivedProps).toMatchObject({
+      _timeDateTime: "2026-11-24",
+      children: "2026년 11월 24일",
+    });
+    const time = (await dom(t)).querySelector("time")!;
+    expect(time.getAttribute("datetime")).toBe("2026-11-24");
+    expect(time.textContent).toBe("2026년 11월 24일");
   });
 
   it("the Canvas chrome: a filled · ring marker and a connector to the next item", async () => {
@@ -251,7 +278,7 @@ describe("ADR-323 G2 — Timeline", () => {
     ]);
     const time = lis[0]!.querySelector("time")!;
     expect(time.getAttribute("datetime")).toBe("2026-11-24");
-    expect(time.textContent).toBe("2026-11-24");
+    expect(time.textContent).toBe("November 24, 2026");
     const first = lis[0] as HTMLElement;
     expect(first.style.paddingLeft).toBe("24px");
     const marker = first.querySelector(".timeline-marker") as HTMLElement;
@@ -262,8 +289,8 @@ describe("ADR-323 G2 — Timeline", () => {
     //  chunk since Phase 2 수리 검증 — the words come once it loads.)
     await vi.waitFor(() =>
       expect(lis.map((li) => li.textContent)).toEqual([
-        "Order placed2026-11-24Completed",
-        "Shipped2026-11-26In progress",
+        "Order placedNovember 24, 2026Completed",
+        "ShippedNovember 26, 2026In progress",
         "DeliveredUpcoming",
       ]),
     );
@@ -399,9 +426,10 @@ describe("ADR-323 G2 — Timeline", () => {
       // An empty start: no date Text.
       ["Ship"],
     ]);
-    expect(t.texts(t.items()[1]!)[1]!.derivedProps?._timeDateTime).toBe(
-      "2026-11-21T09:30",
-    );
+    expect(t.texts(t.items()[1]!)[1]!.derivedProps).toMatchObject({
+      _timeDateTime: "2026-11-21T09:30",
+      children: "November 21, 2026 at 9:30 AM",
+    });
   });
 
   it("bound without a date role: no row draws the template's sample date (판독 F2)", async () => {
@@ -421,6 +449,56 @@ describe("ADR-323 G2 — Timeline", () => {
     ).toEqual([["Alpha"], ["Beta"]]);
     const host = await dom(t);
     expect(host.querySelector("time")).toBeNull();
+  });
+
+  it("ADR-335 — the empty state: hidden while there are items; with none the Canvas draws it and the DOM list is a div", async () => {
+    const t = await place();
+    expect(t.emptyState()?.hidden).toBe(true);
+    let host = await dom(t);
+    expect(host.querySelector("ol.react-aria-Timeline")).not.toBeNull();
+    expect(host.querySelector(".react-aria-IllustratedMessage")).toBeNull();
+    // (The empty state stays with its list — it is not removed on its own.)
+    expect(() =>
+      t.workspace.root.execute(
+        removeTargets({
+          targets: [t.workspace.positionOfRecord(t.emptyState()!.id)!.target],
+        }),
+      ),
+    ).toThrow(/EmptyState/);
+    t.workspace.root.execute(
+      removeTargets({
+        targets: t
+          .items()
+          .map((item) => t.workspace.positionOfRecord(item.id)!.target),
+      }),
+    );
+    expect(t.items()).toEqual([]);
+    expect(t.emptyState()?.hidden).toBeFalsy();
+    host = await dom(t);
+    expect(host.querySelector("ol")).toBeNull();
+    const list = host.querySelector<HTMLElement>("div.react-aria-Timeline")!;
+    expect(list.hasAttribute("data-empty")).toBe(true);
+    expect(list.querySelector(".react-aria-IllustratedMessage")).not.toBeNull();
+    expect(list.querySelector("li")).toBeNull();
+  });
+
+  it("ADR-335 — a bound Timeline with no rows shows its empty state", async () => {
+    const t = await place([]);
+    t.workspace.execute(
+      catalogBindingCommand(
+        [{ kind: "node", id: PLACED }],
+        BINDING,
+        t.workspace.newId,
+      ),
+    );
+    expect(t.items()).toEqual([]);
+    expect(t.emptyState()?.hidden).toBeFalsy();
+    const host = await dom(t);
+    expect(
+      host.querySelector(
+        "div.react-aria-Timeline[data-empty] .react-aria-IllustratedMessage",
+      ),
+    ).not.toBeNull();
   });
 
   it("an emptied Timeline gets its row template when bound (판독 F4)", async () => {

@@ -79,12 +79,33 @@ export const TIMELINE_TEMPLATES: readonly LibraryTemplateNode[] = [
     id: "lib:template:component-timeline",
     definitionId: "lib:definition:type-Timeline",
     slot: { name: "Items", required: false },
-    children: SAMPLE.map(
-      (_, n) => `lib:template:component-timeline__item-${n + 1}` as const,
-    ),
+    children: [
+      ...SAMPLE.map(
+        (_, n) => `lib:template:component-timeline__item-${n + 1}` as const,
+      ),
+      "lib:template:component-timeline__empty-state",
+    ],
     props: { orientation: "vertical", position: "end", size: "M" },
     visual: {},
   },
+  // ADR-335 Phase 1 (user answer 2026-12-07) — the empty state every collection origin holds
+  // (catalog-subparts.md · GridList's): drawn while the list has no items, the list then a `div`.
+  {
+    id: "lib:template:component-timeline__empty-state",
+    definitionId: "lib:definition:origin-component-illustratedmessage",
+    children: [],
+    props: {},
+    visual: {},
+    descendantPatches: [
+      {
+        templatePath: [
+          "lib:template:component-illustratedmessage",
+          "lib:template:component-illustratedmessage__illustration",
+        ],
+        props: { iconName: "folder-open" },
+      },
+    ],
+  } as LibraryTemplateNode,
   ...SAMPLE.map((item, n): LibraryTemplateNode => ({
     id: `lib:template:component-timeline__item-${n + 1}`,
     definitionId: "lib:definition:origin-component-timelineitem",

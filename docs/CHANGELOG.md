@@ -7,6 +7,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [ADR-335 Phase 1 진행 — Timeline 빈칸 (날짜 언어 · 빈 상태 · Code 보기 · 고대비)] - 2026-12-07
+
+### Added
+
+- **Timeline 에 빈 상태가 있다**: 항목이 없으면 (연결된 행 0 · 항목을 모두 지움) 다른 목록처럼 「No results」 를 보인다. 원본이 빈 상태를 기본으로 갖고, 그때 목록은 `div` 라 낭독기가 빈 목록을 읽지 않는다. contract 101 — 옛 100 문서는 열리지 않는다.
+
+### Changed
+
+- **Timeline 의 날짜가 사이트 언어로 보인다** (en 「November 24, 2026」 · ko 「2026년 11월 24일」) — Canvas · Preview · Publish 같은 글자, `time` 의 값은 작성한 날짜 그대로.
+
+### Fixed
+
+- **Code 보기에서 연결된 Timeline 의 항목이 행을 읽는다** — 전에는 팔레트 표본의 날짜 · 상태를 그대로 썼다. 가져다 쓴 `TimelineItem` 이 제목 · 날짜 · 설명을 그린다. 목록은 다른 목록처럼 행을 `items` 로 받는다 (`<Timeline items={history}>{item => …}</Timeline>`).
+- **고대비 (forced colors) 에서 Timeline 의 표식 · 선이 보인다** — 사라지던 것을 시스템 색으로 그린다.
+
 ## [ADR-335 Phase 1 진행 — Resizable 을 RAC 모양 컴포넌트로] - 2026-12-07
 
 ### Changed

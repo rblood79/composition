@@ -31,7 +31,10 @@ import {
   codeViewComponentFile,
   codeViewFileExports,
 } from "./files/componentExports";
-import { catalogIsLinkedActionBar } from "../catalog/nesting/nestingRules";
+import {
+  catalogIsEmptyState,
+  catalogIsLinkedActionBar,
+} from "../catalog/nesting/nestingRules";
 import { isRichText } from "../catalog/document/textRuns";
 import {
   CATALOG_FRAME_ELEMENT_TYPES,
@@ -396,6 +399,10 @@ interface RowFrame {
   readonly row?: string;
   /** `useTreeData`'s items: a node's row is `item.value`, its child nodes `item.children`. */
   readonly tree?: boolean;
+  /** The binding's roles as row fields (`fieldMap` role → field key — a Timeline's date-axis roles). */
+  readonly roles?: Readonly<Record<string, string>>;
+  /** The row fields the collection has (its schema's keys). */
+  readonly fields?: ReadonlySet<string>;
 }
 /**
  * The parts that take `items` and a render function (RAC — a Table's body, a Tabs' · TagGroup's
@@ -404,8 +411,7 @@ interface RowFrame {
 export const CODE_VIEW_ITEMS_HOSTS: ReadonlySet<string> = new Set(
   // (Only a list a binding repeats writes `items` — a StepList's Steps are authored nodes, ADR-321;
   //  a FilterBar's chips are its tree's — no RAC `items` prop, ADR-320; a Cascader's items are its
-  //  hierarchy's table — no RAC component, ADR-322; a Timeline is an `ol` — no RAC component,
-  //  ADR-323.)
+  //  hierarchy's table — no RAC component, ADR-322. A Timeline takes `items` — ADR-335.)
   COLLECTION_TYPE_TABLE.filter(
     (row) => row.repeat && row.itemsProp !== false,
   ).map((row) => row.list ?? row.owner),
@@ -3520,10 +3526,20 @@ class Generator {
       if (written >= 0) attributes.splice(written, 1);
       // (A collection item's typeahead text — RAC asks for it when the item is not plain text.)
       const frame = this.rowFrames.at(-1);
+      // ADR-335 — a bound Timeline's item reads its row as the resolver draws it (`keyRowItem`).
+      if (type === "TimelineItem" && frame)
+        this.timelineRowAttributes(
+          attributes,
+          attribute,
+          frame,
+          node.props.date,
+        );
       if (
         !rowTemplate.mapped &&
         frame &&
         type !== "TabPanel" &&
+        // (A Timeline item is no RAC collection item — an `li`, no typeahead.)
+        type !== "TimelineItem" &&
         !attributes.some(
           (item) =>
             item.target.kind === "attribute" &&
@@ -3722,6 +3738,15 @@ class Generator {
     ].filter(
       (id) =>
         !codeViewRuntimePart(this.doc.input.reader as never, id) &&
+        // (ADR-335 — a Timeline's empty state is its `renderEmptyState`, no child of the list —
+        //  and has no public IllustratedMessage to import yet: not written.)
+        !(
+          type === "Timeline" &&
+          catalogIsEmptyState(
+            this.doc.typeOf(this.doc.node(id) ?? node),
+            "Timeline",
+          )
+        ) &&
         (!treeRows ||
           this.doc.typeOf(this.doc.node(id) ?? node) !== "TreeItem"),
     );
@@ -3917,10 +3942,80 @@ class Generator {
           ) ??
           schema?.find((field) => field.key !== key && field.id !== childrenId)
         )?.key ?? key);
+    const roles = Object.fromEntries(
+      Object.entries(binding.fieldMap ?? {}).map(([role, id]) => [
+        role,
+        this.doc.fieldKey(binding.collectionId, id),
+      ]),
+    );
+    const fields = new Set((schema ?? []).map((field) => field.key));
     // (`useTreeData`'s nodes: the key is the node's, the row its `value`, the children its own.)
     if (this.rowSources.get(binding.collectionId)?.tree)
-      return { rows, key, label, children: "children", tree: true };
-    return { rows, key, label, ...(children ? { children } : {}) };
+      return {
+        rows,
+        key,
+        label,
+        children: "children",
+        tree: true,
+        roles,
+        fields,
+      };
+    return {
+      rows,
+      key,
+      label,
+      ...(children ? { children } : {}),
+      roles,
+      fields,
+    };
+  }
+
+  /**
+   * ADR-335 — a bound Timeline's repeated item as the resolver draws each row (`resolver.ts`
+   * `keyRowItem`): the date-axis roles give the title (`title`, else the row's `label` field), the
+   * date (`start`, else an author's `{field}` date — the origin's sample date is no row's) and the
+   * status (`color`, else the template's), the row's `description` field the description.
+   */
+  private timelineRowAttributes(
+    attributes: { target: { kind: string; name?: string } }[],
+    attribute: (name: string, code: string) => void,
+    frame: RowFrame,
+    authoredDate: unknown,
+  ): void {
+    const item = frame.row ?? "item";
+    const roles = frame.roles ?? {};
+    const written = (name: string) =>
+      attributes.findIndex(
+        (entry) =>
+          entry.target.kind === "attribute" && entry.target.name === name,
+      );
+    const read = (name: string, field: string | undefined) => {
+      const at = written(name);
+      if (field === undefined) return;
+      if (at >= 0) attributes.splice(at, 1);
+      attribute(name, `{${member(item, field)}}`);
+    };
+    read(
+      "label",
+      roles.title ?? (frame.fields?.has("label") ? "label" : undefined),
+    );
+    if (roles.start) read("date", roles.start);
+    else {
+      // (A `{field}` date is the author's — it reads the row through `propCode`; a literal is the
+      //  origin's sample, no row's.)
+      const value =
+        authoredDate &&
+        typeof authoredDate === "object" &&
+        "value" in authoredDate
+          ? (authoredDate as { value: unknown }).value
+          : authoredDate;
+      const at = written("date");
+      if (at >= 0 && !(typeof value === "string" && value.includes("{")))
+        attributes.splice(at, 1);
+    }
+    read("status", roles.color);
+    if (written("description") < 0 && frame.fields?.has("description"))
+      read("description", "description");
   }
 
   /**
@@ -4060,7 +4155,13 @@ class Generator {
     const type = this.doc.typeOf(node);
     out.start();
     const from = out.length;
-    if (GROUP_REPEAT_ITEMS[type] || frame.rows === "selectedItems") {
+    // (A Timeline's repeated item beside fixed ones: its rows mapped — the list is no RAC
+    //  collection, so no `Collection`, ADR-335.)
+    if (
+      GROUP_REPEAT_ITEMS[type] ||
+      type === "TimelineItem" ||
+      frame.rows === "selectedItems"
+    ) {
       out.write(`{${frame.rows}.map(`);
       this.writeRender(out, id, frame, id, true);
       out.write(")}");

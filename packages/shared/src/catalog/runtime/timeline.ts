@@ -206,18 +206,3 @@ export function catalogTimelineChromeDom(
       : {}),
   };
 }
-
-/**
- * A date text's machine-readable value (the `time` element's `dateTime`): an ISO day · day and time
- * (· offset) as written, the space between day and time as `T`; undefined for any other text (the
- * element stays a `span` — a `time` with an invalid value is not one).
- */
-export function catalogTimelineDateTime(value: unknown): string | undefined {
-  if (typeof value !== "string") return undefined;
-  const text = value.trim().replace(/^(\d{4}-\d{2}-\d{2}) (?=\d)/, "$1T");
-  return /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/.test(
-    text,
-  )
-    ? text
-    : undefined;
-}

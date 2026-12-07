@@ -7,7 +7,7 @@ import {
   catalogTimelineStatus,
   type TimelineItemGeometryInput,
 } from "../rule/timeline";
-import { catalogTimelineDateTime } from "../runtime/timeline";
+import { catalogTimelineDateTime } from "../runtime/timelineDate";
 import { catalogBoundRows } from "../runtime/dataBinding";
 
 /**

@@ -109,7 +109,10 @@ describe("ADR-323 — a bound Timeline reads every row in the Preview", () => {
     sendCatalogData(workspace, session, structuredClone({ collections }));
     const root = session.root!;
     const list = root.domInputs.get(root.recordsOfSource(LIST)[0]!)!;
-    const items = list.children.map((id) => root.domInputs.get(id)!);
+    // (The list's items — its empty state is a child too, ADR-335.)
+    const items = list.children
+      .map((id) => root.domInputs.get(id)!)
+      .filter((record) => root.typeOf(record) === "TimelineItem");
     expect(items).toHaveLength(101);
     expect(items.at(-1)!.props.label).toBe("Event 101");
   });

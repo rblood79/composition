@@ -115,6 +115,8 @@ const EXCLUDED = new Set(["frame"]);
  */
 const ALLOWED_CATALOG_IMPORTS = new Set([
   "../catalog/runtime/timeline.components",
+  // (A Timeline date's `dateTime` and its words — the leaf the resolver's derived values read too.)
+  "../catalog/runtime/timelineDate",
   // (Rating's running RAC Slider · Meter — the lazy chunk it was.)
   "../catalog/runtime/rating.components",
   "../catalog/runtime/localizedStrings",
@@ -128,12 +130,14 @@ const ALLOWED_CATALOG_IMPORTS = new Set([
 /**
  * Code view names a moved file cannot export: S2 components the shared `components/` has no module
  * for (the catalog draws them from its runtime). Per file, count fixed (2026-12-07 — Pagination's
- * 「Rows per page」 Select origin places its ListBox's empty state).
+ * 「Rows per page」 Select origin places its ListBox's empty state; Timeline's origin its own, user
+ * decision 2026-12-07 — the public Timeline takes it as `renderEmptyState`).
  */
 const CODE_VIEW_NAMES_WITHOUT_COMPONENT: Readonly<
   Record<string, readonly string[]>
 > = {
   Pagination: ["Content", "IllustratedMessage"],
+  Timeline: ["Content", "IllustratedMessage"],
 };
 /** A family's pure model file (§3.1 — the state hook reads it, check 6) is allowed too. */
 const allowedImport = (spec: string, family: Family) =>
@@ -355,7 +359,10 @@ describe("ADR-335 — RAC anatomy of the added components", () => {
         expect(text).toMatch(/\buseContextProps\(/);
         expect(text).toMatch(/\buseRenderProps\(/);
         for (const type of family.types) {
-          expect(text).toMatch(new RegExp(`export function ${type}\\(`));
+          // (A collection is generic over its items — RAC `ListBox<T>`.)
+          expect(text).toMatch(
+            new RegExp(`export function ${type}(<[^>]*>)?\\(`),
+          );
           expect(text).toMatch(new RegExp(`export interface ${type}Props\\b`));
           expect(text).toMatch(
             new RegExp(

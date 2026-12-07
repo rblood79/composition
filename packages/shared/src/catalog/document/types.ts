@@ -256,9 +256,12 @@ export const CATALOG_SCHEMA_VERSION = 1 as const;
  *      `ButtonContext` slot (`previous` · `next`) 으로 press · disabled 를 받는다 (쪽 번호 버튼은 runtime 이
  *      `page-<key>` slot 을 준다 — 문서에 쓰지 않는다). 이전 · 다음 · 「Pages」 · 「Rows per page」 문구가
  *      사이트 언어 (ko) 를 따른다. 옛 99 문서는 변환 없이 거절한다.
+ * 101 — ADR-335 Phase 1: Timeline 원본의 기본 빈 상태 (`component-timeline__empty-state` — 다른 컬렉션
+ *      원본처럼 IllustratedMessage, 항목이 없으면 목록이 `div`, 사용자 결정 2026-12-07). 옛 100 문서는
+ *      변환 없이 거절한다.
  * An earlier contract's document is refused, never re-mapped.
  */
-export const LIBRARY_CONTRACT_VERSION = 100 as const;
+export const LIBRARY_CONTRACT_VERSION = 101 as const;
 
 export type EntryKind =
   | "project"

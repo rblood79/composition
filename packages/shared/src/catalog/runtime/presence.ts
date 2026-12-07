@@ -1,13 +1,13 @@
 import { today } from "@internationalized/date";
+import {
+  catalogTimelineDateText,
+  catalogTimelineDateTime,
+} from "./timelineDate";
 import { resolveScheduleTimeZone } from "../../collections/scheduleTimeZone";
 import { eventCalendarParts, eventCalendarSource } from "./eventCalendarSource";
 import { catalogSkeletonState } from "./skeletonContext";
 import { catalogParticipatesInLayout } from "./layoutParticipation";
-import {
-  catalogTimelineDateTime,
-  catalogTimelineDerived,
-  catalogTimelineItemDerived,
-} from "./timeline";
+import { catalogTimelineDerived, catalogTimelineItemDerived } from "./timeline";
 import {
   TIMELINE_COLORS,
   TIMELINE_ITEM_TYPE,
@@ -4543,7 +4543,12 @@ function ownDerivedPropsBase(
       item && typeOf(item) === TIMELINE_ITEM_TYPE
         ? catalogTimelineDateTime(node.props.children)
         : undefined;
-    if (dateTime) return { _timeDateTime: dateTime };
+    // (ADR-335 — its words in the site's language; the `dateTime` stays the written value.)
+    if (dateTime)
+      return {
+        _timeDateTime: dateTime,
+        children: catalogTimelineDateText(dateTime, locale),
+      };
   }
   // The Text between a DateRangePicker's two DateInputs is the reference's decorative dash
   // (`<span aria-hidden="true">–</span>`): the DOM keeps it out of the accessible name.

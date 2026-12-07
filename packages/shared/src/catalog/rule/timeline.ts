@@ -398,9 +398,31 @@ export const TIMELINE_ITEM_RULE: ComponentRule = {
             "border-radius": "50%",
             "pointer-events": "none",
           },
+          // (ADR-335 — forced colors turn the inline backgrounds into the page's Canvas: the markers
+          //  and lines vanished. StepList's way (`rule/stepList.ts`, the same status colors): an
+          //  outlined circle, the completed · current ones filled with the selection color.)
+          forcedColors: {
+            "forced-color-adjust": "none",
+            background: "Canvas !important",
+            border:
+              "var(--border-width-thick, 2px) solid CanvasText !important",
+          },
+        },
+        '&[data-status]:not([data-status="upcoming"]) > .timeline-marker': {
+          forcedColors: {
+            background: "Highlight !important",
+            "border-color": "Highlight !important",
+          },
         },
         "& > .timeline-connector": {
           styles: { position: "absolute", "pointer-events": "none" },
+          forcedColors: {
+            "forced-color-adjust": "none",
+            background: "CanvasText !important",
+          },
+        },
+        '&[data-status="completed"] > .timeline-connector': {
+          forcedColors: { background: "Highlight !important" },
         },
       },
     },

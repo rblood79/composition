@@ -4470,6 +4470,9 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
       //  renders, so the record is read then: an item re-renders alone when only its record
       //  changes, and a lookup filled at the list's render would keep its first status.)
       const records = input.root.domInputs;
+      const items = children(input).filter(
+        (child) => !isEmptyStateChild(child, input.root),
+      );
       const chromeOf = (item: TimelineItemProps) => {
         const derived = records.get(
           String(item["data-catalog-id"]),
@@ -4496,12 +4499,19 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
               ? "horizontal"
               : "vertical",
           style: input.style,
+          // (ADR-335 — its empty state child, drawn while it has no items: the list is then a
+          //  `div`. The items are the other children.)
+          ...catalogEmptyState(input),
         },
-        createElement(
-          TimelineItemChromeContext.Provider,
-          { value: chromeOf },
-          ...renderAll(input),
-        ),
+        ...(items.length
+          ? [
+              createElement(
+                TimelineItemChromeContext.Provider,
+                { value: chromeOf },
+                ...renderAll(input, items),
+              ),
+            ]
+          : []),
       );
     },
   },

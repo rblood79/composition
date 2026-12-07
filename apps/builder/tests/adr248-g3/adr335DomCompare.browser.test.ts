@@ -44,6 +44,7 @@ import {
   setPagination,
 } from "../../../../packages/shared/src/catalog/commands/rowDisplay";
 import { catalogPaletteDefinitionId } from "@/builder/catalogRuntime/paletteInsert";
+import { catalogTimelineDateText } from "../../../../packages/shared/src/catalog/runtime/timelineDate";
 import type { NewId } from "../../../../packages/shared/src/catalog/commands/materialize";
 import type {
   CatalogDocument,
@@ -873,6 +874,25 @@ const RESIZABLE: Fixture[] = [
   ),
 ];
 
+/**
+ * Timeline's change (required — 사용자 결정 7(c), the completeness table's 「날짜는 ISO 글자 그대로」):
+ * a date `time` keeps its written `datetime`, its words are the site's language (the fixtures' `en`).
+ */
+function timelineExpected(key: string, before: string): string {
+  const template = document.createElement("template");
+  template.innerHTML = before;
+  // (A list with no items carries RAC's `data-empty` — with no empty state child it stays an `ol`.)
+  if (key === "empty")
+    template.content
+      .querySelector(".react-aria-Timeline")!
+      .setAttribute("data-empty", "true");
+  for (const time of template.content.querySelectorAll("time[datetime]"))
+    time.textContent = catalogTimelineDateText(
+      time.getAttribute("datetime")!,
+      "en",
+    );
+  return template.innerHTML;
+}
 /** Rating's change from the move: its stars leave the accessibility tree (required — 사용자 결정 7(c), the completeness table's 「별 img 5 개」). */
 function ratingExpected(before: string): string {
   const template = document.createElement("template");
@@ -952,7 +972,11 @@ const FAMILIES: Record<
     change?: (key: string, before: string, now: string) => [string, string];
   }
 > = {
-  timeline: { root: "Timeline", fixtures: TIMELINE },
+  timeline: {
+    root: "Timeline",
+    fixtures: TIMELINE,
+    change: (key, before, now) => [timelineExpected(key, before), now],
+  },
   nav: { root: "Nav", fixtures: NAV },
   pagination: {
     root: "Pagination",
