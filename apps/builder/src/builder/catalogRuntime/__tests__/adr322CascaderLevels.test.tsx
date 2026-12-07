@@ -8,12 +8,12 @@ import { SearchField } from "react-aria-components/SearchField";
 import { CatalogPopover } from "../../../../../../packages/shared/src/catalog/runtime/CatalogPopover";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cascaderTable } from "../../../../../../packages/shared/src/catalog/runtime/cascader";
+import { CatalogCascader } from "../../../../../../packages/shared/src/catalog/runtime/cascader.components";
 import {
-  CatalogCascaderField,
-  CatalogCascaderListHost,
-  CatalogCascaderValue,
+  CascaderList,
+  CascaderValue,
   type CascaderMode,
-} from "../../../../../../packages/shared/src/catalog/runtime/cascader.components";
+} from "../../../../../../packages/shared/src/components/Cascader";
 import {
   correctCascaderSelection,
   type CatalogCascaderLevels,
@@ -77,28 +77,23 @@ function field(
 ) {
   const element = (items: Parameters<typeof cascaderTable>[0] = start) =>
     createElement(
-      CatalogCascaderField,
+      CatalogCascader,
       {
         label: "Region",
         placeholder: "Choose",
-        description: "",
-        errorMessage: "",
         table: cascaderTable(items),
         mode,
-        display: {},
-        keys,
+        value: keys[0] ?? null,
         levels,
         onChange,
-        root: {},
       },
       createElement(
         Button,
         {},
-        createElement(CatalogCascaderValue, {
+        createElement(CascaderValue, {
           text: "Choose",
           placeholder: true,
-          style: {},
-          catalogId: "value",
+          "data-catalog-id": "value",
         }),
       ),
       // (ADR-326 — the open content is its nodes: the Popover > the search field + the list box
@@ -108,11 +103,8 @@ function field(
           Fragment,
           null,
           createElement(SearchField, {}, createElement(Input)),
-          createElement(CatalogCascaderListHost, {
-            base: {
-              className: "react-aria-CascaderList",
-              "data-size": "M",
-            },
+          createElement(CascaderList, {
+            "data-size": "M",
             // (These items carry no record — a row is its name.)
             renderRow: () => createElement(Fragment),
           }),
@@ -129,17 +121,12 @@ function field(
 describe("ADR-322 G6 — levels loaded one by one (the field's side)", () => {
   it("first markup includes the native validation control even without a form name", () => {
     const markup = renderToString(
-      createElement(CatalogCascaderField, {
+      createElement(CatalogCascader, {
         label: "Region",
         placeholder: "Choose",
-        description: "",
-        errorMessage: "",
         isRequired: true,
         mode: "columns",
         table: cascaderTable([]),
-        display: {},
-        keys: [],
-        root: {},
       }),
     );
     const doc = new DOMParser().parseFromString(markup, "text/html");

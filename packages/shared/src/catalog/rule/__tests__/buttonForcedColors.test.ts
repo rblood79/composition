@@ -73,6 +73,11 @@ describe("ADR-335 — Button · ToggleButton · ActionButton in forced colors", 
     expect(sheet).toContain(
       '.react-aria-Button:where([data-variant="secondary"][data-field-button="M"]) {\n  background: var(--neutral-surface);',
     );
+    // (S2 `Picker.tsx` `borderStyle.forcedColors: 'solid'` — a picker's trigger draws its edge there:
+    //  its fill is gone. A Cascader's · a Select's closed button.)
+    expect(sheet).toContain(
+      ".react-aria-Button.react-aria-Button:where([data-picker]) {\n  border-width: 2px;",
+    );
   });
 
   it("a selected ToggleButton · ActionButton is Highlight with HighlightText", () => {

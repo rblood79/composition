@@ -28,6 +28,8 @@ const IT = "lib:template:component-cascaderitem" as const;
 export const CASCADER_DRILL_BINDING = "cascaderDrill";
 /** ADR-326 §4.4 — the trail's crumb positions (S2 Breadcrumbs draws four at most). */
 export const CASCADER_TRAIL_SLOTS = 4;
+/** The placeholder in Korean (the Cascader's and the Select's origins — S2 Picker's 「선택…」 in our words). */
+export const CASCADER_PLACEHOLDER_KO = "옵션 선택...";
 
 export const CASCADER_DEFINITIONS: readonly LibraryDefinition[] = [
   {
@@ -180,6 +182,9 @@ export const CASCADER_TEMPLATES: readonly LibraryTemplateNode[] = [
       isInvalid: false,
       isRequired: false,
     },
+    // (ADR-335 Phase 2 — user answer 7(c), the reference Select's too: the placeholder in the site's
+    //  language.)
+    localizedProps: { placeholder: { ko: CASCADER_PLACEHOLDER_KO } },
     visual: {},
   },
   {

@@ -10,8 +10,8 @@ import {
   CatalogCascaderCrumbText,
   CatalogCascaderCount,
   CatalogCascaderOwnLabel,
-  CatalogCascaderValue,
 } from "./cascader.components";
+import { CascaderValue } from "../../components/Cascader";
 import type { CatalogFilterBarAccess } from "./filterBarAccess";
 import type { CatalogCascaderLevels } from "./cascaderLevels";
 import { catalogResizableLayout } from "./resizablePanels";
@@ -1923,10 +1923,10 @@ const bindings: Readonly<Record<string, DomBinding>> = {
     if (node.derivedProps?._cascaderValue === true) {
       const derived = node.derivedProps?.children;
       return createElement(
-        CatalogCascaderValue,
+        CascaderValue,
         {
           key: node.id,
-          catalogId: node.id,
+          "data-catalog-id": node.id,
           style: valueStyle,
           placeholder: typeof derived !== "string",
           text:

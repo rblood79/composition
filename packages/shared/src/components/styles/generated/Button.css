@@ -4023,6 +4023,12 @@
   border-width: 0px;
 }
 
+@media (forced-colors: active) {
+.react-aria-Button.react-aria-Button:where([data-picker]) {
+  border-width: 2px;
+}
+}
+
 .react-aria-Button.react-aria-Button:where([data-picker]) {
   box-shadow: none;
 }

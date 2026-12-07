@@ -7,14 +7,15 @@ import {
 import { Button } from "react-aria-components/Button";
 import { OverlayTriggerStateContext } from "react-aria-components/Dialog";
 import { GridList, GridListItem } from "react-aria-components/GridList";
+import { Menu, MenuItem } from "react-aria-components/Menu";
 import { Tree, TreeItem, TreeItemContent } from "react-aria-components/Tree";
 import { ListLayout, Virtualizer } from "react-aria-components/Virtualizer";
 import { useLocale } from "react-aria-components/I18nProvider";
 import type { CascaderEntry } from "./cascader";
 import {
-  CascaderOwnLabelContext,
+  CascaderStateProvider,
   type CascaderRowInput,
-} from "./cascader.components";
+} from "../../components/Cascader";
 import {
   cascaderNameMatch,
   CASCADER_SEARCH_STRINGS,
@@ -342,10 +343,17 @@ export function CascaderDrillBody(props: BodyProps): ReactElement | null {
       .map((entry) => entry.pathId),
     ...(own && parent && picked.includes(parent) ? [own] : []),
   ];
+  // (사용자 결정 7(c), 2026-12-07 — with a query the level's matching rows are a RAC `Menu` on the
+  //  search's `Autocomplete`: ↓ from the search field goes to them and Enter acts, RAC's virtual
+  //  focus (the `deep` · `tree` results' way). RAC 1.22.1 `GridList` takes the `Autocomplete`'s
+  //  filter only, not its virtual focus — without a query the level stays a grid, off the search.)
+  const searching = query !== "";
+  const List = (searching ? Menu : GridList) as typeof GridList;
+  const Item = (searching ? MenuItem : GridListItem) as typeof GridListItem;
   const plain = (id: string, text: string): ReactElement => (
-    <GridListItem {...plainRow(base)} key={id} id={id} textValue={text}>
+    <Item {...plainRow(base)} key={id} id={id} textValue={text}>
       {text}
-    </GridListItem>
+    </Item>
   );
   // (A row's action: 「Retry」 asks again, a branch row goes into its level, the rest is picked.)
   const act = (key: unknown) => {
@@ -369,16 +377,22 @@ export function CascaderDrillBody(props: BodyProps): ReactElement | null {
   // (The level keeps its own focus — off the search's RAC `Autocomplete`, as before ADR-326: on it the
   //  input's virtual focus went to the grid and stayed off when the results' Menu took its place.
   //  RAC 1.22.1 `GridList` takes the `Autocomplete`'s filter only, not its virtual focus — Tab goes
-  //  from the search box to the level; ↓ there would be a key handler of our own, D1.)
-  return isolate(
+  //  from the search box to the level; ↓ there would be a key handler of our own, D1 — a query
+  //  makes it the `Menu` above, on the search.)
+  const shown = (
     // (A level changed — the list remounts and, once the user moved, takes focus: the picked row,
     //  else the first, RAC's `autoFocus`; on open the search field has it. The key is on the
     //  virtualizer's choice too — a level decides it for its own rows.)
-    <CascaderInView key={level ?? ""} rows={childrenOf(level).length}>
-      <GridList
+    <CascaderInView
+      key={`${level ?? ""}${searching ? "\u001equery" : ""}`}
+      rows={childrenOf(level).length}
+    >
+      <List
         {...base}
         aria-label={parent ? parent.name : label}
-        autoFocus={moved ? (selected.length ? true : "first") : undefined}
+        autoFocus={
+          moved && !searching ? (selected.length ? true : "first") : undefined
+        }
         escapeKeyBehavior="none"
         renderEmptyState={() => strings.empty}
         selectionMode={multiple ? "multiple" : "single"}
@@ -390,7 +404,12 @@ export function CascaderDrillBody(props: BodyProps): ReactElement | null {
             : []),
           ...(waits(parent) && !failed ? [statusId] : []),
         ]}
-        onSelectionChange={onSelectionChange}
+        // (While searching, a row's Enter · press is the menu's action — the search's `Autocomplete`
+        //  sends Enter to the focused row as the results' Menu's — and a pick toggles it.
+        //  A branch row goes into its level — the menu stays open; a pick closes it (`usePanel`).
+        {...(searching
+          ? { onAction: act, shouldCloseOnSelect: false }
+          : { onSelectionChange })}
       >
         {[
           // (ADR-326 Phase 5 — the own row is the branch's record (its check mark · label Text, the
@@ -405,20 +424,20 @@ export function CascaderDrillBody(props: BodyProps): ReactElement | null {
                   <Row
                     key={own}
                     value={(row) => (
-                      <GridListItem
+                      <Item
                         {...row.props}
                         id={own}
                         textValue={levelName(parent.name)}
                       >
                         {row.frame([
-                          <CascaderOwnLabelContext.Provider
+                          <CascaderStateProvider
                             key="own"
-                            value={levelName(parent.name)}
+                            value={{ ownLabel: levelName(parent.name) }}
                           >
                             {rowParts(row, false)}
-                          </CascaderOwnLabelContext.Provider>,
+                          </CascaderStateProvider>,
                         ])}
-                      </GridListItem>
+                      </Item>
                     )}
                   >
                     {renderRow(parent.recordId)}
@@ -434,13 +453,13 @@ export function CascaderDrillBody(props: BodyProps): ReactElement | null {
                   <Row
                     key={statusId}
                     value={(row) => (
-                      <GridListItem
+                      <Item
                         {...row.props}
                         id={statusId}
                         textValue={statusOrigin.label}
                       >
                         {row.frame(row.parts)}
-                      </GridListItem>
+                      </Item>
                     )}
                   >
                     {renderRow(statusOrigin.id)}
@@ -457,7 +476,7 @@ export function CascaderDrillBody(props: BodyProps): ReactElement | null {
                 <Row
                   key={entry.pathId}
                   value={(row) => (
-                    <GridListItem
+                    <Item
                       {...row.props}
                       id={entry.pathId}
                       textValue={entry.name}
@@ -469,7 +488,7 @@ export function CascaderDrillBody(props: BodyProps): ReactElement | null {
                           !!childrenOf(entry.pathId).length,
                         ),
                       )}
-                    </GridListItem>
+                    </Item>
                   )}
                 >
                   {renderRow(entry.recordId)}
@@ -479,7 +498,8 @@ export function CascaderDrillBody(props: BodyProps): ReactElement | null {
               ),
             ),
         ]}
-      </GridList>
-    </CascaderInView>,
+      </List>
+    </CascaderInView>
   );
+  return searching ? shown : isolate(shown);
 }

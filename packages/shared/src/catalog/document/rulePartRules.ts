@@ -71,7 +71,7 @@ const SUBPART_TOKENS: Readonly<
   Label: { Icon: ['.react-aria-Icon[slot="necessity-icon"]'] },
   // ADR-253: the trigger is a Button instance (its own class token) holding the value and an Icon.
   Select: { SelectValue: [".react-aria-SelectValue"] },
-  // ADR-322: a Cascader's open Button holds the same value element (`CatalogCascaderValue`).
+  // ADR-322: a Cascader's open Button holds the same value element (`CascaderValue` — `components/Cascader.tsx`).
   Cascader: { SelectValue: [".react-aria-SelectValue"] },
   // S2 TableView: a Column's content wrapper (`ColumnContents` `div` — a frame node).
   Column: { frame: ["div"] },
@@ -701,7 +701,9 @@ function compileDeclarations(
       if (enginePx !== undefined) layout[field] = `${enginePx}px`;
       else if (
         engine !== undefined &&
-        /^min\(\s*\d+(?:\.\d+)?(?:px|%)\s*,\s*\d+(?:\.\d+)?(?:px|%)\s*\)$/.test(engine)
+        /^min\(\s*\d+(?:\.\d+)?(?:px|%)\s*,\s*\d+(?:\.\d+)?(?:px|%)\s*\)$/.test(
+          engine,
+        )
       )
         layout[field] = engine;
       else if (px !== undefined) layoutLength(field, value, px);
@@ -1570,7 +1572,9 @@ function disclosureChevronPartRules(parentType: string): CompiledPartRule[] {
             //  (`buttonChildScaleRules`) gives way. Its size stays the size's token — the trigger's, and the
             //  DOM writes its device variable. 사용자 「S2처럼」 2026-12-06.)
             visual: {
-              ...(font.fontSize !== undefined ? { fontSize: font.fontSize } : {}),
+              ...(font.fontSize !== undefined
+                ? { fontSize: font.fontSize }
+                : {}),
               lineHeight: "inherit",
               ...(weight > 0 ? { fontWeight: weight } : {}),
               color: neutral,

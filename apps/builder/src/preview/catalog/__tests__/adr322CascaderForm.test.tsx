@@ -25,9 +25,9 @@ afterEach(() => {
 });
 
 const settle = () => act(async () => new Promise((r) => setTimeout(r, 40)));
-// (The form run is a lazy chunk — its first import outlasts a few frames.)
+// (The open content is a lazy chunk — its first import outlasts a few frames; the form run is the
+//  field's own hook since ADR-335.)
 beforeAll(async () => {
-  await import("../../../../../../packages/shared/src/catalog/runtime/cascaderForm.components");
   await import("../../../../../../packages/shared/src/catalog/runtime/cascaderMenu.components");
 });
 

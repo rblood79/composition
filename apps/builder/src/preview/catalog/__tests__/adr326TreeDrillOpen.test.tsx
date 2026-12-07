@@ -547,10 +547,14 @@ describe("ADR-326 G3 — tree · drill 의 열린 내용 = 원본 노드 (Previe
     h.view.unmount();
   });
   // ── 사용자 결정 2026-11-29 「가벼운 쪽」 — the reference's drill: level search · item count ──
+  // (A level's rows: its grid, or — with a query — the RAC Menu on the search, 사용자 결정 7(c)
+  //  2026-12-07 (ADR-335): ↓ from the search field reaches them.)
+  const LEVEL_ROWS =
+    '[role="grid"] [role="row"], .react-aria-CascaderList[role="menu"] [role^="menuitem"]';
   const gridRows = () =>
-    [
-      ...document.querySelectorAll<HTMLElement>('[role="grid"] [role="row"]'),
-    ].map((row) => rowName(row));
+    [...document.querySelectorAll<HTMLElement>(LEVEL_ROWS)].map((row) =>
+      rowName(row),
+    );
   const searchBox = () =>
     document.querySelector<HTMLInputElement>(".react-aria-SearchField input")!;
 
@@ -574,9 +578,7 @@ describe("ADR-326 G3 — tree · drill 의 열린 내용 = 원본 노드 (Previe
     // (The first level's rows only — 「Clothing」; a deeper item (no 「cl」 leaf here) is not listed.)
     expect(gridRows()).toEqual(["Clothing"]);
     expect(document.querySelector("[data-cascader-results]")).toBeNull();
-    await h.user.click(
-      document.querySelector<HTMLElement>('[role="grid"] [role="row"]')!,
-    );
+    await h.user.click(document.querySelector<HTMLElement>(LEVEL_ROWS)!);
     await h.settle();
     expect(gridRows()).toEqual(["Men", "Women"]);
     expect(searchBox().value).toBe("");
@@ -593,11 +595,10 @@ describe("ADR-326 G3 — tree · drill 의 열린 내용 = 원본 노드 (Previe
     await h.user.clear(searchBox());
     await h.user.keyboard("laptop");
     await h.settle();
-    // (RAC draws the empty state as the list's one row.)
-    expect(gridRows()).toEqual(["No results"]);
-    expect(document.querySelector('[role="grid"]')!.textContent).toBe(
-      "No results",
-    );
+    // (RAC draws the empty state in the list.)
+    expect(
+      document.querySelector(".react-aria-CascaderList")!.textContent,
+    ).toBe("No results");
     h.view.unmount();
   });
 
@@ -627,9 +628,9 @@ describe("ADR-326 G3 — tree · drill 의 열린 내용 = 원본 노드 (Previe
     name: string,
   ) => {
     await h.user.click(
-      [
-        ...document.querySelectorAll<HTMLElement>('[role="grid"] [role="row"]'),
-      ].find((row) => rowName(row) === name)!,
+      [...document.querySelectorAll<HTMLElement>(LEVEL_ROWS)].find(
+        (row) => rowName(row) === name,
+      )!,
     );
     await h.settle();
   };
@@ -681,26 +682,16 @@ describe("ADR-326 G3 — tree · drill 의 열린 내용 = 원본 노드 (Previe
     }
   });
 
-  // (판독 1 #4 — ↓ in the search box is not RAC `GridList`'s: Tab goes to the level's list. 수리
-  //  검증 #1 — there Enter picks, also with a row of the level picked already.)
-  const tabToList = async (h: Awaited<ReturnType<typeof place>>) => {
-    for (
-      let i = 0;
-      i < 6 &&
-      !document.querySelector('[role="grid"]')!.contains(document.activeElement);
-      i++
-    )
-      await h.user.keyboard("{Tab}");
-    await h.settle();
-  };
-
-  it("판독 1 #4 · 수리 검증 #1 — 단계 검색의 키보드: Tab 이 목록으로 · Enter 가 고른다 (그 단계에 고른 행이 있어도)", async () => {
+  // (판독 1 #4 · 수리 검증 #1 — 사용자 결정 7(c) 2026-12-07 (ADR-335): with a query the level's rows
+  //  are a RAC Menu on the search — ↓ reaches them and Enter picks, also with a row of the level
+  //  picked already.)
+  it("판독 1 #4 · 수리 검증 #1 — 단계 검색의 키보드: ↓ 가 결과로 · Enter 가 고른다 (그 단계에 고른 행이 있어도)", async () => {
     const empty = await place("drill");
     await empty.openIt();
     await empty.user.keyboard("book");
     await empty.settle();
-    await tabToList(empty);
-    expect(rowName(document.activeElement)).toBe("Books");
+    await empty.user.keyboard("{ArrowDown}");
+    expect(document.activeElement).toBe(searchBox());
     await empty.user.keyboard("{Enter}");
     await empty.settle();
     expect(empty.dialog()).toBeNull();
@@ -711,14 +702,12 @@ describe("ADR-326 G3 — tree · drill 의 열린 내용 = 원본 노드 (Previe
     await held.openIt();
     await held.user.keyboard("desk");
     await held.settle();
-    await tabToList(held);
-    expect(rowName(document.activeElement)).toBe("Desktops");
-    await held.user.keyboard("{Enter}");
+    await held.user.keyboard("{ArrowDown}{Enter}");
     await held.settle();
     expect(held.dialog()).toBeNull();
     expect(held.picked()).toEqual(["desktops"]);
     held.view.unmount();
-    // (Several values: Enter adds the row to the other picks.)
+    // (Several values: Enter adds the row to the other picks; the list stays open.)
     const many = await place("drill");
     many.declare(many.target, {
       name: "picked",
@@ -728,8 +717,7 @@ describe("ADR-326 G3 — tree · drill 의 열린 내용 = 원본 노드 (Previe
     await many.openIt();
     await many.user.keyboard("desk");
     await many.settle();
-    await tabToList(many);
-    await many.user.keyboard("{Enter}");
+    await many.user.keyboard("{ArrowDown}{Enter}");
     await many.settle();
     expect(many.picked()).toEqual(["laptops", "books", "desktops"]);
     many.view.unmount();

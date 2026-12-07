@@ -6604,6 +6604,11 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
       "isInvalid": false,
       "isRequired": false
     },
+    "localizedProps": {
+      "placeholder": {
+        "ko": "옵션 선택..."
+      }
+    },
     "visual": {}
   },
   {

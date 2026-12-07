@@ -85,11 +85,8 @@ import {
 } from "../../components/Timeline";
 import { Nav } from "../../components/Nav";
 import { Pagination, type PaginationStep } from "../../components/Pagination";
-import {
-  CatalogCascaderField,
-  CatalogCascaderListHost,
-  CatalogCascaderRow,
-} from "./cascader.components";
+import { CascaderItem, CascaderList } from "../../components/Cascader";
+import { CatalogCascader } from "./cascader.components";
 import {
   CASCADER_COUNT_SLOT,
   CASCADER_ITEM_TYPE,
@@ -4563,7 +4560,8 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
     },
   },
   // ADR-322 Phase 1: a Cascader's closed field — its part nodes (Select's origins) inside the
-  //  contexts the field gives (`CatalogCascaderField`); its items are the hierarchy, drawn by none.
+  //  contexts the field gives (`components/Cascader.tsx` — ADR-335); its items are the hierarchy,
+  //  drawn by none.
   cascader: {
     // (Its items are its hierarchy: an item's key · name edit re-renders the field — ADR-326 §4.2,
     //  read through `catalogCascaderItems` in the Popover's list box.)
@@ -4624,10 +4622,19 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
         key,
         ...base
       } = { ...fieldBase(input), key: marker(input).key };
+      // (The run's value is controlled — its runtime value once written, else the start value; a
+      //  static render starts there and keeps its own.)
+      const value = multiple ? keys : (keys[0] ?? null);
       return createElement(
-        CatalogCascaderField,
+        CatalogCascader,
         {
+          ...base,
           key,
+          style,
+          "data-size": str(props.size) || "M",
+          "data-label-position": labelPosition,
+          "data-label-align": labelAlign,
+          "data-quiet": isQuiet ? "true" : undefined,
           label: str(props.label).trim(),
           placeholder: str(props.placeholder),
           // (ADR-322 Phase 4 — with its repeated-key notice: the record's derived description.)
@@ -4648,29 +4655,20 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
             props.searchScope === "deep" || props.searchScope === "global"
               ? props.searchScope
               : "level",
-          display: {
-            displayMode: props.displayMode,
-            separator: props.separator,
-          },
-          keys,
-          multiple,
+          displayMode: props.displayMode,
+          separator: props.separator,
+          selectionMode: multiple ? "multiple" : "single",
+          ...(input.setRuntimeProps
+            ? {
+                value,
+                onChange: (next: string | null | string[]) =>
+                  input.setRuntimeProps!(input.node.id, { value: next }),
+              }
+            : { defaultValue: value }),
           countText: (count: number) =>
             catalogSelectionCountText(count, input.root.environmentLocale),
-          onChange: input.setRuntimeProps
-            ? (value: string | null | string[]) =>
-                input.setRuntimeProps!(input.node.id, { value })
-            : undefined,
           isOpen: open.isOpen,
           onOpenChange: open.onOpenChange,
-          root: {
-            ...base,
-            style,
-            className: "react-aria-Cascader",
-            "data-size": str(props.size) || "M",
-            "data-label-position": labelPosition,
-            "data-label-align": labelAlign,
-            "data-quiet": isQuiet ? "true" : undefined,
-          },
         },
         // (ADR-326 — the open content is its Popover node: RAC draws it while open.)
         ...renderAll(input),
@@ -4680,7 +4678,7 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
   // ADR-326 (§4.3 개정 시제품): an item's row — drawn only where the open list asks for it (the rows
   //  of the levels shown). This element carries what every node's does (its catalog id, what the
   //  document wrote, and what the DOM pass adds — the state marks); the list's chunk makes it the RAC
-  //  item of its mode (`CatalogCascaderRow`).
+  //  item of its mode (`CascaderItem` — `components/Cascader.tsx`).
   cascaderitem: {
     render: (input) => {
       const { key, slot: _slot, ...base } = marker(input);
@@ -4708,10 +4706,9 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
           branchOnly.push(part);
         if (child.props.slot === "selection") marked = true;
       }
-      return createElement(CatalogCascaderRow, {
+      return createElement(CascaderItem, {
         key,
         ...base,
-        className: "react-aria-CascaderItem",
         "data-size": input.node.props.size,
         // (Only what the document wrote — the record also carries rule values the sheet draws —
         //  under a running rule's style: a Hide action's `display: none`.)
@@ -4734,7 +4731,7 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
     },
   },
   // ADR-326 Phase 2 (§4.3): the level list box — while its `columns` Cascader is open, RAC `Menu`
-  //  (the node's element) of the field's table (`CascaderOpenContext`). A row takes its item record's
+  //  (the node's element) of the field's table (`CascaderStateContext`). A row takes its item record's
   //  DOM input (`row`) and draws the record's own parts (`parts` — the label Text, a branch's chevron
   //  Icon) with the catalog renderer.
   cascaderlist: {
@@ -4764,15 +4761,12 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
             ),
           };
       }
-      return createElement(CatalogCascaderListHost, {
+      return createElement(CascaderList, {
         key,
+        ...base,
         statusRows,
-        base: {
-          ...base,
-          className: "react-aria-CascaderList",
-          "data-size": input.node.props.size,
-          style: input.style,
-        },
+        "data-size": input.node.props.size,
+        style: input.style,
         // (A shown row = its item record drawn by the catalog renderer — `cascaderitem`.)
         renderRow: input.renderChild,
       });

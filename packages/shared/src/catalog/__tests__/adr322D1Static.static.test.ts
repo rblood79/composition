@@ -15,8 +15,9 @@ const FILES = [
   "../runtime/cascaderPanel.components.tsx",
   "../runtime/cascaderSearch.components.tsx",
   "../runtime/cascaderOpen.ts",
-  "../runtime/cascaderForm.components.tsx",
   "../runtime/cascaderLevels.ts",
+  // (ADR-335 Phase 2 — the field, its hooks and the form value input moved to the public component.)
+  "../../components/Cascader.tsx",
 ];
 const ALLOWED_ARIA = new Set([
   "aria-label",
@@ -60,26 +61,35 @@ const INPUT_PROPS = [
   "onChange",
 ];
 
-describe("ADR-322 G6 — D1 exception: the value input's props are §3.1's list", () => {
-  const field = source("../runtime/cascader.components.tsx");
-  const run = source("../runtime/cascaderForm.components.tsx");
+/** A native element's JSX tag (not a type argument — `ReadonlySet<string>`). */
+const JSX_TAG = /(?<![\w.])<([a-z]+)[\s>]/g;
 
-  it("the form run draws one `input` element, its props = the list", () => {
-    const inputs = [...run.matchAll(/<input\b([\s\S]*?)\/>/g)];
+describe("ADR-322 G6 — D1 exception: the value input's props are §3.1's list", () => {
+  // (ADR-335 Phase 2 — the field is the public `Cascader`: its behavior hook `useCascader` draws the
+  //  input; the catalog's adapter draws no element.)
+  const field = source("../../components/Cascader.tsx");
+  const adapter = source("../runtime/cascader.components.tsx");
+  const hook = field.slice(
+    field.indexOf("export function useCascader("),
+    field.indexOf("export function Cascader("),
+  );
+
+  it("the behavior hook draws one `input` element, its props = the list", () => {
+    const inputs = [...field.matchAll(/<input\b([\s\S]*?)\/>/g)];
     expect(inputs).toHaveLength(1);
+    expect(hook).toContain(inputs[0]![0]);
     const props = [...inputs[0]![1]!.matchAll(/^\s*([A-Za-z]+)=/gm)].map(
       (match) => match[1],
     );
     expect(props).toEqual(INPUT_PROPS);
-    expect([...run.matchAll(/<([a-z]+)[\s>]/g)].map((m) => m[1])).toEqual([
-      "input",
-    ]);
+    expect([...hook.matchAll(JSX_TAG)].map((m) => m[1])).toEqual(["input"]);
   });
 
   it("the field draws no other native element than its `div` and the value text's `span` (RAC `SelectValue`'s)", () => {
-    const tags = [...field.matchAll(/createElement\(\s*"([a-z]+)"/g)].map(
-      (match) => match[1],
+    const tags = [...field.matchAll(JSX_TAG)].map((match) => match[1]);
+    expect([...new Set(tags)].sort()).toEqual(["div", "input", "span"]);
+    expect(adapter.match(/<[a-z]+[\s>]|createElement\(\s*"/g) ?? []).toEqual(
+      [],
     );
-    expect([...new Set(tags)].sort()).toEqual(["div", "span"]);
   });
 });

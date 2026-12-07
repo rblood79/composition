@@ -7,6 +7,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [ADR-335 Phase 2 끝 — Cascader 를 RAC 모양 컴포넌트로 · 화살표 키 · 고대비 picker 경계 · ko 기본 문구] - 2026-12-07
+
+### Changed
+
+- **Cascader · CascaderList · CascaderItem 이 RAC 모양 컴포넌트 (`components/Cascader.tsx`) 로 그려진다** (ADR-335 Phase 2 — 2 묶음 마지막 가족): `CascaderProps` (`value` · `defaultValue` · `onChange` · `selectionMode` — RAC Select 의 이름) · `CascaderContext` · `CascaderStateContext` · `useCascaderState` (값 · 열림 · 폼 검증 · 단계별 불러오기 `cascaderLevels`) · `useCascader` (react-aria `useField` · `useMenuTrigger` · `useOverlayTrigger` 와 폼 값 input — ADR-322 의 닫힌 D1 예외가 이 hook 한 곳). 안쪽 Context 여섯을 `CascaderStateContext` 하나로 합쳤다. 열린 목록 (검색 · 단계 목록) 은 lazy chunk 그대로.
+- **닫힌 picker 버튼이 고대비 (forced colors) 에서 테두리를 그린다** (Cascader · Select): S2 `Picker.tsx` 처럼 forced colors 에서만 2px 테두리 — 바탕 칠이 사라져 경계가 없었다.
+  - 위치: `componentRulesTable.ts` Button `borderWidth` 의 `forcedColors` 가지 · 생성 `Button.css` · `LinkButton.css`
+
+### Fixed
+
+- **Cascader 의 닫힌 버튼이 ↓ · ↑ 로 열린다** (drill · tree 모드 — columns 와 기준 Select 는 원래 열렸다): react-aria `useMenuTrigger` 의 키 처리를 쓰고 이름은 대화상자 trigger 의 것.
+  - 위치: `components/Cascader.tsx` `useCascader`
+- **Cascader (drill · `level` 검색) 의 검색 칸에서 ↓ 로 결과에 가고 Enter 로 고른다**: 검색어가 있으면 그 단계의 맞는 항목이 RAC `Menu` 로 검색에 붙는다 — 하위가 있는 항목은 Enter 로 그 단계에 들어간다. 검색어가 없으면 단계 목록 (`GridList`) 그대로.
+  - **Why**: 설치본 RAC 1.22.1 `GridList` 는 `Autocomplete` 의 가상 focus 를 받지 않아 Tab 으로만 목록에 갔다 (columns · deep · tree 는 Menu 라 원래 됐다).
+  - 위치: `catalog/runtime/cascaderPanel.components.tsx` `CascaderDrillBody`
+- **ko 사이트에 놓은 Cascader · Select 의 기본 문구가 「옵션 선택...」 이다** (전에는 「Choose an option...」): 원본의 `localizedProps`. 라벨도 플레이스홀더도 없는 버튼의 이름도 사이트 언어 (「옵션 선택」).
+  - 위치: `cascaderOrigins.ts` · `reusableOriginLibrary.ts` (Select) · `components/Cascader.tsx`
+- **Cascader 에 작성한 HTML id · class 가 Preview · Publish 에 반영된다**: 필드가 RAC `Provider` 요소를 내놓아 `withHtmlId` 가 그것에 얹었다.
+
 ## [ADR-335 Phase 2 진행 — EventCalendar 를 RAC 모양 컴포넌트로 · 날짜 목록 이름 · Code 보기 연결 일정 · 고대비 버튼] - 2026-12-07
 
 ### Changed

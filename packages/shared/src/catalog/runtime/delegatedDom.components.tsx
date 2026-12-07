@@ -55,9 +55,9 @@ import {
 import { parseGapValue } from "@composition/rendering";
 import { resolveStaticItemKey } from "../slotRoles";
 import {
-  CascaderCrumbTextContext,
-  CascaderViewContext,
-} from "./cascader.components";
+  CascaderStateContext,
+  CascaderStateProvider,
+} from "../../components/Cascader";
 import { CatalogCalendarPickerContext } from "./calendarPickerContext";
 import { catalogDeviceScaledCss } from "./deviceTypography";
 import { useCatalogDeviceUnit } from "./deviceUnit.runtime";
@@ -530,7 +530,7 @@ export function BreadcrumbsRun({
   // (ADR-326 §4.4 — a `drill` Cascader's trail: its four crumb positions hold the open level's
   //  path (`cascaderTrail`) — the positions in use are drawn, each with its crumb's text, and the
   //  folder menu holds the path's crumbs that do not show.)
-  const drill = useContext(CascaderViewContext);
+  const drill = useContext(CascaderStateContext)?.view;
   const popover = input.root.domInputs.get(input.node.parentId);
   const field = popover && input.root.domInputs.get(popover.parentId);
   const trail =
@@ -769,14 +769,16 @@ export function BreadcrumbsRun({
   if (!shown) return null;
   return trail
     ? createElement(
-        CascaderCrumbTextContext.Provider,
+        CascaderStateProvider,
         {
-          value: new Map(
-            crumbs.map((crumb, index) => [
-              crumb.id,
-              trail.crumbs[positions[index]!]!.text,
-            ]),
-          ),
+          value: {
+            crumbTexts: new Map(
+              crumbs.map((crumb, index) => [
+                crumb.id,
+                trail.crumbs[positions[index]!]!.text,
+              ]),
+            ),
+          },
         },
         list,
       )

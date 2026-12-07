@@ -706,6 +706,63 @@ const eventCalendarExpected = (key: string, before: string) =>
         'class="react-aria-EventCalendar mine" id="schedule" data-size="M"',
       )
     : before;
+// ── Cascader (Phase 2): the closed field as the palette places it (its open list is lazy and drawn
+//    only while open) — default, a value (path · leaf), several values, each mode, disabled, required
+//    with a form name (the form value input), invalid with its message, help text, quiet, size, a
+//    side label, no label (the button's own name), an authored HTML id · class, and the running
+//    field (its form value · validation). ──
+const CASCADER_ROOT = ".react-aria-Cascader";
+const cascader = (
+  key: string,
+  props: Record<string, unknown>,
+  running = false,
+): Fixture => ({
+  ...leaf(key, "Cascader", props, CASCADER_ROOT),
+  running,
+});
+const CASCADER: Fixture[] = [
+  cascader("default", {}),
+  cascader("value-path", { defaultValue: "laptops" }),
+  cascader("value-leaf", {
+    defaultValue: "laptops",
+    displayMode: "leaf",
+    separator: " > ",
+  }),
+  cascader("multiple", {
+    selectionMode: "multiple",
+    defaultValue: ["laptops", "men"],
+  }),
+  cascader("columns", { mode: "columns" }),
+  cascader("tree", { mode: "tree" }),
+  cascader("disabled", { isDisabled: true, defaultValue: "laptops" }),
+  cascader("required-named", { isRequired: true, name: "category" }),
+  cascader("invalid", { isInvalid: true, errorMessage: "Pick a category." }),
+  cascader("description", { description: "Where it is sold." }),
+  cascader("quiet", { isQuiet: true }),
+  cascader("size-S", { size: "S" }),
+  cascader("side-label", { labelPosition: "side" }),
+  cascader("no-label", { label: "", placeholder: "Pick one" }),
+  leaf("html-id-class", "Cascader", {}, CASCADER_ROOT, {
+    metadata: { htmlId: "category", className: "mine" },
+  }),
+  cascader("running", { defaultValue: "laptops" }, true),
+  cascader(
+    "running-required",
+    { isRequired: true, name: "category", selectionMode: "multiple" },
+    true,
+  ),
+];
+/**
+ * The move's one change: the field's root takes the author's HTML id · class (before it the field's
+ * `Provider` element took them — dropped).
+ */
+const cascaderExpected = (key: string, before: string) =>
+  key === "html-id-class"
+    ? before.replace(
+        'class="react-aria-Cascader" data-size="M"',
+        'class="react-aria-Cascader mine" id="category" data-size="M"',
+      )
+    : before;
 const ICON = ".react-aria-Icon";
 const STATIC_LEAF: Fixture[] = [
   leaf("icon-default", "Icon", {}, ICON),
@@ -1147,7 +1204,9 @@ function stepListExpected(key: string, before: string): string {
  */
 function withRacIdsInOrder(html: string): string {
   const ids = new Map<string, string>();
-  return html.replace(/react-aria-_r_[0-9a-z]+_/g, (id) => {
+  // (React's own `useId` ids too — `_r_<n>_` counts every root drawn before: a family run after
+  //  others gets other numbers.)
+  return html.replace(/(react-aria-)?_r_[0-9a-z]+_/g, (id) => {
     if (!ids.has(id)) ids.set(id, `react-aria-id${ids.size}`);
     return ids.get(id)!;
   });
@@ -1246,6 +1305,11 @@ const FAMILIES: Record<
     root: "FilterBar",
     fixtures: FILTER_BAR,
     change: (key, before, now) => [filterBarExpected(key, before), now],
+  },
+  cascader: {
+    root: "Cascader",
+    fixtures: CASCADER,
+    change: (key, before, now) => [cascaderExpected(key, before), now],
   },
   "file-upload": {
     root: "FileUpload",

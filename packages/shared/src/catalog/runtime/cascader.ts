@@ -1325,7 +1325,7 @@ function cascaderTrailNode(
 
 /**
  * ADR-326 Phase 5 (§4.4) — a `drill` Cascader's trail as its just-opened screen shows it: the open
- * level's path (`cascaderTrail` — the DOM's `CascaderViewContext` reads the same) for the trail node
+ * level's path (`cascaderTrail` — the DOM's `CascaderStateContext` `view` reads the same) for the trail node
  * (the Breadcrumbs in the field's Popover). Undefined for any other node or mode.
  */
 export function catalogCascaderTrailOf(
@@ -1403,7 +1403,7 @@ const CASCADER_CRUMB_LABEL =
 /**
  * ADR-326 §4.4 — a `drill` Cascader's trail crumb label: the origin's label Text of a Breadcrumb of the
  * Breadcrumbs node in the field's Popover. Its text is the open level's path (the DOM's running level —
- * `CascaderCrumbTextContext`).
+ * `CascaderStateContext` `crumbTexts`).
  */
 export function catalogCascaderTrailCrumbText(
   node: CatalogConsumerNode,

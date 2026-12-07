@@ -97,9 +97,9 @@ const FAMILIES: Readonly<Record<string, Family>> = {
 };
 
 /** Not moved yet (본문 R6 — shrinks only; Phase 1 ~ 3 take them off). */
-const REMAINING: readonly string[] = ["Cascader", "Gantt", "Chart"];
+const REMAINING: readonly string[] = ["Gantt", "Chart"];
 /** The size `REMAINING` had at its last commit (it may only go down). */
-const REMAINING_CEILING = 3;
+const REMAINING_CEILING = 2;
 
 /** Not a target: the builder's layout box (ADR-130 — no binding, no component) and Field (below). */
 const EXCLUDED = new Set([
@@ -136,6 +136,10 @@ const ALLOWED_CATALOG_IMPORTS = new Set([
   // (The bar's name 「Filters」 in the site's language — the words table its chips · the Column
   //  filter dialog read too; no React, no record.)
   "../catalog/runtime/filterWording",
+  // (A Cascader's hierarchy: its value text · a refused value · the trail — the pure functions the
+  //  Canvas's derived texts read too; its open content, the lazy chunk it was — ADR-326 HC4.)
+  "../catalog/runtime/cascader",
+  "../catalog/runtime/cascaderMenu.components",
 ]);
 /**
  * Code view names a moved file cannot export: S2 components the shared `components/` has no module

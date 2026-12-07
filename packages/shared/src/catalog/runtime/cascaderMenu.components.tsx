@@ -23,7 +23,7 @@ import type {
   CascaderViewValue,
   CascaderOpenValue,
   CascaderRowDraw,
-} from "./cascader.components";
+} from "../../components/Cascader";
 import { cascaderOpeningView, cascaderTrail } from "./cascader";
 import {
   CascaderInView,
@@ -83,14 +83,14 @@ export interface CascaderListBodyProps {
   readonly open: CascaderOpenValue;
   /** The list box node's element props (its catalog id · class · `data-size` · style). */
   readonly base: Record<string, unknown>;
-  /** An item record drawn by the catalog renderer (`cascaderitem` — a `CatalogCascaderRow`). */
+  /** An item record drawn by the catalog renderer (`cascaderitem` — a `CascaderItem`). */
   readonly renderRow: (recordId: string) => ReactElement;
   /** The scope a row reads its RAC item from (the first screen's context — given as a prop too). */
   readonly Row: ComponentType<{
     readonly value: CascaderRowDraw;
     readonly children: ReactNode;
   }>;
-  /** A `tree` · `drill` field's view (the search scope's — `CascaderViewContext`, given as a prop too). */
+  /** A `tree` · `drill` field's view (the search scope's — `CascaderStateContext` `view`, given as a prop too). */
   readonly view: CascaderViewValue | null;
   /** The query narrowing the level shown (`searchScope: "level"` — `columns` · `drill`). */
   readonly query?: string;
@@ -194,7 +194,16 @@ export function CascaderOpenScope({
   const parent = level === null ? undefined : table.byPathId.get(level);
   const drill = open.mode === "drill";
   const scope = (
-    <Autocomplete inputValue={query} onInputChange={setQuery}>
+    <Autocomplete
+      inputValue={query}
+      // (Typing keeps focus in the search field: the level list takes focus only when the user
+      //  moved to it — a cleared query draws the level's grid again, it must not take the field's
+      //  focus.)
+      onInputChange={(next) => {
+        setQuery(next);
+        setMoved(false);
+      }}
+    >
       {children}
     </Autocomplete>
   );

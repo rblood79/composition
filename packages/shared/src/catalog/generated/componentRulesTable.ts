@@ -3427,7 +3427,13 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             isDisabled: "none",
           },
         },
-        borderWidth: BUTTON_BORDER_WIDTH,
+        // (S2 `Picker.tsx` `inputButton` — `borderStyle.forcedColors: 'solid'`: a picker's trigger has
+        //  no border but its fill, which forced colors take away; there it draws its edge. The padding
+        //  keeps reading the fill's width — the edge is forced colors' only.)
+        borderWidth: {
+          ...BUTTON_BORDER_WIDTH,
+          forcedColors: { isPicker: "2px" },
+        },
         "--catalog-button-border-width": BUTTON_BORDER_WIDTH,
         forcedColorAdjust: BUTTON_FORCED_COLOR_ADJUST,
         // (S2 `Button.tsx` `outlineColor.forcedColors` — the focus ring in forced colors.)
