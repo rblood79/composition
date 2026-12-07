@@ -630,6 +630,12 @@ export interface CompositionSpec {
       nested?: Record<string, Record<string, string>>;
       /** Same selector's motion override, including authored descendants. */
       reducedMotion?: Record<string, string>;
+      /**
+       * Same selector in forced colors (`@media (forced-colors: active)`) — the system colors a
+       * part painted inline (owner-drawn decoration) takes there, `!important` over the inline
+       * paint. DOM only: the Canvas has no forced colors mode.
+       */
+      forcedColors?: Record<string, string>;
     }
   >;
 

@@ -341,7 +341,7 @@ export const STEP_LIST_RULE: ComponentRule = {
   structure: {
     archetype: "container",
     // (The DOM root is RAC `Group` — the list's name; the steps' `ol` is its one child,
-    //  `stepList.components.tsx`. The record's box is the Group's.)
+    //  `components/StepList.tsx`. The record's box is the Group's.)
     element: "div",
     containerStyles: stepListBox,
     composition: {
@@ -445,6 +445,14 @@ export const STEP_RULE: ComponentRule = {
         },
         "& > .step-track": {
           styles: { position: "absolute", "pointer-events": "none" },
+          // (Forced colors drop the inline background — the line in the system text color.)
+          forcedColors: {
+            "forced-color-adjust": "none",
+            background: "CanvasText !important",
+          },
+        },
+        '&[data-step-state="completed"] > .step-track': {
+          forcedColors: { background: "Highlight !important" },
         },
         // (In the Link — a press of the visual moves too. It is placed in the `li`'s padding: the
         //  Link is not a positioned box.)
@@ -456,6 +464,22 @@ export const STEP_RULE: ComponentRule = {
             "justify-content": "center",
             "box-sizing": "border-box",
             "border-radius": "50%",
+          },
+          // (Forced colors: an outlined circle; the current · completed ones filled with the
+          //  selection color — the states keep their shapes, S2's forced-colors way.)
+          forcedColors: {
+            "forced-color-adjust": "none",
+            background: "Canvas !important",
+            color: "CanvasText !important",
+            border:
+              "var(--border-width-thick, 2px) solid CanvasText !important",
+          },
+        },
+        '&[data-step-state]:not([data-step-state="incomplete"]) .step-visual': {
+          forcedColors: {
+            background: "Highlight !important",
+            color: "HighlightText !important",
+            "border-color": "Highlight !important",
           },
         },
         // (The number has its own font in a child — the visual keeps the step's.)

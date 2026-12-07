@@ -22,7 +22,7 @@ import {
 /**
  * ADR-321 — StepList 의 상태 규칙 (`stepListState.ts` — breakdown §5.2) 의 결과를 두 consumer 에 싣는
  * 파생 값 · 배치 · DOM 의 inline 값. Canvas 는 시작 값의 정지 모양을 그리고 (Decision 10), 실행 중
- * DOM 은 실행 상태로 같은 함수를 다시 읽는다 (`stepList.components.tsx`).
+ * DOM 은 실행 상태로 같은 함수를 다시 읽는다 (`components/StepList.tsx`).
  */
 export {
   catalogStepListKeys,

@@ -6919,7 +6919,7 @@ export function renderNode(
   )
     bound.color = tokenToCSSVar(TIMELINE_COLORS.secondaryText);
   // ADR-321 — a Step's label · description take their color from the step's element
-  //   (`stepList.components.tsx` writes the pair from the list's state as it stands): a press in a
+  //   (`components/StepList.tsx` writes the pair from the list's state as it stands): a press in a
   //   running Preview moves the current step, and a resting color inline would stay (the
   //   ToggleButton label's reason above). The Canvas Text keeps the record's (`catalogStepTextColor`).
   if (

@@ -47,6 +47,26 @@ describe("rootSelectors emit (0-D.10)", () => {
     expect(css).toContain("flex: 1 1 auto;");
   });
 
+  it("forcedColors — 같은 selector 를 `@media (forced-colors: active)` 안에 emit (ADR-335 StepList)", () => {
+    const css = generateCSS(
+      makeSpec({
+        rootSelectors: {
+          "& .mark": {
+            styles: { position: "absolute" },
+            forcedColors: { background: "CanvasText !important" },
+          },
+        },
+      }),
+    )!;
+    expect(css).toMatch(
+      /@media \(forced-colors: active\) \{\s*\.react-aria-RootTest \.mark \{\s*background: CanvasText !important;/,
+    );
+    // (The resting rule stays outside the media block.)
+    expect(css).toMatch(
+      /\n {2}\.react-aria-RootTest \.mark \{\s*position: absolute;/,
+    );
+  });
+
   it("nested 자식 selector 도 emit", () => {
     const css = generateCSS(
       makeSpec({

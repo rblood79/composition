@@ -30,7 +30,10 @@ import { catalogTextMeasure } from "@/builder/catalogRuntime/textMeasure";
 import { initCanvasKit } from "@/builder/workspace/canvas/skia/initCanvasKit";
 import { loadBuiltinFontsToSkia } from "@/builder/fonts/loadCustomFontsToSkia";
 import { buildCodeCatalogLibrary } from "../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
-import { CatalogGraph } from "../../../../packages/shared/src/catalog/document/graph";
+import {
+  CatalogGraph,
+  ownedChildren,
+} from "../../../../packages/shared/src/catalog/document/graph";
 import {
   insertNodes,
   moveNodes,
@@ -543,12 +546,178 @@ const STATIC_LEAF: Fixture[] = [
   ),
 ];
 
+// ── StepList (breakdown §6: 방향 둘 · 현재 · 완료 · 단계 1 개 · 중첩 Stepper — 「오류 단계」 는 상태 규칙에
+//    없다: `stepListState.ts` 의 상태는 current · completed · incomplete 셋). Placed as the palette places
+//    them (`insertNodes` — the Steps · panels are the placed list's owned nodes). ──
+const STEP_HOST = '[data-catalog-id*="leaf-host"]';
+const placed = (
+  graphRoot: CatalogCompositionRoot,
+  newId: NewId,
+  parent: NodeId,
+  id: string,
+  type: string,
+  props: Record<string, unknown> = {},
+  fields: Record<string, unknown> = {},
+) =>
+  graphRoot.execute(
+    insertNodes({
+      parent: { kind: "node", id: parent },
+      entries: [
+        {
+          kind: "node",
+          id,
+          definitionId: catalogPaletteDefinitionId(code, type),
+          children: [],
+          props: Object.fromEntries(
+            Object.entries(props).map(([name, value]) => [name, set(value)]),
+          ),
+          visual: {},
+          sizing: {},
+          descendantOverrides: [],
+          ...fields,
+        } as unknown as NodeEntry,
+      ],
+      rootIds: [id as NodeId],
+      newId,
+    }),
+  );
+const stepList = (
+  key: string,
+  props: Record<string, unknown>,
+  fields: Record<string, unknown> = {},
+): Fixture => ({
+  key,
+  tree: { id: HOST, definitionId: "lib:definition:type-frame" },
+  root: STEP_HOST,
+  prepare: (graphRoot, newId) =>
+    placed(
+      graphRoot,
+      newId,
+      HOST,
+      "project:node:steps",
+      "StepList",
+      props,
+      fields,
+    ),
+});
+/** A placed Stepper's first panel (an owned node once placed). */
+function stepperPanel(graphRoot: CatalogCompositionRoot, stepper: string) {
+  const graph = graphRoot.runtime.graph;
+  const find = (id: string): string | undefined => {
+    const entry = graph.getEntry(id as NodeId) as NodeEntry | undefined;
+    if (!entry) return undefined;
+    if (entry.definitionId === "lib:definition:type-StepPanel") return id;
+    for (const child of ownedChildren(entry)) {
+      const found = find(child);
+      if (found) return found;
+    }
+    return undefined;
+  };
+  return find(stepper) as NodeId;
+}
+const STEP_LIST: Fixture[] = [
+  stepList("horizontal", {}),
+  stepList("vertical", { orientation: "vertical" }),
+  stepList("S-emphasized", { size: "S", isEmphasized: true }),
+  stepList("first-none-completed", {
+    defaultSelectedKey: "step-1",
+    defaultLastCompletedStep: "",
+  }),
+  stepList("all-completed", {
+    defaultSelectedKey: "step-3",
+    defaultLastCompletedStep: "step-3",
+  }),
+  stepList("list-disabled", { isDisabled: true }),
+  stepList("read-only", { isReadOnly: true }),
+  stepList("disabled-key", { disabledKeys: ["step-3"] }),
+  stepList("free-navigation", { allowsFreeNavigation: true }),
+  stepList("authored-name", {}, { metadata: { ariaLabel: "Checkout" } }),
+  {
+    key: "single-step",
+    tree: {
+      id: "project:node:steps",
+      definitionId: "lib:definition:type-StepList",
+      props: { defaultSelectedKey: "only" },
+      children: [
+        {
+          id: "project:node:only-step",
+          definitionId: "lib:definition:origin-component-step",
+          props: { id: "only", label: "Only step" },
+        },
+      ],
+    },
+    root: ".react-aria-StepList",
+  },
+  // (An authored HTML id · class on the list and on a step.)
+  {
+    key: "html-id-class",
+    tree: {
+      id: "project:node:steps",
+      definitionId: "lib:definition:type-StepList",
+      props: { defaultSelectedKey: "one" },
+      entry: { metadata: { htmlId: "steps", className: "mine" } },
+      children: [
+        {
+          id: "project:node:step-one",
+          definitionId: "lib:definition:origin-component-step",
+          props: { id: "one", label: "One" },
+          entry: { metadata: { htmlId: "first-step", className: "step-mine" } },
+        },
+        {
+          id: "project:node:step-two",
+          definitionId: "lib:definition:origin-component-step",
+          props: { id: "two", label: "Two" },
+        },
+      ],
+    },
+    root: ".react-aria-StepList",
+  },
+  {
+    key: "stepper",
+    tree: { id: HOST, definitionId: "lib:definition:type-frame" },
+    root: STEP_HOST,
+    prepare: (graphRoot, newId) =>
+      placed(graphRoot, newId, HOST, "project:node:stepper", "Stepper"),
+  },
+  {
+    key: "stepper-nested",
+    tree: { id: HOST, definitionId: "lib:definition:type-frame" },
+    root: STEP_HOST,
+    prepare: (graphRoot, newId) => {
+      placed(graphRoot, newId, HOST, "project:node:stepper", "Stepper");
+      placed(
+        graphRoot,
+        newId,
+        stepperPanel(graphRoot, "project:node:stepper"),
+        "project:node:inner-stepper",
+        "Stepper",
+      );
+    },
+  },
+];
+
 /** Rating's change from the move: its stars leave the accessibility tree (required — 사용자 결정 7(c), the completeness table's 「별 img 5 개」). */
 function ratingExpected(before: string): string {
   const template = document.createElement("template");
   template.innerHTML = before;
   for (const star of template.content.querySelectorAll(".rating-star"))
     star.setAttribute("aria-hidden", "true");
+  return template.innerHTML;
+}
+/**
+ * StepList's change from the move: an authored HTML id · class reach the list and a step's class
+ * (required — the old assembly dropped them); a step's `id` stays its key, no HTML id.
+ */
+function stepListExpected(key: string, before: string): string {
+  if (key !== "html-id-class") return before;
+  const template = document.createElement("template");
+  template.innerHTML = before;
+  const list = template.content.querySelector(".react-aria-StepList")!;
+  list.setAttribute("id", "steps");
+  list.setAttribute("class", "react-aria-StepList mine");
+  template.content
+    .querySelector('[data-catalog-id$="::project:node:step-one"]')!
+    .setAttribute("class", "react-aria-Step step-mine");
   return template.innerHTML;
 }
 /**
@@ -621,6 +790,11 @@ const FAMILIES: Record<
     root: "Rating",
     fixtures: RATING,
     change: (_key, before, now) => [ratingExpected(before), now],
+  },
+  "step-list": {
+    root: "StepList",
+    fixtures: STEP_LIST,
+    change: (key, before, now) => [stepListExpected(key, before), now],
   },
 };
 

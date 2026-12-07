@@ -36,7 +36,7 @@ Accepted — 2026-12-06 (사용자 `/execute-adr 335`. 승인 근거: [리뷰 �
 
 ### 도메인
 
-- **D1 (DOM/접근성) — 주 영역.** 대상 컴포넌트는 RAC 에 없다. 그래서 D1 의 권위 (설치된 RAC) 가 DOM 을 직접 정해 주지 않고, composition 이 DOM · ARIA · 키 동작을 만든다. 이 ADR 은 그 만드는 **방식**을 RAC 가 자기 컴포넌트를 만드는 방식으로 맞춘다. 구조를 옮기는 것으로 나가는 DOM 의 차이는 `data-rac` 속성 하나이고 ARIA 는 그대로다. 그 밖에는 완성도 표가 요구하는 차이만 적어서 바꾼다 (HC1) — D1 예외 목록 ([ssot-d1-exceptions.md](../../.claude/rules/ssot-d1-exceptions.md)) 의 항목 수 · 범위 무변경.
+- **D1 (DOM/접근성) — 주 영역.** 대상 컴포넌트는 RAC 에 없다. 그래서 D1 의 권위 (설치된 RAC) 가 DOM 을 직접 정해 주지 않고, composition 이 DOM · ARIA · 키 동작을 만든다. 이 ADR 은 그 만드는 **방식**을 RAC 가 자기 컴포넌트를 만드는 방식으로 맞춘다. 구조를 옮기는 것으로 나가는 DOM 의 차이는 `data-rac` 속성 하나이고 ARIA 는 그대로다. 그 밖에는 완성도 표가 요구하는 차이만 적어서 바꾼다 (HC1) — D1 예외 목록 ([ssot-d1-exceptions.md](../../.claude/rules/ssot-d1-exceptions.md)) 의 항목 수 · 범위 무변경. (예외 하나 — 사용자 답 7(c) 2026-12-07 로 「StepList 키 이동 예외」 를 더했다. 속성은 쓰지 않고 `useStepList` 한 곳이 단계 Link 사이 focus 를 옮긴다 — breakdown §기록 StepList.)
 - **D2 (Props/API) — 이름 무변경.** prop 이름 · 값은 그대로다 (`d2Provenance.ts` 의 `composition` · `design-data` 출처 그대로). 달라지는 것은 그 prop 이 실제 TypeScript `Props` 타입으로 선언된다는 점이다. 완성도 표가 새 prop 을 요구하면 그 항목은 사용자 결정 7 로 따로 정한다.
 - **D3 (시각) — 구조 이동은 무변경, 완성도 채우기는 rule 을 고친다.** 구조 이동은 생성 CSS 가 읽는 class (`react-aria-*`) · `data-*` 상태 이름을 유지한다. 완성도 표의 빈칸 (hover · focus · press · disabled 칠 · forced colors · press 축소 — Decision 9) 은 catalog rule 의 `paint` 조건 트리와 rule 값을 고쳐 채운다 — rule 이 정본이고 Canvas 와 생성 CSS 가 같은 rule 을 읽는다. Canvas 와 Preview 의 그림이 같은지는 기존 parity 하니스로 본다.
 

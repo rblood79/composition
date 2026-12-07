@@ -1,5 +1,5 @@
 ---
-description: 사용자 컴포넌트의 D1 (DOM · 접근성) 예외 닫힌 목록 전문 — Table 칸 범위 선택 · TokenField · Resizable · Cascader · 일정 · 공정 · Chart. 정본 ssot-hierarchy.md §1 D1 에서 분리 (2026-12-03, 상시 로드 축소)
+description: 사용자 컴포넌트의 D1 (DOM · 접근성) 예외 닫힌 목록 전문 — Table 칸 범위 선택 · TokenField · Resizable · Cascader · 일정 · 공정 · Chart · StepList. 정본 ssot-hierarchy.md §1 D1 에서 분리 (2026-12-03, 상시 로드 축소)
 paths:
   - "packages/shared/src/catalog/runtime/*.components.tsx"
   - "packages/shared/src/catalog/runtime/tableCellSelection.ts"
@@ -8,6 +8,7 @@ paths:
   - "packages/shared/src/catalog/runtime/timeline*.ts"
   - "packages/shared/src/catalog/runtime/eventCalendar*.ts"
   - "packages/shared/src/components/chart/**"
+  - "packages/shared/src/components/StepList.tsx"
   - "**/*D1*.static.test.ts"
   - "docs/adr/**"
 ---
@@ -24,4 +25,5 @@ paths:
   1. 눈금선·현재 시각선·의존선·주말 음영의 장식 요소에는 `aria-hidden="true"`를 둔다. 텍스트와 조작 요소는 장식 요소 밖에 둔다.
   2. 일정·작업 Button, 막대의 양 끝·진행률 손잡이, 빈 시간 영역의 끌기에는 `useMove`의 포인터 처리와 pointer capture를 쓴다. RAC Button의 pointerdown 처리 직후 capture를 잡고 요소의 방향키는 RAC에 맡긴다. 끌기 동안 owner document의 capture 단계에서 Escape만 소비한다. Escape·pointercancel은 원래 스타일을 복원하고 capture를 풀며 쓰기·When 없이 취소를 알린다. 일반 pointerup, 이동 없는 클릭, 취소와 unmount에서 listener를 해제한다.
   3. Gantt 시간축에서 가로 wheel로 기간을 이동하고 Ctrl 또는 Cmd를 누른 wheel로 확대·축소한다. 기간 이동과 확대·축소는 키보드로 툴바의 이전·다음 기간 버튼과 −·+ 버튼에서도 실행한다 (ADR-323 사용자 결정 8, 2026-12-02 — 툴바 메뉴는 2026-12-04 사용자 요청으로 삭제).
+- **StepList 키 이동 예외** (사용자 답 2026-12-07): [ADR-335 breakdown §기록 StepList](../../docs/adr/design/335-composition-components-rac-anatomy-breakdown.md) 의 닫힌 목록 — `components/StepList.tsx` `useStepList` 만 단계 Link 사이 focus 를 옮긴다 — 게이트 `adr321D1Assembly.static.test.ts`.
 - **Chart 표식 선택 예외**: [ADR-327 §6](../../docs/adr/design/327-chart-interaction-surface-selection-state-breakdown.md) 의 닫힌 목록 (그림 영역 listbox) — 게이트 `adr327D1List.static.test.ts`.

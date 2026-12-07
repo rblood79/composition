@@ -32,7 +32,13 @@ const reports = () =>
     .map((call) => String(call[0]))
     .filter((message) => message.startsWith("[interactions]"));
 
-async function open(declare: Record<string, unknown> = {}) {
+async function open(
+  declare: Record<string, unknown> = {},
+  /** More rules on the list, after the two that record its Whens (given its variables' ids). */
+  extra: (
+    variableId: (name: string) => string,
+  ) => readonly [string, Record<string, unknown>][] = () => [],
+) {
   vi.spyOn(console, "warn").mockImplementation(() => {});
   const h = await openAdr280Preview([
     "StepList",
@@ -114,6 +120,14 @@ async function open(declare: Record<string, unknown> = {}) {
             value: "!event.key",
           } as never,
           workspace.newId,
+        ),
+        ...extra((name) => variable(name).id).map(([trigger, action]) =>
+          catalogNewInteraction(
+            owner,
+            trigger,
+            action as never,
+            workspace.newId,
+          ),
         ),
       ],
       "Rules",
@@ -249,6 +263,35 @@ describe("ADR-321 G2 — StepList 의 실행 (Preview 전 경로)", () => {
     expect(h.shown()).toBe("now* done todo");
     expect(h.readout()).toBe(
       "step=step-1 done=step-2 moved=step-1 passed=step-2",
+    );
+    h.view.unmount();
+  });
+
+  it("ADR-335: 누르기는 두 값을 한 번에 쓴 뒤 규칙을 실행한다 — 「완료 단계 변경」 규칙이 이미 옮겨진 단계를 읽는다", async () => {
+    // (A second 「완료 단계 변경」 rule writes `passed` from the list's named state `step` as it
+    //  stands when the rule runs: the pressed step, written before any rule ran.)
+    const h = await open(
+      {
+        allowsFreeNavigation: true,
+        defaultSelectedKey: "step-1",
+        defaultLastCompletedStep: "",
+      },
+      (variableId) => [
+        [
+          "onLastCompletedStepChange",
+          {
+            opcode: "setState",
+            variableId: variableId("passed"),
+            op: "set",
+            value: `!var.${variableId("step")}`,
+          },
+        ],
+      ],
+    );
+    h.pressStep(2);
+    expect(h.shown()).toBe("done done now*");
+    expect(h.readout()).toBe(
+      "step=step-3 done=step-2 moved=step-3 passed=step-3",
     );
     h.view.unmount();
   });

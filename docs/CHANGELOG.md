@@ -7,6 +7,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [ADR-335 Phase 1 진행 — StepList 를 RAC 모양 컴포넌트로 · 화살표 이동] - 2026-12-07
+
+### Changed
+
+- **Stepper · StepList · Step · StepPanel 이 `components/StepList.tsx` 의 컴포넌트로 그려진다**: 각 `<이름>Context` · `useStepListState` (지금 단계 · 마친 단계 — 제어 · 비제어, 상태 규칙 `stepListState.ts` 하나) · `useStepList` (목록 이름 · 키) · `useStep` (단계 Link) · `useRenderProps` (기본 class `react-aria-<이름>`). Code 보기로 가져다 쓴 `<StepList>` 는 혼자서 단계를 옮기고, `<Stepper>` 의 `<StepPanel itemId>` 는 지금 단계의 것만 보인다. Preview · Publish 의 DOM 은 그대로다 (변경 전 · 후 대조 14 입력).
+- **D1 예외 목록에 「StepList 키 이동」 을 더했다** (사용자 결정 2026-12-07) — `useStepList` 한 곳만, 속성은 쓰지 않는다.
+
+### Added
+
+- **StepList 를 Tabs 처럼 키보드로 다룬다**: Tab 한 번으로 목록에 들어오면 지금 단계에 focus, ← → (세로 목록은 ↑ ↓) · Home · End 로 갈 수 있는 단계 사이를 옮기고 (끝에서 처음으로), Tab 한 번으로 나간다. 키는 focus 만 옮긴다 — 단계 이동은 Enter (누르기).
+
+### Fixed
+
+- **고대비 (forced colors) 에서 StepList 의 단계 표식 · 선이 보인다** — 사라지던 것을 시스템 색으로 그린다 (지금 · 마친 단계는 강조 색으로 채운 원).
+- **StepList 에 작성한 HTML id · class 와 Step 에 작성한 class 가 Preview · Publish 에 나온다** (전에는 요소에 닿지 않았다).
+
 ## [ADR-335 Phase 1 진행 — 정적 leaf (Icon · Illustration · MeterValue · ProgressBarValue) 를 RAC 모양 컴포넌트로] - 2026-12-07
 
 ### Changed

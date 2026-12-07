@@ -47,13 +47,26 @@ import {
 import { catalogFieldBoxInputDomStyle } from "./fieldPrefix";
 import { catalogLucideGlyph } from "./lucideGlyph";
 import {
-  catalogStepSize,
   STEP_CHECK_ICON,
   STEP_CHECK_STROKE,
-  STEP_GLYPH_SIZE,
   STEP_LIST_TYPE,
 } from "../rule/stepList";
-import { CatalogStep, CatalogStepListGroup } from "./stepList.components";
+import {
+  Step,
+  StepChromeContext,
+  StepList,
+  StepListStateContext,
+  StepPanel,
+  Stepper,
+  type StepChrome,
+  type StepListState,
+  type StepProps,
+} from "../../components/StepList";
+import {
+  catalogStepListPress,
+  type StepListPatch,
+  type StepListStateInput,
+} from "./stepListState";
 import { catalogTimelineChromeDom } from "./timeline";
 import {
   Timeline,
@@ -84,7 +97,6 @@ import {
 import { catalogRatingSize } from "../rule/rating";
 import { catalogRatingValue } from "./rating";
 import { Rating } from "../../components/Rating";
-import { type StepListPatch } from "./stepListState";
 
 import {
   CATALOG_COLOR_SWATCH_SELECTION,
@@ -2228,6 +2240,38 @@ const groupDisclosures = (
     (record) => catalogTypeName(root, record),
   );
 
+/**
+ * ADR-335 — a placed StepList's press in a running Preview: the pair the state rule gives is written
+ * at once (`catalogStepListPress` — the runtime values), then the list's own press tells its rules
+ * (its `onLastCompletedStepChange` · `onSelectionChange` carry only the rules' handlers here) — as
+ * before the move, a rule sees both keys written and its Do is not overwritten. A static render
+ * (no write) presses nothing.
+ */
+function CatalogStepListPress(props: {
+  list: StepListStateInput;
+  chromeOf: (step: StepProps) => StepChrome;
+  write?: (patch: StepListPatch) => void;
+  children?: ReactNode;
+}): ReactNode {
+  const state = useContext(StepListStateContext);
+  const { list, write } = props;
+  const value: StepListState | null = state && {
+    ...state,
+    press: (key) => {
+      const outcome = catalogStepListPress(list, key);
+      if (!write || !outcome.ok) return;
+      if (!Object.keys(outcome.patch).length) return;
+      write(outcome.patch);
+      state.press(key);
+    },
+  };
+  return createElement(
+    StepChromeContext.Provider,
+    { value: props.chromeOf },
+    createElement(StepListStateContext.Provider, { value }, props.children),
+  );
+}
+
 const DELEGATED: Record<string, DelegatedDomBinding> = {
   tokenfield: {
     render: (input) =>
@@ -4274,12 +4318,14 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
       ),
     ],
   },
-  // ADR-321 — a StepList: RAC `Group` (the list's name) `> ol > li > RAC Link`, each step's visual and
-  //  track its own `span`s, placed and painted inline in the step's padding (`catalogStepChromeDom` —
-  //  the anchors · TokenRefs the Canvas draws its shapes from). The list's two state keys are its
-  //  record's runtime values in a running Preview (`catalogRuntimeStateOf` — a press · a rule's Do
-  //  write them), else what it starts with; the state rule gives each step its state
-  //  (`stepList.components.tsx`).
+  // ADR-321 · ADR-335 — a StepList (`components/StepList.tsx`): RAC `Group` (the list's name) `> ol >
+  //  li > RAC Link`, each step's visual and track its own `span`s, placed and painted inline in the
+  //  step's padding (`catalogStepChromeDom` — the anchors · TokenRefs the Canvas draws its shapes
+  //  from; each step's place is its record's — `StepChromeContext`). The list's two state keys are
+  //  its record's runtime values in a running Preview, given as controlled props
+  //  (`catalogRuntimeStateOf` — a press · a rule's Do write them), else what it starts with. A press
+  //  writes the pair at once, then the list tells its rules (`CatalogStepListPress` — the handlers
+  //  `withRuntime` gives its `onSelectionChange` · `onLastCompletedStepChange`).
   steplist: {
     render: (input) => {
       const { key, ...markerProps } = marker(input);
@@ -4288,38 +4334,68 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
         ...input.runtimeProps?.(input.node.id),
       } as Record<string, unknown>;
       const { setRuntimeProps } = input;
+      const typeOf = groupTypeOf(input.root);
+      const selectedKey = opt(runtimeState(input, "selectedKey")) ?? null;
+      const lastCompletedStep =
+        opt(runtimeState(input, "lastCompletedStep")) ?? null;
+      const list: StepListStateInput = {
+        ...catalogStepListInput(input.node, domGet(input.root), typeOf, props),
+        selectedKey,
+        lastCompletedStep,
+      };
+      // (Each step's place by its record id — the step calls it with its props as it renders, as a
+      //  Timeline's items: a step re-renders alone when only its record changes.)
+      const records = input.root.domInputs;
+      const chromeOf = (step: StepProps): StepChrome => ({
+        derived: records.get(String(step["data-catalog-id"]))?.derivedProps,
+        check: (size) =>
+          catalogLucideGlyph(STEP_CHECK_ICON, {
+            strokeWidth: STEP_CHECK_STROKE,
+            width: size,
+            height: size,
+          }),
+      });
       return createElement(
-        CatalogStepListGroup,
+        StepList,
         {
           key,
-          rootProps: {
-            ...markerProps,
-            ...chrome(input, "StepList"),
-            "data-orientation":
-              props.orientation === "vertical" ? "vertical" : "horizontal",
-          },
+          ...markerProps,
+          ...chrome(input, "StepList"),
+          orientation:
+            props.orientation === "vertical" ? "vertical" : "horizontal",
           style: input.style,
-          label: input.node.ariaLabel,
-          list: {
-            ...catalogStepListInput(
-              input.node,
-              domGet(input.root),
-              groupTypeOf(input.root),
-              props,
-            ),
-            selectedKey: opt(runtimeState(input, "selectedKey")) ?? null,
-            lastCompletedStep:
-              opt(runtimeState(input, "lastCompletedStep")) ?? null,
-          },
+          selectedKey,
+          lastCompletedStep,
+          disabledKeys: list.disabledKeys,
+          isDisabled: list.isDisabled,
+          isReadOnly: list.isReadOnly,
+          allowsFreeNavigation: list.allowsFreeNavigation,
           isEmphasized: bool(props.isEmphasized),
-          ...(setRuntimeProps
-            ? {
-                write: (patch: StepListPatch) =>
-                  setRuntimeProps(input.node.id, { ...patch }),
-              }
-            : {}),
         },
-        ...renderAll(input),
+        createElement(
+          CatalogStepListPress,
+          {
+            list,
+            chromeOf,
+            ...(setRuntimeProps
+              ? {
+                  write: (patch: StepListPatch) =>
+                    setRuntimeProps(input.node.id, { ...patch }),
+                }
+              : {}),
+          },
+          // (The steps' keys reach the list as keyed Fragments — `StepList`'s collection: the steps
+          //  the state rule reads (`stepsOf` — a visible Step), any other child unkeyed.)
+          ...children(input).map((child) =>
+            createElement(
+              Fragment,
+              !child.hidden && catalogTypeName(input.root, child) === "Step"
+                ? { key: catalogItemKey(child, typeOf) }
+                : null,
+              input.renderChild(child.id),
+            ),
+          ),
+        ),
       );
     },
   },
@@ -4474,26 +4550,17 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
   step: {
     render: (input) => {
       const { key, ...markerProps } = marker(input);
-      const derived = input.node.derivedProps;
-      const glyphSize = STEP_GLYPH_SIZE[catalogStepSize(derived?._stepSize)];
       return createElement(
-        CatalogStep,
+        Step,
         {
           key,
-          itemKey: resolveStaticItemKey(
+          ...markerProps,
+          ...chrome(input, "Step"),
+          id: resolveStaticItemKey(
             input.node.props as Record<string, unknown>,
             input.node.id,
           ),
-          rootProps: { ...markerProps, ...chrome(input, "Step") },
           style: input.style,
-          derived,
-          check: glyphSize
-            ? catalogLucideGlyph(STEP_CHECK_ICON, {
-                strokeWidth: STEP_CHECK_STROKE,
-                width: glyphSize,
-                height: glyphSize,
-              })
-            : null,
         },
         ...renderAll(input),
       );
@@ -4751,7 +4818,7 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
   stepper: {
     render: (input) =>
       createElement(
-        "div",
+        Stepper,
         { ...marker(input), ...chrome(input, "Stepper"), style: input.style },
         ...renderAll(input),
       ),
@@ -4797,7 +4864,7 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
       )
         return createElement(Fragment, { key: input.node.id });
       return createElement(
-        "div",
+        StepPanel,
         { ...marker(input), ...chrome(input, "StepPanel"), style: input.style },
         ...renderAll(input),
       );

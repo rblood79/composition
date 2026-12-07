@@ -1,6 +1,6 @@
 /**
  * ADR-321 — StepList 의 상태 규칙 (breakdown §5.2). 순수 함수이고 import 가 없다 — 두 consumer 의 파생
- * 값 (`stepList.ts`) · DOM 의 조립 (`stepList.components.tsx`) · 규칙 실행 (`interactions/dispatcher.ts`)
+ * 값 (`stepList.ts`) · DOM 의 조립 (`components/StepList.tsx`) · 규칙 실행 (`interactions/dispatcher.ts`)
  * 이 같이 읽는다. 규칙은 v3 `useStepListState` 의 것이다 (대조 기준으로만 읽는다 — HC2, 대조 테스트
  * `adr321StepListV3.test.tsx`):
  *

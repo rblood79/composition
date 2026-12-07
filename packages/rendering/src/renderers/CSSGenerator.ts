@@ -1617,6 +1617,16 @@ function generateRootSelectorRules<Props>(
       lines.push("  }");
       lines.push("");
     }
+    if (entry.forcedColors && Object.keys(entry.forcedColors).length > 0) {
+      lines.push("  @media (forced-colors: active) {");
+      lines.push(`    ${fullSel} {`);
+      for (const [prop, value] of Object.entries(entry.forcedColors)) {
+        lines.push(`      ${prop}: ${value};`);
+      }
+      lines.push("    }");
+      lines.push("  }");
+      lines.push("");
+    }
   }
 
   return lines;

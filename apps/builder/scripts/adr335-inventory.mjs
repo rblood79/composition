@@ -43,7 +43,7 @@ const FAMILIES = {
   Rating: { types: ["rating"], files: [`${R}rating.components.tsx`] },
   StepList: {
     types: ["stepper", "steplist", "step", "steppanel"],
-    files: [`${R}stepList.components.tsx`],
+    files: [`${C}StepList.tsx`],
   },
   Nav: { types: ["nav"], files: [`${R}navRoute.components.tsx`] },
   Resizable: {
