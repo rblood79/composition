@@ -1,3 +1,4 @@
+import { tokenToCSSVar } from "@composition/rendering";
 import type { CatalogToastPlacement } from "../document/types";
 import type { CatalogToastOptions } from "../../interactions/interactionRule.types";
 
@@ -50,7 +51,9 @@ export function applyCatalogPreviewTheme(state: CatalogThemeState): void {
     element.style.fontFeatureSettings = CATALOG_FONT_FEATURE_SETTINGS;
   }
   document.body.style.color = "var(--fg)";
-  document.body.style.backgroundColor = "var(--bg)";
+  document.body.style.backgroundColor = tokenToCSSVar(
+    "{color.page-background}",
+  );
 }
 
 const roots = new WeakMap<CatalogCompositionRoot, number>();

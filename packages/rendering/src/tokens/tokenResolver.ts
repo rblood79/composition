@@ -44,8 +44,8 @@ export function resolveToken(
   switch (category) {
     case "color": {
       // ADR-303: `{color.container}` is a derived reference — the record's resolver swaps in its
-      //   container's layer (`resolveCatalogPaint`); a reader with no container reads the base layer.
-      const key = name === "container" ? "base" : name;
+      //   container's layer (`resolveCatalogPaint`); a reader with no container reads the page background.
+      const key = name === "container" ? "page-background" : name;
       return theme === "dark"
         ? darkColors[key as keyof typeof darkColors]
         : lightColors[key as keyof typeof lightColors];
@@ -154,6 +154,8 @@ export function resolveColor(
   return value;
 }
 
+const PAGE_BACKGROUND_CSS = "var(--page-background, var(--bg))";
+
 /**
  * S2 색상 토큰 → 시맨틱 CSS 변수 매핑 (ADR-022)
  *
@@ -232,6 +234,7 @@ const COLOR_TOKEN_TO_CSS: Record<string, string> = {
 
   // --- Surface / Layer ---
   base: "var(--bg)",
+  "page-background": PAGE_BACKGROUND_CSS,
   pasteboard: "var(--bg-pasteboard)",
   "layer-1": "var(--bg-overlay)",
   "overlay-backdrop": "var(--overlay-backdrop)",
@@ -248,8 +251,8 @@ const COLOR_TOKEN_TO_CSS: Record<string, string> = {
   "picker-checkbox-base": "var(--bg-picker-checkbox)",
   "layer-2": "var(--bg-inset)",
   // ADR-303 — the nearest container's layer: a container node writes `--container-bg` inline (its
-  //   layer's variable from this table — `domBinding.runtime.ts`), the root's is the base layer.
-  container: "var(--container-bg, var(--bg))",
+  //   layer's variable from this table — `domBinding.runtime.ts`), the root uses the page background.
+  container: `var(--container-bg, ${PAGE_BACKGROUND_CSS})`,
   // 토큰 ↔ 변수 1:1 (ADR-293) — 팔레트 변수 (`--color-*`) 를 가리키는 토큰은 고정 상수 white · black 뿐.
   //   여러 토큰이 한 변수를 쓰면 한 토큰의 테마 델타가 다른 토큰 (· Tone 단계) 을 덮는다.
   elevated: "var(--bg-elevated)",
@@ -441,6 +444,8 @@ export function tokenToCSSVar(ref: TokenRef): string {
  */
 export function cssVarToTokenRef(cssVar: string): TokenRef | null {
   if (typeof cssVar !== "string") return null;
+  if (cssVar === PAGE_BACKGROUND_CSS || cssVar === "var(--page-background)")
+    return "{color.page-background}";
   const sizeVar =
     /^var\(--catalog-token-size-(height|icon|height-sm|field-button)-([A-Z]+)\)$/.exec(
       cssVar,

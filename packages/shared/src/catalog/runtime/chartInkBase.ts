@@ -8,7 +8,7 @@
  * - Chart 자신: 작성 칠 (Fill 패널 — 켜진 층을 아래에서 위로 합성) 이 있으면 그것, 없으면 Styles 배경
  *   (`visual.backgroundColor`), 없으면 rule 의 휴지 바탕 층 (`catalogContainerLayerOf` — Chart 는 `layer-1`).
  * - 그 아래: 조상마다 같은 판정 (작성 칠 · 컨테이너 층) 을 불투명해질 때까지 겹치고, 끝은 페이지 바탕
- *   (`{color.base}`).
+ *   (`{color.page-background}`).
  *
  * 색 칠만 본다 — 그라데이션은 stop 평균, 이미지 층은 건너뛴다 (화면 색을 알 수 없다).
  */
@@ -114,7 +114,9 @@ export function catalogChartInkBase(
     stack.push(paint);
     if (paint[3] >= 1) break;
   }
-  let base: Rgba = rgbaOf(themeColor("{color.base}")) ?? [1, 1, 1, 1];
+  let base: Rgba = rgbaOf(themeColor("{color.page-background}")) ?? [
+    1, 1, 1, 1,
+  ];
   if (base[3] < 1) base = over(base, [1, 1, 1, 1]);
   for (let i = stack.length - 1; i >= 0; i--) base = over(stack[i]!, base);
   return `#${hex(base[0])}${hex(base[1])}${hex(base[2])}`;

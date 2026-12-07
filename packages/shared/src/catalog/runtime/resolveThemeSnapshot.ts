@@ -243,11 +243,9 @@ export function resolveThemeSnapshot(
     : undefined;
   if (themeNeedsLadders(preset, accentHex) && !ladders)
     warnings.push(THEME_LADDERS_PENDING);
-  const toneHues = ladders?.TONE_PRESET_HUES as
-    Readonly<Record<string, { c: number; h: number }>> | undefined;
   const generated = ladders?.buildThemeColors({
     accent: isDefault ? undefined : { c, h },
-    tone: toneHues?.[neutral],
+    tone: neutral === "neutral" ? undefined : ladders.TONE_PRESET_HUES[neutral],
   });
   for (const failure of generated?.failures ?? [])
     warnings.push(`ADR-302 대비 미달: ${failure}`);
@@ -472,6 +470,7 @@ export function resolveThemeSnapshot(
   // 기존 색상 델타는 분리된 역할에도 적용한다. 새 역할을 명시하면 그 값이 우선한다.
   // 기본값은 연결하지 않아 내용·바탕·테두리를 각각 편집하고 복원할 수 있다.
   const legacyColorRoles: Record<string, readonly string[]> = {
+    base: ["page-background"],
     neutral: ["neutral-content", "neutral-fill"],
     "neutral-subtle": ["neutral-surface"],
     border: ["neutral-outline"],

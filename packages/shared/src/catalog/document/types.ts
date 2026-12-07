@@ -485,6 +485,20 @@ export type PropValue =
   | PropVar
   | RichText;
 export type TokenType = "color" | "length" | "number" | "string" | "boolean";
+/** Themes 패널의 견본 순서. 차가운 청회색에서 Neutral을 거쳐 따뜻한 갈색으로 이어진다. */
+export const NEUTRAL_PRESETS = [
+  "slate",
+  "mist",
+  "gray",
+  "zinc",
+  "neutral",
+  "mauve",
+  "olive",
+  "stone",
+  "taupe",
+] as const;
+export type NeutralPreset = (typeof NEUTRAL_PRESETS)[number];
+
 export type ThemePreset = {
   tint:
     | "red"
@@ -497,7 +511,7 @@ export type ThemePreset = {
     | "indigo"
     | "purple"
     | "pink";
-  neutral: "slate" | "gray" | "zinc" | "neutral" | "stone";
+  neutral: NeutralPreset;
   radius: "none" | "sm" | "md" | "lg" | "xl";
   darkMode: "light" | "dark" | "system";
 };

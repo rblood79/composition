@@ -4,6 +4,7 @@
  */
 export const SPECTRUM_LIGHT_COLORS = {
   base: "#ffffff",
+  "page-background": "#ffffff",
   "layer-1": "#f8f8f8",
   "layer-2": "#ffffff",
   pasteboard: "#e9e9e9",
@@ -205,6 +206,7 @@ export const SPECTRUM_LIGHT_COLORS = {
 
 export const SPECTRUM_DARK_COLORS = {
   base: "#111111",
+  "page-background": "#111111",
   "layer-1": "#1b1b1b",
   "layer-2": "#222222",
   pasteboard: "#111111",

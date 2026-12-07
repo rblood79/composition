@@ -32,6 +32,7 @@ const node = (
 
 describe("ADR-303 — containerLayerOf (한 판정 함수)", () => {
   it("rule 컨테이너의 휴지 배경 층 (S2 값 — Phase 1 배정)", () => {
+    expect(catalogContainerLayerOf(node("body"))).toBe("page-background");
     expect(catalogContainerLayerOf(node("Popover"))).toBe("layer-2");
     expect(catalogContainerLayerOf(node("Modal"))).toBe("layer-2");
     expect(catalogContainerLayerOf(node("Card"))).toBe("elevated");
@@ -117,7 +118,9 @@ describe("ADR-303 — containerLayerOf (한 판정 함수)", () => {
     expect(catalogContainerLayerAbove({ parentId: "mid" }, get)).toBe(
       "layer-1",
     );
-    expect(catalogContainerLayerAbove({ parentId: "body" }, get)).toBe("base");
+    expect(catalogContainerLayerAbove({ parentId: "body" }, get)).toBe(
+      "page-background",
+    );
   });
 });
 
@@ -213,10 +216,12 @@ describe("ADR-303 — 재분류 자리 · DOM 변수", () => {
   it("`--container-bg` 값 = 층 토큰의 등록 변수 (손 이름 0 — `var(--layer-2)` 같은 미등록 변수 없음)", () => {
     for (const role of CATALOG_LAYER_ROLES) {
       const css = tokenToCSSVar(`{color.${role}}` as TokenRef);
-      expect(css, role).toMatch(/^var\(--bg(-[a-z]+)?\)$/);
+      if (role === "page-background")
+        expect(css).toBe("var(--page-background, var(--bg))");
+      else expect(css, role).toMatch(/^var\(--bg(-[a-z]+)?\)$/);
     }
     expect(tokenToCSSVar(CATALOG_CONTAINER_TOKEN as TokenRef)).toBe(
-      "var(--container-bg, var(--bg))",
+      "var(--container-bg, var(--page-background, var(--bg)))",
     );
   });
 });

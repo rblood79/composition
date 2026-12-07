@@ -86,6 +86,12 @@ describe("ADR-082 G1 — cssVarToTokenRef 역변환 parser", () => {
       expect(cssVarToTokenRef("var(--negative)")).toBe("{color.negative}");
     });
 
+    it("페이지 배경의 변수와 생성 CSS의 폴백 표기가 같은 토큰을 읽는다", () => {
+      const ref = "{color.page-background}";
+      expect(cssVarToTokenRef("var(--page-background)")).toBe(ref);
+      expect(cssVarToTokenRef(tokenToCSSVar(ref))).toBe(ref);
+    });
+
     it("복합 색상 표현 (color-mix, oklch) 은 역변환 불가 — null", () => {
       // COLOR_TOKEN_TO_CSS 에서 color-mix(...) / oklch(...) 값은 역방향 Map 에 등록 안 됨
       expect(

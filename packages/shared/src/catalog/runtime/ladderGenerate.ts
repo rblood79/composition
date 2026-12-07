@@ -24,6 +24,7 @@ import {
   type ColorAliasEntry,
   type SpectrumLadderFamily,
 } from "@composition/rendering";
+import { NEUTRAL_PRESETS, type NeutralPreset } from "../document/types";
 import { contrastRatio, relativeLuminance } from "./accentContrast";
 import { hexToOklch, oklchToHexInGamut } from "./oklchToHex";
 
@@ -50,14 +51,12 @@ export interface GeneratedThemeColors {
 }
 
 /** 비기본 Tone 의 (c, h) — Tailwind 500 단의 oklch (ADR-302 §3-5 · 사용자 결정 7: 이름 유지, 값만 생성). */
-export const TONE_PRESET_HUES: Readonly<
-  Record<"slate" | "gray" | "zinc" | "stone", LadderHue>
-> = Object.fromEntries(
-  (["slate", "gray", "zinc", "stone"] as const).map((tone) => {
-    const o = hexToOklch(TAILWIND_PALETTE[tone][500])!;
-    return [tone, { c: o.c, h: o.h }];
+export const TONE_PRESET_HUES = Object.fromEntries(
+  NEUTRAL_PRESETS.filter((tone) => tone !== "neutral").map((tone) => {
+    const { c, h } = hexToOklch(TAILWIND_PALETTE[tone][500])!;
+    return [tone, { c, h }];
   }),
-) as Record<"slate" | "gray" | "zinc" | "stone", LadderHue>;
+) as Readonly<Record<Exclude<NeutralPreset, "neutral">, LadderHue>>;
 
 const CONTRAST_TOLERANCE = 0.05;
 const SEARCH_STEPS = 24;
@@ -148,7 +147,13 @@ export function generateLadder(input: {
  * pasteboard (gray-100) 위에서 3.96 이라, 넣으면 비기본 preset 만 글자가 한 단 어두워진다 (기본이 지키지 않는
  * 규칙을 생성값에만 강제). G3 는 그 쌍을 기본 preset 부채로 기록한다.
  */
-export const LAYER_ROLES = ["base", "layer-1", "layer-2", "elevated"] as const;
+export const LAYER_ROLES = [
+  "page-background",
+  "base",
+  "layer-1",
+  "layer-2",
+  "elevated",
+] as const;
 /** 바탕 위 글자 역할 — 배경 층에 4.5. */
 export const TEXT_ROLES = [
   "neutral",
@@ -168,7 +173,12 @@ export const ACTIVE_SURFACE_ROLES = [
   "negative-fill",
   "focus-ring",
 ] as const;
-const SURFACE_BACKDROPS = ["base", "layer-1", "layer-2"] as const;
+const SURFACE_BACKDROPS = [
+  "page-background",
+  "base",
+  "layer-1",
+  "layer-2",
+] as const;
 /**
  * 전경 쌍 (글자 · 아이콘 × 면) — catalog rule paint 의 같은 가지에서 만나는 조합 중 생성 축의 면.
  * `min` 3 은 그래픽 (체크 표시) 이다. G3 가 rule 에서 쌍을 다시 뽑아 전 preset 에서 잰다.
@@ -389,6 +399,11 @@ export function buildThemeColors(
     ladders.accent[mode] = accent;
     ladders.tone[mode] = tone;
     const roles = roleColors(mode, axes);
+    // Neutral은 기본 배경을 쓰고, 나머지 Tone은 Light 페이지에 색온도를 옅게 입힌다.
+    if (mode === "light" && input.tone) {
+      const { c, h } = input.tone;
+      roles["page-background"] = oklchToHexInGamut(0.98, c * 0.25, h);
+    }
     if (input.accent || input.tone) repairRoles(roles, mode, axes, input, failures);
     out[mode] = roles;
   }

@@ -7,6 +7,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [테마 Tone 9종과 Light 페이지 배경] - 2026-12-08
+
+### Changed
+
+- Themes 패널의 Tone 9종은 Slate부터 Neutral을 거쳐 Taupe까지 차가운 색에서 따뜻한 색 순으로 표시한다. Accent와 Tone 스와치는 패널 너비에 맞춰 줄바꿈한다.
+- Light 테마에서 Neutral의 페이지 바탕은 순백이고, 나머지 여덟 Tone은 페이지 바탕에 각자의 색온도를 옅게 입힌다. 기본 카드·팝오버는 흰색이다.
+
 ## [ADR-335 Phase 3 끝 — Gantt · Chart 를 RAC 모양 컴포넌트로 · 끌기 낭독 · ko 기본 이름 · Chart Home · End] - 2026-12-08
 
 ### Changed

@@ -31,7 +31,7 @@ export const PREVIEW_BASE_STYLES = `
       font-feature-settings: ${CATALOG_FONT_FEATURE_SETTINGS};
       -webkit-font-smoothing: antialiased;
       color: var(--fg, #1a1a1a);
-      background: var(--bg, #ffffff);
+      background: var(--page-background, var(--bg, #ffffff));
     }
 
     /* ── Canvas 전용 스타일 ── */

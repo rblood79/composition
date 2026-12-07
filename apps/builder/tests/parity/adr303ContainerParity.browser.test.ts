@@ -4,7 +4,7 @@
  * 실제 노드 트리: 층 토큰을 Fill 로 가진 Frame (layer-1 · layer-2 · 중첩) · 임의 hex Frame (층을 물려주기만) ·
  * rule 컨테이너 (Card secondary = layer-1) 안에 reader (Separator · Link · Menu) 를 두고, 같은 record 를
  * 두 consumer 로 그린다 — DOM = product binding (`renderCatalogDom`) + Preview 번들 CSS 의 computed 배경
- * (`var(--container-bg, var(--bg))` 상속), Canvas = `bindCatalogCanvas` 의 node data `box.fillColor`.
+ * (`var(--container-bg, var(--page-background, var(--bg)))` 상속), Canvas = `bindCatalogCanvas` 의 node data `box.fillColor`.
  * oracle (Q5) 은 두 consumer 가 아니라 테마 snapshot 의 기대 층 hex — light · dark 두 모드.
  */
 import React from "react";
@@ -111,7 +111,7 @@ const TREE: readonly {
   props?: Record<string, unknown>;
   expect?: string;
 }[] = [
-  { id: "nav-root", type: "ListBox", expect: "base" },
+  { id: "nav-root", type: "ListBox", expect: "page-background" },
   { id: "f1", type: "frame", fills: [layerFill("layer-1")] },
   { id: "nav-f1", parent: "f1", type: "ListBox", expect: "layer-1" },
   { id: "bc-f1", parent: "f1", type: "DropZone", expect: "layer-1" },
@@ -227,7 +227,10 @@ async function measure(mode: "light" | "dark") {
   const canvas = bindCatalogCanvas(root, root.pageRootRecords());
   const rows: string[] = [];
   let compared = 0;
-  const check = (label: string, expected: (id: string) => string | undefined) => {
+  const check = (
+    label: string,
+    expected: (id: string) => string | undefined,
+  ) => {
     for (const { id } of TREE) {
       const layer = expected(id);
       if (!layer) continue;
@@ -270,7 +273,7 @@ async function measure(mode: "light" | "dark") {
     "edit",
     (id) => AFTER_EDIT[id] ?? TREE.find((n) => n.id === id)?.expect,
   );
-  // (컨테이너가 아닌 hex Frame 을 body 로 옮긴다 — 층은 그대로지만 위가 바뀌어 안의 reader 는 base)
+  // (컨테이너가 아닌 hex Frame 을 body 로 옮긴다 — 층은 그대로지만 위가 바뀌어 안의 reader 는 페이지 바탕)
   workspace.execute(
     moveNodes({
       ids: ["project:node:f1-hex" as NodeId],
@@ -287,7 +290,7 @@ async function measure(mode: "light" | "dark") {
   );
   check("move", (id) =>
     id === "nav-f1-hex"
-      ? "base"
+      ? "page-background"
       : (AFTER_EDIT[id] ?? TREE.find((n) => n.id === id)?.expect),
   );
   canvas.dispose();

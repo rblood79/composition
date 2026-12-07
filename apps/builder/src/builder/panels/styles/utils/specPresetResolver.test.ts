@@ -172,7 +172,9 @@ describe("ADR-082 G2 — 3-tier fallback chain (containerStyles → composition 
       const preset = resolveAppearanceSpecPreset("ListBox", undefined);
       expect(preset.borderRadius).toBe(16);
       expect(preset.borderWidth).toBe(0.5);
-      expect(preset.backgroundColor).toBe("var(--container-bg, var(--bg))");
+      expect(preset.backgroundColor).toBe(
+        "var(--container-bg, var(--page-background, var(--bg)))",
+      );
       expect(preset.borderColor).toBe("var(--border)");
     });
 
@@ -249,7 +251,9 @@ describe("ADR-082 G2 — 3-tier fallback chain (containerStyles → composition 
       const preset = resolveAppearanceSpecPreset("Menu", undefined);
       expect(preset.borderRadius).toBe(8);
       expect(preset.borderWidth).toBe(1);
-      expect(preset.backgroundColor).toBe("var(--container-bg, var(--bg))");
+      expect(preset.backgroundColor).toBe(
+        "var(--container-bg, var(--page-background, var(--bg)))",
+      );
     });
   });
 
@@ -400,7 +404,8 @@ describe("ADR-082 G2 — 3-tier fallback chain (containerStyles → composition 
       expect(resolveAppearanceSpecPreset("ListBox", undefined)).toMatchObject({
         borderRadius: 16,
         borderWidth: 0.5,
-        backgroundColor: "var(--container-bg, var(--bg))",
+        backgroundColor:
+          "var(--container-bg, var(--page-background, var(--bg)))",
         borderColor: "var(--border)",
       });
       expect(resolveLayoutSpecPreset("ListBox", undefined)).toMatchObject({
@@ -417,7 +422,8 @@ describe("ADR-082 G2 — 3-tier fallback chain (containerStyles → composition 
       expect(resolveAppearanceSpecPreset("Menu", undefined)).toMatchObject({
         borderRadius: 8,
         borderWidth: 1,
-        backgroundColor: "var(--container-bg, var(--bg))",
+        backgroundColor:
+          "var(--container-bg, var(--page-background, var(--bg)))",
       });
       // ADR-256 후속 4: Menu 노드 = 목록 (top level = structure 와 같은 flex column) — trigger 는
       // MenuTrigger 의 Button 노드. 종전 (ADR-151 B7) 은 trigger 상자 inline-flex 였다.

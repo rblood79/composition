@@ -63,7 +63,7 @@ const ACCENT_TOKEN = "{color.accent-content}";
 
 /**
  * `{color.container}` → the nearest container's layer (a record without `_containerLayer` reads
- * `base`); a paint that names no container comes back as it is.
+ * `page-background`); a paint that names no container comes back as it is.
  */
 function withContainerLayer(paint: StatePaint, layer: unknown): StatePaint {
   if (
@@ -72,7 +72,7 @@ function withContainerLayer(paint: StatePaint, layer: unknown): StatePaint {
     paint.border !== CATALOG_CONTAINER_TOKEN
   )
     return paint;
-  const ref = `{color.${String(layer ?? "base")}}`;
+  const ref = `{color.${String(layer ?? "page-background")}}`;
   const of = (value: string | undefined) =>
     value === CATALOG_CONTAINER_TOKEN ? ref : value;
   return {

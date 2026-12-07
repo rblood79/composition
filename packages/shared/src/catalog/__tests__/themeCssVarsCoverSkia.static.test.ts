@@ -109,6 +109,26 @@ describe("ADR-293 G1 — resolver cssVars 가 Skia 색 맵 전체를 싣는다",
     expect({ shared, palette }).toEqual({ shared: [], palette: [] });
   });
 
+  it("사이트 바탕은 기존 base 편집값을 계승하고 명시한 페이지 색을 우선한다", () => {
+    const base = {
+      type: "color",
+      value: "#abcdef",
+      source: "spec-token",
+    } as const;
+    const page = { ...base, value: "#123456" };
+    for (const [tokens, expected] of [
+      [{ "color.base": base }, base.value],
+      [{ "color.base": base, "color.page-background": page }, page.value],
+    ] as const) {
+      const s = snapshotOf("blue", "slate", tokens);
+      for (const mode of ["light", "dark"] as const) {
+        expect(s.colors[mode]["page-background"]).toBe(expected);
+        expect(valueOf(s, "--page-background", mode === "dark")).toBe(expected);
+        expect(s.colors[mode].base).toBe(base.value);
+      }
+    }
+  });
+
   for (const tint of Object.keys(TINT_PRESETS))
     for (const neutral of NEUTRAL_PRESETS)
       it(`${tint} × ${neutral}: 모든 색 키가 같은 값으로 cssVars 에 있다`, () => {

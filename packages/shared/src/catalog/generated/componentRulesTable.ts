@@ -3169,7 +3169,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       default: {
         paint: {
           backgroundColor: {
-            default: "{color.base}",
+            default: "{color.page-background}",
           },
           color: {
             default: "{color.neutral}",

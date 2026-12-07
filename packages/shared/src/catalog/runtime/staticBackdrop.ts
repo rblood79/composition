@@ -93,7 +93,7 @@ export function catalogStaticBackdropTone(
     const tone = layer && toneOf(`{color.${layer}}`);
     if (tone) return tone;
   }
-  return toneOf("{color.base}") ?? "black";
+  return toneOf("{color.page-background}") ?? "black";
 }
 
 /** Whether a record paints `auto` — its own prop or the one its group hands it (`presence.ts`). */

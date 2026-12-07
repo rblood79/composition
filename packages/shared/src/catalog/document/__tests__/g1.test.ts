@@ -4,7 +4,11 @@ import { cloneNodeSubgraph } from "../clone";
 import { createG1Fixture } from "../fixture";
 import { CatalogGraph } from "../graph";
 import { buildCatalogLibrary } from "../library";
-import type { CatalogDocument, NodeEntry } from "../types";
+import {
+  NEUTRAL_PRESETS,
+  type CatalogDocument,
+  type NodeEntry,
+} from "../types";
 import { CatalogValidationError } from "../validation";
 import { resolveCatalogNode } from "../../resolution/resolver";
 import { applyCatalogTransaction } from "../../transactions/transaction";
@@ -714,6 +718,37 @@ describe("ADR-248 G1 isolated catalog graph", () => {
       "DANGLING_TOKEN",
     );
   });
+
+  it.each(NEUTRAL_PRESETS)(
+    "테마 Tone %s와 다른 preset 속성이 문서를 다시 열어도 유지된다",
+    (neutral) => {
+      const graph = fixture();
+      const project = graph.getEntry(graph.projectId);
+      if (project?.kind !== "project") throw new Error("bad fixture");
+      const theme = {
+        kind: "theme",
+        id: "project:theme:main",
+        name: "Main",
+        tokenIds: [],
+        preset: { tint: "indigo", neutral, radius: "lg", darkMode: "dark" },
+      } as const;
+      request(graph, [
+        {
+          kind: "put",
+          entry: { ...project, themeIds: [theme.id], activeThemeId: theme.id },
+        },
+        { kind: "put", entry: theme },
+      ]);
+      const restored = new CatalogGraph(
+        JSON.parse(JSON.stringify(graph.exportDocument())),
+        graph.library,
+      );
+      expect(restored.getEntry(theme.id)).toEqual(theme);
+      expect(restored.getEntry(graph.projectId)).toMatchObject({
+        activeThemeId: theme.id,
+      });
+    },
+  );
 
   it("validates theme preset, token value and token use types", () => {
     const graph = fixture();

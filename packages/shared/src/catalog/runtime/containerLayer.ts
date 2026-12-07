@@ -1,15 +1,15 @@
 /**
  * ADR-303 Phase 2 — 「자식은 컨테이너 배경을 따른다」 의 판정 하나.
  *
- * rule 값 `{color.container}` = 가장 가까운 컨테이너 조상의 배경 층 (없으면 `base`) — S2 의
+ * rule 값 `{color.container}` = 가장 가까운 컨테이너 조상의 배경 층 (없으면 `page-background`) — S2 의
  * `--s2-container-bg` (`Provider.tsx` · `Popover.tsx` · `Card.tsx` · `Modal.tsx`) 와 같은 뜻이다.
- * 컨테이너 = 배경이 층 역할 (`base` · `layer-1` · `layer-2` · `elevated` · `pasteboard`) 로 풀리는 노드:
+ * 컨테이너 = 배경이 층 역할 (`page-background` · `base` · `layer-1` · `layer-2` · `elevated` · `pasteboard`) 로 풀리는 노드:
  * 작성한 칠 (Fill 패널) 의 맨 위 층이 층 토큰이거나, 칠이 없고 rule 의 휴지 배경이 층 토큰이다.
  * 임의 hex · 그라데이션 · 이미지 칠은 컨테이너가 아니다 (층만 물려준다 — 그 위 자식은 상위 층을 따른다).
  *
  * 두 consumer 가 이 함수 하나를 읽는다 — Canvas 는 `presence.ts` 파생 `_containerLayer` →
  * `resolveCatalogPaint`, DOM 은 컨테이너 노드의 inline `--container-bg` (`domBinding.runtime.ts`) 를
- * 자식의 `var(--container-bg, var(--bg))` 가 CSS 상속으로 읽는다.
+ * 자식의 `var(--container-bg, …)` 가 CSS 상속으로 읽는다.
  */
 import { tokenToCSSVar, type TokenRef } from "@composition/rendering";
 import { COMPONENT_RULES_TABLE } from "../generated/componentRulesTable";
@@ -25,6 +25,7 @@ import type { CatalogConsumerNode } from "./compositionRoot";
 import { OVERLAY_BODY_TYPES } from "./overlayState";
 
 export const CATALOG_LAYER_ROLES = [
+  "page-background",
   "base",
   "layer-1",
   "layer-2",
@@ -82,7 +83,7 @@ export function catalogContainerLayerOf(
   return rest === undefined ? undefined : LAYER_OF_REF.get(rest);
 }
 
-/** The layer of the nearest container ancestor (`base` when none) — what `{color.container}` reads. */
+/** The layer of the nearest container ancestor (the page background when none) — what `{color.container}` reads. */
 export function catalogContainerLayerAbove(
   node: Pick<CatalogConsumerNode, "parentId">,
   get: (id: string) => CatalogConsumerNode | undefined,
@@ -91,7 +92,7 @@ export function catalogContainerLayerAbove(
     const layer = catalogContainerLayerOf(up);
     if (layer) return layer;
   }
-  return "base";
+  return "page-background";
 }
 
 const mentions =

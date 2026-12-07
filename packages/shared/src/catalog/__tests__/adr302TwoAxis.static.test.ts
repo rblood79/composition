@@ -167,6 +167,7 @@ describe("ADR-302 G2 — 두 축", () => {
         range: [25, 100],
         roles: [
           "base",
+          "page-background",
           "layer-1",
           "layer-2",
           "elevated",

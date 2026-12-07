@@ -17,10 +17,9 @@ import {
 import { createThemeDefinition } from "../../../../../../packages/shared/src/theme/themesCollection";
 import type { TokensSnapshot } from "@composition/shared";
 import { resolveThemeSnapshot } from "../resolveThemeSnapshot";
-import type { NeutralPreset } from "../neutralToSkiaColors";
+import { NEUTRAL_PRESETS, type NeutralPreset } from "../neutralToSkiaColors";
 
 const TINTS = Object.keys(TINT_PRESETS) as TintPreset[];
-const TONES: NeutralPreset[] = ["neutral", "slate", "gray", "zinc", "stone"];
 const MODES = ["light", "dark"] as const;
 
 /** Gates Q1 — Phase 0 에서 고정한 hex 표본 20 (실재 브랜드색 10 + 극단 10). 바꾸지 않는다. */
@@ -98,11 +97,11 @@ describe("ADR-290 — 대비 함수 (WCAG 2 참조쌍)", () => {
   });
 });
 
-describe("ADR-290 역할 둘 · ADR-302 생성 사다리 — 프리셋 10 × Tone 5 × 모드 2", () => {
+describe("ADR-290 역할 둘 · ADR-302 생성 사다리 — 모든 Accent × Tone × Light·Dark", () => {
   it("accent-fill 위 흰 글자 4.5 · accent 면 3 · accent-content 글자 4.5 — 위반 0 · 대비 경고 0", () => {
     const out: string[] = [];
     for (const tint of TINTS)
-      for (const tone of TONES) {
+      for (const tone of NEUTRAL_PRESETS) {
         const s = snapshot(tint, tone);
         out.push(...s.warnings.map((w) => `${tint}/${tone}: ${w}`));
         for (const mode of MODES)

@@ -262,6 +262,9 @@ function namedHueEntries(): Record<string, ColorAliasEntry> {
 export const COLOR_ALIASES: Readonly<Record<string, ColorAliasEntry>> = {
   // ── 배경 층 (tone) — S2 createTheme backgroundColor (spectrum-theme.ts:808 ~ :812) ──
   base: tone(25, 25, { oracle: "background-base-color" }),
+  "page-background": tone(25, 25, {
+    source: "Composition 사이트 페이지 바탕 — 기본값은 base와 같은 Tone 25",
+  }),
   "layer-1": tone(50, 50, { oracle: "background-layer-1-color" }),
   "layer-2": tone(25, 75, { oracle: "background-layer-2-color" }),
   pasteboard: tone(100, 25, { oracle: "background-pasteboard-color" }),

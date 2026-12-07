@@ -18,7 +18,7 @@
   align-items: center;
 
   /* Default variant */
-  background: var(--container-bg, var(--bg));
+  background: var(--container-bg, var(--page-background, var(--bg)));
   color: var(--fg-muted);
   border: none;
 
@@ -32,16 +32,16 @@
 }
 
 .react-aria-Breadcrumb:where([data-variant="default"]) {
-  background: var(--container-bg, var(--bg));
+  background: var(--container-bg, var(--page-background, var(--bg)));
   color: var(--fg-muted);
 }
 
 .react-aria-Breadcrumb:where([data-variant="default"][data-hovered]) {
-  background: var(--container-bg, var(--bg));
+  background: var(--container-bg, var(--page-background, var(--bg)));
 }
 
 .react-aria-Breadcrumb:where([data-variant="default"][data-pressed]) {
-  background: var(--container-bg, var(--bg));
+  background: var(--container-bg, var(--page-background, var(--bg)));
 }
 
 .react-aria-Breadcrumb:where([data-variant="default"][data-disabled]) {

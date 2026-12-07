@@ -13,6 +13,7 @@ import {
   CATALOG_FORMAT,
   CATALOG_SCHEMA_VERSION,
   LIBRARY_CONTRACT_VERSION,
+  NEUTRAL_PRESETS,
   type CatalogDocument,
   type CatalogEntry,
   type RichText,
@@ -351,7 +352,7 @@ const presetValues = {
     "purple",
     "pink",
   ]),
-  neutral: new Set(["slate", "gray", "zinc", "neutral", "stone"]),
+  neutral: new Set(NEUTRAL_PRESETS),
   radius: new Set(["none", "sm", "md", "lg", "xl"]),
   darkMode: new Set(["light", "dark", "system"]),
 } as const;

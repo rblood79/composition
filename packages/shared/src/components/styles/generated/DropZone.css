@@ -17,7 +17,7 @@
   align-items: center;
 
   /* Default variant */
-  background: var(--container-bg, var(--bg));
+  background: var(--container-bg, var(--page-background, var(--bg)));
   color: var(--fg-muted);
   border: var(--border-width-thick) dashed var(--border);
 
@@ -31,7 +31,7 @@
 }
 
 .react-aria-DropZone:where([data-variant="default"]) {
-  background: var(--container-bg, var(--bg));
+  background: var(--container-bg, var(--page-background, var(--bg)));
   color: var(--fg-muted);
   border-color: var(--border);
 }

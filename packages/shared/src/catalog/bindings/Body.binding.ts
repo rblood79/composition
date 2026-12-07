@@ -8,7 +8,7 @@ import {
  * Body — 페이지 루트 컨테이너 leaf (`<body>` → generic `<div>`).
  *
  * **ADR-912 container shell 3 catalog 등록 (Body/Section/Nav, 2026-06-04)**:
- *   Canvas 시각은 rule(`COMPONENT_RULES_TABLE.body`, fill `{color.base}`) 의 generic box 다 —
+ *   Canvas 시각은 rule(`COMPONENT_RULES_TABLE.body`, fill `{color.page-background}`) 의 generic box 다 —
  *   자식이 있으면 배경(box)만 그린다.
  *
  * **DOM contract (2026-09-18)**: INTERNAL_RENDERERS 미등록 → domBinding.tsx `ruleDom` 의 generic
@@ -20,7 +20,7 @@ import {
  *     Preview/Publish의 nested body div와 실제 document.body 동기화가 같은 class resolver를 쓴다.
  * D2: children(페이지 콘텐츠) + 자손에 내려주는 prop (ADR-281 — `inheritedProps.ts`: v3 Provider 의
  *     `isDisabled` · `isReadOnly` · `isRequired` · S2 Provider 의 `colorScheme` — 넷 다 규칙의 Do 가 쓰는 운반 값 (`editorHidden`, 2026-11-11), `locale` 은 사이트 언어 (ADR-286, compositionRoot 가 넣는다)).
- * D3: 시각(배경 `{color.base}`)은 theme rule(COMPONENT_RULES_TABLE.body).
+ * D3: 시각(배경 `{color.page-background}`)은 theme rule(COMPONENT_RULES_TABLE.body).
  */
 export const bodyBinding: PrimitiveBinding = {
   source: {

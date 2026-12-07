@@ -1,5 +1,5 @@
 /**
- * ADR-302 G3 — 규칙 유지. tint 10 × Tone 5 (= 50 preset) + 사용자 hex 7, light · dark 모두에서 Spectrum Hub 의
+ * ADR-302 G3 — 규칙 유지. tint 10 × Tone 9 (= 90 preset) + 사용자 hex 7, light · dark 모두에서 Spectrum Hub 의
  * 대비 · 층 규칙이 지켜진다. 값 일치 (G1) 와 따로 잰다 — 「Spectrum 과 같다」 로 통과시키지 않는다.
  *
  *   (a) resolver 경고 — 생성 사다리 대기 · 수리 뒤 대비 미달 0
@@ -17,6 +17,7 @@
  */
 import { beforeAll, describe, expect, it } from "vitest";
 import { COLOR_ALIASES } from "@composition/rendering";
+import { NEUTRAL_PRESETS, type NeutralPreset } from "../document/types";
 import { createThemeDefinition } from "../../theme/themesCollection";
 import { contrastRatio, relativeLuminance } from "../runtime/accentContrast";
 import { DEFAULT_BASE_TYPOGRAPHY } from "../runtime/fontDefaults";
@@ -26,7 +27,6 @@ import { TINT_PRESETS } from "../runtime/tintToSkiaColors";
 import { rulePaintPairs } from "./adr302RulePairs";
 
 const MODES = ["light", "dark"] as const;
-const TONES = ["neutral", "slate", "gray", "zinc", "stone"] as const;
 /** 사용자 hex 7 — 밝은 노랑 · 주황 · 초록 · 거의 검정 · 회색 · 보라 · 청록 (명도 · 채도 극단 포함). */
 const HEX_SAMPLES = [
   "#ffd400",
@@ -38,7 +38,14 @@ const HEX_SAMPLES = [
   "#00bcd4",
 ];
 
-const LAYERS = ["base", "layer-1", "layer-2", "elevated", "pasteboard"];
+const LAYERS = [
+  "page-background",
+  "base",
+  "layer-1",
+  "layer-2",
+  "elevated",
+  "pasteboard",
+];
 const TEXT_ROLES = [
   "neutral",
   "neutral-subdued",
@@ -81,18 +88,22 @@ const DEFAULT_PRESET_RULE_DEBT = [
 interface Preset {
   name: string;
   tint: string;
-  neutral: string;
+  neutral: NeutralPreset;
   accentHex?: string;
 }
 
 const PRESETS: Preset[] = [
   ...Object.keys(TINT_PRESETS).flatMap((tint) =>
-    TONES.map((neutral) => ({ name: `${tint}/${neutral}`, tint, neutral })),
+    NEUTRAL_PRESETS.map((neutral) => ({
+      name: `${tint}/${neutral}`,
+      tint,
+      neutral,
+    })),
   ),
   ...HEX_SAMPLES.map((hex) => ({
     name: hex,
     tint: "blue",
-    neutral: "neutral",
+    neutral: "neutral" as const,
     accentHex: hex,
   })),
 ];
@@ -127,9 +138,9 @@ beforeAll(async () => {
 const ratio = (a: string | undefined, b: string | undefined) =>
   a && b ? contrastRatio(a, b) : Number.NaN;
 
-describe("ADR-302 G3 — Hub 규칙 (50 preset + hex 7 × 2 mode)", () => {
+describe("ADR-302 G3 — Hub 규칙 (90 preset + hex 7 × 2 mode)", () => {
   it("(a) 생성 사다리 대기 · 수리 뒤 대비 미달 경고 0", () => {
-    expect(snapshots).toHaveLength(57);
+    expect(snapshots).toHaveLength(97);
     const out = snapshots.flatMap(({ preset, s }) =>
       s.warnings.map((w) => `${preset.name}: ${w}`),
     );
@@ -144,7 +155,7 @@ describe("ADR-302 G3 — Hub 규칙 (50 preset + hex 7 × 2 mode)", () => {
           if (!(ratio(c[role], c[layer]) >= 4.5))
             out.push(`${mode} ${role} on ${layer}`);
       for (const role of ACTIVE_SURFACES)
-        for (const layer of ["base", "layer-1", "layer-2"])
+        for (const layer of ["page-background", "base", "layer-1", "layer-2"])
           if (!(ratio(c[role], c[layer]) >= 3))
             out.push(`${mode} ${role} on ${layer}`);
       for (const face of ["selection-accent", "selection-accent-hover"])
@@ -216,6 +227,27 @@ describe("ADR-302 G3 — Hub 규칙 (50 preset + hex 7 × 2 mode)", () => {
         out.push(`${preset.name} dark`);
     }
     expect(out).toEqual([]);
+  });
+
+  it("Light 페이지에 모든 Tone을 적용하고 카드·팝오버는 흰색을 유지한다", () => {
+    const pageColors = {
+      neutral: "#ffffff",
+      slate: "#f4f9ff",
+      gray: "#f6f8fd",
+      zinc: "#f8f8fb",
+      stone: "#faf8f6",
+      mauve: "#fbf7fc",
+      olive: "#f9f9f3",
+      mist: "#f5f9fb",
+      taupe: "#fcf7f6",
+    };
+    for (const { preset, s } of snapshots) {
+      const { light, dark } = s.colors;
+      expect(light["page-background"]).toBe(pageColors[preset.neutral]);
+      expect(light.elevated).toBe("#ffffff");
+      expect(light["layer-2"]).toBe("#ffffff");
+      expect(dark["page-background"]).toBe(dark.base);
+    }
   });
 
   it("(f) 상수가 아닌 역할은 light ≠ dark", () => {

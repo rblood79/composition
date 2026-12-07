@@ -195,7 +195,7 @@ const CustomAccentSwatch = memo(function CustomAccentSwatch({
 });
 
 // ============================================================================
-// NeutralGrid — 5색 Neutral 프리셋 스와치
+// NeutralGrid — Tone 프리셋 스와치
 // ============================================================================
 
 /** 견본 = 그 Tone 사다리의 500 단 (ADR-302 — 역할 색과 같은 생성 사다리). 로드 전은 투명. */
@@ -208,6 +208,10 @@ const NEUTRAL_LABELS: Record<NeutralPreset, string> = {
   zinc: "Zinc",
   neutral: "Neutral",
   stone: "Stone",
+  mauve: "Mauve",
+  olive: "Olive",
+  mist: "Mist",
+  taupe: "Taupe",
 };
 
 interface NeutralSwatchProps {
@@ -378,7 +382,7 @@ function ThemesContent() {
         <ThemeListSection />
 
         <PropertySection title="Colors" id="theme-colors">
-          {/* 프리셋 10 은 1·2열, 사용자 색은 행 끝 액션 칸 (28) — Font Family 옆 색 칸과 같은 자리
+          {/* 프리셋은 필드 너비에 맞춰 배치하고 사용자 색은 행 끝 액션 칸 (28) — Font Family 옆 색 칸과 같은 자리
               (2026-11-10 사용자 지적: 처음엔 격자 11번째 칸이었다) */}
           <div className="fieldset-row theme-accent-row" data-wide="true">
             <fieldset className="properties-aria">
