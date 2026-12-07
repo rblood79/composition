@@ -308,12 +308,18 @@ async function probe(type) {
           s.borderTopStyle !== "none" && parseFloat(s.borderTopWidth) > 0
             ? s.borderTopColor
             : "",
+        // (S2 draws some edges as an outline in forced colors — a Slider's track.)
+        outline:
+          s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0
+            ? s.outlineColor
+            : "",
         adjust: s.forcedColorAdjust,
-        // (No visible edge left: the page's color or transparent, and no border.)
+        // (No visible edge left: the page's color or transparent, and no border or outline.)
         gone:
           (s.backgroundColor === page ||
             /rgba\(\d+, \d+, \d+, 0\)/.test(s.backgroundColor)) &&
-          !(s.borderTopStyle !== "none" && parseFloat(s.borderTopWidth) > 0),
+          !(s.borderTopStyle !== "none" && parseFloat(s.borderTopWidth) > 0) &&
+          !(s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0),
       };
     }),
   );
@@ -324,21 +330,32 @@ async function probe(type) {
   result.forcedColors = before
     .map((x, i) => ({ ...x, forced: after[i] }))
     .filter((x) => x.bg !== pageColor || x.border);
-  await p.emulateMedia({ forcedColors: "none", reducedMotion: "reduce" });
-  result.motion = await p.evaluate(
-    (sel) =>
-      [...document.querySelector(sel).querySelectorAll("*")]
-        .map((e) => getComputedStyle(e))
-        .filter(
-          (s) => s.transitionDuration !== "0s" || s.animationName !== "none",
-        )
-        .map(
-          (s) =>
-            `${s.transitionProperty}:${s.transitionDuration}|${s.animationName}`,
-        )
-        .slice(0, 5),
-    spec.root,
-  );
+  // (Transitions · animations inside the root — pseudo elements too: a Resizable Handle's pill is
+  //  its `::before`.)
+  const MOTION = (sel) =>
+    [...document.querySelector(sel).querySelectorAll("*")]
+      .flatMap((e) =>
+        [null, "::before", "::after"].map((pseudo) => ({
+          pseudo,
+          s: getComputedStyle(e, pseudo),
+        })),
+      )
+      .filter(
+        ({ pseudo, s }) =>
+          (pseudo === null || s.content !== "none") &&
+          (s.transitionDuration.split(",").some((d) => parseFloat(d) > 0) ||
+            s.animationName !== "none"),
+      )
+      .map(
+        ({ pseudo, s }) =>
+          `${pseudo ?? ""}${s.transitionProperty}:${s.transitionDuration}|${s.animationName}`,
+      )
+      .slice(0, 5);
+  await p.emulateMedia({ forcedColors: "none" });
+  result.motionAtRest = await p.evaluate(MOTION, spec.root);
+  await p.emulateMedia({ reducedMotion: "reduce" });
+  await p.waitForTimeout(150);
+  result.motion = await p.evaluate(MOTION, spec.root);
   await p.emulateMedia({ reducedMotion: "no-preference" });
   // (Last — a click can navigate away: a Nav link.)
   // (Keys inside: focus the first item, then arrows · Space · Enter · Escape.)

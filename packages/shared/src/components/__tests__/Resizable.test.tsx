@@ -158,6 +158,34 @@ describe("ADR-335 — Resizable without the catalog runtime", () => {
     view.unmount();
   });
 
+  it("prefers-reduced-motion changed while open reaches the Handle (the pill's transition off)", async () => {
+    // (ADR-335 Phase 1 live — read once per render, the Handle kept its transition after the
+    //  setting changed: it subscribes now.)
+    let reduce = false;
+    const listeners = new Set<() => void>();
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      get matches() {
+        return /prefers-reduced-motion: reduce/.test(query) && reduce;
+      },
+      media: query,
+      addEventListener: (_: string, listener: () => void) =>
+        listeners.add(listener),
+      removeEventListener: (_: string, listener: () => void) =>
+        listeners.delete(listener),
+    })) as never;
+    try {
+      const view = await mount(split({ handleVariant: "pill" }));
+      expect(view.separator().hasAttribute("data-reduced-motion")).toBe(false);
+      reduce = true;
+      act(() => listeners.forEach((listener) => listener()));
+      expect(view.separator().hasAttribute("data-reduced-motion")).toBe(true);
+      view.unmount();
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
   it("own className: the Group stays a flex split (the Code view's className replaces the default class)", async () => {
     const view = await mount(split({ className: "resizable-panel-group" }));
     const group = view.host.querySelector<HTMLElement>(

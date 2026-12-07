@@ -21,6 +21,7 @@
  * This chunk imports no shared component module (the Handle passes its look · drawing as props) —
  * a module imported here and by the first load is split into a chunk of its own (ADR-320 Phase 4).
  */
+import { usePrefersReducedMotion } from "../hooks/usePrefersReducedMotion";
 import {
   useLayoutEffect,
   useRef,
@@ -395,10 +396,9 @@ export function useResizableHandle(
     },
   });
   const { focusProps, isFocusVisible } = useFocusRing();
-  // (Phase 4 — the pill's transition is off for a reader who asks for less motion.)
-  const reducedMotion =
-    typeof matchMedia === "function" &&
-    matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // (Phase 4 — the pill's transition is off for a reader who asks for less motion — subscribed: a
+  //  setting changed while the page is open reaches the Handle, ADR-335 Phase 1 live.)
+  const reducedMotion = usePrefersReducedMotion();
   // (Pressed from the pointerdown on — before any move, as reui's `active:` pill · react-resizable-
   //  panels' `data-separator="active"`; the drag itself starts at the first move — `useMove`. 사용자
   //  2026-12-06. The release is the window's — a press let go off the Handle ends too — and only

@@ -7,6 +7,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [ADR-335 Phase 1 끝 — 1 묶음 (Nav · Pagination · Rating · 정적 leaf · StepList · Resizable · Timeline) 종료 조건 · 번들] - 2026-12-07
+
+### Changed
+
+- **1 묶음 일곱 가족이 RAC 모양 컴포넌트 (`components/<파일>.tsx`) 로 그려진다** (ADR-335 Phase 1). 각 가족의 빈칸 (완성도 표) 을 채웠고, 사용자 답 7(b) 대로 고대비 (forced colors) · 움직임 줄이기를 닫는 조건으로 확인했다.
+- **번들 — 묶음 합계를 사용자 결정 5 의 값 안으로**: catalog DOM runtime chunk (`delegatedDom.runtime` closure) 가 기준 (`b1fa9dbff`) 보다 +5,397 B gzip 으로 상한 (+5 KB) 을 넘었다. catalog 의 Resizable Group 은 자식이 record 라 공개 사용의 Panel 상태 · 크기 기억 코드를 쓰지 않으므로, runtime 이 그것이 없는 `ResizablePanelGroupOfRecords` 를 부른다 → +4,729 B. 초기 JS 는 Preview 198,904 B (0) · Publish 273,754 B (−1).
+  - 위치: `components/Resizable.tsx` · `catalog/runtime/delegatedDom.runtime.ts`
+
+### Fixed
+
+- **고대비에서 Slider 의 트랙 · 채움이 보인다** (기준 컴포넌트 쪽 — ADR-335 사용자 답 7(b)): S2 `upperTrack` · `filledTrack` 대로 트랙 `ButtonFace` + `ButtonText` 가는 윤곽, 채움 `Highlight` (disabled `GrayText`).
+  - **Why**: 트랙 · 채움이 바탕색뿐이라 forced colors 가 페이지 바탕 (Canvas) 으로 바꿔 사라졌다.
+  - 위치: `componentRulesTable.ts` SliderTrackBar · SliderFill (paint 트리의 `forcedColors` 가지 + `rootSelectors`) · 생성 `SliderTrackBar.css` · `SliderFill.css`
+- **Resizable pill 손잡이가 움직임 줄이기 설정 변경을 바로 따른다**: 페이지가 열린 채 OS 설정을 바꾸면 손잡이가 다시 그려질 때까지 0.3s transition 이 남았다.
+  - **Why**: `useResizableHandle` 이 설정을 렌더 때 한 번 읽고 구독하지 않았다 — 공용 `usePrefersReducedMotion` (구독) 으로.
+
 ## [ADR-335 Phase 1 진행 — Timeline 빈칸 (날짜 언어 · 빈 상태 · Code 보기 · 고대비)] - 2026-12-07
 
 ### Added

@@ -38,6 +38,12 @@
   background: var(--bg-disabled);
 }
 
+@media (forced-colors: active) {
+.react-aria-SliderTrackBar:where([data-variant="default"]) {
+  background: ButtonFace;
+}
+}
+
 .react-aria-SliderTrackBar[data-size="S"] {
   height: calc(var(--catalog-token-size-unit) * 4 / 1);
   padding: 0px 0px;
@@ -75,6 +81,20 @@
     forced-color-adjust: auto;
   }
 }
+
+
+  @media (forced-colors: active) {
+    .react-aria-SliderTrackBar {
+      outline: 0.5px solid ButtonText;
+      outline-offset: -0.5px;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .react-aria-SliderTrackBar[data-disabled] {
+      outline-color: GrayText;
+    }
+  }
 
 
 } /* @layer components */

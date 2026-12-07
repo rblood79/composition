@@ -446,7 +446,9 @@ const CALENDAR_CELL_STATE = {
   },
   cursor: { isDisabled: "not-allowed", isUnavailable: "default" },
   // S2 `Calendar.tsx:202-213` `focusRing()` — inside the day (−2), outside a selected one (+2, single).
-  outline: { isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)" },
+  outline: {
+    isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)",
+  },
   outlineOffset: {
     isFocusVisible: {
       default: "var(--focus-ring-inset-offset)",
@@ -489,7 +491,9 @@ const RANGE_CALENDAR_CELL_STATE = {
   },
   color: { isSelected: "var(--fg)", isDisabled: "var(--fg-disabled)" },
   cursor: { isDisabled: "not-allowed", isUnavailable: "default" },
-  outline: { isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)" },
+  outline: {
+    isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)",
+  },
   outlineOffset: {
     isFocusVisible: {
       default: "var(--focus-ring-inset-offset)",
@@ -1168,12 +1172,13 @@ const ACTION_GROUP_BUTTON_COMPOSITION = {
       styles: { "border-start-end-radius": "var(--action-corner)" },
     },
     ...Object.fromEntries(
-      Object.entries({ ...FIELD_BUTTON_CORNERS, XS: controlRadiusVar("XS") }).map(
-        ([size, corner]) => [
-          `&[data-size="${size}"]`,
-          { styles: { "--action-corner": corner } },
-        ],
-      ),
+      Object.entries({
+        ...FIELD_BUTTON_CORNERS,
+        XS: controlRadiusVar("XS"),
+      }).map(([size, corner]) => [
+        `&[data-size="${size}"]`,
+        { styles: { "--action-corner": corner } },
+      ]),
     ),
   },
 };
@@ -1197,7 +1202,8 @@ const ACTION_BUTTON_SIZES = Object.fromEntries(
     {
       ...rule,
       minWidth: rule.minHeight,
-      borderRadius: size === "XS" ? controlRadiusToken("XS") : rule.borderRadius,
+      borderRadius:
+        size === "XS" ? controlRadiusToken("XS") : rule.borderRadius,
       borderWidth: 0,
       paddingY: rule.paddingY + 1,
     },
@@ -4061,18 +4067,36 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             compact: {
               nested: [
                 { selector: '&[data-size="XS"]', styles: { gap: "6px" } },
-                { selector: '&[data-size="S"]', styles: { gap: "var(--spacing-sm)" } },
-                { selector: '&[data-size="M"]', styles: { gap: "var(--spacing-md)" } },
-                { selector: '&[data-size="L"]', styles: { gap: "var(--spacing-lg)" } },
+                {
+                  selector: '&[data-size="S"]',
+                  styles: { gap: "var(--spacing-sm)" },
+                },
+                {
+                  selector: '&[data-size="M"]',
+                  styles: { gap: "var(--spacing-md)" },
+                },
+                {
+                  selector: '&[data-size="L"]',
+                  styles: { gap: "var(--spacing-lg)" },
+                },
                 { selector: '&[data-size="XL"]', styles: { gap: "20px" } },
               ],
             },
             spacious: {
               nested: [
-                { selector: '&[data-size="XS"]', styles: { gap: "var(--spacing-md)" } },
-                { selector: '&[data-size="S"]', styles: { gap: "var(--spacing-lg)" } },
+                {
+                  selector: '&[data-size="XS"]',
+                  styles: { gap: "var(--spacing-md)" },
+                },
+                {
+                  selector: '&[data-size="S"]',
+                  styles: { gap: "var(--spacing-lg)" },
+                },
                 { selector: '&[data-size="M"]', styles: { gap: "20px" } },
-                { selector: '&[data-size="L"]', styles: { gap: "var(--spacing-xl)" } },
+                {
+                  selector: '&[data-size="L"]',
+                  styles: { gap: "var(--spacing-xl)" },
+                },
                 { selector: '&[data-size="XL"]', styles: { gap: "28px" } },
               ],
             },
@@ -4913,7 +4937,9 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     //   `color_swatch`, values `colorHandle.ts`.
     partStateStyles: {
       "& .react-aria-ColorSwatchPickerItem%": {
-        outline: { isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)" },
+        outline: {
+          isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)",
+        },
         outlineOffset: { isFocusVisible: "var(--focus-ring-offset)" },
       },
     },
@@ -7167,7 +7193,9 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       '& .react-aria-Button[slot="drag"]%': {
         // (S2 `dnd-utils.tsx` `dragButton` `borderRadius: 'sm'`.)
         borderRadius: { isFocusVisible: "var(--radius-sm)" },
-        outline: { isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)" },
+        outline: {
+          isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)",
+        },
       },
     },
     defaultVariant: "default",
@@ -7225,7 +7253,9 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       //   ListBoxItem, read by both consumers.
       stateStyles: {
         // (ADR-297 Phase 3g: the row's keyboard ring sits inside it — was the manual `GridList.css`)
-        outline: { isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)" },
+        outline: {
+          isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)",
+        },
         outlineOffset: { isFocusVisible: "var(--focus-ring-inset-offset)" },
         ...DISABLED_STATE,
         // (ADR-297 Phase 3b: the row's resting cursor — was the manual `GridList.css` root, which a `:where` state
@@ -12373,6 +12403,9 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           backgroundColor: {
             default: "{color.neutral-subdued}",
             isDisabled: "{color.disabled}",
+            // (ADR-335 Phase 1 — S2 `filledTrack`: forced colors fill it with the selection color,
+            //  GrayText disabled.)
+            forcedColors: { default: "Highlight", isDisabled: "GrayText" },
           },
           color: {
             default: "{color.neutral}",
@@ -12384,6 +12417,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           backgroundColor: {
             default: "{color.accent-content}",
             isDisabled: "{color.disabled}",
+            forcedColors: { default: "Highlight", isDisabled: "GrayText" },
           },
           color: {
             default: "{color.neutral}",
@@ -12414,6 +12448,19 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       element: "div",
       stateStyles: {
         ...FOCUS_RING_STATE,
+      },
+      // (S2 `filledTrack`'s hairline edge in forced colors — ButtonText, GrayText disabled.)
+      composition: {
+        delegation: [],
+        rootSelectors: {
+          "&": {
+            forcedColors: {
+              outline: "0.5px solid ButtonText",
+              "outline-offset": "-0.5px",
+            },
+          },
+          "&[data-disabled]": { forcedColors: { "outline-color": "GrayText" } },
+        },
       },
     },
   },
@@ -12578,6 +12625,9 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           backgroundColor: {
             default: "{color.neutral-outline}",
             isDisabled: "{color.disabled}",
+            // (ADR-335 Phase 1 — S2 `upperTrack`: forced colors turned the bar into the page's Canvas;
+            //  ButtonFace with a hairline ButtonText edge, GrayText disabled.)
+            forcedColors: "ButtonFace",
           },
           color: {
             default: "{color.neutral}",
@@ -12617,6 +12667,15 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       },
       composition: {
         delegation: [],
+        rootSelectors: {
+          "&": {
+            forcedColors: {
+              outline: "0.5px solid ButtonText",
+              "outline-offset": "-0.5px",
+            },
+          },
+          "&[data-disabled]": { forcedColors: { "outline-color": "GrayText" } },
+        },
       },
     },
   },
@@ -13982,7 +14041,10 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           isDropTarget: "var(--focus-ring-width) solid var(--focus-ring)",
         },
         // S2 `TableView.tsx:282` `focusRing()` — the table's ring is outside (+2).
-        outlineOffset: { isFocusVisible: "var(--focus-ring-offset)", isDropTarget: "-1px" },
+        outlineOffset: {
+          isFocusVisible: "var(--focus-ring-offset)",
+          isDropTarget: "-1px",
+        },
       },
       // ADR-317 Phase 5 — a 「Striped rows」 Table (`data-striped` — every second data row in the
       //   order shown, `catalogStripedRows`): before the row's states below, so its hover · press ·
@@ -14010,7 +14072,10 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           isDropTarget: "var(--focus-ring-width) solid var(--focus-ring)",
         },
         outlineOffset: {
-          isFocusVisible: { default: "var(--focus-ring-inset-offset)", isSelected: "-4px" },
+          isFocusVisible: {
+            default: "var(--focus-ring-inset-offset)",
+            isSelected: "-4px",
+          },
         },
       },
       // (A Gantt's rows hovered · pressed — see-through: `GANTT_ROW_STATE`. The Canvas draws neither
@@ -14056,21 +14121,29 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         visibility: { default: "visible" },
       },
       "& .react-aria-Cell%": {
-        outline: { isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)" },
+        outline: {
+          isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)",
+        },
         outlineOffset: { isFocusVisible: "var(--focus-ring-inset-offset)" },
       },
       "& .react-aria-Column%": {
-        outline: { isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)" },
+        outline: {
+          isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)",
+        },
         outlineOffset: { isFocusVisible: "var(--focus-ring-inset-offset)" },
       },
       '& .react-aria-Row [slot="drag"]%': {
         // (S2 `dnd-utils.tsx` `dragButton` `borderRadius: 'sm'`.)
         borderRadius: { isFocusVisible: "var(--radius-sm)" },
-        outline: { isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)" },
+        outline: {
+          isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)",
+        },
       },
       "&[data-node-table] .react-aria-Cell[data-drag-cell] > .catalog-drag-handle%":
         {
-          outline: { isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)" },
+          outline: {
+            isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)",
+          },
         },
       "& .react-aria-ColumnResizer%": {
         display: { isFocusVisible: "block" },
@@ -14630,7 +14703,9 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         "--tag-color": { isSelected: "var(--fg)" },
         "--tag-text": { isSelected: "var(--bg)" },
         "--tag-border": { isSelected: "var(--fg)" },
-        outline: { isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)" },
+        outline: {
+          isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)",
+        },
         outlineOffset: { isFocusVisible: "var(--focus-ring-offset)" },
         // S2 `TagGroup.tsx:599` — the tag presses (the manual sheet's `scale: 0.96` was the Builder
         //   widgets' — ADR-305 moved it to the Builder copy; a catalog tag turns it off).
@@ -14641,7 +14716,9 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         color: { isSelected: "inherit" },
       },
       "& .react-aria-Tag .tag-remove-btn%": {
-        outline: { isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)" },
+        outline: {
+          isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)",
+        },
         outlineOffset: { isFocusVisible: "-1px" },
         // S2 ClearButton (`ClearButton.tsx:73`) — likewise for the manual `scale: 0.9`.
         scale: { isPressed: "none" },
@@ -15859,11 +15936,15 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           },
           // (S2 `CloseButton.tsx` static color: `transparent-overlay-200` on hover · keyboard focus · press —
           //  2026-12-06, was white 10% on hover · press.)
-          "& > .toast-close-button:is([data-hovered], [data-pressed], [data-focus-visible])": {
-            styles: { background: "var(--static-white-200)" },
-          },
+          "& > .toast-close-button:is([data-hovered], [data-pressed], [data-focus-visible])":
+            {
+              styles: { background: "var(--static-white-200)" },
+            },
           "& > .toast-close-button[data-focus-visible]": {
-            styles: { outline: "var(--focus-ring-width) solid white", "outline-offset": "var(--focus-ring-offset)" },
+            styles: {
+              outline: "var(--focus-ring-width) solid white",
+              "outline-offset": "var(--focus-ring-offset)",
+            },
           },
         },
       },
@@ -16282,7 +16363,9 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     //   글자에서 옛 순서 그대로 (forced-colors 의 선택 · focus 가 마지막).
     partStateStyles: {
       "&%": {
-        outline: { isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)" },
+        outline: {
+          isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)",
+        },
         // S2 `TreeView.tsx:194-195` `focusRing()` then `outlineOffset: -2` — inside, visible in an
         //   overflow-hidden container.
         outlineOffset: { isFocusVisible: "var(--focus-ring-inset-offset)" },
@@ -16311,7 +16394,10 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           isDropTarget: "var(--focus-ring-width) solid var(--focus-ring)",
         },
         outlineOffset: {
-          isFocusVisible: { default: "var(--focus-ring-inset-offset)", isSelected: "-4px" },
+          isFocusVisible: {
+            default: "var(--focus-ring-inset-offset)",
+            isSelected: "-4px",
+          },
         },
         outlineColor: { forcedColors: { isFocusVisible: "Highlight" } },
       },
@@ -16331,7 +16417,9 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         },
       '& .react-aria-TreeItem [slot="drag"]%': {
         borderRadius: { isFocusVisible: "var(--radius-xs)" },
-        outline: { isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)" },
+        outline: {
+          isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)",
+        },
       },
       // (선택이 이어진 항목끼리 모서리를 붙인다)
       "& .react-aria-TreeItem%:has(+ [data-selected])": {
@@ -16594,7 +16682,9 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     partStateStyles: {
       // S2 `tree` focus ring (`outlineOffset: -2`).
       "&%": {
-        outline: { isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)" },
+        outline: {
+          isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)",
+        },
         outlineOffset: { isFocusVisible: "var(--focus-ring-inset-offset)" },
       },
     },
@@ -16730,7 +16820,9 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       // S2 `treeCellGrid` bold current row · `treeRowFocusRing` (2, offset −2).
       stateStyles: {
         fontWeight: { isCurrent: "700" },
-        outline: { isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)" },
+        outline: {
+          isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)",
+        },
         outlineOffset: { isFocusVisible: "var(--focus-ring-inset-offset)" },
         // S2 `SideNav.tsx:365` — the row presses, its link's press too (`partStateStyles`).
         ...PRESS_STATE,

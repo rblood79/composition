@@ -33,6 +33,18 @@
   background: var(--bg-disabled);
 }
 
+@media (forced-colors: active) {
+.react-aria-SliderFill:where([data-variant="default"]) {
+  background: Highlight;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-SliderFill:where([data-variant="default"][data-disabled]) {
+  background: GrayText;
+}
+}
+
 .react-aria-SliderFill:where([data-variant="emphasized"]) {
   background: var(--accent-content);
   color: var(--fg);
@@ -40,6 +52,18 @@
 
 .react-aria-SliderFill:where([data-variant="emphasized"][data-disabled]) {
   background: var(--bg-disabled);
+}
+
+@media (forced-colors: active) {
+.react-aria-SliderFill:where([data-variant="emphasized"]) {
+  background: Highlight;
+}
+}
+
+@media (forced-colors: active) {
+.react-aria-SliderFill:where([data-variant="emphasized"][data-disabled]) {
+  background: GrayText;
+}
 }
 
 .react-aria-SliderFill[data-size="S"] {
@@ -75,11 +99,28 @@
   outline-offset: var(--focus-ring-offset);
 }
 
+/* ── Tier 2: Composite Delegation ── */
+
+
 @media (forced-colors: active) {
   .react-aria-SliderFill {
     forced-color-adjust: auto;
   }
 }
+
+
+  @media (forced-colors: active) {
+    .react-aria-SliderFill {
+      outline: 0.5px solid ButtonText;
+      outline-offset: -0.5px;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .react-aria-SliderFill[data-disabled] {
+      outline-color: GrayText;
+    }
+  }
 
 
 } /* @layer components */

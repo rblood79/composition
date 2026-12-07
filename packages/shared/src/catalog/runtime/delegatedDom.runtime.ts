@@ -18,7 +18,7 @@ import {
   ResizableHandle,
   ResizableIndexContext,
   ResizablePanel,
-  ResizablePanelGroup,
+  ResizablePanelGroupOfRecords,
   ResizablePanelsStateContext,
   type ResizablePanelsState,
 } from "../../components/Resizable";
@@ -4257,7 +4257,7 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
   resizablepanelgroup: {
     render: (input) =>
       createElement(
-        ResizablePanelGroup,
+        ResizablePanelGroupOfRecords,
         {
           ...marker(input),
           ...chrome(input, "ResizablePanelGroup"),

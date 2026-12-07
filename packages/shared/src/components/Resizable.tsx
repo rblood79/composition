@@ -333,8 +333,43 @@ function placeParts(children: ReactNode): {
   return { panels, nodes };
 }
 
-export function ResizablePanelGroup(
+/** A Group's children and, for its own Panels, the state they share. */
+interface GroupParts {
+  readonly nodes: ReactNode;
+  readonly state?: ResizablePanelsState;
+}
+
+/** The public Group's parts: its own Panels and Handles placed, their state shared. */
+function useOwnParts(
+  children: ReactNode,
+  group: Pick<
+    ResizablePanelGroupProps,
+    "orientation" | "isDisabled" | "handleVariant"
+  > & { readonly storageKey?: string },
+): GroupParts {
+  const placed = placeParts(children);
+  const state = useResizablePanelsState({ ...group, panels: placed.panels });
+  return placed.panels.length > 0
+    ? {
+        nodes: createElement(
+          ResizablePanelsStateContext.Provider,
+          { value: state },
+          placed.nodes,
+        ),
+        state,
+      }
+    : { nodes: placed.nodes };
+}
+
+/** The catalog's Group: its children are records — the runtime gives their state and places. */
+const recordParts = (children: ReactNode): GroupParts => ({ nodes: children });
+
+function useGroupElement(
   input: ResizablePanelGroupProps,
+  useParts: (
+    children: ReactNode,
+    group: Parameters<typeof useOwnParts>[1],
+  ) => GroupParts,
 ): ReactNode {
   const [props, ref] = useContextProps(
     input,
@@ -364,16 +399,12 @@ export function ResizablePanelGroup(
     values: { orientation, isDisabled: isDisabled === true },
     render,
   });
-  const placed = placeParts(renderProps.children);
-  const state = useResizablePanelsState({
+  const parts = useParts(renderProps.children, {
     orientation,
     isDisabled,
     handleVariant,
-    panels: placed.panels,
     ...(rememberSizes && rest.id ? { storageKey: rest.id } : {}),
   });
-  // (Its own Panels give it state; the catalog's records do not — it draws their layout itself.)
-  const own = placed.panels.length > 0;
   return racDomElement(
     "div",
     {
@@ -381,27 +412,38 @@ export function ResizablePanelGroup(
       className: renderProps.className,
       // (Its own Panels: the split's flex box inline — a `className` of its own replaces the default
       //  class, and with it the sheet's `display: flex` · stretch; the Code view writes one.)
-      style: own
+      style: parts.state
         ? {
             display: "flex",
             alignItems: "stretch",
-            flexDirection: state.orientation === "vertical" ? "column" : "row",
+            flexDirection: orientation === "vertical" ? "column" : "row",
             ...(renderProps.style as CSSProperties),
           }
         : renderProps.style,
-      "data-orientation": state.orientation,
+      "data-orientation": orientation,
       "data-rac": "",
       ref,
-      children: own
-        ? createElement(
-            ResizablePanelsStateContext.Provider,
-            { value: state },
-            placed.nodes,
-          )
-        : placed.nodes,
+      children: parts.nodes,
     },
     renderProps.render,
   );
+}
+
+export function ResizablePanelGroup(
+  input: ResizablePanelGroupProps,
+): ReactNode {
+  return useGroupElement(input, useOwnParts);
+}
+
+/**
+ * The Group as the catalog runtime draws it — its children are records, whose state and places the
+ * runtime gives (`ResizablePanelsStateContext` · `ResizableIndexContext`): no own-Panel state, no
+ * kept sizes (that code stays out of the runtime's chunk — ADR-335 Phase 1 bundle).
+ */
+export function ResizablePanelGroupOfRecords(
+  input: ResizablePanelGroupProps,
+): ReactNode {
+  return useGroupElement(input, recordParts);
 }
 
 export function ResizablePanel(input: ResizablePanelProps): ReactNode {
