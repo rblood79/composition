@@ -7,6 +7,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [ADR-335 Implemented — RAC 에 없어 추가한 컴포넌트 17 가족이 RAC 모양 컴포넌트 · D1 예외 규칙 경로] - 2026-12-08
+
+### Changed
+
+- **ADR-335 종결 (Phase 4 · G4)**: Timeline · Pagination · Rating · StepList · Nav · Resizable · Icon · Illustration · MeterValue · ProgressBarValue · Cascader · FilterBar · EventCalendar · FileUpload · Toast · Gantt · Chart 가 `components/<파일>.tsx` 의 RAC 모양 컴포넌트 (`<이름>Props` · `<이름>Context` · 상태 · 동작 hook · render props) 다 — 정적 검사 `adr335RacAnatomy` 의 남은 대상 0. 17 가족을 Builder 에 놓고 값을 바꿔 Canvas · Preview · Publish 에 닿는지, 키 조작은 Preview · Publish 에서 확인했다 (`apps/builder/scripts/adr335-g4-live.mjs`, page error 0).
+- D1 예외 규칙 (`.claude/rules/ssot-d1-exceptions.md`) 이 옮겨 간 예외 코드 (`components/Cascader.tsx` · `components/Chart.tsx`) 와 일정 · 공정 끌기 (`runtime/scheduleDrag.ts`) 를 고칠 때도 로드된다.
+
 ## [테마 Tone 9종과 Light 페이지 배경] - 2026-12-08
 
 ### Changed

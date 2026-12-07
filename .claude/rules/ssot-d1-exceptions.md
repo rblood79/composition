@@ -1,5 +1,5 @@
 ---
-description: 사용자 컴포넌트의 D1 (DOM · 접근성) 예외 닫힌 목록 전문 — Table 칸 범위 선택 · TokenField · Resizable · Cascader · 일정 · 공정 · Chart · StepList. 정본 ssot-hierarchy.md §1 D1 에서 분리 (2026-12-03, 상시 로드 축소)
+description: 사용자 컴포넌트의 D1 (DOM · 접근성) 예외 닫힌 목록 전문 — 정본 ssot-hierarchy.md §1 D1 의 부속
 paths:
   - "packages/shared/src/catalog/runtime/*.components.tsx"
   - "packages/shared/src/catalog/runtime/tableCellSelection.ts"
@@ -9,6 +9,9 @@ paths:
   - "packages/shared/src/catalog/runtime/eventCalendar*.ts"
   - "packages/shared/src/components/chart/**"
   - "packages/shared/src/components/StepList.tsx"
+  - "packages/shared/src/components/Cascader.tsx"
+  - "packages/shared/src/components/Chart.tsx"
+  - "packages/shared/src/catalog/runtime/scheduleDrag.ts"
   - "packages/shared/src/components/*Resizable*.tsx"
   - "**/*D1*.static.test.ts"
   - "docs/adr/**"
