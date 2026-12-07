@@ -34,7 +34,9 @@ describe("ADR-327 — the Chart plot area's D1 list", () => {
     expect(hook).not.toMatch(/setAttribute\(/);
   });
 
-  it("keys = the four arrows · Space · Enter · Escape", () => {
+  // (ADR-335 Phase 3 — Home · End added to the list, 사용자 답 7(c) 2026-12-07: the first · last
+  //  option, as RAC ListBox.)
+  it("keys = the four arrows · Home · End · Space · Enter · Escape", () => {
     expect(
       uniq(
         hook.match(/"(Arrow\w+|Home|End|Enter|Escape|PageUp|PageDown| |a|A)"/g),
@@ -45,8 +47,10 @@ describe("ADR-327 — the Chart plot area's D1 list", () => {
       '"ArrowLeft"',
       '"ArrowRight"',
       '"ArrowUp"',
+      '"End"',
       '"Enter"',
       '"Escape"',
+      '"Home"',
     ]);
     // (No select-all — Ctrl / Cmd + A is not on the list.)
     expect(hook).not.toMatch(/metaKey|ctrlKey/);

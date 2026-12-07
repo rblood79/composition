@@ -13,7 +13,7 @@
  * table generated from the installed RAC's run (`catalogRacSlotProvider`).
  */
 import { DEFAULT_SLOT } from "react-aria-components";
-import { GANTT_SLOT_NAMES } from "./ganttSlots";
+import { GANTT_SLOT_NAMES } from "../../components/ganttSlotNames";
 import {
   RAC_SLOT_PROVIDERS,
   type RacSlotProvision,

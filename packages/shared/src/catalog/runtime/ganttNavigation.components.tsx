@@ -1,18 +1,18 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { DEFAULT_SLOT } from "react-aria-components";
 import type { CatalogDomRuntime } from "./domBinding.runtime";
 import type { CatalogCompositionRoot } from "./compositionRoot";
 import { useGanttScene } from "./useGanttScene";
 import { changeGanttView } from "./ganttNavigationState";
 import { writeGanttView } from "./ganttViewChange";
 import type { TableTimelineState } from "./tableState";
-import { GANTT_SLOT_DEFAULTS, type GanttSlotStore } from "./ganttSlots";
+import type { GanttViewStore } from "./ganttSlots";
 
 /**
- * ADR-334 §5.1 — the Gantt root's controller: writes its slots' values (`ganttSlots`) from the
- * Gantt's scene. The presses and the scale's change read the scene drawn last (`latest`), so the
- * Button and Select values keep their identity across a pan · zoom and a row window move; only the
- * period heading follows the live view.
+ * ADR-334 §5.1 · ADR-335 Phase 3 — the Gantt root's controller: writes the Gantt's running view
+ * (`ganttSlots` — its scale, period name and toolbar action) from the Gantt's scene; the Gantt
+ * component fills its parts' slots from it. The presses and the scale's change read the scene drawn
+ * last (`latest`), so the action keeps its identity across a pan · zoom and a row window move; only
+ * the period name follows the live view.
  */
 export default function GanttSlotsController({
   root,
@@ -24,7 +24,7 @@ export default function GanttSlotsController({
   /** The Gantt's Table record (its timeline source). */
   owner: string;
   runtime: CatalogDomRuntime;
-  store: GanttSlotStore;
+  store: GanttViewStore;
 }) {
   const live = useGanttScene(root, owner, runtime, true, "none");
   const recorded = useGanttScene(root, owner, runtime, false, "none");
@@ -33,7 +33,7 @@ export default function GanttSlotsController({
   useLayoutEffect(() => {
     latest.current = live ?? recorded;
   });
-  const action = useMemo(() => {
+  const onAction = useMemo(() => {
     if (!tables) return undefined;
     return (key: unknown) => {
       const now = latest.current;
@@ -43,49 +43,12 @@ export default function GanttSlotsController({
         );
     };
   }, [tables, root, runtime, owner]);
-  const button = useMemo(
-    () =>
-      action
-        ? {
-            slots: {
-              [DEFAULT_SLOT]: {},
-              today: { onPress: () => action("today") },
-              previous: { onPress: () => action("prev") },
-              next: { onPress: () => action("next") },
-              zoomOut: { onPress: () => action("minus") },
-              zoomIn: { onPress: () => action("plus") },
-              // (Its DialogTrigger opens the add-task dialog — no press of its own.)
-              addTask: {},
-            },
-          }
-        : GANTT_SLOT_DEFAULTS.button,
-    [action],
-  );
   const scale = recorded?.scale;
-  const select = useMemo(
-    () =>
-      action && scale
-        ? {
-            slots: {
-              [DEFAULT_SLOT]: {},
-              scale: { value: scale, onChange: action },
-            },
-          }
-        : GANTT_SLOT_DEFAULTS.select,
-    [action, scale],
-  );
-  const period = live?.periodLabel;
-  const heading = useMemo(
-    () =>
-      period === undefined
-        ? GANTT_SLOT_DEFAULTS.heading
-        : { slots: { [DEFAULT_SLOT]: {}, title: { children: period } } },
-    [period],
-  );
+  const periodLabel = live?.periodLabel;
   useLayoutEffect(() => {
-    store.set({ button, heading, select });
-  }, [store, button, heading, select]);
-  useLayoutEffect(() => () => store.set(GANTT_SLOT_DEFAULTS), [store]);
+    store.set({ scale, periodLabel, onAction });
+  }, [store, scale, periodLabel, onAction]);
+  useLayoutEffect(() => () => store.set(null), [store]);
   return null;
 }
 

@@ -4,7 +4,8 @@ import { catalogForwardHandlers } from "./stateFrames.runtime";
 import { lazy, Suspense } from "react";
 import { timelineOwner } from "../resolution/tableTimelineSource";
 import { ganttAddTaskTrigger, ganttAxisPart } from "../resolution/ganttGroup";
-import { CatalogGanttSlots, ganttSlotStore } from "./ganttSlots";
+import { ganttViewStore } from "./ganttSlots";
+import { Gantt, type GanttProps } from "../../components/Gantt";
 import { catalogS2RacProps } from "../bindings/s2RacProps";
 import {
   CatalogCascaderCrumbText,
@@ -777,6 +778,8 @@ type DomBinding = (
   style: CSSProperties,
   children: ReactElement[],
   context: CatalogDomContext,
+  /** The composition root drawing it (a Gantt's view store is the root's). */
+  root?: CatalogCompositionRoot,
 ) => ReactElement;
 
 export const textBindings = new Set([
@@ -1521,6 +1524,26 @@ function withTokenRefs<T extends object>(copy: T, source: object): T {
 
 const bindings: Readonly<Record<string, DomBinding>> = {
   composite: element("div"),
+  // ADR-335 Phase 3 — a Gantt: the RAC-shaped `components/Gantt.tsx` (its parts' slots from the view
+  //  the controller writes — `ganttViewStore`; empty until it loads, and outside a running Preview).
+  gantt: (node, style, children, _context, root) =>
+    createElement(
+      Gantt,
+      {
+        key: node.id,
+        "data-catalog-id": node.id,
+        slot: catalogDomSlot(node),
+        // (Its written style only — the rule's box is the generated sheet's `.react-aria-Gantt`, as
+        //  for a type drawn by its rule, `ruleDom`.)
+        style: root ? authoredStyle(root, node) : style,
+        defaultScale: node.props.defaultScale as string | undefined,
+        isReadOnly: node.props.isReadOnly === true,
+        size: typeof node.props.size === "string" ? node.props.size : undefined,
+        handleVariant: node.props.handleVariant === "pill" ? "pill" : "line",
+        ...(root ? { viewSource: ganttViewStore(root, node.id) } : {}),
+      } as GanttProps,
+      ...children,
+    ),
   // Frame is a neutral layout container: no ARIA role (ADR-130). Its element is its `elementType`
   // (사용자 결정 2026-11-24 — `section` · `nav` …, a `div` by default).
   // (A frame set as `main` is the page's main — it tells the page body, which steps back: ADR-316.)
@@ -4399,10 +4422,6 @@ function ruleDom(
     // (S2 InlineAlert `fillStyle` — the generated `[data-fill-style]` blocks.)
     if (typeof node.props.fillStyle === "string")
       dataAttrs["data-fill-style"] = String(node.props.fillStyle);
-    // (2026-12-06 — a Gantt's list boundary handle, Line · Pill: its rule's `rootSelectors`.)
-    if (type === "Gantt")
-      dataAttrs["data-handle-variant"] =
-        node.props.handleVariant === "pill" ? "pill" : "line";
     // S2 `Image` (2026-11-18 — every Image, not only a Card preview's): a box around its `img`. Outside
     // an S2 Card's preview the box carries the placeholder — the Image rule's rest paint, S2 wrapper
     // `gray-100`, the Canvas box's; the rule has no generated sheet, so it goes inline under an
@@ -4843,6 +4862,14 @@ function ruleDom(
       ...(lower === "tag" || lower === "gridlistitem"
         ? { textValue: itemTextChildren(root, node) }
         : {}),
+      // (ADR-335 Phase 3 — a Gantt row header cell's text for RAC's collection: a row's name is its
+      //  row header cells' (`TableCollection.getTextValue`). A drag's drop target is said by it —
+      //  「Insert after Planning」 — the keyboard row move said 「Insert after 」 before: the cell's
+      //  children are its tree row part. Only the Gantt's: on another Table a cell's text would also
+      //  turn on RAC's type-to-select, which the editing grid's typing does not expect.)
+      ...(lower === "cell" && typeof node.props.catalogGanttTreeRow === "string"
+        ? { textValue: cellText(root, node) }
+        : {}),
       ...(usesButtonBaseUtility(type)
         ? { className: `react-aria-${type} button-base` }
         : {}),
@@ -5045,6 +5072,26 @@ function hasSelectionMark(
     (id) => root.domInputs.get(id),
     root.typeOf,
   );
+}
+
+/** A Table cell's texts, through its frames and parts (a Gantt row header's task name). */
+function cellText(
+  root: CatalogCompositionRoot,
+  cell: CatalogConsumerNode,
+): string {
+  const texts: string[] = [];
+  const walk = (node: CatalogConsumerNode | undefined, depth: number) => {
+    if (!node || depth > 6) return;
+    // (A cell's own text — a Gantt row header's task name, drawn inside its tree row part.)
+    if (catalogTypeName(root, node) === "Text" || depth === 0) {
+      const text = node.props.children;
+      if (typeof text === "string" && text.trim()) texts.push(text.trim());
+      if (depth > 0) return;
+    }
+    for (const id of node.children) walk(root.domInputs.get(id), depth + 1);
+  };
+  walk(cell, 0);
+  return texts.join(" ");
 }
 
 /** An item's text: its Text children's without a slot name (a Tag's · GridListItem's label). */
@@ -6497,8 +6544,9 @@ export function renderNode(
   const pickerSpinner = catalogPickerSpinner(pickerType, partParent?.props);
   if (pickerSpinner)
     children.splice(Math.max(children.length - 1, 0), 0, pickerSpinner);
-  // ADR-334 §5.1 — a Gantt root gives its parts (not its Table) its RAC contexts by slot, and its
-  // add-task DialogTrigger its dialog (332's part control).
+  // ADR-334 §5.1 · ADR-335 Phase 3 — a Gantt root: the Gantt component (`bindings.gantt`) gives its
+  // parts their RAC contexts by slot from its running view; here its parts (not its Table) take the
+  // add-task DialogTrigger's dialog (332's part control) and the controller writes the view.
   if (node.ruleId === "Gantt" && context.runtime) {
     const get = (id: string) => root.domInputs.get(id);
     const axis = ganttAxisPart(
@@ -6508,10 +6556,7 @@ export function renderNode(
     );
     const part = axis?.part;
     const table = axis?.table;
-    // (Its parts keep their wrapper while the Gantt has no time axis — a Column made a Text one —
-    //  so they keep their elements; only the controller needs the Table.)
     const runtime = context.runtime;
-    const store = ganttSlotStore(root, node.id);
     const partContext: CatalogDomContext = {
       ...context,
       controlPart: (record, element) =>
@@ -6531,7 +6576,7 @@ export function renderNode(
             )
           : context.controlPart?.(record, element),
     };
-    // (Its Table — the time axis' owner, or the Table of a Gantt without one — stays outside.)
+    // (Its Table — the time axis' owner, or the Table of a Gantt without one — stays as it is.)
     const tablePart =
       part ??
       node.children.find(
@@ -6541,12 +6586,9 @@ export function renderNode(
       );
     for (const [index, element] of children.entries()) {
       if ((element.props as { id?: unknown }).id === tablePart) continue;
-      children[index] = createElement(
-        CatalogGanttSlots,
-        { key: element.key, store },
-        cloneElement(element as ReactElement<{ context?: unknown }>, {
-          context: partContext,
-        }),
+      children[index] = cloneElement(
+        element as ReactElement<{ context?: unknown }>,
+        { context: partContext },
       );
     }
     if (table)
@@ -6558,7 +6600,7 @@ export function renderNode(
             root,
             owner: table,
             runtime,
-            store,
+            store: ganttViewStore(root, node.id),
           }),
         ),
       );
@@ -7174,6 +7216,7 @@ export function renderNode(
           sheetBox ?? (styleOverride ? { ...bound, ...styleOverride } : bound!),
           children,
           context,
+          root,
         )
       : ruleDom(root, node, children, context);
   const slot = itemSlotRole(root, node);

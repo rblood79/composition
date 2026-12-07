@@ -937,6 +937,9 @@ describe("ADR-323 G6 Gantt 시간축", () => {
     table.className = "react-aria-Table";
     table.setAttribute("role", "treegrid");
     table.setAttribute("data-gantt-body", "");
+    // (It has a pinned row — the Table says so, `domBinding` `data-pinned-rows`: the pinned feature's
+    //  `:has` rules read only a pinned Table since ADR-315 Phase 7, `d80f15016`.)
+    table.setAttribute("data-pinned-rows", "");
     table.style.cssText = "position:relative;width:800px;height:300px";
     table.style.setProperty("--gantt-axis-left", "200px");
     // (Start · End shown after the axis: the axis is 500 of the 600 after the list.)
@@ -1020,7 +1023,9 @@ describe("ADR-323 G6 Gantt 시간축", () => {
       expect(getComputedStyle(pinnedBox).backgroundColor).not.toBe(
         "rgba(0, 0, 0, 0)",
       );
-      expect(getComputedStyle(cellBox).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+      expect(getComputedStyle(cellBox).backgroundColor).toBe(
+        "rgba(0, 0, 0, 0)",
+      );
       expect(getComputedStyle(cell).backgroundColor).toBe("rgba(0, 0, 0, 0)");
       row.style.backgroundColor = "";
       table.removeAttribute("data-pinned-columns");
@@ -1083,7 +1088,9 @@ describe("ADR-323 G6 Gantt 시간축", () => {
       const layer = getComputedStyle(body, "::after");
       expect(layer.content).not.toBe("none");
       expect(layer.left).toBe("200px");
-      expect(parseFloat(layer.height)).toBe(body.getBoundingClientRect().height);
+      expect(parseFloat(layer.height)).toBe(
+        body.getBoundingClientRect().height,
+      );
       expect(getComputedStyle(body).position).toBe("relative");
       // (A pinned row over the other rows' pinned cells — `[data-pinned]` cells are z 1.)
       body.firstElementChild!.setAttribute("data-pinned-row", "top");

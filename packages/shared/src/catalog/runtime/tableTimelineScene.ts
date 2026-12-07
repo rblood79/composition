@@ -256,7 +256,14 @@ function layout(
               end: new Date(span.endAt).toISOString(),
             }
           : raw;
-      const timed = readScheduleInstant(task.start, zone)?.dateOnly === false;
+      // (A summary's span is its children's: timed when it does not fall on whole days — dates only
+      //  are said as dates, as its children's, ADR-335 Phase 3; before, its ISO span read as timed
+      //  and its name said 「12:00 AM」.)
+      const timed =
+        bar.kind === "summary"
+          ? scheduleWallOf(span.startAt, zone) % SCHEDULE_DAY_MS !== 0 ||
+            scheduleWallOf(span.endAt, zone) % SCHEDULE_DAY_MS !== 0
+          : readScheduleInstant(task.start, zone)?.dateOnly === false;
       const format = timed ? dateTime : fullDate;
       const fullStart = bar.clippedStart ? dateAxisX(axis, span.start) : bar.x;
       const fullEnd = bar.clippedEnd

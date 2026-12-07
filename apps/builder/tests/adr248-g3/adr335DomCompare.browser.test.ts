@@ -19,7 +19,7 @@ import { createRoot } from "react-dom/client";
 import bundleCss from "@composition/shared/components/styles/index.css?inline";
 import { injectPreviewBaseStyles } from "@/preview/baseStyles";
 import { renderCatalogDom } from "@/builder/catalogRuntime/domBinding";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { commands } from "vitest/browser";
 import { initEngineWasm } from "@/builder/workspace/canvas/wasm-bindings/engineWasm";
 import { createLayoutEngine } from "@/builder/workspace/canvas/wasm-bindings/layoutBridge";
@@ -53,6 +53,12 @@ import type {
   NodeId,
 } from "../../../../packages/shared/src/catalog/document/types";
 
+// (react-stately's Virtualizer reads `process.env.NODE_ENV` — a Gantt's Table is virtualized; the
+//  app's build replaces it, this browser run has no `process`. Not "test": it would lay out every
+//  row instead of the visible window, as the app does not.)
+(globalThis as { process?: unknown }).process ??= {
+  env: { NODE_ENV: "development" },
+};
 const PAGE = { width: 1440, height: 900 };
 const LOCALE = "en-US";
 const BASELINE_DIR = "tests/adr248-g3/adr335-dom";
@@ -763,6 +769,68 @@ const cascaderExpected = (key: string, before: string) =>
         'class="react-aria-Cascader mine" id="category" data-size="M"',
       )
     : before;
+// ── Gantt (Phase 3): the Gantt as the palette places it (its sample tasks — a parent with
+//    children, a milestone) — default, each scale, a later start, zoom, weekends · today off,
+//    read-only, size, the Pill handle, an authored HTML id · class, and the running Gantt (its slots'
+//    controller and its Table's timeline). ──
+const GANTT_ROOT = ".react-aria-Gantt";
+const gantt = (
+  key: string,
+  props: Record<string, unknown>,
+  running?: boolean,
+  fields?: Record<string, unknown>,
+): Fixture => ({
+  ...leaf(
+    key,
+    "Gantt",
+    { defaultDate: "2026-12-07", ...props },
+    GANTT_ROOT,
+    fields,
+  ),
+  running,
+});
+const GANTT: Fixture[] = [
+  gantt("default", {}),
+  gantt("day", { defaultScale: "day" }),
+  gantt("month", { defaultScale: "month" }),
+  gantt("year", { defaultScale: "year" }),
+  gantt("zoom", { defaultZoom: 2 }),
+  gantt("no-weekends-today", { showWeekends: false, showToday: false }),
+  gantt("read-only", { isReadOnly: true }),
+  gantt("size-s", { size: "S" }),
+  gantt("size-l", { size: "L" }),
+  gantt("pill", { handleVariant: "pill" }),
+  gantt("html-id-class", {}, false, {
+    metadata: { htmlId: "plan", className: "mine" },
+  }),
+  gantt("running", {}, true),
+  gantt("running-read-only", { isReadOnly: true }, true),
+];
+// ── Chart (Phase 3 — 사용자 결정 3: the root and its marks' listbox): a family each (cartesian bar ·
+//    line, polar pie · radar, KPI gauge, network sankey, geo map) and the selection modes none ·
+//    single · multiple, a legend toggle, an authored HTML id · class. ──
+const CHART_ROOT = ".react-aria-Chart";
+const chart = (
+  key: string,
+  props: Record<string, unknown>,
+  fields?: Record<string, unknown>,
+): Fixture => leaf(key, "Chart", props, CHART_ROOT, fields);
+const CHART: Fixture[] = [
+  chart("bar", {}),
+  chart("bar-single", { selectionMode: "single" }),
+  chart("bar-multiple", { selectionMode: "multiple" }),
+  chart("line", { chartType: "line" }),
+  chart("pie-single", { chartType: "pie", selectionMode: "single" }),
+  chart("radar", { chartType: "radar" }),
+  chart("gauge", { chartType: "gauge" }),
+  chart("sankey-multiple", { chartType: "sankey", selectionMode: "multiple" }),
+  chart("map", { chartType: "map" }),
+  chart(
+    "html-id-class",
+    {},
+    { metadata: { htmlId: "sales", className: "mine" } },
+  ),
+];
 const ICON = ".react-aria-Icon";
 const STATIC_LEAF: Fixture[] = [
   leaf("icon-default", "Icon", {}, ICON),
@@ -1206,7 +1274,8 @@ function withRacIdsInOrder(html: string): string {
   const ids = new Map<string, string>();
   // (React's own `useId` ids too — `_r_<n>_` counts every root drawn before: a family run after
   //  others gets other numbers.)
-  return html.replace(/(react-aria-)?_r_[0-9a-z]+_/g, (id) => {
+  // (And Recharts' clip-path ids — `recharts<n>-clip` counts every chart drawn before.)
+  return html.replace(/(react-aria-)?_r_[0-9a-z]+_|recharts\d+-clip/g, (id) => {
     if (!ids.has(id)) ids.set(id, `react-aria-id${ids.size}`);
     return ids.get(id)!;
   });
@@ -1267,6 +1336,11 @@ const FAMILIES: Record<
     fixtures: Fixture[];
     /** The move's allowed · required changes: (fixture, before, now) → [expected, now]. */
     change?: (key: string, before: string, now: string) => [string, string];
+    /**
+     * The clock the family draws at (only `Date` faked): a Gantt's today line sits at the time of
+     * day — unfixed, its baseline would change by the minute.
+     */
+    now?: string;
   }
 > = {
   timeline: {
@@ -1311,6 +1385,21 @@ const FAMILIES: Record<
     fixtures: CASCADER,
     change: (key, before, now) => [cascaderExpected(key, before), now],
   },
+  gantt: {
+    root: "Gantt",
+    fixtures: GANTT,
+    now: "2026-12-08T09:00:00Z",
+    // (The move's one change: outside a running Preview the Gantt gives its parts their contexts
+    //  too — empty slots — so its scale Select writes the `slot` it takes, as it did running. RAC
+    //  `Select` writes `slot` when its context has slots.)
+    // (And the completeness fill (7(c)): a summary bar's name says its span in dates only, as its
+    //  children's — before, 「Nov 23, 2026, 12:00 AM」.)
+    change: (key, before, now) => [
+      before.replaceAll(", 12:00 AM", ""),
+      key.startsWith("running") ? now : now.replace(' slot="scale"', ""),
+    ],
+  },
+  chart: { root: "Chart", fixtures: CHART },
   "file-upload": {
     root: "FileUpload",
     fixtures: FILE_UPLOAD,
@@ -1412,9 +1501,11 @@ async function domOf(fixture: Fixture, rootType: string): Promise<string> {
         ?.outerHTML ?? "<none>";
     // (A running Resizable Handle settles once its lazy separator has drawn.)
     const waiting =
-      fixture.running &&
-      next.includes("data-resizable-handle") &&
-      !next.includes('role="separator"');
+      (fixture.running &&
+        next.includes("data-resizable-handle") &&
+        !next.includes('role="separator"')) ||
+      // (A Chart settles once its lazy host has drawn — the first one waits for the chunk.)
+      next.includes("Loading chart");
     if (next === html && attempt > 4 && !waiting) break;
     html = next;
   }
@@ -1424,11 +1515,21 @@ async function domOf(fixture: Fixture, rootType: string): Promise<string> {
 }
 
 describe("ADR-335 변경 전 · 후 DOM 대조", () => {
-  for (const [family, { root, fixtures, change }] of Object.entries(FAMILIES)) {
+  for (const [family, { root, fixtures, change, now: clock }] of Object.entries(
+    FAMILIES,
+  )) {
     it(`${family} — DOM 이 변경 전과 같다 (data-rac 만 허용)`, async () => {
       const now: Record<string, string> = {};
-      for (const fixture of fixtures)
-        now[fixture.key] = await domOf(fixture, root);
+      if (clock) {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        vi.setSystemTime(new Date(clock));
+      }
+      try {
+        for (const fixture of fixtures)
+          now[fixture.key] = await domOf(fixture, root);
+      } finally {
+        if (clock) vi.useRealTimers();
+      }
       await commands.writeFile(
         `test-results/adr335-dom-${family}.json`,
         `${JSON.stringify(now, null, 1)}\n`,

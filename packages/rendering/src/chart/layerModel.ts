@@ -138,7 +138,7 @@ export const CHART_LAYER_OPEN_BASES: ReadonlySet<string> = new Set([
 
 /**
  * 이 Chart 를 그리려면 필요한 family chunk — family 종류면 그것, 레이어가 있는 직교 종류면 조립이 든 `category`.
- * 로드를 거는 곳 (Canvas `ensureChartFamily` · DOM `Chart.components`) 이 `chartFamilyOf` 대신 읽는다.
+ * 로드를 거는 곳 (Canvas `ensureChartFamily` · DOM `Chart.tsx`) 이 `chartFamilyOf` 대신 읽는다.
  */
 export function chartFamilyNeeded(props: {
   chartType?: unknown;

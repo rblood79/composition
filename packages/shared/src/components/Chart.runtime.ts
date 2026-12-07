@@ -236,11 +236,19 @@ export { renderChartScene, seriesVar } from "./chart/svgDecorations";
  * 컨테이너 실측 크기. scene 은 **실제 박스 크기** 위에 그려져야 Skia(엔진 layout 이
  * 준 w/h) 와 같은 좌표가 나온다 — 고정 viewBox 로 늘리면 텍스트만 왜곡돼 비대칭이 된다.
  */
-export function useBoxSize(ref: React.RefObject<HTMLDivElement | null>): {
-  width: number;
-  height: number;
-  borderLeft: number;
-  borderTop: number;
+/**
+ * The chart's border box, and the callback ref that gives it its element. The ref observes whatever
+ * element React attaches — a custom `render` may draw another element, or a component that swaps
+ * its own (ADR-335 Phase 3) — and the first measure is the mount's effect, as before.
+ */
+export function useBoxSize(): {
+  size: {
+    width: number;
+    height: number;
+    borderLeft: number;
+    borderTop: number;
+  };
+  ref: (node: HTMLElement | null) => void;
 } {
   const [size, setSize] = React.useState({
     width: 0,
@@ -248,31 +256,46 @@ export function useBoxSize(ref: React.RefObject<HTMLDivElement | null>): {
     borderLeft: 0,
     borderTop: 0,
   });
-
+  const watched = React.useRef<{
+    node: HTMLElement;
+    observer: ResizeObserver | null;
+  } | null>(null);
+  const measure = React.useCallback((node: HTMLElement): void => {
+    const rect = node.getBoundingClientRect();
+    setSize((prev) =>
+      prev.width === rect.width &&
+      prev.height === rect.height &&
+      prev.borderLeft === node.clientLeft &&
+      prev.borderTop === node.clientTop
+        ? prev
+        : {
+            width: rect.width,
+            height: rect.height,
+            borderLeft: node.clientLeft,
+            borderTop: node.clientTop,
+          },
+    );
+  }, []);
+  const ref = React.useCallback(
+    (node: HTMLElement | null) => {
+      if (watched.current?.node === node) return;
+      watched.current?.observer?.disconnect();
+      watched.current = null;
+      if (!node) return;
+      // (The observer's first report comes after layout — a swapped element is measured then.)
+      const observer =
+        typeof ResizeObserver === "undefined"
+          ? null
+          : new ResizeObserver(() => measure(node));
+      observer?.observe(node);
+      watched.current = { node, observer };
+    },
+    [measure],
+  );
   React.useEffect(() => {
-    const node = ref.current;
-    if (!node || typeof ResizeObserver === "undefined") return;
-    const measure = (): void => {
-      const rect = node.getBoundingClientRect();
-      setSize((prev) =>
-        prev.width === rect.width &&
-        prev.height === rect.height &&
-        prev.borderLeft === node.clientLeft &&
-        prev.borderTop === node.clientTop
-          ? prev
-          : {
-              width: rect.width,
-              height: rect.height,
-              borderLeft: node.clientLeft,
-              borderTop: node.clientTop,
-            },
-      );
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [ref]);
+    const node = watched.current?.node;
+    if (node && typeof ResizeObserver !== "undefined") measure(node);
+  }, [measure]);
 
-  return size;
+  return { size, ref };
 }

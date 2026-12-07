@@ -7,6 +7,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [ADR-335 Phase 3 끝 — Gantt · Chart 를 RAC 모양 컴포넌트로 · 끌기 낭독 · ko 기본 이름 · Chart Home · End] - 2026-12-08
+
+### Changed
+
+- **Gantt 가 RAC 모양 컴포넌트 (`components/Gantt.tsx`) 로 그려진다** (ADR-335 Phase 3): `GanttProps` · `GanttContext` · `GanttStateContext` · `useGanttState` (척도 · 기간 이름 · 툴바 동작) · `useGantt` (부품의 RAC slot) · render props. 루트가 RAC `Provider` 로 툴바 · 달력 머리줄 부품에 slot 을 준다 — 부품마다 두던 감싸개가 없어졌다. 실행 중 보기는 시간축 controller 가 store 에 쓰고 컴포넌트가 읽는다. 막대 · 끌기는 Table 시간축 열의 lazy chunk 그대로. 나가는 DOM 은 같다 (DOM 대조 13 fixture).
+  - 위치: `components/Gantt.tsx` · `components/ganttSlotNames.ts` · `catalog/runtime/domBinding.runtime.ts` (`bindings.gantt`) · `ganttSlots.ts` (`ganttViewStore`) · `ganttNavigation.components.tsx` · `racSlot.ts`
+- **Chart 가 RAC 모양 컴포넌트 (`components/Chart.tsx`) 로 그려진다** (사용자 결정 3 — 루트와 표식 선택까지): `ChartProps` · `ChartContext` · `ChartStateContext` · `useChartState` (표식 선택 · 숨긴 범례) · `useChart` (루트 이름 · 알림 줄) · render props. `components/Chart.ts` · `Chart.components.tsx` 는 지웠다 (사용자 승인 — 같은 이름의 `.tsx` 하나로). 그림 (Recharts · family host) 은 lazy 그대로, DOM 은 같다 (10 fixture).
+
+### Fixed
+
+- **Gantt 의 행 순서 키보드 끌기가 놓을 자리를 행 이름으로 말한다** (전에는 「Insert after 」 — 이름이 비었다): RAC 는 행 머리글 칸의 `textValue` 를 읽는데 칸의 자식이 부품이라 비어 있었다. Table 칸이 자기 글자를 `textValue` 로 준다.
+- **Gantt 부모 (요약) 행의 이름이 자식처럼 날짜만 말한다** (전에는 「Dec 7, 2026, 12:00 AM」).
+- **ko 사이트의 Gantt 열 머리글 · 척도 Select · Table · Chart 기본 이름이 한국어다** (작업 · 일정 · 시작 · 종료 · 「척도」 · 「표」 · 「막대 차트」 …).
+- **Chart 그림 영역에서 Home · End 가 처음 · 끝 표식으로 간다** (RAC ListBox 처럼 — Chart D1 예외의 키 목록에 더함, 사용자 결정).
+
 ## [원본의 기본 글자가 사이트 언어를 따른다 — 놓은 원본의 소유 노드 · textsOf (contract 102)] - 2026-12-07
 
 ### Fixed

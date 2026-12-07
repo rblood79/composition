@@ -21,6 +21,7 @@ import { definitionTypeName } from "../../../../../../packages/shared/src/catalo
 import {
   insertNodes,
   moveNodes,
+  setSiteSettings,
   unlockOrigin,
 } from "../../../../../../packages/shared/src/catalog/commands";
 import { nodeOwnedChildren } from "../../../../../../packages/shared/src/catalog/resolution/templateOwners";
@@ -53,10 +54,7 @@ import type {
 import type { CatalogCompositionRoot } from "../../../../../../packages/shared/src/catalog/runtime/compositionRoot";
 import type { CatalogConsumerNode } from "../../../../../../packages/shared/src/catalog/runtime/compositionRoot";
 import { openAdr280Preview } from "./support/adr280Harness";
-import {
-  GANTT_SLOT_DEFAULTS,
-  ganttSlotStore,
-} from "../../../../../../packages/shared/src/catalog/runtime/ganttSlots";
+import { ganttViewStore } from "../../../../../../packages/shared/src/catalog/runtime/ganttSlots";
 
 async function openGantt(
   count = 1,
@@ -206,6 +204,85 @@ async function openGantt(
   return { h, id, gantt: groupId, showRows, table, window, remembered };
 }
 
+// ADR-335 Phase 3 (완성도 7(c)) — a ko site: the Gantt's untouched column names and scale name and
+// the Table's default name are Korean (the origins' `localizedProps`, `CatalogTable`'s name).
+it("ko 사이트의 Gantt 열 머리글 · 척도 이름 · 표 이름은 한국어다", async () => {
+  const { h } = await openGantt(0, "authored");
+  try {
+    await h.view.findByRole("treegrid");
+    act(() => {
+      h.workspace.execute(setSiteSettings({ patch: { lang: "ko-KR" } }));
+    });
+    h.flush();
+    await waitFor(() =>
+      expect(h.view.getByRole("treegrid").getAttribute("aria-label")).toBe(
+        "표",
+      ),
+    );
+    expect(
+      within(h.view.getByRole("treegrid")).getAllByRole("columnheader")[0]!
+        .textContent,
+    ).toContain("작업");
+    expect(
+      [...h.workspace.root.canvasInputs.values()].some(
+        (record) =>
+          record.ruleId === "Select" && record.props.placeholder === "척도",
+      ),
+    ).toBe(true);
+  } finally {
+    h.view.unmount();
+    vi.restoreAllMocks();
+  }
+});
+
+// ADR-335 Phase 3 (완성도 7(c)) — a Gantt row's name is its task's: RAC reads its row header cell's
+// `textValue` (`TableCollection.getTextValue`) — a keyboard row move says where it drops by name
+// (「Insert after 」 before: the cell's children are its tree row part).
+it("행 순서 키 끌기는 놓을 자리를 행 이름으로 말한다", async () => {
+  const { h } = await openGantt(0, "authored");
+  try {
+    await h.view.findByRole("treegrid");
+    const grip = await h.view.findByRole("button", {
+      name: /Reorder rows · Project brief/,
+    });
+    act(() => grip.focus());
+    fireEvent.keyDown(grip, { key: "Enter" });
+    fireEvent.keyUp(grip, { key: "Enter" });
+    await waitFor(() =>
+      expect(
+        [...document.querySelectorAll("[aria-live]")]
+          .map((region) => region.textContent)
+          .join(" "),
+      ).toMatch(/Insert (after|before|between) [A-Z]/),
+    );
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+  } finally {
+    h.view.unmount();
+    vi.restoreAllMocks();
+  }
+});
+
+// ADR-335 Phase 3 (완성도 7(c)) — a summary's name says its span as its children's do: dates only
+// (before, its ISO span read as timed — 「Dec 7, 2026, 12:00 AM」).
+it("요약 막대의 이름은 자식처럼 날짜만 말한다", async () => {
+  const { h } = await openGantt(0, "authored");
+  try {
+    await h.view.findByRole("treegrid");
+    const summary = await waitFor(() => {
+      const bar = h.view
+        .getByRole("treegrid")
+        .querySelector('[data-gantt-bar="summary"][data-gantt-key="planning"]');
+      expect(bar).toBeTruthy();
+      return bar!;
+    });
+    const name = summary.getAttribute("aria-label")!;
+    expect(name).toMatch(/^Planning, .*\d{4}/);
+    expect(name).not.toMatch(/AM|PM|:/);
+  } finally {
+    h.view.unmount();
+    vi.restoreAllMocks();
+  }
+});
 it("그룹을 모두 접어도 요약을 유지하며, 일반 작업에 하위 행을 추가해 그룹으로 편집할 수 있다", async () => {
   const { h, table } = await openGantt(0, "authored");
   try {
@@ -900,20 +977,18 @@ describe("Collection에 연결한 Gantt", () => {
     const { h, showRows, window } = await openGantt(200);
     try {
       await h.view.findByRole("button", { name: /Release.*50%/ });
-      // (ADR-334 — the Gantt root's slot values: the buttons' and the scale's keep their identity,
-      //  so RAC's consumers of them do not render again.)
+      // (ADR-334 · ADR-335 Phase 3 — the Gantt's running view: its action and scale keep their
+      //  identity, so the slot values the Gantt makes from them — and RAC's consumers — stay.)
       const record = [...h.session.root!.domInputs.values()].find(
         (node) => node.ruleId === "Gantt",
       )!;
-      const store = ganttSlotStore(h.session.root!, record.id);
-      await waitFor(() =>
-        expect(store.get().button).not.toBe(GANTT_SLOT_DEFAULTS.button),
-      );
-      const before = store.get();
+      const store = ganttViewStore(h.session.root!, record.id);
+      await waitFor(() => expect(store.get()?.onAction).toBeDefined());
+      const before = store.get()!;
       act(() => showRows(window().owner, 40, 50, 200));
       await waitFor(() => expect(window().start).toBeGreaterThan(0));
-      expect(store.get().button).toBe(before.button);
-      expect(store.get().select).toBe(before.select);
+      expect(store.get()!.onAction).toBe(before.onAction);
+      expect(store.get()!.scale).toBe(before.scale);
     } finally {
       h.view.unmount();
       vi.restoreAllMocks();
@@ -1353,9 +1428,10 @@ describe("Collection에 연결한 Gantt", () => {
       );
       // The scale Select's pick (its `SelectContext` slot): 「척도가 바뀔 때」 runs, the named state
       // follows, and the rule's Do sets the period.
-      const select = ganttSlotStore(h.session.root!, ganttRecord()).get().select
-        .slots.scale as { onChange: (key: string) => void };
-      act(() => select.onChange("month"));
+      // (The Select's `scale` slot passes its change to the view's action — `components/Gantt.tsx`.)
+      const onAction = ganttViewStore(h.session.root!, ganttRecord()).get()!
+        .onAction!;
+      act(() => onAction("month"));
       await waitFor(() => expect(h.toasts).toEqual(["period", "scale"]));
       expect(h.session.readVariable({ variableId: scaleVar })?.value).toBe(
         "month",
@@ -1377,7 +1453,7 @@ describe("Collection에 연결한 Gantt", () => {
           value: "quarter",
         }),
       );
-      act(() => select.onChange("day"));
+      act(() => onAction("day"));
       await waitFor(() => expect(view()?.scale).toBe("quarter"));
       expect(h.toasts).toEqual(["period", "scale"]);
       expect(h.session.readVariable({ variableId: scaleVar })?.value).toBe(
@@ -2042,16 +2118,16 @@ describe("Gantt 「Grid lines」", () => {
         // The Table's variables: the body layer's — the fading today line on top of the grid.
         expect(table.hasAttribute("data-gantt-body")).toBe(true);
         expect(
-          table.style.getPropertyValue("--gantt-grid-image").startsWith(
-            ganttTodayFade + ", ",
-          ),
+          table.style
+            .getPropertyValue("--gantt-grid-image")
+            .startsWith(ganttTodayFade + ", "),
         ).toBe(true);
         expect(ganttTodayFade).toContain("var(--accent) 80%");
         expect(ganttTodayFade).toContain("var(--accent) 15%");
         expect(
-          table.style.getPropertyValue("--gantt-grid-size").startsWith(
-            "1px 100%, ",
-          ),
+          table.style
+            .getPropertyValue("--gantt-grid-size")
+            .startsWith("1px 100%, "),
         ).toBe(true);
         // Canvas: a body cell draws its slice of the fading line, into the row line pixel under it (the
         // DOM's layer is over the rows' paint — their line too).
@@ -2914,9 +2990,7 @@ it("분리한 Gantt 에 적은 Size · Density 도 툴바와 표에 닿는다", 
       );
       h.flush();
     });
-    await waitFor(() =>
-      expect(toolbar().getAttribute("data-size")).toBe("XL"),
-    );
+    await waitFor(() => expect(toolbar().getAttribute("data-size")).toBe("XL"));
     expect(
       within(toolbar())
         .getByRole("button", { name: "Today" })
@@ -2932,7 +3006,11 @@ it("분리한 Gantt 에 적은 Size · Density 도 툴바와 표에 닿는다", 
         }),
       );
       h.workspace.execute(
-        createComponent({ id: ganttId, name: "Detached", newId: h.workspace.newId }),
+        createComponent({
+          id: ganttId,
+          name: "Detached",
+          newId: h.workspace.newId,
+        }),
       );
       h.flush();
     });
@@ -2940,7 +3018,9 @@ it("분리한 Gantt 에 적은 Size · Density 도 툴바와 표에 닿는다", 
     if (body?.kind !== "node") throw Error("Missing body");
     const instanceId = body.children.find((child) => {
       const entry = graph.getEntry(child);
-      return entry?.kind === "node" && entry.definitionId.startsWith("project:");
+      return (
+        entry?.kind === "node" && entry.definitionId.startsWith("project:")
+      );
     }) as NodeId;
     await waitFor(() => expect(toolbar().getAttribute("data-size")).toBe("M"));
     act(() => {
@@ -2990,7 +3070,11 @@ it("컴포넌트로 만든 Gantt 의 instance 에 적은 Size 도 툴바에 닿�
     const ganttId = graph.ownerOf(id) as NodeId;
     act(() => {
       h.workspace.execute(
-        createComponent({ id: ganttId, name: "My Gantt", newId: h.workspace.newId }),
+        createComponent({
+          id: ganttId,
+          name: "My Gantt",
+          newId: h.workspace.newId,
+        }),
       );
       h.flush();
     });
@@ -2998,7 +3082,9 @@ it("컴포넌트로 만든 Gantt 의 instance 에 적은 Size 도 툴바에 닿�
     if (body?.kind !== "node") throw Error("Missing body");
     const instanceId = body.children.find((child) => {
       const entry = graph.getEntry(child);
-      return entry?.kind === "node" && entry.definitionId.startsWith("project:");
+      return (
+        entry?.kind === "node" && entry.definitionId.startsWith("project:")
+      );
     }) as NodeId;
     expect(instanceId).toBeDefined();
     const toolbar = () =>
@@ -3014,9 +3100,7 @@ it("컴포넌트로 만든 Gantt 의 instance 에 적은 Size 도 툴바에 닿�
       );
       h.flush();
     });
-    await waitFor(() =>
-      expect(toolbar().getAttribute("data-size")).toBe("XL"),
-    );
+    await waitFor(() => expect(toolbar().getAttribute("data-size")).toBe("XL"));
     expect(
       within(toolbar())
         .getByRole("button", { name: "Today" })

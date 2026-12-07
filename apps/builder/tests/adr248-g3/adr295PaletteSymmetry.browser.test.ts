@@ -452,6 +452,16 @@ async function measure(
  * 대칭 작업이고, 고치면 여기서 뺀다 (목록에 있는데 대칭이면 그것도 FAIL — 낡은 목록을 남기지 않는다).
  */
 const KNOWN_ASYMMETRIC = new Set([
+  // (Gantt — this sweep's model does not fit its tree rows (사용자 답 2026-12-08, ADR-335 Phase 3):
+  //  the DOM leg is a static render — no Preview session, so the Table draws its top rows only (the
+  //  tree's expansion is the session's table state) and its measured box is 0 wide — and the Canvas
+  //  nests child Rows in their parent Row (its box covers them) while RAC's treegrid rows are flat.
+  //  Since the planning tree origin, 2026-12-02. A running Gantt's Canvas ↔ DOM is
+  //  `adr323GanttParity`.)
+  "Gantt@S",
+  "Gantt@M",
+  "Gantt@L",
+  "Gantt@XL",
   // (Keyboard: 2026-11-28 팔레트 밖 — MenuItem 원본의 부품. 대칭은 propAxisCanvasDom 의 Keyboard 행.)
   "Separator@S",
   "Separator@M",

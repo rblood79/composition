@@ -47,6 +47,9 @@ import {
   CatalogTableRowPinMeasure,
 } from "./tableOperationsDom.components";
 
+/** A Table's default name by language (S2 intl style — English otherwise). */
+const TABLE_NAME = { en: "Table", ko: "표" } as const;
+
 /**
  * ADR-315 Phase 2 — whether Shift was held at the last pointer · key event of the document. RAC's
  * `onSortChange` names the pressed Column only, so a header press reads the modifier here: capture
@@ -236,7 +239,9 @@ export function CatalogTable({
       : undefined;
   const boxStyle = quiet ? { ...style, ...quiet } : style;
   const table = createElement(RacTable as ElementType, {
-    "aria-label": "Table",
+    // (Its default name in the site's language — ADR-335 Phase 3, the Gantt's completeness table:
+    //  a ko site said 「Table」.)
+    "aria-label": catalogLocalized(TABLE_NAME, locale),
     ...props,
     ...(onSortPress
       ? {

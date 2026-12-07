@@ -276,7 +276,7 @@ describe("ADR-306 G3 — family prop 전달 목록 하나 (R2)", () => {
 
   it("DOM · Skia 는 같은 목록 (상수) 을 읽는다 — 손으로 적은 사본이 없다", () => {
     const dom = readFileSync(
-      new URL("../../../components/Chart.components.tsx", import.meta.url),
+      new URL("../../../components/Chart.tsx", import.meta.url),
       "utf8",
     );
     expect(dom).toMatch(/CHART_FAMILY_PROP_KEYS/);

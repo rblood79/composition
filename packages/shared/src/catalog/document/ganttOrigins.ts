@@ -63,6 +63,14 @@ const columns = [
   ["start", "Start", 120],
   ["end", "End", 120],
 ] as const;
+// (ADR-335 Phase 3 — the column names in the site's language, as the toolbar's: an untouched header
+//  follows it, `localizedProps`.)
+const columnKo: Readonly<Record<(typeof columns)[number][0], string>> = {
+  task: "작업",
+  timeline: "일정",
+  start: "시작",
+  end: "종료",
+};
 interface SampleTask {
   key: string;
   title: string;
@@ -181,6 +189,9 @@ const navParts: LibraryTemplateNode[] = [
       slot: "scale",
       placeholder: "Time scale",
     }),
+    // (Its name — the placeholder RAC names the trigger by — in the site's language, ADR-335 Phase 3:
+    //  the Builder's 「Time scale」 field is 「척도」 too.)
+    localizedProps: { placeholder: { ko: "척도" } },
     // (As wide as the scale's name at the Gantt's size, at least 90 — the toolbar does not move
     //  between the short names at M. Fit content reads the value text's width since 2026-12-04.)
     visual: { width: "fit-content", minWidth: 90 },
@@ -378,6 +389,7 @@ export const GANTT_TEMPLATES: readonly LibraryTemplateNode[] = [
         : {}),
       ...(key === "timeline" ? { columnKind: "timeline" } : {}),
     }),
+    localizedProps: { children: { ko: columnKo[key] } },
     ...(key === "timeline"
       ? {}
       : {

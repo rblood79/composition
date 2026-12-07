@@ -1,67 +1,31 @@
-import {
-  createElement,
-  useSyncExternalStore,
-  type ReactElement,
-  type ReactNode,
-} from "react";
-import { ButtonContext } from "react-aria-components/Button";
-import { HeadingContext } from "react-aria-components/Heading";
-import { SelectContext } from "react-aria-components/Select";
-import { DEFAULT_SLOT } from "react-aria-components";
+import type { GanttView, GanttViewSource } from "../../components/Gantt";
 
 /**
- * ADR-334 §5.1 — the Gantt root's RAC contexts: its parts take their values by `slot` (Button
- * `today` · `previous` · `next` · `zoomOut` · `zoomIn` · `addTask`, Heading `title`, Select
- * `scale`), wherever they sit in the Gantt outside its Table. Every slot name is there from the
- * first render — RAC throws on a slot its provider lacks — and the default slot keeps a slot-less
- * Button · Heading · Select as it is. The running values come from the lazy controller
- * (`ganttNavigation.components`): until it loads, the slots are empty.
+ * ADR-334 §5.1 · ADR-335 Phase 3 — a running Gantt's view (its scale, its period's name and the
+ * toolbar's action): the lazy controller (`ganttNavigation.components`) writes it from the Gantt's
+ * Table scene; the Gantt component (`components/Gantt.tsx`) follows it as its `viewSource` and
+ * fills its parts' RAC slots from it. `null` until the controller has loaded — the slots are empty.
  */
-export interface GanttSlotValues {
-  readonly button: { readonly slots: Readonly<Record<string, object>> };
-  readonly heading: { readonly slots: Readonly<Record<string, object>> };
-  readonly select: { readonly slots: Readonly<Record<string, object>> };
+export interface GanttViewStore extends GanttViewSource {
+  set(next: GanttView | null): void;
 }
 
-/** The Gantt's slot names by context — the one list its provider and Properties' lookup read. */
-export const GANTT_SLOT_NAMES = {
-  Button: ["today", "previous", "next", "zoomOut", "zoomIn", "addTask"],
-  Heading: ["title"],
-  Select: ["scale"],
-} as const;
-
-const emptySlots = (names: readonly string[]) => ({
-  slots: Object.fromEntries([
-    [DEFAULT_SLOT, {}],
-    ...names.map((name) => [name, {}]),
-  ]) as Record<string, object>,
-});
-
-export const GANTT_SLOT_DEFAULTS: GanttSlotValues = {
-  button: emptySlots(GANTT_SLOT_NAMES.Button),
-  heading: emptySlots(GANTT_SLOT_NAMES.Heading),
-  select: emptySlots(GANTT_SLOT_NAMES.Select),
-};
-
-export interface GanttSlotStore {
-  get(): GanttSlotValues;
-  set(next: GanttSlotValues): void;
-  subscribe(listener: () => void): () => void;
-}
-
-function createStore(): GanttSlotStore {
-  let values = GANTT_SLOT_DEFAULTS;
+function createStore(): GanttViewStore {
+  let value: GanttView | null = null;
   const listeners = new Set<() => void>();
   return {
-    get: () => values,
+    get: () => value,
     set(next) {
       if (
-        next.button === values.button &&
-        next.heading === values.heading &&
-        next.select === values.select
+        next === value ||
+        (next &&
+          value &&
+          next.scale === value.scale &&
+          next.periodLabel === value.periodLabel &&
+          next.onAction === value.onAction)
       )
         return;
-      values = next;
+      value = next;
       for (const listener of listeners) listener();
     },
     subscribe(listener) {
@@ -71,40 +35,13 @@ function createStore(): GanttSlotStore {
   };
 }
 
-const stores = new WeakMap<object, Map<string, GanttSlotStore>>();
+const stores = new WeakMap<object, Map<string, GanttViewStore>>();
 
-/** The Gantt's store: one per composition root and Gantt record (its parts' wrappers share it). */
-export function ganttSlotStore(root: object, ganttId: string): GanttSlotStore {
+/** The Gantt's store: one per composition root and Gantt record. */
+export function ganttViewStore(root: object, ganttId: string): GanttViewStore {
   let byId = stores.get(root);
   if (!byId) stores.set(root, (byId = new Map()));
   let store = byId.get(ganttId);
   if (!store) byId.set(ganttId, (store = createStore()));
   return store;
-}
-
-/**
- * The Gantt's contexts around one of its parts (not its Table — RAC's Table gives its rows their
- * own contexts, and the Table keeps its element when the controller's chunk loads).
- */
-export function CatalogGanttSlots({
-  store,
-  children,
-}: {
-  store: GanttSlotStore;
-  children?: ReactNode;
-}): ReactElement {
-  const values = useSyncExternalStore(store.subscribe, store.get, store.get);
-  return createElement(
-    ButtonContext.Provider,
-    { value: values.button as never },
-    createElement(
-      HeadingContext.Provider,
-      { value: values.heading as never },
-      createElement(
-        SelectContext.Provider,
-        { value: values.select as never },
-        children,
-      ),
-    ),
-  );
 }

@@ -92,14 +92,16 @@ const FAMILIES: Readonly<Record<string, Family>> = {
   },
   FileUpload: { file: "FileUpload", types: ["FileUpload"] },
   Toast: { file: "Toast", types: ["Toast"] },
-  Gantt: { file: "Gantt", types: ["Gantt"], model: "tableTimelineScene" },
+  // (Phase 3 — the Gantt root's state is its view: the period model `tableTimelineDates` the Table's
+  //  scene reads too, not the scene itself — the tasks are its Table's.)
+  Gantt: { file: "Gantt", types: ["Gantt"], model: "tableTimelineDates" },
   Chart: { file: "Chart", types: ["Chart"] },
 };
 
 /** Not moved yet (본문 R6 — shrinks only; Phase 1 ~ 3 take them off). */
-const REMAINING: readonly string[] = ["Gantt", "Chart"];
+const REMAINING: readonly string[] = [];
 /** The size `REMAINING` had at its last commit (it may only go down). */
-const REMAINING_CEILING = 2;
+const REMAINING_CEILING = 0;
 
 /** Not a target: the builder's layout box (ADR-130 — no binding, no component) and Field (below). */
 const EXCLUDED = new Set([
@@ -140,6 +142,9 @@ const ALLOWED_CATALOG_IMPORTS = new Set([
   //  Canvas's derived texts read too; its open content, the lazy chunk it was — ADR-326 HC4.)
   "../catalog/runtime/cascader",
   "../catalog/runtime/cascaderMenu.components",
+  // (Phase 3 — a Chart's plot metrics: its rule's `chart` block, read by type — the Canvas's chart
+  //  scene reads the same; no record, no graph.)
+  "../catalog/resolvers/resolveComponentRule",
 ]);
 /**
  * Code view names a moved file cannot export: S2 components the shared `components/` has no module
@@ -160,6 +165,17 @@ const CODE_VIEW_NAMES_WITHOUT_COMPONENT: Readonly<
     "IllustratedMessage",
     "ProgressBarTrack",
     "ProgressBarFill",
+  ],
+  // (Phase 3 — S2 · composition parts the Gantt's origins place that `components/` has no module for:
+  //  the add-task · editor dialogs' ButtonGroup · Content · IllustratedMessage, the calendar
+  //  header's frame parts, a checkbox's indicator node.)
+  Gantt: [
+    "ButtonGroup",
+    "CalendarHeader",
+    "CalendarMonth",
+    "CheckboxIndicator",
+    "Content",
+    "IllustratedMessage",
   ],
   Toast: [
     "SpectrumToast",
@@ -358,6 +374,7 @@ const moved = Object.entries(FAMILIES).filter(
 );
 const delegated = code(read("catalog/runtime/delegatedDom.runtime.ts"));
 const domBinding = code(read("catalog/runtime/domBinding.runtime.ts"));
+const domRegistry = code(read("catalog/runtime/domRegistry.runtime.ts"));
 /** A `DELEGATED` entry's body (`<key>: { … },` at the table's indent). */
 function delegatedEntry(key: string): string {
   // (An entry on one line — `<key>: { render: (input) => … },`.)
@@ -449,7 +466,12 @@ describe("ADR-335 — RAC anatomy of the added components", () => {
         for (const type of family.types) {
           const key = type.toLowerCase();
           // (A static leaf's renderer is the `domBinding` table's — it names its component.)
-          const entry = delegatedEntry(key) || domBindingEntry(key);
+          // (Or the `INTERNAL_RENDERERS` entry that names it — a component the catalog draws with its
+          //  record's props, F4: Chart, Phase 3.)
+          const entry =
+            delegatedEntry(key) ||
+            domBindingEntry(key) ||
+            (new RegExp(`\\n  ${key}: ${type},`).exec(domRegistry)?.[0] ?? "");
           expect(entry, `DELEGATED.${key} · domBinding.${key}`).not.toBe("");
           expect(entry).not.toMatch(/createElement\(\s*"[a-z]+"/);
           if (!delegatedEntry(key))

@@ -15,6 +15,8 @@ import {
 
 import { GANTT_HOUR_TICK_WIDTH } from "../rule/tableTimeline";
 import { TIMELINE_ZOOM_MIN, type TableTimelineState } from "./tableState";
+// (The scales — the Gantt component reads them with its period model, ADR-335 Phase 3.)
+export { TABLE_TIMELINE_SCALES } from "./tableState";
 import type { CatalogUnavailableDate } from "../document/unavailableDates";
 
 const HOUR = 3_600_000;

@@ -4,7 +4,7 @@
  * 첫 화면 번들에 드는 것은 이 파일 (등록 기구) 과 `CHART_FAMILY_OF` (종류 목록) 뿐이다 — family 의
  * 계산 코드 · sample 은 각자 chunk (`import()`) 다 (사용자 결정 2).
  *
- * - `computeChartScene` 은 동기라 로드를 시작하지 않는다. 로드는 DOM (`Chart.components.tsx` effect) 과
+ * - `computeChartScene` 은 동기라 로드를 시작하지 않는다. 로드는 DOM (`Chart.tsx` effect) 과
  *   Builder scene-node 층 (`ruleShapes.ts`) 이 건다 — resolver 는 Preview · Publish 도 지나는 공용
  *   순수 함수라 걸지 않는다.
  * - 완료는 `subscribeChartFamilies` 로 알리고 `chartFamilyEpoch()` 가 1 오른다. Chart 계산 결과를 잡는

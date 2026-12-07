@@ -6,7 +6,7 @@
 import { render } from "@testing-library/react";
 import { I18nProvider } from "react-aria-components";
 import { describe, expect, it } from "vitest";
-import { Chart } from "../../../../../../packages/shared/src/components/Chart.components";
+import { Chart } from "../../../../../../packages/shared/src/components/Chart";
 
 const NOTICES = {
   refused: ["Too many rows to chart", "행이 너무 많아 그릴 수 없습니다"],

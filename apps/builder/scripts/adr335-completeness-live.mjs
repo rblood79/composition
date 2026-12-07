@@ -67,6 +67,15 @@ const TYPES = {
   Toast: { item: "button" },
   Field: { item: "input,textarea,button" },
   TextField: { item: "input,textarea" },
+  // ── 3 묶음 (Phase 3) · 기준 컴포넌트 (breakdown §3.9) ──
+  Gantt: {
+    item: "button,input,[role=row],[role=gridcell],[role=columnheader],[role=separator]",
+    // (No `fieldMap` — a Gantt's list is bound on its Table, not its root; its connected rows are
+    //  ADR-334's parity fixtures.)
+  },
+  Table: { item: "[role=row],[role=columnheader],[role=gridcell]" },
+  Chart: { item: "[role=option],[role=listbox],button,[tabindex]" },
+  ListBox: { item: "[role=option]" },
 };
 
 const state = JSON.parse(
@@ -208,6 +217,17 @@ const FOCUSED = (root) => {
       a.getAttribute("aria-valuenow") ??
       (a.tagName === "INPUT" ? a.value : null),
     focusVisible: a.hasAttribute("data-focus-visible"),
+    // (A listbox that moves its focus virtually — Chart's plot area: the option it points at.)
+    active: a.getAttribute("aria-activedescendant")
+      ? (() => {
+          const o = document.getElementById(
+            a.getAttribute("aria-activedescendant"),
+          );
+          return o
+            ? `${o.getAttribute("aria-label") ?? o.textContent} selected=${o.getAttribute("aria-selected")}`
+            : "(missing)";
+        })()
+      : undefined,
     ring:
       s.outlineStyle !== "none"
         ? `outline ${s.outlineWidth} ${s.outlineColor}`
@@ -280,7 +300,13 @@ async function probe(type) {
               e.textContent.trim()
             ),
         )
-        .map((e) => e.outerHTML.slice(0, 80)),
+        // (The opening tag without its `data-catalog-id` — a long one hides the role · tabindex.)
+        .map((e) =>
+          `<${e.tagName.toLowerCase()} ${[...e.attributes]
+            .filter((a) => a.name !== "data-catalog-id")
+            .map((a) => `${a.name}="${a.value}"`)
+            .join(" ")}>`.slice(0, 240),
+        ),
     spec.root,
   );
   await p.evaluate(() => document.activeElement?.blur());

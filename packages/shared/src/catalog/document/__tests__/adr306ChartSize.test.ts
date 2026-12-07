@@ -135,7 +135,7 @@ describe("ADR-306 G1 — Chart 공개 size 삭제", () => {
     );
     expect(css).not.toMatch(/data-size/);
     const dom = readFileSync(
-      new URL("../../../components/Chart.components.tsx", import.meta.url),
+      new URL("../../../components/Chart.tsx", import.meta.url),
       "utf8",
     );
     expect(dom).not.toMatch(/data-size|sizeKey/);

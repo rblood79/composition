@@ -579,6 +579,16 @@ export function useChartTargets(
             : event.key === "ArrowLeft" || event.key === "ArrowUp"
               ? -1
               : 0;
+        // (ADR-335 Phase 3 — Home · End: the first · last option, as RAC ListBox — 사용자 답 7(c).)
+        if (
+          (event.key === "Home" || event.key === "End") &&
+          options.length > 0
+        ) {
+          event.preventDefault();
+          pointer.current = null;
+          setActive(event.key === "Home" ? 0 : options.length - 1);
+          return;
+        }
         if (step === 0) {
           if (event.key === "Escape") {
             const cleared = keyed ? chartClearSelection(state()) : null;

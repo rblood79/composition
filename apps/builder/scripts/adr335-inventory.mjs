@@ -55,17 +55,20 @@ const FAMILIES = {
   },
   Cascader: {
     types: ["cascader", "cascaderlist", "cascaderitem"],
+    // (ADR-335 Phase 2 — the form-value input moved into `components/Cascader.tsx` `useCascader`.)
     files: [
+      `${C}Cascader.tsx`,
       `${R}cascader.components.tsx`,
       `${R}cascaderMenu.components.tsx`,
       `${R}cascaderPanel.components.tsx`,
-      `${R}cascaderForm.components.tsx`,
       `${R}cascaderSearch.components.tsx`,
     ],
   },
   FilterBar: {
     types: ["filterbar", "filterchip"],
+    // (ADR-335 Phase 2 — the component and its hooks are `components/FilterBar.tsx`.)
     files: [
+      `${C}FilterBar.tsx`,
       `${R}filterBar.components.tsx`,
       `${R}filterBuilder.components.tsx`,
       `${R}filterBarRun.tsx`,
@@ -74,6 +77,7 @@ const FAMILIES = {
   EventCalendar: {
     types: ["eventcalendar", "eventcalendarview", "eventcalendarevent"],
     files: [
+      `${C}EventCalendar.tsx`,
       `${R}eventCalendar.components.tsx`,
       `${R}eventCalendarTimeGrid.components.tsx`,
       `${R}eventCalendarDrag.components.tsx`,
@@ -97,12 +101,16 @@ const FAMILIES = {
       `${R}ganttRowDragAndDrop.components.tsx`,
       `${R}tableTimelineColumn.components.tsx`,
       `${R}useGanttScene.ts`,
+      // (Phase 3 re-measure — the add-task · editor origins and the dialog choices are Gantt's too.)
+      `${R}ganttAddTaskOrigin.components.tsx`,
+      `${R}ganttTaskEditorOrigin.components.tsx`,
+      `${R}ganttDialogChoices.tsx`,
     ],
   },
   Chart: {
     types: ["chart"],
     files: [
-      `${C}Chart.components.tsx`,
+      `${C}Chart.tsx`,
       `${C}chart/RechartsChart.tsx`,
       `${C}chart/FamilySceneHost.tsx`,
       `${C}chart/chartInteraction.tsx`,

@@ -558,7 +558,7 @@ const readMotion = () => window.matchMedia(motionQuery).matches;
 /** 마크는 native Recharts가 계산한다. 공통 rows/domain/layout/장식 계약만 재사용한다. */
 /**
  * ADR-306 — 분기 하나: family 종류는 scene host (`FamilySceneHost`), 기존 7 종은 아래 그대로.
- * 두 경로의 hook 이 섞이지 않게 컴포넌트를 나눈다 (`Chart.components.tsx` 가 family 마다 key 를 준다).
+ * 두 경로의 hook 이 섞이지 않게 컴포넌트를 나눈다 (`Chart.tsx` 가 family 마다 key 를 준다).
  */
 export function RechartsChart(
   input: Parameters<typeof SeriesRechartsChart>[0] & { familyEpoch?: number },
@@ -637,7 +637,7 @@ function SeriesRechartsChart({
    */
   hiddenSeries?: readonly string[];
   /**
-   * ADR-327 Phase 3 — 선택 · 실행을 켠 Chart 의 상태와 알림 (`Chart.components.tsx` 가 가진다). 있으면 그림 영역이 listbox 이고
+   * ADR-327 Phase 3 — 선택 · 실행을 켠 Chart 의 상태와 알림 (`Chart.tsx` 가 가진다). 있으면 그림 영역이 listbox 이고
    * 누르기 · Space · Enter · Esc 가 선택 · 실행이 된다 (사용자 결정 4). 없으면 지금 그대로 (HC1).
    */
   selection?: ChartTargetSelection;

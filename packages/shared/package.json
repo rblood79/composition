@@ -48,7 +48,7 @@
       "types": "./src/i18n/index.ts",
       "default": "./src/i18n/index.ts"
     },
-    "./components/Chart": "./src/components/Chart.ts",
+    "./components/Chart": "./src/components/Chart.tsx",
     "./components/DialogTrigger": "./src/components/DialogTrigger.ts",
     "./components/FileUpload": "./src/components/FileUpload.tsx",
     "./components/FileUploadActive": "./src/components/FileUploadActive.ts",

@@ -5,11 +5,13 @@
  * 기대값 (하드코딩): bar 4 범주 × 2 시리즈 = option 8, 순서 Mon·a → Mon·b → Tue·a … · 누르기 = 그 막대 선택 (나머지 7 neutral)
  * · Space · Esc · Enter (실행) · 선택을 켜지 않은 Chart 는 role · option 이 없다 (HC1).
  */
+import React, { useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ChartRow } from "@composition/rendering";
 import { userEvent } from "vitest/browser";
+import { I18nProvider } from "react-aria-components/I18nProvider";
 import { catalogChartItems } from "../../catalog/runtime/chartItems";
 import { Chart } from "../Chart";
 
@@ -156,6 +158,173 @@ describe("ADR-327 Phase 3 — 선택 · 실행 (listbox)", () => {
     key("Escape");
     expect(changes.at(-1)).toEqual([]);
     expect(neutral()).toBe(0);
+  });
+
+  // ADR-335 Phase 3 (사용자 답 7(c)) — Home · End go to the first · last option, as RAC ListBox.
+  it("Home · End — 처음 · 끝 option", async () => {
+    draw({ selectionMode: "single" });
+    await vi.waitFor(() => expect(bars()).toHaveLength(8));
+    const at = () =>
+      host!
+        .querySelector(
+          `[id="${surface().getAttribute("aria-activedescendant")}"]`,
+        )
+        ?.getAttribute("aria-posinset");
+    key("ArrowRight");
+    key("ArrowRight");
+    key("End");
+    expect(at()).toBe("8");
+    key("Home");
+    expect(at()).toBe("1");
+  });
+
+  // ADR-335 Phase 3 — RAC render props: `className` · `style` functions get the render values and a
+  // custom `render` draws the root.
+  it("render props — className · style 함수 · render", async () => {
+    draw({});
+    root!.unmount();
+    root = createRoot(host!);
+    flushSync(() =>
+      root!.render(
+        <Chart
+          chartType="bar"
+          dimension="category"
+          metric="value"
+          isAnimationActive={false}
+          data={ROWS}
+          selectionMode="single"
+          className={({ selectionMode }) => `chart-${selectionMode}`}
+          style={({ status }) => ({
+            width: 480,
+            height: 320,
+            outlineColor: status === "ready" ? "red" : "blue",
+          })}
+          render={(props) => <section {...props} data-custom="" />}
+        />,
+      ),
+    );
+    const el = host!.querySelector("[data-custom]") as HTMLElement;
+    expect(el.tagName).toBe("SECTION");
+    expect(el.className).toBe("chart-single");
+    expect(el.style.outlineColor).toBe("red");
+    expect(el.style.position).toBe("relative");
+  });
+
+  // ADR-335 Phase 3 — a `render` that swaps the root's element: the new element is measured, so the
+  // chart draws in it (the box was measured once, on the first element — an empty plot).
+  it("render 가 루트 요소를 바꿔도 새 요소를 재고 그린다", async () => {
+    // (The first element has no size — a closed panel's; the chart waits. The swapped one has.)
+    const chart = (render: (props: object) => React.ReactElement) => (
+      <Chart
+        chartType="bar"
+        dimension="category"
+        metric="value"
+        color="series"
+        showLegend={false}
+        isAnimationActive={false}
+        data={ROWS}
+        style={{ width: 480, height: 320 }}
+        render={render as never}
+      />
+    );
+    draw({});
+    flushSync(() =>
+      root!.render(
+        chart((props) => (
+          <div
+            {...props}
+            style={{ ...(props as { style?: object }).style, width: 0 }}
+          />
+        )),
+      ),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    flushSync(() => root!.render(chart((props) => <section {...props} />)));
+    await vi.waitFor(() => {
+      const section = host!.querySelector("section.react-aria-Chart");
+      expect(section).not.toBeNull();
+      expect(
+        [
+          ...section!.querySelectorAll<SVGGraphicsElement>(
+            ".recharts-bar-rectangle path",
+          ),
+        ].filter((el) => el.getBBox().height > 0),
+      ).toHaveLength(8);
+    });
+  });
+
+  // ADR-335 Phase 3 — the `render` result is a component that swaps its own element (its state —
+  // the Chart does not render again): the attached element is observed (a callback ref).
+  it("render 의 컴포넌트가 자기 상태로 요소를 바꿔도 새 요소를 잰다", async () => {
+    let open: (() => void) | undefined;
+    function Swap(props: Record<string, unknown>) {
+      const [shown, setShown] = useState(false);
+      open = () => setShown(true);
+      return shown ? (
+        <section {...props} />
+      ) : (
+        <div {...props} style={{ ...(props.style as object), width: 0 }} />
+      );
+    }
+    draw({});
+    flushSync(() =>
+      root!.render(
+        <Chart
+          chartType="bar"
+          dimension="category"
+          metric="value"
+          color="series"
+          showLegend={false}
+          isAnimationActive={false}
+          data={ROWS}
+          style={{ width: 480, height: 320 }}
+          render={
+            ((props: Record<string, unknown>) => <Swap {...props} />) as never
+          }
+        />,
+      ),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    flushSync(() => open!());
+    await vi.waitFor(() => {
+      const section = host!.querySelector("section.react-aria-Chart");
+      expect(section).not.toBeNull();
+      expect(
+        [
+          ...section!.querySelectorAll<SVGGraphicsElement>(
+            ".recharts-bar-rectangle path",
+          ),
+        ].filter((el) => el.getBBox().height > 0),
+      ).toHaveLength(8);
+    });
+  });
+
+  // ADR-335 Phase 3 (사용자 답 7(c)) — the root's default name in the site's language.
+  it("이름 — 작성값이 없으면 종류 이름, ko 사이트는 한국어", async () => {
+    draw({});
+    await vi.waitFor(() => expect(bars()).toHaveLength(8));
+    expect(
+      host!.querySelector(".react-aria-Chart")!.getAttribute("aria-label"),
+    ).toBe("Bar Chart");
+    root!.unmount();
+    root = createRoot(host!);
+    flushSync(() =>
+      root!.render(
+        <I18nProvider locale="ko-KR">
+          <Chart
+            chartType="pie"
+            dimension="category"
+            metric="value"
+            isAnimationActive={false}
+            data={ROWS}
+            style={{ width: 480, height: 320 }}
+          />
+        </I18nProvider>,
+      ),
+    );
+    expect(
+      host!.querySelector(".react-aria-Chart")!.getAttribute("aria-label"),
+    ).toBe("원형 차트");
   });
 
   it("single · disallowEmptySelection — 같은 막대를 다시 눌러도 그대로", async () => {
