@@ -138,6 +138,13 @@
 }
 
 
+  @media (forced-colors: active) {
+    .react-aria-Toast {
+      outline: 1px solid CanvasText;
+      outline-offset: -1px;
+    }
+  }
+
   .react-aria-Toast > .toast-variant-icon {
     position: absolute;
     left: 16px;

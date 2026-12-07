@@ -95,12 +95,11 @@ const REMAINING: readonly string[] = [
   "Cascader",
   "FilterBar",
   "EventCalendar",
-  "Toast",
   "Gantt",
   "Chart",
 ];
 /** The size `REMAINING` had at its last commit (it may only go down). */
-const REMAINING_CEILING = 6;
+const REMAINING_CEILING = 5;
 
 /** Not a target: the builder's layout box (ADR-130 — no binding, no component) and Field (below). */
 const EXCLUDED = new Set([
@@ -129,6 +128,11 @@ const ALLOWED_CATALOG_IMPORTS = new Set([
   "../catalog/runtime/stepList",
   // (Resizable 「Remember sizes」 — the read · write of the kept sizes the Publish session uses too.)
   "../catalog/runtime/resizableStorage",
+  // (A placed Toast's variant icon · close glyph · close name — the model the Canvas's glyphs read
+  //  too; the glyph helper; the region's shape context its close button reads.)
+  "../catalog/document/toastChrome",
+  "../catalog/runtime/lucideGlyph",
+  "../catalog/runtime/toastShapeContext",
 ]);
 /**
  * Code view names a moved file cannot export: S2 components the shared `components/` has no module
@@ -136,7 +140,8 @@ const ALLOWED_CATALOG_IMPORTS = new Set([
  * 「Rows per page」 Select origin places its ListBox's empty state; Timeline's origin its own, user
  * decision 2026-12-07 — the public Timeline takes it as `renderEmptyState`; FileUpload's DropZone
  * origin places an IllustratedMessage and its sample ProgressBar rows their track · fill parts,
- * Phase 2).
+ * Phase 2; the toast region's RAC · S2 names map to the Toast file, but the Code view's toast file
+ * imports them from `react-aria-components` — `codeView/files/toast.ts`).
  */
 const CODE_VIEW_NAMES_WITHOUT_COMPONENT: Readonly<
   Record<string, readonly string[]>
@@ -148,6 +153,15 @@ const CODE_VIEW_NAMES_WITHOUT_COMPONENT: Readonly<
     "IllustratedMessage",
     "ProgressBarTrack",
     "ProgressBarFill",
+  ],
+  Toast: [
+    "SpectrumToast",
+    "ToastContainer",
+    "ToastQueue",
+    "UNSTABLE_Toast",
+    "UNSTABLE_ToastContent",
+    "UNSTABLE_ToastList",
+    "UNSTABLE_ToastRegion",
   ],
 };
 /** A family's pure model file (§3.1 — the state hook reads it, check 6) is allowed too. */

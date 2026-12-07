@@ -18,8 +18,43 @@
  * `actionLabel` · `onAction` · `shouldCloseOnAction`) is S2's `Button variant="secondary"
  * fillStyle="outline" staticColor="white"` — the document Button's sheet paints it.
  */
-import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
-import { ToastContext } from "./ToastContext";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useRef,
+  useState,
+  type HTMLAttributes,
+  type ReactNode,
+  type Ref,
+} from "react";
+import { Button } from "react-aria-components/Button";
+import {
+  useContextProps,
+  type ContextValue,
+  type SlotProps,
+} from "react-aria-components/slots";
+import {
+  useRenderProps,
+  type RenderProps,
+} from "react-aria-components/useRenderProps";
+import {
+  CATALOG_TOAST_CLOSE_ICON,
+  CATALOG_TOAST_CLOSE_LABELS,
+  CATALOG_TOAST_ICONS,
+} from "../catalog/document/toastChrome";
+import { useCatalogLocalized } from "../catalog/runtime/localizedStrings";
+import { catalogLucideGlyph } from "../catalog/runtime/lucideGlyph";
+import { CatalogToastShapeContext } from "../catalog/runtime/toastShapeContext";
+import { racDomElement } from "./racDomElement";
+import { ToastQueueContext } from "./ToastContext";
+
+// (ADR-335 Decision 8 — the Code view imports the parts a Toast origin places from this file, S2
+//  `exports/<Component>.ts` style — `codeViewFileExports`: its message Text and action Button.)
+export { Button } from "./Button";
+export { Text } from "./Content";
+export { Icon } from "./Icon";
 
 /** S2 1.8.1 `SpectrumToastValue.variant`. */
 export type ToastVariant = "neutral" | "info" | "positive" | "negative";
@@ -123,7 +158,7 @@ export function ToastProvider({
   );
   const Region = region?.module.ToastRegion;
   return (
-    <ToastContext.Provider value={value}>
+    <ToastQueueContext.Provider value={value}>
       {children}
       {Region && region && (
         <Region
@@ -132,6 +167,108 @@ export function ToastProvider({
           renderToast={renderToast}
         />
       )}
-    </ToastContext.Provider>
+    </ToastQueueContext.Provider>
+  );
+}
+
+type DomAttributes = Omit<
+  HTMLAttributes<HTMLDivElement>,
+  "className" | "style" | "children" | "slot"
+>;
+
+export interface ToastRenderProps {
+  /** The toast's S2 variant (`data-variant`). */
+  variant: ToastVariant;
+}
+
+/**
+ * ADR-335 Phase 2 — a placed Toast (the page's toast box, S2 `Toast` 1.8.1's look): its variant's
+ * icon before the content and S2's `CloseButton` after it, both in the rule's padding
+ * (`toastChrome.ts` — the Canvas draws the same glyphs). On a page it is an `alert`; inside the app's
+ * toast region (the shape of a queued toast — RAC's `Toast`, already an `alertdialog`) it is a plain
+ * box and its close button closes that toast.
+ */
+export interface ToastProps
+  extends RenderProps<ToastRenderProps, "div">, SlotProps, DomAttributes {
+  /** S2 `SpectrumToastValue.variant` — absent = `info` (S2's). */
+  variant?: ToastVariant;
+  /** The rule's size (`data-size`). */
+  size?: string;
+  /** The close button's press — outside the app's toast region. */
+  onClose?: () => void;
+  ref?: Ref<HTMLDivElement>;
+  [data: `data-${string}`]: string | undefined;
+}
+
+export const ToastContext =
+  createContext<ContextValue<ToastProps, HTMLDivElement>>(null);
+
+/**
+ * The placed Toast's accessibility: the box is an `alert` unless it is a queued toast's shape (RAC's
+ * Toast around it is the `alertdialog`); the close button's name in the site's language and what it
+ * does (closes that toast in the region, else `onClose`).
+ */
+export function useToastNode(onClose: (() => void) | undefined): {
+  boxProps: { role?: "alert" };
+  closeProps: { "aria-label": string; onPress?: () => void };
+} {
+  const shape = useContext(CatalogToastShapeContext);
+  const label = useCatalogLocalized(CATALOG_TOAST_CLOSE_LABELS);
+  const press = shape ? shape.close : onClose;
+  return {
+    boxProps: shape ? {} : { role: "alert" },
+    closeProps: { "aria-label": label, ...(press ? { onPress: press } : {}) },
+  };
+}
+
+export function Toast(input: ToastProps): ReactNode {
+  const [props, ref] = useContextProps(input, input.ref ?? null, ToastContext);
+  const {
+    variant = "info",
+    size = "M",
+    onClose,
+    className,
+    style,
+    children,
+    render,
+    ref: _ref,
+    ...rest
+  } = props;
+  const { boxProps, closeProps } = useToastNode(onClose);
+  const renderProps = useRenderProps({
+    className,
+    style,
+    children,
+    defaultClassName: "react-aria-Toast",
+    values: { variant },
+    render,
+  });
+  const icon = CATALOG_TOAST_ICONS[variant];
+  return racDomElement(
+    "div",
+    {
+      ...rest,
+      ...boxProps,
+      className: renderProps.className,
+      style: renderProps.style,
+      "data-size": size,
+      "data-variant": variant,
+      "data-rac": "",
+      ref,
+      children: (
+        <>
+          {icon ? (
+            <span className="toast-variant-icon" aria-hidden="true">
+              {catalogLucideGlyph(icon)}
+            </span>
+          ) : null}
+          {renderProps.children}
+          <Button className="toast-close-button" {...closeProps}>
+            {catalogLucideGlyph(CATALOG_TOAST_CLOSE_ICON)}
+          </Button>
+        </>
+      ),
+    },
+    renderProps.render,
   );
 }

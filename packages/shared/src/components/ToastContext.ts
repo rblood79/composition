@@ -8,13 +8,17 @@ export interface ToastContextValue {
   removeAllToasts: () => void;
 }
 
-export const ToastContext = createContext<ToastContextValue | null>(null);
+/**
+ * The app's toast queue (`ToastProvider`). (ADR-335 Phase 2: `ToastContext` is the placed Toast's
+ * props context — RAC's naming; the queue's is this one.)
+ */
+export const ToastQueueContext = createContext<ToastContextValue | null>(null);
 
 /**
  * useToast hook - Access toast functionality
  */
 export function useToast() {
-  const context = useContext(ToastContext);
+  const context = useContext(ToastQueueContext);
   if (!context) {
     throw new Error("useToast must be used within a ToastProvider");
   }

@@ -15887,6 +15887,15 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       composition: {
         delegation: [],
         rootSelectors: {
+          // ADR-335 Phase 2 (완성도 표 — 사용자 답 7(c)): forced colors turns the variant fill into the
+          //  page's Canvas and drops the elevated shadow, so the box had no edge left (S2 `Toast.tsx`
+          //  `toastStyle` has none either) — a hairline CanvasText edge keeps it a box.
+          "&": {
+            forcedColors: {
+              outline: "1px solid CanvasText",
+              "outline-offset": "-1px",
+            },
+          },
           // S2 CenterBaseline 아이콘 — 시작 여백 16 안, 세로 가운데 (`toast-variant-icon`, aria-hidden).
           "& > .toast-variant-icon": {
             styles: {

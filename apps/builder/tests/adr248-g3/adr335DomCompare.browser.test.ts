@@ -504,6 +504,21 @@ const FILE_UPLOAD: Fixture[] = [
     metadata: { htmlId: "uploader", className: "mine" },
   }),
 ];
+// ── Toast (Phase 2): a placed Toast (the box on a page — `alert`) as its origin places it — each S2
+//    variant (its icon; neutral has none), unset (the rule's default), an authored HTML id · class. ──
+const TOAST_ROOT = ".react-aria-Toast";
+const toast = (key: string, props: Record<string, unknown>): Fixture =>
+  leaf(key, "Toast", props, TOAST_ROOT);
+const TOAST: Fixture[] = [
+  toast("default", {}),
+  toast("neutral", { variant: "neutral" }),
+  toast("info", { variant: "info" }),
+  toast("positive", { variant: "positive" }),
+  toast("negative", { variant: "negative" }),
+  leaf("html-id-class", "Toast", {}, TOAST_ROOT, {
+    metadata: { htmlId: "notice", className: "mine" },
+  }),
+];
 const ICON = ".react-aria-Icon";
 const STATIC_LEAF: Fixture[] = [
   leaf("icon-default", "Icon", {}, ICON),
@@ -1034,6 +1049,7 @@ const FAMILIES: Record<
     change: (key, before, now) => [stepListExpected(key, before), now],
   },
   resizable: { root: "ResizablePanelGroup", fixtures: RESIZABLE },
+  toast: { root: "Toast", fixtures: TOAST },
   "file-upload": {
     root: "FileUpload",
     fixtures: FILE_UPLOAD,

@@ -7,6 +7,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [ADR-335 Phase 2 진행 — Toast 를 RAC 모양 컴포넌트로 · 고대비 상자 윤곽] - 2026-12-07
+
+### Changed
+
+- **놓은 Toast 가 RAC 모양 컴포넌트 (`components/Toast.tsx` 의 `Toast`) 로 그려진다** (ADR-335 Phase 2): `ToastProps` · `ToastContext` · `useToastNode`. Preview · Publish 의 DOM 은 그대로다 (변경 전 · 후 대조 6 입력).
+  - 앱 toast 큐의 Context 이름이 `ToastContext` → **`ToastQueueContext`** 로 바뀌었다 (`useToast` 는 그대로). `ToastContext` 는 이제 놓은 Toast 의 props Context 다.
+
+### Fixed
+
+- **고대비 (forced colors) 에서 Toast 상자의 경계가 보인다**: variant 칠과 그림자가 사라져 상자가 페이지 바탕에 녹았다 — 가는 CanvasText 윤곽을 둔다.
+  - 위치: `componentRulesTable.ts` Toast `rootSelectors` · 생성 `Toast.css`
+
 ## [ADR-335 Phase 2 착수 — FileUpload 를 RAC 모양 컴포넌트로 · Field 제외] - 2026-12-07
 
 ### Changed

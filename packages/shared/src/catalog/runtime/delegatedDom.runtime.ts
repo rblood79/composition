@@ -112,11 +112,7 @@ import {
   tokenToCSSVar,
   type TokenRef,
 } from "@composition/rendering";
-import {
-  CATALOG_TOAST_CLOSE_ICON,
-  CATALOG_TOAST_CLOSE_LABELS,
-  catalogToastIcon,
-} from "../document/toastChrome";
+import { Toast } from "../../components/Toast";
 import { CatalogWaterfallGrid } from "./waterfall.components";
 import {
   CatalogSkeletonFill,
@@ -150,7 +146,6 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-import { CatalogToastShapeContext } from "./toastShapeContext";
 import {
   catalogActionBarCollectionOf,
   catalogActionBarSpace,
@@ -176,9 +171,6 @@ import {
   Breadcrumbs as AriaBreadcrumbs,
 } from "react-aria-components/Breadcrumbs";
 import { Link as AriaLink } from "react-aria-components/Link";
-
-import { Button as AriaButton } from "react-aria-components/Button";
-import { useLocale } from "react-aria-components/I18nProvider";
 
 import { Calendar as RacCalendar } from "react-aria-components/Calendar";
 
@@ -928,22 +920,6 @@ function inheritedForm(input: DelegatedDomInput) {
 }
 
 /** Common catalog chrome of composition-owned wrappers (`react-aria-{Type}` + data axes). */
-/** S2 `CloseButton staticColor="white"` of a placed Toast (its name in the locale — en · ko). */
-function ToastNodeClose({ onClose }: { onClose?: () => void }): ReactElement {
-  const { locale } = useLocale();
-  // (In the app's toast region — the shape of a queued toast — closing closes that toast.)
-  const shape = useContext(CatalogToastShapeContext);
-  const press = shape ? shape.close : onClose;
-  return createElement(
-    AriaButton,
-    {
-      className: "toast-close-button",
-      "aria-label": catalogLocalized(CATALOG_TOAST_CLOSE_LABELS, locale),
-      ...(press ? { onPress: press } : {}),
-    },
-    catalogLucideGlyph(CATALOG_TOAST_CLOSE_ICON),
-  );
-}
 /**
  * A ButtonGroup's size · disabled for its Buttons and Links, merged into the context they already
  * read — a Dialog's `ButtonContext` names its `close` slot (S2 Dialog > ButtonGroup > Button
@@ -989,19 +965,6 @@ function ButtonGroupMemberContexts({
     ),
   );
 }
-/** The Toast's box: `alert` on a page; inside RAC's Toast (the region — already an alertdialog) none. */
-function ToastNodeBox(
-  props: Record<string, unknown> & { children?: ReactNode },
-): ReactElement {
-  const shape = useContext(CatalogToastShapeContext);
-  const { children, ...rest } = props;
-  return createElement(
-    "div",
-    { ...rest, ...(shape ? {} : { role: "alert" }) },
-    children,
-  );
-}
-
 function chrome(input: DelegatedDomInput, type: string) {
   const rule = input.root.runtime.graph.library.rules.get(type);
   return {
@@ -5057,10 +5020,10 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
     render: (input) => {
       const props = input.node.props;
       const list = children(input);
-      // 295 후속 C9 — S2 Toast draws its variant icon and its CloseButton itself (in the rule's
-      // padding — `toastChrome.ts`); closing a placed Toast hides it in a running Preview (the
-      // common `hide`'s `style.display`).
-      const icon = catalogToastIcon(props);
+      const rule = input.root.runtime.graph.library.rules.get("Toast");
+      // (295 후속 C9 — S2 Toast draws its variant icon and its CloseButton itself, in the rule's
+      //  padding — `toastChrome.ts`; closing a placed Toast hides it in a running Preview — the
+      //  common `hide`'s `style.display`.)
       const hide = input.setRuntimeProps
         ? () =>
             input.setRuntimeProps!(input.node.id, {
@@ -5071,34 +5034,20 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
             })
         : undefined;
       return createElement(
-        ToastNodeBox,
+        Toast as ElementType,
         {
           ...marker(input),
-          // The rule's class · variant: the generated `.react-aria-Toast` sheet sizes and paints it
-          // as the Canvas does (without the class an empty Toast was its text's height).
-          ...chrome(input, "Toast"),
+          // (The rule's class · variant: the generated `.react-aria-Toast` sheet sizes and paints it
+          //  as the Canvas does.)
+          className: "react-aria-Toast",
+          variant: str(props.variant ?? rule?.defaultVariant ?? "info"),
+          size: str(props.size ?? rule?.defaultSize ?? "M"),
           style: input.style,
+          onClose: hide,
         },
-        ...(icon
-          ? [
-              createElement(
-                "span",
-                {
-                  key: "toast-variant-icon",
-                  className: "toast-variant-icon",
-                  "aria-hidden": true,
-                },
-                catalogLucideGlyph(icon),
-              ),
-            ]
-          : []),
         ...(list.length
           ? renderAll(input, list)
           : [(props.children as ReactNode) || "Toast"]),
-        createElement(ToastNodeClose, {
-          key: "toast-close-button",
-          onClose: hide,
-        }),
       );
     },
   },
