@@ -1,0 +1,1 @@
+export{t as VariableTable}from"./VariableTable-Bi1-2Gd3.js";
