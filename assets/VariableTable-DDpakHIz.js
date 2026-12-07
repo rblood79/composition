@@ -1,1 +1,0 @@
-export{t as VariableTable}from"./VariableTable-CAT5T8cQ.js";
