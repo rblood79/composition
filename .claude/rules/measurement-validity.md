@@ -68,5 +68,6 @@ Gate 통과 조건에 **측정 대상 대표성 · 불리 케이스 · 대조군
 3. **수정한다** — 반환값 · canonical · history 가 같다는 unit 을 같이 둔다.
 4. **상한을 내린다** — `node apps/builder/scripts/perf-ratchet-gate.mjs --update <seed>=<frame.json>` 결과를 수정과 **같은 커밋**에 넣는다. 올리기는 `--raise` (승인자 · 사유 · 만료일) 뿐이다.
 5. **wall-clock 은 방향만** — Q3 대조군: before/after 교대 3쌍 taskMs 중앙값. 카운트가 줄었는데 taskMs 가 노이즈 폭 안이면 "호출 감소, 체감 미확인" 으로 적는다. 속도 개선을 주장하지 않는다.
+6. **개선 폭은 잰 뒤에 말한다** — 착수 전 · 측정 전에는 배수나 % 를 제시하지 않는다 (8 ~ 20배라던 샘플 행 최적화의 실측은 약 33%). 불리 입력 (§1 Q2) 은 ADR gate 밖의 최적화에도 적용한다.
 
 **Why**: ADR-246 G2 (2026-09-27) — breakdown 가설은 "`FrameSlotSection` 의 O(N²)" 였지만 호출 수 프로브가 실제 호출자 (`useEditContract` → `useCanonicalNode` snapshot 이 선택마다 3회 · 문서 전체 선형 탐색) 를 가리켰다. 가설대로 고쳤다면 카운트는 그대로였다. 그리고 호출 62,910 → 0 이 taskMs 로는 노이즈 폭 (600 요소 3회 191 ms) 안이었다 — wall-clock 만 봤다면 "효과 없음" 으로 버렸을 변경이다. 정본 메모리: `project-adr246-count-ratchet-gate-2026-09`.
