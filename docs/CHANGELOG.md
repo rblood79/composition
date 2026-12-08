@@ -7,6 +7,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [EventCalendar 그날 목록 — 연 일정을 지운 뒤 Escape 가 듣지 않던 것] - 2026-12-08
+
+### Fixed
+
+- **EventCalendar 월 보기에서 그날 목록으로 연 일정을 지우면 목록이 남고 Escape 로 닫히지 않던 것**: 편집기가 닫힐 때 focus 를 돌려줄 목록 행이 지워져 focus 가 body 로 빠졌다 (마지막 일정뿐 아니라 어느 일정이든). 목록에서 연 일정이 그날에서 사라지면 (삭제 · 다른 날로 이동) 목록도 함께 닫아, focus 가 목록을 열기 전 자리 (키보드면 그 날짜 칸) 로 돌아간다. 제자리 편집 뒤에는 목록을 그대로 둔다.
+  - 위치: `packages/shared/src/catalog/runtime/eventCalendar.components.tsx` (`Month`)
+  - 회귀: `adr323EventCalendarWindow.test.tsx` 「그날 목록에서 연 일정이 그날에서 사라지면 …」 (수정을 되돌리면 실패)
+  - live (`event-calendar-daylist-live.mjs`, Publish 7/7): 제자리 편집 · 지우기 3번 (중간 · 둘째 · 마지막) 뒤 Escape 만으로 대화상자 0, 키보드로 지우면 focus 가 날짜 칸. `adr336-g5-live.mjs` 21/21 — 이제 Escape 로 닫히지 않는 목록이 남으면 실패한다.
+
 ## [ADR-336 Implemented — Gantt · EventCalendar 공용 일정 층] - 2026-12-08
 
 ### Changed

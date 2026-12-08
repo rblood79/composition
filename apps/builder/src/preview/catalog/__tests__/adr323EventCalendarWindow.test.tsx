@@ -922,6 +922,61 @@ describe("EventCalendar의 기간 조회", () => {
     }
   });
 
+  it("그날 목록에서 연 일정이 그날에서 사라지면 (삭제) 목록도 닫고, 제자리 편집 뒤에는 목록을 둔다", async () => {
+    const { h } = await calendar("local", 3, ["2026-11-23"], "UTC", [
+      { id: "a", title: "Alpha", start: "2026-11-18" },
+      { id: "b", title: "Beta", start: "2026-11-18" },
+      { id: "c", title: "Gamma", start: "2026-11-18" },
+    ]);
+    try {
+      const list = () =>
+        h.view
+          .queryAllByRole("dialog")
+          .find((d) => !within(d).queryByRole("textbox", { name: "Title" }));
+      const editFrom = async (name: string) => {
+        if (!list()) {
+          const cell = await waitFor(() => {
+            const el = h.view.container.querySelector<HTMLElement>(
+              '[data-schedule-day="2026-11-18"]',
+            );
+            expect(el).not.toBeNull();
+            return el!;
+          });
+          fireEvent.click(cell);
+        }
+        const row = await waitFor(() =>
+          within(list()!).getByRole("row", { name: new RegExp(name) }),
+        );
+        fireEvent.click(row);
+        if (!h.view.queryByRole("textbox", { name: "Title" }))
+          fireEvent.keyDown(row, { key: "Enter", code: "Enter" });
+        return within(
+          (await h.view.findByRole("textbox", { name: "Title" })).closest(
+            "[role=dialog]",
+          ) as HTMLElement,
+        );
+      };
+      const renamed = await editFrom("Alpha");
+      fireEvent.change(renamed.getByRole("textbox", { name: "Title" }), {
+        target: { value: "Alpha 2" },
+      });
+      fireEvent.click(renamed.getByRole("button", { name: "Save" }));
+      await waitFor(() =>
+        expect(h.view.queryByRole("textbox", { name: "Title" })).toBeNull(),
+      );
+      // 제자리 편집 — 연 행이 그날에 남아 목록은 그대로다.
+      expect(list()).toBeDefined();
+      const removed = await editFrom("Beta");
+      fireEvent.click(removed.getByRole("button", { name: "Delete" }));
+      await waitFor(() =>
+        expect(h.session.collectionItems("events")).toHaveLength(2),
+      );
+      // 연 행이 지워졌다 — 그 행으로 돌아갈 focus 가 body 로 빠지지 않게 목록도 닫는다.
+      await waitFor(() => expect(h.view.queryAllByRole("dialog")).toEqual([]));
+    } finally {
+      h.view.unmount();
+    }
+  });
   it("반복 일정의 종료 필드 템플릿을 적용해 다음 달에 걸친 행도 조회한다", async () => {
     const { h } = await calendar("local", 1, ["2026-11-23"], "UTC", [
       {
@@ -1040,7 +1095,9 @@ describe("EventCalendar의 기간 조회", () => {
       expect(
         allDay.querySelector(".react-aria-SwitchButton .indicator"),
       ).not.toBeNull();
-      expect(within(dialog).getByRole("group", { name: "Period" })).toBeTruthy();
+      expect(
+        within(dialog).getByRole("group", { name: "Period" }),
+      ).toBeTruthy();
       expect(
         within(dialog)
           .getAllByRole("button")

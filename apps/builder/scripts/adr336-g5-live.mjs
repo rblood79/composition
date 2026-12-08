@@ -281,8 +281,7 @@ try {
       await pub.keyboard.press("Escape");
       await pub.waitForTimeout(200);
     }
-    // (A day's list whose last event was deleted keeps no focus to take Escape — a press
-    //  outside closes it, as a user's would.)
+    // (Escape alone must close what is left — a list it cannot reach is recorded and fails below.)
     if (await pub.getByRole("dialog").count()) {
       dayListLeftOpen = true;
       await pub.mouse.click(4, 4);
@@ -350,7 +349,7 @@ try {
   await settle();
   check(
     "publish: no dialog left open",
-    (await pub.getByRole("dialog").count()) === 0,
+    (await pub.getByRole("dialog").count()) === 0 && !dayListLeftOpen,
     { dayListLeftOpen },
   );
   await ganttBar.scrollIntoViewIfNeeded();

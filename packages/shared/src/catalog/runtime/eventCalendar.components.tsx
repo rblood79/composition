@@ -6,6 +6,7 @@ import {
   type RefObject,
   createContext,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -534,11 +535,10 @@ function EventList({
   );
 }
 
-function Month({
-  dayList,
-  scene,
-  navigate,
-}: NonNullable<React.ContextType<typeof CalendarRunContext>>) {
+function Month(
+  context: NonNullable<React.ContextType<typeof CalendarRunContext>>,
+) {
+  const { dayList, scene, navigate } = context;
   const text = useCatalogLocalized(words);
   const { cells, input, reference, layout, maxLines } = scene;
   const lookup = useMemo(
@@ -548,6 +548,24 @@ function Month({
   const anchor = useRef<HTMLElement | null>(null);
   const host = useRef<HTMLDivElement>(null);
   const [picked, setPicked] = useState<string>();
+  // The row the day's list opened in the editor. Once it leaves the day (deleted · moved), the list
+  // closes with the editor — the editor's focus would return to that row, now gone, and land on the
+  // body (Escape would no longer reach the list). With the list gone too, it returns to the day cell.
+  const [opened, setOpened] = useState<{ day: string; key: string }>();
+  const listedRow =
+    !opened ||
+    opened.day !== picked ||
+    scene.agenda.some(
+      (day) =>
+        day.date === picked &&
+        day.events.some(({ row }) => row.key === opened.key),
+    );
+  useEffect(() => {
+    if (!listedRow) {
+      setPicked(undefined);
+      setOpened(undefined);
+    }
+  }, [listedRow]);
   const chipLine = { height: layout.bar, lineHeight: layout.bar + "px" };
   // chip 폭이 `timeFrom` 에 못 미치면 0, 넘으면 `size` (chip 안쪽 폭의 % 로 가른다).
   const timeRoom = (size: number) =>
@@ -659,7 +677,22 @@ function Month({
           </CalendarGridBody>
         </CalendarGrid>
       </Calendar>
-      {picked && dayList(picked, anchor, () => setPicked(undefined))}
+      {picked && listedRow && (
+        <CalendarRunContext.Provider
+          value={{
+            ...context,
+            open: (row) => {
+              setOpened({ day: picked, key: row.key });
+              context.open(row);
+            },
+          }}
+        >
+          {dayList(picked, anchor, () => {
+            setPicked(undefined);
+            setOpened(undefined);
+          })}
+        </CalendarRunContext.Provider>
+      )}
     </>
   );
 }
