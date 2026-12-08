@@ -361,6 +361,8 @@ export const HUMAN_ONLY_DATA_OPS: readonly DataOpKind[] = [
   "delete_collection",
   "remove_field",
   "remove_rows",
+  // 행 전체를 갈아 끼운다 — 빈 목록이면 `remove_rows` 와 같다. 쓰는 곳은 사람의 파일 가져오기뿐.
+  "replace_rows",
   "delete_endpoint",
   "define_variable",
   // ADR-218 — 실행 정책은 사람 UI(Settings 데이터 소스) 전용. AI 자동 폴링 설정 차단.

@@ -2021,6 +2021,8 @@ const catalog: TranslationKeys = {
     exportProjectSuccess: "프로젝트를 로컬 파일로 저장했습니다.",
     exportProjectFailed: "프로젝트를 저장하지 못했습니다: {message}",
     exportProjectJson: "JSON 으로 내보내기 (v1)",
+    importFontsSkipped:
+      "글꼴 {count}개는 가져오지 않았습니다 (같은 글꼴이 있거나 한도 초과)",
     importCurrentPageMissing:
       "파일에 저장된 현재 페이지가 문서에 없어 첫 페이지를 엽니다.",
     importRecoveredGeneration:
@@ -2258,6 +2260,7 @@ const catalog: TranslationKeys = {
     defineEndpointUpdate: "API 변경 {name} — {method} {url}",
     deleteEndpoint: "API 삭제 {name}",
     headerKeys: "헤더: {keys}",
+    urlChange: "주소 변경: {from} → {to}",
     fieldList: "필드: {fields}",
     bindElement: "{element} → 테이블 {name} 연결",
     unbindElement: "{element} 연결 해제",
@@ -4250,6 +4253,10 @@ const formattedMessages: Record<
     `API 변경 ${String(args?.name ?? "")} — ${String(args?.method ?? "")} ${String(args?.url ?? "")}`,
   "dataDiff.deleteEndpoint": (args) => `API 삭제 ${String(args?.name ?? "")}`,
   "dataDiff.fieldList": (args) => `필드: ${String(args?.fields ?? "")}`,
+  "dataDiff.urlChange": (args) =>
+    `주소 변경: ${String(args?.from ?? "")} → ${String(args?.to ?? "")}`,
+  "header.importFontsSkipped": (args) =>
+    `글꼴 ${String(args?.count ?? "")}개는 가져오지 않았습니다 (같은 글꼴이 있거나 한도 초과)`,
   "dataDiff.headerKeys": (args) => `헤더: ${String(args?.keys ?? "")}`,
   "dataDiff.bindElement": (args) =>
     `${String(args?.element ?? "")} → 테이블 ${String(args?.name ?? "")} 연결`,

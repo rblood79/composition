@@ -236,6 +236,8 @@ function cellOf(row: unknown, field: ViewRunField): unknown {
   return value;
 }
 
+const PROTOTYPE_STEPS = new Set(["__proto__", "constructor", "prototype"]);
+
 /**
  * Write a grouped row's field: `team.name` both as itself (a binding's field role reads the key)
  * and nested (`{ team: { name } }` — what a `{team.name}` template reads).
@@ -244,6 +246,9 @@ function setCell(row: Record<string, unknown>, key: string, value: unknown) {
   row[key] = value;
   if (!key.includes(".")) return;
   const steps = key.split(".");
+  // (A project file names the key: a `__proto__` step would walk out of the row into the shared
+  //  prototype. Such a key stays flat.)
+  if (steps.some((step) => PROTOTYPE_STEPS.has(step))) return;
   let at = row;
   for (const step of steps.slice(0, -1)) {
     const next = at[step];

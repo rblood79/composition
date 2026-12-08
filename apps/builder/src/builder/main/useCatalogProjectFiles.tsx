@@ -10,7 +10,7 @@ import type { EntryId } from "../../../../../packages/shared/src/catalog/documen
 import { useI18n } from "../../i18n";
 import { CatalogStorage, CatalogStorageError } from "../catalogRuntime/storage";
 import type { CatalogWorkspace } from "../catalogRuntime/workspace";
-import { sanitizeFontRegistry } from "@composition/shared";
+import { mergeFontRegistry } from "@composition/shared";
 import { loadFontRegistry, saveRegistryAndNotify } from "../fonts/customFonts";
 import { useDataStore } from "../stores/data";
 import { useToastStore } from "../stores/toast";
@@ -203,8 +203,19 @@ export function useCatalogProjectFiles(options: {
         replace: (document) =>
           new CatalogStorage().replace(document, open.runtime.graph.library),
       });
-      if (result.extras.fontRegistry)
-        saveRegistryAndNotify(sanitizeFontRegistry(result.extras.fontRegistry));
+      if (result.extras.fontRegistry) {
+        const { registry, skipped } = mergeFontRegistry(
+          loadFontRegistry(),
+          result.extras.fontRegistry,
+        );
+        saveRegistryAndNotify(registry);
+        if (skipped > 0)
+          toast(
+            "warning",
+            t("header.importFontsSkipped", { count: skipped }),
+            8000,
+          );
+      }
       reopen(result.pageId);
       if (result.pageMissing)
         toast("warning", t("header.importCurrentPageMissing"));

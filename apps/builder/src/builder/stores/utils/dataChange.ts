@@ -24,6 +24,8 @@ import {
   type VariableDefinition,
 } from "@composition/shared";
 import type { EndpointQuerySerialization } from "../../../../../../packages/shared/src/collections/view/serialize";
+import { secretOrigin } from "../../panels/datatable/utils/secretVault";
+import { redactEndpointSecrets } from "../../../services/ai/security/redactEndpointAuth";
 import { normalizeCollection } from "../../../utils/data/normalizeCollection";
 import { renameRowsKey } from "../../../utils/data/schemaMigration";
 import { variableDefaultForType } from "../../../../../../packages/shared/src/catalog/runtime/variableTypeChange";
@@ -444,6 +446,16 @@ function preserveSecrets<T extends { key: string; value: string }>(
   });
 }
 
+/** Whether both definitions send to one server. One that cannot be told counts as another. */
+function sameDestination(
+  a: Pick<ApiEndpoint, "baseUrl" | "path">,
+  b: Pick<ApiEndpoint, "baseUrl" | "path">,
+): boolean {
+  const origin = secretOrigin(`${a.baseUrl}${a.path}`);
+  if (origin) return origin === secretOrigin(`${b.baseUrl}${b.path}`);
+  return a.baseUrl === b.baseUrl && a.path === b.path;
+}
+
 function reduceDefineEndpoint(
   op: Extract<DataOp, { op: "define_endpoint" }>,
   ctx: ReduceContext,
@@ -463,8 +475,19 @@ function reduceDefineEndpoint(
     // update — draft 가 준 필드만 덮는다 (headers/queryParams 는 배열 교체). 나머지
     //   (project_id · executionMode · serverConfig · timeout · retryCount · targetCollection
     //   이름 · created_at) 는 보존.
+    //   The stored credentials belong to the address they were written for: another one gets only
+    //   what the draft itself gives (a person's save gives every field).
+    const same = sameDestination(existing, draft);
+    const kept = same
+      ? existing
+      : redactEndpointSecrets({
+          ...existing,
+          path: existing.path ?? "",
+          headers: existing.headers ?? [],
+          queryParams: existing.queryParams ?? [],
+        });
     const next: ApiEndpoint = {
-      ...existing,
+      ...kept,
       name,
       method: draft.method,
       baseUrl: draft.baseUrl,
@@ -473,14 +496,11 @@ function reduceDefineEndpoint(
         ? { description: draft.description }
         : {}),
       ...(draft.headers !== undefined
-        ? { headers: preserveSecrets(draft.headers, existing.headers) }
+        ? { headers: preserveSecrets(draft.headers, kept.headers) }
         : {}),
       ...(draft.queryParams !== undefined
         ? {
-            queryParams: preserveSecrets(
-              draft.queryParams,
-              existing.queryParams,
-            ),
+            queryParams: preserveSecrets(draft.queryParams, kept.queryParams),
           }
         : {}),
       ...(draft.bodyType !== undefined ? { bodyType: draft.bodyType } : {}),

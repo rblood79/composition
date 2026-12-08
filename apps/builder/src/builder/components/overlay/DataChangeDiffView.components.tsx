@@ -171,10 +171,17 @@ export function DataChangeDiffView({ ops, context }: DataChangeDiffViewProps) {
           .join(" · "),
       });
     }
-    if (item.kind === "endpoint" && item.endpoint.headerKeys.length > 0) {
-      return t("dataDiff.headerKeys", {
-        keys: item.endpoint.headerKeys.join(", "),
-      });
+    if (item.kind === "endpoint") {
+      const { previousUrl, url, headerKeys } = item.endpoint;
+      const parts = [
+        previousUrl !== undefined
+          ? t("dataDiff.urlChange", { from: previousUrl, to: url ?? "" })
+          : "",
+        headerKeys.length > 0
+          ? t("dataDiff.headerKeys", { keys: headerKeys.join(", ") })
+          : "",
+      ].filter(Boolean);
+      if (parts.length > 0) return parts.join(" · ");
     }
     if (item.kind === "binding" && item.fieldMap) {
       return t("dataDiff.fieldMap", {

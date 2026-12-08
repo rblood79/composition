@@ -6,6 +6,7 @@
  * 152 역참조로 "사용처 N" 을 단다 (R4 — 사람 경로의 확인과 같은 정보).
  */
 import type { DataOp } from "@composition/shared";
+import { redactUrl } from "../security/redactEndpointAuth";
 import { joinEndpointUrl } from "../tools/listApiEndpoints";
 
 export const DIFF_SAMPLE_ROWS_MAX = 3;
@@ -20,6 +21,8 @@ export interface DataChangeSummaryContext {
   usage: ReadonlyMap<string, number>;
   /** 존재하는 endpoint id — define_endpoint 의 신규/변경 판정 */
   endpointIds: ReadonlySet<string>;
+  /** id → 지금 주소 — 주소를 바꾸는 제안은 이전 주소를 같이 보인다 */
+  endpointUrls?: ReadonlyMap<string, string>;
   /** elementId → 요소 type (표시용) */
   elementTypes: ReadonlyMap<string, string>;
 }
@@ -79,6 +82,7 @@ export type DataChangeSummaryItem =
         method: string | null;
         url: string | null;
         isNew: boolean;
+        previousUrl?: string;
         headerKeys: string[];
       };
     }
@@ -283,6 +287,8 @@ export function summarizeDataChange(
         break;
       case "define_endpoint": {
         const id = op.endpoint.id ?? null;
+        const url = joinEndpointUrl(op.endpoint.baseUrl, op.endpoint.path);
+        const previous = id ? ctx.endpointUrls?.get(id) : undefined;
         items.push({
           kind: "endpoint",
           op: op.op,
@@ -290,7 +296,10 @@ export function summarizeDataChange(
             id,
             name: op.endpoint.name,
             method: op.endpoint.method,
-            url: joinEndpointUrl(op.endpoint.baseUrl, op.endpoint.path),
+            url,
+            ...(previous !== undefined && redactUrl(previous) !== redactUrl(url)
+              ? { previousUrl: redactUrl(previous) }
+              : {}),
             isNew: !(id && ctx.endpointIds.has(id)),
             headerKeys: (op.endpoint.headers ?? []).map((h) => h.key),
           },

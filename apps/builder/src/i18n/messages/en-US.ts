@@ -2026,6 +2026,8 @@ const catalog: TranslationKeys = {
     exportProjectSuccess: "Project saved to a local file.",
     exportProjectFailed: "Could not save the project: {message}",
     exportProjectJson: "Export as JSON (v1)",
+    importFontsSkipped:
+      "Fonts not imported: {count} (already installed, or over the limit)",
     importCurrentPageMissing:
       "The file's current page is not in the document — opened the first page.",
     importRecoveredGeneration:
@@ -2263,6 +2265,7 @@ const catalog: TranslationKeys = {
     defineEndpointUpdate: "Change API {name} — {method} {url}",
     deleteEndpoint: "Delete API {name}",
     headerKeys: "headers: {keys}",
+    urlChange: "address: {from} → {to}",
     fieldList: "Fields: {fields}",
     bindElement: "{element} → bind to table {name}",
     unbindElement: "{element}: unbind",
@@ -4266,6 +4269,10 @@ const formattedMessages: Record<
     `Change API ${String(args?.name ?? "")} — ${String(args?.method ?? "")} ${String(args?.url ?? "")}`,
   "dataDiff.deleteEndpoint": (args) => `Delete API ${String(args?.name ?? "")}`,
   "dataDiff.fieldList": (args) => `Fields: ${String(args?.fields ?? "")}`,
+  "dataDiff.urlChange": (args) =>
+    `address: ${String(args?.from ?? "")} → ${String(args?.to ?? "")}`,
+  "header.importFontsSkipped": (args) =>
+    `Fonts not imported: ${String(args?.count ?? "")} (already installed, or over the limit)`,
   "dataDiff.headerKeys": (args) => `headers: ${String(args?.keys ?? "")}`,
   "dataDiff.bindElement": (args) =>
     `${String(args?.element ?? "")} → bind to table ${String(args?.name ?? "")}`,

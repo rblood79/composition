@@ -122,6 +122,52 @@ export function sanitizeFontRegistry(value: unknown): FontRegistryV2 {
     : createEmptyRegistry();
 }
 
+/** What a face covers in CSS matching: its family, style and weight range (an omitted one is 400). */
+function cssSlot(face: FontFaceAsset) {
+  const weight = FONT_WEIGHT.test(face.weight ?? "") ? face.weight! : "400";
+  const [low, high = low] = weight
+    .replace("normal", "400")
+    .replace("bold", "700")
+    .split(" ")
+    .map(Number);
+  const style = FONT_STYLE.test(face.style ?? "")
+    ? face.style!.split(" ")[0]
+    : "normal";
+  return { key: `${style} ${face.family.trim().toLowerCase()}`, low, high };
+}
+
+/**
+ * A project file's faces added to this browser's (the registry is shared by every project). A face
+ * already installed (the same id) stays. A new one under an installed family · weight · style would
+ * take that font over in every project, so it is left out. `skipped`: the faces left out for that
+ * or for the limit.
+ */
+export function mergeFontRegistry(
+  current: FontRegistryV2,
+  imported: unknown,
+): { registry: FontRegistryV2; skipped: number } {
+  const ids = new Set(current.faces.map((face) => face.id));
+  const installed = current.faces.map(cssSlot);
+  const takesOver = (face: FontFaceAsset) => {
+    const next = cssSlot(face);
+    return installed.some(
+      (slot) =>
+        slot.key === next.key && slot.low <= next.high && next.low <= slot.high,
+    );
+  };
+  // (Not through `sanitizeFontRegistry`: it cuts at the limit before the overlap is known.)
+  const fresh = isValidRegistry(imported)
+    ? imported.faces.filter(isFontFace).filter((face) => !ids.has(face.id))
+    : [];
+  const added = fresh
+    .filter((face) => !takesOver(face))
+    .slice(0, Math.max(0, FONT_LIMITS.MAX_FACES - current.faces.length));
+  return {
+    registry: { version: 2, faces: [...current.faces, ...added] },
+    skipped: fresh.length - added.length,
+  };
+}
+
 export function validateFontFile(file: File): string | null {
   const ext = "." + file.name.split(".").pop()?.toLowerCase();
   if (

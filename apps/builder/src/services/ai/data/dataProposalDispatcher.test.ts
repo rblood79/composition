@@ -31,7 +31,10 @@ import {
   subscribeAgentCommandConfirmation,
   type AgentCommandConfirmationRequest,
 } from "../../agent/agentCommandConfirmation";
-import { dispatchDataProposal } from "./dataProposalDispatcher";
+import {
+  dispatchDataProposal,
+  ProposalOpsSchema,
+} from "./dataProposalDispatcher";
 import { installTestDataChangeRecorder } from "../../../builder/stores/utils/__tests__/support/dataChangeRecorder";
 
 installTestDataChangeRecorder(() => undefined);
@@ -195,5 +198,15 @@ describe("dispatchDataProposal", () => {
     expect(append).toHaveBeenCalledWith(
       expect.objectContaining({ status: "error" }),
     );
+  });
+});
+
+describe("replace_rows — 사람 전용", () => {
+  it.each([[[]], [[{ a: 1 }]]])("AI 제안으로 받지 않는다 (%j)", (rows) => {
+    expect(
+      ProposalOpsSchema.safeParse([
+        { op: "replace_rows", collectionId: "c1", rows },
+      ]).success,
+    ).toBe(false);
   });
 });

@@ -1730,6 +1730,7 @@ export interface TranslationKeys {
     exportProjectSuccess: string;
     exportProjectFailed: string;
     exportProjectJson: string;
+    importFontsSkipped: string;
     importCurrentPageMissing: string;
     importRecoveredGeneration: string;
     storageProtected: string;
@@ -1960,6 +1961,7 @@ export interface TranslationKeys {
     defineEndpointUpdate: string;
     deleteEndpoint: string;
     headerKeys: string;
+    urlChange: string;
     fieldList: string;
     bindElement: string;
     unbindElement: string;

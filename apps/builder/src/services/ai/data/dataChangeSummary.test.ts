@@ -232,4 +232,33 @@ describe("summarizeDataChange", () => {
     ]);
     expect(usedBy).toEqual([{ id: "users", name: "Users", count: 3 }]);
   });
+
+  it("define_endpoint: 주소를 바꾸면 이전 주소를 같이 낸다 (auth query 는 가려서)", () => {
+    const { items } = summarizeDataChange(
+      [
+        {
+          op: "define_endpoint",
+          endpoint: {
+            id: "ep1",
+            name: "getUsers",
+            method: "GET",
+            baseUrl: "https://other.test",
+            path: "/users",
+          },
+        },
+      ],
+      {
+        collections: [],
+        endpointIds: new Set(["ep1"]),
+        endpointUrls: new Map([
+          ["ep1", "https://api.test/users?token=fake-token"],
+        ]),
+      } as never,
+    );
+    expect(items[0]).toMatchObject({
+      endpoint: {
+        previousUrl: "https://api.test/users?token={{secret.TOKEN}}",
+      },
+    });
+  });
 });

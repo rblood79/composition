@@ -3,19 +3,10 @@ export interface CustomFontAsset {
   family: string;
   source: string;
   format?:
-    | "woff2"
-    | "woff"
-    | "truetype"
-    | "opentype"
-    | "embedded-opentype"
-    | "svg";
+    "woff2" | "woff" | "truetype" | "opentype" | "embedded-opentype" | "svg";
 }
 
 export const CUSTOM_FONT_STORAGE_KEY = "composition.custom-fonts";
-
-function escapeCssString(value: string): string {
-  return value.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-}
 
 export function inferFontFormatFromName(
   fileName: string,
@@ -32,19 +23,4 @@ export function inferFontFormatFromName(
 
 export function stripExtension(fileName: string): string {
   return fileName.replace(/\.[^.]+$/, "");
-}
-
-export function buildCustomFontFaceCss(fonts: CustomFontAsset[]): string {
-  if (fonts.length === 0) return "";
-
-  return fonts
-    .filter((font) => font.family.trim() && font.source.trim())
-    .map((font) => {
-      const family = escapeCssString(font.family.trim());
-      const src = font.source.trim();
-      const format = font.format ? ` format('${font.format}')` : "";
-
-      return `@font-face {\n  font-family: "${family}";\n  src: url("${src}")${format};\n  font-display: swap;\n}`;
-    })
-    .join("\n\n");
 }

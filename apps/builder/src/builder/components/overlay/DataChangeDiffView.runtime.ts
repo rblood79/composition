@@ -7,6 +7,7 @@
  * 되돌림 가능 표시는 다이얼로그 meta 줄 (undo: history) 이 이미 담당한다.
  */
 
+import { joinEndpointUrl } from "../../../services/ai/tools/listApiEndpoints";
 import type { DataOp } from "@composition/shared";
 
 import { getAiReadHost } from "../../../services/ai/aiReadHost";
@@ -32,6 +33,9 @@ export function readDataChangeSummaryContext(): DataChangeSummaryContext {
     collections,
     usage,
     endpointIds: new Set(apiEndpoints.map((e) => e.id)),
+    endpointUrls: new Map(
+      apiEndpoints.map((e) => [e.id, joinEndpointUrl(e.baseUrl, e.path)]),
+    ),
     elementTypes,
   };
 }
