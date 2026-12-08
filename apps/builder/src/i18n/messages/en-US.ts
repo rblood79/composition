@@ -2195,6 +2195,7 @@ const catalog: TranslationKeys = {
     catFocus: "Focus",
     switchToLight: "Switch to light mode",
     switchToDark: "Switch to dark mode",
+    recommendedTone: "{tone} · Recommended tone for {accent}",
   },
   iconPicker: {
     title: "Icons",
@@ -3921,6 +3922,8 @@ const formattedMessages: Record<
   string,
   (args: FormatterVariables | undefined) => string
 > = {
+  "themes.recommendedTone": (args) =>
+    `${String(args?.tone ?? "")} · Recommended tone for ${String(args?.accent ?? "")}`,
   "header.storageUsage": (args) =>
     `Using ${String(args?.used ?? "–")} of ${String(args?.quota ?? "–")}`,
   "header.importProjectFailed": (args) =>

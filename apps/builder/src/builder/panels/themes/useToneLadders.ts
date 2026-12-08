@@ -17,16 +17,15 @@ import {
 
 export type ToneLadder = Readonly<Record<number, string>>;
 
-export function useToneLadders(): Readonly<
-  Record<NeutralPreset, ToneLadder | undefined>
-> {
+export function useToneLadders() {
   const ladders = useSyncExternalStore(onThemeLaddersLoaded, themeLadderModule);
   useEffect(() => {
     void loadThemeLadders();
   }, []);
   return useMemo(
-    () =>
-      Object.fromEntries(
+    () => ({
+      hues: ladders?.TONE_PRESET_HUES,
+      swatches: Object.fromEntries(
         NEUTRAL_PRESETS.map((preset) => [
           preset,
           preset === "neutral"
@@ -34,6 +33,7 @@ export function useToneLadders(): Readonly<
             : ladders?.toneLadder(preset, "light"),
         ]),
       ) as Record<NeutralPreset, ToneLadder | undefined>,
+    }),
     [ladders],
   );
 }

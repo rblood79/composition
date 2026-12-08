@@ -770,6 +770,28 @@ describe("ADR-248 G1 isolated catalog graph", () => {
       { kind: "put", entry: { ...root, themeIds: [theme.id] } },
       { kind: "put", entry: theme },
     ]);
+    for (const palette of [
+      { name: "Neighboring", colors: ["#abcdef"] },
+      { name: "Unknown", colors: Array(5).fill("#123456") },
+      {
+        name: "Counterpoint",
+        colors: ["#abcdef", "#123456", "red", "#654321", "#fedcba"],
+      },
+    ]) {
+      failureCode(
+        () =>
+          request(graph, [
+            {
+              kind: "put",
+              entry: {
+                ...theme,
+                preset: { ...theme.preset, suggestedPalette: palette },
+              } as never,
+            },
+          ]),
+        "INVALID_THEME_PRESET",
+      );
+    }
     failureCode(
       () =>
         request(graph, [

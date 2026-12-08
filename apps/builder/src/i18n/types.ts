@@ -1894,6 +1894,7 @@ export interface TranslationKeys {
     /** 테마 패널 헤더의 라이트 · 다크 미리보기 토글 (aria-label). */
     switchToLight: string;
     switchToDark: string;
+    recommendedTone: string;
   };
   /** 아이콘 피커 (Icon prop 선택 popover). */
   iconPicker: {

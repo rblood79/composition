@@ -7,7 +7,7 @@ export const PICKER_BACKGROUND = {
   isFocusVisible: "{color.picker-background-hover}",
   isPressed: "{color.picker-background-hover}",
   isExpanded: "{color.picker-background-hover}",
-  isDisabled: "{color.picker-background}",
+  isDisabled: "{color.disabled}",
   isQuiet: "{color.transparent}",
 } as const;
 export const PICKER_CONTENT = {

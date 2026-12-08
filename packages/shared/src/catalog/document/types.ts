@@ -1,3 +1,4 @@
+import type { AppliedThemePalette } from "../../theme/appliedThemePalette";
 import type { ComponentRule } from "../../types/catalog-style.types";
 import type { CatalogNumberRange } from "./numberRangeValue";
 import type { FieldEncoding } from "../../collections/intake/encodingKinds";
@@ -499,7 +500,9 @@ export const NEUTRAL_PRESETS = [
 ] as const;
 export type NeutralPreset = (typeof NEUTRAL_PRESETS)[number];
 
+export type { AppliedThemePalette } from "../../theme/appliedThemePalette";
 export type ThemePreset = {
+  suggestedPalette?: AppliedThemePalette | null;
   tint:
     | "red"
     | "orange"

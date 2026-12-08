@@ -1,4 +1,6 @@
 /** Catalog 시각 규칙, 테마 snapshot, 페이지 배치의 공용 값 계약. 문서 저장 모델은 catalog/document/types. */
+import type { AppliedThemePalette } from "../theme/appliedThemePalette";
+export type { AppliedThemePalette } from "../theme/appliedThemePalette";
 import type { ConditionalValue } from "../catalog/rule/conditionTree";
 import type { ComponentRulePaint } from "../catalog/rule/rulePaintTree";
 import type { BreakpointName, ResponsiveValue } from "./responsive.types";
@@ -11,6 +13,7 @@ export interface ThemeSnapshot {
   neutral: string;
   /** Border radius 스케일 */
   radiusScale: string;
+  suggestedPalette?: AppliedThemePalette | null;
   /** 향후 확장: per-element theme override, custom token map 등 */
   customTokens?: Record<string, string>;
 }

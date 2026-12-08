@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { lightColors } from "@composition/rendering";
 import { createThemeDefinition } from "../../theme/themesCollection";
 import { DEFAULT_BASE_TYPOGRAPHY } from "../runtime/fontDefaults";
+import { contrastRatio } from "../runtime/accentContrast";
 
 async function freshModules() {
   vi.resetModules();
@@ -55,6 +56,78 @@ describe("ADR-302 — 사다리 lazy 로드", () => {
     });
     expect(s.warnings).toEqual([]);
     expect(s.colors.light.accent).toBe(lightColors.accent);
+  });
+
+  it("기본 축에서도 선택 팔레트를 로드하고 양 모드의 차트·옅은 강조 면을 함께 적용한다", async () => {
+    const { ladders, resolveThemeSnapshot } = await freshModules();
+    const t = theme("blue");
+    const options = { baseTypographySeed: DEFAULT_BASE_TYPOGRAPHY };
+    const original = resolveThemeSnapshot(t, options);
+    t.preset.suggestedPalette = {
+      name: "Counterpoint",
+      colors: ["#3660f0", "#93a1ff", "#b85c22", "#92400e", "#30368d"],
+    };
+    expect(resolveThemeSnapshot(t, options).warnings).toContain(
+      ladders.THEME_LADDERS_PENDING,
+    );
+    await ladders.loadThemeLadders();
+    const applied = resolveThemeSnapshot(t, options);
+    expect(applied.warnings).toEqual([]);
+    for (const mode of ["light", "dark"] as const) {
+      const colors = applied.colors[mode];
+      for (const key of [
+        "accent",
+        "accent-fill",
+        "page-background",
+        "layer-2",
+        "popover-background",
+        "negative",
+        "positive",
+      ]) {
+        expect(colors[key]).toBe(original.colors[mode][key]);
+      }
+      const keys = Array.from(
+        { length: 8 },
+        (_, i) => `chart-categorical-${i + 1}`,
+      );
+      for (const key of ["accent-subtle", ...keys]) {
+        expect(colors[key]).not.toBe(original.colors[mode][key]);
+        expect(applied.colors.light[key]).not.toBe(applied.colors.dark[key]);
+        expect(applied.cssVars).toContainEqual({
+          name: `--${key}`,
+          value: colors[key],
+          isDark: mode === "dark",
+          color: true,
+        });
+      }
+      expect(new Set(keys.map((key) => colors[key])).size).toBe(8);
+      for (const key of keys)
+        expect(
+          contrastRatio(colors[key]!, colors["layer-1"]!),
+        ).toBeGreaterThanOrEqual(3);
+      for (const text of ["neutral", "accent-content"])
+        expect(
+          contrastRatio(colors[text]!, colors["accent-subtle"]!),
+        ).toBeGreaterThanOrEqual(4.5);
+    }
+    t.preset.neutral = "stone";
+    const rethemed = resolveThemeSnapshot(t, options);
+    expect(rethemed.colors.light["page-background"]).toBe("#faf8f6");
+    expect(rethemed.colors.light["chart-categorical-1"]).not.toBe(
+      original.colors.light["chart-categorical-1"],
+    );
+    t.tokens["color.chart-categorical-1"] = {
+      type: "color",
+      source: "user-defined",
+      value: "#123456",
+    };
+    const overridden = resolveThemeSnapshot(t, options);
+    expect(overridden.colors.light["chart-categorical-1"]).toBe("#123456");
+    expect(overridden.colors.dark["chart-categorical-1"]).toBe("#123456");
+    delete t.tokens["color.chart-categorical-1"];
+    t.preset.suggestedPalette = null;
+    t.preset.neutral = "neutral";
+    expect(resolveThemeSnapshot(t, options).colors).toEqual(original.colors);
   });
 
   it("로드가 구독보다 먼저 끝나도 구독자를 한 번 부른다 (Builder: workspace 가 로드를 시작한 뒤 effect 가 구독)", async () => {

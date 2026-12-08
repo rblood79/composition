@@ -2190,6 +2190,7 @@ const catalog: TranslationKeys = {
     catFocus: "포커스",
     switchToLight: "라이트 모드로",
     switchToDark: "다크 모드로",
+    recommendedTone: "{tone} · {accent}에 추천하는 Tone",
   },
   iconPicker: {
     title: "아이콘",
@@ -3913,6 +3914,8 @@ const formattedMessages: Record<
   string,
   (args: FormatterVariables | undefined) => string
 > = {
+  "themes.recommendedTone": (args) =>
+    `${String(args?.tone ?? "")} · ${String(args?.accent ?? "")}에 추천하는 Tone`,
   "header.storageUsage": (args) =>
     `사용량 ${String(args?.used ?? "–")} / ${String(args?.quota ?? "–")}`,
   "header.importProjectFailed": (args) =>

@@ -92,6 +92,9 @@ export function catalogThemeDefinition(
       darkMode: theme.preset.darkMode,
       neutral: theme.preset.neutral,
       radiusScale: theme.preset.radius,
+      ...(theme.preset.suggestedPalette && {
+        suggestedPalette: theme.preset.suggestedPalette,
+      }),
     },
     tokens: tokensOf(graph, theme.tokenIds),
   };

@@ -1,3 +1,4 @@
+import { isAppliedThemePalette } from "../../theme/appliedThemePalette";
 import { catalogPropValueFits, scalarFitsType } from "./valueType";
 import {
   catalogFilterDoConditionFits,
@@ -2244,7 +2245,16 @@ export function validateCatalogEntry(value: unknown): CatalogEntry {
       string(item.name, "entry.name");
       list(item.tokenIds, "project:token:", "entry.tokenIds");
       const preset = object(item.preset, "entry.preset");
-      exact(preset, Object.keys(presetValues), "entry.preset");
+      exact(
+        preset,
+        [...Object.keys(presetValues), "suggestedPalette"],
+        "entry.preset",
+      );
+      if (
+        preset.suggestedPalette != null &&
+        !isAppliedThemePalette(preset.suggestedPalette)
+      )
+        invalid("INVALID_THEME_PRESET", "entry.preset.suggestedPalette");
       for (const [key, allowed] of Object.entries(presetValues))
         if (!allowed.has(preset[key] as never))
           invalid("INVALID_THEME_PRESET", `entry.preset.${key}`);

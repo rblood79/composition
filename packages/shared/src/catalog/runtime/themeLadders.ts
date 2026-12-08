@@ -62,14 +62,15 @@ export function themeAccentHex(
   return typeof value === "string" ? value : undefined;
 }
 
-/** 이 preset 이 생성 사다리를 쓰는가 — 기본 tint (blue · hex 없음) 와 기본 Tone (neutral) 이면 아니다. */
+/** 기본 Blue + Neutral도 선택한 팔레트가 있으면 모드별 역할 색을 생성한다. */
 export function themeNeedsLadders(
-  preset: { tint?: string; neutral?: string },
+  preset: { tint?: string; neutral?: string; suggestedPalette?: unknown },
   accentHex: string | undefined,
 ): boolean {
   return (
     (preset.tint || "blue") !== "blue" ||
     accentHex !== undefined ||
-    (preset.neutral || "neutral") !== "neutral"
+    (preset.neutral || "neutral") !== "neutral" ||
+    preset.suggestedPalette != null
   );
 }

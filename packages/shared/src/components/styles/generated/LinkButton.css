@@ -186,7 +186,7 @@
 }
 
 .react-aria-LinkButton:where([data-variant="accent"][data-picker][data-disabled]) {
-  background: var(--bg-picker);
+  background: var(--bg-disabled);
 }
 
 .react-aria-LinkButton:where([data-variant="accent"][data-picker][data-quiet]) {
@@ -253,7 +253,7 @@
 
 @media (forced-colors: active) {
 .react-aria-LinkButton:where([data-variant="accent"][data-picker][data-disabled]) {
-  background: var(--bg-picker);
+  background: var(--bg-disabled);
 }
 }
 
@@ -476,7 +476,7 @@
 }
 
 .react-aria-LinkButton:where([data-variant="primary"][data-picker][data-disabled]) {
-  background: var(--bg-picker);
+  background: var(--bg-disabled);
 }
 
 .react-aria-LinkButton:where([data-variant="primary"][data-picker][data-quiet]) {
@@ -543,7 +543,7 @@
 
 @media (forced-colors: active) {
 .react-aria-LinkButton:where([data-variant="primary"][data-picker][data-disabled]) {
-  background: var(--bg-picker);
+  background: var(--bg-disabled);
 }
 }
 
@@ -766,7 +766,7 @@
 }
 
 .react-aria-LinkButton:where([data-variant="secondary"][data-picker][data-disabled]) {
-  background: var(--bg-picker);
+  background: var(--bg-disabled);
 }
 
 .react-aria-LinkButton:where([data-variant="secondary"][data-picker][data-quiet]) {
@@ -833,7 +833,7 @@
 
 @media (forced-colors: active) {
 .react-aria-LinkButton:where([data-variant="secondary"][data-picker][data-disabled]) {
-  background: var(--bg-picker);
+  background: var(--bg-disabled);
 }
 }
 
@@ -1056,7 +1056,7 @@
 }
 
 .react-aria-LinkButton:where([data-variant="negative"][data-picker][data-disabled]) {
-  background: var(--bg-picker);
+  background: var(--bg-disabled);
 }
 
 .react-aria-LinkButton:where([data-variant="negative"][data-picker][data-quiet]) {
@@ -1123,7 +1123,7 @@
 
 @media (forced-colors: active) {
 .react-aria-LinkButton:where([data-variant="negative"][data-picker][data-disabled]) {
-  background: var(--bg-picker);
+  background: var(--bg-disabled);
 }
 }
 
@@ -1246,7 +1246,7 @@
 }
 
 .react-aria-LinkButton:where([data-variant="premium"][data-picker][data-disabled]) {
-  background: var(--bg-picker);
+  background: var(--bg-disabled);
 }
 
 .react-aria-LinkButton:where([data-variant="premium"][data-picker][data-quiet]) {
@@ -1313,7 +1313,7 @@
 
 @media (forced-colors: active) {
 .react-aria-LinkButton:where([data-variant="premium"][data-picker][data-disabled]) {
-  background: var(--bg-picker);
+  background: var(--bg-disabled);
 }
 }
 
@@ -1436,7 +1436,7 @@
 }
 
 .react-aria-LinkButton:where([data-variant="genai"][data-picker][data-disabled]) {
-  background: var(--bg-picker);
+  background: var(--bg-disabled);
 }
 
 .react-aria-LinkButton:where([data-variant="genai"][data-picker][data-quiet]) {
@@ -1503,7 +1503,7 @@
 
 @media (forced-colors: active) {
 .react-aria-LinkButton:where([data-variant="genai"][data-picker][data-disabled]) {
-  background: var(--bg-picker);
+  background: var(--bg-disabled);
 }
 }
 

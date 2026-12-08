@@ -24,9 +24,14 @@ import {
   type ColorAliasEntry,
   type SpectrumLadderFamily,
 } from "@composition/rendering";
-import { NEUTRAL_PRESETS, type NeutralPreset } from "../document/types";
+import {
+  NEUTRAL_PRESETS,
+  type AppliedThemePalette,
+  type NeutralPreset,
+} from "../document/types";
 import { contrastRatio, relativeLuminance } from "./accentContrast";
 import { hexToOklch, oklchToHexInGamut } from "./oklchToHex";
+import { applyPaletteRoles } from "./paletteRoles";
 
 export type LadderMode = "light" | "dark";
 export type Ladder = Readonly<Record<number, string>>;
@@ -40,6 +45,7 @@ export interface LadderHue {
 export interface ThemeLadderInput {
   accent?: LadderHue;
   tone?: LadderHue;
+  palette?: AppliedThemePalette["colors"];
 }
 
 export interface GeneratedThemeColors {
@@ -75,8 +81,8 @@ function sortedSteps(ladder: Ladder): number[] {
  * Spectrum blue 사다리 (그 모드) 의 명도 → chroma 비 (가장 진한 단 = 1). 생성 사다리의 단별 chroma 모양.
  */
 function chromaShape(mode: LadderMode): (l: number) => number {
-  const points = Object.values(SPECTRUM_LADDERS.blue[mode]).map(
-    (hex) => hexToOklch(hex)!,
+  const points = Object.values(SPECTRUM_LADDERS.blue[mode]).map((hex) =>
+    hexToOklch(hex)!,
   );
   const peak = Math.max(...points.map((p) => p.c));
   return (l) => {
@@ -115,10 +121,7 @@ export function generateLadder(input: {
       let hi = darker ? bgL : 1;
       for (let i = 0; i < SEARCH_STEPS; i++) {
         const mid = (lo + hi) / 2;
-        const ratio = contrastRatio(
-          oklchToHexInGamut(mid, chroma(mid), h),
-          bg,
-        );
+        const ratio = contrastRatio(oklchToHexInGamut(mid, chroma(mid), h), bg);
         if (darker === ratio > target) lo = mid;
         else hi = mid;
       }
@@ -314,8 +317,9 @@ function repairRoles(
           : undefined;
       if (!moved && hue && at >= 0) {
         const lOf = (i: number) =>
-          hexToOklch(ladder[steps[Math.max(0, Math.min(steps.length - 1, i))]!]!)!
-            .l;
+          hexToOklch(
+            ladder[steps[Math.max(0, Math.min(steps.length - 1, i))]!]!,
+          )!.l;
         const from = lOf(at - MAX_REPAIR_STEPS);
         const to = lOf(at + MAX_REPAIR_STEPS);
         const origin = lOf(at);
@@ -404,7 +408,9 @@ export function buildThemeColors(
       const { c, h } = input.tone;
       roles["page-background"] = oklchToHexInGamut(0.98, c * 0.25, h);
     }
-    if (input.accent || input.tone) repairRoles(roles, mode, axes, input, failures);
+    if (input.accent || input.tone)
+      repairRoles(roles, mode, axes, input, failures);
+    if (input.palette) applyPaletteRoles(roles, input.palette, tone);
     out[mode] = roles;
   }
   return { light: out.light, dark: out.dark, ladders, failures };

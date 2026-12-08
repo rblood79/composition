@@ -1,9 +1,5 @@
 import "fake-indexeddb/auto";
-import {
-  lightColors,
-  resolveToken,
-  typography,
-} from "@composition/rendering";
+import { lightColors, resolveToken, typography } from "@composition/rendering";
 import { beforeAll, afterEach, describe, expect, it, vi } from "vitest";
 import { preloadChartFamilies } from "./support/chartFamilies";
 import { CatalogGraph } from "../../../../../../packages/shared/src/catalog/document/graph";
@@ -544,6 +540,111 @@ describe("ADR-248 Phase 4e-4d-4 Themes panel host", () => {
     });
     workspace.undo();
     expect(project(workspace).themeIds).toEqual([]);
+  });
+
+  it("선택한 팔레트는 활성 테마에 즉시 저장되고 변경·해제·복원은 한 번씩 기록된다", async () => {
+    const { workspace, library, storage } = await open();
+    const graph = workspace.runtime.graph;
+    const host = createCatalogThemesHost(workspace);
+    const active = (source = graph) => {
+      const themes = catalogThemesView(source);
+      return themes.items[themes.active]!;
+    };
+    const first = {
+      name: "Counterpoint",
+      colors: ["#3660f0", "#875630", "#3150af", "#ffd787", "#804573"],
+    } as const;
+    const second = { ...first, name: "One Material" } as const;
+
+    expect(host.setActiveThemePalette(null)).toBe(false);
+    workspace.runtime.clearHistory();
+    expect(host.setActiveThemePalette(first)).toBe(true);
+    expect(workspace.runtime.historyDepth.undo).toBe(1);
+    expect(active().preset.suggestedPalette).toEqual(first);
+    expect(host.setActiveThemePalette(structuredClone(first))).toBe(false);
+    workspace.undo();
+    expect(project(workspace).themeIds).toEqual([]);
+    workspace.redo();
+    expect(host.setActiveThemePreset({ neutral: "mist" })).toBe(true);
+    expect(active().preset.suggestedPalette).toEqual(first);
+    expect(host.setActiveThemeAccent({ tint: "blue" })).toBe(false);
+    expect(host.setActiveThemePalette(second)).toBe(true);
+    expect(active().preset.suggestedPalette).toEqual(second);
+    expect(host.setActiveThemePalette(null)).toBe(true);
+    expect(active().preset.suggestedPalette).toBeUndefined();
+    workspace.undo();
+    expect(active().preset.suggestedPalette).toEqual(second);
+    workspace.undo();
+    expect(active().preset.suggestedPalette).toEqual(first);
+    expect(host.addThemeFromActive("Copy")).toEqual(active().id);
+    expect(active().preset.suggestedPalette).toEqual(first);
+
+    await workspace.runtime.save();
+    const restored = new CatalogGraph(
+      await storage.load(graph.projectId, library),
+      library,
+    );
+    expect(active(restored).preset.suggestedPalette).toEqual(first);
+    expect(
+      catalogThemeState(restored).snapshot().preset.suggestedPalette,
+    ).toEqual(first);
+    const revision = graph.revision;
+    expect(host.setActiveThemeAccent({ hex: "#FF5A1F" })).toBe(true);
+    expect(graph.revision).toBe(revision + 1);
+    expect(active().preset.suggestedPalette).toBeUndefined();
+    workspace.undo();
+    expect(active().preset.suggestedPalette).toEqual(first);
+    expect(active().tokens["color.accent"]).toBeUndefined();
+    host.setActiveThemeAccent({ tint: "green" });
+    expect(active().preset.suggestedPalette).toBeUndefined();
+  });
+
+  it("실제 Accent 견본과 팔레트는 루트 및 테마 토큰의 우선순위를 따른다", async () => {
+    const { workspace } = await open();
+    const graph = workspace.runtime.graph;
+    const host = createCatalogThemesHost(workspace);
+    const id = "project:token:root-accent" as EntryId<"token">;
+    workspace.execute(() => ({
+      label: "Root accent",
+      ops: [
+        {
+          kind: "put",
+          entry: {
+            kind: "token",
+            id,
+            name: "color.accent",
+            tokenType: "color",
+            value: "#AbC",
+            source: "user-defined",
+          },
+        },
+        { kind: "put", entry: { ...project(workspace), tokenIds: [id] } },
+      ],
+    }));
+    const { result, rerender } = renderHook(() => host.useEffectiveAccentHex());
+    expect(result.current).toBe("#aabbcc");
+    host.setActiveThemePalette({
+      name: "Neighboring",
+      colors: ["#aabbcc", "#223344", "#445566", "#667788", "#99aabb"],
+    });
+    const themes = catalogThemesView(graph);
+    const original = themes.items[themes.active]!.preset.suggestedPalette;
+    host.setThemeToken(themes.active, "color.accent", {
+      type: "color",
+      value: "#EF6",
+      source: "user-defined",
+    });
+    rerender();
+    expect(result.current).toBe("#eeff66");
+    expect(
+      catalogThemesView(graph).items[themes.active]!.preset.suggestedPalette,
+    ).toBeUndefined();
+    workspace.undo();
+    rerender();
+    expect(result.current).toBe("#aabbcc");
+    expect(
+      catalogThemesView(graph).items[themes.active]!.preset.suggestedPalette,
+    ).toEqual(original);
   });
 
   it("custom accent (2026-11-10): a hex is the theme's `color.accent`; a preset drops it in one step", async () => {

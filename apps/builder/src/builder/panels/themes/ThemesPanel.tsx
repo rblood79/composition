@@ -20,11 +20,13 @@ import {
   NEUTRAL_PRESETS,
   type NeutralPreset,
 } from "../../../utils/theme/neutralToSkiaColors";
-import { oklchToHex } from "../../../utils/theme/oklchToHex";
+import { hexToOklch, oklchToHex } from "../../../utils/theme/oklchToHex";
 import { PanelHeader } from "../../components/panel/PanelHeader";
 import { Section as PropertySection } from "../../components/panel/Section";
 import { PropertySelect } from "../../components/property/PropertySelect";
 import { PanelContents } from "../../components/panel/PanelContents";
+import { ActionTooltipTrigger } from "../../components/ui/ActionTooltip";
+import { recommendTone } from "./recommendedTone";
 import { useToneLadders } from "./useToneLadders";
 import { ThemePaletteSuggestions } from "./ThemePaletteSuggestions";
 import { ThemeListSection } from "./ThemeListSection";
@@ -38,7 +40,6 @@ import { ACTION_ICONS } from "../../config/actionIcons";
 import { useThemeConfigStore } from "../../../stores/themeConfigStore";
 import { CatalogStylesHostProvider } from "../styles/catalog/CatalogStylesPanel";
 import { hex6ToHex8, tryParseRacColor } from "../styles/utils/colorUtils";
-import { themeAccentHex } from "../../../../../../packages/shared/src/catalog/runtime/themeLadders";
 import "./ThemesPanel.css";
 
 // ============================================================================
@@ -220,37 +221,42 @@ interface NeutralSwatchProps {
   /** 그 Tone 사다리의 견본 단 — 생성 chunk 로드 전이면 없다. */
   hex: string | undefined;
   selected: boolean;
+  recommendation?: { label: string; accentHex: string };
   onSelect: (preset: NeutralPreset) => void;
 }
 
-const NeutralSwatch = memo(
-  function NeutralSwatch({
-    preset,
-    hex,
-    selected,
-    onSelect,
-  }: NeutralSwatchProps) {
-    const handlePress = useCallback(() => onSelect(preset), [preset, onSelect]);
-    const color = parseColor(hex ?? "#00000000");
-
-    return (
+const NeutralSwatch = memo(function NeutralSwatch({
+  preset,
+  hex,
+  selected,
+  recommendation,
+  onSelect,
+}: NeutralSwatchProps) {
+  const handlePress = useCallback(() => onSelect(preset), [preset, onSelect]);
+  const label = NEUTRAL_LABELS[preset];
+  return (
+    <ActionTooltipTrigger tooltip={recommendation?.label ?? label}>
       <Button
         className="react-aria-Group color-swatch-button tint-swatch"
-        aria-label={NEUTRAL_LABELS[preset]}
+        aria-label={label}
+        aria-pressed={selected}
         data-selected={selected || undefined}
+        data-recommended={recommendation ? true : undefined}
         onPress={handlePress}
       >
-        <ColorSwatch color={color} />
+        <ColorSwatch color={parseColor(hex ?? "#00000000")} />
         {selected && <SwatchCheck />}
+        {recommendation && (
+          <span
+            className="tone-recommendation-mark"
+            aria-hidden="true"
+            style={{ backgroundColor: recommendation.accentHex }}
+          />
+        )}
       </Button>
-    );
-  },
-  (prev, next) =>
-    prev.preset === next.preset &&
-    prev.hex === next.hex &&
-    prev.selected === next.selected &&
-    prev.onSelect === next.onSelect,
-);
+    </ActionTooltipTrigger>
+  );
+});
 
 // ============================================================================
 // Select 옵션
@@ -288,7 +294,7 @@ function ThemesContent() {
   const currentTint = preset.tint as TintPreset;
   const darkMode = preset.darkMode;
   const neutral = preset.neutral as NeutralPreset;
-  const toneLadders = useToneLadders();
+  const { swatches: toneLadders, hues } = useToneLadders();
   const toneHex = toneLadders[neutral]?.[NEUTRAL_SWATCH_STEP];
   const radiusScale = preset.radiusScale;
   const baseTypography = host.useBaseTypography();
@@ -310,10 +316,18 @@ function ThemesContent() {
     },
     [host],
   );
-  // ADR-302 — 활성 테마의 `color.accent` hex 가 있으면 tint 대신 그 색이 accent 다
-  const themes = host.useThemes();
-  const activeTokens = themes?.items[themes.active]?.tokens;
-  const customAccent = activeTokens ? themeAccentHex(activeTokens) : undefined;
+  const customAccent = host.useEffectiveAccentHex();
+  const accentHex = customAccent ?? TINT_HEX_MAP[currentTint];
+  const accent =
+    (customAccent && hexToOklch(customAccent)) || TINT_PRESETS[currentTint];
+  const recommended = hues && recommendTone(accent, hues);
+  const recommendation = recommended && {
+    accentHex,
+    label: t("themes.recommendedTone", {
+      tone: NEUTRAL_LABELS[recommended],
+      accent: customAccent ?? TINT_LABELS[currentTint],
+    }),
+  };
   const handleCustomAccent = useCallback(
     (hex: string) => {
       host.setActiveThemeAccent({ hex });
@@ -418,6 +432,9 @@ function ThemesContent() {
                   preset={preset}
                   hex={toneLadders[preset]?.[NEUTRAL_SWATCH_STEP]}
                   selected={neutral === preset}
+                  recommendation={
+                    recommended === preset ? recommendation : undefined
+                  }
                   onSelect={handleNeutralSelect}
                 />
               ))}
@@ -425,8 +442,10 @@ function ThemesContent() {
           </fieldset>
           {toneHex && (
             <ThemePaletteSuggestions
-              accent={customAccent ?? TINT_HEX_MAP[currentTint]}
+              accent={accentHex}
               tone={toneHex}
+              applied={preset.suggestedPalette}
+              onChange={host.setActiveThemePalette}
             />
           )}
         </PropertySection>

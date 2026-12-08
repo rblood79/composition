@@ -7,6 +7,10 @@
  * 저장 규칙 (ADR-143 델타): 테마의 `tokens` 는 preset seed 와 **다른 명시 값만**. 미편집 테마는
  * `tokens = {}`. root `document.tokens` 는 테마 무관 `user-defined` 만 남는다.
  */
+import {
+  isAppliedThemePalette,
+  sameAppliedThemePalette,
+} from "./appliedThemePalette";
 import type {
   ThemeDefinition,
   ThemePreset,
@@ -44,12 +48,7 @@ export interface BaseTypographyValue {
 
 // ───────────────────────────── 구조 검사 ─────────────────────────────
 
-const PRESET_KEYS: readonly (keyof ThemePreset)[] = [
-  "tint",
-  "darkMode",
-  "neutral",
-  "radiusScale",
-];
+const PRESET_KEYS = ["tint", "darkMode", "neutral", "radiusScale"] as const;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -57,6 +56,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 export function isThemePreset(value: unknown): value is ThemePreset {
   if (!isRecord(value)) return false;
+  if (
+    value.suggestedPalette != null &&
+    !isAppliedThemePalette(value.suggestedPalette)
+  )
+    return false;
   return PRESET_KEYS.every(
     (key) =>
       typeof value[key] === "string" && (value[key] as string).length > 0,
@@ -106,6 +110,7 @@ export function readLegacyThemeSnapshot(value: unknown): ThemePreset | null {
     darkMode: value.darkMode,
     neutral: value.neutral,
     radiusScale: value.radiusScale,
+    ...(value.suggestedPalette && { suggestedPalette: value.suggestedPalette }),
   };
 }
 
@@ -320,6 +325,16 @@ export function setThemePreset(
       preset[key] = value;
       changed = true;
     }
+  }
+  const palette =
+    patch.suggestedPalette !== undefined
+      ? patch.suggestedPalette
+      : preset.tint !== item.preset.tint
+        ? null
+        : preset.suggestedPalette;
+  if (!sameAppliedThemePalette(preset.suggestedPalette, palette)) {
+    preset.suggestedPalette = palette;
+    changed = true;
   }
   if (!changed) return collection;
   return {

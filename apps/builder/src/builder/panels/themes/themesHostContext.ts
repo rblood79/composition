@@ -1,5 +1,6 @@
 import { createContext } from "react";
 import type {
+  AppliedThemePalette,
   ThemePreset,
   ThemesCollection,
   TokensSnapshotEntry,
@@ -16,6 +17,7 @@ export interface ThemesHost {
   useThemes(): ThemesCollection | null;
   /** The active theme's preset the Colors · Appearance sections show. */
   useActivePreset(): ThemePreset;
+  useEffectiveAccentHex(): string | undefined;
   /** The base typography the Typography section shows. */
   useBaseTypography(): BaseTypography;
   /** A copy of the active theme becomes active; its id. */
@@ -23,6 +25,7 @@ export interface ThemesHost {
   removeTheme(id: string): boolean;
   renameTheme(id: string, name: string): boolean;
   setActiveTheme(id: string): boolean;
+  setActiveThemePalette(palette: AppliedThemePalette | null): boolean;
   setActiveThemePreset(patch: Partial<ThemePreset>): boolean;
   /**
    * The active theme's accent — a tint preset or a custom color (`color.accent` hex, which replaces

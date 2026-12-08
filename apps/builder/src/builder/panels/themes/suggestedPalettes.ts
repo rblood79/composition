@@ -1,4 +1,5 @@
 import { TAILWIND_PALETTE } from "@composition/rendering";
+import type { AppliedThemePalette } from "@composition/shared";
 import { hexToOklch, oklchToHex } from "../../../utils/theme/oklchToHex";
 
 type Oklch = NonNullable<ReturnType<typeof hexToOklch>>;
@@ -73,7 +74,10 @@ function nearestUnused(
   return nearest;
 }
 
-export function suggestedPalettes(accent: string, tone: string) {
+export function suggestedPalettes(
+  accent: string,
+  tone: string,
+): AppliedThemePalette[] {
   const ink = hexToOklch(accent);
   const surface = hexToOklch(tone);
   if (!ink || !surface) return [];
@@ -90,8 +94,7 @@ export function suggestedPalettes(accent: string, tone: string) {
 
   return HARMONIES.map(({ name, steps }) => {
     const used = new Set([accentHex]);
-    const colors = [accent];
-    for (const [rotation, offset] of steps) {
+    const pick = ([rotation, offset]: readonly [number, number]) => {
       const target = toLab({
         l: lightness + offset,
         c: chroma,
@@ -104,8 +107,12 @@ export function suggestedPalettes(accent: string, tone: string) {
       }
       const hex = nearestUnused(target, used);
       used.add(hex);
-      colors.push(hex);
-    }
-    return { name, colors };
+      return hex;
+    };
+    const [first, second, third, fourth] = steps;
+    return {
+      name,
+      colors: [accent, pick(first), pick(second), pick(third), pick(fourth)],
+    };
   });
 }

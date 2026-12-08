@@ -96,18 +96,26 @@ function linearSrgbToOklab(
   ];
 }
 
+/** 테마 생성기와 견본이 함께 읽는 불투명 #rrggbb (기존 색의 alpha는 Accent에 쓰지 않는다). */
+export function normalizeThemeRgbHex(hex: unknown): string | undefined {
+  if (typeof hex !== "string") return undefined;
+  const digits = /^#?([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(
+    hex.trim(),
+  )?.[1];
+  if (!digits) return undefined;
+  const rgb =
+    digits.length === 3
+      ? digits.replace(/./g, (c) => c + c)
+      : digits.slice(0, 6);
+  return "#" + rgb.toLowerCase();
+}
+
 /** `#rgb` / `#rrggbb` / `#rrggbbaa` → `{ l, c, h }` (h 는 0~360). 파싱 실패면 null. */
 export function hexToOklch(
   hex: string,
 ): { l: number; c: number; h: number } | null {
-  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(hex.trim());
-  if (!m) return null;
-  let s = m[1]!;
-  if (s.length === 3)
-    s = s
-      .split("")
-      .map((ch) => ch + ch)
-      .join("");
+  const s = normalizeThemeRgbHex(hex)?.slice(1);
+  if (!s) return null;
   const r = parseInt(s.slice(0, 2), 16) / 255;
   const g = parseInt(s.slice(2, 4), 16) / 255;
   const b = parseInt(s.slice(4, 6), 16) / 255;

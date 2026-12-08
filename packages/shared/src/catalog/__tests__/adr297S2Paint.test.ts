@@ -72,6 +72,15 @@ describe("ADR-297 3h — Button · ToggleButton · InlineAlert paint = S2", () =
   });
 
   it("#7 disabled is a color, not opacity", () => {
+    for (const type of ["ActionButton", "ToggleButton"]) {
+      expect(paint(type, "default", { isDisabled: true }).background).toBe(
+        "{color.disabled}",
+      );
+    }
+    expect(
+      paint("Button", "primary", { isPicker: true, isDisabled: true })
+        .background,
+    ).toBe("{color.disabled}");
     for (const variant of ["accent", "primary", "secondary", "negative"])
       expect(paint("Button", variant, { isDisabled: true }, "hover")).toEqual({
         background: "{color.disabled}",

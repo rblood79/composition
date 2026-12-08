@@ -28,6 +28,7 @@ import {
   CATALOG_DEFAULT_THEME_PRESET,
   CATALOG_VIRTUAL_THEME_ID,
   catalogThemesView,
+  catalogRootTokens,
 } from "../../../catalogRuntime/theme";
 import { runCatalogCommand } from "../../../catalogRuntime/commandRunner";
 import type { CatalogWorkspace } from "../../../catalogRuntime/workspace";
@@ -36,11 +37,19 @@ import {
   type BaseTypography,
 } from "../../../fonts/customFonts";
 import type { ThemesHost } from "../themesHostContext";
-import { THEME_ACCENT_TOKEN } from "../../../../../../../packages/shared/src/catalog/runtime/themeLadders";
+import { sameAppliedThemePalette } from "../../../../../../../packages/shared/src/theme/appliedThemePalette";
+import { normalizeThemeRgbHex } from "../../../../../../../packages/shared/src/catalog/runtime/oklchToHex";
+import {
+  THEME_ACCENT_TOKEN,
+  themeAccentHex,
+} from "../../../../../../../packages/shared/src/catalog/runtime/themeLadders";
 
 /** The panel's preset patch (old `radiusScale`) as the catalog preset's (`radius`). */
 function presetPatch(patch: Partial<StoreThemePreset>): Partial<ThemePreset> {
   return {
+    ...(patch.suggestedPalette !== undefined && {
+      suggestedPalette: patch.suggestedPalette,
+    }),
     ...(patch.tint ? { tint: patch.tint as ThemePreset["tint"] } : {}),
     ...(patch.neutral
       ? { neutral: patch.neutral as ThemePreset["neutral"] }
@@ -74,6 +83,13 @@ export function createCatalogThemesHost(
 ): ThemesHost {
   const graph = () => workspace.runtime.graph;
   const view = () => catalogThemesView(graph());
+  const effectiveAccentHex = (themes: ThemesCollection) =>
+    normalizeThemeRgbHex(
+      themeAccentHex({
+        ...catalogRootTokens(graph()),
+        ...themes.items[themes.active]?.tokens,
+      }),
+    );
   const isVirtual = (id: string) => id === CATALOG_VIRTUAL_THEME_ID;
   const run = (command: CatalogCommand): boolean => {
     const before = graph().revision;
@@ -155,6 +171,10 @@ export function createCatalogThemesHost(
 
       return useMemo(view, [revision]);
     },
+    useEffectiveAccentHex() {
+      const themes = host.useThemes() as ThemesCollection;
+      return useMemo(() => effectiveAccentHex(themes), [themes]);
+    },
     useActivePreset() {
       const themes = host.useThemes() as ThemesCollection;
       return themes.items[themes.active]!.preset;
@@ -229,6 +249,9 @@ export function createCatalogThemesHost(
         return false;
       return run(setActiveTheme({ id: id as EntryId<"theme"> }));
     },
+    setActiveThemePalette(palette) {
+      return host.setActiveThemePreset({ suggestedPalette: palette });
+    },
     setActiveThemePreset(patch) {
       const themes = view();
       const active = themes.items[themes.active];
@@ -236,8 +259,10 @@ export function createCatalogThemesHost(
       const next = presetPatch(patch);
       const current = presetPatch(active.preset);
       if (
-        (Object.keys(next) as (keyof ThemePreset)[]).every(
-          (key) => next[key] === current[key],
+        (Object.keys(next) as (keyof ThemePreset)[]).every((key) =>
+          key === "suggestedPalette"
+            ? sameAppliedThemePalette(next[key], current[key])
+            : next[key] === current[key],
         )
       )
         return false;
@@ -257,6 +282,11 @@ export function createCatalogThemesHost(
       const themes = view();
       const active = themes.items[themes.active];
       if (!active) return false;
+      if (
+        "hex" in accent &&
+        effectiveAccentHex(themes) === normalizeThemeRgbHex(accent.hex)
+      )
+        return false;
       if ("hex" in accent)
         return writeTokens(
           themes.active,

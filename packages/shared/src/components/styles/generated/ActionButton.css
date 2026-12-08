@@ -135,7 +135,7 @@
 }
 
 .react-aria-ActionButton:where([data-variant="default"][data-disabled]) {
-  background: var(--neutral-surface);
+  background: var(--bg-disabled);
   color: var(--fg-disabled);
 }
 

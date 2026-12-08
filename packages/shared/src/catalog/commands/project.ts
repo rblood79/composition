@@ -1,3 +1,4 @@
+import { normalizeThemeRgbHex } from "../runtime/oklchToHex";
 import { mapBindingViewVariables } from "../document/viewRefs";
 import { mapCatalogActionsDeep } from "../document/interactionActions";
 import { cloneNodeSubgraph, connectCopiedFilterBars } from "../document/clone";
@@ -728,12 +729,19 @@ export const updateTheme =
     const draft = new CommandDraft(reader);
     const theme = draft.read(input.id);
     if (theme?.kind !== "theme") return fail("DANGLING_THEME", input.id);
+    const preset = { ...theme.preset, ...input.preset };
+    if (
+      preset.suggestedPalette === null ||
+      (input.preset?.suggestedPalette === undefined &&
+        preset.tint !== theme.preset.tint)
+    )
+      delete preset.suggestedPalette;
     draft.write({
       ...theme,
       ...(input.name !== undefined
         ? { name: input.name.trim() || fail("NAME_REQUIRED", input.id) }
         : {}),
-      preset: { ...theme.preset, ...input.preset },
+      preset,
     });
     return { label: input.label ?? "Edit theme", ops: draft.ops() };
   };
@@ -796,6 +804,19 @@ export const setThemeToken =
       draft.create(token);
       draft.write({ ...theme, tokenIds: [...theme.tokenIds, token.id] });
       draft.write({ ...project, tokenIds: [...project.tokenIds, token.id] });
+    }
+    // A palette captures the accent that was selected with it. Changing the custom accent
+    // (including a Code or Tokens-panel edit) drops that selection in this same undo step.
+    if (
+      theme.preset.suggestedPalette &&
+      input.name === "color.accent" &&
+      normalizeThemeRgbHex(existing?.value) !==
+        normalizeThemeRgbHex(input.value?.value)
+    ) {
+      const updated = draft.read(input.themeId) as ThemeEntry;
+      const preset = { ...updated.preset };
+      delete preset.suggestedPalette;
+      draft.write({ ...updated, preset });
     }
     return { label: input.label ?? "Edit token", ops: draft.ops() };
   };

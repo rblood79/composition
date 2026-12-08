@@ -1188,7 +1188,7 @@ const ACTION_BUTTON_PAINT = {
         "{color.accent-fill-hover}",
       ),
     },
-    isDisabled: actionRest("{color.neutral-surface}"),
+    isDisabled: actionRest("{color.disabled}"),
     staticColor: {
       black: actionStaticBackground("black"),
       white: actionStaticBackground("white"),

@@ -246,6 +246,7 @@ export function resolveThemeSnapshot(
   const generated = ladders?.buildThemeColors({
     accent: isDefault ? undefined : { c, h },
     tone: neutral === "neutral" ? undefined : ladders.TONE_PRESET_HUES[neutral],
+    palette: preset.suggestedPalette?.colors,
   });
   for (const failure of generated?.failures ?? [])
     warnings.push(`ADR-302 대비 미달: ${failure}`);
