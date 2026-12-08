@@ -7,6 +7,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [layout 을 적용한 page 의 Code 보기] - 2026-12-09
+
+### Fixed
+
+- layout 을 적용한 page 의 Code 보기가 빈 `<></>` 로 나오던 문제를 고쳤습니다. content slot 의 내용이 page 파일에 나오고 (다른 slot 의 내용은 `<Slot name>`), 코드에서 고치거나 더한 요소도 그 slot 에 적용됩니다.
+- layout 이 Code 보기의 파일 목록에 `src/components/<이름>.tsx` (와 `.css`) 로 나옵니다 — `App.tsx` 가 가져오던 파일이 없었습니다. page 내용이 들어가는 자리는 `<Outlet />` 이고, 파일에서 layout 을 고치면 그 layout 을 쓰는 모든 page 에 적용됩니다.
+
 ## [endpoint 주소 변경 · 경로 값 · 글꼴 병합 정리] - 2026-12-09
 
 ### Changed

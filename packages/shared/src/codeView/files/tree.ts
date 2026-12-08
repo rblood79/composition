@@ -99,7 +99,8 @@ export function codeViewFileTree(
       kind: "component",
       id: origin.id,
     });
-  for (const [definitionId, name] of names.components) {
+  // (A layout's file is its origin template — the one `App.tsx` imports for its routes.)
+  for (const [definitionId, name] of [...names.layouts, ...names.components]) {
     files.push({
       path: `src/components/${name}.tsx`,
       kind: "component",

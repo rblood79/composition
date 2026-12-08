@@ -78,6 +78,7 @@ import {
   codeViewSlotFills,
   codeViewTreeClasses,
 } from "./files/overrides";
+import { layoutContentSlotPath } from "../catalog/commands/project";
 import type {
   AuthoredValue,
   DescendantPatchFields,
@@ -122,6 +123,7 @@ import {
 import { CodeWriter } from "./writer";
 import {
   codeViewComponentsAlias,
+  codeViewDefinitionFileName,
   codeViewPageNames,
   codeViewProjectNames,
 } from "./files/names";
@@ -612,7 +614,8 @@ class Generator {
 
   run(): CodeViewResult {
     this.ownName = this.component
-      ? (codeViewProjectNames(this.doc.input.reader as never).components.get(
+      ? (codeViewDefinitionFileName(
+          this.doc.input.reader as never,
           this.component.id,
         ) ?? capital(identifier(this.component.name, "component")))
       : (codeViewPageNames(this.doc.input.reader as never).get(this.page.id) ??
@@ -685,7 +688,10 @@ class Generator {
     const out = new CodeWriter();
     this.writeImports(out);
     out.line();
-    if (this.component) {
+    if (this.component?.usage === "layout") {
+      // A layout's file is what `App.tsx` imports (`element: <Name />`) — no props of its own.
+      out.line(`export default function ${this.ownName}() {`);
+    } else if (this.component) {
       // ADR-296 Phase 5 — the component's function and its props (derived from its properties).
       const name = this.ownName;
       out.anchorLine(componentPropsType(this.component, name), {
@@ -751,7 +757,20 @@ class Generator {
 
   /* ── collect ── */
 
+  /** A layout file: the template node its pages' content goes in (`<Outlet />`). */
+  private outletId?: string;
+
+  private writeOutlet(out: CodeWriter): void {
+    this.import("react-router", "Outlet");
+    out.anchorLine("<Outlet />", { kind: "derived", key: "outlet" });
+  }
+
   private collect(): void {
+    if (this.component?.usage === "layout")
+      this.outletId = layoutContentSlotPath(
+        this.doc.input.reader as never,
+        this.component.id as EntryId<"definition">,
+      )?.at(-1);
     // ADR-296 Phase 4 — the page's style file names each styled node by its class.
     const reader = this.doc.input.reader as never;
     this.nodeClasses = codeViewNodeClasses(reader, this.page.id);
@@ -759,7 +778,7 @@ class Generator {
       if (codeViewNodeHasStyle(reader, node)) this.styled.add(node.id);
     if (this.styled.size) {
       const name = this.component
-        ? codeViewProjectNames(reader).components.get(this.component.id)
+        ? codeViewDefinitionFileName(reader, this.component.id)
         : codeViewPageNames(reader).get(this.page.id);
       if (name) this.dataImports.push(`import './${name}.css';`);
     }
@@ -2849,10 +2868,27 @@ class Generator {
       this.writeNode(out, body.id, undefined, "Page", head);
       return;
     }
+    // (A page with a layout: its body is the layout's instance — the page's content is the slot
+    //  fills; the content slot's are the fragment's children, another slot's are its `<Slot>`.)
+    const fills = body
+      ? codeViewSlotFills(this.doc.input.reader as never, body)
+      : [];
     out.line("<>");
     out.in();
     head(out);
-    for (const id of roots) this.writeNode(out, id, undefined);
+    for (const id of [
+      ...roots,
+      ...fills.filter((fill) => fill.root).flatMap((fill) => fill.childIds),
+    ])
+      this.writeNode(out, id, undefined);
+    if (body && body.id === this.outletId) this.writeOutlet(out);
+    if (body)
+      this.writeSlots(
+        out,
+        body.id,
+        fills.filter((fill) => !fill.root),
+        undefined,
+      );
     out.out();
     out.line("</>");
   }
@@ -3418,6 +3454,36 @@ class Generator {
       out.anchorLine('<meta name="sitemap" content="exclude" />', anchor);
   }
 
+  /** ADR-296 Phase 5 — an instance's deeper slot positions as `<Slot name="<path>">`. */
+  private writeSlots(
+    writer: CodeWriter,
+    ownerId: string,
+    slots: ReturnType<typeof codeViewSlotFills>,
+    row: string | undefined,
+  ): void {
+    if (slots.length) this.import(CODE_VIEW_HELPERS_MODULE, "Slot");
+    const jsx = (text: string) => literal(text).replace(/^'(.*)'$/, '"$1"');
+    for (const slot of slots) {
+      writer.start();
+      const at = writer.length;
+      if (!slot.childIds.length) {
+        writer.write(`<Slot name=${jsx(slot.key)} />`);
+      } else {
+        writer
+          .write(`<Slot name=${jsx(slot.key)}>`)
+          .end()
+          .in();
+        for (const child of slot.childIds) this.writeChild(writer, child, row);
+        writer.out().start().write("</Slot>");
+      }
+      writer.anchor(at, {
+        kind: "derived",
+        key: `slot:${ownerId}:${slot.key}`,
+      });
+      writer.end();
+    }
+  }
+
   private writeNode(
     out: CodeWriter,
     id: string,
@@ -3762,36 +3828,17 @@ class Generator {
     );
     const slots = fills.filter((fill) => !fill.root);
     // (What makes the element a block — anything but its text inside.)
+    const outlet = node.id === this.outletId;
     const block = !!(
+      outlet ||
       children.length ||
       slots.length ||
       head ||
       expanded ||
       treeRows?.children
     );
-    if (slots.length) this.import(CODE_VIEW_HELPERS_MODULE, "Slot");
-    const writeSlots = (writer: CodeWriter) => {
-      for (const slot of slots) {
-        writer.start();
-        const at = writer.length;
-        if (!slot.childIds.length) {
-          writer.write(`<Slot name=${jsx(slot.key)} />`);
-        } else {
-          writer
-            .write(`<Slot name=${jsx(slot.key)}>`)
-            .end()
-            .in();
-          for (const child of slot.childIds)
-            this.writeChild(writer, child, row);
-          writer.out().start().write("</Slot>");
-        }
-        writer.anchor(at, {
-          kind: "derived",
-          key: `slot:${node.id}:${slot.key}`,
-        });
-        writer.end();
-      }
-    };
+    const writeSlots = (writer: CodeWriter) =>
+      this.writeSlots(writer, node.id, slots, row);
     const visible = [...this.ruleStates.values()].find(
       (state) =>
         state.entry.ownerId === node.id &&
@@ -3899,6 +3946,7 @@ class Generator {
             nodeId: node.id,
           });
         for (const child of children) this.writeChild(out, child, row);
+        if (outlet) this.writeOutlet(out);
         writeSlots(out);
         if (treeRows?.children) {
           this.useComponent(

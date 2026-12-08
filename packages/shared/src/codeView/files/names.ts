@@ -95,6 +95,15 @@ export function codeViewProjectNames(reader: Reader): {
   return { pages, layouts, components };
 }
 
+/** The name a definition's own file takes — a user component's or a layout's. */
+export function codeViewDefinitionFileName(
+  reader: Reader,
+  definitionId: string,
+): string | undefined {
+  const names = codeViewProjectNames(reader);
+  return names.components.get(definitionId) ?? names.layouts.get(definitionId);
+}
+
 /**
  * The layout a page has (ADR-286 `applyLayout`): its body is an instance of a layout definition, or
  * its one root is. Undefined = none.

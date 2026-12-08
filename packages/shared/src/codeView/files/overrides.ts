@@ -17,6 +17,7 @@ import type {
   NodeEntry,
   ProjectEntry,
 } from "../../catalog/document/types";
+import { layoutContentSlotPath } from "../../catalog/commands/project";
 import { WHOLE_TEMPLATE_BINDING } from "../../catalog/document/templateBindingValue";
 import { isLibraryOrigin } from "../../catalog/runtime/originViewNode";
 import { catalogIsEmptyState } from "../../catalog/nesting/nestingRules";
@@ -253,11 +254,29 @@ export interface CodeViewSlotFill {
   readonly childIds: readonly string[];
 }
 
+/**
+ * A layout instance (a page's body under `applyLayout`): the template path of the slot its page's
+ * content fills. The page file writes that fill as the page's own children (the layout itself is
+ * the layout route's — `App.tsx`). Undefined = not a layout instance.
+ */
+function layoutContentPath(
+  reader: Reader,
+  definitionId: string,
+): readonly string[] | undefined {
+  if (definitionId.startsWith("lib:")) return undefined;
+  const definition = reader.getEntry(definitionId) as
+    DefinitionEntry | undefined;
+  return definition?.kind === "definition" && definition.usage === "layout"
+    ? layoutContentSlotPath(reader as never, definition.id)
+    : undefined;
+}
+
 /** An instance's slot fills (`fillSlot` overrides), the root's first. */
 export function codeViewSlotFills(
   reader: Reader,
-  node: Pick<NodeEntry, "descendantOverrides">,
+  node: Pick<NodeEntry, "definitionId" | "descendantOverrides">,
 ): CodeViewSlotFill[] {
+  const content = layoutContentPath(reader, node.definitionId)?.join();
   const out: CodeViewSlotFill[] = [];
   for (const override of node.descendantOverrides ?? []) {
     if (override.kind !== "fillSlot") continue;
@@ -274,7 +293,9 @@ export function codeViewSlotFills(
       key,
       root:
         override.address.instances.length === 1 &&
-        override.address.templatePath.length === 1,
+        (content === undefined
+          ? override.address.templatePath.length === 1
+          : override.address.templatePath.join() === content),
       childIds: override.childIds,
     });
   }
@@ -299,6 +320,12 @@ export function codeViewRootSlot(
   reader: Reader,
   node: Pick<NodeEntry, "definitionId" | "descendantOverrides">,
 ): InstanceAddress | undefined {
+  const content = layoutContentPath(reader, node.definitionId);
+  if (content)
+    return {
+      instances: [],
+      templatePath: content,
+    } as unknown as InstanceAddress;
   const root = codeViewTemplateRoot(reader, node.definitionId);
   if (!root) return undefined;
   const filled = (node.descendantOverrides ?? []).find(

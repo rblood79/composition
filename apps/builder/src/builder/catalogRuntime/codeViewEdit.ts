@@ -417,6 +417,19 @@ export function planCodeViewPageEdit(
     },
   );
   const steps = planner.plan();
+  // A layout's `<Outlet />` is where the layout's content slot is — not a line code moves or drops.
+  if (input.component?.usage === "layout") {
+    const places = (code: CodeViewParsed) =>
+      JSON.stringify((code.outlets ?? []).map((item) => item.in));
+    if (places(parsed) !== places(parseCodeView(baseline.code))) {
+      failed = true;
+      reject(
+        parsed.outlets?.[0]?.from ?? parsed.jsx.from,
+        "outsideVocabulary",
+        "Outlet",
+      );
+    }
+  }
   // ADR-296 Phase 5 — a component file's function name is its definition's name.
   const named = parsed.component?.name;
   const was = parseCodeView(baseline.code).component?.name;

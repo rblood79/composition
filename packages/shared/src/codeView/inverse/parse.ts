@@ -90,6 +90,8 @@ export interface CodeViewProblem extends CodeViewSpan {
 export interface CodeViewParsed {
   readonly code: string;
   readonly statements: readonly CodeViewStatement[];
+  /** A layout file's `<Outlet />`s: where each stands (its slot's name · "" = elsewhere). */
+  readonly outlets?: readonly { readonly from: number; readonly in: string }[];
   /** `export default function <name>() { … }`. */
   readonly component?: CodeViewSpan & { readonly name: string };
   /** Its imports' aliases of its own name (`ComponentsActionButton` → `ActionButton`). */
@@ -157,6 +159,7 @@ export function parseCodeView(code: string): CodeViewParsed {
     });
   const statements: CodeViewStatement[] = [];
   let component: CodeViewParsed["component"];
+  const outlets: { from: number; in: string }[] = [];
   let componentAliases: ReadonlyMap<string, string> | undefined;
   let jsx: CodeViewParsed["jsx"];
 
@@ -250,6 +253,19 @@ export function parseCodeView(code: string): CodeViewParsed {
     }
   }
 
+  function slotNameOf(node: SyntaxNode): string {
+    const open = node.getChild("JSXOpenTag");
+    return open ? (/slot: \{name: '([^']*)'/.exec(text(open))?.[1] ?? "") : "";
+  }
+
+  function importsOutlet(): boolean {
+    return statements.some(
+      (item) =>
+        item.kind === "import" &&
+        /\bOutlet\b[\s\S]*from 'react-router'/.test(item.code),
+    );
+  }
+
   function returned(node: SyntaxNode): CodeViewParsed["jsx"] {
     let value = node.firstChild?.nextSibling ?? null;
     while (value?.name === "ParenthesizedExpression")
@@ -313,7 +329,11 @@ export function parseCodeView(code: string): CodeViewParsed {
             textTo = child.to;
             continue;
           }
-          children.push(element(child, undefined));
+          const inside = element(child, undefined);
+          // (A layout file's `<Outlet />` — where `App.tsx` puts its pages' content: no node.)
+          if (!(inside.type === "Outlet" && importsOutlet()))
+            children.push(inside);
+          else outlets.push({ from: child.from, in: slotNameOf(node) });
           continue;
         }
         case "JSXEscape": {
@@ -480,6 +500,7 @@ export function parseCodeView(code: string): CodeViewParsed {
     ...(component ? { component } : {}),
     ...(componentAliases?.size ? { componentAliases } : {}),
     ...(jsx ? { jsx } : {}),
+    ...(outlets.length ? { outlets } : {}),
     problems,
   };
 }
