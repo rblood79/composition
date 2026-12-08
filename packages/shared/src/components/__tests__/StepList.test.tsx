@@ -81,6 +81,63 @@ const press = (target: HTMLElement) =>
   });
 
 describe("ADR-335 — StepList without the catalog runtime", () => {
+  it("함수형 children의 단계 상태와 키보드 이동을 controlled/uncontrolled 양쪽에서 잇는다", () => {
+    const onSelectionChange = vi.fn();
+    const children: StepListProps["children"] = ({ selectedKey }) => (
+      <>
+        <Step id="a">
+          <Text>A {selectedKey}</Text>
+        </Step>
+        <Step id="b">
+          <Text>B</Text>
+        </Step>
+        <Step id="c" isDisabled>
+          <Text>C</Text>
+        </Step>
+      </>
+    );
+    const view = mount(
+      <StepList allowsFreeNavigation onSelectionChange={onSelectionChange}>
+        {children}
+      </StepList>,
+    );
+    expect(view.states()).toEqual(["current", "incomplete", "incomplete"]);
+    expect(view.links()[0]!.textContent).toContain("A a");
+    press(view.links()[1]!);
+    expect(onSelectionChange).toHaveBeenLastCalledWith("b");
+    expect(view.states()).toEqual(["completed", "current", "incomplete"]);
+    expect(view.links()[0]!.textContent).toContain("A b");
+    press(view.links()[2]!);
+    expect(onSelectionChange).toHaveBeenCalledTimes(1);
+    view.unmount();
+    const controlled = mount(
+      <StepList
+        selectedKey="a"
+        allowsFreeNavigation
+        onSelectionChange={onSelectionChange}
+      >
+        {children}
+      </StepList>,
+    );
+    press(controlled.links()[1]!);
+    expect(controlled.states()).toEqual([
+      "current",
+      "incomplete",
+      "incomplete",
+    ]);
+    controlled.render(
+      <StepList
+        selectedKey="b"
+        allowsFreeNavigation
+        onSelectionChange={onSelectionChange}
+      >
+        {children}
+      </StepList>,
+    );
+    expect(controlled.states()).toEqual(["completed", "current", "incomplete"]);
+    controlled.unmount();
+  });
+
   it("Group named by the locale's default · the steps' states · the state words (en · ko)", () => {
     const en = mount(steps({ defaultSelectedKey: "b" }));
     const group = en.host.querySelector('[role="group"]')!;

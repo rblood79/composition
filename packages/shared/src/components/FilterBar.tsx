@@ -135,6 +135,7 @@ export function FilterBar(input: FilterBarProps): ReactNode {
       slot={slot}
       className={renderProps.className}
       style={renderProps.style}
+      render={render ? (domProps) => render(domProps, state) : undefined}
     >
       {state.isDisabled ? (
         <ButtonContext.Provider value={{ isDisabled: true }}>
@@ -211,6 +212,7 @@ export function FilterChip(input: FilterChipProps): ReactNode {
       isDisabled={isDisabled === true}
       className={renderProps.className}
       style={renderProps.style}
+      render={renderProps.render}
     >
       {renderProps.children}
     </Group>

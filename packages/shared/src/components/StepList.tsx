@@ -268,7 +268,8 @@ export function useStepListState(
     | "isEmphasized"
     | "orientation"
     | "size"
-  > & { keys: readonly Key[] },
+    | "children"
+  > & { keys?: readonly Key[] },
 ): StepListState {
   const [selectedKey, setSelectedKey] = useControlledState<Key | null>(
     props.selectedKey as Key | null,
@@ -281,11 +282,24 @@ export function useStepListState(
       props.defaultLastCompletedStep ?? null,
       props.onLastCompletedStepChange,
     );
+  // 함수형 children도 현재 controlled/uncontrolled 값으로 평가해 단계 목록을 만든다.
+  const resolvedChildren =
+    typeof props.children === "function"
+      ? props.children({
+          selectedKey,
+          orientation: props.orientation ?? "horizontal",
+          isDisabled: props.isDisabled === true,
+          isReadOnly: props.isReadOnly === true,
+          defaultChildren: undefined,
+        })
+      : props.children;
+  const childrenSteps = stepKeysOf(resolvedChildren);
+  const keys = props.keys ?? childrenSteps.keys;
   const input: StepListStateInput = {
-    keys: props.keys,
+    keys,
     selectedKey,
     lastCompletedStep,
-    disabledKeys: [...(props.disabledKeys ?? [])],
+    disabledKeys: [...(props.disabledKeys ?? []), ...childrenSteps.disabled],
     isDisabled: props.isDisabled === true,
     isReadOnly: props.isReadOnly === true,
     allowsFreeNavigation: props.allowsFreeNavigation === true,
@@ -295,7 +309,7 @@ export function useStepListState(
     selectedKey: states.selectedKey,
     lastCompletedStep: states.lastCompletedStep,
     steps: new Map(states.steps.map((step) => [step.key, step])),
-    count: props.keys.length,
+    count: keys.length,
     orientation: props.orientation === "vertical" ? "vertical" : "horizontal",
     size: props.size ?? "M",
     isEmphasized: props.isEmphasized === true,
@@ -492,12 +506,7 @@ export function StepList(input: StepListProps): ReactNode {
     input.ref ?? null,
     StepListContext,
   );
-  const { keys, disabled } = stepKeysOf(props.children as ReactNode);
-  const state = useStepListState({
-    ...props,
-    keys,
-    disabledKeys: [...(props.disabledKeys ?? []), ...disabled],
-  });
+  const state = useStepListState(props);
   const listRef = useRef<HTMLOListElement>(null);
   const { groupProps, listProps } = useStepList(props, state, listRef);
   // (Its Stepper's panels follow the current step.)

@@ -44,7 +44,11 @@ import {
   type EventCalendarScene,
 } from "../catalog/runtime/eventCalendarScene";
 import { useCatalogLocalized } from "../catalog/runtime/localizedStrings";
-import { dropOwnProps, type RacDomAttributes } from "./racDomElement";
+import {
+  dropOwnProps,
+  racDomElement,
+  type RacDomAttributes,
+} from "./racDomElement";
 
 // (ADR-335 Decision 8 — the Code view imports the parts an EventCalendar origin places from this
 //  file, S2 `exports/<Component>.ts` style — `codeViewFileExports`: the header's buttons · title ·
@@ -295,27 +299,32 @@ export function EventCalendar(input: EventCalendarProps): ReactNode {
     values: { view: state.view, isReadOnly: state.isReadOnly },
     render,
   });
-  return (
-    <div
-      {...rest}
-      ref={ref}
-      slot={slot ?? undefined}
-      className={renderProps.className}
-      style={renderProps.style}
-    >
-      {errorMessage && <div {...alertProps}>{errorMessage}</div>}
-      <I18nProvider locale={state.scene.locale}>
-        <ButtonContext.Provider value={buttonContext}>
-          <HeadingContext.Provider value={headingContext}>
-            <ToggleButtonGroupContext.Provider value={viewGroupContext}>
-              <EventCalendarStateContext.Provider value={state}>
-                {renderProps.children}
-              </EventCalendarStateContext.Provider>
-            </ToggleButtonGroupContext.Provider>
-          </HeadingContext.Provider>
-        </ButtonContext.Provider>
-      </I18nProvider>
-    </div>
+  return racDomElement(
+    "div",
+    {
+      ...rest,
+      ref,
+      slot: slot ?? undefined,
+      className: renderProps.className,
+      style: renderProps.style,
+      children: (
+        <>
+          {errorMessage && <div {...alertProps}>{errorMessage}</div>}
+          <I18nProvider locale={state.scene.locale}>
+            <ButtonContext.Provider value={buttonContext}>
+              <HeadingContext.Provider value={headingContext}>
+                <ToggleButtonGroupContext.Provider value={viewGroupContext}>
+                  <EventCalendarStateContext.Provider value={state}>
+                    {renderProps.children}
+                  </EventCalendarStateContext.Provider>
+                </ToggleButtonGroupContext.Provider>
+              </HeadingContext.Provider>
+            </ButtonContext.Provider>
+          </I18nProvider>
+        </>
+      ),
+    },
+    renderProps.render,
   );
 }
 
@@ -363,16 +372,17 @@ export function EventCalendarView(input: EventCalendarViewProps): ReactNode {
     render,
   });
   if (!state) return null;
-  return (
-    <div
-      {...rest}
-      ref={ref}
-      slot={slot ?? undefined}
-      className={renderProps.className}
-      style={renderProps.style}
-    >
-      {renderProps.children}
-    </div>
+  return racDomElement(
+    "div",
+    {
+      ...rest,
+      ref,
+      slot: slot ?? undefined,
+      className: renderProps.className,
+      style: renderProps.style,
+      children: renderProps.children,
+    },
+    renderProps.render,
   );
 }
 

@@ -7,6 +7,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [ADR-335 공개 render props 동작 수리] - 2026-12-08
+
+### Fixed
+
+- StepList의 함수형 children으로 만든 단계가 controlled·uncontrolled 상태와 연결되며, 현재 단계 표시·선택 이동·비활성 단계 처리가 동작한다.
+- FilterBar·FilterChip·Cascader·EventCalendar·EventCalendarView에서 공개 render callback으로 지정한 루트와 속성·ref를 적용한다.
+
 ## [ADR-335 Implemented — RAC 에 없어 추가한 컴포넌트 17 가족이 RAC 모양 컴포넌트 · D1 예외 규칙 경로] - 2026-12-08
 
 ### Changed

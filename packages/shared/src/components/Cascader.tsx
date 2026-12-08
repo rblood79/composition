@@ -32,6 +32,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { racDomElement } from "./racDomElement";
 import { useField } from "react-aria";
 import { useMenuTrigger } from "react-aria/useMenu";
 import { useOverlayTrigger } from "react-aria/useOverlayTrigger";
@@ -606,20 +607,27 @@ export function Cascader(input: CascaderProps): ReactNode {
         [CascaderStateContext, state],
       ]}
     >
-      <div
-        {...rest}
-        ref={ref}
-        slot={slot ?? undefined}
-        className={renderProps.className}
-        style={renderProps.style}
-        data-disabled={state.isDisabled ? "true" : undefined}
-        data-invalid={shown.isInvalid ? "true" : undefined}
-        data-required={state.isRequired ? "true" : undefined}
-        data-open={state.isOpen ? "true" : undefined}
-      >
-        {renderProps.children}
-        {inputs}
-      </div>
+      {racDomElement(
+        "div",
+        {
+          ...rest,
+          ref,
+          slot: slot ?? undefined,
+          className: renderProps.className,
+          style: renderProps.style,
+          "data-disabled": state.isDisabled ? "true" : undefined,
+          "data-invalid": shown.isInvalid ? "true" : undefined,
+          "data-required": state.isRequired ? "true" : undefined,
+          "data-open": state.isOpen ? "true" : undefined,
+          children: (
+            <>
+              {renderProps.children}
+              {inputs}
+            </>
+          ),
+        },
+        renderProps.render,
+      )}
     </Provider>
   );
 }
