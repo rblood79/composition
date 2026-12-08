@@ -5,6 +5,11 @@ import {
 } from "./patchCatalogElement";
 import { useState, type FormEvent } from "react";
 import { parseDate, parseDateTime } from "@internationalized/date";
+import {
+  scheduleAllDayTexts,
+  schedulePeriodEnd,
+  scheduleStoredEnd,
+} from "./scheduleDraftDates";
 import { catalogOwnedPartName } from "../document/originFork";
 import { EVENT_EDITOR_TEMPLATE } from "../document/dialogIdentity";
 import type { CatalogConsumerNode } from "./compositionRoot";
@@ -76,19 +81,57 @@ export function EventEditorOrigin({
           isDisabled: !writable,
           onChange: (value) => {
             const allDay = !!value;
-            const start = dateValue(draft.start, allDay)?.toString() ?? "";
-            let end = dateValue(draft.end, allDay)?.toString() ?? "";
-            if (allDay && start && end <= start)
-              end = parseDate(start).add({ days: 1 }).toString();
-            setDraft({ ...draft, allDay, start, end });
+            setDraft({
+              ...draft,
+              allDay,
+              ...scheduleAllDayTexts(draft.start, draft.end, allDay),
+            });
           },
         };
-      if (key === "start" || key === "end")
+      if (key === "date")
         return {
-          value: dateValue(draft[key], draft.allDay),
+          value: dateValue(draft.start, draft.allDay),
           granularity: draft.allDay ? "day" : "minute",
           isReadOnly: !writable,
-          onChange: (next) => setDraft({ ...draft, [key]: String(next ?? "") }),
+          onChange: (next) => setDraft({ ...draft, start: String(next ?? "") }),
+        };
+      if (key === "period")
+        return {
+          value:
+            draft.start && draft.end
+              ? {
+                  start: dateValue(draft.start, draft.allDay),
+                  end: dateValue(
+                    schedulePeriodEnd(draft.end, draft.allDay),
+                    draft.allDay,
+                  ),
+                }
+              : null,
+          granularity: draft.allDay ? "day" : "minute",
+          isReadOnly: !writable,
+          onChange: (next) => {
+            const range = next as { start: unknown; end: unknown } | null;
+            if (!range) return setDraft({ ...draft, start: "", end: "" });
+            // (An end not moved keeps its text — the save then keeps the row's latest end, as
+            //  another editor may have moved it; the same for the start.)
+            const shown = (text: string, end: boolean) =>
+              String(
+                dateValue(
+                  end ? schedulePeriodEnd(text, draft.allDay) : text,
+                  draft.allDay,
+                ),
+              );
+            const start = String(range.start),
+              end = String(range.end);
+            setDraft({
+              ...draft,
+              start: start === shown(draft.start, false) ? draft.start : start,
+              end:
+                end === shown(draft.end, true)
+                  ? draft.end
+                  : scheduleStoredEnd(end, draft.allDay),
+            });
+          },
         };
     },
     controlPart(part, el) {
@@ -116,7 +159,10 @@ export function EventEditorOrigin({
           });
         case "resource":
           return resourceWritable === undefined ? null : el;
-        case "end":
+        // (One date without an end role, else the period — 사용자 결정 5.)
+        case "date":
+          return hasEnd ? null : el;
+        case "period":
           return hasEnd ? el : null;
         case "error":
           return invalid ? patch(el, { role: "alert" }) : null;

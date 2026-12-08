@@ -45,7 +45,7 @@ function field(
 }
 
 const buttons = ["remove", "close", "save"];
-const fields = ["title", "resource", "allDay", "start", "end"];
+const fields = ["title", "resource", "allDay", "date", "period"];
 const frame = scheduleDialogFrame(part, id, {
   dialog: "body",
   headings: ["heading", "edit-heading"],
@@ -78,19 +78,21 @@ export const eventEditorParts: readonly LibraryTemplateNode[] = [
   field("resource", "origin-component-textfield", "Resource", "자원", {
     placeholder: "",
   }),
+  // (사용자 결정 5 — the two editors' date input: an all-day Switch and one period picker, a
+  //  single date when the binding has no end.)
   field(
     "allDay",
-    "origin-component-checkbox",
+    "origin-component-switch",
     "All day",
     "종일",
     {},
     "children",
   ),
-  field("start", "origin-component-datefield", "Start", "시작", {
+  field("date", "origin-component-datefield", "Date", "날짜", {
     isRequired: true,
     shouldForceLeadingZeros: false,
   }),
-  field("end", "origin-component-datefield", "End (exclusive)", "끝 (미포함)", {
+  field("period", "origin-component-daterangepicker", "Period", "기간", {
     isRequired: true,
     shouldForceLeadingZeros: false,
   }),

@@ -187,9 +187,36 @@ describe("ADR-336 G0 baseline", () => {
     expect(title("year", 0, "ko-KR")).toBe("2026년");
   });
 
-  it("keeps the template ids (R2 · G1)", () => {
-    expect(Object.keys(current.templates)).toEqual(
-      Object.keys(fixed.templates),
+  // 사용자 결정 5 (Phase 4) — the two editors' date input: the calendar's start · end DateFields
+  // become one date (no end role) and the period picker, its all-day Checkbox a Switch; the Gantt's
+  // editor gains the same Switch. Every other template id and node stays.
+  const event = "lib:template:component-event-editor";
+  const task = "lib:template:gantt-task-editor";
+  const DECIDED_ADDED = [`${event}__date`, `${event}__period`, `${task}__allDay`];
+  const DECIDED_REMOVED = [`${event}__start`, `${event}__end`];
+
+  it("keeps the template ids (R2 · G1) but 사용자 결정 5's", () => {
+    expect(Object.keys(current.templates).sort()).toEqual(
+      [
+        ...Object.keys(fixed.templates).filter(
+          (id) => !DECIDED_REMOVED.includes(id),
+        ),
+        ...DECIDED_ADDED,
+      ].sort(),
+    );
+    const definition = (id: string) =>
+      (current.templates[id] as { definitionId: string }).definitionId;
+    expect(definition(`${event}__allDay`)).toBe(
+      "lib:definition:origin-component-switch",
+    );
+    expect(definition(`${task}__allDay`)).toBe(
+      "lib:definition:origin-component-switch",
+    );
+    expect(definition(`${event}__date`)).toBe(
+      "lib:definition:origin-component-datefield",
+    );
+    expect(definition(`${event}__period`)).toBe(
+      "lib:definition:origin-component-daterangepicker",
     );
   });
 
@@ -208,6 +235,27 @@ describe("ADR-336 G0 baseline", () => {
     ].map((key) => `${nav}__${key}`);
     // (사용자 결정 1 — the period's title grows to its range: at least 128, no longer fixed at it.)
     expected[`${nav}__period`].visual = { minWidth: 128 };
+    // (사용자 결정 5 — the date inputs above; the forms' fields in their new order.)
+    for (const id of DECIDED_REMOVED) delete expected[id];
+    for (const id of DECIDED_ADDED) expected[id] = current.templates[id];
+    expected[`${event}__allDay`] = {
+      ...expected[`${event}__allDay`],
+      definitionId: "lib:definition:origin-component-switch",
+    };
+    expected[`${event}__form`].children = [
+      "title",
+      "resource",
+      "allDay",
+      "date",
+      "period",
+      "error",
+      "actions",
+    ].map((key) => `${event}__${key}`);
+    expected[`${task}__form`].children = [
+      `${task}__title`,
+      `${task}__allDay`,
+      ...expected[`${task}__form`].children.slice(1),
+    ];
     expect(current.templates).toEqual(expected);
   });
 });

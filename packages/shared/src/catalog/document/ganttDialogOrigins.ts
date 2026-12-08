@@ -66,6 +66,7 @@ function taskForm(
       ? ["title", "parent", "color-label", "color"]
       : [
           "title",
+          "allDay",
           "date",
           "period",
           "add-end",
@@ -96,6 +97,8 @@ function taskForm(
   );
   if (add) field("parent", "select", "parentTask");
   else {
+    // (사용자 결정 5 — the all-day Switch, as the calendar's editor.)
+    part("allDay", "origin-component-switch", [], {}, ["children", "allDay"]);
     field("date", "datefield", "date", { isRequired: true });
     field("period", "daterangepicker", "period", { isRequired: true });
     button("add-end", "addEnd");

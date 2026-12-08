@@ -3304,7 +3304,10 @@ it("컴포넌트로 만든 Gantt 의 instance 에 적은 Size 도 툴바에 닿�
  */
 describe("Gantt task dialogs — catalog parts", () => {
   function expectField(dialog: HTMLElement, palette: HTMLElement | null) {
-    for (const label of dialog.querySelectorAll(".react-aria-Label"))
+    // (A toggle's text is its button's own label — the all-day Switch, ADR-336 사용자 결정 5.)
+    for (const label of dialog.querySelectorAll(
+      ".react-aria-Label:not(.react-aria-SwitchButton > *)",
+    ))
       expect(label.parentElement?.classList).toContain("react-aria-FieldLabel");
     for (const field of dialog.querySelectorAll(
       ".react-aria-TextField, .react-aria-NumberField, .react-aria-Select",

@@ -1008,7 +1008,7 @@ describe("EventCalendar의 기간 조회", () => {
       h.view.unmount();
     }
   });
-  it("편집 폼의 부품은 palette 의 TextField · Checkbox · Button 과 같은 catalog 모양이다 (사용자 보고 2026-12-04)", async () => {
+  it("편집 폼의 부품은 palette 의 TextField · Switch · Button 과 같은 catalog 모양이다 (사용자 보고 2026-12-04)", async () => {
     const h = await openAdr280Preview(["EventCalendar", "TextField"]);
     const paletteInput = h.view.container.querySelector<HTMLElement>(
       ".react-aria-TextField .react-aria-Input",
@@ -1023,7 +1023,7 @@ describe("EventCalendar의 기간 조회", () => {
         dialog.querySelectorAll(".react-aria-Label").length,
       ).toBeGreaterThan(0);
       for (const label of dialog.querySelectorAll(
-        ".react-aria-TextField .react-aria-Label, .react-aria-DateField .react-aria-Label",
+        ".react-aria-TextField .react-aria-Label, .react-aria-DateField .react-aria-Label, .react-aria-DateRangePicker .react-aria-Label",
       ))
         expect(
           label.parentElement!.classList.contains("react-aria-FieldLabel"),
@@ -1034,14 +1034,18 @@ describe("EventCalendar의 기간 조회", () => {
         expect(input.dataset.variant).toBe(paletteInput.dataset.variant);
         expect(input.dataset.size).toBe(paletteInput.dataset.size);
       }
-      const allDay = dialog.querySelector<HTMLElement>(".react-aria-Checkbox")!;
+      // (ADR-336 사용자 결정 5 — the all-day Switch and the period picker, as the Gantt's.)
+      const allDay = dialog.querySelector<HTMLElement>(".react-aria-Switch")!;
       expect(allDay.dataset.size).toBe("M");
       expect(
-        allDay.querySelector(".react-aria-CheckboxButton .checkbox"),
+        allDay.querySelector(".react-aria-SwitchButton .indicator"),
       ).not.toBeNull();
+      expect(within(dialog).getByRole("group", { name: "Period" })).toBeTruthy();
       expect(
         within(dialog)
           .getAllByRole("button")
+          // (The period picker's calendar button is the picker's own.)
+          .filter((button) => !button.closest(".react-aria-DateRangePicker"))
           .map((button) => [
             button.textContent?.trim(),
             button.dataset.variant,
@@ -1562,10 +1566,11 @@ describe("EventCalendar의 편집 대상과 동시 변경", () => {
         });
         h.flush();
       });
-      const start = within(form.getByRole("group", { name: /^Start/ }));
-      fireEvent.keyDown(start.getByRole("spinbutton", { name: /hour/i }), {
-        key: "ArrowUp",
-      });
+      const period = within(form.getByRole("group", { name: "Period" }));
+      fireEvent.keyDown(
+        period.getByRole("spinbutton", { name: /hour, Start Date/i }),
+        { key: "ArrowUp" },
+      );
       fireEvent.click(form.getByRole("button", { name: "Save" }));
       expect(h.session.collectionItems("events")[0]).toMatchObject({
         start: "2026-11-23T10:00:00.000Z",

@@ -32,6 +32,12 @@ import {
 import { useGanttScene } from "./useGanttScene";
 import { ganttTableOf } from "./ganttDialogSurface";
 import {
+  scheduleAllDayTexts,
+  scheduleDraftAllDay,
+  schedulePeriodEnd,
+  scheduleStoredEnd,
+} from "./scheduleDraftDates";
+import {
   ganttDraft,
   ganttAccess,
   ganttBinding,
@@ -167,9 +173,8 @@ function Editor({
       ),
     ),
   ].map((key) => ({ key, label: key }));
-  const startDay = initial.start.length === 10,
-    endDay = (initial.end || initial.start).length === 10,
-    dayRange = startDay && endDay;
+  // (사용자 결정 5 — all-day is the draft's: the Switch turns its texts into dates or times.)
+  const dayRange = scheduleDraftAllDay(draft.start, draft.end || undefined);
   const dates = (start: string, end: string) => set({ ...draft, start, end });
   const context: CatalogDomContext = {
     runtime,
@@ -187,9 +192,22 @@ function Editor({
             isReadOnly: !access.progress,
             onChange: (value) => set({ ...draft, progress: Number(value) }),
           };
+        case "allDay":
+          return {
+            value: dayRange,
+            isDisabled: !access.start || (range && !access.end),
+            onChange: (value) => {
+              const next = scheduleAllDayTexts(
+                draft.start,
+                draft.end,
+                !!value,
+              );
+              dates(next.start, next.end);
+            },
+          };
         case "date":
           return {
-            granularity: startDay ? "day" : "minute",
+            granularity: dayRange ? "day" : "minute",
             value: draft.start ? parseWall(draft.start) : null,
             isReadOnly: !access.start,
             onChange: (value) => {
@@ -208,7 +226,7 @@ function Editor({
                       ? parseDate(draft.start)
                       : toCalendarDateTime(parseWall(draft.start)),
                     end: dayRange
-                      ? parseDate(draft.end).subtract({ days: 1 })
+                      ? parseDate(schedulePeriodEnd(draft.end, true))
                       : toCalendarDateTime(parseWall(draft.end)),
                   }
                 : null,
@@ -217,10 +235,10 @@ function Editor({
               if (!next) dates("", "");
               else
                 dates(
-                  endpoint(next.start, startDay),
+                  endpoint(next.start, dayRange),
                   dayRange
-                    ? next.end.add({ days: 1 }).toString()
-                    : endpoint(next.end, endDay),
+                    ? scheduleStoredEnd(endpoint(next.end, true), true)
+                    : endpoint(next.end, false),
                 );
             },
           };

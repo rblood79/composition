@@ -3540,6 +3540,9 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
     watchesChildren: (node, root) => catalogDomValidationWatched(node, root),
     render: (input) => {
       const props = input.node.props;
+      // (A schedule editor's all-day Switch — ADR-336 사용자 결정 5: its value is the editor's
+      //  draft, as a Checkbox field's is.)
+      const field = input.fieldOf?.(input.node);
       return createElement(AriaSwitchField as ElementType, {
         ...marker(input),
         key: stateKey(input, `${input.node.id}:${bool(props.isSelected)}`),
@@ -3561,6 +3564,13 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
         name: opt(props.name),
         value: opt(props.value),
         autoFocus: bool(props.autoFocus),
+        ...(field && {
+          defaultSelected: undefined,
+          isSelected: !!field.value,
+          onChange: field.onChange,
+          isReadOnly: !!(props.isReadOnly || field.isReadOnly),
+          isDisabled: !!(props.isDisabled || field.isDisabled),
+        }),
         // (Its render props are the state frame of the `showWhen` nodes inside — Decision 7.)
         children: catalogStateChildren(input.node.id, () => renderAll(input)),
       });

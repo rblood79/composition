@@ -1,4 +1,8 @@
 import {
+  scheduleDraftAllDay,
+  schedulePeriodEnd,
+} from "../runtime/scheduleDraftDates";
+import {
   FILTER_STRINGS,
   CATALOG_FILTER_SHOWN_VALUES,
   SEARCHED_VALUES,
@@ -321,8 +325,15 @@ function calendarDraftFields(draft: ScheduleDraft): Record<string, Values> {
     title: { value: draft.label },
     resource: { value: String(draft.resource ?? "") },
     allDay: { isSelected: draft.allDay },
-    start: { value: draft.start, granularity },
-    end: { value: draft.end, granularity },
+    // (사용자 결정 5 — one date, or the period whose day range ends on its last day.)
+    date: { value: draft.start, granularity },
+    period: {
+      value: {
+        start: draft.start,
+        end: schedulePeriodEnd(draft.end, draft.allDay),
+      } satisfies CatalogDateRange as unknown as PropValue,
+      granularity,
+    },
   };
 }
 
@@ -539,6 +550,10 @@ export function projectDialogSample(
             (rights.end || !rights.start) &&
             (draft.start !== draft.end ||
               draft.instants?.start !== draft.instants?.end);
+          const allDay = scheduleDraftAllDay(
+            draft?.start ?? "",
+            draft?.end || undefined,
+          );
           const ownColor = draft?.color;
           sample = {
             target: bar.key,
@@ -550,21 +565,22 @@ export function projectDialogSample(
               title: { value: bar.task.title },
               error: hidden(true),
               progress: { value: draft?.progress ?? 0 },
+              allDay: {
+                isSelected: allDay,
+                isDisabled: !rights.start || (range && !rights.end),
+              },
               date: {
                 ...hidden(range),
                 value: draft?.start ?? "",
-                granularity: draft?.start.length === 10 ? "day" : "minute",
+                granularity: allDay ? "day" : "minute",
               },
               period: {
                 ...hidden(!range),
                 value: {
                   start: draft?.start ?? "",
-                  end: draft?.end ?? "",
+                  end: schedulePeriodEnd(draft?.end ?? "", allDay),
                 } satisfies CatalogDateRange as unknown as PropValue,
-                granularity:
-                  draft?.start.length === 10 && draft.end.length === 10
-                    ? "day"
-                    : "minute",
+                granularity: allDay ? "day" : "minute",
               },
               "add-end": hidden(range || !rights.end),
               "remove-end": hidden(!range || !rights.end),
@@ -693,8 +709,12 @@ export function projectDialogSample(
                     !sample.fields?.resource?.value,
             ),
           },
-          end: {
-            ...sample.fields?.end,
+          date: {
+            ...sample.fields?.date,
+            ...hidden(!access || !!access.roles?.end),
+          },
+          period: {
+            ...sample.fields?.period,
             ...hidden(!!access && !access.roles?.end),
           },
         };
