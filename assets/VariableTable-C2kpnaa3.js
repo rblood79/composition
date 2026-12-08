@@ -1,0 +1,1 @@
+export{t as VariableTable}from"./VariableTable-DEATX1vB.js";
