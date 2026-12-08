@@ -8,6 +8,8 @@
 interface ImportMetaEnv {
   /** 발급기 공개키 override (선택 — 기본은 소스 내장 `issuerPublicKey.ts`) */
   readonly VITE_LICENSE_PUBLIC_KEY?: string;
+  /** "true" = GitHub Pages 데모 빌드 — 라이선스 활성화 없이 진입 (auth/license/localAuth.ts) */
+  readonly VITE_DEMO_MODE?: string;
   /** API 기본 URL */
   readonly VITE_API_URL?: string;
   /** ADR-235 — 자산 저장 writer 활성 (builder/config/assetStorage.ts) */

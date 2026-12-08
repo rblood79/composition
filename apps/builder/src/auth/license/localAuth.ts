@@ -4,6 +4,9 @@
  * 서버가 없다 (폐쇄망). `ProtectedRoute` 는 이 기록이 있고 만료 전이면 바로 통과,
  * 없거나 만료면 `/signin` 으로 보낸다. 만료는 라이선스 `exp` 그대로 (Unlimited = null).
  * 삭제 = 로그아웃.
+ *
+ * 데모 빌드 (`VITE_DEMO_MODE=true` — GitHub Pages 배포 전용) 는 라이선스 토큰 없이 통과한다:
+ * 저장된 기록이 없으면 고정 `DEMO_AUTH` 를 돌려준다 (저장하지 않음). 로컬 · 폐쇄망 빌드는 무관.
  */
 
 import type { LicensePayload } from "./licenseToken";
@@ -25,6 +28,27 @@ const ATTEMPT_STORAGE_KEY = "composition-license-attempts";
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCKOUT_MS = 60_000;
 
+/** GitHub Pages 데모 빌드 여부 — 빌드 시 `VITE_DEMO_MODE=true` 일 때만. */
+export function isDemoBuild(): boolean {
+  return import.meta.env.VITE_DEMO_MODE === "true";
+}
+
+/** 데모 빌드의 고정 인증 — 프로젝트 `created_by` 식별자는 `license_key`. */
+export const DEMO_AUTH: LocalAuth = Object.freeze({
+  license: Object.freeze({
+    products: "Composition",
+    project: "demo",
+    client_os: "Cross-Platform",
+    license: "Demo",
+    dev_count: "1EA",
+    period: "Unlimited",
+    license_key: "DEMO",
+    iat: 0,
+  }),
+  issuedAt: 0,
+  expiresAt: null,
+});
+
 function safeStorage(): Storage | null {
   try {
     return globalThis.localStorage ?? null;
@@ -45,8 +69,12 @@ function isLocalAuth(value: unknown): value is LocalAuth {
   );
 }
 
-/** 유효한 인증 기록. 없음·손상·만료면 null (만료·손상은 지운다). */
+/** 유효한 인증 기록. 없음·손상·만료면 null (만료·손상은 지운다) — 데모 빌드는 대신 `DEMO_AUTH`. */
 export function readValidAuth(now: number = Date.now()): LocalAuth | null {
+  return readStoredAuth(now) ?? (isDemoBuild() ? DEMO_AUTH : null);
+}
+
+function readStoredAuth(now: number): LocalAuth | null {
   const storage = safeStorage();
   if (!storage) return null;
   const raw = storage.getItem(LOCAL_AUTH_STORAGE_KEY);

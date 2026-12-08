@@ -7,6 +7,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [GitHub Pages 데모 = 라이선스 활성화 없이 진입] - 2026-12-08
+
+### Fixed
+
+- **GitHub Pages 데모가 라이선스 활성화 화면에서 멈추던 문제**: 배포 빌드 (`deploy.yml`) 에 `VITE_DEMO_MODE=true` 를 주고, 데모 빌드는 저장된 라이선스가 없으면 고정 데모 인증 (`DEMO_AUTH`, `license_key` = `DEMO`) 으로 통과한다. `/signin` 은 `/dashboard` 로 넘기고 대시보드의 로그아웃 버튼은 숨긴다. 로컬 · 폐쇄망 빌드는 그대로 라이선스를 검증한다.
+  - **Why**: 토큰 파일 `apps/builder/public/license` 는 gitignore 라 CI 빌드에 없어 Pages 방문자는 들어갈 수 없었다.
+  - 위치: `auth/license/localAuth.ts` (`isDemoBuild` · `DEMO_AUTH`) · `main.tsx` · `dashboard/index.tsx` · `.github/workflows/deploy.yml`
+
 ## [EventCalendar 머리줄 = Gantt 툴바와 같은 부품 — Toolbar · Calendar 머리 · 보기 Select] - 2026-12-08
 
 ### Changed

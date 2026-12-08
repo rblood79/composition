@@ -1,7 +1,9 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   clearAuth,
+  DEMO_AUTH,
   getCurrentUserId,
+  isDemoBuild,
   LICENSE_ATTEMPT_POLICY,
   LOCAL_AUTH_STORAGE_KEY,
   lockoutRemainingMs,
@@ -72,5 +74,30 @@ describe("localAuth", () => {
     expect(lockoutRemainingMs(1_000 + lockoutMs)).toBe(0);
     // 해제 후 카운터 초기화
     expect(recordFailedAttempt(5_000)).toBe(0);
+  });
+});
+
+describe("데모 빌드 (VITE_DEMO_MODE=true — GitHub Pages)", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("플래그가 없으면 데모가 아니고 기록 없이는 null", () => {
+    expect(isDemoBuild()).toBe(false);
+    expect(readValidAuth()).toBeNull();
+  });
+
+  it("데모 빌드는 기록 없이도 고정 데모 인증을 돌려주고 저장하지 않는다", () => {
+    vi.stubEnv("VITE_DEMO_MODE", "true");
+    expect(isDemoBuild()).toBe(true);
+    expect(readValidAuth()).toEqual(DEMO_AUTH);
+    expect(getCurrentUserId()).toBe(DEMO_AUTH.license.license_key);
+    expect(localStorage.getItem(LOCAL_AUTH_STORAGE_KEY)).toBeNull();
+  });
+
+  it("데모 빌드라도 저장된 라이선스가 있으면 그것이 우선", () => {
+    vi.stubEnv("VITE_DEMO_MODE", "true");
+    const saved = saveAuth(payload, 1_000);
+    expect(readValidAuth(2_000)).toEqual(saved);
   });
 });

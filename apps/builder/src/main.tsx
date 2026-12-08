@@ -48,7 +48,7 @@ import Builder from "./builder";
 import Signin from "./auth/Signin";
 import { I18nProvider, getStoredLocale, loadLocaleMessages } from "./i18n";
 
-import { readValidAuth } from "./auth/license/localAuth";
+import { isDemoBuild, readValidAuth } from "./auth/license/localAuth";
 import {
   ParticleBackground,
   ParticleBackgroundProvider,
@@ -88,7 +88,13 @@ function AppLayout() {
       {shouldShowBackground && <ParticleBackground />}
       <Routes>
         <Route path="/" element={<App />} />
-        <Route path="/signin" element={<Signin />} />
+        <Route
+          path="/signin"
+          element={
+            // 데모 빌드 (GitHub Pages) 는 라이선스 화면을 건너뛴다
+            isDemoBuild() ? <Navigate to="/dashboard" replace /> : <Signin />
+          }
+        />
         <Route
           path="/dashboard"
           element={

@@ -9,7 +9,7 @@ import React, {
 import { useLocation, useNavigate } from "react-router";
 import { getDB } from "../lib/db";
 import { readPendingProjectDeleteId } from "./pendingProjectDelete";
-import { clearAuth } from "../auth/license/localAuth";
+import { clearAuth, isDemoBuild } from "../auth/license/localAuth";
 import { CatalogStorage } from "../builder/catalogRuntime/storage";
 import { loadCatalogProductLibrary } from "../builder/catalogRuntime/library";
 import {
@@ -663,17 +663,19 @@ function Dashboard() {
                 <Monitor size={16} aria-hidden />
               </ToggleButton>
             </ToggleButtonGroup>
-            <ActionIconButton
-              className="dashboard-sign-out"
-              aria-label={t("signOut")}
-              tooltip={t("signOut")}
-              onPress={() => {
-                clearAuth();
-                navigate("/signin", { replace: true });
-              }}
-            >
-              <LogOut size={16} aria-hidden />
-            </ActionIconButton>
+            {!isDemoBuild() && (
+              <ActionIconButton
+                className="dashboard-sign-out"
+                aria-label={t("signOut")}
+                tooltip={t("signOut")}
+                onPress={() => {
+                  clearAuth();
+                  navigate("/signin", { replace: true });
+                }}
+              >
+                <LogOut size={16} aria-hidden />
+              </ActionIconButton>
+            )}
           </div>
         </div>
       </header>

@@ -83,6 +83,8 @@ jobs:
         env:
           VITE_USE_WEBGL_CANVAS: "true"
           VITE_FEATURE_FILL_V2: "true"
+          # 데모 배포 — public/license 는 gitignore 라 CI 빌드에 토큰이 없다. 라이선스 화면 없이 진입
+          VITE_DEMO_MODE: "true"
           # VITE_CANVAS_COMPARE_MODE: 프로덕션에서는 기본값 false 사용 (디버그 전용)
 
       # 배포할 진입 파일이 빌드에 있는지 — 없으면 깨진 빌드라 배포하지 않는다. 옛 번들 상한 단계가
