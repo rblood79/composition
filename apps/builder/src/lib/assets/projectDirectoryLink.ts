@@ -375,13 +375,16 @@ class DirectoryLink {
       const target = this.target;
       const revision = await readManifestRevision(target);
       const modified = (await target.lastModified?.("manifest.json")) ?? null;
+      // 이 연결이 아직 쓰거나 읽은 적 없는 폴더의 manifest.json 은 읽을 수 없어도 남의 파일이다.
       const external =
-        revision !== null &&
-        (this.record.lastRevision === null ||
-          revision !== this.record.lastRevision ||
-          (modified !== null &&
-            this.record.lastModified !== null &&
-            modified !== this.record.lastModified));
+        revision === null
+          ? this.record.lastRevision === null &&
+            (await target.read("manifest.json")) !== null
+          : this.record.lastRevision === null ||
+            revision !== this.record.lastRevision ||
+            (modified !== null &&
+              this.record.lastModified !== null &&
+              modified !== this.record.lastModified);
       if (external && !force) {
         this.publish({ status: "conflict" });
         return;

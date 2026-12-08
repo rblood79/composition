@@ -7,6 +7,7 @@ import { createExecuteApiEndpointAction } from "./dataActions";
 import type { ApiEndpoint, DataTable } from "../../../types/builder/data.types";
 
 vi.mock("../../panels/datatable/utils/secretVault", () => ({
+  assertSecretOrigins: async () => {},
   getProjectSecrets: async () => new Map(),
   getSecretRevisions: async () => new Map(),
   substituteSecrets: (t: string) => t,

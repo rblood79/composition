@@ -7,6 +7,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [비밀 값의 주소 고정 · 가져온 글꼴 값 검사 · 폴더 연결의 파일 보호] - 2026-12-08
+
+### Changed
+
+- API endpoint 의 Auth 비밀 값은 저장할 때의 주소 (origin) 로만 보냅니다. 주소가 다르면 실행하지 않고 다시 저장하라고 알립니다. 비밀 값을 싣는 요청은 redirect 를 따라가지 않습니다. **이전에 저장한 비밀 값은 Auth 탭에서 한 번 다시 저장해야 합니다.**
+
+### Fixed
+
+- 폴더 연결: 폴더에 원래 있던 `assets/` · `parts/` · `manifests/` 의 다른 파일을 지우지 않습니다. 다른 도구의 `manifest.json` 이 있으면 덮어쓰지 않고 충돌로 알립니다.
+- 프로젝트 파일의 글꼴 정보는 글꼴에 쓸 수 있는 값만 CSS 로 만듭니다. 형태가 맞지 않는 항목은 건너뜁니다.
+
 ## [EventCalendar 그날 목록 — 연 일정을 지운 뒤 Escape 가 듣지 않던 것] - 2026-12-08
 
 ### Fixed

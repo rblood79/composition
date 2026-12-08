@@ -13,6 +13,7 @@ import { apiSchemaResponse } from "./apiSchemaResponse";
 import type { StateCreator } from "zustand";
 import { resolveResponseData } from "../../../utils/data/responseData";
 import {
+  assertSecretOrigins,
   getProjectSecrets,
   getSecretRevisions,
   substituteSecrets,
@@ -673,6 +674,14 @@ export const createExecuteApiEndpointAction =
           `${unresolved} 를 풀 수 없습니다 (경로 param 은 Preview 에서 읽는다)`,
         );
 
+      // A stored secret goes only to the origin it was saved for — and follows no redirect, which
+      // would carry it (a custom header, the body) to another one.
+      const carriesSecret = await assertSecretOrigins(
+        endpoint.project_id,
+        secretUrl,
+        [url, ...Object.values(headers), body ?? ""],
+      );
+
       // 개발 환경에서 외부 API 호출 시 프록시 사용 (CORS 우회)
       let fetchUrl = secretUrl;
       const isExternalUrl =
@@ -681,6 +690,7 @@ export const createExecuteApiEndpointAction =
 
       if (isExternalUrl && isDevelopment) {
         fetchUrl = `/api/proxy?url=${encodeURIComponent(secretUrl)}`;
+        if (carriesSecret) fetchUrl += "&redirect=error";
       }
 
       // Timeout 설정 (AbortController 사용)
@@ -696,6 +706,14 @@ export const createExecuteApiEndpointAction =
         headers: fetchHeaders,
         body: fetchBody,
         signal: controller.signal,
+        ...(carriesSecret ? { redirect: "error" as const } : {}),
+      }).catch((error: unknown) => {
+        if (!carriesSecret || (error as Error).name === "AbortError")
+          throw error;
+        // The browser's message can quote the URL or a header, with the value in it.
+        throw new Error(
+          "요청을 보내지 못했습니다 (비밀 값이 든 요청이라 원인은 적지 않습니다)",
+        );
       });
       clearTimeout(timeoutId);
 

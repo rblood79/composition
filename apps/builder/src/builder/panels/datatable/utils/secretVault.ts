@@ -6,6 +6,9 @@
  * 마스킹), 원문은 이 vault 에만 있다. 문서 DB (`composition`) 와 **별도 IndexedDB**
  * (`composition-secrets`) 라 문서 export/백업 경로에 절대 섞이지 않는다 (HC6 구조적 보장).
  *
+ * 비밀은 저장할 때의 endpoint origin 에 묶인다 — 가져온 문서 · AI 가 endpoint 주소를 바꿔도 다른
+ * 서버로는 나가지 않는다 (`assertSecretOrigins`).
+ *
  * 치환 (`substituteSecrets`) 은 실행 시점에만, 실제 fetch 로 나가는 url·header·body 에만 적용
  * 한다 — 실행 스냅샷 (ADR-213 apiRuns, AI 가 읽는 경로) 에는 placeholder 를 남긴다.
  */
@@ -41,6 +44,19 @@ export function collectSecretNames(texts: readonly string[]): string[] {
   return out;
 }
 
+/**
+ * The origin of an absolute http(s) URL, `""` otherwise (then no secret may go there — a relative
+ * URL would be the Builder's own origin).
+ */
+export function secretOrigin(url: string): string {
+  try {
+    const { protocol, origin } = new URL(url);
+    return protocol === "http:" || protocol === "https:" ? origin : "";
+  } catch {
+    return "";
+  }
+}
+
 interface SecretRow {
   key: string; // `${projectId}:${name}`
   projectId: string;
@@ -52,6 +68,8 @@ interface SecretRow {
    * 지문이 갈리되 원문은 지문에 실리지 않는다 (HC6). 미설정 = 0 (BC — 구 vault row).
    */
   revision?: number;
+  /** The one origin the value may be sent to. A row without it is never sent. */
+  origin?: string;
 }
 
 function openVault(): Promise<IDBDatabase> {
@@ -79,6 +97,8 @@ export async function setSecret(
   projectId: string,
   name: string,
   value: string,
+  /** The URL of the endpoint the value is saved for — only its origin is kept. */
+  url: string,
 ): Promise<void> {
   const db = await openVault();
   await new Promise<void>((res, rej) => {
@@ -96,6 +116,7 @@ export async function setSecret(
         name,
         value,
         revision,
+        origin: secretOrigin(url),
       } satisfies SecretRow);
     };
     getReq.onerror = () => rej(getReq.error);
@@ -119,15 +140,12 @@ export async function removeSecret(
   db.close();
 }
 
-/** projectId 의 모든 secret (name → value). 실행 치환에 쓴다. */
-export async function getProjectSecrets(
-  projectId: string,
-): Promise<Map<string, string>> {
+async function projectRows(projectId: string): Promise<SecretRow[]> {
   let db: IDBDatabase;
   try {
     db = await openVault();
   } catch {
-    return new Map();
+    return [];
   }
   const rows = await new Promise<SecretRow[]>((res, rej) => {
     const tx = db.transaction(STORE, "readonly");
@@ -137,7 +155,38 @@ export async function getProjectSecrets(
     req.onerror = () => rej(req.error);
   });
   db.close();
-  return new Map(rows.map((r) => [r.name, r.value]));
+  return rows;
+}
+
+/** projectId 의 모든 secret (name → value). 실행 치환에 쓴다 — `assertSecretOrigins` 뒤에만. */
+export async function getProjectSecrets(
+  projectId: string,
+): Promise<Map<string, string>> {
+  return new Map((await projectRows(projectId)).map((r) => [r.name, r.value]));
+}
+
+/**
+ * Throws when a request references a stored secret that was not saved for the origin it goes to.
+ * `destination` is the URL as it will be fetched, values put in — a value in the authority can move
+ * the host. The message never quotes `destination`. Returns whether the request carries a stored secret.
+ */
+export async function assertSecretOrigins(
+  projectId: string,
+  destination: string,
+  templates: readonly string[],
+): Promise<boolean> {
+  const names = collectSecretNames(templates);
+  if (names.length === 0) return false;
+  const origin = secretOrigin(destination);
+  const used = (await projectRows(projectId)).filter((row) =>
+    names.includes(row.name),
+  );
+  const refused = used.find((row) => !origin || row.origin !== origin);
+  if (refused)
+    throw new Error(
+      `비밀 ${refused.name} 은 ${refused.origin || "(주소 없음)"} 에 저장했습니다 — 다른 주소에 쓰려면 Auth 탭에서 값을 다시 저장하세요`,
+    );
+  return used.length > 0;
 }
 
 /**
@@ -147,24 +196,17 @@ export async function getProjectSecrets(
 export async function getSecretRevisions(
   projectId: string,
 ): Promise<Map<string, number>> {
-  let db: IDBDatabase;
-  try {
-    db = await openVault();
-  } catch {
-    return new Map();
-  }
-  const rows = await new Promise<SecretRow[]>((res, rej) => {
-    const tx = db.transaction(STORE, "readonly");
-    const index = tx.objectStore(STORE).index("projectId");
-    const req = index.getAll(projectId);
-    req.onsuccess = () => res(req.result as SecretRow[]);
-    req.onerror = () => rej(req.error);
-  });
-  db.close();
+  const rows = await projectRows(projectId);
   return new Map(rows.map((r) => [r.name, r.revision ?? 0]));
 }
 
-/** 등록된 secret 이름만 (값 없이 — UI 표시용). */
-export async function listSecretNames(projectId: string): Promise<string[]> {
-  return [...(await getProjectSecrets(projectId)).keys()];
+/** 이 URL 의 origin 에 등록된 secret 이름만 (값 없이 — UI 표시용). */
+export async function listSecretNames(
+  projectId: string,
+  url: string,
+): Promise<string[]> {
+  const origin = secretOrigin(url);
+  return (await projectRows(projectId))
+    .filter((row) => origin && row.origin === origin)
+    .map((row) => row.name);
 }

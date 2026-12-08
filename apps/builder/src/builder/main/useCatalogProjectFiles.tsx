@@ -10,6 +10,7 @@ import type { EntryId } from "../../../../../packages/shared/src/catalog/documen
 import { useI18n } from "../../i18n";
 import { CatalogStorage, CatalogStorageError } from "../catalogRuntime/storage";
 import type { CatalogWorkspace } from "../catalogRuntime/workspace";
+import { sanitizeFontRegistry } from "@composition/shared";
 import { loadFontRegistry, saveRegistryAndNotify } from "../fonts/customFonts";
 import { useDataStore } from "../stores/data";
 import { useToastStore } from "../stores/toast";
@@ -203,11 +204,7 @@ export function useCatalogProjectFiles(options: {
           new CatalogStorage().replace(document, open.runtime.graph.library),
       });
       if (result.extras.fontRegistry)
-        saveRegistryAndNotify(
-          result.extras.fontRegistry as Parameters<
-            typeof saveRegistryAndNotify
-          >[0],
-        );
+        saveRegistryAndNotify(sanitizeFontRegistry(result.extras.fontRegistry));
       reopen(result.pageId);
       if (result.pageMissing)
         toast("warning", t("header.importCurrentPageMissing"));

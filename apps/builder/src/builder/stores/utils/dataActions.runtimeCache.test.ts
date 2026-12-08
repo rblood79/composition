@@ -10,6 +10,7 @@ import { computeSourceRev } from "../../panels/datatable/utils/sourceRev";
 
 // getSecretRevisions → 빈 맵 (secret 없음)
 vi.mock("../../panels/datatable/utils/secretVault", () => ({
+  assertSecretOrigins: async () => {},
   getProjectSecrets: async () => new Map(),
   getSecretRevisions: async () => new Map(),
   substituteSecrets: (t: string) => t,

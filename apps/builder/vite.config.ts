@@ -40,14 +40,16 @@ function createProxyMiddleware(): Connect.NextHandleFunction {
   ) => {
     // 모든 /api 요청 로깅
     if (req.url?.startsWith("/api")) {
-      console.log(`\n📥 [Proxy] Request received: ${req.method} ${req.url}`);
+      // query 의 대상 URL 에는 비밀 값이 들 수 있어 적지 않는다
+      console.log(
+        `\n📥 [Proxy] Request received: ${req.method} ${req.url.split("?")[0]}`,
+      );
     }
 
     if (!req.url?.startsWith("/api/proxy")) {
       return next();
     }
 
-    console.log(`🔄 [Proxy] Processing: ${req.url}`);
     const urlObj = new URL(req.url, "http://localhost");
     const targetUrl = urlObj.searchParams.get("url");
 
@@ -86,6 +88,9 @@ function createProxyMiddleware(): Connect.NextHandleFunction {
         method: req.method || "GET",
         headers,
         body,
+        // 비밀 값을 실은 요청은 redirect 를 따라가지 않는다 (dataActions)
+        redirect:
+          urlObj.searchParams.get("redirect") === "error" ? "error" : "follow",
       });
 
       // CORS 헤더 추가
@@ -131,9 +136,14 @@ function createProxyMiddleware(): Connect.NextHandleFunction {
       );
       res.end(responseBody);
     } catch (error) {
-      console.error("[Proxy Error]", error);
+      // 비밀 값이 든 요청의 오류 문구는 URL · header 를 옮겨 담을 수 있다
+      const detail =
+        urlObj.searchParams.get("redirect") === "error"
+          ? "request failed"
+          : String(error);
+      console.error("[Proxy Error]", detail);
       res.statusCode = 500;
-      res.end(JSON.stringify({ error: String(error) }));
+      res.end(JSON.stringify({ error: detail }));
     }
   };
 }

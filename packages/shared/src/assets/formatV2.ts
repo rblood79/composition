@@ -125,10 +125,7 @@ export async function buildV2Generation(
   },
 ): Promise<V2Generation> {
   const files = new Map<string, Uint8Array>();
-  const refs = findAssetRefs([
-    content.document,
-    content.fontRegistry,
-  ]);
+  const refs = findAssetRefs([content.document, content.fontRegistry]);
   const assets: V2AssetEntry[] = [];
   for (const ref of [...refs].sort()) {
     const hash = hashFromRef(ref) as string;
@@ -151,9 +148,7 @@ export async function buildV2Generation(
     parts.document.path,
     encoder.encode(JSON.stringify(content.document)),
   );
-  const optional: [V2PartKey, unknown][] = [
-    ["fonts", content.fontRegistry],
-  ];
+  const optional: [V2PartKey, unknown][] = [["fonts", content.fontRegistry]];
   for (const [key, value] of optional) {
     if (value === undefined) continue;
     const built = await part(value);
@@ -392,6 +387,21 @@ async function verifyFile(
 }
 
 /**
+ * 이 형식이 만드는 파일 이름 (`assetPath` · `part` · `manifestPath`). 연결한 폴더에는 사용자의 다른
+ * 파일이 있을 수 있다 — 정리는 이 이름만 지운다.
+ */
+const OWN_FILE_NAMES = {
+  assets: /^[0-9a-f]{64}\.[a-z0-9]+$/,
+  parts: /^[0-9a-f]{64}\.json$/,
+  manifests: /^\d{8,}\.json$/,
+} as const;
+
+const listOwn = async (
+  target: V2DirectoryTarget,
+  dir: keyof typeof OWN_FILE_NAMES,
+) => (await target.list(dir)).filter((name) => OWN_FILE_NAMES[dir].test(name));
+
+/**
  * 새 세대를 디렉토리에 쓴다 — (1) 없는 자산 · part 파일 (불변 경로, 덮어쓰지 않음) → (2) 크기 ·
  * 해시 재확인 → (3) `manifests/<revision>.json` → (4) `manifest.json` 교체 → (5) 보존 세대 밖 파일
  * 정리. 어느 단계에서 중단돼도 읽기 결과는 직전 세대 전체 또는 새 세대 전체다.
@@ -431,7 +441,7 @@ export async function writeV2Directory(
   await options.checkpoint?.("manifest");
 
   // 보존 세대 (현재 + 직전 keep 개) 가 가리키는 파일만 남긴다
-  const records = (await target.list("manifests")).sort().reverse();
+  const records = (await listOwn(target, "manifests")).sort().reverse();
   const kept = records.slice(0, keep + 1);
   const referenced = new Set<string>(["manifest.json"]);
   for (const name of kept) {
@@ -444,7 +454,7 @@ export async function writeV2Directory(
   }
   await options.checkpoint?.("cleanup");
   for (const dir of ["parts", "assets", "manifests"] as const) {
-    for (const name of await target.list(dir)) {
+    for (const name of await listOwn(target, dir)) {
       const path = `${dir}/${name}`;
       if (!referenced.has(path)) await target.remove(path);
     }

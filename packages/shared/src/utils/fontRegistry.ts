@@ -36,7 +36,7 @@ export function loadFontRegistry(): FontRegistryV2 {
     const raw = localStorage.getItem(FONT_REGISTRY_STORAGE_KEY);
     if (raw) {
       const parsed: unknown = JSON.parse(raw);
-      if (isValidRegistry(parsed)) return parsed;
+      if (isValidRegistry(parsed)) return sanitizeFontRegistry(parsed);
     }
   } catch {
     // parse 실패 시 마이그레이션 시도
@@ -103,6 +103,23 @@ function isValidRegistry(value: unknown): value is FontRegistryV2 {
   if (typeof value !== "object" || value === null) return false;
   const obj = value as Record<string, unknown>;
   return obj.version === 2 && Array.isArray(obj.faces);
+}
+
+function isFontFace(value: unknown): value is FontFaceAsset {
+  const face = value as Partial<FontFaceAsset> | null;
+  return (
+    typeof face?.family === "string" && typeof face.source?.url === "string"
+  );
+}
+
+/** A registry from outside (a project file, storage): the faces shaped like one, within the limit. */
+export function sanitizeFontRegistry(value: unknown): FontRegistryV2 {
+  return isValidRegistry(value)
+    ? {
+        version: 2,
+        faces: value.faces.filter(isFontFace).slice(0, FONT_LIMITS.MAX_FACES),
+      }
+    : createEmptyRegistry();
 }
 
 export function validateFontFile(file: File): string | null {
@@ -176,9 +193,18 @@ function migrateFromLegacy(): FontRegistryV2 | null {
 // CSS Generation (v2 compatible)
 // ============================================
 
+/** Inside a CSS string. A raw newline would end the string and let the rest be read as CSS. */
 function escapeCssString(value: string): string {
-  return value.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  return value
+    .replace(/[\\"]/g, "\\$&")
+    .replace(/[\n\r\f]/g, (c) => `\\${c.charCodeAt(0).toString(16)} `);
 }
+
+// The values written outside a string: anything else is left out.
+const FONT_FORMATS = new Set(["woff2", "woff", "truetype", "opentype"]);
+const FONT_DISPLAYS = new Set(["swap", "fallback", "block", "optional"]);
+const FONT_WEIGHT = /^(?:normal|bold|\d{1,4}(?: \d{1,4})?)$/;
+const FONT_STYLE = /^(?:italic|oblique(?: -?\d{1,3}deg){0,2})$/;
 
 /**
  * @param resolveUrl ADR-235 — face URL 해석 (실행 문맥의 `resolveAssetUrl`). `null` 이면 그 face 를
@@ -190,26 +216,27 @@ export function buildRegistryFontFaceCss(
   resolveUrl: (url: string) => string | null = (url) =>
     url.startsWith("asset:") ? null : url,
 ): string {
-  if (registry.faces.length === 0) return "";
-
-  return registry.faces
-    .filter((face) => face.family.trim() && face.source.url.trim())
+  return sanitizeFontRegistry(registry)
+    .faces.filter((face) => face.family.trim() && face.source.url.trim())
     .flatMap((face) => {
       // ADR-235 — `asset:` 은 실행 문맥 해석기로. 준비 전이면 이 face 는 건너뛴다 (요청 0);
       // 호출자가 준비 후 다시 주입한다.
       const src = resolveUrl(face.source.url.trim());
       if (!src) return [];
       const family = escapeCssString(face.family.trim());
-      const format = face.format ? ` format('${face.format}')` : "";
-      const weight = face.weight ? `\n  font-weight: ${face.weight};` : "";
-      const style =
-        face.style && face.style !== "normal"
-          ? `\n  font-style: ${face.style};`
-          : "";
-      const display = face.display ?? "swap";
+      const format = FONT_FORMATS.has(face.format!)
+        ? ` format('${face.format}')`
+        : "";
+      const weight = FONT_WEIGHT.test(face.weight ?? "")
+        ? `\n  font-weight: ${face.weight};`
+        : "";
+      const style = FONT_STYLE.test(face.style ?? "")
+        ? `\n  font-style: ${face.style};`
+        : "";
+      const display = FONT_DISPLAYS.has(face.display!) ? face.display : "swap";
 
       return [
-        `@font-face {\n  font-family: "${family}";\n  src: url("${src}")${format};${weight}${style}\n  font-display: ${display};\n}`,
+        `@font-face {\n  font-family: "${family}";\n  src: url("${escapeCssString(src)}")${format};${weight}${style}\n  font-display: ${display};\n}`,
       ];
     })
     .join("\n\n");

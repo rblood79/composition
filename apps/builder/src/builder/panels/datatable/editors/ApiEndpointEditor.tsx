@@ -81,7 +81,7 @@ import {
 import { buildSaveApiAsTableOps } from "./saveApiAsTable";
 import { QueryFormatSection } from "./QueryFormatSection";
 import { recommendArrayPaths } from "../utils/responseSchema";
-import { listSecretNames, setSecret } from "../utils/secretVault";
+import { listSecretNames, secretOrigin, setSecret } from "../utils/secretVault";
 import { Input } from "react-aria-components/Input";
 import { Checkbox } from "@composition/shared/components/list";
 import "./ApiEndpointEditor.css";
@@ -732,12 +732,15 @@ function AuthTab({
     ("secretName" in detected && detected.secretName) ||
       `${endpoint.name.replace(/[^A-Za-z0-9]+/g, "_").toUpperCase()}_KEY`,
   );
-  const [secretValue, setSecretValue] = useState("");
+  // The value stays out of React state and the `value` attribute — only "typed or not" is kept.
+  const secretInput = useRef<HTMLInputElement>(null);
+  const [hasSecretValue, setHasSecretValue] = useState(false);
+  const secretUrl = `${endpoint.baseUrl}${endpoint.path}`;
   const [savedNames, setSavedNames] = useState<string[]>([]);
 
   useEffect(() => {
-    void listSecretNames(endpoint.project_id).then(setSavedNames);
-  }, [endpoint.project_id]);
+    void listSecretNames(endpoint.project_id, secretUrl).then(setSavedNames);
+  }, [endpoint.project_id, secretUrl]);
 
   // 프리셋을 헤더/쿼리 항목으로 반영 (현재 프리셋의 항목만 교체 — 이름을 정한 API Key 포함, 나머지는 보존)
   const applyPreset = (auth: AuthPreset) => {
@@ -766,10 +769,12 @@ function AuthTab({
   };
 
   const saveSecret = async () => {
-    if (!secretName || secretValue === "") return;
-    await setSecret(endpoint.project_id, secretName, secretValue);
-    setSecretValue("");
-    setSavedNames(await listSecretNames(endpoint.project_id));
+    const input = secretInput.current;
+    if (!secretName || !input?.value) return;
+    await setSecret(endpoint.project_id, secretName, input.value, secretUrl);
+    input.value = "";
+    setHasSecretValue(false);
+    setSavedNames(await listSecretNames(endpoint.project_id, secretUrl));
     announceDataPanelStatus(dt("apiAuthSaved"), { tone: "success" });
   };
 
@@ -839,7 +844,7 @@ function AuthTab({
                 type="password"
                 className="react-aria-Input"
                 aria-label={dt("apiAuthValue")}
-                value={secretValue}
+                ref={secretInput}
                 autoComplete="off"
                 spellCheck={false}
                 placeholder={
@@ -847,13 +852,15 @@ function AuthTab({
                     ? dt("apiAuthSaved")
                     : dt("apiAuthUnset")
                 }
-                onChange={(e) => setSecretValue(e.target.value)}
+                onChange={(e) => setHasSecretValue(e.target.value !== "")}
               />
             </PropertyFieldset>
             <Button
               className="control-button"
               onPress={() => void saveSecret()}
-              isDisabled={secretValue === "" || secretName === ""}
+              isDisabled={
+                !hasSecretValue || secretName === "" || !secretOrigin(secretUrl)
+              }
             >
               {dt("apiAuthSave")}
             </Button>

@@ -106,6 +106,26 @@ describe("디렉토리 세대 전환 (ADR-235 G6)", () => {
     });
   });
 
+  it("정리는 이 형식이 만든 이름만 지운다 — 폴더에 있던 다른 파일은 남는다", async () => {
+    const own = [
+      "assets/logo.png",
+      "assets/notes",
+      "parts/readme.txt",
+      "parts/data.json",
+      "manifests/site.json",
+    ];
+    const dir = memoryV2Directory(
+      new Map(own.map((path) => [path, new Uint8Array([1])])),
+    );
+    for (let n = 1; n <= 3; n++)
+      await writeV2Directory(dir, await generation(`g${n}`, n, n));
+    for (const path of own) expect(dir.files.has(path)).toBe(true);
+    // 다른 파일이 보존 세대 자리를 차지하지 않는다
+    expect(
+      (await dir.list("manifests")).filter((name) => /^\d+/.test(name)),
+    ).toHaveLength(2);
+  });
+
   it("보존 세대 = 현재 + 직전 1 — 더 오래된 세대의 파일만 정리한다", async () => {
     const dir = memoryV2Directory();
     const g1 = await generation("a", 1, 1);
