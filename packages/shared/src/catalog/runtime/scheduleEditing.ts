@@ -156,6 +156,58 @@ export const sameScheduleBinding = (
   a?.collectionId === b?.collectionId &&
   JSON.stringify(a?.roles) === JSON.stringify(b?.roles);
 
+/**
+ * ADR-336 Phase 4 (F12) — the schedule roots' one write: a row updated (`updateMany`) or a row added
+ * (`append` — a new event, a Gantt series' exception row), atomic — every field or none (HC7). One
+ * of the two, never both in turn. What a root checks before (the binding opened · its fields'
+ * access · its period's rule) and what it builds (the fields) stay the root's.
+ */
+export type ScheduleWrite =
+  | {
+      readonly kind: "update";
+      readonly storeKey: string;
+      readonly fields: Record<string, unknown>;
+    }
+  | { readonly kind: "append"; readonly fields: Record<string, unknown> };
+
+export function commitScheduleWrite(
+  session: Pick<ScheduleSession, "append" | "updateMany">,
+  collectionId: string,
+  write: ScheduleWrite,
+): { ok: boolean; key?: string } {
+  if (write.kind === "append") {
+    const result = session.append(collectionId, write.fields, undefined, {
+      atomic: true,
+    });
+    return { ok: result.ok, key: result.key };
+  }
+  return {
+    ok: session.updateMany(
+      collectionId,
+      [{ key: write.storeKey, fields: write.fields }],
+      { atomic: true, storeKeys: true },
+    ).ok,
+  };
+}
+
+/**
+ * A draft's date text as the row stores it: a date-only value as its text, a time as the instant's
+ * ISO text (`instant` — a pointer's exact instant, else the text read in the zone). Unreadable →
+ * undefined.
+ */
+export function scheduleStoredValue(
+  text: string,
+  zone: string,
+  dateOnly: boolean,
+  instant?: number,
+): string | undefined {
+  if (dateOnly) return text;
+  const at = instant ?? readScheduleInstant(text, zone)?.instant;
+  return at === undefined || !Number.isFinite(at)
+    ? undefined
+    : new Date(at).toISOString();
+}
+
 /** 저장 직전에 현재 그래프와 schema를 다시 읽는다. 폼을 열어 둔 사이 연결이 바뀌어도 다른 행에 쓰지 않는다. */
 export function writeSchedule(
   input: DelegatedDomInput,
@@ -224,11 +276,9 @@ export function writeSchedule(
       target.draft.allDay === draft.allDay
     )
       return target.row[key];
-    const value = readScheduleInstant(draft[key], zone);
-    return (
-      value &&
-      (draft.allDay ? draft[key] : new Date(value.instant).toISOString())
-    );
+    return readScheduleInstant(draft[key], zone)
+      ? scheduleStoredValue(draft[key], zone, draft.allDay)
+      : undefined;
   }
   const startValue = stored("start"),
     endValue = stored("end");
@@ -273,8 +323,9 @@ export function writeSchedule(
     else if (target.row) return false;
   }
   if (!target.row) {
-    const result = input.schedule.append(collectionId, fields, undefined, {
-      atomic: true,
+    const result = commitScheduleWrite(input.schedule, collectionId, {
+      kind: "append",
+      fields,
     });
     return result.ok && result.key ? { key: result.key, draft } : undefined;
   }
@@ -282,13 +333,10 @@ export function writeSchedule(
   const key = target.row.collectionKey ?? target.row.key;
   if (!Object.keys(fields).length) return { key, draft, unchanged: true };
   return (
-    input.schedule.updateMany(
-      collectionId,
-      [{ key: target.row.storeKey, fields }],
-      {
-        atomic: true,
-        storeKeys: true,
-      },
-    ).ok && { key, draft }
+    commitScheduleWrite(input.schedule, collectionId, {
+      kind: "update",
+      storeKey: target.row.storeKey,
+      fields,
+    }).ok && { key, draft }
   );
 }

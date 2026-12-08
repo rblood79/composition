@@ -13,8 +13,10 @@ import {
   SCHEDULE_DAY_MS,
 } from "../../collections/scheduleSpan";
 import {
+  commitScheduleWrite,
   sameScheduleBinding,
   scheduleBinding,
+  scheduleStoredValue,
   wallText,
 } from "./scheduleEditing";
 import { tableTimelineScene, type GanttEdits } from "./tableTimelineScene";
@@ -352,12 +354,14 @@ export function saveGanttTask(
     if (!changed.includes(key)) return bar.task[key];
     const text = draft[key];
     if (!text) return null;
-    if (text.length === 10) return text;
-    return new Date(
-      movedInstant(key) ??
-        readScheduleInstant(text, scene.zone)?.instant ??
-        NaN,
-    ).toJSON();
+    return (
+      scheduleStoredValue(
+        text,
+        scene.zone,
+        text.length === 10,
+        movedInstant(key),
+      ) ?? null
+    );
   };
   const next = {
     ...bar.task,
@@ -473,21 +477,21 @@ export function saveGanttTask(
         if (field && next[role] != null && binding.writable(field))
           exception[field] = next[role];
       }
+      // (A series' occurrence: its exception row — one append, the series row untouched.)
       if (
-        !runtime.schedule.append(binding.collectionId, exception, undefined, {
-          atomic: true,
+        !commitScheduleWrite(runtime.schedule, binding.collectionId, {
+          kind: "append",
+          fields: exception,
         }).ok
       )
         return false;
     } else if (
-      !runtime.schedule?.updateMany(
-        binding.collectionId,
-        [{ key: bar.task.storeKey, fields }],
-        {
-          storeKeys: true,
-          atomic: true,
-        },
-      ).ok
+      !runtime.schedule ||
+      !commitScheduleWrite(runtime.schedule, binding.collectionId, {
+        kind: "update",
+        storeKey: bar.task.storeKey,
+        fields,
+      }).ok
     )
       return false;
   } else {
@@ -648,19 +652,21 @@ export function createGanttSchedule(
       if (
         !track.storeKey ||
         track.storeKey !== draft.storeKey ||
-        !runtime.schedule.updateMany(
-          binding.collectionId,
-          [{ key: track.storeKey, fields }],
-          { storeKeys: true, atomic: true },
-        ).ok
+        !commitScheduleWrite(runtime.schedule, binding.collectionId, {
+          kind: "update",
+          storeKey: track.storeKey,
+          fields,
+        }).ok
       )
         return false;
     } else {
-      const added = runtime.schedule.append(
+      const added = commitScheduleWrite(
+        runtime.schedule,
         binding.collectionId,
-        fields,
-        undefined,
-        { atomic: true },
+        {
+          kind: "append",
+          fields,
+        },
       );
       if (!added.ok) return false;
       key = added.key;
