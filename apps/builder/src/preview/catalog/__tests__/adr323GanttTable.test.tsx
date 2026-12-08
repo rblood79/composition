@@ -617,7 +617,9 @@ describe("Collection에 연결한 Gantt", () => {
       const heading = within(month).getByRole("heading");
       expect(heading.className).toBe("react-aria-CalendarHeading");
       // (ADR-336 사용자 결정 1 — the week scale titles its week's range.)
-      expect(heading.textContent).toMatch(/^[A-Z][a-z]{2} \d{1,2}\u2009–\u2009(?:[A-Z][a-z]{2} )?\d{1,2}, \d{4}$/);
+      expect(heading.textContent).toMatch(
+        /^[A-Z][a-z]{2} \d{1,2}\u2009–\u2009(?:[A-Z][a-z]{2} )?\d{1,2}, \d{4}$/,
+      );
       const canvasHeading = h.workspace.root.canvasInputs.get(
         heading.getAttribute("data-catalog-id")!,
       );
@@ -696,7 +698,9 @@ describe("Collection에 연결한 Gantt", () => {
       });
       expect(
         within(toolbar).getByRole("heading", { level: 2 }).textContent,
-      ).toMatch(/^[A-Z][a-z]{2} \d{1,2}\u2009–\u2009(?:[A-Z][a-z]{2} )?\d{1,2}, \d{4}$/);
+      ).toMatch(
+        /^[A-Z][a-z]{2} \d{1,2}\u2009–\u2009(?:[A-Z][a-z]{2} )?\d{1,2}, \d{4}$/,
+      );
       const column = [...h.workspace.root.canvasInputs.values()].find(
         (record) => record.props.columnKind === "timeline",
       )!;
@@ -1539,6 +1543,163 @@ describe("Collection에 연결한 Gantt", () => {
         );
       });
       expect(removed).toBe(true);
+    } finally {
+      h.view.unmount();
+      vi.restoreAllMocks();
+    }
+  }, 15000);
+
+  // ADR-336 G4 — the shared write core: a form opened on another binding never writes (재판정),
+  // and a series occurrence is saved as its exception row — the series row untouched (예외 행).
+  it("폼을 연 연결과 지금 연결이 다르면 저장하지 않는다", async () => {
+    const { h, table } = await openGantt();
+    try {
+      await h.view.findByRole("button", { name: /Release.*50%/ });
+      const id = table().id;
+      const current = ganttBinding(h.session.root!, id, h.runtime)!;
+      const draft = ganttDraft(
+        {
+          key: "release",
+          storeKey: "release",
+          title: "Release",
+          start: "2026-11-23",
+          end: "2026-11-26",
+          progress: 50,
+        },
+        "UTC",
+      )!;
+      const before = h.session.editSeq();
+      let saved = true;
+      act(() => {
+        saved = saveGanttTask(
+          h.session.root!,
+          id,
+          h.runtime,
+          "release",
+          { ...current, collectionId: "other-tasks" },
+          draft,
+          { ...draft, title: "Release moved" },
+        );
+      });
+      expect(saved).toBe(false);
+      expect(h.session.editSeq()).toBe(before);
+      expect(h.session.collectionItems("project-tasks")[0]).toMatchObject({
+        name: "Release",
+      });
+    } finally {
+      h.view.unmount();
+      vi.restoreAllMocks();
+    }
+  }, 15000);
+
+  it("반복 일정의 한 회차 저장은 예외 행 하나를 더하고 반복 행은 그대로 둔다", async () => {
+    const { h, table, gantt: groupId } = await openGantt();
+    try {
+      await h.view.findByRole("button", { name: /Release.*50%/ });
+      act(() => {
+        h.workspace.execute(
+          catalogBindingCommand(
+            [{ kind: "node", id: groupId }],
+            catalogBindingRef({
+              source: "dataTable",
+              collectionId: "project-tasks",
+              name: "Tasks",
+              fieldMap: {
+                value: "key-field",
+                start: "begin-field",
+                end: "end-field",
+                title: "name-field",
+                recurrence: "rule-field",
+                recurringEventId: "series-field",
+                originalStart: "origin-field",
+              },
+            })!,
+          ),
+        );
+        h.session.receive({
+          type: "CATALOG_DATA",
+          version: 1,
+          variables: [],
+          apiEndpoints: [],
+          collections: [
+            {
+              id: "project-tasks",
+              name: "Tasks",
+              useMockData: true,
+              schema: [
+                { id: "key-field", key: "id", type: "string" },
+                { id: "name-field", key: "name", type: "string" },
+                { id: "begin-field", key: "begin", type: "date" },
+                { id: "end-field", key: "finish", type: "date" },
+                { id: "rule-field", key: "rule", type: "string" },
+                { id: "series-field", key: "seriesOf", type: "string" },
+                { id: "origin-field", key: "origin", type: "date" },
+              ],
+              mockData: [
+                {
+                  id: "release",
+                  name: "Release",
+                  begin: "2026-11-23T09:00Z",
+                  finish: "2026-11-23T10:00Z",
+                  rule: "FREQ=DAILY;COUNT=3",
+                },
+              ],
+            },
+          ],
+        } as never);
+        h.flush();
+      });
+      const id = table().id;
+      const occurrence = await waitFor(() => {
+        const scene = tableTimelineScene(
+          table().props,
+          "en-US",
+          Date.now(),
+          undefined,
+          h.session.tables.tableState(id).timeline,
+        )!;
+        const bar = [...scene.bars.values()].find(
+          (b) =>
+            b.kind !== "summary" &&
+            b.task.series === "release" &&
+            b.task.occurrenceStart?.startsWith("2026-11-24"),
+        );
+        expect(bar).toBeDefined();
+        return bar!;
+      });
+      if (occurrence.kind === "summary") throw Error("summary");
+      const opened = ganttBinding(h.session.root!, id, h.runtime);
+      const draft = ganttDraft(occurrence.task, "UTC")!;
+      let saved = false;
+      act(() => {
+        saved = saveGanttTask(
+          h.session.root!,
+          id,
+          h.runtime,
+          occurrence.key,
+          opened,
+          draft,
+          { ...draft, title: "Moved once" },
+        );
+      });
+      expect(saved).toBe(true);
+      await waitFor(() =>
+        expect(h.session.collectionItems("project-tasks")).toHaveLength(2),
+      );
+      const [series, exception] = h.session.collectionItems("project-tasks");
+      expect(series).toMatchObject({
+        id: "release",
+        name: "Release",
+        begin: "2026-11-23T09:00Z",
+        rule: "FREQ=DAILY;COUNT=3",
+      });
+      expect(exception).toMatchObject({
+        name: "Moved once",
+        seriesOf: "release",
+      });
+      expect(String((exception as { origin?: unknown }).origin)).toMatch(
+        /^2026-11-24/,
+      );
     } finally {
       h.view.unmount();
       vi.restoreAllMocks();
