@@ -43,7 +43,7 @@ export function ganttAxisText(source: TimelineTableSource, locale: string) {
  * ADR-334 — the RAC `slot` a Gantt toolbar part is linked by (`slot` on the Gantt's Button ·
  * Heading · Select contexts): its template id no longer names it.
  */
-export function ganttSlotOf(node: {
+function ganttSlotOf(node: {
   readonly props: Readonly<Record<string, unknown>>;
 }): string | undefined {
   const slot = node.props.slot;

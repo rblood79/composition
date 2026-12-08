@@ -7,6 +7,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [ADR-336 Implemented — Gantt · EventCalendar 공용 일정 층] - 2026-12-08
+
+### Changed
+
+- **ADR-336 Implemented (Phase 5)**: Gantt 와 EventCalendar 가 머리줄 원본 · 기간 계산과 제목 · Canvas 머리 글자 · 머리줄 명령 · 편집 대화상자 틀 · 날짜 변환 · 쓰기 핵심을 한 벌로 쓴다 (`schedule*` 모듈). 사용자에게 보이는 변화는 Phase 1 · 2 · 4 의 사용자 결정 (머리줄 순서 · 척도별 제목과 주의 첫 요일 · 종일 Switch 와 기간 선택기) 뿐이다.
+  - 위치: 파일 지도 `.claude/skills/composition-patterns/reference/catalog-subparts-details.md` 「일정 공용 층」 · 본문 `docs/adr/completed/336-schedule-shared-layer-gantt-event-calendar.md`
+  - live (`adr336-g5-live.mjs`, 21/21): Canvas 머리줄 · root Size, Publish 에서 두 루트의 머리줄 · 달력 편집 만들기 · 고치기 · 지우기 · Gantt 막대 끌기, page error 0.
+
 ## [ADR-336 Phase 4 — 일정 편집기의 종일 스위치 · 기간 선택기 하나 · 쓰기 핵심 한 벌] - 2026-12-08
 
 ### Changed

@@ -2,7 +2,9 @@
 
 ## Status
 
-Accepted — 2026-12-08 (`/execute-adr 336` 착수 요청 · [리뷰](reviews/336.md) Round 1 pending 0 · CRITICAL/HIGH 0)
+Implemented — 2026-12-08 (Phase 5 · G5 — live 21/21 · `pnpm codex:preflight` 통과)
+
+Accepted — 2026-12-08 (`/execute-adr 336` 착수 요청 · [리뷰](../reviews/336.md) Round 1 pending 0 · CRITICAL/HIGH 0)
 
 - 사용자 결정 5 (2026-12-08, Phase 4 앞에서 답): 권고 (각자 그대로) 가 아니라 **같은 모양으로** — 두 편집 대화상자의 날짜 입력 = **기간 DateRangePicker 하나 + 종일 스위치** (켜면 날짜만, 끄면 시각까지 — granularity 전환). 같은 자리에서 정한 쓰기 규칙: P2 의 all-or-nothing 차이 (Gantt 반복 예외 행 · EventCalendar 새 일정은 못 쓰는 필드를 빼고 추가) 는 **지금 동작 그대로** — 핵심은 합치고 두 허용 동작은 인자로 남긴다 (HC1).
 - 사용자 결정 1 · 2 (2026-12-08, Phase 2 앞에서 답): **척도에 맞춘 제목** · Gantt 에 `firstDayOfWeek` **둔다**.
@@ -14,12 +16,14 @@ Accepted — 2026-12-08 (`/execute-adr 336` 착수 요청 · [리뷰](reviews/33
 
 > **Phase 3 끝 (2026-12-08)** — G3: 머리줄 명령 한 모양 `runtime/scheduleHeaderCommand.ts` (`today` · `previous` · `next` · `{ unit }` · `{ date }` — Gantt 는 + zoom) 을 `changeGanttView` 와 EventCalendar slot handler 가 같이 받는다, slot 표 helper 하나, Gantt 규칙 Do 도 그 명령으로. `adr335RacAnatomy` 남은 대상 0 · 규칙 시험 그대로 · G3 parity 기존 실패 1 외 통과 · live 9/9. 다음 Phase 4 (사용자 결정 5).
 
+> **Phase 5 끝 · Implemented (2026-12-08)** — G5: 낡은 이름 0 (`catalogGanttNavigation` 류 · 두 size 목록 · 두 navigation props), 안에서만 쓰는 helper 2 의 export 제거, `pnpm docs:stale-symbols` 0 · `pnpm codex:preflight` 통과. 일정 공용 층의 파일 지도는 `composition-patterns` 참조 `catalog-subparts-details.md` 「일정 공용 층」 (규칙 파일은 크기 상한이라 참조로). `ssot-d1-exceptions.md` 무변경 (HC4). live 21/21 — 아래 Live Exercise. 삭제 후보 파일 없음 (`ganttNavLabels.ts` 는 Gantt 고유 문구가 남아 쓰인다).
+
 > **Phase 4 끝 (2026-12-08)** — G4: 쓰기 핵심 `commitScheduleWrite` · `scheduleStoredValue` (두 루트의 저장 · 만들기 · 반복 예외 행 — 늘 atomic), 대화상자 틀 builder `document/scheduleDialogFrame.ts` (template · DOM 기준선 차이 0), 편집 surface 판정 하나 · 열림 patch 하나. 사용자 결정 5: 두 편집기 = 종일 Switch + 기간 DateRangePicker 하나 (`runtime/scheduleDraftDates.ts` — 하루 단위 끝 · 종일 전환, Canvas 표본도), template id 변화는 결정 5 의 다섯 자리만. 원복 RED 3 변이 모두 실패 (재판정 · 예외 행은 고정 시험 2 추가 뒤). live 10/10. Phase 1 ~ 3 의 builder 시험 수는 `unit-forks` 가 빠진 수였다 — breakdown §7 정정. 다음 Phase 5.
 
 - 사용자 요청: `/create-adr` (2026-12-08) — 방향 원문 「gantt,EventCalendar 두개 컴퍼넌트는 유사한 점이 많아 공통적으로 사용 할수있는 부분이 많다」. 같은 대화에서 두 컴포넌트의 겹침 7 영역 대조표와 권장 순서 (툴바 원본 · 문구 · 기간 계산 · 제목 → 툴바 동작 → 편집 대화상자 → 데이터 조회) 를 보고한 뒤의 요청이다.
 - 같은 날 앞선 사용자 지적 (이 ADR 의 출발점 — 커밋 `06bb6254b`): 「gantt의 경우 RAC 구조로 제작되었지만 EventCalendar는 Toolbar 로 되지않고 Frame으로 남아있다」 · 「month,week,day 는 gantt와 동일하게 select 로 변경하고 년월,이동 버튼 2개도 gantt toolbar의 것과 동일하게」 · 「EventCalendar size 는 M 인데 toolbar size는 s 다」. 그 수정으로 두 머리줄의 **모양**은 같아졌고, 이 ADR 은 그 모양을 내는 **코드**를 한 벌로 만든다.
-- 선행 ADR 과의 관계 — 분리 · 대체가 아니다: [ADR-323](completed/323-timeline-event-calendar-gantt.md) (날짜 축 컴포넌트 셋 — 공용은 역할 `fieldMap` 과 기하 모듈 둘) · [ADR-334](completed/334-gantt-root-type-context.md) (Gantt 전용 type · 루트 Context) · [ADR-335](completed/335-composition-components-rac-anatomy.md) (RAC 모양 컴포넌트) · [ADR-332](completed/332-runtime-dialogs-as-origin-nodes.md) (대화상자 = 원본 노드) 의 결정은 그대로다. 이 ADR 은 그 결정들이 따로 구현하며 생긴 두 벌 코드를 정리한다 — 세 ADR 의 어느 결정도 바꾸지 않는다 (결정 지점 1 ~ 3 해당 없음).
-- [리뷰](reviews/336.md) Round 1 (codex, 2026-12-08) — CRITICAL · HIGH · MEDIUM 0, LOW 2 반영 (HC5 의 DST 최소 폭 예외 · 쓰기 분기), pending 0. 사용자 결정 5 건은 본문 「사용자 결정」 — `/execute-adr` 가 그 Phase 에 닿을 때 묻는다.
+- 선행 ADR 과의 관계 — 분리 · 대체가 아니다: [ADR-323](323-timeline-event-calendar-gantt.md) (날짜 축 컴포넌트 셋 — 공용은 역할 `fieldMap` 과 기하 모듈 둘) · [ADR-334](334-gantt-root-type-context.md) (Gantt 전용 type · 루트 Context) · [ADR-335](335-composition-components-rac-anatomy.md) (RAC 모양 컴포넌트) · [ADR-332](332-runtime-dialogs-as-origin-nodes.md) (대화상자 = 원본 노드) 의 결정은 그대로다. 이 ADR 은 그 결정들이 따로 구현하며 생긴 두 벌 코드를 정리한다 — 세 ADR 의 어느 결정도 바꾸지 않는다 (결정 지점 1 ~ 3 해당 없음).
+- [리뷰](../reviews/336.md) Round 1 (codex, 2026-12-08) — CRITICAL · HIGH · MEDIUM 0, LOW 2 반영 (HC5 의 DST 최소 폭 예외 · 쓰기 분기), pending 0. 사용자 결정 5 건은 본문 「사용자 결정」 — `/execute-adr` 가 그 Phase 에 닿을 때 묻는다.
 
 ## Context
 
@@ -153,7 +157,7 @@ Gantt 와 EventCalendar 는 ADR-323 한 건에서 나왔지만 Gantt 는 ADR-334
 - **C** — Gantt 는 Table, EventCalendar 는 Calendar · GridList 라 한 루트가 될 수 없고, 놓인 문서가 깨지며 ADR-334 를 뒤집는다.
 - **D** — Gantt 보기 위치 채널 (HC5) 을 다시 만들어야 한다. 얻는 것 (동작 경로 하나) 은 B 의 명령 모양 (결정 6) 으로 대부분 얻는다.
 
-> 구현 상세: [336-schedule-shared-layer-gantt-event-calendar-breakdown.md](design/336-schedule-shared-layer-gantt-event-calendar-breakdown.md)
+> 구현 상세: [336-schedule-shared-layer-gantt-event-calendar-breakdown.md](../design/336-schedule-shared-layer-gantt-event-calendar-breakdown.md)
 
 ### 사용자 결정 (5 건 — 그 Phase 에 닿을 때 묻는다)
 
@@ -192,7 +196,11 @@ Gantt 와 EventCalendar 는 ADR-323 한 건에서 나왔지만 Gantt 는 ADR-334
 
 ### Live Exercise
 
-(Implemented 승격 시 기재)
+2026-12-08, Playwright (Chrome, `locale en-US`) — 사용자 confirm 아님, 실행자 확인. Builder dev 5173 · Publish dev 4638.
+
+- **G5** `apps/builder/scripts/adr336-g5-live.mjs` 21/21: 새 프로젝트에 팔레트 Gantt · EventCalendar 를 놓고 Canvas 머리줄 — Gantt 제목 「Nov 22 – 28, 2026」 (주 척도 · 결정 1) · 단위 값 「Week」 · 달력 제목 「November 2026」, 두 루트 Size L → 오늘 버튼 · 단위 Select 가 L (지우면 M). 프로젝트 파일을 Publish 에서 열어 — Gantt 다음 (Nov 29 – Dec 5) · 이전 (돌아옴) · 오늘 (Dec 6 – 12) · 단위 Month (December 2026), 달력 다음 · 이전 · 오늘, 달력 편집기 (종일 Switch + 기간 하나 — 결정 5) 로 만들기 · 고치기 · 지우기, Gantt 막대 끌기 (Dec 8 – 10 → Dec 9 – 11). Builder · Publish page error 0.
+- Phase 별 live (같은 하니스 방식, 이 ADR 의 스크립트): P1 15/15 (머리줄 순서 · 표식 · 이름 · size) · P2 14/14 (척도별 제목 · First day of week · Compare Mode 같은 제목) · P3 9/9 (머리줄 명령) · P4 10/10 (Compare Mode Preview 의 두 편집기 — Switch · 기간 · 날짜 ↔ 시각 전환 · 저장).
+- 본 것 하나 (이 ADR 의 변경 밖으로 보임 — HEAD 대조는 하지 않았다): 월 보기에서 그날 목록 팝오버를 거쳐 연 편집기로 마지막 일정을 지우면 빈 목록 팝오버가 남고 Escape 를 받지 않는다 (focus 가 지운 행과 함께 사라짐). 바깥을 누르면 닫힌다.
 
 ## Consequences
 

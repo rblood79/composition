@@ -1,6 +1,6 @@
 # ADR-336 breakdown — Gantt · EventCalendar 공용 일정 층
 
-> 본문: [ADR-336](../336-schedule-shared-layer-gantt-event-calendar.md). 경로는 `packages/shared/src/` 기준 (다른 패키지는 전체 경로).
+> 본문: [ADR-336](../completed/336-schedule-shared-layer-gantt-event-calendar.md). 경로는 `packages/shared/src/` 기준 (다른 패키지는 전체 경로).
 
 ## 1. 분리 점검
 
@@ -216,3 +216,10 @@ Gantt 의 축은 데이터에서 나온다 (시작 날짜가 없으면 첫 행).
 - **Canvas 표본의 끝 날짜 정정**: Gantt 편집기 표본의 기간이 하루 단위 끝을 저장 값 (다음 날) 그대로 보였다 — DOM 은 마지막 날. 공용 `schedulePeriodEnd` 로 두 쪽이 같다.
 - **G4**: 원복 RED 3 변이 (스크립트 + 바이트 복원 확인) — 부분 쓰기 허용 → EventCalendar 4 실패 · 재판정 생략 · 예외 행 생략 → 기존 스위트에서 통과 (그 경로를 지키는 저장 시험이 없었다) → 고정 시험 2 추가 (`adr323GanttTable` 「폼을 연 연결과 지금 연결이 다르면 저장하지 않는다」 · 「반복 일정의 한 회차 저장은 예외 행 하나를 더하고 반복 행은 그대로 둔다」) 뒤 각각 실패. 공용 핵심을 되돌릴 사유 없음. Gantt 68 · EventCalendar 34 · 대화상자 기준선 3 통과 · shared catalog 2,162 중 실패 1 (`adr322D1Static`, 기존) · type-check 통과 · D1 예외 게이트 무변경 (HC4). live `apps/builder/scripts/adr336-p4-live.mjs` 10/10 — Compare Mode Preview 에서 EventCalendar 「일정 만들기」 의 Switch · 기간 하나 · 시작 · 끝 칸 없음 · Switch 켬 → 시각 칸 없음 · 끔 → 다시 · 저장한 일정이 그려짐, Gantt 빈 행 「일정 추가」 (키보드) 편집기의 Switch · 날짜 ↔ 시각 전환 · 종료일 추가 뒤 기간 선택기, page error 0.
 - **커밋 단위**: `fbab659cf` (쓰기 핵심 · 기준선) · `f30d30aab` (G4 고정 시험) · `1709feab3` (틀 · surface · 열림) · `eed32ee73` (결정 5). sliver 5 미만.
+
+### Phase 5 (G5) — 2026-12-08 · Implemented
+
+- **정리**: 낡은 이름 (`catalogGanttNavigation` · `catalogEventCalendarNavigation` · `ganttNavigationProps` · `eventCalendarNavigationProps` · `GANTT_NAV_SIZED` · `EVENT_CALENDAR_NAV_SIZED`) 소스 0. 바뀐 파일의 export 중 바깥에서 안 쓰는 함수 2 (`ganttViewAt` · `ganttSlotOf`) 의 export 제거. 삭제할 파일 없음 — `ganttNavLabels.ts` 는 Gantt 고유 문구 (확대 · 축소 · 작업 추가) 가 남아 쓰인다.
+- **규칙 문서**: 일정 공용 층의 파일 지도를 `.claude/skills/composition-patterns/reference/catalog-subparts-details.md` 「일정 공용 층 (ADR-336)」 에 — `catalog-subparts.md` 는 크기 상한 (33,936 B) 에 여유가 없어 규칙 파일에는 두지 않았다. `ssot-d1-exceptions.md` 무변경 (HC4 — `paths` 를 넓히는 것도 상한을 넘어 뺐다). `pnpm docs:stale-symbols` 0 · `pnpm codex:preflight` 통과.
+- **G5 live** `apps/builder/scripts/adr336-g5-live.mjs` 21/21 (Builder 5173 · Publish 4638, `en-US`): Canvas 머리줄 제목 · 단위 · root Size L 전달 (Gantt 툴바 안 작업 추가 대화상자의 Select 는 머리줄 부품이 아니라 셈에서 뺐다), Publish 에서 두 루트의 다음 · 이전 · 오늘 · 단위, 달력 편집기 만들기 · 고치기 · 지우기, Gantt 막대 끌기. page error 0.
+- **본 것 (범위 밖 — HEAD 대조 안 함)**: 월 보기 그날 목록 팝오버 → 편집기에서 마지막 일정을 지우면 빈 목록이 남고 Escape 를 받지 않는다 (focus 가 지운 행과 함께 사라짐). 바깥 누르기로 닫힌다.

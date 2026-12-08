@@ -54,7 +54,7 @@ export function changeGanttView(
  * The view at a scale and a day — the period around that day, unmoved (the toolbar's period · scale
  * buttons, a rule's 「척도 바꾸기」 · 「날짜로 이동」 — ADR-334 Phase 4).
  */
-export function ganttViewAt(
+function ganttViewAt(
   scene: GanttScene,
   scale: (typeof TABLE_TIMELINE_SCALES)[number],
   anchor: number,

@@ -35,3 +35,13 @@
 원래 자리: catalog-subparts.md 「컬렉션 빈 상태 = 직계 자식 IllustratedMessage」.
 
 Layers 이름은 「EmptyState」 (`layerTree.ts` `nameOf` — 노드 이름이 없을 때, type 은 IllustratedMessage 그대로: RAC · S2 에 EmptyState 컴포넌트는 없고 `renderEmptyState` prop 자리만 있다), 기본 그림은 S2 예제의 `folder-open` (template `descendantPatches`). Layers 는 Canvas 가 그리는 것만 행으로 낸다 — 항목이 있으면 EmptyState 행 없음, 바운드 데이터가 0행이면 항목 틀 행 없이 EmptyState 만 (`workspace.collectionRowHidden` → `layerTree` host `collectionRowHidden`). EmptyState 는 컬렉션과 함께만 지워진다 — `removeTargets` · `moveNodes` 가 `REQUIRED_PART_NOT_REMOVABLE` 로 거절 (`emptyStateCollectionOf`, 직계 자식만 — 항목 안에 직접 넣은 IllustratedMessage 는 자유) · Layers 삭제 버튼 없음 (`CatalogLayerNode.emptyState`). RAC 가 요구하는 부품이 아니라 `RAC_REQUIRED_PARTS` 에는 넣지 않았다 (그 표는 조상 어디서나 찾는다).
+
+## 일정 공용 층 (ADR-336)
+
+Gantt · EventCalendar 는 같은 일을 하는 코드를 한 벌로 쓴다 — 한쪽만 고치지 않는다. 두 루트는 차이 (부품 key · 고유 버튼 · 필드 구성 · 상태 자리) 만 준다.
+
+- 머리줄 원본: `document/scheduleNav.ts` (부품 · 순서 · 문구). 판정 · 표식: `resolution/scheduleToolbar.ts` · `catalogScheduleNavigation`.
+- 기간 계산 · 제목: `runtime/schedulePeriod.ts`. Canvas 머리 글자: `runtime/scheduleHeaderText.ts` (presence 파생).
+- 머리줄 명령 · RAC slot 표: `runtime/scheduleHeaderCommand.ts`.
+- 편집 대화상자 틀: `document/scheduleDialogFrame.ts`. 편집 surface 판정: `runtime/scheduleDialogSurface.ts`. 날짜 변환 (종일 · 하루 단위 끝): `runtime/scheduleDraftDates.ts`.
+- 쓰기 핵심: `runtime/scheduleEditing.ts` `commitScheduleWrite` (늘 atomic) · `scheduleStoredValue`.
