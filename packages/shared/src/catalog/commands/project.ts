@@ -1,6 +1,7 @@
 import { normalizeThemeRgbHex } from "../runtime/oklchToHex";
 import { mapBindingViewVariables } from "../document/viewRefs";
 import { mapCatalogActionsDeep } from "../document/interactionActions";
+import { catalogFrameElementType } from "../document/frameElementType";
 import { cloneNodeSubgraph, connectCopiedFilterBars } from "../document/clone";
 import type {
   CatalogReader,
@@ -445,9 +446,55 @@ function bodyLayout(draft: CommandDraft, definition: DefinitionEntry): boolean {
     : undefined;
   return root?.kind === "node" && root.definitionId === BODY_DEFINITION;
 }
+const FRAME_DEFINITION = "lib:definition:type-frame";
+/** A component's hand-declared slot, and what older layouts named their content slot. */
+const CONTENT_SLOT_NAME = "content";
 /**
- * The slot a page's content fills by default: the slot whose role (name) is `main`, else `content`
- * (the name the Slot switch gives), else the first required slot, else the first (the Builder's
+ * The role a slot declared by hand gets (the Slot switch, the AI slot field). In a layout a frame's
+ * slot is named after its HTML element, as a preset's is: the element it already has, else `main` —
+ * or `section` when the layout has its `main`. `elementType` is what the declaration writes with it.
+ * A component's slot is not a page region: `content`.
+ */
+export function catalogNewSlotRole(
+  reader: CatalogReader,
+  id: NodeId,
+): { name: string; elementType?: string } {
+  const component = { name: CONTENT_SLOT_NAME };
+  const node = reader.getEntry(id);
+  if (node?.kind !== "node" || node.definitionId !== FRAME_DEFINITION)
+    return component;
+  let ownerId = reader.ownerOf(id);
+  let owner = ownerId ? reader.getEntry(ownerId) : undefined;
+  while (owner?.kind === "node") {
+    ownerId = reader.ownerOf(owner.id);
+    owner = ownerId ? reader.getEntry(ownerId) : undefined;
+  }
+  if (owner?.kind !== "definition" || owner.usage !== "layout")
+    return component;
+  const element = frameElement(node);
+  if (element !== "div") return { name: element };
+  const hasMain = (entryId: string): boolean => {
+    const entry = reader.getEntry(entryId);
+    return (
+      entry?.kind === "node" &&
+      ((entry.id !== id &&
+        (entry.slot?.name === "main" || frameElement(entry) === "main")) ||
+        entry.children.some(hasMain))
+    );
+  };
+  const name =
+    owner.templateRootId && hasMain(owner.templateRootId) ? "section" : "main";
+  return { name, elementType: name };
+}
+function frameElement(node: NodeEntry): string {
+  const write = node.props.elementType;
+  return catalogFrameElementType({
+    elementType: write?.kind === "set" ? write.value : undefined,
+  });
+}
+/**
+ * The slot a page's content fills by default: the slot whose role (name) is `main`, else
+ * `content`, else the first required slot, else the first (the Builder's
  * insert target on a page with a layout too).
  */
 export function layoutContentSlotPath(
@@ -475,7 +522,7 @@ export function layoutContentSlotPath(
     slots.find((item) => item.slot.name.trim().toLowerCase() === name);
   return (
     named("main") ??
-    named("content") ??
+    named(CONTENT_SLOT_NAME) ??
     slots.find((item) => item.slot.required) ??
     slots[0]
   )?.path;

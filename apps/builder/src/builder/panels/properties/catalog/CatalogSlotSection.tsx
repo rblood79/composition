@@ -35,7 +35,6 @@ import { CatalogComponentPicker } from "./CatalogSwapPicker";
 import "./CatalogSlotSection.css";
 import { SelectChevron } from "../../../components/property/PanelSelect";
 
-const DEFAULT_SLOT_NAME = "content";
 /** A picker key for an item type the position's 「+」 builds (no Library option of that type). */
 const ITEM_KEY = "item:";
 
@@ -175,10 +174,9 @@ export const CatalogSlotSection = memo(function CatalogSlotSection({
     (on: boolean) => {
       if (target.kind !== "node" || on === Boolean(currentSlot())) return;
       run(
-        catalogSlotCommands.declare(
-          target.id,
-          on ? { name: DEFAULT_SLOT_NAME, required: false } : undefined,
-        ),
+        on
+          ? catalogSlotCommands.add(target.id)
+          : catalogSlotCommands.declare(target.id, undefined),
       );
     },
     [currentSlot, run, target],

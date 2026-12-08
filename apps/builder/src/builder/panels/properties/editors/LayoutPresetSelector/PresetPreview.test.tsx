@@ -114,13 +114,13 @@ describe("required 강조는 면 색이 담당한다", () => {
 
   it("격자 셀을 품은 슬롯은 required 여도 판 단계 — 카드가 사라지지 않게", () => {
     const { areas, rects } = renderPreset("feed");
-    const feedIndex = areas.findIndex(
+    const mainIndex = areas.findIndex(
       (area) => area.isSlot && area.name === "main",
     );
 
-    expect(areas[feedIndex].required).toBe(true);
+    expect(areas[mainIndex].required).toBe(true);
     // required 지만 카드와 같은 색이 되면 8개 셀이 통째로 사라진다
-    expect(rects[feedIndex].getAttribute("fill")).toBe("var(--bg-muted)");
+    expect(rects[mainIndex].getAttribute("fill")).toBe("var(--bg-muted)");
   });
 
   it("강조는 표면 대비가 커지는 방향 — --accent-subtle 재도입 금지", () => {

@@ -116,6 +116,7 @@ export {
   updatePage,
   updateRecord,
   updateTheme,
+  catalogNewSlotRole,
 } from "./project";
 export {
   addCollection,

@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Changed
 
 - Layout preset 과 새 layout 의 slot 이름이 HTML 태그 이름이 되고, slot 이 그 태그를 갖는다 — `header` · `nav` · `main` · `aside` · `section` · `footer`. 전에는 `content` · `sidebar` · `navigation` · `widgets` · `feed` · `list` · `detail` 같은 이름에 태그는 모두 `div` 였다. page 내용은 `main` slot, 없으면 `content` slot 에 들어간다 (List-Detail 은 목록 쪽이 아니라 상세 쪽).
+- Layout 에서 Slot 스위치 · AI 로 직접 만든 frame slot 도 태그 이름을 받는다 — frame 에 고른 태그가 있으면 그 이름, `div` 면 `main` (이미 `main` 이 있으면 `section`) 이고 태그도 같이 바뀐다. 컴포넌트의 slot 은 전처럼 `content` 다.
 - 이미 만든 layout 의 slot 이름과 태그는 그대로다. 태그는 Design 패널의 HTML tag 에서 바꿀 수 있다.
 
 ## [layout 을 적용한 page 의 Code 보기] - 2026-12-09

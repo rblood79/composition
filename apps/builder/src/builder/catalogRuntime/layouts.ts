@@ -157,7 +157,7 @@ export function catalogNextLayoutName(
 
 /**
  * A new layout, as the old Layouts tab made one: a page body whose content is one slot
- * ("content", a frame that declares it) — applying it to a page puts the page's content there.
+ * ("main", a frame that declares it) — applying it to a page puts the page's content there.
  */
 export function catalogNewLayoutCommand(
   name: string,
@@ -165,6 +165,8 @@ export function catalogNewLayoutCommand(
 ): CatalogCommand {
   const rootId = newId("node") as NodeId;
   const slotId = newId("node") as NodeId;
+  // The slot is named after the HTML element its frame is.
+  const slotName = "main";
   const entries: NodeEntry[] = [
     {
       kind: "node",
@@ -184,12 +186,12 @@ export function catalogNewLayoutCommand(
       // A slot is any node with a slot declaration (the product library has no Slot element).
       definitionId: "lib:definition:type-frame",
       children: [],
-      props: { elementType: { kind: "set", value: "main" } },
+      props: { elementType: { kind: "set", value: slotName } },
       // The content area spans the page (an applied page's content lays out in it).
       visual: { width: { kind: "set", value: "100%" } },
       sizing: {},
       descendantOverrides: [],
-      slot: { name: "main", required: false },
+      slot: { name: slotName, required: false },
     },
   ];
   return createLayout({ name, entries, rootId, newId, label: "Add layout" });

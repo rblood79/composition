@@ -4,6 +4,7 @@ import {
   GROUP_ITEM_TYPES,
   insertNodes,
   removeTargets,
+  catalogNewSlotRole,
   setSlotDeclaration,
 } from "../../../../../packages/shared/src/catalog/commands";
 import { GROUP_ITEMS_WRAPPER } from "../../../../../packages/shared/src/catalog/commands/collections";
@@ -133,6 +134,18 @@ export function catalogSlotPosition(
  * content; restoring drops the instance's content so the slot shows the template's again.
  */
 export const catalogSlotCommands = {
+  /** The Slot switch: a new declaration, named as `catalogNewSlotRole` says. */
+  add:
+    (id: NodeId): CatalogCommand =>
+    (reader) => {
+      const { name, elementType } = catalogNewSlotRole(reader, id);
+      return setSlotDeclaration({
+        id,
+        slot: { name, required: false },
+        elementType,
+        label: "Edit slot",
+      })(reader);
+    },
   declare: (id: NodeId, slot: CatalogSlot | undefined): CatalogCommand =>
     setSlotDeclaration({ id, slot, label: slot ? "Edit slot" : "Remove slot" }),
   fill: (

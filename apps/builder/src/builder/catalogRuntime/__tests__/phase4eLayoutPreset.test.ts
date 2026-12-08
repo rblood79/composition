@@ -8,13 +8,17 @@ import type {
   NodeId,
 } from "../../../../../../packages/shared/src/catalog/document/types";
 import { insertNodes } from "../../../../../../packages/shared/src/catalog/commands";
-import { PRESET_ORDER } from "../../panels/properties/editors/LayoutPresetSelector/presetDefinitions";
+import {
+  LAYOUT_PRESETS,
+  PRESET_ORDER,
+} from "../../panels/properties/editors/LayoutPresetSelector/presetDefinitions";
 import {
   catalogAppliedPreset,
   catalogLayoutPresetCommand,
   catalogLayoutSlots,
 } from "../layoutPreset";
 import { catalogNewLayoutCommand } from "../layouts";
+import { catalogSlotCommands } from "../slots";
 import {
   catalogMoveToSlotItems,
   catalogPageCommands,
@@ -132,13 +136,13 @@ describe("ADR-248 Phase 4e-6-37 Layout Preset", () => {
       display: set("flex"),
       flexDirection: set("column"),
     });
-    const sidebar = node(slots()[1]!.nodeId);
-    expect(sidebar).toMatchObject({
+    const nav = node(slots()[1]!.nodeId);
+    expect(nav).toMatchObject({
       name: "Nav",
       slot: { name: "nav" },
       layout: { gridColumnStart: set("1"), gridRowStart: set("2") },
     });
-    expect(sidebar.layout).not.toHaveProperty("gridArea");
+    expect(nav.layout).not.toHaveProperty("gridArea");
     expect(catalogAppliedPreset(slots())).toBe("holy-grail");
   });
 
@@ -190,6 +194,63 @@ describe("ADR-248 Phase 4e-6-37 Layout Preset", () => {
       expect(apply(key)).toBeDefined();
       expect(catalogAppliedPreset(slots())).toBe(key);
     }
+  });
+
+  // The applied mark tells presets with the same slot names apart by the slots' display only.
+  it("presets with the same slot names differ in a slot's display", () => {
+    const shapes = PRESET_ORDER.map((key) => {
+      const { slots } = LAYOUT_PRESETS[key]!;
+      return JSON.stringify(
+        slots.map((slot) => [slot.name, slot.defaultStyle?.display ?? null]),
+      );
+    });
+    expect(new Set(shapes).size).toBe(PRESET_ORDER.length);
+  });
+
+  it("a slot declared by hand in a layout is named after its frame's element", async () => {
+    const { workspace, rootId, node, slots } = await open();
+    const frame = (id: string, elementType?: string) => {
+      const nodeId = `project:node:${id}` as NodeId;
+      workspace.execute(
+        insertNodes({
+          parent: { kind: "node", id: rootId },
+          entries: [
+            {
+              kind: "node",
+              id: nodeId,
+              definitionId: "lib:definition:type-frame",
+              children: [],
+              props: elementType
+                ? { elementType: { kind: "set", value: elementType } }
+                : {},
+              visual: {},
+              sizing: {},
+              descendantOverrides: [],
+            },
+          ],
+          rootIds: [nodeId],
+          newId: workspace.newId,
+        }),
+      );
+      return nodeId;
+    };
+    const declare = (id: NodeId) => {
+      workspace.execute(catalogSlotCommands.add(id));
+      return [node(id).slot?.name, node(id).props.elementType];
+    };
+    // A tag the author chose names the slot.
+    expect(declare(frame("a", "header"))).toEqual(["header", set("header")]);
+    // The layout has its `main` already: another one would be a second <main>.
+    expect(declare(frame("b"))).toEqual(["section", set("section")]);
+    workspace.execute(
+      catalogSlotCommands.declare(slots()[0]!.nodeId, undefined),
+    );
+    const [first] = (node(rootId).children as NodeId[]).filter(
+      (id) => !node(id).slot,
+    );
+    // That frame is still a <main> element.
+    expect(node(first!).props.elementType).toEqual(set("main"));
+    expect(declare(first!)).toEqual(["main", set("main")]);
   });
 
   it("a page using a layout with several slots chooses the slot its content fills", async () => {

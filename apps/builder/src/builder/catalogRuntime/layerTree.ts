@@ -58,7 +58,7 @@ export interface CatalogLayerNode {
   /** An ancestor is a component; owned slot content is an internal node too. */
   readonly insideComponent?: true;
   /**
-   * The slot role a layout slot declares (`header`, `content` …): its row shows it, in the layout
+   * The slot role a layout slot declares (`header`, `main` …): its row shows it, in the layout
    * and on a page that uses the layout (the slot positions under the page body).
    */
   readonly slot?: string;

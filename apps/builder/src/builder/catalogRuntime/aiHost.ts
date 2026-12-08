@@ -1,5 +1,6 @@
 import { projectInstancesOf } from "../../../../../packages/shared/src/catalog/document/componentPages";
 import {
+  catalogNewSlotRole,
   createComponent,
   insertNodes,
   removeTargets,
@@ -300,8 +301,7 @@ export function createCatalogAiReadHost(
         return [
           {
             id,
-            elementId:
-              workspace.recordsOfNode(rule.ownerId)[0] ?? rule.ownerId,
+            elementId: workspace.recordsOfNode(rule.ownerId)[0] ?? rule.ownerId,
             trigger: rule.trigger,
             actionKind: rule.actions.map((action) => action.opcode).join(","),
           },
@@ -487,18 +487,21 @@ export function catalogCanonicalCommands(
       const node = reader.getEntry(id);
       if (node?.kind !== "node") throw new Error(`NODE_REQUIRED: ${id}`);
       let slot = node.slot;
+      let elementType: string | undefined;
       if (fields.slot === false) slot = undefined;
       else if (fields.slot) {
         if (!catalogSlotDeclaration(reader as CatalogSlotReader, id))
           throw new Error(`SLOT_NOT_DECLARABLE: ${id}`);
-        slot = {
-          name: node.slot?.name ?? "content",
-          required: node.slot?.required ?? false,
-        };
+        if (!slot) {
+          const role = catalogNewSlotRole(reader, id);
+          elementType = role.elementType;
+          slot = { name: role.name, required: false };
+        }
       }
       return setSlotDeclaration({
         id,
         slot,
+        elementType,
         regions: node.regions,
         placeholder: fields.placeholder ?? node.placeholder,
         label: "AI: slot",
@@ -647,9 +650,7 @@ export function createCatalogAiWriteHost(
         );
         commands.push(...canonical.commands);
         runSteps(workspace, `AI: add ${input.type}`, commands);
-        const elementId = workspace.recordsOfNode(
-          elementNodeAfter(nodeId),
-        )[0];
+        const elementId = workspace.recordsOfNode(elementNodeAfter(nodeId))[0];
         if (!elementId) return { ok: false, error: `NOT_DRAWN: ${nodeId}` };
         return { ok: true, elementId, parentId: parentIdentity ?? "" };
       } catch (error) {

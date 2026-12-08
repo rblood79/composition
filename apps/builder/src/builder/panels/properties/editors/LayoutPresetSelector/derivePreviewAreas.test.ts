@@ -45,22 +45,22 @@ describe("derivePreviewAreas — 기준 크기", () => {
 describe("derivePreviewAreas — flex row (list-detail)", () => {
   const preset = LAYOUT_PRESETS["list-detail"];
 
-  it("desktop: 고정폭 list 는 리터럴, detail 이 잔여를 받는다", () => {
+  it("desktop: 고정폭 section 은 리터럴, main 이 잔여를 받는다", () => {
     const areas = slotAreas(derivePreviewAreas(preset, "desktop"));
-    const list = byName(areas, "section");
-    const detail = byName(areas, "main");
+    const section = byName(areas, "section");
+    const main = byName(areas, "main");
 
     // 320px / 1920 = 16.67%
-    expect(list.x).toBe(0);
-    expect(list.width).toBeCloseTo(pctOfWidth(320, "desktop"), 4);
-    expect(detail.x).toBeCloseTo(list.width, 4);
-    expect(list.width + detail.width).toBeCloseTo(100, 4);
+    expect(section.x).toBe(0);
+    expect(section.width).toBeCloseTo(pctOfWidth(320, "desktop"), 4);
+    expect(main.x).toBeCloseTo(section.width, 4);
+    expect(section.width + main.width).toBeCloseTo(100, 4);
     // 행 배치라 교차축은 전체
-    expect(list.height).toBe(100);
-    expect(detail.height).toBe(100);
+    expect(section.height).toBe(100);
+    expect(main.height).toBe(100);
   });
 
-  it("tablet: list 가 260px 로 좁아진다 — 기준 폭도 768 로 바뀐다", () => {
+  it("tablet: section 이 260px 로 좁아진다 — 기준 폭도 768 로 바뀐다", () => {
     const areas = slotAreas(derivePreviewAreas(preset, "tablet"));
     // 260 / 768 = 33.9% — desktop(16.7%)보다 **넓어** 보이는 게 맞다.
     // 폭이 절반 이하로 줄었는데 사이드바만 조금 줄었으니 비중은 커진다.
@@ -72,16 +72,16 @@ describe("derivePreviewAreas — flex row (list-detail)", () => {
 
   it("mobile: 세로 스택 — 두 pane 이 전폭으로 쌓인다", () => {
     const areas = slotAreas(derivePreviewAreas(preset, "mobile"));
-    const list = byName(areas, "section");
-    const detail = byName(areas, "main");
+    const section = byName(areas, "section");
+    const main = byName(areas, "main");
 
-    expect(list.x).toBe(0);
-    expect(list.width).toBe(100);
-    expect(detail.x).toBe(0);
-    expect(detail.width).toBe(100);
+    expect(section.x).toBe(0);
+    expect(section.width).toBe(100);
+    expect(main.x).toBe(0);
+    expect(main.width).toBe(100);
     // 위아래로 분리
-    expect(detail.y).toBeGreaterThan(list.y);
-    expect(list.y).toBe(0);
+    expect(main.y).toBeGreaterThan(section.y);
+    expect(section.y).toBe(0);
   });
 });
 
@@ -90,16 +90,16 @@ describe("derivePreviewAreas — grid (holy-grail)", () => {
 
   it("desktop: 200px 1fr 200px 트랙이 line 범위대로 환산된다", () => {
     const areas = slotAreas(derivePreviewAreas(preset, "desktop"));
-    const sidebar = byName(areas, "nav");
+    const nav = byName(areas, "nav");
     const content = byName(areas, "main");
     const aside = byName(areas, "aside");
     const header = byName(areas, "header");
 
-    expect(sidebar.width).toBeCloseTo(pctOfWidth(200, "desktop"), 4);
+    expect(nav.width).toBeCloseTo(pctOfWidth(200, "desktop"), 4);
     expect(aside.width).toBeCloseTo(pctOfWidth(200, "desktop"), 4);
     // 1fr = 1920 - 400 = 1520
     expect(content.width).toBeCloseTo(pctOfWidth(1520, "desktop"), 4);
-    expect(content.x).toBeCloseTo(sidebar.width, 4);
+    expect(content.x).toBeCloseTo(nav.width, 4);
     // header 는 1~4 line = 전폭
     expect(header.x).toBe(0);
     expect(header.width).toBeCloseTo(100, 4);
@@ -134,26 +134,26 @@ describe("derivePreviewAreas — grid (holy-grail)", () => {
 describe("derivePreviewAreas — grid item 재배치 (dashboard-widgets)", () => {
   const preset = LAYOUT_PRESETS["dashboard-widgets"];
 
-  it("desktop: widgets 가 우측 280px 열", () => {
+  it("desktop: aside 가 우측 280px 열", () => {
     const areas = slotAreas(derivePreviewAreas(preset, "desktop"));
-    const widgets = byName(areas, "aside");
+    const aside = byName(areas, "aside");
     const content = byName(areas, "main");
 
-    expect(widgets.width).toBeCloseTo(pctOfWidth(280, "desktop"), 4);
-    expect(widgets.x).toBeGreaterThan(content.x);
+    expect(aside.width).toBeCloseTo(pctOfWidth(280, "desktop"), 4);
+    expect(aside.x).toBeGreaterThan(content.x);
     // 같은 행
-    expect(widgets.y).toBeCloseTo(content.y, 4);
+    expect(aside.y).toBeCloseTo(content.y, 4);
   });
 
-  it("tablet: widgets 가 하단 전폭 행으로 내려간다", () => {
+  it("tablet: aside 가 하단 전폭 행으로 내려간다", () => {
     const areas = slotAreas(derivePreviewAreas(preset, "tablet"));
-    const widgets = byName(areas, "aside");
+    const aside = byName(areas, "aside");
     const content = byName(areas, "main");
 
-    expect(widgets.x).toBe(0);
-    expect(widgets.width).toBeCloseTo(100, 4);
+    expect(aside.x).toBe(0);
+    expect(aside.width).toBeCloseTo(100, 4);
     // content 보다 아래
-    expect(widgets.y).toBeGreaterThan(content.y);
+    expect(aside.y).toBeGreaterThan(content.y);
   });
 });
 
@@ -174,18 +174,18 @@ describe("derivePreviewAreas — 격자 슬롯 내부 셀 (feed)", () => {
 
   it("셀은 슬롯 사각형 안에 들어간다", () => {
     const areas = derivePreviewAreas(preset, "desktop");
-    const feed = byName(slotAreas(areas), "main");
+    const main = byName(slotAreas(areas), "main");
     const cells = areas.filter((a) => !a.isSlot);
 
     expect(cells.length).toBeGreaterThan(0);
     for (const cell of cells) {
-      expect(cell.x).toBeGreaterThanOrEqual(feed.x);
-      expect(cell.y).toBeGreaterThanOrEqual(feed.y);
+      expect(cell.x).toBeGreaterThanOrEqual(main.x);
+      expect(cell.y).toBeGreaterThanOrEqual(main.y);
       expect(cell.x + cell.width).toBeLessThanOrEqual(
-        feed.x + feed.width + 1e-6,
+        main.x + main.width + 1e-6,
       );
       expect(cell.y + cell.height).toBeLessThanOrEqual(
-        feed.y + feed.height + 1e-6,
+        main.y + main.height + 1e-6,
       );
     }
   });

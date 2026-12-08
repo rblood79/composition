@@ -156,19 +156,19 @@ describe("위상 보존 — 구조는 파생 결과와 같다", () => {
   it("격자 셀은 부모 슬롯 안에 남는다 (feed 4→2→1 열)", () => {
     for (const breakpoint of BREAKPOINTS) {
       const areas = normalizedAreas("feed", breakpoint);
-      const feed = byName(areas, "main");
+      const main = byName(areas, "main");
       const cells = areas.filter((area) => !area.isSlot);
 
       expect(cells.length).toBeGreaterThan(0);
       for (const cell of cells) {
         const label = `${breakpoint}/${cell.name}`;
-        expect(cell.x, label).toBeGreaterThanOrEqual(feed.x - 1e-6);
-        expect(cell.y, label).toBeGreaterThanOrEqual(feed.y - 1e-6);
+        expect(cell.x, label).toBeGreaterThanOrEqual(main.x - 1e-6);
+        expect(cell.y, label).toBeGreaterThanOrEqual(main.y - 1e-6);
         expect(cell.x + cell.width, label).toBeLessThanOrEqual(
-          feed.x + feed.width + 1e-6,
+          main.x + main.width + 1e-6,
         );
         expect(cell.y + cell.height, label).toBeLessThanOrEqual(
-          feed.y + feed.height + 1e-6,
+          main.y + main.height + 1e-6,
         );
       }
     }

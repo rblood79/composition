@@ -372,6 +372,8 @@ export const setSlotDeclaration =
     slot?: NodeEntry["slot"];
     regions?: NodeEntry["regions"];
     placeholder?: boolean;
+    /** The frame element a new slot is named after (`catalogNewSlotRole`). */
+    elementType?: string;
     label?: string;
   }): CatalogCommand =>
   (reader) => {
@@ -390,6 +392,17 @@ export const setSlotDeclaration =
           kind: "put",
           entry: {
             ...rest,
+            ...(input.elementType
+              ? {
+                  props: {
+                    ...rest.props,
+                    elementType: {
+                      kind: "set" as const,
+                      value: input.elementType,
+                    },
+                  },
+                }
+              : {}),
             ...(input.slot ? { slot: input.slot } : {}),
             ...(input.regions?.length ? { regions: input.regions } : {}),
             ...(input.placeholder ? { placeholder: true } : {}),
