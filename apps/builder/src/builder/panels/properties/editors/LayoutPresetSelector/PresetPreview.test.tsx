@@ -115,7 +115,7 @@ describe("required 강조는 면 색이 담당한다", () => {
   it("격자 셀을 품은 슬롯은 required 여도 판 단계 — 카드가 사라지지 않게", () => {
     const { areas, rects } = renderPreset("feed");
     const feedIndex = areas.findIndex(
-      (area) => area.isSlot && area.name === "feed",
+      (area) => area.isSlot && area.name === "main",
     );
 
     expect(areas[feedIndex].required).toBe(true);
@@ -144,14 +144,14 @@ describe("이름표 대신 title", () => {
 
   it("title 은 슬롯만 나열한다 — 셀 내부 id 는 새지 않는다", () => {
     const { svg } = renderPreset("feed");
-    expect(svg.querySelector("title")?.textContent).toBe("header · feed");
+    expect(svg.querySelector("title")?.textContent).toBe("header · main");
   });
 
   it("role=img — 카드 접근 이름에 슬롯 구성이 실린다", () => {
     const { svg } = renderPreset("vertical-3");
     expect(svg.getAttribute("role")).toBe("img");
     expect(svg.querySelector("title")?.textContent).toBe(
-      "header · content · footer",
+      "header · main · footer",
     );
   });
 });

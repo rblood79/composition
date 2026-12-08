@@ -446,8 +446,9 @@ function bodyLayout(draft: CommandDraft, definition: DefinitionEntry): boolean {
   return root?.kind === "node" && root.definitionId === BODY_DEFINITION;
 }
 /**
- * The slot a page's content fills by default: the slot whose role (name) is `content`, else the
- * first required slot, else the first (the Builder's insert target on a page with a layout too).
+ * The slot a page's content fills by default: the slot whose role (name) is `main`, else `content`
+ * (the name the Slot switch gives), else the first required slot, else the first (the Builder's
+ * insert target on a page with a layout too).
  */
 export function layoutContentSlotPath(
   reader: CatalogReader,
@@ -470,8 +471,11 @@ export function layoutContentSlotPath(
     for (const child of node.children) visit([...path, child as TemplateId]);
   };
   visit([definition.templateRootId]);
+  const named = (name: string) =>
+    slots.find((item) => item.slot.name.trim().toLowerCase() === name);
   return (
-    slots.find((item) => item.slot.name.trim().toLowerCase() === "content") ??
+    named("main") ??
+    named("content") ??
     slots.find((item) => item.slot.required) ??
     slots[0]
   )?.path;

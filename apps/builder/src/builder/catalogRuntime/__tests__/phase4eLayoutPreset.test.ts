@@ -96,7 +96,7 @@ describe("ADR-248 Phase 4e-6-37 Layout Preset", () => {
         newId: workspace.newId,
       }),
     );
-    expect(slots()).toMatchObject([{ slotName: "content", childCount: 1 }]);
+    expect(slots()).toMatchObject([{ slotName: "main", childCount: 1 }]);
     const steps = workspace.history.getSnapshot().applied;
 
     // The body stays selected: the step selects no new slot.
@@ -114,8 +114,8 @@ describe("ADR-248 Phase 4e-6-37 Layout Preset", () => {
     });
     expect(slots().map((slot) => slot.slotName)).toEqual([
       "header",
-      "sidebar",
-      "content",
+      "nav",
+      "main",
       "aside",
       "footer",
     ]);
@@ -134,8 +134,8 @@ describe("ADR-248 Phase 4e-6-37 Layout Preset", () => {
     });
     const sidebar = node(slots()[1]!.nodeId);
     expect(sidebar).toMatchObject({
-      name: "Sidebar",
-      slot: { name: "sidebar" },
+      name: "Nav",
+      slot: { name: "nav" },
       layout: { gridColumnStart: set("1"), gridRowStart: set("2") },
     });
     expect(sidebar.layout).not.toHaveProperty("gridArea");
@@ -151,7 +151,7 @@ describe("ADR-248 Phase 4e-6-37 Layout Preset", () => {
     expect(body.layout?.flexDirection).toEqual(set("column"));
     expect(body.layout).not.toHaveProperty("gridTemplateColumns");
     expect(body.responsive?.mobile?.layout ?? {}).not.toHaveProperty("display");
-    expect(slots().map((slot) => slot.slotName)).toEqual(["header", "content"]);
+    expect(slots().map((slot) => slot.slotName)).toEqual(["header", "main"]);
     // The flexible content slot is `flex: 1` as longhands.
     expect(node(slots()[1]!.nodeId).layout).toMatchObject({
       flexGrow: set("1"),
@@ -160,8 +160,8 @@ describe("ADR-248 Phase 4e-6-37 Layout Preset", () => {
     apply("holy-grail", "merge");
     expect(slots().map((slot) => slot.slotName)).toEqual([
       "header",
-      "content",
-      "sidebar",
+      "main",
+      "nav",
       "aside",
       "footer",
     ]);
@@ -169,11 +169,26 @@ describe("ADR-248 Phase 4e-6-37 Layout Preset", () => {
     expect(apply("vertical-2", "merge")).toBeUndefined();
   });
 
-  it("every preset applies", async () => {
+  it("each slot is named after the HTML element it is", async () => {
+    const { node, apply, slots } = await open();
+    const check = () => {
+      for (const slot of slots())
+        expect(node(slot.nodeId).props.elementType).toEqual(set(slot.slotName));
+    };
+    // A new layout's slot is the page's main content.
+    expect(slots().map((slot) => slot.slotName)).toEqual(["main"]);
+    check();
+    for (const key of PRESET_ORDER) {
+      apply(key);
+      check();
+    }
+  });
+
+  it("every preset applies and is the one marked applied", async () => {
     const { apply, slots } = await open();
     for (const key of PRESET_ORDER) {
       expect(apply(key)).toBeDefined();
-      expect(catalogAppliedPreset(slots())).toBeTruthy();
+      expect(catalogAppliedPreset(slots())).toBe(key);
     }
   });
 
@@ -198,13 +213,13 @@ describe("ADR-248 Phase 4e-6-37 Layout Preset", () => {
       choice().slots.find((slot) => slot.path.join() === path)?.name;
     expect(choice().slots.map((slot) => slot.name)).toEqual([
       "header",
-      "sidebar",
-      "content",
+      "nav",
+      "main",
       "aside",
       "footer",
     ]);
     // The content slot by default (its role), not the first slot.
-    expect(nameOf(choice().current)).toBe("content");
+    expect(nameOf(choice().current)).toBe("main");
     const header = choice().slots.find((slot) => slot.name === "header")!;
     workspace.execute(
       catalogPageCommands.layout(
@@ -271,7 +286,7 @@ describe("ADR-248 Phase 4e-6-37 Layout Preset", () => {
       catalogMoveToSlotItems(graph, [card], workspace.newId).map(
         (item) => item.name,
       );
-    expect(names()).toEqual(["header", "sidebar", "aside", "footer"]);
+    expect(names()).toEqual(["header", "nav", "aside", "footer"]);
     const depth = workspace.runtime.historyDepth.undo;
     workspace.execute(
       catalogMoveToSlotItems(graph, [card], workspace.newId).find(
@@ -287,7 +302,7 @@ describe("ADR-248 Phase 4e-6-37 Layout Preset", () => {
       ownerId: body,
       address: { templatePath: header.path },
     });
-    expect(names()).toEqual(["sidebar", "content", "aside", "footer"]);
+    expect(names()).toEqual(["nav", "main", "aside", "footer"]);
     // The layout instance itself, and a page without a layout, offer nothing.
     expect(catalogMoveToSlotItems(graph, [body], workspace.newId)).toEqual([]);
     workspace.undo();

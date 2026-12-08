@@ -25,7 +25,7 @@ import { nodeLayoutEngine } from "./support/nodeLayoutEngine";
 /**
  * ADR-248 4e (user 2026-10-01): a layout applied to a page — the layout's slots sit right under
  * the page body (the body itself is the layout's instance, the same node), the page content fills
- * the slot whose role is `content` (not the first slot), Layers shows each slot's role, and an
+ * the slot whose role is `main` (not the first slot), Layers shows each slot's role, and an
  * insert or paste without a selection goes to that content slot. Removing gives the body back.
  */
 const BODY = "project:node:home-body" as NodeId;
@@ -66,7 +66,7 @@ async function open() {
       newId: workspace.newId,
     }),
   );
-  // A Holy Grail layout: header · sidebar · content · aside · footer (header first).
+  // A Holy Grail layout: header · nav · main · aside · footer (header first).
   workspace.execute(catalogNewLayoutCommand("Grail", workspace.newId));
   const [layout] = catalogDefinitionList(workspace.runtime.graph, "layout");
   const definition = workspace.runtime.graph.getEntry(layout!.id) as {
@@ -129,10 +129,10 @@ describe("ADR-248 4e layout applied to a page", () => {
     expect(page.children).toEqual([BODY]);
     expect(body(workspace).definitionId).toBe(layoutId);
     expect(filled(workspace)).toEqual({
-      slot: "content",
+      slot: "main",
       childIds: [CONTENT],
     });
-    // Layers: Body ▸ the five slots (the preset names them) with their roles ▸ the page content inside "content".
+    // Layers: Body ▸ the five slots (the preset names them) with their roles ▸ the page content inside "main".
     const rows = layers(workspace, pageId);
     const root = rows.find((row) => row.parentId === null)!;
     expect(root.body).toBe(true);
@@ -141,12 +141,12 @@ describe("ADR-248 4e layout applied to a page", () => {
     expect(catalogComponentState(graphOf(workspace), BODY)).toEqual({});
     expect(root.children!.map((row) => [row.name, row.slot])).toEqual([
       ["Header", "header"],
-      ["Sidebar", "sidebar"],
-      ["Content", "content"],
+      ["Nav", "nav"],
+      ["Main", "main"],
       ["Aside", "aside"],
       ["Footer", "footer"],
     ]);
-    const content = root.children!.find((row) => row.slot === "content")!;
+    const content = root.children!.find((row) => row.slot === "main")!;
     expect(content.children!.map((row) => row.name)).toEqual(["Page content"]);
     workspace.dispose();
   });
@@ -204,7 +204,7 @@ describe("ADR-248 4e layout applied to a page", () => {
     if (submenu?.kind !== "submenu") throw new Error("no Move to slot");
     expect(
       submenu.items.map((item) => item.kind === "action" && item.labelKey),
-    ).toEqual(["header", "sidebar", "aside", "footer"]);
+    ).toEqual(["header", "nav", "aside", "footer"]);
     const footer = submenu.items.at(-1)!;
     if (footer.kind === "action") footer.run();
     const fills = body(workspace).descendantOverrides.flatMap((item) =>
@@ -222,7 +222,7 @@ describe("ADR-248 4e layout applied to a page", () => {
         : [],
     );
     expect(fills).toContainEqual(["footer", [CONTENT]]);
-    expect(fills).toContainEqual(["content", []]);
+    expect(fills).toContainEqual(["main", []]);
     // The action bar does not carry it.
     expect(
       catalogCanvasMenuItems(host, "action-bar", record).some(

@@ -65,7 +65,7 @@ describe("가독성 — 밴드가 실제 렌더에서 보인다", () => {
 
   it("고정폭 사이드바도 최소 두께 이상이 된다", () => {
     const areas = normalizedAreas("sidebar-left", "desktop");
-    expect(widthPx(byName(areas, "sidebar"))).toBeGreaterThanOrEqual(
+    expect(widthPx(byName(areas, "aside"))).toBeGreaterThanOrEqual(
       MIN_BAND_PX - 0.01,
     );
   });
@@ -156,7 +156,7 @@ describe("위상 보존 — 구조는 파생 결과와 같다", () => {
   it("격자 셀은 부모 슬롯 안에 남는다 (feed 4→2→1 열)", () => {
     for (const breakpoint of BREAKPOINTS) {
       const areas = normalizedAreas("feed", breakpoint);
-      const feed = byName(areas, "feed");
+      const feed = byName(areas, "main");
       const cells = areas.filter((area) => !area.isSlot);
 
       expect(cells.length).toBeGreaterThan(0);

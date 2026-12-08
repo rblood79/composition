@@ -127,7 +127,7 @@ export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
     category: "basic",
     slots: [
       {
-        name: "content",
+        name: "main",
         required: true,
         description: "Full-screen content",
         defaultStyle: FLEXIBLE_SLOT,
@@ -152,7 +152,7 @@ export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
         defaultStyle: BAND_SLOT,
       },
       {
-        name: "content",
+        name: "main",
         required: true,
         description: "Main content area",
         defaultStyle: FLEXIBLE_SLOT,
@@ -178,7 +178,7 @@ export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
         defaultStyle: BAND_SLOT,
       },
       {
-        name: "content",
+        name: "main",
         required: true,
         description: "Main content area",
         defaultStyle: FLEXIBLE_SLOT,
@@ -207,7 +207,7 @@ export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
     category: "navigation",
     slots: [
       {
-        name: "sidebar",
+        name: "aside",
         required: false,
         description: "Left sidebar",
         defaultStyle: {
@@ -221,7 +221,7 @@ export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
         },
       },
       {
-        name: "content",
+        name: "main",
         required: true,
         description: "Main content",
         defaultStyle: FLEXIBLE_SLOT,
@@ -242,13 +242,13 @@ export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
     category: "navigation",
     slots: [
       {
-        name: "content",
+        name: "main",
         required: true,
         description: "Main content",
         defaultStyle: FLEXIBLE_SLOT,
       },
       {
-        name: "sidebar",
+        name: "aside",
         required: false,
         description: "Right sidebar",
         defaultStyle: {
@@ -280,7 +280,7 @@ export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
     category: "list",
     slots: [
       {
-        name: "list",
+        name: "section",
         required: true,
         description: "List pane (fixed width)",
         defaultStyle: {
@@ -294,7 +294,7 @@ export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
         },
       },
       {
-        name: "detail",
+        name: "main",
         required: true,
         description: "Detail pane (flexible)",
         defaultStyle: FLEXIBLE_SLOT,
@@ -324,7 +324,7 @@ export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
         defaultStyle: BAND_SLOT,
       },
       {
-        name: "feed",
+        name: "main",
         required: true,
         description: "Card grid",
         defaultStyle: {
@@ -364,14 +364,14 @@ export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
         defaultStyle: gridSlot("header", [1, 4], [1, 2], BAND_SLOT),
       },
       {
-        name: "sidebar",
+        name: "nav",
         required: false,
-        defaultStyle: gridSlot("sidebar", [1, 2], [2, 3], BAND_SLOT),
+        defaultStyle: gridSlot("nav", [1, 2], [2, 3], BAND_SLOT),
       },
       {
-        name: "content",
+        name: "main",
         required: true,
-        defaultStyle: gridSlot("content", [2, 3], [2, 3], FLEXIBLE_SLOT),
+        defaultStyle: gridSlot("main", [2, 3], [2, 3], FLEXIBLE_SLOT),
       },
       {
         name: "aside",
@@ -388,7 +388,7 @@ export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
       display: "grid",
       gridTemplateAreas: `
         "header header header"
-        "sidebar content aside"
+        "nav main aside"
         "footer footer footer"
       `,
       gridTemplateColumns: "200px 1fr 200px",
@@ -410,29 +410,29 @@ export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
     // cols: 240px 1fr (line 1~3) / rows: auto 1fr (line 1~3)
     slots: [
       {
-        name: "navigation",
+        name: "nav",
         required: false,
         description: "Top navigation",
-        defaultStyle: gridSlot("navigation", [1, 3], [1, 2], BAND_SLOT),
+        defaultStyle: gridSlot("nav", [1, 3], [1, 2], BAND_SLOT),
       },
       {
-        name: "sidebar",
+        name: "aside",
         required: false,
         description: "Left menu",
-        defaultStyle: gridSlot("sidebar", [1, 2], [2, 3], BAND_SLOT),
+        defaultStyle: gridSlot("aside", [1, 2], [2, 3], BAND_SLOT),
       },
       {
-        name: "content",
+        name: "main",
         required: true,
         description: "Dashboard content",
-        defaultStyle: gridSlot("content", [2, 3], [2, 3], FLEXIBLE_SLOT),
+        defaultStyle: gridSlot("main", [2, 3], [2, 3], FLEXIBLE_SLOT),
       },
     ],
     containerStyle: {
       display: "grid",
       gridTemplateAreas: `
-        "navigation navigation"
-        "sidebar content"
+        "nav nav"
+        "aside main"
       `,
       gridTemplateColumns: "240px 1fr",
       gridTemplateRows: "auto 1fr",
@@ -462,19 +462,19 @@ export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
         responsiveStyle: { tablet: gridSlotLines([1, 3], [1, 2]) },
       },
       {
-        name: "sidebar",
+        name: "nav",
         required: false,
-        defaultStyle: gridSlot("sidebar", [1, 2], [2, 3], BAND_SLOT),
+        defaultStyle: gridSlot("nav", [1, 2], [2, 3], BAND_SLOT),
       },
       {
-        name: "content",
+        name: "main",
         required: true,
-        defaultStyle: gridSlot("content", [2, 3], [2, 3], FLEXIBLE_SLOT),
+        defaultStyle: gridSlot("main", [2, 3], [2, 3], FLEXIBLE_SLOT),
       },
       {
-        name: "widgets",
+        name: "aside",
         required: false,
-        defaultStyle: gridSlot("widgets", [3, 4], [2, 3], BAND_SLOT),
+        defaultStyle: gridSlot("aside", [3, 4], [2, 3], BAND_SLOT),
         responsiveStyle: { tablet: gridSlotLines([1, 3], [3, 4]) },
       },
     ],
@@ -482,7 +482,7 @@ export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
       display: "grid",
       gridTemplateAreas: `
         "header header header"
-        "sidebar content widgets"
+        "nav main aside"
       `,
       gridTemplateColumns: "200px 1fr 280px",
       gridTemplateRows: "auto 1fr",
@@ -492,8 +492,8 @@ export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
       tablet: {
         gridTemplateAreas: `
         "header header"
-        "sidebar content"
-        "widgets widgets"
+        "nav main"
+        "aside aside"
       `,
         gridTemplateColumns: "200px 1fr",
         gridTemplateRows: "auto 1fr auto",

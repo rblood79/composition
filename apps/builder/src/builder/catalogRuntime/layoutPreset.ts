@@ -46,6 +46,8 @@ export interface CatalogLayoutSlot {
   nodeId: NodeId;
   slotName: string;
   childCount: number;
+  /** The slot's own `display` — what tells two presets with the same slot names apart. */
+  display?: unknown;
 }
 
 /** The slots under a layout's template root, in template order (an outer slot hides inner ones). */
@@ -62,6 +64,10 @@ export function catalogLayoutSlots(
         nodeId: id,
         slotName: node.slot.name,
         childCount: node.children.length,
+        display:
+          node.layout?.display?.kind === "set"
+            ? node.layout.display.value
+            : undefined,
       });
       return;
     }
@@ -71,18 +77,24 @@ export function catalogLayoutSlots(
   return out;
 }
 
-/** The preset whose slots the layout has, in the same order (the "applied" mark); else null. */
+/**
+ * The preset whose slots the layout has, in the same order (the "applied" mark); else null. Of
+ * presets with the same names (2-Row and Feed), the one whose slots display the same way.
+ */
 export function catalogAppliedPreset(
   slots: readonly CatalogLayoutSlot[],
 ): string | null {
   const names = slots.map((slot) => slot.slotName).join("\n");
-  return (
-    PRESET_ORDER.find(
-      (key) =>
-        LAYOUT_PRESETS[key]?.slots.map((slot) => slot.name).join("\n") ===
-        names,
-    ) ?? null
+  const named = PRESET_ORDER.filter(
+    (key) =>
+      LAYOUT_PRESETS[key]?.slots.map((slot) => slot.name).join("\n") === names,
   );
+  const shaped = named.find((key) =>
+    LAYOUT_PRESETS[key]!.slots.every(
+      (slot, index) => slot.defaultStyle?.display === slots[index]!.display,
+    ),
+  );
+  return shaped ?? named[0] ?? null;
 }
 
 /** Container keys a preset owns at the base (the old `PRESET_OWNED_CONTAINER_KEYS`). */
@@ -224,7 +236,8 @@ export function catalogLayoutPresetCommand(
       name: slotTitle(slot.name),
       definitionId: "lib:definition:type-frame",
       children: [],
-      props: {},
+      // A preset slot is named after the HTML element its frame is.
+      props: { elementType: { kind: "set", value: slot.name } },
       ...layerOf(catalogStyleWritesOf(presetCss(slot.defaultStyle))),
       descendantOverrides: [],
       slot: { name: slot.name, required: slot.required },

@@ -47,8 +47,8 @@ describe("derivePreviewAreas — flex row (list-detail)", () => {
 
   it("desktop: 고정폭 list 는 리터럴, detail 이 잔여를 받는다", () => {
     const areas = slotAreas(derivePreviewAreas(preset, "desktop"));
-    const list = byName(areas, "list");
-    const detail = byName(areas, "detail");
+    const list = byName(areas, "section");
+    const detail = byName(areas, "main");
 
     // 320px / 1920 = 16.67%
     expect(list.x).toBe(0);
@@ -64,7 +64,7 @@ describe("derivePreviewAreas — flex row (list-detail)", () => {
     const areas = slotAreas(derivePreviewAreas(preset, "tablet"));
     // 260 / 768 = 33.9% — desktop(16.7%)보다 **넓어** 보이는 게 맞다.
     // 폭이 절반 이하로 줄었는데 사이드바만 조금 줄었으니 비중은 커진다.
-    expect(byName(areas, "list").width).toBeCloseTo(
+    expect(byName(areas, "section").width).toBeCloseTo(
       pctOfWidth(260, "tablet"),
       4,
     );
@@ -72,8 +72,8 @@ describe("derivePreviewAreas — flex row (list-detail)", () => {
 
   it("mobile: 세로 스택 — 두 pane 이 전폭으로 쌓인다", () => {
     const areas = slotAreas(derivePreviewAreas(preset, "mobile"));
-    const list = byName(areas, "list");
-    const detail = byName(areas, "detail");
+    const list = byName(areas, "section");
+    const detail = byName(areas, "main");
 
     expect(list.x).toBe(0);
     expect(list.width).toBe(100);
@@ -90,8 +90,8 @@ describe("derivePreviewAreas — grid (holy-grail)", () => {
 
   it("desktop: 200px 1fr 200px 트랙이 line 범위대로 환산된다", () => {
     const areas = slotAreas(derivePreviewAreas(preset, "desktop"));
-    const sidebar = byName(areas, "sidebar");
-    const content = byName(areas, "content");
+    const sidebar = byName(areas, "nav");
+    const content = byName(areas, "main");
     const aside = byName(areas, "aside");
     const header = byName(areas, "header");
 
@@ -107,12 +107,12 @@ describe("derivePreviewAreas — grid (holy-grail)", () => {
 
   it("tablet: 컬럼 트랙만 160px 로 좁아진다", () => {
     const areas = slotAreas(derivePreviewAreas(preset, "tablet"));
-    expect(byName(areas, "sidebar").width).toBeCloseTo(
+    expect(byName(areas, "nav").width).toBeCloseTo(
       pctOfWidth(160, "tablet"),
       4,
     );
     // 1fr = 768 - 320 = 448
-    expect(byName(areas, "content").width).toBeCloseTo(
+    expect(byName(areas, "main").width).toBeCloseTo(
       pctOfWidth(448, "tablet"),
       4,
     );
@@ -136,8 +136,8 @@ describe("derivePreviewAreas — grid item 재배치 (dashboard-widgets)", () =>
 
   it("desktop: widgets 가 우측 280px 열", () => {
     const areas = slotAreas(derivePreviewAreas(preset, "desktop"));
-    const widgets = byName(areas, "widgets");
-    const content = byName(areas, "content");
+    const widgets = byName(areas, "aside");
+    const content = byName(areas, "main");
 
     expect(widgets.width).toBeCloseTo(pctOfWidth(280, "desktop"), 4);
     expect(widgets.x).toBeGreaterThan(content.x);
@@ -147,8 +147,8 @@ describe("derivePreviewAreas — grid item 재배치 (dashboard-widgets)", () =>
 
   it("tablet: widgets 가 하단 전폭 행으로 내려간다", () => {
     const areas = slotAreas(derivePreviewAreas(preset, "tablet"));
-    const widgets = byName(areas, "widgets");
-    const content = byName(areas, "content");
+    const widgets = byName(areas, "aside");
+    const content = byName(areas, "main");
 
     expect(widgets.x).toBe(0);
     expect(widgets.width).toBeCloseTo(100, 4);
@@ -163,7 +163,7 @@ describe("derivePreviewAreas — 격자 슬롯 내부 셀 (feed)", () => {
   it("열 수 변화가 셀 개수로 드러난다 (4 → 2 → 1)", () => {
     const cellCount = (breakpoint: BreakpointName) =>
       derivePreviewAreas(preset, breakpoint).filter(
-        (area) => !area.isSlot && area.name.startsWith("feed#"),
+        (area) => !area.isSlot && area.name.startsWith("main#"),
       ).length;
 
     // rows = min(2, floor(8 / columns)) → desktop 4열×2행, tablet 2열×2행, mobile 1열×2행
@@ -174,7 +174,7 @@ describe("derivePreviewAreas — 격자 슬롯 내부 셀 (feed)", () => {
 
   it("셀은 슬롯 사각형 안에 들어간다", () => {
     const areas = derivePreviewAreas(preset, "desktop");
-    const feed = byName(slotAreas(areas), "feed");
+    const feed = byName(slotAreas(areas), "main");
     const cells = areas.filter((a) => !a.isSlot);
 
     expect(cells.length).toBeGreaterThan(0);
@@ -192,7 +192,7 @@ describe("derivePreviewAreas — 격자 슬롯 내부 셀 (feed)", () => {
 
   it("셀은 슬롯이 아니다 — 이름표 대상에서 제외된다", () => {
     const cells = derivePreviewAreas(preset, "desktop").filter((a) =>
-      a.name.startsWith("feed#"),
+      a.name.startsWith("main#"),
     );
     for (const cell of cells) {
       expect(cell.isSlot).toBe(false);

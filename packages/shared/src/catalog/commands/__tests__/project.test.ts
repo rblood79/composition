@@ -14,6 +14,7 @@ import { resolveCatalogNode } from "../../resolution/resolver";
 import {
   addRecord,
   applyLayout,
+  layoutContentSlotPath,
   createLayout,
   createPage,
   createTheme,
@@ -257,7 +258,7 @@ describe("ADR-248 Phase 4b project commands", () => {
     ).toBe("LAYOUT_SLOT_REQUIRED");
   });
 
-  it("a body page and a body layout: the page body becomes the instance, its content fills the content slot", () => {
+  it("a body page and a body layout: the page body becomes the instance, its content fills the main slot", () => {
     const body = "project:node:body";
     const graph = graphOf(
       [
@@ -283,7 +284,7 @@ describe("ADR-248 Phase 4b project commands", () => {
           }),
           // A required header first: the content role still wins.
           slot("header", "header", true),
-          slot("main", "content"),
+          slot("main", "main"),
         ],
         newId,
       }),
@@ -299,7 +300,7 @@ describe("ADR-248 Phase 4b project commands", () => {
     const instance = graph.getEntry(body) as NodeEntry;
     expect(instance.definitionId).toBe(layoutId);
     expect(instance.children).toEqual([]);
-    // The content fills the slot named content (not the first slot).
+    // The content fills the slot named main (not the first slot).
     expect(instance.descendantOverrides).toEqual([
       {
         kind: "fillSlot",
@@ -331,6 +332,38 @@ describe("ADR-248 Phase 4b project commands", () => {
       "project:node:a",
       "project:node:b",
     ]);
+  });
+
+  it("page content goes to the `main` slot, then `content`, whatever is required", () => {
+    // `content` is the name the Slot switch gives (and an earlier layout's); `main` a preset's.
+    const chosen = (names: string[]) => {
+      const graph = graphOf([text("a", "A")], ["a"]);
+      const newId = allocator();
+      run(
+        graph,
+        createLayout({
+          name: "Roles",
+          rootId: "project:node:root",
+          entries: [
+            node("root", "lib:definition:section", {
+              children: names.map((name) => `project:node:${name}` as NodeId),
+            }),
+            ...names.map((name) =>
+              node(name, "lib:definition:section", {
+                slot: { name, required: name === "header" },
+              }),
+            ),
+          ],
+          newId,
+        }),
+      );
+      return layoutContentSlotPath(graph, project(graph).definitionIds[0])?.at(
+        -1,
+      );
+    };
+    expect(chosen(["header", "content"])).toBe("project:node:content");
+    expect(chosen(["content", "main"])).toBe("project:node:main");
+    expect(chosen(["aside", "header"])).toBe("project:node:header");
   });
 
   it("a page whose whole body sat in a slot (the earlier shape) gets that body back", () => {
@@ -489,11 +522,13 @@ describe("ADR-248 Phase 4b project commands", () => {
       id: id as EntryId<"interaction">,
       ownerId: "project:node:button",
       trigger: "press",
-      actions: [{
-        opcode: "setState",
-        variableId: "project:stateVariable:open",
-        op,
-      }],
+      actions: [
+        {
+          opcode: "setState",
+          variableId: "project:stateVariable:open",
+          op,
+        },
+      ],
     });
     run(
       graph,
@@ -515,7 +550,8 @@ describe("ADR-248 Phase 4b project commands", () => {
     );
     expect(graph.getEntry("project:interaction:one")).toBeUndefined();
     expect(
-      (graph.getEntry("project:interaction:two") as InteractionEntry).actions[0],
+      (graph.getEntry("project:interaction:two") as InteractionEntry)
+        .actions[0],
     ).toMatchObject({ op: "reset" });
     expect(project(graph).interactionIds).toEqual(["project:interaction:two"]);
     undo(graph, replaced.result.inverse);

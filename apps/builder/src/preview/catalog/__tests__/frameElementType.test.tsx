@@ -71,8 +71,8 @@ it("the code view writes a frame as its element — no elementType attribute, no
 /**
  * The page's main content (사용자 결정 2026-11-24 「페이지 본문 = main」): a page without a layout
  * draws its body as `<main>`; a frame the author made the `main` takes that role (the body is a
- * `div` then — never a `main` inside a `main`); a page with a layout keeps a `div` body (its content
- * slot is the layout's — ADR-304).
+ * `div` then — never a `main` inside a `main`); a page with a layout keeps a `div` body — the
+ * layout's content slot is the `main`.
  */
 it("the page body is <main> — it gives way to a frame set as main, and to a layout", async () => {
   const h = await openAdr280Preview(["frame"]);
@@ -92,7 +92,7 @@ it("the page body is <main> — it gives way to a frame set as main, and to a la
     expect(h.element(id)?.tagName).toBe("SECTION");
     expect(body()?.tagName).toBe("MAIN");
     expect(mains()).toBe(1);
-    // (A layout: the body is the layout's instance — no main of its own.)
+    // (A layout: the body is the layout's instance; the main is the layout's content slot.)
     const page = h.workspace.session.getSnapshot().pageId as EntryId<"page">;
     h.workspace.execute(catalogNewLayoutCommand("Shell", h.workspace.newId));
     const [layout] = catalogDefinitionList(h.workspace.runtime.graph, "layout");
@@ -101,7 +101,7 @@ it("the page body is <main> — it gives way to a frame set as main, and to a la
     );
     h.flush();
     expect(body()?.tagName).toBe("DIV");
-    expect(mains()).toBe(0);
+    expect(mains()).toBe(1);
   } finally {
     h.view.unmount();
     h.workspace.dispose();

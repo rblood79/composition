@@ -180,16 +180,16 @@ export function catalogNewLayoutCommand(
     {
       kind: "node",
       id: slotId,
-      name: "Content",
+      name: "Main",
       // A slot is any node with a slot declaration (the product library has no Slot element).
       definitionId: "lib:definition:type-frame",
       children: [],
-      props: {},
+      props: { elementType: { kind: "set", value: "main" } },
       // The content area spans the page (an applied page's content lays out in it).
       visual: { width: { kind: "set", value: "100%" } },
       sizing: {},
       descendantOverrides: [],
-      slot: { name: "content", required: false },
+      slot: { name: "main", required: false },
     },
   ];
   return createLayout({ name, entries, rootId, newId, label: "Add layout" });

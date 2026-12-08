@@ -58,7 +58,7 @@ describe("the layout's file", () => {
     expect(file).toContain("import {Outlet} from 'react-router';");
     expect(file).toContain("import './Layout.css';");
     expect(file).toMatch(
-      /<div composition=\{\{slot: [^\n]*className="content">\n\s*<Outlet \/>\n\s*<\/div>/,
+      /<main composition=\{\{slot: [^\n]*className="main">\n\s*<Outlet \/>\n\s*<\/main>/,
     );
     expect(code("src/components/Layout.css")).toContain("width: 100%");
   });

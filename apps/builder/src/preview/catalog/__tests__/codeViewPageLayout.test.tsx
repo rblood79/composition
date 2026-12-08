@@ -40,7 +40,7 @@ async function open(slotPath?: "aside") {
   ]);
   const content = {
     ...node("content", frame),
-    slot: { name: "content", required: false },
+    slot: { name: "main", required: false },
   } as NodeEntry;
   const aside = {
     ...node("aside", frame),
