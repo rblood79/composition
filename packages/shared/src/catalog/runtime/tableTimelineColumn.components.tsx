@@ -1,4 +1,5 @@
 import { openGanttDialog } from "./ganttDialogTarget";
+import { SCHEDULE_WEEK_DAYS } from "./schedulePeriod";
 import { tokenToCSSVar } from "@composition/rendering/renderers/utils/tokenResolver";
 import { ganttBarColor, GANTT_BAR_OPACITY } from "../rule/ganttBarColors";
 import { ganttTimeAxis, timelineDayText } from "./tableTimelineDates";
@@ -105,8 +106,10 @@ function useGanttBodyLayers(
     place();
     table.setAttribute("data-gantt-body", "");
     const layers = (value: unknown, todayLayer: string) =>
-      [...(today === undefined ? [] : [todayLayer]), ...(value ? [value] : [])]
-        .join(", ") || "none";
+      [
+        ...(today === undefined ? [] : [todayLayer]),
+        ...(value ? [value] : []),
+      ].join(", ") || "none";
     table.style.setProperty(
       "--gantt-grid-image",
       layers(grid.backgroundImage, ganttTodayFade),
@@ -597,6 +600,10 @@ export default function TableTimelineColumn({
                   0,
                   scene.zone,
                   root.environmentLocale || "en-US",
+                  undefined,
+                  undefined,
+                  false,
+                  SCHEDULE_WEEK_DAYS[scene.firstDay],
                 );
                 const offset =
                   hidden.instant < target.axis.start ||

@@ -7,6 +7,44 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [ADR-336 Phase 3 — 일정 머리줄 명령 한 모양 · slot helper 하나] - 2026-12-08
+
+### Changed
+
+- **Gantt · EventCalendar 머리줄의 명령이 한 모양이다**: 오늘 · 이전 · 다음 · 단위 고르기 · 날짜로 (`ScheduleHeaderCommand` — `runtime/scheduleHeaderCommand.ts`) 를 두 루트가 같이 받고 자기 상태 자리에 쓴다 (Gantt = 표 상태, EventCalendar = 기준 날짜 · 보기). 루트가 머리 부품에 주는 RAC slot 표도 helper 하나 (`scheduleSlotTable` · `scheduleButtonSlots` · `scheduleUnitSlot`). Gantt 의 규칙 「척도 바꾸기」 · 「날짜로 이동」 도 같은 명령을 쓴다 — 규칙 이름 · 인자 무변경.
+  - 화면 변화 없음. live (`adr336-p3-live.mjs`, 9/9): Preview 에서 두 루트의 다음 · 이전 · 단위 → 일 · 오늘.
+  - 위치: `runtime/scheduleHeaderCommand.ts` (신규) · `ganttNavigationState.ts` · `ganttNavigation.components.tsx` · `catalogTableController.ts` · `components/Gantt.tsx` · `components/EventCalendar.tsx`
+
+## [ADR-336 Phase 2 — Gantt 기간 제목 = 척도의 구간 · 주의 첫 요일 · 일정 기간 계산 한 벌] - 2026-12-08
+
+### Added
+
+- **Gantt 「First day of week」** (사용자 결정 2): EventCalendar 와 같은 속성 (`firstDayOfWeek` — 비우면 사이트 언어의 관습). 주 척도의 구간 · 제목 · 축 눈금 · 분기 축의 주 끝 · 실행 중 이전 · 다음이 그 요일을 따른다. Code 보기의 `Gantt` 컴포넌트도 같은 prop.
+
+### Changed
+
+- **Gantt 머리줄의 기간 제목이 척도의 구간이다** (사용자 결정 1): 일 「2026. 11. 25.」 · 주 「2026. 11. 22. ~ 2026. 11. 28.」 · 월 「2026년 11월」 · 분기 「2026년 10월~12월」 · 년 「2026년」 (en 은 「Nov 25, 2026」 · 「Nov 22 – 28, 2026」 · 「November 2026」 · 「Oct – Dec 2026」 · 「2026」). 전에는 척도와 무관하게 축 가운데의 월 · 년이었다. 제목은 축 가운데가 든 그 척도의 구간 — 이전 · 다음 버튼이 한 칸씩 옮기는 그 구간이고 가로 이동도 따라간다. 새로 놓는 Gantt 의 제목 폭은 최소 128 (전에는 128 고정 — 주 범위가 들어가게). 이미 놓은 Gantt 는 128 그대로라 주 범위가 두 줄로 감싼다 (Canvas · Preview 같음).
+- **기간 계산 · 제목 한 벌**: 「날짜 + 단위 → 구간 · 앞뒤 이동」 과 「구간 → 제목」 을 `runtime/schedulePeriod.ts` 하나가 하고 Gantt (`tableTimelineDates.ts`) 와 EventCalendar (`eventCalendar.ts`) 가 읽는다 — 두 컴포넌트의 옛 결과는 기준선 168 값과 같다 (G2). 각자 남는 것: 달력의 월 격자 (앞뒤 주 채움) · 달력의 월 이동 (월 첫날부터) · Gantt 분기 축의 주 끝.
+- **Canvas 머리 글자의 기구 하나**: Gantt 의 기간 제목 · 척도 값 글자도 EventCalendar 처럼 record 를 읽을 때 파생한다 (`runtime/scheduleHeaderText.ts` — presence). resolver 의 Gantt 툴바 투영은 글자를 쓰지 않고 숨김 · 버튼 이름 · 실행 중 척도 연결만 한다. 실행 중 제목 (scene `periodLabel`) 도 같은 함수 (`ganttAxisTitle`).
+
+### Fixed
+
+- **Preview 의 Gantt 기간 제목이 lazy 제어기가 오기 전 비던 틈**: 제목 요소가 RAC slot 의 실행 값이 오기 전에는 record 의 파생 제목을 보인다 (`domBinding.components.tsx` — 시험 `adr336ScheduleHeading`, 원복 RED 확인).
+  - live (`adr336-p2-live.mjs`, 14/14): Canvas 주 · 월 · 일 제목 · 척도 값 글자 · 제목 상자와 다음 버튼 · First day of week 월요일 → 23 ~ 29 (새로고침 없이) · Design 패널 칸 · Compare Mode Preview 같은 제목 · 다음 → 다음 주 · 달력 월 제목 그대로, page error 0.
+  - 위치: `runtime/schedulePeriod.ts` · `runtime/scheduleHeaderText.ts` (신규) · `tableTimelineDates.ts` · `tableTimelineScene.ts` · `tableTimelineColumn.components.tsx` · `eventCalendar.ts` · `presence.ts` · `ganttGroup.ts` · `tableTimelineSource.ts` · `domBinding.components.tsx` · `bindings/Gantt.binding.ts` · `ganttOrigins.ts` · `components/Gantt.tsx`
+
+## [ADR-336 Phase 0 · 1 — 일정 머리줄 한 벌 · 부품 순서 하나] - 2026-12-08
+
+### Changed
+
+- **새로 놓는 Gantt 머리줄의 순서가 EventCalendar 와 같다 — 오늘 · 기간 (이전 · 제목 · 다음) · 척도 Select · − · + · 작업 추가** (사용자 결정 3, 2026-12-08). 전에는 척도 Select 가 기간 앞이었다. 이미 놓은 Gantt 는 옛 순서 그대로다 (부품을 소유 — 변환 코드 없음).
+- **두 머리줄의 부품을 한 builder 가 낸다**: 오늘 · Calendar 머리 · 단위 Select 를 `document/scheduleNav.ts` `scheduleHeaderParts` 하나가 만들고, 두 원본은 차이 (id 접두어 · 부품 key · Select slot 과 항목 · 제목 폭) 만 준다. 머리줄 공통 문구 (오늘 · 이전 · 다음 기간 · 단위 이름) 도 표 하나 (`scheduleNavWords`). template id 는 그대로다 (G1 — 생성 template 102 개를 기준선 fixture 와 대조, 차이 = Gantt 툴바의 children 순서 하나).
+- **일정 툴바 판정 · 표식 하나**: resolver 의 `isGanttToolbar` · `isEventCalendarToolbar` 와 표식 `catalogGanttNavigation` · `catalogEventCalendarNavigation` 을 `scheduleToolbarRoot` 와 `catalogScheduleNavigation` (값 = 루트 type) 하나로, size 를 받는 type 목록도 하나 (`SCHEDULE_NAV_SIZED` — Toolbar 의 것 + Select · ToggleButtonGroup · ToggleButton). 세로 툴바 정렬도 두 루트에 같이.
+  - **Why**: 두 컴포넌트가 같은 머리줄을 두 벌의 코드로 내 12-08 EventCalendar 머리줄 수정이 Gantt 의 것을 처음부터 다시 구현했다 (ADR-336).
+  - 기준선 (G0): `adr336ScheduleBaseline.test.ts` + fixture — template 노드 102 · Gantt 기간 60 · Gantt 제목 60 · EventCalendar 기간 48 (단위 × 주 시작 × 경계 날짜 6). 다음 Phase 의 공용 기간 모듈이 이 값과 같아야 한다.
+  - live (`adr336-p1-live.mjs`, 15/15): 새 Gantt · EventCalendar 의 Canvas 머리줄 순서 · 표식 · 이름 · root Size L → Select · toggle 까지 L · Size 지우기 → M, Compare Mode Preview 의 같은 순서 · 이름, page error 0.
+  - 위치: `document/scheduleNav.ts` (신규) · `resolution/scheduleToolbar.ts` (신규) · `ganttOrigins.ts` · `eventCalendarOrigins.ts` · `ganttNavLabels.ts` · `sizePropagation.ts` · `resolver.ts` · `ganttGroup.ts` · `components/EventCalendar.tsx`
+
 ## [GitHub Pages 데모 = 라이선스 활성화 없이 진입] - 2026-12-08
 
 ### Fixed

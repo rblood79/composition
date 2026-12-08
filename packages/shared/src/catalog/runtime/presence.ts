@@ -1,5 +1,12 @@
 import { today } from "@internationalized/date";
 import {
+  scheduleGanttOf,
+  scheduleHeaderOwnerOf,
+  scheduleHeaderTextParts,
+  scheduleHeaderTitle,
+  scheduleHeaderUnit,
+} from "./scheduleHeaderText";
+import {
   catalogTimelineDateText,
   catalogTimelineDateTime,
 } from "./timelineDate";
@@ -10,7 +17,6 @@ import {
   eventCalendarSelectedView,
   eventCalendarSource,
 } from "./eventCalendarSource";
-import { eventCalendarTitle } from "./eventCalendar";
 import { catalogSkeletonState } from "./skeletonContext";
 import { catalogParticipatesInLayout } from "./layoutParticipation";
 import { catalogTimelineDerived, catalogTimelineItemDerived } from "./timeline";
@@ -4937,21 +4943,16 @@ function ownDerivedPropsBase(
   // range's title, `useVisibleRangeDescription`.)
   // (An EventCalendar's period title — a CalendarHeading in its header's Calendar header since
   //  2026-12-08, the Gantt toolbar's period — or a plain Heading.)
+  // (ADR-336 F5 — a schedule root's period title, the Gantt's and the calendar's alike: the period
+  //  the root shows — a calendar's view, a Gantt's axis — titled by its unit, the title the run's
+  //  heading slot shows.)
   if (
     (partType === "CalendarHeading" || partType === "Heading") &&
-    node.props.slot === "title" &&
-    eventCalendarOwnerOf(node, get, typeOf)
+    node.props.slot === "title"
   ) {
-    // (The calendar model's title — its view's period: the month, the week's range, the day — the
-    //  title the DOM's heading slot shows, `useEventCalendar`.)
-    const owner = eventCalendarOwnerOf(node, get, typeOf)!;
-    return {
-      children: eventCalendarTitle(
-        owner.props,
-        eventCalendarSelectedView(owner, get, typeOf).view,
-        locale,
-      ),
-    };
+    const owner = scheduleHeaderOwnerOf(node, get, typeOf);
+    const title = owner && scheduleHeaderTitle(owner, get, typeOf, locale);
+    if (title !== undefined) return { children: title };
   }
   if (partType === "Heading") {
     // (its heading group — S2's `div.heading` in the header row, 2026-11-18)
@@ -5003,19 +5004,19 @@ function ownDerivedPropsBase(
     if (order) return { _childOrder: JSON.stringify(order) };
   }
   if (partType === "SelectValue") {
-    // (An EventCalendar's view Select shows the view's name — the Gantt scale's value text, which the
-    //  resolver projects there; the DOM is RAC's SelectValue — 2026-12-08.)
-    const viewSelect = catalogOverlayOwner(node, get, typeOf);
-    const calendar =
-      viewSelect &&
-      typeOf(viewSelect) === "Select" &&
-      viewSelect.props.slot === "view"
-        ? eventCalendarOwnerOf(viewSelect, get, typeOf)
+    // (ADR-336 F5 — a schedule root's unit Select (a Gantt's scale · a calendar's period) shows its
+    //  unit's item name; the DOM is RAC's SelectValue.)
+    const unitSelect = catalogOverlayOwner(node, get, typeOf);
+    const schedule =
+      unitSelect &&
+      typeOf(unitSelect) === "Select" &&
+      (unitSelect.props.slot === "view" || unitSelect.props.slot === "scale")
+        ? scheduleHeaderOwnerOf(unitSelect, get, typeOf)
         : undefined;
-    if (calendar && viewSelect) {
-      const { period } = eventCalendarSelectedView(calendar, get, typeOf).parts;
-      const label = catalogGroupItems(viewSelect, get, typeOf).find(
-        (item) => catalogItemKey(item, typeOf) === period,
+    if (schedule && unitSelect) {
+      const unit = scheduleHeaderUnit(schedule, get, typeOf, locale);
+      const label = catalogGroupItems(unitSelect, get, typeOf).find(
+        (item) => catalogItemKey(item, typeOf) === unit,
       )?.props.children;
       if (typeof label === "string") return { children: label };
     }
@@ -5193,8 +5194,21 @@ export function catalogDerivedPropsDependents(
           typeOf(owner) === "Toolbar"
         ? eventCalendarOwnerOf(owner, get, typeOf)
         : undefined;
+  // (ADR-336 F5 — a Gantt's header texts read its Table's time axis: the Gantt's · its Table's
+  //  values and its header's controls redo them.)
+  const gantt =
+    typeOf(owner) === "Gantt"
+      ? owner
+      : typeof owner.props.catalogTimelineSource === "string"
+        ? scheduleGanttOf(owner, get, typeOf)
+        : typeOf(owner) === "Select" || typeOf(owner) === "Toolbar"
+          ? scheduleHeaderOwnerOf(owner, get, typeOf)
+          : undefined;
   const items = [
     ...comboInputs,
+    ...(gantt && typeOf(gantt) === "Gantt"
+      ? scheduleHeaderTextParts(gantt, get, typeOf)
+      : []),
     ...(calendarOwner && typeOf(calendarOwner) === "EventCalendar"
       ? [...eventCalendarParts(calendarOwner, get, typeOf)].filter(
           (part) =>

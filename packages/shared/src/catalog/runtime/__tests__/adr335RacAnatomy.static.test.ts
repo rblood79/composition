@@ -145,6 +145,13 @@ const ALLOWED_CATALOG_IMPORTS = new Set([
   // (An EventCalendar's view = its header's period · display · 「Resources」 together — the pure
   //  compose · split the catalog's view reading uses too, 2026-12-08; no record, no graph.)
   "../catalog/runtime/eventCalendar",
+  // (ADR-336 — the schedule header's words (today · previous · next period · unit names) both roots
+  //  read, the Gantt's origin too; a words table and the header's template builder, no React, no
+  //  record.)
+  "../catalog/document/scheduleNav",
+  // (ADR-336 Phase 3 — the schedule header's command shape and RAC slot tables both roots give their
+  //  header parts; pure, no React, no record.)
+  "../catalog/runtime/scheduleHeaderCommand",
   // (Phase 3 — a Chart's plot metrics: its rule's `chart` block, read by type — the Canvas's chart
   //  scene reads the same; no record, no graph.)
   "../catalog/resolvers/resolveComponentRule",

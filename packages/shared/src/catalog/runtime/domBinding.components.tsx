@@ -28,7 +28,7 @@ export function CatalogCalendarHeading({
   style: CSSProperties;
 }): ReactElement {
   const offset = useContext(CalendarMonthOffset);
-  // Outside a Calendar there is no RAC calendar state (a Gantt's period heading — `projectGanttNav`
+  // Outside a Calendar there is no RAC calendar state (a Gantt's period heading — `scheduleHeaderTitle`
   // gives its text; none while the Gantt has no timeline column): the element RAC's
   // `CalendarHeading` renders — its `Heading` with the same class (RAC Calendar's level, 2). RAC's
   // own reads the state and throws without one.
@@ -43,9 +43,7 @@ export function CatalogCalendarHeading({
   )?.slots;
   // (An EventCalendar's period heading — `slot="title"`, 2026-12-08 — takes the calendar's the same way.)
   const period =
-    node.props.catalogGanttPeriodLabel || node.props.slot === "title"
-      ? slots?.title?.children
-      : undefined;
+    node.props.slot === "title" ? slots?.title?.children : undefined;
   if (!calendar && !range)
     return createElement(
       RAC.Heading,
@@ -57,9 +55,13 @@ export function CatalogCalendarHeading({
       } as RAC.HeadingProps,
       typeof period === "string"
         ? period
-        : typeof node.props.children === "string"
-          ? node.props.children
-          : "",
+        : // (Before the root's slot gives its live period — its lazy controller — the start
+          //  period the record derives, as the Canvas draws: ADR-336 F5.)
+          typeof node.derivedProps?.children === "string"
+          ? node.derivedProps.children
+          : typeof node.props.children === "string"
+            ? node.props.children
+            : "",
     );
   return createElement(RAC.CalendarHeading, {
     "data-catalog-id": node.id,

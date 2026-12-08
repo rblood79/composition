@@ -1431,7 +1431,7 @@ describe("Collection에 연결한 Gantt", () => {
       // (The Select's `scale` slot passes its change to the view's action — `components/Gantt.tsx`.)
       const onAction = ganttViewStore(h.session.root!, ganttRecord()).get()!
         .onAction!;
-      act(() => onAction("month"));
+      act(() => onAction({ unit: "month" }));
       await waitFor(() => expect(h.toasts).toEqual(["period", "scale"]));
       expect(h.session.readVariable({ variableId: scaleVar })?.value).toBe(
         "month",
@@ -1453,7 +1453,7 @@ describe("Collection에 연결한 Gantt", () => {
           value: "quarter",
         }),
       );
-      act(() => onAction("day"));
+      act(() => onAction({ unit: "day" }));
       await waitFor(() => expect(view()?.scale).toBe("quarter"));
       expect(h.toasts).toEqual(["period", "scale"]);
       expect(h.session.readVariable({ variableId: scaleVar })?.value).toBe(
@@ -2855,7 +2855,7 @@ it("GanttNav 의 Toolbar 속성 (size · orientation · density · quiet) 이 �
     // (Unlocking the Library copies the origins — a copy's width is not the author's.)
     act(() => h.workspace.setLibraryUnlocked(true));
     const unlocked = [...h.workspace.root.canvasInputs.values()].find(
-      (r) => r.props.catalogGanttNavigation,
+      (r) => r.props.catalogScheduleNavigation === "Gantt",
     )!;
     const unlockedZoom = [...h.workspace.root.canvasInputs.values()].find(
       (r) => r.props.slot === "zoomIn",

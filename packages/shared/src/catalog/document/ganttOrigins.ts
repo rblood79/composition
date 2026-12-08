@@ -19,6 +19,11 @@ export {
   GANTT_TABLE_TEMPLATE,
 } from "./ganttIdentity";
 import { ganttNavWords } from "./ganttNavLabels";
+import {
+  scheduleHeaderParts,
+  scheduleToolbarChildren,
+  scheduleUnitItem,
+} from "./scheduleNav";
 import { TABLE_TIMELINE_SCALES } from "../runtime/tableState";
 import type { LibraryDefinition, LibraryTemplateNode } from "./types";
 
@@ -141,24 +146,6 @@ function part(
 }
 type Word = keyof typeof ganttNavWords.en;
 const navId = (key: string) => `${GANTT_NAV_TEMPLATE}__${key}` as const;
-function navPart(
-  key: string,
-  type: string,
-  children: string[] = [],
-  props: LibraryTemplateNode["props"] = {},
-  word?: Word,
-): LibraryTemplateNode {
-  return {
-    id: navId(key),
-    definitionId: `lib:definition:${type}`,
-    children: children.map(navId),
-    props: { ...props, ...(word ? { children: ganttNavWords.en[word] } : {}) },
-    ...(word
-      ? { localizedProps: { children: { ko: ganttNavWords.ko[word] } } }
-      : {}),
-    visual: {},
-  };
-}
 // (2026-12-04 — S2 `Toolbar` = `ActionButtonGroup`: the toolbar's buttons are ActionButtons, so the
 //  Gantt's size · density · quiet · static color · disabled reach them through the group context,
 //  as in the palette Toolbar. ADR-334: each control is a RAC `slot` of the Gantt's ButtonContext —
@@ -168,72 +155,56 @@ function navButton(
   slot: string,
   icon?: string,
   word?: Word,
-  extra: LibraryTemplateNode["props"] = {},
 ): LibraryTemplateNode {
   return {
-    ...navPart(key, "origin-component-actionbutton", [], {
+    id: navId(key),
+    definitionId: "lib:definition:origin-component-actionbutton",
+    children: [],
+    props: {
       slot,
       icon: icon ?? "",
       label: word ? ganttNavWords.en[word] : "",
-      ...extra,
-    }),
+    },
     ...(word
       ? { localizedProps: { label: { ko: ganttNavWords.ko[word] } } }
       : {}),
+    visual: {},
   };
 }
+// ADR-336 — today · the period (a Calendar's header as it stands — 사용자 결정 2026-12-03: its
+// heading is the Gantt's `title` slot, its period; no date popover; the previous · next buttons take
+// the Gantt's size, 사용자 요청 2026-12-04; the heading's least width keeps the next button in place
+// while the month name changes, a week's range grows it — ADR-336 사용자 결정 1) · the scale Select: the schedule header's shared parts. The keys are the
+// ones placed Gantts address (HC2).
+const navHeader = {
+  today: "today",
+  periodHeader: "period-header",
+  periodMonth: "period-month",
+  previous: "prev",
+  title: "period",
+  next: "next",
+  unit: "scale",
+  unitButton: "scale-button",
+  unitValue: "scale-value",
+  unitChevron: "scale-chevron",
+  unitPopover: "scale-popover",
+  unitList: "scales",
+} as const;
 const navParts: LibraryTemplateNode[] = [
-  navButton("today", "today", undefined, "today"),
-  {
-    ...navPart("scale", "type-Select", ["scale-button", "scale-popover"], {
+  ...scheduleHeaderParts({
+    id: navId,
+    keys: navHeader,
+    titleVisual: { minWidth: 128 },
+    unit: {
       slot: "scale",
-      placeholder: "Time scale",
-    }),
-    // (Its name — the placeholder RAC names the trigger by — in the site's language, ADR-335 Phase 3:
-    //  the Builder's 「Time scale」 field is 「척도」 too.)
-    localizedProps: { placeholder: { ko: "척도" } },
-    // (As wide as the scale's name at the Gantt's size, at least 90 — the toolbar does not move
-    //  between the short names at M. Fit content reads the value text's width since 2026-12-04.)
-    visual: { width: "fit-content", minWidth: 90 },
-  },
-  // (The Select takes the Gantt's size — the resolver's `applyOwnerSize` — and gives it to its
-  //  trigger and list.)
-  navPart("scale-button", "type-Button", ["scale-value", "scale-chevron"], {
-    variant: "secondary",
+      // (Its name in the site's language, ADR-335 Phase 3: the Builder's 「Time scale」 field is
+      //  「척도」 too.)
+      placeholder: ["Time scale", "척도"],
+      items: TABLE_TIMELINE_SCALES.map((key) =>
+        scheduleUnitItem("scale-" + key, key, key),
+      ),
+    },
   }),
-  navPart("scale-value", "type-SelectValue"),
-  navPart("scale-chevron", "type-Icon", [], {
-    iconName: "chevron-down",
-    size: "XS",
-  }),
-  navPart("scale-popover", "type-Popover", ["scales"]),
-  navPart(
-    "scales",
-    "type-ListBox",
-    TABLE_TIMELINE_SCALES.map((key) => "scale-" + key),
-  ),
-  ...TABLE_TIMELINE_SCALES.map((key) =>
-    navPart("scale-" + key, "type-ListBoxItem", [], { id: key }, key),
-  ),
-  // The period is a Calendar's header as it stands (사용자 결정 2026-12-03): `CalendarHeader >
-  // CalendarMonth > previous + CalendarHeading + next` — the Calendar rule's bold heading. The
-  // heading is the Gantt's `title` slot (its period); there is no date popover. The previous ·
-  // next buttons are S2 `CalendarButton`s — quiet icon-only ActionButtons — and take the Gantt's
-  // size (사용자 요청 2026-12-04). A set heading width keeps the next button in place while the month
-  // name changes; the header is as wide as its parts.
-  {
-    ...navPart("period-header", "type-CalendarHeader", ["period-month"]),
-    visual: { width: "fit-content" },
-    layout: { flexShrink: "0" },
-  },
-  navPart("period-month", "type-CalendarMonth", ["prev", "period", "next"]),
-  navButton("prev", "previous", "chevron-left", undefined, { isQuiet: true }),
-  navButton("next", "next", "chevron-right", undefined, { isQuiet: true }),
-  {
-    ...navPart("period", "type-CalendarHeading", [], { slot: "title" }),
-    visual: { width: 128 },
-    layout: { flexShrink: "0" },
-  },
   // (−/+ = S2 icon-only ActionButtons: the size's square — 7px on each side at M (32 − 18 glyph),
   //  사용자 요청 2026-12-04. An authored 7px held them at 30px under S — 사용자 보고 2026-12-04.)
   navButton("minus", "zoomOut", "minus"),
@@ -258,14 +229,13 @@ const GANTT_ROOT_PARTS = [
   {
     id: GANTT_NAV_TEMPLATE,
     definitionId: "lib:definition:type-Toolbar",
-    children: [
-      "today",
-      "scale",
-      "period-header",
-      "minus",
-      "plus",
+    // (사용자 결정 3, ADR-336: the schedule header's one order — the scale after the period.)
+    children: scheduleToolbarChildren(
+      navId,
+      navHeader,
+      ["minus", "plus"],
       "create",
-    ].map(navId),
+    ),
     props: { orientation: "horizontal" },
     // (The Toolbar rule lays it out — flex · centre · S2 group gap, its orientation · density blocks.
     //  No width: the Gantt stretches a horizontal toolbar; a vertical one stands at its start.)

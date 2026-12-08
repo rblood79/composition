@@ -1,0 +1,2367 @@
+{
+  "templates": {
+    "lib:template:component-event-editor": {
+      "id": "lib:template:component-event-editor",
+      "definitionId": "lib:definition:type-Modal",
+      "children": ["lib:template:component-event-editor__body"],
+      "props": {
+        "isDismissable": true
+      },
+      "visual": {},
+      "fixedPart": true
+    },
+    "lib:template:component-event-editor__actions": {
+      "id": "lib:template:component-event-editor__actions",
+      "definitionId": "lib:definition:origin-component-buttongroup",
+      "children": [
+        "lib:template:component-event-editor__remove",
+        "lib:template:component-event-editor__close",
+        "lib:template:component-event-editor__save"
+      ],
+      "props": {},
+      "visual": {},
+      "fixedPart": true,
+      "slotFills": [
+        {
+          "templatePath": ["lib:template:component-buttongroup"],
+          "childIds": [
+            "lib:template:component-event-editor__remove",
+            "lib:template:component-event-editor__close",
+            "lib:template:component-event-editor__save"
+          ]
+        }
+      ]
+    },
+    "lib:template:component-event-editor__allDay": {
+      "id": "lib:template:component-event-editor__allDay",
+      "definitionId": "lib:definition:origin-component-checkbox",
+      "children": [],
+      "props": {
+        "children": "All day"
+      },
+      "visual": {},
+      "fixedPart": true,
+      "localizedProps": {
+        "children": {
+          "ko": "종일"
+        }
+      }
+    },
+    "lib:template:component-event-editor__body": {
+      "id": "lib:template:component-event-editor__body",
+      "definitionId": "lib:definition:type-Dialog",
+      "children": [
+        "lib:template:component-event-editor__heading",
+        "lib:template:component-event-editor__edit-heading",
+        "lib:template:component-event-editor__form"
+      ],
+      "props": {},
+      "visual": {},
+      "fixedPart": true
+    },
+    "lib:template:component-event-editor__close": {
+      "id": "lib:template:component-event-editor__close",
+      "definitionId": "lib:definition:origin-component-button",
+      "children": [],
+      "props": {
+        "variant": "secondary",
+        "label": "Close"
+      },
+      "visual": {},
+      "fixedPart": true,
+      "localizedProps": {
+        "label": {
+          "ko": "닫기"
+        }
+      }
+    },
+    "lib:template:component-event-editor__edit-heading": {
+      "id": "lib:template:component-event-editor__edit-heading",
+      "definitionId": "lib:definition:origin-component-heading",
+      "children": [],
+      "props": {
+        "slot": "title",
+        "children": "Edit event"
+      },
+      "visual": {},
+      "fixedPart": true,
+      "localizedProps": {
+        "children": {
+          "ko": "일정 편집"
+        }
+      }
+    },
+    "lib:template:component-event-editor__end": {
+      "id": "lib:template:component-event-editor__end",
+      "definitionId": "lib:definition:origin-component-datefield",
+      "children": [],
+      "props": {
+        "isRequired": true,
+        "shouldForceLeadingZeros": false,
+        "label": "End (exclusive)"
+      },
+      "visual": {},
+      "fixedPart": true,
+      "localizedProps": {
+        "label": {
+          "ko": "끝 (미포함)"
+        }
+      }
+    },
+    "lib:template:component-event-editor__error": {
+      "id": "lib:template:component-event-editor__error",
+      "definitionId": "lib:definition:type-FieldError",
+      "children": [],
+      "props": {
+        "children": "Could not save the event. Check the period and the writable fields."
+      },
+      "visual": {},
+      "fixedPart": true,
+      "localizedProps": {
+        "children": {
+          "ko": "일정을 저장할 수 없습니다. 기간과 필드의 편집 권한을 확인하세요."
+        }
+      }
+    },
+    "lib:template:component-event-editor__form": {
+      "id": "lib:template:component-event-editor__form",
+      "definitionId": "lib:definition:type-Form",
+      "children": [
+        "lib:template:component-event-editor__title",
+        "lib:template:component-event-editor__resource",
+        "lib:template:component-event-editor__allDay",
+        "lib:template:component-event-editor__start",
+        "lib:template:component-event-editor__end",
+        "lib:template:component-event-editor__error",
+        "lib:template:component-event-editor__actions"
+      ],
+      "props": {},
+      "visual": {},
+      "fixedPart": true
+    },
+    "lib:template:component-event-editor__heading": {
+      "id": "lib:template:component-event-editor__heading",
+      "definitionId": "lib:definition:origin-component-heading",
+      "children": [],
+      "props": {
+        "slot": "title",
+        "children": "Create event"
+      },
+      "visual": {},
+      "fixedPart": true,
+      "localizedProps": {
+        "children": {
+          "ko": "일정 만들기"
+        }
+      }
+    },
+    "lib:template:component-event-editor__remove": {
+      "id": "lib:template:component-event-editor__remove",
+      "definitionId": "lib:definition:origin-component-button",
+      "children": [],
+      "props": {
+        "variant": "negative",
+        "label": "Delete"
+      },
+      "visual": {},
+      "fixedPart": true,
+      "localizedProps": {
+        "label": {
+          "ko": "삭제"
+        }
+      }
+    },
+    "lib:template:component-event-editor__resource": {
+      "id": "lib:template:component-event-editor__resource",
+      "definitionId": "lib:definition:origin-component-textfield",
+      "children": [],
+      "props": {
+        "placeholder": "",
+        "label": "Resource"
+      },
+      "visual": {},
+      "fixedPart": true,
+      "localizedProps": {
+        "label": {
+          "ko": "자원"
+        }
+      }
+    },
+    "lib:template:component-event-editor__save": {
+      "id": "lib:template:component-event-editor__save",
+      "definitionId": "lib:definition:origin-component-button",
+      "children": [],
+      "props": {
+        "variant": "accent",
+        "type": "submit",
+        "label": "Save"
+      },
+      "visual": {},
+      "fixedPart": true,
+      "localizedProps": {
+        "label": {
+          "ko": "저장"
+        }
+      }
+    },
+    "lib:template:component-event-editor__start": {
+      "id": "lib:template:component-event-editor__start",
+      "definitionId": "lib:definition:origin-component-datefield",
+      "children": [],
+      "props": {
+        "isRequired": true,
+        "shouldForceLeadingZeros": false,
+        "label": "Start"
+      },
+      "visual": {},
+      "fixedPart": true,
+      "localizedProps": {
+        "label": {
+          "ko": "시작"
+        }
+      }
+    },
+    "lib:template:component-event-editor__title": {
+      "id": "lib:template:component-event-editor__title",
+      "definitionId": "lib:definition:origin-component-textfield",
+      "children": [],
+      "props": {
+        "placeholder": "",
+        "label": "Title"
+      },
+      "visual": {},
+      "fixedPart": true,
+      "localizedProps": {
+        "label": {
+          "ko": "제목"
+        }
+      }
+    },
+    "lib:template:component-eventcalendar": {
+      "id": "lib:template:component-eventcalendar",
+      "definitionId": "lib:definition:type-EventCalendar",
+      "children": [
+        "lib:template:component-eventcalendar__header",
+        "lib:template:component-eventcalendar__view",
+        "lib:template:component-eventcalendar__event",
+        "lib:template:component-eventcalendar__event-dialog",
+        "lib:template:component-eventcalendar__day-list"
+      ],
+      "slot": {
+        "name": "Events",
+        "required": false
+      },
+      "props": {
+        "defaultDate": "2026-11-23",
+        "size": "M"
+      },
+      "layout": {
+        "maxWidth": "100%"
+      },
+      "visual": {
+        "width": 880
+      }
+    },
+    "lib:template:component-eventcalendar__create": {
+      "id": "lib:template:component-eventcalendar__create",
+      "definitionId": "lib:definition:origin-component-actionbutton",
+      "props": {
+        "slot": "create",
+        "icon": "plus",
+        "label": "Create event"
+      },
+      "visual": {},
+      "children": [],
+      "localizedProps": {
+        "label": {
+          "ko": "일정 만들기"
+        }
+      }
+    },
+    "lib:template:component-eventcalendar__day": {
+      "id": "lib:template:component-eventcalendar__day",
+      "definitionId": "lib:definition:type-ListBoxItem",
+      "props": {
+        "id": "day",
+        "children": "Day"
+      },
+      "visual": {},
+      "children": [],
+      "localizedProps": {
+        "children": {
+          "ko": "일"
+        }
+      }
+    },
+    "lib:template:component-eventcalendar__day-list": {
+      "id": "lib:template:component-eventcalendar__day-list",
+      "definitionId": "lib:definition:origin-event-day-list",
+      "props": {},
+      "visual": {},
+      "children": [],
+      "fixedPart": true
+    },
+    "lib:template:component-eventcalendar__day-list-dialog": {
+      "id": "lib:template:component-eventcalendar__day-list-dialog",
+      "definitionId": "lib:definition:type-Dialog",
+      "props": {},
+      "visual": {
+        "minWidth": 320
+      },
+      "children": ["lib:template:component-eventcalendar__day-list-events"],
+      "fixedPart": true
+    },
+    "lib:template:component-eventcalendar__day-list-events": {
+      "id": "lib:template:component-eventcalendar__day-list-events",
+      "definitionId": "lib:definition:type-GridList",
+      "props": {},
+      "visual": {},
+      "children": [],
+      "fixedPart": true
+    },
+    "lib:template:component-eventcalendar__day-list-popover": {
+      "id": "lib:template:component-eventcalendar__day-list-popover",
+      "definitionId": "lib:definition:type-Popover",
+      "props": {
+        "placement": "bottom start"
+      },
+      "visual": {},
+      "children": ["lib:template:component-eventcalendar__day-list-dialog"],
+      "fixedPart": true
+    },
+    "lib:template:component-eventcalendar__days": {
+      "id": "lib:template:component-eventcalendar__days",
+      "definitionId": "lib:definition:type-ListBoxItem",
+      "props": {
+        "id": "days",
+        "children": "Several days"
+      },
+      "visual": {},
+      "children": [],
+      "localizedProps": {
+        "children": {
+          "ko": "여러 날"
+        }
+      }
+    },
+    "lib:template:component-eventcalendar__display": {
+      "id": "lib:template:component-eventcalendar__display",
+      "definitionId": "lib:definition:type-ToggleButtonGroup",
+      "props": {
+        "slot": "display",
+        "selectionMode": "single",
+        "disallowEmptySelection": true,
+        "defaultSelectedKeys": ["grid"]
+      },
+      "visual": {},
+      "children": [
+        "lib:template:component-eventcalendar__display-grid",
+        "lib:template:component-eventcalendar__display-list"
+      ]
+    },
+    "lib:template:component-eventcalendar__display-grid": {
+      "id": "lib:template:component-eventcalendar__display-grid",
+      "definitionId": "lib:definition:origin-component-togglebutton",
+      "props": {
+        "id": "grid",
+        "label": "Calendar"
+      },
+      "visual": {},
+      "children": [],
+      "localizedProps": {
+        "label": {
+          "ko": "달력"
+        }
+      }
+    },
+    "lib:template:component-eventcalendar__display-list": {
+      "id": "lib:template:component-eventcalendar__display-list",
+      "definitionId": "lib:definition:origin-component-togglebutton",
+      "props": {
+        "id": "list",
+        "label": "List"
+      },
+      "visual": {},
+      "children": [],
+      "localizedProps": {
+        "label": {
+          "ko": "목록"
+        }
+      }
+    },
+    "lib:template:component-eventcalendar__event": {
+      "id": "lib:template:component-eventcalendar__event",
+      "definitionId": "lib:definition:type-EventCalendarEvent",
+      "props": {
+        "id": "kickoff",
+        "label": "Project kickoff",
+        "start": "2026-11-23",
+        "end": "2026-11-25"
+      },
+      "visual": {},
+      "children": [],
+      "localizedProps": {
+        "label": {
+          "ko": "프로젝트 시작"
+        }
+      }
+    },
+    "lib:template:component-eventcalendar__event-dialog": {
+      "id": "lib:template:component-eventcalendar__event-dialog",
+      "definitionId": "lib:definition:origin-event-editor",
+      "props": {},
+      "visual": {},
+      "children": [],
+      "fixedPart": true
+    },
+    "lib:template:component-eventcalendar__header": {
+      "id": "lib:template:component-eventcalendar__header",
+      "definitionId": "lib:definition:type-Toolbar",
+      "props": {
+        "orientation": "horizontal"
+      },
+      "visual": {
+        "width": "100%"
+      },
+      "children": [
+        "lib:template:component-eventcalendar__today",
+        "lib:template:component-eventcalendar__period-header",
+        "lib:template:component-eventcalendar__spacer",
+        "lib:template:component-eventcalendar__views",
+        "lib:template:component-eventcalendar__display",
+        "lib:template:component-eventcalendar__resources",
+        "lib:template:component-eventcalendar__create"
+      ],
+      "layout": {
+        "flexShrink": "0"
+      }
+    },
+    "lib:template:component-eventcalendar__month": {
+      "id": "lib:template:component-eventcalendar__month",
+      "definitionId": "lib:definition:type-ListBoxItem",
+      "props": {
+        "id": "month",
+        "children": "Month"
+      },
+      "visual": {},
+      "children": [],
+      "localizedProps": {
+        "children": {
+          "ko": "월"
+        }
+      }
+    },
+    "lib:template:component-eventcalendar__next": {
+      "id": "lib:template:component-eventcalendar__next",
+      "definitionId": "lib:definition:origin-component-actionbutton",
+      "props": {
+        "slot": "next",
+        "icon": "chevron-right",
+        "label": "",
+        "isQuiet": true
+      },
+      "visual": {},
+      "children": []
+    },
+    "lib:template:component-eventcalendar__period-header": {
+      "id": "lib:template:component-eventcalendar__period-header",
+      "definitionId": "lib:definition:type-CalendarHeader",
+      "props": {},
+      "visual": {
+        "width": "fit-content"
+      },
+      "children": ["lib:template:component-eventcalendar__period-month"],
+      "layout": {
+        "flexShrink": "0"
+      }
+    },
+    "lib:template:component-eventcalendar__period-month": {
+      "id": "lib:template:component-eventcalendar__period-month",
+      "definitionId": "lib:definition:type-CalendarMonth",
+      "props": {},
+      "visual": {},
+      "children": [
+        "lib:template:component-eventcalendar__previous",
+        "lib:template:component-eventcalendar__title",
+        "lib:template:component-eventcalendar__next"
+      ]
+    },
+    "lib:template:component-eventcalendar__previous": {
+      "id": "lib:template:component-eventcalendar__previous",
+      "definitionId": "lib:definition:origin-component-actionbutton",
+      "props": {
+        "slot": "previous",
+        "icon": "chevron-left",
+        "label": "",
+        "isQuiet": true
+      },
+      "visual": {},
+      "children": []
+    },
+    "lib:template:component-eventcalendar__resources": {
+      "id": "lib:template:component-eventcalendar__resources",
+      "definitionId": "lib:definition:origin-component-togglebutton",
+      "props": {
+        "slot": "resources",
+        "label": "Resources"
+      },
+      "visual": {},
+      "children": [],
+      "localizedProps": {
+        "label": {
+          "ko": "자원별"
+        }
+      }
+    },
+    "lib:template:component-eventcalendar__spacer": {
+      "id": "lib:template:component-eventcalendar__spacer",
+      "definitionId": "lib:definition:type-frame",
+      "props": {},
+      "visual": {},
+      "children": [],
+      "layout": {
+        "flexGrow": "1",
+        "flexShrink": "1",
+        "flexBasis": "0px"
+      }
+    },
+    "lib:template:component-eventcalendar__title": {
+      "id": "lib:template:component-eventcalendar__title",
+      "definitionId": "lib:definition:type-CalendarHeading",
+      "props": {
+        "slot": "title"
+      },
+      "visual": {
+        "minWidth": 128
+      },
+      "children": [],
+      "layout": {
+        "flexShrink": "0"
+      }
+    },
+    "lib:template:component-eventcalendar__today": {
+      "id": "lib:template:component-eventcalendar__today",
+      "definitionId": "lib:definition:origin-component-actionbutton",
+      "props": {
+        "slot": "today",
+        "icon": "",
+        "label": "Today"
+      },
+      "visual": {},
+      "children": [],
+      "localizedProps": {
+        "label": {
+          "ko": "오늘"
+        }
+      }
+    },
+    "lib:template:component-eventcalendar__view": {
+      "id": "lib:template:component-eventcalendar__view",
+      "definitionId": "lib:definition:type-EventCalendarView",
+      "props": {},
+      "visual": {
+        "width": "100%",
+        "height": 640,
+        "overflow": "auto"
+      },
+      "children": []
+    },
+    "lib:template:component-eventcalendar__views": {
+      "id": "lib:template:component-eventcalendar__views",
+      "definitionId": "lib:definition:type-Select",
+      "props": {
+        "slot": "view",
+        "placeholder": "View",
+        "value": "month"
+      },
+      "visual": {
+        "width": "fit-content",
+        "minWidth": 90
+      },
+      "children": [
+        "lib:template:component-eventcalendar__views-button",
+        "lib:template:component-eventcalendar__views-popover"
+      ],
+      "localizedProps": {
+        "placeholder": {
+          "ko": "보기"
+        }
+      }
+    },
+    "lib:template:component-eventcalendar__views-button": {
+      "id": "lib:template:component-eventcalendar__views-button",
+      "definitionId": "lib:definition:type-Button",
+      "props": {
+        "variant": "secondary"
+      },
+      "visual": {},
+      "children": [
+        "lib:template:component-eventcalendar__views-value",
+        "lib:template:component-eventcalendar__views-chevron"
+      ]
+    },
+    "lib:template:component-eventcalendar__views-chevron": {
+      "id": "lib:template:component-eventcalendar__views-chevron",
+      "definitionId": "lib:definition:type-Icon",
+      "props": {
+        "iconName": "chevron-down",
+        "size": "XS"
+      },
+      "visual": {},
+      "children": []
+    },
+    "lib:template:component-eventcalendar__views-list": {
+      "id": "lib:template:component-eventcalendar__views-list",
+      "definitionId": "lib:definition:type-ListBox",
+      "props": {},
+      "visual": {},
+      "children": [
+        "lib:template:component-eventcalendar__month",
+        "lib:template:component-eventcalendar__week",
+        "lib:template:component-eventcalendar__day",
+        "lib:template:component-eventcalendar__days"
+      ]
+    },
+    "lib:template:component-eventcalendar__views-popover": {
+      "id": "lib:template:component-eventcalendar__views-popover",
+      "definitionId": "lib:definition:type-Popover",
+      "props": {},
+      "visual": {},
+      "children": ["lib:template:component-eventcalendar__views-list"]
+    },
+    "lib:template:component-eventcalendar__views-value": {
+      "id": "lib:template:component-eventcalendar__views-value",
+      "definitionId": "lib:definition:type-SelectValue",
+      "props": {},
+      "visual": {},
+      "children": []
+    },
+    "lib:template:component-eventcalendar__week": {
+      "id": "lib:template:component-eventcalendar__week",
+      "definitionId": "lib:definition:type-ListBoxItem",
+      "props": {
+        "id": "week",
+        "children": "Week"
+      },
+      "visual": {},
+      "children": [],
+      "localizedProps": {
+        "children": {
+          "ko": "주"
+        }
+      }
+    },
+    "lib:template:gantt-nav": {
+      "id": "lib:template:gantt-nav",
+      "definitionId": "lib:definition:type-Toolbar",
+      "children": [
+        "lib:template:gantt-nav__today",
+        "lib:template:gantt-nav__scale",
+        "lib:template:gantt-nav__period-header",
+        "lib:template:gantt-nav__minus",
+        "lib:template:gantt-nav__plus",
+        "lib:template:gantt-nav__create"
+      ],
+      "props": {
+        "orientation": "horizontal"
+      },
+      "layout": {
+        "flexShrink": "0"
+      },
+      "visual": {
+        "height": "fit-content"
+      }
+    },
+    "lib:template:gantt-nav__addTask": {
+      "id": "lib:template:gantt-nav__addTask",
+      "definitionId": "lib:definition:origin-component-actionbutton",
+      "children": [],
+      "props": {
+        "slot": "addTask",
+        "icon": "",
+        "label": "Add task"
+      },
+      "visual": {},
+      "localizedProps": {
+        "label": {
+          "ko": "작업 추가"
+        }
+      }
+    },
+    "lib:template:gantt-nav__create": {
+      "id": "lib:template:gantt-nav__create",
+      "definitionId": "lib:definition:type-DialogTrigger",
+      "children": [
+        "lib:template:gantt-nav__addTask",
+        "lib:template:gantt-nav__create__modal"
+      ],
+      "props": {},
+      "visual": {}
+    },
+    "lib:template:gantt-nav__create__modal": {
+      "id": "lib:template:gantt-nav__create__modal",
+      "definitionId": "lib:definition:type-Modal",
+      "children": ["lib:template:gantt-nav__create__modal__dialog"],
+      "props": {
+        "isDismissable": true
+      },
+      "visual": {}
+    },
+    "lib:template:gantt-nav__create__modal__actions": {
+      "id": "lib:template:gantt-nav__create__modal__actions",
+      "definitionId": "lib:definition:origin-component-buttongroup",
+      "children": [
+        "lib:template:gantt-nav__create__modal__close",
+        "lib:template:gantt-nav__create__modal__save"
+      ],
+      "props": {},
+      "visual": {},
+      "fixedPart": true,
+      "slotFills": [
+        {
+          "templatePath": ["lib:template:component-buttongroup"],
+          "childIds": [
+            "lib:template:gantt-nav__create__modal__close",
+            "lib:template:gantt-nav__create__modal__save"
+          ]
+        }
+      ]
+    },
+    "lib:template:gantt-nav__create__modal__choice": {
+      "id": "lib:template:gantt-nav__create__modal__choice",
+      "definitionId": "lib:definition:type-ListBoxItem",
+      "children": ["lib:template:gantt-nav__create__modal__swatch"],
+      "props": {},
+      "visual": {
+        "paddingY": 4
+      },
+      "fixedPart": true
+    },
+    "lib:template:gantt-nav__create__modal__close": {
+      "id": "lib:template:gantt-nav__create__modal__close",
+      "definitionId": "lib:definition:origin-component-button",
+      "children": [],
+      "props": {
+        "variant": "secondary",
+        "label": "Close"
+      },
+      "visual": {},
+      "localizedProps": {
+        "label": {
+          "ko": "닫기"
+        }
+      },
+      "fixedPart": true
+    },
+    "lib:template:gantt-nav__create__modal__color": {
+      "id": "lib:template:gantt-nav__create__modal__color",
+      "definitionId": "lib:definition:type-ListBox",
+      "children": ["lib:template:gantt-nav__create__modal__choice"],
+      "props": {
+        "selectionMode": "single"
+      },
+      "visual": {},
+      "fixedPart": true,
+      "layout": {
+        "display": "grid",
+        "gridTemplateColumns": "repeat(5, minmax(0, 1fr))",
+        "rowGap": "4px",
+        "columnGap": "4px"
+      }
+    },
+    "lib:template:gantt-nav__create__modal__color-label": {
+      "id": "lib:template:gantt-nav__create__modal__color-label",
+      "definitionId": "lib:definition:text",
+      "children": [],
+      "props": {
+        "children": "Color"
+      },
+      "visual": {},
+      "localizedProps": {
+        "children": {
+          "ko": "색상"
+        }
+      },
+      "fixedPart": true
+    },
+    "lib:template:gantt-nav__create__modal__dialog": {
+      "id": "lib:template:gantt-nav__create__modal__dialog",
+      "definitionId": "lib:definition:type-Dialog",
+      "children": [
+        "lib:template:gantt-nav__create__modal__heading",
+        "lib:template:gantt-nav__create__modal__form"
+      ],
+      "props": {},
+      "visual": {},
+      "fixedPart": true
+    },
+    "lib:template:gantt-nav__create__modal__error": {
+      "id": "lib:template:gantt-nav__create__modal__error",
+      "definitionId": "lib:definition:type-FieldError",
+      "children": [],
+      "props": {
+        "children": "Could not add the task. Check the parent and the writable fields."
+      },
+      "visual": {},
+      "localizedProps": {
+        "children": {
+          "ko": "작업을 추가할 수 없습니다. 상위 작업과 쓰기 가능한 필드를 확인하세요."
+        }
+      },
+      "fixedPart": true
+    },
+    "lib:template:gantt-nav__create__modal__form": {
+      "id": "lib:template:gantt-nav__create__modal__form",
+      "definitionId": "lib:definition:type-Form",
+      "children": [
+        "lib:template:gantt-nav__create__modal__title",
+        "lib:template:gantt-nav__create__modal__parent",
+        "lib:template:gantt-nav__create__modal__color-label",
+        "lib:template:gantt-nav__create__modal__color",
+        "lib:template:gantt-nav__create__modal__error",
+        "lib:template:gantt-nav__create__modal__actions"
+      ],
+      "props": {},
+      "visual": {},
+      "fixedPart": true
+    },
+    "lib:template:gantt-nav__create__modal__heading": {
+      "id": "lib:template:gantt-nav__create__modal__heading",
+      "definitionId": "lib:definition:origin-component-heading",
+      "children": [],
+      "props": {
+        "slot": "title",
+        "children": "Add task"
+      },
+      "visual": {},
+      "localizedProps": {
+        "children": {
+          "ko": "작업 추가"
+        }
+      },
+      "fixedPart": true
+    },
+    "lib:template:gantt-nav__create__modal__parent": {
+      "id": "lib:template:gantt-nav__create__modal__parent",
+      "definitionId": "lib:definition:origin-component-select",
+      "children": [],
+      "props": {
+        "label": "Parent task"
+      },
+      "visual": {},
+      "localizedProps": {
+        "label": {
+          "ko": "상위 작업"
+        }
+      },
+      "fixedPart": true
+    },
+    "lib:template:gantt-nav__create__modal__save": {
+      "id": "lib:template:gantt-nav__create__modal__save",
+      "definitionId": "lib:definition:origin-component-button",
+      "children": [],
+      "props": {
+        "variant": "accent",
+        "type": "submit",
+        "label": "Add task"
+      },
+      "visual": {},
+      "localizedProps": {
+        "label": {
+          "ko": "작업 추가"
+        }
+      },
+      "fixedPart": true
+    },
+    "lib:template:gantt-nav__create__modal__swatch": {
+      "id": "lib:template:gantt-nav__create__modal__swatch",
+      "definitionId": "lib:definition:origin-component-colorswatch",
+      "children": [],
+      "props": {},
+      "visual": {},
+      "fixedPart": true
+    },
+    "lib:template:gantt-nav__create__modal__title": {
+      "id": "lib:template:gantt-nav__create__modal__title",
+      "definitionId": "lib:definition:origin-component-textfield",
+      "children": [],
+      "props": {
+        "placeholder": "",
+        "name": "title",
+        "isRequired": true,
+        "autoFocus": true,
+        "label": "Task"
+      },
+      "visual": {},
+      "localizedProps": {
+        "label": {
+          "ko": "작업"
+        }
+      },
+      "fixedPart": true
+    },
+    "lib:template:gantt-nav__minus": {
+      "id": "lib:template:gantt-nav__minus",
+      "definitionId": "lib:definition:origin-component-actionbutton",
+      "children": [],
+      "props": {
+        "slot": "zoomOut",
+        "icon": "minus",
+        "label": ""
+      },
+      "visual": {}
+    },
+    "lib:template:gantt-nav__next": {
+      "id": "lib:template:gantt-nav__next",
+      "definitionId": "lib:definition:origin-component-actionbutton",
+      "children": [],
+      "props": {
+        "slot": "next",
+        "icon": "chevron-right",
+        "label": "",
+        "isQuiet": true
+      },
+      "visual": {}
+    },
+    "lib:template:gantt-nav__period": {
+      "id": "lib:template:gantt-nav__period",
+      "definitionId": "lib:definition:type-CalendarHeading",
+      "children": [],
+      "props": {
+        "slot": "title"
+      },
+      "visual": {
+        "width": 128
+      },
+      "layout": {
+        "flexShrink": "0"
+      }
+    },
+    "lib:template:gantt-nav__period-header": {
+      "id": "lib:template:gantt-nav__period-header",
+      "definitionId": "lib:definition:type-CalendarHeader",
+      "children": ["lib:template:gantt-nav__period-month"],
+      "props": {},
+      "visual": {
+        "width": "fit-content"
+      },
+      "layout": {
+        "flexShrink": "0"
+      }
+    },
+    "lib:template:gantt-nav__period-month": {
+      "id": "lib:template:gantt-nav__period-month",
+      "definitionId": "lib:definition:type-CalendarMonth",
+      "children": [
+        "lib:template:gantt-nav__prev",
+        "lib:template:gantt-nav__period",
+        "lib:template:gantt-nav__next"
+      ],
+      "props": {},
+      "visual": {}
+    },
+    "lib:template:gantt-nav__plus": {
+      "id": "lib:template:gantt-nav__plus",
+      "definitionId": "lib:definition:origin-component-actionbutton",
+      "children": [],
+      "props": {
+        "slot": "zoomIn",
+        "icon": "plus",
+        "label": ""
+      },
+      "visual": {}
+    },
+    "lib:template:gantt-nav__prev": {
+      "id": "lib:template:gantt-nav__prev",
+      "definitionId": "lib:definition:origin-component-actionbutton",
+      "children": [],
+      "props": {
+        "slot": "previous",
+        "icon": "chevron-left",
+        "label": "",
+        "isQuiet": true
+      },
+      "visual": {}
+    },
+    "lib:template:gantt-nav__scale": {
+      "id": "lib:template:gantt-nav__scale",
+      "definitionId": "lib:definition:type-Select",
+      "children": [
+        "lib:template:gantt-nav__scale-button",
+        "lib:template:gantt-nav__scale-popover"
+      ],
+      "props": {
+        "slot": "scale",
+        "placeholder": "Time scale"
+      },
+      "visual": {
+        "width": "fit-content",
+        "minWidth": 90
+      },
+      "localizedProps": {
+        "placeholder": {
+          "ko": "척도"
+        }
+      }
+    },
+    "lib:template:gantt-nav__scale-button": {
+      "id": "lib:template:gantt-nav__scale-button",
+      "definitionId": "lib:definition:type-Button",
+      "children": [
+        "lib:template:gantt-nav__scale-value",
+        "lib:template:gantt-nav__scale-chevron"
+      ],
+      "props": {
+        "variant": "secondary"
+      },
+      "visual": {}
+    },
+    "lib:template:gantt-nav__scale-chevron": {
+      "id": "lib:template:gantt-nav__scale-chevron",
+      "definitionId": "lib:definition:type-Icon",
+      "children": [],
+      "props": {
+        "iconName": "chevron-down",
+        "size": "XS"
+      },
+      "visual": {}
+    },
+    "lib:template:gantt-nav__scale-day": {
+      "id": "lib:template:gantt-nav__scale-day",
+      "definitionId": "lib:definition:type-ListBoxItem",
+      "children": [],
+      "props": {
+        "id": "day",
+        "children": "Day"
+      },
+      "localizedProps": {
+        "children": {
+          "ko": "일"
+        }
+      },
+      "visual": {}
+    },
+    "lib:template:gantt-nav__scale-month": {
+      "id": "lib:template:gantt-nav__scale-month",
+      "definitionId": "lib:definition:type-ListBoxItem",
+      "children": [],
+      "props": {
+        "id": "month",
+        "children": "Month"
+      },
+      "localizedProps": {
+        "children": {
+          "ko": "월"
+        }
+      },
+      "visual": {}
+    },
+    "lib:template:gantt-nav__scale-popover": {
+      "id": "lib:template:gantt-nav__scale-popover",
+      "definitionId": "lib:definition:type-Popover",
+      "children": ["lib:template:gantt-nav__scales"],
+      "props": {},
+      "visual": {}
+    },
+    "lib:template:gantt-nav__scale-quarter": {
+      "id": "lib:template:gantt-nav__scale-quarter",
+      "definitionId": "lib:definition:type-ListBoxItem",
+      "children": [],
+      "props": {
+        "id": "quarter",
+        "children": "Quarter"
+      },
+      "localizedProps": {
+        "children": {
+          "ko": "분기"
+        }
+      },
+      "visual": {}
+    },
+    "lib:template:gantt-nav__scale-value": {
+      "id": "lib:template:gantt-nav__scale-value",
+      "definitionId": "lib:definition:type-SelectValue",
+      "children": [],
+      "props": {},
+      "visual": {}
+    },
+    "lib:template:gantt-nav__scale-week": {
+      "id": "lib:template:gantt-nav__scale-week",
+      "definitionId": "lib:definition:type-ListBoxItem",
+      "children": [],
+      "props": {
+        "id": "week",
+        "children": "Week"
+      },
+      "localizedProps": {
+        "children": {
+          "ko": "주"
+        }
+      },
+      "visual": {}
+    },
+    "lib:template:gantt-nav__scale-year": {
+      "id": "lib:template:gantt-nav__scale-year",
+      "definitionId": "lib:definition:type-ListBoxItem",
+      "children": [],
+      "props": {
+        "id": "year",
+        "children": "Year"
+      },
+      "localizedProps": {
+        "children": {
+          "ko": "년"
+        }
+      },
+      "visual": {}
+    },
+    "lib:template:gantt-nav__scales": {
+      "id": "lib:template:gantt-nav__scales",
+      "definitionId": "lib:definition:type-ListBox",
+      "children": [
+        "lib:template:gantt-nav__scale-day",
+        "lib:template:gantt-nav__scale-week",
+        "lib:template:gantt-nav__scale-month",
+        "lib:template:gantt-nav__scale-quarter",
+        "lib:template:gantt-nav__scale-year"
+      ],
+      "props": {},
+      "visual": {}
+    },
+    "lib:template:gantt-nav__today": {
+      "id": "lib:template:gantt-nav__today",
+      "definitionId": "lib:definition:origin-component-actionbutton",
+      "children": [],
+      "props": {
+        "slot": "today",
+        "icon": "",
+        "label": "Today"
+      },
+      "visual": {},
+      "localizedProps": {
+        "label": {
+          "ko": "오늘"
+        }
+      }
+    },
+    "lib:template:gantt-task-editor": {
+      "id": "lib:template:gantt-task-editor",
+      "definitionId": "lib:definition:type-Modal",
+      "children": ["lib:template:gantt-task-editor__dialog"],
+      "props": {
+        "isDismissable": true
+      },
+      "visual": {}
+    },
+    "lib:template:gantt-task-editor__actions": {
+      "id": "lib:template:gantt-task-editor__actions",
+      "definitionId": "lib:definition:origin-component-buttongroup",
+      "children": [
+        "lib:template:gantt-task-editor__delete",
+        "lib:template:gantt-task-editor__close",
+        "lib:template:gantt-task-editor__save"
+      ],
+      "props": {},
+      "visual": {},
+      "fixedPart": true,
+      "slotFills": [
+        {
+          "templatePath": ["lib:template:component-buttongroup"],
+          "childIds": [
+            "lib:template:gantt-task-editor__delete",
+            "lib:template:gantt-task-editor__close",
+            "lib:template:gantt-task-editor__save"
+          ]
+        }
+      ]
+    },
+    "lib:template:gantt-task-editor__add-end": {
+      "id": "lib:template:gantt-task-editor__add-end",
+      "definitionId": "lib:definition:origin-component-button",
+      "children": [],
+      "props": {
+        "label": "Add end date"
+      },
+      "visual": {},
+      "localizedProps": {
+        "label": {
+          "ko": "종료일 추가"
+        }
+      },
+      "fixedPart": true
+    },
+    "lib:template:gantt-task-editor__choice": {
+      "id": "lib:template:gantt-task-editor__choice",
+      "definitionId": "lib:definition:type-ListBoxItem",
+      "children": ["lib:template:gantt-task-editor__swatch"],
+      "props": {},
+      "visual": {
+        "paddingY": 4
+      },
+      "fixedPart": true
+    },
+    "lib:template:gantt-task-editor__close": {
+      "id": "lib:template:gantt-task-editor__close",
+      "definitionId": "lib:definition:origin-component-button",
+      "children": [],
+      "props": {
+        "variant": "secondary",
+        "label": "Close"
+      },
+      "visual": {},
+      "localizedProps": {
+        "label": {
+          "ko": "닫기"
+        }
+      },
+      "fixedPart": true
+    },
+    "lib:template:gantt-task-editor__color": {
+      "id": "lib:template:gantt-task-editor__color",
+      "definitionId": "lib:definition:type-ListBox",
+      "children": ["lib:template:gantt-task-editor__choice"],
+      "props": {
+        "selectionMode": "single"
+      },
+      "visual": {},
+      "fixedPart": true,
+      "layout": {
+        "display": "grid",
+        "gridTemplateColumns": "repeat(5, minmax(0, 1fr))",
+        "rowGap": "4px",
+        "columnGap": "4px"
+      }
+    },
+    "lib:template:gantt-task-editor__color-label": {
+      "id": "lib:template:gantt-task-editor__color-label",
+      "definitionId": "lib:definition:text",
+      "children": [],
+      "props": {
+        "children": "Color"
+      },
+      "visual": {},
+      "localizedProps": {
+        "children": {
+          "ko": "색상"
+        }
+      },
+      "fixedPart": true
+    },
+    "lib:template:gantt-task-editor__date": {
+      "id": "lib:template:gantt-task-editor__date",
+      "definitionId": "lib:definition:origin-component-datefield",
+      "children": [],
+      "props": {
+        "isRequired": true,
+        "label": "Date"
+      },
+      "visual": {},
+      "localizedProps": {
+        "label": {
+          "ko": "날짜"
+        }
+      },
+      "fixedPart": true
+    },
+    "lib:template:gantt-task-editor__delete": {
+      "id": "lib:template:gantt-task-editor__delete",
+      "definitionId": "lib:definition:origin-component-button",
+      "children": [],
+      "props": {
+        "variant": "negative",
+        "label": "Delete schedule"
+      },
+      "visual": {},
+      "localizedProps": {
+        "label": {
+          "ko": "일정 삭제"
+        }
+      },
+      "fixedPart": true
+    },
+    "lib:template:gantt-task-editor__dialog": {
+      "id": "lib:template:gantt-task-editor__dialog",
+      "definitionId": "lib:definition:type-Dialog",
+      "children": [
+        "lib:template:gantt-task-editor__heading",
+        "lib:template:gantt-task-editor__form"
+      ],
+      "props": {},
+      "visual": {},
+      "fixedPart": true
+    },
+    "lib:template:gantt-task-editor__error": {
+      "id": "lib:template:gantt-task-editor__error",
+      "definitionId": "lib:definition:type-FieldError",
+      "children": [],
+      "props": {
+        "children": "Could not save the task. Check the period and the writable fields."
+      },
+      "visual": {},
+      "localizedProps": {
+        "children": {
+          "ko": "작업을 저장할 수 없습니다. 기간과 필드의 편집 권한을 확인하세요."
+        }
+      },
+      "fixedPart": true
+    },
+    "lib:template:gantt-task-editor__form": {
+      "id": "lib:template:gantt-task-editor__form",
+      "definitionId": "lib:definition:type-Form",
+      "children": [
+        "lib:template:gantt-task-editor__title",
+        "lib:template:gantt-task-editor__date",
+        "lib:template:gantt-task-editor__period",
+        "lib:template:gantt-task-editor__add-end",
+        "lib:template:gantt-task-editor__remove-end",
+        "lib:template:gantt-task-editor__resource",
+        "lib:template:gantt-task-editor__color-label",
+        "lib:template:gantt-task-editor__color",
+        "lib:template:gantt-task-editor__progress",
+        "lib:template:gantt-task-editor__error",
+        "lib:template:gantt-task-editor__actions"
+      ],
+      "props": {},
+      "visual": {},
+      "fixedPart": true
+    },
+    "lib:template:gantt-task-editor__heading": {
+      "id": "lib:template:gantt-task-editor__heading",
+      "definitionId": "lib:definition:origin-component-heading",
+      "children": [],
+      "props": {
+        "slot": "title",
+        "children": "Edit task"
+      },
+      "visual": {},
+      "localizedProps": {
+        "children": {
+          "ko": "작업 편집"
+        }
+      },
+      "fixedPart": true
+    },
+    "lib:template:gantt-task-editor__period": {
+      "id": "lib:template:gantt-task-editor__period",
+      "definitionId": "lib:definition:origin-component-daterangepicker",
+      "children": [],
+      "props": {
+        "isRequired": true,
+        "label": "Task period"
+      },
+      "visual": {},
+      "localizedProps": {
+        "label": {
+          "ko": "작업 기간"
+        }
+      },
+      "fixedPart": true
+    },
+    "lib:template:gantt-task-editor__progress": {
+      "id": "lib:template:gantt-task-editor__progress",
+      "definitionId": "lib:definition:origin-component-numberfield",
+      "children": [],
+      "props": {
+        "hideStepper": true,
+        "minValue": 0,
+        "maxValue": 100,
+        "label": "Progress (%)"
+      },
+      "visual": {},
+      "localizedProps": {
+        "label": {
+          "ko": "진행률 (%)"
+        }
+      },
+      "fixedPart": true,
+      "descendantPatches": [
+        {
+          "templatePath": [
+            "lib:template:component-numberfield",
+            "lib:template:component-numberfield__2"
+          ],
+          "props": {
+            "role": "presentation"
+          }
+        }
+      ]
+    },
+    "lib:template:gantt-task-editor__remove-end": {
+      "id": "lib:template:gantt-task-editor__remove-end",
+      "definitionId": "lib:definition:origin-component-button",
+      "children": [],
+      "props": {
+        "label": "Remove end date"
+      },
+      "visual": {},
+      "localizedProps": {
+        "label": {
+          "ko": "종료일 제거"
+        }
+      },
+      "fixedPart": true
+    },
+    "lib:template:gantt-task-editor__resource": {
+      "id": "lib:template:gantt-task-editor__resource",
+      "definitionId": "lib:definition:origin-component-select",
+      "children": [],
+      "props": {
+        "label": "Resource"
+      },
+      "visual": {},
+      "localizedProps": {
+        "label": {
+          "ko": "리소스"
+        }
+      },
+      "fixedPart": true
+    },
+    "lib:template:gantt-task-editor__save": {
+      "id": "lib:template:gantt-task-editor__save",
+      "definitionId": "lib:definition:origin-component-button",
+      "children": [],
+      "props": {
+        "variant": "accent",
+        "type": "submit",
+        "label": "Save"
+      },
+      "visual": {},
+      "localizedProps": {
+        "label": {
+          "ko": "저장"
+        }
+      },
+      "fixedPart": true
+    },
+    "lib:template:gantt-task-editor__swatch": {
+      "id": "lib:template:gantt-task-editor__swatch",
+      "definitionId": "lib:definition:origin-component-colorswatch",
+      "children": [],
+      "props": {},
+      "visual": {},
+      "fixedPart": true
+    },
+    "lib:template:gantt-task-editor__title": {
+      "id": "lib:template:gantt-task-editor__title",
+      "definitionId": "lib:definition:origin-component-textfield",
+      "children": [],
+      "props": {
+        "placeholder": "",
+        "label": "Task"
+      },
+      "visual": {},
+      "localizedProps": {
+        "label": {
+          "ko": "작업"
+        }
+      },
+      "fixedPart": true
+    }
+  },
+  "ganttPeriods": {
+    "day|0|2026-01-01": {
+      "start": "2026-01-01",
+      "end": "2026-01-02",
+      "previous": "2025-12-31",
+      "next": "2026-01-02"
+    },
+    "day|0|2026-01-31": {
+      "start": "2026-01-31",
+      "end": "2026-02-01",
+      "previous": "2026-01-30",
+      "next": "2026-02-01"
+    },
+    "day|0|2026-12-31": {
+      "start": "2026-12-31",
+      "end": "2027-01-01",
+      "previous": "2026-12-30",
+      "next": "2027-01-01"
+    },
+    "day|0|2024-02-29": {
+      "start": "2024-02-29",
+      "end": "2024-03-01",
+      "previous": "2024-02-28",
+      "next": "2024-03-01"
+    },
+    "day|0|2026-04-30": {
+      "start": "2026-04-30",
+      "end": "2026-05-01",
+      "previous": "2026-04-29",
+      "next": "2026-05-01"
+    },
+    "day|0|2026-03-31": {
+      "start": "2026-03-31",
+      "end": "2026-04-01",
+      "previous": "2026-03-30",
+      "next": "2026-04-01"
+    },
+    "day|1|2026-01-01": {
+      "start": "2026-01-01",
+      "end": "2026-01-02",
+      "previous": "2025-12-31",
+      "next": "2026-01-02"
+    },
+    "day|1|2026-01-31": {
+      "start": "2026-01-31",
+      "end": "2026-02-01",
+      "previous": "2026-01-30",
+      "next": "2026-02-01"
+    },
+    "day|1|2026-12-31": {
+      "start": "2026-12-31",
+      "end": "2027-01-01",
+      "previous": "2026-12-30",
+      "next": "2027-01-01"
+    },
+    "day|1|2024-02-29": {
+      "start": "2024-02-29",
+      "end": "2024-03-01",
+      "previous": "2024-02-28",
+      "next": "2024-03-01"
+    },
+    "day|1|2026-04-30": {
+      "start": "2026-04-30",
+      "end": "2026-05-01",
+      "previous": "2026-04-29",
+      "next": "2026-05-01"
+    },
+    "day|1|2026-03-31": {
+      "start": "2026-03-31",
+      "end": "2026-04-01",
+      "previous": "2026-03-30",
+      "next": "2026-04-01"
+    },
+    "week|0|2026-01-01": {
+      "start": "2025-12-28",
+      "end": "2026-01-04",
+      "previous": "2025-12-25",
+      "next": "2026-01-08"
+    },
+    "week|0|2026-01-31": {
+      "start": "2026-01-25",
+      "end": "2026-02-01",
+      "previous": "2026-01-24",
+      "next": "2026-02-07"
+    },
+    "week|0|2026-12-31": {
+      "start": "2026-12-27",
+      "end": "2027-01-03",
+      "previous": "2026-12-24",
+      "next": "2027-01-07"
+    },
+    "week|0|2024-02-29": {
+      "start": "2024-02-25",
+      "end": "2024-03-03",
+      "previous": "2024-02-22",
+      "next": "2024-03-07"
+    },
+    "week|0|2026-04-30": {
+      "start": "2026-04-26",
+      "end": "2026-05-03",
+      "previous": "2026-04-23",
+      "next": "2026-05-07"
+    },
+    "week|0|2026-03-31": {
+      "start": "2026-03-29",
+      "end": "2026-04-05",
+      "previous": "2026-03-24",
+      "next": "2026-04-07"
+    },
+    "week|1|2026-01-01": {
+      "start": "2025-12-29",
+      "end": "2026-01-05",
+      "previous": "2025-12-25",
+      "next": "2026-01-08"
+    },
+    "week|1|2026-01-31": {
+      "start": "2026-01-26",
+      "end": "2026-02-02",
+      "previous": "2026-01-24",
+      "next": "2026-02-07"
+    },
+    "week|1|2026-12-31": {
+      "start": "2026-12-28",
+      "end": "2027-01-04",
+      "previous": "2026-12-24",
+      "next": "2027-01-07"
+    },
+    "week|1|2024-02-29": {
+      "start": "2024-02-26",
+      "end": "2024-03-04",
+      "previous": "2024-02-22",
+      "next": "2024-03-07"
+    },
+    "week|1|2026-04-30": {
+      "start": "2026-04-27",
+      "end": "2026-05-04",
+      "previous": "2026-04-23",
+      "next": "2026-05-07"
+    },
+    "week|1|2026-03-31": {
+      "start": "2026-03-30",
+      "end": "2026-04-06",
+      "previous": "2026-03-24",
+      "next": "2026-04-07"
+    },
+    "month|0|2026-01-01": {
+      "start": "2026-01-01",
+      "end": "2026-02-01",
+      "previous": "2025-12-01",
+      "next": "2026-02-01"
+    },
+    "month|0|2026-01-31": {
+      "start": "2026-01-01",
+      "end": "2026-02-01",
+      "previous": "2025-12-31",
+      "next": "2026-02-28"
+    },
+    "month|0|2026-12-31": {
+      "start": "2026-12-01",
+      "end": "2027-01-01",
+      "previous": "2026-11-30",
+      "next": "2027-01-31"
+    },
+    "month|0|2024-02-29": {
+      "start": "2024-02-01",
+      "end": "2024-03-01",
+      "previous": "2024-01-29",
+      "next": "2024-03-29"
+    },
+    "month|0|2026-04-30": {
+      "start": "2026-04-01",
+      "end": "2026-05-01",
+      "previous": "2026-03-30",
+      "next": "2026-05-30"
+    },
+    "month|0|2026-03-31": {
+      "start": "2026-03-01",
+      "end": "2026-04-01",
+      "previous": "2026-02-28",
+      "next": "2026-04-30"
+    },
+    "month|1|2026-01-01": {
+      "start": "2026-01-01",
+      "end": "2026-02-01",
+      "previous": "2025-12-01",
+      "next": "2026-02-01"
+    },
+    "month|1|2026-01-31": {
+      "start": "2026-01-01",
+      "end": "2026-02-01",
+      "previous": "2025-12-31",
+      "next": "2026-02-28"
+    },
+    "month|1|2026-12-31": {
+      "start": "2026-12-01",
+      "end": "2027-01-01",
+      "previous": "2026-11-30",
+      "next": "2027-01-31"
+    },
+    "month|1|2024-02-29": {
+      "start": "2024-02-01",
+      "end": "2024-03-01",
+      "previous": "2024-01-29",
+      "next": "2024-03-29"
+    },
+    "month|1|2026-04-30": {
+      "start": "2026-04-01",
+      "end": "2026-05-01",
+      "previous": "2026-03-30",
+      "next": "2026-05-30"
+    },
+    "month|1|2026-03-31": {
+      "start": "2026-03-01",
+      "end": "2026-04-01",
+      "previous": "2026-02-28",
+      "next": "2026-04-30"
+    },
+    "quarter|0|2026-01-01": {
+      "start": "2026-01-01",
+      "end": "2026-04-01",
+      "previous": "2025-10-01",
+      "next": "2026-04-01"
+    },
+    "quarter|0|2026-01-31": {
+      "start": "2026-01-01",
+      "end": "2026-04-01",
+      "previous": "2025-10-31",
+      "next": "2026-04-30"
+    },
+    "quarter|0|2026-12-31": {
+      "start": "2026-10-01",
+      "end": "2027-01-01",
+      "previous": "2026-09-30",
+      "next": "2027-03-31"
+    },
+    "quarter|0|2024-02-29": {
+      "start": "2024-01-01",
+      "end": "2024-04-01",
+      "previous": "2023-11-29",
+      "next": "2024-05-29"
+    },
+    "quarter|0|2026-04-30": {
+      "start": "2026-04-01",
+      "end": "2026-07-01",
+      "previous": "2026-01-30",
+      "next": "2026-07-30"
+    },
+    "quarter|0|2026-03-31": {
+      "start": "2026-01-01",
+      "end": "2026-04-01",
+      "previous": "2025-12-31",
+      "next": "2026-06-30"
+    },
+    "quarter|1|2026-01-01": {
+      "start": "2026-01-01",
+      "end": "2026-04-01",
+      "previous": "2025-10-01",
+      "next": "2026-04-01"
+    },
+    "quarter|1|2026-01-31": {
+      "start": "2026-01-01",
+      "end": "2026-04-01",
+      "previous": "2025-10-31",
+      "next": "2026-04-30"
+    },
+    "quarter|1|2026-12-31": {
+      "start": "2026-10-01",
+      "end": "2027-01-01",
+      "previous": "2026-09-30",
+      "next": "2027-03-31"
+    },
+    "quarter|1|2024-02-29": {
+      "start": "2024-01-01",
+      "end": "2024-04-01",
+      "previous": "2023-11-29",
+      "next": "2024-05-29"
+    },
+    "quarter|1|2026-04-30": {
+      "start": "2026-04-01",
+      "end": "2026-07-01",
+      "previous": "2026-01-30",
+      "next": "2026-07-30"
+    },
+    "quarter|1|2026-03-31": {
+      "start": "2026-01-01",
+      "end": "2026-04-01",
+      "previous": "2025-12-31",
+      "next": "2026-06-30"
+    },
+    "year|0|2026-01-01": {
+      "start": "2026-01-01",
+      "end": "2027-01-01",
+      "previous": "2025-01-01",
+      "next": "2027-01-01"
+    },
+    "year|0|2026-01-31": {
+      "start": "2026-01-01",
+      "end": "2027-01-01",
+      "previous": "2025-01-31",
+      "next": "2027-01-31"
+    },
+    "year|0|2026-12-31": {
+      "start": "2026-01-01",
+      "end": "2027-01-01",
+      "previous": "2025-12-31",
+      "next": "2027-12-31"
+    },
+    "year|0|2024-02-29": {
+      "start": "2024-01-01",
+      "end": "2025-01-01",
+      "previous": "2023-02-28",
+      "next": "2025-02-28"
+    },
+    "year|0|2026-04-30": {
+      "start": "2026-01-01",
+      "end": "2027-01-01",
+      "previous": "2025-04-30",
+      "next": "2027-04-30"
+    },
+    "year|0|2026-03-31": {
+      "start": "2026-01-01",
+      "end": "2027-01-01",
+      "previous": "2025-03-31",
+      "next": "2027-03-31"
+    },
+    "year|1|2026-01-01": {
+      "start": "2026-01-01",
+      "end": "2027-01-01",
+      "previous": "2025-01-01",
+      "next": "2027-01-01"
+    },
+    "year|1|2026-01-31": {
+      "start": "2026-01-01",
+      "end": "2027-01-01",
+      "previous": "2025-01-31",
+      "next": "2027-01-31"
+    },
+    "year|1|2026-12-31": {
+      "start": "2026-01-01",
+      "end": "2027-01-01",
+      "previous": "2025-12-31",
+      "next": "2027-12-31"
+    },
+    "year|1|2024-02-29": {
+      "start": "2024-01-01",
+      "end": "2025-01-01",
+      "previous": "2023-02-28",
+      "next": "2025-02-28"
+    },
+    "year|1|2026-04-30": {
+      "start": "2026-01-01",
+      "end": "2027-01-01",
+      "previous": "2025-04-30",
+      "next": "2027-04-30"
+    },
+    "year|1|2026-03-31": {
+      "start": "2026-01-01",
+      "end": "2027-01-01",
+      "previous": "2025-03-31",
+      "next": "2027-03-31"
+    }
+  },
+  "ganttTitles": {
+    "day|en-US|2026-01-01": "January 2026",
+    "day|en-US|2026-01-31": "January 2026",
+    "day|en-US|2026-12-31": "December 2026",
+    "day|en-US|2024-02-29": "February 2024",
+    "day|en-US|2026-04-30": "April 2026",
+    "day|en-US|2026-03-31": "March 2026",
+    "day|ko-KR|2026-01-01": "2026년 1월",
+    "day|ko-KR|2026-01-31": "2026년 1월",
+    "day|ko-KR|2026-12-31": "2026년 12월",
+    "day|ko-KR|2024-02-29": "2024년 2월",
+    "day|ko-KR|2026-04-30": "2026년 4월",
+    "day|ko-KR|2026-03-31": "2026년 3월",
+    "week|en-US|2026-01-01": "December 2025",
+    "week|en-US|2026-01-31": "January 2026",
+    "week|en-US|2026-12-31": "December 2026",
+    "week|en-US|2024-02-29": "February 2024",
+    "week|en-US|2026-04-30": "April 2026",
+    "week|en-US|2026-03-31": "April 2026",
+    "week|ko-KR|2026-01-01": "2025년 12월",
+    "week|ko-KR|2026-01-31": "2026년 1월",
+    "week|ko-KR|2026-12-31": "2026년 12월",
+    "week|ko-KR|2024-02-29": "2024년 2월",
+    "week|ko-KR|2026-04-30": "2026년 4월",
+    "week|ko-KR|2026-03-31": "2026년 4월",
+    "month|en-US|2026-01-01": "January 2026",
+    "month|en-US|2026-01-31": "January 2026",
+    "month|en-US|2026-12-31": "December 2026",
+    "month|en-US|2024-02-29": "February 2024",
+    "month|en-US|2026-04-30": "April 2026",
+    "month|en-US|2026-03-31": "March 2026",
+    "month|ko-KR|2026-01-01": "2026년 1월",
+    "month|ko-KR|2026-01-31": "2026년 1월",
+    "month|ko-KR|2026-12-31": "2026년 12월",
+    "month|ko-KR|2024-02-29": "2024년 2월",
+    "month|ko-KR|2026-04-30": "2026년 4월",
+    "month|ko-KR|2026-03-31": "2026년 3월",
+    "quarter|en-US|2026-01-01": "February 2026",
+    "quarter|en-US|2026-01-31": "February 2026",
+    "quarter|en-US|2026-12-31": "November 2026",
+    "quarter|en-US|2024-02-29": "February 2024",
+    "quarter|en-US|2026-04-30": "May 2026",
+    "quarter|en-US|2026-03-31": "February 2026",
+    "quarter|ko-KR|2026-01-01": "2026년 2월",
+    "quarter|ko-KR|2026-01-31": "2026년 2월",
+    "quarter|ko-KR|2026-12-31": "2026년 11월",
+    "quarter|ko-KR|2024-02-29": "2024년 2월",
+    "quarter|ko-KR|2026-04-30": "2026년 5월",
+    "quarter|ko-KR|2026-03-31": "2026년 2월",
+    "year|en-US|2026-01-01": "July 2026",
+    "year|en-US|2026-01-31": "July 2026",
+    "year|en-US|2026-12-31": "July 2026",
+    "year|en-US|2024-02-29": "July 2024",
+    "year|en-US|2026-04-30": "July 2026",
+    "year|en-US|2026-03-31": "July 2026",
+    "year|ko-KR|2026-01-01": "2026년 7월",
+    "year|ko-KR|2026-01-31": "2026년 7월",
+    "year|ko-KR|2026-12-31": "2026년 7월",
+    "year|ko-KR|2024-02-29": "2024년 7월",
+    "year|ko-KR|2026-04-30": "2026년 7월",
+    "year|ko-KR|2026-03-31": "2026년 7월"
+  },
+  "eventCalendarPeriods": {
+    "month|sun|2026-01-01": {
+      "window": {
+        "from": "2025-12-28",
+        "until": "2026-02-01"
+      },
+      "previous": "2025-12-01",
+      "next": "2026-02-01",
+      "title": "January 2026",
+      "titleKo": "2026년 1월"
+    },
+    "month|sun|2026-01-31": {
+      "window": {
+        "from": "2025-12-28",
+        "until": "2026-02-01"
+      },
+      "previous": "2025-12-01",
+      "next": "2026-02-01",
+      "title": "January 2026",
+      "titleKo": "2026년 1월"
+    },
+    "month|sun|2026-12-31": {
+      "window": {
+        "from": "2026-11-29",
+        "until": "2027-01-03"
+      },
+      "previous": "2026-11-01",
+      "next": "2027-01-01",
+      "title": "December 2026",
+      "titleKo": "2026년 12월"
+    },
+    "month|sun|2024-02-29": {
+      "window": {
+        "from": "2024-01-28",
+        "until": "2024-03-03"
+      },
+      "previous": "2024-01-01",
+      "next": "2024-03-01",
+      "title": "February 2024",
+      "titleKo": "2024년 2월"
+    },
+    "month|sun|2026-04-30": {
+      "window": {
+        "from": "2026-03-29",
+        "until": "2026-05-03"
+      },
+      "previous": "2026-03-01",
+      "next": "2026-05-01",
+      "title": "April 2026",
+      "titleKo": "2026년 4월"
+    },
+    "month|sun|2026-03-31": {
+      "window": {
+        "from": "2026-03-01",
+        "until": "2026-04-05"
+      },
+      "previous": "2026-02-01",
+      "next": "2026-04-01",
+      "title": "March 2026",
+      "titleKo": "2026년 3월"
+    },
+    "month|mon|2026-01-01": {
+      "window": {
+        "from": "2025-12-29",
+        "until": "2026-02-02"
+      },
+      "previous": "2025-12-01",
+      "next": "2026-02-01",
+      "title": "January 2026",
+      "titleKo": "2026년 1월"
+    },
+    "month|mon|2026-01-31": {
+      "window": {
+        "from": "2025-12-29",
+        "until": "2026-02-02"
+      },
+      "previous": "2025-12-01",
+      "next": "2026-02-01",
+      "title": "January 2026",
+      "titleKo": "2026년 1월"
+    },
+    "month|mon|2026-12-31": {
+      "window": {
+        "from": "2026-11-30",
+        "until": "2027-01-04"
+      },
+      "previous": "2026-11-01",
+      "next": "2027-01-01",
+      "title": "December 2026",
+      "titleKo": "2026년 12월"
+    },
+    "month|mon|2024-02-29": {
+      "window": {
+        "from": "2024-01-29",
+        "until": "2024-03-04"
+      },
+      "previous": "2024-01-01",
+      "next": "2024-03-01",
+      "title": "February 2024",
+      "titleKo": "2024년 2월"
+    },
+    "month|mon|2026-04-30": {
+      "window": {
+        "from": "2026-03-30",
+        "until": "2026-05-04"
+      },
+      "previous": "2026-03-01",
+      "next": "2026-05-01",
+      "title": "April 2026",
+      "titleKo": "2026년 4월"
+    },
+    "month|mon|2026-03-31": {
+      "window": {
+        "from": "2026-02-23",
+        "until": "2026-04-06"
+      },
+      "previous": "2026-02-01",
+      "next": "2026-04-01",
+      "title": "March 2026",
+      "titleKo": "2026년 3월"
+    },
+    "week|sun|2026-01-01": {
+      "window": {
+        "from": "2025-12-28",
+        "until": "2026-01-04"
+      },
+      "previous": "2025-12-25",
+      "next": "2026-01-08",
+      "title": "Dec 28, 2025 – Jan 3, 2026",
+      "titleKo": "2025. 12. 28. ~ 2026. 1. 3."
+    },
+    "week|sun|2026-01-31": {
+      "window": {
+        "from": "2026-01-25",
+        "until": "2026-02-01"
+      },
+      "previous": "2026-01-24",
+      "next": "2026-02-07",
+      "title": "Jan 25 – 31, 2026",
+      "titleKo": "2026. 1. 25. ~ 2026. 1. 31."
+    },
+    "week|sun|2026-12-31": {
+      "window": {
+        "from": "2026-12-27",
+        "until": "2027-01-03"
+      },
+      "previous": "2026-12-24",
+      "next": "2027-01-07",
+      "title": "Dec 27, 2026 – Jan 2, 2027",
+      "titleKo": "2026. 12. 27. ~ 2027. 1. 2."
+    },
+    "week|sun|2024-02-29": {
+      "window": {
+        "from": "2024-02-25",
+        "until": "2024-03-03"
+      },
+      "previous": "2024-02-22",
+      "next": "2024-03-07",
+      "title": "Feb 25 – Mar 2, 2024",
+      "titleKo": "2024. 2. 25. ~ 2024. 3. 2."
+    },
+    "week|sun|2026-04-30": {
+      "window": {
+        "from": "2026-04-26",
+        "until": "2026-05-03"
+      },
+      "previous": "2026-04-23",
+      "next": "2026-05-07",
+      "title": "Apr 26 – May 2, 2026",
+      "titleKo": "2026. 4. 26. ~ 2026. 5. 2."
+    },
+    "week|sun|2026-03-31": {
+      "window": {
+        "from": "2026-03-29",
+        "until": "2026-04-05"
+      },
+      "previous": "2026-03-24",
+      "next": "2026-04-07",
+      "title": "Mar 29 – Apr 4, 2026",
+      "titleKo": "2026. 3. 29. ~ 2026. 4. 4."
+    },
+    "week|mon|2026-01-01": {
+      "window": {
+        "from": "2025-12-29",
+        "until": "2026-01-05"
+      },
+      "previous": "2025-12-25",
+      "next": "2026-01-08",
+      "title": "Dec 29, 2025 – Jan 4, 2026",
+      "titleKo": "2025. 12. 29. ~ 2026. 1. 4."
+    },
+    "week|mon|2026-01-31": {
+      "window": {
+        "from": "2026-01-26",
+        "until": "2026-02-02"
+      },
+      "previous": "2026-01-24",
+      "next": "2026-02-07",
+      "title": "Jan 26 – Feb 1, 2026",
+      "titleKo": "2026. 1. 26. ~ 2026. 2. 1."
+    },
+    "week|mon|2026-12-31": {
+      "window": {
+        "from": "2026-12-28",
+        "until": "2027-01-04"
+      },
+      "previous": "2026-12-24",
+      "next": "2027-01-07",
+      "title": "Dec 28, 2026 – Jan 3, 2027",
+      "titleKo": "2026. 12. 28. ~ 2027. 1. 3."
+    },
+    "week|mon|2024-02-29": {
+      "window": {
+        "from": "2024-02-26",
+        "until": "2024-03-04"
+      },
+      "previous": "2024-02-22",
+      "next": "2024-03-07",
+      "title": "Feb 26 – Mar 3, 2024",
+      "titleKo": "2024. 2. 26. ~ 2024. 3. 3."
+    },
+    "week|mon|2026-04-30": {
+      "window": {
+        "from": "2026-04-27",
+        "until": "2026-05-04"
+      },
+      "previous": "2026-04-23",
+      "next": "2026-05-07",
+      "title": "Apr 27 – May 3, 2026",
+      "titleKo": "2026. 4. 27. ~ 2026. 5. 3."
+    },
+    "week|mon|2026-03-31": {
+      "window": {
+        "from": "2026-03-30",
+        "until": "2026-04-06"
+      },
+      "previous": "2026-03-24",
+      "next": "2026-04-07",
+      "title": "Mar 30 – Apr 5, 2026",
+      "titleKo": "2026. 3. 30. ~ 2026. 4. 5."
+    },
+    "day|sun|2026-01-01": {
+      "window": {
+        "from": "2026-01-01",
+        "until": "2026-01-02"
+      },
+      "previous": "2025-12-31",
+      "next": "2026-01-02",
+      "title": "Jan 1, 2026",
+      "titleKo": "2026. 1. 1."
+    },
+    "day|sun|2026-01-31": {
+      "window": {
+        "from": "2026-01-31",
+        "until": "2026-02-01"
+      },
+      "previous": "2026-01-30",
+      "next": "2026-02-01",
+      "title": "Jan 31, 2026",
+      "titleKo": "2026. 1. 31."
+    },
+    "day|sun|2026-12-31": {
+      "window": {
+        "from": "2026-12-31",
+        "until": "2027-01-01"
+      },
+      "previous": "2026-12-30",
+      "next": "2027-01-01",
+      "title": "Dec 31, 2026",
+      "titleKo": "2026. 12. 31."
+    },
+    "day|sun|2024-02-29": {
+      "window": {
+        "from": "2024-02-29",
+        "until": "2024-03-01"
+      },
+      "previous": "2024-02-28",
+      "next": "2024-03-01",
+      "title": "Feb 29, 2024",
+      "titleKo": "2024. 2. 29."
+    },
+    "day|sun|2026-04-30": {
+      "window": {
+        "from": "2026-04-30",
+        "until": "2026-05-01"
+      },
+      "previous": "2026-04-29",
+      "next": "2026-05-01",
+      "title": "Apr 30, 2026",
+      "titleKo": "2026. 4. 30."
+    },
+    "day|sun|2026-03-31": {
+      "window": {
+        "from": "2026-03-31",
+        "until": "2026-04-01"
+      },
+      "previous": "2026-03-30",
+      "next": "2026-04-01",
+      "title": "Mar 31, 2026",
+      "titleKo": "2026. 3. 31."
+    },
+    "day|mon|2026-01-01": {
+      "window": {
+        "from": "2026-01-01",
+        "until": "2026-01-02"
+      },
+      "previous": "2025-12-31",
+      "next": "2026-01-02",
+      "title": "Jan 1, 2026",
+      "titleKo": "2026. 1. 1."
+    },
+    "day|mon|2026-01-31": {
+      "window": {
+        "from": "2026-01-31",
+        "until": "2026-02-01"
+      },
+      "previous": "2026-01-30",
+      "next": "2026-02-01",
+      "title": "Jan 31, 2026",
+      "titleKo": "2026. 1. 31."
+    },
+    "day|mon|2026-12-31": {
+      "window": {
+        "from": "2026-12-31",
+        "until": "2027-01-01"
+      },
+      "previous": "2026-12-30",
+      "next": "2027-01-01",
+      "title": "Dec 31, 2026",
+      "titleKo": "2026. 12. 31."
+    },
+    "day|mon|2024-02-29": {
+      "window": {
+        "from": "2024-02-29",
+        "until": "2024-03-01"
+      },
+      "previous": "2024-02-28",
+      "next": "2024-03-01",
+      "title": "Feb 29, 2024",
+      "titleKo": "2024. 2. 29."
+    },
+    "day|mon|2026-04-30": {
+      "window": {
+        "from": "2026-04-30",
+        "until": "2026-05-01"
+      },
+      "previous": "2026-04-29",
+      "next": "2026-05-01",
+      "title": "Apr 30, 2026",
+      "titleKo": "2026. 4. 30."
+    },
+    "day|mon|2026-03-31": {
+      "window": {
+        "from": "2026-03-31",
+        "until": "2026-04-01"
+      },
+      "previous": "2026-03-30",
+      "next": "2026-04-01",
+      "title": "Mar 31, 2026",
+      "titleKo": "2026. 3. 31."
+    },
+    "days|sun|2026-01-01": {
+      "window": {
+        "from": "2026-01-01",
+        "until": "2026-01-04"
+      },
+      "previous": "2025-12-29",
+      "next": "2026-01-04",
+      "title": "Jan 1 – 3, 2026",
+      "titleKo": "2026. 1. 1. ~ 2026. 1. 3."
+    },
+    "days|sun|2026-01-31": {
+      "window": {
+        "from": "2026-01-31",
+        "until": "2026-02-03"
+      },
+      "previous": "2026-01-28",
+      "next": "2026-02-03",
+      "title": "Jan 31 – Feb 2, 2026",
+      "titleKo": "2026. 1. 31. ~ 2026. 2. 2."
+    },
+    "days|sun|2026-12-31": {
+      "window": {
+        "from": "2026-12-31",
+        "until": "2027-01-03"
+      },
+      "previous": "2026-12-28",
+      "next": "2027-01-03",
+      "title": "Dec 31, 2026 – Jan 2, 2027",
+      "titleKo": "2026. 12. 31. ~ 2027. 1. 2."
+    },
+    "days|sun|2024-02-29": {
+      "window": {
+        "from": "2024-02-29",
+        "until": "2024-03-03"
+      },
+      "previous": "2024-02-26",
+      "next": "2024-03-03",
+      "title": "Feb 29 – Mar 2, 2024",
+      "titleKo": "2024. 2. 29. ~ 2024. 3. 2."
+    },
+    "days|sun|2026-04-30": {
+      "window": {
+        "from": "2026-04-30",
+        "until": "2026-05-03"
+      },
+      "previous": "2026-04-27",
+      "next": "2026-05-03",
+      "title": "Apr 30 – May 2, 2026",
+      "titleKo": "2026. 4. 30. ~ 2026. 5. 2."
+    },
+    "days|sun|2026-03-31": {
+      "window": {
+        "from": "2026-03-31",
+        "until": "2026-04-03"
+      },
+      "previous": "2026-03-28",
+      "next": "2026-04-03",
+      "title": "Mar 31 – Apr 2, 2026",
+      "titleKo": "2026. 3. 31. ~ 2026. 4. 2."
+    },
+    "days|mon|2026-01-01": {
+      "window": {
+        "from": "2026-01-01",
+        "until": "2026-01-04"
+      },
+      "previous": "2025-12-29",
+      "next": "2026-01-04",
+      "title": "Jan 1 – 3, 2026",
+      "titleKo": "2026. 1. 1. ~ 2026. 1. 3."
+    },
+    "days|mon|2026-01-31": {
+      "window": {
+        "from": "2026-01-31",
+        "until": "2026-02-03"
+      },
+      "previous": "2026-01-28",
+      "next": "2026-02-03",
+      "title": "Jan 31 – Feb 2, 2026",
+      "titleKo": "2026. 1. 31. ~ 2026. 2. 2."
+    },
+    "days|mon|2026-12-31": {
+      "window": {
+        "from": "2026-12-31",
+        "until": "2027-01-03"
+      },
+      "previous": "2026-12-28",
+      "next": "2027-01-03",
+      "title": "Dec 31, 2026 – Jan 2, 2027",
+      "titleKo": "2026. 12. 31. ~ 2027. 1. 2."
+    },
+    "days|mon|2024-02-29": {
+      "window": {
+        "from": "2024-02-29",
+        "until": "2024-03-03"
+      },
+      "previous": "2024-02-26",
+      "next": "2024-03-03",
+      "title": "Feb 29 – Mar 2, 2024",
+      "titleKo": "2024. 2. 29. ~ 2024. 3. 2."
+    },
+    "days|mon|2026-04-30": {
+      "window": {
+        "from": "2026-04-30",
+        "until": "2026-05-03"
+      },
+      "previous": "2026-04-27",
+      "next": "2026-05-03",
+      "title": "Apr 30 – May 2, 2026",
+      "titleKo": "2026. 4. 30. ~ 2026. 5. 2."
+    },
+    "days|mon|2026-03-31": {
+      "window": {
+        "from": "2026-03-31",
+        "until": "2026-04-03"
+      },
+      "previous": "2026-03-28",
+      "next": "2026-04-03",
+      "title": "Mar 31 – Apr 2, 2026",
+      "titleKo": "2026. 3. 31. ~ 2026. 4. 2."
+    }
+  }
+}

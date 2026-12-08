@@ -15,6 +15,13 @@ import {
 
 import { GANTT_HOUR_TICK_WIDTH } from "../rule/tableTimeline";
 import { TIMELINE_ZOOM_MIN, type TableTimelineState } from "./tableState";
+import {
+  SCHEDULE_WEEK_DAYS,
+  schedulePeriodStart,
+  schedulePeriodTitle,
+  scheduleShift,
+  scheduleWeekDay,
+} from "./schedulePeriod";
 // (The scales — the Gantt component reads them with its period model, ADR-335 Phase 3.)
 export { TABLE_TIMELINE_SCALES } from "./tableState";
 import type { CatalogUnavailableDate } from "../document/unavailableDates";
@@ -72,29 +79,27 @@ export function shiftTimelineWall(
   scale: DateAxisScale,
   steps: number,
 ) {
-  const day = calendarDay(wall);
-  const amount =
-    scale === "year"
-      ? { years: steps }
-      : scale === "quarter" || scale === "month"
-        ? { months: steps * (scale === "quarter" ? 3 : 1) }
-        : { days: steps * (scale === "week" ? 7 : 1) };
-  return wallOfDay(day.add(amount));
+  return wallOfDay(scheduleShift(calendarDay(wall), scale, steps));
 }
 
+/** The week's first day from the Gantt's `firstDayOfWeek`, else its locale's (0 = Sunday). */
+export function ganttFirstDay(locale: string, firstDayOfWeek?: unknown) {
+  const authored = scheduleWeekDay(firstDayOfWeek);
+  return authored
+    ? SCHEDULE_WEEK_DAYS.indexOf(authored)
+    : (7 - getDayOfWeek(sunday, locale)) % 7;
+}
+
+// (ADR-336 — the period is the schedule roots' shared one: the wall day as a Gregorian date.)
 function periodStart(wall: number, scale: DateAxisScale, firstDay: number) {
-  const day = scheduleWallDay(wall);
-  if (scale === "day") return day;
-  if (scale === "week")
-    return day - ((new Date(day).getUTCDay() - firstDay + 7) % 7) * DAY;
-  const date = calendarDay(day);
-  const month =
-    scale === "year"
-      ? 1
-      : scale === "quarter"
-        ? date.month - ((date.month - 1) % 3)
-        : date.month;
-  return wallOfDay(new CalendarDate(date.year, month, 1));
+  return wallOfDay(
+    schedulePeriodStart(
+      calendarDay(scheduleWallDay(wall)),
+      scale,
+      "en-US",
+      SCHEDULE_WEEK_DAYS[firstDay],
+    ),
+  );
 }
 
 export function ganttPeriod(
@@ -104,6 +109,41 @@ export function ganttPeriod(
 ) {
   const start = periodStart(anchor, scale, firstDay);
   return { start, end: shiftTimelineWall(start, scale, 1) };
+}
+
+/**
+ * A Gantt period's title (ADR-336 사용자 결정 1 — the scale's: a day · a week's range · a month · a
+ * quarter · a year), `start` · `end` its wall days (`ganttPeriod`).
+ */
+export function ganttPeriodTitle(
+  scale: DateAxisScale,
+  start: number,
+  end: number,
+  locale: string,
+) {
+  return schedulePeriodTitle(
+    scale,
+    calendarDay(start),
+    calendarDay(end),
+    locale,
+  );
+}
+
+/**
+ * The title of the axis a Gantt shows — the scale's period its middle falls in (ADR-336 사용자 결정
+ * 1: the step 「이전 · 다음」 take; a wheel pan still moves it). The toolbar's heading on the Canvas
+ * and in the run read it.
+ */
+export function ganttAxisTitle(
+  scale: DateAxisScale,
+  axis: { readonly start: number; readonly end: number },
+  zone: string,
+  firstDay: number,
+  locale: string,
+) {
+  const middle = scheduleWallOf((axis.start + axis.end) / 2, zone);
+  const { start, end } = ganttPeriod(scale, middle, firstDay);
+  return ganttPeriodTitle(scale, start, end, locale);
 }
 
 export function ganttAxisAnchor(
@@ -179,8 +219,9 @@ export function ganttAxisWindow(
   zone: string,
   locale: string,
   bounded = false,
+  firstDayOfWeek?: unknown,
 ) {
-  const firstDay = (7 - getDayOfWeek(sunday, locale)) % 7;
+  const firstDay = ganttFirstDay(locale, firstDayOfWeek);
   const weekStart = (wall: number) => periodStart(wall, "week", firstDay);
   // Some IANA zones have skipped a whole civil date. Resolve its real local day first.
   const anchorMidnight = scheduleWallDayStart(scheduleWallDay(anchor), zone);
@@ -228,6 +269,7 @@ export function ganttTimeAxis(
   nonWorkingDays?: readonly number[],
   holidays: GanttHolidays = [],
   bounded = false,
+  firstDayOfWeek?: unknown,
 ) {
   const window = ganttAxisWindow(
     scale,
@@ -237,6 +279,7 @@ export function ganttTimeAxis(
     zone,
     locale,
     bounded,
+    firstDayOfWeek,
   );
   const { axis, firstDay } = window;
   const { start, end } = axis;

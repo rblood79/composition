@@ -180,27 +180,35 @@ export const CATALOG_SIZE_CONTEXT_OF: Readonly<Record<string, string>> = {
  * pass a RAC `Group` and a frame, so an item the author wraps in one keeps its group's size (and a
  * field's control Group — ADR-256 Phase 6b — is one of them). Neither type takes a size itself.
  */
+/** ADR-336 — the record flag of a schedule root's header Toolbar; its value is the root's type
+ *  (`resolution/scheduleToolbar.ts` writes it). */
+export const CATALOG_SCHEDULE_NAVIGATION_PROP = "catalogScheduleNavigation";
+
+/** Whether a record's props are a schedule root's (Gantt · EventCalendar) header Toolbar's. */
+export function isScheduleNavigation(props: {
+  readonly [key: string]: unknown;
+}): boolean {
+  return typeof props[CATALOG_SCHEDULE_NAVIGATION_PROP] === "string";
+}
+
 /**
- * The child types an owner's `size` reaches: `CATALOG_SIZE_PROPAGATION`, and a Gantt's toolbar
- * (`catalogGanttNavigation`) its scale Select besides its ActionButtons (사용자 요청 2026-12-04 —
- * 「GanttNav size 변경에 select 는 M 고정」; a palette Toolbar sizes only its ActionButtons, as S2's
- * action group). The resolver, the incremental planner and the Design panel's owner-decided size
- * read this one answer.
+ * The child types an owner's `size` reaches: `CATALOG_SIZE_PROPAGATION`, and a schedule root's
+ * header Toolbar its unit Select and toggles besides its ActionButtons (사용자 요청 2026-12-04 —
+ * 「GanttNav size 변경에 select 는 M 고정」 · 2026-12-08 the calendar's header as the Gantt's; a palette
+ * Toolbar sizes only its ActionButtons, as S2's action group). One list for both roots (ADR-336).
+ * The resolver, the incremental planner and the Design panel's owner-decided size read this one
+ * answer.
  */
 export function catalogSizedChildTypes(
   ownerType: string,
   ownerProps: { readonly [key: string]: unknown },
 ): readonly string[] | undefined {
-  if (ownerProps.catalogGanttNavigation === true) return GANTT_NAV_SIZED;
-  // (An EventCalendar's toolbar sizes its period Select the same way, and its display · 「Resources」
-  //  toggles — 사용자 요청 2026-12-08, the header as the Gantt's toolbar.)
-  if (ownerProps.catalogEventCalendarNavigation === true)
-    return EVENT_CALENDAR_NAV_SIZED;
+  if (isScheduleNavigation(ownerProps)) return SCHEDULE_NAV_SIZED;
   return CATALOG_SIZE_PROPAGATION[ownerType];
 }
-const GANTT_NAV_SIZED = [...CATALOG_SIZE_PROPAGATION.Toolbar!, "Select"];
-const EVENT_CALENDAR_NAV_SIZED = [
-  ...GANTT_NAV_SIZED,
+const SCHEDULE_NAV_SIZED = [
+  ...CATALOG_SIZE_PROPAGATION.Toolbar!,
+  "Select",
   "ToggleButtonGroup",
   "ToggleButton",
 ];

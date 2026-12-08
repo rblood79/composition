@@ -3,6 +3,7 @@ import { ganttNavWords } from "../document/ganttNavLabels";
 import {
   ganttAxisAnchor,
   ganttAxisWindow,
+  ganttAxisTitle,
 } from "../runtime/tableTimelineDates";
 import { TABLE_TIMELINE_SCALES } from "../runtime/tableState";
 import { resolveScheduleTimeZone } from "../../collections/scheduleSpan";
@@ -12,30 +13,17 @@ import {
 } from "./tableTimelineSource";
 import type { ResolvedCatalogNode } from "./resolver";
 
-export function ganttNavigationProps(language?: string) {
-  return {
-    catalogGanttNavigation: true,
-    "aria-label": language?.startsWith("ko") ? "간트 탐색" : "Gantt navigation",
-  };
-}
-
-/** An EventCalendar's header toolbar (사용자 지적 2026-12-08 — the Gantt toolbar's pattern). */
-export function eventCalendarNavigationProps(language?: string) {
-  return {
-    catalogEventCalendarNavigation: true,
-    "aria-label": language?.startsWith("ko")
-      ? "달력 탐색"
-      : "Calendar navigation",
-  };
-}
-
-/** The toolbar's text read from the time axis: the scale and the period (month · year) shown. */
-function ganttAxisText(source: TimelineTableSource, locale: string) {
+/**
+ * The toolbar's text read from the time axis: the scale and the period's title — the scale's period
+ * the axis middle falls in (ADR-336 사용자 결정 1: the step 「이전 · 다음」 take, so a wheel pan
+ * still moves it).
+ */
+export function ganttAxisText(source: TimelineTableSource, locale: string) {
   const scale =
     TABLE_TIMELINE_SCALES.find((key) => key === source.scale) ?? "day";
   const zone = resolveScheduleTimeZone(source.timeZone);
   const anchor = ganttAxisAnchor(source.start, source.end, zone, Date.now());
-  const { axis } = ganttAxisWindow(
+  const { axis, firstDay } = ganttAxisWindow(
     scale,
     anchor,
     source.zoom ?? 1,
@@ -43,13 +31,12 @@ function ganttAxisText(source: TimelineTableSource, locale: string) {
     zone,
     locale,
     source.hidden?.includes("infinite"),
+    source.firstDayOfWeek,
   );
-  const period = new Intl.DateTimeFormat(locale, {
-    timeZone: zone,
-    month: "long",
-    year: "numeric",
-  }).format((axis.start + axis.end) / 2);
-  return { scale, period };
+  return {
+    scale,
+    period: ganttAxisTitle(scale, axis, zone, firstDay, locale),
+  };
 }
 
 /**
@@ -147,17 +134,14 @@ export function projectGanttNav(
   // (A Gantt whose time axis is gone — its timeline Column made a Text one — keeps the toolbar:
   //  the icon-only buttons' names are not the axis', only the period · scale text is.)
   const source = table && catalogTimelineSourceOf(table.props);
-  const axisText = source && ganttAxisText(source, locale);
+  const axisScale = source && ganttAxisText(source, locale).scale;
   const labels: Record<string, keyof typeof words> = {
     previous: "prev",
     next: "next",
     zoomIn: "plus",
     zoomOut: "minus",
   };
-  function project(
-    node: ResolvedCatalogNode,
-    inScale = false,
-  ): ResolvedCatalogNode {
+  function project(node: ResolvedCatalogNode): ResolvedCatalogNode {
     // (An overlay body is not the toolbar's: the scale list, the add-task dialog — its `title` is
     //  the dialog's, RAC Dialog's own Heading slot.)
     if (
@@ -167,37 +151,23 @@ export function projectGanttNav(
       return node;
     const slot = ganttSlotOf(node);
     let props = node.props;
-    // (The period heading — a Calendar's `CalendarHeading` outside a Calendar: its text is the
-    //  Gantt's period, not RAC's month.)
-    if (axisText && slot === "title")
-      props = {
-        ...props,
-        children: axisText.period,
-        catalogGanttPeriodLabel: true,
-      };
+    // (The period title and the scale's value text are read with the record — `presence.ts`
+    //  `scheduleHeaderTitle` · `scheduleHeaderUnit`, ADR-336 F5 — as the calendar's.)
     // (The connected scale Select: the DOM's value is the Gantt's `SelectContext` — its own
-    //  running value would win over it — `catalogGanttScale`; the Canvas draws this start value.)
+    //  running value would win over it — `catalogGanttScale`; its start value is the axis'.)
     if (slot === "scale")
       props = {
         ...props,
         catalogGanttScale: true,
-        ...(axisText ? { defaultValue: axisText.scale } : {}),
+        ...(axisScale ? { defaultValue: axisScale } : {}),
       };
-    if (
-      axisText &&
-      inScale &&
-      node.definitionId === "lib:definition:type-SelectValue"
-    )
-      props = { ...props, children: words[axisText.scale] };
     const label = slot ? labels[slot] : undefined;
     if (!node.children.length && props === node.props && !label) return node;
     return {
       ...node,
       props,
       ...(label && !node.ariaLabel ? { ariaLabel: words[label] } : {}),
-      children: node.children
-        .filter(shown)
-        .map((child) => project(child, inScale || slot === "scale")),
+      children: node.children.filter(shown).map(project),
     };
   }
   // (A part the Gantt's view leaves out: the add-task trigger of a read-only Gantt, the zoom

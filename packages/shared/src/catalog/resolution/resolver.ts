@@ -6,12 +6,12 @@ import {
   EVENT_DAY_LIST_DEFINITION,
   EVENT_EDITOR_DEFINITION,
 } from "../document/dialogIdentity";
+import { ganttAddTaskNode, projectGanttNav } from "./ganttGroup";
 import {
-  ganttAddTaskNode,
-  eventCalendarNavigationProps,
-  ganttNavigationProps,
-  projectGanttNav,
-} from "./ganttGroup";
+  scheduleNavigationProps,
+  scheduleRootTypeOf,
+  type ScheduleRootType,
+} from "./scheduleToolbar";
 import { ganttResourceRows, orderGanttTree } from "./tableTimelineSource";
 import {
   CATALOG_DATA_DISABLED_TYPES,
@@ -90,6 +90,7 @@ import {
   CATALOG_GANTT_DECIDED_PROP,
   CATALOG_SCHEDULE_ROOT_TYPES,
   catalogSizedChildTypes,
+  isScheduleNavigation,
   CATALOG_OVERFLOW_MODE_OWNERS,
   CATALOG_SIZE_STEP,
   CATALOG_SIZE_STEP_COMPACT,
@@ -3054,32 +3055,30 @@ export function resolveCatalogNode(
       key,
     ];
   };
-  /** A Toolbar straight in a Gantt — the Gantt's navigation (its controls are the Gantt's slots). */
-  const isGanttToolbar = (
+  /**
+   * ADR-336 — a Toolbar straight in a schedule root (Gantt · EventCalendar): the root's header, its
+   * controls the root's slots. The root's type, else undefined.
+   */
+  const scheduleToolbarRoot = (
     definitionId: DefinitionId,
     parent: ParentContext | undefined,
-  ): boolean =>
-    lookupDefinition(definitionId).name === "Toolbar" &&
-    !!ganttParentProps(parent);
-  /** A Toolbar straight in an EventCalendar — its header (사용자 지적 2026-12-08). */
-  const isEventCalendarToolbar = (
-    definitionId: DefinitionId,
-    parent: ParentContext | undefined,
-  ): boolean => {
-    if (lookupDefinition(definitionId).name !== "Toolbar") return false;
-    for (let at = parent; at; at = at.collapsed ? at.parent : undefined)
-      if (lookupDefinition(at.definitionId).name === "EventCalendar")
-        return true;
-    return false;
+  ): ScheduleRootType | undefined => {
+    if (lookupDefinition(definitionId).name !== "Toolbar") return undefined;
+    // (A placed root is an origin instance: its parts sit in its collapsed context.)
+    for (let at = parent; at; at = at.collapsed ? at.parent : undefined) {
+      const root = scheduleRootTypeOf(lookupDefinition(at.definitionId).name);
+      if (root) return root;
+    }
+    return undefined;
   };
   /**
-   * A vertical Gantt toolbar is as wide as its buttons — S2's vertical action group fills its
+   * A vertical schedule toolbar (Gantt · EventCalendar) is as wide as its buttons — S2's vertical action group fills its
    * buttons to the group's width, and the Gantt's stretch made each icon-only −·+ a square of the
    * Gantt's width: Codex 종료 리뷰 2026-12-04. The toolbar has no width of its own — a horizontal
    * one fills the Gantt by its stretch; a vertical one stands at its start. A width or self
    * alignment the author writes stays. (Owned and template paths alike.)
    */
-  const alignGanttToolbar = (
+  const alignScheduleToolbar = (
     props: Props,
     visual: Values,
     layout: Record<string, string>,
@@ -3151,7 +3150,7 @@ export function resolveCatalogNode(
       definition.name === "ActionButton"
     ) {
       const toolbar = structuralParent(owner.parent);
-      if (toolbar?.props.catalogGanttNavigation) owner = toolbar;
+      if (toolbar && isScheduleNavigation(toolbar.props)) owner = toolbar;
     }
     const ownerSize = owner?.props.size;
     if (typeof ownerSize !== "string" && typeof ownerSize !== "number") return;
@@ -3811,11 +3810,9 @@ export function resolveCatalogNode(
       ]),
     );
     applyOwnerSize(node.definitionId, props, parent);
-    const ownedGanttToolbar = isGanttToolbar(node.definitionId, parent);
-    if (ownedGanttToolbar)
-      Object.assign(props, ganttNavigationProps(siteLanguage));
-    else if (isEventCalendarToolbar(node.definitionId, parent))
-      Object.assign(props, eventCalendarNavigationProps(siteLanguage));
+    const ownedToolbar = scheduleToolbarRoot(node.definitionId, parent);
+    if (ownedToolbar)
+      Object.assign(props, scheduleNavigationProps(ownedToolbar, siteLanguage));
     applyOwnerDensity(node.definitionId, props, parent);
     applyOwnerOverflowMode(node.definitionId, props, parent);
     applyColumnMenu(node.definitionId, props, parent, node.children);
@@ -3844,7 +3841,7 @@ export function resolveCatalogNode(
       applyLayoutWrites(layout, layer.layout);
       applyLayoutWrites(ownLayout, layer.layout);
     }
-    if (ownedGanttToolbar) alignGanttToolbar(props, visual, layout);
+    if (ownedToolbar) alignScheduleToolbar(props, visual, layout);
     finishLineHeight(visual);
     const self: ParentContext = {
       definitionId: node.definitionId,
@@ -4998,10 +4995,12 @@ export function resolveCatalogNode(
           : templateProps,
       );
     } else applyValues(props, catalogTemplateProps(template, siteLanguage));
-    const ganttToolbar = isGanttToolbar(template.definitionId, parent);
-    if (ganttToolbar) Object.assign(props, ganttNavigationProps(siteLanguage));
-    else if (isEventCalendarToolbar(template.definitionId, parent))
-      Object.assign(props, eventCalendarNavigationProps(siteLanguage));
+    const templateToolbar = scheduleToolbarRoot(template.definitionId, parent);
+    if (templateToolbar)
+      Object.assign(
+        props,
+        scheduleNavigationProps(templateToolbar, siteLanguage),
+      );
     if (libraryPatch?.props) applyValues(props, libraryPatch.props);
     if (bindings) {
       for (const key of Object.keys(template.props))
@@ -5296,7 +5295,7 @@ export function resolveCatalogNode(
         sizing,
         [visual],
       );
-    if (ganttToolbar) alignGanttToolbar(props, visual, layout);
+    if (templateToolbar) alignScheduleToolbar(props, visual, layout);
     finishLineHeight(visual);
     // This position's fills: a path patch's, else the owning instance's (template root), else the
     // template node's own — the output fields below and a nested instance's root read the same.

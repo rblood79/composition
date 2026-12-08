@@ -1,4 +1,5 @@
 import type { PrimitiveBinding } from "../types";
+import { FIRST_DAY_OF_WEEK_PROP } from "./dateLocaleProps";
 import { UNAVAILABLE_DATES_PROP } from "./unavailableDatesProp";
 import {
   GANTT_BAR_LABELS,
@@ -42,6 +43,8 @@ export const ganttBinding: PrimitiveBinding = {
         step: 0.25,
       },
       timeZone: { kind: "string", label: "Time zone", section: "locale" },
+      // (ADR-336 사용자 결정 2 — the EventCalendar's field: the week the scale · title · axis use.)
+      firstDayOfWeek: FIRST_DAY_OF_WEEK_PROP,
       showWeekends: {
         kind: "boolean",
         label: "Shade weekends",

@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import type { CatalogDomRuntime } from "./domBinding.runtime";
 import type { CatalogCompositionRoot } from "./compositionRoot";
 import { useGanttScene } from "./useGanttScene";
-import { changeGanttView } from "./ganttNavigationState";
+import { changeGanttView, type GanttCommand } from "./ganttNavigationState";
 import { writeGanttView } from "./ganttViewChange";
 import type { TableTimelineState } from "./tableState";
 import type { GanttViewStore } from "./ganttSlots";
@@ -35,10 +35,10 @@ export default function GanttSlotsController({
   });
   const onAction = useMemo(() => {
     if (!tables) return undefined;
-    return (key: unknown) => {
+    return (command: GanttCommand) => {
       const now = latest.current;
-      if (now && typeof key === "string")
-        changeGanttView(now, key, (timeline: TableTimelineState) =>
+      if (now)
+        changeGanttView(now, command, (timeline: TableTimelineState) =>
           writeGanttView(root, runtime, owner, now, timeline),
         );
     };

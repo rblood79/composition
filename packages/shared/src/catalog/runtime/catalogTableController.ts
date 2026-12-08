@@ -72,7 +72,7 @@ import {
   type TableTimelineState,
 } from "./tableState";
 import { GANTT_VIEW_ONLY, tableTimelineScene } from "./tableTimelineScene";
-import { ganttViewAt } from "./ganttNavigationState";
+import { changeGanttView } from "./ganttNavigationState";
 import { ganttTableIn } from "./ganttDialogSurface";
 import { ganttTimelineTrackShifts } from "./tableTimelineDates";
 import { resolveScheduleTimeZone } from "../../collections/scheduleSpan";
@@ -1158,9 +1158,12 @@ export class CatalogTableController {
         ? catalogTimelineDay(value)
         : scene.navigationDate;
     if (!scale || !day) return;
-    this.setTableState(tableId, {
-      timeline: ganttViewAt(scene, scale, Date.parse(day)),
-    });
+    // (ADR-336 결정 9 — the header's command shape: a unit, a day.)
+    changeGanttView(
+      scene,
+      prop === "scale" ? { unit: scale } : { date: day },
+      (timeline) => this.setTableState(tableId, { timeline }),
+    );
   }
   private ganttTable(ganttId: string): string | undefined {
     const root = this.host.currentRoot;

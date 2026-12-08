@@ -22,6 +22,7 @@ import {
   getWeeksInMonth,
   isSameDay,
   isSameMonth,
+  parseDate,
   startOfMonth,
   startOfWeek,
   toCalendar,
@@ -36,18 +37,16 @@ import {
 } from "../../collections/scheduleSpan";
 import { catalogCalendarLocale, catalogMonthHeading } from "./calendarFormat";
 import { catalogCalendarDayOf } from "./dateValueRead";
+import {
+  schedulePeriod,
+  schedulePeriodStart,
+  scheduleRangeTitle,
+  scheduleShift,
+  scheduleWeekDay,
+  type ScheduleUnit,
+  type ScheduleWeekDay,
+} from "./schedulePeriod";
 import type { ScheduleWindowDays } from "./scheduleWindowQuery";
-
-type DayName = "sun" | "mon" | "tue" | "wed" | "thu" | "fri" | "sat";
-const DAY_NAMES: readonly string[] = [
-  "sun",
-  "mon",
-  "tue",
-  "wed",
-  "thu",
-  "fri",
-  "sat",
-];
 
 /**
  * The views the model draws — one value per header state (사용자 결정 2026-12-08: the header's period
@@ -164,7 +163,7 @@ export function catalogEventCalendarInput(
 
 interface Context {
   readonly locale: string;
-  readonly firstDayOfWeek?: DayName;
+  readonly firstDayOfWeek?: ScheduleWeekDay;
   readonly reference: CalendarDate;
   readonly today: CalendarDate;
   readonly timeZone: string;
@@ -194,9 +193,8 @@ function context(
   const authored = catalogCalendarDayOf(input.referenceDate);
   return {
     locale,
-    ...(typeof input.firstDayOfWeek === "string" &&
-    DAY_NAMES.includes(input.firstDayOfWeek)
-      ? { firstDayOfWeek: input.firstDayOfWeek as DayName }
+    ...(scheduleWeekDay(input.firstDayOfWeek)
+      ? { firstDayOfWeek: scheduleWeekDay(input.firstDayOfWeek) }
       : {}),
     reference: authored ? toCalendar(authored, calendar) : today,
     today,
@@ -228,9 +226,18 @@ export function catalogEventCalendarStep(
   const ctx = context(input, undefined, now);
   if (step === 0) return isoDay(ctx.today);
   view = periodView(view);
+  // (ADR-336 — the schedule roots' step; a month from its first day — the calendar's own.)
   if (view !== "month" && view !== "agenda")
-    return isoDay(ctx.reference.add({ days: step * periodDays(input, view) }));
-  return isoDay(startOfMonth(ctx.reference).add({ months: step }));
+    return isoDay(
+      scheduleShift(ctx.reference, unitOf(view), step, periodDays(input, view)),
+    );
+  return isoDay(
+    scheduleShift(
+      schedulePeriodStart(ctx.reference, "month", ctx.locale),
+      "month",
+      step,
+    ),
+  );
 }
 
 export interface CatalogEventCalendarDay {
@@ -287,6 +294,11 @@ function periodDays(
     : 3;
 }
 
+/** A period view's schedule unit (`resource` is a day split by resource). */
+function unitOf(view: CatalogEventCalendarViewKind): ScheduleUnit {
+  return view === "week" ? "week" : view === "days" ? "days" : "day";
+}
+
 /** 조회와 배치가 공유하는 날짜 경계. 자원 열은 같은 하루를 나눠 쓴다. */
 export function catalogEventCalendarWindow(
   input: CatalogEventCalendarInput,
@@ -303,18 +315,15 @@ function periodWindow(
 ): ScheduleWindowDays {
   view = periodView(view);
   if (view === "month") return monthBounds(ctx).window;
-  if (view === "agenda") {
-    const start = startOfMonth(ctx.reference);
-    return { from: isoDay(start), until: isoDay(start.add({ months: 1 })) };
-  }
-  if (view === "week") {
-    const start = startOfWeek(ctx.reference, ctx.locale, ctx.firstDayOfWeek);
-    return { from: isoDay(start), until: isoDay(start.add({ weeks: 1 })) };
-  }
-  return {
-    from: isoDay(ctx.reference),
-    until: isoDay(ctx.reference.add({ days: periodDays(input, view) })),
-  };
+  // (ADR-336 — the schedule roots' period: a list's month, a week, a day, N days from the date.)
+  const { start, end } = schedulePeriod(
+    ctx.reference,
+    view === "agenda" ? "month" : unitOf(view),
+    ctx.locale,
+    ctx.firstDayOfWeek,
+    periodDays(input, view),
+  );
+  return { from: isoDay(start), until: isoDay(end) };
 }
 
 /** 시간 보기에는 월 셀이 필요 없다. 날짜·locale·기간은 같은 기준일에서 읽는다. */
@@ -464,12 +473,10 @@ export function eventCalendarRangeTitle(
   window: { readonly from: string; readonly until: string },
   locale: string,
 ): string {
-  return new DateFormatter(locale, {
-    dateStyle: "medium",
-    timeZone: "UTC",
-  }).formatRange(
-    new Date(Date.parse(window.from + "T00:00:00Z")),
-    new Date(Date.parse(window.until + "T00:00:00Z") - SCHEDULE_DAY_MS),
+  return scheduleRangeTitle(
+    parseDate(window.from),
+    parseDate(window.until),
+    locale,
   );
 }
 

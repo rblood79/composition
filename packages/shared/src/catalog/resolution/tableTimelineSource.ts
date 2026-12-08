@@ -60,6 +60,8 @@ export interface TimelineTableSource {
   start: unknown;
   end: unknown;
   timeZone: unknown;
+  /** ADR-336 사용자 결정 2 — the Gantt root's `firstDayOfWeek` (unset = the locale's). */
+  firstDayOfWeek?: unknown;
   weekends: boolean;
   today: boolean;
 }
@@ -254,6 +256,7 @@ export function tableTimelineTasks<T extends { readonly sourceId?: string }>(
     snapUnits: Math.max(1, Math.round(Number(axis.snapUnits) || 1)),
     readOnly: axis.isReadOnly === true,
     timeZone: axis.timeZone,
+    ...(axis.firstDayOfWeek ? { firstDayOfWeek: axis.firstDayOfWeek } : {}),
     weekends: axis.showWeekends !== false,
     today: axis.showToday !== false,
   };

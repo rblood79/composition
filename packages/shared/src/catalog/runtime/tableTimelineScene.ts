@@ -3,6 +3,7 @@ import { GANTT_DEFAULT_BAR_LABEL } from "../rule/tableTimeline";
 import { DateFormatter } from "@internationalized/date";
 import {
   ganttAxisAnchor,
+  ganttAxisTitle,
   ganttTimeAxis,
   timelineDayText,
 } from "./tableTimelineDates";
@@ -118,6 +119,7 @@ function layout(
     source.nonWorkingDays,
     source.holidays,
     hidden.has("infinite"),
+    source.firstDayOfWeek,
   );
   const dateFormat = (options: Intl.DateTimeFormatOptions) =>
     new DateFormatter(locale, { ...options, timeZone: zone });
@@ -315,9 +317,7 @@ function layout(
     holidays: source.holidays ?? [],
     workingDayMoves: source.workingDayMoves === true && offDays.length < 7,
     snap: source.snapUnits ?? 1,
-    periodLabel: dateFormat({ month: "long", year: "numeric" }).format(
-      new Date((axis.start + axis.end) / 2),
-    ),
+    periodLabel: ganttAxisTitle(scale, axis, zone, firstDay, locale),
     todayDate: timelineDayText(day),
     firstDay,
     navigationDate: timelineDayText(

@@ -1,5 +1,10 @@
 import { EVENT_DAY_LIST_DEFINITION } from "./dialogIdentity";
 import { eventEditorDefinition, eventEditorParts } from "./eventEditorOrigins";
+import {
+  scheduleHeaderParts,
+  scheduleToolbarChildren,
+  scheduleUnitItem,
+} from "./scheduleNav";
 import type { LibraryDefinition, LibraryTemplateNode } from "./types";
 
 const root = "lib:template:component-eventcalendar" as const;
@@ -42,12 +47,22 @@ function part(
 
 // (The period Select's items — a view's period. A list and 「Resources」 are their own toggles: a
 //  different kind of choice than the period, 사용자 결정 2026-12-08.)
-const views = [
-  ["month", "Month", "월"],
-  ["week", "Week", "주"],
-  ["day", "Day", "일"],
-  ["days", "Several days", "여러 날"],
-] as const;
+const views = ["month", "week", "day", "days"] as const;
+// (The header's shared parts — ADR-336: the keys are the ones placed calendars address, HC2.)
+const header = {
+  today: "today",
+  periodHeader: "period-header",
+  periodMonth: "period-month",
+  previous: "previous",
+  title: "title",
+  next: "next",
+  unit: "views",
+  unitButton: "views-button",
+  unitValue: "views-value",
+  unitChevron: "views-chevron",
+  unitPopover: "views-popover",
+  unitList: "views-list",
+} as const;
 const displays = [
   ["grid", "Calendar", "달력"],
   ["list", "List", "목록"],
@@ -69,62 +84,41 @@ export const EVENT_CALENDAR_TEMPLATES: readonly LibraryTemplateNode[] = [
     // 버튼은 ActionButton, 보기는 Gantt 의 척도와 같은 Select, 기간은 Gantt 와 같은 Calendar 머리
     // (사용자 지적 · 요청 2026-12-08). 배치 · 간격은 Toolbar rule, 크기는 Toolbar 의 것 — 달력 root 에
     // Size 를 쓰면 그 값 (resolver `scheduleWrittenProp`). 이름은 resolver 가 사이트 언어로 준다
-    // (`eventCalendarNavigationProps`).
+    // (`scheduleNavigationProps`).
     ...part(
       "header",
       "lib:definition:type-Toolbar",
       // (No size of its own: the Toolbar's default M — the calendar's — and the Size written on the
       //  calendar root over it. An authored S read S under an M calendar — 사용자 지적 2026-12-08.)
       { orientation: "horizontal" },
-      [
-        "today",
-        "period-header",
-        "spacer",
-        "views",
-        "display",
-        "resources",
-        "create",
-      ],
+    ),
+    // (사용자 결정 3, ADR-336: the schedule header's one order; the spacer pushes the view Select
+    //  and the rest to the end.)
+    children: scheduleToolbarChildren(
+      id,
+      header,
+      ["display", "resources"],
+      "create",
+      "spacer",
     ),
     // (가로 Toolbar 는 달력 폭 — spacer 가 보기 선택 · 만들기를 끝으로 민다.)
     visual: { width: "100%" },
     layout: { flexShrink: "0" },
   },
-  part(
-    "today",
-    "lib:definition:origin-component-actionbutton",
-    { slot: "today", icon: "", label: "Today" },
-    [],
-    { label: { ko: "오늘" } },
-  ),
-  // 기간 = Gantt 와 같은 Calendar 머리 (`CalendarHeader > CalendarMonth > 이전 + CalendarHeading + 다음`):
-  // 이전 · 다음은 S2 `CalendarButton` (quiet icon-only ActionButton), 제목은 달력의 `title` slot. 제목의
-  // 최소 폭이 달 이름이 바뀌어도 다음 버튼을 제자리에 두고, 주 · 일 보기의 더 긴 범위 제목은 늘어난다.
-  {
-    ...part("period-header", "lib:definition:type-CalendarHeader", {}, [
-      "period-month",
-    ]),
-    visual: { width: "fit-content" },
-    layout: { flexShrink: "0" },
-  },
-  part("period-month", "lib:definition:type-CalendarMonth", {}, [
-    "previous",
-    "title",
-    "next",
-  ]),
-  ...(["previous", "next"] as const).map((name) =>
-    part(name, "lib:definition:origin-component-actionbutton", {
-      slot: name,
-      icon: name === "previous" ? "chevron-left" : "chevron-right",
-      label: "",
-      isQuiet: true,
-    }),
-  ),
-  {
-    ...part("title", "lib:definition:type-CalendarHeading", { slot: "title" }),
-    visual: { minWidth: 128 },
-    layout: { flexShrink: "0" },
-  },
+  // 기간 = Gantt 와 같은 Calendar 머리 (`CalendarHeader > CalendarMonth > 이전 + CalendarHeading + 다음`),
+  // 보기 = Gantt 의 척도와 같은 Select (사용자 요청 2026-12-08) — 공용 머리줄 부품 (ADR-336). 제목의 최소
+  // 폭이 달 이름이 바뀌어도 다음 버튼을 제자리에 두고, 주 · 일 보기의 더 긴 범위 제목은 늘어난다.
+  ...scheduleHeaderParts({
+    id,
+    keys: header,
+    titleVisual: { minWidth: 128 },
+    unit: {
+      slot: "view",
+      placeholder: ["View", "보기"],
+      value: "month",
+      items: views.map((key) => scheduleUnitItem(key, key, key)),
+    },
+  }),
   part(
     "create",
     "lib:definition:origin-component-actionbutton",
@@ -136,44 +130,8 @@ export const EVENT_CALENDAR_TEMPLATES: readonly LibraryTemplateNode[] = [
     ...part("spacer", "lib:definition:type-frame", {}),
     layout: { flexGrow: "1", flexShrink: "1", flexBasis: "0px" },
   },
-  // 기간 = Gantt 의 척도와 같은 Select (사용자 요청 2026-12-08), 표시 (달력 · 목록) 와 「자원별」 은 따로
-  // 전환한다 — 기간과 성격이 다른 선택 (사용자 결정 2026-12-08). 달력은 셋을 합쳐 보기 하나로 읽는다
-  // (`eventCalendarSelectedView`).
-  {
-    ...part(
-      "views",
-      "lib:definition:type-Select",
-      { slot: "view", placeholder: "View", value: "month" },
-      ["views-button", "views-popover"],
-      { placeholder: { ko: "보기" } },
-    ),
-    visual: { width: "fit-content", minWidth: 90 },
-  },
-  part("views-button", "lib:definition:type-Button", { variant: "secondary" }, [
-    "views-value",
-    "views-chevron",
-  ]),
-  part("views-value", "lib:definition:type-SelectValue", {}),
-  part("views-chevron", "lib:definition:type-Icon", {
-    iconName: "chevron-down",
-    size: "XS",
-  }),
-  part("views-popover", "lib:definition:type-Popover", {}, ["views-list"]),
-  part(
-    "views-list",
-    "lib:definition:type-ListBox",
-    {},
-    views.map(([key]) => key),
-  ),
-  ...views.map(([key, label, ko]) =>
-    part(
-      key,
-      "lib:definition:type-ListBoxItem",
-      { id: key, children: label },
-      [],
-      { children: { ko } },
-    ),
-  ),
+  // 표시 (달력 · 목록) 와 「자원별」 은 기간과 따로 전환한다 — 기간과 성격이 다른 선택 (사용자 결정
+  // 2026-12-08). 달력은 셋을 합쳐 보기 하나로 읽는다 (`eventCalendarSelectedView`).
   part(
     "display",
     "lib:definition:type-ToggleButtonGroup",

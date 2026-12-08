@@ -46,6 +46,13 @@ import {
   eventCalendarSceneStep,
   type EventCalendarScene,
 } from "../catalog/runtime/eventCalendarScene";
+import { scheduleNavWords } from "../catalog/document/scheduleNav";
+import {
+  scheduleButtonSlots,
+  scheduleSlotTable,
+  scheduleUnitSlot,
+  type ScheduleHeaderCommand,
+} from "../catalog/runtime/scheduleHeaderCommand";
 import { useCatalogLocalized } from "../catalog/runtime/localizedStrings";
 import {
   CATALOG_EVENT_CALENDAR_PERIODS,
@@ -86,16 +93,16 @@ const words = {
   en: {
     previous: "Previous month",
     next: "Next month",
-    previousPeriod: "Previous period",
-    nextPeriod: "Next period",
+    previousPeriod: scheduleNavWords.en.previousPeriod,
+    nextPeriod: scheduleNavWords.en.nextPeriod,
     views: "Calendar view",
     display: "Display",
   },
   ko: {
     previous: "이전 달",
     next: "다음 달",
-    previousPeriod: "이전 기간",
-    nextPeriod: "다음 기간",
+    previousPeriod: scheduleNavWords.ko.previousPeriod,
+    nextPeriod: scheduleNavWords.ko.nextPeriod,
     views: "달력 보기",
     display: "표시",
   },
@@ -239,48 +246,50 @@ export function useEventCalendar(
   // (Previous · next step a month in a month's grid or list, else the period.)
   const monthly = state.view === "month" || state.view === "agenda";
   const { onCreate } = props;
-  // (Each slot table keeps its identity while what it reads stays — the header's Buttons and the
-  //  calendar's event Buttons under the Button context do not draw again.)
-  const buttonSlots = useMemo(
-    () => ({
-      [DEFAULT_SLOT]: {},
-      previous: {
-        onPress: () => state.navigate(state.step(-1)),
-        "aria-label": monthly ? text.previous : text.previousPeriod,
-      },
-      next: {
-        onPress: () => state.navigate(state.step(1)),
-        "aria-label": monthly ? text.next : text.nextPeriod,
-      },
-      today: { onPress: () => state.navigate(state.step(0)) },
-      create: { onPress: onCreate, isDisabled: state.isReadOnly },
-    }),
-    [state, text, monthly, onCreate],
-  );
-  const headingSlots = useMemo(
-    () => ({
-      [DEFAULT_SLOT]: {},
-      title: { children: state.scene.title },
-    }),
-    [state.scene.title],
-  );
   // The view is the header's three controls together (사용자 결정 2026-12-08): each changes its part.
   const parts = eventCalendarViewParts(state.view);
   const choose = (next: Partial<CatalogEventCalendarViewParts>) =>
     state.selectView(eventCalendarComposeView({ ...parts, ...next }));
+  // (ADR-336 결정 6 — the schedule header's commands, applied to the calendar's own state place: its
+  //  reference day, its view's period.)
+  const run = (command: ScheduleHeaderCommand) => {
+    if (command === "today") state.navigate(state.step(0));
+    else if (command === "previous") state.navigate(state.step(-1));
+    else if (command === "next") state.navigate(state.step(1));
+    else if ("date" in command) state.navigate(command.date);
+    else {
+      const period = CATALOG_EVENT_CALENDAR_PERIODS.find(
+        (value) => value === command.unit,
+      );
+      if (period) choose({ period });
+    }
+  };
+  // (Each slot table keeps its identity while what it reads stays — the header's Buttons and the
+  //  calendar's event Buttons under the Button context do not draw again.)
+  const buttonSlots = useMemo(
+    () =>
+      scheduleSlotTable(["today", "previous", "next", "create"], {
+        ...scheduleButtonSlots(run, {
+          previous: {
+            "aria-label": monthly ? text.previous : text.previousPeriod,
+          },
+          next: { "aria-label": monthly ? text.next : text.nextPeriod },
+        }),
+        create: { onPress: onCreate, isDisabled: state.isReadOnly },
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [state, text, monthly, onCreate],
+  );
+  const headingSlots = useMemo(
+    () =>
+      scheduleSlotTable(["title"], { title: { children: state.scene.title } }),
+    [state.scene.title],
+  );
   const viewGroupSlots = useMemo(
-    () => ({
-      [DEFAULT_SLOT]: {},
-      view: {
-        "aria-label": text.views,
-        onChange: (key: unknown) => {
-          const period = CATALOG_EVENT_CALENDAR_PERIODS.find(
-            (value) => value === key,
-          );
-          if (period) choose({ period });
-        },
-      },
-    }),
+    () =>
+      scheduleSlotTable(["view"], {
+        view: scheduleUnitSlot(run, undefined, { "aria-label": text.views }),
+      }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [state, text],
   );

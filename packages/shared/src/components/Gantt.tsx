@@ -19,7 +19,6 @@ import {
   useMemo,
   useState,
   useSyncExternalStore,
-  type Key,
   type ReactNode,
   type Ref,
 } from "react";
@@ -28,7 +27,6 @@ import { HeadingContext } from "react-aria-components/Heading";
 import { useLocale } from "react-aria-components/I18nProvider";
 import { SelectContext } from "react-aria-components/Select";
 import {
-  DEFAULT_SLOT,
   Provider,
   useContextProps,
   type ContextValue,
@@ -38,13 +36,20 @@ import {
   useRenderProps,
   type RenderProps,
 } from "react-aria-components/useRenderProps";
-import { DateFormatter } from "@internationalized/date";
 import {
+  ganttFirstDay,
   ganttPeriod,
+  ganttPeriodTitle,
   shiftTimelineWall,
   TABLE_TIMELINE_SCALES,
   timelineDayText,
 } from "../catalog/runtime/tableTimelineDates";
+import {
+  type GanttCommand,
+  scheduleButtonSlots,
+  scheduleSlotTable,
+  scheduleUnitSlot,
+} from "../catalog/runtime/scheduleHeaderCommand";
 import { GANTT_SLOT_NAMES } from "./ganttSlotNames";
 import {
   dropOwnProps,
@@ -98,12 +103,13 @@ type GanttScale = (typeof TABLE_TIMELINE_SCALES)[number];
 
 /**
  * The running view a Gantt follows (the catalog's — its Table's scene): the scale, the period's
- * name and the toolbar's action (`today` · `prev` · `next` · `minus` · `plus` · a scale).
+ * name and the toolbar's action — the schedule header's commands (`today` · `previous` · `next` ·
+ * a unit · a day — ADR-336) and the zoom buttons.
  */
 export interface GanttView {
   readonly scale?: string;
   readonly periodLabel?: string;
-  readonly onAction?: (key: Key) => void;
+  readonly onAction?: (command: GanttCommand) => void;
 }
 
 /** An outside source of the view (an external store — `null` until it has one). */
@@ -130,6 +136,8 @@ export interface GanttProps
   defaultDate?: string;
   defaultZoom?: number;
   timeZone?: string;
+  /** The week's first day (RAC's day name) — else the locale's (ADR-336 사용자 결정 2). */
+  firstDayOfWeek?: string;
   showWeekends?: boolean;
   showToday?: boolean;
   /** Its tasks cannot be created or changed. */
@@ -219,25 +227,32 @@ export function useGanttState(props: GanttProps): GanttState {
   const [day, setDay] = useState(() => dayOf(props.defaultDate, Date.now()));
   const own = useMemo<GanttView | undefined>(() => {
     if (source) return undefined;
-    const period = ganttPeriod(scale, day, 0);
+    // (ADR-336 — the period's title by its scale · the week's first day, as the catalog's.)
+    const period = ganttPeriod(
+      scale,
+      day,
+      ganttFirstDay(locale, props.firstDayOfWeek),
+    );
     return {
       scale,
-      periodLabel: new DateFormatter(locale, {
-        month: "long",
-        year: "numeric",
-        timeZone: "UTC",
-      }).format(new Date((period.start + period.end) / 2)),
-      onAction: (key) => {
-        if (key === "today") setDay(dayOf(undefined, Date.now()));
-        else if (key === "prev" || key === "next")
+      periodLabel: ganttPeriodTitle(scale, period.start, period.end, locale),
+      // (The schedule header's commands — ADR-336 결정 6; no zoom without a time axis.)
+      onAction: (command) => {
+        if (command === "today") setDay(dayOf(undefined, Date.now()));
+        else if (command === "previous" || command === "next")
           setDay((now) =>
-            shiftTimelineWall(now, scale, key === "prev" ? -1 : 1),
+            shiftTimelineWall(now, scale, command === "previous" ? -1 : 1),
           );
-        else if (TABLE_TIMELINE_SCALES.includes(key as GanttScale))
-          setScale(key as GanttScale);
+        else if (typeof command === "object" && "date" in command)
+          setDay((now) => dayOf(command.date, now));
+        else if (
+          typeof command === "object" &&
+          TABLE_TIMELINE_SCALES.includes(command.unit as GanttScale)
+        )
+          setScale(command.unit as GanttScale);
       },
     };
-  }, [source, scale, day, locale]);
+  }, [source, scale, day, locale, props.firstDayOfWeek]);
   const view = source ? given : own!;
   const isReadOnly = props.isReadOnly === true;
   return useMemo(() => ({ view, isReadOnly }), [view, isReadOnly]);
@@ -251,57 +266,43 @@ export function useGantt(state: GanttState) {
   const action = state.view?.onAction;
   const scale = state.view?.scale;
   const period = state.view?.periodLabel;
+  // (ADR-336 결정 6 — the schedule header's slot tables and commands, as the calendar's.)
   const buttonSlots = useMemo(
-    () =>
-      slots(
+    () => ({
+      slots: scheduleSlotTable(
         GANTT_SLOT_NAMES.Button,
         action && {
-          today: { onPress: () => action("today") },
-          previous: { onPress: () => action("prev") },
-          next: { onPress: () => action("next") },
-          zoomOut: { onPress: () => action("minus") },
-          zoomIn: { onPress: () => action("plus") },
+          ...scheduleButtonSlots(action),
+          zoomOut: { onPress: () => action("zoomOut") },
+          zoomIn: { onPress: () => action("zoomIn") },
           // (Its DialogTrigger opens the add-task dialog — no press of its own.)
           addTask: {},
         },
       ),
+    }),
     [action],
   );
   const selectSlots = useMemo(
-    () =>
-      slots(
+    () => ({
+      slots: scheduleSlotTable(
         GANTT_SLOT_NAMES.Select,
         action && scale
-          ? { scale: { value: scale, onChange: action } }
+          ? { scale: scheduleUnitSlot(action, scale) }
           : undefined,
       ),
+    }),
     [action, scale],
   );
   const headingSlots = useMemo(
-    () =>
-      slots(
+    () => ({
+      slots: scheduleSlotTable(
         GANTT_SLOT_NAMES.Heading,
         period === undefined ? undefined : { title: { children: period } },
       ),
+    }),
     [period],
   );
   return { buttonSlots, headingSlots, selectSlots };
-}
-
-/**
- * Every slot name is there from the first render — RAC throws on a slot its provider lacks — and
- * the default slot keeps a slot-less part as it is. Without values the slots are empty.
- */
-function slots(
-  names: readonly string[],
-  values: Readonly<Record<string, object>> | undefined | false,
-) {
-  return {
-    slots: Object.fromEntries([
-      [DEFAULT_SLOT, {}],
-      ...names.map((name) => [name, (values || undefined)?.[name] ?? {}]),
-    ]) as Record<string, object>,
-  };
 }
 
 export function Gantt(input: GanttProps): ReactNode {
