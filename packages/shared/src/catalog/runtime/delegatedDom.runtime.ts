@@ -1,4 +1,5 @@
 import { eventCalendarParts } from "./eventCalendarSource";
+import { scheduleWeekDay } from "./schedulePeriod";
 import {
   catalogOwnedPartSource,
   catalogPartSource,
@@ -2094,12 +2095,24 @@ const wholeCount = (value: unknown) =>
     : undefined;
 
 /** S2 `firstDayOfWeek` — one of RAC's day names, else unset (the locale's own first day). */
-const DAYS_OF_WEEK = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+const firstDayOfWeek = scheduleWeekDay;
 
-const firstDayOfWeek = (value: unknown) =>
-  typeof value === "string" && DAYS_OF_WEEK.includes(value)
-    ? (value as "sun" | "mon" | "tue" | "wed" | "thu" | "fri" | "sat")
-    : undefined;
+/** A Checkbox · Switch an editor drives (`fieldOf`): its value · change · read-only · disabled. */
+const toggleFieldProps = (
+  props: Readonly<Record<string, unknown>>,
+  field: {
+    value?: unknown;
+    onChange?: unknown;
+    isReadOnly?: boolean;
+    isDisabled?: boolean;
+  },
+) => ({
+  defaultSelected: undefined,
+  isSelected: !!field.value,
+  onChange: field.onChange,
+  isReadOnly: !!(props.isReadOnly || field.isReadOnly),
+  isDisabled: !!(props.isDisabled || field.isDisabled),
+});
 
 /**
  * A placeholder date the document wrote as text (`2030-03-15`), at the field's granularity: RAC
@@ -3564,13 +3577,7 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
         name: opt(props.name),
         value: opt(props.value),
         autoFocus: bool(props.autoFocus),
-        ...(field && {
-          defaultSelected: undefined,
-          isSelected: !!field.value,
-          onChange: field.onChange,
-          isReadOnly: !!(props.isReadOnly || field.isReadOnly),
-          isDisabled: !!(props.isDisabled || field.isDisabled),
-        }),
+        ...(field && toggleFieldProps(props, field)),
         // (Its render props are the state frame of the `showWhen` nodes inside — Decision 7.)
         children: catalogStateChildren(input.node.id, () => renderAll(input)),
       });
@@ -3733,13 +3740,7 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
               ? bool(props.isRequired) || undefined
               : bool(props.isRequired),
             autoFocus: bool(props.autoFocus),
-            ...(field && {
-              defaultSelected: undefined,
-              isSelected: !!field.value,
-              onChange: field.onChange,
-              isReadOnly: !!(props.isReadOnly || field.isReadOnly),
-              isDisabled: !!(props.isDisabled || field.isDisabled),
-            }),
+            ...(field && toggleFieldProps(props, field)),
             // (Its render props are the state frame of the `showWhen` nodes inside — Decision 7.)
             children: catalogStateChildren(input.node.id, () =>
               renderAll(input),

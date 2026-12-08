@@ -18,9 +18,12 @@ import type { ResolvedCatalogNode } from "./resolver";
  * the axis middle falls in (ADR-336 사용자 결정 1: the step 「이전 · 다음」 take, so a wheel pan
  * still moves it).
  */
+/** The axis's scale (an unknown one → day). */
+export const ganttAxisScale = (source: TimelineTableSource) =>
+  TABLE_TIMELINE_SCALES.find((key) => key === source.scale) ?? "day";
+
 export function ganttAxisText(source: TimelineTableSource, locale: string) {
-  const scale =
-    TABLE_TIMELINE_SCALES.find((key) => key === source.scale) ?? "day";
+  const scale = ganttAxisScale(source);
   const zone = resolveScheduleTimeZone(source.timeZone);
   const anchor = ganttAxisAnchor(source.start, source.end, zone, Date.now());
   const { axis, firstDay } = ganttAxisWindow(
@@ -134,7 +137,7 @@ export function projectGanttNav(
   // (A Gantt whose time axis is gone — its timeline Column made a Text one — keeps the toolbar:
   //  the icon-only buttons' names are not the axis', only the period · scale text is.)
   const source = table && catalogTimelineSourceOf(table.props);
-  const axisScale = source && ganttAxisText(source, locale).scale;
+  const axisScale = source && ganttAxisScale(source);
   const labels: Record<string, keyof typeof words> = {
     previous: "prev",
     next: "next",

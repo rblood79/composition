@@ -36,7 +36,7 @@ export const scheduleNavWords = {
   },
 } as const;
 
-export type ScheduleNavWord = keyof typeof scheduleNavWords.en;
+type ScheduleNavWord = keyof typeof scheduleNavWords.en;
 
 /** An English text and its Korean (`localizedProps`). */
 export type ScheduleWords = readonly [en: string, ko: string];
@@ -96,7 +96,7 @@ function part(
 }
 
 /** A header ActionButton (S2 `ActionButtonGroup`'s — the root's size reaches it). */
-function actionButton(
+export function scheduleActionButton(
   id: LibraryTemplateId,
   props: LibraryTemplateNode["props"],
   label?: ScheduleWords,
@@ -126,7 +126,11 @@ export function scheduleHeaderParts(
 ): LibraryTemplateNode[] {
   const { id, keys, unit } = spec;
   return [
-    actionButton(id(keys.today), { slot: "today", icon: "" }, words("today")),
+    scheduleActionButton(
+      id(keys.today),
+      { slot: "today", icon: "" },
+      words("today"),
+    ),
     {
       ...part(id(keys.periodHeader), "lib:definition:type-CalendarHeader", {}, [
         id(keys.periodMonth),
@@ -139,7 +143,7 @@ export function scheduleHeaderParts(
       id(keys.title),
       id(keys.next),
     ]),
-    actionButton(id(keys.previous), {
+    scheduleActionButton(id(keys.previous), {
       slot: "previous",
       icon: "chevron-left",
       isQuiet: true,
@@ -151,7 +155,7 @@ export function scheduleHeaderParts(
       visual: spec.titleVisual,
       layout: { flexShrink: "0" },
     },
-    actionButton(id(keys.next), {
+    scheduleActionButton(id(keys.next), {
       slot: "next",
       icon: "chevron-right",
       isQuiet: true,

@@ -276,8 +276,9 @@ export function writeSchedule(
       target.draft.allDay === draft.allDay
     )
       return target.row[key];
-    return readScheduleInstant(draft[key], zone)
-      ? scheduleStoredValue(draft[key], zone, draft.allDay)
+    const read = readScheduleInstant(draft[key], zone);
+    return read
+      ? scheduleStoredValue(draft[key], zone, draft.allDay, read.instant)
       : undefined;
   }
   const startValue = stored("start"),

@@ -27,12 +27,6 @@ export const eventEditorDefinition: LibraryDefinition = {
 
 const fixed = fixedTemplateParts(id);
 const { labeled } = fixed;
-const part = (
-  name: string,
-  definition: string,
-  children: string[] = [],
-  props: PropValues = {},
-) => fixed.part(name, definition, children, props);
 function field(
   name: string,
   type: string,
@@ -46,7 +40,7 @@ function field(
 
 const buttons = ["remove", "close", "save"];
 const fields = ["title", "resource", "allDay", "date", "period"];
-const frame = scheduleDialogFrame(part, id, {
+const frame = scheduleDialogFrame(fixed.part, id, {
   dialog: "body",
   headings: ["heading", "edit-heading"],
   fields,
@@ -80,14 +74,7 @@ export const eventEditorParts: readonly LibraryTemplateNode[] = [
   }),
   // (사용자 결정 5 — the two editors' date input: an all-day Switch and one period picker, a
   //  single date when the binding has no end.)
-  field(
-    "allDay",
-    "origin-component-switch",
-    "All day",
-    "종일",
-    {},
-    "children",
-  ),
+  field("allDay", "origin-component-switch", "All day", "종일", {}, "children"),
   field("date", "origin-component-datefield", "Date", "날짜", {
     isRequired: true,
     shouldForceLeadingZeros: false,

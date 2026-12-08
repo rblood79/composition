@@ -1,6 +1,7 @@
 import { EVENT_DAY_LIST_DEFINITION } from "./dialogIdentity";
 import { eventEditorDefinition, eventEditorParts } from "./eventEditorOrigins";
 import {
+  scheduleActionButton,
   scheduleHeaderParts,
   scheduleToolbarChildren,
   scheduleUnitItem,
@@ -119,13 +120,10 @@ export const EVENT_CALENDAR_TEMPLATES: readonly LibraryTemplateNode[] = [
       items: views.map((key) => scheduleUnitItem(key, key, key)),
     },
   }),
-  part(
-    "create",
-    "lib:definition:origin-component-actionbutton",
-    { slot: "create", icon: "plus", label: "Create event" },
-    [],
-    { label: { ko: "일정 만들기" } },
-  ),
+  scheduleActionButton(id("create"), { slot: "create", icon: "plus" }, [
+    "Create event",
+    "일정 만들기",
+  ]),
   {
     ...part("spacer", "lib:definition:type-frame", {}),
     layout: { flexGrow: "1", flexShrink: "1", flexBasis: "0px" },

@@ -20,6 +20,7 @@ export {
 } from "./ganttIdentity";
 import { ganttNavWords } from "./ganttNavLabels";
 import {
+  scheduleActionButton,
   scheduleHeaderParts,
   scheduleToolbarChildren,
   scheduleUnitItem,
@@ -156,20 +157,11 @@ function navButton(
   icon?: string,
   word?: Word,
 ): LibraryTemplateNode {
-  return {
-    id: navId(key),
-    definitionId: "lib:definition:origin-component-actionbutton",
-    children: [],
-    props: {
-      slot,
-      icon: icon ?? "",
-      label: word ? ganttNavWords.en[word] : "",
-    },
-    ...(word
-      ? { localizedProps: { label: { ko: ganttNavWords.ko[word] } } }
-      : {}),
-    visual: {},
-  };
+  return scheduleActionButton(
+    navId(key),
+    { slot, icon: icon ?? "" },
+    word ? [ganttNavWords.en[word], ganttNavWords.ko[word]] : undefined,
+  );
 }
 // ADR-336 — today · the period (a Calendar's header as it stands — 사용자 결정 2026-12-03: its
 // heading is the Gantt's `title` slot, its period; no date popover; the previous · next buttons take

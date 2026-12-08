@@ -15,7 +15,7 @@ import type {
 export type ScheduleDialogPart = (
   name: string,
   definition: string,
-  children?: string[],
+  children?: readonly string[],
   props?: PropValues,
 ) => LibraryTemplateNode;
 

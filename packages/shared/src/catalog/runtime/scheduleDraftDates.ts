@@ -5,7 +5,7 @@
  * start → the next day) or into times (midnight). Texts only — no date library: the Canvas's dialog
  * sample reads them too (a picker's value there is its text).
  */
-const DAY = 86_400_000;
+import { SCHEDULE_DAY_MS as DAY } from "../../collections/scheduleSpan";
 
 /** A day text moved by `days` (`YYYY-MM-DD`). */
 function shiftDay(text: string, days: number): string {

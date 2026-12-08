@@ -28,7 +28,7 @@ function taskForm(
   const part = (
     name: string,
     definition: string,
-    children: string[] = [],
+    children: readonly string[] = [],
     props: PropValues = {},
     text?: [string, Word],
   ) => {

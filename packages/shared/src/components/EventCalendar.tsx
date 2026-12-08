@@ -28,7 +28,6 @@ import { ButtonContext } from "react-aria-components/Button";
 import { HeadingContext } from "react-aria-components/Heading";
 import { I18nProvider, useLocale } from "react-aria-components/I18nProvider";
 import {
-  DEFAULT_SLOT,
   Provider,
   useContextProps,
   type ContextValue,
@@ -294,27 +293,27 @@ export function useEventCalendar(
     [state, text],
   );
   const displaySlots = useMemo(
-    () => ({
-      [DEFAULT_SLOT]: {},
-      display: {
-        "aria-label": text.display,
-        onSelectionChange: (keys: Iterable<unknown>) =>
-          choose({ list: [...keys].includes("list") }),
-      },
-    }),
+    () =>
+      scheduleSlotTable(["display"], {
+        display: {
+          "aria-label": text.display,
+          onSelectionChange: (keys: Iterable<unknown>) =>
+            choose({ list: [...keys].includes("list") }),
+        },
+      }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [state, text],
   );
   // (「Resources」 splits a day's time grid — off in a list or another period.)
   const resourcesOff = parts.period !== "day" || parts.list;
   const toggleSlots = useMemo(
-    () => ({
-      [DEFAULT_SLOT]: {},
-      resources: {
-        onChange: (isSelected: boolean) => choose({ resources: isSelected }),
-        isDisabled: resourcesOff,
-      },
-    }),
+    () =>
+      scheduleSlotTable(["resources"], {
+        resources: {
+          onChange: (isSelected: boolean) => choose({ resources: isSelected }),
+          isDisabled: resourcesOff,
+        },
+      }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [state, resourcesOff],
   );

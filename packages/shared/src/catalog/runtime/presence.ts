@@ -5014,7 +5014,7 @@ function ownDerivedPropsBase(
         ? scheduleHeaderOwnerOf(unitSelect, get, typeOf)
         : undefined;
     if (schedule && unitSelect) {
-      const unit = scheduleHeaderUnit(schedule, get, typeOf, locale);
+      const unit = scheduleHeaderUnit(schedule, get, typeOf);
       const label = catalogGroupItems(unitSelect, get, typeOf).find(
         (item) => catalogItemKey(item, typeOf) === unit,
       )?.props.children;

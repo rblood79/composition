@@ -32,12 +32,25 @@ export interface EventCalendarSource {
  * 머리의 보기 Select 와 기간 제목은 프레임 · 머리 Toolbar · 기간의 Calendar 머리를 통해 달력에 속한다
  * (2026-12-08 — 머리줄이 Gantt 와 같은 RAC Toolbar). 다른 컴포넌트의 내부까지 읽지 않는다.
  */
-const HEADER_PASSES: ReadonlySet<string> = new Set([
+export const SCHEDULE_HEADER_PASSES: ReadonlySet<string> = new Set([
   "frame",
   "Toolbar",
   "CalendarHeader",
   "CalendarMonth",
 ]);
+
+/** The root a header part sits in, past the header's wrappers — when `isRoot` takes it. */
+export function scheduleHeaderRootOf(
+  node: CatalogConsumerNode,
+  get: CatalogRecordLookup,
+  typeOf: CatalogTypeOf,
+  isRoot: (type: string) => boolean,
+): CatalogConsumerNode | undefined {
+  let parent = get(node.parentId);
+  while (parent && SCHEDULE_HEADER_PASSES.has(typeOf(parent)))
+    parent = get(parent.parentId);
+  return parent && isRoot(typeOf(parent)) ? parent : undefined;
+}
 export function* eventCalendarParts(
   owner: CatalogConsumerNode,
   get: CatalogRecordLookup,
@@ -49,7 +62,8 @@ export function* eventCalendarParts(
     const type = typeOf(child);
     if (child.hidden && type !== "EventCalendarEvent") continue;
     yield child;
-    if (HEADER_PASSES.has(type)) yield* eventCalendarParts(child, get, typeOf);
+    if (SCHEDULE_HEADER_PASSES.has(type))
+      yield* eventCalendarParts(child, get, typeOf);
   }
 }
 
@@ -59,10 +73,12 @@ export function eventCalendarOwnerOf(
   get: CatalogRecordLookup,
   typeOf: CatalogTypeOf,
 ): CatalogConsumerNode | undefined {
-  let parent = get(node.parentId);
-  while (parent && HEADER_PASSES.has(typeOf(parent)))
-    parent = get(parent.parentId);
-  return parent && typeOf(parent) === "EventCalendar" ? parent : undefined;
+  return scheduleHeaderRootOf(
+    node,
+    get,
+    typeOf,
+    (type) => type === "EventCalendar",
+  );
 }
 
 /**

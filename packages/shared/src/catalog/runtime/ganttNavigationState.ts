@@ -10,7 +10,6 @@ import {
 } from "./tableState";
 import type { GanttScene } from "./tableTimelineEditing";
 import type { GanttCommand } from "./scheduleHeaderCommand";
-export type { GanttCommand } from "./scheduleHeaderCommand";
 
 /**
  * A header command on the Gantt's view (its Table state — HC5): zoom keeps the axis middle; today ·

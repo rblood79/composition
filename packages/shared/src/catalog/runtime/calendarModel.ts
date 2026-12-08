@@ -22,6 +22,7 @@ export { catalogCalendarLocale } from "./calendarFormat";
  * A cell outside its grid's month (month view) is hidden in the DOM (`CalendarCommon.css`
  * `[data-outside-month] { display: none }`) — here an empty cell.
  */
+import { scheduleWeekDay, type ScheduleWeekDay } from "./schedulePeriod";
 import {
   type CalendarDate,
   createCalendar,
@@ -47,16 +48,7 @@ import {
   catalogDateRange,
 } from "./dateValueRead";
 
-type DayName = "sun" | "mon" | "tue" | "wed" | "thu" | "fri" | "sat";
-const DAY_NAMES: readonly DayName[] = [
-  "sun",
-  "mon",
-  "tue",
-  "wed",
-  "thu",
-  "fri",
-  "sat",
-];
+type DayName = ScheduleWeekDay;
 
 interface Duration {
   days?: number;
@@ -325,7 +317,7 @@ function context(
   if (span.days) span.days--;
   else span.days = -1;
   const end = start.add(span);
-  const day = DAY_NAMES.find((name) => name === input.firstDayOfWeek);
+  const day = scheduleWeekDay(input.firstDayOfWeek);
   const weeks = input.weeksInMonth;
   return {
     locale,

@@ -191,11 +191,10 @@ function context(
     calendar,
   );
   const authored = catalogCalendarDayOf(input.referenceDate);
+  const firstDayOfWeek = scheduleWeekDay(input.firstDayOfWeek);
   return {
     locale,
-    ...(scheduleWeekDay(input.firstDayOfWeek)
-      ? { firstDayOfWeek: scheduleWeekDay(input.firstDayOfWeek) }
-      : {}),
+    ...(firstDayOfWeek ? { firstDayOfWeek } : {}),
     reference: authored ? toCalendar(authored, calendar) : today,
     today,
     timeZone: input.timeZone,
