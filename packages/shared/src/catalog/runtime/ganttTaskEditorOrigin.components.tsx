@@ -26,6 +26,7 @@ import {
 import { useGanttDialogChoices } from "./ganttDialogChoices";
 import {
   catalogDialogActions,
+  openScheduleDialog,
   patchCatalogElement as patch,
 } from "./patchCatalogElement";
 import { useGanttScene } from "./useGanttScene";
@@ -361,13 +362,5 @@ function Editor({
     },
   };
   const modal = draw(context);
-  return (
-    modal &&
-    patch(modal, {
-      isOpen: true,
-      onOpenChange: (open: boolean) => {
-        if (!open) close();
-      },
-    })
-  );
+  return modal && openScheduleDialog(modal, close);
 }

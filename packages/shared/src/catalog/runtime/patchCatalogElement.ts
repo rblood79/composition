@@ -26,3 +26,16 @@ export const CATALOG_TRIGGER_OWNED_OVERLAY = {
   defaultOpen: undefined,
   onOpenChange: undefined,
 } as const;
+
+/**
+ * ADR-336 Phase 4 (F11) — a schedule editor's Modal, open while its target is: closing it (Esc ·
+ * outside press) runs the editor's own close.
+ */
+export function openScheduleDialog(element: ReactElement, close: () => void) {
+  return patchCatalogElement(element, {
+    isOpen: true,
+    onOpenChange: (open: boolean) => {
+      if (!open) close();
+    },
+  });
+}

@@ -8,7 +8,8 @@ import {
   EVENT_EDITOR_DEFINITION,
   EVENT_EDITOR_TEMPLATE,
 } from "./dialogIdentity";
-import { buttonGroupFill, fixedTemplateParts } from "./fixedTemplateParts";
+import { fixedTemplateParts } from "./fixedTemplateParts";
+import { scheduleDialogFrame } from "./scheduleDialogFrame";
 
 const root = EVENT_EDITOR_TEMPLATE;
 const id = (name: string): LibraryTemplateId =>
@@ -24,7 +25,14 @@ export const eventEditorDefinition: LibraryDefinition = {
   stateRules: {},
 };
 
-const { part, labeled } = fixedTemplateParts(id);
+const fixed = fixedTemplateParts(id);
+const { labeled } = fixed;
+const part = (
+  name: string,
+  definition: string,
+  children: string[] = [],
+  props: PropValues = {},
+) => fixed.part(name, definition, children, props);
 function field(
   name: string,
   type: string,
@@ -37,9 +45,16 @@ function field(
 }
 
 const buttons = ["remove", "close", "save"];
+const fields = ["title", "resource", "allDay", "start", "end"];
+const frame = scheduleDialogFrame(part, id, {
+  dialog: "body",
+  headings: ["heading", "edit-heading"],
+  fields,
+  buttons,
+});
 export const eventEditorParts: readonly LibraryTemplateNode[] = [
-  part("", "type-Modal", ["body"], { isDismissable: true }),
-  part("body", "type-Dialog", ["heading", "edit-heading", "form"]),
+  frame.modal,
+  frame.dialog,
   field(
     "heading",
     "origin-component-heading",
@@ -56,15 +71,7 @@ export const eventEditorParts: readonly LibraryTemplateNode[] = [
     { slot: "title" },
     "children",
   ),
-  part("form", "type-Form", [
-    "title",
-    "resource",
-    "allDay",
-    "start",
-    "end",
-    "error",
-    "actions",
-  ]),
+  frame.form,
   field("title", "origin-component-textfield", "Title", "제목", {
     placeholder: "",
   }),
@@ -95,10 +102,7 @@ export const eventEditorParts: readonly LibraryTemplateNode[] = [
     {},
     "children",
   ),
-  {
-    ...part("actions", "origin-component-buttongroup", buttons),
-    slotFills: buttonGroupFill(buttons.map(id)),
-  },
+  frame.actions(),
   field("remove", "origin-component-button", "Delete", "삭제", {
     variant: "negative",
   }),

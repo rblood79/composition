@@ -4,7 +4,7 @@ import {
   GANTT_EDITOR_DEFINITION,
   GANTT_EDITOR_TEMPLATE,
 } from "./dialogIdentity";
-import { buttonGroupFill } from "./fixedTemplateParts";
+import { scheduleDialogFrame } from "./scheduleDialogFrame";
 import { GANTT_NAV_TEMPLATE, GANTT_ROOT_TEMPLATE } from "./ganttIdentity";
 import { ganttDialogWords } from "./ganttDialogLabels";
 import type {
@@ -58,17 +58,12 @@ function taskForm(
   ) => part(name, "origin-component-" + type, [], props, ["label", label]);
   const button = (name: string, label: Word, props: PropValues = {}) =>
     field(name, "button", label, props);
-  part("", "type-Modal", ["dialog"], { isDismissable: true });
-  part("dialog", "type-Dialog", ["heading", "form"]);
-  part("heading", "origin-component-heading", [], { slot: "title" }, [
-    "children",
-    add ? "addTask" : "edit",
-  ]);
-  part(
-    "form",
-    "type-Form",
-    add
-      ? ["title", "parent", "color-label", "color", "error", "actions"]
+  const buttons = add ? ["close", "save"] : ["delete", "close", "save"];
+  const frame = scheduleDialogFrame(part, id, {
+    dialog: "dialog",
+    headings: ["heading"],
+    fields: add
+      ? ["title", "parent", "color-label", "color"]
       : [
           "title",
           "date",
@@ -79,10 +74,13 @@ function taskForm(
           "color-label",
           "color",
           "progress",
-          "error",
-          "actions",
         ],
-  );
+    buttons,
+  });
+  part("heading", "origin-component-heading", [], { slot: "title" }, [
+    "children",
+    add ? "addTask" : "edit",
+  ]);
   field(
     "title",
     "textfield",
@@ -132,9 +130,7 @@ function taskForm(
     "children",
     add ? "taskFailed" : "failed",
   ]);
-  const buttons = add ? ["close", "save"] : ["delete", "close", "save"];
-  const actions = part("actions", "origin-component-buttongroup", buttons);
-  actions.slotFills = buttonGroupFill(buttons.map(id));
+  frame.actions();
   if (!add) button("delete", "remove", { variant: "negative" });
   button("close", "close", { variant: "secondary" });
   button("save", add ? "addTask" : "save", {

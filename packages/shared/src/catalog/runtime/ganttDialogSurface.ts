@@ -1,21 +1,13 @@
 import { GANTT_EDITOR_TEMPLATE } from "../document/dialogIdentity";
-import { catalogPartSource } from "../document/originFork";
+import { isScheduleEditor } from "./scheduleDialogSurface";
 import type {
   CatalogCompositionRoot,
   CatalogConsumerNode,
 } from "./compositionRoot";
-export function isGanttEditor(
+export const isGanttEditor = (
   root: CatalogCompositionRoot,
   node: CatalogConsumerNode | undefined,
-) {
-  if (node?.ruleId !== "Modal") return false;
-  const body = root.domInputs.get(node.children[0]!);
-  return (
-    !!body &&
-    catalogPartSource(root.runtime.graph.library, body.sourceId) ===
-      `${GANTT_EDITOR_TEMPLATE}__dialog`
-  );
-}
+) => isScheduleEditor(root, node, `${GANTT_EDITOR_TEMPLATE}__dialog`);
 
 /** ADR-334 — the Table a Gantt part (its editor, its toolbar) works on: its timeline sibling. */
 export function ganttTableOf(

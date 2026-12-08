@@ -1,5 +1,6 @@
 import {
   catalogDialogActions,
+  openScheduleDialog,
   patchCatalogElement as patch,
 } from "./patchCatalogElement";
 import { useState, type FormEvent } from "react";
@@ -91,13 +92,7 @@ export function EventEditorOrigin({
         };
     },
     controlPart(part, el) {
-      if (part.id === surface.id)
-        return patch(el, {
-          isOpen: true,
-          onOpenChange: (open: boolean) => {
-            if (!open) close();
-          },
-        });
+      if (part.id === surface.id) return openScheduleDialog(el, close);
       switch (name(part)) {
         case "body":
           return target.row

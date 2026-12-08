@@ -412,6 +412,7 @@ import {
   tagGroupTags,
 } from "./delegatedDom.base";
 import { groupTypeOf, domGet } from "./delegatedDom.base";
+import { isScheduleEditor } from "./scheduleDialogSurface";
 export {
   catalogStateSourceValue,
   CATALOG_DATE_VALUE_TYPES,
@@ -4386,15 +4387,9 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
     render: (input) => {
       const { key, ...base } = marker(input);
       const parts = children(input);
-      const editorSurface = parts.find((child) => {
-        if (child.ruleId !== "Modal") return false;
-        const body = input.root.domInputs.get(child.children[0]!);
-        return (
-          !!body &&
-          catalogPartSource(input.root.runtime.graph.library, body.sourceId) ===
-            `${EVENT_EDITOR_TEMPLATE}__body`
-        );
-      });
+      const editorSurface = parts.find((child) =>
+        isScheduleEditor(input.root, child, `${EVENT_EDITOR_TEMPLATE}__body`),
+      );
       const daySurface = parts.find((child) => {
         if (child.ruleId !== "Popover") return false;
         const body = input.root.domInputs.get(child.children[0]!);
