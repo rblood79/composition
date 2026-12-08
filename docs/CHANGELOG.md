@@ -7,6 +7,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [ADR-336 Phase 4 — 일정 편집기의 종일 스위치 · 기간 선택기 하나 · 쓰기 핵심 한 벌] - 2026-12-08
+
+### Changed
+
+- **두 일정 편집기의 날짜 입력이 같은 모양이다 (ADR-336 Phase 4 · 사용자 결정 5)**: EventCalendar 편집기의 종일 Checkbox · 시작 · 끝 칸이 종일 Switch 와 기간 DateRangePicker 하나로 바뀌고 (끝 역할이 없으면 날짜 하나), Gantt 작업 편집기에도 같은 Switch 가 생겼다. Switch 를 켜면 날짜만, 끄면 시각까지 고른다. 하루 단위 기간은 마지막 날까지로 보인다 (저장은 다음 날 — 그대로).
+  - 기간에서 움직이지 않은 쪽 끝은 원래 값을 둬서, 다른 편집자가 그사이 바꾼 끝을 덮지 않는다.
+  - 위치: `runtime/scheduleDraftDates.ts` · `eventEditorOrigin.components.tsx` · `ganttTaskEditorOrigin.components.tsx` · `document/eventEditorOrigins.ts` · `ganttDialogOrigins.ts` · Canvas 대화상자 표본 `resolution/dialogSample.ts`
+  - 편집기 template 자리가 바뀌었다 (EventCalendar `start` · `end` → `date` · `period`, `allDay` 는 Switch). 이미 놓은 편집기의 그 자리 override 는 옮기지 않는다 (개발 단계 — 변환 코드 없음).
+- **일정 쓰기 · 편집 대화상자 틀을 한 벌로 (ADR-336 Phase 4)**: 두 루트의 저장 · 만들기 · 반복 회차 예외 행이 같은 쓰기 핵심 (`commitScheduleWrite` — 늘 전부 아니면 전무) 을, 두 편집기 원본이 같은 틀 builder (`document/scheduleDialogFrame.ts`) 를, 편집 surface 판정 · 열림이 같은 함수 (`runtime/scheduleDialogSurface.ts` · `openScheduleDialog`) 를 쓴다. 화면 변화 없음 (template · 대화상자 DOM 기준선 차이 0).
+
+### Fixed
+
+- **Canvas 의 Gantt 편집기 표본이 하루 단위 기간의 끝을 하루 늦게 보이던 것**: 저장 값 (다음 날) 을 그대로 보였다 — Preview 는 마지막 날.
+  - **Why**: 두 쪽이 끝 변환을 따로 했다. 이제 `schedulePeriodEnd` 하나.
+
+### Tests
+
+- 쓰기 핵심의 원복 RED 3 변이 (부분 쓰기 · 재판정 생략 · 예외 행 생략) 가 모두 실패하도록 Gantt 저장 시험 2 추가 (`adr323GanttTable` — 연결이 바뀐 폼 · 반복 회차 예외 행). 대화상자 DOM 기준선 `adr336DialogBaseline`. live `adr336-p4-live.mjs` 10/10.
+
 ## [ADR-336 Phase 3 — 일정 머리줄 명령 한 모양 · slot helper 하나] - 2026-12-08
 
 ### Changed
