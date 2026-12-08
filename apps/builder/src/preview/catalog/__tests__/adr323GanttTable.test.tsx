@@ -616,12 +616,14 @@ describe("Collection에 연결한 Gantt", () => {
       );
       const heading = within(month).getByRole("heading");
       expect(heading.className).toBe("react-aria-CalendarHeading");
-      expect(heading.textContent).toMatch(/^[A-Z][a-z]+ \d{4}$/);
+      // (ADR-336 사용자 결정 1 — the week scale titles its week's range.)
+      expect(heading.textContent).toMatch(/^[A-Z][a-z]{2} \d{1,2}\u2009–\u2009(?:[A-Z][a-z]{2} )?\d{1,2}, \d{4}$/);
       const canvasHeading = h.workspace.root.canvasInputs.get(
         heading.getAttribute("data-catalog-id")!,
       );
       expect(canvasHeading?.bindingId).toBe("calendarheading");
-      expect(canvasHeading?.props.children).toBe(heading.textContent);
+      // (The Canvas's text is derived with the record — ADR-336 F5.)
+      expect(canvasHeading?.derivedProps?.children).toBe(heading.textContent);
       expect(within(toolbar).queryByRole("dialog")).toBeNull();
       expect(
         within(toolbar).queryByRole("button", { name: heading.textContent! }),
@@ -694,7 +696,7 @@ describe("Collection에 연결한 Gantt", () => {
       });
       expect(
         within(toolbar).getByRole("heading", { level: 2 }).textContent,
-      ).toMatch(/^[A-Z][a-z]+ \d{4}$/);
+      ).toMatch(/^[A-Z][a-z]{2} \d{1,2}\u2009–\u2009(?:[A-Z][a-z]{2} )?\d{1,2}, \d{4}$/);
       const column = [...h.workspace.root.canvasInputs.values()].find(
         (record) => record.props.columnKind === "timeline",
       )!;
@@ -2778,7 +2780,7 @@ it("GanttNav 의 Toolbar 속성 (size · orientation · density · quiet) 이 �
     expect(
       record(trigger)!
         .children.map((id) => h.workspace.root.canvasInputs.get(id))
-        .find((r) => r?.bindingId === "selectvalue")?.props.children,
+        .find((r) => r?.bindingId === "selectvalue")?.derivedProps?.children,
     ).toBe("Week");
     const triggerId = trigger.getAttribute("data-catalog-id")!;
     expect(
@@ -3466,9 +3468,9 @@ describe("Gantt 루트의 slot Provider", () => {
       const headingRecord = toolbar
         .querySelector(".react-aria-CalendarHeading")!
         .getAttribute("data-catalog-id")!;
-      expect(h.session.root!.domInputs.get(headingRecord)?.props.children).toBe(
-        "December 2026",
-      );
+      expect(
+        h.session.root!.domInputs.get(headingRecord)?.derivedProps?.children,
+      ).toBe("December 2026");
       // (Canvas names the moved button too — the resolver's projection covers the Gantt's parts.)
       expect(
         h.workspace.root.domInputs.get(moved.getAttribute("data-catalog-id")!)
