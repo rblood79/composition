@@ -4,7 +4,13 @@ import {
   catalogTimelineDateTime,
 } from "./timelineDate";
 import { resolveScheduleTimeZone } from "../../collections/scheduleTimeZone";
-import { eventCalendarParts, eventCalendarSource } from "./eventCalendarSource";
+import {
+  eventCalendarOwnerOf,
+  eventCalendarParts,
+  eventCalendarSelectedView,
+  eventCalendarSource,
+} from "./eventCalendarSource";
+import { eventCalendarTitle } from "./eventCalendar";
 import { catalogSkeletonState } from "./skeletonContext";
 import { catalogParticipatesInLayout } from "./layoutParticipation";
 import { catalogTimelineDerived, catalogTimelineItemDerived } from "./timeline";
@@ -90,6 +96,7 @@ import {
 } from "./dateValueRead";
 import {
   catalogGroupExpansion,
+  catalogGroupItems,
   catalogGroupDisabledKeys,
   catalogGroupSelection,
   catalogItemDisabledByGroup,
@@ -1535,11 +1542,11 @@ export function catalogHiddenAtRest(
   originBodyOpen?: CatalogOriginBodyOpen,
 ): boolean {
   if (typeOf(node) === "EventCalendarEvent") return true;
-  if (node.props.slot === "create") {
-    const owner = catalogPartParent(node, get, typeOf);
-    if (owner && typeOf(owner) === "EventCalendar" && owner.props.isReadOnly)
-      return true;
-  }
+  if (
+    node.props.slot === "create" &&
+    eventCalendarOwnerOf(node, get, typeOf)?.props.isReadOnly
+  )
+    return true;
   // (A CardView's · Table's · Tree's ActionBar counts its collection's selection — S2
   //  `renderActionBar`; `actionBarContainer.ts`.)
   if (
@@ -1867,7 +1874,7 @@ export function catalogPresenceDependents(
   if (typeOf(scope) === "SideNavPanel" || typeOf(scope) === "SideNav")
     return catalogSideNavDependents(scope, get, typeOf);
   if (typeOf(scope) === "EventCalendar")
-    return partChildrenOf(scope, get, typeOf).filter(
+    return [...eventCalendarParts(scope, get, typeOf)].filter(
       (part) => part.props.slot === "create",
     );
   if (typeOf(scope) === "FieldLabel") return [scope];
@@ -4411,6 +4418,15 @@ function ownDerivedPropsBase(
         ),
       };
   }
+  // (An EventCalendar's 「Resources」 toggle splits a day's grid only — off in another period or a
+  //  list, as the DOM's toggle slot gives it — `useEventCalendar`, 2026-12-08.)
+  if (typeOf(node) === "ToggleButton" && node.props.slot === "resources") {
+    const calendar = eventCalendarOwnerOf(node, get, typeOf);
+    if (calendar) {
+      const { parts } = eventCalendarSelectedView(calendar, get, typeOf);
+      if (parts.period !== "day" || parts.list) return { isDisabled: true };
+    }
+  }
   if (typeOf(node) === "EventCalendarView") {
     const owner = get(node.parentId);
     if (owner && typeOf(owner) === "EventCalendar")
@@ -4919,27 +4935,25 @@ function ownDerivedPropsBase(
   const partType = typeOf(node);
   // (A plain Heading in a calendar's header takes RAC Calendar's `HeadingContext` — the visible
   // range's title, `useVisibleRangeDescription`.)
+  // (An EventCalendar's period title — a CalendarHeading in its header's Calendar header since
+  //  2026-12-08, the Gantt toolbar's period — or a plain Heading.)
+  if (
+    (partType === "CalendarHeading" || partType === "Heading") &&
+    node.props.slot === "title" &&
+    eventCalendarOwnerOf(node, get, typeOf)
+  ) {
+    // (The calendar model's title — its view's period: the month, the week's range, the day — the
+    //  title the DOM's heading slot shows, `useEventCalendar`.)
+    const owner = eventCalendarOwnerOf(node, get, typeOf)!;
+    return {
+      children: eventCalendarTitle(
+        owner.props,
+        eventCalendarSelectedView(owner, get, typeOf).view,
+        locale,
+      ),
+    };
+  }
   if (partType === "Heading") {
-    if (node.props.slot === "title") {
-      const owner = catalogPartParent(node, get, typeOf);
-      if (owner && typeOf(owner) === "EventCalendar") {
-        const {
-          locale: language,
-          calendarSystem,
-          timeZone,
-          defaultDate,
-        } = owner.props;
-        const date =
-          defaultDate || today(resolveScheduleTimeZone(timeZone)).toString();
-        return {
-          children: catalogCalendarHeading(
-            { defaultFocusedValue: date, locale: language, calendarSystem },
-            0,
-            locale,
-          ),
-        };
-      }
-    }
     // (its heading group — S2's `div.heading` in the header row, 2026-11-18)
     const header = get(node.parentId);
     const calendar =
@@ -4989,6 +5003,22 @@ function ownDerivedPropsBase(
     if (order) return { _childOrder: JSON.stringify(order) };
   }
   if (partType === "SelectValue") {
+    // (An EventCalendar's view Select shows the view's name — the Gantt scale's value text, which the
+    //  resolver projects there; the DOM is RAC's SelectValue — 2026-12-08.)
+    const viewSelect = catalogOverlayOwner(node, get, typeOf);
+    const calendar =
+      viewSelect &&
+      typeOf(viewSelect) === "Select" &&
+      viewSelect.props.slot === "view"
+        ? eventCalendarOwnerOf(viewSelect, get, typeOf)
+        : undefined;
+    if (calendar && viewSelect) {
+      const { period } = eventCalendarSelectedView(calendar, get, typeOf).parts;
+      const label = catalogGroupItems(viewSelect, get, typeOf).find(
+        (item) => catalogItemKey(item, typeOf) === period,
+      )?.props.children;
+      if (typeof label === "string") return { children: label };
+    }
     // (ADR-322: a Cascader's value text — the start value's path (or name), the placeholder while
     //  nothing is picked — `runtime/cascader.ts`, the DOM reads the same record.)
     const cascader = catalogCascaderOfTriggerPart(node, get, typeOf);
@@ -5156,16 +5186,24 @@ export function catalogDerivedPropsDependents(
     typeOf(owner) === "EventCalendar"
       ? owner
       : typeOf(owner) === "EventCalendarEvent" ||
+          typeOf(owner) === "Select" ||
           typeOf(owner) === "ToggleButtonGroup" ||
-          typeOf(owner) === "frame"
-        ? catalogPartParent(owner, get, typeOf)
+          typeOf(owner) === "ToggleButton" ||
+          typeOf(owner) === "frame" ||
+          typeOf(owner) === "Toolbar"
+        ? eventCalendarOwnerOf(owner, get, typeOf)
         : undefined;
   const items = [
     ...comboInputs,
     ...(calendarOwner && typeOf(calendarOwner) === "EventCalendar"
       ? [...eventCalendarParts(calendarOwner, get, typeOf)].filter(
           (part) =>
-            typeOf(part) === "EventCalendarView" || typeOf(part) === "Heading",
+            typeOf(part) === "EventCalendarView" ||
+            typeOf(part) === "Heading" ||
+            typeOf(part) === "CalendarHeading" ||
+            // (its 「Resources」 toggle's enabled state — 2026-12-08)
+            (typeOf(part) === "ToggleButton" &&
+              part.props.slot === "resources"),
         )
       : []),
     ...(linkedBar

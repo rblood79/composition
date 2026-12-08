@@ -37,6 +37,7 @@ import {
 import {
   catalogEventCalendarWindow,
   catalogEventCalendarViewOf,
+  eventCalendarIsList,
   EVENT_CALENDAR_WORDS,
   eventCalendarSlotMinutes,
   type CatalogEventCalendarViewKind,
@@ -71,6 +72,7 @@ import type {
   CalendarEventRow,
   EventCalendarSource,
 } from "./eventCalendarSource";
+import { eventCalendarSelectedView } from "./eventCalendarSource";
 import { useCatalogLocalized } from "./localizedStrings";
 
 const words = {
@@ -148,13 +150,15 @@ export function EventCalendarRoot({
       },
     [decoded, owner.props, input.root.environmentLocale],
   );
-  const keys = source.groupId
-    ? input.runtimeProps?.(source.groupId)?.selectedKeys
-    : undefined;
+  // (The view = the header's controls' running values together — period Select · display ·
+  //  「Resources」, 2026-12-08.)
   const selection = input.setRuntimeProps
-    ? Array.isArray(keys)
-      ? keys[0]
-      : source.view
+    ? eventCalendarSelectedView(
+        owner,
+        (id: string) => input.root.domInputs.get(id),
+        input.root.typeOf,
+        (id: string) => input.runtimeProps?.(id),
+      ).view
     : undefined;
   const runtimeDate = input.runtimeProps?.(owner.id)?.referenceDate;
   const reference = typeof runtimeDate === "string" ? runtimeDate : undefined;
@@ -164,7 +168,7 @@ export function EventCalendarRoot({
     owner.props.loadingState === "error" ||
     (!!binding && input.loadingOf?.(binding.collectionId) === "error");
   const text = useCatalogLocalized(words);
-  // 정적 렌더에서는 RAC 그룹의 선택과 달력의 탐색이 이 인스턴스 안에서만 동작한다.
+  // 정적 렌더에서는 보기 Select 의 선택과 달력의 탐색이 이 인스턴스 안에서만 동작한다.
   const [localDate, setLocalDate] = useState<string>();
   const [localView, setLocalView] = useState<string>();
   const [localRows, setLocalRows] = useState<
@@ -705,7 +709,7 @@ export function EventCalendarView({
           />
           {scene.input.showAgenda && <EventList scene={scene} />}
         </div>
-      ) : scene.view === "agenda" ? (
+      ) : eventCalendarIsList(scene.view) ? (
         <EventList scene={scene} />
       ) : (
         <Month {...context} />

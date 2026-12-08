@@ -13,6 +13,7 @@ import {
 } from "../../collections/scheduleSpan";
 import {
   EVENT_CALENDAR_WORDS,
+  eventCalendarRangeTitle,
   eventCalendarSlotMinutes,
 } from "./eventCalendar";
 import { catalogLocalized } from "./localizedStrings";
@@ -101,16 +102,9 @@ export function eventCalendarTimeGrid(input: TimeGridInput) {
     minute: "2-digit",
     timeZone: "UTC",
   });
-  const periodLabel = new DateFormatter(locale, {
-    dateStyle: "medium",
-    timeZone: "UTC",
-  });
   const from = Date.parse(window.from + "T00:00:00Z");
   const until = Date.parse(window.until + "T00:00:00Z");
-  const title = periodLabel.formatRange(
-    new Date(from),
-    new Date(until - SCHEDULE_DAY_MS),
-  );
+  const title = eventCalendarRangeTitle(window, locale);
   const dates: number[] = [];
   for (let wall = from; wall < until; wall += SCHEDULE_DAY_MS) {
     const iso = new Date(wall).toISOString().slice(0, 10);

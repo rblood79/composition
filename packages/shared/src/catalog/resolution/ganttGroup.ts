@@ -19,6 +19,16 @@ export function ganttNavigationProps(language?: string) {
   };
 }
 
+/** An EventCalendar's header toolbar (사용자 지적 2026-12-08 — the Gantt toolbar's pattern). */
+export function eventCalendarNavigationProps(language?: string) {
+  return {
+    catalogEventCalendarNavigation: true,
+    "aria-label": language?.startsWith("ko")
+      ? "달력 탐색"
+      : "Calendar navigation",
+  };
+}
+
 /** The toolbar's text read from the time axis: the scale and the period (month · year) shown. */
 function ganttAxisText(source: TimelineTableSource, locale: string) {
   const scale =

@@ -41,9 +41,11 @@ export function CatalogCalendarHeading({
       slots?: Record<string, { children?: unknown }>;
     } | null
   )?.slots;
-  const period = node.props.catalogGanttPeriodLabel
-    ? slots?.title?.children
-    : undefined;
+  // (An EventCalendar's period heading — `slot="title"`, 2026-12-08 — takes the calendar's the same way.)
+  const period =
+    node.props.catalogGanttPeriodLabel || node.props.slot === "title"
+      ? slots?.title?.children
+      : undefined;
   if (!calendar && !range)
     return createElement(
       RAC.Heading,

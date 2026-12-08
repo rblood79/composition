@@ -4,12 +4,12 @@
  * `useContextProps`, the state hook `useEventCalendarState` (the calendar's model — its period,
  * view, days and events: `eventCalendarScene`, the pure model the Canvas's shapes read too), the
  * behavior hook `useEventCalendar` (the header's RAC slots: previous · next · today · create
- * Buttons, the title Heading, the view ToggleButtonGroup — names in the site's language) and
+ * Buttons, the title Heading, the view Select — names in the site's language) and
  * `useEventCalendarEvent` (an event as the calendar reads it), `useRenderProps` for the default
  * class · render props.
  *
  * DOM: the calendar and its view are `div`s; the header's parts are the author's RAC Button ·
- * Heading · ToggleButtonGroup, filled through their contexts' slots. An event is a data item — the
+ * Heading · Select (the Gantt toolbar's parts — 2026-12-08), filled through their contexts' slots. An event is a data item — the
  * calendar draws it (a month band, a time-grid Button, an agenda row), it draws no element itself.
  * What the days and events look like in a running Preview (the month grid, the time grid and its
  * drag, the agenda, the day list, the editor) is the catalog's lazy chunk
@@ -29,10 +29,13 @@ import { HeadingContext } from "react-aria-components/Heading";
 import { I18nProvider, useLocale } from "react-aria-components/I18nProvider";
 import {
   DEFAULT_SLOT,
+  Provider,
   useContextProps,
   type ContextValue,
   type SlotProps,
 } from "react-aria-components/slots";
+import { SelectContext } from "react-aria-components/Select";
+import { ToggleButtonContext } from "react-aria-components/ToggleButton";
 import { ToggleButtonGroupContext } from "react-aria-components/ToggleButtonGroup";
 import {
   useRenderProps,
@@ -45,24 +48,38 @@ import {
 } from "../catalog/runtime/eventCalendarScene";
 import { useCatalogLocalized } from "../catalog/runtime/localizedStrings";
 import {
+  CATALOG_EVENT_CALENDAR_PERIODS,
+  eventCalendarComposeView,
+  eventCalendarViewParts,
+  type CatalogEventCalendarViewParts,
+} from "../catalog/runtime/eventCalendar";
+import {
   dropOwnProps,
   racDomElement,
   type RacDomAttributes,
 } from "./racDomElement";
 
 // (ADR-335 Decision 8 — the Code view imports the parts an EventCalendar origin places from this
-//  file, S2 `exports/<Component>.ts` style — `codeViewFileExports`: the header's buttons · title ·
-//  view group, the day list popover and the event editor's modal.)
+//  file, S2 `exports/<Component>.ts` style — `codeViewFileExports`: the header's toolbar · buttons ·
+//  period heading · view Select, the day list popover and the event editor's modal.)
+export { ActionButton } from "./ActionButton";
+export { Avatar } from "./Avatar";
+export { Badge } from "./Badge";
 export { Button } from "./Button";
 export { Heading } from "./Content";
 export { DialogTrigger } from "./DialogTrigger.components";
 export { Description, Text } from "./Field";
 export { Icon } from "./Icon";
+export { ListBox, ListBoxItem } from "./ListBox";
 export { Modal } from "./Modal";
 export { Popover } from "./Popover";
 export { ToggleButton } from "./ToggleButton";
 export { ToggleButtonGroup } from "./ToggleButtonGroup";
+export { Toolbar } from "./Toolbar";
+export { CalendarHeading } from "react-aria-components/Calendar";
+export { Collection } from "react-aria-components/Collection";
 export { OverlayArrow } from "react-aria-components/Popover";
+export { Select, SelectValue } from "react-aria-components/Select";
 
 /** The header's names (the calendar's own — its Buttons carry an icon, no text). */
 const words = {
@@ -72,6 +89,7 @@ const words = {
     previousPeriod: "Previous period",
     nextPeriod: "Next period",
     views: "Calendar view",
+    display: "Display",
   },
   ko: {
     previous: "이전 달",
@@ -79,13 +97,17 @@ const words = {
     previousPeriod: "이전 기간",
     nextPeriod: "다음 기간",
     views: "달력 보기",
+    display: "표시",
   },
 };
 
 // ── EventCalendar ──────────────────────────────────────────────────────
 
 export interface EventCalendarRenderProps {
-  /** The view drawn: `month` · `week` · `day` · `days` · `resource` · `agenda`. */
+  /**
+   * The view drawn: a period (`month` · `week` · `day` · `days`), its list (`agenda` — a month's,
+   * `agenda-<period>`), or a day by resource (`resource`) — `eventCalendarComposeView`.
+   */
   view: string;
   /** Its events cannot be created or changed. */
   isReadOnly: boolean;
@@ -120,7 +142,7 @@ export interface EventCalendarProps
   isReadOnly?: boolean;
   /** The reference day changed (previous · next · today) — given, the caller keeps it. */
   onNavigate?: (day: string) => void;
-  /** The view group's key changed. */
+  /** The view Select's key changed. */
   onViewChange?: (view: string) => void;
   /** 「Create event」. */
   onCreate?: () => void;
@@ -205,13 +227,17 @@ export function useEventCalendarState(
   );
 }
 
-/** The header's slots (RAC Button · Heading · ToggleButtonGroup) and the alert line. */
+/**
+ * The header's slots (RAC Button · Heading · the period Select · the display ToggleButtonGroup · the
+ * 「Resources」 ToggleButton — 2026-12-08) and the alert line.
+ */
 export function useEventCalendar(
   props: EventCalendarProps,
   state: EventCalendarState,
 ) {
   const text = useCatalogLocalized(words);
-  const timeGrid = !!state.scene.timeGrid;
+  // (Previous · next step a month in a month's grid or list, else the period.)
+  const monthly = state.view === "month" || state.view === "agenda";
   const { onCreate } = props;
   // (Each slot table keeps its identity while what it reads stays — the header's Buttons and the
   //  calendar's event Buttons under the Button context do not draw again.)
@@ -220,16 +246,16 @@ export function useEventCalendar(
       [DEFAULT_SLOT]: {},
       previous: {
         onPress: () => state.navigate(state.step(-1)),
-        "aria-label": timeGrid ? text.previousPeriod : text.previous,
+        "aria-label": monthly ? text.previous : text.previousPeriod,
       },
       next: {
         onPress: () => state.navigate(state.step(1)),
-        "aria-label": timeGrid ? text.nextPeriod : text.next,
+        "aria-label": monthly ? text.next : text.nextPeriod,
       },
       today: { onPress: () => state.navigate(state.step(0)) },
       create: { onPress: onCreate, isDisabled: state.isReadOnly },
     }),
-    [state, text, timeGrid, onCreate],
+    [state, text, monthly, onCreate],
   );
   const headingSlots = useMemo(
     () => ({
@@ -238,22 +264,58 @@ export function useEventCalendar(
     }),
     [state.scene.title],
   );
+  // The view is the header's three controls together (사용자 결정 2026-12-08): each changes its part.
+  const parts = eventCalendarViewParts(state.view);
+  const choose = (next: Partial<CatalogEventCalendarViewParts>) =>
+    state.selectView(eventCalendarComposeView({ ...parts, ...next }));
   const viewGroupSlots = useMemo(
     () => ({
       [DEFAULT_SLOT]: {},
       view: {
         "aria-label": text.views,
-        onSelectionChange: (keys: Iterable<unknown>) =>
-          state.selectView(String([...keys][0] ?? "month")),
+        onChange: (key: unknown) => {
+          const period = CATALOG_EVENT_CALENDAR_PERIODS.find(
+            (value) => value === key,
+          );
+          if (period) choose({ period });
+        },
       },
     }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [state, text],
+  );
+  const displaySlots = useMemo(
+    () => ({
+      [DEFAULT_SLOT]: {},
+      display: {
+        "aria-label": text.display,
+        onSelectionChange: (keys: Iterable<unknown>) =>
+          choose({ list: [...keys].includes("list") }),
+      },
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [state, text],
+  );
+  // (「Resources」 splits a day's time grid — off in a list or another period.)
+  const resourcesOff = parts.period !== "day" || parts.list;
+  const toggleSlots = useMemo(
+    () => ({
+      [DEFAULT_SLOT]: {},
+      resources: {
+        onChange: (isSelected: boolean) => choose({ resources: isSelected }),
+        isDisabled: resourcesOff,
+      },
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [state, resourcesOff],
   );
   return {
     alertProps: { role: "alert" as const },
     buttonSlots,
     headingSlots,
     viewGroupSlots,
+    displaySlots,
+    toggleSlots,
   };
 }
 
@@ -264,8 +326,14 @@ export function EventCalendar(input: EventCalendarProps): ReactNode {
     EventCalendarContext,
   );
   const state = useEventCalendarState(props);
-  const { alertProps, buttonSlots, headingSlots, viewGroupSlots } =
-    useEventCalendar(props, state);
+  const {
+    alertProps,
+    buttonSlots,
+    headingSlots,
+    viewGroupSlots,
+    displaySlots,
+    toggleSlots,
+  } = useEventCalendar(props, state);
   const buttonContext = useMemo(() => ({ slots: buttonSlots }), [buttonSlots]);
   const headingContext = useMemo(
     () => ({ slots: headingSlots }),
@@ -275,6 +343,11 @@ export function EventCalendar(input: EventCalendarProps): ReactNode {
     () => ({ slots: viewGroupSlots }),
     [viewGroupSlots],
   );
+  const displayContext = useMemo(
+    () => ({ slots: displaySlots }),
+    [displaySlots],
+  );
+  const toggleContext = useMemo(() => ({ slots: toggleSlots }), [toggleSlots]);
   const {
     scene: _scene,
     isReadOnly: _isReadOnly,
@@ -313,11 +386,16 @@ export function EventCalendar(input: EventCalendarProps): ReactNode {
           <I18nProvider locale={state.scene.locale}>
             <ButtonContext.Provider value={buttonContext}>
               <HeadingContext.Provider value={headingContext}>
-                <ToggleButtonGroupContext.Provider value={viewGroupContext}>
-                  <EventCalendarStateContext.Provider value={state}>
-                    {renderProps.children}
-                  </EventCalendarStateContext.Provider>
-                </ToggleButtonGroupContext.Provider>
+                <Provider
+                  values={[
+                    [SelectContext, viewGroupContext as never],
+                    [ToggleButtonGroupContext, displayContext as never],
+                    [ToggleButtonContext, toggleContext as never],
+                    [EventCalendarStateContext, state],
+                  ]}
+                >
+                  {renderProps.children}
+                </Provider>
               </HeadingContext.Provider>
             </ButtonContext.Provider>
           </I18nProvider>

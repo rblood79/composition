@@ -117,6 +117,43 @@ function bindProps(props: PropWrites, bindings: TemplateBindings): PropWrites {
   }
   return out;
 }
+/** The prop types a node's definition accepts (library or project definition). */
+function acceptsOf(
+  draft: CommandDraft,
+  definitionId: string,
+): Readonly<Record<string, string>> {
+  const definition = definitionId.startsWith("lib:")
+    ? draft.reader.library.definitions.get(
+        definitionId as `lib:definition:${string}`,
+      )
+    : draft.reader.getEntry(definitionId);
+  return definition && "accepts" in definition
+    ? (definition.accepts as Readonly<Record<string, string>>)
+    : {};
+}
+/**
+ * A detached copy's `{key}` no instance value filled, on a prop that takes no text (an ActionButton's
+ * count Badge `value: "{badge}"` — a number): left out, as the part shows none (2026-12-08 — the
+ * placeholder failed the copy's type check, so no Toolbar ActionButton could be detached). A text
+ * prop keeps its placeholder (`{icon}` hides its glyph by it).
+ */
+function withoutUnboundTyped(
+  props: PropWrites,
+  accepts: Readonly<Record<string, string>>,
+): PropWrites {
+  let out: Record<string, PropWrites[string]> | undefined;
+  for (const [key, write] of Object.entries(props))
+    if (
+      write.kind === "set" &&
+      typeof write.value === "string" &&
+      WHOLE_TEMPLATE_BINDING.test(write.value) &&
+      Object.hasOwn(accepts, key) &&
+      accepts[key] !== "string" &&
+      accepts[key] !== "slot"
+    )
+      delete (out ??= { ...props })[key];
+  return out ?? props;
+}
 const sets = <T>(
   values: Readonly<Record<string, T>> | undefined,
 ): Record<string, { kind: "set"; value: T }> =>
@@ -505,7 +542,12 @@ export function createMaterializer(
         withDisplayState(
           draft,
           template,
-          bindings ? bindProps(template.props, bindings) : template.props,
+          bindings
+            ? withoutUnboundTyped(
+                bindProps(template.props, bindings),
+                acceptsOf(draft, template.definitionId),
+              )
+            : template.props,
         ),
         texts && Object.keys(texts),
       ),

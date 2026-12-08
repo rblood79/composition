@@ -15,6 +15,7 @@ import {
   eventCalendarSlotMinutes,
   catalogEventCalendarDayEvents,
   catalogEventCalendarViewOf,
+  eventCalendarIsList,
   catalogEventCalendarStep,
   EVENT_CALENDAR_WORDS,
 } from "./eventCalendar";
@@ -64,7 +65,7 @@ export function eventCalendarScene(
     ) as (keyof typeof refused)[])
       refused[reason] = (refused[reason] ?? 0) + indexed.refused[reason]!;
   const timeGrid =
-    view === "month" || view === "agenda"
+    view === "month" || eventCalendarIsList(view)
       ? undefined
       : eventCalendarTimeGrid({
           rows,
@@ -137,7 +138,7 @@ export function eventCalendarScene(
     timeZone: "UTC",
   });
   const agenda = (
-    view === "month" || view === "agenda" || input.showAgenda
+    view === "month" || eventCalendarIsList(view) || input.showAgenda
       ? catalogEventCalendarDayEvents(rows, window)
       : []
   ).map((day) => ({

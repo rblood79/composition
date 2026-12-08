@@ -6,6 +6,10 @@ import {
 } from "./resizablePanels";
 import { catalogChartItems } from "./chartItems";
 import { eventCalendarSelectedView } from "./eventCalendarSource";
+import {
+  CATALOG_EVENT_CALENDAR_VIEWS,
+  eventCalendarViewParts,
+} from "./eventCalendar";
 import type { CatalogCellWrite } from "./tableCellSelection";
 import {
   CASCADER_TYPE,
@@ -1059,18 +1063,30 @@ export class CatalogPreviewInteractions implements CatalogDomRuntime {
             ? {
                 refuseValue: (prop: string | undefined, value: unknown) => {
                   if (prop === "calendarView") {
-                    const { groupId } = eventCalendarSelectedView(
-                      record,
-                      (id) => root.domInputs.get(id),
-                      (n) => root.typeOf(n),
+                    const { groupId, displayId, resourcesId } =
+                      eventCalendarSelectedView(
+                        record,
+                        (id) => root.domInputs.get(id),
+                        (n) => root.typeOf(n),
+                      );
+                    // (A view the header can show: its period among the period Select's items —
+                    //  in its Popover's ListBox — a list with the display toggle, 「Resources」 with
+                    //  its toggle.)
+                    const known = CATALOG_EVENT_CALENDAR_VIEWS.find(
+                      (view) => view === value,
                     );
+                    const parts = known && eventCalendarViewParts(known);
+                    const group = groupId && root.domInputs.get(groupId);
                     const found =
-                      groupId &&
-                      root.domInputs
-                        .get(groupId)
-                        ?.children.some(
-                          (id) => root.domInputs.get(id)?.props.id === value,
-                        );
+                      parts &&
+                      group &&
+                      catalogGroupItems(
+                        group,
+                        (id) => root.domInputs.get(id),
+                        (n) => root.typeOf(n),
+                      ).some((item) => item.props.id === parts.period) &&
+                      (!parts.list || displayId) &&
+                      (!parts.resources || resourcesId);
                     if (!found) return "달력에 없는 보기입니다.";
                   }
                   if (prop === "referenceDate" && value !== "!today") {
@@ -1768,15 +1784,23 @@ export class CatalogPreviewInteractions implements CatalogDomRuntime {
       const root = this.options.root(),
         owner = root?.domInputs.get(id);
       if (root && owner?.ruleId === "EventCalendar") {
+        // (A view is the header's three controls — 2026-12-08: each takes its part.)
         const group = eventCalendarSelectedView(
           owner,
           (key) => root.domInputs.get(key),
           (n) => root.typeOf(n),
         );
         if (group.groupId) {
-          this.setRuntimeProps(group.groupId, {
-            selectedKeys: [next.calendarView],
-          });
+          const parts = eventCalendarViewParts(next.calendarView);
+          this.setRuntimeProps(group.groupId, { value: parts.period });
+          if (group.displayId)
+            this.setRuntimeProps(group.displayId, {
+              selectedKeys: [parts.list ? "list" : "grid"],
+            });
+          if (group.resourcesId)
+            this.setRuntimeProps(group.resourcesId, {
+              isSelected: parts.resources,
+            });
           this.mirrorRuntimeProps(id, { calendarView: next.calendarView });
           this.touch(id);
         }

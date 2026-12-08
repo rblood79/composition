@@ -131,6 +131,10 @@ const S2_SLOT_PROVIDERS: Readonly<
       hasDefault: true,
     },
     Heading: { slots: ["title"], hasDefault: true },
+    // (Its period Select — the Gantt scale's pattern — · display toggle · 「Resources」 toggle, 2026-12-08.)
+    Select: { slots: ["view"], hasDefault: true },
+    ToggleButtonGroup: { slots: ["display"], hasDefault: true },
+    ToggleButton: { slots: ["resources"], hasDefault: true },
   },
   // ADR-334: the Gantt root gives its Toolbar's controls their values (EventCalendar's names).
   Gantt: {

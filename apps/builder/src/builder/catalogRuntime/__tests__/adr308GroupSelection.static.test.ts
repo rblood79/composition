@@ -57,6 +57,13 @@ const KEPT: ReadonlyMap<string, [number, string]> = new Map([
     ],
   ],
   [
+    "packages/shared/src/catalog/runtime/eventCalendarSource.ts",
+    [
+      1,
+      "an EventCalendar header's standalone 「Resources」 ToggleButton — its own start state",
+    ],
+  ],
+  [
     "packages/shared/src/catalog/commands/materialize.ts",
     [1, "a Components page sample's display state (comment)"],
   ],

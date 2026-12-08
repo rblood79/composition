@@ -131,19 +131,6 @@ describe("ADR-276 Button origin template", () => {
       // (A Card's Footer Button — user 2026-10-25 「card(origin) - footer - slot 에 button 추가」.)
       "lib:template:component-card__footer-button": "Action",
       "lib:template:component-cascader__2": "",
-      "lib:template:component-eventcalendar__month": "Month",
-      "lib:template:component-eventcalendar__agenda": "Agenda",
-      "lib:template:component-eventcalendar__today": "Today",
-      // (ADR-323 2026-12-03 `032cde8` · `f5b6ebc` — the EventCalendar header's icon-only previous · next,
-      //  「Create event」 and its other views; the Gantt toolbar `GanttNav` — icon-only zoom · settings ·
-      //  create, 「Today」 · 「Add task」.)
-      "lib:template:component-eventcalendar__previous": "",
-      "lib:template:component-eventcalendar__next": "",
-      "lib:template:component-eventcalendar__create": "Create event",
-      "lib:template:component-eventcalendar__week": "Week",
-      "lib:template:component-eventcalendar__day": "Day",
-      "lib:template:component-eventcalendar__days": "Several days",
-      "lib:template:component-eventcalendar__resource": "Resources",
       "lib:template:component-numberfield__2_2": "",
       "lib:template:component-numberfield__2_3": "",
       "lib:template:component-searchfield__2_3": "",
@@ -189,6 +176,9 @@ describe("ADR-276 Button origin template", () => {
       "lib:template:gantt-task-editor__delete": "Delete schedule",
       "lib:template:gantt-task-editor__close": "Close",
       "lib:template:gantt-task-editor__save": "Save",
+      "lib:template:component-eventcalendar__display-grid": "Calendar",
+      "lib:template:component-eventcalendar__display-list": "List",
+      "lib:template:component-eventcalendar__resources": "Resources",
     };
     const nested = REUSABLE_ORIGIN_TEMPLATES.filter(
       (template) =>
@@ -206,8 +196,11 @@ describe("ADR-276 Button origin template", () => {
     //  2026-11-27: ADR-322 — a Cascader's open Button (Select's trigger, `label: ""`).)
     // ADR-323 월·목록 전환과 오늘 버튼. 2026-12-03: EventCalendar 머리줄의 이전 · 다음 · 일정 만들기 ·
     //  보기 넷 (+7) 과 GanttNav 의 여섯 (+6). 2026-12-04: GanttNav 의 메뉴 (⋯) · 일정 추가 버튼 삭제 (−2),
-    //  남은 넷은 S2 Toolbar 의 ActionButton (−4). ADR-332: 대화상자 원본의 버튼 (+10).
-    expect(nested).toHaveLength(60);
+    //  남은 넷은 S2 Toolbar 의 ActionButton (−4). ADR-332: 대화상자 원본의 버튼 (+10). 2026-12-08:
+    //  EventCalendar 머리줄도 Gantt 와 같은 Toolbar — 오늘 · 이전 · 다음 · 일정 만들기는 ActionButton (−4),
+    //  보기 여섯은 Select 의 ListBoxItem (−6). 같은 날: 보기 = 기간 Select + 달력 · 목록 ToggleButton 둘 +
+    //  「자원별」 ToggleButton (+3).
+    expect(nested).toHaveLength(53);
     const labels = Object.fromEntries(
       nested
         .filter((template) => !template.displayState)

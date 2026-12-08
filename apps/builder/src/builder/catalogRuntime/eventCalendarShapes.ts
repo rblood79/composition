@@ -8,6 +8,7 @@ import {
   eventCalendarScene,
 } from "../../../../../packages/shared/src/catalog/runtime/eventCalendarScene";
 import { eventCalendarTimeGridMetrics } from "../../../../../packages/shared/src/catalog/runtime/eventCalendarTimeGrid";
+import { eventCalendarIsList } from "../../../../../packages/shared/src/catalog/runtime/eventCalendar";
 import type { EventCalendarSource } from "../../../../../packages/shared/src/catalog/runtime/eventCalendarSource";
 import {
   EVENT_CALENDAR_CHIP as chip,
@@ -325,7 +326,7 @@ export function eventCalendarShapes(
     if (scene.input.showAgenda) drawAgenda(gridWidth, width - gridWidth);
     return shapes;
   }
-  if (scene.view === "agenda") {
+  if (eventCalendarIsList(scene.view)) {
     drawAgenda(0, width);
     return shapes;
   }

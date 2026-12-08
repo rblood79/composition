@@ -4371,7 +4371,11 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
         .filter(
           (part) =>
             part.ruleId === "EventCalendarView" ||
-            part.ruleId === "ToggleButtonGroup",
+            // (its view controls — period Select · display toggle · 「Resources」, 2026-12-08)
+            (part.ruleId === "Select" && part.props.slot === "view") ||
+            (part.ruleId === "ToggleButtonGroup" &&
+              part.props.slot === "display") ||
+            (part.ruleId === "ToggleButton" && part.props.slot === "resources"),
         )
         .map((part) => part.id),
       // 저장한 Open은 첫 투영 때 대상을 기다린다. 숨겨진 Modal도 대상 도착을 구독한다.

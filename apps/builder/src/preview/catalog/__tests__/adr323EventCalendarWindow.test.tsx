@@ -26,6 +26,37 @@ const records = [
 
 afterEach(() => vi.restoreAllMocks());
 
+/** The calendar's view Select (the Gantt scale's pattern — 2026-12-08): its trigger. */
+const viewTrigger = (h: { view: { container: HTMLElement } }) =>
+  h.view.container.querySelector<HTMLElement>(
+    ".react-aria-EventCalendar [role=toolbar] button[data-picker]",
+  )!;
+/**
+ * Pick a view with the header's controls (2026-12-08): a period in the Select; 「Agenda」 = the
+ * display toggle's List; 「Resources」 = Day with the 「Resources」 toggle on.
+ */
+async function pickView(h: { view: { container: HTMLElement } }, name: string) {
+  const toolbar = within(
+    h.view.container.querySelector<HTMLElement>(
+      ".react-aria-EventCalendar [role=toolbar]",
+    )!,
+  );
+  if (name === "Agenda") {
+    fireEvent.click(toolbar.getByRole("radio", { name: "List" }));
+    return;
+  }
+  if (name === "Resources") {
+    await pickView(h, "Day");
+    fireEvent.click(toolbar.getByRole("button", { name: "Resources" }));
+    return;
+  }
+  fireEvent.click(viewTrigger(h));
+  fireEvent.click(await within(document.body).findByRole("option", { name }));
+}
+/** The view the Select shows. */
+const pickedView = (h: { view: { container: HTMLElement } }) =>
+  viewTrigger(h).querySelector(".react-aria-SelectValue")?.textContent?.trim();
+
 async function calendar(
   mode: "local" | "body" | "suffix",
   total = records.length,
@@ -148,8 +179,7 @@ describe("EventCalendar의 기간 조회", () => {
         [],
       );
       try {
-        if (view !== "Month")
-          fireEvent.click(await h.view.findByRole("radio", { name: view }));
+        if (view !== "Month") await pickView(h, view);
         const button = await h.view.findByRole(
           "button",
           { name: "Create event" },
@@ -173,7 +203,7 @@ describe("EventCalendar의 기간 조회", () => {
         });
         expect(h.session.editSeq()).toBe(before + 1);
         if (view === "Month") {
-          fireEvent.click(h.view.getByRole("radio", { name: "Agenda" }));
+          await pickView(h, "Agenda");
           const option = await h.view.findByRole("row", {
             name: /New appointment/,
           });
@@ -215,7 +245,7 @@ describe("EventCalendar의 기간 조회", () => {
       );
       const refresh = vi.spyOn(h.session.root!, "refreshNodes");
       for (const view of ["Week", "Day"]) {
-        fireEvent.click(h.view.getByRole("radio", { name: view }));
+        await pickView(h, view);
         await h.view.findByRole("button", { name: /Monday review/ });
       }
       expect(
@@ -255,7 +285,7 @@ describe("EventCalendar의 기간 조회", () => {
             ?.textContent,
         ).toBe("First"),
       );
-      fireEvent.click(h.view.getByRole("radio", { name: "Week" }));
+      await pickView(h, "Week");
       const step = (direction: "Next" | "Previous", count: number) => {
         for (let i = 0; i < count; i++)
           fireEvent.click(
@@ -362,7 +392,7 @@ describe("EventCalendar의 기간 조회", () => {
           h.view.container.querySelectorAll(".schedule-band"),
         ).toHaveLength(3),
       );
-      fireEvent.click(h.view.getByRole("radio", { name: "Week" }));
+      await pickView(h, "Week");
       const event = (title: string) =>
         h.view.getByRole("button", { name: new RegExp("^" + title + ",") });
       const step = (direction: "Next" | "Previous") =>
@@ -526,7 +556,7 @@ describe("EventCalendar의 기간 조회", () => {
           h.view.container.querySelectorAll(".schedule-band"),
         ).toHaveLength(2),
       );
-      fireEvent.click(h.view.getByRole("radio", { name: "Week" }));
+      await pickView(h, "Week");
       const event = (title: string) =>
         h.view.getByRole("button", { name: new RegExp("^" + title + ",") });
       // First 와 Future 가 주를 맞바꾼다. `swapped` 면 Future (90 분) 가 이 주에 있다.
@@ -739,7 +769,7 @@ describe("EventCalendar의 기간 조회", () => {
           h.view.container.querySelectorAll(".schedule-band"),
         ).toHaveLength(2),
       );
-      fireEvent.click(h.view.getByRole("radio", { name: "Week" }));
+      await pickView(h, "Week");
       const event = (title: string) =>
         h.view.getByRole("button", { name: new RegExp("^" + title + ",") });
       const first = event("First");
@@ -851,7 +881,7 @@ describe("EventCalendar의 기간 조회", () => {
       await waitFor(() =>
         expect(h.view.container.querySelector(".schedule-band")).toBeTruthy(),
       );
-      fireEvent.click(h.view.getByRole("radio", { name: "Week" }));
+      await pickView(h, "Week");
       const visible = () =>
         h.view.container.querySelectorAll(".schedule-time-event").length;
       expect(visible()).toBe(0);
@@ -924,7 +954,7 @@ describe("EventCalendar의 기간 조회", () => {
         );
         h.flush();
       });
-      fireEvent.click(h.view.getByRole("radio", { name: "Week" }));
+      await pickView(h, "Week");
       const refresh = vi.spyOn(h.session.root!, "refreshNodes");
       for (let i = 0; i < 3; i++)
         fireEvent.click(h.view.getByRole("button", { name: "Next period" }));
@@ -938,15 +968,18 @@ describe("EventCalendar의 기간 조회", () => {
     }
   });
 
-  // 머리줄의 이전 · 다음은 Calendar 의 이동 버튼 (시트가 그리는 plain RAC Button) 이 아니라 Button
-  // 자신의 모양이다 — Canvas 와 같다. 전에는 slot 이름만 보고 plain 으로 그려 variant · size 가 빠졌다.
-  it("머리줄의 이전 · 다음 버튼은 Button 의 variant · size 로 그려진다", async () => {
+  // 머리줄의 이전 · 다음은 Calendar 의 이동 버튼 (시트가 그리는 plain RAC Button) 이 아니라 머리
+  // Toolbar 의 ActionButton 자신의 모양이다 — Canvas 와 같다 (2026-12-08 — Gantt 툴바와 같은 RAC Toolbar).
+  it("머리줄의 이전 · 다음 버튼은 Toolbar 의 ActionButton 크기로 그려진다", async () => {
     const { h } = await calendar("local");
     try {
       for (const name of ["Previous month", "Next month", "Today"]) {
         const button = await h.view.findByRole("button", { name });
-        expect(button.dataset.variant, name).toBe("secondary");
-        expect(button.dataset.size, name).toBe("S");
+        expect(button.classList.contains("react-aria-ActionButton"), name).toBe(
+          true,
+        );
+        expect(button.closest("[role=toolbar]"), name).not.toBeNull();
+        expect(button.dataset.size, name).toBe("M");
       }
     } finally {
       h.view.unmount();
@@ -1068,13 +1101,7 @@ describe("EventCalendar의 기간 조회", () => {
       fireEvent.click(
         await h.view.findByRole("button", { name: "Next month" }),
       );
-      await waitFor(() =>
-        expect(
-          h.view
-            .getByRole("radio", { name: "Day" })
-            .getAttribute("aria-checked"),
-        ).toBe("true"),
-      );
+      await waitFor(() => expect(pickedView(h)).toBe("Day"));
       expect(
         h.view.container.querySelectorAll(".schedule-time-column"),
       ).toHaveLength(1);
@@ -1086,10 +1113,11 @@ describe("EventCalendar의 기간 조회", () => {
           value: "2027-02-04",
         }),
       );
-      fireEvent.click(h.view.getByRole("radio", { name: "Week" }));
+      await pickView(h, "Week");
       await waitFor(() =>
         expect(
-          h.view.container.querySelector("[slot=title]")?.textContent,
+          h.view.container.querySelector(".react-aria-CalendarHeading")
+            ?.textContent,
         ).toMatch(/Feb/),
       );
     } finally {
@@ -1116,7 +1144,7 @@ describe("EventCalendar의 기간 조회", () => {
       fireEvent.keyDown(document.activeElement!, { key: "Escape" });
       await waitFor(() => expect(h.view.queryByRole("dialog")).toBeNull());
       expect(h.toasts).toEqual([]);
-      fireEvent.click(h.view.getByRole("radio", { name: "Week" }));
+      await pickView(h, "Week");
       const slots = await waitFor(() => {
         const found = h.view.container.querySelector<HTMLElement>(
           ".schedule-empty-slots",
@@ -1232,7 +1260,7 @@ describe("EventCalendar의 기간 조회", () => {
         ["Several days", 3],
         ["Resources", 1],
       ] as const) {
-        fireEvent.click(h.view.getByRole("radio", { name }));
+        await pickView(h, name);
         await waitFor(() =>
           expect(
             h.view.container.querySelectorAll(".schedule-time-column"),
@@ -1438,7 +1466,7 @@ describe("EventCalendar의 편집 대상과 동시 변경", () => {
         value: "code",
       });
       try {
-        fireEvent.click(await h.view.findByRole("radio", { name: "Week" }));
+        await pickView(h, "Week");
         const form = await openBooking(h);
         fireEvent.change(form.getByRole("textbox", { name: "Title" }), {
           target: { value: "Renamed A" },
@@ -1473,7 +1501,7 @@ describe("EventCalendar의 편집 대상과 동시 변경", () => {
       [{ id: "constant", key: "constant", type: "number", formula: "1 + 1" }],
     );
     try {
-      fireEvent.click(await h.view.findByRole("radio", { name: "Week" }));
+      await pickView(h, "Week");
       const form = await openBooking(h, /Other/);
       fireEvent.change(form.getByRole("textbox", { name: "Title" }), {
         target: { value: "Second" },
@@ -1491,7 +1519,7 @@ describe("EventCalendar의 편집 대상과 동시 변경", () => {
   it("폼이 열린 사이 변경된 기간은 제목을 저장해도 보존한다", async () => {
     const { h } = await calendar("local", 1, ["2026-11-23"], "UTC", [booking]);
     try {
-      fireEvent.click(await h.view.findByRole("radio", { name: "Week" }));
+      await pickView(h, "Week");
       const form = await openBooking(h);
       const moved = {
         start: "2026-11-24T13:00:00Z",
@@ -1525,7 +1553,7 @@ describe("EventCalendar의 편집 대상과 동시 변경", () => {
   it("시작 시각을 바꾸면 다른 편집자가 바꾼 최신 끝 시각과 함께 저장한다", async () => {
     const { h } = await calendar("local", 1, ["2026-11-23"], "UTC", [booking]);
     try {
-      fireEvent.click(await h.view.findByRole("radio", { name: "Week" }));
+      await pickView(h, "Week");
       const form = await openBooking(h);
       const end = "2026-11-23T12:00:00Z";
       act(() => {
@@ -1553,7 +1581,7 @@ describe("EventCalendar의 편집 대상과 동시 변경", () => {
       resource: "room",
     });
     try {
-      fireEvent.click(await h.view.findByRole("radio", { name: "Resources" }));
+      await pickView(h, "Resources");
       const button = await h.view.findByRole("button", { name: /Booking/ });
       Object.assign(button, {
         hasPointerCapture: () => false,

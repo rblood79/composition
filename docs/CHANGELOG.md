@@ -7,6 +7,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [EventCalendar 머리줄 = Gantt 툴바와 같은 부품 — Toolbar · Calendar 머리 · 보기 Select] - 2026-12-08
+
+### Changed
+
+- **EventCalendar 머리줄이 frame 이 아니라 Gantt 툴바와 같은 RAC `Toolbar` (S2 `ActionButtonGroup`) 이다**: 오늘 · 일정 만들기는 ActionButton, 기간은 Gantt 와 같은 Calendar 머리 (`CalendarHeader > CalendarMonth > 이전 + CalendarHeading + 다음` — 이전 · 다음은 quiet icon-only ActionButton), 기간 (Month · Week · Day · Several days) 은 Gantt 척도와 같은 Select, 표시 (달력 · 목록) 와 「자원별」 은 따로 전환한다. 이름은 사이트 언어의 「Calendar navigation」 · 「달력 탐색」, 방향키로 버튼 사이를 옮긴다.
+  - **Why**: Gantt 툴바는 2026-12-04 에 RAC Toolbar + ActionButton + Select 로 바뀌었는데 EventCalendar 는 frame + Button + ToggleButtonGroup 으로 남아 두 일정 컴포넌트의 머리줄이 달랐다 (사용자 지적 · 요청 2026-12-08).
+  - **보기 = 기간 + 표시 + 자원별 (사용자 결정 2026-12-08)**: 옛 보기 목록의 Resources (하루를 자원별 열로) 와 Agenda (한 달 목록) 는 기간이 아니라 열 나누기 · 표시 방식이라 Select 에서 뺐다. 목록은 고른 기간을 따른다 (주 목록 · 일 목록 — 전에는 늘 한 달), 「자원별」 은 Day 격자에서만 켜진다 (다른 기간 · 목록에서는 비활성 — Canvas 도 같은 판정). 보기 값은 세 컨트롤을 합친 하나 (`month` · … · `resource` · `agenda` · `agenda-week` · `agenda-day` · `agenda-days` — `eventCalendarComposeView` · `eventCalendarViewParts`) 이고 달력 · Canvas · 규칙 Do 「보기 바꾸기」 가 같은 값을 읽고 쓴다 (`eventCalendarSelectedView`). Canvas 의 값 글자 · 기간 제목은 DOM 과 같은 달력 모델 제목 (주 보기면 「Nov 22 – 28, 2026」 — 전에는 Canvas 만 늘 달 이름이었다).
+  - 크기: 머리줄은 자기 크기를 적지 않아 달력과 같은 M 이고 (옛 머리줄은 S 버튼), 달력 root 에 Size 를 쓰면 머리줄 버튼 · 보기 Select 가 그 크기를 따른다 — Gantt root Size 와 같은 규칙 (`scheduleWrittenProp`, root 값이 그대로인 M 쓰기도). Design 패널은 머리줄 Size 를 「EventCalendar 가 정함」 으로 보인다.
+  - 이미 놓은 EventCalendar 는 옛 머리줄 그대로다 (부품을 소유 — 마이그레이션 없음). 새로 놓으면 새 구조.
+  - 위치: `eventCalendarOrigins.ts` · `components/EventCalendar.tsx` (SelectContext `view` slot · Code 보기 import) · `eventCalendarSource.ts` · `presence.ts` · `resolver.ts` · `sizePropagation.ts` (`CATALOG_SCHEDULE_ROOT_TYPES`) · `compositionRoot.ts` · `catalogPreviewSession.ts` · `catalogPreviewInteractions.ts` · `eventCalendar.components.tsx` · `domBinding.components.tsx` (달력 밖 `CalendarHeading` 의 `title` slot)
+
+### Fixed
+
+- **ActionButton 의 연결 해제 (Detach) 가 오류로 막히던 문제**: count Badge 값이 비어 있는 ActionButton (팔레트 ActionButton · Gantt 의 「Today」 …) 을 detach 하면 `PROP_TYPE_MISMATCH` 로 실패했다.
+  - **Why**: 사본에 숫자 prop `Badge.value` 의 미채움 `{badge}` 가 글자로 남아 타입 검사에 걸렸다. 글자가 아닌 prop (number · boolean) 의 미채움 `{key}` 는 사본에서 뺀다 — 값 없음 = RAC 기본값, Badge 는 값이 없으면 그리지 않는다. `{icon}` 같은 글자 prop 은 그대로.
+  - 위치: `commands/materialize.ts` `withoutUnboundTyped`
+
 ## [ADR-335 공개 render props 동작 수리] - 2026-12-08
 
 ### Fixed

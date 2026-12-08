@@ -142,6 +142,9 @@ const ALLOWED_CATALOG_IMPORTS = new Set([
   //  Canvas's derived texts read too; its open content, the lazy chunk it was — ADR-326 HC4.)
   "../catalog/runtime/cascader",
   "../catalog/runtime/cascaderMenu.components",
+  // (An EventCalendar's view = its header's period · display · 「Resources」 together — the pure
+  //  compose · split the catalog's view reading uses too, 2026-12-08; no record, no graph.)
+  "../catalog/runtime/eventCalendar",
   // (Phase 3 — a Chart's plot metrics: its rule's `chart` block, read by type — the Canvas's chart
   //  scene reads the same; no record, no graph.)
   "../catalog/resolvers/resolveComponentRule",
@@ -177,6 +180,8 @@ const CODE_VIEW_NAMES_WITHOUT_COMPONENT: Readonly<
     "Content",
     "IllustratedMessage",
   ],
+  // (2026-12-08 — the EventCalendar header's period is the Gantt's calendar header: its frame parts.)
+  EventCalendar: ["CalendarHeader", "CalendarMonth"],
   Toast: [
     "SpectrumToast",
     "ToastContainer",

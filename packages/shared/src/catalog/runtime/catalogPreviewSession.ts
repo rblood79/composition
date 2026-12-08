@@ -1,4 +1,7 @@
-import { eventCalendarSelectedView } from "./eventCalendarSource";
+import {
+  eventCalendarOwnerOf,
+  eventCalendarSelectedView,
+} from "./eventCalendarSource";
 import { CatalogPagesOverCapError, catalogCompletePages } from "./wholePages";
 import type { ScheduleRuntimeReader } from "./eventCalendarQuery";
 import type { DataBindingRef } from "../document/types";
@@ -5092,18 +5095,30 @@ export class CatalogPreviewSession {
   ): void {
     if (
       this.calendarQuery &&
-      ("referenceDate" in patch || "selectedKeys" in patch)
+      ("referenceDate" in patch ||
+        "value" in patch ||
+        "selectedKeys" in patch ||
+        "isSelected" in patch)
     ) {
       const root = this.currentRoot;
       const record = root?.domInputs.get(id);
       let owner = record;
       if (
-        record?.ruleId === "ToggleButtonGroup" &&
-        record.props.slot === "view"
+        record &&
+        ((record.ruleId === "Select" && record.props.slot === "view") ||
+          (record.ruleId === "ToggleButtonGroup" &&
+            record.props.slot === "display") ||
+          (record.ruleId === "ToggleButton" &&
+            record.props.slot === "resources"))
       ) {
-        owner = root?.domInputs.get(record.parentId);
-        while (owner && root?.typeOf(owner) === "frame")
-          owner = root.domInputs.get(owner.parentId);
+        // (The header's view controls — period · display · 「Resources」 — past its Toolbar, 2026-12-08.)
+        owner =
+          root &&
+          eventCalendarOwnerOf(
+            record,
+            (key) => root.domInputs.get(key),
+            root.typeOf,
+          );
       }
       if (root && owner?.ruleId === "EventCalendar") {
         const entry = this.graph?.getEntry(owner.sourceId as never);

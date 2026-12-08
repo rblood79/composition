@@ -25,7 +25,7 @@ import { resolveCatalogNode, type ResolvedCatalogNode } from "../resolver";
 import {
   CATALOG_DENSITY_PROPAGATION_OWNER,
   CATALOG_SIZE_PASS_THROUGH,
-  CATALOG_SIZE_PROPAGATION,
+  catalogSizedChildTypes,
   CATALOG_OVERFLOW_MODE_OWNERS,
   CATALOG_OWNER_CONTEXT_PROPS,
 } from "../../document/sizePropagation";
@@ -59,16 +59,26 @@ const identity = (node: ResolvedCatalogNode) =>
 const ownerSized = new Set<string>();
 function resolvedByIdentity(): Map<string, ResolvedCatalogNode> {
   const map = new Map<string, ResolvedCatalogNode>();
-  const walk = (node: ResolvedCatalogNode, owner?: string) => {
+  const walk = (
+    node: ResolvedCatalogNode,
+    owner?: string,
+    ownerProps: Readonly<Record<string, unknown>> = {},
+  ) => {
     map.set(identity(node), node);
     const name = library.definitions.get(node.definitionId as never)?.name;
-    if (owner && name && CATALOG_SIZE_PROPAGATION[owner]?.includes(name))
+    if (
+      owner &&
+      name &&
+      catalogSizedChildTypes(owner, ownerProps)?.includes(name)
+    )
       ownerSized.add(identity(node));
     const composite = rootOf(node.definitionId) !== undefined;
     // (A Group · frame · Content between passes the owner's size — `CATALOG_SIZE_PASS_THROUGH`.)
     const passes = !!name && CATALOG_SIZE_PASS_THROUGH.has(name);
     node.children.forEach((child) =>
-      walk(child, composite || passes ? owner : name),
+      composite || passes
+        ? walk(child, owner, ownerProps)
+        : walk(child, name, node.props),
     );
   };
   for (const position of pagePositions(graph, PAGE))
@@ -122,6 +132,7 @@ describe("ADR-248 Phase 4c prop sources", () => {
       "catalogGanttListHeader",
       "catalogGanttAxisAfterEdge",
       "catalogGanttNavigation",
+      "catalogEventCalendarNavigation",
       "catalogGanttPeriodLabel",
       "catalogGanttScale",
     ]);
@@ -172,7 +183,8 @@ describe("ADR-248 Phase 4c prop sources", () => {
           !reading.source &&
           (projectedTableProps.has(key) ||
             (key === "aria-label" &&
-              record.props.catalogGanttNavigation === true) ||
+              (record.props.catalogGanttNavigation === true ||
+                record.props.catalogEventCalendarNavigation === true)) ||
             (typeName === "Column" &&
               key === "isMenu" &&
               catalogColumnHasMenu(record.props, undefined)))

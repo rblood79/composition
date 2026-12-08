@@ -82,6 +82,7 @@ import {
   CATALOG_DENSITY_PROPAGATION_OWNER,
   CATALOG_OVERFLOW_MODE_OWNERS,
   CATALOG_SIZE_PASS_THROUGH,
+  CATALOG_SCHEDULE_ROOT_TYPES,
   catalogSizedChildTypes,
   CATALOG_SIZE_STEP_COMPACT,
   CATALOG_SIZE_CONTEXT_OF,
@@ -8618,6 +8619,33 @@ export class CatalogCompositionRoot {
         dependents.push(record.id);
     return dependents;
   }
+  /**
+   * The Toolbar of a schedule root (Gantt · EventCalendar) whose Size · Density the step writes —
+   * the resolver's `scheduleWrittenProp` reads the write, not the root's value: an EventCalendar
+   * root is M before and after a written M, and its toolbar's S became M (2026-12-08).
+   */
+  private scheduleToolbarDependents(
+    result: CatalogTransactionResult,
+  ): string[] {
+    const out: string[] = [];
+    for (const op of result.forward) {
+      if (
+        op.kind !== "patchNodeProp" ||
+        (op.key !== "size" && op.key !== "density")
+      )
+        continue;
+      for (const recordId of this.sourceInstances.get(op.id) ?? []) {
+        const record = this.records.get(recordId);
+        if (!record || !CATALOG_SCHEDULE_ROOT_TYPES.has(this.typeOf(record)))
+          continue;
+        for (const childId of record.children) {
+          const child = this.records.get(childId);
+          if (child && this.typeOf(child) === "Toolbar") out.push(childId);
+        }
+      }
+    }
+    return out;
+  }
   private bindingDependents(result: CatalogTransactionResult): string[] {
     const changedKeys = new Map<string, Set<string>>();
     for (const op of result.forward)
@@ -9295,6 +9323,23 @@ export class CatalogCompositionRoot {
           }
         }
       }
+      // A schedule root's written Size · Density reach its Toolbar (the resolver's
+      // `scheduleWrittenProp` — 사용자 지적 2026-12-08: an EventCalendar's header kept S on the Canvas
+      // after its root's Size, while the DOM group context gave its buttons L).
+      if (
+        CATALOG_SCHEDULE_ROOT_TYPES.has(this.typeOf(record)) &&
+        (before.props.size !== record.props.size ||
+          before.props.density !== record.props.density)
+      )
+        for (const childId of record.children)
+          if (
+            !queued.has(childId) &&
+            this.records.get(childId) &&
+            this.typeOf(this.records.get(childId)!) === "Toolbar"
+          ) {
+            queued.add(childId);
+            queue.push(childId);
+          }
       // A toggle group's `isEmphasized` reaches the Checkboxes · Radios in it (S2 group context
       // wins over the toggle's own — the resolver's `applyOwnerEmphasis`): they resolve again.
       if (
@@ -10296,7 +10341,11 @@ export class CatalogCompositionRoot {
       const sources = new Set(indirect ? invalidatedIds : result.changedIds);
       const planned = this.planInstances(
         sources,
-        [...this.bindingDependents(result), ...this.overrideDependents(result)],
+        [
+          ...this.bindingDependents(result),
+          ...this.overrideDependents(result),
+          ...this.scheduleToolbarDependents(result),
+        ],
         false,
         !indirect &&
           result.forward.every(

@@ -124,9 +124,10 @@ export function catalogOwnerDecidedProps(
   };
 
   // ADR-334 — a Gantt's Toolbar · Table: the Size · Density written on the Gantt root are its.
+  // (An EventCalendar's header Toolbar: its root's Size — 사용자 지적 2026-12-08.)
   const ganttDecided = node.props[CATALOG_GANTT_DECIDED_PROP];
   if (Array.isArray(ganttDecided)) {
-    const gantt = ancestor("Gantt");
+    const gantt = ancestor("Gantt") ?? ancestor("EventCalendar");
     if (gantt) add(gantt, ganttDecided.map(String));
   }
 

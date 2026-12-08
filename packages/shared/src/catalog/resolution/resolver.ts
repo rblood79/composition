@@ -8,6 +8,7 @@ import {
 } from "../document/dialogIdentity";
 import {
   ganttAddTaskNode,
+  eventCalendarNavigationProps,
   ganttNavigationProps,
   projectGanttNav,
 } from "./ganttGroup";
@@ -87,6 +88,7 @@ import {
   CATALOG_SIZE_PASS_THROUGH,
   CATALOG_DENSITY_PROPAGATION_OWNER,
   CATALOG_GANTT_DECIDED_PROP,
+  CATALOG_SCHEDULE_ROOT_TYPES,
   catalogSizedChildTypes,
   CATALOG_OVERFLOW_MODE_OWNERS,
   CATALOG_SIZE_STEP,
@@ -1521,7 +1523,8 @@ type ParentContext = {
   collapsed?: boolean;
   /**
    * ADR-334 — a Gantt root's written prop keys (its node's, not the origin's defaults): the root's
-   * Size · Density reach its Toolbar · Table only when written (`ganttWrittenProp`).
+   * Size · Density reach its Toolbar · Table only when written (`scheduleWrittenProp`) — an
+   * EventCalendar root's Size its header Toolbar too.
    */
   authored?: ReadonlySet<string>;
 };
@@ -3013,7 +3016,7 @@ export function resolveCatalogNode(
    * sits straight in has written (2026-12-05 — the root's Size reached nothing: a placed Gantt's
    * context is collapsed, so the owner walk never found it). Unwritten, the part keeps its own.
    */
-  const ganttWrittenProp = (
+  const scheduleWrittenProp = (
     parent: ParentContext | undefined,
     key: string,
   ): unknown => {
@@ -3021,13 +3024,21 @@ export function resolveCatalogNode(
     //  context above it: the Gantt, or an instance of a component made from it — holds what was
     //  written. The value reaches the root through the instance, so the root's is the one.)
     // (Past the part's own instance layers first — a Table part is a Table origin instance.)
+    // (An EventCalendar's header Toolbar reads its root the same way — 사용자 지적 2026-12-08.)
     let gantt = parent;
     while (
       gantt?.collapsed &&
-      lookupDefinition(gantt.definitionId).name !== "Gantt"
+      !CATALOG_SCHEDULE_ROOT_TYPES.has(
+        lookupDefinition(gantt.definitionId).name,
+      )
     )
       gantt = gantt.parent;
-    if (!gantt || lookupDefinition(gantt.definitionId).name !== "Gantt")
+    if (
+      !gantt ||
+      !CATALOG_SCHEDULE_ROOT_TYPES.has(
+        lookupDefinition(gantt.definitionId).name,
+      )
+    )
       return undefined;
     for (let at: ParentContext | undefined = gantt; at; at = at.parent) {
       if (at.authored?.has(key)) return gantt.props[key];
@@ -3050,6 +3061,17 @@ export function resolveCatalogNode(
   ): boolean =>
     lookupDefinition(definitionId).name === "Toolbar" &&
     !!ganttParentProps(parent);
+  /** A Toolbar straight in an EventCalendar — its header (사용자 지적 2026-12-08). */
+  const isEventCalendarToolbar = (
+    definitionId: DefinitionId,
+    parent: ParentContext | undefined,
+  ): boolean => {
+    if (lookupDefinition(definitionId).name !== "Toolbar") return false;
+    for (let at = parent; at; at = at.collapsed ? at.parent : undefined)
+      if (lookupDefinition(at.definitionId).name === "EventCalendar")
+        return true;
+    return false;
+  };
   /**
    * A vertical Gantt toolbar is as wide as its buttons — S2's vertical action group fills its
    * buttons to the group's width, and the Gantt's stretch made each icon-only −·+ a square of the
@@ -3086,9 +3108,10 @@ export function resolveCatalogNode(
     parent: ParentContext | undefined,
   ): void => {
     const definition = lookupDefinition(definitionId);
-    // (ADR-334 — a Gantt's toolbar takes the Size written on the Gantt root, over its own.)
+    // (ADR-334 — a Gantt's toolbar takes the Size written on the Gantt root, over its own; an
+    //  EventCalendar's header the Size written on its root.)
     if (definition.name === "Toolbar") {
-      const ganttSize = ganttWrittenProp(parent, "size");
+      const ganttSize = scheduleWrittenProp(parent, "size");
       if (typeof ganttSize === "string") {
         props.size = ganttSize;
         ganttDecided(props, "size");
@@ -3168,7 +3191,7 @@ export function resolveCatalogNode(
     const definition = lookupDefinition(definitionId);
     // (ADR-334 — a Gantt's Toolbar · Table take the Density written on the Gantt root.)
     if (definition.name === "Toolbar" || definition.name === "Table") {
-      const ganttDensity = ganttWrittenProp(parent, "density");
+      const ganttDensity = scheduleWrittenProp(parent, "density");
       if (typeof ganttDensity === "string") {
         props.density = ganttDensity;
         ganttDecided(props, "density");
@@ -3791,6 +3814,8 @@ export function resolveCatalogNode(
     const ownedGanttToolbar = isGanttToolbar(node.definitionId, parent);
     if (ownedGanttToolbar)
       Object.assign(props, ganttNavigationProps(siteLanguage));
+    else if (isEventCalendarToolbar(node.definitionId, parent))
+      Object.assign(props, eventCalendarNavigationProps(siteLanguage));
     applyOwnerDensity(node.definitionId, props, parent);
     applyOwnerOverflowMode(node.definitionId, props, parent);
     applyColumnMenu(node.definitionId, props, parent, node.children);
@@ -3826,9 +3851,9 @@ export function resolveCatalogNode(
       props,
       parent,
       // (A placed instance's written keys, and a detached Gantt's — a Gantt's root reads them,
-      //  `ganttWrittenProp`.)
+      //  `scheduleWrittenProp`.)
       ...(lookupDefinition(node.definitionId).mode === "composite" ||
-      lookupDefinition(node.definitionId).name === "Gantt"
+      CATALOG_SCHEDULE_ROOT_TYPES.has(lookupDefinition(node.definitionId).name)
         ? {
             authored: new Set([
               ...Object.keys(inherited?.props ?? {}),
@@ -4975,6 +5000,8 @@ export function resolveCatalogNode(
     } else applyValues(props, catalogTemplateProps(template, siteLanguage));
     const ganttToolbar = isGanttToolbar(template.definitionId, parent);
     if (ganttToolbar) Object.assign(props, ganttNavigationProps(siteLanguage));
+    else if (isEventCalendarToolbar(template.definitionId, parent))
+      Object.assign(props, eventCalendarNavigationProps(siteLanguage));
     if (libraryPatch?.props) applyValues(props, libraryPatch.props);
     if (bindings) {
       for (const key of Object.keys(template.props))
@@ -5236,8 +5263,9 @@ export function resolveCatalogNode(
       parent,
       ...(nodeState ? { state: nodeState } : {}),
       // (A component's own instance node — written in the project, not a library origin's
-      //  default — and the instance position's: a Gantt's root reads them, `ganttWrittenProp`.)
-      ...(definition.mode === "composite" || definition.name === "Gantt"
+      //  default — and the instance position's: a Gantt's root reads them, `scheduleWrittenProp`.)
+      ...(definition.mode === "composite" ||
+      CATALOG_SCHEDULE_ROOT_TYPES.has(definition.name)
         ? {
             authored: new Set([
               ...instanceAuthored,

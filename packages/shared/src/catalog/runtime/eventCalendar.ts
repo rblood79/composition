@@ -49,6 +49,12 @@ const DAY_NAMES: readonly string[] = [
   "sat",
 ];
 
+/**
+ * The views the model draws — one value per header state (사용자 결정 2026-12-08: the header's period
+ * Select · display toggle · 「Resources」 toggle are three controls, the view is their combination):
+ * a period (`month` · `week` · `day` · `days`), its list display (`agenda` = a month's list,
+ * `agenda-<period>` = the other periods'), the day split by resource (`resource`).
+ */
 export const CATALOG_EVENT_CALENDAR_VIEWS = [
   "month",
   "week",
@@ -56,9 +62,71 @@ export const CATALOG_EVENT_CALENDAR_VIEWS = [
   "days",
   "resource",
   "agenda",
+  "agenda-week",
+  "agenda-day",
+  "agenda-days",
 ] as const;
 export type CatalogEventCalendarViewKind =
   (typeof CATALOG_EVENT_CALENDAR_VIEWS)[number];
+
+/** The header's period Select's keys — the period a view covers. */
+export const CATALOG_EVENT_CALENDAR_PERIODS = [
+  "month",
+  "week",
+  "day",
+  "days",
+] as const;
+export type CatalogEventCalendarPeriodKind =
+  (typeof CATALOG_EVENT_CALENDAR_PERIODS)[number];
+
+/** A view's header state: its period, whether it is a list, whether the day splits by resource. */
+export interface CatalogEventCalendarViewParts {
+  readonly period: CatalogEventCalendarPeriodKind;
+  readonly list: boolean;
+  readonly resources: boolean;
+}
+
+/** The header state a view is (`eventCalendarComposeView`'s inverse). */
+export function eventCalendarViewParts(
+  view: unknown,
+): CatalogEventCalendarViewParts {
+  const kind = catalogEventCalendarViewOf(view);
+  if (kind === "resource")
+    return { period: "day", list: false, resources: true };
+  if (kind === "agenda")
+    return { period: "month", list: true, resources: false };
+  const period = kind.startsWith("agenda-")
+    ? (kind.slice(7) as CatalogEventCalendarPeriodKind)
+    : (kind as CatalogEventCalendarPeriodKind);
+  return { period, list: kind.startsWith("agenda-"), resources: false };
+}
+
+/**
+ * The view of a header state. 「Resources」 splits a day's time grid only — a list, or another
+ * period, ignores it (the toggle is disabled there).
+ */
+export function eventCalendarComposeView(
+  parts: CatalogEventCalendarViewParts,
+): CatalogEventCalendarViewKind {
+  if (parts.list)
+    return parts.period === "month" ? "agenda" : `agenda-${parts.period}`;
+  if (parts.resources && parts.period === "day") return "resource";
+  return parts.period;
+}
+
+/** A list view (`agenda` · `agenda-<period>`) — the days' events in a list, not a grid. */
+export function eventCalendarIsList(view: string): boolean {
+  return view === "agenda" || view.startsWith("agenda-");
+}
+
+/** The view whose window · step a view takes — a list covers its period. */
+function periodView(
+  view: CatalogEventCalendarViewKind,
+): CatalogEventCalendarViewKind {
+  return eventCalendarIsList(view) && view !== "agenda"
+    ? eventCalendarViewParts(view).period
+    : view;
+}
 
 export function catalogEventCalendarViewOf(
   key: unknown,
@@ -159,6 +227,7 @@ export function catalogEventCalendarStep(
 ): string {
   const ctx = context(input, undefined, now);
   if (step === 0) return isoDay(ctx.today);
+  view = periodView(view);
   if (view !== "month" && view !== "agenda")
     return isoDay(ctx.reference.add({ days: step * periodDays(input, view) }));
   return isoDay(startOfMonth(ctx.reference).add({ months: step }));
@@ -232,6 +301,7 @@ function periodWindow(
   input: CatalogEventCalendarInput,
   view: CatalogEventCalendarViewKind,
 ): ScheduleWindowDays {
+  view = periodView(view);
   if (view === "month") return monthBounds(ctx).window;
   if (view === "agenda") {
     const start = startOfMonth(ctx.reference);
@@ -256,11 +326,13 @@ export function eventCalendarPeriod(
 ) {
   const ctx = context(input, locale, now);
   const month = view === "month" ? monthOf(ctx) : undefined;
+  const window = month?.window ?? periodWindow(ctx, input, view);
   return {
     locale: ctx.locale,
     reference: isoDay(ctx.reference),
     month,
-    window: month?.window ?? periodWindow(ctx, input, view),
+    window,
+    // (A list's title is its period's — the month, else the days' range.)
     title:
       month?.title ??
       (view === "agenda"
@@ -269,7 +341,9 @@ export function eventCalendarPeriod(
             ctx.locale,
             ctx.timeZone,
           )
-        : ""),
+        : eventCalendarIsList(view)
+          ? eventCalendarRangeTitle(window, ctx.locale)
+          : ""),
   };
 }
 
@@ -384,3 +458,38 @@ export const EVENT_CALENDAR_WORDS = {
     more: (count: number) => `+${count}개 더`,
   },
 };
+
+/** A time-grid view's title — its window's first · last day (「Nov 22 – 28, 2026」 · one day alone). */
+export function eventCalendarRangeTitle(
+  window: { readonly from: string; readonly until: string },
+  locale: string,
+): string {
+  return new DateFormatter(locale, {
+    dateStyle: "medium",
+    timeZone: "UTC",
+  }).formatRange(
+    new Date(Date.parse(window.from + "T00:00:00Z")),
+    new Date(Date.parse(window.until + "T00:00:00Z") - SCHEDULE_DAY_MS),
+  );
+}
+
+/**
+ * The calendar's period title at its start — the scene's (`eventCalendarScene`) without its rows
+ * or time grid: the Canvas's period heading reads it on the first screen (2026-12-08 — the header's
+ * Calendar heading shows the view's period, as the DOM's heading slot).
+ */
+export function eventCalendarTitle(
+  props: Readonly<Record<string, unknown>>,
+  viewKey: string,
+  locale?: string,
+): string {
+  const view = catalogEventCalendarViewOf(viewKey);
+  const period = eventCalendarPeriod(
+    catalogEventCalendarInput(props, props.defaultDate),
+    view,
+    locale,
+  );
+  return view === "month" || eventCalendarIsList(view)
+    ? period.title
+    : eventCalendarRangeTitle(period.window, period.locale);
+}

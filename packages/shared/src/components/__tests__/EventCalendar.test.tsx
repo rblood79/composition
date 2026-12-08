@@ -5,8 +5,9 @@ import { Button } from "react-aria-components/Button";
 import { Collection } from "react-aria-components/Collection";
 import { Heading } from "react-aria-components/Heading";
 import { I18nProvider } from "react-aria-components/I18nProvider";
-import { ToggleButton } from "react-aria-components/ToggleButton";
-import { ToggleButtonGroup } from "react-aria-components/ToggleButtonGroup";
+import { ListBox, ListBoxItem } from "react-aria-components/ListBox";
+import { Popover } from "react-aria-components/Popover";
+import { Select, SelectValue } from "react-aria-components/Select";
 
 import {
   EventCalendar,
@@ -26,9 +27,17 @@ const header = (
     <Button slot="previous" />
     <Button slot="next" />
     <Heading slot="title" />
-    <ToggleButtonGroup slot="view" defaultSelectedKeys={["month"]}>
-      <ToggleButton id="month">Month</ToggleButton>
-    </ToggleButtonGroup>
+    {/* (The view Select — the Gantt scale's pattern, 2026-12-08.) */}
+    <Select slot="view" defaultValue="month">
+      <Button>
+        <SelectValue />
+      </Button>
+      <Popover>
+        <ListBox>
+          <ListBoxItem id="month">Month</ListBoxItem>
+        </ListBox>
+      </Popover>
+    </Select>
     <Button slot="create">Create event</Button>
   </>
 );

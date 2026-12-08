@@ -191,18 +191,32 @@ export function catalogSizedChildTypes(
   ownerType: string,
   ownerProps: { readonly [key: string]: unknown },
 ): readonly string[] | undefined {
-  return ownerProps.catalogGanttNavigation === true
-    ? GANTT_NAV_SIZED
-    : CATALOG_SIZE_PROPAGATION[ownerType];
+  if (ownerProps.catalogGanttNavigation === true) return GANTT_NAV_SIZED;
+  // (An EventCalendar's toolbar sizes its period Select the same way, and its display · 「Resources」
+  //  toggles — 사용자 요청 2026-12-08, the header as the Gantt's toolbar.)
+  if (ownerProps.catalogEventCalendarNavigation === true)
+    return EVENT_CALENDAR_NAV_SIZED;
+  return CATALOG_SIZE_PROPAGATION[ownerType];
 }
 const GANTT_NAV_SIZED = [...CATALOG_SIZE_PROPAGATION.Toolbar!, "Select"];
+const EVENT_CALENDAR_NAV_SIZED = [
+  ...GANTT_NAV_SIZED,
+  "ToggleButtonGroup",
+  "ToggleButton",
+];
 
 /**
- * ADR-334 — the props of a Gantt's Toolbar · Table its root decided (the root's written Size ·
- * Density — the resolver's `ganttWrittenProp`): an internal record value, read by the Design panel's
+ * ADR-334 — the props of a Gantt's (or an EventCalendar's) Toolbar · Table its root decided (the
+ * root's written Size · Density — the resolver's `scheduleWrittenProp`): an internal record value, read by the Design panel's
  * owner notice (`catalogOwnerDecidedProps`).
  */
 export const CATALOG_GANTT_DECIDED_PROP = "catalogGanttDecided";
+
+/** The schedule roots whose written Size · Density reach their Toolbar (and a Gantt's Table). */
+export const CATALOG_SCHEDULE_ROOT_TYPES: ReadonlySet<string> = new Set([
+  "Gantt",
+  "EventCalendar",
+]);
 
 export const CATALOG_SIZE_PASS_THROUGH: ReadonlySet<string> = new Set([
   "Group",
