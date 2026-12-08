@@ -492,11 +492,7 @@ export function catalogCanonicalCommands(
       else if (fields.slot) {
         if (!catalogSlotDeclaration(reader as CatalogSlotReader, id))
           throw new Error(`SLOT_NOT_DECLARABLE: ${id}`);
-        if (!slot) {
-          const role = catalogNewSlotRole(reader, id);
-          elementType = role.elementType;
-          slot = { name: role.name, required: false };
-        }
+        if (!slot) ({ slot, elementType } = catalogNewSlotRole(reader, id));
       }
       return setSlotDeclaration({
         id,

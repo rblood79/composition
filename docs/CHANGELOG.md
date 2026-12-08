@@ -15,6 +15,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Layout 에서 Slot 스위치 · AI 로 직접 만든 frame slot 도 태그 이름을 받는다 — frame 에 고른 태그가 있으면 그 이름, `div` 면 `main` (이미 `main` 이 있으면 `section`) 이고 태그도 같이 바뀐다. 컴포넌트의 slot 은 전처럼 `content` 다.
 - 이미 만든 layout 의 slot 이름과 태그는 그대로다. 태그는 Design 패널의 HTML tag 에서 바꿀 수 있다.
 
+### Fixed
+
+- 「적용됨」 표시가 있는 layout preset 을 눌러도 기존 slot 처리 확인 창이 열린다. 전에는 눌러도 아무 일이 없었다.
+  - **Why**: 표시는 slot 이름과 표시 방식으로 추정한다 — 이름이 같은 2-Row · Feed 는 slot 의 표시 방식을 바꾸면 다른 preset 에 표시가 붙어 그 preset 을 적용할 수 없었다.
+  - 위치: `LayoutPresetSelector/index.tsx`
+
 ## [layout 을 적용한 page 의 Code 보기] - 2026-12-09
 
 ### Fixed

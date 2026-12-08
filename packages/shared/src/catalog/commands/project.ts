@@ -458,8 +458,12 @@ const CONTENT_SLOT_NAME = "content";
 export function catalogNewSlotRole(
   reader: CatalogReader,
   id: NodeId,
-): { name: string; elementType?: string } {
-  const component = { name: CONTENT_SLOT_NAME };
+): { slot: { name: string; required: boolean }; elementType?: string } {
+  const role = (name: string, elementType?: string) => ({
+    slot: { name, required: false },
+    elementType,
+  });
+  const component = role(CONTENT_SLOT_NAME);
   const node = reader.getEntry(id);
   if (node?.kind !== "node" || node.definitionId !== FRAME_DEFINITION)
     return component;
@@ -472,7 +476,7 @@ export function catalogNewSlotRole(
   if (owner?.kind !== "definition" || owner.usage !== "layout")
     return component;
   const element = frameElement(node);
-  if (element !== "div") return { name: element };
+  if (element !== "div") return role(element);
   const hasMain = (entryId: string): boolean => {
     const entry = reader.getEntry(entryId);
     return (
@@ -484,7 +488,7 @@ export function catalogNewSlotRole(
   };
   const name =
     owner.templateRootId && hasMain(owner.templateRootId) ? "section" : "main";
-  return { name, elementType: name };
+  return role(name, name);
 }
 function frameElement(node: NodeEntry): string {
   const write = node.props.elementType;

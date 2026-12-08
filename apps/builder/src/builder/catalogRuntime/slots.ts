@@ -138,11 +138,9 @@ export const catalogSlotCommands = {
   add:
     (id: NodeId): CatalogCommand =>
     (reader) => {
-      const { name, elementType } = catalogNewSlotRole(reader, id);
       return setSlotDeclaration({
         id,
-        slot: { name, required: false },
-        elementType,
+        ...catalogNewSlotRole(reader, id),
         label: "Edit slot",
       })(reader);
     },

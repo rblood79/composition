@@ -116,12 +116,6 @@ export const LayoutPresetGrid = memo(function LayoutPresetGrid({
   // 프리셋 클릭 핸들러
   const handlePresetClick = useCallback(
     (presetKey: string) => {
-      // ⭐ 동일한 프리셋이 이미 적용되어 있으면 무시
-      if (currentPresetKey === presetKey) {
-        console.log(`[Preset] "${presetKey}" is already applied, skipping`);
-        return;
-      }
-
       // 기존 Slot이 있으면 다이얼로그 표시 (selected 는 다이얼로그가 열린 동안만)
       if (existingSlots.length > 0) {
         setSelectedPresetKey(presetKey);
@@ -132,7 +126,7 @@ export const LayoutPresetGrid = memo(function LayoutPresetGrid({
         applyPreset(presetKey, "replace");
       }
     },
-    [existingSlots.length, currentPresetKey, applyPreset],
+    [existingSlots.length, applyPreset],
   );
 
   // 다이얼로그 확인 핸들러

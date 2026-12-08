@@ -26,6 +26,7 @@ import {
 } from "../panels/properties/editors/LayoutPresetSelector/presetStyle";
 import type { ResponsiveStyleSet } from "../panels/properties/editors/LayoutPresetSelector/types";
 import {
+  catalogAuthoredValues,
   catalogStyleKeySupported,
   catalogStyleWritesOf,
   type CatalogStyleFieldWrites,
@@ -64,10 +65,7 @@ export function catalogLayoutSlots(
         nodeId: id,
         slotName: node.slot.name,
         childCount: node.children.length,
-        display:
-          node.layout?.display?.kind === "set"
-            ? node.layout.display.value
-            : undefined,
+        display: catalogAuthoredValues(node.layout).display,
       });
       return;
     }
