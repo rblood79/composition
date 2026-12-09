@@ -13,6 +13,10 @@
  *
  * Ids are identity, never text: a field keeps its id by its key (else by its place).
  */
+import {
+  isPagesSystemCollection,
+  pagesSystemRows,
+} from "../../catalog/document/pagesSystem";
 import type {
   CatalogDataField,
   CatalogReader,
@@ -154,7 +158,12 @@ export function generateCollectionFile(input: {
   out.start();
   from = out.length;
   out.write(
-    `export default ${codeLiteral(entry.mockData)} satisfies ${rowType}[];`,
+    `export default ${codeLiteral(
+      // (ADR-337 — the Pages system collection's rows are the pages, read as the app reads them.)
+      isPagesSystemCollection(entry)
+        ? pagesSystemRows(input.reader, entry)
+        : entry.mockData,
+    )} satisfies ${rowType}[];`,
   );
   out.anchor(from, { kind: "derived", key: "rows" }).end();
   return { ...out.done(), symbols: { variables: {}, fields: {} } };

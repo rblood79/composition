@@ -1054,6 +1054,10 @@ export const VIEW_COVERAGE: CodeViewCoverage<ViewEntry> = {
 export const COLLECTION_COVERAGE: CodeViewCoverage<CollectionEntry> = {
   kind: KIND,
   id: IDENTITY,
+  system: {
+    notInCode:
+      "ADR-337 — the Pages system collection's mark: its rows are the pages (the data file shows them read, never written back)",
+  },
   name: at(
     "src/data/<collection>.ts",
     "the file's name · the import's name",

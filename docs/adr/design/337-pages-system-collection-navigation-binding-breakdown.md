@@ -15,24 +15,45 @@
 
 변경 전에 아래 두 목록을 코드에서 다시 세고 이 절에 기록한다.
 
-### 2.1 행을 읽는 진입 (투영이 지나야 할 곳)
+### 2.1 행을 읽는 진입 (실측 2026-12-09, HEAD `65a99e6c9`)
 
-| 진입                   | 파일 (추정)                                                               |
-| ---------------------- | ------------------------------------------------------------------------- |
-| Canvas 행 원본         | `apps/builder/src/builder/catalogRuntime/catalogDataRead.ts`              |
-| Preview · Publish 세션 | `packages/shared/src/catalog/runtime/` 세션 `boundRows`                   |
-| Preview 데이터 정의    | `packages/shared/src/catalog/runtime/catalogData.ts` `catalogRuntimeData` |
-| Data 패널 격자         | `apps/builder/src/builder/panels/datatable/`                              |
-| Code 보기              | `packages/shared/src/codeView/generate.ts`                                |
-| AI 데이터 읽기 도구    | (Phase 0 에서 grep)                                                       |
+문서 `CollectionEntry` 를 행 원본으로 바꾸는 곳은 둘이고, 나머지 소비처는 그 결과를 읽는다.
 
-### 2.2 행 · 셀을 쓰는 진입 (시스템 열 쓰기를 거절할 곳)
+| 진입                           | 파일                                                                   | 투영                                                                                                                                                                                                         |
+| ------------------------------ | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Canvas 행 · Builder data store | `catalogRuntime/catalogDataRead.ts` `fromCollectionEntry`              | 여기서 — Canvas (`catalogBuilderBoundRows`) · `useDataStore` 투영 (`catalogDataStore.ts`) · Data 패널 · Properties · AI 읽기 (`dataToolReadModel` · `getCollection`) · Code 보기 snippet 이 이 결과를 읽는다 |
+| Preview · Publish 세션         | `runtime/catalogData.ts` `catalogRuntimeData` (`collectionOf`)         | 여기서 — 세션 `collections` → store `sourceList` (배열 identity 로 새 답 판정) · `eventCalendarLocal` · `catalogTableController` 가 이 결과를 읽는다                                                         |
+| Code 보기 데이터 파일          | `packages/shared/src/codeView/files/definitions.ts` (`entry.mockData`) | 여기서 — entry 를 직접 읽는 세 번째 곳                                                                                                                                                                       |
 
-`collections/intake/__tests__/adr313Wiring.static.test.ts` 의 진입 목록과 `reduceDataOps` op 목록에서 시작한다 — 붙여넣기 · 파일 · 가져오기 · 격자 입력 · 행 양식 · Form 값 · AI · Builder API 실행 · Preview 세션 편집 (`edit` · `insert` · `remove`).
+`catalogBoundRows` 호출자 (세션 · Canvas · `eventCalendarLocal` · `catalogTableController`) 는 모두 위 두 원본 뒤다. 프로젝트 파일 내보내기 · 저장은 entry 그대로 (사용자 값만 — 맞음).
 
-### 2.3 기준선
+**schema 를 entry 에서 직접 읽는 곳** (투영을 지나지 않는다): `resolution/dialogSample.ts:180,459` · `resolution/resolver.ts:5996` (작성 정렬) · `runtime/filterBar.ts:68,91` · `runtime/catalogTableController.ts:2242` (참조 열) · `runtime/compositionRoot.ts:2925` (참조 독자) · 문서 검증 `KEY_FIELD_MISSING` (keyField 는 저장 schema 안). → 시스템 열의 **schema 정의는 표식 entry 의 `schema` 에 저장**하고 (고정 field id `f-pages-<열>`), 값은 투영한다. schema 정의는 페이지 값이 아니라 원본 둘 문제가 없다. 검증은 시스템 field 가 고정 목록과 같기를 요구한다 (`PAGES_COLUMN_RESERVED`).
 
-100 페이지 문서 (손으로 만든 페이지 — 부하 복제 아님). 변경 전에는 SideNav · Nav 가 바인딩 반복을 받지 못하므로 (F5) 대조군은 같은 소비 부하로 맞춘다: Breadcrumbs 1 + Tree 1 (SideNav 대신 — 같은 `parentId` 트리) + ListBox 1 (Nav 대신) 을 100 행 mock collection 에 연결하고 mock 행 이름 편집의 frame p95 를 잰다 (리뷰 Round 1 LOW). 대조군 렌더 비용이 SideNav · Nav 와 같다는 근거는 없다 — G0 에서 두 arm 의 항목 수 · record 수를 같이 기록한다 (Round 2 LOW deferred). 측정 조건 (visibilityState · CPU throttle) 을 기록한다.
+### 2.2 행 · 셀 · 설정을 쓰는 진입
+
+Builder 의 행 진입 (붙여넣기 · 파일 · 가져오기 · 격자 입력 · 행 양식 · Form 값 · AI · Builder API 실행) 은 모두 `useDataStore.applyDataChange` → `reduceDataOps` → sink (`catalogDataStore.ts` `toCollectionEntry`) → `setDataEntries` 한 명령이다. Code 보기 · 가져오기 · AI 명령도 문서 명령이다. → **거절의 정본 = 문서 검증 하나** (`validation.ts` entry 검증 + `graph.ts` 교차 검증). store 왕복은 투영 행을 들고 있으므로 되쓰기 (`toCollectionEntry`) 가 시스템 셀을 벗기고, 행 추가 · 삭제 · 시스템 셀 변경을 그 자리에서 거절한다 (패널 안내용 — 검증이 최종 방어).
+
+| 쓰기                                                                                                                  | 막는 곳           | 코드                                 |
+| --------------------------------------------------------------------------------------------------------------------- | ----------------- | ------------------------------------ |
+| 저장 행에 시스템 열 key (`id` 제외)                                                                                   | entry 검증        | `PAGES_SYSTEM_CELL`                  |
+| 저장 행 key 가 라우트 페이지 id 가 아님 (행 추가 · 고아)                                                              | 교차 검증         | `PAGES_ROW_ADD`                      |
+| store 왕복에서 행 수 · id 집합이 페이지와 다름                                                                        | 되쓰기            | `PAGES_ROW_ADD` · `PAGES_ROW_REMOVE` |
+| 사용자 열 key · id 가 예약어 · 시스템 field 변경 · 삭제                                                               | entry 검증        | `PAGES_COLUMN_RESERVED`              |
+| 표식 collection 둘 · 삭제 · `useMockData: false` · `keyField` 변경 · `save` · endpoint 가 채움 (`targetCollectionId`) | entry · 교차 검증 | `PAGES_SYSTEM_COLLECTION`            |
+| Preview · Publish 세션 `insert` · `remove` (규칙의 행 편집)                                                           | 세션              | 보고 (조용한 no-op 금지) — Phase 2   |
+
+설정 쓰기 (`useMockData` · `keyField` · `save` · endpoint 대상) 는 다섯 규칙에 없던 진입이다 — 투영 행을 `runtimeData` 로 덮거나 key 를 바꾸므로 규칙 1 (행 존재는 페이지) 의 연장으로 거절한다 (Phase 0 inventory 보강, M3).
+
+### 2.3 기준선 (G0 — 2026-12-09 실측)
+
+`apps/builder/scripts/adr337-g0-baseline.mjs` — 새 프로젝트에 Add page 명령 모양 (`catalogNewPageCommand`) 으로 99 페이지 (3 단 트리) · 100 행 mock collection 을 Breadcrumbs + Tree (`parentId` 트리 — SideNav 대신) + ListBox (Nav 대신) 에 연결. 편집마다 `workspace.execute` 시간과 다음 두 frame 간격, 30 회 × 교대 3 쌍. 조건: Playwright Chrome headless · visible · CPU throttle 없음 · 1600×1000. 두 arm 의 record 2,118 · 행 record 165 (같은 문서).
+
+| arm                        | exec p50 / p95 (ms)                     | frame p50 / p95 (ms)                    |
+| -------------------------- | --------------------------------------- | --------------------------------------- |
+| mock 행 이름 편집 (대조군) | 75.6 / 82.9 · 72.2 / 75.7 · 71.9 / 75.7 | 81.3 / 93.7 · 80.1 / 85.1 · 79.2 / 84.7 |
+| 페이지 이름 편집           | 77.3 / 87.2 · 76.1 / 85.2 · 75.3 / 79.4 | 80.2 / 90.8 · 79.3 / 90.0 · 79.3 / 84.7 |
+
+읽기: 대조군도 60 Hz 밖이다 — 100 페이지 문서의 편집은 지금 root 전체를 다시 만든다 (페이지 = `structureChanged`, mock 행 = `dataReaderRoots` 가 그 root). G2 판정은 「같은 등급」 (대조군 대비) 으로 한다. 60 Hz floor 미달은 이 ADR 이전부터의 비용이라 G2 실패 사유가 아니다 — 기록만.
 
 ## 3. Phase 1 — 시스템 collection 과 투영 (G1 a · b)
 
@@ -74,4 +95,54 @@
 
 ## 8. 기록
 
-(execute-adr 가 Phase 마다 채운다.)
+### Phase 0 — 2026-12-09
+
+§2 참조. 기준선 하니스 `apps/builder/scripts/adr337-g0-baseline.mjs`. 사용자 결정 1 · 2 · 3 · 5 = 권고안.
+
+### Phase 1 · 2 — 2026-12-09
+
+- 구현: `document/pagesSystem.ts` (고정 schema 9 열 `f-pages-<열>` · 투영 · 되쓰기 · entry · 교차 검사) · `CollectionEntry.system` · 검증 배선 (entry 검증 + `validateStructuralDelta` 의 `validatePagesSystem`) · `removePage` 동반 · `setDataEntries` 삭제 거절 · `fromCollectionEntry` · `catalogRuntimeData` · Code 보기 파일 투영 · Data store 되쓰기 (`toPagesEntry`, 명령 안에서) · 첫 연결이 entry 를 만든다 (`catalogBindingCommand`) · 세션 행 편집 거절.
+- 설계 구체화: 시스템 열의 **schema 정의는 저장**한다 (entry 를 직접 읽는 schema 소비처 6 곳 — §2.1). 값은 저장하지 않는다. 가상 Pages (entry 없음) 는 Data store 목록에만 (`catalogCollectionTables` `virtualPages`) — Canvas · Code 보기는 문서 entry 만 읽는다 (없는 entry 에 연결할 수 없다).
+- contract: 올리지 않음 — `system` 은 선택 키라 옛 문서가 그대로 열린다 (HC2 「표식 하나 이하」).
+- 시험: `adr337PagesSystem` 7 · `adr337PagesCommands` 1 (명령 7 종) · `adr337PagesPreview` 1 · `adr337PagesProjection` 3. 원복 RED: 교차 검증 · entry 검증 · 삭제 동반 · 삭제 거절 · Canvas 캐시 의존 · 세션 캐시 키 · 첫 연결 생성 · 세션 거절 — 8 변이 모두 실패, 바이트 복원 확인.
+- 인접: shared commands · document · transactions · codeView 744 · builder catalogRuntime · datatable · stores · ai · properties 6,233 통과. 바뀐 기대 3 (Data store 목록에 Pages 가 늘 있음 — 결정 2) · coverage 표 스냅샷 1.
+- G2 측정 (같은 하니스 `--pages-bound`): 페이지 이름 편집 exec p95 85.7 / 87.3 / 95.0 · frame p95 91.6 ~ 97.1 ms (record 2,118 · 행 165 — 변경 전과 같음). 대조군 (변경 전 mock 편집) 75.7 ~ 82.9 · 변경 전 페이지 편집 79.4 ~ 87.2 → 같은 등급 (+5 ~ 8 ms = 연결 3 의 행 다시 읽기). 60 Hz floor 는 대조군도 밖이라 기록만 (본문 G2 의 괄호 조건은 이 문서에서 달성 불가 — 사용자 보고).
+
+### 판독 Round 3 (Phase 1 · 2 구현 — reviewer agent, 2026-12-09)
+
+- h1 HIGH fixed — 페이지 이름 · 경로 · 부모 편집 (page entry 만 바뀜) 뒤 Data store 의 Pages 표가 낡아, 이어진 사용자 열 편집이 `PAGES_SYSTEM_CELL` 로 거절됐다. store 투영 구독이 `project:page:` 변경도 다시 투영한다 (`catalogDataStore.ts`). RED → GREEN (`adr337PagesCommands` — rename 뒤 store 이름 · `set_cell` 사용자 열 저장).
+- m2 MEDIUM fixed — Home 아래에 둔 페이지의 `depth` 가 0 이었다. depth = 부모 사슬 깊이 (Navigator `depthOf` 와 같다), `ancestors` 는 Home 을 한 번만 (Home 이 사슬에 이미 있으면 붙이지 않는다). RED → GREEN (`adr337PagesSystem`).
+- LOW fixed — Data 패널에서 Pages 행을 옮기면 조용히 무시됐다 → 되쓰기가 `PAGES_ROW_ORDER` 로 거절 (규칙 4).
+- LOW deferred — Code 보기의 Pages 데이터 파일 편집은 `PAGES_SYSTEM_COLLECTION` 으로 거절된다 (안내 문구 전용화는 Phase 4 Data 패널 문구와 함께) · 문서 로드 때 고아 행 검사 없음 (만드는 경로 없음 — `removePage` 동반) · `viewAuthoring` 이 가상 Pages 를 참조 대상으로 고를 수 있는지 미확인.
+- 실행자 종결 (수리 검증은 단위 RED → GREEN — review-loop-closure §1).
+
+### Phase 3 — 2026-12-09
+
+- SideNav = 반복 표 행 (`recursive`, `insert: false`) · SideNavItem 을 Tree 처럼 중첩 (`isTreeItemRecord`). Nav 의 Link 는 표 행이 아니라 `GROUP_REPEAT_ITEMS` (`Link → Nav` — Nav 아래에서만 행 항목. 표 행으로 두면 모든 Link 가 행 항목 후보가 된다 — 범위를 좁힘, 본문 Decision 6 의 「표에 더한다」 를 구현에서 구체화).
+- Pages 연결 step 에서 행 템플릿 항목에 `href: "{route}"` (Breadcrumb · SideNavItem · Link) · `textValue: "{name}"` (SideNavItem) · `children: "{name}"` (Link) — `pagesRowTemplateProps` (`dataBindingCommand.ts`). `textValue` 를 행 바인딩 가능 키에 더함 (항목의 표본 typeahead 글자 「Item」 이 행마다 남았다).
+- Breadcrumbs + Pages = 노드가 놓인 페이지의 Home → 그 페이지 사슬 (`compositionRoot.ts` `breadcrumbTrail` — 페이지 = owner 사슬, 원본 안이면 instance 경로의 바깥 instance · `pagesSystemNodePage` · `pagesSystemTrail`). Canvas 는 그 노드의 페이지, Preview · Publish 는 보이는 페이지 root 의 record 라 같은 판정.
+- Data source 의 「Pages」: Data store 목록 맨 위 (가상 포함 — 사용자 결정 2) 라 Properties 의 Data source 에서 고를 수 있고, 고르면 그 step 에서 entry 가 생긴다.
+- 시험: `adr337PagesNavigation` (Breadcrumbs 두 페이지 · SideNav 트리 · Nav) — 원복 RED 6/6 (트리 중첩 · 표 행 · Link 그룹 · 템플릿 props · 조상 행 · textValue). 바뀐 기대: `adr310CollectionTypeTable` (SideNav 행 · SideNavItem 재귀 제외 · SideNavSection 은 항목 아님) · `adr310ItemsHosts` (S2 `SideNavProps` 가 `items` 를 받음).
+- 넓은 실행: shared 3,751 · builder 10,890 통과. 실패 중 `adr322D1Static` 은 이 변경이 닿지 않는 `components/Cascader.tsx` 를 읽는 정적 시험 (기존), `adr327LegendToggle` · `adr327ScopeConditions` 는 단독 재실행 통과 (부하 중 시간 의존).
+- 남은 것 (Phase 4): live G3 — 세 표면 · 현재 페이지 표시 · `aria-current` · 묶음 행 열고 닫기.
+
+### Phase 4 (부분) — 2026-12-09
+
+- 사용자 결정 1: 처음 Pages 에 연결하는 step 이 바인딩 보기에 `isDynamic = false` 한 조건을 넣는다 (`pagesDefaultView` — 이미 Pages 연결이면 작성한 보기 그대로). 원복 RED 확인.
+- 사용자 결정 3: 팔레트 · 레이아웃 preset 으로 놓은 Breadcrumbs · SideNav 가 같은 step 에서 Pages 에 연결된다 (`catalogPagesNavPlacement` — `paletteInsert.ts` · `layoutPreset.ts`). `catalogPaletteDefinitionId` 를 leaf `paletteDefinition.ts` 로 옮겨 `paletteInsert` ↔ `dataBindingCommand` 순환을 막음.
+  - **SideNavPanel — 근본 해결 (사용자 결정 2026-12-09 「slot + 재발 방지 게이트」)**: 그 안 SideNav 는 원본 template 자리라 binding 을 둘 자리가 없었다 (`fields.ts` `FIELD_NOT_PATCHABLE` — Properties 의 Data source · AI · preset 모두 같은 곳에서 막힘). 원인 = RAC · S2 에서 author 의 children 인 collection (S2 SideNavPanel 은 `items` 가 없고 안의 SideNav 가 받는다) 을 원본이 고정 자리로 박음. 비교한 셋 — 연결 시 소유 노드로 들어 올림 (편집이 몰래 구조를 바꿈 · 원본 따라가기 끊김) · binding 을 자리 override 에 (binding 독자 전부 변경 — 별도 ADR 규모) · **slot + 게이트 (채택 — RAC 구성 · 빌더의 「slot 호스트 전부」 패턴과 맞음)**. `component-sidenavpanel` · `-end` 의 `__content` frame 을 slot `Content` 로 → 놓으면 SideNav 가 소유 노드 (`ownSlotContents`). 옛 문서의 slot 을 소유하지 않은 패널도 원본 내용을 그대로 그린다 (항목 4 실측) → contract 무변경.
+  - 재발 방지 게이트 `adr337OriginCollections.static.test.ts`: 원본 안 반복 collection 자리는 slot 안 · picker owner (`pickers`) · runtime 이 채우는 닫힌 목록 (18, 개수 고정) 중 하나. 게이트가 같은 부류 하나를 더 찾음 — **Autocomplete 의 ListBox** (RAC 에서 Autocomplete 의 목록은 author children). 루트를 slot 으로 바꾸면 Autocomplete 가 부품 host (2026-11-09) 에서 아무거나 받는 container 로 바뀐다 — 사용자 결정 2026-12-10 「그렇게 해」 로 `component-autocomplete` 루트를 slot `Content` 로 (RAC 에서 Autocomplete 의 field · collection 은 author children). `partsHosts.static.test.ts` 의 Autocomplete 를 free 로 옮김. 단위 (놓은 Autocomplete 의 ListBox → Pages 연결 → 페이지 이름) · 원복 RED (slot 제거 → 단위 · 게이트 둘 다 실패). 원복 RED: SideNavPanel slot 을 빼면 게이트 실패 확인.
+- live G3 — `apps/builder/scripts/adr337-g3-live.mjs` **19/19** (SideNavPanel 의 SideNav · Autocomplete 의 ListBox 연결 + 입력으로 거르기 포함) (2026-12-09, Playwright Chrome headless, dev 5173): Home · Docs · Guide (Docs 아래) · Post (`/posts/:id`) 페이지 + 페이지마다 팔레트로 놓은 Breadcrumbs · SideNav (연결된 채) · Nav (연결 명령). Canvas: SideNav = 트리 (Post 제외) · Nav · Home 의 Breadcrumbs = Home · Guide 의 Breadcrumbs = Home › Docs › Guide. Preview (비교 모드): 같은 항목 · 마지막 조각 `data-current`. 페이지 명령: Docs → Manual · `/manual` 이 Canvas · Preview 에 같은 step 에서, Guide 삭제 · undo. Publish 창: Home 행 `aria-current="page"` · Manual 행 링크로 부모 페이지 직접 진입 → 그 행 `aria-current="page"` · 행 `aria-expanded` false → 화살표 → true (Guide 보임) · URL 불변 · page error 0.
+  - 정정: 본문 G3 의 「Breadcrumbs 마지막 항목 `aria-current`」 — 현재 조각은 S2 `currentStyles` 대로 링크 없는 `div.breadcrumb-current` + RAC `li[data-current]` 다 (기존 D1, 이 ADR 이 바꾸지 않음). 하니스는 `data-current` 로 판정.
+  - SideNav 의 `aria-expanded` 는 화살표 버튼이 아니라 행 (`role="row"`) 의 것 (RAC NavigationTree).
+
+### Phase 4 (Data 패널) — 2026-12-10
+
+- 이름 · 경로 · 부모 칸 = 그 페이지의 편집: `pagesSystemStoredRows` 가 세 열 (`PAGES_PAGE_FIELD_KEYS`) 의 변경을 거절하지 않고 `pageEdits` 로 돌려주고, Data store sink 가 `setDataEntries` 와 `updatePage` 를 같은 step 으로 묶는다 (`catalogDataStore.ts` `pagesEditCommands` — undo 한 번). 비운 부모 = 맨 위 페이지. 페이지 명령의 검사 (`ROUTE_TAKEN` · `HOME_PAGE_FIXED` · 부모 참조 · 순환) 가 그대로 막는다. 나머지 시스템 열 (`id` · order · depth · Home · `:param` · ancestors) 은 읽기 전용 — 격자 `isReadonlyField` 가 고정 필드 id 로 판정 (`pagesSystemFieldOf`).
+- 격자 (Pages 일 때): Insert ▾ 에 행 · CSV 없음 (열만), 선택한 행에 Delete 없음 (복사 · 내보내기는 남음), 시스템 열 머리의 편집 · 이름 바꾸기 · 삭제 없음. 표 위 안내 한 줄 (`editorPagesSystem`). 목록 행 = 잠금 표식 · 설정 · 삭제 버튼 없음, 머리글 = 잠금 표식 · 이름 고정 (사용자 결정 2).
+- 거절 안내: 격자 쓰기가 `notifyKnownRefusal` 을 거친다 — `PAGES_*` · `ROUTE_TAKEN` · `HOME_PAGE_FIXED` 가 이유 문구 (`operationNotice.ts`). 판독 Round 3 의 LOW 「Code 보기 거절 문구」 중 Data 패널 쪽은 이것으로 닫힘.
+- 시험: `adr337PagesCommands` 둘째 (store 의 이름 · 경로 · 부모 칸 → 같은 step 의 페이지 명령 · undo 한 번 · 비운 부모 · 쓰인 경로 거절 · depth 거절) · `DataGrid.test` 「ADR-337 Phase 4」 · `adr337PagesSystem` 되쓰기 기대 갱신. 원복 RED 6/6 (읽기 전용 절 · 행 넣기 · 행 지우기 · 열 머리 · 세 열 거절로 되돌림 · 페이지 명령 빼기), 바이트 복원 확인.
+- 넓은 실행: builder datatable · catalogRuntime · stores 5,384 통과 · shared catalog 2,172 통과 (실패 `adr322D1Static` 하나 — 읽는 `components/Cascader.tsx` 와 시험 파일이 HEAD 그대로라 기존 실패).
+- live — `adr337-g3-live.mjs` **25/25** (6절 추가, 2026-12-10, Playwright Chrome headless, dev 5173): Pages 목록 행 잠금 · 버튼 0 · 머리글 잠금 · 안내 · 읽기 전용 열 (id · order · depth · isHome) · 편집 열 (name · route · parentId) · Insert ▾ = 「Insert column…」 하나 · Guide 의 name 칸 입력 「Handbook」 → 페이지 이름이 그 step 에서 바뀌고 Canvas Breadcrumbs 가 따라옴 · depth 칸 Enter 로 편집기 안 열림 · 선택 행 Delete 없음 · page error 0.
+- 판독 Round 4 (reviewer agent): HIGH-1 (경로 칸이 Page Settings 경로 규칙을 건너뜀) · MEDIUM (이름 trim · 빈 값, 부모 선택지 · 깊이) 수리 — 세 칸이 페이지 편집기와 같은 판정 함수를 지난다 (`catalogPageRouteEdit` · rename trim · `catalogParentPageOptions`). 수리 검증 원복 RED 3/3 · 넓은 실행 builder 5,515 통과 · live 25/25 재실행. LOW 3 deferred ([reviews/337.md](../reviews/337.md) Round 4).
+- 부모 칸은 지금 페이지 id 글자다 — Phase 5 의 「Page」 필드 타입 (페이지 Select) 이 생기면 parentId 열이 그 편집기를 쓴다.

@@ -17,6 +17,7 @@ import {
   NEUTRAL_PRESETS,
   type CatalogDocument,
   type CatalogEntry,
+  type CollectionEntry,
   type RichText,
   CATALOG_PRESENT_WHEN,
   CATALOG_STATE_KEYS,
@@ -52,6 +53,10 @@ import { catalogValidationRulesFit } from "./validationRules";
 import { catalogChartLayersFit } from "./chartLayersValue";
 import { catalogUnavailableDatesFit } from "./unavailableDates";
 import { catalogDateRangeFits } from "./dateRangeValue";
+import {
+  PAGES_SYSTEM_COLLECTION_ID,
+  pagesSystemEntryProblem,
+} from "./pagesSystem";
 import type { ComputedSchemaField } from "../../collections/formula/compute";
 import { formulaRuntimeSync } from "../../collections/formula/engine";
 import { encodingProblem } from "../../collections/intake/encodingKinds";
@@ -2633,6 +2638,7 @@ export function validateCatalogEntry(value: unknown): CatalogEntry {
           "keyField",
           "executionPolicy",
           "save",
+          "system",
         ],
         "entry",
       );
@@ -2649,6 +2655,16 @@ export function validateCatalogEntry(value: unknown): CatalogEntry {
         jsonValue(row, `entry.mockData[${index}]`);
       });
       boolean(item.useMockData, "entry.useMockData");
+      // ADR-337 — the Pages system collection's single-source rules (Decision 3); its id is its own.
+      if (item.system === undefined && item.id === PAGES_SYSTEM_COLLECTION_ID)
+        invalid("PAGES_SYSTEM_COLLECTION", "entry.id");
+      if (item.system !== undefined) {
+        if (item.system !== "pages") invalid("UNKNOWN_FIELD", "entry.system");
+        const problem = pagesSystemEntryProblem(
+          item as unknown as CollectionEntry,
+        );
+        if (problem) invalid(problem.code, problem.at);
+      }
       // ADR-313 Decision 6 — the key field is one of the collection's own authored fields (by id).
       if (item.keyField !== undefined) {
         string(item.keyField, "entry.keyField");

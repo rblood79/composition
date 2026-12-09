@@ -211,7 +211,8 @@ describe("ADR-248 Phase 4e-4e quick connect (catalog)", () => {
     await expect(
       host.execute({ input, target, projectId: ROUTE }),
     ).rejects.toThrow(/binding-changed/);
-    expect(store.collections.size).toBe(0);
+    // (ADR-337 — the Pages collection is always listed, virtual until written.)
+    expect(store.collections.size).toBe(1);
     expect(workspace.runtime.historyDepth.undo).toBe(depth);
     expect(bindingOf(LIST)?.collectionId).toBe("data:collection:other");
   });

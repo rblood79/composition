@@ -143,6 +143,18 @@ export const COLLECTION_TYPE_TABLE: readonly CollectionTypeRow[] = [
     selects: true,
     codeItems: true,
   },
+  // ADR-337 Phase 3: a SideNav (RAC NavigationTree) repeats its item per row, child rows under it
+  //   (`fieldMap.parentId` — a Tree's `nestTreeRows`). No "+" here and no selection (the current
+  //   item is the route's).
+  {
+    owner: "SideNav",
+    item: "SideNavItem",
+    recursive: true,
+    insert: false,
+    repeat: true,
+    selects: false,
+    codeItems: false,
+  },
   // ADR-322 Phase 1: a Cascader's hierarchy — nested items (a Tree's recursion); "+" adds an item.
   //   Not a RAC collection of nodes: the field builds its open content from their table, and the
   //   field's value — not an item selection — is what it picks (`runtime/cascader.ts`). Phase 4: a
@@ -231,6 +243,8 @@ export const GROUP_REPEAT_ITEMS: Readonly<Record<string, string>> = {
   SegmentedControlItem: "SegmentedControl",
   // (2026-11-19 — a Pagination's page numbers: ActionButtons in its ActionButtonGroup, one per page.)
   ActionButton: "ActionButtonGroup",
+  // (ADR-337 Phase 3 — a Nav's links: one per row, only under a Nav.)
+  Link: "Nav",
 };
 
 /**

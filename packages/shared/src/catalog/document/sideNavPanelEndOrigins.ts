@@ -67,6 +67,9 @@ export const SIDE_NAV_PANEL_END_TEMPLATES: readonly LibraryTemplateNode[] = [
   {
     id: `${ROOT}__content`,
     definitionId: "lib:definition:type-frame",
+    // (ADR-337 — S2 SideNavPanel's content is the author's children (its SideNav takes `items`): a
+    //  slot, so a placed panel owns its SideNav and the SideNav can be connected to data.)
+    slot: { name: "Content", required: false },
     children: [`${ROOT}__nav`, `${ROOT}__end`],
     props: {},
     visual: { minHeight: 0 },

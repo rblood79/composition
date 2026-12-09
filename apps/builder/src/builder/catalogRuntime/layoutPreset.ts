@@ -1,4 +1,6 @@
 import type { CSSProperties } from "react";
+import { catalogPagesNavPlacement } from "./dataBindingCommand";
+import { definitionTypeName } from "../../../../../packages/shared/src/catalog/commands/context";
 import type { CatalogGraph } from "../../../../../packages/shared/src/catalog/document/graph";
 import {
   insertNodes,
@@ -342,6 +344,15 @@ export function catalogLayoutPresetCommand(
       newId: input.newId,
     }),
   );
+  // ADR-337 사용자 결정 3 — the preset's SideNavPanel · Breadcrumbs come connected to Pages.
+  for (const entry of [...entries, ...contentEntries]) {
+    const connect = catalogPagesNavPlacement(
+      definitionTypeName(graph, entry.definitionId),
+      entry.id,
+      input.newId,
+    );
+    if (connect) commands.push(connect);
+  }
   // The new slots first: what pages put in the old ones moves over before those are removed.
   if (input.mode === "replace" && existing.length) {
     const from = existing.map((slot) => slot.nodeId);

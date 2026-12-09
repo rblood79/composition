@@ -117,6 +117,7 @@ import {
   schemaHasFormula,
   useFormulaEngine,
 } from "../../../catalogRuntime/formulaEngine";
+import { notifyKnownRefusal } from "../../../catalogRuntime/operationNotice";
 
 import { useDataStore } from "../../../stores/data";
 
@@ -176,6 +177,7 @@ import {
   cellId,
   coordOf,
   isReadonlyField,
+  isSystemField,
   resolveScroller,
 } from "./DataGrid.runtime";
 import {
@@ -197,6 +199,9 @@ export function DataGrid({ table, virtualized = true }: DataGridProps) {
   const schema = table.schema;
   const rows = table.mockData;
   const collectionId = table.id;
+  // ADR-337 Phase 4 — the Pages system collection: its rows are the pages (no row insert · delete
+  // · import here — the Navigator adds and removes pages).
+  const pagesSystem = table.system === "pages";
   // ADR-291 사용자 결정 5 — computed columns show their values: the rows the grid shows carry the
   // computed cells (copies — the writes · the row form read `rows`, the document's). The engine
   // is wanted only when a column has a formula; the grid renders again when it loads.
@@ -268,6 +273,8 @@ export function DataGrid({ table, virtualized = true }: DataGridProps) {
         });
         return true;
       } catch (error) {
+        // (A rule the edit met — the Pages rows · columns (ADR-337), a taken route — says why.)
+        if (notifyKnownRefusal(error)) return false;
         globalToast.error(
           error instanceof Error ? error.message : String(error),
         );
@@ -1156,14 +1163,16 @@ export function DataGrid({ table, virtualized = true }: DataGridProps) {
                   exportRows(selectedRows, id as "csv" | "json", "-selected")
                 }
               />
-              <Button
-                className="control-button"
-                data-tone="danger"
-                onPress={() => void deleteSelected()}
-              >
-                <DeleteIcon {...iconEditProps} />
-                {t("gridDeleteRows", { count: selectedRowIndexes.length })}
-              </Button>
+              {!pagesSystem && (
+                <Button
+                  className="control-button"
+                  data-tone="danger"
+                  onPress={() => void deleteSelected()}
+                >
+                  <DeleteIcon {...iconEditProps} />
+                  {t("gridDeleteRows", { count: selectedRowIndexes.length })}
+                </Button>
+              )}
             </>
           ) : (
             <MenuTrigger>
@@ -1189,13 +1198,15 @@ export function DataGrid({ table, virtualized = true }: DataGridProps) {
                     else if (key === "csv") fileInputRef.current?.click();
                   }}
                 >
-                  <MenuItem
-                    id="row"
-                    className="react-aria-MenuItem"
-                    textValue={t("insertRow")}
-                  >
-                    <span>{t("insertRow")}</span>
-                  </MenuItem>
+                  {!pagesSystem && (
+                    <MenuItem
+                      id="row"
+                      className="react-aria-MenuItem"
+                      textValue={t("insertRow")}
+                    >
+                      <span>{t("insertRow")}</span>
+                    </MenuItem>
+                  )}
                   <MenuItem
                     id="column"
                     className="react-aria-MenuItem"
@@ -1203,14 +1214,16 @@ export function DataGrid({ table, virtualized = true }: DataGridProps) {
                   >
                     <span>{t("insertColumn")}</span>
                   </MenuItem>
-                  <MenuItem
-                    id="csv"
-                    className="react-aria-MenuItem"
-                    textValue={t("importCsv")}
-                  >
-                    <Upload size={iconSmall.size} />
-                    <span>{t("importCsv")}</span>
-                  </MenuItem>
+                  {!pagesSystem && (
+                    <MenuItem
+                      id="csv"
+                      className="react-aria-MenuItem"
+                      textValue={t("importCsv")}
+                    >
+                      <Upload size={iconSmall.size} />
+                      <span>{t("importCsv")}</span>
+                    </MenuItem>
+                  )}
                 </Menu>
               </Popover>
             </MenuTrigger>
@@ -1232,7 +1245,8 @@ export function DataGrid({ table, virtualized = true }: DataGridProps) {
                 { id: "schemaFile", label: t("exportSchemaFile") },
               ]}
               onAction={(id) => {
-                if (id === "schemaCopy" || id === "schemaFile") void exportSchema(id);
+                if (id === "schemaCopy" || id === "schemaFile")
+                  void exportSchema(id);
                 else exportRows(rows, id as "csv" | "json");
               }}
             />
@@ -1520,8 +1534,12 @@ function ColumnHead({
   const headRef = useRef<HTMLDivElement>(null);
   const [editor, setEditor] = useState<{ focus?: "type" } | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const onOpenPanel = (options?: { focus?: "type" }) =>
-    setEditor(options ?? {});
+  // ADR-337 — a Pages system column keeps its name and type and is not deleted: no editor, no
+  // rename, no delete (sort · copy name · freeze stay).
+  const system = isSystemField(table, field);
+  const onOpenPanel = (options?: { focus?: "type" }) => {
+    if (!system) setEditor(options ?? {});
+  };
   const SortGlyph =
     sortDirection === "ascending"
       ? ArrowUpNarrowWide
@@ -1570,13 +1588,14 @@ function ColumnHead({
       title={formulaText ? `${t("fieldFormula")}: ${formulaText}` : undefined}
       data-renaming={String(renaming)}
       data-editor-open={editor ? "true" : undefined}
+      data-system={system ? "true" : undefined}
       onDoubleClick={(e) => {
-        if (renaming) return;
+        if (renaming || system) return;
         e.preventDefault();
         onStartRename();
       }}
       onKeyDown={(e) => {
-        if (renaming) return;
+        if (renaming || system) return;
         if (e.key === "F2") {
           e.preventDefault();
           e.stopPropagation();
@@ -1670,14 +1689,16 @@ function ColumnHead({
               <CopyIcon size={iconSmall.size} aria-hidden="true" />
               <span>{t("columnCopyName")}</span>
             </MenuItem>
-            <MenuItem
-              id="edit"
-              className="react-aria-MenuItem"
-              textValue={t("columnEdit")}
-            >
-              <Pencil size={iconSmall.size} aria-hidden="true" />
-              <span>{t("columnEdit")}</span>
-            </MenuItem>
+            {!system && (
+              <MenuItem
+                id="edit"
+                className="react-aria-MenuItem"
+                textValue={t("columnEdit")}
+              >
+                <Pencil size={iconSmall.size} aria-hidden="true" />
+                <span>{t("columnEdit")}</span>
+              </MenuItem>
+            )}
             <MenuItem
               id="freeze"
               className="react-aria-MenuItem"
@@ -1690,16 +1711,20 @@ function ColumnHead({
               )}
               <span>{t(frozen ? "columnUnfreeze" : "columnFreeze")}</span>
             </MenuItem>
-            <Separator className="datagrid-column-actions-separator" />
-            <MenuItem
-              id="delete"
-              className="react-aria-MenuItem"
-              textValue={t("columnDelete")}
-              data-tone="danger"
-            >
-              <DeleteIcon size={iconSmall.size} aria-hidden="true" />
-              <span>{t("columnDelete")}</span>
-            </MenuItem>
+            {!system && (
+              <Separator className="datagrid-column-actions-separator" />
+            )}
+            {!system && (
+              <MenuItem
+                id="delete"
+                className="react-aria-MenuItem"
+                textValue={t("columnDelete")}
+                data-tone="danger"
+              >
+                <DeleteIcon size={iconSmall.size} aria-hidden="true" />
+                <span>{t("columnDelete")}</span>
+              </MenuItem>
+            )}
           </Menu>
         </Popover>
       </MenuTrigger>

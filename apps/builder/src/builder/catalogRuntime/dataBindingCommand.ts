@@ -1,4 +1,9 @@
 import { catalogBindingTarget } from "./dataBinding";
+import { setDataEntries } from "../../../../../packages/shared/src/catalog/commands/data";
+import {
+  PAGES_SYSTEM_COLLECTION_ID,
+  pagesSystemEntry,
+} from "../../../../../packages/shared/src/catalog/document/pagesSystem";
 import {
   catalogRowItemGroups,
   clearRowTemplates,
@@ -6,6 +11,7 @@ import {
   insertTableRow,
   markRowTemplates,
   placeCascaderRowTemplate,
+  setFields,
   setOwnRows,
   setWholeField,
   tableBodyPosition,
@@ -26,11 +32,12 @@ import type { NewId } from "../../../../../packages/shared/src/catalog/commands/
 import type {
   CatalogReader,
   DataBindingRef,
+  DataFieldId,
   EditTarget,
   NodeEntry,
   NodeId,
 } from "../../../../../packages/shared/src/catalog/document/types";
-import { catalogPaletteDefinitionId } from "./paletteInsert";
+import { catalogPaletteDefinitionId } from "./paletteDefinition";
 import { chartBindingRolesCommand } from "./chartRoleReconcile";
 import {
   CATALOG_EMPTY_STATE_COLLECTIONS,
@@ -242,6 +249,103 @@ function rowTemplateInsert(
 }
 
 /**
+ * ADR-337 Decision 6 — a navigation list connected to Pages: its row template item goes to the
+ * page's route and shows its name (`{route}` · `{name}` — row fields, read per row). A page row
+ * keeps its `href` even with child pages (RAC's current item and `aria-current` read it). The
+ * Breadcrumb · SideNavItem label already reads the row's label role.
+ */
+const PAGES_ROW_TEMPLATE_PROPS: Readonly<
+  Record<string, Readonly<Record<string, string>>>
+> = {
+  Breadcrumb: { href: "{route}" },
+  SideNavItem: { href: "{route}", textValue: "{name}" },
+  Link: { href: "{route}", children: "{name}" },
+};
+function pagesRowTemplateProps(
+  reader: CatalogReader,
+  ownerId: NodeId,
+): CatalogCommand | undefined {
+  const targets: { id: NodeId; props: Readonly<Record<string, string>> }[] = [];
+  const walk = (id: NodeId) => {
+    const entry = reader.getEntry(id);
+    if (entry?.kind !== "node") return;
+    const props = entry.repeat
+      ? PAGES_ROW_TEMPLATE_PROPS[definitionTypeName(reader, entry.definitionId)]
+      : undefined;
+    if (props) targets.push({ id, props });
+    // (Owned items, and the items a placed origin owns in its slots — `fillSlot`.)
+    for (const child of entry.children) walk(child);
+    for (const override of entry.descendantOverrides)
+      if (override.kind === "fillSlot")
+        for (const child of override.childIds) walk(child as NodeId);
+  };
+  walk(ownerId);
+  if (!targets.length) return undefined;
+  return (stage) => {
+    const ops: CatalogCommandPlan["ops"][number][] = [];
+    for (const { id, props } of targets) {
+      const plan = setFields({
+        targets: [{ kind: "node", id }],
+        props: Object.fromEntries(
+          Object.entries(props).map(([key, value]) => [
+            key,
+            { kind: "set" as const, value },
+          ]),
+        ),
+        label: "Pages row template",
+      })(stage);
+      ops.push(...plan.ops);
+    }
+    return { label: "Pages row template", ops };
+  };
+}
+
+/**
+ * ADR-337 사용자 결정 1 — a list first connected to Pages hides the `:param` route pages (a menu
+ * cannot open `/posts/:id`): its own view gets `isDynamic = false` — one view condition the author
+ * can remove (the Data source's filter). A binding edit on a list already reading Pages keeps its
+ * view as written.
+ */
+function pagesDefaultView(
+  reader: CatalogReader,
+  owners: readonly EditTarget[],
+  binding: DataBindingRef | undefined,
+): DataBindingRef | undefined {
+  if (
+    binding?.collectionId !== PAGES_SYSTEM_COLLECTION_ID ||
+    binding.view ||
+    binding.viewId ||
+    binding.key !== undefined
+  )
+    return binding;
+  const already = owners.some((owner) => {
+    const entry = owner.kind === "node" ? reader.getEntry(owner.id) : undefined;
+    return (
+      entry?.kind === "node" &&
+      entry.binding?.collectionId === PAGES_SYSTEM_COLLECTION_ID
+    );
+  });
+  if (already) return binding;
+  return {
+    ...binding,
+    view: {
+      where: {
+        id: "pages-default",
+        op: "and",
+        items: [
+          {
+            id: "pages-not-dynamic",
+            fields: [["data:field:f-pages-isDynamic" as DataFieldId]],
+            op: "equals",
+            value: false,
+          },
+        ],
+      },
+    },
+  };
+}
+
+/**
  * Set (or with `undefined` clear) the targets' binding — one step. Binding gives a collection its
  * rows' template (ADR-310): with `newId`, one that holds no item of its own gets its row template
  * item (`rowTemplateInsert`); one that holds items marks one by `mode` (Decision 2 — `template`
@@ -258,6 +362,7 @@ export const catalogBindingCommand = (
     const owners = targets.map((target) =>
       catalogBindingTarget(reader, target),
     );
+    binding = pagesDefaultView(reader, owners, binding);
     const bind = setWholeField({
       targets: owners,
       field: "binding",
@@ -265,9 +370,19 @@ export const catalogBindingCommand = (
       label: binding ? "Bind data" : "Unbind data",
     });
     const stage = stageOver(reader);
+    const ops: CatalogCommandPlan["ops"][number][] = [];
+    // ADR-337 Decision 1 — the first connection to Pages makes its marked entry in this step.
+    if (
+      binding?.collectionId === PAGES_SYSTEM_COLLECTION_ID &&
+      !stage.getEntry(PAGES_SYSTEM_COLLECTION_ID)
+    ) {
+      const made = setDataEntries({ puts: [pagesSystemEntry()] })(stage);
+      stage.apply(made.ops);
+      ops.push(...made.ops);
+    }
     const first = bind(stage);
     stage.apply(first.ops);
-    const ops: CatalogCommandPlan["ops"][number][] = [...first.ops];
+    ops.push(...first.ops);
     const run = (command: CatalogCommand | undefined) => {
       if (!command) return;
       const plan = command(stage);
@@ -307,7 +422,74 @@ export const catalogBindingCommand = (
       }
       if (newId) run(rowTemplateInsert(stage, target.id, newId, mode));
       run(markRowTemplates({ ownerId: target.id, mode, newId }));
+      if (binding.collectionId === PAGES_SYSTEM_COLLECTION_ID)
+        run(pagesRowTemplateProps(stage, target.id));
     }
     return { ...first, ops };
   };
 };
+
+/**
+ * ADR-337 사용자 결정 3 — a Breadcrumbs · SideNav (and a SideNavPanel's SideNav) placed from the
+ * Components panel or a layout preset comes connected to Pages (in place of its sample items); the
+ * Data source's 「none」 makes its items authored again. `rootId`: the placed node.
+ */
+const PAGES_NAV_FIELDS: Readonly<
+  Record<string, Readonly<Record<string, string>>>
+> = {
+  Breadcrumbs: { label: "f-pages-name", value: "f-pages-id" },
+  SideNav: {
+    label: "f-pages-name",
+    value: "f-pages-id",
+    parentId: "f-pages-parentId",
+  },
+};
+export function catalogPagesNavPlacement(
+  type: string,
+  rootId: NodeId,
+  newId: NewId,
+): CatalogCommand | undefined {
+  if (!PAGES_NAV_FIELDS[type] && type !== "SideNavPanel") return undefined;
+  return (reader) => {
+    const navs: { id: NodeId; type: string }[] = [];
+    const walk = (id: NodeId) => {
+      const entry = reader.getEntry(id);
+      if (entry?.kind !== "node") return;
+      const name = definitionTypeName(reader, entry.definitionId);
+      if (PAGES_NAV_FIELDS[name]) {
+        navs.push({ id, type: name });
+        return;
+      }
+      for (const child of entry.children) walk(child);
+      for (const override of entry.descendantOverrides)
+        if (override.kind === "fillSlot")
+          for (const child of override.childIds) walk(child as NodeId);
+    };
+    walk(rootId);
+    // (A SideNavPanel's SideNav is its `Content` slot's — owned once placed, like a lone SideNav.)
+    const targets = navs.map((nav) => ({
+      target: { kind: "node", id: nav.id } as EditTarget,
+      type: nav.type,
+    }));
+    const stage = stageOver(reader);
+    const ops: CatalogCommandPlan["ops"][number][] = [];
+    for (const nav of targets) {
+      const plan = catalogBindingCommand(
+        [nav.target],
+        {
+          collectionId: PAGES_SYSTEM_COLLECTION_ID,
+          fieldMap: Object.fromEntries(
+            Object.entries(PAGES_NAV_FIELDS[nav.type]!).map(([role, field]) => [
+              role,
+              `data:field:${field}` as DataFieldId,
+            ]),
+          ),
+        },
+        newId,
+      )(stage);
+      stage.apply(plan.ops);
+      ops.push(...plan.ops);
+    }
+    return { label: "Add element", ops };
+  };
+}

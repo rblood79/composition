@@ -18,6 +18,7 @@ import type {
 } from "../document/types";
 import type { CatalogCommand } from "./compose";
 import { CommandDraft, fail } from "./context";
+import { isPagesSystemCollection } from "../document/pagesSystem";
 
 type DataEntryId = DataEntry["id"];
 const LIST_KEY = {
@@ -121,6 +122,9 @@ export const setDataEntries =
       const kind = kindOf(id);
       if (!kind || draft.read(id)?.kind !== kind)
         return fail("ENTRY_NOT_FOUND", id);
+      // ADR-337 Decision 1 — the Pages system collection stays (its columns and values go).
+      if (isPagesSystemCollection(draft.read(id)))
+        return fail("PAGES_SYSTEM_COLLECTION", id);
       draft.remove(id);
       const key = LIST_KEY[kind];
       (lists[key] as string[]).splice((lists[key] as string[]).indexOf(id), 1);
@@ -151,7 +155,8 @@ export const setDataEntries =
         before.some((id, index) => id !== after[index])
       )
         listsChanged = true;
-      if (after.length) (next as unknown as Record<string, unknown>)[key] = after;
+      if (after.length)
+        (next as unknown as Record<string, unknown>)[key] = after;
       else delete next[key];
     }
     if (listsChanged) draft.write(next);

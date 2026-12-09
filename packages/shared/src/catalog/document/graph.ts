@@ -52,6 +52,7 @@ import {
   variableVisibleFrom,
 } from "./componentEvents";
 import { catalogChildKind } from "../nesting/nestingRules";
+import { pagesSystemGraphProblem } from "./pagesSystem";
 import { CATALOG_REPEAT_TYPES } from "./collectionItems";
 import { catalogInSelectValue } from "./selectValueShape";
 import { FILTER_BAR_ORIGIN_ID } from "./filterBarOrigins";
@@ -178,6 +179,32 @@ function validateDataReferences(
     for (const pageId of access.protectedPageIds)
       if (!root.pageIds.includes(pageId))
         throw new CatalogValidationError("DANGLING_PAGE", pageId);
+}
+/**
+ * ADR-337 Decision 3 — the Pages system collection across entries: one per project, each stored
+ * row a route page's, no endpoint filling it. Checked when a step changes a collection, a page,
+ * an endpoint or the project (a page removed · reordered).
+ */
+function validatePagesSystem(
+  root: ProjectEntry,
+  staged: ReadonlyMap<string, CatalogEntry | null>,
+  get: (id: string) => CatalogEntry | undefined,
+): void {
+  let touched = false;
+  for (const [id, entry] of staged)
+    if (
+      id === root.id ||
+      entry === null ||
+      entry.kind === "collection" ||
+      entry.kind === "endpoint" ||
+      entry.kind === "page"
+    ) {
+      touched = true;
+      break;
+    }
+  if (!touched) return;
+  const problem = pagesSystemGraphProblem(root, get);
+  if (problem) throw new CatalogValidationError(problem.code, problem.at);
 }
 /**
  * ADR-324 Decision 1 · 3 — a 「모아서 저장」 collection's connections resolve (write endpoints are
@@ -1203,6 +1230,7 @@ export class CatalogGraph {
               throw new CatalogValidationError("UNOWNED_ENTRY", id);
     }
     validateBatchSave(root, staged, get, (id) => this.ownerOf(id));
+    validatePagesSystem(root, staged, get);
     this.validateFilterScopeDelta(staged, get);
     const isListed = (id: string): boolean => (listed ??= listedIds()).has(id);
     // Claims after the change: staged owners claim their owned children; an unstaged owner

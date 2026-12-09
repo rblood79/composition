@@ -243,7 +243,8 @@ describe("ADR-286 G1", () => {
       workspace.redo();
       expect([ops[0]!.op, storeView()]).toEqual([ops[0]!.op, projected]);
     }
-    expect(useDataStore.getState().collections.size).toBe(0);
+    // (ADR-337 — the Pages collection is always listed, virtual until written.)
+    expect(useDataStore.getState().collections.size).toBe(1);
   });
 
   it("R8: mock 행 편집 step 의 consume plan 이 바인딩 목록을 다시 그린다 (store 구독 없이) · Undo 도 같은 경로", async () => {

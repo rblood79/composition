@@ -221,7 +221,8 @@
   font-size: var(--text-xs);
   border-bottom: 1px solid var(--border);
 }
-.datatable-editor-status[data-tone="empty"] {
+.datatable-editor-status[data-tone="empty"],
+.datatable-editor-status[data-tone="system"] {
   color: var(--fg-muted);
   background: var(--bg-raised);
 }

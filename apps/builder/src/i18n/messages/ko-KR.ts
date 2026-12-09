@@ -459,6 +459,20 @@ const catalog: TranslationKeys = {
     resetAllDone: "재정의를 전부 되돌렸습니다",
   },
   operation: {
+    pagesRows:
+      "Pages 의 행은 프로젝트의 페이지다 — 페이지 추가 · 삭제 · 이동은 Navigator 에서",
+    pagesSystemCell:
+      "이 Pages 열은 읽기 전용 — 페이지를 따른다 (이름 · 경로 · 부모만 고칠 수 있음)",
+    pagesColumnReserved: "Pages 시스템 열의 이름이다 — 다른 이름을 쓴다",
+    pagesSystemCollection: "Pages collection 은 지우거나 API 로 채울 수 없다",
+    routeTaken: "다른 페이지가 이미 이 경로를 쓴다",
+    homePageFixed: "Home 은 맨 위 · 경로 / 로 고정",
+    routeEmpty: "페이지에는 경로가 있어야 한다",
+    routeCharacters: "경로는 영문 · 숫자 · 하이픈 또는 :param 조각으로 쓴다",
+    routeSlashes: "경로의 / 는 하나씩, 끝에는 / 를 두지 않는다",
+    pageNameEmpty: "페이지에는 이름이 있어야 한다",
+    pageParentNotAllowed:
+      "그 페이지는 부모가 될 수 없다 — 자기 자신 · 하위 페이지 · Home 의 부모 · 너무 깊음",
     bodyLocked: "페이지 body 에는 이 작업을 할 수 없습니다",
     systemOriginLocked:
       "라이브러리 컴포넌트는 삭제 · 풀기 · 분리할 수 없습니다",
@@ -2689,6 +2703,9 @@ const catalog: TranslationKeys = {
     importParseFailed: "파일을 읽지 못했습니다.",
     editorEmpty: "행 없음",
     editorError: "마지막 실행 오류",
+    editorPagesSystem:
+      "행은 프로젝트의 페이지다 — 페이지 추가 · 삭제 · 이동은 Navigator 에서. 이름 · 경로 · 부모 칸은 그 페이지를 고치고, 직접 더한 열은 자유롭게 쓴다.",
+    pagesSystem: "시스템 collection",
     editorNoKey:
       "key 필드가 없음 — 실행 중인 앱에서 고친 값이 다시 불러오면 사라진다. 열 설정에서 「key 필드」 를 켜면 남는다.",
     confirmDelete: "정말 삭제하시겠습니까?",

@@ -2,6 +2,10 @@ import {
   eventCalendarOwnerOf,
   eventCalendarSelectedView,
 } from "./eventCalendarSource";
+import {
+  isPagesSystemCollection,
+  PAGES_ROWS_REFUSED,
+} from "../document/pagesSystem";
 import { CatalogPagesOverCapError, catalogCompletePages } from "./wholePages";
 import type { ScheduleRuntimeReader } from "./eventCalendarQuery";
 import type { DataBindingRef } from "../document/types";
@@ -1697,6 +1701,12 @@ export class CatalogPreviewSession {
     visit(this.collectionItems(collectionId) as CatalogItems, null);
     return marks;
   }
+  /** ADR-337 — the Pages system collection (its rows are the project's pages). */
+  private isPagesCollection(collectionId: string): boolean {
+    return isPagesSystemCollection(
+      this.receiver.graph?.getEntry(`data:collection:${collectionId}`),
+    );
+  }
   /**
    * `useListData.append(value)` — the value's schema fields, with an `id` when the schema has one
    * and the value does not. Every component bound to the collection shows it at once.
@@ -1707,6 +1717,9 @@ export class CatalogPreviewSession {
     parentKey?: string | null,
     options?: { atomic: boolean; insertParent?: InsertParent },
   ): { ok: boolean; reason?: string; key?: string } {
+    // ADR-337 rule 1 — the Pages collection's rows are the pages: a rule adds · removes · moves none.
+    if (this.isPagesCollection(collectionId))
+      return { ok: false, reason: PAGES_ROWS_REFUSED };
     return this.edit(
       collectionId,
       (collection, items) => {
@@ -1741,6 +1754,9 @@ export class CatalogPreviewSession {
     value: Readonly<Record<string, unknown>>,
     parentKey?: string | null,
   ): { ok: boolean; reason?: string } {
+    // ADR-337 rule 1 — the Pages collection's rows are the pages: a rule adds · removes · moves none.
+    if (this.isPagesCollection(collectionId))
+      return { ok: false, reason: PAGES_ROWS_REFUSED };
     return this.edit(collectionId, (collection, items) => {
       const missing = this.missingParent(collectionId, items, parentKey);
       if (missing) return missing;
@@ -1775,6 +1791,9 @@ export class CatalogPreviewSession {
     to: Exclude<CatalogListPosition, "start">,
     toParentKey?: string | null,
   ): { ok: boolean; reason?: string } {
+    // ADR-337 rule 1 — the Pages collection's rows are the pages: a rule adds · removes · moves none.
+    if (this.isPagesCollection(collectionId))
+      return { ok: false, reason: PAGES_ROWS_REFUSED };
     return this.edit(collectionId, (_collection, items) => {
       const missingParent = this.missingParent(
         collectionId,
@@ -1917,6 +1936,9 @@ export class CatalogPreviewSession {
     keys: readonly string[] | "all",
     options: { readonly storeKeys?: boolean } = {},
   ): { ok: boolean; reason?: string } {
+    // ADR-337 rule 1 — the Pages collection's rows are the pages: a rule adds · removes · moves none.
+    if (this.isPagesCollection(collectionId))
+      return { ok: false, reason: PAGES_ROWS_REFUSED };
     return this.edit(collectionId, (_collection, items) => {
       if (keys !== "all") {
         const present = this.keysOf(collectionId, items, options.storeKeys);

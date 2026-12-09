@@ -37,6 +37,11 @@ import type { ApiEndpointDefinition } from "../../../../../packages/shared/src/t
 import type { CatalogRowSlices } from "../../../../../packages/shared/src/catalog/runtime/tableRowSlices";
 import type { DataField, DataTable } from "../../types/builder/data.types";
 import { useDataStore } from "../stores/data";
+import {
+  isPagesSystemCollection,
+  pagesSystemEntry,
+  pagesSystemRows,
+} from "../../../../../packages/shared/src/catalog/document/pagesSystem";
 
 export const COLLECTION = "data:collection:";
 export const ENDPOINT = "data:endpoint:";
@@ -50,18 +55,37 @@ export const rawId = (id: string, prefix: string) =>
 export const catalogDataProjectId = (reader: Pick<Reader, "projectId">) =>
   rawId(reader.projectId, "project:project:");
 
-/** Entry → table, one object per (entry, API rows) so unchanged collections keep identity. */
+/**
+ * Entry → table, one object per (entry, API rows, Pages rows) so unchanged collections keep
+ * identity. ADR-337 — the Pages system collection's rows are the pages' (`pagesSystemRows` — the
+ * same pages, the same array), read through `reader`.
+ */
 const tableCache = new WeakMap<
   CollectionEntry,
-  { projectId: string; runtime: Row[] | undefined; table: DataTable }
+  {
+    projectId: string;
+    runtime: Row[] | undefined;
+    rows: readonly unknown[];
+    table: DataTable;
+  }
 >();
 export function fromCollectionEntry(
   entry: CollectionEntry,
   projectId: string,
   runtime?: Row[],
+  reader?: Pick<Reader, "projectId" | "getEntry">,
 ): DataTable {
+  const rows =
+    isPagesSystemCollection(entry) && reader
+      ? pagesSystemRows(reader, entry)
+      : entry.mockData;
   const cached = tableCache.get(entry);
-  if (cached && cached.projectId === projectId && cached.runtime === runtime)
+  if (
+    cached &&
+    cached.projectId === projectId &&
+    cached.runtime === runtime &&
+    cached.rows === rows
+  )
     return cached.table;
   const table: DataTable = {
     id: rawId(entry.id, COLLECTION),
@@ -71,7 +95,7 @@ export function fromCollectionEntry(
       ? { description: entry.description }
       : {}),
     schema: entry.schema as unknown as DataField[],
-    mockData: entry.mockData as Row[],
+    mockData: rows as Row[],
     ...(runtime ? { runtimeData: runtime } : {}),
     useMockData: entry.useMockData,
     ...(entry.keyField !== undefined ? { keyField: entry.keyField } : {}),
@@ -79,9 +103,24 @@ export function fromCollectionEntry(
       ? { executionPolicy: { ...entry.executionPolicy } }
       : {}),
     ...(entry.save ? { save: entry.save } : {}),
+    ...(entry.system ? { system: entry.system } : {}),
   };
-  tableCache.set(entry, { projectId, runtime, table });
+  tableCache.set(entry, { projectId, runtime, rows, table });
   return table;
+}
+
+/**
+ * ADR-337 Decision 1 — a project without the marked entry reads an empty Pages collection (its
+ * rows the pages): the entry is made by the first write that needs it (a user column · a binding).
+ * One virtual entry per project (the same pages give the same table).
+ */
+const virtualPages = new WeakMap<object, CollectionEntry>();
+function pagesCollectionOf(reader: Reader): CollectionEntry | undefined {
+  const project = reader.getEntry(reader.projectId) as ProjectEntry | undefined;
+  if (!project) return undefined;
+  let entry = virtualPages.get(project.pageIds);
+  if (!entry) virtualPages.set(project.pageIds, (entry = pagesSystemEntry()));
+  return entry;
 }
 
 export function entriesOf<K extends DataEntry["kind"]>(
@@ -108,13 +147,28 @@ export function entriesOf<K extends DataEntry["kind"]>(
 export function catalogCollectionTables(
   reader: Reader,
   runtime: ReadonlyMap<string, Row[]> = useDataStore.getState().runtimeRows,
+  /**
+   * ADR-337 Decision 1 — list the Pages collection even before a write made its entry (the data
+   * store: the Data panel · Data source · AI pick from it). Row readers (Canvas · Code view) read
+   * the document's entries only — nothing binds to an entry that does not exist.
+   */
+  options: { virtualPages?: boolean } = {},
 ): DataTable[] {
   const projectId = catalogDataProjectId(reader);
-  return entriesOf(reader, "collection").map((entry) =>
+  const entries = entriesOf(reader, "collection");
+  // ADR-337 사용자 결정 2 — the Pages collection first.
+  const pages =
+    entries.find(isPagesSystemCollection) ??
+    (options.virtualPages ? pagesCollectionOf(reader) : undefined);
+  return [
+    ...(pages ? [pages] : []),
+    ...entries.filter((entry) => !isPagesSystemCollection(entry)),
+  ].map((entry) =>
     fromCollectionEntry(
       entry,
       projectId,
       runtime.get(rawId(entry.id, COLLECTION)),
+      reader,
     ),
   );
 }

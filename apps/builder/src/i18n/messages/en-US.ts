@@ -462,6 +462,23 @@ const catalog: TranslationKeys = {
     resetAllDone: "All changes reset",
   },
   operation: {
+    pagesRows:
+      "Pages rows are the project's pages — add, remove or move pages in the Navigator",
+    pagesSystemCell:
+      "This Pages column is read only — it follows the page (only name, route and parent edit)",
+    pagesColumnReserved:
+      "That name is a Pages system column — pick another name",
+    pagesSystemCollection:
+      "The Pages collection cannot be deleted or filled from an API",
+    routeTaken: "Another page already has this route",
+    homePageFixed: "Home stays at the top with the route /",
+    routeEmpty: "A page needs a route",
+    routeCharacters:
+      "A route uses letters, digits and hyphens, or a :param segment",
+    routeSlashes: "A route has single slashes and no slash at the end",
+    pageNameEmpty: "A page needs a name",
+    pageParentNotAllowed:
+      "That page cannot be the parent — itself, one of its sub pages, Home's or too deep",
     bodyLocked: "This can't be done to the page body",
     systemOriginLocked:
       "Library components can't be deleted, ungrouped, or detached",
@@ -2702,6 +2719,9 @@ const catalog: TranslationKeys = {
     importParseFailed: "Could not read the file.",
     editorEmpty: "No rows",
     editorError: "Last run failed",
+    editorPagesSystem:
+      "The rows are the project's pages — add, remove or move pages in the Navigator. Name, route and parent edit the page; your own columns are yours.",
+    pagesSystem: "System collection",
     editorNoKey:
       "No key field — edits made in the running app are lost when it loads again. Turn on 「Key field」 in a column's settings to keep them.",
     confirmDelete: "Are you sure you want to delete this?",

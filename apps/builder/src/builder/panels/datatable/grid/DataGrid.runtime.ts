@@ -27,6 +27,7 @@ import type {
 } from "../../../../types/builder/data.types";
 
 import { ACTION_ICONS } from "../../../config/actionIcons";
+import { pagesSystemFieldOf } from "../../../../../../../packages/shared/src/catalog/document/pagesSystem";
 
 import { type CellEditorKind } from "./cellValue";
 
@@ -66,9 +67,22 @@ export function resolveScroller(
   return { scroller: virtualized ? table : container, table };
 }
 
-/** `id` and a computed column (ADR-291 사용자 결정 5 — its cells are the formula's). */
+/**
+ * `id` and a computed column (ADR-291 사용자 결정 5 — its cells are the formula's), and a Pages
+ * system column other than the page's own name · route · parent (ADR-337 — its value is the page's
+ * shape: order · depth · Home · `:param` · ancestors).
+ */
 export function isReadonlyField(field: DataField): boolean {
-  return field.key === "id" || !!field.formula;
+  return (
+    field.key === "id" ||
+    !!field.formula ||
+    pagesSystemFieldOf(field) === "readonly"
+  );
+}
+
+/** ADR-337 — a Pages system column: its name · type are fixed and it is not deleted. */
+export function isSystemField(table: DataTable, field: DataField): boolean {
+  return table.system === "pages" && pagesSystemFieldOf(field) !== undefined;
 }
 
 export interface CellCoord {

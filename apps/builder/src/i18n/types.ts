@@ -267,6 +267,17 @@ export interface TranslationKeys {
     filterTargetTaken: string;
     filterTargetCollection: string;
     itemKeyTaken: string;
+    pagesRows: string;
+    pagesSystemCell: string;
+    pagesColumnReserved: string;
+    pagesSystemCollection: string;
+    routeTaken: string;
+    homePageFixed: string;
+    routeEmpty: string;
+    routeCharacters: string;
+    routeSlashes: string;
+    pageNameEmpty: string;
+    pageParentNotAllowed: string;
   };
   history: {
     title: string;

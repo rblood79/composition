@@ -92,7 +92,8 @@ describe("ADR-286 G0 — data definitions in the document", () => {
     workspace.undo();
     await workspace.runtime.settled();
     expect(kinds(workspace, "collection")).toHaveLength(0);
-    expect(useDataStore.getState().collections.size).toBe(0);
+    // (ADR-337 — the Pages collection is always listed, virtual until written.)
+    expect(useDataStore.getState().collections.size).toBe(1);
   });
 
   it("RED 3: 코드 보기 입력 = catalog reader (DataTable[] 가 아니다)", async () => {

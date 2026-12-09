@@ -1868,6 +1868,11 @@ export interface CollectionEntry {
    * behavior before).
    */
   save?: CollectionSaveSettings;
+  /**
+   * ADR-337 — the Pages system collection (`document/pagesSystem.ts`): its rows are the route
+   * pages, made when read; `mockData` holds only the user's column values keyed by page id.
+   */
+  system?: "pages";
 }
 /**
  * ADR-324 Decision 3 · 4 — what a collection's write connection can do: the request shape, the

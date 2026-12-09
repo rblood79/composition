@@ -12,7 +12,7 @@
  * @see presets/dataTablePresets.ts (카탈로그) · @composition/sample-data (생성기, ADR-220) — DATATABLE_PRESET_SYSTEM.md 는 없다 (stale 참조 정리 2026-09-16)
  */
 
-import { Settings2, Table2 } from "lucide-react";
+import { Lock, Settings2, Table2 } from "lucide-react";
 
 import { useMemo, useRef, useState } from "react";
 
@@ -199,7 +199,19 @@ export function DataTableList({
                     }`}
                   >
                     <div className="elementItemIcon">
-                      <Table2 {...iconEditProps} />
+                      {/* ADR-337 사용자 결정 2 — the Pages system collection: a lock mark (its rows
+                          are the pages; it is not deleted or set up as a source). */}
+                      {table.system === "pages" ? (
+                        <Lock
+                          {...iconEditProps}
+                          aria-label={localize(
+                            "pagesSystem",
+                            "System collection",
+                          )}
+                        />
+                      ) : (
+                        <Table2 {...iconEditProps} />
+                      )}
                     </div>
                     <div className="elementItemLabel" title={meta}>
                       <span className="datatable-tree-name">{table.name}</span>
@@ -211,20 +223,24 @@ export function DataTableList({
                         else actionCells.current.delete(table.id);
                       }}
                     >
-                      <Button
-                        className="iconButton"
-                        onPress={() => openSettings(table.id)}
-                        aria-label={`${localize("tableSettings", "Table settings")} ${table.name}`}
-                      >
-                        <Settings2 {...iconEditProps} />
-                      </Button>
-                      <Button
-                        className="iconButton"
-                        onPress={() => setPendingDeleteId(table.id)}
-                        aria-label={`${localize("delete", "Delete")} ${table.name}`}
-                      >
-                        <DeleteIcon {...iconEditProps} />
-                      </Button>
+                      {table.system !== "pages" && (
+                        <>
+                          <Button
+                            className="iconButton"
+                            onPress={() => openSettings(table.id)}
+                            aria-label={`${localize("tableSettings", "Table settings")} ${table.name}`}
+                          >
+                            <Settings2 {...iconEditProps} />
+                          </Button>
+                          <Button
+                            className="iconButton"
+                            onPress={() => setPendingDeleteId(table.id)}
+                            aria-label={`${localize("delete", "Delete")} ${table.name}`}
+                          >
+                            <DeleteIcon {...iconEditProps} />
+                          </Button>
+                        </>
+                      )}
                     </div>
                   </div>
                 )}

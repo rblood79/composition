@@ -44,6 +44,22 @@ const REASON_KEY: Record<string, string> = {
   FILTER_TARGET_SELF: "operation.filterTargetSelf",
   FILTER_TARGET_TAKEN: "operation.filterTargetTaken",
   FILTER_TARGET_COLLECTION: "operation.filterTargetCollection",
+  // ADR-337: the Pages system collection's rules (Decision 3) and the page command's own checks
+  // (a Pages cell edits its page — Data 패널, Phase 4).
+  PAGES_ROW_ADD: "operation.pagesRows",
+  PAGES_ROW_REMOVE: "operation.pagesRows",
+  PAGES_ROW_ORDER: "operation.pagesRows",
+  PAGES_SYSTEM_CELL: "operation.pagesSystemCell",
+  PAGES_COLUMN_RESERVED: "operation.pagesColumnReserved",
+  PAGES_SYSTEM_COLLECTION: "operation.pagesSystemCollection",
+  ROUTE_TAKEN: "operation.routeTaken",
+  ROUTE_HOME: "operation.homePageFixed",
+  HOME_PAGE_FIXED: "operation.homePageFixed",
+  ROUTE_EMPTY: "operation.routeEmpty",
+  ROUTE_CHARACTERS: "operation.routeCharacters",
+  ROUTE_SLASHES: "operation.routeSlashes",
+  PAGE_FIELD_REQUIRED: "operation.pageNameEmpty",
+  PAGE_PARENT_NOT_ALLOWED: "operation.pageParentNotAllowed",
 };
 
 /**

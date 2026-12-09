@@ -14,18 +14,61 @@ import {
 describe("catalogPartsHostTypes — 원본 루트 (slot 아님 · 부품 있음) 에서 파생", () => {
   it("field · 바탕 · 그룹 루트는 host, 루트 slot · 항목 · leaf · 기본 type 은 아니다", () => {
     for (const host of [
-      "TextField", "NumberField", "Select", "ComboBox", "DatePicker", "Slider",
-      "Meter", "ProgressBar", "TagGroup", "CheckboxGroup", "RadioGroup", "Card",
-      "InlineAlert", "Tabs", "Toast", "Disclosure", "Checkbox", "Switch", "Radio",
-      "Button", "ToggleButton", "MenuTrigger", "DialogTrigger", "Autocomplete",
+      "TextField",
+      "NumberField",
+      "Select",
+      "ComboBox",
+      "DatePicker",
+      "Slider",
+      "Meter",
+      "ProgressBar",
+      "TagGroup",
+      "CheckboxGroup",
+      "RadioGroup",
+      "Card",
+      "InlineAlert",
+      "Tabs",
+      "Toast",
+      "Disclosure",
+      "Checkbox",
+      "Switch",
+      "Radio",
+      "Button",
+      "ToggleButton",
+      "MenuTrigger",
+      "DialogTrigger",
     ])
       expect(catalogChildKind(host).kind, host).toBe("parts");
     // 루트가 slot 인 원본 · 기본 type · 컬렉션 · 항목 · 글자가 prop 인 합성.
-    for (const type of ["Toolbar", "Form", "ToggleButtonGroup", "ButtonGroup", "Nav", "frame", "Group", "Dialog", "Popover", "DisclosurePanel", "Content"])
+    // (ADR-337 사용자 결정 2026-12-10 — Autocomplete's content is the author's (RAC: a field + a
+    //  collection as children): its root is a slot, its list can be connected to data.)
+    for (const type of [
+      "Toolbar",
+      "Form",
+      "ToggleButtonGroup",
+      "ButtonGroup",
+      "Nav",
+      "frame",
+      "Group",
+      "Dialog",
+      "Popover",
+      "DisclosurePanel",
+      "Content",
+      "Autocomplete",
+    ])
       expect(catalogChildKind(type).kind, type).toBe("free");
     for (const type of ["ListBox", "Menu", "TabList", "Table", "TreeItem"])
       expect(catalogChildKind(type).kind, type).toBe("items");
-    for (const type of ["ListBoxItem", "MenuItem", "GridListItem", "Tag", "Tab", "Breadcrumb", "SegmentedControlItem", "SelectBox"])
+    for (const type of [
+      "ListBoxItem",
+      "MenuItem",
+      "GridListItem",
+      "Tag",
+      "Tab",
+      "Breadcrumb",
+      "SegmentedControlItem",
+      "SelectBox",
+    ])
       expect(catalogChildKind(type).kind, type).toBe("free");
     for (const type of ["Badge", "StatusLight", "Link", "Avatar"])
       expect(catalogChildKind(type).kind, type).toBe("leaf");
@@ -38,7 +81,12 @@ describe("catalogPartsHostTypes — 원본 루트 (slot 아님 · 부품 있음)
     //  required part after the root's children, 2026-11-14.)
     // (The label row — S2 `FieldLabel`, 2026-11-18 — and the Label it holds.)
     expect(catalogPartsHostTypes().TextField).toEqual([
-      "FieldLabel", "Label", "Group", "Description", "FieldError", "Input",
+      "FieldLabel",
+      "Label",
+      "Group",
+      "Description",
+      "FieldError",
+      "Input",
       ...PART_WRAPPER_TYPES.filter(
         (type) => type !== "Group" && type !== "FieldLabel",
       ),
@@ -53,7 +101,9 @@ describe("catalogPartsHostTypes — 원본 루트 (slot 아님 · 부품 있음)
   it("이름 해석이 빠뜨린 자식이 없다 (모든 부품은 PascalCase type 또는 frame)", () => {
     for (const [host, parts] of Object.entries(catalogPartsHostTypes())) {
       // (Column 의 유일한 부품 Group 은 감싸개이기도 하다.)
-      expect(parts.length, host).toBeGreaterThanOrEqual(PART_WRAPPER_TYPES.length);
+      expect(parts.length, host).toBeGreaterThanOrEqual(
+        PART_WRAPPER_TYPES.length,
+      );
       for (const part of parts)
         expect(part, `${host} > ${part}`).toMatch(/^(frame|[A-Z][A-Za-z]*)$/);
     }

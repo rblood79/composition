@@ -13,7 +13,15 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 const { applyDataChange, toastError } = vi.hoisted(() => ({
   applyDataChange: vi.fn(async () => ({})),
@@ -127,7 +135,9 @@ describe("DataGrid (ADR-212 Phase 2)", () => {
     const editor = view.container.querySelector<HTMLElement>(
       "[data-grid-editor=inline]",
     )!;
-    expect(editor.querySelector(".property-date-picker__button")).not.toBeNull();
+    expect(
+      editor.querySelector(".property-date-picker__button"),
+    ).not.toBeNull();
     const day = editor.querySelector<HTMLElement>(
       '.property-date-picker__segment[data-type="day"]',
     )!;
@@ -1033,22 +1043,114 @@ describe("DataGrid — ADR-291 computed columns", () => {
     const { container } = render(
       wrap(<DataGrid table={ORDERS} virtualized={false} />),
     );
-    await waitFor(() => expect(cell(container, 0, "total").textContent).toBe("60"));
+    await waitFor(() =>
+      expect(cell(container, 0, "total").textContent).toBe("60"),
+    );
     expect(cell(container, 1, "total").textContent).toBe("15");
-    expect(cell(container, 0, "total").getAttribute("aria-readonly")).toBe("true");
-    expect(cell(container, 0, "total").getAttribute("data-formula-error")).toBeNull();
+    expect(cell(container, 0, "total").getAttribute("aria-readonly")).toBe(
+      "true",
+    );
+    expect(
+      cell(container, 0, "total").getAttribute("data-formula-error"),
+    ).toBeNull();
     // ("price * name" — a string in arithmetic: the cell is empty and marked, the row stays.)
     expect(cell(container, 0, "bad").textContent).toBe("");
-    expect(cell(container, 0, "bad").getAttribute("data-formula-error")).toBe("TypeError");
-    const head = [...container.querySelectorAll<HTMLElement>(".datagrid-column-head")].find(
-      (el) => el.querySelector(".datagrid-column-label")?.textContent === "total",
+    expect(cell(container, 0, "bad").getAttribute("data-formula-error")).toBe(
+      "TypeError",
+    );
+    const head = [
+      ...container.querySelectorAll<HTMLElement>(".datagrid-column-head"),
+    ].find(
+      (el) =>
+        el.querySelector(".datagrid-column-label")?.textContent === "total",
     )!;
     expect(head.getAttribute("title")).toBe("Formula: price * qty");
     expect(head.getAttribute("data-computed")).toBe("true");
-    expect(head.querySelector(".datagrid-column-type")?.getAttribute("aria-label")).toContain(
-      "Computed column",
-    );
+    expect(
+      head.querySelector(".datagrid-column-type")?.getAttribute("aria-label"),
+    ).toContain("Computed column");
     // (The document's rows carry no computed cell — a write targets the stored columns only.)
     expect(ORDERS.mockData[0]).not.toHaveProperty("total");
+  });
+});
+
+describe("DataGrid — ADR-337 Phase 4 Pages system collection", () => {
+  const PAGES: DataTable = {
+    id: "pages",
+    name: "Pages",
+    project_id: "p",
+    system: "pages",
+    schema: [
+      { id: "f-pages-id", key: "id", type: "string" },
+      { id: "f-pages-name", key: "name", type: "string" },
+      { id: "f-pages-route", key: "route", type: "string" },
+      { id: "f-pages-parentId", key: "parentId", type: "string" },
+      { id: "f-pages-depth", key: "depth", type: "number" },
+      { id: "f-menu", key: "menuLabel", type: "string" },
+    ],
+    mockData: [
+      {
+        id: "project:page:home",
+        name: "Home",
+        route: "/",
+        parentId: "",
+        depth: 0,
+      },
+      {
+        id: "project:page:docs",
+        name: "Docs",
+        route: "/docs",
+        parentId: "",
+        depth: 0,
+      },
+    ],
+    useMockData: true,
+  } as unknown as DataTable;
+
+  it("시스템 열 읽기 전용 (이름 · 경로 · 부모 · 사용자 열은 편집) · 행 추가 · 삭제 · 가져오기 없음 · 시스템 열 메뉴에 편집 · 삭제 없음", async () => {
+    const { container, getByRole, queryByRole } = render(
+      wrap(<DataGrid table={PAGES} virtualized={false} />),
+    );
+    expect(cell(container, 0, "depth").getAttribute("aria-readonly")).toBe(
+      "true",
+    );
+    expect(cell(container, 0, "id").getAttribute("aria-readonly")).toBe("true");
+    for (const key of ["name", "route", "parentId", "menuLabel"])
+      expect(cell(container, 0, key).getAttribute("aria-readonly")).toBeNull();
+
+    // Insert ▾ = column only.
+    fireEvent.click(getByRole("button", { name: "Insert" }));
+    await waitFor(() => getByRole("menuitem", { name: /column/i }));
+    expect(queryByRole("menuitem", { name: /row/i })).toBeNull();
+    expect(queryByRole("menuitem", { name: /CSV/i })).toBeNull();
+    cleanup();
+
+    // A selected row: copy · export, no delete.
+    const second = render(wrap(<DataGrid table={PAGES} virtualized={false} />));
+    const boxes = second.container.querySelectorAll<HTMLInputElement>(
+      '.datagrid-cell-select .react-aria-Checkbox input[type="checkbox"]',
+    );
+    await act(async () => {
+      fireEvent.click(boxes[1]!);
+    });
+    await waitFor(() => second.getByRole("button", { name: "Copy" }));
+    expect(second.queryByRole("button", { name: /^Delete/ })).toBeNull();
+
+    // A system column's ⌄ menu: no edit · delete; a user column keeps them.
+    fireEvent.click(
+      second.getByRole("button", { name: "depth column actions" }),
+    );
+    await waitFor(() => second.getByRole("menuitem", { name: "Copy name" }));
+    expect(second.queryByRole("menuitem", { name: "Edit column" })).toBeNull();
+    expect(
+      second.queryByRole("menuitem", { name: "Delete column" }),
+    ).toBeNull();
+    cleanup();
+    const again = render(wrap(<DataGrid table={PAGES} virtualized={false} />));
+    fireEvent.click(
+      again.getByRole("button", { name: "menuLabel column actions" }),
+    );
+    await waitFor(() => again.getByRole("menuitem", { name: "Delete column" }));
+    expect(again.getByRole("menuitem", { name: "Edit column" })).toBeTruthy();
   });
 });

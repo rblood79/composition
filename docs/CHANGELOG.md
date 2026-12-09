@@ -16,6 +16,76 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Nav에 프리셋을 연결하면 기본 “Link” 반복 대신 각 행의 이름을 표시합니다. 사용자가 지정한 필드 템플릿은 유지합니다.
 - Gantt의 연결 확인과 변경 감지가 실제 바인딩을 저장하는 내부 Table을 읽도록 수정했습니다. 기존 작업·시간축 열은 유지합니다.
 
+## [ADR-337 Phase 4 — Data 패널의 Pages 표] - 2026-12-10
+
+### Changed
+
+- **Data 패널에서 Pages 표의 이름 · 경로 · 부모 칸을 고치면 그 페이지가 바뀐다**: 칸 편집이 같은 step 의 페이지 명령 (`updatePage`) 이 되어 Navigator · Canvas · Preview 가 같이 따라오고, 되돌리기 한 번에 돌아간다. 부모 칸을 비우면 맨 위 페이지. 이미 쓰인 경로 · Home 의 경로 · 부모는 이유 문구로 거절.
+- **칸 편집도 페이지 편집기의 규칙을 따른다**: 경로는 Page Settings 와 같이 앞 `/` 를 붙이고 영문 · 숫자 · 하이픈 · `:param` 만, 이름은 앞뒤 공백을 지우고 빈 이름은 거절, 부모는 Page Settings 가 고르게 하는 페이지만 (자기 · 하위 · 깊이 5 초과 제외).
+- **나머지 시스템 열은 읽기 전용**: `id` · order · depth · isHome · isDynamic · ancestors 칸은 편집기가 열리지 않는다. 시스템 열 머리에 편집 · 이름 바꾸기 · 삭제가 없다 (정렬 · 이름 복사 · 고정은 남음).
+- **Pages 표에는 행 추가 · 삭제 · CSV 가져오기가 없다**: 행은 프로젝트의 페이지라 Navigator 에서 페이지를 더하고 지운다 — 표 위 안내 한 줄. Insert ▾ 는 열 추가만, 선택한 행은 복사 · 내보내기만.
+- **잠금 표식**: Data 패널 목록의 Pages 행과 표 머리글에 자물쇠, 목록 행의 설정 · 삭제 버튼 없음, 표 이름은 고정 (사용자 결정 2).
+  - 위치: `document/pagesSystem.ts` `pagesSystemStoredRows` · `pagesSystemFieldOf` · `catalogRuntime/catalogDataStore.ts` `pagesEditCommands` · `panels/datatable/grid/DataGrid.*` · `catalogRuntime/operationNotice.ts` · ADR-337 Phase 4
+
+### Tests
+
+- live `apps/builder/scripts/adr337-g3-live.mjs` 25/25 — Data 패널 6 항목 추가 (잠금 · 읽기 전용 열 · Insert ▾ · 이름 칸 → 페이지 이름 · Canvas Breadcrumbs 따라감 · depth 칸 편집 없음 · 선택 행 Delete 없음).
+
+## [ADR-337 Phase 4 — 놓을 때 Pages 에 연결 · 경로 param 페이지 기본 제외] - 2026-12-09
+
+### Changed
+
+- **Breadcrumbs · SideNav 를 놓으면 Pages 에 연결된 채로**: Components 패널 · 레이아웃 preset (Dashboard 의 Breadcrumbs) 이 표본 항목 대신 페이지 목록을 보인다 (사용자 결정 3). Data source 를 비우면 지금처럼 손으로 적는 항목. SideNavPanel 의 SideNav 도 연결된 채.
+- **원본 안 목록에 데이터를 연결할 수 있다**: SideNavPanel 의 SideNav · Autocomplete 의 ListBox 가 원본에 고정된 자리라 Data source 로 연결할 수 없던 것을, 놓으면 소유하는 slot 내용 (`Content`) 으로 바꿨다 (RAC · S2 에서 이 목록은 사용자가 넣는 children). Autocomplete 는 이제 부품만 받는 host 가 아니라 안에 다른 요소도 넣을 수 있다 (사용자 결정 2026-12-10). 이미 놓인 것은 그대로 그려진다.
+  - **Why**: binding 은 소유 노드에만 저장된다. 원본 안 반복 collection 은 slot 안 · picker owner · runtime 목록 중 하나여야 한다는 게이트 (`adr337OriginCollections.static.test.ts`) 가 재발을 막는다.
+- **경로 param 페이지 (`/posts/:id`) 는 처음 연결할 때 기본 보기가 거른다** (`isDynamic = false` 조건 하나 — 지울 수 있다, 사용자 결정 1).
+  - 위치: `catalogRuntime/dataBindingCommand.ts` `catalogPagesNavPlacement` · `pagesDefaultView` · `paletteInsert.ts` · `layoutPreset.ts` · ADR-337 Phase 4
+
+### Tests
+
+- live `apps/builder/scripts/adr337-g3-live.mjs` 16/16 — Canvas · Preview · Publish 의 항목 · 순서 · 현재 페이지 표시 · 화살표 열고 닫기 · 페이지 명령 · page error 0.
+
+## [ADR-337 Phase 3 — Breadcrumbs · SideNav · Nav 를 Pages 에 연결] - 2026-12-09
+
+### Added
+
+- **SideNav · Nav 가 데이터 행을 반복한다**: SideNav 는 연결한 collection 의 행마다 항목을 두고 `parentId` 로 하위 항목을 중첩한다 (Tree 와 같은 방식). Nav 는 행마다 Link 하나. Breadcrumbs · SideNav · Nav 를 Pages 에 연결하면 항목의 URL 이 페이지 경로 (`{route}`), 글자가 페이지 이름이 된다 — 하위 페이지가 있는 페이지 행도 URL 을 유지한다 (사용자 결정 5).
+- **Breadcrumbs + Pages = 현재 페이지의 경로**: Home 부터 그 Breadcrumbs 가 놓인 페이지까지 (Canvas · Preview · Publish 같은 판정).
+  - 위치: `catalog/document/collectionItems.ts` · `catalogRuntime/dataBindingCommand.ts` `pagesRowTemplateProps` · `runtime/compositionRoot.ts` `breadcrumbTrail` · ADR-337 Phase 3
+
+### Fixed
+
+- **Pages 표가 페이지 편집을 따라감**: 페이지 이름 · 경로 · 부모를 바꾼 뒤 Data 패널의 Pages 표가 옛 값이었고, 그 상태에서 사용자 열을 고치면 「페이지 값 변경」 으로 거절됐다. Home 아래에 둔 페이지의 `depth` 가 0 이던 것도 1 로.
+  - **Why**: Data store 투영이 데이터 · 프로젝트 entry 변경만 다시 읽었다 (페이지 편집은 page entry 하나만 바꾼다). depth 를 Home 을 붙인 조상 목록 길이로 셌다.
+  - 위치: `catalogRuntime/catalogDataStore.ts` · `document/pagesSystem.ts` · ADR-337 판독 Round 3
+
+### Changed
+
+- 연결한 목록 항목의 `textValue` 도 행 값을 읽는다 (`{field}`) — 표본 글자가 행마다 남지 않는다. Data 패널에서 Pages 행을 옮기면 `PAGES_ROW_ORDER` 로 거절 (순서는 페이지 목록 하나).
+
+## [ADR-337 Phase 1 · 2 — Pages 시스템 collection 의 행 원본 · 단일 소스 규칙] - 2026-12-09
+
+### Added
+
+- **Pages 시스템 collection**: 프로젝트의 라우트 페이지가 collection 「Pages」 의 행이다 — `id` · `name` · `route` · `parentId` · `order` · `depth` · `isHome` · `isDynamic` · `ancestors` 는 읽는 시점에 `PageEntry` · `pageIds` 에서 만든다 (저장하지 않는다). 사용자가 더한 열의 값만 페이지 id 를 key 로 저장된다. 문서에는 표식 entry 하나 (`CollectionEntry.system: "pages"`, id `data:collection:pages`) 이고, 처음 연결하거나 사용자 열을 쓰는 명령이 그 step 에서 만든다 (변환 코드 없음 · contract 무변경).
+  - Canvas · Data store (`fromCollectionEntry`), Preview · Publish 세션 (`catalogRuntimeData`), Code 보기 데이터 파일이 같은 투영 `pagesSystemRows` 를 읽는다. 같은 페이지 값이면 같은 행 배열 (페이지의 노드 편집은 행을 바꾸지 않는다).
+  - 페이지 명령 (추가 · 이름 · 경로 · 부모 · 순서 · 삭제 · undo/redo) 한 step 에서 연결 노드의 행과 세션 collection 이 따라간다.
+  - 위치: `packages/shared/src/catalog/document/pagesSystem.ts` · ADR-337 Phase 1 · 2
+
+### Changed
+
+- **단일 소스 규칙의 거절** (ADR-337 Decision 3): 저장 행이 페이지가 아님 `PAGES_ROW_ADD` · 시스템 값 저장 `PAGES_SYSTEM_CELL` · 시스템 열 이름 · 정의 변경 `PAGES_COLUMN_RESERVED` · 둘째 표식 · 삭제 · `useMockData` 끄기 · key 필드 변경 · 모아서 저장 · endpoint 채움 `PAGES_SYSTEM_COLLECTION`. 정본은 문서 검증 (entry · 교차) 하나이고 Data store 왕복은 되쓰기에서 시스템 셀을 벗긴다. 페이지 삭제는 그 행의 사용자 값을 같은 명령에서 지운다. Preview · Publish 규칙의 행 추가 · 삭제 · 이동은 보고하고 적용하지 않는다.
+  - **Why**: 같은 값을 PageEntry 와 행 두 곳에 두면 한쪽이 낡는다 (ADR-248 원본 하나).
+  - 위치: `document/validation.ts` · `document/graph.ts` `validatePagesSystem` · `commands/project.ts` `removePage` · `catalogRuntime/catalogDataStore.ts` `toPagesEntry` · `runtime/catalogPreviewSession.ts`
+
+### Tests
+
+- `adr337PagesSystem` (규칙별 거절 7 · 원복 RED 4) · `adr337PagesCommands` (페이지 명령 7 종 · 원복 RED 3) · `adr337PagesPreview` (세션 delta · 거절 · 원복 RED) · 정적 게이트 `adr337PagesProjection` (CollectionEntry 행을 읽는 파일 목록 고정 · 투영 호출 · 검증 배선).
+
+### Performance
+
+- 100 페이지 · 연결 3 (Breadcrumbs · Tree · ListBox) 에서 페이지 이름 편집 exec p95 85.7 ~ 95.0 ms — 변경 전 mock 행 편집 대조군 75.7 ~ 82.9 ms · 변경 전 페이지 편집 79.4 ~ 87.2 ms 와 같은 등급 (headless Chrome · throttle 없음). 둘 다 60 Hz 밖인 것은 이전부터의 root 재생성 비용.
+
 ## [App frame layout preset] - 2026-12-09
 
 ### Added

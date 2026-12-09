@@ -29,7 +29,16 @@ import {
   type OverlayPlacement,
 } from "./overlayLayout";
 import { catalogSheetPartLayout, catalogSheetViewport } from "./sheetLayout";
-import { catalogCollectionId, dataCollectionIdOf } from "./dataBinding";
+import {
+  catalogCollectionId,
+  catalogRowListMeta,
+  dataCollectionIdOf,
+} from "./dataBinding";
+import {
+  PAGES_SYSTEM_COLLECTION_ID,
+  pagesSystemNodePage,
+  pagesSystemTrail,
+} from "../document/pagesSystem";
 import { catalogTokenSegments } from "../document/tokenFieldValue";
 import {
   catalogTokenFontWeight,
@@ -2750,7 +2759,12 @@ export class CatalogCompositionRoot {
                 ? this.rowsRead.get(read)
                 : undefined;
             if (held) return held;
-            const result = rows(binding, kind, ownerId, instancePath, sort);
+            const result = this.breadcrumbTrail(
+              binding,
+              ownerId,
+              instancePath,
+              (trail) => rows(trail, kind, ownerId, instancePath, sort),
+            );
             if (this.rowsChanged)
               catalogChangedRowKeys(
                 this.rowsRead.get(read),
@@ -2977,6 +2991,41 @@ export class CatalogCompositionRoot {
           sources.add(sourceId);
       }
     return sources;
+  }
+  /**
+   * ADR-337 Decision 6 — a Breadcrumbs connected to Pages reads the chain from Home to the page it
+   * stands on (the Canvas: the page it is drawn on · the Preview · Publish: the shown page — the
+   * same record page), its rows flat and in that order. Any other list reads its rows as they are.
+   */
+  private breadcrumbTrail(
+    binding: Parameters<CatalogRowSource>[0],
+    ownerId: NodeId | undefined,
+    instancePath: readonly string[] | undefined,
+    read: (
+      binding: Parameters<CatalogRowSource>[0],
+    ) => ReturnType<CatalogRowSource>,
+  ): ReturnType<CatalogRowSource> {
+    const graph = this.runtime.graph;
+    const owner = ownerId ? graph.getEntry(ownerId) : undefined;
+    if (
+      binding.collectionId !== PAGES_SYSTEM_COLLECTION_ID ||
+      owner?.kind !== "node" ||
+      definitionTypeName(graph, owner.definitionId) !== "Breadcrumbs"
+    )
+      return read(binding);
+    const pageId = pagesSystemNodePage(graph, ownerId!, instancePath);
+    const trail = pageId ? pagesSystemTrail(graph, pageId) : undefined;
+    const { parentId: _tree, ...fieldMap } = binding.fieldMap;
+    const result = read({ ...binding, fieldMap });
+    if (!result || !trail) return result;
+    const byKey = new Map(result.map((row) => [row.key, row]));
+    const chain = trail.flatMap((id) => {
+      const row = byKey.get(id);
+      return row ? [row] : [];
+    });
+    return Object.assign(chain, catalogRowListMeta(result), {
+      total: chain.length,
+    }) as typeof result;
   }
   private dataReaderRoots(ids: readonly string[]): Set<NodeId> {
     const roots = new Set<NodeId>();

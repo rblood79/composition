@@ -118,6 +118,12 @@ export interface DataTable {
    */
   save?: CollectionSaveSettings;
 
+  /**
+   * ADR-337 — the Pages system collection: `mockData` are the projected page rows (system values
+   * read from the pages); a write keeps only the user's column values (`toCollectionEntry`).
+   */
+  system?: "pages";
+
   created_at?: string;
   updated_at?: string;
 }

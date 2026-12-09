@@ -29,10 +29,10 @@ const EXCLUDED: Readonly<Record<string, string>> = {
   CascaderItem:
     "the Cascader row's recursion (the table's `recursive`, ADR-322)",
   ColorSwatchPicker: "a group (`GROUP_ITEM_TYPES`) — ADR-310 Phase 5 groups",
-  SideNav:
-    "S2 SideNav takes `items`, but it has no data binding contract yet — not in ADR-310's scope (reported 2026-11-15)",
-  SideNavSection: "SideNav's section (see SideNav)",
-  SideNavItem: "SideNav's item (see SideNav)",
+  // (ADR-337 Phase 3: SideNav is a row now — a SideNav repeats its item per Pages row.)
+  SideNavItem: "the SideNav row's recursion (the table's `recursive`, ADR-337)",
+  SideNavSection:
+    "SideNav's section — no data binding contract (ADR-337 repeats the items only)",
   // (ADR-318: its children are its Panels and Handles, not data items — no data binding.)
   ResizablePanelGroup:
     "a Resizable Group's children are its layout Panels and Handles, not items (ADR-318)",
@@ -46,6 +46,9 @@ const NON_ITEM_CHILDREN = new Set([
   "SubmenuTrigger",
   "UnavailableMenuItemTrigger",
   "TreeItemContent",
+  // (ADR-337 — a SideNav's authored section heading group: its items are not data rows.)
+  "SideNavSection",
+  "SideNavItemContent",
   "Popover",
   // (ADR-314 — a CardView's loading items: drawn while its collection loads, not one of its rows.)
   "SkeletonCollection",
@@ -111,6 +114,8 @@ describe("ADR-310 — the collection type table", () => {
         "TimelineItem",
         "EventCalendarEvent",
         "TreeItem",
+        // (ADR-337 Phase 3: a SideNav connected to Pages repeats its item per page.)
+        "SideNavItem",
       ].sort(),
     );
     expect(CODE_VIEW_ITEM_TYPES).toEqual({

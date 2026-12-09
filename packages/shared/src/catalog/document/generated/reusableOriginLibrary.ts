@@ -6058,6 +6058,10 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
   {
     "id": "lib:template:component-autocomplete",
     "definitionId": "lib:definition:type-Autocomplete",
+    "slot": {
+      "name": "Content",
+      "required": false
+    },
     "children": [
       "lib:template:component-autocomplete__search",
       "lib:template:component-autocomplete__listbox"
@@ -11600,6 +11604,10 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
   {
     "id": "lib:template:component-sidenavpanel__content",
     "definitionId": "lib:definition:type-frame",
+    "slot": {
+      "name": "Content",
+      "required": false
+    },
     "children": [
       "lib:template:component-sidenavpanel__nav"
     ],

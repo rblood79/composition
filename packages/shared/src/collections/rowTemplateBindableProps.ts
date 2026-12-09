@@ -24,6 +24,8 @@ export const ROW_TEMPLATE_BINDABLE_PROP_KEYS = [
   "alt",
   "initials",
   "iconName",
+  // (ADR-337 — a collection item's typeahead text: a row's, not the origin's sample 「Item」.)
+  "textValue",
   // A field's value (its start value in the Preview) — an edit Form over a keyed item
   // (`binding.key`) starts from the item's fields.
   "value",

@@ -71,6 +71,12 @@ export function DataTableEditor({ dataTable, onClose }: DataTableEditorProps) {
           {localizeStatus(editorStatus.key)}
         </div>
       )}
+      {/* ADR-337 Phase 4 — the Pages system collection: where its rows come from. */}
+      {dataTable.system === "pages" && (
+        <div className="datatable-editor-status" data-tone="system">
+          {localizeStatus("editorPagesSystem")}
+        </div>
+      )}
       {noKey && (
         <div className="datatable-editor-status" data-tone="empty">
           {localizeStatus("editorNoKey")}

@@ -29,6 +29,11 @@ import { CommandDraft, definitionTypeName, fail, sameAddress } from "./context";
 import { BODY_DEFINITION, isLayoutDefinition } from "../../domain/predicates";
 import type { NewId } from "./materialize";
 import { removeWithReferrers, subtree } from "./structure";
+import {
+  isPagesSystemCollection,
+  PAGES_SYSTEM_COLLECTION_ID,
+  pagesSystemWithoutPage,
+} from "../document/pagesSystem";
 
 /**
  * ADR-248 Phase 4b project-level commands: pages, reusable page layouts, themes and their tokens,
@@ -169,6 +174,12 @@ export const removePage =
       ...project,
       pageIds: project.pageIds.filter((id) => id !== input.id),
     });
+    // ADR-337 rule 5 — the page's row of user values in the Pages system collection goes with it.
+    const pages = draft.read(PAGES_SYSTEM_COLLECTION_ID);
+    const rest = isPagesSystemCollection(pages)
+      ? pagesSystemWithoutPage(pages, input.id)
+      : undefined;
+    if (rest) draft.write(rest);
     removeWithReferrers(draft, [input.id, ...nodes]);
     return { label: input.label ?? "Delete page", ops: draft.ops() };
   };

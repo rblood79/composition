@@ -10,7 +10,7 @@
  * effects).
  */
 import { useMemo } from "react";
-import { FileEdit, Globe, Table2, Variable } from "lucide-react";
+import { FileEdit, Globe, Lock, Table2, Variable } from "lucide-react";
 import { useDataStore } from "../../stores/data";
 import {
   DataTableCreator,
@@ -71,11 +71,20 @@ export function DataSurfaceBody({ mode, close }: DataSurfaceBodyProps) {
     }
   };
 
+  // ADR-337 사용자 결정 2 — the Pages system collection: a lock mark, its name fixed.
+  const pagesSystem =
+    mode.type === "table-edit" &&
+    collections.find((t) => t.id === mode.tableId)?.system === "pages";
+
   const icon = (() => {
     switch (mode.type) {
       case "table-create":
       case "table-edit":
-        return <Table2 {...iconProps} />;
+        return pagesSystem ? (
+          <Lock {...iconProps} />
+        ) : (
+          <Table2 {...iconProps} />
+        );
       case "api-create":
       case "api-edit":
         return <Globe {...iconProps} />;
@@ -87,7 +96,7 @@ export function DataSurfaceBody({ mode, close }: DataSurfaceBodyProps) {
 
   // table-edit: title double-click rename (Airtable tab rename) — the settings popover keeps a name field too
   const onTitleCommit =
-    mode.type === "table-edit"
+    mode.type === "table-edit" && !pagesSystem
       ? (next: string) => {
           const name = next.trim();
           if (name === "") return;

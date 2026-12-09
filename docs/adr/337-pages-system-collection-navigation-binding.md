@@ -2,7 +2,17 @@
 
 ## Status
 
-Proposed — 2026-12-09
+Accepted — 2026-12-09 (사용자 `/execute-adr 337` · 리뷰 Round 2 종결 pending 0 · CRITICAL/HIGH 0)
+
+> **사용자 결정 답 (2026-12-09, execute-adr)**: 1 = 행에 넣고 기본 보기가 거름 (`isDynamic` 열 — 예약어 9) · 2 = 「Pages」 · 맨 위 고정 · 잠금 표식 · 3 = Pages 에 연결된 채 놓음 · 5 = 행 = 이동 · 화살표 = 열고 닫기 (RAC 기본). 결정 4 는 Phase 5 앞에서 묻는다.
+>
+> **Phase 4 끝 (2026-12-10)** — 결정 1 (처음 연결 때 `isDynamic = false` 보기) · 결정 3 (팔레트 · preset 으로 놓은 Breadcrumbs · SideNav 는 연결된 채) · 원본 안 목록의 연결 자리 근본 해결 (사용자 결정 「slot + 재발 방지 게이트」 — SideNavPanel 의 SideNav · Autocomplete 루트 slot, 게이트 `adr337OriginCollections`) · Data 패널 (시스템 열 읽기 전용 · 이름 · 경로 · 부모 칸 = 같은 step 의 `updatePage` · 행 추가 · 삭제 · 가져오기 없음 · 잠금 표식). **live G3 25/25** (Canvas · Preview · Publish · Data 패널). 다음 Phase 5 (필드 타입 「Page」). [breakdown §8](design/337-pages-system-collection-navigation-binding-breakdown.md)
+>
+> **Phase 3 끝 (2026-12-09)** — SideNav 반복 표 행 (Tree 처럼 중첩) · Nav 의 Link = 그룹 반복 (Nav 아래만) · Pages 연결 step 에서 항목 `href` = `{route}` · 글자 `{name}` · Breadcrumbs = 놓인 페이지의 Home → 그 페이지 사슬. 판독 Round 3 (Phase 1 · 2 구현) HIGH 1 · MEDIUM 1 수리. 원복 RED 6/6. live G3 는 Phase 4 와 함께.
+>
+> **Phase 1 · 2 끝 (2026-12-09)** — 표식 entry · 투영 `pagesSystemRows` (Canvas · 세션 · Code 보기) · 다섯 규칙의 거절 (문서 검증이 정본) · 첫 연결이 entry 생성 · 페이지 명령 7 종이 같은 step 에서 연결 행을 바꿈 · Preview 세션 행 편집 거절. 원복 RED 8/8. G2: 페이지 이름 편집 p95 85.7 ~ 95.0 ms vs 대조군 75.7 ~ 82.9 ms (같은 등급). contract 무변경. [breakdown §8](design/337-pages-system-collection-navigation-binding-breakdown.md)
+>
+> **Phase 0 끝 (2026-12-09)** — 진입 목록 실측 · G0 기준선 ([breakdown §2](design/337-pages-system-collection-navigation-binding-breakdown.md)). 읽기 진입은 문서 entry → 행 원본 변환 두 곳 (`fromCollectionEntry` · `catalogRuntimeData`) + Code 보기 데이터 파일, schema 는 entry 를 직접 읽는 곳이 6 곳이라 **시스템 열의 schema 정의는 표식 entry 에 저장하고 값만 투영**한다 (값 사본 0 — 규칙 3 그대로). 쓰기는 모두 문서 명령으로 끝나므로 거절의 정본은 문서 검증 (entry · 교차) 하나, Builder store 왕복은 되쓰기에서 시스템 셀을 벗긴다. 기준선 (100 페이지 · 바인딩 3): mock 행 편집 exec p95 75.7 ~ 82.9 ms, 페이지 이름 편집 79.4 ~ 87.2 ms — 지금도 같은 등급이고 둘 다 60 Hz 밖 (root 전체 재생성 — 기존 비용).
 
 > **리뷰 Round 1 (codex, 2026-12-09)** — [기록](reviews/337.md): MEDIUM 1 반영 (부모 페이지 행의 `href` 를 비우면 RAC · Canvas 의 현재 표시가 사라짐 → 페이지 행은 `href` 유지, 행 클릭 열고 닫기는 묶음 행만 · 사용자 결정 5), 사실 정정 2 (F4 `catalogRuntimeData` 는 세션 upstream · F7 Cascader 포함), 다시 읽기 경로 정정 (페이지 변경 = root 전체 재생성 · 좁힐 때 행 캐시 페이지 의존), LOW 2 (기준선 대조군 · G1 import 검사 한계) 반영. pending 0. **Round 2 (codex 수리 검증)**: HIGH 0 · 새 차단 문제 0 — 행 캐시의 페이지 의존은 범위 축소와 무관하게 늘 필요하다는 LOW 1 반영, 대조군 렌더 비용 동등성은 LOW deferred (G0 실측). 실행자 종결.
 
@@ -23,7 +33,6 @@ Proposed — 2026-12-09
   - ADR-291: 계산 셀은 읽는 시점에 채운다.
   - ADR-310: 반복 표시.
   - [ADR-304](completed/304-app-frame-layout-presets.md): Dashboard preset 의 Breadcrumbs · SideNavPanel 자리.
-- 리뷰 전.
 
 ## Context
 

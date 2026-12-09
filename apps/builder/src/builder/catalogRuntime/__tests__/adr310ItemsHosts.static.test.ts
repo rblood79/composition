@@ -1,4 +1,4 @@
-import type { CardViewProps } from "@react-spectrum/s2";
+import type { CardViewProps, SideNavProps } from "@react-spectrum/s2";
 import type {
   BreadcrumbsProps,
   GridListProps,
@@ -29,6 +29,8 @@ const TAKES_ITEMS = {
   TabList: true satisfies Items<TabListProps<object>>,
   Breadcrumbs: true satisfies Items<BreadcrumbsProps<object>>,
   CardView: true satisfies Items<CardViewProps<object>>,
+  // (ADR-337 — S2 SideNav is RAC's NavigationTree: `items` + a render function.)
+  SideNav: true satisfies Items<SideNavProps<object>>,
   // (ADR-335 — the public Timeline takes RAC's collection shape: `items` + a render function.)
   Timeline: true satisfies Items<TimelineProps<object>>,
 } as const;

@@ -1835,7 +1835,8 @@ export function resolveCatalogNode(
    */
   const isTreeItemRecord = (node: ResolvedCatalogNode) => {
     const name = ruleDefinitionOf(node.definitionId).name;
-    if (name === "TreeItem") return true;
+    // (ADR-337 — a SideNav's item is a RAC NavigationTree item: a bound SideNav nests the same way.)
+    if (name === "TreeItem" || name === "SideNavItem") return true;
     if (name !== "CascaderItem") return false;
     if (!repeats(node.sourceId)) return true;
     const entry = graph.getEntry(node.sourceId as NodeId);

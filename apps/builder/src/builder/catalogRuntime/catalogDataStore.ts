@@ -14,6 +14,8 @@ import type {
   DataEntry,
   EndpointEntry,
   NodeId,
+  PageEntry,
+  ProjectEntry,
   ProjectVariableEntry,
   ProjectVariableId,
 } from "../../../../../packages/shared/src/catalog/document/types";
@@ -22,6 +24,16 @@ import {
   type CatalogCommand,
 } from "../../../../../packages/shared/src/catalog/commands/compose";
 import { setDataEntries } from "../../../../../packages/shared/src/catalog/commands/data";
+import {
+  isPagesSystemCollection,
+  PAGES_SYSTEM_COLLECTION_ID,
+  pagesSystemEntry,
+  pagesSystemStoredRows,
+  type PagesPageEdit,
+} from "../../../../../packages/shared/src/catalog/document/pagesSystem";
+import { updatePage } from "../../../../../packages/shared/src/catalog/commands/project";
+import { catalogPageRouteEdit, catalogParentPageOptions } from "./pageSettings";
+import { CatalogValidationError } from "../../../../../packages/shared/src/catalog/document/validation";
 import { renameVariable } from "../../../../../packages/shared/src/catalog/commands/variables";
 import type {
   ApiEndpoint,
@@ -60,7 +72,12 @@ export {
 const json = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 // ── document entry ⇄ store shape ────────────────────────────────────────────
 
-export function toCollectionEntry(table: DataTable): CollectionEntry {
+export function toCollectionEntry(
+  table: DataTable,
+  /** ADR-337 — the document, for the Pages system collection's write-back. */
+  reader?: Reader,
+): CollectionEntry {
+  if (table.system === "pages" && reader) return toPagesEntry(table, reader);
   return json({
     kind: "collection" as const,
     id: `${COLLECTION}${table.id}` as DataCollectionId,
@@ -77,6 +94,95 @@ export function toCollectionEntry(table: DataTable): CollectionEntry {
       : {}),
     ...(table.save ? { save: table.save } : {}),
   });
+}
+
+/**
+ * ADR-337 — the Pages system collection's table back to its entry: its user columns and their
+ * values by page id (`pagesSystemStoredRows` — a row added or removed, a page value changed is
+ * refused here with the rule's code; the document check refuses what slips past). A project without
+ * the entry gets it in this step (Decision 1).
+ */
+function toPagesEntry(table: DataTable, reader: Reader): CollectionEntry {
+  return toPagesWrite(table, reader).entry;
+}
+
+/**
+ * The Pages table's write: its entry and the page edits its rows carry (a name · route · parent
+ * cell is the page's own value — the step runs `updatePage` for it, Phase 4).
+ */
+function toPagesWrite(
+  table: DataTable,
+  reader: Reader,
+): { entry: CollectionEntry; pageEdits: readonly PagesPageEdit[] } {
+  const current = reader.getEntry(PAGES_SYSTEM_COLLECTION_ID);
+  const base = isPagesSystemCollection(current) ? current : pagesSystemEntry();
+  const entry = json<CollectionEntry>({
+    ...base,
+    ...(table.description !== undefined
+      ? { description: table.description }
+      : {}),
+    schema: table.schema as unknown as CatalogDataField[],
+  });
+  const stored = pagesSystemStoredRows(reader, entry, table.mockData);
+  if ("refused" in stored)
+    throw new CatalogValidationError(stored.refused.code, stored.refused.at);
+  return {
+    entry: json({ ...entry, mockData: stored.rows }),
+    pageEdits: stored.pageEdits,
+  };
+}
+
+/**
+ * The page commands a write's Pages table carries (none when it has no Pages table). A cell goes
+ * through the rules the page's own editors use (판독 Phase 4 HIGH-1 — one judge, not a second):
+ * the route Page Settings' (`catalogPageRouteEdit` — `/`, letters · digits · hyphens · `:param`,
+ * single slashes, free, Home `/`), the name the Navigator's rename (trimmed, not empty), the parent
+ * Page Settings' choices (`catalogParentPageOptions` — not itself · a descendant · Home, depth 5).
+ */
+function pagesEditCommands(
+  tables: readonly DataTable[],
+  reader: Reader,
+): CatalogCommand[] {
+  const table = tables.find((t) => t.system === "pages");
+  if (!table) return [];
+  const edits = toPagesWrite(table, reader).pageEdits;
+  if (!edits.length) return [];
+  const project = reader.getEntry(reader.projectId) as ProjectEntry;
+  const pages = project.pageIds.flatMap((id) => {
+    const page = reader.getEntry(id) as PageEntry | undefined;
+    return page?.kind === "page" ? [page] : [];
+  });
+  const commands: CatalogCommand[] = [];
+  for (const { pageId, fields } of edits) {
+    const at = `${pageId}`;
+    if (fields.route !== undefined) {
+      const edit = catalogPageRouteEdit(pages, pageId, fields.route);
+      if ("refused" in edit)
+        throw new CatalogValidationError(edit.refused, `${at}.route`);
+      commands.push(edit.command);
+    }
+    if (fields.name !== undefined) {
+      const name = fields.name.trim();
+      if (!name)
+        throw new CatalogValidationError("PAGE_FIELD_REQUIRED", `${at}.name`);
+      commands.push(updatePage({ id: pageId, fields: { name } }));
+    }
+    if ("parentId" in fields) {
+      const parent = fields.parentId;
+      if (
+        parent !== undefined &&
+        !catalogParentPageOptions(pages, pageId).some(
+          (option) => option.page.id === parent,
+        )
+      )
+        throw new CatalogValidationError(
+          "PAGE_PARENT_NOT_ALLOWED",
+          `${at}.parentId`,
+        );
+      commands.push(updatePage({ id: pageId, fields: { parentId: parent } }));
+    }
+  }
+  return commands;
 }
 
 export function toEndpointEntry(endpoint: ApiEndpoint): EndpointEntry {
@@ -208,7 +314,9 @@ export function catalogProjectVariables(reader: Reader): Variable[] {
 export function projectCatalogData(reader: Reader): void {
   const state = useDataStore.getState();
   const collections = new Map<string, DataTable>();
-  for (const table of catalogCollectionTables(reader, state.runtimeRows))
+  for (const table of catalogCollectionTables(reader, state.runtimeRows, {
+    virtualPages: true,
+  }))
     collections.set(table.id, table);
   const apiEndpoints = new Map<string, ApiEndpoint>();
   for (const endpoint of catalogApiEndpoints(reader))
@@ -254,11 +362,13 @@ export function bindCatalogDataStore(
   };
   projectCatalogData(graph());
   const unsubscribe = workspace.runtime.subscribeSteps(({ result }) => {
+    const ids = [...result.changedIds, ...result.removedIds];
     if (
-      touchesData(
-        [...result.changedIds, ...result.removedIds],
-        graph().projectId,
-      )
+      touchesData(ids, graph().projectId) ||
+      // (ADR-337 — the Pages table's rows are the pages': a page edit projects it again. Review
+      //  Round 3 h1: a rename left the store's table stale and the next user-column edit was
+      //  refused as a page value change.)
+      ids.some((id) => id.startsWith("project:page:"))
     )
       projectCatalogData(graph());
   });
@@ -294,11 +404,19 @@ export function bindCatalogDataStore(
             renameVariable({ variableId: id, name: variable.name }),
           );
       }
-      const puts: DataEntry[] = [
-        ...(write.collections ?? []).map(toCollectionEntry),
+      // (A collection's entry is made inside the step: the Pages system collection's write-back
+      //  reads the document the step plans against, and refuses as a step does — ADR-337.)
+      const putsFor = (reader: Reader): DataEntry[] => [
+        ...(write.collections ?? []).map((table) =>
+          toCollectionEntry(table, reader),
+        ),
         ...(write.endpoints ?? []).map(toEndpointEntry),
         ...(write.variables ?? []).map(toProjectVariableEntry),
       ];
+      const putCount =
+        (write.collections?.length ?? 0) +
+        (write.endpoints?.length ?? 0) +
+        (write.variables?.length ?? 0);
       const removeIds = [
         ...(write.collectionsDeleted ?? []).map(
           (id) => `${COLLECTION}${id}` as DataCollectionId,
@@ -310,8 +428,16 @@ export function bindCatalogDataStore(
           (id) => `${VARIABLE}${id}` as ProjectVariableId,
         ),
       ];
-      if (puts.length || removeIds.length)
-        commands.push(setDataEntries({ puts, removeIds }));
+      if (putCount || removeIds.length)
+        commands.push((reader) => {
+          const puts = setDataEntries({ puts: putsFor(reader), removeIds });
+          // (ADR-337 Phase 4 — a Pages row's name · route · parent edit is the page's: its command
+          //  in this step, after the entry — rows store no system value, so the order is free.)
+          const pages = pagesEditCommands(write.collections ?? [], reader);
+          return pages.length
+            ? composeOver(reader, label(write.payload), [puts, ...pages])
+            : puts(reader);
+        });
       for (const { elementId, binding } of write.bindings ?? []) {
         const node = nodeOf(elementId);
         if (!node) throw new Error(`ELEMENT_NOT_FOUND: ${elementId}`);

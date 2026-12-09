@@ -7,6 +7,10 @@
 import { toRuntimeApiEndpoint } from "../../collections/collectionSnapshot";
 import { catalogApiFilledCollectionIds } from "../document/apiSampleRows";
 import type { CollectionDataSource } from "../../collections/resolveCollectionItems";
+import {
+  isPagesSystemCollection,
+  pagesSystemRows,
+} from "../document/pagesSystem";
 import type { VariableDef } from "../../state/variable.types";
 import type { ApiEndpointDefinition } from "../../types/collection.types";
 import type {
@@ -65,27 +69,42 @@ function entriesOf<K extends DataEntry["kind"]>(
 
 const collectionCache = new WeakMap<
   CollectionEntry,
-  { rows: Row[] | undefined; samples: boolean; source: CollectionDataSource }
+  {
+    rows: Row[] | undefined;
+    samples: boolean;
+    authored: readonly unknown[];
+    source: CollectionDataSource;
+  }
 >();
 function collectionOf(
+  reader: Reader,
   entry: CollectionEntry,
   rows: Row[] | undefined,
   /** False = the design sample rows are not this session's to show (`CatalogRuntimeDataOptions`). */
   samples: boolean,
 ): CollectionDataSource {
+  // ADR-337 — the Pages system collection's rows are the pages (the same pages, the same array).
+  const authored = isPagesSystemCollection(entry)
+    ? pagesSystemRows(reader, entry)
+    : entry.mockData;
   const cached = collectionCache.get(entry);
-  if (cached && cached.rows === rows && cached.samples === samples)
+  if (
+    cached &&
+    cached.rows === rows &&
+    cached.samples === samples &&
+    cached.authored === authored
+  )
     return cached.source;
   const source: CollectionDataSource = {
     id: raw(entry.id, COLLECTION),
     name: entry.name,
     schema: entry.schema as CollectionDataSource["schema"],
-    mockData: samples ? (entry.mockData as Row[]) : NO_ROWS,
+    mockData: samples ? (authored as Row[]) : NO_ROWS,
     ...(rows ? { runtimeData: rows } : {}),
     useMockData: entry.useMockData,
     ...(entry.keyField !== undefined ? { keyField: entry.keyField } : {}),
   };
-  collectionCache.set(entry, { rows, samples, source });
+  collectionCache.set(entry, { rows, samples, authored, source });
   return source;
 }
 
@@ -152,7 +171,14 @@ export function catalogRuntimeData(
   const collections = entriesOf(reader, "collection");
   const endpoints = entriesOf(reader, "endpoint");
   const variables = entriesOf(reader, "projectVariable");
-  const entries = [...collections, ...endpoints, ...variables];
+  // (ADR-337 — the Pages system collection reads the pages: its rows are part of the key.)
+  const pages = collections.find(isPagesSystemCollection);
+  const entries = [
+    ...collections,
+    ...endpoints,
+    ...variables,
+    ...(pages ? [pagesSystemRows(reader, pages)] : []),
+  ];
   const cached = project ? resultCache.get(project) : undefined;
   if (
     cached &&
@@ -168,6 +194,7 @@ export function catalogRuntimeData(
   const data: CatalogRuntimeData = {
     collections: collections.map((entry) =>
       collectionOf(
+        reader,
         entry,
         runtimeRows?.get(raw(entry.id, COLLECTION)),
         !apiFilled?.has(entry.id),
