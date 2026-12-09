@@ -148,6 +148,7 @@ import { setNodePictureWarmupHold } from "../skia/nodePictureWarmup";
 import { commandBufferSegmentCount } from "../skia/renderCommands";
 import { translateKey, useOptionalI18n } from "../../../../i18n";
 import { hitTestPoint } from "../wasm-bindings/spatialIndex";
+import { catalogViewBodyRecord } from "../../../catalogRuntime/openView";
 import { CatalogActionBar } from "./CatalogActionBar";
 import { catalogBadgeAt, createCatalogBadges } from "./catalogBadges";
 import { CatalogCanvasViewState } from "./catalogCanvasViewState";
@@ -2249,4 +2250,3 @@ const isEditableTarget = (target: EventTarget | null) =>
     target.tagName === "INPUT" ||
     target.tagName === "TEXTAREA" ||
     target.tagName === "SELECT");
-import { catalogViewBodyRecord } from "../../../catalogRuntime/openView";
