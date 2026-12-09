@@ -1,0 +1,1 @@
+export{t as VariableTable}from"./VariableTable-wt7-Bkqk.js";
