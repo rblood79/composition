@@ -57,7 +57,8 @@ const ComponentIcon = ACTION_ICONS.component;
  *   view shows): what it is the origin of, select instances, and a project component dissolves
  *   (the node stays); a built-in origin lists its project defaults (each resettable);
  * - an instance of a component whose origin was deleted also restores the origin beside it;
- * - any other node (and an instance, as the old section did) can become a component.
+ * - any other node (and an instance, as the old section did) can become a component — never a
+ *   body (the panel mounts no section for it); a position with nothing to show renders none.
  * Each action is one step.
  */
 export const CatalogComponentSection = memo(function CatalogComponentSection({

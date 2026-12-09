@@ -17,6 +17,7 @@ import { getPaletteItems } from "../panels/components/paletteItems";
 import { isComponentsView, isLibraryOrigin } from "./originView";
 import { catalogPaletteDefinitionId } from "./paletteInsert";
 import type { CatalogDefinitionViewId } from "./session";
+import { BODY_DEFINITION } from "../../../../../packages/shared/src/domain/predicates";
 
 /** A project definition the Navigator lists (the definition edit view opens it). */
 export interface CatalogDefinitionItem {
@@ -172,7 +173,7 @@ export function catalogNewLayoutCommand(
       kind: "node",
       id: rootId,
       name: "Body",
-      definitionId: "lib:definition:type-body",
+      definitionId: BODY_DEFINITION,
       children: [slotId],
       props: {},
       visual: {},

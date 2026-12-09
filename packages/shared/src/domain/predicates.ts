@@ -26,14 +26,21 @@ export const BODY_DEFINITION = "lib:definition:type-body";
  * A catalog node that is a body: the body frame itself, or the layout instance a layout makes of
  * a page's body.
  */
+export function isLayoutDefinition<T extends { kind: string }>(
+  entry: T | undefined,
+): entry is T & { kind: "definition"; usage: "layout" } {
+  return (
+    entry?.kind === "definition" &&
+    (entry as { usage?: string }).usage === "layout"
+  );
+}
+
 export function isBodyNode(
   reader: { getEntry(id: string): { kind: string } | undefined },
   node: { definitionId: string },
 ): boolean {
-  if (node.definitionId === BODY_DEFINITION) return true;
-  const definition = reader.getEntry(node.definitionId);
   return (
-    definition?.kind === "definition" &&
-    (definition as { usage?: string }).usage === "layout"
+    node.definitionId === BODY_DEFINITION ||
+    isLayoutDefinition(reader.getEntry(node.definitionId))
   );
 }

@@ -10,6 +10,7 @@ import type {
 } from "../../../../../packages/shared/src/catalog/document/types";
 import { CatalogGraph } from "../../../../../packages/shared/src/catalog/document/graph";
 import { CatalogStorage } from "./storage";
+import { BODY_DEFINITION } from "../../../../../packages/shared/src/domain/predicates";
 
 const PROJECT_PREFIX = "project:project:";
 
@@ -44,7 +45,7 @@ export function newCatalogProjectDocument(options: {
   const body: NodeEntry = {
     kind: "node",
     id: bodyId,
-    definitionId: "lib:definition:type-body",
+    definitionId: BODY_DEFINITION,
     name: "Body",
     children: [],
     props: {},

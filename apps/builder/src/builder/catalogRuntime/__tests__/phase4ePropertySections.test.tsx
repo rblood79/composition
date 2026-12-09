@@ -66,6 +66,21 @@ import { nodeLayoutEngine } from "./support/nodeLayoutEngine";
 const PROJECT = "project:project:sections" as EntryId<"project">;
 const BODY = "project:node:home-body" as NodeId;
 const id = (name: string) => `project:node:${name}` as NodeId;
+const renderDesignPanel = (
+  workspace: Parameters<typeof createCatalogDataUsageSource>[0],
+) =>
+  render(
+    <I18nProvider initialLocale="en-US">
+      <CatalogWorkspaceProvider workspace={workspace}>
+        <DataUsageSourceContext.Provider
+          value={createCatalogDataUsageSource(workspace)}
+        >
+          <DesignPanel />
+        </DataUsageSourceContext.Provider>
+      </CatalogWorkspaceProvider>
+    </I18nProvider>,
+  );
+
 const node = (name: string, definitionId: string): NodeEntry => ({
   kind: "node",
   id: id(name),
@@ -561,17 +576,7 @@ describe("ADR-248 Phase 4e-4 Properties sections", () => {
       .itemsOfNode(rootId, 1)
       .map((entry) => ({ ...entry, target: position }));
     workspace.session.select(item);
-    const { container } = render(
-      <I18nProvider initialLocale="en-US">
-        <CatalogWorkspaceProvider workspace={workspace}>
-          <DataUsageSourceContext.Provider
-            value={createCatalogDataUsageSource(workspace)}
-          >
-            <DesignPanel />
-          </DataUsageSourceContext.Provider>
-        </CatalogWorkspaceProvider>
-      </I18nProvider>,
-    );
+    const { container } = renderDesignPanel(workspace);
     const titles = [...container.querySelectorAll(".section-title")].map(
       (title) => title.textContent,
     );
@@ -594,17 +599,7 @@ describe("ADR-248 Phase 4e-4 Properties sections", () => {
         catalogComponentCommands.create(BODY, "X", workspace.newId),
       ),
     ).toThrow(expect.objectContaining({ code: "BODY_FIXED" }));
-    const { container } = render(
-      <I18nProvider initialLocale="en-US">
-        <CatalogWorkspaceProvider workspace={workspace}>
-          <DataUsageSourceContext.Provider
-            value={createCatalogDataUsageSource(workspace)}
-          >
-            <DesignPanel />
-          </DataUsageSourceContext.Provider>
-        </CatalogWorkspaceProvider>
-      </I18nProvider>,
-    );
+    const { container } = renderDesignPanel(workspace);
     await waitFor(() =>
       expect(
         container.querySelector(".section .section-title")?.textContent,

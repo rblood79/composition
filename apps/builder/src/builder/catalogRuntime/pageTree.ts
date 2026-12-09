@@ -10,6 +10,7 @@ import type {
   NodeId,
   PageEntry,
 } from "../../../../../packages/shared/src/catalog/document/types";
+import { BODY_DEFINITION } from "../../../../../packages/shared/src/domain/predicates";
 
 /** A catalog page as the Pages tree reads it (the tree's page shape). */
 export interface CatalogTreePage {
@@ -68,7 +69,7 @@ export function catalogNewPageCommand(
         {
           kind: "node",
           id: bodyId,
-          definitionId: "lib:definition:type-body",
+          definitionId: BODY_DEFINITION,
           name: "Body",
           children: [],
           props: {},

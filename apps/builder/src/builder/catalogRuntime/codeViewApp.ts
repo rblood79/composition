@@ -52,12 +52,11 @@ import {
   codeViewNormalized,
 } from "../../../../../packages/shared/src/codeView/inverse/parse";
 import type { CodeViewResult } from "../../../../../packages/shared/src/codeView/types";
+import { BODY_DEFINITION } from "../../../../../packages/shared/src/domain/predicates";
 
 type Reason =
   "unparsable" | "outsideVocabulary" | "unknownReference" | "notInCode";
 type Reject = (from: number, reason: Reason, detail?: string) => void;
-
-const BODY_DEFINITION = "lib:definition:type-body";
 
 export interface CodeViewAppPlan {
   /** The commands, in order (each plans against the stage the previous ones made). */

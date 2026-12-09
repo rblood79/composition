@@ -26,7 +26,7 @@ import type {
 } from "../document/types";
 import type { CatalogCommand } from "./compose";
 import { CommandDraft, definitionTypeName, fail, sameAddress } from "./context";
-import { BODY_DEFINITION } from "../../domain/predicates";
+import { BODY_DEFINITION, isLayoutDefinition } from "../../domain/predicates";
 import type { NewId } from "./materialize";
 import { removeWithReferrers, subtree } from "./structure";
 
@@ -425,8 +425,6 @@ export const createLayout =
     return { label: input.label ?? "Add layout", ops: draft.ops() };
   };
 
-/** The library body: a page's one root, and the root of a layout made in the Builder. */
-
 /** The layout instance a page body is, if any (page children = one layout instance). */
 function pageLayoutInstance(
   draft: CommandDraft,
@@ -435,9 +433,7 @@ function pageLayoutInstance(
   if (page.children.length !== 1) return undefined;
   const node = draft.node(page.children[0]);
   const definition = draft.read(node.definitionId);
-  return definition?.kind === "definition" && definition.usage === "layout"
-    ? node
-    : undefined;
+  return isLayoutDefinition(definition) ? node : undefined;
 }
 /** A layout whose template root is a body: applied, the page body itself becomes its instance. */
 function bodyLayout(draft: CommandDraft, definition: DefinitionEntry): boolean {

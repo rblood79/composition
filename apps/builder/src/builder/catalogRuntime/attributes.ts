@@ -10,6 +10,7 @@ import type {
   NodeId,
 } from "../../../../../packages/shared/src/catalog/document/types";
 import type { CatalogOperation } from "../../../../../packages/shared/src/catalog/transactions/transaction";
+import { BODY_DEFINITION } from "../../../../../packages/shared/src/domain/predicates";
 
 /** The graph's author DOM id index (`CatalogGraph.nodesWithHtmlId`). */
 export interface CatalogHtmlIdIndex {
@@ -110,8 +111,6 @@ export function catalogHtmlIdCommand(
   return { command: setHtmlId({ id: node, htmlId: value }) };
 }
 
-const BODY_DEFINITION = "lib:definition:type-body";
-
 /**
  * The base of an element's automatic author DOM id: its type name in lower case (`button`, `text`)
  * — what a new element gets (`base_N`), the empty ID field shows and the check assigns.
@@ -184,7 +183,10 @@ export function catalogAutoHtmlIds(
       given.add(htmlId);
       return htmlId === own
         ? op
-        : { ...op, entry: { ...op.entry, metadata: { ...op.entry.metadata, htmlId } } };
+        : {
+            ...op,
+            entry: { ...op.entry, metadata: { ...op.entry.metadata, htmlId } },
+          };
     });
     return { ...plan, ops };
   };

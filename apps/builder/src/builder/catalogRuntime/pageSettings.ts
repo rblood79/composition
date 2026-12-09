@@ -18,13 +18,16 @@ import type {
   PageEntry,
   TemplateId,
 } from "../../../../../packages/shared/src/catalog/document/types";
+import {
+  BODY_DEFINITION,
+  isLayoutDefinition,
+} from "../../../../../packages/shared/src/domain/predicates";
 
 /** The graph reads the page settings need (`CatalogGraph` is one). */
 export interface CatalogPageReader extends CatalogReader {
   ownerOf(id: string): string | undefined;
 }
 
-const BODY_DEFINITION = "lib:definition:type-body";
 /** The old nested-route limit: a page sits at most this many levels deep. */
 export const CATALOG_MAX_PAGE_DEPTH = 5;
 
@@ -55,7 +58,7 @@ export function catalogPageLayouts(
   if (project?.kind !== "project") return [];
   return project.definitionIds.flatMap((id) => {
     const definition = graph.getEntry(id);
-    return definition?.kind === "definition" && definition.usage === "layout"
+    return isLayoutDefinition(definition)
       ? [{ id, name: definition.name }]
       : [];
   });
@@ -71,9 +74,7 @@ export function catalogPageLayoutId(
   const root = graph.getEntry(page.children[0]);
   if (root?.kind !== "node") return undefined;
   const definition = graph.getEntry(root.definitionId);
-  return definition?.kind === "definition" && definition.usage === "layout"
-    ? definition.id
-    : undefined;
+  return isLayoutDefinition(definition) ? definition.id : undefined;
 }
 
 /**
@@ -88,8 +89,7 @@ export function catalogPageContentTarget(
   const body = graph.getEntry(bodyId);
   if (body?.kind !== "node") return undefined;
   const definition = graph.getEntry(body.definitionId);
-  if (definition?.kind !== "definition" || definition.usage !== "layout")
-    return { kind: "node", id: bodyId };
+  if (!isLayoutDefinition(definition)) return { kind: "node", id: bodyId };
   const fill = body.descendantOverrides.find(
     (item) => item.kind === "fillSlot",
   );
@@ -379,7 +379,9 @@ export function catalogRouteFollowEdit(
   if (!changed.size) return undefined;
   for (const id of changed)
     if (
-      pages.some((page) => page.id !== id && routes.get(page.id) === routes.get(id))
+      pages.some(
+        (page) => page.id !== id && routes.get(page.id) === routes.get(id),
+      )
     )
       return { refused: "ROUTE_TAKEN" };
   const commands = [...changed].map((id) =>

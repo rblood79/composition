@@ -62,6 +62,7 @@ import {
   catalogPaletteDefinitionId,
   catalogPaletteItemDefinition,
 } from "./paletteInsert";
+import { BODY_DEFINITION } from "../../../../../packages/shared/src/domain/predicates";
 
 /**
  * The Components page (user 2026-10-05, sample `docs/design/components.PNG`): one derived page
@@ -763,7 +764,7 @@ function pageKit(
       }).layout!,
     });
     fixed(
-      node(rootId, "lib:definition:type-body", {
+      node(rootId, BODY_DEFINITION, {
         children: cards,
         responsive: { tablet: columns("tablet"), mobile: columns("mobile") },
         ...catalogCreationStyle({
@@ -1255,7 +1256,12 @@ export function catalogComponentsPageEntries(
           base("line", "variants"),
           "Variants",
           facets.variants.map((variant) =>
-            instance(variant, titleCase(variant), origin.id, variantProps(variant)),
+            instance(
+              variant,
+              titleCase(variant),
+              origin.id,
+              variantProps(variant),
+            ),
           ),
           { track: cellWidth },
         ),

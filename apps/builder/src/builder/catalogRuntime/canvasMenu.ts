@@ -747,6 +747,7 @@ export function catalogCanvasMenuItems(
           ),
       ),
     );
+  // (Trusted below, so the command's BODY_FIXED is asked here.)
   else if (single && !ownOrigin && !catalogIsBody(host.graph, ids[0]!)) {
     const node = host.graph.getEntry(ids[0]);
     const name =
