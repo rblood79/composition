@@ -4,15 +4,15 @@
 
 ## 1. 정책
 
-**default 흐름**:
+**default 흐름** — 자기가 고친 파일만 경로로 stage 한다 (AGENTS.md §Git 과 같은 계약):
 
 ```bash
-git add -A
+git add -- <이 세션이 고친 경로들>   # 또는 git commit -- <paths> (pathspec 커밋)
 git commit -m "..."
 git push origin main
 ```
 
-**예외 — 같은 checkout 에 다른 세션의 변경이 있을 때**: 커밋 직전 `git status --short` 에 자기가 편집하지 않은 파일 (병렬 세션 WIP · Cursor 수동 편집 · 이미 스테이징된 다른 세션의 삭제) 이 보이면 `git add -A` 도 `git add -u <dir>` 도 쓰지 않는다. 자기 파일만 `git add <paths>` 또는 `git commit -- <paths>` (pathspec 커밋) 로 커밋한다. 파일이 많아도 같다. Why: 2026-07-25 `3045fd979` · 2026-08-30 `47636a999` 에서 병렬 세션의 미커밋 WIP 와 승인 대기 삭제가 잘못된 메시지로 main 에 push 됐다. 집행: `protect-git-add-all.sh` 가 `git add -A · -u · .` · `git commit -a` 때 이 세션이 Edit/Write 로 고치지 않은 변경 (`track-session-edits.sh` 기록 밖) 이 있으면 목록과 함께 확인을 묻는다 — Bash 로 만든 자기 변경도 목록에 나온다.
+`git add -A` · `git add -u <dir>` · `git add .` · `git commit -a` 는 쓰지 않는다 — 같은 checkout 에 병렬 세션 WIP · Cursor 수동 편집 · 이미 스테이징된 다른 세션의 삭제가 섞일 수 있다. 파일이 많아도 같다. Why: 2026-07-25 `3045fd979` · 2026-08-30 `47636a999` 에서 병렬 세션의 미커밋 WIP 와 승인 대기 삭제가 잘못된 메시지로 main 에 push 됐다. 집행: `protect-git-add-all.sh` 가 위 명령 때 이 세션이 Edit/Write 로 고치지 않은 변경 (`track-session-edits.sh` 기록 밖) 이 있으면 목록과 함께 확인을 묻는다 — Bash 로 만든 자기 변경도 목록에 나온다.
 
 - **zsh 경로 목록**: 배열 (`files=(a b); git add -- "${files[@]}"`) 이나 경로를 직접 적는다. 따옴표 없는 문자열 변수는 zsh 가 나누지 않아 경로 하나로 넘어가고 add 가 실패한다. 없는 경로가 하나라도 있으면 pathspec add 전체가 멈춘다.
 - **범위 없는 「커밋하고 push」**: 자기 변경을 먼저 커밋·push 한 뒤, 남은 미커밋 파일을 출처 추정별로 묶어 보여 주고 별도 커밋으로 나눌지 묻는다. 말없이 남겨 두지 않는다.
@@ -29,7 +29,7 @@ PR 은 「안전」 이 아니라 사용자 워크플로우 강제 차단이다:
 worktree 의 격리 가치 = 작업 중 main 오염 방지. main 통합은 일반 merge:
 
 ```bash
-cd <worktree-path> && git add -A && git commit -m "..."   # 1) worktree branch 에 커밋
+cd <worktree-path> && git add -- <paths> && git commit -m "..."   # 1) worktree branch 에 커밋
 cd /Users/admin/work/composition
 git merge <worktree-branch> && git push origin main        # 2) main 에 직접 merge + push
 git worktree remove <worktree-path>                        # 3) 정리 — branch 삭제는 명시 승인 후

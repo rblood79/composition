@@ -1,5 +1,5 @@
 {
-  "_comment": "rule 파일 바이트 상한 (ratchet — 내리기만 한다). 목록에 없는 rule 은 defaultBytes. lineLimited 는 Claude Code 문서의 로드 한계 (CLAUDE.md 200줄 권장 · MEMORY.md 200줄/25KB 뒤 잘림). 상시 로드 파일 (frontmatter 없는 rule · CLAUDE.md) 은 모든 세션 · 매 턴 컨텍스트에 들어가므로 따로 낮게 잡는다 (2026-12-03 58KB → 41KB 축소 뒤).",
+  "_comment": "rule 파일 바이트 상한 (ratchet — 내리기만 한다). 목록에 없는 rule 은 defaultBytes. lineLimited 는 Claude Code 문서의 로드 한계 (CLAUDE.md 200줄 권장 · MEMORY.md 200줄/25KB 뒤 잘림). 상시 로드 파일 (frontmatter 없는 rule · CLAUDE.md · CLAUDE.md 가 @ 로 불러오는 AGENTS.md — 2026-12-09 추가) 은 모든 세션 · 매 턴 컨텍스트에 들어가므로 따로 낮게 잡는다 (2026-12-03 58KB → 41KB 축소 뒤).",
   "defaultBytes": 24000,
   "files": {
     ".claude/rules/canvas-rendering.md": 53754,
@@ -20,6 +20,10 @@
     "CLAUDE.md": {
       "lines": 200,
       "bytes": 14000
+    },
+    "AGENTS.md": {
+      "lines": 200,
+      "bytes": 16800
     },
     "CLAUDE.local.md": {
       "lines": 200
