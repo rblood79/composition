@@ -20,7 +20,6 @@ import { useParams } from "react-router";
 import { useI18n } from "@/i18n";
 import type { DataBindingValue } from "@composition/shared";
 import { resolveBoundCollection, resolveField } from "@composition/shared";
-import { resolveCollectionSnapshot } from "../../../../../../packages/shared/src/collections/collectionSnapshot";
 import {
   DATE_AXIS_ROLES,
   dateAxisRoleAccepts,
@@ -50,10 +49,7 @@ import {
 import type { CatalogWorkspace } from "../../catalogRuntime/workspace";
 import { catalogStaticItemCount } from "../../../../../../packages/shared/src/catalog/commands";
 import { cascaderTableOf } from "../../../../../../packages/shared/src/catalog/runtime/cascader";
-import {
-  PAGES_DATA_ID,
-  withPageCells,
-} from "../../../../../../packages/shared/src/collections/pageField";
+import { catalogMissingPages } from "../../../../../../packages/shared/src/catalog/runtime/dataBinding";
 import {
   ActionIconButton,
   ActionTooltipTrigger,
@@ -467,19 +463,14 @@ export const CollectionBinding = memo(function CollectionBinding({
       ? (collections.find((dt) => dt.id === selectedCollectionId) ?? null)
       : null;
   // ADR-337 Decision 5 — the rows the list leaves out because their page is gone (「대상 없음」 —
-  // the same reading as the lists', `withPageCells`).
-  const missingPages = useMemo(() => {
-    if (!selectedCollection) return 0;
-    const pages = collections.find((dt) => dt.id === PAGES_DATA_ID);
-    // (The rows its lists read — an API table's loaded rows, `resolveCollectionSnapshot`.)
-    return (
-      withPageCells(
-        resolveCollectionSnapshot(selectedCollection).data,
-        selectedCollection.schema,
-        pages?.mockData ?? [],
-      )?.missing ?? 0
-    );
-  }, [selectedCollection, collections]);
+  // the lists' own reading, `catalogBoundRows`).
+  const missingPages = useMemo(
+    () =>
+      selectedCollection
+        ? catalogMissingPages(selectedCollection, collections)
+        : 0,
+    [selectedCollection, collections],
+  );
   const fieldOptions: readonly DataField[] = (
     selectedCollection?.schema ?? []
   ).filter((field) => typeof field.id === "string" && field.id.length > 0);

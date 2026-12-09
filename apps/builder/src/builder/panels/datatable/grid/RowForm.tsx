@@ -22,6 +22,12 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import type { DataOp } from "@composition/shared";
+import { PAGES_PARENT_FIELD_ID } from "../../../../../../../packages/shared/src/catalog/document/pagesSystem";
+import type {
+  EntryId,
+  PageEntry,
+} from "../../../../../../../packages/shared/src/catalog/document/types";
+import { catalogParentPageOptions } from "../../../catalogRuntime/pageSettings";
 import { Button } from "react-aria-components/Button";
 import { Dialog } from "react-aria-components/Dialog";
 import { useOptionalI18n } from "../../../../i18n";
@@ -66,8 +72,6 @@ export interface RowFormProps {
 }
 
 type Drafts = Record<string, FieldDraft>;
-/** ADR-337 — the Pages system collection's parent column (a reserved field id). */
-const PAGES_PARENT_FIELD_ID = "f-pages-parentId";
 
 function jsonError(field: DataField, text: string): boolean {
   if (field.type !== "array" && field.type !== "object") return false;
@@ -304,29 +308,37 @@ export function RowForm({ table, mode, onClose, onSaved }: RowFormProps) {
       : t("rowFormEmpty");
   };
 
-  // ADR-337 — a Pages row's parent is picked from the pages it may go under: not itself, not a page
-  // under it, not Home (the Page settings' choices — the write refuses the rest the same way).
+  // ADR-337 — a Pages row's parent is picked from the pages Page Settings offers it
+  // (`catalogParentPageOptions` — not itself · a page under it, depth 5; the write judges the same).
   const openedRow =
     mode.kind === "update" ? mode.opened.mockData[mode.rowIndex] : undefined;
-  const parentExclude = useMemo(() => {
-    if (table.system !== "pages" || !openedRow) return undefined;
-    const self = String(openedRow.id ?? "");
-    const out = new Set<string>([self]);
-    for (const row of table.mockData)
-      if (
-        row.isHome === true ||
-        (Array.isArray(row.ancestors) && row.ancestors.includes(self))
-      )
-        out.add(String(row.id));
-    return out;
+  const parentChoices = useMemo(() => {
+    if (table.system !== "pages" || typeof openedRow?.id !== "string")
+      return undefined;
+    const pages = table.mockData.map(
+      (row) =>
+        ({
+          kind: "page",
+          id: row.id,
+          name: row.name,
+          route: row.route,
+          children: [],
+          ...(row.parentId ? { parentId: row.parentId } : {}),
+        }) as PageEntry,
+    );
+    return new Set<string>(
+      catalogParentPageOptions(pages, openedRow.id as EntryId<"page">).map(
+        ({ page }) => page.id,
+      ),
+    );
   }, [table, openedRow]);
 
   const renderField = (field: DataField) => (
     <FieldValueInput
       key={field.id ?? field.key}
       field={field}
-      {...(field.id === PAGES_PARENT_FIELD_ID && parentExclude
-        ? { pageExclude: parentExclude }
+      {...(field.id === PAGES_PARENT_FIELD_ID && parentChoices
+        ? { pageChoices: parentChoices }
         : {})}
       label={field.key}
       showTypeIcon

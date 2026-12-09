@@ -28,17 +28,20 @@ interface Reader {
 export const PAGES_SYSTEM_COLLECTION_ID =
   "data:collection:pages" as DataCollectionId;
 /** 사용자 결정 2 — its name (fixed). */
-export const PAGES_SYSTEM_NAME = "Pages";
+const PAGES_SYSTEM_NAME = "Pages";
+
+/** The parent column (a page id — the Data panel picks it as a page, Phase 5). */
+export const PAGES_PARENT_FIELD_ID = "f-pages-parentId";
 
 /**
  * Decision 2 · 사용자 결정 1 — the system columns, in order: their fields are stored (fixed ids,
  * so a binding's `fieldMap` · a view · a formula names them as any field), their values never.
  */
-export const PAGES_SYSTEM_FIELDS: readonly CatalogDataField[] = [
+const PAGES_SYSTEM_FIELDS: readonly CatalogDataField[] = [
   { id: "f-pages-id", key: "id", type: "string" },
   { id: "f-pages-name", key: "name", type: "string" },
   { id: "f-pages-route", key: "route", type: "string" },
-  { id: "f-pages-parentId", key: "parentId", type: "string" },
+  { id: PAGES_PARENT_FIELD_ID, key: "parentId", type: "string" },
   { id: "f-pages-order", key: "order", type: "number" },
   { id: "f-pages-depth", key: "depth", type: "number" },
   { id: "f-pages-isHome", key: "isHome", type: "boolean" },
@@ -53,7 +56,7 @@ const SYSTEM_IDS = new Set(PAGES_SYSTEM_FIELDS.map((field) => field.id!));
 const STORED_SYSTEM_KEY = "id";
 
 /** Rule 2 — a name a user column cannot take (key or id). */
-export function pagesSystemReserved(name: string): boolean {
+function pagesSystemReserved(name: string): boolean {
   return SYSTEM_KEYS.has(name) || SYSTEM_IDS.has(name);
 }
 
@@ -147,31 +150,21 @@ export function pagesSystemRows(
       seen.add(at.id);
       chain.unshift(at.id);
     }
-    // (Breadcrumbs start at Home — Home never nests under a page, 사용자 결정 2026-11-11; a chain
-    //  that already holds Home — a page under Home, Home moved under a page — lists it once.)
-    if (homeId && !chain.includes(homeId)) chain.unshift(homeId);
     return chain;
   };
-  /** The parent chain's depth (Navigator's `depthOf`): a top page 0, a page under Home 1. */
-  const depthOf = (page: PageEntry): number => {
-    let depth = 0;
-    const seen = new Set<string>([page.id]);
-    for (
-      let at = page.parentId ? byId.get(page.parentId) : undefined;
-      at && !seen.has(at.id);
-      at = at.parentId ? byId.get(at.parentId) : undefined
-    ) {
-      seen.add(at.id);
-      depth += 1;
-    }
-    return depth;
-  };
+  /**
+   * Breadcrumbs start at Home — Home never nests under a page, 사용자 결정 2026-11-11; a chain that
+   * already holds Home (a page under Home, Home moved under a page) lists it once.
+   */
+  const withHome = (chain: string[]): string[] =>
+    homeId && !chain.includes(homeId) ? [homeId, ...chain] : chain;
   const stored = new Map<string, Row>();
   for (const row of entry.mockData)
     if (typeof row[STORED_SYSTEM_KEY] === "string")
       stored.set(row[STORED_SYSTEM_KEY] as string, row);
   const rows = pages.map((page, order): Row => {
-    const ancestors = ancestorsOf(page);
+    // (The parent chain's depth = Navigator's `depthOf`: a top page 0, a page under Home 1.)
+    const chain = ancestorsOf(page);
     return {
       ...stored.get(page.id),
       id: page.id,
@@ -179,10 +172,10 @@ export function pagesSystemRows(
       route: page.route,
       parentId: page.parentId && byId.has(page.parentId) ? page.parentId : "",
       order,
-      depth: depthOf(page),
+      depth: chain.length - 1,
       isHome: page.id === homeId,
       isDynamic: page.route.split("/").some((part) => part.startsWith(":")),
-      ancestors,
+      ancestors: withHome(chain),
     };
   });
   projectionCache.set(entry, {
@@ -259,7 +252,7 @@ const valueEquals = (a: unknown, b: unknown) =>
  * page's edit (`updatePage` in the same step), not a stored value. The other system columns are
  * read only.
  */
-export const PAGES_PAGE_FIELD_KEYS: ReadonlySet<string> = new Set([
+const PAGES_PAGE_FIELD_KEYS: ReadonlySet<string> = new Set([
   "name",
   "route",
   "parentId",

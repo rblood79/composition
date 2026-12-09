@@ -20,7 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
-- **Pages 표의 부모 칸**: 페이지 이름으로 보이고, 고치면 행 양식의 페이지 고르기 (자기 · 하위 페이지 · Home 제외).
+- **Pages 표의 부모 칸**: 페이지 이름으로 보이고, 고치면 행 양식의 페이지 고르기. 선택지는 Page Settings 의 부모 고르기와 같다 (자기 · 하위 페이지와 깊이 제한에 걸리는 페이지 제외, Home 은 고를 수 있음).
   - 위치: `collections/pageField.ts` `withPageCells` · `catalog/runtime/dataBinding.ts` `pageCellsTable` · `collections/view/evaluate.ts` `viewRunSchema` · `catalogRuntime/catalogDataStore.ts` · `catalogRuntime/dataBindingCommand.ts` `pageTemplatesOf` · `panels/datatable/grid/*` · `components/property/CollectionBinding.tsx` · ADR-337 Phase 5
 
 ### Tests

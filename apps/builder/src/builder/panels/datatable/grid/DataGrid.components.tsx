@@ -177,8 +177,10 @@ import {
   SELECT_COLUMN_WIDTH,
   cellId,
   coordOf,
+  isPageCellField,
   isReadonlyField,
   isSystemField,
+  pageNameOf,
   resolveScroller,
 } from "./DataGrid.runtime";
 import {
@@ -554,7 +556,7 @@ export function DataGrid({ table, virtualized = true }: DataGridProps) {
         return;
       // (ADR-337 사용자 결정 4 — a page is picked from the pages, not typed: the row's form. A Pages
       //  row's parent too.)
-      if (field.type === "page" || field.id === PAGES_PARENT_FIELD_ID) {
+      if (isPageCellField(field)) {
         openUpdateForm(coord.rowIndex);
         return;
       }
@@ -1840,15 +1842,10 @@ function SelectColumn({
   );
 }
 
-/** ADR-337 — the Pages system collection's parent column (a reserved field id). */
-const PAGES_PARENT_FIELD_ID = "f-pages-parentId";
 /** ADR-337 사용자 결정 4 — a page cell shows the page's name (「대상 없음」 when it is gone). */
 function PageCellLabel({ id, missing }: { id: string; missing: string }) {
-  const name = useDataStore(
-    (state) =>
-      state.collections
-        .get(PAGES_DATA_ID)
-        ?.mockData.find((row) => row.id === id)?.name,
+  const name = useDataStore((state) =>
+    pageNameOf(state.collections.get(PAGES_DATA_ID)?.mockData, id),
   );
   return name === undefined ? (
     <span data-missing="page">{missing}</span>
@@ -1929,8 +1926,7 @@ const DataGridCell = memo(function DataGridCell({
           }
           title={formulaError ? hint("gridFormulaCellError") : undefined}
         >
-          {(field.type === "page" || field.id === PAGES_PARENT_FIELD_ID) &&
-          text !== "" ? (
+          {isPageCellField(field) && text !== "" ? (
             <PageCellLabel id={text} missing={hint("pageMissing")} />
           ) : (
             text

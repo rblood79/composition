@@ -270,6 +270,13 @@ function pageCellsTable(
   return out;
 }
 const NO_PAGES: readonly unknown[] = [];
+/** ADR-337 — the rows a binding of `table` leaves out because their page is gone (panels' count). */
+export function catalogMissingPages(
+  table: CollectionDataSource,
+  sources: readonly CollectionDataSource[],
+): number {
+  return pageCellsTable(table, sources)?.missing ?? 0;
+}
 
 /**
  * The data rows a binding shows (ADR-248 4e-4e): the collection's current rows (mock or runtime,

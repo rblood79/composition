@@ -6,24 +6,29 @@
  * leaves the list and is counted (「대상 없음」 — never a silent pass); an empty cell stays.
  */
 import { computedCopyOf } from "./formula/compute";
+import {
+  PAGES_SYSTEM_COLLECTION_ID,
+  PAGES_SYSTEM_KEY_FIELD,
+} from "../catalog/document/pagesSystem";
 
 /** The field type's name (`DataField.type`). */
 export const PAGE_FIELD_TYPE = "page";
-/** The Pages system collection a page field reads (`pagesSystem.ts` — the same ids). */
+/** The Pages system collection a page field reads. */
 export const PAGE_FIELD_REFERENCE: Readonly<{
   collectionId: string;
   keyField: string;
 }> = Object.freeze({
-  collectionId: "data:collection:pages",
-  keyField: "f-pages-id",
+  collectionId: PAGES_SYSTEM_COLLECTION_ID,
+  keyField: PAGES_SYSTEM_KEY_FIELD,
 });
 /** The Pages system collection's data id (a data source's · the data store's `id`). */
-export const PAGES_DATA_ID = "pages";
+export const PAGES_DATA_ID = PAGES_SYSTEM_COLLECTION_ID.slice(
+  "data:collection:".length,
+);
 /** The page values a page field carries beside it (`<key>.<value>`). */
-export const PAGE_FIELD_VALUES = ["name", "route"] as const;
+const PAGE_FIELD_VALUES = ["name", "route"] as const;
 
 interface PageFieldLike {
-  readonly id?: string;
   readonly key: string;
   readonly type?: string;
 }

@@ -277,8 +277,8 @@ function pageTemplatesOf(
   const entry = reader.getEntry(collectionId as never);
   if (entry?.kind !== "collection") return undefined;
   const pages = entry.schema.filter(isPageField);
-  if (pages.length !== 1 || !pages[0]!.id) return undefined;
-  const id = pages[0]!.id;
+  const id = pages.length === 1 ? pages[0]!.id : undefined;
+  if (!id) return undefined;
   return pagesRowTemplatePropsOf(`{#${id}.name}`, `{#${id}.route}`);
 }
 function pagesRowTemplateProps(

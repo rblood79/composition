@@ -783,6 +783,82 @@ try {
         ]),
     { picked, menuPicked },
   );
+  // 8 — Pages' parent cell: the row form offers Page Settings' choices (not itself · a page under
+  // it · a page at the depth limit; Home is one), and picking Home moves the page under it.
+  const deep = await page.evaluate((ids) => {
+    const { workspace: ws, commands: C } = window.__COMPOSITION_CATALOG__;
+    const g = ws.runtime.graph;
+    const definitionId = g.getEntry(ids.home.body).definitionId;
+    let parentId;
+    for (let level = 1; level <= 5; level++) {
+      const id = ws.newId("page");
+      const bodyId = ws.newId("node");
+      ws.execute(
+        C.createPage({
+          page: {
+            kind: "page",
+            id,
+            route: `/level-${level}`,
+            name: `Level ${level}`,
+            children: [bodyId],
+            ...(parentId ? { parentId } : {}),
+          },
+          entries: [
+            {
+              kind: "node",
+              id: bodyId,
+              definitionId,
+              name: "Body",
+              children: [],
+              props: {},
+              visual: {},
+              sizing: {},
+              descendantOverrides: [],
+            },
+          ],
+        }),
+      );
+      parentId = id;
+    }
+    return g.getEntry(g.projectId).pageIds.indexOf(ids.docs.page);
+  }, setup.ids);
+  await pagesRow.click();
+  await page.waitForTimeout(800);
+  await dataPanel
+    .locator(`.datagrid [data-row-index="${deep}"][data-field-key="parentId"]`)
+    .dblclick();
+  await rowForm.waitFor({ timeout: 10000 });
+  await rowForm
+    .locator("fieldset")
+    .filter({ hasText: /^parentId/ })
+    .getByRole("button")
+    .first()
+    .click();
+  await page.getByRole("option", { name: "Home · /" }).waitFor();
+  const parents = await page.getByRole("option").allTextContents();
+  const offers = (name) => parents.some((text) => text.startsWith(`${name} ·`));
+  check(
+    "pages parent: choices = Home · Level 4 offered, itself · its child · depth limit (Level 5) not",
+    offers("Home") &&
+      offers("Level 4") &&
+      !offers("Docs again") &&
+      !offers("Handbook") &&
+      !offers("Level 5"),
+    parents,
+  );
+  await page.screenshot({ path: `${OUT}/7-pages-parent.png` });
+  await page.getByRole("option", { name: "Home · /" }).click();
+  await rowForm.getByRole("button", { name: "Save" }).click();
+  await page.waitForTimeout(1200);
+  const moved = await page.evaluate((ids) => {
+    const g = window.__COMPOSITION_CATALOG__.workspace.runtime.graph;
+    return g.getEntry(ids.docs.page).parentId === ids.home.page;
+  }, setup.ids);
+  check(
+    "pages parent: pick Home · Save → the page is under Home",
+    moved,
+    moved,
+  );
 } finally {
   check("page errors 0", errors.length === 0, errors.slice(0, 5));
   writeFileSync(

@@ -40,7 +40,10 @@ import { FieldGlyph } from "../utils/FieldGlyph";
 import { resolveFieldGlyph } from "../utils/fieldTypes";
 import { BUILDER_POPUP_LIST_CLASS } from "../../../styles/modules/builderPopupList";
 import { TextArea } from "react-aria-components/TextArea";
-import { PAGES_DATA_ID } from "../../../../../../../packages/shared/src/collections/pageField";
+import {
+  isPageField,
+  PAGES_DATA_ID,
+} from "../../../../../../../packages/shared/src/collections/pageField";
 
 export interface FieldValueInputProps {
   field: DataField;
@@ -64,10 +67,10 @@ export interface FieldValueInputProps {
   autoFocus?: boolean;
   className?: string;
   /**
-   * ADR-337 — pick a page (a Pages row's parent): the page choices minus these ids. Given, the field
-   * edits as a 「Page」 field whatever its type.
+   * ADR-337 — pick a page (a Pages row's parent): the pages it may take. Given, the field edits as a
+   * 「Page」 field whatever its type.
    */
-  pageExclude?: ReadonlySet<string>;
+  pageChoices?: ReadonlySet<string>;
 }
 
 const REFERENCE_MATCH_MAX = 50;
@@ -92,7 +95,7 @@ export function FieldValueInput({
   controlRef,
   autoFocus,
   className,
-  pageExclude,
+  pageChoices,
 }: FieldValueInputProps) {
   const i18n = useOptionalI18n();
   const t = useCallback(
@@ -101,6 +104,14 @@ export function FieldValueInput({
     [i18n],
   );
   const errorId = `${field.id ?? field.key}-error`;
+  // ADR-337 사용자 결정 4 — a 「Page」 cell (and a Pages row's parent — `pageChoices`) picks a page.
+  const picksPage = isPageField(field) || pageChoices !== undefined;
+  const pageOptions = usePageOptions(
+    picksPage ? text : undefined,
+    pageChoices,
+    placeholder ?? t("pageNone"),
+    t("pageMissing"),
+  );
 
   const submitOnEnter = (e: ReactKeyboardEvent<HTMLElement>) => {
     // ⌘Z inside the input is the input's own undo — not the History stack (data-shortcut-local).
@@ -137,20 +148,22 @@ export function FieldValueInput({
         {readonlyText}
       </span>
     );
-  } else if (field.type === "boolean") {
+  } else if (field.type === "boolean" || picksPage) {
     return (
       <PropertySelect
         className={`datatable-value-field ${className ?? ""}`}
         label={label}
         icon={showTypeIcon ? resolveFieldGlyph(field) : undefined}
-        value={text === "true" || text === "false" ? text : ""}
+        value={picksPage || text === "true" || text === "false" ? text : ""}
         optionValueMode="literal"
         translateOptions={false}
-        options={[
-          { value: "", label: placeholder ?? t("rowFormEmpty") },
-          { value: "true", label: t("rowFormBooleanOn") },
-          { value: "false", label: t("rowFormBooleanOff") },
-        ]}
+        options={
+          pageOptions ?? [
+            { value: "", label: placeholder ?? t("rowFormEmpty") },
+            { value: "true", label: t("rowFormBooleanOn") },
+            { value: "false", label: t("rowFormBooleanOff") },
+          ]
+        }
         onChange={onChange}
         afterControl={
           error ? (
@@ -164,21 +177,6 @@ export function FieldValueInput({
             </span>
           ) : undefined
         }
-      />
-    );
-  } else if (field.type === "page" || pageExclude) {
-    return (
-      <PageSelect
-        exclude={pageExclude}
-        className={`datatable-value-field ${className ?? ""}`}
-        label={label}
-        icon={showTypeIcon ? resolveFieldGlyph(field) : undefined}
-        text={text}
-        placeholder={placeholder ?? t("pageNone")}
-        missingLabel={t("pageMissing")}
-        onChange={onChange}
-        error={error}
-        errorId={errorId}
       />
     );
   } else if (field.type === "number") {
@@ -467,42 +465,26 @@ function ReferenceComboBox({
 }
 
 /**
- * ADR-337 사용자 결정 4 — a 「Page」 cell picks one of the project's route pages (the Pages system
- * collection's rows — its name, the route beside it). A cell naming a page that is gone keeps its
- * value and says so (「대상 없음」) until another page is picked.
+ * ADR-337 사용자 결정 4 — the pages a 「Page」 cell picks from (the Pages system collection's rows —
+ * the name, the route beside it), `choices` narrowing them. A cell naming a page that is gone keeps
+ * its value and says so (「대상 없음」) until another page is picked. `undefined` text = no page cell.
  */
-function PageSelect({
-  exclude,
-  className,
-  label,
-  icon,
-  text,
-  placeholder,
-  missingLabel,
-  onChange,
-  error,
-  errorId,
-}: {
-  exclude?: ReadonlySet<string>;
-  className: string;
-  label: string;
-  icon?: ReturnType<typeof resolveFieldGlyph>;
-  text: string;
-  placeholder: string;
-  missingLabel: string;
-  onChange: (text: string) => void;
-  error?: string | null;
-  errorId: string;
-}) {
+function usePageOptions(
+  text: string | undefined,
+  choices: ReadonlySet<string> | undefined,
+  placeholder: string,
+  missingLabel: string,
+): { value: string; label: string }[] | undefined {
   const pages = useDataStore((state) => state.collections.get(PAGES_DATA_ID));
-  const options = useMemo(() => {
+  return useMemo(() => {
+    if (text === undefined) return undefined;
     const out = [{ value: "", label: placeholder }];
     let found = text === "";
     for (const row of pages?.mockData ?? []) {
       const id = row.id;
       if (typeof id !== "string") continue;
       if (id === text) found = true;
-      else if (exclude?.has(id)) continue;
+      else if (choices && !choices.has(id)) continue;
       out.push({
         value: id,
         label: `${String(row.name ?? id)} · ${String(row.route ?? "")}`,
@@ -510,29 +492,5 @@ function PageSelect({
     }
     if (!found) out.push({ value: text, label: missingLabel });
     return out;
-  }, [pages, text, placeholder, missingLabel, exclude]);
-  return (
-    <PropertySelect
-      className={className}
-      label={label}
-      icon={icon}
-      value={text}
-      optionValueMode="literal"
-      translateOptions={false}
-      options={options}
-      onChange={onChange}
-      afterControl={
-        error ? (
-          <span
-            id={errorId}
-            role="alert"
-            className="datatable-value-error"
-            slot="description"
-          >
-            {error}
-          </span>
-        ) : undefined
-      }
-    />
-  );
+  }, [pages, text, placeholder, missingLabel, choices]);
 }

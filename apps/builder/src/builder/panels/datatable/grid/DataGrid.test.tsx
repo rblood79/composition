@@ -1200,7 +1200,7 @@ describe("DataGrid — ADR-337 Phase 5 Page column", () => {
     }
   });
 
-  it("Pages 의 부모 칸: 페이지 이름 · 행 양식의 고르기는 자기 · 하위 · Home 을 뺀다", async () => {
+  it("Pages 의 부모 칸: 페이지 이름 · 행 양식의 고르기는 Page Settings 의 선택지 (자기 · 하위 제외, Home 아래 허용)", async () => {
     const rows = [
       {
         id: "project:page:home",
@@ -1271,7 +1271,7 @@ describe("DataGrid — ADR-337 Phase 5 Page column", () => {
       fireEvent.click(picker);
       await findByRole("option", { name: "Blog · /blog" });
       const names = (await findByRole("listbox")).textContent ?? "";
-      expect(names).not.toContain("Home · /");
+      expect(names).toContain("Home · /");
       expect(names).not.toContain("Docs · /docs");
       expect(names).not.toContain("Guide · /docs/guide");
     } finally {
