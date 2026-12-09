@@ -52,8 +52,8 @@ ADR의 여러 Phase를 진행하거나 인수인계 근거가 필요하면
 전달합니다. 범위 생략 시 run 시작 이후 커밋과 현재 dirty/untracked 파일을 사용합니다.
 상태 기록은 검증 직후 남기며, 후속 코드 변경 뒤에는 해당 흐름을 다시 검증합니다.
 
-catalog palette/CSS 생성 입력 변경 후에는 `pnpm run build:specs`가 필요한지 확인합니다. hook 등록과
-새 세션의 trust 확인 방법은 `.codex/README.md`에 있습니다.
+catalog palette/CSS 생성 입력 변경 후에는 `pnpm run build:specs`가 필요한지 확인합니다.
+hook 등록과 새 세션의 trust 확인 방법은 `.codex/README.md` (Codex)와 `.agents/hooks.json` (Antigravity 어댑터)에 있습니다.
 
 ## 공용 스킬 검증
 
