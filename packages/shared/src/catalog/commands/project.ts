@@ -493,6 +493,66 @@ function frameElement(node: NodeEntry): string {
   });
 }
 /**
+ * The layout a node belongs to, and whether it is the layout's template root (a preset applies to
+ * the whole frame) or a Frame slot inside the template (a preset applies to a content area). The
+ * one function the preset command, `moveLayoutContent`'s caller and the UI share — `ownerOf` is the
+ * parent, which for a nested slot is a template node, not the layout.
+ */
+export function layoutContainerOf(
+  reader: CatalogReader,
+  nodeId: NodeId,
+): { definitionId: EntryId<"definition">; isRoot: boolean } | undefined {
+  const node = reader.getEntry(nodeId);
+  if (node?.kind !== "node") return undefined;
+  let ownerId = reader.ownerOf(nodeId);
+  let owner = ownerId ? reader.getEntry(ownerId) : undefined;
+  while (owner?.kind === "node") {
+    ownerId = reader.ownerOf(owner.id);
+    owner = ownerId ? reader.getEntry(ownerId) : undefined;
+  }
+  if (owner?.kind !== "definition" || owner.usage !== "layout")
+    return undefined;
+  const isRoot = owner.templateRootId === nodeId;
+  if (!isRoot && !(node.slot && node.definitionId === FRAME_DEFINITION))
+    return undefined;
+  return { definitionId: owner.id, isRoot };
+}
+/**
+ * Whether the layout has a `main` outside the container's own slots (the ones a replace removes):
+ * HC1 allows one `main` per page, so a preset applied inside makes its `main` a `section` then. The
+ * container itself counts — a preset's `main` inside a `main` slot would nest one in the other.
+ */
+export function layoutHasOtherMain(
+  reader: CatalogReader,
+  definitionId: EntryId<"definition">,
+  containerId: NodeId,
+): boolean {
+  const definition = reader.getEntry(definitionId);
+  if (definition?.kind !== "definition" || !definition.templateRootId)
+    return false;
+  const container = reader.getEntry(containerId);
+  const own = new Set<string>(
+    container?.kind === "node"
+      ? container.children.filter((id) => {
+          const child = reader.getEntry(id);
+          return child?.kind === "node" && child.slot;
+        })
+      : [],
+  );
+  const visit = (id: string): boolean => {
+    if (own.has(id)) return false;
+    const node = reader.getEntry(id);
+    if (node?.kind !== "node") return false;
+    if (
+      node.slot &&
+      (node.slot.name === "main" || frameElement(node) === "main")
+    )
+      return true;
+    return node.children.some(visit);
+  };
+  return visit(definition.templateRootId);
+}
+/**
  * The slot a page's content fills by default: the slot whose role (name) is `main`, else
  * `content`, else the first required slot, else the first (the Builder's
  * insert target on a page with a layout too).
@@ -504,18 +564,37 @@ export function layoutContentSlotPath(
   const definition = reader.getEntry(definitionId);
   if (definition?.kind !== "definition" || !definition.templateRootId)
     return undefined;
-  const slots: LayoutSlotAt[] = [];
-  const visit = (path: readonly TemplateId[]) => {
-    const id = path[path.length - 1];
-    const node = id.startsWith("lib:")
+  const nodeAt = (id: TemplateId) =>
+    id.startsWith("lib:")
       ? reader.library.templates.get(id as `lib:template:${string}`)
       : reader.getEntry(id);
-    if (!node || !("children" in node)) return;
-    if ("slot" in node && node.slot) slots.push({ path, slot: node.slot });
-    for (const child of node.children) visit([...path, child as TemplateId]);
+  // The slots right under `base` — a slot hides the ones inside it (they are the next step).
+  const directSlots = (base: readonly TemplateId[]): LayoutSlotAt[] => {
+    const out: LayoutSlotAt[] = [];
+    const visit = (path: readonly TemplateId[], isBase: boolean) => {
+      const node = nodeAt(path[path.length - 1]);
+      if (!node || !("children" in node)) return;
+      if (!isBase && "slot" in node && node.slot) {
+        out.push({ path, slot: node.slot });
+        return;
+      }
+      for (const child of node.children)
+        visit([...path, child as TemplateId], false);
+    };
+    visit(base, true);
+    return out;
   };
-  visit([definition.templateRootId]);
-  return contentSlot(slots)?.path;
+  // Step by step: the pick among the outer slots, then among the slots inside it, … — the page's
+  // content fills the innermost one (a preset applied inside a content area).
+  let path: readonly TemplateId[] = [definition.templateRootId];
+  let picked: LayoutSlotAt | undefined;
+  for (;;) {
+    const next = contentSlot(directSlots(path));
+    if (!next) break;
+    picked = next;
+    path = next.path;
+  }
+  return picked?.path;
 }
 type LayoutSlotAt = {
   path: readonly TemplateId[];
@@ -599,10 +678,23 @@ export const moveLayoutContent =
 function releaseLayout(draft: CommandDraft, page: PageEntry): PageEntry {
   const instance = pageLayoutInstance(draft, page);
   if (!instance) return page;
-  const content = instance.descendantOverrides.flatMap((item) =>
-    item.kind === "fillSlot" ? item.childIds : [],
-  );
   const definition = draft.read(instance.definitionId) as DefinitionEntry;
+  // Slot order: outer slots first, then the ones inside them — each in template order.
+  const order = definition.templateRootId
+    ? slotPaths(draft, definition.templateRootId).map((path) => path.join())
+    : [];
+  const rank = (path: readonly TemplateId[]) => {
+    const index = order.indexOf(path.join());
+    return index < 0 ? order.length : index;
+  };
+  const content = instance.descendantOverrides
+    .flatMap((item) => (item.kind === "fillSlot" ? [item] : []))
+    .sort(
+      (a, b) =>
+        a.address.templatePath.length - b.address.templatePath.length ||
+        rank(a.address.templatePath) - rank(b.address.templatePath),
+    )
+    .flatMap((item) => item.childIds);
   const nestedBody =
     content.length === 1 &&
     draft.node(content[0]).definitionId === BODY_DEFINITION;

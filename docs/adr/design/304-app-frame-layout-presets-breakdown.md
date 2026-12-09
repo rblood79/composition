@@ -209,3 +209,11 @@ export interface LayoutPreset {
 - **슬롯 스타일 보정**: 기존 정적 게이트 (flex 슬롯의 주축 크기 선언 · 확장 슬롯 1개 · grid 슬롯의 flex 전환 크기) 에 맞춰 header 슬롯은 `flexBasis: auto` · `flexShrink: 0`, main 은 `flex: 1` · `minWidth/minHeight: 0`.
 - **알려진 사실**: Nav 는 레이아웃 슬롯 안에서 rule 기본 높이 (한 줄 링크) 로 서고 56 고정이 아니다 — Hub 의 header 56 은 Nav `size` 의 몫이라 이 ADR 범위 밖. 패키지 shared 의 `adr322D1Static.static.test.ts` 1 건은 이 변경과 무관 (Cascader 파일, 다른 세션 변경).
 - **남은 것**: Phase 1 의 썸네일 분기 (`instanceOf` 영역을 띠 · 아이콘 열로 표시 — `LayoutPresetGrid` 영역 렌더) · `presetStyle.ts` 주석 (컨테이너 축 / item 축) 은 Phase 2 와 함께 (UI 격자가 scope 필터를 처음 쓰는 자리).
+
+**Phase 2 (2026-12-09) — 컨테이너 단위 · G1 기록**
+
+- **들어간 것**: shared `layoutContainerOf(reader, nodeId)` (루트 = frame · Frame 슬롯 = 콘텐츠 영역 · 그 밖은 undefined) · `layoutHasOtherMain(reader, definitionId, containerId)` — 둘 다 `commands/project.ts` 에서 내보내 명령 · UI 가 같이 쓴다. 적용 명령은 `ownerOf(rootId)` 를 버리고 `layoutContainerOf` 의 `definitionId` 를 `moveLayoutContent` 에 넘긴다 (r3-h1 수리 — 같은 슬롯에 두 번째 replace 가 `NOT_A_LAYOUT` 이던 것). `frame` scope preset 은 안쪽에서 적용되지 않는다 (명령 undefined). `layoutContentSlotPath` 는 단계별로 가장 안쪽 슬롯을 고른다 (Phase 0 의 P2 GREEN — `it.fails` 해제). `releaseLayout` 은 바깥 슬롯 → 안쪽 슬롯, 각각 template 순으로 내용을 되돌린다. UI: `CatalogLayoutBodySection` 이 `layoutContainerOf` 를 읽어 루트는 모든 preset · 슬롯 노드는 content preset 만 격자에 낸다 (`LayoutPresetGrid` `scope`) · 안쪽 적용 표시 판정은 `catalogAppliedPreset(slots, { otherMain })` · Page Properties 의 내용 슬롯 이름은 경로 (`main ▸ section`) · 덮어쓰기 경고 문구에 「안쪽 배치 포함」.
+- **설계 보정 (R6)**: 컨테이너 자신이 `main` 슬롯이면 그것도 「다른 main」 이다 — 그 안의 preset `main` 이 `main` 안의 `main` 으로 중첩되기 때문 (`layoutHasOtherMain` 이 컨테이너 노드를 건너뛰던 것을 live 로 보고 고침). 컨테이너의 직속 슬롯만 제외한다.
+- **테스트** (`adr304Phase2.test.ts` 7): layoutContainerOf 3 분류 · 안쪽 두 번째 replace · frame scope 거부 · R6 변환 (이름 · elementType · 적용 표시) · div 슬롯만 있는 layout 은 변환 없음 · R1 안쪽 경로 + 페이지 속성 경로 이름 · R2 해제 순서. **원복 RED 3종** (각각 1 건 실패, 파일 바이트 복원 확인): 바깥에서 멈추는 선택 (R1) · 정렬 제거 (R2) · 변환 끔 (R6).
+- **실제 Builder 확인** (dev 5173): Layouts 탭에서 루트 선택 → 격자가 App frame 포함 전체 (10 + 3), 슬롯 노드 `main` 선택 → Basic 3 · Navigation 1 (Right Sidebar) · Dashboard 1 (Widget Panel) 만. 그 슬롯에 Right Sidebar 를 적용하면 안쪽 슬롯이 `section` (elementType `section`) · `aside` 이고 적용 표시가 Right Sidebar.
+- **미룬 것**: 썸네일의 `instanceOf` 영역 표시 (띠 · 아이콘 열) · `presetStyle.ts` 주석의 「컨테이너 축 / item 축」 표현 — UI 격자 마감 Phase 4 와 함께 (동작에 영향 없음).

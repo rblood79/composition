@@ -1383,7 +1383,7 @@ const catalog: TranslationKeys = {
     slotCurrent: "현재 Slot ({count}개):",
     slotHasContent: "(콘텐츠 있음)",
     slotContentWarning:
-      "일부 Slot에 콘텐츠가 있습니다. 덮어쓰기 시 삭제됩니다.",
+      "일부 Slot에 콘텐츠가 있습니다. 덮어쓰기 시 Slot 안쪽 배치를 포함해 삭제됩니다.",
     slotModeHint:
       "병합은 같은 이름의 Slot 을 유지하고 나머지만 추가합니다. 덮어쓰기는 전부 새로 만듭니다.",
     slotChildCount: "요소 {count}",

@@ -1383,7 +1383,8 @@ const catalog: TranslationKeys = {
       "Choose what to do with the existing slots before applying the “{preset}” preset.",
     slotCurrent: "Current slots ({count}):",
     slotHasContent: "(has content)",
-    slotContentWarning: "Some slots have content. Overwriting deletes it.",
+    slotContentWarning:
+      "Some slots have content. Overwriting deletes it, and any layout placed inside the slots.",
     slotModeHint:
       "Merge keeps slots with matching names and adds the rest. Replace recreates all of them.",
     slotChildCount: "{count} items",

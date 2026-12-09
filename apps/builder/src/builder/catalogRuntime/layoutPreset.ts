@@ -2,6 +2,8 @@ import type { CSSProperties } from "react";
 import type { CatalogGraph } from "../../../../../packages/shared/src/catalog/document/graph";
 import {
   insertNodes,
+  layoutContainerOf,
+  layoutHasOtherMain,
   moveLayoutContent,
   removeTargets,
   setFields,
@@ -23,7 +25,10 @@ import {
   PRESET_RESPONSIVE_OWNED_KEYS,
   normalizeFramePresetContainerStyle,
 } from "../panels/properties/editors/LayoutPresetSelector/presetStyle";
-import type { ResponsiveStyleSet } from "../panels/properties/editors/LayoutPresetSelector/types";
+import type {
+  LayoutPreset,
+  ResponsiveStyleSet,
+} from "../panels/properties/editors/LayoutPresetSelector/types";
 import {
   catalogAuthoredValues,
   catalogStyleKeySupported,
@@ -90,22 +95,44 @@ const FRAME_DEFINITION = "lib:definition:type-frame";
  */
 export function catalogAppliedPreset(
   slots: readonly CatalogLayoutSlot[],
+  /** Inside a content area (not the layout root): only content presets, `main` as `section` if the layout has another. */
+  inner?: { otherMain: boolean },
 ): string | null {
   const signature = slots
     .map((slot) => `${slot.slotName}:${slot.definitionId}`)
     .join("\n");
-  const named = Object.keys(LAYOUT_PRESETS).filter(
+  const candidates = Object.keys(LAYOUT_PRESETS).filter(
+    (key) => !inner || LAYOUT_PRESETS[key]!.scope === "content",
+  );
+  const slotsOf = (key: string) =>
+    presetSlotsFor(LAYOUT_PRESETS[key]!, inner?.otherMain ?? false);
+  const named = candidates.filter(
     (key) =>
-      LAYOUT_PRESETS[key]!.slots.map(
-        (slot) => `${slot.name}:${slot.instanceOf ?? FRAME_DEFINITION}`,
-      ).join("\n") === signature,
+      slotsOf(key)
+        .map((slot) => `${slot.name}:${slot.instanceOf ?? FRAME_DEFINITION}`)
+        .join("\n") === signature,
   );
   const shaped = named.find((key) =>
-    LAYOUT_PRESETS[key]!.slots.every(
+    slotsOf(key).every(
       (slot, index) => slot.defaultStyle?.display === slots[index]!.display,
     ),
   );
   return shaped ?? named[0] ?? null;
+}
+
+/**
+ * A preset's slots for where it is applied: inside a layout that already has its `main`, the
+ * preset's `main` is a `section` (ADR-316 HC1 — one `main` per page).
+ */
+function presetSlotsFor(
+  preset: LayoutPreset,
+  otherMain: boolean,
+): LayoutPreset["slots"] {
+  return otherMain
+    ? preset.slots.map((slot) =>
+        slot.name === "main" ? { ...slot, name: "section" } : slot,
+      )
+    : preset.slots;
 }
 
 /** Container keys a preset owns at the base (the old `PRESET_OWNED_CONTAINER_KEYS`). */
@@ -183,12 +210,21 @@ export function catalogLayoutPresetCommand(
 ): CatalogCommand | undefined {
   const preset = LAYOUT_PRESETS[input.presetKey];
   if (!preset) return undefined;
+  // The layout this container is in (`ownerOf` is only the parent — for a slot inside a slot it is
+  // a template node), and whether it is the whole frame or a content area inside it.
+  const where = layoutContainerOf(graph, input.rootId);
+  if (!where) return undefined;
+  if (!where.isRoot && preset.scope !== "content") return undefined;
   const existing = catalogLayoutSlots(graph, input.rootId);
   const names = new Set(existing.map((slot) => slot.slotName));
+  const otherMain =
+    !where.isRoot &&
+    layoutHasOtherMain(graph, where.definitionId, input.rootId);
+  const presetSlots = presetSlotsFor(preset, otherMain);
   const slots =
     input.mode === "merge"
-      ? preset.slots.filter((slot) => !names.has(slot.name))
-      : preset.slots;
+      ? presetSlots.filter((slot) => !names.has(slot.name))
+      : presetSlots;
   if (!slots.length) return undefined;
   const root = { kind: "node" as const, id: input.rootId };
   const commands: CatalogCommand[] = [];
@@ -260,7 +296,7 @@ export function catalogLayoutPresetCommand(
     const from = existing.map((slot) => slot.nodeId);
     commands.push(
       moveLayoutContent({
-        definitionId: graph.ownerOf(input.rootId) as EntryId<"definition">,
+        definitionId: where.definitionId,
         from,
         to: entries.map((entry) => entry.id),
       }),

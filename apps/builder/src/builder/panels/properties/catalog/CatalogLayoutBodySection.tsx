@@ -1,4 +1,8 @@
 import { memo, useCallback, useMemo } from "react";
+import {
+  layoutContainerOf,
+  layoutHasOtherMain,
+} from "../../../../../../../packages/shared/src/catalog/commands";
 import type { NodeId } from "../../../../../../../packages/shared/src/catalog/document/types";
 import {
   catalogAppliedPreset,
@@ -16,26 +20,9 @@ import { LayoutPresetGrid } from "../editors/LayoutPresetSelector";
 import { LayoutSlotsList } from "../editors/LayoutPresetSelector/LayoutSlotsSection";
 import type { ExistingSlotInfo } from "../editors/LayoutPresetSelector/types";
 
-/** The layout definition whose template root `nodeId` is; else undefined. */
-function layoutOfRoot(
-  graph: ReturnType<typeof useCatalogWorkspace>["runtime"]["graph"],
-  nodeId: NodeId,
-): string | undefined {
-  const project = graph.getEntry(graph.projectId);
-  if (project?.kind !== "project") return undefined;
-  return project.definitionIds.find((id) => {
-    const definition = graph.getEntry(id);
-    return (
-      definition?.kind === "definition" &&
-      definition.usage === "layout" &&
-      definition.templateRootId === nodeId
-    );
-  });
-}
-
 /**
  * ADR-248 Phase 4e-6-37: the old layout body editor over the catalog layout — on the body (the
- * template root) of a layout in the definition edit view, the Layout Preset grid (one step; the
+ * template root) of a layout in the definition edit view, the Layout Preset grid (one step — a content area inside the layout takes the content presets; the
  * existing-slot dialog asks replace or merge) and the Slots list (a row selects the slot).
  */
 export const CatalogLayoutBodySection = memo(function CatalogLayoutBodySection({
@@ -47,10 +34,21 @@ export const CatalogLayoutBodySection = memo(function CatalogLayoutBodySection({
   const run = useCatalogCommandRunner();
   const graph = workspace.runtime.graph;
   const breakpoint = useCatalogSession((state) => state.breakpoint);
-  // Re-read on each step: the layout's slots (name · node · child count); null = not a layout.
-  const layoutSlots = useCatalogStepReading(workspace, () =>
-    layoutOfRoot(graph, nodeId) ? catalogLayoutSlots(graph, nodeId) : null,
-  );
+  // Re-read on each step: where this node sits in a layout (the root = the frame, a Frame slot = a
+  // content area) and its slots (name · node · child count); null = not a layout container.
+  const reading = useCatalogStepReading(workspace, () => {
+    const where = layoutContainerOf(graph, nodeId);
+    return where
+      ? {
+          isRoot: where.isRoot,
+          otherMain:
+            !where.isRoot &&
+            layoutHasOtherMain(graph, where.definitionId, nodeId),
+          slots: catalogLayoutSlots(graph, nodeId),
+        }
+      : null;
+  });
+  const layoutSlots = reading?.slots ?? null;
   const slots = useMemo(() => layoutSlots ?? [], [layoutSlots]);
   const existing = useMemo<ExistingSlotInfo[]>(
     () =>
@@ -82,14 +80,18 @@ export const CatalogLayoutBodySection = memo(function CatalogLayoutBodySection({
     },
     [workspace],
   );
-  if (layoutSlots === null) return null;
+  if (reading === null) return null;
   return (
     <>
       <PropertySection title="Layout preset">
         <LayoutPresetGrid
           breakpoint={breakpoint}
           existingSlots={existing}
-          currentPresetKey={catalogAppliedPreset(slots)}
+          scope={reading.isRoot ? "frame" : "content"}
+          currentPresetKey={catalogAppliedPreset(
+            slots,
+            reading.isRoot ? undefined : { otherMain: reading.otherMain },
+          )}
           applyPreset={apply}
           isApplying={false}
         />

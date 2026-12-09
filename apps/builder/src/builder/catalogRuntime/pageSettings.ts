@@ -125,14 +125,16 @@ export function catalogPageLayoutSlots(
   if (definition?.kind !== "definition" || !definition.templateRootId)
     return undefined;
   const slots: CatalogPageLayoutSlot[] = [];
-  const visit = (path: readonly TemplateId[]) => {
+  // A slot inside a slot is named by its path (`main ▸ section`).
+  const visit = (path: readonly TemplateId[], names: readonly string[]) => {
     const node = graph.getEntry(path[path.length - 1] as NodeId);
     if (node?.kind !== "node") return;
-    if (node.slot) slots.push({ path, name: node.slot.name });
+    const chain = node.slot ? [...names, node.slot.name] : names;
+    if (node.slot) slots.push({ path, name: chain.join(" ▸ ") });
     for (const child of node.children)
-      visit([...path, child as unknown as TemplateId]);
+      visit([...path, child as unknown as TemplateId], chain);
   };
-  visit([definition.templateRootId as TemplateId]);
+  visit([definition.templateRootId as TemplateId], []);
   const page = graph.getEntry(pageId) as PageEntry;
   const instance = graph.getEntry(page.children[0]);
   const fill =

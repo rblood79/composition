@@ -83,16 +83,13 @@ describe("ADR-304 Phase 0 probes", () => {
     ]);
   });
 
-  it.fails(
-    "P2 (RED for Phase 2): the page's default content slot is the innermost one",
-    async () => {
-      const { graph, definition, outer, inner } = await open();
-      const path = layoutContentSlotPath(graph, definition.id);
-      // Today: `main` (outer) wins by name — the inner `bottom` is not reached.
-      expect(path?.at(-1)).toBe(inner);
-      expect(path?.at(-1)).not.toBe(outer);
-    },
-  );
+  it("P2: the page's default content slot is the innermost one (was RED until Phase 2)", async () => {
+    const { graph, definition, outer, inner } = await open();
+    const path = layoutContentSlotPath(graph, definition.id);
+    // Step by step: the outer `main`, then the slot inside it.
+    expect(path?.at(-1)).toBe(inner);
+    expect(path?.at(-1)).not.toBe(outer);
+  });
 
   it("P3: content in an inner slot survives a preset replace on the root (moveLayoutContent)", async () => {
     const { workspace, graph, project, definition, rootId, inner } =

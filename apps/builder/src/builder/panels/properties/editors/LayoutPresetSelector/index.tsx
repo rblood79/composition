@@ -68,6 +68,7 @@ export const LayoutPresetGrid = memo(function LayoutPresetGrid({
   currentPresetKey,
   applyPreset,
   isApplying,
+  scope = "frame",
 }: {
   /** The thumbnails' breakpoint (the header's Canvas breakpoint). */
   breakpoint: BreakpointName;
@@ -75,6 +76,8 @@ export const LayoutPresetGrid = memo(function LayoutPresetGrid({
   currentPresetKey: string | null;
   applyPreset: (presetKey: string, mode: PresetApplyMode) => unknown;
   isApplying: boolean;
+  /** Where the presets go: a layout's root takes every preset, a content area inside it only `content` ones (ADR-304). */
+  scope?: "frame" | "content";
 }) {
   const { t } = useI18n();
   // 선택된 프리셋 상태
@@ -97,12 +100,13 @@ export const LayoutPresetGrid = memo(function LayoutPresetGrid({
     PRESET_ORDER.forEach((key) => {
       const preset = LAYOUT_PRESETS[key];
       if (!preset) return;
+      if (scope === "content" && preset.scope !== "content") return;
       // 메타에 없는 카테고리도 흘려보내지 않는다 — 프리셋이 조용히 사라지느니 드러나야 한다
       (groups[preset.category] ??= []).push(key);
     });
 
     return groups;
-  }, []);
+  }, [scope]);
 
   // 썸네일 사각형은 breakpoint 가 바뀔 때만 다시 파생한다. 프리셋 10개 × 파생을 매 렌더마다
   // 돌리면 `PresetPreview` 의 `memo` 도 무력해진다 (areas 배열 identity 가 매번 새로 생김).

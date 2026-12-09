@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted — 2026-12-09 · Phase 0 · 1 닫힘 (Phase 1 = preset 모델 · 서명 판정 · `SideNavPanel/End` 원본 — breakdown §7) (사용자 `/execute-adr 304` + 「phase 0 부터」 — 리뷰 round 4 pending 0 · HIGH 0 · MEDIUM 0, 사용자 결정 1 · 2 · 3 · 4 · 6 · 7 권고안 확정). G0 기록 = [breakdown §7](design/304-app-frame-layout-presets-breakdown.md) — 번들 기준선 (Builder 1,772,219 · Preview 199,484 B gzip) · 원본 id · 코드 재대조 · 안쪽 슬롯 probe 3 (RED 1 = 안쪽 슬롯 경로).
+Accepted — 2026-12-09 · Phase 0 ~ 2 닫힘 (Phase 1 = preset 모델 · 서명 판정 · `SideNavPanel/End` 원본, Phase 2 = 컨테이너 단위 적용 · 안쪽 `main` → `section` — breakdown §7) (사용자 `/execute-adr 304` + 「phase 0 부터」 — 리뷰 round 4 pending 0 · HIGH 0 · MEDIUM 0, 사용자 결정 1 · 2 · 3 · 4 · 6 · 7 권고안 확정). G0 기록 = [breakdown §7](design/304-app-frame-layout-presets-breakdown.md) — 번들 기준선 (Builder 1,772,219 · Preview 199,484 B gzip) · 원본 id · 코드 재대조 · 안쪽 슬롯 probe 3 (RED 1 = 안쪽 슬롯 경로).
 
 - 사용자 요청: `/create-adr` (2026-11-08) — 같은 날 대화 「다음 spectrum hub 설계는 App frame.」 (Hub app-frame 지침 5 URL) → 「App frame을 Navigator 에 적용 하려고 한다 분석해- Layouts프러퍼티의 preset 도 조합으로 사용하려한다.」 → 분석 (대응표 · 빈 자리 4 · 조합을 막는 구조 2 · 설계 방향 6 · 권고) → 「그렇다면 권고하는 설계방향 으로 /design 으로 만들어서 보여줘.」 → 설계 캔버스 6 보드 (https://claude.ai/artifact/BnjaJ5FpE82hMnmofWtEyY — 비공개 아티팩트, 저장소 밖) → `/create-adr 보드의 범위 구분과 사용자 결정 후보 (sidebar-left · dashboard 흡수, 랜드마크 요소 부여 방식, 사이드 폭 기본값) 를 그대로 가져갑니다.`
 - 사용자가 이미 답한 것: **범위** = 보드의 구분 그대로 — ① App frame preset 묶음 (슬롯이 컴포넌트 instance) ② 콘텐츠 영역 preset 의 중첩 적용 ③ tablet 접힘 42 ④ 랜드마크. **범위 밖** = mobile overlay (hamburger → Sheet 안 같은 SideNav — 상호작용 ADR) · Hub 의 린트성 지침 (CTA 1 · 내비 한 곳 · 라벨 길이). 보드가 사용자 결정 후보로 둔 세 가지 (sidebar-left · dashboard · holy-grail 의 흡수 여부 · 랜드마크 요소 부여 방식 · 사이드 폭 기본값) 는 아래 「사용자 결정」 으로 옮겼다 — 본문이 정하지 않는다.
