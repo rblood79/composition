@@ -4126,6 +4126,8 @@ const formattedMessages: Record<
     `${String(args?.total ?? 0)}행 중 ${String(args?.count ?? 0)}행이 ${String(args?.type ?? "")} 값이 아닙니다.`,
   "datatable.fieldAdded": (args) =>
     `필드 "${String(args?.key ?? "")}" 를 추가했습니다.`,
+  "sideNavNotice.tabletFolds": () =>
+    "App frame 의 nav 슬롯이라 Tablet 폭에서 접힙니다. 접힘 값을 지정하면 그 값이 우선합니다.",
   "chartNotice.keyDuplicate": () =>
     "key 값이 같은 행이 있습니다 — 같이 선택됩니다. 값이 겹치지 않는 Key 열을 고르세요.",
   "chartNotice.keyNone": () =>

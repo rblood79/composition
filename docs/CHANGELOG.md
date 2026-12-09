@@ -7,6 +7,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [App frame layout preset] - 2026-12-09
+
+### Added
+
+- Layouts 탭의 preset 에 「App frame」 묶음 3 개 (header · app-shell · app-shell + end 섹션) — 슬롯이 Nav · SideNavPanel instance 로 서고 사이드 폭 200.
+- layout 안 콘텐츠 영역 (슬롯) 을 골라 그 안에 preset 을 다시 적용할 수 있다 — 슬롯 안에는 콘텐츠용 preset 5 개만 나오고, 이미 `main` 이 있으면 안쪽 `main` 은 `section` 이 된다. 페이지 내용은 가장 안쪽 슬롯에 채워진다.
+- App frame 의 `nav` 슬롯 SideNavPanel 은 Tablet 폭 (768 이상 1280 미만) 에서 접히고 (42) 옆 영역이 따라 넓어진다. 접기 버튼이나 직접 지정한 접힘 값이 우선하며 Properties 에 안내가 뜬다. mobile 에서는 숨는다.
+  - 위치: `catalogRuntime/layoutPreset.ts` · `packages/shared/src/catalog/runtime/sideNav.ts` · ADR-304
+
 ## [Layouts 탭의 layout 선택] - 2026-12-09
 
 ### Changed

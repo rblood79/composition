@@ -4137,6 +4137,8 @@ const formattedMessages: Record<
   "datatable.fieldTypeChangeInvalid": (args) =>
     `${String(args?.count ?? 0)} of ${String(args?.total ?? 0)} rows are not valid ${String(args?.type ?? "")}.`,
   "datatable.fieldAdded": (args) => `Added field "${String(args?.key ?? "")}".`,
+  "sideNavNotice.tabletFolds": () =>
+    "The breakpoint folds this panel at Tablet — it is the App frame\u2019s nav slot. Set Collapsed to override.",
   "chartNotice.keyDuplicate": () =>
     "Rows share a key value — they are selected together. Pick a Key column whose values are unique.",
   "chartNotice.keyNone": () =>

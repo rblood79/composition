@@ -91,6 +91,7 @@ import { ItemsSourceContext } from "../generic/itemsSource";
 import { useChartPropertyExtras } from "../useChartPropertyExtras";
 import {
   CatalogChartAuthoringNotices,
+  CatalogSideNavBreakpointNotice,
   CatalogTableSearchNotice,
 } from "./CatalogAuthoringNotices";
 
@@ -665,6 +666,11 @@ const CatalogFields = memo(function CatalogFields({
           contract.type === "Table" ? (
             <CatalogTableSearchNotice
               key={`search:${elementId}`}
+              identity={elementId}
+            />
+          ) : contract.type === "SideNavPanel" ? (
+            <CatalogSideNavBreakpointNotice
+              key={`sidenav:${elementId}`}
               identity={elementId}
             />
           ) : null,

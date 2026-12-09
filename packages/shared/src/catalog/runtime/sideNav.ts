@@ -46,6 +46,26 @@ export function catalogSideNavPanelOf(
   return undefined;
 }
 
+/**
+ * ADR-304 Decision 4 — the tablet collapse of an App frame's `nav` slot: a SideNavPanel that is the
+ * layout's `nav` slot and has no authored `isCollapsed` · `defaultCollapsed` folds while the active
+ * breakpoint is tablet. One reading for the Canvas (session breakpoint) and the Preview · Publish
+ * (the viewport's breakpoint reaches the root the same way); the record's `isCollapsed` carries it, so
+ * every consumer of `catalogSideNavPanelCollapsed` follows. Mobile hides the slot (`display: none`).
+ */
+export function catalogSideNavBreakpointCollapsed(
+  props: Readonly<Record<string, unknown>>,
+  slotName: string | undefined,
+  breakpoint: string,
+): boolean {
+  return (
+    breakpoint === "tablet" &&
+    slotName === "nav" &&
+    props.isCollapsed === undefined &&
+    props.defaultCollapsed === undefined
+  );
+}
+
 /** A panel's collapse: `isCollapsed`, `defaultCollapsed` while that is unset (S2 controlled state). */
 export function catalogSideNavPanelCollapsed(
   panel: CatalogConsumerNode,

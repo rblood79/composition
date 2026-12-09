@@ -318,6 +318,7 @@ import {
   catalogEmptyDropSpot,
 } from "./elementless";
 import {
+  catalogSideNavBreakpointCollapsed,
   catalogSideNavChevronGlyphItem,
   catalogSideNavCurrentWeight,
   catalogSideNavPartLayout,
@@ -7739,6 +7740,34 @@ export class CatalogCompositionRoot {
     const definition = this.runtime.graph.getDefinition(
       target.definitionId as DefinitionId,
     );
+    const record = this.consumerRecordOf(
+      id,
+      parentId,
+      children,
+      top,
+      layers,
+      target,
+      definition,
+    );
+    // (ADR-304 Decision 4 — the App frame's `nav` panel folds at tablet: one place, every reader.)
+    return this.typeOf(record) === "SideNavPanel" &&
+      catalogSideNavBreakpointCollapsed(
+        record.props,
+        record.slot?.name,
+        this.breakpoint,
+      )
+      ? { ...record, props: { ...record.props, isCollapsed: true } }
+      : record;
+  }
+  private consumerRecordOf(
+    id: string,
+    parentId: string,
+    children: readonly string[],
+    top: ResolvedCatalogNode,
+    layers: readonly ResolvedCatalogNode[],
+    target: ResolvedCatalogNode,
+    definition: ReturnType<CatalogRuntime["graph"]["getDefinition"]>,
+  ): CatalogConsumerNode {
     return {
       id,
       sourceId: top.sourceId,

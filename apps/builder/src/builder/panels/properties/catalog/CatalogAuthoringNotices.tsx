@@ -5,6 +5,7 @@
  * (`CatalogTableWholeRowsNotice`).
  */
 import { useI18n } from "../../../../i18n";
+import { catalogSideNavBreakpointCollapsed } from "../../../../../../../packages/shared/src/catalog/runtime/sideNav";
 import { VIEW_LOCAL_LOAD_CAP } from "../../../../../../../packages/shared/src/collections/view/loadCap";
 import {
   chartAuthoringNotices,
@@ -82,6 +83,42 @@ export function CatalogTableSearchNotice({ identity }: { identity: string }) {
       data-table-search-notice={blockers.join(" ")}
     >
       {t("dataView.tableSearchOwn", { columns: blockers.join(", ") })}
+    </p>
+  );
+}
+
+/**
+ * ADR-304 Decision 4 — an App frame's `nav` panel folds at tablet by the breakpoint, not by a written
+ * `isCollapsed`, so that field stays empty while the Canvas shows it folded: one status line says so.
+ */
+export function CatalogSideNavBreakpointNotice({
+  identity,
+}: {
+  identity: string;
+}) {
+  const { t } = useI18n();
+  const workspace = useCatalogWorkspace();
+  const folds = useCatalogStepReading(workspace, () => {
+    const record = workspace.root.canvasInputs.get(identity);
+    const entry = record
+      ? workspace.runtime.graph.getEntry(record.sourceId as never)
+      : undefined;
+    const props =
+      entry?.kind === "node" ? (entry.props as Record<string, unknown>) : {};
+    return catalogSideNavBreakpointCollapsed(
+      props,
+      record?.slot?.name,
+      "tablet",
+    );
+  });
+  if (!folds) return null;
+  return (
+    <p
+      className="datatable-api-hint"
+      role="status"
+      data-sidenav-breakpoint-notice
+    >
+      {t("sideNavNotice.tabletFolds")}
     </p>
   );
 }

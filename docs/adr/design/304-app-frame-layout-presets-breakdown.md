@@ -217,3 +217,11 @@ export interface LayoutPreset {
 - **테스트** (`adr304Phase2.test.ts` 7): layoutContainerOf 3 분류 · 안쪽 두 번째 replace · frame scope 거부 · R6 변환 (이름 · elementType · 적용 표시) · div 슬롯만 있는 layout 은 변환 없음 · R1 안쪽 경로 + 페이지 속성 경로 이름 · R2 해제 순서. **원복 RED 3종** (각각 1 건 실패, 파일 바이트 복원 확인): 바깥에서 멈추는 선택 (R1) · 정렬 제거 (R2) · 변환 끔 (R6).
 - **실제 Builder 확인** (dev 5173): Layouts 탭에서 루트 선택 → 격자가 App frame 포함 전체 (10 + 3), 슬롯 노드 `main` 선택 → Basic 3 · Navigation 1 (Right Sidebar) · Dashboard 1 (Widget Panel) 만. 그 슬롯에 Right Sidebar 를 적용하면 안쪽 슬롯이 `section` (elementType `section`) · `aside` 이고 적용 표시가 Right Sidebar.
 - **미룬 것**: 썸네일의 `instanceOf` 영역 표시 (띠 · 아이콘 열) · `presetStyle.ts` 주석의 「컨테이너 축 / item 축」 표현 — UI 격자 마감 Phase 4 와 함께 (동작에 영향 없음).
+
+**Phase 3 (2026-12-09) — 좁은 폭 접힘 · G2 기록**
+
+- **들어간 것**: shared `catalogSideNavBreakpointCollapsed(props, slotName, breakpoint)` (`runtime/sideNav.ts`) — tablet · 슬롯 이름 `nav` · 작성한 `isCollapsed` · `defaultCollapsed` 없음. root 의 `consumerRecord` 가 SideNavPanel record 한 곳에서 `props.isCollapsed: true` 로 싣는다 (`consumerRecordOf` 로 분리) — Canvas · DOM · 접힘 폭 · 항목 닫힘 · 라벨이 모두 `catalogSideNavPanelCollapsed` 하나를 읽으므로 consumer 별 분기가 없다. breakpoint 는 root 의 `breakpoint` 하나 — Canvas 는 세션 breakpoint, Preview · Publish 는 `CATALOG_VIEW` (Publish 는 `innerWidth` 로 ≥ 1280 · ≥ 768 · 그 아래) 가 같은 값을 보낸다. 새 `matchMedia` 는 필요 없었다. Properties: SideNavPanel 의 State 끝에 「Tablet 폭에서 접힘」 안내 한 줄 (`CatalogSideNavBreakpointNotice` · `sideNavNotice.tabletFolds`) — 작성 값이 없을 때만.
+- **mobile**: Phase 1 의 `nav` 슬롯 mobile `display: none` 그대로 — 트랙이 패널을 따라 0.
+- **테스트** (`adr304Phase3.test.ts` 4): 판정 조합 · app-shell 의 nav 패널이 tablet 에서 Canvas · DOM record 모두 접힘 (desktop 복귀 시 펼침) · 작성 `isCollapsed: false` 우선 · app-header (nav 슬롯 없음) 는 접지 않음. **원복 RED**: tablet 가지를 끄면 2 건 실패 (바이트 복원 확인).
+- **실제 확인** (dev 5173 · Builder Canvas 와 Publish 탭, app-shell 페이지): Canvas 1920 / 768 / 390 — 패널 폭 200 / 42 / 0 · main 시작 x 200 / 42 / 0 · main 폭 1720 / 726 / 390. Publish (같은 viewport) — 1920: 패널 200 · main x 200 · 폭 1720 / 768: 패널 42 (`data-side-panel-collapsed`) · main x 42 · 폭 726 / mobile (창 최소 500): 패널 없음 · main x 0 · 랜드마크 `nav` 1 · `main` 1. 접기 버튼 (runtime) 이 768 의 tablet 판정을 이기고 (펼침 → main x 200) 다시 누르면 42 로 돌아오며 트랙이 따라온다.
+- **알려진 사실**: Publish 창은 브라우저 최소 폭 500 이라 390 은 Canvas 로만 잰다. 안쪽 `main` · G2 의 `main` 요소 수 · 번들 Δ 는 Phase 4.
