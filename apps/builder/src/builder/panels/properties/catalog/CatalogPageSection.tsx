@@ -182,7 +182,77 @@ export const CatalogPageSection = memo(function CatalogPageSection({
 
   return (
     <>
-      <PropertySection title="Layout">
+      <PropertySection title="Page">
+        {/* The 28 action column: "Generate from Title" (the old Slug row's action). */}
+        <div className="fieldset-row page-slug-input" data-wide="true">
+          <PropertyInput
+            label="Route"
+            value={page.route}
+            onChange={changeRoute}
+            placeholder={isHome ? "/" : catalogGeneratedRoute(pages, pageId)}
+            description="URL path of this page"
+            disabled={routeFixed}
+          />
+          {!isHome && (
+            <div className="fieldset-actions actions-slug">
+              <SwatchIconButton
+                aria-label="Generate from title"
+                onPress={() =>
+                  changeRoute(catalogGeneratedRoute(pages, pageId))
+                }
+              >
+                <WandSparkles aria-hidden="true" size={iconProps.size} />
+              </SwatchIconButton>
+            </div>
+          )}
+        </div>
+        {routeError && (
+          <div className="page-slug-error" role="alert">
+            <CircleAlert size={iconSmall.size} />
+            <span>{routeError}</span>
+          </div>
+        )}
+        {(!isHome || page.parentId !== undefined) && (
+          <div className="fieldset-row" data-wide="true">
+            <PropertySelect
+              label="Parent Page"
+              value={page.parentId ?? ""}
+              onChange={changeParent}
+              options={parentOptions}
+              description={
+                parent
+                  ? `Child of "${parent.name}"`
+                  : "This page is at root level"
+              }
+            />
+          </div>
+        )}
+        {routeOutOfLine && (
+          <>
+            <div className="fieldset-row" data-wide="true">
+              <fieldset className="properties-aria page-resolved-url">
+                <legend className="fieldset-legend">
+                  {translateKey(t, "properties.resolvedUrl", "Resolved URL")}
+                </legend>
+                <div className="react-aria-control react-aria-Group">
+                  <code className="page-resolved-url-value">
+                    {resolvedRoute}
+                  </code>
+                </div>
+              </fieldset>
+            </div>
+            <RACButton className="control-button" onPress={followRoute}>
+              <RefreshCw aria-hidden="true" size={iconEditProps.size} />
+              <span>
+                {translateKey(
+                  t,
+                  "properties.updateRoute",
+                  "Update route (incl. children)",
+                )}
+              </span>
+            </RACButton>
+          </>
+        )}
         {/* The 28 action column: the applied layout opens for editing ("No Layout" removes it). */}
         <div className="fieldset-row" data-wide="true">
           <PropertySelect
@@ -233,78 +303,6 @@ export const CatalogPageSection = memo(function CatalogPageSection({
               label: slot.name,
             }))}
           />
-        )}
-      </PropertySection>
-      <PropertySection title="Nested Routes">
-        {(!isHome || page.parentId !== undefined) && (
-          <div className="fieldset-row" data-wide="true">
-            <PropertySelect
-              label="Parent Page"
-              value={page.parentId ?? ""}
-              onChange={changeParent}
-              options={parentOptions}
-              description={
-                parent
-                  ? `Child of "${parent.name}"`
-                  : "This page is at root level"
-              }
-            />
-          </div>
-        )}
-        {/* The 28 action column: "Generate from Title" (the old Slug row's action). */}
-        <div className="fieldset-row page-slug-input" data-wide="true">
-          <PropertyInput
-            label="Route"
-            value={page.route}
-            onChange={changeRoute}
-            placeholder={isHome ? "/" : catalogGeneratedRoute(pages, pageId)}
-            description="URL path of this page"
-            disabled={routeFixed}
-          />
-          {!isHome && (
-            <div className="fieldset-actions actions-slug">
-              <SwatchIconButton
-                aria-label="Generate from title"
-                onPress={() =>
-                  changeRoute(catalogGeneratedRoute(pages, pageId))
-                }
-              >
-                <WandSparkles aria-hidden="true" size={iconProps.size} />
-              </SwatchIconButton>
-            </div>
-          )}
-        </div>
-        {routeOutOfLine && (
-          <>
-            <div className="fieldset-row" data-wide="true">
-              <fieldset className="properties-aria page-resolved-url">
-                <legend className="fieldset-legend">
-                  {translateKey(t, "properties.resolvedUrl", "Resolved URL")}
-                </legend>
-                <div className="react-aria-control react-aria-Group">
-                  <code className="page-resolved-url-value">
-                    {resolvedRoute}
-                  </code>
-                </div>
-              </fieldset>
-            </div>
-            <RACButton className="control-button" onPress={followRoute}>
-              <RefreshCw aria-hidden="true" size={iconEditProps.size} />
-              <span>
-                {translateKey(
-                  t,
-                  "properties.updateRoute",
-                  "Update route (incl. children)",
-                )}
-              </span>
-            </RACButton>
-          </>
-        )}
-        {routeError && (
-          <div className="page-slug-error" role="alert">
-            <CircleAlert size={iconSmall.size} />
-            <span>{routeError}</span>
-          </div>
         )}
       </PropertySection>
       <Suspense fallback={null}>

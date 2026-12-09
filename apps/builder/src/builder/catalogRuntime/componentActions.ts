@@ -11,6 +11,7 @@ import {
 import type { CatalogCommand } from "../../../../../packages/shared/src/catalog/commands/compose";
 import type { NewId } from "../../../../../packages/shared/src/catalog/commands/materialize";
 import { templateDefinitionId } from "../../../../../packages/shared/src/catalog/commands/context";
+import { isBodyNode } from "../../../../../packages/shared/src/domain/predicates";
 import type {
   CatalogReader,
   EditTarget,
@@ -140,7 +141,10 @@ export function catalogComponentState(
     }
     if (definitionView) {
       const viewed = graph.getEntry(definitionView);
-      if (viewed?.kind === "definition" && viewed.templateRootId === target.id) {
+      if (
+        viewed?.kind === "definition" &&
+        viewed.templateRootId === target.id
+      ) {
         const originOf = componentRef(graph, definitionView);
         return originOf ? { originOf } : {};
       }
@@ -151,6 +155,12 @@ export function catalogComponentState(
   const definitionId = templateRowDefinitionId(graph, target);
   const instanceOf = definitionId && componentRef(graph, definitionId);
   return instanceOf ? { instanceOf } : {};
+}
+
+/** A page's or layout's body: it cannot become a component. */
+export function catalogIsBody(graph: CatalogReader, id: NodeId): boolean {
+  const node = graph.getEntry(id);
+  return node?.kind === "node" && isBodyNode(graph, node);
 }
 
 /**
@@ -175,9 +185,13 @@ export function catalogComponentRole(
     if (definitionView) {
       const viewed = graph.getEntry(definitionView);
       if (viewed?.kind === "definition" && viewed.templateRootId === target.id)
-        return componentDefinition(graph, definitionView) ? "origin" : undefined;
+        return componentDefinition(graph, definitionView)
+          ? "origin"
+          : undefined;
     }
-    return componentDefinition(graph, node.definitionId) ? "instance" : undefined;
+    return componentDefinition(graph, node.definitionId)
+      ? "instance"
+      : undefined;
   }
   const definitionId = templateRowDefinitionId(graph, target);
   return definitionId && componentDefinition(graph, definitionId)

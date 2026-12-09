@@ -12,6 +12,8 @@ import {
   createLayout,
   createPage,
   insertNodes,
+  moveNodes,
+  removeTargets,
 } from "../../../../../../packages/shared/src/catalog/commands";
 import {
   catalogIsHomePage,
@@ -25,7 +27,7 @@ import {
   catalogRouteFollowEdit,
   catalogSettingsPage,
 } from "../pageSettings";
-import { catalogComponentCommands } from "../componentActions";
+import { catalogComponentCommands, catalogIsBody } from "../componentActions";
 import { newCatalogProjectDocument } from "../project";
 import { catalogVariableOwner } from "../stateVariables";
 import { CatalogStorage } from "../storage";
@@ -268,6 +270,17 @@ describe("ADR-248 Phase 4e-4 page section", () => {
     expect(catalogSettingsPage(graph, instance as NodeId)).toBe(HOME);
     expect(catalogSettingsPage(graph, BODY)).toBe(HOME);
     expect(catalogVariableOwner(graph, BODY)).toBe(HOME);
+    // The layout instance is the page's body too — never a component.
+    expect(catalogIsBody(graph, instance as NodeId)).toBe(true);
+    expect(() =>
+      workspace.execute(
+        catalogComponentCommands.create(
+          instance as NodeId,
+          "X",
+          workspace.newId,
+        ),
+      ),
+    ).toThrow(expect.objectContaining({ code: "BODY_FIXED" }));
 
     workspace.execute(
       catalogPageCommands.layout(HOME, undefined, workspace.newId),
@@ -279,8 +292,18 @@ describe("ADR-248 Phase 4e-4 page section", () => {
     // A page root that is an ordinary component instance is not a layout.
     workspace.undo();
     workspace.execute(
-      catalogComponentCommands.create(BODY, "Frame", workspace.newId),
+      catalogComponentCommands.create(id("hero"), "Hero", workspace.newId),
     );
+    const [hero] = (graph.getEntry(BODY) as NodeEntry).children;
+    workspace.execute(
+      moveNodes({
+        ids: [hero as NodeId],
+        parent: { kind: "page", id: HOME },
+        index: 0,
+        newId: workspace.newId,
+      }),
+    );
+    workspace.execute(removeTargets({ targets: [{ kind: "node", id: BODY }] }));
     expect((graph.getEntry(HOME) as PageEntry).children).toHaveLength(1);
     expect(catalogPageLayoutId(graph, HOME)).toBe(undefined);
   });

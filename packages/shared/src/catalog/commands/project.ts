@@ -26,6 +26,7 @@ import type {
 } from "../document/types";
 import type { CatalogCommand } from "./compose";
 import { CommandDraft, definitionTypeName, fail, sameAddress } from "./context";
+import { BODY_DEFINITION } from "../../domain/predicates";
 import type { NewId } from "./materialize";
 import { removeWithReferrers, subtree } from "./structure";
 
@@ -425,7 +426,6 @@ export const createLayout =
   };
 
 /** The library body: a page's one root, and the root of a layout made in the Builder. */
-const BODY_DEFINITION = "lib:definition:type-body";
 
 /** The layout instance a page body is, if any (page children = one layout instance). */
 function pageLayoutInstance(

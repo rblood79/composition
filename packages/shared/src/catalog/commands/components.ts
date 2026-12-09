@@ -35,6 +35,7 @@ import {
   setChildList,
   topLevel,
 } from "./context";
+import { isBodyNode } from "../../domain/predicates";
 import { detachInto, type NewId } from "./materialize";
 import { pruneComponentPropertyTargets } from "./properties";
 import {
@@ -382,35 +383,35 @@ function rewriteTargetsIntoComponent(
       const retarget = (
         target: CatalogCapabilityTarget,
       ): CatalogCapabilityTarget | undefined => {
-      let next: CatalogCapabilityTarget | undefined;
-      if ("nodeId" in target && inside.has(target.nodeId)) {
-        const templatePath = pathTo(target.nodeId);
-        next = ruleInside
-          ? { local: { instances: [], templatePath } }
-          : outer
-            ? { local: { instances: [instanceId], templatePath } }
-            : { address: { instances: [instanceId], templatePath } };
-      } else if ("address" in target || "local" in target) {
-        const steps = "address" in target ? target.address : target.local;
-        const at = steps.instances.findIndex((id) => inside.has(id));
-        if (at < 0 || steps.templatePath.includes(rootId)) return undefined;
-        const instances = ruleInside
-          ? steps.instances.slice(at)
-          : [
-              ...steps.instances.slice(0, at),
-              instanceId,
-              ...steps.instances.slice(at),
-            ];
-        const moved = {
-          instances: instances as TemplateId[],
-          templatePath: steps.templatePath,
-        };
-        next =
-          "address" in target && !ruleInside
-            ? { address: moved as InstanceAddress }
-            : { local: moved };
-      }
-      return next;
+        let next: CatalogCapabilityTarget | undefined;
+        if ("nodeId" in target && inside.has(target.nodeId)) {
+          const templatePath = pathTo(target.nodeId);
+          next = ruleInside
+            ? { local: { instances: [], templatePath } }
+            : outer
+              ? { local: { instances: [instanceId], templatePath } }
+              : { address: { instances: [instanceId], templatePath } };
+        } else if ("address" in target || "local" in target) {
+          const steps = "address" in target ? target.address : target.local;
+          const at = steps.instances.findIndex((id) => inside.has(id));
+          if (at < 0 || steps.templatePath.includes(rootId)) return undefined;
+          const instances = ruleInside
+            ? steps.instances.slice(at)
+            : [
+                ...steps.instances.slice(0, at),
+                instanceId,
+                ...steps.instances.slice(at),
+              ];
+          const moved = {
+            instances: instances as TemplateId[],
+            templatePath: steps.templatePath,
+          };
+          next =
+            "address" in target && !ruleInside
+              ? { address: moved as InstanceAddress }
+              : { local: moved };
+        }
+        return next;
       };
       // (ADR-284: every capability Do of the rule.)
       const actions = mapCatalogActionsDeep(entry.actions, (action) => {
@@ -459,6 +460,7 @@ export const createComponent =
   (reader) => {
     const draft = new CommandDraft(reader);
     const node = draft.node(input.id);
+    if (isBodyNode(draft.reader, node)) fail("BODY_FIXED", input.id);
     // An owned node in a place an instance can stand (not a template root or a replacement).
     const { parent, index } = locate(draft, input.id);
     const name = input.name.trim() || fail("NAME_REQUIRED", input.id);

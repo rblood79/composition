@@ -54,6 +54,7 @@ import {
 } from "../../../catalogRuntime/singleSelection";
 
 import { composeCommands } from "../../../../../../../packages/shared/src/catalog/commands";
+import { catalogIsBody } from "../../../catalogRuntime/componentActions";
 
 import {
   useCatalogEditContract,
@@ -220,22 +221,26 @@ export function CatalogPropertiesBody({
         {/* 사용자 결정 2026-11-12 「Property 탭 섹션 병합」: Component → (page · body layout) →
             Content → Value → Collection → Series → Behavior → Locale (`CatalogFields`) → State. The
             old fixed sections stand inside those as groups. */}
-        <CatalogComponentSection
-          key={`component:${targetKey(first.target)}`}
-          target={first.target}
-        >
-          {/* ADR-261 Decision 4: a user component's properties, on a node of its origin (only a
-              project that has components mounts it — no graph walk per selection otherwise). */}
-          {first.target.kind === "node" &&
-            !originSample &&
-            catalogHasProjectComponents(graph) && (
-              <CatalogComponentPropertiesSection
-                key={`properties:${first.target.id}`}
-                nodeId={first.target.id}
-                identity={first.identity}
-              />
-            )}
-        </CatalogComponentSection>
+        {!(
+          first.target.kind === "node" && catalogIsBody(graph, first.target.id)
+        ) && (
+          <CatalogComponentSection
+            key={`component:${targetKey(first.target)}`}
+            target={first.target}
+          >
+            {/* ADR-261 Decision 4: a user component's properties, on a node of its origin (only a
+                project that has components mounts it — no graph walk per selection otherwise). */}
+            {first.target.kind === "node" &&
+              !originSample &&
+              catalogHasProjectComponents(graph) && (
+                <CatalogComponentPropertiesSection
+                  key={`properties:${first.target.id}`}
+                  nodeId={first.target.id}
+                  identity={first.identity}
+                />
+              )}
+          </CatalogComponentSection>
+        )}
         {settingsPage && (
           <CatalogPageSection
             key={`page:${settingsPage}`}

@@ -46,6 +46,7 @@ import {
 import {
   catalogComponentCommands,
   catalogComponentState,
+  catalogIsBody,
 } from "./componentActions";
 import {
   confirmCatalogDetach,
@@ -347,13 +348,18 @@ export function catalogCanvasMenuItems(
       if (process.env.NODE_ENV === "development") docCounters.menuDryRuns += 1;
       inside(host.graph);
     } catch (error) {
-      if (process.env.NODE_ENV === "development")
-        docCounters.menuRefusals += 1;
+      if (process.env.NODE_ENV === "development") docCounters.menuRefusals += 1;
       refusedInside = error;
     }
   if (inside && refusedInside === undefined)
     items.push(
-      ...action("paste", "contextMenu.paste", inside, "paste", ACTION_ICONS.paste),
+      ...action(
+        "paste",
+        "contextMenu.paste",
+        inside,
+        "paste",
+        ACTION_ICONS.paste,
+      ),
     );
   else if (parent && into) {
     const at = parent.children.indexOf(last.id) + 1;
@@ -416,7 +422,8 @@ export function catalogCanvasMenuItems(
     const shared = (itemId: string, command: CatalogCommand) => {
       if (column) return allowed(itemId, command);
       if (!verdict) {
-        if (process.env.NODE_ENV === "development") docCounters.menuDryRuns += 1;
+        if (process.env.NODE_ENV === "development")
+          docCounters.menuDryRuns += 1;
         try {
           command(host.graph);
           verdict = { allowed: true };
@@ -437,7 +444,16 @@ export function catalogCanvasMenuItems(
     ): ContextMenuItem[] => {
       const command = reorder(to);
       return shared(itemId, command)
-        ? action(itemId, labelKey, command, shortcutId, undefined, false, undefined, true)
+        ? action(
+            itemId,
+            labelKey,
+            command,
+            shortcutId,
+            undefined,
+            false,
+            undefined,
+            true,
+          )
         : [];
     };
     const order: ContextMenuItem[] = [];
@@ -552,8 +568,7 @@ export function catalogCanvasMenuItems(
                 ?.definitionId
             : (
                 host.graph.getEntry(templateId) as
-                  | { definitionId?: DefinitionId }
-                  | undefined
+                  { definitionId?: DefinitionId } | undefined
               )?.definitionId,
       );
     if (
@@ -576,7 +591,13 @@ export function catalogCanvasMenuItems(
     surface === "action-bar"
       ? []
       : catalogMoveToSlotItems(host.graph, ids, host.newId).flatMap((slot) =>
-          action(`move-to-slot:${slot.path}`, slot.name, slot.command, undefined, undefined),
+          action(
+            `move-to-slot:${slot.path}`,
+            slot.name,
+            slot.command,
+            undefined,
+            undefined,
+          ),
         );
   if (slots.length)
     structure.push({
@@ -726,7 +747,7 @@ export function catalogCanvasMenuItems(
           ),
       ),
     );
-  else if (single && !ownOrigin) {
+  else if (single && !ownOrigin && !catalogIsBody(host.graph, ids[0]!)) {
     const node = host.graph.getEntry(ids[0]);
     const name =
       (node?.kind === "node" &&

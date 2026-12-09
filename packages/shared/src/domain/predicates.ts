@@ -18,3 +18,22 @@ export function isBodyType(type: string | null | undefined): boolean {
     type.toLowerCase() === "body"
   );
 }
+
+/** The library body: a page's one root, and the root of a layout made in the Builder. */
+export const BODY_DEFINITION = "lib:definition:type-body";
+
+/**
+ * A catalog node that is a body: the body frame itself, or the layout instance a layout makes of
+ * a page's body.
+ */
+export function isBodyNode(
+  reader: { getEntry(id: string): { kind: string } | undefined },
+  node: { definitionId: string },
+): boolean {
+  if (node.definitionId === BODY_DEFINITION) return true;
+  const definition = reader.getEntry(node.definitionId);
+  return (
+    definition?.kind === "definition" &&
+    (definition as { usage?: string }).usage === "layout"
+  );
+}

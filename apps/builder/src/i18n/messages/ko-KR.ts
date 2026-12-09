@@ -3426,7 +3426,6 @@ const semanticLabels: Record<string, string> = {
   "properties.reset": "초기화",
   "styles.layout.spacing": "간격",
   "properties.component": "컴포넌트",
-  "properties.nestedRoutes": "중첩 라우트",
   "properties.parentPage": "상위 페이지",
   "properties.slug": "슬러그",
   "properties.generateSlug": "제목에서 슬러그 생성",

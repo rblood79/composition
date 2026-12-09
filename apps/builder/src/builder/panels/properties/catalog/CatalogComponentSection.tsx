@@ -210,6 +210,8 @@ export const CatalogComponentSection = memo(function CatalogComponentSection({
         action: { label: t("errors.undo"), onClick: () => workspace.undo() },
       });
   }, [cleanupTarget, run, t, workspace]);
+  // A position that is no instance (a layout's slot on a page) has nothing to show or to make.
+  if (!component && !nodeId && !children) return null;
   return (
     <PropertySection id="component" title="Component">
       {/* (The name chip and the action strip stand straight in the section content — a

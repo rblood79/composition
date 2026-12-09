@@ -7,11 +7,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
-## [Apply Layout 행의 편집 버튼] - 2026-12-09
+## [page 설정 정리] - 2026-12-09
 
 ### Changed
 
+- Design 패널의 page 설정에서 「Layout」 · 「Nested routes」 section 을 「Page」 하나로 합쳤다 — Route · Parent page 다음에 Apply layout · Content slot.
 - Design 패널 page 의 Apply layout: 「Edit layout」 이 셀렉트 오른쪽 연필 아이콘 버튼 (위에 「Edit」 라벨) 이 됐고 「Remove layout」 버튼은 없어졌다 — layout 해제는 셀렉트에서 「No Layout」 을 고른다.
+
+### Fixed
+
+- **body 를 컴포넌트로 만들 수 있던 것**: page · layout 의 body 를 고르면 Component section 이 없고, 우클릭 메뉴 · 단축키 · AI 명령의 「Create component」 도 body 에서는 동작하지 않는다.
+- **layout 을 적용한 page 의 slot 에 빈 Component section 이 보이던 것** — 보여 줄 것도 만들 것도 없는 위치에는 section 을 두지 않는다.
+  - **Why**: page 의 root 가 body 에서 컴포넌트 instance 로 바뀌었다. page 를 재사용하는 틀은 layout 이다.
+  - 위치: `commands/components.ts` `createComponent` · `catalogRuntime/componentActions.ts` `catalogIsBody`
 
 ## [layout slot 의 HTML 태그] - 2026-12-09
 

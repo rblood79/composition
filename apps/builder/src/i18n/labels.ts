@@ -393,7 +393,6 @@ export const semanticLabelKeys: Record<string, string> = {
   Reset: "properties.reset",
   Spacing: "styles.layout.spacing",
   Component: "properties.component",
-  "Nested Routes": "properties.nestedRoutes",
   "Parent Page": "properties.parentPage",
   Slug: "properties.slug",
   "Generate slug from title": "properties.generateSlug",

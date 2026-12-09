@@ -19,6 +19,8 @@ import { CatalogGraph } from "../../../../../../packages/shared/src/catalog/docu
 import type {
   EntryId,
   NodeEntry,
+  PageEntry,
+  DefinitionEntry,
   NodeId,
   TemplateId,
 } from "../../../../../../packages/shared/src/catalog/document/types";
@@ -34,7 +36,9 @@ import { CatalogPageSection } from "../../panels/properties/catalog/CatalogPageS
 import { CatalogSlotSection } from "../../panels/properties/catalog/CatalogSlotSection";
 import { CatalogStateSection } from "../../panels/properties/catalog/CatalogStateSection";
 import { catalogHtmlIdCommand, catalogUniqueHtmlId } from "../attributes";
+import { catalogCanvasMenuItems } from "../canvasMenu";
 import { catalogComponentCommands } from "../componentActions";
+import { catalogMenuHost } from "../shortcuts";
 import { catalogDefinitionList, catalogNewLayoutCommand } from "../layouts";
 import { catalogEditContract } from "../editContract";
 import { catalogPageCommands } from "../pageSettings";
@@ -484,11 +488,11 @@ describe("ADR-248 Phase 4e-4 Properties sections", () => {
   it("an applied layout is edited from the select row's action; No Layout is the only removal", async () => {
     const { workspace } = await open();
     const pageId = workspace.readModel.pages()[0]!.id;
-    workspace.execute(
-      catalogNewLayoutCommand("Shell", workspace.newId),
-    );
-    const layoutId = catalogDefinitionList(workspace.runtime.graph, "layout")[0]!
-      .id as EntryId<"definition">;
+    workspace.execute(catalogNewLayoutCommand("Shell", workspace.newId));
+    const layoutId = catalogDefinitionList(
+      workspace.runtime.graph,
+      "layout",
+    )[0]!.id as EntryId<"definition">;
     render(
       <I18nProvider>
         <CatalogWorkspaceProvider workspace={workspace}>
@@ -508,11 +512,105 @@ describe("ADR-248 Phase 4e-4 Properties sections", () => {
       edit()!.closest("fieldset")!.querySelector(".fieldset-legend")
         ?.textContent,
     ).toBe("Edit");
-    expect(
-      screen.queryByRole("button", { name: /remove layout/i }),
-    ).toBeNull();
+    expect(screen.queryByRole("button", { name: /remove layout/i })).toBeNull();
     fireEvent.click(edit()!);
     expect(workspace.session.getSnapshot().definitionView).toBe(layoutId);
+  });
+
+  it("a page's address and layout stand in one Page section, address first", async () => {
+    const { workspace } = await open();
+    const pageId = workspace.readModel.pages()[0]!.id;
+    const { container } = render(
+      <I18nProvider>
+        <CatalogWorkspaceProvider workspace={workspace}>
+          <CatalogPageSection pageId={pageId} />
+        </CatalogWorkspaceProvider>
+      </I18nProvider>,
+    );
+    const section = container.querySelector(".section")!;
+    expect(section.querySelector(".section-title")?.textContent).toBe("Page");
+    expect(
+      [...section.querySelectorAll(".fieldset-legend")].map(
+        (legend) => legend.textContent,
+      ),
+    ).toEqual(["Route", "Apply layout"]);
+  });
+
+  it("a layout's slot on a page has no empty Component section", async () => {
+    const { workspace } = await open();
+    const graph = workspace.runtime.graph;
+    const pageId = workspace.readModel.pages()[0]!.id;
+    workspace.execute(catalogNewLayoutCommand("Shell", workspace.newId));
+    const layoutId = catalogDefinitionList(graph, "layout")[0]!
+      .id as EntryId<"definition">;
+    workspace.execute(
+      catalogPageCommands.layout(pageId, layoutId, workspace.newId),
+    );
+    const rootId = (graph.getEntry(pageId) as PageEntry).children[0]!;
+    const layout = graph.getEntry(layoutId) as DefinitionEntry;
+    const template = graph.getEntry(layout.templateRootId!) as NodeEntry;
+    const position = {
+      kind: "descendant" as const,
+      ownerId: rootId,
+      address: {
+        instances: [rootId],
+        templatePath: [template.id, template.children[0]!] as TemplateId[],
+      },
+    };
+    const item = workspace
+      .itemsOfNode(rootId, 1)
+      .map((entry) => ({ ...entry, target: position }));
+    workspace.session.select(item);
+    const { container } = render(
+      <I18nProvider initialLocale="en-US">
+        <CatalogWorkspaceProvider workspace={workspace}>
+          <DataUsageSourceContext.Provider
+            value={createCatalogDataUsageSource(workspace)}
+          >
+            <DesignPanel />
+          </DataUsageSourceContext.Provider>
+        </CatalogWorkspaceProvider>
+      </I18nProvider>,
+    );
+    const titles = [...container.querySelectorAll(".section-title")].map(
+      (title) => title.textContent,
+    );
+    expect(titles.length).toBeGreaterThan(0);
+    expect(titles).not.toContain("Component");
+  });
+
+  it("a body is never a component: no Component section, no menu item, the command refuses", async () => {
+    const { workspace } = await open();
+    const [item] = workspace.itemsOfNode(BODY, 1);
+    workspace.session.select([item!]);
+    const items = catalogCanvasMenuItems(
+      catalogMenuHost(workspace),
+      "canvas-element",
+      item!.identity,
+    ).map((entry) => entry.id);
+    expect(items).not.toContain("toggle-component-origin");
+    expect(() =>
+      workspace.execute(
+        catalogComponentCommands.create(BODY, "X", workspace.newId),
+      ),
+    ).toThrow(expect.objectContaining({ code: "BODY_FIXED" }));
+    const { container } = render(
+      <I18nProvider initialLocale="en-US">
+        <CatalogWorkspaceProvider workspace={workspace}>
+          <DataUsageSourceContext.Provider
+            value={createCatalogDataUsageSource(workspace)}
+          >
+            <DesignPanel />
+          </DataUsageSourceContext.Provider>
+        </CatalogWorkspaceProvider>
+      </I18nProvider>,
+    );
+    await waitFor(() =>
+      expect(
+        container.querySelector(".section .section-title")?.textContent,
+      ).toBe("Page"),
+    );
+    expect(container.querySelector('[data-section-id="component"]')).toBeNull();
   });
 
   it("the page section refuses a malformed route with a message and writes a valid one", async () => {

@@ -3434,7 +3434,6 @@ const semanticLabels: Record<string, string> = {
   "properties.reset": "Reset",
   "styles.layout.spacing": "Spacing",
   "properties.component": "Component",
-  "properties.nestedRoutes": "Nested routes",
   "properties.parentPage": "Parent page",
   "properties.slug": "Slug",
   "properties.generateSlug": "Generate slug from title",
