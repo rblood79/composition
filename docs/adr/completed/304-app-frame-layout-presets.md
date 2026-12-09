@@ -2,15 +2,15 @@
 
 ## Status
 
-Accepted — 2026-12-09 · Phase 0 ~ 3 닫힘 (Phase 1 = preset 모델 · 서명 판정 · `SideNavPanel/End` 원본, Phase 2 = 컨테이너 단위 적용 · 안쪽 `main` → `section`, Phase 3 = tablet 접힘 판정 · Properties 안내 — breakdown §7) (사용자 `/execute-adr 304` + 「phase 0 부터」 — 리뷰 round 4 pending 0 · HIGH 0 · MEDIUM 0, 사용자 결정 1 · 2 · 3 · 4 · 6 · 7 권고안 확정). G0 기록 = [breakdown §7](design/304-app-frame-layout-presets-breakdown.md) — 번들 기준선 (Builder 1,772,219 · Preview 199,484 B gzip) · 원본 id · 코드 재대조 · 안쪽 슬롯 probe 3 (RED 1 = 안쪽 슬롯 경로).
+Implemented — 2026-12-09 · Phase 0 ~ 4 닫힘 (Phase 4 = 안쪽 main 요소 수 · 번들 Δ · live · 판독 수리 — breakdown §7) (Phase 1 = preset 모델 · 서명 판정 · `SideNavPanel/End` 원본, Phase 2 = 컨테이너 단위 적용 · 안쪽 `main` → `section`, Phase 3 = tablet 접힘 판정 · Properties 안내 — breakdown §7) (사용자 `/execute-adr 304` + 「phase 0 부터」 — 리뷰 round 4 pending 0 · HIGH 0 · MEDIUM 0, 사용자 결정 1 · 2 · 3 · 4 · 6 · 7 권고안 확정). G0 기록 = [breakdown §7](../design/304-app-frame-layout-presets-breakdown.md) — 번들 기준선 (Builder 1,772,219 · Preview 199,484 B gzip) · 원본 id · 코드 재대조 · 안쪽 슬롯 probe 3 (RED 1 = 안쪽 슬롯 경로).
 
 - 사용자 요청: `/create-adr` (2026-11-08) — 같은 날 대화 「다음 spectrum hub 설계는 App frame.」 (Hub app-frame 지침 5 URL) → 「App frame을 Navigator 에 적용 하려고 한다 분석해- Layouts프러퍼티의 preset 도 조합으로 사용하려한다.」 → 분석 (대응표 · 빈 자리 4 · 조합을 막는 구조 2 · 설계 방향 6 · 권고) → 「그렇다면 권고하는 설계방향 으로 /design 으로 만들어서 보여줘.」 → 설계 캔버스 6 보드 (https://claude.ai/artifact/BnjaJ5FpE82hMnmofWtEyY — 비공개 아티팩트, 저장소 밖) → `/create-adr 보드의 범위 구분과 사용자 결정 후보 (sidebar-left · dashboard 흡수, 랜드마크 요소 부여 방식, 사이드 폭 기본값) 를 그대로 가져갑니다.`
 - 사용자가 이미 답한 것: **범위** = 보드의 구분 그대로 — ① App frame preset 묶음 (슬롯이 컴포넌트 instance) ② 콘텐츠 영역 preset 의 중첩 적용 ③ tablet 접힘 42 ④ 랜드마크. **범위 밖** = mobile overlay (hamburger → Sheet 안 같은 SideNav — 상호작용 ADR) · Hub 의 린트성 지침 (CTA 1 · 내비 한 곳 · 라벨 길이). 보드가 사용자 결정 후보로 둔 세 가지 (sidebar-left · dashboard · holy-grail 의 흡수 여부 · 랜드마크 요소 부여 방식 · 사이드 폭 기본값) 는 아래 「사용자 결정」 으로 옮겼다 — 본문이 정하지 않는다.
-- 선행 ADR 과의 관계 (응용 — 셋이 base): [ADR-248](completed/248-unified-catalog-document.md) Phase 4e-6-37 의 layout preset (정의 `usage: "layout"` · 슬롯 = 선언한 template 노드 · 한 걸음 적용) 위에 선다. [ADR-300](completed/300-s2-sidenav-family.md) 의 SideNavPanel (`isCollapsed` 42) 과 [ADR-303](completed/303-container-layer-assignment-elevation.md) 의 Nav 배경 `{color.container}` 를 그대로 소비한다. 문서 스키마 · 명령 신설 **0** 을 전제로 설계했다 (아래 Decision 6) — 스키마가 필요해지는 대안은 기각 사유에 적었다.
+- 선행 ADR 과의 관계 (응용 — 셋이 base): [ADR-248](248-unified-catalog-document.md) Phase 4e-6-37 의 layout preset (정의 `usage: "layout"` · 슬롯 = 선언한 template 노드 · 한 걸음 적용) 위에 선다. [ADR-300](300-sidenav-navigation-tree.md) 의 SideNavPanel (`isCollapsed` 42) 과 [ADR-303](303-container-layer-assignment-elevation.md) 의 Nav 배경 `{color.container}` 를 그대로 소비한다. 문서 스키마 · 명령 신설 **0** 을 전제로 설계했다 (아래 Decision 6) — 스키마가 필요해지는 대안은 기각 사유에 적었다.
 - 리뷰 · 착수는 사용자 요청 때 (`/review-adr 304` → `/execute-adr 304`).
-- 리뷰 round 1 (codex, 2026-11-08 — [reviews/304.md](reviews/304.md)): HIGH 2 · MEDIUM 1 → 설계 수리. h1 사이드 열을 고정 폭 트랙에서 `auto` 로 (Decision 1 · 4, R8) · h2 적용 판정 서명에 슬롯 `definitionId` 포함 (Decision 3) · m1 preset 소유 키에서 item 축 분리 (Decision 7, R2). 수리 검증 round 2 는 codex.
+- 리뷰 round 1 (codex, 2026-11-08 — [reviews/304.md](../reviews/304.md)): HIGH 2 · MEDIUM 1 → 설계 수리. h1 사이드 열을 고정 폭 트랙에서 `auto` 로 (Decision 1 · 4, R8) · h2 적용 판정 서명에 슬롯 `definitionId` 포함 (Decision 3) · m1 preset 소유 키에서 item 축 분리 (Decision 7, R2). 수리 검증 round 2 는 codex.
 
-> **2026-12-09 개정 (사용자 「개정해」 — 코드 재대조)**: 11-08 이후 세 가지가 바뀌어 본문을 고쳤다. ① [ADR-316](completed/316-frame-element-type-section-removal.md) (2026-11-24) — frame 의 `elementType` (`div` · `main` · `section` · `header` · `footer` · `nav` · `article` · `aside`) 과 레이아웃 없는 페이지 본문 `main`. ② `3efbabf2b8` (12-09) — preset 슬롯 이름이 HTML 태그 (`header` · `nav` · `main` · `aside` · `section` · `footer`) 이고 각 Frame 슬롯의 `elementType` 이 같은 값, 새 layout 의 기본 슬롯 `main`, 페이지 내용 기본 자리 `main → content → 필수 슬롯 → 첫 슬롯`, 같은 이름 열의 preset (2-Row · Feed) 은 슬롯 `display` 로 가름. ③ `950f031292` (12-09) — preset `replace` 가 옛 슬롯을 지우기 전에 페이지 내용을 같은 이름 슬롯 (없으면 내용 슬롯) 으로 옮긴다 (`moveLayoutContent`). 그 결과: 슬롯 이름 `content` · `sidebar` → `main` · `aside` (App frame 은 `header` · `nav` · `main`) · 랜드마크 type `Main` · `Aside` 신설 불필요 (결정 3) · 적용 판정 서명에 `display` 층 추가 (결정 3) · 안쪽 적용의 `main` 중복 규칙 신설 (결정 3, 사용자 결정 7) · R1 일부 완화 · 번들 상한은 사용자 결정 2026-12-04 로 기록만 (제약 · 결정 5 · G3). 2026-11-08 round 1 · 2 의 승인은 개정 전 본문 기준이라 **개정분은 리뷰 전** 이다. 줄 번호 (`:NNN`) 는 11-08 기준이라 G0 에서 다시 대조한다.
+> **2026-12-09 개정 (사용자 「개정해」 — 코드 재대조)**: 11-08 이후 세 가지가 바뀌어 본문을 고쳤다. ① [ADR-316](316-frame-element-type-section-removal.md) (2026-11-24) — frame 의 `elementType` (`div` · `main` · `section` · `header` · `footer` · `nav` · `article` · `aside`) 과 레이아웃 없는 페이지 본문 `main`. ② `3efbabf2b8` (12-09) — preset 슬롯 이름이 HTML 태그 (`header` · `nav` · `main` · `aside` · `section` · `footer`) 이고 각 Frame 슬롯의 `elementType` 이 같은 값, 새 layout 의 기본 슬롯 `main`, 페이지 내용 기본 자리 `main → content → 필수 슬롯 → 첫 슬롯`, 같은 이름 열의 preset (2-Row · Feed) 은 슬롯 `display` 로 가름. ③ `950f031292` (12-09) — preset `replace` 가 옛 슬롯을 지우기 전에 페이지 내용을 같은 이름 슬롯 (없으면 내용 슬롯) 으로 옮긴다 (`moveLayoutContent`). 그 결과: 슬롯 이름 `content` · `sidebar` → `main` · `aside` (App frame 은 `header` · `nav` · `main`) · 랜드마크 type `Main` · `Aside` 신설 불필요 (결정 3) · 적용 판정 서명에 `display` 층 추가 (결정 3) · 안쪽 적용의 `main` 중복 규칙 신설 (결정 3, 사용자 결정 7) · R1 일부 완화 · 번들 상한은 사용자 결정 2026-12-04 로 기록만 (제약 · 결정 5 · G3). 2026-11-08 round 1 · 2 의 승인은 개정 전 본문 기준이라 **개정분은 리뷰 전** 이다. 줄 번호 (`:NNN`) 는 11-08 기준이라 G0 에서 다시 대조한다.
 
 ## Context
 
@@ -110,7 +110,7 @@ Accepted — 2026-12-09 · Phase 0 ~ 3 닫힘 (Phase 1 = preset 모델 · 서명
 
 기각 사유 — (11-08 안의 type `Main` · `Aside` 신설: Frame 태그 칸과 요소를 정하는 길이 둘이 되고 팔레트 · nesting · 생성 CSS 몫이 는다 — 12-09 개정에서 뺐다.) A: Hub 값이 사용자 손에 남고 조합이 preset 수로 터진다. C: 스키마 신설과 「page body = layout instance」 와 충돌. D: 카드가 곱으로 는다. E: D1 상호작용이 섞이고 사용자가 분리를 정했다. **breakpoint 별 prop 층 (schema)**: 접힘 하나를 위해 contract 를 올리고 모든 prop 에 층 의미를 열게 된다 — 판정 함수 가지 하나로 같은 결과.
 
-> 구현 상세: [304-app-frame-layout-presets-breakdown.md](design/304-app-frame-layout-presets-breakdown.md)
+> 구현 상세: [304-app-frame-layout-presets-breakdown.md](../design/304-app-frame-layout-presets-breakdown.md)
 
 ### 사용자 결정 (7 건 — `/execute-adr` 가 닿을 때 묻는다)
 
@@ -149,7 +149,14 @@ Accepted — 2026-12-09 · Phase 0 ~ 3 닫힘 (Phase 1 = preset 모델 · 서명
 
 ### Live Exercise
 
-(Implemented 승격 시 기재)
+Chrome (dev 5173 · 새 프로젝트, Builder Canvas 와 Publish 탭 — Publish 창 최소 폭 500 이라 390 은 Canvas 로만), 2026-12-09.
+
+- **적용 · 안쪽 적용**: Layouts 탭에서 새 layout → `app-shell` (슬롯 `header` = Nav · `nav` = SideNavPanel · `main`) → `main` 슬롯을 골라 `vertical-2` / `sidebar-right` 적용 → 페이지에 적용. 안쪽 슬롯은 `header` · `section` (· `aside`), 페이지 내용은 가장 안쪽 슬롯에 채워진다.
+- **랜드마크 (Publish 1920)**: `nav` 1 · `main` 1 (안쪽에 `section` · `aside`) · SideNavPanel `role=region`. 페이지 전체 `main` 요소 수 1 (단위 `adr304Phase4.test.ts` 도 같은 수).
+- **좁은 폭 (Canvas · Publish 같은 viewport)**: 1920 — 패널 200 · main 시작 x 200 · 폭 1720 / 768 — 패널 42 (`data-side-panel-collapsed`) · main x 42 · 폭 726 / 390 (Canvas) — 패널 0 · main x 0 · 폭 390. 접기 버튼 (runtime) 이 tablet 판정을 이긴다.
+- **Undo ×2**: UI 로는 확인하지 못했다 (카드 클릭이 인식되지 않아 서명이 변하지 않았다) — 대신 `adr304Phase4.test.ts` 가 app-shell 적용 → `vertical-2` 안쪽 적용 → Undo ×2 가 빈 layout 으로 · Redo ×2 가 다시 쌓인 모양으로 돌아옴을 고정한다.
+- **번들 Δ (HEAD 대조, plain `vite build`)**: Builder initial JS gzip 1,772,219 → 1,773,626 B (+1,407) · Preview 199,484 B (±0) · CSS ±0.
+- **판독 (phase 4 · 1회)**: HIGH 1 — tablet 에서 패널 prop 을 편집하면 증분 rebuild (`planInstances`) 가 접힘을 버렸다 (Canvas · DOM record 모두 `isCollapsed` 사라짐). 수리: 접힘 덮어쓰기를 `withBreakpointFold` 한 곳으로 모아 전체 build 와 증분 rebuild 가 같이 거침. 회귀 `adr304Phase3.test.ts` 「an edit of the panel at tablet keeps the fold」 — 원복 시 RED, 수리 뒤 GREEN. catalogRuntime 전체 4806 통과 · 빌더 type-check PASS. LOW deferred: Properties 안내 판정이 작성 기본 props 를 읽어 breakpoint 층 · instance override 로 쓴 `isCollapsed` 와 다를 수 있음 (재현 안 함) · 썸네일의 `instanceOf` 영역 표시 (띠 · 아이콘 열 — 동작 무관).
 
 ## Consequences
 

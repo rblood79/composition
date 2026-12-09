@@ -44,6 +44,11 @@ const PRESET_OWNED_CONTAINER_KEYS = [
  * base 로 보내고 `clearNonEligibleResponsiveOverrides` 가 지운다 — 정리 대상이 될 수 없다.
  * 나중에 이 키들이 BP 별로 필요해지면 `PRESET_AUTHORED_RESPONSIVE_STYLE_PROPS` 에 추가되고
  * 여기로 자동 유입된다. 두 목록을 따로 손댈 일이 없다.
+ *
+ * 이 집합은 **컨테이너 축** (자식을 배치하는 키) 뿐이다. 부모 안에서 자기 자리를 정하는 **item 축**
+ * (`gridColumnStart` · `gridRowStart` · flex longhand) 은 base 에서도 responsive 층에서도 지우지
+ * 않는다 — 안쪽 컨테이너에 적용할 때 바깥 preset 이 준 tablet · mobile 자리가 남아야 한다
+ * (ADR-304 Decision 7).
  */
 export const PRESET_RESPONSIVE_OWNED_KEYS: ReadonlySet<string> =
   new Set<string>(

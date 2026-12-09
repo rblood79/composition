@@ -123,6 +123,26 @@ describe("ADR-304 Phase 3 — tablet collapse of the nav slot", () => {
     expect(own[0]!.props.isCollapsed).toBe(false);
   });
 
+  it("an edit of the panel at tablet keeps the fold (incremental rebuild path)", async () => {
+    const { workspace, rootId } = await open();
+    const nav = catalogLayoutSlots(workspace.runtime.graph, rootId).find(
+      (slot) => slot.slotName === "nav",
+    )!;
+    workspace.setBreakpoint("tablet");
+    workspace.execute(
+      setFields({
+        targets: [{ kind: "node", id: nav.nodeId }],
+        props: { "aria-label": { kind: "set", value: "Main" } },
+      }),
+    );
+    const after = panels(workspace);
+    expect(after.canvas.every((p) => p.props["aria-label"] === "Main")).toBe(
+      true,
+    );
+    expect(after.canvas.every((p) => p.props.isCollapsed === true)).toBe(true);
+    expect(after.dom.every((p) => p.props.isCollapsed === true)).toBe(true);
+  });
+
   it("a panel that is not the nav slot itself (hand-placed in a Frame) does not fold", async () => {
     const { workspace } = await open("app-header");
     workspace.setBreakpoint("tablet");

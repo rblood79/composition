@@ -1,6 +1,6 @@
 # ADR-304 breakdown — App frame preset 묶음 · 콘텐츠 영역 preset 의 중첩 적용 · 좁은 폭 접힘 · 랜드마크
 
-> 본문: [304-app-frame-layout-presets.md](../304-app-frame-layout-presets.md). 실측 기준 main `6d63f07af` (2026-11-08) · **2026-12-09 개정** — ADR-316 · `3efbabf2b8` (슬롯 이름 = HTML 태그) · `950f031292` (`moveLayoutContent`) 반영, 줄 번호는 11-08 기준이라 G0 에서 재대조. `docs/adr/evidence/` 는 gitignore 라 인벤토리 · 실측의 결론은 이 문서에 둔다.
+> 본문: [304-app-frame-layout-presets.md](../completed/304-app-frame-layout-presets.md). 실측 기준 main `6d63f07af` (2026-11-08) · **2026-12-09 개정** — ADR-316 · `3efbabf2b8` (슬롯 이름 = HTML 태그) · `950f031292` (`moveLayoutContent`) 반영, 줄 번호는 11-08 기준이라 G0 에서 재대조. `docs/adr/evidence/` 는 gitignore 라 인벤토리 · 실측의 결론은 이 문서에 둔다.
 
 ## 1. 선행 관계 · 전제
 
@@ -225,3 +225,11 @@ export interface LayoutPreset {
 - **테스트** (`adr304Phase3.test.ts` 4): 판정 조합 · app-shell 의 nav 패널이 tablet 에서 Canvas · DOM record 모두 접힘 (desktop 복귀 시 펼침) · 작성 `isCollapsed: false` 우선 · app-header (nav 슬롯 없음) 는 접지 않음. **원복 RED**: tablet 가지를 끄면 2 건 실패 (바이트 복원 확인).
 - **실제 확인** (dev 5173 · Builder Canvas 와 Publish 탭, app-shell 페이지): Canvas 1920 / 768 / 390 — 패널 폭 200 / 42 / 0 · main 시작 x 200 / 42 / 0 · main 폭 1720 / 726 / 390. Publish (같은 viewport) — 1920: 패널 200 · main x 200 · 폭 1720 / 768: 패널 42 (`data-side-panel-collapsed`) · main x 42 · 폭 726 / mobile (창 최소 500): 패널 없음 · main x 0 · 랜드마크 `nav` 1 · `main` 1. 접기 버튼 (runtime) 이 768 의 tablet 판정을 이기고 (펼침 → main x 200) 다시 누르면 42 로 돌아오며 트랙이 따라온다.
 - **알려진 사실**: Publish 창은 브라우저 최소 폭 500 이라 390 은 Canvas 로만 잰다. 안쪽 `main` · G2 의 `main` 요소 수 · 번들 Δ 는 Phase 4.
+
+**Phase 4 (2026-12-09) — 안쪽 main · 번들 · live · 판독 · 종결**
+
+- **들어간 것**: `adr304Phase4.test.ts` 2 — app-shell 적용 → `vertical-2` 안쪽 적용 → Undo ×2 · Redo ×2 의 slot 구성 / app-shell + `sidebar-right` 를 페이지에 적용했을 때 `main` 요소 1. `presetStyle.ts` 소유 키 주석 (컨테이너 축만 — 항목 축은 지우지 않음, 결정 7).
+- **G3 번들 (HEAD 대조)**: Builder initial JS gzip +1,407 B (1,772,219 → 1,773,626) · Preview 0 B · CSS 0 / 0.
+- **G2 · G4 live**: 본문 `### Live Exercise`. Publish 최소 폭 500 이라 390 은 Canvas 로만. live Undo ×2 는 UI 로 못 해 단위로 고정.
+- **판독 수리**: 증분 rebuild (`planInstances`) 가 tablet 접힘을 버림 → `withBreakpointFold` 로 통합 (원복 RED → GREEN, catalogRuntime 4806 통과). LOW deferred 2 (본문 Live Exercise).
+- **종결**: HIGH 0 — 실행자 선언. ADR-304 Implemented, `completed/` 로 이동.

@@ -7749,7 +7749,11 @@ export class CatalogCompositionRoot {
       target,
       definition,
     );
-    // (ADR-304 Decision 4 — the App frame's `nav` panel folds at tablet: one place, every reader.)
+    return this.withBreakpointFold(record);
+  }
+  // (ADR-304 Decision 4 — the App frame's `nav` panel folds at tablet. Both the full build and the
+  // incremental `planInstances` rebuild go through here, so every reader sees the same record.)
+  private withBreakpointFold(record: CatalogConsumerNode): CatalogConsumerNode {
     return this.typeOf(record) === "SideNavPanel" &&
       catalogSideNavBreakpointCollapsed(
         record.props,
@@ -9276,7 +9280,7 @@ export class CatalogCompositionRoot {
       };
       const record = catalogWithValues(
         this.withState(
-          resolvedRecord,
+          this.withBreakpointFold(resolvedRecord),
           (key) => this.records.get(key),
           this.rootPage.get(rootId),
         ),

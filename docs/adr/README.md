@@ -56,6 +56,8 @@
 >
 > **2026-12-03 ADR-331 Proposed 추가** (사용자 「ADR로 진행」 — 「빌더 속도를 개선할 요소는 없나」 → 외부 조사 → 「1번부터 시작」 (그림 캐시 퇴거) 의 시험 결과 보고 뒤): 미리 기록 picture 의 카메라 거리 교체. 실측 (HEAD `4674b7f`, dev · `many-pages` 66): 캐시는 미리 기록으로 4,096 상한에 차 있고, 먼 page 로 이동하면 새 기록 1 개가 411 개를 한 번에 버린다 (넘칠 때 미리 기록분은 삽입 순서 = 가장 가까운 것부터). 11-11 의 drag 퇴거 411 은 지금 재현되지 않는다. 시험 (고정 여유 + 먼 것부터) 은 이동 → 줌의 프레임 안 기록을 648 → 820 (+27 %) 로 늘려 되돌렸다 (대안 B 기각). 채택 후보 A: 자리가 없어도 카메라 칸이 바뀐 idle 차례가 먼 미리 기록분을 가까운 후보로 바꿔 끼운다 (Chromium 우선순위 · Penpot 거리 퇴거). 판정 = 프레임 안 기록 (사용자 지정). 사용자 결정 3 (차례당 교체 수 · 교체 비율 · 넘침 퇴거의 거리 순서). 열림 5.
 
+> **2026-12-09 ADR-304 Implemented** (사용자 `/execute-adr 304` — Phase 0 ~ 4 · G0 ~ G5): App frame preset 묶음 · 콘텐츠 영역 preset 중첩 적용 · tablet 접힘 · 랜드마크. 번들 Δ (HEAD 대조, 상한 없음) Builder +1,407 B gzip · Preview 0 · CSS 0. 판독에서 증분 갱신 경로가 접힘을 버리는 결함 1건을 수리 (`withBreakpointFold` 한 곳). 기록 = ADR 본문 `### Live Exercise` · [breakdown §7](design/304-app-frame-layout-presets-breakdown.md).
+
 > **2026-12-09 ADR-304 Accepted · Phase 0 닫힘** (사용자 `/execute-adr 304` + 「phase 0 부터」 — 리뷰 round 4 pending 0, 사용자 결정 1 · 2 · 3 · 4 · 6 · 7 권고안): App frame preset 묶음 · 콘텐츠 영역 preset 중첩 적용. G0 — 번들 기준선 (HEAD `aedd260dec`, 상한 없음) Builder initial 1,772,219 · Preview 199,484 B gzip · Nav · SideNavPanel 원본 id 확정 · 11-08 이후 코드 재대조 (설계에 닿는 차이 0) · 안쪽 슬롯 probe 3 (RED 1 = 페이지 내용 기본 자리가 안쪽 슬롯에 닿지 않음 — Phase 2). 다음 Phase 1 (preset 모델). 구현 전, 코드 변경은 테스트 1 파일뿐.
 
 > **2026-12-03 ADR-330 Implemented** (사용자 `/execute-adr 330` — Phase 0 ~ 3 · G0 ~ G3): 요소 선택 1회의 패널 갱신 비용. 들어간 것: 패널 카운터 3 · 판정기 필수 키 · 다중 선택 run (Phase 0) · 액션 바 버튼 유지 (Phase 2 — 개발 서버 React 렌더 −8.2%). 측정 기록으로 닫은 것 (사용자 결정): Design 구획 유지 (mount −45% 인데 V8 변화 없음) · Layers 패널 몫 (불가능한 상한도 −4.5%). G3 — production 전 · 후 전환 8 종에서 패널 카운터 같은 값 · V8 −0.1 ~ −1.4% (1 회씩) · wall-clock 교대 3 쌍은 방향이 갈려 체감 미확인 · Builder initial gzip 1,742,179 B ≤ 1,745,000 · live 7/7. 사용자 결정 1 (Layers 자체 트리) 은 조건 미달 (RAC 몫 28 ~ 29% < 절반). 본문을 `completed/` 로 옮겼다. 열림 4 (Proposed 4 — 329 · 311 · 304 · 245 보류), 완료 348, 합계 352. [breakdown §5.4](design/330-selection-panel-update-cost-breakdown.md)
@@ -965,15 +967,15 @@
 
 | 구분                          |    개수 |
 | ----------------------------- | ------: |
-| 완료 (`completed/`)           |     296 |
-| ├ Implemented / Complete(d)   |     250 |
+| 완료 (`completed/`)           |     297 |
+| ├ Implemented / Complete(d)   |     251 |
 | ├ Accepted                    |      14 |
 | ├ Superseded                  |      18 |
 | ├ Deprecated                  |      13 |
 | └ 기타 보관 문서              |       2 |
-| 열려 있는 것 (`adr/*.md`)     |       2 |
+| 열려 있는 것 (`adr/*.md`)     |       1 |
 | ├ Proposed                    |       1 |
-| ├ Accepted (미착수·일부 착수) |       1 |
+| ├ Accepted (미착수·일부 착수) |       0 |
 | └ 부분 완료                   |       0 |
 | **합계**                      | **298** |
 
@@ -1029,11 +1031,6 @@
 - **상태**: Proposed 2026-11-15. 사용자 방향 확정 (RAC anatomy · catalog 기하 · 자체 가이드/hover · 네 kind · 버전관리) · 시안 판정 반영 (최소 카드 폭 160px · 가이드는 Canvas 선택 파랑 · 치수선은 숫자와 함께만 · 내용 글자 막대 유지 · 목표 = 사용자 지정 Nexvyn 구조 분석), 제품 구현·설계 리뷰 전.
 - **규모**: 해소된 scene 경계·SVG emitter·anatomy 앵커·패널 연결·Navigator Layouts 재사용·Blocks/Templates adapter fixture·manifest/release 이력. 추정 20–30개 파일 + 생성물, Phase 0–6, G0–G6. 문서 schema 변경 0. 사용자 결정 2건은 향후 Blocks/Templates 활성화 때 확정. [breakdown](design/311-catalog-anatomy-svg-asset-previews-breakdown.md).
 
-#### [304](304-app-frame-layout-presets.md) — Spectrum App frame 을 Navigator Layouts 로 — App frame preset 묶음 · 콘텐츠 영역 preset 의 중첩 적용 · 좁은 폭 접힘 · 랜드마크
-
-- **상태**: Proposed 2026-11-08 (사용자 `/create-adr` — 설계 캔버스 6 보드의 범위 · 사용자 결정 후보를 그대로). 리뷰 round 1 · 2 승인 (11-08) 뒤 **2026-12-09 개정** (ADR-316 · 슬롯 이름 = HTML 태그 · `moveLayoutContent` 반영) — 개정분은 리뷰 전.
-- **규모**: preset 정의 TS 형 (`scope` · `instanceOf`) · 카테고리 `appframe` + preset 3 · 적용 명령 `definitionId` 분기 · 컨테이너 단위 UI (`layoutContainerOf`) · 내용 슬롯 경로 단계별 · `releaseLayout` 순서 · 접힘 판정 가지 + breakpoint env (Canvas 세션 · Preview `matchMedia`) · mobile 층 · 안쪽 적용의 `main` 중복 규칙 (결정 7) · 랜드마크는 Frame 의 `elementType` (type 신설 없음 — 2026-12-09 개정) · parity browser · 번들 Δ 기록. 문서 스키마 · 명령 신설 0. 추정 ≈ 14 파일. 사용자 결정 7. breakdown: [design/304](design/304-app-frame-layout-presets-breakdown.md)
-
 #### [245](245-ai-panel-on-device-model-path.md) — AI 패널 on-device 모델 경로 (Chrome built-in AI — 선택 경로)
 
 - **상태**: Proposed — 2026-09-27 (선택 경로 — Phase 0 no-go 면 기각 Deprecated · 보류 Proposed 유지가 정상 종결. 개정 2026-10-05 — ADR-248 뒤 코드 인용 갱신, 결정 무변경)
@@ -1061,15 +1058,14 @@
 >
 > 아래 표는 **남은 미착수 ADR 의 실행 순서**다. 2026-09-19 산정 대비 변경: 921 1위 → 사용자 판정 대기로 내림 (전제 소멸, 위 921 항목) · 910 / 911 행 제거 (Superseded by 248, `completed/` 이동) · 부분 완료 041 · 198 행 제거 (잔여 범위 소멸 — Superseded 표기) · 254 추가 (2026-10-07 Proposed · 리뷰 검토 중) · ADR-194 착수 프롬프트 제거 (Implemented 2026-09-08). 리뷰 파일 (`reviews/{NNN}.md`) 의 최신 round 가 pending 0 이면 CLAUDE.md §전제 확정 종결 계약에 따라 **전제 확정** — 구현 중 재질문 금지.
 
-| 순위 | ADR                                                                                            | 착수 준비도                                                                                 | 차단 · 선행                                                                                                                                                                                                                              |
-| :--: | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-|  1   | [304](304-app-frame-layout-presets.md)                                                         | Accepted 2026-12-09 · Phase 0 ~ 3 닫힘 · 리뷰 round 4 pending 0 · 문서 스키마 · 명령 신설 0 | 리뷰 (`/review-adr 304`) pending 0 뒤 · 사용자 결정 6 (흡수 · 사이드 폭 · 랜드마크 · 콘텐츠 집합 · 번들 · tablet 판정) · 번들 여유 G0 재측정 (Builder ≈ 1.5 KB · Preview ≈ 1.9 KB 추정)                                                  |
-|  2   | [311](311-catalog-anatomy-svg-asset-previews.md)                                               | Proposed 2026-11-15 · 방향 확정 · 리뷰 전                                                   | G0에서 inventory·후처리 경계·기준선 확정. 304/306은 착수 선행 조건 아님; Blocks/Templates 활성화 결정 2건은 해당 시점에 확정                                                                                                             |
-|  3   | [329](329-component-blocks-recipe-insert.md)                                                   | Proposed 2026-12-03 · 리뷰 전 · 문서 스키마 · 명령 신설 0                                   | 리뷰 (`/review-adr 329`) pending 0 뒤 · 사용자 결정 7 · Builder 번들 여유 272 B (ADR-328 종결 뒤 작업 트리 값 — recipe 는 lazy, G0 재측정) · 카드 그림은 ADR-311 (결정 4) · `chart-layers` 블록의 선행 ADR-328 은 Implemented 2026-12-03 |
-|  4   | [333](333-figma-import-catalog-conversion.md)                                                  | Proposed 2026-12-04 · Round 2 미해결 0건 · 문서 스키마 · 명령 신설 0 · 사용자 결정 6 확정   | 남은 사용자 결정 4 (해독기 출처 · 입구 자리 · theme 제안 기본값 · 플러그인 배포) · Phase 0 표본 `.fig` ≥ 6 확보 · 해독기 · 변환기는 lazy (Builder initial Δ ≤ 4,096 B, 상한 만료 2026-12-25) · 304 · 329 · 311 · 332 는 선행 아님        |
-|  —   | [245](245-ai-panel-on-device-model-path.md)                                                    | **사용자 보류 2026-10-16** 「adr 245는 미뤄졌다」 — 선택 경로 (no-go 종결도 정상)           | 재개는 사용자 지시 · 사용자 결정 5건 (G0 절대 목표 · 요청 세트 · 소속 · 채택 근거 · 자격 기기)                                                                                                                                           |
-|  —   | [921](completed/921-render-scene-backend-integration.md)                                       | **Deprecated 2026-10-07** (사용자 결정)                                                     | 재개 = native · SDK · Rust compile 요구 확정 시 새 ADR                                                                                                                                                                                   |
-|  —   | 부분 완료 [019](completed/019-icon-system.md) · [025](completed/025-s2-named-color-palette.md) | P4                                                                                          | 각 항목의 재개 조건 발생 시                                                                                                                                                                                                              |
+| 순위 | ADR                                                                                            | 착수 준비도                                                                               | 차단 · 선행                                                                                                                                                                                                                              |
+| :--: | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|  1   | [311](311-catalog-anatomy-svg-asset-previews.md)                                               | Proposed 2026-11-15 · 방향 확정 · 리뷰 전                                                 | G0에서 inventory·후처리 경계·기준선 확정. 304/306은 착수 선행 조건 아님; Blocks/Templates 활성화 결정 2건은 해당 시점에 확정                                                                                                             |
+|  2   | [329](329-component-blocks-recipe-insert.md)                                                   | Proposed 2026-12-03 · 리뷰 전 · 문서 스키마 · 명령 신설 0                                 | 리뷰 (`/review-adr 329`) pending 0 뒤 · 사용자 결정 7 · Builder 번들 여유 272 B (ADR-328 종결 뒤 작업 트리 값 — recipe 는 lazy, G0 재측정) · 카드 그림은 ADR-311 (결정 4) · `chart-layers` 블록의 선행 ADR-328 은 Implemented 2026-12-03 |
+|  3   | [333](333-figma-import-catalog-conversion.md)                                                  | Proposed 2026-12-04 · Round 2 미해결 0건 · 문서 스키마 · 명령 신설 0 · 사용자 결정 6 확정 | 남은 사용자 결정 4 (해독기 출처 · 입구 자리 · theme 제안 기본값 · 플러그인 배포) · Phase 0 표본 `.fig` ≥ 6 확보 · 해독기 · 변환기는 lazy (Builder initial Δ ≤ 4,096 B, 상한 만료 2026-12-25) · 304 · 329 · 311 · 332 는 선행 아님        |
+|  —   | [245](245-ai-panel-on-device-model-path.md)                                                    | **사용자 보류 2026-10-16** 「adr 245는 미뤄졌다」 — 선택 경로 (no-go 종결도 정상)         | 재개는 사용자 지시 · 사용자 결정 5건 (G0 절대 목표 · 요청 세트 · 소속 · 채택 근거 · 자격 기기)                                                                                                                                           |
+|  —   | [921](completed/921-render-scene-backend-integration.md)                                       | **Deprecated 2026-10-07** (사용자 결정)                                                   | 재개 = native · SDK · Rust compile 요구 확정 시 새 ADR                                                                                                                                                                                   |
+|  —   | 부분 완료 [019](completed/019-icon-system.md) · [025](completed/025-s2-named-color-palette.md) | P4                                                                                        | 각 항목의 재개 조건 발생 시                                                                                                                                                                                                              |
 
 ---
 
@@ -1434,6 +1430,7 @@
 | [334](completed/334-gantt-root-type-context.md) | Gantt 를 전용 type 으로 — 루트가 속성과 상태를 갖고 RAC Context · slot 으로 툴바를 잇는다 (ADR-323 결정 5 대체) | Implemented | 2026-12-05 |
 | [335](completed/335-composition-components-rac-anatomy.md) | RAC 에 없어 추가한 컴포넌트를 RAC 구조로 — 독립 컴포넌트 · Context · 상태 hook · 동작 hook · render props (17 가족 — `components/<파일>.tsx`) | Implemented | 2026-12-08 |
 | [336](completed/336-schedule-shared-layer-gantt-event-calendar.md) | Gantt · EventCalendar 공용 일정 층 — 머리줄 · 기간 · 편집을 한 벌로 (루트 type · 그림 · 상태 자리는 각자) | Implemented | 2026-12-08 |
+| [304](completed/304-app-frame-layout-presets.md) | Spectrum App frame 을 Navigator Layouts 로 — App frame preset 묶음 3 (header · app-shell · app-shell + end, 슬롯 = Nav · SideNavPanel instance, 사이드 폭 200) · 콘텐츠 영역 preset 의 중첩 적용 (컨테이너 단위 · 안쪽 `main` → `section`) · tablet 에서 nav 패널 접힘 (판정 하나를 Canvas · DOM 이 같이 읽음) · 랜드마크는 Frame `elementType` | Implemented | 2026-12-09 |
 
 **Phase 0 baseline 문서** (ADR 아님 — 게이트 기준선): [035](completed/035-phase-0-baseline.md) · [037](completed/037-phase-0-baseline.md) · [039](completed/039-phase-0-baseline.md) · [040](completed/040-phase-0-baseline.md)
 

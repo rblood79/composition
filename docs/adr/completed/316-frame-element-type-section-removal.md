@@ -50,7 +50,7 @@ Implemented — 2026-11-24 (G4 — 사용자 「확인했다. 커밋해」, 본�
 | F6  | Layers 행 이름은 노드 이름 → slot 이름 → EmptyState → **type 이름** 이라 이름 없는 frame 은 소문자 「frame」 이다 (`catalogRuntime/layerTree.ts` `nameOf`). Design 패널 제목도 type 이름이고 선택이 바뀔 때만 읽는다 (`CatalogPropertiesPanel.runtime.ts`)                                                           |
 | F7  | 그룹 명령은 이름 없는 frame 을 만든다 (`catalogRuntime/canvasMenu.ts` — `definitionId: "lib:definition:type-frame"`). 같은 명령의 이름이 넷이다 — 메뉴 「그룹 만들기」 (`Group selection`) · 단축키 목록 「프레임 / 프레임 해제」 (`Frame` / `Unframe`) · History · 다중 선택 패널 「그룹화」                        |
 | F8  | 브라우저 기본값: Chromium 156 · WebKit 27.2 모두 `section` · `article` · `aside` · `nav` · `header` · `footer` 안의 `h1` 을 줄이지 않는다 (16px 문서에서 32px — Playwright 실측 2026-11-24)                                                                                                                          |
-| F9  | [ADR-304](../304-app-frame-layout-presets.md) (Proposed) 는 「랜드마크 요소는 type 마다 고정이고 노드별 덮어쓰기 필드가 없다 · Frame · Section 은 `div`」 를 실측으로 적고, 사용자 결정 3 에 type `Main` · `Aside` 신설을 권고한다                                                                                   |
+| F9  | [ADR-304](304-app-frame-layout-presets.md) (Implemented) 는 「랜드마크 요소는 type 마다 고정이고 노드별 덮어쓰기 필드가 없다 · Frame · Section 은 `div`」 를 실측으로 적고, 사용자 결정 3 에 type `Main` · `Aside` 신설을 권고한다                                                                                   |
 
 ### Hard constraints
 
