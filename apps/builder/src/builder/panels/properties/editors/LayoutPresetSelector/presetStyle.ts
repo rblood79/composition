@@ -1,8 +1,5 @@
 import type { CSSProperties } from "react";
-import {
-  PRESET_AUTHORED_RESPONSIVE_STYLE_PROPS,
-  isResponsiveEligibleStyleProp,
-} from "@composition/shared";
+import { isResponsiveEligibleStyleProp } from "@composition/shared";
 
 const FRAME_BOUNDARY_MIN_HEIGHT_VALUES = new Set([
   "100vh",
@@ -49,10 +46,9 @@ const PRESET_OWNED_CONTAINER_KEYS = [
  * 여기로 자동 유입된다. 두 목록을 따로 손댈 일이 없다.
  */
 export const PRESET_RESPONSIVE_OWNED_KEYS: ReadonlySet<string> =
-  new Set<string>([
-    ...PRESET_OWNED_CONTAINER_KEYS.filter(isResponsiveEligibleStyleProp),
-    ...PRESET_AUTHORED_RESPONSIVE_STYLE_PROPS,
-  ]);
+  new Set<string>(
+    PRESET_OWNED_CONTAINER_KEYS.filter(isResponsiveEligibleStyleProp),
+  );
 
 /**
  * 기존 컨테이너 스타일에서 프리셋 소유 키를 걷어낸다.

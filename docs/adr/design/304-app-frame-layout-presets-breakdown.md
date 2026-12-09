@@ -188,4 +188,24 @@ export interface LayoutPreset {
 
 ## 7. 실측 (Phase 0 에서 채움)
 
-(번들 HEAD · 원본 id · 검증 결과 · RED 결과 · 사용자 결정 기록)
+**Phase 0 (2026-12-09, HEAD `aedd260dec`) — G0 기록**
+
+- **사용자 결정**: 1 · 2 · 3 · 4 · 6 · 7 전부 권고안 (사용자 「phase 0 부터」 — 직전 확인 질문의 「권고안 전부로」). 1 = (a) 남김 (`scope: frame`) · 2 = 200 · 3 = (a) Frame `elementType` · 4 = (a) 5개 · 6 = (a) viewport 폭 · 7 = (a) `main` → `section`. 5 는 번들 상한 없음 (기록만).
+- **번들 기준선 (HEAD, plain `vite build` → `adr209-bundle-closure.mjs`, 상한 판정 없음)**: Builder initial JS gzip **1,772,219 B** (192 files) · CSS 56,757 B · Preview initial JS gzip **199,484 B** (14 files) · CSS 76,088 B. Phase 4 (G3) 가 같은 방법으로 Δ 를 적는다.
+- **원본 id**: Nav = `lib:definition:origin-component-nav` (type `lib:definition:type-Nav`) · SideNavPanel = `lib:definition:origin-component-sidenavpanel` (접힘 표본 `…--collapsed`, type `lib:definition:type-SideNavPanel`) — `reusableOriginLibrary.ts` (generated). `SideNavPanel/End` 는 아직 없다 (Phase 1 에서 추가).
+- **코드 재대조 (11-08 → 12-09)**: 설계에 닿는 차이 없음 — `layoutPreset.ts` (apps/builder/catalogRuntime — 본문의 `commands/layoutPreset.ts` 가 아님) 의 `catalogLayoutSlots` 는 바깥 슬롯에서 멈추고, `catalogAppliedPreset` 은 이름 열 + `display`, replace 는 `graph.ownerOf(rootId)` 를 `moveLayoutContent` 에 넘긴다 (r3-h1 — Phase 2 의 `layoutContainerOf` 로 교체 대상). `project.ts`: `slotPaths` 는 슬롯 안 슬롯까지 내려가고, `contentSlot` 순서 `main → content → required → first`, `catalogNewSlotRole` 은 layout 에 이미 `main` 이 있으면 `section`. 접힘 판정 `catalogSideNavPanelCollapsed` (`runtime/sideNav.ts:48`) 는 `displayState === "collapsed"` → `isCollapsed` → `defaultCollapsed` — breakpoint 가지는 없다. Preview 세션은 편집기가 보낸 `breakpoint` (`catalogPreviewSession.ts:451`) 를 root 에 넘기고 실제 Preview 의 viewport `matchMedia` 는 아직 없다 (Phase 3).
+- **안쪽 슬롯 probe** (`catalogRuntime/__tests__/adr304Phase0.test.ts`, 새 테스트 3):
+  - P1 GREEN — `catalogLayoutSlots` 는 바깥 `main` 만 낸다 (안쪽 숨김 = 설계가 고칠 대상).
+  - P2 **RED** — 바깥 `main` 안에 슬롯 `bottom` 을 둔 layout 의 `layoutContentSlotPath` 는 바깥 `main` 을 고른다 (안쪽 `bottom` 이 아님) → Phase 2 의 「가장 안쪽」 경로로 GREEN 이 돼야 한다.
+  - P3 GREEN — 안쪽 슬롯에 채운 페이지 내용은 루트 `replace` 뒤에도 남는다 (`moveLayoutContent` 가 바깥 id 를 지나는 `templatePath` 를 새 슬롯로 옮김 — 같은 이름 없으면 `contentSlot`). 다만 안쪽 위치는 평탄화된다 (새 `main` 로 모임) — 안쪽 컨테이너 단위 replace 는 Phase 2 가 `layoutContainerOf` 로 따로 검증한다.
+- **남은 G0 항목 (해당 Phase 에서 닫음)**: instance 노드 `slot` 검증 통과 · SideNavPanel 기본 내용 노드 수 (`ownSlotContents`) → Phase 1 의 첫 테스트 · end 섹션 type 이름 → Phase 1 · breakpoint 전환 때 SideNav 자손 재해석 → Phase 3.
+
+**Phase 1 (2026-12-09) — preset 모델 · G1 기록**
+
+- **들어간 것**: `PresetScope` · `SlotDefinition.instanceOf` · `LayoutPreset.scope` (기존 10 = content 5 · frame 5) · 카테고리 `appframe` (「App frame」 · `PanelsTopLeft`) + `PRESET_ORDER` 맨 앞 `app-header` · `app-shell` · `app-shell-end` (열 `auto 1fr` · nav 슬롯 폭 200 · mobile `display: none` · 컨테이너 층 없음) · 새 원본 `SideNavPanel/End` (`document/sideNavPanelEndOrigins.ts` — 별도 모듈, 생성 파일 `reusableOriginLibrary.ts` 에 spread 3줄만) · 적용 명령의 `definitionId` 분기 (`instanceOf` 슬롯은 `elementType` 을 쓰지 않는다) · `CatalogLayoutSlot.definitionId` + `catalogAppliedPreset` 서명 (이름 · definitionId · display, 집합 = `Object.keys(LAYOUT_PRESETS)`) · responsive 정리 집합 = 컨테이너 축 5 키만 (m1).
+- **G0 잔여 항목 닫음**: instance 노드 `slot` 선언은 검증을 통과한다 (Nav · SideNavPanel · End 가 슬롯 노드로 서고 `catalogLayoutSlots` 가 낸다) · SideNavPanel 의 기본 내용은 `children` 이 아니라 `descendantOverrides` 의 `fillSlot` (app-shell nav = 1, End = 2 — nav 둘) · end 섹션 = 구분선 + 항목 1 (Help) 을 든 두 번째 SideNav.
+- **테스트** (`adr304Phase1.test.ts` 9 + `phase4eLayoutPreset` 2 수정): 서명이 app-shell ↔ app-shell-end · vertical-2 ↔ app-header 를 구별 · 전 preset 적용 → 적용 표시 · 열 `auto 1fr` · scope 집합 · 정리 키 5 · 바깥 tablet item 선 보존. **원복 RED 2종**: 정리 집합에 item 키 2 개를 되돌리면 2 건 실패 · 서명을 이름 열로 되돌리면 2 건 실패 (둘 다 바이트 복원 확인).
+- **실제 Builder 확인** (dev 5173, 새 프로젝트): 레이아웃을 만들고 `app-shell` → `app-shell-end` 를 `replace` 로 적용 — 슬롯 `header` = Nav · `nav` = SideNavPanel(`--end`) · `main` = Frame, 적용 표시가 각각 `app-shell` · `app-shell-end`. 페이지에 레이아웃을 적용하면 Canvas 가 위 Nav 한 줄 + 왼쪽 패널 (Home · Settings · 구분선 · Help · 접기 버튼) + 오른쪽 `main` 을 그리고 Content slot 이 `main`. 접힘 · tablet · mobile · Preview 는 Phase 3.
+- **슬롯 스타일 보정**: 기존 정적 게이트 (flex 슬롯의 주축 크기 선언 · 확장 슬롯 1개 · grid 슬롯의 flex 전환 크기) 에 맞춰 header 슬롯은 `flexBasis: auto` · `flexShrink: 0`, main 은 `flex: 1` · `minWidth/minHeight: 0`.
+- **알려진 사실**: Nav 는 레이아웃 슬롯 안에서 rule 기본 높이 (한 줄 링크) 로 서고 56 고정이 아니다 — Hub 의 header 56 은 Nav `size` 의 몫이라 이 ADR 범위 밖. 패키지 shared 의 `adr322D1Static.static.test.ts` 1 건은 이 변경과 무관 (Cascader 파일, 다른 세션 변경).
+- **남은 것**: Phase 1 의 썸네일 분기 (`instanceOf` 영역을 띠 · 아이콘 열로 표시 — `LayoutPresetGrid` 영역 렌더) · `presetStyle.ts` 주석 (컨테이너 축 / item 축) 은 Phase 2 와 함께 (UI 격자가 scope 필터를 처음 쓰는 자리).

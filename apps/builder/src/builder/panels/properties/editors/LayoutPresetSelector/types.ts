@@ -14,12 +14,20 @@ import type { CSSProperties } from "react";
  * 추가 시 손댈 곳은 이 union 과 메타 한 쌍뿐이다.
  */
 export type PresetCategory =
+  | "appframe"
   | "basic"
   | "navigation"
   | "list"
   | "feed"
   | "complex"
   | "dashboard";
+
+/**
+ * 프리셋이 놓일 수 있는 자리 (ADR-304).
+ *
+ * `frame` = layout 의 루트에서만 · `content` = 어느 컨테이너에서나 (콘텐츠 영역 안쪽 적용).
+ */
+export type PresetScope = "frame" | "content";
 
 /**
  * breakpoint override 묶음 (ADR-168).
@@ -44,6 +52,11 @@ export interface SlotDefinition {
   required: boolean;
   /** 설명 */
   description?: string;
+  /**
+   * 슬롯 노드가 이 원본 (Library definition id) 의 instance 로 선다 (ADR-304) — 없으면 빈 Frame.
+   * 적용 판정 서명 (이름 · definitionId · display) 의 한 열이다.
+   */
+  instanceOf?: string;
   /** 기본 스타일 (= desktop) */
   defaultStyle?: CSSProperties;
   /**
@@ -96,6 +109,8 @@ export interface LayoutPreset {
   description: string;
   /** 카테고리 */
   category: PresetCategory;
+  /** 놓일 수 있는 자리 (ADR-304) */
+  scope: PresetScope;
   /** Slot 정의 목록 */
   slots: SlotDefinition[];
   /** 컨테이너 스타일 (CSS Grid/Flexbox) = desktop */

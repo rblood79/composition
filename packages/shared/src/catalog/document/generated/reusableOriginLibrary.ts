@@ -7,6 +7,7 @@ import { GANTT_DEFINITION, GANTT_TEMPLATES } from "../ganttOrigins";
 import { EVENT_CALENDAR_DEFINITION, EVENT_CALENDAR_TEMPLATES } from "../eventCalendarOrigins";
 import { TIMELINE_DEFINITIONS, TIMELINE_TEMPLATES } from "../timelineOrigins";
 import { CASCADER_DEFINITIONS, CASCADER_TEMPLATES } from "../cascaderOrigins";
+import { SIDE_NAV_PANEL_END_DEFINITIONS, SIDE_NAV_PANEL_END_TEMPLATES } from "../sideNavPanelEndOrigins";
 // ADR-248 Phase 3 — typed reusable origin library (code-catalog source of truth).
 // Converted once from the Builder origin seed (catalogOrigins.ts + template ensurers) by
 // apps/builder/src/builder/catalogRuntime/__tests__/phase3ReusableOriginTemplates.test.ts
@@ -24,6 +25,7 @@ export const REUSABLE_ORIGIN_DEFINITIONS: readonly LibraryDefinition[] = [
   EVENT_CALENDAR_DEFINITION,
   GANTT_DEFINITION,
   ...CASCADER_DEFINITIONS,
+  ...SIDE_NAV_PANEL_END_DEFINITIONS,
 
 
 
@@ -2325,6 +2327,7 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
   ...EVENT_CALENDAR_TEMPLATES,
   ...GANTT_TEMPLATES,
   ...CASCADER_TEMPLATES,
+  ...SIDE_NAV_PANEL_END_TEMPLATES,
 
 
 

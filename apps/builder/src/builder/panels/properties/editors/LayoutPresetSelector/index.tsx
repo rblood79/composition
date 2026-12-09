@@ -18,6 +18,7 @@ import {
   LayoutDashboard,
   LayoutGrid,
   List,
+  PanelsTopLeft,
   Rows3,
 } from "lucide-react";
 import { Button } from "@composition/shared/components";
@@ -52,6 +53,7 @@ const ICON_BY_NAME: Record<string, typeof Layout> = {
   LayoutGrid,
   LayoutDashboard,
   List,
+  PanelsTopLeft,
   Rows3,
 };
 

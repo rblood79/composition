@@ -176,8 +176,11 @@ describe("ADR-248 Phase 4e-6-37 Layout Preset", () => {
   it("each slot is named after the HTML element it is", async () => {
     const { node, apply, slots } = await open();
     const check = () => {
-      for (const slot of slots())
+      for (const slot of slots()) {
+        // An origin instance (Nav · SideNavPanel — ADR-304) has its own element.
+        if (slot.definitionId !== "lib:definition:type-frame") continue;
         expect(node(slot.nodeId).props.elementType).toEqual(set(slot.slotName));
+      }
     };
     // A new layout's slot is the page's main content.
     expect(slots().map((slot) => slot.slotName)).toEqual(["main"]);
@@ -196,15 +199,18 @@ describe("ADR-248 Phase 4e-6-37 Layout Preset", () => {
     }
   });
 
-  // The applied mark tells presets with the same slot names apart by the slots' display only.
-  it("presets with the same slot names differ in a slot's display", () => {
-    const shapes = PRESET_ORDER.map((key) => {
-      const { slots } = LAYOUT_PRESETS[key]!;
-      return JSON.stringify(
-        slots.map((slot) => [slot.name, slot.defaultStyle?.display ?? null]),
-      );
-    });
-    expect(new Set(shapes).size).toBe(PRESET_ORDER.length);
+  // The applied mark tells presets apart by the slots' (name · origin · display).
+  it("presets differ in the slots' (name, origin, display) signature", () => {
+    const shapes = Object.values(LAYOUT_PRESETS).map((preset) =>
+      JSON.stringify(
+        preset.slots.map((slot) => [
+          slot.name,
+          slot.instanceOf ?? "frame",
+          slot.defaultStyle?.display ?? null,
+        ]),
+      ),
+    );
+    expect(new Set(shapes).size).toBe(Object.keys(LAYOUT_PRESETS).length);
   });
 
   it("a slot declared by hand in a layout is named after its frame's element", async () => {
@@ -438,7 +444,11 @@ describe("ADR-248 Phase 4e-6-37 Layout Preset", () => {
     // The slot of the same name; content of a slot that is gone goes to the content slot.
     expect([kept, moved, main].map(slotOf)).toEqual(["header", "main", "main"]);
     workspace.undo();
-    expect([kept, moved, main].map(slotOf)).toEqual(["header", "aside", "main"]);
+    expect([kept, moved, main].map(slotOf)).toEqual([
+      "header",
+      "aside",
+      "main",
+    ]);
   });
 
   it("switching a page to another layout keeps the page's content", async () => {

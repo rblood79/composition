@@ -18,10 +18,7 @@ import type {
   NodeId,
   WriteValue,
 } from "../../../../../packages/shared/src/catalog/document/types";
-import {
-  LAYOUT_PRESETS,
-  PRESET_ORDER,
-} from "../panels/properties/editors/LayoutPresetSelector/presetDefinitions";
+import { LAYOUT_PRESETS } from "../panels/properties/editors/LayoutPresetSelector/presetDefinitions";
 import {
   PRESET_RESPONSIVE_OWNED_KEYS,
   normalizeFramePresetContainerStyle,
@@ -49,6 +46,8 @@ export interface CatalogLayoutSlot {
   nodeId: NodeId;
   slotName: string;
   childCount: number;
+  /** What the slot is: a Frame, or an origin instance (Nav · SideNavPanel — ADR-304). */
+  definitionId: string;
   /** The slot's own `display` — what tells two presets with the same slot names apart. */
   display?: unknown;
 }
@@ -67,6 +66,7 @@ export function catalogLayoutSlots(
         nodeId: id,
         slotName: node.slot.name,
         childCount: node.children.length,
+        definitionId: node.definitionId,
         display: catalogAuthoredValues(node.layout).display,
       });
       return;
@@ -77,17 +77,28 @@ export function catalogLayoutSlots(
   return out;
 }
 
+/** What a preset slot with no `instanceOf` is. */
+const FRAME_DEFINITION = "lib:definition:type-frame";
+
 /**
- * The preset whose slots the layout has, in the same order (the "applied" mark); else null. Of
- * presets with the same names (2-Row and Feed), the one whose slots display the same way.
+ * The preset whose slots the layout has — same names, same kind of slot (Frame or which origin's
+ * instance), in the same order (the "applied" mark); else null. The signature is (name ·
+ * definitionId · display): a layout of `header` + `content` Frames is not app-header, and
+ * app-shell is not app-shell-end (their `nav` slots are different origins). Of presets still
+ * alike (2-Row and Feed), the one whose slots display the same way. All presets are judged, not
+ * only the displayed ones, so a layout of a preset left out of the grid is still recognized.
  */
 export function catalogAppliedPreset(
   slots: readonly CatalogLayoutSlot[],
 ): string | null {
-  const names = slots.map((slot) => slot.slotName).join("\n");
-  const named = PRESET_ORDER.filter(
+  const signature = slots
+    .map((slot) => `${slot.slotName}:${slot.definitionId}`)
+    .join("\n");
+  const named = Object.keys(LAYOUT_PRESETS).filter(
     (key) =>
-      LAYOUT_PRESETS[key]?.slots.map((slot) => slot.name).join("\n") === names,
+      LAYOUT_PRESETS[key]!.slots.map(
+        (slot) => `${slot.name}:${slot.instanceOf ?? FRAME_DEFINITION}`,
+      ).join("\n") === signature,
   );
   const shaped = named.find((key) =>
     LAYOUT_PRESETS[key]!.slots.every(
@@ -224,10 +235,12 @@ export function catalogLayoutPresetCommand(
       kind: "node",
       id: input.newId("node") as NodeId,
       name: slotTitle(slot.name),
-      definitionId: "lib:definition:type-frame",
+      definitionId: slot.instanceOf ?? FRAME_DEFINITION,
       children: [],
-      // A preset slot is named after the HTML element its frame is.
-      props: { elementType: { kind: "set", value: slot.name } },
+      // A preset Frame slot is named after the HTML element it is (an origin instance has its own).
+      props: slot.instanceOf
+        ? {}
+        : { elementType: { kind: "set", value: slot.name } },
       ...layerOf(catalogStyleWritesOf(presetCss(slot.defaultStyle))),
       descendantOverrides: [],
       slot: { name: slot.name, required: slot.required },

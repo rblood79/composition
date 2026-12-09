@@ -117,7 +117,111 @@ function gridSlotLines(
   };
 }
 
+/** Library 원본 id — `instanceOf` 슬롯이 이 원본의 instance 로 선다 (ADR-304, Phase 0 확정). */
+export const NAV_ORIGIN_ID = "lib:definition:origin-component-nav";
+export const SIDE_NAV_PANEL_ORIGIN_ID =
+  "lib:definition:origin-component-sidenavpanel";
+export const SIDE_NAV_PANEL_END_ORIGIN_ID =
+  "lib:definition:origin-component-sidenavpanel--end";
+
+/** App frame 사이드 패널의 작성 폭 (사용자 결정 2 — 200). 접힘 42 는 rule 이 작성 폭을 이긴다. */
+const APP_SIDENAV_WIDTH = "200px";
+
+/** App frame 의 두 열 격자 — 열 `auto 1fr` 이라 접힘 · 숨김 뒤 빈 열이 남지 않는다. */
+const APP_SHELL_CONTAINER: CSSProperties = {
+  display: "grid",
+  gridTemplateAreas: `
+    "header header"
+    "nav main"
+  `,
+  gridTemplateColumns: "auto 1fr",
+  gridTemplateRows: "auto 1fr",
+  minHeight: "100vh",
+};
+
+const APP_SHELL_SLOTS = (navOrigin: string): LayoutPreset["slots"] => [
+  {
+    name: "header",
+    required: false,
+    description: "App header",
+    instanceOf: NAV_ORIGIN_ID,
+    defaultStyle: gridSlot("header", [1, 3], [1, 2], {
+      flexBasis: "auto",
+      flexShrink: 0,
+    }),
+  },
+  {
+    name: "nav",
+    required: false,
+    description: "Side navigation",
+    instanceOf: navOrigin,
+    defaultStyle: gridSlot("nav", [1, 2], [2, 3], {
+      width: APP_SIDENAV_WIDTH,
+    }),
+    responsiveStyle: { mobile: { display: "none" } },
+  },
+  {
+    name: "main",
+    required: true,
+    description: "Main content",
+    defaultStyle: gridSlot("main", [2, 3], [2, 3], {
+      flex: "1",
+      minWidth: 0,
+      minHeight: 0,
+    }),
+  },
+];
+
 export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
+  // ========== App frame (ADR-304) ==========
+  "app-header": {
+    id: "app-header",
+    name: "App Header",
+    description: "Header (Nav) + Main content",
+    category: "appframe",
+    scope: "frame",
+    slots: [
+      {
+        name: "header",
+        required: false,
+        description: "App header",
+        instanceOf: NAV_ORIGIN_ID,
+        defaultStyle: { flexBasis: "auto", flexShrink: 0 },
+      },
+      {
+        name: "main",
+        required: true,
+        description: "Main content",
+        defaultStyle: FLEXIBLE_SLOT,
+      },
+    ],
+    containerStyle: {
+      display: "flex",
+      flexDirection: "column",
+      minHeight: "100vh",
+    },
+  },
+
+  "app-shell": {
+    id: "app-shell",
+    name: "App Shell",
+    description: "Header + Side navigation + Main content",
+    category: "appframe",
+    scope: "frame",
+    slots: APP_SHELL_SLOTS(SIDE_NAV_PANEL_ORIGIN_ID),
+    containerStyle: APP_SHELL_CONTAINER,
+  },
+
+  "app-shell-end": {
+    id: "app-shell-end",
+    name: "App Shell (End section)",
+    description: "App Shell whose side navigation has an end section",
+    category: "appframe",
+    scope: "frame",
+    slots: APP_SHELL_SLOTS(SIDE_NAV_PANEL_END_ORIGIN_ID),
+    containerStyle: APP_SHELL_CONTAINER,
+  },
+
   // ========== Basic ==========
   // 폭에 무관하다 — fullscreen 은 슬롯이 1개라 방향과 상관없고, vertical-* 는 이미 세로다.
   fullscreen: {
@@ -125,6 +229,7 @@ export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
     name: "Fullscreen",
     description: "Single full-screen content",
     category: "basic",
+    scope: "content",
     slots: [
       {
         name: "main",
@@ -144,6 +249,7 @@ export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
     name: "2-Row",
     description: "Header + Content",
     category: "basic",
+    scope: "content",
     slots: [
       {
         name: "header",
@@ -170,6 +276,7 @@ export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
     name: "3-Row",
     description: "Header + Content + Footer",
     category: "basic",
+    scope: "content",
     slots: [
       {
         name: "header",
@@ -205,6 +312,7 @@ export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
     name: "Left Sidebar",
     description: "Sidebar + Content",
     category: "navigation",
+    scope: "frame",
     slots: [
       {
         name: "aside",
@@ -240,6 +348,7 @@ export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
     name: "Right Sidebar",
     description: "Content + Sidebar",
     category: "navigation",
+    scope: "content",
     slots: [
       {
         name: "main",
@@ -278,6 +387,7 @@ export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
     name: "List-Detail",
     description: "List + Detail (M3 canonical)",
     category: "list",
+    scope: "frame",
     slots: [
       {
         name: "section",
@@ -316,6 +426,7 @@ export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
     name: "Feed",
     description: "Header + Card Grid (M3 canonical)",
     category: "feed",
+    scope: "frame",
     slots: [
       {
         name: "header",
@@ -355,6 +466,7 @@ export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
     name: "Holy Grail",
     description: "Header + (Sidebar + Content + Aside) + Footer",
     category: "complex",
+    scope: "frame",
     // cols: 200px 1fr 200px (line 1~4) / rows: auto 1fr auto (line 1~4)
     // 고정폭 합 400 은 mobile 390 을 넘는다 → mobile 은 세로 스택으로 전환한다.
     slots: [
@@ -407,6 +519,7 @@ export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
     name: "Dashboard",
     description: "Navigation + Sidebar + Main Content",
     category: "dashboard",
+    scope: "frame",
     // cols: 240px 1fr (line 1~3) / rows: auto 1fr (line 1~3)
     slots: [
       {
@@ -449,6 +562,7 @@ export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
     name: "Widget Panel",
     description: "Header + Sidebar + Main + Widgets Panel",
     category: "dashboard",
+    scope: "content",
     // cols: 200px 1fr 280px (line 1~4) / rows: auto 1fr (line 1~3)
     // 고정폭 합 480 이라 tablet(768) 에서도 콘텐츠가 288 로 눌린다 → tablet 에서 위젯을
     // 하단 전폭 행으로 내린다. 슬롯 line 을 옮기는 유일한 프리셋이며, 같은 breakpoint 에서
@@ -511,6 +625,7 @@ export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
  * 곳은 union 과 이 맵 한 쌍뿐이다.
  */
 export const PRESET_CATEGORIES: Record<PresetCategory, PresetCategoryMeta> = {
+  appframe: { label: "App frame", icon: "PanelsTopLeft" },
   basic: { label: "Basic", icon: "Layout" },
   navigation: { label: "Navigation", icon: "Columns2" },
   list: { label: "List", icon: "List" },
@@ -523,6 +638,9 @@ export const PRESET_CATEGORIES: Record<PresetCategory, PresetCategoryMeta> = {
  * 프리셋 표시 순서
  */
 export const PRESET_ORDER: string[] = [
+  "app-header",
+  "app-shell",
+  "app-shell-end",
   "fullscreen",
   "vertical-2",
   "vertical-3",
