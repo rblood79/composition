@@ -693,6 +693,9 @@ function dataFields(value: unknown, at: string, depth = 0): void {
       jsonValue(field.defaultValue, `${here}.defaultValue`);
     if (field.children !== undefined)
       dataFields(field.children, `${here}.children`, depth + 1);
+    // (ADR-337 사용자 결정 4 — a page field's target is the Pages system collection, never stored.)
+    if (field.type === "page" && field.reference !== undefined)
+      invalid("PAGE_FIELD_REFERENCE", `${here}.reference`);
     if (field.reference !== undefined) {
       const reference = object(field.reference, `${here}.reference`);
       exact(reference, ["collectionId", "keyField"], `${here}.reference`);

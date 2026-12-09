@@ -93,6 +93,8 @@ const TS_TYPES: Record<string, string> = {
   datetime: "string",
   array: "unknown[]",
   object: "Record<string, unknown>",
+  // (ADR-337 — a page id.)
+  page: "string",
 };
 
 /** A field as the `fields` list writes it (its id is identity, not text; a formula over keys). */

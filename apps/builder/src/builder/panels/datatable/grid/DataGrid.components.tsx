@@ -120,6 +120,7 @@ import {
 import { notifyKnownRefusal } from "../../../catalogRuntime/operationNotice";
 
 import { useDataStore } from "../../../stores/data";
+import { PAGES_DATA_ID } from "../../../../../../../packages/shared/src/collections/pageField";
 
 import { globalToast } from "../../../stores/toast";
 
@@ -529,11 +530,34 @@ export function DataGrid({ table, virtualized = true }: DataGridProps) {
     [schema, rows.length],
   );
 
+  // ADR-289 — Insert row… opens the form (사용자 결정 2); an empty save is the old empty row.
+  const openInsertForm = useCallback(() => {
+    setRowForm({ kind: "insert" });
+    setRowFormNonce((n) => n + 1);
+  }, []);
+  const openUpdateForm = useCallback(
+    (rowIndex: number) => {
+      if (rowIndex < 0 || rowIndex >= rows.length) return;
+      setRowForm({
+        kind: "update",
+        rowIndex,
+        opened: openRowFormTarget(table, rowIndex),
+      });
+      setRowFormNonce((n) => n + 1);
+    },
+    [rows.length, table],
+  );
   const startEdit = useCallback(
     (coord: CellCoord, initialDraft?: string) => {
       const field = fieldByKey.get(coord.key);
       if (!field || isReadonlyField(field) || coord.rowIndex >= rows.length)
         return;
+      // (ADR-337 사용자 결정 4 — a page is picked from the pages, not typed: the row's form. A Pages
+      //  row's parent too.)
+      if (field.type === "page" || field.id === PAGES_PARENT_FIELD_ID) {
+        openUpdateForm(coord.rowIndex);
+        return;
+      }
       const kind = resolveCellEditorKind(
         field.type,
         rows[coord.rowIndex][field.key],
@@ -546,7 +570,7 @@ export function DataGrid({ table, virtualized = true }: DataGridProps) {
           : {}),
       });
     },
-    [fieldByKey, rows],
+    [fieldByKey, rows, openUpdateForm],
   );
 
   const endEdit = useCallback((focus: CellCoord | null) => {
@@ -615,23 +639,6 @@ export function DataGrid({ table, virtualized = true }: DataGridProps) {
     [collectionId, fieldByKey, fieldRef, rows, t, write],
   );
 
-  // ADR-289 — Insert row… opens the form (사용자 결정 2); an empty save is the old empty row.
-  const openInsertForm = useCallback(() => {
-    setRowForm({ kind: "insert" });
-    setRowFormNonce((n) => n + 1);
-  }, []);
-  const openUpdateForm = useCallback(
-    (rowIndex: number) => {
-      if (rowIndex < 0 || rowIndex >= rows.length) return;
-      setRowForm({
-        kind: "update",
-        rowIndex,
-        opened: openRowFormTarget(table, rowIndex),
-      });
-      setRowFormNonce((n) => n + 1);
-    },
-    [rows.length, table],
-  );
   const closeRowForm = useCallback(() => setRowForm(null), []);
   const focusSavedRow = useCallback(
     (rowIndex: number) => {
@@ -1833,6 +1840,23 @@ function SelectColumn({
   );
 }
 
+/** ADR-337 — the Pages system collection's parent column (a reserved field id). */
+const PAGES_PARENT_FIELD_ID = "f-pages-parentId";
+/** ADR-337 사용자 결정 4 — a page cell shows the page's name (「대상 없음」 when it is gone). */
+function PageCellLabel({ id, missing }: { id: string; missing: string }) {
+  const name = useDataStore(
+    (state) =>
+      state.collections
+        .get(PAGES_DATA_ID)
+        ?.mockData.find((row) => row.id === id)?.name,
+  );
+  return name === undefined ? (
+    <span data-missing="page">{missing}</span>
+  ) : (
+    <>{String(name)}</>
+  );
+}
+
 const DataGridCell = memo(function DataGridCell({
   rowIndex,
   field,
@@ -1905,7 +1929,12 @@ const DataGridCell = memo(function DataGridCell({
           }
           title={formulaError ? hint("gridFormulaCellError") : undefined}
         >
-          {text}
+          {(field.type === "page" || field.id === PAGES_PARENT_FIELD_ID) &&
+          text !== "" ? (
+            <PageCellLabel id={text} missing={hint("pageMissing")} />
+          ) : (
+            text
+          )}
         </span>
       )}
       {editing?.kind === "popover" && (

@@ -304,6 +304,10 @@ function resolveFieldPathValue(
     const key = resolveFieldRef(`#${part.fieldId}`);
     if (key === null) return undefined;
     if (part.path.length === 0) return record[key];
+    // (A value the row reader wrote beside the field — a page field's `<key>.route`, ADR-337 —
+    //  is a flat key, as the name form reads it first.)
+    const flat = `${key}${part.key.slice(1 + part.fieldId.length)}`;
+    if (flat in record) return record[flat];
     let current: unknown = record[key];
     for (const segment of part.path) {
       if (current == null || typeof current !== "object") return undefined;

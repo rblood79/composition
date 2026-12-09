@@ -13,6 +13,10 @@
 //      columns are read only (name · route · parent edit), Insert ▾ has no row · CSV, a selected row
 //      has no Delete; a name cell typed → the page is renamed in the step (Canvas Breadcrumbs follow),
 //      a depth cell cannot be edited
+//   7. Page column (Phase 5): a 「Top menu」 collection with a Page column drives a Nav on Home —
+//      Canvas · Preview links = the pages' name · route, a row naming a gone page left out and
+//      reported in the Design panel's Data source (「대상 없음」), the grid's page cell shows the
+//      page's name (gone = 「Missing page」), a page rename follows in the step
 //   page errors 0.
 //
 //   BUILDER_URL=http://localhost:5173 node apps/builder/scripts/adr337-g3-live.mjs [out-dir] [--headed]
@@ -603,6 +607,182 @@ try {
     deleteButtons,
   );
   await page.screenshot({ path: `${OUT}/4-data-panel.png` });
+
+  // 7 — Page column (Phase 5)
+  const menu = await page.evaluate(async (ids) => {
+    // (The app's own store module — after an edit the dev server serves it as `data.ts?t=…`, and a
+    //  bare path would load a second, unbound store.)
+    const url =
+      performance
+        .getEntriesByType("resource")
+        .map((entry) => entry.name)
+        .filter((name) => /\/src\/builder\/stores\/data\.ts(\?|$)/.test(name))
+        .pop() ?? "/src/builder/stores/data.ts";
+    const { useDataStore } = await import(url);
+    await useDataStore.getState().applyDataChange({
+      ops: [
+        {
+          op: "create_collection",
+          name: "Top menu",
+          schema: [
+            { key: "label", type: "string" },
+            { key: "page", type: "page" },
+          ],
+          rows: [
+            { label: "Start", page: ids.home.page },
+            { label: "Gone", page: "project:page:gone" },
+            { label: "Docs", page: ids.docs.page },
+          ],
+        },
+      ],
+      origin: "user",
+    });
+    const h = window.__COMPOSITION_CATALOG__;
+    const ws = h.workspace;
+    const g = ws.runtime.graph;
+    const table = [...useDataStore.getState().collections.values()].find(
+      (t) => t.name === "Top menu",
+    );
+    ws.session.setPage(ids.home.page);
+    const plan = h.palette.catalogPaletteInsertPlan(
+      {
+        graph: g,
+        records: ws.root.domInputs,
+        selection: () => [],
+        itemOfRecord: (i) => ws.itemOfRecord(i),
+        pageContent: () => ({ kind: "node", id: ids.home.body }),
+        newId: ws.newId,
+      },
+      "Nav",
+    );
+    ws.execute(plan.command);
+    ws.execute(
+      h.binding.catalogBindingCommand(
+        [{ kind: "node", id: plan.id }],
+        h.binding.catalogBindingRef({
+          source: "dataTable",
+          collectionId: table.id,
+          name: "Top menu",
+        }),
+        ws.newId,
+      ),
+    );
+    return { nav: plan.id, table: table.id };
+  }, setup.ids);
+  await page.waitForTimeout(1500);
+  const menuCanvas = await canvasItems(menu.nav);
+  check(
+    "page column: Canvas Nav = Home / · Manual /manual (gone row left out)",
+    JSON.stringify(menuCanvas) === JSON.stringify(["Home /", "Manual /manual"]),
+    menuCanvas,
+  );
+  const menuDom = await domItems(frame(), menu.nav);
+  check(
+    "page column: Preview Nav links = the same",
+    JSON.stringify(menuDom?.map((l) => l.replace(/ \[page\]$/, ""))) ===
+      JSON.stringify(["Home /", "Manual /manual"]),
+    menuDom,
+  );
+  await page.evaluate((ids) => {
+    const h = window.__COMPOSITION_CATALOG__;
+    h.workspace.execute(
+      h.commands.updatePage({
+        id: ids.docs.page,
+        fields: { name: "Docs again", route: "/docs-again" },
+      }),
+    );
+  }, setup.ids);
+  await page.waitForTimeout(1200);
+  const menuRenamed = await canvasItems(menu.nav);
+  check(
+    "page column: page rename · route → the menu follows in the step",
+    menuRenamed[1] === "Docs again /docs-again",
+    menuRenamed,
+  );
+  // Design panel: the Data source reports the gone row.
+  await page.evaluate((id) => {
+    const ws = window.__COMPOSITION_CATALOG__.workspace;
+    ws.selectRecords([ws.root.recordsOfSource(id)[0]]);
+  }, menu.nav);
+  const designButton = railButton(page, "properties");
+  if ((await designButton.getAttribute("aria-pressed")) !== "true") {
+    await designButton.click();
+    await page.waitForTimeout(900);
+  }
+  const report = page
+    .locator('.panel-wrapper[data-panel="properties"]')
+    .getByText(/point at a deleted page/);
+  await report.waitFor({ timeout: 10000 }).catch(() => {});
+  const reportText = (await report.count())
+    ? await report.first().textContent()
+    : null;
+  const designText = reportText
+    ? null
+    : await page
+        .locator('.panel-wrapper[data-panel="properties"]')
+        .evaluate((el) => el.innerText.replace(/\s+/g, " ").slice(0, 1200));
+  check(
+    "page column: Design · Data source reports the gone row (「대상 없음」)",
+    /^1 rows point at a deleted page/.test(reportText ?? ""),
+    reportText ?? designText,
+  );
+  await page.screenshot({ path: `${OUT}/5-page-column-design.png` });
+  // Data panel: the page cells.
+  if ((await dataButton.getAttribute("aria-pressed")) !== "true") {
+    await dataButton.click();
+    await page.waitForTimeout(900);
+  }
+  await dataPanel
+    .locator(".datatable-tree-item")
+    .filter({ hasText: /^Top menu$/ })
+    .first()
+    .click();
+  await page.waitForTimeout(800);
+  const pageCells = await dataPanel
+    .locator('.datagrid [data-field-key="page"] .datagrid-cell-text')
+    .allTextContents();
+  check(
+    "page column: grid page cells = page names · gone = Missing page",
+    JSON.stringify(pageCells) ===
+      JSON.stringify(["Home", "Missing page", "Docs again"]),
+    pageCells,
+  );
+  await page.screenshot({ path: `${OUT}/6-page-column-grid.png` });
+  // The Gone row: pick a page in the row form, save → stored id · the Nav gains it.
+  await dataPanel
+    .locator('.datagrid [data-row-index="1"][data-field-key="page"]')
+    .dblclick();
+  const rowForm = dataPanel.locator(".datatable-row-form");
+  await rowForm.waitFor({ timeout: 10000 });
+  await rowForm
+    .locator("fieldset")
+    .filter({ hasText: /^page/ })
+    .getByRole("button")
+    .first()
+    .click();
+  await page.getByRole("option", { name: "Docs again · /docs-again" }).click();
+  await rowForm.getByRole("button", { name: "Save" }).click();
+  await page.waitForTimeout(1200);
+  const picked = await page.evaluate(
+    ({ table, ids }) => {
+      const g = window.__COMPOSITION_CATALOG__.workspace.runtime.graph;
+      const row = g.getEntry(`data:collection:${table}`).mockData[1];
+      return { stored: row.page, docs: ids.docs.page };
+    },
+    { table: menu.table, ids: setup.ids },
+  );
+  const menuPicked = await canvasItems(menu.nav);
+  check(
+    "page column: row form pick → stored page id · Nav gains the row",
+    picked.stored === picked.docs &&
+      JSON.stringify(menuPicked) ===
+        JSON.stringify([
+          "Home /",
+          "Docs again /docs-again",
+          "Docs again /docs-again",
+        ]),
+    { picked, menuPicked },
+  );
 } finally {
   check("page errors 0", errors.length === 0, errors.slice(0, 5));
   writeFileSync(

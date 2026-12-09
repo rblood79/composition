@@ -238,8 +238,9 @@ describe("ColumnEditor (ADR-288 — the column head popover's body)", () => {
     fireEvent.click(within(fieldGroup("Type")).getByRole("button"));
     const listbox = await waitFor(() => getByRole("listbox"));
     const options = within(listbox).getAllByRole("option");
-    // The common types (사용자 2026-10-29): string · number · boolean · date · JSON · reference.
-    expect(options).toHaveLength(6);
+    // The common types (사용자 2026-10-29): string · number · boolean · date · JSON · reference —
+    // and page (ADR-337 사용자 결정 4).
+    expect(options).toHaveLength(7);
     expect(
       within(listbox).getByRole("option", { name: /JSON/ }).textContent,
     ).toContain("A list or a set of name · value pairs");

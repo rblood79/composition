@@ -36,11 +36,13 @@ export const DATA_FIELD_FORMATS = ["email", "url", "image"] as const;
 export type DataFieldFormat = (typeof DATA_FIELD_FORMATS)[number];
 /**
  * Every field type — and `reference` (ADR-284 Decision 4): the row's value is a key of another
- * collection's row (`reference`), a view reads that row's fields by a field path.
+ * collection's row (`reference`), a view reads that row's fields by a field path — and `page`
+ * (ADR-337 사용자 결정 4): the value is a page id (`collections/pageField.ts`).
  */
 export const DATA_FIELD_TYPES = [
   ...DATA_VALUE_FIELD_TYPES,
   "reference",
+  "page",
 ] as const;
 
 /** A reference field's target: the collection and the field whose value the key matches. */

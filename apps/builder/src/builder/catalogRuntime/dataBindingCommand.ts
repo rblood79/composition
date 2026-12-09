@@ -1,5 +1,6 @@
 import { catalogBindingTarget } from "./dataBinding";
 import { setDataEntries } from "../../../../../packages/shared/src/catalog/commands/data";
+import { isPageField } from "../../../../../packages/shared/src/collections/pageField";
 import {
   PAGES_SYSTEM_COLLECTION_ID,
   pagesSystemEntry,
@@ -254,23 +255,43 @@ function rowTemplateInsert(
  * keeps its `href` even with child pages (RAC's current item and `aria-current` read it). The
  * Breadcrumb · SideNavItem label already reads the row's label role.
  */
-const PAGES_ROW_TEMPLATE_PROPS: Readonly<
-  Record<string, Readonly<Record<string, string>>>
-> = {
-  Breadcrumb: { href: "{route}" },
-  SideNavItem: { href: "{route}", textValue: "{name}" },
-  Link: { href: "{route}", children: "{name}" },
-};
+const pagesRowTemplatePropsOf = (
+  name: string,
+  route: string,
+): Readonly<Record<string, Readonly<Record<string, string>>>> => ({
+  Breadcrumb: { href: route },
+  SideNavItem: { href: route, textValue: name },
+  Link: { href: route, children: name },
+});
+/**
+ * The templates the items take: the Pages collection's own `{route}` · `{name}`, or — ADR-337
+ * Decision 5, a menu collection with one 「Page」 column — that page's (`{#<field>.route}` · the
+ * stored form, a column rename keeps it).
+ */
+function pageTemplatesOf(
+  reader: CatalogReader,
+  collectionId: string,
+): Readonly<Record<string, Readonly<Record<string, string>>>> | undefined {
+  if (collectionId === PAGES_SYSTEM_COLLECTION_ID)
+    return pagesRowTemplatePropsOf("{name}", "{route}");
+  const entry = reader.getEntry(collectionId as never);
+  if (entry?.kind !== "collection") return undefined;
+  const pages = entry.schema.filter(isPageField);
+  if (pages.length !== 1 || !pages[0]!.id) return undefined;
+  const id = pages[0]!.id;
+  return pagesRowTemplatePropsOf(`{#${id}.name}`, `{#${id}.route}`);
+}
 function pagesRowTemplateProps(
   reader: CatalogReader,
   ownerId: NodeId,
+  templates: Readonly<Record<string, Readonly<Record<string, string>>>>,
 ): CatalogCommand | undefined {
   const targets: { id: NodeId; props: Readonly<Record<string, string>> }[] = [];
   const walk = (id: NodeId) => {
     const entry = reader.getEntry(id);
     if (entry?.kind !== "node") return;
     const props = entry.repeat
-      ? PAGES_ROW_TEMPLATE_PROPS[definitionTypeName(reader, entry.definitionId)]
+      ? templates[definitionTypeName(reader, entry.definitionId)]
       : undefined;
     if (props) targets.push({ id, props });
     // (Owned items, and the items a placed origin owns in its slots — `fillSlot`.)
@@ -422,8 +443,8 @@ export const catalogBindingCommand = (
       }
       if (newId) run(rowTemplateInsert(stage, target.id, newId, mode));
       run(markRowTemplates({ ownerId: target.id, mode, newId }));
-      if (binding.collectionId === PAGES_SYSTEM_COLLECTION_ID)
-        run(pagesRowTemplateProps(stage, target.id));
+      const templates = pageTemplatesOf(stage, binding.collectionId);
+      if (templates) run(pagesRowTemplateProps(stage, target.id, templates));
     }
     return { ...first, ops };
   };

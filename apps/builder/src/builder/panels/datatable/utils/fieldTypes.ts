@@ -4,6 +4,7 @@
  */
 import {
   Braces,
+  FileText,
   Calendar,
   Hash,
   Image as ImageIcon,
@@ -40,6 +41,8 @@ export const FIELD_TYPES: readonly FieldTypeEntry[] = [
   { value: "date", icon: Calendar, i18n: "types.date" },
   { value: "object", icon: Braces, i18n: "types.json" },
   { value: "reference", icon: Link2, i18n: "types.reference" },
+  // ADR-337 사용자 결정 4 — a page of the project (its name · route read beside it).
+  { value: "page", icon: FileText, i18n: "types.page" },
 ];
 
 export interface FieldFormatEntry {

@@ -40,6 +40,7 @@ import { FieldGlyph } from "../utils/FieldGlyph";
 import { resolveFieldGlyph } from "../utils/fieldTypes";
 import { BUILDER_POPUP_LIST_CLASS } from "../../../styles/modules/builderPopupList";
 import { TextArea } from "react-aria-components/TextArea";
+import { PAGES_DATA_ID } from "../../../../../../../packages/shared/src/collections/pageField";
 
 export interface FieldValueInputProps {
   field: DataField;
@@ -62,6 +63,11 @@ export interface FieldValueInputProps {
   controlRef?: (el: HTMLElement | null) => void;
   autoFocus?: boolean;
   className?: string;
+  /**
+   * ADR-337 — pick a page (a Pages row's parent): the page choices minus these ids. Given, the field
+   * edits as a 「Page」 field whatever its type.
+   */
+  pageExclude?: ReadonlySet<string>;
 }
 
 const REFERENCE_MATCH_MAX = 50;
@@ -86,6 +92,7 @@ export function FieldValueInput({
   controlRef,
   autoFocus,
   className,
+  pageExclude,
 }: FieldValueInputProps) {
   const i18n = useOptionalI18n();
   const t = useCallback(
@@ -157,6 +164,21 @@ export function FieldValueInput({
             </span>
           ) : undefined
         }
+      />
+    );
+  } else if (field.type === "page" || pageExclude) {
+    return (
+      <PageSelect
+        exclude={pageExclude}
+        className={`datatable-value-field ${className ?? ""}`}
+        label={label}
+        icon={showTypeIcon ? resolveFieldGlyph(field) : undefined}
+        text={text}
+        placeholder={placeholder ?? t("pageNone")}
+        missingLabel={t("pageMissing")}
+        onChange={onChange}
+        error={error}
+        errorId={errorId}
       />
     );
   } else if (field.type === "number") {
@@ -441,5 +463,76 @@ function ReferenceComboBox({
         </ListBox>
       </Popover>
     </AriaComboBox>
+  );
+}
+
+/**
+ * ADR-337 사용자 결정 4 — a 「Page」 cell picks one of the project's route pages (the Pages system
+ * collection's rows — its name, the route beside it). A cell naming a page that is gone keeps its
+ * value and says so (「대상 없음」) until another page is picked.
+ */
+function PageSelect({
+  exclude,
+  className,
+  label,
+  icon,
+  text,
+  placeholder,
+  missingLabel,
+  onChange,
+  error,
+  errorId,
+}: {
+  exclude?: ReadonlySet<string>;
+  className: string;
+  label: string;
+  icon?: ReturnType<typeof resolveFieldGlyph>;
+  text: string;
+  placeholder: string;
+  missingLabel: string;
+  onChange: (text: string) => void;
+  error?: string | null;
+  errorId: string;
+}) {
+  const pages = useDataStore((state) => state.collections.get(PAGES_DATA_ID));
+  const options = useMemo(() => {
+    const out = [{ value: "", label: placeholder }];
+    let found = text === "";
+    for (const row of pages?.mockData ?? []) {
+      const id = row.id;
+      if (typeof id !== "string") continue;
+      if (id === text) found = true;
+      else if (exclude?.has(id)) continue;
+      out.push({
+        value: id,
+        label: `${String(row.name ?? id)} · ${String(row.route ?? "")}`,
+      });
+    }
+    if (!found) out.push({ value: text, label: missingLabel });
+    return out;
+  }, [pages, text, placeholder, missingLabel, exclude]);
+  return (
+    <PropertySelect
+      className={className}
+      label={label}
+      icon={icon}
+      value={text}
+      optionValueMode="literal"
+      translateOptions={false}
+      options={options}
+      onChange={onChange}
+      afterControl={
+        error ? (
+          <span
+            id={errorId}
+            role="alert"
+            className="datatable-value-error"
+            slot="description"
+          >
+            {error}
+          </span>
+        ) : undefined
+      }
+    />
   );
 }

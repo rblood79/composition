@@ -28,6 +28,7 @@ import {
   type ViewFieldKind,
 } from "./comparison";
 import { viewSortOrder } from "./sortOrder";
+import { PAGE_FIELD_REFERENCE, PAGE_FIELD_TYPE } from "../pageField";
 import { withComputedCells } from "../formula/compute";
 import { resolveCollectionSnapshot } from "../collectionSnapshot";
 import type { CollectionState } from "../../types/collection.types";
@@ -114,7 +115,12 @@ export function viewRunSchema(
             id: field.id,
             key: field.key,
             ...(field.type ? { type: field.type } : {}),
-            ...(field.reference ? { reference: field.reference } : {}),
+            ...(field.reference
+              ? { reference: field.reference }
+              : // (ADR-337 — a page field reads the Pages system collection: `[menu, name]`.)
+                field.type === PAGE_FIELD_TYPE
+                ? { reference: PAGE_FIELD_REFERENCE }
+                : {}),
             ...(field.formula ? { formula: field.formula } : {}),
             ...(field.encoding ? { encoding: field.encoding } : {}),
           },

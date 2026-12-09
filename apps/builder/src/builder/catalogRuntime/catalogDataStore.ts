@@ -24,6 +24,7 @@ import {
   type CatalogCommand,
 } from "../../../../../packages/shared/src/catalog/commands/compose";
 import { setDataEntries } from "../../../../../packages/shared/src/catalog/commands/data";
+import { isPageField } from "../../../../../packages/shared/src/collections/pageField";
 import {
   isPagesSystemCollection,
   PAGES_SYSTEM_COLLECTION_ID,
@@ -406,13 +407,26 @@ export function bindCatalogDataStore(
       }
       // (A collection's entry is made inside the step: the Pages system collection's write-back
       //  reads the document the step plans against, and refuses as a step does — ADR-337.)
-      const putsFor = (reader: Reader): DataEntry[] => [
-        ...(write.collections ?? []).map((table) =>
+      const putsFor = (reader: Reader): DataEntry[] => {
+        const collections = (write.collections ?? []).map((table) =>
           toCollectionEntry(table, reader),
-        ),
-        ...(write.endpoints ?? []).map(toEndpointEntry),
-        ...(write.variables ?? []).map(toProjectVariableEntry),
-      ];
+        );
+        return [
+          ...collections,
+          // (ADR-337 Decision 1 — a first 「Page」 column makes the Pages system collection it reads,
+          //  in the same step: its lists read the pages from there.)
+          ...(collections.some(
+            (entry) =>
+              !isPagesSystemCollection(entry) && entry.schema.some(isPageField),
+          ) &&
+          !reader.getEntry(PAGES_SYSTEM_COLLECTION_ID) &&
+          !collections.some(isPagesSystemCollection)
+            ? [pagesSystemEntry()]
+            : []),
+          ...(write.endpoints ?? []).map(toEndpointEntry),
+          ...(write.variables ?? []).map(toProjectVariableEntry),
+        ];
+      };
       const putCount =
         (write.collections?.length ?? 0) +
         (write.endpoints?.length ?? 0) +

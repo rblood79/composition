@@ -2722,6 +2722,10 @@ const catalog: TranslationKeys = {
     editorPagesSystem:
       "The rows are the project's pages — add, remove or move pages in the Navigator. Name, route and parent edit the page; your own columns are yours.",
     pagesSystem: "System collection",
+    pageNone: "None",
+    pageMissing: "Missing page",
+    pageMissingRows:
+      "{count} rows point at a deleted page and are left out of the list",
     editorNoKey:
       "No key field — edits made in the running app are lost when it loads again. Turn on 「Key field」 in a column's settings to keep them.",
     confirmDelete: "Are you sure you want to delete this?",
@@ -3897,6 +3901,7 @@ const semanticLabels: Record<string, string> = {
   "datatable.types.url": "URL",
   "datatable.types.image": "Image",
   "datatable.types.reference": "Reference",
+  "datatable.types.page": "Page",
   "datatable.types.json": "JSON",
   "datatable.typeHints.string": "Text — names, titles, descriptions",
   "datatable.typeHints.number": "Number — for math and sorting",
@@ -3908,6 +3913,8 @@ const semanticLabels: Record<string, string> = {
   "datatable.typeHints.array": "A list of values (JSON)",
   "datatable.typeHints.object": "A set of name · value pairs (JSON)",
   "datatable.typeHints.reference": "Points at a row of another table",
+  "datatable.typeHints.page":
+    "A page of the project — its name and route read along",
   "datatable.typeHints.json": "A list or a set of name · value pairs",
   "datatable.fieldFormat": "Format",
   "datatable.fieldFormatNone": "Text",
@@ -4240,6 +4247,8 @@ const formattedMessages: Record<
     `${String(args?.path ?? "")} · ${String(args?.count ?? 0)} rows`,
   "datatable.importRows": (args) => `${String(args?.count ?? 0)} rows`,
   "datatable.importDone": (args) => `Imported ${String(args?.rows ?? 0)} rows.`,
+  "datatable.pageMissingRows": (args) =>
+    `${String(args?.count ?? 0)} rows point at a deleted page and are left out of the list`,
   "datatable.apiSaved": (args) =>
     `Saved to table "${String(args?.name ?? "")}".`,
   "datatable.apiSaveFailed": (args) =>

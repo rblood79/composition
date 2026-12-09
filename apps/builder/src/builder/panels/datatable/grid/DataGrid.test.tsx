@@ -23,17 +23,18 @@ import {
   vi,
 } from "vitest";
 
-const { applyDataChange, toastError } = vi.hoisted(() => ({
+const { applyDataChange, toastError, collections } = vi.hoisted(() => ({
   applyDataChange: vi.fn(async () => ({})),
   toastError: vi.fn(),
+  collections: new Map<string, unknown>(),
 }));
 
 vi.mock("../../../stores/data", () => ({
   // ADR-289 — the row form reads `getState()` at save (the latest rows · the Update target).
   useDataStore: Object.assign(
     (selector: (s: Record<string, unknown>) => unknown) =>
-      selector({ applyDataChange, collections: new Map() }),
-    { getState: () => ({ applyDataChange, collections: new Map() }) },
+      selector({ applyDataChange, collections }),
+    { getState: () => ({ applyDataChange, collections }) },
   ),
 }));
 // 오류는 토스트 (Phase 1 결정 — role=status 는 결과만), 결과는 Data 패널 status 영역
@@ -1152,5 +1153,129 @@ describe("DataGrid — ADR-337 Phase 4 Pages system collection", () => {
     );
     await waitFor(() => again.getByRole("menuitem", { name: "Delete column" }));
     expect(again.getByRole("menuitem", { name: "Edit column" })).toBeTruthy();
+  });
+});
+
+describe("DataGrid — ADR-337 Phase 5 Page column", () => {
+  const MENU: DataTable = {
+    id: "menu",
+    name: "Top menu",
+    project_id: "p",
+    schema: [
+      { id: "f-label", key: "label", type: "string" },
+      { id: "f-page", key: "page", type: "page" },
+    ],
+    mockData: [
+      { label: "Start", page: "project:page:home" },
+      { label: "Gone", page: "project:page:deleted" },
+    ],
+    useMockData: true,
+  } as unknown as DataTable;
+
+  it("칸은 페이지 이름 (지운 페이지는 「대상 없음」) · 편집은 페이지 고르기가 있는 행 양식", async () => {
+    collections.set("pages", {
+      id: "pages",
+      mockData: [
+        { id: "project:page:home", name: "Home", route: "/" },
+        { id: "project:page:docs", name: "Docs", route: "/docs" },
+      ],
+    });
+    try {
+      const { container, findByRole } = render(
+        wrap(<DataGrid table={MENU} virtualized={false} />),
+      );
+      expect(cell(container, 0, "page").textContent).toBe("Home");
+      expect(cell(container, 1, "page").textContent).toBe("Missing page");
+      fireEvent.doubleClick(cell(container, 0, "page"));
+      const form = await findByRole("dialog");
+      const picker = within(form)
+        .getAllByRole("button")
+        .find((button) => button.textContent?.includes("Home · /"))!;
+      fireEvent.click(picker);
+      expect(
+        (await findByRole("option", { name: "Docs · /docs" })).textContent,
+      ).toContain("Docs");
+    } finally {
+      collections.clear();
+    }
+  });
+
+  it("Pages 의 부모 칸: 페이지 이름 · 행 양식의 고르기는 자기 · 하위 · Home 을 뺀다", async () => {
+    const rows = [
+      {
+        id: "project:page:home",
+        name: "Home",
+        route: "/",
+        parentId: "",
+        isHome: true,
+        ancestors: ["project:page:home"],
+      },
+      {
+        id: "project:page:docs",
+        name: "Docs",
+        route: "/docs",
+        parentId: "",
+        isHome: false,
+        ancestors: ["project:page:home", "project:page:docs"],
+      },
+      {
+        id: "project:page:guide",
+        name: "Guide",
+        route: "/docs/guide",
+        parentId: "project:page:docs",
+        isHome: false,
+        ancestors: [
+          "project:page:home",
+          "project:page:docs",
+          "project:page:guide",
+        ],
+      },
+      {
+        id: "project:page:blog",
+        name: "Blog",
+        route: "/blog",
+        parentId: "",
+        isHome: false,
+        ancestors: ["project:page:home", "project:page:blog"],
+      },
+    ];
+    const PAGES = {
+      id: "pages",
+      name: "Pages",
+      project_id: "p",
+      system: "pages",
+      schema: [
+        { id: "f-pages-id", key: "id", type: "string" },
+        { id: "f-pages-name", key: "name", type: "string" },
+        { id: "f-pages-parentId", key: "parentId", type: "string" },
+      ],
+      mockData: rows,
+      useMockData: true,
+    } as unknown as DataTable;
+    collections.set("pages", PAGES);
+    try {
+      const { container, findByRole } = render(
+        wrap(<DataGrid table={PAGES} virtualized={false} />),
+      );
+      expect(cell(container, 2, "parentId").textContent).toBe("Docs");
+      fireEvent.doubleClick(cell(container, 1, "parentId"));
+      const form = await findByRole("dialog");
+      const picker = within(form)
+        .getAllByRole("button")
+        .find((button) =>
+          button
+            .closest("fieldset")
+            ?.querySelector("legend")
+            ?.textContent?.includes("parentId"),
+        )!;
+      fireEvent.click(picker);
+      await findByRole("option", { name: "Blog · /blog" });
+      const names = (await findByRole("listbox")).textContent ?? "";
+      expect(names).not.toContain("Home · /");
+      expect(names).not.toContain("Docs · /docs");
+      expect(names).not.toContain("Guide · /docs/guide");
+    } finally {
+      collections.clear();
+    }
   });
 });

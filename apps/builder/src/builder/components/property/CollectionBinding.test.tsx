@@ -46,10 +46,12 @@ vi.mock("../../catalogRuntime/react.runtime", async () => {
   };
 });
 // collection 목록 hook mock — 단위 렌더용 (실제 hook 계약: DataTable[] 반환)
+const extraCollections = vi.hoisted(() => [] as unknown[]);
 vi.mock("../../stores/data", () => ({
   useCollections: () => [
     { id: "c-users", name: "Users", description: "Users collection" },
     { id: "c-roles", name: "Roles", description: "Roles collection" },
+    ...extraCollections,
   ],
 }));
 
@@ -493,5 +495,46 @@ describe("CollectionBinding — 새 테이블 액션은 행 액션 열 (2026-09-
     const { container } = renderWithI18n(<CollectionBindingActions />);
     expect(container.firstChild).toBeNull();
     routeParams.projectId = "p-1";
+  });
+});
+
+describe("CollectionBinding — ADR-337 「대상 없음」 (판독 Round 5 LOW)", () => {
+  it("지운 페이지를 가리키는 행 수는 목록이 읽는 행 (API 표 = 불러온 행) 에서 센다", () => {
+    extraCollections.push(
+      {
+        id: "pages",
+        name: "Pages",
+        schema: [],
+        mockData: [{ id: "project:page:home", name: "Home", route: "/" }],
+        useMockData: true,
+      },
+      {
+        id: "menu",
+        name: "Top menu",
+        schema: [{ id: "f-page", key: "page", type: "page" }],
+        mockData: [],
+        runtimeData: [
+          { page: "project:page:home" },
+          { page: "project:page:gone" },
+        ],
+        useMockData: false,
+        status: "success",
+      },
+    );
+    try {
+      const { container } = renderWithI18n(
+        <CollectionBinding
+          value={{
+            source: "dataTable",
+            collectionId: "menu",
+            name: "Top menu",
+          }}
+          onChange={() => {}}
+        />,
+      );
+      expect(container.textContent).toContain("1 rows point at a deleted page");
+    } finally {
+      extraCollections.length = 0;
+    }
   });
 });

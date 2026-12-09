@@ -50,6 +50,12 @@ export const sideNavBinding: PrimitiveBinding = {
   source: { kind: "internal", renderer: "sidenav" },
   props: {
     accepts: {
+      // ADR-337 Decision 6 — its rows (Pages, or a menu collection with a 「Page」 column).
+      dataBinding: {
+        kind: "binding",
+        label: "Data source",
+        section: "collection",
+      },
       // RAC `NavigationTreeProps.selectedRoute` — matched against each item's `href`. Unset: the
       //   page being drawn (ADR-300 user decision 1).
       selectedRoute: {

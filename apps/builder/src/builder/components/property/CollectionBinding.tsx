@@ -20,6 +20,7 @@ import { useParams } from "react-router";
 import { useI18n } from "@/i18n";
 import type { DataBindingValue } from "@composition/shared";
 import { resolveBoundCollection, resolveField } from "@composition/shared";
+import { resolveCollectionSnapshot } from "../../../../../../packages/shared/src/collections/collectionSnapshot";
 import {
   DATE_AXIS_ROLES,
   dateAxisRoleAccepts,
@@ -27,7 +28,14 @@ import {
   type DateAxisRole,
 } from "../../../../../../packages/shared/src/collections/dateAxisRoles";
 import { DatabasePlus, ListTree, X } from "lucide-react";
-import React, { Suspense, lazy, memo, useCallback, useState } from "react";
+import React, {
+  Suspense,
+  lazy,
+  memo,
+  useCallback,
+  useMemo,
+  useState,
+} from "react";
 import { Radio, RadioGroup } from "react-aria-components/RadioGroup";
 import { SelectValue } from "react-aria-components/Select";
 import type { DataField } from "../../../types/builder/data.types";
@@ -42,6 +50,10 @@ import {
 import type { CatalogWorkspace } from "../../catalogRuntime/workspace";
 import { catalogStaticItemCount } from "../../../../../../packages/shared/src/catalog/commands";
 import { cascaderTableOf } from "../../../../../../packages/shared/src/catalog/runtime/cascader";
+import {
+  PAGES_DATA_ID,
+  withPageCells,
+} from "../../../../../../packages/shared/src/collections/pageField";
 import {
   ActionIconButton,
   ActionTooltipTrigger,
@@ -454,6 +466,20 @@ export const CollectionBinding = memo(function CollectionBinding({
     selectedCollectionId !== null
       ? (collections.find((dt) => dt.id === selectedCollectionId) ?? null)
       : null;
+  // ADR-337 Decision 5 — the rows the list leaves out because their page is gone (「대상 없음」 —
+  // the same reading as the lists', `withPageCells`).
+  const missingPages = useMemo(() => {
+    if (!selectedCollection) return 0;
+    const pages = collections.find((dt) => dt.id === PAGES_DATA_ID);
+    // (The rows its lists read — an API table's loaded rows, `resolveCollectionSnapshot`.)
+    return (
+      withPageCells(
+        resolveCollectionSnapshot(selectedCollection).data,
+        selectedCollection.schema,
+        pages?.mockData ?? [],
+      )?.missing ?? 0
+    );
+  }, [selectedCollection, collections]);
   const fieldOptions: readonly DataField[] = (
     selectedCollection?.schema ?? []
   ).filter((field) => typeof field.id === "string" && field.id.length > 0);
@@ -589,6 +615,11 @@ export const CollectionBinding = memo(function CollectionBinding({
             />
           ))}
 
+        {selectedCollectionId && missingPages > 0 && (
+          <div className="binding-empty" role="status">
+            {t("datatable.pageMissingRows", { count: String(missingPages) })}
+          </div>
+        )}
         {selectedCollectionId && repeatedKeys > 0 && (
           <div className="binding-empty">
             {t("propertiesPanel.cascaderRepeatedKey", {

@@ -1,6 +1,6 @@
 # ADR-337 breakdown — Pages 시스템 collection · 내비게이션 연결
 
-> 본문: [ADR-337](../337-pages-system-collection-navigation-binding.md). 이 문서는 Phase · 파일 · 시험의 구현 상세다. 결정은 본문이 정본이다.
+> 본문: [ADR-337](../completed/337-pages-system-collection-navigation-binding.md). 이 문서는 Phase · 파일 · 시험의 구현 상세다. 결정은 본문이 정본이다.
 
 ## 1. 전제 점검 (fork 4 질문)
 
@@ -145,4 +145,29 @@ Builder 의 행 진입 (붙여넣기 · 파일 · 가져오기 · 격자 입력 
 - 넓은 실행: builder datatable · catalogRuntime · stores 5,384 통과 · shared catalog 2,172 통과 (실패 `adr322D1Static` 하나 — 읽는 `components/Cascader.tsx` 와 시험 파일이 HEAD 그대로라 기존 실패).
 - live — `adr337-g3-live.mjs` **25/25** (6절 추가, 2026-12-10, Playwright Chrome headless, dev 5173): Pages 목록 행 잠금 · 버튼 0 · 머리글 잠금 · 안내 · 읽기 전용 열 (id · order · depth · isHome) · 편집 열 (name · route · parentId) · Insert ▾ = 「Insert column…」 하나 · Guide 의 name 칸 입력 「Handbook」 → 페이지 이름이 그 step 에서 바뀌고 Canvas Breadcrumbs 가 따라옴 · depth 칸 Enter 로 편집기 안 열림 · 선택 행 Delete 없음 · page error 0.
 - 판독 Round 4 (reviewer agent): HIGH-1 (경로 칸이 Page Settings 경로 규칙을 건너뜀) · MEDIUM (이름 trim · 빈 값, 부모 선택지 · 깊이) 수리 — 세 칸이 페이지 편집기와 같은 판정 함수를 지난다 (`catalogPageRouteEdit` · rename trim · `catalogParentPageOptions`). 수리 검증 원복 RED 3/3 · 넓은 실행 builder 5,515 통과 · live 25/25 재실행. LOW 3 deferred ([reviews/337.md](../reviews/337.md) Round 4).
-- 부모 칸은 지금 페이지 id 글자다 — Phase 5 의 「Page」 필드 타입 (페이지 Select) 이 생기면 parentId 열이 그 편집기를 쓴다.
+- (Phase 5 에서 닫힘) 부모 칸은 지금 페이지 id 글자다 — Phase 5 의 「Page」 필드 타입 (페이지 Select) 이 생기면 parentId 열이 그 편집기를 쓴다.
+
+### Phase 5 (필드 타입 「Page」) — 2026-12-10
+
+- 사용자 결정 4 = 필드 타입 「Page」 (기존 참조 필드로 Pages 를 가리키는 안은 고르지 않음). 값 = 페이지 id. 등록: `DATA_FIELD_TYPES` · builder `DataFieldType` · `normalizeRows` (글자) · 열 타입 목록 `FIELD_TYPES` + i18n · 문서 검증 (`page` 필드의 `reference` = `PAGE_FIELD_REFERENCE` 거절). AI 표 생성 타입 (`DATA_VALUE_FIELD_TYPES`) 에는 넣지 않음 — 페이지 id 는 프로젝트마다 다르다.
+- 읽기 (`collections/pageField.ts` `withPageCells`): 행 사본에 `<열>.name` · `<열>.route` 를 붙이고 (저장 안 함 · `computedCopyOf` 로 편집은 원본 행), 지운 페이지를 가리키는 행은 빼고 센다. 빈 칸 행은 남는다 (묶음 행). 같은 행 · 페이지 · 열이면 같은 배열 (보기 memo 가 행 배열을 key 로 읽는다).
+  - `catalogBoundRows` 맨 앞 `pageCellsTable` 이 바운드 collection 을 그 행으로 바꾼다 — Canvas · Preview · Publish 가 같은 함수. 원래 자리 (mock · API) 를 지킨다 (판독 Round 5). 결과 `CatalogBoundRows.missingPages`.
+  - 페이지 = Pages 시스템 collection 의 행 (source id `pages` — `PAGES_DATA_ID`). Pages 자신의 「Page」 열은 자기 행을 읽는다 (판독 Round 5). Pages entry 가 없으면 이름 붙인 페이지는 모두 「대상 없음」 (조용히 통과하지 않음).
+  - 보기: `viewRunSchema` 가 page 필드에 Pages 참조를 준다 — `[열, name]` 조건 · 정렬이 ADR-284 경로 그대로.
+  - 저장형 템플릿 `{#<id>.route}` 는 행의 flat key `<key>.route` 를 먼저 읽는다 (`fieldTemplate.ts` — 이름형과 같은 우선순위).
+  - 다시 읽기: 페이지 명령은 이미 모든 root 를 다시 그린다 (`structureChanged`) — 따로 의존을 두지 않음 (넣었다가 반증 시험이 없어 걷음).
+- 쓰기: Data store sink 가 첫 「Page」 열을 쓰는 step 에서 Pages entry 를 만든다 (Decision 1 — undo 한 번).
+- 연결: Page 열이 하나인 collection 에 Nav · SideNav · Breadcrumbs 를 연결하면 항목이 `{#<열>.route}` · `{#<열>.name}` (`dataBindingCommand.ts` `pageTemplatesOf` — Pages 는 그대로 `{route}` · `{name}`). Nav · SideNav 에 Data source 칸 (`dataBinding`) — Phase 3 에서 반복 표에만 넣고 패널 칸이 빠져 있었다 (live 에서 발견).
+- UI: Data 패널 칸 = 페이지 이름 (지운 페이지 「Missing page」) · 편집 = 행 양식의 페이지 고르기 (`FieldValueInput` `PageSelect` — `PanelSelect` 계열 `PropertySelect`). Pages 의 부모 칸도 같은 고르기 — 자기 · 하위 (`ancestors`) · Home 제외 (Phase 4 의 남은 항목). Design 패널 Data source 아래 「지워진 페이지를 가리키는 행 N 개는 목록에서 빠졌다」 (같은 `withPageCells`).
+- 시험: shared `adr337PageField` 5 (세 경우 · 바운드 행 · 두 템플릿 형 · 보기 참조 · Round 5) · builder `adr337PageField` (첫 열 → entry · Nav 연결 · 세션 행 · 이름 변경 · 삭제 · undo) · `DataGrid.test` 「ADR-337 Phase 5」 2. 바뀐 기대: 열 타입 7 개 (`ColumnEditorPopover.test`) · 정적 게이트 `collectionResolve.static` 이 `PAGES_DATA_ID` 를 id 인자로 허용.
+- 원복 RED 11: 행 읽기 연결 · flat key · sink entry · 보기 참조 · 메뉴 템플릿 · 빼고 세기 (6) · 부모 제외 · 칸 이름 · 행 양식 편집 (3) · Round 5 수리 2 — 모두 실패, 바이트 복원 확인.
+- 넓은 실행: shared collections · catalog 2,558 + codeView · schemas · state · interactions 492 통과 (실패 `adr322D1Static` 하나 — ADR-335 `27ddac5854` 뒤 Cascader 가 `div` 를 그리지 않음, 이 변경과 무관). builder catalogRuntime · datatable · property · stores · preview · ai 7,651 통과.
+- G4: `pnpm codex:preflight` 통과 · `pnpm docs:stale-symbols` 0 · `data-interaction.md` §4 한 줄 (`pnpm docs:rule-size` 통과).
+- live — `adr337-g3-live.mjs` **31/31** (7절 추가 — 행 양식에서 고르기 · 저장 포함, 본문 `### Live Exercise`). 하니스는 앱의 data store 모듈을 resource 목록에서 찾아 import 한다 (dev 서버가 고친 모듈을 `?t=` 로 내면 맨 경로는 묶이지 않은 두 번째 store).
+- 판독 Round 5 (reviewer agent): MEDIUM 2 수리 — (1) API collection 에 Page 열이 있으면 대체 table 이 `useMockData: true` 라 보기의 「전체 데이터」 판정이 늘 참 (부분 집계를 전체로 보임) → 원래 자리에 행을 넣음, (2) Pages 자신의 Page 열이 자기 source 를 빼고 찾아 그 행이 모두 빠짐 → 자기 행을 읽음. 수리 검증 원복 RED 2/2 · live 31/31 재실행. LOW deferred 2 ([reviews/337.md](../reviews/337.md) Round 5). 실행자 종결.
+- Code 보기 데이터 파일의 행 타입: 「Page」 열 = `string` (페이지 id). JSON schema 내보내기 · 기본값 판정은 기본 분기 (글자) 그대로.
+- 보기: 패널 (`catalogViewFields`) 도 같은 `viewRunSchema` 를 읽어 `page.name` · `page.route` … 를 보기 필드로 낸다. 연결 보기의 `[page, name]` 조건은 `catalogBoundRows` 로 시험 (`adr337PageField` 「보기」).
+- (닫힘 2026-12-10) 메뉴 collection 을 `parentId` 트리로 SideNav 에 연결했을 때 부모 행의 페이지가 지워지면: 그 행만 빠지고 (세어짐) 하위 행은 맨 위 행으로 남는다 (`parentRowsToTree` — 「부모 없는 행은 root」). 탐침 시험으로 확인, 코드 변경 없음.
+- (닫힘 2026-12-10) 판독 Round 5 LOW — Design 패널 「대상 없음」 수가 API 표에서도 mock 행을 셈 → 목록이 읽는 행 (`resolveCollectionSnapshot`) 에서 센다. 시험 `CollectionBinding.test` 「ADR-337」 · 원복 RED 확인.
+- 본문 이동: `completed/` 에 새 본문을 만들고 링크 검증 · README 완료 표 · 열림 5 · 완료 354 반영. 옛 경로 (`docs/adr/337-…md`) 삭제는 사용자 확인 뒤.
+- 메뉴 항목 글자 = 페이지 이름이다 (`{#<열>.name}`). 메뉴만의 이름은 사용자 열 + 템플릿 편집 또는 계산 열 (Decision 4) 로.

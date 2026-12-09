@@ -7,6 +7,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [ADR-337 Implemented — 필드 타입 「Page」 · 여러 메뉴] - 2026-12-10
+
+### Added
+
+- **필드 타입 「Page」**: Data 패널의 열 타입에 「Page」 가 생겼다 (값 = 프로젝트의 페이지 하나, 사용자 결정 4). 칸에는 페이지 이름이 보이고, 고치면 행 양식이 페이지 고르기를 연다. 지운 페이지를 가리키는 칸은 「Missing page」.
+- **상단 메뉴 · 바닥 메뉴**: 일반 표에 「Page」 열을 두고 Nav · SideNav · Breadcrumbs 를 그 표에 연결하면, 항목이 그 페이지의 경로 · 이름을 읽는다 (`{page.route}` · `{page.name}` — 열 이름을 바꿔도 이어짐). 페이지 이름 · 경로를 바꾸면 메뉴가 바로 따라온다. 표의 행 순서 · 일부 페이지만 · 사용자 열 (아이콘 등) 로 메뉴마다 다르게 만든다.
+  - 지운 페이지를 가리키는 행은 목록에서 빠지고, Design 패널 Data source 아래에 「지워진 페이지를 가리키는 행 N 개는 목록에서 빠졌다」 가 보인다 (조용히 빈 링크가 되지 않음).
+  - 보기 조건 · 정렬은 그 페이지의 이름 · 경로로도 고를 수 있다 (`[page, name]`).
+  - 첫 「Page」 열을 만들면 같은 걸음에서 Pages collection 이 생긴다 (되돌리기 한 번).
+- **Nav · SideNav 의 Data source 칸**: Design 패널 Collection 절에서 연결할 표를 고르고 볼 수 있다 (전에는 연결 명령으로만).
+
+### Changed
+
+- **Pages 표의 부모 칸**: 페이지 이름으로 보이고, 고치면 행 양식의 페이지 고르기 (자기 · 하위 페이지 · Home 제외).
+  - 위치: `collections/pageField.ts` `withPageCells` · `catalog/runtime/dataBinding.ts` `pageCellsTable` · `collections/view/evaluate.ts` `viewRunSchema` · `catalogRuntime/catalogDataStore.ts` · `catalogRuntime/dataBindingCommand.ts` `pageTemplatesOf` · `panels/datatable/grid/*` · `components/property/CollectionBinding.tsx` · ADR-337 Phase 5
+
+### Tests
+
+- live `apps/builder/scripts/adr337-g3-live.mjs` 31/31 — 「Page」 열 메뉴 6 항목 (Canvas · Preview 링크 · 지운 페이지 제외 · 이름 변경 따라감 · Design 「대상 없음」 · 격자 칸 이름 · 행 양식에서 페이지 골라 저장).
+
 ## [Data 프리셋 — 계층 참조와 컴포넌트 연결] - 2026-12-10
 
 ### Fixed

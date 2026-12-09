@@ -45,6 +45,12 @@ import {
 import { storeKeyOf } from "./collectionStoreKeys";
 import { collectionRowKeyOf } from "./cascaderLevels";
 import { formulaRuntimeSync } from "../../collections/formula/engine";
+import { resolveCollectionSnapshot } from "../../collections/collectionSnapshot";
+import {
+  isPageField,
+  PAGES_DATA_ID,
+  withPageCells,
+} from "../../collections/pageField";
 import { catalogRowQueryResolve, type CatalogRowQuery } from "./viewQuery";
 import { viewSortOrder } from "../../collections/view/sortOrder";
 import {
@@ -223,6 +229,49 @@ export function catalogFieldUsageElements(
 }
 
 /**
+ * ADR-337 Decision 5 — a collection with a page field as its lists read it: its rows with the page
+ * values beside each page field (`withPageCells`, the pages = the Pages system collection's rows —
+ * none when the project has no Pages entry: every named page is gone, loudly). The same table while
+ * the rows and the pages stay (a view's memo keys on the rows). Rows not loaded yet stay as they are.
+ */
+const pageCellTables = new WeakMap<
+  object,
+  { rows: readonly unknown[]; table: CollectionDataSource; missing: number }
+>();
+function pageCellsTable(
+  table: CollectionDataSource,
+  sources: readonly CollectionDataSource[],
+): { table: CollectionDataSource; missing: number } | undefined {
+  if (!(table.schema ?? []).some(isPageField)) return undefined;
+  const snapshot = resolveCollectionSnapshot(table);
+  if (snapshot.status !== "success") return undefined;
+  // (Pages' own user column of type Page reads its own rows — 판독 Round 5.)
+  const pagesSource =
+    table.id === PAGES_DATA_ID
+      ? table
+      : sources.find((source) => source.id === PAGES_DATA_ID);
+  const pages = pagesSource
+    ? resolveCollectionSnapshot(pagesSource).data
+    : NO_PAGES;
+  const cells = withPageCells(snapshot.data, table.schema, pages);
+  if (!cells) return undefined;
+  const held = pageCellTables.get(table);
+  if (held && held.rows === cells.rows) return held;
+  const out = {
+    rows: cells.rows,
+    missing: cells.missing,
+    // (The rows in the slot they came from: an API collection stays one — a view reads
+    //  `useMockData` as 「the whole data」, 판독 Round 5.)
+    table: table.useMockData
+      ? { ...table, mockData: cells.rows as never }
+      : { ...table, runtimeData: cells.rows as never },
+  };
+  pageCellTables.set(table, out);
+  return out;
+}
+const NO_PAGES: readonly unknown[] = [];
+
+/**
  * The data rows a binding shows (ADR-248 4e-4e): the collection's current rows (mock or runtime,
  * `resolveCollectionSnapshot`) through the old projection row reader (label/description/icon/
  * value heuristics and `fieldMap` roles), at most the old window limit. `undefined` = the
@@ -234,7 +283,7 @@ export function catalogFieldUsageElements(
  */
 export function catalogBoundRows(
   ref: CatalogRowBinding,
-  sources: readonly CollectionDataSource[],
+  given: readonly CollectionDataSource[],
   kind: "items" | "records" = "items",
   limit = COLLECTION_ROW_PROJECTION_WINDOW_LIMIT,
   /** ADR-310 Phase 7 — a page's first row (`[start, limit)` — the rows before it are the earlier pages'). */
@@ -250,8 +299,15 @@ export function catalogBoundRows(
   remoteLevels = false,
 ): CatalogBoundRows | undefined {
   const dataBinding = catalogBindingValue(ref);
-  const table = dataBinding && resolveBoundCollection(dataBinding, sources);
-  if (!dataBinding || !table) return undefined;
+  const found = dataBinding && resolveBoundCollection(dataBinding, given);
+  if (!dataBinding || !found) return undefined;
+  // (ADR-337 Decision 5 — a page field's `name` · `route` beside it, the rows whose page is gone
+  //  left out: every reader below — a view, the items, the trees — reads these rows.)
+  const paged = pageCellsTable(found, given);
+  const table = paged?.table ?? found;
+  const sources = paged
+    ? given.map((source) => (source === found ? paged.table : source))
+    : given;
   // ADR-284 Decision 3 · 6 — the view runs on the collection's whole rows, before the display
   // window below: its result stands in for the collection's rows (every reader after this point —
   // items · records · trees · the "+N more" total — reads the view's rows).
@@ -468,6 +524,8 @@ export function catalogBoundRows(
       ? levelParentField(dataBinding, collections)
       : undefined;
   if (shown && levelParent) Object.assign(shown, { levelParent });
+  if (shown && paged?.missing)
+    Object.assign(shown, { missingPages: paged.missing });
   return shown && view ? Object.assign(shown, { view }) : shown;
 }
 

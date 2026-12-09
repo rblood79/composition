@@ -466,6 +466,11 @@ export type CatalogBoundRows = readonly CatalogBoundRow[] & {
   readonly notice?: "refused" | "failed" | "loading" | "incomplete";
   /** ADR-284 — the binding's view result (absent = no view). */
   readonly view?: CatalogViewResultMeta;
+  /**
+   * ADR-337 Decision 5 — the rows left out because a page field names a page that is gone
+   * (「대상 없음」 — counted, never a silent pass; absent = none).
+   */
+  readonly missingPages?: number;
   /** The Table sort the rows are already in (the row source ordered them before its window). */
   readonly sorted?: CatalogRowSorts;
   /**

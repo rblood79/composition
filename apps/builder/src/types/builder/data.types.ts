@@ -36,7 +36,9 @@ export type DataFieldType =
   | "array"
   | "object"
   /** ADR-284 — a key of another collection's row (`DataField.reference`). */
-  | "reference";
+  | "reference"
+  /** ADR-337 사용자 결정 4 — a page id (its `name` · `route` read beside it). */
+  | "page";
 
 /** A `string` field's kind — its input (an email · a URL keyboard, an image preview). */
 export type DataFieldFormat = "email" | "url" | "image";

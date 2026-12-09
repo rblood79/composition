@@ -131,6 +131,8 @@ export function jsonFitsType(
       return typeof value === "object" && !Array.isArray(value);
     case "reference":
       return typeof value === "string" || typeof value === "number";
+    case "page":
+      return typeof value === "string";
     case undefined:
     case "string":
       return typeof value === "string";

@@ -2706,6 +2706,9 @@ const catalog: TranslationKeys = {
     editorPagesSystem:
       "행은 프로젝트의 페이지다 — 페이지 추가 · 삭제 · 이동은 Navigator 에서. 이름 · 경로 · 부모 칸은 그 페이지를 고치고, 직접 더한 열은 자유롭게 쓴다.",
     pagesSystem: "시스템 collection",
+    pageNone: "없음",
+    pageMissing: "대상 없음",
+    pageMissingRows: "지워진 페이지를 가리키는 행 {count} 개는 목록에서 빠졌다",
     editorNoKey:
       "key 필드가 없음 — 실행 중인 앱에서 고친 값이 다시 불러오면 사라진다. 열 설정에서 「key 필드」 를 켜면 남는다.",
     confirmDelete: "정말 삭제하시겠습니까?",
@@ -3885,6 +3888,7 @@ const semanticLabels: Record<string, string> = {
   "datatable.types.url": "URL",
   "datatable.types.image": "이미지",
   "datatable.types.reference": "참조",
+  "datatable.types.page": "페이지",
   "datatable.types.json": "JSON",
   "datatable.typeHints.string": "글자 — 이름 · 제목 · 설명",
   "datatable.typeHints.number": "숫자 — 계산 · 정렬에 쓴다",
@@ -3896,6 +3900,7 @@ const semanticLabels: Record<string, string> = {
   "datatable.typeHints.array": "목록 — 값 여러 개 (JSON)",
   "datatable.typeHints.object": "묶음 — 이름 · 값 쌍 (JSON)",
   "datatable.typeHints.reference": "다른 표의 행을 가리킨다",
+  "datatable.typeHints.page": "프로젝트의 페이지 — 이름 · 경로를 같이 읽는다",
   "datatable.typeHints.json": "목록 또는 이름 · 값 묶음",
   "datatable.fieldFormat": "형식",
   "datatable.fieldFormatNone": "텍스트",
@@ -4220,6 +4225,8 @@ const formattedMessages: Record<
   "datatable.importRows": (args) => `${String(args?.count ?? 0)}행`,
   "datatable.importDone": (args) =>
     `${String(args?.rows ?? 0)}행 가져왔습니다.`,
+  "datatable.pageMissingRows": (args) =>
+    `지워진 페이지를 가리키는 행 ${String(args?.count ?? 0)} 개는 목록에서 빠졌다`,
   "datatable.apiSaved": (args) =>
     `"${String(args?.name ?? "")}" 테이블에 저장했습니다.`,
   "datatable.apiSaveFailed": (args) =>

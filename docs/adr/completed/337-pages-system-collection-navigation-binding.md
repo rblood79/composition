@@ -2,19 +2,21 @@
 
 ## Status
 
-Accepted — 2026-12-09 (사용자 `/execute-adr 337` · 리뷰 Round 2 종결 pending 0 · CRITICAL/HIGH 0)
+Implemented — 2026-12-10 (Phase 0 ~ 5 · G0 ~ G4 통과 · live G3 · G4 31/31 — 아래 `### Live Exercise`). Accepted — 2026-12-09 (사용자 `/execute-adr 337` · 리뷰 Round 2 종결 pending 0 · CRITICAL/HIGH 0)
 
-> **사용자 결정 답 (2026-12-09, execute-adr)**: 1 = 행에 넣고 기본 보기가 거름 (`isDynamic` 열 — 예약어 9) · 2 = 「Pages」 · 맨 위 고정 · 잠금 표식 · 3 = Pages 에 연결된 채 놓음 · 5 = 행 = 이동 · 화살표 = 열고 닫기 (RAC 기본). 결정 4 는 Phase 5 앞에서 묻는다.
+> **Phase 5 끝 (2026-12-10)** — 사용자 결정 4 = 필드 타입 「Page」 하나를 더한다 (기존 참조 필드로 Pages 를 가리키는 안은 고르지 않음). 값 = 페이지 id. 행 읽기 (Canvas · Preview · Publish 의 `catalogBoundRows`) 가 `<열>.name` · `<열>.route` 를 행 사본에 붙이고 (저장 안 함 — `withPageCells`), 지운 페이지를 가리키는 행은 빼고 센다 (`missingPages` → Design 패널 Data source 아래 「대상 없음」 문구). 보기는 그 열을 Pages 참조로 읽는다 (`[열, name]`). 첫 「Page」 열이 같은 step 에서 Pages entry 를 만든다. Page 열이 하나인 collection 에 Nav · SideNav · Breadcrumbs 를 연결하면 항목이 `{#<열>.route}` · `{#<열>.name}` 을 받는다. Data 패널: 열 타입 「Page」 · 칸 = 페이지 이름 (지운 페이지 「대상 없음」) · 편집 = 행 양식의 페이지 고르기, Pages 의 부모 칸도 같은 고르기 (자기 · 하위 · Home 제외). Nav · SideNav 에 Data source 칸 (Phase 3 에서 빠졌던 것). 판독 Round 5 MEDIUM 2 수리. 원복 RED 11 · live 31/31. [breakdown §8](../design/337-pages-system-collection-navigation-binding-breakdown.md)
+
+> **사용자 결정 답 (2026-12-09, execute-adr)**: 1 = 행에 넣고 기본 보기가 거름 (`isDynamic` 열 — 예약어 9) · 2 = 「Pages」 · 맨 위 고정 · 잠금 표식 · 3 = Pages 에 연결된 채 놓음 · 5 = 행 = 이동 · 화살표 = 열고 닫기 (RAC 기본). 결정 4 는 Phase 5 앞에서 물었다 — 「Page」 필드 타입 (권고안).
 >
-> **Phase 4 끝 (2026-12-10)** — 결정 1 (처음 연결 때 `isDynamic = false` 보기) · 결정 3 (팔레트 · preset 으로 놓은 Breadcrumbs · SideNav 는 연결된 채) · 원본 안 목록의 연결 자리 근본 해결 (사용자 결정 「slot + 재발 방지 게이트」 — SideNavPanel 의 SideNav · Autocomplete 루트 slot, 게이트 `adr337OriginCollections`) · Data 패널 (시스템 열 읽기 전용 · 이름 · 경로 · 부모 칸 = 같은 step 의 `updatePage` · 행 추가 · 삭제 · 가져오기 없음 · 잠금 표식). **live G3 25/25** (Canvas · Preview · Publish · Data 패널). 다음 Phase 5 (필드 타입 「Page」). [breakdown §8](design/337-pages-system-collection-navigation-binding-breakdown.md)
+> **Phase 4 끝 (2026-12-10)** — 결정 1 (처음 연결 때 `isDynamic = false` 보기) · 결정 3 (팔레트 · preset 으로 놓은 Breadcrumbs · SideNav 는 연결된 채) · 원본 안 목록의 연결 자리 근본 해결 (사용자 결정 「slot + 재발 방지 게이트」 — SideNavPanel 의 SideNav · Autocomplete 루트 slot, 게이트 `adr337OriginCollections`) · Data 패널 (시스템 열 읽기 전용 · 이름 · 경로 · 부모 칸 = 같은 step 의 `updatePage` · 행 추가 · 삭제 · 가져오기 없음 · 잠금 표식). **live G3 25/25** (Canvas · Preview · Publish · Data 패널). 다음 Phase 5 (필드 타입 「Page」). [breakdown §8](../design/337-pages-system-collection-navigation-binding-breakdown.md)
 >
 > **Phase 3 끝 (2026-12-09)** — SideNav 반복 표 행 (Tree 처럼 중첩) · Nav 의 Link = 그룹 반복 (Nav 아래만) · Pages 연결 step 에서 항목 `href` = `{route}` · 글자 `{name}` · Breadcrumbs = 놓인 페이지의 Home → 그 페이지 사슬. 판독 Round 3 (Phase 1 · 2 구현) HIGH 1 · MEDIUM 1 수리. 원복 RED 6/6. live G3 는 Phase 4 와 함께.
 >
-> **Phase 1 · 2 끝 (2026-12-09)** — 표식 entry · 투영 `pagesSystemRows` (Canvas · 세션 · Code 보기) · 다섯 규칙의 거절 (문서 검증이 정본) · 첫 연결이 entry 생성 · 페이지 명령 7 종이 같은 step 에서 연결 행을 바꿈 · Preview 세션 행 편집 거절. 원복 RED 8/8. G2: 페이지 이름 편집 p95 85.7 ~ 95.0 ms vs 대조군 75.7 ~ 82.9 ms (같은 등급). contract 무변경. [breakdown §8](design/337-pages-system-collection-navigation-binding-breakdown.md)
+> **Phase 1 · 2 끝 (2026-12-09)** — 표식 entry · 투영 `pagesSystemRows` (Canvas · 세션 · Code 보기) · 다섯 규칙의 거절 (문서 검증이 정본) · 첫 연결이 entry 생성 · 페이지 명령 7 종이 같은 step 에서 연결 행을 바꿈 · Preview 세션 행 편집 거절. 원복 RED 8/8. G2: 페이지 이름 편집 p95 85.7 ~ 95.0 ms vs 대조군 75.7 ~ 82.9 ms (같은 등급). contract 무변경. [breakdown §8](../design/337-pages-system-collection-navigation-binding-breakdown.md)
 >
-> **Phase 0 끝 (2026-12-09)** — 진입 목록 실측 · G0 기준선 ([breakdown §2](design/337-pages-system-collection-navigation-binding-breakdown.md)). 읽기 진입은 문서 entry → 행 원본 변환 두 곳 (`fromCollectionEntry` · `catalogRuntimeData`) + Code 보기 데이터 파일, schema 는 entry 를 직접 읽는 곳이 6 곳이라 **시스템 열의 schema 정의는 표식 entry 에 저장하고 값만 투영**한다 (값 사본 0 — 규칙 3 그대로). 쓰기는 모두 문서 명령으로 끝나므로 거절의 정본은 문서 검증 (entry · 교차) 하나, Builder store 왕복은 되쓰기에서 시스템 셀을 벗긴다. 기준선 (100 페이지 · 바인딩 3): mock 행 편집 exec p95 75.7 ~ 82.9 ms, 페이지 이름 편집 79.4 ~ 87.2 ms — 지금도 같은 등급이고 둘 다 60 Hz 밖 (root 전체 재생성 — 기존 비용).
+> **Phase 0 끝 (2026-12-09)** — 진입 목록 실측 · G0 기준선 ([breakdown §2](../design/337-pages-system-collection-navigation-binding-breakdown.md)). 읽기 진입은 문서 entry → 행 원본 변환 두 곳 (`fromCollectionEntry` · `catalogRuntimeData`) + Code 보기 데이터 파일, schema 는 entry 를 직접 읽는 곳이 6 곳이라 **시스템 열의 schema 정의는 표식 entry 에 저장하고 값만 투영**한다 (값 사본 0 — 규칙 3 그대로). 쓰기는 모두 문서 명령으로 끝나므로 거절의 정본은 문서 검증 (entry · 교차) 하나, Builder store 왕복은 되쓰기에서 시스템 셀을 벗긴다. 기준선 (100 페이지 · 바인딩 3): mock 행 편집 exec p95 75.7 ~ 82.9 ms, 페이지 이름 편집 79.4 ~ 87.2 ms — 지금도 같은 등급이고 둘 다 60 Hz 밖 (root 전체 재생성 — 기존 비용).
 
-> **리뷰 Round 1 (codex, 2026-12-09)** — [기록](reviews/337.md): MEDIUM 1 반영 (부모 페이지 행의 `href` 를 비우면 RAC · Canvas 의 현재 표시가 사라짐 → 페이지 행은 `href` 유지, 행 클릭 열고 닫기는 묶음 행만 · 사용자 결정 5), 사실 정정 2 (F4 `catalogRuntimeData` 는 세션 upstream · F7 Cascader 포함), 다시 읽기 경로 정정 (페이지 변경 = root 전체 재생성 · 좁힐 때 행 캐시 페이지 의존), LOW 2 (기준선 대조군 · G1 import 검사 한계) 반영. pending 0. **Round 2 (codex 수리 검증)**: HIGH 0 · 새 차단 문제 0 — 행 캐시의 페이지 의존은 범위 축소와 무관하게 늘 필요하다는 LOW 1 반영, 대조군 렌더 비용 동등성은 LOW deferred (G0 실측). 실행자 종결.
+> **리뷰 Round 1 (codex, 2026-12-09)** — [기록](../reviews/337.md): MEDIUM 1 반영 (부모 페이지 행의 `href` 를 비우면 RAC · Canvas 의 현재 표시가 사라짐 → 페이지 행은 `href` 유지, 행 클릭 열고 닫기는 묶음 행만 · 사용자 결정 5), 사실 정정 2 (F4 `catalogRuntimeData` 는 세션 upstream · F7 Cascader 포함), 다시 읽기 경로 정정 (페이지 변경 = root 전체 재생성 · 좁힐 때 행 캐시 페이지 의존), LOW 2 (기준선 대조군 · G1 import 검사 한계) 반영. pending 0. **Round 2 (codex 수리 검증)**: HIGH 0 · 새 차단 문제 0 — 행 캐시의 페이지 의존은 범위 축소와 무관하게 늘 필요하다는 LOW 1 반영, 대조군 렌더 비용 동등성은 LOW deferred (G0 실측). 실행자 종결.
 
 - 사용자 요청: `/create-adr` (2026-12-09) — 방향을 정한 사용자 원문, 대화 순서대로:
   - 「navigator- pages 탭 에 등록된 page들 자체가 route 로 사용 가능 하니 컴퍼넌트중 Breadcrumbs 컴퍼넌트 와 몇개는 자동으로 pages 기반으로 사용가능 하지 않나?」
@@ -28,11 +30,11 @@ Accepted — 2026-12-09 (사용자 `/execute-adr 337` · 리뷰 Round 2 종결 p
   - 원본 = `PageEntry` 하나 (ADR-248).
   - 「열 확장」을 연다. 사용자가 열을 더 붙일 수 있다.
 - 선행 ADR 과의 관계: 분리나 대체가 아니다. 아래 결정은 그대로 두고, 그 위에 읽기 전용 행 원본 하나를 더한다. 결정 지점 1 ~ 3 은 해당하지 않는다.
-  - [ADR-248](completed/248-unified-catalog-document.md): 문서 정본은 `CatalogGraph`.
+  - [ADR-248](248-unified-catalog-document.md): 문서 정본은 `CatalogGraph`.
   - ADR-286: 데이터 정의는 문서 entry.
   - ADR-291: 계산 셀은 읽는 시점에 채운다.
   - ADR-310: 반복 표시.
-  - [ADR-304](completed/304-app-frame-layout-presets.md): Dashboard preset 의 Breadcrumbs · SideNavPanel 자리.
+  - [ADR-304](304-app-frame-layout-presets.md): Dashboard preset 의 Breadcrumbs · SideNavPanel 자리.
 
 ## Context
 
@@ -237,7 +239,7 @@ Accepted — 2026-12-09 (사용자 `/execute-adr 337` · 리뷰 Round 2 종결 p
 - **B 기각**: 값 사본이 ADR-248 원본 하나 규칙을 어긴다. 외부 사례 (Payload) 가 같은 모양에서 stale 결함을 냈다. 사용자가 제기한 문제 그 자체다.
 - **C 기각**: 문서 모델 전체 변경과 모든 프로젝트 변환이 필요하다. 개발 단계 결정 (마이그레이션 코드 0) 과 충돌한다.
 
-> 구현 상세: [337-pages-system-collection-navigation-binding-breakdown.md](design/337-pages-system-collection-navigation-binding-breakdown.md)
+> 구현 상세: [337-pages-system-collection-navigation-binding-breakdown.md](../design/337-pages-system-collection-navigation-binding-breakdown.md)
 
 ### 사용자 결정 (execute-adr 가 해당 Phase 에서 묻는다)
 
@@ -269,6 +271,24 @@ Accepted — 2026-12-09 (사용자 `/execute-adr 337` · 리뷰 Round 2 종결 p
 | G2   | Phase 2   | 페이지 명령 7 종 (추가 · 이름 · 경로 · 부모 · 순서 · 삭제 · undo/redo) 뒤 연결 노드 행이 같은 step 에서 바뀜 (단위) · 100 페이지 이름 편집 frame p95 가 대조군과 같은 등급 (60 Hz floor 안)                                                                                                                                                                                                                           | 다시 읽기 범위를 연결 노드로 좁힘                |
 | G3   | Phase 3·4 | live (실제 Builder): Breadcrumbs · SideNav · Nav 를 Pages 에 연결 → Canvas · Preview · Publish 에서 같은 항목 · 순서 · 현재 페이지 표시 → Navigator 에서 이름 · 경로 · 부모 · 삭제 → 세 표면이 즉시 따라감 · SideNav 하위 페이지가 있는 부모 페이지에 직접 진입 → 그 행 현재 표시 · `aria-current="page"` · 화살표 열고 닫기 (`aria-expanded`) · 묶음 행 (페이지 아님) 은 행 클릭 열고 닫기 · URL 불변 · page error 0 | 어긋난 표면의 행 원본 경로 수리 후 재실행        |
 | G4   | Phase 5   | 여러 메뉴: 참조 collection 으로 상단 메뉴 · 지운 페이지 「대상 없음」 표시 · `pnpm codex:preflight` · `pnpm docs:stale-symbols` 통과                                                                                                                                                                                                                                                                                  | —                                                |
+
+### Live Exercise
+
+2026-12-10 — Playwright (Chrome headless) 가 실제 Builder (dev 5173) 에서 `apps/builder/scripts/adr337-g3-live.mjs` 를 돌렸다: **31/31 PASS · page error 0**. 사용자 확인이 아니라 하니스 판정이며, 화면은 스크린샷 (Data 패널 · Design 패널) 으로 함께 봤다.
+
+- G3 (Phase 3 · 4): 페이지 Home · Docs · Guide (Docs 아래) · Post (`/posts/:id`) 와 페이지마다 팔레트로 놓은 Breadcrumbs · SideNav (놓을 때 연결) · Nav.
+  - Canvas record 와 Preview (비교 모드 iframe) DOM 의 항목 · 순서 · href 가 같고, `:param` 페이지는 빠진다.
+  - 이름 · 경로 변경과 삭제 · undo 를 두 표면이 같은 step 에서 따라간다.
+  - Publish 창: 현재 행 `aria-current="page"`. 부모 페이지에 직접 들어가도 그 행이 현재이고, 화살표로 열고 닫히며 URL 은 그대로다.
+  - SideNavPanel 의 SideNav 와 Autocomplete 의 ListBox 도 연결된다.
+  - Data 패널: Pages 잠금 · 시스템 열 읽기 전용 · 이름 칸 입력 → 페이지 이름 변경.
+- G4 (Phase 5): Data store 로 「Top menu」 (label · page 「Page」 열, 행 Start → Home · Gone → 없는 페이지 · Docs → Docs) 를 만들고 Home 에 Nav 를 놓아 그 collection 에 연결했다.
+  - Canvas Nav 와 Preview 링크 = `Home /` · `Manual /manual`. Gone 행은 빠진다.
+  - Docs 의 이름 · 경로를 바꾸면 메뉴가 같은 step 에서 `Docs again /docs-again` 이 된다.
+  - Design 패널 Data source 가 「Top menu」 를 보이고, 그 아래 「1 rows point at a deleted page …」 가 나온다.
+  - Data 패널 「Top menu」 격자의 page 칸 = `Home` · `Missing page` · `Docs again`.
+  - Gone 행의 page 칸을 두 번 눌러 행 양식에서 「Docs again · /docs-again」 을 고르고 저장 → 문서의 그 칸 = Docs 페이지 id, Nav 에 그 행이 생긴다.
+  - Publish 창은 Phase 5 절에서 따로 열지 않았다 (Publish 는 Preview 와 같은 세션 행 읽기 — G3 의 Publish 확인).
 
 ## Consequences
 
