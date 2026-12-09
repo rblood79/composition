@@ -7,10 +7,7 @@ import type {
   NodeId,
 } from "../../../../../../packages/shared/src/catalog/document/types";
 import { catalogSideNavBreakpointCollapsed } from "../../../../../../packages/shared/src/catalog/runtime/sideNav";
-import {
-  insertNodes,
-  setFields,
-} from "../../../../../../packages/shared/src/catalog/commands";
+import { setFields } from "../../../../../../packages/shared/src/catalog/commands";
 import {
   catalogLayoutPresetCommand,
   catalogLayoutSlots,
@@ -79,7 +76,7 @@ function panels(workspace: CatalogWorkspace) {
 }
 
 describe("ADR-304 — dashboard nav track follows the panel", () => {
-  it("a SideNavPanel in the nav frame: main starts at the panel width, and moves left when the panel is collapsed", async () => {
+  it("the preset's SideNavPanel in the nav frame: main starts at the panel width, and moves left when the panel is collapsed", async () => {
     const { workspace, rootId } = await open();
     const graph = workspace.runtime.graph;
     const slots = catalogLayoutSlots(graph, rootId);
@@ -92,27 +89,11 @@ describe("ADR-304 — dashboard nav track follows the panel", () => {
       )!;
       return root.getGeometry([rec.id]).get(rec.id)!.width;
     };
-    // An empty nav slot keeps a droppable width.
+    // The preset puts the panel in `nav` itself.
+    const panelId = (
+      graph.getEntry(nav.nodeId) as unknown as { children: NodeId[] }
+    ).children[0]!;
     expect(widthOf("nav")).toBeGreaterThanOrEqual(42);
-    workspace.execute(
-      insertNodes({
-        parent: { kind: "node", id: nav.nodeId },
-        entries: [
-          {
-            kind: "node",
-            id: "project:node:panel" as NodeId,
-            definitionId: "lib:definition:origin-component-sidenavpanel",
-            children: [],
-            props: {},
-            visual: {},
-            sizing: {},
-            descendantOverrides: [],
-          },
-        ] as never,
-        rootIds: ["project:node:panel" as NodeId],
-        newId: workspace.newId,
-      }),
-    );
     const mainX = () => {
       const root = workspace.root;
       const main = [...root.layoutInputs.values()].find(
@@ -123,7 +104,7 @@ describe("ADR-304 — dashboard nav track follows the panel", () => {
     const desktop = mainX();
     workspace.execute(
       setFields({
-        targets: [{ kind: "node", id: "project:node:panel" as NodeId }],
+        targets: [{ kind: "node", id: panelId }],
         props: { isCollapsed: { kind: "set", value: true } },
       }),
     );
@@ -132,30 +113,15 @@ describe("ADR-304 — dashboard nav track follows the panel", () => {
     expect(tablet).toBeLessThan(desktop);
   });
 
-  it("a SideNavPanel fills the height of the nav frame (S2 `height: full`)", async () => {
+  it("the preset's SideNavPanel fills the height of the nav frame (S2 `height: full`)", async () => {
     const { workspace, rootId } = await open();
-    const nav = catalogLayoutSlots(workspace.runtime.graph, rootId).find(
+    const graph = workspace.runtime.graph;
+    const nav = catalogLayoutSlots(graph, rootId).find(
       (s) => s.slotName === "nav",
     )!;
-    workspace.execute(
-      insertNodes({
-        parent: { kind: "node", id: nav.nodeId },
-        entries: [
-          {
-            kind: "node",
-            id: "project:node:panel" as NodeId,
-            definitionId: "lib:definition:origin-component-sidenavpanel",
-            children: [],
-            props: {},
-            visual: {},
-            sizing: {},
-            descendantOverrides: [],
-          },
-        ] as never,
-        rootIds: ["project:node:panel" as NodeId],
-        newId: workspace.newId,
-      }),
-    );
+    const panelId = (
+      graph.getEntry(nav.nodeId) as unknown as { children: NodeId[] }
+    ).children[0]!;
     const root = workspace.root;
     const heightOf = (match: (r: never) => boolean) => {
       const rec = [...root.layoutInputs.values()].find((r) =>
@@ -164,7 +130,7 @@ describe("ADR-304 — dashboard nav track follows the panel", () => {
       return root.getGeometry([rec.id]).get(rec.id)!.height;
     };
     const frame = heightOf((r: any) => r.slot?.name === "nav");
-    const panel = heightOf((r: any) => r.sourceId === "project:node:panel");
+    const panel = heightOf((r: any) => r.sourceId === panelId);
     expect(frame).toBeGreaterThan(300);
     expect(panel).toBeCloseTo(frame, 0);
   });

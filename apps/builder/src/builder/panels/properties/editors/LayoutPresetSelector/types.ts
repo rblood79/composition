@@ -43,6 +43,31 @@ export type ResponsiveStyleSet = {
 };
 
 /**
+ * 슬롯 Frame 안에 처음부터 들어가는 노드 (Dashboard 의 접기 Button · 왼쪽 메뉴 패널).
+ * `key` 는 같은 프리셋 안에서 `PresetWire` 가 가리키는 이름이다 — 문서 id 는 적용할 때 새로 만든다.
+ */
+export interface SlotContent {
+  key: string;
+  /** Library 원본 id — 이 원본의 instance 로 선다. */
+  definitionId: string;
+  /** 작성 값 (원본 기본값 위에 쓴다). */
+  props?: Record<string, string | number | boolean>;
+  /** 접근 가능한 이름 (`metadata.ariaLabel`) — 글자 없는 icon-only Button 에 필요하다. */
+  ariaLabel?: string;
+}
+
+/**
+ * 프리셋이 처음부터 걸어 두는 이벤트 — `from` 노드의 `trigger` 가 `target` 노드의 capability 를 실행한다.
+ * 두 끝은 `슬롯이름.key` 로 적고, 둘 다 이번 적용에서 만들어질 때만 건다 (merge 로 한쪽이 없으면 생략).
+ */
+export interface PresetWire {
+  from: string;
+  trigger: string;
+  target: string;
+  capabilityId: string;
+}
+
+/**
  * Slot 정의
  */
 export interface SlotDefinition {
@@ -57,6 +82,8 @@ export interface SlotDefinition {
    * 적용 판정 서명 (이름 · definitionId · display) 의 한 열이다.
    */
   instanceOf?: string;
+  /** 슬롯 Frame 이 처음부터 담는 노드 (`instanceOf` 슬롯에는 쓰지 않는다). */
+  content?: readonly SlotContent[];
   /** 기본 스타일 (= desktop) */
   defaultStyle?: CSSProperties;
   /**
@@ -113,6 +140,8 @@ export interface LayoutPreset {
   scope: PresetScope;
   /** Slot 정의 목록 */
   slots: SlotDefinition[];
+  /** 처음부터 걸어 두는 이벤트 (슬롯 `content` 끼리). */
+  wires?: readonly PresetWire[];
   /** 컨테이너 스타일 (CSS Grid/Flexbox) = desktop */
   containerStyle?: CSSProperties;
   /**

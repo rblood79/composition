@@ -118,6 +118,9 @@ function gridSlotLines(
 }
 
 /** Library 원본 id — `instanceOf` 슬롯이 이 원본의 instance 로 선다 (ADR-304, Phase 0 확정). */
+export const BUTTON_ORIGIN_ID = "lib:definition:origin-component-button";
+export const BREADCRUMBS_ORIGIN_ID =
+  "lib:definition:origin-component-breadcrumbs";
 export const NAV_ORIGIN_ID = "lib:definition:origin-component-nav";
 export const SIDE_NAV_PANEL_ORIGIN_ID =
   "lib:definition:origin-component-sidenavpanel";
@@ -519,9 +522,11 @@ export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
   dashboard: {
     id: "dashboard",
     name: "Dashboard",
-    description: "Header + Left menu + Main Content",
+    description: "Left menu (full height) + Header + Main Content",
     category: "dashboard",
     scope: "frame",
+    // shadcn sidebar layout (SidebarProvider > Sidebar + SidebarInset): the left menu runs the full
+    // height, the header and main sit to its right.
     // cols: auto 1fr (line 1~3) — the left menu's own width sets the track, so a collapsed panel frees it
     // rows: auto 1fr (line 1~3)
     slots: [
@@ -529,14 +534,37 @@ export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
         name: "header",
         required: false,
         description: "Top header",
-        defaultStyle: gridSlot("header", [1, 3], [1, 2], BAND_SLOT),
+        // shadcn 의 SidebarTrigger 자리 — 누르면 왼쪽 메뉴 패널이 접히고 펴진다 (`wires`).
+        content: [
+          {
+            key: "toggle",
+            definitionId: BUTTON_ORIGIN_ID,
+            ariaLabel: "Toggle sidebar",
+            props: {
+              label: "",
+              icon: "panel-left",
+              variant: "secondary",
+              fillStyle: "outline",
+            },
+          },
+          // sidebar-07 의 header: 트리거 옆 breadcrumb.
+          { key: "breadcrumbs", definitionId: BREADCRUMBS_ORIGIN_ID },
+        ],
+        defaultStyle: gridSlot("header", [2, 3], [1, 2], {
+          ...BAND_SLOT,
+          display: "flex",
+          flexDirection: "row",
+          alignItems: "center",
+          gap: "12px",
+        }),
       },
       {
         name: "nav",
         required: false,
         description: "Left menu",
+        content: [{ key: "panel", definitionId: SIDE_NAV_PANEL_ORIGIN_ID }],
         // An empty slot keeps a droppable width; a collapsed panel (42) still frees the track.
-        defaultStyle: gridSlot("nav", [1, 2], [2, 3], {
+        defaultStyle: gridSlot("nav", [1, 2], [1, 3], {
           ...BAND_SLOT,
           minWidth: COLLAPSED_PANEL_WIDTH,
         }),
@@ -548,10 +576,18 @@ export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
         defaultStyle: gridSlot("main", [2, 3], [2, 3], FLEXIBLE_SLOT),
       },
     ],
+    wires: [
+      {
+        from: "header.toggle",
+        trigger: "onPress",
+        target: "nav.panel",
+        capabilityId: "toggleCollapse",
+      },
+    ],
     containerStyle: {
       display: "grid",
       gridTemplateAreas: `
-        "header header"
+        "nav header"
         "nav main"
       `,
       gridTemplateColumns: "auto 1fr",

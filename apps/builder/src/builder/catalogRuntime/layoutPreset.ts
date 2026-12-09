@@ -16,6 +16,7 @@ import type { NewId } from "../../../../../packages/shared/src/catalog/commands/
 import type {
   CatalogReader,
   EntryId,
+  InteractionEntry,
   NodeEntry,
   NodeId,
   WriteValue,
@@ -258,6 +259,9 @@ export function catalogLayoutPresetCommand(
     );
   }
 
+  // 슬롯 Frame 안에 처음부터 들어가는 노드 (`SlotDefinition.content`) — `슬롯.key` 로 `wires` 가 가리킨다.
+  const contentIds = new Map<string, NodeId>();
+  const contentEntries: NodeEntry[] = [];
   const entries: NodeEntry[] = slots.map((slot) => {
     const layers = Object.fromEntries(
       BREAKPOINTS.flatMap((breakpoint) => {
@@ -267,12 +271,38 @@ export function catalogLayoutPresetCommand(
           : [];
       }),
     );
+    const children = (slot.instanceOf ? [] : (slot.content ?? [])).map(
+      (content) => {
+        const id = input.newId("node") as NodeId;
+        contentIds.set(`${slot.name}.${content.key}`, id);
+        contentEntries.push({
+          kind: "node",
+          id,
+          name: slotTitle(content.key),
+          definitionId: content.definitionId,
+          children: [],
+          props: Object.fromEntries(
+            Object.entries(content.props ?? {}).map(([key, value]) => [
+              key,
+              { kind: "set", value },
+            ]),
+          ),
+          visual: {},
+          sizing: {},
+          descendantOverrides: [],
+          ...(content.ariaLabel
+            ? { metadata: { ariaLabel: content.ariaLabel } }
+            : {}),
+        } as unknown as NodeEntry);
+        return id;
+      },
+    );
     return {
       kind: "node",
       id: input.newId("node") as NodeId,
       name: slotTitle(slot.name),
       definitionId: slot.instanceOf ?? FRAME_DEFINITION,
-      children: [],
+      children,
       // A preset Frame slot is named after the HTML element it is (an origin instance has its own).
       props: slot.instanceOf
         ? {}
@@ -283,11 +313,32 @@ export function catalogLayoutPresetCommand(
       ...(Object.keys(layers).length ? { responsive: layers } : {}),
     } as NodeEntry;
   });
+  // 프리셋이 걸어 두는 이벤트 — 두 끝이 모두 이번 적용에서 만들어질 때만 (merge 로 한쪽이 없으면 생략).
+  const related: InteractionEntry[] = [];
+  for (const wire of preset.wires ?? []) {
+    const from = contentIds.get(wire.from);
+    const target = contentIds.get(wire.target);
+    if (!from || !target) continue;
+    related.push({
+      kind: "interaction",
+      id: input.newId("interaction"),
+      ownerId: from,
+      trigger: wire.trigger,
+      actions: [
+        {
+          opcode: "capability",
+          target: { nodeId: target },
+          capabilityId: wire.capabilityId,
+        },
+      ],
+    });
+  }
   commands.push(
     insertNodes({
       parent: root,
-      entries,
+      entries: [...entries, ...contentEntries],
       rootIds: entries.map((entry) => entry.id),
+      related,
       newId: input.newId,
     }),
   );
