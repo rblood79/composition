@@ -1104,6 +1104,7 @@ const GROUP_ROW_ITEM: Readonly<Record<string, { key: string; text: string }>> =
     ToggleButton: { key: "id", text: "label" },
     SegmentedControlItem: { key: "id", text: "label" },
     ActionButton: { key: "id", text: "label" },
+    Link: { key: "id", text: "children" },
     // ADR-322 Phase 4 — a bound Cascader's item: its key is the data's (`itemKey` — a repeated key
     // stays repeated, the field refuses it), its name the row's label.
     CascaderItem: { key: "id", text: "label" },

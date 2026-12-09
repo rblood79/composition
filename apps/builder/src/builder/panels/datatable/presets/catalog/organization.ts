@@ -190,12 +190,15 @@ export const components: DataTablePreset = definePreset({
   icon: "Wrench",
   defaultSampleCount: 20,
   columns: [
-    idCol({ kind: "id", prefix: "comp_" }),
+    // Stable row keys let parentId refer to an actual earlier component.
+    idCol({ kind: "sequence", prefix: "comp_" }),
     col("engineId", "string", "engineId", { kind: "id", prefix: "eng_" }),
     col("parentId", "string", "parentPartId", {
       kind: "formula",
       compute: ({ index, mock }) =>
-        index > 5 ? mock.string.id("comp_") : null,
+        index > 5
+          ? mock.string.sequence("comp_", Math.floor((index - 6) / 3) + 1, 4)
+          : null,
     }),
     col(
       "name",

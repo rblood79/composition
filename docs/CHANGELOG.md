@@ -7,6 +7,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [Data 프리셋 — 계층 참조와 컴포넌트 연결] - 2026-12-10
+
+### Fixed
+
+- Categories·Components 프리셋의 부모 ID가 같은 표에 실제 존재하는 앞선 행을 참조하도록 수정했습니다. Tree·SideNav·Cascader에서 계층으로 사용할 수 있습니다.
+- Create & connect 시 스키마의 부모/자식 필드와 일정 시작·종료·제목 필드를 컴포넌트 역할에 연결합니다. 필드 이름과 타입이 맞을 때만 연결하며, 일반 상태 문자열을 색상으로 해석하지 않습니다.
+- Nav에 프리셋을 연결하면 기본 “Link” 반복 대신 각 행의 이름을 표시합니다. 사용자가 지정한 필드 템플릿은 유지합니다.
+- Gantt의 연결 확인과 변경 감지가 실제 바인딩을 저장하는 내부 Table을 읽도록 수정했습니다. 기존 작업·시간축 열은 유지합니다.
+
 ## [App frame layout preset] - 2026-12-09
 
 ### Added

@@ -14,7 +14,11 @@ import type {
   DataField,
   DataTable,
 } from "../../../../types/builder/data.types";
-import { catalogCollectionId } from "../../../catalogRuntime/dataBinding";
+import {
+  catalogCollectionId,
+  catalogTargetBinding,
+} from "../../../catalogRuntime/dataBinding";
+import { presetQuickConnectRoles } from "./presetQuickConnectRoles";
 import { catalogPaletteDefinitionId } from "../../../catalogRuntime/paletteInsert";
 import { catalogBindingCommand } from "../../../catalogRuntime/dataBindingCommand";
 import { catalogTargetTypeName } from "../../../catalogRuntime/interactions";
@@ -61,7 +65,7 @@ export function createCatalogQuickConnectHost(
     return null;
   };
   const bindingSnapshot = (id: string) => ({
-    props: nodeOf(id)?.binding,
+    props: catalogTargetBinding(graph(), { kind: "node", id: id as NodeId }),
   });
   const header = (target: QuickConnectTarget): NodeParent | undefined =>
     target.elementType === "Table"
@@ -116,7 +120,10 @@ export function createCatalogQuickConnectHost(
     },
     planColumns: plan,
     async execute({ input, target, projectId, replaceColumns = false }) {
-      const schema = (input.schema ?? []) as DataField[];
+      const schema = ((input.schema ?? []) as DataField[]).map((field) => ({
+        ...field,
+        id: field.id || crypto.randomUUID(),
+      }));
       const collectionId = crypto.randomUUID();
       const recheck = host.precheck(target, projectId);
       if (!recheck.ok) throw new Error(`QUICK_CONNECT_${recheck.reason}`);
@@ -166,7 +173,7 @@ export function createCatalogQuickConnectHost(
           [{ kind: "node", id: target.elementId as NodeId }],
           {
             collectionId: catalogCollectionId(collectionId),
-            fieldMap: {},
+            fieldMap: presetQuickConnectRoles(target.elementType, schema),
           },
           workspace.newId,
         ),
@@ -196,8 +203,8 @@ export function createCatalogQuickConnectHost(
     },
     readBack(elementId, collectionId) {
       return (
-        nodeOf(elementId)?.binding?.collectionId ===
-        catalogCollectionId(collectionId)
+        catalogTargetBinding(graph(), { kind: "node", id: elementId as NodeId })
+          ?.collectionId === catalogCollectionId(collectionId)
       );
     },
   };

@@ -132,7 +132,8 @@ export const categories: DataTablePreset = definePreset({
   icon: "Tag",
   defaultSampleCount: 10,
   columns: [
-    idCol({ kind: "id", prefix: "cat_" }),
+    // Stable row keys let parentId refer to an actual earlier category.
+    idCol({ kind: "sequence", prefix: "cat_" }),
     col(
       "name",
       "string",
@@ -149,7 +150,10 @@ export const categories: DataTablePreset = definePreset({
     }),
     col("parentId", "string", "parentCategoryId", {
       kind: "formula",
-      compute: ({ index, mock }) => (index > 3 ? mock.string.id("cat_") : null),
+      compute: ({ index, mock }) =>
+        index > 3
+          ? mock.string.sequence("cat_", Math.floor((index - 4) / 3) + 1, 4)
+          : null,
     }),
     col("description", "string", "description", {
       kind: "formula",
