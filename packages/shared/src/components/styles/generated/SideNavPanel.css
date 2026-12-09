@@ -13,6 +13,7 @@
     font-family: var(--font-sans);
 
   /* Container styles (ADR-071 + ADR-083 Phase 1) */
+  height: 100%;
   min-height: 0px;
   overflow: hidden;
   display: flex;
@@ -24,7 +25,6 @@
   border: none;
 
   /* Default size */
-  height: auto;
   padding: 0px 0px;
   font-size: var(--catalog-token-text-sm);
   border-radius: var(--catalog-token-radius-none);

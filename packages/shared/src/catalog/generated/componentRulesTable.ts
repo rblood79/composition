@@ -16803,6 +16803,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       containerStyles: {
         display: "flex",
         flexDirection: "column",
+        // S2 `sideNavPanelStyle` `height: 'full'` — the panel fills the box it stands in.
+        height: "100%",
         minHeight: "0px",
         overflow: "hidden",
       },

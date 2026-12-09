@@ -131,4 +131,41 @@ describe("ADR-304 — dashboard nav track follows the panel", () => {
     expect(desktop).toBeGreaterThan(100);
     expect(tablet).toBeLessThan(desktop);
   });
+
+  it("a SideNavPanel fills the height of the nav frame (S2 `height: full`)", async () => {
+    const { workspace, rootId } = await open();
+    const nav = catalogLayoutSlots(workspace.runtime.graph, rootId).find(
+      (s) => s.slotName === "nav",
+    )!;
+    workspace.execute(
+      insertNodes({
+        parent: { kind: "node", id: nav.nodeId },
+        entries: [
+          {
+            kind: "node",
+            id: "project:node:panel" as NodeId,
+            definitionId: "lib:definition:origin-component-sidenavpanel",
+            children: [],
+            props: {},
+            visual: {},
+            sizing: {},
+            descendantOverrides: [],
+          },
+        ] as never,
+        rootIds: ["project:node:panel" as NodeId],
+        newId: workspace.newId,
+      }),
+    );
+    const root = workspace.root;
+    const heightOf = (match: (r: never) => boolean) => {
+      const rec = [...root.layoutInputs.values()].find((r) =>
+        match(r as never),
+      )!;
+      return root.getGeometry([rec.id]).get(rec.id)!.height;
+    };
+    const frame = heightOf((r: any) => r.slot?.name === "nav");
+    const panel = heightOf((r: any) => r.sourceId === "project:node:panel");
+    expect(frame).toBeGreaterThan(300);
+    expect(panel).toBeCloseTo(frame, 0);
+  });
 });
