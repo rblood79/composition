@@ -85,11 +85,7 @@ const BY_ID = /\.recordsOfSource\(/g;
 const KNOWN_BY_ID = new Map<string, readonly [number, string, string]>([
   [
     "apps/builder/src/builder/workspace/canvas/catalog/CatalogCanvas.tsx",
-    [
-      6,
-      "R A",
-      "page bodies (compare · active · reveal) · loading roots · badges · overlay",
-    ],
+    [3, "R A", "reveal · loading roots · badges · overlay"],
   ],
   [
     "apps/builder/src/builder/catalogRuntime/workspace.ts",
@@ -100,8 +96,12 @@ const KNOWN_BY_ID = new Map<string, readonly [number, string, string]>([
     [1, "R", "the Components view's cards — its one root, filled first"],
   ],
   [
-    "apps/builder/src/builder/catalogRuntime/shortcuts.ts",
-    [1, "R", "the open page's body (paste without a selection)"],
+    "apps/builder/src/builder/catalogRuntime/openView.ts",
+    [
+      1,
+      "R",
+      "`catalogViewBodyRecord` — a page's body or a view's template root (compare · active page · header press · paste without a selection)",
+    ],
   ],
   [
     "packages/shared/src/catalog/runtime/capabilityTarget.ts",

@@ -2097,11 +2097,8 @@ const catalog: TranslationKeys = {
   },
   catalogProject: {
     saveSaved: "Saved",
-    editingComponent: "Editing component: {name}",
-    editingLayout: "Editing layout: {name}",
     editComponent: "Edit component",
     editLayout: "Edit layout",
-    doneEditing: "Done",
     saveUnsaved: "Unsaved changes",
     saveSaving: "Saving…",
     saveFailed: "Save failed — click to retry",
@@ -2159,7 +2156,6 @@ const catalog: TranslationKeys = {
     addLayout: "Add layout",
     noLayouts: "No layouts available",
     selectLayout: "Select a layout to view elements",
-    selectComponent: "Select a component to view elements",
     userComponents: "Local",
     builtinComponents: "Library",
     noElements: "No elements in this layout",
@@ -4630,10 +4626,6 @@ const formattedMessages: Record<
     `Step ${String(args?.index ?? 0)}: ${String(args?.tool ?? "")} → error ${String(args?.error ?? "")}`,
   "aiExec.remoteBlocked": (args) =>
     `${String(args?.prefix ?? "")}: ${String(args?.url ?? "")} is a remote endpoint and cannot be called directly from the browser (HC13). Use a local or in-house endpoint, or wait for the proxy path.`,
-  "catalogProject.editingComponent": (args) =>
-    `Editing component: ${String(args?.name ?? "")}`,
-  "catalogProject.editingLayout": (args) =>
-    `Editing layout: ${String(args?.name ?? "")}`,
   "catalogProject.sceneFailed": (args) =>
     `The canvas could not draw this edit: ${String(args?.message ?? "")}`,
   "catalogProject.openFailed": (args) =>

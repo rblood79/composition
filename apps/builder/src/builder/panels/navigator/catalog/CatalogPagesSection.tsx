@@ -1,9 +1,4 @@
-import {
-  memo,
-  useCallback,
-  useMemo,
-  useState,
-} from "react";
+import { memo, useCallback, useMemo, useState } from "react";
 import type { Key } from "react-stately";
 import { Search } from "lucide-react";
 import { ListLayout, Virtualizer } from "react-aria-components/Virtualizer";
@@ -15,6 +10,7 @@ import {
 import type { EntryId } from "../../../../../../../packages/shared/src/catalog/document/types";
 import { useI18n } from "../../../../i18n";
 import { iconProps } from "../../../../utils/ui/uiConstants";
+import { selectCatalogViewBody } from "../../../catalogRuntime/openView";
 import {
   catalogNewPageCommand,
   catalogPageAfterDelete,
@@ -115,9 +111,7 @@ export const CatalogPagesSection = memo(function CatalogPagesSection() {
     (id: EntryId<"page">) => {
       workspace.session.setPage(id);
       workspace.revealPage(id);
-      const page = workspace.runtime.graph.getEntry(id);
-      const body = page?.kind === "page" ? page.children[0] : undefined;
-      if (body) workspace.session.select(workspace.itemsOfNode(body, 1));
+      selectCatalogViewBody(workspace, id);
     },
     [workspace],
   );
@@ -308,7 +302,10 @@ export const CatalogPagesSection = memo(function CatalogPagesSection() {
           {t("navigator.noPagesMatch")}
         </div>
       ) : (
-        <Virtualizer layout={ListLayout} layoutOptions={LAYER_TREE_LAYOUT_OPTIONS}>
+        <Virtualizer
+          layout={ListLayout}
+          layoutOptions={LAYER_TREE_LAYOUT_OPTIONS}
+        >
           <TreeBase<Node>
             aria-label={t("navigator.pages")}
             items={treeNodes}

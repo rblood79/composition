@@ -4,6 +4,7 @@ import {
 } from "../../../../../packages/shared/src/catalog/commands";
 import type { CatalogCommand } from "../../../../../packages/shared/src/catalog/commands/compose";
 import type { NodeId } from "../../../../../packages/shared/src/catalog/document/types";
+import { catalogViewBodyRecord } from "./openView";
 import { catalogBoxModel } from "./boxModel";
 import { catalogIsAuthoredAbsolute } from "../../../../../packages/shared/src/catalog/runtime/positioning";
 import {
@@ -299,10 +300,10 @@ function prepareCatalogArrange(workspace: CatalogWorkspace, minimum = 2) {
 
 /** The page body record of the open page (where a paste without a selection goes). */
 function pageBodyRecord(workspace: CatalogWorkspace): string | undefined {
-  const { pageId } = workspace.session.getSnapshot();
-  const page = pageId && workspace.runtime.graph.getEntry(pageId);
-  const body = page && page.kind === "page" ? page.children[0] : undefined;
-  return body ? workspace.root.recordsOfSource(body)[0] : undefined;
+  return catalogViewBodyRecord(
+    workspace,
+    workspace.session.getSnapshot().pageId,
+  );
 }
 
 /** The record whose children the current selection level is (the context, else the page body). */

@@ -7,6 +7,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [Layouts 탭의 layout 선택] - 2026-12-09
+
+### Changed
+
+- Navigator 의 Layouts 탭을 누르면 layout 하나가 바로 열리고 body 가 선택된다 (Pages 탭처럼) — 지금 page 에 적용한 layout, 없으면 목록의 첫 layout. layout 이 없으면 목록만 보인다.
+- Components 탭을 누르면 첫 항목인 Library 가 바로 열린다.
+- 프로젝트를 열면 (대시보드 · 새로고침) 지금 page 의 body 가 선택된 채 시작한다.
+- Design 패널 Apply layout 의 「Edit layout」 연필 버튼으로 layout 을 열 때도 body 가 선택된다.
+- Pages 탭을 누를 때 선택한 요소가 없으면 지금 page 의 body 가 선택된다 (layout 편집에서 돌아온 경우 포함).
+- layout 편집 중 Canvas 위에 뜨던 「레이아웃 편집: 이름 · 완료」 바를 없앴다 — page 화면으로는 Navigator 의 Pages 탭으로 돌아간다.
+  - 위치: `panels/navigator/catalog/CatalogNavigatorPanel.tsx` · `catalogRuntime/openLayout.ts`
+
 ## [page 설정 정리] - 2026-12-09
 
 ### Changed

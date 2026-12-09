@@ -22,6 +22,7 @@ import { setAgentCommandHost } from "../../services/agent/agentCommandHost";
 import { setAiReadHost } from "../../services/ai/aiReadHost";
 import { setAiWriteHost } from "../../services/ai/aiWriteHost";
 import { releaseStaticShell } from "../../staticShell/staticShellRelease";
+import { selectCatalogViewBody } from "../catalogRuntime/openView";
 import { createCatalogAgentCommandHost } from "../catalogRuntime/agentHost";
 import {
   createCatalogAiReadHost,
@@ -326,6 +327,9 @@ export function CatalogBuilderCore() {
       openPageRef.current = undefined;
       if (openPage && graph.getEntry(openPage)?.kind === "page")
         opened.session.setPage(openPage as EntryId<"page">);
+      // A project opens with its page's body selected, as choosing the page does.
+      const { pageId } = opened.session.getSnapshot();
+      if (pageId) selectCatalogViewBody(opened, pageId);
       const project = graph.getEntry(graph.projectId);
       setState({
         kind: "open",

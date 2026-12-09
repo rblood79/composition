@@ -530,6 +530,13 @@ describe("ADR-248 Phase 4e-4 Properties sections", () => {
     expect(screen.queryByRole("button", { name: /remove layout/i })).toBeNull();
     fireEvent.click(edit()!);
     expect(workspace.session.getSnapshot().definitionView).toBe(layoutId);
+    const { templateRootId } = workspace.runtime.graph.getEntry(
+      layoutId,
+    ) as DefinitionEntry;
+    expect(workspace.session.getSnapshot().selection).toEqual(
+      workspace.itemsOfNode(templateRootId!, 1),
+    );
+    expect(workspace.session.getSnapshot().selection).toHaveLength(1);
   });
 
   it("a page's address and layout stand in one Page section, address first", async () => {

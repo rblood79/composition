@@ -7,7 +7,11 @@ import type {
   EntryId,
   NodeId,
 } from "../../../../../../packages/shared/src/catalog/document/types";
-import { insertNodes } from "../../../../../../packages/shared/src/catalog/commands";
+import {
+  applyLayout,
+  deleteLayout,
+  insertNodes,
+} from "../../../../../../packages/shared/src/catalog/commands";
 import { I18nProvider } from "../../../i18n";
 import { CatalogNavigatorPanel } from "../../panels/navigator/catalog/CatalogNavigatorPanel";
 import { catalogComponentCommands } from "../componentActions";
@@ -16,6 +20,7 @@ import {
   catalogNavigatorTabOf,
   catalogNewLayoutCommand,
 } from "../layouts";
+import { COMPONENTS_VIEW } from "../originView";
 import { newCatalogProjectDocument } from "../project";
 import { CatalogWorkspaceProvider } from "../react";
 import { CatalogStorage } from "../storage";
@@ -172,8 +177,16 @@ describe("ADR-248 4e Navigator tabs", () => {
     expect(within(panel()).queryByText("Title")).toBeNull();
     expect(within(panel()).queryByText("Shell")).toBeNull();
     expect(within(panel()).queryByLabelText("Add layout")).toBeNull();
-    // Choosing a tab does not leave the page.
-    expect(workspace.session.getSnapshot().definitionView).toBe(undefined);
+    // Choosing the tab opens the first of the two, Library.
+    expect(workspace.session.getSnapshot().definitionView).toBe(
+      COMPONENTS_VIEW,
+    );
+    expect(
+      within(panel())
+        .getByText("Library")
+        .closest('[role="row"]')!
+        .getAttribute("aria-selected"),
+    ).toBe("true");
 
     // Layouts: the layout and Add layout.
     fireEvent.click(tab("Layouts"));
@@ -186,7 +199,7 @@ describe("ADR-248 4e Navigator tabs", () => {
     expect(tab("Components").getAttribute("aria-selected")).toBe("true");
     act(() => workspace.showDefinition(layout.id));
     expect(tab("Layouts").getAttribute("aria-selected")).toBe("true");
-    // Leaving the view (Done) returns to Pages.
+    // Leaving the view returns to Pages.
     act(() => workspace.showDefinition(undefined));
     expect(tab("Pages").getAttribute("aria-selected")).toBe("true");
 
@@ -265,6 +278,97 @@ describe("ADR-248 4e Navigator tabs", () => {
     workspace.dispose();
   });
 
+  it("the Layouts tab opens the page's layout, else the first, with its body selected", async () => {
+    const { workspace, graph, layout } = await open();
+    workspace.execute(catalogNewLayoutCommand("Other", workspace.newId));
+    const other = catalogDefinitionList(graph, "layout")[1]!;
+    render(
+      <I18nProvider initialLocale="en-US">
+        <CatalogWorkspaceProvider workspace={workspace}>
+          <CatalogNavigatorPanel />
+        </CatalogWorkspaceProvider>
+      </I18nProvider>,
+    );
+    const tab = (name: string) => screen.getByRole("tab", { name });
+    const view = () => workspace.session.getSnapshot().definitionView;
+    fireEvent.click(tab("Layouts"));
+    expect(view()).toBe(layout.id);
+    expect(tab("Layouts").getAttribute("aria-selected")).toBe("true");
+    const entry = graph.getEntry(layout.id);
+    const body = entry?.kind === "definition" ? entry.templateRootId! : "";
+    expect(
+      workspace.session.getSnapshot().selection.map((item) => item.identity),
+    ).toEqual(
+      workspace.itemsOfNode(body as NodeId, 1).map((item) => item.identity),
+    );
+
+    fireEvent.click(tab("Pages"));
+    act(() => {
+      workspace.execute(
+        applyLayout({
+          pageId: "project:page:home" as EntryId<"page">,
+          definitionId: other.id,
+          newId: workspace.newId,
+        }),
+      );
+    });
+    fireEvent.click(tab("Layouts"));
+    expect(view()).toBe(other.id);
+    workspace.dispose();
+  });
+
+  it("the Layouts tab with no layout only shows the list", async () => {
+    const { workspace, layout } = await open();
+    act(() => {
+      workspace.execute(deleteLayout({ definitionId: layout.id }));
+    });
+    render(
+      <I18nProvider initialLocale="en-US">
+        <CatalogWorkspaceProvider workspace={workspace}>
+          <CatalogNavigatorPanel />
+        </CatalogWorkspaceProvider>
+      </I18nProvider>,
+    );
+    fireEvent.click(screen.getByRole("tab", { name: "Layouts" }));
+    expect(workspace.session.getSnapshot().definitionView).toBe(undefined);
+    expect(screen.getByText("Select a layout to view elements")).toBeTruthy();
+    workspace.dispose();
+  });
+
+  it("the Pages tab selects the page's body when nothing is selected", async () => {
+    const { workspace } = await open();
+    render(
+      <I18nProvider initialLocale="en-US">
+        <CatalogWorkspaceProvider workspace={workspace}>
+          <CatalogNavigatorPanel />
+        </CatalogWorkspaceProvider>
+      </I18nProvider>,
+    );
+    const tab = (name: string) => screen.getByRole("tab", { name });
+    const selected = () =>
+      workspace.session.getSnapshot().selection.map((item) => item.identity);
+    const ids = (node: NodeId) =>
+      workspace.itemsOfNode(node, 1).map((item) => item.identity);
+
+    // Back from a layout (leaving its view clears the selection).
+    fireEvent.click(tab("Layouts"));
+    fireEvent.click(tab("Pages"));
+    expect(selected()).toEqual(ids(BODY));
+
+    // A selected element stays (no layout to open: the tab only shows its list).
+    const [layout] = catalogDefinitionList(workspace.runtime.graph, "layout");
+    act(() => {
+      workspace.execute(deleteLayout({ definitionId: layout!.id }));
+    });
+    const title = "project:node:title" as NodeId;
+    act(() => workspace.session.select(workspace.itemsOfNode(title, 1)));
+    const kept = selected();
+    fireEvent.click(tab("Layouts"));
+    fireEvent.click(tab("Pages"));
+    expect(selected()).toEqual(kept);
+    workspace.dispose();
+  });
+
   it("Layers lists only what the selected tab is about", async () => {
     const { workspace, component } = await open();
     render(
@@ -278,15 +382,12 @@ describe("ADR-248 4e Navigator tabs", () => {
     const layers = () => within(screen.getByRole("tabpanel"));
     // Pages: the page's layers.
     expect(layers().getByRole("treegrid", { name: "Layers" })).toBeTruthy();
-    // Components with nothing opened: no page layers, a hint.
+    // Components opens Library at once, as Pages always shows a page.
     fireEvent.click(tab("Components"));
-    expect(layers().queryByRole("treegrid", { name: "Layers" })).toBeNull();
-    expect(
-      layers().getByText("Select a component to view elements"),
-    ).toBeTruthy();
+    expect(layers().getByRole("treegrid", { name: "Layers" })).toBeTruthy();
+    // Layouts opens a layout at once, as Pages always shows a page.
     fireEvent.click(tab("Layouts"));
-    expect(layers().queryByRole("treegrid", { name: "Layers" })).toBeNull();
-    expect(layers().getByText("Select a layout to view elements")).toBeTruthy();
+    expect(layers().getByRole("treegrid", { name: "Layers" })).toBeTruthy();
     // An opened component: its template's layers on its tab.
     act(() => workspace.showDefinition(component.id));
     expect(layers().getByRole("treegrid", { name: "Layers" })).toBeTruthy();

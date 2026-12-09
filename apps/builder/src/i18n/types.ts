@@ -1795,11 +1795,8 @@ export interface TranslationKeys {
   /** ADR-248 — catalog project open · save status · publish failure. */
   catalogProject: {
     saveSaved: string;
-    editingComponent: string;
-    editingLayout: string;
     editComponent: string;
     editLayout: string;
-    doneEditing: string;
     saveUnsaved: string;
     saveSaving: string;
     saveFailed: string;
@@ -1855,7 +1852,6 @@ export interface TranslationKeys {
     addLayout: string;
     noLayouts: string;
     selectLayout: string;
-    selectComponent: string;
     userComponents: string;
     builtinComponents: string;
     noElements: string;

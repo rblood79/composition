@@ -20,6 +20,7 @@ import {
   catalogNextLayoutName,
   type CatalogDefinitionItem,
 } from "../../../catalogRuntime/layouts";
+import { openCatalogDefinition } from "../../../catalogRuntime/openView";
 import {
   useCatalogSession,
   useCatalogStepReading,
@@ -123,18 +124,9 @@ export const CatalogDefinitionsSection = memo(
       [definitionView],
     );
 
-    // Opening a layout selects its body — the layout's selection (Layers row · Canvas frame ·
-    // the Design panel's preset and slots), as opening a page does. After the view: it replaces
-    // the root.
-    const openLayout = useCallback(
-      (id: CatalogDefinitionViewId) => {
-        workspace.showDefinition(id);
-        const entry = graph.getEntry(id);
-        const body =
-          entry?.kind === "definition" ? entry.templateRootId : undefined;
-        if (body) workspace.session.select(workspace.itemsOfNode(body, 1));
-      },
-      [graph, workspace],
+    const openDefinition = useCallback(
+      (id: CatalogDefinitionViewId) => openCatalogDefinition(workspace, id),
+      [workspace],
     );
     const addLayout = useCallback(() => {
       const plan = run(
@@ -146,8 +138,8 @@ export const CatalogDefinitionsSection = memo(
       const created = catalogDefinitionList(graph, "layout").find(
         (item) => !items.some((known) => known.id === item.id),
       );
-      if (plan !== undefined && created) openLayout(created.id);
-    }, [graph, items, openLayout, run, t]);
+      if (plan !== undefined && created) openDefinition(created.id);
+    }, [graph, items, openDefinition, run, t]);
     const renameLayout = useCallback(
       (item: DefinitionNode, typed: string) => {
         const name = typed.trim();
@@ -174,9 +166,9 @@ export const CatalogDefinitionsSection = memo(
     const handleSelectionChange = useCallback(
       (keys: Set<Key>) => {
         const [key] = keys;
-        if (key) openLayout(String(key) as CatalogDefinitionViewId);
+        if (key) openDefinition(String(key) as CatalogDefinitionViewId);
       },
-      [openLayout],
+      [openDefinition],
     );
     const renderContent = useCallback(
       (item: DefinitionNode, state: TreeItemState) => (

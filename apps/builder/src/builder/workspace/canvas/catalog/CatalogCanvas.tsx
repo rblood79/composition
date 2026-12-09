@@ -152,7 +152,6 @@ import { CatalogActionBar } from "./CatalogActionBar";
 import { catalogBadgeAt, createCatalogBadges } from "./catalogBadges";
 import { CatalogCanvasViewState } from "./catalogCanvasViewState";
 import { catalogLeafRecords, catalogSlotMarks } from "./catalogChrome";
-import { CatalogDefinitionBar } from "./CatalogDefinitionBar";
 import { bindCatalogGuides, type CatalogGuideBinding } from "./catalogGuides";
 import { catalogMenuView } from "./catalogMenuView";
 import {
@@ -425,24 +424,16 @@ export function CatalogCanvas({
         return undefined;
       return workspace.session.getSnapshot().pageId;
     };
-    const compareOnlyRoot = (): string | undefined => {
-      const pageId = compareOnlyPage();
-      const page = pageId
-        ? workspace.runtime.graph.getEntry(pageId)
-        : undefined;
-      const body = page?.kind === "page" ? page.children[0] : undefined;
-      return body ? workspace.root.recordsOfSource(body)[0] : undefined;
-    };
+    const compareOnlyRoot = (): string | undefined =>
+      catalogViewBodyRecord(workspace, compareOnlyPage());
     /** The active page's body record: drawn on top of an overlapping page (pagePaintOrder.ts). */
-    const activePageRoot = (): string | undefined => {
-      if (workspace.root.definitionView) return undefined;
-      const pageId = workspace.session.getSnapshot().pageId;
-      const page = pageId
-        ? workspace.runtime.graph.getEntry(pageId)
-        : undefined;
-      const body = page?.kind === "page" ? page.children[0] : undefined;
-      return body ? workspace.root.recordsOfSource(body)[0] : undefined;
-    };
+    const activePageRoot = (): string | undefined =>
+      workspace.root.definitionView
+        ? undefined
+        : catalogViewBodyRecord(
+            workspace,
+            workspace.session.getSnapshot().pageId,
+          );
     let scene: CatalogCanvasScene;
     // The root the scene draws (kept for the overlay's grid lookup — no extra `workspace.root`).
     let sceneRoot = workspace.root;
@@ -1634,14 +1625,7 @@ export function CatalogCanvas({
     // Canvas's own page drag (the home page stays).
     headerPressRef.current = (pageId, event) => {
       if (gestureSession.blocksPointerDown(event.pointerId)) return;
-      const page = workspace.runtime.graph.getEntry(pageId);
-      const body =
-        page?.kind === "page"
-          ? page.children[0]
-          : page?.kind === "definition"
-            ? page.templateRootId
-            : undefined;
-      const record = body ? workspace.root.recordsOfSource(body)[0] : undefined;
+      const record = catalogViewBodyRecord(workspace, pageId);
       if (!record) return;
       if (
         gestureSession.beginPointer(event.pointerId, event.button) !== "element"
@@ -2179,7 +2163,6 @@ export function CatalogCanvas({
         gestureActive={readGestureActive}
         boundsOf={readBounds}
       />
-      <CatalogDefinitionBar workspace={workspace} />
       <RulerOverlay
         readOrigin={readRulerOrigin}
         onStartGuideCreate={(axis, pointerId, clientX, clientY) =>
@@ -2266,3 +2249,4 @@ const isEditableTarget = (target: EventTarget | null) =>
     target.tagName === "INPUT" ||
     target.tagName === "TEXTAREA" ||
     target.tagName === "SELECT");
+import { catalogViewBodyRecord } from "../../../catalogRuntime/openView";

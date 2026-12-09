@@ -31,6 +31,7 @@ import {
 } from "../../../../utils/ui/uiConstants";
 import { SwatchIconButton } from "../../../components/ui/SwatchIconButton";
 import { ActionTooltipTrigger } from "../../../components/ui";
+import { openCatalogDefinition } from "../../../catalogRuntime/openView";
 import { useCatalogCommandRunner } from "../../../catalogRuntime/commandRunner";
 import "../editors/styles/pageSelectors.css";
 
@@ -282,7 +283,8 @@ export const CatalogPageSection = memo(function CatalogPageSection({
                 <SwatchIconButton
                   aria-label={t("catalogProject.editLayout")}
                   onPress={() =>
-                    workspace.showDefinition(
+                    openCatalogDefinition(
+                      workspace,
                       currentLayout.id as EntryId<"definition">,
                     )
                   }

@@ -6,9 +6,16 @@ import "../NavigatorPanel.css";
 import { useI18n } from "../../../../i18n";
 import { iconProps } from "../../../../utils/ui/uiConstants";
 import {
+  catalogDefinitionList,
   catalogNavigatorTabOf,
   type CatalogNavigatorTab,
 } from "../../../catalogRuntime/layouts";
+import { COMPONENTS_VIEW } from "../../../catalogRuntime/originView";
+import { catalogPageLayoutId } from "../../../catalogRuntime/pageSettings";
+import {
+  openCatalogDefinition,
+  selectCatalogViewBody,
+} from "../../../catalogRuntime/openView";
 import {
   CatalogWorkspaceGate,
   useCatalogSession,
@@ -45,7 +52,9 @@ const TAB_LIST_SECTION: Record<CatalogNavigatorTab, string> = {
  * Layouts, each its list over the Layers of what the Canvas shows (the session page, or the
  * definition edit view's template). Reads and edits go through the workspace (read model ·
  * commands). The tab follows the edit view: entering one selects its tab, leaving it returns to
- * Pages, and choosing Pages leaves it; choosing Components / Layouts only shows the list.
+ * Pages, and choosing Pages leaves it and selects the page's body when nothing is selected;
+ * choosing Components opens Library, and choosing Layouts opens the page's layout, else the
+ * first — each tab shows something, as Pages always shows a page.
  */
 export function CatalogNavigatorPanel() {
   // Panels mount before the workspace exists: the whole panel waits for it (like every panel).
@@ -81,10 +90,24 @@ function NavigatorPanelContent() {
     (key: Key) => {
       const next = String(key) as CatalogNavigatorTab;
       setChosen({ view: definitionView, tab: next });
-      if (next === "pages" && definitionView)
-        workspace.showDefinition(undefined);
+      if (next === "pages") {
+        if (definitionView) workspace.showDefinition(undefined);
+        const { pageId, selection } = workspace.session.getSnapshot();
+        if (pageId && !selection.length)
+          selectCatalogViewBody(workspace, pageId);
+      }
+      if (next === "components" && viewTab !== "components")
+        openCatalogDefinition(workspace, COMPONENTS_VIEW);
+      if (next === "layouts" && viewTab !== "layouts") {
+        const { graph } = workspace.runtime;
+        const { pageId } = workspace.session.getSnapshot();
+        const id =
+          (pageId && catalogPageLayoutId(graph, pageId)) ??
+          catalogDefinitionList(graph, "layout")[0]?.id;
+        if (id) openCatalogDefinition(workspace, id);
+      }
     },
-    [definitionView, workspace],
+    [definitionView, viewTab, workspace],
   );
   const tabs: PanelIconTab<CatalogNavigatorTab>[] = [
     { id: "pages", label: t("navigator.pages"), Icon: FileText },
@@ -149,12 +172,9 @@ function NavigatorSections({ tab }: { tab: CatalogNavigatorTab }) {
       : catalogNavigatorTabOf(workspace.runtime.graph, definitionView) === tab
         ? definitionView
         : undefined;
+  // (Components always has an owner: choosing the tab opens Library.)
   const hint =
-    tab === "pages"
-      ? t("navigator.selectPage")
-      : tab === "layouts"
-        ? t("navigator.selectLayout")
-        : t("navigator.selectComponent");
+    tab === "pages" ? t("navigator.selectPage") : t("navigator.selectLayout");
   return (
     <SectionSplitStack
       storageKey={NAVIGATOR_SPLIT_STORAGE_KEYS[tab]}

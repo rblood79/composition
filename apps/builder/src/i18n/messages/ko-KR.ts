@@ -2092,11 +2092,8 @@ const catalog: TranslationKeys = {
   },
   catalogProject: {
     saveSaved: "저장됨",
-    editingComponent: "컴포넌트 편집: {name}",
-    editingLayout: "레이아웃 편집: {name}",
     editComponent: "컴포넌트 편집",
     editLayout: "레이아웃 편집",
-    doneEditing: "완료",
     saveUnsaved: "저장 대기",
     saveSaving: "저장 중…",
     saveFailed: "저장 실패 — 눌러서 다시 시도",
@@ -2154,7 +2151,6 @@ const catalog: TranslationKeys = {
     addLayout: "레이아웃 추가",
     noLayouts: "사용 가능한 레이아웃이 없습니다",
     selectLayout: "레이아웃을 선택하면 요소가 표시됩니다",
-    selectComponent: "컴포넌트를 선택하면 요소가 표시됩니다",
     userComponents: "로컬",
     builtinComponents: "라이브러리",
     noElements: "이 레이아웃에 요소가 없습니다",
@@ -4611,10 +4607,6 @@ const formattedMessages: Record<
     `단계 ${String(args?.index ?? 0)}: ${String(args?.tool ?? "")} → 오류 ${String(args?.error ?? "")}`,
   "aiExec.remoteBlocked": (args) =>
     `${String(args?.prefix ?? "")}: ${String(args?.url ?? "")} 는 원격 endpoint 라 브라우저에서 직접 부를 수 없습니다 (HC13). 로컬/사내 endpoint 를 쓰거나 프록시 경로를 기다려 주세요.`,
-  "catalogProject.editingComponent": (args) =>
-    `컴포넌트 편집: ${String(args?.name ?? "")}`,
-  "catalogProject.editingLayout": (args) =>
-    `레이아웃 편집: ${String(args?.name ?? "")}`,
   "catalogProject.sceneFailed": (args) =>
     `Canvas 가 이 편집을 그리지 못했습니다: ${String(args?.message ?? "")}`,
   "catalogProject.openFailed": (args) =>
