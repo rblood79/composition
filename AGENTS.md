@@ -3,29 +3,25 @@
 composition는 **노코드 웹 빌더** 애플리케이션입니다 (`pnpm` monorepo).
 모든 LLM · CLI(Claude Code · Codex CLI · Antigravity)는 이 문서를 공통 지침 정본으로 따릅니다.
 
-**구조**: `apps/builder` (Skia 빌더) · `apps/publish` (런타임) · `packages/shared` (catalog·공용) · `packages/rendering` (CSS 생성기·Skia primitive·아이콘) · `packages/sample-data` (seed 결정성 샘플 행, 의존 0 — ADR-220) · `packages/upload-engine` (`@composition/upload` TUS 엔진, lazy 전용 — ADR-201) · `packages/engine` (Rust 레이아웃 엔진) · `packages/config`
+**구조 함정**: `packages/sample-data` 는 의존 0 (ADR-220) · `packages/upload-engine` (`@composition/upload`) 은 lazy import 전용 (ADR-201) · `packages/engine` 은 Rust (wasm 은 gitignored 빌드 산출물).
 
-**핵심 진입점**: `apps/builder/src/main.tsx` · `apps/builder/src/builder/workspace/canvas/skia/` (Skia 렌더) · `apps/builder/src/builder/catalogRuntime/workspace.ts` (편집 runtime — `controller.ts` · `compositionRoot.ts` 는 재수출, 구현은 `packages/shared/src/catalog/runtime/`) · `packages/shared/src/catalog/transactions/` · `packages/shared/src/catalog/commands/` (문서 변경 명령) · `apps/builder/src/builder/workspace/canvas/catalog/CatalogCanvas.tsx` · `packages/shared/src/catalog/generated/componentRulesTable.ts` (D3 SSOT — ADR-912 로 freeze, **직접 편집** 정본) · `apps/publish/src/main.tsx`
+**진입점 함정**: 편집 runtime 은 `apps/builder/src/builder/catalogRuntime/workspace.ts` — 같은 폴더 `controller.ts` · `compositionRoot.ts` 는 재수출이고 구현은 `packages/shared/src/catalog/runtime/`. `packages/shared/src/catalog/generated/componentRulesTable.ts` 는 `generated/` 아래지만 생성물이 아니다 (D3 SSOT — ADR-912 로 freeze, **직접 편집** 정본).
 
-**테스트 배치**: unit 은 모듈 옆 `*.test.ts` / `__tests__/` (`unit` project) · 엔진 parity 는 `apps/builder/tests/parity/` (browser) · 시각 비교는 `apps/builder/tests/adr248-g3/` · `env`: `apps/builder/.env.example` → `.env` (필수 키 없음 — 인증은 로컬 라이선스: 발급기 공개키 소스 내장 · 토큰은 `apps/builder/public/license`).
+**테스트·환경 함정**: browser 프로젝트가 둘 — 엔진 parity `apps/builder/tests/parity/` · 시각 비교 `apps/builder/tests/adr248-g3/`. `.env` 필수 키 없음 — 인증은 로컬 라이선스 (발급기 공개키 소스 내장 · 토큰 `apps/builder/public/license`).
 
 ## 명령 · 환경
 
 Node/Turbo/pnpm 명령은 repo root에서 `pnpm` 스크립트로 실행합니다 (`scripts/codex/env.sh`는 mise가 있으면 활성화).
 
 ```bash
-pnpm install                                        # postinstall: prepare:specs (아이콘 + 팔레트·CSS) + prepare:upload — CanvasKit wasm 은 빌드 산출물 (ADR-244)
-pnpm wasm:build:engine                              # Rust 엔진 → wasm (gitignored, Rust+wasm-pack 필요 — fresh clone·엔진 변경 후 필수)
-pnpm dev                                            # builder dev 서버 (5173) · 포트 충돌 시 pnpm dev:kill · 병렬 worktree: pnpm -F @composition/builder exec vite --port 5174 + 하니스 BUILDER_URL=http://localhost:5174 (업로드 live 는 5173 만)
-pnpm type-check                                     # 전체 TS 검사 (Stop hook / codex:typecheck 가 사용)
-pnpm -F @composition/builder exec vitest run <path> # 단일 테스트 (실패 count 는 per-package 만 정확 — turbo 합산 금지)
-pnpm -F @composition/builder test:parity            # browser vitest (parity project) · 시각 비교는 vitest.adr248-g3.browser.config.ts (G3 하니스)
-pnpm run codex:typecheck                            # TS 변경 시 type-check 실행
-pnpm run codex:preflight                            # guard · format · typecheck · registration · css-boundary · chart-contract · self-import · agent-catalog · skills gate · rule-size
-pnpm docs:stale-symbols                             # 규칙·skill·agent 문서가 소스에 없는 심볼을 인용하면 exit 1 — 삭제·개명 커밋 뒤 실행
-pnpm gate:g3-ratchet                                # G3 하니스 + 실패 기준선 (tests/adr248-g3/failures.baseline.json) 대조 — 새 실패만 exit 1 · 통과로 바뀐 것은 --update
-pnpm gate:perf-ratchet                              # 결정적 카운트 ratchet (ADR-246) — 성능 작업 때 수동 · push 때 같이: PERF_RATCHET=1 git push
-pnpm perf:baseline -- --lane leak|frame             # 누수·프레임 기준선 (Playwright+CDP) — 옵션 · production 측정은 docs/explanation/research/BUILDER_PERF_BASELINE_2026-09.md
+pnpm wasm:build:engine                              # fresh clone·엔진 변경 후 필수 (Rust+wasm-pack). pnpm install 의 postinstall 이 아이콘·팔레트·CSS 를 만든다
+pnpm dev                                            # 5173 · 충돌 시 pnpm dev:kill · 병렬 worktree 는 vite --port 5174 + 하니스 BUILDER_URL (업로드 live 는 5173 만)
+pnpm -F @composition/builder exec vitest run <path> # 실패 count 는 per-package 만 정확 — turbo 합산 금지
+pnpm run codex:typecheck                            # TS 변경 시 (Stop hook 도 사용)
+pnpm run codex:preflight                            # 완료 전 기본 게이트 (guard · format · typecheck · registration · … · rule-size)
+pnpm docs:stale-symbols                             # 삭제·개명 커밋 뒤 — 문서가 없는 심볼을 인용하면 exit 1
+pnpm gate:g3-ratchet                                # 시각 비교 실패 기준선 대조 — 새 실패만 exit 1 · 통과로 바뀐 것은 --update
+pnpm gate:perf-ratchet                              # 성능 작업 때 수동 · push 때 같이: PERF_RATCHET=1 git push (ADR-246)
 ```
 
 ## 작업 계약

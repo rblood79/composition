@@ -14,7 +14,8 @@
     ".claude/rules/ssot-d1-exceptions.md": 10200,
     ".claude/rules/ssot-hierarchy.md": 16800,
     ".claude/rules/state-management.md": 28393,
-    ".claude/rules/style-ssot.md": 24894
+    ".claude/rules/style-ssot.md": 24894,
+    ".claude/rules/web-interface-guidelines.md": 3600
   },
   "lineLimited": {
     "CLAUDE.md": {
@@ -23,7 +24,7 @@
     },
     "AGENTS.md": {
       "lines": 200,
-      "bytes": 16800
+      "bytes": 15300
     },
     "CLAUDE.local.md": {
       "lines": 200

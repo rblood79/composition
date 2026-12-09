@@ -29,7 +29,7 @@ paths:
 >
 > **공식 결정**: [ADR-909](../../docs/adr/completed/909-style-ssot-contract.md) (shorthand / longhand 공존 금지 원칙). 저장 위치는 ADR-248 Phase 4 (2026-10-03) 로 바뀌었다 — 옛 `inspectorActions.distributeShorthand` 가 Zustand `props.style` 에 longhand 를 쓰던 경로는 삭제됐다. 상태 파이프라인 전체: [state-management.md](state-management.md).
 
-## 1. 저장 모델 (CRITICAL)
+## 1. 저장 모델
 
 Styles 패널의 CSS 키는 `NodeEntry` 의 **typed field** (`visual` · `layout` · `sizing`) 에 저장된다. 매핑의 유일한 정본은 `catalogRuntime/styleFields.ts` 의 `catalogStyleWrites` 다.
 
