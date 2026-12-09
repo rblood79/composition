@@ -406,8 +406,6 @@ export const semanticLabelKeys: Record<string, string> = {
   // ADR-225 — page 의 reusable layout binding 문구 (섹션 제목 `Layout` 은 styles.layout.title 공유)
   "Apply Layout": "properties.applyLayout",
   "No Layout": "properties.noLayout",
-  "Remove layout from this page": "properties.removeLayoutFromPage",
-  "Remove Layout": "properties.removeLayout",
   Name: "properties.name",
   Role: "properties.role",
   Impacts: "properties.impacts",

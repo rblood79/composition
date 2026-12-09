@@ -3453,8 +3453,6 @@ const semanticLabels: Record<string, string> = {
     "The parent page changed; the route no longer follows it",
   "properties.routeTaken": "Another page already uses this route",
   "properties.selectReusableLayout": "Select a reusable layout for this page",
-  "properties.removeLayoutFromPage": "Remove layout from this page",
-  "properties.removeLayout": "Remove layout",
   "properties.name": "Name",
   "properties.role": "Role",
   "properties.impacts": "Impacts",

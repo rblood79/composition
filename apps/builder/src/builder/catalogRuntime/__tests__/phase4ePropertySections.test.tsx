@@ -35,6 +35,7 @@ import { CatalogSlotSection } from "../../panels/properties/catalog/CatalogSlotS
 import { CatalogStateSection } from "../../panels/properties/catalog/CatalogStateSection";
 import { catalogHtmlIdCommand, catalogUniqueHtmlId } from "../attributes";
 import { catalogComponentCommands } from "../componentActions";
+import { catalogDefinitionList, catalogNewLayoutCommand } from "../layouts";
 import { catalogEditContract } from "../editContract";
 import { catalogPageCommands } from "../pageSettings";
 import { newCatalogProjectDocument } from "../project";
@@ -478,6 +479,40 @@ describe("ADR-248 Phase 4e-4 Properties sections", () => {
       fireEvent.keyDown(input, { key: "Enter" });
     });
     expect(graph.revision).toBe(removedRevision);
+  });
+
+  it("an applied layout is edited from the select row's action; No Layout is the only removal", async () => {
+    const { workspace } = await open();
+    const pageId = workspace.readModel.pages()[0]!.id;
+    workspace.execute(
+      catalogNewLayoutCommand("Shell", workspace.newId),
+    );
+    const layoutId = catalogDefinitionList(workspace.runtime.graph, "layout")[0]!
+      .id as EntryId<"definition">;
+    render(
+      <I18nProvider>
+        <CatalogWorkspaceProvider workspace={workspace}>
+          <CatalogPageSection pageId={pageId} />
+        </CatalogWorkspaceProvider>
+      </I18nProvider>,
+    );
+    const edit = () => screen.queryByRole("button", { name: /edit layout/i });
+    expect(edit()).toBeNull();
+    act(() => {
+      workspace.execute(
+        catalogPageCommands.layout(pageId, layoutId, workspace.newId),
+      );
+    });
+    expect(edit()!.closest(".fieldset-actions")).not.toBeNull();
+    expect(
+      edit()!.closest("fieldset")!.querySelector(".fieldset-legend")
+        ?.textContent,
+    ).toBe("Edit");
+    expect(
+      screen.queryByRole("button", { name: /remove layout/i }),
+    ).toBeNull();
+    fireEvent.click(edit()!);
+    expect(workspace.session.getSnapshot().definitionView).toBe(layoutId);
   });
 
   it("the page section refuses a malformed route with a message and writes a valid one", async () => {

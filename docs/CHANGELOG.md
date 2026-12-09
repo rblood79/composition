@@ -7,6 +7,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [Apply Layout 행의 편집 버튼] - 2026-12-09
+
+### Changed
+
+- Design 패널 page 의 Apply layout: 「Edit layout」 이 셀렉트 오른쪽 연필 아이콘 버튼 (위에 「Edit」 라벨) 이 됐고 「Remove layout」 버튼은 없어졌다 — layout 해제는 셀렉트에서 「No Layout」 을 고른다.
+
 ## [layout slot 의 HTML 태그] - 2026-12-09
 
 ### Changed

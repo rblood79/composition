@@ -1,8 +1,7 @@
 import { lazy, memo, Suspense, useCallback, useState } from "react";
 import { Button as RACButton } from "react-aria-components/Button";
-import { CircleAlert, RefreshCw, WandSparkles, X } from "lucide-react";
+import { CircleAlert, Pencil, RefreshCw, WandSparkles } from "lucide-react";
 import { translateKey, useI18n } from "@/i18n";
-import { ACTION_ICONS } from "../../../config/actionIcons";
 import type { EntryId } from "../../../../../../../packages/shared/src/catalog/document/types";
 import {
   catalogGeneratedRoute,
@@ -31,6 +30,7 @@ import {
   iconSmall,
 } from "../../../../utils/ui/uiConstants";
 import { SwatchIconButton } from "../../../components/ui/SwatchIconButton";
+import { ActionTooltipTrigger } from "../../../components/ui";
 import { useCatalogCommandRunner } from "../../../catalogRuntime/commandRunner";
 import "../editors/styles/pageSelectors.css";
 
@@ -183,26 +183,46 @@ export const CatalogPageSection = memo(function CatalogPageSection({
   return (
     <>
       <PropertySection title="Layout">
-        <PropertySelect
-          label="Apply Layout"
-          value={current}
-          onChange={changeLayout}
-          options={layoutOptions}
-          description={
-            currentLayout
-              ? translateKey(
-                  t,
-                  "properties.usingLayout",
-                  `Using "${currentLayout.name}" layout`,
-                  { name: currentLayout.name },
-                )
-              : translateKey(
-                  t,
-                  "properties.selectReusableLayout",
-                  "Select a reusable layout for this page",
-                )
-          }
-        />
+        {/* The 28 action column: the applied layout opens for editing ("No Layout" removes it). */}
+        <div className="fieldset-row" data-wide="true">
+          <PropertySelect
+            label="Apply Layout"
+            value={current}
+            onChange={changeLayout}
+            options={layoutOptions}
+            description={
+              currentLayout
+                ? translateKey(
+                    t,
+                    "properties.usingLayout",
+                    `Using "${currentLayout.name}" layout`,
+                    { name: currentLayout.name },
+                  )
+                : translateKey(
+                    t,
+                    "properties.selectReusableLayout",
+                    "Select a reusable layout for this page",
+                  )
+            }
+          />
+          {currentLayout && (
+            <fieldset className="properties-aria fieldset-actions actions-layout">
+              <legend className="fieldset-legend">{t("common.edit")}</legend>
+              <ActionTooltipTrigger tooltip={t("catalogProject.editLayout")}>
+                <SwatchIconButton
+                  aria-label={t("catalogProject.editLayout")}
+                  onPress={() =>
+                    workspace.showDefinition(
+                      currentLayout.id as EntryId<"definition">,
+                    )
+                  }
+                >
+                  <Pencil aria-hidden="true" size={iconProps.size} />
+                </SwatchIconButton>
+              </ActionTooltipTrigger>
+            </fieldset>
+          )}
+        </div>
         {currentLayout && slots && slots.slots.length > 1 && (
           <PropertySelect
             label={translateKey(t, "properties.contentSlot", "Content Slot")}
@@ -213,33 +233,6 @@ export const CatalogPageSection = memo(function CatalogPageSection({
               label: slot.name,
             }))}
           />
-        )}
-        {currentLayout && (
-          <div className="page-layout-info">
-            <RACButton
-              className="control-button"
-              onPress={() =>
-                workspace.showDefinition(
-                  currentLayout.id as EntryId<"definition">,
-                )
-              }
-            >
-              <ACTION_ICONS.goToOrigin
-                aria-hidden="true"
-                size={iconEditProps.size}
-              />
-              <span>{t("catalogProject.editLayout")}</span>
-            </RACButton>
-            <RACButton
-              className="control-button"
-              onPress={() => changeLayout("")}
-            >
-              <X aria-hidden="true" size={iconEditProps.size} />
-              <span>
-                {translateKey(t, "properties.removeLayout", "Remove Layout")}
-              </span>
-            </RACButton>
-          </div>
         )}
       </PropertySection>
       <PropertySection title="Nested Routes">

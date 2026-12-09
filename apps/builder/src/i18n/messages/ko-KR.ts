@@ -3446,8 +3446,6 @@ const semanticLabels: Record<string, string> = {
   "properties.routeTaken": "다른 페이지가 이미 이 경로를 사용합니다",
   "properties.selectReusableLayout":
     "이 페이지에 적용할 재사용 레이아웃을 선택하세요",
-  "properties.removeLayoutFromPage": "이 페이지에서 레이아웃 제거",
-  "properties.removeLayout": "레이아웃 제거",
   "properties.name": "이름",
   "properties.role": "역할",
   "properties.impacts": "영향 범위",
