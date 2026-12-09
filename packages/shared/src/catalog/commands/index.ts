@@ -94,6 +94,7 @@ export {
   catalogHomePageId,
   addRecord,
   applyLayout,
+  moveLayoutContent,
   createLayout,
   createPage,
   createTheme,

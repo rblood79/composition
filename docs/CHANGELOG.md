@@ -17,6 +17,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- **layout 의 preset 을 교체하면 그 layout 을 쓰는 page 의 내용이 지워지던 것**: 같은 이름의 slot 으로 옮기고, 그 이름이 없으면 새 본문 slot (`main`) 으로 옮긴다. Undo 한 번으로 되돌아간다.
+  - **Why**: page 의 내용은 layout 의 slot 에 채워져 있는데, slot 을 지우면 채운 내용도 함께 지워진다. 교체가 옮기기 전에 옛 slot 을 지웠다.
+  - 위치: `commands/project.ts` `moveLayoutContent` · `catalogRuntime/layoutPreset.ts`
+
 - 「적용됨」 표시가 있는 layout preset 을 눌러도 기존 slot 처리 확인 창이 열린다. 전에는 눌러도 아무 일이 없었다.
   - **Why**: 표시는 slot 이름과 표시 방식으로 추정한다 — 이름이 같은 2-Row · Feed 는 slot 의 표시 방식을 바꾸면 다른 preset 에 표시가 붙어 그 preset 을 적용할 수 없었다.
   - 위치: `LayoutPresetSelector/index.tsx`

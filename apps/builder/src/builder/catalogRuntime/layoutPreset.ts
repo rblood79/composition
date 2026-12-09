@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import type { CatalogGraph } from "../../../../../packages/shared/src/catalog/document/graph";
 import {
   insertNodes,
+  moveLayoutContent,
   removeTargets,
   setFields,
 } from "../../../../../packages/shared/src/catalog/commands";
@@ -12,6 +13,7 @@ import {
 import type { NewId } from "../../../../../packages/shared/src/catalog/commands/materialize";
 import type {
   CatalogReader,
+  EntryId,
   NodeEntry,
   NodeId,
   WriteValue,
@@ -39,7 +41,7 @@ import {
  * (the keys a preset owns are cleared first, so switching presets does not mix them — at the
  * tablet / mobile layers too) and gets one frame per preset slot (declared, with the slot's grid
  * lines / flex size and breakpoint layers). `replace` removes the existing slots (and what they
- * hold) first; `merge` adds only the slots whose name is new.
+ * hold in the layout; what pages put in them moves to the new slots); `merge` adds only the slots whose name is new.
  */
 
 /** A declared slot of a layout template (the Slots list and the existing-slot dialog). */
@@ -209,16 +211,6 @@ export function catalogLayoutPresetCommand(
     );
   }
 
-  if (input.mode === "replace" && existing.length)
-    commands.push(
-      removeTargets({
-        targets: existing.map((slot) => ({
-          kind: "node" as const,
-          id: slot.nodeId,
-        })),
-      }),
-    );
-
   const entries: NodeEntry[] = slots.map((slot) => {
     const layers = Object.fromEntries(
       BREAKPOINTS.flatMap((breakpoint) => {
@@ -250,6 +242,20 @@ export function catalogLayoutPresetCommand(
       newId: input.newId,
     }),
   );
+  // The new slots first: what pages put in the old ones moves over before those are removed.
+  if (input.mode === "replace" && existing.length) {
+    const from = existing.map((slot) => slot.nodeId);
+    commands.push(
+      moveLayoutContent({
+        definitionId: graph.ownerOf(input.rootId) as EntryId<"definition">,
+        from,
+        to: entries.map((entry) => entry.id),
+      }),
+      removeTargets({
+        targets: from.map((id) => ({ kind: "node" as const, id })),
+      }),
+    );
+  }
   // The body stays selected (its Slots list shows the result); the new slots are not selected.
   return () => {
     const plan = composeCommands(graph, "Apply layout preset", commands);

@@ -371,4 +371,92 @@ describe("ADR-248 Phase 4e-6-37 Layout Preset", () => {
     workspace.undo();
     expect(catalogMoveToSlotItems(graph, [body], workspace.newId)).toEqual([]);
   });
+
+  // A page's content lives in the layout's slots: changing the layout must not take it along.
+  async function pageInLayout() {
+    const ctx = await open();
+    const { workspace, graph, apply } = ctx;
+    apply("holy-grail");
+    const project = graph.getEntry(graph.projectId);
+    if (project?.kind !== "project") throw new Error("project");
+    const [pageId] = project.pageIds;
+    const definitionId = project.definitionIds[0] as EntryId<"definition">;
+    const body = (graph.getEntry(pageId!) as unknown as { children: NodeId[] })
+      .children[0]!;
+    workspace.execute(
+      catalogPageCommands.layout(pageId!, definitionId, workspace.newId),
+    );
+    const put = (slotName: string, id: string) => {
+      const slot = catalogPageLayoutSlots(graph, pageId!)!.slots.find(
+        (item) => item.name === slotName,
+      )!;
+      const nodeId = `project:node:${id}` as NodeId;
+      workspace.execute(
+        insertNodes({
+          parent: {
+            kind: "descendant",
+            ownerId: body,
+            address: { instances: [body], templatePath: [...slot.path] },
+          },
+          entries: [
+            {
+              kind: "node",
+              id: nodeId,
+              definitionId: "lib:definition:heading",
+              children: [],
+              props: {},
+              visual: {},
+              sizing: {},
+              descendantOverrides: [],
+            },
+          ],
+          rootIds: [nodeId],
+          newId: workspace.newId,
+        }),
+      );
+      return nodeId;
+    };
+    const slotOf = (id: NodeId) => {
+      const parent = catalogParentOfNode(graph, id);
+      if (parent?.kind !== "descendant") return undefined;
+      return catalogPageLayoutSlots(graph, pageId!)!.slots.find(
+        (item) => item.path.join() === parent.address.templatePath.join(),
+      )?.name;
+    };
+    return { ...ctx, pageId: pageId!, definitionId, put, slotOf };
+  }
+
+  it("replacing the preset of a used layout keeps the page's content", async () => {
+    const { graph, apply, put, slotOf, workspace } = await pageInLayout();
+    const kept = put("header", "in-header");
+    const moved = put("aside", "in-aside");
+    const main = put("main", "in-main");
+    apply("vertical-2");
+    expect(graph.getEntry(kept)).toBeDefined();
+    expect(graph.getEntry(moved)).toBeDefined();
+    expect(graph.getEntry(main)).toBeDefined();
+    // The slot of the same name; content of a slot that is gone goes to the content slot.
+    expect([kept, moved, main].map(slotOf)).toEqual(["header", "main", "main"]);
+    workspace.undo();
+    expect([kept, moved, main].map(slotOf)).toEqual(["header", "aside", "main"]);
+  });
+
+  it("switching a page to another layout keeps the page's content", async () => {
+    const { graph, pageId, put, slotOf, workspace } = await pageInLayout();
+    const kept = put("header", "in-header");
+    const main = put("main", "in-main");
+    workspace.execute(catalogNewLayoutCommand("Other", workspace.newId));
+    const project = graph.getEntry(graph.projectId);
+    if (project?.kind !== "project") throw new Error("project");
+    workspace.execute(
+      catalogPageCommands.layout(
+        pageId,
+        project.definitionIds[1] as EntryId<"definition">,
+        workspace.newId,
+      ),
+    );
+    expect(graph.getEntry(kept)).toBeDefined();
+    expect(graph.getEntry(main)).toBeDefined();
+    expect([kept, main].map(slotOf)).toEqual(["main", "main"]);
+  });
 });

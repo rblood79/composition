@@ -508,10 +508,7 @@ export function layoutContentSlotPath(
   const definition = reader.getEntry(definitionId);
   if (definition?.kind !== "definition" || !definition.templateRootId)
     return undefined;
-  const slots: {
-    path: readonly TemplateId[];
-    slot: NonNullable<NodeEntry["slot"]>;
-  }[] = [];
+  const slots: LayoutSlotAt[] = [];
   const visit = (path: readonly TemplateId[]) => {
     const id = path[path.length - 1];
     const node = id.startsWith("lib:")
@@ -522,6 +519,14 @@ export function layoutContentSlotPath(
     for (const child of node.children) visit([...path, child as TemplateId]);
   };
   visit([definition.templateRootId]);
+  return contentSlot(slots)?.path;
+}
+type LayoutSlotAt = {
+  path: readonly TemplateId[];
+  slot: NonNullable<NodeEntry["slot"]>;
+};
+/** `layoutContentSlotPath`'s pick among declared slots. */
+function contentSlot(slots: readonly LayoutSlotAt[]): LayoutSlotAt | undefined {
   const named = (name: string) =>
     slots.find((item) => item.slot.name.trim().toLowerCase() === name);
   return (
@@ -529,8 +534,66 @@ export function layoutContentSlotPath(
     named(CONTENT_SLOT_NAME) ??
     slots.find((item) => item.slot.required) ??
     slots[0]
-  )?.path;
+  );
 }
+/**
+ * Before slots of a layout are removed for new ones (a preset's replace): what each page put in a
+ * removed slot moves to the new slot of the same name, else to the new content slot. Removing a
+ * filled slot takes its content along (`removeWithReferrers`).
+ */
+export const moveLayoutContent =
+  (input: {
+    definitionId: EntryId<"definition">;
+    from: readonly NodeId[];
+    to: readonly NodeId[];
+    label?: string;
+  }): CatalogCommand =>
+  (reader) => {
+    const draft = new CommandDraft(reader);
+    const definition = draft.read(input.definitionId);
+    if (definition?.kind !== "definition" || !definition.templateRootId)
+      return fail("NOT_A_LAYOUT", input.definitionId);
+    const from = new Set<string>(input.from);
+    const to = new Set<string>(input.to);
+    const slots = slotPaths(draft, definition.templateRootId).map((path) => ({
+      path,
+      slot: draft.node(path[path.length - 1] as NodeId).slot!,
+    }));
+    const added = slots.filter((item) => to.has(item.path.at(-1)!));
+    for (const id of reader.instancesOf(input.definitionId)) {
+      const instance = draft.node(id);
+      const moved = new Map<LayoutSlotAt, NodeId[]>();
+      const kept = instance.descendantOverrides.filter((item) => {
+        if (
+          item.kind !== "fillSlot" ||
+          !item.address.templatePath.some((step) => from.has(step))
+        )
+          return true;
+        const old = draft.node(item.address.templatePath.at(-1) as NodeId);
+        const target =
+          added.find((next) => next.slot.name === old.slot?.name) ??
+          contentSlot(added);
+        if (!target) return true;
+        moved.set(target, [...(moved.get(target) ?? []), ...item.childIds]);
+        return false;
+      });
+      if (!moved.size) continue;
+      draft.write({
+        ...instance,
+        descendantOverrides: [
+          ...kept,
+          ...[...moved].map(([target, childIds]) => {
+            const address: InstanceAddress = {
+              instances: [instance.id],
+              templatePath: [...target.path],
+            };
+            return { kind: "fillSlot" as const, address, childIds };
+          }),
+        ],
+      });
+    }
+    return { label: input.label ?? "Page layout", ops: draft.ops() };
+  };
 /**
  * Page content back out of a layout instance: every slot's children, in slot order. A body layout
  * gives the body back (the same node, its content as children); otherwise the instance goes and
