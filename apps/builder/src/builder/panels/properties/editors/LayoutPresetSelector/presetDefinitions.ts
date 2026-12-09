@@ -126,6 +126,8 @@ export const SIDE_NAV_PANEL_END_ORIGIN_ID =
 
 /** App frame 사이드 패널의 작성 폭 (사용자 결정 2 — 200). 접힘 42 는 rule 이 작성 폭을 이긴다. */
 const APP_SIDENAV_WIDTH = "200px";
+/** SideNavPanel 접힘 폭 (S2 42) — 빈 왼쪽 슬롯의 최소 폭. */
+const COLLAPSED_PANEL_WIDTH = "42px";
 
 /** App frame 의 두 열 격자 — 열 `auto 1fr` 이라 접힘 · 숨김 뒤 빈 열이 남지 않는다. */
 const APP_SHELL_CONTAINER: CSSProperties = {
@@ -315,7 +317,7 @@ export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
     scope: "frame",
     slots: [
       {
-        name: "aside",
+        name: "nav",
         required: false,
         description: "Left sidebar",
         defaultStyle: {
@@ -517,22 +519,27 @@ export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
   dashboard: {
     id: "dashboard",
     name: "Dashboard",
-    description: "Navigation + Sidebar + Main Content",
+    description: "Header + Left menu + Main Content",
     category: "dashboard",
     scope: "frame",
-    // cols: 240px 1fr (line 1~3) / rows: auto 1fr (line 1~3)
+    // cols: auto 1fr (line 1~3) — the left menu's own width sets the track, so a collapsed panel frees it
+    // rows: auto 1fr (line 1~3)
     slots: [
+      {
+        name: "header",
+        required: false,
+        description: "Top header",
+        defaultStyle: gridSlot("header", [1, 3], [1, 2], BAND_SLOT),
+      },
       {
         name: "nav",
         required: false,
-        description: "Top navigation",
-        defaultStyle: gridSlot("nav", [1, 3], [1, 2], BAND_SLOT),
-      },
-      {
-        name: "aside",
-        required: false,
         description: "Left menu",
-        defaultStyle: gridSlot("aside", [1, 2], [2, 3], BAND_SLOT),
+        // An empty slot keeps a droppable width; a collapsed panel (42) still frees the track.
+        defaultStyle: gridSlot("nav", [1, 2], [2, 3], {
+          ...BAND_SLOT,
+          minWidth: COLLAPSED_PANEL_WIDTH,
+        }),
       },
       {
         name: "main",
@@ -544,15 +551,14 @@ export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
     containerStyle: {
       display: "grid",
       gridTemplateAreas: `
-        "nav nav"
-        "aside main"
+        "header header"
+        "nav main"
       `,
-      gridTemplateColumns: "240px 1fr",
+      gridTemplateColumns: "auto 1fr",
       gridTemplateRows: "auto 1fr",
       minHeight: "100vh",
     },
     responsiveContainerStyle: {
-      tablet: { gridTemplateColumns: "200px 1fr" },
       ...STACK_ON_MOBILE,
     },
   },

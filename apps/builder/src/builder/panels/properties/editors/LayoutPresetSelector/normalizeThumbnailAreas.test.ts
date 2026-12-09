@@ -65,7 +65,7 @@ describe("가독성 — 밴드가 실제 렌더에서 보인다", () => {
 
   it("고정폭 사이드바도 최소 두께 이상이 된다", () => {
     const areas = normalizedAreas("sidebar-left", "desktop");
-    expect(widthPx(byName(areas, "aside"))).toBeGreaterThanOrEqual(
+    expect(widthPx(byName(areas, "nav"))).toBeGreaterThanOrEqual(
       MIN_BAND_PX - 0.01,
     );
   });
