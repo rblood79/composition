@@ -176,7 +176,7 @@ paths:
 - **사각은 오라클 쪽에도 생긴다**: 격자의 스칼라 leaf 는 폭 스칼라만 실어 (ADR-165 계약 — 높이 채널 `contentHeight` 는 ADR-224 에서 생겼고 격자는 싣지 않는다) engine leg 은 내용을 가진 leaf 의 `height:auto` 를 재지 못한다 (DOM 은 원자 높이, 엔진은 0). 격자 2 초안 발산 165건 중 **135건이 이 산출물**이었고, 확정 폭 대조군이 없었으면 엔진 결함으로 **잘못 귀속**될 뻔했다. 높이 축은 production 경로 (catalog root ↔ catalog DOM — `adr248Catalog*` parity) 가 잰다 (옛 `pipelineLeg` 은 2026-10-05 삭제).
 - 신규 발산을 만나면 이 표부터 본다 — 표 안이면 담당 fixture 로, 표 밖이면 격자 축에 편입한다.
 
-## TS 잔존 계약 (ADR-164 Phase 3 — 엔진↔TS 경계 규칙, CRITICAL)
+## TS 잔존 계약 (ADR-164 Phase 3 — 엔진↔TS 경계 규칙)
 
 다음은 **의도적으로 TS 에 남는** 것들이다. 엔진 gap 처럼 보여도 아래 사유가 유효한 한 엔진 이관·중복 구현 양쪽 모두 금지 — 변경은 해당 사유를 뒤집는 ADR 로만:
 

@@ -110,7 +110,7 @@ Dark: `bg(zinc-900) → raised(zinc-850) → overlay(zinc-800) → muted(zinc-70
 - ✅ 강조는 **`--accent` 테두리** 또는 `background: var(--accent)` + `color: var(--fg-on-accent)` (`.list-item.applied` 가 이 어법). 무채색 chrome 이라 강조는 채도가 아니라 **명도**로 준다 — 테마에 따라 대비 방향이 뒤집히며 양쪽 다 성립한다.
 - 카드 내부 도형/아이콘에 `currentColor` 를 쓰려면 **그 요소에 `color` 를 직접 선언**해야 한다. `.list-item.applied` / `.selected` 가 카드에 `color: var(--fg-on-accent)` 를 걸기 때문에, 상속에 맡기면 흰 선이 밝은 표면 위에 그려져 사라진다.
 
-## 빌더 chrome 기하 — 표면 1종 · 크기 2티어 (CRITICAL, 2026-08-30)
+## 빌더 chrome 기하 — 표면 1종 · 크기 2티어 (2026-08-30)
 
 색 토큰과 같은 규율이 **기하(표면·테두리·그림자·크기)** 에도 적용된다. 값을 규칙마다 손으로 쓰면 같은 요소가 자리마다 달라진다.
 
