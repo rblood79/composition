@@ -117,10 +117,11 @@ function gridSlotLines(
   };
 }
 
+/** Dashboard header 에 처음부터 들어가는 원본 (`SlotDefinition.content`). */
+const BUTTON_ORIGIN_ID = "lib:definition:origin-component-button";
+const BREADCRUMBS_ORIGIN_ID = "lib:definition:origin-component-breadcrumbs";
+
 /** Library 원본 id — `instanceOf` 슬롯이 이 원본의 instance 로 선다 (ADR-304, Phase 0 확정). */
-export const BUTTON_ORIGIN_ID = "lib:definition:origin-component-button";
-export const BREADCRUMBS_ORIGIN_ID =
-  "lib:definition:origin-component-breadcrumbs";
 export const NAV_ORIGIN_ID = "lib:definition:origin-component-nav";
 export const SIDE_NAV_PANEL_ORIGIN_ID =
   "lib:definition:origin-component-sidenavpanel";

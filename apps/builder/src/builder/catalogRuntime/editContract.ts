@@ -382,8 +382,8 @@ export function catalogSemanticPatchCommand(
   for (const [key, value] of Object.entries(patch)) {
     if (same(current(key), value)) continue;
     // A cleared URL is a real value when the target would otherwise show one: removing the own
-    // write brings the origin's default (`/item`) back, so a parent row could never lose its link
-    // (and stay a row that opens and closes, RAC `NavigationTreeItem`).
+    // write brings the origin's value back (a sample row's `/settings`), so a parent row could
+    // never lose its link (and stay a row that opens and closes, RAC `NavigationTreeItem`).
     const blank =
       value === undefined &&
       BLANKABLE_KEYS.has(key) &&
