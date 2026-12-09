@@ -11367,8 +11367,7 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
       "lib:template:component-sidenavitem__content"
     ],
     "props": {
-      "textValue": "Item",
-      "href": "/item"
+      "textValue": "Item"
     },
     "visual": {}
   },
@@ -11497,8 +11496,7 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
     ],
     "props": {
       "id": "item-2",
-      "textValue": "Guides",
-      "href": "/guides"
+      "textValue": "Guides"
     },
     "visual": {},
     "descendantPatches": [
@@ -11699,8 +11697,7 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
     ],
     "props": {
       "id": "item-2",
-      "textValue": "Guides",
-      "href": "/guides"
+      "textValue": "Guides"
     },
     "visual": {},
     "descendantPatches": [

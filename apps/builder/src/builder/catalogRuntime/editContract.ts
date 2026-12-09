@@ -361,6 +361,9 @@ export function catalogPropBaseValue(
   )[key]?.default;
 }
 
+/** Props whose clearing is the empty value, not 「back to the inherited value」. */
+const BLANKABLE_KEYS: ReadonlySet<string> = new Set(["href"]);
+
 /**
  * A Properties patch as one command: each changed key is set on the targets (`undefined` removes
  * the own write, back to the inherited value). Unchanged keys are left out; `undefined` = nothing
@@ -378,9 +381,21 @@ export function catalogSemanticPatchCommand(
   const props: Record<string, PropWrites[string]> = {};
   for (const [key, value] of Object.entries(patch)) {
     if (same(current(key), value)) continue;
-    props[key] =
-      value === undefined ||
-      (base && targets.every((target) => same(base(target, key), value)))
+    // A cleared URL is a real value when the target would otherwise show one: removing the own
+    // write brings the origin's default (`/item`) back, so a parent row could never lose its link
+    // (and stay a row that opens and closes, RAC `NavigationTreeItem`).
+    const blank =
+      value === undefined &&
+      BLANKABLE_KEYS.has(key) &&
+      !!base &&
+      targets.some((target) => {
+        const inherited = base(target, key);
+        return typeof inherited === "string" && inherited !== "";
+      });
+    props[key] = blank
+      ? { kind: "set", value: "" }
+      : value === undefined ||
+          (base && targets.every((target) => same(base(target, key), value)))
         ? { kind: "remove" }
         : { kind: "set", value: value as AuthoredValue };
   }

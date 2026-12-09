@@ -170,7 +170,7 @@ const row = (
 ): ReactElement =>
   createElement(
     NavigationTreeItem,
-    { key: id, id, textValue: text, href } as never,
+    { key: id, id, textValue: text, ...(href ? { href } : {}) } as never,
     createElement(
       NavigationTreeItemContent,
       null,
@@ -202,7 +202,8 @@ const reference = (expandedKeys: string[], selectedRoute?: string) =>
       item(
         "item-2",
         "Guides",
-        "/guides",
+        // (A parent row has no `href` — RAC's press on it opens and closes it: shadcn's way.)
+        "",
         // (The origin's nested row has no icon — its `{icon}` is unfilled.)
         row("item-2-1", "Getting started", "/guides/getting-started", false),
       ),
@@ -280,7 +281,9 @@ describe("ADR-300 G2 — the SideNav DOM is the installed RAC's", () => {
       '.react-aria-SideNavItem button[slot="chevron"]',
     )!;
     expect(chevron.className).toBe("react-aria-Button");
-    expect(chevron.getAttribute("style") ?? "").not.toMatch(/padding|border-radius/);
+    expect(chevron.getAttribute("style") ?? "").not.toMatch(
+      /padding|border-radius/,
+    );
     // (Its glyph is S2's `currentColor` — the row's through the button; the Icon sheet's own `--fg`
     //  would win over an inherited color, so the glyph inherits inline — Phase 3 G3.)
     expect(
@@ -390,9 +393,9 @@ describe("ADR-300 Phase 2 판독 수리", () => {
       "[data-catalog-id=panel]",
     )!;
     expect(panel.getAttribute("data-catalog-hovered")).toBe("background-color");
-    expect(panel.style.getPropertyValue("--catalog-hovered-background-color")).toBe(
-      "red",
-    );
+    expect(
+      panel.style.getPropertyValue("--catalog-hovered-background-color"),
+    ).toBe("red");
     expect(panel.style.width).toBe("240px");
     fireEvent.click(panel.querySelector('button[slot="collapse"]')!);
     expect(onCollapsedChange).toHaveBeenCalledWith(true);

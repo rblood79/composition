@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Left Sidebar preset 의 사이드바 슬롯 이름을 `aside` 에서 `nav` 로 바꿨다 (App Shell · Holy Grail · Dashboard 의 왼쪽 메뉴와 같다).
 - Dashboard preset 의 슬롯 이름을 `header` · `nav` · `main` 으로 맞추고 (App Shell · Holy Grail 과 같다), 왼쪽 열을 `auto` 로 바꿔 `nav` 에 넣은 SideNavPanel 을 접으면 열도 줄어 본문이 넓어진다.
 - Dashboard preset 의 배치를 shadcn 사이드바 구성으로 바꿨다 — 왼쪽 메뉴 (`nav`) 가 전체 높이를 차지하고 `header` · `main` 은 그 오른쪽에 쌓인다. Dashboard preset 을 적용하면 `header` 에 접기 Button (icon-only · aria-label 「Toggle sidebar」) 과 그 옆 Breadcrumbs 가, `nav` 에 SideNavPanel 이 처음부터 들어가고, Button 의 onPress 가 그 패널의 Toggle collapsed 에 연결된다 (shadcn 의 SidebarTrigger 와 같은 구성). preset 이 슬롯 안 노드 (`content`) 와 이벤트 (`wires`) 를 가질 수 있다. 페이지가 `header` · `nav` 슬롯을 직접 채우면 그 자리의 기본 내용은 대체된다.
+- SideNavItem 원본의 기본 URL (`/item`) 을 없앴고 샘플의 부모 항목 (Guides) 도 URL 없이 둔다 — 자식이 있고 URL 이 없는 행은 행 전체를 누르면 열고 닫힌다 (RAC `NavigationTreeItem`, shadcn 과 같다). URL 을 둔 항목은 지금처럼 이동하고 우측 chevron 으로만 연다. 새로 놓는 SideNavPanel · SideNav 부터 적용되고, 이미 놓은 항목은 URL 칸을 비우면 된다 (원본에서 온 값이어도 `href` 를 비우면 기본값으로 돌아가지 않고 빈 URL 로 남는다).
 - Tablet 폭에서 접힌 패널의 prop · style 을 편집해도 접힘이 유지된다 (편집 직후 펼쳐지던 증분 갱신 결함 수리). ADR-304 Implemented.
   - 위치: `catalogRuntime/layoutPreset.ts` · `packages/shared/src/catalog/runtime/sideNav.ts` · ADR-304
 
