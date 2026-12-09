@@ -1029,8 +1029,8 @@
 
 #### [304](304-app-frame-layout-presets.md) — Spectrum App frame 을 Navigator Layouts 로 — App frame preset 묶음 · 콘텐츠 영역 preset 의 중첩 적용 · 좁은 폭 접힘 · 랜드마크
 
-- **상태**: Proposed 2026-11-08 (사용자 `/create-adr` — 설계 캔버스 6 보드의 범위 · 사용자 결정 후보를 그대로). 리뷰 전.
-- **규모**: preset 정의 TS 형 (`scope` · `instanceOf`) · 카테고리 `appframe` + preset 3 · 적용 명령 `definitionId` 분기 · 컨테이너 단위 UI (`layoutContainerOf`) · 내용 슬롯 경로 단계별 · `releaseLayout` 순서 · 접힘 판정 가지 + breakpoint env (Canvas 세션 · Preview `matchMedia`) · mobile 층 · 랜드마크 type `Main` · `Aside` (결정 3) · parity browser · 번들 · live. 문서 스키마 · 명령 신설 0. 추정 ≈ 16 파일. 사용자 결정 6. breakdown: [design/304](design/304-app-frame-layout-presets-breakdown.md)
+- **상태**: Proposed 2026-11-08 (사용자 `/create-adr` — 설계 캔버스 6 보드의 범위 · 사용자 결정 후보를 그대로). 리뷰 round 1 · 2 승인 (11-08) 뒤 **2026-12-09 개정** (ADR-316 · 슬롯 이름 = HTML 태그 · `moveLayoutContent` 반영) — 개정분은 리뷰 전.
+- **규모**: preset 정의 TS 형 (`scope` · `instanceOf`) · 카테고리 `appframe` + preset 3 · 적용 명령 `definitionId` 분기 · 컨테이너 단위 UI (`layoutContainerOf`) · 내용 슬롯 경로 단계별 · `releaseLayout` 순서 · 접힘 판정 가지 + breakpoint env (Canvas 세션 · Preview `matchMedia`) · mobile 층 · 안쪽 적용의 `main` 중복 규칙 (결정 7) · 랜드마크는 Frame 의 `elementType` (type 신설 없음 — 2026-12-09 개정) · parity browser · 번들 Δ 기록. 문서 스키마 · 명령 신설 0. 추정 ≈ 14 파일. 사용자 결정 7. breakdown: [design/304](design/304-app-frame-layout-presets-breakdown.md)
 
 #### [245](245-ai-panel-on-device-model-path.md) — AI 패널 on-device 모델 경로 (Chrome built-in AI — 선택 경로)
 
