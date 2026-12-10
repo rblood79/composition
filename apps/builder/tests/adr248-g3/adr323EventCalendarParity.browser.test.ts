@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import bundleCss from "@composition/shared/components/styles/index.css?inline";
 import { injectPreviewBaseStyles } from "@/preview/baseStyles";
@@ -28,6 +28,35 @@ afterAll(() => {
   css.remove();
   setBorderSnapRatio(undefined);
 });
+
+// The editor is a Library template part of the placed calendar (ADR-332) — this file draws the calendar
+// from a bare record, so a stand-in shows which event a press opened.
+vi.mock(
+  "../../../../packages/shared/src/catalog/runtime/eventEditorOrigin.components",
+  () => ({
+    EventEditorOrigin: ({
+      target,
+      close,
+    }: {
+      target: { row?: { label?: string } };
+      close: () => void;
+    }) =>
+      createElement(
+        "div",
+        {
+          role: "dialog",
+          onKeyDown: (event: { key: string }) => {
+            if (event.key === "Escape") close();
+          },
+        },
+        createElement("input", {
+          autoFocus: true,
+          readOnly: true,
+          value: target.row?.label ?? "",
+        }),
+      ),
+  }),
+);
 
 describe("ADR-323 G3 월 격자의 일정과 넘침 표시", () => {
   it.each(["S", "M", "L"] as const)(
@@ -627,7 +656,13 @@ describe("ADR-323 일정 Button 다시 쓰기 — 실제 입력", () => {
         react.render(
           createElement(
             EventCalendarRoot,
-            { input },
+            {
+              input,
+              editorSurface: {
+                id: "editor",
+                props: {},
+              } as unknown as CatalogConsumerNode,
+            },
             createElement(EventCalendarView, {
               ...{ className: "react-aria-EventCalendarView" },
               style: { width: 640, height: 480 },

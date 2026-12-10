@@ -588,16 +588,39 @@ const filterBarExpected = (key: string, before: string) =>
 //    one day), an authored HTML id · class (the view is a template position — no id of its own). ──
 const EVENT_CALENDAR_ROOT = ".react-aria-EventCalendar";
 const LEAF = "project:node:leaf" as NodeId;
-/** The placed calendar's owned node of a type (its view group — the palette owns its parts). */
-function eventCalendarPart(root: CatalogCompositionRoot, type: string): NodeId {
+/** The placed calendar's owned header control by its RAC slot (the palette owns its parts). */
+function eventCalendarControl(
+  root: CatalogCompositionRoot,
+  slot: "view" | "display" | "resources",
+): NodeId {
   const graph = root.runtime.graph;
   const stack: NodeId[] = [LEAF];
   while (stack.length) {
     const entry = graph.getEntry(stack.shift()!) as NodeEntry;
-    if (entry.definitionId === `lib:definition:type-${type}`) return entry.id;
+    const record = [...root.domInputs.values()].find(
+      (node) => node.sourceId === entry.id,
+    );
+    if (record?.props.slot === slot) return entry.id;
     stack.push(...ownedChildren(entry));
   }
-  throw new Error(`no ${type}`);
+  throw new Error(`no ${slot} control`);
+}
+/** A view as the header's three controls give it (ADR-336: period · display · resources). */
+function pickEventCalendarView(root: CatalogCompositionRoot, view: string) {
+  const write = (
+    slot: "view" | "display" | "resources",
+    props: Record<string, unknown>,
+  ) =>
+    root.execute(
+      setFields({
+        targets: [{ kind: "node", id: eventCalendarControl(root, slot) }],
+        props,
+      } as never),
+    );
+  if (view === "agenda")
+    return write("display", { defaultSelectedKeys: set(["list"]) });
+  write("view", { value: set(view === "resource" ? "day" : view) });
+  if (view === "resource") write("resources", { isSelected: set(true) });
 }
 const eventNode = (id: string, props: Record<string, unknown>): NodeEntry =>
   ({
@@ -663,18 +686,7 @@ const eventCalendar = (
             newId,
           }),
         );
-      if (options.view)
-        root.execute(
-          setFields({
-            targets: [
-              {
-                kind: "node",
-                id: eventCalendarPart(root, "ToggleButtonGroup"),
-              },
-            ],
-            props: { defaultSelectedKeys: set([options.view]) },
-          } as never),
-        );
+      if (options.view) pickEventCalendarView(root, options.view);
     },
   };
 };
@@ -701,17 +713,6 @@ const EVENT_CALENDAR: Fixture[] = [
     },
   ),
 ];
-/**
- * The move's one change: the calendar's root takes the author's HTML id · class (before it the lazy
- * root's `Suspense` took them — dropped).
- */
-const eventCalendarExpected = (key: string, before: string) =>
-  key === "html-id-class"
-    ? before.replace(
-        'class="react-aria-EventCalendar" data-size="M"',
-        'class="react-aria-EventCalendar mine" id="schedule" data-size="M"',
-      )
-    : before;
 // ── Cascader (Phase 2): the closed field as the palette places it (its open list is lazy and drawn
 //    only while open) — default, a value (path · leaf), several values, each mode, disabled, required
 //    with a form name (the form value input), invalid with its message, help text, quiet, size, a
@@ -1373,7 +1374,6 @@ const FAMILIES: Record<
   "event-calendar": {
     root: "EventCalendar",
     fixtures: EVENT_CALENDAR,
-    change: (key, before, now) => [eventCalendarExpected(key, before), now],
   },
   "filter-bar": {
     root: "FilterBar",
@@ -1385,20 +1385,9 @@ const FAMILIES: Record<
     fixtures: CASCADER,
     change: (key, before, now) => [cascaderExpected(key, before), now],
   },
-  gantt: {
-    root: "Gantt",
-    fixtures: GANTT,
-    now: "2026-12-08T09:00:00Z",
-    // (The move's one change: outside a running Preview the Gantt gives its parts their contexts
-    //  too — empty slots — so its scale Select writes the `slot` it takes, as it did running. RAC
-    //  `Select` writes `slot` when its context has slots.)
-    // (And the completeness fill (7(c)): a summary bar's name says its span in dates only, as its
-    //  children's — before, 「Nov 23, 2026, 12:00 AM」.)
-    change: (key, before, now) => [
-      before.replaceAll(", 12:00 AM", ""),
-      key.startsWith("running") ? now : now.replace(' slot="scale"', ""),
-    ],
-  },
+  // (Gantt · EventCalendar baselines retaken 2026-12-10: ADR-336 changed their header after the
+  //  move, so they hold the DOM since then, not the pre-move one.)
+  gantt: { root: "Gantt", fixtures: GANTT, now: "2026-12-08T09:00:00Z" },
   chart: { root: "Chart", fixtures: CHART },
   "file-upload": {
     root: "FileUpload",

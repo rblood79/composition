@@ -63,6 +63,8 @@ const INPUT_PROPS = [
 
 /** A native element's JSX tag (not a type argument — `ReadonlySet<string>`). */
 const JSX_TAG = /(?<![\w.])<([a-z]+)[\s>]/g;
+/** A native element drawn by call — `racDomElement` (the public `render` prop) or `createElement`. */
+const CALL_TAG = /(?:racDomElement|createElement)\(\s*"([a-z]+)"/g;
 
 describe("ADR-322 G6 — D1 exception: the value input's props are §3.1's list", () => {
   // (ADR-335 Phase 2 — the field is the public `Cascader`: its behavior hook `useCascader` draws the
@@ -86,10 +88,11 @@ describe("ADR-322 G6 — D1 exception: the value input's props are §3.1's list"
   });
 
   it("the field draws no other native element than its `div` and the value text's `span` (RAC `SelectValue`'s)", () => {
-    const tags = [...field.matchAll(JSX_TAG)].map((match) => match[1]);
-    expect([...new Set(tags)].sort()).toEqual(["div", "input", "span"]);
-    expect(adapter.match(/<[a-z]+[\s>]|createElement\(\s*"/g) ?? []).toEqual(
-      [],
+    const tags = [...field.matchAll(JSX_TAG), ...field.matchAll(CALL_TAG)].map(
+      (match) => match[1],
     );
+    expect([...new Set(tags)].sort()).toEqual(["div", "input", "span"]);
+    expect(adapter.match(JSX_TAG) ?? []).toEqual([]);
+    expect(adapter.match(CALL_TAG) ?? []).toEqual([]);
   });
 });

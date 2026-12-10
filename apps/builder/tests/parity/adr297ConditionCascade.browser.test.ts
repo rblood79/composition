@@ -96,6 +96,12 @@ const VALUE_ATTRIBUTES: Record<string, string> = {
   fieldButton: "data-field-button",
 };
 
+/**
+ * 미디어 조건 — 속성이 아니라 `@media` 로 compile 된다. 이 실행 환경에서는 꺼져 있으므로 조합에서 뺀다 (그 가지는
+ * 여기서 대조하지 않는다 — 고대비 칠은 `forced-colors` 를 켜는 하니스의 몫).
+ */
+const MEDIA_CONDITIONS = new Set(["forcedColors", "touch"]);
+
 /** 트리의 boolean 조건 키 · 값 조건 → 값들. */
 function axes(tree: Tree) {
   const flags = new Set<string>();
@@ -104,6 +110,7 @@ function axes(tree: Tree) {
     if (!isConditionNode(node)) return;
     for (const [key, child] of Object.entries(node)) {
       if (key === "default") visit(child);
+      else if (MEDIA_CONDITIONS.has(key)) continue;
       else if (key in VALUE_ATTRIBUTES) {
         const set = values.get(key) ?? new Set<string>();
         for (const [value, branch] of Object.entries(child as object)) {
@@ -191,7 +198,8 @@ it("compiled :where() cascade == evaluator for every overlapping condition combi
           if (!ATTRIBUTES[key]) throw new Error(`no attribute for ${key}`);
           element.setAttribute(ATTRIBUTES[key], "true");
         } else if (typeof value === "string") {
-          if (!VALUE_ATTRIBUTES[key]) throw new Error(`no attribute for ${key}`);
+          if (!VALUE_ATTRIBUTES[key])
+            throw new Error(`no attribute for ${key}`);
           element.setAttribute(VALUE_ATTRIBUTES[key], value);
         }
       }
