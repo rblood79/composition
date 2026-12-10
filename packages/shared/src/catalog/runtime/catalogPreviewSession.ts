@@ -5501,7 +5501,12 @@ export class CatalogPreviewSession {
       if (this.restoredPanels.has(id) || !root.domInputs.has(id)) continue;
       if (!this.remembersPanel(id)) continue;
       this.restoredPanels.add(id);
-      write(id, kept);
+      // (A layout's Panel keeps its size across pages — what is held wins over this page's stored.)
+      const held = this.readScheduleRuntime?.(id);
+      const missing = Object.entries(kept).filter(
+        ([prop]) => held?.[prop] === undefined,
+      );
+      if (missing.length) write(id, Object.fromEntries(missing));
     }
   }
   /**

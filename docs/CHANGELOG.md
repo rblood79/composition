@@ -7,6 +7,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [레이아웃 컴포넌트의 상태 유지] - 2026-12-10
+
+### Changed
+
+- 레이아웃에 둔 컴포넌트의 상태 (펼침 · 선택 · 입력값 등) 가 같은 레이아웃을 쓰는 페이지로 이동해도 남는다. 열린 팝업 · 대화상자, 폼 오류, 표의 정렬 · 검색, 「Rows per page」 는 전처럼 페이지마다 새로 시작한다.
+
 ## [레이아웃 SideNav 펼침 유지] - 2026-12-10
 
 ### Fixed

@@ -733,6 +733,10 @@ export class CatalogPreviewInteractions implements CatalogDomRuntime {
    * declaration drops the runtime value, so the Preview follows the new declaration (ADR-250 R2).
    */
   private readonly declaredAt = new Map<string, Record<string, string>>();
+  private readonly merged = new WeakMap<
+    object,
+    { shared: object; value: Record<string, unknown> }
+  >();
   private readonly revisions = new Map<string, number>();
   private readonly listeners = new Map<string, Set<() => void>>();
   private readonly deps: DispatchDeps;
@@ -1944,32 +1948,69 @@ export class CatalogPreviewInteractions implements CatalogDomRuntime {
     id: string,
     patch: Readonly<Record<string, unknown>>,
   ): void {
-    const props = this.options.root()?.domInputs.get(id)?.props as
+    // (One lookup of the record — ADR-287 R1's count.)
+    const record = this.options.root()?.domInputs.get(id);
+    const props = record?.props as
       Readonly<Record<string, unknown>> | undefined;
-    const key = this.stateKey(id);
-    const declared = { ...this.declaredAt.get(key) };
-    for (const prop of Object.keys(patch))
-      declared[prop] = declaredKey(props?.[prop]);
-    this.declaredAt.set(key, declared);
-    this.propOverrides.set(key, mergePatch(this.propOverrides.get(key), patch));
+    const shared = this.stateKey(id, record);
+    for (const [prop, value] of Object.entries(patch)) {
+      const key =
+        shared !== id && this.staysOnPage(record!, prop) ? id : shared;
+      this.declaredAt.set(key, {
+        ...this.declaredAt.get(key),
+        [prop]: declaredKey(props?.[prop]),
+      });
+      this.propOverrides.set(
+        key,
+        mergePatch(this.propOverrides.get(key), { [prop]: value }),
+      );
+    }
   }
   /**
-   * Where a record's runtime props are kept: its own id — except a layout's SideNav · SideNavPanel,
-   * which is a new record on every page of the layout and keeps what the user opened across them
-   * (the layout's place: the same id with the page body replaced by the layout).
+   * Where a record's runtime props are kept: its own id — except under a page layout, where a node
+   * is a new record on every page and keeps what the user did across them (the layout's place: the
+   * same id with the page body replaced by the layout). `staysOnPage` props keep the record's id.
    */
-  private stateKey(id: string): string {
-    const record = this.options.root()?.domInputs.get(id);
-    if (record?.ruleId !== "SideNav" && record?.ruleId !== "SideNavPanel")
-      return id;
-    const body = record.instancePath[0];
+  private stateKey(
+    id: string,
+    record: CatalogConsumerNode | undefined,
+  ): string {
+    const body = record?.instancePath?.[0];
     const graph = this.options.graph();
     const node = body ? graph?.getEntry(body as never) : undefined;
-    if (node?.kind !== "node") return id;
+    if (!body || node?.kind !== "node") return id;
     const definition = graph!.getEntry(node.definitionId as never);
     return definition?.kind === "definition" && definition.usage === "layout"
       ? `${definition.id}${id.slice(body.length)}`
       : id;
+  }
+  /**
+   * What a page change resets: an open overlay, a form's errors, and what the session holds per
+   * record (a table's sort · search · shown columns, a Pagination's page size) — carried alone, the control would
+   * show a value its rows do not follow.
+   */
+  private staysOnPage(record: CatalogConsumerNode, prop: string): boolean {
+    if (PAGE_RUNTIME_PROPS.has(prop)) return true;
+    if (prop === "selectedKeys" || prop === "disabledKeys")
+      return this.isColumnChooser(record);
+    if (prop !== "value" || record.ruleId !== "Select") return false;
+    const parent = this.options.root()?.domInputs.get(record.parentId ?? "");
+    return parent?.ruleId === "Pagination";
+  }
+  /** A column chooser's Menu: its selection is its page's Table columns. */
+  private isColumnChooser(menu: CatalogConsumerNode): boolean {
+    const inputs = this.options.root()?.domInputs;
+    const graph = this.options.graph();
+    if (!inputs || !graph || menu.ruleId !== "Menu") return false;
+    for (
+      let record: CatalogConsumerNode | undefined = menu;
+      record;
+      record = record.parentId ? inputs.get(record.parentId) : undefined
+    ) {
+      const source = graph.getEntry(record.sourceId as never);
+      if (source?.kind === "node" && source.columnsOf) return true;
+    }
+    return false;
   }
   /**
    * ADR-287 R1 — a composite's display prop that its template binds into a part (Meter
@@ -2031,10 +2072,24 @@ export class CatalogPreviewInteractions implements CatalogDomRuntime {
   }
   /** The record's runtime props still standing over their declarations. */
   overrideOf(id: string) {
-    const key = this.stateKey(id);
+    if (!this.propOverrides.size) return undefined;
+    const record = this.options.root()?.domInputs.get(id);
+    const key = this.stateKey(id, record);
+    const shared = this.standing(key, record);
+    const page = key === id ? undefined : this.standing(id, record);
+    if (!shared || !page) return shared ?? page;
+    let merged = this.merged.get(page);
+    if (merged?.shared !== shared)
+      this.merged.set(
+        page,
+        (merged = { shared, value: { ...shared, ...page } }),
+      );
+    return merged.value;
+  }
+  private standing(key: string, record: CatalogConsumerNode | undefined) {
     const override = this.propOverrides.get(key);
     if (!override) return undefined;
-    const props = this.options.root()?.domInputs.get(id)?.props as
+    const props = record?.props as
       Readonly<Record<string, unknown>> | undefined;
     const declared = this.declaredAt.get(key) ?? {};
     let current: Record<string, unknown> | undefined;
@@ -2063,6 +2118,14 @@ export class CatalogPreviewInteractions implements CatalogDomRuntime {
 const WHOLE_TEMPLATE_BINDING = /^\{([a-zA-Z][a-zA-Z0-9_-]*)\}$/;
 
 /** A declared prop value as a comparable key (absent = its own key). */
+/** Runtime props a page change resets (`staysOnPage`). */
+const PAGE_RUNTIME_PROPS: ReadonlySet<string> = new Set([
+  "isOpen",
+  "validationErrors",
+  "sortDescriptor",
+  "searchText",
+]);
+
 function declaredKey(value: unknown): string {
   return value === undefined ? "\u0000absent" : JSON.stringify(value);
 }
