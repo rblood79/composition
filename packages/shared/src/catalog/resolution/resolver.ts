@@ -3499,12 +3499,6 @@ export function resolveCatalogNode(
    * positions) stands by them, as the position did. Set while a fill's owned nodes resolve.
    */
   let ownedPresence: Props | undefined;
-  /**
-   * A composite instance's template root as its binding and its Table state have it: the rows read
-   * (a stated Table's once its header names the fields), the bound Table's pipeline and the column
-   * projection. An owned node and a position of a project template (a page layout · a Local
-   * component) both come here.
-   */
   /** The template root of a definition that is a Table (its origin's instances); else none. */
   const catalogTableRootOf = (
     definitionId: DefinitionId,
@@ -3515,6 +3509,26 @@ export function resolveCatalogNode(
       ? (rootId as TemplateId)
       : undefined;
   };
+  /** A bound node's item rows — a Cascader's sample keeps its start keys' rows. */
+  const readItemRows = (
+    binding: NonNullable<NodeEntry["binding"]>,
+    nodeId: NodeId,
+    instancePath: readonly (NodeId | TemplateId)[],
+    keepKeys: readonly string[] | undefined,
+  ) =>
+    rows!(
+      binding,
+      "items",
+      nodeId,
+      instancePath,
+      keepKeys?.length ? { keepKeys } : undefined,
+    );
+  /**
+   * A composite instance's template root as its binding and its Table state have it: the rows read
+   * (a stated Table's once its header names the fields), the bound Table's pipeline and the column
+   * projection. An owned node and a position of a project template (a page layout · a Local
+   * component) both come here.
+   */
   const resolveCompositeBody = ({
     node,
     templateRootId,
@@ -3528,7 +3542,6 @@ export function resolveCatalogNode(
     keyedRows,
     charted,
     cascaderKeep,
-    ownTableState,
     project,
   }: {
     node: NodeEntry;
@@ -3543,11 +3556,17 @@ export function resolveCatalogNode(
     keyedRows?: CatalogBoundRows;
     charted?: boolean;
     cascaderKeep?: readonly string[];
-    ownTableState: CatalogTableState | undefined;
     project: (
       shownRows: readonly CatalogBoundRow[] | undefined,
     ) => ResolvedCatalogNode | undefined;
   }) => {
+    const tableId = `${instancePath.join("/")}::${node.id}`;
+    // (ADR-315 Phase 4 — a Table's state, bound or not: its column slices project the columns of
+    //  any Table — `catalogProjectTableColumns`; its data slices are a bound Table's.)
+    const ownTableState =
+      templateTypeName(templateRootId) === "Table"
+        ? tableState?.(tableId)
+        : undefined;
     const boundTableState =
       nodeBinding && rows && !charted && !keyedRows ? ownTableState : undefined;
     const headerState: CatalogTableState | undefined =
@@ -3565,16 +3584,9 @@ export function resolveCatalogNode(
         ? (keyedRows ??
           (stated
             ? undefined
-            : rows(
-                nodeBinding,
-                "items",
-                node.id,
-                instancePath,
-                cascaderKeep?.length ? { keepKeys: cascaderKeep } : undefined,
-              )))
+            : readItemRows(nodeBinding, node.id, instancePath, cascaderKeep)))
         : undefined;
     let rowsRead = !stated;
-    const tableId = `${instancePath.join("/")}::${node.id}`;
     // ADR-310 Phase 4: a bound Table repeats its Row template — over the rows sorted and cut
     // first (`boundTableRows`), then its body counts them (`finishBoundTable`).
     /** ADR-315 Phase 5 — the grouping the rows were read in (its Columns stand first). */
@@ -4231,15 +4243,6 @@ export function resolveCatalogNode(
     // (A bound Table's state — the Preview's: its rows are read filtered · sorted, once its header
     //  says which field each Column shows — below, `tableRowSlices`. A view sorted by a variable
     //  keeps that sort: the state's steps aside.)
-    // (ADR-315 Phase 4 — a Table's state, bound or not: its column slices project the columns of
-    //  any Table — `catalogProjectTableColumns`; its data slices are a bound Table's.)
-    const ownTableState =
-      tableState &&
-      definition.mode === "composite" &&
-      !!definition.templateRootId &&
-      templateTypeName(definition.templateRootId) === "Table"
-        ? tableState(`${instancePath.join("/")}::${node.id}`)
-        : undefined;
     // (ADR-326 §4.7 — a Cascader's sample keeps its start keys' rows and their ancestors'.)
     const cascaderKeep =
       nodeBinding && rows && ownedType === "Cascader"
@@ -4346,7 +4349,6 @@ export function resolveCatalogNode(
         keyedRows,
         charted,
         cascaderKeep,
-        ownTableState,
         project,
       });
       rowSet = resolved.rowSet;
@@ -4356,13 +4358,7 @@ export function resolveCatalogNode(
     if (!rowsRead && nodeBinding && rows && !charted)
       rowSet =
         keyedRows ??
-        rows(
-          nodeBinding,
-          "items",
-          node.id,
-          instancePath,
-          cascaderKeep?.length ? { keepKeys: cascaderKeep } : undefined,
-        );
+        readItemRows(nodeBinding, node.id, instancePath, cascaderKeep);
     const ownedChildren =
       selection?.ownedChildren?.(node.id, instancePath) ?? node.children;
     // (ADR-326 §4.2 — a Cascader's row template sits in its list box: the rows reach it the way
@@ -5711,9 +5707,6 @@ export function resolveCatalogNode(
                 sizing,
                 layers: [...templateLayers, ...patchLayers],
                 nodeBinding: ownBinding,
-                ownTableState: tableState?.(
-                  `${instancePath.join("/")}::${templateId}`,
-                ),
                 project: projectNested,
               }).body
             : projectNested(undefined),

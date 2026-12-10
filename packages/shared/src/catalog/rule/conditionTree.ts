@@ -198,6 +198,12 @@ export function evaluateConditionTree<T>(
 }
 
 /** compiler 의 조건 → 선택자 · 미디어 (breakdown §3 선택자 맵). */
+/** Conditions `compileConditionTree` writes as `@media`, not as a selector — add a branch there too. */
+export const MEDIA_CONDITIONS: ReadonlySet<string> = new Set([
+  "forcedColors",
+  "touch",
+]);
+
 const FLAG_SELECTORS: Readonly<Record<Condition | DomCondition, string>> = {
   isHovered: "[data-hovered]",
   isExpanded: '[aria-expanded="true"]',

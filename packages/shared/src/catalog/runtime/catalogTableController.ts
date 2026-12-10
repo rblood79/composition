@@ -1,4 +1,5 @@
 import { catalogTableGrouping } from "./tableRowSlices";
+import { catalogChooserTableOf } from "./columnChooser";
 import { componentInstancePath } from "./componentBoundaries";
 import { catalogBoundRows, dataCollectionIdOf } from "./dataBinding";
 import { catalogBindingQuery } from "./viewQuery";
@@ -1116,19 +1117,21 @@ export class CatalogTableController {
       .filter((id) => root.domInputs.get(id)?.ruleId === "Table");
     if (tables.length < 2) return tables[0];
     const path = near ? root.domInputs.get(near)?.instancePath : undefined;
-    const score = (id: string) => {
-      const record = root.domInputs.get(id)!;
-      if (!path)
-        return catalogTableColumnEntries(record.props) !== undefined ? 1 : 0;
-      let shared = 0;
-      while (
-        shared < path.length &&
-        record.instancePath[shared] === path[shared]
-      )
-        shared += 1;
-      return shared;
+    if (!path)
+      return (
+        tables.find(
+          (id) =>
+            catalogTableColumnEntries(root.domInputs.get(id)!.props) !==
+            undefined,
+        ) ?? tables[0]
+      );
+    const shared = (id: string) => {
+      const own = root.domInputs.get(id)!.instancePath;
+      let length = 0;
+      while (length < path.length && own[length] === path[length]) length += 1;
+      return length;
     };
-    return tables.reduce((best, id) => (score(id) > score(best) ? id : best));
+    return tables.reduce((best, id) => (shared(id) > shared(best) ? id : best));
   }
 
   /** A chooser node's Menu records (under each record that draws the chooser). */
@@ -1562,15 +1565,7 @@ export class CatalogTableController {
     const root = this.host.currentRoot;
     const graph = this.host.graph;
     if (!root || !graph) return undefined;
-    for (
-      let record = root.domInputs.get(recordId);
-      record;
-      record = record.parentId ? root.domInputs.get(record.parentId) : undefined
-    ) {
-      const source = graph.getEntry(record.sourceId as never);
-      if (source?.kind === "node" && source.columnsOf) return source.columnsOf;
-    }
-    return undefined;
+    return catalogChooserTableOf(root.domInputs, graph, recordId);
   }
 
   /**

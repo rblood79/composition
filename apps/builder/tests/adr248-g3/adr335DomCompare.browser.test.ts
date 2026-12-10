@@ -597,10 +597,12 @@ function eventCalendarControl(
   const stack: NodeId[] = [LEAF];
   while (stack.length) {
     const entry = graph.getEntry(stack.shift()!) as NodeEntry;
-    const record = [...root.domInputs.values()].find(
-      (node) => node.sourceId === entry.id,
-    );
-    if (record?.props.slot === slot) return entry.id;
+    if (
+      root
+        .recordsOfSource(entry.id)
+        .some((id) => root.domInputs.get(id)?.props.slot === slot)
+    )
+      return entry.id;
     stack.push(...ownedChildren(entry));
   }
   throw new Error(`no ${slot} control`);

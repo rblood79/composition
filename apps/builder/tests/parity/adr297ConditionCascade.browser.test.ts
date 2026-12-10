@@ -14,6 +14,7 @@ import {
   compileConditionTree,
   evaluateConditionTree,
   isConditionNode,
+  MEDIA_CONDITIONS,
   type ConditionSet,
   type ConditionalValue,
 } from "../../../../packages/shared/src/catalog/rule/conditionTree";
@@ -96,12 +97,6 @@ const VALUE_ATTRIBUTES: Record<string, string> = {
   fieldButton: "data-field-button",
 };
 
-/**
- * 미디어 조건 — 속성이 아니라 `@media` 로 compile 된다. 이 실행 환경에서는 꺼져 있으므로 조합에서 뺀다 (그 가지는
- * 여기서 대조하지 않는다 — 고대비 칠은 `forced-colors` 를 켜는 하니스의 몫).
- */
-const MEDIA_CONDITIONS = new Set(["forcedColors", "touch"]);
-
 /** 트리의 boolean 조건 키 · 값 조건 → 값들. */
 function axes(tree: Tree) {
   const flags = new Set<string>();
@@ -110,6 +105,7 @@ function axes(tree: Tree) {
     if (!isConditionNode(node)) return;
     for (const [key, child] of Object.entries(node)) {
       if (key === "default") visit(child);
+      // (`@media` conditions — off in this run, so their branches are not compared here.)
       else if (MEDIA_CONDITIONS.has(key)) continue;
       else if (key in VALUE_ATTRIBUTES) {
         const set = values.get(key) ?? new Set<string>();

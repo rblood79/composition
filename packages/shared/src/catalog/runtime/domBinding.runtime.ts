@@ -1,4 +1,5 @@
 import { catalogLineCenterPaddingCss } from "./lineCenterPadding";
+import { catalogPageLayoutOf } from "./pageLayout";
 import type { CatalogListPage } from "./listPage";
 import { catalogForwardHandlers } from "./stateFrames.runtime";
 import { lazy, Suspense } from "react";
@@ -3655,12 +3656,7 @@ function catalogPageBodyIsLayout(
   root: CatalogCompositionRoot,
   node: CatalogConsumerNode,
 ): boolean {
-  const graph = root.runtime.graph;
-  const entry = graph.getEntry(node.sourceId);
-  if (entry?.kind !== "node" || entry.definitionId.startsWith("lib:"))
-    return false;
-  const definition = graph.getEntry(entry.definitionId);
-  return definition?.kind === "definition" && definition.usage === "layout";
+  return !!catalogPageLayoutOf(root.runtime.graph, node.sourceId);
 }
 
 /** ADR-316 — a frame set as `main` is among the page body's records (the first render's answer). */

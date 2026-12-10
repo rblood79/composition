@@ -64,8 +64,7 @@ export const CATALOG_PRESS_STATE_ATTRIBUTES = [
 
 /**
  * 누른 상태가 붙는 요소 (host) 와 줄어드는 요소가 다른 곳 — S2 는 줄어드는 요소를 잰다. `part` 는 host 안의 요소다.
- * 24px 이하 부품 (Checkbox 상자 등) 은 재지 않아도
- * 초기값 0 → `perspective(24px)` 라 여기 없다.
+ * 24px 이하 부품 (Checkbox 상자 등) 은 재지 않아도 초기값 0 → `perspective(24px)` 라 여기 없다.
  */
 export interface CatalogPressPart {
   readonly host: string;

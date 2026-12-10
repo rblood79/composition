@@ -83,6 +83,8 @@ import {
   catalogToggleGroupOf,
 } from "./presence";
 import { catalogRatingValue } from "./rating";
+import { catalogChooserTableOf } from "./columnChooser";
+import { catalogPageLayoutOf } from "./pageLayout";
 import {
   catalogGroupItems,
   catalogGroupSelectionProps,
@@ -733,6 +735,8 @@ export class CatalogPreviewInteractions implements CatalogDomRuntime {
    * declaration drops the runtime value, so the Preview follows the new declaration (ADR-250 R2).
    */
   private readonly declaredAt = new Map<string, Record<string, string>>();
+  /** Something is kept under a layout's place — until then a record's own id is its only key. */
+  private keepsLayoutState = false;
   private readonly merged = new WeakMap<
     object,
     { shared: object; value: Record<string, unknown> }
@@ -1953,6 +1957,7 @@ export class CatalogPreviewInteractions implements CatalogDomRuntime {
     const props = record?.props as
       Readonly<Record<string, unknown>> | undefined;
     const shared = this.stateKey(id, record);
+    if (shared !== id) this.keepsLayoutState = true;
     for (const [prop, value] of Object.entries(patch)) {
       const key =
         shared !== id && this.staysOnPage(record!, prop) ? id : shared;
@@ -1977,12 +1982,8 @@ export class CatalogPreviewInteractions implements CatalogDomRuntime {
   ): string {
     const body = record?.instancePath?.[0];
     const graph = this.options.graph();
-    const node = body ? graph?.getEntry(body as never) : undefined;
-    if (!body || node?.kind !== "node") return id;
-    const definition = graph!.getEntry(node.definitionId as never);
-    return definition?.kind === "definition" && definition.usage === "layout"
-      ? `${definition.id}${id.slice(body.length)}`
-      : id;
+    const layout = body && graph ? catalogPageLayoutOf(graph, body) : undefined;
+    return layout ? `${layout.id}${id.slice(body!.length)}` : id;
   }
   /**
    * What a page change resets: an open overlay, a form's errors, and what the session holds per
@@ -1991,26 +1992,20 @@ export class CatalogPreviewInteractions implements CatalogDomRuntime {
    */
   private staysOnPage(record: CatalogConsumerNode, prop: string): boolean {
     if (PAGE_RUNTIME_PROPS.has(prop)) return true;
-    if (prop === "selectedKeys" || prop === "disabledKeys")
-      return this.isColumnChooser(record);
+    // (A column chooser's Menu: its selection is its page's Table columns.)
+    if (prop === "selectedKeys" || prop === "disabledKeys") {
+      const inputs = this.options.root()?.domInputs;
+      const graph = this.options.graph();
+      return (
+        record.ruleId === "Menu" &&
+        !!inputs &&
+        !!graph &&
+        !!catalogChooserTableOf(inputs, graph, record.id)
+      );
+    }
     if (prop !== "value" || record.ruleId !== "Select") return false;
     const parent = this.options.root()?.domInputs.get(record.parentId ?? "");
     return parent?.ruleId === "Pagination";
-  }
-  /** A column chooser's Menu: its selection is its page's Table columns. */
-  private isColumnChooser(menu: CatalogConsumerNode): boolean {
-    const inputs = this.options.root()?.domInputs;
-    const graph = this.options.graph();
-    if (!inputs || !graph || menu.ruleId !== "Menu") return false;
-    for (
-      let record: CatalogConsumerNode | undefined = menu;
-      record;
-      record = record.parentId ? inputs.get(record.parentId) : undefined
-    ) {
-      const source = graph.getEntry(record.sourceId as never);
-      if (source?.kind === "node" && source.columnsOf) return true;
-    }
-    return false;
   }
   /**
    * ADR-287 R1 — a composite's display prop that its template binds into a part (Meter
@@ -2072,7 +2067,7 @@ export class CatalogPreviewInteractions implements CatalogDomRuntime {
   }
   /** The record's runtime props still standing over their declarations. */
   overrideOf(id: string) {
-    if (!this.propOverrides.size) return undefined;
+    if (!this.keepsLayoutState && !this.propOverrides.has(id)) return undefined;
     const record = this.options.root()?.domInputs.get(id);
     const key = this.stateKey(id, record);
     const shared = this.standing(key, record);
@@ -2117,7 +2112,6 @@ export class CatalogPreviewInteractions implements CatalogDomRuntime {
 /** A template prop that is one whole `{key}` binding (the resolver's `WHOLE_TEMPLATE_BINDING`). */
 const WHOLE_TEMPLATE_BINDING = /^\{([a-zA-Z][a-zA-Z0-9_-]*)\}$/;
 
-/** A declared prop value as a comparable key (absent = its own key). */
 /** Runtime props a page change resets (`staysOnPage`). */
 const PAGE_RUNTIME_PROPS: ReadonlySet<string> = new Set([
   "isOpen",
@@ -2125,6 +2119,8 @@ const PAGE_RUNTIME_PROPS: ReadonlySet<string> = new Set([
   "sortDescriptor",
   "searchText",
 ]);
+
+/** A declared prop value as a comparable key (absent = its own key). */
 
 function declaredKey(value: unknown): string {
   return value === undefined ? "\u0000absent" : JSON.stringify(value);
