@@ -1,1 +1,0 @@
-function e(e,t){return e!==`dashed`&&e!==`solid`?null:e===`dashed`&&t&&t.length>0?{dash:[...t]}:{}}export{e as t};

@@ -1,0 +1,1 @@
+import{t as e}from"./useLazyModule-DkCnlGZD.js";import{n as t}from"./engine-Bx0JIF0w.js";import{o as n}from"./compute-C5AD4MDz.js";function r(n=!0){return e(t,n)?.engine}function i(e){return!!e?.some(n)}export{r as n,i as t};
