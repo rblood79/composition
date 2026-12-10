@@ -190,10 +190,17 @@ describe("ADR-336 G0 baseline", () => {
   // 사용자 결정 5 (Phase 4) — the two editors' date input: the calendar's start · end DateFields
   // become one date (no end role) and the period picker, its all-day Checkbox a Switch; the Gantt's
   // editor gains the same Switch. Every other template id and node stays.
+  // 사용자 결정 2026-12-10 — the period picker overflowed with times: start and end DatePickers
+  // (hour · minute) in both editors; one `date` when there is no end.
   const event = "lib:template:component-event-editor";
   const task = "lib:template:gantt-task-editor";
-  const DECIDED_ADDED = [`${event}__date`, `${event}__period`, `${task}__allDay`];
-  const DECIDED_REMOVED = [`${event}__start`, `${event}__end`];
+  const DECIDED_ADDED = [
+    `${event}__date`,
+    `${task}__allDay`,
+    `${task}__start`,
+    `${task}__end`,
+  ];
+  const DECIDED_REMOVED = [`${task}__period`];
 
   it("keeps the template ids (R2 · G1) but 사용자 결정 5's", () => {
     expect(Object.keys(current.templates).sort()).toEqual(
@@ -212,12 +219,11 @@ describe("ADR-336 G0 baseline", () => {
     expect(definition(`${task}__allDay`)).toBe(
       "lib:definition:origin-component-switch",
     );
-    expect(definition(`${event}__date`)).toBe(
-      "lib:definition:origin-component-datefield",
-    );
-    expect(definition(`${event}__period`)).toBe(
-      "lib:definition:origin-component-daterangepicker",
-    );
+    for (const editor of [event, task])
+      for (const part of ["date", "start", "end"])
+        expect(definition(`${editor}__${part}`)).toBe(
+          "lib:definition:origin-component-datepicker",
+        );
   });
 
   it("keeps the template nodes but the header order 사용자 결정 3 sets (G1)", () => {
@@ -235,26 +241,39 @@ describe("ADR-336 G0 baseline", () => {
     ].map((key) => `${nav}__${key}`);
     // (사용자 결정 1 — the period's title grows to its range: at least 128, no longer fixed at it.)
     expected[`${nav}__period`].visual = { minWidth: 128 };
-    // (사용자 결정 5 — the date inputs above; the forms' fields in their new order.)
+    // (사용자 결정 5 · 2026-12-10 — the date inputs above; the forms' fields in their order.)
     for (const id of DECIDED_REMOVED) delete expected[id];
     for (const id of DECIDED_ADDED) expected[id] = current.templates[id];
+    // (The ids kept, now DatePickers — 사용자 결정 2026-12-10.)
+    for (const id of [`${event}__start`, `${event}__end`, `${task}__date`])
+      expected[id] = current.templates[id];
     expected[`${event}__allDay`] = {
       ...expected[`${event}__allDay`],
       definitionId: "lib:definition:origin-component-switch",
+    };
+    // (Off as authored — the Switch origin's 「selected」 display state drew it on, 2026-12-10.)
+    expected[`${event}__allDay`].props = {
+      ...expected[`${event}__allDay`].props,
+      isSelected: false,
     };
     expected[`${event}__form`].children = [
       "title",
       "resource",
       "allDay",
       "date",
-      "period",
+      "start",
+      "end",
       "error",
       "actions",
     ].map((key) => `${event}__${key}`);
     expected[`${task}__form`].children = [
       `${task}__title`,
       `${task}__allDay`,
-      ...expected[`${task}__form`].children.slice(1),
+      ...expected[`${task}__form`].children
+        .slice(1)
+        .flatMap((id: string) =>
+          id === `${task}__period` ? [`${task}__start`, `${task}__end`] : [id],
+        ),
     ];
     expect(current.templates).toEqual(expected);
   });

@@ -1078,7 +1078,7 @@ describe("EventCalendar의 기간 조회", () => {
         dialog.querySelectorAll(".react-aria-Label").length,
       ).toBeGreaterThan(0);
       for (const label of dialog.querySelectorAll(
-        ".react-aria-TextField .react-aria-Label, .react-aria-DateField .react-aria-Label, .react-aria-DateRangePicker .react-aria-Label",
+        ".react-aria-TextField .react-aria-Label, .react-aria-DateField .react-aria-Label, .react-aria-DatePicker .react-aria-Label",
       ))
         expect(
           label.parentElement!.classList.contains("react-aria-FieldLabel"),
@@ -1089,20 +1089,19 @@ describe("EventCalendar의 기간 조회", () => {
         expect(input.dataset.variant).toBe(paletteInput.dataset.variant);
         expect(input.dataset.size).toBe(paletteInput.dataset.size);
       }
-      // (ADR-336 사용자 결정 5 — the all-day Switch and the period picker, as the Gantt's.)
+      // (The all-day Switch and the start · end pickers, as the Gantt's — 사용자 결정 2026-12-10.)
       const allDay = dialog.querySelector<HTMLElement>(".react-aria-Switch")!;
       expect(allDay.dataset.size).toBe("M");
       expect(
         allDay.querySelector(".react-aria-SwitchButton .indicator"),
       ).not.toBeNull();
-      expect(
-        within(dialog).getByRole("group", { name: "Period" }),
-      ).toBeTruthy();
+      for (const name of ["Start", "End"])
+        expect(within(dialog).getByRole("group", { name })).toBeTruthy();
       expect(
         within(dialog)
           .getAllByRole("button")
-          // (The period picker's calendar button is the picker's own.)
-          .filter((button) => !button.closest(".react-aria-DateRangePicker"))
+          // (A picker's calendar button is the picker's own.)
+          .filter((button) => !button.closest(".react-aria-DatePicker"))
           .map((button) => [
             button.textContent?.trim(),
             button.dataset.variant,
@@ -1623,16 +1622,70 @@ describe("EventCalendar의 편집 대상과 동시 변경", () => {
         });
         h.flush();
       });
-      const period = within(form.getByRole("group", { name: "Period" }));
-      fireEvent.keyDown(
-        period.getByRole("spinbutton", { name: /hour, Start Date/i }),
-        { key: "ArrowUp" },
-      );
+      const start = within(form.getByRole("group", { name: "Start" }));
+      fireEvent.keyDown(start.getByRole("spinbutton", { name: /hour/i }), {
+        key: "ArrowUp",
+      });
       fireEvent.click(form.getByRole("button", { name: "Save" }));
       expect(h.session.collectionItems("events")[0]).toMatchObject({
         start: "2026-11-23T10:00:00.000Z",
         end,
       });
+    } finally {
+      h.view.unmount();
+    }
+  });
+
+  it("종료 시각이 시작보다 빠르면 저장하지 않는다", async () => {
+    const { h } = await calendar("local", 1, ["2026-11-23"], "UTC", [booking]);
+    try {
+      await pickView(h, "Week");
+      const form = await openBooking(h);
+      const before = h.session.collectionItems("events")[0];
+      const end = within(form.getByRole("group", { name: "End" }));
+      const hour = end.getByRole("spinbutton", { name: /hour/i });
+      for (let i = 0; i < 3; i++) fireEvent.keyDown(hour, { key: "ArrowDown" });
+      const write = vi.spyOn(h.session, "updateMany");
+      fireEvent.click(form.getByRole("button", { name: "Save" }));
+      expect(write).not.toHaveBeenCalled();
+      expect(h.session.collectionItems("events")[0]).toEqual(before);
+      expect(h.view.queryByRole("dialog")).not.toBeNull();
+    } finally {
+      h.view.unmount();
+    }
+  });
+
+  it("시작일 달력 팝업의 시각 칸이 시각을 바꾸고, 종일이면 시각 칸이 없다", async () => {
+    const { h } = await calendar("local", 1, ["2026-11-23"], "UTC", [booking]);
+    try {
+      await pickView(h, "Week");
+      const form = await openBooking(h);
+      const start = within(form.getByRole("group", { name: "Start" }));
+      // (`hidden`: the page behind an open popover is out of the accessibility tree.)
+      const hour = () =>
+        start.getByRole("spinbutton", { name: /hour/i, hidden: true })
+          .textContent;
+      const openPopover = async () => {
+        fireEvent.click(start.getByRole("button"));
+        const grid = await within(document.body).findByRole("grid");
+        return grid.closest<HTMLElement>("[role=dialog]")!;
+      };
+      const before = hour();
+      const popover = await openPopover();
+      const time = within(popover).getByRole("spinbutton", { name: /hour/i });
+      expect(time.textContent).toBe(before);
+      fireEvent.keyDown(time, { key: "ArrowDown" });
+      await waitFor(() => expect(hour()).not.toBe(before));
+      fireEvent.keyDown(popover, { key: "Escape" });
+      await waitFor(() =>
+        expect(within(document.body).queryByRole("grid")).toBeNull(),
+      );
+      fireEvent.click(form.getByRole("switch", { name: "All day" }));
+      expect(
+        within(await openPopover()).queryByRole("spinbutton", {
+          name: /hour/i,
+        }),
+      ).toBeNull();
     } finally {
       h.view.unmount();
     }

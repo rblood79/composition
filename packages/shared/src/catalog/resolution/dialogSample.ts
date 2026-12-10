@@ -36,7 +36,6 @@ import {
   type ScheduleDraft,
 } from "../runtime/scheduleEditing";
 import { ganttBadgeColors, ganttBarColor } from "../rule/ganttBarColors";
-import type { CatalogDateRange } from "../document/dateRangeValue";
 import { withRowKey } from "./resolver";
 // 저장된 Open에서 최초로 보여줄 데이터를 읽는다. 표시용 값만 투영하며 Layers의 주소는 보존한다.
 import type { CatalogGraph } from "../document/graph";
@@ -340,15 +339,10 @@ function calendarDraftFields(draft: ScheduleDraft): Record<string, Values> {
     title: { value: draft.label },
     resource: { value: String(draft.resource ?? "") },
     allDay: { isSelected: draft.allDay },
-    // (사용자 결정 5 — one date, or the period whose day range ends on its last day.)
+    // (One date, or the start and the end — a day range shows its last day.)
     date: { value: draft.start, granularity },
-    period: {
-      value: {
-        start: draft.start,
-        end: schedulePeriodEnd(draft.end, draft.allDay),
-      } satisfies CatalogDateRange as unknown as PropValue,
-      granularity,
-    },
+    start: { value: draft.start, granularity },
+    end: { value: schedulePeriodEnd(draft.end, draft.allDay), granularity },
   };
 }
 
@@ -589,12 +583,14 @@ export function projectDialogSample(
                 value: draft?.start ?? "",
                 granularity: allDay ? "day" : "minute",
               },
-              period: {
+              start: {
                 ...hidden(!range),
-                value: {
-                  start: draft?.start ?? "",
-                  end: schedulePeriodEnd(draft?.end ?? "", allDay),
-                } satisfies CatalogDateRange as unknown as PropValue,
+                value: draft?.start ?? "",
+                granularity: allDay ? "day" : "minute",
+              },
+              end: {
+                ...hidden(!range),
+                value: schedulePeriodEnd(draft?.end ?? "", allDay),
                 granularity: allDay ? "day" : "minute",
               },
               "add-end": hidden(range || !rights.end),
@@ -728,8 +724,12 @@ export function projectDialogSample(
             ...sample.fields?.date,
             ...hidden(!access || !!access.roles?.end),
           },
-          period: {
-            ...sample.fields?.period,
+          start: {
+            ...sample.fields?.start,
+            ...hidden(!!access && !access.roles?.end),
+          },
+          end: {
+            ...sample.fields?.end,
             ...hidden(!!access && !access.roles?.end),
           },
         };

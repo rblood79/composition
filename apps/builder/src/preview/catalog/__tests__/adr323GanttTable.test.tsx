@@ -1811,6 +1811,33 @@ it("열흘 작업의 일부만 표시해도 하루만큼 끌면 진행률이 10%
   ).toBe(60);
 });
 
+it("작업 편집기의 달력 팝업은 종일을 끄면 시각 칸을 보인다", async () => {
+  const { h } = await openGantt();
+  try {
+    fireEvent.click(await h.view.findByRole("button", { name: /^Release,/ }));
+    const task = within(await h.view.findByRole("dialog", { name: "Release" }));
+    const times = async () => {
+      const [start] = task.getAllByRole("button", { name: /Calendar/ });
+      fireEvent.click(start!);
+      const grid = await within(document.body).findByRole("grid");
+      const popover = grid.closest<HTMLElement>("[role=dialog]")!;
+      const count = within(popover).queryAllByRole("spinbutton", {
+        name: /hour/i,
+      }).length;
+      fireEvent.keyDown(popover, { key: "Escape" });
+      await waitFor(() =>
+        expect(within(document.body).queryByRole("grid")).toBeNull(),
+      );
+      return count;
+    };
+    expect(await times()).toBe(0);
+    fireEvent.click(task.getByRole("switch", { name: "All day" }));
+    expect(await times()).toBe(1);
+  } finally {
+    h.view.unmount();
+  }
+});
+
 it("작업 기간의 마지막 날을 포함해 표시하고 마일스톤을 하루 일정으로 전환한다", async () => {
   const { h } = await openGantt();
   async function open() {
@@ -1819,7 +1846,7 @@ it("작업 기간의 마지막 날을 포함해 표시하고 마일스톤을 하
   }
   const days = () =>
     Array.from(
-      document.querySelectorAll(".react-aria-DateRangePicker [data-type=day]"),
+      document.querySelectorAll(".react-aria-DatePicker [data-type=day]"),
       (segment) => segment.textContent,
     );
   try {

@@ -1,6 +1,6 @@
 /**
  * ADR-336 Phase 4 (F11 · 사용자 결정 5) — a schedule editor's date texts ↔ its date inputs, one set
- * for both roots: the period DateRangePicker shows a day range's end inclusive (the row keeps it
+ * for both roots: the end DatePicker shows a day range's last day (the row keeps the end
  * exclusive — the day after), the all-day Switch turns the texts into dates (an end not after the
  * start → the next day) or into times (midnight). Texts only — no date library: the Canvas's dialog
  * sample reads them too (a picker's value there is its text).
@@ -19,11 +19,11 @@ function shiftDay(text: string, days: number): string {
 export const scheduleDraftAllDay = (start: string, end?: string) =>
   start.length === 10 && (!end || end.length === 10);
 
-/** The period picker's end: a day range's last day (the stored end is the day after). */
+/** The end picker's value: a day range's last day (the stored end is the day after). */
 export const schedulePeriodEnd = (end: string, allDay: boolean) =>
   allDay && end ? shiftDay(end, -1) : end;
 
-/** The stored end of a picked period: a day range's day after its last day. */
+/** The stored end of a picked end: a day range's day after its last day. */
 export const scheduleStoredEnd = (end: string, allDay: boolean) =>
   allDay && end ? shiftDay(end, 1) : end;
 

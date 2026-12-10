@@ -6361,10 +6361,17 @@ export function renderNode(
       (id) => root.domInputs.get(id),
       root.typeOf,
     ) ||
-    // (A picker's time field off its time granularity — S2 `showTimeField`.)
+    // (A picker's time field off its time granularity — S2 `showTimeField`. An editor's picker
+    //  takes its granularity from the draft, `fieldOf` — the record has none.)
     catalogPickerTimeAbsent(
       node,
-      (id) => root.domInputs.get(id),
+      (id) => {
+        const record = root.domInputs.get(id);
+        const granularity = record && context.fieldOf?.(record)?.granularity;
+        return granularity
+          ? { ...record, props: { ...record.props, granularity } }
+          : record;
+      },
       root.typeOf,
     ) ||
     // (An item's selection Checkbox · a Card's checkbox plate off checkbox selection — S2.)

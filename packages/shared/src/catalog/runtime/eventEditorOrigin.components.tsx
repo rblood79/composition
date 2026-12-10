@@ -88,50 +88,28 @@ export function EventEditorOrigin({
             });
           },
         };
-      if (key === "date")
+      if (key === "date" || key === "start")
         return {
           value: dateValue(draft.start, draft.allDay),
           granularity: draft.allDay ? "day" : "minute",
           isReadOnly: !writable,
           onChange: (next) => setDraft({ ...draft, start: String(next ?? "") }),
         };
-      if (key === "period")
+      if (key === "end")
         return {
-          value:
-            draft.start && draft.end
-              ? {
-                  start: dateValue(draft.start, draft.allDay),
-                  end: dateValue(
-                    schedulePeriodEnd(draft.end, draft.allDay),
-                    draft.allDay,
-                  ),
-                }
-              : null,
+          value: dateValue(
+            schedulePeriodEnd(draft.end, draft.allDay),
+            draft.allDay,
+          ),
+          // (RAC marks an end before the start invalid — the form does not submit.)
+          minValue: dateValue(draft.start, draft.allDay),
           granularity: draft.allDay ? "day" : "minute",
           isReadOnly: !writable,
-          onChange: (next) => {
-            const range = next as { start: unknown; end: unknown } | null;
-            if (!range) return setDraft({ ...draft, start: "", end: "" });
-            // (An end not moved keeps its text — the save then keeps the row's latest end, as
-            //  another editor may have moved it; the same for the start.)
-            const shown = (text: string, end: boolean) =>
-              String(
-                dateValue(
-                  end ? schedulePeriodEnd(text, draft.allDay) : text,
-                  draft.allDay,
-                ),
-              );
-            const start = String(range.start),
-              end = String(range.end);
+          onChange: (next) =>
             setDraft({
               ...draft,
-              start: start === shown(draft.start, false) ? draft.start : start,
-              end:
-                end === shown(draft.end, true)
-                  ? draft.end
-                  : scheduleStoredEnd(end, draft.allDay),
-            });
-          },
+              end: next ? scheduleStoredEnd(String(next), draft.allDay) : "",
+            }),
         };
     },
     controlPart(part, el) {
@@ -159,10 +137,11 @@ export function EventEditorOrigin({
           });
         case "resource":
           return resourceWritable === undefined ? null : el;
-        // (One date without an end role, else the period — 사용자 결정 5.)
+        // (One date without an end role, else the start and the end.)
         case "date":
           return hasEnd ? null : el;
-        case "period":
+        case "start":
+        case "end":
           return hasEnd ? el : null;
         case "error":
           return invalid ? patch(el, { role: "alert" }) : null;

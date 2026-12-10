@@ -176,6 +176,11 @@ function Editor({
   // (사용자 결정 5 — all-day is the draft's: the Switch turns its texts into dates or times.)
   const dayRange = scheduleDraftAllDay(draft.start, draft.end || undefined);
   const dates = (start: string, end: string) => set({ ...draft, start, end });
+  // (A picker's value at the draft's granularity.)
+  const wallOf = (text: string) =>
+    dayRange
+      ? toCalendarDate(parseWall(text))
+      : toCalendarDateTime(parseWall(text));
   const context: CatalogDomContext = {
     runtime,
     fieldOf: (part) => {
@@ -197,11 +202,7 @@ function Editor({
             value: dayRange,
             isDisabled: !access.start || (range && !access.end),
             onChange: (value) => {
-              const next = scheduleAllDayTexts(
-                draft.start,
-                draft.end,
-                !!value,
-              );
+              const next = scheduleAllDayTexts(draft.start, draft.end, !!value);
               dates(next.start, next.end);
             },
           };
@@ -215,33 +216,34 @@ function Editor({
               dates(from, draft.end || creating ? from : "");
             },
           };
-        case "period":
+        case "start":
           return {
             granularity: dayRange ? "day" : "minute",
+            value: draft.start ? wallOf(draft.start) : null,
             isReadOnly: !access.start || !access.end,
-            value:
-              draft.start && draft.end
-                ? {
-                    start: dayRange
-                      ? parseDate(draft.start)
-                      : toCalendarDateTime(parseWall(draft.start)),
-                    end: dayRange
-                      ? parseDate(schedulePeriodEnd(draft.end, true))
-                      : toCalendarDateTime(parseWall(draft.end)),
-                  }
-                : null,
-            onChange: (value) => {
-              const next = value as { start: Wall; end: Wall } | null;
-              if (!next) dates("", "");
-              else
-                dates(
-                  endpoint(next.start, dayRange),
-                  dayRange
-                    ? scheduleStoredEnd(endpoint(next.end, true), true)
-                    : endpoint(next.end, false),
-                );
-            },
+            onChange: (value) =>
+              dates(value ? endpoint(value as Wall, dayRange) : "", draft.end),
           };
+        case "end": {
+          const shown = schedulePeriodEnd(draft.end, dayRange);
+          return {
+            granularity: dayRange ? "day" : "minute",
+            value: shown ? wallOf(shown) : null,
+            // (RAC marks an end before the start invalid — the form does not submit.)
+            minValue: draft.start ? wallOf(draft.start) : null,
+            isReadOnly: !access.start || !access.end,
+            onChange: (value) =>
+              dates(
+                draft.start,
+                value
+                  ? scheduleStoredEnd(
+                      endpoint(value as Wall, dayRange),
+                      dayRange,
+                    )
+                  : "",
+              ),
+          };
+        }
       }
     },
     controlPart: (part, el) => {
@@ -288,7 +290,8 @@ function Editor({
           return patch(el, { "aria-label": initial.title });
         case "date":
           return range ? null : el;
-        case "period":
+        case "start":
+        case "end":
           return range ? el : null;
         case "add-end":
           return !range && access.end

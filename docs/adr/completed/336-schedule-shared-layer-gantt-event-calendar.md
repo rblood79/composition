@@ -7,6 +7,8 @@ Implemented — 2026-12-08 (Phase 5 · G5 — live 21/21 · `pnpm codex:prefligh
 Accepted — 2026-12-08 (`/execute-adr 336` 착수 요청 · [리뷰](../reviews/336.md) Round 1 pending 0 · CRITICAL/HIGH 0)
 
 - 사용자 결정 5 (2026-12-08, Phase 4 앞에서 답): 권고 (각자 그대로) 가 아니라 **같은 모양으로** — 두 편집 대화상자의 날짜 입력 = **기간 DateRangePicker 하나 + 종일 스위치** (켜면 날짜만, 끄면 시각까지 — granularity 전환). 같은 자리에서 정한 쓰기 규칙: P2 의 all-or-nothing 차이 (Gantt 반복 예외 행 · EventCalendar 새 일정은 못 쓰는 필드를 빼고 추가) 는 **지금 동작 그대로** — 핵심은 합치고 두 허용 동작은 인자로 남긴다 (HC1).
+- 사용자 결정 5 변경 (2026-12-10): 시각이 붙은 기간이 대화상자 칸을 넘쳤다 (기간 선택기 하나를 정할 때 시각을 고려하지 않음). 두 편집기의 날짜 입력 = **시작일 · 종료일 DatePicker 두 칸 + 종일 스위치** (끄면 시 · 분까지), 종료가 없으면 「날짜」 DatePicker 하나. 창 폭은 그대로. 아래 Phase 4 · G5 의 「기간 DateRangePicker 하나」 는 그 전 기록이다.
+- 사용자 결정 5 개정 (2026-12-10): 시각이 붙은 기간이 대화상자 폭을 넘어, 기간 `DateRangePicker` 하나를 **시작일 · 종료일 `DatePicker` 두 칸** (종일이 아니면 시 · 분) 으로 나눈다. 끝이 없으면 `date` 한 칸 (이것도 `DatePicker`). 종일 스위치와 날짜 글자 규칙 (`scheduleDraftDates.ts`) 은 그대로.
 - 사용자 결정 1 · 2 (2026-12-08, Phase 2 앞에서 답): **척도에 맞춘 제목** · Gantt 에 `firstDayOfWeek` **둔다**.
 - 사용자 결정 3 (2026-12-08, `/execute-adr` 중 답): **맞춘다** — 새로 놓는 두 머리줄은 오늘 · 기간 머리 · 단위 Select · 고유 조작 · 만들기 순. 이미 놓인 instance 는 그대로.
 

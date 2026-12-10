@@ -5,7 +5,8 @@
  * leaf text — no generated ids), so a frame refactor that changes none of them shows 0 differences
  * and 사용자 결정 5 (one date input) shows only its own.
  *
- * `ADR336_WRITE_DIALOGS=1` rewrites the fixture — only at the baseline commit.
+ * `ADR336_WRITE_DIALOGS=1` rewrites the fixture — only at the baseline commit, or with a decided
+ * change of an editor (retaken 2026-12-10: the period picker → start · end DatePickers).
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";

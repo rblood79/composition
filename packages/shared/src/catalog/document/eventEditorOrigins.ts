@@ -39,7 +39,7 @@ function field(
 }
 
 const buttons = ["remove", "close", "save"];
-const fields = ["title", "resource", "allDay", "date", "period"];
+const fields = ["title", "resource", "allDay", "date", "start", "end"];
 const frame = scheduleDialogFrame(fixed.part, id, {
   dialog: "body",
   headings: ["heading", "edit-heading"],
@@ -72,14 +72,28 @@ export const eventEditorParts: readonly LibraryTemplateNode[] = [
   field("resource", "origin-component-textfield", "Resource", "자원", {
     placeholder: "",
   }),
-  // (사용자 결정 5 — the two editors' date input: an all-day Switch and one period picker, a
-  //  single date when the binding has no end.)
-  field("allDay", "origin-component-switch", "All day", "종일", {}, "children"),
-  field("date", "origin-component-datefield", "Date", "날짜", {
+  // (The two editors' date input — an all-day Switch and DatePickers (hour · minute unless all
+  //  day): one `date` when the binding has no end, else `start` and `end`. 사용자 결정 2026-12-10 —
+  //  a single period picker with times did not fit the dialog.)
+  // (Off as authored: without it the Switch origin's 「selected」 display state stays and the Canvas
+  //  draws it on whatever the draft says.)
+  field(
+    "allDay",
+    "origin-component-switch",
+    "All day",
+    "종일",
+    { isSelected: false },
+    "children",
+  ),
+  field("date", "origin-component-datepicker", "Date", "날짜", {
     isRequired: true,
     shouldForceLeadingZeros: false,
   }),
-  field("period", "origin-component-daterangepicker", "Period", "기간", {
+  field("start", "origin-component-datepicker", "Start", "시작일", {
+    isRequired: true,
+    shouldForceLeadingZeros: false,
+  }),
+  field("end", "origin-component-datepicker", "End", "종료일", {
     isRequired: true,
     shouldForceLeadingZeros: false,
   }),

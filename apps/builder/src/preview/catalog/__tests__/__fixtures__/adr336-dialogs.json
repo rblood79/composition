@@ -427,7 +427,7 @@
             "attrs": {
               "data-size": "M"
             },
-            "classes": "react-aria-DateRangePicker",
+            "classes": "react-aria-DatePicker",
             "children": [
               {
                 "tag": "div",
@@ -443,7 +443,7 @@
                           "slot": "label-content"
                         },
                         "classes": "react-aria-Text",
-                        "text": "Task period"
+                        "text": "Start"
                       },
                       {
                         "tag": "span",
@@ -491,7 +491,6 @@
                     "tag": "div",
                     "attrs": {
                       "role": "presentation",
-                      "slot": "start",
                       "data-size": "M"
                     },
                     "classes": "react-aria-DateInput",
@@ -500,7 +499,7 @@
                         "tag": "span",
                         "attrs": {
                           "role": "spinbutton",
-                          "aria-label": "month, Start Date, "
+                          "aria-label": "month, "
                         },
                         "classes": "react-aria-DateSegment",
                         "text": "11"
@@ -514,7 +513,7 @@
                         "tag": "span",
                         "attrs": {
                           "role": "spinbutton",
-                          "aria-label": "day, Start Date, "
+                          "aria-label": "day, "
                         },
                         "classes": "react-aria-DateSegment",
                         "text": "23"
@@ -528,69 +527,7 @@
                         "tag": "span",
                         "attrs": {
                           "role": "spinbutton",
-                          "aria-label": "year, Start Date, "
-                        },
-                        "classes": "react-aria-DateSegment",
-                        "text": "2026"
-                      }
-                    ]
-                  },
-                  {
-                    "tag": "input",
-                    "attrs": {
-                      "type": "text"
-                    }
-                  },
-                  {
-                    "tag": "span",
-                    "attrs": {
-                      "data-size": "M"
-                    },
-                    "classes": "react-aria-Text",
-                    "text": "–"
-                  },
-                  {
-                    "tag": "div",
-                    "attrs": {
-                      "role": "presentation",
-                      "slot": "end",
-                      "data-size": "M"
-                    },
-                    "classes": "react-aria-DateInput",
-                    "children": [
-                      {
-                        "tag": "span",
-                        "attrs": {
-                          "role": "spinbutton",
-                          "aria-label": "month, End Date, "
-                        },
-                        "classes": "react-aria-DateSegment",
-                        "text": "11"
-                      },
-                      {
-                        "tag": "span",
-                        "classes": "react-aria-DateSegment",
-                        "text": "/"
-                      },
-                      {
-                        "tag": "span",
-                        "attrs": {
-                          "role": "spinbutton",
-                          "aria-label": "day, End Date, "
-                        },
-                        "classes": "react-aria-DateSegment",
-                        "text": "24"
-                      },
-                      {
-                        "tag": "span",
-                        "classes": "react-aria-DateSegment",
-                        "text": "/"
-                      },
-                      {
-                        "tag": "span",
-                        "attrs": {
-                          "role": "spinbutton",
-                          "aria-label": "year, End Date, "
+                          "aria-label": "year, "
                         },
                         "classes": "react-aria-DateSegment",
                         "text": "2026"
@@ -642,6 +579,188 @@
                     ]
                   }
                 ]
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "children": [
+              {
+                "tag": "input",
+                "attrs": {
+                  "type": "date"
+                }
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "attrs": {
+              "data-size": "M"
+            },
+            "classes": "react-aria-DatePicker",
+            "children": [
+              {
+                "tag": "div",
+                "classes": "react-aria-FieldLabel",
+                "children": [
+                  {
+                    "tag": "span",
+                    "classes": "react-aria-Label",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "attrs": {
+                          "slot": "label-content"
+                        },
+                        "classes": "react-aria-Text",
+                        "text": "End"
+                      },
+                      {
+                        "tag": "span",
+                        "children": [
+                          {
+                            "tag": "span",
+                            "attrs": {
+                              "slot": "necessity-space"
+                            },
+                            "classes": "react-aria-Text"
+                          },
+                          {
+                            "tag": "span",
+                            "attrs": {
+                              "slot": "necessity-icon"
+                            },
+                            "classes": "react-aria-Icon",
+                            "children": [
+                              {
+                                "tag": "svg",
+                                "children": [
+                                  {
+                                    "tag": "path"
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "tag": "div",
+                "attrs": {
+                  "role": "group",
+                  "data-size": "M",
+                  "data-variant": "default"
+                },
+                "classes": "react-aria-FieldBox react-aria-Group",
+                "children": [
+                  {
+                    "tag": "div",
+                    "attrs": {
+                      "role": "presentation",
+                      "data-size": "M"
+                    },
+                    "classes": "react-aria-DateInput",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "attrs": {
+                          "role": "spinbutton",
+                          "aria-label": "month, "
+                        },
+                        "classes": "react-aria-DateSegment",
+                        "text": "11"
+                      },
+                      {
+                        "tag": "span",
+                        "classes": "react-aria-DateSegment",
+                        "text": "/"
+                      },
+                      {
+                        "tag": "span",
+                        "attrs": {
+                          "role": "spinbutton",
+                          "aria-label": "day, "
+                        },
+                        "classes": "react-aria-DateSegment",
+                        "text": "24"
+                      },
+                      {
+                        "tag": "span",
+                        "classes": "react-aria-DateSegment",
+                        "text": "/"
+                      },
+                      {
+                        "tag": "span",
+                        "attrs": {
+                          "role": "spinbutton",
+                          "aria-label": "year, "
+                        },
+                        "classes": "react-aria-DateSegment",
+                        "text": "2026"
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "input",
+                    "attrs": {
+                      "type": "text"
+                    }
+                  },
+                  {
+                    "tag": "button",
+                    "attrs": {
+                      "type": "button",
+                      "aria-label": "Calendar",
+                      "data-size": "M",
+                      "data-variant": "secondary"
+                    },
+                    "classes": "button-base react-aria-Button",
+                    "children": [
+                      {
+                        "tag": "div",
+                        "attrs": {
+                          "slot": "icon"
+                        },
+                        "classes": "react-aria-Icon",
+                        "children": [
+                          {
+                            "tag": "svg",
+                            "children": [
+                              {
+                                "tag": "path"
+                              },
+                              {
+                                "tag": "path"
+                              },
+                              {
+                                "tag": "path"
+                              },
+                              {
+                                "tag": "path"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "children": [
+              {
+                "tag": "input",
+                "attrs": {
+                  "type": "date"
+                }
               }
             ]
           },
@@ -1449,7 +1568,7 @@
             "attrs": {
               "data-size": "M"
             },
-            "classes": "react-aria-DateRangePicker",
+            "classes": "react-aria-DatePicker",
             "children": [
               {
                 "tag": "div",
@@ -1465,7 +1584,7 @@
                           "slot": "label-content"
                         },
                         "classes": "react-aria-Text",
-                        "text": "Period"
+                        "text": "Start"
                       },
                       {
                         "tag": "span",
@@ -1513,7 +1632,6 @@
                     "tag": "div",
                     "attrs": {
                       "role": "presentation",
-                      "slot": "start",
                       "data-size": "M"
                     },
                     "classes": "react-aria-DateInput",
@@ -1522,7 +1640,7 @@
                         "tag": "span",
                         "attrs": {
                           "role": "spinbutton",
-                          "aria-label": "month, Start Date, "
+                          "aria-label": "month, "
                         },
                         "classes": "react-aria-DateSegment",
                         "text": "11"
@@ -1536,7 +1654,7 @@
                         "tag": "span",
                         "attrs": {
                           "role": "spinbutton",
-                          "aria-label": "day, Start Date, "
+                          "aria-label": "day, "
                         },
                         "classes": "react-aria-DateSegment",
                         "text": "1"
@@ -1550,7 +1668,7 @@
                         "tag": "span",
                         "attrs": {
                           "role": "spinbutton",
-                          "aria-label": "year, Start Date, "
+                          "aria-label": "year, "
                         },
                         "classes": "react-aria-DateSegment",
                         "text": "2026"
@@ -1569,7 +1687,7 @@
                         "tag": "span",
                         "attrs": {
                           "role": "spinbutton",
-                          "aria-label": "hour, Start Date, "
+                          "aria-label": "hour, "
                         },
                         "classes": "react-aria-DateSegment",
                         "text": "12"
@@ -1583,7 +1701,7 @@
                         "tag": "span",
                         "attrs": {
                           "role": "spinbutton",
-                          "aria-label": "minute, Start Date, "
+                          "aria-label": "minute, "
                         },
                         "classes": "react-aria-DateSegment",
                         "text": "00"
@@ -1601,120 +1719,7 @@
                         "tag": "span",
                         "attrs": {
                           "role": "spinbutton",
-                          "aria-label": "AM/PM, Start Date, "
-                        },
-                        "classes": "react-aria-DateSegment",
-                        "text": "AM"
-                      }
-                    ]
-                  },
-                  {
-                    "tag": "input",
-                    "attrs": {
-                      "type": "text"
-                    }
-                  },
-                  {
-                    "tag": "span",
-                    "attrs": {
-                      "data-size": "M"
-                    },
-                    "classes": "react-aria-Text",
-                    "text": "–"
-                  },
-                  {
-                    "tag": "div",
-                    "attrs": {
-                      "role": "presentation",
-                      "slot": "end",
-                      "data-size": "M"
-                    },
-                    "classes": "react-aria-DateInput",
-                    "children": [
-                      {
-                        "tag": "span",
-                        "attrs": {
-                          "role": "spinbutton",
-                          "aria-label": "month, End Date, "
-                        },
-                        "classes": "react-aria-DateSegment",
-                        "text": "11"
-                      },
-                      {
-                        "tag": "span",
-                        "classes": "react-aria-DateSegment",
-                        "text": "/"
-                      },
-                      {
-                        "tag": "span",
-                        "attrs": {
-                          "role": "spinbutton",
-                          "aria-label": "day, End Date, "
-                        },
-                        "classes": "react-aria-DateSegment",
-                        "text": "1"
-                      },
-                      {
-                        "tag": "span",
-                        "classes": "react-aria-DateSegment",
-                        "text": "/"
-                      },
-                      {
-                        "tag": "span",
-                        "attrs": {
-                          "role": "spinbutton",
-                          "aria-label": "year, End Date, "
-                        },
-                        "classes": "react-aria-DateSegment",
-                        "text": "2026"
-                      },
-                      {
-                        "tag": "span",
-                        "classes": "react-aria-DateSegment",
-                        "text": ","
-                      },
-                      {
-                        "tag": "span",
-                        "classes": "react-aria-DateSegment",
-                        "text": "⁦"
-                      },
-                      {
-                        "tag": "span",
-                        "attrs": {
-                          "role": "spinbutton",
-                          "aria-label": "hour, End Date, "
-                        },
-                        "classes": "react-aria-DateSegment",
-                        "text": "12"
-                      },
-                      {
-                        "tag": "span",
-                        "classes": "react-aria-DateSegment",
-                        "text": ":"
-                      },
-                      {
-                        "tag": "span",
-                        "attrs": {
-                          "role": "spinbutton",
-                          "aria-label": "minute, End Date, "
-                        },
-                        "classes": "react-aria-DateSegment",
-                        "text": "30"
-                      },
-                      {
-                        "tag": "span",
-                        "classes": "react-aria-DateSegment",
-                        "text": "⁩"
-                      },
-                      {
-                        "tag": "span",
-                        "classes": "react-aria-DateSegment"
-                      },
-                      {
-                        "tag": "span",
-                        "attrs": {
-                          "role": "spinbutton",
-                          "aria-label": "AM/PM, End Date, "
+                          "aria-label": "AM/PM, "
                         },
                         "classes": "react-aria-DateSegment",
                         "text": "AM"
@@ -1766,6 +1771,239 @@
                     ]
                   }
                 ]
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "children": [
+              {
+                "tag": "input",
+                "attrs": {
+                  "type": "datetime-local"
+                }
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "attrs": {
+              "data-size": "M"
+            },
+            "classes": "react-aria-DatePicker",
+            "children": [
+              {
+                "tag": "div",
+                "classes": "react-aria-FieldLabel",
+                "children": [
+                  {
+                    "tag": "span",
+                    "classes": "react-aria-Label",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "attrs": {
+                          "slot": "label-content"
+                        },
+                        "classes": "react-aria-Text",
+                        "text": "End"
+                      },
+                      {
+                        "tag": "span",
+                        "children": [
+                          {
+                            "tag": "span",
+                            "attrs": {
+                              "slot": "necessity-space"
+                            },
+                            "classes": "react-aria-Text"
+                          },
+                          {
+                            "tag": "span",
+                            "attrs": {
+                              "slot": "necessity-icon"
+                            },
+                            "classes": "react-aria-Icon",
+                            "children": [
+                              {
+                                "tag": "svg",
+                                "children": [
+                                  {
+                                    "tag": "path"
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "tag": "div",
+                "attrs": {
+                  "role": "group",
+                  "data-size": "M",
+                  "data-variant": "default"
+                },
+                "classes": "react-aria-FieldBox react-aria-Group",
+                "children": [
+                  {
+                    "tag": "div",
+                    "attrs": {
+                      "role": "presentation",
+                      "data-size": "M"
+                    },
+                    "classes": "react-aria-DateInput",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "attrs": {
+                          "role": "spinbutton",
+                          "aria-label": "month, "
+                        },
+                        "classes": "react-aria-DateSegment",
+                        "text": "11"
+                      },
+                      {
+                        "tag": "span",
+                        "classes": "react-aria-DateSegment",
+                        "text": "/"
+                      },
+                      {
+                        "tag": "span",
+                        "attrs": {
+                          "role": "spinbutton",
+                          "aria-label": "day, "
+                        },
+                        "classes": "react-aria-DateSegment",
+                        "text": "1"
+                      },
+                      {
+                        "tag": "span",
+                        "classes": "react-aria-DateSegment",
+                        "text": "/"
+                      },
+                      {
+                        "tag": "span",
+                        "attrs": {
+                          "role": "spinbutton",
+                          "aria-label": "year, "
+                        },
+                        "classes": "react-aria-DateSegment",
+                        "text": "2026"
+                      },
+                      {
+                        "tag": "span",
+                        "classes": "react-aria-DateSegment",
+                        "text": ","
+                      },
+                      {
+                        "tag": "span",
+                        "classes": "react-aria-DateSegment",
+                        "text": "⁦"
+                      },
+                      {
+                        "tag": "span",
+                        "attrs": {
+                          "role": "spinbutton",
+                          "aria-label": "hour, "
+                        },
+                        "classes": "react-aria-DateSegment",
+                        "text": "12"
+                      },
+                      {
+                        "tag": "span",
+                        "classes": "react-aria-DateSegment",
+                        "text": ":"
+                      },
+                      {
+                        "tag": "span",
+                        "attrs": {
+                          "role": "spinbutton",
+                          "aria-label": "minute, "
+                        },
+                        "classes": "react-aria-DateSegment",
+                        "text": "30"
+                      },
+                      {
+                        "tag": "span",
+                        "classes": "react-aria-DateSegment",
+                        "text": "⁩"
+                      },
+                      {
+                        "tag": "span",
+                        "classes": "react-aria-DateSegment"
+                      },
+                      {
+                        "tag": "span",
+                        "attrs": {
+                          "role": "spinbutton",
+                          "aria-label": "AM/PM, "
+                        },
+                        "classes": "react-aria-DateSegment",
+                        "text": "AM"
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "input",
+                    "attrs": {
+                      "type": "text"
+                    }
+                  },
+                  {
+                    "tag": "button",
+                    "attrs": {
+                      "type": "button",
+                      "aria-label": "Calendar",
+                      "data-size": "M",
+                      "data-variant": "secondary"
+                    },
+                    "classes": "button-base react-aria-Button",
+                    "children": [
+                      {
+                        "tag": "div",
+                        "attrs": {
+                          "slot": "icon"
+                        },
+                        "classes": "react-aria-Icon",
+                        "children": [
+                          {
+                            "tag": "svg",
+                            "children": [
+                              {
+                                "tag": "path"
+                              },
+                              {
+                                "tag": "path"
+                              },
+                              {
+                                "tag": "path"
+                              },
+                              {
+                                "tag": "path"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "children": [
+              {
+                "tag": "input",
+                "attrs": {
+                  "type": "datetime-local"
+                }
               }
             ]
           },

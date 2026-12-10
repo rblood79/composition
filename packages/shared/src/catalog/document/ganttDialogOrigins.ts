@@ -68,7 +68,8 @@ function taskForm(
           "title",
           "allDay",
           "date",
-          "period",
+          "start",
+          "end",
           "add-end",
           "remove-end",
           "resource",
@@ -98,9 +99,14 @@ function taskForm(
   if (add) field("parent", "select", "parentTask");
   else {
     // (사용자 결정 5 — the all-day Switch, as the calendar's editor.)
-    part("allDay", "origin-component-switch", [], {}, ["children", "allDay"]);
-    field("date", "datefield", "date", { isRequired: true });
-    field("period", "daterangepicker", "period", { isRequired: true });
+    // (Off as authored — the calendar editor's reason.)
+    part("allDay", "origin-component-switch", [], { isSelected: false }, [
+      "children",
+      "allDay",
+    ]);
+    field("date", "datepicker", "date", { isRequired: true });
+    field("start", "datepicker", "start", { isRequired: true });
+    field("end", "datepicker", "end", { isRequired: true });
     button("add-end", "addEnd");
     button("remove-end", "removeEnd");
     field("resource", "select", "resource");

@@ -25,7 +25,10 @@ import { nodeLayoutEngine } from "./support/nodeLayoutEngine";
 
 const CALENDAR = "project:node:calendar" as NodeId;
 
-async function opened(place: "page" | "component" | "layout") {
+async function opened(
+  place: "page" | "component" | "layout",
+  readOnly = false,
+) {
   const ws = new CatalogWorkspace(
     new CatalogGraph(
       newCatalogProjectDocument({
@@ -60,6 +63,14 @@ async function opened(place: "page" | "component" | "layout") {
       ],
     }),
   );
+  // (A read-only calendar samples its first event — all day — not a new one.)
+  if (readOnly)
+    ws.execute(
+      setFields({
+        targets: [{ kind: "node", id: CALENDAR }],
+        props: { isReadOnly: { kind: "set", value: true } },
+      }),
+    );
   if (place === "component")
     ws.execute(
       createComponent({ id: CALENDAR, name: "Schedule", newId: ws.newId }),
@@ -128,10 +139,22 @@ async function opened(place: "page" | "component" | "layout") {
     { timeout: 10_000 },
   );
   const props = root.domInputs.get(editor.id)!.props;
+  const below = (id: string): string[] =>
+    root.canvasInputs
+      .get(id)!
+      .children.flatMap((child) => [child, ...below(child)]);
+  const allDay = below(editor.id)
+    .map((id) => root.canvasInputs.get(id)!)
+    .find((n) => root.typeOf(n) === "Switch")!;
   ws.dispose();
   return {
     target: props.catalogDialogTarget,
     unavailable: props.catalogDialogUnavailable,
+    // (새 일정은 시각이 있다 — Switch 원본의 선택 표시 상태가 남으면 Canvas 만 켜진 모양이 된다.)
+    allDay: {
+      isSelected: allDay.props.isSelected,
+      displayState: allDay.displayState,
+    },
   };
 }
 
@@ -145,6 +168,13 @@ describe("달력 편집 대화상자를 Open 으로 저장", () => {
       expect(await opened(place)).toEqual({
         target: "create",
         unavailable: undefined,
+        allDay: { isSelected: false, displayState: undefined },
       });
     });
+
+  it("읽기 전용 달력의 종일 일정은 「종일」 이 값으로 켜져 있다", async () => {
+    const { target, allDay } = await opened("page", true);
+    expect(target).not.toBe("create");
+    expect(allDay).toEqual({ isSelected: true, displayState: undefined });
+  });
 });
