@@ -6,7 +6,9 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ResolvedField } from "@composition/shared";
 import {
+  colorFieldBinding,
   colorSwatchBinding,
+  colorSwatchPickerBinding,
   colorSwatchPickerItemBinding,
   eventCalendarEventBinding,
 } from "../../../../../../../packages/shared/src/catalog/bindings";
@@ -51,6 +53,10 @@ const type = (text: string) => {
 describe("color value field", () => {
   it("the contracts that store a color as text use it", () => {
     expect(colorSwatchBinding.props.accepts.color!.kind).toBe("color");
+    expect(colorFieldBinding.props.accepts.value!.kind).toBe("color");
+    expect(colorSwatchPickerBinding.props.accepts.defaultValue!.kind).toBe(
+      "color",
+    );
     expect(colorSwatchPickerItemBinding.props.accepts.color!.kind).toBe(
       "color",
     );

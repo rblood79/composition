@@ -184,6 +184,7 @@ import { Collection } from "react-aria-components/Collection";
 import { ColorField as AriaColorField } from "react-aria-components/ColorField";
 
 import { parseColor } from "react-aria-components/ColorPicker";
+import { catalogRacColor } from "./colorControlParts";
 
 import { ColorSwatchPickerItem as AriaColorSwatchPickerItem } from "react-aria-components/ColorSwatchPicker";
 
@@ -5224,7 +5225,7 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
             ? controlled(
                 input,
                 VALUE,
-                opt(props.value ?? props.defaultValue) ?? null,
+                catalogRacColor(props.value ?? props.defaultValue) ?? null,
                 (next) =>
                   next &&
                   typeof (next as { toString?: unknown }).toString ===
@@ -5234,9 +5235,7 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
                       )
                     : null,
               )
-            : typeof props.defaultValue === "string" && props.defaultValue
-              ? { defaultValue: props.defaultValue }
-              : {}),
+            : { defaultValue: catalogRacColor(props.defaultValue) }),
           ...(props.layout === "grid" || props.layout === "stack"
             ? { layout: props.layout }
             : {}),

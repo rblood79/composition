@@ -43,7 +43,7 @@ export const colorSwatchPickerBinding: PrimitiveBinding = {
         ],
       },
       defaultValue: {
-        kind: "string",
+        kind: "color",
         label: "Value",
         section: "value",
       },

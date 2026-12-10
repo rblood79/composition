@@ -11,7 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
-- 글자로만 적던 색 칸에 견본이 생겼다 — 누르면 다른 곳과 같은 색 피커가 열린다: ColorSwatch · ColorSwatchPicker 항목의 색, ColorArea · ColorSlider · ColorWheel 의 기본 색. EventCalendar 일정의 색은 색 이름 견본과 사용자 지정 중에서 고른다. 글자 입력 (CSS 색 · 변수) 은 그대로 된다.
+- 글자로만 적던 색 칸에 견본이 생겼다 — 누르면 다른 곳과 같은 색 피커가 열린다: ColorSwatch · ColorSwatchPicker 항목의 색, ColorField · ColorSwatchPicker 의 값, ColorArea · ColorSlider · ColorWheel 의 기본 색. EventCalendar 일정의 색은 색 이름 견본과 사용자 지정 중에서 고른다. 글자 입력 (CSS 색 · 변수) 은 그대로 된다.
 - 컴포넌트의 색 값 칸 (ColorSwatch 등) 은 다른 색 입력과 같은 모양이다 — 20 견본 뒤에 `#` 없는 대문자 색 코드, 빈 값은 체크무늬.
 - 색 입력 (테두리 · 그림자 · Site 의 Theme color · 테마 토큰 재정의) 은 한 가지로 동작한다 — 견본을 누르면 색 피커, 색 코드는 칸에 바로 적는다. 색이 아닌 글자는 저장하지 않는다.
 - 색 피커가 저장할 수 있는 것만 보인다. 투명도를 쓰지 않는 자리 (Site 의 Theme color · 사용자 Accent · 테마 토큰) 에는 투명도 칸이, 테마 색을 쓸 수 없는 자리 (앞의 셋 · 컴포넌트의 색 값 · 그림자 · Mesh 그라데이션) 에는 Theme 팔레트가 없다.
@@ -23,6 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Fixed
 
 - Site 의 Theme color 에서 테마 색을 골라도 아무 일이 없던 문제.
+- ColorSwatch 의 색이나 ColorSwatchPicker 의 값에 색 이름 · 변수처럼 컴포넌트가 읽지 못하는 글자를 넣으면 화면이 그려지지 않던 문제. 값이 없을 때처럼 그린다 (`white` · `black` · `gray` · `transparent` 는 그 색으로).
 - 그림자 편집 팝오버의 안쪽 여백이 없어 입력칸이 가장자리에 붙던 문제.
 - 그림자 · Fill 행의 포커스 테두리가 칸 안쪽에 그려지던 문제. 다른 입력처럼 칸 전체를 두른다.
 - 패널에서 키보드로 이동하면 입력 칸의 포커스 테두리 안에 안쪽 버튼의 테두리가 또 그려지던 문제. 테두리는 하나만 그리고, 칸 안의 어느 버튼에 있는지는 옅은 바탕으로 보인다.

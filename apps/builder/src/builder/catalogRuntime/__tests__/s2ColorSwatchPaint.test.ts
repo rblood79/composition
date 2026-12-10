@@ -185,3 +185,21 @@ describe("Components panel", () => {
       expect(items.find((item) => item.type === type)?.category).toBe("forms");
   });
 });
+
+describe("a ColorSwatch color RAC cannot read", () => {
+  it.each(["rebeccapurple", "{{ missing }}", "white"])(
+    "still renders: %s",
+    async (color) => {
+      const { paint } = await open("ColorSwatch", { color });
+      expect(paint).not.toThrow();
+    },
+  );
+
+  it("a keyword the Canvas paints is the DOM's color too", async () => {
+    const { paint } = await open("ColorSwatch", { color: "white" });
+    expect(paint()).toEqual({
+      canvas: ["#ffffff"],
+      dom: ["rgb(255, 255, 255)"],
+    });
+  });
+});

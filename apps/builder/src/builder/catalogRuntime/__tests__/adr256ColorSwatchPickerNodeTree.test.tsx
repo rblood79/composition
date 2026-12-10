@@ -11,6 +11,7 @@ import { describe, expect, it } from "vitest";
 import {
   insertGroupItem,
   insertNodes,
+  setFields,
 } from "../../../../../../packages/shared/src/catalog/commands";
 import { CatalogGraph } from "../../../../../../packages/shared/src/catalog/document/graph";
 import { buildCodeCatalogLibrary } from "../../../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
@@ -188,5 +189,23 @@ describe("ADR-256 Phase 5b — ColorSwatchPicker items are ColorSwatchPickerItem
     expect(COLORS).not.toContain(added.props.color);
     expect(added.children).toHaveLength(1);
     expect(html().match(/react-aria-ColorSwatchPickerItem/g)).toHaveLength(7);
+  });
+
+  it("a value RAC cannot read selects nothing — the picker still renders", async () => {
+    const { workspace, html } = await open();
+    const set = (value: string) =>
+      workspace.root.execute(
+        setFields({
+          targets: [{ kind: "node", id: PICKER }],
+          props: { defaultValue: { kind: "set", value } },
+        }),
+      );
+    for (const value of ["rebeccapurple", "{{ missing }}"]) {
+      set(value);
+      expect(html().match(/react-aria-ColorSwatchPickerItem/g)).toHaveLength(6);
+      expect(html()).not.toContain('aria-selected="true"');
+    }
+    set("#00ff00");
+    expect(html()).toContain('aria-selected="true"');
   });
 });

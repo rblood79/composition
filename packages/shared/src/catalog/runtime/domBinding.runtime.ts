@@ -1,4 +1,5 @@
 import { catalogLineCenterPaddingCss } from "./lineCenterPadding";
+import { catalogRacColor } from "./colorControlParts";
 import { catalogPageLayoutOf } from "./pageLayout";
 import type { CatalogListPage } from "./listPage";
 import { catalogForwardHandlers } from "./stateFrames.runtime";
@@ -4147,12 +4148,14 @@ function ruleDom(
     style = { ...COLOR_FACE_OUTLINE, ...style };
   // S2 ColorSwatch: its border over its color (the rule's own is transparent), a translucent color
   // over the swatch checkerboard, alpha 0 = the red slash (`colorHandle.ts` — the Canvas `color_swatch`).
-  if (lower === "colorswatch")
+  if (lower === "colorswatch") {
     style = {
       ...style,
       border: CATALOG_COLOR_SWATCH_BORDER_CSS,
       ...colorSwatchBackground(node.derivedProps?._swatchColor),
     };
+    rest.color = catalogRacColor(rest.color);
+  }
   // ADR-258 Decision 1 · 8 — the Color controls get the props the Canvas reads
   //   (`catalogColorControlProps`): a RAC color value (the binding default when empty or not one)
   //   and channels of the effective space — one fallback for both consumers (RAC throws on the

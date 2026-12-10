@@ -36,7 +36,7 @@ export const colorFieldBinding: PrimitiveBinding = {
   props: {
     accepts: {
       label: { kind: "string", label: "Label", section: "content" },
-      value: { kind: "string", label: "Value", section: "value" },
+      value: { kind: "color", label: "Value", section: "value" },
       description: {
         kind: "string",
         label: "Description",

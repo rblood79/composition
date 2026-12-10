@@ -1,4 +1,5 @@
 import { parseColor } from "react-stately";
+import { isRacColorString } from "../document/colorValue";
 import {
   cssVarToTokenRef,
   resolveToken,
@@ -103,6 +104,21 @@ export function catalogColorHex(css: string): string {
   if (keyword) return keyword;
   const rgb = parseColor(css.trim()).toFormat("rgb");
   return `#${hex2(rgb.getChannelValue("red"))}${hex2(rgb.getChannelValue("green"))}${hex2(rgb.getChannelValue("blue"))}${hex2(rgb.getChannelValue("alpha") * 255)}`;
+}
+
+/**
+ * An authored color as the DOM's RAC color components take it (they throw on what `parseColor`
+ * cannot read): a RAC color as written, a CSS keyword the Canvas also paints as hex, else none
+ * (another CSS name, an unresolved variable).
+ */
+export function catalogRacColor(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  if (isRacColorString(value)) return value;
+  try {
+    return catalogColorHex(value);
+  } catch {
+    return undefined;
+  }
 }
 
 type RootSelectors = Record<string, { styles?: Record<string, string> }>;
