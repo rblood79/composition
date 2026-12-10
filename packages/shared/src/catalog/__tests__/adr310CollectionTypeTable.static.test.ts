@@ -5,8 +5,11 @@ import {
   COLLECTION_ITEM_OWNERS,
   COLLECTION_ITEM_PARTS,
   COLLECTION_TYPE_TABLE,
+  GROUP_REPEAT_ITEMS,
+  PAGE_NAV_TABLE,
 } from "../document/collectionItems";
 import { COLLECTION_FAMILIES } from "../commands/collections";
+import { getPrimitiveBinding } from "../bindings";
 import { RAC_COLLECTION_CHILD_TYPES } from "../nesting/nestingRules";
 import { GROUP_ITEM_TYPES } from "../../domain/componentTraits";
 
@@ -53,6 +56,17 @@ const NON_ITEM_CHILDREN = new Set([
   // (ADR-314 — a CardView's loading items: drawn while its collection loads, not one of its rows.)
   "SkeletonCollection",
 ]);
+
+/** Lists whose items may link but that are not a page navigation (`PAGE_NAV_TABLE`). */
+const NOT_PAGE_NAV: Readonly<Record<string, string>> = {
+  Tabs: "a Tab shows its panel — its link is the author's",
+  TagGroup: "tags — a tag's link is the author's",
+  ListBox: "options — an item's link is the author's",
+  GridList: "a data list — an item's link is the author's",
+  Tree: "a data tree — its navigation form is SideNav",
+  CardView: "cards of data — a card's link is the author's",
+  Table: "rows of data — a row's link is the author's",
+};
 
 const rowOf = (type: string) =>
   COLLECTION_TYPE_TABLE.find(
@@ -176,5 +190,33 @@ describe("ADR-310 — the collection type table", () => {
   it("no group type is a collection row (groups are `array.map` — ADR-310 Phase 5)", () => {
     for (const group of Object.keys(GROUP_ITEM_TYPES))
       expect(rowOf(group)).toBeUndefined();
+  });
+
+  it("every repeated item that takes `href` is a page navigation's, or excluded (ADR-337)", () => {
+    const repeated = [
+      ...COLLECTION_TYPE_TABLE.filter((row) => row.repeat).map((row) => [
+        row.owner,
+        row.item,
+      ]),
+      ...Object.entries(GROUP_REPEAT_ITEMS).map(([item, owner]) => [
+        owner,
+        item,
+      ]),
+    ] as [string, string][];
+    const linking = repeated.filter(
+      ([, item]) => getPrimitiveBinding(item)?.props.accepts.href,
+    );
+    const unplaced = linking.filter(
+      ([owner, item]) =>
+        PAGE_NAV_TABLE[owner]?.item !== item && !NOT_PAGE_NAV[owner],
+    );
+    expect(unplaced).toEqual([]);
+    // (Each row is a list that repeats that item — and no exclusion is out of date.)
+    for (const [owner, { item }] of Object.entries(PAGE_NAV_TABLE))
+      expect(linking).toContainEqual([owner, item]);
+    for (const owner of Object.keys(NOT_PAGE_NAV)) {
+      expect(linking.map(([name]) => name)).toContain(owner);
+      expect(PAGE_NAV_TABLE[owner]).toBeUndefined();
+    }
   });
 });

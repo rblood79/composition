@@ -248,6 +248,38 @@ export const GROUP_REPEAT_ITEMS: Readonly<Record<string, string>> = {
 };
 
 /**
+ * ADR-337 — the navigation lists that show pages, one row per owner (the gate: `adr310
+ * CollectionTypeTable.static` — a repeated item that takes `href` is a row here or excluded with its
+ * reason).
+ *
+ * - `item` · `itemProps`: connected to pages, its row template's props read the page's name · route.
+ * - `placed`: placed from the Components panel or a layout preset it comes connected to Pages — the
+ *   binding's roles by system column key. Absent = it comes with its authored items (a Nav).
+ * - `placedIn`: the containers whose placing connects the one inside.
+ */
+export interface PageNavRow {
+  readonly item: string;
+  readonly itemProps: Readonly<Record<string, "name" | "route">>;
+  readonly placed?: Readonly<Record<string, "id" | "name" | "parentId">>;
+  readonly placedIn?: readonly string[];
+}
+export const PAGE_NAV_TABLE: Readonly<Record<string, PageNavRow>> = {
+  // (A Breadcrumb · SideNavItem label already reads the row's label role.)
+  Breadcrumbs: {
+    item: "Breadcrumb",
+    itemProps: { href: "route" },
+    placed: { label: "name", value: "id" },
+  },
+  SideNav: {
+    item: "SideNavItem",
+    itemProps: { href: "route", textValue: "name" },
+    placed: { label: "name", value: "id", parentId: "parentId" },
+    placedIn: ["SideNavPanel"],
+  },
+  Nav: { item: "Link", itemProps: { href: "route", children: "name" } },
+};
+
+/**
  * Item types a bound collection repeats per data row, with their paired types (a Tab's TabPanel):
  * the row template positions (ADR-310 — the table's `repeat` rows).
  */

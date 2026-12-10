@@ -22,6 +22,7 @@ import {
   CATALOG_REPEAT_TYPES,
   CATALOG_SECTION_TYPES,
   COLLECTION_TYPE_TABLE,
+  PAGE_NAV_TABLE,
 } from "../../../../../packages/shared/src/catalog/document/collectionItems";
 import {
   stageOver,
@@ -252,17 +253,23 @@ function rowTemplateInsert(
 /**
  * ADR-337 Decision 6 — a navigation list connected to Pages: its row template item goes to the
  * page's route and shows its name (`{route}` · `{name}` — row fields, read per row). A page row
- * keeps its `href` even with child pages (RAC's current item and `aria-current` read it). The
- * Breadcrumb · SideNavItem label already reads the row's label role.
+ * keeps its `href` even with child pages (RAC's current item and `aria-current` read it). Which
+ * props of which item: `PAGE_NAV_TABLE`.
  */
 const pagesRowTemplatePropsOf = (
   name: string,
   route: string,
-): Readonly<Record<string, Readonly<Record<string, string>>>> => ({
-  Breadcrumb: { href: route },
-  SideNavItem: { href: route, textValue: name },
-  Link: { href: route, children: name },
-});
+): Readonly<Record<string, Readonly<Record<string, string>>>> => {
+  const text = { name, route };
+  return Object.fromEntries(
+    Object.values(PAGE_NAV_TABLE).map(({ item, itemProps }) => [
+      item,
+      Object.fromEntries(
+        Object.entries(itemProps).map(([prop, column]) => [prop, text[column]]),
+      ),
+    ]),
+  );
+};
 /**
  * The templates the items take: the Pages collection's own `{route}` · `{name}`, or — ADR-337
  * Decision 5, a menu collection with one 「Page」 column — that page's (`{#<field>.route}` · the
@@ -453,31 +460,26 @@ export const catalogBindingCommand = (
 /**
  * ADR-337 사용자 결정 3 — a Breadcrumbs · SideNav (and a SideNavPanel's SideNav) placed from the
  * Components panel or a layout preset comes connected to Pages (in place of its sample items); the
- * Data source's 「none」 makes its items authored again. `rootId`: the placed node.
+ * Data source's 「none」 makes its items authored again. Which lists, by which columns:
+ * `PAGE_NAV_TABLE` (`placed` · `placedIn`). `rootId`: the placed node.
  */
-const PAGES_NAV_FIELDS: Readonly<
-  Record<string, Readonly<Record<string, string>>>
-> = {
-  Breadcrumbs: { label: "f-pages-name", value: "f-pages-id" },
-  SideNav: {
-    label: "f-pages-name",
-    value: "f-pages-id",
-    parentId: "f-pages-parentId",
-  },
-};
 export function catalogPagesNavPlacement(
   type: string,
   rootId: NodeId,
   newId: NewId,
 ): CatalogCommand | undefined {
-  if (!PAGES_NAV_FIELDS[type] && type !== "SideNavPanel") return undefined;
+  if (
+    !PAGE_NAV_TABLE[type]?.placed &&
+    !Object.values(PAGE_NAV_TABLE).some((row) => row.placedIn?.includes(type))
+  )
+    return undefined;
   return (reader) => {
     const navs: { id: NodeId; type: string }[] = [];
     const walk = (id: NodeId) => {
       const entry = reader.getEntry(id);
       if (entry?.kind !== "node") return;
       const name = definitionTypeName(reader, entry.definitionId);
-      if (PAGES_NAV_FIELDS[name]) {
+      if (PAGE_NAV_TABLE[name]?.placed) {
         navs.push({ id, type: name });
         return;
       }
@@ -500,10 +502,12 @@ export function catalogPagesNavPlacement(
         {
           collectionId: PAGES_SYSTEM_COLLECTION_ID,
           fieldMap: Object.fromEntries(
-            Object.entries(PAGES_NAV_FIELDS[nav.type]!).map(([role, field]) => [
-              role,
-              `data:field:${field}` as DataFieldId,
-            ]),
+            Object.entries(PAGE_NAV_TABLE[nav.type]!.placed!).map(
+              ([role, column]) => [
+                role,
+                `data:field:f-pages-${column}` as DataFieldId,
+              ],
+            ),
           ),
         },
         newId,
