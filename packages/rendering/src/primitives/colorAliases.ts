@@ -439,6 +439,11 @@ export const COLOR_ALIASES: Readonly<Record<string, ColorAliasEntry>> = {
     source: "앞 색과 OKLab 거리 최대 (12 색, 2026-12-10)",
   }),
 
+  // Mono 6 번 — `gray` (색 이름) 는 light 에서 5 번 (neutral-subdued) 과 같은 값, dark 에서 7 번 (silver) 과 거의 같았다.
+  "chart-neutral": tone(500, 600, {
+    source: "Mono 의 다른 색과 OKLab 거리 최대 (2026-12-10)",
+  }),
+
   // ── selection-negative (테두리 · 선택 표시) — negative-border ──
   "selection-negative": {
     axis: "status",

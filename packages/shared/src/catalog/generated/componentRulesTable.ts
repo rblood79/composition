@@ -14515,7 +14515,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           "{color.chart-accent-3}",
           "{color.chart-accent-4}",
           "{color.neutral-subdued}",
-          "{color.gray}",
+          "{color.chart-neutral}",
           "{color.silver}",
           "{color.border}",
           "{color.chart-accent-5}",

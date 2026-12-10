@@ -91,7 +91,7 @@
   --chart-series-3: var(--chart-accent-3);
   --chart-series-4: var(--chart-accent-4);
   --chart-series-5: var(--fg-muted);
-  --chart-series-6: var(--hue-gray);
+  --chart-series-6: var(--chart-neutral);
   --chart-series-7: var(--hue-silver);
   --chart-series-8: var(--border);
   --chart-series-9: var(--chart-accent-5);

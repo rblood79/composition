@@ -309,6 +309,7 @@ const NAMED_COLOR_TO_CSS: Record<string, string> = {
   "chart-accent-5": "var(--chart-accent-5)",
   "chart-accent-6": "var(--chart-accent-6)",
   "chart-accent-7": "var(--chart-accent-7)",
+  "chart-neutral": "var(--chart-neutral)",
   blue: "var(--hue-blue)",
   "blue-subtle": "var(--hue-blue-subtle)",
   indigo: "var(--hue-indigo)",

@@ -7,6 +7,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [Chart Mono 팔레트의 회색 구분] - 2026-12-10
+
+### Fixed
+
+- Chart 의 「Mono」 팔레트에서 5 번과 6 번이 같은 회색이라 (다크에서는 6 번과 7 번이 거의 같은 색) 항목이 6 개 이상이면 구분되지 않던 문제. 6 번을 다른 밝기로 바꿨다.
+
 ## [Chart 색 견본 · 범주별 색] - 2026-12-10
 
 ### Added

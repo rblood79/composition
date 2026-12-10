@@ -232,6 +232,12 @@ describe("ADR-302 G2 — 두 축", () => {
         range: [500, 900],
         roles: ["gray", "gray-hover", "gray-pressed"],
       },
+      // Chart Mono 의 시리즈 칠 (글자가 아닌 그래픽) — 진한 글자 단과 테두리 단 사이의 회색이라야 이웃 색과 구분된다
+      //   (`chartPaletteDistinct.test.ts`).
+      chartFace: {
+        range: [500, 600],
+        roles: ["chart-neutral"],
+      },
     };
     const classOf = new Map<string, [number, number]>();
     for (const c of Object.values(CLASSES))
