@@ -3499,6 +3499,329 @@ export function resolveCatalogNode(
    * positions) stands by them, as the position did. Set while a fill's owned nodes resolve.
    */
   let ownedPresence: Props | undefined;
+  /**
+   * A composite instance's template root as its binding and its Table state have it: the rows read
+   * (a stated Table's once its header names the fields), the bound Table's pipeline and the column
+   * projection. An owned node and a position of a project template (a page layout · a Local
+   * component) both come here.
+   */
+  /** The template root of a definition that is a Table (its origin's instances); else none. */
+  const catalogTableRootOf = (
+    definitionId: DefinitionId,
+  ): TemplateId | undefined => {
+    const definition = lookupDefinition(definitionId);
+    const rootId = definition.mode === "composite" && definition.templateRootId;
+    return rootId && templateTypeName(rootId as TemplateId) === "Table"
+      ? (rootId as TemplateId)
+      : undefined;
+  };
+  const resolveCompositeBody = ({
+    node,
+    templateRootId,
+    instancePath,
+    parent,
+    props,
+    visual,
+    sizing,
+    layers,
+    nodeBinding,
+    keyedRows,
+    charted,
+    cascaderKeep,
+    ownTableState,
+    project,
+  }: {
+    node: NodeEntry;
+    templateRootId: TemplateId;
+    instancePath: readonly (NodeId | TemplateId)[];
+    parent: ParentContext | undefined;
+    props: Props;
+    visual: Values;
+    sizing: Record<string, number | null>;
+    layers: readonly { visual?: object }[];
+    nodeBinding: NodeEntry["binding"];
+    keyedRows?: CatalogBoundRows;
+    charted?: boolean;
+    cascaderKeep?: readonly string[];
+    ownTableState: CatalogTableState | undefined;
+    project: (
+      shownRows: readonly CatalogBoundRow[] | undefined,
+    ) => ResolvedCatalogNode | undefined;
+  }) => {
+    const boundTableState =
+      nodeBinding && rows && !charted && !keyedRows ? ownTableState : undefined;
+    const headerState: CatalogTableState | undefined =
+      boundTableState && viewSortsByVariable(node.binding, lookupEntry)
+        ? { ...boundTableState, sort: undefined }
+        : boundTableState;
+    const stated =
+      !!headerState?.sort?.length ||
+      !!headerState?.search ||
+      !!headerState?.filters ||
+      !!headerState?.grouping?.length ||
+      !!headerState?.pinnedRows;
+    let rowSet =
+      nodeBinding && rows && !charted
+        ? (keyedRows ??
+          (stated
+            ? undefined
+            : rows(
+                nodeBinding,
+                "items",
+                node.id,
+                instancePath,
+                cascaderKeep?.length ? { keepKeys: cascaderKeep } : undefined,
+              )))
+        : undefined;
+    let rowsRead = !stated;
+    const tableId = `${instancePath.join("/")}::${node.id}`;
+    // ADR-310 Phase 4: a bound Table repeats its Row template — over the rows sorted and cut
+    // first (`boundTableRows`), then its body counts them (`finishBoundTable`).
+    /** ADR-315 Phase 5 — the grouping the rows were read in (its Columns stand first). */
+    let groupedBy: readonly string[] | undefined;
+    /** ADR-315 Phase 5 증분 5d — the rows were read as a tree (`CatalogRowSlices.tree`). */
+    let nestedNow = false;
+    /**
+     * ADR-315 Phase 5 증분 5e — its Row template holds a detail Row: each data row expands to it
+     * (`catalogDetailRows` — the open rows the Table state's, none on the Builder's Canvas).
+     */
+    const detailNow =
+      templateTypeName(templateRootId) === "Table" && tableHasDetailRow(node);
+    /**
+     * ADR-315 Phase 6 — the Columns whose same values run together (「Merge same values」): read
+     * from the Table as first resolved; its rows are then projected again with their merge.
+     */
+    let mergeKeys: readonly string[] = [];
+    let timelineTableRows: BoundTableRows | undefined;
+    const finishTable = (rowSlices: CatalogRowSlices | undefined) => {
+      if (!rowsRead && nodeBinding && rows) {
+        rowSet = rows(nodeBinding, "items", node.id, instancePath, rowSlices);
+        rowsRead = true;
+      }
+      const detailed =
+        rowSet && detailNow
+          ? catalogDetailRows(
+              rowSet,
+              new Set(headerState?.expandedKeys ?? []),
+              !!tableState,
+            )
+          : rowSet;
+      const shownSet = detailed;
+      const table =
+        shownSet && templateTypeName(templateRootId) === "Table"
+          ? boundTableRows(
+              shownSet,
+              tableBoxHeight(
+                templateRootId,
+                visual,
+                sizing,
+                "height" in node.visual ||
+                  layers.some(
+                    (layer) => layer.visual && "height" in layer.visual,
+                  ),
+              ),
+              templateRootId,
+              tableId,
+              viewSortsByVariable(node.binding, lookupEntry),
+              rowSlices?.sorts,
+              mergeKeys,
+              props.isStriped === true,
+              headerState?.timeline?.moves,
+              !!ganttParentProps(parent),
+            )
+          : undefined;
+      timelineTableRows = table && ganttAxisRows(table);
+      groupedBy =
+        rowSlices?.groups && rowSet?.[0]?.group
+          ? rowSlices.groups.keys
+          : undefined;
+      nestedNow = !!rowSet?.[0]?.tree;
+      return withRowPinning(
+        withTableGroups(
+          withAuthoredSort(
+            finishBoundTable(project(table?.shown ?? shownSet), table),
+            // (ADR-315 Phase 4 증분 6 — its view's sort, by field key: the header shows it. Not a
+            //  Table its view's variable sorts — the variable's, ADR-284 Decision 5.)
+            nodeBinding &&
+              !table?.sortedByView &&
+              !viewSortsByVariable(node.binding, lookupEntry)
+              ? viewAuthoredSort(node.binding, lookupEntry)
+              : undefined,
+          ),
+          rowSlices?.groups,
+          shownSet,
+        ),
+        // (ADR-315 Phase 5 증분 5g — rows whose request cannot ask for rows by key: a pinned
+        //  row of another page could not be shown — no row menu.)
+        !!groupedBy ||
+          nestedNow ||
+          !!(rowSet as CatalogBoundRows | undefined)?.pinsRefused,
+        shownSet,
+      );
+    };
+    // (Each Column's field, read from the Table's header — the Table without rows; the rows'
+    //  source filters · sorts · groups by them before its window · page cuts them.)
+    // (ADR-315 Phase 5 증분 5d — the Builder's Canvas: the Column a tree's top rows hold their
+    //  expand button in — the first data Column the author shows, `catalogProjectTableColumns`'s
+    //  rule without a Table state.)
+    const outerTreeColumn = canvasTreeColumn;
+    // (ADR-315 Phase 5 증분 5e — a Table with a detail row: each row's first data cell too.)
+    if (detailNow && !tableState) {
+      const bare = project(undefined);
+      canvasTreeColumn = bare
+        ? headerColumnsOf(bare).find(
+            ({ column }) => column.props.defaultHidden !== true,
+          )?.key
+        : undefined;
+    }
+    const firstSlices = stated
+      ? tableRowSlices(headerState!, project(undefined))
+      : undefined;
+    let finished = finishTable(firstSlices);
+    // (ADR-315 Phase 6 — a Table with a merged Column: its rows again, with their merge.)
+    if (finished && templateTypeName(templateRootId) === "Table") {
+      mergeKeys = headerColumnsOf(finished)
+        .filter(({ column }) => column.props.mergeSameValues === true)
+        .map(({ key }) => key);
+      if (mergeKeys.length && rowSet) finished = finishTable(firstSlices);
+    }
+    // (ADR-315 Phase 5 — a Table its author groups (a Column's 「Grouped」) and whose state does
+    //  not say otherwise: its rows are read again, grouped. The Builder's Canvas too (no Table
+    //  state — the author's default, closed groups without a child row: `closedChild`).)
+    // (ADR-315 Phase 5 증분 5c — a Table with a totals row too: its rows are read again with
+    //  the totals — every row the state keeps.)
+    // (ADR-315 Phase 5 증분 5d — a Table whose binding names its rows' child rows: read again as
+    //  a tree (every level searched · sorted, the collapsed rows' child rows not read out) —
+    //  with or without a state. The Builder's Canvas: every row collapsed, without a child row.)
+    const nestedRows =
+      templateTypeName(templateRootId) === "Table" &&
+      !!(rowSet as CatalogBoundRows | undefined)?.nested &&
+      !rowSet?.[0]?.tree &&
+      !rowSet?.[0]?.group;
+    if (
+      nodeBinding &&
+      rows &&
+      !charted &&
+      !keyedRows &&
+      finished &&
+      (nestedRows ||
+        (!stated &&
+          ((headerState?.grouping === undefined &&
+            tableGroupedByAuthor(finished)) ||
+            tableHasTotals(finished))))
+    ) {
+      const bare = project(undefined);
+      const slices = tableRowSlices(headerState ?? {}, bare, nestedRows);
+      if (nestedRows && !tableState && bare)
+        canvasTreeColumn = headerColumnsOf(bare).find(
+          ({ column }) => column.props.defaultHidden !== true,
+        )?.key;
+      if (slices?.groups || slices?.totals || slices?.tree) {
+        rowsRead = false;
+        finished = finishTable(
+          tableState
+            ? slices
+            : {
+                ...slices,
+                ...(slices.groups
+                  ? { groups: { ...slices.groups, closedChild: false } }
+                  : {}),
+                ...(slices.tree
+                  ? { tree: { ...slices.tree, closedChild: false } }
+                  : {}),
+              },
+        );
+      }
+    }
+    canvasTreeColumn = outerTreeColumn;
+    // (ADR-334 — a Gantt's Table reads its axis from the Gantt root.)
+    const ganttAxis = ganttParentProps(parent);
+    const taskTemplate =
+      ganttAxis && !nodeBinding && ownTableState?.ganttTasks?.length
+        ? projectTemplate(node, GANTT_TASK_TEMPLATE, instancePath, [
+            GANTT_TASK_TEMPLATE,
+          ])
+        : undefined;
+    // (ADR-315 Phase 4 — the columns shown and their order: the authored defaults, a Table
+    //  state's over them. The rows above were read by every authored Column — a hidden one is
+    //  searched · sorted · filtered as before, breakdown §4.4.)
+    const bodyType = finished && lookupDefinition(finished.definitionId).name;
+    const projectedBody =
+      finished && bodyType === "Table"
+        ? catalogProjectTableColumns(
+            finished,
+            // (A kept row's place holder has no definition — `keptRowOf`.)
+            (resolved) =>
+              resolved.rowKept
+                ? ""
+                : lookupDefinition(resolved.definitionId).name,
+            groupedBy
+              ? { ...ownTableState, grouping: groupedBy, detail: detailNow }
+              : ownTableState?.grouping || nestedNow || detailNow
+                ? {
+                    ...ownTableState,
+                    grouping: undefined,
+                    nested: nestedNow || detailNow,
+                    detail: detailNow,
+                  }
+                : ownTableState,
+            // (No Table state to read: the Builder's Canvas — a hidden Column stays a record
+            //  the author can select, drawn nowhere.)
+            !tableState,
+            timelineTableRows,
+            taskTemplate
+              ? (task, keys, selection) => {
+                  const [selectionCell, textCell] = taskTemplate.children;
+                  return withRowKey(
+                    {
+                      ...taskTemplate,
+                      props: {
+                        ...taskTemplate.props,
+                        id: task.key,
+                        ...(task.color
+                          ? { catalogGanttColor: task.color }
+                          : {}),
+                      },
+                      children: keys.map((key, i) =>
+                        selection[i]
+                          ? selectionCell!
+                          : {
+                              ...textCell!,
+                              rowKey: key,
+                              props: {
+                                ...textCell!.props,
+                                children: key === "task" ? task.title : "",
+                              },
+                            },
+                      ),
+                    },
+                    task.key,
+                  );
+                }
+              : undefined,
+            ganttAxis,
+          )
+        : finished;
+    return {
+      body:
+        projectedBody && dialogProjection
+          ? // (The projection keeps a body that holds no dialog — a Table · EventCalendar · Gantt,
+            //  or the Gantt's add-task trigger's parent, ADR-334.)
+            dialogProjection(
+              graph,
+              node,
+              projectedBody,
+              (value) => lookupDefinition(value.definitionId).name,
+              headerColumnsOf,
+              siteLanguage,
+              ownTableState,
+              tokenMode,
+            )
+          : projectedBody,
+      rowSet,
+      rowsRead,
+    };
+  };
   const resolveOwned = (
     ...args: Parameters<typeof resolveOwnedNode>
   ): ResolvedCatalogNode | undefined => {
@@ -3917,44 +4240,20 @@ export function resolveCatalogNode(
       templateTypeName(definition.templateRootId) === "Table"
         ? tableState(`${instancePath.join("/")}::${node.id}`)
         : undefined;
-    const boundTableState =
-      nodeBinding && rows && !charted && !keyedRows ? ownTableState : undefined;
-    const headerState: CatalogTableState | undefined =
-      boundTableState && viewSortsByVariable(node.binding, lookupEntry)
-        ? { ...boundTableState, sort: undefined }
-        : boundTableState;
-    const stated =
-      !!headerState?.sort?.length ||
-      !!headerState?.search ||
-      !!headerState?.filters ||
-      !!headerState?.grouping?.length ||
-      !!headerState?.pinnedRows;
     // (ADR-326 §4.7 — a Cascader's sample keeps its start keys' rows and their ancestors'.)
     const cascaderKeep =
       nodeBinding && rows && ownedType === "Cascader"
         ? cascaderKeepKeys(node, props, instancePath)
         : undefined;
-    let rowSet =
-      nodeBinding && rows && !charted
-        ? (keyedRows ??
-          (stated
-            ? undefined
-            : rows(
-                nodeBinding,
-                "items",
-                node.id,
-                instancePath,
-                cascaderKeep?.length ? { keepKeys: cascaderKeep } : undefined,
-              )))
-        : undefined;
-    let rowsRead = !stated;
+    let rowSet: readonly CatalogBoundRow[] | undefined;
+    let rowsRead = false;
     if (
       definition.mode === "composite" &&
       definition.templateRootId &&
       (!selection || selection.include(definition.templateRootId, instancePath))
     ) {
       scopeProperties(instancePath, node.definitionId, props);
-      const templateRootId = definition.templateRootId;
+      const templateRootId = definition.templateRootId as TemplateId;
       const project = (shownRows: readonly CatalogBoundRow[] | undefined) =>
         projectTemplate(
           node,
@@ -4034,256 +4333,36 @@ export function resolveCatalogNode(
                   ? { rowSet: ownedRowing.rowSet }
                   : undefined,
         );
-      const tableId = `${instancePath.join("/")}::${node.id}`;
-      // ADR-310 Phase 4: a bound Table repeats its Row template — over the rows sorted and cut
-      // first (`boundTableRows`), then its body counts them (`finishBoundTable`).
-      /** ADR-315 Phase 5 — the grouping the rows were read in (its Columns stand first). */
-      let groupedBy: readonly string[] | undefined;
-      /** ADR-315 Phase 5 증분 5d — the rows were read as a tree (`CatalogRowSlices.tree`). */
-      let nestedNow = false;
-      /**
-       * ADR-315 Phase 5 증분 5e — its Row template holds a detail Row: each data row expands to it
-       * (`catalogDetailRows` — the open rows the Table state's, none on the Builder's Canvas).
-       */
-      const detailNow =
-        templateTypeName(templateRootId) === "Table" && tableHasDetailRow(node);
-      /**
-       * ADR-315 Phase 6 — the Columns whose same values run together (「Merge same values」): read
-       * from the Table as first resolved; its rows are then projected again with their merge.
-       */
-      let mergeKeys: readonly string[] = [];
-      let timelineTableRows: BoundTableRows | undefined;
-      const finishTable = (rowSlices: CatalogRowSlices | undefined) => {
-        if (!rowsRead && nodeBinding && rows) {
-          rowSet = rows(nodeBinding, "items", node.id, instancePath, rowSlices);
-          rowsRead = true;
-        }
-        const detailed =
-          rowSet && detailNow
-            ? catalogDetailRows(
-                rowSet,
-                new Set(headerState?.expandedKeys ?? []),
-                !!tableState,
-              )
-            : rowSet;
-        const shownSet = detailed;
-        const table =
-          shownSet && templateTypeName(templateRootId) === "Table"
-            ? boundTableRows(
-                shownSet,
-                tableBoxHeight(
-                  templateRootId,
-                  visual,
-                  sizing,
-                  "height" in node.visual ||
-                    layers.some(
-                      (layer) => layer.visual && "height" in layer.visual,
-                    ),
-                ),
-                templateRootId,
-                tableId,
-                viewSortsByVariable(node.binding, lookupEntry),
-                rowSlices?.sorts,
-                mergeKeys,
-                props.isStriped === true,
-                headerState?.timeline?.moves,
-                !!ganttParentProps(parent),
-              )
-            : undefined;
-        timelineTableRows = table && ganttAxisRows(table);
-        groupedBy =
-          rowSlices?.groups && rowSet?.[0]?.group
-            ? rowSlices.groups.keys
-            : undefined;
-        nestedNow = !!rowSet?.[0]?.tree;
-        return withRowPinning(
-          withTableGroups(
-            withAuthoredSort(
-              finishBoundTable(project(table?.shown ?? shownSet), table),
-              // (ADR-315 Phase 4 증분 6 — its view's sort, by field key: the header shows it. Not a
-              //  Table its view's variable sorts — the variable's, ADR-284 Decision 5.)
-              nodeBinding &&
-                !table?.sortedByView &&
-                !viewSortsByVariable(node.binding, lookupEntry)
-                ? viewAuthoredSort(node.binding, lookupEntry)
-                : undefined,
-            ),
-            rowSlices?.groups,
-            shownSet,
-          ),
-          // (ADR-315 Phase 5 증분 5g — rows whose request cannot ask for rows by key: a pinned
-          //  row of another page could not be shown — no row menu.)
-          !!groupedBy ||
-            nestedNow ||
-            !!(rowSet as CatalogBoundRows | undefined)?.pinsRefused,
-          shownSet,
-        );
-      };
-      // (Each Column's field, read from the Table's header — the Table without rows; the rows'
-      //  source filters · sorts · groups by them before its window · page cuts them.)
-      // (ADR-315 Phase 5 증분 5d — the Builder's Canvas: the Column a tree's top rows hold their
-      //  expand button in — the first data Column the author shows, `catalogProjectTableColumns`'s
-      //  rule without a Table state.)
-      const outerTreeColumn = canvasTreeColumn;
-      // (ADR-315 Phase 5 증분 5e — a Table with a detail row: each row's first data cell too.)
-      if (detailNow && !tableState) {
-        const bare = project(undefined);
-        canvasTreeColumn = bare
-          ? headerColumnsOf(bare).find(
-              ({ column }) => column.props.defaultHidden !== true,
-            )?.key
-          : undefined;
-      }
-      const firstSlices = stated
-        ? tableRowSlices(headerState!, project(undefined))
-        : undefined;
-      let finished = finishTable(firstSlices);
-      // (ADR-315 Phase 6 — a Table with a merged Column: its rows again, with their merge.)
-      if (finished && templateTypeName(templateRootId) === "Table") {
-        mergeKeys = headerColumnsOf(finished)
-          .filter(({ column }) => column.props.mergeSameValues === true)
-          .map(({ key }) => key);
-        if (mergeKeys.length && rowSet) finished = finishTable(firstSlices);
-      }
-      // (ADR-315 Phase 5 — a Table its author groups (a Column's 「Grouped」) and whose state does
-      //  not say otherwise: its rows are read again, grouped. The Builder's Canvas too (no Table
-      //  state — the author's default, closed groups without a child row: `closedChild`).)
-      // (ADR-315 Phase 5 증분 5c — a Table with a totals row too: its rows are read again with
-      //  the totals — every row the state keeps.)
-      // (ADR-315 Phase 5 증분 5d — a Table whose binding names its rows' child rows: read again as
-      //  a tree (every level searched · sorted, the collapsed rows' child rows not read out) —
-      //  with or without a state. The Builder's Canvas: every row collapsed, without a child row.)
-      const nestedRows =
-        templateTypeName(templateRootId) === "Table" &&
-        !!(rowSet as CatalogBoundRows | undefined)?.nested &&
-        !rowSet?.[0]?.tree &&
-        !rowSet?.[0]?.group;
-      if (
-        nodeBinding &&
-        rows &&
-        !charted &&
-        !keyedRows &&
-        finished &&
-        (nestedRows ||
-          (!stated &&
-            ((headerState?.grouping === undefined &&
-              tableGroupedByAuthor(finished)) ||
-              tableHasTotals(finished))))
-      ) {
-        const bare = project(undefined);
-        const slices = tableRowSlices(headerState ?? {}, bare, nestedRows);
-        if (nestedRows && !tableState && bare)
-          canvasTreeColumn = headerColumnsOf(bare).find(
-            ({ column }) => column.props.defaultHidden !== true,
-          )?.key;
-        if (slices?.groups || slices?.totals || slices?.tree) {
-          rowsRead = false;
-          finished = finishTable(
-            tableState
-              ? slices
-              : {
-                  ...slices,
-                  ...(slices.groups
-                    ? { groups: { ...slices.groups, closedChild: false } }
-                    : {}),
-                  ...(slices.tree
-                    ? { tree: { ...slices.tree, closedChild: false } }
-                    : {}),
-                },
-          );
-        }
-      }
-      canvasTreeColumn = outerTreeColumn;
-      // (ADR-334 — a Gantt's Table reads its axis from the Gantt root.)
-      const ganttAxis = ganttParentProps(parent);
-      const taskTemplate =
-        ganttAxis && !nodeBinding && ownTableState?.ganttTasks?.length
-          ? projectTemplate(node, GANTT_TASK_TEMPLATE, instancePath, [
-              GANTT_TASK_TEMPLATE,
-            ])
-          : undefined;
-      // (ADR-315 Phase 4 — the columns shown and their order: the authored defaults, a Table
-      //  state's over them. The rows above were read by every authored Column — a hidden one is
-      //  searched · sorted · filtered as before, breakdown §4.4.)
-      const bodyType = finished && lookupDefinition(finished.definitionId).name;
-      const projectedBody =
-        finished && bodyType === "Table"
-          ? catalogProjectTableColumns(
-              finished,
-              // (A kept row's place holder has no definition — `keptRowOf`.)
-              (resolved) =>
-                resolved.rowKept
-                  ? ""
-                  : lookupDefinition(resolved.definitionId).name,
-              groupedBy
-                ? { ...ownTableState, grouping: groupedBy, detail: detailNow }
-                : ownTableState?.grouping || nestedNow || detailNow
-                  ? {
-                      ...ownTableState,
-                      grouping: undefined,
-                      nested: nestedNow || detailNow,
-                      detail: detailNow,
-                    }
-                  : ownTableState,
-              // (No Table state to read: the Builder's Canvas — a hidden Column stays a record
-              //  the author can select, drawn nowhere.)
-              !tableState,
-              timelineTableRows,
-              taskTemplate
-                ? (task, keys, selection) => {
-                    const [selectionCell, textCell] = taskTemplate.children;
-                    return withRowKey(
-                      {
-                        ...taskTemplate,
-                        props: {
-                          ...taskTemplate.props,
-                          id: task.key,
-                          ...(task.color
-                            ? { catalogGanttColor: task.color }
-                            : {}),
-                        },
-                        children: keys.map((key, i) =>
-                          selection[i]
-                            ? selectionCell!
-                            : {
-                                ...textCell!,
-                                rowKey: key,
-                                props: {
-                                  ...textCell!.props,
-                                  children: key === "task" ? task.title : "",
-                                },
-                              },
-                        ),
-                      },
-                      task.key,
-                    );
-                  }
-                : undefined,
-              ganttAxis,
-            )
-          : finished;
-      if (projectedBody) {
-        // (The projection keeps a body that holds no dialog — a Table · EventCalendar · Gantt, or
-        //  the Gantt's add-task trigger's parent, ADR-334.)
-        push(
-          children,
-          dialogProjection
-            ? dialogProjection(
-                graph,
-                node,
-                projectedBody,
-                (value) => lookupDefinition(value.definitionId).name,
-                headerColumnsOf,
-                siteLanguage,
-                ownTableState,
-                tokenMode,
-              )
-            : projectedBody,
-        );
-      }
+      const resolved = resolveCompositeBody({
+        node,
+        templateRootId,
+        instancePath,
+        parent,
+        props,
+        visual,
+        sizing,
+        layers,
+        nodeBinding,
+        keyedRows,
+        charted,
+        cascaderKeep,
+        ownTableState,
+        project,
+      });
+      rowSet = resolved.rowSet;
+      rowsRead = resolved.rowsRead;
+      if (resolved.body) push(children, resolved.body);
     }
-    if (!rowsRead && nodeBinding && rows)
-      rowSet = rows(nodeBinding, "items", node.id, instancePath);
+    if (!rowsRead && nodeBinding && rows && !charted)
+      rowSet =
+        keyedRows ??
+        rows(
+          nodeBinding,
+          "items",
+          node.id,
+          instancePath,
+          cascaderKeep?.length ? { keepKeys: cascaderKeep } : undefined,
+        );
     const ownedChildren =
       selection?.ownedChildren?.(node.id, instancePath) ?? node.children;
     // (ADR-326 §4.2 — a Cascader's row template sits in its list box: the rows reach it the way
@@ -4826,8 +4905,17 @@ export function resolveCatalogNode(
         ? template.binding
         : undefined;
     const charted = !!ownBinding && templateTypeName(templateId) === "Chart";
+    // A Table at a project template position (a page layout · a Local component) goes through the
+    // owned Table's pipeline: its rows are read there, after the Table state.
+    const tableRootId =
+      "kind" in template &&
+      ownBinding?.key === undefined &&
+      !rowing?.row &&
+      !rowing?.rowSet
+        ? catalogTableRootOf(template.definitionId)
+        : undefined;
     const ownRows =
-      ownBinding && !charted
+      ownBinding && !charted && !tableRootId
         ? rows!(
             ownBinding.key !== undefined && rowing?.row
               ? {
@@ -5520,13 +5608,15 @@ export function resolveCatalogNode(
         selection.include(definition.templateRootId, nestedPath)
       ) {
         scopeProperties(nestedPath, template.definitionId, props);
-        push(
-          children,
+        const nestedTemplateRootId = definition.templateRootId;
+        const projectNested = (
+          shownRows: readonly CatalogBoundRow[] | undefined,
+        ) =>
           projectTemplate(
             owner,
-            definition.templateRootId,
+            nestedTemplateRootId,
             nestedPath,
-            [definition.templateRootId],
+            [nestedTemplateRootId],
             { ...self, collapsed: true },
             templateBindings(
               template.definitionId,
@@ -5593,19 +5683,40 @@ export function resolveCatalogNode(
               ),
             ),
             nestedScope(nestedPath),
-            nestedOwnRowing ??
-              (row
-                ? {
-                    row,
-                    ...(rowLabel ? { rowLabel } : {}),
-                    ...(rowing?.sampleOwner
-                      ? { sampleOwner: rowing.sampleOwner }
-                      : {}),
-                  }
-                : ownedNestedRows
-                  ? { rowSet }
-                  : undefined),
-          ),
+            shownRows
+              ? { rowSet: shownRows }
+              : (nestedOwnRowing ??
+                  (row
+                    ? {
+                        row,
+                        ...(rowLabel ? { rowLabel } : {}),
+                        ...(rowing?.sampleOwner
+                          ? { sampleOwner: rowing.sampleOwner }
+                          : {}),
+                      }
+                    : ownedNestedRows
+                      ? { rowSet }
+                      : undefined)),
+          );
+        push(
+          children,
+          tableRootId
+            ? resolveCompositeBody({
+                node: template as NodeEntry,
+                templateRootId: tableRootId,
+                instancePath,
+                parent,
+                props,
+                visual,
+                sizing,
+                layers: [...templateLayers, ...patchLayers],
+                nodeBinding: ownBinding,
+                ownTableState: tableState?.(
+                  `${instancePath.join("/")}::${templateId}`,
+                ),
+                project: projectNested,
+              }).body
+            : projectNested(undefined),
         );
       }
     }

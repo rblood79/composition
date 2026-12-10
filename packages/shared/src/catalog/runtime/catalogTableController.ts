@@ -1100,12 +1100,35 @@ export class CatalogTableController {
     this.syncColumnChoosers();
   }
 
-  /** The record of a Table node (the first that draws it — a chooser names the node). */
-  private tableRecordOf(tableNodeId: string): string | undefined {
+  /**
+   * The record of a Table node a chooser record means. A Table in a page layout · a component is a
+   * record per place: the one sharing the most of the chooser's instance path (none given — the
+   * first drawn with its columns, for what every place shares).
+   */
+  private tableRecordOf(
+    tableNodeId: string,
+    near?: string,
+  ): string | undefined {
     const root = this.host.currentRoot;
-    return root
-      ?.recordsOfSource(tableNodeId)
-      .find((id) => root.domInputs.get(id)?.ruleId === "Table");
+    if (!root) return undefined;
+    const tables = root
+      .recordsOfSource(tableNodeId)
+      .filter((id) => root.domInputs.get(id)?.ruleId === "Table");
+    if (tables.length < 2) return tables[0];
+    const path = near ? root.domInputs.get(near)?.instancePath : undefined;
+    const score = (id: string) => {
+      const record = root.domInputs.get(id)!;
+      if (!path)
+        return catalogTableColumnEntries(record.props) !== undefined ? 1 : 0;
+      let shared = 0;
+      while (
+        shared < path.length &&
+        record.instancePath[shared] === path[shared]
+      )
+        shared += 1;
+      return shared;
+    };
+    return tables.reduce((best, id) => (score(id) > score(best) ? id : best));
   }
 
   /** A chooser node's Menu records (under each record that draws the chooser). */
@@ -1128,7 +1151,10 @@ export class CatalogTableController {
    * key · header text, the authored order), the ones shown now (`selectedKeys`) and the one it
    * cannot hide (`disabledKeys` — the last row header shown, the projection's rule).
    */
-  columnChoices(tableNodeId: string):
+  columnChoices(
+    tableNodeId: string,
+    near?: string,
+  ):
     | {
         readonly tableId: string;
         readonly columns: readonly { key: string; label: string }[];
@@ -1136,7 +1162,7 @@ export class CatalogTableController {
         readonly locked: readonly string[];
       }
     | undefined {
-    const tableId = this.tableRecordOf(tableNodeId);
+    const tableId = this.tableRecordOf(tableNodeId, near);
     return tableId ? this.tableColumnChoices(tableId) : undefined;
   }
 
@@ -1173,7 +1199,9 @@ export class CatalogTableController {
     //  looked at here, ADR-287 R1's lookups.)
     if (this.host.echoing || !this.chooserEchoed.has(menuId)) return;
     const tableNode = this.chooserTableOf(menuId);
-    const tableId = tableNode ? this.tableRecordOf(tableNode) : undefined;
+    const tableId = tableNode
+      ? this.tableRecordOf(tableNode, menuId)
+      : undefined;
     if (!tableId) return;
     this.showTableColumns(tableId, keys);
     this.chooserEchoed.set(menuId, "");
@@ -1575,11 +1603,12 @@ export class CatalogTableController {
     this.host.echoing = true;
     try {
       for (const [tableNode, choosers] of this.columnChoosers) {
-        const choices = this.columnChoices(tableNode);
-        if (!choices) continue;
-        const told = JSON.stringify([choices.shown, choices.locked]);
         for (const chooser of choosers)
           for (const menuId of this.chooserMenusOf(chooser)) {
+            // (Each Menu its own Table — a layout's pair is a record per page.)
+            const choices = this.columnChoices(tableNode, menuId);
+            if (!choices) continue;
+            const told = JSON.stringify([choices.shown, choices.locked]);
             if (this.chooserEchoed.get(menuId) === told) continue;
             this.chooserEchoed.set(menuId, told);
             write(menuId, {

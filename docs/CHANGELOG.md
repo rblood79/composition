@@ -7,6 +7,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [레이아웃 · 컴포넌트 안의 표] - 2026-12-10
+
+### Fixed
+
+- 레이아웃이나 로컬 컴포넌트 안에 둔 표에서 열 선택 메뉴가 열 대신 「Menu Item 1」 만 보이던 문제. 열 숨김 · 정렬 같은 표 상태가 일반 페이지의 표처럼 적용된다 (Canvas · Preview).
+
 ## [레이아웃 컴포넌트의 상태 유지] - 2026-12-10
 
 ### Changed

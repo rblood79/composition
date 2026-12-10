@@ -138,10 +138,6 @@
       "kind": "AssertionError: SideNav: 새 Canvas ↔ DOM 비대칭: expected false to be true // Object.is equality"
     },
     {
-      "id": "tests/adr248-g3/adr295PaletteSymmetry.browser.test.ts › ADR-295 palette × size — Canvas ↔ DOM (current) › SideNavPanel",
-      "kind": "AssertionError: SideNavPanel: 새 Canvas ↔ DOM 비대칭: expected false to be true // Object.is equality"
-    },
-    {
       "id": "tests/adr248-g3/adr295PaletteSymmetry.browser.test.ts › ADR-295 palette × size — Canvas ↔ DOM (current) › Skeleton",
       "kind": "AssertionError: Skeleton: 목록의 비대칭이 고쳐졌다 — 알려진 목록에서 뺀다: expected true to be false // Object.is equality"
     },
