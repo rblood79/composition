@@ -1,7 +1,8 @@
 /**
  * ADR-338 Decision 1 — what a data field points at: the one answer every reader of a reference
- * takes. A reference field's stored target (`DataField.reference`) or, for a 「Page」 field, the
- * Pages system collection (it stores none — ADR-337 사용자 결정 4). The ids come in one form: the
+ * takes. A reference field's stored target (`DataField.reference`) or, for a page field (a 「Page」
+ * column · the Pages collection's parent — `isPageField`), the Pages system collection (it stores
+ * none — ADR-337 사용자 결정 4). The ids come in one form: the
  * collection's data id and the key field's id, both without their document prefix (a stored
  * reference holds them with or without it). Reading `field.reference` elsewhere misses the Page
  * fields — `adr338OneReference.static.test.ts`.
@@ -16,6 +17,7 @@ export interface FieldReference {
 }
 
 interface ReferenceFieldLike {
+  readonly id?: string;
   readonly type?: string;
   readonly reference?: {
     readonly collectionId: string;

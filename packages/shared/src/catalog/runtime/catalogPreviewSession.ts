@@ -4,7 +4,9 @@ import {
 } from "./eventCalendarSource";
 import {
   isPagesSystemCollection,
+  PAGES_CELLS_REFUSED,
   PAGES_ROWS_REFUSED,
+  pagesSystemFieldOf,
 } from "../document/pagesSystem";
 import { CatalogPagesOverCapError, catalogCompletePages } from "./wholePages";
 import type { ScheduleRuntimeReader } from "./eventCalendarQuery";
@@ -318,7 +320,9 @@ export type CatalogRowEditStatus =
 
 /** ADR-317 — why a cell of a several-item write was not written (`updateMany`). */
 export type CatalogItemsWriteSkip =
-  "missing" | "keyField" | "unknown" | "computed" | "unread";
+  "missing" | "keyField" | CatalogFieldRefusal;
+/** Why a field is not written (`itemFields`) — `system`: a Pages row's own column (ADR-337 rule 3). */
+type CatalogFieldRefusal = "unread" | "computed" | "unknown" | "system";
 /** ADR-317 — a several-item write's result: the cells written (by item key, field key) and the rest counted. */
 export interface CatalogItemsWrite {
   readonly ok: boolean;
@@ -1502,16 +1506,20 @@ export class CatalogPreviewSession {
     value: Readonly<Record<string, unknown>>,
   ): {
     patch: Record<string, unknown>;
-    refused: Record<string, "unread" | "computed" | "unknown">;
+    refused: Record<string, CatalogFieldRefusal>;
   } {
     const schema = collection.schema ?? [];
     const byKey = new Map(schema.map((field) => [field.key, field]));
+    const pages = !!collection.id && this.isPagesCollection(collection.id);
     const next: Record<string, unknown> = {};
-    const refused: Record<string, "unread" | "computed" | "unknown"> = {};
+    const refused: Record<string, CatalogFieldRefusal> = {};
     for (const [key, field] of Object.entries(value)) {
       const declared = byKey.get(key);
       if (schema.length && !declared) refused[key] = "unknown";
       else if (declared?.formula) refused[key] = "computed";
+      // ADR-337 rule 3 — a Pages row's own columns are the page's: no edit here changes them.
+      else if (pages && declared && pagesSystemFieldOf(declared))
+        refused[key] = "system";
       else next[key] = field;
     }
     if (!schema.length) return { patch: next, refused };
@@ -1540,6 +1548,15 @@ export class CatalogPreviewSession {
     if (!collection)
       return { ok: false, reason: `collection 없음: ${collectionId}` };
     const edit = plan(collection, this.collectionItems(collectionId));
+    // ADR-337 rule 1 — the Pages collection's rows are the pages: an edit adds · removes · moves none
+    // (its cells: `itemFields`).
+    if (
+      this.isPagesCollection(collectionId) &&
+      !("reason" in edit) &&
+      edit.kind !== "update" &&
+      edit.kind !== "updateMany"
+    )
+      return { ok: false, reason: PAGES_ROWS_REFUSED };
     if ("reason" in edit) return { ok: false, reason: edit.reason };
     const seq = (this.editCount += 1);
     const key = this.writeChange(collectionId, edit, seq);
@@ -1800,9 +1817,6 @@ export class CatalogPreviewSession {
     parentKey?: string | null,
     options?: { atomic: boolean; insertParent?: InsertParent },
   ): { ok: boolean; reason?: string; key?: string } {
-    // ADR-337 rule 1 — the Pages collection's rows are the pages: a rule adds · removes · moves none.
-    if (this.isPagesCollection(collectionId))
-      return { ok: false, reason: PAGES_ROWS_REFUSED };
     return this.edit(
       collectionId,
       (collection, items) => {
@@ -1837,9 +1851,6 @@ export class CatalogPreviewSession {
     value: Readonly<Record<string, unknown>>,
     parentKey?: string | null,
   ): { ok: boolean; reason?: string } {
-    // ADR-337 rule 1 — the Pages collection's rows are the pages: a rule adds · removes · moves none.
-    if (this.isPagesCollection(collectionId))
-      return { ok: false, reason: PAGES_ROWS_REFUSED };
     return this.edit(collectionId, (collection, items) => {
       const missing = this.missingParent(collectionId, items, parentKey);
       if (missing) return missing;
@@ -1874,9 +1885,6 @@ export class CatalogPreviewSession {
     to: Exclude<CatalogListPosition, "start">,
     toParentKey?: string | null,
   ): { ok: boolean; reason?: string } {
-    // ADR-337 rule 1 — the Pages collection's rows are the pages: a rule adds · removes · moves none.
-    if (this.isPagesCollection(collectionId))
-      return { ok: false, reason: PAGES_ROWS_REFUSED };
     return this.edit(collectionId, (_collection, items) => {
       const missingParent = this.missingParent(
         collectionId,
@@ -1914,6 +1922,7 @@ export class CatalogPreviewSession {
     fieldId?: string,
   ): { ok: boolean; reason?: string; seq?: number } {
     let unread: string[] = [];
+    let system = false;
     const result = this.edit(collectionId, (collection, items) => {
       const target =
         key ?? (value.id === undefined ? undefined : String(value.id));
@@ -1932,6 +1941,15 @@ export class CatalogPreviewSession {
       for (const field of ITEM_KEY_FIELDS) delete patch[field];
       const valueField = this.treeFieldKeyOf(collectionId, "value");
       if (valueField) delete patch[valueField];
+      // (The key fields name the row — a value carrying them is not an edit of them.)
+      system = Object.keys(refused).some(
+        (name) =>
+          refused[name] === "system" &&
+          name !== valueField &&
+          !(ITEM_KEY_FIELDS as readonly string[]).includes(name),
+      );
+      if (system && !Object.keys(patch).length)
+        return { reason: PAGES_CELLS_REFUSED };
       // (ADR-317 사용자 결정 8 — a value its field's type cannot read is not written: the item keeps
       //  its value and the reason comes back. Nothing left to write = refused.)
       unread = Object.keys(refused).filter(
@@ -1941,9 +1959,12 @@ export class CatalogPreviewSession {
         return { reason: catalogUnreadReason(unread) };
       return { kind: "update", key: target, patch };
     });
-    return result.ok && unread.length
-      ? { ...result, reason: catalogUnreadReason(unread) }
-      : result;
+    const reason = unread.length
+      ? catalogUnreadReason(unread)
+      : system
+        ? PAGES_CELLS_REFUSED
+        : undefined;
+    return result.ok && reason ? { ...result, reason } : result;
   }
   /**
    * ADR-317 Decision 2 — `update` for several items at once (a paste · a fill · a clear): one edit
@@ -2019,9 +2040,6 @@ export class CatalogPreviewSession {
     keys: readonly string[] | "all",
     options: { readonly storeKeys?: boolean } = {},
   ): { ok: boolean; reason?: string } {
-    // ADR-337 rule 1 — the Pages collection's rows are the pages: a rule adds · removes · moves none.
-    if (this.isPagesCollection(collectionId))
-      return { ok: false, reason: PAGES_ROWS_REFUSED };
     return this.edit(collectionId, (_collection, items) => {
       if (keys !== "all") {
         const present = this.keysOf(collectionId, items, options.storeKeys);

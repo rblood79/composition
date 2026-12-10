@@ -6,6 +6,7 @@
  * leaves the list and is counted (「대상 없음」 — never a silent pass); an empty cell stays.
  */
 import {
+  PAGES_PARENT_FIELD_ID,
   PAGES_SYSTEM_COLLECTION_ID,
   PAGES_SYSTEM_KEY_FIELD,
 } from "../catalog/document/pagesSystem";
@@ -27,5 +28,13 @@ export const PAGES_DATA_ID = PAGES_SYSTEM_COLLECTION_ID.slice(
 /** The page values a page field carries beside it (`<key>.<value>`). */
 export const PAGE_FIELD_VALUES = ["name", "route"] as const;
 
-export const isPageField = (field: { readonly type?: string }): boolean =>
-  field.type === PAGE_FIELD_TYPE;
+/**
+ * Whether a field's cells hold a page id: a 「Page」 column, or the Pages collection's own parent —
+ * known by its fixed id (its stored type stays `string`: the entry check compares the stored system
+ * columns as they are, so another type would refuse every document saved before).
+ */
+export const isPageField = (field: {
+  readonly id?: string;
+  readonly type?: string;
+}): boolean =>
+  field.type === PAGE_FIELD_TYPE || field.id === PAGES_PARENT_FIELD_ID;

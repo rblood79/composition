@@ -332,7 +332,8 @@ function pagesRowTemplateProps(
  * ADR-337 사용자 결정 1 — a list first connected to Pages hides the `:param` route pages (a menu
  * cannot open `/posts/:id`): its own view gets `isDynamic = false` — one view condition the author
  * can remove (the Data source's filter). A binding edit on a list already reading Pages keeps its
- * view as written.
+ * view as written. A Breadcrumbs gets none: its rows are the page it stands on and the pages above
+ * (`pagesSystemTrail`) — the condition took a detail page out of its own path.
  */
 function pagesDefaultView(
   reader: CatalogReader,
@@ -354,6 +355,14 @@ function pagesDefaultView(
     );
   });
   if (already) return binding;
+  const trails = owners.every((owner) => {
+    const entry = owner.kind === "node" ? reader.getEntry(owner.id) : undefined;
+    return (
+      entry?.kind === "node" &&
+      definitionTypeName(reader, entry.definitionId) === "Breadcrumbs"
+    );
+  });
+  if (trails) return binding;
   return {
     ...binding,
     view: {

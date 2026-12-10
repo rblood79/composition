@@ -105,7 +105,7 @@ export function FieldValueInput({
   );
   const errorId = `${field.id ?? field.key}-error`;
   // ADR-337 사용자 결정 4 — a 「Page」 cell (and a Pages row's parent — `pageChoices`) picks a page.
-  const picksPage = isPageField(field) || pageChoices !== undefined;
+  const picksPage = isPageField(field);
   const pageOptions = usePageOptions(
     picksPage ? text : undefined,
     pageChoices,

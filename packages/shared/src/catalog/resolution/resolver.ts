@@ -370,7 +370,14 @@ export interface CatalogBoundRow {
  * ADR-284 — a binding as the row source sees it: with its view resolved for the bound node (the
  * composition root's row wrapper — `catalogBindingQuery`).
  */
-export type CatalogRowBinding = DataBindingRef & { query?: CatalogRowQuery };
+export type CatalogRowBinding = DataBindingRef & {
+  query?: CatalogRowQuery;
+  /**
+   * ADR-337 Decision 6 — the rows a Breadcrumbs on Pages shows, by row key in this order: the view
+   * runs on every row, only these become items (never stored — `breadcrumbTrail` writes it).
+   */
+  only?: readonly string[];
+};
 export type CatalogRowSource = ((
   binding: CatalogRowBinding,
   kind?: "items" | "records",

@@ -17,6 +17,11 @@
 //      Canvas · Preview links = the pages' name · route, a row naming a gone page left out and
 //      reported in the Design panel's Data source (「대상 없음」), the grid's page cell shows the
 //      page's name (gone = 「Missing page」), a page rename follows in the step
+//   8. a Pages row's parent is picked from the pages Page Settings offers · 9. a reference column's
+//      target list has no Pages
+//  10. one Breadcrumbs in a shared layout = each page's own path, a detail page (`:id`) included
+//  11. the Pages' parent read as a page reference (「Show a referenced value」) · a rule's edit of a
+//      Pages row's own column refused in the Preview
 //   page errors 0.
 //
 //   BUILDER_URL=http://localhost:5173 node apps/builder/scripts/adr337-g3-live.mjs [out-dir] [--headed]
@@ -899,6 +904,255 @@ try {
     targets,
   );
   await page.screenshot({ path: `${OUT}/8-reference-target.png` });
+  // 10 — Breadcrumbs alone decides its path: one in a shared layout, each page its own chain — a
+  // detail page (`:id`) too, the `:id` page above a page left out; a rule's edit of a Pages row's
+  // own column is refused (Preview).
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  // (The Data panel covers the Design panel and the Preview.)
+  await dataButton.click();
+  await dataPanel.waitFor({ state: "hidden", timeout: 10000 });
+  const trail = await page.evaluate(() => {
+    const h = window.__COMPOSITION_CATALOG__;
+    const { workspace: ws, commands: C } = h;
+    const g = ws.runtime.graph;
+    const home = g.getEntry(g.getEntry(g.projectId).pageIds[0]);
+    const bodyDefinition = g.getEntry(home.children[0]).definitionId;
+    const node = (id, definitionId, children = [], extra = {}) => ({
+      kind: "node",
+      id,
+      definitionId,
+      children,
+      props: {},
+      visual: {},
+      sizing: {},
+      descendantOverrides: [],
+      ...extra,
+    });
+    const L = ws.newId("node");
+    const content = ws.newId("node");
+    ws.execute(
+      C.createLayout({
+        name: "CMS",
+        entries: [
+          node(L, bodyDefinition, [content]),
+          node(content, "lib:definition:type-frame", [], {
+            slot: { name: "content", required: false },
+          }),
+        ],
+        rootId: L,
+        newId: ws.newId,
+      }),
+    );
+    const definitionId = g
+      .getEntry(g.projectId)
+      .definitionIds.find((d) => g.getEntry(d)?.templateRootId === L);
+    // (Placed as the palette places it — connected to Pages in the same step.)
+    const plan = h.palette.catalogPaletteInsertPlan(
+      {
+        graph: g,
+        records: ws.root.domInputs,
+        selection: () => [],
+        itemOfRecord: (i) => ws.itemOfRecord(i),
+        pageContent: () => ({ kind: "node", id: L }),
+        newId: ws.newId,
+      },
+      "Breadcrumbs",
+    );
+    ws.execute(plan.command);
+    const crumbs = plan.id;
+    const ids = {};
+    for (const [key, route, parent] of [
+      ["Blog", "/blog"],
+      ["Article", "/blog/:id", "Blog"],
+      ["Comments", "/blog/:id/comments", "Article"],
+    ]) {
+      const pageId = ws.newId("page");
+      const bodyId = ws.newId("node");
+      ws.execute(
+        C.createPage({
+          page: {
+            kind: "page",
+            id: pageId,
+            route,
+            name: key,
+            children: [bodyId],
+            ...(parent ? { parentId: ids[parent] } : {}),
+          },
+          entries: [node(bodyId, bodyDefinition)],
+        }),
+      );
+      ws.execute(C.applyLayout({ pageId, definitionId, newId: ws.newId }));
+      ids[key] = pageId;
+    }
+    return { crumbs, ids };
+  });
+  await page.waitForTimeout(1200);
+  const layoutCrumbs = await page.evaluate(({ crumbs }) => {
+    const ws = window.__COMPOSITION_CATALOG__.workspace;
+    const text = (id) => {
+      const r = ws.root.canvasInputs.get(id);
+      if (!r) return [];
+      if (r.bindingId === "text") return [String(r.props.children ?? "")];
+      return r.children.flatMap(text);
+    };
+    return ws.root
+      .recordsOfSource(crumbs)
+      .map((id) => text(id).join(" › "))
+      .sort();
+  }, trail);
+  check(
+    "canvas: one layout Breadcrumbs = each page's own path (detail page in, `:id` page above out)",
+    ["Home › Blog", "Home › Blog › Article", "Home › Blog › Comments"].every(
+      (path) => layoutCrumbs.includes(path),
+    ),
+    layoutCrumbs,
+  );
+  const previewCrumbs = {};
+  for (const key of ["Blog", "Article", "Comments"]) {
+    await page.evaluate(
+      (id) => window.__COMPOSITION_CATALOG__.workspace.session.setPage(id),
+      trail.ids[key],
+    );
+    await page.waitForTimeout(1200);
+    previewCrumbs[key] = await frame().evaluate(() =>
+      [...document.querySelectorAll(".react-aria-Breadcrumb")].map((el) =>
+        el.textContent.trim(),
+      ),
+    );
+    await page.screenshot({ path: `${OUT}/9-trail-${key}.png` });
+  }
+  check(
+    "preview: the same paths, page by page",
+    JSON.stringify(previewCrumbs) ===
+      JSON.stringify({
+        Blog: ["Home", "Blog"],
+        Article: ["Home", "Blog", "Article"],
+        Comments: ["Home", "Blog", "Comments"],
+      }),
+    previewCrumbs,
+  );
+  // 11 — the Pages' parent read through (`parentId.name`) and a rule's edit of a Pages row refused.
+  const table = await page.evaluate(() => {
+    const h = window.__COMPOSITION_CATALOG__;
+    const { workspace: ws, commands: C } = h;
+    const g = ws.runtime.graph;
+    const home = g.getEntry(g.getEntry(g.projectId).pageIds[0]);
+    ws.session.setPage(home.id);
+    const place = (type) => {
+      const plan = h.palette.catalogPaletteInsertPlan(
+        {
+          graph: g,
+          records: ws.root.domInputs,
+          selection: () => [],
+          itemOfRecord: (i) => ws.itemOfRecord(i),
+          pageContent: () => ({ kind: "node", id: home.children[0] }),
+          newId: ws.newId,
+        },
+        type,
+      );
+      ws.execute(plan.command);
+      return plan.id;
+    };
+    const list = place("GridList");
+    ws.execute(
+      h.binding.catalogBindingCommand(
+        [{ kind: "node", id: list }],
+        h.binding.catalogBindingRef({
+          source: "dataTable",
+          collectionId: "pages",
+          name: "Pages",
+          fieldMap: { label: "f-pages-name", value: "f-pages-id" },
+        }),
+        ws.newId,
+      ),
+    );
+    const button = place("Button");
+    const blog = g
+      .getEntry(g.projectId)
+      .pageIds.find((id) => g.getEntry(id).name === "Blog");
+    const rule = ws.newId("interaction");
+    ws.execute(
+      C.setNodeInteractions({
+        ownerId: button,
+        entries: [
+          {
+            kind: "interaction",
+            id: rule,
+            ownerId: button,
+            trigger: "onPress",
+            actions: [
+              {
+                opcode: "update",
+                collectionId: "data:collection:pages",
+                key: blog,
+                field: "data:field:f-pages-name",
+                value: "Hacked",
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    ws.selectRecords([ws.root.recordsOfSource(list)[0]]);
+    return { list, button };
+  });
+  await page.waitForTimeout(1200);
+  const design = railButton(page, "properties");
+  if ((await design.getAttribute("aria-pressed")) !== "true") {
+    await design.click();
+    await page.waitForTimeout(900);
+  }
+  const designPanel = page.locator('.panel-wrapper[data-panel="properties"]');
+  const referenced = designPanel
+    .getByRole("button", { name: "Show a referenced value" })
+    .first();
+  await referenced.scrollIntoViewIfNeeded();
+  await referenced.click();
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${OUT}/10-parent-reference.png` });
+  await designPanel
+    .getByRole("button", { name: "Create", exact: true })
+    .last()
+    .click();
+  await page.waitForTimeout(1500);
+  const pageRows = () =>
+    frame().evaluate(
+      (id) =>
+        [
+          ...(document
+            .querySelector(`[data-catalog-id$="::${id}"]`)
+            ?.querySelectorAll('[role="row"]') ?? []),
+        ].map((el) => el.textContent.replace(/\s+/g, " ").trim()),
+      table.list,
+    );
+  const parentRows = await pageRows();
+  check(
+    "pages parent as a reference: Design offers it · the Preview rows show the parent page's name",
+    parentRows.some((row) => /Handbook.*Docs again/.test(row)) &&
+      parentRows.some((row) => /Docs again.*Home/.test(row)),
+    parentRows,
+  );
+  const warnings = [];
+  page.on("console", (m) => {
+    if (/Pages 의/.test(m.text())) warnings.push(m.text().slice(0, 160));
+  });
+  await page
+    .frameLocator("iframe#previewFrame")
+    .locator(`[data-catalog-id$="::${table.button}"]`)
+    .first()
+    // (By key: the floating panels cover the Preview's button.)
+    .press("Enter");
+  await page.waitForTimeout(800);
+  const afterRule = await pageRows();
+  check(
+    "preview: a rule's 「Update item」 on a Pages row is refused and reported, the list stays",
+    JSON.stringify(afterRule) === JSON.stringify(parentRows) &&
+      afterRule.length > 0 &&
+      warnings.length > 0,
+    { afterRule, warnings },
+  );
+  await page.screenshot({ path: `${OUT}/11-rule-refused.png` });
 } finally {
   check("page errors 0", errors.length === 0, errors.slice(0, 5));
   writeFileSync(

@@ -7,6 +7,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [Breadcrumbs 위치 표시 · Pages 표 보완] - 2026-12-10
+
+### Added
+
+- **부모 페이지의 이름 · 경로를 바로 읽는다**: Pages 에 연결한 목록 · 표 · 필터에서 `parentId › name` · `parentId › route` 를 고를 수 있다. 저장된 열은 그대로이고 읽을 때만 페이지 참조로 본다.
+
+### Fixed
+
+- 상세 페이지 (`/blog/:id`) 의 Breadcrumbs 에 현재 페이지가 빠지던 문제 — 이제 「Home › Blog › Article」 까지 나온다. 현재 페이지보다 위에 있는 `:id` 페이지는 열 주소를 정할 수 없어 전처럼 나오지 않는다. 이 수정 전에 놓은 Breadcrumbs 는 Data source 의 필터 `isDynamic = false` 를 지우면 같은 결과가 된다.
+- 페이지가 100 개를 넘으면 그 뒤 페이지가 Breadcrumbs 에서 빠지던 문제.
+- Preview · Publish 의 규칙 · 표 편집이 Pages 행의 이름 · 경로 · 부모 같은 시스템 열을 바꾸던 문제 — 거절하고 이유를 알린다. 사용자가 더한 열은 전처럼 고칠 수 있다.
+
+### Performance
+
+- Breadcrumbs 가 페이지마다 전체 페이지의 항목을 만들지 않고 자기 경로의 항목만 만든다 — 100 페이지에 하나씩 있을 때 페이지 편집 한 번의 읽기 5.2 ~ 6.2 → 1.6 ~ 1.9 ms.
+
+- 위치: `catalog/runtime/compositionRoot.ts` `breadcrumbTrail` · `catalog/runtime/dataBinding.ts` · `catalog/document/pagesSystem.ts` · `catalog/runtime/catalogPreviewSession.ts` · `collections/pageField.ts` · `catalogRuntime/dataBindingCommand.ts`
+
+### Tests
+
+- 단위 `adr337PagesNavigation` · `adr337PagesPreview` · `adr337PagesSystem`, live `apps/builder/scripts/adr337-g3-live.mjs` 38/38.
+
 ## [ADR-338 — 참조 열을 따라 읽기] - 2026-12-10
 
 ### Added

@@ -187,6 +187,18 @@ export function pagesSystemRows(
   return rows;
 }
 
+const rowIndex = new WeakMap<readonly Row[], ReadonlyMap<string, Row>>();
+/** The projected rows by page id (one index per rows — every Breadcrumbs of a step reads it). */
+function rowsById(rows: readonly Row[]): ReadonlyMap<string, Row> {
+  let index = rowIndex.get(rows);
+  if (!index)
+    rowIndex.set(
+      rows,
+      (index = new Map(rows.map((row) => [row.id as string, row]))),
+    );
+  return index;
+}
+
 /**
  * Decision 6 — the page a node stands on: its owner chain up to a page; inside an origin (a page
  * layout's template, a component's), the outermost instance on its path leads on (the page its
@@ -217,20 +229,30 @@ export function pagesSystemNodePage(
   return undefined;
 }
 
-/** Decision 6 — a Breadcrumbs' rows: the page's ancestor chain from Home (its `ancestors`). */
+/**
+ * Decision 6 — a Breadcrumbs' rows: the page's ancestor chain from Home (its `ancestors`). The page
+ * itself is always there, a `:param` page too (the detail page of a CMS); a `:param` page above it
+ * is not — its link has no value to open (사용자 결정 1).
+ */
 export function pagesSystemTrail(
   reader: Reader,
   pageId: string,
 ): readonly string[] | undefined {
   const entry = reader.getEntry(PAGES_SYSTEM_COLLECTION_ID);
   if (!isPagesSystemCollection(entry)) return undefined;
-  const row = pagesSystemRows(reader, entry).find((item) => item.id === pageId);
-  return row ? (row.ancestors as readonly string[]) : undefined;
+  const rows = rowsById(pagesSystemRows(reader, entry));
+  return (rows.get(pageId)?.ancestors as readonly string[] | undefined)?.filter(
+    (id) => id === pageId || !rows.get(id)?.isDynamic,
+  );
 }
 
 /** Rule 1 — a Preview · Publish rule's row edit of Pages is reported (never silent). */
 export const PAGES_ROWS_REFUSED =
   "Pages 의 행은 페이지가 정한다 (추가 · 삭제 · 이동 불가)";
+
+/** Rule 3 — a Preview · Publish edit of a Pages row's own column is reported (never silent). */
+export const PAGES_CELLS_REFUSED =
+  "Pages 의 시스템 열은 페이지가 정한다 (이름 · 경로 · 부모는 Builder 의 페이지 편집에서)";
 
 /** A refusal of the single-source rules (Decision 3): the code and where. */
 export interface PagesSystemRefusal {

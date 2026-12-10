@@ -30,11 +30,7 @@ import {
   type OverlayPlacement,
 } from "./overlayLayout";
 import { catalogSheetPartLayout, catalogSheetViewport } from "./sheetLayout";
-import {
-  catalogCollectionId,
-  catalogRowListMeta,
-  dataCollectionIdOf,
-} from "./dataBinding";
+import { catalogCollectionId, dataCollectionIdOf } from "./dataBinding";
 import {
   PAGES_SYSTEM_COLLECTION_ID,
   pagesSystemNodePage,
@@ -3017,16 +3013,7 @@ export class CatalogCompositionRoot {
     const pageId = pagesSystemNodePage(graph, ownerId!, instancePath);
     const trail = pageId ? pagesSystemTrail(graph, pageId) : undefined;
     const { parentId: _tree, ...fieldMap } = binding.fieldMap;
-    const result = read({ ...binding, fieldMap });
-    if (!result || !trail) return result;
-    const byKey = new Map(result.map((row) => [row.key, row]));
-    const chain = trail.flatMap((id) => {
-      const row = byKey.get(id);
-      return row ? [row] : [];
-    });
-    return Object.assign(chain, catalogRowListMeta(result), {
-      total: chain.length,
-    }) as typeof result;
+    return read({ ...binding, fieldMap, ...(trail ? { only: trail } : {}) });
   }
   private dataReaderRoots(ids: readonly string[]): Set<NodeId> {
     const roots = new Set<NodeId>();

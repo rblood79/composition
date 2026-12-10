@@ -13,6 +13,8 @@ import {
 } from "../../document/pagesSystem";
 import { setDataEntries } from "../data";
 import { createPage, removePage, reorderPages, updatePage } from "../project";
+import { catalogRuntimeData } from "../../runtime/catalogData";
+import { catalogBoundRows } from "../../runtime/dataBinding";
 import { graphOf, PAGE, run, snapshot, text, undo } from "./fixture";
 
 /**
@@ -59,6 +61,63 @@ const system = (graph: ReturnType<typeof site>) =>
   graph.getEntry(PAGES_SYSTEM_COLLECTION_ID) as CollectionEntry;
 
 describe("ADR-337 Pages system collection", () => {
+  it("부모 열은 읽을 때 페이지 참조: 목록 행에 `parentId.name` · `parentId.route`, 맨 위 페이지는 남고 비어 있음 · 보기가 부모 이름으로 거름 · 저장된 열 타입은 그대로", () => {
+    const graph = site();
+    const { collections } = catalogRuntimeData(graph);
+    const binding = {
+      collectionId: PAGES_SYSTEM_COLLECTION_ID,
+      fieldMap: {
+        label: "data:field:f-pages-name",
+        value: "data:field:f-pages-id",
+      },
+    } as never as Parameters<typeof catalogBoundRows>[0];
+    const read = (ref = binding) =>
+      catalogBoundRows(ref, collections as never)!;
+    const rows = read();
+    expect(
+      rows.map((row) => [
+        row.key,
+        row.values.parentId,
+        row.values["parentId.name"],
+        row.values["parentId.route"],
+      ]),
+    ).toEqual([
+      [PAGE, "", undefined, undefined],
+      [DOCS, "", undefined, undefined],
+      [GUIDE, DOCS, "/docs", "/docs"],
+      [POST, "", undefined, undefined],
+    ]);
+    expect(rows.missingPages).toBeUndefined();
+    const byParent = read({
+      ...binding,
+      query: {
+        values: {},
+        queries: [
+          {
+            where: {
+              id: "w",
+              op: "and",
+              items: [
+                {
+                  id: "c",
+                  fields: [
+                    ["data:field:f-pages-parentId", "data:field:f-pages-name"],
+                  ],
+                  op: "equals",
+                  value: "/docs",
+                },
+              ],
+            },
+          },
+        ],
+      },
+    } as never);
+    expect(byParent.map((row) => row.key)).toEqual([GUIDE]);
+    expect(
+      system(graph).schema.find((field) => field.key === "parentId")?.type,
+    ).toBe("string");
+  });
+
   it("행 = 라우트 페이지 (pageIds 순서) · 시스템 열은 페이지에서 · 사용자 열은 페이지 id 로 합침", () => {
     const graph = site();
     const rows = pagesSystemRows(graph, system(graph));

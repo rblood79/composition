@@ -1,15 +1,18 @@
 import { act } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type {
+  CollectionEntry,
   EntryId,
   NodeId,
   ProjectEntry,
 } from "../../../../../../packages/shared/src/catalog/document/types";
 import {
   createPage,
+  setDataEntries,
   updatePage,
 } from "../../../../../../packages/shared/src/catalog/commands";
 import {
+  PAGES_CELLS_REFUSED,
   PAGES_ROWS_REFUSED,
   PAGES_SYSTEM_COLLECTION_ID,
 } from "../../../../../../packages/shared/src/catalog/document/pagesSystem";
@@ -77,6 +80,48 @@ describe("ADR-337 Pages in the Preview session", () => {
     expect(results).toEqual(
       Array(4).fill({ ok: false, reason: PAGES_ROWS_REFUSED }),
     );
+    h.flush();
+    expect(options()).toEqual([homeName, "Company"]);
+
+    // Rule 3 — a system column is the page's (the list would point at a route no page has).
+    const refused = { ok: false, reason: PAGES_CELLS_REFUSED };
+    act(() => {
+      expect(
+        h.session.update("pages", about, { name: "x", route: "/x" }),
+      ).toEqual(refused);
+      expect(
+        h.session.updateMany("pages", [{ key: about, fields: { name: "x" } }]),
+      ).toEqual({ ok: true, written: [], skipped: { system: 1 } });
+    });
+    h.flush();
+    expect(options()).toEqual([homeName, "Company"]);
+
+    // A user's own column of the Pages is edited as any collection's.
+    const pages = h.workspace.runtime.graph.getEntry(
+      PAGES_SYSTEM_COLLECTION_ID,
+    ) as CollectionEntry;
+    h.workspace.execute(
+      setDataEntries({
+        puts: [
+          {
+            ...pages,
+            schema: [
+              ...pages.schema,
+              { id: "f-menu", key: "menu", type: "string" },
+            ],
+          },
+        ],
+      }),
+    );
+    h.flush();
+    act(() => {
+      expect(
+        h.session.update("pages", about, { id: about, menu: "Us" }),
+      ).toMatchObject({ ok: true });
+    });
+    expect(
+      h.session.update("pages", about, { name: "x", menu: "We" }),
+    ).toMatchObject({ ok: true, reason: PAGES_CELLS_REFUSED });
     h.flush();
     expect(options()).toEqual([homeName, "Company"]);
   });

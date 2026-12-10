@@ -120,7 +120,10 @@ import {
 import { notifyKnownRefusal } from "../../../catalogRuntime/operationNotice";
 
 import { useDataStore } from "../../../stores/data";
-import { PAGES_DATA_ID } from "../../../../../../../packages/shared/src/collections/pageField";
+import {
+  isPageField,
+  PAGES_DATA_ID,
+} from "../../../../../../../packages/shared/src/collections/pageField";
 
 import { globalToast } from "../../../stores/toast";
 
@@ -177,7 +180,6 @@ import {
   SELECT_COLUMN_WIDTH,
   cellId,
   coordOf,
-  isPageCellField,
   isReadonlyField,
   isSystemField,
   pageNameOf,
@@ -557,7 +559,7 @@ export function DataGrid({ table, virtualized = true }: DataGridProps) {
         return;
       // (ADR-337 사용자 결정 4 — a page is picked from the pages, not typed: the row's form. A Pages
       //  row's parent too.)
-      if (isPageCellField(field)) {
+      if (isPageField(field)) {
         openUpdateForm(coord.rowIndex);
         return;
       }
@@ -1952,7 +1954,7 @@ const DataGridCell = memo(function DataGridCell({
           }
           title={formulaError ? hint("gridFormulaCellError") : undefined}
         >
-          {isPageCellField(field) && text !== "" ? (
+          {isPageField(field) && text !== "" ? (
             <PageCellLabel id={text} missing={hint("pageMissing")} />
           ) : field.reference && text !== "" ? (
             <ReferenceCellLabel

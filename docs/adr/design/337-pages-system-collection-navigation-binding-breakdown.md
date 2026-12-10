@@ -171,3 +171,12 @@ Builder 의 행 진입 (붙여넣기 · 파일 · 가져오기 · 격자 입력 
 - (닫힘 2026-12-10) 판독 Round 5 LOW — Design 패널 「대상 없음」 수가 API 표에서도 mock 행을 셈 → 목록이 읽는 행 (`resolveCollectionSnapshot`) 에서 센다. 시험 `CollectionBinding.test` 「ADR-337」 · 원복 RED 확인.
 - 본문 이동: `completed/` 에 새 본문을 만들고 링크 검증 · README 완료 표 · 열림 5 · 완료 354 반영. 옛 경로 (`docs/adr/337-…md`) 삭제는 사용자 확인 뒤.
 - 메뉴 항목 글자 = 페이지 이름이다 (`{#<열>.name}`). 메뉴만의 이름은 사용자 열 + 템플릿 편집 또는 계산 열 (Decision 4) 로.
+
+### 후속 (2026-12-10) — 건너뛴 항목 재확인
+
+- 전제 정정 (사용자): Breadcrumbs 는 대부분의 페이지에 위치 정보로 들어간다. 「모든 페이지에 하나씩」 이 보통 입력이다.
+- 사용자 결정 1 의 기본 보기 (`isDynamic = false`) 는 Breadcrumbs 에 붙이지 않는다 — 상세 페이지가 자기 경로에서 빠졌다. `pagesSystemTrail` 이 정한다: 현재 페이지는 늘 있고, 위의 `:param` 페이지는 뺀다.
+- 읽기: `breadcrumbTrail` 이 행 key 목록 (`CatalogRowBinding.only`) 을 넘기고 `catalogBoundRows` 가 보기 뒤 · 항목 앞에서 그 행만 남긴다 (보기 memo 는 한 번 · 100 행 창에 잘리지 않음). 측정 (dev · headless · 페이지마다 Breadcrumbs 1, 편집 20 회 × 3 쌍): 편집당 25 페이지 약 0.6 → 0.4 ms · 100 페이지 5.2 ~ 6.2 → 1.6 ~ 1.9 ms · 300 페이지 10 ~ 11 ms (전 값 없음). 남은 것 = Breadcrumbs 마다 페이지 목록이 그대로인지 확인하는 비용 (페이지 수에 비례).
+- 규칙 1 · 3 의 세션 거절을 한 곳으로: 행 추가 · 삽입 · 이동 · 삭제는 `edit()`, 시스템 열 쓰기는 `itemFields` (`system`). `update` · `updateMany` 는 거절이 없어 이름 · 경로가 바뀌었다.
+- `parentId` 는 저장 타입 `string` 그대로 (entry 검증이 열을 그대로 대조한다) 이고 `isPageField` 가 고정 id 로 페이지 참조로 읽는다.
+- 확인: 수정 전 코드에서 탐침 시험으로 두 결함 (세션 수정 성공 · 상세 페이지 누락) 재현, 수정 뒤 단위 · live 38/38 (공용 레이아웃의 Breadcrumbs 하나 · 상세 페이지 · 부모 이름 · 규칙 거절). 원복 변이 시험은 실행하지 않았다 (권한 거절).

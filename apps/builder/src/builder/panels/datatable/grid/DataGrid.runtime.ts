@@ -27,13 +27,9 @@ import type {
 } from "../../../../types/builder/data.types";
 
 import { ACTION_ICONS } from "../../../config/actionIcons";
-import {
-  PAGES_PARENT_FIELD_ID,
-  pagesSystemFieldOf,
-} from "../../../../../../../packages/shared/src/catalog/document/pagesSystem";
+import { pagesSystemFieldOf } from "../../../../../../../packages/shared/src/catalog/document/pagesSystem";
 import { resolveCollectionSnapshot } from "../../../../../../../packages/shared/src/collections/collectionSnapshot";
 import { fieldReferenceOf } from "../../../../../../../packages/shared/src/collections/fieldReference";
-import { isPageField } from "../../../../../../../packages/shared/src/collections/pageField";
 
 import { type CellEditorKind } from "./cellValue";
 
@@ -89,14 +85,6 @@ export function isReadonlyField(field: DataField): boolean {
 /** ADR-337 — a Pages system column: its name · type are fixed and it is not deleted. */
 export function isSystemField(table: DataTable, field: DataField): boolean {
   return table.system === "pages" && pagesSystemFieldOf(field) !== undefined;
-}
-
-/**
- * ADR-337 사용자 결정 4 — a cell that holds a page id: a 「Page」 column, or the Pages system
- * collection's parent. It shows the page's name and is picked in the row form, never typed.
- */
-export function isPageCellField(field: DataField): boolean {
-  return isPageField(field) || field.id === PAGES_PARENT_FIELD_ID;
 }
 
 /** A page id → its name, per Pages rows array (every page cell of a grid reads one index). */

@@ -11,6 +11,7 @@ import type {
 import {
   createPage,
   insertNodes,
+  updatePage,
 } from "../../../../../../packages/shared/src/catalog/commands";
 import { PAGES_SYSTEM_COLLECTION_ID } from "../../../../../../packages/shared/src/catalog/document/pagesSystem";
 import { CATALOG_DB_NAME } from "../../../../../../packages/shared/src/catalog/runtime/storage";
@@ -216,6 +217,124 @@ describe("ADR-337 Pages navigation", () => {
       "  Link href=/ text=Home",
       "  Link href=/about text=About",
     ]);
+  });
+
+  it("Breadcrumbs 자동 처리: 상세 페이지 (`:id`) 도 자기 자리까지 · 위의 `:id` 페이지는 뺌 · 100 페이지 뒤에서도 조상 행만 만든다", async () => {
+    const library = await buildCodeCatalogLibrary();
+    const document = newCatalogProjectDocument({
+      projectId: "project:project:trail" as EntryId<"project">,
+      name: "p",
+    });
+    const storage = new CatalogStorage(new IDBFactory(), CATALOG_DB_NAME);
+    await storage.create(document, library);
+    const graph = new CatalogGraph(document, library);
+    const made: number[] = [];
+    const ws = new CatalogWorkspace(graph, storage, {
+      engine: await nodeLayoutEngine(),
+      viewport: { width: 1200, height: 800 },
+      autosaveSchedule: () => {},
+      root: {
+        rows: (b, k) => {
+          const rows = catalogBoundRows(b, catalogCollectionTables(graph), k);
+          made.push(rows?.length ?? -1);
+          return rows;
+        },
+        state: { projectVariables: () => catalogProjectVariableDefs(graph) },
+      },
+    });
+    useDataStore.getState().reset();
+    bindCatalogDataStore(ws);
+    const homeBody = graph.getEntry("project:node:home-body") as NodeEntry;
+    const addPage = (key: string, route: string, parent?: string) =>
+      ws.execute(
+        createPage({
+          page: {
+            kind: "page",
+            id: `project:page:${key}` as EntryId<"page">,
+            route,
+            name: key,
+            children: [`project:node:${key}-body` as NodeId],
+            ...(parent
+              ? { parentId: `project:page:${parent}` as EntryId<"page"> }
+              : {}),
+          },
+          entries: [
+            {
+              ...homeBody,
+              id: `project:node:${key}-body` as NodeId,
+              children: [],
+              descendantOverrides: [],
+            },
+          ],
+        }),
+      );
+    for (let n = 1; n <= 100; n++) addPage(`p${n}`, `/p${n}`);
+    addPage("Blog", "/blog");
+    addPage("Post", "/blog/:id", "Blog");
+    addPage("Comments", "/blog/:id/comments", "Post");
+    addPage("About", "/about", "Blog");
+    for (const key of ["Post", "Comments", "About"]) {
+      const id = `project:node:${key}-crumbs` as NodeId;
+      ws.execute(
+        insertNodes({
+          parent: { kind: "node", id: `project:node:${key}-body` as NodeId },
+          entries: [
+            {
+              kind: "node",
+              id,
+              definitionId: "lib:definition:origin-component-breadcrumbs",
+              children: [],
+              props: {},
+              visual: {},
+              sizing: {},
+              descendantOverrides: [],
+            } as unknown as NodeEntry,
+          ],
+          rootIds: [id],
+          newId: ws.newId,
+        }),
+      );
+      ws.execute(
+        catalogBindingCommand(
+          [{ kind: "node", id }],
+          {
+            collectionId: PAGES_SYSTEM_COLLECTION_ID,
+            fieldMap: {
+              label: "data:field:f-pages-name",
+              value: "data:field:f-pages-id",
+            },
+          } as never,
+          ws.newId,
+        ),
+      );
+      expect((graph.getEntry(id) as NodeEntry).binding?.view).toBeUndefined();
+    }
+    const crumbs = (key: string) => {
+      const texts: string[] = [];
+      const walk = (id: string) => {
+        const r = ws.root.canvasInputs.get(id);
+        if (!r) return;
+        if (r.bindingId === "text") texts.push(String(r.props.children ?? ""));
+        r.children.forEach(walk);
+      };
+      walk(ws.root.recordsOfSource(`project:node:${key}-crumbs`)[0]!);
+      return texts;
+    };
+    expect(crumbs("Post")).toEqual(["Home", "Blog", "Post"]);
+    expect(crumbs("Comments")).toEqual(["Home", "Blog", "Comments"]);
+    expect(crumbs("About")).toEqual(["Home", "Blog", "About"]);
+
+    // A page edit reads each Breadcrumbs again: its own chain, not a row per page.
+    made.length = 0;
+    ws.execute(
+      updatePage({
+        id: "project:page:Blog" as EntryId<"page">,
+        fields: { name: "News" },
+      }),
+    );
+    expect(crumbs("Post")).toEqual(["Home", "News", "Post"]);
+    expect(made.length).toBeGreaterThanOrEqual(3);
+    expect(Math.max(...made)).toBe(3);
   });
 
   it("사용자 결정 3: 팔레트로 놓은 Breadcrumbs · SideNav 는 Pages 에 연결된 채 (한 step) · SideNavPanel 의 SideNav 도 (Content slot)", async () => {

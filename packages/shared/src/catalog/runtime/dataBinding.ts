@@ -475,6 +475,18 @@ export function catalogBoundRows(
     );
   }
   if (view && ref.query?.sort) view = { ...view, sort: ref.query.sort };
+  if (ref.only) {
+    // (After the view — its memo is one run for every reader — and before the items: a Breadcrumbs
+    //  makes its few items, not one per page, and no window cuts its page off.)
+    const keyOf = collectionRowKeyOf(table);
+    const rows = rowsOfKeys(
+      readDataBindingRows(dataBinding, collections),
+      ref.only,
+      table.keyField,
+      keyOf,
+    );
+    collections = resultRows(rows);
+  }
   const sort = slices?.sorts;
   const { sorts: _sorts, ...unsorted } = slices ?? {};
   let shown = boundRowsOf(
@@ -562,6 +574,35 @@ export function catalogBoundRows(
   if (shown && missing.targets)
     Object.assign(shown, { missingTargets: missing.targets });
   return shown && view ? Object.assign(shown, { view }) : shown;
+}
+
+/** Rows by their own key, per rows array and key field (every Breadcrumbs of a step reads one index). */
+const rowIndexes = new WeakMap<
+  readonly unknown[],
+  { keyField: string | undefined; index: ReadonlyMap<string, unknown> }
+>();
+/** The rows of these keys, in the keys' order (a key with no row is left out). */
+function rowsOfKeys(
+  rows: readonly unknown[],
+  keys: readonly string[],
+  keyField: string | undefined,
+  keyOf: ReturnType<typeof collectionRowKeyOf>,
+): unknown[] {
+  let held = rowIndexes.get(rows);
+  if (!held || held.keyField !== keyField) {
+    const index = new Map<string, unknown>();
+    for (const row of rows) {
+      const key =
+        row !== null && typeof row === "object"
+          ? keyOf(row as Record<string, unknown>)
+          : undefined;
+      if (key !== undefined && !index.has(String(key)))
+        index.set(String(key), row);
+    }
+    rowIndexes.set(rows, (held = { keyField, index }));
+  }
+  const { index } = held;
+  return keys.flatMap((key) => (index.has(key) ? [index.get(key)] : []));
 }
 
 /**
