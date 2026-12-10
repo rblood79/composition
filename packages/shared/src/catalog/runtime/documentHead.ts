@@ -9,7 +9,7 @@
 import { useLocale } from "@react-aria/i18n";
 import { useEffect, useState } from "react";
 import { resolveAssetUrl, subscribeAssetUrls } from "../../utils/assetRef";
-import type { EntryId } from "../document/types";
+import type { EntryId, PageEntry } from "../document/types";
 import { siteHead, type CatalogPageHead } from "./siteMeta";
 import { observeSpectrumLocaleFonts } from "./spectrumLocaleFonts";
 
@@ -30,6 +30,8 @@ export interface CatalogDocumentHeadSession {
     getEntry(id: string): unknown;
   };
   readonly pageId?: EntryId<"page">;
+  /** ADR-339 — the title of the item the shown detail page gives. */
+  pageItemTitle?(): string | undefined;
   getVersion(): number;
   subscribe(listener: () => void): () => void;
 }
@@ -297,7 +299,12 @@ export function useCatalogDocumentHead(
     const apply = () => {
       const graph = session?.graph;
       const pageId = session?.pageId;
-      const head = graph && pageId ? siteHead(graph, pageId) : undefined;
+      let head = graph && pageId ? siteHead(graph, pageId) : undefined;
+      // ADR-339 사용자 결정 4 — the page's own Title, else the item's, else the site's.
+      if (head && !(graph!.getEntry(pageId!) as PageEntry).meta?.title) {
+        const title = session?.pageItemTitle?.();
+        if (title) head = { ...head, title };
+      }
       applyCatalogDocumentHead(document, head, fallback, resolveAssetUrl);
       manifest?.write(head, resolveAssetUrl);
     };

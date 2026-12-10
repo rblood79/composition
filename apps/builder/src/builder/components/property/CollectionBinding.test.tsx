@@ -42,7 +42,12 @@ vi.mock("../../catalogRuntime/react.runtime", async () => {
   >("../../catalogRuntime/react.runtime");
   return {
     ...actual,
-    useOptionalCatalogWorkspace: () => ({ root: { domInputs: ruleOf } }),
+    useOptionalCatalogWorkspace: () => ({
+      root: { domInputs: ruleOf },
+      // (ADR-339 — a Form reads its page's params: no page here, so no choice.)
+      runtime: { subscribeSteps: () => () => {} },
+      positionOfRecord: () => undefined,
+    }),
   };
 });
 // collection 목록 hook mock — 단위 렌더용 (실제 hook 계약: DataTable[] 반환)

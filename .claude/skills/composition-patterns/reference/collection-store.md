@@ -76,3 +76,7 @@
 - **충돌 · 빈 대상**: 대상 행이 없으면 참조 열은 행을 두고 빈 값 (`missingTargets`), 「Page」 는 행을 뺀다 (`missingPages`). 대상 collection 이 아직 오지 않았으면 셀도 셈도 없다. 세션은 그려진 목록이 참조하는 API collection 을 끝 쪽까지 불러온다 (`referenceReads` — 그 collection 의 보기 요청과 따로, 보기 없는 조회 하나).
 - **파생 필드는 `id` 가 없다**: 셀의 필드는 `key` · `type` (Table 은 `path`) 만 갖는다 — 합성 id 는 원본의 임의 id 와 겹치고, 대상 필드를 전역 id 색인에 단독 등록하면 같은 id 를 가진 다른 collection 의 `{#<id>}` 가 바뀐다 (`registerFieldPath` 는 두 단계 Map).
 - **행 사본의 원본 연결은 비공개 필드** (`formula/compute.ts` `computedCopyOf`): 행마다 전역 `WeakMap` 에 넣으면 10,000 행 읽기의 p95 가 GC 로 25 ~ 30 ms 가 된다 (2026-12-10 실측 → 7 ~ 9 ms).
+
+## 상세 페이지의 항목 제목 (ADR-339)
+
+어느 표 · 필드인지는 `catalogPageRecordOf` (`catalog/document/pageRecord.ts`) 하나가 답한다 — `PageEntry.record` 직접 읽기 금지 (`adr339OneJudge.static`). 제목 · 주소는 Breadcrumbs 의 행 사본 (`CatalogRowBinding.cells`) 에만 쓰고, 누가 어느 표를 읽는지는 `catalog/runtime/breadcrumbPageItems.ts` 가 기억한다.

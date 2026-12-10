@@ -19,6 +19,7 @@ import type {
 import type { CatalogCommand } from "./compose";
 import { CommandDraft, fail } from "./context";
 import { isPagesSystemCollection } from "../document/pagesSystem";
+import { catalogPageRecordsFollow } from "./pageRecords";
 
 type DataEntryId = DataEntry["id"];
 const LIST_KEY = {
@@ -160,6 +161,13 @@ export const setDataEntries =
       else delete next[key];
     }
     if (listsChanged) draft.write(next);
+    // ADR-339 — the pages declaring an edited or removed collection follow in the same step.
+    for (const id of [
+      ...(input.removeIds ?? []),
+      ...(input.puts ?? []).map((entry) => entry.id),
+    ])
+      if (kindOf(id) === "collection")
+        catalogPageRecordsFollow(draft, id as DataCollectionId);
     for (const id of input.removeIds ?? [])
       if (kindOf(id) === "collection")
         removeCollectionReaders(draft, id as DataCollectionId);

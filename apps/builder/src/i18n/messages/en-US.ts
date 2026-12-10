@@ -1343,6 +1343,11 @@ const catalog: TranslationKeys = {
     removeBinding: "Remove binding",
     bindingOpenTable: "Open this table",
     bindingItemKey: "Item key (one item)",
+    bindingPageItem: "Item",
+    bindingPageItemTyped: "Typed key",
+    bindingPageItemOf: "This page's item (:{name})",
+    crumbsLeaveDetailPages:
+      "This view leaves detail pages out of the path. Remove it to show item titles.",
     bindingNewTable: "New table",
     bindingUsedBy: "Used by {count}",
     idCheckUnique: "Check ID uniqueness",
@@ -2032,6 +2037,12 @@ const catalog: TranslationKeys = {
     pageMetaHideSearch: "Hide from search",
     pageMetaHideSitemap: "Hide from sitemap",
     pageMetaSiteDefault: "Empty = the site's value",
+    pageMetaItemTitle: "Item title (auto)",
+    pageItem: "Page item",
+    pageItemSource: "Data source",
+    pageItemTitleField: "Title field",
+    pageItemAuto: "Auto: {name}",
+    pageItemAutoNone: "Auto: none",
   },
   headerMenu: {
     file: "File",
@@ -3955,6 +3966,9 @@ const formattedMessages: Record<
   string,
   (args: FormatterVariables | undefined) => string
 > = {
+  "propertiesPanel.bindingPageItemOf": (args) =>
+    `This page's item (:${String(args?.name ?? "")})`,
+  "settings.pageItemAuto": (args) => `Auto: ${String(args?.name ?? "")}`,
   "themes.recommendedTone": (args) =>
     `${String(args?.tone ?? "")} · Recommended tone for ${String(args?.accent ?? "")}`,
   "header.storageUsage": (args) =>

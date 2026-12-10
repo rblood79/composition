@@ -219,6 +219,12 @@ export const PAGE_COVERAGE: CodeViewCoverage<PageEntry> = {
     "updatePage (meta)",
     2,
   ),
+  record: at(
+    "src/App.tsx",
+    "handle: {item: {…}} · the page's <title>",
+    "— (Page Settings)",
+    2,
+  ),
   originIds: {
     notInCode:
       "the Library page's given cards (ADR-282 Phase 3) — a Builder tool page record",

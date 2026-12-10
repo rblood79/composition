@@ -1,4 +1,5 @@
 import { normalizeThemeRgbHex } from "../runtime/oklchToHex";
+import { catalogPageRecordForRoute } from "../document/pageRecord";
 import { mapBindingViewVariables } from "../document/viewRefs";
 import { mapCatalogActionsDeep } from "../document/interactionActions";
 import { catalogFrameElementType } from "../document/frameElementType";
@@ -101,7 +102,13 @@ export function catalogHomePageId(
 
 type PageFields = Pick<
   PageEntry,
-  "name" | "route" | "parentId" | "placement" | "guideEntries" | "meta"
+  | "name"
+  | "route"
+  | "parentId"
+  | "placement"
+  | "guideEntries"
+  | "meta"
+  | "record"
 >;
 /** Page fields; an `undefined` value clears an optional field (parent, placement, guides). */
 export const updatePage =
@@ -127,6 +134,15 @@ export const updatePage =
         if (key === "name" || key === "route") fail("PAGE_FIELD_REQUIRED", key);
         delete next[key];
       } else next[key] = structuredClone(value);
+    // ADR-339 Decision 1 — a route edit takes the declaration's lost param with it; an empty
+    // declaration is no declaration.
+    const record = next.record as PageEntry["record"];
+    const kept =
+      record && input.fields.route !== undefined && !("record" in input.fields)
+        ? catalogPageRecordForRoute(record, next.route as string)
+        : record;
+    if (kept && Object.keys(kept).length) next.record = kept;
+    else delete next.record;
     draft.write(next as unknown as PageEntry);
     return { label: input.label ?? "Edit page", ops: draft.ops() };
   };
@@ -266,9 +282,11 @@ export const duplicatePage =
           related[index] = { ...entry, source: { ...entry.source, nodeId } };
         else related.splice(index, 1);
       }
-    const { id: _id, ...fields } = page;
+    const { id: _id, record, ...fields } = page;
+    const copied = record && catalogPageRecordForRoute(record, input.route);
     draft.create({
       ...structuredClone(fields),
+      ...(copied ? { record: structuredClone(copied) } : {}),
       id: pageId,
       route: input.route,
       name: input.name,

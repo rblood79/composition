@@ -83,6 +83,17 @@ export function planCodeViewApp(input: {
     if (!parsed.routes) reject(0, "outsideVocabulary", "createBrowserRouter");
     return { steps, pages: created };
   }
+  // ADR-339 — a route's `handle` is derived (the page's item): rewriting it is refused; one left
+  // behind after the route lost its param, or dropped, changes nothing.
+  const handles = new Map<string, string>();
+  const collect = (routes: readonly CodeViewAppRoute[]) => {
+    for (const route of routes) {
+      if (route.handle !== undefined)
+        handles.set(route.element, codeViewNormalized(route.handle));
+      collect(route.children);
+    }
+  };
+  collect(parseAppFile(baseline.code).routes ?? []);
   const symbols = baseline.symbols;
   const pageIdOf = new Map(Object.entries(symbols.pages ?? {}));
   const layoutIdOf = new Map(Object.entries(symbols.layouts ?? {}));
@@ -108,6 +119,11 @@ export function planCodeViewApp(input: {
     layoutId: string | undefined,
   ) => {
     for (const route of routes) {
+      if (
+        route.handle !== undefined &&
+        handles.get(route.element) !== codeViewNormalized(route.handle)
+      )
+        reject(route.from, "notInCode", "handle");
       if (route.path === undefined) {
         const layout = layoutIdOf.get(route.element);
         if (!layout || layoutId) {
@@ -283,12 +299,19 @@ export function planCodeViewApp(input: {
 }
 
 /** The check: `App.tsx` of the staged document is what the edit wrote (the first differing line). */
+/** A route's derived `handle: {item: {…}}` (strings may hold braces). */
+const HANDLE =
+  /,\s*handle:\s*\{\s*item:\s*\{(?:'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|[^{}'"])*\}\s*\}/g;
+
 export function compareAppFile(
   reader: CatalogReader,
   edited: string,
   reject: Reject,
 ): void {
-  const regenerated = generateAppFile({ reader }).code;
+  // (The `handle`s are derived and checked above — a path edit may move them.)
+  const unhandled = (code: string) => code.replace(HANDLE, "");
+  const regenerated = unhandled(generateAppFile({ reader }).code);
+  edited = unhandled(edited);
   if (codeViewNormalized(regenerated) === codeViewNormalized(edited)) return;
   // (The imports are derived — a set: the pages' order moves them.)
   const imports = (code: string) =>

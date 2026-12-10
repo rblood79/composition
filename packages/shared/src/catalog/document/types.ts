@@ -1255,6 +1255,19 @@ export interface NodeThemeOverride {
   mode?: "light" | "dark";
   tint?: ThemePreset["tint"];
 }
+/**
+ * ADR-339 — the item a detail page (`route` with a `:name`) shows. Every value is optional: an empty
+ * one is read from the page's single-item bindings (`document/pageRecord.ts`).
+ */
+export interface CatalogPageRecord {
+  collectionId?: DataCollectionId;
+  /** The field that names an item (the crumb · the tab title). */
+  titleFieldId?: DataFieldId;
+  /** The route param that finds the row. */
+  param?: string;
+  /** The field that param is looked up in. */
+  keyFieldId?: DataFieldId;
+}
 export interface PageEntry {
   kind: "page";
   id: EntryId<"page">;
@@ -1269,6 +1282,8 @@ export interface PageEntry {
   parentId?: EntryId<"page">;
   /** ADR-286 Decision 6 — the page's own title · description · social image · search. */
   meta?: CatalogPageMeta;
+  /** ADR-339 — the item this detail page shows. */
+  record?: CatalogPageRecord;
   /**
    * The Library page (ADR-282 Phase 3): the built-in origins it has given a card — a card the user
    * deleted stays deleted (user 2026-10-31); an origin not listed (one that joined the palette

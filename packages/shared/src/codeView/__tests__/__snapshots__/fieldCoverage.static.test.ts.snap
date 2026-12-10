@@ -6,12 +6,12 @@ exports[`ADR-296 — every document field has a place in the code (G0) > the inv
   "phases": [
     43,
     7,
-    18,
+    19,
     41,
     25,
     30,
     14,
   ],
-  "total": 238,
+  "total": 239,
 }
 `;

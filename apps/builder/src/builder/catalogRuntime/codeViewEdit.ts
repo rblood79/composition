@@ -1774,6 +1774,13 @@ class Planner {
       if (element.type === "title") {
         const text = element.text?.code.trim() ?? "";
         const quoted = /^\{('(?:[^'\\]|\\.)*')\}$/.exec(text);
+        // An expression that is not a quoted string is never a page's Title. The one the
+        // generator wrote (ADR-339 — the item's title) stays derived; another is refused.
+        if (!quoted && text.startsWith("{")) {
+          if (!this.baseline.code.includes(`<title>${text}</title>`))
+            this.reject(element.from, "notInCode", element.type);
+          continue;
+        }
         meta.title = quoted ? String(literalOf(quoted[1]!)) : text;
         continue;
       }

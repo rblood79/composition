@@ -9,6 +9,7 @@
  * (`pagesSystemStoredRows`) for the Builder's data store round trip. The document check
  * (`pagesSystemEntryProblem` · `pagesSystemGraphProblem`) is the last word on every write.
  */
+import { catalogRouteParams } from "./routeParams";
 import type {
   CatalogDataField,
   CollectionEntry,
@@ -231,8 +232,10 @@ export function pagesSystemNodePage(
 
 /**
  * Decision 6 — a Breadcrumbs' rows: the page's ancestor chain from Home (its `ancestors`). The page
- * itself is always there, a `:param` page too (the detail page of a CMS); a `:param` page above it
- * is not — its link has no value to open (사용자 결정 1).
+ * itself is always there, a `:param` page too (the detail page of a CMS). A `:param` page above it
+ * is there when the page's own route has every one of its names — its link can be made from the
+ * shown path (ADR-339 사용자 결정 3 — by name, so the Canvas lists the same items); else it is left
+ * out, as it is from the menus (ADR-337 사용자 결정 1).
  */
 export function pagesSystemTrail(
   reader: Reader,
@@ -241,8 +244,11 @@ export function pagesSystemTrail(
   const entry = reader.getEntry(PAGES_SYSTEM_COLLECTION_ID);
   if (!isPagesSystemCollection(entry)) return undefined;
   const rows = rowsById(pagesSystemRows(reader, entry));
+  const names = (id: string) =>
+    catalogRouteParams(String(rows.get(id)?.route ?? ""));
+  const own = new Set(names(pageId));
   return (rows.get(pageId)?.ancestors as readonly string[] | undefined)?.filter(
-    (id) => id === pageId || !rows.get(id)?.isDynamic,
+    (id) => id === pageId || names(id).every((name) => own.has(name)),
   );
 }
 

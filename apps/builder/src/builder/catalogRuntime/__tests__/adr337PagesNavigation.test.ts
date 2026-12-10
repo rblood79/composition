@@ -219,7 +219,7 @@ describe("ADR-337 Pages navigation", () => {
     ]);
   });
 
-  it("Breadcrumbs 자동 처리: 상세 페이지 (`:id`) 도 자기 자리까지 · 위의 `:id` 페이지는 뺌 · 100 페이지 뒤에서도 조상 행만 만든다", async () => {
+  it("Breadcrumbs 자동 처리: 상세 페이지 (`:id`) 도 자기 자리까지 · 위의 `:id` 페이지는 이름이 맞으면 넣음 (ADR-339) · 100 페이지 뒤에서도 조상 행만 만든다", async () => {
     const library = await buildCodeCatalogLibrary();
     const document = newCatalogProjectDocument({
       projectId: "project:project:trail" as EntryId<"project">,
@@ -321,7 +321,8 @@ describe("ADR-337 Pages navigation", () => {
       return texts;
     };
     expect(crumbs("Post")).toEqual(["Home", "Blog", "Post"]);
-    expect(crumbs("Comments")).toEqual(["Home", "Blog", "Comments"]);
+    // (ADR-339 사용자 결정 3 — the `:id` page above is there: the shown route has its names.)
+    expect(crumbs("Comments")).toEqual(["Home", "Blog", "Post", "Comments"]);
     expect(crumbs("About")).toEqual(["Home", "Blog", "About"]);
 
     // A page edit reads each Breadcrumbs again: its own chain, not a row per page.
@@ -334,7 +335,8 @@ describe("ADR-337 Pages navigation", () => {
     );
     expect(crumbs("Post")).toEqual(["Home", "News", "Post"]);
     expect(made.length).toBeGreaterThanOrEqual(3);
-    expect(Math.max(...made)).toBe(3);
+    // (The longest chain: Home › News › Post › Comments.)
+    expect(Math.max(...made)).toBe(4);
   });
 
   it("사용자 결정 3: 팔레트로 놓은 Breadcrumbs · SideNav 는 Pages 에 연결된 채 (한 step) · SideNavPanel 의 SideNav 도 (Content slot)", async () => {

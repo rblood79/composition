@@ -2,11 +2,21 @@
 
 ## Status
 
-Proposed — 2026-12-10
+Implemented — 2026-12-11 (Phase 0 ~ 5 · G0 ~ G4). Accepted 2026-12-11 (사용자 `/execute-adr 339`, 설계 리뷰 [reviews/339.md](../reviews/339.md) Round 2 — pending 0). 제안 2026-12-10.
 
-> 설계 수리 (2026-12-10): [리뷰 Round 2](reviews/339.md)의 확인으로 Round 1 두 항목을 반영했다. 자동 판정은 행 선택의 세 값 전체를 상속하고, Breadcrumb 주소는 매개변수를 URI segment로 인코딩한다. 제품 구현과 사용자 결정 6건의 승인은 별개다.
+> **Phase 4 · 5 끝 (2026-12-11)** — 탭 제목 (페이지 Title → 항목 제목 → 사이트 제목) · Code 보기 (`handle` · `<title>`) · Form 의 Item key 선택지 · live 19/19. 구현 판독 1 회: 재현되는 결함 1 (제목 필드 key 가 식별자가 아니면 Code 보기 Apply 가 페이지 Title 을 코드 글자로 덮음) 수리 + 원복 RED. [breakdown §8](../design/339-page-item-title-breadcrumbs-tab-title-breakdown.md)
+
+> **Phase 3 끝 (2026-12-11)** — 사용자 결정 3 = 넣는다: 위의 `:이름` 페이지는 놓인 페이지의 경로에 그 이름이 모두 있으면 Breadcrumbs 에 들어가고 그 항목의 주소를 보이는 경로 값으로 만든다 (ADR-337 사용자 결정 1 을 Breadcrumbs 에 한해 바꿈 · 메뉴는 그대로). G2 (g) 통과. 다음은 Phase 4 (사용자 결정 4). [breakdown §8](../design/339-page-item-title-breadcrumbs-tab-title-breakdown.md)
+
+> **Phase 2 끝 (2026-12-11)** — 상세 페이지의 Breadcrumbs 항목이 글 제목을 읽는다 (Canvas 첫 행 · Preview 보이는 행). 사용자 결정 2 = 불러오는 동안 페이지 이름 · 5 = 첫 행 표본. G2 (a) ~ (f) · (h) 통과, (g) 는 Phase 3 으로. 다음은 Phase 3 (사용자 결정 3). [breakdown §8](../design/339-page-item-title-breadcrumbs-tab-title-breakdown.md)
+
+> **Phase 1 끝 (2026-12-11)** — `PageEntry.record` · 판정 함수 `catalogPageRecordOf` · 검증 · 표 · 필드 삭제와 경로 변경의 정리 · Page Settings 「Page item」. 사용자 결정 1 = 자동으로 찾는다. 시험 · 원복 RED 3/3 · live 5/5. 다음은 Phase 2 (사용자 결정 2 · 5). [breakdown §8](../design/339-page-item-title-breadcrumbs-tab-title-breakdown.md)
+
+> **Phase 0 끝 (2026-12-11)** — 미확인 4 건 확정 · Code 보기는 걸림돌 확인 (모양은 Phase 4) · contract 는 올리지 않음 (102) · 기준선 재측정이 F12 와 같음 · 시험 5 (사실 2 PASS · 예상 실패 3). Decision 변경 없음. 다음은 Phase 1 (사용자 결정 1 필요). [breakdown §8](../design/339-page-item-title-breadcrumbs-tab-title-breakdown.md)
+
+> 설계 수리 (2026-12-10): [리뷰 Round 2](../reviews/339.md)의 확인으로 Round 1 두 항목을 반영했다. 자동 판정은 행 선택의 세 값 전체를 상속하고, Breadcrumb 주소는 매개변수를 URI segment로 인코딩한다. 제품 구현과 사용자 결정 6건의 승인은 별개다.
 >
-> 설계 리뷰 닫힘 (실행자 선언, 2026-12-10): Round 1 MEDIUM 2 → Round 2 수리 검증 이슈 0 — pending 0 · CRITICAL/HIGH 0. 실행자가 두 수리를 코드와 대조했다 (`catalog/runtime/catalogPreviewRoute.ts` `matchCatalogRoute` 가 경로 값을 decode 한다 · 한 항목 연결은 자기 `{{ params.<이름> }}` 와 `fieldMap.value` 로 행을 고른다). 상태는 Proposed 그대로다 (Accepted 는 사용자 착수 요청 때).
+> 설계 리뷰 닫힘 (실행자 선언, 2026-12-10): Round 1 MEDIUM 2 → Round 2 수리 검증 이슈 0 — pending 0 · CRITICAL/HIGH 0. 실행자가 두 수리를 코드와 대조했다 (`catalog/runtime/catalogPreviewRoute.ts` `matchCatalogRoute` 가 경로 값을 decode 한다 · 한 항목 연결은 자기 `{{ params.<이름> }}` 와 `fieldMap.value` 로 행을 고른다).
 
 - 사용자 요청 (2026-12-10 — 설계안 끝의 「이 설계를 새 ADR로 작성할까요, 아니면 ADR-337의 후속 항목으로 진행할까요?」 에 「새 ADR로」). 방향을 정한 사용자 원문, 대화 순서대로:
   - 「Breadcrumbs 는 대부분의 페이지에 위치 정보로 들어가게 된다」 · 「일반적인 웹사이트,cms 사이트 의 위치정보를 Breadcrumbs 로 나타내지않나」 (ADR-337 후속 수리의 전제)
@@ -15,7 +25,7 @@ Proposed — 2026-12-10
   - 설계안 뒤 「새 ADR로」
 - 사용자가 아직 답하지 않은 것: 설계안의 「정할 것」 7 건. 1 번 (연결을 둘 곳) 은 이 ADR 의 채택 대안이고, 나머지 6 건은 아래 「사용자 결정 6 건」 이다. 권고안은 적었지만 승인된 것이 아니다.
 - 선행 ADR 과의 관계 (fork 점검 4 질문 — 사용자가 이번 요청으로 직접 지시한 분리):
-  1. **base / 응용**: [ADR-337](completed/337-pages-system-collection-navigation-binding.md) (Pages 시스템 collection · Breadcrumbs = Home 에서 그 페이지까지의 조상 행) 이 base 다. 이 ADR 은 그 조상 행 가운데 상세 페이지의 글자와 주소를 읽는 시점에 바꾸는 응용이다. 탭 제목은 [ADR-286](completed/286-catalog-single-source-data-site-settings.md) Decision 6 (페이지 `meta`) 이 base 다. 두 ADR 모두 대체하지 않는다.
+  1. **base / 응용**: [ADR-337](337-pages-system-collection-navigation-binding.md) (Pages 시스템 collection · Breadcrumbs = Home 에서 그 페이지까지의 조상 행) 이 base 다. 이 ADR 은 그 조상 행 가운데 상세 페이지의 글자와 주소를 읽는 시점에 바꾸는 응용이다. 탭 제목은 [ADR-286](286-catalog-single-source-data-site-settings.md) Decision 6 (페이지 `meta`) 이 base 다. 두 ADR 모두 대체하지 않는다.
   2. **schema 직교성**: 새 저장 값은 `PageEntry` 의 선택 필드 하나다. Pages collection 의 표식 entry · 시스템 열 · 행 투영은 바꾸지 않는다.
   3. **선행 전제 reverse 검증**: ADR-337 은 이 ADR 에 의존하지 않는다 (지금 코드가 그대로 동작한다). 이 ADR 은 337 의 사용자 결정 1 (「`:param` 페이지는 뺀다」) 을 Breadcrumbs 경로에 한해 바꾸자고 제안한다 — 의존 방향 반전이 아니라 사용자 결정 변경이라 아래 사용자 결정 3 으로 둔다. 메뉴 (Nav · SideNav) 의 결정 1 은 그대로다.
   4. 위 세 답을 이 절에 적은 뒤 리뷰에 들어간다.
@@ -26,7 +36,7 @@ Proposed — 2026-12-10
 
 **D1 · D2 · D3 는 바꾸지 않는다.** 대상은 문서 모델 (페이지 entry) 과 데이터 층의 행 읽기다.
 
-- D1: Breadcrumbs 의 DOM · ARIA 는 RAC 그대로다 (현재 항목의 `aria-current` 포함).
+- D1: Breadcrumbs 의 DOM · ARIA 는 RAC 그대로다 (현재 항목은 지금 `aria-current` 없이 그려진다 — Phase 0 확인, 이 ADR 이 바꾸지 않는 기존 상태).
 - D2: 컴포넌트 prop 이 늘지 않는다. 새 값은 페이지 설정이다.
 - D3: catalog rule 그대로다. 글자 길이가 달라져 접힘 (S2 넘침 규칙) 이 다시 계산될 뿐이다.
 - 대칭: Canvas 와 Preview · Publish 가 같은 조상 행 계산 (`breadcrumbTrail`) 과 같은 행 읽기 (`catalogBoundRows`) 를 지난다. 이 ADR 이 바꾸는 글자도 그 안에서 바뀐다.
@@ -48,7 +58,7 @@ Proposed — 2026-12-10
 경로는 `packages/shared/src/` 기준이다.
 
 - **F1 — 페이지는 표를 모른다.** `PageEntry` (`catalog/document/types.ts:1258`) 에는 `route` · `name` · `parentId` · `meta` 가 있고 collection 을 가리키는 값이 없다.
-- **F2 — 상세 페이지의 행은 요소마다 읽는다.** 요소의 `binding.key` (`{{ params.id }}`) 를 `catalogBindingKey` (`catalog/runtime/stateTemplate.ts:299`) 가 풀어 한 행을 고른다. 패널은 Item key 글자 칸 하나다 (`apps/builder/src/builder/components/property/CollectionBinding.tsx:641-654`, placeholder `{{ params.id }}`). Canvas 는 주소가 없어 첫 행을 표본으로 그린다 (`keyedBindingCanvas.test.ts`).
+- **F2 — 상세 페이지의 행은 요소마다 읽는다.** 요소의 `binding.key` (`{{ params.id }}`) 를 `catalogBindingKey` (`catalog/runtime/stateTemplate.ts:299`) 가 풀어 한 행을 고른다. 패널은 Item key 글자 칸 하나이고 `Form` 에만 있다 (2026-10-24 사용자 결정 — Phase 2 에서 확인) (`apps/builder/src/builder/components/property/CollectionBinding.tsx:641-654`, placeholder `{{ params.id }}`). Canvas 는 주소가 없어 첫 행을 표본으로 그린다 (`keyedBindingCanvas.test.ts`).
 - **F3 — Pages 행은 주소와 무관한 공용 값이다.** `pagesSystemRows` (`catalog/document/pagesSystem.ts`) 는 페이지 entry 가 같으면 같은 배열을 돌려주고, Canvas · 세션 · Code 보기가 같이 읽는다. `isDynamic` 은 경로에 `:이름` 이 있다는 표시다.
 - **F4 — Breadcrumbs 의 행은 조상 사슬이다.** `breadcrumbTrail` (`catalog/runtime/compositionRoot.ts:2997`) 이 놓인 페이지의 `pagesSystemTrail` 을 메모리 값 `only` 로 넘긴다. 사슬에서 자기 위의 `:이름` 페이지는 빠진다 (`pagesSystem.ts` `pagesSystemTrail` — ADR-337 사용자 결정 1).
 - **F5 — 항목의 글자와 주소는 행의 `name` · `route` 다.** `pagesRowTemplatePropsOf("{name}", "{route}")` (`apps/builder/src/builder/catalogRuntime/dataBindingCommand.ts:259-283`). 상세 페이지 항목의 주소는 지금 `/blog/:id` 글자 그대로다 (마지막 항목은 현재 항목이라 눌리지 않는다 — Phase 0 에서 DOM 으로 확인).
@@ -124,7 +134,7 @@ HIGH 가 없는 대안이 있어 루프를 더 돌지 않는다.
 
 **대안 D 를 채택한다.** 페이지가 「보여 주는 항목」 을 선언하고, 비우면 페이지의 연결에서 찾는다.
 
-> 구현 상세: [339-page-item-title-breadcrumbs-tab-title-breakdown.md](design/339-page-item-title-breadcrumbs-tab-title-breakdown.md)
+> 구현 상세: [339-page-item-title-breadcrumbs-tab-title-breakdown.md](../design/339-page-item-title-breadcrumbs-tab-title-breakdown.md)
 
 ### 1. 페이지의 항목 선언
 
@@ -175,11 +185,11 @@ HIGH 가 없는 대안이 있어 루프를 더 돌지 않는다.
 
 ### 8. Code 보기
 
-- 새 페이지 필드는 코드 모양을 갖는다 — 경로 정의의 `handle` (React Router 의 같은 용도) 에 표와 제목 필드를 적고, 페이지의 `<title>` 과 Breadcrumbs 항목이 그 값을 읽는 코드로 나온다. `fieldCoverage` 에 등록한다. 정확한 모양은 Phase 0 에서 ADR-296 의 어휘 규칙과 대조해 정한다.
+- 새 페이지 필드는 코드 모양을 갖는다 — 경로 정의의 `handle` (React Router 의 같은 용도) 에 표와 제목 필드를 적고, 페이지의 `<title>` 이 그 값을 읽는 코드로 나온다. Breadcrumbs 코드는 뺀다 (사용자 답 2026-12-11 — Code 보기의 Pages Breadcrumbs 는 조상 사슬을 표현하지 않고 모든 페이지를 나열한다. ADR-337 부터의 상태라 필요하면 그것과 함께 다룬다). `fieldCoverage` 에 등록한다. 정확한 모양은 Phase 0 에서 ADR-296 의 어휘 규칙과 대조해 정한다.
 
 ### 9. Item key 의 선택지
 
-- 요소의 Item key 칸에 「이 페이지의 항목」 선택지를 더한다. 고르면 지금과 같은 글자 (`{{ params.<이름> }}`) 가 저장된다 — 저장 형태는 바뀌지 않는다. 넣을지는 사용자 결정 6 이다.
+- Item key 칸 (`Form` 에만 있다) 에 「이 페이지의 항목」 선택지를 더한다. 고르면 지금과 같은 글자 (`{{ params.<이름> }}`) 가 저장된다 — 저장 형태는 바뀌지 않는다. 넣을지는 사용자 결정 6 이다.
 
 ### 범위 밖
 
@@ -204,12 +214,12 @@ HIGH 가 없는 대안이 있어 루프를 더 돌지 않는다.
 
 ### 사용자 결정 6 건 (execute-adr 가 해당 Phase 에서 묻는다)
 
-1. **설정이 비었을 때 자동으로 찾는가** — 권고: 찾는다. 답을 Page Settings 에 보인다. (대안: 고른 페이지에서만 동작)
-2. **불러오는 동안의 표시** — 권고: 페이지 이름을 보이다가 제목으로 바뀐다. (대안: 빈 자리)
-3. **중간 상세 페이지를 Breadcrumbs 에 넣는가** — 권고: 넣는다. ADR-337 사용자 결정 1 을 Breadcrumbs 에 한해 바꾼다.
-4. **탭 제목 우선순위** — 권고: 페이지 Title 입력값 → 항목 제목 → 사이트 제목. (대안: 항목 제목이 Title 입력값보다 먼저)
-5. **Canvas 의 표시** — 권고: 첫 행 표본. (대안: 페이지 이름)
-6. **Item key 에 「이 페이지의 항목」 선택지** — 권고: 넣는다.
+1. **설정이 비었을 때 자동으로 찾는가** — 권고: 찾는다. 답을 Page Settings 에 보인다. (대안: 고른 페이지에서만 동작) → **답 (2026-12-11): 자동으로 찾는다**
+2. **불러오는 동안의 표시** — 권고: 페이지 이름을 보이다가 제목으로 바뀐다. (대안: 빈 자리) → **답 (2026-12-11): 페이지 이름**
+3. **중간 상세 페이지를 Breadcrumbs 에 넣는가** — 권고: 넣는다. ADR-337 사용자 결정 1 을 Breadcrumbs 에 한해 바꾼다. → **답 (2026-12-11): 넣는다**
+4. **탭 제목 우선순위** (**답 2026-12-11: 권고안**) — 권고: 페이지 Title 입력값 → 항목 제목 → 사이트 제목. (대안: 항목 제목이 Title 입력값보다 먼저)
+5. **Canvas 의 표시** — 권고: 첫 행 표본. (대안: 페이지 이름) → **답 (2026-12-11): 첫 행 표본**
+6. **Form 의 Item key 에 「이 페이지의 항목」 선택지** — 권고: 넣는다. → **답 (2026-12-11): 넣는다**
 
 ## Risks
 
@@ -220,7 +230,7 @@ HIGH 가 없는 대안이 있어 루프를 더 돌지 않는다.
 | R3  | 자동이 틀린 필드를 고른다 (`name` 이 작성자 이름인 표)                                                                                                                    |  MED   | 답을 패널에 보이고 고를 수 있다 · Canvas 가 표본을 그린다 · 사용자 결정 1                                                                           |
 | R4  | 모든 페이지의 Breadcrumbs 가 상세 표를 읽어 편집 비용이 는다                                                                                                              |  MED   | 사슬에 상세 페이지가 있는 Breadcrumbs 만 읽는다 · G2 측정 (HC4)                                                                                     |
 | R5  | 제목이 저장 · 전송에 섞인다 (행 사본의 글자가 Pages 행이나 요청으로)                                                                                                      |  MED   | 사본에만 쓴다 (Decision 3) · G2 시험 (`pagesSystemRows` 결과 불변 · Preview 편집 뒤 payload 에 새 값 0)                                             |
-| R6  | 긴 제목이 Breadcrumbs 를 넘친다                                                                                                                                           |  LOW   | Phase 0 에서 설치 S2 의 현재 항목 말줄임을 확인하고 rule 로 맞춘다 (값은 D3 — S2 그대로)                                                            |
+| R6  | 긴 제목이 Breadcrumbs 를 넘친다                                                                                                                                           |  LOW   | 설치 S2 에 현재 항목 말줄임이 없어 rule 을 더하지 않는다 (Phase 0 확인 — 값은 D3, S2 그대로)                                                        |
 | R7  | ADR-337 로 놓은 Breadcrumbs 의 결과가 달라지거나, `isDynamic = false` 보기를 가진 옛 Breadcrumbs 에서 제목이 나오지 않아 고장으로 보인다 (HC5)                            |  LOW   | 설정 · 자동 대상이 없는 페이지는 지금 그대로 · G2 에서 `adr337-g3-live.mjs` 회귀 · 그 보기를 가진 Breadcrumbs 의 Data source 에 안내 문구 (Phase 2) |
 | R8  | 제목이 불러와지며 글자가 바뀌어 접힘이 한 번 흔들린다                                                                                                                     |  LOW   | 사용자 결정 2 · 접힘은 같은 다시 읽기에서 한 번만 다시 잰다                                                                                         |
 
@@ -230,17 +240,23 @@ HIGH 가 없는 대안이 있어 루프를 더 돌지 않는다.
 
 측정 5 질문 (`measurement-validity.md`): 대상 = 실제 Builder 문서 (공통 레이아웃에 Breadcrumbs 하나 · 상세 페이지 · 그 아래 페이지). 불리 케이스 = 행 없음 · 불러오는 중 · 제목 빈 값 · 표 둘을 읽는 페이지 · 부모와 어긋난 경로 · 300 페이지. 대조군 = 같은 문서의 설정 전 (F12 의 측정). oracle = 글자와 주소는 손으로 적은 작은 표의 기대값, 화면은 Preview · Publish 의 DOM 과 Canvas record 를 따로 읽는다. 측정 조건 = dev 서버 (F12 와 같은 조건 — 변경 전후를 같은 빌드로) · headless · 보이는 탭 · 4x CPU throttle 환산 병기.
 
-| Gate | 시점      | 통과 조건                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | 실패 시 대안                                                   |
-| ---- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| G0   | Phase 0   | F1 ~ F12 를 현재 줄로 재대조 · 미확인 5 건 확정 (현재 항목의 주소 DOM · S2 긴 항목 · 목록 조회만 있는 표의 한 건 읽기 · 읽는 요소 없는 페이지의 한 건 조회 · Code 보기 모양) · contract 를 올릴지 · 기준선 재측정 (F12 조건)                                                                                                                                                                                                                                                              | 확정 결과로 Decision 을 고치고 리뷰에 알린다                   |
-| G1   | Phase 1   | 문서 검증 (대상 아닌 페이지 · Pages collection · 없는 표 · 없는 필드 거절) · 표 · 필드 삭제와 경로 변경이 같은 step 에서 `record` 를 정리 (`:이름` 이 없어지는 경로 편집은 `record` 전체) · `keyFieldId` 가 다른 필드인 페이지의 행 찾기 · `PageEntry.record` 직접 읽기가 허용 목록 밖에 0 (정적) · 자동 판정 시험 (표 하나 · 둘 · 없음 · 같은 표의 서로 다른 param/key 필드 충돌 · 동일 후보 중복 · 명시값 우선 · 후보 없는 명시 표의 기본값 · 마지막 이름이 아닌 param 상속) · 원복 RED | —                                                              |
-| G2   | Phase 2·3 | (a) 네 상태의 글자 (읽음 · 불러오는 중 · 행 없음 · 빈 값) (b) R1 의 여섯 경우에 다시 읽기 (Canvas · Preview) (c) HC1 · HC6 — `pagesSystemRows` 결과 불변 · payload 에 새 값 0 (d) HC3 — Canvas 와 Preview 의 항목 수 · 순서 (e) HC4 — 설정 없는 문서의 F12 값 불변 · 설정 있는 문서의 증분 p95 가 프레임 예산 안 (f) ADR-337 live 회귀 (g) `/`, `#`, `?`, `%` 를 포함한 param의 부모 주소 생성·라우팅 왕복 및 마지막 이름이 아닌 param을 읽는 본문·제목의 행 일치                         | (e) 가 넘으면 사슬의 상세 페이지 읽기를 페이지 단위로 기억한다 |
-| G3   | Phase 4   | 탭 제목 우선순위 시험 · 주소 변경 뒤 탭 제목 · Code 보기 출력 (`handle` · `<title>` · Breadcrumbs) 과 `fieldCoverage` 등록                                                                                                                                                                                                                                                                                                                                                                | —                                                              |
-| G4   | Phase 5   | live (실제 Builder): Posts 표 + `/blog/:id` + `/blog/:id/comments` + 레이아웃의 Breadcrumbs. Page Settings 자동 표시 → 필드 변경 → Canvas 표본 · Preview · Publish 의 글자와 주소 · `/blog/1` → `/blog/2` 이동 · 예약문자 항목의 중간 Breadcrumb 클릭 후 같은 행 유지 · 여러 param 경로에서 본문·제목 일치 · 탭 제목 · 없는 id · page error 0 · `pnpm codex:preflight` · `pnpm docs:stale-symbols`                                                                                        | —                                                              |
+| Gate | 시점      | 통과 조건                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 실패 시 대안                                                   |
+| ---- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------- |
+| G0   | Phase 0   | F1 ~ F12 를 현재 줄로 재대조 · 미확인 5 건 확정 (현재 항목의 주소 DOM · S2 긴 항목 · 목록 조회만 있는 표의 한 건 읽기 · 읽는 요소 없는 페이지의 한 건 조회 · Code 보기 모양) · contract 를 올릴지 · 기준선 재측정 (F12 조건)                                                                                                                                                                                                                                                                                       | 확정 결과로 Decision 을 고치고 리뷰에 알린다                   |
+| G1   | Phase 1   | 문서 검증 (대상 아닌 페이지 · Pages collection · 없는 표 · 없는 필드 거절) · 표 · 필드 삭제와 경로 변경이 같은 step 에서 `record` 를 정리 (`:이름` 이 없어지는 경로 편집은 `record` 전체) · `PageEntry.record` 직접 읽기가 허용 목록 밖에 0 (정적) · 자동 판정 시험 (표 하나 · 둘 · 없음 · 같은 표의 서로 다른 param/key 필드 충돌 · 동일 후보 중복 · 명시값 우선 · 후보 없는 명시 표의 기본값 · 마지막 이름이 아닌 param 상속) · 원복 RED                                                                         | —                                                              |
+| G2   | Phase 2·3 | (a) 네 상태의 글자 (읽음 · 불러오는 중 · 행 없음 · 빈 값) (b) R1 의 여섯 경우에 다시 읽기 (Canvas · Preview) (c) HC1 · HC6 — `pagesSystemRows` 결과 불변 · payload 에 새 값 0 (d) HC3 — Canvas 와 Preview 의 항목 수 · 순서 (e) HC4 — 설정 없는 문서의 F12 값 불변 · 설정 있는 문서의 증분 p95 가 프레임 예산 안 (f) ADR-337 live 회귀 (h) `keyFieldId` 가 다른 필드인 페이지의 행 찾기 (g) `/`, `#`, `?`, `%` 를 포함한 param의 부모 주소 생성·라우팅 왕복 및 마지막 이름이 아닌 param을 읽는 본문·제목의 행 일치 | (e) 가 넘으면 사슬의 상세 페이지 읽기를 페이지 단위로 기억한다 |
+| G3   | Phase 4   | 탭 제목 우선순위 시험 · 주소 변경 뒤 탭 제목 · Code 보기 출력 (`handle` · `<title>`) 과 `fieldCoverage` 등록                                                                                                                                                                                                                                                                                                                                                                                                       | —                                                              |
+| G4   | Phase 5   | live (실제 Builder): Posts 표 + `/blog/:id` + `/blog/:id/comments` + 레이아웃의 Breadcrumbs. Page Settings 자동 표시 → 필드 변경 → Canvas 표본 · Preview · Publish 의 글자와 주소 · `/blog/1` → `/blog/2` 이동 · 예약문자 항목의 중간 Breadcrumb 클릭 후 같은 행 유지 · 여러 param 경로에서 본문·제목 일치 · 탭 제목 · 없는 id · page error 0 · `pnpm codex:preflight` · `pnpm docs:stale-symbols`                                                                                                                 | —                                                              |
 
 ### Live Exercise
 
-(Implemented 승격 시 기재)
+2026-12-11 · 실제 Builder (dev 5173 · headless Chrome · en-US · CPU throttle 없음) · `apps/builder/scripts/adr339-live.mjs` — 19/19, page error 0.
+
+- Page Settings 「Page item」 의 자동 답 · 제목 필드 변경 · 새로고침 뒤 유지 · `:이름` 없는 페이지에는 없음 · 옛 조건이 남은 Breadcrumbs 의 안내.
+- Canvas 첫 행 표본 · Compare mode Preview 의 보이는 항목 · 하위 페이지의 중간 항목 (`a/b` key 의 링크를 눌러 같은 항목) · 탭 제목 · Page title 칸의 「Item title (auto)」.
+- Form 의 Item key 에서 「이 페이지의 항목」 고르기 · 공용 레이아웃의 Breadcrumbs.
+- Publish 창: 글자와 주소 · 다른 항목으로 이동 · 탭 제목 · 없는 id 는 페이지 이름 · 두 param 경로에서 본문 · 제목 일치.
+- ADR-337 live (`adr337-g3-live.mjs`) 38/38.
 
 ## Consequences
 

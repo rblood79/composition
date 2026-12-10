@@ -485,7 +485,17 @@ export function catalogBoundRows(
       table.keyField,
       keyOf,
     );
-    collections = resultRows(rows);
+    // (ADR-339 — after the keys, on copies: the source rows stay as they are.)
+    const cells = ref.cells;
+    collections = resultRows(
+      cells
+        ? rows.map((row) => {
+            const record = row as Record<string, unknown>;
+            const own = cells[String(keyOf(record))];
+            return own ? { ...record, ...own } : row;
+          })
+        : rows,
+    );
   }
   const sort = slices?.sorts;
   const { sorts: _sorts, ...unsorted } = slices ?? {};

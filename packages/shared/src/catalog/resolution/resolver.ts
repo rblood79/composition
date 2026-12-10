@@ -377,6 +377,11 @@ export type CatalogRowBinding = DataBindingRef & {
    * runs on every row, only these become items (never stored — `breadcrumbTrail` writes it).
    */
   only?: readonly string[];
+  /**
+   * ADR-339 — values written over the rows' own copies, by row key then field key (the title of the
+   * item a detail page shows, on a Breadcrumbs' Pages rows). Never stored.
+   */
+  cells?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
 };
 export type CatalogRowSource = ((
   binding: CatalogRowBinding,

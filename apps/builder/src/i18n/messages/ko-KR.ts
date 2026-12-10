@@ -1339,6 +1339,11 @@ const catalog: TranslationKeys = {
     removeBinding: "바인딩 제거",
     bindingOpenTable: "이 테이블 열기",
     bindingItemKey: "항목 key (한 항목만)",
+    bindingPageItem: "항목",
+    bindingPageItemTyped: "직접 입력",
+    bindingPageItemOf: "이 페이지의 항목 (:{name})",
+    crumbsLeaveDetailPages:
+      "이 조건이 상세 페이지를 거릅니다. 지우면 항목 제목이 보입니다.",
     bindingNewTable: "새 테이블",
     bindingUsedBy: "사용처 {count}",
     idCheckUnique: "ID 중복 검사",
@@ -2023,6 +2028,12 @@ const catalog: TranslationKeys = {
     pageMetaHideSearch: "검색에서 숨김",
     pageMetaHideSitemap: "Sitemap 에서 숨김",
     pageMetaSiteDefault: "비우면 사이트 값",
+    pageMetaItemTitle: "항목 제목 (자동)",
+    pageItem: "페이지 항목",
+    pageItemSource: "데이터 소스",
+    pageItemTitleField: "제목 필드",
+    pageItemAuto: "자동: {name}",
+    pageItemAutoNone: "자동: 없음",
   },
   headerMenu: {
     file: "파일",
@@ -3941,6 +3952,9 @@ const formattedMessages: Record<
   string,
   (args: FormatterVariables | undefined) => string
 > = {
+  "propertiesPanel.bindingPageItemOf": (args) =>
+    `이 페이지의 항목 (:${String(args?.name ?? "")})`,
+  "settings.pageItemAuto": (args) => `자동: ${String(args?.name ?? "")}`,
   "themes.recommendedTone": (args) =>
     `${String(args?.tone ?? "")} · ${String(args?.accent ?? "")}에 추천하는 Tone`,
   "header.storageUsage": (args) =>

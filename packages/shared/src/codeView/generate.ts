@@ -19,6 +19,10 @@
  * Markup is the document's node tree (types as RAC components, scalar props); styles are not code.
  * The slots (`CodeViewSlot`) record the 1:1 positions an edit maps back to.
  */
+import {
+  catalogPageRecordOf,
+  type CatalogPageItem,
+} from "../catalog/document/pageRecord";
 import { fieldReferenceOf } from "../collections/fieldReference";
 import { catalogValidationRulesFit } from "../catalog/document/validationRules";
 import { catalogUnavailableDatesFit } from "../catalog/document/unavailableDates";
@@ -902,6 +906,7 @@ class Generator {
     for (const node of this.nodes)
       if (node.binding) addRowSource(node.binding.collectionId);
     for (const id of written) addRowSource(id);
+    if (this.itemTitle) addRowSource(this.itemTitle.collectionId);
     // Views: shared ones (sources first) and the built-in ones.
     const shared = (viewId: string): ViewCode | undefined => {
       const existing = this.views.get(viewId);
@@ -1278,7 +1283,18 @@ class Generator {
     out.line(`keep(${literal(token)});`);
   }
 
+  /**
+   * ADR-339 Decision 5 · 8 — a detail page with no Title of its own is titled by the item it shows
+   * (as the head hook reads it). Undefined on a component's file.
+   */
+  private get itemTitle(): CatalogPageItem | undefined {
+    return this.page?.kind === "page" && !this.page.meta?.title
+      ? catalogPageRecordOf(this.doc.input.reader as never, this.page.id)
+      : undefined;
+  }
+
   private readsParams(): boolean {
+    if (this.itemTitle) return true;
     const reads = (value: unknown) =>
       typeof value === "string" && /\{\{\s*params\./.test(value);
     return this.nodes.some(
@@ -3431,6 +3447,17 @@ class Generator {
 
   /** ADR-296 Phase 2 — the page's `meta` as React 19 head elements. */
   private writeHead(out: CodeWriter): void {
+    const item = this.itemTitle;
+    if (item) {
+      const key = (id: string) =>
+        this.doc.fieldKey(item.collectionId, id as never);
+      // (A field key need not be an identifier: `row['post-title']`.)
+      const title = member("row", key(item.titleFieldId)).slice("row".length);
+      out.anchorLine(
+        `<title>{${this.rowsOf(item.collectionId)}.find(row => ${member("row", item.keyFieldId ? key(item.keyFieldId) : "id")} === ${member("params", item.param)})?${title.startsWith(".") ? title : `.${title}`}}</title>`,
+        { kind: "derived", key: "itemTitle" },
+      );
+    }
     const meta = this.page.meta;
     if (!meta) return;
     const anchor = { kind: "pageMeta", pageId: this.page.id } as const;

@@ -43,6 +43,12 @@ const CatalogPageMetaSection = lazy(() =>
   })),
 );
 
+const CatalogPageItemSection = lazy(() =>
+  import("./CatalogPageItemSection").then((m) => ({
+    default: m.CatalogPageItemSection,
+  })),
+);
+
 const ROUTE_MESSAGES: Record<CatalogRouteRefusal, string> = {
   ROUTE_EMPTY: "Route cannot be empty",
   ROUTE_CHARACTERS:
@@ -308,6 +314,7 @@ export const CatalogPageSection = memo(function CatalogPageSection({
         )}
       </PropertySection>
       <Suspense fallback={null}>
+        {page.route.includes(":") && <CatalogPageItemSection pageId={pageId} />}
         <CatalogPageMetaSection pageId={pageId} />
       </Suspense>
     </>

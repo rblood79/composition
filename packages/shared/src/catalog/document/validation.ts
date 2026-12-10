@@ -820,6 +820,17 @@ function siteSettings(value: unknown, at: string): void {
     } else invalid("INVALID_SITE_ACCESS", `${at}.access.kind`);
   }
 }
+/** ADR-339 — a detail page's item declaration (shape; the graph checks what it names). */
+function pageRecord(value: unknown, at: string): void {
+  const record = object(value, at);
+  exact(record, ["collectionId", "titleFieldId", "param", "keyFieldId"], at);
+  if (record.collectionId !== undefined)
+    id(record.collectionId, "data:collection:", `${at}.collectionId`);
+  for (const key of ["titleFieldId", "keyFieldId"] as const)
+    if (record[key] !== undefined)
+      id(record[key], "data:field:", `${at}.${key}`);
+  if (record.param !== undefined) string(record.param, `${at}.param`);
+}
 /** ADR-286 Decision 6 — a page's own settings. */
 function pageMeta(value: unknown, at: string): void {
   const meta = object(value, at);
@@ -1962,10 +1973,12 @@ export function validateCatalogEntry(value: unknown): CatalogEntry {
           "parentId",
           "meta",
           "originIds",
+          "record",
         ],
         "entry",
       );
       if (item.meta !== undefined) pageMeta(item.meta, "entry.meta");
+      if (item.record !== undefined) pageRecord(item.record, "entry.record");
       if (item.originIds !== undefined)
         list(item.originIds, "lib:definition:", "entry.originIds");
       string(item.route, "entry.route");

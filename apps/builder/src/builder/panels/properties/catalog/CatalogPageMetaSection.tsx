@@ -7,7 +7,11 @@ import type {
   CatalogSiteSettings,
   EntryId,
 } from "../../../../../../../packages/shared/src/catalog/document/types";
-import { useCatalogWorkspace } from "../../../catalogRuntime/react";
+import { catalogPageRecordOf } from "../../../../../../../packages/shared/src/catalog/document/pageRecord";
+import {
+  useCatalogStepReading,
+  useCatalogWorkspace,
+} from "../../../catalogRuntime/react";
 import { Section as PropertySection } from "../../../components/panel/Section";
 import { PropertyInput } from "../../../components/property/PropertyInput";
 import { PropertySwitch } from "../../../components/property/PropertySwitch";
@@ -48,6 +52,11 @@ export const CatalogPageMetaSection = memo(function CatalogPageMetaSection({
       runtime.selectEntryField(runtime.graph.projectId, "site") as
         CatalogSiteSettings | undefined,
   );
+  // ADR-339 — an empty Title on a detail page shows its item's title (사용자 결정 4).
+  const titledByItem = useCatalogStepReading(
+    workspace,
+    () => !!catalogPageRecordOf(runtime.graph, pageId),
+  );
   const write = useCallback(
     (patch: Partial<CatalogPageMeta>) => {
       const next: Record<string, unknown> = { ...meta, ...patch };
@@ -84,7 +93,11 @@ export const CatalogPageMetaSection = memo(function CatalogPageMetaSection({
       <PropertyInput
         label={t("settings.pageMetaTitle")}
         value={meta?.title ?? ""}
-        placeholder={site?.title ?? t("settings.pageMetaSiteDefault")}
+        placeholder={
+          titledByItem
+            ? t("settings.pageMetaItemTitle")
+            : (site?.title ?? t("settings.pageMetaSiteDefault"))
+        }
         onChange={(value) => text("title", value)}
       />
       <PropertyInput

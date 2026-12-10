@@ -9,6 +9,10 @@
  * after its parent; a layout's run of pages together), and the reader reorders the pages only when
  * the code's walk differs from the one the document gives.
  */
+import {
+  catalogPageRecordOf,
+  catalogRecordField,
+} from "../../catalog/document/pageRecord";
 import type {
   CatalogReader,
   EntryId,
@@ -115,6 +119,15 @@ export function generateAppFile(input: { reader: Reader }): CodeViewResult {
       out.write(
         `{path: ${literal(page.route)}, element: <${names.pages.get(route.pageId)} />`,
       );
+      // ADR-339 Decision 8 — the item a detail page shows (React Router's `handle`; read only).
+      const item = catalogPageRecordOf(reader, page.id);
+      const collection = item && reader.getEntry(item.collectionId);
+      if (item && collection?.kind === "collection") {
+        const title = catalogRecordField(collection.schema, item.titleFieldId);
+        out.write(
+          `, handle: {item: {data: ${literal(collection.name)}, title: ${literal(title?.key ?? "")}, param: ${literal(item.param)}}}`,
+        );
+      }
     } else out.write(`{element: <${names.layouts.get(route.layoutId!)} />`);
     if (route.children.length) {
       out.write(", children: [").end().in();

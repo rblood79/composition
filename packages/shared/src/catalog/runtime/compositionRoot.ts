@@ -335,6 +335,7 @@ import { catalogChildOrder } from "./calendarModel";
 import {
   catalogRecordVariables,
   catalogBindingKey,
+  CATALOG_PARAMS_ROOT,
   catalogNodeStateProps,
   catalogStateEnv,
   catalogStateNames,
@@ -357,6 +358,7 @@ import {
   type CatalogStepConsumer,
   type CatalogStepContext,
 } from "./controller";
+import { CatalogBreadcrumbPageItems } from "./breadcrumbPageItems";
 import {
   deriveSlotChromeInput,
   slotChromeLayoutNodes,
@@ -2542,6 +2544,8 @@ export class CatalogCompositionRoot {
    * their place whose data is the same.
    */
   private rowRefresh: CatalogRowRefresh = "rows";
+  /** ADR-339 — the detail pages' titles the Pages Breadcrumbs read, and who reads them. */
+  private readonly pageItems = new CatalogBreadcrumbPageItems();
   /** The rows each list binding read last (owner · kind · path) — a window move reads these. */
   private readonly rowsRead = new Map<
     string,
@@ -2761,6 +2765,7 @@ export class CatalogCompositionRoot {
               ownerId,
               instancePath,
               (trail) => rows(trail, kind, ownerId, instancePath, sort),
+              rows,
             );
             if (this.rowsChanged)
               catalogChangedRowKeys(
@@ -2951,6 +2956,9 @@ export class CatalogCompositionRoot {
         }
     for (const id of collections)
       for (const source of graph.bindingsOf(id)) sources.add(source);
+    // (ADR-339 — and the Breadcrumbs reading a title from one of them.)
+    for (const source of this.pageItems.readersOf(graph, collections))
+      sources.add(source);
     return sources;
   }
   /**
@@ -3001,6 +3009,7 @@ export class CatalogCompositionRoot {
     read: (
       binding: Parameters<CatalogRowSource>[0],
     ) => ReturnType<CatalogRowSource>,
+    rows: CatalogRowSource,
   ): ReturnType<CatalogRowSource> {
     const graph = this.runtime.graph;
     const owner = ownerId ? graph.getEntry(ownerId) : undefined;
@@ -3013,7 +3022,16 @@ export class CatalogCompositionRoot {
     const pageId = pagesSystemNodePage(graph, ownerId!, instancePath);
     const trail = pageId ? pagesSystemTrail(graph, pageId) : undefined;
     const { parentId: _tree, ...fieldMap } = binding.fieldMap;
-    return read({ ...binding, fieldMap, ...(trail ? { only: trail } : {}) });
+    // ADR-339 — a detail page of the chain shows its item's title.
+    const cells =
+      trail &&
+      this.pageItems.cells(graph, ownerId!, trail, this.stateSource, rows);
+    return read({
+      ...binding,
+      fieldMap,
+      ...(trail ? { only: trail } : {}),
+      ...(cells ? { cells } : {}),
+    });
   }
   private dataReaderRoots(ids: readonly string[]): Set<NodeId> {
     const roots = new Set<NodeId>();
@@ -3943,6 +3961,25 @@ export class CatalogCompositionRoot {
    * template). Journaled and delivered like a step; the document revision does not move. Returns
    * the subscriber errors.
    */
+  /**
+   * ADR-339 — the title of the item the shown detail page gives (the tab title), read as its crumb
+   * reads it.
+   */
+  pageItemTitle(pageId: EntryId<"page">): string | undefined {
+    const graph = this.runtime.graph;
+    const page = graph.getEntry(pageId);
+    const body = page?.kind === "page" ? page.children[0] : undefined;
+    return body && this.dialogRows
+      ? this.pageItems.title(
+          graph,
+          pageId,
+          body,
+          this.stateSource,
+          this.dialogRows,
+        )
+      : undefined;
+  }
+
   refreshState(changed?: ReadonlySet<string>): unknown[] {
     // ADR-294 — a changed variable reaches the input variables that follow it (an instance's
     // `role={roleFilter}`), and their readers inside the origin.
@@ -3974,6 +4011,10 @@ export class CatalogCompositionRoot {
       )
         keyed.add(binding.collectionId);
     }
+    // ADR-339 — another path is another item: the Breadcrumbs titles are read again.
+    if (!names || names.has(CATALOG_PARAMS_ROOT))
+      for (const id of this.pageItems.collections(this.runtime.graph))
+        keyed.add(id);
     const rowErrors = keyed.size ? this.refreshRows(keyed) : [];
     // (ADR-326 판독 h7 — a prop whose value decides which positions stand (`presentWith` ·
     //  `bindingMaps` — a Cascader's `mode`) or a bound Cascader's start rows, written as a
@@ -4178,15 +4219,36 @@ export class CatalogCompositionRoot {
     this.undoLog = [];
     this.layoutTouched = false;
     let notices: Notice[];
+    let titles: { plan: ConsumePlan; notices: Notice[] } | undefined;
     try {
       notices = this.apply(plan);
+      // ADR-339 Decision 7 — a step may give a detail page another answer (a single-item binding
+      // added · removed · re-keyed), and the Breadcrumbs showing it stand in other roots.
+      // (Only an entry written, removed or re-bound can change an answer — typing a text or a
+      //  style patch walks no page.)
+      const stale = step.result.forward.some(
+        (op) =>
+          op.kind === "put" ||
+          op.kind === "remove" ||
+          op.kind === "setNodeBinding",
+      )
+        ? this.pageItems.changed(this.runtime.graph)
+        : [];
+      if (stale.length) {
+        const again = this.planBindingOwners(new Set(stale), step.result);
+        if (again.roots.length)
+          titles = { plan: again, notices: this.apply(again) };
+      }
     } catch (cause) {
       this.restore(cause);
       throw cause;
     } finally {
       this.undoLog = undefined;
     }
-    return () => this.deliver(plan, notices);
+    return () => [
+      ...this.deliver(plan, notices),
+      ...(titles ? this.deliver(titles.plan, titles.notices) : []),
+    ];
   };
   /** Restore this root's engine inputs after an aborted environment/root replacement. */
   restoreLayout(): void {
@@ -4198,6 +4260,8 @@ export class CatalogCompositionRoot {
     const log = this.undoLog!;
     this.undoLog = undefined;
     for (let index = log.length - 1; index >= 0; index--) log[index]();
+    // (ADR-339 — the revision goes back too: an answer read in the aborted step is not its.)
+    this.pageItems.forget();
     if (!this.layoutTouched) return;
     try {
       this.layout.reset();

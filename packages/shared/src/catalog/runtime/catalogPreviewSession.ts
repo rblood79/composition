@@ -947,6 +947,12 @@ export class CatalogPreviewSession {
   }
 
   /** The page shown: the one navigated to, else the project's first page. */
+  /** ADR-339 — the shown detail page's item title (the document head's). */
+  pageItemTitle(): string | undefined {
+    const pageId = this.pageId;
+    return pageId ? this.currentRoot?.pageItemTitle(pageId) : undefined;
+  }
+
   get pageId(): EntryId<"page"> | undefined {
     const graph = this.graph;
     if (!graph) return undefined;

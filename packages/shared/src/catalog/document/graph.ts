@@ -1,4 +1,6 @@
 import { isRichText, RICH_TEXT_HOST_TYPES } from "./textRuns";
+import { ownedChildren } from "./ownedChildren";
+import { catalogPageRecordProblem } from "./pageRecordCheck";
 import { catalogColorControlPropsError } from "./colorValue";
 import { catalogActionsDeep } from "./interactionActions";
 import {
@@ -118,20 +120,7 @@ export function tokenRefs(value: unknown, target: Set<string>): void {
   }
   for (const item of Object.values(record)) tokenRefs(item, target);
 }
-export function ownedChildren(entry: CatalogEntry): NodeId[] {
-  if (entry.kind === "page") return [...entry.children];
-  // A definition owns its template root (ADR-279 — a component's origin lives on the Local page);
-  // an unlocked library origin's override owns its template copy (ADR-282).
-  if (entry.kind === "definition" || entry.kind === "definitionOverride")
-    return entry.templateRootId ? [entry.templateRootId] : [];
-  if (entry.kind !== "node") return [];
-  const ids = [...entry.children];
-  for (const override of entry.descendantOverrides) {
-    if (override.kind === "replace") ids.push(override.replacementId);
-    if (override.kind === "fillSlot") ids.push(...override.childIds);
-  }
-  return ids;
-}
+export { ownedChildren };
 /**
  * ADR-284 — the collection a shared view reads through its source chain, or undefined when a
  * source is missing or the chain loops.
@@ -420,6 +409,9 @@ export function referencedIds(entry: CatalogEntry): string[] {
   }
   if (entry.kind === "theme") ids.push(...entry.tokenIds);
   if (entry.kind === "page" && entry.parentId) ids.push(entry.parentId);
+  // ADR-339: the collection a detail page declares.
+  if (entry.kind === "page" && entry.record?.collectionId)
+    ids.push(entry.record.collectionId);
   return ids;
 }
 /**
@@ -1750,6 +1742,10 @@ export class CatalogGraph {
       }
       return (rest ?? props) as P;
     };
+    if (entry.kind === "page") {
+      const problem = catalogPageRecordProblem(entry, get);
+      if (problem) throw new CatalogValidationError(problem, entry.id);
+    }
     if (entry.kind === "node") {
       const found = lookupDefinition(entry.definitionId);
       if (!found)

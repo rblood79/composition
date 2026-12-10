@@ -904,6 +904,10 @@ export interface TranslationKeys {
     removeBinding: string;
     bindingOpenTable: string;
     bindingItemKey: string;
+    bindingPageItem: string;
+    bindingPageItemTyped: string;
+    bindingPageItemOf: string;
+    crumbsLeaveDetailPages: string;
     bindingNewTable: string;
     bindingUsedBy: string;
     idCheckUnique: string;
@@ -1728,6 +1732,12 @@ export interface TranslationKeys {
     pageMetaHideSearch: string;
     pageMetaHideSitemap: string;
     pageMetaSiteDefault: string;
+    pageMetaItemTitle: string;
+    pageItem: string;
+    pageItemSource: string;
+    pageItemTitleField: string;
+    pageItemAuto: string;
+    pageItemAutoNone: string;
   };
   /** ADR-249 전체 메뉴 — 기존 어휘에 없는 분류 · 도움말 자리 항목만 (나머지는 재사용) */
   headerMenu: {

@@ -16,6 +16,7 @@ export interface CodeViewAppRoute {
   readonly path?: string;
   /** The element's component name (`<About />` → `About`). */
   readonly element: string;
+  readonly handle?: string;
   readonly children: readonly CodeViewAppRoute[];
 }
 
@@ -80,6 +81,7 @@ export function parseAppFile(code: string): CodeViewAppParsed {
     }
     let path: string | undefined;
     let element: string | undefined;
+    let handle: string | undefined;
     let children: CodeViewAppRoute[] = [];
     for (let prop = node.firstChild; prop; prop = prop.nextSibling) {
       if (prop.name !== "Property") continue;
@@ -99,6 +101,8 @@ export function parseAppFile(code: string): CodeViewAppParsed {
         else element = text(id);
       } else if (name === "children" && value.name === "ArrayExpression")
         children = items(value);
+      // (ADR-339 — derived from the page's item: kept as text, the planner refuses a rewrite.)
+      else if (name === "handle") handle = text(value);
       else outside(prop);
     }
     if (!element) {
@@ -110,6 +114,7 @@ export function parseAppFile(code: string): CodeViewAppParsed {
       to: node.to,
       ...(path !== undefined ? { path } : {}),
       element,
+      ...(handle === undefined ? {} : { handle }),
       children,
     };
   };

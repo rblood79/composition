@@ -17,6 +17,8 @@ import { useParams } from "react-router";
  * />
  */
 
+import { pagesSystemNodePage } from "../../../../../../packages/shared/src/catalog/document/pagesSystem";
+import { catalogRouteParams } from "../../../../../../packages/shared/src/catalog/document/routeParams";
 import { useI18n } from "@/i18n";
 import type { DataBindingValue } from "@composition/shared";
 import { resolveBoundCollection, resolveField } from "@composition/shared";
@@ -57,6 +59,7 @@ import {
 } from "../ui";
 import "./CollectionBinding.css";
 import { PropertyFieldset } from "./PropertyFieldset";
+import { PropertySelect } from "./PropertySelect";
 import { PropertyInput } from "./PropertyInput";
 import { useControlPopoverMetrics } from "./useControlPopoverMetrics";
 import { PanelSelect, PanelSelectItem } from "./PanelSelect";
@@ -274,6 +277,87 @@ function FieldMapSelect({
       </PanelSelect>
     </div>
   );
+}
+
+/**
+ * ADR-339 Decision 9 — on a detail page, the Item key can be picked instead of typed: 「this page's
+ * item」 writes the same `{{ params.<name> }}` the field takes by hand.
+ */
+function PageItemKeyChoice({
+  workspace,
+  elementId,
+  itemKey,
+  onChange,
+}: {
+  workspace: CatalogWorkspace;
+  elementId: string;
+  itemKey: string | undefined;
+  onChange: (key: string | undefined) => void;
+}) {
+  const { t } = useI18n();
+  const params = useCatalogStepReading(workspace, () => {
+    const position = workspace.positionOfRecord(elementId);
+    if (position?.target.kind !== "node") return [];
+    const graph = workspace.runtime.graph;
+    const pageId = pagesSystemNodePage(graph, position.target.id);
+    const page = pageId ? graph.getEntry(pageId) : undefined;
+    return page?.kind === "page" ? catalogRouteParams(page.route) : [];
+  });
+  if (!params.length) return null;
+  const keyOf = (name: string) => `{{ params.${name} }}`;
+  const picked = params.find((name) => keyOf(name) === itemKey?.trim()) ?? "";
+  return (
+    <PropertySelect
+      label={t("propertiesPanel.bindingPageItem")}
+      value={picked}
+      optionValueMode="literal"
+      translateOptions={false}
+      options={[
+        { value: "", label: t("propertiesPanel.bindingPageItemTyped") },
+        ...params.map((name) => ({
+          value: name,
+          label: t("propertiesPanel.bindingPageItemOf", { name }),
+        })),
+      ]}
+      onChange={(name) => {
+        if (name === picked) return;
+        onChange(name ? keyOf(name) : undefined);
+      }}
+    />
+  );
+}
+
+/**
+ * ADR-339 — a Breadcrumbs connected to Pages before ADR-337's later fix keeps a condition that
+ * leaves the `:name` pages out, so a detail page's title never shows. Said, not rewritten.
+ */
+function CrumbsDetailNotice({
+  workspace,
+  elementId,
+}: {
+  workspace: CatalogWorkspace;
+  elementId: string;
+}) {
+  const { t } = useI18n();
+  const leaves = useCatalogStepReading(workspace, () => {
+    const target = workspace.positionOfRecord(elementId)?.target;
+    if (target?.kind !== "node") return false;
+    const graph = workspace.runtime.graph;
+    const entry = graph.getEntry(target.id);
+    const binding = entry?.kind === "node" ? entry.binding : undefined;
+    const shared = binding?.viewId && graph.getEntry(binding.viewId);
+    const view = shared && shared.kind === "view" ? shared : binding?.view;
+    const text = JSON.stringify(view?.where ?? null);
+    return (
+      text.includes("data:field:f-pages-isDynamic") &&
+      text.includes('"value":false')
+    );
+  });
+  return leaves ? (
+    <div className="binding-empty" role="status">
+      {t("propertiesPanel.crumbsLeaveDetailPages")}
+    </div>
+  ) : null;
 }
 
 /**
@@ -607,6 +691,9 @@ export const CollectionBinding = memo(function CollectionBinding({
             />
           ))}
 
+        {ruleId === "Breadcrumbs" && workspace && elementId && (
+          <CrumbsDetailNotice workspace={workspace} elementId={elementId} />
+        )}
         {selectedCollectionId && missing.pages > 0 && (
           <div className="binding-empty" role="status">
             {t("datatable.pageMissingRows", { count: String(missing.pages) })}
@@ -639,6 +726,14 @@ export const CollectionBinding = memo(function CollectionBinding({
           )}
 
         {/* `useListData.getItem(key)` — 한 항목: 리터럴 key 또는 {{ params.id }} · {{ 변수 }} */}
+        {selectedCollectionId && readsOneItem && workspace && elementId && (
+          <PageItemKeyChoice
+            workspace={workspace}
+            elementId={elementId}
+            itemKey={value?.key}
+            onChange={(key) => value && onChange({ ...value, key })}
+          />
+        )}
         {selectedCollectionId && readsOneItem && (
           <PropertyInput
             label={t("propertiesPanel.bindingItemKey")}

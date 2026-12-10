@@ -905,7 +905,8 @@ try {
   );
   await page.screenshot({ path: `${OUT}/8-reference-target.png` });
   // 10 — Breadcrumbs alone decides its path: one in a shared layout, each page its own chain — a
-  // detail page (`:id`) too, the `:id` page above a page left out; a rule's edit of a Pages row's
+  // detail page (`:id`) too, the `:id` page above a page listed when the page's route has its names
+  // (ADR-339 사용자 결정 3); a rule's edit of a Pages row's
   // own column is refused (Preview).
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
@@ -1002,10 +1003,12 @@ try {
       .sort();
   }, trail);
   check(
-    "canvas: one layout Breadcrumbs = each page's own path (detail page in, `:id` page above out)",
-    ["Home › Blog", "Home › Blog › Article", "Home › Blog › Comments"].every(
-      (path) => layoutCrumbs.includes(path),
-    ),
+    "canvas: one layout Breadcrumbs = each page's own path (detail page in, `:id` page above in)",
+    [
+      "Home › Blog",
+      "Home › Blog › Article",
+      "Home › Blog › Article › Comments",
+    ].every((path) => layoutCrumbs.includes(path)),
     layoutCrumbs,
   );
   const previewCrumbs = {};
@@ -1028,7 +1031,7 @@ try {
       JSON.stringify({
         Blog: ["Home", "Blog"],
         Article: ["Home", "Blog", "Article"],
-        Comments: ["Home", "Blog", "Comments"],
+        Comments: ["Home", "Blog", "Article", "Comments"],
       }),
     previewCrumbs,
   );

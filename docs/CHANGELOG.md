@@ -7,6 +7,37 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [ADR-339 Implemented — 상세 페이지의 탭 제목 · Item key 고르기] - 2026-12-11
+
+### Added
+
+- 상세 페이지의 브라우저 탭 제목이 그 글의 제목이다. 페이지 Title 을 적으면 그것이 먼저다.
+- Form 의 Item key 를 적는 대신 「이 페이지의 항목」 을 고를 수 있다.
+- Code 보기가 상세 페이지의 항목을 보인다 (경로의 `handle` · 페이지의 `<title>`).
+
+## [ADR-339 Phase 3 — 중간의 글 항목] - 2026-12-11
+
+### Changed
+
+- 글 아래 페이지 (`/blog/:id/comments`) 의 Breadcrumbs 에 중간의 글 항목이 들어간다 (「홈 › 블로그 › 글 제목 › 댓글」). 누르면 그 글이 열린다. 예전에는 `:이름` 페이지가 빠졌다. 메뉴 (Nav · SideNav) 는 그대로 뺀다.
+
+## [ADR-339 Phase 2 — 상세 페이지의 Breadcrumbs 에 글 제목] - 2026-12-11
+
+### Added
+
+- 상세 페이지 (`/blog/:id`) 의 Breadcrumbs 마지막 항목이 페이지 이름 대신 그 페이지가 보여 주는 글의 제목이다. 주소가 바뀌거나 글을 고치면 따라 바뀐다. 불러오는 동안이거나 글이 없으면 페이지 이름이고, 빌더 Canvas 는 표의 첫 글 제목을 보인다.
+- 예전에 Pages 에 연결해 상세 페이지를 거르는 조건이 남은 Breadcrumbs 는 Data source 에 안내가 뜬다.
+
+## [ADR-339 Phase 1 — 상세 페이지의 「Page item」 설정] - 2026-12-11
+
+### Added
+
+- 경로에 `:이름` 이 있는 페이지의 Page Settings 에 「Page item」 (Data source · Title field) 이 생겼다. 비워 두면 그 페이지에서 `{{ params.… }}` 로 한 행을 보여 주는 연결에서 자동으로 찾고, 찾은 답을 칸에 보인다. 이 답을 Breadcrumbs 와 탭 제목이 읽는 것은 다음 단계다.
+
+## [ADR-339 Phase 0 — 상세 페이지의 항목 제목: 착수 전 확인] - 2026-12-11
+
+- 사용자에게 보이는 변화는 아직 없다. 상세 페이지의 Breadcrumbs · 탭 제목이 글 제목을 읽는 작업의 전제를 시험으로 고정했다 (`adr339PageItemTitle.test.tsx` — 현재 항목에는 링크가 없고, 템플릿 endpoint 는 그 표를 읽는 요소가 없어도 한 건을 조회한다).
+
 ## [ColorSwatchPicker 기본 색] - 2026-12-11
 
 ### Changed
