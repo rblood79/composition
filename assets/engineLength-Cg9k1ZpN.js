@@ -1,1 +1,0 @@
-import"./src-CANpwkrf.js";import{et as e}from"./computeChartScene-C_JqGmol.js";function t(t){let n=!0,r=t.replace(/\{length\.[^{}]+\}/g,t=>{let r=e(t);return typeof r!=`number`&&(n=!1),`${r}px`});return n?r:void 0}export{t};
