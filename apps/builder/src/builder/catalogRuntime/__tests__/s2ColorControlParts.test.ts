@@ -270,6 +270,32 @@ describe("S2 Color controls — handle, faces, swatch selection", () => {
     edit({ defaultValue: second });
     expect(selected()).toEqual([false, true, false, false, false, false]);
   });
+  it("a ColorSwatchPicker without a readable value selects its black swatch, as RAC does — Canvas = Preview", async () => {
+    const { of, html, edit, workspace } = await open("ColorSwatchPicker");
+    workspace.execute(
+      setFields({
+        targets: [
+          workspace.positionOfRecord(of("ColorSwatchPickerItem")[1]!.id)!
+            .target,
+        ],
+        props: { color: { kind: "set", value: "#000000" } },
+        label: "Edit properties",
+      }),
+    );
+    const both = () => [
+      of("ColorSwatch").map(
+        (swatch) => swatch.derivedProps?._swatchSelected === 1,
+      ),
+      [...html().querySelectorAll(".react-aria-ColorSwatchPickerItem")].map(
+        (item) => !!item.querySelector(".color-swatch-selection"),
+      ),
+    ];
+    const black = [false, true, false, false, false, false];
+    expect(both()).toEqual([black, black]);
+    edit({ defaultValue: "rebeccapurple" });
+    expect(both()).toEqual([black, black]);
+  });
+
   it("a ColorSwatch's S2 background: a translucent color over the swatch checkerboard, alpha 0 = the red slash — both consumers", async () => {
     const shapesOf = (color: string) =>
       draw("color_swatch", {

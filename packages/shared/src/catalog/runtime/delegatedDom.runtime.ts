@@ -5264,6 +5264,8 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
       }
       const element = createElement(AriaColorSwatchPickerItem as ElementType, {
         ...marker(input),
+        // (RAC's item id is its color and may not change — a new color is a new item.)
+        key: `${input.node.id}:${color.toString("hexa")}`,
         style: input.style,
         className: "react-aria-ColorSwatchPickerItem",
         color,

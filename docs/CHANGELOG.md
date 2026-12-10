@@ -24,6 +24,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Site 의 Theme color 에서 테마 색을 골라도 아무 일이 없던 문제.
 - ColorSwatch 의 색이나 ColorSwatchPicker 의 값에 색 이름 · 변수처럼 컴포넌트가 읽지 못하는 글자를 넣으면 화면이 그려지지 않던 문제. 값이 없을 때처럼 그린다 (`white` · `black` · `gray` · `transparent` 는 그 색으로).
+- 값이 없는 ColorSwatchPicker 에 검정 견본이 있으면 Preview 만 선택 표시를 하던 문제. Canvas 도 같이 표시한다.
+- Gantt 작업의 색이 CSS 색 이름이면 작업 편집 대화상자가 열리지 않던 문제.
+- ColorSwatchPicker 견본 항목의 색을 바꾸면 Preview 의 화면이 비던 문제.
 - 그림자 편집 팝오버의 안쪽 여백이 없어 입력칸이 가장자리에 붙던 문제.
 - 그림자 · Fill 행의 포커스 테두리가 칸 안쪽에 그려지던 문제. 다른 입력처럼 칸 전체를 두른다.
 - 패널에서 키보드로 이동하면 입력 칸의 포커스 테두리 안에 안쪽 버튼의 테두리가 또 그려지던 문제. 테두리는 하나만 그리고, 칸 안의 어느 버튼에 있는지는 옅은 바탕으로 보인다.

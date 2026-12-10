@@ -359,13 +359,11 @@ function catalogColorSwatchSelected(
   if (!item || typeOf(item) !== "ColorSwatchPickerItem") return false;
   const picker = get(item.parentId);
   if (!picker || typeOf(picker) !== "ColorSwatchPicker") return false;
-  const value = picker.props.value ?? picker.props.defaultValue;
-  if (typeof value !== "string" || !value.trim()) return false;
-  try {
-    return catalogColorHex(value) === color;
-  } catch {
-    return false;
-  }
+  // (RAC `useColorPickerState`: a picker without a value is black, so a black swatch is selected.)
+  const value =
+    catalogRacColor(picker.props.value ?? picker.props.defaultValue) ??
+    "#000000";
+  return catalogColorHex(value) === color;
 }
 
 /** The ColorThumb rule's box (`composition.containerStyles`): size, ring and shadow. */

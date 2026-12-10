@@ -1811,6 +1811,37 @@ it("열흘 작업의 일부만 표시해도 하루만큼 끌면 진행률이 10%
   ).toBe(60);
 });
 
+it("작업 색이 CSS 색 이름이어도 작업 편집기가 열리고 그 색을 견본으로 보인다", async () => {
+  const { h } = await openGantt();
+  try {
+    act(() => {
+      h.session.receive({
+        type: "CATALOG_DATA",
+        version: 1,
+        variables: [],
+        apiEndpoints: [],
+        collections: h.session.collections.map((c) => ({
+          ...c,
+          mockData: c.mockData?.map((row) => ({
+            ...row,
+            tone: "rebeccapurple",
+          })),
+        })),
+      } as never);
+      h.flush();
+    });
+    fireEvent.click(await h.view.findByRole("button", { name: /^Release,/ }));
+    const task = within(await h.view.findByRole("dialog", { name: "Release" }));
+    const option = task.getByRole("option", { name: "rebeccapurple" });
+    expect(
+      option.querySelector<HTMLElement>(".react-aria-ColorSwatch")!.style
+        .background,
+    ).toBe("rebeccapurple");
+  } finally {
+    h.view.unmount();
+  }
+});
+
 it("작업 편집기의 달력 팝업은 종일을 끄면 시각 칸을 보인다", async () => {
   const { h } = await openGantt();
   try {

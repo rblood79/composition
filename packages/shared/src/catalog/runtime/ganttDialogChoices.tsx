@@ -4,6 +4,7 @@ import {
   createElement,
   createContext,
   useContext,
+  type CSSProperties,
   type ReactNode,
   useRef,
   type ReactElement,
@@ -17,6 +18,7 @@ import {
   ganttBarColor,
   GANTT_DEFAULT_COLOR,
 } from "../rule/ganttBarColors";
+import { catalogRacColor } from "./colorControlParts";
 import type {
   CatalogCompositionRoot,
   CatalogConsumerNode,
@@ -121,10 +123,32 @@ export function useGanttDialogChoices(
     choices.current = { root, template, options, children };
     return patch(el, { children });
   }
-  const colorOf = (key: string) =>
-    parseColor(
-      ganttBarColor(key, (ref) => String(resolveToken(ref, root.colorMode))),
+  // A task's color is any CSS color; RAC reads fewer, so the rest is painted over its swatch.
+  const colorOf = (key: string) => {
+    const css = ganttBarColor(key, (ref) =>
+      String(resolveToken(ref, root.colorMode)),
     );
+    const rac = catalogRacColor(css);
+    return {
+      color: parseColor(rac ?? "#00000000"),
+      background: rac ? undefined : css,
+    };
+  };
+  const swatchProps = (
+    element: ReactElement,
+    row: { label: string } & ReturnType<typeof colorOf>,
+  ) => ({
+    color: row.color,
+    colorName: row.label,
+    ...(row.background
+      ? {
+          style: {
+            ...(element.props as { style?: CSSProperties }).style,
+            background: row.background,
+          },
+        }
+      : {}),
+  });
   const colorLabel = (key = GANTT_DEFAULT_COLOR) =>
     names[key] ??
     (ganttBadgeColors.includes(key)
@@ -173,7 +197,7 @@ export function useGanttDialogChoices(
       const rows = choices.map((key) => ({
         key,
         label: colorLabel(key),
-        color: colorOf(key),
+        ...colorOf(key),
       }));
       if (simple) {
         children = renderCatalogDom(root, sample, {
@@ -192,10 +216,7 @@ export function useGanttDialogChoices(
                       textValue: row.label,
                       "aria-label": row.label,
                       children: decorative(
-                        patch(swatchElement, {
-                          color: row.color,
-                          colorName: row.label,
-                        }),
+                        patch(swatchElement, swatchProps(swatchElement, row)),
                       ),
                     }),
                   ),
@@ -225,12 +246,7 @@ export function useGanttDialogChoices(
                     "aria-label": row.label,
                   });
                 if (part.ruleId === "ColorSwatch")
-                  return decorative(
-                    patch(content, {
-                      color: row.color,
-                      colorName: row.label,
-                    }),
-                  );
+                  return decorative(patch(content, swatchProps(content, row)));
               },
             }),
             { key: row.key },
