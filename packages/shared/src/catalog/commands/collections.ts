@@ -1,4 +1,3 @@
-import { CHART_CATEGORICAL_HEX } from "@composition/rendering";
 import { authoredGanttTableOf } from "../document/ganttIdentity";
 import type {
   AuthoredValue,
@@ -11,6 +10,7 @@ import type {
   WriteValue,
 } from "../document/types";
 import { COLLECTION_TYPE_TABLE } from "../document/collectionItems";
+import { SWATCH_COLORS } from "../document/colorSwatchPickerOrigins";
 import { resolveTableColumnKey } from "../../collections/resolveCollectionItems";
 import { descendantPatchOf } from "../document/types";
 import { readPropSource } from "../resolution/fieldSource";
@@ -694,11 +694,6 @@ export const insertCollectionItem =
 
 // ── Group items ───────────────────────────────────────────────────────────
 
-/**
- * ColorSwatch key = its color: a new swatch takes a color its siblings do not use — the Adobe
- * Spectrum `categorical12` the origin picker shows (and the Chart series use), then computed ones.
- */
-const SWATCH_COLORS = CHART_CATEGORICAL_HEX.map((hex) => hex.toUpperCase());
 function hslToHex(h: number, s: number, l: number): string {
   const sat = s / 100;
   const light = l / 100;
@@ -712,6 +707,7 @@ function hslToHex(h: number, s: number, l: number): string {
       .padStart(2, "0");
   return `#${hex(f(0))}${hex(f(8))}${hex(f(4))}`.toUpperCase();
 }
+/** A new swatch takes a color its siblings do not use: the origin picker's, then computed ones. */
 function unusedSwatchColor(taken: ReadonlySet<string>): string {
   for (const color of SWATCH_COLORS) if (!taken.has(color)) return color;
   for (let step = 1; step < 4096; step += 1) {

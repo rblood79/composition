@@ -83,6 +83,31 @@ async function open() {
   return { workspace, root, html };
 }
 
+/** The picker's +: a new, empty ColorSwatchPickerItem. */
+function addItem(workspace: CatalogWorkspace): NodeId {
+  const item = workspace.newId("node");
+  workspace.root.execute(
+    insertGroupItem({
+      hostId: PICKER,
+      entries: [
+        {
+          kind: "node",
+          id: item,
+          definitionId: "lib:definition:type-ColorSwatchPickerItem",
+          children: [],
+          props: {},
+          visual: {},
+          sizing: {},
+          descendantOverrides: [],
+        } as NodeEntry,
+      ],
+      rootId: item,
+      newId: workspace.newId,
+    }),
+  );
+  return item;
+}
+
 /** Decision 11 structure (tag · role · aria): the swatch's color is checked on its own. */
 function structure(html: string): string {
   const host = document.createElement("div");
@@ -159,26 +184,7 @@ describe("ADR-256 Phase 5b — ColorSwatchPicker items are ColorSwatchPickerItem
 
   it("the picker's + adds an item with an unused color and its ColorSwatch", async () => {
     const { workspace, root, html } = await open();
-    const item = workspace.newId("node");
-    workspace.root.execute(
-      insertGroupItem({
-        hostId: PICKER,
-        entries: [
-          {
-            kind: "node",
-            id: item,
-            definitionId: "lib:definition:type-ColorSwatchPickerItem",
-            children: [],
-            props: {},
-            visual: {},
-            sizing: {},
-            descendantOverrides: [],
-          } as NodeEntry,
-        ],
-        rootId: item,
-        newId: workspace.newId,
-      }),
-    );
+    const item = addItem(workspace);
     const added = [...root.canvasInputs.values()].find(
       (r) => r.sourceId === item,
     )!;
@@ -198,26 +204,7 @@ describe("ADR-256 Phase 5b — ColorSwatchPicker items are ColorSwatchPickerItem
         targets: [{ kind: "node", id: items()[2]!.sourceId as NodeId }],
       }),
     );
-    const item = workspace.newId("node");
-    workspace.root.execute(
-      insertGroupItem({
-        hostId: PICKER,
-        entries: [
-          {
-            kind: "node",
-            id: item,
-            definitionId: "lib:definition:type-ColorSwatchPickerItem",
-            children: [],
-            props: {},
-            visual: {},
-            sizing: {},
-            descendantOverrides: [],
-          } as NodeEntry,
-        ],
-        rootId: item,
-        newId: workspace.newId,
-      }),
-    );
+    const item = addItem(workspace);
     expect(items().find((r) => r.sourceId === item)!.props.color).toBe(
       COLORS[2],
     );
