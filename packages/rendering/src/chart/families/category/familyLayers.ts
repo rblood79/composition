@@ -17,6 +17,7 @@ import { chartHiddenSet } from "../../hiddenSeries";
 import { resolveChartLayers, type ResolvedChartLayer } from "../../layers";
 import { buildDotMarks, chartDotPosition, dotsAt } from "../../marks/dots";
 import { buildLineMarks } from "../../marks/line";
+import { layerColorSlots } from "../../colorSlots";
 import { seriesTokenIndex } from "../../presentation";
 import type { BandScale, LinearScale } from "../../scales";
 import {
@@ -118,9 +119,16 @@ export function planFamilyLayers(
   const shown = resolved.layers.filter((l) => !hidden?.has(l.identity));
   const palette = Math.max(1, metrics.seriesCount);
   // (family base 는 역할 색으로 칠한다 — 팔레트 자리는 레이어가 처음부터 쓴다.)
+  const slots = layerColorSlots(
+    resolved.layers.map(
+      (l) => seriesTokenIndex(l.layer.colorToken, palette) ?? undefined,
+    ),
+    0,
+    [],
+    palette,
+  );
   const colorOf = (layer: ResolvedChartLayer) =>
-    seriesTokenIndex(layer.layer.colorToken, palette) ??
-    resolved.layers.indexOf(layer) % palette;
+    slots[resolved.layers.indexOf(layer)]!;
   const items: FamilyLegendItem[] = resolved.layers.map((layer) => ({
     label: layer.name,
     seriesIndex: colorOf(layer),

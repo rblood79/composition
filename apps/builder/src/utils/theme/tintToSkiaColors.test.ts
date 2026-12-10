@@ -33,7 +33,10 @@ describe("ADR-302 accent 사다리 — chart-accent", () => {
       for (const token of CHART_ACCENT_TOKENS) {
         const step = COLOR_ALIASES[token]![mode] as number;
         expect(pink[mode][token]).toBe(pink.ladders.accent[mode][step]);
-        expect(pink[mode][token]).not.toBe(blue[mode][token]);
+        // (dark 사다리의 끝 1600 은 어느 tint 든 흰색이다 (Mono 9 번).)
+        if (mode === "dark" && step === 1600)
+          expect(pink[mode][token]).toBe("#ffffff");
+        else expect(pink[mode][token]).not.toBe(blue[mode][token]);
       }
   });
 });

@@ -45,12 +45,7 @@ import {
   resolveChartPresentation,
 } from "./presentation";
 import type { ResolvedChartPresentation } from "./presentation";
-import {
-  buildSeriesGrid,
-  gridSeriesCount,
-  referenceXValues,
-  sortCategories,
-} from "./series";
+import { buildSeriesGrid, gridSeriesCount, referenceXValues } from "./series";
 import {
   applyChartHidden,
   chartHiddenSet,
@@ -58,6 +53,7 @@ import {
   withSeriesTotal,
 } from "./hiddenSeries";
 import { withChartArcHole } from "./arcWidth";
+import { categoryColorizer, sortChartGrid } from "./categoryColors";
 import { resolveChartRoleDefaults, validateChartRoles } from "./roles";
 import type { SeriesGrid } from "./series";
 import { resolveTimeAxisModel } from "./timeAxis";
@@ -88,7 +84,10 @@ export interface ChartModelView {
    * ADR-328 Phase 2 — 직교 레이어의 모델 입력 (scene 이 조립부의 것을 넘긴다): base 가 쓴 색 자리 수를 받아 값 범위 ·
    * 범례 · 범주 배치 · 둘째 값 축을 준다. 없으면 지금과 같은 경로.
    */
-  layers?: (colorsUsed: number) => ChartLayerModel;
+  layers?: (
+    colorsUsed: number,
+    baseColors: readonly number[],
+  ) => ChartLayerModel;
 }
 
 export interface ChartModel {
@@ -250,18 +249,36 @@ export function resolveChartModel(
     rolePresentation,
   );
   // ADR-328 Phase 2 — 레이어 입력은 presentation 에 실어 layout · 값 눈금 (`valueIncludes`) 이 같이 읽는다.
-  const layerModel = view.layers?.(gridSeriesCount(built));
+  //   base 가 쓴 번호도 받아 색을 정하지 않은 레이어가 겹치지 않게 고른다.
+  const seriesCount = Math.max(1, metrics.seriesCount);
+  const colorize = categoryColorizer(
+    props,
+    built,
+    rolePresentation.seriesConfig,
+    seriesCount,
+  );
+  const baseColors = (): number[] => {
+    if (!legendColorsByCategory(props, gridSeriesCount(built)))
+      return built.series.map((series) => series.seriesIndex);
+    const ordered = sortChartGrid(
+      built,
+      props,
+      rolePresentation.dimension.scale,
+    );
+    const colored = colorize?.(ordered) ?? ordered;
+    return colored.categories.map((_, ci) =>
+      categoryColorIndex(ci, seriesCount, colored),
+    );
+  };
+  const layerModel = view.layers
+    ? view.layers(gridSeriesCount(built), baseColors())
+    : undefined;
   const presentation = layerModel
     ? { ...rolePresentation, layers: layerModel }
     : rolePresentation;
   // ADR-306 Phase 5 — bar · pie 의 `sort` (범주 축이 시간 · 숫자면 그 순서가 뜻이라 정렬하지 않는다).
   const sortGrid = (grid: SeriesGrid): SeriesGrid =>
-    (props.chartType === "bar" || props.chartType === "pie") &&
-    (props.sort === "ascending" || props.sort === "descending") &&
-    presentation.dimension.scale !== "time" &&
-    presentation.dimension.scale !== "linear"
-      ? sortCategories(grid, props.sort, props.chartType === "pie")
-      : grid;
+    sortChartGrid(grid, props, presentation.dimension.scale);
   const sorted = sortGrid(built);
   // ADR-306 Phase 6 — `highlight`: 원본 격자에서 한 번 고르고 (창 · 집계 뒤에도 같은 이름), 강조 밖은
   //   neutral 색 index. 지정이 없으면 같은 객체 (지금 그림 그대로).
@@ -281,13 +298,22 @@ export function resolveChartModel(
       ? resolveChartModel(rows, inputProps, { ...view, hiddenSeries: [] })
       : null;
   const highlight = resolveGridHighlight(props, shown);
-  const input = preHide
-    ? withPreHideColors(applyGridHighlight(shown, highlight), preHide.visible)
-    : applyGridHighlight(shown, highlight);
+  // 범주별 색 — 그리는 격자 (input · transformed · visible · 범례) 마다 이름으로, 숨김 전 색 자리를 정한 뒤에.
+  const before = preHide ? [preHide.visible, preHide.transformed] : [];
+  const withColors = (grid: SeriesGrid): SeriesGrid =>
+    colorize ? colorize(grid, before) : grid;
+  const input = withColors(
+    preHide
+      ? withPreHideColors(applyGridHighlight(shown, highlight), preHide.visible)
+      : applyGridHighlight(shown, highlight),
+  );
   const legendOptions =
     shown === sorted
       ? {}
-      : { legendGrid: applyGridHighlight(sorted, highlight), hidden };
+      : {
+          legendGrid: withColors(applyGridHighlight(sorted, highlight)),
+          hidden,
+        };
   const settings = presentation.budget;
   // ADR-216 — 시간 스케일은 정의상 기간 축 (인접 index = 인접 시각) 이라 `ordinal` 로 고정한다
   //   (`resolveAxisKind` 의 ISO 판정은 category 스케일의 예산 힌트 — breakdown §1 (3)).
@@ -374,12 +400,14 @@ export function resolveChartModel(
     grid: SeriesGrid,
     ...sources: ReadonlyArray<SeriesGrid | undefined>
   ): SeriesGrid =>
-    preHide
-      ? withPreHideColors(
-          grid,
-          ...sources.filter((g): g is SeriesGrid => g !== undefined),
-        )
-      : grid;
+    withColors(
+      preHide
+        ? withPreHideColors(
+            grid,
+            ...sources.filter((g): g is SeriesGrid => g !== undefined),
+          )
+        : grid,
+    );
   const transformed =
     budgeted.transformed === input
       ? input

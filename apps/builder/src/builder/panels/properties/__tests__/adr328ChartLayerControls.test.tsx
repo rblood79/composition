@@ -56,6 +56,18 @@ const VALUE_OPTIONS = ["sales", "plan", "lo", "hi"].map((key) => ({
   label: key,
 }));
 
+const CHOICES = {
+  options: [
+    { value: "reset", label: "Default" },
+    ...Array.from({ length: 6 }, (_, i) => ({
+      value: `--chart-series-${i + 1}`,
+      label: `Color ${i + 1}`,
+    })),
+  ],
+  swatches: {},
+  swatchesWithDefault: [],
+};
+
 /**
  * Chart 계약 (binding `accepts`) 의 필드 — `catalogEditContract` 와 같은 모양: 값은 `props`, 없으면 계약의
  * 기준값 (조건부 기준값은 base 종류로 푼다), 값이 없는 조건부 필드는 그 정의 (`defaultOf`) 를 싣는다.
@@ -105,6 +117,7 @@ function mount(
         moveItem={moveItem}
         evaluateVisibility={evaluateVisibility}
         paletteLength={6}
+        choices={CHOICES}
         onPatch={onPatch}
       />
     </I18nProvider>,
@@ -339,7 +352,7 @@ describe("ADR-328 G5 — Layers 컨트롤: 행의 칸", () => {
     expect(layersOf(onPatch)![0]).not.toHaveProperty("axis");
     pick("Color", "Default");
     expect(layersOf(onPatch)![0]).not.toHaveProperty("colorToken");
-    pick("Color", "Series 5");
+    pick("Color", "Color 5");
     expect(layersOf(onPatch)![0]).toMatchObject({
       colorToken: "--chart-series-5",
     });

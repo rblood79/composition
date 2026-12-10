@@ -84,6 +84,22 @@ export function parseSeriesIdentity(
   return null;
 }
 
+/** `chartCategoryIdentity` 의 형식인가 — 범주색 Chart 의 색 항목 key (`seriesConfig`). */
+export function isChartCategoryIdentity(id: string): boolean {
+  if (!id.startsWith("[")) return false;
+  try {
+    const parsed: unknown = JSON.parse(id);
+    return (
+      Array.isArray(parsed) &&
+      parsed.length === 2 &&
+      parsed[0] === "category" &&
+      typeof parsed[1] === "string"
+    );
+  } catch {
+    return false;
+  }
+}
+
 // ── 팔레트 토큰 ─────────────────────────────────────────────────────────────
 
 /**
@@ -408,7 +424,8 @@ export function resolveSeriesConfig(
         if (
           !isRecord(entry) ||
           typeof entry.key !== "string" ||
-          parseSeriesIdentity(entry.key) === null ||
+          (parseSeriesIdentity(entry.key) === null &&
+            !isChartCategoryIdentity(entry.key)) ||
           (Object.hasOwn(entry, "label") && typeof entry.label !== "string") ||
           (Object.hasOwn(entry, "colorToken") &&
             typeof entry.colorToken !== "string")

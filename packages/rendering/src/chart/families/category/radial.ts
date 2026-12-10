@@ -330,6 +330,7 @@ function radialTableGrid(
     indexOf: table.indexOf,
     ...(table.spans ? { spans: table.spans } : {}),
     colorsUsed: table.total,
+    baseColors: table.legend.flatMap((item) => item.seriesIndex ?? []),
     categoryMarks: table.values.length * categories.length,
     pointBase: false,
   };
@@ -547,6 +548,7 @@ export function radialScatterScene(ctx: CategoryContext) {
     categories,
     indexOf: (category) => categoryIndex.get(category),
     colorsUsed: color ? seriesNames.length : 1,
+    baseColors: (color ? seriesNames : [""]).map(colorOf),
     categoryMarks: 0,
     pointBase: true,
   });

@@ -1169,6 +1169,7 @@ export interface TranslationKeys {
     seriesColor: string;
     defaultColor: string;
     dormantSeries: string;
+    moreCategories: string;
     seriesUnavailable: string;
     seriesPreviewHint: string;
     pinToInstance: string;

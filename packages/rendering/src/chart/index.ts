@@ -77,6 +77,18 @@ export * from "./options";
 export * from "./hiddenSeries";
 export * from "./highlightOptions";
 export * from "./seriesItems";
+export {
+  chartColorUsers,
+  defaultColorSlots,
+  layerColorClaims,
+  layerColorSlots,
+  releaseChartColor,
+  usedColorTokens,
+} from "./colorSlots";
+export {
+  chartCategoryColorItems,
+  type ChartCategoryColorItem,
+} from "./categoryColors";
 export * from "./runtimeData";
 export {
   approxTextWidth,
@@ -123,6 +135,7 @@ export {
   resolveNumberPresentation,
   isSupportedCurrency,
   chartCategoryIdentity,
+  isChartCategoryIdentity,
   chartLayerIdentity,
   parseSeriesIdentity,
   resolveChartPresentation,

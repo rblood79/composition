@@ -54,6 +54,10 @@
   --chart-series-6: var(--chart-categorical-6);
   --chart-series-7: var(--chart-categorical-7);
   --chart-series-8: var(--chart-categorical-8);
+  --chart-series-9: var(--chart-categorical-9);
+  --chart-series-10: var(--chart-categorical-10);
+  --chart-series-11: var(--chart-categorical-11);
+  --chart-series-12: var(--chart-categorical-12);
   --chart-axis: var(--fg-muted);
   --chart-grid: var(--border);
   --chart-others: var(--fg-muted);
@@ -90,6 +94,10 @@
   --chart-series-6: var(--hue-gray);
   --chart-series-7: var(--hue-silver);
   --chart-series-8: var(--border);
+  --chart-series-9: var(--chart-accent-5);
+  --chart-series-10: var(--fg);
+  --chart-series-11: var(--chart-accent-6);
+  --chart-series-12: var(--chart-accent-7);
 }
 
 .react-aria-Chart.react-aria-Chart:where([data-focus-visible]) {

@@ -7,6 +7,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [Chart 색 견본 · 범주별 색] - 2026-12-10
+
+### Added
+
+- Pie, 시리즈가 하나인 Radial, 「Color By: Category」 막대에서 조각 · 막대마다 색을 고를 수 있다 (Series 구획). 고른 색은 정렬하거나 일부를 숨겨도 그 항목을 따라간다.
+
+### Changed
+
+- Chart 색이 8 개에서 12 개로 늘었다 (Adobe Spectrum 차트 색상표). 앞 여덟 색은 그대로라 항목이 8 개 이하인 Chart 는 바뀌지 않고, 9 번째 항목부터 앞 색을 되풀이하는 대신 새 색을 쓴다. 「Mono」 도 12 단계다.
+- Chart 의 Series · Layers 색 목록에 실제 색 견본이 나온다. 고른 팔레트와 테마의 색 그대로이고, 이름은 「Series 3」 대신 「Color 3」 이다.
+- 색 목록에서 다른 시리즈 · 조각 · 레이어가 쓰는 색은 고를 수 없다 (열두 색이 모두 쓰이면 고를 수 있고, 서로 바뀐다). 데이터가 늘어 새로 생긴 항목도 이미 정한 색을 피한다 — 항목이 색보다 많을 때만 겹친다.
+
 ## [공개 SelectBoxGroup 의 가로 배치] - 2026-12-10
 
 ### Fixed

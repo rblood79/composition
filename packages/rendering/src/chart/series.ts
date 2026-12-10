@@ -8,6 +8,7 @@
 import { monotoneTangents } from "./curves";
 import { toFiniteNumber } from "./scales";
 import { resolveFieldRef } from "../data/fieldIdIndex";
+import { assignColorSlots, layerColorClaims } from "./colorSlots";
 import { resolveChartPresentation, seriesIdentity } from "./presentation";
 import type {
   ResolvedChartPresentation,
@@ -87,6 +88,11 @@ export interface SeriesGrid {
    */
   categoryColors?: readonly number[];
   /**
+   * 사용자가 색을 지정한 범주 (`seriesConfig` 의 범주 항목) 와 그 색에서 비켜난 범주 — 범주 index → 팔레트 번호. 모델이 그리는 격자마다
+   * 이름으로 싣는다 (`categoryColorizer`). neutral (「기타」 · 강조 밖 · 선택 밖) 이 앞선다.
+   */
+  categoryOverrides?: ReadonlyMap<number, number>;
+  /**
    * ADR-327 Phase 2 — 숨김 전 시리즈 수 (시리즈를 숨긴 격자에만). 범례 종류 · 범주색 판정 (`gridSeriesCount`) 이
    * 읽는다 — 시리즈 둘인 radial 에서 하나를 숨겨도 시리즈 범례 · 시리즈 색이 그대로다.
    */
@@ -139,6 +145,7 @@ export type SeriesGridProps = Pick<
       | "sizeField"
       | "labelField"
       | "goalField"
+      | "layers"
     >
   >;
 
@@ -359,10 +366,17 @@ export function buildSeriesGrid(
     if (withExtras) extrasOf(series, ci, row);
   }
 
+  const styled = (series: SeriesData[]) =>
+    applySeriesConfig(
+      series,
+      presentation.seriesConfig,
+      palette,
+      layerColorClaims(props, palette),
+    );
   if (!parseDimension) {
     return {
       categories,
-      series: applySeriesConfig(orderedSeries, presentation.seriesConfig),
+      series: styled(orderedSeries),
       hasValues,
       rowsAt,
     };
@@ -372,7 +386,7 @@ export function buildSeriesGrid(
     categories: sorted.categories,
     positions: sorted.positions,
     rowsAt: sorted.rowsAt,
-    series: applySeriesConfig(sorted.series, presentation.seriesConfig),
+    series: styled(sorted.series),
     hasValues,
     parseFailures,
   };
@@ -424,13 +438,29 @@ function sortByPosition(
  * `seriesConfig` 적용 — 설정된 시리즈를 배열 순서대로 앞에, 미설정 시리즈를 출현
  * (group) / valueFields (columns) 순서대로 뒤에 둔다. 팔레트 인덱스는 **정렬 전**
  * 출현 순서로 이미 배정돼 있어 config 만 재정렬해도 색은 그대로다 (breakdown §2);
- * 검증된 토큰만 그 인덱스를 덮는다. 보이지 않는 시리즈의 설정은 건드리지 않는다
+ * 검증된 토큰만 그 인덱스를 덮고, 그 색이 기본값이던 시리즈는 빈 번호로 비켜난다 (`assignColorSlots`). 보이지 않는 시리즈의 설정은 건드리지 않는다
  * (휴면 보존 — 저장 배열은 여기서 읽기만 한다). ADR-312 Phase 4 — family 의 색 항목도 같은 규칙 (`chartSeriesItems`).
  */
 export function applySeriesConfig<
   T extends { id: string; label?: string; seriesIndex: number },
->(series: T[], seriesConfig: readonly ResolvedSeriesConfig[]): T[] {
-  if (seriesConfig.length === 0) return series;
+>(
+  series: T[],
+  seriesConfig: readonly ResolvedSeriesConfig[],
+  palette: number,
+  /** 레이어가 정한 번호 (`layerColorClaims`) */
+  claimed: ReadonlySet<number>,
+): T[] {
+  if (seriesConfig.length === 0 && claimed.size === 0) return series;
+  const fixed = new Map(seriesConfig.map((c) => [c.key, c.paletteIndex]));
+  const slots = assignColorSlots(
+    series.map((s) => s.seriesIndex),
+    series.map((s) => fixed.get(s.id)),
+    palette,
+    claimed,
+  );
+  series.forEach((s, i) => {
+    s.seriesIndex = slots[i]!;
+  });
   const byId = new Map(series.map((s) => [s.id, s]));
   const ordered: T[] = [];
   const placed = new Set<T>();
@@ -438,8 +468,6 @@ export function applySeriesConfig<
     const target = byId.get(config.key);
     if (!target || placed.has(target)) continue;
     if (config.label !== undefined) target.label = config.label;
-    if (config.paletteIndex !== undefined)
-      target.seriesIndex = config.paletteIndex;
     ordered.push(target);
     placed.add(target);
   }

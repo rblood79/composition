@@ -43,6 +43,7 @@ import {
   seriesAxialPoints,
   splitRuns,
 } from "../../marks/line";
+import { layerColorSlots } from "../../colorSlots";
 import { resolveChartPresentation, seriesTokenIndex } from "../../presentation";
 import { polarPoint } from "../../polar";
 import { resolveChartRoleDefaults } from "../../roles";
@@ -422,15 +423,21 @@ export const cartesianLayers: CartesianLayerHook = (
 
   return {
     diagnostics: resolved.diagnostics,
-    model(colorsUsed): ChartLayerModel {
+    model(colorsUsed, baseColors): ChartLayerModel {
       expand =
         props.stackType === "expand" &&
         (props.chartType === "bar" || props.chartType === "area") &&
         colorsUsed > 1;
+      const slots = layerColorSlots(
+        resolved.layers.map(
+          (l) => seriesTokenIndex(l.layer.colorToken, palette) ?? undefined,
+        ),
+        colorsUsed,
+        baseColors,
+        palette,
+      );
       const legend: LegendEntry[] = resolved.layers.map((layer, at) => {
-        const colorIndex =
-          seriesTokenIndex(layer.layer.colorToken, palette) ??
-          (colorsUsed + at) % palette;
+        const colorIndex = slots[at]!;
         colors.set(layer.id, colorIndex);
         return {
           label: layer.name,

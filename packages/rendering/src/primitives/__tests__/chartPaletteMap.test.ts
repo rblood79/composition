@@ -28,8 +28,8 @@ const generatedCss = readFileSync(
 );
 
 describe("ADR-215 chartPaletteMap — 표 하나, consumer 셋", () => {
-  it("categorical 8 = Spectrum 1 categorical-100..800 (RSC spectrumColors.ts) — 순서 고정", () => {
-    expect(CHART_CATEGORICAL_COUNT).toBe(8);
+  it("categorical 12 = Spectrum 1 categorical-100..1200 (RSC spectrumColors.ts) — 순서 고정", () => {
+    expect(CHART_CATEGORICAL_COUNT).toBe(12);
     expect(CHART_CATEGORICAL_HEX).toEqual([
       "#0fb5ae",
       "#4046ca",
@@ -39,6 +39,10 @@ describe("ADR-215 chartPaletteMap — 표 하나, consumer 셋", () => {
       "#72e06a",
       "#147af3",
       "#7326d3",
+      "#e8c600",
+      "#cb5d00",
+      "#008f5d",
+      "#bce931",
     ]);
   });
 
@@ -59,7 +63,7 @@ describe("ADR-215 chartPaletteMap — 표 하나, consumer 셋", () => {
     });
   });
 
-  it("tokenResolver 는 토큰 12 를 자기 CSS var 로 푼다", () => {
+  it("tokenResolver 는 토큰 19 를 자기 CSS var 로 푼다", () => {
     CHART_CATEGORICAL_TOKENS.forEach((token, i) => {
       expect(tokenToCSSVar(`{color.${token}}` as TokenRef)).toBe(
         `var(${chartCategoricalCssVar(i)})`,
@@ -80,8 +84,12 @@ describe("ADR-215 chartPaletteMap — 표 하나, consumer 셋", () => {
     });
   });
 
-  it("accent 4 단은 짙은 → 옅은 순서 (alias 단 내림차순)", () => {
-    const steps = CHART_ACCENT_TOKENS.map((t) => COLOR_ALIASES[t]!.light as number);
+  it("accent 앞 4 단은 짙은 → 옅은 순서 (alias 단 내림차순) · 단은 모두 다르다", () => {
+    const all = CHART_ACCENT_TOKENS.map((t) => COLOR_ALIASES[t]!.light);
+    expect(new Set(all).size).toBe(CHART_ACCENT_TOKENS.length);
+    const steps = CHART_ACCENT_TOKENS.slice(0, 4).map(
+      (t) => COLOR_ALIASES[t]!.light as number,
+    );
     expect(steps).toEqual([...steps].sort((a, b) => b - a));
   });
 });

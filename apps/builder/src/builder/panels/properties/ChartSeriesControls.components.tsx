@@ -1,10 +1,16 @@
 import { useI18n } from "@/i18n";
 
 import {
+  chartColorUsers,
   chartSeriesItemsAndNatural,
   chartSeriesNameOnly,
+  chartSeriesRolePainted,
+  defaultColorSlots,
+  isChartCategoryIdentity,
+  layerColorClaims,
+  releaseChartColor,
   seriesTokenIndex,
-  seriesTokenName,
+  usedColorTokens,
   type ChartProps,
   type ChartRow,
   type ChartSeriesConfig,
@@ -15,8 +21,6 @@ import type { ResolvedField } from "@composition/shared";
 import { ArrowDown, ArrowUp } from "lucide-react";
 
 import { memo, useMemo } from "react";
-
-import { Button } from "react-aria-components/Button";
 
 import { PropertyInput } from "../../components/property/PropertyInput";
 
@@ -31,7 +35,8 @@ import "./ChartAuthoringControls.css";
 import { readSeriesConfig } from "./chartPresentationPatch";
 
 import { lastOrderChange, swap } from "./ChartSeriesControls.runtime";
-import { useOwnedState } from "./useOwnedState";
+import { ChartSeriesConfigFooter } from "./ChartSeriesConfigFooter";
+import type { ChartPaletteChoices } from "./useChartPaletteChoices";
 
 /**
  * ADR-210 P2 — 시리즈 표시 설정 (이름 · 팔레트 토큰 · 순서 · 항목 초기화 · 휴면 설정).
@@ -51,6 +56,7 @@ export const ChartSeriesControls = memo(function ChartSeriesControls({
   fields,
   rows,
   paletteLength,
+  choices,
   isRefInstance,
   onPatch,
 }: {
@@ -60,18 +66,19 @@ export const ChartSeriesControls = memo(function ChartSeriesControls({
   rows: readonly ChartRow[];
   /** rule chart 채널의 팔레트 길이 — 토큰 후보 `--chart-series-1..N`. */
   paletteLength: number;
+  /** 색 Select 의 선택지 · 견본. */
+  choices: ChartPaletteChoices;
   /** ref 인스턴스이고 `seriesConfig` 가 아직 override 가 아닐 때 — 명시 고정 1회 (§2.2). */
   isRefInstance?: boolean;
   onPatch: (patch: Record<string, unknown>, force?: readonly string[]) => void;
 }) {
   const { t } = useI18n();
-  const [showDormant, setShowDormant] = useOwnedState(elementId, false);
   const props = Object.fromEntries(
     fields.map((field) => [field.key, field.currentValue]),
   ) as Record<string, unknown>;
   const configField = fields.find((field) => field.key === "seriesConfig");
   const config = readSeriesConfig(props.seriesConfig);
-  const { grid, naturalOrder, nameOnly } = useMemo(() => {
+  const { grid, naturalOrder, defaultColor, nameOnly } = useMemo(() => {
     const palette = Math.max(1, paletteLength);
     const chartProps = props as unknown as ChartProps;
     // ADR-312 Phase 4 — 그림과 같은 색 항목 목록 (`chartSeriesItems` — 종류마다 원천 하나) 과 설정을 뺀
@@ -84,12 +91,37 @@ export const ChartSeriesControls = memo(function ChartSeriesControls({
     return {
       grid: { series: items },
       naturalOrder: natural.map((series) => series.id),
+      // 역할 칠 (accent · neutral) 이 기본인 종류는 팔레트 번호가 기본색이 아니다 — 「기본」 에 견본을 두지 않는다.
+      defaultColor: chartSeriesRolePainted(chartProps.chartType)
+        ? null
+        : new Map(
+            defaultColorSlots(
+              natural.map((series) => series.seriesIndex),
+              natural.map(
+                (series) =>
+                  seriesTokenIndex(
+                    readSeriesConfig(chartProps.seriesConfig).find(
+                      (entry) => entry.key === series.id,
+                    )?.colorToken,
+                    palette,
+                  ) ?? undefined,
+              ),
+              palette,
+              layerColorClaims(chartProps, palette),
+            ).map((slot, i) => [natural[i]!.id, slot]),
+          ),
       nameOnly: chartSeriesNameOnly(chartProps.chartType),
     };
     // props 는 매 렌더 새 객체 — 실제 의존은 fields/rows 다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fields, rows, paletteLength]);
 
+  // 역할 칠이 기본인 종류는 색을 정한 시리즈만 팔레트를 쓴다.
+  const users = chartColorUsers(
+    props,
+    defaultColor ? grid.series : grid.series.filter((series) => series.colored),
+    paletteLength,
+  );
   const visibleIds = new Set(grid.series.map((series) => series.id));
   const dormant = config.filter((entry) => !visibleIds.has(entry.key));
   const entryOf = (id: string): ChartSeriesConfig | undefined =>
@@ -98,6 +130,7 @@ export const ChartSeriesControls = memo(function ChartSeriesControls({
   /** 현재 표시 순서대로 config 를 다시 쓴다 — 보이는 시리즈는 전부 항목이 되고 휴면은 뒤에 남는다. */
   const write = (
     mutate: (entries: ChartSeriesConfig[]) => ChartSeriesConfig[],
+    extra: Record<string, unknown> = {},
   ): void => {
     const visibleEntries = grid.series.map(
       (series) => entryOf(series.id) ?? { key: series.id },
@@ -117,20 +150,8 @@ export const ChartSeriesControls = memo(function ChartSeriesControls({
       ),
     );
     const trimmed = [...next.slice(0, lastMeaningful), ...dormant];
-    onPatch({ seriesConfig: trimmed });
+    onPatch({ ...extra, seriesConfig: trimmed });
   };
-
-  // 기본 항목은 PropertySelect legacy 규약의 `"reset"` — `value ""` 를 그 항목으로 표시하고
-  //   선택 시 `onChange("")` 로 돌려준다 (`value: ""` 옵션은 선택 표시가 안 된다).
-  const tokenOptions = [
-    { value: "reset", label: t("chart.defaultColor") },
-    // 표시는 순번 (`Series 3`) — 토큰 이름 `--chart-series-3` 은 2열 행 (필드당 ~86px) 에서
-    //   잘려 `--cha` 만 남는다. 저장값은 토큰 그대로.
-    ...Array.from({ length: Math.max(1, paletteLength) }, (_, i) => ({
-      value: seriesTokenName(i),
-      label: `${t("chart.series")} ${i + 1}`,
-    })),
-  ];
 
   return (
     <>
@@ -162,17 +183,35 @@ export const ChartSeriesControls = memo(function ChartSeriesControls({
                 label={t("chart.seriesColor")}
                 className="chart-series-color"
                 value={token}
-                options={tokenOptions}
+                options={choices.options}
+                disabledKeys={usedColorTokens(users, series.id, paletteLength)}
                 translateOptions={false}
-                onChange={(value) =>
-                  write((entries) =>
-                    entries.map((e, i) => {
-                      if (i !== index) return e;
-                      const { colorToken: _drop, ...rest } = e;
-                      return value ? { ...rest, colorToken: value } : rest;
-                    }),
-                  )
+                swatches={
+                  choices.swatchesWithDefault[
+                    defaultColor?.get(series.id) ?? -1
+                  ] ?? choices.swatches
                 }
+                onChange={(value) => {
+                  // 그 색을 정해 둔 다른 시리즈 · 레이어는 「기본」 으로 — 남는 색을 받는다.
+                  const { seriesConfig: released, ...layers } =
+                    releaseChartColor(
+                      props,
+                      value,
+                      series.id,
+                      visibleIds,
+                      paletteLength,
+                    );
+                  write(
+                    (entries) =>
+                      entries.map((e, i) => {
+                        if (i !== index)
+                          return released?.find((r) => r.key === e.key) ?? e;
+                        const { colorToken: _drop, ...rest } = e;
+                        return value ? { ...rest, colorToken: value } : rest;
+                      }),
+                    layers,
+                  );
+                }}
               />
             )}
             <div className="fieldset-actions actions-chart-series">
@@ -217,64 +256,16 @@ export const ChartSeriesControls = memo(function ChartSeriesControls({
           </div>
         );
       })}
-      {(isRefInstance && configField && !configField.isOverridden) ||
-      dormant.length > 0 ? (
-        <div className="chart-actions">
-          {isRefInstance && configField && !configField.isOverridden && (
-            <Button
-              type="button"
-              className="control-button"
-              onPress={() =>
-                onPatch({ seriesConfig: config }, ["seriesConfig"])
-              }
-            >
-              {t("chart.pinToInstance")}
-            </Button>
-          )}
-          {dormant.length > 0 && (
-            <Button
-              type="button"
-              className="control-button"
-              aria-expanded={showDormant}
-              onPress={() => setShowDormant((value) => !value)}
-            >
-              {t("chart.dormantSeries")} ({dormant.length})
-            </Button>
-          )}
-        </div>
-      ) : null}
-      {showDormant &&
-        dormant.map((entry) => (
-          <div key={entry.key} className="fieldset-row chart-field-row">
-            <fieldset className="properties-aria chart-field">
-              <legend className="fieldset-legend">{entry.key}</legend>
-              <div className="react-aria-control react-aria-Group">
-                <span className="chart-field-type">
-                  {entry.label ?? entry.key}
-                </span>
-              </div>
-            </fieldset>
-            <div className="fieldset-actions actions-chart-field">
-              <PropertyRowMenu
-                label={`${entry.key} ${t("chart.rowActions")}`}
-                items={[
-                  {
-                    id: "remove",
-                    label: t("common.remove"),
-                    icon: ACTION_ICONS.delete,
-                  },
-                ]}
-                onAction={() =>
-                  onPatch({
-                    seriesConfig: config.filter(
-                      (candidate) => candidate.key !== entry.key,
-                    ),
-                  })
-                }
-              />
-            </div>
-          </div>
-        ))}
+      <ChartSeriesConfigFooter
+        elementId={elementId}
+        configField={configField}
+        config={config}
+        // 범주 색 항목은 범주색 Chart 의 것 — 여기 내지 않는다 (저장은 `write` 가 그대로 남긴다).
+        dormant={dormant.filter((entry) => !isChartCategoryIdentity(entry.key))}
+        nameOf={(entry) => entry.key}
+        isRefInstance={isRefInstance}
+        onPatch={onPatch}
+      />
     </>
   );
 });

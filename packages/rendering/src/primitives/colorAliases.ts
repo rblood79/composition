@@ -429,6 +429,15 @@ export const COLOR_ALIASES: Readonly<Record<string, ColorAliasEntry>> = {
   "chart-accent-2": accent(900, 900, { source: "G0 역산 (사용자 결정 6)" }),
   "chart-accent-3": accent(700, 700, { source: "G0 역산 (사용자 결정 6)" }),
   "chart-accent-4": accent(400, 400, { source: "G0 역산 (사용자 결정 6)" }),
+  "chart-accent-5": accent(1600, 1600, {
+    source: "앞 색과 OKLab 거리 최대 (12 색, 2026-12-10)",
+  }),
+  "chart-accent-6": accent(500, 500, {
+    source: "앞 색과 OKLab 거리 최대 (12 색, 2026-12-10)",
+  }),
+  "chart-accent-7": accent(1100, 1100, {
+    source: "앞 색과 OKLab 거리 최대 (12 색, 2026-12-10)",
+  }),
 
   // ── selection-negative (테두리 · 선택 표시) — negative-border ──
   "selection-negative": {
@@ -467,6 +476,10 @@ export const COLOR_ALIASES: Readonly<Record<string, ColorAliasEntry>> = {
   "chart-categorical-6": constant("#72e06a", "Spectrum categorical 6"),
   "chart-categorical-7": constant("#147af3", "Spectrum categorical 7"),
   "chart-categorical-8": constant("#7326d3", "Spectrum categorical 8"),
+  "chart-categorical-9": constant("#e8c600", "Spectrum categorical 9"),
+  "chart-categorical-10": constant("#cb5d00", "Spectrum categorical 10"),
+  "chart-categorical-11": constant("#008f5d", "Spectrum categorical 11"),
+  "chart-categorical-12": constant("#bce931", "Spectrum categorical 12"),
   transparent: constant("transparent", "CSS keyword"),
   white: constant("#ffffff", "팔레트 상수"),
   black: constant("#000000", "팔레트 상수"),

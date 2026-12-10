@@ -55,7 +55,7 @@ const rule = COMPONENT_RULES_TABLE.Chart;
 
 it("rule: palettes.* 길이 == series 길이 (순번 계약) · 기본 팔레트 = Spectrum categorical", () => {
   expect(rule.chart!.series).toEqual(
-    Array.from({ length: 8 }, (_, i) => `{color.chart-categorical-${i + 1}}`),
+    Array.from({ length: 12 }, (_, i) => `{color.chart-categorical-${i + 1}}`),
   );
   for (const [id, tokens] of Object.entries(rule.chart!.palettes ?? {})) {
     expect(tokens.length, id).toBe(rule.chart!.series.length);

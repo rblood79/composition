@@ -83,8 +83,8 @@ export interface PolarLayerDraw {
 
 export interface CartesianLayerPlan {
   diagnostics: readonly ChartDiagnostic[];
-  /** 모델 입력 — base 가 쓴 색 자리 수 (시리즈 수) 를 받아 색을 정하지 않은 레이어의 색 자리를 잇는다. */
-  model(colorsUsed: number): ChartLayerModel;
+  /** 모델 입력 — base 가 쓴 색 자리 수 (시리즈 수) 와 번호를 받아 색을 정하지 않은 레이어의 색을 겹치지 않게 잇는다. */
+  model(colorsUsed: number, baseColors: readonly number[]): ChartLayerModel;
   /** 범주 축 range — 연속 축 위의 막대 레이어는 양끝을 막대 반 폭씩 줄인다 (breakdown §5.2). 아니면 그대로. */
   range(
     model: ChartModel,

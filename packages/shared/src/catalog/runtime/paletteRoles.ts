@@ -1,3 +1,4 @@
+import { CHART_CATEGORICAL_COUNT } from "@composition/rendering";
 import type { AppliedThemePalette } from "../document/types";
 import { contrastRatio } from "./accentContrast";
 import type { Ladder } from "./ladderGenerate";
@@ -33,6 +34,21 @@ function fitLightness(
   return best;
 }
 
+/** 0 ~ 1 에서 이미 쓴 단계들과 가장 먼 단계. */
+function farthest(used: readonly number[]): number {
+  let best = 0;
+  let gap = -1;
+  for (let step = 0; step <= 20; step++) {
+    const at = step / 20;
+    const near = Math.min(...used.map((other) => Math.abs(other - at)));
+    if (near > gap) {
+      gap = near;
+      best = at;
+    }
+  }
+  return best;
+}
+
 /** 선택 팔레트의 차트·컨트롤 역할. 사용자가 덮어쓴 개별 토큰은 resolver가 마지막에 적용한다. */
 export function applyPaletteRoles(
   roles: Record<string, string>,
@@ -44,12 +60,20 @@ export function applyPaletteRoles(
   const strong = hexToOklch(tone[900]!)!.l;
   const lightMode = strong < quiet;
   const backdrops = [roles["page-background"]!, roles.base!, roles["layer-1"]!];
-  for (let i = 0; i < 8; i++) {
+  const amounts = swatches.map((): number[] => []);
+  for (let i = 0; i < CHART_CATEGORICAL_COUNT; i++) {
     const swatch = swatches[i % swatches.length]!;
+    const own = amounts[i % swatches.length]!;
     // 원래의 명도 차이(특히 One Material)를 새 Tone의 범위 안에서도 보존한다.
     const weight = lightMode ? 1 - swatch.l : swatch.l;
-    // 6~8번째 시리즈는 첫 세 계열을 진한 쪽의 별도 단계로 반복한다.
-    const amount = i < swatches.length ? weight : 0.68 + 0.32 * weight;
+    // 둘째 바퀴는 진한 쪽의 별도 단계, 그 뒤는 같은 견본이 쓴 단계에서 가장 먼 단계로 반복한다.
+    const amount =
+      own.length === 0
+        ? weight
+        : own.length === 1
+          ? 0.68 + 0.32 * weight
+          : farthest(own);
+    own.push(amount);
     const l = quiet + (strong - quiet) * amount;
     roles[`chart-categorical-${i + 1}`] = fitLightness(
       { ...swatch, l },

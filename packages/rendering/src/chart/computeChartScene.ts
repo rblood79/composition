@@ -130,7 +130,7 @@ import { withChartArcHole } from "./arcWidth";
 import { resolveChartRoleDefaults, validateChartRoles } from "./roles";
 
 /** 팔레트 소진 시 순환 기준 — rule 의 series 배열 길이가 없을 때의 기본값. */
-export const CHART_DEFAULT_SERIES_COUNT = 8;
+export const CHART_DEFAULT_SERIES_COUNT = 12;
 
 export const CHART_DEFAULT_METRICS: ChartMetrics = {
   padding: 12,

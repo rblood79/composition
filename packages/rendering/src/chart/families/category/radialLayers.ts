@@ -13,6 +13,7 @@
 import { chartHiddenSet } from "../../hiddenSeries";
 import { resolveChartLayers, type ResolvedChartLayer } from "../../layers";
 import { polarPoint } from "../../polar";
+import { layerColorSlots } from "../../colorSlots";
 import { seriesTokenIndex } from "../../presentation";
 import { r2 } from "../../scales";
 import { chartRowKeys, chartSelecting } from "../../selection";
@@ -47,6 +48,8 @@ export interface RadialLayerGrid {
   spans?: readonly (readonly [string, string])[];
   /** base 가 쓴 색 자리 수 — 색을 정하지 않은 레이어의 색이 그 뒤부터다. */
   colorsUsed: number;
+  /** base 가 쓴 번호 (숨긴 시리즈 포함) — 레이어의 기본색이 피한다. */
+  baseColors: readonly number[];
   /** base 의 범주 표식 수 (그린 시리즈 × 범주) — 점 예산에서 먼저 뺀다. */
   categoryMarks: number;
   /** base 가 점 표식인가 (radialScatter) — 점 몫을 같이 나눈다. */
@@ -151,12 +154,17 @@ export function planRadialLayers(ctx: CategoryContext): RadialLayerPlan | null {
     },
     bind(grid) {
       const n = grid.categories.length;
-      const colorOf = (layer: ResolvedChartLayer, at: number) =>
-        seriesTokenIndex(layer.layer.colorToken, palette) ??
-        (grid.colorsUsed + at) % palette;
+      const slots = layerColorSlots(
+        resolved.layers.map(
+          (l) => seriesTokenIndex(l.layer.colorToken, palette) ?? undefined,
+        ),
+        grid.colorsUsed,
+        grid.baseColors,
+        palette,
+      );
       const legend: FamilyLegendItem[] = resolved.layers.map((layer, at) => ({
         label: layer.name,
-        seriesIndex: colorOf(layer, at),
+        seriesIndex: slots[at]!,
         id: layer.identity,
         ...(hidden?.has(layer.identity) ? { hidden: true } : {}),
       }));
@@ -165,7 +173,7 @@ export function planRadialLayers(ctx: CategoryContext): RadialLayerPlan | null {
       const data: (CategoryData | PointData)[] = [];
       let dropped = 0;
       for (const layer of shown) {
-        const color = colorOf(layer, resolved.layers.indexOf(layer));
+        const color = slots[resolved.layers.indexOf(layer)]!;
         if (!isCategoryType(layer.type)) {
           const points: PointData["points"] = [];
           rows.forEach((row, i) => {

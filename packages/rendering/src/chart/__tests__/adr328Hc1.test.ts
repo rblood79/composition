@@ -34,6 +34,9 @@ beforeAll(async () => {
     await loadChartFamily(id);
 });
 
+// 해시는 팔레트가 8 색이던 때의 것이다 — 같은 길이로 잰다 (12 색은 2026-12-10, 9 번째 항목의 색 번호만 다르다).
+const METRICS = { ...CHART_DEFAULT_METRICS, seriesCount: 8 };
+
 const hash = (scene: ChartScene) =>
   createHash("sha256").update(JSON.stringify(scene)).digest("hex").slice(0, 16);
 
@@ -140,7 +143,7 @@ describe("ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같�
           radial(type, patch),
           rows,
           size,
-          CHART_DEFAULT_METRICS,
+          METRICS,
         );
         expect(hash(scene)).toMatchSnapshot();
         // `layers: []` = 없음.
@@ -149,7 +152,7 @@ describe("ADR-328 HC1 — radial 세 종류 (좌표 + 표식 분리 전후 같�
             radial(type, { ...patch, layers: [] }),
             rows,
             size,
-            CHART_DEFAULT_METRICS,
+            METRICS,
           ),
         ).toEqual(scene);
       });
@@ -218,7 +221,7 @@ describe("ADR-328 HC1 — 44 종류 표본 scene", () => {
         props,
         rows,
         { width: 480, height: 320 },
-        CHART_DEFAULT_METRICS,
+        METRICS,
       );
       expect(scene.empty).toBe(false);
       expect(hash(scene)).toMatchSnapshot();

@@ -13,6 +13,7 @@ import {
   type ChartSeriesSource,
 } from "./presentation";
 import { chartActiveForm, resolveChartRoleDefaults } from "./roles";
+import { layerColorClaims } from "./colorSlots";
 import { applySeriesConfig, buildSeriesGrid } from "./series";
 import {
   SERIES_CHART_TYPES,
@@ -97,7 +98,7 @@ function gridItems(
       ...(chartActiveForm(props).id === "ranked"
         ? { metric: props.rankField }
         : {}),
-      ...(withConfig ? {} : { seriesConfig: undefined }),
+      ...(withConfig ? {} : { seriesConfig: undefined, layers: undefined }),
     },
     palette,
   ).series.map(({ id, key, label, seriesIndex }) => ({
@@ -160,7 +161,12 @@ function withSeriesConfig(
   const colored = new Set(
     config.filter((c) => c.paletteIndex !== undefined).map((c) => c.key),
   );
-  return applySeriesConfig(items, config).map((item) =>
+  return applySeriesConfig(
+    items,
+    config,
+    palette,
+    layerColorClaims(props, palette),
+  ).map((item) =>
     colored.has(item.id) ? { ...item, colored: true as const } : item,
   );
 }
@@ -211,6 +217,11 @@ export function chartSeriesItemsAndNatural(
 /** 패널 Series 섹션이 이름만 고치는 종류 (parallel — 축 순서는 값 열 목록, 선 색은 행마다). */
 export function chartSeriesNameOnly(type: unknown): boolean {
   return chartSeriesKind(type) === "valueFields";
+}
+
+/** 색을 정하지 않은 항목을 역할 칠 (accent · neutral) 로 그리는 종류 — 팔레트 번호가 기본색이 아니다 (`chartSeriesFill`). */
+export function chartSeriesRolePainted(type: unknown): boolean {
+  return type === "dumbbell" || type === "histogram" || type === "slope";
 }
 
 /** 항목 표시 이름 (설정 이름, 없으면 원본 값). */

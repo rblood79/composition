@@ -6,6 +6,7 @@ import {
 import {
   CHART_DEFAULT_SERIES_COUNT,
   CHART_LAYER_OPEN_BASES,
+  chartCategoryColorItems,
   chartForms,
   chartLegendToggleItems,
   chartTypeAcceptsColumns,
@@ -13,6 +14,7 @@ import {
   chartTypesReading,
   isFamilyChartType,
   resolveChartPalette,
+  type ChartProps,
   type ChartRow,
 } from "@composition/rendering";
 import {
@@ -34,6 +36,7 @@ import {
 } from "../../catalogRuntime/dataBinding";
 import { ChartAuthoringControls } from "./ChartAuthoringControls";
 import { ChartBudgetControls } from "./ChartBudgetControls";
+import { ChartCategoryColorControls } from "./ChartCategoryColorControls";
 import { ChartDataMappingControls } from "./ChartDataMappingControls";
 import { useOptionalCatalogWorkspace } from "../../catalogRuntime/react.runtime";
 import { chartPanelSourceColumns } from "../../catalogRuntime/chartRoleReconcile";
@@ -58,6 +61,7 @@ import {
   ChartDateFormatControl,
   ChartTimeAxisControls,
 } from "./ChartTimeAxisControls";
+import { useChartPaletteChoices } from "./useChartPaletteChoices";
 
 /**
  * ADR-210 컨트롤 3개가 읽는 필드 — `buildSeriesGrid`/`resolveChartPresentation` 입력 + 종류/색 축.
@@ -69,6 +73,8 @@ const CHART_CONTROL_FIELD_KEYS: ReadonlySet<string> = new Set([
   "metric",
   "color",
   "colorBy",
+  // 범주 색의 기본 견본이 그린 순서를 따른다.
+  "sort",
   "stackType",
   "dataMode",
   "valueFields",
@@ -144,7 +150,7 @@ export function chartHighlightInput(
   if (!props) return { props: fallbackProps, rows: fallbackRows };
   return {
     props,
-    rows: Array.isArray(props.data) ? (props.data as ChartRow[]) : [],
+    rows: Array.isArray(props.data) ? (props.data as ChartRow[]) : EMPTY_ROWS,
   };
 }
 
@@ -285,14 +291,16 @@ export function useChartPropertyExtras({
     [isChart, dataBindingKey, chartData, collections],
   );
   // ADR-215 — 선택된 팔레트의 길이. Series 섹션 색 Select 의 순번 후보 수.
+  const chartPalette =
+    typeof chartValues.palette === "string" ? chartValues.palette : undefined;
   const chartPaletteLength = isChart
-    ? resolveChartPalette(
-        resolveComponentRule("Chart")?.chart,
-        typeof chartValues.palette === "string"
-          ? chartValues.palette
-          : undefined,
-      ).length || CHART_DEFAULT_SERIES_COUNT
+    ? resolveChartPalette(resolveComponentRule("Chart")?.chart, chartPalette)
+        .length || CHART_DEFAULT_SERIES_COUNT
     : 0;
+  const paletteChoices = useChartPaletteChoices(
+    chartPalette,
+    chartPaletteLength,
+  );
   // 섹션 자리 (ADR-210/211 · 사용자 결정 2026-11-12 「Property 탭 섹션 병합」 5단계): Content = 정체 (종류 ·
   //   기준선) / Collection = Data source → 모드 · 값 필드 · 시간축 → 축 필드 (목록과 같은 섹션) / Series = 시리즈별 레코드 (적용되지 않는
   //   종류에서는 열지 않는다) / Appearance 말미 = 숫자 형식 / Interaction 말미 = 표시 예산.
@@ -307,6 +315,49 @@ export function useChartPropertyExtras({
       ),
     [isChart, chartControlFields, chartRows, chartPaletteLength],
   );
+  // 범주가 색을 가르는 Chart 는 시리즈 표 대신 범주별 색을 낸다. 범주는 Canvas 가 그리는 행에서 읽는다 — 연결의
+  //   보기 (조건 · 묶기) 를 지난 행이라 원본 collection 행과 다를 수 있다 (`chartHighlightInput` 과 같은 이유).
+  const drawnRows = isChart
+    ? chartHighlightInput(workspace, elementId, chartValues, chartRows).rows
+    : EMPTY_ROWS;
+  const categoryItems = useMemo(
+    () =>
+      isChart
+        ? chartCategoryColorItems(
+            Object.fromEntries(
+              chartControlFields.map((field) => [
+                field.key,
+                field.currentValue,
+              ]),
+            ) as unknown as ChartProps,
+            drawnRows,
+            chartPaletteLength,
+          )
+        : null,
+    [isChart, chartControlFields, drawnRows, chartPaletteLength],
+  );
+  const seriesControls = categoryItems ? (
+    categoryItems.length > 0 ? (
+      <ChartCategoryColorControls
+        elementId={elementId}
+        fields={chartControlFields}
+        items={categoryItems}
+        choices={paletteChoices}
+        isRefInstance={isRefInstance}
+        onPatch={handleChartPatch}
+      />
+    ) : null
+  ) : seriesApplies ? (
+    <ChartSeriesControls
+      elementId={elementId}
+      fields={chartControlFields}
+      rows={chartRows}
+      paletteLength={chartPaletteLength}
+      choices={paletteChoices}
+      isRefInstance={isRefInstance}
+      onPatch={handleChartPatch}
+    />
+  ) : null;
   // ADR-327 Phase 4 — 처음 숨긴 범례 항목 (`defaultHiddenSeries`): 범례 토글 · Do 가 다루는 항목 (`chartLegendToggleItems`)
   //   중에서 고른다. 숨길 수 있는 범례를 그리지 않는 종류는 칸이 없다.
   const legendItems = useMemo(
@@ -378,6 +429,7 @@ export function useChartPropertyExtras({
           moveItem={moveItem}
           evaluateVisibility={evaluateVisibility}
           paletteLength={chartPaletteLength}
+          choices={paletteChoices}
           onPatch={handleChartPatch}
         />
       </Suspense>
@@ -440,18 +492,7 @@ export function useChartPropertyExtras({
       sectionExtras: {
         // ADR-312 Phase 4 — 시리즈 표시 표를 읽는 family (stream · bump · skyline · marimekko · segmented ·
         //   waffle · dumbbell · histogram 묶음 · slope · parallel 축 이름) 도 Series 섹션을 연다.
-        series: seriesExtras(
-          seriesApplies ? (
-            <ChartSeriesControls
-              elementId={elementId}
-              fields={chartControlFields}
-              rows={chartRows}
-              paletteLength={chartPaletteLength}
-              isRefInstance={isRefInstance}
-              onPatch={handleChartPatch}
-            />
-          ) : null,
-        ),
+        series: seriesExtras(seriesControls),
         appearance: (
           <>
             {highlightControl}
@@ -500,18 +541,7 @@ export function useChartPropertyExtras({
       ),
     },
     sectionExtras: {
-      series: seriesExtras(
-        seriesApplies ? (
-          <ChartSeriesControls
-            elementId={elementId}
-            fields={chartControlFields}
-            rows={chartRows}
-            paletteLength={chartPaletteLength}
-            isRefInstance={isRefInstance}
-            onPatch={handleChartPatch}
-          />
-        ) : null,
-      ),
+      series: seriesExtras(seriesControls),
       appearance: (
         <>
           {highlightControl}

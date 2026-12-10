@@ -255,6 +255,56 @@ describe("ADR-327 2-e HC2 — Canvas (defaults) ↔ DOM (run value)", () => {
     );
   });
 
+  // 범주별 지정 색 (`seriesConfig` 의 범주 항목) — 두 조각이 같은 색이고 하나를 숨겨도 같은 자리.
+  it.each([
+    ["pie", ".recharts-pie-sector .recharts-sector"],
+    ["radial", ".recharts-radial-bar-sector"],
+  ] as const)("category colors — %s: same slots", async (chartType, at) => {
+    const scene = both(
+      P({
+        chartType,
+        color: undefined,
+        seriesConfig: ["Tue", "Thu"].map((name) => ({
+          key: chartCategoryIdentity(name),
+          colorToken: "--chart-series-6",
+        })),
+        defaultHiddenSeries: [chartCategoryIdentity("Mon")],
+      }),
+      // (시리즈 열이 있으면 radial 은 그 열을 기본으로 읽어 시리즈 색이 된다.)
+      ROWS.map(({ category, value }) => ({ category, value })),
+    );
+    const want = scenePaths(scene.marks);
+    expect(want.filter((slot) => slot === 5)).toHaveLength(2);
+    await vi.waitFor(() =>
+      expect(
+        [...host!.querySelectorAll(at)]
+          .map((el) =>
+            slotOf(el.matches("path") ? el : (el.querySelector("path") ?? el)),
+          )
+          .filter((slot) => slot !== null),
+      ).toEqual(want),
+    );
+  });
+
+  it("category colors — bar: same bars and colour slots", async () => {
+    await expectSameBars(
+      both(
+        P({
+          chartType: "bar",
+          color: undefined,
+          colorBy: "category",
+          sort: "descending",
+          seriesConfig: [
+            {
+              key: chartCategoryIdentity("Tue"),
+              colorToken: "--chart-series-6",
+            },
+          ],
+        }),
+      ).marks,
+    );
+  });
+
   it("hide — everything: both draw 「No data」 and no bars", async () => {
     const scene = both(
       P({

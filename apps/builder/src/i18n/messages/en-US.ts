@@ -133,6 +133,7 @@ const catalog: TranslationKeys = {
     seriesColor: "Color",
     defaultColor: "Default",
     dormantSeries: "Hidden series settings",
+    moreCategories: "More categories",
     seriesUnavailable:
       "Series names and colors do not apply when categories are colored.",
     seriesPreviewHint:

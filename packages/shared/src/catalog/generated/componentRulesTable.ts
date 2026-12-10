@@ -14490,8 +14490,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       borderWidth: "{border.width.thin}",
     },
     chart: {
-      // ADR-215 — 기본 팔레트 = Spectrum categorical 1~8 (chartPaletteMap.ts 리터럴, 테마 공용).
-      //   순서 = 인접 대비 최대 (teal · indigo · orange · pink · periwinkle · green · blue · purple).
+      // ADR-215 — 기본 팔레트 = Spectrum categorical 1~12 (chartPaletteMap.ts 리터럴, 테마 공용).
+      //   순서 = 인접 대비 최대 (teal · indigo · orange · pink · periwinkle · green · blue · purple …).
       series: [
         "{color.chart-categorical-1}",
         "{color.chart-categorical-2}",
@@ -14501,8 +14501,12 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         "{color.chart-categorical-6}",
         "{color.chart-categorical-7}",
         "{color.chart-categorical-8}",
+        "{color.chart-categorical-9}",
+        "{color.chart-categorical-10}",
+        "{color.chart-categorical-11}",
+        "{color.chart-categorical-12}",
       ],
-      // ADR-215 — 대안 팔레트. mono = accent 사다리 단 4 (ADR-302) + neutral 4 (단일 시리즈 ·
+      // ADR-215 — 대안 팔레트. mono = accent 사다리 단 7 (ADR-302) + neutral 5 (단일 시리즈 ·
       //   대시보드 단색 어법 — Pinterest `primary` / Apple tint 관행). 길이는 series 와 같다 (G3).
       palettes: {
         mono: [
@@ -14514,6 +14518,10 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           "{color.gray}",
           "{color.silver}",
           "{color.border}",
+          "{color.chart-accent-5}",
+          "{color.neutral}",
+          "{color.chart-accent-6}",
+          "{color.chart-accent-7}",
         ],
       },
       axis: "{color.neutral-subdued}",

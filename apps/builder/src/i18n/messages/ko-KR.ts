@@ -132,6 +132,7 @@ const catalog: TranslationKeys = {
     seriesColor: "색상",
     defaultColor: "기본",
     dormantSeries: "숨은 계열 설정",
+    moreCategories: "항목 더 보기",
     seriesUnavailable:
       "범주별 색 모드에서는 계열 이름·색 설정이 적용되지 않습니다.",
     seriesPreviewHint:

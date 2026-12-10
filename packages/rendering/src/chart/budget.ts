@@ -755,10 +755,12 @@ export interface NeutralCategories {
   unselected?: ReadonlyArray<ReadonlySet<number>>;
   /** ADR-327 Phase 2 — 숨김 전 범주색 자리 — `SeriesGrid.categoryColors`. */
   categoryColors?: readonly number[];
+  /** 범주마다 사용자가 지정한 팔레트 번호 — `SeriesGrid.categoryOverrides`. */
+  categoryOverrides?: ReadonlyMap<number, number>;
 }
 
 /**
- * 범주색 (`ci % palette`) — others 범주 · 강조 밖 범주 (ADR-306 Phase 6 `SeriesGrid.dimmed`) 면
+ * 범주색 (지정한 색, 없으면 `ci % palette`) — others 범주 · 강조 밖 범주 (ADR-306 Phase 6 `SeriesGrid.dimmed`) 면
  * `CHART_OTHERS_COLOR_INDEX`. 범주색 자리 전부가 이것을 쓴다.
  */
 export function categoryColorIndex(
@@ -769,7 +771,10 @@ export function categoryColorIndex(
   if (grid.othersIndex != null && ci === grid.othersIndex)
     return CHART_OTHERS_COLOR_INDEX;
   if (grid.dimmed?.has(ci)) return CHART_OTHERS_COLOR_INDEX;
-  return (grid.categoryColors?.[ci] ?? ci) % Math.max(1, palette);
+  return (
+    grid.categoryOverrides?.get(ci) ??
+    (grid.categoryColors?.[ci] ?? ci) % Math.max(1, palette)
+  );
 }
 
 /**

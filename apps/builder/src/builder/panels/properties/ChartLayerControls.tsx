@@ -8,10 +8,15 @@ import {
 } from "react";
 import { Button } from "react-aria-components/Button";
 import {
+  chartCategoryColorItems,
+  chartColorUsers,
   chartSeriesItemsAndNatural,
   getChartDescriptor,
+  layerColorSlots,
+  releaseChartColor,
   seriesTokenIndex,
   seriesTokenName,
+  usedColorTokens,
   type ChartProps,
   type ChartRow,
 } from "@composition/rendering";
@@ -35,6 +40,7 @@ import { PropertySwitch } from "../../components/property/PropertySwitch";
 import { ACTION_ICONS } from "../../config/actionIcons";
 import "./ChartAuthoringControls.css";
 import type { moveItem as MoveItem } from "./chartPresentationPatch";
+import type { ChartPaletteChoices } from "./useChartPaletteChoices";
 import type { evaluateVisibility as EvaluateVisibility } from "./generic/evaluateVisibility";
 
 const AddIcon = ACTION_ICONS.add;
@@ -135,6 +141,7 @@ export const ChartLayerControls = memo(function ChartLayerControls({
   rows,
   valueOptions,
   paletteLength,
+  choices,
   moveItem,
   evaluateVisibility,
   onPatch,
@@ -147,6 +154,8 @@ export const ChartLayerControls = memo(function ChartLayerControls({
   /** 값 필드 선택지 (원천의 열 — 저장 참조와 표시 이름). */
   valueOptions: readonly ChartLayerValueOption[];
   paletteLength: number;
+  /** 색 Select 의 선택지 · 견본. */
+  choices: ChartPaletteChoices;
   /** 첫 화면 모듈의 함수 — import 하지 않고 받는다 (위 주석). */
   moveItem: typeof MoveItem;
   evaluateVisibility: typeof EvaluateVisibility;
@@ -181,6 +190,31 @@ export const ChartLayerControls = memo(function ChartLayerControls({
   const fieldOf = (key: string) => contract.find((field) => field.key === key);
   const palette = Math.max(1, paletteLength);
 
+  /** base 의 색 항목 — 범주색이면 범주, 아니면 시리즈 (색을 시리즈 표로 정하지 않는 종류는 비어 있다). */
+  const baseItems =
+    chartCategoryColorItems(props as unknown as ChartProps, rows, palette) ??
+    chartSeriesItemsAndNatural(props as unknown as ChartProps, rows, palette)
+      .items;
+  const users = chartColorUsers(props, baseItems, palette);
+  /** 색을 정한다 — 그 색을 정해 둔 다른 레이어 · 시리즈는 「기본」 으로 (남는 색을 받는다). */
+  const setColor = (index: number, token: string) => {
+    const { layers: released = layers, ...series } = releaseChartColor(
+      props,
+      token,
+      layers[index]!.id,
+      new Set(baseItems.map((item) => item.id)),
+      palette,
+    );
+    onPatch({
+      ...series,
+      layers: (released as StoredLayer[]).map((layer, i) => {
+        if (i !== index) return layer;
+        const { colorToken: _drop, ...rest } = layer;
+        return token ? { ...rest, colorToken: token } : rest;
+      }),
+    });
+  };
+
   const add = () => {
     const type =
       base.layers.find((item) => item !== chartType) ?? base.layers[0];
@@ -188,25 +222,13 @@ export const ChartLayerControls = memo(function ChartLayerControls({
     const used = new Set(layers.map((layer) => layer.id));
     let n = layers.length + 1;
     while (used.has(`L${n}`)) n += 1;
-    // 색 — base 시리즈 뒤의 다음 빈 토큰 (base 시리즈 수가 바뀌어도 레이어 색이 그대로다).
-    const { layers: _own, ...baseProps } = props;
-    const taken = new Set<number>(
-      layers.flatMap((layer) => {
-        const index =
-          typeof layer.colorToken === "string"
-            ? seriesTokenIndex(layer.colorToken, palette)
-            : null;
-        return index === null ? [] : [index];
-      }),
-    );
-    const start = chartSeriesItemsAndNatural(
-      baseProps as unknown as ChartProps,
-      rows,
+    // 색 — base 항목 뒤의 다음 빈 토큰 (base 항목 수가 바뀌어도 레이어 색이 그대로다).
+    const slot = layerColorSlots(
+      [undefined],
+      baseItems.length,
+      users.map((user) => user.seriesIndex),
       palette,
-    ).items.length;
-    let slot = start % palette;
-    for (let i = 0; i < palette && taken.has(slot); i += 1)
-      slot = (slot + 1) % palette;
+    )[0]!;
     // 값 필드 — Chart 의 값 필드 (값 열 여러 개면 첫 값 열). 원천에 없는 열이면 비워 두고 고르게 한다
     //   (`metric` 의 기본값 `value` 가 원천에 없는 Chart — 재지정 슬롯, breakdown §3.1).
     const own =
@@ -240,13 +262,6 @@ export const ChartLayerControls = memo(function ChartLayerControls({
         ? [current]
         : []),
     ].map((type) => ({ value: type, label: getChartDescriptor(type).label }));
-  const tokenOptions = [
-    { value: "reset", label: t("chart.defaultColor") },
-    ...Array.from({ length: palette }, (_, i) => ({
-      value: seriesTokenName(i),
-      label: `${t("chart.series")} ${i + 1}`,
-    })),
-  ];
   const axisOptions = [
     { value: "primary", label: t("chart.layerAxisPrimary") },
     { value: "secondary", label: t("chart.layerAxisSecondary") },
@@ -312,9 +327,11 @@ export const ChartLayerControls = memo(function ChartLayerControls({
                   ? layer.colorToken
                   : ""
               }
-              options={tokenOptions}
+              options={choices.options}
+              disabledKeys={usedColorTokens(users, layer.id, palette)}
               translateOptions={false}
-              onChange={(next) => set(index, "colorToken", next || undefined)}
+              swatches={choices.swatches}
+              onChange={(next) => setColor(index, next)}
             />
             {seriesBase && !polar ? (
               <PropertySelect

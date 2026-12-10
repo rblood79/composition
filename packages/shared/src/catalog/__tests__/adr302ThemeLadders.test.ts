@@ -87,7 +87,7 @@ describe("ADR-302 — 사다리 lazy 로드", () => {
         expect(colors[key]).toBe(original.colors[mode][key]);
       }
       const keys = Array.from(
-        { length: 8 },
+        { length: 12 },
         (_, i) => `chart-categorical-${i + 1}`,
       );
       for (const key of ["accent-subtle", ...keys]) {
@@ -100,7 +100,7 @@ describe("ADR-302 — 사다리 lazy 로드", () => {
           color: true,
         });
       }
-      expect(new Set(keys.map((key) => colors[key])).size).toBe(8);
+      expect(new Set(keys.map((key) => colors[key])).size).toBe(12);
       for (const key of keys)
         expect(
           contrastRatio(colors[key]!, colors["layer-1"]!),
