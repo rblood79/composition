@@ -269,6 +269,8 @@ export interface DispatchContext {
   event?: Readonly<Record<string, unknown>>;
   /** The owner's bound items the keys name (`!item.<arg>` — `useListData.getItem`). */
   itemsOf?: RuleValueEnv["itemsOf"];
+  /** The owner's reference fields, as an item's path reads past them (ADR-338). */
+  itemReferences?: RuleValueEnv["itemReferences"];
   /** The owner's `selectionMode` is `single` (`!item.keys` is one item). */
   singleSelection?: boolean;
   /** The record whose rule runs (a `callEndpoint`'s Form is its own or its nearest). */
@@ -287,6 +289,9 @@ function resolveEventValue(
   return resolveRuleValue(value, {
     ...(context?.event ? { event: context.event } : {}),
     ...(context?.itemsOf ? { itemsOf: context.itemsOf } : {}),
+    ...(context?.itemReferences
+      ? { itemReferences: context.itemReferences }
+      : {}),
     singleSelection: context?.singleSelection ?? false,
     ...(deps?.readState
       ? {

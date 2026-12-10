@@ -49,7 +49,7 @@ import {
 import type { CatalogWorkspace } from "../../catalogRuntime/workspace";
 import { catalogStaticItemCount } from "../../../../../../packages/shared/src/catalog/commands";
 import { cascaderTableOf } from "../../../../../../packages/shared/src/catalog/runtime/cascader";
-import { catalogMissingPages } from "../../../../../../packages/shared/src/catalog/runtime/dataBinding";
+import { catalogMissingTargets } from "../../../../../../packages/shared/src/catalog/runtime/dataBinding";
 import {
   ActionIconButton,
   ActionTooltipTrigger,
@@ -464,11 +464,12 @@ export const CollectionBinding = memo(function CollectionBinding({
       : null;
   // ADR-337 Decision 5 — the rows the list leaves out because their page is gone (「대상 없음」 —
   // the lists' own reading, `catalogBoundRows`).
-  const missingPages = useMemo(
+  // (ADR-338 Decision 4 — and the rows shown whose reference finds no row: their values are empty.)
+  const missing = useMemo(
     () =>
       selectedCollection
-        ? catalogMissingPages(selectedCollection, collections)
-        : 0,
+        ? catalogMissingTargets(selectedCollection, collections)
+        : { pages: 0, targets: 0 },
     [selectedCollection, collections],
   );
   const fieldOptions: readonly DataField[] = (
@@ -606,9 +607,16 @@ export const CollectionBinding = memo(function CollectionBinding({
             />
           ))}
 
-        {selectedCollectionId && missingPages > 0 && (
+        {selectedCollectionId && missing.pages > 0 && (
           <div className="binding-empty" role="status">
-            {t("datatable.pageMissingRows", { count: String(missingPages) })}
+            {t("datatable.pageMissingRows", { count: String(missing.pages) })}
+          </div>
+        )}
+        {selectedCollectionId && missing.targets > 0 && (
+          <div className="binding-empty" role="status">
+            {t("datatable.targetMissingRows", {
+              count: String(missing.targets),
+            })}
           </div>
         )}
         {selectedCollectionId && repeatedKeys > 0 && (

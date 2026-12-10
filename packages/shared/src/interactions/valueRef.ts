@@ -8,6 +8,9 @@
  *   (`useListData.getItem(key)`): one item for `key` or a single selection, else the items
  * - `!var.<variableId>[.<path>]` — a variable's current value
  *
+ * An item's path may go on past a reference field's value (`!item.key.team.name` — ADR-338): the
+ * target row's field. An item itself is always the stored row — no reference cell is in it.
+ *
  * Anything else is itself (a literal). A path reads into an object; on a list it reads each item.
  */
 export type RuleValueRef =
@@ -45,6 +48,18 @@ export const KEY_EVENT_ARGS: ReadonlySet<string> = new Set(["key", "keys"]);
 export const itemRefIsSingle = (arg: string, singleSelection: boolean) =>
   arg === "key" || singleSelection;
 
+export interface RuleItemReferences {
+  /**
+   * The row a reference field's value points at (undefined = none). `over` = the target's value
+   * stands over the item's own flat one (a 「Page」 field). Undefined = not a reference field.
+   */
+  targetOf(
+    field: string,
+  ): { over: boolean; rowOf: (value: unknown) => unknown } | undefined;
+  /** The field holding an item's child items (they are rows of the same collection). */
+  readonly childrenKey?: string;
+}
+
 /** What a rule value reads when the rule runs. */
 export interface RuleValueEnv {
   /** The RAC callback's arguments by name (`DispatchContext.event`). */
@@ -54,6 +69,8 @@ export interface RuleValueEnv {
    * item); undefined = the owner shows no bound collection.
    */
   itemsOf?: (keys: readonly string[] | "all") => readonly unknown[] | undefined;
+  /** The owner's collection's reference fields, as an item's path reads past them (ADR-338). */
+  itemReferences?: RuleItemReferences;
   /** The owner's `selectionMode` is `single` (its `keys` name one item). */
   singleSelection?: boolean;
   /** A variable's current value; undefined = no such variable. */
@@ -75,6 +92,35 @@ function readPath(value: unknown, path: readonly string[]): unknown {
     return undefined;
   const [segment, ...rest] = path;
   return readPath((value as Record<string, unknown>)[segment!], rest);
+}
+
+/**
+ * ADR-338 Decision 5 — a path in an item: the stored row walked as `readPath` does, and where the
+ * path goes on past a reference field's value the target row's field (one step). The row's own flat
+ * value of the whole rest (`team.name` an API sent) is read first — a list's cell shows that one.
+ */
+function readItemPath(
+  item: unknown,
+  path: readonly string[],
+  references: RuleItemReferences,
+): unknown {
+  if (!path.length) return item;
+  if (Array.isArray(item))
+    return item.map((row) => readItemPath(row, path, references));
+  if (item === null || item === undefined || typeof item !== "object")
+    return undefined;
+  const record = item as Record<string, unknown>;
+  const [segment, ...rest] = path;
+  const value = record[segment!];
+  if (!rest.length) return value;
+  const reference = references.targetOf(segment!);
+  const flat = path.join(".");
+  if (flat in record && !reference?.over) return record[flat];
+  if (reference && (value === null || typeof value !== "object"))
+    return readPath(reference.rowOf(value), rest);
+  return segment === references.childrenKey
+    ? readItemPath(value, rest, references)
+    : readPath(value, rest);
 }
 
 const keysOf = (value: unknown): readonly string[] | "all" =>
@@ -112,5 +158,10 @@ export function resolveRuleValue(
   const picked = itemRefIsSingle(ref.arg, env?.singleSelection ?? false)
     ? (items[0] ?? null)
     : items;
-  return { ok: true, value: readPath(picked, ref.path) };
+  return {
+    ok: true,
+    value: env?.itemReferences
+      ? readItemPath(picked, ref.path, env.itemReferences)
+      : readPath(picked, ref.path),
+  };
 }

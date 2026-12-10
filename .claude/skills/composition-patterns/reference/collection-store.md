@@ -69,3 +69,10 @@
 - 판독 round 3 (2026-11-27) 로 더한 것: 작업별 method 표 (`document/collectionSave.ts` `CATALOG_SAVE_METHODS` — 패널 선택지 · 문서 검증 · `saveMethod` 가 같이 읽는다, 고침 연결에 DELETE 를 고를 수 없다) · 기준 버전 없는 고침 · 지우기는 보내지 않는다 (`planSave` `noVersion`) · 넣기 유실은 보낸 key 의 행이 보낸 값일 때만 확정 · 그 밖은 기다림 (`judgeRecheck`) · 확인 조회가 여러 행을 주면 그 key 의 행이 하나일 때만 그 행 (`readSavedRow` `keyFieldKey`) · 기다리는 행을 닫는 선택 `scope: "pending"` (`saveChanges` = 「다시 저장」 · `discardChanges` = 「대기 취소」 — `closePending`) · 저장 결과의 「결과 확인 필요 N건」 = 열린 전송의 행 수 · 끄기 명령이 저장 막대 · 「변경 저장」 규칙을 같이 지운다 (`catalogSaveDependents`).
 - 다시 읽은 행 · `judgeRecheck` 의 행은 이미 저장 값이다 — `apply(…, stored = true)` 로 두 번 진입 변환하지 않는다.
 - 대역 서버 `collections/save/saveEndpointStub.ts` (import 없음) 를 단위 Gate (`adr324Save.test.ts` — `fetch` 로) 와 live (`apps/builder/scripts/save-endpoint-stub.mjs` — Node type stripping, `/__stub/state` · `reset` · `fault`) 가 같이 쓴다.
+
+## 참조 셀 (ADR-338)
+
+- **참조를 따라 읽기 (ADR-338)**: 열이 가리키는 곳은 `fieldReferenceOf` (`collections/fieldReference.ts`) 하나가 답한다 (「Page」 포함 · 접두 없는 id) — `field.reference` 를 직접 읽지 않는다. 대상 행은 `viewTargetRowOf` 하나 (`reference.keyField` · 첫 행). `catalogBoundRows` 가 참조 열마다 행 **사본** 에 평면 셀 `<열>.<대상 필드>` 를 쓴다 (`referenceCells.ts` — 한 단계, 따로 들어오는 고정 행 · 서버 묶음 하위 행 · 자식 행도) 그래서 새 읽는 자리는 평면 key 만 읽으면 된다. 저장 · 편집 · 규칙의 항목 (`!item`) 은 원본 행이다. 참조 열은 자기 행의 같은 이름 값이 이기고 (빈 값도) 「Page」 는 셀이 이긴다. 같은 경로도 Table 열 메뉴 · 검색은 보이는 칸을, 보기 조건 · 필터 바는 대상 행을 읽는다 — 조건 id 로 가른다 (`view/cellReading.ts`). 저장형 토큰 `{#<참조 열 id>.#<대상 필드 id>}`. 게이트 `adr338OneReference.static` · `adr338ReferenceCells`.
+- **충돌 · 빈 대상**: 대상 행이 없으면 참조 열은 행을 두고 빈 값 (`missingTargets`), 「Page」 는 행을 뺀다 (`missingPages`). 대상 collection 이 아직 오지 않았으면 셀도 셈도 없다. 세션은 그려진 목록이 참조하는 API collection 을 끝 쪽까지 불러온다 (`referenceReads` — 그 collection 의 보기 요청과 따로, 보기 없는 조회 하나).
+- **파생 필드는 `id` 가 없다**: 셀의 필드는 `key` · `type` (Table 은 `path`) 만 갖는다 — 합성 id 는 원본의 임의 id 와 겹치고, 대상 필드를 전역 id 색인에 단독 등록하면 같은 id 를 가진 다른 collection 의 `{#<id>}` 가 바뀐다 (`registerFieldPath` 는 두 단계 Map).
+- **행 사본의 원본 연결은 비공개 필드** (`formula/compute.ts` `computedCopyOf`): 행마다 전역 `WeakMap` 에 넣으면 10,000 행 읽기의 p95 가 GC 로 25 ~ 30 ms 가 된다 (2026-12-10 실측 → 7 ~ 9 ms).

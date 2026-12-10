@@ -12,7 +12,7 @@
  * RAC's (`startResize` — the DOM's) and 「Filter…」 opens the Column's filter dialog (the DOM's — its
  * write is `catalogColumnFilterPatch`); the others write a slice here.
  */
-import type { DataFieldId, ViewComparison } from "../document/types";
+import type { DataFieldPath, ViewComparison } from "../document/types";
 import {
   viewConditionSkips,
   type ViewFieldKind,
@@ -67,7 +67,7 @@ export interface CatalogColumnMenuColumn {
    */
   readonly filterOps?: readonly ViewComparison[];
   /** ADR-320 — the data field the Column's filter reads (its condition's field in the tree). */
-  readonly field?: DataFieldId;
+  readonly field?: DataFieldPath;
   /**
    * ADR-315 Phase 5 — the end user may group the Table's rows by this Column (TanStack
    * `enableGrouping`); `groupable` = it has a data field to group by (a bound Table's).

@@ -26,6 +26,12 @@ import {
 } from "react";
 import { useI18n } from "../../../i18n";
 import { useCollections } from "../../stores/data";
+import type { DataTable } from "../../../types/builder/data.types";
+import type { DataBindingValue } from "../../../../../../packages/shared/src/types/collection.types";
+import {
+  catalogBindingRef,
+  catalogBoundRows,
+} from "../../catalogRuntime/dataBinding";
 import { ChartAuthoringControls } from "./ChartAuthoringControls";
 import { ChartBudgetControls } from "./ChartBudgetControls";
 import { ChartDataMappingControls } from "./ChartDataMappingControls";
@@ -100,6 +106,19 @@ const CHART_HIGHLIGHT_TYPES: ReadonlySet<string> = new Set(
 const ChartHighlightField = lazy(() => import("./ChartHighlightField"));
 const EMPTY_FIELDS: ResolvedField[] = [];
 const EMPTY_ROWS: readonly ChartRow[] = [];
+/** The rows a connected Chart draws from — its lists' reading (reference cells in them, ADR-338). */
+const chartBoundRows = (
+  binding: unknown,
+  collections: readonly DataTable[],
+): readonly ChartRow[] => {
+  const ref = catalogBindingRef(binding as DataBindingValue);
+  const rows = ref && catalogBoundRows(ref, collections as never, "records");
+  return (
+    rows
+      ? rows.map((row) => row.values)
+      : readDataBindingRows(binding, collections as never)
+  ) as ChartRow[];
+};
 
 /**
  * 강조 항목을 재는 입력 — Canvas 가 그리는 record 의 props · 행 (`data` — 연결된 Chart 는 보기의 조건 · 정렬 ·
@@ -231,10 +250,7 @@ export function useChartPropertyExtras({
   const chartRows: readonly ChartRow[] = useMemo(
     () =>
       chartValues.dataBinding
-        ? (readDataBindingRows(
-            chartValues.dataBinding,
-            collections,
-          ) as ChartRow[])
+        ? chartBoundRows(chartValues.dataBinding, collections)
         : (chartData ?? EMPTY_ROWS),
     // dataBinding 객체는 contract 마다 새 참조 — 직렬화 키로 본다.
     // eslint-disable-next-line react-hooks/exhaustive-deps

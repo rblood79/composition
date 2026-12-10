@@ -30,6 +30,7 @@ import {
   type DispatchContext,
   type DispatchDeps,
 } from "../../interactions/dispatcher";
+import { type RuleItemReferences } from "../../interactions/valueRef";
 import { type InteractionRule } from "../../interactions/interactionRule.types";
 import type { CatalogToastOptions } from "../../interactions/interactionRule.types";
 import {
@@ -462,6 +463,8 @@ export interface CatalogPreviewInteractionsOptions {
     collectionId: string,
     keys: readonly string[] | "all",
   ) => readonly unknown[];
+  /** ADR-338 — a collection's reference fields, as an item's path reads past them. */
+  itemReferences?: (collectionId: string) => RuleItemReferences | undefined;
   /** The record drawing `ownerId` on `recordId`'s chain: an element variable's value key. */
   ownerRecord?: (recordId: string, ownerId: string) => string | undefined;
   /** A rule that could not run (the old Preview's warning — never a silent no-op). */
@@ -1388,31 +1391,46 @@ export class CatalogPreviewInteractions implements CatalogDomRuntime {
    */
   private itemsContext(
     id: string,
-  ): Pick<DispatchContext, "itemsOf" | "singleSelection"> {
+  ): Pick<DispatchContext, "itemsOf" | "itemReferences" | "singleSelection"> {
     const itemsByKeys = this.options.itemsByKeys;
     if (!itemsByKeys) return {};
+    const collectionOf = (): string | undefined => {
+      const graph = this.options.graph();
+      const record = this.options.root()?.domInputs.get(id);
+      if (!graph || !record) return undefined;
+      for (const sourceId of [
+        record.sourceId,
+        ...(record.collapsedSourceIds ?? []),
+      ]) {
+        const entry = graph.getEntry(sourceId as never);
+        const collectionId =
+          entry?.kind === "node" ? entry.binding?.collectionId : undefined;
+        if (collectionId) return collectionId.replace(/^data:collection:/, "");
+      }
+      return undefined;
+    };
+    const references = () => {
+      const collectionId = collectionOf();
+      return collectionId
+        ? this.options.itemReferences?.(collectionId)
+        : undefined;
+    };
     return {
       itemsOf: (keys) => {
-        const graph = this.options.graph();
         const record = this.options.root()?.domInputs.get(id);
-        if (!graph || !record) return undefined;
+        if (!record) return undefined;
         // (ADR-327 Decision 5 — a Chart's items are its drawn marks', not the collection's rows.)
         if (record.ruleId === "Chart")
           return catalogChartItems(record.props, keys);
-        for (const sourceId of [
-          record.sourceId,
-          ...(record.collapsedSourceIds ?? []),
-        ]) {
-          const entry = graph.getEntry(sourceId as never);
-          const collectionId =
-            entry?.kind === "node" ? entry.binding?.collectionId : undefined;
-          if (collectionId)
-            return itemsByKeys(
-              collectionId.replace(/^data:collection:/, ""),
-              keys,
-            );
-        }
-        return undefined;
+        const collectionId = collectionOf();
+        return collectionId ? itemsByKeys(collectionId, keys) : undefined;
+      },
+      // (Read when a rule reads an item's path, as its items are.)
+      itemReferences: {
+        targetOf: (field) => references()?.targetOf(field),
+        get childrenKey() {
+          return references()?.childrenKey;
+        },
       },
       // (Read at render, as RAC reads `selectionMode` — a change renders the record again.)
       singleSelection:

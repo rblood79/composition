@@ -3,6 +3,10 @@
  * running bar (the Preview session) — not by the first screen's resolver, so it is a module of its
  * own.
  */
+import {
+  fieldReferenceOf,
+  type FieldReference,
+} from "../../collections/fieldReference";
 import type { CatalogEntry, NodeEntry } from "../document/types";
 import { catalogFilterBarCollection } from "./filterBar";
 
@@ -25,7 +29,8 @@ export function catalogFilterBarFieldList(
   key: string;
   label: string;
   type?: string;
-  reference?: string;
+  /** What the field points at (a 「Page」 field too) — its collection's data id and key field. */
+  reference?: FieldReference;
   hidden: boolean;
 }[] {
   const collectionId = catalogFilterBarCollection(bar, read);
@@ -50,8 +55,8 @@ export function catalogFilterBarFieldList(
       key: field.key,
       label: field.label ?? field.key,
       ...(field.type ? { type: field.type } : {}),
-      ...(field.reference?.collectionId
-        ? { reference: field.reference.collectionId }
+      ...(fieldReferenceOf(field)
+        ? { reference: fieldReferenceOf(field)! }
         : {}),
       hidden: hidden.has(field.id),
     }));

@@ -2709,6 +2709,9 @@ const catalog: TranslationKeys = {
     pageNone: "없음",
     pageMissing: "대상 없음",
     pageMissingRows: "지워진 페이지를 가리키는 행 {count} 개는 목록에서 빠졌다",
+    targetMissingRows:
+      "참조하는 행이 없는 행 {count} 개는 그 값이 빈 값으로 보인다",
+    targetMissing: "대상 없음",
     editorNoKey:
       "key 필드가 없음 — 실행 중인 앱에서 고친 값이 다시 불러오면 사라진다. 열 설정에서 「key 필드」 를 켜면 남는다.",
     confirmDelete: "정말 삭제하시겠습니까?",
@@ -4225,6 +4228,8 @@ const formattedMessages: Record<
   "datatable.importRows": (args) => `${String(args?.count ?? 0)}행`,
   "datatable.importDone": (args) =>
     `${String(args?.rows ?? 0)}행 가져왔습니다.`,
+  "datatable.targetMissingRows": (args) =>
+    `참조하는 행이 없는 행 ${String(args?.count ?? 0)} 개는 그 값이 빈 값으로 보인다`,
   "datatable.pageMissingRows": (args) =>
     `지워진 페이지를 가리키는 행 ${String(args?.count ?? 0)} 개는 목록에서 빠졌다`,
   "datatable.apiSaved": (args) =>

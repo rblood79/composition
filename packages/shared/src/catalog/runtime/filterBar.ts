@@ -6,6 +6,7 @@
  * the field its path ends at, read through the bar's lists' collection (a reference path walks into
  * the referenced collection — `fields[0]` is the condition's first path).
  */
+import { fieldReferenceOf } from "../../collections/fieldReference";
 import type {
   CatalogEntry,
   NodeEntry,
@@ -38,6 +39,14 @@ export function catalogFilterBarStartTree(
   return catalogFilterTreeRead(setValue(bar, "defaultQuery")) ?? undefined;
 }
 
+/** The document id of the collection a field points at. */
+const targetOf = (
+  field: Parameters<typeof fieldReferenceOf>[0],
+): string | undefined => {
+  const reference = fieldReferenceOf(field);
+  return reference && `data:collection:${reference.collectionId}`;
+};
+
 /** The collection the bar's lists read (its first bound list's). */
 export function catalogFilterBarCollection(
   bar: NodeEntry,
@@ -69,7 +78,7 @@ export function catalogFilterFieldKind(
         ? collection.schema.find((item) => item.id === fieldId)
         : undefined;
     type = field?.type;
-    at = field?.reference?.collectionId;
+    at = targetOf(field);
   }
   return type ? viewFieldKind(type) : undefined;
 }
@@ -92,7 +101,7 @@ export function catalogFilterFieldLabel(
         ? collection.schema.find((item) => item.id === fieldId)
         : undefined;
     names.push(field ? (field.label ?? field.key) : fieldId);
-    at = field?.reference?.collectionId;
+    at = targetOf(field);
   }
   return names.join(" › ");
 }

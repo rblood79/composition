@@ -47,10 +47,12 @@ import { collectionRowKeyOf } from "./cascaderLevels";
 import { formulaRuntimeSync } from "../../collections/formula/engine";
 import { resolveCollectionSnapshot } from "../../collections/collectionSnapshot";
 import {
-  isPageField,
-  PAGES_DATA_ID,
-  withPageCells,
-} from "../../collections/pageField";
+  registerReferenceCells,
+  withReferenceCellFields,
+  withReferenceCells,
+  type ReferenceCells,
+} from "../../collections/referenceCells";
+import { fieldReferenceOf } from "../../collections/fieldReference";
 import { catalogRowQueryResolve, type CatalogRowQuery } from "./viewQuery";
 import { viewSortOrder } from "../../collections/view/sortOrder";
 import {
@@ -229,53 +231,60 @@ export function catalogFieldUsageElements(
 }
 
 /**
- * ADR-337 Decision 5 — a collection with a page field as its lists read it: its rows with the page
- * values beside each page field (`withPageCells`, the pages = the Pages system collection's rows —
- * none when the project has no Pages entry: every named page is gone, loudly). The same table while
- * the rows and the pages stay (a view's memo keys on the rows). Rows not loaded yet stay as they are.
+ * ADR-338 Decision 3 — a collection with reference fields (a 「Page」 field is one) as its lists read
+ * it: its rows with each reference's target values beside it (`withReferenceCells`), and those cells
+ * among its fields (no `id` — a Column · a sort finds one by its key, an id index and a view do not
+ * see it). Rows not loaded yet stay as they are. `cells` = the same reading of rows that arrive
+ * apart from the collection's own (a server's pinned rows · a server group's rows). Undefined = no
+ * reference field.
  */
-const pageCellTables = new WeakMap<
-  object,
-  { rows: readonly unknown[]; table: CollectionDataSource; missing: number }
->();
-function pageCellsTable(
+function referenceCellsTable(
   table: CollectionDataSource,
   sources: readonly CollectionDataSource[],
-): { table: CollectionDataSource; missing: number } | undefined {
-  if (!(table.schema ?? []).some(isPageField)) return undefined;
+  childrenKey?: string,
+):
+  | {
+      table: CollectionDataSource;
+      read: ReferenceCells | undefined;
+      cells: (rows: readonly unknown[]) => ReferenceCells | undefined;
+    }
+  | undefined {
+  if (!(table.schema ?? []).some(fieldReferenceOf)) return undefined;
+  const targets = viewRunReferences(sources);
+  registerReferenceCells(table.schema, targets);
+  const cells = (rows: readonly unknown[]) =>
+    withReferenceCells(rows, table.schema, targets, childrenKey);
   const snapshot = resolveCollectionSnapshot(table);
-  if (snapshot.status !== "success") return undefined;
-  // (Pages' own user column of type Page reads its own rows — 판독 Round 5.)
-  const pagesSource =
-    table.id === PAGES_DATA_ID
-      ? table
-      : sources.find((source) => source.id === PAGES_DATA_ID);
-  const pages = pagesSource
-    ? resolveCollectionSnapshot(pagesSource).data
-    : NO_PAGES;
-  const cells = withPageCells(snapshot.data, table.schema, pages);
-  if (!cells) return undefined;
-  const held = pageCellTables.get(table);
-  if (held && held.rows === cells.rows) return held;
-  const out = {
-    rows: cells.rows,
-    missing: cells.missing,
+  const read = snapshot.status === "success" ? cells(snapshot.data) : undefined;
+  return {
+    read,
+    cells,
     // (The rows in the slot they came from: an API collection stays one — a view reads
-    //  `useMockData` as 「the whole data」, 판독 Round 5.)
-    table: table.useMockData
-      ? { ...table, mockData: cells.rows as never }
-      : { ...table, runtimeData: cells.rows as never },
+    //  `useMockData` as 「the whole data」, ADR-337 판독 Round 5.)
+    table: {
+      ...table,
+      schema: withReferenceCellFields(table.schema, targets),
+      ...(read
+        ? table.useMockData
+          ? { mockData: read.rows as never }
+          : { runtimeData: read.rows as never }
+        : {}),
+    },
   };
-  pageCellTables.set(table, out);
-  return out;
 }
-const NO_PAGES: readonly unknown[] = [];
-/** ADR-337 — the rows a binding of `table` leaves out because their page is gone (panels' count). */
-export function catalogMissingPages(
+/**
+ * ADR-338 Decision 4 — the rows of `table` whose reference finds no target (the panels' counts):
+ * `pages` left out of a list (their page is gone), `targets` shown with empty values.
+ */
+export function catalogMissingTargets(
   table: CollectionDataSource,
   sources: readonly CollectionDataSource[],
-): number {
-  return pageCellsTable(table, sources)?.missing ?? 0;
+): { pages: number; targets: number } {
+  const read = referenceCellsTable(table, sources)?.read;
+  return {
+    pages: read?.missingPages ?? 0,
+    targets: read?.missingTargets ?? 0,
+  };
 }
 
 /**
@@ -308,13 +317,21 @@ export function catalogBoundRows(
   const dataBinding = catalogBindingValue(ref);
   const found = dataBinding && resolveBoundCollection(dataBinding, given);
   if (!dataBinding || !found) return undefined;
-  // (ADR-337 Decision 5 — a page field's `name` · `route` beside it, the rows whose page is gone
-  //  left out: every reader below — a view, the items, the trees — reads these rows.)
-  const paged = pageCellsTable(found, given);
-  const table = paged?.table ?? found;
-  const sources = paged
-    ? given.map((source) => (source === found ? paged.table : source))
+  // (ADR-338 Decision 3 — each reference field's target values beside it, the rows whose page is
+  //  gone left out: every reader below — a view, the items, the trees — reads these rows.)
+  const referenced = referenceCellsTable(
+    found,
+    given,
+    resolveFieldRoles(dataBinding, found.schema, found.keyField)?.children,
+  );
+  const table = referenced?.table ?? found;
+  const sources = referenced
+    ? given.map((source) => (source === found ? referenced.table : source))
     : given;
+  const missing = {
+    pages: referenced?.read?.missingPages ?? 0,
+    targets: referenced?.read?.missingTargets ?? 0,
+  };
   // ADR-284 Decision 3 · 6 — the view runs on the collection's whole rows, before the display
   // window below: its result stands in for the collection's rows (every reader after this point —
   // items · records · trees · the "+N more" total — reads the view's rows).
@@ -343,6 +360,14 @@ export function catalogBoundRows(
     withComputedCells(rows, schema, {
       ...(query ? { resolve: catalogRowQueryResolve(query) } : {}),
     });
+  // (Rows that arrive apart from the collection's — a server's pinned rows · a server group's: the
+  //  same cells, the same counts.)
+  const arrivedRows = (rows: readonly unknown[]) => {
+    const read = referenced?.cells(rows);
+    missing.pages += read?.missingPages ?? 0;
+    missing.targets += read?.missingTargets ?? 0;
+    return computedRows(read?.rows ?? rows);
+  };
   if (ref.query?.served) {
     // (The server answered this view: its rows are the result — never filtered again, R1.)
     const source = readDataBindingRows(dataBinding, sources);
@@ -462,16 +487,17 @@ export function catalogBoundRows(
     ref.query?.served?.state
       ? // (ADR-315 Phase 5 증분 5g — what of the slices a server answered: its pinned rows around
         //  its page, its groups, its totals row.)
-        servedSlicesOf(slices, computedRows)
+        servedSlicesOf(slices, arrivedRows)
       : ref.query?.sort
         ? unsorted
         : slices?.pins?.rows
           ? {
               ...slices,
-              pins: { ...slices.pins, rows: computedRows(slices.pins.rows) },
+              pins: { ...slices.pins, rows: arrivedRows(slices.pins.rows) },
             }
           : slices,
     remoteLevels,
+    arrivedRows,
   );
   // (The server answered in the Table's sort: the rows say so — their reader does not sort them.)
   if (shown && sort?.length && ref.query?.served?.state)
@@ -531,8 +557,10 @@ export function catalogBoundRows(
       ? levelParentField(dataBinding, collections)
       : undefined;
   if (shown && levelParent) Object.assign(shown, { levelParent });
-  if (shown && paged?.missing)
-    Object.assign(shown, { missingPages: paged.missing });
+  if (shown && missing.pages)
+    Object.assign(shown, { missingPages: missing.pages });
+  if (shown && missing.targets)
+    Object.assign(shown, { missingTargets: missing.targets });
   return shown && view ? Object.assign(shown, { view }) : shown;
 }
 
@@ -1287,13 +1315,13 @@ function catalogPinnedRowOrder(
  */
 function servedSlicesOf(
   slices: CatalogRowSlices | undefined,
-  computedRows: (rows: readonly unknown[]) => readonly unknown[],
+  arrivedRows: (rows: readonly unknown[]) => readonly unknown[],
 ): CatalogRowSlices | undefined {
   if (!slices) return undefined;
   const out: { -readonly [K in keyof CatalogRowSlices]: CatalogRowSlices[K] } =
     {};
   if (slices.pins?.rows)
-    out.pins = { ...slices.pins, rows: computedRows(slices.pins.rows) };
+    out.pins = { ...slices.pins, rows: arrivedRows(slices.pins.rows) };
   if (slices.groups?.served) out.groups = slices.groups;
   if (slices.servedTotals) {
     out.servedTotals = slices.servedTotals;
@@ -1409,6 +1437,9 @@ function boundRowsOf(
   start = 0,
   slices?: CatalogRowSlices,
   remoteLevels = false,
+  /** Rows that arrive apart from the collection's, as its own are read (`catalogBoundRows`). */
+  arrivedRows: (rows: readonly unknown[]) => readonly unknown[] = (rows) =>
+    rows,
 ): CatalogBoundRows | undefined {
   // (No entry is no sort.)
   const sort = slices?.sorts?.length ? slices.sorts : undefined;
@@ -1530,7 +1561,7 @@ function boundRowsOf(
   //  children its answers — `catalogServedGroupBoundRows`.)
   if (groups?.served && sourceRows) {
     const top = catalogServedGroupBoundRows(sourceRows, groups, (items) =>
-      items.map((item, index): CatalogBoundRow => {
+      arrivedRows(items).map((item, index): CatalogBoundRow => {
         const row = toItemProjectionRow(item, index, roles);
         let key = String(row.itemKey);
         if (seen.has(key)) key = `${key}~${row.rowIndex}`;

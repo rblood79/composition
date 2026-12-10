@@ -1,3 +1,4 @@
+import { fieldReferenceOf } from "../../collections/fieldReference";
 import { catalogPartSource } from "../document/originFork";
 import { createDialogProjection } from "../resolution/dialogProjection";
 import { catalogIsGantt } from "../document/ganttIdentity";
@@ -2937,9 +2938,9 @@ export class CatalogCompositionRoot {
       const entry = graph.getEntry(id);
       if (entry?.kind !== "collection") continue;
       for (const field of entry.schema) {
-        const ref = field.reference?.collectionId;
+        const ref = fieldReferenceOf(field)?.collectionId;
         if (!ref) continue;
-        const target = catalogCollectionId(dataCollectionIdOf(ref));
+        const target = catalogCollectionId(ref);
         const list = readers.get(target) ?? [];
         list.push(id);
         readers.set(target, list);

@@ -12,7 +12,13 @@
  * 3. `props.items` — 정적 items 행의 첫 record 키
  */
 
+import { FIELD_ID_PATH_JOIN } from "@composition/rendering";
 import { resolveBoundCollection } from "@composition/shared";
+import {
+  referenceCellFields,
+  type ReferenceTargets,
+} from "../../../../../../../packages/shared/src/collections/referenceCells";
+import { viewRunReferences } from "../../../../../../../packages/shared/src/collections/view/evaluate";
 import type { DataTable } from "../../../../types/builder/data.types";
 import type { PanelNode } from "../../panelNode";
 
@@ -40,19 +46,47 @@ function recordKeys(value: unknown): string[] | null {
 }
 
 /** 소유 collection 의 필드 — `id` 는 collection schema 출처에만 있다 (ADR-152 1b 저장형 변환용). */
-export type OwnerField = { key: string; id?: string };
+export type OwnerField = {
+  key: string;
+  /**
+   * 저장 참조 — 자기 필드는 field id, 참조를 따라 읽는 필드는 `<참조 열 id>.#<대상 필드 id>` (ADR-338 —
+   * 토큰 `{#…}` · Chart 참조 `#…` 가 그대로 쓴다).
+   */
+  id?: string;
+  /** 고르기에 보이는 이름 (`team › name` — 참조를 따라 읽는 필드만). */
+  label?: string;
+};
+
+/** 참조 열마다 대상의 필드 한 단계 — 목록의 행이 그 셀을 들고 있다 (`referenceCells.ts`). */
+export const ownerReferenceFields = (
+  schema: Parameters<typeof referenceCellFields>[0],
+  targets: ReferenceTargets,
+): OwnerField[] =>
+  referenceCellFields(schema, targets).map(({ key, path, steps }) => ({
+    key,
+    id: path.join(FIELD_ID_PATH_JOIN),
+    label: steps.join(" › "),
+  }));
 
 const toFields = (keys: string[] | null): OwnerField[] | null =>
   keys ? keys.map((key) => ({ key })) : null;
 
 function fieldsFromCollection(
   table: DataTable | undefined,
+  collections: readonly DataTable[],
 ): OwnerField[] | null {
   if (!table) return null;
   const schemaFields = (table.schema ?? [])
     .filter((field) => typeof field.key === "string" && field.key.length > 0)
     .map((field) => ({ key: field.key, id: field.id }));
-  if (schemaFields.length > 0) return schemaFields;
+  if (schemaFields.length > 0)
+    return [
+      ...schemaFields,
+      ...ownerReferenceFields(
+        table.schema,
+        viewRunReferences(collections as never),
+      ),
+    ];
   return toFields(recordKeys(table.mockData?.[0]));
 }
 
@@ -66,6 +100,7 @@ export function fieldsFromOwner(
     if (binding.source === "dataTable") {
       const fromTable = fieldsFromCollection(
         resolveBoundCollection(binding, collections) ?? undefined,
+        collections,
       );
       if (fromTable) return fromTable;
     }

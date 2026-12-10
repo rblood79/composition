@@ -11,10 +11,15 @@
 import {
   VIEW_COMPARISONS,
   type DataFieldId,
+  type DataFieldPath,
   type ViewComparison,
   type ViewCondition,
   type ViewConditionGroup,
 } from "../document/types";
+import {
+  VIEW_COLUMN_CONDITION_PREFIX,
+  VIEW_SEARCH_CONDITION_ID,
+} from "../../collections/view/cellReading";
 
 /** The id of a scope tree's root group. */
 export const CATALOG_FILTER_TREE_ID = "filter-scope";
@@ -25,7 +30,7 @@ export const CATALOG_FILTER_TREE_ID = "filter-scope";
  * own search condition (`VIEW_SEARCH_CONDITION` — kept apart so this module does not import the
  * evaluator): a request carries it as the Table's search parameter (`serialize.ts`).
  */
-export const CATALOG_SCOPE_SEARCH_ID = "table-search";
+export const CATALOG_SCOPE_SEARCH_ID = VIEW_SEARCH_CONDITION_ID;
 
 /**
  * ADR-327 Decision 10c — the scope's search condition: a view condition with the Table's
@@ -37,7 +42,7 @@ export type CatalogScopeSearchCondition = ViewCondition & {
 };
 /** The id of a Table Column's condition in the tree (`table-filter:<Column key>`). */
 export const catalogColumnFilterConditionId = (column: string) =>
-  `table-filter:${column}`;
+  `${VIEW_COLUMN_CONDITION_PREFIX}${column}`;
 
 /** A Column filter's condition as its dialog writes it (the Column names the field). */
 export type CatalogColumnFilterCondition = Pick<
@@ -261,14 +266,14 @@ export function catalogFilterColumnCondition(
 export function catalogFilterTreeWithColumn(
   tree: ViewConditionGroup | undefined,
   column: string,
-  field: DataFieldId | undefined,
+  field: DataFieldPath | undefined,
   condition: CatalogColumnFilterCondition | undefined,
 ): ViewConditionGroup {
   const id = catalogColumnFilterConditionId(column);
   const entry: ViewCondition | undefined = condition &&
     field && {
       id,
-      fields: [[field]],
+      fields: [field],
       op: condition.op,
       ...(condition.value !== undefined ? { value: condition.value } : {}),
       ...(condition.sensitivity ? { sensitivity: condition.sensitivity } : {}),

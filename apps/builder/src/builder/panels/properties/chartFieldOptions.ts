@@ -66,13 +66,19 @@ function optionLabel(value: string, labels: ChartFieldOptionLabels): string {
 //   같은 key 에 id 가 있으면 `#id` 항목으로 접는다 (저장 값은 다음 편집 때 바뀐다).
 export const storedValue = (f: { key: string; id?: string }) =>
   f.id ? `#${f.id}` : f.key;
+/** 원천의 열 — `label` 은 참조를 따라 읽는 열의 이름 (`team › name`, ADR-338). */
+export type ChartSourceField = { key: string; id?: string; label?: string };
 export const ownerFieldsOf = (
   props: Record<string, unknown>,
   collections: readonly DataTable[],
-  sourceColumns?: readonly { key: string; id?: string }[],
-) =>
+  sourceColumns?: readonly ChartSourceField[],
+): ChartSourceField[] | null =>
   sourceColumns
-    ? sourceColumns.map(({ key, id }) => ({ key, ...(id ? { id } : {}) }))
+    ? sourceColumns.map(({ key, id, label }) => ({
+        key,
+        ...(id ? { id } : {}),
+        ...(label ? { label } : {}),
+      }))
     : fieldsFromOwner({ props }, collections);
 
 /**
@@ -87,7 +93,7 @@ export function buildChartSemanticFields(
    * ADR-312 F14 — 연결의 원천 열 (보기의 결과 schema — `chartBindingColumns`). 있으면 컬렉션 schema 대신 이것이
    * 열 선택지다: 집계 열은 id 가 없어 key 로 저장된다.
    */
-  sourceColumns?: readonly { key: string; id?: string }[],
+  sourceColumns?: readonly ChartSourceField[],
 ): PanelField[] {
   const props = Object.fromEntries(
     fields.map((field) => [field.key, field.currentValue]),
@@ -96,7 +102,8 @@ export function buildChartSemanticFields(
   const displayOf = (value: string): string => {
     if (!value.startsWith("#")) return value;
     const id = value.slice(1);
-    return ownerFields?.find((f) => f.id === id)?.key ?? value;
+    const field = ownerFields?.find((f) => f.id === id);
+    return field?.label ?? field?.key ?? value;
   };
   const columns = ownerFields?.map(storedValue) ?? null;
   const form = props as Pick<ChartProps, "chartType" | "dataMode">;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { catalogBoundRows } from "../dataBinding";
-import { withPageCells } from "../../../collections/pageField";
+import { withReferenceCells } from "../../../collections/referenceCells";
 import {
   compileFieldTemplate,
   interpolateFieldTemplate,
@@ -49,6 +49,20 @@ const MENU = {
   useMockData: true,
 };
 const BINDING = { collectionId: "data:collection:menu", fieldMap: {} };
+
+/** (ADR-338 — the page cells are the reference cells of a page field.) */
+const withPageCells = (
+  rows: readonly unknown[],
+  schema: typeof MENU_SCHEMA,
+  pages: readonly unknown[],
+) => {
+  const cells = withReferenceCells(
+    rows,
+    schema,
+    viewRunReferences([{ ...PAGES, mockData: pages } as never]),
+  );
+  return cells && { rows: cells.rows, missing: cells.missingPages };
+};
 
 describe("ADR-337 Phase 5 — the Page field", () => {
   it("writes name · route beside a page cell, drops and counts a gone page, keeps an empty cell", () => {

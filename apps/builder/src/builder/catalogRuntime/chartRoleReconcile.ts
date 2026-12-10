@@ -9,6 +9,8 @@
 import {
   chartColumnTypeOfField,
   chartColumnsOfRows,
+  chartFieldRefs,
+  FIELD_ID_PATH_JOIN,
   chartFamilyOf,
   createChartInitialProps,
   getChartFamily,
@@ -18,6 +20,8 @@ import {
   type ChartSourceColumn,
   type ChartType,
 } from "@composition/rendering";
+import { referenceCellFields } from "../../../../../packages/shared/src/collections/referenceCells";
+import { catalogReferenceTargets } from "../../../../../packages/shared/src/catalog/runtime/referenceTargets";
 import { setFields } from "../../../../../packages/shared/src/catalog/commands";
 import type { CatalogCommand } from "../../../../../packages/shared/src/catalog/commands/compose";
 import type {
@@ -38,7 +42,7 @@ import {
 export function chartBindingColumns(
   reader: Pick<CatalogReader, "getEntry">,
   binding: DataBindingRef,
-): ChartSourceColumn[] | undefined {
+): (ChartSourceColumn & { label?: string })[] | undefined {
   const collection = reader.getEntry(binding.collectionId as never);
   if (collection?.kind !== "collection") return undefined;
   const schema: ViewRunField[] = collection.schema
@@ -52,14 +56,26 @@ export function chartBindingColumns(
     collection.schema.flatMap((field) => (field.id ? [field.id] : [])),
   );
   let result: readonly ViewRunField[] = schema;
-  for (const query of catalogBindingViews(reader, binding) ?? [])
-    result = viewResultSchema(query, result);
-  return result.map((field) => ({
-    key: field.key,
-    ...(ids.has(field.id) ? { id: field.id } : {}),
-    // 숫자 · 날짜 밖 (boolean · 목록 …) 은 글자 열로 고른다 (범주 · 계열 역할이 받는다).
-    type: chartColumnTypeOfField(field.type) ?? "string",
-  }));
+  const views = catalogBindingViews(reader, binding) ?? [];
+  for (const query of views) result = viewResultSchema(query, result);
+  // ADR-338 — 참조를 따라 읽는 열 (행이 그 셀을 든다 — 묶은 보기의 행에는 없다).
+  const references = views.some((query) => query.groupBy || query.aggregates)
+    ? []
+    : referenceCellFields(collection.schema, catalogReferenceTargets(reader));
+  return [
+    ...result.map((field) => ({
+      key: field.key,
+      ...(ids.has(field.id) ? { id: field.id } : {}),
+      // 숫자 · 날짜 밖 (boolean · 목록 …) 은 글자 열로 고른다 (범주 · 계열 역할이 받는다).
+      type: chartColumnTypeOfField(field.type) ?? "string",
+    })),
+    ...references.map((field) => ({
+      key: field.key,
+      id: field.path.join(FIELD_ID_PATH_JOIN),
+      type: chartColumnTypeOfField(field.type) ?? "string",
+      label: field.steps.join(" › "),
+    })),
+  ];
 }
 
 /**
@@ -101,8 +117,13 @@ export function chartBindingRolesCommand(
   const chartType = (own.chartType ?? "bar") as ChartType;
   let columns: ChartSourceColumn[] | undefined;
   let sample: Record<string, unknown> | undefined;
-  if (binding) columns = chartBindingColumns(reader, binding);
-  else {
+  if (binding) {
+    // (ADR-338 — 참조를 따라 읽는 열은 작성자가 고른다: 지금 가리키는 것만 두고 자동 지정에는 쓰지 않는다.)
+    const held = new Set(chartFieldRefs(own));
+    columns = chartBindingColumns(reader, binding)?.filter(
+      (column) => !column.label || held.has(`#${column.id}`),
+    );
+  } else {
     // 해제 — 표본으로 돌아간다 (표본 행은 연결 중에도 보존돼 있다). 그 종류의 표본 지정은 family 가 로드돼 있을 때만
     //   (아니면 형이 맞는 표본 열로 — 보장은 「표본으로 다시 그려진다」 까지).
     const rows = (

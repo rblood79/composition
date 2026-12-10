@@ -149,6 +149,12 @@ export type CollectionDataSource = {
     encoding?: FieldEncoding;
   }[];
   runtimeData?: Record<string, unknown>[];
+  /**
+   * ADR-338 — the rows a reference field pointing here finds its target in, where the collection's
+   * own are part of the data (a server's page · a search's answer). `rows` absent = not here yet;
+   * `partial` = not every row came (a key found in none of them is not a gone one).
+   */
+  referenceRows?: { rows?: readonly unknown[]; partial?: boolean };
   useMockData?: boolean;
   /** ADR-313 Decision 6 — the key field's id: an item's key after the binding's `fieldMap.value`. */
   keyField?: string;

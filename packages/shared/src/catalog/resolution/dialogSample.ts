@@ -44,7 +44,9 @@ import type { NodeEntry, NodeId, PropValue } from "../document/types";
 import { FILTER_BAR_ORIGIN_ID } from "../document/filterBarOrigins";
 import { catalogFilterBarStartTree } from "../runtime/filterBar";
 import {
+  catalogFieldPathOf,
   catalogTableFacetQueries,
+  type CatalogRowField,
   CATALOG_FACET_COUNT,
 } from "../runtime/tableStateQuery";
 import {
@@ -62,6 +64,8 @@ import {
 } from "../runtime/filterRelativeDates";
 import { catalogBindingQuery } from "../runtime/viewQuery";
 import { viewSchemaAt } from "../../collections/view/evaluate";
+import { referenceCellFields } from "../../collections/referenceCells";
+import { catalogReferenceTargets } from "../runtime/referenceTargets";
 import {
   VIEW_COMPARISONS_BY_KIND,
   viewFieldKind,
@@ -183,9 +187,20 @@ function columnSample(
   const schema = collection.schema.flatMap(({ id, key, type }) =>
     id && key ? [{ id, key, type }] : [],
   );
-  const fields = query?.queries.length
+  const own = query?.queries.length
     ? viewSchemaAt({ queries: query.queries, schema }, query.queries.length)
     : schema;
+  // (ADR-338 — the reference cells its rows carry, as the running Table's fields.)
+  const fields: readonly (CatalogRowField & { key: string; type?: string })[] =
+    query?.queries.some((item) => item.groupBy || item.aggregates)
+      ? own
+      : [
+          ...own,
+          ...referenceCellFields(
+            collection.schema,
+            catalogReferenceTargets(graph),
+          ),
+        ];
   for (const { column, key } of columns(table)) {
     if (
       column.props.allowsFiltering !== true ||
@@ -228,7 +243,7 @@ function columnSample(
             queries: catalogTableFacetQueries(
               query?.queries,
               filters && { where: filters.items },
-              `data:field:${field.id.replace(/^data:field:/, "")}`,
+              catalogFieldPathOf(fields, key)!,
               catalogColumnFilterConditionId(key),
             ),
           },

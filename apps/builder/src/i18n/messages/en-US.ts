@@ -2724,6 +2724,9 @@ const catalog: TranslationKeys = {
     pagesSystem: "System collection",
     pageNone: "None",
     pageMissing: "Missing page",
+    targetMissingRows:
+      "{count} rows point at a row that is not there — its values show empty",
+    targetMissing: "Missing row",
     pageMissingRows:
       "{count} rows point at a deleted page and are left out of the list",
     editorNoKey:
@@ -4247,6 +4250,8 @@ const formattedMessages: Record<
     `${String(args?.path ?? "")} · ${String(args?.count ?? 0)} rows`,
   "datatable.importRows": (args) => `${String(args?.count ?? 0)} rows`,
   "datatable.importDone": (args) => `Imported ${String(args?.rows ?? 0)} rows.`,
+  "datatable.targetMissingRows": (args) =>
+    `${String(args?.count ?? 0)} rows point at a row that is not there — its values show empty`,
   "datatable.pageMissingRows": (args) =>
     `${String(args?.count ?? 0)} rows point at a deleted page and are left out of the list`,
   "datatable.apiSaved": (args) =>

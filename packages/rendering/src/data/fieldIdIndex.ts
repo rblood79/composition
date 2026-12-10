@@ -19,6 +19,25 @@ export const FIELD_ID_REF_PREFIX = "#";
 type FieldLike = { id?: string; key: string; children?: readonly FieldLike[] };
 
 const index = new Map<string, string>();
+/**
+ * ADR-338 Decision 7 — `#<참조 열 id>.#<대상 필드 id>` → 행의 평면 key (참조 셀). 단독 id 색인과 따로 둔
+ * 두 단계 Map: 대상 필드 · 셀을 단독 id 로 등록하면 같은 id 를 가진 다른 collection 의 `{#<id>}` 가 다른
+ * key 로 풀리고 (마지막 등록이 이긴다), 두 id 를 글자로 이으면 원본 id 와 겹칠 수 있다.
+ */
+const pathIndex = new Map<string, Map<string, string>>();
+/** 두 id 사이의 구분 — 둘째 `#` (`{#a.route}` 의 경로 이름과 구별된다). */
+export const FIELD_ID_PATH_JOIN = ".#";
+
+/** 참조 열 하나의 셀 (대상 필드 id → 행의 평면 key) 을 등록. */
+export function registerFieldPath(
+  referenceId: string,
+  targetId: string,
+  key: string,
+): void {
+  let targets = pathIndex.get(referenceId);
+  if (!targets) pathIndex.set(referenceId, (targets = new Map()));
+  targets.set(targetId, key);
+}
 
 /** schema 의 id 있는 필드를 (children 재귀) 등록. 같은 id 는 마지막 등록이 이긴다 (rename). */
 export function registerFieldIds(
@@ -34,10 +53,18 @@ export function registerFieldIds(
   }
 }
 
-/** `#<id>` 참조 → 행 key. 참조 형식이 아니면 그대로 (key 참조 · v1). 미등록 id 는 null. */
+/** `#<id>` · `#<참조 열 id>.#<대상 필드 id>` 참조 → 행 key. 참조 형식이 아니면 그대로 (key 참조 · v1). 미등록 id 는 null. */
 export function resolveFieldRef(ref: string): string | null {
   if (!ref.startsWith(FIELD_ID_REF_PREFIX)) return ref;
-  return index.get(ref.slice(FIELD_ID_REF_PREFIX.length)) ?? null;
+  const id = ref.slice(FIELD_ID_REF_PREFIX.length);
+  const join = id.indexOf(FIELD_ID_PATH_JOIN);
+  if (join >= 0)
+    return (
+      pathIndex
+        .get(id.slice(0, join))
+        ?.get(id.slice(join + FIELD_ID_PATH_JOIN.length)) ?? null
+    );
+  return index.get(id) ?? null;
 }
 
 export function isFieldIdRef(ref: string): boolean {
@@ -47,4 +74,5 @@ export function isFieldIdRef(ref: string): boolean {
 /** 테스트 전용 — 색인 초기화. */
 export function clearFieldIdIndex(): void {
   index.clear();
+  pathIndex.clear();
 }

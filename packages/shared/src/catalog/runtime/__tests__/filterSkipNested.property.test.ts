@@ -104,7 +104,7 @@ describe("filter tree — take one item out at any depth (property)", () => {
         const queries = catalogTableFacetQueries(
           [authored],
           { where: items },
-          "data:field:f" as DataFieldId,
+          ["data:field:f" as DataFieldId],
           id,
         );
         const facet = queries.at(-1)!;

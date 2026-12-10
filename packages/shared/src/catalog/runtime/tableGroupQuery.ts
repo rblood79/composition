@@ -7,7 +7,8 @@
 import type { ViewAggregate, ViewQuery } from "../document/types";
 import {
   CATALOG_TABLE_STATE_VIEW_ID,
-  catalogFieldIdOf as fieldIdOf,
+  catalogFieldPathOf,
+  type CatalogRowField,
 } from "./tableStateQuery";
 import {
   CATALOG_GROUP_ROW_COUNT,
@@ -28,15 +29,15 @@ export type CatalogTableGroupView = Required<
 export function catalogRowGroupLevelView(
   groups: CatalogRowGroups,
   level: number,
-  schema: readonly { id?: string; key?: string }[],
+  schema: readonly CatalogRowField[],
 ): CatalogTableGroupView | undefined {
   const key = groups.keys[level];
-  const field = key === undefined ? undefined : fieldIdOf(schema, key);
+  const field = key === undefined ? undefined : catalogFieldPathOf(schema, key);
   if (!field) return undefined;
   const aggregates = aggregatesOf(groups.aggregates, schema);
   return (
     aggregates && {
-      groupBy: [[field]],
+      groupBy: [field],
       aggregates: [{ fn: "count", as: CATALOG_GROUP_ROW_COUNT }, ...aggregates],
     }
   );
@@ -45,7 +46,7 @@ export function catalogRowGroupLevelView(
 /** ADR-315 Phase 5 증분 5g — a totals row as a group query without fields (one row, §4.3.2). */
 export function catalogRowTotalsView(
   totals: NonNullable<CatalogRowSlices["totals"]>,
-  schema: readonly { id?: string; key?: string }[],
+  schema: readonly CatalogRowField[],
 ): CatalogTableGroupView | undefined {
   const aggregates = aggregatesOf(
     totals.flatMap((entry) =>
@@ -58,13 +59,13 @@ export function catalogRowTotalsView(
 
 function aggregatesOf(
   entries: readonly { key: string; fn: ViewAggregate["fn"] }[],
-  schema: readonly { id?: string; key?: string }[],
+  schema: readonly CatalogRowField[],
 ): ViewAggregate[] | undefined {
   const out: ViewAggregate[] = [];
   for (const entry of entries) {
-    const field = fieldIdOf(schema, entry.key);
+    const field = catalogFieldPathOf(schema, entry.key);
     if (!field) return undefined;
-    out.push({ fn: entry.fn, field: [field], as: entry.key });
+    out.push({ fn: entry.fn, field, as: entry.key });
   }
   return out;
 }

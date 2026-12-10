@@ -181,6 +181,7 @@ import {
   isReadonlyField,
   isSystemField,
   pageNameOf,
+  referenceNameOf,
   resolveScroller,
 } from "./DataGrid.runtime";
 import {
@@ -1854,6 +1855,31 @@ function PageCellLabel({ id, missing }: { id: string; missing: string }) {
   );
 }
 
+/** ADR-338 사용자 결정 4 — a reference cell shows its target row's name (its key on hover). */
+function ReferenceCellLabel({
+  field,
+  id,
+  missing,
+}: {
+  field: DataField;
+  id: string;
+  missing: string;
+}) {
+  const name = useDataStore(
+    (state) => referenceNameOf(state.collections, field, id).name,
+  );
+  const gone = useDataStore(
+    (state) => referenceNameOf(state.collections, field, id).missing,
+  );
+  return gone ? (
+    <span data-missing="reference" title={id}>
+      {missing}
+    </span>
+  ) : (
+    <span title={id}>{name}</span>
+  );
+}
+
 const DataGridCell = memo(function DataGridCell({
   rowIndex,
   field,
@@ -1928,6 +1954,12 @@ const DataGridCell = memo(function DataGridCell({
         >
           {isPageCellField(field) && text !== "" ? (
             <PageCellLabel id={text} missing={hint("pageMissing")} />
+          ) : field.reference && text !== "" ? (
+            <ReferenceCellLabel
+              field={field}
+              id={text}
+              missing={hint("targetMissing")}
+            />
           ) : (
             text
           )}

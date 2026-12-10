@@ -19,6 +19,8 @@
  * or `enabled` reads a variable, and the controls whose rules set that variable. Re-entering edits
  * that condition; it never makes a second variable or rule.
  */
+import { FIELD_ID_PATH_JOIN } from "@composition/rendering";
+import { fieldReferenceOf } from "../../../../../packages/shared/src/collections/fieldReference";
 import type { FieldEncoding } from "../../../../../packages/shared/src/collections/intake/encoding";
 import { catalogGroupSelectionStoreProp } from "../../../../../packages/shared/src/catalog/runtime/groupSelection";
 import { catalogActionsDeep } from "../../../../../packages/shared/src/catalog/document/interactionActions";
@@ -358,10 +360,11 @@ export function catalogViewFields(
     }),
   );
   for (const field of schema) {
-    const target = field.reference && references(field.reference.collectionId);
+    const reference = fieldReferenceOf(field);
+    const target = reference && references(reference.collectionId);
     for (const step of target?.schema ?? []) {
       // (Not the key it matches — the row holds that value already — nor a further reference.)
-      if (step.reference || step.id === field.reference!.keyField) continue;
+      if (fieldReferenceOf(step) || step.id === reference!.keyField) continue;
       const path = [field.id, step.id];
       const read = viewFieldOf(
         path.map((id) => `data:field:${id}` as const),
@@ -2210,7 +2213,7 @@ function rowTemplateText(
   listId: NodeId,
   textId: NodeId,
   children: string,
-  binding: DataBindingRef,
+  binding: DataBindingRef | undefined,
   newId: NewId,
 ): CatalogCommand {
   const itemId = catalogRowTemplateId(stage, listId);
@@ -2222,7 +2225,15 @@ function rowTemplateText(
   // it is the first — after the label and the description the row's grid places first.)
   return insertNodes({
     parent: { kind: "node", id: itemId as NodeId },
-    entries: [paletteNode(stage, textId, "Text", { children }, { binding })],
+    entries: [
+      paletteNode(
+        stage,
+        textId,
+        "Text",
+        { children },
+        binding ? { binding } : {},
+      ),
+    ],
     rootIds: [textId],
     newId,
   });
@@ -2230,16 +2241,16 @@ function rowTemplateText(
 
 /**
  * 「참조 값 표시」 (Decision 4 — `find`): a Text in each row of the list showing a field of the row
- * its reference field points at — the Text reads the target collection by key = the row's
- * reference value (`binding.key: "{teamId}"`, `useListData.getItem`).
+ * its reference field points at (a 「Page」 field's `name` · `route` too) — the row's own reference
+ * cell (ADR-338: `{#<reference field id>.#<target field id>}`). A Text made before it, which reads the
+ * target collection by key (`binding.key`), keeps reading so (사용자 결정 3).
  */
 export function catalogReferenceValueCommand(
   reader: CatalogReader,
   plan: {
     readonly listId: NodeId;
-    /** The list's reference field (its key — the row field the key template reads). */
+    /** The field through the list's reference field (`catalogViewFields` — its `path`). */
     readonly field: CatalogFilterField;
-    readonly target: { readonly collectionId: string; readonly key: string };
     readonly label?: string;
   },
   newId: NewId,
@@ -2253,12 +2264,8 @@ export function catalogReferenceValueCommand(
           stage,
           plan.listId,
           textId,
-          `{${plan.target.key}}`,
-          {
-            collectionId: `data:collection:${plan.target.collectionId}`,
-            fieldMap: {},
-            key: `{${plan.field.key}}`,
-          },
+          `{#${(plan.field.path ?? [plan.field.id]).join(FIELD_ID_PATH_JOIN)}}`,
+          undefined,
           newId,
         ),
     ]),

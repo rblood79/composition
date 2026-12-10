@@ -654,7 +654,7 @@ describe("ADR-284 G4 — derived views in the Design panel", () => {
     expect(headings.map((node) => node.binding!.key)).toEqual(["Kim", "Park"]);
   });
 
-  it("references: 「Show a referenced value」 keys a row Text by teamId; 「Count referencing rows」 groups Orders by userId", async () => {
+  it("references: 「Show a referenced value」 puts a Text reading the row's reference cell (ADR-338); 「Count referencing rows」 groups Orders by userId", async () => {
     const users = useDataStore.getState().collections.get("users") as never as {
       schema: unknown[];
     };
@@ -727,17 +727,25 @@ describe("ADR-284 G4 — derived views in the Design panel", () => {
     act(() => {
       fireEvent.click(buttonByText(groupByLegend("Search · filter"), "Create"));
     });
+    const shown = pageNodes().filter(
+      (node) =>
+        typeOf(node) === "Text" &&
+        String(
+          (node.props.children as { value?: unknown } | undefined)?.value,
+        ).includes(".#"),
+    );
+    expect(shown).toHaveLength(1);
+    expect(shown[0]!.binding).toBeUndefined();
+    expect(shown[0]!.props.children).toMatchObject({
+      value: "{#f-team.#f-tname}",
+    });
     const texts = pageNodes().filter(
       (node) => typeOf(node) === "Text" && node.binding?.key,
     );
     expect(
       texts.map((node) => [node.binding!.collectionId, node.binding!.key]),
-    ).toEqual([
-      ["data:collection:teams", "{teamId}"],
-      ["data:collection:orders", "{id}"],
-    ]);
-    expect(texts[0]!.props.children).toMatchObject({ value: "{name}" });
-    const count = graph().getEntry(texts[1]!.binding!.viewId!) as {
+    ).toEqual([["data:collection:orders", "{id}"]]);
+    const count = graph().getEntry(texts[0]!.binding!.viewId!) as {
       groupBy: unknown;
     };
     expect(count.groupBy).toEqual([["data:field:f-user"]]);

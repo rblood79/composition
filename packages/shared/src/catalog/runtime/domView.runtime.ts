@@ -94,6 +94,7 @@ export function catalogPreviewRuntime(
     readState: session.readVariable,
     itemsByKeys: (collectionId, keys) =>
       session.itemsByKeys(collectionId, keys),
+    itemReferences: (collectionId) => session.itemReferences(collectionId),
     ownerRecord: (recordId, ownerId) => session.ownerRecord(recordId, ownerId),
     sortTable: (tableId, sort) => session.tables.sortTable(tableId, sort),
     pressTableSort: (tableId, column, add) =>

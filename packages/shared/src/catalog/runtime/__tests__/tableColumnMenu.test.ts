@@ -189,7 +189,7 @@ describe("column filter (4c)", () => {
       allowsSorting: true,
       allowsFiltering: true,
       filterOps: ["equals", "contains", "oneOf", "exists"],
-      field: "data:field:f-b",
+      field: ["data:field:f-b"],
       ...more,
     });
 

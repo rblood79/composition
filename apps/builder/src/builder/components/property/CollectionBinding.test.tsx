@@ -504,7 +504,11 @@ describe("CollectionBinding — ADR-337 「대상 없음」 (판독 Round 5 LOW)
       {
         id: "pages",
         name: "Pages",
-        schema: [],
+        schema: [
+          { id: "f-pages-id", key: "id", type: "string" },
+          { id: "f-pages-name", key: "name", type: "string" },
+          { id: "f-pages-route", key: "route", type: "string" },
+        ],
         mockData: [{ id: "project:page:home", name: "Home", route: "/" }],
         useMockData: true,
       },

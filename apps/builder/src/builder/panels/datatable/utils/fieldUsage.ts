@@ -75,7 +75,11 @@ function usesInColumnMapping(props: unknown, field: DataField): boolean {
  */
 function chartRoleUsesField(props: unknown, field: DataField): boolean {
   return chartFieldRefs(props).some(
-    (ref) => (!!field.id && ref === `#${field.id}`) || ref === field.key,
+    (ref) =>
+      // (ADR-338 — a path through this reference field reads it too.)
+      (!!field.id &&
+        (ref === `#${field.id}` || ref.startsWith(`#${field.id}.#`))) ||
+      ref === field.key,
   );
 }
 
@@ -86,7 +90,9 @@ function templateUsesField(text: string, field: DataField): boolean {
   if (!compiled) return false;
   for (const part of compiled.parts) {
     if (part.kind !== "field") continue;
-    if (field.id && part.fieldId === field.id) return true;
+    // (ADR-338 — a path through a reference uses both its fields.)
+    if (field.id && (part.fieldId === field.id || part.targetId === field.id))
+      return true;
     // flat 토큰 — 경로 첫 세그먼트가 field.key (fieldId 저장형이 아닐 때만)
     if (!part.fieldId && part.path[0] === field.key) return true;
   }

@@ -18,7 +18,7 @@
  */
 import {
   VIEW_EXTENDED_AGGREGATES,
-  type DataFieldId,
+  type DataFieldPath,
   type ViewAggregateFn,
   type ViewComparison,
   type ViewCondition,
@@ -28,6 +28,10 @@ import {
 } from "../document/types";
 // (Not from `view/serialize`: the Builder's panels read this module on the first screen, and the
 //  serializer brings the row intake with it — `tableStateQueryImports.static.test.ts`.)
+import {
+  VIEW_COLUMN_FACET_ID,
+  viewReadsShownCell,
+} from "../../collections/view/cellReading";
 import { VIEW_SEARCH_CONDITION } from "../../collections/view/evaluate";
 import { DEFAULT_QUERY_SUFFIXES } from "../../collections/view/querySuffixes";
 import { catalogFilterMapItems } from "./filterScope";
@@ -50,16 +54,16 @@ export interface CatalogTableStateView {
  */
 export function catalogRowSlicesView(
   slices: CatalogRowSlices | undefined,
-  schema: readonly { id?: string; key?: string }[],
+  schema: readonly CatalogRowField[],
 ): CatalogTableStateView | undefined {
   if (!slices) return undefined;
-  const fieldOf = (key: string) => catalogFieldIdOf(schema, key);
+  const fieldOf = (key: string) => catalogFieldPathOf(schema, key);
   const sort: ViewSort[] = [];
   for (const entry of slices.sorts ?? []) {
     const field = fieldOf(entry.key);
     if (!field) return undefined;
     sort.push({
-      field: [field],
+      field,
       direction: entry.direction,
       ...(entry.empty === "first" ? { empty: "first" as const } : {}),
     });
@@ -70,7 +74,7 @@ export function catalogRowSlicesView(
     if (fields.some((field) => !field)) return undefined;
     where.push({
       id: VIEW_SEARCH_CONDITION,
-      fields: (fields as DataFieldId[]).map((field) => [field]),
+      fields: fields as DataFieldPath[],
       op: "contains",
       value: slices.search.text,
     });
@@ -85,16 +89,72 @@ export function catalogRowSlicesView(
   };
 }
 
-/** The field id of a key in `schema` (the rows' fields), as a view names it. */
-export function catalogFieldIdOf(
-  schema: readonly { id?: string; key?: string }[],
+/**
+ * A field of a Table's rows: the collection's (its `id`), or a reference cell — the target's field
+ * beside its reference field (`path` — the two ids, ADR-338; it has no id of its own).
+ */
+export interface CatalogRowField {
+  readonly id?: string;
+  readonly key?: string;
+  readonly path?: readonly string[];
+}
+
+/**
+ * ADR-338 — the slices as a server is asked for them: its request names the collection's own fields
+ * only, so the search reads those and a sort by a reference cell is not in it (the Table reads every
+ * row then — `tableReadsWhole` — and the slices run here whole). One reference cell never takes the
+ * other fields' conditions out of the request.
+ */
+export function catalogOwnFieldSlices(
+  slices: CatalogRowSlices,
+  cells: ReadonlySet<string>,
+): CatalogRowSlices {
+  const { search, sorts } = slices;
+  if (
+    !cells.size ||
+    !(
+      search?.keys.some((key) => cells.has(key)) ||
+      sorts?.some((sort) => cells.has(sort.key))
+    )
+  )
+    return slices;
+  const keys = search?.keys.filter((key) => !cells.has(key)) ?? [];
+  return {
+    ...slices,
+    search: search && keys.length ? { ...search, keys } : undefined,
+    sorts: sorts?.filter((sort) => !cells.has(sort.key)),
+  };
+}
+
+/**
+ * ADR-338 — whether a sort · a search runs here for the reference cells it reads: no request carries
+ * a path through a reference. A search does only where it has no own field to ask the server for. The
+ * Table's groups and totals are then of the rows here too — a server's are of other rows (it knows
+ * nothing of that search), so both the request and the Table's reading ask this one.
+ */
+export function catalogRowsReadCells(
+  sortKeys: readonly string[],
+  searchKeys: readonly string[],
+  cells: ReadonlySet<string>,
+): boolean {
+  return (
+    sortKeys.some((key) => cells.has(key)) ||
+    (!!searchKeys.length && searchKeys.every((key) => cells.has(key)))
+  );
+}
+
+/** The path a view names a key's field by, in `schema` (the rows' fields). */
+export function catalogFieldPathOf(
+  schema: readonly CatalogRowField[],
   key: string,
-): DataFieldId | undefined {
-  const field = schema.find((item) => item.id && item.key === key);
+): DataFieldPath | undefined {
+  const field = schema.find(
+    (item) => (item.id || item.path) && item.key === key,
+  );
   return field
-    ? ((field.id!.startsWith("data:field:")
-        ? field.id!
-        : `data:field:${field.id}`) as DataFieldId)
+    ? ((field.id ? [field.id] : field.path!).map((id) =>
+        id.startsWith("data:field:") ? id : `data:field:${id}`,
+      ) as unknown as DataFieldPath)
     : undefined;
 }
 
@@ -144,7 +204,7 @@ export const CATALOG_FACET_COUNT = "count";
 export function catalogTableFacetQueries(
   authored: readonly ViewQuery[] | undefined,
   state: CatalogTableStateView | undefined,
-  field: DataFieldId,
+  field: DataFieldPath,
   skip: string,
 ): readonly ViewQuery[] {
   return [
@@ -160,8 +220,14 @@ export function catalogTableFacetQueries(
         : state,
     ) ?? []),
     {
-      where: { id: "table-facet", op: "and", items: [] },
-      groupBy: [[field]],
+      // (ADR-338 Decision 3 — a Column's own menu counts the values its cells show; a filter bar's
+      //  chip the values its condition reads.)
+      where: {
+        id: viewReadsShownCell(skip) ? VIEW_COLUMN_FACET_ID : "table-facet",
+        op: "and",
+        items: [],
+      },
+      groupBy: [field],
       aggregates: [{ fn: "count", as: CATALOG_FACET_COUNT }],
       facet: true,
       facetSkip: null,

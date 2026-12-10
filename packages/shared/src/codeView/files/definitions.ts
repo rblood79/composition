@@ -13,6 +13,7 @@
  *
  * Ids are identity, never text: a field keeps its id by its key (else by its place).
  */
+import { fieldReferenceOf } from "../../collections/fieldReference";
 import {
   isPagesSystemCollection,
   pagesSystemRows,
@@ -97,6 +98,24 @@ const TS_TYPES: Record<string, string> = {
   page: "string",
 };
 
+/** A field's type in the code: a reference holds its target's key — that field's type (ADR-338). */
+function fieldTsType(field: CatalogDataField, reader: Reader): string {
+  const reference = fieldReferenceOf(field);
+  const target =
+    reference && reader.getEntry(`data:collection:${reference.collectionId}`);
+  const type =
+    target && (target as CollectionEntry).kind === "collection"
+      ? (target as CollectionEntry).schema.find(
+          (key) => key.id === reference.keyField,
+        )?.type
+      : undefined;
+  return (
+    TS_TYPES[
+      (field.type === "page" ? undefined : type) ?? field.type ?? "string"
+    ] ?? "unknown"
+  );
+}
+
 /** A field as the `fields` list writes it (its id is identity, not text; a formula over keys). */
 function fieldCode(
   field: CatalogDataField,
@@ -126,7 +145,7 @@ export function generateCollectionFile(input: {
     `export type ${rowType} = {${entry.schema
       .map(
         (field) =>
-          `${/^[A-Za-z_$][\w$]*$/.test(field.key) ? field.key : codeLiteral(field.key)}${field.required ? "" : "?"}: ${TS_TYPES[field.type ?? "string"] ?? "unknown"}`,
+          `${/^[A-Za-z_$][\w$]*$/.test(field.key) ? field.key : codeLiteral(field.key)}${field.required ? "" : "?"}: ${fieldTsType(field, input.reader)}`,
       )
       .join("; ")}};`,
     { kind: "derived", key: "rowType" },

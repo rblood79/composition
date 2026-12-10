@@ -321,7 +321,7 @@ it("날짜 후보를 구할 때 변환된 범위 묶음만 빼고 같은 ID의 �
         },
       ],
     },
-    "data:field:f-score",
+    ["data:field:f-score"],
     "day",
   );
   const { rows } = runViewQueries(ROWS, {

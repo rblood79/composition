@@ -13,7 +13,7 @@
  * 키가 있으면 P1 과 동일하게 그 값을 쓰고, 없을 때만 경로 traversal (신규 가산).
  */
 
-import { resolveFieldRef } from "@composition/rendering";
+import { FIELD_ID_PATH_JOIN, resolveFieldRef } from "@composition/rendering";
 import {
   getItemDescription,
   getItemIcon,
@@ -36,6 +36,11 @@ export type CompiledTemplatePart =
        * key 를 얻는다 (`path` 는 id 뒤 세그먼트만). 미등록 id 는 빈 문자열.
        */
       fieldId?: string;
+      /**
+       * ADR-338 — 저장형 `{#<참조 열 id>.#<대상 필드 id>}` 의 둘째 id: 행이 든 참조 셀의 평면 key 를
+       * 읽는다 (`path` 는 빈다).
+       */
+      targetId?: string;
     };
 
 export interface CompiledTemplate {
@@ -52,13 +57,20 @@ export interface CompiledTemplate {
  * 단순 이름 1개 (P5 최소셋 — 인자 문법은 확장 지점).
  */
 export const TOKEN_PATTERN =
-  /\{\{|\}\}|\{(#[\w-]+(?:[.[][\w$.[\]]*)?|[A-Za-z_$][\w$.[\]]*)(?:\|([A-Za-z]\w*))?\}/g;
+  /\{\{|\}\}|\{(#[\w-]+(?:\.#[\w-]+|[.[][\w$.[\]]*)?|[A-Za-z_$][\w$.[\]]*)(?:\|([A-Za-z]\w*))?\}/g;
 
 /** `#<id>[.path]` 저장형 토큰 분해 — id 는 UUID (하이픈 포함), 그 뒤 `.`/`[` 부터 경로. */
 function splitFieldIdRef(
   raw: string,
-): { fieldId: string; rest: string } | null {
+): { fieldId: string; rest: string; targetId?: string } | null {
   if (!raw.startsWith("#")) return null;
+  const join = raw.indexOf(FIELD_ID_PATH_JOIN);
+  if (join > 0)
+    return {
+      fieldId: raw.slice(1, join),
+      rest: "",
+      targetId: raw.slice(join + FIELD_ID_PATH_JOIN.length),
+    };
   const end = raw.search(/[.[]/);
   return end < 0
     ? { fieldId: raw.slice(1), rest: "" }
@@ -170,6 +182,7 @@ export function compileFieldTemplate(text: string): CompiledTemplate | null {
         path: idRef ? parseFieldPath(idRef.rest) : parseFieldPath(match[1]),
         ...(match[2] ? { format: match[2] } : {}),
         ...(idRef ? { fieldId: idRef.fieldId } : {}),
+        ...(idRef?.targetId ? { targetId: idRef.targetId } : {}),
       });
       tokenCount += 1;
     }
@@ -299,6 +312,10 @@ function resolveFieldPathValue(
   record: Record<string, unknown>,
   part: Extract<CompiledTemplatePart, { kind: "field" }>,
 ): unknown {
+  if (part.targetId !== undefined) {
+    const key = resolveFieldRef(`#${part.fieldId}.#${part.targetId}`);
+    return key === null ? undefined : record[key];
+  }
   if (part.fieldId !== undefined) {
     // 저장형 `{#id}` — 색인으로 key 를 얻는다 (등록은 collection resolve 지점, ADR-152).
     const key = resolveFieldRef(`#${part.fieldId}`);

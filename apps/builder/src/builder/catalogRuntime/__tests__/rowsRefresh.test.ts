@@ -24,7 +24,12 @@ describe("changedCollectionIds", () => {
   it("ADR-284 — 바뀐 collection 을 참조하는 collection 도 돌려준다 (Teams 변경 → team.name 을 읽는 Users)", () => {
     const users = {
       id: "users",
-      schema: [{ key: "teamId", reference: { collectionId: "teams" } }],
+      schema: [
+        {
+          key: "teamId",
+          reference: { collectionId: "teams", keyField: "f-tid" },
+        },
+      ],
     };
     const orders = { id: "orders", schema: [{ key: "id" }] };
     const previous = new Map<string, object>([
@@ -65,12 +70,28 @@ describe("changedRuntimeCollectionIds (ADR-286 — API rows only)", () => {
     const rows = [{ id: 1 }];
     const tables = new Map<string, object>([
       ["teams", { schema: [] }],
-      ["users", { schema: [{ key: "teamId", reference: { collectionId: "teams" } }] }],
+      [
+        "users",
+        {
+          schema: [
+            {
+              key: "teamId",
+              reference: { collectionId: "teams", keyField: "f-tid" },
+            },
+          ],
+        },
+      ],
       ["orders", { schema: [] }],
     ]);
-    expect(changedRuntimeCollectionIds(new Map(), new Map(), tables)).toEqual([]);
+    expect(changedRuntimeCollectionIds(new Map(), new Map(), tables)).toEqual(
+      [],
+    );
     expect(
-      changedRuntimeCollectionIds(new Map([["teams", rows]]), new Map(), tables),
+      changedRuntimeCollectionIds(
+        new Map([["teams", rows]]),
+        new Map(),
+        tables,
+      ),
     ).toEqual(["teams", "users"]);
   });
 });

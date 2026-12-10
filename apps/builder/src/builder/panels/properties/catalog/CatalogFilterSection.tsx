@@ -1,3 +1,6 @@
+import { fieldReferenceOf } from "../../../../../../../packages/shared/src/collections/fieldReference";
+import { referenceCellFields } from "../../../../../../../packages/shared/src/collections/referenceCells";
+import { viewRunReferences } from "../../../../../../../packages/shared/src/collections/view/evaluate";
 import { ActionButton } from "../../../components/ui/ActionButton";
 /**
  * ADR-284 Phase 3 — the filter entry of the Design panel's Property tab (Decision 7 — 기능 이름
@@ -1114,21 +1117,36 @@ function DerivedViews({
   const graph = workspace.runtime.graph;
   // (「참조 값 표시」 — a field through a reference; 「참조하는 행 수」 — another collection's
   // reference field pointing at this one.)
-  const pathFields = fields.filter((field) => field.path);
+  // (The fields the rows carry as cells — ADR-338: a 「Page」 field's are the page's name · route.)
+  const cellKeys = new Set(
+    referenceCellFields(
+      table?.schema,
+      viewRunReferences(collections as never),
+    ).map((field) => field.key),
+  );
+  const pathFields = fields.filter(
+    (field) => field.path && cellKeys.has(field.key),
+  );
   const referring = collections.flatMap((other) =>
     other.id === table?.id
       ? []
       : other.schema.flatMap((field) =>
           field.id &&
-          field.reference?.collectionId === table?.id &&
-          table?.schema.some((key) => key.id === field.reference!.keyField)
+          !!table &&
+          fieldReferenceOf(field)?.collectionId === table.id &&
+          table.schema.some(
+            (key) => key.id === fieldReferenceOf(field)!.keyField,
+          )
             ? [{ collection: other, field }]
             : [],
         ),
   );
   const options =
     grouping === "value"
-      ? pathFields.map((field) => ({ value: field.id, label: field.key }))
+      ? pathFields.map((field) => ({
+          value: field.id,
+          label: field.key.replace(".", " › "),
+        }))
       : grouping === "count"
         ? referring.map(({ collection, field }) => ({
             value: `${collection.id}|${field.id}`,
@@ -1148,20 +1166,12 @@ function DerivedViews({
   const group = () => {
     if (grouping === "value") {
       const field = pathFields.find((item) => item.id === chosen);
-      const via = fields.find((item) => item.id === field?.path?.[0]);
-      const reference = table?.schema.find(
-        (item) => item.id === via?.id,
-      )?.reference;
-      if (!field || !via || !reference) return;
+      if (!field) return;
       const { command } = catalogReferenceValueCommand(
         graph,
         {
           listId,
-          field: via,
-          target: {
-            collectionId: reference.collectionId,
-            key: field.key.slice(via.key.length + 1),
-          },
+          field,
           label: t("dataView.referenceValue"),
         },
         workspace.newId,
@@ -1174,7 +1184,7 @@ function DerivedViews({
         ({ collection, field }) => `${collection.id}|${field.id}` === chosen,
       );
       const key = table?.schema.find(
-        (item) => item.id === hit?.field.reference?.keyField,
+        (item) => item.id === fieldReferenceOf(hit?.field)?.keyField,
       );
       if (!hit || !key?.id) return;
       const { command } = catalogReferenceCountCommand(

@@ -28,7 +28,7 @@ interface PropertyFieldTemplateInputProps {
    * ADR-152 1b: 소유 collection 필드 (key + id). 있으면 `value` (저장형 `{#id}`) 를 이름
    * 문법으로 보여 주고, commit 은 저장형으로 변환한다 — 사용자는 id 를 보지 않는다.
    */
-  fields?: readonly { key: string; id?: string }[] | null;
+  fields?: readonly { key: string; id?: string; label?: string }[] | null;
   placeholder?: string;
   disabled?: boolean;
   icon?: React.ComponentType<{
@@ -142,7 +142,8 @@ export function PropertyFieldTemplateInput({
                   className="react-aria-MenuItem"
                   textValue={column}
                 >
-                  {`{${column}}`}
+                  {fields?.find((field) => field.key === column)?.label ??
+                    `{${column}}`}
                 </MenuItem>
               ))}
             </Menu>

@@ -28,7 +28,8 @@ import {
   type ViewFieldKind,
 } from "./comparison";
 import { viewSortOrder } from "./sortOrder";
-import { PAGE_FIELD_REFERENCE, PAGE_FIELD_TYPE } from "../pageField";
+import { fieldReferenceOf } from "../fieldReference";
+import { VIEW_SEARCH_CONDITION_ID, viewReadsShownCell } from "./cellReading";
 import { withComputedCells } from "../formula/compute";
 import { resolveCollectionSnapshot } from "../collectionSnapshot";
 import type { CollectionState } from "../../types/collection.types";
@@ -55,6 +56,10 @@ export interface ViewRunField {
 export interface ViewRunCollection {
   rows: readonly unknown[];
   schema: readonly ViewRunField[];
+  /** `false` = an endpoint's collection whose rows are not here yet (no row is 「gone」 then). */
+  loaded?: boolean;
+  /** Not every row came: a key found in none of them is not a gone one. */
+  partial?: boolean;
 }
 
 export interface ViewRunInput {
@@ -88,13 +93,15 @@ export interface ViewRunResult {
  * — one `contains` over the searchable Columns' fields): a `suffix` format sends it as its
  * `searchParam`, and it is never a column's own condition (a candidate-values view keeps it).
  */
-export const VIEW_SEARCH_CONDITION = "table-search";
+export const VIEW_SEARCH_CONDITION = VIEW_SEARCH_CONDITION_ID;
 
 /** A condition's verdict on a row: it holds · it does not · it is skipped (passes every row). */
 export type ViewVerdict = "match" | "miss" | "skip";
 
 const fieldId = (id: string) => id.replace(/^data:field:/, "");
 
+const NO_FIELDS: readonly ViewRunField[] = [];
+const runSchemas = new WeakMap<object, readonly ViewRunField[]>();
 /** A data schema as the run reads it (fields with ids; a reference keeps its target). */
 export function viewRunSchema(
   schema:
@@ -107,26 +114,30 @@ export function viewRunSchema(
         encoding?: FieldEncoding;
       }[]
     | undefined,
-): ViewRunField[] {
-  return (schema ?? []).flatMap((field) =>
+): readonly ViewRunField[] {
+  if (!schema) return NO_FIELDS;
+  // (Every read of a bound list asks for it: kept by the schema — an edit makes a new one.)
+  let fields = runSchemas.get(schema);
+  if (fields) return fields;
+  fields = schema.flatMap((field) =>
     field.id && field.key
       ? [
           {
             id: field.id,
             key: field.key,
             ...(field.type ? { type: field.type } : {}),
-            ...(field.reference
-              ? { reference: field.reference }
-              : // (ADR-337 — a page field reads the Pages system collection: `[menu, name]`.)
-                field.type === PAGE_FIELD_TYPE
-                ? { reference: PAGE_FIELD_REFERENCE }
-                : {}),
+            // (ADR-338 — a page field reads the Pages system collection: `[menu, name]`.)
+            ...(fieldReferenceOf(field)
+              ? { reference: fieldReferenceOf(field)! }
+              : {}),
             ...(field.formula ? { formula: field.formula } : {}),
             ...(field.encoding ? { encoding: field.encoding } : {}),
           },
         ]
       : [],
   );
+  runSchemas.set(schema, fields);
+  return fields;
 }
 
 /** The collections a run's reference fields reach, from the loaded collections (by data id). */
@@ -140,6 +151,7 @@ export function viewRunReferences(
     runtimeData?: readonly unknown[];
     useMockData?: boolean;
     status?: CollectionState["status"];
+    referenceRows?: { rows?: readonly unknown[]; partial?: boolean };
   }[],
 ): NonNullable<ViewRunInput["references"]> {
   const read = new Map<string, ViewRunCollection | undefined>();
@@ -147,13 +159,22 @@ export function viewRunReferences(
     const id = collectionId.replace(/^data:collection:/, "");
     if (!read.has(id)) {
       const source = collections.find((item) => item.id === id);
-      const rows = source ? resolveCollectionSnapshot(source).data : undefined;
+      const snapshot = source && resolveCollectionSnapshot(source);
+      const whole = source?.referenceRows;
+      const rows = whole?.rows ?? snapshot?.data;
+      const loaded = whole ? !!whole.rows : snapshot?.status === "success";
+      const schema = viewRunSchema(source?.schema);
       read.set(
         id,
         source
           ? {
-              rows: rows?.length ? rows : EMPTY_REFERENCE_ROWS,
-              schema: viewRunSchema(source.schema),
+              // (ADR-338 — with the target's own computed cells, as its own lists show them.)
+              rows: rows?.length
+                ? withComputedCells(rows, schema)
+                : EMPTY_REFERENCE_ROWS,
+              schema,
+              ...(loaded ? {} : { loaded: false }),
+              ...(whole?.partial ? { partial: true } : {}),
             }
           : undefined,
       );
@@ -202,26 +223,55 @@ export function viewFieldOf(
   const id = fieldId(path[0]!);
   const first = schema.find((field) => field.id === id);
   if (!first || path.length === 1) return first;
-  const target = first.reference && references?.(first.reference.collectionId);
+  const reference = fieldReferenceOf(first);
+  const target = reference && references?.(reference.collectionId);
   if (!target) return undefined;
-  const keyId = fieldId(first.reference!.keyField);
-  const key = target.schema.find((field) => field.id === keyId);
+  const rowOf = viewTargetRowOf(target, reference.keyField);
   const rest = viewFieldOf(path.slice(1), target.schema, references);
-  if (!key || !rest) return undefined;
-  const index = keyIndex(target.rows, key);
+  if (!rowOf || !rest) return undefined;
   return {
     // (A grouped view's field id of a path — `__` joins the steps: a data id has no dot.)
     id: path.map(fieldId).join(VIEW_PATH_JOIN),
     key: `${first.key}.${rest.key}`,
     ...(rest.type ? { type: rest.type } : {}),
     read: (row) => {
-      const value = cellOf(row, first);
-      if (value === undefined || value === null || value === "")
-        return undefined;
-      const hit = index.get(String(value));
+      const hit = rowOf(cellOf(row, first));
       return hit === undefined ? undefined : cellOf(hit, rest);
     },
   };
+}
+
+/**
+ * ADR-338 Decision 2 — the target row a reference's value points at: the row whose key field holds
+ * that value (the first of equal ones; an empty value points at none). The one rule of a view's
+ * path, a reference cell and a rule's value. Undefined = the target has no such key field.
+ */
+export function viewTargetRowOf(
+  target: ViewRunCollection,
+  keyField: string,
+): ((value: unknown) => unknown) | undefined {
+  const keyId = fieldId(keyField);
+  const key = target.schema.find((field) => field.id === keyId);
+  if (!key) return undefined;
+  let index: Map<string, unknown> | undefined;
+  return (value) =>
+    value === undefined || value === null || value === ""
+      ? undefined
+      : (index ??= keyIndex(target.rows, key)).get(String(value));
+}
+
+/**
+ * ADR-338 Decision 3 — the field as a run-time reader `id` compares it: a Table's column menu · its
+ * search read the cell the rows hold (`referenceCells.ts` wrote it under the path's flat key), any
+ * other reads through the reference.
+ */
+function fieldReadBy(
+  id: string,
+  field: ViewRunField | undefined,
+): ViewRunField | undefined {
+  if (!field?.read || !viewReadsShownCell(id)) return field;
+  const { read: _read, ...cell } = field;
+  return cell;
 }
 
 /** A row's value of a field: through its references, or by its key (`a.b` — a grouped row's). */
@@ -313,7 +363,10 @@ export function readViewCondition(
   | { skip: true; broken: boolean }
   | { skip: false; fields: ViewRunField[]; value: unknown } {
   const fields = condition.fields.map((path) =>
-    viewFieldOf(path, input.schema, input.references),
+    fieldReadBy(
+      condition.id,
+      viewFieldOf(path, input.schema, input.references),
+    ),
   );
   if (fields.some((field) => !field)) return { skip: true, broken: true };
   // 적용 여부 — a Checkbox's 「closed 제외」: false (or not set) skips.
@@ -794,7 +847,7 @@ function groupRows(
   locale?: string,
 ): readonly unknown[] {
   const keys = (query.groupBy ?? []).map((path) =>
-    viewFieldOf(path, schema, references),
+    fieldReadBy(query.where.id, viewFieldOf(path, schema, references)),
   );
   if (keys.some((field) => !field)) broken.push(VIEW_GROUP_BROKEN);
   const fields = keys.filter((field): field is ViewRunField => !!field);

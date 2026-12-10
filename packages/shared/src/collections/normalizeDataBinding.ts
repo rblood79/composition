@@ -11,7 +11,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
-export function normalizeDataBinding<T>(binding: T): T | Record<string, unknown> {
+export function normalizeDataBinding<T>(
+  binding: T,
+): T | Record<string, unknown> {
   if (!isRecord(binding) || binding.type !== "collection") return binding;
   const config = isRecord(binding.config) ? binding.config : {};
   const collectionId =

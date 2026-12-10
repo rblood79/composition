@@ -1,4 +1,14 @@
 import { hasFormula } from "../../../../../packages/shared/src/collections/formula/compute";
+import { fieldReferenceOf } from "../../../../../packages/shared/src/collections/fieldReference";
+
+/** Whether a field of the table points at one of these collections (a 「Page」 field at Pages). */
+const pointsAt = (table: unknown, ids: readonly string[]): boolean =>
+  (
+    table as { schema?: readonly Parameters<typeof fieldReferenceOf>[0][] }
+  ).schema?.some((field) => {
+    const target = fieldReferenceOf(field)?.collectionId;
+    return !!target && ids.includes(target);
+  }) ?? false;
 
 /**
  * The data-store collections whose table object changed between two snapshots (added, removed or
@@ -23,17 +33,7 @@ export function changedCollectionIds<T>(
   // (ADR-284 — a collection whose reference field points at a changed one reads it: a Users view
   // over `team.name` runs again when Teams changes.)
   const referring = [...next.entries()].flatMap(([id, table]) =>
-    !changed.includes(id) &&
-    (
-      table as {
-        schema?: readonly { reference?: { collectionId: string } }[];
-      }
-    ).schema?.some(
-      (field) =>
-        field.reference && changed.includes(field.reference.collectionId),
-    )
-      ? [id]
-      : [],
+    !changed.includes(id) && pointsAt(table, changed) ? [id] : [],
   );
   return [...changed, ...referring];
 }
@@ -54,17 +54,7 @@ export function changedRuntimeCollectionIds(
   );
   if (!changed.length) return [];
   const referring = [...tables.entries()].flatMap(([id, table]) =>
-    !changed.includes(id) &&
-    (
-      table as {
-        schema?: readonly { reference?: { collectionId: string } }[];
-      }
-    ).schema?.some(
-      (field) =>
-        field.reference && changed.includes(field.reference.collectionId),
-    )
-      ? [id]
-      : [],
+    !changed.includes(id) && pointsAt(table, changed) ? [id] : [],
   );
   return [...changed, ...referring];
 }

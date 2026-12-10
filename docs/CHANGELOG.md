@@ -7,6 +7,36 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [ADR-338 — 참조 열을 따라 읽기] - 2026-12-10
+
+### Added
+
+- **참조 대상의 값을 목록에서 바로 읽는다**: 참조 열이 있는 표에 연결한 목록 · Table · Chart 가 대상 행의 값을 자기 값처럼 쓴다 (`{team.name}`). 글자 칸의 필드 고르기 · Chart 의 축 · 규칙의 「값 고르기」 에 `team › name` 이 보인다. 한 단계이고, 값은 저장하지 않는다 — 대상 행을 고치면 목록이 바로 따라온다. 고른 것은 필드 id 로 저장돼 두 표의 열 이름을 바꿔도 이어진다.
+- **대상이 없는 행의 안내**: 참조하는 행이 지워졌으면 목록의 행은 남고 그 값만 빈다. Design 패널 Data source 아래에 그런 행의 수가 보인다 (「Page」 열은 전처럼 행이 빠진다). Data 패널 격자의 참조 칸은 key 대신 대상 행의 이름을 보이고, 없으면 「대상 없음」.
+- **참조하는 API 표도 함께 불러온다**: Preview · Publish 에서 목록이 참조하는 표가 여러 쪽이면 끝까지 불러온다 (1만 행까지). 대상 표를 같은 화면에서 검색하거나 묶어도 참조 값은 그대로다.
+
+### Changed
+
+- 「참조 값 표시」 가 대상 표에 따로 연결한 Text 대신 그 행의 값을 바로 읽는 Text 를 만든다. 전에 만든 Text 는 그대로 같은 값을 보인다.
+- Table 에서 참조를 따라 읽는 열도 필터 · 묶기 · 타입별 정렬이 된다. 열 메뉴는 칸에 보이는 값으로 거르고, 보기 조건과 필터 바는 전처럼 참조 대상의 값으로 거른다. 서버가 쪽을 나누는 Table 은 그 열로 정렬 · 합계 · 묶을 때 전체 행을 불러와 묶음 · 합계까지 함께 계산하고 (1만 행까지), 검색은 표 자신의 열만 찾는다 (찾을 자신의 열이 없으면 참조 열을 찾는다).
+
+### Fixed
+
+- 「참조 값 표시」 에서 「Page」 열의 이름 · 경로를 고르면 아무 일도 없던 문제.
+- 필터 바에 참조 열의 하위 필드가 나오지 않던 문제 (참조 대상을 저장된 id 그대로 찾아 빗나갔다).
+- Code 보기가 저장된 필드 토큰을 `{#…}` 글자 그대로 내보내고, 참조 조건의 key 필드를 필드 id 로 쓰던 문제.
+- 서버가 준 고정 행 · 묶음의 하위 행 · 중첩 자식 행에 「Page」 열의 이름 · 경로가 붙지 않던 문제.
+
+### Performance
+
+- 행 사본과 원본 행을 잇는 전역 `WeakMap` 을 사본의 비공개 필드로 바꿨다 — 10,000 행 읽기의 p95 를 만들던 GC 가 없어졌다 (참조 열 2 × 필드 10: 증분 p95 25 ~ 30 → 7 ~ 9 ms).
+
+- 위치: `collections/fieldReference.ts` · `collections/referenceCells.ts` · `collections/view/cellReading.ts` · `catalog/runtime/dataBinding.ts` · `rendering/src/data/fieldIdIndex.ts` · `interactions/valueRef.ts` · `codeView/generate.ts`
+
+### Tests
+
+- 단위 `adr338ReferenceCells` · `adr338OneReference.static` · `adr338ItemReference` · `adr338Reference` · `adr338FilterBar`, `adr338ServerRows`, live `apps/builder/scripts/adr338-live.mjs` 18/18 · `adr338-server-live.mjs` 9/9 · ADR-337 회귀 33/33.
+
 ## [ADR-337 Implemented — 필드 타입 「Page」 · 여러 메뉴] - 2026-12-10
 
 ### Added

@@ -2,9 +2,13 @@
 
 ## Status
 
-Proposed — 2026-12-10
+Implemented — 2026-12-10 (Phase 0 ~ 5 · G0 ~ G4 통과 · 사용자 승인 — 아래 `### Live Exercise`). Accepted — 2026-12-10 (Proposed 2026-12-10 → Accepted 2026-12-10: 사용자 착수 요청 `/execute-adr 338`, 최신 리뷰 Round 3 종결 — pending 0 · HIGH 전부 fixed · LOW deferred 1)
 
-> **리뷰 Round 1 (codex, 2026-12-10)** — [기록](reviews/338.md): HIGH 2 · MEDIUM 3, 실행자가 다섯 건 모두 코드로 확인하고 반영했다.
+> **Phase 0 ~ 5 구현 끝 (2026-12-10)**: G0 ~ G4 의 실행 결과는 아래 `### Live Exercise` 와 [breakdown §8](../design/338-reference-field-path-read-breakdown.md). 사용자 결정 5 건은 모두 권장안이다 (대상 행 없음 = 타입별로 지금 그대로 · 한 단계 · 이미 만든 key 연결 Text 는 그대로 · 격자의 참조 칸 = 대상 행 이름 · 참조된 API 표도 함께 불러옴).
+>
+> 구현 판독 (Round 4) HIGH 2 · MEDIUM 1 을 고쳤고, 수리 검증 (Round 5) 이 HIGH 1 · MEDIUM 1 을 더 찾았다. 둘 다 고쳐 재현 파일 · 원복 RED · live 로 확인했지만 판독자가 다시 보지는 않았다. 수리 검증이 HIGH 0 이 아니어서 이 상태를 사용자에게 보고했고, 사용자가 승격과 본문 이동을 승인했다 (2026-12-10).
+
+> **리뷰 Round 1 (codex, 2026-12-10)** — [기록](../reviews/338.md): HIGH 2 · MEDIUM 3, 실행자가 다섯 건 모두 코드로 확인하고 반영했다.
 >
 > - HIGH: 규칙 값 `!item.<key>` 는 항목 전체를 넘기므로 항목에 셀을 붙이면 요청 body · append 로 샌다 → 항목 전체는 원본 그대로, 하위 경로를 읽을 때만 셀에서 읽는다 (Decision 5 · G3).
 > - HIGH: 따로 들어오는 행 (서버 고정 행 · 서버 묶음의 하위 행 · 중첩 자식 행) 은 입구에서 붙인 셀을 받지 못한다 → 셀이 붙는 행 원본을 넷으로 적었다 (F17 · Decision 3 · G2).
@@ -19,18 +23,18 @@ Proposed — 2026-12-10
 > - MEDIUM: 파생 schema 필드의 합성 id (`참조id__대상id`) 가 같은 글자의 원본 id 와 겹쳐 기존 토큰 · 필터가 다른 필드를 읽는다 → 파생 필드는 id 를 갖지 않고 두 필드 id 의 `path` 를 갖는다. 전역 색인에는 경로 항목으로만 들어간다 (Decision 3).
 > - LOW: breakdown 의 「겹치는 id 발급 경로를 고친다」 가 본문의 범위 밖 선언과 어긋났다 → 문구 정정.
 >
-> **Round 2 수리 보강 (codex, 2026-12-10 — 사용자 요청, 새 판독 라운드 아님)**: 위 HIGH · MEDIUM 의 수리안을 Codex 가 본문 · breakdown 에 보강했다 (규칙 읽기는 원본 children 의 객체 동일성과 다중 선택의 순서를 보존 · 경로 색인은 단독 id 색인과 분리 · Table 은 원본 `[id]` / 파생 `path` 전달). 최소 실행 6 assertions 통과 — 참조를 따라 읽는 새 구현의 실행 결과는 아니다 ([기록](reviews/338.md)).
+> **Round 2 수리 보강 (codex, 2026-12-10 — 사용자 요청, 새 판독 라운드 아님)**: 위 HIGH · MEDIUM 의 수리안을 Codex 가 본문 · breakdown 에 보강했다 (규칙 읽기는 원본 children 의 객체 동일성과 다중 선택의 순서를 보존 · 경로 색인은 단독 id 색인과 분리 · Table 은 원본 `[id]` / 파생 `path` 전달). 최소 실행 6 assertions 통과 — 참조를 따라 읽는 새 구현의 실행 결과는 아니다 ([기록](../reviews/338.md)).
 >
 > **리뷰 Round 3 (codex, 2026-12-10 — 사용자 재요청 `review-adr 338`)** — HIGH 0 · MEDIUM 1. Round 2 의 HIGH (자식 배열 유출) · MEDIUM (합성 id 충돌) 수리가 설계상 해소됐음을 판독자가 확인했다 (최소 실행 7 assertions). 수리 검증이 HIGH 0 이므로 실행자가 설계 리뷰의 닫힘을 선언한다 — pending 0 · HIGH 전부 fixed · LOW deferred 1. 상태는 Proposed 그대로다 (Accepted 는 사용자 착수 요청 때).
 >
-> **Round 3 수리 반영 (codex, 2026-12-10 — 사용자 요청)**: 원본 점 key 충돌 시 Table 표시값과 열 메뉴가 다른 값을 읽는 MEDIUM 1 건을 반영했다. 새 Table 열 메뉴의 읽기는 표시 셀과 같은 타입별 충돌 정책을 사용하고, 기존 저장된 보기 · FilterBar 조건의 참조 읽기는 유지한다 (Decision 3 · G2 · breakdown Phase 2). 설계 반영이며 제품 구현 · live 검증은 아니다 ([기록](reviews/338.md)).
+> **Round 3 수리 반영 (codex, 2026-12-10 — 사용자 요청)**: 원본 점 key 충돌 시 Table 표시값과 열 메뉴가 다른 값을 읽는 MEDIUM 1 건을 반영했다. 새 Table 열 메뉴의 읽기는 표시 셀과 같은 타입별 충돌 정책을 사용하고, 기존 저장된 보기 · FilterBar 조건의 참조 읽기는 유지한다 (Decision 3 · G2 · breakdown Phase 2). 설계 반영이며 제품 구현 · live 검증은 아니다 ([기록](../reviews/338.md)).
 
 - 사용자 요청 (2026-12-10) — 방향을 정한 사용자 원문, 대화 순서대로:
   - ADR-337 코드 정리 보고의 「건너뛴 것」 두 항목을 인용한 뒤 「범위와 구조 변경이라는 제약조건 을 제외하면 하는것이 맞는 것인가?」
   - 답 (네 항목 판정 — 1번 = 경로 해석기에 reference 건너가기 일반화, 「맞음 · 별도 ADR」) 뒤 「권장 순서는 1번을 별도 ADR로 진행」
 - 범위는 그 1번 하나다. 같은 답의 2번 (내비 prop 표를 한 곳으로) 은 이 ADR 에 넣지 않는다. 3번 · 4번은 「하지 않는 편이 낫다」 로 답했고 여기서도 하지 않는다 — 「Page」 타입의 저장 형태 (ADR-337 사용자 결정 4) 는 그대로다.
 - 선행 ADR 과의 관계 (fork 점검 4 질문 — 사용자가 이번 요청으로 직접 지시한 분리):
-  1. **base / 응용**: [ADR-284](completed/284-data-view-filter-sort-group-query.md) Decision 4 (참조 필드와 필드 id 경로) 가 base 다. [ADR-337](completed/337-pages-system-collection-navigation-binding.md) Decision 5 (「Page」 열 옆의 `name` · `route` 셀) 는 대상이 Pages 로 고정된 그 한 경우다. 이 ADR 은 base 의 읽기 범위를 보기 (조건 · 정렬 · 묶기) 밖의 읽는 자리로 넓힌다. 두 ADR 모두 대체하지 않는다.
+  1. **base / 응용**: [ADR-284](284-data-view-filter-sort-group-query.md) Decision 4 (참조 필드와 필드 id 경로) 가 base 다. [ADR-337](337-pages-system-collection-navigation-binding.md) Decision 5 (「Page」 열 옆의 `name` · `route` 셀) 는 대상이 Pages 로 고정된 그 한 경우다. 이 ADR 은 base 의 읽기 범위를 보기 (조건 · 정렬 · 묶기) 밖의 읽는 자리로 넓힌다. 두 ADR 모두 대체하지 않는다.
   2. **schema 직교성**: 새 저장 스키마가 없다. 「Page」 타입은 참조의 specialization (대상을 저장하지 않는다) 그대로다.
   3. **선행 전제 reverse 검증**: ADR-337 사용자 결정 4 는 「다른 collection 참조로 일반화하는 것은 이 ADR 밖이다」 로 적었다 — 337 은 338 에 의존하지 않는다. 코드에서도 page 열은 이미 참조 경로에 올라타 있다 (`collections/view/evaluate.ts:118-123` — `viewRunSchema` 가 page 열에 Pages 참조를 준다). 의존 방향 반전은 없다.
   4. 위 세 답을 이 절에 적은 뒤 리뷰에 들어간다.
@@ -249,9 +253,11 @@ Soft constraints: 사용자는 비개발자이고 기능 단위로 생각한다 
 - **B 기각**: 15 묶음 이상을 고쳐야 하고 rendering 패키지에는 읽기 콜백을 넘겨야 한다. 새 읽는 자리가 해석기를 빠뜨리면 그 자리만 말없이 빈 값이다 — 「Page」 셀이 평면 key 를 고른 이유와 같다.
 - **C 기각**: 값 하나마다 열을 먼저 만드는 부담이 화면 도구의 관행 (P1) 과 사용자 원칙 (쓰기 편한 쪽) 에 맞지 않는다. 저장된 「Page」 토큰 (HC1) 을 읽으려면 셀 방식을 남기거나 조회 열로 풀어 주는 호환 층을 따로 둬야 해서, 길이 줄지 않는다.
 
-> 구현 상세: [338-reference-field-path-read-breakdown.md](design/338-reference-field-path-read-breakdown.md)
+> 구현 상세: [338-reference-field-path-read-breakdown.md](../design/338-reference-field-path-read-breakdown.md)
 
 ### 사용자 결정 5 건 (execute-adr 가 해당 Phase 에서 묻는다)
+
+> **확정 (사용자 답 2026-12-10)** — 5 건 모두 권고안: 1 타입별로 지금 그대로 · 2 한 단계 · 3 이미 만든 Text 는 그대로 둔다 · 4 대상 행의 이름 · 5 목록과 함께 불러온다.
 
 1. **대상 행이 없을 때** (Phase 2): 권고 = 타입별로 지금 결정을 유지한다 — 참조 열은 행을 두고 빈 값, 「Page」 열은 행을 뺀다. 수는 둘 다 Design 패널에 보인다. 다른 안: 둘 다 「행 유지」 (메뉴에 빈 링크가 생긴다) · 둘 다 「행 빼기」 (참조 대상이 지워진 주문이 목록에서 사라진다).
 2. **따라 읽는 깊이** (Phase 2): 권고 = 한 단계. 화면 도구의 단일 참조 연결과 지금 저작 UI 가 한 단계다. 다른 안: 두 단계까지 (셀 수와 피커 목록이 대상 필드 수만큼 곱으로 는다).
@@ -288,7 +294,11 @@ Soft constraints: 사용자는 비개발자이고 기능 단위로 생각한다 
 
 ### Live Exercise
 
-(Implemented 승격 시 기재)
+2026-12-10 — Playwright (Chrome headless) 가 실제 Builder (dev 5173) 와 Publish 탭에서 돌렸다. 사용자 확인이 아니라 하니스 판정이다. page error 0.
+
+- `apps/builder/scripts/adr338-live.mjs` **18/18**: Users.team → Teams. 피커로 고른 `team › name` 을 GridList 항목 · Table 열 · Chart 축에 넣으면 Canvas · Preview · Publish 가 같은 글자를 낸다. Teams 행 이름과 열 이름을 바꾸면 세 곳이 따라간다. 대상 없는 행은 빈 값과 안내 수. Data 격자는 대상 이름 (없으면 Missing row). Publish 의 열 메뉴는 보이는 값, 작성한 조건은 대상 값을 읽는다.
+- `apps/builder/scripts/adr338-server-live.mjs` **9/9**: 서버가 두 행씩 나눠 주는 표. 다른 쪽에 있는 대상의 이름도 나오고, 대상 Table 의 서버 묶음은 그대로다. 참조 열의 합계 · 정렬은 모든 행으로 계산하고, 서버 묶음을 켠 채 참조 열로 정렬해도 묶음의 행 수가 맞다 (수리를 되돌리면 `1 (2)` 가 `1 (1)` 이 되어 실패).
+- `apps/builder/scripts/adr337-g3-live.mjs` **33/33**: 「Page」 열 · 메뉴 회귀.
 
 ## Consequences
 

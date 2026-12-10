@@ -57,12 +57,16 @@ import {
 } from "./tableColumnFilterDraft";
 import {
   CATALOG_FACET_COUNT,
-  catalogFieldIdOf,
+  catalogFieldPathOf,
+  type CatalogRowField,
   catalogRowSlicesView,
   catalogTableFacetQueries,
+  catalogRowsReadCells,
   catalogTableSliceServable,
   type CatalogTableServedSlice,
 } from "./tableStateQuery";
+import { fieldReferenceOf } from "../../collections/fieldReference";
+import { referenceCellFields } from "../../collections/referenceCells";
 import { catalogScopeSearchFields } from "./scopeSearchFields";
 import {
   CATALOG_NO_TABLE_STATE,
@@ -99,6 +103,7 @@ import {
 } from "./filterScope";
 import type {
   DataFieldId,
+  DataFieldPath,
   ViewComparison,
   ViewCondition,
   ViewConditionGroup,
@@ -134,6 +139,7 @@ export type CatalogTableHost = {
   collectionItems: CatalogPreviewSession["collectionItems"];
   itemsByKeys: CatalogPreviewSession["itemsByKeys"];
   collectionRowService: CatalogPreviewSession["collectionRowService"];
+  referenceCellKeys: CatalogPreviewSession["referenceCellKeys"];
   viewRequestLimits: CatalogPreviewSession["viewRequestLimits"];
   collections: CatalogPreviewSession["collections"];
   currentRoot: CatalogPreviewSession["currentRoot"];
@@ -378,7 +384,7 @@ export class CatalogTableController {
     const table = this.host.currentRoot?.domInputs.get(tableId);
     return {
       id: CATALOG_SCOPE_SEARCH_ID,
-      fields: fields.map((field) => [field]),
+      fields,
       op: "contains",
       value: text,
       ...(table?.props.searchMatch === "fuzzy"
@@ -447,8 +453,47 @@ export class CatalogTableController {
     )
       return false;
     return (
+      !this.sliceReadsCells(tableId, slice) &&
       catalogTableSliceServable(service, slice, this.tableAggregates(tableId))
         .accepts === "whole"
+    );
+  }
+
+  /**
+   * ADR-338 — a Table whose sort · search runs here for the reference cells it reads
+   * (`catalogRowsReadCells`): it reads every row (`tableReadsWhole`), its groups and totals too.
+   */
+  private rowsReadCells(tableId: string): boolean {
+    const cells = this.host.referenceCellKeys(this.tableCollectionOf(tableId));
+    if (!cells.size) return false;
+    return catalogRowsReadCells(
+      this.tableSortNow(tableId).map((sort) => sort.column),
+      this.heldTableState(tableId)?.search
+        ? this.tableColumns(tableId).flatMap((column) =>
+            column.allowsSearching ? [column.key] : [],
+          )
+        : [],
+      cells,
+    );
+  }
+
+  /**
+   * ADR-338 — a grouping · a totals row of a Table that reads a reference cell (a Column
+   * `team.name`): no request carries a path through a reference, so it runs here over every row
+   * (`tableReadsWhole`).
+   */
+  private sliceReadsCells(
+    tableId: string,
+    slice: "grouping" | "totals",
+  ): boolean {
+    const cells = this.host.referenceCellKeys(this.tableCollectionOf(tableId));
+    if (!cells.size) return false;
+    const columns = this.tableColumns(tableId);
+    const reads = (key: string) => cells.has(key);
+    return (
+      columns.some((column) => !!column.aggregate && reads(column.key)) ||
+      (slice === "grouping" &&
+        catalogTableGrouping(this.tableState(tableId), columns).some(reads))
     );
   }
 
@@ -1024,16 +1069,18 @@ export class CatalogTableController {
     const service = this.tableService(tableId);
     if (!service.remote) return false;
     const fieldMap = this.tableNodeEntry(tableId)?.binding?.fieldMap;
-    const slices: CatalogTableServedSlice[] = [
+    const slices: ("grouping" | "totals" | "tree")[] = [
       ...(this.tableGroupedNow(tableId) ? ["grouping" as const] : []),
       ...(this.tableHasTotalsRow(tableId) ? ["totals" as const] : []),
       ...(fieldMap?.children || fieldMap?.parentId ? ["tree" as const] : []),
     ];
     const aggregates = this.tableAggregates(tableId);
+    if (this.rowsReadCells(tableId)) return true;
     return slices.some(
       (slice) =>
+        (slice !== "tree" && this.sliceReadsCells(tableId, slice)) ||
         catalogTableSliceServable(service, slice, aggregates).accepts ===
-        "loaded",
+          "loaded",
     );
   }
 
@@ -1860,8 +1907,13 @@ export class CatalogTableController {
         ? this.tableField(tableId, column.key)
         : undefined;
     const field = read?.field;
-    // (ADR-320 — the field's data id: the Column's condition in the filter tree reads it.)
-    const fieldId = read && catalogFieldIdOf(read.fields, column.key);
+    // (ADR-320 — the field's path: the Column's condition in the filter tree reads it.)
+    const path = read && catalogFieldPathOf(read.fields, column.key);
+    // (ADR-338 — a reference cell: no request carries a path through a reference, so where a
+    //  server runs the filter · the groups it has none of them.)
+    const cell = !!path && path.length > 1;
+    const service = cell ? this.tableService(tableId) : undefined;
+    const remoteCell = !!service?.remote && !!service.format;
     return [
       {
         key: column.key,
@@ -1873,16 +1925,21 @@ export class CatalogTableController {
         allowsFiltering,
         // (ADR-315 Phase 5 — a group of a data field: a bound Table's.)
         allowsGrouping,
-        groupable: !!field,
+        groupable:
+          !!field &&
+          !(
+            remoteCell &&
+            this.tableSliceServable(tableId, "grouping").accepts === "whole"
+          ),
         filterOps:
-          field && allowsFiltering
+          field && allowsFiltering && !remoteCell
             ? VIEW_COMPARISONS_BY_KIND[viewFieldKind(field.type)].filter(
                 (op) =>
                   this.tableSliceServable(tableId, { filter: op }).accepts ===
                   "whole",
               )
             : [],
-        ...(fieldId ? { field: fieldId } : {}),
+        ...(path ? { field: path } : {}),
       },
       {
         shape,
@@ -2037,9 +2094,23 @@ export class CatalogTableController {
         ? [{ id: field.id, key: field.key, type: field.type }]
         : [],
     );
-    const fields = base.queries.length
+    const own = base.queries.length
       ? viewSchemaAt({ queries: base.queries, schema }, base.queries.length)
       : schema;
+    // (ADR-338 Decision 3 — the reference cells its rows carry; a grouped view's rows are its
+    //  result's, without them.)
+    const fields: readonly (CatalogRowField & {
+      key: string;
+      type?: string;
+    })[] = base.queries.some((query) => query.groupBy || query.aggregates)
+      ? own
+      : [
+          ...own,
+          ...referenceCellFields(
+            collection?.schema,
+            viewRunReferences(this.host.collections),
+          ),
+        ];
     return { binding, collectionId, collection, base, fields };
   }
 
@@ -2057,12 +2128,12 @@ export class CatalogTableController {
   ): CatalogTableFacet | undefined {
     const read = this.tableField(tableId, columnKey);
     if (!read) return undefined;
-    const fieldId = catalogFieldIdOf(read.fields, columnKey);
-    if (!fieldId) return undefined;
+    const path = catalogFieldPathOf(read.fields, columnKey);
+    if (!path) return undefined;
     // (ADR-320 Decision 9 — the Column's own condition leaves; the author's on that field stays.)
     return this.recordFacet(
       tableId,
-      fieldId,
+      path,
       catalogColumnFilterConditionId(columnKey),
     );
   }
@@ -2233,16 +2304,20 @@ export class CatalogTableController {
         return catalogFilterBarFieldList(bar, read).flatMap((field) => {
           if (field.hidden) return [];
           const path = [`data:field:${field.id}` as DataFieldId];
-          const referenced = field.reference
-            ? read(field.reference)
-            : undefined;
+          const { reference } = field;
+          const referenced =
+            reference && read(`data:collection:${reference.collectionId}`);
           // (A reference field: its collection's fields, one level — a request carries no path
           //  through a reference, so a remote scope offers none of them.)
           const fields =
             referenced?.kind === "collection"
               ? referenced.schema
                   .flatMap((sub) =>
-                    sub.id
+                    // (Not the key it matches nor a further reference — one step, as the
+                    //  Design panel's `catalogViewFields`.)
+                    sub.id &&
+                    sub.id !== reference!.keyField &&
+                    !fieldReferenceOf(sub)
                       ? [
                           fieldOf(
                             [...path, `data:field:${sub.id}` as DataFieldId],
@@ -2267,11 +2342,11 @@ export class CatalogTableController {
       write: (tree) => void scopes.assign(barId, tree),
       clear: () => void scopes.clear(barId),
       facet: (conditionId, path) => {
-        if (path.length !== 1) return undefined;
+        if (!path.length) return undefined;
         const lists = new Set<string>(barNow()?.filtersOf ?? []);
         for (const record of this.host.currentRoot?.domInputs.values() ?? [])
           if (lists.has(record.sourceId))
-            return this.recordFacet(record.id, path[0]!, conditionId);
+            return this.recordFacet(record.id, path, conditionId);
         return undefined;
       },
       subscribe: (listener) =>
@@ -2289,15 +2364,24 @@ export class CatalogTableController {
    */
   recordFacet(
     recordId: string,
-    fieldId: DataFieldId,
+    path: DataFieldPath,
     skip: string,
   ): CatalogTableFacet | undefined {
     const read = this.tableRead(recordId);
     if (!read) return undefined;
     const { binding, collectionId, collection, base, fields } = read;
-    const field = fields.find(
-      (item) => `data:field:${item.id.replace(/^data:field:/, "")}` === fieldId,
-    );
+    const field =
+      path.length > 1
+        ? viewFieldOf(
+            path,
+            viewRunSchema(collection?.schema),
+            viewRunReferences(this.host.collections),
+          )
+        : fields.find(
+            (item) =>
+              item.id &&
+              `data:field:${item.id.replace(/^data:field:/, "")}` === path[0],
+          );
     if (!field) return undefined;
     const columnKey = field.key;
     const remote = !!collection && !collection.useMockData;
@@ -2317,7 +2401,7 @@ export class CatalogTableController {
           queries: catalogTableFacetQueries(
             base.queries.length ? base.queries : undefined,
             catalogRowSlicesView(this.host.recordRowSlices(recordId), fields),
-            fieldId,
+            path,
             skip,
           ),
         },
@@ -2329,13 +2413,16 @@ export class CatalogTableController {
     // (ADR-320 사용자 결정 9 — rows here that are not all of the data, from an endpoint that
     //  answers candidate values: the editor asks the server — the same chain, the edited
     //  condition left out.)
-    const ask = partial ? this.host.serverFacet(collectionId) : undefined;
+    const ask =
+      partial && path.length === 1
+        ? this.host.serverFacet(collectionId)
+        : undefined;
     const facetQuery = {
       ...base,
       queries: catalogTableFacetQueries(
         base.queries.length ? base.queries : undefined,
         catalogRowSlicesView(this.host.recordRowSlices(recordId), fields),
-        fieldId,
+        path,
         skip,
       ),
     };

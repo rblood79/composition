@@ -1,3 +1,5 @@
+import { referenceCellFields } from "../../../../../../../packages/shared/src/collections/referenceCells";
+import { viewRunReferences } from "../../../../../../../packages/shared/src/collections/view/evaluate";
 import { useCallback, useMemo, useState } from "react";
 import { SquareMousePointer } from "lucide-react";
 import { exposedTriggerGroups, resolveTriggers } from "@composition/shared";
@@ -157,7 +159,17 @@ function CatalogRules({
             fields:
               componentType === "Chart"
                 ? chartOwnerFields(record!.props, fields)
-                : fields,
+                : // (ADR-338 — and, past a reference field, its target's: `!item.keys.team.name`.)
+                  [
+                    ...fields,
+                    ...referenceCellFields(
+                      collection?.schema,
+                      viewRunReferences([...collections.values()] as never),
+                    ).map(({ key, type }) => ({
+                      key,
+                      type: type ?? "string",
+                    })),
+                  ],
             single: record?.props.selectionMode === "single",
           },
         };

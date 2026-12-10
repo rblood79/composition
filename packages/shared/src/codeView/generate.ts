@@ -19,6 +19,7 @@
  * Markup is the document's node tree (types as RAC components, scalar props); styles are not code.
  * The slots (`CodeViewSlot`) record the 1:1 positions an edit maps back to.
  */
+import { fieldReferenceOf } from "../collections/fieldReference";
 import { catalogValidationRulesFit } from "../catalog/document/validationRules";
 import { catalogUnavailableDatesFit } from "../catalog/document/unavailableDates";
 import {
@@ -406,6 +407,8 @@ interface RowFrame {
   readonly roles?: Readonly<Record<string, string>>;
   /** The row fields the collection has (its schema's keys). */
   readonly fields?: ReadonlySet<string>;
+  /** The collection the rows are of (a `{field}` token's id · a reference read their names there). */
+  readonly collectionId?: string;
 }
 /**
  * The parts that take `items` and a render function (RAC — a Table's body, a Tabs' · TagGroup's
@@ -2091,8 +2094,8 @@ class Generator {
       const key = this.doc.fieldKey(current, fieldId);
       keys.push(key);
       const field = resolveField(this.doc.collection(current)?.schema, key);
-      if (field?.reference)
-        current = `${COLLECTION}${field.reference.collectionId}`;
+      const reference = fieldReferenceOf(field);
+      if (reference) current = `${COLLECTION}${reference.collectionId}`;
     }
     return keys.join(".");
   }
@@ -2108,13 +2111,14 @@ class Generator {
     path.forEach((fieldId, index) => {
       const key = this.doc.fieldKey(current, fieldId);
       const field = resolveField(this.doc.collection(current)?.schema, key);
-      read = index === 0 ? member(read, key) : member(read, key);
-      if (field?.reference && index < path.length - 1) {
-        const target = `${COLLECTION}${field.reference.collectionId}`;
+      const reference = fieldReferenceOf(field);
+      read = member(read, key);
+      if (reference && index < path.length - 1) {
+        const target = `${COLLECTION}${reference.collectionId}`;
         if (!this.rowSources.has(target)) {
           const collection = this.doc.collection(target);
           const name = this.names.take(
-            collection?.name ?? field.reference.collectionId,
+            collection?.name ?? reference.collectionId,
             "rows",
           );
           this.rowSources.set(target, {
@@ -2128,7 +2132,7 @@ class Generator {
           );
         }
         const rows = this.rowsOf(target);
-        read = `${rows}.find(row => ${member("row", field.reference.keyField)} === ${read})?`;
+        read = `${rows}.find(row => ${member("row", this.doc.fieldKey(target, reference.keyField))} === ${read})?`;
         current = target;
       }
     });
@@ -4017,6 +4021,7 @@ class Generator {
         tree: true,
         roles,
         fields,
+        collectionId: binding.collectionId,
       };
     return {
       rows,
@@ -4025,6 +4030,7 @@ class Generator {
       ...(children ? { children } : {}),
       roles,
       fields,
+      collectionId: binding.collectionId,
     };
   }
 
@@ -4302,6 +4308,7 @@ class Generator {
             rows: `${outer.row}.${outer.children}`,
             key: outer.key,
             label: outer.label,
+            ...(outer.collectionId ? { collectionId: outer.collectionId } : {}),
           }
         : undefined;
     return outer;
@@ -4405,9 +4412,46 @@ class Generator {
       .join("");
   }
 
+  /**
+   * ADR-338 Decision 5 — a `{field}` token's read of the row: a stored `#<field id>` as that field's
+   * key, a path through a reference as the conditions write it (`teams.find(…)?.name` — the code's
+   * rows carry no reference cells).
+   */
+  private rowFieldCode(token: string, row: string): string {
+    const collectionId = this.rowFrames.at(-1)?.collectionId;
+    const steps = token.split(".");
+    const [head, ...rest] = steps.map((step) => step.replace(/^#/, ""));
+    if (collectionId) {
+      const schema = this.doc.collection(collectionId)?.schema;
+      const own = schema?.some((field) => field.key === token);
+      const field = own ? undefined : resolveField(schema, head);
+      const reference = fieldReferenceOf(field);
+      if (field && reference && rest.length === 1) {
+        const target = `${COLLECTION}${reference.collectionId}`;
+        if (resolveField(this.doc.collection(target)?.schema, rest[0]))
+          return this.fieldRead(
+            collectionId,
+            [field.id ?? field.key, rest[0]!],
+            `${row}?`,
+          );
+      }
+      if (field)
+        return [field.key, ...rest].reduce(
+          (read, key, index) =>
+            index === 0 && !/^[A-Za-z_$][\w$]*$/.test(key)
+              ? `${read}.${member("", key)}`
+              : member(read, key),
+          `${row}?`,
+        );
+    }
+    return `${row}?.${[head, ...rest].join(".")}`;
+  }
+
   private textCode(text: string, row: string | undefined): string {
     const parts = text
-      .split(/(\{\{\s*[A-Za-z_$][\w$.]*\s*\}\}|\{[A-Za-z_$#][\w$.#]*\})/)
+      .split(
+        /(\{\{\s*[A-Za-z_$][\w$.]*\s*\}\}|\{(?:#[\w-]+(?:\.#?[\w$-]+)*|[A-Za-z_$][\w$.]*)\})/,
+      )
       .filter(Boolean);
     if (parts.length === 1 && !/^\{/.test(parts[0]!)) return parts[0]!;
     return `{\`${parts
@@ -4420,9 +4464,9 @@ class Generator {
           );
           return `\${${[variable?.name ?? name, ...path].join(".")}}`;
         }
-        const field = /^\{([A-Za-z_$#][\w$.#]*)\}$/.exec(part);
+        const field = /^\{(#?[\w$][\w$.#-]*)\}$/.exec(part);
         if (field && row)
-          return `\${${row}?.${field[1]!.replace(/^#/, "")} ?? ''}`;
+          return `\${${this.rowFieldCode(field[1]!, row)} ?? ''}`;
         return part.replace(/`/g, "\\`");
       })
       .join("")}\`}`;

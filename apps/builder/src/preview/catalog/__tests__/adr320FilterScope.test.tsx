@@ -88,8 +88,7 @@ async function scope() {
   await settle();
   // (The bar's DOM is the chip line's chunk — drawn once it loads.)
   await waitFor(
-    () =>
-      expect(h.element(bar)?.querySelector('[role="group"]')).toBeTruthy(),
+    () => expect(h.element(bar)?.querySelector('[role="group"]')).toBeTruthy(),
     { timeout: 5000 },
   );
   const names = (id: NodeId, role: string) =>
@@ -137,7 +136,7 @@ describe("ADR-320 Phase 3 — a filter bar's scope", () => {
         filters: catalogFilterTreeWithColumn(
           h.session.tables.tableState(h.tableRecord).filters,
           "status",
-          "data:field:f-status" as never,
+          ["data:field:f-status"],
           { op: "equals", value: "male" },
         ),
       });
@@ -221,9 +220,7 @@ describe("ADR-320 Phase 3 — a filter bar's scope", () => {
 
   describe("the chip line runs (RAC parts — breakdown §5.5)", () => {
     const chipOf = (h: Awaited<ReturnType<typeof scope>>, index = 0) =>
-      h.element(h.bar)!.querySelectorAll<HTMLElement>('[role="group"]')[
-        index
-      ]!;
+      h.element(h.bar)!.querySelectorAll<HTMLElement>('[role="group"]')[index]!;
     const button = (root: HTMLElement, name: string) =>
       [...root.querySelectorAll<HTMLButtonElement>("button")].find(
         (item) =>
@@ -236,8 +233,11 @@ describe("ADR-320 Phase 3 — a filter bar's scope", () => {
       });
       await settle();
     };
-    const menuItems = () =>
-      [...document.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemradio"]')];
+    const menuItems = () => [
+      ...document.querySelectorAll<HTMLElement>(
+        '[role="menuitem"], [role="menuitemradio"]',
+      ),
+    ];
     const pick = async (label: string) => {
       const item = menuItems().find(
         (entry) => (entry.textContent ?? "").trim() === label,
@@ -349,16 +349,25 @@ describe("ADR-320 Phase 3 — a filter bar's scope", () => {
         value: "female",
       };
       const treeRows = () =>
-        [...document.querySelectorAll<HTMLElement>('[role="treegrid"] [role="row"]')].map(
-          (row) => `${row.getAttribute("aria-level")} ${row.getAttribute("aria-label")}`,
+        [
+          ...document.querySelectorAll<HTMLElement>(
+            '[role="treegrid"] [role="row"]',
+          ),
+        ].map(
+          (row) =>
+            `${row.getAttribute("aria-level")} ${row.getAttribute("aria-label")}`,
         );
       const rowOf = (label: string) =>
-        [...document.querySelectorAll<HTMLElement>('[role="treegrid"] [role="row"]')].find(
-          (row) => row.getAttribute("aria-label") === label,
-        )!;
+        [
+          ...document.querySelectorAll<HTMLElement>(
+            '[role="treegrid"] [role="row"]',
+          ),
+        ].find((row) => row.getAttribute("aria-label") === label)!;
       const shape = (h: Awaited<ReturnType<typeof scope>>) => {
         const walk = (item: ViewConditionGroup["items"][number]): string =>
-          "items" in item ? `${item.op}(${item.items.map(walk).join(" ")})` : item.id;
+          "items" in item
+            ? `${item.op}(${item.items.map(walk).join(" ")})`
+            : item.id;
         return (h.scopes.tree(h.bar)?.items ?? []).map(walk).join(" ");
       };
       /** Esc pressed and released (a key held is the chip line's cue to wait — `afterKeyRelease`). */
@@ -373,7 +382,8 @@ describe("ADR-320 Phase 3 — a filter bar's scope", () => {
       const open = async (h: Awaited<ReturnType<typeof scope>>) => {
         await click(button(h.element(h.bar)!, "Edit conditions"));
         await waitFor(
-          () => expect(document.querySelector('[role="treegrid"]')).toBeTruthy(),
+          () =>
+            expect(document.querySelector('[role="treegrid"]')).toBeTruthy(),
           { timeout: 5000 },
         );
       };
@@ -394,7 +404,9 @@ describe("ADR-320 Phase 3 — a filter bar's scope", () => {
           ]),
         );
         // (The new condition's comparisons open on its builder row, not on a chip.)
-        expect(menuItems().map((item) => item.textContent?.trim())).toContain("Equals");
+        expect(menuItems().map((item) => item.textContent?.trim())).toContain(
+          "Equals",
+        );
       });
 
       it("the 「and · or」 switch · 「Ungroup」 · 「Group」 · 「Move up」 match the shapes", async () => {
@@ -426,9 +438,9 @@ describe("ADR-320 Phase 3 — a filter bar's scope", () => {
         await pick("Equals");
         const editor = await waitFor(
           () => {
-            const found = [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].find(
-              (dialog) => !dialog.querySelector('[role="treegrid"]'),
-            );
+            const found = [
+              ...document.querySelectorAll<HTMLElement>('[role="dialog"]'),
+            ].find((dialog) => !dialog.querySelector('[role="treegrid"]'));
             expect(found).toBeTruthy();
             return found!;
           },
@@ -437,11 +449,15 @@ describe("ADR-320 Phase 3 — a filter bar's scope", () => {
         // (The editor's comparison picker reads the scope's condition now: 「Equals」.)
         await waitFor(() =>
           expect(
-            [...editor.querySelectorAll("button")].map((b) => b.textContent?.trim()),
+            [...editor.querySelectorAll("button")].map((b) =>
+              b.textContent?.trim(),
+            ),
           ).toContain("Equals"),
         );
         expect(
-          [...editor.querySelectorAll("button")].map((b) => b.textContent?.trim()),
+          [...editor.querySelectorAll("button")].map((b) =>
+            b.textContent?.trim(),
+          ),
         ).not.toContain("Is one of");
       });
 
@@ -450,7 +466,9 @@ describe("ADR-320 Phase 3 — a filter bar's scope", () => {
         await running(h);
         await open(h);
         await click(button(rowOf("type Is one of A, B"), "Condition actions"));
-        expect(menuItems().map((item) => item.textContent?.trim())).not.toContain("Move down");
+        expect(
+          menuItems().map((item) => item.textContent?.trim()),
+        ).not.toContain("Move down");
         await escape();
         // (The builder's own 「Add condition」.)
         await click(button(document.body, "Add condition"));
@@ -458,39 +476,62 @@ describe("ADR-320 Phase 3 — a filter bar's scope", () => {
         await escape();
         await waitFor(() => expect(treeRows()).toHaveLength(2));
         await click(button(rowOf("type Is one of A, B"), "Condition actions"));
-        expect(menuItems().map((item) => item.textContent?.trim())).toContain("Move down");
+        expect(menuItems().map((item) => item.textContent?.trim())).toContain(
+          "Move down",
+        );
       });
 
       it("three levels of groups at most — the third offers no 「Add group」, its condition no 「Group」", async () => {
         const h = await scope();
-        const deep = tree(
-          TYPE_AB,
-          {
-            id: "l1",
-            op: "or",
-            items: [{ id: "l2", op: "and", items: [{ id: "l3", op: "or", items: [STATUS_F] }] }],
-          },
-        );
+        const deep = tree(TYPE_AB, {
+          id: "l1",
+          op: "or",
+          items: [
+            {
+              id: "l2",
+              op: "and",
+              items: [{ id: "l3", op: "or", items: [STATUS_F] }],
+            },
+          ],
+        });
         await h.write(deep);
         await running(h);
         await open(h);
-        expect(treeRows().map((row) => row.split(" ")[0])).toEqual(["1", "1", "2", "3", "4"]);
+        expect(treeRows().map((row) => row.split(" ")[0])).toEqual([
+          "1",
+          "1",
+          "2",
+          "3",
+          "4",
+        ]);
         // (The third group is the row at level 3.)
-        const third = [...document.querySelectorAll<HTMLElement>('[role="treegrid"] [role="row"]')].find(
-          (row) => row.getAttribute("aria-level") === "3",
-        )!;
+        const third = [
+          ...document.querySelectorAll<HTMLElement>(
+            '[role="treegrid"] [role="row"]',
+          ),
+        ].find((row) => row.getAttribute("aria-level") === "3")!;
         await click(button(third, "Group actions"));
-        expect(menuItems().map((item) => item.textContent?.trim())).not.toContain("Add group");
-        expect(menuItems().map((item) => item.textContent?.trim())).toContain("Add condition");
+        expect(
+          menuItems().map((item) => item.textContent?.trim()),
+        ).not.toContain("Add group");
+        expect(menuItems().map((item) => item.textContent?.trim())).toContain(
+          "Add condition",
+        );
         await escape();
-        const second = [...document.querySelectorAll<HTMLElement>('[role="treegrid"] [role="row"]')].find(
-          (row) => row.getAttribute("aria-level") === "2",
-        )!;
+        const second = [
+          ...document.querySelectorAll<HTMLElement>(
+            '[role="treegrid"] [role="row"]',
+          ),
+        ].find((row) => row.getAttribute("aria-level") === "2")!;
         await click(button(second, "Group actions"));
-        expect(menuItems().map((item) => item.textContent?.trim())).toContain("Add group");
+        expect(menuItems().map((item) => item.textContent?.trim())).toContain(
+          "Add group",
+        );
         await escape();
         await click(button(rowOf("status Equals female"), "Condition actions"));
-        expect(menuItems().map((item) => item.textContent?.trim())).not.toContain("Group");
+        expect(
+          menuItems().map((item) => item.textContent?.trim()),
+        ).not.toContain("Group");
       });
 
       it("a scope that takes no group offers no group feature", async () => {
@@ -506,26 +547,41 @@ describe("ADR-320 Phase 3 — a filter bar's scope", () => {
         expect(button(document.body, "Add group")).toBeUndefined();
         expect(button(document.body, "Add condition")).toBeTruthy();
         await click(button(rowOf("type Is one of A, B"), "Condition actions"));
-        expect(menuItems().map((item) => item.textContent?.trim())).not.toContain("Group");
+        expect(
+          menuItems().map((item) => item.textContent?.trim()),
+        ).not.toContain("Group");
       });
 
-      it("a group chip's menu opens the builder; 「Builder」 lays it out in the bar", { timeout: 20000 }, async () => {
-        const h = await scope();
-        await h.write(tree({ id: "g", op: "or", items: [TYPE_AB, STATUS_F] }));
-        await running(h);
-        await click(button(chipOf(h), "Condition menu"));
-        await pick("Edit conditions");
-        await waitFor(() => expect(treeRows()).toHaveLength(3), { timeout: 5000 });
-        await escape();
-        h.declare(h.bar, { variant: "builder" });
-        await settle();
-        await waitFor(
-          () => expect(h.element(h.bar)!.querySelector('[role="treegrid"]')).toBeTruthy(),
-          { timeout: 5000 },
-        );
-        expect(button(h.element(h.bar)!, "Edit conditions")).toBeUndefined();
-        expect(h.element(h.bar)!.querySelectorAll('[role="group"]')).toHaveLength(0);
-      });
+      it(
+        "a group chip's menu opens the builder; 「Builder」 lays it out in the bar",
+        { timeout: 20000 },
+        async () => {
+          const h = await scope();
+          await h.write(
+            tree({ id: "g", op: "or", items: [TYPE_AB, STATUS_F] }),
+          );
+          await running(h);
+          await click(button(chipOf(h), "Condition menu"));
+          await pick("Edit conditions");
+          await waitFor(() => expect(treeRows()).toHaveLength(3), {
+            timeout: 5000,
+          });
+          await escape();
+          h.declare(h.bar, { variant: "builder" });
+          await settle();
+          await waitFor(
+            () =>
+              expect(
+                h.element(h.bar)!.querySelector('[role="treegrid"]'),
+              ).toBeTruthy(),
+            { timeout: 5000 },
+          );
+          expect(button(h.element(h.bar)!, "Edit conditions")).toBeUndefined();
+          expect(
+            h.element(h.bar)!.querySelectorAll('[role="group"]'),
+          ).toHaveLength(0);
+        },
+      );
     });
   });
 });

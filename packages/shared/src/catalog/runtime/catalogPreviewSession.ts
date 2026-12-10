@@ -32,7 +32,14 @@ import {
   catalogRowTotalsView,
   catalogTableGroupedQueries,
 } from "./tableGroupQuery";
-import { parseRuleValueRef } from "../../interactions/valueRef";
+import {
+  parseRuleValueRef,
+  type RuleItemReferences,
+} from "../../interactions/valueRef";
+import { fieldReferenceOf } from "../../collections/fieldReference";
+import { isPageField } from "../../collections/pageField";
+import { referenceCellFields } from "../../collections/referenceCells";
+import { resolveField } from "../../collections/resolveBoundCollection";
 import { isInputVariable } from "../document/componentEvents";
 import { componentInstancePath } from "./componentBoundaries";
 import { resolveInputVariableAt } from "./inputVariable";
@@ -104,7 +111,10 @@ import {
 } from "../../collections/view/serialize";
 import {
   viewFacetRequestQueries,
+  viewRunReferences,
+  viewRunSchema,
   viewSchemaAt,
+  viewTargetRowOf,
 } from "../../collections/view/evaluate";
 
 import type { CatalogTableSort } from "./tableSort";
@@ -158,6 +168,8 @@ import {
 } from "./tableState";
 
 import {
+  catalogOwnFieldSlices,
+  catalogRowsReadCells,
   catalogRowSlicesView,
   catalogTableSliceServable,
   catalogTableStateQueries,
@@ -429,6 +441,10 @@ function withoutSort(state: CatalogTableState): CatalogTableState | undefined {
   return Object.keys(rest).length ? rest : undefined;
 }
 
+/** ADR-338 — the list of the rows a collection's references read (`syncReferenceList`). */
+const REFERENCE_LIST: ListKey = "reference";
+const NO_CELL_KEYS: ReadonlySet<string> = new Set();
+
 /**
  * ADR-248 4e-6 Preview: the iframe's catalog session. The replica graph comes from the Builder's
  * snapshot and deltas (`CatalogPreviewReceiver` — stale and gapped messages never apply); a read
@@ -553,6 +569,21 @@ export class CatalogPreviewSession {
    * collection's whole rows are here (`wholeComplete` — the views run on them).
    */
   private readonly viewLists = new Map<string, Map<string, CatalogViewList>>();
+  /**
+   * ADR-338 사용자 결정 5 — the whole rows of a collection that reference fields point at, apart from
+   * its own list (`syncReferenceList`): that one holds what its own readers ask for — a page, a
+   * view's answer, a search's — and neither changes the other. Absent = the own list is the whole.
+   */
+  private readonly referenceLists = new Map<
+    string,
+    {
+      readonly requestKey: string;
+      readonly controller: AbortController;
+      /** The answer its rows are (a request replacing another keeps showing the one before it). */
+      listed?: RequestKey;
+      partial?: boolean;
+    }
+  >();
   /** ADR-325 — the views' requests, a few at a time (`CATALOG_GROUP_REQUESTS_AT_ONCE`). */
   private readonly viewRequests = catalogRequestSlots(
     CATALOG_GROUP_REQUESTS_AT_ONCE,
@@ -755,6 +786,7 @@ export class CatalogPreviewSession {
       collectionItems: (...args) => session.collectionItems(...args),
       itemsByKeys: (...args) => session.itemsByKeys(...args),
       collectionRowService: (...args) => session.collectionRowService(...args),
+      referenceCellKeys: (...args) => session.referenceCellKeys(...args),
       viewRequestLimits: (...args) => session.viewRequestLimits(...args),
       get collections() {
         return session.collections;
@@ -864,6 +896,7 @@ export class CatalogPreviewSession {
       }
       this.runtimeRows = rows;
       // Items the Builder loaded again replace a `reload`'s (the newer load wins).
+      const loadedAgain: string[] = [];
       for (const collection of this.collections) {
         if (!collection.id) continue;
         const received = JSON.stringify(collection.runtimeData ?? null);
@@ -873,6 +906,7 @@ export class CatalogPreviewSession {
         ) {
           this.dropMainList(collection.id);
           this.loadedViewQueries.delete(collection.id);
+          loadedAgain.push(collection.id);
         }
         this.receivedItems.set(collection.id, received);
       }
@@ -888,6 +922,8 @@ export class CatalogPreviewSession {
         // (ADR-320 Decision 4 — the data definitions changed: the held filter trees again.)
         this.tables.rejudgeFilters();
       }
+      // (ADR-338 — the rows its references read are asked for again too: a row may be new there.)
+      for (const id of loadedAgain) this.syncReferenceList(id, true);
       this.loadRouted();
       this.changed();
       return { kind: "ignored" };
@@ -1259,6 +1295,7 @@ export class CatalogPreviewSession {
   ): readonly CollectionDataSource[] {
     if (
       !this.mainLists.size &&
+      !this.referenceLists.size &&
       !loaded?.size &&
       ![...this.stores.values()].some(
         (store) =>
@@ -1269,8 +1306,11 @@ export class CatalogPreviewSession {
       )
     )
       return this.collections;
-    return this.collections.map((source) => {
-      if (!source.id) return source;
+    return this.collections.map((given) => {
+      if (!given.id) return given;
+      const source = this.withReferenceRows(
+        given as typeof given & { id: string },
+      );
       const own = loaded?.get(source.id) ?? this.mainLists.get(source.id);
       // (The items the snapshot shows — `resolveCollectionSnapshot`: mock when `useMockData`, else
       // the API's items, else mock.)
@@ -1287,6 +1327,22 @@ export class CatalogPreviewSession {
         ? { ...source, runtimeData: rows as Record<string, unknown>[] }
         : { ...source, mockData: rows as Record<string, unknown>[] };
     });
+  }
+  /** A collection with the rows its references read apart from its own (`syncReferenceList`). */
+  private withReferenceRows<T extends CollectionDataSource & { id: string }>(
+    source: T,
+  ): T {
+    const held = this.referenceLists.get(source.id);
+    if (!held || source.useMockData) return source;
+    return {
+      ...source,
+      referenceRows: {
+        ...(held.listed
+          ? { rows: this.shownRows(source.id, REFERENCE_LIST) }
+          : {}),
+        ...(held.partial ? { partial: true } : {}),
+      },
+    };
   }
   /** A collection's items as the Preview shows them (the rules' edits included). */
   collectionItems(collectionId: string): readonly unknown[] {
@@ -1313,6 +1369,33 @@ export class CatalogPreviewSession {
       const shown = index.get(key);
       return shown ? [shown.row] : [];
     });
+  }
+  /**
+   * ADR-338 Decision 5 — a collection's reference fields as a rule's item path reads past them: the
+   * target rows as the Preview shows them, found by the one rule (`viewTargetRowOf`). The items
+   * themselves (`itemsByKeys`) stay the stored rows — they go out in a request whole.
+   */
+  itemReferences(collectionId: string): RuleItemReferences | undefined {
+    const schema = this.collections.find(
+      (item) => item.id === collectionId,
+    )?.schema;
+    if (!schema?.some(fieldReferenceOf)) return undefined;
+    const targets = viewRunReferences(this.itemSources());
+    const childrenKey = this.childrenKeyOf(collectionId);
+    return {
+      targetOf: (key) => {
+        const field = resolveField(schema, key);
+        const reference = fieldReferenceOf(field);
+        if (!field || !reference) return undefined;
+        const target = targets(reference.collectionId);
+        const rowOf = target && viewTargetRowOf(target, reference.keyField);
+        return {
+          over: isPageField(field),
+          rowOf: (value) => rowOf?.(value),
+        };
+      },
+      ...(childrenKey ? { childrenKey } : {}),
+    };
   }
   /**
    * ADR-325 — a collection's shown items by the key a component gives them (`getItemKey` with the
@@ -2239,6 +2322,17 @@ export class CatalogPreviewSession {
       ? viewSchemaAt({ queries: query.queries, schema }, query.queries.length)
       : schema;
     const totals = level === "totals";
+    const service = this.collectionRowService(collectionId);
+    // (ADR-338 — the reference cells stay out of a server's request: the own fields' part goes.)
+    const cells = service.remote
+      ? this.referenceCellKeys(collectionId)
+      : NO_CELL_KEYS;
+    const here = catalogRowsReadCells(
+      slices.sorts?.map((sort) => sort.key) ?? [],
+      slices.search?.keys ?? [],
+      cells,
+    );
+    slices = catalogOwnFieldSlices(slices, cells);
     const view = catalogRowSlicesView(
       totals ? { ...slices, sorts: undefined } : slices,
       fields,
@@ -2250,9 +2344,9 @@ export class CatalogPreviewSession {
     )
       return undefined;
     // (ADR-315 Phase 5 증분 5g — the grouping · the totals row its server answers: a group query.)
-    const service = this.collectionRowService(collectionId);
     const served = (slice: "grouping" | "totals", fns: readonly unknown[]) =>
       service.remote &&
+      !here &&
       catalogTableSliceServable(service, slice, fns).accepts === "whole";
     const groups = slices.groups;
     const grouped = totals
@@ -2550,6 +2644,7 @@ export class CatalogPreviewSession {
   private pageOnlyRequest(
     collectionId: string,
     page: { cursor?: string } | undefined,
+    whole = this.tables.collectionTablesReadWhole(collectionId),
   ) {
     // (수리 검증 2 — the first page too: its size says whether a next one follows.)
     const collection = this.collections.find(
@@ -2557,17 +2652,29 @@ export class CatalogPreviewSession {
     );
     const endpoint = collection ? this.endpointFilling(collection) : undefined;
     const format = endpoint?.querySerialization;
-    if (!endpoint || format?.kind !== "suffix" || format.pageSize === undefined)
+    if (!endpoint || !format || format.kind === "none") return undefined;
+    // (ADR-338 — a `body` format read whole asks for its pages too: the authored body alone gets
+    //  the server's default page, and no next one to go on with. Only where an answer names the next
+    //  one (`cursorPath`): a page size alone would cut the rows at the first page.)
+    if (
+      format.kind === "suffix"
+        ? format.pageSize === undefined
+        : !whole ||
+          !endpoint.responseMapping?.cursorPath ||
+          ["GET", "HEAD"].includes((endpoint.method ?? "GET").toUpperCase())
+    )
       return undefined;
-    const { params } = serializeViewQueries(
+    const { params, body } = serializeViewQueries(
       format,
-      { queries: [], schema: [], resolve: () => undefined } as never,
+      { queries: [], schema: [], resolve: () => undefined },
       endpoint.method,
       page,
       undefined,
       endpointUrlKeys(endpoint),
     );
-    return params.length ? { query: params } : undefined;
+    return params.length || body
+      ? { query: params, ...(body ? { body } : {}) }
+      : undefined;
   }
   /**
    * ADR-291 — whether a collection's view must see every row before it can be right. `forOthers`
@@ -2855,6 +2962,172 @@ export class CatalogPreviewSession {
       this.wholeForOthers(collectionId) ||
       this.viewLoadsAll(collectionId) ||
       this.chartReadsWhole(collectionId)
+    );
+  }
+  /** The keys of a collection's reference cells (`team.name`) — a request names none of them. */
+  private referenceCellKeys(
+    collectionId: string | undefined,
+  ): ReadonlySet<string> {
+    const sourceOf = (id: string | undefined) =>
+      this.collections.find((item) => item.id === id);
+    const schema = sourceOf(collectionId)?.schema;
+    if (!schema?.some(fieldReferenceOf)) return NO_CELL_KEYS;
+    return new Set(
+      referenceCellFields(schema, (id) => {
+        const target = sourceOf(id);
+        return target && { rows: [], schema: viewRunSchema(target.schema) };
+      }).map((field) => field.key),
+    );
+  }
+  /**
+   * ADR-338 사용자 결정 5 — the target rows of a drawn list's references load with that list: every
+   * page, with no view and no search (a row not among them would read as gone), as a list of their
+   * own — the collection's own one stays what its readers ask for. An endpoint that can only answer
+   * every row (no pages · no query format · no `{{ filterText }}`) needs none: the own load is the
+   * whole. Not for levels asked one by one, nor where the author left the load to a rule (`manual`).
+   * Past the cap · a page that did not come: the rows that came stay, marked `partial`.
+   */
+  private syncReferenceList(collectionId: string, again = false): void {
+    const held = this.referenceLists.get(collectionId);
+    const collection = this.collections.find(
+      (item) => item.id === collectionId,
+    );
+    const endpoint =
+      collection && !collection.useMockData
+        ? this.endpointFilling(collection)
+        : undefined;
+    const format = endpoint?.querySerialization;
+    const apart =
+      !!endpoint &&
+      (this.pages(collectionId) ||
+        endpointReadsTemplate(endpoint, "filterText") ||
+        (!!format && format.kind !== "none")) &&
+      !endpointReadsTemplate(endpoint, "parentKey") &&
+      executionModeOf(this.executionPolicyOf(collectionId)) !== "manual" &&
+      this.referenceReads(collectionId);
+    const resolveAt = (cursor?: string) =>
+      this.endpointTemplateFor(collectionId, cursor, {
+        filterText: undefined,
+        sortDescriptor: undefined,
+      });
+    const extraAt = (cursor?: string) =>
+      this.pageOnlyRequest(collectionId, { cursor }, true);
+    const requestKey = apart
+      ? endpointRequestKey(endpoint!, resolveAt(), undefined, extraAt())
+      : undefined;
+    if (!requestKey) {
+      if (!held) return;
+      held.controller.abort();
+      this.referenceLists.delete(collectionId);
+      this.dropStoreList(collectionId, REFERENCE_LIST);
+      this.refreshReferences(collectionId);
+      return;
+    }
+    if (!again && held?.requestKey === requestKey) return;
+    held?.controller.abort();
+    const next: NonNullable<typeof held> = {
+      requestKey,
+      controller: new AbortController(),
+      ...(held?.listed ? { listed: held.listed } : {}),
+      ...(held?.partial ? { partial: true } : {}),
+    };
+    this.referenceLists.set(collectionId, next);
+    const current = () => this.referenceLists.get(collectionId) === next;
+    void this.viewRequests(async () => {
+      if (!current()) return;
+      const at = this.startRequest();
+      const came: unknown[] = [];
+      const pageAt = async (cursor?: string) => {
+        if (!current()) throw new Error("참조 조회가 교체됐습니다.");
+        const page = await loadCollectionEndpoint(
+          endpoint!,
+          next.controller.signal,
+          resolveAt(cursor),
+          cursor,
+          extraAt(cursor),
+        );
+        if (Array.isArray(page.items)) came.push(...page.items);
+        else if (page.items != null) came.push(page.items);
+        return page;
+      };
+      let partial = false;
+      try {
+        await Promise.allSettled([...this.pendingSubmits]);
+        const first = await pageAt();
+        try {
+          await catalogCompletePages(first, VIEW_LOCAL_LOAD_CAP, pageAt, {
+            inferredNextPage: catalogEndpointInfersNextPage(endpoint!),
+          });
+        } catch (error) {
+          if (!current()) return;
+          partial = true;
+          console.warn(
+            `[CatalogPreview] ${collectionId}: a reference points at it and its rows did not all come; the values of the others are empty.`,
+            error,
+          );
+        }
+        if (!current()) return;
+        const intake = intakeQueryItems(
+          came,
+          this.collections.find((item) => item.id === collectionId),
+        );
+        const items = (Array.isArray(intake) ? intake : [intake]).filter(
+          (item): item is Record<string, unknown> =>
+            !!item && typeof item === "object",
+        );
+        const store = this.storeOf(collectionId);
+        const dataKey = this.dataKeyOf(collectionId);
+        // (Its own answer's name: the collection's own load may have asked the same address.)
+        const answer: RequestKey = `${REFERENCE_LIST}\u0000${requestKey}`;
+        store.accept(answer, items, {
+          at,
+          keyOf: (row) => {
+            const own = dataKey(row);
+            return own === undefined ? undefined : String(own);
+          },
+          keyless: "answer",
+        });
+        if (next.listed !== answer) {
+          this.dropStoreList(collectionId, REFERENCE_LIST);
+          store.startList(REFERENCE_LIST, answer);
+        }
+        next.listed = answer;
+        next.partial = partial;
+        this.refreshReferences(collectionId);
+      } catch (error) {
+        if (current() && !next.controller.signal.aborted)
+          console.warn(
+            `[CatalogPreview] ${collectionId} 의 참조 대상을 읽지 못했다:`,
+            error,
+          );
+      } finally {
+        this.endRequest(at);
+      }
+    });
+  }
+  /** The lists whose references read `collectionId` read again (the root knows them by the target). */
+  private refreshReferences(collectionId: string): void {
+    const errors =
+      this.currentRoot?.refreshRows(
+        new Set([`data:collection:${collectionId}`]),
+      ) ?? [];
+    if (errors.length) console.error("[CatalogPreview] references:", ...errors);
+    this.changed();
+  }
+  /** Whether a drawn list's collection points at this one (a reference field). */
+  private referenceReads(collectionId: string): boolean {
+    const graph = this.graph;
+    const root = this.currentRoot;
+    if (!graph || !root) return false;
+    return this.collections.some(
+      (item) =>
+        !!item.id &&
+        !!item.schema?.some(
+          (field) => fieldReferenceOf(field)?.collectionId === collectionId,
+        ) &&
+        [...graph.bindingsOf(`data:collection:${item.id}`)].some(
+          (nodeId) => root.recordsOfSource(nodeId).length > 0,
+        ),
     );
   }
   /** The whole rows are needed by a view here, a Table or a schedule — not only by Charts. */
@@ -3281,6 +3554,8 @@ export class CatalogPreviewSession {
   async reload(
     collectionId: string,
     state: CatalogLoadingState = "loading",
+    /** Another path · variable · document gave another request (`loadRouted`) — nobody asked again. */
+    routed = false,
   ): Promise<void> {
     const page = await this.loadPage(collectionId, state);
     if (!page) return;
@@ -3296,6 +3571,12 @@ export class CatalogPreviewSession {
     // (ADR-325 — the whole rows may be here now: the views of other conditions run on them; if
     //  not, each view asks again — a reload is of every list.)
     this.syncViewLists(collectionId, true);
+    // (ADR-338 — the references' rows too; another search · sort is no other answer for them, and
+    //  another request of theirs is `loadRouted`'s to ask.)
+    this.syncReferenceList(
+      collectionId,
+      !routed && state !== "filtering" && state !== "sorting",
+    );
     // (ADR-315 Phase 5 증분 5g — the Tables' pinned rows · open groups · totals: another query is
     //  their requests too.)
     this.syncServedRows(collectionId);
@@ -4936,6 +5217,7 @@ export class CatalogPreviewSession {
         //  whole rows are here — or on their way: a load of the collection's own in flight asks
         //  again when it ends.)
         if (this.endpointFilling(collection)) this.syncViewLists(collection.id);
+        this.syncReferenceList(collection.id);
       }
     }
   }
@@ -4953,6 +5235,8 @@ export class CatalogPreviewSession {
         this.stores.delete(id);
         this.mainLists.delete(id);
         this.viewLists.delete(id);
+        this.referenceLists.get(id)?.controller.abort();
+        this.referenceLists.delete(id);
         this.viewlessLoads.delete(id);
         for (const key of [...this.sourceRows.keys()])
           if (key.startsWith(`${id}\u0000`)) this.sourceRows.delete(key);
@@ -5050,7 +5334,7 @@ export class CatalogPreviewSession {
       return;
     }
     this.loadedUrls.set(collection.id, url);
-    this.reload(collection.id, state).catch((error: unknown) =>
+    this.reload(collection.id, state, true).catch((error: unknown) =>
       console.warn(
         `[CatalogPreview] ${collection.name ?? collection.id} 를 읽지 못했다:`,
         error,
@@ -5081,6 +5365,9 @@ export class CatalogPreviewSession {
         ? this.endpointFilling(collection)
         : undefined;
     if (!endpoint || !endpointReadsTemplate(endpoint, "sortDescriptor"))
+      return undefined;
+    // (ADR-338 — a reference cell is no field of the server's: sorted here, over every row.)
+    if (sort && this.referenceCellKeys(collectionId).has(sort.column))
       return undefined;
     // (The state names the Column by its Column key — the field the server sorts by.)
     return {

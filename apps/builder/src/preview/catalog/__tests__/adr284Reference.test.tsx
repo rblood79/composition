@@ -157,14 +157,13 @@ describe("ADR-284 G4 — references in a view and in a row", () => {
 
   it("a row shows its team's name (keyed by the row's teamId) and its order count (Orders grouped by userId)", async () => {
     const h = await usersList();
-    const teamId = h.fields.find((field) => field.key === "teamId")!;
+    const teamName = h.fields.find((field) => field.key === "teamId.name")!;
     h.workspace.execute(
       catalogReferenceValueCommand(
         h.workspace.runtime.graph,
         {
           listId: h.list,
-          field: teamId,
-          target: { collectionId: "teams", key: "name" },
+          field: teamName,
         },
         h.workspace.newId,
       ).command,

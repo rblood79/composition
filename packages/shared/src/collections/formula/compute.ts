@@ -41,13 +41,29 @@ export const hasFormula = <T extends { readonly formula?: string }>(
   typeof field.formula === "string" && field.formula.trim() !== "";
 
 // 계산된 셀을 표시해도 편집은 저장소가 식별한 원본 행으로 보낸다.
-const computedSources = new WeakMap<object, object>();
+// (A private field put on the copy itself — what a WeakMap would say, unseen by keys · spreads ·
+//  JSON. A WeakMap entry a row cost the read its p95: 10,000 entries a read grew and rehashed one
+//  global table, 25 ~ 30 ms of it in the garbage collector — ADR-338 G2.)
+class Itself {
+  constructor(object: object) {
+    return object;
+  }
+}
+class RowCopy extends Itself {
+  #source: object;
+  constructor(copy: object, source: object) {
+    super(copy);
+    this.#source = source;
+  }
+  static sourceOf(row: object): object | undefined {
+    return #source in row ? row.#source : undefined;
+  }
+}
 export function computedRowSource(row: object): object {
-  return computedSources.get(row) ?? row;
+  return RowCopy.sourceOf(row) ?? row;
 }
 export function computedCopyOf<T extends object>(source: object, copy: T): T {
-  computedSources.set(copy, computedRowSource(source));
-  return copy;
+  return new RowCopy(copy, computedRowSource(source)) as T;
 }
 
 const cellErrors = new WeakMap<object, Record<string, string>>();

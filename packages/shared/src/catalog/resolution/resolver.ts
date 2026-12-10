@@ -471,6 +471,8 @@ export type CatalogBoundRows = readonly CatalogBoundRow[] & {
    * (「대상 없음」 — counted, never a silent pass; absent = none).
    */
   readonly missingPages?: number;
+  /** ADR-338 — the rows shown whose reference finds no target row (its cells are empty). */
+  readonly missingTargets?: number;
   /** The Table sort the rows are already in (the row source ordered them before its window). */
   readonly sorted?: CatalogRowSorts;
   /**

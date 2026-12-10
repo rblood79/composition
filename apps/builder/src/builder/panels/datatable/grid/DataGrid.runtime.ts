@@ -31,6 +31,8 @@ import {
   PAGES_PARENT_FIELD_ID,
   pagesSystemFieldOf,
 } from "../../../../../../../packages/shared/src/catalog/document/pagesSystem";
+import { resolveCollectionSnapshot } from "../../../../../../../packages/shared/src/collections/collectionSnapshot";
+import { fieldReferenceOf } from "../../../../../../../packages/shared/src/collections/fieldReference";
 import { isPageField } from "../../../../../../../packages/shared/src/collections/pageField";
 
 import { type CellEditorKind } from "./cellValue";
@@ -111,6 +113,53 @@ export function pageNameOf(
       (names = new Map(pages.map((row) => [row.id, row.name]))),
     );
   return names.get(id);
+}
+
+/**
+ * ADR-338 사용자 결정 4 — a reference cell's target rows by the key the cell holds: what names each
+ * (the target's first text field beside its key — the editor's hint). `undefined` = the target has
+ * none to name them by, or its rows are not here yet (an endpoint's): the cell shows its key.
+ */
+const referenceNames = new WeakMap<
+  object,
+  Map<string, ReadonlyMap<string, unknown>>
+>();
+export function referenceNameOf(
+  collections: ReadonlyMap<string, DataTable>,
+  field: DataField,
+  key: string,
+): { name: string; missing: boolean } {
+  const shown = { name: key, missing: false };
+  const reference = fieldReferenceOf(field);
+  const target = reference && collections.get(reference.collectionId);
+  if (!target) return shown;
+  const keyField = target.schema.find((item) => item.id === reference.keyField);
+  const nameField = target.schema.find(
+    (item) => item !== keyField && item.type === "string",
+  );
+  const { data, status } = resolveCollectionSnapshot(target);
+  if (!keyField || status !== "success") return shown;
+  if (!target.useMockData && !target.runtimeData) return shown;
+  let held = referenceNames.get(data);
+  if (!held) referenceNames.set(data, (held = new Map()));
+  const signature = JSON.stringify([keyField.key, nameField?.key]);
+  let names = held.get(signature);
+  if (!names) {
+    const made = new Map<string, unknown>();
+    for (const row of data) {
+      const id = row[keyField.key];
+      // (The first of equal keys — the row a list reads.)
+      if (id === null || id === undefined || id === "") continue;
+      if (!made.has(String(id)))
+        made.set(String(id), nameField ? row[nameField.key] : undefined);
+    }
+    held.set(signature, (names = made));
+  }
+  if (!names.has(key)) return { name: key, missing: true };
+  const name = names.get(key);
+  return name === null || name === undefined || name === ""
+    ? shown
+    : { name: String(name), missing: false };
 }
 
 export interface CellCoord {
