@@ -2,6 +2,27 @@
 
 **Visual Application Builder**
 
+A visual application builder that lets you design UI while comparing Canvas and CSS side by side,  
+powered by a high-performance Rust WASM layout engine.
+
+- **Builder**: Real-time Canvas + CSS Compare Mode
+- **Publish**: Runtime for deploying the apps you build
+- **Engine**: Layout engine written in Rust and compiled to WebAssembly
+- **Monorepo**: Built with pnpm workspaces + Turborepo
+
+### Live Demo
+
+→ [https://rblood79.github.io/composition/](https://rblood79.github.io/composition/)
+
+### Tech Stack
+
+- TypeScript / React 19
+- Rust + WebAssembly (layout engine)
+- pnpm workspace + Turborepo
+- AI-agent friendly development environment (AGENTS.md, Claude, Codex, etc.)
+
+> This is a personal project actively developed with AI coding agents.
+
 ## Quick Start
 
 ```bash
