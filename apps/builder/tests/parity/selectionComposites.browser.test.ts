@@ -64,7 +64,8 @@ it("SelectBox public items preserve numeric keys, labels, callbacks and the cont
     const group = h.host.querySelector('[role="listbox"]')!;
     const options = [...group.querySelectorAll<HTMLElement>('[role="option"]')];
     expect(group.classList.contains("custom-group")).toBe(true);
-    expect(group.getAttribute("data-orientation")).toBe("vertical");
+    // (S2 passes the group's orientation to its ListBox — 2026-11-08.)
+    expect(group.getAttribute("data-orientation")).toBe("horizontal");
     expect(options.map((option) => option.getAttribute("aria-label"))).toEqual([
       "Zero card",
       "Two card",

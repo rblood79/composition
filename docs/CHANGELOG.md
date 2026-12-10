@@ -7,6 +7,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [공개 SelectBoxGroup 의 가로 배치] - 2026-12-10
+
+### Fixed
+
+- 내보낸 코드의 `SelectBoxGroup orientation="horizontal"` 이 세로 그룹의 좁은 열 (170px) 로 배치되던 문제. 가로 열 폭 (최대 368px) 과 가로 방향 키보드 이동이 Preview 와 같다.
+
 ## [레이아웃 · 컴포넌트 안의 표] - 2026-12-10
 
 ### Fixed

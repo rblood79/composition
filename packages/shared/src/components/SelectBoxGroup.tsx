@@ -117,6 +117,9 @@ export function SelectBoxGroup<T extends object>({
             : undefined
         }
         layout="grid"
+        // (S2 passes the group's orientation to the ListBox — grid keyboard navigation and the
+        //  `data-orientation` its column rules key on.)
+        orientation={orientation}
         selectionMode={selectionMode}
         className={composeRenderProps(
           className,
