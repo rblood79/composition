@@ -1946,11 +1946,30 @@ export class CatalogPreviewInteractions implements CatalogDomRuntime {
   ): void {
     const props = this.options.root()?.domInputs.get(id)?.props as
       Readonly<Record<string, unknown>> | undefined;
-    const declared = { ...this.declaredAt.get(id) };
-    for (const key of Object.keys(patch))
-      declared[key] = declaredKey(props?.[key]);
-    this.declaredAt.set(id, declared);
-    this.propOverrides.set(id, mergePatch(this.propOverrides.get(id), patch));
+    const key = this.stateKey(id);
+    const declared = { ...this.declaredAt.get(key) };
+    for (const prop of Object.keys(patch))
+      declared[prop] = declaredKey(props?.[prop]);
+    this.declaredAt.set(key, declared);
+    this.propOverrides.set(key, mergePatch(this.propOverrides.get(key), patch));
+  }
+  /**
+   * Where a record's runtime props are kept: its own id — except a layout's SideNav · SideNavPanel,
+   * which is a new record on every page of the layout and keeps what the user opened across them
+   * (the layout's place: the same id with the page body replaced by the layout).
+   */
+  private stateKey(id: string): string {
+    const record = this.options.root()?.domInputs.get(id);
+    if (record?.ruleId !== "SideNav" && record?.ruleId !== "SideNavPanel")
+      return id;
+    const body = record.instancePath[0];
+    const graph = this.options.graph();
+    const node = body ? graph?.getEntry(body as never) : undefined;
+    if (node?.kind !== "node") return id;
+    const definition = graph!.getEntry(node.definitionId as never);
+    return definition?.kind === "definition" && definition.usage === "layout"
+      ? `${definition.id}${id.slice(body.length)}`
+      : id;
   }
   /**
    * ADR-287 R1 — a composite's display prop that its template binds into a part (Meter
@@ -2012,21 +2031,22 @@ export class CatalogPreviewInteractions implements CatalogDomRuntime {
   }
   /** The record's runtime props still standing over their declarations. */
   overrideOf(id: string) {
-    const override = this.propOverrides.get(id);
+    const key = this.stateKey(id);
+    const override = this.propOverrides.get(key);
     if (!override) return undefined;
     const props = this.options.root()?.domInputs.get(id)?.props as
       Readonly<Record<string, unknown>> | undefined;
-    const declared = this.declaredAt.get(id) ?? {};
+    const declared = this.declaredAt.get(key) ?? {};
     let current: Record<string, unknown> | undefined;
-    for (const key of Object.keys(override)) {
-      if (key === "style" || declared[key] === declaredKey(props?.[key]))
+    for (const prop of Object.keys(override)) {
+      if (prop === "style" || declared[prop] === declaredKey(props?.[prop]))
         continue;
       current ??= { ...override };
-      delete current[key];
+      delete current[prop];
     }
     if (!current) return override;
-    if (Object.keys(current).length) this.propOverrides.set(id, current);
-    else this.propOverrides.delete(id);
+    if (Object.keys(current).length) this.propOverrides.set(key, current);
+    else this.propOverrides.delete(key);
     return Object.keys(current).length ? current : undefined;
   }
   subscribe(id: string, notify: () => void) {

@@ -7,6 +7,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [레이아웃 SideNav 펼침 유지] - 2026-12-10
+
+### Fixed
+
+- 레이아웃에 둔 SideNav 에서 펼친 트리의 하위 메뉴를 눌러 이동하면 트리가 다시 닫히던 문제 (Preview · Publish). 펼친 항목과 SideNavPanel 의 접힘이 같은 레이아웃을 쓰는 페이지 사이에서 유지된다.
+
 ## [SideNav 눌림 효과 제거] - 2026-12-10
 
 ### Changed
