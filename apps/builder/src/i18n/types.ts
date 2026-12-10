@@ -1049,6 +1049,11 @@ export interface TranslationKeys {
     resetToOrigin: string;
     reset: string;
   };
+  colorValue: {
+    pick: string;
+    names: string;
+    custom: string;
+  };
   chart: {
     section: string;
     category: string;

@@ -167,6 +167,9 @@ export type InspectorFieldKind =
   | "calendar-duration"
   // ADR-258 — a Color control's color value: what RAC's `parseColor` accepts (`racColor`).
   | "rac-color"
+  // A CSS color kept as text — `named-color` also takes the Badge's color names (`ganttBadgeColors`).
+  | "color"
+  | "named-color"
   // S2 · RAC `formatOptions` — Intl number format options as one object (`numberFormat`).
   | "number-format"
   | "labeled-value"

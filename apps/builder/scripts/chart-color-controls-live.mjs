@@ -141,11 +141,12 @@ try {
     await page.waitForTimeout(400);
     const list = await page.evaluate(() =>
       [...document.querySelectorAll("[role=option]")].map((o) => ({
-        name: o.textContent.trim(),
+        name: o.getAttribute("aria-label") ?? o.textContent.trim(),
         color: getComputedStyle(
-          o.querySelector(".property-swatch") ?? document.body,
+          o.querySelector(".property-swatch, .color-cell__fill") ??
+            document.body,
         ).backgroundColor,
-        has: Boolean(o.querySelector(".property-swatch")),
+        has: Boolean(o.querySelector(".property-swatch, .color-cell__fill")),
       })),
     );
     return list;
@@ -226,7 +227,7 @@ try {
       [...document.querySelectorAll("[role=option]")]
         .filter((o) => o.getAttribute("aria-disabled") === "true")
         .map((o) => ({
-          name: o.textContent.trim(),
+          name: o.getAttribute("aria-label") ?? o.textContent.trim(),
           opacity: getComputedStyle(o).opacity,
           color: getComputedStyle(o).color,
         })),

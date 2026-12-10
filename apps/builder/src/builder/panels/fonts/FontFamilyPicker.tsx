@@ -32,6 +32,7 @@ import { useFontRegistry } from "./useFontRegistry";
 import type { FontManagerDialogProps } from "./FontManagerDialog";
 import "./FontFamilyPicker.css";
 import { useI18n, useSemanticLabel } from "@/i18n";
+import { FieldChip } from "../../components/property/FieldChip";
 import { SelectChevron } from "../../components/property/PanelSelect";
 
 /** 여러 화면에 공통으로 나오는 액션의 아이콘 정본 (`config/actionIcons.ts`). */
@@ -191,9 +192,7 @@ export const FontFamilyPicker = memo(function FontFamilyPicker({
               aria-label="Font family"
             >
               {/* 이름을 그 폰트로 그린다 — 고르기 전에 생김새가 보이는 것이 피커의 값 */}
-              {isDefault && (
-                <span className="font-picker-theme-chip">{defaultLabel}</span>
-              )}
+              {isDefault && <FieldChip tone="accent">{defaultLabel}</FieldChip>}
               <span
                 className="font-picker-value"
                 title={isDefault ? defaultFamily : value}
@@ -231,7 +230,7 @@ export const FontFamilyPicker = memo(function FontFamilyPicker({
                 className="react-aria-ListBoxItem font-picker-item"
                 textValue={defaultLabel}
               >
-                <span className="font-picker-theme-chip">{defaultLabel}</span>
+                <FieldChip tone="accent">{defaultLabel}</FieldChip>
                 {defaultFamily && (
                   <span style={{ fontFamily: defaultFamily }}>
                     {defaultFamilyLabel}

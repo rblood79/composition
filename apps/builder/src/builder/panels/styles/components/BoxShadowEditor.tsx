@@ -150,6 +150,8 @@ export const BoxShadowEditor = memo(function BoxShadowEditor({
       </div>
       <PropertyColor
         className="box-shadow-color"
+        // 그림자는 CSS 문자열 하나로 저장된다 — 안의 색은 테마 색 토큰이 될 수 없다
+        tokens={false}
         label="Shadow Color"
         showValue
         value={activeLayer.color}

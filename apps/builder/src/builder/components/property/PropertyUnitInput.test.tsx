@@ -666,7 +666,7 @@ describe("PropertyUnitInput numeric editing", () => {
     // ADR-298 D4: the preset commits the token itself — the node keeps the reference.
     expect(onChange).toHaveBeenLastCalledWith("var(--spacing-xl)");
     // 칩 없음 · 버튼은 ▾ 그대로
-    expect(document.querySelector(".property-unit-input__token")).toBeNull();
+    expect(document.querySelector(".field-chip")).toBeNull();
     expect(trigger.querySelector("svg")).not.toBeNull();
 
     fireEvent.click(trigger);

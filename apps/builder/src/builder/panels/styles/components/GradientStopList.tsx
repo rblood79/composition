@@ -13,6 +13,8 @@ import { memo, useCallback } from "react";
 import { X } from "lucide-react";
 import type { GradientStop } from "../../../../types/builder/fill.types";
 import { iconSmall } from "../../../../utils/ui/uiConstants";
+import { colorOverChecker } from "../../../components/property/transparency";
+import { tryParseRacColor } from "../utils/colorUtils";
 import { ScrubInput } from "./ScrubInput";
 
 import "./GradientStopList.css";
@@ -56,10 +58,7 @@ export const GradientStopList = memo(function GradientStopList({
           onRemove={onStopRemove}
         />
       ))}
-      <Button
-        className="gradient-stop-list__add-btn"
-        onPress={onStopAdd}
-      >
+      <Button className="gradient-stop-list__add-btn" onPress={onStopAdd}>
         <AddIcon size={12} strokeWidth={1} />
         Add Stop
       </Button>
@@ -110,7 +109,10 @@ const StopRow = memo(function StopRow({
       {/* 스와치가 선택 버튼 — 행 onClick 은 마우스 편의, 키보드 경로는 이 버튼 */}
       <ToggleButton
         className="gradient-stop-list__swatch"
-        style={{ backgroundColor: stop.color.slice(0, 7) }}
+        style={colorOverChecker(
+          stop.color,
+          tryParseRacColor(stop.color)?.getChannelValue("alpha") ?? 1,
+        )}
         aria-label={`Select stop ${index + 1}`}
         isSelected={isActive}
         onPress={handleClick}

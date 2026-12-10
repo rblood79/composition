@@ -143,6 +143,8 @@ function validateFields(
         "column-static-size",
         "calendar-duration",
         "rac-color",
+        "color",
+        "named-color",
         "number-format",
         "number-range",
         "selection-count",

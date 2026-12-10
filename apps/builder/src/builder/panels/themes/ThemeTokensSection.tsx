@@ -1,7 +1,7 @@
 /**
  * ThemeTokensSection — 활성 테마의 토큰 재정의 (ADR-227 Phase 4).
  *
- * 현재 델타 (`theme.tokens`) 를 `.list-row` 로 나열 (키 · 값 meta · 재설정 20) 하고, 아래 "재정의 추가" 격자
+ * 현재 델타 (`theme.tokens`) 를 다른 속성과 같은 `.fieldset-row` (키 legend · 값 입력 · 재설정 −) 로 나열하고, 아래 "재정의 추가" 격자
  * (분류 | 키 | 값 + 추가 28) 로 새 키를 넣는다. 값 검증은 `themeTokenEditor.parseThemeTokenInput` (seed 와
  * 같으면 델타 삭제 · 무효는 안내). 쓰기는 Themes host `setThemeToken` (history 1 · 런타임 1회).
  */
@@ -16,10 +16,12 @@ import { memo, useCallback, useMemo, useState } from "react";
 import { useI18n } from "../../../i18n";
 import { iconProps } from "../../../utils/ui/uiConstants";
 import { Section as PropertySection } from "../../components/panel/Section";
+import { PropertyColor } from "../../components/property/PropertyColor";
 import { PropertyInput } from "../../components/property/PropertyInput";
 import { PropertySelect } from "../../components/property/PropertySelect";
-import { ActionIconButton } from "../../components/ui/ActionIconButton";
+import { SwatchIconButton } from "../../components/ui";
 import { ACTION_ICONS } from "../../config/actionIcons";
+import { CatalogStylesHostProvider } from "../styles/catalog/CatalogStylesPanel";
 import { useThemesHost } from "./themesHost";
 import {
   THEME_TOKEN_CATEGORIES,
@@ -29,10 +31,9 @@ import {
   splitThemeTokenKey,
   themeTokenKeys,
   themeTokenSeedValue,
+  themeTokenValueType,
   type ThemeTokenCategory,
 } from "./themeTokenEditor";
-import { Button } from "react-aria-components/Button";
-import { Input } from "react-aria-components/Input";
 
 const CATEGORY_LABEL_KEY: Record<ThemeTokenCategory, string> = {
   color: "themes.catColor",
@@ -70,31 +71,37 @@ const OverrideRow = memo(function OverrideRow({
     },
     [host, parts, themeId, tokenKey],
   );
+  const value = formatThemeTokenValue(entry);
   return (
-    <div className="theme-token-row" data-token-key={tokenKey}>
-      <div className="list-row">
-        <div className="list-row__body">
-          <span className="list-row__label theme-token-key">{tokenKey}</span>
-          <Input
-            type="text"
-            className="list-row__input theme-token-value"
-            defaultValue={formatThemeTokenValue(entry)}
-            aria-label={`${t("themes.value")}: ${tokenKey}`}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") edit(event.currentTarget.value);
-            }}
-            onBlur={(event) => edit(event.currentTarget.value)}
+    <div
+      className="fieldset-row theme-token-row"
+      data-wide="true"
+      data-token-key={tokenKey}
+    >
+      {parts && themeTokenValueType(parts.category, parts.key) === "color" ? (
+        <PropertyColor
+          label={tokenKey}
+          showValue
+          alpha={false}
+          tokens={false}
+          value={value}
+          onChange={edit}
+        />
+      ) : (
+        <PropertyInput label={tokenKey} value={value} onChange={edit} />
+      )}
+      <div className="fieldset-actions actions-remove">
+        <SwatchIconButton
+          className="theme-token-reset"
+          aria-label={`${t("themes.reset")}: ${tokenKey}`}
+          onPress={reset}
+        >
+          <Minus
+            color={iconProps.color}
+            size={iconProps.size}
+            strokeWidth={iconProps.strokeWidth}
           />
-        </div>
-        <div className="list-row__actions">
-          <Button
-            className="list-row__action theme-token-reset"
-            onPress={reset}
-            aria-label={`${t("themes.reset")}: ${tokenKey}`}
-          >
-            <Minus size={12} />
-          </Button>
-        </div>
+        </SwatchIconButton>
       </div>
     </div>
   );
@@ -164,16 +171,30 @@ function AddOverrideRow({ themes }: { themes: ThemesCollection }) {
           optionValueMode="literal"
         />
       </div>
-      <div className="fieldset-row">
-        <PropertyInput
-          label={t("themes.value")}
-          value={value}
-          onChange={setValue}
-          placeholder={seed === undefined ? undefined : String(seed)}
-          className="theme-token-add-value"
-        />
+      <div className="fieldset-row" data-wide="true">
+        {themeTokenValueType(category, key) === "color" ? (
+          // `#rrggbb` 만 받는다 (`parseThemeTokenInput`) — Site 의 Theme color 와 같은 색 입력
+          <PropertyColor
+            label={t("themes.value")}
+            showValue
+            alpha={false}
+            tokens={false}
+            value={value}
+            placeholder={seed === undefined ? undefined : String(seed)}
+            onChange={setValue}
+            className="theme-token-add-value"
+          />
+        ) : (
+          <PropertyInput
+            label={t("themes.value")}
+            value={value}
+            onChange={setValue}
+            placeholder={seed === undefined ? undefined : String(seed)}
+            className="theme-token-add-value"
+          />
+        )}
         <div className="fieldset-actions">
-          <ActionIconButton
+          <SwatchIconButton
             onPress={add}
             aria-label={t("themes.addOverride")}
             className="theme-token-add-button"
@@ -183,7 +204,7 @@ function AddOverrideRow({ themes }: { themes: ThemesCollection }) {
               size={iconProps.size}
               strokeWidth={iconProps.strokeWidth}
             />
-          </ActionIconButton>
+          </SwatchIconButton>
         </div>
       </div>
       {invalid && (
@@ -203,21 +224,24 @@ export function ThemeTokensSection() {
   const entries = Object.entries(active.tokens ?? {});
   return (
     <PropertySection title={t("themes.tokens")} id="theme-tokens">
-      <div className="theme-token-list">
-        {entries.length === 0 ? (
-          <p className="theme-token-empty">{t("themes.tokensEmpty")}</p>
-        ) : (
-          entries.map(([tokenKey, entry]) => (
-            <OverrideRow
-              key={`${active.id}:${tokenKey}:${String(entry.value)}`}
-              themeId={active.id}
-              tokenKey={tokenKey}
-              entry={entry}
-            />
-          ))
-        )}
-      </div>
-      <AddOverrideRow themes={themes} />
+      {/* 피커는 Styles host 를 읽는다 (문서 색 팔레트) */}
+      <CatalogStylesHostProvider>
+        <div className="theme-token-list">
+          {entries.length === 0 ? (
+            <p className="theme-token-empty">{t("themes.tokensEmpty")}</p>
+          ) : (
+            entries.map(([tokenKey, entry]) => (
+              <OverrideRow
+                key={`${active.id}:${tokenKey}`}
+                themeId={active.id}
+                tokenKey={tokenKey}
+                entry={entry}
+              />
+            ))
+          )}
+        </div>
+        <AddOverrideRow themes={themes} />
+      </CatalogStylesHostProvider>
     </PropertySection>
   );
 }

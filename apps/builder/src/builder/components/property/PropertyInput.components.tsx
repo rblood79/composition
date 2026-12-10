@@ -35,6 +35,7 @@ export const PropertyInputControl = memo(
     labelMode,
     suffixLabel,
     afterControl,
+    startControl,
     endControl,
   }: PropertyInputProps) {
     const selection = usePropertySelection();
@@ -277,6 +278,7 @@ export const PropertyInputControl = memo(
             : className
         }
       >
+        {startControl}
         {multiline ? (
           <TextArea
             ref={(el) => {
@@ -340,6 +342,7 @@ export const PropertyInputControl = memo(
       prevProps.labelMode === nextProps.labelMode &&
       prevProps.suffixLabel === nextProps.suffixLabel &&
       prevProps.afterControl === nextProps.afterControl &&
+      prevProps.startControl === nextProps.startControl &&
       prevProps.endControl === nextProps.endControl
     );
   },

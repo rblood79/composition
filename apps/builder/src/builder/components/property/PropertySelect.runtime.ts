@@ -34,10 +34,11 @@ export interface PropertySelectProps {
   swatches?: Readonly<Record<string, string>>;
   /**
    * 팝오버를 목록 대신 **6열 스와치 격자** 로 (Theme 패널 tint-grid 어법 — 28 칸 · gap 8 · 선택
-   * 체크). 값이 곧 색인 variant (Badge 25 · StatusLight 19, 2026-09-16 사용자 판정 「A 팝오버
+   * ✓). 값이 곧 색인 variant (Badge 25 · StatusLight 19, 2026-09-16 사용자 판정 「A 팝오버
    * grid」). 트리거는 그대로 색 점 + 이름. `swatches` 가 함께 있어야 칸에 색이 든다. 구획
    * (`gridSections` — 옵션 값 묶음, 순서대로) 사이엔 구분선. 어느 구획에도 없는 값은 마지막
    * 구획 뒤에 선다. RAC ListBox `layout="grid"` 라 화살표 2차원 이동 · 타이핑 검색 유지.
+   * 값 `"reset"` (「기본」) 은 칸이 아니라 이름 있는 한 줄이다 (Chart 색).
    * 칸의 이름은 `title` (hover) + 접근 이름 (`textValue`).
    */
   grid?: boolean;

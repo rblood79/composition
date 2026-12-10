@@ -1,4 +1,6 @@
-export interface PropertyColorProps {
+import type { ColorPickerCapabilities } from "../../panels/styles/components/ColorPickerPanel";
+
+export interface PropertyColorProps extends ColorPickerCapabilities {
   label?: string;
   value: string; // Hex color string (e.g., "#FF0000") 또는 CSS 색상 표현
   onChange: (value: string) => void;

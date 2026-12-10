@@ -26,7 +26,6 @@ import { ToggleButton } from "react-aria-components/ToggleButton";
 
 import "./MeshGradientEditor.css";
 
-
 interface MeshGradientEditorProps {
   fill: MeshGradientFillItem;
   onChange: (updates: Partial<FillItem>) => void;
@@ -188,7 +187,9 @@ export const MeshGradientEditor = memo(function MeshGradientEditor({
       {activePoint && (
         <>
           <div className="mesh-gradient-editor__divider" />
+          {/* 점 색은 리터럴만 저장한다 — 테마 색 토큰은 층 · 색 지점까지다 (`mapItemColors`) */}
           <ColorPickerPanel
+            tokens={false}
             value={
               activePoint.color ??
               effectivePoints[activePointIndex]?.color ??

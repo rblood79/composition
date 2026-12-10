@@ -97,6 +97,8 @@ export const ChartCategoryColorControls = memo(
                   : ""
               }
               options={choices.options}
+              grid
+              gridSections={choices.gridSections}
               translateOptions={false}
               swatches={
                 knowsDefault

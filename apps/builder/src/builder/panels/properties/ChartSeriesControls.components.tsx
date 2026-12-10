@@ -184,6 +184,8 @@ export const ChartSeriesControls = memo(function ChartSeriesControls({
                 className="chart-series-color"
                 value={token}
                 options={choices.options}
+                grid
+                gridSections={choices.gridSections}
                 disabledKeys={usedColorTokens(users, series.id, paletteLength)}
                 translateOptions={false}
                 swatches={

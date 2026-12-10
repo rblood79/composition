@@ -1,6 +1,6 @@
 /**
  * PropertySelect 격자 팝오버 — 값이 곧 색인 variant (Badge · StatusLight) 의 팝오버를 목록 대신
- * Theme 패널 tint-grid 어법 (28 칸 · 6열 · gap 8 · 선택 체크) 으로 (2026-09-16 사용자 판정
+ * 견본 격자 (28 칸 · 6열 · gap 8 — `.color-cell`) 로 (2026-09-16 사용자 판정
  * 「A 팝오버 grid」). 팝오버는 portal 이라 `.section` 스코프가 닿지 않는다 — unlayered 로 두어
  * 위젯 사본 ListBox.css (`@layer components`) 의 목록 기본값을 이긴다.
  * 폭 = 6 × 28 + 5 × 8 + 패딩 8 = 216 (패널 233 안, 트리거 181 보다 넓다 — 팝오버는 max-content).
@@ -32,58 +32,53 @@
   border-top: 1px solid var(--border);
 }
 
+/* 칸의 모양 · 상태는 `.color-cell` (ColorCell.css) — 여기는 목록 항목의 기본 배치만 걷는다. */
 .property-select-popover--grid .react-aria-ListBox .property-select-grid__item {
-  box-sizing: border-box;
-  width: var(--control-size);
-  height: var(--control-size);
-  padding: var(--spacing-xs);
+  display: grid;
+  place-items: center;
   margin: 0;
-  border-radius: var(--radius-md);
+}
+
+/* 「기본」 — 격자 한 줄 (28) */
+.property-select-popover--grid .react-aria-ListBox .property-select-grid__row {
+  grid-column: 1 / -1;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
-  justify-content: center;
-  background: transparent;
+  gap: var(--spacing-xs);
+  block-size: var(--control-size);
+  margin: 0;
+  padding: 0 var(--spacing-xs);
+  border-radius: var(--radius-md);
+  background: var(--bg-muted);
+  box-shadow: var(--inset-shadow-sm);
   color: var(--fg);
+  font-size: var(--text-xs);
   cursor: pointer;
   outline: none;
 
   &[data-hovered],
   &[data-focused] {
-    background: var(--bg-muted);
+    background: var(--bg-overlay);
+  }
+
+  /* 선택은 칸과 같은 견본 위 ✓ — 목록의 기본 ✓ 는 견본을 덮는다 */
+  &::before {
+    content: none;
   }
 
   &[data-focus-visible] {
     outline: 2px solid var(--focus-ring);
     outline-offset: -2px;
   }
-
-  /* 선택은 칸 안 체크 (tint-grid 와 같음) — 배경 채움 없음 */
-  &[data-selected] {
-    background: transparent;
-    color: var(--fg);
-  }
-
-  &[data-disabled] {
-    opacity: 0.38;
-    pointer-events: none;
-  }
 }
 
-.property-select-popover--grid .property-select-grid__swatch {
+.property-select-popover--grid .property-select-grid__row-swatch {
   position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--text-xl);
-  height: var(--text-xl);
+  flex: none;
+  inline-size: var(--text-xl);
+  block-size: var(--text-xl);
   border-radius: var(--radius-sm);
-  background: var(--bg-muted);
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
-}
-
-.property-select-popover--grid .property-select-grid__check {
-  color: var(--fg-on-accent);
-  filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.4));
 }
 
 /* 목록·트리거의 색 점 — 모양·크기는 `.property-swatch` (PropertySwatch.css) 정본, 여기는 글자 앞

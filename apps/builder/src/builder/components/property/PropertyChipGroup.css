@@ -50,3 +50,11 @@
     }
   }
 }
+
+/* 다른 상자 안의 칩 (날짜 목록의 요일) — 테두리는 포커스된 칩 하나에만, 바깥 상자는 양보한다 */
+.section
+  .react-aria-Group.react-aria-Group:has(
+    .property-chips .react-aria-ToggleButton[data-focus-visible]
+  ) {
+  outline: none;
+}

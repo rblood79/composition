@@ -17,6 +17,8 @@ import { catalogFillColorOf } from "../../../../../../packages/shared/src/catalo
 export interface ChartPaletteChoices {
   /** 「기본」 + 팔레트 순번 — 값은 저장 토큰 (`--chart-series-N`) */
   options: ReadonlyArray<{ value: string; label: string }>;
+  /** 격자 구획 — 「기본」 한 줄, 팔레트 칸 */
+  gridSections: ReadonlyArray<readonly string[]>;
   /** 저장 토큰 → 색 견본. 「기본」 은 견본이 없다 (기본색을 모르는 자리). */
   swatches: Readonly<Record<string, string>>;
   /** 팔레트 번호 → 「기본」 이 그 번호의 색인 견본 */
@@ -64,6 +66,7 @@ export function useChartPaletteChoices(
           label: `${t("chart.seriesColor")} ${i + 1}`,
         })),
       ],
+      gridSections: [["reset"], numbers.map(seriesTokenName)],
       swatches,
       swatchesWithDefault: colors.map((color) =>
         color ? { ...swatches, reset: color } : swatches,

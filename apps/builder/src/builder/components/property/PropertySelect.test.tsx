@@ -217,14 +217,12 @@ it("grid 모드 — 팝오버는 구획별 격자, 트리거는 색 점 + 이름
   expect(
     listbox.querySelectorAll(".property-select-grid__section"),
   ).toHaveLength(2);
-  // 칸은 스와치뿐 · 접근 이름은 textValue · 선택 칸엔 체크
+  // 칸은 스와치뿐 · 접근 이름은 textValue · 선택은 칸의 상태
   const purple = ui.getByRole("option", { name: "Purple" });
-  expect(purple.querySelector(".property-select-grid__check")).not.toBeNull();
+  expect(purple.hasAttribute("data-selected")).toBe(true);
   expect(
-    ui
-      .getByRole("option", { name: "Red" })
-      .querySelector(".property-select-grid__check"),
-  ).toBeNull();
+    ui.getByRole("option", { name: "Red" }).hasAttribute("data-selected"),
+  ).toBe(false);
   fireEvent.click(ui.getByRole("option", { name: "Red" }));
   expect(onChange).toHaveBeenCalledWith("red");
 });
@@ -315,8 +313,7 @@ it("같은 옵션으로 다시 그리면 항목 라벨을 다시 번역하지 �
 });
 
 // 2026-11-10 사용자 지정 (Ratio): 목록 항목은 「16:9 Video」, 고른 뒤 칸에는 비율만 「16:9」.
-const ratioText = (value: string) =>
-  value === "16 / 9" ? "16:9" : undefined;
+const ratioText = (value: string) => (value === "16 / 9" ? "16:9" : undefined);
 
 it("formatValue 가 있으면 트리거는 항목 이름 대신 짧은 값을 보인다", () => {
   const ui = render(
@@ -339,4 +336,29 @@ it("formatValue 가 있으면 트리거는 항목 이름 대신 짧은 값을 �
   expect(trigger.textContent).not.toContain("Video");
   open(ui, "Ratio");
   expect(ui.getByRole("option", { name: "16:9 Video" })).toBeTruthy();
+});
+
+it("grid 모드 — 「기본」 (reset) 은 이름 있는 한 줄이고 고르면 값을 지운다", () => {
+  const onChange = vi.fn();
+  const ui = render(
+    <PropertySelect
+      label="Color"
+      value="a"
+      onChange={onChange}
+      translateOptions={false}
+      options={[
+        { value: "reset", label: "Default" },
+        { value: "a", label: "A" },
+      ]}
+      swatches={{ a: "red" }}
+      grid
+      gridSections={[["reset"], ["a"]]}
+    />,
+  );
+  open(ui, "Color");
+  const row = ui.getByRole("option", { name: "Default" });
+  expect(row.textContent).toBe("Default");
+  expect(row.classList.contains("color-cell")).toBe(false);
+  fireEvent.click(row);
+  expect(onChange).toHaveBeenCalledWith("");
 });

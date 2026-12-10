@@ -1,8 +1,8 @@
-import { ColorSwatch } from "@composition/shared/components/ColorSwatch";
+import { PanelColorSwatch } from "./PanelColorSwatch";
 
 import { Popover } from "@composition/shared/components/Popover";
 
-import { memo, useCallback } from "react";
+import { memo, useCallback, useState } from "react";
 
 import { Button as AriaButton } from "react-aria-components/Button";
 
@@ -21,7 +21,9 @@ import {
   toDisplayHex,
 } from "../../panels/styles/utils/colorUtils";
 
+import { colorTextHex } from "./ColorValueTrigger";
 import { useLatestCallbacks } from "./latestCallbacks";
+import { PropertyInput } from "./PropertyInput";
 
 import {
   normalizeHexForStyle,
@@ -58,6 +60,8 @@ export const PropertyColorControl = memo(
     className,
     placeholder,
     showValue = false,
+    alpha,
+    tokens,
   }: PropertyColorProps) {
     // 값이 없으면 placeholder 색을 흐린 글자로 보인다 (값이 비면 견본이 검정으로 보여 「설정됨」 처럼 읽혔다)
     const shown = value || placeholder || "";
@@ -87,6 +91,71 @@ export const PropertyColorControl = memo(
       [onChange],
     );
 
+    // 직접 입력 — `#` 없는 코드 · CSS 색을 받는다. 색이 아니면 저장하지 않고 칸을 되돌린다.
+    const [rejected, setRejected] = useState(0);
+    const commitText = (raw: string) => {
+      const typed = raw.trim();
+      const hex = colorTextHex(
+        /^[0-9a-f]{3,8}$/i.test(typed) ? `#${typed}` : typed,
+      );
+      if (!hex) {
+        setRejected((count) => count + 1);
+        return;
+      }
+      handleCommit(alpha === false ? `${hex.slice(0, 7)}FF` : hex);
+    };
+
+    const name =
+      displayLabel ||
+      (i18n
+        ? translateKey(i18n.t, semanticLabelKeys.Color ?? "Color", "Color")
+        : "Color");
+    const popover = (
+      // 전용 클래스 — 공용 Popover/타 popover 무영향으로 inset 을 이 popover 만 소유.
+      //   (구 color-picker-popover 는 shared ColorPicker.css 의 dead Dialog 규칙과 이름 충돌)
+      <Popover
+        placement="bottom start"
+        className="property-color-popover"
+        hideArrow
+      >
+        <ColorPickerPanel
+          // 요소 전환 시에만 외부 value 로 재동기화 (편집 세션 보존)
+          key={selectedElementId ?? "none"}
+          value={shown}
+          resetKey={selectedElementId ?? "none"}
+          alpha={alpha}
+          tokens={tokens}
+          onChange={handlePreview}
+          onChangeEnd={handleCommit}
+          livePreview={livePreview}
+          onPresentationCancel={onPresentationCancel}
+        />
+      </Popover>
+    );
+
+    // 「■ 000000」 — 견본은 피커, 글자는 직접 입력 (컴포넌트의 색 값 칸과 같은 모양 · 동작)
+    if (showValue)
+      return (
+        <PropertyInput
+          key={rejected}
+          label={label ?? name}
+          className={`property-color-input ${className || ""}`}
+          value={value ? (tokenName ?? toDisplayHex(swatch)) : ""}
+          placeholder={placeholder ? toDisplayHex(swatch) : undefined}
+          onChange={commitText}
+          startControl={
+            <DialogTrigger>
+              <AriaButton className="color-value-trigger" aria-label={name}>
+                <PanelColorSwatch
+                  color={parseRacColorOrBlack(shown ? swatch : "#00000000")}
+                />
+              </AriaButton>
+              {popover}
+            </DialogTrigger>
+          }
+        />
+      );
+
     return (
       <fieldset
         className={`properties-aria property-color-input ${className || ""}`}
@@ -97,47 +166,11 @@ export const PropertyColorControl = memo(
         <DialogTrigger>
           <AriaButton
             className="react-aria-Group color-swatch-button"
-            data-show-value={showValue || undefined}
-            aria-label={
-              displayLabel ||
-              (i18n
-                ? translateKey(
-                    i18n.t,
-                    semanticLabelKeys.Color ?? "Color",
-                    "Color",
-                  )
-                : "Color")
-            }
+            aria-label={name}
           >
-            <ColorSwatch color={parseRacColorOrBlack(swatch)} />
-            {showValue && (
-              <span
-                className="color-swatch-value"
-                data-placeholder={(!value && placeholder) || undefined}
-                data-token={tokenName}
-              >
-                {tokenName ?? toDisplayHex(swatch)}
-              </span>
-            )}
+            <PanelColorSwatch color={parseRacColorOrBlack(swatch)} />
           </AriaButton>
-          {/* 전용 클래스 — 공용 Popover/타 popover 무영향으로 inset 을 이 popover 만 소유.
-              (구 color-picker-popover 는 shared ColorPicker.css 의 dead Dialog 규칙과 이름 충돌) */}
-          <Popover
-            placement="bottom start"
-            className="property-color-popover"
-            hideArrow
-          >
-            <ColorPickerPanel
-              // 요소 전환 시에만 외부 value 로 재동기화 (편집 세션 보존)
-              key={selectedElementId ?? "none"}
-              value={shown}
-              resetKey={selectedElementId ?? "none"}
-              onChange={handlePreview}
-              onChangeEnd={handleCommit}
-              livePreview={livePreview}
-              onPresentationCancel={onPresentationCancel}
-            />
-          </Popover>
+          {popover}
         </DialogTrigger>
       </fieldset>
     );
@@ -150,6 +183,8 @@ export const PropertyColorControl = memo(
       prevProps.className === nextProps.className &&
       prevProps.placeholder === nextProps.placeholder &&
       prevProps.showValue === nextProps.showValue &&
+      prevProps.alpha === nextProps.alpha &&
+      prevProps.tokens === nextProps.tokens &&
       prevProps.livePreview === nextProps.livePreview
     );
   },

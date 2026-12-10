@@ -1,0 +1,26 @@
+/* 입력 상자 안의 칩 정본 (`FieldChip`) — 팝오버 목록 (`.section` 밖) 에도 쓰여 스코프를 두지 않는다. */
+@layer builder-system {
+  .field-chip {
+    flex: none;
+    display: inline-block;
+    box-sizing: border-box;
+    block-size: var(--text-xl);
+    padding-inline: var(--spacing-xs);
+    border-radius: var(--radius-sm);
+    /* 패널의 선택 표면 어법 (`--bg-overlay`) — 입력칸 바탕과 갈린다 */
+    background: var(--bg-overlay);
+    color: var(--fg);
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
+    line-height: var(--text-xl);
+    white-space: nowrap;
+    pointer-events: none;
+    user-select: none;
+
+    /* 글꼴 「테마」 — accent 면 + on-accent 글자 (2026-11-10 사용자 지시) */
+    &[data-tone="accent"] {
+      background: var(--accent);
+      color: var(--fg-on-accent);
+    }
+  }
+}

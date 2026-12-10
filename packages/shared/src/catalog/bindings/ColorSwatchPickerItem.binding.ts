@@ -19,7 +19,7 @@ export const colorSwatchPickerItemBinding: PrimitiveBinding = {
   },
   props: {
     accepts: {
-      color: { kind: "string", label: "Color", section: "content" },
+      color: { kind: "color", label: "Color", section: "content" },
       isDisabled: { kind: "boolean", label: "Disabled", section: "state" },
     },
     toRacProps: "default",

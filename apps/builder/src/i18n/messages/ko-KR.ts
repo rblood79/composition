@@ -13,6 +13,11 @@ import {
 } from "./shared";
 
 const catalog: TranslationKeys = {
+  colorValue: {
+    pick: "{label} 색 고르기",
+    names: "색 이름",
+    custom: "사용자 지정",
+  },
   chart: {
     section: "차트",
     category: "범주",
@@ -4030,6 +4035,7 @@ const formattedMessages: Record<
     `ID "${String(args?.id ?? "")}" 를 지정했습니다`,
   "propertiesPanel.calendarPickerNotice": (args) =>
     `상태 · 범위 · 페이지 동작 · 첫 요일은 ${String(args?.picker ?? "")} 에서 편집합니다`,
+  "colorValue.pick": (args) => `${String(args?.label ?? "")} 색 고르기`,
   "propertiesPanel.resetField": (args) =>
     `${String(args?.labels ?? "")} 기본값으로`,
   "fonts.deleteFace": (args) =>

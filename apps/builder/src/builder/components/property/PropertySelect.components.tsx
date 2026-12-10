@@ -1,5 +1,3 @@
-import { Check } from "lucide-react";
-
 import React, { memo, useCallback, useMemo, useState } from "react";
 
 import { Header } from "react-aria-components/Header";
@@ -17,6 +15,8 @@ import {
 import { iconProps } from "../../../utils/ui/uiConstants";
 
 import { useLatestCallbacks } from "./latestCallbacks";
+
+import { ColorCellCheck } from "./ColorCellCheck";
 
 import "./PropertySelectGrid.css";
 
@@ -83,6 +83,12 @@ export const PropertySelectControl = memo(
       [onChange, optionValueMode, options],
     );
 
+    // 격자의 트리거 색 — legacy 의 빈 값은 「기본」 항목이다
+    const triggerSwatch =
+      swatches?.[
+        optionValueMode === "legacy" && value === "" ? "reset" : value
+      ];
+
     // 항목 목록 — 닫힌 Select 도 RAC 가 collection 을 만들려고 항목을 렌더한다. 같은 옵션이면 같은
     //   element 를 돌려줘 다시 그릴 때 항목 렌더 · 번역을 건너뛴다 (2026-10-23 ratchet — frame ·
     //   page 루트의 Locale 37 항목이 선택마다 렌더 · 번역 ×4~5).
@@ -121,29 +127,47 @@ export const PropertySelectControl = memo(
 
       const gridItem = (option: { value: string; label: string }) => {
         const text = optionLabel(option);
+        const swatch = swatches?.[option.value];
+        // 「기본」 (해제) 은 색 하나가 아니다 — 격자 한 줄을 차지하는 이름 있는 행.
+        if (optionValueMode === "legacy" && option.value === "reset")
+          return (
+            <ListBoxItem
+              key={itemKey(option)}
+              id={itemKey(option)}
+              className="react-aria-ListBoxItem property-select-grid__row"
+              textValue={text}
+            >
+              {({ isSelected }) => (
+                <>
+                  <span
+                    aria-hidden="true"
+                    className="color-cell__fill property-select-grid__row-swatch"
+                    style={{ background: swatch }}
+                  >
+                    {isSelected && <ColorCellCheck />}
+                  </span>
+                  {text}
+                </>
+              )}
+            </ListBoxItem>
+          );
         return (
           <ListBoxItem
             key={itemKey(option)}
             id={itemKey(option)}
-            className="react-aria-ListBoxItem property-select-grid__item"
+            className="react-aria-ListBoxItem color-cell property-select-grid__item"
             textValue={text}
             aria-label={text}
           >
             {({ isSelected }) => (
-              <span
-                className="property-select-grid__swatch"
-                title={text}
-                style={{ background: swatches?.[option.value] }}
-              >
-                {isSelected && (
-                  <Check
-                    aria-hidden="true"
-                    className="property-select-grid__check"
-                    size={iconProps.size}
-                    strokeWidth={1}
-                  />
-                )}
-              </span>
+              <>
+                <span
+                  className="color-cell__fill"
+                  title={text}
+                  style={{ background: swatch }}
+                />
+                {isSelected && <ColorCellCheck />}
+              </>
             )}
           </ListBoxItem>
         );
@@ -277,11 +301,11 @@ export const PropertySelectControl = memo(
                       formatValue(value)
                     ) : grid ? (
                       <>
-                        {swatches?.[value] != null && (
+                        {triggerSwatch != null && (
                           <span
                             aria-hidden="true"
                             className="property-swatch property-select__swatch"
-                            style={{ background: swatches[value] }}
+                            style={{ background: triggerSwatch }}
                           />
                         )}
                         {selectedText}

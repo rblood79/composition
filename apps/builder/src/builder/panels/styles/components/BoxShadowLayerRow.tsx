@@ -1,10 +1,11 @@
 /**
  * BoxShadowLayerRow — Effect 절 Box Shadows 목록 행 (레이어 하나)
  *
- *   [swatch · 「0 · 4 · 12 · 0」 (팝오버 trigger → BoxShadowEditor) · 제거 −]  |  [inset 토글]
+ *   [swatch · 「0 · 4 · 12 · 0」 (팝오버 trigger → BoxShadowEditor) · inset 토글]  |  [제거 −]
  *
- * Fill 레이어 행과 같은 구조 (2026-10-28 사용자 결정 — 인스펙터 격자 3 · 3 | 1, 제거는 본문 안,
- * 액션 칸은 inset 토글 하나, inset/outer 글자 꼬리표 없음 — 토글 아이콘이 상태를 보인다).
+ * 인스펙터 격자 3 · 3 | 1. 제거는 같은 절의 Opacity · Blur 와 같은 액션 칸, inset 토글은 본문 안
+ * (2026-12-10 사용자 지적 — 종전 (10-28) 은 둘이 반대 자리). inset/outer 글자 꼬리표 없음 — 토글
+ * 아이콘이 상태를 보인다.
  * inset 전환 · 제거는 topology 변경 — presentation owner 가 거부하므로 절이 canonical commit 으로 보낸다.
  */
 
@@ -13,9 +14,11 @@ import { DialogTrigger } from "react-aria-components/Dialog";
 import { Button as AriaButton } from "react-aria-components/Button";
 import { ToggleButton as AriaToggleButton } from "react-aria-components/ToggleButton";
 import { Minus, Square } from "lucide-react";
-import { ColorSwatch } from "@composition/shared/components/ColorSwatch";
+import { PanelColorSwatch } from "../../../components/property/PanelColorSwatch";
 import { Popover } from "@composition/shared/components/Popover";
+import { FieldChip } from "../../../components/property/FieldChip";
 import { SquareOff } from "../../../components/icons";
+import { SwatchIconButton } from "../../../components/ui";
 import { iconProps } from "../../../../utils/ui/uiConstants";
 import type {
   BoxShadowPresentationLayer,
@@ -68,18 +71,16 @@ export const BoxShadowLayerRow = memo(function BoxShadowLayerRow({
 
   return (
     <div className="effect-layer-row" data-inset={layer.inset || undefined}>
-      <div className="effect-layer-row__body">
+      <div className="react-aria-Group effect-layer-row__body">
         <DialogTrigger>
           <AriaButton
             className="effect-layer-row__trigger"
             aria-label={localize("Edit shadow layer")}
           >
-            {token && (
-              <span className="property-unit-input__token" data-token={token}>
-                {token}
-              </span>
+            {token && <FieldChip token={token}>{token}</FieldChip>}
+            {!token && (
+              <PanelColorSwatch color={parseRacColorOrBlack(layer.color)} />
             )}
-            {!token && <ColorSwatch color={parseRacColorOrBlack(layer.color)} />}
             <span className="effect-layer-row__value">
               {token ? describeTokenLayer(layer) : describeLayer(layer)}
             </span>
@@ -100,23 +101,7 @@ export const BoxShadowLayerRow = memo(function BoxShadowLayerRow({
             />
           </Popover>
         </DialogTrigger>
-        {/* 제거 — 목록 행의 「−」 (Fill 행과 같은 자리) */}
-        <AriaButton
-          className="effect-layer-row__action effect-layer-row__remove"
-          onPress={() => onAction("remove", layerIndex)}
-          aria-label={
-            token ? localize("Remove shadow") : localize("Remove shadow layer")
-          }
-        >
-          <Minus
-            size={iconProps.size}
-            strokeWidth={iconProps.strokeWidth}
-            color={iconProps.color}
-          />
-        </AriaButton>
-      </div>
-      {/* 행 액션 칸 — inset 토글 하나 (28 열) */}
-      <div className="effect-layer-row__actions">
+        {/* inset 토글 — 이 레이어의 속성이라 본문 안 */}
         <AriaToggleButton
           className="effect-layer-row__action effect-layer-row__inset"
           isSelected={Boolean(layer.inset)}
@@ -142,6 +127,19 @@ export const BoxShadowLayerRow = memo(function BoxShadowLayerRow({
           )}
         </AriaToggleButton>
       </div>
+      {/* 제거 — Opacity · Blur 행과 같은 액션 칸 */}
+      <SwatchIconButton
+        onPress={() => onAction("remove", layerIndex)}
+        aria-label={
+          token ? localize("Remove shadow") : localize("Remove shadow layer")
+        }
+      >
+        <Minus
+          size={iconProps.size}
+          strokeWidth={iconProps.strokeWidth}
+          color={iconProps.color}
+        />
+      </SwatchIconButton>
     </div>
   );
 });

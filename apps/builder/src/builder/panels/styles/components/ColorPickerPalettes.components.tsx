@@ -2,7 +2,7 @@
  * ColorPickerPalettes — 색 피커 아래 「Theme · Document」 팔레트 — 설명은 `ColorPickerPalettes.runtime.ts`
  * (ADR-298 Phase 3: Theme = 테마 색 토큰, 먼저).
  */
-import { ColorSwatch } from "@composition/shared/components/ColorSwatch";
+import { PanelColorSwatch } from "../../../components/property/PanelColorSwatch";
 
 import { ChevronDown, ChevronRight } from "lucide-react";
 
@@ -32,8 +32,9 @@ import {
   type ColorPickerPalettesProps,
   THEME_PALETTE_GROUPS,
 } from "./ColorPickerPalettes.runtime";
+import { ColorCellCheck } from "../../../components/property/ColorCellCheck";
 
-/** 스와치 하나 — 드래그 프레임마다 바뀌는 건 선택 링 2개뿐이라 행 단위 memo (parseColor 도 색당 1회) */
+/** 스와치 하나 — 드래그 프레임마다 바뀌는 건 선택 ✓ 2개뿐이라 행 단위 memo (parseColor 도 색당 1회) */
 const Swatch = memo(function Swatch({
   hex,
   selected,
@@ -49,13 +50,14 @@ const Swatch = memo(function Swatch({
   const handlePress = useCallback(() => onSelect(hex), [onSelect, hex]);
   return (
     <Button
-      className="color-picker-palette__swatch"
+      className="color-cell color-picker-palette__swatch"
       aria-label={`${labelPrefix} ${hex.slice(1, 7).toUpperCase()}`}
       aria-pressed={selected}
       data-selected={selected || undefined}
       onPress={handlePress}
     >
-      <ColorSwatch color={color} />
+      <PanelColorSwatch color={color} />
+      {selected && <ColorCellCheck />}
     </Button>
   );
 });
@@ -138,14 +140,15 @@ const TokenSwatch = memo(function TokenSwatch({
   const handlePress = useCallback(() => onSelect(value), [onSelect, value]);
   return (
     <Button
-      className="color-picker-palette__swatch"
+      className="color-cell color-picker-palette__swatch"
       aria-label={name}
       aria-pressed={selected}
       data-selected={selected || undefined}
       data-token={name}
       onPress={handlePress}
     >
-      <ColorSwatch color={color} />
+      <PanelColorSwatch color={color} />
+      {selected && <ColorCellCheck />}
     </Button>
   );
 });
@@ -159,6 +162,7 @@ function themeTokenVar(name: string): string | undefined {
 export const ColorPickerPalettes = memo(function ColorPickerPalettes({
   value,
   token,
+  showTheme = true,
   onSelect,
 }: ColorPickerPalettesProps) {
   const localize = useSemanticLabel();
@@ -200,37 +204,39 @@ export const ColorPickerPalettes = memo(function ColorPickerPalettes({
 
   return (
     <div className="color-picker-palettes">
-      <section className="color-picker-palette" data-palette="theme">
-        <PaletteHeader
-          title={localize("Theme")}
-          open={themeOpen}
-          onToggle={() => setThemeOpen((v) => !v)}
-        />
-        {themeOpen &&
-          themeGroups.map((group) => (
-            <div key={group.label} className="color-picker-palette__group">
-              <span className="color-picker-palette__label">
-                {localize(group.label)}
-              </span>
-              <div
-                className="color-picker-palette__grid"
-                role="group"
-                aria-label={localize(group.label)}
-              >
-                {group.swatches.map((swatch) => (
-                  <TokenSwatch
-                    key={swatch.name}
-                    name={swatch.name}
-                    value={swatch.css}
-                    hex={swatch.hex}
-                    selected={token === swatch.css}
-                    onSelect={handleSelect}
-                  />
-                ))}
+      {showTheme && (
+        <section className="color-picker-palette" data-palette="theme">
+          <PaletteHeader
+            title={localize("Theme")}
+            open={themeOpen}
+            onToggle={() => setThemeOpen((v) => !v)}
+          />
+          {themeOpen &&
+            themeGroups.map((group) => (
+              <div key={group.label} className="color-picker-palette__group">
+                <span className="color-picker-palette__label">
+                  {localize(group.label)}
+                </span>
+                <div
+                  className="color-picker-palette__grid"
+                  role="group"
+                  aria-label={localize(group.label)}
+                >
+                  {group.swatches.map((swatch) => (
+                    <TokenSwatch
+                      key={swatch.name}
+                      name={swatch.name}
+                      value={swatch.css}
+                      hex={swatch.hex}
+                      selected={token === swatch.css}
+                      onSelect={handleSelect}
+                    />
+                  ))}
+                </div>
               </div>
-            </div>
-          ))}
-      </section>
+            ))}
+        </section>
+      )}
       <section className="color-picker-palette" data-palette="document">
         <PaletteHeader
           title={localize("Document")}

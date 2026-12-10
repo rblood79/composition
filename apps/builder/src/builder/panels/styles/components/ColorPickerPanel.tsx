@@ -20,7 +20,7 @@ import { ColorInputModeSelector } from "./ColorInputModeSelector";
 import { ColorInputFields, HexField } from "./ColorInputFields";
 import { EyeDropperButton } from "./EyeDropperButton";
 import { ColorPickerPalettes } from "./ColorPickerPalettes";
-import { parseRacColorOrBlack } from "../utils/colorUtils";
+import { normalizeToHex8, parseRacColorOrBlack } from "../utils/colorUtils";
 import { useThemeConfigDarkMode } from "../../../../stores/themeConfigStore";
 import {
   panelFillColorHex,
@@ -37,7 +37,16 @@ import "./ColorPickerPanel.css";
 const isColorToken = (value: string) =>
   !!panelTokenRef(value)?.startsWith("{color.");
 
-interface ColorPickerPanelProps {
+/**
+ * What the value's owner can store — the picker shows only that. Alpha off: no alpha slider or A
+ * field, and every input commits opaque. Tokens off: no Theme palette (the owner keeps a literal).
+ */
+export interface ColorPickerCapabilities {
+  alpha?: boolean;
+  tokens?: boolean;
+}
+
+interface ColorPickerPanelProps extends ColorPickerCapabilities {
   /** "#RRGGBBAA" hex8, or a theme color token's variable (`var(--accent)` — ADR-298 Phase 3). */
   value: string;
   resetKey?: string;
@@ -60,14 +69,24 @@ interface ColorPickerPanelProps {
 export const ColorPickerPanel = memo(function ColorPickerPanel({
   value: initialValue,
   resetKey,
+  alpha = true,
+  tokens = true,
   livePreview = false,
   onPresentationCancel,
   onChange,
   onChangeEnd,
 }: ColorPickerPanelProps) {
   const mode = useThemeConfigDarkMode() === "dark" ? "dark" : "light";
+  const parseValue = (value: string) => {
+    const color = parseRacColorOrBlack(panelFillColorHex(value, mode));
+    return alpha ? color : color.withChannelValue("alpha", 1);
+  };
+  const parseValueRef = useRef(parseValue);
+  useEffect(() => {
+    parseValueRef.current = parseValue;
+  });
   const [localColor, setLocalColor] = useState<Color>(() =>
-    parseRacColorOrBlack(panelFillColorHex(initialValue, mode)),
+    parseValue(initialValue),
   );
   // The committed value when it is a theme token (its swatch shows selected); a picked literal clears it.
   const [token, setToken] = useState<string | undefined>(() =>
@@ -89,7 +108,7 @@ export const ColorPickerPanel = memo(function ColorPickerPanel({
     }
     lastResetKeyRef.current = resetKey;
 
-    const parsed = parseRacColorOrBlack(panelFillColorHex(initialValue, mode));
+    const parsed = parseValueRef.current(initialValue);
     setLocalColor(parsed);
     setToken(isColorToken(initialValue) ? initialValue : undefined);
     lastSavedRef.current = isColorToken(initialValue)
@@ -153,7 +172,12 @@ export const ColorPickerPanel = memo(function ColorPickerPanel({
 
   // InputFields에서 직접 hex8 문자열로 변경 · Theme 스와치는 토큰 변수 (ADR-298 Phase 3)
   const handleInputChange = useCallback(
-    (hex: string) => {
+    (raw: string) => {
+      // Opaque only: a typed · picked alpha (HEX8, `rgba()`, a Document color) is dropped here.
+      const hex =
+        alpha || isColorToken(raw)
+          ? raw
+          : `${normalizeToHex8(raw).slice(0, 7)}FF`;
       if (isColorToken(hex)) {
         setLocalColor(parseRacColorOrBlack(panelFillColorHex(hex, mode)));
         setToken(hex);
@@ -173,16 +197,14 @@ export const ColorPickerPanel = memo(function ColorPickerPanel({
         // 무효한 입력 무시
       }
     },
-    [onChangeEnd, mode],
+    [onChangeEnd, mode, alpha],
   );
 
   /** A live drag in progress ends: the picker shows the committed color again. */
   const cancelLiveDrag = () => {
     if (!livePreview || !draggingRef.current) return;
     cancelledRef.current = true;
-    setLocalColor(
-      parseRacColorOrBlack(panelFillColorHex(lastSavedRef.current, mode)),
-    );
+    setLocalColor(parseValue(lastSavedRef.current));
   };
 
   const hexValue = localColor.toString("hexa");
@@ -221,7 +243,7 @@ export const ColorPickerPanel = memo(function ColorPickerPanel({
           channel="hue"
           onChangeEnd={(color) => handleChangeEnd(withLocalAlpha(color))}
         />
-        <ColorSlider channel="alpha" onChangeEnd={handleChangeEnd} />
+        {alpha && <ColorSlider channel="alpha" onChangeEnd={handleChangeEnd} />}
         {/* 첫 행 「[HEX|RGBA|CSS] [623CEA hex] [스포이드]」 · 둘째 행은 모드별 (RGBA: [R G B] [A],
             CSS: 문자열) — HEX 는 첫 행이 전부 (panel-ui 05 · 17, 대조 B8) */}
         <div className="color-picker-panel__inputs">
@@ -230,11 +252,16 @@ export const ColorPickerPanel = memo(function ColorPickerPanel({
             <HexField value={hexValue} onChange={handleInputChange} />
             <EyeDropperButton onColorPick={handleInputChange} />
           </div>
-          <ColorInputFields value={hexValue} onChange={handleInputChange} />
+          <ColorInputFields
+            value={hexValue}
+            alpha={alpha}
+            onChange={handleInputChange}
+          />
         </div>
         <ColorPickerPalettes
           value={hexValue}
           token={token}
+          showTheme={tokens}
           onSelect={handleInputChange}
         />
       </div>

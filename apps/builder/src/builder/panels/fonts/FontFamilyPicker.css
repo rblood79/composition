@@ -4,10 +4,6 @@
     min-inline-size: 0;
   }
 
-  .font-picker-trigger > .font-picker-theme-chip {
-    flex-shrink: 0;
-  }
-
   .font-picker-item > span {
     min-inline-size: 0;
     overflow: hidden;

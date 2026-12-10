@@ -328,6 +328,8 @@ export const ChartLayerControls = memo(function ChartLayerControls({
                   : ""
               }
               options={choices.options}
+              grid
+              gridSections={choices.gridSections}
               disabledKeys={usedColorTokens(users, layer.id, palette)}
               translateOptions={false}
               swatches={choices.swatches}

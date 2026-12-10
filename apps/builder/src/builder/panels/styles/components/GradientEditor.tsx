@@ -58,7 +58,7 @@ interface GradientEditorProps {
 function buildGradientCss(stops: GradientStop[]): string {
   const sorted = [...stops].sort((a, b) => a.position - b.position);
   const parts = sorted.map(
-    (s) => `${s.color.slice(0, 7)} ${(s.position * 100).toFixed(1)}%`,
+    (s) => `${s.color} ${(s.position * 100).toFixed(1)}%`,
   );
   return `linear-gradient(90deg, ${parts.join(", ")})`;
 }

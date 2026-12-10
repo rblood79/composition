@@ -86,6 +86,8 @@ export const PROP_KIND_VALUE_TYPE: Readonly<
   "column-static-size": "columnStaticSize",
   "calendar-duration": "calendarDuration",
   "rac-color": "racColor",
+  color: "string",
+  "named-color": "string",
   "number-format": "numberFormat",
   "labeled-value": "labeledValue",
   "labeled-format": "labeledFormat",
@@ -291,7 +293,11 @@ export function typedCanvasBox(
     //  token use (`withLengthTokens`), the Canvas reads its desktop number, the DOM its device formula.)
     else if (lengthRef(value))
       visual[
-        key === "paddingTop" ? "paddingY" : key === "paddingLeft" ? "paddingX" : key
+        key === "paddingTop"
+          ? "paddingY"
+          : key === "paddingLeft"
+            ? "paddingX"
+            : key
       ] = value;
     else if (key === "minHeight" || key === "padding") {
       const px = boxPixels(value);

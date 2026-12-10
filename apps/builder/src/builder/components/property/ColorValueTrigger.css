@@ -1,0 +1,57 @@
+/* 색 입력 칸 정본 (`PropertyColor showValue` · `ColorValueTrigger` + 글자 입력):
+   28 상자 안 20 견본 (여백 4) · 4 · mono 색 코드. 포커스 테두리는 상자가 그린다. */
+.color-value-trigger.color-value-trigger {
+  flex: none;
+  box-sizing: border-box;
+  inline-size: var(--text-xl);
+  block-size: var(--text-xl);
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  outline: none;
+
+  > .react-aria-ColorSwatch {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    border-radius: var(--radius-sm);
+  }
+
+  /* 키보드로 견본에 있으면 견본이 줄어 둘레의 옅은 바탕이 보인다 (테두리는 상자 하나) */
+  &[data-focus-visible] > .react-aria-ColorSwatch {
+    scale: 0.75;
+  }
+
+  ~ .react-aria-Input {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.named-color-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+}
+
+.named-color-picker__grid {
+  display: grid;
+  grid-template-columns: repeat(6, var(--control-size));
+  gap: var(--spacing-sm);
+}
+
+.named-color-picker__grid + .named-color-picker__grid {
+  padding-block-start: var(--spacing-sm);
+  border-block-start: 1px solid var(--border);
+}
+
+/* 팝오버는 패널 밖 portal 이라 패널의 indicator 색을 받지 못한다 — 선택 면이 글자와 같은 `--fg` 가
+   된다 (Fill 팝오버와 같은 복원, FillLayerRow.css `.fill-detail-popover-container`). */
+.named-color-picker
+  .react-aria-ToggleButtonGroup[data-indicator="true"]
+  .react-aria-ToggleButton {
+  --button-color: var(--bg-overlay);
+  --btn-border-radius: var(--radius-sm);
+}

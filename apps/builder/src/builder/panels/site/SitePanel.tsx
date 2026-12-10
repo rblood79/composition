@@ -1,5 +1,12 @@
 import { memo, useCallback, useState } from "react";
-import { ArrowDown, ArrowUp, Globe, Minus, Network, Search } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Globe,
+  Minus,
+  Network,
+  Search,
+} from "lucide-react";
 import { useI18n } from "@/i18n";
 import type {
   CatalogSiteAccess,
@@ -188,6 +195,8 @@ const SiteSettingsForm = memo(function SiteSettingsForm({
             <PropertyColor
               label={t("settings.siteThemeColor")}
               showValue
+              alpha={false}
+              tokens={false}
               value={site.themeColor ?? ""}
               placeholder="#ffffff"
               onChange={(value) => {

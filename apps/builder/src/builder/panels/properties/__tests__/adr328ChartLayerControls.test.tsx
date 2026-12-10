@@ -64,6 +64,7 @@ const CHOICES = {
       label: `Color ${i + 1}`,
     })),
   ],
+  gridSections: [],
   swatches: {},
   swatchesWithDefault: [],
 };

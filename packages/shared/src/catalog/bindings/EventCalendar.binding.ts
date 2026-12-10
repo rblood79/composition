@@ -112,7 +112,7 @@ export const eventCalendarEventBinding: PrimitiveBinding = {
       end: { kind: "string", label: "End (exclusive)", section: "value" },
       resource: { kind: "string", label: "Resource", section: "content" },
       allDay: { kind: "boolean", label: "All day", section: "value" },
-      color: { kind: "string", label: "Color", section: "appearance" },
+      color: { kind: "named-color", label: "Color", section: "appearance" },
     },
     toRacProps: "default",
   },

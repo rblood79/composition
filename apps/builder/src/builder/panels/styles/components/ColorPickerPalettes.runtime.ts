@@ -44,6 +44,8 @@ export interface ColorPickerPalettesProps {
   value: string;
   /** 현재 값이 테마 토큰이면 그 변수 (`var(--accent)`) — 그 Theme 스와치에 선택 링 */
   token?: string;
+  /** 테마 색을 저장할 수 없는 값은 Theme 팔레트를 두지 않는다 (기본 표시) */
+  showTheme?: boolean;
   /** hex8 (Document) 또는 토큰 변수 (Theme) */
   onSelect: (value: string) => void;
 }

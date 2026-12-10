@@ -120,7 +120,7 @@ describe("category colors", () => {
     screen
       .getAllByRole("option")
       .filter((option) => option.getAttribute("aria-disabled") === "true")
-      .map((option) => option.textContent);
+      .map((option) => option.getAttribute("aria-label"));
 
   it("5 · a color another category uses is disabled", () => {
     mountCategories(["A", "B", "C"]);

@@ -86,45 +86,6 @@
         height: var(--text-xl);
         border-radius: var(--radius-sm);
       }
-
-      /* showValue — 「■ 000000」: 20 swatch + HEX 글자 (panel-ui 02, 2026-09-14). swatch 는 다른
-         안쪽 버튼과 같은 20×20 (2026-09-15 사용자 판정 — 종전 16) */
-      &[data-show-value] {
-        display: flex;
-        align-items: center;
-        box-sizing: border-box;
-        block-size: var(--control-size);
-        gap: var(--spacing-xs);
-        /* 87 칸: 20 swatch + 4 + HEX 6자 (mono 12 ≈ 43) + pad 4×2 = 75 — pad 8 이면 넘쳐 잘린다 */
-        padding: var(--spacing) var(--spacing-xs);
-        cursor: pointer;
-
-        .react-aria-ColorSwatch {
-          flex: none;
-          width: var(--text-xl);
-          height: var(--text-xl);
-          border-radius: var(--radius-sm);
-        }
-
-        .color-swatch-value {
-          flex: 1;
-          min-width: 0;
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-          text-align: start;
-          font-family: var(--font-mono);
-          font-size: var(--text-xs);
-          line-height: var(--text-xs--line-height);
-          font-variant-numeric: tabular-nums;
-          color: var(--fg);
-
-          /* 값 없음 — placeholder 색 (PropertyColor) */
-          &[data-placeholder] {
-            color: var(--fg-muted);
-          }
-        }
-      }
     }
 
     .react-aria-Group {
@@ -207,9 +168,10 @@
             background: color-mix(in srgb, var(--fg) 12%, var(--bg-overlay));
           }
 
+          /* 포커스 테두리는 상자가 그린다 — 여기는 옅은 바탕 (아래 「테두리 안의 테두리 금지」) */
           &:where([data-focus-visible]) {
-            outline: 2px solid var(--accent);
-            outline-offset: 2px;
+            outline: none;
+            background: var(--accent-subtle);
           }
 
           &:where([data-disabled]) {
@@ -413,7 +375,7 @@
      * RAC 상태 속성으로 보강 (ComboBox 와 동작 일치):
      * - [data-open]: popover 열린 동안 유지
      * - [data-focused]: 보조 방어선 (portal 내 focus 도 focused 로 잡힘).
-     * - 팝오버 trigger 칸 (아이콘 · 글꼴 · Slot 넣기 · Overrides — RAC DialogTrigger · MenuTrigger) 은 열린
+     * - 팝오버 trigger 칸 (아이콘 · 글꼴 · Slot 넣기 · Overrides · 그림자 · Fill — RAC DialogTrigger · MenuTrigger) 은 열린
      *   동안 `aria-expanded="true"` 로 유지 — focus 가 팝오버 (portal) 로 가서 :focus-within 을 잃는 것은
      *   Select 와 같다 (2026-12-03 사용자 보고).
      *   단, 값 선택 → 닫힘 → Button focus 복귀 전환 구간에선 리렌더 타이밍에 따라
@@ -427,11 +389,50 @@
         .icon-picker-input-trigger,
         .font-picker-trigger,
         .slot-fill-trigger,
-        .component-overrides-trigger
+        .component-overrides-trigger,
+        .effect-layer-row__trigger,
+        .fill-layer-row__trigger,
+        .color-value-trigger
       )[aria-expanded="true"]
     ) {
       outline: 2px solid var(--focus-ring);
       outline-offset: -2px;
+    }
+
+    /* 상자가 테두리를 그리면 안쪽 컨트롤은 그리지 않는다 — 테두리 안의 테두리 금지 (2026-12-10 사용자
+       지적, 검사 scripts/focus-ring-audit-live.mjs). 상자 하나에 버튼이 여럿이면 키보드로 어느 것에
+       있는지는 옅은 바탕이 알린다. 트랙이 없는 칩 묶음 (PropertyChipGroup) 은 칩이 직접 그린다. */
+    :is(.react-aria-Group, .react-aria-ToggleButtonGroup)
+      button[data-focus-visible] {
+      outline: none;
+    }
+
+    :is(.react-aria-Group, .react-aria-ToggleButtonGroup)
+      button:not(
+        .font-picker-trigger,
+        .icon-picker-input-trigger,
+        .slot-fill-trigger,
+        .component-overrides-trigger,
+        .effect-layer-row__trigger,
+        .fill-layer-row__trigger,
+        .color-swatch-button,
+        .site-asset-choose,
+        .react-aria-Select *
+      )[data-focus-visible] {
+      background: var(--accent-subtle);
+    }
+
+    /* 토글 묶음은 절마다 투명 바탕을 다시 정한다 (inspector-layout · PropertyPlacementPicker) — 그 위로 */
+    .react-aria-ToggleButtonGroup
+      .react-aria-ToggleButton[data-focus-visible]:not([data-selected]) {
+      background: var(--accent-subtle) !important;
+      border-radius: var(--radius-sm);
+      color: var(--fg);
+    }
+
+    /* 상자가 곧 체크박스 하나 (추천 팔레트) */
+    .react-aria-Group.react-aria-Checkbox[data-focus-visible] .checkbox {
+      outline: none;
     }
 
     /* NumberField: input + stepper buttons (Select chevron 사이즈 기준) */
@@ -505,8 +506,7 @@
       }
 
       &:not(:has(.control-label)) .icon-picker-value,
-      &:not(:has(.control-label)):not(:has(.font-picker-theme-chip))
-        .font-picker-value,
+      &:not(:has(.control-label)):not(:has(.field-chip)) .font-picker-value,
       &:not(:has(.control-label)) .slot-fill-value,
       .component-overrides-value {
         padding-inline-start: var(--spacing);
@@ -623,35 +623,6 @@
       &[data-tone="error"] {
         color: var(--negative);
       }
-    }
-
-    /* 칩 — Line Height 「auto」 · Box Shadows 머리글 단계 · 글꼴 「테마」. 토큰 칸의 단계는 칩이 아니라 칸
-       글자 (XS · M · thin — 2026-11-10 사용자 결정, PropertyUnitInput `getInputDisplayValue`). */
-    .property-unit-input__token,
-    .font-picker-theme-chip {
-      flex: none;
-      padding-inline: var(--spacing-xs);
-      border-radius: var(--radius-sm);
-      /* 패널의 선택 표면 어법 (`--bg-overlay`) — 입력칸 바탕과 갈린다 */
-      background: var(--bg-overlay);
-      color: var(--fg);
-      font-family: var(--font-mono);
-      font-size: var(--text-2xs);
-      line-height: 16px;
-      pointer-events: none;
-      user-select: none;
-
-      /* legend 안 (Box Shadows 단계) — 라벨 글자와 띄운다 */
-      .fieldset-legend > & {
-        margin-inline-start: var(--spacing-xs);
-      }
-    }
-
-    /* 글꼴 「테마」 칩 — accent 면 + on-accent 글자, 높이 20 (Select ▾ 상자와 같은 줄). 2026-11-10 사용자 지시 */
-    .font-picker-theme-chip {
-      background: var(--accent);
-      color: var(--fg-on-accent);
-      line-height: var(--text-xl);
     }
 
     /* ADR-298 Phase 4 — 스케일 밖 리터럴 (기존 문서의 10 · D9): 테두리 점 (notice, 채움 없음) + 숫자.
@@ -792,8 +763,8 @@
       }
 
       &[data-focus-visible] {
-        outline: 2px solid var(--focus-ring);
-        outline-offset: -2px;
+        outline: none;
+        background: var(--accent-subtle);
         border-radius: var(--radius-xs);
       }
     }
@@ -814,8 +785,8 @@
       line-height: 1;
 
       &[data-focus-visible] {
-        outline: 2px solid var(--focus-ring);
-        outline-offset: -2px;
+        outline: none;
+        background: var(--accent-subtle);
       }
     }
 
@@ -895,11 +866,8 @@
       cursor: pointer;
       transition: background-color 200ms;
 
-      &[data-focus-visible] {
-        outline: 2px solid var(--focus-ring);
-        outline-offset: 1px;
-      }
-
+      /* 포커스 테두리는 상자가 그린다 — 손잡이는 끄는 동안처럼 채운다 */
+      &[data-focus-visible],
       &[data-dragging] {
         background: var(--accent);
       }

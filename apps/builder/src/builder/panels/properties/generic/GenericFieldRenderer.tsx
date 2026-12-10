@@ -55,7 +55,7 @@ import {
   isPropWhen,
 } from "../../../../../../../packages/shared/src/catalog/document/valueType";
 import { PropertyFieldset } from "../../../components/property/PropertyFieldset";
-import { isRacColorString } from "../../../../../../../packages/shared/src/catalog/document/colorValue";
+import { ColorValueField } from "./ColorValueField";
 import { NumberFormatField } from "./NumberFormatField";
 import { NumberRangeField } from "./NumberRangeField";
 import { ValidationRulesField } from "./ValidationRulesField";
@@ -441,6 +441,8 @@ function fieldRank(field: ResolvedField): number {
     case "size":
       return 1;
     case "string":
+    case "color":
+    case "named-color":
     case "string-array":
     case "icon":
       return 2;
@@ -776,51 +778,6 @@ const ColumnSizeField = memo(function ColumnSizeField({
   );
 });
 
-/**
- * ADR-258 Decision 1 — a Color control's color value. The text is a draft until it commits (blur ·
- * Enter); only a color RAC accepts (`isRacColorString` — `#rrggbb` · `rgb(r, g, b)` · `hsl(…)` ·
- * `hsb(…)`, comma syntax) is written. Anything else (`red` · `rgb(255 0 0)` · a half-typed value)
- * writes nothing and names the error in the field; empty clears to the binding default.
- */
-const RacColorField = memo(function RacColorField({
-  field,
-  value,
-  onChange,
-  invalidMessage,
-}: {
-  field: ResolvedField;
-  value: unknown;
-  onChange: (value: unknown) => void;
-  invalidMessage: string;
-}) {
-  // The refusal belongs to the element it was typed on: another selection clears it (the fields
-  // stay mounted across a selection of the same type).
-  const [invalid, setInvalid] = useSelectionState(false);
-  return (
-    <PropertyInput
-      label={field.label}
-      value={value == null ? "" : String(value)}
-      onChange={(text) => {
-        const next = text.trim();
-        if (next === "") {
-          setInvalid(false);
-          return onChange(undefined);
-        }
-        if (!isRacColorString(next)) return setInvalid(true);
-        setInvalid(false);
-        onChange(next);
-      }}
-      afterControl={
-        invalid ? (
-          <span slot="description" role="alert" data-rac-color-invalid="">
-            {invalidMessage}
-          </span>
-        ) : undefined
-      }
-    />
-  );
-});
-
 const DURATION_UNITS = ["days", "weeks", "months"] as const;
 type DurationUnit = (typeof DURATION_UNITS)[number];
 const DURATION_OPTIONS = DURATION_UNITS.map((unit) => ({
@@ -1098,14 +1055,17 @@ const GenericField = memo(function GenericField({
         />
       );
 
-    // ADR-258 — a RAC color string, written only when RAC accepts it.
+    // A color kept as text — its swatch opens the shared picker (`rac-color`: only what RAC accepts).
     case "rac-color":
+    case "color":
+    case "named-color":
       return (
-        <RacColorField
+        <ColorValueField
           field={field}
           value={value}
           onChange={update}
           invalidMessage={t("propertiesPanel.racColorInvalid")}
+          stateNames={stateNames}
         />
       );
 

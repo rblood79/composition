@@ -133,7 +133,7 @@ describe("ADR-298 Phase 2 — Border", () => {
     ) as HTMLInputElement;
     expect(radiusInput.value).toBe("M");
     expect(radiusInput.title).toBe("M · 8px");
-    expect(radius.querySelector(".property-unit-input__token")).toBeNull();
+    expect(radius.querySelector(".field-chip")).toBeNull();
     const width = field(view.container, "border-width");
     const widthInput = within(width).getByRole("combobox") as HTMLInputElement;
     expect(widthInput.value).toBe("thin");
@@ -182,9 +182,7 @@ describe("ADR-298 Phase 2 — Effect", () => {
       ".style-shadow .effect-layer-row",
     );
     expect(rows.length).toBe(1);
-    expect(
-      rows[0]!.querySelector(".property-unit-input__token")?.textContent,
-    ).toBe("Elevated");
+    expect(rows[0]!.querySelector(".field-chip")?.textContent).toBe("Elevated");
   });
 
   it("Blur is a unit input (감사 C4) — typing commits the filter", async () => {

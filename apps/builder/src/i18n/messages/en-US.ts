@@ -13,6 +13,11 @@ import {
 } from "./shared";
 
 const catalog: TranslationKeys = {
+  colorValue: {
+    pick: "Pick a color: {label}",
+    names: "Names",
+    custom: "Custom",
+  },
   chart: {
     section: "Charts",
     category: "Category",
@@ -4044,6 +4049,7 @@ const formattedMessages: Record<
     `ID set to "${String(args?.id ?? "")}"`,
   "propertiesPanel.calendarPickerNotice": (args) =>
     `State, bounds, page behavior and first day are edited on the ${String(args?.picker ?? "")}`,
+  "colorValue.pick": (args) => `Pick a color: ${String(args?.label ?? "")}`,
   "propertiesPanel.resetField": (args) =>
     `Reset ${String(args?.labels ?? "")} to default`,
   "fonts.deleteFace": (args) =>

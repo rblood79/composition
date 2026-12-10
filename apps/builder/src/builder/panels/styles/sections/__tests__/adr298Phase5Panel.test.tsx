@@ -69,7 +69,7 @@ describe("ADR-298 Phase 5 — mock rows", () => {
     const lineInput = within(line).getByRole("combobox") as HTMLInputElement;
     expect(lineInput.value).toBe("auto");
     expect(lineInput.title).toBe("auto · 32");
-    expect(line.querySelector(".property-unit-input__token")).toBeNull();
+    expect(line.querySelector(".field-chip")).toBeNull();
   });
 
   it("③ Font: no authored family = 「Theme」 chip + the family in use; an authored family has no chip", async () => {
@@ -81,14 +81,14 @@ describe("ADR-298 Phase 5 — mock rows", () => {
     expect(trigger.closest("fieldset")?.querySelector("legend")?.textContent).toBe(
       "Font family",
     );
-    expect(trigger.querySelector(".font-picker-theme-chip")?.textContent).toBe("Theme");
+    expect(trigger.querySelector(".field-chip")?.textContent).toBe("Theme");
     expect(trigger.querySelector(".font-picker-value")?.textContent).not.toBe("");
     cleanup();
     const authored = await renderWith(TypographySection, [
       { id: "t2", type: "Text", props: { children: "Hi" }, style: { fontFamily: "Inter" } },
     ]);
     const t2 = authored.view.getAllByRole("button", { name: "Font family" })[0]!;
-    expect(t2.querySelector(".font-picker-theme-chip")).toBeNull();
+    expect(t2.querySelector(".field-chip")).toBeNull();
     expect(t2.querySelector(".font-picker-value")?.textContent).toBe("Inter");
   });
 
@@ -101,7 +101,7 @@ describe("ADR-298 Phase 5 — mock rows", () => {
     );
     const rows = view.container.querySelectorAll(".style-shadow .effect-layer-row");
     expect(rows.length).toBe(1);
-    expect(rows[0]!.querySelector(".property-unit-input__token")?.textContent).toBe("Emphasized");
+    expect(rows[0]!.querySelector(".field-chip")?.textContent).toBe("Emphasized");
     expect(rows[0]!.querySelector(".effect-layer-row__value")?.textContent).toBe("0 2 8 · 8%");
     await act(async () => {
       fireEvent.click(within(rows[0] as HTMLElement).getByRole("button", { name: "Remove shadow" }));
@@ -112,7 +112,7 @@ describe("ADR-298 Phase 5 — mock rows", () => {
       { id: "b2", style: { boxShadow: "0 1px 2px rgba(0,0,0,0.2), 0 4px 8px rgba(0,0,0,0.1)" } },
     ]);
     expect(literal.view.container.querySelectorAll(".style-shadow .effect-layer-row").length).toBe(2);
-    expect(literal.view.container.querySelector(".style-shadow .property-unit-input__token")).toBeNull();
+    expect(literal.view.container.querySelector(".style-shadow .field-chip")).toBeNull();
   });
 
   // 2026-11-10 사용자 보고: Library Popover 는 3행, 토큰을 적용한 Button 은 1행 — rule 의 `{shadow.md}`
@@ -122,7 +122,7 @@ describe("ADR-298 Phase 5 — mock rows", () => {
     const { fixture, view } = await renderWith(EffectSection, [{ id: "toast", type: "Toast" }]);
     const rows = view.container.querySelectorAll(".style-shadow .effect-layer-row");
     expect(rows.length).toBe(1);
-    expect(rows[0]!.querySelector(".property-unit-input__token")?.textContent).toBe("Elevated");
+    expect(rows[0]!.querySelector(".field-chip")?.textContent).toBe("Elevated");
     expect((fixture.nodeOf("toast").visual as Record<string, unknown>).boxShadow).toBeUndefined();
     await act(async () => {
       fireEvent.click(within(rows[0] as HTMLElement).getByRole("button", { name: "Remove shadow" }));

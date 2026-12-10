@@ -6,13 +6,13 @@
  */
 
 import { memo, useCallback } from "react";
-import { SwatchBook, Check, Sun, Moon } from "lucide-react";
+import { SwatchBook, Sun, Moon } from "lucide-react";
 import { Button } from "react-aria-components/Button";
 import { DialogTrigger } from "react-aria-components/Dialog";
 import { Popover } from "@composition/shared/components/Popover";
 import { ToggleButton as RAToggleButton } from "react-aria-components/ToggleButton";
 import { parseColor } from "react-aria-components/ColorPicker";
-import { ColorSwatch } from "@composition/shared/components/ColorSwatch";
+import { PanelColorSwatch } from "../../components/property/PanelColorSwatch";
 import { iconProps } from "../../../utils/ui/uiConstants";
 import type { TintPreset } from "../../../utils/theme/tintToSkiaColors";
 import { TINT_PRESETS } from "../../../utils/theme/tintToSkiaColors";
@@ -35,11 +35,10 @@ import { useI18n } from "../../../i18n";
 import { useThemesHost } from "./themesHost";
 import { FontFamilyPicker } from "../fonts/FontFamilyPicker";
 import { ColorPickerPanel } from "../styles/components/ColorPickerPanel";
-import { panelFillColorHex } from "../../catalogRuntime/panelTokens";
 import { ACTION_ICONS } from "../../config/actionIcons";
-import { useThemeConfigStore } from "../../../stores/themeConfigStore";
 import { CatalogStylesHostProvider } from "../styles/catalog/CatalogStylesPanel";
 import { hex6ToHex8, tryParseRacColor } from "../styles/utils/colorUtils";
+import { ColorCellCheck } from "../../components/property/ColorCellCheck";
 import "./ThemesPanel.css";
 
 // ============================================================================
@@ -82,18 +81,6 @@ const TINT_LABELS: Record<TintPreset, string> = {
   pink: "Pink",
 };
 
-/** 선택된 견본의 ✓ — Tint · 사용자 accent · Neutral 견본이 같이 쓴다. */
-function SwatchCheck() {
-  return (
-    <Check
-      size={14}
-      strokeWidth={1}
-      color="#fff"
-      className="tint-swatch-check"
-    />
-  );
-}
-
 interface TintSwatchProps {
   tint: TintPreset;
   selected: boolean;
@@ -107,13 +94,13 @@ const TintSwatch = memo(
 
     return (
       <Button
-        className="react-aria-Group color-swatch-button tint-swatch"
+        className="color-cell tint-swatch"
         aria-label={TINT_LABELS[tint]}
         data-selected={selected || undefined}
         onPress={handlePress}
       >
-        <ColorSwatch color={color} />
-        {selected && <SwatchCheck />}
+        <PanelColorSwatch color={color} />
+        {selected && <ColorCellCheck />}
       </Button>
     );
   },
@@ -147,10 +134,7 @@ const CustomAccentSwatch = memo(function CustomAccentSwatch({
 }) {
   const commit = useCallback(
     (color: string) => {
-      // 테마 색 토큰을 고르면 그 색의 지금 값 · alpha 는 accent 에 쓰지 않는다
-      const mode =
-        useThemeConfigStore.getState().darkMode === "dark" ? "dark" : "light";
-      const parsed = tryParseRacColor(panelFillColorHex(color, mode));
+      const parsed = tryParseRacColor(color);
       if (parsed) onCommit(parsed.toString("hex"));
     },
     [onCommit],
@@ -160,14 +144,14 @@ const CustomAccentSwatch = memo(function CustomAccentSwatch({
   return (
     <DialogTrigger>
       <Button
-        className="react-aria-Group color-swatch-button tint-swatch tint-swatch--custom"
+        className="color-cell tint-swatch tint-swatch--custom"
         aria-label={label}
         data-selected={hex ? true : undefined}
       >
         {hex ? (
           <>
-            <ColorSwatch color={parseColor(hex)} />
-            <SwatchCheck />
+            <PanelColorSwatch color={parseColor(hex)} />
+            <ColorCellCheck />
           </>
         ) : (
           <span className="tint-swatch-add" aria-hidden="true">
@@ -186,6 +170,8 @@ const CustomAccentSwatch = memo(function CustomAccentSwatch({
         {/* 피커는 Styles host 를 읽는다 (문서 색 팔레트 · 입력 칸 선택 비교) — Site 패널의 색 칸과 같은 감싸기 */}
         <CatalogStylesHostProvider>
           <ColorPickerPanel
+            alpha={false}
+            tokens={false}
             value={hex6ToHex8(pickerHex)}
             resetKey={pickerHex}
             onChangeEnd={commit}
@@ -237,15 +223,15 @@ const NeutralSwatch = memo(function NeutralSwatch({
   return (
     <ActionTooltipTrigger tooltip={recommendation?.label ?? label}>
       <Button
-        className="react-aria-Group color-swatch-button tint-swatch"
+        className="color-cell tint-swatch"
         aria-label={label}
         aria-pressed={selected}
         data-selected={selected || undefined}
         data-recommended={recommendation ? true : undefined}
         onPress={handlePress}
       >
-        <ColorSwatch color={parseColor(hex ?? "#00000000")} />
-        {selected && <SwatchCheck />}
+        <PanelColorSwatch color={parseColor(hex ?? "#00000000")} />
+        {selected && <ColorCellCheck />}
         {recommendation && (
           <span
             className="tone-recommendation-mark"

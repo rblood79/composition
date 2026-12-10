@@ -35,6 +35,8 @@ import { Input } from "react-aria-components/Input";
 interface ColorInputFieldsProps {
   value: string; // "#RRGGBBAA" or hexa format
   onChange: (hex8: string) => void;
+  /** 투명도를 저장하지 못하는 값 — A 칸을 두지 않는다 */
+  alpha?: boolean;
 }
 
 /** 단일 숫자 입력 필드 — ScrubInput 래퍼 */
@@ -168,7 +170,7 @@ export function HexField({ value, onChange }: ColorInputFieldsProps) {
 }
 
 /** RGBA 모드 — 둘째 행 「[R G B] [A]」: 채널 셋이 한 상자 (열 2), A 는 열 3 (panel-ui 17) */
-function RgbaFields({ value, onChange }: ColorInputFieldsProps) {
+function RgbaFields({ value, onChange, alpha = true }: ColorInputFieldsProps) {
   const rgba = hex8ToRgba(normalizeToHex8(value));
 
   return (
@@ -196,14 +198,16 @@ function RgbaFields({ value, onChange }: ColorInputFieldsProps) {
           onChange={(b) => onChange(rgbaToHex8({ ...rgba, b }))}
         />
       </div>
-      <NumberField
-        label="A"
-        value={Math.round(rgba.a * 100)}
-        min={0}
-        max={100}
-        suffix=""
-        onChange={(a) => onChange(rgbaToHex8({ ...rgba, a: a / 100 }))}
-      />
+      {alpha && (
+        <NumberField
+          label="A"
+          value={Math.round(rgba.a * 100)}
+          min={0}
+          max={100}
+          suffix=""
+          onChange={(a) => onChange(rgbaToHex8({ ...rgba, a: a / 100 }))}
+        />
+      )}
     </div>
   );
 }
@@ -319,9 +323,10 @@ const DETAIL_FIELD_MAP: Record<
 export const ColorInputFields = memo(function ColorInputFields({
   value,
   onChange,
+  alpha,
 }: ColorInputFieldsProps) {
   const mode = useFillUIStore((s) => s.colorInputMode);
   const FieldComponent = DETAIL_FIELD_MAP[mode];
   if (!FieldComponent) return null;
-  return <FieldComponent value={value} onChange={onChange} />;
+  return <FieldComponent value={value} onChange={onChange} alpha={alpha} />;
 });

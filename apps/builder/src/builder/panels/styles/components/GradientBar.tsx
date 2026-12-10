@@ -12,6 +12,7 @@
  */
 
 import { memo, useCallback, useRef, useState } from "react";
+import { imageOverChecker } from "../../../components/property/transparency";
 import type { GradientStop } from "../../../../types/builder/fill.types";
 
 import "./GradientBar.css";
@@ -162,7 +163,7 @@ export const GradientBar = memo(function GradientBar({
     >
       <div
         className="gradient-bar__preview"
-        style={{ background: gradientCss }}
+        style={imageOverChecker(gradientCss)}
       />
       {stops.map((stop, index) => (
         <div
