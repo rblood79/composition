@@ -59,6 +59,14 @@ const KNOWN = new Map<string, readonly [number, string, string]>([
     ],
   ],
   [
+    "packages/shared/src/catalog/runtime/catalogPreviewSession.ts",
+    [
+      1,
+      "P",
+      "「Remember sizes」 — the drawn Panels take the stored sizes (a layout's by its place), again when a page is filled",
+    ],
+  ],
+  [
     "packages/shared/src/catalog/runtime/delegatedDom.base.ts",
     [1, "P", "Preview tag list"],
   ],

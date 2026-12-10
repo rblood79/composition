@@ -99,3 +99,53 @@ describe("「Remember sizes」 복원", () => {
     expect(writes).toEqual([{ isCollapsed: true }]);
   });
 });
+
+describe("「Remember sizes」 — 레이아웃의 Panel", () => {
+  const A = "project:node:a::project:node:panel";
+  const B = "project:node:b::project:node:panel";
+  const graph = {
+    projectId: "project:project:p",
+    getEntry: (id: string) =>
+      id === LAYOUT
+        ? { kind: "definition", id, usage: "layout" }
+        : { kind: "node", id, definitionId: LAYOUT },
+  };
+  const domInputs = new Map(
+    ["project:node:a", "project:node:b"].map((body) => {
+      const entry = record(body, "project:node:panel", "ResizablePanel");
+      return [entry.id, entry] as const;
+    }),
+  );
+
+  it("마지막에 정한 크기가 새로고침 뒤 어느 페이지에서 열어도 돌아온다", () => {
+    const store = new Map<string, string>();
+    const writes: [string, unknown][] = [];
+    const session = () => ({
+      graph,
+      currentRoot: { domInputs },
+      options: {
+        tableStateStorage: {
+          getItem: (key: string) => store.get(key) ?? null,
+          setItem: (key: string, value: string) => store.set(key, value),
+          removeItem: (key: string) => store.delete(key),
+        },
+      },
+      restoredPanels: new Set<string>(),
+      remembersPanel: () => true,
+      runtimePropsWriter: (id: string, patch: unknown) =>
+        writes.push([id, patch]),
+    });
+    const remember = CatalogPreviewSession.prototype.rememberRuntimeProps;
+    const first = session();
+    remember.call(first as never, A, { size: 55 });
+    remember.call(first as never, B, { size: 65 });
+
+    CatalogPreviewSession.prototype["restoreResizablePanels"].call(
+      session() as never,
+    );
+    expect(writes).toEqual([
+      [A, { size: 65 }],
+      [B, { size: 65 }],
+    ]);
+  });
+});

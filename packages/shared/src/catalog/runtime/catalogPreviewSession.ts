@@ -17,6 +17,7 @@ import {
   catalogStoreResizablePanels,
   catalogStoredResizablePanels,
 } from "./resizableStorage";
+import { catalogLayoutStateKey } from "./pageLayout";
 import {
   CatalogTableController,
   type CatalogTableHost,
@@ -5472,7 +5473,9 @@ export class CatalogPreviewSession {
     const kept = catalogResizableRemembered(patch);
     if (!Object.keys(kept).length || !this.remembersPanel(id)) return;
     const all = catalogStoredResizablePanels(storage, projectId);
-    all[id] = { ...all[id], ...kept };
+    const record = this.currentRoot?.domInputs.get(id);
+    const key = catalogLayoutStateKey(this.graph, id, record);
+    all[key] = { ...all[key], ...kept };
     catalogStoreResizablePanels(storage, projectId, all);
   }
   /** A record is a Panel whose Group remembers its sizes. */
@@ -5497,11 +5500,13 @@ export class CatalogPreviewSession {
       this.options.tableStateStorage,
       projectId,
     );
-    for (const [id, kept] of Object.entries(stored)) {
-      if (this.restoredPanels.has(id) || !root.domInputs.has(id)) continue;
+    if (!Object.keys(stored).length) return;
+    for (const [id, record] of root.domInputs) {
+      const kept = stored[catalogLayoutStateKey(this.graph, id, record)];
+      if (!kept || this.restoredPanels.has(id)) continue;
       if (!this.remembersPanel(id)) continue;
       this.restoredPanels.add(id);
-      // (A layout's Panel keeps its size across pages — what is held wins over this page's stored.)
+      // (A layout's Panel keeps its size across pages — what is held wins over what is stored.)
       const held = this.readScheduleRuntime?.(id);
       const missing = Object.entries(kept).filter(
         ([prop]) => held?.[prop] === undefined,

@@ -84,7 +84,7 @@ import {
 } from "./presence";
 import { catalogRatingValue } from "./rating";
 import { catalogChooserTableOf } from "./columnChooser";
-import { catalogPageLayoutOf } from "./pageLayout";
+import { catalogLayoutStateKey } from "./pageLayout";
 import {
   catalogGroupItems,
   catalogGroupSelectionProps,
@@ -1956,7 +1956,8 @@ export class CatalogPreviewInteractions implements CatalogDomRuntime {
     const record = this.options.root()?.domInputs.get(id);
     const props = record?.props as
       Readonly<Record<string, unknown>> | undefined;
-    const shared = this.stateKey(id, record);
+    // (`staysOnPage` props keep the record's id.)
+    const shared = catalogLayoutStateKey(this.options.graph(), id, record);
     if (shared !== id) this.keepsLayoutState = true;
     for (const [prop, value] of Object.entries(patch)) {
       const key =
@@ -1970,20 +1971,6 @@ export class CatalogPreviewInteractions implements CatalogDomRuntime {
         mergePatch(this.propOverrides.get(key), { [prop]: value }),
       );
     }
-  }
-  /**
-   * Where a record's runtime props are kept: its own id — except under a page layout, where a node
-   * is a new record on every page and keeps what the user did across them (the layout's place: the
-   * same id with the page body replaced by the layout). `staysOnPage` props keep the record's id.
-   */
-  private stateKey(
-    id: string,
-    record: CatalogConsumerNode | undefined,
-  ): string {
-    const body = record?.instancePath?.[0];
-    const graph = this.options.graph();
-    const layout = body && graph ? catalogPageLayoutOf(graph, body) : undefined;
-    return layout ? `${layout.id}${id.slice(body!.length)}` : id;
   }
   /**
    * What a page change resets: an open overlay, a form's errors, and what the session holds per
@@ -2069,7 +2056,7 @@ export class CatalogPreviewInteractions implements CatalogDomRuntime {
   overrideOf(id: string) {
     if (!this.keepsLayoutState && !this.propOverrides.has(id)) return undefined;
     const record = this.options.root()?.domInputs.get(id);
-    const key = this.stateKey(id, record);
+    const key = catalogLayoutStateKey(this.options.graph(), id, record);
     const shared = this.standing(key, record);
     const page = key === id ? undefined : this.standing(id, record);
     if (!shared || !page) return shared ?? page;

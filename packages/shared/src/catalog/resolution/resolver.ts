@@ -5988,7 +5988,8 @@ export function resolveCatalogNode(
       ...receivedStateRules,
       patch?.stateRules,
     ]);
-    const gantt = templateTypeName(templateId) === "Gantt";
+    const typeName = templateTypeName(templateId);
+    const gantt = typeName === "Gantt";
     const resolvedTemplate: ResolvedCatalogNode = {
       sourceId: templateId,
       instancePath,
@@ -6026,13 +6027,18 @@ export function resolveCatalogNode(
         ? projectGanttNav(children, graph, siteLanguage)
         : children,
     };
-    if (!gantt || !dialogProjection) return resolvedTemplate;
+    // (A calendar standing at a template position — an owned one is projected with its composite
+    //  body, `resolveCompositeBody`. Its data is the binding of the node that stands there.)
+    const holderId = instancePath.at(-1);
+    const calendar = typeName === "EventCalendar" && holderId !== owner.id;
+    if (!(gantt || calendar) || !dialogProjection) return resolvedTemplate;
     const typeOf = (value: ResolvedCatalogNode) =>
       lookupDefinition(value.definitionId).name;
+    const holder = calendar ? graph.getEntry(holderId as NodeId) : undefined;
     const projectDialogs = (body: ResolvedCatalogNode) =>
       dialogProjection(
         graph,
-        owner,
+        holder?.kind === "node" ? holder : owner,
         body,
         typeOf,
         headerColumnsOf,
@@ -6040,6 +6046,7 @@ export function resolveCatalogNode(
         undefined,
         tokenMode,
       );
+    if (calendar) return projectDialogs(resolvedTemplate);
     // (ADR-334 × 332 — the add-task trigger is a part of the Gantt wherever it sits outside its
     //  Table: the part that holds it is projected too — a saved Open shows a new task. The Table's
     //  own dialogs are its own.)
