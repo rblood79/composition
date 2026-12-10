@@ -16952,10 +16952,6 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     },
     // S2 `indicator`: shown hovered (`gray-400`) and current (`gray-800`).
     partStateStyles: {
-      // (S2 `isLinkPressed`: the row's link is pressed — the runtime measures the row.)
-      "&:has(.react-aria-SideNavItemLink%)": {
-        transform: { isPressed: catalogPressTransform() },
-      },
       "&%::before": {
         display: { isHovered: "block", isCurrent: "block" },
         background: {
@@ -16974,9 +16970,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)",
         },
         outlineOffset: { isFocusVisible: "var(--focus-ring-inset-offset)" },
-        // S2 `SideNav.tsx:365` — the row presses, its link's press too (`partStateStyles`).
-        ...PRESS_STATE,
-        transition: CATALOG_PRESS_TRANSITION,
+        // No press scale — differs from S2 (`SideNav.tsx:365`), user decision 2026-12-10.
       },
       // The item is a column on the Canvas — its row (SideNavItemContent) then its child items (RAC
       //   draws them as the next rows, the Tree's way).

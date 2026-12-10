@@ -179,7 +179,7 @@ describe("S2 press — 크기 측정 runtime", () => {
     expect(span.style.getPropertyValue(CATALOG_PRESS_WIDTH_VAR)).toBe("");
   });
 
-  it("(b5) SideNav 링크를 누르면 행을, quiet Card 를 누르면 preview 를 잰다", async () => {
+  it("(b5) quiet Card 를 누르면 preview 를 잰다 — SideNav 링크는 행을 재지 않는다", async () => {
     dispose = registerCatalogPressScale(document);
     const row = sized(document.createElement("div"), 240, 32);
     row.className = "react-aria-SideNavItem";
@@ -199,13 +199,10 @@ describe("S2 press — 크기 측정 runtime", () => {
     link.setAttribute("data-pressed", "true");
     card.setAttribute("data-pressed", "true");
     await flush();
-    expect(row.style.getPropertyValue(CATALOG_PRESS_WIDTH_VAR)).toBe("240px");
+    expect(row.style.getPropertyValue(CATALOG_PRESS_WIDTH_VAR)).toBe("");
     expect(preview.style.getPropertyValue(CATALOG_PRESS_HEIGHT_VAR)).toBe(
       "200px",
     );
-    link.removeAttribute("data-pressed");
-    await flush();
-    expect(row.style.getPropertyValue(CATALOG_PRESS_WIDTH_VAR)).toBe("");
   });
 
   it("(b4) 해제 뒤에는 쓰지 않는다", async () => {
@@ -260,7 +257,7 @@ describe("S2 press — 생성 CSS", () => {
     expect(manual).not.toMatch(/scale: 0\.9|transition: scale/);
   });
 
-  it("(c3) 행 · 항목 press — MenuItem · picker 안 ListBoxItem · Tag · Card · SideNavItem · Toast 닫기", () => {
+  it("(c3) 행 · 항목 press — MenuItem · picker 안 ListBoxItem · Tag · Card · Toast 닫기 (SideNavItem 은 없음)", () => {
     const press = `transform: ${catalogPressTransform()};`;
     expect(sheet("MenuItem")).toContain(
       `.react-aria-MenuItem.react-aria-MenuItem:where([data-pressed]) {\n  ${press}`,
@@ -289,9 +286,8 @@ describe("S2 press — 생성 CSS", () => {
     expect(card).toContain(
       `:where([data-variant="quiet"][data-pressed]) .react-aria-CardPreview {\n  ${press}`,
     );
-    expect(sheet("SideNavItem")).toContain(
-      `.react-aria-SideNavItem.react-aria-SideNavItem:has(.react-aria-SideNavItemLink:where([data-pressed])) {\n  ${press}`,
-    );
+    // S2 와 다르게 둔 곳 (사용자 결정 2026-12-10): SideNav 행은 누름에 줄지 않는다.
+    expect(sheet("SideNavItem")).not.toMatch(/perspective|will-change/);
     expect(sheet("Toast")).toContain(
       `> .toast-close-button[data-pressed] {\n    transform: ${catalogPressTransform("translateY(-50%)")};`,
     );

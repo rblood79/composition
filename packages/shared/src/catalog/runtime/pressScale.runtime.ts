@@ -25,13 +25,9 @@ const isSized = (element: Element): element is Sized =>
 /** host 와 그 host 의 press 부품 (`CATALOG_PRESS_PARTS`). */
 export function catalogPressTargets(host: Element): Element[] {
   const targets: Element[] = [host];
-  for (const { host: hostSelector, part, relation } of CATALOG_PRESS_PARTS) {
-    if (!host.matches(hostSelector)) continue;
-    if (relation === "descendant") targets.push(...host.querySelectorAll(part));
-    else {
-      const found = host.parentElement?.closest(part);
-      if (found) targets.push(found);
-    }
+  for (const { host: hostSelector, part } of CATALOG_PRESS_PARTS) {
+    if (host.matches(hostSelector))
+      targets.push(...host.querySelectorAll(part));
   }
   return targets;
 }

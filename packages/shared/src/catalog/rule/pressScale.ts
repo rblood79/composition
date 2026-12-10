@@ -63,38 +63,28 @@ export const CATALOG_PRESS_STATE_ATTRIBUTES = [
 ] as const;
 
 /**
- * 누른 상태가 붙는 요소 (host) 와 줄어드는 요소가 다른 곳 — S2 는 줄어드는 요소를 잰다. `relation` = host 기준 위치
- * (`descendant` = host 안 · `ancestor` = host 를 감싸는 요소). 24px 이하 부품 (Checkbox 상자 등) 은 재지 않아도
+ * 누른 상태가 붙는 요소 (host) 와 줄어드는 요소가 다른 곳 — S2 는 줄어드는 요소를 잰다. `part` 는 host 안의 요소다.
+ * 24px 이하 부품 (Checkbox 상자 등) 은 재지 않아도
  * 초기값 0 → `perspective(24px)` 라 여기 없다.
  */
 export interface CatalogPressPart {
   readonly host: string;
   readonly part: string;
-  readonly relation: "descendant" | "ancestor";
 }
 export const CATALOG_PRESS_PARTS: readonly CatalogPressPart[] = [
   // SegmentedControl's authored content Frame scales; its sibling SelectionIndicator does not.
   {
     host: ".react-aria-SegmentedControlItem",
     part: ":scope > div:not(.react-aria-SelectionIndicator)",
-    relation: "descendant",
   },
   // S2 SegmentedControl 의 안쪽 div (`SegmentedControl.tsx:269`) — ToggleButtonGroup 멤버의 `> span`.
   {
     host: ".react-aria-ToggleButtonGroup .react-aria-ToggleButton",
     part: ":scope > span",
-    relation: "descendant",
   },
   // S2 quiet Card — 「Only the preview in quiet cards scales」 (`Card.tsx:510-514`, `:614`).
   {
     host: '.react-aria-Card[data-variant="quiet"]',
     part: ".react-aria-CardPreview",
-    relation: "descendant",
-  },
-  // S2 SideNavItem — a pressed link scales its row (`SideNav.tsx:365` `isLinkPressed`).
-  {
-    host: ".react-aria-SideNavItemLink",
-    part: ".react-aria-SideNavItem",
-    relation: "ancestor",
   },
 ];

@@ -7,6 +7,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [SideNav 눌림 효과 제거] - 2026-12-10
+
+### Changed
+
+- Preview · Publish 에서 SideNav 의 항목을 눌러도 행이 줄어들지 않는다. 버튼 계열의 눌림 효과는 그대로다.
+
 ## [Breadcrumbs 위치 표시 · Pages 표 보완] - 2026-12-10
 
 ### Added
