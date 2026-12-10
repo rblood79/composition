@@ -419,7 +419,7 @@ describe("ADR-248 Phase 4b component-aware item insertion", () => {
     );
     expect(childProps(graph, "project:node:swatches", "color")).toEqual([
       "#ff0000",
-      "#00FF00",
+      "#0FB5AE",
     ]);
     // ADR-256 Phase 5b: the new item holds the reference's ColorSwatch.
     const added = graph.getEntry("project:node:s2");

@@ -7,6 +7,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [ColorSwatchPicker 기본 색] - 2026-12-11
+
+### Changed
+
+- ColorSwatchPicker 를 놓으면 원색 6 칸이 아니라 Adobe Spectrum 12 색 (Chart 시리즈와 같은 팔레트) 이 나온다. 항목을 더하면 이 12 색 중 안 쓰는 색부터 들어간다. 이미 놓아 둔 picker 의 색은 그대로다.
+
 ## [빌더의 색 고르기] - 2026-12-10
 
 ### Changed

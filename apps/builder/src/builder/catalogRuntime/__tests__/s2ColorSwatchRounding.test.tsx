@@ -110,7 +110,7 @@ describe("S2 ColorSwatch rounding · picker size", () => {
         "lib:definition:origin-component-colorswatchpicker",
         { size },
       );
-      expect(swatches).toHaveLength(6);
+      expect(swatches).toHaveLength(12);
       for (const swatch of swatches) {
         expect(swatch.props.size).toBe(size);
         expect(corner(swatch)).toBe(0);

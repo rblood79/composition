@@ -112,6 +112,10 @@ const draw = (key: string, props: Record<string, unknown>) =>
     theme: "light",
   } as never) ?? []) as Shape[];
 
+/** The origin picker's 12 swatches with only the `index`th one on. */
+const only = (index: number) =>
+  Array.from({ length: 12 }, (_, at) => at === index);
+
 describe("S2 Color controls — handle, faces, swatch selection", () => {
   it("the ColorThumb rule is S2's handle box: 2px white border, 1px black/42 outline, no shadow", () => {
     expect(catalogColorThumbRing()).toEqual({
@@ -232,17 +236,17 @@ describe("S2 Color controls — handle, faces, swatch selection", () => {
 
   it("a ColorSwatchPicker's selected swatch: S2's selection div in the Preview, the same ring on the Canvas, following the value", async () => {
     const { of, html, edit, workspace } = await open("ColorSwatchPicker", {
-      defaultValue: "#FF0000",
+      defaultValue: "#0FB5AE",
     });
     const selected = () =>
       of("ColorSwatch").map(
         (swatch) => swatch.derivedProps?._swatchSelected === 1,
       );
-    expect(selected()).toEqual([true, false, false, false, false, false]);
+    expect(selected()).toEqual(only(0));
     const items = html().querySelectorAll(".react-aria-ColorSwatchPickerItem");
     expect(
       [...items].map((item) => !!item.querySelector(".color-swatch-selection")),
-    ).toEqual([true, false, false, false, false, false]);
+    ).toEqual(only(0));
     const root = workspace.root;
     const canvas = bindCatalogCanvas(root, root.pageRootRecords());
     const swatch = of("ColorSwatch")[0]!;
@@ -268,7 +272,7 @@ describe("S2 Color controls — handle, faces, swatch selection", () => {
     // The picker's value moves the selection (the derived value's dependents).
     const second = of("ColorSwatchPickerItem")[1]!.props.color as string;
     edit({ defaultValue: second });
-    expect(selected()).toEqual([false, true, false, false, false, false]);
+    expect(selected()).toEqual(only(1));
   });
   it("a ColorSwatchPicker without a readable value selects its black swatch, as RAC does — Canvas = Preview", async () => {
     const { of, html, edit, workspace } = await open("ColorSwatchPicker");
@@ -290,7 +294,7 @@ describe("S2 Color controls — handle, faces, swatch selection", () => {
         (item) => !!item.querySelector(".color-swatch-selection"),
       ),
     ];
-    const black = [false, true, false, false, false, false];
+    const black = only(1);
     expect(both()).toEqual([black, black]);
     edit({ defaultValue: "rebeccapurple" });
     expect(both()).toEqual([black, black]);

@@ -123,8 +123,8 @@ describe("S2 ColorSwatch paint (Canvas = the swatch's color)", () => {
   it("a ColorSwatchPicker's swatches: each its item's color (RAC ColorSwatchContext)", async () => {
     const { paint } = await open("ColorSwatchPicker");
     const { canvas, dom } = paint();
-    expect(canvas).toHaveLength(6);
-    expect(new Set(canvas).size).toBe(6);
+    expect(canvas).toHaveLength(12);
+    expect(new Set(canvas).size).toBe(12);
     expect(canvas).not.toContain("#ffffff");
     // The Canvas colors are the DOM's (RAC writes `rgba(r, g, b, a)` inline).
     const toHex = (css: string) => {

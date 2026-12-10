@@ -1,3 +1,4 @@
+import { CHART_CATEGORICAL_HEX } from "@composition/rendering";
 import { authoredGanttTableOf } from "../document/ganttIdentity";
 import type {
   AuthoredValue,
@@ -693,24 +694,11 @@ export const insertCollectionItem =
 
 // ── Group items ───────────────────────────────────────────────────────────
 
-/** ColorSwatch key = its color: a new swatch takes a color its siblings do not use. */
-const SWATCH_COLORS = [
-  "#FF0000",
-  "#00FF00",
-  "#0000FF",
-  "#FFFF00",
-  "#FF00FF",
-  "#00FFFF",
-  "#FF8000",
-  "#8000FF",
-  "#0080FF",
-  "#FF0080",
-  "#80FF00",
-  "#00FF80",
-  "#000000",
-  "#FFFFFF",
-  "#808080",
-];
+/**
+ * ColorSwatch key = its color: a new swatch takes a color its siblings do not use — the Adobe
+ * Spectrum `categorical12` the origin picker shows (and the Chart series use), then computed ones.
+ */
+const SWATCH_COLORS = CHART_CATEGORICAL_HEX.map((hex) => hex.toUpperCase());
 function hslToHex(h: number, s: number, l: number): string {
   const sat = s / 100;
   const light = l / 100;

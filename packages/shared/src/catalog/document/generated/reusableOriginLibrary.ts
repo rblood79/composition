@@ -10206,7 +10206,13 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
       "lib:template:component-colorswatchpicker__3",
       "lib:template:component-colorswatchpicker__4",
       "lib:template:component-colorswatchpicker__5",
-      "lib:template:component-colorswatchpicker__6"
+      "lib:template:component-colorswatchpicker__6",
+      "lib:template:component-colorswatchpicker__7",
+      "lib:template:component-colorswatchpicker__8",
+      "lib:template:component-colorswatchpicker__9",
+      "lib:template:component-colorswatchpicker__10",
+      "lib:template:component-colorswatchpicker__11",
+      "lib:template:component-colorswatchpicker__12"
     ],
     "props": {},
     "visual": {},
@@ -10223,7 +10229,7 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
       "lib:template:component-colorswatchpicker__1__swatch"
     ],
     "props": {
-      "color": "#FF0000"
+      "color": "#0FB5AE"
     },
     "visual": {}
   },
@@ -10241,7 +10247,7 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
       "lib:template:component-colorswatchpicker__2__swatch"
     ],
     "props": {
-      "color": "#00FF00"
+      "color": "#4046CA"
     },
     "visual": {}
   },
@@ -10259,7 +10265,7 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
       "lib:template:component-colorswatchpicker__3__swatch"
     ],
     "props": {
-      "color": "#0000FF"
+      "color": "#F68511"
     },
     "visual": {}
   },
@@ -10277,7 +10283,7 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
       "lib:template:component-colorswatchpicker__4__swatch"
     ],
     "props": {
-      "color": "#FFFF00"
+      "color": "#DE3D82"
     },
     "visual": {}
   },
@@ -10295,7 +10301,7 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
       "lib:template:component-colorswatchpicker__5__swatch"
     ],
     "props": {
-      "color": "#FF00FF"
+      "color": "#7E84FA"
     },
     "visual": {}
   },
@@ -10313,12 +10319,120 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
       "lib:template:component-colorswatchpicker__6__swatch"
     ],
     "props": {
-      "color": "#00FFFF"
+      "color": "#72E06A"
     },
     "visual": {}
   },
   {
     "id": "lib:template:component-colorswatchpicker__6__swatch",
+    "definitionId": "lib:definition:origin-component-colorswatch",
+    "children": [],
+    "props": {},
+    "visual": {}
+  },
+  {
+    "id": "lib:template:component-colorswatchpicker__7",
+    "definitionId": "lib:definition:type-ColorSwatchPickerItem",
+    "children": [
+      "lib:template:component-colorswatchpicker__7__swatch"
+    ],
+    "props": {
+      "color": "#147AF3"
+    },
+    "visual": {}
+  },
+  {
+    "id": "lib:template:component-colorswatchpicker__7__swatch",
+    "definitionId": "lib:definition:origin-component-colorswatch",
+    "children": [],
+    "props": {},
+    "visual": {}
+  },
+  {
+    "id": "lib:template:component-colorswatchpicker__8",
+    "definitionId": "lib:definition:type-ColorSwatchPickerItem",
+    "children": [
+      "lib:template:component-colorswatchpicker__8__swatch"
+    ],
+    "props": {
+      "color": "#7326D3"
+    },
+    "visual": {}
+  },
+  {
+    "id": "lib:template:component-colorswatchpicker__8__swatch",
+    "definitionId": "lib:definition:origin-component-colorswatch",
+    "children": [],
+    "props": {},
+    "visual": {}
+  },
+  {
+    "id": "lib:template:component-colorswatchpicker__9",
+    "definitionId": "lib:definition:type-ColorSwatchPickerItem",
+    "children": [
+      "lib:template:component-colorswatchpicker__9__swatch"
+    ],
+    "props": {
+      "color": "#E8C600"
+    },
+    "visual": {}
+  },
+  {
+    "id": "lib:template:component-colorswatchpicker__9__swatch",
+    "definitionId": "lib:definition:origin-component-colorswatch",
+    "children": [],
+    "props": {},
+    "visual": {}
+  },
+  {
+    "id": "lib:template:component-colorswatchpicker__10",
+    "definitionId": "lib:definition:type-ColorSwatchPickerItem",
+    "children": [
+      "lib:template:component-colorswatchpicker__10__swatch"
+    ],
+    "props": {
+      "color": "#CB5D00"
+    },
+    "visual": {}
+  },
+  {
+    "id": "lib:template:component-colorswatchpicker__10__swatch",
+    "definitionId": "lib:definition:origin-component-colorswatch",
+    "children": [],
+    "props": {},
+    "visual": {}
+  },
+  {
+    "id": "lib:template:component-colorswatchpicker__11",
+    "definitionId": "lib:definition:type-ColorSwatchPickerItem",
+    "children": [
+      "lib:template:component-colorswatchpicker__11__swatch"
+    ],
+    "props": {
+      "color": "#008F5D"
+    },
+    "visual": {}
+  },
+  {
+    "id": "lib:template:component-colorswatchpicker__11__swatch",
+    "definitionId": "lib:definition:origin-component-colorswatch",
+    "children": [],
+    "props": {},
+    "visual": {}
+  },
+  {
+    "id": "lib:template:component-colorswatchpicker__12",
+    "definitionId": "lib:definition:type-ColorSwatchPickerItem",
+    "children": [
+      "lib:template:component-colorswatchpicker__12__swatch"
+    ],
+    "props": {
+      "color": "#BCE931"
+    },
+    "visual": {}
+  },
+  {
+    "id": "lib:template:component-colorswatchpicker__12__swatch",
     "definitionId": "lib:definition:origin-component-colorswatch",
     "children": [],
     "props": {},
