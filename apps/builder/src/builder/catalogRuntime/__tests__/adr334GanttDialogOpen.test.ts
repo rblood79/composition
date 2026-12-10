@@ -75,6 +75,27 @@ async function placedGantt() {
   return workspace;
 }
 
+describe("Gantt in a Korean site", () => {
+  it("reads its tasks' dates whatever the column headers say", async () => {
+    const language = vi
+      .spyOn(navigator, "language", "get")
+      .mockReturnValue("ko-KR");
+    try {
+      const workspace = await placedGantt();
+      const root = workspace.root;
+      const table = [...root.canvasInputs.values()].find(
+        (n) => root.typeOf(n) === "Table",
+      )!;
+      const { rows } = JSON.parse(String(table.props.catalogTimelineSource));
+      expect(
+        rows.find((task: { key: string }) => task.key === "brief"),
+      ).toMatchObject({ title: "Project brief", start: "2026-11-23" });
+    } finally {
+      language.mockRestore();
+    }
+  });
+});
+
 /**
  * ADR-334 × ADR-332 — a saved Open shows its dialog's first state on Canvas. The Gantt root owns
  * the task editor (its first task), and the add-task trigger is found by its button's `addTask`
@@ -171,6 +192,26 @@ describe("Gantt dialogs saved Open", () => {
         below(trigger.id).filter((id) => props(id).catalogDialogHidden === true)
           .length,
       ).toBeGreaterThan(0);
+      // (Its parts too, the sample's code already loaded by the trigger — the task's title, a
+      //  date-only task's all-day Switch on by value.)
+      const part = (name: string) =>
+        below(editor.id)
+          .map((id) => root.canvasInputs.get(id)!)
+          .find((n) => n.sourceId.endsWith(`__${name}`))!;
+      await vi.waitFor(() =>
+        expect(part("title").props.value).toBe("Project brief"),
+      );
+      const allDay = part("allDay");
+      expect([allDay.props.isSelected, allDay.displayState]).toEqual([
+        true,
+        undefined,
+      ]);
+      // (A task with a range: its start · end, not the single date.)
+      expect(
+        ["date", "start", "end"].map(
+          (name) => part(name).props.catalogDialogHidden,
+        ),
+      ).toEqual([true, false, false]);
       // (Loaded, neither is left with the placeholder of the first pass.)
       expect(props(trigger.id).catalogDialogUnavailable).toBeUndefined();
       expect(props(editor.id).catalogDialogUnavailable).toBeUndefined();

@@ -350,6 +350,9 @@ export const GANTT_TEMPLATES: readonly LibraryTemplateNode[] = [
           }
         : {}),
       ...(key === "timeline" ? { columnKind: "timeline" } : {}),
+      // (The axis reads its columns by key — without one it is the header text, which the site's
+      //  language changes: a Korean Gantt drew no bars.)
+      key,
     }),
     localizedProps: { children: { ko: columnKo[key] } },
     ...(key === "timeline"

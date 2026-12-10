@@ -10315,6 +10315,16 @@ export class CatalogCompositionRoot {
       this.runtime.graph.getEntry(node.definitionId),
     )?.some((property) => property.key === op.key);
   }
+  /** The EventCalendar · Gantt node a dialog is a part of (the Gantt's may sit deeper). */
+  private scheduleRootOf(id: string): string | undefined {
+    const graph = this.runtime.graph;
+    for (let at = graph.ownerOf(id); at; at = graph.ownerOf(at)) {
+      const entry = graph.getEntry(at);
+      if (entry?.kind !== "node") return undefined;
+      const type = definitionTypeName(graph, entry.definitionId);
+      if (type === "EventCalendar" || type === "Gantt") return entry.id;
+    }
+  }
   private plan({ result, invalidatedIds }: CatalogStepContext): ConsumePlan {
     // Existing collection/view value edits keep document transaction + rollback semantics,
     // while using the same owner-scoped resolution as runtime API rows. Mixed structural or
@@ -10333,8 +10343,9 @@ export class CatalogCompositionRoot {
         result,
       );
     }
-    // An owned calendar editor projects its initial fields from the calendar. Toggling
-    // Open changes their presence as well as the modal's own visibility.
+    // An owned calendar · Gantt dialog projects its initial fields from that root. Toggling Open
+    // changes its parts' values and presence as well as its own visibility — a value plan
+    // resolves the dialog without its parts.
     if (
       !isComponentsView(this.definitionView) &&
       result.forward.length &&
@@ -10344,21 +10355,16 @@ export class CatalogCompositionRoot {
           (op.key === "isOpen" || op.key === "defaultOpen"),
       )
     ) {
-      const calendars = new Set<string>();
+      const roots = new Set<string>();
       for (const id of result.changedIds) {
-        const parent = this.runtime.graph.ownerOf(id);
-        const entry = parent ? this.runtime.graph.getEntry(parent) : undefined;
-        if (
-          entry?.kind !== "node" ||
-          definitionTypeName(this.runtime.graph, entry.definitionId) !==
-            "EventCalendar"
-        ) {
-          calendars.clear();
+        const root = this.scheduleRootOf(id);
+        if (!root) {
+          roots.clear();
           break;
         }
-        calendars.add(entry.id);
+        roots.add(root);
       }
-      if (calendars.size) return this.planBindingOwners(calendars, result);
+      if (roots.size) return this.planBindingOwners(roots, result);
     }
     const ownedStructure = this.planOwnedRemovalOrOrder(result);
     if (ownedStructure) return ownedStructure;
