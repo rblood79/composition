@@ -627,6 +627,7 @@ try {
           schema: [
             { key: "label", type: "string" },
             { key: "page", type: "page" },
+            { key: "ref", type: "reference" },
           ],
           rows: [
             { label: "Start", page: ids.home.page },
@@ -859,6 +860,45 @@ try {
     moved,
     moved,
   );
+  // 9 — a reference column's target: Pages is not offered (a column of pages is the 「Page」 type).
+  await page.evaluate(() => {
+    const { workspace: ws, commands: C } = window.__COMPOSITION_CATALOG__;
+    ws.execute(
+      C.setDataEntries({
+        puts: [
+          {
+            kind: "collection",
+            id: "data:collection:teams",
+            name: "Teams",
+            keyField: "t-id",
+            schema: [{ id: "t-id", key: "id", type: "string" }],
+            mockData: [],
+            useMockData: true,
+          },
+        ],
+        label: "Teams",
+      }),
+    );
+  });
+  await dataPanel
+    .locator(".datatable-tree-item")
+    .filter({ hasText: /^Top menu$/ })
+    .first()
+    .click();
+  await page.waitForTimeout(800);
+  await dataPanel.getByRole("button", { name: "ref column actions" }).click();
+  await page.getByRole("menuitem", { name: "Edit column" }).click();
+  const editor = page.getByRole("dialog", { name: "ref", exact: true }).last();
+  await editor.waitFor({ timeout: 10000 });
+  await editor.getByRole("button", { name: /Not chosen/ }).click();
+  await page.getByRole("option", { name: "Teams" }).waitFor();
+  const targets = await page.getByRole("option").allTextContents();
+  check(
+    "reference column: the target list offers Teams, not Pages",
+    JSON.stringify(targets) === JSON.stringify(["Not chosen", "Teams"]),
+    targets,
+  );
+  await page.screenshot({ path: `${OUT}/8-reference-target.png` });
 } finally {
   check("page errors 0", errors.length === 0, errors.slice(0, 5));
   writeFileSync(

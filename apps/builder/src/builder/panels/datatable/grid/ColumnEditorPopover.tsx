@@ -521,30 +521,51 @@ function FieldForm({
     preview: EncodingChangePreview;
   } | null>(null);
   const storedChoice = useMemo<ColumnChoice | undefined>(
-    () => (field.encoding ? { type: field.type, encoding: field.encoding } : undefined),
+    () =>
+      field.encoding
+        ? { type: field.type, encoding: field.encoding }
+        : undefined,
     [field.type, field.encoding],
   );
   const notationOptions = useMemo(() => {
     const presets = [...ENCODING_PRESETS];
-    if (storedChoice && !presets.some((c) => choiceId(c) === choiceId(storedChoice)))
+    if (
+      storedChoice &&
+      !presets.some((c) => choiceId(c) === choiceId(storedChoice))
+    )
       presets.push(storedChoice);
     return [
       { value: "", label: dt("fieldNotationNone") },
-      ...presets.map((choice) => ({ value: choiceId(choice), label: choiceLabel(choice, dt) })),
+      ...presets.map((choice) => ({
+        value: choiceId(choice),
+        label: choiceLabel(choice, dt),
+      })),
     ];
   }, [dt, storedChoice]);
   const notationChoice = (id: string): ColumnChoice | undefined =>
     id === ""
       ? { type: field.type }
-      : ENCODING_PRESETS.find((c) => choiceId(c) === id) ??
-        (storedChoice && choiceId(storedChoice) === id ? storedChoice : undefined);
+      : (ENCODING_PRESETS.find((c) => choiceId(c) === id) ??
+        (storedChoice && choiceId(storedChoice) === id
+          ? storedChoice
+          : undefined));
   const requestNotation = (id: string) => {
     const choice = notationChoice(id);
     if (!choice || id === (storedChoice ? choiceId(storedChoice) : "")) return;
-    const remap = choice.type !== field.type ? remapDefault(field, choice.type).patch : {};
+    const remap =
+      choice.type !== field.type ? remapDefault(field, choice.type).patch : {};
     const preview = previewEncodingChange(field, choice, rows);
     if (preview.invalidRowIndexes.length === 0) {
-      void write(encodingChangeToOps(collectionId, field, choice, preview, "keep", remap));
+      void write(
+        encodingChangeToOps(
+          collectionId,
+          field,
+          choice,
+          preview,
+          "keep",
+          remap,
+        ),
+      );
       return;
     }
     setPendingEncoding({ choice, preview });
@@ -552,9 +573,12 @@ function FieldForm({
   const applyNotation = async (mode: "keep" | "clear") => {
     if (!pendingEncoding) return;
     const { choice, preview } = pendingEncoding;
-    const remap = choice.type !== field.type ? remapDefault(field, choice.type).patch : {};
+    const remap =
+      choice.type !== field.type ? remapDefault(field, choice.type).patch : {};
     setPendingEncoding(null);
-    await write(encodingChangeToOps(collectionId, field, choice, preview, mode, remap));
+    await write(
+      encodingChangeToOps(collectionId, field, choice, preview, mode, remap),
+    );
   };
 
   // The default as text — committed on blur · Enter (`coerceCellValue`), the stored value re-read
@@ -1202,7 +1226,9 @@ export function ColumnCreator({
 /**
  * ADR-284 Decision 4 — a reference field's target: the collection its values are keys of and the
  * field of that collection the key matches (its `id`, usually). A view reads the target row's
- * fields by a path through this field (`team.name`).
+ * fields by a path through this field (`team.name`). Pages is not offered — a column of pages is the
+ * 「Page」 type (it picks pages, links a menu and leaves a deleted page's row out — ADR-337 사용자
+ * 결정 4); a column that points at it already keeps showing it.
  */
 function ReferenceTarget({
   reference,
@@ -1216,10 +1242,12 @@ function ReferenceTarget({
   onChange: (reference: { collectionId: string; keyField: string }) => void;
 }) {
   const collections = useDataStore((state) => state.collections);
-  const targets = [...collections.values()].filter(
-    (table) => table.id !== collectionId,
-  );
   const targetId = reference?.collectionId;
+  const targets = [...collections.values()].filter(
+    (table) =>
+      table.id !== collectionId &&
+      (table.system !== "pages" || table.id === targetId),
+  );
   const target = targetId ? collections.get(targetId) : undefined;
   const keyFields = (target?.schema ?? []).filter((item) => item.id);
   return (

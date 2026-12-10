@@ -37,11 +37,31 @@ const collection = {
   useMockData: true,
 };
 
+/** The other collections of the store (ADR-337 — what a reference may point at). */
+const OTHERS = [
+  {
+    id: "teams",
+    name: "Teams",
+    schema: [{ id: "t-id", key: "id", type: "string" }],
+    mockData: [],
+  },
+  {
+    id: "pages",
+    name: "Pages",
+    system: "pages",
+    schema: [{ id: "f-pages-id", key: "id", type: "string" }],
+    mockData: [],
+  },
+] as const;
+
 vi.mock("../../../stores/data", () => ({
   useDataStore: (selector: (s: Record<string, unknown>) => unknown) =>
     selector({
       applyDataChange,
-      collections: new Map([["c1", collection]]),
+      collections: new Map<string, unknown>([
+        ["c1", collection],
+        ...OTHERS.map((item) => [item.id, item] as const),
+      ]),
     }),
 }));
 vi.mock("../../../stores/toast", () => ({
@@ -529,5 +549,43 @@ describe("ColumnEditor — ADR-291 computed column", () => {
         },
       },
     ]);
+  });
+});
+
+describe("ColumnEditor — a reference's target (ADR-337 · 338)", () => {
+  const offered = async (reference?: DataField["reference"]) => {
+    const field = {
+      id: "f-ref",
+      key: "ref",
+      type: "reference",
+      ...(reference ? { reference } : {}),
+    } as DataField;
+    render(
+      wrap(
+        <ColumnEditor
+          table={{ ...table, schema: [...table.schema, field] }}
+          field={field}
+          onClose={() => {}}
+        />,
+      ),
+    );
+    const trigger = fieldGroup("Collection").querySelector("button")!;
+    const shown = trigger.textContent;
+    fireEvent.click(trigger);
+    const options = await screen.findAllByRole("option");
+    return { shown, options: options.map((option) => option.textContent) };
+  };
+
+  it("Pages is not offered — a column of pages is the 「Page」 type", async () => {
+    expect((await offered()).options).toEqual(["Not chosen", "Teams"]);
+  });
+
+  it("a column that points at Pages already keeps showing it", async () => {
+    const { shown, options } = await offered({
+      collectionId: "pages",
+      keyField: "f-pages-id",
+    });
+    expect(shown).toContain("Pages");
+    expect(options).toEqual(["Teams", "Pages"]);
   });
 });
