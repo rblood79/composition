@@ -363,7 +363,7 @@ describe("ADR-340 Phase 1 — App frame presets", () => {
     const [header, nav, main] = slots().map((slot) => of(slot.nodeId));
     expect(header).toMatchObject({ x: 0, y: 0, width: 1920, height: 56 });
     expect(nav).toMatchObject({ x: 0, y: 0, width: 200, height: 900 });
-    expect(main).toMatchObject({ x: 216, y: 56 });
+    expect(main).toMatchObject({ x: 200, y: 56 });
   });
 
   it("the side stays on screen while the page scrolls, and the frame lets it", () => {
@@ -428,20 +428,15 @@ describe("ADR-340 Phase 1 — App frame presets", () => {
     expect(node(rootId).visual.gap).toEqual({ kind: "set", value: 16 });
   });
 
-  it("the main card is base with radius 16 · margin 16, none on a phone", () => {
+  it("the main card is base with radius 16, and no layout preset writes a margin", () => {
     for (const key of ["app-header", "app-shell", "app-shell-end"]) {
       const main = LAYOUT_PRESETS[key]!.slots.find((s) => s.name === "main")!;
       expect(main.defaultStyle).toMatchObject({
         backgroundColor: "var(--bg)",
         borderRadius: "var(--radius-xl)",
-        marginLeft: "16px",
-        marginRight: "16px",
-      });
-      expect(main.responsiveStyle?.mobile).toEqual({
-        marginLeft: 0,
-        marginRight: 0,
       });
     }
+    expect(JSON.stringify(LAYOUT_PRESETS)).not.toMatch(/"margin/);
   });
 });
 

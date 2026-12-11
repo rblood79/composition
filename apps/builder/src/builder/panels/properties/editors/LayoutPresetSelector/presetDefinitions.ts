@@ -136,7 +136,7 @@ const APP_SIDENAV_WIDTH = "200px";
 /** SideNavPanel 접힘 폭 (S2 42) — 빈 왼쪽 슬롯의 최소 폭. */
 const COLLAPSED_PANEL_WIDTH = "42px";
 
-/** App frame 의 틀 · 본문 카드 색과 간격 (ADR-340 사용자 확정 — layer-1 · base · 16 · 16). */
+/** App frame 의 틀 · 본문 카드 색과 모서리 (ADR-340 — layer-1 · base · 16). 카드 바깥 간격은 두지 않는다. */
 const APP_FRAME_SURFACE: CSSProperties = {
   backgroundColor: "var(--bg-overlay)",
   // 페이지 본문의 `overflow: auto` 는 sticky 헤더 · 사이드를 같이 스크롤시킨다 (ADR-340 G0 R2).
@@ -145,11 +145,6 @@ const APP_FRAME_SURFACE: CSSProperties = {
 const APP_MAIN_CARD: CSSProperties = {
   backgroundColor: "var(--bg)",
   borderRadius: "var(--radius-xl)",
-  marginLeft: "16px",
-  marginRight: "16px",
-};
-const APP_MAIN_CARD_NARROW: ResponsiveStyleSet = {
-  mobile: { marginLeft: 0, marginRight: 0 },
 };
 /** 헤더는 스크롤 중에도 남고 사이드보다 위다. 높이 56 은 헤더 원본이 정한다. */
 const APP_HEADER_PLACEMENT: CSSProperties = {
@@ -208,7 +203,6 @@ const APP_SHELL_SLOTS = (navOrigin: string): LayoutPreset["slots"] => [
       minHeight: 0,
       ...APP_MAIN_CARD,
     }),
-    responsiveStyle: APP_MAIN_CARD_NARROW,
   },
 ];
 
@@ -257,7 +251,6 @@ export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
         required: true,
         description: "Main content",
         defaultStyle: { ...FLEXIBLE_SLOT, ...APP_MAIN_CARD },
-        responsiveStyle: APP_MAIN_CARD_NARROW,
       },
     ],
     containerStyle: {

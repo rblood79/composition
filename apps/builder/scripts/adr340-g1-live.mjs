@@ -229,14 +229,13 @@ try {
         top.header?.[3] === 56 && top.headerTag === "HEADER",
         [top.header, top.headerTag],
       );
+      // (No gap around the card: it starts where the side ends — 200, collapsed 42 on a tablet.)
       const x =
-        bp === "mobile"
+        bp === "mobile" || preset === "app-header"
           ? 0
-          : preset === "app-header"
-            ? 16
-            : bp === "tablet"
-              ? 58
-              : 216;
+          : bp === "tablet"
+            ? 42
+            : 200;
       check(`${preset} ${bp} main x ${x}`, top.main?.[0] === x, top.main);
       check(`${preset} ${bp} card radius 16`, top.card?.[0] === "16px", [
         top.card,

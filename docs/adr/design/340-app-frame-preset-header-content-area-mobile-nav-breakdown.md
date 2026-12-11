@@ -71,9 +71,9 @@ AppHeader/Navigation | AppHeader/Search        frame (header) · 56 · grid 1fr 
 | -------- | -------------- | ------------------------------------------------------------------------------------- |
 | `header` | 1-3 / 1-2      | 높이 56 · `sticky` top 0 · 사이드보다 위                                              |
 | `nav`    | 1-2 / 1-3      | 폭 200 · `sticky` top 0 · `height: 100vh` · `paddingTop: 56` · mobile `display: none` |
-| `main`   | 2-3 / 2-3      | `{color.base}` · 모서리 `{radius.xl}` · 좌우 margin `{spacing.lg}` (mobile 0)         |
+| `main`   | 2-3 / 2-3      | `{color.base}` · 모서리 `{radius.xl}`                                                 |
 
-- 간격을 컨테이너 `gap` 이 아니라 `main` 의 margin 으로 주는 이유: 사이드가 숨은 mobile 에서도 grid gap 은 남는다.
+- 카드 바깥 간격은 두지 않는다 — preset 은 margin 을 쓰지 않고 `columnGap` 으로 대신하지 않는다 (사용자 결정 2026-12-12).
 - `nav` 는 `SideNavPanel` instance 그대로다 — `paddingTop` 이 rule 의 안쪽 배치와 맞는지 Phase 0 에서 확인한다.
 
 **Content area** — 적용한 `main`: 배경 투명 · 모서리 0 · gap 16. 안쪽 슬롯은 모두 `{color.base}` · 모서리 16 · `display: flex` (column).
@@ -133,7 +133,7 @@ Top App Bar · 제품 전환 격자 · 사이드 폭 끌기 · 사이드의 「�
 
 - 원본 `S/document/appHeaderOrigins.ts`. 로고와 이름은 `Link` 하나로 감싸지 않고 `Icon` + `Link` (secondary · standalone · quiet) 다. 원본의 부품은 슬롯이 아니어서 원본을 고치면 놓인 헤더 모두에 반영된다. 슬롯은 놓은 헤더가 노드를 갖는 자리뿐이다 — 빈 `Start` · `End` 와 Navigation 헤더의 `Navigation` (Pages 에 연결할 `Nav`).
 - `derivePartsHosts` 는 `frame` 루트 원본을 host 로 세지 않는다.
-- 틀의 배경 · `overflow` 는 preset 교체 때 preset 이 쓴 값 그대로일 때만 지운다 (`PRESET_SURFACE_CONTAINER_KEYS`). 본문 좌우 여백은 `16px` 리터럴이다 (margin 은 토큰 참조를 받지 않는다).
+- 틀의 배경 · `overflow` 는 preset 교체 때 preset 이 쓴 값 그대로일 때만 지운다 (`PRESET_SURFACE_CONTAINER_KEYS`).
 - 썸네일: 헤더 행까지 차지하는 sticky 사이드는 헤더 아래부터 그린다.
 - live `apps/builder/scripts/adr340-g1-live.mjs` (Chrome, Canvas ↔ Preview 창, 1920 · 768 · 390): 헤더 56 `<header>` · 본문 x 216 / 58 / 16 / 0 · 모서리 16 · 스크롤 중 헤더와 사이드 고정 · 접기 버튼이 화면 안 · Canvas = Preview 1 px 안 · page error 0.
 - Code 보기: frame 루트 원본은 컴포넌트가 없어 instance 를 부품 트리로 편다 (`codeViewExpandedRoot`). preset 은 헤더 instance 에 `elementType: header` 를 적는다.

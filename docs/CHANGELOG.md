@@ -44,6 +44,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - 화면보다 긴 팝업 목록의 아래 항목에 스크롤로 닿을 수 없었다.
 
+## [App frame preset 이 margin 을 쓰지 않는다] - 2026-12-12
+
+### Changed
+
+- App header · App shell 두 preset 의 본문 카드에서 좌우 margin 16 을 뺐다. 카드가 옆 영역 · 화면 끝에 붙는다. 이미 만든 레이아웃의 값은 그대로다.
+
 ## [Visibility 를 켜도 요소에 display 값이 남지 않는다] - 2026-12-12
 
 ### Changed
