@@ -1,1 +1,0 @@
-import{do as e,fo as t}from"./catalog-origins-SmmZm9Q4.js";function n(n){let r=`var(--${n})`;for(let n of e())if(t(n)===r)return n}function r(e,n=`var(--fg-muted)`){if(e==null)return n;let r=String(e),i=r.match(/^\{color\.([a-z0-9-]+)\}$/i);return i?t(i[1])??n:r}export{r as n,n as t};

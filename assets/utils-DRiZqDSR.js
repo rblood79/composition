@@ -1,0 +1,1 @@
+import"./catalog-origins-C9xIrj_Z.js";import"./resolveComponentRule-wWMMv8el.js";import"./responsive.types-Dluxc24S.js";function e(){return crypto.randomUUID()}function t(e){return e.replace(/[A-Z]/g,e=>`-${e.toLowerCase()}`)}export{e as n,t};
