@@ -257,6 +257,11 @@ const catalog: TranslationKeys = {
     Longitude: "경도",
     Latitude: "위도",
     Close: "종가",
+    First: "처음",
+    Last: "끝",
+    "First & Last": "처음 · 끝",
+    "Color Split Value": "색 나눔 값",
+    chars: "자",
   },
   chart: {
     numberFormatMore: "숫자 형식 옵션",

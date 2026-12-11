@@ -84,7 +84,8 @@ export type FieldEditor =
   | {
       type: "number";
       span: "half" | "wide";
-      suffix: string;
+      suffix?: string;
+      placeholder?: string;
       min?: number;
       max?: number;
     }

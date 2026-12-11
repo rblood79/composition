@@ -1053,7 +1053,9 @@ export const cartesianLayers: CartesianLayerHook = (
           // (radial 면의 점 자리 — `radialAreaMarks` 와 같은 값: 첫 · 끝 점만.)
           const shownAt = dotsAt(
             cis.map((_, i) => i),
-            options.dotPosition === "first" || options.dotPosition === "last"
+            options.dotPosition === "first" ||
+              options.dotPosition === "last" ||
+              options.dotPosition === "ends"
               ? options.dotPosition
               : "all",
           );

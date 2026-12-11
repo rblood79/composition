@@ -670,7 +670,7 @@ export const PropertyUnitInputControl = memo(
               next: value,
               snapSteps:
                 snapScrubToPresets && pxValued
-                  ? propertyUnitSteps(presets)
+                  ? propertyUnitSteps(presets, true)
                   : undefined,
               moved: false,
             };

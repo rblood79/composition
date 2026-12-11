@@ -23,14 +23,16 @@ export function circlePath(cx: number, cy: number, radius: number): string {
  * 점 자리 (reaviz `PointSeries` `show` — `true` · `"first"` · `"last"` · `"hover"`, 2026-12-01) — line · area 의
  * `dotPosition`. `hover` 는 우리 `showDots: false` + 가리킨 점 (Recharts `activeDot`) 과 같아 값으로 두지 않는다.
  */
-export type ChartDotPosition = "all" | "first" | "last";
+export type ChartDotPosition = "all" | "first" | "last" | "ends";
 
 export function chartDotPosition(props: {
   chartType?: unknown;
   dotPosition?: unknown;
 }): ChartDotPosition {
   return (props.chartType === "line" || props.chartType === "area") &&
-    (props.dotPosition === "first" || props.dotPosition === "last")
+    (props.dotPosition === "first" ||
+      props.dotPosition === "last" ||
+      props.dotPosition === "ends")
     ? props.dotPosition
     : "all";
 }
@@ -41,7 +43,10 @@ export function dotsAt<T>(
   position: ChartDotPosition,
 ): T[] {
   if (position === "all" || points.length === 0) return [...points];
-  return [position === "first" ? points[0] : points[points.length - 1]];
+  const first = points[0]!;
+  const last = points[points.length - 1]!;
+  if (position === "ends") return points.length > 1 ? [first, last] : [first];
+  return [position === "first" ? first : last];
 }
 
 /**
@@ -107,7 +112,8 @@ export function buildSelectionDotMarks(
     const mark = buildDotMarks(points, index, radius, fillOpacity);
     return mark ? [mark] : [];
   };
-  if (!unselected?.size || seriesIndex === CHART_NEUTRAL_DOT) return whole(seriesIndex);
+  if (!unselected?.size || seriesIndex === CHART_NEUTRAL_DOT)
+    return whole(seriesIndex);
   const own: ScreenPoint[] = [];
   const out: ScreenPoint[] = [];
   points.forEach((point, i) =>

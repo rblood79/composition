@@ -1009,7 +1009,7 @@ describe("ADR-248 Phase 4e-4 Properties sections", () => {
       "Labels & Legend",
       "Axis & Grid",
       "Color & Effects",
-      "Reference & Annotations",
+      "Reference & Notes",
       "Behavior",
     ];
     expect(titles.filter((title) => order.includes(title))).toEqual(order);
@@ -1033,7 +1033,7 @@ describe("ADR-248 Phase 4e-4 Properties sections", () => {
           .getByRole("button", { name: "Add to chart" })
           .closest(".section"),
       ),
-    ).toBe("Reference & Annotations");
+    ).toBe("Reference & Notes");
   });
 
   it("the fixed sections stand inside the merged sections (Component → Content → … → Behavior → State)", async () => {

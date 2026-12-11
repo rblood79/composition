@@ -117,6 +117,7 @@ export function radialAreaMarks(
         if (!Number.isFinite(v)) return;
         if (props.dotPosition === "first" && k !== 0) return;
         if (props.dotPosition === "last" && k !== last) return;
+        if (props.dotPosition === "ends" && k !== 0 && k !== last) return;
         const p = pts[k];
         dots.push({
           kind: "path",

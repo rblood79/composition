@@ -18,12 +18,15 @@ export interface PropertyUnitStep {
 
 export function propertyUnitSteps(
   presets: readonly PropertyUnitPreset[] | undefined,
+  /** 수 프리셋 (`8px`) 도 단계로 — 스냅 드래그에서만 (토큰이 없는 칸 — Chart). */
+  literals = false,
 ): readonly PropertyUnitStep[] {
   const steps: PropertyUnitStep[] = [];
   for (const preset of presets ?? []) {
     const value = preset.value.trim();
-    if (!isTokenValue(value)) continue;
-    const px = Number(getPresetDisplayValue(value));
+    const literal = literals ? /^(-?\d+(?:\.\d+)?)px$/.exec(value) : null;
+    if (!isTokenValue(value) && !literal) continue;
+    const px = Number(literal ? literal[1] : getPresetDisplayValue(value));
     if (!Number.isFinite(px) || steps.some((step) => step.px === px)) continue;
     steps.push({ value, px, preset });
   }

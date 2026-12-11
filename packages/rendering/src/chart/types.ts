@@ -742,8 +742,8 @@ export interface ChartProps {
   lineWidth?: number;
   /** 선을 그린다 (radialArea, 기본 true — reaviz `RadialAreaSeries` `line`, null = 끔). */
   showLine?: boolean;
-  /** 점 자리 (line · area 의 `showDots` — 전부 · 첫 점 · 끝 점, reaviz `PointSeries` `show`). */
-  dotPosition?: "all" | "first" | "last";
+  /** 점 자리 (line · area 의 `showDots` — 전부 · 첫 점 · 끝 점 (reaviz `PointSeries` `show`) · 첫 점과 끝 점). */
+  dotPosition?: "all" | "first" | "last" | "ends";
   /** 범위 띠 아래 · 위 경계 필드 (line · area — 값 필드와 같은 순서). */
   lowerFields?: readonly string[];
   upperFields?: readonly string[];

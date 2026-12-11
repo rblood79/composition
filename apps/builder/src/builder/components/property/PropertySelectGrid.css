@@ -100,6 +100,13 @@
   line-height: var(--text-xs--line-height);
 }
 
+/* 설명이 붙은 항목의 이름도 목록의 다른 항목과 같은 글자 — `slot="label"` 의 위젯 모양이 키웠다. */
+.property-select__option-text > [slot="label"] {
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+  font-weight: var(--font-weight-normal, 400);
+}
+
 .property-select__option-description {
   font-size: var(--text-2xs);
   font-weight: var(--font-weight-normal, 400);

@@ -317,11 +317,11 @@ export function useChartPropertyExtras({
     [onPatch],
   );
   const previewChartProp = useCallback(
-    (key: string, value: number | undefined) => {
-      // 슬라이더를 끄는 동안 — Canvas 만 다시 그린다 (Styles 끌기와 같은 `previewRecord`).
+    (patch: Record<string, unknown> | undefined) => {
+      // 슬라이더 · 라벨을 끄는 동안 — Canvas 만 다시 그린다 (Styles 끌기와 같은 `previewRecord`).
       workspace?.root.previewRecord(
         elementId,
-        value === undefined ? undefined : { props: { [key]: value } },
+        patch === undefined ? undefined : { props: patch },
       );
     },
     [workspace, elementId],

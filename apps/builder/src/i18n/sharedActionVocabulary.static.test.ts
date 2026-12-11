@@ -22,6 +22,9 @@ const HOMONYMS = new Set([
   "Open",
   // (캔들스틱의 종가 — 「닫기」 가 아니다.)
   "Close",
+  // (차트 점의 처음 · 끝 — 앞뒤 순서의 「앞 · 뒤」 와 다르다.)
+  "First",
+  "Last",
   "Select",
   "Navigation", // 팔레트 분류(탐색) ↔ nav 컴포넌트(내비게이션)
   "Transform", // DataTable 값 변환 ↔ CSS transform

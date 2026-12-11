@@ -24,7 +24,6 @@ import {
   ArrowDownWideNarrow,
   ArrowUpNarrowWide,
   Check,
-  Frame,
   Lock,
   Sigma,
   Minus,
@@ -44,6 +43,8 @@ import { useChartRangeEnds } from "./useChartRangeEnds";
 import { LineDashed } from "../../components/icons";
 import { ChartBarCornersToggle, ChartBarRadiusField } from "./ChartBarCorners";
 import { PropertyNumberInput } from "../../components/property/PropertyNumberInput";
+import { PropertyChipGroup } from "../../components/property/PropertyChipGroup";
+import { evaluateVisibility } from "./generic/evaluateVisibility";
 import { PropertySegment } from "../../components/property/PropertySegment";
 import { PropertyRowMenu } from "../../components/property/PropertyRowMenu";
 import type { PropertyUnitPreset } from "../../components/property/propertyUnitPresets";
@@ -114,7 +115,10 @@ const UNIT_HINTS: Readonly<Record<string, FieldEditor>> = {
   wordPadding: px(),
   padAngle: suffixed("°"),
   glowOpacity: suffixed("%"),
-  ellipsisLength: suffixed("자"),
+  // (글자 단위는 화면 언어를 따른다 — 아래에서 번역한다.)
+  ellipsisLength: suffixed("chars"),
+  // 손익 색이 갈리는 값 — 비면 0 (`signBaseline`).
+  baseline: { type: "number", span: "half", placeholder: "0" },
 };
 
 /** 슬라이더에 단위를 보이고 라벨의 「(%)」 를 뗀다. */
@@ -341,7 +345,6 @@ function SecondaryAxisAction({
   return (
     <PropertyRowMenu
       label={t("chart.axisAlso")}
-      icon={Frame}
       items={items}
       onAction={(id) => {
         const next = { ...on, [id]: !on[id as "x" | "y"] };
@@ -380,6 +383,61 @@ function ResetRangeAction({
         strokeWidth={iconProps.strokeWidth}
       />
     </SwatchIconButton>
+  );
+}
+
+/** 점 표시 — 「전체」 는 혼자, 「처음」 · 「끝」 은 함께 켤 수 있고 다 끄면 점이 없다. */
+function ChartDotsField({
+  elementId,
+  shown,
+  position,
+  term,
+  onPatch,
+}: {
+  elementId: string;
+  shown: HintedField;
+  position: HintedField;
+  term: (text: string) => string;
+  onPatch: Patch;
+}) {
+  const on = Boolean(
+    useFieldValue(elementId, "semantic", "showDots", shown.baseValue),
+  );
+  const at = String(
+    useFieldValue(elementId, "semantic", "dotPosition", position.baseValue) ??
+      "all",
+  );
+  const first = on && (at === "first" || at === "ends");
+  const last = on && (at === "last" || at === "ends");
+  const write = (next: { first: boolean; last: boolean }) =>
+    onPatch(
+      next.first || next.last
+        ? {
+            showDots: true,
+            dotPosition:
+              next.first && next.last ? "ends" : next.first ? "first" : "last",
+          }
+        : { showDots: false },
+    );
+  return (
+    <PropertyChipGroup
+      label={term("Show Dots")}
+      appearance="seg"
+      chips={[
+        { key: "all", label: term("All"), selected: on && at === "all" },
+        { key: "first", label: term("First"), selected: first },
+        { key: "last", label: term("Last"), selected: last },
+      ]}
+      onToggle={(key, selected) => {
+        if (key === "all")
+          onPatch(
+            selected
+              ? { showDots: true, dotPosition: "all" }
+              : { showDots: false },
+          );
+        else write({ first, last, [key]: selected });
+      }}
+    />
   );
 }
 
@@ -495,7 +553,8 @@ export function chartPanelControls({
   /** 막대 모서리 네 방향 칸의 펼침 (패널의 상태 — 문서에 쓰지 않는다). */
   cornersOpen: boolean;
   onToggleCorners: (open: boolean) => void;
-  onPreview: (key: string, value: number | undefined) => void;
+  /** 끄는 동안의 그림 (`undefined` = 되돌림). */
+  onPreview: (patch: Record<string, unknown> | undefined) => void;
 }): ChartPanelControls {
   const byKey = new Map(fields.map((field) => [field.key, field]));
   const horizontal = byKey.get("orientation")?.currentValue === "horizontal";
@@ -503,6 +562,15 @@ export function chartPanelControls({
   const legendShown = byKey.get("showLegend");
   const legendToggle = byKey.get("legendToggle");
   const secondary = byKey.get("secondaryAxis");
+  // 점 자리 칸의 조건은 「그 종류가 읽는다」 + 「점이 켜짐」 — 한 칸에서 켜고 끄므로 앞 조건만 남긴다.
+  const dotsReading = byKey.get("dotPosition")?.visibleWhen?.all?.[0];
+  const dots =
+    dotsReading &&
+    evaluateVisibility(dotsReading, {
+      chartType: byKey.get("chartType")?.currentValue,
+    })
+      ? byKey.get("showDots")
+      : undefined;
 
   const hinted = fields.map((field): HintedField => {
     const hint =
@@ -523,7 +591,9 @@ export function chartPanelControls({
                 // 계약의 범위로 자른다 — 「Full」 단계는 그 칸의 최대값이 된다.
                 max: hint.max ?? field.max,
               }
-            : hint,
+            : hint.type === "number" && hint.suffix === "chars"
+              ? { ...hint, suffix: term("chars") }
+              : hint,
       };
       // Style 탭의 선 모양과 같은 순서 (실선 · 파선).
       if (field.key === "gridLine")
@@ -537,6 +607,27 @@ export function chartPanelControls({
         };
       return next;
     }
+    // 점 자리를 읽는 종류 (line · area · radial area) 는 「점 표시」 한 칸에서 — 없음 · 전체 · 처음 · 끝 · 처음과 끝.
+    if (field.key === "showDots" && dots)
+      return { ...field, editorHidden: true };
+    if (field.key === "dotPosition" && dots)
+      return {
+        ...field,
+        visibleWhen: dotsReading,
+        editorHint: {
+          type: "custom",
+          span: "wide",
+          render: () => (
+            <ChartDotsField
+              elementId={elementId}
+              shown={dots}
+              position={field}
+              term={term}
+              onPatch={onPatch}
+            />
+          ),
+        },
+      };
     if (field.key === "valueMin" || field.key === "valueMax") {
       const end: 0 | 1 = field.key === "valueMin" ? 0 : 1;
       return {
@@ -569,6 +660,7 @@ export function chartPanelControls({
               label={term(field.label ?? "")}
               presets={RADIUS_STEPS}
               onPatch={onPatch}
+              onPreview={onPreview}
             />
           ),
         },
@@ -658,10 +750,20 @@ export function chartPanelControls({
       ...field,
       // (행 key 칸의 계약 라벨 「Key」 는 다른 화면의 「키」 와 같은 말이라 여기서 뜻을 적는다.)
       label: term(
-        field.key === "idKey" ? "Row Keys" : (field.label ?? ""),
+        // (계약 라벨 「Baseline」 만으로는 무엇의 기준인지 알 수 없다.)
+        field.key === "idKey"
+          ? "Row Keys"
+          : field.key === "baseline"
+            ? "Color Split Value"
+            : (field.label ?? ""),
       ).replace(/\s*\((%|deg)\)$/, ""),
       ...(field.kind === "number"
-        ? { preview: (value) => onPreview(field.key, value) }
+        ? {
+            preview: (value) =>
+              onPreview(
+                value === undefined ? undefined : { [field.key]: value },
+              ),
+          }
         : undefined),
       ...(chip
         ? { editorHint: { ...chip, label: term(chip.label) } }

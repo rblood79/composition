@@ -1267,6 +1267,7 @@ export const chartBinding: PrimitiveBinding = {
           { value: "all", label: "All" },
           { value: "first", label: "First" },
           { value: "last", label: "Last" },
+          { value: "ends", label: "First & Last" },
         ],
         defaultWhen: [{ when: readingIs("dotPosition"), value: "all" }],
         visibleWhen: {

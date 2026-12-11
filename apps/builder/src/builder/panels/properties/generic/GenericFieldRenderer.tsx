@@ -981,6 +981,7 @@ const GenericField = memo(function GenericField({
           label={field.label}
           value={numeric}
           suffix={editor.suffix}
+          placeholder={editor.placeholder}
           min={editor.min}
           max={editor.max}
           step={field.step}
@@ -1003,9 +1004,18 @@ const GenericField = memo(function GenericField({
         max={editor.max ?? 9999}
         presets={editor.presets}
         presetAriaLabel={`${field.label} presets`}
+        // 라벨 끌기 — Style 탭처럼 프리셋 값에 걸리고, 끄는 동안 그림에 보인다.
+        snapScrubToPresets
+        onDrag={(next) => {
+          const parsed = Number.parseFloat(next);
+          if (Number.isFinite(parsed))
+            (field as HintedField).preview?.(clampTo(parsed));
+        }}
+        onDragCancel={() => (field as HintedField).preview?.(undefined)}
         onChange={(next) => {
           const parsed = Number.parseFloat(next);
           update(Number.isFinite(parsed) ? clampTo(parsed) : undefined);
+          (field as HintedField).preview?.(undefined);
         }}
       />
     );

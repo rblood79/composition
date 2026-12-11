@@ -64,11 +64,13 @@ export function ChartBarRadiusField({
   label,
   presets,
   onPatch,
+  onPreview,
 }: {
   elementId: string;
   label: string;
   presets: PropertyUnitPreset[];
   onPatch: Patch;
+  onPreview: (patch: Record<string, unknown> | undefined) => void;
 }) {
   const { values, mixed, uniform } = useBarCorners(elementId);
   return (
@@ -84,7 +86,13 @@ export function ChartBarRadiusField({
       max={MAX}
       presets={presets}
       presetAriaLabel={`${label} presets`}
-      onChange={(next) => onPatch({ ...CLEARED, barRadius: parsed(next) })}
+      snapScrubToPresets
+      onDrag={(next) => onPreview({ ...CLEARED, barRadius: parsed(next) })}
+      onDragCancel={() => onPreview(undefined)}
+      onChange={(next) => {
+        onPatch({ ...CLEARED, barRadius: parsed(next) });
+        onPreview(undefined);
+      }}
     />
   );
 }

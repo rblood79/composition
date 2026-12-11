@@ -375,6 +375,7 @@ const DOT_HALO_ATTRS = {
 const CHART_DOT_ONLY_CLASS = {
   first: "chart-dot-only-first",
   last: "chart-dot-only-last",
+  ends: "chart-dot-only-ends",
 } as const;
 
 /**
@@ -383,7 +384,7 @@ const CHART_DOT_ONLY_CLASS = {
  */
 function ChartDotPositionStyle() {
   return (
-    <style>{`.${CHART_DOT_ONLY_CLASS.first}:not(:first-child),.${CHART_DOT_ONLY_CLASS.last}:not(:last-child){display:none}`}</style>
+    <style>{`.${CHART_DOT_ONLY_CLASS.first}:not(:first-child),.${CHART_DOT_ONLY_CLASS.last}:not(:last-child),.${CHART_DOT_ONLY_CLASS.ends}:not(:first-child):not(:last-child){display:none}`}</style>
   );
 }
 
