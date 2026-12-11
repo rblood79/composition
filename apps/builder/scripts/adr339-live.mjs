@@ -508,6 +508,8 @@ try {
       ["article", "/blog/:id", "Article", "blog"],
       ["replies", "/blog/:id/replies", "Replies", "article"],
       ["member", "/teams/:teamId/members/:memberId", "Member"],
+      ["bare", "/bare/:id", "Bare"],
+      ["bareReplies", "/bare/:id/replies", "Bare replies", "bare"],
     ]) {
       const pageId = `project:page:${key}`;
       const bodyId = `project:node:${key}-body`;
@@ -567,15 +569,18 @@ try {
     );
     // Links from Home.
     const homeBody = g.getEntry(homeId).children[0];
-    for (const [id, href, label] of [
+    for (const [id, href, label, parent = homeBody] of [
       ["l1", "/blog/p1/replies", "G4 replies"],
       ["l2", "/blog/p2", "G4 second"],
       ["l3", "/blog/none", "G4 none"],
       ["l4", "/teams/p1/members/p2", "G4 member"],
+      ["l5", "/bare/p1/replies", "G4 bare"],
+      ["l6", "/bare/p2/replies", "Bare second", bodies.bareReplies],
+      ["l7", "/bare/a%2Fb/replies", "Bare slash", bodies.bareReplies],
     ])
       ws.execute(
         C.insertNodes({
-          parent: { kind: "node", id: homeBody },
+          parent: { kind: "node", id: parent },
           entries: [
             node(
               `project:node:${id}`,
@@ -689,6 +694,40 @@ try {
     { ...member, body },
   );
   await pub.screenshot({ path: `${OUT}/g4-publish.png` });
+
+  // Round 4: a dynamic ancestor has no record or keyed binding; its address still reads params.
+  await follow("G4 bare");
+  for (const [key, label] of [
+    ["p1", null],
+    ["p2", "Bare second"],
+    ["a/b", "Bare slash"],
+  ]) {
+    if (label) {
+      await pub.getByRole("link", { name: label, exact: true }).click();
+      await pub.waitForTimeout(800);
+    }
+    const state = await read();
+    const href = await pub
+      .getByRole("link", { name: "Bare", exact: true })
+      .getAttribute("href");
+    check(
+      `g4.bare.${key}`,
+      href === `#/bare/${encodeURIComponent(key)}` &&
+        JSON.stringify(state.crumbs) ===
+          JSON.stringify(["Home", "Bare", "Bare replies"]),
+      { ...state, href },
+    );
+  }
+  await pub.getByRole("link", { name: "Bare", exact: true }).click();
+  await pub.waitForTimeout(800);
+  const bareParent = await read();
+  check(
+    "g4.bare.parent-click",
+    new URL(pub.url()).hash === "#/bare/a%2Fb" &&
+      JSON.stringify(bareParent.crumbs) === JSON.stringify(["Home", "Bare"]),
+    { ...bareParent, url: pub.url() },
+  );
+  await pub.screenshot({ path: `${OUT}/g4-bare-parent.png` });
 } catch (error) {
   check("run", false, String(error));
 } finally {

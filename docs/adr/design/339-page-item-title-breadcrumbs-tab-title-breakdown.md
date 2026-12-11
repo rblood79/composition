@@ -169,6 +169,15 @@
 - **규칙 문서**: `data-interaction.md` 는 크기 상한까지 12 B 라 한 줄을 skill reference `collection-store.md` 에 두었다.
 - **검사**: type-check 6/6 · builder 8,659 · shared 3,830 · `codex:preflight` · `docs:stale-symbols` 0. `gate:perf-ratchet` 은 판정 `unmeasurable` (하니스 신호 — 통과로 기록). 일부 선택 시나리오의 카운트가 기록 상한을 넘었는데 원인은 가르지 않았다 (기준선 뒤 다른 커밋이 섞여 있다).
 
+### 완료 검증 수리 — 2026-12-11
+
+- Round 4 MEDIUM: 제목 연결이 없는 동적 부모의 Breadcrumb 주소가 `/detail/:id`로 남았다. `params` 갱신 대상을 제목 collection으로만 찾던 것이 원인이다.
+- `CatalogBreadcrumbPageItems.paramReaders()`로 동적 사슬의 독자를 모으고, 기존 바인딩 독자와 Set으로 합친 뒤 같은 `refreshSources` 경로로 한 번 갱신한다. 제목 collection의 행 갱신 독자 등록은 유지한다.
+- 기존 Preview 통합 시험에 제목 연결 없는 부모의 첫 진입·연속 id 변경·예약문자 4종을 추가했다. 수정 전 기대 `/detail/p1` / 실제 `/detail/:id` RED, 수정 후 인접 11파일 47개 PASS.
+- 실제 Builder/Publish (headed Chrome, dev 5173, CPU throttle 설정 없음) live 23/23, page error 0: 새 4건은 부모 주소 `p1 → p2 → a/b` 갱신 및 부모 링크 클릭 후 같은 항목 확인. 기존 Canvas 표본·Preview·설정 저장 경로도 통과했다.
+- 수리 diff 독립 판독: 신규 결함 없음. `codex:preflight` PASS. 성능 재측정은 수행하지 않았다.
+- 근거: `.agent/runs/20261211-adr339-parent-link-fix/` (`red.log`, `green.log`, `live/results.json`, `preflight.log`).
+
 ### 규모 (추정)
 
 - 새 파일 ≈ 5 (판정 함수 · 시험 3 · live 스크립트), 변경 ≈ 14 (§2 의 파일).

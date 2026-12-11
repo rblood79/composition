@@ -163,14 +163,11 @@ export class CatalogBreadcrumbPageItems {
       .map((reading) => reading.ownerId);
   }
 
-  /** Every collection a title is read from (a path change picks other rows of each). */
-  collections(graph: CatalogGraph): string[] {
-    return [...this.readings.values()].flatMap((reading) =>
-      reading.pageIds.flatMap((id) => {
-        const item = this.answer(graph, id);
-        return item ? [item.collectionId] : [];
-      }),
-    );
+  /** Dynamic titles and ancestor addresses both read params, even without an item answer. */
+  paramReaders(): NodeId[] {
+    return [
+      ...new Set([...this.readings.values()].map(({ ownerId }) => ownerId)),
+    ];
   }
 
   /** The Breadcrumbs a step gave another answer — a single-item binding added · removed · re-keyed. */

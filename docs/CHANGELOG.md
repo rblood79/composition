@@ -7,6 +7,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [ADR-339 — 제목 연결 없는 부모 페이지의 Breadcrumb 링크] - 2026-12-11
+
+### Fixed
+
+- 항목 제목을 연결하지 않은 상세 페이지도 하위 페이지의 Breadcrumb 링크가 현재 주소의 항목을 가리킨다. 항목을 이동하거나 `/` 같은 예약문자가 포함된 주소에서도 부모 링크가 갱신된다.
+
 ## [ADR-339 Implemented — 상세 페이지의 탭 제목 · Item key 고르기] - 2026-12-11
 
 ### Added

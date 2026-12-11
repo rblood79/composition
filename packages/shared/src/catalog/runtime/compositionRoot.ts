@@ -4011,11 +4011,12 @@ export class CatalogCompositionRoot {
       )
         keyed.add(binding.collectionId);
     }
-    // ADR-339 — another path is another item: the Breadcrumbs titles are read again.
+    const rowSources = this.collectionBindingSources([...keyed]);
+    // ADR-339 — addresses read params even when no collection supplies an item title.
+    // Merge owners before refreshing so a keyed binding and its crumbs resolve only once.
     if (!names || names.has(CATALOG_PARAMS_ROOT))
-      for (const id of this.pageItems.collections(this.runtime.graph))
-        keyed.add(id);
-    const rowErrors = keyed.size ? this.refreshRows(keyed) : [];
+      for (const id of this.pageItems.paramReaders()) rowSources.add(id);
+    const rowErrors = this.refreshNodes(rowSources);
     // (ADR-326 판독 h7 — a prop whose value decides which positions stand (`presentWith` ·
     //  `bindingMaps` — a Cascader's `mode`) or a bound Cascader's start rows, written as a
     //  variable: the node resolves again, its structure with it — not only its values.)

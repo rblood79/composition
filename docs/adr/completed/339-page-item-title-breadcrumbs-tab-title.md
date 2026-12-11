@@ -4,6 +4,8 @@
 
 Implemented — 2026-12-11 (Phase 0 ~ 5 · G0 ~ G4). Accepted 2026-12-11 (사용자 `/execute-adr 339`, 설계 리뷰 [reviews/339.md](../reviews/339.md) Round 2 — pending 0). 제안 2026-12-10.
 
+> **완료 검증 수리 (2026-12-11)** — [리뷰 Round 4](../reviews/339.md)의 제목 연결 없는 동적 부모 링크 갱신 누락을 수정했다. 제목 collection과 별개로 주소의 `params` 독자를 등록한다. 회귀 RED → GREEN · 인접 47개 · 실제 Builder/Publish live 23/23 · preflight 통과. [breakdown §8](../design/339-page-item-title-breadcrumbs-tab-title-breakdown.md)
+
 > **Phase 4 · 5 끝 (2026-12-11)** — 탭 제목 (페이지 Title → 항목 제목 → 사이트 제목) · Code 보기 (`handle` · `<title>`) · Form 의 Item key 선택지 · live 19/19. 구현 판독 1 회: 재현되는 결함 1 (제목 필드 key 가 식별자가 아니면 Code 보기 Apply 가 페이지 Title 을 코드 글자로 덮음) 수리 + 원복 RED. [breakdown §8](../design/339-page-item-title-breadcrumbs-tab-title-breakdown.md)
 
 > **Phase 3 끝 (2026-12-11)** — 사용자 결정 3 = 넣는다: 위의 `:이름` 페이지는 놓인 페이지의 경로에 그 이름이 모두 있으면 Breadcrumbs 에 들어가고 그 항목의 주소를 보이는 경로 값으로 만든다 (ADR-337 사용자 결정 1 을 Breadcrumbs 에 한해 바꿈 · 메뉴는 그대로). G2 (g) 통과. 다음은 Phase 4 (사용자 결정 4). [breakdown §8](../design/339-page-item-title-breadcrumbs-tab-title-breakdown.md)
@@ -249,6 +251,8 @@ HIGH 가 없는 대안이 있어 루프를 더 돌지 않는다.
 | G4   | Phase 5   | live (실제 Builder): Posts 표 + `/blog/:id` + `/blog/:id/comments` + 레이아웃의 Breadcrumbs. Page Settings 자동 표시 → 필드 변경 → Canvas 표본 · Preview · Publish 의 글자와 주소 · `/blog/1` → `/blog/2` 이동 · 예약문자 항목의 중간 Breadcrumb 클릭 후 같은 행 유지 · 여러 param 경로에서 본문·제목 일치 · 탭 제목 · 없는 id · page error 0 · `pnpm codex:preflight` · `pnpm docs:stale-symbols`                                                                                                                 | —                                                              |
 
 ### Live Exercise
+
+2026-12-11 수리 재검증 · Playwright headed Chrome · dev 5173 · CPU throttle 설정 없음: `adr339-live.mjs` **23/23**, page error 0. 기존 19건과 함께 제목 연결 없는 동적 부모의 주소가 `p1 → p2 → a/b` 이동마다 갱신되고, 부모 Breadcrumb 클릭 뒤에도 `/bare/a%2Fb`로 같은 항목을 여는 것을 확인했다. 근거: `.agent/runs/20261211-adr339-parent-link-fix/live/results.json`.
 
 2026-12-11 · 실제 Builder (dev 5173 · headless Chrome · en-US · CPU throttle 없음) · `apps/builder/scripts/adr339-live.mjs` — 19/19, page error 0.
 

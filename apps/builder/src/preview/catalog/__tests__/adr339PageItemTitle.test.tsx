@@ -373,6 +373,21 @@ describe("ADR-339 — what the Phases deliver", () => {
     h.view.unmount();
   });
 
+  it("parent addresses follow params without an item title binding", async () => {
+    const h = await detailSite({ keyed: false });
+    try {
+      for (const key of ["p1", "p2", "a/b", "a#b", "a?b", "a%b"]) {
+        const path = `/detail/${encodeURIComponent(key)}`;
+        await h.go(`${path}/comments`);
+        const parent = h.items(id("comments-crumbs"))[1];
+        expect(parent?.text).toBe("Detail");
+        expect(parent?.href).toBe(path);
+      }
+    } finally {
+      h.view.unmount();
+    }
+  });
+
   // Phase 4.
   it("the tab title is the row's title", async () => {
     const h = await detailSite({ keyed: true });
