@@ -12,69 +12,40 @@
 import { useMemo } from "react";
 import { useLocalizedStringFormatter } from "@react-aria/i18n";
 
-type StringVariables = Record<string, string | number | boolean> | undefined;
-
 /** 두 locale 이 같은 키를 갖는지 타입이 강제한다 */
 interface PublishStringTable {
   loadTitle: string;
-  loadFieldLabel: string;
-  loadDetailLabel: string;
-  showAllErrors: (args: StringVariables) => string;
   retry: string;
   loadingProject: string;
-  jsonOnly: string;
   uploadLabel: string;
   dropInstructions: string;
-  or: string;
   chooseFile: string;
   noPages: string;
-  pageNotFound: string;
-  emptyPage: string;
-  pageList: string;
 }
 
 export type PublishStringKey = keyof PublishStringTable;
 
-export type PublishTranslate = (
-  key: PublishStringKey,
-  variables?: StringVariables,
-) => string;
+export type PublishTranslate = (key: PublishStringKey) => string;
 
 export const PUBLISH_STRINGS: Record<"en-US" | "ko-KR", PublishStringTable> = {
   "en-US": {
     loadTitle: "Couldn't open this project",
-    loadFieldLabel: "Field:",
-    loadDetailLabel: "Details:",
-    showAllErrors: (args) => `Show all errors (${args?.count ?? 0})`,
     retry: "Try again",
     loadingProject: "Opening the project…",
-    jsonOnly: "Choose a catalog JSON or ZIP file",
     uploadLabel: "Upload a project file",
     dropInstructions: "Drop a catalog JSON or ZIP file here, or choose a file",
-    or: "or",
     chooseFile: "Choose a file",
     noPages: "This project has no pages",
-    pageNotFound: "That page doesn't exist",
-    emptyPage: "This page has no elements",
-    pageList: "Pages",
   },
   "ko-KR": {
     loadTitle: "프로젝트를 불러올 수 없습니다",
-    loadFieldLabel: "필드:",
-    loadDetailLabel: "상세:",
-    showAllErrors: (args) => `모든 오류 보기 (${args?.count ?? 0}개)`,
     retry: "다시 시도",
     loadingProject: "프로젝트를 불러오는 중...",
-    jsonOnly: "catalog JSON 또는 ZIP 파일을 선택하세요",
     uploadLabel: "프로젝트 파일 업로드",
     dropInstructions:
       "catalog JSON 또는 ZIP 파일을 드래그하거나 파일을 선택하세요",
-    or: "또는",
     chooseFile: "파일 선택",
     noPages: "페이지가 없습니다",
-    pageNotFound: "페이지를 찾을 수 없습니다",
-    emptyPage: "이 페이지에 요소가 없습니다",
-    pageList: "페이지 목록",
   },
 };
 
@@ -84,8 +55,5 @@ export function usePublishStrings(): PublishTranslate {
     PUBLISH_STRINGS,
     "@composition/publish",
   );
-  return useMemo(
-    () => (key, variables) => formatter.format(key, variables),
-    [formatter],
-  );
+  return useMemo(() => (key) => formatter.format(key), [formatter]);
 }

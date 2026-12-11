@@ -13,7 +13,6 @@ import {
   useSyncExternalStore,
 } from "react";
 import { buildCodeCatalogLibrary } from "../../../packages/shared/src/catalog/document/codeCatalogLibrary";
-import type { EntryId } from "../../../packages/shared/src/catalog/document/types";
 import type { CatalogPreviewSession } from "../../../packages/shared/src/catalog/runtime/catalogPreviewSession";
 import { useCatalogDocumentHead } from "../../../packages/shared/src/catalog/runtime/documentHead";
 import {
@@ -33,7 +32,6 @@ import {
 } from "./catalogProject";
 import { createPublishedSession } from "./catalogSession";
 import { loadThemeLadders } from "../../../packages/shared/src/catalog/runtime/themeLadders";
-import { PageNav } from "./components/PageNav";
 import { usePublishStrings } from "./i18n";
 import { PublishErrorBoundary } from "./PublishErrorBoundary";
 import "pretendard/dist/web/static/pretendard.css";
@@ -84,11 +82,10 @@ function PublishedView({
 }: Pick<PublishedProject, "session" | "runtime" | "toast">) {
   const t = usePublishStrings();
   useSyncExternalStore(session.subscribe, session.getVersion);
-  const host = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const element = host.current;
+    // (On the document, as the Builder's Preview: a Popover's · Dialog's links are outside the page.)
     const click = catalogPreviewLinkClick(session, { hashRoutes: true });
-    element?.addEventListener("click", click, true);
+    document.addEventListener("click", click, true);
     const route = () => {
       if (location.hash.startsWith("#/"))
         session.navigateTo(location.hash.slice(1));
@@ -127,46 +124,62 @@ function PublishedView({
     window.addEventListener("hashchange", route);
     window.addEventListener("resize", resize);
     return () => {
-      element?.removeEventListener("click", click, true);
+      document.removeEventListener("click", click, true);
       window.removeEventListener("hashchange", route);
       window.removeEventListener("resize", resize);
       unsubscribe();
     };
   }, [session]);
   const project = session.graph?.getEntry(session.graph.projectId);
-  const pages =
-    project?.kind === "project"
-      ? project.pageIds.flatMap((id) => {
-          const page = session.graph!.getEntry(id);
-          return page?.kind === "page"
-            ? [{ id: page.id, title: page.name, parent_id: null }]
-            : [];
-        })
-      : [];
+  const hasPages =
+    project?.kind === "project" &&
+    project.pageIds.some((id) => session.graph!.getEntry(id)?.kind === "page");
+  // The page is the app root's own child, as in the Builder's Preview: no menu · layout boxes of ours
+  // around it (사용자 결정 2026-12-11). Moving between pages is the document's links · menus.
   return (
     <CatalogToastProvider session={session} runtime={runtime}>
       <CatalogPreviewToasts toast={toast} />
-      <div className="publish-layout">
-        <PageNav
-          pages={pages}
-          currentPageId={session.pageId ?? null}
-          onPageChange={(id) => session.navigate(id as EntryId<"page">)}
-        />
-        <div ref={host} className="publish-content">
-          {!pages.length ? (
-            <p>{t("noPages")}</p>
-          ) : (
-            <CatalogPreviewDataProvider session={session}>
-              <CatalogPreviewView
-                session={session}
-                runtime={runtime}
-                hrefOf={catalogHashHref}
-              />
-            </CatalogPreviewDataProvider>
-          )}
-        </div>
-      </div>
+      {hasPages ? (
+        <CatalogPreviewDataProvider session={session}>
+          <CatalogPreviewView
+            session={session}
+            runtime={runtime}
+            hrefOf={catalogHashHref}
+          />
+        </CatalogPreviewDataProvider>
+      ) : (
+        <p>{t("noPages")}</p>
+      )}
     </CatalogToastProvider>
+  );
+}
+
+/** The project file button — drawn only where a file is asked for (no project · a failed load). */
+function ProjectFileButton({
+  label,
+  onFile,
+}: {
+  label: string;
+  onFile: (file: File) => void;
+}) {
+  const t = usePublishStrings();
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <button onClick={() => input.current?.click()}>{label}</button>
+      <input
+        ref={input}
+        type="file"
+        accept=".json,.zip"
+        aria-label={t("uploadLabel")}
+        hidden
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          if (file) onFile(file);
+          event.target.value = "";
+        }}
+      />
+    </>
   );
 }
 
@@ -188,7 +201,6 @@ export function App() {
     generation: 0,
     accepted: undefined as PublishedProject | undefined,
   });
-  const input = useRef<HTMLInputElement>(null);
   const load = useCallback(
     async (source: string | File, optional = false) => {
       const own = ++lifecycle.current.generation;
@@ -283,35 +295,22 @@ export function App() {
       setAssetUrlResolver(null);
     };
   }, [load, lifecycle]);
+  const openFile = (file: File) => void load(file);
+  const failure = (message: string) => (
+    <div role="alert" className="publish-error">
+      <h1>{t("loadTitle")}</h1>
+      <p>{message}</p>
+      <ProjectFileButton label={t("retry")} onFile={openFile} />
+    </div>
+  );
   return (
-    <div className="publish-app">
-      {error && (
-        <div role="alert" className="publish-error">
-          <h1>{t("loadTitle")}</h1>
-          <p>{error}</p>
-          <button
-            onClick={() => {
-              setError(undefined);
-              input.current?.click();
-            }}
-          >
-            {t("retry")}
-          </button>
-        </div>
-      )}
+    <>
+      {error && failure(error)}
       {loading && <p role="status">{t("loadingProject")}</p>}
       {session ? (
         <PublishErrorBoundary
           key={view!.key}
-          fallback={(failure) => (
-            <div role="alert" className="publish-error">
-              <h1>{t("loadTitle")}</h1>
-              <p>{failure.message}</p>
-              <button onClick={() => input.current?.click()}>
-                {t("retry")}
-              </button>
-            </div>
-          )}
+          fallback={(cause) => failure(cause.message)}
         >
           <PublishedView
             session={session}
@@ -327,29 +326,15 @@ export function App() {
             onDrop={(event) => {
               event.preventDefault();
               const file = event.dataTransfer.files[0];
-              if (file) void load(file);
+              if (file) openFile(file);
             }}
           >
             <p>{t("dropInstructions")}</p>
-            <button onClick={() => input.current?.click()}>
-              {t("chooseFile")}
-            </button>
+            <ProjectFileButton label={t("chooseFile")} onFile={openFile} />
           </div>
         )
       )}
-      <input
-        ref={input}
-        type="file"
-        accept=".json,.zip"
-        aria-label={t("uploadLabel")}
-        hidden
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          if (file) void load(file);
-          event.target.value = "";
-        }}
-      />
-    </div>
+    </>
   );
 }
 

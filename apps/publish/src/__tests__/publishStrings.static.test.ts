@@ -17,7 +17,8 @@ const SRC_DIR = join(import.meta.dirname, "..");
 const VISIBLE_PROP =
   /\b(aria-label|aria-description|placeholder|title|alt|tooltip|label|description|message|legend|textValue|children)\s*=\s*["'`]([^"'`]*[가-힣][^"'`]*)["'`]/g;
 const JSX_EXPR_TEXT = /[>}]\s*([^<>{}\n]*[가-힣][^<>{}\n]*?)\s*[<{]/g;
-const DIALOG_ARG = /\b(?:confirm|alert|prompt)\s*\(\s*[`"']([^`"']*[가-힣][^`"']*)/g;
+const DIALOG_ARG =
+  /\b(?:confirm|alert|prompt)\s*\(\s*[`"']([^`"']*[가-힣][^`"']*)/g;
 
 /** 사전 자신은 한국어를 담는 것이 일이다 */
 const SKIPPED_FILES = new Set(["publishStrings.ts"]);
@@ -96,10 +97,8 @@ describe("PUBLISH_STRINGS", () => {
   const keys = Object.keys(PUBLISH_STRINGS["en-US"]) as Array<
     keyof (typeof PUBLISH_STRINGS)["en-US"]
   >;
-  const resolve = (locale: "en-US" | "ko-KR", key: (typeof keys)[number]) => {
-    const value = PUBLISH_STRINGS[locale][key];
-    return typeof value === "function" ? value({ count: 3 }) : value;
-  };
+  const resolve = (locale: "en-US" | "ko-KR", key: (typeof keys)[number]) =>
+    PUBLISH_STRINGS[locale][key];
 
   it("모든 값이 두 locale 에서 문구를 낸다", () => {
     const empty = keys.filter(
@@ -114,10 +113,5 @@ describe("PUBLISH_STRINGS", () => {
       (key) => resolve("en-US", key) === resolve("ko-KR", key),
     );
     expect(identical).toEqual([]);
-  });
-
-  it("변수를 받는 항목이 값을 실제로 싣는다", () => {
-    expect(resolve("ko-KR", "showAllErrors")).toContain("3");
-    expect(resolve("en-US", "showAllErrors")).toContain("3");
   });
 });

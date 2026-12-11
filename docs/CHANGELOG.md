@@ -7,6 +7,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [Publish — 자동으로 붙던 페이지 메뉴와 감싸는 상자 제거] - 2026-12-11
+
+### Removed
+
+- 페이지가 둘 이상이면 왼쪽에 자동으로 붙던 페이지 메뉴 (`nav.page-nav`) 가 없다. 페이지 이동은 문서에 넣은 Link · Nav · SideNav · Breadcrumbs 가 맡는다.
+- 페이지를 감싸던 상자 3겹 (`.publish-app` · `.publish-layout` · `.publish-content`) 과 늘 있던 숨은 파일 입력이 없다. 페이지가 `#root` 바로 아래에 놓이고, 긴 페이지는 안쪽 상자가 아니라 문서가 스크롤한다 (Preview 와 같다).
+
 ## [ADR-339 — 제목 연결 없는 부모 페이지의 Breadcrumb 링크] - 2026-12-11
 
 ### Fixed

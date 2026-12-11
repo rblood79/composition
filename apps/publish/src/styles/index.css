@@ -89,45 +89,18 @@ h6 {
 
 /* Preview `baseStyles.ts` 와 같은 확정 높이 — `div.react-aria-Body` 의 generated `min-height: 100%`
    (catalog body containerStyles) 와 저작 Height `100%` (Parent) 가 조상 체인을 타고 화면 높이로
-   풀리려면 html/body 부터 page 를 담는 상자까지 definite 여야 한다 (2026-09-18 사용자 지시). #root ·
-   .publish-app · .publish-layout 의 `height: 100%` 가 체인을 잇고, 화면보다 긴 page 는 .publish-content
-   가 스크롤한다 — Builder Canvas 의 page 프레임과 같은 뜻 (2026-11-13 사용자 결정 — Height auto =
+   풀리려면 html/body 부터 page 를 담는 #root 까지 definite 여야 한다 (2026-09-18 사용자 지시). page 는
+   #root 의 바로 아래 자식이고, 화면보다 긴 page 는 문서가 스크롤한다 (Preview 와 같다) — Builder Canvas 의 page 프레임과 같은 뜻 (2026-11-13 사용자 결정 — Height auto =
    내용만큼, 100% = 화면 높이). */
 html,
-body {
-  height: 100%;
-}
-
-#root,
-.publish-app,
-.publish-layout {
-  height: 100%;
-}
-
+body,
 #root {
-  min-height: 100vh;
+  height: 100%;
 }
 
 /* ============================================
-   Publish App Styles
+   Load Error
    ============================================ */
-
-.publish-app {
-  min-height: 100vh;
-}
-
-.publish-page {
-  min-height: 100vh;
-}
-
-.publish-loading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 100vh;
-  font-size: 1.25rem;
-  color: #666;
-}
 
 .publish-error {
   display: flex;
@@ -136,11 +109,15 @@ body {
   justify-content: center;
   min-height: 100vh;
   gap: 1rem;
+  padding: 2rem;
   color: #e53e3e;
+  text-align: center;
 }
 
 .publish-error h1 {
-  font-size: 2rem;
+  font-size: 1.5rem;
+  color: #1e293b;
+  margin: 0;
 }
 
 .publish-error p {
@@ -162,244 +139,6 @@ body {
 }
 
 /* ============================================
-   Dropzone Styles
-   ============================================ */
-
-.publish-dropzone {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 100vh;
-  background: #f8fafc;
-  transition: background-color 0.2s;
-}
-
-.publish-dropzone.dragging {
-  background: #e0f2fe;
-}
-
-.dropzone-content {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1rem;
-  padding: 3rem;
-  border: 2px dashed #cbd5e1;
-  border-radius: 12px;
-  background: white;
-  text-align: center;
-  transition: border-color 0.2s;
-}
-
-.publish-dropzone.dragging .dropzone-content {
-  border-color: #3b82f6;
-}
-
-.dropzone-content h1 {
-  font-size: 1.5rem;
-  color: #1e293b;
-  margin: 0;
-}
-
-.dropzone-content p {
-  color: #64748b;
-  margin: 0;
-}
-
-.dropzone-content .or {
-  color: #94a3b8;
-  font-size: 0.875rem;
-}
-
-.dropzone-content button {
-  padding: 0.75rem 1.5rem;
-  background: #3b82f6;
-  color: white;
-  border: none;
-  border-radius: 6px;
-  font-size: 1rem;
-  cursor: pointer;
-  transition: background-color 0.2s;
-}
-
-.dropzone-content button:hover {
-  background: #2563eb;
-}
-
-.dropzone-content .error-text {
-  color: #ef4444;
-  font-size: 0.875rem;
-}
-
-/* ============================================
-   Layout Styles (Phase 2)
-   ============================================ */
-
-.publish-layout {
-  display: flex;
-  min-height: 100vh;
-}
-
-.publish-content {
-  flex: 1;
-  overflow: auto;
-}
-
-/* ============================================
-   Error Display Styles (Phase 1)
-   ============================================ */
-
-.publish-error {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 100vh;
-  gap: 1rem;
-  padding: 2rem;
-  text-align: center;
-}
-
-.publish-error .error-icon {
-  font-size: 3rem;
-}
-
-.publish-error h1 {
-  font-size: 1.5rem;
-  color: #1e293b;
-  margin: 0;
-}
-
-.publish-error .error-details {
-  max-width: 500px;
-  padding: 1rem;
-  background: #fef2f2;
-  border: 1px solid #fecaca;
-  border-radius: 8px;
-}
-
-.publish-error .error-message {
-  color: #dc2626;
-  font-weight: 500;
-  margin-bottom: 0.5rem;
-}
-
-.publish-error .error-field,
-.publish-error .error-detail {
-  color: #7f1d1d;
-  font-size: 0.875rem;
-  margin: 0.25rem 0;
-}
-
-.publish-error .error-code {
-  margin-top: 0.5rem;
-}
-
-.publish-error .error-code code {
-  background: #fee2e2;
-  padding: 0.25rem 0.5rem;
-  border-radius: 4px;
-  font-size: 0.75rem;
-  color: #991b1b;
-}
-
-.publish-error .error-list {
-  margin-top: 1rem;
-  text-align: left;
-  max-width: 500px;
-}
-
-.publish-error .error-list summary {
-  cursor: pointer;
-  color: #64748b;
-  font-size: 0.875rem;
-}
-
-.publish-error .error-list ul {
-  margin-top: 0.5rem;
-  padding-left: 1.5rem;
-  font-size: 0.875rem;
-  color: #475569;
-}
-
-.publish-error .error-list li {
-  margin: 0.25rem 0;
-}
-
-.publish-error .retry-button {
-  margin-top: 1rem;
-  padding: 0.75rem 1.5rem;
-  background: #3b82f6;
-  color: white;
-  border: none;
-  border-radius: 6px;
-  font-size: 1rem;
-  cursor: pointer;
-  transition: background-color 0.2s;
-}
-
-.publish-error .retry-button:hover {
-  background: #2563eb;
-}
-
-/* ============================================
-   Loading Styles (Phase 2)
-   ============================================ */
-
-.publish-loading {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 100vh;
-  gap: 1rem;
-}
-
-.loading-spinner {
-  width: 40px;
-  height: 40px;
-  border: 3px solid #e2e8f0;
-  border-top-color: #3b82f6;
-  border-radius: 50%;
-  animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-/* ============================================
-   Empty State Styles (Phase 2)
-   ============================================ */
-
-.publish-empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 100%;
-  padding: 2rem;
-  color: #64748b;
-  font-size: 1rem;
-}
-
-/* ============================================
-   Warnings Styles (Phase 1)
-   ============================================ */
-
-.publish-warnings {
-  padding: 0.5rem 1rem;
-  background: #fffbeb;
-  border-bottom: 1px solid #fde68a;
-}
-
-.warning-item {
-  font-size: 0.875rem;
-  color: #92400e;
-}
-
-/* ============================================
    Focus & Accessibility
    ============================================ */
 
@@ -413,10 +152,6 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .loading-spinner {
-    animation: none;
-  }
-
   * {
     transition: none !important;
   }
