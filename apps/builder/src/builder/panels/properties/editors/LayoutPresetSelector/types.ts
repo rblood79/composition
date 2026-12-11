@@ -16,7 +16,6 @@ import type { CSSProperties } from "react";
 export type PresetCategory =
   | "appframe"
   | "content"
-  | "basic"
   | "navigation"
   | "list"
   | "feed"

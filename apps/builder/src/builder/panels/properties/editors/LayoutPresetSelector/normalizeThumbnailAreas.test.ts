@@ -51,10 +51,10 @@ function widthPx(area: PreviewArea): number {
 describe("가독성 — 밴드가 실제 렌더에서 보인다", () => {
   it("desktop 밴드 슬롯이 3.3px → 최소 두께 이상으로 올라온다", () => {
     // 정규화 전: 60px / 1080 = 5.6% → 60px 높이 썸네일에서 3.3px (테두리 빼면 1~2px)
-    const raw = derivePreviewAreas(LAYOUT_PRESETS["vertical-3"], "desktop");
+    const raw = derivePreviewAreas(LAYOUT_PRESETS["holy-grail"], "desktop");
     expect(heightPx(byName(raw, "header"))).toBeLessThan(4);
 
-    const areas = normalizedAreas("vertical-3", "desktop");
+    const areas = normalizedAreas("holy-grail", "desktop");
     expect(heightPx(byName(areas, "header"))).toBeGreaterThanOrEqual(
       MIN_BAND_PX - 0.01,
     );
@@ -86,16 +86,15 @@ describe("가독성 — 밴드가 실제 렌더에서 보인다", () => {
     }
   });
 
-  it("mobile 에서 전체화면 / 수직 2단 / 수직 3단이 서로 구별된다", () => {
+  it("mobile 에서 단일 / 툴바 + 본문이 서로 구별된다", () => {
     // 정규화 전 세 프리셋의 밴드는 4.3px 로 사실상 동일한 회색 사각형이었다
     const bandCount = (key: string) =>
       normalizedAreas(key, "mobile").filter(
         (area) => area.isSlot && heightPx(area) < RENDER.height * 0.5,
       ).length;
 
-    expect(bandCount("fullscreen")).toBe(0);
-    expect(bandCount("vertical-2")).toBe(1);
-    expect(bandCount("vertical-3")).toBe(2);
+    expect(bandCount("content-single")).toBe(0);
+    expect(bandCount("content-index")).toBe(1);
   });
 });
 
@@ -212,7 +211,7 @@ describe("위상 보존 — 구조는 파생 결과와 같다", () => {
 
 describe("경계 조건", () => {
   it("슬롯이 하나면 항등 — 부풀릴 구간이 없다", () => {
-    const areas = normalizedAreas("fullscreen", "desktop");
+    const areas = normalizedAreas("content-single", "desktop");
     expect(areas).toHaveLength(1);
     expect(areas[0]).toMatchObject({ x: 0, y: 0, width: 100, height: 100 });
   });
@@ -222,7 +221,7 @@ describe("경계 조건", () => {
   });
 
   it("렌더 크기가 0 이면 최소 두께가 0 — 원래 비율을 유지한다", () => {
-    const raw = derivePreviewAreas(LAYOUT_PRESETS["vertical-3"], "desktop");
+    const raw = derivePreviewAreas(LAYOUT_PRESETS["holy-grail"], "desktop");
     const normalized = normalizeThumbnailAreas(raw, { width: 0, height: 0 });
     normalized.forEach((area, index) => {
       // 경계 왕복에서 오는 부동소수 오차만 허용

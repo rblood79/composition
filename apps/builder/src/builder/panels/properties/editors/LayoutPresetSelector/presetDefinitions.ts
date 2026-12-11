@@ -130,6 +130,8 @@ export const SIDE_NAV_PANEL_ORIGIN_ID =
   "lib:definition:origin-component-sidenavpanel";
 export const SIDE_NAV_PANEL_END_ORIGIN_ID =
   "lib:definition:origin-component-sidenavpanel--end";
+/** 부메뉴 카드가 처음부터 담는 SideNav — 놓이면 Pages 에 연결된다 (ADR-337). */
+export const SIDE_NAV_ORIGIN_ID = "lib:definition:origin-component-sidenav";
 
 /** App frame 사이드 패널의 작성 폭 (사용자 결정 2 — 200). 접힘 42 는 rule 이 작성 폭을 이긴다. */
 const APP_SIDENAV_WIDTH = "200px";
@@ -206,11 +208,58 @@ const APP_SHELL_SLOTS = (navOrigin: string): LayoutPreset["slots"] => [
   },
 ];
 
+/**
+ * App Shell + 부메뉴 — 아이콘 · 이름 rail (`nav`) · 부메뉴 카드 (`sub`) · 본문 세 열. 헤더는 둘째 열부터
+ * 끝까지다. 부메뉴가 어느 구역을 보일지는 SideNav 의 필터로 정한다 (현재 구역을 값으로 쓰는 출처는 없다).
+ */
+const APP_SHELL_SUB_CONTAINER: CSSProperties = {
+  ...APP_SHELL_CONTAINER,
+  gridTemplateAreas: `
+    "header header header"
+    "nav sub main"
+  `,
+  gridTemplateColumns: "auto auto 1fr",
+};
+const APP_SHELL_SUB_SLOTS = (): LayoutPreset["slots"] => {
+  const [header, nav, main] = APP_SHELL_SLOTS(SIDE_NAV_PANEL_ORIGIN_ID);
+  return [
+    {
+      ...header!,
+      defaultStyle: {
+        ...header!.defaultStyle,
+        ...gridSlotLines([1, 4], [1, 2]),
+      },
+    },
+    nav!,
+    {
+      name: "sub",
+      required: false,
+      description: "Sub navigation card",
+      element: "nav",
+      ariaLabel: "Section",
+      content: [{ key: "nav", definitionId: SIDE_NAV_ORIGIN_ID }],
+      defaultStyle: gridSlot("sub", [2, 3], [2, 3], {
+        width: "220px",
+        padding: 8,
+        alignSelf: "start",
+        ...APP_MAIN_CARD,
+      }),
+      responsiveStyle: { mobile: { display: "none" } },
+    },
+    {
+      ...main!,
+      defaultStyle: {
+        ...main!.defaultStyle,
+        ...gridSlotLines([3, 4], [2, 3]),
+      },
+    },
+  ];
+};
+
 /** Content area (ADR-340 Decision 6) — 적용한 영역은 투명해지고 안쪽 슬롯이 카드가 된다. */
 const CONTENT_CONTAINER: CSSProperties = {
   backgroundColor: "transparent",
   borderRadius: 0,
-  gap: 16,
 };
 const CONTENT_CARD: CSSProperties = {
   display: "flex",
@@ -219,16 +268,38 @@ const CONTENT_CARD: CSSProperties = {
   borderRadius: "var(--radius-xl)",
   minHeight: EMPTY_SLOT_MIN_HEIGHT,
 };
-const CONTENT_ASIDE_WIDTH = "240px";
+/** List-detail 의 목록 폭 · Settings 의 설명 열 폭 · Centered 의 좁은 열 폭. */
+const CONTENT_LIST_WIDTH = "280px";
+const CONTENT_LABEL_WIDTH = "220px";
+const CONTENT_NARROW_WIDTH = "360px";
+/** 열 · 행이 나뉜 content grid 의 한 칸 — 이름을 영역 이름과 같게 둔다. */
 const gridCard = (
   name: string,
   column: readonly [number, number],
   row: readonly [number, number],
+  extra: CSSProperties = {},
 ): CSSProperties =>
   gridSlot(name, column, row, {
     ...CONTENT_CARD,
     minHeight: LIST_SLOT_MIN_HEIGHT,
+    ...extra,
   });
+/** Settings 의 설명 칸 — 카드 바탕 없이 글자만 놓인다. */
+const LABEL_CELL: CSSProperties = { backgroundColor: "transparent" };
+const contentSection = (
+  name: string,
+  description: string,
+  defaultStyle: CSSProperties,
+  extra: Partial<LayoutPreset["slots"][number]> = {},
+): LayoutPreset["slots"][number] => ({
+  name,
+  element: "section",
+  required: false,
+  description,
+  ariaLabel: description,
+  defaultStyle,
+  ...extra,
+});
 
 export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
   // ========== App frame (ADR-304) ==========
@@ -281,7 +352,20 @@ export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
     containerStyle: APP_SHELL_CONTAINER,
   },
 
+  "app-shell-sub": {
+    id: "app-shell-sub",
+    name: "App Shell + Sub nav",
+    description:
+      "Header + Side navigation + Sub navigation card + Main content",
+    category: "appframe",
+    scope: "frame",
+    slots: APP_SHELL_SUB_SLOTS(),
+    containerStyle: APP_SHELL_SUB_CONTAINER,
+    responsiveContainerStyle: STACK_ON_MOBILE,
+  },
+
   // ========== Content area (ADR-340) ==========
+  // 영역 사이 간격(gap) · margin 은 두지 않는다 (사용자 결정 2026-12-12).
   "content-single": {
     id: "content-single",
     name: "Single",
@@ -304,21 +388,14 @@ export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
     },
   },
 
-  "content-horizontal": {
-    id: "content-horizontal",
-    name: "Horizontal",
-    description: "Top card + content card",
+  "content-index": {
+    id: "content-index",
+    name: "Index",
+    description: "Search · filter bar + table",
     category: "content",
     scope: "content",
     slots: [
-      {
-        name: "header",
-        element: "section",
-        required: false,
-        description: "Top card",
-        ariaLabel: "Summary",
-        defaultStyle: CONTENT_CARD,
-      },
+      contentSection("header", "Toolbar", CONTENT_CARD),
       {
         name: "main",
         required: true,
@@ -334,10 +411,57 @@ export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
     },
   },
 
-  "content-vertical": {
-    id: "content-vertical",
-    name: "Vertical",
-    description: "Content card + side card",
+  "content-dashboard": {
+    id: "content-dashboard",
+    name: "Dashboard",
+    description: "Four stats + chart (2/3) · side (1/3) + table",
+    category: "content",
+    scope: "content",
+    slots: [
+      {
+        name: "main",
+        required: true,
+        description: "Content",
+        ariaLabel: "Content",
+        defaultStyle: gridCard("main", [1, 4], [1, 2]),
+      },
+      ...(
+        [
+          ["stat-2", "s2", [4, 7], [1, 2]],
+          ["stat-3", "s3", [7, 10], [1, 2]],
+          ["stat-4", "s4", [10, 13], [1, 2]],
+        ] as const
+      ).map(([name, area, column, row], index) =>
+        contentSection(name, `Stat ${index + 2}`, gridCard(area, column, row)),
+      ),
+      contentSection("chart", "Chart", gridCard("chart", [1, 9], [2, 3])),
+      contentSection("aside", "Side", gridCard("aside", [9, 13], [2, 3])),
+      contentSection(
+        "table",
+        "Table",
+        gridCard("table", [1, 13], [3, 4], {
+          flex: "1",
+        }),
+      ),
+    ],
+    containerStyle: {
+      display: "grid",
+      gridTemplateAreas: `
+        "main main main s2 s2 s2 s3 s3 s3 s4 s4 s4"
+        "chart chart chart chart chart chart chart chart aside aside aside aside"
+        "table table table table table table table table table table table table"
+      `,
+      gridTemplateColumns: "1fr 1fr 1fr 1fr 1fr 1fr 1fr 1fr 1fr 1fr 1fr 1fr",
+      gridTemplateRows: "auto auto 1fr",
+      ...CONTENT_CONTAINER,
+    },
+    responsiveContainerStyle: STACK_ON_MOBILE,
+  },
+
+  "content-supporting": {
+    id: "content-supporting",
+    name: "Supporting pane",
+    description: "Content (2/3) + supporting card (1/3)",
     category: "content",
     scope: "content",
     slots: [
@@ -351,11 +475,11 @@ export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
       {
         name: "aside",
         required: false,
-        description: "Side card",
+        description: "Supporting card",
         ariaLabel: "Details",
         defaultStyle: {
           ...CONTENT_CARD,
-          width: CONTENT_ASIDE_WIDTH,
+          width: "33%",
           flexShrink: 0,
         },
         responsiveStyle: { mobile: { width: "100%" } },
@@ -369,10 +493,125 @@ export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
     responsiveContainerStyle: { mobile: { flexDirection: "column" } },
   },
 
-  "content-grid": {
-    id: "content-grid",
-    name: "Grid",
-    description: "Six-column cards (2 + 4 / 3 + 3 / 6)",
+  "content-list-detail": {
+    id: "content-list-detail",
+    name: "List-detail",
+    description: "Narrow list + detail",
+    category: "content",
+    scope: "content",
+    slots: [
+      contentSection(
+        "list",
+        "List",
+        {
+          ...CONTENT_CARD,
+          width: CONTENT_LIST_WIDTH,
+          flexShrink: 0,
+          minHeight: LIST_SLOT_MIN_HEIGHT,
+        },
+        { required: true, responsiveStyle: { mobile: { width: "100%" } } },
+      ),
+      {
+        name: "main",
+        required: true,
+        description: "Detail",
+        ariaLabel: "Detail",
+        defaultStyle: { ...CONTENT_CARD, flex: "1", minWidth: 0 },
+      },
+    ],
+    containerStyle: {
+      display: "flex",
+      flexDirection: "row",
+      ...CONTENT_CONTAINER,
+    },
+    responsiveContainerStyle: { mobile: { flexDirection: "column" } },
+  },
+
+  "content-feed": {
+    id: "content-feed",
+    name: "Feed",
+    description: "Cards that wrap to the width (4 → 2 → 1)",
+    category: "content",
+    scope: "content",
+    slots: [
+      {
+        name: "main",
+        required: true,
+        description: "Card grid",
+        ariaLabel: "Content",
+        defaultStyle: {
+          display: "grid",
+          gridTemplateColumns: "1fr 1fr 1fr 1fr",
+          flex: "1",
+          minHeight: LIST_SLOT_MIN_HEIGHT,
+        },
+        responsiveStyle: {
+          tablet: { gridTemplateColumns: "1fr 1fr" },
+          mobile: { gridTemplateColumns: "1fr" },
+        },
+      },
+    ],
+    containerStyle: {
+      display: "flex",
+      flexDirection: "column",
+      ...CONTENT_CONTAINER,
+    },
+  },
+
+  "content-settings": {
+    id: "content-settings",
+    name: "Settings",
+    description: "Item description column + input card, three rows",
+    category: "content",
+    scope: "content",
+    slots: [
+      contentSection(
+        "label-1",
+        "Label 1",
+        gridCard("l1", [1, 2], [1, 2], LABEL_CELL),
+      ),
+      {
+        name: "main",
+        required: true,
+        description: "Content",
+        ariaLabel: "Content",
+        defaultStyle: gridCard("main", [2, 3], [1, 2]),
+      },
+      contentSection(
+        "label-2",
+        "Label 2",
+        gridCard("l2", [1, 2], [2, 3], LABEL_CELL),
+      ),
+      contentSection("input-2", "Input 2", gridCard("i2", [2, 3], [2, 3])),
+      contentSection(
+        "label-3",
+        "Label 3",
+        gridCard("l3", [1, 2], [3, 4], LABEL_CELL),
+      ),
+      contentSection(
+        "input-3",
+        "Input 3",
+        gridCard("i3", [2, 3], [3, 4], { flex: "1" }),
+      ),
+    ],
+    containerStyle: {
+      display: "grid",
+      gridTemplateAreas: `
+        "l1 main"
+        "l2 i2"
+        "l3 i3"
+      `,
+      gridTemplateColumns: `${CONTENT_LABEL_WIDTH} 1fr`,
+      gridTemplateRows: "auto auto 1fr",
+      ...CONTENT_CONTAINER,
+    },
+    responsiveContainerStyle: STACK_ON_MOBILE,
+  },
+
+  "content-centered": {
+    id: "content-centered",
+    name: "Centered",
+    description: "A narrow column in the middle",
     category: "content",
     scope: "content",
     slots: [
@@ -381,122 +620,21 @@ export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
         required: true,
         description: "Content",
         ariaLabel: "Content",
-        defaultStyle: gridCard("main", [1, 3], [1, 2]),
-      },
-      ...(
-        [
-          ["widget-1", [3, 7], [1, 2]],
-          ["widget-2", [1, 4], [2, 3]],
-          ["widget-3", [4, 7], [2, 3]],
-          ["widget-4", [1, 7], [3, 4]],
-        ] as const
-      ).map(([name, column, row], index) => ({
-        name,
-        element: "section",
-        required: false,
-        description: `Widget ${index + 1}`,
-        ariaLabel: `Widget ${index + 1}`,
-        // (Area names take no hyphen — the stored `grid-template-areas` is words.)
+        // (`display: block` — what tells Centered from Single in the applied mark; the card's flex is Single's.)
         defaultStyle: {
-          ...gridCard(`w${index + 1}`, column, row),
-          // (Stacked on a phone, the last card takes what is left.)
-          ...(index === 3 ? { flex: "1" } : {}),
+          ...CONTENT_CARD,
+          display: "block",
+          flex: "1",
+          alignSelf: "center",
+          width: CONTENT_NARROW_WIDTH,
+          maxWidth: "100%",
         },
-      })),
+      },
     ],
     containerStyle: {
-      display: "grid",
-      gridTemplateAreas: `
-        "main main w1 w1 w1 w1"
-        "w2 w2 w2 w3 w3 w3"
-        "w4 w4 w4 w4 w4 w4"
-      `,
-      gridTemplateColumns: "1fr 1fr 1fr 1fr 1fr 1fr",
-      gridTemplateRows: "auto auto 1fr",
+      display: "flex",
+      flexDirection: "column",
       ...CONTENT_CONTAINER,
-    },
-    responsiveContainerStyle: STACK_ON_MOBILE,
-  },
-
-  // ========== Basic ==========
-  // 폭에 무관하다 — fullscreen 은 슬롯이 1개라 방향과 상관없고, vertical-* 는 이미 세로다.
-  fullscreen: {
-    id: "fullscreen",
-    name: "Fullscreen",
-    description: "Single full-screen content",
-    category: "basic",
-    scope: "content",
-    slots: [
-      {
-        name: "main",
-        required: true,
-        description: "Full-screen content",
-        defaultStyle: FLEXIBLE_SLOT,
-      },
-    ],
-    containerStyle: {
-      display: "flex",
-      minHeight: "100vh",
-    },
-  },
-
-  "vertical-2": {
-    id: "vertical-2",
-    name: "2-Row",
-    description: "Header + Content",
-    category: "basic",
-    scope: "content",
-    slots: [
-      {
-        name: "header",
-        required: false,
-        description: "Top header band",
-        defaultStyle: BAND_SLOT,
-      },
-      {
-        name: "main",
-        required: true,
-        description: "Main content area",
-        defaultStyle: FLEXIBLE_SLOT,
-      },
-    ],
-    containerStyle: {
-      display: "flex",
-      flexDirection: "column",
-      minHeight: "100vh",
-    },
-  },
-
-  "vertical-3": {
-    id: "vertical-3",
-    name: "3-Row",
-    description: "Header + Content + Footer",
-    category: "basic",
-    scope: "content",
-    slots: [
-      {
-        name: "header",
-        required: false,
-        description: "Top header band",
-        defaultStyle: BAND_SLOT,
-      },
-      {
-        name: "main",
-        required: true,
-        description: "Main content area",
-        defaultStyle: FLEXIBLE_SLOT,
-      },
-      {
-        name: "footer",
-        required: false,
-        description: "Bottom footer band",
-        defaultStyle: BAND_SLOT,
-      },
-    ],
-    containerStyle: {
-      display: "flex",
-      flexDirection: "column",
-      minHeight: "100vh",
     },
   },
 
@@ -860,7 +998,6 @@ export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
 export const PRESET_CATEGORIES: Record<PresetCategory, PresetCategoryMeta> = {
   appframe: { label: "App frame", icon: "PanelsTopLeft" },
   content: { label: "Content area", icon: "LayoutPanelTop" },
-  basic: { label: "Basic", icon: "Layout" },
   navigation: { label: "Navigation", icon: "Columns2" },
   list: { label: "List", icon: "List" },
   feed: { label: "Feed", icon: "Rows3" },
@@ -875,13 +1012,15 @@ export const PRESET_ORDER: string[] = [
   "app-header",
   "app-shell",
   "app-shell-end",
+  "app-shell-sub",
   "content-single",
-  "content-horizontal",
-  "content-vertical",
-  "content-grid",
-  "fullscreen",
-  "vertical-2",
-  "vertical-3",
+  "content-index",
+  "content-dashboard",
+  "content-supporting",
+  "content-list-detail",
+  "content-feed",
+  "content-settings",
+  "content-centered",
   "sidebar-left",
   "sidebar-right",
   "list-detail",

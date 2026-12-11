@@ -7,6 +7,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [Layout preset 재구성] - 2026-12-12
+
+### Added
+
+- App frame 에 「App Shell + Sub nav」 — 아이콘 · 이름 rail, 부메뉴 카드, 본문 세 열. 부메뉴 카드의 SideNav 는 Pages 에 연결돼 있고 휴대폰 폭에서는 카드가 숨는다.
+- Content area 8종 — Single · Index · Dashboard · Supporting pane · List-detail · Feed · Settings · Centered.
+
+### Changed
+
+- Content area 프리셋 사이의 간격(gap)을 비웠다 (영역이 맞닿는다).
+
+### Removed
+
+- Basic 그룹 (Fullscreen · 2-Row · 3-Row) 과 Content area 의 Horizontal · Vertical · Grid.
+
 ## [차트 속성 패널 정리] - 2026-12-12
 
 ### Changed

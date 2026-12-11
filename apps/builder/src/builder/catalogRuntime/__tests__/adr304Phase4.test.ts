@@ -73,7 +73,7 @@ describe("ADR-304 Phase 4 — the flow", () => {
     const main = catalogLayoutSlots(workspace.runtime.graph, rootId).find(
       (slot) => slot.slotName === "main",
     )!.nodeId;
-    apply(main, "vertical-2");
+    apply(main, "content-index");
     expect(names(main)).toEqual(["header", "section"]);
     workspace.undo();
     expect(names(main)).toEqual([]);

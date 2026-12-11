@@ -109,14 +109,14 @@ describe("ADR-304 Phase 2 — container-level presets", () => {
   it("a content preset applies inside a slot; a second replace there works (was NOT_A_LAYOUT)", async () => {
     const { workspace, graph, rootId, apply, slotNamed } = await open();
     const main = slotNamed(rootId, "main");
-    expect(apply(main, "vertical-2")).toBeDefined();
+    expect(apply(main, "content-index")).toBeDefined();
     // The container is the layout's `main`: a `main` inside it would nest, so it is a `section`.
     expect(catalogLayoutSlots(graph, main).map((s) => s.slotName)).toEqual([
       "header",
       "section",
     ]);
     // The same container again — `ownerOf(main)` is a template node, the layout comes from layoutContainerOf.
-    expect(() => apply(main, "fullscreen")).not.toThrow();
+    expect(() => apply(main, "content-single")).not.toThrow();
     expect(catalogLayoutSlots(graph, main).map((s) => s.slotName)).toEqual([
       "section",
     ]);
@@ -135,7 +135,7 @@ describe("ADR-304 Phase 2 — container-level presets", () => {
     apply(rootId, "sidebar-right");
     const aside = slotNamed(rootId, "aside");
     expect(layoutHasOtherMain(graph, definition.id, aside)).toBe(true);
-    apply(aside, "fullscreen");
+    apply(aside, "content-single");
     const [inner] = catalogLayoutSlots(graph, aside);
     expect(inner!.slotName).toBe("section");
     expect(node(inner!.nodeId).props.elementType).toEqual({
@@ -147,25 +147,25 @@ describe("ADR-304 Phase 2 — container-level presets", () => {
       catalogAppliedPreset(catalogLayoutSlots(graph, aside), {
         otherMain: true,
       }),
-    ).toBe("fullscreen");
+    ).toBe("content-single");
   });
 
   it("R6: a layout's only main is the container itself — the inner preset's main is a section there; a div container keeps main", async () => {
     const { graph, definition, rootId, apply, slotNamed } = await open();
-    apply(rootId, "vertical-2");
+    apply(rootId, "content-index");
     // The container's own direct slots are not "another" main …
     const header = slotNamed(rootId, "header");
     expect(layoutHasOtherMain(graph, definition.id, header)).toBe(true);
     // … but a container that is the `main` slot itself is one: a main inside it would be nested.
     const main = slotNamed(rootId, "main");
     expect(layoutHasOtherMain(graph, definition.id, main)).toBe(true);
-    apply(main, "vertical-2");
+    apply(main, "content-index");
     expect(
       catalogLayoutSlots(graph, main).map((slot) => slot.slotName),
     ).toEqual(["header", "section"]);
     // With no main anywhere (a layout of div slots) the inner preset keeps its main.
     const { graph: g2, definition: d2, rootId: r2, apply: a2 } = await open();
-    a2(r2, "vertical-2");
+    a2(r2, "content-index");
     expect(layoutHasOtherMain(g2, d2.id, r2)).toBe(false);
   });
 
@@ -173,7 +173,7 @@ describe("ADR-304 Phase 2 — container-level presets", () => {
     const { workspace, graph, project, definition, rootId, apply, slotNamed } =
       await open();
     const main = slotNamed(rootId, "main");
-    apply(main, "vertical-2");
+    apply(main, "content-index");
     const inner = slotNamed(main, "section");
     expect(layoutContentSlotPath(graph, definition.id)!.at(-1)).toBe(inner);
     const [pageId] = project.pageIds;
@@ -191,7 +191,7 @@ describe("ADR-304 Phase 2 — container-level presets", () => {
     const { workspace, graph, project, definition, rootId, apply, slotNamed } =
       await open();
     const main = slotNamed(rootId, "main");
-    apply(main, "vertical-2");
+    apply(main, "content-index");
     const [pageId] = project.pageIds;
     const page = () =>
       graph.getEntry(pageId!) as unknown as { children: NodeId[] };

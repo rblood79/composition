@@ -22,16 +22,18 @@ describe("LayoutPresetGrid", () => {
             childCount: 0,
           },
         ]}
-        currentPresetKey="vertical-2"
+        currentPresetKey="content-index"
         applyPreset={applyPreset}
         isApplying={false}
       />,
     );
     fireEvent.click(
-      screen.getByText(LAYOUT_PRESETS["vertical-2"]!.name).closest("button")!,
+      screen
+        .getByText(LAYOUT_PRESETS["content-index"]!.name)
+        .closest("button")!,
     );
     expect(screen.getByRole("alertdialog")).toBeTruthy();
     fireEvent.click(screen.getByText("propertiesPanel.slotReplace"));
-    expect(applyPreset).toHaveBeenCalledWith("vertical-2", "replace");
+    expect(applyPreset).toHaveBeenCalledWith("content-index", "replace");
   });
 });

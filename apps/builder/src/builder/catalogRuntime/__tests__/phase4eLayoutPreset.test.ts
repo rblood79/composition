@@ -149,7 +149,7 @@ describe("ADR-248 Phase 4e-6-37 Layout Preset", () => {
   it("switching presets clears the keys the previous one owned; merge adds new slot names only", async () => {
     const { rootId, node, apply, slots } = await open();
     apply("holy-grail");
-    apply("vertical-2");
+    apply("content-index");
     const body = node(rootId);
     expect(body.layout?.display).toEqual(set("flex"));
     expect(body.layout?.flexDirection).toEqual(set("column"));
@@ -170,7 +170,7 @@ describe("ADR-248 Phase 4e-6-37 Layout Preset", () => {
       "footer",
     ]);
     // Nothing new to add: no step.
-    expect(apply("vertical-2", "merge")).toBeUndefined();
+    expect(apply("content-index", "merge")).toBeUndefined();
   });
 
   it("each slot is named after the HTML element it is", async () => {
@@ -444,7 +444,7 @@ describe("ADR-248 Phase 4e-6-37 Layout Preset", () => {
     const kept = put("header", "in-header");
     const moved = put("aside", "in-aside");
     const main = put("main", "in-main");
-    apply("vertical-2");
+    apply("content-index");
     expect(graph.getEntry(kept)).toBeDefined();
     expect(graph.getEntry(moved)).toBeDefined();
     expect(graph.getEntry(main)).toBeDefined();

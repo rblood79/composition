@@ -32,7 +32,7 @@ const check = (id, ok, detail) => {
 };
 
 try {
-  const preset = "content-vertical";
+  const preset = "content-supporting";
   const page = await context.newPage();
   page.on(
     "console",

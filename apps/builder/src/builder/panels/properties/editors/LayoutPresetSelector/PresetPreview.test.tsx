@@ -52,7 +52,7 @@ async function readPreviewRule(): Promise<string> {
 
 describe("모든 도형이 면 — 선은 남기지 않는다", () => {
   it("어떤 도형에도 stroke 를 두지 않는다", () => {
-    for (const key of ["vertical-3", "feed", "holy-grail", "list-detail"]) {
+    for (const key of ["content-index", "feed", "holy-grail", "list-detail"]) {
       const { rects } = renderPreset(key);
       for (const rect of rects) {
         expect(rect.getAttribute("stroke"), key).toBeNull();
@@ -92,14 +92,13 @@ describe("모든 도형이 면 — 선은 남기지 않는다", () => {
 
 describe("required 강조는 면 색이 담당한다", () => {
   it("required 슬롯만 --bg-emphasis (나머지 --bg-muted)", () => {
-    const { areas, rects } = renderPreset("vertical-3");
+    const { areas, rects } = renderPreset("content-index");
 
-    // header(false) / content(true) / footer(false) — 파생 순서 그대로
-    expect(areas.map((area) => area.required)).toEqual([false, true, false]);
+    // header(false) / main(true) — 파생 순서 그대로
+    expect(areas.map((area) => area.required)).toEqual([false, true]);
     expect(rects.map((rect) => rect.getAttribute("fill"))).toEqual([
       "var(--bg-muted)",
       "var(--bg-emphasis)",
-      "var(--bg-muted)",
     ]);
   });
 
@@ -125,7 +124,7 @@ describe("required 강조는 면 색이 담당한다", () => {
 
   it("강조는 표면 대비가 커지는 방향 — --accent-subtle 재도입 금지", () => {
     // `--accent-subtle` 은 builder 에서 회색 wash 라 `--bg-muted` 보다 밝다 → 강조가 뒤집힌다
-    for (const key of ["vertical-3", "feed", "holy-grail", "dashboard"]) {
+    for (const key of ["content-index", "feed", "holy-grail", "dashboard"]) {
       const { rects } = renderPreset(key);
       for (const rect of rects) {
         expect(rect.getAttribute("fill"), key).not.toBe("var(--accent-subtle)");
@@ -136,7 +135,7 @@ describe("required 강조는 면 색이 담당한다", () => {
 
 describe("이름표 대신 title", () => {
   it("SVG 텍스트 요소가 없다", () => {
-    for (const key of ["fullscreen", "feed", "holy-grail"]) {
+    for (const key of ["content-single", "feed", "holy-grail"]) {
       const { svg } = renderPreset(key);
       expect(svg.querySelectorAll("text"), key).toHaveLength(0);
     }
@@ -148,11 +147,9 @@ describe("이름표 대신 title", () => {
   });
 
   it("role=img — 카드 접근 이름에 슬롯 구성이 실린다", () => {
-    const { svg } = renderPreset("vertical-3");
+    const { svg } = renderPreset("content-index");
     expect(svg.getAttribute("role")).toBe("img");
-    expect(svg.querySelector("title")?.textContent).toBe(
-      "header · main · footer",
-    );
+    expect(svg.querySelector("title")?.textContent).toBe("header · main");
   });
 });
 
@@ -165,7 +162,7 @@ describe("px 좌표계 + 블록 분리", () => {
 
   it("모든 사각형이 inset 만큼 물러나 뷰포트 안에 들어간다", () => {
     for (const key of [
-      "vertical-3",
+      "content-index",
       "feed",
       "holy-grail",
       "dashboard-widgets",

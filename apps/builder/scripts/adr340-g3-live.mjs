@@ -36,9 +36,13 @@ const WIDTHS = [
 try {
   for (const preset of [
     "content-single",
-    "content-horizontal",
-    "content-vertical",
-    "content-grid",
+    "content-index",
+    "content-dashboard",
+    "content-supporting",
+    "content-list-detail",
+    "content-feed",
+    "content-settings",
+    "content-centered",
   ]) {
     const page = await context.newPage();
     page.on("pageerror", (e) => errors.push("builder: " + e.message));
@@ -173,7 +177,12 @@ try {
       });
       check(
         `${preset} ${bp} one main, cards radius 16`,
-        top.mains === 1 && cards.every((k) => top.radius[k] === "16px"),
+        top.mains === 1 &&
+          // (Feed's one slot is the grid the author's cards sit in — no surface of its own.)
+          cards.every(
+            (k) =>
+              top.radius[k] === (preset === "content-feed" ? "0px" : "16px"),
+          ),
         [top.mains, top.radius],
       );
       const b = (k) => top.boxes[k];
@@ -187,38 +196,59 @@ try {
           near(b("card0")[2], main[2]),
           [main, b("card0")],
         );
-      if (preset === "content-horizontal")
+      // (No gap · no margin: neighbouring areas touch.)
+      const touchesBelow = (upper, lower) =>
+        near(b(lower)[1], bottom(upper)) || b(lower)[1] >= bottom(upper);
+      if (preset === "content-index")
         check(
-          `${preset} ${bp} gap 16 between rows`,
-          near(b("card1")[1] - bottom("card0"), 16),
+          `${preset} ${bp} toolbar above content, touching`,
+          near(b("card1")[1], bottom("card0")) && near(b("card1")[2], main[2]),
           top.boxes,
         );
-      if (preset === "content-vertical")
+      if (preset === "content-supporting")
         check(
-          `${preset} ${bp} side 240 · gap 16 (phone: stacked)`,
+          `${preset} ${bp} 2/3 + 1/3 touching (phone: stacked)`,
           bp === "mobile"
-            ? near(b("card1")[1] - bottom("card0"), 16) &&
+            ? near(b("card1")[1], bottom("card0")) &&
                 near(b("card1")[2], main[2])
-            : near(b("card1")[2], 240) &&
-                near(b("card1")[0] - right("card0"), 16),
+            : near(b("card1")[0], right("card0")) &&
+                near(b("card1")[2], Math.round(main[2] * 0.33)),
           top.boxes,
         );
-      if (preset === "content-grid") {
-        const cell = (main[2] - 5 * 16) / 6;
-        const span = (n) => n * cell + (n - 1) * 16;
-        const ok =
+      if (preset === "content-list-detail")
+        check(
+          `${preset} ${bp} list 280 + detail (phone: stacked)`,
           bp === "mobile"
-            ? cards.every((k) => near(b(k)[2], main[2])) &&
-              cards
-                .slice(1)
-                .every((k, i) => near(b(k)[1] - bottom(cards[i]), 16))
-            : [span(2), span(4), span(3), span(3), span(6)].every((w, i) =>
-                near(b(`card${i}`)[2], w),
-              ) &&
-              near(b("card1")[0] - right("card0"), 16) &&
-              near(b("card2")[1] - bottom("card0"), 16);
-        check(`${preset} ${bp} 2+4 / 3+3 / 6 · gap 16`, ok, top.boxes);
-      }
+            ? near(b("card0")[2], main[2]) &&
+                near(b("card1")[1], bottom("card0"))
+            : near(b("card0")[2], 280) && near(b("card1")[0], right("card0")),
+          top.boxes,
+        );
+      if (preset === "content-settings")
+        check(
+          `${preset} ${bp} label 220 + input (phone: stacked)`,
+          bp === "mobile"
+            ? near(b("card0")[2], main[2])
+            : near(b("card0")[2], 220) && near(b("card1")[0], right("card0")),
+          top.boxes,
+        );
+      if (preset === "content-centered")
+        check(
+          `${preset} ${bp} a 360 column in the middle`,
+          near(b("card0")[2], Math.min(360, main[2])) &&
+            near(b("card0")[0] - main[0], main[0] + main[2] - right("card0")),
+          top.boxes,
+        );
+      if (preset === "content-dashboard" && bp !== "mobile")
+        check(
+          `${preset} ${bp} four stats in a row, chart 2/3 + side 1/3`,
+          [1, 2, 3].every((i) => near(b(`card${i}`)[1], b("card0")[1])) &&
+            near(b("card4")[2], Math.round((main[2] * 2) / 3)) &&
+            touchesBelow("card0", "card4"),
+          top.boxes,
+        );
+      if (preset === "content-feed")
+        check(`${preset} ${bp} one grid card`, cards.length === 1, top.boxes);
     }
     await win.close();
     await page.close();

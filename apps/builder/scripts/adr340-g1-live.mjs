@@ -230,13 +230,23 @@ try {
         [top.header, top.headerTag],
       );
       // (No gap around the card: it starts where the side ends — 200, collapsed 42 on a tablet.)
+      // (App Shell + Sub nav: the 220 card sits between the side and main; hidden on a phone.)
+      const sub = preset === "app-shell-sub" && bp !== "mobile" ? 220 : 0;
       const x =
-        bp === "mobile" || preset === "app-header"
+        (bp === "mobile" || preset === "app-header"
           ? 0
           : bp === "tablet"
             ? 42
-            : 200;
+            : 200) + sub;
       check(`${preset} ${bp} main x ${x}`, top.main?.[0] === x, top.main);
+      if (preset === "app-shell-sub")
+        check(
+          `${preset} ${bp} sub card ${sub ? "220 wide between side and main" : "hidden"}`,
+          sub
+            ? top.sub?.[2] === 220 && top.sub[0] === x - 220
+            : top.sub === null || top.sub === undefined,
+          top.sub,
+        );
       check(`${preset} ${bp} card radius 16`, top.card?.[0] === "16px", [
         top.card,
         top.frame,

@@ -136,7 +136,7 @@ describe("ADR-304 Phase 0 probes", () => {
     );
     const command = catalogLayoutPresetCommand(graph, {
       rootId,
-      presetKey: "fullscreen",
+      presetKey: "content-single",
       mode: "replace",
       newId: workspace.newId,
     });

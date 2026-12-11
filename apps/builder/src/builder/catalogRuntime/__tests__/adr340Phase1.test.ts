@@ -26,6 +26,7 @@ import {
   APP_HEADER_NAVIGATION_ORIGIN_ID,
   APP_HEADER_SEARCH_ORIGIN_ID,
   LAYOUT_PRESETS,
+  PRESET_ORDER,
 } from "../../panels/properties/editors/LayoutPresetSelector/presetDefinitions";
 import { catalogStyleWritesOf } from "../styleFields";
 import { catalogPageCommands } from "../pageSettings";
@@ -395,7 +396,7 @@ describe("ADR-340 Phase 1 — App frame presets", () => {
       kind: "set",
       value: { kind: "token", tokenId: "lib:token:color_layer-1" },
     });
-    apply("vertical-2");
+    apply("holy-grail");
     expect(node(rootId).visual.backgroundColor).toBeUndefined();
     expect(node(rootId).visual.overflow).toBeUndefined();
   });
@@ -409,7 +410,7 @@ describe("ADR-340 Phase 1 — App frame presets", () => {
         ...catalogStyleWritesOf({ backgroundColor: "#ff0000" }),
       } as Parameters<typeof setFields>[0]),
     );
-    apply("vertical-2");
+    apply("holy-grail");
     expect(node(rootId).visual.backgroundColor).toEqual({
       kind: "set",
       value: "#ff0000",
@@ -424,8 +425,52 @@ describe("ADR-340 Phase 1 — App frame presets", () => {
         ...catalogStyleWritesOf({ gap: 16 }),
       } as Parameters<typeof setFields>[0]),
     );
-    apply("vertical-2");
+    apply("content-index");
     expect(node(rootId).visual.gap).toEqual({ kind: "set", value: 16 });
+  });
+
+  it("no content preset writes a gap, and Basic is gone", () => {
+    const content = Object.values(LAYOUT_PRESETS).filter(
+      (preset) => preset.category === "content",
+    );
+    expect(content.map((preset) => preset.id)).toEqual([
+      "content-single",
+      "content-index",
+      "content-dashboard",
+      "content-supporting",
+      "content-list-detail",
+      "content-feed",
+      "content-settings",
+      "content-centered",
+    ]);
+    for (const preset of content) {
+      expect(preset.containerStyle).not.toHaveProperty("gap");
+      for (const slot of preset.slots)
+        expect(slot.defaultStyle ?? {}).not.toHaveProperty("gap");
+    }
+    expect(
+      PRESET_ORDER.some((key) => /^(fullscreen|vertical-)/.test(key)),
+    ).toBe(false);
+  });
+
+  it("app-shell-sub: rail · sub card · main in three columns, the card hidden on a phone", async () => {
+    const { apply, slots, node } = await open();
+    apply("app-shell-sub");
+    expect(slots().map((slot) => slot.slotName)).toEqual([
+      "header",
+      "nav",
+      "sub",
+      "main",
+    ]);
+    const preset = LAYOUT_PRESETS["app-shell-sub"]!;
+    expect(preset.containerStyle?.gridTemplateColumns).toBe("auto auto 1fr");
+    expect(
+      preset.slots.find((slot) => slot.name === "sub")!.responsiveStyle?.mobile,
+    ).toEqual({ display: "none" });
+    // (The card's SideNav comes connected to Pages like the rail's.)
+    const sub = node(slots()[2]!.nodeId);
+    const side = node(sub.children[0]!);
+    expect(side.binding?.collectionId).toBe("data:collection:pages");
   });
 
   it("the main card is base with radius 16, and no layout preset writes a margin", () => {
@@ -473,9 +518,13 @@ describe("ADR-340 Phase 3 — Content area presets", () => {
     const { applyIn, inner, elements } = await inMain();
     for (const key of [
       "content-single",
-      "content-horizontal",
-      "content-vertical",
-      "content-grid",
+      "content-index",
+      "content-dashboard",
+      "content-supporting",
+      "content-list-detail",
+      "content-feed",
+      "content-settings",
+      "content-centered",
     ]) {
       applyIn(key);
       expect(applied(inner()), key).toBe(key);
@@ -484,7 +533,7 @@ describe("ADR-340 Phase 3 — Content area presets", () => {
         expect(label, `${key} ${name}`).toBeTruthy();
       }
     }
-    applyIn("content-horizontal");
+    applyIn("content-index");
     expect(elements().map(([name, element]) => [name, element])).toEqual([
       ["header", "section"],
       ["section", "section"],
@@ -493,10 +542,14 @@ describe("ADR-340 Phase 3 — Content area presets", () => {
 
   it("another preset takes back the card values the category wrote, not the author's", async () => {
     const { workspace, applyIn, main, node } = await inMain();
-    applyIn("content-grid");
-    expect(node(main).visual.gap).toEqual({ kind: "set", value: 16 });
-    applyIn("vertical-2");
+    applyIn("content-settings");
+    expect(node(main).visual.backgroundColor).toEqual({
+      kind: "set",
+      value: "transparent",
+    });
+    // (No content preset writes a gap — the areas touch.)
     expect(node(main).visual.gap).toBeUndefined();
+    applyIn("sidebar-right");
     expect(node(main).visual.radius).toBeUndefined();
     expect(node(main).visual.backgroundColor).toBeUndefined();
     applyIn("content-single");
@@ -506,7 +559,7 @@ describe("ADR-340 Phase 3 — Content area presets", () => {
         ...catalogStyleWritesOf({ gap: 24 }),
       } as Parameters<typeof setFields>[0]),
     );
-    applyIn("vertical-2");
+    applyIn("content-index");
     expect(node(main).visual.gap).toEqual({ kind: "set", value: 24 });
   });
 });

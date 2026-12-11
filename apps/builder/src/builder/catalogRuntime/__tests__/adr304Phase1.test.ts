@@ -111,10 +111,10 @@ describe("ADR-304 Phase 1 — preset model", () => {
     expect(slots()[1]!.definitionId).toBe(SIDE_NAV_PANEL_END_DEFINITION_ID);
   });
 
-  it("a header + content layout of Frames is vertical-2, not app-header", async () => {
+  it("a header + content layout of Frames is content-index, not app-header", async () => {
     const { apply, slots } = await open();
-    apply("vertical-2");
-    expect(catalogAppliedPreset(slots())).toBe("vertical-2");
+    apply("content-index");
+    expect(catalogAppliedPreset(slots())).toBe("content-index");
   });
 
   it("the app-shell grid is auto 1fr — no fixed side column", () => {
@@ -126,29 +126,31 @@ describe("ADR-304 Phase 1 — preset model", () => {
     expect(nav.responsiveStyle?.mobile).toEqual({ display: "none" });
   });
 
-  it("scope: the content-area presets are the five of decision 4 and the four of ADR-340, the rest are frame", () => {
+  it("scope: the content-area presets are the eight of ADR-340 plus two navigation ones, the rest are frame", () => {
     const content = Object.values(LAYOUT_PRESETS)
       .filter((preset) => preset.scope === "content")
       .map((preset) => preset.id)
       .sort();
     expect(content).toEqual(
       [
-        "content-grid",
-        "content-horizontal",
+        "content-centered",
+        "content-dashboard",
+        "content-feed",
+        "content-index",
+        "content-list-detail",
+        "content-settings",
         "content-single",
-        "content-vertical",
+        "content-supporting",
         "dashboard-widgets",
-        "fullscreen",
         "sidebar-right",
-        "vertical-2",
-        "vertical-3",
       ].sort(),
     );
     // The App frame presets lead the order.
-    expect(PRESET_ORDER.slice(0, 3)).toEqual([
+    expect(PRESET_ORDER.slice(0, 4)).toEqual([
       "app-header",
       "app-shell",
       "app-shell-end",
+      "app-shell-sub",
     ]);
   });
 
@@ -173,7 +175,7 @@ describe("ADR-304 Phase 1 — preset model", () => {
     expect(before).toBeDefined();
     const command = catalogLayoutPresetCommand(graph, {
       rootId: aside!.nodeId,
-      presetKey: "vertical-2",
+      presetKey: "content-index",
       mode: "merge",
       newId: workspace.newId,
     });
