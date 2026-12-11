@@ -1,8 +1,10 @@
+import "./PropertyNumberInput.css";
 import { Hash } from "lucide-react";
 import React, { useState, useRef, useEffect, memo } from "react";
 import { NumberField } from "react-aria-components/NumberField";
 import { Input } from "react-aria-components/Input";
 import { Group } from "react-aria-components/Group";
+import { Text } from "react-aria-components/Text";
 import { PropertyFieldset } from "./PropertyFieldset";
 import { usePropertySelection } from "./propertySelection";
 import {
@@ -25,6 +27,10 @@ interface PropertyNumberInputProps {
   step?: number;
   placeholder?: string;
   className?: string;
+  /** 칸 끝의 단위 표시 (「°」 · 「%」 · 「자」) — CSS 단위가 아닌 수. */
+  suffix?: string;
+  /** 값 · 데이터에 반응하는 상태 문구 (「적용되지 않음」) — 정적 설명에는 쓰지 않는다. */
+  description?: string;
   /** true 시 빈 입력을 undefined로 처리. 기본값: true */
   allowEmpty?: boolean;
 }
@@ -41,6 +47,8 @@ export const PropertyNumberInput = memo(
     placeholder,
     className,
     allowEmpty = true,
+    suffix,
+    description,
   }: PropertyNumberInputProps) {
     const i18n = useOptionalI18n();
     const displayLabel =
@@ -142,7 +150,17 @@ export const PropertyNumberInput = memo(
                 }
               }}
             />
+            {suffix ? (
+              <span className="property-number-suffix" aria-hidden="true">
+                {suffix}
+              </span>
+            ) : null}
           </Group>
+          {description ? (
+            <Text slot="description" className="property-number-description">
+              {description}
+            </Text>
+          ) : null}
         </NumberField>
       </PropertyFieldset>
     );
@@ -153,5 +171,8 @@ export const PropertyNumberInput = memo(
     prevProps.label === nextProps.label &&
     prevProps.min === nextProps.min &&
     prevProps.max === nextProps.max &&
-    prevProps.step === nextProps.step,
+    prevProps.step === nextProps.step &&
+    prevProps.suffix === nextProps.suffix &&
+    prevProps.description === nextProps.description &&
+    prevProps.placeholder === nextProps.placeholder,
 );

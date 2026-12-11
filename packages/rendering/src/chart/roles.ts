@@ -898,6 +898,41 @@ export function validateChartRoles(
 }
 
 /**
+ * 지금 지정 · 데이터 그대로 `type` 으로 바꿔도 그려지는가 — 패널의 차트 종류 목록이 이 판정으로 두 묶음을
+ * 만든다. 그 종류의 필수 역할이 (지정 값 또는 기본 열 이름으로) 데이터의 맞는 형 열을 읽어야 한다. 표본을 읽는
+ * 분포 종류는 지금도 표본을 읽는 차트에서만 (합친 값을 표본으로 읽으면 뜻이 달라진다).
+ */
+export function chartTypeFitsData(
+  props: ChartProps,
+  rows: readonly ChartRow[],
+  type: ChartType,
+): boolean {
+  if (chartKeepsStrandedColumns(type, props.dataMode)) return false;
+  const next = { ...props, chartType: type };
+  const form = chartActiveForm(next);
+  if (form.rows === "sample" && chartActiveForm(props).rows !== "sample")
+    return false;
+  const resolved = resolveChartRoleDefaults(next, rows);
+  if (validateChartRoles(resolved, rows).length > 0) return false;
+  const columns = new Map(
+    chartColumnsOfRows(rows).map((column) => [column.key, column]),
+  );
+  const record = resolved as unknown as Record<string, unknown>;
+  return form.roles.every((roleUse) => {
+    if (!roleUse.required) return true;
+    const value = record[roleUse.role];
+    const refs = Array.isArray(value) ? value : [value];
+    const accepts = chartRoleAccepts(resolved, roleUse);
+    // 목록 역할 (경로 · 값 열) 은 하나라도 읽으면 그린다.
+    return refs.some((ref) => {
+      const key = fieldKey(ref);
+      const column = key === null ? undefined : columns.get(key);
+      return column !== undefined && fits(column, accepts);
+    });
+  });
+}
+
+/**
  * Chart 가 가리키는 필드 참조 전부 — 역할 prop (`CHART_ROLE_KEYS`) + 레이어의 `value` · `valueLow` (Decision 17).
  * 필드 사용처 집계 (`fieldUsage.ts`) 가 읽는다 — 원천 맞추기 (`reconcileChartRoles`) 는 슬롯을 고쳐 써야 해 자기 루프로 같은 칸을 읽는다. 빈 글자 (해제 · 재지정 대기) 는 뺀다. 레이어 모듈
  * (`layers.ts` — 검증 · 묶음 표) 을 첫 화면에 끌어오지 않으려고 여기 둔다 (ADR-328 HC4).

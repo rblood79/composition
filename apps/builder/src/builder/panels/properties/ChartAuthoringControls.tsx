@@ -1,5 +1,6 @@
 import "./ChartAuthoringControls.css";
-import { memo } from "react";
+import { memo, useMemo } from "react";
+import { Check, LayoutTemplate } from "lucide-react";
 import {
   CHART_TYPE_DESCRIPTORS,
   getChartDescriptor,
@@ -8,11 +9,19 @@ import {
   chartForms,
   chartKeepsStrandedColumns,
   chartTypeHasForm,
+  chartActiveForm,
+  chartRoleDef,
+  chartTypeFitsData,
 } from "@composition/rendering";
-import type { ChartDataMode } from "@composition/rendering";
+import type {
+  ChartDataMode,
+  ChartProps,
+  ChartRow,
+} from "@composition/rendering";
 import type { ResolvedField } from "@composition/shared";
 import { PropertySelect } from "../../components/property/PropertySelect";
-import { useI18n } from "@/i18n";
+import { semanticLabelKeys, translateKey, useI18n } from "@/i18n";
+import { PropertyRowMenu } from "../../components/property/PropertyRowMenu";
 
 /**
  * ADR-210 — columns 모드가 지원하지 않는 시리즈 종류 (breakdown §2.3 3). ADR-312 — 형태 표에서 (Pie · Radial).
@@ -55,14 +64,38 @@ export function chartTypeChangePatch(
     : { chartType };
 }
 
+/** 선택 표시가 없는 항목의 자리 (✓ 와 같은 폭). */
+const BlankIcon = ({ size }: { size?: number }) => (
+  <span style={{ width: size, height: size, display: "inline-block" }} />
+);
+
+/** 목록에 적는 그 종류의 필수 데이터 이름 (「Source · Target · Value」 의 조각). */
+function requiredRoleLabels(
+  chartType: ChartProps["chartType"],
+  dataMode: ChartProps["dataMode"],
+): string[] {
+  return chartActiveForm({ chartType, dataMode })
+    .roles.filter((use) => use.required)
+    .map((use) => use.label ?? chartRoleDef(use.role)?.label ?? use.role);
+}
+
 export const ChartAuthoringControls = memo(function ChartAuthoringControls({
   fields,
+  data,
   onPatch,
 }: {
   fields: ResolvedField[];
+  /** Canvas 가 그리는 입력 — 지금 데이터로 바꿀 수 있는 종류를 가른다. 행이 없으면 한 목록. */
+  data: { props: Record<string, unknown>; rows: readonly ChartRow[] };
   onPatch: (patch: Record<string, unknown>) => void;
 }) {
   const { t } = useI18n();
+  const translateLabel = (label: string) =>
+    translateKey(
+      t,
+      semanticLabelKeys[label] ?? `chartTerms.${label}`,
+      translateKey(t, `chartTerms.${label}`, label),
+    );
   const props = Object.fromEntries(
     fields.map((field) => [field.key, field.currentValue]),
   );
@@ -72,6 +105,44 @@ export const ChartAuthoringControls = memo(function ChartAuthoringControls({
   //   둔다 (조용히 group 으로 바꾸지 않는다). group 으로 전환한 뒤에는 고를 수 있다.
   const columnsMode = props.dataMode === "columns";
   const unsupportedTypes = columnsMode ? COLUMNS_UNSUPPORTED_TYPES : undefined;
+  const fitting = useMemo(() => {
+    if (data.rows.length === 0) return null;
+    const drawn = data.props as unknown as ChartProps;
+    return new Set<string>(
+      CHART_TYPE_DESCRIPTORS.map((item) => item.chartType).filter(
+        (type) =>
+          type === drawn.chartType || chartTypeFitsData(drawn, data.rows, type),
+      ),
+    );
+  }, [data.props, data.rows]);
+  const types = CHART_TYPE_DESCRIPTORS.map((item) => item.chartType);
+  const sections = fitting
+    ? [
+        {
+          label: t("chart.typesFitting"),
+          values: types.filter((type) => fitting.has(type)),
+        },
+        {
+          label: t("chart.typesOther"),
+          values: types.filter((type) => !fitting.has(type)),
+        },
+      ]
+    : undefined;
+  const descriptions = fitting
+    ? Object.fromEntries(
+        types
+          .filter((type) => !fitting.has(type))
+          .map((type) => [
+            type,
+            requiredRoleLabels(type, data.props.dataMode as never)
+              // 데이터 칸 이름은 패널의 칸과 같은 차트 용어로 (「Row」 = 「행」).
+              .map((label) =>
+                translateKey(t, `chartTerms.${label}`, translateLabel(label)),
+              )
+              .join(" · "),
+          ]),
+      )
+    : undefined;
   return (
     <>
       <div className="fieldset-row" data-wide="true">
@@ -81,8 +152,11 @@ export const ChartAuthoringControls = memo(function ChartAuthoringControls({
           // ADR-306 Phase 5 — 종류마다 한 항목 (donut · bubble 은 pie · scatter 의 기본값 행 — 팔레트 몫).
           options={CHART_TYPE_DESCRIPTORS.map((item) => ({
             value: item.chartType,
-            label: item.label,
+            label: translateLabel(item.label),
           }))}
+          translateOptions={false}
+          sections={sections}
+          descriptions={descriptions}
           disabledKeys={unsupportedTypes}
           onChange={(value) => {
             if (unsupportedTypes?.includes(value)) return;
@@ -97,28 +171,28 @@ export const ChartAuthoringControls = memo(function ChartAuthoringControls({
             ) : undefined
           }
         />
-      </div>
-      <div className="fieldset-row" data-wide="true">
-        <PropertySelect
-          label="Preset"
-          value={presetId}
-          options={[
-            ...(presetId === "custom"
-              ? [{ value: "custom", label: "Custom" }]
-              : []),
-            ...descriptor.presets.map((preset) => ({
-              value: preset.id,
-              label: preset.label,
-            })),
-          ]}
-          onChange={(value) => {
-            const preset = descriptor.presets.find(
-              (candidate) => candidate.id === value,
-            );
-            // (레이어 프리셋의 값 필드는 이 Chart 의 값 필드로 — ADR-328 Decision 15.)
-            if (preset) onPatch({ ...chartPresetPatch(preset, props) });
-          }}
-        />
+        {/* 프리셋은 종류에 딸린 값 묶음이라 종류 칸의 액션 (사용자 승인 2026-12-11) — 지금 프리셋에 ✓. */}
+        <div className="fieldset-actions actions-chart-preset">
+          <PropertyRowMenu
+            label={`${translateLabel("Preset")} · ${translateLabel(
+              descriptor.presets.find((item) => item.id === presetId)?.label ??
+                "Custom",
+            )}`}
+            icon={LayoutTemplate}
+            items={descriptor.presets.map((preset) => ({
+              id: preset.id,
+              label: translateLabel(preset.label),
+              icon: preset.id === presetId ? Check : BlankIcon,
+            }))}
+            onAction={(id) => {
+              const preset = descriptor.presets.find(
+                (candidate) => candidate.id === id,
+              );
+              // (레이어 프리셋의 값 필드는 이 Chart 의 값 필드로 — ADR-328 Decision 15.)
+              if (preset) onPatch({ ...chartPresetPatch(preset, props) });
+            }}
+          />
+        </div>
       </div>
     </>
   );

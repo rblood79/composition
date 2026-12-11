@@ -18,6 +18,11 @@ import { localizedStrings } from "./translations";
  * (`panels/datatable/presets/presetStrings.ts`) 에 있어 이 검사 밖이다.
  */
 const HOMONYMS = new Set([
+  // 차트 용어 (`chartTerms`): 캔들의 시가 ↔ 열기 · 구간 선택 (brush) ↔ 선택.
+  "Open",
+  // (캔들스틱의 종가 — 「닫기」 가 아니다.)
+  "Close",
+  "Select",
   "Navigation", // 팔레트 분류(탐색) ↔ nav 컴포넌트(내비게이션)
   "Transform", // DataTable 값 변환 ↔ CSS transform
   "Category", // 차트의 범주 축 ↔ 카테고리(속성 묶음)

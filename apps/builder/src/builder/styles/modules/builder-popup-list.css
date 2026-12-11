@@ -14,6 +14,12 @@
    * 행 기하 (28 · 선택 ✓ 자리) 는 PropertySelect 목록 그대로다.
    * ======================================== */
 
+  /* 화면보다 긴 목록은 목록이 스크롤한다 — 팝오버 높이만큼 잘린 ListBox 가 `overflow: visible` 이면 아래
+   * 항목에 닿을 수 없었다 (차트 종류 44, 2026-12-11 live). */
+  .builder-popup-list .react-aria-ListBox {
+    overflow-y: auto;
+  }
+
   .builder-popup-list .react-aria-ListBoxItem {
     position: relative;
     box-sizing: border-box;

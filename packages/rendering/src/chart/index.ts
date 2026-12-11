@@ -157,6 +157,7 @@ export {
   barRangeLine,
   chartBarBase,
   barRectPath,
+  type BarCorners,
   barValueLabel,
   buildBarMarks,
   CHART_GUIDE_BAR_OPACITY,

@@ -19,6 +19,8 @@ import { resolveComponentRule } from "@composition/shared";
 import type { ResolvedField } from "@composition/shared";
 import { PropertyInput } from "../../components/property/PropertyInput";
 import { PropertySelect } from "../../components/property/PropertySelect";
+import { useOwnedState } from "./useOwnedState";
+import { ChartExpandAction } from "./ChartExpandAction";
 import { useI18n } from "@/i18n";
 
 import { useLayoutValue } from "../styles/hooks/useLayoutValue";
@@ -82,6 +84,7 @@ export const ChartBudgetControls = memo(function ChartBudgetControls({
   onPatch: (patch: Record<string, unknown>) => void;
 }) {
   const { t } = useI18n();
+  const [more, setMore] = useOwnedState(elementId ?? "", false);
   const props = Object.fromEntries(
     fields.map((field) => [field.key, field.currentValue]),
   ) as Record<string, unknown>;
@@ -165,6 +168,15 @@ export const ChartBudgetControls = memo(function ChartBudgetControls({
     category: t("chart.axisCategory"),
     ordinal: t("chart.axisOrdinal"),
   };
+  // (현재 값은 기본값을 포함한다 — 바꾼 값만 펼침을 고정한다.)
+  const moreSet = fields.some(
+    (field) =>
+      field.isOverridden &&
+      ["budgetAggregate", "budgetAxis", "budgetOthersLabel"].includes(
+        field.key,
+      ),
+  );
+  const shown = more || moreSet;
   return (
     <>
       <div className="fieldset-row" data-wide="true">
@@ -215,8 +227,14 @@ export const ChartBudgetControls = memo(function ChartBudgetControls({
             ) : undefined
           }
         />
+        <ChartExpandAction
+          label={t("chart.budgetMore")}
+          open={more}
+          forced={moreSet}
+          onChange={setMore}
+        />
       </div>
-      {cartesian && (
+      {shown && cartesian && (
         <div className="fieldset-row" data-wide="true">
           <PropertySelect
             label={t("chart.budgetAggregate")}
@@ -233,7 +251,7 @@ export const ChartBudgetControls = memo(function ChartBudgetControls({
           />
         </div>
       )}
-      {cartesian && (
+      {shown && cartesian && (
         <div className="fieldset-row" data-wide="true">
           <PropertySelect
             label={t("chart.budgetAxis")}
@@ -250,7 +268,7 @@ export const ChartBudgetControls = memo(function ChartBudgetControls({
           />
         </div>
       )}
-      {othersApplies && (
+      {shown && othersApplies && (
         <div className="fieldset-row" data-wide="true">
           <PropertyInput
             label={t("chart.othersLabel")}

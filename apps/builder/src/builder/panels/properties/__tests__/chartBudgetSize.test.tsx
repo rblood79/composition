@@ -40,7 +40,9 @@ describe("useChartPropertyExtras — 예산 컨트롤의 size", () => {
         ),
       },
     );
-    const budget = result.current.sectionExtras?.interaction as ReactElement<{
+    const budget = result.current.sectionInserts?.find(
+      (insert) => insert.section === "chartData",
+    )?.node as ReactElement<{
       fields: Field[];
     }>;
     expect(budget.props.fields.some((f) => f.key === "chartType")).toBe(true);

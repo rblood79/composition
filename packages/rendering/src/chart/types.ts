@@ -661,6 +661,11 @@ export interface ChartProps {
   tileLabelAlign?: ChartTileLabelAlign;
   /** 막대 모서리 px (bar, 기본 0 — reaviz `Bar` `rx` · `ry`). */
   barRadius?: number;
+  /** 막대 모서리 네 방향 px — 있는 방향만 `barRadius` 를 이긴다 (상자의 물리 모서리). */
+  barRadiusTopLeft?: number;
+  barRadiusTopRight?: number;
+  barRadiusBottomRight?: number;
+  barRadiusBottomLeft?: number;
   /** 범주 사이 틈 = 칸의 % (bar, 기본 10 · 0 ~ 90 — reaviz `BarSeries` `padding`). */
   barPadding?: number;
   /** 묶음 안 막대 사이 틈 px (bar 나란히, 기본 0 · 0 ~ 40). */
@@ -1091,8 +1096,8 @@ export interface RectMark extends MarkSelection {
   fillPattern?: "stripes";
   /** 칠 둘레 번짐 (`ChartProps.glow` — `CHART_GLOW_SIGMA`). */
   glow?: boolean;
-  /** 모서리 반지름 px (막대 `barRadius` — Skia · DOM 둘 다 `barRectPath`). */
-  radius?: number;
+  /** 모서리 반지름 px (막대 `barRadius` · 네 방향 — Skia · DOM 둘 다 `barRectPath`). */
+  radius?: number | { tl?: number; tr?: number; br?: number; bl?: number };
   /**
    * 진입 animation 에서 왼쪽 끝부터 가로로 자란다 (bullet 값 막대 — reaviz `Bar`, 8차 2번). DOM 만 움직이고
    * (`data-chart-grow` — family 진입 fade 와 같은 시간), Canvas 는 다 자란 모양이다.

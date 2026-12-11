@@ -65,6 +65,20 @@ const INTENTIONAL_DIVERGENCE: ReadonlyArray<{
       "labelAlign · align 필드 값 (start/center/end) 의 글리프 — 정렬 액션이 아니다",
   },
   {
+    // 차트의 축 · 라벨 · 노드 자리 고르기 (사용자 승인 2026-12-11 시안) — 필드 값의 글리프다.
+    file: "builder/panels/properties/chartFieldEditors.tsx",
+    symbols: [
+      "AlignLeft",
+      "AlignCenter",
+      "AlignRight",
+      "AlignCenterHorizontal",
+      "AlignVerticalJustifyStart",
+      "AlignVerticalJustifyCenter",
+      "AlignVerticalJustifyEnd",
+    ],
+    reason: "차트 필드 값 (축 · 라벨 자리) 의 글리프 — 요소 정렬 액션이 아니다",
+  },
+  {
     file: "builder/panels/styles/sections/TypographySection.tsx",
     symbols: [
       "AlignLeft",

@@ -4,6 +4,7 @@ import {
   CHART_STRIPE_SPACING,
   CHART_STRIPE_WIDTH,
   barRectPath,
+  type BarCorners,
   chartGlow,
   chartGlowPad,
   chartInkCss,
@@ -244,7 +245,7 @@ export function GradientRect({
   fill: string;
   gradient: PathFillGradient;
   /** 모서리 반지름 (막대 `barRadius` — scene `RectMark.radius`, 같은 `barRectPath`). */
-  radius?: number;
+  radius?: BarCorners;
   className?: string;
   stroke?: string;
   strokeWidth?: number | string;

@@ -222,7 +222,7 @@ export function marimekkoScene(ctx: CategoryContext) {
         ...box,
         seriesIndex: colorOf(si),
         fillGradient: stackedBarGradient(box, "vertical", r2(ya)),
-        ...(style.radius > 0 ? { radius: style.radius } : {}),
+        ...(style.radius > 0 ? { radius: style.corners } : {}),
         ...style.effects,
       });
       if (rangeLines) {
@@ -246,13 +246,13 @@ export function marimekkoScene(ctx: CategoryContext) {
       targets.push({
         // 둥근 칸은 히트도 그린 모양 (waffle 과 같다 — 모서리 밖은 이웃 칸 · 바탕).
         ...(style.radius > 0
-          ? { path: barRectPath(box.x, box.y, box.w, box.h, style.radius) }
+          ? { path: barRectPath(box.x, box.y, box.w, box.h, style.corners) }
           : {}),
         ...(style.guide
           ? {
               guideBar: familyGuideBar(
                 { x: x0, y: top, w, h: bottom - top },
-                style.radius,
+                style.corners,
               ),
             }
           : {}),

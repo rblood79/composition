@@ -6,6 +6,7 @@ import {
 import {
   CHART_DEFAULT_SERIES_COUNT,
   CHART_LAYER_OPEN_BASES,
+  CHART_REFERENCE_LINE_TYPES_SUPPORTED,
   chartCategoryColorItems,
   chartForms,
   chartLegendToggleItems,
@@ -16,7 +17,11 @@ import {
   resolveChartPalette,
   type ChartProps,
   type ChartRow,
+  type ChartType,
+  CHART_REFERENCE_LINES_MAX,
+  CHART_ANNOTATIONS_MAX,
 } from "@composition/rendering";
+import { CHART_LAYERS_MAX } from "@composition/rendering/chart/layers";
 import {
   lazy,
   Suspense,
@@ -26,7 +31,7 @@ import {
   useRef,
   type ReactNode,
 } from "react";
-import { useI18n } from "../../../i18n";
+import { translateKey, useI18n } from "../../../i18n";
 import { useCollections } from "../../stores/data";
 import type { DataTable } from "../../../types/builder/data.types";
 import type { DataBindingValue } from "../../../../../../packages/shared/src/types/collection.types";
@@ -35,6 +40,11 @@ import {
   catalogBoundRows,
 } from "../../catalogRuntime/dataBinding";
 import { ChartAuthoringControls } from "./ChartAuthoringControls";
+import { chartPanelControls } from "./chartFieldEditors";
+import { ChartBarCornerFields } from "./ChartBarCorners";
+import { useOwnedState } from "./useOwnedState";
+import { ChartAddMenu, type ChartAddItem } from "./ChartAddMenu";
+import { CHART_PANEL_SECTION_SET, chartPanelGroupOf } from "./chartPanelLayout";
 import { ChartBudgetControls } from "./ChartBudgetControls";
 import { ChartCategoryColorControls } from "./ChartCategoryColorControls";
 import { ChartDataMappingControls } from "./ChartDataMappingControls";
@@ -44,7 +54,12 @@ import { buildChartSemanticFields } from "./chartFieldOptions";
 import { chartLayerValueOptions } from "./chartLayerValueOptions";
 import { evaluateVisibility } from "./generic/evaluateVisibility";
 import { SelectionKeysField } from "./generic/SelectionKeysField";
-import type { PanelField } from "./generic/GenericFieldRenderer";
+import type {
+  PanelField,
+  PanelSectionSet,
+  SectionHeaders,
+  SectionInsert,
+} from "./generic/GenericFieldRenderer";
 import { ChartNumberFormatControls } from "./ChartNumberFormatControls";
 import {
   chartColumnCandidates,
@@ -109,6 +124,9 @@ const CHART_HIGHLIGHT_TYPES: ReadonlySet<string> = new Set(
   chartTypesReading("highlight"),
 );
 // 강조 칸 — 첫 화면 밖 chunk (Builder initial 상한, ADR-201). 항목 계산도 그 chunk 가 부른다.
+const CHART_ANNOTATION_TYPES_READING: ReadonlySet<string> = new Set(
+  chartTypesReading("annotations"),
+);
 const ChartHighlightField = lazy(() => import("./ChartHighlightField"));
 const EMPTY_FIELDS: ResolvedField[] = [];
 const EMPTY_ROWS: readonly ChartRow[] = [];
@@ -161,6 +179,14 @@ export interface ChartPropertyExtras {
   sectionExtras?: Record<string, ReactNode>;
   /** Controls at a section's start, after its Data source (a Chart's mode · value fields · time axis). */
   sectionLeads?: Record<string, ReactNode>;
+  /** A Chart's own sections (7 groups). */
+  sectionSet?: readonly PanelSectionSet[];
+  /** Controls between a section's rows. */
+  sectionInserts?: readonly SectionInsert[];
+  /** A section header's actions · badge, by section key. */
+  sectionHeaders?: SectionHeaders;
+  /** A row's action cell, by one of its field keys. */
+  rowActions?: Readonly<Record<string, ReactNode>>;
 }
 
 /**
@@ -218,6 +244,17 @@ export function useChartPropertyExtras({
           )
         : baseFields,
     [baseFields, collections, isChart, sourceColumns, t],
+  );
+  // 패널의 자리는 7묶음 (`chartPanelLayout`) — 계약의 분류는 그대로 두고 화면 section 만 바꾼다.
+  const panelFields = useMemo(
+    () =>
+      isChart
+        ? semanticFields.map((field) => {
+            const group = chartPanelGroupOf(field.key);
+            return group ? { ...field, section: group } : field;
+          })
+        : semanticFields,
+    [isChart, semanticFields],
   );
   const chartValues = isChart
     ? Object.fromEntries(
@@ -279,6 +316,42 @@ export function useChartPropertyExtras({
     },
     [onPatch],
   );
+  const previewChartProp = useCallback(
+    (key: string, value: number | undefined) => {
+      // 슬라이더를 끄는 동안 — Canvas 만 다시 그린다 (Styles 끌기와 같은 `previewRecord`).
+      workspace?.root.previewRecord(
+        elementId,
+        value === undefined ? undefined : { props: { [key]: value } },
+      );
+    },
+    [workspace, elementId],
+  );
+  const [cornersOpen, setCornersOpen] = useOwnedState(elementId, false);
+  const controls = useMemo(
+    () =>
+      isChart
+        ? chartPanelControls({
+            cornersOpen,
+            onToggleCorners: setCornersOpen,
+            onPreview: previewChartProp,
+            fields: panelFields,
+            elementId,
+            onPatch: handleChartPatch,
+            term: (text) => translateKey(t, `chartTerms.${text}`, text),
+            t,
+          })
+        : null,
+    [
+      isChart,
+      panelFields,
+      elementId,
+      handleChartPatch,
+      t,
+      cornersOpen,
+      setCornersOpen,
+      previewChartProp,
+    ],
+  );
   const chartColumns = useMemo(
     () =>
       isChart
@@ -317,9 +390,10 @@ export function useChartPropertyExtras({
   );
   // 범주가 색을 가르는 Chart 는 시리즈 표 대신 범주별 색을 낸다. 범주는 Canvas 가 그리는 행에서 읽는다 — 연결의
   //   보기 (조건 · 묶기) 를 지난 행이라 원본 collection 행과 다를 수 있다 (`chartHighlightInput` 과 같은 이유).
-  const drawnRows = isChart
-    ? chartHighlightInput(workspace, elementId, chartValues, chartRows).rows
-    : EMPTY_ROWS;
+  const drawnInput = isChart
+    ? chartHighlightInput(workspace, elementId, chartValues, chartRows)
+    : { props: chartValues, rows: EMPTY_ROWS };
+  const drawnRows = drawnInput.rows;
   const categoryItems = useMemo(
     () =>
       isChart
@@ -434,134 +508,215 @@ export function useChartPropertyExtras({
         />
       </Suspense>
     ) : null;
-  const seriesExtras = (controls: ReactNode) =>
-    controls || layerControl ? (
+  if (!isChart) return { fields: panelFields, contentExtras };
+  // ADR-306 — family 종류 (gauge · bullet · dumbbell …) 는 시리즈 격자를 지나지 않는다: 시리즈 원천 ·
+  //   값 필드 · 범주 간격 · 표시 예산은 읽지 않으니 내지 않는다 (숫자 형식 · 시리즈 표만 공유). 기준선은 받는 family
+  //   (radial area · scatter — 4단계 D4c) 만. 값 필드 목록 (columns 모드) 을 읽는 family (stream · slope ·
+  //   skyline) 만 원천 모드 · 값 필드를 낸다.
+  // ADR-312 — 형태가 둘 이상이거나 값 열 목록을 읽는 종류 (parallel) 만 원천 모드 · 값 열 컨트롤, 범주가 날짜인
+  //   종류 (calendar · candlestick) 는 날짜 입력 형식 (Decision 9 — 시간 축과 같은 parser).
+  const chartType = chartValues.chartType as ChartType;
+  const family = isFamilyChartType(chartValues.chartType);
+  const showMapping =
+    !family ||
+    chartForms(chartValues.chartType).length > 1 ||
+    chartTypeAcceptsColumns(chartValues.chartType);
+  const showDateFormat = family && chartTypeReadsDates(chartValues.chartType);
+  // 「해당 없음」 판정 — 그리는 것이 없는 컨트롤은 넘기지 않는다.
+  const referenceControl = CHART_REFERENCE_LINE_TYPES_SUPPORTED.includes(
+    chartType,
+  ) ? (
+    <ChartReferenceLineControls
+      fields={chartControlFields}
+      onPatch={handleChartPatch}
+    />
+  ) : null;
+  const annotationControl =
+    !family && CHART_ANNOTATION_TYPES_READING.has(chartType) ? (
+      <ChartAnnotationControls
+        fields={chartControlFields}
+        onPatch={handleChartPatch}
+      />
+    ) : null;
+  const referenceLeads =
+    referenceControl || annotationControl || layerControl ? (
       <>
-        {controls}
+        {referenceControl}
+        {annotationControl}
         {layerControl}
       </>
     ) : undefined;
-  if (!isChart) return { fields: semanticFields, contentExtras };
-  // ADR-306 — family 종류 (gauge · bullet · dumbbell …) 는 시리즈 격자를 지나지 않는다: 시리즈 원천 ·
-  //   값 필드 · 범주 간격 · 표시 예산은 읽지 않으니 내지 않는다 (숫자 형식 · 시리즈 표만 공유). 기준선은 받는 family
-  //   (radial area · scatter — 4단계 D4c) 만 — 컨트롤이 `CHART_REFERENCE_LINE_TYPES_SUPPORTED` 로 스스로 거른다.
-  //   값 필드 목록 (columns 모드) 을 읽는 family (stream · slope · skyline) 만 원천 모드 · 값 필드를 낸다.
-  // ADR-312 — 형태가 둘 이상이거나 값 열 목록을 읽는 종류 (parallel) 만 원천 모드 · 값 열 컨트롤, 범주가 날짜인
-  //   종류 (calendar · candlestick) 는 날짜 입력 형식 (Decision 9 — 시간 축과 같은 parser).
-  const showMapping =
-    chartForms(chartValues.chartType).length > 1 ||
-    chartTypeAcceptsColumns(chartValues.chartType);
-  const showDateFormat = chartTypeReadsDates(chartValues.chartType);
-  if (isFamilyChartType(chartValues.chartType))
-    return {
-      fields: semanticFields,
-      contentExtras: (
-        <>
-          {contentExtras}
-          <ChartAuthoringControls fields={semanticFields} onPatch={onPatch} />
-          <ChartReferenceLineControls
-            fields={chartControlFields}
-            onPatch={handleChartPatch}
-          />
-        </>
-      ),
-      ...(showMapping || showDateFormat
-        ? {
-            sectionLeads: {
-              collection: (
-                <>
-                  {showMapping && (
-                    <ChartDataMappingControls
-                      elementId={elementId}
-                      fields={chartControlFields}
-                      columns={chartColumns}
-                      onPatch={handleChartPatch}
-                    />
-                  )}
-                  {showDateFormat && (
-                    <ChartDateFormatControl
-                      fields={chartControlFields}
-                      onPatch={handleChartPatch}
-                    />
-                  )}
-                </>
-              ),
+  // 머리줄의 「+」 · 개수 — 이 차트가 받는 것만.
+  const count = (value: unknown) => (Array.isArray(value) ? value.length : 0);
+  const listOf = <T,>(value: unknown) =>
+    (Array.isArray(value) ? value : []) as T[];
+  const addItems: ChartAddItem[] = [
+    ...(referenceControl
+      ? [
+          {
+            id: "reference" as const,
+            full:
+              count(chartValues.referenceLines) >= CHART_REFERENCE_LINES_MAX,
+            add: () =>
+              handleChartPatch({
+                referenceLines: [
+                  ...listOf(chartValues.referenceLines),
+                  { value: 0 },
+                ],
+              }),
+          },
+        ]
+      : []),
+    ...(annotationControl
+      ? [
+          {
+            id: "annotation" as const,
+            full: count(chartValues.annotations) >= CHART_ANNOTATIONS_MAX,
+            add: () =>
+              handleChartPatch({
+                annotations: [
+                  ...listOf(chartValues.annotations),
+                  { type: "event" },
+                ],
+              }),
+          },
+        ]
+      : []),
+    ...(layerControl
+      ? [
+          {
+            id: "layer" as const,
+            full: count(chartValues.layers) >= CHART_LAYERS_MAX,
+            add: () => {
+              // 레이어 칸은 지연 chunk — 더할 때 같은 chunk 에서 읽는다.
+              void import("./ChartLayerControls").then((module) => {
+                const layers = module.appendedChartLayers(
+                  chartValues,
+                  chartRows,
+                  layerValueOptions,
+                  chartPaletteLength,
+                );
+                if (layers) handleChartPatch({ layers });
+              });
             },
-          }
-        : {}),
-      sectionExtras: {
-        // ADR-312 Phase 4 — 시리즈 표시 표를 읽는 family (stream · bump · skyline · marimekko · segmented ·
-        //   waffle · dumbbell · histogram 묶음 · slope · parallel 축 이름) 도 Series 섹션을 연다.
-        series: seriesExtras(seriesControls),
-        appearance: (
-          <>
-            {highlightControl}
-            <ChartNumberFormatControls
-              elementId={elementId}
-              fields={chartControlFields}
-              onPatch={handleChartPatch}
-            />
-          </>
-        ),
-        state: hiddenControl,
-      },
-    };
-  return {
-    fields: semanticFields,
-    contentExtras: (
+          },
+        ]
+      : []),
+  ];
+  const total =
+    count(chartValues.referenceLines) +
+    count(chartValues.annotations) +
+    count(chartValues.layers);
+  const dataLeads =
+    showMapping || showDateFormat ? (
       <>
-        {contentExtras}
-        <ChartAuthoringControls fields={semanticFields} onPatch={onPatch} />
-        <ChartReferenceLineControls
-          fields={chartControlFields}
-          onPatch={handleChartPatch}
-        />
-        <ChartAnnotationControls
-          fields={chartControlFields}
-          onPatch={handleChartPatch}
-        />
-      </>
-    ),
-    sectionLeads: {
-      collection: (
-        <>
-          {/* 로컬 상태 (선택 화면 · pending 통화) 는 요소마다 새로 시작한다 (`useOwnedState`). */}
+        {/* 로컬 상태 (선택 화면 · pending 통화) 는 요소마다 새로 시작한다 (`useOwnedState`). */}
+        {showMapping && (
           <ChartDataMappingControls
             elementId={elementId}
             fields={chartControlFields}
             columns={chartColumns}
             onPatch={handleChartPatch}
           />
+        )}
+        {!family && (
           <ChartTimeAxisControls
             fields={chartControlFields}
             rows={chartRows}
             onPatch={handleChartPatch}
           />
-        </>
-      ),
-    },
-    sectionExtras: {
-      series: seriesExtras(seriesControls),
-      appearance: (
-        <>
-          {highlightControl}
-          <ChartNumberFormatControls
-            elementId={elementId}
+        )}
+        {showDateFormat && (
+          <ChartDateFormatControl
             fields={chartControlFields}
             onPatch={handleChartPatch}
           />
-        </>
-      ),
-      interaction: (
-        <ChartBudgetControls
+        )}
+      </>
+    ) : undefined;
+  const barRadiusField = panelFields.find((field) => field.key === "barRadius");
+  const barRadiusShown =
+    barRadiusField !== undefined &&
+    evaluateVisibility(barRadiusField.visibleWhen, chartValues);
+  const sectionInserts: SectionInsert[] = [
+    // 네 방향 칸은 「막대 모서리」 가 서는 차트만 — 종류를 바꿔도 값은 남아 있다.
+    ...(barRadiusShown
+      ? [
+          {
+            section: "chartType",
+            afterKey: "barRadius",
+            node: (
+              <ChartBarCornerFields
+                elementId={elementId}
+                open={cornersOpen}
+                onPatch={handleChartPatch}
+              />
+            ),
+          },
+        ]
+      : []),
+    // 계열 색은 색 칸들 다음, 효과 칩 앞 (ADR-312 Phase 4 — family 도 같은 자리). 없는 key = 행 끝.
+    ...(seriesControls
+      ? [{ section: "chartColor", beforeKey: "", node: seriesControls }]
+      : []),
+    {
+      section: "chartLabels",
+      beforeKey: "legendPosition",
+      node: (
+        <ChartNumberFormatControls
           elementId={elementId}
           fields={chartControlFields}
-          rows={chartRows}
-          sourceRowCount={chartRows.length}
           onPatch={handleChartPatch}
         />
       ),
-      state: hiddenControl,
+    },
+    ...(family
+      ? []
+      : [
+          {
+            section: "chartData",
+            beforeKey: "data",
+            node: (
+              <ChartBudgetControls
+                elementId={elementId}
+                fields={chartControlFields}
+                rows={chartRows}
+                sourceRowCount={chartRows.length}
+                onPatch={handleChartPatch}
+              />
+            ),
+          },
+        ]),
+  ];
+  return {
+    fields: controls!.fields,
+    rowActions: controls!.rowActions,
+    contentExtras,
+    sectionSet: CHART_PANEL_SECTION_SET,
+    sectionHeaders:
+      addItems.length > 0
+        ? {
+            chartReference: {
+              actions: <ChartAddMenu items={addItems} />,
+              badge: <span className="category-count">{total}</span>,
+            },
+          }
+        : undefined,
+    sectionInserts,
+    sectionLeads: {
+      chartType: (
+        <ChartAuthoringControls
+          fields={panelFields}
+          data={drawnInput}
+          onPatch={onPatch}
+        />
+      ),
+      ...(dataLeads ? { chartData: dataLeads } : {}),
+      ...(highlightControl ? { chartColor: highlightControl } : {}),
+      ...(referenceLeads ? { chartReference: referenceLeads } : {}),
+    },
+    sectionExtras: {
+      ...(hiddenControl ? { chartLabels: hiddenControl } : {}),
     },
   };
 }

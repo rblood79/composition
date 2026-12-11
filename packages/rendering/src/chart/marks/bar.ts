@@ -8,6 +8,7 @@
  * 값 레이블은 **원래 값**을 쓴다 (expand 로 정규화한 길이가 아니라). 비중으로
  * 그린 막대에 비중을 또 적으면 사용자가 준 숫자가 화면에서 사라진다.
  */
+import { roundRectPath, type Corners } from "../families/shapes";
 import {
   approxTextWidth,
   clampLabelCenter,
@@ -71,7 +72,15 @@ export interface ChartBarStyle {
   labelPosition: ChartBarLabelPosition;
   /** 막대 최소 길이 px (reaviz `Bar` `minHeight` = Recharts `minPointSize`, 0 = 없음). */
   minHeight: number;
+  /**
+   * 그리는 모서리 — 네 방향 값 (`barRadiusTopLeft` …) 이 하나라도 있으면 상자의 물리 모서리마다, 없으면
+   * `radius` 그대로. `radius` 는 그 가운데 가장 큰 값 (둥근 막대인지의 판정).
+   */
+  corners: BarCorners;
 }
+
+/** 막대 모서리 — 모두 같은 px, 또는 네 방향. */
+export type BarCorners = number | Corners;
 
 export type ChartBarLabelPosition = "top" | "center" | "bottom";
 export type ChartRangeLinePosition = "top" | "bottom";
@@ -81,8 +90,33 @@ const clampNumber = (v: unknown, fallback: number, max: number) =>
     ? Math.min(max, Math.max(0, v))
     : fallback;
 
+function barCorners(props: {
+  barRadius?: unknown;
+  barRadiusTopLeft?: unknown;
+  barRadiusTopRight?: unknown;
+  barRadiusBottomRight?: unknown;
+  barRadiusBottomLeft?: unknown;
+}): { radius: number; corners: BarCorners } {
+  const base = clampNumber(props.barRadius, 0, 50);
+  const sides = [
+    props.barRadiusTopLeft,
+    props.barRadiusTopRight,
+    props.barRadiusBottomRight,
+    props.barRadiusBottomLeft,
+  ];
+  if (!sides.some((v) => typeof v === "number" && Number.isFinite(v)))
+    return { radius: base, corners: base };
+  const [tl, tr, br, bl] = sides.map((v) => clampNumber(v, base, 50));
+  const radius = Math.max(tl!, tr!, br!, bl!);
+  return { radius, corners: { tl, tr, br, bl } };
+}
+
 export function chartBarStyle(props: {
   barRadius?: unknown;
+  barRadiusTopLeft?: unknown;
+  barRadiusTopRight?: unknown;
+  barRadiusBottomRight?: unknown;
+  barRadiusBottomLeft?: unknown;
   barGap?: unknown;
   guideBar?: unknown;
   rangeLines?: unknown;
@@ -94,7 +128,7 @@ export function chartBarStyle(props: {
 }): ChartBarStyle {
   const stacked = props.stackType === "stacked" || props.stackType === "expand";
   return {
-    radius: clampNumber(props.barRadius, 0, 50),
+    ...barCorners(props),
     gap: clampNumber(props.barGap, 0, 40),
     guide: props.guideBar === true,
     // 누적 막대 (reaviz `StackedBarSeries` · `StackedNormalizedBarSeries`) 는 값 끝 선이 기본 (3px) — 값이 없을
@@ -242,8 +276,9 @@ export function barRectPath(
   y: number,
   w: number,
   h: number,
-  radius = 0,
+  radius: BarCorners = 0,
 ): string {
+  if (typeof radius !== "number") return roundRectPath(x, y, w, h, radius);
   const r = Math.min(radius, Math.abs(w) / 2, Math.abs(h) / 2);
   if (!(r > 0)) return `M ${x},${y} h ${w} v ${h} h ${-w} Z`;
   // 모서리 둥근 상자 (reaviz `Bar` `rx` · `ry`) — 음수 폭 · 높이 (Recharts 음수 막대) 도 양수 상자로.
@@ -487,7 +522,7 @@ export function buildBarMarks(input: BarMarkInput): BarMarks {
         : { x: bandStart, y: plot.y, w: bandSize, h: plot.h };
     guides.push({
       kind: "path",
-      d: barRectPath(r2(box.x), r2(box.y), r2(box.w), r2(box.h), style.radius),
+      d: barRectPath(r2(box.x), r2(box.y), r2(box.w), r2(box.h), style.corners),
       bbox: { x: r2(box.x), y: r2(box.y), w: r2(box.w), h: r2(box.h) },
       fillRole: "grid",
       fillOpacity: CHART_GUIDE_BAR_OPACITY,
@@ -518,7 +553,7 @@ export function buildBarMarks(input: BarMarkInput): BarMarks {
       zero,
       stackMode,
     );
-    if (style.radius > 0) mark.radius = style.radius;
+    if (style.radius > 0) mark.radius = style.corners;
     marks.push(mark);
     // 값 끝 선 (reaviz `RangeLines` — 누적 막대 3px, 그 밖 1px) — 막대와 같은 색. 길이 0 인 칸 (최소 길이도 없을 때) 은
     //   선도 없다 — DOM `plainBarShape` 가 높이 0 이면 그리지 않는 것과 같다. 판정은 반올림한 상자가 아니라 반올림 전

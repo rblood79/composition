@@ -142,12 +142,20 @@ const GLOW_OPTIONS: readonly (keyof ChartProps & string)[] = [
   "glowY",
   "glowOpacity",
 ];
+/** 막대 모서리 네 방향 — `barRadius` 를 읽는 종류가 같이 읽는다. */
+const BAR_CORNER_OPTIONS: readonly (keyof ChartProps & string)[] = [
+  "barRadiusTopLeft",
+  "barRadiusTopRight",
+  "barRadiusBottomRight",
+  "barRadiusBottomLeft",
+];
 /**
  * family 막대 종류 (pareto · waterfall · histogram · marimekko) 의 공용 Bar 옵션 (3단계 D3c — reaviz 는 이 종류들도 같은
  * `Bar` 를 쓴다: `rx` · `minHeight` · `mask` · `glow` · `guide`). 범주 틈 · 값 글자 자리는 그 종류가 그리는 것만 따로.
  */
 const FAMILY_BAR_OPTIONS: readonly (keyof ChartProps & string)[] = [
   "barRadius",
+  ...BAR_CORNER_OPTIONS,
   "barMinHeight",
   "fillPattern",
   ...GLOW_OPTIONS,
@@ -370,6 +378,7 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       ...GLOW_OPTIONS,
       // reaviz `Bar` · `BarSeries` · `BarLabel` (2026-12-01 — `chartBarStyle`).
       "barRadius",
+      ...BAR_CORNER_OPTIONS,
       "barPadding",
       "barGap",
       "guideBar",

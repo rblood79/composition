@@ -2,6 +2,7 @@ import "./ChartAuthoringControls.css";
 import { Button } from "react-aria-components/Button";
 import { memo } from "react";
 import { useOwnedState } from "./useOwnedState";
+import { ChartExpandAction } from "./ChartExpandAction";
 import {
   CHART_CURRENCY_CANDIDATES,
   type ChartPercentUnit,
@@ -48,6 +49,13 @@ export const ChartNumberFormatControls = memo(
       props.valueFormat === "percent"
         ? props.valueFormat
         : "auto";
+    const [more, setMore] = useOwnedState(elementId, false);
+    // (현재 값은 기본값을 포함한다 — 바꾼 값만 펼침을 고정한다.)
+    const moreSet = fields.some(
+      (field) =>
+        field.isOverridden &&
+        (field.key === "valueLocale" || field.key === "valueFractionDigits"),
+    );
     const [pending, setPending] = useOwnedState<"currency" | "percent" | null>(
       elementId,
       null,
@@ -123,6 +131,14 @@ export const ChartNumberFormatControls = memo(
               if (value !== format) onPatch({ valueFormat: value });
             }}
           />
+          {format !== "auto" && pending === null ? (
+            <ChartExpandAction
+              label={t("chart.numberFormatMore")}
+              open={more}
+              forced={moreSet}
+              onChange={setMore}
+            />
+          ) : null}
         </div>
         {pending === "currency" && (
           <>
@@ -233,34 +249,41 @@ export const ChartNumberFormatControls = memo(
                 />
               </div>
             )}
-            <div className="fieldset-row" data-wide="true">
-              <PropertySelect
-                label={t("chart.numberLocale")}
-                value={locale}
-                options={LOCALES.map((code) => ({ value: code, label: code }))}
-                translateOptions={false}
-                onChange={(code) => onPatch({ valueLocale: code })}
-              />
-            </div>
-            <div className="fieldset-row" data-wide="true">
-              <PropertyNumberInput
-                label={t("chart.fractionDigits")}
-                value={
-                  typeof props.valueFractionDigits === "number"
-                    ? props.valueFractionDigits
-                    : undefined
-                }
-                min={0}
-                max={6}
-                step={1}
-                onChange={(digits) =>
-                  onPatch({
-                    valueFractionDigits:
-                      digits === undefined ? undefined : Math.round(digits),
-                  })
-                }
-              />
-            </div>
+            {more || moreSet ? (
+              <>
+                <div className="fieldset-row" data-wide="true">
+                  <PropertySelect
+                    label={t("chart.numberLocale")}
+                    value={locale}
+                    options={LOCALES.map((code) => ({
+                      value: code,
+                      label: code,
+                    }))}
+                    translateOptions={false}
+                    onChange={(code) => onPatch({ valueLocale: code })}
+                  />
+                </div>
+                <div className="fieldset-row" data-wide="true">
+                  <PropertyNumberInput
+                    label={t("chart.fractionDigits")}
+                    value={
+                      typeof props.valueFractionDigits === "number"
+                        ? props.valueFractionDigits
+                        : undefined
+                    }
+                    min={0}
+                    max={6}
+                    step={1}
+                    onChange={(digits) =>
+                      onPatch({
+                        valueFractionDigits:
+                          digits === undefined ? undefined : Math.round(digits),
+                      })
+                    }
+                  />
+                </div>
+              </>
+            ) : null}
           </>
         )}
       </>

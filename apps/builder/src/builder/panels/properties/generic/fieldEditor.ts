@@ -16,6 +16,16 @@
  */
 import type { ResolvedField } from "@composition/shared";
 import type { LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
+import type { PropertyUnitPreset } from "../../../components/property/propertyUnitPresets";
+
+/** 칸의 컨트롤을 패널이 정하는 경우 (Chart) — `editorKey` 가 바뀌면 배치를 다시 잡는다. */
+export type HintedField = ResolvedField & {
+  editorHint?: FieldEditor;
+  editorKey?: string;
+  /** 슬라이더를 끄는 동안 그림에만 보인다 (`undefined` = 되돌림) — 문서 · History 는 놓을 때 한 번. */
+  preview?: (value: number | undefined) => void;
+};
 import {
   AlignCenter,
   AlignLeft,
@@ -56,7 +66,30 @@ export type FieldEditor =
       span: "half" | "wide";
       icons?: Readonly<Record<string, LucideIcon>>;
       swatch?: boolean;
+      /** 누른 것을 다시 누르면 쓰는 값 — 그 값은 단추로 내지 않는다 (「없음」 단추가 없는 seg). */
+      offValue?: string;
     }
+  /** px 길이 — Style 탭과 같은 단위 칸 (단계 목록은 수 그대로 — 차트는 수만 읽는다). */
+  | {
+      type: "unit";
+      span: "half" | "wide";
+      presets?: readonly PropertyUnitPreset[];
+      placeholder?: string;
+      /** 이 수는 「정하지 않음」 (눈금 간격 0 = 자동). */
+      emptyValue?: number;
+      min?: number;
+      max?: number;
+    }
+  /** 단위 글자를 단 수 칸. */
+  | {
+      type: "number";
+      span: "half" | "wide";
+      suffix: string;
+      min?: number;
+      max?: number;
+    }
+  /** 한 prop 으로 쓸 수 없는 칸 (범례 위치 = 켬 + 위치). */
+  | { type: "custom"; span: "half" | "wide"; render: () => ReactNode }
   | { type: "swatch-seg" }
   | { type: "placement" }
   | { type: "slider"; min: number; max: number; step: number; unit?: string }
@@ -257,7 +290,7 @@ const editorCache = new WeakMap<ResolvedField, FieldEditor>();
 export function resolveFieldEditor(field: ResolvedField): FieldEditor {
   const cached = editorCache.get(field);
   if (cached) return cached;
-  const editor = computeFieldEditor(field);
+  const editor = (field as HintedField).editorHint ?? computeFieldEditor(field);
   editorCache.set(field, editor);
   return editor;
 }

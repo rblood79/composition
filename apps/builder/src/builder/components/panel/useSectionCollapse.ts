@@ -20,7 +20,15 @@ import { persist } from "zustand/middleware";
  * 펼칠 이유가 없고, position 이 absolute 가 되면 TransformSection 이 펼친다 (panel-ui 01,
  * 2026-09-14). 저장된 상태가 있는 사용자에게도 한 번은 적용한다 (`defaultsApplied`).
  */
-export const DEFAULT_COLLAPSED_SECTION_IDS: readonly string[] = ["position"];
+export const DEFAULT_COLLAPSED_SECTION_IDS: readonly string[] = [
+  "position",
+  // Chart 속성 패널 7묶음 — 처음엔 「차트」 · 「데이터」 만 펼친다 (사용자 승인 2026-12-11).
+  "chartLabels",
+  "chartAxis",
+  "chartColor",
+  "chartReference",
+  "chartBehavior",
+];
 
 /**
  * 구 persisted section id → 현행 id (ADR-225 HC6). Navigator 의 재사용 레이아웃 섹션이

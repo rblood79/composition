@@ -1,8 +1,6 @@
 import { memo } from "react";
-import { Button } from "react-aria-components";
 import { ACTION_ICONS } from "../../config/actionIcons";
 
-const AddIcon = ACTION_ICONS.add;
 import {
   CHART_DEFAULT_PROPS,
   CHART_REFERENCE_LINES_MAX,
@@ -20,6 +18,15 @@ import { PropertyInput } from "../../components/property/PropertyInput";
 import { PropertyNumberInput } from "../../components/property/PropertyNumberInput";
 import { PropertyRowMenu } from "../../components/property/PropertyRowMenu";
 import { PropertySelect } from "../../components/property/PropertySelect";
+import { PropertySegment } from "../../components/property/PropertySegment";
+import { LineDashed } from "../../components/icons";
+import {
+  BringToFront,
+  Ellipsis,
+  Minus,
+  SendToBack,
+  type LucideIcon,
+} from "lucide-react";
 import { useI18n } from "@/i18n";
 
 const LINE_TYPES: readonly ChartLineType[] = ["solid", "dashed", "dotted"];
@@ -34,6 +41,17 @@ function readLines(raw: unknown): ChartReferenceLine[] {
       item !== null && typeof item === "object" && "value" in item,
   );
 }
+
+/** Style 탭의 선 모양과 같은 아이콘 (실선 · 파선 · 점선) · 데이터 위 / 아래. */
+const LINETYPE_ICONS: Readonly<Record<string, LucideIcon>> = {
+  solid: Minus,
+  dashed: LineDashed as unknown as LucideIcon,
+  dotted: Ellipsis,
+};
+const LAYER_ICONS: Readonly<Record<string, LucideIcon>> = {
+  front: BringToFront,
+  back: SendToBack,
+};
 
 /**
  * ADR-217 P3 — 값 축 기준선 (`referenceLines[]`) 편집. 자리는 Content 섹션의 시간축 컨트롤 아래.
@@ -109,88 +127,88 @@ export const ChartReferenceLineControls = memo(
       >
         {lines.map((line, index) => {
           const name = `${t("chart.referenceLines")} ${index + 1}`;
+          // 인스펙터 행은 칸 둘 + 아이콘 칸 (`--inspector-row-columns`) — 칸 둘씩 줄을 나눈다.
           return (
-            <div key={index} className="fieldset-row chart-reference-row">
-              <PropertyNumberInput
-                label={t("chart.referenceValue")}
-                value={Number.isFinite(line.value) ? line.value : undefined}
-                onChange={(value) => update(index, { value: value ?? 0 })}
-              />
-              <PropertyInput
-                label={t("chart.referenceLabel")}
-                value={line.label ?? ""}
-                placeholder={t("chart.referenceLabelPlaceholder")}
-                onChange={(text) => update(index, { label: text })}
-              />
-              <PropertySelect
-                label={t("chart.referenceLineType")}
-                value={line.lineType ?? "solid"}
-                options={lineTypeOptions}
-                translateOptions={false}
-                onChange={(value) =>
-                  update(index, { lineType: value as ChartLineType })
-                }
-              />
-              <PropertySelect
-                label={t("chart.referenceLayer")}
-                value={line.layer ?? "front"}
-                options={layerOptions}
-                translateOptions={false}
-                onChange={(value) =>
-                  update(index, { layer: value as ChartReferenceLayer })
-                }
-              />
-              <PropertyNumberInput
-                label={t("chart.referenceThickness")}
-                value={line.thickness ?? 1}
-                min={1}
-                max={10}
-                onChange={(value) =>
-                  update(index, { thickness: value ?? undefined })
-                }
-              />
-              {showAxis(line) ? (
-                <PropertySelect
-                  label={t("chart.referenceAxis")}
-                  value={line.axis ?? "y"}
-                  options={axisOptions}
-                  translateOptions={false}
+            <div key={index} style={{ display: "contents" }}>
+              <div className="fieldset-row chart-reference-row">
+                <PropertyNumberInput
+                  label={t("chart.referenceValue")}
+                  value={Number.isFinite(line.value) ? line.value : undefined}
+                  onChange={(value) => update(index, { value: value ?? 0 })}
+                />
+                <PropertyInput
+                  label={t("chart.referenceLabel")}
+                  value={line.label ?? ""}
+                  placeholder={t("chart.referenceLabelPlaceholder")}
+                  onChange={(text) => update(index, { label: text })}
+                />
+                <div className="fieldset-actions actions-chart-reference">
+                  <PropertyRowMenu
+                    label={`${name} ${t("chart.rowActions")}`}
+                    items={[
+                      {
+                        id: "remove",
+                        label: t("chart.removeReferenceLine"),
+                        icon: ACTION_ICONS.delete,
+                      },
+                    ]}
+                    onAction={(id) => {
+                      if (id === "remove")
+                        write(lines.filter((_, i) => i !== index));
+                    }}
+                  />
+                </div>
+              </div>
+              <div className="fieldset-row chart-reference-row">
+                <PropertySegment
+                  label={t("chart.referenceLineType")}
+                  value={line.lineType ?? "solid"}
+                  options={lineTypeOptions.map((option) => ({
+                    ...option,
+                    icon: LINETYPE_ICONS[option.value],
+                  }))}
                   onChange={(value) =>
-                    update(index, { axis: value as ChartReferenceAxis })
+                    update(index, { lineType: value as ChartLineType })
                   }
                 />
-              ) : null}
-              <div className="fieldset-actions actions-chart-reference">
-                <PropertyRowMenu
-                  label={`${name} ${t("chart.rowActions")}`}
-                  items={[
-                    {
-                      id: "remove",
-                      label: t("chart.removeReferenceLine"),
-                      icon: ACTION_ICONS.delete,
-                    },
-                  ]}
-                  onAction={(id) => {
-                    if (id === "remove")
-                      write(lines.filter((_, i) => i !== index));
-                  }}
+                <PropertySegment
+                  label={t("chart.referenceLayer")}
+                  value={line.layer ?? "front"}
+                  options={layerOptions.map((option) => ({
+                    ...option,
+                    icon: LAYER_ICONS[option.value],
+                  }))}
+                  onChange={(value) =>
+                    update(index, { layer: value as ChartReferenceLayer })
+                  }
                 />
+              </div>
+              <div className="fieldset-row chart-reference-row">
+                <PropertyNumberInput
+                  label={t("chart.referenceThickness")}
+                  value={line.thickness ?? 1}
+                  min={1}
+                  max={10}
+                  onChange={(value) =>
+                    update(index, { thickness: value ?? undefined })
+                  }
+                />
+                {showAxis(line) ? (
+                  <PropertySelect
+                    label={t("chart.referenceAxis")}
+                    value={line.axis ?? "y"}
+                    options={axisOptions}
+                    translateOptions={false}
+                    onChange={(value) =>
+                      update(index, { axis: value as ChartReferenceAxis })
+                    }
+                  />
+                ) : null}
               </div>
             </div>
           );
         })}
         <div className="chart-actions">
-          <Button
-            type="button"
-            className="control-button"
-            data-variant="add"
-            data-chart-add-reference-line=""
-            isDisabled={lines.length >= CHART_REFERENCE_LINES_MAX}
-            onPress={() => write([...lines, { value: 0 }])}
-          >
-            <AddIcon aria-hidden="true" size={14} />
-            {t("chart.addReferenceLine")}
-          </Button>
           {lines.length >= CHART_REFERENCE_LINES_MAX ? (
             <span slot="description" role="status">
               {t("chart.referenceMaxHint", { max: CHART_REFERENCE_LINES_MAX })}

@@ -1,5 +1,4 @@
 import { memo } from "react";
-import { Button } from "react-aria-components";
 import {
   CHART_ANNOTATION_TYPES,
   CHART_ANNOTATIONS_MAX,
@@ -20,8 +19,6 @@ import { PropertyNumberInput } from "../../components/property/PropertyNumberInp
 import { PropertyRowMenu } from "../../components/property/PropertyRowMenu";
 import { PropertySelect } from "../../components/property/PropertySelect";
 import { useI18n } from "@/i18n";
-
-const AddIcon = ACTION_ICONS.add;
 
 /** 저장 배열을 읽는다 — 종류가 없는 칸은 버린다 (scene 과 같은 판정 `isChartAnnotation`, 상한은 추가 버튼이). */
 function readAnnotations(raw: unknown): ChartAnnotation[] {
@@ -172,17 +169,6 @@ export const ChartAnnotationControls = memo(function ChartAnnotationControls({
         );
       })}
       <div className="chart-actions">
-        <Button
-          type="button"
-          className="control-button"
-          data-variant="add"
-          data-chart-add-annotation=""
-          isDisabled={list.length >= CHART_ANNOTATIONS_MAX}
-          onPress={() => write([...list, { type: "event" }])}
-        >
-          <AddIcon aria-hidden="true" size={14} />
-          {t("chart.addAnnotation")}
-        </Button>
         {list.length >= CHART_ANNOTATIONS_MAX ? (
           <span slot="description" role="status">
             {t("chart.annotationMaxHint", { max: CHART_ANNOTATIONS_MAX })}

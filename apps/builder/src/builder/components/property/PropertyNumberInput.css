@@ -1,0 +1,15 @@
+/* 칸 끝 단위 — 슬라이더의 `.slider-unit` 과 같은 어법. */
+.properties-aria .property-number-suffix {
+  flex: none;
+  align-self: center;
+  padding-right: var(--spacing-sm);
+  color: var(--fg-muted);
+  font-size: var(--text-2xs);
+}
+
+.property-number-description {
+  display: block;
+  margin-top: var(--spacing-2xs);
+  font-size: var(--text-2xs);
+  color: var(--notice);
+}

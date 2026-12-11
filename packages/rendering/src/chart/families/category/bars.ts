@@ -1337,7 +1337,7 @@ export function paretoScene(ctx: CategoryContext) {
     style.padding,
   );
   const bw = band.bandwidth;
-  const radius = style.radius;
+  const radius = style.corners;
   const marks: Mark[] = [];
   const overlay: Mark[] = [];
   const targets: ChartTarget[] = [];
@@ -1581,7 +1581,7 @@ export function waterfallScene(given: CategoryContext) {
     style.padding,
   );
   const bw = band.bandwidth;
-  const radius = style.radius;
+  const radius = style.corners;
   const marks: Mark[] = [];
   const lines: LineMark[] = [];
   const labels: TextMark[] = [];
@@ -1795,7 +1795,7 @@ function waterfallHorizontalScene(
     style.padding,
   );
   const bh = band.bandwidth;
-  const radius = style.radius;
+  const radius = style.corners;
   const marks: Mark[] = [];
   const lines: LineMark[] = [];
   const labels: TextMark[] = [];

@@ -557,7 +557,9 @@ export function histogramScene(ctx: CategoryContext) {
       let at = yTop(cnt, y(cnt));
       if (!(base - at >= barStyle.minHeight)) at = base - barStyle.minHeight;
       // 모서리 0 — reaviz `Bar` `rx` 0 (2026-12-01 기본값 맞추기, 그전 2). 구간 사이 1px 은 reaviz 와 같다.
-      const r = barStyle.radius;
+      const r = barStyle.corners;
+      // 기준값에서 나뉜 두 조각은 바깥쪽 모서리만 둥글다.
+      const side = typeof r === "number" ? { tl: r, tr: r, br: r, bl: r } : r;
       const sh = th !== null && !grouped && !picked ? pastShare(b, th, log) : 0;
       const bbox = (x: number, ww: number) => ({
         x: r2(x),
@@ -590,7 +592,10 @@ export function histogramScene(ctx: CategoryContext) {
         {
           kind: "path",
           brighten: [`bin-${i}`],
-          d: roundRectPath(xa, at, cut - xa, base - at, { tl: r, bl: r }),
+          d: roundRectPath(xa, at, cut - xa, base - at, {
+            tl: side.tl,
+            bl: side.bl,
+          }),
           bbox: bbox(xa, cut - xa),
           ...gradient(xa, cut - xa),
           ...barStyle.effects,
@@ -599,7 +604,10 @@ export function histogramScene(ctx: CategoryContext) {
         {
           kind: "path",
           brighten: [`bin-${i}`],
-          d: roundRectPath(cut, at, xb - cut, base - at, { tr: r, br: r }),
+          d: roundRectPath(cut, at, xb - cut, base - at, {
+            tr: side.tr,
+            br: side.br,
+          }),
           bbox: bbox(cut, xb - cut),
           ...gradient(cut, xb - cut),
           ...barStyle.effects,
@@ -816,7 +824,7 @@ export function histogramScene(ctx: CategoryContext) {
         ? {
             guideBar: familyGuideBar(
               { x: xa, y: top, w: xw, h: base - top },
-              barStyle.radius,
+              barStyle.corners,
             ),
           }
         : {}),

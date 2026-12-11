@@ -39,6 +39,7 @@ import {
   chartBarBase,
   seriesGoalEntry,
   barRectPath,
+  type BarCorners,
   CHART_GUIDE_BAR_OPACITY,
   chartBarPadding,
   chartBarSlots,
@@ -246,7 +247,7 @@ interface BarShapeProps {
  * (reaviz `GuideBar` `active` — Recharts 가 그 상자에 `isActive` 를 준다).
  */
 function GuideBarShape(props: {
-  radius: number;
+  radius: BarCorners;
   x?: number;
   y?: number;
   width?: number;
@@ -401,8 +402,8 @@ function plainBarShape(
     stripesMask?: string;
     glow?: boolean;
     scope?: string;
-    /** 모서리 (`barRadius`) · 값 끝 선 (`rangeLines` — 없으면 안 그림). scene `chartBarStyle` 과 같은 값. */
-    radius?: number;
+    /** 모서리 (`barRadius` · 네 방향) · 값 끝 선 (`rangeLines` — 없으면 안 그림). scene `chartBarStyle` 과 같은 값. */
+    radius?: BarCorners;
     rangeLine?: { width: number; position: ChartRangeLinePosition };
     /** 누적 칸 gradient (`barFillGradient`) — scene 과 같은 쌓기 모드. */
     stackMode?: StackMode;
@@ -1316,7 +1317,7 @@ function SeriesRechartsChart({
       ...(fxStripes ? { stripesMask: `${fxId}-mask` } : {}),
       glow: fxGlow,
       scope: fxId,
-      radius: barStyle.radius,
+      radius: barStyle.corners,
       ...(barStyle.rangeLines
         ? {
             rangeLine: {
@@ -1947,7 +1948,9 @@ function SeriesRechartsChart({
                     : {})}
                   // 배경 막대 (reaviz `GuideBar` — scene `buildBarMarks` 의 `guides`): 누적은 범주마다 하나라 첫 시리즈만.
                   {...(barStyle.guide && (!isRange || si === 0)
-                    ? { background: <GuideBarShape radius={barStyle.radius} /> }
+                    ? {
+                        background: <GuideBarShape radius={barStyle.corners} />,
+                      }
                     : {})}
                   {...animation}
                 >

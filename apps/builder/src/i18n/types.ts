@@ -850,6 +850,13 @@ export interface TranslationKeys {
     stateAdd: string;
     /** Properties 컨트롤 어법 (2026-09-15) — boolean 칩 묶음 legend 3 + size 5단 범위 밖 안내 */
     chipGroupShow: string;
+    /** 이 컴포넌트에 없는 섹션의 머리 표시 (Chart 의 7묶음). */
+    sectionNotApplicable: string;
+    chartSectionChart: string;
+    chartSectionLabels: string;
+    chartSectionAxis: string;
+    chartSectionColor: string;
+    chartSectionReference: string;
     chipGroupFill: string;
     sizeOutOfRange: string;
     glyphSize: string;
@@ -1058,7 +1065,24 @@ export interface TranslationKeys {
     names: string;
     custom: string;
   };
+  chartTerms: Record<string, string>;
   chart: {
+    numberFormatMore: string;
+    budgetMore: string;
+    noEmptySelection: string;
+    showTotalAction: string;
+    resetRange: string;
+    typesFitting: string;
+    typesOther: string;
+    addToChart: string;
+    rangeMinIgnored: string;
+    rangeMaxIgnored: string;
+    legendToggleAction: string;
+    axisAlso: string;
+    axisAlsoTop: string;
+    axisAlsoBottom: string;
+    axisAlsoLeft: string;
+    axisAlsoRight: string;
     section: string;
     category: string;
     rolePeriod: string;

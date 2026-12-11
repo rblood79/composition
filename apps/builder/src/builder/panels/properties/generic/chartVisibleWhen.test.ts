@@ -150,6 +150,10 @@ const ALTERNATIVES: Record<string, unknown[]> = {
   // 5단계 D5c — 선 gradient (scene 표본에 0 구간이 없어 `showZeroStroke` 는 아래 따로 본다).
   lineGradient: [true],
   barRadius: [6],
+  barRadiusTopLeft: [6],
+  barRadiusTopRight: [6],
+  barRadiusBottomRight: [6],
+  barRadiusBottomLeft: [6],
   barPadding: [40],
   barGap: [4],
   guideBar: [true],
@@ -410,6 +414,10 @@ const FAMILY_ALTERNATIVES: Record<string, unknown[]> = {
   // 3단계 D3c — family 막대 종류의 공용 Bar 옵션 (pareto · waterfall · histogram · marimekko). 모서리는 얇은 구간에도
   //   깎이지 않게 크게, 최소 길이는 가장 높은 막대보다 길게.
   barRadius: [40],
+  barRadiusTopLeft: [40],
+  barRadiusTopRight: [40],
+  barRadiusBottomRight: [40],
+  barRadiusBottomLeft: [40],
   barPadding: [60],
   barMinHeight: [400],
   valueLabelPosition: ["center", "bottom"],

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  DEFAULT_COLLAPSED_SECTION_IDS,
   STYLE_PANEL_SECTION_IDS,
   areAllSectionsCollapsed,
   migrateLegacySectionId,
@@ -99,7 +100,7 @@ describe("legacy navigator section id migration (ADR-225)", () => {
           collapsedSections,
           focusMode: false,
           activeFocusSection,
-          defaultsApplied: ["position"],
+          defaultsApplied: [...DEFAULT_COLLAPSED_SECTION_IDS],
         },
         version: 0,
       }),

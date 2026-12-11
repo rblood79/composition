@@ -31,7 +31,7 @@ import { familyInput, type FamilyInput } from "../fields";
 import { chartRowOrigin, type ChartRowOrigin } from "../rowPolicy";
 import { thinCentered } from "../shapes";
 import { ticksFor } from "../niceScale";
-import { barRectPath, chartBarStyle } from "../../marks/bar";
+import { barRectPath, chartBarStyle, type BarCorners } from "../../marks/bar";
 
 export interface CategoryContext {
   props: ChartProps;
@@ -401,6 +401,8 @@ export const FAMILY_BAR_PADDING = 0.1;
  */
 export interface FamilyBarStyle {
   radius: number;
+  /** 그리는 모서리 (`ChartBarStyle.corners`). */
+  corners: BarCorners;
   /** 범주 틈 비율 (`barPadding` %). */
   padding: number;
   minHeight: number;
@@ -413,6 +415,7 @@ export function familyBarStyle(props: ChartProps): FamilyBarStyle {
   const style = chartBarStyle(props);
   return {
     radius: style.radius,
+    corners: style.corners,
     padding:
       typeof props.barPadding === "number" && Number.isFinite(props.barPadding)
         ? Math.min(90, Math.max(0, props.barPadding)) / 100
@@ -431,7 +434,7 @@ export function familyBarStyle(props: ChartProps): FamilyBarStyle {
 /** 가리킨 막대의 배경 막대 (`ChartTarget.guideBar`) — 막대 자리의 값 축 전체, 막대와 같은 모서리. */
 export function familyGuideBar(
   box: Rect,
-  radius: number,
+  radius: BarCorners,
 ): NonNullable<ChartTarget["guideBar"]> {
   const bbox = { x: r2(box.x), y: r2(box.y), w: r2(box.w), h: r2(box.h) };
   return { d: barRectPath(bbox.x, bbox.y, bbox.w, bbox.h, radius), bbox };

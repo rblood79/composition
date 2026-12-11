@@ -46,6 +46,8 @@ interface PropertySegmentProps {
   disabledValues?: readonly string[];
   disabledHint?: string;
   className?: string;
+  /** 있으면 고른 단추를 다시 눌러 끌 수 있고 이 값을 쓴다. */
+  offValue?: string;
   /** 필드 상태 문구 (`slot="description"`) — 값에 반응하는 요약 · 오류 (panel-structure §1). */
   afterControl?: ReactNode;
 }
@@ -60,6 +62,7 @@ export const PropertySegment = memo(function PropertySegment({
   disabledValues,
   disabledHint,
   className,
+  offValue,
   afterControl,
 }: PropertySegmentProps) {
   const i18n = useOptionalI18n();
@@ -73,8 +76,9 @@ export const PropertySegment = memo(function PropertySegment({
     (keys: Set<Key>) => {
       const selected = Array.from(keys)[0] as string | undefined;
       if (selected != null) onChange(selected);
+      else if (offValue !== undefined) onChange(offValue);
     },
-    [onChange],
+    [offValue, onChange],
   );
 
   return (
@@ -94,7 +98,7 @@ export const PropertySegment = memo(function PropertySegment({
       <ToggleButtonGroup
         aria-label={displayLabel}
         selectionMode="single"
-        disallowEmptySelection={inRange}
+        disallowEmptySelection={inRange && offValue === undefined}
         selectedKeys={inRange ? [value] : []}
         onSelectionChange={handleChange}
         indicator

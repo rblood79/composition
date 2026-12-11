@@ -33,6 +33,7 @@ import {
   ChartLayerControls,
   chartLayerOptionValues,
 } from "../ChartLayerControls";
+import { appendedChartLayers } from "../ChartLayerControls";
 import { moveItem } from "../chartPresentationPatch";
 import {
   contractDefault,
@@ -123,18 +124,40 @@ function mount(
       />
     </I18nProvider>,
   );
+  mounted = { fields: contract, valueOptions, onPatch };
   return { ui, onPatch: onPatch as ReturnType<typeof vi.fn> };
+}
+let mounted: {
+  fields: ResolvedField[];
+  valueOptions: typeof VALUE_OPTIONS;
+  onPatch: (patch: Record<string, unknown>) => void;
+};
+/** 구획 머리줄의 「+ 레이어」 가 하는 일. */
+function addLayer() {
+  const layers = appendedChartLayers(
+    Object.fromEntries(
+      mounted.fields.map((field) => [field.key, field.currentValue]),
+    ),
+    ROWS,
+    mounted.valueOptions,
+    6,
+  );
+  if (layers) mounted.onPatch({ layers });
+  return layers;
 }
 const layersOf = (onPatch: ReturnType<typeof vi.fn>) =>
   (onPatch.mock.calls.at(-1)![0] as { layers?: Record<string, unknown>[] })
     .layers;
 const row = (id = "L1") =>
   document.querySelector(`[data-chart-layer="${id}"]`) as HTMLElement;
-/** 행 안의 칸 이름 (legend) 목록. */
+/** 행 안의 칸 이름 (legend) 과 칩 (boolean) 이름 목록. */
 const cells = (id = "L1") =>
-  [...row(id).querySelectorAll("legend.fieldset-legend")].map(
-    (legend) => legend.textContent,
-  );
+  [
+    ...row(id).querySelectorAll(
+      "legend.fieldset-legend, .property-chips button",
+    ),
+  ].map((legend) => legend.textContent);
+const chip = (name: RegExp) => screen.getByRole("button", { name });
 /** 그 이름의 칸이 있는가 — 계약 라벨은 번역 조회 키라 화면 문구 (sentence case) 와 대소문자가 다르다. */
 const hasCell = (label: string, id = "L1") =>
   cells(id).some((cell) => cell?.toLowerCase() === label.toLowerCase());
@@ -165,15 +188,15 @@ describe("ADR-328 G5 — Layers 컨트롤: 어디에 서는가 · 더하기", ()
       const base = (CHART_LAYER_BASES as Record<string, object>)[chartType]!;
       const open =
         "group" in base && (base as unknown as { open: boolean }).open;
-      expect(
-        ui.container.querySelector("[data-chart-add-layer]") !== null,
-      ).toBe(open);
+      expect(ui.container.querySelector("[data-chart-layers]") !== null).toBe(
+        open,
+      );
     },
   );
 
   it("더하기 — id · base 와 다른 첫 종류 · Chart 의 값 필드 · base 시리즈 뒤의 다음 빈 색", () => {
     const { onPatch } = mount({ chartType: "bar" });
-    fireEvent.click(screen.getByRole("button", { name: "Add layer" }));
+    addLayer();
     expect(layersOf(onPatch)).toEqual([
       {
         id: "L1",
@@ -193,7 +216,7 @@ describe("ADR-328 G5 — Layers 컨트롤: 어디에 서는가 · 더하기", ()
       dataMode: "columns",
       valueFields: ["plan", "sales"],
     });
-    fireEvent.click(screen.getByRole("button", { name: "Add layer" }));
+    addLayer();
     expect(layersOf(onPatch)![0]).toMatchObject({ value: "plan" });
   });
 
@@ -213,13 +236,13 @@ describe("ADR-328 G5 — Layers 컨트롤: 어디에 서는가 · 더하기", ()
         { value: "#f2", label: "plan" },
       ],
     );
-    fireEvent.click(screen.getByRole("button", { name: "Add layer" }));
+    addLayer();
     expect(layersOf(onPatch)![0]).toMatchObject({ value: "#f2" });
   });
 
   it("더하기 — Chart 의 값 필드가 원천에 없는 열이면 비워 두고 고르게 한다", () => {
     const { onPatch } = mount({ chartType: "bar", metric: "value" });
-    fireEvent.click(screen.getByRole("button", { name: "Add layer" }));
+    addLayer();
     expect(layersOf(onPatch)![0]).toMatchObject({ value: "" });
   });
 
@@ -235,7 +258,7 @@ describe("ADR-328 G5 — Layers 컨트롤: 어디에 서는가 · 더하기", ()
         },
       ],
     });
-    fireEvent.click(screen.getByRole("button", { name: "Add layer" }));
+    addLayer();
     expect(layersOf(onPatch)![1]).toEqual({
       id: "L3",
       type: "line",
@@ -251,7 +274,7 @@ describe("ADR-328 G5 — Layers 컨트롤: 어디에 서는가 · 더하기", ()
     ["radar", "radialArea"],
   ])("더하기 — %s base 의 첫 레이어는 %s", (chartType, type) => {
     const { onPatch } = mount({ chartType });
-    fireEvent.click(screen.getByRole("button", { name: "Add layer" }));
+    addLayer();
     expect(layersOf(onPatch)![0]!.type).toBe(type);
   });
 
@@ -263,11 +286,7 @@ describe("ADR-328 G5 — Layers 컨트롤: 어디에 서는가 · 더하기", ()
         id: `L${i + 1}`,
       })),
     });
-    expect(
-      screen
-        .getByRole("button", { name: "Add layer" })
-        .hasAttribute("disabled"),
-    ).toBe(true);
+    expect(addLayer()).toBeNull();
     expect(screen.getByRole("status").textContent).toBe(
       `Up to ${CHART_LAYERS_MAX} layers.`,
     );
@@ -572,8 +591,8 @@ describe("ADR-328 G5 — 옵션 칸 = 레이어 옵션 표 (전수)", () => {
         { id: "L1", type: "radialArea", value: "plan", radius: [0, 45] },
       ],
     });
-    const outline = screen.getByRole("switch", { name: /Show outline/i });
-    expect((outline as HTMLInputElement).checked).toBe(true);
+    const outline = chip(/outline/i);
+    expect(outline.getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(outline);
     expect(layersOf(onPatch)![0]).toMatchObject({ showLine: false });
   });
@@ -607,10 +626,12 @@ describe("ADR-328 G5 — 옵션 칸 = 레이어 옵션 표 (전수)", () => {
       curve: "step",
       layers: [LINE],
     });
-    expect(trigger("Curve").textContent).toContain("Step");
-    pick("Curve", "Monotone");
+    expect(
+      screen.getByRole("radio", { name: "Step" }).getAttribute("aria-checked"),
+    ).toBe("true");
+    fireEvent.click(screen.getByRole("radio", { name: "Monotone" }));
     expect(layersOf(onPatch)![0]).toEqual({ ...LINE, curve: "monotone" });
-    fireEvent.click(screen.getByRole("switch", { name: /Line gradient/i }));
+    fireEvent.click(chip(/Line gradient/i));
     expect(layersOf(onPatch)![0]).toMatchObject({ lineGradient: true });
   });
 

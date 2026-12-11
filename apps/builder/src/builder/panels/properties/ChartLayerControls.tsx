@@ -1,4 +1,11 @@
-import { ArrowDown, ArrowUp } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ChartLine,
+  ChartSpline,
+  StepForward,
+  type LucideIcon,
+} from "lucide-react";
 import {
   Children,
   Fragment,
@@ -6,7 +13,6 @@ import {
   memo,
   type ReactNode,
 } from "react";
-import { Button } from "react-aria-components/Button";
 import {
   chartCategoryColorItems,
   chartColorUsers,
@@ -31,19 +37,18 @@ import {
   chartLayerKeys,
 } from "@composition/rendering/chart/layers";
 import type { ResolvedField } from "@composition/shared";
-import { useI18n } from "@/i18n";
+import { translateKey, useI18n } from "@/i18n";
 import { PropertyInput } from "../../components/property/PropertyInput";
 import { PropertyNumberInput } from "../../components/property/PropertyNumberInput";
 import { PropertyRowMenu } from "../../components/property/PropertyRowMenu";
 import { PropertySelect } from "../../components/property/PropertySelect";
-import { PropertySwitch } from "../../components/property/PropertySwitch";
+import { PropertyChipGroup } from "../../components/property/PropertyChipGroup";
+import { PropertySegment } from "../../components/property/PropertySegment";
 import { ACTION_ICONS } from "../../config/actionIcons";
 import "./ChartAuthoringControls.css";
 import type { moveItem as MoveItem } from "./chartPresentationPatch";
 import type { ChartPaletteChoices } from "./useChartPaletteChoices";
 import type { evaluateVisibility as EvaluateVisibility } from "./generic/evaluateVisibility";
-
-const AddIcon = ACTION_ICONS.add;
 
 /** 저장 항목 — 값만 있는 객체 (키는 `chartLayerKeys(type)` 로 닫힌다). */
 type StoredLayer = Record<string, unknown> & {
@@ -80,6 +85,13 @@ function readLayers(raw: unknown): StoredLayer[] {
       typeof (item as StoredLayer).type === "string",
   );
 }
+/** 차트 본체의 「곡선」 과 같은 아이콘 (`fieldEditor` `ICON_SEG.curve`). */
+const CURVE_ICONS: Readonly<Record<string, LucideIcon>> = {
+  linear: ChartLine,
+  monotone: ChartSpline,
+  step: StepForward,
+};
+
 const isLayerType = (type: string): type is ChartLayerType =>
   Object.hasOwn(CHART_LAYER_OPTIONS, type);
 
@@ -135,6 +147,67 @@ export function chartLayerOptionValues(
   return effective;
 }
 
+/**
+ * 레이어를 하나 더한 목록 — 구획 머리줄의 「+」 가 쓴다. 레이어를 받지 않는 종류 · 상한이면 null.
+ */
+export function appendedChartLayers(
+  props: Record<string, unknown>,
+  rows: readonly ChartRow[],
+  valueOptions: readonly ChartLayerValueOption[],
+  paletteLength: number,
+): StoredLayer[] | null {
+  const chartType = String(props.chartType ?? "");
+  const base = (
+    CHART_LAYER_BASES as Record<
+      string,
+      (typeof CHART_LAYER_BASES)[keyof typeof CHART_LAYER_BASES]
+    >
+  )[chartType];
+  const layers = readLayers(props.layers);
+  if (!base || !("group" in base) || !base.open) return null;
+  const type = base.layers.find((item) => item !== chartType) ?? base.layers[0];
+  if (!type || layers.length >= CHART_LAYERS_MAX) return null;
+  const palette = Math.max(1, paletteLength);
+  const baseItems =
+    chartCategoryColorItems(props as unknown as ChartProps, rows, palette) ??
+    chartSeriesItemsAndNatural(props as unknown as ChartProps, rows, palette)
+      .items;
+  const users = chartColorUsers(props, baseItems, palette);
+  const used = new Set(layers.map((layer) => layer.id));
+  let n = layers.length + 1;
+  while (used.has(`L${n}`)) n += 1;
+  // 색 — base 항목 뒤의 다음 빈 토큰 (base 항목 수가 바뀌어도 레이어 색이 그대로다).
+  const slot = layerColorSlots(
+    [undefined],
+    baseItems.length,
+    users.map((user) => user.seriesIndex),
+    palette,
+  )[0]!;
+  // 값 필드 — Chart 의 값 필드 (값 열 여러 개면 첫 값 열). 원천에 없는 열이면 비워 두고 고르게 한다
+  //   (`metric` 의 기본값 `value` 가 원천에 없는 Chart — 재지정 슬롯, breakdown §3.1).
+  const own =
+    props.dataMode === "columns" && Array.isArray(props.valueFields)
+      ? props.valueFields[0]
+      : props.metric;
+  // 이름으로 맞은 열은 선택지의 저장값 (`#id`) 으로 쓴다 — key 그대로면 목록에 같은 이름이 두 번 나온다.
+  const matched =
+    typeof own === "string"
+      ? valueOptions.find(
+          (option) => option.value === own || option.label === own,
+        )
+      : undefined;
+  const value =
+    typeof own !== "string" || own === ""
+      ? (valueOptions[0]?.value ?? "")
+      : valueOptions.length === 0
+        ? own
+        : (matched?.value ?? "");
+  return [
+    ...layers,
+    { id: `L${n}`, type, value, colorToken: seriesTokenName(slot) },
+  ];
+}
+
 export const ChartLayerControls = memo(function ChartLayerControls({
   fields,
   contract,
@@ -162,6 +235,7 @@ export const ChartLayerControls = memo(function ChartLayerControls({
   onPatch: (patch: Record<string, unknown>) => void;
 }) {
   const { t } = useI18n();
+  const term = (text: string) => translateKey(t, `chartTerms.${text}`, text);
   const props = Object.fromEntries(
     fields.map((field) => [field.key, field.currentValue]),
   ) as Record<string, unknown>;
@@ -213,45 +287,6 @@ export const ChartLayerControls = memo(function ChartLayerControls({
         return token ? { ...rest, colorToken: token } : rest;
       }),
     });
-  };
-
-  const add = () => {
-    const type =
-      base.layers.find((item) => item !== chartType) ?? base.layers[0];
-    if (!type) return;
-    const used = new Set(layers.map((layer) => layer.id));
-    let n = layers.length + 1;
-    while (used.has(`L${n}`)) n += 1;
-    // 색 — base 항목 뒤의 다음 빈 토큰 (base 항목 수가 바뀌어도 레이어 색이 그대로다).
-    const slot = layerColorSlots(
-      [undefined],
-      baseItems.length,
-      users.map((user) => user.seriesIndex),
-      palette,
-    )[0]!;
-    // 값 필드 — Chart 의 값 필드 (값 열 여러 개면 첫 값 열). 원천에 없는 열이면 비워 두고 고르게 한다
-    //   (`metric` 의 기본값 `value` 가 원천에 없는 Chart — 재지정 슬롯, breakdown §3.1).
-    const own =
-      props.dataMode === "columns" && Array.isArray(props.valueFields)
-        ? props.valueFields[0]
-        : props.metric;
-    // 이름으로 맞은 열은 선택지의 저장값 (`#id`) 으로 쓴다 — key 그대로면 목록에 같은 이름이 두 번 나온다.
-    const matched =
-      typeof own === "string"
-        ? valueOptions.find(
-            (option) => option.value === own || option.label === own,
-          )
-        : undefined;
-    const value =
-      typeof own !== "string" || own === ""
-        ? (valueOptions[0]?.value ?? "")
-        : valueOptions.length === 0
-          ? own
-          : (matched?.value ?? "");
-    write([
-      ...layers,
-      { id: `L${n}`, type, value, colorToken: seriesTokenName(slot) },
-    ]);
   };
 
   const typeOptions = (current: string) =>
@@ -450,20 +485,13 @@ export const ChartLayerControls = memo(function ChartLayerControls({
               if (!field || !evaluateVisibility(field.visibleWhen, effective))
                 return null;
               const value = effective[key];
-              if (field.kind === "boolean")
-                return (
-                  <PropertySwitch
-                    key={key}
-                    label={field.label}
-                    isSelected={value === true}
-                    onChange={(next) => set(index, key, next)}
-                  />
-                );
+              // boolean 은 칸이 아니라 아래 칩 한 묶음.
+              if (field.kind === "boolean") return null;
               if (field.kind === "number")
                 return (
                   <PropertyNumberInput
                     key={key}
-                    label={field.label}
+                    label={term(field.label)}
                     value={typeof value === "number" ? value : undefined}
                     min={field.min}
                     max={field.max}
@@ -471,20 +499,48 @@ export const ChartLayerControls = memo(function ChartLayerControls({
                     onChange={(next) => set(index, key, next)}
                   />
                 );
+              const options = (field.options ?? []).filter((option) =>
+                evaluateVisibility(option.visibleWhen, effective),
+              );
+              if (key === "curve")
+                return (
+                  <PropertySegment
+                    key={key}
+                    label={term(field.label)}
+                    value={typeof value === "string" ? value : "linear"}
+                    options={options.map((option) => ({
+                      value: option.value,
+                      label: term(option.label),
+                      icon: CURVE_ICONS[option.value],
+                    }))}
+                    onChange={(next) => set(index, key, next)}
+                  />
+                );
               return (
                 <PropertySelect
                   key={key}
-                  label={field.label}
+                  label={term(field.label)}
                   value={typeof value === "string" ? value : ""}
-                  options={(field.options ?? []).filter((option) =>
-                    evaluateVisibility(option.visibleWhen, effective),
-                  )}
+                  options={options}
                   onChange={(next) => set(index, key, next || undefined)}
                 />
               );
             })}
           </>,
         );
+        const chips = optionKeys.flatMap((key) => {
+          const field = fieldOf(key);
+          return field?.kind === "boolean" &&
+            evaluateVisibility(field.visibleWhen, effective)
+            ? [
+                {
+                  key,
+                  label: term(field.label),
+                  selected: effective[key] === true,
+                },
+              ]
+            : [];
+        });
         const rows: ReactNode[][] = [];
         for (let i = 0; i < cells.length; i += 2)
           rows.push(cells.slice(i, i + 2));
@@ -559,21 +615,17 @@ export const ChartLayerControls = memo(function ChartLayerControls({
                 {row}
               </div>
             ))}
+            {chips.length > 0 ? (
+              <PropertyChipGroup
+                ariaLabel={name}
+                chips={chips}
+                onToggle={(key, selected) => set(index, key, selected)}
+              />
+            ) : null}
           </div>
         );
       })}
       <div className="chart-actions">
-        <Button
-          type="button"
-          className="control-button"
-          data-variant="add"
-          data-chart-add-layer=""
-          isDisabled={layers.length >= CHART_LAYERS_MAX}
-          onPress={add}
-        >
-          <AddIcon aria-hidden="true" size={14} />
-          {t("chart.addLayer")}
-        </Button>
         {layers.length >= CHART_LAYERS_MAX ? (
           <span slot="description" role="status">
             {t("chart.layersMaxHint", { max: CHART_LAYERS_MAX })}
