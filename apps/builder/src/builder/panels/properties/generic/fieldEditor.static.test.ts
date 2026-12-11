@@ -124,10 +124,12 @@ describe("fieldEditor — 사용자 판정 매핑", () => {
       type: "seg",
       span: "wide",
     });
+    // 필수 표시는 아이콘 seg (별표 · 글자) — 2026-12-12 시안
     expect(editorOf("TextField", "necessityIndicator")).toMatchObject({
       type: "seg",
       span: "half",
     });
+    expect(editorOf("TextField", "necessityIndicator")).toHaveProperty("icons");
     expect(editorOf("ToggleButtonGroup", "density")).toMatchObject({
       type: "seg",
     });
@@ -238,7 +240,11 @@ describe("fieldEditor — 사용자 판정 매핑", () => {
       max: 360,
     });
     expect(editorOf("TextField", "maxLength").type).toBe("stepper");
-    expect(editorOf("Popover", "offset").type).toBe("stepper");
+    // px 길이는 단위를 단 숫자 칸 (2026-12-12 시안)
+    expect(editorOf("Popover", "offset")).toMatchObject({
+      type: "number",
+      suffix: "px",
+    });
     // RAC `weeksInMonth` 는 기본값이 없다 (없음 = locale 의 그 달 주 수) — 슬라이더는 빈 값을
     //   그리지 못해 min 1 을 값처럼 보였다. 빈 칸이 되는 스텝퍼.
     expect(editorOf("Calendar", "weeksInMonth").type).toBe("stepper");
@@ -253,11 +259,53 @@ describe("fieldEditor — 사용자 판정 매핑", () => {
     expect(editorOf("Meter", "value").type).toBe("slider-bound");
   });
 
+  // 사용자 결정 2026-12-12 「속성 재분류 시안」 조작 방식 변경.
+  it("일정 달력의 수는 입력칸 · Badge 값은 숫자 칸 · 동시 업로드는 1·2·3 · 채움 시작점은 슬라이더", () => {
+    for (const key of [
+      "daysInView",
+      "dayStartHour",
+      "dayEndHour",
+      "slotDuration",
+      "snapDuration",
+    ])
+      expect(editorOf("EventCalendar", key)).toMatchObject({ type: "number" });
+    expect(editorOf("Badge", "value")).toMatchObject({ type: "number" });
+    expect(editorOf("FileUpload", "parallelUploads")).toMatchObject({
+      type: "seg",
+      numbers: [1, 2, 3],
+    });
+    expect(editorOf("Slider", "fillOffset").type).toBe("slider-bound");
+  });
+
+  it("방향 · 선택 날짜 위치 · 위치 · 격자선 · 모서리 · 밀도 · 오버플로는 아이콘 seg", () => {
+    for (const [type, key] of [
+      ["Select", "direction"],
+      ["Calendar", "selectionAlignment"],
+      ["Timeline", "position"],
+      ["Gantt", "timelineLines"],
+      ["ColorSwatch", "rounding"],
+      ["Table", "density"],
+      ["Table", "overflowMode"],
+    ] as const) {
+      const editor = editorOf(type, key);
+      expect(editor.type, `${type}.${key}`).toBe("seg");
+      expect(editor.type === "seg" && editor.icons != null).toBe(true);
+    }
+    // 격자선은 눌린 단추를 다시 눌러 끈다 (없음 단추 없음)
+    expect(editorOf("Gantt", "timelineLines")).toMatchObject({
+      offValue: "none",
+    });
+    // 6방향 MenuTrigger 는 아이콘이 없는 값이 있어 글자 그대로
+    expect(editorOf("MenuTrigger", "direction")).not.toHaveProperty("icons");
+  });
+
   it("같은 키는 어느 컴포넌트에서든 같은 컨트롤 종류", () => {
     const seen = new Map<string, string>();
     for (const { type, field } of fields) {
       // 옵션 집합이 다르면 다른 필드 (Button.type 3 ↔ Input.type 7) — 키 + 옵션 서명으로 본다
       //   kind 가 다르면 (RadioGroup.value enum ↔ Slider.value number) 다른 필드
+      // Badge 의 값은 개수 (min 1 · 형제 범위 없음) — 숫자 칸 (2026-12-12 시안)
+      if (type === "Badge" && field.key === "value") continue;
       const sig = `${field.kind}:${field.key}|${(field.options ?? []).map((o) => o.value).join(",")}`;
       const editor = resolveFieldEditor(field);
       const prev = seen.get(sig);

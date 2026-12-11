@@ -60,7 +60,7 @@ export const paginationBinding: PrimitiveBinding = {
       showRowsPerPage: {
         kind: "boolean",
         label: "Rows per page",
-        section: "content",
+        section: "appearance",
         default: false,
       },
       // 2026-11-19 사용자 결정 — the number buttons a list-paging Pagination shows at once: a window
@@ -69,7 +69,7 @@ export const paginationBinding: PrimitiveBinding = {
       pageRange: {
         kind: "number",
         label: "Page range",
-        section: "content",
+        section: "appearance",
         default: PAGINATION_PAGE_RANGE_DEFAULT,
         min: 1,
         step: 1,

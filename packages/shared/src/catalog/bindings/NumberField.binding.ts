@@ -14,6 +14,7 @@ import {
   S2_PANEL_NUMBER_COMMIT_ACCEPTS,
 } from "./s2RacProps";
 import type { PrimitiveBinding } from "../types";
+import { DATE_LOCALE_PROP } from "./dateLocaleProps";
 import { FORMAT_OPTIONS_PROP } from "./numberFormatProps";
 import { VALIDATE_PROP } from "./validateProp";
 
@@ -131,7 +132,7 @@ export const numberFieldBinding: PrimitiveBinding = {
       necessityIndicator: {
         kind: "enum",
         label: "Necessity Indicator",
-        section: "appearance",
+        section: "validation",
         // RSP/RAC 기본 표시는 icon (`*`) — seg 가 선택 없이 시작하지 않도록 (2026-09-16 사용자 결정)
         default: "icon",
         options: [
@@ -141,7 +142,7 @@ export const numberFieldBinding: PrimitiveBinding = {
       },
       // ADR-915 P1-g (2026-07-16): RAC NumberField 공식 locale — delegatedDom `numberfield` 가
       //   `props.locale` 를 RAC NumberField 로 전달(숫자 포맷 로케일).
-      locale: { kind: "string", label: "Locale", section: "locale" },
+      locale: DATE_LOCALE_PROP,
     },
     toRacProps: "default",
     // size 는 DOM 에서 delegatedDom `numberfield` (`nodeTreeField`) 가 `data-size` 로 싣는다

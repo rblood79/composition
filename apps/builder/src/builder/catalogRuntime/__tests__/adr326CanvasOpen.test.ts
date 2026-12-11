@@ -120,11 +120,11 @@ async function placeColumns(props: Record<string, unknown> = {}) {
 }
 
 describe("ADR-326 G4 — Canvas: a columns Cascader's just-opened screen", () => {
-  it("Open 은 Value 절의 칸 (S2 Picker 의 isOpen) — 시작 열림은 패널에 없다", () => {
+  it("Open 은 Popup 절의 칸 (S2 Picker 의 isOpen) — 시작 열림은 패널에 없다", () => {
     expect(cascaderBinding.props.accepts.isOpen).toMatchObject({
       kind: "boolean",
       label: "Open",
-      section: "value",
+      section: "overlay",
     });
     expect(cascaderBinding.props.accepts.defaultOpen).toMatchObject({
       editorHidden: true,

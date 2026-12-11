@@ -91,6 +91,67 @@ export const DATE_CALENDAR_SYSTEM_PROP: PropContract = {
 };
 
 /**
+ * IANA time zone (Gantt · EventCalendar — 사용자 결정 2026-12-12 「시간대 = 목록」): the zones a document
+ * names. Unset = the viewer's own zone. A written value outside the list is kept as it is.
+ */
+const TIME_ZONES: readonly string[] = [
+  "UTC",
+  "Pacific/Honolulu",
+  "America/Anchorage",
+  "America/Los_Angeles",
+  "America/Denver",
+  "America/Chicago",
+  "America/New_York",
+  "America/Toronto",
+  "America/Mexico_City",
+  "America/Bogota",
+  "America/Sao_Paulo",
+  "America/Argentina/Buenos_Aires",
+  "Atlantic/Reykjavik",
+  "Europe/London",
+  "Europe/Lisbon",
+  "Europe/Madrid",
+  "Europe/Paris",
+  "Europe/Berlin",
+  "Europe/Rome",
+  "Europe/Amsterdam",
+  "Europe/Stockholm",
+  "Europe/Warsaw",
+  "Europe/Athens",
+  "Europe/Istanbul",
+  "Europe/Moscow",
+  "Africa/Cairo",
+  "Africa/Lagos",
+  "Africa/Johannesburg",
+  "Asia/Jerusalem",
+  "Asia/Dubai",
+  "Asia/Karachi",
+  "Asia/Kolkata",
+  "Asia/Dhaka",
+  "Asia/Bangkok",
+  "Asia/Jakarta",
+  "Asia/Singapore",
+  "Asia/Hong_Kong",
+  "Asia/Shanghai",
+  "Asia/Taipei",
+  "Asia/Seoul",
+  "Asia/Tokyo",
+  "Australia/Perth",
+  "Australia/Sydney",
+  "Pacific/Auckland",
+];
+
+export const TIME_ZONE_PROP: PropContract = {
+  kind: "enum",
+  label: "Time zone",
+  section: "locale",
+  options: [
+    { value: "", label: "Browser default" },
+    ...TIME_ZONES.map((value) => ({ value, label: value })),
+  ],
+};
+
+/**
  * S2 `firstDayOfWeek` (Calendar · RangeCalendar · DatePicker · DateRangePicker — 1.8.0): the week's
  * first column. Unset = the locale's own first day (RAC `useCalendarGrid`); a picker hands its
  * value to its calendar through RAC's calendar context.

@@ -36,12 +36,12 @@ export const stepListBinding: PrimitiveBinding = {
       defaultSelectedKey: {
         kind: "string",
         label: "Current step",
-        section: "value",
+        section: "selection",
       },
       defaultLastCompletedStep: {
         kind: "string",
         label: "Last completed step",
-        section: "value",
+        section: "selection",
       },
       orientation: {
         kind: "enum",

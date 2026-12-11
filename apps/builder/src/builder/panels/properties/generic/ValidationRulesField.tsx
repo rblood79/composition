@@ -34,6 +34,8 @@ import { PropertyFieldset } from "../../../components/property/PropertyFieldset"
 import { PropertyInput } from "../../../components/property/PropertyInput";
 import { PropertyRowMenu } from "../../../components/property/PropertyRowMenu";
 import { PropertySelect } from "../../../components/property/PropertySelect";
+import { ActionTooltipTrigger, SwatchIconButton } from "../../../components/ui";
+import { iconProps } from "../../../../utils/ui/uiConstants";
 import "./ValidationRulesField.css";
 
 const AddIcon = ACTION_ICONS.add;
@@ -346,7 +348,10 @@ export function ValidationRulesField({
                             label={t("validationRules.compareWith")}
                             value={reference || FIXED}
                             options={[
-                              { value: FIXED, label: t("validationRules.fixed") },
+                              {
+                                value: FIXED,
+                                label: t("validationRules.fixed"),
+                              },
                               ...subjects
                                 .filter((subject) => subject.id !== subjectId)
                                 .map((subject) => ({
@@ -407,10 +412,31 @@ export function ValidationRulesField({
             </div>
           );
         })}
-        <Button className="control-button" data-variant="add" onPress={add}>
-          <AddIcon size={14} aria-hidden />
-          {t("validationRules.add")}
-        </Button>
+        {/* 규칙이 없으면 빈 상자 「규칙 없음」 — 추가는 행 오른쪽 + 아이콘 (사용자 결정 2026-12-12) */}
+        <div
+          className="validation-rule-row"
+          data-empty={rules.length === 0 || undefined}
+        >
+          {rules.length === 0 ? (
+            <span className="validation-rule-empty">
+              {t("validationRules.none")}
+            </span>
+          ) : (
+            <span />
+          )}
+          <ActionTooltipTrigger tooltip={t("validationRules.add")}>
+            <SwatchIconButton
+              aria-label={t("validationRules.add")}
+              onPress={add}
+            >
+              <AddIcon
+                size={iconProps.size}
+                strokeWidth={iconProps.strokeWidth}
+                aria-hidden
+              />
+            </SwatchIconButton>
+          </ActionTooltipTrigger>
+        </div>
       </div>
     </PropertyFieldset>
   );

@@ -59,7 +59,7 @@ describe("Properties 필드 규칙 — 매핑표 dispatch · 칩 묶음 · 섹�
     expect(s).toContain(
       'CHIP_GROUP_ORDER: readonly ChipGroup[] = ["Options", "Show", "Fill"]',
     );
-    expect(s).toContain("splitChipFields(sectionFields)");
+    expect(s).toContain("splitChipFields(rest)");
     expect(s).toContain("{renderRows(sourceRows)}");
     expect(s).toContain("{renderSectionRows(section, rows)}");
     expect(s).toContain("<ChipGroupField");
@@ -74,8 +74,8 @@ describe("Properties 필드 규칙 — 매핑표 dispatch · 칩 묶음 · 섹�
     expect(s).toContain("<PropertyNumberInput");
   });
 
-  // (Collection — a collection's data binding — follows Content: 2026-10-23 「Collection 섹션 분리」.)
-  it("섹션 순서 content → value → collection → series → layout → state → locale (appearance · interaction 은 병합), 필드는 kind 묶음", async () => {
+  // 사용자 결정 2026-12-12 「속성 재분류 시안」 — 콘텐츠 · 모양 · 데이터 · 값 · 선택 · 전용 구획 · 팝업 · 검증 · 동작 · 형식.
+  it("섹션 순서 content → appearance → … → locale (선택 · 전용 구획 · 팝업 · 검증 · 폼이 섹션), 필드는 kind 묶음", async () => {
     const s = await source();
     const table = s.slice(
       s.indexOf("const DISPLAY_SECTIONS"),
@@ -84,18 +84,25 @@ describe("Properties 필드 규칙 — 매핑표 dispatch · 칩 묶음 · 섹�
     const order = [...table.matchAll(/key: "(\w+)"/g)].map((m) => m[1]);
     expect(order).toEqual([
       "content",
-      "value",
+      "appearance",
+      "layout",
       "collection",
       "series",
-      "layout",
+      "value",
+      "selection",
+      "sort",
+      "rows",
+      "timeline",
+      "schedule",
+      "calendar",
+      "overlay",
+      "validation",
       "state",
       "locale",
     ]);
+    expect(table).toContain('{ key: "content", members: ["content"] },');
     expect(table).toContain(
-      '{ key: "content", members: ["content", "appearance"] },',
-    );
-    expect(table).toContain(
-      'title: "Behavior",\n    members: [\n      "state",\n      "validation",\n      "forms",\n      "overlay",\n      "interaction",\n      "accessibility",\n    ],',
+      'members: ["state", "behavior", "interaction", "accessibility"],',
     );
     expect(s).toContain("packFieldRows(sortFields(list))");
     expect(s).toContain("isSingleChoice(field)");

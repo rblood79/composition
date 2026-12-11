@@ -96,7 +96,7 @@ export const rangeCalendarBinding: PrimitiveBinding = {
       allowsNonContiguousRanges: {
         kind: "boolean",
         label: "Non-contiguous Ranges",
-        section: "state",
+        section: "value",
       },
       // react-aria.adobe.com "International calendars": unset = the browser's locale.
       locale: DATE_LOCALE_PROP,

@@ -39,7 +39,7 @@ export const cascaderBinding: PrimitiveBinding = {
       defaultValue: {
         kind: "selection-value",
         label: "Value",
-        section: "value",
+        section: "selection",
       },
       // ADR-326 Phase 4 — S2 Picker's open state: the Value section's 「Open」 draws the just-opened
       //   screen on the Canvas too (ADR-322 결정 11 · R6 대체), a running Preview starts open.
@@ -88,7 +88,7 @@ export const cascaderBinding: PrimitiveBinding = {
       selectionMode: {
         kind: "enum",
         label: "Selection Mode",
-        section: "state",
+        section: "selection",
         default: "single",
         options: [
           { value: "single", label: "Single" },
@@ -99,7 +99,7 @@ export const cascaderBinding: PrimitiveBinding = {
       allowsBranchSelection: {
         kind: "boolean",
         label: "Select any level",
-        section: "state",
+        section: "selection",
       },
       // 사용자 결정 7 (2026-11-27): the whole path — a leaf name repeats across parents.
       displayMode: {
@@ -149,7 +149,7 @@ export const cascaderBinding: PrimitiveBinding = {
       necessityIndicator: {
         kind: "enum",
         label: "Necessity Indicator",
-        section: "appearance",
+        section: "validation",
         default: "icon",
         options: [
           { value: "icon", label: "Icon" },

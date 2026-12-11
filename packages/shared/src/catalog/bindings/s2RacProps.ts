@@ -188,7 +188,7 @@ export const S2_PANEL_DISALLOW_EMPTY_ACCEPTS: Readonly<
   disallowEmptySelection: panel({
     kind: "boolean",
     label: "Disallow Empty Selection",
-    section: "state",
+    section: "selection",
   }),
 };
 

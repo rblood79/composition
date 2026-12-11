@@ -4,11 +4,27 @@ import { ACTION_ICONS } from "../../../config/actionIcons";
 import { catalogItemInsertChoices } from "../../../catalogRuntime/itemInsert";
 import { useCatalogWorkspace } from "../../../catalogRuntime/react";
 import { CatalogPropertyGroup } from "./CatalogPropertyGroup";
-import { PropertySelect } from "../../../components/property/PropertySelect";
+import { PropertyRowMenu } from "../../../components/property/PropertyRowMenu";
 import { useCatalogCommandRunner } from "../../../catalogRuntime/commandRunner";
 import { Button } from "react-aria-components/Button";
 
 const AddIcon = ACTION_ICONS.add;
+
+/** 메뉴 항목 이름 — 영어 부품 이름 대신 하는 일 (Select · Table 의 내용 추가). */
+const INSERT_LABELS: Readonly<
+  Record<
+    string,
+    | "propertiesPanel.insertItem"
+    | "propertiesPanel.insertGroup"
+    | "propertiesPanel.insertColumn"
+    | "propertiesPanel.insertRow"
+  >
+> = {
+  ListBoxItem: "propertiesPanel.insertItem",
+  ListBoxSection: "propertiesPanel.insertGroup",
+  Column: "propertiesPanel.insertColumn",
+  Row: "propertiesPanel.insertRow",
+};
 
 /**
  * ADR-248 4e: the old slot section's item "+" (same rows and classes) — a list frame, a group, a
@@ -19,8 +35,11 @@ const AddIcon = ACTION_ICONS.add;
  */
 export const CatalogItemInsertSection = memo(function CatalogItemInsertSection({
   identity,
+  inHeader = false,
 }: {
   identity: string;
+  /** 구획 머리줄의 + 메뉴 (사용자 결정 2026-12-12 — 종류가 둘 이상일 때) · 아니면 본문의 한 종류 행. */
+  inHeader?: boolean;
 }) {
   const { t } = useI18n();
   const workspace = useCatalogWorkspace();
@@ -54,27 +73,31 @@ export const CatalogItemInsertSection = memo(function CatalogItemInsertSection({
     [position, revision, workspace],
   );
   if (!choices.length) return null;
-  if (choices.length > 1)
+  if (choices.length > 1) {
+    if (!inHeader) return null;
+    const label = (type: string) => {
+      const known = INSERT_LABELS[type];
+      return known ? t(known) : type;
+    };
     return (
-      <div className="fieldset-row" data-wide="true" data-item-insert>
-        <PropertySelect
+      <span data-item-insert>
+        <PropertyRowMenu
+          quiet
+          icon={AddIcon}
           label={t("propertiesPanel.slotAddContent")}
-          value=""
-          options={[
-            { value: "", label: `${t("propertiesPanel.slotAddContent")}…` },
-            ...choices.map((choice) => ({
-              value: choice.type,
-              label: choice.type,
-            })),
-          ]}
-          translateOptions={false}
-          onChange={(value) => {
-            const choice = choices.find((item) => item.type === value);
+          items={choices.map((choice) => ({
+            id: choice.type,
+            label: label(choice.type),
+          }))}
+          onAction={(type) => {
+            const choice = choices.find((item) => item.type === type);
             if (choice) run(choice.build());
           }}
         />
-      </div>
+      </span>
     );
+  }
+  if (inHeader) return null;
   return (
     <CatalogPropertyGroup
       group="item-insert"

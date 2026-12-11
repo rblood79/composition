@@ -59,6 +59,13 @@ import { ColorValueField } from "./ColorValueField";
 import { NumberFormatField } from "./NumberFormatField";
 import { NumberRangeField } from "./NumberRangeField";
 import { ValidationRulesField } from "./ValidationRulesField";
+import {
+  differs,
+  FieldRowActions,
+  HeaderToggleAction,
+  isResettable,
+  rowActionOf,
+} from "./FieldRowActions";
 import { catalogColumnTrack } from "../../../../../../../packages/shared/src/catalog/runtime/tableTracks";
 import { PropertyNumberInput } from "../../../components/property/PropertyNumberInput";
 import { PropertyPlacementPicker } from "../../../components/property/PropertyPlacementPicker";
@@ -105,6 +112,11 @@ import {
   useFieldValuesSnapshot,
 } from "./fieldValueSource";
 import { PxNumberInput } from "../../../components/property/PxNumberInput";
+import {
+  PLACEMENT_ASIDE_KEYS,
+  PlacementOffsetsAside,
+} from "./PlacementOffsetsAside";
+import { SELECTION_LOCK_KEY, SelectionLockAction } from "./SelectionLockAction";
 
 /**
  * ResolvedField.itemsManager(catalog self-contained schema) → specs `ItemsManagerField` 투영.
@@ -172,6 +184,9 @@ function isOptionsFromData(field: ResolvedField): boolean {
   return "optionsFromData" in field && field.optionsFromData === true;
 }
 
+/** 필수 표시 seg 의 「모두 끔」 신호 — 저장 값이 아니라 isRequired false 로 쓰인다. */
+const NECESSITY_OFF = "__off__";
+
 type PreviewField = (key: string, value: number | undefined) => void;
 
 interface GenericFieldRendererProps extends GenericFieldRouting {
@@ -212,6 +227,10 @@ interface GenericFieldRendererProps extends GenericFieldRouting {
 }
 
 interface GenericFieldProps extends GenericFieldRouting {
+  /** 위치 격자 오른쪽 칸 (간격 · 교차 간격) — 위치 칸에만. */
+  aside?: ReactNode;
+  /** 필수 표시 seg 와 한 몸인 isRequired 필드 — seg 가 켜짐/꺼짐을 대신 쓴다 (사용자 결정 2026-12-12). */
+  requiredField?: ResolvedField;
   /** `custom` 힌트의 컨트롤. */
   custom?: ReactNode;
   onPreview?: PreviewField;
@@ -396,36 +415,43 @@ interface SectionEntry {
  * 화면 섹션 표 — 순서 · 제목 · 분류 묶음을 한 곳에 둔다.
  *
  * - **분류 묶음 (`members`)**: 계약의 `section` 은 필드의 뜻 (분류) 이고, 패널은 함께 편집하는 것을 한
- *   섹션에 모은다 (사용자 결정 2026-11-12 「Property 탭 섹션 병합」): Content = 글자 + 모양 (Appearance),
- *   Behavior = 동작 (`state`) · 검증 · 폼 · 오버레이 · Interaction · 접근성. 행은 이 분류 순서로 묶음마다
- *   서고 (묶음 안은 한 key 순서 `KEY_ORDER`), 주입 컨트롤 (`sectionExtras`) 도 같은 분류 순서로 섹션 끝에
- *   선다. Validation · Forms · Overlay 는 섹션이 아니라 분류다 — 필드 하나짜리 접기 헤더를 만들지 않는다.
- * - **순서**: 계약의 등장 순서가 컴포넌트마다 달라 (Pagination 은 Appearance → Content, Disclosure 는
- *   State 가 Appearance 앞) 한 순서로 세운다: Content (글자 · 모양) → Value → Collection → Series (차트) →
- *   Layout → Behavior → Locale. 표 밖 섹션은 그 뒤에 계약 순서대로. Value 는 컴포넌트가 지금 담고 있는
- *   것 (값 · 선택 · 열림 · 펼침 — 사용자 결정 2026-11-12 「재배치」) 이라 Content 바로 뒤.
- * - **제목**: 없으면 key 의 첫 글자만 대문자. `state` (isDisabled · selectionMode · href …) 는 「Behavior」 —
- *   같은 패널의 ADR-214 상태 변수 절이 「State」 라 제목이 둘 겹쳤다 (2026-09-15).
+ *   섹션에 모은다. 사용자 결정 2026-12-12 「속성 재분류 시안」 이 2026-11-12 「Property 탭 섹션 병합」 을 대체한다:
+ *   콘텐츠 (글자) 와 모양 (Appearance) 은 다시 갈리고, 선택 (Selection) · 팝업 (overlay) 이 섹션이 되며,
+ *   검증 · 폼은 한 섹션, 동작 (`state`) 은 Behavior 하나다. 행은 이 분류 순서로 묶음마다 서고 (묶음 안은
+ *   한 key 순서 `KEY_ORDER`), 주입 컨트롤 (`sectionExtras`) 도 같은 분류 순서로 섹션 끝에 선다.
+ * - **순서**: 계약의 등장 순서가 컴포넌트마다 달라 한 순서로 세운다: Content → Appearance → Layout → Data
+ *   (Collection) → Series (차트) → Value → Selection → 전용 구획 (표 · 간트 · 일정 달력) → Popup → Validation ·
+ *   Forms → Behavior → Format · Locale. 표 밖 섹션은 그 뒤에 계약 순서대로. 전용 구획은 그 분류의 필드를
+ *   가진 컴포넌트에만 선다 (표 = Sort · Rows, 간트 = Timeline · Schedule, 일정 달력 = Calendar).
+ * - **제목**: 없으면 key 의 첫 글자만 대문자. `state` 는 「Behavior」 — 같은 패널의 ADR-214 상태 변수 절이
+ *   「State」 라 제목이 둘 겹쳤다 (2026-09-15).
  */
 const DISPLAY_SECTIONS: readonly SectionEntry[] = [
-  { key: "content", members: ["content", "appearance"] },
-  { key: "value", members: ["value"] },
-  { key: "collection", members: ["collection"] },
-  { key: "series", members: ["series"] },
+  { key: "content", members: ["content"] },
+  { key: "appearance", title: "Appearance", members: ["appearance"] },
   { key: "layout", members: ["layout"] },
+  { key: "collection", title: "Data", members: ["collection"] },
+  { key: "series", members: ["series"] },
+  { key: "value", members: ["value"] },
+  { key: "selection", title: "Selection", members: ["selection"] },
+  // 한 컴포넌트에만 서는 전용 구획 — 표 · 간트 · 일정 달력 (사용자 결정 2026-12-12 시안).
+  { key: "sort", title: "Sort & Search", members: ["sort"] },
+  { key: "rows", title: "Rows & Columns", members: ["rows"] },
+  { key: "timeline", title: "Timeline View", members: ["timeline"] },
+  { key: "schedule", title: "Schedule Rules", members: ["schedule"] },
+  { key: "calendar", title: "Calendar View", members: ["calendar"] },
+  { key: "overlay", title: "Popup", members: ["overlay"] },
+  {
+    key: "validation",
+    title: "Validation & Forms",
+    members: ["validation", "forms"],
+  },
   {
     key: "state",
     title: "Behavior",
-    members: [
-      "state",
-      "validation",
-      "forms",
-      "overlay",
-      "interaction",
-      "accessibility",
-    ],
+    members: ["state", "behavior", "interaction", "accessibility"],
   },
-  { key: "locale", members: ["locale"] },
+  { key: "locale", title: "Format & Locale", members: ["locale"] },
 ];
 /**
  * 한 컴포넌트가 자기 섹션 표를 쓰는 경우 (Chart 의 7묶음 — `chartPanelLayout.ts`). 표의 섹션은 항상 서고
@@ -572,6 +598,7 @@ const KEY_ORDER: readonly string[] = [
   "size",
   "orientation",
   "density",
+  "overflowMode",
   "labelPosition",
   "labelAlign",
   "align",
@@ -583,6 +610,26 @@ const KEY_ORDER: readonly string[] = [
   "selectionStyle",
   "validationBehavior",
   "menuTrigger",
+  // 선택 구획 — 「선택한 항목 | 비활성 항목」 이 한 행 (사용자 결정 2026-12-12 시안).
+  "selectionBehavior",
+  "defaultSelectedKeys",
+  "disabledKeys",
+  // 전용 구획 — 간트 「시간 단위 | 처음 확대」 · 일정 달력 「칸 길이 | 끌기 간격」 「하루 시작 | 하루 끝」.
+  "defaultScale",
+  "defaultZoom",
+  "dayStartHour",
+  "dayEndHour",
+  "slotDuration",
+  "snapDuration",
+  // 형식 · 로캘 — 모든 컴포넌트가 한 순서 (없는 칸은 당겨 채운다).
+  "locale",
+  "calendarSystem",
+  "timeZone",
+  "firstDayOfWeek",
+  "hourCycle",
+  "hideTimeZone",
+  "shouldForceLeadingZeros",
+  "formatOptions",
   // Chips: the value's, the look's, then availability and validation.
   "isSelected",
   "isIndeterminate",
@@ -656,24 +703,6 @@ function sortFields(fields: readonly ResolvedField[]): ResolvedField[] {
  *
  * 행은 최대 2 필드 — 훅은 두 슬롯을 무조건 부른다 (조건부 금지).
  */
-const NON_RESETTABLE_KINDS: ReadonlySet<string> = new Set([
-  "binding",
-  "items-manager",
-  "boolean",
-]);
-
-function isResettable(field: ResolvedField): boolean {
-  return field.baseValue !== undefined && !NON_RESETTABLE_KINDS.has(field.kind);
-}
-
-function differs(a: unknown, b: unknown): boolean {
-  if (Object.is(a, b)) return false;
-  if (typeof a === "object" && typeof b === "object" && a && b) {
-    return JSON.stringify(a) !== JSON.stringify(b);
-  }
-  return true;
-}
-
 const ResetIcon = ACTION_ICONS.reset;
 
 // memo — 행 배열은 `layoutSections` memo 안에서 같은 참조라 렌더러가 다시 그려도 건너뛴다.
@@ -960,6 +989,8 @@ const GenericField = memo(function GenericField({
   stateNames,
   custom,
   onPreview,
+  aside,
+  requiredField,
 }: GenericFieldProps) {
   const value = useFieldValue(
     elementId,
@@ -970,6 +1001,12 @@ const GenericField = memo(function GenericField({
   // origin 단일 진실로 write 분기 (semantic → props / style → props.style).
   const update = (v: unknown) =>
     writeField({ onSemanticUpdate, onStyleUpdate }, field, v);
+  const requiredValue = useFieldValue(
+    elementId,
+    requiredField?.origin ?? field.origin,
+    requiredField?.key ?? field.key,
+    requiredField?.baseValue,
+  );
 
   const { t } = useI18n();
 
@@ -1001,6 +1038,8 @@ const GenericField = memo(function GenericField({
           value={numeric}
           suffix={editor.suffix}
           placeholder={editor.placeholder}
+          min={field.min}
+          max={field.max}
           step={field.step}
           onChange={(next) => update(next)}
         />
@@ -1036,6 +1075,7 @@ const GenericField = memo(function GenericField({
             value={current}
             onChange={(v) => update(v)}
             options={options}
+            aside={aside}
           />
         );
       }
@@ -1070,14 +1110,36 @@ const GenericField = memo(function GenericField({
         return (
           <PropertySegment
             label={field.label}
-            value={glyphCustom ? "" : current}
-            onChange={(v) => update(v)}
+            value={
+              glyphCustom
+                ? ""
+                : requiredField
+                  ? requiredValue === true
+                    ? current
+                    : ""
+                  : current
+            }
+            onChange={(v) => {
+              if (!requiredField) return update(v);
+              // 둘 중 하나라도 켜면 isRequired true, 모두 끄면 false — 표시 방식은 마지막 선택을 남긴다.
+              const on = v !== NECESSITY_OFF;
+              if (on) update(v);
+              writeField(
+                { onSemanticUpdate, onStyleUpdate },
+                requiredField,
+                on
+                  ? true
+                  : requiredField.baseValue === true
+                    ? false
+                    : undefined,
+              );
+            }}
             outOfRangeHint={
               field.kind === "size" && !glyphCustom
                 ? `${currentLabel} · ${t("propertiesPanel.sizeOutOfRange")}`
                 : undefined
             }
-            offValue={editor.offValue}
+            offValue={requiredField ? NECESSITY_OFF : editor.offValue}
             options={segOptions.map((o) => ({
               value: o.value,
               label: o.label,
@@ -1280,6 +1342,26 @@ const GenericField = memo(function GenericField({
       );
 
     case "string-array": {
+      // 고를 수 있는 목록이 계약에 있으면 (간트 숨길 기능) 칩 — 켜짐 = 목록에 든다 (사용자 결정 2026-12-12).
+      if (field.options && field.options.length > 0) {
+        const picked = new Set(Array.isArray(value) ? value.map(String) : []);
+        return (
+          <PropertyChipGroup
+            label={field.label}
+            chips={field.options.map((option) => ({
+              key: option.value,
+              label: option.label,
+              selected: picked.has(option.value),
+            }))}
+            onToggle={(key, selected) => {
+              const next = (field.options ?? [])
+                .map((option) => option.value)
+                .filter((v) => (v === key ? selected : picked.has(v)));
+              update(next.length > 0 ? next : undefined);
+            }}
+          />
+        );
+      }
       const display = Array.isArray(value) ? value.join(", ") : "";
       return (
         <PropertyInput
@@ -1319,6 +1401,19 @@ const GenericField = memo(function GenericField({
       //   slider's prop sync looped on it.)
       const numeric =
         stored !== undefined && Number.isFinite(stored) ? stored : undefined;
+      // 수 한 칸씩 고르는 seg (FileUpload 동시 업로드 수 1 · 2 · 3)
+      if (editor.type === "seg" && editor.numbers)
+        return (
+          <PropertySegment
+            label={field.label}
+            value={numeric === undefined ? "" : String(numeric)}
+            onChange={(v) => update(Number(v))}
+            options={editor.numbers.map((n) => ({
+              value: String(n),
+              label: String(n),
+            }))}
+          />
+        );
       // 상한 있는 수 (strokeWidth · 각도 · 반지름 · 지속시간 …) 는 슬라이더 + 직접 입력 값 칸 —
       //   「어디쯤」 이 보인다 (Styles 「Width ──●── 1 px」 와 같은 행). 나머지는 스텝퍼.
       if (editor.type === "slider") {
@@ -1627,6 +1722,10 @@ interface SectionLayout {
   rows: ResolvedField[][];
   chipGroups: Array<{ group: ChipGroup; fields: ResolvedField[] }>;
   dependents: ResolvedField[][];
+  /** 행 오른쪽 칸으로 옮겨 간 필드 (기준 행 key 마다) — 칩 · 행에서는 빠져 있다. */
+  rowActionFields?: ReadonlyMap<string, readonly ResolvedField[]>;
+  /** 구획 머리줄 켜짐 · 꺼짐으로 옮겨 간 필드 (팝업의 열림). */
+  headerToggleFields?: readonly ResolvedField[];
 }
 
 /** 섹션에 계약 필드가 그리는 본문이 있는가 (원천 · 행 · 칩 · 종속 행). */
@@ -1635,7 +1734,8 @@ function hasContractRows(layout: SectionLayout): boolean {
     layout.sourceRows.length > 0 ||
     layout.rows.length > 0 ||
     layout.chipGroups.length > 0 ||
-    layout.dependents.length > 0
+    layout.dependents.length > 0 ||
+    (layout.headerToggleFields?.length ?? 0) > 0
   );
 }
 
@@ -1763,7 +1863,9 @@ function layoutSections(
     .map(([section, sectionFields]) => {
       const entry = sectionSet?.find((item) => item.key === section);
       if (entry) return layoutSetSection(entry, sectionFields);
-      const { rows, chipGroups, dependents } = splitChipFields(sectionFields);
+      const { actionFields, headerFields, rest } =
+        pullActionFields(sectionFields);
+      const { rows, chipGroups, dependents } = splitChipFields(rest);
       // 병합 섹션의 행은 분류 묶음 순서 (Behavior: 동작 → 검증 → 폼 → 오버레이 → Interaction → 접근성) 로,
       //   묶음 안은 한 key 순서. 반폭 짝은 묶음을 넘지 않는다. 칩은 섹션당 한 묶음 그대로.
       const members = table.members(section);
@@ -1783,8 +1885,39 @@ function layoutSections(
         rows: restRows,
         chipGroups,
         dependents: pack(dependents),
+        rowActionFields: actionFields,
+        headerToggleFields: headerFields,
       };
     });
+}
+
+/** 구획 머리줄 켜짐 · 꺼짐이 되는 필드 (팝업의 열림). */
+const HEADER_TOGGLE_KEYS: ReadonlySet<string> = new Set(["isOpen"]);
+
+/**
+ * 오른쪽 액션 칸 · 구획 머리줄로 옮겨 가는 필드를 뺀다 (사용자 결정 2026-12-12). 기준 행이 이 구획에 없으면
+ * (오류 메시지가 없는 컴포넌트의 Invalid) 옮기지 않고 그대로 칩 · 행으로 둔다.
+ */
+function pullActionFields(fields: readonly ResolvedField[]): {
+  actionFields: Map<string, ResolvedField[]>;
+  headerFields: ResolvedField[];
+  rest: ResolvedField[];
+} {
+  const anchors = new Set(fields.map((field) => field.key));
+  const actionFields = new Map<string, ResolvedField[]>();
+  const headerFields: ResolvedField[] = [];
+  const rest: ResolvedField[] = [];
+  for (const field of fields) {
+    const def = rowActionOf(field, anchors);
+    if (def) {
+      actionFields.set(def.anchor, [
+        ...(actionFields.get(def.anchor) ?? []),
+        field,
+      ]);
+    } else if (HEADER_TOGGLE_KEYS.has(field.key)) headerFields.push(field);
+    else rest.push(field);
+  }
+  return { actionFields, headerFields, rest };
 }
 
 /** 자기 섹션 표의 섹션 — 행 순서는 표의 `keys` (없는 key 는 뒤에 계약 순서). */
@@ -1841,7 +1974,7 @@ function layoutSetSection(
  * 같은 `section` 을 `PropertySection` 으로 묶되, 입력 순서(계약 순서)를 보존한다.
  */
 export const GenericFieldRenderer = memo(function GenericFieldRenderer({
-  fields,
+  fields: allFields,
   onSemanticUpdate,
   onStyleUpdate,
   elementId,
@@ -1855,6 +1988,37 @@ export const GenericFieldRenderer = memo(function GenericFieldRenderer({
   customEditors,
   onPreview,
 }: GenericFieldRendererProps) {
+  // 「빈 선택 금지」 는 칩이 아니라 선택 모드 행 끝의 자물쇠 (사용자 결정 2026-12-12 시안) — 선택 모드가
+  //   같은 목록에 있을 때만 칩 묶음에서 빠진다.
+  const lockField = allFields.some((f) => f.key === "selectionMode")
+    ? allFields.find((f) => f.key === SELECTION_LOCK_KEY)
+    : undefined;
+  // 위치 격자는 간격 · 교차 간격을 오른쪽 칸으로 받아 간다 (사용자 결정 2026-12-12 시안).
+  const asideFields = allFields.some((f) => f.key === "placement")
+    ? allFields.filter((f) => PLACEMENT_ASIDE_KEYS.includes(f.key))
+    : [];
+  // 「필수」 칩은 필수 표시 seg 와 한 몸 — 표시 방식을 하나라도 켜면 isRequired true, 모두 끄면 false.
+  const requiredField = allFields.some((f) => f.key === "necessityIndicator")
+    ? allFields.find((f) => f.key === "isRequired")
+    : undefined;
+  const fields = useMemo(
+    () =>
+      lockField || asideFields.length > 0 || requiredField
+        ? allFields.filter(
+            (f) =>
+              f !== lockField &&
+              f !== requiredField &&
+              !asideFields.includes(f),
+          )
+        : allFields,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      allFields,
+      lockField,
+      requiredField,
+      asideFields.map((f) => f.key).join("|"),
+    ],
+  );
   // ADR-159 P4a: 조상(또는 master 소비자) collection 소유자의 컬럼 — 필드 피커 소스.
   const ownerFields = useFieldOwnerFields(elementId);
   const ownerColumns = useMemo(
@@ -1915,9 +2079,69 @@ export const GenericFieldRenderer = memo(function GenericFieldRenderer({
       glyphCustom={field.kind === "size" && glyphSize?.custom === true}
       custom={customEditors?.[field.key]}
       onPreview={onPreview}
+      requiredField={
+        field.key === "necessityIndicator" ? requiredField : undefined
+      }
+      aside={
+        field.key === "placement" && asideFields.length > 0 ? (
+          <PlacementOffsetsAside
+            fields={asideFields}
+            elementId={elementId}
+            onChange={(sibling, next) =>
+              writeField({ onSemanticUpdate, onStyleUpdate }, sibling, next)
+            }
+          />
+        ) : undefined
+      }
     />
   );
 
+  const lockAction = lockField ? (
+    <SelectionLockAction
+      field={lockField}
+      elementId={elementId}
+      onChange={(next) =>
+        writeField({ onSemanticUpdate, onStyleUpdate }, lockField, next)
+      }
+    />
+  ) : null;
+  // 지금 그리는 섹션의 오른쪽 액션 필드 (기준 행 key 마다) — `sections.map` 이 섹션마다 채운다.
+  let sectionActionFields:
+    ReadonlyMap<string, readonly ResolvedField[]> | undefined;
+  const writeAction = (
+    field: Pick<ResolvedField, "origin" | "key">,
+    value: unknown,
+  ) => writeField({ onSemanticUpdate, onStyleUpdate }, field, value);
+  // 구획 머리줄: 새 테이블 (Data) · 켜짐 · 꺼짐 (Popup 의 열림) · 호출자가 단 액션 — 있는 것만, 이 순서로.
+  const headerActions = (layout: SectionLayout, section: string) => {
+    const create =
+      createsInHeader(section) && layout.sourceRows.length > 0 ? (
+        <CollectionBindingCreateAction elementId={elementId} inHeader />
+      ) : null;
+    const toggles = (layout.headerToggleFields ?? []).map((field) => (
+      <HeaderToggleAction
+        key={field.key}
+        field={field}
+        elementId={elementId}
+        write={writeAction}
+      />
+    ));
+    const extra = sectionHeaders?.[section]?.actions;
+    if (!create && toggles.length === 0) return extra;
+    return (
+      <>
+        {extra}
+        {toggles}
+        {create}
+      </>
+    );
+  };
+  const actionsOfRow = (row: readonly ResolvedField[]) => {
+    const found = row.flatMap(
+      (field) => sectionActionFields?.get(field.key) ?? [],
+    );
+    return found.length > 0 ? found : undefined;
+  };
   const renderRows = (packed: readonly ResolvedField[][]) =>
     packed.map((row) =>
       row.length === 1 && ROW_LAYOUT[row[0]!.kind] === "bare" ? (
@@ -1943,12 +2167,22 @@ export const GenericFieldRenderer = memo(function GenericFieldRenderer({
           {row.map((field) => renderField(field))}
           {glyphSize && row.some((field) => field.kind === "size") ? (
             <GlyphSizeAction source={glyphSize} />
+          ) : lockAction &&
+            row.some((field) => field.key === "selectionMode") ? (
+            lockAction
           ) : row.some((field) => rowActions?.[field.key] != null) ? (
             <div className="fieldset-actions actions-field">
               {row.map((field) => (
                 <Fragment key={field.key}>{rowActions?.[field.key]}</Fragment>
               ))}
             </div>
+          ) : actionsOfRow(row) ? (
+            <FieldRowActions
+              row={row}
+              actions={actionsOfRow(row)!}
+              elementId={elementId}
+              write={writeAction}
+            />
           ) : (
             <FieldRowResetAction
               row={row}
@@ -2016,6 +2250,7 @@ export const GenericFieldRenderer = memo(function GenericFieldRenderer({
       )}
       {sections.map((layout) => {
         const { section, sourceRows, rows, chipGroups, dependents } = layout;
+        sectionActionFields = layout.rowActionFields;
         const tail = extrasBySection.get(section);
         const lead = leadsBySection.get(section) ?? null;
         const head =
@@ -2058,13 +2293,7 @@ export const GenericFieldRenderer = memo(function GenericFieldRenderer({
             title={entry?.title ?? sectionTitle(section)}
             className={extrasOnly && !entry ? EXTRAS_ONLY_SECTION : undefined}
             badge={sectionHeaders?.[section]?.badge}
-            actions={
-              createsInHeader(section) && sourceRows.length > 0 ? (
-                <CollectionBindingCreateAction elementId={elementId} inHeader />
-              ) : (
-                sectionHeaders?.[section]?.actions
-              )
-            }
+            actions={headerActions(layout, section)}
           >
             {head}
             {renderRows(sourceRows)}

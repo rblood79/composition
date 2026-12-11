@@ -39,7 +39,7 @@ export const gridListBinding: PrimitiveBinding = {
       defaultSelectedKeys: {
         kind: "selection-keys",
         label: "Selected items",
-        section: "value",
+        section: "selection",
       },
       // S2 ListView `loadingState` — the bound collection's load (derived; the end loads more).
       loadingState: LOADING_STATE_PROP,
@@ -94,7 +94,7 @@ export const gridListBinding: PrimitiveBinding = {
       selectionMode: {
         kind: "enum",
         label: "Selection Mode",
-        section: "state",
+        section: "selection",
         default: "none",
         options: [
           { value: "none", label: "None" },
@@ -113,7 +113,7 @@ export const gridListBinding: PrimitiveBinding = {
       selectionStyle: {
         kind: "enum",
         label: "Selection Style",
-        section: "state",
+        section: "selection",
         default: "checkbox",
         options: [
           { value: "checkbox", label: "Checkbox" },
@@ -140,7 +140,7 @@ export const gridListBinding: PrimitiveBinding = {
       disallowEmptySelection: {
         kind: "boolean",
         label: "Disallow Empty Selection",
-        section: "state",
+        section: "selection",
       },
     },
     toRacProps: "default",

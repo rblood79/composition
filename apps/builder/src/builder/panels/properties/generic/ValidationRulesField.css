@@ -60,3 +60,16 @@
   color: var(--fg-muted);
   font-size: var(--text-xs);
 }
+
+/* 규칙이 없는 빈 상자 (사용자 결정 2026-12-12 「규칙 없음」). */
+.validation-rule-empty {
+  min-width: 0;
+  height: var(--control-size);
+  padding: 0 var(--spacing-sm);
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+}

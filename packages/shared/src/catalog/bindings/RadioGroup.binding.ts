@@ -98,7 +98,7 @@ export const radioGroupBinding: PrimitiveBinding = {
       //   제약(reference). 자유입력 시 오타로 선택 깨짐 → 자식 Radio value 기반 select.
       //   options 는 정적 배열로 표현 불가(자식 트리 의존) → resolveEditContract.deriveOptions
       //   의 RadioGroup 전용 분기가 node.children 에서 동적 파생. 2026-06-30 전수조사.
-      value: { kind: "enum", label: "Value", section: "value" },
+      value: { kind: "enum", label: "Value", section: "selection" },
       name: { kind: "string", label: "Name", section: "forms" },
       isRequired: { kind: "boolean", label: "Required", section: "validation" },
       isDisabled: { kind: "boolean", label: "Disabled", section: "state" },
@@ -112,7 +112,7 @@ export const radioGroupBinding: PrimitiveBinding = {
       necessityIndicator: {
         kind: "enum",
         label: "Necessity Indicator",
-        section: "appearance",
+        section: "validation",
         // RSP/RAC 기본 표시는 icon (`*`) — seg 가 선택 없이 시작하지 않도록 (2026-09-16 사용자 결정)
         default: "icon",
         options: [

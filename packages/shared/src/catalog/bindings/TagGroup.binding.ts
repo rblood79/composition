@@ -35,7 +35,7 @@ export const tagGroupBinding: PrimitiveBinding = {
       defaultSelectedKeys: {
         kind: "selection-keys",
         label: "Selected items",
-        section: "value",
+        section: "selection",
       },
       dataBinding: {
         kind: "binding",
@@ -111,7 +111,7 @@ export const tagGroupBinding: PrimitiveBinding = {
       selectionMode: {
         kind: "enum",
         label: "Selection Mode",
-        section: "state",
+        section: "selection",
         default: "none",
         options: [
           { value: "none", label: "None" },
@@ -131,7 +131,7 @@ export const tagGroupBinding: PrimitiveBinding = {
       disallowEmptySelection: {
         kind: "boolean",
         label: "Disallow Empty Selection",
-        section: "state",
+        section: "selection",
       },
       // 2026-11-18 S2 `disabledKeys` — the items it names are disabled (RAC; the Canvas paints them
       //   disabled — `catalogItemKeyDisabled`).
@@ -141,7 +141,7 @@ export const tagGroupBinding: PrimitiveBinding = {
       selectionBehavior: {
         kind: "enum",
         label: "Selection Behavior",
-        section: "state",
+        section: "selection",
         default: "toggle",
         options: [
           { value: "toggle", label: "Toggle" },

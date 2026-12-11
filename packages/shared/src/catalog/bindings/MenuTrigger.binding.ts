@@ -13,7 +13,7 @@ export const menuTriggerBinding: PrimitiveBinding = {
       // S2 체크리스트 §9 숨김 (2026-11-24) — 받기만, RAC 로 (`s2RacProps.ts`).
       ...S2_HIDDEN_FLIP_ACCEPTS,
 
-      isOpen: { kind: "boolean", label: "Open", section: "value" },
+      isOpen: { kind: "boolean", label: "Open", section: "overlay" },
       defaultOpen: {
         editorHidden: true,
         kind: "boolean",

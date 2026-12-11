@@ -1,7 +1,7 @@
 import type { PrimitiveBinding, PropContract } from "../types";
 
 const openProps: Record<string, PropContract> = {
-  isOpen: { kind: "boolean", label: "Open", section: "value" },
+  isOpen: { kind: "boolean", label: "Open", section: "overlay" },
   defaultOpen: {
     editorHidden: true,
     kind: "boolean",

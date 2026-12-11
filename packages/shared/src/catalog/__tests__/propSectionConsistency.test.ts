@@ -50,6 +50,17 @@ const SAME_NAME_DIFFERENT_PROP: Readonly<Record<string, string>> = {
   // A picker's · menu's `align` is where its popover sits against the trigger (overlay); a
   // ButtonGroup's · Column's · Cell's is how its content is aligned (Appearance).
   align: "popover alignment vs content alignment",
+  // 사용자 결정 2026-12-12 「속성 재분류 시안」 — a key sits in the section of what it does on that
+  // component: a Chart's marker selection stays Behavior (its own panel table), a Calendar's
+  // `selectionMode` is the kind of range it holds (Value); a Gantt's `isReadOnly` is a schedule rule,
+  // its `defaultDate` · `showWeekends` its time axis (EventCalendar's are Calendar View); a group's
+  // `defaultValue` is its selection (Cascader · ColorSwatchPicker), a gauge's is its Value.
+  selectionMode: "Chart marker selection · Calendar range kind vs selection",
+  disallowEmptySelection: "Chart marker selection vs selection",
+  isReadOnly: "Gantt schedule rule vs behavior",
+  defaultValue: "selection group vs held value",
+  defaultDate: "Gantt time axis vs EventCalendar view",
+  showWeekends: "Gantt time axis vs EventCalendar view",
 };
 
 function contracts(): Array<[string, string, PropContract]> {
@@ -153,23 +164,23 @@ describe("Design panel sections — one section per prop", () => {
     ).toEqual([]);
   });
 
-  it("values, selections, open and expanded are Value", () => {
-    const value = [
-      "isSelected",
-      "isIndeterminate",
-      "defaultSelectedKey",
-      "defaultSelectedKeys",
-      "isOpen",
-      "isExpanded",
-      "defaultInputValue",
-    ];
+  it("values and expanded are Value; selected keys are Selection; open is Popup", () => {
+    const value = ["isIndeterminate", "isExpanded", "defaultInputValue"];
+    const selection = ["defaultSelectedKey", "defaultSelectedKeys"];
     const TOGGLES = new Set(["Checkbox", "Radio", "Switch"]);
+    const GROUPS = new Set(["CheckboxGroup", "RadioGroup", "Select"]);
     const misplaced = contracts()
-      .filter(
-        ([type, key, contract]) =>
+      .filter(([type, key, contract]) => {
+        if (key === "isOpen") return contract.section !== "overlay";
+        if (selection.includes(key)) return contract.section !== "selection";
+        if (key === "value" && GROUPS.has(type))
+          return contract.section !== "selection";
+        return (
           (value.includes(key) || (key === "value" && !TOGGLES.has(type))) &&
-          contract.section !== "value",
-      )
+          !(key === "value" && GROUPS.has(type)) &&
+          contract.section !== "value"
+        );
+      })
       .map(([type, key, contract]) => `${type}.${key}: ${contract.section}`);
     expect(misplaced).toEqual([]);
   });
@@ -244,9 +255,11 @@ describe("ADR-308 — the selection is the group's", () => {
     ["SelectBoxGroup", "defaultSelectedKeys"],
     ["Tree", "expandedKeys"],
     ["Accordion", "expandedKeys"],
-  ])("%s offers %s in Value", (type, key) => {
+  ])("%s offers %s in its section", (type, key) => {
     const contract = accepts(type)[key];
-    expect(contract?.section).toBe("value");
+    expect(contract?.section).toBe(
+      key === "expandedKeys" ? "value" : "selection",
+    );
     expect(contract?.editorHidden).not.toBe(true);
   });
 });

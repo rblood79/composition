@@ -37,28 +37,27 @@ describe("UnavailableDatesField", () => {
     expect(onChange).toHaveBeenLastCalledWith(undefined);
   });
 
-  it("Add date · Add period append today; the row menu removes one", () => {
+  // 사용자 결정 2026-12-12 시안: 추가는 요일 칩 행 끝 ⋮ 메뉴 (날짜 · 기간).
+  it("the row-end menu adds a date or a period (today); a row menu removes one", () => {
     const today = new Date().toISOString().slice(0, 10);
     const onChange = renderField({ dates: ["2026-12-25"] });
-    fireEvent.click(screen.getByRole("button", { name: "Add date" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Add unavailable date" }),
+    );
+    fireEvent.click(screen.getByRole("menuitem", { name: "Add date" }));
     expect(onChange).toHaveBeenLastCalledWith({
       dates: ["2026-12-25", today],
     });
-    fireEvent.click(screen.getByRole("button", { name: "Add period" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Add unavailable date" }),
+    );
+    fireEvent.click(screen.getByRole("menuitem", { name: "Add period" }));
     expect(onChange).toHaveBeenLastCalledWith({
       dates: ["2026-12-25", { start: today, end: today }],
     });
     fireEvent.click(screen.getByRole("button", { name: "Date actions" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Remove" }));
     expect(onChange).toHaveBeenLastCalledWith(undefined);
-  });
-
-  it("the add buttons read 「Date」 · 「Period」 without 「Add」 (사용자 2026-12-06)", () => {
-    renderField(undefined);
-    const date = screen.getByRole("button", { name: "Add date" });
-    const period = screen.getByRole("button", { name: "Add period" });
-    expect(date.textContent?.trim()).toBe("Date");
-    expect(period.textContent?.trim()).toBe("Period");
   });
 
   it("a value that does not fit shows as empty", () => {

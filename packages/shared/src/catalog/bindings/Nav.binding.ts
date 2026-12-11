@@ -42,7 +42,7 @@ export const navBinding: PrimitiveBinding = {
       selectedRoute: {
         kind: "string",
         label: "Selected route",
-        section: "value",
+        section: "selection",
       },
       // kind:"size" 는 options 미보유(types.ts:139-142) — theme rule 동적 제공.
       size: {

@@ -68,7 +68,7 @@ export const calendarBinding: PrimitiveBinding = {
       selectionMode: {
         kind: "enum",
         label: "Selection Mode",
-        section: "state",
+        section: "value",
         default: "single",
         options: [
           { value: "single", label: "Single" },

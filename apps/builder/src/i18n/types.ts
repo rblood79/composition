@@ -924,6 +924,12 @@ export interface TranslationKeys {
     idDeduped: string;
     idAssigned: string;
     resetField: string;
+    fuzzySearch: string;
+    insertItem: string;
+    insertGroup: string;
+    insertColumn: string;
+    insertRow: string;
+    expandMultiple: string;
     /** Label Position 글자 seg 의 「옆」 (Top 은 styles.transform.top 재사용) */
     labelPositionSide: string;
     legacyBinding: string;

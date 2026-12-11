@@ -86,7 +86,7 @@ export const tabsBinding: PrimitiveBinding = {
       defaultSelectedKey: {
         kind: "enum",
         label: "Selected tab",
-        section: "value",
+        section: "selection",
       },
       isDisabled: { kind: "boolean", label: "Disabled", section: "state" },
     },

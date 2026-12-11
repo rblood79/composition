@@ -39,7 +39,7 @@ export const treeBinding: PrimitiveBinding = {
       defaultSelectedKeys: {
         kind: "selection-keys",
         label: "Selected items",
-        section: "value",
+        section: "selection",
       },
       // ADR-308 Phase 1: the group's expansion (S2 · RAC) — accepted; the panel offers it in Phase 2.
       // ADR-308 Phase 2: the group's expansion — its items as a check list (사용자 결정 3).
@@ -88,7 +88,7 @@ export const treeBinding: PrimitiveBinding = {
       selectionMode: {
         kind: "enum",
         label: "Selection Mode",
-        section: "state",
+        section: "selection",
         default: "single",
         options: [
           { value: "none", label: "None" },
@@ -104,7 +104,7 @@ export const treeBinding: PrimitiveBinding = {
       selectionStyle: {
         kind: "enum",
         label: "Selection Style",
-        section: "state",
+        section: "selection",
         default: "checkbox",
         options: [
           { value: "checkbox", label: "Checkbox" },
@@ -115,7 +115,7 @@ export const treeBinding: PrimitiveBinding = {
       disallowEmptySelection: {
         kind: "boolean",
         label: "Disallow Empty Selection",
-        section: "state",
+        section: "selection",
       },
     },
     toRacProps: "default",

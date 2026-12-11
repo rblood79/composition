@@ -494,10 +494,12 @@ export const CatalogSlotItemInsert = memo(function CatalogSlotItemInsert({
   target,
   type,
   identity,
+  inHeader,
 }: {
   target: EditTarget;
   type?: string;
   identity: string;
+  inHeader?: boolean;
 }) {
   const workspace = useCatalogWorkspace();
   const graph = workspace.runtime.graph;
@@ -511,5 +513,7 @@ export const CatalogSlotItemInsert = memo(function CatalogSlotItemInsert({
       catalogSlotInsertOptions(graph, target).length
     );
   });
-  return keeps ? <CatalogItemInsertSection identity={identity} /> : null;
+  return keeps ? (
+    <CatalogItemInsertSection identity={identity} inHeader={inHeader} />
+  ) : null;
 });

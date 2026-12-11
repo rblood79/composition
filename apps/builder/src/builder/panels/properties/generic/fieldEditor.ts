@@ -38,13 +38,30 @@ import {
   PanelTop,
   Pentagon,
   Percent,
+  Rows2,
   Rows3,
+  Rows4,
   StepForward,
+  Asterisk,
+  Type,
+  ArrowDownToLine,
+  ArrowUpToLine,
+  AlignHorizontalJustifyStart,
+  AlignHorizontalJustifyCenter,
+  AlignHorizontalJustifyEnd,
+  AlignStartVertical,
+  AlignEndVertical,
+  ArrowRightLeft,
+  Columns3,
+  Grid3x3,
+  Square,
+  SquareRoundCorner,
+  WrapText,
   LayoutDashboard,
   Minus,
   Ellipsis,
 } from "lucide-react";
-import { LineDashed } from "../../../components/icons";
+import { LineDashed, SquareOff } from "../../../components/icons";
 
 /** 칩 그룹 이름 — 섹션 안에서 같은 이름끼리 한 ToggleButtonGroup. */
 export type ChipGroup = "Options" | "Show" | "Fill";
@@ -65,6 +82,8 @@ export type FieldEditor =
       swatch?: boolean;
       /** 누른 것을 다시 누르면 쓰는 값 — 그 값은 단추로 내지 않는다 (「없음」 단추가 없는 seg). */
       offValue?: string;
+      /** 수 한 칸씩 (FileUpload 동시 업로드 수 1 · 2 · 3) — 값은 숫자로 쓴다. */
+      numbers?: readonly number[];
     }
   /** px 길이 — Style 탭과 같은 단위 칸 (단계 목록은 수 그대로 — 차트는 수만 읽는다). */
   | {
@@ -141,7 +160,56 @@ export const ICON_SEG: Readonly<
   curve: { linear: ChartLine, monotone: ChartSpline, step: StepForward },
   gridType: { polygon: Pentagon, circle: Circle },
   layout: { grid: LayoutGrid, waterfall: LayoutDashboard, stack: Rows3 },
+  // 사용자 결정 2026-12-12 「속성 재분류 시안」 — 글자 seg 에서 아이콘 seg 로 (이름은 aria-label).
+  // 옵션 값이 여기 없는 컴포넌트 (MenuTrigger 의 6방향 · Sheet 의 위치) 는 글자 seg · 셀렉트 그대로.
+  direction: { bottom: ArrowDownToLine, top: ArrowUpToLine },
+  selectionAlignment: {
+    start: AlignHorizontalJustifyStart,
+    center: AlignHorizontalJustifyCenter,
+    end: AlignHorizontalJustifyEnd,
+  },
+  position: {
+    start: AlignStartVertical,
+    end: AlignEndVertical,
+    alternate: ArrowRightLeft,
+  },
+  timelineLines: {
+    vertical: Columns3,
+    both: Grid3x3,
+    none: SquareOff as unknown as LucideIcon,
+  },
+  rounding: { none: Square, default: SquareRoundCorner, full: Circle },
+  // 필수 표시 — 별표 (icon) · 글자 (label) 로 표시. 이름은 aria-label.
+  necessityIndicator: { icon: Asterisk, label: Type },
+  density: { compact: Rows4, regular: Rows3, spacious: Rows2 },
+  overflowMode: { truncate: Ellipsis, wrap: WrapText },
 };
+
+/** 눌린 단추를 다시 누르면 끄는 seg — 「없음」 값은 단추로 내지 않는다 (격자선). */
+const SEG_OFF_VALUE: Readonly<Record<string, string>> = {
+  timelineLines: "none",
+};
+
+/**
+ * 상한이 있어도 슬라이더가 아니라 입력칸인 수 (일정 달력 — 칸 수 · 시각 · 분). 값은 정확히 쳐야
+ * 하는 수라 「어디쯤」 보다 숫자가 먼저다. 단위는 칸 안 글자.
+ */
+const NUMBER_INPUT_UNIT: Readonly<Record<string, string>> = {
+  daysInView: "d",
+  dayStartHour: "h",
+  dayEndHour: "h",
+  slotDuration: "min",
+  snapDuration: "min",
+  // px 길이 — 칸 안에 단위 (사용자 결정 2026-12-12 「px 단위」).
+  defaultTreeWidth: "px",
+  overscrollPadding: "px",
+  containerPadding: "px",
+  offset: "px",
+  crossOffset: "px",
+};
+
+/** 슬라이더 — 형제 minValue~maxValue 안에 있는 수 (Slider 의 채움 시작점). */
+const BOUND_SLIDER_KEYS: ReadonlySet<string> = new Set(["fillOffset"]);
 
 /**
  * 의미색 variant — 값 → 색 토큰 (패널 점 · 셀렉트 항목 점). 값이 곧 색인 variant 만 (Meter ·
@@ -351,6 +419,7 @@ function computeFieldEditor(field: ResolvedField): FieldEditor {
           type: "seg",
           span: options.length <= 4 ? "half" : "wide",
           icons,
+          offValue: SEG_OFF_VALUE[field.key],
         };
       }
       if (options.length >= 2 && options.length <= 4 && fitsWideSeg(labels)) {
@@ -359,6 +428,29 @@ function computeFieldEditor(field: ResolvedField): FieldEditor {
       return { type: "select" };
     }
     case "number": {
+      if (field.key === "parallelUploads")
+        return {
+          type: "seg",
+          span: "half",
+          // 1 · 2 · 3 — 계약의 min~max 한 칸씩 (FileUpload 만 쓰는 키).
+          numbers: [1, 2, 3],
+        };
+      if (field.key in NUMBER_INPUT_UNIT)
+        return {
+          type: "number",
+          span: "half",
+          suffix: NUMBER_INPUT_UNIT[field.key],
+        };
+      // Badge 의 값 (min 1 · 상한 없음) — 범위를 묶는 형제가 없어 슬라이더가 아니라 숫자 칸.
+      if (field.key === "value" && field.min != null && field.max == null)
+        return { type: "number", span: "half" };
+      if (BOUND_SLIDER_KEYS.has(field.key))
+        return {
+          type: "slider-bound",
+          minKey: "minValue",
+          maxKey: "maxValue",
+          stepKey: "step",
+        };
       if (field.key === "value")
         return {
           type: "slider-bound",

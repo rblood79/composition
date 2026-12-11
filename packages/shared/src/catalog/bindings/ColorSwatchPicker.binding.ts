@@ -45,7 +45,7 @@ export const colorSwatchPickerBinding: PrimitiveBinding = {
       defaultValue: {
         kind: "color",
         label: "Value",
-        section: "value",
+        section: "selection",
       },
       layout: {
         kind: "enum",

@@ -14,7 +14,7 @@ export const tooltipTriggerBinding: PrimitiveBinding = {
       // S2 체크리스트 §9 패널 (2026-11-24) — RAC 로 (`s2RacProps.ts`).
       ...S2_PANEL_CLOSE_ON_PRESS_ACCEPTS,
 
-      isOpen: { kind: "boolean", label: "Open", section: "value" },
+      isOpen: { kind: "boolean", label: "Open", section: "overlay" },
       defaultOpen: {
         editorHidden: true,
         kind: "boolean",
@@ -26,7 +26,7 @@ export const tooltipTriggerBinding: PrimitiveBinding = {
       delay: {
         kind: "number",
         label: "Delay",
-        section: "state",
+        section: "overlay",
         default: 1500,
       },
       trigger: {

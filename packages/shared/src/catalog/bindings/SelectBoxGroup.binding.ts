@@ -26,12 +26,12 @@ export const selectBoxGroupBinding: PrimitiveBinding = {
       defaultSelectedKeys: {
         kind: "selection-keys",
         label: "Selected items",
-        section: "value",
+        section: "selection",
       },
       disabledKeys: {
         kind: "string-array",
         label: "Disabled keys",
-        section: "state",
+        section: "selection",
       },
       autoFocus: { kind: "auto-focus", label: "Auto Focus", section: "state" },
       // (2026-11-11 사용자 결정 「숨김」: developer HTML · ARIA attributes — accepted, not offered in the panel.)
@@ -83,7 +83,7 @@ export const selectBoxGroupBinding: PrimitiveBinding = {
       selectionMode: {
         kind: "enum",
         label: "Selection Mode",
-        section: "state",
+        section: "selection",
         default: "single",
         options: [
           { value: "single", label: "Single" },
@@ -94,7 +94,7 @@ export const selectBoxGroupBinding: PrimitiveBinding = {
       disallowEmptySelection: {
         kind: "boolean",
         label: "Disallow Empty Selection",
-        section: "state",
+        section: "selection",
       },
     },
     toRacProps: "default",

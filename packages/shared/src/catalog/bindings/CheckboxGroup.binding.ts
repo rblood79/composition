@@ -37,7 +37,7 @@ export const checkboxGroupBinding: PrimitiveBinding = {
       value: {
         kind: "string-array",
         label: "Value",
-        section: "value",
+        section: "selection",
       },
       defaultValue: {
         editorHidden: true,
@@ -113,7 +113,7 @@ export const checkboxGroupBinding: PrimitiveBinding = {
       necessityIndicator: {
         kind: "enum",
         label: "Necessity Indicator",
-        section: "appearance",
+        section: "validation",
         // RSP/RAC 기본 표시는 icon (`*`) — seg 가 선택 없이 시작하지 않도록 (2026-09-16 사용자 결정)
         default: "icon",
         options: [

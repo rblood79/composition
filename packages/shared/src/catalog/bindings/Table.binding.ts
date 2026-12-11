@@ -40,7 +40,7 @@ export const tableBinding: PrimitiveBinding = {
       defaultSelectedKeys: {
         kind: "selection-keys",
         label: "Selected items",
-        section: "value",
+        section: "selection",
       },
       dataBinding: {
         kind: "binding",
@@ -75,7 +75,7 @@ export const tableBinding: PrimitiveBinding = {
       selectionMode: {
         kind: "enum",
         label: "Selection Mode",
-        section: "state",
+        section: "selection",
         default: "none",
         options: [
           { value: "none", label: "None" },
@@ -89,7 +89,7 @@ export const tableBinding: PrimitiveBinding = {
       disallowEmptySelection: {
         kind: "boolean",
         label: "Disallow Empty Selection",
-        section: "state",
+        section: "selection",
       },
       // ADR-315 사용자 결정 1 (2026-11-20 「표마다 켜는 스위치」 — default off): a published
       //   Table keeps what its user changed (the sort, and its columns' hiding · order · pinning ·
@@ -110,12 +110,12 @@ export const tableBinding: PrimitiveBinding = {
       allowsMultiSort: {
         kind: "boolean",
         label: "Multi-column sort",
-        section: "state",
+        section: "sort",
       },
       maxSortColumns: {
         kind: "number",
         label: "Max sort columns",
-        section: "state",
+        section: "sort",
         min: 1,
         step: 1,
         visibleWhen: { key: "allowsMultiSort", equals: true },
@@ -123,7 +123,7 @@ export const tableBinding: PrimitiveBinding = {
       allowsUnsorted: {
         kind: "boolean",
         label: "Allow unsorted",
-        section: "state",
+        section: "sort",
       },
       // ADR-315 Phase 3 — the Table's search (breakdown §6 「Search」; composition extensions —
       //   `d2Provenance.ts`). `searchText`: the text its rows are searched by — every searchable
@@ -135,12 +135,12 @@ export const tableBinding: PrimitiveBinding = {
       searchText: {
         kind: "string",
         label: "Search text",
-        section: "state",
+        section: "sort",
       },
       searchMatch: {
         kind: "enum",
         label: "Search match",
-        section: "state",
+        section: "sort",
         default: "contains",
         options: [
           { value: "contains", label: "Contains" },
@@ -154,7 +154,7 @@ export const tableBinding: PrimitiveBinding = {
       allowsColumnReordering: {
         kind: "boolean",
         label: "Reorder columns",
-        section: "state",
+        section: "rows",
       },
       // ADR-315 Phase 5 증분 5f — the end user may pin rows (breakdown §6 「Rows」 — 「Row
       //   pinning」, TanStack `enableRowPinning`, a composition extension, default off): each data
@@ -165,7 +165,7 @@ export const tableBinding: PrimitiveBinding = {
       allowsRowPinning: {
         kind: "boolean",
         label: "Row pinning",
-        section: "state",
+        section: "rows",
       },
       // ADR-315 Phase 6 — the end user selects ranges of cells (breakdown §5.6 — a spreadsheet's
       //   selection: drag · Shift · Ctrl/Cmd, Shift + arrow keys, Ctrl/Cmd + A, Esc) and copies them
@@ -176,7 +176,7 @@ export const tableBinding: PrimitiveBinding = {
       allowsCellSelection: {
         kind: "boolean",
         label: "Cell selection",
-        section: "state",
+        section: "selection",
         visibleWhen: {
           any: [
             { key: "selectionMode", equals: "none" },
@@ -192,7 +192,7 @@ export const tableBinding: PrimitiveBinding = {
       allowsPasting: {
         kind: "boolean",
         label: "Paste",
-        section: "state",
+        section: "rows",
         visibleWhen: { key: "allowsCellSelection", equals: true },
       },
       // ADR-317 Phase 3 — the end user drags the fill handle (the last range's bottom-right corner)
@@ -203,7 +203,7 @@ export const tableBinding: PrimitiveBinding = {
       allowsFilling: {
         kind: "boolean",
         label: "Fill handle",
-        section: "state",
+        section: "rows",
         visibleWhen: { key: "allowsCellSelection", equals: true },
       },
       // ADR-317 Phase 4 — the rows the viewer changed (paste · fill · an Editable cell · a rule's
@@ -213,12 +213,12 @@ export const tableBinding: PrimitiveBinding = {
       showEditMarks: {
         kind: "boolean",
         label: "Edit marks",
-        section: "state",
+        section: "rows",
       },
       keepPinnedRows: {
         kind: "boolean",
         label: "Keep pinned rows",
-        section: "state",
+        section: "rows",
         visibleWhen: { key: "allowsRowPinning", equals: true },
       },
       // ADR-315 Phase 4 증분 4d — the columns the Table shows (Column keys) as a rule's Do writes
@@ -237,7 +237,7 @@ export const tableBinding: PrimitiveBinding = {
       selectionStyle: {
         kind: "enum",
         label: "Selection Style",
-        section: "state",
+        section: "selection",
         default: "checkbox",
         options: [
           { value: "checkbox", label: "Checkbox" },

@@ -47,7 +47,7 @@ export const fileUploadBinding: PrimitiveBinding = {
       endpoint: {
         kind: "string",
         label: "Endpoint",
-        section: "content",
+        section: "state",
       },
       // ── state — 전송 옵션 (tus-js-client / Uppy) ──
       chunkSize: {

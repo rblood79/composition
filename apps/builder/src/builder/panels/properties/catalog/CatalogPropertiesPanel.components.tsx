@@ -616,7 +616,7 @@ const CatalogFields = memo(function CatalogFields({
   const fixedSections: Partial<Record<string, ReactNode>> = target
     ? {
         // Content's end — the slot's picker (its item types built as the item 「+」 builds them).
-        appearance: originSample ? null : (
+        content: originSample ? null : (
           <CatalogSlotSection
             key={`slot:${targetKey(target)}`}
             target={target}
@@ -698,6 +698,38 @@ const CatalogFields = memo(function CatalogFields({
         ),
       }
     : {};
+  // 「내용 추가」 + 메뉴 — Data 구획 머리줄 오른쪽 (사용자 결정 2026-12-12; 종류가 하나뿐이면 본문 행).
+  const insertHeader = target ? (
+    originSample ? (
+      <CatalogItemInsertSection
+        key={`items-head:${elementId}`}
+        identity={elementId}
+        inHeader
+      />
+    ) : (
+      <CatalogSlotItemInsert
+        key={`items-head:${targetKey(target)}`}
+        target={target}
+        type={contract.type}
+        identity={elementId}
+        inHeader
+      />
+    )
+  ) : null;
+  const sectionHeaders = insertHeader
+    ? {
+        ...extras.sectionHeaders,
+        collection: {
+          ...extras.sectionHeaders?.collection,
+          actions: (
+            <>
+              {insertHeader}
+              {extras.sectionHeaders?.collection?.actions}
+            </>
+          ),
+        },
+      }
+    : extras.sectionHeaders;
   const renderer = (
     <GenericFieldRenderer
       fields={extras.fields}
@@ -711,7 +743,7 @@ const CatalogFields = memo(function CatalogFields({
       rowActions={extras.rowActions}
       customEditors={extras.customEditors}
       onPreview={extras.onPreview}
-      sectionHeaders={extras.sectionHeaders}
+      sectionHeaders={sectionHeaders}
       sectionExtras={withFilterSections(
         withFixedSections(extras.sectionExtras, fixedSections),
         filterNode,

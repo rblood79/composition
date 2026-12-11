@@ -61,7 +61,7 @@ export const sideNavBinding: PrimitiveBinding = {
       selectedRoute: {
         kind: "string",
         label: "Selected route",
-        section: "value",
+        section: "selection",
       },
       // S2 체크리스트 §9.1 (2026-11-24): S2 SideNav `expandedKeys` — the items that hold items, a check
       //   list (`catalogGroupKeysFields`); the Canvas · DOM read the stored keys (`catalogSideNavStoredKeys`).

@@ -102,7 +102,7 @@ describe("Nav = an unpainted row of S2 standalone Links", () => {
   it("takes `selectedRoute` (S2 SideNav's prop)", () => {
     expect(navBinding.props.accepts.selectedRoute).toMatchObject({
       kind: "string",
-      section: "value",
+      section: "selection",
     });
   });
 

@@ -57,7 +57,7 @@ export const segmentedControlBinding: PrimitiveBinding = {
       defaultSelectedKey: {
         kind: "enum",
         label: "Selected item",
-        section: "value",
+        section: "selection",
       },
       // S2 fixes horizontal; Composition exposes RAC's keyboard/layout axis explicitly.
       orientation: {

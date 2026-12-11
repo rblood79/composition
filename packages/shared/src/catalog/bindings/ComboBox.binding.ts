@@ -40,7 +40,7 @@ export const comboBoxBinding: PrimitiveBinding = {
       defaultSelectedKey: {
         kind: "enum",
         label: "Selected item",
-        section: "value",
+        section: "selection",
       },
       // S2 `disabledKeys` (부록 D.3 2단계, 2026-11-23) — its options' keys, a check list; a bound one
       //   also by a data field (the binding's `fieldMap.disabled`).
@@ -173,7 +173,7 @@ export const comboBoxBinding: PrimitiveBinding = {
       necessityIndicator: {
         kind: "enum",
         label: "Necessity Indicator",
-        section: "appearance",
+        section: "validation",
         // RSP/RAC 기본 표시는 icon (`*`) — seg 가 선택 없이 시작하지 않도록 (2026-09-16 사용자 결정)
         default: "icon",
         options: [

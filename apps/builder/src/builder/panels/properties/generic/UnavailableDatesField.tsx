@@ -1,5 +1,4 @@
 import { useMemo } from "react";
-import { Button } from "react-aria-components/Button";
 import { useI18n } from "@/i18n";
 import {
   catalogUnavailableDatesFit,
@@ -63,99 +62,107 @@ export function UnavailableDatesField({
     write({ weekdays, dates: next });
   const today = () => new Date().toISOString().slice(0, 10);
   return (
-    <PropertyFieldset legend={label} className="unavailable-dates-field">
-      <div className="unavailable-dates">
-        <PropertyChipGroup
-          ariaLabel={t("unavailableDates.weekdays")}
-          chips={WEEKDAYS.map((day) => ({
-            key: String(day),
-            label: names[day]!,
-            selected: weekdays.includes(day),
-          }))}
-          onToggle={(key, selected) => {
-            const day = Number(key);
-            write({
-              weekdays: selected
-                ? [...weekdays.filter((item) => item !== day), day]
-                : weekdays.filter((item) => item !== day),
-              dates,
-            });
-          }}
-        />
-        {dates.map((entry, index) => {
-          const period = typeof entry !== "string";
-          const name = t(
-            period ? "unavailableDates.period" : "unavailableDates.date",
-          );
-          return (
-            <div
-              key={`${index}:${period ? "period" : "date"}`}
-              className="unavailable-date-row"
-            >
-              {period ? (
-                <PanelDateRangePicker
-                  aria-label={name}
-                  value={entry}
-                  onValueChange={(range) =>
-                    range?.start && range.end
-                      ? setDates(
-                          dates.map((item, at) =>
-                            at === index
-                              ? range.start <= range.end
-                                ? { start: range.start, end: range.end }
-                                : { start: range.end, end: range.start }
-                              : item,
-                          ),
-                        )
-                      : setDates(dates.filter((_, at) => at !== index))
+    <>
+      <PropertyFieldset legend={label} className="unavailable-dates-field">
+        <div className="unavailable-dates">
+          <PropertyChipGroup
+            ariaLabel={t("unavailableDates.weekdays")}
+            chips={WEEKDAYS.map((day) => ({
+              key: String(day),
+              label: names[day]!,
+              selected: weekdays.includes(day),
+            }))}
+            onToggle={(key, selected) => {
+              const day = Number(key);
+              write({
+                weekdays: selected
+                  ? [...weekdays.filter((item) => item !== day), day]
+                  : weekdays.filter((item) => item !== day),
+                dates,
+              });
+            }}
+          />
+          {dates.map((entry, index) => {
+            const period = typeof entry !== "string";
+            const name = t(
+              period ? "unavailableDates.period" : "unavailableDates.date",
+            );
+            return (
+              <div
+                key={`${index}:${period ? "period" : "date"}`}
+                className="unavailable-date-row"
+              >
+                {period ? (
+                  <PanelDateRangePicker
+                    aria-label={name}
+                    value={entry}
+                    onValueChange={(range) =>
+                      range?.start && range.end
+                        ? setDates(
+                            dates.map((item, at) =>
+                              at === index
+                                ? range.start <= range.end
+                                  ? { start: range.start, end: range.end }
+                                  : { start: range.end, end: range.start }
+                                : item,
+                            ),
+                          )
+                        : setDates(dates.filter((_, at) => at !== index))
+                    }
+                  />
+                ) : (
+                  <PanelDatePicker
+                    aria-label={name}
+                    value={entry}
+                    onValueChange={(text) => {
+                      const day = text.slice(0, 10);
+                      setDates(
+                        day
+                          ? dates.map((item, at) => (at === index ? day : item))
+                          : dates.filter((_, at) => at !== index),
+                      );
+                    }}
+                  />
+                )}
+                <PropertyRowMenu
+                  label={t("unavailableDates.actions", { name })}
+                  items={[
+                    { id: "remove", label: t("unavailableDates.remove") },
+                  ]}
+                  onAction={() =>
+                    setDates(dates.filter((_, at) => at !== index))
                   }
                 />
-              ) : (
-                <PanelDatePicker
-                  aria-label={name}
-                  value={entry}
-                  onValueChange={(text) => {
-                    const day = text.slice(0, 10);
-                    setDates(
-                      day
-                        ? dates.map((item, at) => (at === index ? day : item))
-                        : dates.filter((_, at) => at !== index),
-                    );
-                  }}
-                />
-              )}
-              <PropertyRowMenu
-                label={t("unavailableDates.actions", { name })}
-                items={[{ id: "remove", label: t("unavailableDates.remove") }]}
-                onAction={() => setDates(dates.filter((_, at) => at !== index))}
-              />
-            </div>
-          );
-        })}
-        <div className="unavailable-dates-add">
-          {/* (「+ Date」 · 「+ Period」 — the plus says add, 사용자 2026-12-06; the name keeps it.) */}
-          <Button
-            className="control-button"
-            data-variant="add"
-            aria-label={t("unavailableDates.addDate")}
-            onPress={() => setDates([...dates, today()])}
-          >
-            <AddIcon size={14} aria-hidden="true" />
-            {t("unavailableDates.date")}
-          </Button>
-          <Button
-            className="control-button"
-            data-variant="add"
-            aria-label={t("unavailableDates.addPeriod")}
-            onPress={() =>
-              setDates([...dates, { start: today(), end: today() }])
-            }
-          >
-            <AddIcon size={14} aria-hidden="true" />
-            {t("unavailableDates.period")}
-          </Button>
+              </div>
+            );
+          })}
         </div>
+      </PropertyFieldset>
+      {/* 추가는 행 오른쪽 액션 칸의 ⋮ 메뉴 — 날짜 · 기간 (사용자 결정 2026-12-12). */}
+      <div className="fieldset-actions actions-unavailable-dates">
+        <PropertyRowMenu
+          label={t("unavailableDates.add")}
+          items={[
+            {
+              id: "date",
+              label: t("unavailableDates.addDate"),
+              icon: AddIcon,
+            },
+            {
+              id: "period",
+              label: t("unavailableDates.addPeriod"),
+              icon: AddIcon,
+            },
+          ]}
+          onAction={(id) =>
+            setDates(
+              id === "period"
+                ? [...dates, { start: today(), end: today() }]
+                : [...dates, today()],
+            )
+          }
+        />
       </div>
-    </PropertyFieldset>
+    </>
   );
 }

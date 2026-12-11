@@ -4,6 +4,7 @@ import {
   DATE_CALENDAR_SYSTEM_PROP,
   DATE_LOCALE_PROP,
   FIRST_DAY_OF_WEEK_PROP,
+  TIME_ZONE_PROP,
 } from "./dateLocaleProps";
 
 export const eventCalendarBinding: PrimitiveBinding = {
@@ -15,15 +16,15 @@ export const eventCalendarBinding: PrimitiveBinding = {
         label: "Data source",
         section: "collection",
       },
-      defaultDate: { kind: "date", label: "Start date", section: "value" },
-      timeZone: { kind: "string", label: "Time zone", section: "locale" },
+      defaultDate: { kind: "date", label: "Start date", section: "calendar" },
+      timeZone: TIME_ZONE_PROP,
       locale: DATE_LOCALE_PROP,
       calendarSystem: DATE_CALENDAR_SYSTEM_PROP,
       firstDayOfWeek: FIRST_DAY_OF_WEEK_PROP,
       dayStartHour: {
         kind: "number",
         label: "Day starts at",
-        section: "appearance",
+        section: "calendar",
         default: 0,
         min: 0,
         max: 23,
@@ -31,7 +32,7 @@ export const eventCalendarBinding: PrimitiveBinding = {
       dayEndHour: {
         kind: "number",
         label: "Day ends at",
-        section: "appearance",
+        section: "calendar",
         default: 24,
         min: 1,
         max: 24,
@@ -39,7 +40,7 @@ export const eventCalendarBinding: PrimitiveBinding = {
       slotDuration: {
         kind: "number",
         label: "Slot length (minutes)",
-        section: "appearance",
+        section: "calendar",
         default: 30,
         min: 1,
         max: 1440,
@@ -47,7 +48,7 @@ export const eventCalendarBinding: PrimitiveBinding = {
       snapDuration: {
         kind: "number",
         label: "Drag increment (minutes)",
-        section: "behavior",
+        section: "calendar",
         min: 1,
         max: 1440,
         default: 15,
@@ -55,7 +56,7 @@ export const eventCalendarBinding: PrimitiveBinding = {
       daysInView: {
         kind: "number",
         label: "Number of days",
-        section: "appearance",
+        section: "calendar",
         default: 3,
         min: 1,
         max: 31,
@@ -63,13 +64,13 @@ export const eventCalendarBinding: PrimitiveBinding = {
       showWeekends: {
         kind: "boolean",
         label: "Show weekends",
-        section: "appearance",
+        section: "calendar",
         default: true,
       },
       showAgenda: {
         kind: "boolean",
         label: "Show agenda beside grid",
-        section: "appearance",
+        section: "calendar",
         default: false,
       },
       isReadOnly: {

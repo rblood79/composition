@@ -40,7 +40,7 @@ export const contextualHelpBinding: PrimitiveBinding = {
           { value: "S", label: "S" },
         ],
       },
-      isOpen: { kind: "boolean", label: "Open", section: "value" },
+      isOpen: { kind: "boolean", label: "Open", section: "overlay" },
       defaultOpen: {
         editorHidden: true,
         kind: "boolean",

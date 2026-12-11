@@ -29,7 +29,7 @@ export const modalBinding: PrimitiveBinding = {
        * default 를 두지 않는다 — 미설정 시 RAC Modal 이 닫힌 채 렌더 자체를
        * 하지 않는 현행 동작을 그대로 보존한다.
        */
-      isOpen: { kind: "boolean", label: "Open", section: "value" },
+      isOpen: { kind: "boolean", label: "Open", section: "overlay" },
       // S2 체크리스트 §9.3 (2026-11-23): S2 `Modal` `size` (the Dialog's · CustomDialog's · FullscreenDialog's
       //   size reaches it) — the box per size (the rule's `containerVariants.size`). No default: an
       //   unset size keeps the Dialog's own width (S2 CustomDialog without a size).

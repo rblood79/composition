@@ -28,7 +28,7 @@ import {
   dateAxisRolesOf,
   type DateAxisRole,
 } from "../../../../../../packages/shared/src/collections/dateAxisRoles";
-import { DatabasePlus, ListTree, X } from "lucide-react";
+import { DatabasePlus, X } from "lucide-react";
 import React, {
   Suspense,
   lazy,
@@ -226,7 +226,6 @@ function FieldMapSelect({
 }) {
   const { t } = useI18n();
   const { controlRef, popoverStyle } = useControlPopoverMetrics();
-  const RoleIcon = role === "value" ? null : ListTree;
   const label = t(`propertiesPanel.${FIELD_MAP_ROLE_LABEL[role]}`);
   return (
     <div className="binding-row binding-fieldmap-row">
@@ -240,16 +239,9 @@ function FieldMapSelect({
         isDisabled={disabled}
         popoverStyle={popoverStyle}
         trigger={
-          <>
-            {RoleIcon && (
-              <span aria-hidden="true" className="binding-fieldmap-role">
-                <RoleIcon size={iconProps.size} />
-              </span>
-            )}
-            <SelectValue>
-              {({ selectedText }) => `${label}: ${selectedText ?? ""}`}
-            </SelectValue>
-          </>
+          <SelectValue>
+            {({ selectedText }) => `${label}: ${selectedText ?? ""}`}
+          </SelectValue>
         }
       >
         <PanelSelectItem

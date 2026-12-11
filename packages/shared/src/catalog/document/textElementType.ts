@@ -33,7 +33,7 @@ const ELEMENT_TYPES: ReadonlySet<string> = new Set(CATALOG_TEXT_ELEMENT_TYPES);
 export const TEXT_ELEMENT_TYPE_PROP: PropContract = {
   kind: "enum",
   label: "HTML tag",
-  section: "accessibility",
+  section: "content",
   // (The panel shows `span` for an unset tag — not a `default`: that one would be every Text's resolved
   //  prop, written by the code view (`<Text elementType="span">`) and stored on each new Text.)
   defaultWhen: [{ when: { key: "elementType", truthy: false }, value: "span" }],

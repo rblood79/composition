@@ -30,7 +30,7 @@ const ELEMENT_TYPES: ReadonlySet<string> = new Set(CATALOG_FRAME_ELEMENT_TYPES);
 export const FRAME_ELEMENT_TYPE_PROP: PropContract = {
   kind: "enum",
   label: "HTML tag",
-  section: "accessibility",
+  section: "content",
   default: "div",
   // (The tags as written in HTML — not translated.)
   options: CATALOG_FRAME_ELEMENT_TYPES.map((value) => ({

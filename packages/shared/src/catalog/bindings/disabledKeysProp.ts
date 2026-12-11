@@ -10,5 +10,5 @@ import type { PropContract } from "../types";
 export const DISABLED_KEYS_PROP: PropContract = {
   kind: "selection-keys",
   label: "Disabled keys",
-  section: "state",
+  section: "selection",
 };

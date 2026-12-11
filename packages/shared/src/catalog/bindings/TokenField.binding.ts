@@ -59,7 +59,7 @@ export const tokenFieldBinding: PrimitiveBinding = {
       necessityIndicator: {
         kind: "enum",
         label: "Necessity Indicator",
-        section: "appearance",
+        section: "validation",
         default: "icon",
         options: [
           { value: "icon", label: "Icon" },

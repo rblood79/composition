@@ -87,3 +87,12 @@
   line-height: var(--text-xs--line-height);
   color: var(--fg-muted);
 }
+
+/* 격자 오른쪽 — 간격 · 교차 간격 위아래 (사용자 결정 2026-12-12 시안) */
+.section .property-placement .property-placement__aside {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--spacing-xs);
+  min-width: 0;
+}

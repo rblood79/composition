@@ -43,7 +43,7 @@ export const accordionBinding: PrimitiveBinding = {
       allowsMultipleExpanded: {
         kind: "boolean",
         label: "Allow Multiple Expanded",
-        section: "state",
+        section: "value",
         default: false,
       },
       size: {

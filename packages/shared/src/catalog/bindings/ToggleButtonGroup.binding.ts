@@ -46,7 +46,7 @@ export const toggleButtonGroupBinding: PrimitiveBinding = {
       defaultSelectedKeys: {
         kind: "selection-keys",
         label: "Selected items",
-        section: "value",
+        section: "selection",
       },
       size: {
         kind: "size",
@@ -113,7 +113,7 @@ export const toggleButtonGroupBinding: PrimitiveBinding = {
       selectionMode: {
         kind: "enum",
         label: "Selection Mode",
-        section: "state",
+        section: "selection",
         default: "single",
         options: [
           { value: "single", label: "Single" },
@@ -126,7 +126,7 @@ export const toggleButtonGroupBinding: PrimitiveBinding = {
       disallowEmptySelection: {
         kind: "boolean",
         label: "Disallow Empty Selection",
-        section: "state",
+        section: "selection",
       },
     },
     toRacProps: "default",

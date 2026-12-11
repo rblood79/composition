@@ -1,5 +1,5 @@
 import type { PrimitiveBinding } from "../types";
-import { FIRST_DAY_OF_WEEK_PROP } from "./dateLocaleProps";
+import { FIRST_DAY_OF_WEEK_PROP, TIME_ZONE_PROP } from "./dateLocaleProps";
 import { UNAVAILABLE_DATES_PROP } from "./unavailableDatesProp";
 import {
   GANTT_BAR_LABELS,
@@ -28,45 +28,45 @@ export const ganttBinding: PrimitiveBinding = {
       defaultScale: {
         kind: "enum",
         label: "Time scale",
-        section: "appearance",
+        section: "timeline",
         default: "week",
         options: options(TABLE_TIMELINE_SCALES),
       },
-      defaultDate: { kind: "date", label: "Start date", section: "value" },
+      defaultDate: { kind: "date", label: "Start date", section: "timeline" },
       defaultZoom: {
         kind: "number",
         label: "Initial zoom",
-        section: "appearance",
+        section: "timeline",
         default: 1,
         min: 0.5,
         max: 3,
         step: 0.25,
       },
-      timeZone: { kind: "string", label: "Time zone", section: "locale" },
+      timeZone: TIME_ZONE_PROP,
       // (ADR-336 사용자 결정 2 — the EventCalendar's field: the week the scale · title · axis use.)
       firstDayOfWeek: FIRST_DAY_OF_WEEK_PROP,
       showWeekends: {
         kind: "boolean",
         label: "Shade weekends",
-        section: "appearance",
+        section: "timeline",
         default: true,
       },
       showToday: {
         kind: "boolean",
         label: "Show today",
-        section: "appearance",
+        section: "timeline",
         default: true,
       },
       isReadOnly: {
         kind: "boolean",
         label: "Read only",
-        section: "state",
+        section: "schedule",
         default: false,
       },
       scheduleMode: {
         kind: "enum",
         label: "Schedules per resource",
-        section: "behavior",
+        section: "schedule",
         default: "multiple",
         options: [
           { value: "single", label: "Single" },
@@ -76,23 +76,23 @@ export const ganttBinding: PrimitiveBinding = {
       overlapPolicy: {
         kind: "enum",
         label: "Overlapping schedules",
-        section: "behavior",
+        section: "schedule",
         default: "allow",
         options: options(["allow", "clamp", "reject"]),
       },
       workingDayMoves: {
         kind: "boolean",
         label: "Keep working-day duration when moving",
-        section: "behavior",
+        section: "schedule",
       },
       // (The Calendar's 「Unavailable dates」 value and field — weekdays · days · periods; 2026-12-05
       //  user 「calendar 의 value section과 중복 … 공통화」. Replaces the two text fields.)
       // (The same field as a Calendar's — its label too, 사용자 2026-12-06 「label 통일」.)
-      nonWorkingDays: UNAVAILABLE_DATES_PROP,
+      nonWorkingDays: { ...UNAVAILABLE_DATES_PROP, section: "schedule" },
       snapUnits: {
         kind: "number",
         label: "Drag increment (15 min in Day, days otherwise)",
-        section: "value",
+        section: "schedule",
         default: 1,
         min: 1,
       },
@@ -114,7 +114,7 @@ export const ganttBinding: PrimitiveBinding = {
       hiddenFeatures: {
         kind: "string-array",
         label: "Hidden features",
-        section: "behavior",
+        section: "schedule",
         options: options(GANTT_FEATURES),
       },
       defaultTreeWidth: {

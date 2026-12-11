@@ -82,7 +82,7 @@ export const cardViewBinding: PrimitiveBinding = {
       defaultSelectedKeys: {
         kind: "selection-keys",
         label: "Selected items",
-        section: "value",
+        section: "selection",
       },
       variant: {
         kind: "variant",
@@ -115,7 +115,7 @@ export const cardViewBinding: PrimitiveBinding = {
       selectionMode: {
         kind: "enum",
         label: "Selection Mode",
-        section: "state",
+        section: "selection",
         default: "none",
         options: [
           { value: "none", label: "None" },
@@ -129,7 +129,7 @@ export const cardViewBinding: PrimitiveBinding = {
       selectionStyle: {
         kind: "enum",
         label: "Selection Style",
-        section: "state",
+        section: "selection",
         default: "checkbox",
         options: [
           { value: "checkbox", label: "Checkbox" },

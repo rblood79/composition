@@ -10,7 +10,7 @@ export const previewTriggerBinding: PrimitiveBinding = {
   },
   props: {
     accepts: {
-      isOpen: { kind: "boolean", label: "Open", section: "value" },
+      isOpen: { kind: "boolean", label: "Open", section: "overlay" },
       defaultOpen: {
         editorHidden: true,
         kind: "boolean",
@@ -18,11 +18,11 @@ export const previewTriggerBinding: PrimitiveBinding = {
         section: "value",
       },
       isDisabled: { kind: "boolean", label: "Disabled", section: "state" },
-      delay: { kind: "number", label: "Delay", section: "state", default: 600 },
+      delay: { kind: "number", label: "Delay", section: "overlay", default: 600 },
       closeDelay: {
         kind: "number",
         label: "Close delay",
-        section: "state",
+        section: "overlay",
         default: 200,
       },
     },

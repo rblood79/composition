@@ -182,34 +182,37 @@ const sectionsOf = (
   return out;
 };
 
-describe("Design panel — merged sections", () => {
-  it("Content holds the texts, then the look (no Appearance section)", () => {
+describe("Design panel — sections", () => {
+  it("Content holds the texts; the look is its own Appearance section", () => {
     const sections = sectionsOf([
       field("staticColor", "string", "appearance"),
       field("label", "string"),
       field("description", "string"),
     ]);
-    expect(sections.map((section) => section.title)).toEqual(["Content"]);
-    expect(sections[0]!.legends).toEqual([
-      "label",
-      "description",
-      "staticColor",
+    expect(sections.map((section) => section.title)).toEqual([
+      "Content",
+      "Appearance",
     ]);
+    expect(sections[0]!.legends).toEqual(["label", "description"]);
+    expect(sections[1]!.legends).toEqual(["staticColor"]);
   });
 
   it("Behavior holds the state and the interaction fields", () => {
     const sections = sectionsOf([
       field("showTooltip", "string", "interaction"),
-      field("selectionMode", "string", "state"),
+      field("isDisabled", "string", "state"),
     ]);
     expect(sections.map((section) => section.title)).toEqual(["Behavior"]);
-    expect(sections[0]!.legends).toEqual(["selectionMode", "showTooltip"]);
+    expect(sections[0]!.legends).toEqual(["isDisabled", "showTooltip"]);
   });
 
   it("the sections stand in one order whatever the contract's order", () => {
     const sections = sectionsOf([
       field("locale", "string", "locale"),
-      field("pattern", "string", "state"),
+      field("pattern", "string", "validation"),
+      field("isDisabled", "string", "state"),
+      field("placement", "string", "overlay"),
+      field("selectionMode", "string", "selection"),
       field("seriesName", "string", "series"),
       field("source", "string", "collection"),
       field("defaultValue", "string", "value"),
@@ -218,42 +221,35 @@ describe("Design panel — merged sections", () => {
     ]);
     expect(sections.map((section) => section.title)).toEqual([
       "Content",
-      "Value",
-      "Collection",
+      "Appearance",
+      "Data",
       "Series",
+      "Value",
+      "Selection",
+      "Popup",
+      "Validation & Forms",
       "Behavior",
-      "Locale",
+      "Format & Locale",
     ]);
   });
 
-  it("a merged section's rows stand group by group (Behavior: state → validation → forms → overlay → accessibility)", () => {
+  it("Validation & Forms holds validation then forms; Behavior holds state then accessibility", () => {
     const sections = sectionsOf([
       field("isRowHeader", "string", "accessibility"),
-      field("menuWidth", "string", "overlay"),
       field("name", "string", "forms"),
       field("errorMessage", "string", "validation"),
-      field("selectionMode", "string", "state"),
-      field("staticColor", "string", "appearance"),
-      field("src", "string"),
+      field("isDisabled", "string", "state"),
     ]);
     expect(sections.map((section) => section.title)).toEqual([
-      "Content",
+      "Validation & Forms",
       "Behavior",
     ]);
-    // (One key order would put `staticColor` — a table key — before `src`.)
-    expect(sections[0]!.legends).toEqual(["src", "staticColor"]);
-    expect(sections[1]!.legends).toEqual([
-      "selectionMode",
-      "errorMessage",
-      "name",
-      "menuWidth",
-      "isRowHeader",
-    ]);
+    expect(sections[0]!.legends).toEqual(["errorMessage", "name"]);
+    expect(sections[1]!.legends).toEqual(["isDisabled", "isRowHeader"]);
   });
 
-  // 3단계: the fixed sections' controls come in as extras and may render nothing for this
-  // element — a section opened by extras alone hides while its body is empty (`section-when-filled`),
-  // and with no fields at all the extras' sections still stand in the one order.
+  // The fixed sections' controls come in as extras and may render nothing for this element — a
+  // section opened by extras alone hides while its body is empty (`section-when-filled`).
   it("a section opened by extras alone hides while empty; with no fields the extras keep the section order", () => {
     const view = render(
       <GenericFieldRenderer
@@ -264,7 +260,7 @@ describe("Design panel — merged sections", () => {
         sectionExtras={{
           accessibility: <p data-extra>a11y</p>,
           collection: <p data-extra>roles</p>,
-          appearance: <p data-extra>slot</p>,
+          content: <p data-extra>slot</p>,
         }}
       />,
       {
@@ -290,7 +286,7 @@ describe("Design panel — merged sections", () => {
       ]),
     ).toEqual([
       ["Content", true],
-      ["Collection", true],
+      ["Data", true],
       ["Behavior", true],
     ]);
     view.unmount();
@@ -298,15 +294,14 @@ describe("Design panel — merged sections", () => {
 
   it("a merged section's extras follow its fields, in the contract's order", () => {
     const sections = sectionsOf(
-      [field("label", "string"), field("pattern", "string", "state")],
+      [field("label", "string"), field("isDisabled", "string", "state")],
       {
-        appearance: <p data-extra>look</p>,
         interaction: <p data-extra>interaction</p>,
         state: <p data-extra>state</p>,
       },
     );
     expect(sections.map((section) => [section.title, section.extras])).toEqual([
-      ["Content", ["look"]],
+      ["Content", []],
       ["Behavior", ["state", "interaction"]],
     ]);
   });
