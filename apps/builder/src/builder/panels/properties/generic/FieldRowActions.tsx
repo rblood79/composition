@@ -19,7 +19,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import type { ComponentType } from "react";
-import { semanticLabelKeys, translateKey, useI18n } from "../../../../i18n";
+import { translateKey, useI18n, useSemanticLabel } from "../../../../i18n";
 import { PropertyRowMenu } from "../../../components/property/PropertyRowMenu";
 import {
   ActionTooltipTrigger,
@@ -110,14 +110,53 @@ function isOn(def: RowActionDef, value: unknown): boolean {
   return def.onValue != null ? value === def.onValue : value === true;
 }
 
+/**
+ * 켜짐 · 꺼짐 boolean 의 쓸 값 — 기본값이 없는 칸은 끄면 own 쓰기를 지운다 (≠ base 인 `false` 가
+ * instance override 로 남지 않게). 칩 · 자물쇠 · 머리줄 토글 · 필수 표시가 같은 규칙이다.
+ */
+export function booleanWrite(
+  field: Pick<ResolvedField, "baseValue">,
+  on: boolean,
+): boolean | undefined {
+  return on || field.baseValue !== undefined ? on : undefined;
+}
+
+/** 켜짐 · 꺼짐 아이콘 단추 — 모양 (`Icon`) 이 상태를 말한다. */
+export function RowToggleButton({
+  label,
+  on,
+  Icon,
+  onChange,
+}: {
+  label: string;
+  on: boolean;
+  Icon: Icon;
+  onChange: (next: boolean) => void;
+}) {
+  return (
+    <ActionTooltipTrigger tooltip={label}>
+      <SwatchIconToggleButton
+        aria-label={label}
+        isSelected={on}
+        onChange={onChange}
+      >
+        <Icon
+          aria-hidden="true"
+          size={iconProps.size}
+          strokeWidth={iconProps.strokeWidth}
+        />
+      </SwatchIconToggleButton>
+    </ActionTooltipTrigger>
+  );
+}
+
 function nextValue(
   def: RowActionDef,
   field: ResolvedField,
   on: boolean,
 ): unknown {
   if (def.onValue != null) return on ? def.onValue : def.offValue;
-  // 기본값이 없는 boolean 은 끄면 own 쓰기를 지운다 (≠ base 인 `false` 가 남지 않게).
-  return on || field.baseValue !== undefined ? on : undefined;
+  return booleanWrite(field, on);
 }
 
 const ResetIcon = ACTION_ICONS.reset;
@@ -159,8 +198,7 @@ export function FieldRowActions({
   const dirty = row.filter(
     (field, i) => isResettable(field) && differs(values[i], field.baseValue),
   );
-  const local = (text: string) =>
-    translateKey(t, semanticLabelKeys[text] ?? text, text);
+  const local = useSemanticLabel();
   const name = def.labelKey
     ? translateKey(t, def.labelKey, action.label)
     : local(action.label);
@@ -212,19 +250,7 @@ export function FieldRowActions({
     );
   } else {
     body = (
-      <ActionTooltipTrigger tooltip={name}>
-        <SwatchIconToggleButton
-          aria-label={name}
-          isSelected={on}
-          onChange={flip}
-        >
-          <StateIcon
-            aria-hidden="true"
-            size={iconProps.size}
-            strokeWidth={iconProps.strokeWidth}
-          />
-        </SwatchIconToggleButton>
-      </ActionTooltipTrigger>
+      <RowToggleButton label={name} on={on} Icon={StateIcon} onChange={flip} />
     );
   }
   return <div className="fieldset-actions actions-field">{body}</div>;
@@ -240,7 +266,7 @@ export function HeaderToggleAction({
   elementId: string | undefined;
   write: Write;
 }) {
-  const { t } = useI18n();
+  const label = useSemanticLabel()(field.label);
   const value = useFieldValue(
     elementId,
     field.origin,
@@ -248,27 +274,12 @@ export function HeaderToggleAction({
     field.baseValue,
   );
   const on = value === true;
-  const Icon = on ? ListChecks : Circle;
-  const label = translateKey(
-    t,
-    semanticLabelKeys[field.label] ?? field.label,
-    field.label,
-  );
   return (
-    <ActionTooltipTrigger tooltip={label}>
-      <SwatchIconToggleButton
-        aria-label={label}
-        isSelected={on}
-        onChange={(next) =>
-          write(field, next || field.baseValue !== undefined ? next : undefined)
-        }
-      >
-        <Icon
-          aria-hidden="true"
-          size={iconProps.size}
-          strokeWidth={iconProps.strokeWidth}
-        />
-      </SwatchIconToggleButton>
-    </ActionTooltipTrigger>
+    <RowToggleButton
+      label={label}
+      on={on}
+      Icon={on ? ListChecks : Circle}
+      onChange={(next) => write(field, booleanWrite(field, next))}
+    />
   );
 }

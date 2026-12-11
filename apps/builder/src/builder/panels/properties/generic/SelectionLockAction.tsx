@@ -5,12 +5,8 @@
  */
 import { Lock, LockOpen } from "lucide-react";
 import type { ResolvedField } from "@composition/shared";
-import { semanticLabelKeys, translateKey, useI18n } from "../../../../i18n";
-import {
-  ActionTooltipTrigger,
-  SwatchIconToggleButton,
-} from "../../../components/ui";
-import { iconProps } from "../../../../utils/ui/uiConstants";
+import { useSemanticLabel } from "../../../../i18n";
+import { booleanWrite, RowToggleButton } from "./FieldRowActions";
 import { useFieldValue } from "./fieldValueSource";
 
 /** 선택 모드 행이 자물쇠로 받는 필드의 key. */
@@ -25,7 +21,7 @@ export function SelectionLockAction({
   elementId: string | undefined;
   onChange: (next: boolean | undefined) => void;
 }) {
-  const { t } = useI18n();
+  const label = useSemanticLabel()(field.label);
   const value = useFieldValue(
     elementId,
     field.origin,
@@ -33,30 +29,14 @@ export function SelectionLockAction({
     field.baseValue,
   );
   const on = value === true;
-  const label = translateKey(
-    t,
-    semanticLabelKeys[field.label] ?? field.label,
-    field.label,
-  );
-  const Icon = on ? Lock : LockOpen;
   return (
     <div className="fieldset-actions actions-field">
-      <ActionTooltipTrigger tooltip={label}>
-        <SwatchIconToggleButton
-          aria-label={label}
-          isSelected={on}
-          onChange={(next) =>
-            // 기본값이 없는 칸은 끄면 쓴 값을 지운다 (칩과 같은 규칙).
-            onChange(next || field.baseValue !== undefined ? next : undefined)
-          }
-        >
-          <Icon
-            aria-hidden="true"
-            size={iconProps.size}
-            strokeWidth={iconProps.strokeWidth}
-          />
-        </SwatchIconToggleButton>
-      </ActionTooltipTrigger>
+      <RowToggleButton
+        label={label}
+        on={on}
+        Icon={on ? Lock : LockOpen}
+        onChange={(next) => onChange(booleanWrite(field, next))}
+      />
     </div>
   );
 }

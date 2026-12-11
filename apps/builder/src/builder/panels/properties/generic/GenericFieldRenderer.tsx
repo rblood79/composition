@@ -60,6 +60,7 @@ import { NumberFormatField } from "./NumberFormatField";
 import { NumberRangeField } from "./NumberRangeField";
 import { ValidationRulesField } from "./ValidationRulesField";
 import {
+  booleanWrite,
   differs,
   FieldRowActions,
   HeaderToggleAction,
@@ -693,6 +694,8 @@ function sortFields(fields: readonly ResolvedField[]): ResolvedField[] {
   return out;
 }
 
+const ResetIcon = ACTION_ICONS.reset;
+
 /**
  * 행 끝 28 열의 「기본값으로」 액션 (2026-09-16 사용자 지시 — 옵션 편의성). 행의 필드 중
  * catalog 기본값 (`baseValue`) 이 있고 현재 값이 그와 다른 것이 하나라도 있으면 서고, 누르면
@@ -703,7 +706,6 @@ function sortFields(fields: readonly ResolvedField[]): ResolvedField[] {
  *
  * 행은 최대 2 필드 — 훅은 두 슬롯을 무조건 부른다 (조건부 금지).
  */
-const ResetIcon = ACTION_ICONS.reset;
 
 // memo — 행 배열은 `layoutSections` memo 안에서 같은 참조라 렌더러가 다시 그려도 건너뛴다.
 const FieldRowResetAction = memo(function FieldRowResetAction({
@@ -1001,8 +1003,9 @@ const GenericField = memo(function GenericField({
   // origin 단일 진실로 write 분기 (semantic → props / style → props.style).
   const update = (v: unknown) =>
     writeField({ onSemanticUpdate, onStyleUpdate }, field, v);
+  // 필수 표시 seg 만 isRequired 를 구독한다 — 다른 필드는 null 요소라 구독하지 않는다.
   const requiredValue = useFieldValue(
-    elementId,
+    requiredField ? elementId : null,
     requiredField?.origin ?? field.origin,
     requiredField?.key ?? field.key,
     requiredField?.baseValue,
@@ -1127,11 +1130,7 @@ const GenericField = memo(function GenericField({
               writeField(
                 { onSemanticUpdate, onStyleUpdate },
                 requiredField,
-                on
-                  ? true
-                  : requiredField.baseValue === true
-                    ? false
-                    : undefined,
+                booleanWrite(requiredField, on),
               );
             }}
             outOfRangeHint={
@@ -1576,9 +1575,7 @@ const ChipGroupField = memo(function ChipGroupField({
           ? on
             ? editor.onValue
             : editor.offValue
-          : on || field.baseValue !== undefined
-            ? on
-            : undefined;
+          : booleanWrite(field, on);
       writeField({ onSemanticUpdate, onStyleUpdate }, field, next);
     },
     [editors, fields, onSemanticUpdate, onStyleUpdate],
@@ -2142,6 +2139,25 @@ export const GenericFieldRenderer = memo(function GenericFieldRenderer({
     );
     return found.length > 0 ? found : undefined;
   };
+  // 행 끝 칸 — 액션 필드가 딸린 행은 `FieldRowActions`, 아니면 「기본값으로」.
+  const renderRowEnd = (row: readonly ResolvedField[]) => {
+    const actions = actionsOfRow(row);
+    return actions ? (
+      <FieldRowActions
+        row={row}
+        actions={actions}
+        elementId={elementId}
+        write={writeAction}
+      />
+    ) : (
+      <FieldRowResetAction
+        row={row}
+        elementId={elementId}
+        onSemanticUpdate={onSemanticUpdate}
+        onStyleUpdate={onStyleUpdate}
+      />
+    );
+  };
   const renderRows = (packed: readonly ResolvedField[][]) =>
     packed.map((row) =>
       row.length === 1 && ROW_LAYOUT[row[0]!.kind] === "bare" ? (
@@ -2176,20 +2192,8 @@ export const GenericFieldRenderer = memo(function GenericFieldRenderer({
                 <Fragment key={field.key}>{rowActions?.[field.key]}</Fragment>
               ))}
             </div>
-          ) : actionsOfRow(row) ? (
-            <FieldRowActions
-              row={row}
-              actions={actionsOfRow(row)!}
-              elementId={elementId}
-              write={writeAction}
-            />
           ) : (
-            <FieldRowResetAction
-              row={row}
-              elementId={elementId}
-              onSemanticUpdate={onSemanticUpdate}
-              onStyleUpdate={onStyleUpdate}
-            />
+            renderRowEnd(row)
           )}
         </div>
       ),
