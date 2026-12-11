@@ -63,5 +63,14 @@ describe("ADR-340 — App header in the Code view", () => {
     expect(result).toMatchObject({ applied: true, count: 1, rejected: [] });
     expect(JSON.stringify(harness.node(id))).toBe(header);
     expect(harness.code()).toContain("After");
+    // A phone-only part switched on at every width keeps that switch through an Apply.
+    host.setResponsiveVisibility("desktop", true);
+    const switched = JSON.stringify(harness.node(id));
+    expect(switched).toContain('"desktop":true');
+    expect(harness.apply(harness.code())).toMatchObject({
+      applied: true,
+      count: 0,
+    });
+    expect(JSON.stringify(harness.node(id))).toBe(switched);
   });
 });

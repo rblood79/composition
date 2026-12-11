@@ -238,12 +238,10 @@ function inheritedDisplayOf(
   const master = masterTargetOf(workspace, target);
   if (master) {
     const own = workspace.readModel.ownFields(master);
-    const display = (layout: Parameters<typeof catalogAuthoredValues>[0]) =>
-      catalogAuthoredValues(layout).display;
     return {
-      desktop: display(own.layout),
-      tablet: display(own.responsive?.tablet?.layout),
-      mobile: display(own.responsive?.mobile?.layout),
+      desktop: catalogFieldsAt(own, "desktop").layout.display,
+      tablet: catalogFieldsAt(own, "tablet").layout.display,
+      mobile: catalogFieldsAt(own, "mobile").layout.display,
     };
   }
   let templateId: string | undefined;
@@ -1779,30 +1777,18 @@ export function createCatalogStylesHost(
       run(() => {
         const items = selection();
         if (!items.length) return undefined;
-        const commands = items.flatMap(({ target }) => {
-          const next = catalogVisibilityEdit(
-            workspace.readModel.ownFields(target),
-            inheritedDisplayOf(workspace, target),
-            breakpoint,
-            visible,
-          );
-          return [
-            setWholeField({
-              targets: [target],
-              field: "visibility",
-              value: next.visibility,
-            }),
-            ...(next.display
-              ? [
-                  setFields({
-                    targets: [target],
-                    breakpoint,
-                    ...catalogStyleWritesOf({ display: next.display }),
-                  } as Parameters<typeof setFields>[0]),
-                ]
-              : []),
-          ];
-        });
+        const commands = items.map(({ target }) =>
+          setWholeField({
+            targets: [target],
+            field: "visibility",
+            value: catalogVisibilityEdit(
+              workspace.readModel.ownFields(target),
+              inheritedDisplayOf(workspace, target),
+              breakpoint,
+              visible,
+            ),
+          }),
+        );
         return ((reader) => ({
           label: visible ? "Show" : "Hide",
           ops: commands.flatMap((command) => command(reader).ops),

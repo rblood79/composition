@@ -51,7 +51,10 @@ import {
 import type { TextRun } from "../document/types";
 import { catalogTextRunStyles } from "./textRunStyles";
 import { isInputVariable } from "../document/componentEvents";
-import { catalogParticipatesInLayout } from "./layoutParticipation";
+import {
+  catalogHasDisplayedLayout,
+  catalogParticipatesInLayout,
+} from "./layoutParticipation";
 import {
   closeOverInputs,
   inputVariableDependencies,
@@ -7392,7 +7395,12 @@ export class CatalogCompositionRoot {
       });
       const hiddenRows = owner.rowCount - rowIds.length;
       let next: CatalogRowRemainderArea | undefined;
-      if (hiddenRows > 0 && rowIds.length && !owner.hidden) {
+      // (A list this width does not show has no row box to measure.)
+      if (
+        hiddenRows > 0 &&
+        rowIds.length &&
+        catalogHasDisplayedLayout(owner, this.records)
+      ) {
         const rects = this.layout.getLayoutsForIds(rowIds);
         const lineTops: number[] = [];
         let perLine = 0;

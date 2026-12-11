@@ -1,4 +1,5 @@
 import { catalogCanvasNodeData } from "../canvasBinding";
+import { catalogHasDisplayedLayout } from "../../../../../../packages/shared/src/catalog/runtime/layoutParticipation";
 import { CatalogCanvasScene } from "../canvasScene";
 import "fake-indexeddb/auto";
 import { createCatalogStylesHost } from "../../panels/styles/catalog/catalogStylesHost";
@@ -9,7 +10,13 @@ import {
   APP_HEADER_NAVIGATION_DEFINITION_ID,
   APP_HEADER_SEARCH_DEFINITION_ID,
 } from "../../../../../../packages/shared/src/catalog/document/appHeaderOrigins";
-import { setFields } from "../../../../../../packages/shared/src/catalog/commands";
+import {
+  createComponent,
+  detachInstances,
+  insertNodes,
+  setFields,
+  setWholeField,
+} from "../../../../../../packages/shared/src/catalog/commands";
 import type {
   EntryId,
   NodeEntry,
@@ -72,6 +79,22 @@ async function open() {
   const slots = () => catalogLayoutSlots(graph, rootId);
   const node = (id: NodeId) => graph.getEntry(id) as NodeEntry;
   return { workspace, graph, rootId, apply, slots, node };
+}
+
+/** `preset` on the layout, with the first page using it. */
+async function openOnPage(preset: string) {
+  const { workspace, graph, apply } = await open();
+  apply(preset);
+  const project = graph.getEntry(graph.projectId);
+  if (project?.kind !== "project") throw new Error("project");
+  workspace.execute(
+    catalogPageCommands.layout(
+      project.pageIds[0]!,
+      project.definitionIds[0]!,
+      workspace.newId,
+    ),
+  );
+  return workspace;
 }
 
 /** Every node of `type` the header owns, in its slot fills and below. */
@@ -162,18 +185,7 @@ describe("ADR-340 Phase 1 — App frame presets", () => {
   });
 
   it("what a width hides is not drawn on the Canvas (display: none — and all under it)", async () => {
-    const { workspace, apply } = await open();
-    apply("app-shell");
-    const graph = workspace.runtime.graph;
-    const project = graph.getEntry(graph.projectId);
-    if (project?.kind !== "project") throw new Error("project");
-    workspace.execute(
-      catalogPageCommands.layout(
-        project.pageIds[0]!,
-        project.definitionIds[0]!,
-        workspace.newId,
-      ),
-    );
+    const workspace = await openOnPage("app-shell");
     for (const breakpoint of [
       "desktop",
       "tablet",
@@ -183,15 +195,12 @@ describe("ADR-340 Phase 1 — App frame presets", () => {
       workspace.setBreakpoint(breakpoint);
       const root = workspace.root;
       const records = root.canvasInputs;
-      const none = (id: string): boolean => {
-        for (let at = records.get(id); at; at = records.get(at.parentId))
-          if (at.layout.display === "none") return true;
-        return false;
-      };
       const laidOut = [...records.keys()].filter((id) =>
         root.getGeometry([id]).get(id),
       );
-      const hidden = laidOut.filter(none);
+      const hidden = laidOut.filter(
+        (id) => !catalogHasDisplayedLayout(records.get(id)!, records),
+      );
       expect(hidden.length, breakpoint).toBeGreaterThan(0);
       expect(
         hidden.filter((id) => catalogCanvasNodeData(root, id).visible),
@@ -202,18 +211,7 @@ describe("ADR-340 Phase 1 — App frame presets", () => {
 
   it("on a phone the header's actions stay at the end (the hidden search leaves its column)", async () => {
     for (const preset of ["app-header", "app-shell", "app-shell-end"]) {
-      const { workspace, apply } = await open();
-      apply(preset);
-      const graph = workspace.runtime.graph;
-      const project = graph.getEntry(graph.projectId);
-      if (project?.kind !== "project") throw new Error("project");
-      workspace.execute(
-        catalogPageCommands.layout(
-          project.pageIds[0]!,
-          project.definitionIds[0]!,
-          workspace.newId,
-        ),
-      );
+      const workspace = await openOnPage(preset);
       workspace.setBreakpoint("mobile");
       const root = workspace.root;
       const end = [...root.canvasInputs.keys()].find((id) =>
@@ -229,18 +227,7 @@ describe("ADR-340 Phase 1 — App frame presets", () => {
   });
 
   it("the Visibility switches show and hide a header part at every width", async () => {
-    const { workspace, apply } = await open();
-    apply("app-shell");
-    const graph = workspace.runtime.graph;
-    const project = graph.getEntry(graph.projectId);
-    if (project?.kind !== "project") throw new Error("project");
-    workspace.execute(
-      catalogPageCommands.layout(
-        project.pageIds[0]!,
-        project.definitionIds[0]!,
-        workspace.newId,
-      ),
-    );
+    const workspace = await openOnPage("app-shell");
     const host = createCatalogStylesHost(workspace);
     const idOf = (suffix: string) =>
       [...workspace.root.canvasInputs.keys()].find(
@@ -264,6 +251,11 @@ describe("ADR-340 Phase 1 — App frame presets", () => {
     };
     const toggle = (breakpoint: (typeof widths)[number], visible: boolean) =>
       host.setResponsiveVisibility(breakpoint, visible);
+    const displayWrites = () =>
+      JSON.stringify(workspace.runtime.graph.exportDocument()).split(
+        '"display":',
+      ).length;
+    const before = displayWrites();
     expect(shown(menu)).toEqual([false, false, true]);
     // Shown on the desktop: the narrower widths follow it.
     select(menu);
@@ -285,6 +277,66 @@ describe("ADR-340 Phase 1 — App frame presets", () => {
     select(primary);
     toggle("mobile", true);
     expect(shown(primary)).toEqual([true, true, true]);
+    // The switches write `visibility` only: no `display` is added to any element.
+    expect(displayWrites()).toBe(before);
+    // Shown on the desktop, a phone-only part takes the display it has on a phone.
+    select(menu);
+    toggle("desktop", true);
+    workspace.setBreakpoint("desktop");
+    expect(workspace.root.canvasInputs.get(menu)!.layout.display).toBe("flex");
+    expect(workspace.root.domInputs.get(menu)!.layout.display).toBe("flex");
+  });
+
+  it("an instance switched on shows a component its origin root hides, also once detached", async () => {
+    const { workspace, graph } = await open();
+    const project = graph.getEntry(graph.projectId);
+    if (project?.kind !== "project") throw new Error("project");
+    const page = graph.getEntry(project.pageIds[0]!);
+    if (page?.kind !== "page") throw new Error("page");
+    const box = "project:node:box" as NodeId;
+    workspace.execute(
+      insertNodes({
+        parent: { kind: "node", id: page.children[0] as NodeId },
+        entries: [
+          {
+            kind: "node",
+            id: box,
+            definitionId: "lib:definition:type-frame",
+            children: [],
+            props: {},
+            visual: {},
+            sizing: {},
+            layout: { display: { kind: "set", value: "none" } },
+            descendantOverrides: [],
+          } as unknown as NodeEntry,
+        ],
+        rootIds: [box],
+        newId: workspace.newId,
+      }),
+    );
+    const instance = workspace.execute(
+      createComponent({ id: box, name: "Box", newId: workspace.newId }),
+    ).plan.selectAfter![0]! as NodeId;
+    // (An instance collapses into its origin root: the drawn record has the root's layout.)
+    const display = (id: NodeId) => {
+      const record = [...workspace.root.canvasInputs.values()].find(
+        (item) => item.sourceId === id,
+      );
+      return record?.layout.display;
+    };
+    expect(display(instance)).toBe("none");
+    workspace.execute(
+      setWholeField({
+        targets: [{ kind: "node", id: instance }],
+        field: "visibility",
+        value: { desktop: true },
+      }),
+    );
+    expect(display(instance)).not.toBe("none");
+    const detached = workspace.execute(
+      detachInstances({ ids: [instance], newId: workspace.newId }),
+    ).plan.selectAfter![0]! as NodeId;
+    expect(display(detached)).not.toBe("none");
   });
 
   it("app-shell on the Canvas: the header is 56 high, the side is a viewport high from the top", async () => {

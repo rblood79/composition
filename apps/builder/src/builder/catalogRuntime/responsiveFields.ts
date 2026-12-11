@@ -1,5 +1,8 @@
 import type { BreakpointName } from "@composition/shared";
-import { catalogNodeVisibleAt } from "../../../../../packages/shared/src/catalog/resolution/resolver";
+import {
+  catalogNodeVisibleAt,
+  catalogVisibilityAt,
+} from "../../../../../packages/shared/src/catalog/resolution/resolver";
 import type { OwnFields } from "../../../../../packages/shared/src/catalog/resolution/fieldSource";
 import { catalogDropShadowedSize } from "../../../../../packages/shared/src/catalog/resolution/splitSize";
 import {
@@ -70,13 +73,7 @@ export interface CatalogResponsiveSummary {
 }
 
 /** The `display` a node's component gives it, before its own writes. */
-export interface CatalogDisplayLayers {
-  desktop?: unknown;
-  tablet?: unknown;
-  mobile?: unknown;
-}
-
-const BREAKPOINTS = ["desktop", "tablet", "mobile"] as const;
+export type CatalogDisplayLayers = Partial<Record<BreakpointName, unknown>>;
 
 /** The resolver's order: the component's layers, then the node's own over them. */
 function displayAt(
@@ -89,51 +86,41 @@ function displayAt(
   return catalogFieldsAt(own, breakpoint).layout.display ?? display;
 }
 
+/** The resolver's answer: a switch set at this width or above, else the component's `display`. */
 const shownAt = (
   own: OwnFields,
   inherited: CatalogDisplayLayers,
   breakpoint: BreakpointName,
 ): boolean =>
-  catalogNodeVisibleAt(own, breakpoint) &&
+  catalogVisibilityAt(own, breakpoint) ??
   displayAt(own, inherited, breakpoint) !== "none";
 
 /**
- * One Visibility switch: the node's `visibility` after it (a width says nothing when it follows
- * the larger one), and the `display` to write there when the component itself hides the node with
- * `display: none` — `visibility` only hides.
+ * One Visibility switch: the node's `visibility` after it. A width says nothing when it already
+ * is as asked without it; off is written whenever a larger width does not already say it, so it
+ * reaches the smaller ones.
  */
 export function catalogVisibilityEdit(
   own: OwnFields,
   inherited: CatalogDisplayLayers,
   breakpoint: BreakpointName,
   visible: boolean,
-): { visibility: OwnFields["visibility"]; display?: string } {
+): OwnFields["visibility"] {
   const next = { ...own.visibility };
   delete next[breakpoint];
-  if (catalogNodeVisibleAt({ visibility: next }, breakpoint) !== visible)
-    next[breakpoint] = visible;
-  const hiddenByDisplay =
-    visible && displayAt(own, inherited, breakpoint) === "none";
-  const display = hiddenByDisplay
-    ? ([
-        ...BREAKPOINTS.map((name) => inherited[name]),
-        ...BREAKPOINTS.map((name) => catalogFieldsAt(own, name).layout.display),
-      ].find(
-        (value): value is string =>
-          typeof value === "string" && value !== "none",
-      ) ?? "flex")
-    : undefined;
-  return {
-    visibility: Object.keys(next).length ? next : undefined,
-    ...(display ? { display } : {}),
-  };
+  const rest = { ...own, visibility: next };
+  const write = visible
+    ? !shownAt(rest, inherited, breakpoint)
+    : catalogNodeVisibleAt(rest, breakpoint);
+  if (write) next[breakpoint] = visible;
+  return Object.keys(next).length ? next : undefined;
 }
 
 export function catalogResponsiveSummary(
   own: OwnFields,
   breakpoint: BreakpointName,
-  context: { fontSize?: number } = {},
-  inherited: CatalogDisplayLayers = {},
+  context: { fontSize?: number },
+  inherited: CatalogDisplayLayers,
 ): CatalogResponsiveSummary {
   const layers = {
     tablet: catalogLayerStyle(own, "tablet", context),

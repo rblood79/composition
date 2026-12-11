@@ -22,7 +22,10 @@ import type {
   WriteValue,
 } from "../document/types";
 import { descendantPatchOf } from "../document/types";
-import { catalogNodeVisibleAt } from "../resolution/resolver";
+import {
+  catalogNodeVisibleAt,
+  catalogVisibilityAt,
+} from "../resolution/resolver";
 import { layerPatchFields } from "../resolution/templateOwners";
 import type { CatalogOperation } from "../transactions/transaction";
 import type { CatalogCommand, CatalogCommandPlan } from "./compose";
@@ -201,10 +204,16 @@ function andVisibility(
 ): NodeEntry["visibility"] {
   const next: Partial<Record<BreakpointName, boolean>> = {};
   for (const breakpoint of BREAKPOINTS) {
-    const shown =
-      catalogNodeVisibleAt({ visibility: instance }, breakpoint) &&
-      catalogNodeVisibleAt({ visibility: origin }, breakpoint);
-    if (catalogNodeVisibleAt({ visibility: next }, breakpoint) !== shown)
+    const own = catalogVisibilityAt({ visibility: instance }, breakpoint);
+    const theirs = catalogVisibilityAt({ visibility: origin }, breakpoint);
+    const shown = own !== false && theirs !== false;
+    // (A switch set on stays one: it also lifts a `display: none` — `catalogVisibilityAt`.)
+    const switchedOn = shown && (own === true || theirs === true);
+    if (
+      catalogNodeVisibleAt({ visibility: next }, breakpoint) !== shown ||
+      (switchedOn &&
+        catalogVisibilityAt({ visibility: next }, breakpoint) !== true)
+    )
       next[breakpoint] = shown;
   }
   return nonEmpty(next);
@@ -349,7 +358,9 @@ function replacementRules(overrides: readonly DescendantOverride[]): string[] {
 
 /** Drop interaction entries (and their project order slots). */
 function removeRules(draft: CommandDraft, ids: readonly string[]): void {
-  const gone = new Set(ids.filter((id) => draft.read(id)?.kind === "interaction"));
+  const gone = new Set(
+    ids.filter((id) => draft.read(id)?.kind === "interaction"),
+  );
   if (!gone.size) return;
   for (const id of gone) draft.remove(id);
   const project = draft.project();
@@ -424,8 +435,10 @@ export const pushInstanceOverrides =
     );
     // ADR-281 — a direct position's replaced rules become the origin's; its "off" entries and a
     // nested position's map stay the instance's (re-added in 3).
-    const keptRules: { address: InstanceAddress; map: Record<string, string> }[] =
-      [];
+    const keptRules: {
+      address: InstanceAddress;
+      map: Record<string, string>;
+    }[] = [];
     const pushedRules: string[] = [];
     for (const override of instance.descendantOverrides) {
       const map = descendantPatchOf(override)?.interactions;
@@ -513,7 +526,10 @@ export const pushInstanceOverrides =
       const interactions = map as DescendantPatchFields["interactions"];
       if (index < 0) remaining.push({ kind: "patch", address, interactions });
       else if (remaining[index]!.kind === "fillSlot")
-        remaining[index] = { ...remaining[index]!, interactions } as DescendantOverride;
+        remaining[index] = {
+          ...remaining[index]!,
+          interactions,
+        } as DescendantOverride;
     }
     draft.write({
       ...clearedRoot(draft.node(input.id)),

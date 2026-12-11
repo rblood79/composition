@@ -62,7 +62,6 @@ describe("StylesPanel canonical selected data contract", () => {
     expect(source).toContain("activeOverrideValues");
     // panel-ui 04: visibility 는 다중 선택 seg — 세 폭 모두 켜고 끈다
     expect(source).toContain('selectionMode="multiple"');
-    expect(source).not.toContain("isDisabled={locked}");
     expect(source).not.toContain("<ResponsiveVisibilityEditor");
     // ADR-154 개정 1: override 추가/제거는 명시적 opt-in 토글 액션 경유
     // Override toggles go through the Styles host (store or catalog document).

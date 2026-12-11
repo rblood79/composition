@@ -1563,6 +1563,8 @@ type InstanceRoot = {
   sizing: Record<string, number | null>;
   /** Authored layout of the instance position (template node / patch), over the root's rules. */
   layout: Record<string, string>;
+  /** The instance is switched on at this width (`catalogVisibilityAt`): its root's hide too. */
+  shown?: boolean;
   /** The instance position's display state: it replaces the template root's own. */
   displayState?: DisplayStateName;
   /**
@@ -1634,11 +1636,44 @@ export function catalogNodeVisibleAt(
   node: Pick<NodeEntry, "visibility">,
   breakpoint: BreakpointName,
 ): boolean {
+  return catalogVisibilityAt(node, breakpoint) ?? true;
+}
+/**
+ * The switch a width reads, `undefined` when none was set there or above it. Set on (`true`) it
+ * also lifts a `display: none` at that width — the component's or a written one.
+ */
+export function catalogVisibilityAt(
+  node: Pick<NodeEntry, "visibility">,
+  breakpoint: BreakpointName,
+): boolean | undefined {
   for (const name of VISIBILITY_FALLBACK[breakpoint]) {
     const shown = node.visibility?.[name];
     if (shown !== undefined) return shown;
   }
-  return true;
+  return undefined;
+}
+/**
+ * Lifts a `display: none` (`catalogVisibilityAt`): the node takes the display it is written with
+ * at another width, else its rule's. A rule that hides keeps hiding.
+ */
+function liftDisplayNone(
+  layout: Record<string, unknown>,
+  authored: Record<string, string>,
+  ruleDisplay: unknown,
+  written: readonly (string | undefined)[],
+): void {
+  if (layout.display !== "none" || ruleDisplay === "none") return;
+  const display = written.find(
+    (value) => value !== undefined && value !== "none",
+  );
+  if (display) {
+    layout.display = display;
+    authored.display = display;
+    return;
+  }
+  delete authored.display;
+  if (ruleDisplay === undefined) delete layout.display;
+  else layout.display = ruleDisplay;
 }
 function cascadeFillSizing(
   node: NodeEntry,
@@ -2916,7 +2951,7 @@ export function resolveCatalogNode(
     sizing: Readonly<Record<string, number | null>>,
     layout: Readonly<Record<string, string>> = {},
     paint: Pick<InstanceRoot, "fills" | "fillSizing"> = {},
-    from: Pick<InstanceRoot, "origin" | "stateRules"> = {},
+    from: Pick<InstanceRoot, "origin" | "stateRules" | "shown"> = {},
   ): InstanceRoot => {
     const root: InstanceRoot = {
       props: {},
@@ -4195,6 +4230,7 @@ export function resolveCatalogNode(
     applyPropVisualRules(node.definitionId, props, visual);
     applyTypedRules(node.definitionId, props, visual, layout, parent);
     applyWrites(visual, node.visual);
+    const ruleDisplay = layout.display;
     applyLayoutWrites(layout, node.layout);
     const ownLayout: Record<string, string> = {};
     applyLayoutWrites(ownLayout, node.layout);
@@ -4205,6 +4241,18 @@ export function resolveCatalogNode(
     }
     // (A composite instance collapses into its origin's root: `ownLayout` takes the hide there.)
     if (unshown) ownLayout.display = "none";
+    const switchedOn = catalogVisibilityAt(node, breakpoint) === true;
+    if (switchedOn)
+      liftDisplayNone(
+        layout,
+        ownLayout,
+        ruleDisplay,
+        [node, node.responsive?.tablet, node.responsive?.mobile].map((from) => {
+          const written: Record<string, string> = {};
+          applyLayoutWrites(written, from?.layout);
+          return written.display;
+        }),
+      );
     if (ownedToolbar) alignScheduleToolbar(props, visual, layout);
     finishLineHeight(visual);
     const self: ParentContext = {
@@ -4328,6 +4376,7 @@ export function resolveCatalogNode(
             {
               origin: node.definitionId,
               stateRules: node.stateRules ? [node.stateRules] : [],
+              shown: switchedOn,
             },
           ),
           undefined,
@@ -5326,6 +5375,7 @@ export function resolveCatalogNode(
       for (const layer of templateLayers)
         applyLayoutWrites(authoredLayout, layer.layout);
     }
+    const ruleDisplay = layout.display;
     assignLayout(layout, authoredLayout);
     if (root) assignLayout(layout, root.layout);
     const templateAuthored: Record<string, string> = {};
@@ -5340,6 +5390,31 @@ export function resolveCatalogNode(
     }
     // (A composite position collapses into its origin's root: the hide goes there with the layout.)
     if (unshown) templateAuthored.display = "none";
+    const switchedOn =
+      !unshown &&
+      (!!root?.shown ||
+        (!!visibleBy && catalogVisibilityAt(visibleBy, breakpoint) === true));
+    if (switchedOn)
+      liftDisplayNone(
+        layout,
+        templateAuthored,
+        ruleDisplay,
+        "kind" in template
+          ? [
+              template,
+              template.responsive?.tablet,
+              template.responsive?.mobile,
+            ].map((from) => {
+              const written: Record<string, string> = {};
+              applyLayoutWrites(written, from?.layout);
+              return written.display;
+            })
+          : [
+              template.layout?.display,
+              template.responsive?.tablet?.layout?.display,
+              template.responsive?.mobile?.layout?.display,
+            ],
+      );
     // (A mixed-unit maximum across the template · its layers · the instance · the position patch: the last
     //  field written wins — `splitSize.ts`, in the layout writes' order above.)
     if (catalogHasSplitSizePx(sizing, "layout"))

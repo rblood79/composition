@@ -44,6 +44,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - 화면보다 긴 팝업 목록의 아래 항목에 스크롤로 닿을 수 없었다.
 
+## [Visibility 를 켜도 요소에 display 값이 남지 않는다] - 2026-12-12
+
+### Changed
+
+- Visibility 켜기는 `visibility` 만 저장한다. 켠 폭에서는 `display: none` (컴포넌트의 것과 직접 적은 것 모두) 을 풀고, 다른 폭에 적힌 `display` 값 (없으면 기본값) 으로 그린다. 켰다 꺼도 `display` override 가 남지 않는다.
+
 ## [Responsive 의 Visibility 를 세 폭 모두에서] - 2026-12-11
 
 ### Changed
