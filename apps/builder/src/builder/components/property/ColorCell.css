@@ -27,7 +27,6 @@
     inline-size: var(--text-xl);
     block-size: var(--text-xl);
     border-radius: var(--radius-sm);
-    box-shadow: none;
   }
 
   &[data-hovered] {
