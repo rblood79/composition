@@ -1,9 +1,9 @@
-// ADR-256 Phase 5a live: a Breadcrumbs placed from the palette is the reference's RAC
-// `Breadcrumb > Link + separator Icon (not on the current crumb)`. The Preview draws the Link with
-// the crumb's href and no separator on the last crumb; the Canvas crumbs and labels sit where the
-// Preview's do; a crumb added after the last moves the current crumb (both sides); the hover
-// underline is the Preview's (Canvas rests without it); after a reload (contract 10) the same.
-// Real Builder, headed Chrome.
+// ADR-256 Phase 5a live: a Breadcrumbs placed from the palette stands bound to Pages (ADR-337) — on
+// a new project's only page it shows Home, the current crumb. Crumbs added after it: every crumb
+// but the last is RAC's Link with its href and a separator, the last is current without one; the
+// Canvas crumbs and labels sit where the Preview's do. Four crumbs all show; the fifth folds the
+// ones between into the folder menu (S2 `MAX_VISIBLE_ITEMS` 4) on both sides, and the menu lists
+// them with their hrefs. After a reload the same. Real Builder, headed Chrome.
 //
 //   BUILDER_URL=http://localhost:5173 node apps/builder/scripts/adr256-p5a-breadcrumbs-live.mjs <out>
 import { chromium } from "playwright";
@@ -93,13 +93,18 @@ const read = () =>
     const owner = [...(doc?.querySelectorAll("[data-catalog-id]") ?? [])].find(
       (e) => e.getAttribute("data-catalog-id").endsWith(`::${crumbsId}`),
     );
-    const top = [...ws.root.canvasInputs.values()].find((r) => r.sourceId === crumbsId);
+    const top = [...ws.root.canvasInputs.values()].find(
+      (r) => r.sourceId === crumbsId,
+    );
     const crumbs = top.children.map((c) => ws.root.canvasInputs.get(c));
     const abs = (rid) => {
-      let x = 0, y = 0, cur = ws.root.canvasInputs.get(rid);
+      let x = 0,
+        y = 0,
+        cur = ws.root.canvasInputs.get(rid);
       while (cur && cur.id !== top.id) {
         const g = ws.root.getGeometry([cur.id]).get(cur.id);
-        x += g.x; y += g.y;
+        x += g.x;
+        y += g.y;
         cur = ws.root.canvasInputs.get(cur.parentId);
       }
       return [Math.round(x), Math.round(y)];
@@ -108,6 +113,8 @@ const read = () =>
     return {
       preview: owner
         ? [...owner.querySelectorAll(":scope > li")].map((li) => {
+            if (li.classList.contains("breadcrumb-menu"))
+              return { folder: true };
             // (S2 구조 — 2e5bbb9e7, 2026-11-13: a crumb's text is a Text node; the DOM wraps it in
             //  RAC's Link `a.breadcrumb-link`, the current crumb in `div.breadcrumb-current`.)
             const a = li.querySelector(".breadcrumb-link, .breadcrumb-current");
@@ -129,87 +136,153 @@ const read = () =>
         return {
           text: link?.props.children,
           separator: !!sep && sep.hidden !== true,
+          // (A crumb in the folder menu leaves the flow: no box.)
+          folded: !ws.root.getGeometry([crumb.id]).get(crumb.id)?.width,
           at: link ? abs(link.id) : null,
         };
       }),
     };
   }, crumbsId);
+/** Add `count` crumbs after the last one, each with its own href (`/more<n>`). */
+const addCrumbs = async (from, count) => {
+  await page.evaluate(
+    async ({ commands, crumbsId, from, count }) => {
+      const { insertNodes } = await import(commands);
+      const ws = window.__COMPOSITION_CATALOG__.workspace;
+      for (let n = from; n < from + count; n++) {
+        const id = ws.newId("node");
+        ws.execute(
+          insertNodes({
+            parent: { kind: "node", id: crumbsId },
+            entries: [
+              {
+                kind: "node",
+                id,
+                definitionId:
+                  "lib:definition:origin-component-breadcrumb-item-default",
+                children: [],
+                props: { href: { kind: "set", value: `/more${n}` } },
+                visual: {},
+                sizing: {},
+                descendantOverrides: [],
+              },
+            ],
+            rootIds: [id],
+            newId: ws.newId,
+          }),
+        );
+      }
+    },
+    { commands, crumbsId, from, count },
+  );
+  await page.waitForTimeout(1500);
+};
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+/** [href, separator, current] of each Preview crumb, "folder" for the folder menu. */
+const previewCrumbs = (r) =>
+  r.preview?.map((c) =>
+    c.folder ? "folder" : [c.href, c.separator, c.current],
+  );
+/** The Canvas labels of the crumbs that show sit where the Preview's do (±1px). */
+const aligned = (r) => {
+  const canvas = r.canvas.filter((c) => !c.folded);
+  const preview = (r.preview ?? []).filter((c) => !c.folder);
+  return (
+    canvas.length > 0 &&
+    canvas.length === preview.length &&
+    canvas.every((c, i) =>
+      c.at.every((v, k) => Math.abs(v - preview[i].at[k]) <= 1),
+    )
+  );
+};
+
 const r0 = await read();
 record(
-  "C-1 Preview: li > a.breadcrumb-link (href) + separator, the last crumb current without one; Canvas the same order and separators",
-  !!r0.preview &&
-    JSON.stringify(r0.preview.map((c) => [c.text, c.separator, c.current])) ===
-      JSON.stringify([["Home", true, false], ["Category", true, false], ["Page", false, true]]) &&
-    r0.preview[0].href === "/" &&
-    JSON.stringify(r0.canvas.map((c) => [c.text, c.separator])) ===
-      JSON.stringify([["Home", true], ["Category", true], ["Page", false]]),
+  "C-1 placed: bound to Pages — Home alone, current without a link or a separator (both sides)",
+  same(
+    r0.preview?.map((c) => [c.text, c.href, c.separator, c.current]),
+    [["Home", null, false, true]],
+  ) &&
+    same(
+      r0.canvas.map((c) => [c.text, c.separator]),
+      [["Home", false]],
+    ) &&
+    aligned(r0),
   r0,
 );
-record(
-  "C-2 Canvas labels sit where the Preview's Links do (±1px)",
-  r0.canvas.every((c, i) =>
-    c.at.every((v, k) => Math.abs(v - r0.preview[i].at[k]) <= 1),
-  ),
-  { canvas: r0.canvas.map((c) => c.at), preview: r0.preview.map((c) => c.at) },
-);
-await page.evaluate(
-  async ({ commands, crumbsId }) => {
-    const { insertNodes } = await import(commands);
-    const ws = window.__COMPOSITION_CATALOG__.workspace;
-    const id = ws.newId("node");
-    ws.execute(
-      insertNodes({
-        parent: { kind: "node", id: crumbsId },
-        entries: [
-          {
-            kind: "node",
-            id,
-            definitionId: "lib:definition:origin-component-breadcrumb-item-default",
-            children: [],
-            props: { href: { kind: "set", value: "/more" } },
-            visual: {},
-            sizing: {},
-            descendantOverrides: [],
-          },
-        ],
-        rootIds: [id],
-        newId: ws.newId,
-      }),
-    );
-  },
-  { commands, crumbsId },
-);
-await page.waitForTimeout(1500);
+await addCrumbs(1, 3);
 const r1 = await read();
 record(
-  "C-3 a crumb added after the last: Page shows its separator, the new crumb is current (both sides)",
-  r1.preview?.length === 4 &&
-    r1.preview[2].separator === true &&
-    r1.preview[3].current === true &&
-    r1.preview[3].separator === false &&
-    r1.canvas[2].separator === true &&
-    r1.canvas[3].separator === false,
+  "C-2 four crumbs all show: Links with their hrefs and separators, the last current without one (both sides, labels ±1px)",
+  same(previewCrumbs(r1), [
+    ["/", true, false],
+    ["/more1", true, false],
+    ["/more2", true, false],
+    [null, false, true],
+  ]) &&
+    same(
+      r1.canvas.map((c) => [c.separator, c.folded]),
+      [
+        [true, false],
+        [true, false],
+        [true, false],
+        [false, false],
+      ],
+    ) &&
+    aligned(r1),
   r1,
 );
+await addCrumbs(4, 1);
+const r2 = await read();
+record(
+  "C-3 the fifth crumb folds the ones between: first, folder, last two (both sides, labels ±1px)",
+  same(previewCrumbs(r2), [
+    ["/", true, false],
+    "folder",
+    ["/more3", true, false],
+    [null, false, true],
+  ]) &&
+    same(
+      r2.canvas.map((c) => c.folded),
+      [false, true, true, false, false],
+    ) &&
+    aligned(r2),
+  r2,
+);
+const preview = page.frameLocator("#previewFrame");
+await preview.locator(".breadcrumb-menu button").focus({ timeout: 5000 });
+await page.keyboard.press("Enter");
+await page.waitForTimeout(600);
+const menu = await preview
+  .locator("[role=menuitem]")
+  .evaluateAll((items) => items.map((item) => item.getAttribute("href")));
+record(
+  "C-4 the folder menu lists the folded crumbs with their hrefs",
+  same(menu, ["/more1", "/more2"]),
+  { menu },
+);
+await page.keyboard.press("Escape");
 await page.waitForTimeout(1500);
 await page.reload();
 await page.waitForSelector(".app:not(.builder-booting)", { timeout: 30000 });
-await page.waitForFunction(() => window.__COMPOSITION_CATALOG__?.workspace, null, {
-  timeout: 30000,
-});
+await page.waitForFunction(
+  () => window.__COMPOSITION_CATALOG__?.workspace,
+  null,
+  { timeout: 30000 },
+);
 await page.waitForTimeout(2500);
 await compareOn();
-const r2 = await read();
+const r3 = await read();
 record(
-  "C-4 reopened (contract 10): the same crumbs, Links and separators",
-  JSON.stringify(r2.preview?.map((c) => [c.text, c.separator, c.current])) ===
-    JSON.stringify(r1.preview.map((c) => [c.text, c.separator, c.current])) &&
-    JSON.stringify(r2.canvas.map((c) => [c.text, c.separator])) ===
-      JSON.stringify(r1.canvas.map((c) => [c.text, c.separator])),
-  r2,
+  "C-5 reopened: the same crumbs, folder and separators",
+  !!r3.preview && same(r3, r2),
+  r3,
 );
 await page.screenshot({ path: `${OUT}/breadcrumbs.png` });
-record("C-5 no page errors", errors.length === 0, { errors });
-writeFileSync(`${OUT}/results.json`, JSON.stringify({ results, errors }, null, 2));
+record("C-6 no page errors", errors.length === 0, { errors });
+writeFileSync(
+  `${OUT}/results.json`,
+  JSON.stringify({ results, errors }, null, 2),
+);
 await browser.close();
 process.exit(results.every((r) => r.pass) ? 0 : 1);
