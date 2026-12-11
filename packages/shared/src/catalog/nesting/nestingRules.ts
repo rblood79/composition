@@ -33,7 +33,7 @@ import {
   REUSABLE_ORIGIN_DEFINITIONS,
   REUSABLE_ORIGIN_TEMPLATES,
 } from "../document/generated/reusableOriginLibrary";
-import { RAC_REQUIRED_PARTS } from "./requiredParts";
+import { RAC_OPTIONAL_PARTS, RAC_REQUIRED_PARTS } from "./requiredParts";
 
 export type NestingLayer = "pen-structure" | "rac-composition" | "html-content";
 
@@ -235,6 +235,9 @@ function derivePartsHosts(): Readonly<Record<string, readonly string[]>> {
     )
       continue;
     const host = typeOf(String(root.definitionId))!;
+    // `frame` is the layout box of every page: an origin rooted in one (an App header) does not
+    // limit what any other frame takes.
+    if (host === "frame") continue;
     // A root slot opens the root to free content (Toolbar · Form · ToggleButtonGroup) — unless the root
     // holds a part RAC requires: then the slot only makes the placed copy own its parts (ADR-310 Phase 2 —
     // Tabs owns its TabList · Tab · TabPanel nodes, and still takes only its parts).
@@ -282,6 +285,7 @@ function derivePartsHosts(): Readonly<Record<string, readonly string[]>> {
   for (const [host, parts] of hosts) {
     for (const alternatives of RAC_REQUIRED_PARTS[host] ?? [])
       for (const type of alternatives) parts.add(type);
+    for (const type of RAC_OPTIONAL_PARTS[host] ?? []) parts.add(type);
     for (const type of GROUP_ITEM_TYPES[host] ?? []) parts.add(type);
     for (const type of PART_WRAPPER_TYPES) parts.add(type);
   }

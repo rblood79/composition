@@ -9,6 +9,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
+import { CatalogSkipLink } from "./landmarks.components";
 
 /**
  * The page's main content (ADR-316 — 사용자 결정 2026-11-24 「페이지 본문 = main」).
@@ -55,6 +56,7 @@ type ElementProps = Record<string, unknown> & { children?: ReactNode };
 export function CatalogPageBody({
   explicitMain,
   layoutBody,
+  skipLink,
   children,
   ...rest
 }: ElementProps & {
@@ -62,6 +64,8 @@ export function CatalogPageBody({
   explicitMain: boolean;
   /** The body is a layout's instance. */
   layoutBody: boolean;
+  /** A layout slot is the page's main: the skip link is the page's first focus (ADR-340). */
+  skipLink?: boolean;
 }): ReactElement {
   const store = useMemo(createStore, []);
   // (Until the first commit no frame has registered — the record scan answers.)
@@ -78,7 +82,12 @@ export function CatalogPageBody({
   const yields = layoutBody || registered || (!mounted && explicitMain);
   return (
     <PageMainContext.Provider value={store}>
-      {createElement(yields ? "div" : "main", rest, children)}
+      {createElement(
+        yields ? "div" : "main",
+        rest,
+        skipLink ? <CatalogSkipLink key="skip-link" /> : null,
+        children,
+      )}
     </PageMainContext.Provider>
   );
 }

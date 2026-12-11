@@ -687,6 +687,7 @@ const PART_SCOPE_TYPES: ReadonlySet<string> = new Set([
   "Popover",
   "Modal",
   "Tooltip",
+  "SheetOverlay",
   "ListBox",
 ]);
 

@@ -15,6 +15,7 @@ import type { CSSProperties } from "react";
  */
 export type PresetCategory =
   | "appframe"
+  | "content"
   | "basic"
   | "navigation"
   | "list"
@@ -82,6 +83,10 @@ export interface SlotDefinition {
    * 적용 판정 서명 (이름 · definitionId · display) 의 한 열이다.
    */
   instanceOf?: string;
+  /** 슬롯 Frame 의 HTML 요소 — 없으면 이름이 곧 요소다 (`section` 이 둘이면 이름이 겹친다 — ADR-340). */
+  element?: string;
+  /** 슬롯 Frame 의 접근 가능한 이름 (`metadata.ariaLabel` — 이름 있는 영역). */
+  ariaLabel?: string;
   /** 슬롯 Frame 이 처음부터 담는 노드 (`instanceOf` 슬롯에는 쓰지 않는다). */
   content?: readonly SlotContent[];
   /** 기본 스타일 (= desktop) */

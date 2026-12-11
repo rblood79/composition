@@ -28,6 +28,8 @@ import {
   type ReactNode,
 } from "react";
 import { DEFAULT_SLOT } from "react-aria-components";
+import type { CatalogLandmark } from "./landmarks";
+import { CatalogLandmarkElement } from "./landmarks.components";
 import { ButtonContext } from "react-aria-components/Button";
 import { useLocale } from "react-aria-components/I18nProvider";
 import { Link } from "react-aria-components/Link";
@@ -78,6 +80,8 @@ export interface CatalogSideNavPanelProps {
   readonly attributes: Readonly<Record<string, unknown>>;
   readonly style: CSSProperties;
   readonly label: string | undefined;
+  /** ADR-340 — the `nav` slot's panel is a landmark (F6 moves to it). */
+  readonly landmark?: CatalogLandmark;
   /** `isCollapsed ?? defaultCollapsed` — the record's runtime value in a running Preview. */
   readonly isCollapsed: boolean;
   /** RAC/S2 `onCollapsedChange` — the record's runtime value (absent = a static render). */
@@ -100,6 +104,7 @@ export function CatalogSideNavPanel({
   attributes,
   style,
   label,
+  landmark,
   isCollapsed: given,
   setCollapsed: write,
   onCollapsedChange,
@@ -166,28 +171,31 @@ export function CatalogSideNavPanel({
     [contentCollapsed],
   );
   const { width: _authoredWidth, ...collapsedStyle } = style;
+  const box = createElement(
+    "div",
+    {
+      ...attributes,
+      ...extra,
+      ref,
+      ...(label ? { role: "region", "aria-label": label } : {}),
+      "data-side-panel-collapsed": contentCollapsed || undefined,
+      // (S2 `transition: none` with reduced motion — the rule's width transition stays still.)
+      style: {
+        ...(isCollapsed ? collapsedStyle : style),
+        ...(reduceMotion ? { transitionDuration: "0s" } : {}),
+      },
+    },
+    children,
+  );
   return createElement(
     SideNavPanelRunContext.Provider,
     { value: panel },
     createElement(
       ButtonContext.Provider,
       { value: buttons as never },
-      createElement(
-        "div",
-        {
-          ...attributes,
-          ...extra,
-          ref,
-          ...(label ? { role: "region", "aria-label": label } : {}),
-          "data-side-panel-collapsed": contentCollapsed || undefined,
-          // (S2 `transition: none` with reduced motion — the rule's width transition stays still.)
-          style: {
-            ...(isCollapsed ? collapsedStyle : style),
-            ...(reduceMotion ? { transitionDuration: "0s" } : {}),
-          },
-        },
-        children,
-      ),
+      landmark
+        ? createElement(CatalogLandmarkElement, { landmark, element: box })
+        : box,
     ),
   );
 }

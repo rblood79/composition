@@ -154,6 +154,8 @@ describe("ADR-276 Button origin template", () => {
       // (S2 체크리스트 §9.3 2026-11-23 — S2 AlertDialog: its trigger and its three buttons, their words
       //  the origin's props.)
       "lib:template:component-alertdialog__trigger": "Publish",
+      "lib:template:component-appheader--navigation__primary": "New",
+      "lib:template:component-appheader--search__primary": "New",
       "lib:template:component-alertdialog__cancel": "{cancelLabel}",
       "lib:template:component-alertdialog__secondary": "{secondaryActionLabel}",
       "lib:template:component-alertdialog__primary": "{primaryActionLabel}",
@@ -200,7 +202,8 @@ describe("ADR-276 Button origin template", () => {
     //  EventCalendar 머리줄도 Gantt 와 같은 Toolbar — 오늘 · 이전 · 다음 · 일정 만들기는 ActionButton (−4),
     //  보기 여섯은 Select 의 ListBoxItem (−6). 같은 날: 보기 = 기간 Select + 달력 · 목록 ToggleButton 둘 +
     //  「자원별」 ToggleButton (+3).
-    expect(nested).toHaveLength(53);
+    //  ADR-340: App header 두 원본의 주요 버튼 (+2).
+    expect(nested).toHaveLength(55);
     const labels = Object.fromEntries(
       nested
         .filter((template) => !template.displayState)

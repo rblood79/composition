@@ -1,3 +1,7 @@
+import { CatalogSheetTrigger } from "./sheetTrigger.components";
+import { catalogHasMainSlot, catalogLandmarkOf } from "./landmarks";
+import { CatalogLandmarkElement } from "./landmarks.components";
+import { catalogHasDisplayedLayout } from "./layoutParticipation";
 import { catalogLineCenterPaddingCss } from "./lineCenterPadding";
 import { catalogRacColor } from "./colorControlParts";
 import { catalogPageLayoutOf } from "./pageLayout";
@@ -1549,24 +1553,35 @@ const bindings: Readonly<Record<string, DomBinding>> = {
   // Frame is a neutral layout container: no ARIA role (ADR-130). Its element is its `elementType`
   // (사용자 결정 2026-11-24 — `section` · `nav` …, a `div` by default).
   // (A frame set as `main` is the page's main — it tells the page body, which steps back: ADR-316.)
-  frame: (node, style, children, context) =>
-    catalogFrameElementType(node.props) === "main"
-      ? createElement(
-          CatalogMainFrame,
-          {
-            key: node.id,
-            recordId: node.id,
-            "data-catalog-id": node.id,
+  // (ADR-340 — a layout's landmark slot is the exception: `landmarks.components.tsx`.)
+  frame: (node, style, children, context, root) => {
+    const rendered =
+      catalogFrameElementType(node.props) === "main"
+        ? createElement(
+            CatalogMainFrame,
+            {
+              key: node.id,
+              recordId: node.id,
+              "data-catalog-id": node.id,
+              style,
+            },
+            ...children,
+          )
+        : element(catalogFrameElementType(node.props))(
+            node,
             style,
-          },
-          ...children,
-        )
-      : element(catalogFrameElementType(node.props))(
-          node,
-          style,
-          children,
-          context,
-        ),
+            children,
+            context,
+          );
+    const landmark = root && catalogLandmarkOf(root, node);
+    return landmark
+      ? createElement(CatalogLandmarkElement, {
+          key: node.id,
+          landmark,
+          element: rendered as ReactElement,
+        })
+      : rendered;
+  },
   rectangle: element("div"),
   box: element("div"),
   group: (node, style, children) => {
@@ -4466,6 +4481,9 @@ function ruleDom(
           ? {
               layoutBody: catalogPageBodyIsLayout(root, node),
               explicitMain: catalogPageHasMainFrame(root, node),
+              skipLink:
+                catalogPageBodyIsLayout(root, node) &&
+                catalogHasMainSlot(root, node),
             }
           : {}),
         ...(type === "Image"
@@ -4587,11 +4605,13 @@ function ruleDom(
     lower === "link"
       ? // (In a Nav it is current at the Nav's route — `navRoute.components.tsx`.)
         CatalogNavLink
-      : selectionColumn
-        ? CatalogTableSelectionColumn
-        : tableActionBarElement
-          ? CatalogActionBarHost
-          : Component,
+      : lower === "sheettrigger"
+        ? CatalogSheetTrigger
+        : selectionColumn
+          ? CatalogTableSelectionColumn
+          : tableActionBarElement
+            ? CatalogActionBarHost
+            : Component,
     {
       ...(tableActionBarElement
         ? {
@@ -4612,6 +4632,9 @@ function ruleDom(
       "data-catalog-id": node.id,
       ...binding?.staticAttrs,
       ...rest,
+      ...(lower === "sheettrigger"
+        ? { triggerHidden: sheetTriggerHidden(root, node) }
+        : {}),
       ...(lower === "menuitem"
         ? {
             id: resolveStaticItemKey(
@@ -5180,6 +5203,17 @@ export const CATALOG_RAC_COMPONENTS: Readonly<
   Token: RAC.Token,
   Tree: RAC.Tree,
 } as Readonly<Record<string, ElementType | undefined>>;
+
+/** The SheetTrigger's trigger button has no box at this width. */
+function sheetTriggerHidden(
+  root: CatalogCompositionRoot,
+  node: CatalogConsumerNode,
+): boolean {
+  const trigger = node.children
+    .map((id) => root.domInputs.get(id))
+    .find((child) => child && /Button$/.test(root.typeOf(child)));
+  return !!trigger && !catalogHasDisplayedLayout(trigger, root.domInputs);
+}
 
 /** Preview `ORPHAN_ITEM_HOST`: RAC host of each collection item/section type (lower-case). */
 export const ORPHAN_ITEM_HOST: Readonly<Record<string, string>> = {

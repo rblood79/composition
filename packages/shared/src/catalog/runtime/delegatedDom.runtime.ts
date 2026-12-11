@@ -1,3 +1,4 @@
+import { catalogLandmarkOf } from "./landmarks";
 import { eventCalendarParts } from "./eventCalendarSource";
 import { scheduleWeekDay } from "./schedulePeriod";
 import {
@@ -2989,6 +2990,9 @@ const DELEGATED: Record<string, DelegatedDomBinding> = {
             attributes,
             style: input.style,
             label: opt(input.node.props["aria-label"]),
+            landmark: input.root
+              ? catalogLandmarkOf(input.root, input.node)
+              : undefined,
             isCollapsed: runtimeState(input, "isCollapsed") === true,
             ...(input.setRuntimeProps
               ? {

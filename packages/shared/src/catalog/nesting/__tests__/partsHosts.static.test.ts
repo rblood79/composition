@@ -94,8 +94,14 @@ describe("catalogPartsHostTypes — 원본 루트 (slot 아님 · 부품 있음)
     // 필수 부품의 대안 (MenuTrigger 의 Button · ActionButton) 과 그룹 항목 (RadioGroup 의 Radio) 도 선다.
     expect(canNest("MenuTrigger", "Button")).toBe(true);
     expect(canNest("MenuTrigger", "ActionButton")).toBe(true);
+    expect(canNest("DialogTrigger", "ActionButton")).toBe(true);
     expect(canNest("RadioGroup", "Radio")).toBe(true);
     expect(canNest("CheckboxGroup", "Checkbox")).toBe(true);
+  });
+
+  it("slot 을 가진 frame 루트 원본이 있어도 frame 은 아무 자식이나 받는다 (ADR-340 App header)", () => {
+    expect(catalogPartsHostTypes()).not.toHaveProperty("frame");
+    expect(catalogChildKind("frame")).toEqual({ kind: "free" });
   });
 
   it("이름 해석이 빠뜨린 자식이 없다 (모든 부품은 PascalCase type 또는 frame)", () => {

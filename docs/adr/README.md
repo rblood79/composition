@@ -1,6 +1,8 @@
 # ADR (Architecture Decision Records) 관리 대시보드
 
-> **2026-12-11 ADR-340 Proposed 추가** (사용자 요청 — Spectrum App frame 5 페이지 「분석부터해 분석이끝난후 navigator-layouts탭 layout preset 에 적용하게 설계해」 → 「간격 16, 모서리 16」 → 「헤더 우측에 정보, 추가메뉴컴퍼넌트 구조 도 있다」 → 「작성해」): App frame preset 완성. ADR-304 (Implemented) 의 응용이다. 조사 (HEAD `3b3bf604d4`) — 헤더 슬롯은 링크 셋뿐인 `Nav` 이고 높이를 정하는 곳이 없음 · `app-shell` 은 헤더와 사이드 양쪽에 링크 · mobile 은 사이드를 여는 길이 없음 · 긴 본문에서 사이드가 같이 늘어남 · 콘텐츠 배치에 카드와 간격이 없음. 채택 B — 헤더는 Library 원본 둘, 콘텐츠 배치 넷은 preset. 기각: preset 정의에 중첩 content (Library template 표현이 두 벌) · `AppFrame` type 신설. 문서 필드 · 명령 신설 0. 사용자 결정 3 (F6 · skip link 의 D1 예외와 범위 · `app-header` 의 Pages 연결 · 알림의 처음 모습). 열림 7 · 완료 355 · 합계 362. 본문 [340](340-app-frame-preset-header-content-area-mobile-nav.md).
+> **2026-12-11 ADR-340 Implemented** (`/execute-adr 340` — Phase 0 ~ 4, G0 ~ G4): App frame 헤더 원본 둘 · Content area 4 종 · mobile 메뉴 · skip link · F6 (layout 슬롯만). live 74 · 23 · 37 · 10 통과. 본문을 `completed/` 로 옮김. 열림 5 · 완료 357 · 합계 362. [ADR-340](completed/340-app-frame-preset-header-content-area-mobile-nav.md)
+>
+> **2026-12-11 ADR-340 Proposed 추가** (사용자 요청 — Spectrum App frame 5 페이지 「분석부터해 분석이끝난후 navigator-layouts탭 layout preset 에 적용하게 설계해」 → 「간격 16, 모서리 16」 → 「헤더 우측에 정보, 추가메뉴컴퍼넌트 구조 도 있다」 → 「작성해」): App frame preset 완성. ADR-304 (Implemented) 의 응용이다. 조사 (HEAD `3b3bf604d4`) — 헤더 슬롯은 링크 셋뿐인 `Nav` 이고 높이를 정하는 곳이 없음 · `app-shell` 은 헤더와 사이드 양쪽에 링크 · mobile 은 사이드를 여는 길이 없음 · 긴 본문에서 사이드가 같이 늘어남 · 콘텐츠 배치에 카드와 간격이 없음. 채택 B — 헤더는 Library 원본 둘, 콘텐츠 배치 넷은 preset. 기각: preset 정의에 중첩 content (Library template 표현이 두 벌) · `AppFrame` type 신설. 문서 필드 · 명령 신설 0. 사용자 결정 3 (F6 · skip link 의 D1 예외와 범위 · `app-header` 의 Pages 연결 · 알림의 처음 모습). 열림 7 · 완료 355 · 합계 362. 본문 [340](completed/340-app-frame-preset-header-content-area-mobile-nav.md).
 
 > **2026-12-11 ADR-339 Implemented** (사용자 `/execute-adr 339` — Phase 4 · 5, 결정 4 · 6 권고안): 상세 페이지의 탭 제목이 글 제목 (페이지 Title 을 적으면 그것) · Code 보기에 `handle` 과 `<title>` · Form 의 Item key 에서 「이 페이지의 항목」. live 19/19 · ADR-337 live 38/38. 본문을 `completed/` 로 옮김 (사용자 승인). 열림 6 · 완료 356 · 합계 362. [ADR-339](completed/339-page-item-title-breadcrumbs-tab-title.md)
 
@@ -1046,11 +1048,6 @@
 
 ### 진행 중 / 미구현 (Proposed / Accepted / In Progress)
 
-#### [340](340-app-frame-preset-header-content-area-mobile-nav.md) — App frame preset 완성 — 헤더 원본 · 콘텐츠 카드 배치 넷 · mobile 내비게이션 · 랜드마크 이동
-
-- **상태**: Proposed 2026-12-11 (사용자 요청 「작성해」 — 방향 원문과 확정 값 5 는 본문 Status). [리뷰](reviews/340.md) 완료 (Round 2, 남은 이슈 0). ADR-304 의 응용 · ADR-337 (Pages 연결) · ADR-316 (`elementType`) 소비.
-- **규모**: Library 원본 둘 (`AppHeader/Navigation` · `AppHeader/Search`) · App frame preset 3 수정 · Content area preset 4 · mobile Sheet 메뉴 · skip link · F6. 문서 필드 · 명령 신설 0 · 변환 코드 0. 추정 신규 ≈ 6 + 변경 ≈ 15 파일, Phase 0 ~ 4, G0 ~ G4. 사용자 결정 3 (그중 1 은 D1 예외 등록). [breakdown](design/340-app-frame-preset-header-content-area-mobile-nav-breakdown.md)
-
 #### [333](333-figma-import-catalog-conversion.md) — Figma import — 컴포넌트 디자인은 기본 컴포넌트로, 사이트 디자인은 layout 조합과 컴포넌트로 (중간 표현 하나 · 대응 표 · 기존 명령 한 step)
 
 - **상태**: Proposed 2026-12-04 (사용자 `/create-adr` — 방향 원문 · 확정된 사용자 결정 6 은 본문 Status · Decision). Round 2 설계 수리 검증 완료, 미해결 0건. [리뷰 기록](reviews/333.md). ADR-038 (Deprecated) 의 재설계 — 본문 승계 없음.
@@ -1098,14 +1095,13 @@
 |  1   | [311](311-catalog-anatomy-svg-asset-previews.md)                                               | Proposed 2026-11-15 · 방향 확정 · 리뷰 전                                                 | G0에서 inventory·후처리 경계·기준선 확정. 304/306은 착수 선행 조건 아님; Blocks/Templates 활성화 결정 2건은 해당 시점에 확정                                                                                                             |
 |  2   | [329](329-component-blocks-recipe-insert.md)                                                   | Proposed 2026-12-03 · 리뷰 전 · 문서 스키마 · 명령 신설 0                                 | 리뷰 (`/review-adr 329`) pending 0 뒤 · 사용자 결정 7 · Builder 번들 여유 272 B (ADR-328 종결 뒤 작업 트리 값 — recipe 는 lazy, G0 재측정) · 카드 그림은 ADR-311 (결정 4) · `chart-layers` 블록의 선행 ADR-328 은 Implemented 2026-12-03 |
 |  3   | [333](333-figma-import-catalog-conversion.md)                                                  | Proposed 2026-12-04 · Round 2 미해결 0건 · 문서 스키마 · 명령 신설 0 · 사용자 결정 6 확정 | 남은 사용자 결정 4 (해독기 출처 · 입구 자리 · theme 제안 기본값 · 플러그인 배포) · Phase 0 표본 `.fig` ≥ 6 확보 · 해독기 · 변환기는 lazy (Builder initial Δ ≤ 4,096 B, 상한 만료 2026-12-25) · 304 · 329 · 311 · 332 는 선행 아님        |
-|  4   | [340](340-app-frame-preset-header-content-area-mobile-nav.md)                                  | Proposed 2026-12-11 · 리뷰 완료 · 확정 값 5 · 문서 필드 · 명령 신설 0                     | [리뷰](reviews/340.md) pending 0 · 사용자 결정 3 (F6 · skip link 의 D1 예외와 범위 · `app-header` 의 Pages 연결 · 알림의 처음 모습) · 선행 304 · 316 · 337 은 Implemented                                                                |
 |  —   | [245](245-ai-panel-on-device-model-path.md)                                                    | **사용자 보류 2026-10-16** 「adr 245는 미뤄졌다」 — 선택 경로 (no-go 종결도 정상)         | 재개는 사용자 지시 · 사용자 결정 5건 (G0 절대 목표 · 요청 세트 · 소속 · 채택 근거 · 자격 기기)                                                                                                                                           |
 |  —   | [921](completed/921-render-scene-backend-integration.md)                                       | **Deprecated 2026-10-07** (사용자 결정)                                                   | 재개 = native · SDK · Rust compile 요구 확정 시 새 ADR                                                                                                                                                                                   |
 |  —   | 부분 완료 [019](completed/019-icon-system.md) · [025](completed/025-s2-named-color-palette.md) | P4                                                                                        | 각 항목의 재개 조건 발생 시                                                                                                                                                                                                              |
 
 ---
 
-## 완료 ADR (356)
+## 완료 ADR (357)
 
 > 상세는 각 본문이 정본이다. 구 README 의 **비고** 열 서술 (최장 셀 14KB — ADR-912 행이 표
 > 전체를 그 폭으로 채워 3.2MB 를 만들었다) 은
@@ -1469,6 +1465,7 @@
 | [337](completed/337-pages-system-collection-navigation-binding.md) | Pages 시스템 collection — 페이지 목록을 읽는 시점에 데이터로 내고 내비게이션 컴포넌트가 연결한다 (원본은 PageEntry 하나 · 필드 타입 「Page」 로 여러 메뉴) | Implemented | 2026-12-10 |
 | [338](completed/338-reference-field-path-read.md) | 참조 열을 따라 읽기 — 목록의 읽는 자리가 참조 대상 행의 값을 읽는다 (「Page」 열은 그 한 경우) | Implemented | 2026-12-10 |
 | [339](completed/339-page-item-title-breadcrumbs-tab-title.md) | 상세 페이지의 항목 제목 — Breadcrumbs 의 그 페이지 항목과 탭 제목이 페이지가 보여 주는 행의 제목을 읽는다 | Implemented | 2026-12-11 |
+| [340](completed/340-app-frame-preset-header-content-area-mobile-nav.md) | App frame preset 완성 — 헤더 원본 · 콘텐츠 카드 배치 넷 · mobile 내비게이션 · 랜드마크 이동 | Implemented | 2026-12-11 |
 | [304](completed/304-app-frame-layout-presets.md) | Spectrum App frame 을 Navigator Layouts 로 — App frame preset 묶음 3 (header · app-shell · app-shell + end, 슬롯 = Nav · SideNavPanel instance, 사이드 폭 200) · 콘텐츠 영역 preset 의 중첩 적용 (컨테이너 단위 · 안쪽 `main` → `section`) · tablet 에서 nav 패널 접힘 (판정 하나를 Canvas · DOM 이 같이 읽음) · 랜드마크는 Frame `elementType` | Implemented | 2026-12-09 |
 
 **Phase 0 baseline 문서** (ADR 아님 — 게이트 기준선): [035](completed/035-phase-0-baseline.md) · [037](completed/037-phase-0-baseline.md) · [039](completed/039-phase-0-baseline.md) · [040](completed/040-phase-0-baseline.md)

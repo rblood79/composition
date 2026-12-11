@@ -1,5 +1,9 @@
 import type { CSSProperties } from "react";
-import { catalogPagesNavPlacement } from "./dataBindingCommand";
+import {
+  catalogBindingCommand,
+  catalogPagesNavPlacement,
+} from "./dataBindingCommand";
+import { PAGES_SYSTEM_COLLECTION_ID } from "../../../../../packages/shared/src/catalog/document/pagesSystem";
 import { definitionTypeName } from "../../../../../packages/shared/src/catalog/commands/context";
 import type { CatalogGraph } from "../../../../../packages/shared/src/catalog/document/graph";
 import {
@@ -17,6 +21,7 @@ import {
 import type { NewId } from "../../../../../packages/shared/src/catalog/commands/materialize";
 import type {
   CatalogReader,
+  DataBindingRef,
   EntryId,
   InteractionEntry,
   NodeEntry,
@@ -26,6 +31,7 @@ import type {
 import { LAYOUT_PRESETS } from "../panels/properties/editors/LayoutPresetSelector/presetDefinitions";
 import {
   PRESET_RESPONSIVE_OWNED_KEYS,
+  PRESET_SURFACE_CONTAINER_KEYS,
   normalizeFramePresetContainerStyle,
 } from "../panels/properties/editors/LayoutPresetSelector/presetStyle";
 import type {
@@ -85,6 +91,61 @@ export function catalogLayoutSlots(
   return out;
 }
 
+const isAppHeader = (definitionId: string | undefined) =>
+  !!definitionId?.includes("-appheader--");
+
+/**
+ * ADR-340 사용자 결정 2 — the header's Nav lists the top-level pages (a flat row of links): no
+ * `:param` route page, no page under another. A palette Nav stays as it is placed (ADR-337).
+ */
+function connectHeaderNav(headerId: NodeId, newId: NewId): CatalogCommand {
+  return (reader) => {
+    const navs: NodeId[] = [];
+    const walk = (id: NodeId) => {
+      const entry = reader.getEntry(id);
+      if (entry?.kind !== "node") return;
+      if (definitionTypeName(reader, entry.definitionId) === "Nav")
+        navs.push(id);
+      for (const child of entry.children) walk(child);
+      for (const override of entry.descendantOverrides)
+        if (override.kind === "fillSlot")
+          for (const child of override.childIds) walk(child as NodeId);
+    };
+    walk(headerId);
+    if (!navs.length) return { label: "Add element", ops: [] };
+    return catalogBindingCommand(
+      navs.map((id) => ({ kind: "node" as const, id })),
+      {
+        collectionId: PAGES_SYSTEM_COLLECTION_ID,
+        fieldMap: {
+          label: "data:field:f-pages-name",
+          value: "data:field:f-pages-id",
+        },
+        view: {
+          where: {
+            id: "pages-default",
+            op: "and",
+            items: [
+              {
+                id: "pages-not-dynamic",
+                fields: [["data:field:f-pages-isDynamic"]],
+                op: "equals",
+                value: false,
+              },
+              {
+                id: "pages-top-level",
+                fields: [["data:field:f-pages-parentId"]],
+                op: "notExists",
+              },
+            ],
+          },
+        },
+      } as unknown as DataBindingRef,
+      newId,
+    )(reader);
+  };
+}
+
 /** What a preset slot with no `instanceOf` is. */
 const FRAME_DEFINITION = "lib:definition:type-frame";
 
@@ -101,26 +162,32 @@ export function catalogAppliedPreset(
   /** Inside a content area (not the layout root): only content presets, `main` as `section` if the layout has another. */
   inner?: { otherMain: boolean },
 ): string | null {
+  const named = presetsWithSlots(slots, inner);
+  const shaped = named.find((key) =>
+    presetSlotsFor(LAYOUT_PRESETS[key]!, inner?.otherMain ?? false).every(
+      (slot, index) => slot.defaultStyle?.display === slots[index]!.display,
+    ),
+  );
+  return shaped ?? named[0] ?? null;
+}
+
+/** The presets whose slots the layout has — same names and definitions, in the same order. */
+function presetsWithSlots(
+  slots: readonly CatalogLayoutSlot[],
+  inner?: { otherMain: boolean },
+): string[] {
   const signature = slots
     .map((slot) => `${slot.slotName}:${slot.definitionId}`)
     .join("\n");
   const candidates = Object.keys(LAYOUT_PRESETS).filter(
     (key) => !inner || LAYOUT_PRESETS[key]!.scope === "content",
   );
-  const slotsOf = (key: string) =>
-    presetSlotsFor(LAYOUT_PRESETS[key]!, inner?.otherMain ?? false);
-  const named = candidates.filter(
+  return candidates.filter(
     (key) =>
-      slotsOf(key)
+      presetSlotsFor(LAYOUT_PRESETS[key]!, inner?.otherMain ?? false)
         .map((slot) => `${slot.name}:${slot.instanceOf ?? FRAME_DEFINITION}`)
         .join("\n") === signature,
   );
-  const shaped = named.find((key) =>
-    slotsOf(key).every(
-      (slot, index) => slot.defaultStyle?.display === slots[index]!.display,
-    ),
-  );
-  return shaped ?? named[0] ?? null;
 }
 
 /**
@@ -170,6 +237,51 @@ function presetCss(
       continue;
     }
     out[key] = value as string | number;
+  }
+  return out;
+}
+/**
+ * The surface keys the preset this container has (`before` — those whose slots it holds) painted and
+ * nobody changed since, cleared — unless the new preset (`styles`) sets them. Any other value is the
+ * author's, also one that some other preset writes (a `gap` of 16).
+ */
+function clearedSurface(
+  node: NodeEntry,
+  styles: Record<string, unknown>,
+  before: readonly string[],
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  const held = node as unknown as Record<
+    string,
+    Record<string, unknown> | undefined
+  >;
+  const fieldsOf = (key: string, value: string | number) =>
+    Object.entries(catalogStyleWritesOf({ [key]: value })).flatMap(
+      ([group, fields]) =>
+        Object.entries(fields as Record<string, WriteValue<unknown>>)
+          .filter(([, write]) => write.kind === "set")
+          .map(([field, write]) => [held[group]?.[field], write] as const),
+    );
+  const surfaceOf = (presetKey: string) =>
+    PRESET_SURFACE_CONTAINER_KEYS.flatMap((key) => {
+      const value = LAYOUT_PRESETS[presetKey]!.containerStyle?.[key];
+      return value === undefined
+        ? []
+        : [{ key, fields: fieldsOf(key, value as string | number) }];
+    });
+  // An applied preset wrote its whole surface; the author may have changed values since. A container
+  // that lacks one of them never had that preset (a new layout's one slot has a preset's name).
+  for (const presetKey of before) {
+    const surface = surfaceOf(presetKey);
+    if (surface.some(({ fields }) => fields.some(([now]) => !now))) continue;
+    for (const { key, fields } of surface)
+      if (
+        !(key in styles) &&
+        fields.every(
+          ([now, write]) => JSON.stringify(now) === JSON.stringify(write),
+        )
+      )
+        out[key] = "";
   }
   return out;
 }
@@ -235,11 +347,24 @@ export function catalogLayoutPresetCommand(
   const container = presetCss(
     normalizeFramePresetContainerStyle(preset.containerStyle),
   );
+  const rootNode = graph.getEntry(input.rootId);
+  if (rootNode?.kind !== "node") return undefined;
   commands.push(
     setFields({
       targets: [root],
       ...catalogStyleWritesOf({
         ...cleared(OWNED_CONTAINER_KEYS, container),
+        ...clearedSurface(
+          rootNode,
+          container,
+          // (No slots: no preset has been applied here.)
+          existing.length
+            ? presetsWithSlots(
+                existing,
+                where.isRoot ? undefined : { otherMain },
+              )
+            : [],
+        ),
         ...container,
       }),
     } as Parameters<typeof setFields>[0]),
@@ -305,13 +430,16 @@ export function catalogLayoutPresetCommand(
       name: slotTitle(slot.name),
       definitionId: slot.instanceOf ?? FRAME_DEFINITION,
       children,
-      // A preset Frame slot is named after the HTML element it is (an origin instance has its own).
-      props: slot.instanceOf
-        ? {}
-        : { elementType: { kind: "set", value: slot.name } },
+      // A preset Frame slot is named after the HTML element it is (an origin instance has its own —
+      // an App header is a frame, so its element is said here too, where the code view reads it).
+      props:
+        !slot.instanceOf || isAppHeader(slot.instanceOf)
+          ? { elementType: { kind: "set", value: slot.element ?? slot.name } }
+          : {},
       ...layerOf(catalogStyleWritesOf(presetCss(slot.defaultStyle))),
       descendantOverrides: [],
       slot: { name: slot.name, required: slot.required },
+      ...(slot.ariaLabel ? { metadata: { ariaLabel: slot.ariaLabel } } : {}),
       ...(Object.keys(layers).length ? { responsive: layers } : {}),
     } as NodeEntry;
   });
@@ -345,13 +473,16 @@ export function catalogLayoutPresetCommand(
     }),
   );
   // ADR-337 사용자 결정 3 — the preset's SideNavPanel · Breadcrumbs come connected to Pages.
+  // (ADR-340 — an App header too: its phone menu's SideNav, and its Nav with the top-level pages.)
   for (const entry of [...entries, ...contentEntries]) {
+    const appHeader = isAppHeader(entry.definitionId);
     const connect = catalogPagesNavPlacement(
-      definitionTypeName(graph, entry.definitionId),
+      appHeader ? "AppHeader" : definitionTypeName(graph, entry.definitionId),
       entry.id,
       input.newId,
     );
     if (connect) commands.push(connect);
+    if (appHeader) commands.push(connectHeaderNav(entry.id, input.newId));
   }
   // The new slots first: what pages put in the old ones moves over before those are removed.
   if (input.mode === "replace" && existing.length) {

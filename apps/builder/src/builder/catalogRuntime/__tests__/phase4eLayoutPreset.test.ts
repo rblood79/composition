@@ -175,11 +175,18 @@ describe("ADR-248 Phase 4e-6-37 Layout Preset", () => {
 
   it("each slot is named after the HTML element it is", async () => {
     const { node, apply, slots } = await open();
-    const check = () => {
+    const check = (key?: string) => {
       for (const slot of slots()) {
         // An origin instance (Nav · SideNavPanel — ADR-304) has its own element.
         if (slot.definitionId !== "lib:definition:type-frame") continue;
-        expect(node(slot.nodeId).props.elementType).toEqual(set(slot.slotName));
+        // (ADR-340 — a preset may give two slots one element: `element` over the name.)
+        const element = key
+          ? LAYOUT_PRESETS[key]!.slots.find((s) => s.name === slot.slotName)
+              ?.element
+          : undefined;
+        expect(node(slot.nodeId).props.elementType).toEqual(
+          set(element ?? slot.slotName),
+        );
       }
     };
     // A new layout's slot is the page's main content.
@@ -187,7 +194,7 @@ describe("ADR-248 Phase 4e-6-37 Layout Preset", () => {
     check();
     for (const key of PRESET_ORDER) {
       apply(key);
-      check();
+      check(key);
     }
   });
 

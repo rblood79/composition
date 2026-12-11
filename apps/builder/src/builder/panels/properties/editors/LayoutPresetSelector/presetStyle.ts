@@ -56,6 +56,17 @@ export const PRESET_RESPONSIVE_OWNED_KEYS: ReadonlySet<string> =
   );
 
 /**
+ * 프리셋이 틀에 칠하는 키 (ADR-340). 배치 키와 달리 사용자가 직접 칠하는 값이기도 해서, 교체 때는
+ * **어떤 프리셋이 쓴 값 그대로일 때만** 지운다 — 고친 값은 남는다.
+ */
+export const PRESET_SURFACE_CONTAINER_KEYS = [
+  "backgroundColor",
+  "overflow",
+  "borderRadius",
+  "gap",
+] as const satisfies readonly (keyof CSSProperties)[];
+
+/**
  * 기존 컨테이너 스타일에서 프리셋 소유 키를 걷어낸다.
  *
  * @param style 현재 body 의 `props.style`

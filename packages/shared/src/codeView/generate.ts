@@ -3549,6 +3549,17 @@ class Generator {
     const expansion = as || component ? undefined : this.expandedRootOf(node);
     const expanded = expansion?.root;
     const bound = expansion?.bound;
+    // (An expanded frame-rooted origin — an App header: its element is the template's unless the
+    // instance names one.)
+    if (frameNode && expanded && node.props.elementType?.kind !== "set")
+      type = catalogFrameElementType(
+        ((
+          this.doc.input.reader as unknown as {
+            library: { templates: ReadonlyMap<string, { props?: unknown }> };
+          }
+        ).library.templates.get(expanded)?.props as
+          Record<string, unknown> | undefined) ?? {},
+      );
     const origin =
       as || component || expanded ? undefined : this.originTag(node, type);
     if (as) this.import(CODE_VIEW_HELPERS_MODULE, as);

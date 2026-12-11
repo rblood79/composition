@@ -47,7 +47,7 @@ export const RAC_REQUIRED_PARTS: Readonly<
   Checkbox: [["CheckboxButton"]],
   Switch: [["SwitchButton"]],
   Radio: [["RadioButton"]],
-  SheetTrigger: [["Button"], ["SheetOverlay"]],
+  SheetTrigger: [["Button", "ActionButton"], ["SheetOverlay"]],
   SheetOverlay: [["Sheet"]],
   Sheet: [["SheetContent"]],
   PreviewTrigger: [["Button", "Link"], ["Popover"]],
@@ -56,6 +56,15 @@ export const RAC_REQUIRED_PARTS: Readonly<
   // ActionButton도 RAC Button context를 소비하므로 Menu의 필수 트리거로 인정한다.
   MenuTrigger: [["Button", "ActionButton"], ["Popover"]],
   Table: [["TableHeader"]],
+};
+
+/**
+ * Parts a host also takes that removal does not protect: a DialogTrigger's ActionButton trigger
+ * (ADR-340 — an App header's). Not a required part: the Gantt toolbar's add task ActionButton is
+ * removable (ADR-332).
+ */
+export const RAC_OPTIONAL_PARTS: Readonly<Record<string, readonly string[]>> = {
+  DialogTrigger: ["ActionButton"],
 };
 
 /** Every part type some owner needs (a subtree without one needs no ancestor read). */

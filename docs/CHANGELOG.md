@@ -14,6 +14,34 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - 색을 고르는 모든 팝오버가 오른쪽 패널처럼 Color · Theme · Document 절로 나뉘고, 견본 격자와 입력 행은 맨 오른쪽 한 칸을 액션 자리로 둔다. Theme · Document 는 접을 수 있고, 창이 낮으면 팝오버 안에서 스크롤한다.
 - 색 · Fill · Effect · 아이콘 · 글꼴 팝오버의 폭이 패널과 같은 228 이다 (전에는 233).
 
+## [ADR-340 Phase 4 — App frame 의 키보드 이동 (ADR-340 Implemented)] - 2026-12-11
+
+### Added
+
+- 레이아웃을 적용한 화면에서 첫 Tab 에 「본문으로 건너뛰기」 링크가 나오고, F6 / Shift + F6 으로 헤더 · 사이드 · 본문 · 보조 영역을 오간다. 그 폭에서 숨은 영역은 건너뛴다. 대상은 레이아웃의 영역뿐이다.
+
+## [ADR-340 Phase 3 — Content area 레이아웃 4종] - 2026-12-11
+
+### Added
+
+- Layouts 의 preset 에 Content area 묶음 (Single · Horizontal · Vertical · Grid) 이 생겼다. 본문 영역에 적용하면 간격 16 · 모서리 16 의 카드로 나뉘고, Vertical 의 옆 카드는 240, Grid 는 2+4 / 3+3 / 6 (mobile 한 열) 이다. 다른 preset 으로 바꾸면 직접 고친 색 · 간격은 남는다.
+
+## [ADR-340 Phase 2 — App frame 헤더의 동작과 mobile 메뉴] - 2026-12-11
+
+### Added
+
+- App frame 헤더 오른쪽에 검색 아이콘 · 주요 버튼 · 추가 작업 메뉴, 구분선 뒤에 도움말 · 알림 · 계정이 있고 각각 메뉴나 팝오버가 열린다 (안의 글자는 예시). 두 메뉴의 항목은 놓은 헤더의 것이라 바로 고치고 더할 수 있다.
+- mobile 에서는 헤더의 메뉴 버튼이 왼쪽에서 페이지 목록을 연다. 사이드와 같은 항목이고 페이지를 추가하면 따라온다. 화면이 넓어지면 닫힌다.
+- App Header 레이아웃의 헤더 메뉴가 최상위 페이지 목록을 보인다.
+
+## [ADR-340 Phase 1 — App frame 헤더와 본문 카드] - 2026-12-11
+
+### Changed
+
+- App frame 레이아웃 3종의 헤더가 링크 막대가 아니라 56px 헤더다 (로고 · 제품 이름, App Header 는 이름 옆 메뉴, App Shell 은 가운데 검색). App Shell 은 페이지 링크가 사이드 한 곳에만 있다.
+- 틀은 옅은 배경이고 본문은 모서리 16 의 카드다 (좌우 여백 16, mobile 0). 긴 본문을 스크롤해도 헤더와 사이드가 화면에 남는다.
+- 예전에 적용한 App frame 레이아웃은 모양이 그대로이고 「적용됨」 표시만 사라진다. 다시 적용하면 새 모양이 된다.
+
 ## [Publish — 자동으로 붙던 페이지 메뉴와 감싸는 상자 제거] - 2026-12-11
 
 ### Removed

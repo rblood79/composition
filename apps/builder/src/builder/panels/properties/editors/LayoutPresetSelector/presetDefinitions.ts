@@ -122,7 +122,10 @@ const BUTTON_ORIGIN_ID = "lib:definition:origin-component-button";
 const BREADCRUMBS_ORIGIN_ID = "lib:definition:origin-component-breadcrumbs";
 
 /** Library 원본 id — `instanceOf` 슬롯이 이 원본의 instance 로 선다 (ADR-304, Phase 0 확정). */
-export const NAV_ORIGIN_ID = "lib:definition:origin-component-nav";
+export const APP_HEADER_NAVIGATION_ORIGIN_ID =
+  "lib:definition:origin-component-appheader--navigation";
+export const APP_HEADER_SEARCH_ORIGIN_ID =
+  "lib:definition:origin-component-appheader--search";
 export const SIDE_NAV_PANEL_ORIGIN_ID =
   "lib:definition:origin-component-sidenavpanel";
 export const SIDE_NAV_PANEL_END_ORIGIN_ID =
@@ -132,6 +135,30 @@ export const SIDE_NAV_PANEL_END_ORIGIN_ID =
 const APP_SIDENAV_WIDTH = "200px";
 /** SideNavPanel 접힘 폭 (S2 42) — 빈 왼쪽 슬롯의 최소 폭. */
 const COLLAPSED_PANEL_WIDTH = "42px";
+
+/** App frame 의 틀 · 본문 카드 색과 간격 (ADR-340 사용자 확정 — layer-1 · base · 16 · 16). */
+const APP_FRAME_SURFACE: CSSProperties = {
+  backgroundColor: "var(--bg-overlay)",
+  // 페이지 본문의 `overflow: auto` 는 sticky 헤더 · 사이드를 같이 스크롤시킨다 (ADR-340 G0 R2).
+  overflow: "visible",
+};
+const APP_MAIN_CARD: CSSProperties = {
+  backgroundColor: "var(--bg)",
+  borderRadius: "var(--radius-xl)",
+  marginLeft: "16px",
+  marginRight: "16px",
+};
+const APP_MAIN_CARD_NARROW: ResponsiveStyleSet = {
+  mobile: { marginLeft: 0, marginRight: 0 },
+};
+/** 헤더는 스크롤 중에도 남고 사이드보다 위다. 높이 56 은 헤더 원본이 정한다. */
+const APP_HEADER_PLACEMENT: CSSProperties = {
+  position: "sticky",
+  top: 0,
+  zIndex: 2,
+  flexBasis: "auto",
+  flexShrink: 0,
+};
 
 /** App frame 의 두 열 격자 — 열 `auto 1fr` 이라 접힘 · 숨김 뒤 빈 열이 남지 않는다. */
 const APP_SHELL_CONTAINER: CSSProperties = {
@@ -143,6 +170,7 @@ const APP_SHELL_CONTAINER: CSSProperties = {
   gridTemplateColumns: "auto 1fr",
   gridTemplateRows: "auto 1fr",
   minHeight: "100vh",
+  ...APP_FRAME_SURFACE,
 };
 
 const APP_SHELL_SLOTS = (navOrigin: string): LayoutPreset["slots"] => [
@@ -150,19 +178,23 @@ const APP_SHELL_SLOTS = (navOrigin: string): LayoutPreset["slots"] => [
     name: "header",
     required: false,
     description: "App header",
-    instanceOf: NAV_ORIGIN_ID,
-    defaultStyle: gridSlot("header", [1, 3], [1, 2], {
-      flexBasis: "auto",
-      flexShrink: 0,
-    }),
+    instanceOf: APP_HEADER_SEARCH_ORIGIN_ID,
+    defaultStyle: gridSlot("header", [1, 3], [1, 2], APP_HEADER_PLACEMENT),
   },
   {
     name: "nav",
     required: false,
     description: "Side navigation",
     instanceOf: navOrigin,
-    defaultStyle: gridSlot("nav", [1, 2], [2, 3], {
+    // 화면 높이만큼 남고 (두 행을 차지) 헤더가 그 위 56 을 덮는다 — `calc()` 는 저장할 수 없다.
+    defaultStyle: gridSlot("nav", [1, 2], [1, 3], {
       width: APP_SIDENAV_WIDTH,
+      height: "100vh",
+      paddingTop: 56,
+      position: "sticky",
+      top: 0,
+      zIndex: 1,
+      alignSelf: "start",
     }),
     responsiveStyle: { mobile: { display: "none" } },
   },
@@ -174,16 +206,42 @@ const APP_SHELL_SLOTS = (navOrigin: string): LayoutPreset["slots"] => [
       flex: "1",
       minWidth: 0,
       minHeight: 0,
+      ...APP_MAIN_CARD,
     }),
+    responsiveStyle: APP_MAIN_CARD_NARROW,
   },
 ];
+
+/** Content area (ADR-340 Decision 6) — 적용한 영역은 투명해지고 안쪽 슬롯이 카드가 된다. */
+const CONTENT_CONTAINER: CSSProperties = {
+  backgroundColor: "transparent",
+  borderRadius: 0,
+  gap: 16,
+};
+const CONTENT_CARD: CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  backgroundColor: "var(--bg)",
+  borderRadius: "var(--radius-xl)",
+  minHeight: EMPTY_SLOT_MIN_HEIGHT,
+};
+const CONTENT_ASIDE_WIDTH = "240px";
+const gridCard = (
+  name: string,
+  column: readonly [number, number],
+  row: readonly [number, number],
+): CSSProperties =>
+  gridSlot(name, column, row, {
+    ...CONTENT_CARD,
+    minHeight: LIST_SLOT_MIN_HEIGHT,
+  });
 
 export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
   // ========== App frame (ADR-304) ==========
   "app-header": {
     id: "app-header",
     name: "App Header",
-    description: "Header (Nav) + Main content",
+    description: "Header with navigation + Main content",
     category: "appframe",
     scope: "frame",
     slots: [
@@ -191,20 +249,22 @@ export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
         name: "header",
         required: false,
         description: "App header",
-        instanceOf: NAV_ORIGIN_ID,
-        defaultStyle: { flexBasis: "auto", flexShrink: 0 },
+        instanceOf: APP_HEADER_NAVIGATION_ORIGIN_ID,
+        defaultStyle: APP_HEADER_PLACEMENT,
       },
       {
         name: "main",
         required: true,
         description: "Main content",
-        defaultStyle: FLEXIBLE_SLOT,
+        defaultStyle: { ...FLEXIBLE_SLOT, ...APP_MAIN_CARD },
+        responsiveStyle: APP_MAIN_CARD_NARROW,
       },
     ],
     containerStyle: {
       display: "flex",
       flexDirection: "column",
       minHeight: "100vh",
+      ...APP_FRAME_SURFACE,
     },
   },
 
@@ -226,6 +286,143 @@ export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
     scope: "frame",
     slots: APP_SHELL_SLOTS(SIDE_NAV_PANEL_END_ORIGIN_ID),
     containerStyle: APP_SHELL_CONTAINER,
+  },
+
+  // ========== Content area (ADR-340) ==========
+  "content-single": {
+    id: "content-single",
+    name: "Single",
+    description: "One content card",
+    category: "content",
+    scope: "content",
+    slots: [
+      {
+        name: "main",
+        required: true,
+        description: "Content",
+        ariaLabel: "Content",
+        defaultStyle: { ...CONTENT_CARD, flex: "1" },
+      },
+    ],
+    containerStyle: {
+      display: "flex",
+      flexDirection: "column",
+      ...CONTENT_CONTAINER,
+    },
+  },
+
+  "content-horizontal": {
+    id: "content-horizontal",
+    name: "Horizontal",
+    description: "Top card + content card",
+    category: "content",
+    scope: "content",
+    slots: [
+      {
+        name: "header",
+        element: "section",
+        required: false,
+        description: "Top card",
+        ariaLabel: "Summary",
+        defaultStyle: CONTENT_CARD,
+      },
+      {
+        name: "main",
+        required: true,
+        description: "Content",
+        ariaLabel: "Content",
+        defaultStyle: { ...CONTENT_CARD, flex: "1" },
+      },
+    ],
+    containerStyle: {
+      display: "flex",
+      flexDirection: "column",
+      ...CONTENT_CONTAINER,
+    },
+  },
+
+  "content-vertical": {
+    id: "content-vertical",
+    name: "Vertical",
+    description: "Content card + side card",
+    category: "content",
+    scope: "content",
+    slots: [
+      {
+        name: "main",
+        required: true,
+        description: "Content",
+        ariaLabel: "Content",
+        defaultStyle: { ...CONTENT_CARD, flex: "1", minWidth: 0 },
+      },
+      {
+        name: "aside",
+        required: false,
+        description: "Side card",
+        ariaLabel: "Details",
+        defaultStyle: {
+          ...CONTENT_CARD,
+          width: CONTENT_ASIDE_WIDTH,
+          flexShrink: 0,
+        },
+        responsiveStyle: { mobile: { width: "100%" } },
+      },
+    ],
+    containerStyle: {
+      display: "flex",
+      flexDirection: "row",
+      ...CONTENT_CONTAINER,
+    },
+    responsiveContainerStyle: { mobile: { flexDirection: "column" } },
+  },
+
+  "content-grid": {
+    id: "content-grid",
+    name: "Grid",
+    description: "Six-column cards (2 + 4 / 3 + 3 / 6)",
+    category: "content",
+    scope: "content",
+    slots: [
+      {
+        name: "main",
+        required: true,
+        description: "Content",
+        ariaLabel: "Content",
+        defaultStyle: gridCard("main", [1, 3], [1, 2]),
+      },
+      ...(
+        [
+          ["widget-1", [3, 7], [1, 2]],
+          ["widget-2", [1, 4], [2, 3]],
+          ["widget-3", [4, 7], [2, 3]],
+          ["widget-4", [1, 7], [3, 4]],
+        ] as const
+      ).map(([name, column, row], index) => ({
+        name,
+        element: "section",
+        required: false,
+        description: `Widget ${index + 1}`,
+        ariaLabel: `Widget ${index + 1}`,
+        // (Area names take no hyphen — the stored `grid-template-areas` is words.)
+        defaultStyle: {
+          ...gridCard(`w${index + 1}`, column, row),
+          // (Stacked on a phone, the last card takes what is left.)
+          ...(index === 3 ? { flex: "1" } : {}),
+        },
+      })),
+    ],
+    containerStyle: {
+      display: "grid",
+      gridTemplateAreas: `
+        "main main w1 w1 w1 w1"
+        "w2 w2 w2 w3 w3 w3"
+        "w4 w4 w4 w4 w4 w4"
+      `,
+      gridTemplateColumns: "1fr 1fr 1fr 1fr 1fr 1fr",
+      gridTemplateRows: "auto auto 1fr",
+      ...CONTENT_CONTAINER,
+    },
+    responsiveContainerStyle: STACK_ON_MOBILE,
   },
 
   // ========== Basic ==========
@@ -669,6 +866,7 @@ export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
  */
 export const PRESET_CATEGORIES: Record<PresetCategory, PresetCategoryMeta> = {
   appframe: { label: "App frame", icon: "PanelsTopLeft" },
+  content: { label: "Content area", icon: "LayoutPanelTop" },
   basic: { label: "Basic", icon: "Layout" },
   navigation: { label: "Navigation", icon: "Columns2" },
   list: { label: "List", icon: "List" },
@@ -684,6 +882,10 @@ export const PRESET_ORDER: string[] = [
   "app-header",
   "app-shell",
   "app-shell-end",
+  "content-single",
+  "content-horizontal",
+  "content-vertical",
+  "content-grid",
   "fullscreen",
   "vertical-2",
   "vertical-3",

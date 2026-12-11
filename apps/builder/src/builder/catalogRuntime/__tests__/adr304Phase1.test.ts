@@ -69,12 +69,12 @@ describe("ADR-304 Phase 1 — preset model", () => {
     expect(SIDE_NAV_PANEL_END_ORIGIN_ID).toBe(SIDE_NAV_PANEL_END_DEFINITION_ID);
   });
 
-  it("app-shell puts a Nav and a SideNavPanel instance in the slots (instance slots pass validation)", async () => {
+  it("app-shell puts an App header and a SideNavPanel instance in the slots (instance slots pass validation)", async () => {
     const { apply, slots, node } = await open();
     expect(apply("app-shell")).toBeDefined();
     const list = slots();
     expect(list.map((slot) => [slot.slotName, slot.definitionId])).toEqual([
-      ["header", "lib:definition:origin-component-nav"],
+      ["header", "lib:definition:origin-component-appheader--search"],
       ["nav", "lib:definition:origin-component-sidenavpanel"],
       ["main", "lib:definition:type-frame"],
     ]);
@@ -126,13 +126,17 @@ describe("ADR-304 Phase 1 — preset model", () => {
     expect(nav.responsiveStyle?.mobile).toEqual({ display: "none" });
   });
 
-  it("scope: the content-area presets are the five of decision 4, the rest are frame", () => {
+  it("scope: the content-area presets are the five of decision 4 and the four of ADR-340, the rest are frame", () => {
     const content = Object.values(LAYOUT_PRESETS)
       .filter((preset) => preset.scope === "content")
       .map((preset) => preset.id)
       .sort();
     expect(content).toEqual(
       [
+        "content-grid",
+        "content-horizontal",
+        "content-single",
+        "content-vertical",
         "dashboard-widgets",
         "fullscreen",
         "sidebar-right",

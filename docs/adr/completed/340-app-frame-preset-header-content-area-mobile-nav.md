@@ -2,9 +2,19 @@
 
 ## Status
 
-Proposed — 2026-12-11
+Implemented — 2026-12-11 (G0 ~ G4 통과 · [Live Exercise](#live-exercise)). 같은 날 Accepted (사용자 `/execute-adr 340` · [리뷰](../reviews/340.md) Round 2 pending 0, CRITICAL/HIGH 0). 착수 HEAD `9a9e97d082` — F1 ~ F12 가 가리키는 파일은 `3b3bf604d4` 뒤로 바뀌지 않았다 (ADR-339 · Publish 셸 변경만 있음).
 
-> 설계 리뷰 (2026-12-11): [Round 1 · 2](reviews/340.md) — F6 이동 대상에 사이드 (`SideNavPanel`) 를 넣고, 보이는 랜드마크만 등록하도록 고쳤다 (Decision 7 · 사용자 결정 1 · G4). 남은 이슈 없음. 사용자 결정 3 건과 Phase 0 확인은 그대로 남아 있다.
+> **Phase 0 (G0) 통과 — 2026-12-11**: R1 · R2 · R9 가능. R2 는 틀에 `overflow: visible` 이 필요하다 (페이지 본문의 `overflow: auto` 가 sticky 를 막음). R3 은 대안 확정 — 추가 메뉴의 주요 동작 항목은 모든 폭에서 보인다 (숨긴 항목에서 화살표 이동이 멈춤). 새 발견: slot 있는 frame 루트 원본이 모든 frame 의 자식 허용을 바꾼다 — Phase 1 에서 수리. [실측](../design/340-app-frame-preset-header-content-area-mobile-nav-breakdown.md#8-실측-기록)
+>
+> **Phase 1 (G1) 통과 — 2026-12-11**: 헤더 원본 둘 · App frame 3 종.
+>
+> **Phase 2 (G2) 통과 — 2026-12-11**: 헤더 오른쪽 동작 · mobile Sheet 메뉴 · Pages 연결.
+>
+> **Phase 3 (G3) 통과 — 2026-12-11**: Content area 4 종.
+>
+> **Phase 4 (G4) 통과 — 2026-12-11**: skip link · F6 (layout 슬롯만). 구현 판독 1 회 (HIGH 1 · MEDIUM 2) 수리 뒤 닫음.
+
+> 설계 리뷰 (2026-12-11): [Round 1 · 2](../reviews/340.md) — F6 이동 대상에 사이드 (`SideNavPanel`) 를 넣고, 보이는 랜드마크만 등록하도록 고쳤다 (Decision 7 · 사용자 결정 1 · G4). 남은 이슈 없음. 사용자 결정 3 건과 Phase 0 확인은 그대로 남아 있다.
 
 - 사용자 요청 (2026-12-11, 대화 순서대로):
   - Spectrum App frame 5 페이지 URL 과 함께 「5개page 분석부터해 분석이끝난후 navigator-layouts탭 layout preset 에 적용하게 설계해」
@@ -18,7 +28,7 @@ Proposed — 2026-12-11
   4. mobile 메뉴 · skip link · F6 이동을 이 범위에 넣는다 — ADR-304 가 범위 밖으로 둔 항목을 이 ADR 에서 다룬다.
   5. 헤더 우측의 구조 = 구분선으로 나뉜 두 묶음 (제품 동작 · 공통 동작) 과 각 버튼이 여는 컴포넌트. 안에 처음 들어가는 예시 글자는 구현에서 조정할 수 있다.
 - 선행 ADR 과의 관계 (fork 점검 4 질문 — 사용자가 이번 요청으로 직접 지시한 분리):
-  1. **base / 응용**: [ADR-304](completed/304-app-frame-layout-presets.md) (preset 모델 · 안쪽 적용 · 판정 서명 · tablet 접힘) 가 base, 이 ADR 이 응용이다. [ADR-337](completed/337-pages-system-collection-navigation-binding.md) 의 Pages 연결과 [ADR-316](completed/316-frame-element-type-section-removal.md) 의 `elementType` 을 소비한다.
+  1. **base / 응용**: [ADR-304](304-app-frame-layout-presets.md) (preset 모델 · 안쪽 적용 · 판정 서명 · tablet 접힘) 가 base, 이 ADR 이 응용이다. [ADR-337](337-pages-system-collection-navigation-binding.md) 의 Pages 연결과 [ADR-316](316-frame-element-type-section-removal.md) 의 `elementType` 을 소비한다.
   2. **schema**: 저장 형식을 더하지 않는다. preset 의 TypeScript 형과 Library 원본만 늘어난다.
   3. **선행 전제 재확인**: 304 의 「header 56 = Nav M」 은 지금 코드와 맞지 않고 (F1), 304 Context 는 Bluelines 를 「치수 표기」 로 요약했지만 원문은 접근성 주석 지침이다. 이 둘은 승계하지 않는다. 304 의 Hard 제약 「기존 preset 의 값과 적용 표시 유지」 도 App frame 3 종에는 승계하지 않는다 — 정의가 바뀌고, 이미 적용한 layout 은 모양을 지키되 「적용됨」 표시를 잃는다 (R6). 나머지 10 종에는 그대로 지킨다. 안쪽 `main` → `section` 변환 · 서명 판정 · 패널 자신이 `nav` 슬롯이라는 전제는 코드에서 확인하고 승계한다.
   4. 리뷰는 사용자가 요청할 때 `/review-adr 340`.
@@ -133,9 +143,11 @@ HIGH 없는 대안이 있어 추가 대안 루프는 필요 없다.
 
 **넣지 않는 것** — 사이드의 「만들기」 버튼은 선택 요소라 기본 구성에 넣지 않는다 (사용자가 `SideNavPanel` 의 Content 슬롯에 놓을 수 있다). 사이드 폭 끌기, 그라데이션, `h1` 자동 생성, 접힘 상태의 세션 간 저장도 넣지 않는다.
 
-> 구현 상세: [340-app-frame-preset-header-content-area-mobile-nav-breakdown.md](design/340-app-frame-preset-header-content-area-mobile-nav-breakdown.md)
+> 구현 상세: [340-app-frame-preset-header-content-area-mobile-nav-breakdown.md](../design/340-app-frame-preset-header-content-area-mobile-nav-breakdown.md)
 
 ### 사용자 결정 3 건 (`/execute-adr` 가 닿을 때 묻는다)
+
+> 2026-12-11 답: 결정 2 = (a) `app-header` 의 `Nav` 를 Pages 에 연결 · 결정 3 = (a) 예시 알림 셋. 결정 1 = (a) layout 슬롯만 (Phase 4 착수 때 답).
 
 1. **D1 예외 등록과 범위 (F6 이동 · skip link)** — 목록에 더하는 것은 셋이다: skip link 요소 하나, 랜드마크 (Frame 과 `SideNavPanel`) 의 `useLandmark` 속성 (`role` · 이름 · `tabIndex`), F6 / Shift + F6 이동. 대상은 (a) layout 슬롯인 랜드마크 Frame 과 `nav` 슬롯인 `SideNavPanel` 만 (**권고** — 슬롯이 아닌 요소의 DOM 이 그대로다) / (b) `header` · `main` · `nav` · `aside` 요소인 모든 Frame 과 모든 `SideNavPanel`. ADR-130 의 「Frame 은 role 을 쓰지 않는다」 에도 같은 범위만큼 예외가 생긴다.
 2. **`app-header` 의 `Nav` 를 Pages 에 연결할지** — (a) 연결 (**권고** — mobile 메뉴와 항목이 같아진다. 최상위 페이지만) / (b) 표본 링크 유지 (ADR-337 사용자 결정 3 의 범위 그대로).
@@ -169,7 +181,14 @@ HIGH 없는 대안이 있어 추가 대안 루프는 필요 없다.
 
 ### Live Exercise
 
-(Implemented 승격 시 기재)
+2026-12-11, Chrome (Playwright), 로컬 dev 의 새 프로젝트. 하니스 `apps/builder/scripts/adr340-g{1,2,3,4}-live.mjs` — 판독 수리 뒤 다시 실행해 74 · 23 · 37 · 10 항목 모두 통과.
+
+- G1: App frame 3 종을 1920 · 768 · 390 에서 Canvas 와 Preview 창 대조 (헤더 56 · 본문 x 216 / 58 / 16 / 0 · 모서리 16 · 스크롤 중 헤더와 사이드 고정).
+- G2: 헤더의 메뉴 · 팝오버, mobile Sheet 메뉴 (열기 → Esc → focus 복귀), 페이지 추가 뒤 항목 일치, 화면 넓힘 · 링크 이동 뒤 닫힘.
+- G3: `main` 안의 Content area 4 종 (간격 16 · 옆 240 · Grid 2+4 / 3+3 / 6 · mobile 한 열 · `main` 1).
+- G4: 첫 Tab 의 skip link, F6 / Shift + F6 순서, mobile 에서 사이드 제외, Undo.
+
+WebKit 은 G2 · G4 의 동작 검사가 통과했다 (판독 수리 전 실행 · 콘솔 경고만 실패로 셈). publish 창의 404 자원 1 건은 원인을 확인하지 않았다. Components 패널의 Library page 와 Code 보기 화면은 브라우저에서 열어 보지 않았다 (Code 보기는 단위 시험).
 
 ## Consequences
 

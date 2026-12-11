@@ -282,7 +282,14 @@ function deriveGridAreas(
 
     const x = columnEdges[Math.min(colStart, lastColumn)] ?? 0;
     const right = columnEdges[Math.min(colEnd, lastColumn)] ?? 100;
-    const y = rowEdges[Math.min(rowStart, lastRow)] ?? 0;
+    // 헤더 행까지 차지하되 위를 비우는 sticky 사이드 (App frame) 는 헤더 아래부터 그린다 —
+    // 화면에서 그 자리는 헤더가 덮는다.
+    const underHeader =
+      style.position === "sticky" &&
+      !!style.paddingTop &&
+      rowEnd > rowStart + 1;
+    const y =
+      rowEdges[Math.min(rowStart + (underHeader ? 1 : 0), lastRow)] ?? 0;
     const bottom = rowEdges[Math.min(rowEnd, lastRow)] ?? 100;
 
     const frame = areaOf(slot, x, y, right - x, bottom - y);

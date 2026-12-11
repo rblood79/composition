@@ -1,0 +1,375 @@
+import "fake-indexeddb/auto";
+import { describe, expect, it } from "vitest";
+import { CatalogGraph } from "../../../../../../packages/shared/src/catalog/document/graph";
+import { buildCodeCatalogLibrary } from "../../../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
+import {
+  APP_HEADER_NAVIGATION_DEFINITION_ID,
+  APP_HEADER_SEARCH_DEFINITION_ID,
+} from "../../../../../../packages/shared/src/catalog/document/appHeaderOrigins";
+import { setFields } from "../../../../../../packages/shared/src/catalog/commands";
+import type {
+  EntryId,
+  NodeEntry,
+  NodeId,
+} from "../../../../../../packages/shared/src/catalog/document/types";
+import {
+  APP_HEADER_NAVIGATION_ORIGIN_ID,
+  APP_HEADER_SEARCH_ORIGIN_ID,
+  LAYOUT_PRESETS,
+} from "../../panels/properties/editors/LayoutPresetSelector/presetDefinitions";
+import { catalogStyleWritesOf } from "../styleFields";
+import { catalogPageCommands } from "../pageSettings";
+import { catalogLandmarkOf } from "../../../../../../packages/shared/src/catalog/runtime/landmarks";
+import { definitionTypeName } from "../../../../../../packages/shared/src/catalog/commands/context";
+import {
+  catalogAppliedPreset,
+  catalogLayoutPresetCommand,
+  catalogLayoutSlots,
+} from "../layoutPreset";
+import { catalogNewLayoutCommand } from "../layouts";
+import { newCatalogProjectDocument } from "../project";
+import { CatalogStorage } from "../storage";
+import { CatalogWorkspace } from "../workspace";
+import { nodeLayoutEngine } from "./support/nodeLayoutEngine";
+
+/** ADR-340 Phase 1 — the App header origins and the App frame surface. */
+async function open() {
+  const workspace = new CatalogWorkspace(
+    new CatalogGraph(
+      newCatalogProjectDocument({
+        projectId: "project:project:adr340p1" as EntryId<"project">,
+        name: "ADR340P1",
+      }),
+      await buildCodeCatalogLibrary(),
+    ),
+    new CatalogStorage(indexedDB, `adr340p1-${Math.random()}`),
+    {
+      engine: await nodeLayoutEngine(),
+      viewport: { width: 1440, height: 900 },
+      autosaveSchedule: () => {},
+    },
+  );
+  workspace.execute(catalogNewLayoutCommand("Layout", workspace.newId));
+  const graph = workspace.runtime.graph;
+  const project = graph.getEntry(graph.projectId);
+  if (project?.kind !== "project") throw new Error("project");
+  const definition = graph.getEntry(project.definitionIds[0]!);
+  if (definition?.kind !== "definition") throw new Error("definition");
+  const rootId = definition.templateRootId as NodeId;
+  const apply = (presetKey: string, mode: "replace" | "merge" = "replace") => {
+    const command = catalogLayoutPresetCommand(graph, {
+      rootId,
+      presetKey,
+      mode,
+      newId: workspace.newId,
+    });
+    if (command) workspace.execute(command);
+    return command;
+  };
+  const slots = () => catalogLayoutSlots(graph, rootId);
+  const node = (id: NodeId) => graph.getEntry(id) as NodeEntry;
+  return { workspace, graph, rootId, apply, slots, node };
+}
+
+/** Every node of `type` the header owns, in its slot fills and below. */
+function ownedOfType(
+  graph: Awaited<ReturnType<typeof open>>["graph"],
+  from: NodeId,
+  type: string,
+): NodeEntry[] {
+  const found: NodeEntry[] = [];
+  const walk = (id: NodeId) => {
+    const entry = graph.getEntry(id);
+    if (entry?.kind !== "node") return;
+    if (definitionTypeName(graph, entry.definitionId) === type)
+      found.push(entry);
+    entry.children.forEach(walk);
+    for (const override of entry.descendantOverrides)
+      if (override.kind === "fillSlot")
+        override.childIds.forEach((child) => walk(child as NodeId));
+  };
+  walk(from);
+  return found;
+}
+
+describe("ADR-340 Phase 2 — header actions, phone menu, Pages", () => {
+  it("the phone menu's SideNav is connected to Pages, like the side's", async () => {
+    const { apply, slots, graph } = await open();
+    for (const key of ["app-header", "app-shell"]) {
+      apply(key);
+      const [menu] = ownedOfType(graph, slots()[0]!.nodeId, "SideNav");
+      expect(menu?.binding?.collectionId, key).toBe("data:collection:pages");
+    }
+  });
+
+  it("app-header's Nav lists the top-level pages (decision 2)", async () => {
+    const { apply, slots, graph } = await open();
+    apply("app-header");
+    const [nav] = ownedOfType(graph, slots()[0]!.nodeId, "Nav");
+    expect(nav?.binding?.collectionId).toBe("data:collection:pages");
+    expect(JSON.stringify(nav?.binding?.view)).toContain("pages-top-level");
+  });
+});
+
+describe("ADR-340 Phase 1 — App frame presets", () => {
+  it("the header origin ids the presets name are the ids the library defines", () => {
+    expect(APP_HEADER_NAVIGATION_ORIGIN_ID).toBe(
+      APP_HEADER_NAVIGATION_DEFINITION_ID,
+    );
+    expect(APP_HEADER_SEARCH_ORIGIN_ID).toBe(APP_HEADER_SEARCH_DEFINITION_ID);
+  });
+
+  it("app-header carries the page links in its header, the shells do not (one navigation)", async () => {
+    const { apply, slots } = await open();
+    apply("app-header");
+    expect(slots()[0]!.definitionId).toBe(APP_HEADER_NAVIGATION_DEFINITION_ID);
+    for (const key of ["app-shell", "app-shell-end"]) {
+      apply(key);
+      expect(slots()[0]!.definitionId).toBe(APP_HEADER_SEARCH_DEFINITION_ID);
+      expect(catalogAppliedPreset(slots())).toBe(key);
+    }
+  });
+
+  it("a placed header owns only what a slot or a list holds — its other parts stay the origin's", async () => {
+    const { apply, slots, node } = await open();
+    const owned = () =>
+      node(slots()[0]!.nodeId)
+        .descendantOverrides.flatMap((override) =>
+          override.kind === "fillSlot"
+            ? [
+                override.address.templatePath
+                  .at(-1)!
+                  .replace(/^lib:template:component-appheader--/, ""),
+              ]
+            : [],
+        )
+        .sort();
+    const lists = (root: string) => [
+      `${root}__account__menu`,
+      `${root}__notifications__items`,
+      `${root}__more__menu`,
+      `${root}__phone-menu__menu`,
+    ];
+    apply("app-header");
+    expect(owned()).toEqual(
+      [...lists("navigation"), "navigation__navigation"].sort(),
+    );
+    apply("app-shell");
+    expect(owned()).toEqual(lists("search").sort());
+  });
+
+  it("app-shell on the Canvas: the header is 56 high, the side is a viewport high from the top", async () => {
+    const { workspace, apply, slots } = await open();
+    apply("app-shell");
+    const graph = workspace.runtime.graph;
+    const project = graph.getEntry(graph.projectId);
+    if (project?.kind !== "project") throw new Error("project");
+    workspace.execute(
+      catalogPageCommands.layout(
+        project.pageIds[0]!,
+        project.definitionIds[0]!,
+        workspace.newId,
+      ),
+    );
+    const root = workspace.root;
+    const records = [...root.canvasInputs.values()];
+    const of = (source: string) => {
+      const record = records.find(
+        (r) => r.sourceId === source && root.getGeometry([r.id]).get(r.id),
+      )!;
+      return root.getGeometry([record.id]).get(record.id)!;
+    };
+    const [header, nav, main] = slots().map((slot) => of(slot.nodeId));
+    expect(header).toMatchObject({ x: 0, y: 0, width: 1920, height: 56 });
+    expect(nav).toMatchObject({ x: 0, y: 0, width: 200, height: 900 });
+    expect(main).toMatchObject({ x: 216, y: 56 });
+  });
+
+  it("the side stays on screen while the page scrolls, and the frame lets it", () => {
+    for (const key of ["app-shell", "app-shell-end"]) {
+      const preset = LAYOUT_PRESETS[key]!;
+      expect(preset.containerStyle?.overflow).toBe("visible");
+      expect(
+        preset.slots.find((slot) => slot.name === "nav")!.defaultStyle,
+      ).toMatchObject({
+        position: "sticky",
+        top: 0,
+        height: "100vh",
+        paddingTop: 56,
+      });
+      expect(
+        preset.slots.find((slot) => slot.name === "header")!.defaultStyle,
+      ).toMatchObject({ position: "sticky", top: 0, zIndex: 2 });
+    }
+  });
+
+  it("the frame is painted, and a preset without a surface takes its own paint back", async () => {
+    const { apply, rootId, node } = await open();
+    apply("app-shell");
+    expect(node(rootId).visual.overflow).toEqual({
+      kind: "set",
+      value: "visible",
+    });
+    expect(node(rootId).visual.backgroundColor).toEqual({
+      kind: "set",
+      value: { kind: "token", tokenId: "lib:token:color_layer-1" },
+    });
+    apply("vertical-2");
+    expect(node(rootId).visual.backgroundColor).toBeUndefined();
+    expect(node(rootId).visual.overflow).toBeUndefined();
+  });
+
+  it("a color the author set on the frame survives a preset switch", async () => {
+    const { workspace, apply, rootId, node } = await open();
+    apply("app-shell");
+    workspace.execute(
+      setFields({
+        targets: [{ kind: "node", id: rootId }],
+        ...catalogStyleWritesOf({ backgroundColor: "#ff0000" }),
+      } as Parameters<typeof setFields>[0]),
+    );
+    apply("vertical-2");
+    expect(node(rootId).visual.backgroundColor).toEqual({
+      kind: "set",
+      value: "#ff0000",
+    });
+  });
+
+  it("a value the author set on a bare frame stays, also one some preset writes", async () => {
+    const { workspace, apply, rootId, node } = await open();
+    workspace.execute(
+      setFields({
+        targets: [{ kind: "node", id: rootId }],
+        ...catalogStyleWritesOf({ gap: 16 }),
+      } as Parameters<typeof setFields>[0]),
+    );
+    apply("vertical-2");
+    expect(node(rootId).visual.gap).toEqual({ kind: "set", value: 16 });
+  });
+
+  it("the main card is base with radius 16 · margin 16, none on a phone", () => {
+    for (const key of ["app-header", "app-shell", "app-shell-end"]) {
+      const main = LAYOUT_PRESETS[key]!.slots.find((s) => s.name === "main")!;
+      expect(main.defaultStyle).toMatchObject({
+        backgroundColor: "var(--bg)",
+        borderRadius: "var(--radius-xl)",
+        marginLeft: "16px",
+        marginRight: "16px",
+      });
+      expect(main.responsiveStyle?.mobile).toEqual({
+        marginLeft: 0,
+        marginRight: 0,
+      });
+    }
+  });
+});
+
+describe("ADR-340 Phase 3 — Content area presets", () => {
+  async function inMain() {
+    const harness = await open();
+    harness.apply("app-shell");
+    const main = harness.slots()[2]!.nodeId;
+    const applyIn = (presetKey: string) =>
+      harness.workspace.execute(
+        catalogLayoutPresetCommand(harness.graph, {
+          rootId: main,
+          presetKey,
+          mode: "replace",
+          newId: harness.workspace.newId,
+        })!,
+      );
+    const inner = () => catalogLayoutSlots(harness.graph, main);
+    const elements = () =>
+      inner().map((slot) => {
+        const entry = harness.node(slot.nodeId);
+        return [
+          slot.slotName,
+          (entry.props.elementType as { value?: unknown })?.value,
+          entry.metadata?.ariaLabel,
+        ];
+      });
+    return { ...harness, main, applyIn, inner, elements };
+  }
+  const applied = (slots: ReturnType<typeof catalogLayoutSlots>) =>
+    catalogAppliedPreset(slots, { otherMain: true });
+
+  it("applies inside main with no second main, named areas, each preset recognized", async () => {
+    const { applyIn, inner, elements } = await inMain();
+    for (const key of [
+      "content-single",
+      "content-horizontal",
+      "content-vertical",
+      "content-grid",
+    ]) {
+      applyIn(key);
+      expect(applied(inner()), key).toBe(key);
+      for (const [name, element, label] of elements()) {
+        expect(element, `${key} ${name}`).not.toBe("main");
+        expect(label, `${key} ${name}`).toBeTruthy();
+      }
+    }
+    applyIn("content-horizontal");
+    expect(elements().map(([name, element]) => [name, element])).toEqual([
+      ["header", "section"],
+      ["section", "section"],
+    ]);
+  });
+
+  it("another preset takes back the card values the category wrote, not the author's", async () => {
+    const { workspace, applyIn, main, node } = await inMain();
+    applyIn("content-grid");
+    expect(node(main).visual.gap).toEqual({ kind: "set", value: 16 });
+    applyIn("vertical-2");
+    expect(node(main).visual.gap).toBeUndefined();
+    expect(node(main).visual.radius).toBeUndefined();
+    expect(node(main).visual.backgroundColor).toBeUndefined();
+    applyIn("content-single");
+    workspace.execute(
+      setFields({
+        targets: [{ kind: "node", id: main }],
+        ...catalogStyleWritesOf({ gap: 24 }),
+      } as Parameters<typeof setFields>[0]),
+    );
+    applyIn("vertical-2");
+    expect(node(main).visual.gap).toEqual({ kind: "set", value: 24 });
+  });
+});
+
+describe("ADR-340 Phase 4 — layout landmarks", () => {
+  it("the layout's slots are the landmarks, and one with no box at this width is not", async () => {
+    const { workspace, apply, graph } = await open();
+    apply("app-shell");
+    const project = graph.getEntry(graph.projectId);
+    if (project?.kind !== "project") throw new Error("project");
+    workspace.execute(
+      catalogPageCommands.layout(
+        project.pageIds[0]!,
+        project.definitionIds[0]!,
+        workspace.newId,
+      ),
+    );
+    const roles = () =>
+      [...workspace.root.domInputs.values()]
+        .map((record) => catalogLandmarkOf(workspace.root, record)?.role)
+        .filter(Boolean)
+        .sort();
+    expect(roles()).toEqual(["banner", "main", "region"]);
+    workspace.setBreakpoint("mobile");
+    expect(roles()).toEqual(["banner", "main"]);
+
+    // A slot of a component the page uses is not a layout slot, whatever its element.
+    workspace.setBreakpoint("desktop");
+    const headerSlots = [...workspace.root.domInputs.values()].filter(
+      (record) => record.slot?.name === "Start" || record.slot?.name === "End",
+    );
+    expect(headerSlots.length).toBeGreaterThan(0);
+    for (const record of headerSlots)
+      expect(
+        catalogLandmarkOf(workspace.root, {
+          ...record,
+          props: { ...record.props, elementType: "nav" },
+        }),
+        record.slot!.name,
+      ).toBeUndefined();
+  });
+});

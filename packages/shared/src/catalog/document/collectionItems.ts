@@ -274,7 +274,8 @@ export const PAGE_NAV_TABLE: Readonly<Record<string, PageNavRow>> = {
     item: "SideNavItem",
     itemProps: { href: "route", textValue: "name" },
     placed: { label: "name", value: "id", parentId: "parentId" },
-    placedIn: ["SideNavPanel"],
+    // (An App header's phone menu — ADR-340.)
+    placedIn: ["SideNavPanel", "AppHeader"],
   },
   Nav: { item: "Link", itemProps: { href: "route", children: "name" } },
 };

@@ -245,3 +245,13 @@ describe("derivePreviewAreas — 전 프리셋 × 전 breakpoint 불변식", () 
     }
   });
 });
+
+it.each(["app-shell", "app-shell-end"])(
+  "%s: the side starts under the header, not over it",
+  (key) => {
+    const areas = derivePreviewAreas(LAYOUT_PRESETS[key]!, "desktop");
+    const header = areas.find((area) => area.name === "header")!;
+    const nav = areas.find((area) => area.name === "nav")!;
+    expect(nav.y).toBeCloseTo(header.y + header.height);
+  },
+);

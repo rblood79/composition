@@ -465,6 +465,9 @@ export function codeViewExpandedRoot(
   if (!template || template.slot) return undefined;
   if (EXPANDED_TRIGGER_TYPES.has(typeOf(reader, template.definitionId)))
     return root;
+  // (An origin rooted in a frame has no component of its own — an App header: its parts are the
+  // code, ADR-340.)
+  if (typeOf(reader, template.definitionId) === "frame") return root;
   // (A structure: every child of the root is such a slot position — `Tabs > TabList + TabPanels`
   // · `Table > TableHeader + TableBody` · `Card > CardPreview + Content + Footer`. A root with
   // its own inner parts too — TagGroup's Label · ActionBar's clear button — is a field wrapper:
