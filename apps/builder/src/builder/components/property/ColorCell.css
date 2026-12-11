@@ -5,6 +5,13 @@
  * (모서리 sm). 선택은 견본 위 ✓ (`ColorCellCheck`), 비활성은 견본의 빗금. 팝오버 portal (`.section`
  * 밖) 에도 닿아야 해서 unlayered.
  */
+.tint-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, var(--control-size));
+  gap: var(--spacing-sm);
+  padding: 0;
+}
+
 .color-cell.color-cell {
   position: relative;
   display: grid;

@@ -18,7 +18,7 @@
   /* CSS 문자열 — 둘째 행 열 1·2 (28 열은 비움) */
   .color-input-fields--css {
     display: grid;
-    grid-template-columns: 1fr 1fr var(--control-size);
+    grid-template-columns: var(--inspector-row-columns);
     gap: var(--spacing-sm);
 
     > .color-input-text-field {
@@ -30,7 +30,7 @@
   /* 「[R G B] [A]」 — 채널 셋 한 상자 (열 1·2) + A (28 열, 단위 없이 값만 — panel-ui 17) */
   .color-input-fields--multi {
     display: grid;
-    grid-template-columns: 1fr 1fr var(--control-size);
+    grid-template-columns: var(--inspector-row-columns);
     gap: var(--spacing-sm);
 
     > * {

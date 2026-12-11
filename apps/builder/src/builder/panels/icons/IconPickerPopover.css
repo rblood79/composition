@@ -1,9 +1,9 @@
 @layer builder-system {
-  /* 폭 233 (패널 최소 폭) · 셀 28 gap 8 6열 = 208 — 팔레트 swatch 그리드와 같은 격자
+  /* 폭 228 (패널 최소 폭) · 셀 28 gap 8 6열 = 208 — 팔레트 swatch 그리드와 같은 격자
      (2026-09-13). 종전 296 · 셀 32 gap 2. */
   .icon-picker-popover {
-    width: var(--trigger-width, 233px);
-    min-width: 233px;
+    width: var(--trigger-width, 228px);
+    min-width: 228px;
     overflow: hidden;
   }
 

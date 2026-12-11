@@ -4,9 +4,7 @@
  */
 import { PanelColorSwatch } from "../../../components/property/PanelColorSwatch";
 
-import { ChevronDown, ChevronRight } from "lucide-react";
-
-import { memo, useCallback, useMemo, useState } from "react";
+import { memo, useCallback, useMemo } from "react";
 
 import { Button } from "react-aria-components/Button";
 
@@ -33,6 +31,7 @@ import {
   THEME_PALETTE_GROUPS,
 } from "./ColorPickerPalettes.runtime";
 import { ColorCellCheck } from "../../../components/property/ColorCellCheck";
+import { Section } from "../../../components/panel/Section";
 
 /** 스와치 하나 — 드래그 프레임마다 바뀌는 건 선택 ✓ 2개뿐이라 행 단위 memo (parseColor 도 색당 1회) */
 const Swatch = memo(function Swatch({
@@ -77,7 +76,7 @@ const SwatchGrid = memo(function SwatchGrid({
   const hex6s = useMemo(() => colors.map((hex) => hex8ToHex6(hex)), [colors]);
   return (
     <div
-      className="color-picker-palette__grid"
+      className="tint-grid color-picker-palette__grid"
       role="group"
       aria-label={labelPrefix}
     >
@@ -93,33 +92,6 @@ const SwatchGrid = memo(function SwatchGrid({
     </div>
   );
 });
-
-function PaletteHeader({
-  title,
-  count,
-  open,
-  onToggle,
-}: {
-  title: string;
-  count?: string;
-  open: boolean;
-  onToggle: () => void;
-}) {
-  const Caret = open ? ChevronDown : ChevronRight;
-  return (
-    <Button
-      className="color-picker-palette__header"
-      aria-expanded={open}
-      onPress={onToggle}
-    >
-      <Caret size={14} strokeWidth={1} aria-hidden="true" />
-      <span className="color-picker-palette__title">{title}</span>
-      {count !== undefined && (
-        <span className="color-picker-palette__count">{count}</span>
-      )}
-    </Button>
-  );
-}
 
 /** Theme 스와치 하나 — 활성 모드 값으로 칠하고 이름 (토큰) 을 접근 이름 · title 로. */
 const TokenSwatch = memo(function TokenSwatch({
@@ -169,8 +141,6 @@ export const ColorPickerPalettes = memo(function ColorPickerPalettes({
   const documentColors = useDocumentColors();
   const themeVersion = useThemeConfigVersion();
   const darkMode = useThemeConfigDarkMode();
-  const [documentOpen, setDocumentOpen] = useState(true);
-  const [themeOpen, setThemeOpen] = useState(true);
 
   // 토큰 값은 활성 테마 맵과 색 모드에서 읽는다 — 맵은 제자리에서 바뀌므로 설치 신호 `themeVersion` 으로
   //   다시 읽는다. tint · Tone 만 보면 사용자 accent (`color.accent` hex — tint 그대로) 를 놓친다
@@ -203,25 +173,16 @@ export const ColorPickerPalettes = memo(function ColorPickerPalettes({
   );
 
   return (
-    <div className="color-picker-palettes">
+    <>
       {showTheme && (
-        <section className="color-picker-palette" data-palette="theme">
-          <PaletteHeader
-            title={localize("Theme")}
-            open={themeOpen}
-            onToggle={() => setThemeOpen((v) => !v)}
-          />
-          {themeOpen &&
-            themeGroups.map((group) => (
-              <div key={group.label} className="color-picker-palette__group">
-                <span className="color-picker-palette__label">
+        <Section title="Theme" id="color-picker-theme">
+          <div className="color-picker-palette" data-palette="theme">
+            {themeGroups.map((group) => (
+              <fieldset key={group.label} className="properties-aria">
+                <legend className="fieldset-legend">
                   {localize(group.label)}
-                </span>
-                <div
-                  className="color-picker-palette__grid"
-                  role="group"
-                  aria-label={localize(group.label)}
-                >
+                </legend>
+                <div className="tint-grid">
                   {group.swatches.map((swatch) => (
                     <TokenSwatch
                       key={swatch.name}
@@ -233,19 +194,18 @@ export const ColorPickerPalettes = memo(function ColorPickerPalettes({
                     />
                   ))}
                 </div>
-              </div>
+              </fieldset>
             ))}
-        </section>
+          </div>
+        </Section>
       )}
-      <section className="color-picker-palette" data-palette="document">
-        <PaletteHeader
-          title={localize("Document")}
-          count={String(documentColors.length)}
-          open={documentOpen}
-          onToggle={() => setDocumentOpen((v) => !v)}
-        />
-        {documentOpen &&
-          (documentColors.length > 0 ? (
+      <Section
+        title="Document"
+        id="color-picker-document"
+        badge={<span className="category-count">{documentColors.length}</span>}
+      >
+        <div className="color-picker-palette" data-palette="document">
+          {documentColors.length > 0 ? (
             <SwatchGrid
               colors={documentColors}
               current={token ? "" : current}
@@ -256,8 +216,9 @@ export const ColorPickerPalettes = memo(function ColorPickerPalettes({
             <p className="color-picker-palette__empty">
               {localize("No colors used yet")}
             </p>
-          ))}
-      </section>
-    </div>
+          )}
+        </div>
+      </Section>
+    </>
   );
 });

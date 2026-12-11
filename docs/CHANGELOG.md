@@ -7,6 +7,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [색 고르기 팝오버를 패널과 같은 모양으로] - 2026-12-11
+
+### Changed
+
+- 색을 고르는 모든 팝오버가 오른쪽 패널처럼 Color · Theme · Document 절로 나뉘고, 견본 격자와 입력 행은 맨 오른쪽 한 칸을 액션 자리로 둔다. Theme · Document 는 접을 수 있고, 창이 낮으면 팝오버 안에서 스크롤한다.
+- 색 · Fill · Effect · 아이콘 · 글꼴 팝오버의 폭이 패널과 같은 228 이다 (전에는 233).
+
 ## [Publish — 자동으로 붙던 페이지 메뉴와 감싸는 상자 제거] - 2026-12-11
 
 ### Removed

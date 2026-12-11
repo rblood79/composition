@@ -9,13 +9,6 @@
   gap: var(--spacing-sm);
 }
 
-.tint-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, var(--control-size));
-  gap: var(--spacing-sm);
-  padding: 0;
-}
-
 .theme-palette-list {
   display: grid;
   gap: var(--spacing-sm);

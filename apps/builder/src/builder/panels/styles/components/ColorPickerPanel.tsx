@@ -20,6 +20,7 @@ import { ColorInputModeSelector } from "./ColorInputModeSelector";
 import { ColorInputFields, HexField } from "./ColorInputFields";
 import { EyeDropperButton } from "./EyeDropperButton";
 import { ColorPickerPalettes } from "./ColorPickerPalettes";
+import { Section } from "../../../components/panel/Section";
 import { normalizeToHex8, parseRacColorOrBlack } from "../utils/colorUtils";
 import { useThemeConfigDarkMode } from "../../../../stores/themeConfigStore";
 import {
@@ -232,32 +233,38 @@ export const ColorPickerPanel = memo(function ColorPickerPanel({
           }
         }}
       >
-        <ColorArea
-          colorSpace="hsb"
-          xChannel="saturation"
-          yChannel="brightness"
-          onChangeEnd={(color) => handleChangeEnd(withLocalAlpha(color))}
-        />
-        <ColorSlider
-          colorSpace="hsb"
-          channel="hue"
-          onChangeEnd={(color) => handleChangeEnd(withLocalAlpha(color))}
-        />
-        {alpha && <ColorSlider channel="alpha" onChangeEnd={handleChangeEnd} />}
-        {/* 첫 행 「[HEX|RGBA|CSS] [623CEA hex] [스포이드]」 · 둘째 행은 모드별 (RGBA: [R G B] [A],
-            CSS: 문자열) — HEX 는 첫 행이 전부 (panel-ui 05 · 17, 대조 B8) */}
-        <div className="color-picker-panel__inputs">
-          <div className="color-picker-panel__inputs-row">
-            <ColorInputModeSelector />
-            <HexField value={hexValue} onChange={handleInputChange} />
-            <EyeDropperButton onColorPick={handleInputChange} />
-          </div>
-          <ColorInputFields
-            value={hexValue}
-            alpha={alpha}
-            onChange={handleInputChange}
+        <Section title="Color" collapsible={false}>
+          <ColorArea
+            colorSpace="hsb"
+            xChannel="saturation"
+            yChannel="brightness"
+            onChangeEnd={(color) => handleChangeEnd(withLocalAlpha(color))}
           />
-        </div>
+          <ColorSlider
+            colorSpace="hsb"
+            channel="hue"
+            onChangeEnd={(color) => handleChangeEnd(withLocalAlpha(color))}
+          />
+          {alpha && (
+            <ColorSlider channel="alpha" onChangeEnd={handleChangeEnd} />
+          )}
+          {/* 첫 행 「[HEX|RGBA|CSS] [623CEA hex] [스포이드]」 · 둘째 행은 모드별 (RGBA: [R G B] [A],
+              CSS: 문자열) — HEX 는 첫 행이 전부 (panel-ui 05 · 17, 대조 B8) */}
+          <div className="color-picker-panel__inputs">
+            <div className="fieldset-row">
+              <ColorInputModeSelector />
+              <HexField value={hexValue} onChange={handleInputChange} />
+              <div className="fieldset-actions">
+                <EyeDropperButton onColorPick={handleInputChange} />
+              </div>
+            </div>
+            <ColorInputFields
+              value={hexValue}
+              alpha={alpha}
+              onChange={handleInputChange}
+            />
+          </div>
+        </Section>
         <ColorPickerPalettes
           value={hexValue}
           token={token}

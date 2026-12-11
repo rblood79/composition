@@ -7,7 +7,7 @@
  * 색 모드를 따른다 (`panelFillColor` · `styleFields` 가 `TokenUse` 로). 옛 accent · neutral 사다리
  * (theme 이 쓰는 lightness 값) 는 토큰이 아니어서 commit 하면 리터럴이 됐다.
  * Document = 이 문서에서 쓰인 리터럴 색 자동 수집 (useDocumentColors — 저장소 없음).
- * swatch 28 · 6열 gap 8 (208, 팝오버 215 안) · 헤더 28 · 그룹 라벨 18 — 새 값 0.
+ * 패널과 같은 절 · `.tint-grid` (28 · gap 8, 팝오버 228 에서 5열 + 빈 액션 칸).
  */
 
 /** Theme 팔레트의 묶음 — 이름은 `{color.<name>}` 토큰 (라이브러리 토큰 표 `libraryTokenScale.ts`). */

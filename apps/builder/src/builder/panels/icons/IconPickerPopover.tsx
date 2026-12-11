@@ -32,7 +32,7 @@ const GRID_ICON_SIZE = 20;
 const VISIBLE_ROWS = 8;
 /** 셀 28 (`--control-size`) — 팔레트 swatch 그리드와 같은 격자 */
 const CELL_SIZE = 28;
-/** 셀 사이 최소 간격. 7 = 내부 폭 215 (233 − padding 8×2 − border 1×2) 에서 6열 —
+/** 셀 사이 최소 간격. 7 = 내부 폭 210 (228 − padding 8×2 − border 1×2) 에서 6열 —
  *  GridLayout 은 `floor(width / (cell + space))` 로 열을 세서 CSS auto-fill (gap 8, 6열) 과
  *  같은 열 수를 내려면 한 px 좁아야 한다. */
 const CELL_SPACE = 7;

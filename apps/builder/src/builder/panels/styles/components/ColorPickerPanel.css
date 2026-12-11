@@ -6,30 +6,31 @@
  */
 
 @layer components {
-  /* padding 은 host 컨테이너 소유 (.fill-detail-popover / .property-color-popover)
-     — panel 자체가 갖으면 형제 fieldset(Type/Blend)과 inset 이 어긋난다 (2026-08-14) */
+  /* 패널과 같은 `Section` 쌓기 — 여백은 각 절의 `.section-content` 가 갖는다. host popover 는
+     여백 0 (.property-color-popover), 여백이 있는 host (.fill-detail-popover) 는 아래에서 되돌린다 */
   .color-picker-panel {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+  }
+
+  /* popover 는 늘 화면 안이다 — 건너뛴 렌더는 배치 때 높이를 잘못 재게 한다 */
+  .color-picker-panel > .section {
+    content-visibility: visible;
+  }
+
+  /* 절 머리글만큼 길어진 피커 — 낮은 창에서는 popover 안에서 스크롤 (RAC 가 max-height 를 준다) */
+  .react-aria-Popover:has(.color-picker-panel) {
+    overflow-y: auto;
+  }
+
+  .fill-detail-popover .color-picker-panel {
+    margin-inline: calc(-1 * var(--spacing-sm));
   }
 
   .color-picker-panel__inputs {
     display: flex;
     flex-direction: column;
     gap: var(--spacing-sm);
-  }
-
-  /* 「[HEX|RGBA|CSS] [623CEA hex] [스포이드 28]」 — 인스펙터 행 템플릿 1fr 1fr 28 (panel-ui 05 · 17) */
-  .color-picker-panel__inputs-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr var(--control-size);
-    align-items: center;
-    gap: var(--spacing-sm);
-
-    > * {
-      min-width: 0;
-    }
   }
 
   /* 색 영역 100 (= 3행 + gap 2, shared ColorArea.css 180 은 이 피커 밖 기본값) · 막대 12 */
@@ -60,67 +61,16 @@
     box-shadow: 0 0 0 4px #fff;
   }
 
-  /* ── Document · Theme 팔레트 (panel-ui 05 #1) — 헤더 28 · 라벨 18 · swatch 28 6열 gap 8 ── */
-  .color-picker-palettes {
-    display: flex;
-    flex-direction: column;
-    gap: var(--spacing-xs);
-  }
-
+  /* ── Theme · Document 팔레트 — 견본 격자는 `.tint-grid`, 액션 칸 (28) 은 패널처럼 비운다 ── */
   .color-picker-palette {
     display: flex;
     flex-direction: column;
-    gap: var(--spacing-xs);
+    gap: var(--spacing-sm);
   }
 
-  .color-picker-palette__header {
-    display: flex;
-    align-items: center;
-    gap: var(--spacing-xs);
-    block-size: var(--control-size);
-    padding: 0;
-    margin: 0;
-    background: transparent;
-    border: 0;
-    color: var(--fg-muted);
-    font-size: var(--text-xs);
-    line-height: var(--text-xs--line-height);
-    cursor: pointer;
-    text-align: start;
-
-    &:hover {
-      color: var(--fg);
-    }
-
-    &:focus-visible {
-      outline: 2px solid var(--focus-ring);
-      outline-offset: -2px;
-      border-radius: var(--radius-xs);
-    }
-  }
-
-  .color-picker-palette__title {
-    flex: 1;
-    min-width: 0;
-    font-weight: 600;
-    color: var(--fg);
-  }
-
-  .color-picker-palette__count {
-    flex: none;
-    font-family: var(--font-mono);
-    font-size: var(--text-2xs);
-    line-height: 1;
-    color: var(--fg-muted);
-  }
-
-  .color-picker-palette__label {
-    display: block;
-    block-size: calc(var(--text-2xs) + var(--spacing-sm));
-    line-height: calc(var(--text-2xs) + var(--spacing-sm));
-    font-size: var(--text-xs);
-    color: var(--fg-muted);
-    text-transform: capitalize;
+  /* fieldset · 격자 · 빈 문구 모두 */
+  .color-picker-palette > * {
+    max-inline-size: calc(100% - var(--control-size) - var(--spacing-sm));
   }
 
   .color-picker-palette__empty {
@@ -129,11 +79,5 @@
     line-height: var(--control-size);
     font-size: var(--text-xs);
     color: var(--fg-muted);
-  }
-
-  .color-picker-palette__grid {
-    display: grid;
-    grid-template-columns: repeat(6, var(--control-size));
-    gap: var(--spacing-sm);
   }
 }
