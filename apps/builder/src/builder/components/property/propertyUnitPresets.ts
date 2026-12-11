@@ -25,7 +25,7 @@ export interface PropertyUnitPreset {
   readonly onSelect?: () => void;
 }
 
-const RESET_PRESET: PropertyUnitPreset = {
+export const RESET_PRESET: PropertyUnitPreset = {
   id: "reset",
   label: "Reset",
   value: "",

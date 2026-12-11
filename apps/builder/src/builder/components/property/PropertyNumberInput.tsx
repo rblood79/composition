@@ -151,13 +151,20 @@ export const PropertyNumberInput = memo(
               }}
             />
             {suffix ? (
-              <span className="property-number-suffix" aria-hidden="true">
+              <span
+                className="property-field__suffix property-number-suffix"
+                aria-hidden="true"
+              >
                 {suffix}
               </span>
             ) : null}
           </Group>
           {description ? (
-            <Text slot="description" className="property-number-description">
+            <Text
+              slot="description"
+              className="property-field__status property-number-status"
+              data-tone="notice"
+            >
               {description}
             </Text>
           ) : null}

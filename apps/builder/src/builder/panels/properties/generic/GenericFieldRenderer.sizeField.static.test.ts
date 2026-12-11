@@ -79,7 +79,7 @@ describe("Properties 필드 규칙 — 매핑표 dispatch · 칩 묶음 · 섹�
     const s = await source();
     const table = s.slice(
       s.indexOf("const DISPLAY_SECTIONS"),
-      s.indexOf("const DISPLAY_SECTION_BY_KEY"),
+      s.indexOf("export interface PanelSectionSet"),
     );
     const order = [...table.matchAll(/key: "(\w+)"/g)].map((m) => m[1]);
     expect(order).toEqual([

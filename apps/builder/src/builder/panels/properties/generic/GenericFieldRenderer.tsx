@@ -66,7 +66,6 @@ import { Section as PropertySection } from "../../../components/panel/Section";
 import { PropertySegment } from "../../../components/property/PropertySegment";
 import { PropertySelect } from "../../../components/property/PropertySelect";
 import { PropertySlider } from "../../../components/property/PropertySlider";
-import { PropertyUnitInput } from "../../../components/property/PropertyUnitInput";
 import type { PropertyChip } from "../../../components/property/PropertyChipGroup";
 import { ActionTooltipTrigger, SwatchIconButton } from "../../../components/ui";
 import { ACTION_ICONS } from "../../../config/actionIcons";
@@ -105,6 +104,7 @@ import {
   useSiblingValue,
   useFieldValuesSnapshot,
 } from "./fieldValueSource";
+import { PxNumberInput } from "../../../components/property/PxNumberInput";
 
 /**
  * ResolvedField.itemsManager(catalog self-contained schema) → specs `ItemsManagerField` 투영.
@@ -166,11 +166,13 @@ function writeField(
  * 패널이 받는 필드 — 계약 필드에 패널 쪽 표시를 더할 수 있다. `optionsFromData`: 옵션이 문서 데이터의
  * 원본 키라 (Chart 의 컬럼 매핑) 번역하지 않고 값 그대로 쓰는 셀렉트 (`literal` 모드).
  */
-export type PanelField = ResolvedField & { optionsFromData?: boolean };
+export type PanelField = HintedField & { optionsFromData?: boolean };
 
 function isOptionsFromData(field: ResolvedField): boolean {
   return "optionsFromData" in field && field.optionsFromData === true;
 }
+
+type PreviewField = (key: string, value: number | undefined) => void;
 
 interface GenericFieldRendererProps extends GenericFieldRouting {
   /** caller 가 origin 으로 필터한 필드 (Properties view = semantic / Style view = style). */
@@ -196,6 +198,10 @@ interface GenericFieldRendererProps extends GenericFieldRouting {
    * (사용자 결정 2026-11-12 「Property 탭 섹션 병합」 5단계 — Collection = Data source → 매핑 → 필터).
    */
   sectionLeads?: Partial<Record<string, ReactNode>>;
+  /** `editorHint` 가 `custom` 인 칸의 컨트롤 (key 마다) — 렌더 때의 것을 그린다. */
+  customEditors?: Readonly<Record<string, ReactNode>>;
+  /** 끄는 동안 그림에만 보인다 (`undefined` = 되돌림) — 문서 · History 는 놓을 때 한 번. */
+  onPreview?: PreviewField;
   /** 이 요소의 섹션 표 (없으면 `DISPLAY_SECTIONS`). */
   sectionSet?: readonly PanelSectionSet[];
   /** 행 사이에 끼우는 컨트롤. */
@@ -206,6 +212,9 @@ interface GenericFieldRendererProps extends GenericFieldRouting {
 }
 
 interface GenericFieldProps extends GenericFieldRouting {
+  /** `custom` 힌트의 컨트롤. */
+  custom?: ReactNode;
+  onPreview?: PreviewField;
   field: ResolvedField;
   translateOptions?: boolean;
   /**
@@ -258,6 +267,8 @@ function areGenericFieldPropsEqual(
     previous.translateOptions === next.translateOptions &&
     previous.optionValueMode === next.optionValueMode &&
     previous.glyphCustom === next.glyphCustom &&
+    previous.custom === next.custom &&
+    previous.onPreview === next.onPreview &&
     sameStringArray(previous.ownerColumns, next.ownerColumns) &&
     a.key === b.key &&
     a.kind === b.kind &&
@@ -375,6 +386,12 @@ function computeFieldSpan(field: ResolvedField): "wide" | "half" {
   }
 }
 
+interface SectionEntry {
+  key: string;
+  title?: string;
+  members: readonly string[];
+}
+
 /**
  * 화면 섹션 표 — 순서 · 제목 · 분류 묶음을 한 곳에 둔다.
  *
@@ -390,11 +407,7 @@ function computeFieldSpan(field: ResolvedField): "wide" | "half" {
  * - **제목**: 없으면 key 의 첫 글자만 대문자. `state` (isDisabled · selectionMode · href …) 는 「Behavior」 —
  *   같은 패널의 ADR-214 상태 변수 절이 「State」 라 제목이 둘 겹쳤다 (2026-09-15).
  */
-const DISPLAY_SECTIONS: readonly {
-  key: string;
-  title?: string;
-  members: readonly string[];
-}[] = [
+const DISPLAY_SECTIONS: readonly SectionEntry[] = [
   { key: "content", members: ["content", "appearance"] },
   { key: "value", members: ["value"] },
   { key: "collection", members: ["collection"] },
@@ -414,14 +427,6 @@ const DISPLAY_SECTIONS: readonly {
   },
   { key: "locale", members: ["locale"] },
 ];
-const DISPLAY_SECTION_BY_KEY = new Map(
-  DISPLAY_SECTIONS.map((entry, rank) => [entry.key, { ...entry, rank }]),
-);
-const DISPLAY_SECTION_OF_MEMBER: ReadonlyMap<string, string> = new Map(
-  DISPLAY_SECTIONS.flatMap(({ key, members }) =>
-    members.map((member) => [member, key] as const),
-  ),
-);
 /**
  * 한 컴포넌트가 자기 섹션 표를 쓰는 경우 (Chart 의 7묶음 — `chartPanelLayout.ts`). 표의 섹션은 항상 서고
  * (칸이 없으면 「해당 없음」), 행은 `keys` 순서이며, 접힘 상태는 `key` 로 저장된다.
@@ -438,41 +443,52 @@ export interface PanelSectionSet {
 }
 
 /**
- * 섹션의 행 사이에 끼우는 컨트롤 — `beforeKey` 의 행 앞, `afterKey` 의 행 뒤 (그 key 가 없으면 행 끝).
+ * 섹션의 행 사이에 끼우는 컨트롤 — `beforeKey` 의 행 앞, `afterKey` 의 행 뒤 (그 key 가 없으면 행 끝),
+ * `atEnd` 는 행 끝.
  */
 export type SectionInsert = {
   section: string;
   node: ReactNode;
-} & ({ beforeKey: string } | { afterKey: string });
+} & ({ beforeKey: string } | { afterKey: string } | { atEnd: true });
 
 /** 구획 머리줄에 더하는 액션 · badge (구획 key 마다). */
 export type SectionHeaders = Readonly<
   Record<string, { actions?: ReactNode; badge?: ReactNode }>
 >;
 
-function setSectionOf(
-  sectionSet: readonly PanelSectionSet[],
-  category: string,
-): string {
-  return (
-    sectionSet.find((entry) => entry.members.includes(category))?.key ??
-    category
+/** 섹션 표 (기본 `DISPLAY_SECTIONS` · 컴포넌트의 `sectionSet`) 의 조회. 표 밖 분류는 그대로 자기 섹션. */
+function buildSectionTable(entries: readonly SectionEntry[]) {
+  const byKey = new Map(
+    entries.map((entry, rank) => [entry.key, { entry, rank }]),
   );
+  const sectionOfMember = new Map(
+    entries.flatMap(({ key, members }) =>
+      members.map((member) => [member, key] as const),
+    ),
+  );
+  return {
+    of: (category: string): string => sectionOfMember.get(category) ?? category,
+    members: (section: string) => byKey.get(section)?.entry.members,
+    /** 표 밖 섹션은 표 뒤. */
+    rank: (section: string) => byKey.get(section)?.rank ?? entries.length,
+    title: (section: string) => byKey.get(section)?.entry.title,
+  };
+}
+const SECTION_TABLES = new WeakMap<
+  readonly SectionEntry[],
+  ReturnType<typeof buildSectionTable>
+>();
+function sectionTable(entries: readonly SectionEntry[] = DISPLAY_SECTIONS) {
+  let table = SECTION_TABLES.get(entries);
+  if (!table) {
+    table = buildSectionTable(entries);
+    SECTION_TABLES.set(entries, table);
+  }
+  return table;
 }
 
-/** 분류 → 화면 섹션 (표 밖 분류는 그대로 자기 섹션). */
-function displaySection(section: string): string {
-  return DISPLAY_SECTION_OF_MEMBER.get(section) ?? section;
-}
-/** 화면 섹션의 분류 순서 — 표 밖 섹션은 없음 (계약 순서 그대로). */
-function sectionMembers(section: string): readonly string[] | undefined {
-  return DISPLAY_SECTION_BY_KEY.get(section)?.members;
-}
-function sectionRank(section: string): number {
-  return DISPLAY_SECTION_BY_KEY.get(section)?.rank ?? DISPLAY_SECTIONS.length;
-}
 function sectionTitle(section: string): string {
-  return DISPLAY_SECTION_BY_KEY.get(section)?.title ?? capitalize(section);
+  return sectionTable().title(section) ?? capitalize(section);
 }
 
 /**
@@ -942,6 +958,8 @@ const GenericField = memo(function GenericField({
   optionValueMode,
   glyphCustom,
   stateNames,
+  custom,
+  onPreview,
 }: GenericFieldProps) {
   const value = useFieldValue(
     elementId,
@@ -969,12 +987,13 @@ const GenericField = memo(function GenericField({
       ? { type: "select" }
       : resolveFieldEditor(field);
 
-  if (editor.type === "custom") return editor.render();
+  if (editor.type === "custom") return custom ?? null;
+  const preview = onPreview
+    ? (next: number | undefined) => onPreview(field.key, next)
+    : undefined;
   if (editor.type === "unit" || editor.type === "number") {
     const raw = value ?? field.baseValue;
     const numeric = typeof raw === "number" ? raw : undefined;
-    const clampTo = (next: number) =>
-      Math.min(editor.max ?? next, Math.max(editor.min ?? next, next));
     if (editor.type === "number")
       return (
         <PropertyNumberInput
@@ -982,41 +1001,20 @@ const GenericField = memo(function GenericField({
           value={numeric}
           suffix={editor.suffix}
           placeholder={editor.placeholder}
-          min={editor.min}
-          max={editor.max}
           step={field.step}
           onChange={(next) => update(next)}
         />
       );
-    const shown =
-      numeric === undefined || numeric === editor.emptyValue ? "" : numeric;
     return (
-      <PropertyUnitInput
+      <PxNumberInput
         label={field.label}
-        value={shown === "" ? "" : `${shown}px`}
-        units={["px"]}
-        defaultUnit="px"
-        unitSuffix
-        allowKeywords={false}
-        allowEmptyReset
-        placeholder={editor.placeholder ?? ""}
-        min={editor.min ?? 0}
-        max={editor.max ?? 9999}
+        value={numeric === editor.emptyValue ? undefined : numeric}
+        placeholder={editor.placeholder}
+        min={editor.min}
+        max={editor.max}
         presets={editor.presets}
-        presetAriaLabel={`${field.label} presets`}
-        // 라벨 끌기 — Style 탭처럼 프리셋 값에 걸리고, 끄는 동안 그림에 보인다.
-        snapScrubToPresets
-        onDrag={(next) => {
-          const parsed = Number.parseFloat(next);
-          if (Number.isFinite(parsed))
-            (field as HintedField).preview?.(clampTo(parsed));
-        }}
-        onDragCancel={() => (field as HintedField).preview?.(undefined)}
-        onChange={(next) => {
-          const parsed = Number.parseFloat(next);
-          update(Number.isFinite(parsed) ? clampTo(parsed) : undefined);
-          (field as HintedField).preview?.(undefined);
-        }}
+        onPreview={preview}
+        onCommit={update}
       />
     );
   }
@@ -1080,14 +1078,12 @@ const GenericField = memo(function GenericField({
                 : undefined
             }
             offValue={editor.offValue}
-            options={segOptions
-              .filter((o) => o.value !== editor.offValue)
-              .map((o) => ({
-                value: o.value,
-                label: o.label,
-                icon: editor.icons?.[o.value],
-                swatch: editor.swatch ? VARIANT_SWATCH[o.value] : undefined,
-              }))}
+            options={segOptions.map((o) => ({
+              value: o.value,
+              label: o.label,
+              icon: editor.icons?.[o.value],
+              swatch: editor.swatch ? VARIANT_SWATCH[o.value] : undefined,
+            }))}
           />
         );
       }
@@ -1330,12 +1326,12 @@ const GenericField = memo(function GenericField({
           <PropertySlider
             label={field.label}
             value={numeric ?? editor.min}
-            onChange={(val) => (field as HintedField).preview?.(val)}
+            onChange={(val) => preview?.(val)}
             onChangeEnd={(val) => {
               // 쓰기 먼저 — 쓰기가 record 를 바꾸면 되돌림은 아무것도 하지 않고, 값이 같아 쓰지 않으면
               //   미리보기를 걷는다 (먼저 걷으면 옛 값이 한 프레임 보인다).
               update(val);
-              (field as HintedField).preview?.(undefined);
+              preview?.(undefined);
             }}
             editable
             unit={editor.unit}
@@ -1388,7 +1384,9 @@ const GenericField = memo(function GenericField({
           <CollectionBindingActions
             elementId={elementId}
             onClear={value ? () => update(null) : undefined}
-            showCreate={!createsInHeader(displaySection(fieldCategory(field)))}
+            showCreate={
+              !createsInHeader(sectionTable().of(fieldCategory(field)))
+            }
           />
         </>
       );
@@ -1566,12 +1564,11 @@ function mergeSectionExtras(
   sectionExtras: Partial<Record<string, ReactNode>> | undefined,
   sectionSet?: readonly PanelSectionSet[],
 ): Array<[string, ReactNode]> {
+  const table = sectionTable(sectionSet);
   const bySection = new Map<string, Array<[string, ReactNode]>>();
   for (const [section, extras] of Object.entries(sectionExtras ?? {})) {
     if (extras == null) continue;
-    const display = sectionSet
-      ? setSectionOf(sectionSet, section)
-      : displaySection(section);
+    const display = table.of(section);
     const entries = bySection.get(display);
     if (entries) entries.push([section, extras]);
     else bySection.set(display, [[section, extras]]);
@@ -1579,10 +1576,7 @@ function mergeSectionExtras(
   // 한 개여도 같은 모양 (keyed Fragment 목록) — 같은 섹션에 둘째 분류가 붙었다 떨어져도 첫 컨트롤이
   //   remount 되지 않는다.
   return Array.from(bySection.entries()).map(([display, entries]) => {
-    const members =
-      (sectionSet
-        ? sectionSet.find((entry) => entry.key === display)?.members
-        : sectionMembers(display)) ?? [];
+    const members = table.members(display) ?? [];
     const ordered = [...entries].sort(
       ([a], [b]) => members.indexOf(a) - members.indexOf(b),
     );
@@ -1702,7 +1696,8 @@ function layoutSignature(fields: readonly ResolvedField[]): string {
       field.itemsManager,
       field.visibleWhen,
       field.editorHidden,
-      (field as HintedField).editorKey,
+      // (힌트의 아이콘 · 함수는 직렬화에서 빠진다 — 갈리는 것은 선택지 · 글자가 함께 바뀐다.)
+      (field as HintedField).editorHint,
       isOptionsFromData(field),
       gateKeys.has(field.key) ? field.currentValue : null,
     ]),
@@ -1737,12 +1732,11 @@ function layoutSections(
   //   `visibleWhen` 을 실제로 선언한 필드뿐이다.
   // 순서는 hidden 필드까지 포함해 잡는다 — `sectionExtras` 만으로 열리는 섹션 (필드가 전부
   //   `editorHidden`) 도 catalog 가 정한 자리에 선다. 빈 그룹은 extras 가 없으면 렌더하지 않는다.
+  const table = sectionTable(sectionSet);
   const groups = new Map<string, ResolvedField[]>();
   for (const entry of sectionSet ?? []) groups.set(entry.key, []);
   for (const field of fields) {
-    const section = sectionSet
-      ? setSectionOf(sectionSet, fieldCategory(field))
-      : displaySection(fieldCategory(field));
+    const section = table.of(fieldCategory(field));
     const bucket = groups.get(section) ?? [];
     if (!groups.has(section)) groups.set(section, bucket);
     if (
@@ -1760,15 +1754,11 @@ function layoutSections(
   const sectionOrder = Array.from(groups.keys());
   const pack = (list: readonly ResolvedField[]) =>
     packFieldRows(sortFields(list));
-  const rank = (section: string) => {
-    if (!sectionSet) return sectionRank(section);
-    const at = sectionSet.findIndex((entry) => entry.key === section);
-    return at < 0 ? sectionSet.length : at;
-  };
   return Array.from(groups.entries())
     .sort(
       ([a], [b]) =>
-        rank(a) - rank(b) || sectionOrder.indexOf(a) - sectionOrder.indexOf(b),
+        table.rank(a) - table.rank(b) ||
+        sectionOrder.indexOf(a) - sectionOrder.indexOf(b),
     )
     .map(([section, sectionFields]) => {
       const entry = sectionSet?.find((item) => item.key === section);
@@ -1776,7 +1766,7 @@ function layoutSections(
       const { rows, chipGroups, dependents } = splitChipFields(sectionFields);
       // 병합 섹션의 행은 분류 묶음 순서 (Behavior: 동작 → 검증 → 폼 → 오버레이 → Interaction → 접근성) 로,
       //   묶음 안은 한 key 순서. 반폭 짝은 묶음을 넘지 않는다. 칩은 섹션당 한 묶음 그대로.
-      const members = sectionMembers(section);
+      const members = table.members(section);
       const packed = members
         ? members.flatMap((member) =>
             pack(rows.filter((field) => fieldCategory(field) === member)),
@@ -1862,6 +1852,8 @@ export const GenericFieldRenderer = memo(function GenericFieldRenderer({
   sectionInserts,
   rowActions,
   sectionHeaders,
+  customEditors,
+  onPreview,
 }: GenericFieldRendererProps) {
   // ADR-159 P4a: 조상(또는 master 소비자) collection 소유자의 컬럼 — 필드 피커 소스.
   const ownerFields = useFieldOwnerFields(elementId);
@@ -1921,6 +1913,8 @@ export const GenericFieldRenderer = memo(function GenericFieldRenderer({
       translateOptions={!literal}
       optionValueMode={literal ? "literal" : "legacy"}
       glyphCustom={field.kind === "size" && glyphSize?.custom === true}
+      custom={customEditors?.[field.key]}
+      onPreview={onPreview}
     />
   );
 
@@ -1982,9 +1976,19 @@ export const GenericFieldRenderer = memo(function GenericFieldRenderer({
     };
     const ordered = inserts
       .map((item) =>
-        "afterKey" in item
-          ? { node: item.node, key: item.afterKey, at: rowAt(item.afterKey, 1) }
-          : { node: item.node, key: item.beforeKey, at: rowAt(item.beforeKey) },
+        "atEnd" in item
+          ? { node: item.node, key: "atEnd", at: packed.length }
+          : "afterKey" in item
+            ? {
+                node: item.node,
+                key: item.afterKey,
+                at: rowAt(item.afterKey, 1),
+              }
+            : {
+                node: item.node,
+                key: item.beforeKey,
+                at: rowAt(item.beforeKey),
+              },
       )
       .sort((a, b) => a.at - b.at);
     let from = 0;

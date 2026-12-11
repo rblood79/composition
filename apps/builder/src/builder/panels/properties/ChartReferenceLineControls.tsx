@@ -19,15 +19,9 @@ import { PropertyNumberInput } from "../../components/property/PropertyNumberInp
 import { PropertyRowMenu } from "../../components/property/PropertyRowMenu";
 import { PropertySelect } from "../../components/property/PropertySelect";
 import { PropertySegment } from "../../components/property/PropertySegment";
-import { LineDashed } from "../../components/icons";
-import {
-  BringToFront,
-  Ellipsis,
-  Minus,
-  SendToBack,
-  type LucideIcon,
-} from "lucide-react";
+import { BringToFront, SendToBack, type LucideIcon } from "lucide-react";
 import { useI18n } from "@/i18n";
+import { LINE_STYLE_ICONS } from "./generic/fieldEditor";
 
 const LINE_TYPES: readonly ChartLineType[] = ["solid", "dashed", "dotted"];
 const LAYERS: readonly ChartReferenceLayer[] = ["back", "front"];
@@ -42,12 +36,17 @@ function readLines(raw: unknown): ChartReferenceLine[] {
   );
 }
 
-/** Style 탭의 선 모양과 같은 아이콘 (실선 · 파선 · 점선) · 데이터 위 / 아래. */
-const LINETYPE_ICONS: Readonly<Record<string, LucideIcon>> = {
-  solid: Minus,
-  dashed: LineDashed as unknown as LucideIcon,
-  dotted: Ellipsis,
-};
+/** 기준선을 하나 더한 목록 — 구획 머리줄의 「+」 가 쓴다. 상한이면 null. */
+export function appendedReferenceLines(
+  raw: unknown,
+): ChartReferenceLine[] | null {
+  const lines = readLines(raw);
+  return lines.length >= CHART_REFERENCE_LINES_MAX
+    ? null
+    : [...lines, { value: 0 }];
+}
+
+/** 데이터 위 / 아래. */
 const LAYER_ICONS: Readonly<Record<string, LucideIcon>> = {
   front: BringToFront,
   back: SendToBack,
@@ -57,7 +56,7 @@ const LAYER_ICONS: Readonly<Record<string, LucideIcon>> = {
  * ADR-217 P3 — 값 축 기준선 (`referenceLines[]`) 편집. 자리는 Content 섹션의 시간축 컨트롤 아래.
  *
  * - 행 하나 = 기준선 하나 (값 · 라벨 · 선 모양 · 층 · 두께, scatter 는 축 — 5단계 D5a), 삭제는 행 메뉴, 추가는
- *   아래 버튼 (≤ 4).
+ *   구획 머리줄의 「+」 (≤ 4).
  * - 모든 편집은 배열 **전체 교체** 한 번 (`seriesConfig` 와 같은 규약) — 빈 배열은 키를 지운다
  *   (미설정 = 현행, byte 동일 경로).
  * - 기준선을 그리지 않는 종류 (pie · family) 는 칸을 두지 않는다 (2026-11-16 /fix, 주석 칸과 같은 규칙. 전에는
@@ -165,7 +164,7 @@ export const ChartReferenceLineControls = memo(
                   value={line.lineType ?? "solid"}
                   options={lineTypeOptions.map((option) => ({
                     ...option,
-                    icon: LINETYPE_ICONS[option.value],
+                    icon: LINE_STYLE_ICONS[option.value],
                   }))}
                   onChange={(value) =>
                     update(index, { lineType: value as ChartLineType })

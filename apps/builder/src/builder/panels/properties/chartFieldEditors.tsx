@@ -23,10 +23,8 @@ import {
   AlignVerticalJustifyStart,
   ArrowDownWideNarrow,
   ArrowUpNarrowWide,
-  Check,
   Lock,
   Sigma,
-  Minus,
   MousePointerClick,
   PanelBottom,
   PanelLeft,
@@ -34,34 +32,41 @@ import {
   PanelTop,
   type LucideIcon,
 } from "lucide-react";
-import type { ChartRow } from "@composition/rendering";
 import {
   useCatalogRevision,
   useCatalogWorkspace,
 } from "../../catalogRuntime/react.runtime";
 import { useChartRangeEnds } from "./useChartRangeEnds";
-import { LineDashed } from "../../components/icons";
+import { chartHighlightInput, EMPTY_CHART_ROWS } from "./chartDrawnInput";
 import { ChartBarCornersToggle, ChartBarRadiusField } from "./ChartBarCorners";
 import { PropertyNumberInput } from "../../components/property/PropertyNumberInput";
 import { PropertyChipGroup } from "../../components/property/PropertyChipGroup";
 import { evaluateVisibility } from "./generic/evaluateVisibility";
 import { PropertySegment } from "../../components/property/PropertySegment";
 import { PropertyRowMenu } from "../../components/property/PropertyRowMenu";
-import type { PropertyUnitPreset } from "../../components/property/propertyUnitPresets";
+import {
+  RESET_PRESET,
+  type PropertyUnitPreset,
+} from "../../components/property/propertyUnitPresets";
 import { SwatchIconButton, SwatchIconToggleButton } from "../../components/ui";
 import { ACTION_ICONS } from "../../config/actionIcons";
 import { iconProps } from "../../../utils/ui/uiConstants";
 import { useI18n } from "../../../i18n";
 import { useFieldValue } from "./generic/fieldValueSource";
-import type { FieldEditor, HintedField } from "./generic/fieldEditor";
+import {
+  ICON_SEG,
+  LINE_STYLE_ICONS,
+  type FieldEditor,
+  type HintedField,
+} from "./generic/fieldEditor";
 
 type Patch = (patch: Record<string, unknown>) => void;
-const NO_ROWS: readonly ChartRow[] = [];
+const NO_PROPS: Record<string, unknown> = {};
 
 const steps = (
   values: readonly (readonly [string, number])[],
 ): PropertyUnitPreset[] => [
-  { id: "reset", label: "Reset", value: "" },
+  RESET_PRESET,
   ...values.map(([label, px]) => ({
     id: label.toLowerCase(),
     label,
@@ -129,11 +134,6 @@ const iconSeg = (
   offValue?: string,
 ): FieldEditor => ({ type: "seg", span: "half", icons, offValue });
 
-const LINE_ICONS = {
-  solid: Minus,
-  dashed: LineDashed as unknown as LucideIcon,
-};
-
 /** 값 라벨 · 값 끝 선의 자리는 막대의 방향을 따른다 — 가로 막대의 「위」 는 오른쪽 끝이다. */
 const HORIZONTAL_POSITION_LABELS: Readonly<Record<string, string>> = {
   bottom: "Bar start",
@@ -157,7 +157,7 @@ const SEG_HINTS: Readonly<Record<string, FieldEditor>> = {
     { descending: ArrowDownWideNarrow, ascending: ArrowUpNarrowWide },
     "none",
   ),
-  gridLine: iconSeg(LINE_ICONS, "none"),
+  gridLine: iconSeg(LINE_STYLE_ICONS, "none"),
   stageLabelPosition: iconSeg({
     top: AlignVerticalJustifyStart,
     middle: AlignVerticalJustifyCenter,
@@ -213,13 +213,6 @@ const CHIP_HINTS: Readonly<Record<string, FieldEditor>> = {
   },
 };
 
-const SELECTABLE_LEGEND_ICONS = {
-  bottom: PanelBottom,
-  top: PanelTop,
-  left: PanelLeft,
-  right: PanelRight,
-};
-
 /** 범례 위치 — 고르면 켜지고 다시 누르면 꺼진다 (`showLegend` + `legendPosition` 한 번에 쓴다). */
 function LegendPositionField({
   elementId,
@@ -252,9 +245,7 @@ function LegendPositionField({
       options={(position.options ?? []).map((option) => ({
         value: option.value,
         label: option.label,
-        icon: SELECTABLE_LEGEND_ICONS[
-          option.value as keyof typeof SELECTABLE_LEGEND_ICONS
-        ],
+        icon: ICON_SEG.legendPosition![option.value],
       }))}
       onChange={(next) =>
         onPatch(
@@ -264,38 +255,6 @@ function LegendPositionField({
         )
       }
     />
-  );
-}
-
-function LegendToggleAction({
-  elementId,
-  field,
-  onPatch,
-}: {
-  elementId: string;
-  field: HintedField;
-  onPatch: Patch;
-}) {
-  const { t } = useI18n();
-  const on = useFieldValue(
-    elementId,
-    "semantic",
-    "legendToggle",
-    field.baseValue,
-  );
-  const shown = useFieldValue(elementId, "semantic", "showLegend", true);
-  return (
-    <SwatchIconToggleButton
-      aria-label={t("chart.legendToggleAction")}
-      isSelected={Boolean(on)}
-      isDisabled={!shown}
-      onChange={(next) => onPatch({ legendToggle: next })}
-    >
-      <MousePointerClick
-        size={iconProps.size}
-        strokeWidth={iconProps.strokeWidth}
-      />
-    </SwatchIconToggleButton>
   );
 }
 
@@ -339,13 +298,16 @@ function SecondaryAxisAction({
       label,
       // 가운데 축은 반대쪽이 없다.
       isDisabled: at === "center",
-      icon: on[axis] ? Check : Blank,
     };
   });
   return (
     <PropertyRowMenu
       label={t("chart.axisAlso")}
       items={items}
+      selection={{
+        mode: "multiple",
+        ids: (["x", "y"] as const).filter((axis) => on[axis]),
+      }}
       onAction={(id) => {
         const next = { ...on, [id]: !on[id as "x" | "y"] };
         onPatch({
@@ -356,10 +318,6 @@ function SecondaryAxisAction({
     />
   );
 }
-
-const Blank = ({ size }: { size?: number }) => (
-  <span style={{ width: size, height: size, display: "inline-block" }} />
-);
 
 /** 직접 정한 최소 · 최대가 있을 때만 「자동으로」. */
 function ResetRangeAction({
@@ -463,14 +421,16 @@ function ChartRangeField({
   // 그린 입력은 문서의 모든 값에 달려 있다 (누적 방식 · 데이터 …) — step 마다 다시 읽는다.
   const workspace = useCatalogWorkspace();
   useCatalogRevision(workspace);
-  const props = workspace.root.domInputs.get(elementId)?.props as
-    Record<string, unknown> | undefined;
+  const input = chartHighlightInput(
+    workspace,
+    elementId,
+    NO_PROPS,
+    EMPTY_CHART_ROWS,
+  );
   const drawn = useChartRangeEnds(
     elementId,
-    props ?? null,
-    Array.isArray(props?.data)
-      ? (props.data as unknown as ChartRow[])
-      : NO_ROWS,
+    input.props === NO_PROPS ? null : input.props,
+    input.rows,
   )?.[end];
   const ignored = value !== undefined && drawn !== undefined && value !== drawn;
   return (
@@ -499,6 +459,7 @@ function FlagAction({
   label,
   icon: Icon,
   gate,
+  enabledBy,
   onPatch,
 }: {
   elementId: string;
@@ -507,6 +468,8 @@ function FlagAction({
   icon: LucideIcon;
   /** 이 값이 `none` 이면 그리지 않는다. */
   gate?: HintedField;
+  /** 이 값이 꺼져 있으면 누를 수 없다. */
+  enabledBy?: HintedField;
   onPatch: Patch;
 }) {
   const on = useFieldValue(elementId, "semantic", field.key, field.baseValue);
@@ -516,11 +479,18 @@ function FlagAction({
     gate?.key ?? field.key,
     gate?.baseValue ?? field.baseValue,
   );
+  const enabled = useFieldValue(
+    elementId,
+    "semantic",
+    enabledBy?.key ?? field.key,
+    enabledBy?.baseValue ?? true,
+  );
   if (gate && (gated === undefined || gated === "none")) return null;
   return (
     <SwatchIconToggleButton
       aria-label={label}
       isSelected={Boolean(on)}
+      isDisabled={enabledBy !== undefined && !enabled}
       onChange={(next) => onPatch({ [field.key]: next })}
     >
       <Icon size={iconProps.size} strokeWidth={iconProps.strokeWidth} />
@@ -530,6 +500,7 @@ function FlagAction({
 
 export interface ChartPanelControls {
   fields: HintedField[];
+  customEditors: Record<string, ReactNode>;
   rowActions: Record<string, ReactNode>;
 }
 
@@ -559,6 +530,7 @@ export function chartPanelControls({
   const byKey = new Map(fields.map((field) => [field.key, field]));
   const horizontal = byKey.get("orientation")?.currentValue === "horizontal";
   const rowActions: Record<string, ReactNode> = {};
+  const customEditors: Record<string, ReactNode> = {};
   const legendShown = byKey.get("showLegend");
   const legendToggle = byKey.get("legendToggle");
   const secondary = byKey.get("secondaryAxis");
@@ -574,10 +546,7 @@ export function chartPanelControls({
 
   const hinted = fields.map((field): HintedField => {
     const hint =
-      UNIT_HINTS[field.key] ??
-      SEG_HINTS[field.key] ??
-      CHIP_HINTS[field.key] ??
-      undefined;
+      UNIT_HINTS[field.key] ?? SEG_HINTS[field.key] ?? CHIP_HINTS[field.key];
     if (hint) {
       const next = {
         ...field,
@@ -591,8 +560,8 @@ export function chartPanelControls({
                 // 계약의 범위로 자른다 — 「Full」 단계는 그 칸의 최대값이 된다.
                 max: hint.max ?? field.max,
               }
-            : hint.type === "number" && hint.suffix === "chars"
-              ? { ...hint, suffix: term("chars") }
+            : hint.type === "number" && hint.suffix
+              ? { ...hint, suffix: term(hint.suffix) }
               : hint,
       };
       // Style 탭의 선 모양과 같은 순서 (실선 · 파선).
@@ -600,71 +569,56 @@ export function chartPanelControls({
         next.options = [...(field.options ?? [])].sort(
           (a, b) => Number(b.value === "solid") - Number(a.value === "solid"),
         );
-      // 조각 틈 반지름은 조각 간격이 있을 때만 뜻이 있다.
-      if (field.key === "padRadius" && field.visibleWhen)
-        next.visibleWhen = {
-          all: [field.visibleWhen, { key: "padAngle", truthy: true }],
-        };
       return next;
     }
     // 점 자리를 읽는 종류 (line · area · radial area) 는 「점 표시」 한 칸에서 — 없음 · 전체 · 처음 · 끝 · 처음과 끝.
     if (field.key === "showDots" && dots)
       return { ...field, editorHidden: true };
-    if (field.key === "dotPosition" && dots)
+    if (field.key === "dotPosition" && dots) {
+      customEditors[field.key] = (
+        <ChartDotsField
+          elementId={elementId}
+          shown={dots}
+          position={field}
+          term={term}
+          onPatch={onPatch}
+        />
+      );
       return {
         ...field,
         visibleWhen: dotsReading,
-        editorHint: {
-          type: "custom",
-          span: "wide",
-          render: () => (
-            <ChartDotsField
-              elementId={elementId}
-              shown={dots}
-              position={field}
-              term={term}
-              onPatch={onPatch}
-            />
-          ),
-        },
-      };
-    if (field.key === "valueMin" || field.key === "valueMax") {
-      const end: 0 | 1 = field.key === "valueMin" ? 0 : 1;
-      return {
-        ...field,
-        editorHint: {
-          type: "custom",
-          span: "half",
-          render: () => (
-            <ChartRangeField
-              elementId={elementId}
-              fieldKey={field.key as "valueMin" | "valueMax"}
-              label={term(field.label ?? "")}
-              baseValue={field.baseValue}
-              end={end}
-              onPatch={onPatch}
-            />
-          ),
-        },
+        editorHint: { type: "custom", span: "wide" },
       };
     }
-    if (field.key === "barRadius")
+    if (field.key === "valueMin" || field.key === "valueMax") {
+      const end: 0 | 1 = field.key === "valueMin" ? 0 : 1;
+      customEditors[field.key] = (
+        <ChartRangeField
+          elementId={elementId}
+          fieldKey={field.key as "valueMin" | "valueMax"}
+          label={term(field.label ?? "")}
+          baseValue={field.baseValue}
+          end={end}
+          onPatch={onPatch}
+        />
+      );
       return {
         ...field,
-        editorHint: {
-          type: "custom",
-          span: "wide",
-          render: () => (
-            <ChartBarRadiusField
-              elementId={elementId}
-              label={term(field.label ?? "")}
-              presets={RADIUS_STEPS}
-              onPatch={onPatch}
-              onPreview={onPreview}
-            />
-          ),
-        },
+        editorHint: { type: "custom", span: "half" },
       };
+    }
+    if (field.key === "barRadius") {
+      customEditors[field.key] = (
+        <ChartBarRadiusField
+          elementId={elementId}
+          label={term(field.label ?? "")}
+          presets={RADIUS_STEPS}
+          onPatch={onPatch}
+          onPreview={onPreview}
+        />
+      );
+      return { ...field, editorHint: { type: "custom", span: "wide" } };
+    }
     // 네 방향은 「막대 모서리」 아래에 함께 선다.
     if (/^barRadius(Top|Bottom)/.test(field.key))
       return { ...field, editorHidden: true };
@@ -677,7 +631,6 @@ export function chartPanelControls({
       const options = field.options ?? [];
       return {
         ...field,
-        editorKey: horizontal ? "horizontal" : "vertical",
         options: horizontal
           ? HORIZONTAL_ORDER.flatMap((value) =>
               options
@@ -707,31 +660,29 @@ export function chartPanelControls({
         ),
       };
     }
-    if (field.key === "legendPosition" && legendShown)
+    if (field.key === "legendPosition" && legendShown) {
+      customEditors[field.key] = (
+        <LegendPositionField
+          elementId={elementId}
+          shown={legendShown}
+          position={{
+            ...field,
+            label: term(field.label),
+            options: field.options?.map((option) => ({
+              ...option,
+              label: term(option.label),
+            })),
+          }}
+          onPatch={onPatch}
+        />
+      );
       return {
         ...field,
         // 꺼진 범례도 위치 칸에서 켠다.
         visibleWhen: legendShown.visibleWhen,
-        editorHint: {
-          type: "custom",
-          span: "wide",
-          render: () => (
-            <LegendPositionField
-              elementId={elementId}
-              shown={legendShown}
-              position={{
-                ...field,
-                label: term(field.label),
-                options: field.options?.map((option) => ({
-                  ...option,
-                  label: term(option.label),
-                })),
-              }}
-              onPatch={onPatch}
-            />
-          ),
-        },
+        editorHint: { type: "custom", span: "wide" },
       };
+    }
     if (
       (field.key === "disallowEmptySelection" && byKey.has("selectionMode")) ||
       (field.key === "showTotal" && byKey.has("centerLabel")) ||
@@ -757,14 +708,6 @@ export function chartPanelControls({
             ? "Color Split Value"
             : (field.label ?? ""),
       ).replace(/\s*\((%|deg)\)$/, ""),
-      ...(field.kind === "number"
-        ? {
-            preview: (value) =>
-              onPreview(
-                value === undefined ? undefined : { [field.key]: value },
-              ),
-          }
-        : undefined),
       ...(chip
         ? { editorHint: { ...chip, label: term(chip.label) } }
         : undefined),
@@ -789,9 +732,12 @@ export function chartPanelControls({
     );
   if (legendToggle && byKey.has("legendPosition"))
     rowActions.legendPosition = (
-      <LegendToggleAction
+      <FlagAction
         elementId={elementId}
         field={legendToggle}
+        enabledBy={legendShown}
+        label={t("chart.legendToggleAction")}
+        icon={MousePointerClick}
         onPatch={onPatch}
       />
     );
@@ -833,5 +779,5 @@ export function chartPanelControls({
         onPatch={onPatch}
       />
     );
-  return { fields: mapped, rowActions };
+  return { fields: mapped, customEditors, rowActions };
 }

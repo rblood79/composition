@@ -1,15 +1,11 @@
-/* 칸 끝 단위 — 슬라이더의 `.slider-unit` 과 같은 어법. */
+/* 칸 끝 단위의 자리 — 글자는 `.property-field__suffix` (form-controls.css). */
 .properties-aria .property-number-suffix {
-  flex: none;
   align-self: center;
   padding-right: var(--spacing-sm);
-  color: var(--fg-muted);
-  font-size: var(--text-2xs);
 }
 
-.property-number-description {
-  display: block;
+/* 반폭 칸의 상태 문구 — 색 · 숫자 폭은 `.property-field__status`, 글자는 한 단 작게. */
+.properties-aria .property-number-status {
   margin-top: var(--spacing-2xs);
   font-size: var(--text-2xs);
-  color: var(--notice);
 }

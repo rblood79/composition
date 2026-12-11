@@ -20,9 +20,17 @@ import { PropertyRowMenu } from "../../components/property/PropertyRowMenu";
 import { PropertySelect } from "../../components/property/PropertySelect";
 import { useI18n } from "@/i18n";
 
-/** 저장 배열을 읽는다 — 종류가 없는 칸은 버린다 (scene 과 같은 판정 `isChartAnnotation`, 상한은 추가 버튼이). */
+/** 저장 배열을 읽는다 — 종류가 없는 칸은 버린다 (scene 과 같은 판정 `isChartAnnotation`, 상한은 「+」 메뉴가). */
 function readAnnotations(raw: unknown): ChartAnnotation[] {
   return Array.isArray(raw) ? raw.filter(isChartAnnotation) : [];
+}
+
+/** 주석을 하나 더한 목록 — 구획 머리줄의 「+」 가 쓴다. 상한이면 null. */
+export function appendedAnnotations(raw: unknown): ChartAnnotation[] | null {
+  const list = readAnnotations(raw);
+  return list.length >= CHART_ANNOTATIONS_MAX
+    ? null
+    : [...list, { type: "event" }];
 }
 
 const toNumber = (v: unknown): number | undefined =>
@@ -30,7 +38,7 @@ const toNumber = (v: unknown): number | undefined =>
 
 /**
  * ADR-306 Phase 6 — 주석 (`annotations[]`) 편집. 자리는 Content 의 기준선 편집 아래. 행 하나 = 주석 하나
- * (종류 · 종류가 읽는 칸 · 이름), 삭제는 행 메뉴, 추가는 아래 버튼 (≤ `CHART_ANNOTATIONS_MAX`). 편집은 배열
+ * (종류 · 종류가 읽는 칸 · 이름), 삭제는 행 메뉴, 추가는 구획 머리줄의 「+」 (≤ `CHART_ANNOTATIONS_MAX`). 편집은 배열
  * 전체 교체 한 번 — 빈 배열은 키를 지운다 (기준선 편집과 같은 규약). 주석을 읽는 종류에서만 보인다.
  *
  * 칸: band — X · X 끝 (범주 · 날짜 구간) 또는 값 · 값 끝 (값 구간), event — X, forecast — X (시작),

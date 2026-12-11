@@ -3,7 +3,7 @@ import {
   CHART_HIGHLIGHT_DEFAULT_KEY as DEFAULT,
   nextChartHighlight,
 } from "../ChartHighlightField";
-import { chartHighlightInput } from "../useChartPropertyExtras";
+import { chartHighlightInput } from "../chartDrawnInput";
 
 describe("nextChartHighlight — 고른 key → 저장 값", () => {
   it("기본을 고르면 비운다", () => {

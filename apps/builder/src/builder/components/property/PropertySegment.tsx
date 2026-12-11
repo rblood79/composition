@@ -46,7 +46,7 @@ interface PropertySegmentProps {
   disabledValues?: readonly string[];
   disabledHint?: string;
   className?: string;
-  /** 있으면 고른 단추를 다시 눌러 끌 수 있고 이 값을 쓴다. */
+  /** 있으면 고른 단추를 다시 눌러 끌 수 있고 이 값을 쓴다 (이 값의 선택지는 단추로 내지 않는다). */
   offValue?: string;
   /** 필드 상태 문구 (`slot="description"`) — 값에 반응하는 요약 · 오류 (panel-structure §1). */
   afterControl?: ReactNode;
@@ -56,7 +56,7 @@ export const PropertySegment = memo(function PropertySegment({
   label,
   value,
   onChange,
-  options,
+  options: allOptions,
   swatchOnly = false,
   outOfRangeHint,
   disabledValues,
@@ -69,6 +69,10 @@ export const PropertySegment = memo(function PropertySegment({
   const localize = (text: string) =>
     i18n ? translateKey(i18n.t, semanticLabelKeys[text] ?? text, text) : text;
   const displayLabel = localize(label);
+  const options =
+    offValue === undefined
+      ? allOptions
+      : allOptions.filter((o) => o.value !== offValue);
   const iconMode = options.some((o) => o.icon != null);
   const inRange = options.some((o) => o.value === value);
 

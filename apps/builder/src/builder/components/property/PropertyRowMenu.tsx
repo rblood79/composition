@@ -39,6 +39,11 @@ interface PropertyRowMenuProps {
    * (`ActionIconButton`) 으로. raised `SwatchIconButton` 은 본문 필드 열용 (2026-09-15 판정).
    */
   quiet?: boolean;
+  /**
+   * 고른 상태가 있는 메뉴 — 항목은 `menuitemradio` (single) · `menuitemcheckbox` (multiple) 이고 고른 항목에
+   * ✓ (빌더 메뉴의 선택 표시 열). 값은 `onAction` 이 쓴다 (누르면 닫힌다).
+   */
+  selection?: { mode: "single" | "multiple"; ids: readonly string[] };
 }
 
 export const PropertyRowMenu = memo(function PropertyRowMenu({
@@ -48,6 +53,7 @@ export const PropertyRowMenu = memo(function PropertyRowMenu({
   icon: Icon = EllipsisVertical,
   isDisabled,
   quiet,
+  selection,
 }: PropertyRowMenuProps) {
   const Trigger = quiet ? ActionIconButton : SwatchIconButton;
   const disabledKeys = items.filter((i) => i.isDisabled).map((i) => i.id);
@@ -64,6 +70,8 @@ export const PropertyRowMenu = memo(function PropertyRowMenu({
           className="react-aria-Menu property-row-menu"
           aria-label={label}
           disabledKeys={disabledKeys}
+          selectionMode={selection?.mode}
+          selectedKeys={selection?.ids}
           onAction={(key: Key) => onAction(String(key))}
         >
           {items.map((item) => (
@@ -72,6 +80,7 @@ export const PropertyRowMenu = memo(function PropertyRowMenu({
               id={item.id}
               className="react-aria-MenuItem"
               textValue={item.label}
+              shouldCloseOnSelect={selection ? true : undefined}
             >
               {item.icon && (
                 <item.icon

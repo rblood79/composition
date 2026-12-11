@@ -853,3 +853,11 @@ export function translateKey(
   const translated = t(key, params);
   return translated === key ? fallback : translated;
 }
+
+/** 차트의 칸 · 선택지 이름 (`chartTerms`) — 번역이 없으면 원문. */
+export function chartTerm(
+  t: Parameters<typeof translateKey>[0],
+  text: string,
+): string {
+  return translateKey(t, `chartTerms.${text}`, text);
+}

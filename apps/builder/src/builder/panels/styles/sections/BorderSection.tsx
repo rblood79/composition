@@ -23,7 +23,7 @@
  * 접힌 섹션의 훅 실행을 방지하기 위해 내용 컴포넌트 분리.
  */
 
-import { memo, useState, type ComponentType } from "react";
+import { memo, useState } from "react";
 import { Scan, SquareRoundCorner } from "lucide-react";
 import {
   Ellipsis,
@@ -46,11 +46,7 @@ import {
   BORDER_RADIUS_PRESET_OPTIONS,
   BORDER_WIDTH_PRESET_OPTIONS,
 } from "../../../components/property/propertyUnitPresets";
-import {
-  CornerRadius,
-  LineDashed,
-  type CornerRadiusCorner,
-} from "../../../components/icons";
+import { LineDashed, type CornerRadiusCorner } from "../../../components/icons";
 import { iconProps } from "../../../../utils/ui/uiConstants";
 import { SwatchIconToggleButton } from "../../../components/ui";
 import { BORDER_PROPS } from "./styleSectionProps";
@@ -60,6 +56,10 @@ import { useAppearanceValues } from "../hooks/useAppearanceValues";
 import { useResetStyles, useHasDirtyStyles } from "../hooks/useResetStyles";
 import { useSemanticLabel } from "../../../../i18n";
 import { useStylesHost, useStylesSelectedId } from "../stylesHost";
+import {
+  CORNER_ICONS,
+  CORNER_LABELS,
+} from "../../../components/property/cornerRadiusFields";
 
 const INPUT_MAX = 9999;
 
@@ -90,39 +90,28 @@ const SIDE_OPTIONS = [
 /** `[top, right, bottom, left]` 인덱스 */
 const SIDE_INDEX = { top: 0, right: 1, bottom: 2, left: 3 } as const;
 
-// 코너 글리프가 라벨 (panel-ui 02 — 대조 B5; 종전 「TL」 글자 suffix). 접근 이름은 label 그대로.
-const CORNER_ICONS: Record<
-  CornerRadiusCorner,
-  ComponentType<{ color?: string; size?: number; strokeWidth?: number }>
-> = {
-  tl: (p) => <CornerRadius corner="tl" {...p} />,
-  tr: (p) => <CornerRadius corner="tr" {...p} />,
-  bl: (p) => <CornerRadius corner="bl" {...p} />,
-  br: (p) => <CornerRadius corner="br" {...p} />,
-};
-
 const CORNER_FIELDS = [
   {
     prop: "borderTopLeftRadius",
-    label: "Top left radius",
+    label: CORNER_LABELS.tl,
     corner: "tl" as CornerRadiusCorner,
     index: 0,
   },
   {
     prop: "borderTopRightRadius",
-    label: "Top right radius",
+    label: CORNER_LABELS.tr,
     corner: "tr" as CornerRadiusCorner,
     index: 1,
   },
   {
     prop: "borderBottomLeftRadius",
-    label: "Bottom left radius",
+    label: CORNER_LABELS.bl,
     corner: "bl" as CornerRadiusCorner,
     index: 3,
   },
   {
     prop: "borderBottomRightRadius",
-    label: "Bottom right radius",
+    label: CORNER_LABELS.br,
     corner: "br" as CornerRadiusCorner,
     index: 2,
   },

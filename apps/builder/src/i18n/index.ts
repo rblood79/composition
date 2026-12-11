@@ -12,7 +12,7 @@ export {
   useSemanticLabel,
   localizeSemanticLabel,
 } from "./useI18n";
-export { semanticLabelKeys, translateKey } from "./labels";
+export { chartTerm, semanticLabelKeys, translateKey } from "./labels";
 // One chunk per locale — the eager two-locale tables (`./translations`) are for tests only.
 export {
   SUPPORTED_LOCALES,

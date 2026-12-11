@@ -18,7 +18,7 @@ export interface PropertyUnitStep {
 
 export function propertyUnitSteps(
   presets: readonly PropertyUnitPreset[] | undefined,
-  /** 수 프리셋 (`8px`) 도 단계로 — 스냅 드래그에서만 (토큰이 없는 칸 — Chart). */
+  /** 수 프리셋 (`8px` — Chart · 제목 글자 크기) 도 단계로. 스냅 드래그에서만 켠다. */
   literals = false,
 ): readonly PropertyUnitStep[] {
   const steps: PropertyUnitStep[] = [];

@@ -897,6 +897,23 @@ export function validateChartRoles(
   return out;
 }
 
+/** 행 → 열 표. 종류마다 판정하는 목록이 같은 행을 다시 훑지 않는다. */
+const COLUMNS_BY_ROWS = new WeakMap<
+  readonly ChartRow[],
+  ReadonlyMap<string, ReturnType<typeof chartColumnsOfRows>[number]>
+>();
+
+function columnsByKey(rows: readonly ChartRow[]) {
+  let columns = COLUMNS_BY_ROWS.get(rows);
+  if (!columns) {
+    columns = new Map(
+      chartColumnsOfRows(rows).map((column) => [column.key, column]),
+    );
+    COLUMNS_BY_ROWS.set(rows, columns);
+  }
+  return columns;
+}
+
 /**
  * 지금 지정 · 데이터 그대로 `type` 으로 바꿔도 그려지는가 — 패널의 차트 종류 목록이 이 판정으로 두 묶음을
  * 만든다. 그 종류의 필수 역할이 (지정 값 또는 기본 열 이름으로) 데이터의 맞는 형 열을 읽어야 한다. 표본을 읽는
@@ -914,9 +931,7 @@ export function chartTypeFitsData(
     return false;
   const resolved = resolveChartRoleDefaults(next, rows);
   if (validateChartRoles(resolved, rows).length > 0) return false;
-  const columns = new Map(
-    chartColumnsOfRows(rows).map((column) => [column.key, column]),
-  );
+  const columns = columnsByKey(rows);
   const record = resolved as unknown as Record<string, unknown>;
   return form.roles.every((roleUse) => {
     if (!roleUse.required) return true;

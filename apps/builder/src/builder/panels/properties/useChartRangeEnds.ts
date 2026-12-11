@@ -4,15 +4,9 @@
  * 한 곳 (`chartValueTicks`) 에만 있다.
  */
 import { useDeferredValue, useMemo } from "react";
-import {
-  CHART_DEFAULT_PROPS,
-  resolveChartMetrics,
-  resolveChartModel,
-  type ChartProps,
-  type ChartRow,
-} from "@composition/rendering";
-import { resolveComponentRule } from "@composition/shared";
+import { CHART_DEFAULT_PROPS, type ChartRow } from "@composition/rendering";
 import { useLayoutValue } from "../styles/hooks/useLayoutValue";
+import { chartModelKey, drawnChartModel } from "./drawnChartModel";
 
 const RANGE_TYPES: ReadonlySet<string> = new Set(["line", "area", "bar"]);
 
@@ -23,28 +17,13 @@ export function useChartRangeEnds(
 ): readonly [number, number] | null {
   const width = useDeferredValue(useLayoutValue(elementId, "width"));
   const height = useDeferredValue(useLayoutValue(elementId, "height"));
-  const propsKey = props
-    ? JSON.stringify(
-        Object.fromEntries(
-          Object.entries(props).filter(
-            ([key, value]) =>
-              key !== "dataBinding" && key !== "data" && value !== undefined,
-          ),
-        ),
-      )
-    : null;
+  const propsKey = props ? chartModelKey(props) : null;
   return useMemo(() => {
     if (!propsKey || !width || !height || rows.length === 0) return null;
-    const effective: ChartProps = {
-      ...CHART_DEFAULT_PROPS,
-      ...(JSON.parse(propsKey) as Partial<ChartProps>),
-    };
-    if (!RANGE_TYPES.has(effective.chartType)) return null;
-    const model = resolveChartModel(rows, effective, {
-      size: { width, height },
-      metrics: resolveChartMetrics(resolveComponentRule("Chart")?.chart),
-      windowStart: 0,
-    });
+    const type = (JSON.parse(propsKey) as { chartType?: string }).chartType;
+    // (값 축이 있는 종류만 — 그 밖은 모델을 풀지 않는다.)
+    if (!RANGE_TYPES.has(type ?? CHART_DEFAULT_PROPS.chartType)) return null;
+    const model = drawnChartModel(rows, propsKey, width, height);
     return model.presentation.ok ? model.ticks.domain : null;
   }, [propsKey, rows, width, height]);
 }

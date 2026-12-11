@@ -21,7 +21,6 @@ const catalog: TranslationKeys = {
   /** 차트 속성 패널의 칸 · 선택지 이름 (key = 계약의 영어 라벨). */
   chartTerms: {
     "Show Dots": "점 표시",
-    "Show dots": "점 표시",
     Curve: "곡선",
     Gauge: "게이지",
     Bullet: "불릿",

@@ -27,3 +27,9 @@
 .react-aria-Menu.property-row-menu .react-aria-MenuItem[data-disabled] {
   color: var(--fg-disabled);
 }
+
+/* 이 메뉴는 하나만 고를 때도 ✓ (빌더 메뉴 기본은 ●). */
+.property-row-menu
+  .react-aria-MenuItem[data-selection-mode="single"][data-selected]::before {
+  content: "✓" / "";
+}

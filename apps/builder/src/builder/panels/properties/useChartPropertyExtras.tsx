@@ -18,8 +18,6 @@ import {
   type ChartProps,
   type ChartRow,
   type ChartType,
-  CHART_REFERENCE_LINES_MAX,
-  CHART_ANNOTATIONS_MAX,
 } from "@composition/rendering";
 import { CHART_LAYERS_MAX } from "@composition/rendering/chart/layers";
 import {
@@ -31,7 +29,7 @@ import {
   useRef,
   type ReactNode,
 } from "react";
-import { translateKey, useI18n } from "../../../i18n";
+import { chartTerm, useI18n } from "../../../i18n";
 import { useCollections } from "../../stores/data";
 import type { DataTable } from "../../../types/builder/data.types";
 import type { DataBindingValue } from "../../../../../../packages/shared/src/types/collection.types";
@@ -41,6 +39,7 @@ import {
 } from "../../catalogRuntime/dataBinding";
 import { ChartAuthoringControls } from "./ChartAuthoringControls";
 import { chartPanelControls } from "./chartFieldEditors";
+import { chartHighlightInput } from "./chartDrawnInput";
 import { ChartBarCornerFields } from "./ChartBarCorners";
 import { useOwnedState } from "./useOwnedState";
 import { ChartAddMenu, type ChartAddItem } from "./ChartAddMenu";
@@ -66,8 +65,14 @@ import {
   chartPresentationPatch,
   moveItem,
 } from "./chartPresentationPatch";
-import { ChartReferenceLineControls } from "./ChartReferenceLineControls";
-import { ChartAnnotationControls } from "./ChartAnnotationControls";
+import {
+  appendedReferenceLines,
+  ChartReferenceLineControls,
+} from "./ChartReferenceLineControls";
+import {
+  appendedAnnotations,
+  ChartAnnotationControls,
+} from "./ChartAnnotationControls";
 import {
   ChartSeriesControls,
   chartSeriesConfigApplies,
@@ -123,10 +128,10 @@ const ChartLayerControls = lazy(() => import("./ChartLayerControls"));
 const CHART_HIGHLIGHT_TYPES: ReadonlySet<string> = new Set(
   chartTypesReading("highlight"),
 );
-// 강조 칸 — 첫 화면 밖 chunk (Builder initial 상한, ADR-201). 항목 계산도 그 chunk 가 부른다.
 const CHART_ANNOTATION_TYPES_READING: ReadonlySet<string> = new Set(
   chartTypesReading("annotations"),
 );
+// 강조 칸 — 첫 화면 밖 chunk (Builder initial 상한, ADR-201). 항목 계산도 그 chunk 가 부른다.
 const ChartHighlightField = lazy(() => import("./ChartHighlightField"));
 const EMPTY_FIELDS: ResolvedField[] = [];
 const EMPTY_ROWS: readonly ChartRow[] = [];
@@ -144,34 +149,6 @@ const chartBoundRows = (
   ) as ChartRow[];
 };
 
-/**
- * 강조 항목을 재는 입력 — Canvas 가 그리는 record 의 props · 행 (`data` — 연결된 Chart 는 보기의 조건 · 정렬 ·
- * 묶기를 지난 행, resolver `rowing.records`). 패널의 계약 값은 그와 다를 수 있다: 원본 collection 행 (보기
- * 전), 컴포넌트 instance 안 Chart 의 template 값 (Codex 판독 2026-12-03 두 건). record 가 없을 때만 계약 값.
- */
-export function chartHighlightInput(
-  workspace:
-    | {
-        root: {
-          domInputs: {
-            get(id: string): { props?: Record<string, unknown> } | undefined;
-          };
-        };
-      }
-    | null
-    | undefined,
-  elementId: string,
-  fallbackProps: Record<string, unknown>,
-  fallbackRows: readonly ChartRow[],
-): { props: Record<string, unknown>; rows: readonly ChartRow[] } {
-  const props = workspace?.root.domInputs.get(elementId)?.props;
-  if (!props) return { props: fallbackProps, rows: fallbackRows };
-  return {
-    props,
-    rows: Array.isArray(props.data) ? (props.data as ChartRow[]) : EMPTY_ROWS,
-  };
-}
-
 export interface ChartPropertyExtras {
   /** The fields to render (a Chart's options filled from its data). */
   fields: PanelField[];
@@ -183,6 +160,10 @@ export interface ChartPropertyExtras {
   sectionSet?: readonly PanelSectionSet[];
   /** Controls between a section's rows. */
   sectionInserts?: readonly SectionInsert[];
+  /** Controls of fields a Chart draws itself (`editorHint: custom`), by field key. */
+  customEditors?: Readonly<Record<string, ReactNode>>;
+  /** A drag's picture on a Chart field (`undefined` = restore). */
+  onPreview?: (key: string, value: number | undefined) => void;
   /** A section header's actions · badge, by section key. */
   sectionHeaders?: SectionHeaders;
   /** A row's action cell, by one of its field keys. */
@@ -326,6 +307,11 @@ export function useChartPropertyExtras({
     },
     [workspace, elementId],
   );
+  const previewChartField = useCallback(
+    (key: string, value: number | undefined) =>
+      previewChartProp(value === undefined ? undefined : { [key]: value }),
+    [previewChartProp],
+  );
   const [cornersOpen, setCornersOpen] = useOwnedState(elementId, false);
   const controls = useMemo(
     () =>
@@ -337,7 +323,7 @@ export function useChartPropertyExtras({
             fields: panelFields,
             elementId,
             onPatch: handleChartPatch,
-            term: (text) => translateKey(t, `chartTerms.${text}`, text),
+            term: (text) => chartTerm(t, text),
             t,
           })
         : null,
@@ -394,6 +380,11 @@ export function useChartPropertyExtras({
     ? chartHighlightInput(workspace, elementId, chartValues, chartRows)
     : { props: chartValues, rows: EMPTY_ROWS };
   const drawnRows = drawnInput.rows;
+  // (종류 목록은 memo 컴포넌트 — 입력이 같으면 같은 객체를 넘긴다.)
+  const typeData = useMemo(
+    () => ({ props: drawnInput.props, rows: drawnRows }),
+    [drawnInput.props, drawnRows],
+  );
   const categoryItems = useMemo(
     () =>
       isChart
@@ -548,22 +539,17 @@ export function useChartPropertyExtras({
     ) : undefined;
   // 머리줄의 「+」 · 개수 — 이 차트가 받는 것만.
   const count = (value: unknown) => (Array.isArray(value) ? value.length : 0);
-  const listOf = <T,>(value: unknown) =>
-    (Array.isArray(value) ? value : []) as T[];
+  const nextLines = appendedReferenceLines(chartValues.referenceLines);
+  const nextAnnotations = appendedAnnotations(chartValues.annotations);
   const addItems: ChartAddItem[] = [
     ...(referenceControl
       ? [
           {
             id: "reference" as const,
-            full:
-              count(chartValues.referenceLines) >= CHART_REFERENCE_LINES_MAX,
-            add: () =>
-              handleChartPatch({
-                referenceLines: [
-                  ...listOf(chartValues.referenceLines),
-                  { value: 0 },
-                ],
-              }),
+            full: nextLines === null,
+            add: () => {
+              if (nextLines) handleChartPatch({ referenceLines: nextLines });
+            },
           },
         ]
       : []),
@@ -571,14 +557,11 @@ export function useChartPropertyExtras({
       ? [
           {
             id: "annotation" as const,
-            full: count(chartValues.annotations) >= CHART_ANNOTATIONS_MAX,
-            add: () =>
-              handleChartPatch({
-                annotations: [
-                  ...listOf(chartValues.annotations),
-                  { type: "event" },
-                ],
-              }),
+            full: nextAnnotations === null,
+            add: () => {
+              if (nextAnnotations)
+                handleChartPatch({ annotations: nextAnnotations });
+            },
           },
         ]
       : []),
@@ -655,9 +638,9 @@ export function useChartPropertyExtras({
           },
         ]
       : []),
-    // 계열 색은 색 칸들 다음, 효과 칩 앞 (ADR-312 Phase 4 — family 도 같은 자리). 없는 key = 행 끝.
+    // 계열 색은 색 칸들 다음, 효과 칩 앞 (ADR-312 Phase 4 — family 도 같은 자리).
     ...(seriesControls
-      ? [{ section: "chartColor", beforeKey: "", node: seriesControls }]
+      ? [{ section: "chartColor", atEnd: true as const, node: seriesControls }]
       : []),
     {
       section: "chartLabels",
@@ -691,6 +674,8 @@ export function useChartPropertyExtras({
   return {
     fields: controls!.fields,
     rowActions: controls!.rowActions,
+    customEditors: controls!.customEditors,
+    onPreview: previewChartField,
     contentExtras,
     sectionSet: CHART_PANEL_SECTION_SET,
     sectionHeaders:
@@ -707,7 +692,7 @@ export function useChartPropertyExtras({
       chartType: (
         <ChartAuthoringControls
           fields={panelFields}
-          data={drawnInput}
+          data={typeData}
           onPatch={onPatch}
         />
       ),

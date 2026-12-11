@@ -13,6 +13,7 @@ import type { ResolvedField } from "@composition/shared";
 import { PropertyNumberInput } from "../../components/property/PropertyNumberInput";
 import { PropertySelect } from "../../components/property/PropertySelect";
 import { useI18n } from "@/i18n";
+import { useChartMore } from "./useChartMore";
 
 const LOCALES: readonly ChartValueLocale[] = ["en-US", "ko-KR"];
 
@@ -49,13 +50,10 @@ export const ChartNumberFormatControls = memo(
       props.valueFormat === "percent"
         ? props.valueFormat
         : "auto";
-    const [more, setMore] = useOwnedState(elementId, false);
-    // (현재 값은 기본값을 포함한다 — 바꾼 값만 펼침을 고정한다.)
-    const moreSet = fields.some(
-      (field) =>
-        field.isOverridden &&
-        (field.key === "valueLocale" || field.key === "valueFractionDigits"),
-    );
+    const more = useChartMore(elementId, fields, [
+      "valueLocale",
+      "valueFractionDigits",
+    ]);
     const [pending, setPending] = useOwnedState<"currency" | "percent" | null>(
       elementId,
       null,
@@ -134,9 +132,9 @@ export const ChartNumberFormatControls = memo(
           {format !== "auto" && pending === null ? (
             <ChartExpandAction
               label={t("chart.numberFormatMore")}
-              open={more}
-              forced={moreSet}
-              onChange={setMore}
+              open={more.open}
+              forced={more.forced}
+              onChange={more.setOpen}
             />
           ) : null}
         </div>
@@ -249,7 +247,7 @@ export const ChartNumberFormatControls = memo(
                 />
               </div>
             )}
-            {more || moreSet ? (
+            {more.shown ? (
               <>
                 <div className="fieldset-row" data-wide="true">
                   <PropertySelect

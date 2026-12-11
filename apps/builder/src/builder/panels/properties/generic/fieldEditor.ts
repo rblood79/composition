@@ -16,16 +16,10 @@
  */
 import type { ResolvedField } from "@composition/shared";
 import type { LucideIcon } from "lucide-react";
-import type { ReactNode } from "react";
 import type { PropertyUnitPreset } from "../../../components/property/propertyUnitPresets";
 
-/** 칸의 컨트롤을 패널이 정하는 경우 (Chart) — `editorKey` 가 바뀌면 배치를 다시 잡는다. */
-export type HintedField = ResolvedField & {
-  editorHint?: FieldEditor;
-  editorKey?: string;
-  /** 슬라이더를 끄는 동안 그림에만 보인다 (`undefined` = 되돌림) — 문서 · History 는 놓을 때 한 번. */
-  preview?: (value: number | undefined) => void;
-};
+/** 칸의 컨트롤을 패널이 정하는 경우 (Chart) — 힌트는 데이터만 (배치 서명에 들어간다). */
+export type HintedField = ResolvedField & { editorHint?: FieldEditor };
 import {
   AlignCenter,
   AlignLeft,
@@ -47,7 +41,10 @@ import {
   Rows3,
   StepForward,
   LayoutDashboard,
+  Minus,
+  Ellipsis,
 } from "lucide-react";
+import { LineDashed } from "../../../components/icons";
 
 /** 칩 그룹 이름 — 섹션 안에서 같은 이름끼리 한 ToggleButtonGroup. */
 export type ChipGroup = "Options" | "Show" | "Fill";
@@ -86,11 +83,9 @@ export type FieldEditor =
       span: "half" | "wide";
       suffix?: string;
       placeholder?: string;
-      min?: number;
-      max?: number;
     }
-  /** 한 prop 으로 쓸 수 없는 칸 (범례 위치 = 켬 + 위치). */
-  | { type: "custom"; span: "half" | "wide"; render: () => ReactNode }
+  /** 한 prop 으로 쓸 수 없는 칸 (범례 위치 = 켬 + 위치) — 컨트롤은 렌더러의 `customEditors`. */
+  | { type: "custom"; span: "half" | "wide" }
   | { type: "swatch-seg" }
   | { type: "placement" }
   | { type: "slider"; min: number; max: number; step: number; unit?: string }
@@ -117,28 +112,36 @@ export type FieldEditor =
 export const SIZE_MAX_STEPS = 5;
 
 /** 아이콘 seg — 키별 옵션값 → 글리프. 여기 없는 enum 은 글자 seg 또는 셀렉트. */
-const ICON_SEG: Readonly<Record<string, Readonly<Record<string, LucideIcon>>>> =
-  {
-    orientation: { horizontal: MoveHorizontal, vertical: MoveVertical },
-    // (S2 `labelAlign` is start · end — `center` removed 2026-10-14.)
-    labelAlign: { start: AlignLeft, end: AlignRight },
-    align: { start: AlignLeft, center: AlignCenter, end: AlignRight },
-    // labelPosition (Top · Side) 은 글자 seg — 아이콘은 가독성이 떨어진다 (2026-09-16 사용자 판정)
-    legendPosition: {
-      top: PanelTop,
-      bottom: PanelBottom,
-      left: PanelLeft,
-      right: PanelRight,
-    },
-    stackType: {
-      dodged: ChartColumnBig,
-      stacked: ChartColumnStacked,
-      expand: Percent,
-    },
-    curve: { linear: ChartLine, monotone: ChartSpline, step: StepForward },
-    gridType: { polygon: Pentagon, circle: Circle },
-    layout: { grid: LayoutGrid, waterfall: LayoutDashboard, stack: Rows3 },
-  };
+/** Style 탭의 선 모양과 같은 아이콘 (실선 · 파선 · 점선). */
+export const LINE_STYLE_ICONS: Readonly<Record<string, LucideIcon>> = {
+  solid: Minus,
+  dashed: LineDashed as unknown as LucideIcon,
+  dotted: Ellipsis,
+};
+
+export const ICON_SEG: Readonly<
+  Record<string, Readonly<Record<string, LucideIcon>>>
+> = {
+  orientation: { horizontal: MoveHorizontal, vertical: MoveVertical },
+  // (S2 `labelAlign` is start · end — `center` removed 2026-10-14.)
+  labelAlign: { start: AlignLeft, end: AlignRight },
+  align: { start: AlignLeft, center: AlignCenter, end: AlignRight },
+  // labelPosition (Top · Side) 은 글자 seg — 아이콘은 가독성이 떨어진다 (2026-09-16 사용자 판정)
+  legendPosition: {
+    top: PanelTop,
+    bottom: PanelBottom,
+    left: PanelLeft,
+    right: PanelRight,
+  },
+  stackType: {
+    dodged: ChartColumnBig,
+    stacked: ChartColumnStacked,
+    expand: Percent,
+  },
+  curve: { linear: ChartLine, monotone: ChartSpline, step: StepForward },
+  gridType: { polygon: Pentagon, circle: Circle },
+  layout: { grid: LayoutGrid, waterfall: LayoutDashboard, stack: Rows3 },
+};
 
 /**
  * 의미색 variant — 값 → 색 토큰 (패널 점 · 셀렉트 항목 점). 값이 곧 색인 variant 만 (Meter ·

@@ -532,6 +532,34 @@
       }
     }
 
+    /* ADR-219 — 코너 2×2 (Radius 아래 · Chart 막대 모서리): 반폭 2 × 두 행, 아이콘 열은 빈 칸 */
+    .style-border-corners {
+      display: grid;
+      grid-template-columns: var(--inspector-row-columns);
+      grid-template-rows: auto auto;
+      gap: var(--spacing-sm);
+      grid-template-areas:
+        "tl tr ."
+        "bl br .";
+
+      > * {
+        min-width: 0;
+      }
+
+      .border-corner-tl {
+        grid-area: tl;
+      }
+      .border-corner-tr {
+        grid-area: tr;
+      }
+      .border-corner-bl {
+        grid-area: bl;
+      }
+      .border-corner-br {
+        grid-area: br;
+      }
+    }
+
     &[data-section-id="border"] .section-content {
       display: grid;
       gap: var(--spacing-sm);
@@ -599,34 +627,6 @@
           letter-spacing: 0.04em;
           text-transform: uppercase;
           color: var(--notice);
-        }
-      }
-
-      /* ADR-219 — 코너 2×2 (Radius 아래): 반폭 2 × 두 행, 아이콘 열은 빈 칸 */
-      .style-border-corners {
-        display: grid;
-        grid-template-columns: var(--inspector-row-columns);
-        grid-template-rows: auto auto;
-        gap: var(--spacing-sm);
-        grid-template-areas:
-          "tl tr ."
-          "bl br .";
-
-        > * {
-          min-width: 0;
-        }
-
-        .border-corner-tl {
-          grid-area: tl;
-        }
-        .border-corner-tr {
-          grid-area: tr;
-        }
-        .border-corner-bl {
-          grid-area: bl;
-        }
-        .border-corner-br {
-          grid-area: br;
         }
       }
 

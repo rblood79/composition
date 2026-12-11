@@ -1,29 +1,26 @@
 import "./ChartAuthoringControls.css";
 import { memo, useDeferredValue, useMemo } from "react";
-import {
-  CHART_DEFAULT_PROPS,
-  CHART_TYPES,
-  resolveChartMetrics,
-  resolveChartModel,
-  supportsBudgetMode,
-} from "@composition/rendering";
+import { CHART_TYPES, supportsBudgetMode } from "@composition/rendering";
 import type {
   ChartBudgetAggregate,
   ChartBudgetAxis,
   ChartBudgetOverflow,
-  ChartProps,
   ChartRow,
   ChartType,
 } from "@composition/rendering";
-import { resolveComponentRule } from "@composition/shared";
 import type { ResolvedField } from "@composition/shared";
 import { PropertyInput } from "../../components/property/PropertyInput";
 import { PropertySelect } from "../../components/property/PropertySelect";
-import { useOwnedState } from "./useOwnedState";
 import { ChartExpandAction } from "./ChartExpandAction";
 import { useI18n } from "@/i18n";
 
 import { useLayoutValue } from "../styles/hooks/useLayoutValue";
+import { useChartMore } from "./useChartMore";
+import {
+  chartMetrics,
+  chartModelKey,
+  drawnChartModel,
+} from "./drawnChartModel";
 
 const EMPTY_ROWS: readonly ChartRow[] = [];
 
@@ -84,7 +81,11 @@ export const ChartBudgetControls = memo(function ChartBudgetControls({
   onPatch: (patch: Record<string, unknown>) => void;
 }) {
   const { t } = useI18n();
-  const [more, setMore] = useOwnedState(elementId ?? "", false);
+  const more = useChartMore(elementId ?? "", fields, [
+    "budgetAggregate",
+    "budgetAxis",
+    "budgetOthersLabel",
+  ]);
   const props = Object.fromEntries(
     fields.map((field) => [field.key, field.currentValue]),
   ) as Record<string, unknown>;
@@ -95,29 +96,13 @@ export const ChartBudgetControls = memo(function ChartBudgetControls({
   //   크기는 리사이즈 드래그 동안 layout publish 마다 바뀌므로 갱신은 뒤로 미룬다 (deferred).
   const width = useDeferredValue(useLayoutValue(elementId, "width"));
   const height = useDeferredValue(useLayoutValue(elementId, "height"));
-  const chartPropsKey = JSON.stringify(
-    Object.fromEntries(
-      Object.entries(props).filter(
-        ([key, value]) =>
-          key !== "dataBinding" && key !== "data" && value !== undefined,
-      ),
-    ),
-  );
+  const chartPropsKey = chartModelKey(props);
   const budgetState = useMemo(() => {
-    const metrics = resolveChartMetrics(resolveComponentRule("Chart")?.chart);
-    const rowCap = metrics.rowCap;
+    const rowCap = chartMetrics().rowCap;
     if (!width || !height || rows.length === 0) return { rowCap, model: null };
-    const effective: ChartProps = {
-      ...CHART_DEFAULT_PROPS,
-      ...(JSON.parse(chartPropsKey) as Partial<ChartProps>),
-    };
     return {
       rowCap,
-      model: resolveChartModel(rows, effective, {
-        size: { width, height },
-        metrics,
-        windowStart: 0,
-      }),
+      model: drawnChartModel(rows, chartPropsKey, width, height),
     };
   }, [rows, chartPropsKey, width, height]);
   const { rowCap } = budgetState;
@@ -168,15 +153,6 @@ export const ChartBudgetControls = memo(function ChartBudgetControls({
     category: t("chart.axisCategory"),
     ordinal: t("chart.axisOrdinal"),
   };
-  // (현재 값은 기본값을 포함한다 — 바꾼 값만 펼침을 고정한다.)
-  const moreSet = fields.some(
-    (field) =>
-      field.isOverridden &&
-      ["budgetAggregate", "budgetAxis", "budgetOthersLabel"].includes(
-        field.key,
-      ),
-  );
-  const shown = more || moreSet;
   return (
     <>
       <div className="fieldset-row" data-wide="true">
@@ -229,12 +205,12 @@ export const ChartBudgetControls = memo(function ChartBudgetControls({
         />
         <ChartExpandAction
           label={t("chart.budgetMore")}
-          open={more}
-          forced={moreSet}
-          onChange={setMore}
+          open={more.open}
+          forced={more.forced}
+          onChange={more.setOpen}
         />
       </div>
-      {shown && cartesian && (
+      {more.shown && cartesian && (
         <div className="fieldset-row" data-wide="true">
           <PropertySelect
             label={t("chart.budgetAggregate")}
@@ -251,7 +227,7 @@ export const ChartBudgetControls = memo(function ChartBudgetControls({
           />
         </div>
       )}
-      {shown && cartesian && (
+      {more.shown && cartesian && (
         <div className="fieldset-row" data-wide="true">
           <PropertySelect
             label={t("chart.budgetAxis")}
@@ -268,7 +244,7 @@ export const ChartBudgetControls = memo(function ChartBudgetControls({
           />
         </div>
       )}
-      {shown && othersApplies && (
+      {more.shown && othersApplies && (
         <div className="fieldset-row" data-wide="true">
           <PropertyInput
             label={t("chart.othersLabel")}

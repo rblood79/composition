@@ -1,6 +1,6 @@
 import "./ChartAuthoringControls.css";
 import { memo, useMemo } from "react";
-import { Check, LayoutTemplate } from "lucide-react";
+import { LayoutTemplate } from "lucide-react";
 import {
   CHART_TYPE_DESCRIPTORS,
   getChartDescriptor,
@@ -10,7 +10,7 @@ import {
   chartKeepsStrandedColumns,
   chartTypeHasForm,
   chartActiveForm,
-  chartRoleDef,
+  chartRoleLabel,
   chartTypeFitsData,
 } from "@composition/rendering";
 import type {
@@ -20,7 +20,7 @@ import type {
 } from "@composition/rendering";
 import type { ResolvedField } from "@composition/shared";
 import { PropertySelect } from "../../components/property/PropertySelect";
-import { semanticLabelKeys, translateKey, useI18n } from "@/i18n";
+import { chartTerm, semanticLabelKeys, translateKey, useI18n } from "@/i18n";
 import { PropertyRowMenu } from "../../components/property/PropertyRowMenu";
 
 /**
@@ -31,6 +31,8 @@ const COLUMNS_UNSUPPORTED_TYPES: readonly string[] =
   CHART_TYPE_DESCRIPTORS.filter((d) =>
     chartKeepsStrandedColumns(d.chartType, "columns"),
   ).map((d) => d.chartType);
+
+const CHART_TYPES = CHART_TYPE_DESCRIPTORS.map((item) => item.chartType);
 
 /**
  * Content 선두 — 차트의 **정체** (종류 · 프리셋). shadcn 갤러리의 "종류 × 변형" 층.
@@ -64,11 +66,6 @@ export function chartTypeChangePatch(
     : { chartType };
 }
 
-/** 선택 표시가 없는 항목의 자리 (✓ 와 같은 폭). */
-const BlankIcon = ({ size }: { size?: number }) => (
-  <span style={{ width: size, height: size, display: "inline-block" }} />
-);
-
 /** 목록에 적는 그 종류의 필수 데이터 이름 (「Source · Target · Value」 의 조각). */
 function requiredRoleLabels(
   chartType: ChartProps["chartType"],
@@ -76,7 +73,9 @@ function requiredRoleLabels(
 ): string[] {
   return chartActiveForm({ chartType, dataMode })
     .roles.filter((use) => use.required)
-    .map((use) => use.label ?? chartRoleDef(use.role)?.label ?? use.role);
+    .map(
+      (use) => chartRoleLabel({ chartType, dataMode }, use.role) ?? use.role,
+    );
 }
 
 export const ChartAuthoringControls = memo(function ChartAuthoringControls({
@@ -94,7 +93,7 @@ export const ChartAuthoringControls = memo(function ChartAuthoringControls({
     translateKey(
       t,
       semanticLabelKeys[label] ?? `chartTerms.${label}`,
-      translateKey(t, `chartTerms.${label}`, label),
+      chartTerm(t, label),
     );
   const props = Object.fromEntries(
     fields.map((field) => [field.key, field.currentValue]),
@@ -109,38 +108,35 @@ export const ChartAuthoringControls = memo(function ChartAuthoringControls({
     if (data.rows.length === 0) return null;
     const drawn = data.props as unknown as ChartProps;
     return new Set<string>(
-      CHART_TYPE_DESCRIPTORS.map((item) => item.chartType).filter(
+      CHART_TYPES.filter(
         (type) =>
           type === drawn.chartType || chartTypeFitsData(drawn, data.rows, type),
       ),
     );
   }, [data.props, data.rows]);
-  const types = CHART_TYPE_DESCRIPTORS.map((item) => item.chartType);
   const sections = fitting
     ? [
         {
           label: t("chart.typesFitting"),
-          values: types.filter((type) => fitting.has(type)),
+          values: CHART_TYPES.filter((type) => fitting.has(type)),
         },
         {
           label: t("chart.typesOther"),
-          values: types.filter((type) => !fitting.has(type)),
+          values: CHART_TYPES.filter((type) => !fitting.has(type)),
         },
       ]
     : undefined;
   const descriptions = fitting
     ? Object.fromEntries(
-        types
-          .filter((type) => !fitting.has(type))
-          .map((type) => [
-            type,
-            requiredRoleLabels(type, data.props.dataMode as never)
-              // 데이터 칸 이름은 패널의 칸과 같은 차트 용어로 (「Row」 = 「행」).
-              .map((label) =>
-                translateKey(t, `chartTerms.${label}`, translateLabel(label)),
-              )
-              .join(" · "),
-          ]),
+        CHART_TYPES.filter((type) => !fitting.has(type)).map((type) => [
+          type,
+          requiredRoleLabels(type, data.props.dataMode as never)
+            // 데이터 칸 이름은 패널의 칸과 같은 차트 용어로 (「Row」 = 「행」).
+            .map((label) =>
+              translateKey(t, `chartTerms.${label}`, translateLabel(label)),
+            )
+            .join(" · "),
+        ]),
       )
     : undefined;
   return (
@@ -182,8 +178,11 @@ export const ChartAuthoringControls = memo(function ChartAuthoringControls({
             items={descriptor.presets.map((preset) => ({
               id: preset.id,
               label: translateLabel(preset.label),
-              icon: preset.id === presetId ? Check : BlankIcon,
             }))}
+            selection={{
+              mode: "single",
+              ids: presetId ? [presetId] : [],
+            }}
             onAction={(id) => {
               const preset = descriptor.presets.find(
                 (candidate) => candidate.id === id,

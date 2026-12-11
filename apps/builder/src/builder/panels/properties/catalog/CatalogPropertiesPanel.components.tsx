@@ -709,6 +709,8 @@ const CatalogFields = memo(function CatalogFields({
       sectionSet={extras.sectionSet}
       sectionInserts={extras.sectionInserts}
       rowActions={extras.rowActions}
+      customEditors={extras.customEditors}
+      onPreview={extras.onPreview}
       sectionHeaders={extras.sectionHeaders}
       sectionExtras={withFilterSections(
         withFixedSections(extras.sectionExtras, fixedSections),

@@ -1,11 +1,4 @@
-import {
-  ArrowDown,
-  ArrowUp,
-  ChartLine,
-  ChartSpline,
-  StepForward,
-  type LucideIcon,
-} from "lucide-react";
+import { ArrowDown, ArrowUp } from "lucide-react";
 import {
   Children,
   Fragment,
@@ -37,7 +30,7 @@ import {
   chartLayerKeys,
 } from "@composition/rendering/chart/layers";
 import type { ResolvedField } from "@composition/shared";
-import { translateKey, useI18n } from "@/i18n";
+import { chartTerm, useI18n } from "@/i18n";
 import { PropertyInput } from "../../components/property/PropertyInput";
 import { PropertyNumberInput } from "../../components/property/PropertyNumberInput";
 import { PropertyRowMenu } from "../../components/property/PropertyRowMenu";
@@ -49,6 +42,7 @@ import "./ChartAuthoringControls.css";
 import type { moveItem as MoveItem } from "./chartPresentationPatch";
 import type { ChartPaletteChoices } from "./useChartPaletteChoices";
 import type { evaluateVisibility as EvaluateVisibility } from "./generic/evaluateVisibility";
+import { ICON_SEG } from "./generic/fieldEditor";
 
 /** 저장 항목 — 값만 있는 객체 (키는 `chartLayerKeys(type)` 로 닫힌다). */
 type StoredLayer = Record<string, unknown> & {
@@ -85,13 +79,6 @@ function readLayers(raw: unknown): StoredLayer[] {
       typeof (item as StoredLayer).type === "string",
   );
 }
-/** 차트 본체의 「곡선」 과 같은 아이콘 (`fieldEditor` `ICON_SEG.curve`). */
-const CURVE_ICONS: Readonly<Record<string, LucideIcon>> = {
-  linear: ChartLine,
-  monotone: ChartSpline,
-  step: StepForward,
-};
-
 const isLayerType = (type: string): type is ChartLayerType =>
   Object.hasOwn(CHART_LAYER_OPTIONS, type);
 
@@ -148,6 +135,27 @@ export function chartLayerOptionValues(
 }
 
 /**
+ * 레이어 색의 기준 — base 의 색 항목 (범주색이면 범주, 아니면 시리즈 — 색을 시리즈 표로 정하지 않는 종류는
+ * 비어 있다) 과 그 색을 쓰는 것들.
+ */
+function layerColorBase(
+  props: Record<string, unknown>,
+  rows: readonly ChartRow[],
+  paletteLength: number,
+) {
+  const palette = Math.max(1, paletteLength);
+  const baseItems =
+    chartCategoryColorItems(props as unknown as ChartProps, rows, palette) ??
+    chartSeriesItemsAndNatural(props as unknown as ChartProps, rows, palette)
+      .items;
+  return {
+    palette,
+    baseItems,
+    users: chartColorUsers(props, baseItems, palette),
+  };
+}
+
+/**
  * 레이어를 하나 더한 목록 — 구획 머리줄의 「+」 가 쓴다. 레이어를 받지 않는 종류 · 상한이면 null.
  */
 export function appendedChartLayers(
@@ -167,12 +175,11 @@ export function appendedChartLayers(
   if (!base || !("group" in base) || !base.open) return null;
   const type = base.layers.find((item) => item !== chartType) ?? base.layers[0];
   if (!type || layers.length >= CHART_LAYERS_MAX) return null;
-  const palette = Math.max(1, paletteLength);
-  const baseItems =
-    chartCategoryColorItems(props as unknown as ChartProps, rows, palette) ??
-    chartSeriesItemsAndNatural(props as unknown as ChartProps, rows, palette)
-      .items;
-  const users = chartColorUsers(props, baseItems, palette);
+  const { palette, baseItems, users } = layerColorBase(
+    props,
+    rows,
+    paletteLength,
+  );
   const used = new Set(layers.map((layer) => layer.id));
   let n = layers.length + 1;
   while (used.has(`L${n}`)) n += 1;
@@ -235,7 +242,7 @@ export const ChartLayerControls = memo(function ChartLayerControls({
   onPatch: (patch: Record<string, unknown>) => void;
 }) {
   const { t } = useI18n();
-  const term = (text: string) => translateKey(t, `chartTerms.${text}`, text);
+  const term = (text: string) => chartTerm(t, text);
   const props = Object.fromEntries(
     fields.map((field) => [field.key, field.currentValue]),
   ) as Record<string, unknown>;
@@ -262,14 +269,11 @@ export const ChartLayerControls = memo(function ChartLayerControls({
       ) as StoredLayer;
     });
   const fieldOf = (key: string) => contract.find((field) => field.key === key);
-  const palette = Math.max(1, paletteLength);
-
-  /** base 의 색 항목 — 범주색이면 범주, 아니면 시리즈 (색을 시리즈 표로 정하지 않는 종류는 비어 있다). */
-  const baseItems =
-    chartCategoryColorItems(props as unknown as ChartProps, rows, palette) ??
-    chartSeriesItemsAndNatural(props as unknown as ChartProps, rows, palette)
-      .items;
-  const users = chartColorUsers(props, baseItems, palette);
+  const { palette, baseItems, users } = layerColorBase(
+    props,
+    rows,
+    paletteLength,
+  );
   /** 색을 정한다 — 그 색을 정해 둔 다른 레이어 · 시리즈는 「기본」 으로 (남는 색을 받는다). */
   const setColor = (index: number, token: string) => {
     const { layers: released = layers, ...series } = releaseChartColor(
@@ -511,7 +515,7 @@ export const ChartLayerControls = memo(function ChartLayerControls({
                     options={options.map((option) => ({
                       value: option.value,
                       label: term(option.label),
-                      icon: CURVE_ICONS[option.value],
+                      icon: ICON_SEG.curve![option.value],
                     }))}
                     onChange={(next) => set(index, key, next)}
                   />
