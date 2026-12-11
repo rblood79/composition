@@ -92,6 +92,8 @@ import {
   catalogFieldsAt,
   catalogOverrideSeed,
   catalogResponsiveSummary,
+  catalogVisibilityEdit,
+  type CatalogDisplayLayers,
 } from "../../../catalogRuntime/responsiveFields";
 import { targetKey } from "../../../catalogRuntime/session";
 import {
@@ -222,6 +224,46 @@ function useMasterFieldsOf(
   return useSyncExternalStore(subscribe, () =>
     master ? workspace.readModel.ownFields(master) : undefined,
   );
+}
+
+/**
+ * The `display` the target's component gives it at each width: its Library template node's, or
+ * the project component's node it comes from.
+ */
+function inheritedDisplayOf(
+  workspace: CatalogWorkspace,
+  target: EditTarget,
+): CatalogDisplayLayers {
+  const graph = workspace.runtime.graph;
+  const master = masterTargetOf(workspace, target);
+  if (master) {
+    const own = workspace.readModel.ownFields(master);
+    const display = (layout: Parameters<typeof catalogAuthoredValues>[0]) =>
+      catalogAuthoredValues(layout).display;
+    return {
+      desktop: display(own.layout),
+      tablet: display(own.responsive?.tablet?.layout),
+      mobile: display(own.responsive?.mobile?.layout),
+    };
+  }
+  let templateId: string | undefined;
+  if (target.kind === "descendant")
+    templateId = target.address.templatePath.at(-1);
+  else {
+    const node = graph.getEntry(target.id);
+    if (node?.kind === "node")
+      templateId = graph.library.definitions.get(
+        node.definitionId as never,
+      )?.templateRootId;
+  }
+  const template = templateId
+    ? graph.library.templates.get(templateId as never)
+    : undefined;
+  return {
+    desktop: template?.layout?.display,
+    tablet: template?.responsive?.tablet?.layout?.display,
+    mobile: template?.responsive?.mobile?.layout?.display,
+  };
 }
 
 /** The drawn parent record of a record (`null` at a page body or the page grid). */
@@ -1674,18 +1716,21 @@ export function createCatalogStylesHost(
     useResponsiveOverrides() {
       const id = useCatalogSession((state) => state.selection[0]?.identity);
       const breakpoint = useCatalogSession((state) => state.breakpoint);
-      const { own } = useOwnFieldsOf(workspace, id ?? null);
+      const { own, target } = useOwnFieldsOf(workspace, id ?? null);
       return useMemo(() => {
-        const summary = own
-          ? catalogResponsiveSummary(own, breakpoint, {
-              fontSize: fontSizeOf(workspace, id),
-            })
-          : {
-              activeOverrideValues: {},
-              totalOverrideCount: 0,
-              visibility: {},
-              baseHidden: false,
-            };
+        const summary =
+          own && target
+            ? catalogResponsiveSummary(
+                own,
+                breakpoint,
+                { fontSize: fontSizeOf(workspace, id) },
+                inheritedDisplayOf(workspace, target),
+              )
+            : {
+                activeOverrideValues: {},
+                totalOverrideCount: 0,
+                shown: { desktop: true, tablet: true, mobile: true },
+              };
         const activeOverriddenProps = Object.keys(
           summary.activeOverrideValues,
         ).sort();
@@ -1696,7 +1741,7 @@ export function createCatalogStylesHost(
           activeOverrideCount: activeOverriddenProps.length,
           ...summary,
         };
-      }, [own, breakpoint, id]);
+      }, [own, target, breakpoint, id]);
     },
     setResponsiveOverride(property, enabled, seedDefaults) {
       run(() => {
@@ -1733,18 +1778,30 @@ export function createCatalogStylesHost(
     setResponsiveVisibility(breakpoint, visible) {
       run(() => {
         const items = selection();
-        if (breakpoint === "desktop" || !items.length) return undefined;
-        const commands = items.map(({ target }) => {
-          const next = {
-            ...workspace.readModel.ownFields(target).visibility,
-          };
-          if (visible) delete next[breakpoint];
-          else next[breakpoint] = false;
-          return setWholeField({
-            targets: [target],
-            field: "visibility",
-            value: Object.keys(next).length ? next : undefined,
-          });
+        if (!items.length) return undefined;
+        const commands = items.flatMap(({ target }) => {
+          const next = catalogVisibilityEdit(
+            workspace.readModel.ownFields(target),
+            inheritedDisplayOf(workspace, target),
+            breakpoint,
+            visible,
+          );
+          return [
+            setWholeField({
+              targets: [target],
+              field: "visibility",
+              value: next.visibility,
+            }),
+            ...(next.display
+              ? [
+                  setFields({
+                    targets: [target],
+                    breakpoint,
+                    ...catalogStyleWritesOf({ display: next.display }),
+                  } as Parameters<typeof setFields>[0]),
+                ]
+              : []),
+          ];
         });
         return ((reader) => ({
           label: visible ? "Show" : "Hide",

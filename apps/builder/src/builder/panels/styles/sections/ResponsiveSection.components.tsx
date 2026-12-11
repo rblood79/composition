@@ -11,8 +11,8 @@
  * `element.responsive`(useResponsiveOverrides) — 병합 map 재판정 금지.
  *
  * 시각 어법 (panel-ui 04, 2026-09-14):
- * - Responsive 절: Visibility 는 「🖥 📱 📱」 다중 선택 seg 한 줄 (desktop 은 base 라 잠김 —
- *   base `display` 를 그대로 비춘다). 종전 카드 3장 (각 60) + Show All / Hide All 버튼 + 도움말
+ * - Responsive 절: Visibility 는 「🖥 📱 📱」 다중 선택 seg 한 줄 — 세 폭 모두 켜고 끈다. 큰 폭의
+ *   값은 아래 폭으로 이어지고, 컴포넌트가 `display: none` 으로 숨긴 것을 켜면 그 폭에 display 를 쓴다. 종전 카드 3장 (각 60) + Show All / Hide All 버튼 + 도움말
  *   (구 ResponsiveVisibilityEditor, 삭제) 은 5탭 중 가장 긴 탭 (794) 의 원인이었다.
  * - Overrides 절 (tablet/mobile 만): 헤더 「tablet · 2」 카운트 + 「+」 메뉴 (추가할 속성 고르기),
  *   행은 다른 절과 같은 lrow 「width · 100%」 + 28 열 × (override 해제). 종전 chip + select.
@@ -82,8 +82,7 @@ export const ResponsiveSection = memo(function ResponsiveSection() {
     isBase,
     activeOverriddenProps,
     activeOverrideValues,
-    visibility,
-    baseHidden,
+    shown,
   } = useResponsiveOverrides();
 
   const host = useStylesHost();
@@ -150,28 +149,20 @@ export const ResponsiveSection = memo(function ResponsiveSection() {
     [setOverrideEnabled],
   );
 
-  // seg 선택 = 보이는 breakpoint. desktop 은 base(display) 파생이라 잠김 (표시만).
-  const visibleKeys = useMemo(() => {
-    const keys = new Set<Key>();
-    if (!baseHidden) keys.add("desktop");
-    for (const bp of ["tablet", "mobile"] as const) {
-      if (visibility[bp] ?? true) keys.add(bp);
-    }
-    return keys;
-  }, [baseHidden, visibility]);
+  // seg 선택 = 그 폭에서 보이는 것. 큰 폭의 값은 아래 폭으로 이어진다.
+  const visibleKeys = useMemo(
+    () => new Set<Key>(BREAKPOINT_ORDER.filter((bp) => shown[bp])),
+    [shown],
+  );
 
   const handleVisibilityChange = useCallback(
     (next: Set<Key>) => {
-      // desktop 은 lock(base) — tablet/mobile 변경분만 store 에 반영.
-      for (const bp of ["tablet", "mobile"] as const) {
-        const nextVisible = next.has(bp);
-        const curVisible = visibility[bp] ?? true;
-        if (nextVisible !== curVisible) {
-          updateResponsiveVisibility(bp, nextVisible);
-        }
+      for (const bp of BREAKPOINT_ORDER) {
+        const visible = next.has(bp);
+        if (visible !== shown[bp]) updateResponsiveVisibility(bp, visible);
       }
     },
-    [visibility, updateResponsiveVisibility],
+    [shown, updateResponsiveVisibility],
   );
 
   const bpLabel = localize(BP_LABEL[activeBreakpoint]);
@@ -205,17 +196,11 @@ export const ResponsiveSection = memo(function ResponsiveSection() {
             >
               {BREAKPOINT_ORDER.map((bp) => {
                 const Icon = BP_ICON[bp];
-                const locked = bp === "desktop";
                 return (
                   <ToggleButton
                     key={bp}
                     id={bp}
-                    isDisabled={locked}
-                    aria-label={
-                      locked
-                        ? `${localize(BP_LABEL[bp])} · Base`
-                        : localize(BP_LABEL[bp])
-                    }
+                    aria-label={localize(BP_LABEL[bp])}
                   >
                     <Icon
                       color={iconProps.color}

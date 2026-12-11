@@ -44,6 +44,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - 화면보다 긴 팝업 목록의 아래 항목에 스크롤로 닿을 수 없었다.
 
+## [Responsive 의 Visibility 를 세 폭 모두에서] - 2026-12-11
+
+### Changed
+
+- Visibility 의 Desktop 칸이 열렸다. 큰 폭의 값은 아래 폭으로 이어지고 폭마다 다시 켜고 끌 수 있다. 컴포넌트가 기본으로 숨긴 부품 (App header 의 mobile 메뉴 버튼 등) 도 켜면 나타난다.
+- Visibility 로 숨긴 요소는 Builder 에서 선택이 풀리지 않고 남아 (Canvas 에는 요소도 선택 테두리 · 크기 라벨 · 핸들도 안 그림) 같은 자리에서 다시 켤 수 있다. Preview · Publish 에는 나오지 않는다.
+
+## [Canvas 가 숨긴 요소를 그리지 않는다] - 2026-12-11
+
+### Fixed
+
+- 화면 폭에 따라 숨는 요소 (`display: none`) 가 Canvas 에 남아 겹쳐 보였다. App header · App shell 의 헤더에서 desktop · tablet 의 햄버거 버튼이 로고에, mobile 의 검색창과 New 버튼이 다른 동작 위에 겹치던 것이 사라진다. 겹침은 Canvas 만의 문제였다.
+- App shell 두 preset 의 mobile 헤더에서 동작 버튼이 가운데로 밀려 있던 것을 오른쪽 끝에 둔다 (Canvas · Preview). 이미 만든 레이아웃에도 적용된다.
+
 ## [색 고르기 팝오버를 패널과 같은 모양으로] - 2026-12-11
 
 ### Changed

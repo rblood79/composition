@@ -1677,6 +1677,11 @@ export function resolveCatalogNode(
   /** The Preview · Publish's row windows (a virtual-scrolled Table); absent = every row. */
   rowWindow?: CatalogRowWindowSource,
   dialogProjection?: DialogProjection,
+  /**
+   * The Builder's tree: a node the breakpoint hides (`visibility`) stays, as `display: none`, so the
+   * author can still select it and show it again. Absent = it is not in the tree (Preview · Publish).
+   */
+  keepHidden?: boolean,
 ): ResolvedCatalogNode {
   const library: CatalogLibrary = graph.library;
   /** A library origin's literal texts are shown in it (`catalogTemplateProps`). */
@@ -3929,7 +3934,8 @@ export function resolveCatalogNode(
       : undefined;
     selection?.onVisit?.(node.id);
     if (node.enabled === false) return undefined;
-    if (!catalogNodeVisibleAt(node, breakpoint)) return undefined;
+    const unshown = !catalogNodeVisibleAt(node, breakpoint);
+    if (unshown && !keepHidden) return undefined;
     const layers = responsiveLayers(node);
     const { definition, props, visual, layout } = base(node.definitionId);
     const override = findOverride(node.definitionId);
@@ -4197,6 +4203,8 @@ export function resolveCatalogNode(
       applyLayoutWrites(layout, layer.layout);
       applyLayoutWrites(ownLayout, layer.layout);
     }
+    // (A composite instance collapses into its origin's root: `ownLayout` takes the hide there.)
+    if (unshown) ownLayout.display = "none";
     if (ownedToolbar) alignScheduleToolbar(props, visual, layout);
     finishLineHeight(visual);
     const self: ParentContext = {
@@ -4478,7 +4486,7 @@ export function resolveCatalogNode(
         ? { rowCount: 0, rowsShown: 0 }
         : {}),
       ...(ownStates ? { stateVisual: ownStates } : {}),
-      layout,
+      layout: unshown ? { ...layout, display: "none" } : layout,
       sizing,
       ...(Object.keys(ownLayout).length ? { authoredLayout: ownLayout } : {}),
       ...authoredExtras(node, layers),
@@ -5075,8 +5083,8 @@ export function resolveCatalogNode(
       : "kind" in template
         ? template
         : undefined;
-    if (visibleBy && !catalogNodeVisibleAt(visibleBy, breakpoint))
-      return undefined;
+    const unshown = !!visibleBy && !catalogNodeVisibleAt(visibleBy, breakpoint);
+    if (unshown && !keepHidden) return undefined;
     const templateLayers = "kind" in template ? responsiveLayers(template) : [];
     const patchLayers = patch
       ? responsiveLayers(patch as unknown as NodeEntry)
@@ -5330,6 +5338,8 @@ export function resolveCatalogNode(
           applyLayoutWrites(target, layer.layout);
       }
     }
+    // (A composite position collapses into its origin's root: the hide goes there with the layout.)
+    if (unshown) templateAuthored.display = "none";
     // (A mixed-unit maximum across the template · its layers · the instance · the position patch: the last
     //  field written wins — `splitSize.ts`, in the layout writes' order above.)
     if (catalogHasSplitSizePx(sizing, "layout"))
@@ -6002,7 +6012,7 @@ export function resolveCatalogNode(
       props,
       visual,
       ...(templateStates ? { stateVisual: templateStates } : {}),
-      layout,
+      layout: unshown ? { ...layout, display: "none" } : layout,
       sizing,
       ...(Object.keys(templateAuthored).length
         ? { authoredLayout: templateAuthored }

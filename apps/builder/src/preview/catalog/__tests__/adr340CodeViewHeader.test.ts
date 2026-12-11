@@ -11,6 +11,7 @@ import {
   APP_HEADER_NAVIGATION_DEFINITION_ID,
   APP_HEADER_SEARCH_DEFINITION_ID,
 } from "../../../../../../packages/shared/src/catalog/document/appHeaderOrigins";
+import { createCatalogStylesHost } from "../../../builder/panels/styles/catalog/catalogStylesHost";
 import { BODY, openAdr296 } from "./support/adr296Harness";
 
 describe("ADR-340 — App header in the Code view", () => {
@@ -41,6 +42,19 @@ describe("ADR-340 — App header in the Code view", () => {
       }),
     );
     harness.add("Button", { label: "Before" });
+    // A part shown on a phone only by the Visibility switches (`{ desktop: false, mobile: true }`).
+    const menu = [...harness.workspace.root.canvasInputs.keys()].find(
+      (record) =>
+        record.includes("::") && record.endsWith("__phone-menu__trigger"),
+    )!;
+    harness.workspace.selectRecords([menu]);
+    const host = createCatalogStylesHost(harness.workspace);
+    host.setResponsiveVisibility("desktop", true);
+    host.setResponsiveVisibility("desktop", false);
+    host.setResponsiveVisibility("mobile", true);
+    expect(JSON.stringify(harness.node(id))).toContain(
+      '"visibility":{"desktop":false,"mobile":true}',
+    );
     const code = harness.code();
     expect(code).toContain("<header");
     const header = JSON.stringify(harness.node(id));

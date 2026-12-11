@@ -490,7 +490,6 @@ export const APP_HEADER_TEMPLATES: readonly LibraryTemplateNode[] = [
       props: {},
       visual: {},
       layout: { display: "flex" },
-      responsive: { mobile: { layout: { display: "none" } } },
     },
     [
       {
@@ -503,7 +502,12 @@ export const APP_HEADER_TEMPLATES: readonly LibraryTemplateNode[] = [
           placeholder: { ko: "검색" },
         },
         visual: { width: "440px" },
-        responsive: { tablet: { visual: { width: "240px" } } },
+        // (The field hides on a phone, not the center frame: that frame keeps the grid's middle
+        // column, or the actions move into it.)
+        responsive: {
+          tablet: { visual: { width: "240px" } },
+          mobile: { layout: { display: "none" } },
+        },
       },
     ],
     PHONE_ONLY,

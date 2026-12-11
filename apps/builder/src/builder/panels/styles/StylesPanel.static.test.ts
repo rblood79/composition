@@ -50,7 +50,7 @@ describe("StylesPanel canonical selected data contract", () => {
     expect(source).toContain("<ResponsiveSection />");
   });
 
-  it("ResponsiveSection wires override opt-in menu + lrow list + visibility seg (locked desktop)", async () => {
+  it("ResponsiveSection wires override opt-in menu + lrow list + visibility seg (every width)", async () => {
     const source = await readFile(
       resolve(__dirname, "sections/ResponsiveSection.components.tsx"),
       "utf-8",
@@ -60,10 +60,9 @@ describe("StylesPanel canonical selected data contract", () => {
     expect(source).toContain("useResponsiveOverrides");
     expect(source).toContain("activeOverriddenProps");
     expect(source).toContain("activeOverrideValues");
-    // panel-ui 04: visibility 는 다중 선택 seg — desktop=base 는 잠긴 칸 (표시만)
+    // panel-ui 04: visibility 는 다중 선택 seg — 세 폭 모두 켜고 끈다
     expect(source).toContain('selectionMode="multiple"');
-    expect(source).toContain('const locked = bp === "desktop"');
-    expect(source).toContain("isDisabled={locked}");
+    expect(source).not.toContain("isDisabled={locked}");
     expect(source).not.toContain("<ResponsiveVisibilityEditor");
     // ADR-154 개정 1: override 추가/제거는 명시적 opt-in 토글 액션 경유
     // Override toggles go through the Styles host (store or catalog document).

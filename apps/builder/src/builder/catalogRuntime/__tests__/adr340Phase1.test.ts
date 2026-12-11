@@ -1,4 +1,7 @@
+import { catalogCanvasNodeData } from "../canvasBinding";
+import { CatalogCanvasScene } from "../canvasScene";
 import "fake-indexeddb/auto";
+import { createCatalogStylesHost } from "../../panels/styles/catalog/catalogStylesHost";
 import { describe, expect, it } from "vitest";
 import { CatalogGraph } from "../../../../../../packages/shared/src/catalog/document/graph";
 import { buildCodeCatalogLibrary } from "../../../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
@@ -156,6 +159,132 @@ describe("ADR-340 Phase 1 — App frame presets", () => {
     );
     apply("app-shell");
     expect(owned()).toEqual(lists("search").sort());
+  });
+
+  it("what a width hides is not drawn on the Canvas (display: none — and all under it)", async () => {
+    const { workspace, apply } = await open();
+    apply("app-shell");
+    const graph = workspace.runtime.graph;
+    const project = graph.getEntry(graph.projectId);
+    if (project?.kind !== "project") throw new Error("project");
+    workspace.execute(
+      catalogPageCommands.layout(
+        project.pageIds[0]!,
+        project.definitionIds[0]!,
+        workspace.newId,
+      ),
+    );
+    for (const breakpoint of [
+      "desktop",
+      "tablet",
+      "mobile",
+      "desktop",
+    ] as const) {
+      workspace.setBreakpoint(breakpoint);
+      const root = workspace.root;
+      const records = root.canvasInputs;
+      const none = (id: string): boolean => {
+        for (let at = records.get(id); at; at = records.get(at.parentId))
+          if (at.layout.display === "none") return true;
+        return false;
+      };
+      const laidOut = [...records.keys()].filter((id) =>
+        root.getGeometry([id]).get(id),
+      );
+      const hidden = laidOut.filter(none);
+      expect(hidden.length, breakpoint).toBeGreaterThan(0);
+      expect(
+        hidden.filter((id) => catalogCanvasNodeData(root, id).visible),
+        breakpoint,
+      ).toEqual([]);
+    }
+  });
+
+  it("on a phone the header's actions stay at the end (the hidden search leaves its column)", async () => {
+    for (const preset of ["app-header", "app-shell", "app-shell-end"]) {
+      const { workspace, apply } = await open();
+      apply(preset);
+      const graph = workspace.runtime.graph;
+      const project = graph.getEntry(graph.projectId);
+      if (project?.kind !== "project") throw new Error("project");
+      workspace.execute(
+        catalogPageCommands.layout(
+          project.pageIds[0]!,
+          project.definitionIds[0]!,
+          workspace.newId,
+        ),
+      );
+      workspace.setBreakpoint("mobile");
+      const root = workspace.root;
+      const end = [...root.canvasInputs.keys()].find((id) =>
+        /__end$/.test(id),
+      )!;
+      const header = root.canvasInputs.get(end)!.parentId;
+      const boxes = root.getGeometry([end, header]);
+      const box = boxes.get(end)!;
+      expect(Math.round(box.x + box.width), preset).toBe(
+        Math.round(boxes.get(header)!.width) - 16,
+      );
+    }
+  });
+
+  it("the Visibility switches show and hide a header part at every width", async () => {
+    const { workspace, apply } = await open();
+    apply("app-shell");
+    const graph = workspace.runtime.graph;
+    const project = graph.getEntry(graph.projectId);
+    if (project?.kind !== "project") throw new Error("project");
+    workspace.execute(
+      catalogPageCommands.layout(
+        project.pageIds[0]!,
+        project.definitionIds[0]!,
+        workspace.newId,
+      ),
+    );
+    const host = createCatalogStylesHost(workspace);
+    const idOf = (suffix: string) =>
+      [...workspace.root.canvasInputs.keys()].find(
+        (id) => id.includes("::") && id.endsWith(suffix),
+      )!;
+    const menu = idOf("__phone-menu__trigger");
+    const primary = idOf("__primary");
+    const widths = ["desktop", "tablet", "mobile"] as const;
+    const shown = (id: string) =>
+      widths.map((breakpoint) => {
+        workspace.setBreakpoint(breakpoint);
+        const record = workspace.root.canvasInputs.get(id);
+        return !!record && record.layout.display !== "none";
+      });
+    // (Selected once — a part the switches have just hidden stays selected, so it comes back.)
+    const select = (id: string) => {
+      workspace.setBreakpoint("mobile");
+      if (!workspace.root.canvasInputs.has(id))
+        workspace.setBreakpoint("desktop");
+      workspace.selectRecords([id]);
+    };
+    const toggle = (breakpoint: (typeof widths)[number], visible: boolean) =>
+      host.setResponsiveVisibility(breakpoint, visible);
+    expect(shown(menu)).toEqual([false, false, true]);
+    // Shown on the desktop: the narrower widths follow it.
+    select(menu);
+    toggle("desktop", true);
+    expect(shown(menu)).toEqual([true, true, true]);
+    toggle("desktop", false);
+    expect(shown(menu)).toEqual([false, false, false]);
+    expect(workspace.session.getSnapshot().selection).toHaveLength(1);
+    // Selected but not shown: no selection box, size label or handles on the Canvas.
+    const scene = () => new CatalogCanvasScene(workspace.root);
+    expect(scene().selectionBounds(menu)).toBeUndefined();
+    expect(scene().selectionHitBounds(menu)).toBeUndefined();
+    toggle("mobile", true);
+    expect(shown(menu)).toEqual([false, false, true]);
+    workspace.setBreakpoint("mobile");
+    expect(scene().selectionBounds(menu)).toBeDefined();
+    // A part the origin hides on a phone comes back there.
+    expect(shown(primary)).toEqual([true, true, false]);
+    select(primary);
+    toggle("mobile", true);
+    expect(shown(primary)).toEqual([true, true, true]);
   });
 
   it("app-shell on the Canvas: the header is 56 high, the side is a viewport high from the top", async () => {

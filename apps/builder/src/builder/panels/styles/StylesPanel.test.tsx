@@ -55,14 +55,14 @@ describe("StylesPanel breakpoint context", () => {
     vi.unstubAllGlobals();
   });
 
-  it("shows the visibility seg once — desktop cell locked (base), tablet/mobile toggleable", () => {
+  it("shows the visibility seg once — every width toggleable", () => {
     renderStylesPanel();
 
     // Responsive 섹션은 Screen 그룹 탭에 속한다 (기본 탭은 Layout).
     fireEvent.click(screen.getByRole("tab", { name: "Screen" }));
 
-    const desktop = screen.getByRole("button", { name: "Desktop · Base" });
-    expect(desktop.hasAttribute("disabled")).toBe(true);
+    const desktop = screen.getByRole("button", { name: "Desktop" });
+    expect(desktop.hasAttribute("disabled")).toBe(false);
     expect(desktop.getAttribute("aria-pressed")).toBe("true");
     const tablet = screen.getByRole("button", { name: "Tablet" });
     expect(tablet.hasAttribute("disabled")).toBe(false);

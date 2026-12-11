@@ -36,6 +36,7 @@ import {
 } from "./canvasBinding";
 import type { CatalogCompositionRoot } from "./compositionRoot";
 import { catalogSelectionSurface } from "./canvasSelectionGeometry";
+import { catalogHasDisplayedLayout } from "../../../../../packages/shared/src/catalog/runtime/layoutParticipation";
 
 export type CatalogCanvasSceneSync =
   | { readonly kind: "unchanged" }
@@ -182,11 +183,21 @@ export class CatalogCanvasScene {
   selectionTarget(identity: string): string {
     return catalogSelectionSurface(this.root, identity);
   }
+  /** A record this width does not show stays selected, with no box to draw a mark on. */
+  private shownSelectionTarget(identity: string): string | undefined {
+    const target = this.selectionTarget(identity);
+    const record = this.root.canvasInputs.get(target);
+    return record && !catalogHasDisplayedLayout(record, this.root.canvasInputs)
+      ? undefined
+      : target;
+  }
   selectionBounds(identity: string): BoundingBox | undefined {
-    return this.stream.boundsMap.get(this.selectionTarget(identity));
+    const target = this.shownSelectionTarget(identity);
+    return target ? this.stream.boundsMap.get(target) : undefined;
   }
   selectionHitBounds(identity: string): BoundingBox | undefined {
-    const target = this.selectionTarget(identity);
+    const target = this.shownSelectionTarget(identity);
+    if (!target) return undefined;
     const bounds = this.stream.boundsMap.get(target);
     const hit = this.stream.hitBoundsMap.get(target);
     // 모달 배경막은 pointer를 받지만 hover 테두리는 본체의 보이는 영역이다.

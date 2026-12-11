@@ -6,7 +6,7 @@
  * `style?.X != null` 재판정 금지 — feedback-merged-style-map-kills-override-detection).
  */
 
-import type { BreakpointName, ResponsiveVisibility } from "@composition/shared";
+import type { BreakpointName } from "@composition/shared";
 import { useStylesHost } from "../stylesHost";
 
 export interface ResponsiveOverridesInfo {
@@ -22,10 +22,8 @@ export interface ResponsiveOverridesInfo {
   activeOverrideCount: number;
   /** tablet+mobile 전체 override 항목 수 (요약) */
   totalOverrideCount: number;
-  /** 요소 visibility override (raw, tablet/mobile) */
-  visibility: ResponsiveVisibility;
-  /** base(props.style.display === "none") — desktop 가시성 표시용 */
-  baseHidden: boolean;
+  /** 폭마다 요소가 그려지는지 (visibility 와 `display: none` 을 합친 값) */
+  shown: Record<BreakpointName, boolean>;
 }
 
 export function useResponsiveOverrides(): ResponsiveOverridesInfo {

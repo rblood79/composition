@@ -137,7 +137,8 @@ describe("ADR-332 Table 조건부 원본 자리", () => {
           value: { desktop: false },
         }),
       );
-      expect(ws.root.canvasInputs.has(button.id)).toBe(false);
+      // (The Builder keeps a hidden part as `display: none`, so it can be shown again.)
+      expect(ws.root.canvasInputs.get(button.id)?.layout.display).toBe("none");
       ws.undo();
       const restored = ws.root.domInputs.get(button.id)!;
       const text = restored.children.map(

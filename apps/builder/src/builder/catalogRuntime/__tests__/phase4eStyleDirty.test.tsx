@@ -176,14 +176,23 @@ describe("ADR-248 Phase 4e-4d-3 Modified · reset · Responsive", () => {
 
     host.setResponsiveVisibility("tablet", false);
     expect(node().visibility).toEqual({ tablet: false });
-    // Hidden at the breakpoint shown: the record is not drawn, so the selection drops it.
-    expect(workspace.session.getSnapshot().selection).toEqual([]);
+    // Hidden at the breakpoint shown: the Builder keeps the record as `display: none`, still
+    // selected, so the author can show it again.
+    expect(workspace.session.getSnapshot().selection).toHaveLength(1);
+    expect(
+      workspace.root.canvasInputs.get(workspace.root.recordsOfSource(BOX)[0]!)
+        ?.layout.display,
+    ).toBe("none");
     workspace.setBreakpoint("desktop");
     workspace.selectRecords([workspace.root.recordsOfSource(BOX)[0]]);
     rerender();
-    expect(result.current.visibility).toEqual({ tablet: false });
+    expect(result.current.shown).toEqual({
+      desktop: true,
+      tablet: false,
+      mobile: false,
+    });
     expect(result.current.totalOverrideCount).toBe(5);
-    // Shown again from another breakpoint (the tablet record does not exist while hidden).
+    // Shown again from another breakpoint.
     host.setResponsiveVisibility("tablet", true);
     workspace.setBreakpoint("tablet");
     workspace.selectRecords([workspace.root.recordsOfSource(BOX)[0]]);

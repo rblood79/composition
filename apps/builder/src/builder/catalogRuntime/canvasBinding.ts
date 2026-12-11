@@ -13,6 +13,7 @@ import {
 import type { CanvasSceneNode } from "../workspace/canvas/scene/canvasSceneNodeTypes";
 import { catalogDisclosureBorders } from "../../../../../packages/shared/src/catalog/runtime/disclosureBorders";
 import { catalogSideNavChevronItem } from "../../../../../packages/shared/src/catalog/runtime/sideNav";
+import { catalogParticipatesInLayout } from "../../../../../packages/shared/src/catalog/runtime/layoutParticipation";
 import {
   getIconData,
   getSkiaPrimitiveMode,
@@ -2011,7 +2012,9 @@ function catalogCanvasHidden(
     }
     path.push(cursor.id);
     if (
-      cursor.hidden ||
+      // (Presence or `display: none` — a width's hidden part, the App header's phone menu. The
+      //  engine gives it a 0 × 0 box, which still draws its glyphs and text.)
+      !catalogParticipatesInLayout(cursor) ||
       cursor.derivedProps?._pendingHidden === true ||
       cursor.derivedProps?._selectionMarkHidden === true ||
       // (ADR-326 Phase 5 — a `tree` Cascader leaf's chevron: its room, undrawn.)
@@ -3726,7 +3729,11 @@ function bindInColorMode(
         // every descendant draws (`catalogCanvasHidden` reads the ancestors): they register
         // again though their rects may not change — a Text that measures 0 × 0 while shown kept
         // the hidden data its closed overlay gave it (2026-11-18, S2 Dialog `Content > Text`).
-        if (Boolean(before.hidden) !== Boolean(node.hidden))
+        // (The same for `display: none` — a width or a style edit.)
+        if (
+          catalogParticipatesInLayout(before) !==
+          catalogParticipatesInLayout(node)
+        )
           for (const stack = [...node.children]; stack.length;) {
             const child = stack.pop()!;
             if (!layoutMap.has(child)) continue;

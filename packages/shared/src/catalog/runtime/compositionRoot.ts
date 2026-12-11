@@ -1325,6 +1325,8 @@ export interface CatalogRootOptions {
    * the lines left — `settleRowRemainders`) and the Canvas marks it "+N more". Absent = every row.
    */
   rowSample?: boolean;
+  /** The Builder keeps a hidden node as `display: none` (`resolveCatalogNode`'s `keepHidden`). */
+  keepHidden?: boolean;
   /**
    * The sampled lists' rows are not the rows their pages show (`rowSample` — a list seen for the
    * first time builds the rows of the smallest row height until its pitch is measured): call
@@ -2561,6 +2563,7 @@ export class CatalogCompositionRoot {
   private readonly cascaderCuts = new Map<string, Set<string>>();
   /** `CatalogRootOptions.rowSample`. */
   private readonly rowSample?: boolean;
+  private readonly keepHidden?: boolean;
   private readonly stateSource?: CatalogStateSource;
   /** The definition drawn instead of the pages (`CatalogRootOptions.definitionView`). */
   readonly definitionView?: CatalogDefinitionViewId;
@@ -2821,6 +2824,7 @@ export class CatalogCompositionRoot {
     this.onDialogProjectionReady = options.onDialogProjectionReady;
     this.rowWindow = options.rowWindow;
     this.rowSample = options.rowSample;
+    this.keepHidden = options.keepHidden;
     this.onRowSampleStale = options.onRowSampleStale;
     this.stateSource = options.state;
     this.definitionView = options.definitionView;
@@ -5149,6 +5153,7 @@ export class CatalogCompositionRoot {
       this.rowSampleBasis(),
       this.rowWindowOf,
       this.dialogProjection,
+      this.keepHidden,
     );
     const find = (
       node: ResolvedCatalogNode,
@@ -9016,6 +9021,7 @@ export class CatalogCompositionRoot {
       this.rowSampleBasis(),
       this.rowWindow,
       this.dialogProjection,
+      this.keepHidden,
     );
     const find = (
       node: ResolvedCatalogNode,
@@ -10761,6 +10767,7 @@ export class CatalogCompositionRoot {
             this.rowSampleBasis(),
             this.rowWindow,
             this.dialogProjection,
+            this.keepHidden,
           ),
         ),
       ),

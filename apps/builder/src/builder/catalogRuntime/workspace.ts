@@ -296,6 +296,7 @@ export class CatalogWorkspace {
       options.locale,
       {
         pageFrames: true,
+        keepHidden: true,
         ...options.root,
         // (ADR-307: a replaced root builds the page the session shows first.)
         ...(options.root?.stagedLoad
