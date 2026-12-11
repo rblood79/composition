@@ -1,0 +1,1 @@
+export{t as VariableTable}from"./VariableTable-C-e87r40.js";
