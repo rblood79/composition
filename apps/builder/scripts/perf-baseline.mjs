@@ -615,7 +615,7 @@ export async function createIsolatedProject(page, baseUrl) {
   const createButton = page.locator("button.dashboard-create-button").first();
   await createButton.waitFor({ state: "visible", timeout: 15_000 });
   await createButton.click();
-  const input = page.locator("#new-project-name");
+  const input = page.locator(".project-create-input");
   await input.waitFor({ state: "visible", timeout: 10_000 });
   await input.fill(projectName);
   await input.press("Enter");
