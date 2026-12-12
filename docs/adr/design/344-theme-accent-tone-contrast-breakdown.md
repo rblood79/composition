@@ -1,6 +1,6 @@
 # ADR-344 설계 상세 — Accent 원색과 Tone별 역할 대비
 
-[ADR-344 본문](../344-theme-accent-tone-contrast.md) · Proposed · 2026-12-12
+[ADR-344 본문](../completed/344-theme-accent-tone-contrast.md) · Implemented · 2026-12-13
 
 ## 1. 현행 기준선과 경계
 
@@ -327,7 +327,7 @@ Code 보기 `theme.css` 는 모델을 쓰지 않는다 — 블록의 preset 속�
 
 **남은 것.** Phase 5 (동작 · 비용 · live · G5 호출 횟수 · 첫 로드 지연 · ratchet). 이 단계에서 `pnpm perf:baseline` 의 인증 복구가 필요하다.
 
-## 7. Phase 5 — 동작 · 비용 (2026-12-13, 일부 완료 — ratchet 은 인증 복구 뒤)
+## 7. Phase 5 — 동작 · 비용 (2026-12-13, 완료)
 
 **변경.** `src` 동작 변경 0 — 새 테스트 1개뿐이다 (`catalogRuntime/__tests__/adr344G5Counts.test.ts`, 4 테스트). `resolveThemeSnapshot` 과 `ladderGenerate.buildThemeColors` 를 `vi.mock` 으로 감싸 호출 횟수를 센다 (시간이 아니라 결정적 횟수).
 
@@ -350,4 +350,22 @@ Code 보기 `theme.css` 는 모델을 쓰지 않는다 — 블록의 preset 속�
 
 **판독.** 동작 변경 0 (테스트만) 이라 별도 독립 판독은 열지 않았다 ([판독 루프 종결](../../../.claude/rules/review-loop-closure.md) §3).
 
-**남은 것.** (a) 하니스 인증 복구 뒤 `pnpm perf:baseline` · `pnpm gate:perf-ratchet` — 새 프로젝트가 adaptive 테마로 측정되므로 기준선이 움직일 수 있다. (b) 첫 로드 3 초 비교 (배포 번들 또는 같은 조건 HEAD 대조). (c) `adr248-g3` · 페이지 색상 모드 재정의. 위가 끝나면 Implemented 승격 (본문 Live Exercise 절 작성 · `completed/` 이동).
+**ratchet (2026-12-13, 인증 복구 뒤).** `perf:baseline` 하니스가 막힌 원인은 인증이 아니라 낡은 선택자였다 — 대시보드 입력이 RAC 로 바뀌며 (`032c5b5f6f`) `#new-project-name` 이 사라졌다. `perf-baseline.mjs` 한 줄 (`.project-create-input`, `bef739d8eb`) 을 고쳤다. 같은 낡은 id 를 쓰는 다른 하니스 파일은 손대지 않았다.
+
+- `pnpm gate:perf-ratchet` (push 대상 `bef739d8eb` 를 전용 worktree 에서 15 시드 · 약 5.5분): 첫 실행 등급 A 초과 88 → 같은 조건 재실행에서 값이 일부 달라 **「측정 불가」** (게이트 규칙상 통과 · 기록). 즉 이 게이트는 이번에 ADR-344 가 깨끗하다는 판정을 내지 못했다.
+- 그래서 ADR-344 때문인지 직접 대조했다 (Q3 대조군): 변경 전 `f0fb6b383f` (옛 문서 — 새 프로젝트에 테마 없음) 와 현재 `bef739d8eb` (새 프로젝트에 adaptive Default 테마) 를 같은 worktree · 같은 옵션 (`--lane frame --seed-count 60 --fixed-inputs --call-counts --classes select,edit`, 개발 서버 5179, 하니스 선택자만 같게 맞춤) 으로 각 2회 쟀다. `select` 206 · `edit` 208 개 결정적 카운트 (V8 함수 호출 수 · 문서 층 카운트 · 캐시 · DOM mutation) 에서 **두 커밋 사이 안정적인 차이 0**, 같은 커밋 두 번 사이의 달라진 키는 select 6 · edit 7 (비결정). `domMutations.attributes` select 490 · edit 96 이 양쪽에서 같다. ratchet 이 올렸다는 A 초과 (`select` `readModel.ts#read` 3420 → 3810 · `domMutations.attributes` 464 → 490 …) 는 변경 전 커밋에서도 이미 같은 값이라 ADR-344 이전 (기준선이 2026-12-03 이라 그 뒤 커밋들) 에서 생겼다.
+- 한계: 잰 부류는 `select` · `edit` 만이고 시드 60 한 가지다 (`page-switch` · `panel-toggle` · `drag` · `select-spread` 와 다른 시드는 대조하지 않았다). ratchet 기준선 (`apps/builder/perf/ratchet.json`) 은 갱신하지 않았다 — 올리는 것은 승인자 · 사유 · 만료일이 필요하고 낮추는 `--update` 는 이 변경과 무관한 기록이다.
+
+**첫 로드 변경 전후 (2026-12-13).** 변경 전 `f0fb6b383f` (개발 서버 5179, 전용 worktree) 와 현재 `bef739d8eb` (개발 서버 5173) 를 새 브라우저 컨텍스트 (HTTP 캐시 비움 · 헤드리스 Chrome · DPR 1 · CPU throttle 없음 · 서버의 모듈 변환 캐시는 데워진 상태) 에서 번갈아 6 회씩 쟀다. 각 표본은 격리 프로젝트를 Dashboard 로 만든 뒤 `about:blank` 에서 프로젝트 주소로 이동해 하니스의 ready 조건 (`waitReady`, settle 0) 까지의 시간이다. 변경 전 (ms) 782 · 765 · 783 · 764 · 816 · 783 (중앙값 782.5), 현재 785 · 782 · 828 · 789 · 799 · 789 (중앙값 789.0). 중앙값 차이 6.5 ms 는 한 쪽 안의 흩어짐 (±25 ms) 보다 작다 — 3 초 기준에 한참 못 미치고, 새 모델이 첫 로드를 늦춘다는 증거는 없다. 앞의 Chrome 직접 측정 2.65 ~ 3.19 s 는 모듈 변환이 데워지지 않은 개발 서버를 사용자 Chrome 에서 잰 값이라 이 표와 직접 비교하지 않는다. 한계: 개발 서버 값이라 배포 번들의 초기 로드는 아니다 (번들 비교는 `perf:build-dist` 가 필요해 하지 않았다) · 두 서버가 다른 worktree 에서 돈다 · 표본 6 회.
+
+**`adr248-g3` 와 페이지 색상 모드 재정의 (2026-12-13).**
+
+- `pnpm gate:g3-ratchet` (현재 작업 트리 · 실행 622 · 실패 106 · 기준선 104): 새 실패 1 — `adr335DomCompare` 의 `gantt — DOM 이 변경 전과 같다` (`default` 케이스의 DOM 문자열 불일치). 변경 전 `f0fb6b383f` 를 전용 worktree 에서 같은 파일 · 같은 `-t gantt` 로 돌려도 같은 케이스에서 같은 단언이 실패한다 (1 failed · 15 skipped). 즉 ADR-344 가 만든 실패가 아니라 그 전에 이미 있던 Gantt DOM 변화 (원인은 확인하지 않았다 — 12-12 의 Gantt 수정 `e0254b4ad8` 등이 의심되나 대조하지 않았다) 이므로 기준선에 넣지 않았고 Gantt 담당이 기준 DOM 을 다시 잡는다. 흔들림 1 (`adr295PaletteSymmetry` FilterBar@L) 은 다시 돌리면 통과. 시각 비교가 adaptive 로 바뀐 새 프로젝트를 직접 비교한 것은 아니다 — G3 의 fixture 는 자체 문서를 쓰므로 새 프로젝트 Default 테마의 Canvas · DOM 정합은 Phase 3 · 4 의 live 와 이 단계의 다크 · system live 가 맡는다.
+- 페이지 루트 `colorScheme` (규칙이 정하는 런타임 값 — 패널에서 저작하지 않는다, ADR-281 Decision 6): `apps/publish/src/__tests__/adr344ColorScheme.test.tsx` 가 새 프로젝트의 adaptive Default 테마를 Publish 세션에 올려 `setColorScheme("dark")` · `("light")` 로 `data-theme` · `color-scheme` 이 따라 바뀌고, 나가는 CSS 의 `:root` 와 `[data-theme="dark"]` 블록 값이 스냅샷의 모드별 `accent-fill` · `on-accent-fill` · 바탕과 같음을 고정한다 (기본 Blue 채움은 두 모드에서 `#0072ce` 로 같고 바탕만 `#ffffff` ↔ `#111111`). 원복 RED: `setColorScheme` 의 `applyTheme` 호출을 지우면 `expected 'light' to be 'dark'` 로 실패, 복원은 `cmp` 로 확인. Builder Canvas 는 이 값을 그리지 않는다 (프로젝트 테마의 색 모드를 그린다 — `editorHidden`). 한계: jsdom 이라 cascade 계산이 아니라 나가는 CSS 와 선택 속성을 읽었고, 규칙을 실제로 저작해 Preview 에서 누르는 live 는 하지 않았다.
+
+- Publish 의 생성 모듈 요청 (개발 서버 · 새 프로젝트 `zz-adr344-p5b` 를 Dashboard 로 만들어 Preview 버튼으로 연 로컬 Publish · 끝난 뒤 삭제): 네트워크 목록 (1000 건) 에서 `adaptiveDefaultSeed.generated.ts` 1 · `ladderGenerate.ts` 1 요청, light 모드로 `--accent-fill #0072ce` · `--fg-on-accent-fill #ffffff` · `--bg #ffffff` 에서 대기 상태 없이 끝났다. Publish 가 문서를 읽기 전에 늘 모듈을 요청하는 것은 설계대로 (위 G5 항목 2) 이고, Builder 첫 표시는 모듈 요청 0 이었다 (앞 live). 한계: 요청 목록이 1000 건 상한이라 그 밖은 읽지 못했고, 생성 모듈이 Publish 에서 몇 ms 걸렸는지는 재지 않았다.
+
+**Phase 5 닫힘 (2026-12-13, 사용자 요청 「phase5 닫힘선언 해」).** 이 Phase 의 변경은 테스트 (`adr344G5Counts.test.ts` · `adr344ColorScheme.test.tsx`) · 하니스 선택자 한 줄 (`perf-baseline.mjs`) · 문서뿐이고 `src` 동작 변경이 0 이므로 판독 루프 종결 규칙 §3 에 따라 별도 판독 없이 실행자가 닫는다. 근거: 호출 횟수 고정 4 + 원복 RED 2 · 페이지 colorScheme 1 + 원복 RED · live (Builder 첫 표시 · 비기본 전환 · 다크 · system · 로컬 Publish) · ratchet 은 「측정 불가」 이나 변경 전후 `select` · `edit` 결정 횟수 차이 0 · 첫 로드 중앙값 782.5 → 789.0 ms · G3 새 실패 1 (Gantt DOM) 은 변경 전에도 실패.
+
+- **LOW deferred (열림)**: (1) 하니스 약 231 파일이 낡은 `#new-project-name` 선택자를 쓴다 (이 Phase 는 `perf-baseline.mjs` 만 고침). (2) `adr296Vocabulary` 의 unhandled rejection (HEAD 에서도 있음). (3) Figma · pencil import 내부 미확인. (4) 배포 번들의 첫 로드 · `page-switch` · `panel-toggle` · `drag` 부류와 시드 60 외 대조 미실시. (5) ratchet 기준선의 A 초과 88 · G3 Gantt DOM 1 은 ADR-344 와 무관한 기존 항목 — 해당 변경의 담당이 정리한다. (6) Phase 2 · 3 의 LOW deferred (앞 절).
+- **다음**: 전 Phase (0 ~ 5) 가 닫혔고 사용자 요청 「승격해」 로 2026-12-13 Implemented 로 올렸다 (본문 `### Live Exercise` 절 · `completed/` 이동 · README 표와 수 · CHANGELOG).

@@ -1,10 +1,12 @@
 # ADR (Architecture Decision Records) 관리 대시보드
 
+> **2026-12-13 ADR-344 Implemented** (사용자 `/execute-adr 344` — Phase 0 ~ 5, G0 ~ G5 · 승격은 사용자 요청): 새 프로젝트가 `adaptive-v1` Default 테마 (Blue · Neutral) 로 시작하고, Accent 원색을 유지하되 선택한 Tone 의 배경에 필요한 곳만 명도를 보정한다 (승인 10색 · 흑백 채움 전경 · 달력 선택 칸은 버튼 계열 역할). 기존 프로젝트의 테마는 그대로 (ADR-302 · 마이그레이션 없음 — 달력 선택 칸 색만 바뀜). 기본 조합 첫 화면은 생성기를 불러오지 않고 첫 로드 차이 없음 (중앙값 782.5 → 789.0 ms · 개발 서버). 본문을 `completed/` 로 옮김. 열림 7 · 완료 358 · 합계 365. [ADR-344](completed/344-theme-accent-tone-contrast.md)
+
 > **2026-12-12 ADR-341 · 342 · 343 Round 2 판독 (codex 수리 검증) 반영** — HIGH 8 · MEDIUM 1 수리 (리뷰 기록 pending 0). 단위 상태는 새 선언 `unitStates` 의 동반 집계 (`valueCount` · 같은 범위 행 수) 로만 서버에서 증명 · Chart 제약은 격자 칸 단위 · 계층 순회는 전체 행 수 (`treeCountPath`) 로 완결 확인 · 맨 위 단계는 `childTopParam` · 기존 `{{ parentKey }}` 템플릿만 있는 계층 Table 은 거절 · 순환 검사는 표를 넘는 그래프 · body 기간 항목에 `timeZone` (`periodTimeZone` 선언) · `periods[].dateOnly`. 사용자 결정 341 = 14 · 342 = 15 · 343 = 12. 판독 1 + 수리 검증 1 상한에 닿아 다음 판독 여부는 사용자 판단. 열림 · 합계 수 무변경.
 >
 > **2026-12-12 ADR-341 · 342 · 343 Round 1 판독 (codex) 반영** — HIGH 12 · MEDIUM 2 를 본문 · breakdown · Gate 에 수리 (리뷰 기록 outcome 전부 fixed). 세 ADR 사이 계약 셋을 맞춤: 단위 쌍 수량 집계의 세 상태 (`single` · `mixed` · `unknown` — 341 규칙 · 342 요청 형식), `suffix` 기준 시각 인자를 채우는 기간 (`periods[].asOfServer` — 343 이 채우고 342 가 자리), 선택지 순서의 최소 · 최대 (`compareOptionOrder` — 343 의 「가장 급한 등급」). 사용자 결정 341 = 14 · 342 = 12 · 343 = 12. 수리 검증 대기. 열림 · 합계 수 무변경.
 >
-> **2026-12-12 ADR-344 Proposed 추가** — [새 프로젝트의 Accent 원색과 Tone별 대비](344-theme-accent-tone-contrast.md). 현행 resolver에서 10색 × 9 Tone × 2모드의 버튼 채움 원색 일치는 0/180. 흑백 전경과 배경 5개의 휴지 대비만 보면 144건에서 원색을 쓸 수 있다. C안은 역할별로 원색을 먼저 시험하고 필요한 경우에만 명도를 보정한다. 사용자 확정은 선택 필드, 기존 테마 유지, 새 프로젝트 적용, 마이그레이션 없음. 미결정 3건은 10색과 기본 조합, 채움 전경, 밝은 면의 경계 처리다. 작성 시점의 파일 기준으로 열림 8 (병행 작성 중인 341~343 포함) · 보관 363 (비 ADR 5건 제외) · 합계 371이다.
+> **2026-12-12 ADR-344 Proposed 추가** — [새 프로젝트의 Accent 원색과 Tone별 대비](completed/344-theme-accent-tone-contrast.md). 현행 resolver에서 10색 × 9 Tone × 2모드의 버튼 채움 원색 일치는 0/180. 흑백 전경과 배경 5개의 휴지 대비만 보면 144건에서 원색을 쓸 수 있다. C안은 역할별로 원색을 먼저 시험하고 필요한 경우에만 명도를 보정한다. 사용자 확정은 선택 필드, 기존 테마 유지, 새 프로젝트 적용, 마이그레이션 없음. 미결정 3건은 10색과 기본 조합, 채움 전경, 밝은 면의 경계 처리다. 작성 시점의 파일 기준으로 열림 8 (병행 작성 중인 341~343 포함) · 보관 363 (비 ADR 5건 제외) · 합계 371이다.
 >
 > **2026-12-12 ADR-341 · 342 · 343 Proposed 추가** (사용자 요청 — 「온톨로지 개념으로 현재 프로젝트에 도입 가능 한가」 → 「ai를 사용하지 못하는 폐쇠망 환경 일수도있다」 → 「빌더는 주로 기업 물류, 엔진구조, 전투기 기체의 부품, 엔진 수명 관리등 , 산업 전반적인 엔터프라이즈 급 을 대상으로 하고있다」 → 「그런기준이라면 table 컴퍼넌트도 수정이 같이 되어야하지않나」 → 「멀티agent로 모든 ADR부터 동시 작성해」): 데이터 의미 층 세 건 — 별도 온톨로지 층을 두지 않고 `CollectionEntry` 를 넓힌다. 341 이 base (필드 정의), 342 · 343 은 그것을 읽는 응용이고 구현 순서는 341 → 342 · 343 병렬이다. 조사 (HEAD `e0254b4ad8` — 코드 읽기 · 외부 조사 7 건, 실행 확인 없음) — 행마다 Badge 색을 바꿀 수 없음 (행 값 연결 허용표에 `variant` 없음) · 표 칸은 글자와 태그뿐 · 숫자 형식은 요소 prop 에만 · 제목 추정 규칙이 세 곳에서 갈림 · 계층 표 합계가 모든 단계를 더함 · 서버가 쪽을 나누는 계층 표는 전량 로드 뒤 1 만 행 상한 · 조회 형식 기본이 json-server 모양 · 역방향은 개수만 · 보기 조건 값에 경로 param 을 못 씀. **341** 채택 D — 필드 정의를 넓히고 읽기 함수 한 모듈을 모든 소비자가 지난다 (요소 값은 override, 제약 넷은 override 불가). 선택지는 새 타입이 아니라 `string` · `number` 필드의 `options` 속성. ADR-313 결정 4 · 338 결정 4 · 320 결정 8 을 바꾼다. 사용자 결정 11. **342** 채택 D — ADR-315 의 서버 선언 조회를 넓힘 (`childrenOf`) + 계층 합계 범위 (`treeTotals`) + 조회 형식 설정과 서버 종류 프리셋 (Spring `Pageable` · 전자정부 프레임워크 · Querydsl). 사용자 결정 7. **343** 채택 D — 관계는 참조하는 쪽에만 저장하고 역방향 · 기간 · 집계 (`rollup`) · 한계 등급은 선언을 읽는 단계에서 계산, 보기 조건 값에 `!params` · `!row`. 사용자 결정 10. 세 건 모두 리뷰 전. 범위 밖: 가져오기 규칙 추론 · 표 단위 동작 (341 「후속 방향」 에 방향만) · 로그인 · 역할 · Publish 인증 값 · 변경자 기록 (별도 주제). 열림 8 · 완료 357 · 합계 365. [341](341-data-field-semantics-title-choice-format.md) · [342](342-hierarchy-totals-lazy-children-spring-query-presets.md) · [343](343-relation-read-reverse-list-period-rollup-limit.md)
 >
@@ -1056,11 +1058,6 @@
 
 ### 진행 중 / 미구현 (Proposed / Accepted / In Progress)
 
-#### [344](344-theme-accent-tone-contrast.md) — 새 프로젝트의 Accent 원색과 Tone별 역할 대비
-
-- **상태** — Accepted 2026-12-12 (`/execute-adr 344` · 설계 리뷰 round 1 ~ 4 종결) · Phase 0 · 1 · 2 · 3 · 4 완료 · Phase 5 일부 (호출 횟수 · 모듈 요청 · 다크 모드, ratchet 대기) (기준선 90조합 · `colorModel` 저장 경계 · 생성기 · 승인 10색 · 기본 조합 seed — 원색이 남는 칸 144/180 이 설계 표와 일치 · 채움 위 전경 역할 · 달력 선택 칸 · Themes 패널 · 새 프로젝트의 `adaptive-v1` Default 테마). 사용자 결정 3건 확정 (2026-12-12). ADR-302 후속. 기존 무테마 문서와 기존 테마를 변환하지 않는다.
-- **규모** — 프리셋 선택 필드 1개 · 10색과 Custom · 9 Tone · 2모드 · 기본 180 + 추천 720 조합 · Canvas·Preview·Publish. [단계별 설계](design/344-theme-accent-tone-contrast-breakdown.md)
-
 #### [343](343-relation-read-reverse-list-period-rollup-limit.md) — 관계 읽기 — 관련 항목 목록 · 기간 있는 관계 · 관련 행 집계 · 한계 표시
 
 - **상태**: Proposed 2026-12-12 (사용자 요청 — 방향 원문은 본문 Status). Round 1 (HIGH 3 · MEDIUM 1) · Round 2 (HIGH 2) 수리 — 판독 루프 상한 도달, 다음 판독은 사용자 판단. ADR-341 의 응용 (선택지 · 등급 · 숫자 형식을 읽는다), ADR-342 와 schema 직교.
@@ -1126,14 +1123,13 @@
 |  4   | [341](341-data-field-semantics-title-choice-format.md)                                         | Proposed 2026-12-12 · Round 2 수리 · 다음 판독 사용자 판단 · 342 · 343 의 base            | 리뷰 (`/review-adr 341`) pending 0 뒤 · 사용자 결정 11 · ADR-313 · 338 · 320 의 결정 셋을 바꿈 (본문 HC7)                                                                                                                                |
 |  5   | [342](342-hierarchy-totals-lazy-children-spring-query-presets.md)                              | Proposed 2026-12-12 · Round 2 수리 · 다음 판독 사용자 판단                                | 341 Phase 1 (필드의 기본 집계 읽기) 만 선행 — 조회 형식 프리셋 (Phase 2) 은 341 과 무관하게 착수 가능 · 사용자 결정 7                                                                                                                    |
 |  5   | [343](343-relation-read-reverse-list-period-rollup-limit.md)                                   | Proposed 2026-12-12 · Round 2 수리 · 다음 판독 사용자 판단                                | 341 (선택지 · 등급 · 숫자 형식) 선행 · 342 와 병렬 가능 (요청 자리는 342 Decision 7) · 사용자 결정 10                                                                                                                                    |
-| 독립 | [344](344-theme-accent-tone-contrast.md)                                                       | Accepted 2026-12-12 · Phase 0 · 1 · 2 · 3 · 4 완료 · Phase 5 일부 · 결정 3건 확정         | ADR-302 구현 완료 · 데이터 필드 ADR과 독립 · 기존 문서와 신규 생성 경로를 따로 검증                                                                                                                                                      |
 |  —   | [245](245-ai-panel-on-device-model-path.md)                                                    | **사용자 보류 2026-10-16** 「adr 245는 미뤄졌다」 — 선택 경로 (no-go 종결도 정상)         | 재개는 사용자 지시 · 사용자 결정 5건 (G0 절대 목표 · 요청 세트 · 소속 · 채택 근거 · 자격 기기)                                                                                                                                           |
 |  —   | [921](completed/921-render-scene-backend-integration.md)                                       | **Deprecated 2026-10-07** (사용자 결정)                                                   | 재개 = native · SDK · Rust compile 요구 확정 시 새 ADR                                                                                                                                                                                   |
 |  —   | 부분 완료 [019](completed/019-icon-system.md) · [025](completed/025-s2-named-color-palette.md) | P4                                                                                        | 각 항목의 재개 조건 발생 시                                                                                                                                                                                                              |
 
 ---
 
-## 완료 ADR (357)
+## 완료 ADR (358)
 
 > 상세는 각 본문이 정본이다. 구 README 의 **비고** 열 서술 (최장 셀 14KB — ADR-912 행이 표
 > 전체를 그 폭으로 채워 3.2MB 를 만들었다) 은
@@ -1498,6 +1494,7 @@
 | [338](completed/338-reference-field-path-read.md) | 참조 열을 따라 읽기 — 목록의 읽는 자리가 참조 대상 행의 값을 읽는다 (「Page」 열은 그 한 경우) | Implemented | 2026-12-10 |
 | [339](completed/339-page-item-title-breadcrumbs-tab-title.md) | 상세 페이지의 항목 제목 — Breadcrumbs 의 그 페이지 항목과 탭 제목이 페이지가 보여 주는 행의 제목을 읽는다 | Implemented | 2026-12-11 |
 | [340](completed/340-app-frame-preset-header-content-area-mobile-nav.md) | App frame preset 완성 — 헤더 원본 · 콘텐츠 카드 배치 넷 · mobile 내비게이션 · 랜드마크 이동 | Implemented | 2026-12-11 |
+| [344](completed/344-theme-accent-tone-contrast.md) | 새 프로젝트의 Accent 원색과 Tone별 역할 대비 — `colorModel: "adaptive-v1"` 프리셋 필드 (새 프로젝트만 · 기존 테마 유지) · 원색 보존 · 역할별 명도 보정 · 흑백 채움 전경 `on-accent-fill` · 승인 10색 · 달력 선택 칸은 버튼 계열 역할 | Implemented | 2026-12-13 |
 | [304](completed/304-app-frame-layout-presets.md) | Spectrum App frame 을 Navigator Layouts 로 — App frame preset 묶음 3 (header · app-shell · app-shell + end, 슬롯 = Nav · SideNavPanel instance, 사이드 폭 200) · 콘텐츠 영역 preset 의 중첩 적용 (컨테이너 단위 · 안쪽 `main` → `section`) · tablet 에서 nav 패널 접힘 (판정 하나를 Canvas · DOM 이 같이 읽음) · 랜드마크는 Frame `elementType` | Implemented | 2026-12-09 |
 
 **Phase 0 baseline 문서** (ADR 아님 — 게이트 기준선): [035](completed/035-phase-0-baseline.md) · [037](completed/037-phase-0-baseline.md) · [039](completed/039-phase-0-baseline.md) · [040](completed/040-phase-0-baseline.md)

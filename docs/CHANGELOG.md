@@ -31,6 +31,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Library의 Card Preview에 크기·밀도별로 자동 적용되던 음수 margin을 제거했다. Canvas와 Preview 모두 카드의 padding 안에 Preview를 배치한다.
 
+## [ADR-344 Implemented — 새 프로젝트의 색] - 2026-12-13
+
+### Changed
+
+- **새 프로젝트의 색이 선택한 Accent 원색에서 시작한다** (ADR-344, 사용자 결정 2026-12-12): 새 프로젝트는 Blue · Neutral 의 `adaptive-v1` Default 테마를 가지고, 사용자가 고른 Accent 는 원색을 유지한 채 선택한 Tone 의 배경에 대비가 모자란 곳만 명도가 조정된다. 버튼 채움 위 글자는 흰색 · 검정을 자동으로 고른다 (밝은 Yellow 는 검정 글자). 승인된 10색을 Themes 패널 견본으로 고를 수 있다. 이미 있는 프로젝트의 테마와 색은 변하지 않는다 (ADR-302 방식 유지, 마이그레이션 없음).
+- **기존 프로젝트의 달력 선택 칸 색이 바뀐다** (사용자 결정 「S2와 같게 맞춤」): Calendar · RangeCalendar 의 선택 · 시작 · 끝 칸이 버튼과 같은 역할의 색을 쓴다 (Dark 에서 한 단 · hover · 선택 + invalid 가 달라진다).
+
+## [ADR-344 Phase 5 — 동작 · 비용 확인] - 2026-12-13
+
+### Changed
+
+- **새 색 모델의 비용과 동작을 확인했다** (ADR-344): 기본 조합의 첫 화면은 색 생성기를 불러오지 않고, 테마를 바꾼 편집만 한 번 계산한다 (무관한 편집 · Undo · Redo 는 0 — 테스트로 고정). 새 프로젝트의 첫 로드는 변경 전과 차이가 없다 (중앙값 782.5 → 789.0 ms, 개발 서버). 다크 모드 · system 전환 · 페이지 색상 모드 재정의가 Builder 와 Publish 에서 같은 값으로 나온다. 사용자가 볼 화면 변화는 없다.
+
 ## [ADR-344 Phase 4 — 새 프로젝트의 Default 테마] - 2026-12-13
 
 ### Changed

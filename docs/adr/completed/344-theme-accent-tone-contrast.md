@@ -2,26 +2,26 @@
 
 ## Status
 
-Accepted — 2026-12-12 (사용자 `/execute-adr 344` 착수 요청 · 설계 리뷰 [round 1 ~ 4](reviews/344.md) 종결 — pending 0 · HIGH 2 전부 fixed). Phase 0 · 1 부터 실행한다. 사용자 결정 1 ~ 3 은 Phase 2 (생성) 직전에 확인한다.
+Implemented — 2026-12-13 (사용자 `/execute-adr 344` — Phase 0 ~ 5, G0 ~ G5 · 승격은 사용자 요청 「승격해」. 2026-12-12 Accepted: 설계 리뷰 [round 1 ~ 4](../reviews/344.md) 종결 — pending 0 · HIGH 2 전부 fixed). 사용자 결정 1 ~ 3 은 2026-12-12 확정.
 
 - 사용자 요청: /create-adr (2026-12-12) — 「ADR설계 시작해」
 - 방향을 정한 사용자 원문 — 「Pantone 컬러 중 Composition의 디자인 방향에 어울리는 10색 찾아줘」, 「기준 색과 light, dark 왜 별도의 값을 가지고 있지?」, 「선택된 tone 값이 명도 체계 에 반영 되어야 하는것 아닌가?」
 - 확정한 적용 범위 — 「테마에 선택 필드 추가 · 기존 테마 유지, 새 프로젝트는 새 방식 적용」, 「마이그레이션 필요없다」. 기존 데이터 변환, 자동 승격, 전환 도구를 만들지 않는다.
-- [ADR-302](completed/302-theme-color-two-axis-spectrum-ladders.md)는 구현된 기반이다. 같은 D3에서 새 프로젝트의 생성 정책을 추가하는 후속 결정이다. 기존 결정의 효력과 기존 테마의 결과를 유지한다 (예외 하나 — 달력 선택 칸, Decision 4). 아래 색상·역할 정책은 제안 단계다.
+- [ADR-302](302-theme-color-two-axis-spectrum-ladders.md)는 구현된 기반이다. 같은 D3에서 새 프로젝트의 생성 정책을 추가하는 후속 결정이다. 기존 결정의 효력과 기존 테마의 결과를 유지한다 (예외 하나 — 달력 선택 칸, Decision 4). 아래 색상·역할 정책은 제안 단계다.
 
-> 설계 리뷰 round 1 (2026-12-12, [reviews/344.md](reviews/344.md)) 반영 — Code 보기 `theme.css` 의 테마 쓰기 경로를 Decision 1 · R1 · G1 에 넣었다 (HIGH). 사용자 결정 2 에 프리셋 · 모드별 글자색 결과 표를 붙였다 (MEDIUM). `accent` 의 hover · pressed 면과 새 기본 조합의 생성 seed 를 breakdown 에 넣었다 (LOW 2). 사용자 결정 3건은 그대로 열려 있다.
+> 설계 리뷰 round 1 (2026-12-12, [reviews/344.md](../reviews/344.md)) 반영 — Code 보기 `theme.css` 의 테마 쓰기 경로를 Decision 1 · R1 · G1 에 넣었다 (HIGH). 사용자 결정 2 에 프리셋 · 모드별 글자색 결과 표를 붙였다 (MEDIUM). `accent` 의 hover · pressed 면과 새 기본 조합의 생성 seed 를 breakdown 에 넣었다 (LOW 2). 사용자 결정 3건은 그대로 열려 있다.
 >
 > Codex 판독 round 3 (2026-12-12) 반영 — 네 건을 코드로 확인했다. 달력 선택 칸을 S2 와 같은 단의 기존 역할로 바꾼다 (HIGH — 사용자 결정 2026-12-12 「S2와 같게 맞춤」: 두 모델이 같이 쓰는 rule 이라 기존 프로젝트의 달력 선택 칸 색도 바뀐다, Decision 4). Code 보기의 Tone 목록을 문서의 9종으로 (MEDIUM, G1). 새 모델의 패널 색 입력은 자동값과 같아도 저장한다 (MEDIUM, Decision 6). 기본 조합 seed 에 두 축 사다리를 넣는다 (MEDIUM, breakdown §3).
 
-> **Phase 0 · 1 완료 (2026-12-12)** — 기준선 90조합 고정 · `colorModel` 저장 경계 (검증 · 복제 · 수정 · 투영 · 삭제 거절 · Code 보기). 새 프로젝트의 생성 기본값은 아직 바뀌지 않는다 (Phase 4). 남은 Phase 2 ~ 5 는 사용자 결정 1 ~ 3 확인 뒤 이어간다. 근거 · 실행 기록은 [breakdown §6](design/344-theme-accent-tone-contrast-breakdown.md#6-실행-기록).
+> **Phase 0 · 1 완료 (2026-12-12)** — 기준선 90조합 고정 · `colorModel` 저장 경계 (검증 · 복제 · 수정 · 투영 · 삭제 거절 · Code 보기). 새 프로젝트의 생성 기본값은 아직 바뀌지 않는다 (Phase 4). 남은 Phase 2 ~ 5 는 사용자 결정 1 ~ 3 확인 뒤 이어간다. 근거 · 실행 기록은 [breakdown §6](../design/344-theme-accent-tone-contrast-breakdown.md#6-실행-기록).
 >
-> **Phase 2 완료 (2026-12-13)** — `adaptive-v1` 생성기 (`adaptiveAccent.ts` — 원색 보존 · 명도만 보정 · 흑백 전경) · 승인 10색 표 · 기본 조합 seed (생성 파일 + 생성 스크립트). 10색 × 9 Tone × 2모드에서 원색이 남는 칸이 설계 표의 144/180 과 일치한다. 기존 모델 출력은 기준선 fixture 그대로. 채움 위 전경의 역할 별칭 · 달력 선택 칸 · 패널은 Phase 3, 새 프로젝트 생성은 Phase 4 — 아직 사용자가 만나는 동작은 바뀌지 않는다. 근거 · 실행 기록은 [breakdown §6](design/344-theme-accent-tone-contrast-breakdown.md#6-실행-기록).
+> **Phase 2 완료 (2026-12-13)** — `adaptive-v1` 생성기 (`adaptiveAccent.ts` — 원색 보존 · 명도만 보정 · 흑백 전경) · 승인 10색 표 · 기본 조합 seed (생성 파일 + 생성 스크립트). 10색 × 9 Tone × 2모드에서 원색이 남는 칸이 설계 표의 144/180 과 일치한다. 기존 모델 출력은 기준선 fixture 그대로. 채움 위 전경의 역할 별칭 · 달력 선택 칸 · 패널은 Phase 3, 새 프로젝트 생성은 Phase 4 — 아직 사용자가 만나는 동작은 바뀌지 않는다. 근거 · 실행 기록은 [breakdown §6](../design/344-theme-accent-tone-contrast-breakdown.md#6-실행-기록).
 
-> **Phase 3 완료 (2026-12-13)** — 채움 위 전경 역할 `on-accent-fill` (`--fg-on-accent-fill`, 기존 모델은 최종 `on-accent` 와 같고 새 모델은 흑백 선택) · 달력 선택 칸을 S2 와 같은 버튼 계열 역할로 (Calendar · RangeCalendar 시작 · 끝 · 오늘 표시, 기존 프로젝트의 Dark 선택 칸 · hover · 선택 + invalid 가 바뀐다 — Decision 4) · Themes 패널 (승인 10색 견본 · 색 이름과 HEX · 자동값과 같아도 저장 · 대비 경고 표시). 추천 팔레트가 Dark 의 `layer-2` 위 선택 표식을 3 아래로 남기던 것을 새 모델에서만 고쳤다. 새 프로젝트 생성 기본값은 아직 바뀌지 않는다 (Phase 4). 근거 · 실행 기록은 [breakdown §6](design/344-theme-accent-tone-contrast-breakdown.md#6-실행-기록).
+> **Phase 3 완료 (2026-12-13)** — 채움 위 전경 역할 `on-accent-fill` (`--fg-on-accent-fill`, 기존 모델은 최종 `on-accent` 와 같고 새 모델은 흑백 선택) · 달력 선택 칸을 S2 와 같은 버튼 계열 역할로 (Calendar · RangeCalendar 시작 · 끝 · 오늘 표시, 기존 프로젝트의 Dark 선택 칸 · hover · 선택 + invalid 가 바뀐다 — Decision 4) · Themes 패널 (승인 10색 견본 · 색 이름과 HEX · 자동값과 같아도 저장 · 대비 경고 표시). 추천 팔레트가 Dark 의 `layer-2` 위 선택 표식을 3 아래로 남기던 것을 새 모델에서만 고쳤다. 새 프로젝트 생성 기본값은 아직 바뀌지 않는다 (Phase 4). 근거 · 실행 기록은 [breakdown §6](../design/344-theme-accent-tone-contrast-breakdown.md#6-실행-기록).
 
-> **Phase 4 완료 (2026-12-13)** — 새 프로젝트가 `adaptive-v1` Default 테마 하나 (Blue · Neutral · md · light, revision 0 · 초기 Undo 0) 를 가지고 만들어진다. 테마가 없는 기존 문서와 가져온 옛 파일은 변하지 않는다 (ADR-302). 실제 Builder 에서 Dashboard 로 새 프로젝트를 만들어 Blue 원색 (`#0072ce`) 으로 시작하는 것, Yellow 로 바꾸면 Button · ToggleButton 이 검정 글자가 되는 것을 로컬 Publish 에서 읽었고 저장 후 재로드에도 남는다. 남은 Phase 5 는 호출 횟수 · 첫 로드 지연 · ratchet 이다. 근거 · 실행 기록은 [breakdown §6](design/344-theme-accent-tone-contrast-breakdown.md#6-실행-기록).
+> **Phase 4 완료 (2026-12-13)** — 새 프로젝트가 `adaptive-v1` Default 테마 하나 (Blue · Neutral · md · light, revision 0 · 초기 Undo 0) 를 가지고 만들어진다. 테마가 없는 기존 문서와 가져온 옛 파일은 변하지 않는다 (ADR-302). 실제 Builder 에서 Dashboard 로 새 프로젝트를 만들어 Blue 원색 (`#0072ce`) 으로 시작하는 것, Yellow 로 바꾸면 Button · ToggleButton 이 검정 글자가 되는 것을 로컬 Publish 에서 읽었고 저장 후 재로드에도 남는다. 남은 Phase 5 는 호출 횟수 · 첫 로드 지연 · ratchet 이다. 근거 · 실행 기록은 [breakdown §6](../design/344-theme-accent-tone-contrast-breakdown.md#6-실행-기록).
 
-> **Phase 5 일부 완료 (2026-12-13)** — 호출 횟수 (기본 조합 첫 표시 · 무관한 편집 · Undo/Redo 는 생성기 0, 테마를 바꾼 step 은 1) 를 테스트로 고정하고, 개발 서버에서 기본 조합 첫 화면이 생성 모듈을 요청하지 않는 것 · 비기본이면 1 번 요청하는 것 · 다크 모드와 system 전환 (Builder · 로컬 Publish) 을 읽었다. 남은 것은 `pnpm perf:baseline` · `pnpm gate:perf-ratchet` (하니스 인증 복구 필요), 첫 로드 3 초의 변경 전후 대조, `adr248-g3` 이다. [breakdown §7](design/344-theme-accent-tone-contrast-breakdown.md#7-phase-5--동작--비용-2026-12-13-일부-완료--ratchet-은-인증-복구-뒤).
+> **Phase 5 완료 (2026-12-13)** — 호출 횟수 (기본 조합 첫 표시 · 무관한 편집 · Undo/Redo 는 생성기 0, 테마를 바꾼 step 은 1) 를 테스트로 고정하고, 개발 서버에서 기본 조합 첫 화면이 생성 모듈을 요청하지 않는 것 · 비기본이면 1 번 요청하는 것 · 다크 모드와 system 전환 (Builder · 로컬 Publish) · 페이지 `colorScheme` 재정의 · Publish 의 모듈 요청을 확인했다. `pnpm gate:perf-ratchet` 는 「측정 불가」 로 통과했고 변경 전후 `select` · `edit` 결정 횟수 차이는 0, 첫 로드 중앙값은 782.5 → 789.0 ms (개발 서버). `adr248-g3` 의 새 실패 1 (Gantt DOM) 은 변경 전에도 실패한다. 변경이 테스트 · 하니스 · 문서뿐이라 판독 없이 실행자가 닫았다. [breakdown §7](../design/344-theme-accent-tone-contrast-breakdown.md#7-phase-5--동작--비용-2026-12-13-완료).
 
 ## Context
 
@@ -65,20 +65,20 @@ Accepted — 2026-12-12 (사용자 `/execute-adr 344` 착수 요청 · 설계 �
 **C를 제안한다.** 사용자가 고른 원색은 입력으로 보존한다. 출력은 같은 원색을 먼저 시험하고 조건에 맞지 않는 역할만 조정한다. A는 같은 색상각·채도에서 사용자가 선택한 명도의 차이를 잃는다. B는 전경만으로 바깥 경계와 링크 대비를 해결할 수 없다. C의 추가 비용은 테마 단위 계산과 역할별 검증 범위로 제한한다.
 
 1. **세대 구분** — 테마 프리셋의 선택 필드 `colorModel`에 `adaptive-v1`이 있는 경우에만 새 정책을 쓴다. 새 프로젝트 생성 시 해당 값을 가진 실제 기본 테마를 함께 만든다. 필드가 없는 기존 테마와 가상 테마는 ADR-302를 유지한다. 복제는 원본 정책을 따른다. 원본 없이 만드는 테마 (Code 보기 `theme.css` 의 새 블록) 는 그때의 활성 테마 모델을 잇는다. `adaptive-v1` 테마가 프로젝트의 마지막 테마면 삭제 명령이 거절한다 — 테마가 0개가 되면 가상 테마의 기존 정책으로 돌아가고 되돌릴 수단이 없기 때문이다. 기존 테마만 있는 프로젝트의 삭제 동작은 그대로다. 저장된 데이터의 일괄 수정, 로드 시 채워 넣기, 기존 프로젝트의 자동 전환은 없다.
-2. **기준색** — 기존 10개 tint 이름과 9개 Tone을 유지한다. 새 테마에서만 [선정한 10색](design/344-theme-accent-tone-contrast-breakdown.md#palette)을 사용한다. Custom Accent도 동일한 계산을 거친다. 원색은 견본·추천의 입력이고 `accent`, `accent-fill`, `accent-content`는 각 용도의 출력이다. 프리셋을 고를 때 계산 결과를 Custom HEX로 되쓰지 않는다.
+2. **기준색** — 기존 10개 tint 이름과 9개 Tone을 유지한다. 새 테마에서만 [선정한 10색](../design/344-theme-accent-tone-contrast-breakdown.md#palette)을 사용한다. Custom Accent도 동일한 계산을 거친다. 원색은 견본·추천의 입력이고 `accent`, `accent-fill`, `accent-content`는 각 용도의 출력이다. 프리셋을 고를 때 계산 결과를 Custom HEX로 되쓰지 않는다.
 3. **Tone과 명도** — Tone으로 모드별 페이지·기본 바탕·층·올린 면을 만든다. 명시적으로 편집한 배경을 포함해 한 역할이 올라가는 바탕 중 대비가 가장 낮은 경우를 기준으로 삼는다. 충분하면 원색을 그대로 쓴다. 부족하면 색상각을 유지하고 명도를 조정하며 sRGB 범위를 벗어날 때만 채도를 줄인다. 임의 노드 픽셀을 읽거나 화면마다 색을 재계산하지 않는다.
-4. **채움과 전경** — 활성 Accent 버튼 계열은 휴지와 상호작용 상태에 공통으로 쓸 `on-accent-fill`을 흰색·검정 중에서 고른다. 채움과 바깥 배경의 대비도 동시에 검사한다. 선택 행·배지·체크 표식의 `on-accent`는 공유 규칙을 유지한다. 글자·선·포커스·선택·은은한 면은 각각의 실제 색상쌍으로 판정한다. 기본 primary 버튼의 neutral 역할은 유지한다. 달력의 선택 칸 (Calendar 선택 날짜 · RangeCalendar 범위 시작 · 끝) 은 설치된 S2 와 같은 단인 버튼 계열로 옮긴다 — 면 `accent-fill` · hover `accent-fill-hover` · 글자 `on-accent-fill`, 선택 + invalid 는 `negative-fill` · `negative-fill-hover` · `on-negative`. 선택 칸 위의 오늘 표시는 그 칸의 글자 역할을 따른다. 이 rule 은 두 모델이 같이 쓰므로 기존 프로젝트의 달력 선택 칸도 바뀐다 (사용자 결정 2026-12-12 — 「기존 테마의 결과 유지」 의 유일한 예외, [변경 전후 값](design/344-theme-accent-tone-contrast-breakdown.md#달력-선택-칸-사용자-결정-2026-12-12-s2와-같게-맞춤)).
+4. **채움과 전경** — 활성 Accent 버튼 계열은 휴지와 상호작용 상태에 공통으로 쓸 `on-accent-fill`을 흰색·검정 중에서 고른다. 채움과 바깥 배경의 대비도 동시에 검사한다. 선택 행·배지·체크 표식의 `on-accent`는 공유 규칙을 유지한다. 글자·선·포커스·선택·은은한 면은 각각의 실제 색상쌍으로 판정한다. 기본 primary 버튼의 neutral 역할은 유지한다. 달력의 선택 칸 (Calendar 선택 날짜 · RangeCalendar 범위 시작 · 끝) 은 설치된 S2 와 같은 단인 버튼 계열로 옮긴다 — 면 `accent-fill` · hover `accent-fill-hover` · 글자 `on-accent-fill`, 선택 + invalid 는 `negative-fill` · `negative-fill-hover` · `on-negative`. 선택 칸 위의 오늘 표시는 그 칸의 글자 역할을 따른다. 이 rule 은 두 모델이 같이 쓰므로 기존 프로젝트의 달력 선택 칸도 바뀐다 (사용자 결정 2026-12-12 — 「기존 테마의 결과 유지」 의 유일한 예외, [변경 전후 값](../design/344-theme-accent-tone-contrast-breakdown.md#달력-선택-칸-사용자-결정-2026-12-12-s2와-같게-맞춤)).
 5. **ADR-302와의 경계** — 새 정책에서만 Decision 1의 원본 명도 처리와 Decision 2의 Accent 역할별 단계·흰 전경 고정을 일부 대체한다. 기존 사용자 결정 4의 흰 글자 예외는 아래 결정 2의 승인 대상이다. Tone 13단·Accent 16단, 기존 status·named 색, 한 번의 스냅샷 해석과 렌더러 대칭은 유지한다. 역할 값은 단계와 달라질 수 있다.
 6. **최종값 우선** — 사용자가 개별 지정한 역할은 잠근다. 새 모델에서는 지정한 색이 자동값과 같아도 저장하고, 재설정으로만 잠금을 푼다. 추천 팔레트가 맡는 역할과 명시 델타·기존 키 전파까지 반영한 뒤 최종 색상쌍을 검사한다. 자동 생성 실패는 출시 차단이다. 사용자가 고정한 값 때문에 풀 수 없는 쌍은 해당 값과 원인을 표시한다. 대비를 확인할 수 없는 값도 통과로 기록하지 않는다.
 
-> 구현 상세와 현행 실측은 [설계 breakdown](design/344-theme-accent-tone-contrast-breakdown.md)에 둔다.
+> 구현 상세와 현행 실측은 [설계 breakdown](../design/344-theme-accent-tone-contrast-breakdown.md)에 둔다.
 
 ### 사용자 결정 3건
 
 저장 경계와 마이그레이션 제외는 확정됐다. 아래 세 항목은 2026-12-12 `/execute-adr 344` 중 Phase 2 착수 전에 사용자가 **모두 권장안으로 확정**했다 (AskUserQuestion — 결정 1 「제안안 확정」, 결정 2 「흑백 자동 선택」, 결정 3 「채움 명도 보정 + hover 는 글자 대비만」). 결정 3 의 hover 는 글자 대비 4.5 와 휴지와의 OKLab 거리만 요구하고 바깥 대비 3 은 요구하지 않는다 — breakdown 역할 표의 「hover 면도 같다」 와 「hover 면도 바깥 대비 3」 은 이 결정으로 **hover 면은 바깥 대비 제외**로 고친다 (Phase 2 구현 전 breakdown 반영).
 
 1. **색상과 초기 조합** — 제안한 화면용 10색과 Blue 285 C 계열 · Neutral을 새 기본으로 권장한다. 기존 테마의 Blue는 Spectrum 값을 유지한다. 제품 UI에는 색상 이름과 HEX를 표시한다.
-2. **전경색 예외** — 새 채움 전용 전경에 흰색·검정 자동 선택을 허용하는 안을 권장한다. 이 안에서는 노란 계열만이 아니라 Light 의 Green · Turquoise · Cyan, Dark 의 Orange · Yellow · Green · Turquoise · Cyan 버튼이 원색 + 검정 글자가 된다. 흰색 고정이면 같은 조합의 채움을 흰 글자가 읽히는 명도까지 어둡게 한다 (원색 유지 후보 144/180 → 72/180). 프리셋 · 모드별 결과는 [breakdown 의 표](design/344-theme-accent-tone-contrast-breakdown.md#전경색-선택의-결과-사용자-결정-2)를 보고 정한다.
+2. **전경색 예외** — 새 채움 전용 전경에 흰색·검정 자동 선택을 허용하는 안을 권장한다. 이 안에서는 노란 계열만이 아니라 Light 의 Green · Turquoise · Cyan, Dark 의 Orange · Yellow · Green · Turquoise · Cyan 버튼이 원색 + 검정 글자가 된다. 흰색 고정이면 같은 조합의 채움을 흰 글자가 읽히는 명도까지 어둡게 한다 (원색 유지 후보 144/180 → 72/180). 프리셋 · 모드별 결과는 [breakdown 의 표](../design/344-theme-accent-tone-contrast-breakdown.md#전경색-선택의-결과-사용자-결정-2)를 보고 정한다.
 3. **밝은 채움 경계** — 바깥과 3:1이 되지 않는 Yellow·Orange 등은 채움 명도를 보정하는 안을 권장한다. 원색을 고정하고 경계선을 추가하려면 버튼별 테두리와 상태 규칙을 추가로 설계해야 한다. hover 면에도 같은 바깥 대비를 요구할지도 같이 정한다 — 요구하면 새 기본색 Blue `#0072CE` 의 Dark 버튼이 9 Tone 중 7 (Neutral 포함) 에서 원색으로 남지 못한다 (breakdown 「전경색 선택의 결과」 의 hover 계산).
 
 ## Risks
@@ -103,6 +103,19 @@ Accepted — 2026-12-12 (사용자 `/execute-adr 344` 착수 요청 · 설계 �
 | G5   | 적용 전   | 성능 제약과 회귀 검사, 생성물 동기화, 범위별 테스트·타입·preflight 통과. 구현 승격 전에 Live Exercise 기록                                                                                                                                         | 새 생성 경로 비용·불일치 수리            |
 
 G1~G5는 구현 단계의 로컬 검증 조건이다. 코드와 함께 실행할 회귀 검사는 기존 pre-push 또는 `push: main` 경로에 연결한다.
+
+### Live Exercise
+
+2026-12-13, 실행자 확인 (사용자 confirm 아님). Chrome DevTools MCP (개발 서버 5173 · 헤드리스 아님, 사용자 Chrome · CPU throttle 없음) · Playwright (성능 대조). 임시 프로젝트 `zz-adr344-p3` · `p4` · `p5` · `p5b` 를 Dashboard 로 만들어 확인하고 모두 삭제했다 — 사용자 프로젝트 · 탭은 건드리지 않았다. 단계별 기록은 [breakdown §6 · §7](../design/344-theme-accent-tone-contrast-breakdown.md#6-실행-기록).
+
+- **새 프로젝트 생성 (G4)**: Dashboard 「New project」 로 만든 프로젝트가 `adaptive-v1` Default 테마 (Blue · Neutral · md · light) 하나로 시작한다. accent Button · 강조 선택 ToggleButton 이 Canvas 와 로컬 Publish 에서 채움 `#0072ce` · 글자 `#ffffff`. 테마 tint 를 Yellow 로 바꾸면 채움 `#b48a00` · 글자 `#000000` (Canvas record · Publish 계산 색 모두), 저장 후 재로드에도 남는다.
+- **Themes 패널 (Phase 3)**: Green 테마에서 패널의 Yellow 견본을 실제로 눌러 바꾸고, Preview (Compare Mode iframe) 에서 달력 선택 칸 · 버튼이 같은 단의 역할 값으로 나오는 것을 계산된 색으로 읽었다.
+- **다크 · system · 재정의**: `darkMode` `dark` → Builder `colorMode` dark, `system` 은 OS 색 모드를 따른다 (Light · Dark 에서 Builder 와 로컬 Publish 모두 — Yellow 조합 Light 채움 `#b48a00` · Dark `#f6be00` · 글자 `#000000`, 바탕 `#ffffff` ↔ `#0e1213`). 규칙의 페이지 `colorScheme` 재정의는 Publish 단위 시험 (`adr344ColorScheme.test.tsx` + 원복 RED) 으로만 확인했다.
+- **생성 모듈 요청 (G5)**: Builder 의 기본 조합 첫 화면은 `ladderGenerate` 요청 0 (seed 1 · 로더 1), `updateTheme` 으로 비기본 조합을 고르면 1, 다시 기본으로 돌아가면 추가 0. Publish 는 문서를 읽기 전에 늘 모듈을 요청한다 (설계대로 — seed 1 · `ladderGenerate` 1, 대기 상태 없이 최종 색).
+- **호출 횟수**: `adr344G5Counts.test.ts` 4 — 기본 조합 첫 표시 · 무관한 편집 12 + Undo/Redo 4 는 생성기 0, 테마를 바꾼 step 만 1, 테마 복제 · 활성 전환의 횟수. 원복 RED 2 (adaptive 가 사다리를 요구하게 한 변이 · `touchesTheme` 을 항상 참으로 한 변이) 가 각각 3 / 4 로 실패.
+- **비용 (G5)**: `pnpm gate:perf-ratchet` 는 같은 조건 재실행의 값이 달라 「측정 불가」 로 통과 · 기록 (기준선 갱신 없음). 변경 전 `f0fb6b383f` ↔ 현재 `bef739d8eb` 를 같은 worktree · 옵션 (시드 60 · `--fixed-inputs --call-counts` · `select` · `edit`) 으로 각 2 회 대조한 결정 횟수 차이는 0 (206 · 208 키), 기준선의 A 초과 88 은 변경 전에도 있다. 첫 로드 (새 프로젝트를 Dashboard 로 만들어 프로젝트 주소로 이동 → ready) 6 회 번갈아 중앙값 782.5 → 789.0 ms (±25 ms 안 · 개발 서버).
+- **게이트**: `pnpm run codex:typecheck` 6/6 · `pnpm docs:stale-symbols` 0 · `pnpm run codex:preflight` FAIL 0 · WARN 0 (Phase 5 커밋 전). `pnpm gate:g3-ratchet` 새 실패 1 (`adr335DomCompare` Gantt DOM) — 변경 전 `f0fb6b383f` 에서도 같은 케이스 · 같은 단언이 실패해 ADR-344 와 무관.
+- **확인하지 않은 것**: 배포 번들의 첫 로드 · `page-switch` · `panel-toggle` · `drag` 부류와 시드 60 외의 ratchet 대조 · Publish 요청 목록은 1000 건 상한 · RangeCalendar 는 합성 요소로 읽음 · Canvas 달력 선택 칸의 픽셀 · Figma · pencil import 내부 · 실제 규칙을 저작해 Preview 에서 누르는 `colorScheme` 재정의 · 사용자 Chrome 의 CPU throttle 4x 조건.
 
 ## Consequences
 
