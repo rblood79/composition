@@ -1,5 +1,7 @@
 # ADR (Architecture Decision Records) 관리 대시보드
 
+> **2026-12-12 ADR-344 Proposed 추가** — [새 프로젝트의 Accent 원색과 Tone별 대비](344-theme-accent-tone-contrast.md). 현행 resolver에서 10색 × 9 Tone × 2모드의 버튼 채움 원색 일치는 0/180. 흑백 전경과 배경 5개의 휴지 대비만 보면 144건에서 원색을 쓸 수 있다. C안은 역할별로 원색을 먼저 시험하고 필요한 경우에만 명도를 보정한다. 사용자 확정은 선택 필드, 기존 테마 유지, 새 프로젝트 적용, 마이그레이션 없음. 미결정 3건은 10색과 기본 조합, 채움 전경, 밝은 면의 경계 처리다. 작성 시점의 파일 기준으로 열림 8 (병행 작성 중인 341~343 포함) · 보관 363 (비 ADR 5건 제외) · 합계 371이다.
+>
 > **2026-12-11 ADR-340 Implemented** (`/execute-adr 340` — Phase 0 ~ 4, G0 ~ G4): App frame 헤더 원본 둘 · Content area 4 종 · mobile 메뉴 · skip link · F6 (layout 슬롯만). live 74 · 23 · 37 · 10 통과. 본문을 `completed/` 로 옮김. 열림 5 · 완료 357 · 합계 362. [ADR-340](completed/340-app-frame-preset-header-content-area-mobile-nav.md)
 >
 > **2026-12-11 ADR-340 Proposed 추가** (사용자 요청 — Spectrum App frame 5 페이지 「분석부터해 분석이끝난후 navigator-layouts탭 layout preset 에 적용하게 설계해」 → 「간격 16, 모서리 16」 → 「헤더 우측에 정보, 추가메뉴컴퍼넌트 구조 도 있다」 → 「작성해」): App frame preset 완성. ADR-304 (Implemented) 의 응용이다. 조사 (HEAD `3b3bf604d4`) — 헤더 슬롯은 링크 셋뿐인 `Nav` 이고 높이를 정하는 곳이 없음 · `app-shell` 은 헤더와 사이드 양쪽에 링크 · mobile 은 사이드를 여는 길이 없음 · 긴 본문에서 사이드가 같이 늘어남 · 콘텐츠 배치에 카드와 간격이 없음. 채택 B — 헤더는 Library 원본 둘, 콘텐츠 배치 넷은 preset. 기각: preset 정의에 중첩 content (Library template 표현이 두 벌) · `AppFrame` type 신설. 문서 필드 · 명령 신설 0. 사용자 결정 3 (F6 · skip link 의 D1 예외와 범위 · `app-header` 의 Pages 연결 · 알림의 처음 모습). 열림 7 · 완료 355 · 합계 362. 본문 [340](completed/340-app-frame-preset-header-content-area-mobile-nav.md).
@@ -1048,6 +1050,11 @@
 
 ### 진행 중 / 미구현 (Proposed / Accepted / In Progress)
 
+#### [344](344-theme-accent-tone-contrast.md) — 새 프로젝트의 Accent 원색과 Tone별 역할 대비
+
+- **상태** — Proposed 2026-12-12 · 리뷰 전. ADR-302 후속. 기존 무테마 문서와 기존 테마를 변환하지 않는다.
+- **규모** — 프리셋 선택 필드 1개 · 10색과 Custom · 9 Tone · 2모드 · 기본 180 + 추천 720 조합 · Canvas·Preview·Publish. [단계별 설계](design/344-theme-accent-tone-contrast-breakdown.md)
+
 #### [333](333-figma-import-catalog-conversion.md) — Figma import — 컴포넌트 디자인은 기본 컴포넌트로, 사이트 디자인은 layout 조합과 컴포넌트로 (중간 표현 하나 · 대응 표 · 기존 명령 한 step)
 
 - **상태**: Proposed 2026-12-04 (사용자 `/create-adr` — 방향 원문 · 확정된 사용자 결정 6 은 본문 Status · Decision). Round 2 설계 수리 검증 완료, 미해결 0건. [리뷰 기록](reviews/333.md). ADR-038 (Deprecated) 의 재설계 — 본문 승계 없음.
@@ -1095,6 +1102,7 @@
 |  1   | [311](311-catalog-anatomy-svg-asset-previews.md)                                               | Proposed 2026-11-15 · 방향 확정 · 리뷰 전                                                 | G0에서 inventory·후처리 경계·기준선 확정. 304/306은 착수 선행 조건 아님; Blocks/Templates 활성화 결정 2건은 해당 시점에 확정                                                                                                             |
 |  2   | [329](329-component-blocks-recipe-insert.md)                                                   | Proposed 2026-12-03 · 리뷰 전 · 문서 스키마 · 명령 신설 0                                 | 리뷰 (`/review-adr 329`) pending 0 뒤 · 사용자 결정 7 · Builder 번들 여유 272 B (ADR-328 종결 뒤 작업 트리 값 — recipe 는 lazy, G0 재측정) · 카드 그림은 ADR-311 (결정 4) · `chart-layers` 블록의 선행 ADR-328 은 Implemented 2026-12-03 |
 |  3   | [333](333-figma-import-catalog-conversion.md)                                                  | Proposed 2026-12-04 · Round 2 미해결 0건 · 문서 스키마 · 명령 신설 0 · 사용자 결정 6 확정 | 남은 사용자 결정 4 (해독기 출처 · 입구 자리 · theme 제안 기본값 · 플러그인 배포) · Phase 0 표본 `.fig` ≥ 6 확보 · 해독기 · 변환기는 lazy (Builder initial Δ ≤ 4,096 B, 상한 만료 2026-12-25) · 304 · 329 · 311 · 332 는 선행 아님        |
+| 독립 | [344](344-theme-accent-tone-contrast.md)                                                       | Proposed 2026-12-12 · 리뷰 전 · 사용자 결정 3건                                           | ADR-302 구현 완료 · 데이터 필드 ADR과 독립 · 기존 문서와 신규 생성 경로를 따로 검증                                                                                                                                                      |
 |  —   | [245](245-ai-panel-on-device-model-path.md)                                                    | **사용자 보류 2026-10-16** 「adr 245는 미뤄졌다」 — 선택 경로 (no-go 종결도 정상)         | 재개는 사용자 지시 · 사용자 결정 5건 (G0 절대 목표 · 요청 세트 · 소속 · 채택 근거 · 자격 기기)                                                                                                                                           |
 |  —   | [921](completed/921-render-scene-backend-integration.md)                                       | **Deprecated 2026-10-07** (사용자 결정)                                                   | 재개 = native · SDK · Rust compile 요구 확정 시 새 ADR                                                                                                                                                                                   |
 |  —   | 부분 완료 [019](completed/019-icon-system.md) · [025](completed/025-s2-named-color-palette.md) | P4                                                                                        | 각 항목의 재개 조건 발생 시                                                                                                                                                                                                              |
