@@ -200,6 +200,8 @@ const NUMBER_INPUT_UNIT: Readonly<Record<string, string>> = {
   dayEndHour: "h",
   slotDuration: "min",
   snapDuration: "min",
+  // 간트 처음 확대 — 배율 (시안: 숫자 칸 + 단위).
+  defaultZoom: "×",
   // px 길이 — 칸 안에 단위 (사용자 결정 2026-12-12 「px 단위」).
   defaultTreeWidth: "px",
   overscrollPadding: "px",
@@ -312,6 +314,16 @@ function approxTextWidth(text: string): number {
   return w;
 }
 
+/**
+ * 옵션 라벨이 i18n 키 (`properties.ganttOption.barLabel.inside`) 면 폭은 마지막 마디 (값 `inside`) 로 잰다 —
+ * 키 글자 전체로 재면 어떤 옵션 묶음도 반폭 · seg 에 안 들어간다.
+ */
+export function measuredLabel(label: string): string {
+  return /^properties\.[\w.]+$/.test(label)
+    ? label.slice(label.lastIndexOf(".") + 1)
+    : label;
+}
+
 export function capitalize(s: string): string {
   return s.length > 0 ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 }
@@ -369,7 +381,7 @@ export function resolveFieldEditor(field: ResolvedField): FieldEditor {
 
 function computeFieldEditor(field: ResolvedField): FieldEditor {
   const options = field.options ?? [];
-  const labels = options.map((o) => o.label);
+  const labels = options.map((o) => measuredLabel(o.label));
   switch (field.kind) {
     case "boolean":
       return {

@@ -8,8 +8,12 @@ import {
   TABLE_TIMELINE_SCALES,
 } from "../runtime/tableState";
 
-const options = (values: readonly string[]) =>
-  values.map((value) => ({ value, label: value }));
+/** 옵션 라벨은 i18n 키 (`properties.ganttOption.<group>.<value>`) — 패널이 번역한다. */
+const options = (group: string, values: readonly string[]) =>
+  values.map((value) => ({
+    value,
+    label: `properties.ganttOption.${group}.${value}`,
+  }));
 
 /**
  * ADR-334 — the Gantt root: every Gantt-wide prop (사용자 결정 2 「속성은 모두 루트」). The start
@@ -30,7 +34,7 @@ export const ganttBinding: PrimitiveBinding = {
         label: "Time scale",
         section: "timeline",
         default: "week",
-        options: options(TABLE_TIMELINE_SCALES),
+        options: options("scale", TABLE_TIMELINE_SCALES),
       },
       defaultDate: { kind: "date", label: "Start date", section: "timeline" },
       defaultZoom: {
@@ -53,13 +57,13 @@ export const ganttBinding: PrimitiveBinding = {
       },
       showToday: {
         kind: "boolean",
-        label: "Show today",
+        label: "Today marker",
         section: "timeline",
         default: true,
       },
       isReadOnly: {
         kind: "boolean",
-        label: "Read only",
+        label: "Read Only",
         section: "schedule",
         default: false,
       },
@@ -78,7 +82,7 @@ export const ganttBinding: PrimitiveBinding = {
         label: "Overlapping schedules",
         section: "schedule",
         default: "allow",
-        options: options(["allow", "clamp", "reject"]),
+        options: options("overlap", ["allow", "clamp", "reject"]),
       },
       workingDayMoves: {
         kind: "boolean",
@@ -101,21 +105,21 @@ export const ganttBinding: PrimitiveBinding = {
         label: "Bar label",
         section: "appearance",
         default: "auto",
-        options: options(GANTT_BAR_LABELS),
+        options: options("barLabel", GANTT_BAR_LABELS),
       },
       timelineLines: {
         kind: "enum",
         label: "Grid lines",
         section: "appearance",
         default: "vertical",
-        options: options(GANTT_TIMELINE_LINES),
+        options: options("lines", GANTT_TIMELINE_LINES),
       },
       // (One field for the 16 feature switches — 사용자 결정 4 「묶음 칸 하나」.)
       hiddenFeatures: {
         kind: "string-array",
         label: "Hidden features",
-        section: "schedule",
-        options: options(GANTT_FEATURES),
+        section: "behavior",
+        options: options("feature", GANTT_FEATURES),
       },
       defaultTreeWidth: {
         kind: "number",

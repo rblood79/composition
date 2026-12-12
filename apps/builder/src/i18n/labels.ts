@@ -540,6 +540,23 @@ export const semanticLabelKeys: Record<string, string> = {
   // (Resizable Group 의 손잡이 모양 — 「Line」 은 Chart 의 종류 라벨 (chart.lineChart) 이라 따로 둔다.)
   "Handle style": "properties.handleVariant",
   "Line handle": "properties.lineHandle",
+  "Time scale": "properties.ganttTimeScale",
+  "Start date": "properties.ganttStartDate",
+  "Initial zoom": "properties.ganttInitialZoom",
+  "Shade weekends": "properties.ganttShadeWeekends",
+  "Today marker": "properties.ganttShowToday",
+  "Schedules per resource": "properties.ganttSchedulesPerResource",
+  "Overlapping schedules": "properties.ganttOverlap",
+  "Keep working-day duration when moving": "properties.ganttWorkingDayMoves",
+  "Drag increment (15 min in Day, days otherwise)":
+    "properties.ganttDragIncrement",
+  "Bar label": "properties.ganttBarLabel",
+  "Grid lines": "properties.ganttGridLines",
+  "Hidden features": "properties.ganttHiddenFeatures",
+  "List width": "properties.ganttListWidth",
+  "Time zone": "properties.timeZone",
+  "First day of week": "properties.firstDayOfWeek",
+  Calendar: "properties.calendarSystem",
   // ADR-321 — StepList 의 시작 단계 · 마친 단계.
   "Current step": "properties.currentStep",
   "Last completed step": "properties.lastCompletedStep",

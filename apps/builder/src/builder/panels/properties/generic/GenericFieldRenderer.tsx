@@ -82,6 +82,7 @@ import {
   capitalize,
   packHalfRows,
   resolveFieldEditor,
+  measuredLabel,
   sizeSegOptions,
   VARIANT_SWATCH,
   variantGridSections,
@@ -340,6 +341,16 @@ function measureTextWidth(text: string): number {
 const HALF_LEGEND = 87;
 /** 반폭 셀렉트의 값 자리 — 87 − 상자 pad 8 − chevron 20 (값 ↔ chevron gap 0) */
 const HALF_SELECT_VALUE = 59;
+/**
+ * 옵션 목록이 길어도 반폭 — 목록은 팝오버에서 넓게 열리고 트리거는 값 한 줄만 보인다.
+ * 형식 · 로캘의 「로캘 | 달력 체계」 · 「시간대 | 한 주의 시작」 이 한 줄에 서게 한다 (시안).
+ */
+const HALF_SELECT_KEYS: ReadonlySet<string> = new Set([
+  "locale",
+  "calendarSystem",
+  "timeZone",
+  "firstDayOfWeek",
+]);
 
 /** 조건부 필드의 게이트 키 (`visibleWhen.key`) — `oneOf`/`equals` 조건만, 없으면 undefined. */
 function gateKey(field: ResolvedField): string | undefined {
@@ -388,12 +399,21 @@ function computeFieldSpan(field: ResolvedField): "wide" | "half" {
       // 격자 셀렉트 (Badge · StatusLight 25/19) 는 전폭 — 팝오버 216 이 반폭 87 트리거에서 열리면
       //   트리거보다 2.5 배 넓어 어디서 열렸는지 흐려진다
       if (editor.grid) return "wide";
-      if (textWidth(field.label) > HALF_LEGEND) return "wide";
+      if (
+        !HALF_SELECT_KEYS.has(field.key) &&
+        textWidth(field.label) > HALF_LEGEND
+      )
+        return "wide";
       // 색 점 (12 + 여백 4) 이 값 자리를 먹는다
       const valueRoom = editor.swatch
         ? HALF_SELECT_VALUE - 16
         : HALF_SELECT_VALUE;
-      if ((field.options ?? []).some((o) => textWidth(o.label) > valueRoom))
+      if (
+        !HALF_SELECT_KEYS.has(field.key) &&
+        (field.options ?? []).some(
+          (o) => textWidth(measuredLabel(o.label)) > valueRoom,
+        )
+      )
         return "wide";
       return "half";
     }
@@ -600,6 +620,11 @@ const KEY_ORDER: readonly string[] = [
   "orientation",
   "density",
   "overflowMode",
+  // 간트 모양 — 「크기 → 밀도 → 손잡이 모양 → 막대 라벨 → 격자선 → 목록 폭」 (시안).
+  "handleVariant",
+  "barLabel",
+  "timelineLines",
+  "defaultTreeWidth",
   "labelPosition",
   "labelAlign",
   "align",
@@ -616,6 +641,7 @@ const KEY_ORDER: readonly string[] = [
   "defaultSelectedKeys",
   "disabledKeys",
   // 전용 구획 — 간트 「시간 단위 | 처음 확대」 · 일정 달력 「칸 길이 | 끌기 간격」 「하루 시작 | 하루 끝」.
+  "defaultDate",
   "defaultScale",
   "defaultZoom",
   "dayStartHour",
