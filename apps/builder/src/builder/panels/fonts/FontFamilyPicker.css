@@ -16,8 +16,8 @@
      (2026-11-10 사용자 지적: 손으로 조립한 팝오버라 안쪽 여백 (8) · 검색 칸 · ↓ 이동이 다른 검색 팝오버와 달랐다.) */
   .react-aria-Popover.font-picker-popover {
     box-sizing: border-box;
-    inline-size: 228px;
-    min-width: 228px;
+    inline-size: var(--field-popover-width);
+    min-width: var(--field-popover-width);
     max-width: none;
   }
 

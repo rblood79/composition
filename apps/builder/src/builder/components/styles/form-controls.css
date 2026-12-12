@@ -918,7 +918,7 @@
     box-sizing: border-box;
     /* 228 = 패널 최소 폭 (panelConfigs minWidth) · 확장형 (FillDetailPopover) 과 같은 폭 — 종전엔 폭 선언이 없어
        내용 폭 161 로 떠서 같은 피커가 소비처마다 다른 폭이었다 (panel-ui 17, 2026-09-14) */
-    inline-size: 228px;
+    inline-size: var(--field-popover-width);
     max-width: none;
     /* 내용은 패널과 같은 `Section` — 여백은 `.section-content` 소유 */
     padding: 0;

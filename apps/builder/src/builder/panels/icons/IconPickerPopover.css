@@ -2,8 +2,8 @@
   /* 폭 228 (패널 최소 폭) · 셀 28 gap 8 6열 = 208 — 팔레트 swatch 그리드와 같은 격자
      (2026-09-13). 종전 296 · 셀 32 gap 2. */
   .icon-picker-popover {
-    width: var(--trigger-width, 228px);
-    min-width: 228px;
+    width: var(--trigger-width, var(--field-popover-width));
+    min-width: var(--field-popover-width);
     overflow: hidden;
   }
 

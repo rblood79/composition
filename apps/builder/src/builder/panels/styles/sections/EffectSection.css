@@ -111,7 +111,7 @@
   /* 레이어 편집 팝오버 — 228 (패널 최소 폭, 색 피커·Fill 팝오버와 같은 폭) */
   .box-shadow-popover.react-aria-Popover {
     box-sizing: border-box;
-    inline-size: 228px;
+    inline-size: var(--field-popover-width);
     max-width: none;
   }
 

@@ -44,6 +44,8 @@
      */
     --control-size: calc(var(--text-2xl) + var(--spacing));
     --control-size-lg: calc(var(--text-2xl) + var(--spacing-sm));
+    /* 필드 팝오버 폭 = 패널 최소 폭 (panelConfigs minWidth). 색 · Fill · 그림자 · 서체 · 아이콘 팝오버가 같이 읽는다 */
+    --field-popover-width: 228px;
     --inspector-label-width: calc(var(--text-2xl) + var(--spacing));
 
     /* Builder Save Button (using primary blue) */
