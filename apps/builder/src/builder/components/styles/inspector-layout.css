@@ -13,7 +13,13 @@
       }
     }
   }
-  .section {
+  /* 필드 표면 — 패널 `.section` 과 팝오버 본문이 같이 쓰는 컨트롤 규칙 스코프. 특이도는 `.section` 과 같다.
+     팝오버 루트는 `section` 클래스를 흉내 내지 않고 이 속성만 단다. */
+  [data-field-surface] {
+    display: flex;
+    flex-direction: column;
+  }
+  :is(.section, [data-field-surface]) {
     /* 인스펙터 3열 row 템플릿 SSOT (ADR-163 Phase 4-b — 구 9회 재선언 단일화).
        각 섹션 wrapper 는 이 토큰 + 고유 grid-template-areas 조합으로 배치. */
     --inspector-row-columns: 1fr 1fr var(--control-size);

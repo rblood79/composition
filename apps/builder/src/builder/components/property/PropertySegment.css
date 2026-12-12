@@ -4,7 +4,7 @@
  */
 /* 색 점의 모양·크기는 `.property-swatch` (PropertySwatch.css, Select 와 공유) — 여기는 글자 앞
    여백만. 점만 있는 seg (`data-swatch-only`, staticColor) 는 글자가 없어 여백 0. */
-.section .property-seg:not([data-swatch-only]) .property-seg__swatch {
+:is(.section, [data-field-surface]) .property-seg:not([data-swatch-only]) .property-seg__swatch {
   margin-inline-end: var(--spacing-xs);
 }
 
@@ -12,11 +12,11 @@
    말줄임은 버튼이 아니라 콘텐츠 span 에 건다 — RAC SelectionIndicator 가 버튼 안의 absolute 자식이라
    버튼에 overflow:hidden 을 걸면 이전 버튼에서 미끄러져 오는 동안 잘려 「닦여 나오는」 모양이 된다
    (2026-09-16 사용자 지적: 아이콘 seg 는 Styles 처럼 미끄러지는데 글자 seg 만 다르던 원인). */
-.section .property-seg .react-aria-ToggleButton {
+:is(.section, [data-field-surface]) .property-seg .react-aria-ToggleButton {
   overflow: visible;
 }
 
-.section .property-seg .react-aria-ToggleButton > span {
+:is(.section, [data-field-surface]) .property-seg .react-aria-ToggleButton > span {
   min-width: 0;
   white-space: nowrap;
   overflow: hidden;
@@ -24,7 +24,7 @@
 }
 
 /* 범위 밖 값 (size 5단 초과) — legend 뒤 값·출처, 10 mono */
-.section .fieldset-legend .property-seg__hint {
+:is(.section, [data-field-surface]) .fieldset-legend .property-seg__hint {
   margin-inline-start: var(--spacing-xs);
   font-family: var(--font-mono);
   font-size: var(--text-2xs);

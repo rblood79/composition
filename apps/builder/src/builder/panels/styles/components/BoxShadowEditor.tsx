@@ -118,8 +118,9 @@ export const BoxShadowEditor = memo(function BoxShadowEditor({
 
   return (
     <div
-      // `section` 은 form-controls 의 컨트롤 규칙 스코프 (팝오버는 패널 밖 portal)
-      className="box-shadow-editor section"
+      // 팝오버는 패널 밖 portal — `data-field-surface` 가 컨트롤 규칙 스코프 (form-controls 외)
+      className="box-shadow-editor"
+      data-field-surface
       onKeyDownCapture={(event) => {
         if (event.key === "Escape") cancel("escape");
       }}

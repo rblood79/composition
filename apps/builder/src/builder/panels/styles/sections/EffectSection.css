@@ -115,9 +115,8 @@
     max-width: none;
   }
 
-  /* 편집기 루트는 `.section` 도 겸한다 (FillDetailPopover 와 같은 이유 — portal 로 패널 밖에
-     떠서 form-controls.css 의 `.section` 스코프 컨트롤 규칙 (28 상자) 을 못 받는다).
-     `.section` 이 flex column 이므로 여기서는 간격만. */
+  /* 편집기 루트는 `data-field-surface` (portal 로 패널 밖이라 `.section` 스코프 컨트롤 규칙을 못 받는다).
+     flex column 은 그 속성이 주므로 여기서는 간격만. */
   .box-shadow-editor {
     gap: var(--spacing-sm);
     /* 공용 Popover 는 안쪽 여백이 없다 — 내용이 갖는다 (Fill 팝오버와 같은 8) */

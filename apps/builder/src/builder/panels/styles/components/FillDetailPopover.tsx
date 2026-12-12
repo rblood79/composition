@@ -229,7 +229,7 @@ export const FillDetailPopover = memo(function FillDetailPopover({
   );
 
   return (
-    <div className="fill-detail-popover section">
+    <div className="fill-detail-popover" data-field-surface>
       <FillTypeSelector
         value={currentCategory}
         onChange={handleCategoryChange}

@@ -6,7 +6,7 @@
  * 칩 자체 표면은 shared 생성 ToggleButton (size sm: 20 높이 · 글자 12 · radius 4) 그대로:
  * 비선택 `--bg-muted`, 선택 `--fg` 채움 + 역상 글자.
  */
-.section
+:is(.section, [data-field-surface])
   .property-chips
   .react-aria-ToggleButtonGroup:not([data-indicator="true"]) {
   width: 100%;
@@ -52,7 +52,7 @@
 }
 
 /* 다른 상자 안의 칩 (날짜 목록의 요일) — 테두리는 포커스된 칩 하나에만, 바깥 상자는 양보한다 */
-.section
+:is(.section, [data-field-surface])
   .react-aria-Group.react-aria-Group:has(
     .property-chips .react-aria-ToggleButton[data-focus-visible]
   ) {

@@ -134,7 +134,7 @@ function NamedColorPicker({
     startOnNames ? "names" : "custom",
   );
   return (
-    <div className="named-color-picker section">
+    <div className="named-color-picker" data-field-surface>
       <PropertySegment
         label={label}
         value={tab}

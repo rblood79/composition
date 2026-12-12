@@ -3,13 +3,13 @@
  * `.flex-alignment`) 와 같은 어법: 24 칸 · gap 4 · 점 4 · 선택 = accent 인디케이터.
  * 가운데 칸은 대상 요소 (10×6 막대).
  */
-.section .property-placement .property-placement__body {
+:is(.section, [data-field-surface]) .property-placement .property-placement__body {
   display: flex;
   align-items: flex-start;
   gap: var(--spacing-sm);
 }
 
-.section
+:is(.section, [data-field-surface])
   .property-placement
   .react-aria-ToggleButtonGroup[data-indicator="true"] {
   display: grid;
@@ -74,14 +74,14 @@
   }
 }
 
-.section .property-placement .property-placement__target {
+:is(.section, [data-field-surface]) .property-placement .property-placement__target {
   width: 10px;
   height: 6px;
   border-radius: 2px;
   background: var(--fg-disabled);
 }
 
-.section .property-placement .property-placement__value {
+:is(.section, [data-field-surface]) .property-placement .property-placement__value {
   padding-top: var(--spacing-2xs);
   font-size: var(--text-xs);
   line-height: var(--text-xs--line-height);
@@ -89,7 +89,7 @@
 }
 
 /* 격자 오른쪽 — 간격 · 교차 간격 위아래 (사용자 결정 2026-12-12 시안) */
-.section .property-placement .property-placement__aside {
+:is(.section, [data-field-surface]) .property-placement .property-placement__aside {
   display: flex;
   flex: 1;
   flex-direction: column;

@@ -78,7 +78,7 @@
     color: color-mix(in srgb, var(--fg) 38%, transparent);
   }
 
-  .section {
+  :is(.section, [data-field-surface]) {
     .color-swatch-button {
       padding: var(--spacing-xs);
 
