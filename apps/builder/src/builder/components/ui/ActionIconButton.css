@@ -1,35 +1,37 @@
-.action-icon-button {
-  /* 크기·정렬·padding 은 `styles/modules/builder-control-size.css` 가 소유한다
+@layer builder-system {
+  .action-icon-button {
+    /* 크기·정렬·padding 은 `styles/modules/builder-control-size.css` 가 소유한다
      (구 `padding: var(--spacing-sm)` 파생 제거). 여기는 색과 상태만. */
-  appearance: none;
-  background: transparent;
-  border: none;
-  border-radius: var(--radius-sm);
-  color: var(--fg-muted);
-  cursor: pointer;
-  outline: none;
+    appearance: none;
+    background: transparent;
+    border: none;
+    border-radius: var(--radius-sm);
+    color: var(--fg-muted);
+    cursor: pointer;
+    outline: none;
 
-  &[data-hovered] {
-    background: color-mix(in srgb, var(--fg) 8%, transparent);
-    color: var(--fg);
-  }
+    &[data-hovered] {
+      background: color-mix(in srgb, var(--fg) 8%, transparent);
+      color: var(--fg);
+    }
 
-  &[data-pressed] {
-    background: color-mix(in srgb, var(--fg) 12%, transparent);
-  }
+    &[data-pressed] {
+      background: color-mix(in srgb, var(--fg) 12%, transparent);
+    }
 
-  &[data-focus-visible] {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
+    &[data-focus-visible] {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
 
-  &[data-selected] {
-    background: color-mix(in srgb, var(--fg) 10%, transparent);
-    color: var(--fg);
-  }
+    &[data-selected] {
+      background: color-mix(in srgb, var(--fg) 10%, transparent);
+      color: var(--fg);
+    }
 
-  &[data-disabled] {
-    opacity: 0.38;
-    pointer-events: none;
+    &[data-disabled] {
+      opacity: 0.38;
+      pointer-events: none;
+    }
   }
 }

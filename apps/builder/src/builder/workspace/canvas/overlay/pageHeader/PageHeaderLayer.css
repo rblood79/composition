@@ -1,180 +1,182 @@
-/* ADR-221 — 페이지 헤더 DOM 층.
+@layer builder-system {
+  /* ADR-221 — 페이지 헤더 DOM 층.
    배치 기하 (높이 28 · 페이지와의 간격 8) 는 pageHeaderGeometry.ts 가 정본 — transform
    좌표에 들어가는 값이다. 헤더 **안쪽** 여백 (padding · 항목 gap) 은 배치와 무관해
    이 파일이 소유한다. */
 
-.page-header-layer {
-  /* --page-header-height 는 PageHeaderLayer 가 PAGE_HEADER_HEIGHT 로 인라인 주입 */
-  --page-header-padding-x: var(--spacing-xs);
-  position: absolute;
-  inset: 0;
-  /* Skia canvas(2) 위 · 눈금자(3, DOM 뒤) 아래 — 같은 z 는 DOM 순서로 눈금자가 위 */
-  z-index: 3;
-  /* clip, not hidden: a hidden overflow is still a scroll container, and focusing a rename field
+  .page-header-layer {
+    /* --page-header-height 는 PageHeaderLayer 가 PAGE_HEADER_HEIGHT 로 인라인 주입 */
+    --page-header-padding-x: var(--spacing-xs);
+    position: absolute;
+    inset: 0;
+    /* Skia canvas(2) 위 · 눈금자(3, DOM 뒤) 아래 — 같은 z 는 DOM 순서로 눈금자가 위 */
+    z-index: 3;
+    /* clip, not hidden: a hidden overflow is still a scroll container, and focusing a rename field
      of a header reaching past the edge scrolled the whole layer off its pages (2026-10-01). */
-  overflow: clip;
-  /* 층 자체는 이벤트를 통과시키고 헤더 노드만 받는다 (clip-path 밖은 히트 대상 아님) */
-  pointer-events: none;
-  contain: layout style;
-  /* 나타남(appear): 제스처 종료 시 배치 훅이 위치를 먼저 정렬한 뒤 data-hidden 을 떼므로
+    overflow: clip;
+    /* 층 자체는 이벤트를 통과시키고 헤더 노드만 받는다 (clip-path 밖은 히트 대상 아님) */
+    pointer-events: none;
+    contain: layout style;
+    /* 나타남(appear): 제스처 종료 시 배치 훅이 위치를 먼저 정렬한 뒤 data-hidden 을 떼므로
      올바른 위치에서 부드럽게 fade-in (Framer 헤더와 같은 감각). opacity 만 애니메이트. */
-  opacity: 1;
-  transition: opacity 160ms ease-out;
-  will-change: opacity;
-}
+    opacity: 1;
+    transition: opacity 160ms ease-out;
+    will-change: opacity;
+  }
 
-/* 카메라 제스처 (휠 pan/zoom · 스페이스 pan) 동안 숨김 — 배치 훅이 data-hidden 토글.
+  /* 카메라 제스처 (휠 pan/zoom · 스페이스 pan) 동안 숨김 — 배치 훅이 data-hidden 토글.
    숨김(hide) 은 더 빠르게 (fade-out 60ms): 제스처 중 헤더 transform 은 freeze(G2 DOM 쓰기 0)
    되므로, 즉시에 가까운 fade 로 팬/줌과의 순간 어긋남을 가린다. */
-.page-header-layer[data-hidden] {
-  opacity: 0;
-  transition: opacity 60ms ease-in;
-}
-
-/* fade 중에도 헤더는 히트 대상에서 제외 — 제스처와 충돌 방지 */
-.page-header-layer[data-hidden] .page-header {
-  pointer-events: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .page-header-layer,
   .page-header-layer[data-hidden] {
-    transition: none;
+    opacity: 0;
+    transition: opacity 60ms ease-in;
   }
-}
 
-.page-header {
-  position: absolute;
-  top: 0;
-  left: 0;
-  box-sizing: border-box;
-  display: flex;
-  gap: var(--spacing-sm);
-  align-items: center;
-  height: var(--page-header-height);
-  padding: 0 var(--page-header-padding-x);
-  overflow: hidden;
-  font-family: var(--font-sans);
-  font-size: 12px;
-  font-weight: 600;
-  border-radius: var(--radius-sm);
-  line-height: 1;
-  color: var(--fg-muted);
-  white-space: nowrap;
-  pointer-events: auto;
-  /* Skia 시절과 같은 색 — --button-color 는 Button.css 스코프에만 있어 builder 루트에서는
+  /* fade 중에도 헤더는 히트 대상에서 제외 — 제스처와 충돌 방지 */
+  .page-header-layer[data-hidden] .page-header {
+    pointer-events: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .page-header-layer,
+    .page-header-layer[data-hidden] {
+      transition: none;
+    }
+  }
+
+  .page-header {
+    position: absolute;
+    top: 0;
+    left: 0;
+    box-sizing: border-box;
+    display: flex;
+    gap: var(--spacing-sm);
+    align-items: center;
+    height: var(--page-header-height);
+    padding: 0 var(--page-header-padding-x);
+    overflow: hidden;
+    font-family: var(--font-sans);
+    font-size: 12px;
+    font-weight: 600;
+    border-radius: var(--radius-sm);
+    line-height: 1;
+    color: var(--fg-muted);
+    white-space: nowrap;
+    pointer-events: auto;
+    /* Skia 시절과 같은 색 — --button-color 는 Button.css 스코프에만 있어 builder 루트에서는
      --fg 로 내려간다 (light gray-800 / dark zinc-100), alpha 10% */
-  background: color-mix(
-    in srgb,
-    var(--button-color, var(--fg)) 10%,
-    transparent
-  );
-  will-change: transform;
-  user-select: none;
-  touch-action: none;
-}
+    background: color-mix(
+      in srgb,
+      var(--button-color, var(--fg)) 10%,
+      transparent
+    );
+    will-change: transform;
+    user-select: none;
+    touch-action: none;
+  }
 
-/* 활성 페이지 + 요소 선택 있음 — 배경 · 타이틀 함께 강조. 빈 영역 클릭으로 선택이
+  /* 활성 페이지 + 요소 선택 있음 — 배경 · 타이틀 함께 강조. 빈 영역 클릭으로 선택이
    풀리면 (data-highlighted off) 배경도 타이틀과 같이 비활성으로 돌아간다. data-active
    (currentPageId) 는 편집 컨텍스트 표식으로 남되 시각 강조는 선택 유무로 판정. */
-.page-header[data-highlighted] {
-  background: var(--canvas-selection-tint);
-}
+  .page-header[data-highlighted] {
+    background: var(--canvas-selection-tint);
+  }
 
-/* 글리프는 같은 파랑의 강조 단계 — 면에 맞춘 --canvas-selection 을 텍스트로 쓰면 대비가
+  /* 글리프는 같은 파랑의 강조 단계 — 면에 맞춘 --canvas-selection 을 텍스트로 쓰면 대비가
    부족하다 (light blue-500 / dark blue-300). 면(아래 배경)은 --canvas-selection 그대로. */
-.page-header[data-highlighted] .page-header__title,
-.page-header[data-highlighted] .page-header__action {
-  color: var(--canvas-selection-strong);
-}
+  .page-header[data-highlighted] .page-header__title,
+  .page-header[data-highlighted] .page-header__action {
+    color: var(--canvas-selection-strong);
+  }
 
-/* 활성 헤더의 액션 버튼 — 띠보다 한 단계 진한 같은 계열 배경으로 상자를 드러낸다
+  /* 활성 헤더의 액션 버튼 — 띠보다 한 단계 진한 같은 계열 배경으로 상자를 드러낸다
    (띠 12% : 버튼 18%). 비활성도 같은 18% 를 띠 계열(--fg) 로 쓴다 (아래 기본 규칙). */
-.page-header[data-highlighted] .page-header__action {
-  background: color-mix(in srgb, var(--canvas-selection) 18%, transparent);
-}
+  .page-header[data-highlighted] .page-header__action {
+    background: color-mix(in srgb, var(--canvas-selection) 18%, transparent);
+  }
 
-/* ADR-226 폭 티어 — 화면 폭 < 96px (tablet · mobile 저줌) 이면 액션 버튼을 렌더하지
+  /* ADR-226 폭 티어 — 화면 폭 < 96px (tablet · mobile 저줌) 이면 액션 버튼을 렌더하지
    않고 (PageHeaderLayer.tsx) 타이틀 띠만 남긴다. padding 은 full 과 같다 (사용자 판정
    2026-09-19 — 축소 없음), gap 만 0. 타이포그래피 · 색 · 상태 규칙 (highlighted /
    active / editing) 은 티어 무관 — 여기서 재정의하지 않는다. */
-.page-header[data-lod="compact"] {
-  gap: 0;
-}
+  .page-header[data-lod="compact"] {
+    gap: 0;
+  }
 
-.page-header__title {
-  /* 남는 폭을 차지해 액션 버튼을 우측으로 민다. flex 자식의 생략부호에는 min-width:0 필수 */
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
+  .page-header__title {
+    /* 남는 폭을 차지해 액션 버튼을 우측으로 민다. flex 자식의 생략부호에는 min-width:0 필수 */
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 
-/* 우측 액션 슬롯 — 28px 헤더 띠 안에 박히는 버튼이라 select/combobox 안 트리거와 같은
+  /* 우측 액션 슬롯 — 28px 헤더 띠 안에 박히는 버튼이라 select/combobox 안 트리거와 같은
    20 상자(`--text-xl`)를 쓴다. Styles 패널 gap 입력의 preset(▾) 트리거 · FillLayerRow ·
    SwatchIconButton 이 모두 같은 토큰이다. 기하 선언(width/height/padding)은
    builder-control-size.css 가 계속 소유하고, 여기서는 그 파일이 정한 방식대로
    `--icon-control-size` 만 다시 준다. 색·상태는 action-icon-button 그대로. */
-.page-header .page-header__action {
-  --icon-control-size: var(--text-xl);
+  .page-header .page-header__action {
+    --icon-control-size: var(--text-xl);
 
-  flex: none;
-  /* 비활성 헤더에서도 상자가 보이게 — 띠와 같은 계열(--fg) 을 활성 버튼과 같은 18% 로.
+    flex: none;
+    /* 비활성 헤더에서도 상자가 보이게 — 띠와 같은 계열(--fg) 을 활성 버튼과 같은 18% 로.
      띠 10% : 버튼 18% (활성은 canvas-selection 18% 로 같은 관계). */
-  background: color-mix(
-    in srgb,
-    var(--button-color, var(--fg)) 18%,
-    transparent
-  );
-}
+    background: color-mix(
+      in srgb,
+      var(--button-color, var(--fg)) 18%,
+      transparent
+    );
+  }
 
-/* 토글 켜짐 (Code — 코드 패널 열림) 은 hover 와 같은 반전 면으로 고정한다. 위 18% 배경
+  /* 토글 켜짐 (Code — 코드 패널 열림) 은 hover 와 같은 반전 면으로 고정한다. 위 18% 배경
    규칙과 action-icon-button 의 [data-selected] 가 특정도가 같아 여기서 명시한다. */
-.page-header .page-header__action[data-selected] {
-  background: var(--fg-muted);
-  color: var(--bg-overlay);
-}
+  .page-header .page-header__action[data-selected] {
+    background: var(--fg-muted);
+    color: var(--bg-overlay);
+  }
 
-.page-header[data-highlighted] .page-header__action[data-selected] {
-  background: var(--canvas-selection);
-  color: var(--bg-overlay);
-}
+  .page-header[data-highlighted] .page-header__action[data-selected] {
+    background: var(--canvas-selection);
+    color: var(--bg-overlay);
+  }
 
-/* hover 는 반전 — 아이콘 색이 그대로 배경이 되고 글리프는 표면색으로 빠진다.
+  /* hover 는 반전 — 아이콘 색이 그대로 배경이 되고 글리프는 표면색으로 빠진다.
    action-icon-button 의 hover 와 특정도가 같아 소스 순서에 좌우되므로 여기서 명시한다. */
-.page-header .page-header__action[data-hovered] {
-  background: var(--fg-muted);
-  color: var(--bg-overlay);
-}
+  .page-header .page-header__action[data-hovered] {
+    background: var(--fg-muted);
+    color: var(--bg-overlay);
+  }
 
-.page-header[data-highlighted] .page-header__action[data-hovered] {
-  background: var(--canvas-selection);
-  color: var(--bg-overlay);
-}
+  .page-header[data-highlighted] .page-header__action[data-hovered] {
+    background: var(--canvas-selection);
+    color: var(--bg-overlay);
+  }
 
-/* 이름 편집 — 헤더 띠 자체가 필드. 종전 Workspace.css 의 .page-title-edit-input (500) 을
+  /* 이름 편집 — 헤더 띠 자체가 필드. 종전 Workspace.css 의 .page-title-edit-input (500) 을
    이 층으로 옮기고 헤더와 같은 700 으로 맞춘다 (reviews/221 round 1 l1). */
-.page-header[data-editing] {
-  background: var(--bg-pasteboard);
-  outline: 1px solid var(--canvas-selection);
-  outline-offset: -1px;
-}
+  .page-header[data-editing] {
+    background: var(--bg-pasteboard);
+    outline: 1px solid var(--canvas-selection);
+    outline-offset: -1px;
+  }
 
-.page-header .page-title-edit-input {
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 40px;
-  height: 100%;
-  padding: 0;
-  margin: 0;
-  color: var(--accent);
-  font: inherit;
-  font-weight: 700;
-  line-height: 1;
-  appearance: none;
-  background: transparent;
-  border: 0;
-  outline: none;
-  box-shadow: none;
-  caret-color: var(--accent);
+  .page-header .page-title-edit-input {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 40px;
+    height: 100%;
+    padding: 0;
+    margin: 0;
+    color: var(--accent);
+    font: inherit;
+    font-weight: 700;
+    line-height: 1;
+    appearance: none;
+    background: transparent;
+    border: 0;
+    outline: none;
+    box-shadow: none;
+    caret-color: var(--accent);
+  }
 }

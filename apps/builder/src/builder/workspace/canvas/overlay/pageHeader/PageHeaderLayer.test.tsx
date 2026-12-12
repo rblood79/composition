@@ -274,7 +274,9 @@ describe("PageHeaderLayer — 히트 (pointerdown · 이름 편집)", () => {
     );
     const layer = container.firstElementChild as HTMLElement;
     fireEvent.dblClick(headerOf(layer, "p1"), { button: 0 });
-    const input = headerOf(layer, "p1").querySelector("input") as HTMLInputElement;
+    const input = headerOf(layer, "p1").querySelector(
+      "input",
+    ) as HTMLInputElement;
     fireEvent.change(input, { target: { value: "Kept" } });
     rerender(
       <PageHeaderLayer
@@ -392,15 +394,16 @@ describe("PageHeaderLayer — 헤더 폭 티어 (ADR-226 Decision 2)", () => {
       resolve(__dirname, "PageHeaderLayer.css"),
       "utf-8",
     );
-    const base = css.match(/\n\.page-header \{[\s\S]*?\n\}/)?.[0] ?? "";
+    const base = css.match(/\n\s*\.page-header \{[\s\S]*?\n\s*\}/)?.[0] ?? "";
     expect(base).toContain("font-size: 12px;");
     expect(base).toContain("font-weight: 600;");
     const input =
-      css.match(/\.page-header \.page-title-edit-input \{[\s\S]*?\n\}/)?.[0] ??
-      "";
+      css.match(
+        /\.page-header \.page-title-edit-input \{[\s\S]*?\n\s*\}/,
+      )?.[0] ?? "";
     expect(input).toContain("font-weight: 700;");
     const compact =
-      css.match(/\.page-header\[data-lod="compact"\] \{[\s\S]*?\n\}/)?.[0] ??
+      css.match(/\.page-header\[data-lod="compact"\] \{[\s\S]*?\n\s*\}/)?.[0] ??
       "";
     expect(compact).not.toBe("");
     expect(compact).toContain("gap: 0;");
