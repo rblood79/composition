@@ -1,6 +1,12 @@
 # ADR (Architecture Decision Records) 관리 대시보드
 
+> **2026-12-12 ADR-341 · 342 · 343 Round 2 판독 (codex 수리 검증) 반영** — HIGH 8 · MEDIUM 1 수리 (리뷰 기록 pending 0). 단위 상태는 새 선언 `unitStates` 의 동반 집계 (`valueCount` · 같은 범위 행 수) 로만 서버에서 증명 · Chart 제약은 격자 칸 단위 · 계층 순회는 전체 행 수 (`treeCountPath`) 로 완결 확인 · 맨 위 단계는 `childTopParam` · 기존 `{{ parentKey }}` 템플릿만 있는 계층 Table 은 거절 · 순환 검사는 표를 넘는 그래프 · body 기간 항목에 `timeZone` (`periodTimeZone` 선언) · `periods[].dateOnly`. 사용자 결정 341 = 14 · 342 = 15 · 343 = 12. 판독 1 + 수리 검증 1 상한에 닿아 다음 판독 여부는 사용자 판단. 열림 · 합계 수 무변경.
+>
+> **2026-12-12 ADR-341 · 342 · 343 Round 1 판독 (codex) 반영** — HIGH 12 · MEDIUM 2 를 본문 · breakdown · Gate 에 수리 (리뷰 기록 outcome 전부 fixed). 세 ADR 사이 계약 셋을 맞춤: 단위 쌍 수량 집계의 세 상태 (`single` · `mixed` · `unknown` — 341 규칙 · 342 요청 형식), `suffix` 기준 시각 인자를 채우는 기간 (`periods[].asOfServer` — 343 이 채우고 342 가 자리), 선택지 순서의 최소 · 최대 (`compareOptionOrder` — 343 의 「가장 급한 등급」). 사용자 결정 341 = 14 · 342 = 12 · 343 = 12. 수리 검증 대기. 열림 · 합계 수 무변경.
+>
 > **2026-12-12 ADR-344 Proposed 추가** — [새 프로젝트의 Accent 원색과 Tone별 대비](344-theme-accent-tone-contrast.md). 현행 resolver에서 10색 × 9 Tone × 2모드의 버튼 채움 원색 일치는 0/180. 흑백 전경과 배경 5개의 휴지 대비만 보면 144건에서 원색을 쓸 수 있다. C안은 역할별로 원색을 먼저 시험하고 필요한 경우에만 명도를 보정한다. 사용자 확정은 선택 필드, 기존 테마 유지, 새 프로젝트 적용, 마이그레이션 없음. 미결정 3건은 10색과 기본 조합, 채움 전경, 밝은 면의 경계 처리다. 작성 시점의 파일 기준으로 열림 8 (병행 작성 중인 341~343 포함) · 보관 363 (비 ADR 5건 제외) · 합계 371이다.
+>
+> **2026-12-12 ADR-341 · 342 · 343 Proposed 추가** (사용자 요청 — 「온톨로지 개념으로 현재 프로젝트에 도입 가능 한가」 → 「ai를 사용하지 못하는 폐쇠망 환경 일수도있다」 → 「빌더는 주로 기업 물류, 엔진구조, 전투기 기체의 부품, 엔진 수명 관리등 , 산업 전반적인 엔터프라이즈 급 을 대상으로 하고있다」 → 「그런기준이라면 table 컴퍼넌트도 수정이 같이 되어야하지않나」 → 「멀티agent로 모든 ADR부터 동시 작성해」): 데이터 의미 층 세 건 — 별도 온톨로지 층을 두지 않고 `CollectionEntry` 를 넓힌다. 341 이 base (필드 정의), 342 · 343 은 그것을 읽는 응용이고 구현 순서는 341 → 342 · 343 병렬이다. 조사 (HEAD `e0254b4ad8` — 코드 읽기 · 외부 조사 7 건, 실행 확인 없음) — 행마다 Badge 색을 바꿀 수 없음 (행 값 연결 허용표에 `variant` 없음) · 표 칸은 글자와 태그뿐 · 숫자 형식은 요소 prop 에만 · 제목 추정 규칙이 세 곳에서 갈림 · 계층 표 합계가 모든 단계를 더함 · 서버가 쪽을 나누는 계층 표는 전량 로드 뒤 1 만 행 상한 · 조회 형식 기본이 json-server 모양 · 역방향은 개수만 · 보기 조건 값에 경로 param 을 못 씀. **341** 채택 D — 필드 정의를 넓히고 읽기 함수 한 모듈을 모든 소비자가 지난다 (요소 값은 override, 제약 넷은 override 불가). 선택지는 새 타입이 아니라 `string` · `number` 필드의 `options` 속성. ADR-313 결정 4 · 338 결정 4 · 320 결정 8 을 바꾼다. 사용자 결정 11. **342** 채택 D — ADR-315 의 서버 선언 조회를 넓힘 (`childrenOf`) + 계층 합계 범위 (`treeTotals`) + 조회 형식 설정과 서버 종류 프리셋 (Spring `Pageable` · 전자정부 프레임워크 · Querydsl). 사용자 결정 7. **343** 채택 D — 관계는 참조하는 쪽에만 저장하고 역방향 · 기간 · 집계 (`rollup`) · 한계 등급은 선언을 읽는 단계에서 계산, 보기 조건 값에 `!params` · `!row`. 사용자 결정 10. 세 건 모두 리뷰 전. 범위 밖: 가져오기 규칙 추론 · 표 단위 동작 (341 「후속 방향」 에 방향만) · 로그인 · 역할 · Publish 인증 값 · 변경자 기록 (별도 주제). 열림 8 · 완료 357 · 합계 365. [341](341-data-field-semantics-title-choice-format.md) · [342](342-hierarchy-totals-lazy-children-spring-query-presets.md) · [343](343-relation-read-reverse-list-period-rollup-limit.md)
 >
 > **2026-12-11 ADR-340 Implemented** (`/execute-adr 340` — Phase 0 ~ 4, G0 ~ G4): App frame 헤더 원본 둘 · Content area 4 종 · mobile 메뉴 · skip link · F6 (layout 슬롯만). live 74 · 23 · 37 · 10 통과. 본문을 `completed/` 로 옮김. 열림 5 · 완료 357 · 합계 362. [ADR-340](completed/340-app-frame-preset-header-content-area-mobile-nav.md)
 >
@@ -1055,6 +1061,21 @@
 - **상태** — Proposed 2026-12-12 · 리뷰 전. ADR-302 후속. 기존 무테마 문서와 기존 테마를 변환하지 않는다.
 - **규모** — 프리셋 선택 필드 1개 · 10색과 Custom · 9 Tone · 2모드 · 기본 180 + 추천 720 조합 · Canvas·Preview·Publish. [단계별 설계](design/344-theme-accent-tone-contrast-breakdown.md)
 
+#### [343](343-relation-read-reverse-list-period-rollup-limit.md) — 관계 읽기 — 관련 항목 목록 · 기간 있는 관계 · 관련 행 집계 · 한계 표시
+
+- **상태**: Proposed 2026-12-12 (사용자 요청 — 방향 원문은 본문 Status). Round 1 (HIGH 3 · MEDIUM 1) · Round 2 (HIGH 2) 수리 — 판독 루프 상한 도달, 다음 판독은 사용자 판단. ADR-341 의 응용 (선택지 · 등급 · 숫자 형식을 읽는다), ADR-342 와 schema 직교.
+- **규모**: 보기 조건 값 `!params` · `!row` · 역방향 관련 목록 (읽을 때 찾음) · 관계 행 건너 읽기 (역방향 한 단계 + 정방향 한 단계) · collection 의 기간 선언과 「현재 유효」 · 「기준일」 · 겹침 조건 · 세션 기준 시각 하나 · 관련 행 집계 필드 `rollup` 과 부풀림 방지 규칙 · 한계 선언과 Meter 등급 · 파생 필드 판정 함수 하나. Phase 0 ~ 6, G0 ~ G6. 사용자 결정 12. [breakdown](design/343-relation-read-reverse-list-period-rollup-limit-breakdown.md)
+
+#### [342](342-hierarchy-totals-lazy-children-spring-query-presets.md) — 계층 표의 합계 · 자식 지연 조회 · Spring 조회 형식 — 대량 부품 구조를 서버와 나눠 읽기
+
+- **상태**: Proposed 2026-12-12 (사용자 요청 — 방향 원문은 본문 Status). Round 1 (HIGH 6) · Round 2 (HIGH 4 · MEDIUM 1) 수리 — 판독 루프 상한 도달, 다음 판독은 사용자 판단. ADR-341 의 응용 (필드의 기본 집계 · 집계 금지를 읽는다), ADR-315 의 서버 선언 조회를 넓힌다.
+- **규모**: 계층 합계 범위 `treeTotals` (맨 아래 단계만 · 맨 위만 · 모든 단계) · 부모 행의 하위 집계 · 자식을 펼칠 때 불러오기 (`childrenOf`) · 계층 표의 서버 필터 · 정렬 · 총계 · 조회 형식 설정 (정렬 모양 · 쪽 번호 시작 · 참조 경로 · 기준 시각 인자) 과 서버 종류 프리셋 · 한 표의 여러 계층 · Tree. Phase 0 ~ 6, G0 ~ G5. 사용자 결정 15. [breakdown](design/342-hierarchy-totals-lazy-children-spring-query-presets-breakdown.md)
+
+#### [341](341-data-field-semantics-title-choice-format.md) — 데이터 필드 의미 정의 — 제목 필드 · 선택지 · 숫자 형식 · 집계 규칙을 데이터에 한 번
+
+- **상태**: Proposed 2026-12-12 (사용자 요청 — 방향 원문은 본문 Status). Round 1 (HIGH 3 · MEDIUM 1) · Round 2 (HIGH 2) 수리 — 판독 루프 상한 도달, 다음 판독은 사용자 판단. 342 · 343 의 base. ADR-313 사용자 결정 4 · ADR-338 사용자 결정 4 · ADR-320 사용자 결정 8 을 바꾼다 (본문 HC7).
+- **규모**: 표의 제목 필드 · 선택지 (`options` — 값 · 라벨 · 순서 · 비활성 · 의미 등급 · 색 직접 지정) · 행마다 Badge · StatusLight 색 · 숫자 형식 · 단위 · 기본 집계 / 집계 금지 · 코드형 글자 · 표시 범위 · Table 칸 표시와 열 기본값 · 편집 칸 입력기 · OpenAPI `enum` 가져오기 · 읽기 함수 한 모듈 (`collections/fieldMeaning.ts`). Phase 0 ~ 6, G0 ~ G5. 사용자 결정 14. [breakdown](design/341-data-field-semantics-title-choice-format-breakdown.md)
+
 #### [333](333-figma-import-catalog-conversion.md) — Figma import — 컴포넌트 디자인은 기본 컴포넌트로, 사이트 디자인은 layout 조합과 컴포넌트로 (중간 표현 하나 · 대응 표 · 기존 명령 한 step)
 
 - **상태**: Proposed 2026-12-04 (사용자 `/create-adr` — 방향 원문 · 확정된 사용자 결정 6 은 본문 Status · Decision). Round 2 설계 수리 검증 완료, 미해결 0건. [리뷰 기록](reviews/333.md). ADR-038 (Deprecated) 의 재설계 — 본문 승계 없음.
@@ -1091,7 +1112,7 @@
 
 > **참고**: ADR-029에 동일 번호의 [Text Edit Overlay UX 개선](completed/029-text-edit-overlay-improvements.md) 문서가 존재하며, ADR-027의 후속 개선으로 Phase 1-2 모두 구현 완료 (Accepted).
 
-### 권장 착수 순서 — 2026-12-11 갱신
+### 권장 착수 순서 — 2026-12-12 갱신
 
 > **완료 이력** (execute-adr): 915(2026-07-16) → 151(07-17) → 148(07-17) → 149(07-19) → 150-A1(07-19, 이후 07-20 철회) → 154(07-19) → 153(07-27~~28, P4 는 G4 미달 미도입 종결) → 이후 155~~193 순차 종결 → 117(2026-08-28, Phase 0~~4 / G0~~G5 종결) → 195(2026-08-27) → 196(2026-08-28, Phase 0~~4 / G0~~G4 종결) → 206(09-07) → 194(09-08) → 209·210(09-10) → 211·215(09-11) → 212·213·216·217(09-12) → 218(09-13) → 214·219(09-14) → 202(09-16) → 013(09-17, Phase 0~~3 / G0~~G3 종결) → 221(09-17, Phase 0~~4) → 201(09-17, worktree 3 병렬 Phase 0~~4 / G0~~G5 종결 + 후속 2 같은 날) → 222(09-17, Phase 0~~3 / G0~~G5 종결 같은 날) → 223(09-18, Phase 0~~3 / G0~~G5 종결 같은 날) → 225(09-19, Phase 0~~4 / G0~~G6 종결 같은 날) → 224(09-19, G5 소유자 확인으로 종결) → 226(09-19, Phase 0~~3 / G0~~G4 종결 같은 날 + ADR-221 잔존 gesture session 결함 수리) → 228(09-21, Phase 0~~4 / G0~~G4 종결 같은 날 — live 가 잡은 결함 3 수리: chartType canonical diff · scene origin props · ref resolve O(n²); codex round 3 같은 날 — Button 안 Button · origin 재정렬 보존 · parity 56 pair Skia 픽셀 · scene.build 계측) → 229(09-21, Phase 0~~4 / G0~~G4 종결 같은 날 — live 가 잡은 결함 9 + 사용자 지적 3 수리).
 >
@@ -1102,6 +1123,9 @@
 |  1   | [311](311-catalog-anatomy-svg-asset-previews.md)                                               | Proposed 2026-11-15 · 방향 확정 · 리뷰 전                                                 | G0에서 inventory·후처리 경계·기준선 확정. 304/306은 착수 선행 조건 아님; Blocks/Templates 활성화 결정 2건은 해당 시점에 확정                                                                                                             |
 |  2   | [329](329-component-blocks-recipe-insert.md)                                                   | Proposed 2026-12-03 · 리뷰 전 · 문서 스키마 · 명령 신설 0                                 | 리뷰 (`/review-adr 329`) pending 0 뒤 · 사용자 결정 7 · Builder 번들 여유 272 B (ADR-328 종결 뒤 작업 트리 값 — recipe 는 lazy, G0 재측정) · 카드 그림은 ADR-311 (결정 4) · `chart-layers` 블록의 선행 ADR-328 은 Implemented 2026-12-03 |
 |  3   | [333](333-figma-import-catalog-conversion.md)                                                  | Proposed 2026-12-04 · Round 2 미해결 0건 · 문서 스키마 · 명령 신설 0 · 사용자 결정 6 확정 | 남은 사용자 결정 4 (해독기 출처 · 입구 자리 · theme 제안 기본값 · 플러그인 배포) · Phase 0 표본 `.fig` ≥ 6 확보 · 해독기 · 변환기는 lazy (Builder initial Δ ≤ 4,096 B, 상한 만료 2026-12-25) · 304 · 329 · 311 · 332 는 선행 아님        |
+|  4   | [341](341-data-field-semantics-title-choice-format.md)                                         | Proposed 2026-12-12 · Round 2 수리 · 다음 판독 사용자 판단 · 342 · 343 의 base            | 리뷰 (`/review-adr 341`) pending 0 뒤 · 사용자 결정 11 · ADR-313 · 338 · 320 의 결정 셋을 바꿈 (본문 HC7)                                                                                                                                |
+|  5   | [342](342-hierarchy-totals-lazy-children-spring-query-presets.md)                              | Proposed 2026-12-12 · Round 2 수리 · 다음 판독 사용자 판단                                | 341 Phase 1 (필드의 기본 집계 읽기) 만 선행 — 조회 형식 프리셋 (Phase 2) 은 341 과 무관하게 착수 가능 · 사용자 결정 7                                                                                                                    |
+|  5   | [343](343-relation-read-reverse-list-period-rollup-limit.md)                                   | Proposed 2026-12-12 · Round 2 수리 · 다음 판독 사용자 판단                                | 341 (선택지 · 등급 · 숫자 형식) 선행 · 342 와 병렬 가능 (요청 자리는 342 Decision 7) · 사용자 결정 10                                                                                                                                    |
 | 독립 | [344](344-theme-accent-tone-contrast.md)                                                       | Proposed 2026-12-12 · 리뷰 전 · 사용자 결정 3건                                           | ADR-302 구현 완료 · 데이터 필드 ADR과 독립 · 기존 문서와 신규 생성 경로를 따로 검증                                                                                                                                                      |
 |  —   | [245](245-ai-panel-on-device-model-path.md)                                                    | **사용자 보류 2026-10-16** 「adr 245는 미뤄졌다」 — 선택 경로 (no-go 종결도 정상)         | 재개는 사용자 지시 · 사용자 결정 5건 (G0 절대 목표 · 요청 세트 · 소속 · 채택 근거 · 자격 기기)                                                                                                                                           |
 |  —   | [921](completed/921-render-scene-backend-integration.md)                                       | **Deprecated 2026-10-07** (사용자 결정)                                                   | 재개 = native · SDK · Rust compile 요구 확정 시 새 ADR                                                                                                                                                                                   |
