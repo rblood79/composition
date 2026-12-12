@@ -119,6 +119,8 @@
   .ai-composer textarea {
     display: block;
     width: 100%;
+    /* 입력에 따라 높이가 자란다 — 미지원 브라우저는 rows 높이 + 스크롤 */
+    field-sizing: content;
     min-height: 72px;
     max-height: 160px;
     box-sizing: border-box;

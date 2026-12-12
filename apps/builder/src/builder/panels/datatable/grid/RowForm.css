@@ -93,6 +93,9 @@
   white-space: pre-wrap;
   overflow: auto;
   resize: none;
+  /* 글이 길어지면 자란다 (미지원 브라우저는 rows 높이 + 스크롤) */
+  field-sizing: content;
+  height: auto;
   max-height: 160px;
   line-height: var(--text-xs--line-height);
   padding-top: var(--spacing-3xs);
@@ -101,6 +104,7 @@
 
 .datatable-value-json {
   font-family: var(--font-mono, monospace);
+  min-block-size: 3lh;
 }
 
 .datatable-value-readonly {

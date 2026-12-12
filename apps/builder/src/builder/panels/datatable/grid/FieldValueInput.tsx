@@ -76,12 +76,6 @@ export interface FieldValueInputProps {
 
 const REFERENCE_MATCH_MAX = 50;
 
-function growTextarea(el: HTMLTextAreaElement | null) {
-  if (!el) return;
-  el.style.height = "auto";
-  el.style.height = `${el.scrollHeight}px`;
-}
-
 export function FieldValueInput({
   field,
   label,
@@ -237,17 +231,13 @@ export function FieldValueInput({
     control = (
       <TextArea
         {...common}
-        ref={(el) => {
-          growTextarea(el);
-          controlRef?.(el);
-        }}
+        ref={controlRef}
         className="react-aria-TextArea datatable-value-json"
         rows={3}
         spellCheck={false}
         value={text}
         placeholder={placeholder}
         onChange={(e) => {
-          growTextarea(e.currentTarget);
           onChange(e.target.value);
         }}
         onKeyDown={submitOnCommandEnter}
@@ -274,10 +264,7 @@ export function FieldValueInput({
     control = (
       <TextArea
         {...common}
-        ref={(el) => {
-          growTextarea(el);
-          controlRef?.(el);
-        }}
+        ref={controlRef}
         className="react-aria-TextArea datatable-value-text"
         rows={1}
         spellCheck={field.type === "string" && !field.format}
@@ -291,7 +278,6 @@ export function FieldValueInput({
         value={text}
         placeholder={placeholder}
         onChange={(e) => {
-          growTextarea(e.currentTarget);
           onChange(e.target.value);
         }}
         onKeyDown={submitOnCommandEnter}

@@ -7,6 +7,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [입력칸 자동 높이] - 2026-12-12
+
+### Changed
+
+- AI 패널 입력창과 데이터 표 입력칸 (문자열 · JSON) 의 자동 높이를 스크립트 계산에서 CSS `field-sizing: content` 로 바꿨다. 글이 길어지면 지금처럼 자라고 (AI 입력창 72~160px · 표 입력칸 최대 160px), 지원하지 않는 브라우저 (Firefox 152 미만) 에서는 자라지 않고 스크롤된다.
+
 ## [한글 입력 Enter 확정] - 2026-12-12
 
 ### Fixed

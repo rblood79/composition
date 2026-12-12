@@ -112,11 +112,7 @@ function ChatInput({ onSend, disabled = false, placeholder }: ChatInputProps) {
     const text = useAiComposerDraftStore.getState().consume();
     if (text === null) return;
     const el = textareaRef.current;
-    if (el) {
-      el.focus();
-      el.style.height = "auto";
-      el.style.height = `${el.scrollHeight}px`;
-    }
+    el?.focus();
   }, [draft]);
 
   const handleSend = () => {
@@ -124,11 +120,6 @@ function ChatInput({ onSend, disabled = false, placeholder }: ChatInputProps) {
     if (trimmed && !disabled) {
       onSend(trimmed);
       setValue("");
-
-      // Reset textarea height
-      if (textareaRef.current) {
-        textareaRef.current.style.height = "auto";
-      }
     }
   };
 
@@ -136,13 +127,6 @@ function ChatInput({ onSend, disabled = false, placeholder }: ChatInputProps) {
     if (e.key === "Enter" && !isImeComposing(e) && !e.shiftKey) {
       e.preventDefault();
       handleSend();
-    }
-  };
-
-  const handleInput = () => {
-    if (textareaRef.current) {
-      textareaRef.current.style.height = "auto";
-      textareaRef.current.style.height = `${textareaRef.current.scrollHeight}px`;
     }
   };
 
@@ -154,7 +138,6 @@ function ChatInput({ onSend, disabled = false, placeholder }: ChatInputProps) {
         value={value}
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={handleKeyDown}
-        onInput={handleInput}
         placeholder={askLabel}
         disabled={disabled}
         rows={3}
