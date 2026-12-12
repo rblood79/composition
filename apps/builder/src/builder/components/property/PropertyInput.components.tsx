@@ -17,6 +17,7 @@ import { PropertyInputProps, STATE_TRIGGER } from "./PropertyInput.runtime";
 import { usePropertySelection } from "./propertySelection";
 import { Input } from "react-aria-components/Input";
 import { TextArea } from "react-aria-components/TextArea";
+import { isImeComposing } from "@/builder/utils/imeComposition";
 
 export const PropertyInputControl = memo(
   function PropertyInput({
@@ -214,7 +215,7 @@ export const PropertyInputControl = memo(
           });
           return;
         }
-        if (e.key === "Enter" || e.key === "Tab") {
+        if ((e.key === "Enter" || e.key === "Tab") && !isImeComposing(e)) {
           e.preventDefault();
           applySuggestion(suggest.items[suggest.index]);
           return;
@@ -225,7 +226,7 @@ export const PropertyInputControl = memo(
           return;
         }
       }
-      if (e.key === "Enter" && !multiline) {
+      if (e.key === "Enter" && !isImeComposing(e) && !multiline) {
         // Save on Enter (only for single-line inputs)
         e.preventDefault();
         if (inputValue !== String(value ?? "")) {

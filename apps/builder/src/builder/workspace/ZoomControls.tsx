@@ -18,6 +18,7 @@ import {
 import { formatShortcut } from "../hooks/useKeyboardShortcutsRegistry";
 import { useI18n } from "../../i18n";
 import { Input } from "react-aria-components/Input";
+import { isImeComposing } from "@/builder/utils/imeComposition";
 
 // ============================================
 // Constants
@@ -160,7 +161,7 @@ export const ZoomControls = memo(function ZoomControls({
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLInputElement>) => {
-      if (e.key === "Enter") {
+      if (e.key === "Enter" && !isImeComposing(e)) {
         e.preventDefault();
         (e.target as HTMLInputElement).blur();
         return;

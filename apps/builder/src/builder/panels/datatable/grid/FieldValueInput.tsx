@@ -237,9 +237,7 @@ export function FieldValueInput({
         spellCheck={false}
         value={text}
         placeholder={placeholder}
-        onChange={(e) => {
-          onChange(e.target.value);
-        }}
+        onChange={(e) => onChange(e.target.value)}
         onKeyDown={submitOnCommandEnter}
       />
     );
@@ -277,9 +275,7 @@ export function FieldValueInput({
         }
         value={text}
         placeholder={placeholder}
-        onChange={(e) => {
-          onChange(e.target.value);
-        }}
+        onChange={(e) => onChange(e.target.value)}
         onKeyDown={submitOnCommandEnter}
       />
     );

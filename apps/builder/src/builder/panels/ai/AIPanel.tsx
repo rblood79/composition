@@ -111,8 +111,7 @@ function ChatInput({ onSend, disabled = false, placeholder }: ChatInputProps) {
     if (draft === null) return;
     const text = useAiComposerDraftStore.getState().consume();
     if (text === null) return;
-    const el = textareaRef.current;
-    el?.focus();
+    textareaRef.current?.focus();
   }, [draft]);
 
   const handleSend = () => {

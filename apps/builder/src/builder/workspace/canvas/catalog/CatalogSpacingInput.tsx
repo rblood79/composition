@@ -12,6 +12,7 @@ import {
 import type { CameraState } from "../skia/types";
 import { useSemanticLabel } from "../../../../i18n";
 import "../overlay/spacing/SpacingInlineInput.css";
+import { isImeComposing } from "@/builder/utils/imeComposition";
 
 interface CatalogSpacingInputProps {
   readonly band: SpacingBand;
@@ -112,7 +113,7 @@ export const CatalogSpacingInput = memo(function CatalogSpacingInput({
             cancel();
           }
           if (event.key === "Enter") {
-            if (event.nativeEvent.isComposing) event.preventDefault();
+            if (isImeComposing(event)) event.preventDefault();
             // After RAC's own Enter commit (it parses the typed text into onChange).
             else queueMicrotask(() => commit(valueRef.current));
           }

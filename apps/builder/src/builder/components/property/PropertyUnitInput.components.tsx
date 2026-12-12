@@ -52,6 +52,7 @@ import {
 } from "./propertyUnitSteps";
 import { useControlPopoverMetrics } from "./useControlPopoverMetrics";
 import { BUILDER_POPUP_LIST_CLASS } from "../../styles/modules/builderPopupList";
+import { isImeComposing } from "@/builder/utils/imeComposition";
 
 /** ADR-298 D6 — scrub: px of pointer travel before a drag starts, and per ladder step. */
 const SCRUB_THRESHOLD_PX = 3;
@@ -491,7 +492,7 @@ export const PropertyUnitInputControl = memo(
         (e.target as HTMLInputElement).blur();
         return;
       }
-      if (e.key === "Enter") {
+      if (e.key === "Enter" && !isImeComposing(e)) {
         e.preventDefault();
         // ⭐ Enter로 저장하기 전에 값이 변경되었는지 확인
         const trimmed = inputValue.trim();
