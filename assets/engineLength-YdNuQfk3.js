@@ -1,0 +1,1 @@
+import{Oo as e}from"./catalog-origins-4G7f-K8r.js";function t(t){let n=!0,r=t.replace(/\{length\.[^{}]+\}/g,t=>{let r=e(t);return typeof r!=`number`&&(n=!1),`${r}px`});return n?r:void 0}export{t};

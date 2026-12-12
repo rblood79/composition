@@ -1,1 +1,0 @@
-export{i as initSpatialIndex}from"./spatialIndex-DIU65g5U.js";
