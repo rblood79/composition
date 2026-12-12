@@ -7,6 +7,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [랜딩 · 파티클 배경 제거] - 2026-12-12
+
+### Removed
+
+- three.js 파티클 배경 (모래 · 곡선 · 매트릭스 · 코드 · 아트 · 연기) 과 `ParticleButton` 을 지우고 `three` · `@types/three` 의존성을 뺐다. 랜딩 · 로그인 · 대시보드는 단색 배경이며, 랜딩의 효과 · 테마 토글과 Start 버튼 아래 아이콘 버튼 9개도 없앴다. 랜딩 테마는 저장된 값, 없으면 시스템 설정을 따른다.
+
+### Changed
+
+- 랜딩 light · dark 에서 제목 · 로고 글자가 배경과 같은 색이던 문제를 고쳤다. Start App 버튼은 공용 `Button` (accent · XL) 이다.
+- 대시보드 검색 · 새 프로젝트 이름 입력을 raw `input` 에서 RAC `SearchField` · `TextField` 로 바꿨다.
+
 ## [팝오버 스타일 스코프] - 2026-12-12
 
 ### Changed

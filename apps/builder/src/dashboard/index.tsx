@@ -29,6 +29,11 @@ import {
 import { Button as AriaButton } from "react-aria-components/Button";
 import { Menu, MenuItem, MenuTrigger } from "react-aria-components/Menu";
 import { Popover } from "react-aria-components/Popover";
+import { Form } from "react-aria-components/Form";
+import { Input } from "react-aria-components/Input";
+import { Label } from "react-aria-components/Label";
+import { SearchField } from "react-aria-components/SearchField";
+import { TextField } from "react-aria-components/TextField";
 import type { Key } from "react-aria-components/Collection";
 import { useAsyncMutation } from "../builder/hooks/useAsyncMutation";
 import {
@@ -315,29 +320,30 @@ function CreateProjectTile({
   }
 
   return (
-    <form
+    <Form
       className="project-create-tile is-editing"
       onSubmit={(e) => {
         e.preventDefault();
         onSubmit();
       }}
     >
-      <label className="project-create-tile-label" htmlFor="new-project-name">
-        Project name
-      </label>
-      <input
-        id="new-project-name"
-        ref={inputRef}
-        className="project-create-input"
+      <TextField
+        className="react-aria-TextField project-create-field"
         value={value}
-        placeholder="Untitled"
+        onChange={onChange}
+        isDisabled={isBusy}
         autoComplete="off"
-        disabled={isBusy}
-        onChange={(e) => onChange(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") onCancel();
-        }}
-      />
+      >
+        <Label className="project-create-tile-label">Project name</Label>
+        <Input
+          ref={inputRef}
+          className="react-aria-Input project-create-input"
+          placeholder="Untitled"
+          onKeyDown={(e) => {
+            if (e.key === "Escape") onCancel();
+          }}
+        />
+      </TextField>
       <div className="project-create-actions">
         <Button
           type="button"
@@ -359,7 +365,7 @@ function CreateProjectTile({
           Create
         </Button>
       </div>
-    </form>
+    </Form>
   );
 }
 
@@ -622,21 +628,23 @@ function Dashboard() {
         </div>
 
         <div className="builder-viewport-controls">
-          <div className="dashboard-search">
+          <SearchField
+            className="react-aria-SearchField dashboard-search"
+            aria-label="Search projects"
+            value={query}
+            onChange={setQuery}
+            autoComplete="off"
+          >
             <Search size={14} aria-hidden />
-            <input
+            <Input
               ref={searchInputRef}
-              type="search"
-              value={query}
+              className="react-aria-Input"
               placeholder="Search projects"
-              aria-label="Search projects"
-              autoComplete="off"
-              onChange={(e) => setQuery(e.target.value)}
             />
             <kbd className="dashboard-kbd">
               {formatShortcut({ key: "k", modifier: "cmd" })}
             </kbd>
-          </div>
+          </SearchField>
         </div>
 
         <div className="dashboard-actions">

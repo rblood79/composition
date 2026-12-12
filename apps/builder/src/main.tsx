@@ -49,10 +49,6 @@ import Signin from "./auth/Signin";
 import { I18nProvider, getStoredLocale, loadLocaleMessages } from "./i18n";
 
 import { isDemoBuild, readValidAuth } from "./auth/license/localAuth";
-import {
-  ParticleBackground,
-  ParticleBackgroundProvider,
-} from "./components/ParticleBackground";
 
 /**
  * 로컬 라이선스 인증 게이트 — 서버 세션 없음 (폐쇄망).
@@ -78,14 +74,8 @@ function AppLayout() {
       releaseStaticShellOutsideBuilder();
     }
   }, [location.pathname]);
-  const shouldShowBackground =
-    location.pathname === "/" ||
-    location.pathname === "/signin" ||
-    location.pathname === "/dashboard";
-
   return (
     <>
-      {shouldShowBackground && <ParticleBackground />}
       <Routes>
         <Route path="/" element={<App />} />
         <Route
@@ -136,9 +126,7 @@ void loadLocaleMessages(getStoredLocale())
       <LucideProvider nonScalingStroke strokeWidth={1}>
         <I18nProvider>
           <BrowserRouter basename={basename}>
-            <ParticleBackgroundProvider>
-              <AppLayout />
-            </ParticleBackgroundProvider>
+            <AppLayout />
           </BrowserRouter>
         </I18nProvider>
       </LucideProvider>,

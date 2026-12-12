@@ -98,13 +98,6 @@ const INTENTIONAL_DIVERGENCE: ReadonlyArray<{
     reason: "치수 입력 필드 아이콘 — 눈금자 토글이 아니다.",
   },
   {
-    file: "App.tsx",
-    symbols: ["CirclePlus"],
-    reason:
-      "랜딩 히어로의 장식 아이콘 (`ParticleButton` 안, onPress 없음) — 액션 " +
-      "어포던스가 아니라 마케팅 표면의 그래픽이다. 제품 크롬 규칙 대상 밖.",
-  },
-  {
     file: "builder/config/propertyFieldIcons.ts",
     symbols: ["Focus"],
     reason:

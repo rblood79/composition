@@ -7,10 +7,6 @@
   background-color: var(--bg-raised);
 }
 
-[data-builder-theme="dark"] .main {
-  background-color: var(--accent);
-}
-
 .welcome-wrapper {
   height: 100svh;
   overflow: hidden;
@@ -32,6 +28,11 @@
   text-align: center;
 }
 
+.logo-container .logo {
+  color: var(--fg);
+  user-select: none;
+}
+
 .landing-header {
   margin: 32px var(--spacing-xl) 64px;
   position: relative;
@@ -41,7 +42,7 @@
     font-size: var(--text-6xl);
     font-weight: var(--font-weight-extrabold);
     line-height: var(--leading-normal);
-    color: var(--bg-raised);
+    color: var(--fg);
     user-select: none;
   }
 
@@ -55,23 +56,6 @@
   }
 }
 
-.landing-features {
-  display: grid;
-  align-items: center;
-  justify-content: center;
-  z-index: 10;
-  grid-template-columns: repeat(3, 1fr);
-  grid-template-rows: repeat(3, 1fr);
-  aspect-ratio: 1/1;
-
-  button {
-    background-color: transparent;
-    padding: var(--spacing-sm);
-    color: var(--fg-muted);
-    user-select: none;
-  }
-}
-
 .landing-cta {
   display: flex;
   flex-direction: row;
@@ -79,10 +63,4 @@
   justify-content: center;
   gap: 1rem;
   user-select: none;
-}
-
-.footer {
-  position: absolute;
-  top: 0;
-  left: 0;
 }

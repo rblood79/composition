@@ -423,12 +423,6 @@ export default defineConfig(({ command }) => {
         "react-router",
         "react-aria-components",
         "zustand",
-        "three",
-        "three/examples/jsm/postprocessing/EffectComposer.js",
-        "three/examples/jsm/postprocessing/RenderPass.js",
-        "three/examples/jsm/postprocessing/AfterimagePass.js",
-        "three/examples/jsm/postprocessing/UnrealBloomPass.js",
-        "three/examples/jsm/postprocessing/OutputPass.js",
         // ADR-291 — lazy-imported formula engine (shared). Pre-bundled so a running dev server does
         // not discover it at first use and re-optimize (which left two React copies in the page —
         // RAC Table "Invalid hook call", 2026-10-29).

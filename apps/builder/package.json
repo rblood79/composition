@@ -50,7 +50,6 @@
     "react-dom": "catalog:",
     "react-router": "catalog:",
     "react-stately": "catalog:",
-    "three": "^0.186.1",
     "zod": "catalog:",
     "zustand": "catalog:"
   },
@@ -68,7 +67,6 @@
     "@types/papaparse": "^5.5.2",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "@types/three": "^0.186.0",
     "@vitejs/plugin-react": "catalog:",
     "@vitest/browser": "^5.1.0",
     "@vitest/browser-playwright": "^5.1.0",
