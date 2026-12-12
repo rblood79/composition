@@ -1,1 +1,0 @@
-export{t as VariableTable}from"./VariableTable-dnW5R0NA.js";
