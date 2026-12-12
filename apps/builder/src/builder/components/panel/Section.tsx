@@ -136,7 +136,6 @@ export const Section = memo(
                     size={iconProps.size}
                     style={{
                       transform: isExpanded ? "rotate(90deg)" : "rotate(0deg)",
-                      transition: "transform 0.2s ease",
                     }}
                   />
                 </span>

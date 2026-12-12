@@ -9,17 +9,19 @@
  * 코드가 이벤트를 못 받고 멈추는 것을 막는다.
  *
  * `utilities` 는 레이어 우선순위 최상단(index.css @layer 선언)이라
- * builder-system / components 규칙을 전부 이긴다.
+ * 레이어 안의 builder-system / components 규칙을 `!important` 없이 이긴다.
+ * 레이어 밖 규칙과 인라인 style 은 이기지 못하므로 거기에 transition · animation 을 두지 않는다
+ * (Section 의 caret 회전 transition 도 인라인에서 panel-system.css 로 옮겼다).
  */
 @layer utilities {
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
     *::after {
-      animation-duration: 0.01ms !important;
-      animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
-      scroll-behavior: auto !important;
+      animation-duration: 0.01ms;
+      animation-iteration-count: 1;
+      transition-duration: 0.01ms;
+      scroll-behavior: auto;
     }
   }
 }

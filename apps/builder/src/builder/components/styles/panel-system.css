@@ -434,6 +434,10 @@
       block-size: var(--control-size-lg);
     }
 
+    .section-header .section-caret > svg {
+      transition: transform 0.2s ease;
+    }
+
     .section-header .section-caret + .section-title {
       padding-inline-start: 0;
     }
