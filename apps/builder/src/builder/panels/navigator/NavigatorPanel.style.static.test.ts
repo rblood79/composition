@@ -88,7 +88,7 @@ describe("NavigatorPanel shared panel style contract", () => {
     expect(css).not.toMatch(/navigator-panel-tab|navigator-tabs/);
   });
 
-  it("keeps shared section padding while preserving the tree guide and icons", async () => {
+  it("keeps shared section padding while preserving tree indentation and icons", async () => {
     const css = await readFile(
       resolve(__dirname, "NavigatorPanel.css"),
       "utf-8",
@@ -100,7 +100,7 @@ describe("NavigatorPanel shared panel style contract", () => {
         "catalog/CatalogDefinitionsSection.tsx",
       ].map((file) => readFile(resolve(__dirname, file), "utf-8")),
     );
-    // Layer rows share the indent guide component (its markup carries `elementItemIndent`).
+    // Layer rows share the indentation component (its markup carries `elementItemIndent`).
     const indentGuides = await readFile(
       resolve(__dirname, "tree/LayerTree/IndentGuides.tsx"),
       "utf-8",
@@ -108,19 +108,11 @@ describe("NavigatorPanel shared panel style contract", () => {
     expect(indentGuides).toContain("elementItemIndent");
 
     expect(css).not.toMatch(/\.section-content\s*\{[^}]*all:\s*unset/s);
-    // panel-ui 07: 안내선은 gradient 가 아니라 depth 마다 1px span (`.layer-indent-guide`) —
-    //   선택 항목의 조상 사슬은 `--fg-muted` 로 강조된다
-    expect(css).toMatch(
-      /\.layer-indent-guide \{[^}]*background: var\(--border\);/s,
-    );
-    expect(css).toMatch(
-      /\.layer-indent-guide\[data-active\] \{[^}]*background: var\(--fg-muted\);/s,
-    );
     expect(css).not.toMatch(
       /--(?:color-(?:primary|secondary)|text-(?:primary|secondary))[^);]*/,
     );
     for (const source of itemSources) {
-      expect(source).toMatch(/elementItemIndent|<IndentGuides/);
+      expect(source).toMatch(/elementItemIndent|<LayerIndent/);
       expect(source).toContain("elementItemIcon");
     }
   });
@@ -177,17 +169,22 @@ describe("NavigatorPanel shared panel style contract", () => {
     expect(css).toMatch(
       /\.react-aria-TreeItem\[data-pressed\] \.elementItem \{[^}]*background-color: color-mix\(in srgb, var\(--fg\) 12%, transparent\);/s,
     );
-    expect(css).toMatch(
-      /\.elementItem\.active \{[^}]*background-color: var\(--accent\);/s,
+    const selectedFill = css
+      .match(/([^{}]+)\{[^{}]*background-color: var\(--accent\);[^{}]*\}/s)?.[1]
+      .replace(/\s+/g, " ");
+    expect(selectedFill).toContain(".elementItem.active,");
+    expect(selectedFill).toContain(
+      ".react-aria-TreeItem[data-pressed] .elementItem.active,",
     );
-    // Pressing the selected row keeps its fill (the pressed rule is more specific).
-    expect(css).toMatch(
-      /\.react-aria-TreeItem\[data-pressed\] \.elementItem\.active \{[^}]*background-color: var\(--accent\);/s,
+    expect(selectedFill).toContain(
+      '.react-aria-TreeItem[data-selected] > [role="gridcell"] > .elementItem',
     );
     expect(css).toMatch(
       /\.elementItem\.focused \{[^}]*outline: 2px solid var\(--focus-ring\);[^}]*outline-offset: -2px;/s,
     );
-    expect(css).toContain(".elementItem:focus-within .elementItemActions {");
+    expect(css).toMatch(
+      /\.elementItem:focus-within \.elementItemActions[^{}]*\{[^}]*transform: translateX\(0%\);/s,
+    );
     expect(css).not.toContain(
       '.react-aria-TreeItem[aria-selected="true"] .elementItem',
     );

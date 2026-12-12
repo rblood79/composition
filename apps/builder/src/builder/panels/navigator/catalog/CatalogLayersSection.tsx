@@ -54,14 +54,11 @@ const layerKey = (node: CatalogLayerNode) => node.id;
 const layerText = (node: CatalogLayerNode) => node.name;
 
 /**
- * What a row reads from the selection: indent guides and the selection's area. A context, not the
- * render closure — RAC keeps a row's render until that row's own state changes, so a closure drew
- * the last selection's area on the rows it did not re-render.
+ * Rows use context to stay current when RAC reuses a row's render closure after selection changes.
  */
 const LayerRowSelection = createContext<{
   tree: CatalogLayerTreeStore;
   selectedKeys: ReadonlySet<Key>;
-  selectedChain: ReadonlySet<string>;
   regionTails: ReadonlySet<string>;
 } | null>(null);
 
@@ -80,23 +77,22 @@ function CatalogLayerRow({
 }) {
   const selection = useContext(LayerRowSelection);
   const tree = selection?.tree;
-  const guides: boolean[] = [];
   let underSelection = false;
   for (
     let parent = node.parentId && tree?.node(node.parentId);
     parent;
     parent = parent.parentId ? tree?.node(parent.parentId) : undefined
   ) {
-    guides.unshift(!!selection?.selectedChain.has(parent.id));
-    underSelection ||= !!selection?.selectedKeys.has(parent.id);
+    if (selection?.selectedKeys.has(parent.id)) {
+      underSelection = true;
+      break;
+    }
   }
   return (
     <CatalogLayerItem
       node={node}
-      isSelected={state.isSelected}
       isExpanded={state.isExpanded}
       isFocusVisible={state.isFocusVisible}
-      activeGuides={guides}
       selectionRegion={
         selection?.regionTails.has(node.id)
           ? "tail"
@@ -418,18 +414,6 @@ export const CatalogLayersSection = memo(function CatalogLayersSection({
     [dropCommand, run],
   );
 
-  // Indent guides: a guide is emphasized when its ancestor is on the first selection's chain.
-  const selectedChain = useMemo(() => {
-    const chain = new Set<string>();
-    const records = workspace.root.domInputs;
-    for (
-      let record = records.get(selectedIds[0] ?? "");
-      record;
-      record = records.get(record.parentId)
-    )
-      chain.add(record.id);
-    return chain;
-  }, [selectedIds, workspace]);
   // The selection's region (Framer): a selected row and the rows shown under it read as one area —
   // these are the area's last rows (the deepest last row shown under each selected row).
   const regionTails = useMemo(() => {
@@ -442,8 +426,8 @@ export const CatalogLayersSection = memo(function CatalogLayersSection({
     return tails;
   }, [items, selectedIds, tree]);
   const rowSelection = useMemo(
-    () => ({ tree, selectedKeys, selectedChain, regionTails }),
-    [tree, selectedKeys, selectedChain, regionTails],
+    () => ({ tree, selectedKeys, regionTails }),
+    [tree, selectedKeys, regionTails],
   );
   const renderContent = useCallback(
     (node: CatalogLayerNode, state: TreeItemState) => (

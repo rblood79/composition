@@ -13,55 +13,30 @@ import type { CatalogLayerNode } from "../../../catalogRuntime/layerTree";
 import { ORIGIN_VIEW_NODE } from "../../../catalogRuntime/originView";
 import { ACTION_ICONS } from "../../../config/actionIcons";
 import { ICON_EDIT_PROPS } from "../tree/helpers";
-import { IndentGuides } from "../tree/LayerTree/IndentGuides";
+import { LayerIndent } from "../tree/LayerTree/IndentGuides";
 import { CatalogLayerIcon } from "./CatalogLayerIcon";
 
 const DeleteIcon = ACTION_ICONS.delete;
 
 /**
- * ADR-248 Phase 4e-4: one Layers row (same markup and classes as the old row): indent guides,
+ * ADR-248 Phase 4e-4: one Layers row (same markup and classes as the old row): indentation,
  * expand chevron, name, drag handle and delete. The page body row is neither draggable nor
  * deletable; a library template row (inside an instance) is not draggable.
  */
-export const CatalogLayerItem = memo(CatalogLayerItemBody, sameLayerItemProps);
-
-type CatalogLayerItemProps = Parameters<typeof CatalogLayerItemBody>[0];
-
-/**
- * `memo` comparison: every prop by identity except the indent guides, which the row builds as a new
- * array on each render (it walks the parents) — by identity every visible row re-rendered on each
- * selection change. They compare by value (2026-12-02 perf: 17 rows · 3 components each per selection).
- */
-export function sameLayerItemProps(
-  a: CatalogLayerItemProps,
-  b: CatalogLayerItemProps,
-): boolean {
-  for (const key of Object.keys(a) as (keyof CatalogLayerItemProps)[])
-    if (key !== "activeGuides" && a[key] !== b[key]) return false;
-  if (Object.keys(a).length !== Object.keys(b).length) return false;
-  const ga = a.activeGuides;
-  const gb = b.activeGuides;
-  if (ga === gb) return true;
-  if (ga.length !== gb.length) return false;
-  for (let i = 0; i < ga.length; i += 1) if (ga[i] !== gb[i]) return false;
-  return true;
-}
+export const CatalogLayerItem = memo(CatalogLayerItemBody);
 
 function CatalogLayerItemBody({
   node,
   isExpanded,
   isFocusVisible,
-  activeGuides,
   selectionRegion,
   onDelete,
   onContextMenu,
   onZoomToNode,
 }: {
   node: CatalogLayerNode;
-  isSelected: boolean;
   isExpanded: boolean;
   isFocusVisible: boolean;
-  activeGuides: readonly boolean[];
   /**
    * The row's place in a selected row's area (Framer): `head` = the selected row with rows shown
    * under it, `body` = a row under it, `tail` = the area's last row.
@@ -95,7 +70,7 @@ function CatalogLayerItemBody({
       data-selection-region={selectionRegion}
       onContextMenu={(event) => onContextMenu?.(node, event)}
     >
-      <IndentGuides depth={depth} activeGuides={activeGuides} />
+      <LayerIndent depth={depth} />
       <div className="elementItemIcon layer-disclosure">
         {hasChildren && (
           <Button

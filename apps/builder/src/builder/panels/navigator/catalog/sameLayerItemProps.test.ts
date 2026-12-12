@@ -1,47 +1,66 @@
-import { describe, expect, it } from "vitest";
-import { sameLayerItemProps } from "./CatalogLayerItem";
+import { cleanup, render } from "@testing-library/react";
+import { createElement } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { CatalogLayerItem } from "./CatalogLayerItem";
+import type { CatalogLayerNode } from "../../../catalogRuntime/layerTree";
+import { LayerIndent } from "../tree/LayerTree/IndentGuides";
 
-type Props = Parameters<typeof sameLayerItemProps>[0];
+afterEach(cleanup);
 
-const node = { id: "n" } as unknown as Props["node"];
-const onDelete = () => {};
-const onZoomToNode = () => {};
-const base = (activeGuides: readonly boolean[]): Props => ({
-  node,
-  isSelected: false,
-  isExpanded: false,
-  isFocusVisible: false,
-  activeGuides,
-  selectionRegion: undefined,
-  onDelete,
-  onZoomToNode,
-});
-
-describe("CatalogLayerItem memo comparison", () => {
-  it("treats a new guides array with the same values as the same props", () => {
-    // The row builds `activeGuides` anew on every render — by identity each selection
-    // re-rendered every visible row.
-    expect(sameLayerItemProps(base([true, false]), base([true, false]))).toBe(
-      true,
-    );
+describe("Layers 행 들여쓰기", () => {
+  it("깊이마다 16px를 확보하고 각 조상에 숨겨진 DOM을 만들지 않는다", () => {
+    const view = render(createElement(LayerIndent, { depth: 0 }));
+    expect(view.container.childElementCount).toBe(0);
+    for (const depth of [1, 8, 2]) {
+      view.rerender(createElement(LayerIndent, { depth }));
+      const indent =
+        view.container.querySelector<HTMLElement>(".elementItemIndent")!;
+      expect(indent.style.width).toBe(`${depth * 16}px`);
+      expect(indent.getAttribute("aria-hidden")).toBe("true");
+      expect(indent.childElementCount).toBe(0);
+    }
   });
 
-  it("re-renders when a guide, its count or any other prop changes", () => {
-    expect(sameLayerItemProps(base([true, false]), base([false, false]))).toBe(
-      false,
+  it("같은 행은 재사용하고 선택 영역이 바뀐 행은 갱신한다", () => {
+    const readName = vi.fn(() => "레이어");
+    const id = "project:node:row";
+    const node: CatalogLayerNode = {
+      id,
+      parentId: null,
+      depth: 0,
+      hasChildren: false,
+      body: false,
+      get name() {
+        return readName();
+      },
+      typeName: "Text",
+      position: {
+        target: { kind: "node", id },
+        sourceId: id,
+        instancePath: [],
+        definitionId: "lib:definition:text",
+        identity: id,
+      },
+    };
+    const props = {
+      node,
+      isExpanded: false,
+      isFocusVisible: false,
+      onDelete: vi.fn(),
+      onZoomToNode: vi.fn(),
+    };
+    const view = render(createElement(CatalogLayerItem, props));
+    expect(readName).toHaveBeenCalled();
+    readName.mockClear();
+    view.rerender(createElement(CatalogLayerItem, { ...props }));
+    expect(readName).not.toHaveBeenCalled();
+    view.rerender(
+      createElement(CatalogLayerItem, { ...props, selectionRegion: "tail" }),
     );
-    expect(sameLayerItemProps(base([true]), base([true, false]))).toBe(false);
     expect(
-      sameLayerItemProps(base([]), { ...base([]), isSelected: true }),
-    ).toBe(false);
-    expect(
-      sameLayerItemProps(base([]), { ...base([]), selectionRegion: "head" }),
-    ).toBe(false);
-    expect(
-      sameLayerItemProps(base([]), {
-        ...base([]),
-        node: { id: "n" } as Props["node"],
-      }),
-    ).toBe(false);
+      view.container
+        .querySelector(".elementItem")
+        ?.getAttribute("data-selection-region"),
+    ).toBe("tail");
   });
 });

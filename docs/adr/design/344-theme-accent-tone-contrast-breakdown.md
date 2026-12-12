@@ -483,11 +483,13 @@ Canvas의 overflow 순회는 같은 root의 records Map을 공유한다. 이동�
 
 등록 15개 run과 상한을 초과한 8개 run을 재실행했다. A 상한을 넘은 30개 중 **28개가 같은 값으로 재현돼 기존 게이트 판정은 BLOCK**이다. 사진 load-zoom의 main·overlay는 두 회 모두 초과했으나 값이 달라 28개에 포함되지 않았다. B 경고 28개, 필수 키·부류 누락 0, 런타임 오류 0, 측정 중 소스 변경 0이었다. 함수 계수는 모두 기존 상한 이내다. 이전 통합본에서 확정 초과였던 34개 중 스크롤바 DOM과 zoom-ladder cleanup·main·overlay 4개가 최종 소스에서 통과했다.
 
-- `many-pages100`의 wheel 180회 중 21회는 clamp로 카메라가 움직이지 않는다. 나머지 159회는 직전 위치와 달라 화면을 제출한다. 종전 하니스는 마지막 입력을 기록하기 전에 종료했다. 실제 session 종료와 추가 2 RAF까지 관측하면 hit+miss는 159회이며 기존 두 상한의 합은 108+50=158회다. 동일 camera의 중복 제출은 0회였다. 동등 조건에서 snapshot 재사용으로 더 비싼 miss는 52→38회로 줄었다. [측정 하니스](../../../apps/builder/scripts/perf-baseline.mjs)
+- `many-pages100`의 wheel 180회 중 21회는 clamp로 카메라가 움직이지 않는다. 나머지 159회에서 당시 renderer가 화면을 제출했다. 종전 하니스는 마지막 입력을 기록하기 전에 종료했다. 실제 session 종료와 추가 2 RAF까지 관측하면 hit+miss는 159회이며 기존 두 상한의 합은 108+50=158회다. 동일 camera의 중복 제출은 0회였다. 동등 조건에서 snapshot 재사용으로 더 비싼 miss는 52→38회로 줄었다. [측정 하니스](../../../apps/builder/scripts/perf-baseline.mjs)
 - `many-pages66`은 cold 215→213회, warm 196→198회로 총 411회와 eviction 411회가 같다. warm 단독 상한 196은 여전히 초과한다. 다음 drag/edit 부류의 비용은 원본과 같았다.
-- `scroll-boxes`의 속성 변이는 136회(상한 129)다. 132회는 속성값이 실제로 바뀌었다. 필수 RAC/DnD 속성과 두 번의 선택에 따른 위치 변경을 확인했다. 스크롤바 수리 후에도 같은 136회였다.
+- `scroll-boxes`의 스크롤바 수리 직후 속성 변이는 136회였다. 그중 7회는 CSS로 항상 숨긴 Layers 들여쓰기 가이드의 선택 상태를 갱신하는 쓰기였다. 들여쓰기 너비는 유지하고 숨긴 가이드와 그 상태 계산을 제거한 뒤, 새 프로젝트 두 개에서 각각 129회로 기존 상한을 충족했다. DPR 1·2에서 부모·자식·형제 행의 선택, 다중 선택, hover, pressed, focus를 전후 대조한 30쌍 모두 위치와 픽셀이 일치했다.
 
-최종 확정 초과 28개 중 23개는 현재 카메라 제출 경로의 유효 프레임 수와 개별 또는 결합 상한이 충돌하는 경로다. 나머지 5개는 사진 zoom 제출 2개, zoom-ladder hit, scroll 속성 변이, warm 기록이다. 세부 판정은 `perf/final73-registered-gate/{result.md,summary.json}`에 있다. 기존 기준선 SHA-256은 `960c8494f2c7619bc39f343b5220759c1908591cd6159c15277c092ec0260cbd`다. 같은 결과를 기준선 사본에 `--update`하면 A 초과로 거절되는 것도 확인했다.
+위 73파일 측정의 원본은 `perf/final73-registered-gate/{result.md,summary.json}`에 있다. 들여쓰기 수리를 포함한 77파일에서 등록 15개와 초과한 7개를 재검했다. 같은 값으로 재현된 A 초과는 27개, B 경고는 26개였다. 필수 계수 누락, 소스 변동, 런타임 오류는 0건이었다. 기존 기준선 SHA-256은 `960c8494f2c7619bc39f343b5220759c1908591cd6159c15277c092ec0260cbd`다. 근거는 `perf/hidden-indent/registered-gate/summary.json`과 `perf/hidden-indent/live/results.json`이다.
+
+카메라가 움직인 횟수만으로 필요한 GPU 제출 횟수를 추론했던 이전 해석을 정정한다. 실제 Builder에서 직전 제출과 전체 RGBA를 대조한 결과, 일반 pan 180회 중 164회는 동일한 화면이었다. 37번째 이동에서 회색 상자의 오른쪽 경계가 나타나며 2,876픽셀이 바뀌었다. 별도의 일반 줌에서는 카메라가 바뀐 159회 중 129회가 직전과 동일한 투명 화면이었다. 서로 다른 위치에서도 같은 화면을 재사용할 수 있는지는 콘텐츠·오버레이와 snapshot의 유효 조건을 함께 확인해야 한다. 세 pan 시나리오의 `panFrames`와 거리 구간 계수만은 실제 카메라 이동을 직접 센다. 재생을 생략해도 180회가 집계되어 현재 상한 179회를 넘는다. 기존 상한과 입력은 유지한다. 근거는 `perf/pan-native-adjacent-summary.json`, `perf/zoom-native-adjacent-summary.json`, `perf/pan-input-contract-review.json`이다.
 
 최종본에서 정적 Spectrum blue 모양을 모드별로 한 번만 풀고, 등록된 Tone 사다리는 호출자가 바꿔도 다른 호출에 영향을 주지 않는 사본을 돌려준다. 40번의 실제 전환 입력을 재생한 최종 색상 해시는 원본과 모두 같았다. 일반 Frame·Text에는 색상 상속 owner가 없을 때 불필요한 저작 색상 조회를 생략했다. SideNav·Tree owner의 상속 결과와 해제는 인접 회귀로 고정했다.
 

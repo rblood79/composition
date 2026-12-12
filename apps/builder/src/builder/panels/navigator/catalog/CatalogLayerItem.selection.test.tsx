@@ -40,10 +40,8 @@ function Item({ id }: { id: string }) {
           return (
             <CatalogLayerItem
               node={nodes[id]}
-              isSelected={isSelected}
               isExpanded={isExpanded}
               isFocusVisible={isFocusVisible}
-              activeGuides={[]}
               onDelete={vi.fn()}
               onZoomToNode={vi.fn()}
             />
