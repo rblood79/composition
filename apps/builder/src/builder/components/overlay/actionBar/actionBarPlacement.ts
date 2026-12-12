@@ -88,6 +88,27 @@ export function clampActionBarOffset(
   };
 }
 
+/**
+ * 자동 page anchor (바 윗변 중앙) 를 바 전체가 overlay 안에 남도록 자른다.
+ * 바가 overlay 보다 넓거나 높으면 그 축은 overlay 중앙 · 위쪽 끝에 붙인다.
+ */
+export function clampActionBarAnchor(
+  anchor: Point,
+  overlay: Size,
+  bar: Size,
+): Point {
+  const half = bar.width / 2;
+  const maxX = overlay.width - half;
+  const maxY = overlay.height - bar.height;
+  return {
+    x:
+      maxX < half
+        ? overlay.width / 2
+        : Math.min(maxX, Math.max(half, anchor.x)),
+    y: maxY < 0 ? 0 : Math.min(maxY, Math.max(0, anchor.y)),
+  };
+}
+
 export function offsetsEqual(
   a: ActionBarOffset | null,
   b: ActionBarOffset | null,

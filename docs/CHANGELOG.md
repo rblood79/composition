@@ -7,6 +7,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [액션바 화면 안 고정] - 2026-12-12
+
+### Fixed
+
+- page · 컴포넌트를 선택하면 뜨는 액션바가 page 를 화면 밖으로 밀면 같이 밀려나 보이지 않던 문제를 고쳤다. 자동 위치 (page 하단 중앙) 도 수동 위치처럼 바 전체가 브라우저 상하좌우 안에 남도록 자른다. 바와 overlay 크기는 `ResizeObserver` 가 잰 값을 써서 카메라 프레임마다 레이아웃을 읽지 않는다.
+
 ## [랜딩 · 파티클 배경 제거] - 2026-12-12
 
 ### Removed

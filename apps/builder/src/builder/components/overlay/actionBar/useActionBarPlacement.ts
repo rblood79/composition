@@ -29,6 +29,7 @@ import {
 import {
   ACTION_BAR_BOTTOM_GAP,
   actionBarPageTransform,
+  clampActionBarAnchor,
   actionBarTransform,
   clampActionBarOffset,
   offsetsEqual,
@@ -98,8 +99,14 @@ function applyAutomaticPageAnchor(
   pageId: string,
   frame: CanvasFramePresentationSnapshot | null,
   pageRectOf: ActionBarPageRectOf,
+  sizes: { overlay: Size; bar: Size } | null,
 ): Point {
-  const anchor = resolveAutomaticPageAnchor(pageId, frame, pageRectOf);
+  const raw = resolveAutomaticPageAnchor(pageId, frame, pageRectOf);
+  // page 가 화면 밖으로 밀려도 바는 overlay (브라우저) 안에 남는다. 크기는 ResizeObserver 가
+  // 잰 값 — 카메라 프레임마다 레이아웃을 읽지 않는다.
+  const anchor = sizes
+    ? clampActionBarAnchor(raw, sizes.overlay, sizes.bar)
+    : raw;
   const transform = actionBarPageTransform(anchor);
   if (bar.style.transform !== transform) {
     bar.style.transform = transform;
@@ -150,6 +157,7 @@ function useActionBarPlacementInteractions({
   });
   const observerRef = useRef<ResizeObserver | null>(null);
   const latestAutomaticAnchorRef = useRef<Point | null>(null);
+  const sizesRef = useRef<{ overlay: Size; bar: Size } | null>(null);
   const dragRef = useRef<DragSession | null>(null);
 
   // 바 DOM 은 선택/편집/Hide 전환 때 생겼다 사라진다. callback ref는 DOM node만
@@ -162,6 +170,7 @@ function useActionBarPlacementInteractions({
 
     // 바가 나타난 그 시점 1회 — ResizeObserver 최초 전달에 맡기지 않는다.
     clampStoredOffset(barNode);
+    sizesRef.current = measureBar(barNode);
 
     if (tracksAutomaticPagePosition && pageId) {
       latestAutomaticAnchorRef.current = applyAutomaticPageAnchor(
@@ -169,11 +178,24 @@ function useActionBarPlacementInteractions({
         pageId,
         getCanvasFramePresentationSnapshot(),
         pageRectOfRef.current,
+        sizesRef.current,
       );
     }
 
     if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => clampStoredOffset(barNode));
+    const observer = new ResizeObserver(() => {
+      clampStoredOffset(barNode);
+      sizesRef.current = measureBar(barNode);
+      if (tracksAutomaticPagePosition && pageId && !dragRef.current) {
+        latestAutomaticAnchorRef.current = applyAutomaticPageAnchor(
+          barNode,
+          pageId,
+          getCanvasFramePresentationSnapshot(),
+          pageRectOfRef.current,
+          sizesRef.current,
+        );
+      }
+    });
     observer.observe(barNode);
     if (barNode.parentElement) observer.observe(barNode.parentElement);
     observerRef.current = observer;
@@ -206,6 +228,7 @@ function useActionBarPlacementInteractions({
         pageId,
         getCanvasFramePresentationSnapshot(),
         pageRectOfRef.current,
+        sizesRef.current,
       );
   });
 
@@ -223,6 +246,7 @@ function useActionBarPlacementInteractions({
         pageId,
         { cameraState, pagePositionSnapshot },
         pageRectOfRef.current,
+        sizesRef.current,
       );
     };
 

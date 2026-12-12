@@ -5,6 +5,7 @@ import {
   ACTION_BAR_PAGE_GAP,
   actionBarPageTransform,
   actionBarTransform,
+  clampActionBarAnchor,
   clampActionBarOffset,
   defaultActionBarOrigin,
   offsetsEqual,
@@ -63,6 +64,26 @@ describe("actionBarPlacement — ADR-192 Phase 3", () => {
     expect(
       clampActionBarOffset({ dx: 5, dy: 5 }, { width: 100, height: 20 }, bar),
     ).toEqual({ dx: 0, dy: 0 });
+  });
+
+  it("자동 anchor clamp: 네 변 모두 바 전체가 overlay 안에 남는다", () => {
+    // 중앙 anchor 는 [bar/2, overlay - bar/2], 윗변은 [0, overlay - bar]
+    expect(clampActionBarAnchor({ x: -500, y: -500 }, overlay, bar)).toEqual({
+      x: 100,
+      y: 0,
+    });
+    expect(clampActionBarAnchor({ x: 5000, y: 5000 }, overlay, bar)).toEqual({
+      x: 900,
+      y: 560,
+    });
+    const inside = { x: 400, y: 300 };
+    expect(clampActionBarAnchor(inside, overlay, bar)).toEqual(inside);
+  });
+
+  it("자동 anchor clamp: overlay 가 바보다 작으면 중앙 · 위쪽 끝", () => {
+    expect(
+      clampActionBarAnchor({ x: 9, y: 9 }, { width: 100, height: 20 }, bar),
+    ).toEqual({ x: 50, y: 0 });
   });
 
   it("transform: 기본은 translateX(-50%), offset 은 calc 로 합성", () => {
