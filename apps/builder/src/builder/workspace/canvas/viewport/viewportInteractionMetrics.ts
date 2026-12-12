@@ -80,7 +80,7 @@ function snapshotRafWallIntervals(): ViewportRafWallIntervalSnapshot {
     return { count: 0, max: 0, mean: 0, p50: 0, p95: 0, p99: 0 };
   }
 
-  const sorted = [...rafWallIntervals].sort((a, b) => a - b);
+  const sorted = rafWallIntervals.toSorted((a, b) => a - b);
   const total = sorted.reduce((sum, interval) => sum + interval, 0);
 
   return {

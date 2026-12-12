@@ -170,7 +170,7 @@ function placeOverflowRow(
   // column (233) 에서 넘쳐 나올 때 233 으로 열렸다 — 등록값 defaultWidth 가 무시됐다.
   const sourceWidth = Math.max(sourceColumn.width, entry?.defaultWidth ?? 0);
   const orderedColumns =
-    side === "left" ? [...cluster.columns] : [...cluster.columns].reverse();
+    side === "left" ? cluster.columns : cluster.columns.toReversed();
   const target = orderedColumns.find(
     (column) =>
       column !== sourceColumn && columnCanFit(layout, column, row, surfaceRect),

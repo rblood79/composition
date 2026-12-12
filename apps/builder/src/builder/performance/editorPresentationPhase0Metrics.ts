@@ -118,7 +118,7 @@ function snapshotDurations(
   if (values.length === 0) {
     return { count: 0, max: 0, mean: 0, p50: 0, p95: 0, p99: 0 };
   }
-  const sorted = [...values].sort((a, b) => a - b);
+  const sorted = values.toSorted((a, b) => a - b);
   const total = sorted.reduce((sum, value) => sum + value, 0);
   const round = (value: number) => Number(value.toFixed(3));
   return {

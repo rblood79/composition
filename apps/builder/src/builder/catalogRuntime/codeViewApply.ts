@@ -238,7 +238,7 @@ export function catalogCodeViewProjectPlan(input: {
           kindOf(draft).kind === "componentStyle"
         ? 2
         : 1;
-  const ordered = [...drafts].sort((a, b) => rank(a) - rank(b));
+  const ordered = drafts.toSorted((a, b) => rank(a) - rank(b));
   for (const draft of ordered) {
     const file = kindOf(draft);
     const result = session.baselines.get(draft.path)?.result;

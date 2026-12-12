@@ -1696,7 +1696,7 @@ function mergeSectionExtras(
   //   remount 되지 않는다.
   return Array.from(bySection.entries()).map(([display, entries]) => {
     const members = table.members(display) ?? [];
-    const ordered = [...entries].sort(
+    const ordered = entries.toSorted(
       ([a], [b]) => members.indexOf(a) - members.indexOf(b),
     );
     return [
@@ -1953,7 +1953,7 @@ function layoutSetSection(
     const index = entry.keys?.indexOf(field.key) ?? -1;
     return index < 0 ? Number.MAX_SAFE_INTEGER : index;
   };
-  const ordered = [...fields].sort((a, b) => at(a) - at(b));
+  const ordered = fields.toSorted((a, b) => at(a) - at(b));
   const { rows, chipGroups, dependents } = splitChipFields(ordered, true);
   // 칩이 위에 서는 섹션은 종속 행도 `keys` 순서의 한 목록 — 컨트롤을 그 사이에 끼운다.
   const main = entry.chipsFirst

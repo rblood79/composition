@@ -249,7 +249,7 @@ function routeOverflowClusters(
   const byZone = new Map(
     outputClusters.map((cluster) => [cluster.placementZone, cluster]),
   );
-  const sorted = [...overflow].sort(
+  const sorted = overflow.toSorted(
     (left, right) => left.clusterIndex - right.clusterIndex,
   );
   for (const { cluster } of sorted) {
@@ -360,9 +360,7 @@ export function migratePanelWorkspaceLayoutV2ToV3(
   );
   const validFocusSet = new Set(validFocus);
   const priority = [
-    ...[...validFocus]
-      .reverse()
-      .map((clusterId) => floatingById.get(clusterId)!),
+    ...validFocus.toReversed().map((clusterId) => floatingById.get(clusterId)!),
     ...floatingEntries.filter((entry) => !validFocusSet.has(entry.cluster.id)),
   ];
   const overflow: FloatingMigrationEntry[] = [];

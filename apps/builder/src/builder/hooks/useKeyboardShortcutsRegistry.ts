@@ -373,7 +373,7 @@ export function useKeyboardShortcutsRegistry(
       const isInput = isInputElement(event.target);
 
       // 우선순위 기준 정렬 (내림차순, 높은 우선순위 먼저)
-      const sortedShortcuts = [...shortcuts].sort(
+      const sortedShortcuts = shortcuts.toSorted(
         (a, b) => (b.priority ?? 0) - (a.priority ?? 0),
       );
 
@@ -493,13 +493,23 @@ export function formatShortcut(
 
   const modifierSymbols: Record<KeyboardModifier, string> = {
     cmd: isMac ? MAC_MODIFIER_GLYPHS.meta : "Ctrl+",
-    cmdShift: isMac ? `${MAC_MODIFIER_GLYPHS.meta}${MAC_MODIFIER_GLYPHS.shift}` : "Ctrl+Shift+",
-    cmdAlt: isMac ? `${MAC_MODIFIER_GLYPHS.meta}${MAC_MODIFIER_GLYPHS.alt}` : "Ctrl+Alt+",
+    cmdShift: isMac
+      ? `${MAC_MODIFIER_GLYPHS.meta}${MAC_MODIFIER_GLYPHS.shift}`
+      : "Ctrl+Shift+",
+    cmdAlt: isMac
+      ? `${MAC_MODIFIER_GLYPHS.meta}${MAC_MODIFIER_GLYPHS.alt}`
+      : "Ctrl+Alt+",
     ctrl: isMac ? MAC_MODIFIER_GLYPHS.ctrl : "Ctrl+",
-    ctrlShift: isMac ? `${MAC_MODIFIER_GLYPHS.ctrl}${MAC_MODIFIER_GLYPHS.shift}` : "Ctrl+Shift+",
-    ctrlAlt: isMac ? `${MAC_MODIFIER_GLYPHS.ctrl}${MAC_MODIFIER_GLYPHS.alt}` : "Ctrl+Alt+",
+    ctrlShift: isMac
+      ? `${MAC_MODIFIER_GLYPHS.ctrl}${MAC_MODIFIER_GLYPHS.shift}`
+      : "Ctrl+Shift+",
+    ctrlAlt: isMac
+      ? `${MAC_MODIFIER_GLYPHS.ctrl}${MAC_MODIFIER_GLYPHS.alt}`
+      : "Ctrl+Alt+",
     alt: isMac ? MAC_MODIFIER_GLYPHS.alt : "Alt+",
-    altShift: isMac ? `${MAC_MODIFIER_GLYPHS.alt}${MAC_MODIFIER_GLYPHS.shift}` : "Alt+Shift+",
+    altShift: isMac
+      ? `${MAC_MODIFIER_GLYPHS.alt}${MAC_MODIFIER_GLYPHS.shift}`
+      : "Alt+Shift+",
     shift: isMac ? MAC_MODIFIER_GLYPHS.shift : "Shift+",
     none: "",
   };

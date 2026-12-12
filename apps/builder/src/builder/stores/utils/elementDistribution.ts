@@ -101,7 +101,7 @@ function distributeHorizontally(bounds: ElementBounds[]): DistributionUpdate[] {
   }
 
   // Sort by left position
-  const sorted = [...bounds].sort((a, b) => a.left - b.left);
+  const sorted = bounds.toSorted((a, b) => a.left - b.left);
 
   // First and last elements stay in place
   const first = sorted[0];
@@ -163,7 +163,7 @@ function distributeVertically(bounds: ElementBounds[]): DistributionUpdate[] {
   }
 
   // Sort by top position
-  const sorted = [...bounds].sort((a, b) => a.top - b.top);
+  const sorted = bounds.toSorted((a, b) => a.top - b.top);
 
   // First and last elements stay in place
   const first = sorted[0];

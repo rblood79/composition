@@ -309,7 +309,7 @@ function percentile(sorted: readonly number[], p: number): number {
 export function getSnapshot(label: string): PerfSnapshot | null {
   const buf = buffers.get(label);
   if (!buf || buf.durations.length === 0) return null;
-  const sorted = [...buf.durations].sort((a, b) => a - b);
+  const sorted = buf.durations.toSorted((a, b) => a - b);
   const sum = sorted.reduce((a, b) => a + b, 0);
   const snapshot: PerfSnapshot = {
     label,

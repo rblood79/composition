@@ -159,7 +159,7 @@ function buildGapBands(
   const contentY = pb.y + pad.top;
   const contentHeight = Math.max(0, pb.height - pad.top - pad.bottom);
   const vertical = gap.axis === "vertical";
-  const sorted = [...gap.childBounds].sort((a, b) =>
+  const sorted = gap.childBounds.toSorted((a, b) =>
     vertical ? a.y - b.y : a.x - b.x,
   );
   const property: SpacingProperty = vertical ? "rowGap" : "columnGap";

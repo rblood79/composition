@@ -42,7 +42,7 @@ export function sortGridItems<
   T extends { index: number; row: Record<string, unknown> },
 >(items: readonly T[], field: DataField, direction: GridSortDirection): T[] {
   const sign = direction === "ascending" ? 1 : -1;
-  return [...items].sort((x, y) => {
+  return items.toSorted((x, y) => {
     const a = x.row[field.key];
     const b = y.row[field.key];
     const ea = isEmpty(a);

@@ -56,7 +56,7 @@ interface GradientEditorProps {
  * (미리보기 바 전용: 항상 90deg linear)
  */
 function buildGradientCss(stops: GradientStop[]): string {
-  const sorted = [...stops].sort((a, b) => a.position - b.position);
+  const sorted = stops.toSorted((a, b) => a.position - b.position);
   const parts = sorted.map(
     (s) => `${s.color} ${(s.position * 100).toFixed(1)}%`,
   );
@@ -77,7 +77,7 @@ function interpolateColor(color1: string, color2: string, t: number): string {
 
 /** 지정된 position에서의 보간 색상 계산 */
 function getColorAtPosition(stops: GradientStop[], position: number): string {
-  const sorted = [...stops].sort((a, b) => a.position - b.position);
+  const sorted = stops.toSorted((a, b) => a.position - b.position);
   if (sorted.length === 0) return "#000000FF";
   if (position <= sorted[0].position) return sorted[0].color;
   if (position >= sorted[sorted.length - 1].position)

@@ -52,7 +52,7 @@ export function UnavailableDatesField({
   const write = (next: CatalogUnavailableDates) => {
     const out: CatalogUnavailableDates = {
       ...(next.weekdays?.length
-        ? { weekdays: [...next.weekdays].sort((a, b) => a - b) }
+        ? { weekdays: next.weekdays.toSorted((a, b) => a - b) }
         : {}),
       ...(next.dates?.length ? { dates: next.dates } : {}),
     };

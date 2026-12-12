@@ -365,7 +365,7 @@ function anchoredClusterFromV1(
       knownPanelIdSet.has(panelId) && panelIsVisible(layout, panelId),
   );
   const leadingPanelIds = (
-    side === "right" ? [...visiblePanelIds].reverse() : visiblePanelIds
+    side === "right" ? visiblePanelIds.toReversed() : visiblePanelIds
   ).slice(0, 2);
   if (leadingPanelIds.length === 0) leadingPanelIds.push(knownPanelIds[0]!);
   const columns = leadingPanelIds.flatMap((panelId, columnIndex) => {

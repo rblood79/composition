@@ -168,7 +168,8 @@ function takeEntries(
   if (!WASM_FLAGS.SPATIAL_INDEX) return;
   for (const id of ids) {
     const hit = replacement.hitBoundsMap.get(id);
-    if (hit) spatialIndex.updateElement(id, hit.x, hit.y, hit.width, hit.height);
+    if (hit)
+      spatialIndex.updateElement(id, hit.x, hit.y, hit.width, hit.height);
   }
 }
 
@@ -187,7 +188,8 @@ function anchorAt(
   stream: RenderCommandStream,
   anchor: Anchor,
 ): number | undefined {
-  if (anchor.kind === "before") return stream.subtreeSpans.get(anchor.id)?.start;
+  if (anchor.kind === "before")
+    return stream.subtreeSpans.get(anchor.id)?.start;
   const end = stream.childrenSpans.get(anchor.parentId)?.end;
   return end === undefined ? undefined : end - 1;
 }
@@ -262,7 +264,7 @@ export function enterDragLayer(
   }
 
   // Writes: cut (last first — earlier cursors stay), then append in stream order.
-  for (const { cut } of [...planned].reverse())
+  for (const { cut } of planned.toReversed())
     replaceCommandRange(stream.commands, cut.start, cut.end, []);
   const starts: number[] = [];
   for (const { recording } of planned) {
@@ -339,10 +341,10 @@ export function exitDragLayer(
 
   // Writes: cut the tail (last first), then insert each root in its place, last first — a root
   // anchored before another dragged root finds that one already back.
-  for (const { cut } of [...tails].sort((a, b) => b.cut.start - a.cut.start))
+  for (const { cut } of tails.toSorted((a, b) => b.cut.start - a.cut.start))
     replaceCommandRange(stream.commands, cut.start, cut.end, []);
   for (const { current } of tails) dropEntries(stream, current);
-  for (const { root, recording } of [...tails].reverse()) {
+  for (const { root, recording } of tails.toReversed()) {
     const position = anchorAt(stream, root.anchor);
     // The anchors were checked above against the parents' unchanged lists — a missing one now
     // means the stream changed under the epoch.
