@@ -266,7 +266,7 @@ class LongTaskMonitor {
     for (const [name, values] of this.metrics) {
       if (values.length === 0) continue;
 
-      const sorted = [...values].sort((a, b) => a - b);
+      const sorted = values.toSorted((a, b) => a - b);
       const sum = values.reduce((a, b) => a + b, 0);
 
       metricsReport[name] = {
@@ -361,7 +361,7 @@ class LongTaskMonitor {
     const values = this.metrics.get(name);
     if (!values || values.length === 0) return null;
 
-    const sorted = [...values].sort((a, b) => a - b);
+    const sorted = values.toSorted((a, b) => a - b);
     const sum = values.reduce((a, b) => a + b, 0);
 
     return {

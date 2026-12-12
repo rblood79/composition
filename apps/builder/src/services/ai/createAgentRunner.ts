@@ -97,7 +97,7 @@ class OrchestratedRunner implements AgentRunner {
     messages: ChatMessage[],
     context: BuilderContext,
   ): AsyncGenerator<OrchestratedEvent> {
-    const request = [...messages].reverse().find((m) => m.role === "user");
+    const request = messages.findLast((m) => m.role === "user");
     if (!request) return;
     yield* this.orchestrator.run(
       request.content,

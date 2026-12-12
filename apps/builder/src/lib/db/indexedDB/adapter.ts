@@ -379,7 +379,7 @@ export class IndexedDBAdapter implements DatabaseAdapter {
     );
     let total = rows.reduce((sum, row) => sum + JSON.stringify(row).length, 0);
     if (total <= CACHE_BYTES_LIMIT) return;
-    const oldest = [...rows].sort((a, b) =>
+    const oldest = rows.toSorted((a, b) =>
       String(a.updated_at ?? "").localeCompare(String(b.updated_at ?? "")),
     );
     for (const row of oldest) {

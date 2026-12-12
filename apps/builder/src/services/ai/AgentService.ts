@@ -54,9 +54,7 @@ export class AgentService {
     this.abortController = new AbortController();
 
     // 카탈로그 Tier 2 선택 (ADR-134 Phase 5) 은 이번 턴 요청문을 근거로 삼는다.
-    const latestRequest = [...messages]
-      .reverse()
-      .find((m) => m.role === "user")?.content;
+    const latestRequest = messages.findLast((m) => m.role === "user")?.content;
 
     // system 은 세션 동안 고정 — 빌더 상태·Tier 2 상세는 이번 턴 user 메시지에 싣는다
     // (Claude 5 계열의 prompt cache · thinking prefix binding, systemPrompt.ts 상단).

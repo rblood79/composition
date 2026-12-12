@@ -57,7 +57,7 @@ function hashString(text: string): string {
 function stampRows(groups: Record<string, unknown>[][]): string {
   return groups
     .map((rows) => {
-      const sorted = [...rows].sort((a, b) =>
+      const sorted = rows.toSorted((a, b) =>
         String(a.id).localeCompare(String(b.id)),
       );
       return `${rows.length}:${hashString(JSON.stringify(sorted))}`;
