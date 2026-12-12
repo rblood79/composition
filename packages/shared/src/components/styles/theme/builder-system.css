@@ -46,6 +46,20 @@
     --control-size-lg: calc(var(--text-2xl) + var(--spacing-sm));
     /* 필드 팝오버 폭 = 패널 최소 폭 (panelConfigs minWidth). 색 · Fill · 그림자 · 서체 · 아이콘 팝오버가 같이 읽는다 */
     --field-popover-width: 228px;
+
+    /* ===== 겹침 순서 (z-index) — 값이 아니라 층 이름으로 쓴다 =====
+     * 큰 값이 파일마다 리터럴로 흩어져 새 층이 끼어들 때 숫자를 서로 맞춰야 했다.
+     * 작은 값 (1 ~ 100) 은 한 상자 안 지역 쌓임이라 리터럴로 둔다.
+     *   --z-overlay  1000   메뉴 · 액션바 · 툴팁류 · 부팅 오류 (헤더 · 패널 위, 모달 아래)
+     *   --z-rail     2100   패널 토글 레일 · 스냅 가이드
+     *   --z-header   3000   헤더 칸
+     *   --z-toast    9999   Toast · 명령 팔레트 · 부팅 화면
+     *   --z-modal   10000   Dialog · 드래그 막 */
+    --z-overlay: 1000;
+    --z-rail: 2100;
+    --z-header: 3000;
+    --z-toast: 9999;
+    --z-modal: 10000;
     --inspector-label-width: calc(var(--text-2xl) + var(--spacing));
 
     /* Builder Save Button (using primary blue) */

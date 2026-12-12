@@ -15,7 +15,7 @@
 @layer builder-system {
   .builder-toast-region {
     position: fixed;
-    z-index: 9999;
+    z-index: var(--z-toast);
     inset-inline: 0;
     width: fit-content;
     max-height: 100%;

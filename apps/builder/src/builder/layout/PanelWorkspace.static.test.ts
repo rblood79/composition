@@ -361,7 +361,7 @@ describe("Photoshop식 PanelWorkspace 계약", () => {
     );
     // ef3871266: rail 폭은 내용(toggle group)이 정하고 --panel-toggle-rail-width 는 제거됨 — width 선언 자체가 없어야 한다
     expect(styles).toMatch(
-      /\.panel-workspace > \.panel-toggle-rail\s*\{[\s\S]*?z-index: 2100;[\s\S]*?height: 100%;/,
+      /\.panel-workspace > \.panel-toggle-rail\s*\{[\s\S]*?z-index: var\(--z-rail\);[\s\S]*?height: 100%;/,
     );
     expect(styles).not.toMatch(
       /\.panel-workspace > \.panel-toggle-rail\s*\{[^}]*?width:/,

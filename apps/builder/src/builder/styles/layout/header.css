@@ -87,7 +87,7 @@
   /* Header Menu Popover — 검색창 + 메뉴 세로 배치 (ADR-249). RAC 가 뷰포트 제약으로
      max-height 를 인라인 지정하면 메뉴만 스크롤한다. */
   .header-menu-popover {
-    z-index: 1000;
+    z-index: var(--z-overlay);
     overflow: hidden;
     min-width: 240px;
     contain: layout style;
@@ -340,7 +340,7 @@
 
   /* Zoom Menu Popover */
   .zoom-menu-popover {
-    z-index: 1000;
+    z-index: var(--z-overlay);
     overflow: hidden;
     min-width: 180px;
     contain: layout style;

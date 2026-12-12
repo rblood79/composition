@@ -56,7 +56,7 @@
 
   /* 옵션 메뉴 (Pin / Reset / Hide) — 컨텍스트 메뉴와 같은 팝오버 어법 */
   .contextual-action-bar-options-popover {
-    z-index: 1000;
+    z-index: var(--z-overlay);
     outline: none;
     overflow: hidden;
   }
@@ -139,7 +139,7 @@
   /* 정렬 popover — 8 아이콘 4×2 그리드 */
   .contextual-action-bar-align-popover {
     padding: 4px;
-    z-index: 1000;
+    z-index: var(--z-overlay);
     outline: none;
   }
 

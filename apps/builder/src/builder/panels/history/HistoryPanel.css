@@ -159,7 +159,7 @@
     min-width: 200px;
     overflow: hidden;
     outline: none;
-    z-index: 1000;
+    z-index: var(--z-overlay);
   }
 
   .history-menu {
