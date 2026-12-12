@@ -50,8 +50,6 @@
     outline: none;
     overflow-y: auto;
     overscroll-behavior: contain;
-    scrollbar-width: thin;
-    scrollbar-color: var(--border) transparent;
 
     &[data-focus-visible] {
       outline: 2px solid var(--focus-ring);

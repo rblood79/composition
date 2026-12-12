@@ -4,7 +4,7 @@
  * layer: `builder-system` — dashboard/index.css 와 같은 이유 (components 레이어의 RAC 기본값에 지지 않도록). */
 @layer builder-system {
   body:has(.auth-page) {
-    min-height: 100vh;
+    min-height: 100dvh;
     min-height: 100dvh;
   }
 

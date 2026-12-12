@@ -17,6 +17,7 @@
 @import "./modules/builder-floating-surface.css";
 @import "./modules/element-tree.css";
 @import "./modules/error-loading.css";
+@import "./modules/builder-scrollbar.css";
 @import "./modules/reduced-motion.css";
 
 /* Monitor Panel */

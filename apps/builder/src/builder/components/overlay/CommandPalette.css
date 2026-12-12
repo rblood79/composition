@@ -230,7 +230,7 @@
     }
 
     .command-palette-modal {
-      max-height: calc(100vh - var(--spacing-2xl));
+      max-height: calc(100dvh - var(--spacing-2xl));
     }
 
     .command-palette-footer {

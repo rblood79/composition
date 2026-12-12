@@ -1,0 +1,19 @@
+/* 빌더 chrome 스크롤바 — 패널 · 팝업 · 목록 어디서나 같은 얇은 스크롤바.
+ *
+ * `scrollbar-width` 는 상속되지 않아 `*` 에 건다. 특이도 0 (`:where`) 이라 자리마다 따로 준
+ * `scrollbar-width: none` (PanelWorkspace 레일) · `thin` 은 그대로 이긴다.
+ * 색은 상속되므로 같은 규칙에 함께 둔다. 막대 색은 놓이는 면 (흰 chrome · 어두운 chrome) 에서
+ * 3:1 이상이 되도록 `--fg-muted` — WCAG 1.4.11.
+ * 범위는 빌더 chrome (builder-system.css §portal 범위와 같은 두 선택자) — 캔버스 문서 · Preview 는 아니다.
+ */
+@layer builder-system {
+  :where(
+    [data-context="builder"],
+    [data-context="builder"] *,
+    [data-builder-theme] body:not([data-preview="true"]) > :not(#root),
+    [data-builder-theme] body:not([data-preview="true"]) > :not(#root) *
+  ) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--fg-muted) transparent;
+  }
+}
