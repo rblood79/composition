@@ -7,6 +7,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [팝오버 스타일 스코프] - 2026-12-12
+
+### Changed
+
+- 패널 안과 팝오버 (Fill · Color · 그림자) 의 컨트롤 모양이 어긋나던 원인을 구조로 정리했다. 컨트롤 규칙의 조상을 `.section` 단독에서 `:is(.section, [data-field-surface])` 로 넓혀 팝오버 루트가 `section` 클래스를 흉내 내지 않고 속성만 단다. indicator 복원 규칙은 portal 로 뜬 overlay 까지 닿게 하고 팝오버별 복사본 2곳을 지웠다. 팝오버 폭 228px 는 `--field-popover-width` 한 곳이다. 팝오버 루트에 `section` 클래스를 다시 달거나 `components/property` 규칙이 `.section` 만 조상으로 쓰면 정적 게이트가 막는다.
+
 ## [입력칸 자동 높이] - 2026-12-12
 
 ### Changed
