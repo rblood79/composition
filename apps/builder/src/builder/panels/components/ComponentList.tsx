@@ -92,10 +92,7 @@ const ComponentItem = ({
           : `Add ${component.label} element`
       }
     >
-      <Button
-        className="list-item"
-        onPress={handleClick}
-      >
+      <Button className="list-item" onPress={handleClick}>
         <div className="list-item-icon">
           <component.icon strokeWidth={1} width={16} height={16} />
         </div>
