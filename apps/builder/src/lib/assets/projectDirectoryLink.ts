@@ -227,10 +227,9 @@ function holdProjectOpenLock(projectId: string): {
 } {
   const locks = (globalThis.navigator as Navigator | undefined)?.locks;
   if (!locks) return { granted: Promise.resolve(), release: () => {} };
-  let release = () => {};
-  let markGranted = () => {};
-  const granted = new Promise<void>((resolve) => (markGranted = resolve));
-  const held = new Promise<void>((resolve) => (release = resolve));
+  const { promise: granted, resolve: markGranted } =
+    Promise.withResolvers<void>();
+  const { promise: held, resolve: release } = Promise.withResolvers<void>();
   void locks
     .request(
       `${PROJECT_OPEN_LOCK_PREFIX}${projectId}`,

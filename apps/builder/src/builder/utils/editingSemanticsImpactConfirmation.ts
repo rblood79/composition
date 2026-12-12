@@ -116,9 +116,9 @@ function requestEditingSemanticsConfirmation(
   activeRequest = request;
   notify();
 
-  return new Promise<boolean>((resolve) => {
-    activeResolve = resolve;
-  });
+  const { promise, resolve } = Promise.withResolvers<boolean>();
+  activeResolve = resolve;
+  return promise;
 }
 
 export function resolveEditingSemanticsImpactConfirmation(

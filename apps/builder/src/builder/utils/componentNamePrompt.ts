@@ -39,9 +39,9 @@ export function requestComponentName(
   if (activeResolve) activeResolve(null);
   activeRequest = request;
   notify();
-  return new Promise<string | null>((resolve) => {
-    activeResolve = resolve;
-  });
+  const { promise, resolve } = Promise.withResolvers<string | null>();
+  activeResolve = resolve;
+  return promise;
 }
 
 /** The host's answer: the typed name (trimmed, non-empty) or `null` for cancel. */

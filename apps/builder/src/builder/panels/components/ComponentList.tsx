@@ -304,16 +304,7 @@ const ComponentList = memo(
     const filteredGroups = useMemo(() => {
       if (!searchResults) return null;
 
-      const groups: Record<string, typeof allComponents> = {};
-
-      searchResults.forEach((comp) => {
-        if (!groups[comp.categoryKey]) {
-          groups[comp.categoryKey] = [];
-        }
-        groups[comp.categoryKey].push(comp);
-      });
-
-      return groups;
+      return Object.groupBy(searchResults, (comp) => comp.categoryKey);
     }, [searchResults]);
 
     // Recent 컴포넌트 가져오기

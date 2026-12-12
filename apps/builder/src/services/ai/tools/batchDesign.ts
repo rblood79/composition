@@ -76,10 +76,8 @@ export const batchDesignTool: ToolExecutor = {
     // batch's steps into one history entry — 4e-7: only the host.
     const writeHost = getAiWriteHost();
     if (!writeHost) return { success: false, error: AI_WRITE_HOST_MISSING };
-    let finishBatch: () => void = () => {};
-    const done = new Promise<void>((resolve) => {
-      finishBatch = resolve;
-    });
+    const { promise: done, resolve: finishBatch } =
+      Promise.withResolvers<void>();
     const hostBatch = writeHost.batch(
       `AI batch (${operations.length})`,
       () => done,
