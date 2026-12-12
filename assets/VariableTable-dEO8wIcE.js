@@ -1,1 +1,0 @@
-export{t as VariableTable}from"./VariableTable-BS92a-ss.js";
