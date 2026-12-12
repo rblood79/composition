@@ -573,14 +573,15 @@ const ROWS: Row[] = [
     event: "onChange",
     act: async (h, u) => {
       await press(u, q(h, ".react-aria-Cascader button"));
-      const rows = await waitFor(() => {
-        const found = [
+      const lastRow = () =>
+        [
           ...document.querySelectorAll<HTMLElement>("[role=grid] [role=row]"),
-        ];
-        expect(found.length).toBeGreaterThan(0);
-        return found;
-      });
-      await press(u, rows.at(-1));
+        ].at(-1);
+      await waitFor(() => expect(lastRow()).toBeTruthy());
+      // Pressing the instant the grid appears sometimes lost the click (the rule never ran, ~3 of 4
+      // runs). Let the popup settle one task, then click the row that is in the document now.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await press(u, lastRow());
     },
   },
   // (The `columns` mode — RAC `MenuTrigger`'s trigger and menu items.)
