@@ -240,19 +240,24 @@ export function judge(ratchet, measured, { today = isoToday() } = {}) {
 
 /**
  * HC2 — 첫 판정과 재실행 판정을 합친다.
- *  block: 두 번 다 A 초과이고 초과 목록 · 값이 같다
- *  unmeasurable: 첫 실행만 초과 · 또는 두 실행의 A 값이 다르다
+ *  block: 같은 A 지표가 두 번 다 같은 값으로 초과 (다른 지표의 잡음으로 가리지 않는다)
+ *  unmeasurable: 안정적으로 재현된 A 초과가 없다
  *  pass: A 초과 없음 (B 초과는 경고)
  */
 export function decide(first, second = null) {
   // 측정 누락은 다시 재도 같다 (배선이 없다) — 재실행 없이 차단 (ADR-330 R7).
-  if (first.missingKeys?.length) return "block";
+  if (first.missingKeys?.length || second?.missingKeys?.length) return "block";
   if (!first.overA.length) return "pass";
   if (!second) return "rerun";
-  const sig = (j) =>
-    JSON.stringify(j.overA.map((o) => [o.path, o.value]).sort());
-  if (second.overA.length && sig(first) === sig(second)) return "block";
+  if (confirmedOverA(first, second).length) return "block";
   return "unmeasurable";
+}
+
+/** HC2의 재현 단위는 지표 하나다. 전체 목록의 일치를 요구하면 잡음 하나가 확정된 회귀도 통과시킨다. */
+export function confirmedOverA(first, second) {
+  if (!second) return [];
+  const repeated = new Map(second.overA.map((over) => [over.path, over.value]));
+  return first.overA.filter((over) => repeated.get(over.path) === over.value);
 }
 
 /**

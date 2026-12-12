@@ -369,3 +369,81 @@ Code 보기 `theme.css` 는 모델을 쓰지 않는다 — 블록의 preset 속�
 
 - **LOW deferred (열림)**: (1) 하니스 약 231 파일이 낡은 `#new-project-name` 선택자를 쓴다 (이 Phase 는 `perf-baseline.mjs` 만 고침). (2) `adr296Vocabulary` 의 unhandled rejection (HEAD 에서도 있음). (3) Figma · pencil import 내부 미확인. (4) 배포 번들의 첫 로드 · `page-switch` · `panel-toggle` · `drag` 부류와 시드 60 외 대조 미실시. (5) ratchet 기준선의 A 초과 88 · G3 Gantt DOM 1 은 ADR-344 와 무관한 기존 항목 — 해당 변경의 담당이 정리한다. (6) Phase 2 · 3 의 LOW deferred (앞 절).
 - **다음**: 전 Phase (0 ~ 5) 가 닫혔고 사용자 요청 「승격해」 로 2026-12-13 Implemented 로 올렸다 (본문 `### Live Exercise` 절 · `completed/` 이동 · README 표와 수 · CHANGELOG).
+
+## 8. 후속 완료 검증 (2026-12-13)
+
+사용자 요청 「남은 사항 완료해」에 따라 §6·§7의 미확인 항목을 추가 검증했다. **시각·동작과 범위별 통합 검증은 끝났고, 성능 결정과 G5 미충족만 남았다.** 아래 결과는 §7 당시의 미확인·기존 실패 설명을 보완하며, 기존 상태 승격 이력을 소급해 지우거나 성능 통과를 선언하지 않는다. 원본은 로컬 `.agent/runs/20261213-adr344-remaining/`에 보존한다. `docs/adr/evidence/`도 gitignore의 로컬 근거 영역이므로 강제 추가하지 않았다.
+
+| 범위                            | 후속 판정                            | 근거                                                                                                                                                 |
+| ------------------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 가져오기와 생성 정책            | PASS · Figma/Pencil N/A              | 신규 11건과 기존 Builder 파일/생성 19건. 무테마·기존 모델·adaptive-v1의 JSON/폴더/실제 ZIP 왕복 및 rehome/replace 보존. 활성 외부 importer는 없음.   |
+| 실제 Calendar·RangeCalendar     | 시각 28종 PASS · 후속 환경 감사 PASS | Canvas 픽셀과 실제 Preview/Publish RAC 상태 대조 1628개 단언 PASS. 원본 exit 1은 Publish favicon 404 분류 누락 1건이며 원본과 후속 감사를 분리 보존. |
+| 지연 로드·규칙 scheme·세션 교체 | 동작 8건 PASS · 후속 환경 감사 PASS  | 실제 규칙 Button 클릭과 Publish 교체/OS 전환. pageerror/HMR 0, 시작/끝 source SHA 동일. favicon 404 원문과 별도 분류 보존.                           |
+| G3                              | PASS · 새 실패 0                     | 실행 622, 실패 105, 기준선 104, FilterBar@L 흔들림 1은 재실행 통과. Gantt의 승인된 변경을 좁은 기대 변환으로 반영.                                   |
+| HC2 판정 결함                   | 수리 PASS                            | 회귀 31건. 실제 보고의 반복 A 초과 32개가 다른 지표의 노이즈에 가려지지 않고 `block`.                                                                |
+| 성능 G5                         | 미충족 · 결정 대기                   | 부분집합 기존 A 초과 31개와 전체 등록 run의 초과·재분류 후보를 구분. 원본 미변경, 프레임 기준 미달 잔존.                                             |
+| 통합 검사                       | 타입·시험·격리 preflight PASS        | 타입 6/6, Node 51건, shared 22건. ADR-344 소유 18파일의 격리 scoped preflight exit 0. 전체 main의 다른 작업자 types.ts 포맷 실패는 보존.             |
+
+### 저장 경계와 외부 importer의 범위
+
+`adr344ImportBoundaries.test.ts`는 무테마·기존 모델·adaptive-v1 각각의 Catalog JSON/불변 폴더 왕복과 사용자 full JSON·실제 v2 ZIP의 읽기→rehome→replace를 실행했다. 테마 0개, 모델 필드 부재, 활성 테마와 원본 graph를 그대로 보존했다. pen/Figma JSON과 Catalog manifest 없는 `canvas.fig` ZIP은 거절했다. 기존 `adr344NewProject`·`phase4eProjectFiles`·`phase4dProjectFile` 19건은 새 Default가 adaptive-v1인 생성·저장/재로드와 기존 파일 경계를 확인했다. 이는 파일/명령 시험이며 UI 파일 선택을 시험했다고 표현하지 않는다.
+
+활성 Builder 입력은 Catalog JSON/ZIP만 읽고 공용 `importCatalogProjectContent`에서 문서 검증 후 프로젝트 ID·이름만 바꾼다. 새 기본 테마는 `newCatalogProjectDocument`의 생성 경로에만 있다. Figma import의 ADR-333은 Proposed이고 외부 `.pen` 상호운용은 ADR-248 사용자 범위 정정으로 제품 요구사항에서 제외됐다. 따라서 §6·§7의 importer 내부 미확인은 **현재 제품 경로 없음(N/A)** 으로 닫는다. 새 importer 구현은 하지 않았다. 원본: `import/report.md`와 인접 실행 로그.
+
+### 실제 달력 시각·상태
+
+Blue/Neutral, Yellow/Mist, Green/Mauve, Orange/Stone, Custom `#8C8CBB`/Mist, Custom `#8C8CBB`/Mauve, 기존 Blue × light/dark × selected/invalid = 28종을 실제 Calendar·RangeCalendar에서 비교했다. Canvas 채움·글자·Today dot 픽셀과 Compare Preview·독립 Publish의 실제 RAC DOM/픽셀을 읽었고 hover·키보드 focus·mousedown을 발생시켰다. 조건은 headed Chrome·1440×1000·DPR 1·CPU 1×, Builder 5178·Publish 3018이다. 실행 cwd와 서버 sourceRoot(`.cache/adr344-live`)를 구분하고 resolver·adaptiveContrast·session의 시작/끝 SHA 동일을 기록했다.
+
+설치된 RAC는 invalid RangeCalendar를 눌러 새 범위의 anchor를 만들 때 root invalid=true를 유지하면서 셀 invalid=false로 전이한다. 그래서 rest/hover/focus는 빨간색이고 새로운 범위를 시작한 pressed는 accent색이다. 단일 Calendar pressed는 invalid 셀을 유지한다. 하니스는 관측 색으로 기대값을 역산하지 않고 이 root/cell 전이를 별도 단언한다. D3 invalid 규칙은 완화하지 않았다.
+
+`live/final2/results.json`은 28종·1628개 단언 PASS, 미분류 console 단언 1개 FAIL로 **원본 exit 1**이다. 후속 `console-audit.json`은 유일한 오류가 정확한 `http://localhost:3018/favicon.ico` 404임을 분류했고 pageerror 0·resource failure 0·sourceUnchanged=true를 확인했다. 시각과 후속 감사는 PASS지만 원본 exit를 PASS로 바꾸지 않았다. 실행 하니스와 결과를 보존하고 동일 시각 입력의 세 번째 반복은 하지 않았다. 현재 하니스는 Publish의 정확한 `/manifest.json`·`/favicon.ico` URL만 선택 브라우저 자산 404로 분류한다.
+
+### 지연 로드·실제 scheme 규칙·Publish 교체
+
+`scheme/run9`는 headed Chrome 격리 컨텍스트·1600×1000에서 8개 동작을 통과했다. CPU throttle은 별도로 설정하지 않았다. 시작/끝 SHA가 같고 pageerror/HMR은 0이다.
+
+- 생성 모듈 응답 2건을 보류하고 Orange/Stone에서 Blue/Neutral로 바꾼 뒤 응답을 풀어 Builder·Preview 모두 최종 Blue `#0072ce`를 유지했다.
+- 실제 Button에 production `darkScheme`/`lightScheme` interaction을 저작하고 Preview와 독립 Publish에서 클릭했다. Yellow/Mist의 채움은 light `#b48a00`·dark `#f6be00`, 글자는 검정, 페이지는 light `#f5f9fb`·dark `#0e1213`이었다.
+- Publish 최초 문서는 실제 JSON 파일 선택기로 읽었다. 이후 교체는 App의 새 세션 생성→이전 세션 dispose 순서를 따르는 공개 세션 API로 실행했다. 교체 파일 선택 UI 검증은 아니다. system→fixed light 뒤 OS dark가 이전 테마를 복원하지 않았고, system→system Pink/Stone은 현재 테마로 OS를 따라 페이지 light `#faf8f6`·dark `#13110f`를 보였다.
+
+이전 system 세션의 OS 구독이 dispose 뒤 새 세션의 전역 CSS를 덮는 결함을 재현해 `catalogPreviewSession`의 3종 구독 해제와 대기 콜백 차단으로 수리했다. 회귀 2건 RED→GREEN, Publish 8건·Preview 11건 인접 시험 PASS. run9 원본의 Publish favicon 404 한 건은 그대로 두고 `scheme/run9/console-audit.json`에서 정확한 URL의 선택 자산으로 분류했다. 실제 JavaScript console 오류는 0이다. 이후 하니스의 URL 분류만 고쳤고 재실행한 결과로 대체하지 않았다.
+
+### G3와 HC2
+
+Gantt는 승인된 `e0254b4ad8`의 toolbar `flexWrap: nowrap`만 동결 baseline의 유일한 root toolbar에 명시적으로 반영하는 기대 변환을 사용한다. 나머지 DOM은 그대로 비교하고 실제 computed direction/wrap도 단언한다. baseline 전체를 재생성하지 않았다. `g3-final.log`: 실행 622·실패 105·기준선 104, FilterBar@L 1건은 재실행 통과하여 새 실패 0이다.
+
+HC2는 A 초과 목록 전체가 일치해야 block하던 결함 때문에 다른 지표의 흔들림이 안정적인 초과를 가렸다. 동일 path/value의 반복 초과가 하나라도 있으면 차단하도록 수리했다. 회귀 31건 PASS, 실제 보고는 각 33개 초과 중 32개가 반복되어 `unmeasurable`→`block`이다. 이 수리는 게이트 정확성의 통과이며 제품 성능 통과가 아니다.
+
+seed 60의 select/edit/drag/select-spread에서 **31개 등록 A는 ADR 이전·현재의 반복 값이 같으면서 2026-12-03 상한을 초과**했다. DOM attribute 등록 A 2개는 비결정적이다. 안정적인 ADR-344 추가 증가는 없지만 기존 초과를 면제하지 않았다. 상한 인상·baseline 갱신·A/B 재분류는 하지 않았다. baseline의 옛 commit 객체는 로컬에 없어 당시 source 복원 비교는 아니며, 실제 before는 ADR 착수 전 `f0fb6b383f`다. 원본: `perf/{gate-mask-live,ratchet60-attribution}.json`, `perf/ratchet-attribution.md`.
+
+이어 현재 등록된 **15개 run을 각각 2회(총 30회)** 측정해 baseline 재설정 후보를 만들고 적용하지 않았다. 이 측정은 concurrency 3의 precise-coverage 카운트 검증이며 wall-clock 지연 비교에 쓰지 않는다. 기존 baseline 기준 첫 표본의 A 초과는 전체 run에서 88개였고, 이 중 반복 안정적인 상향은 85개, 흔들리는 초과는 3개였다. 이는 앞의 seed 60 부분집합 31개와 범위가 다르므로 모든 88개가 ADR 착수 전에도 같았다고 확대하지 않는다.
+
+| 재설정 제안의 전체 범위     |    개수 |
+| --------------------------- | ------: |
+| 기존 metric 변경            |     494 |
+| 새로 관측해 추가하는 metric |     826 |
+| 안정적인 A 상한 인상 / 인하 | 85 / 62 |
+| A→B / B→A 재분류            | 4 / 171 |
+| 기존 A 키 퇴출              |       7 |
+
+후보는 같은 두 표본에 대해 PASS이며 기존 class별 required key를 보존했다. 이는 **후보의 내부 정합 확인**으로, 기존 baseline의 통과나 향후 독립 측정의 보장이 아니다. 기존 A가 관측되지 않은 7개는 퇴출 제안이지 해당 비용이 불가능해졌다는 증명이 아니다. 원본 baseline SHA는 `960c8494f2c7619bc39f343b5220759c1908591cd6159c15277c092ec0260cbd` 그대로이고 `executed: false`, `approvedBy: PENDING_USER_APPROVAL`이다. **단순히 “31개 상향”을 승인받았다고 이 후보 전체를 적용하면 안 된다.** 상한 인상·등급 변경·키 퇴출을 포함한 전체 제안의 별도 결정이 필요하다. 원본: `perf/rebaseline-candidate/{review.md,review.json}`와 인접 후보·30개 보고.
+
+### 배포 번들 성능과 남은 기준
+
+합성 seed 60/600은 규모 검증용이다. Mac Apple M4 Pro·Chrome 158 headless·ANGLE Metal·1440×900·DPR 1·visible, 동시 측정 1개로 before/current를 교대했다. 무거운 병렬 빌드·시험·브라우저 측정은 중지했고 유휴 Vite 2개는 남았다. select/edit/page-switch/panel-toggle/drag/select-spread/theme-switch 7부류를 CPU 1×에서 seed당 3쌍, 4× 스트레스에서 1쌍 측정했다.
+
+| 측정                                                  | before p50/p95/p99 (ms)  | current/final p50/p95/p99 (ms) | 한계·판정                                                     |
+| ----------------------------------------------------- | ------------------------ | ------------------------------ | ------------------------------------------------------------- |
+| 배포 cold navigation ready 3쌍                        | 335.2 / 342.8 / 342.8    | 346.5 / 347.6 / 347.6          | HTTP 캐시 비움·새 컨텍스트. IndexedDB 문서 준비는 타이밍 밖.  |
+| seed 600·CPU 1× theme-switch rAF 간격                 | 16.7 / 33.4 / 83.3       | 16.7 / 33.4 / 116.7            | 표시 cadence이며 renderer CPU 시간이 아니다.                  |
+| seed 600·CPU 4× theme-switch rAF 간격                 | 33.3 / 249.9 / 616.6     | 33.3 / 183.4 / 633.3           | 스트레스 1쌍. 향상 확정 근거가 아니다.                        |
+| seed 600·CPU 1× trace render span                     | 2.734 / 28.279 / 30.436  | 2.816 / 31.351 / 34.745        | Chrome AnimationFrame::Render. 두 arm 모두 p95 16.67ms 초과.  |
+| 같은 trace의 refresh interval에 시작한 전체 task wall | 13.729 / 30.342 / 32.898 | 14.761 / 33.075 / 40.457       | 명령·React·layout·renderer 포함. renderer 단독 비용이 아니다. |
+
+세션 수리를 포함한 final build cold navigation 3회는 359.0/369.8/349.0ms로 모두 3초 미만이다. browser process 시작 시간은 포함하지 않는다. trace는 seed 600·CPU 1×의 drag/select-spread/theme-switch 각 arm 1회로 오버헤드가 있다. Chrome render span은 이전 명령 task·GPU·scanout을 제외한다. `render.frame` 표본이 없어 rAF cadence로 renderer CPU floor 통과를 주장하지 않는다.
+
+before는 `f0fb6b383fe8dd7a94304b039e58d59e28ebdf89`, current/final은 `306b243529aa9bfad7966e6701d70da0ede8b460` 기반 격리 worktree이며 dirty 변경을 별도 기록했다. final build ID는 `mxkrrmah-0466f700`, `perf/final-source.json`에서 resolver/adaptiveContrast/session SHA와 메인 소스 일치를 확인했다. 세부 분포와 정의는 `perf/production-summary.{md,json}`·`perf/trace-summary.{md,json}`에 있다.
+
+진단용 CPU profile에서도 before/final 모두 테마 전환의 공통 `consumeStep → createRoot → flatten/buildLayout` 경로가 관측됐다. 20회 전환에 양쪽 모두 flatten 40회·loadInitial 20회·computeLayout 20회였다. 100µs sampling과 별도 `ugrep` 부하가 있었던 진단 표본이므로 `sampledMs` 가중치를 latency·회귀·성능 개선 수치로 비교하지 않는다. 색상만 다시 바인딩하는 최적화는 theme/layout 및 rollback 계약 변경을 요구하므로 앞서 수리한 HIGH 1건의 작은 수정 범위로 취급하지 않았다. 원본: `perf/theme-{before,final}-profile-summary.json`.
+
+**후속 경로:** 시각·scheme 추가 실행 대기는 없다. 연속 테마 전환의 기존 프레임 기준 미달과 등록 A 초과에 대한 성능 결정이 남아 있다. 재설정 후보는 전체 범위의 승인 전까지 미적용으로 두며, 설령 승인되더라도 baseline 정비만으로 프레임 p95 조건이 충족되지는 않는다. 원인 수리·대조·게이트 확인 전까지 G5 미충족을 유지한다. 소유 18파일의 격리 scoped preflight는 `scoped-preflight.log`에서 exit 0으로 통과했다. HEAD `306b243529` snapshot의 제품 소스 3파일은 main과 같고, CHANGELOG는 다른 ADR-341 작업 블록을 제외한 소유 hunk만 구성했다. 전체 main preflight의 타 세션 `types.ts` 포맷 실패를 이 범위의 실패로 합치거나 해당 파일을 수정하지 않았다. §7의 다른 ADR/공용 하니스 LOW deferred는 이 작업에서 일괄 수정하지 않았다.

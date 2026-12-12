@@ -8,11 +8,109 @@ import { runInNewContext } from "node:vm";
 import {
   FRAME_CLASSES,
   loadStorageState,
+  measurementSource,
   parseArgs,
   RECORDER_SCRIPT,
   summarizeRecording,
   summarizeTaskMetrics,
 } from "./perf-baseline.mjs";
+
+test("측정 revision은 다른 worktree 서버의 identity를 읽고 미추적 source도 기록한다", async () => {
+  const roots = [];
+  const source = await measurementSource("http://localhost:5177", null, {
+    fetchRoot: async (url) => {
+      assert.equal(url, "http://localhost:5177");
+      return "/isolated/before";
+    },
+    readGit: (root, args) => {
+      roots.push(root);
+      return args[0] === "rev-parse"
+        ? "before-sha\n"
+        : " M tracked.ts\n?? new.ts\n";
+    },
+  });
+  assert.deepEqual(roots, ["/isolated/before", "/isolated/before"]);
+  assert.equal(source.head, "before-sha");
+  assert.deepEqual(source.dirtyFiles, [" M tracked.ts", "?? new.ts"]);
+  assert.equal(source.source.kind, "dev-server-worktree");
+});
+
+test("source를 확인할 수 없으면 실행 cwd의 HEAD로 위장하지 않고 미확인으로 남긴다", async () => {
+  const source = await measurementSource("http://unverified", null, {
+    fetchRoot: async () => {
+      throw Error("unavailable");
+    },
+    readGit: () => {
+      throw Error("cwd git must not run");
+    },
+  });
+  assert.equal(source.head, null);
+  assert.equal(source.dirtyFiles, null);
+  assert.equal(source.source.kind, "unverified");
+});
+
+test("배포 번들은 build manifest의 revision을 사용한다", async () => {
+  const source = await measurementSource(
+    "http://localhost:4197",
+    { head: "bundle-sha", dirtyFiles: [" M own.ts"] },
+    {
+      fetchRoot: async () => {
+        throw Error("no dev fetch");
+      },
+    },
+  );
+  assert.equal(source.head, "bundle-sha");
+  assert.deepEqual(source.dirtyFiles, [" M own.ts"]);
+});
+
+test("theme-switch는 활성 테마의 colorModel을 두 전환 표본에 유지한다", async () => {
+  for (const colorModel of [undefined, "adaptive-v1"]) {
+    const created = [];
+    class Layout {
+      computeLayout() {}
+    }
+    class Root {
+      layout = new Layout();
+      flatten() {}
+      plan() {}
+      loadInitial() {}
+    }
+    const workspace = {
+      root: new Root(),
+      themeState: { snapshot: () => ({ preset: { colorModel } }) },
+      newId: () => `theme-${created.length}`,
+      execute() {},
+    };
+    const page = {
+      evaluate: (fn, arg) =>
+        runInNewContext(`(${fn.toString()})(${JSON.stringify(arg)})`, {
+          window: {
+            __COMPOSITION_CATALOG__: {
+              workspace,
+              commands: {
+                createTheme: (input) => {
+                  created.push(input.theme);
+                  return input;
+                },
+                setActiveTheme: (input) => input,
+              },
+            },
+          },
+          performance: { now: () => 0 },
+          requestAnimationFrame: (callback) => callback(),
+        }),
+    };
+    await FRAME_CLASSES["theme-switch"](page, { fixedInputs: true }, 1);
+    assert.equal(created.length, 2);
+    for (const theme of created) {
+      assert.equal(theme.preset.colorModel, colorModel);
+      assert.equal(
+        Object.hasOwn(theme.preset, "colorModel"),
+        colorModel !== undefined,
+      );
+    }
+  }
+});
 
 test("production port 인증은 같은 hostname에만 메모리에서 복사한다", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "composition-perf-auth-"));

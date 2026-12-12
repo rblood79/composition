@@ -432,6 +432,50 @@ export function loadStorageState(path, targetOrigin) {
   return storageState;
 }
 
+/** 보고의 revision은 셸 cwd가 아니라 실제로 서빙한 코드다 (다른 worktree를 재는 A/B). */
+export async function measurementSource(
+  baseUrl,
+  distBuild,
+  {
+    fetchRoot = async (url) => {
+      const response = await fetch(`${url}/__composition_dev_root`, {
+        signal: AbortSignal.timeout(1500),
+      });
+      if (!response.ok) throw new Error(`dev identity HTTP ${response.status}`);
+      return (await response.json()).root;
+    },
+    readGit = (root, args) =>
+      execFileSync("git", ["--no-optional-locks", "-C", root, ...args], {
+        encoding: "utf8",
+      }).trimEnd(),
+  } = {},
+) {
+  if (distBuild?.head)
+    return {
+      head: distBuild.head,
+      dirtyFiles: distBuild.dirtyFiles ?? [],
+      source: { kind: "production-harness-build" },
+    };
+  try {
+    const root = await fetchRoot(baseUrl);
+    if (typeof root !== "string" || !root)
+      throw new Error("dev identity root 없음");
+    return {
+      head: readGit(root, ["rev-parse", "HEAD"]).trim(),
+      dirtyFiles: readGit(root, ["status", "--porcelain"])
+        .split("\n")
+        .filter(Boolean),
+      source: { kind: "dev-server-worktree", root },
+    };
+  } catch (error) {
+    return {
+      head: null,
+      dirtyFiles: null,
+      source: { kind: "unverified", reason: String(error) },
+    };
+  }
+}
+
 // 열린 page 는 catalog workspace session 이 소유한다 — 옛 `window.__composition_STORE__` 는
 // ADR-248 (0b0eaea28, 2026-10-03) 에서 삭제돼 그 판정식만 보면 매번 90 초 timeout 이었다.
 // A/B 측정 (ADR-239 등) 은 그 이전 빌드도 띄우므로 두 전역 중 하나로 열린 page 를 읽는다. catalog 쪽을
@@ -2551,7 +2595,7 @@ export const FRAME_CLASSES = {
         ms,
         selectionDriver,
         fixedInputs,
-        selectOrder,
+        selectOrder = "default",
       }) => {
         const store = window.__composition_STORE__;
         // ADR-330 진단 선택열 — type 은 seed 의 element type (많은 순, 같으면 이름 순).
@@ -2861,6 +2905,7 @@ export const FRAME_CLASSES = {
     page.evaluate(
       async ({ ms, fixedInputs }) => {
         const { workspace, commands } = window.__COMPOSITION_CATALOG__;
+        const colorModel = workspace.themeState.snapshot().preset.colorModel;
         const theme = (name, preset) => ({
           kind: "theme",
           id: workspace.newId("theme"),
@@ -2871,6 +2916,7 @@ export const FRAME_CLASSES = {
             neutral: "gray",
             radius: "md",
             darkMode: "light",
+            ...(colorModel ? { colorModel } : {}),
             ...preset,
           },
         });
@@ -3559,7 +3605,7 @@ async function runFrameLane(page, cdp, seed, options) {
       cdp.on("Tracing.dataCollected", (e) => traceEvents.push(...e.value));
       await cdp.send("Tracing.start", {
         categories:
-          "devtools.timeline,disabled-by-default-devtools.timeline,v8.execute,blink.user_timing",
+          "devtools.timeline,disabled-by-default-devtools.timeline,v8.execute,blink.user_timing,toplevel",
         transferMode: "ReportEvents",
       });
     }
@@ -3998,6 +4044,7 @@ async function main() {
       `[dist] ${options.serveDist} · head ${distBuild.head?.slice(0, 9) ?? "?"} · ${distServer.url}\n`,
     );
   }
+  const measuredSource = await measurementSource(options.baseUrl, distBuild);
   const storageState = loadStorageState(
     options.storageState,
     new URL(options.baseUrl).origin,
@@ -4160,20 +4207,7 @@ async function main() {
       }
       const report = {
         lane: "frame",
-        // dist 레인은 측정한 코드 = 빌드한 commit (작업 트리가 아니다).
-        head:
-          distBuild?.head ??
-          execFileSync("git", ["rev-parse", "HEAD"], {
-            encoding: "utf8",
-          }).trim(),
-        dirtyFiles:
-          distBuild?.dirtyFiles ??
-          execFileSync("git", ["diff", "--name-only"], {
-            encoding: "utf8",
-          })
-            .trim()
-            .split("\n")
-            .filter(Boolean),
+        ...measuredSource,
         environment,
         fixture: {
           kind: "current-page-element-projection",

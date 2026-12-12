@@ -469,6 +469,7 @@ export class CatalogPreviewSession {
   private calendarQueryLoad?: Promise<void>;
   private readScheduleRuntime?: ScheduleRuntimeReader;
   private disposed = false;
+  private readonly stopRuntimeSubscriptions: (() => void)[] = [];
 
   private themeKey: string | undefined;
   private colorMode: "light" | "dark" | undefined;
@@ -741,20 +742,26 @@ export class CatalogPreviewSession {
       (_graph, ops) => this.currentRoot!.sync(ops),
     );
     // (ADR-291 — computed cells read before the formula engine loaded were `null`: read again.)
-    onFormulaEngineLoaded(() => {
-      const errors = this.currentRoot?.refreshRows() ?? [];
-      if (errors.length) console.error("[CatalogPreview] formula:", ...errors);
-      this.changed();
-    });
+    this.stopRuntimeSubscriptions.push(
+      onFormulaEngineLoaded(() => {
+        if (this.disposed) return;
+        const errors = this.currentRoot?.refreshRows() ?? [];
+        if (errors.length)
+          console.error("[CatalogPreview] formula:", ...errors);
+        this.changed();
+      }),
+    );
     // (ADR-302 — a non-default theme read before its ladder chunk loaded was the seed: apply it again.)
     const reapplyTheme = () => {
-      if (!this.runtime || !this.applyTheme(false)) return;
+      if (this.disposed || !this.runtime || !this.applyTheme(false)) return;
       this.currentRoot = this.createRoot();
       this.changed();
     };
-    onThemeLaddersLoaded(reapplyTheme);
-    // (A `system` theme follows the OS switching appearance while the page is open.)
-    onSystemColorSchemeChange(reapplyTheme);
+    this.stopRuntimeSubscriptions.push(
+      onThemeLaddersLoaded(reapplyTheme),
+      // (A `system` theme follows the OS switching appearance while the page is open.)
+      onSystemColorSchemeChange(reapplyTheme),
+    );
     this.receiver.subscribe((update) => {
       this.syncServices();
       if (update.invalidatedIds === "all") {
@@ -5198,7 +5205,9 @@ export class CatalogPreviewSession {
   }
   /** Let the session go: its timers stop (a published app replaced by another project). */
   dispose(): void {
+    if (this.disposed) return;
     this.disposed = true;
+    for (const stop of this.stopRuntimeSubscriptions.splice(0)) stop();
     for (const load of this.intervalLoads.values()) clearTimeout(load.timer);
     this.intervalLoads.clear();
     clearTimeout(this.viewReloadTimer);

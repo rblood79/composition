@@ -7,6 +7,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [ADR-344 수리 — 최종 테마 대비 경고] - 2026-12-13
+
+### Fixed
+
+- 새 색 모델에서 명시 토큰·기존 키 전파·포커스 재정의를 반영한 최종 색상쌍의 대비를 검사한다. 고정한 색은 보존하고, 미달 또는 판정 불가 값에는 모드·역할 쌍·측정값과 원인을 Themes 패널에 표시한다 (ADR-344 Phase 3 후속, 위치: `catalog/runtime/resolveThemeSnapshot.ts`, `adaptiveContrast.ts`).
+  - Why: 생성기 중간값의 경고만 읽어, 흰 배경에 흰 링크를 명시해도 경고 없이 남았다.
+- Preview·Publish의 폐기한 세션이 수식·테마 모듈·OS 색상 변경의 전역 구독을 해제한다. 프로젝트를 교체한 뒤 이전 세션이 옛 테마를 전역 CSS에 다시 설치하던 문제를 고쳤다.
+- 성능 게이트는 다른 지표에 잡음이 있어도 같은 값으로 반복 재현된 상한 초과를 차단한다. 테마 전환 측정은 활성 테마의 색 모델을 유지하고, 측정한 서버·번들의 소스 정보를 기록한다. 기존 성능 상한은 유지한다.
+
 ## [Card Content gap 8px] - 2026-12-13
 
 ### Changed

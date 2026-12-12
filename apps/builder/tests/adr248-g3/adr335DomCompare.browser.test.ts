@@ -1270,6 +1270,20 @@ function stepListExpected(key: string, before: string): string {
   return template.innerHTML;
 }
 /**
+ * e0254b4ad8 (2026-12-12): Gantt의 작성된 툴바는 한 줄이다. 기존 baseline의 나머지 DOM은
+ * 고정하고 이 툴바의 nowrap만 반영한다. Chrome CSSOM은 row + nowrap을 flex-flow: row로 직렬화한다.
+ */
+function ganttExpected(before: string): string {
+  const template = document.createElement("template");
+  template.innerHTML = before;
+  const toolbars = template.content.querySelectorAll<HTMLElement>(
+    ".react-aria-Gantt > .react-aria-Toolbar",
+  );
+  expect(toolbars.length, "Gantt 원본의 머리 툴바 한 곳만 변환한다").toBe(1);
+  toolbars[0]!.style.flexWrap = "nowrap";
+  return template.innerHTML;
+}
+/**
  * RAC's generated ids (`react-aria-_r_…` — React `useId`, numbered by the calls before it in the
  * run: a component that adds a hook shifts every later family's) compared by their order.
  */
@@ -1389,7 +1403,12 @@ const FAMILIES: Record<
   },
   // (Gantt · EventCalendar baselines retaken 2026-12-10: ADR-336 changed their header after the
   //  move, so they hold the DOM since then, not the pre-move one.)
-  gantt: { root: "Gantt", fixtures: GANTT, now: "2026-12-08T09:00:00Z" },
+  gantt: {
+    root: "Gantt",
+    fixtures: GANTT,
+    now: "2026-12-08T09:00:00Z",
+    change: (_key, before, now) => [ganttExpected(before), now],
+  },
   chart: { root: "Chart", fixtures: CHART },
   "file-upload": {
     root: "FileUpload",
@@ -1499,6 +1518,13 @@ async function domOf(fixture: Fixture, rootType: string): Promise<string> {
       next.includes("Loading chart");
     if (next === html && attempt > 4 && !waiting) break;
     html = next;
+  }
+  if (rootType === "Gantt") {
+    const toolbar = host.querySelector<HTMLElement>(
+      ".react-aria-Gantt > .react-aria-Toolbar",
+    )!;
+    expect(getComputedStyle(toolbar).flexDirection, fixture.key).toBe("row");
+    expect(getComputedStyle(toolbar).flexWrap, fixture.key).toBe("nowrap");
   }
   reactRoot.unmount();
   host.remove();

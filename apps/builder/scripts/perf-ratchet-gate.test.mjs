@@ -95,6 +95,36 @@ test("HC2 — 재실행이 통과하거나 값이 다르면 측정 불가 (차�
   );
 });
 
+test("HC2 — 잡음이 있는 다른 A 지표가 안정적으로 재현된 31개 초과를 가리지 않는다", () => {
+  const stable = Array.from({ length: 31 }, (_, i) => ({
+    path: `seeds.60.select.A.stable-${i}`,
+    ceiling: 1,
+    value: 2,
+  }));
+  const first = {
+    overA: [
+      ...stable,
+      { path: "seeds.60.select.A.noisy", ceiling: 1, value: 3 },
+    ],
+  };
+  const second = {
+    overA: [
+      { path: "seeds.60.select.A.noisy", ceiling: 1, value: 4 },
+      ...stable.toReversed(),
+    ],
+  };
+  assert.equal(decide(first, second), "block");
+  assert.equal(decide(first, { overA: stable }), "block");
+});
+
+test("HC2 — 재실행의 필수 키 누락은 측정 불가로 통과시키지 않는다", () => {
+  const first = judge(ratchet(), measure({ "perfLabels.render.frame": 70 }));
+  assert.equal(
+    decide(first, { overA: [], missingKeys: ["seeds.60.select.required"] }),
+    "block",
+  );
+});
+
 test("등급 B 단독 초과는 경고만 — 밴드 = max(ceil(×1.03), +2)", () => {
   assert.equal(bLimit(5900, ratchet()), 6077);
   assert.equal(bLimit(10, ratchet()), 12);

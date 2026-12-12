@@ -57,6 +57,7 @@ import {
   type BaseTypography,
 } from "./fontDefaults";
 import { adaptiveAccentHex } from "./accentPresets";
+import { adaptiveContrastWarnings } from "./adaptiveContrast";
 import { ADAPTIVE_DEFAULT_SEED } from "./adaptiveDefaultSeed.generated";
 import { hexToOklch, normalizeThemeRgbHex } from "./oklchToHex";
 import type { NeutralPreset } from "./neutralToSkiaColors";
@@ -438,6 +439,7 @@ export function resolveThemeSnapshot(
   if (typeof focusColor === "string") {
     light["focus-ring"] = focusColor;
     dark["focus-ring"] = focusColor;
+    explicitColorKeys.add("focus-ring");
   }
   // typography DOM 변수 — 전 키를 싣는다 (ADR-295: seed 가 S2 값이라 `shared-tokens.css` 의 chrome 값과
   //   다르다. 델타만 실으면 Preview · Publish 가 chrome 값을 읽어 Skia 와 갈린다). 크기가 바뀌면 line-height
@@ -533,6 +535,12 @@ export function resolveThemeSnapshot(
       explicitColorKeys.add(role);
     }
   }
+
+  // ADR-344 Decision 6: 생성기 중간값이 아니라 명시값·전파까지 반영한 양 소비자의 최종 맵을 검사한다.
+  if (adaptive && generated)
+    warnings.push(
+      ...adaptiveContrastWarnings({ light, dark }, explicitColorKeys),
+    );
 
   // ── 테마 색 전체 → DOM (ADR-293): 최종 맵에서 ──
   for (const [map, isDark] of [

@@ -28,6 +28,7 @@ import { join } from "node:path";
 import {
   RATCHET_PATH,
   countsByClass,
+  confirmedOverA,
   decide,
   judge,
   recorderSha256,
@@ -501,7 +502,12 @@ export async function runGate(argv) {
       return 1;
     }
     if (decision === "block") {
-      say("[ADR-246] push 를 막았다 — 등급 A 카운트가 두 번 다 상한을 넘었다.");
+      const confirmed = confirmedOverA(first, second);
+      say(
+        `[ADR-246] push 를 막았다 — 등급 A ${confirmed.length}개가 두 번 다 같은 값으로 상한을 넘었다.`,
+      );
+      for (const over of confirmed.slice(0, 8))
+        say(`  · 확정: ${over.path} ${over.value} > ${over.ceiling}`);
       say(
         "  의도한 증가면 사유와 함께 사용자 승인으로 --raise (만료일 필수). 급하면 SKIP_PERF_RATCHET=1.",
       );

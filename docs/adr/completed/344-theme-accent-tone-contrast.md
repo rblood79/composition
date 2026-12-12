@@ -23,6 +23,10 @@ Implemented — 2026-12-13 (사용자 `/execute-adr 344` — Phase 0 ~ 5, G0 ~ G
 
 > **Phase 5 완료 (2026-12-13)** — 호출 횟수 (기본 조합 첫 표시 · 무관한 편집 · Undo/Redo 는 생성기 0, 테마를 바꾼 step 은 1) 를 테스트로 고정하고, 개발 서버에서 기본 조합 첫 화면이 생성 모듈을 요청하지 않는 것 · 비기본이면 1 번 요청하는 것 · 다크 모드와 system 전환 (Builder · 로컬 Publish) · 페이지 `colorScheme` 재정의 · Publish 의 모듈 요청을 확인했다. `pnpm gate:perf-ratchet` 는 「측정 불가」 로 통과했고 변경 전후 `select` · `edit` 결정 횟수 차이는 0, 첫 로드 중앙값은 782.5 → 789.0 ms (개발 서버). `adr248-g3` 의 새 실패 1 (Gantt DOM) 은 변경 전에도 실패한다. 변경이 테스트 · 하니스 · 문서뿐이라 판독 없이 실행자가 닫았다. [breakdown §7](../design/344-theme-accent-tone-contrast-breakdown.md#7-phase-5--동작--비용-2026-12-13-완료).
 
+> **완료 판독 h1 수리 (2026-12-13)** — 명시 델타·focus·기존 키 전파 이후의 최종 색상쌍을 검사하고, 미달·판정 불가 원인을 Theme 패널에 표시한다. 지정한 값은 보존한다. [수리 검증 round 6](../reviews/344.md)에서 h1 fixed · pending 0, Builder의 입력·저장 재로드·Reset·Undo/Redo 경고 갱신을 확인했다.
+
+> **후속 검증 (2026-12-13)** — 아래 Phase 5의 「측정 불가」는 성능 통과 근거가 아니다. 반복 측정에서 일부 지표의 잡음이 다른 지표의 확정 초과까지 가리던 게이트를 수리했다. 변경 전에도 재현되는 기존 상한 초과와 대규모 테마 전환의 프레임 기준 미달이 남아 **G5 성능 판정은 보류**한다. 실제 달력 픽셀·규칙·지연 로드·세션 교체·import와 성능의 추가 근거는 [후속 검증 기록](../design/344-theme-accent-tone-contrast-breakdown.md#8-후속-완료-검증-2026-12-13)에 구분한다.
+
 ## Context
 
 사용자가 선택한 노란색을 버튼에 쓰면 밝은 배경과의 경계, 버튼 안 글자, 같은 색 계열의 링크가 서로 다른 대비를 요구한다. 현재는 사용자 HEX의 색상각과 채도만 취하고 Spectrum Blue의 단계별 명도를 출발점으로 쓴다. Tone도 이미 생성에 참여하지만 주로 25단 배경을 기준으로 보정한다. 사용자는 선택한 색이 어느 용도에서 왜 달라지는지 예측하기 어렵다.
@@ -116,6 +120,12 @@ G1~G5는 구현 단계의 로컬 검증 조건이다. 코드와 함께 실행할
 - **비용 (G5)**: `pnpm gate:perf-ratchet` 는 같은 조건 재실행의 값이 달라 「측정 불가」 로 통과 · 기록 (기준선 갱신 없음). 변경 전 `f0fb6b383f` ↔ 현재 `bef739d8eb` 를 같은 worktree · 옵션 (시드 60 · `--fixed-inputs --call-counts` · `select` · `edit`) 으로 각 2 회 대조한 결정 횟수 차이는 0 (206 · 208 키), 기준선의 A 초과 88 은 변경 전에도 있다. 첫 로드 (새 프로젝트를 Dashboard 로 만들어 프로젝트 주소로 이동 → ready) 6 회 번갈아 중앙값 782.5 → 789.0 ms (±25 ms 안 · 개발 서버).
 - **게이트**: `pnpm run codex:typecheck` 6/6 · `pnpm docs:stale-symbols` 0 · `pnpm run codex:preflight` FAIL 0 · WARN 0 (Phase 5 커밋 전). `pnpm gate:g3-ratchet` 새 실패 1 (`adr335DomCompare` Gantt DOM) — 변경 전 `f0fb6b383f` 에서도 같은 케이스 · 같은 단언이 실패해 ADR-344 와 무관.
 - **확인하지 않은 것**: 배포 번들의 첫 로드 · `page-switch` · `panel-toggle` · `drag` 부류와 시드 60 외의 ratchet 대조 · Publish 요청 목록은 1000 건 상한 · RangeCalendar 는 합성 요소로 읽음 · Canvas 달력 선택 칸의 픽셀 · Figma · pencil import 내부 · 실제 규칙을 저작해 Preview 에서 누르는 `colorScheme` 재정의 · 사용자 Chrome 의 CPU throttle 4x 조건.
+
+### Live Exercise 후속 — 2026-12-13
+
+[후속 검증 기록](../design/344-theme-accent-tone-contrast-breakdown.md#8-후속-완료-검증-2026-12-13)은 위 최초 실행의 미검증 목록을 항목별로 대조한다. 실제 Calendar·RangeCalendar의 선택/invalid 상태와 Canvas·Preview·Publish 픽셀, 실제 저작한 규칙 버튼의 색상 모드 전환, 생성 모듈 지연 중 테마 교체, Publish 세션 교체를 추가로 exercise했다. 폐기한 세션이 OS 변경에 반응해 이전 테마를 다시 설치하는 결함은 전역 구독 해제와 폐기 이후 콜백 차단으로 수정했다.
+
+Figma import는 ADR-333 미구현이고 Pencil import는 현행 활성 경로가 없어 해당 내부 검증은 N/A다. 현재 지원하는 Catalog 파일 형식의 round-trip에서 테마 없음·기존 모델·새 모델을 검사했다. 배포 번들의 첫 표시는 3초 미만이지만, 기존 성능 상한 초과 및 대규모 테마 전환의 60Hz 기준 미달은 통과로 대체하지 않는다.
 
 ## Consequences
 
