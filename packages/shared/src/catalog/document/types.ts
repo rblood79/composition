@@ -1,5 +1,8 @@
 import type { AppliedThemePalette } from "../../theme/appliedThemePalette";
-import type { ComponentRule } from "../../types/catalog-style.types";
+import type {
+  ComponentRule,
+  ThemeColorModel,
+} from "../../types/catalog-style.types";
 import type { CatalogNumberRange } from "./numberRangeValue";
 import type { FieldEncoding } from "../../collections/intake/encodingKinds";
 /** ADR-248 Phase 1. This module has no Builder or persistence dependency. */
@@ -501,8 +504,11 @@ export const NEUTRAL_PRESETS = [
 export type NeutralPreset = (typeof NEUTRAL_PRESETS)[number];
 
 export type { AppliedThemePalette } from "../../theme/appliedThemePalette";
+export type { ThemeColorModel };
 export type ThemePreset = {
   suggestedPalette?: AppliedThemePalette | null;
+  /** ADR-344 — 부재 = ADR-302. 생성 · 복제 때만 정해지고 patch 로 바꾸지 않는다. */
+  colorModel?: ThemeColorModel;
   tint:
     | "red"
     | "orange"

@@ -95,6 +95,7 @@ export function catalogThemeDefinition(
       ...(theme.preset.suggestedPalette && {
         suggestedPalette: theme.preset.suggestedPalette,
       }),
+      ...(theme.preset.colorModel && { colorModel: theme.preset.colorModel }),
     },
     tokens: tokensOf(graph, theme.tokenIds),
   };

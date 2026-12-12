@@ -39,7 +39,10 @@ import type {
   WriteValue,
 } from "../../../../../packages/shared/src/catalog/document/types";
 import type { CatalogReader } from "../../../../../packages/shared/src/catalog/transactions/transaction";
-import { descendantPatchOf } from "../../../../../packages/shared/src/catalog/document/types";
+import {
+  descendantPatchOf,
+  NEUTRAL_PRESETS,
+} from "../../../../../packages/shared/src/catalog/document/types";
 import {
   codeViewAddressOf,
   codeViewSameAddress,
@@ -897,13 +900,8 @@ const TINTS: readonly ThemePreset["tint"][] = [
   "purple",
   "pink",
 ];
-const NEUTRALS: readonly ThemePreset["neutral"][] = [
-  "slate",
-  "gray",
-  "zinc",
-  "neutral",
-  "stone",
-];
+/** The document's Tone list (ADR-344 — a second, shorter list here refused every Mist · Mauve · Olive · Taupe theme). */
+const NEUTRALS: readonly ThemePreset["neutral"][] = NEUTRAL_PRESETS;
 const RADII: readonly ThemePreset["radius"][] = [
   "none",
   "sm",
@@ -1034,6 +1032,11 @@ export function planCodeViewTheme(input: {
       paired.set(block, theme);
   });
   const steps: CatalogCommand[] = [];
+  // ADR-344 — a block without a theme of its own continues the active theme's model (the panel's
+  // "add" duplicates the active theme; the code has no field to choose one). No theme → no field.
+  const activeModel = (
+    themes.find((theme) => theme.id === project.activeThemeId) ?? themes[0]
+  )?.preset.colorModel;
   // Order: the themes the code keeps must stay in the document's order (no reorder command).
   const kept = now
     .filter((block) => paired.has(block))
@@ -1073,7 +1076,9 @@ export function planCodeViewTheme(input: {
             id: input.newId("theme"),
             name: block.name,
             tokenIds: created.map((token) => token.id),
-            preset,
+            preset: activeModel
+              ? { ...preset, colorModel: activeModel }
+              : preset,
           },
           tokens: created,
           label: "Code",

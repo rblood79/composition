@@ -50,7 +50,7 @@
 - 흑백 선택이면 원색이 남는 조합은 144/180 이고, 그중 72 (Light 의 green · turquoise · cyan, Dark 의 orange · yellow · green · turquoise · cyan) 가 검정 글자다. 흰색 고정이면 이 72 가 「보정」 으로 넘어가 원색이 남는 조합은 72/180 이다.
 - Dark 에서 흰 글자와 바깥 대비 3 을 같이 만족하는 채움의 상대 휘도는 약 0.147 ~ 0.183 이다 (9 Tone 의 가장 밝은 기본 배경 0.0156 ~ 0.0164 기준). 흰색 고정의 Dark 「보정」 은 모든 색이 이 좁은 띠로 모인다.
 - 「바깥 대비 미달」 의 처리 (채움 보정 또는 원색 + 경계선) 는 사용자 결정 3 이다.
-- **hover 까지 넣은 계산 (2026-12-12, 현행 배경 값 · 임시 실행)**: 채움의 hover 면에도 바깥 대비 3 · 같은 글자 4.5 · 휴지와 OKLab 거리 0.02 이상 (§3 「후보 선택과 실패」) 을 걸면, 위 표에서 바뀌는 것은 Dark 의 blue 하나다 — `#0072CE` + 흰 글자는 휴지는 통과하지만 조건에 맞는 hover 가 9 Tone 중 7 (Neutral 포함) 에서 없다 (Mauve · Stone 만 있음, 거리 0.021). 검정 글자는 4.30 이라 안 된다. 그래서 새 기본 조합 (Blue + Neutral) 의 Dark 버튼은 원색에서 조금 옮겨진다. 원색이 남는 조합은 흑백 선택 137/180 (Light 72 + Dark 65), 흰색 고정 65/180 이다. 나머지 「원색 + 흰」 · 「원색 + 검정」 칸은 hover 후보가 9 Tone 모두에 있다. hover 면에 바깥 대비를 요구하지 않으면 (글자 대비와 거리만) Dark blue 도 원색으로 남는다 — S2 자신은 Dark hover 에서 바깥 대비 2.40 이다. 이 선택은 사용자 결정 3 과 같이 정한다.
+- **hover 까지 넣은 계산 (2026-12-12, 현행 배경 값 · 임시 실행)**: 채움의 hover 면에도 바깥 대비 3 · 같은 글자 4.5 · 휴지와 OKLab 거리 0.02 이상 (§3 「후보 선택과 실패」) 을 걸면, 위 표에서 바뀌는 것은 Dark 의 blue 하나다 — `#0072CE` + 흰 글자는 휴지는 통과하지만 조건에 맞는 hover 가 9 Tone 중 7 (Neutral 포함) 에서 없다 (Mauve · Stone 만 있음, 거리 0.021). 검정 글자는 4.30 이라 안 된다. 그래서 새 기본 조합 (Blue + Neutral) 의 Dark 버튼은 원색에서 조금 옮겨진다. 원색이 남는 조합은 흑백 선택 137/180 (Light 72 + Dark 65), 흰색 고정 65/180 이다. 나머지 「원색 + 흰」 · 「원색 + 검정」 칸은 hover 후보가 9 Tone 모두에 있다. hover 면에 바깥 대비를 요구하지 않으면 (글자 대비와 거리만) Dark blue 도 원색으로 남는다 — S2 자신은 Dark hover 에서 바깥 대비 2.40 이다. **사용자 결정 3 (2026-12-12) 이 이 쪽을 골랐다 — hover 에 바깥 대비를 요구하지 않는다 (원색 유지 144/180).**
 
 ### 코드 근거
 
@@ -109,14 +109,14 @@ Code 보기 `theme.css` 는 모델을 쓰지 않는다 — 블록의 preset 속�
 
 기본 배경 집합은 `page-background`, `base`, `layer-1`, `layer-2`, `elevated`이다. 역할 하나에 모드당 결과 하나를 둔다. 그림자·사진·사용자가 개별 지정한 노드의 배경, 투명 합성의 실제 픽셀은 이 집합 밖이다. `pasteboard`는 기존 부채 검사와 구분해 새 Accent 글자가 쓰이는 경우 검사한다.
 
-| 역할                                                         | 출발색과 제약                                                                                                                                                                                                                                                                                                                    |
-| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `accent-fill` · `accent-fill-hover`                          | 원색과 5개 배경 ≥ 3 — hover 면도 같다. 같은 `on-accent-fill`과 각 상태 ≥ 4.5. Button·LinkButton의 accent 채움, ActionButton·ToggleButton의 선택 + 강조 가지, 달력의 선택 칸 (Calendar 선택 날짜 · RangeCalendar 범위 시작 · 끝) 에 적용한다.                                                                                     |
-| `on-accent-fill`                                             | 새 모델에서 흑백 공동 선택. 기존 모델은 항상 최종 `on-accent`를 따른다. 새 모델은 직접 지정한 전용 전경, 명시 `on-accent`, 자동 선택 순이다.                                                                                                                                                                                     |
-| `accent` · `accent-hover` · `accent-pressed`와 선택 행·Badge | 바깥 대비 ≥ 3과 공유 `on-accent` 글자 ≥ 4.5를 함께 만족시킨다. hover · pressed 면은 `on-accent` 글자 ≥ 4.5 다 — 소비처는 ListBoxItem 의 선택 + pressed (`componentRulesTable.ts:8960` `var(--accent-pressed)`) 와 수동 시트 `RangeCalendar.css` (아래 「달력 선택 칸」 정렬 뒤에는 빠진다) 다. 전용 버튼 전경을 가져오지 않는다. |
-| `accent-content`와 hover                                     | 링크·글자가 놓이는 층과 실제 조합 면에 ≥ 4.5. 선과 공유하면 글자 기준을 따른다.                                                                                                                                                                                                                                                  |
-| `selection-accent` 및 hover · `focus-ring`                   | 표식과 안쪽 면 ≥ 3, 활성 면·포커스와 필요한 인접 배경 ≥ 3. 추천 팔레트의 표식도 양쪽을 동시에 검사한다.                                                                                                                                                                                                                          |
-| 은은한 면·기타                                               | `accent-subtle`은 기존 단계 또는 추천색에서 출발해 위에 놓인 글자 ≥ 4.5. primary·negative·disabled·outline·그라데이션·status·차트의 기존 역할 소유권은 유지한다.                                                                                                                                                                 |
+| 역할                                                         | 출발색과 제약                                                                                                                                                                                                                                                                                                                                 |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `accent-fill` · `accent-fill-hover`                          | 원색과 5개 배경 ≥ 3 — 휴지 면만 (사용자 결정 3, 2026-12-12: hover 면은 바깥 대비를 요구하지 않는다). 같은 `on-accent-fill`과 각 상태 ≥ 4.5, hover 는 휴지와 OKLab 거리 ≥ 0.02. Button·LinkButton의 accent 채움, ActionButton·ToggleButton의 선택 + 강조 가지, 달력의 선택 칸 (Calendar 선택 날짜 · RangeCalendar 범위 시작 · 끝) 에 적용한다. |
+| `on-accent-fill`                                             | 새 모델에서 흑백 공동 선택. 기존 모델은 항상 최종 `on-accent`를 따른다. 새 모델은 직접 지정한 전용 전경, 명시 `on-accent`, 자동 선택 순이다.                                                                                                                                                                                                  |
+| `accent` · `accent-hover` · `accent-pressed`와 선택 행·Badge | 바깥 대비 ≥ 3과 공유 `on-accent` 글자 ≥ 4.5를 함께 만족시킨다. hover · pressed 면은 `on-accent` 글자 ≥ 4.5 다 — 소비처는 ListBoxItem 의 선택 + pressed (`componentRulesTable.ts:8960` `var(--accent-pressed)`) 와 수동 시트 `RangeCalendar.css` (아래 「달력 선택 칸」 정렬 뒤에는 빠진다) 다. 전용 버튼 전경을 가져오지 않는다.              |
+| `accent-content`와 hover                                     | 링크·글자가 놓이는 층과 실제 조합 면에 ≥ 4.5. 선과 공유하면 글자 기준을 따른다.                                                                                                                                                                                                                                                               |
+| `selection-accent` 및 hover · `focus-ring`                   | 표식과 안쪽 면 ≥ 3, 활성 면·포커스와 필요한 인접 배경 ≥ 3. 추천 팔레트의 표식도 양쪽을 동시에 검사한다.                                                                                                                                                                                                                                       |
+| 은은한 면·기타                                               | `accent-subtle`은 기존 단계 또는 추천색에서 출발해 위에 놓인 글자 ≥ 4.5. primary·negative·disabled·outline·그라데이션·status·차트의 기존 역할 소유권은 유지한다.                                                                                                                                                                              |
 
 `buttonPaint`의 hover·pressed·focus-visible은 기존처럼 같은 상호작용 값을 쓴다. 새 pressed 토큰을 추가하지 않는다. `buttonStaticPaint`의 colored 채움도 같은 전경과 짝을 이룬다. static outline·disabled와 ActionButton의 overlay 분기는 기존 우선순위를 유지한다. 선택·hover·disabled 조합은 실제 최종 paint 분기로 검사한다.
 
@@ -135,7 +135,7 @@ Code 보기 `theme.css` 는 모델을 쓰지 않는다 — 블록의 preset 속�
 | 선택 칸 위 오늘 표시 (`::after` — Calendar 선택 날짜 · RangeCalendar 시작 · 끝) | `--fg-on-accent`                                                                                     | 그 칸의 글자 역할 (`on-accent-fill`, invalid 면 위는 `on-negative`) |
 
 - **기존 프로젝트도 바뀐다** (기본 preset · Neutral 실측, 현행 resolver): Light 선택 칸은 그대로 (`#3b63fb`), Dark 선택 칸 `#4069fd` → `#345bf8`, hover 는 혼합식 (Light `#3254d5` · Dark `#3659d7`) → `#274dea` · `#2549e5`, 선택 + invalid 는 Light 그대로 (`#d73220`) · Dark `#fc432e` → `#cd2e1d`. Dark 선택 + invalid 의 흰 글자 대비가 3.51 → 5.24 로 4.5 를 넘는다. 이것이 §5 「기존 paint 무변화」 의 유일한 예외다.
-- 기존 모델에서 보장하는 것은 글자 대비 4.5 까지다 (네 면 × 흰 글자: Light 4.81 · 6.30 · 4.81 · 6.31, Dark 5.25 · 6.64 · 5.24 · 6.65). 바깥 대비 3 은 기존 모델에서 보장하지 않는다 — Spectrum 값 자체가 Dark hover 에서 2.40 이다. 새 모델은 위 역할 표대로 `accent-fill` · `accent-fill-hover` 가 바깥 대비 3 까지 만족한다. status 역할 (`negative-fill` 계열) 은 두 모델에서 값이 같고 이 ADR 이 바깥 대비를 보장하지 않는다.
+- 기존 모델에서 보장하는 것은 글자 대비 4.5 까지다 (네 면 × 흰 글자: Light 4.81 · 6.30 · 4.81 · 6.31, Dark 5.25 · 6.64 · 5.24 · 6.65). 바깥 대비 3 은 기존 모델에서 보장하지 않는다 — Spectrum 값 자체가 Dark hover 에서 2.40 이다. 새 모델은 위 역할 표대로 `accent-fill` 이 바깥 대비 3 까지, `accent-fill-hover` 는 글자 대비까지 만족한다 (사용자 결정 3). status 역할 (`negative-fill` 계열) 은 두 모델에서 값이 같고 이 ADR 이 바깥 대비를 보장하지 않는다.
 - 새 모델에서 달력 선택 칸의 글자는 버튼과 같은 `on-accent-fill` 이다 — 사용자 결정 2 의 표가 달력 선택 칸에도 그대로 적용된다 (예: Green + Light 는 원색 + 검정 글자).
 - Canvas 는 hover 를 그리지 않는다. 선택 · 선택 + invalid · 오늘 표시는 같은 rule 값을 읽으므로 (`catalogCalendarGridPaintProps` — 칸의 `background` 와 `::after` 의 `background`) rule 을 고치면 두 소비자가 같이 바뀐다. 고칠 곳은 넷이다 — `CALENDAR_CELL_STATE` (선택 칸의 면 · 글자), Calendar rule 의 `::after` (오늘 표시), RangeCalendar rule 의 `::after` (시작 · 끝 칸의 오늘 표시), 수동 시트 `RangeCalendar.css` (시작 · 끝 칸의 면 · 글자). 새 모델에서 검정 글자가 된 칸에 흰 오늘 표시가 남지 않게 넷을 같이 바꾼다.
 - 같은 모양의 기존 미달이 하나 더 있다 — DateField 의 invalid 세그먼트 focus 가 `var(--negative)` 면 + 흰 글자다 (`componentRulesTable.ts:5693-5696`, Dark 3.51). Accent 와 무관한 status 쌍이라 이 ADR 에서 고치지 않고 G0 기준선에 기존 부채로 적는다.
@@ -195,3 +195,37 @@ Code 보기 `theme.css` 는 모델을 쓰지 않는다 — 블록의 preset 속�
 4. 관련 패키지별 Vitest, `pnpm run codex:typecheck`, `pnpm run codex:preflight`와 해당 시각 회귀 검사를 실행한다. 단계별 표본·재현 절차·한계를 기록한다. 실제 실행 뒤 본문에 Live Exercise를 남긴다.
 
 설계 시 실행한 것은 §1의 현행 resolver와 수치 비교다. 새 모델의 구현·브라우저 동작·성능·배포 검증은 아직 수행하지 않았다.
+
+## 6. 실행 기록
+
+### Phase 0 · 1 — 기준선 · 저장 경계 (2026-12-12)
+
+**변경.**
+
+- 기준선: `catalog/__tests__/adr344Baseline.test.ts` + 고정본 `fixtures/adr344-baseline.json` — 기존 모델 10 tint × 9 Tone (90조합) 의 Light · Dark 역할 9개 (`accent` · `accent-hover` · `accent-pressed` · `accent-fill` · `accent-fill-hover` · `accent-content` · `on-accent` · `selection-accent` · `accent-subtle`), `cssVars` 전체 해시, 경고를 HEAD (`f0fb6b383f`) 에서 한 번 쓴 값이다. 이후 단계마다 같아야 한다 (달력 선택 칸은 rule 값이라 이 표 밖). 다시 쓰려면 `ADR344_BASELINE_WRITE=1` — 새 생성 함수로 재생성하지 않는다.
+- 저장: `ThemeColorModel` (`types/catalog-style.types.ts`, `THEME_COLOR_MODELS`) · 문서 `ThemePreset.colorModel?` · `validation.ts` (키가 있으면 `adaptive-v1` 만 — `INVALID_THEME_PRESET`) · `themesCollection.ts` (`isThemePreset` 검사 · `readLegacyThemeSnapshot` 통과, `setThemePreset` 은 모델을 지키고 patch 로 바꾸지 않음) · `runtime/theme.ts` `catalogThemeDefinition` 이 모델을 싣는다 · `commands/project.ts` — `updateTheme` 은 patch 에 `colorModel` 키가 있으면 `THEME_COLOR_MODEL_FIXED` 로 거절 (타입도 `Omit`), `removeTheme` 은 지우면 테마 0개가 되고 지우는 테마에 모델이 있으면 `LAST_ADAPTIVE_THEME` 로 거절, `duplicateTheme` 은 `structuredClone` 이라 모델을 복사한다 (변경 없음, 테스트로 고정).
+- Code 보기: `codeViewStyles.ts` 새 블록은 활성 테마 (없으면 첫 테마) 의 모델을 잇는다 · `fieldCoverage.ts` 의 preset 대응표에 `colorModel` 이 코드에 없는 이유를 적었다. `theme.css` 출력은 바뀌지 않는다.
+- m2 (Code 보기 Tone 9종, 기존 문서에서도 재현): `NEUTRALS` 를 문서의 `NEUTRAL_PRESETS` 에서 파생한다. 별도 변경으로 분리 가능 (파일: `codeViewStyles.ts` 의 NEUTRALS 한 줄 · `adr344CodeViewTone.test.tsx` 의 첫 `describe` · CHANGELOG 한 절).
+
+**실행한 것.**
+
+- 원복 RED: m2 — `NEUTRALS` 를 옛 5종으로 되돌리면 Mist · Mauve · Olive · Taupe 4건 실패, 수정하면 9/9 (원복 스크립트 + 바이트 복원 확인). 저장 경계 — 구현 전 8/8 실패, 구현 후 8/8 통과.
+- 테스트: `adr344Storage` 8 · `adr344CodeViewTone` 13 (Tone 9종 × 이름 변경, 출력에 모델 없음 · 이름·프리셋 편집 뒤 모델 유지 · 새 블록 상속 (모델 있음 · 없음) · 마지막 모델 테마 삭제 거절 · 둘일 때 하나 삭제 · 기존 프로젝트 전부 삭제 = 0개) · 기준선 1. shared `catalog · theme · codeView` 2610 중 2609 통과, builder `themes · catalogRuntime · preview/catalog` 6688 중 6680 통과 (아래 실패 3건 제외).
+- `pnpm -F @composition/builder type-check` PASS · `pnpm run codex:typecheck` 6/6 · `pnpm run codex:preflight` FAIL 0 · WARN 0.
+
+**실패 3건 (이번 변경과 무관).** `adr336ScheduleBaseline` (Gantt 원본 template 105개 비교 — `e0254b4ad8` 이 툴바 원본에 `nowrap` 을 넣고 기준선을 갱신하지 않은 것으로 보임), `s2C1EnumValues` (`react-aria` 패치 설치본의 `useColorAreaGradient.mjs` 파일 없음 — node_modules 환경), `adr315CellSelection` (전체 실행에서만 실패, 단독 재실행 통과 — 시간 의존). 세 테스트는 이번에 바꾼 파일을 읽지 않는다 (`adr336ScheduleBaseline` 은 `reusableOriginLibrary` 의 Gantt 원본을 비교하고 `e0254b4ad8` 은 `ganttOrigins.ts` 만 바꿨다). HEAD 에서 직접 돌려 대조하는 것은 하지 못했다 (작업 트리 stash 는 권한 분류기가 막았다).
+
+**Live Exercise (2026-12-12, Chrome DevTools MCP — 사용자의 로그인 세션에서 새 테스트 프로젝트 `zz-adr344-live` 를 만들어 확인하고 삭제함, 기존 프로젝트는 건드리지 않음).** UI 를 클릭한 것이 아니라 dev 전역 `__COMPOSITION_CATALOG__` 의 명령과 `codeViewApply` 모듈을 브라우저 안에서 실행했다 (같은 workspace · 같은 production 코드 경로).
+
+- 새 프로젝트: 테마 0개 (가상 테마) — 생성 기본값 무변경.
+- 같은 tint · Tone (Blue · Mist) 의 기존 테마 → `adaptive-v1` 테마 전환: 설치 키가 달라지고 (`themeKey` 비교), Phase 1 은 색 계산을 바꾸지 않으므로 Canvas 토큰 (`accent` · `accent-fill` 두 모드) 은 두 테마에서 같다 (`#3b63fb` · `#345bf8`).
+- `updateTheme` 에 `colorModel` 키를 넣으면 거절, `duplicateTheme` 은 모델을 복사.
+- 페이지 reload (IndexedDB 왕복) 뒤 세 테마의 `colorModel` 과 활성 테마가 그대로이고, 노출된 문서 전체가 `validateCatalogDocument` 를 통과 (Publish 가 읽는 같은 검증기 — 별도 Publish 세션을 열어 읽은 것은 아니다).
+- m2 (기존 방식 테마, Mist 3개): Code 보기 `theme.css` 에서 블록 이름을 바꾸고 Apply → 거절 0, 적용됨, 이름만 바뀌고 `neutral: mist` · 모델 유지. 출력 텍스트에 `adaptive` 가 나오지 않는다. 블록을 모두 지우는 편집은 `commandRefused` 로 거절되고 revision 이 그대로다.
+- 하지 않은 것: Themes 패널 · Code 편집기 UI 를 사람 손으로 조작하는 확인, 별도 Publish 세션에서의 읽기 (G1 「로컬 Publish 읽기」 — Phase 4 의 새 프로젝트 live 와 같이).
+
+**G5 성능 기준선 (미측정).** 변경 전 대조군 (`pnpm perf:baseline` · 최초 로드 · 테마 전환 프레임) 은 아직 재지 않았다. Phase 1 은 `resolveThemeSnapshot` 의 계산 경로를 건드리지 않아 (필드 통과만) 대조군이 바뀌지 않았다 — Phase 2 착수 전 HEAD 기준으로 잰다.
+
+**Phase 2 가 바꿀 입력의 기준선 (2026-12-12).** `adr344Baseline.test.ts` 의 둘째 표 (`fixtures/adr344-baseline-inputs.json`, 33건) — 무테마 가상 테마, 사용자 Custom HEX 6종 (`#8C8CBB` · `#F6BE00` · `#0072CE` · `#808080` · `#000000` · `#FFFFFF`) × Tone 4종 (Neutral · Mist · Mauve · Stone), root 토큰만 · root 를 테마 델타가 덮는 경우, 명시 `on-accent` · `base` 델타, 추천 팔레트 4종. resolver 를 고치기 전 HEAD 값이다. 아직 남은 것: G5 성능 대조군 (`pnpm perf:baseline` · 최초 로드 · 테마 전환 프레임) — Phase 2 의 첫 편집 전에 잰다.
+
+**남은 것.** (사용자 결정 1 ~ 3 은 2026-12-12 확정 — ADR 본문) G5 대조군 → Phase 2 (생성기 · seed) → 3 (역할 · UI · 달력 선택 칸) → 4 (새 프로젝트) → 5 (동작 · 비용 · live).

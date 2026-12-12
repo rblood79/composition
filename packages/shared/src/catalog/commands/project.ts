@@ -936,6 +936,9 @@ export const removeTheme =
     if (theme?.kind !== "theme") return fail("DANGLING_THEME", input.id);
     const project = draft.project();
     const themeIds = project.themeIds.filter((id) => id !== input.id);
+    // ADR-344 — 테마가 0개가 되면 가상 테마 (ADR-302 정책) 로 돌아가고 되돌릴 수단이 없다.
+    if (!themeIds.length && theme.preset.colorModel)
+      return fail("LAST_ADAPTIVE_THEME", input.id);
     const gone = new Set<string>(theme.tokenIds);
     const { activeThemeId: _active, ...rest } = project;
     draft.write({
@@ -957,13 +960,16 @@ export const updateTheme =
   (input: {
     id: EntryId<"theme">;
     name?: string;
-    preset?: Partial<ThemePreset>;
+    /** (`colorModel` 은 생성 · 복제 때만 정해진다 — ADR-344. 값이 없어도 키가 있으면 거절한다.) */
+    preset?: Partial<Omit<ThemePreset, "colorModel">>;
     label?: string;
   }): CatalogCommand =>
   (reader) => {
     const draft = new CommandDraft(reader);
     const theme = draft.read(input.id);
     if (theme?.kind !== "theme") return fail("DANGLING_THEME", input.id);
+    if (input.preset && Object.hasOwn(input.preset, "colorModel"))
+      return fail("THEME_COLOR_MODEL_FIXED", input.id);
     const preset = { ...theme.preset, ...input.preset };
     if (
       preset.suggestedPalette === null ||

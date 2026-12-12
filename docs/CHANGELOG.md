@@ -7,6 +7,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [ADR-344 Phase 1 — 테마 색 모델 필드] - 2026-12-12
+
+### Changed
+
+- 테마 프리셋에 선택 필드 `colorModel` (`adaptive-v1`) 을 추가했다 (Accent 원색 보존 · Tone별 대비 정책의 저장 경계 — ADR-344). 기존 테마와 프로젝트는 필드가 없고 어떤 경로로도 얻지 않는다. 필드가 있는 테마는 복제 · 수정 · 재로드 뒤에도 남고, 일반 편집으로 바꾸거나 지울 수 없으며, 마지막 `adaptive-v1` 테마의 삭제는 거절된다. 새 프로젝트의 기본 테마와 색 계산은 이번에 바뀌지 않았다 (이후 Phase).
+
+## [Code 보기 theme.css Tone 9종] - 2026-12-12
+
+### Fixed
+
+- Code 보기의 `theme.css` 가 Mist · Mauve · Olive · Taupe Tone 의 테마가 하나라도 있으면 그 파일의 어떤 편집 (이름 바꾸기 포함) 도 「어휘 밖」 으로 거절하던 문제를 고쳤다. 파서의 Tone 목록이 문서의 9종이 아니라 5종이었다 — 이제 문서 목록에서 파생한다 (ADR-344 설계 리뷰에서 발견).
+
 ## [Gantt 툴바 한 줄 유지] - 2026-12-12
 
 ### Fixed

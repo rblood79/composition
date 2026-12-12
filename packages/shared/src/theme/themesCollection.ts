@@ -11,12 +11,13 @@ import {
   isAppliedThemePalette,
   sameAppliedThemePalette,
 } from "./appliedThemePalette";
-import type {
-  ThemeDefinition,
-  ThemePreset,
-  ThemesCollection,
-  TokensSnapshot,
-  TokensSnapshotEntry,
+import {
+  THEME_COLOR_MODELS,
+  type ThemeDefinition,
+  type ThemePreset,
+  type ThemesCollection,
+  type TokensSnapshot,
+  type TokensSnapshotEntry,
 } from "../types/catalog-style.types";
 
 export const DEFAULT_THEME_ID = "theme-default";
@@ -59,6 +60,12 @@ export function isThemePreset(value: unknown): value is ThemePreset {
   if (
     value.suggestedPalette != null &&
     !isAppliedThemePalette(value.suggestedPalette)
+  )
+    return false;
+  // ADR-344 — 키가 있다면 알려진 세대의 글자만.
+  if (
+    Object.hasOwn(value, "colorModel") &&
+    !THEME_COLOR_MODELS.includes(value.colorModel as never)
   )
     return false;
   return PRESET_KEYS.every(
@@ -111,6 +118,7 @@ export function readLegacyThemeSnapshot(value: unknown): ThemePreset | null {
     neutral: value.neutral,
     radiusScale: value.radiusScale,
     ...(value.suggestedPalette && { suggestedPalette: value.suggestedPalette }),
+    ...(value.colorModel && { colorModel: value.colorModel }),
   };
 }
 

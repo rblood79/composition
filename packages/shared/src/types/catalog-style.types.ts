@@ -4,6 +4,12 @@ export type { AppliedThemePalette } from "../theme/appliedThemePalette";
 import type { ConditionalValue } from "../catalog/rule/conditionTree";
 import type { ComponentRulePaint } from "../catalog/rule/rulePaintTree";
 import type { BreakpointName, ResponsiveValue } from "./responsive.types";
+/**
+ * ADR-344 — 테마 색 생성 정책의 세대. 선택 필드이고 부재가 ADR-302 이다. 생성 · 복제 때만 정해지고
+ * 일반 patch 로 바꾸거나 지울 수 없다. 저장된 데이터를 변환하거나 로드할 때 채우지 않는다.
+ */
+export const THEME_COLOR_MODELS = ["adaptive-v1"] as const;
+export type ThemeColorModel = (typeof THEME_COLOR_MODELS)[number];
 export interface ThemeSnapshot {
   /** ADR-021 Tint 프리셋 ("blue" | "indigo" | "purple" | ...) */
   tint: string;
@@ -14,6 +20,8 @@ export interface ThemeSnapshot {
   /** Border radius 스케일 */
   radiusScale: string;
   suggestedPalette?: AppliedThemePalette | null;
+  /** ADR-344 — 부재 = ADR-302 (`ThemeColorModel`). */
+  colorModel?: ThemeColorModel;
   /** 향후 확장: per-element theme override, custom token map 등 */
   customTokens?: Record<string, string>;
 }

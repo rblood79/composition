@@ -1,0 +1,860 @@
+{
+  "virtual-default": {
+    "light": {
+      "accent": "#3b63fb",
+      "accent-hover": "#274dea",
+      "accent-pressed": "#274dea",
+      "accent-fill": "#3b63fb",
+      "accent-fill-hover": "#274dea",
+      "accent-content": "#3b63fb",
+      "on-accent": "#ffffff",
+      "selection-accent": "#3b63fb",
+      "accent-subtle": "#e5f0fe"
+    },
+    "dark": {
+      "accent": "#4069fd",
+      "accent-hover": "#345bf8",
+      "accent-pressed": "#345bf8",
+      "accent-fill": "#345bf8",
+      "accent-fill-hover": "#2549e5",
+      "accent-content": "#5681ff",
+      "on-accent": "#ffffff",
+      "selection-accent": "#5681ff",
+      "accent-subtle": "#0c2175"
+    },
+    "cssVarsSha": "93a72a2451651b2f3863e5cfe72ff81bbc743d14197c3acfad48b722a7234d29",
+    "warnings": []
+  },
+  "custom-#8C8CBB/neutral": {
+    "light": {
+      "accent": "#71719d",
+      "accent-hover": "#5c5c87",
+      "accent-pressed": "#5c5c87",
+      "accent-fill": "#71719d",
+      "accent-fill-hover": "#5c5c87",
+      "accent-content": "#5c5c87",
+      "on-accent": "#ffffff",
+      "selection-accent": "#71719d",
+      "accent-subtle": "#eeeef3"
+    },
+    "dark": {
+      "accent": "#6c6b98",
+      "accent-hover": "#595884",
+      "accent-pressed": "#595884",
+      "accent-fill": "#6c6b98",
+      "accent-fill-hover": "#595884",
+      "accent-content": "#8787ad",
+      "on-accent": "#ffffff",
+      "selection-accent": "#8787ad",
+      "accent-subtle": "#2c2b43"
+    },
+    "cssVarsSha": "e99d534f76ecbdf9c29782505a5a4b8d16dbdab500ca4bd5f77578e4593d5420",
+    "warnings": []
+  },
+  "custom-#8C8CBB/mist": {
+    "light": {
+      "accent": "#71719d",
+      "accent-hover": "#5c5c87",
+      "accent-pressed": "#5c5c87",
+      "accent-fill": "#71719d",
+      "accent-fill-hover": "#5c5c87",
+      "accent-content": "#5c5c87",
+      "on-accent": "#ffffff",
+      "selection-accent": "#71719d",
+      "accent-subtle": "#eeeef3"
+    },
+    "dark": {
+      "accent": "#6c6b98",
+      "accent-hover": "#595984",
+      "accent-pressed": "#595984",
+      "accent-fill": "#6c6b98",
+      "accent-fill-hover": "#595984",
+      "accent-content": "#8787ad",
+      "on-accent": "#ffffff",
+      "selection-accent": "#8787ad",
+      "accent-subtle": "#2c2b43"
+    },
+    "cssVarsSha": "dca05ee1af837b53cabb3ddf39c30d67a727b851fa0a1803d4c95b0201afed2b",
+    "warnings": []
+  },
+  "custom-#8C8CBB/mauve": {
+    "light": {
+      "accent": "#71719d",
+      "accent-hover": "#5c5c87",
+      "accent-pressed": "#5c5c87",
+      "accent-fill": "#71719d",
+      "accent-fill-hover": "#5c5c87",
+      "accent-content": "#5c5c87",
+      "on-accent": "#ffffff",
+      "selection-accent": "#71719d",
+      "accent-subtle": "#eeeef3"
+    },
+    "dark": {
+      "accent": "#73729d",
+      "accent-hover": "#686794",
+      "accent-pressed": "#686794",
+      "accent-fill": "#686794",
+      "accent-fill-hover": "#595883",
+      "accent-content": "#8787ad",
+      "on-accent": "#ffffff",
+      "selection-accent": "#8787ad",
+      "accent-subtle": "#2c2b43"
+    },
+    "cssVarsSha": "7c3f9ce056a3128ebde2931db8cae38ef04b6f40b56c03d00eeb72b52bccb6f8",
+    "warnings": []
+  },
+  "custom-#8C8CBB/stone": {
+    "light": {
+      "accent": "#71719d",
+      "accent-hover": "#5c5c87",
+      "accent-pressed": "#5c5c87",
+      "accent-fill": "#71719d",
+      "accent-fill-hover": "#5c5c87",
+      "accent-content": "#5c5c87",
+      "on-accent": "#ffffff",
+      "selection-accent": "#71719d",
+      "accent-subtle": "#eeeef3"
+    },
+    "dark": {
+      "accent": "#6c6b98",
+      "accent-hover": "#595984",
+      "accent-pressed": "#595984",
+      "accent-fill": "#6c6b98",
+      "accent-fill-hover": "#595984",
+      "accent-content": "#8787ad",
+      "on-accent": "#ffffff",
+      "selection-accent": "#8787ad",
+      "accent-subtle": "#2c2b43"
+    },
+    "cssVarsSha": "f6c1f5ae8662d85eee052d67c442e8467cdbb860f0de1c9f6de724f0c6016130",
+    "warnings": []
+  },
+  "custom-#F6BE00/neutral": {
+    "light": {
+      "accent": "#8f6e00",
+      "accent-hover": "#785c00",
+      "accent-pressed": "#785c00",
+      "accent-fill": "#8f6e00",
+      "accent-fill-hover": "#785c00",
+      "accent-content": "#785c00",
+      "on-accent": "#ffffff",
+      "selection-accent": "#8f6e00",
+      "accent-subtle": "#f3eee3"
+    },
+    "dark": {
+      "accent": "#886800",
+      "accent-hover": "#755800",
+      "accent-pressed": "#755800",
+      "accent-fill": "#886800",
+      "accent-fill-hover": "#755800",
+      "accent-content": "#ad8500",
+      "on-accent": "#ffffff",
+      "selection-accent": "#ad8500",
+      "accent-subtle": "#3b2c00"
+    },
+    "cssVarsSha": "a57a5656c75ae8e28e0c794b33bab3bec03128fa4bcfdd8c51fd14633039efe0",
+    "warnings": []
+  },
+  "custom-#F6BE00/mist": {
+    "light": {
+      "accent": "#8f6e00",
+      "accent-hover": "#785c00",
+      "accent-pressed": "#785c00",
+      "accent-fill": "#8f6e00",
+      "accent-fill-hover": "#785c00",
+      "accent-content": "#785c00",
+      "on-accent": "#ffffff",
+      "selection-accent": "#8f6e00",
+      "accent-subtle": "#f3eee3"
+    },
+    "dark": {
+      "accent": "#886700",
+      "accent-hover": "#755900",
+      "accent-pressed": "#755900",
+      "accent-fill": "#886700",
+      "accent-fill-hover": "#755900",
+      "accent-content": "#ad8500",
+      "on-accent": "#ffffff",
+      "selection-accent": "#ad8500",
+      "accent-subtle": "#3b2c00"
+    },
+    "cssVarsSha": "0da45648684269bff8d14cb34935ab8183399358097bee33a1c83953a05637dd",
+    "warnings": []
+  },
+  "custom-#F6BE00/mauve": {
+    "light": {
+      "accent": "#8f6e00",
+      "accent-hover": "#785c00",
+      "accent-pressed": "#785c00",
+      "accent-fill": "#8f6e00",
+      "accent-fill-hover": "#785c00",
+      "accent-content": "#785c00",
+      "on-accent": "#ffffff",
+      "selection-accent": "#8f6e00",
+      "accent-subtle": "#f3eee3"
+    },
+    "dark": {
+      "accent": "#957100",
+      "accent-hover": "#886700",
+      "accent-pressed": "#886700",
+      "accent-fill": "#886700",
+      "accent-fill-hover": "#745800",
+      "accent-content": "#ad8500",
+      "on-accent": "#ffffff",
+      "selection-accent": "#ad8500",
+      "accent-subtle": "#3b2c00"
+    },
+    "cssVarsSha": "9cde022fb34503670a3ff7e095681b8902a4bfbe7318c4ba8236cdc27dc46955",
+    "warnings": []
+  },
+  "custom-#F6BE00/stone": {
+    "light": {
+      "accent": "#8f6e00",
+      "accent-hover": "#785c00",
+      "accent-pressed": "#785c00",
+      "accent-fill": "#8f6e00",
+      "accent-fill-hover": "#785c00",
+      "accent-content": "#785c00",
+      "on-accent": "#ffffff",
+      "selection-accent": "#8f6e00",
+      "accent-subtle": "#f3eee3"
+    },
+    "dark": {
+      "accent": "#886700",
+      "accent-hover": "#755900",
+      "accent-pressed": "#755900",
+      "accent-fill": "#886700",
+      "accent-fill-hover": "#755900",
+      "accent-content": "#ad8500",
+      "on-accent": "#ffffff",
+      "selection-accent": "#ad8500",
+      "accent-subtle": "#3b2c00"
+    },
+    "cssVarsSha": "ee38358ecd31a82321761399697cceb77721f289d1669563d75ec1d0a395558e",
+    "warnings": []
+  },
+  "custom-#0072CE/neutral": {
+    "light": {
+      "accent": "#1073cc",
+      "accent-hover": "#0060b0",
+      "accent-pressed": "#0060b0",
+      "accent-fill": "#1073cc",
+      "accent-fill-hover": "#0060b0",
+      "accent-content": "#1073cc",
+      "on-accent": "#ffffff",
+      "selection-accent": "#1073cc",
+      "accent-subtle": "#e8f0f9"
+    },
+    "dark": {
+      "accent": "#1d78d0",
+      "accent-hover": "#006dc5",
+      "accent-pressed": "#006dc5",
+      "accent-fill": "#006dc5",
+      "accent-fill-hover": "#005dab",
+      "accent-content": "#488fdb",
+      "on-accent": "#ffffff",
+      "selection-accent": "#488fdb",
+      "accent-subtle": "#002e5a"
+    },
+    "cssVarsSha": "e9f0f39f8473e2055976b316f5c33d0d9c87c1d0dc787da24d92727e269d5ee8",
+    "warnings": []
+  },
+  "custom-#0072CE/mist": {
+    "light": {
+      "accent": "#1073cc",
+      "accent-hover": "#0060b0",
+      "accent-pressed": "#0060b0",
+      "accent-fill": "#1073cc",
+      "accent-fill-hover": "#0060b0",
+      "accent-content": "#1073cc",
+      "on-accent": "#ffffff",
+      "selection-accent": "#1073cc",
+      "accent-subtle": "#e8f0f9"
+    },
+    "dark": {
+      "accent": "#006dc6",
+      "accent-hover": "#005eab",
+      "accent-pressed": "#005eab",
+      "accent-fill": "#006dc6",
+      "accent-fill-hover": "#005eab",
+      "accent-content": "#488fdb",
+      "on-accent": "#ffffff",
+      "selection-accent": "#488fdb",
+      "accent-subtle": "#002e5a"
+    },
+    "cssVarsSha": "4d939d85d4ba525f6b7540048c4868a9dc768ebf60eb341822051a0a3fa98e59",
+    "warnings": []
+  },
+  "custom-#0072CE/mauve": {
+    "light": {
+      "accent": "#1073cc",
+      "accent-hover": "#0060b0",
+      "accent-pressed": "#0060b0",
+      "accent-fill": "#1073cc",
+      "accent-fill-hover": "#0060b0",
+      "accent-content": "#1073cc",
+      "on-accent": "#ffffff",
+      "selection-accent": "#1073cc",
+      "accent-subtle": "#e8f0f9"
+    },
+    "dark": {
+      "accent": "#1c78cf",
+      "accent-hover": "#006cc5",
+      "accent-pressed": "#006cc5",
+      "accent-fill": "#006cc5",
+      "accent-fill-hover": "#005da9",
+      "accent-content": "#488fdb",
+      "on-accent": "#ffffff",
+      "selection-accent": "#488fdb",
+      "accent-subtle": "#002e5a"
+    },
+    "cssVarsSha": "f1b7ab9d20ecf8d86d633c256be14e37e4d9ac4c856e297decac832b3dc04c70",
+    "warnings": []
+  },
+  "custom-#0072CE/stone": {
+    "light": {
+      "accent": "#1073cc",
+      "accent-hover": "#0060b0",
+      "accent-pressed": "#0060b0",
+      "accent-fill": "#1073cc",
+      "accent-fill-hover": "#0060b0",
+      "accent-content": "#1073cc",
+      "on-accent": "#ffffff",
+      "selection-accent": "#1073cc",
+      "accent-subtle": "#e8f0f9"
+    },
+    "dark": {
+      "accent": "#1d78d0",
+      "accent-hover": "#006dc6",
+      "accent-pressed": "#006dc6",
+      "accent-fill": "#006dc6",
+      "accent-fill-hover": "#005eab",
+      "accent-content": "#488fdb",
+      "on-accent": "#ffffff",
+      "selection-accent": "#488fdb",
+      "accent-subtle": "#002e5a"
+    },
+    "cssVarsSha": "7adee44768b744653408db1d76f097566db7c00a3aaa61b8bf2f720d35846f58",
+    "warnings": []
+  },
+  "custom-#808080/neutral": {
+    "light": {
+      "accent": "#727272",
+      "accent-hover": "#606060",
+      "accent-pressed": "#606060",
+      "accent-fill": "#727272",
+      "accent-fill-hover": "#606060",
+      "accent-content": "#727272",
+      "on-accent": "#ffffff",
+      "selection-accent": "#727272",
+      "accent-subtle": "#efefef"
+    },
+    "dark": {
+      "accent": "#6c6c6c",
+      "accent-hover": "#5d5d5c",
+      "accent-pressed": "#5d5d5c",
+      "accent-fill": "#6c6c6c",
+      "accent-fill-hover": "#5d5d5c",
+      "accent-content": "#8b8b8b",
+      "on-accent": "#ffffff",
+      "selection-accent": "#8b8b8b",
+      "accent-subtle": "#2e2e2e"
+    },
+    "cssVarsSha": "d9d1ec932b03a19ce031a01694b543620ee533f1daf4614c1454fe9d49899e99",
+    "warnings": []
+  },
+  "custom-#808080/mist": {
+    "light": {
+      "accent": "#727272",
+      "accent-hover": "#606060",
+      "accent-pressed": "#606060",
+      "accent-fill": "#727272",
+      "accent-fill-hover": "#606060",
+      "accent-content": "#727272",
+      "on-accent": "#ffffff",
+      "selection-accent": "#727272",
+      "accent-subtle": "#efefef"
+    },
+    "dark": {
+      "accent": "#6d6c6c",
+      "accent-hover": "#5d5d5c",
+      "accent-pressed": "#5d5d5c",
+      "accent-fill": "#6d6c6c",
+      "accent-fill-hover": "#5d5d5c",
+      "accent-content": "#8b8b8b",
+      "on-accent": "#ffffff",
+      "selection-accent": "#8b8b8b",
+      "accent-subtle": "#2e2e2e"
+    },
+    "cssVarsSha": "cb229b6bd80f91bc4c29c10798f81ce14d04079b1d4111a05053f3c97dbb010f",
+    "warnings": []
+  },
+  "custom-#808080/mauve": {
+    "light": {
+      "accent": "#727272",
+      "accent-hover": "#606060",
+      "accent-pressed": "#606060",
+      "accent-fill": "#727272",
+      "accent-fill-hover": "#606060",
+      "accent-content": "#727272",
+      "on-accent": "#ffffff",
+      "selection-accent": "#727272",
+      "accent-subtle": "#efefef"
+    },
+    "dark": {
+      "accent": "#767676",
+      "accent-hover": "#6c6b6b",
+      "accent-pressed": "#6c6b6b",
+      "accent-fill": "#6c6b6b",
+      "accent-fill-hover": "#5c5c5c",
+      "accent-content": "#8b8b8b",
+      "on-accent": "#ffffff",
+      "selection-accent": "#8b8b8b",
+      "accent-subtle": "#2e2e2e"
+    },
+    "cssVarsSha": "d82b61e1f91de6b31ad49f51c2607913e0a6dddda5e1ba9754f171cb6ea72604",
+    "warnings": []
+  },
+  "custom-#808080/stone": {
+    "light": {
+      "accent": "#727272",
+      "accent-hover": "#606060",
+      "accent-pressed": "#606060",
+      "accent-fill": "#727272",
+      "accent-fill-hover": "#606060",
+      "accent-content": "#727272",
+      "on-accent": "#ffffff",
+      "selection-accent": "#727272",
+      "accent-subtle": "#efefef"
+    },
+    "dark": {
+      "accent": "#6d6c6c",
+      "accent-hover": "#5d5c5c",
+      "accent-pressed": "#5d5c5c",
+      "accent-fill": "#6d6c6c",
+      "accent-fill-hover": "#5d5c5c",
+      "accent-content": "#8b8b8b",
+      "on-accent": "#ffffff",
+      "selection-accent": "#8b8b8b",
+      "accent-subtle": "#2e2e2e"
+    },
+    "cssVarsSha": "2e8d2ace532ba289ee6eed490b4f673bc9aaa9d48b712db7dfec843a6df34714",
+    "warnings": []
+  },
+  "custom-#000000/neutral": {
+    "light": {
+      "accent": "#717171",
+      "accent-hover": "#5f5f5f",
+      "accent-pressed": "#5f5f5f",
+      "accent-fill": "#717171",
+      "accent-fill-hover": "#5f5f5f",
+      "accent-content": "#717171",
+      "on-accent": "#ffffff",
+      "selection-accent": "#717171",
+      "accent-subtle": "#efefef"
+    },
+    "dark": {
+      "accent": "#6c6c6c",
+      "accent-hover": "#5d5d5d",
+      "accent-pressed": "#5d5d5d",
+      "accent-fill": "#6c6c6c",
+      "accent-fill-hover": "#5d5d5d",
+      "accent-content": "#8b8b8b",
+      "on-accent": "#ffffff",
+      "selection-accent": "#8b8b8b",
+      "accent-subtle": "#2e2e2e"
+    },
+    "cssVarsSha": "7a405033147e5b38855e0cd3b63dd01a7da015c795c47484741697ed91695156",
+    "warnings": []
+  },
+  "custom-#000000/mist": {
+    "light": {
+      "accent": "#717171",
+      "accent-hover": "#5f5f5f",
+      "accent-pressed": "#5f5f5f",
+      "accent-fill": "#717171",
+      "accent-fill-hover": "#5f5f5f",
+      "accent-content": "#717171",
+      "on-accent": "#ffffff",
+      "selection-accent": "#717171",
+      "accent-subtle": "#efefef"
+    },
+    "dark": {
+      "accent": "#6c6c6c",
+      "accent-hover": "#5d5d5d",
+      "accent-pressed": "#5d5d5d",
+      "accent-fill": "#6c6c6c",
+      "accent-fill-hover": "#5d5d5d",
+      "accent-content": "#8b8b8b",
+      "on-accent": "#ffffff",
+      "selection-accent": "#8b8b8b",
+      "accent-subtle": "#2e2e2e"
+    },
+    "cssVarsSha": "bd1385ddffa55aa1a2ad21967056289883d9d4e773f0afba8be45ad1b3b48c1f",
+    "warnings": []
+  },
+  "custom-#000000/mauve": {
+    "light": {
+      "accent": "#717171",
+      "accent-hover": "#5f5f5f",
+      "accent-pressed": "#5f5f5f",
+      "accent-fill": "#717171",
+      "accent-fill-hover": "#5f5f5f",
+      "accent-content": "#717171",
+      "on-accent": "#ffffff",
+      "selection-accent": "#717171",
+      "accent-subtle": "#efefef"
+    },
+    "dark": {
+      "accent": "#6b6b6b",
+      "accent-hover": "#5d5d5d",
+      "accent-pressed": "#5d5d5d",
+      "accent-fill": "#6b6b6b",
+      "accent-fill-hover": "#5d5d5d",
+      "accent-content": "#8b8b8b",
+      "on-accent": "#ffffff",
+      "selection-accent": "#8b8b8b",
+      "accent-subtle": "#2e2e2e"
+    },
+    "cssVarsSha": "accc1d47b810733784c1563c3ee5faae002221d8d16eeb2a9a3fc7ba9a5f9647",
+    "warnings": []
+  },
+  "custom-#000000/stone": {
+    "light": {
+      "accent": "#717171",
+      "accent-hover": "#5f5f5f",
+      "accent-pressed": "#5f5f5f",
+      "accent-fill": "#717171",
+      "accent-fill-hover": "#5f5f5f",
+      "accent-content": "#717171",
+      "on-accent": "#ffffff",
+      "selection-accent": "#717171",
+      "accent-subtle": "#efefef"
+    },
+    "dark": {
+      "accent": "#6c6c6c",
+      "accent-hover": "#5c5c5c",
+      "accent-pressed": "#5c5c5c",
+      "accent-fill": "#6c6c6c",
+      "accent-fill-hover": "#5c5c5c",
+      "accent-content": "#8b8b8b",
+      "on-accent": "#ffffff",
+      "selection-accent": "#8b8b8b",
+      "accent-subtle": "#2e2e2e"
+    },
+    "cssVarsSha": "ab4c127cddcf8855cc7705970eb11fbf73f85b7d27cf06e03657db5dccfeace5",
+    "warnings": []
+  },
+  "custom-#FFFFFF/neutral": {
+    "light": {
+      "accent": "#727271",
+      "accent-hover": "#60605f",
+      "accent-pressed": "#60605f",
+      "accent-fill": "#727271",
+      "accent-fill-hover": "#60605f",
+      "accent-content": "#727271",
+      "on-accent": "#ffffff",
+      "selection-accent": "#727271",
+      "accent-subtle": "#efefef"
+    },
+    "dark": {
+      "accent": "#6c6c6b",
+      "accent-hover": "#5d5d5c",
+      "accent-pressed": "#5d5d5c",
+      "accent-fill": "#6c6c6b",
+      "accent-fill-hover": "#5d5d5c",
+      "accent-content": "#8b8b8b",
+      "on-accent": "#ffffff",
+      "selection-accent": "#8b8b8b",
+      "accent-subtle": "#2e2e2e"
+    },
+    "cssVarsSha": "c3f7bc59f5f5e6439d8b570126bfd3c32660bbf27679293905375588621f3cbf",
+    "warnings": []
+  },
+  "custom-#FFFFFF/mist": {
+    "light": {
+      "accent": "#727271",
+      "accent-hover": "#60605f",
+      "accent-pressed": "#60605f",
+      "accent-fill": "#727271",
+      "accent-fill-hover": "#60605f",
+      "accent-content": "#727271",
+      "on-accent": "#ffffff",
+      "selection-accent": "#727271",
+      "accent-subtle": "#efefef"
+    },
+    "dark": {
+      "accent": "#6d6c6c",
+      "accent-hover": "#5d5d5c",
+      "accent-pressed": "#5d5d5c",
+      "accent-fill": "#6d6c6c",
+      "accent-fill-hover": "#5d5d5c",
+      "accent-content": "#8b8b8b",
+      "on-accent": "#ffffff",
+      "selection-accent": "#8b8b8b",
+      "accent-subtle": "#2e2e2e"
+    },
+    "cssVarsSha": "c5a71f624782c33d9fc43c32f9883ecdcea347d52f0beaa58a7c96916f52bdc8",
+    "warnings": []
+  },
+  "custom-#FFFFFF/mauve": {
+    "light": {
+      "accent": "#727271",
+      "accent-hover": "#60605f",
+      "accent-pressed": "#60605f",
+      "accent-fill": "#727271",
+      "accent-fill-hover": "#60605f",
+      "accent-content": "#727271",
+      "on-accent": "#ffffff",
+      "selection-accent": "#727271",
+      "accent-subtle": "#efefef"
+    },
+    "dark": {
+      "accent": "#767676",
+      "accent-hover": "#6c6b6b",
+      "accent-pressed": "#6c6b6b",
+      "accent-fill": "#6c6b6b",
+      "accent-fill-hover": "#5c5c5c",
+      "accent-content": "#8b8b8b",
+      "on-accent": "#ffffff",
+      "selection-accent": "#8b8b8b",
+      "accent-subtle": "#2e2e2e"
+    },
+    "cssVarsSha": "27508e28c3154f9c8dab9d15c0d140546625b1aebcd17408524816124b72c794",
+    "warnings": []
+  },
+  "custom-#FFFFFF/stone": {
+    "light": {
+      "accent": "#727271",
+      "accent-hover": "#60605f",
+      "accent-pressed": "#60605f",
+      "accent-fill": "#727271",
+      "accent-fill-hover": "#60605f",
+      "accent-content": "#727271",
+      "on-accent": "#ffffff",
+      "selection-accent": "#727271",
+      "accent-subtle": "#efefef"
+    },
+    "dark": {
+      "accent": "#6c6c6c",
+      "accent-hover": "#5d5c5c",
+      "accent-pressed": "#5d5c5c",
+      "accent-fill": "#6c6c6c",
+      "accent-fill-hover": "#5d5c5c",
+      "accent-content": "#8b8b8b",
+      "on-accent": "#ffffff",
+      "selection-accent": "#8b8b8b",
+      "accent-subtle": "#2e2e2e"
+    },
+    "cssVarsSha": "93ccbdaab9f2211906d4dd4a6d17766dc473cba8c3ca2c328860e997a66b2b75",
+    "warnings": []
+  },
+  "root-accent/neutral": {
+    "light": {
+      "accent": "#b75700",
+      "accent-hover": "#9d4a00",
+      "accent-pressed": "#9d4a00",
+      "accent-fill": "#b75700",
+      "accent-fill-hover": "#9d4a00",
+      "accent-content": "#b75700",
+      "on-accent": "#ffffff",
+      "selection-accent": "#b75700",
+      "accent-subtle": "#f8ece6"
+    },
+    "dark": {
+      "accent": "#af5300",
+      "accent-hover": "#984700",
+      "accent-pressed": "#984700",
+      "accent-fill": "#af5300",
+      "accent-fill-hover": "#984700",
+      "accent-content": "#d28556",
+      "on-accent": "#ffffff",
+      "selection-accent": "#ca7135",
+      "accent-subtle": "#4c2000"
+    },
+    "cssVarsSha": "f83278823ba793b2eb53caaf42a807bc27d6abd7df3e538c862976ac947b17d1",
+    "warnings": []
+  },
+  "root-accent-overridden/neutral": {
+    "light": {
+      "accent": "#008351",
+      "accent-hover": "#006e44",
+      "accent-pressed": "#006e44",
+      "accent-fill": "#008351",
+      "accent-fill-hover": "#006e44",
+      "accent-content": "#008351",
+      "on-accent": "#ffffff",
+      "selection-accent": "#008351",
+      "accent-subtle": "#e8f2ec"
+    },
+    "dark": {
+      "accent": "#008855",
+      "accent-hover": "#007d4d",
+      "accent-pressed": "#007d4d",
+      "accent-fill": "#007d4d",
+      "accent-fill-hover": "#006a41",
+      "accent-content": "#3e996b",
+      "on-accent": "#ffffff",
+      "selection-accent": "#3e996b",
+      "accent-subtle": "#00321c"
+    },
+    "cssVarsSha": "4500ce3ceaf6372bc79003ef0aa2c03d2e2c1a4d413f00c86ef12b3fbd722c8e",
+    "warnings": []
+  },
+  "explicit-on-accent/neutral": {
+    "light": {
+      "accent": "#008351",
+      "accent-hover": "#006e44",
+      "accent-pressed": "#006e44",
+      "accent-fill": "#008351",
+      "accent-fill-hover": "#006e44",
+      "accent-content": "#008351",
+      "on-accent": "#ffffff",
+      "selection-accent": "#008351",
+      "accent-subtle": "#e8f2ec"
+    },
+    "dark": {
+      "accent": "#008855",
+      "accent-hover": "#007d4d",
+      "accent-pressed": "#007d4d",
+      "accent-fill": "#007d4d",
+      "accent-fill-hover": "#006a41",
+      "accent-content": "#3e996b",
+      "on-accent": "#ffffff",
+      "selection-accent": "#3e996b",
+      "accent-subtle": "#00321c"
+    },
+    "cssVarsSha": "4500ce3ceaf6372bc79003ef0aa2c03d2e2c1a4d413f00c86ef12b3fbd722c8e",
+    "warnings": []
+  },
+  "explicit-base/mist": {
+    "light": {
+      "accent": "#3b63fb",
+      "accent-hover": "#274dea",
+      "accent-pressed": "#274dea",
+      "accent-fill": "#3b63fb",
+      "accent-fill-hover": "#274dea",
+      "accent-content": "#3b63fb",
+      "on-accent": "#ffffff",
+      "selection-accent": "#3b63fb",
+      "accent-subtle": "#e5f0fe"
+    },
+    "dark": {
+      "accent": "#4069fd",
+      "accent-hover": "#345bf8",
+      "accent-pressed": "#345bf8",
+      "accent-fill": "#345bf8",
+      "accent-fill-hover": "#2549e5",
+      "accent-content": "#5681ff",
+      "on-accent": "#ffffff",
+      "selection-accent": "#5681ff",
+      "accent-subtle": "#0c2175"
+    },
+    "cssVarsSha": "e3125d62d152957a2d924177084a59b0062dcffd7b3cf9149af50ca5a70098c4",
+    "warnings": []
+  },
+  "palette-Neighboring/neutral": {
+    "light": {
+      "accent": "#3b63fb",
+      "accent-hover": "#274dea",
+      "accent-pressed": "#274dea",
+      "accent-fill": "#3b63fb",
+      "accent-fill-hover": "#274dea",
+      "accent-content": "#3b63fb",
+      "on-accent": "#ffffff",
+      "selection-accent": "#008653",
+      "accent-subtle": "#fcf5ff"
+    },
+    "dark": {
+      "accent": "#4069fd",
+      "accent-hover": "#345bf8",
+      "accent-pressed": "#345bf8",
+      "accent-fill": "#345bf8",
+      "accent-fill-hover": "#2549e5",
+      "accent-content": "#5681ff",
+      "on-accent": "#ffffff",
+      "selection-accent": "#008653",
+      "accent-subtle": "#331541"
+    },
+    "cssVarsSha": "79f361ba8e6345e77f35d872874a3d26217ac948e6181300b29576e8e65d43b8",
+    "warnings": []
+  },
+  "palette-Counterpoint/neutral": {
+    "light": {
+      "accent": "#3b63fb",
+      "accent-hover": "#274dea",
+      "accent-pressed": "#274dea",
+      "accent-fill": "#3b63fb",
+      "accent-fill-hover": "#274dea",
+      "accent-content": "#3b63fb",
+      "on-accent": "#ffffff",
+      "selection-accent": "#008653",
+      "accent-subtle": "#fcf5ff"
+    },
+    "dark": {
+      "accent": "#4069fd",
+      "accent-hover": "#345bf8",
+      "accent-pressed": "#345bf8",
+      "accent-fill": "#345bf8",
+      "accent-fill-hover": "#2549e5",
+      "accent-content": "#5681ff",
+      "on-accent": "#ffffff",
+      "selection-accent": "#008653",
+      "accent-subtle": "#331541"
+    },
+    "cssVarsSha": "79f361ba8e6345e77f35d872874a3d26217ac948e6181300b29576e8e65d43b8",
+    "warnings": []
+  },
+  "palette-Split Signal/neutral": {
+    "light": {
+      "accent": "#3b63fb",
+      "accent-hover": "#274dea",
+      "accent-pressed": "#274dea",
+      "accent-fill": "#3b63fb",
+      "accent-fill-hover": "#274dea",
+      "accent-content": "#3b63fb",
+      "on-accent": "#ffffff",
+      "selection-accent": "#008653",
+      "accent-subtle": "#fcf5ff"
+    },
+    "dark": {
+      "accent": "#4069fd",
+      "accent-hover": "#345bf8",
+      "accent-pressed": "#345bf8",
+      "accent-fill": "#345bf8",
+      "accent-fill-hover": "#2549e5",
+      "accent-content": "#5681ff",
+      "on-accent": "#ffffff",
+      "selection-accent": "#008653",
+      "accent-subtle": "#331541"
+    },
+    "cssVarsSha": "79f361ba8e6345e77f35d872874a3d26217ac948e6181300b29576e8e65d43b8",
+    "warnings": []
+  },
+  "palette-One Material/neutral": {
+    "light": {
+      "accent": "#3b63fb",
+      "accent-hover": "#274dea",
+      "accent-pressed": "#274dea",
+      "accent-fill": "#3b63fb",
+      "accent-fill-hover": "#274dea",
+      "accent-content": "#3b63fb",
+      "on-accent": "#ffffff",
+      "selection-accent": "#008653",
+      "accent-subtle": "#fcf5ff"
+    },
+    "dark": {
+      "accent": "#4069fd",
+      "accent-hover": "#345bf8",
+      "accent-pressed": "#345bf8",
+      "accent-fill": "#345bf8",
+      "accent-fill-hover": "#2549e5",
+      "accent-content": "#5681ff",
+      "on-accent": "#ffffff",
+      "selection-accent": "#008653",
+      "accent-subtle": "#331541"
+    },
+    "cssVarsSha": "79f361ba8e6345e77f35d872874a3d26217ac948e6181300b29576e8e65d43b8",
+    "warnings": []
+  }
+}

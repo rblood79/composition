@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed — 2026-12-12
+Accepted — 2026-12-12 (사용자 `/execute-adr 344` 착수 요청 · 설계 리뷰 [round 1 ~ 4](reviews/344.md) 종결 — pending 0 · HIGH 2 전부 fixed). Phase 0 · 1 부터 실행한다. 사용자 결정 1 ~ 3 은 Phase 2 (생성) 직전에 확인한다.
 
 - 사용자 요청: /create-adr (2026-12-12) — 「ADR설계 시작해」
 - 방향을 정한 사용자 원문 — 「Pantone 컬러 중 Composition의 디자인 방향에 어울리는 10색 찾아줘」, 「기준 색과 light, dark 왜 별도의 값을 가지고 있지?」, 「선택된 tone 값이 명도 체계 에 반영 되어야 하는것 아닌가?」
@@ -12,6 +12,8 @@ Proposed — 2026-12-12
 > 설계 리뷰 round 1 (2026-12-12, [reviews/344.md](reviews/344.md)) 반영 — Code 보기 `theme.css` 의 테마 쓰기 경로를 Decision 1 · R1 · G1 에 넣었다 (HIGH). 사용자 결정 2 에 프리셋 · 모드별 글자색 결과 표를 붙였다 (MEDIUM). `accent` 의 hover · pressed 면과 새 기본 조합의 생성 seed 를 breakdown 에 넣었다 (LOW 2). 사용자 결정 3건은 그대로 열려 있다.
 >
 > Codex 판독 round 3 (2026-12-12) 반영 — 네 건을 코드로 확인했다. 달력 선택 칸을 S2 와 같은 단의 기존 역할로 바꾼다 (HIGH — 사용자 결정 2026-12-12 「S2와 같게 맞춤」: 두 모델이 같이 쓰는 rule 이라 기존 프로젝트의 달력 선택 칸 색도 바뀐다, Decision 4). Code 보기의 Tone 목록을 문서의 9종으로 (MEDIUM, G1). 새 모델의 패널 색 입력은 자동값과 같아도 저장한다 (MEDIUM, Decision 6). 기본 조합 seed 에 두 축 사다리를 넣는다 (MEDIUM, breakdown §3).
+
+> **Phase 0 · 1 완료 (2026-12-12)** — 기준선 90조합 고정 · `colorModel` 저장 경계 (검증 · 복제 · 수정 · 투영 · 삭제 거절 · Code 보기). 새 프로젝트의 생성 기본값은 아직 바뀌지 않는다 (Phase 4). 남은 Phase 2 ~ 5 는 사용자 결정 1 ~ 3 확인 뒤 이어간다. 근거 · 실행 기록은 [breakdown §6](design/344-theme-accent-tone-contrast-breakdown.md#6-실행-기록).
 
 ## Context
 
@@ -65,7 +67,7 @@ Proposed — 2026-12-12
 
 ### 사용자 결정 3건
 
-저장 경계와 마이그레이션 제외는 확정됐다. 아래 세 항목은 구현 시 해당 단계 전에 확인한다.
+저장 경계와 마이그레이션 제외는 확정됐다. 아래 세 항목은 2026-12-12 `/execute-adr 344` 중 Phase 2 착수 전에 사용자가 **모두 권장안으로 확정**했다 (AskUserQuestion — 결정 1 「제안안 확정」, 결정 2 「흑백 자동 선택」, 결정 3 「채움 명도 보정 + hover 는 글자 대비만」). 결정 3 의 hover 는 글자 대비 4.5 와 휴지와의 OKLab 거리만 요구하고 바깥 대비 3 은 요구하지 않는다 — breakdown 역할 표의 「hover 면도 같다」 와 「hover 면도 바깥 대비 3」 은 이 결정으로 **hover 면은 바깥 대비 제외**로 고친다 (Phase 2 구현 전 breakdown 반영).
 
 1. **색상과 초기 조합** — 제안한 화면용 10색과 Blue 285 C 계열 · Neutral을 새 기본으로 권장한다. 기존 테마의 Blue는 Spectrum 값을 유지한다. 제품 UI에는 색상 이름과 HEX를 표시한다.
 2. **전경색 예외** — 새 채움 전용 전경에 흰색·검정 자동 선택을 허용하는 안을 권장한다. 이 안에서는 노란 계열만이 아니라 Light 의 Green · Turquoise · Cyan, Dark 의 Orange · Yellow · Green · Turquoise · Cyan 버튼이 원색 + 검정 글자가 된다. 흰색 고정이면 같은 조합의 채움을 흰 글자가 읽히는 명도까지 어둡게 한다 (원색 유지 후보 144/180 → 72/180). 프리셋 · 모드별 결과는 [breakdown 의 표](design/344-theme-accent-tone-contrast-breakdown.md#전경색-선택의-결과-사용자-결정-2)를 보고 정한다.
