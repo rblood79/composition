@@ -16,7 +16,7 @@
 import { contrastRatio } from "./accentContrast";
 import { hexToOklch, oklchToHexInGamut } from "./oklchToHex";
 
-export type AccentMode = "light" | "dark";
+type AccentMode = "light" | "dark";
 
 const WHITE = "#ffffff";
 const BLACK = "#000000";
@@ -40,7 +40,7 @@ export interface AccentFillInput {
   lockedHover?: string;
 }
 
-export interface AccentFillResult {
+interface AccentFillResult {
   fill: string;
   hover: string;
   foreground: string;
@@ -48,7 +48,7 @@ export interface AccentFillResult {
   adjusted: boolean;
 }
 
-export type AccentFillOutcome =
+type AccentFillOutcome =
   { ok: true; value: AccentFillResult } | { ok: false; reason: string };
 
 interface Lab {
@@ -126,6 +126,13 @@ function round(value: number): number {
   return Math.round(value * 1e6) / 1e6;
 }
 
+/** 채움 위 전경 — 흰색이 같거나 더 읽히면 흰색, 아니면 검정. */
+export function pickOnFill(fill: string): string {
+  return contrastRatio(fill, WHITE) >= contrastRatio(fill, BLACK)
+    ? WHITE
+    : BLACK;
+}
+
 /** 채움 · hover · 전경을 정한다. 해가 없으면 사유 (호출자가 기존 보정값으로 되돌리고 알린다). */
 export function solveAccentFill(input: AccentFillInput): AccentFillOutcome {
   const origin = input.origin.toLowerCase();
@@ -149,13 +156,12 @@ export function solveAccentFill(input: AccentFillInput): AccentFillOutcome {
   else {
     const pool = candidates(origin, restPass);
     if (restPass(origin)) pool.push(origin);
+    // 원색은 자기와의 거리가 0 이라 정렬만으로 맨 앞이다.
     rests = [...new Set(pool)].sort(
       (a, b) =>
         distance(a, origin) - distance(b, origin) ||
         (a < b ? -1 : a > b ? 1 : 0),
     );
-    if (restPass(origin))
-      rests.unshift(...rests.splice(rests.indexOf(origin), 1));
   }
 
   // hover 후보의 hue · chroma — 채움을 잠갔으면 그 색에서 (원색 hue 로 만든 hover 가 옆에 놓이지 않게)

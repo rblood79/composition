@@ -9,6 +9,7 @@ import { memo, useCallback } from "react";
 import { SwatchBook, Sun, Moon } from "lucide-react";
 import { Button } from "react-aria-components/Button";
 import { DialogTrigger } from "react-aria-components/Dialog";
+import { isAdaptiveColorModel } from "@composition/shared";
 import { Popover } from "@composition/shared/components/Popover";
 import { ToggleButton as RAToggleButton } from "react-aria-components/ToggleButton";
 import { parseColor } from "react-aria-components/ColorPicker";
@@ -323,7 +324,7 @@ function ThemesContent() {
   );
   const customAccent = host.useEffectiveAccentHex();
   // ADR-344 — `adaptive-v1` 테마의 견본 · 추천은 승인된 원색에서 시작한다 (기존 모델은 L 0.55 미리보기 그대로).
-  const adaptive = preset.colorModel === "adaptive-v1";
+  const adaptive = isAdaptiveColorModel(preset);
   const resolved = host.useActiveThemeResolved();
   const tintHex = useCallback(
     (tint: TintPreset) =>

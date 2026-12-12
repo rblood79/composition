@@ -1,5 +1,5 @@
 import { isAppliedThemePalette } from "../../theme/appliedThemePalette";
-import { THEME_COLOR_MODELS } from "../../types/catalog-style.types";
+import { isThemeColorModel } from "../../types/catalog-style.types";
 import { catalogPropValueFits, scalarFitsType } from "./valueType";
 import {
   catalogFilterDoConditionFits,
@@ -2275,7 +2275,7 @@ export function validateCatalogEntry(value: unknown): CatalogEntry {
       // ADR-344 — 키가 있다면 알려진 세대의 글자만 (null · 오타 · 미지원 값을 기존 모델로 보지 않는다).
       if (
         Object.hasOwn(preset, "colorModel") &&
-        !THEME_COLOR_MODELS.includes(preset.colorModel as never)
+        !isThemeColorModel(preset.colorModel)
       )
         invalid("INVALID_THEME_PRESET", "entry.preset.colorModel");
       if (

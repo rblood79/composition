@@ -10,6 +10,13 @@ import type { BreakpointName, ResponsiveValue } from "./responsive.types";
  */
 export const THEME_COLOR_MODELS = ["adaptive-v1"] as const;
 export type ThemeColorModel = (typeof THEME_COLOR_MODELS)[number];
+/** 알려진 세대의 글자인가 (저장 경계의 검증 — null · 오타 · 미지원 값을 기존 모델로 보지 않는다). */
+export const isThemeColorModel = (value: unknown): value is ThemeColorModel =>
+  THEME_COLOR_MODELS.includes(value as ThemeColorModel);
+/** 이 프리셋이 `adaptive-v1` (ADR-344) 인가. 부재 = ADR-302. */
+export const isAdaptiveColorModel = (preset: {
+  readonly colorModel?: string;
+}): boolean => preset.colorModel === "adaptive-v1";
 export interface ThemeSnapshot {
   /** ADR-021 Tint 프리셋 ("blue" | "indigo" | "purple" | ...) */
   tint: string;

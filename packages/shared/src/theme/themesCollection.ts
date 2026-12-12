@@ -12,7 +12,7 @@ import {
   sameAppliedThemePalette,
 } from "./appliedThemePalette";
 import {
-  THEME_COLOR_MODELS,
+  isThemeColorModel,
   type ThemeDefinition,
   type ThemePreset,
   type ThemesCollection,
@@ -65,7 +65,7 @@ export function isThemePreset(value: unknown): value is ThemePreset {
   // ADR-344 — 키가 있다면 알려진 세대의 글자만.
   if (
     Object.hasOwn(value, "colorModel") &&
-    !THEME_COLOR_MODELS.includes(value.colorModel as never)
+    !isThemeColorModel(value.colorModel)
   )
     return false;
   return PRESET_KEYS.every(

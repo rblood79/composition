@@ -32,7 +32,7 @@ import {
 import { contrastRatio, relativeLuminance } from "./accentContrast";
 import { hexToOklch, oklchToHexInGamut } from "./oklchToHex";
 import { applyPaletteRoles } from "./paletteRoles";
-import { solveAccentFill } from "./adaptiveAccent";
+import { pickOnFill, solveAccentFill } from "./adaptiveAccent";
 
 export type LadderMode = "light" | "dark";
 export type Ladder = Readonly<Record<number, string>>;
@@ -485,11 +485,7 @@ export function buildThemeColors(
         for (const role of ADAPTIVE_FILL_ROLES)
           if (repaired[role]) roles[role] = repaired[role]!;
         const fill = adaptive.lockedFill ?? roles["accent-fill"]!;
-        onAccentFill[mode] =
-          adaptive.foreground ??
-          (contrastRatio(fill, "#ffffff") >= contrastRatio(fill, "#000000")
-            ? "#ffffff"
-            : "#000000");
+        onAccentFill[mode] = adaptive.foreground ?? pickOnFill(fill);
       }
     }
     // ADR-344 — 채움 위 전경은 역할 값이다 (`--fg-on-accent-fill`). 기존 모델은 alias 표의 상수 (흰색) 그대로.

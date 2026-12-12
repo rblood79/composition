@@ -20,7 +20,7 @@ export const ADAPTIVE_ACCENT_V1 = {
   pink: "#DA1884",
 } as const satisfies Readonly<Record<string, string>>;
 
-export type AdaptiveAccentTint = keyof typeof ADAPTIVE_ACCENT_V1;
+type AdaptiveAccentTint = keyof typeof ADAPTIVE_ACCENT_V1;
 
 /** 새 모델에서 tint 가 기본 (`blue`) 이거나 알 수 없을 때의 원색 — 알 수 없는 tint 는 Blue. */
 export function adaptiveAccentHex(tint: string | undefined): string {

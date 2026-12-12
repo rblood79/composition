@@ -6,6 +6,7 @@
  * — 테마 상태의 key 가 로드 여부를 담아 (`catalogThemeState`), 로드되면 구독자 (Builder workspace · Preview ·
  * Publish 세션) 가 테마를 다시 적용한다.
  */
+import { isAdaptiveColorModel } from "../../types/catalog-style.types";
 import type * as LadderModule from "./ladderGenerate";
 
 export type ThemeLadderModule = typeof LadderModule;
@@ -66,7 +67,8 @@ export function themeAccentHex(
 export function themeHasColorTokens(
   tokens: Readonly<Record<string, unknown>>,
 ): boolean {
-  return Object.keys(tokens).some((key) => key.startsWith("color."));
+  for (const key in tokens) if (key.startsWith("color.")) return true;
+  return false;
 }
 
 /**
@@ -92,5 +94,5 @@ export function themeNeedsLadders(
     accentHex !== undefined ||
     (preset.neutral || "neutral") !== "neutral" ||
     preset.suggestedPalette != null;
-  return preset.colorModel === "adaptive-v1" ? base || hasColorTokens : base;
+  return isAdaptiveColorModel(preset) ? base || hasColorTokens : base;
 }

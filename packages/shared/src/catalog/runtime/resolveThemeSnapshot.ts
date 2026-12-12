@@ -27,9 +27,10 @@
  *   - 그 밖의 `color.<key>` 는 값 그대로 양 모드 맵에 (사용자 결정 5 — override 한 값). 그 `<x>-hover` ·
  *     `<x>-pressed` 는 사다리 값 그대로다 (혼합 파생 없음 — Decision 2).
  */
-import type {
-  ThemeDefinition,
-  TokensSnapshot,
+import {
+  isAdaptiveColorModel,
+  type ThemeDefinition,
+  type TokensSnapshot,
 } from "../../types/catalog-style.types";
 import { BASE_TYPOGRAPHY_TOKEN_KEYS } from "../../theme/themesCollection";
 import {
@@ -247,7 +248,7 @@ export function resolveThemeSnapshot(
 
   // ── seed ──
   const accentHex = themeAccentHex(delta);
-  const adaptive = preset.colorModel === "adaptive-v1";
+  const adaptive = isAdaptiveColorModel(preset);
   const neutral = (preset.neutral || "neutral") as NeutralPreset;
   const needsLadders = themeNeedsLadders(
     preset,
@@ -257,6 +258,10 @@ export function resolveThemeSnapshot(
   // ADR-302 — 비기본 축은 생성 사다리 (lazy). 로드 전이면 seed 로 두고 알린다 (세션이 로드 뒤 다시 적용).
   const ladders = needsLadders ? themeLadderModule() : undefined;
   if (needsLadders && !ladders) warnings.push(THEME_LADDERS_PENDING);
+  const tone =
+    ladders && neutral !== "neutral"
+      ? ladders.TONE_PRESET_HUES[neutral]
+      : undefined;
   let generated:
     ReturnType<NonNullable<typeof ladders>["buildThemeColors"]> | undefined;
   if (adaptive) {
@@ -270,8 +275,7 @@ export function resolveThemeSnapshot(
       const explicit = explicitAdaptiveInputs(delta, warnings);
       generated = ladders.buildThemeColors({
         accent: { c, h },
-        tone:
-          neutral === "neutral" ? undefined : ladders.TONE_PRESET_HUES[neutral],
+        tone,
         palette: preset.suggestedPalette?.colors,
         adaptive: { origin, ...explicit },
       });
@@ -282,8 +286,7 @@ export function resolveThemeSnapshot(
     const { c, h, isDefault } = tintOf(preset, accentHex, warnings);
     generated = ladders?.buildThemeColors({
       accent: isDefault ? undefined : { c, h },
-      tone:
-        neutral === "neutral" ? undefined : ladders.TONE_PRESET_HUES[neutral],
+      tone,
       palette: preset.suggestedPalette?.colors,
     });
   }

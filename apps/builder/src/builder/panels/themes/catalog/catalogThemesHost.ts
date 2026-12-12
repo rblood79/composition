@@ -1,5 +1,6 @@
 import {
   BASE_TYPOGRAPHY_TOKEN_KEYS,
+  isAdaptiveColorModel,
   type ThemePreset as StoreThemePreset,
   type ThemesCollection,
   type TokensSnapshotEntry,
@@ -186,8 +187,10 @@ export function createCatalogThemesHost(
         onThemeLaddersLoaded,
         themeLadderModule,
       );
-      const adaptive =
-        themes.items[themes.active]?.preset.colorModel === "adaptive-v1";
+      const activePreset = themes.items[themes.active]?.preset;
+      const adaptive = activePreset
+        ? isAdaptiveColorModel(activePreset)
+        : false;
       // 테마가 읽는 값 (활성 테마 · preset · 토큰 · 루트 토큰) 의 key 가 같으면 다시 해석하지 않는다 —
       //   무관한 편집 step 마다 `themes` 객체가 새로 만들어져도 해석 비용은 들지 않는다.
       const state = adaptive ? catalogThemeState(graph()) : null;
@@ -326,7 +329,7 @@ export function createCatalogThemesHost(
       //   끝나지 않도록 그 프리셋의 원색을 이 테마의 Custom 으로 명시한다 (루트는 건드리지 않는다).
       //   지역 Custom 이 이미 있어도 같다 — 두 번째 클릭이 지역 값을 지워 루트 색이 다시 나오면 안 된다.
       if (
-        active.preset.colorModel === "adaptive-v1" &&
+        isAdaptiveColorModel(active.preset) &&
         themeAccentHex(catalogRootTokens(graph())) !== undefined
       ) {
         const presetHex = adaptiveAccentHex(accent.tint);

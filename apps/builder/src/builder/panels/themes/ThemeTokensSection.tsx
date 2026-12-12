@@ -11,7 +11,7 @@ import type {
   ThemesCollection,
   TokensSnapshotEntry,
 } from "@composition/shared";
-import { getActiveTheme } from "@composition/shared";
+import { getActiveTheme, isAdaptiveColorModel } from "@composition/shared";
 import { Minus } from "lucide-react";
 import { memo, useCallback, useMemo, useState } from "react";
 import { useI18n } from "../../../i18n";
@@ -241,7 +241,7 @@ export function ThemeTokensSection() {
   const active = themes ? getActiveTheme({ themes }) : null;
   if (!themes || !active) return null;
   const entries = Object.entries(active.tokens ?? {});
-  const adaptive = active.preset.colorModel === "adaptive-v1";
+  const adaptive = isAdaptiveColorModel(active.preset);
   return (
     <PropertySection title={t("themes.tokens")} id="theme-tokens">
       {/* 피커는 Styles host 를 읽는다 (문서 색 팔레트) */}
