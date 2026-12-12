@@ -7,6 +7,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [Gantt 툴바 한 줄 유지] - 2026-12-12
+
+### Fixed
+
+- 새로 놓은 Gantt 의 툴바 컨트롤이 Gantt 폭이 좁을 때 두 줄로 내려가던 문제를 고쳤다. 툴바 원본이 `flex-wrap: nowrap` 을 작성값으로 가진다 (이미 놓은 Gantt 는 Layout 에서 Wrap 을 nowrap 으로 바꾸면 된다).
+
 ## [액션바 화면 안 고정] - 2026-12-12
 
 ### Fixed

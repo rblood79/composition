@@ -230,8 +230,10 @@ const GANTT_ROOT_PARTS = [
     ),
     props: { orientation: "horizontal" },
     // (The Toolbar rule lays it out — flex · centre · S2 group gap, its orientation · density blocks.
-    //  No width: the Gantt stretches a horizontal toolbar; a vertical one stands at its start.)
-    layout: { flexShrink: "0" },
+    //  No width: the Gantt stretches a horizontal toolbar; a vertical one stands at its start.
+    //  `nowrap`: the schedule header is one row — the Toolbar rule's `wrap` dropped the controls
+    //  to a second line once the Gantt was narrower than they are.)
+    layout: { flexShrink: "0", flexWrap: "nowrap" },
     visual: { height: "fit-content" },
   },
   {
