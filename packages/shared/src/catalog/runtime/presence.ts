@@ -1,4 +1,5 @@
 import { today } from "@internationalized/date";
+import { CARD_CONTENT_PADDING } from "../rule/card";
 import {
   scheduleGanttOf,
   scheduleHeaderOwnerOf,
@@ -259,7 +260,6 @@ import {
   RAC_COLLECTION_CHILD_TYPES,
   catalogChildKind,
 } from "../nesting/nestingRules";
-import { catalogLengthPx } from "./lengthPx";
 import {
   type CatalogRecordLookup,
   type CatalogTypeOf,
@@ -769,12 +769,9 @@ function catalogCardFlowChildren(
 }
 
 /**
- * S2 Card's sections (`Card.tsx` `preview` · `content` · `footer`): no gap — the CardPreview reaches
- * the card's edges (`marginX: -padding-x`, `marginTop: -padding-y`, the bottom too when it is the
- * last section — here only when it is the first, the margin is the card's padding: authored, the
- * density's or a quiet card's 0), a Content is the spacing below what comes before it and ¾ of it
- * above what follows (`paddingTop` · `paddingBottom: calc(var(--card-spacing) * 1.5 / 2)` — 0 at the
- * first · last child), a Footer ¾ above it. Undefined for any other node.
+ * Card sections: Preview stays inside the card padding without margins. Content has fixed 16px
+ * top/bottom padding; a final Content (AssetCard/CollectionCard) keeps its bottom padding zero.
+ * Footer adds no top padding (user 2026-12-13). Undefined for other nodes.
  */
 export function catalogCardSection(
   node: CatalogConsumerNode,
@@ -817,16 +814,9 @@ export function catalogCardSection(
         }
       : undefined;
   }
-  const first = flow[0]?.id === node.id;
   const last = flow[flow.length - 1]?.id === node.id;
   if (type === "CardPreview") {
-    const padding = catalogBoxModel(card).padding;
-    const out: Record<string, number | string> = {
-      _cardBleedLeft: catalogLengthPx(padding?.left),
-      _cardBleedRight: catalogLengthPx(padding?.right),
-    };
-    if (first) out._cardBleedTop = catalogLengthPx(padding?.top);
-    if (last) out._cardBleedBottom = catalogLengthPx(padding?.bottom);
+    const out: Record<string, number | string> = { _cardPreview: 1 };
     // (S2 quiet: the card does not clip — the preview takes the card's corner, its size's radius.)
     if (card.props.variant === "quiet") {
       const radius = (
@@ -838,12 +828,10 @@ export function catalogCardSection(
     }
     return out;
   }
-  const spacing = catalogCardSpacing(card);
-  if (spacing === undefined) return undefined;
-  if (type === "Footer") return { _cardPadTop: spacing * 0.75 };
+  if (type === "Footer") return undefined;
   return {
-    _cardPadTop: first ? 0 : spacing,
-    _cardPadBottom: last ? 0 : spacing * 0.75,
+    _cardPadTop: CARD_CONTENT_PADDING,
+    _cardPadBottom: last ? 0 : CARD_CONTENT_PADDING,
   };
 }
 
@@ -877,10 +865,8 @@ function catalogCardThumbnailSize(card: CatalogConsumerNode): {
 }
 
 /**
- * A CardPreview's reach to its card's edges (`catalogCardSection` — S2 `preview` negative margins):
- * it stretches across the card (no `100%` width — that would stop at the padding) with the margins
- * the card's padding. An Avatar · thumbnail over the preview moves up (`_cardOverlap`). An authored
- * margin wins on its side.
+ * CardPreview stretches inside the card padding without margins (user 2026-12-13).
+ * Avatar · thumbnail overlap and CardView cell sizing are separate projections.
  */
 export function catalogCardPreviewLayout(
   node: CatalogConsumerNode,
@@ -895,23 +881,9 @@ export function catalogCardPreviewLayout(
         ? { marginTop: `${-derived._cardOverlap}px` }
         : {}),
     };
-  if (typeof derived?._cardBleedLeft !== "number") return undefined;
-  const out: Record<string, string> = { width: "auto", alignSelf: "stretch" };
-  for (const [key, side] of [
-    ["_cardBleedTop", "marginTop"],
-    ["_cardBleedRight", "marginRight"],
-    ["_cardBleedBottom", "marginBottom"],
-    ["_cardBleedLeft", "marginLeft"],
-  ] as const) {
-    const value = derived[key];
-    if (
-      typeof value === "number" &&
-      value > 0 &&
-      node.layout[side] === undefined
-    )
-      out[side] = `${-value}px`;
-  }
-  return out;
+  return derived?._cardPreview === 1
+    ? { width: "auto", alignSelf: "stretch" }
+    : undefined;
 }
 
 /**

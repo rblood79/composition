@@ -7,6 +7,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [Card Content gap 8px] - 2026-12-13
+
+### Changed
+
+- 모든 Card 계열의 Content gap을 크기·밀도와 관계없이 8px로 고정했다. AssetCard의 grid 가로 간격도 8px로 맞췄다. Canvas와 Preview에 함께 반영된다.
+
+## [Card Content padding 16px] - 2026-12-13
+
+### Changed
+
+- Card·UserCard·ProductCard의 Content 상·하단 padding을 크기·밀도와 관계없이 16px로 고정했다. 마지막 구획이 Content인 AssetCard·CollectionCard는 상단만 16px로 적용하고 하단 0px를 유지한다. Canvas와 Preview에 함께 반영된다.
+
 ## [Card Footer paddingTop 제거] - 2026-12-13
 
 ### Fixed

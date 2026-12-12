@@ -9,8 +9,7 @@ import { openAdr280Preview } from "./support/adr280Harness";
  * S2 체크리스트 §9.3 (6-7) — S2 Card `density` and its card spacing (사용자 결정 2026-11-24 「포함」 ·
  * 「S2 크기별 폭」): the padding is `--card-spacing` (density × size — regular XS 8 · S 12 · M 16 ·
  * L 20 · XL 24, compact − 4 · spacious + 4, XS compact 6), 0 on a quiet card; the CardPreview
- * reaches the card's edges (negative margins); a Content is the spacing below the preview and ¾ of
- * it above the Footer, the Footer ¾ above itself; a standalone card is its size's width (M 240), a
+ * stays inside the card padding without margins; Content has fixed 16px top/bottom padding before a Footer; the Footer adds no top padding; a standalone card is its size's width (M 240), a
  * CardView's fills its cell. The Canvas (records · geometry) and the DOM (generated sheet · inline)
  * read the same values.
  */
@@ -42,27 +41,27 @@ async function openCard() {
 }
 
 describe("S2 §9.3 Card density — the card spacing", () => {
-  it("pads the card by its density × size, the preview at its edges, the sections spaced", async () => {
+  it("pads the card by its density × size, the preview within its padding, the sections spaced", async () => {
     const t = await openCard();
     // Regular M: padding 16 (the generated sheet), width 240.
     expect(t.record("Card").visual.paddingX).toBe(16);
     expect(t.box("Card").width).toBe(240);
     expect(t.card().dataset.density).toBe("regular");
-    // The preview reaches the edges (inside the 1px border); the Content starts 16 below it.
-    expect(t.box("CardPreview")).toMatchObject({ x: 1, y: 1, width: 238 });
-    expect(t.part("react-aria-CardPreview").style.marginLeft).toBe("-16px");
-    expect(t.part("react-aria-CardPreview").style.marginTop).toBe("-16px");
+    // Preview respects the card padding; Content starts 16 below it.
+    expect(t.box("CardPreview")).toMatchObject({ x: 17, y: 17, width: 206 });
+    expect(t.part("react-aria-CardPreview").style.marginLeft).toBe("");
+    expect(t.part("react-aria-CardPreview").style.marginTop).toBe("");
     expect(t.part("react-aria-CardPreview").style.marginBottom).toBe("");
     expect(t.part("react-aria-Content").style.paddingTop).toBe("16px");
-    expect(t.part("react-aria-Content").style.paddingBottom).toBe("12px");
-    expect(t.part("react-aria-Footer").style.paddingTop).toBe("12px");
+    expect(t.part("react-aria-Content").style.paddingBottom).toBe("16px");
+    expect(t.part("react-aria-Footer").style.paddingTop).toBe("");
     expect(t.box("Content").x).toBe(17);
     // Compact M → 12; spacious XL → 28 (and XL's width 400).
     t.h.declare(t.id, { density: "compact" });
     expect(t.record("Card").visual.paddingX).toBe(12);
     expect(t.card().dataset.density).toBe("compact");
-    expect(t.part("react-aria-CardPreview").style.marginLeft).toBe("-12px");
-    expect(t.part("react-aria-Content").style.paddingBottom).toBe("9px");
+    expect(t.part("react-aria-CardPreview").style.marginLeft).toBe("");
+    expect(t.part("react-aria-Content").style.paddingBottom).toBe("16px");
     expect(t.box("Content").x).toBe(13);
     // Regular L → S2's 20 (the size block — no longer 24).
     t.h.declare(t.id, { density: "regular", size: "L" });
@@ -71,7 +70,7 @@ describe("S2 §9.3 Card density — the card spacing", () => {
     t.h.declare(t.id, { density: "spacious", size: "XL" });
     expect(t.record("Card").visual.paddingX).toBe(28);
     expect(t.box("Card").width).toBe(400);
-    expect(t.part("react-aria-Footer").style.paddingTop).toBe("21px");
+    expect(t.part("react-aria-Footer").style.paddingTop).toBe("");
     // Quiet: no padding, no clip — the spacing still places the sections; the preview takes the
     // card's corner.
     t.h.declare(t.id, { variant: "quiet", size: "M", density: "regular" });
@@ -96,11 +95,45 @@ describe("S2 §9.3 Card density — the card spacing", () => {
     t.h.flush();
     expect(t.record("Content").derivedProps?._cardPadTop).toBe(16);
     t.h.declare(t.id, { density: "compact" });
-    expect(t.record("Content").derivedProps?._cardPadTop).toBe(12);
+    expect(t.record("Content").derivedProps?._cardPadTop).toBe(16);
     expect(t.record("CardPreview").fillLayout).toMatchObject({
-      marginLeft: "-12px",
+      width: "auto",
+      alignSelf: "stretch",
     });
-    expect(t.part("react-aria-Content").style.paddingTop).toBe("12px");
+    expect(t.part("react-aria-Content").style.paddingTop).toBe("16px");
+    expect(t.record("Footer").derivedProps?._cardPadTop).toBeUndefined();
+    expect(t.part("react-aria-Footer").style.paddingTop).toBe("");
+    t.h.view.unmount();
+  }, 120_000);
+
+  it("keeps every Preview margin-free across card sizes and densities", async () => {
+    const t = await openCard();
+    for (const size of ["XS", "S", "M", "L", "XL"]) {
+      for (const density of ["compact", "regular", "spacious"]) {
+        t.h.declare(t.id, { size, density });
+        expect(t.record("Content").visual.gap).toBe(8);
+        expect(t.record("Content").derivedProps).toMatchObject({
+          _cardPadTop: 16,
+          _cardPadBottom: 16,
+        });
+        expect(t.part("react-aria-Content").style.paddingTop).toBe("16px");
+        expect(t.part("react-aria-Content").style.paddingBottom).toBe("16px");
+        expect(t.record("Footer").derivedProps?._cardPadTop).toBeUndefined();
+        expect(t.part("react-aria-Footer").style.paddingTop).toBe("");
+        const preview = t.record("CardPreview");
+        expect(
+          Object.keys(preview.fillLayout ?? {}).filter((key) =>
+            key.startsWith("margin"),
+          ),
+          `${size}/${density} Canvas`,
+        ).toEqual([]);
+        const style = t.part("react-aria-CardPreview").style;
+        expect(
+          Array.from(style).filter((key) => key.startsWith("margin")),
+          `${size}/${density} DOM`,
+        ).toEqual([]);
+      }
+    }
     t.h.view.unmount();
   }, 120_000);
 

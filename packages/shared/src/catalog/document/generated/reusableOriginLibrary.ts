@@ -3557,7 +3557,7 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
     "layout": {
       "display": "grid",
       "gridTemplateColumns": "minmax(0, 1fr) auto",
-      "columnGap": "4px",
+      "columnGap": "8px",
       "alignItems": "start"
     },
     "visual": {}

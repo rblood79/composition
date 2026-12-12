@@ -7609,7 +7609,7 @@ export function useCatalogDomInput(
 }
 
 /**
- * An S2 Card section's inline values: a Content's · Footer's spacing (`_cardPadTop` ·
+ * An S2 Card section's inline values: a Content's spacing (`_cardPadTop` ·
  * `_cardPadBottom`) as its padding, a quiet card's preview corner (`cardRadius`).
  */
 function catalogCardSectionStyle(
@@ -7619,7 +7619,7 @@ function catalogCardSectionStyle(
   const derived = node.derivedProps;
   // (S2 ProductCard's thumbnail over the preview: up half its side — `calc(self(height) / -2)` — over the
   //  device set; the record's `fillLayout` px is the desktop number the engine lays out. An authored
-  //  margin wins, as in `catalogCardPreviewLayout`.)
+  //  margin wins.)
   if (
     typeof derived?._cardOverlapRef === "string" &&
     node.layout.marginTop === undefined

@@ -10917,8 +10917,7 @@ export class CatalogCompositionRoot {
 }
 
 /**
- * S2 체크리스트 §9.3 (6-7) — a CardPreview's reach to its card's edges (`catalogCardPreviewLayout`)
- * over its fill projection: the Rust input and the DOM both apply `fillLayout`.
+ * Card section sizing (`catalogCardPreviewLayout`) over its fill projection: the Rust input and the DOM both apply `fillLayout`.
  */
 function withCardPreviewLayout(
   fill: Readonly<Record<string, string | number>> | undefined,

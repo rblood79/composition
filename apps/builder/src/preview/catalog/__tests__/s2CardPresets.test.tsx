@@ -39,6 +39,55 @@ async function open(type: string) {
 }
 
 describe("S2 §9.3 Card presets — AssetCard · UserCard · ProductCard · CollectionCard", () => {
+  it.each(["AssetCard", "UserCard", "ProductCard", "CollectionCard"])(
+    "%s: Preview has no derived or inline margins",
+    async (type) => {
+      const t = await open(type);
+      expect(
+        Object.keys(t.child("CardPreview").fillLayout ?? {}).filter((key) =>
+          key.startsWith("margin"),
+        ),
+      ).toEqual([]);
+      const preview = t
+        .dom()
+        .querySelector<HTMLElement>(".react-aria-CardPreview")!;
+      expect(
+        Array.from(preview.style).filter((key) => key.startsWith("margin")),
+      ).toEqual([]);
+      t.h.view.unmount();
+    },
+    120_000,
+  );
+
+  it.each([
+    ["AssetCard", 0],
+    ["CollectionCard", 0],
+    ["UserCard", 16],
+    ["ProductCard", 16],
+  ])(
+    "%s: Content has fixed top/bottom spacing",
+    async (type, bottom) => {
+      const t = await open(type as string);
+      for (const size of ["XS", "S", "M", "L", "XL"]) {
+        t.h.declare(t.id, { size });
+        expect(t.child("Content").derivedProps).toMatchObject({
+          _cardPadTop: 16,
+          _cardPadBottom: bottom,
+        });
+        const content = t
+          .dom()
+          .querySelector<HTMLElement>(":scope > .react-aria-Content")!;
+        expect(t.child("Content").visual.gap).toBe(8);
+        expect(content.style.rowGap || content.style.gap).toBe("8px");
+        expect(content.style.columnGap || content.style.gap).toBe("8px");
+        expect(content.style.paddingTop).toBe("16px");
+        expect(content.style.paddingBottom).toBe(`${bottom}px`);
+      }
+      t.h.view.unmount();
+    },
+    120_000,
+  );
+
   it("AssetCard: a regular square-preview card with the title's ActionMenu", async () => {
     const t = await open("AssetCard");
     expect(t.card().props).toMatchObject({ size: "M", density: "regular" });

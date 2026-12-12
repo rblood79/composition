@@ -161,21 +161,16 @@ function structure(element: Element): string {
   return `<${element.tagName.toLowerCase()}${attrs}>${inner}</>`;
 }
 
-/** S2 `Card.tsx` per size (desktop): title · description font size, the Content's row gap. */
+/** S2 `Card.tsx` per size (desktop): title · description font size, the Content gap is fixed at 8px (user 2026-12-13). */
 const S2_CARD_TEXT: Record<
   string,
   { title: number; description: number; gap: number }
 > = {
-  XS: { title: 12, description: 11, gap: 4 },
-  S: { title: 12, description: 11, gap: 4 },
-  M: { title: 14, description: 12, gap: 6 },
-  L: { title: 16, description: 14, gap: 6 },
+  XS: { title: 12, description: 11, gap: 8 },
+  S: { title: 12, description: 11, gap: 8 },
+  M: { title: 14, description: 12, gap: 8 },
+  L: { title: 16, description: 14, gap: 8 },
   XL: { title: 18, description: 16, gap: 8 },
-};
-/** S2 gaps are rem — the sheet names a spacing step by its variable (`--spacing-xs` 4 · `-sm` 8). */
-const SPACING_VAR: Record<number, string> = {
-  4: "var\\(--spacing-xs\\)",
-  8: "var\\(--spacing-sm\\)",
 };
 
 describe("ADR-256 Phase 10a — the S2 Card", () => {
@@ -339,9 +334,7 @@ describe("ADR-256 Phase 10a — the S2 Card", () => {
         ),
       );
       expect(css).toMatch(
-        new RegExp(
-          `\\.react-aria-Card\\[data-size="${size}"\\] > \\.react-aria-Content \\{\\s*gap: ${SPACING_VAR[expected.gap] ?? `${expected.gap}px`};`,
-        ),
+        /\.react-aria-Card > \.react-aria-Content \{[^}]*gap: 8px;/,
       );
     }
   });

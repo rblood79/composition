@@ -3771,8 +3771,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       // S2 체크리스트 §9.3 (6-7, 사용자 결정 2026-11-24 「포함」): the padding is S2's `--card-spacing` at
       //   `density: regular` (`Card.tsx` — XS 8 · S 12 · M 16 · L 20 · XL 24); compact · spacious are
       //   `structure.composition.containerVariants.density`. No gap — S2 spaces the sections by their
-      //   own padding (Content · Footer, `catalogCardSections`) and the preview reaches the card's
-      //   edges (negative margins — `catalogCardPreviewLayout`).
+      //   own padding (Content, `catalogCardSection`). Footer adds no top padding. Preview stays within the card padding
+      //   without margins (user 2026-12-13 — `catalogCardPreviewLayout`).
       XS: {
         fontSize: "{typography.text-xs}",
         borderRadius: "{radius.sm}",
@@ -3872,6 +3872,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             display: "flex",
             "flex-direction": "column",
             "align-items": "stretch",
+            // User 2026-12-13: Content gap is fixed across all card sizes.
+            gap: "8px",
           },
           "> .react-aria-Footer": {
             display: "flex",
@@ -3893,7 +3895,6 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         },
         sizeSelectors: {
           XS: {
-            "> .react-aria-Content": { gap: "var(--spacing-xs)" },
             '.react-aria-Text[slot="title"]': { "font-size": "12px" },
             '.react-aria-Text[slot="description"]': { "font-size": "11px" },
             '> .react-aria-Image[slot="thumbnail"]': {
@@ -3903,7 +3904,6 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             },
           },
           S: {
-            "> .react-aria-Content": { gap: "var(--spacing-xs)" },
             '.react-aria-Text[slot="title"]': { "font-size": "12px" },
             '.react-aria-Text[slot="description"]': { "font-size": "11px" },
             '> .react-aria-Image[slot="thumbnail"]': {
@@ -3913,7 +3913,6 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             },
           },
           M: {
-            "> .react-aria-Content": { gap: "6px" },
             '.react-aria-Text[slot="title"]': { "font-size": "14px" },
             '.react-aria-Text[slot="description"]': { "font-size": "12px" },
             '> .react-aria-Image[slot="thumbnail"]': {
@@ -3922,7 +3921,6 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             },
           },
           L: {
-            "> .react-aria-Content": { gap: "6px" },
             '.react-aria-Text[slot="title"]': { "font-size": "16px" },
             '.react-aria-Text[slot="description"]': { "font-size": "14px" },
             '> .react-aria-Image[slot="thumbnail"]': {
@@ -3931,7 +3929,6 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             },
           },
           XL: {
-            "> .react-aria-Content": { gap: "var(--spacing-sm)" },
             '.react-aria-Text[slot="title"]': { "font-size": "18px" },
             '.react-aria-Text[slot="description"]': { "font-size": "16px" },
             '> .react-aria-Image[slot="thumbnail"]': {
