@@ -2,10 +2,8 @@
  * DataTablePanel Styles
  *
  * 프로젝트 레벨 데이터 관리 패널 스타일
- * 공통 list-group 스타일: ../common/list-group.css
+ * 공통 list-group 스타일: components/styles/list-group.css (전역 로드)
  */
-
-@import "../../components/styles/list-group.css";
 
 @layer builder-system {
   .datatable-panel {

@@ -1,15 +1,13 @@
 /**
  * LayoutPresetSelector Styles
  *
- * 공통 list-group 스타일: ../../../common/list-group.css
+ * 공통 list-group 스타일: components/styles/list-group.css (전역 로드)
  *
  * 색상은 전부 시맨틱 토큰이다 (ADR-168 P-3). 원시 `--color-warning-*` 는 dark mode 재정의가
  * 없어서 다크 테마에서 경고 박스가 흰 배경 + 연노랑으로 떠 있었다.
  */
 
-@import "../../../../components/styles/list-group.css";
-
-@layer components {
+@layer builder-system {
   /* ========== Preset Card Extensions ========== */
   .list-item.preset-card .list-item-name {
     color: var(--fg);

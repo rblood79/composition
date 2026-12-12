@@ -16,7 +16,6 @@
   .list-group {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
-    /* grid-template-columns: repeat(3, minmax(0, 1fr)); */
     gap: var(--spacing-sm);
   }
 
@@ -33,8 +32,6 @@
   }
 
   .panel-wrapper[data-panel="datatable"] .list-group {
-    /* display: flex;
-  flex-direction: column; */
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(212px, 1fr));
 
