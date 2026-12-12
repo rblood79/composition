@@ -188,21 +188,6 @@ function useActionBarPlacementInteractions({
     barRef.current = barNode;
     if (!barNode) return;
 
-    // 바가 나타난 그 시점 1회 — ResizeObserver 최초 전달에 맡기지 않는다.
-    clampStoredOffset(barNode);
-    sizesRef.current = measurePlacement(barNode);
-
-    if (tracksAutomaticPagePosition && pageId) {
-      latestAutomaticAnchorRef.current = applyAutomaticPageAnchor(
-        barNode,
-        pageId,
-        getCanvasFramePresentationSnapshot(),
-        pageRectOfRef.current,
-        sizesRef.current,
-      );
-    }
-
-    if (typeof ResizeObserver === "undefined") return;
     const remeasure = (): void => {
       sizesRef.current = measurePlacement(barNode);
       if (tracksAutomaticPagePosition && pageId && !dragRef.current) {
@@ -215,6 +200,12 @@ function useActionBarPlacementInteractions({
         );
       }
     };
+
+    // 바가 나타난 그 시점 1회 — ResizeObserver 최초 전달에 맡기지 않는다.
+    clampStoredOffset(barNode);
+    remeasure();
+
+    if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(() => {
       clampStoredOffset(barNode);
       remeasure();
