@@ -2492,6 +2492,7 @@ const catalog: TranslationKeys = {
     addOverride: "Add override",
     reset: "Reset",
     invalidValue: "Invalid value",
+    contrastWarnings: "Contrast needs attention",
     catColor: "Color",
     catTypography: "Typography",
     catRadius: "Radius",

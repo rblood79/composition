@@ -468,6 +468,12 @@ export const COLOR_ALIASES: Readonly<Record<string, ColorAliasEntry>> = {
     "#ffffff",
     "Hub 흰 글자 규칙 (사용자 결정 4) — yellow 등 밝은 tint 는 Phase 2 hue 판정",
   ),
+  /** ADR-344 — 채움 면 (`accent-fill` · `accent-fill-hover`) 위 글자. 기존 모델은 최종 `on-accent` 와 같고 (resolver 가
+   * 명시 `on-accent` 를 전파한다), `adaptive-v1` 은 생성기가 흑백 중에서 고른다 (사용자 결정 2). */
+  "on-accent-fill": constant(
+    "#ffffff",
+    "ADR-344 채움 위 전경 — 기존 모델은 on-accent 와 같다 · adaptive-v1 은 생성기가 흑백 선택",
+  ),
   "on-negative": constant("#ffffff", "Hub 흰 글자 규칙 (사용자 결정 4)"),
   "overlay-backdrop": constant(
     "#00000070",

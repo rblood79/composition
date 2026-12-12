@@ -228,4 +228,70 @@ Code 보기 `theme.css` 는 모델을 쓰지 않는다 — 블록의 preset 속�
 
 **Phase 2 가 바꿀 입력의 기준선 (2026-12-12).** `adr344Baseline.test.ts` 의 둘째 표 (`fixtures/adr344-baseline-inputs.json`, 33건) — 무테마 가상 테마, 사용자 Custom HEX 6종 (`#8C8CBB` · `#F6BE00` · `#0072CE` · `#808080` · `#000000` · `#FFFFFF`) × Tone 4종 (Neutral · Mist · Mauve · Stone), root 토큰만 · root 를 테마 델타가 덮는 경우, 명시 `on-accent` · `base` 델타, 추천 팔레트 4종. resolver 를 고치기 전 HEAD 값이다. 아직 남은 것: G5 성능 대조군 (`pnpm perf:baseline` · 최초 로드 · 테마 전환 프레임) — Phase 2 의 첫 편집 전에 잰다.
 
-**남은 것.** (사용자 결정 1 ~ 3 은 2026-12-12 확정 — ADR 본문) G5 대조군 → Phase 2 (생성기 · seed) → 3 (역할 · UI · 달력 선택 칸) → 4 (새 프로젝트) → 5 (동작 · 비용 · live).
+### Phase 2 — 생성기 · Accent 원색표 · 기본 조합 seed (2026-12-13)
+
+**변경.** (경로는 `packages/shared/src/catalog/runtime/` 기준)
+
+- `accentPresets.ts` (첫 화면 모듈) — 승인된 10색 표 `ADAPTIVE_ACCENT_V1` (결정 1) · `adaptiveAccentHex(tint)`. 알 수 없는 tint 는 Blue.
+- `adaptiveAccent.ts` (lazy chunk) — `solveAccentFill`: 휴지 면 (5개 배경 ≥ 3 · 전경 ≥ 4.5) · hover (같은 전경 ≥ 4.5 · 휴지와 OKLab 거리 ≥ 0.02 · 다른 HEX · **바깥 대비 없음**, 결정 3) · 전경 흑백 선택 (결정 2). 후보는 원색 먼저 → hue · chroma 고정 L = 0…1 을 1/400 간격으로 훑고 통과 · 불통과 경계를 12회 이분 탐색 → 원색과의 OKLab 거리 순. hover 는 명도 차 0.06 에 가까운 값 → (같은 거리면 Light 어둡게 · Dark 밝게) → 최저 글자 대비 높은 쪽 → 흰 전경 → HEX. 명시한 채움 · hover · 전경은 잠그고 나머지만 맞춘다. 해가 없으면 사유를 돌려주고 호출자가 사다리 값을 그대로 둔 채 `ADR-344 대비 미달` 경고를 남긴다.
+- `ladderGenerate.ts` — `buildThemeColors` 가 `adaptive` 입력 (원색 · 명시 배경 · 잠금) 을 받는다. 사다리의 (c, h) 는 호출자가 원색 HEX 에서 읽어 넘긴다 (프리셋이든 Custom 이든 같다). 명시 배경은 사다리 수리 · 후보 탐색보다 먼저 맵에 들어간다. 사다리 수리는 `accent-fill` · `accent-fill-hover` 를 건너뛴다 (`FOREGROUND_PAIRS` 의 `on-accent × accent-fill` 4.5 가 새 모델에서 Green 의 검정 전경 등을 거짓 경고로 만들거나 채움을 단 이동시키는 것을 막는다). 다른 역할 (`accent` · `accent-content` · `selection-accent` · `focus-ring` …) 은 기존 수리 그대로.
+- `themeLadders.ts` — `themeNeedsLadders(preset, accentHex, hasColorTokens)` 와 `themeHasColorTokens`. 새 모델은 **기본 tint · Neutral · 팔레트 없음 · 색 델타 없음 · 사용자 원색 없음** 일 때만 모듈 없이 완결한다. Blue · Neutral 도 색 델타나 사용자 원색이 있으면 생성 모듈을 요청한다. 기존 모델의 판정은 그대로다. `theme.ts` 의 설치 키 대기 판정과 resolver 가 같은 함수를 부른다.
+- `resolveThemeSnapshot.ts` — `colorModel === "adaptive-v1"` 분기: 원색 (`color.accent` 가 유효하면 그것 · 아니면 표의 HEX) → (c, h) → `buildThemeColors({ adaptive })`. 기본 조합은 생성 파일 `adaptiveDefaultSeed.generated.ts` 를 그대로 싣는다 (역할 두 벌 · Accent 16단 · Tone 13단 × 두 모드 · 전경). 명시 델타 중 배경 층 (`base` → `page-background` 전파 포함) · `accent-fill` · `accent-fill-hover` (`accent-hover` 전파 포함) · `on-accent` 를 델타 적용 전에 읽어 계산의 입력으로 넘긴다 (6자리 HEX 가 아니면 판정 불가로 입력에서 빼고 경고). 델타 적용 순서 자체는 그대로다 — 기존 모델의 출력은 기준선 fixture 로 고정돼 있다. 채움 위 전경은 `ResolvedThemeSnapshot.adaptiveOnAccentFill` (모드별) 로 둔다 — **역할 별칭 (`--fg-on-accent-fill`) 은 Phase 3** 이다. 별칭을 지금 넣으면 기존 모델의 `cssVars` 가 바뀌어 G0 기준선이 깨진다. 그때 seed 를 다시 만든다 (`pnpm -F @composition/shared generate:adaptive-seed`).
+- `scripts/generate-adaptive-seed.ts` — seed 생성 (`--check` 지원). rendering 의 `build:specs` 사슬과 별개다 (rendering 은 shared 를 읽지 못한다).
+
+**실행한 것.**
+
+- `adr344Generator.test.ts` — 10색 × 9 Tone × 2모드 = 180 에서 제약 (5개 배경 ≥ 3 · 전경 ≥ 4.5 · hover ≥ 4.5 · 거리 ≥ 0.02 · 다른 HEX · NaN 없음) 과 **원색이 남는 칸이 표 (흑백 선택) 와 같은 144 칸이고 전경도 표와 같다** (기대값은 위 §1 표 — 설계 때 코드와 독립으로 잰 값), `#8C8CBB` Light Mist 보정 · Mauve 유지, 프리셋 = 같은 HEX 직접 입력 (10색 × 3 Tone · 3 · 8자리 정규화), 무채색 · 극단 5 × 3 Tone, 입력 순서, 명시 배경 양 극단 · 명시 `accent-fill` · 명시 `on-accent`, 추천 팔레트 4종 × 90 조합이 채움을 가리지 않음, 로드 판정.
+- `adr344Seed.test.ts` — 생성 모듈을 부르기 전에 기본 조합이 대기 경고 없이 완결 · seed = 생성기 출력 전체 · seed 경로 = 같은 HEX 를 `color.accent` 로 넣은 생성 경로의 `cssVars` · 색 맵 전체 · 첫 화면 모듈이 lazy 모듈을 값으로 import 하지 않음.
+- 기준선: `adr344Baseline` (90조합 + 입력 33건) 이 resolver 수정 뒤에도 그대로 통과한다 (기존 모델 무변화).
+- 원복 RED (변이 + 복원 스크립트 · 바이트 복원 확인): 바깥 대비 3 → 2 로 바꾸면 40건 실패, resolver 가 명시 입력을 넘기지 않으면 2건 실패, seed 의 `accent-fill` 을 바꾸면 2건 실패. hover 최소 거리 0.02 → 0 은 **잡히지 않는다** — 180 조합에서 거리 조건이 실제로 막는 후보가 없다 (hover 는 명도 차 0.06 을 겨냥해 늘 0.02 를 넘는다). 조건은 안전 장치로 두고 LOW deferred.
+- shared `catalog · theme · codeView` 2715 중 2714 통과 (실패 1 = Phase 1 에 적은 `adr336ScheduleBaseline`). `pnpm run codex:typecheck` 6/6.
+
+**판독 1회 + 수리 검증 1회 (독립 reviewer).** HIGH 2건이 재현돼 수리했다 — (1) 명시 `accent-fill` 이 잠기면 전경과의 글자 대비 4.5 검사가 통째로 빠져, 흑백이 갈리는 중간 명도 (`#3366aa`) 에서 검정 (3.62) 을 고르고 경고도 없었다. 이제 잠겨도 전경 대비는 통과 조건이고, 해가 없으면 「명시값 충돌」 경고를 낸다. 잠긴 채움의 hover 후보는 잠긴 색의 hue 에서 뽑는다 (전엔 원색 hue 라 노란 채움 옆에 파란 hover 가 나왔다). (2) 풀 수 없을 때 채움 두 역할이 수리 전 사다리 값으로 남았다 (Dark red `#c72f38` 바깥 대비 2.95 ↔ 기존 보정값 `#cf4145` 3.41). 이제 그 두 역할만 기존 사다리 수리 결과로 돌아가고, 전경은 채움과 대비가 더 큰 흑백이다. 같이 고친 LOW: 실패 문구의 모드 중복 · 후보 캐시 상한 · seed 객체 참조 노출. 원복 RED 4종 (잠긴 채움 대비 검사 · hover hue · 기존 수리 복귀 · seed 참조) 이 각각 잡혔고 바이트 복원을 확인했다. 수리 뒤 shared 2721 중 2720 통과 (실패 1 = `adr336ScheduleBaseline`) · typecheck 6/6 · preflight FAIL 0 · WARN 0 · `generate:adaptive-seed --check` 통과 → HIGH 0, phase 닫힘 (실행자 선언).
+
+**LOW deferred** (production 경로가 아직 없어 재현할 수 없거나 판단 사항): 무효 `accent-fill-hover` 의 `accent-hover` 대체 입력 · 3자리 배경 HEX 를 판정 불가로 뺌 (기존 모델도 raw 값을 맵에 넣는다) · `scripts/` 가 shared type-check 대상 밖 · Phase 3 연결 전 adaptive 버튼이 `on-accent` (흰색) 를 그림 (Phase 3 판독 수리에서 Button · LinkButton · ActionButton · ToggleButton 을 `on-accent-fill` 로 연결해 닫음) · 검정 원색의 Light hover `#010101` (계약은 통과 — 제품 판단) · hover 최소 거리 조건이 180 조합에서 막는 후보가 없음.
+
+**Live (2026-12-13, Chrome DevTools MCP — 로그인된 세션에 임시 프로젝트 `zz-adr344-perf` 를 만들어 확인하고 삭제함).** UI 를 손으로 조작한 것이 아니라 dev 전역 `__COMPOSITION_CATALOG__` 의 명령 · `themeState.snapshot()` 을 실행했다.
+
+- 기본 조합 `adaptive-v1` (Blue · Neutral) 테마가 활성인 프로젝트를 새로 열면 snapshot 이 경고 0 · `accent-fill` `#0072ce` (두 모드) · hover `#0061b0` · 전경 흰색 · `--tint-900` `#1073cc` (Spectrum 의 `#3b63fb` 가 아님) 다.
+- Themes 패널이 사용자 레이아웃에 열려 있어 생성 모듈 (`ladderGenerate` · `adaptiveAccent` · `paletteRoles`) 요청이 패널 (`useToneLadders`) 쪽에서 났다 — 패널을 닫은 첫 표시의 「요청 0」 은 이 live 에서 **확인하지 못했다** (패널 배치를 바꾸지 않았다). 같은 조건을 단위로는 확인했다 (`themeLadderModule()` 없이 경고 0).
+- 생성 경로 예: adaptive Orange + Stone 의 Light 채움 `#e17118` (원색 `#E87722` 보정), Yellow + Mist `#b48a00`, Green + Mauve `#00965e` (원색 유지).
+
+**G5 대조군 (측정 조건: 사용자 Chrome · headed · DPR 2 · visibilityState visible · hasFocus true · 이 세션은 CPU throttle 을 따로 설정하지 않았다 (사용자 Chrome 의 기본 4x 설정 여부는 확인하지 않음) · Themes 패널 열림).** `pnpm perf:baseline` 은 저장된 세션이 만료돼 부팅하지 못했다 (`#new-project-name` 대기 시간 초과 — 하니스 인증 문제, 변경과 무관). 대신 같은 theme-switch 루프를 Chrome 에서 직접 돌렸다 (`setActiveTheme` × 40 + 2프레임 대기, 각 40회). **before** (HEAD `58a3eb7bfb`): 기존 하니스 쌍 (blue/gray ↔ red/gray) `workspace.execute` p50 2.4 · p95 4.0 · p99 12.6 ms, 2프레임 간격 p50 33.3 · p95 34.4 · p99 49.6 ms. 기존 Blue · Neutral ↔ Orange · Stone `execute` p50 1.7 · p95 2.0 · p99 8.0 ms, 2프레임 p50 33.3 · p95 36.8 · p99 45.4. **after** (Phase 2 작업 트리): 같은 기존 쌍 재측정 2.4 · 3.7 · 11.5 / 33.3 · 46.5 · 51.2, adaptive Blue · Neutral ↔ Orange · Stone 2.7 · 3.3 · 11.2 / 33.3 · 44.5 · 53.4, adaptive Yellow · Mist ↔ Green · Mauve 3.0 · 5.6 · 11.1 / 33.3 · 43.4 · 53.9. 같은 기존 쌍이 before 와 after 에서 p95 가 34.4 → 46.5 로 흔들려 p95 · p99 는 노이즈 폭이고, `execute` p50 · 프레임 p50 은 모두 같은 범위다 — **채널은 측정했으나 호출 횟수 카운트 · 첫 로드 지연 (3초 기준) · ratchet 은 측정하지 못했다.** 이 두 값은 하니스 인증을 복구한 뒤 (또는 Phase 4 에서 새 프로젝트로) 다시 잰다.
+
+### Phase 3 — 전경 역할 · 달력 선택 칸 · Themes 패널 (2026-12-13)
+
+**변경.**
+
+- 역할 별칭: `colorAliases.ts` 에 `on-accent-fill` (상수 흰색 — 기존 모델의 기본) · `tokenResolver.ts` 에 `--fg-on-accent-fill`. 기존 모델은 최종 `on-accent` 와 같다 (resolver 의 `legacyColorRoles` 에 `on-accent → on-accent-fill` 전파를 더해 명시 `on-accent` 가 따라간다). `adaptive-v1` 은 생성기가 맵에 직접 쓴다 (`ladderGenerate.ts` — 흑백 선택). 명시 `color.on-accent-fill` 은 `color.on-accent` 보다 먼저 전경의 입력이다. Phase 2 의 `ResolvedThemeSnapshot.adaptiveOnAccentFill` 은 맵으로 옮겨 없앴다. seed 를 다시 만들었다 (`generate:adaptive-seed`).
+- G0 기준선 해시: 새 변수 `--fg-on-accent-fill` 만 해시 입력에서 뺀다 (고정본 JSON 은 그대로 — 새 생성 함수로 다시 쓰지 않았다). 기존 모델에서 `on-accent-fill` = `on-accent` 인지는 90조합 + 명시 입력으로 따로 검사한다.
+- 달력 선택 칸 (Decision 4, 사용자 결정 2026-12-12): 규칙 네 곳 — `CALENDAR_CELL_STATE` (면 `accent-fill` · hover · pressed · focus-visible `accent-fill-hover` · 글자 `on-accent-fill` · invalid `negative-fill` 계열 · `on-negative`), Calendar `::after`, RangeCalendar `::after`, 수동 시트 `RangeCalendar.css`. 수동 시트의 시작 · 끝 칸 칠은 `adr297ManualStateRatchet` (수동 시트의 selected · focus 규칙 수를 고정) 이 focus 규칙 추가를 막아, 시트에 남기지 않고 RangeCalendar rule 트리 (`isSelectionStart` · `isSelectionEnd`) 로 옮기고 시트의 상태 칠을 지웠다. Canvas (`ruleShapes.ts` · `skiaPrimitives.ts` `calendar_month_grid`) 는 선택 + invalid 의 글자 · 오늘 표시를 `_invalidText` · `_invalidTodayDot` 로 따로 읽는다 (새 모델의 검정 글자가 `negative-fill` 위에 남지 않게).
+- 추천 팔레트 (기존 부채가 새 모델에 걸린 것): `paletteRoles.ts` 가 표식 · 차트 · 외곽선을 맞추는 바탕이 `page-background` · `base` · `layer-1` 셋뿐이라 Dark 에서 더 밝은 `layer-2` 위의 선택 표식이 3 아래였다 (One Material 의 `selection-accent` 2.79 — 기존 모델도 같은 수치). 기존 모델은 기준선 fixture 로 고정돼 바꾸지 않고, `adaptive-v1` 만 기본 배경 다섯 모두를 넘긴다.
+- Themes 패널: `adaptive-v1` 테마는 견본이 승인된 10색 원색이고 (접근 이름 · 풍선 = 색 이름 + HEX) 추천 Tone · 팔레트 첫 칸도 원색에서 시작한다. 색 입력은 자동값 · seed 와 같아도 저장하고 (`parseThemeTokenInput` 의 `adaptive`), 기본값 표시는 그 테마의 해석된 자동값이다 (`host.useActiveThemeResolved`). 루트에 `color.accent` 가 있으면 프리셋 클릭이 그 프리셋의 원색을 이 테마의 Custom 으로 명시한다 (한 단계 · 루트 무변경). 대비 미달 경고 (`ADR-344 …`) 는 Colors 구획에 표시한다. 기존 모델의 패널은 변경 없음 (견본 L 0.55 · 풍선 없음 · seed 와 같으면 삭제).
+
+**실행한 것.**
+
+- 새 테스트: `adr344Roles` 10 (두 모델 · 두 모드의 `--fg-on-accent-fill`, 흑백 선택이 변수에 닿음, 직접 지정 `on-accent-fill` 이 먼저, 명시 `on-accent` 전파, 달력 선택 칸 여덟 상태의 면 · 글자 역할, 오늘 표시 · RangeCalendar 시작 · 끝, 기존 기본 조합의 변경 전후 값 — 아래 측정표와 같음, 두 모델 180 × 2모드 × 여덟 상태 글자 대비 ≥ 4.5, 새 모델 선택 칸 휴지 면 × 다섯 배경 ≥ 3) · `adr344Suggestions` 90 (패널의 실제 추천 4종을 10색 × 9 Tone 에 적용 — 채움 · hover · 전경 불변, 새 경고 0, 채움 대비, 표식 × 인접 배경 ≥ 3) · 기준선 1 (기존 모델 `on-accent-fill` = `on-accent`) · 호스트 4 · 패널 토큰 입력 3 · Skia 격자 3 · Canvas 칠 읽기 1.
+- 달력 선택 칸 변경 전후 (기존 기본 조합 · 위 §3 표에서 가져온 변경 전 값): Light 선택 `#3b63fb` 그대로 · Dark `#4069fd` → `#345bf8` · hover Light `#3254d5` → `#274dea` · Dark `#3659d7` → `#2549e5` · invalid Light `#d73220` 그대로 · Dark `#fc432e` → `#cd2e1d`. 테스트가 변경 후 값을 고정한다.
+- 원복 RED (변이 + 복원 스크립트 · 바이트 복원 확인) 9종 모두 잡힘: `on-accent-fill` 을 맵에 쓰지 않음 (48건) · `on-accent` 전파 제거 (2) · invalid hover 면 = 휴지 면 (1) · RangeCalendar 시작 · 끝 면 제거 (2) · Skia invalid 글자 = 선택 글자 (1) · CSS 변수 표에서 제거 (5) · 패널 입력이 `adaptive` 무시 (1) · 호스트의 루트 Accent 분기 제거 (1) · 팔레트 바탕 확장 제거 (78).
+- `pnpm build:specs` · `pnpm -F @composition/rendering validate:sync` 통과 (생성 CSS Calendar · RangeCalendar 외 변화 0) · `generate:adaptive-seed --check` 통과 · `pnpm run codex:typecheck` 6/6.
+- shared `catalog · theme · codeView` 2732 중 2731 통과 (실패 1 = Phase 1 에 적은 `adr336ScheduleBaseline`) · rendering 3234 중 3233 통과 (1 skip) · builder `themes · catalogRuntime · preview/catalog · i18n` 6807 중 6800 통과 (실패 1 = `s2C1EnumValues` — Phase 1 에 적은 node_modules 환경 문제. 중간에 `adr297ManualStateRatchet` 이 수동 시트의 focus 규칙 추가로 실패해 시트를 비우고 통과시켰다).
+
+**Live (2026-12-13, Chrome DevTools MCP — 임시 프로젝트 `zz-adr344-p3` 를 만들어 확인하고 삭제함).** 새 모델 테마 (Green → Themes 패널 Yellow 견본을 실제로 누름) · Preview (비교 모드 iframe).
+
+- 패널: 견본 10개의 접근 이름이 「색 이름 + HEX」 (`Red #CB333B` …) 이고 배경색이 승인된 원색과 같다. Green 선택에서 Yellow 를 누르면 snapshot 의 Light `accent-fill` `#00965e` → `#b48a00`, 전경 `#000000` 유지 (Phase 2 의 Yellow · Mist 와 같은 값), 경고 0.
+- Preview: `--accent-fill` `#b48a00` · hover `#ca9c00` · `--fg-on-accent-fill` `#000000`. 실제 Calendar 노드의 선택 칸에 상태 속성을 붙여 계산된 색을 읽었다 — 휴지 `#b48a00` / 검정 글자 · hover · pressed · focus-visible `#ca9c00` · 선택 + invalid `#d73220` / 흰 글자 · invalid + hover `#b72818`. RangeCalendar 시작 · 끝은 같은 값, 범위 가운데 hover 는 띠 값 (`#dbcba5`) 으로 그대로.
+- 확인하지 못한 것: (a) RangeCalendar 는 팔레트 삽입 (`pageContent` 등 host 가 더 필요) 으로 실제 노드를 만들지 못해 같은 선택자를 가진 합성 요소로 계산된 색을 읽었다 — 생성 CSS 의 cascade 는 증명하지만 RAC 가 붙이는 상태 속성의 실제 값은 아니다. (b) Canvas 가 그리는 달력 선택 칸의 픽셀은 Skia 단위 테스트와 `catalogCalendarGridPaintProps` 읽기 테스트로만 확인했다. (c) 패널 토큰 추가 칸의 기본값 표시는 키 `base` 에서만 봤다 (`#FFFFFF` — 자동값 = seed 라 정적 seed 와 구분되지 않는다. 구분은 `phase4eTheme` 호스트 테스트와 단위로 확인). (d) Dark 모드 · system 전환 · 로컬 Publish 읽기는 Phase 4 · 5.
+
+**판독 · 수리 (2026-12-13, 독립 판독 1 + 수리 검증 1).** 판독이 merge 를 막는 결함 2건과 가설 1건을 냈고 셋 다 고쳤다 (기존 모델의 출력 변화는 없다는 판정 — `on-accent-fill` 과 `on-accent` 가 갈리는 경로 0, 달력 조건 트리 순서 · 패널의 기존 모델 동작 · `paletteRoles` 바탕 확장 모두 문제 없음).
+
+- HIGH — Button 계열의 글자가 `on-accent-fill` 에 연결되지 않았다. 달력만 연결해서 같은 새 모델 테마의 Green Light (`#00965e`) 에서 달력은 검정, accent Button · 강조 선택 ToggleButton 은 흰 글자 (대비 3.80) 였다. 두 leaf (`BUTTON_VARIANTS_BASE.accent.text` · `ACTION_BUTTON_PAINT.color.isSelected.isEmphasized`) 를 `{color.on-accent-fill}` 로 바꿨다 — 영향은 Button · LinkButton · ActionButton · ToggleButton 생성 CSS 4개뿐이고 기존 모델은 `on-accent-fill` = `on-accent` 라 값이 같다. `accent-fill` 면 위가 아닌 `on-accent` 소비처 (Badge · ListBox · Tag · SegmentedControl 선택 등) 는 면이 `accent` 라서 그대로 둔다. 테스트: `adr344Roles` 에 네 rule 의 글자 leaf 검사 4 + Green Light 쌍 1, `adr297S2Paint` 의 기대값 갱신.
+- MEDIUM — 루트에 Accent 가 있을 때 두 번째 프리셋 클릭이 지역 Custom 을 지워 루트 색이 다시 나왔다. 호스트의 루트 Accent 분기를 지역 토큰 유무와 상관없이 태우고, tint 와 지역 값이 이미 같으면 변경 없음 (`false`) 으로 돌린다. 테스트 1 추가 (같은 견본 → 변경 없음 · revision 유지, 다른 견본 → 지역 값 교체).
+- 가설 (재현은 못 함) — `useActiveThemeResolved` 가 무관한 편집 step 마다 해석 (Node 에서 8.9 ms) 을 다시 하는 문제. memo 키를 `catalogThemeState(...).key` (활성 테마 · preset · 토큰 · 루트 토큰) 로 바꿔 같은 입력이면 해석하지 않는다.
+- 원복 RED 2종 잡힘: Button leaf 를 `on-accent` 로 되돌림 (2건 — Button · LinkButton) · 호스트 분기에 지역 토큰 없음 조건 추가 (1건). 복원 확인됨.
+- 수리 뒤: shared `catalog · theme · codeView` 2737 중 2736 통과 (실패 1 = `adr336ScheduleBaseline` — 일정 머리 순서 비교라 이번 변경과 무관해 보이나 HEAD 와 직접 대조하지는 않았다) · rendering 3234 중 3233 (1 skip) · builder `themes · catalogRuntime` 5008 중 5003 통과 (실패 `s2C1EnumValues` 1 · 환경 문제로 보이며 HEAD 대조 안 함) · `codex:typecheck` 6/6 · `build:specs` · `validate:sync` 통과.
+- **LOW deferred** (production 재현 없음): 기존 모델의 「재정의 추가」 목록에도 `on-accent-fill` 키가 나온다 (직접 넣으면 `on-accent` 와 갈림) · `system` 모드 + OS 다크에서 입력 칸 기본값이 Light 자동값 (표시만) · unavailable + invalid 인 RangeCalendar 시작 · 끝의 focus-visible 이 S2 `negative-900/700` 대신 `negative-fill-hover`.
+- 확인하지 못한 것: 수리한 Button 계열은 실제 Builder 에서 새 모델 Button 을 만들어 보지 않았다 (새 모델 프로젝트를 만들 경로는 Phase 4 — 생성 CSS 의 `--fg-on-accent-fill` 와 위 테스트로 확인). Phase 4 live 에서 Button · ToggleButton 을 같이 본다.
+- Phase 3 닫힘 선언 (실행자): 수리 검증에서 HIGH 0.
+
+**남은 것.** (사용자 결정 1 ~ 3 은 2026-12-12 확정 — ADR 본문) Phase 3 은 위 기록 → 4 (새 프로젝트 생성 — 기본 `adaptive-v1` Default 테마 · Publish 읽기 live) → 5 (동작 · 비용 · live · G5 호출 횟수 · 첫 로드 지연).

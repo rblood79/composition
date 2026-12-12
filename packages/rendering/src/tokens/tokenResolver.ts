@@ -174,6 +174,7 @@ const COLOR_TOKEN_TO_CSS: Record<string, string> = {
   "accent-hover": "var(--accent-hover)",
   "accent-pressed": "var(--accent-pressed)",
   "on-accent": "var(--fg-on-accent)",
+  "on-accent-fill": "var(--fg-on-accent-fill)",
   "accent-subtle": "var(--accent-subtle)",
   "accent-content": "var(--accent-content)",
   "accent-content-hover": "var(--accent-content-hover)",

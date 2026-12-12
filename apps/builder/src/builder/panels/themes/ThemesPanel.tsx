@@ -32,6 +32,7 @@ import { ThemePaletteSuggestions } from "./ThemePaletteSuggestions";
 import { ThemeListSection } from "./ThemeListSection";
 import { ThemeTokensSection } from "./ThemeTokensSection";
 import { useI18n } from "../../../i18n";
+import { adaptiveAccentHex } from "../../../../../../packages/shared/src/catalog/runtime/accentPresets";
 import { useThemesHost } from "./themesHost";
 import { FontFamilyPicker } from "../fonts/FontFamilyPicker";
 import { ColorPickerPanel } from "../styles/components/ColorPickerPanel";
@@ -83,19 +84,29 @@ const TINT_LABELS: Record<TintPreset, string> = {
 
 interface TintSwatchProps {
   tint: TintPreset;
+  /** 견본 색 — 기존 모델은 L 0.55 미리보기, `adaptive-v1` 은 승인된 원색 (ADR-344). */
+  hex: string;
+  /** 접근 이름 · 풍선 — `adaptive-v1` 은 색 이름과 HEX. */
+  label: string;
   selected: boolean;
   onSelect: (tint: TintPreset) => void;
 }
 
 const TintSwatch = memo(
-  function TintSwatch({ tint, selected, onSelect }: TintSwatchProps) {
+  function TintSwatch({
+    tint,
+    hex,
+    label,
+    selected,
+    onSelect,
+  }: TintSwatchProps) {
     const handlePress = useCallback(() => onSelect(tint), [tint, onSelect]);
-    const color = parseColor(TINT_HEX_MAP[tint]);
+    const color = parseColor(hex);
 
-    return (
+    const swatch = (
       <Button
         className="color-cell tint-swatch"
-        aria-label={TINT_LABELS[tint]}
+        aria-label={label}
         data-selected={selected || undefined}
         onPress={handlePress}
       >
@@ -103,9 +114,17 @@ const TintSwatch = memo(
         {selected && <ColorCellCheck />}
       </Button>
     );
+    // `adaptive-v1` 은 색 이름과 HEX 를 풍선으로 보인다 (기존 모델은 풍선 없음 — 변경 없음)
+    return label === TINT_LABELS[tint] ? (
+      swatch
+    ) : (
+      <ActionTooltipTrigger tooltip={label}>{swatch}</ActionTooltipTrigger>
+    );
   },
   (prev, next) =>
     prev.tint === next.tint &&
+    prev.hex === next.hex &&
+    prev.label === next.label &&
     prev.selected === next.selected &&
     prev.onSelect === next.onSelect,
 );
@@ -303,9 +322,38 @@ function ThemesContent() {
     [host],
   );
   const customAccent = host.useEffectiveAccentHex();
-  const accentHex = customAccent ?? TINT_HEX_MAP[currentTint];
+  // ADR-344 — `adaptive-v1` 테마의 견본 · 추천은 승인된 원색에서 시작한다 (기존 모델은 L 0.55 미리보기 그대로).
+  const adaptive = preset.colorModel === "adaptive-v1";
+  const resolved = host.useActiveThemeResolved();
+  const tintHex = useCallback(
+    (tint: TintPreset) =>
+      adaptive ? adaptiveAccentHex(tint) : TINT_HEX_MAP[tint],
+    [adaptive],
+  );
+  const tintLabel = useCallback(
+    (tint: TintPreset) =>
+      adaptive
+        ? `${TINT_LABELS[tint]} ${adaptiveAccentHex(tint)}`
+        : TINT_LABELS[tint],
+    [adaptive],
+  );
+  // 사용자 색이 어느 프리셋의 원색과 같으면 (루트 Accent 위의 프리셋 클릭 포함) 그 프리셋이 선택된 것이다
+  const customIsPreset =
+    adaptive && customAccent
+      ? TINT_ORDER.find(
+          (tint) =>
+            adaptiveAccentHex(tint).toLowerCase() ===
+            customAccent.toLowerCase(),
+        )
+      : undefined;
+  const accentHex = customAccent ?? tintHex(currentTint);
   const accent =
-    (customAccent && hexToOklch(customAccent)) || TINT_PRESETS[currentTint];
+    (customAccent && hexToOklch(customAccent)) ||
+    (adaptive && hexToOklch(adaptiveAccentHex(currentTint))) ||
+    TINT_PRESETS[currentTint];
+  const contrastWarnings = (resolved?.warnings ?? []).filter((warning) =>
+    warning.startsWith("ADR-344"),
+  );
   const recommended = hues && recommendTone(accent, hues);
   const recommendation = recommended && {
     accentHex,
@@ -394,7 +442,13 @@ function ThemesContent() {
                   <TintSwatch
                     key={tint}
                     tint={tint}
-                    selected={!customAccent && currentTint === tint}
+                    hex={tintHex(tint)}
+                    label={tintLabel(tint)}
+                    selected={
+                      customIsPreset
+                        ? customIsPreset === tint
+                        : !customAccent && currentTint === tint
+                    }
                     onSelect={handleTintSelect}
                   />
                 ))}
@@ -402,8 +456,8 @@ function ThemesContent() {
             </fieldset>
             <div className="fieldset-actions">
               <CustomAccentSwatch
-                hex={customAccent}
-                fallbackHex={TINT_HEX_MAP[currentTint]}
+                hex={customIsPreset ? undefined : customAccent}
+                fallbackHex={tintHex(currentTint)}
                 onCommit={handleCustomAccent}
               />
             </div>
@@ -426,6 +480,18 @@ function ThemesContent() {
               ))}
             </div>
           </fieldset>
+          {contrastWarnings.length > 0 && (
+            <fieldset className="properties-aria theme-contrast-warnings">
+              <legend className="fieldset-legend">
+                {t("themes.contrastWarnings")}
+              </legend>
+              <ul role="status">
+                {contrastWarnings.map((warning) => (
+                  <li key={warning}>{warning.replace(/^ADR-344 /, "")}</li>
+                ))}
+              </ul>
+            </fieldset>
+          )}
           {toneHex && (
             <ThemePaletteSuggestions
               accent={accentHex}

@@ -49,17 +49,31 @@ function farthest(used: readonly number[]): number {
   return best;
 }
 
-/** 선택 팔레트의 차트·컨트롤 역할. 사용자가 덮어쓴 개별 토큰은 resolver가 마지막에 적용한다. */
+/** 기존 모델이 팔레트 역할을 맞추는 바탕 — `layer-2` · `elevated` 는 뺀 채 ADR-302 값으로 고정돼 있다. */
+const LEGACY_PALETTE_BACKDROPS = [
+  "page-background",
+  "base",
+  "layer-1",
+] as const;
+
+/**
+ * 선택 팔레트의 차트·컨트롤 역할. 사용자가 덮어쓴 개별 토큰은 resolver가 마지막에 적용한다.
+ *
+ * `backdrops` (ADR-344 `adaptive-v1`): 표식 · 차트 · 외곽선이 맞출 바탕. 기본 (기존 모델) 은 세 층뿐이라 Dark 에서
+ * 더 밝은 `layer-2` 위의 선택 표식이 3 아래로 남았다 (One Material 의 `selection-accent` 2.79) — 새 모델은 기본 배경
+ * 다섯 모두를 넘긴다. 기존 모델의 출력은 기준선 fixture 로 고정돼 있어 바꾸지 않는다.
+ */
 export function applyPaletteRoles(
   roles: Record<string, string>,
   colors: AppliedThemePalette["colors"],
   tone: Ladder,
+  backdropRoles: readonly string[] = LEGACY_PALETTE_BACKDROPS,
 ): void {
   const swatches = colors.map((hex) => hexToOklch(hex)!);
   const quiet = hexToOklch(tone[500]!)!.l;
   const strong = hexToOklch(tone[900]!)!.l;
   const lightMode = strong < quiet;
-  const backdrops = [roles["page-background"]!, roles.base!, roles["layer-1"]!];
+  const backdrops = backdropRoles.map((role) => roles[role]!);
   const amounts = swatches.map((): number[] => []);
   for (let i = 0; i < CHART_CATEGORICAL_COUNT; i++) {
     const swatch = swatches[i % swatches.length]!;

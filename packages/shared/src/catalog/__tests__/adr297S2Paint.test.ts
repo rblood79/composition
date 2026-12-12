@@ -42,7 +42,7 @@ describe("ADR-297 3h — Button · ToggleButton · InlineAlert paint = S2", () =
   it("#5 pressed is the hover stop and the fill border never rings", () => {
     expect(paint("Button", "accent", {}, "pressed")).toEqual({
       background: "{color.accent-fill-hover}",
-      color: "{color.on-accent}",
+      color: "{color.on-accent-fill}",
       border: "{color.accent-fill-hover}",
     });
     expect(paint("Button", "negative", {}, "pressed").background).toBe(

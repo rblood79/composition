@@ -27,6 +27,7 @@ import type {
 import {
   CATALOG_DEFAULT_THEME_PRESET,
   CATALOG_VIRTUAL_THEME_ID,
+  catalogThemeState,
   catalogThemesView,
   catalogRootTokens,
 } from "../../../catalogRuntime/theme";
@@ -41,8 +42,11 @@ import { sameAppliedThemePalette } from "../../../../../../../packages/shared/sr
 import { normalizeThemeRgbHex } from "../../../../../../../packages/shared/src/catalog/runtime/oklchToHex";
 import {
   THEME_ACCENT_TOKEN,
+  onThemeLaddersLoaded,
   themeAccentHex,
+  themeLadderModule,
 } from "../../../../../../../packages/shared/src/catalog/runtime/themeLadders";
+import { adaptiveAccentHex } from "../../../../../../../packages/shared/src/catalog/runtime/accentPresets";
 
 /** The panel's preset patch (old `radiusScale`) as the catalog preset's (`radius`). */
 function presetPatch(patch: Partial<StoreThemePreset>): Partial<ThemePreset> {
@@ -175,6 +179,26 @@ export function createCatalogThemesHost(
       const themes = host.useThemes() as ThemesCollection;
       return useMemo(() => effectiveAccentHex(themes), [themes]);
     },
+    useActiveThemeResolved() {
+      const themes = host.useThemes() as ThemesCollection;
+      // 생성 모듈이 로드되면 같은 테마의 최종 값이 달라진다 — 다시 읽는다
+      const loaded = useSyncExternalStore(
+        onThemeLaddersLoaded,
+        themeLadderModule,
+      );
+      const adaptive =
+        themes.items[themes.active]?.preset.colorModel === "adaptive-v1";
+      // 테마가 읽는 값 (활성 테마 · preset · 토큰 · 루트 토큰) 의 key 가 같으면 다시 해석하지 않는다 —
+      //   무관한 편집 step 마다 `themes` 객체가 새로 만들어져도 해석 비용은 들지 않는다.
+      const state = adaptive ? catalogThemeState(graph()) : null;
+      const key = state?.key;
+      return useMemo(() => {
+        if (!state) return null;
+        const { colors, warnings } = state.snapshot();
+        return { light: colors.light, dark: colors.dark, warnings };
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- key 가 state 의 입력 전부를 담는다
+      }, [key, loaded]);
+    },
     useActivePreset() {
       const themes = host.useThemes() as ThemesCollection;
       return themes.items[themes.active]!.preset;
@@ -298,8 +322,45 @@ export function createCatalogThemesHost(
           ],
           "Edit accent",
         );
-      if (active.tokens[THEME_ACCENT_TOKEN] === undefined)
+      // ADR-344 — 루트의 `color.accent` 는 이 테마의 tint 를 덮는다. 새 모델에서는 프리셋 클릭이 보이지 않는 채로
+      //   끝나지 않도록 그 프리셋의 원색을 이 테마의 Custom 으로 명시한다 (루트는 건드리지 않는다).
+      //   지역 Custom 이 이미 있어도 같다 — 두 번째 클릭이 지역 값을 지워 루트 색이 다시 나오면 안 된다.
+      if (
+        active.preset.colorModel === "adaptive-v1" &&
+        themeAccentHex(catalogRootTokens(graph())) !== undefined
+      ) {
+        const presetHex = adaptiveAccentHex(accent.tint);
+        const local = active.tokens[THEME_ACCENT_TOKEN];
+        if (
+          accent.tint === active.preset.tint &&
+          typeof local?.value === "string" &&
+          normalizeThemeRgbHex(local.value) === normalizeThemeRgbHex(presetHex)
+        )
+          return false;
+        return runAll("Edit accent", [
+          ...(accent.tint !== active.preset.tint
+            ? [
+                updateTheme({
+                  id: active.id as EntryId<"theme">,
+                  preset: presetPatch({ tint: accent.tint }),
+                }),
+              ]
+            : []),
+          setThemeToken({
+            themeId: active.id as EntryId<"theme">,
+            name: THEME_ACCENT_TOKEN,
+            value: tokenValue({
+              type: "color",
+              value: presetHex,
+              source: "user-defined",
+            }),
+            newId: workspace.newId,
+          }),
+        ]);
+      }
+      if (active.tokens[THEME_ACCENT_TOKEN] === undefined) {
         return host.setActiveThemePreset({ tint: accent.tint });
+      }
       // a custom color → a preset: the tint and dropping the color are one step
       const id = active.id as EntryId<"theme">;
       return runAll("Edit accent", [

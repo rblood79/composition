@@ -7,6 +7,39 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [Card Footer paddingTop 제거] - 2026-12-13
+
+### Fixed
+
+- Card의 Footer에 크기·밀도별로 자동 적용되던 `paddingTop`을 제거했다. Canvas와 Preview에 함께 반영된다.
+
+## [Card Preview margin 제거] - 2026-12-13
+
+### Fixed
+
+- Library의 Card Preview에 크기·밀도별로 자동 적용되던 음수 margin을 제거했다. Canvas와 Preview 모두 카드의 padding 안에 Preview를 배치한다.
+
+## [ADR-344 Phase 3 — 채움 위 전경 · 달력 선택 칸 · Themes 패널] - 2026-12-13
+
+### Changed
+
+- **기존 프로젝트의 달력 선택 칸 색이 바뀐다** (사용자 결정 2026-12-12 「S2와 같게 맞춤」 — ADR-344 Decision 4): Calendar 의 선택 날짜 · RangeCalendar 의 시작 · 끝 칸이 버튼과 같은 단의 역할 (`accent-fill` · hover · pressed · focus-visible 은 `accent-fill-hover` · 글자 `on-accent-fill`, 선택 + invalid 는 `negative-fill` 계열 + `on-negative`) 을 쓴다. 기본 조합에서 Dark 선택 칸 `#4069fd` → `#345bf8`, hover Light `#3254d5` → `#274dea` · Dark `#3659d7` → `#2549e5`, Dark 선택 + invalid `#fc432e` → `#cd2e1d` (흰 글자 대비 3.51 → 5.24). Light 선택 칸 · Light invalid 는 그대로다. 선택 칸 위의 오늘 표시는 그 칸의 글자 역할을 따른다.
+
+### Added
+
+- 채움 위 전경 역할 `on-accent-fill` (`--fg-on-accent-fill`): 기존 테마는 `on-accent` 와 같은 흰색이고, `adaptive-v1` 테마는 흑백 중에서 고른다 (Green · Turquoise · Cyan 의 Light 등은 검정). 색 델타에서 직접 지정할 수 있다. Button · LinkButton · ActionButton · ToggleButton 의 채움 위 글자도 이 역할을 읽는다 (기존 테마는 값이 그대로).
+- Themes 패널 (`adaptive-v1` 테마만): 색 견본이 승인된 10색 원색이고 색 이름과 HEX 를 풍선으로 보인다. 색 토큰은 자동값과 같은 값도 저장해 잠그고 (목록에서 지워야 풀린다), 입력 칸이 보이는 기본값은 그 테마의 해석된 자동값이다. 루트에 Accent 가 있어도 프리셋을 누르면 그 원색이 이 테마에 적용된다. 대비를 맞출 수 없는 경우 경고를 Colors 구획에 표시한다.
+
+### Fixed
+
+- `adaptive-v1` 테마에서 추천 팔레트를 적용하면 Dark 의 `layer-2` 위 선택 표식 (Checkbox · Radio) 이 대비 3 아래 (One Material 2.79) 였다. 새 모델은 기본 배경 다섯 모두에 맞춘다 (기존 테마의 출력은 그대로).
+
+## [ADR-344 Phase 2 — Accent 원색 보존 생성기] - 2026-12-13
+
+### Added
+
+- `adaptive-v1` 색 모델의 생성기를 추가했다 (ADR-344): 승인된 10색 원색표와, Tone 의 5개 배경 대비 3 · 글자 대비 4.5 를 만족하도록 채움 명도만 옮기고 흑백 전경을 고르는 탐색. 10색 × 9 Tone × 2모드 중 원색이 그대로 남는 조합은 144/180 이다. 기본 조합 (Blue · Neutral) 은 생성 모듈 없이 쓰는 생성 seed 를 갖는다. 기존 테마와 프로젝트의 색은 바뀌지 않는다 (기준선 90조합 고정본과 같음). 새 프로젝트가 이 모델을 쓰는 것은 이후 단계다.
+
 ## [ADR-344 Phase 1 — 테마 색 모델 필드] - 2026-12-12
 
 ### Changed

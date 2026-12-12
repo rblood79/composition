@@ -119,6 +119,16 @@
     color: var(--negative);
   }
 
+  /* ADR-344 — adaptive-v1 대비 진단 (snapshot 경고) */
+  .theme-contrast-warnings ul {
+    margin: 0;
+    padding: 0 var(--spacing);
+    list-style: none;
+    font-size: var(--text-xs);
+    line-height: var(--text-xs--line-height);
+    color: var(--negative);
+  }
+
   /* 토큰 재정의 — 행은 공용 .fieldset-row */
   .theme-token-list,
   .theme-token-add {

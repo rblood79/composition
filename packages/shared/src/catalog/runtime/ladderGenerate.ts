@@ -32,6 +32,7 @@ import {
 import { contrastRatio, relativeLuminance } from "./accentContrast";
 import { hexToOklch, oklchToHexInGamut } from "./oklchToHex";
 import { applyPaletteRoles } from "./paletteRoles";
+import { solveAccentFill } from "./adaptiveAccent";
 
 export type LadderMode = "light" | "dark";
 export type Ladder = Readonly<Record<number, string>>;
@@ -42,10 +43,26 @@ export interface LadderHue {
   h: number;
 }
 
+/**
+ * ADR-344 `adaptive-v1` — 원색 HEX 를 보존하고 채움 (`accent-fill` · hover) 과 그 전경만 배경에 맞춰 정한다.
+ * 사다리 (`accent`) 의 (c, h) 는 같은 원색 HEX 에서 읽는다 (호출자가 넘긴다).
+ */
+export interface AdaptiveAccentInput {
+  /** 원색 — 소문자 `#rrggbb`. */
+  origin: string;
+  /** 명시한 배경 층 (최종 값 — 델타 · 전파 적용 뒤). 역할 계산의 입력이다. */
+  backgrounds?: Partial<Record<(typeof LAYER_ROLES)[number], string>>;
+  /** 명시한 채움 · hover · 전경 (`on-accent`) — 그대로 두고 나머지만 맞춘다. */
+  lockedFill?: string;
+  lockedHover?: string;
+  foreground?: string;
+}
+
 export interface ThemeLadderInput {
   accent?: LadderHue;
   tone?: LadderHue;
   palette?: AppliedThemePalette["colors"];
+  adaptive?: AdaptiveAccentInput;
 }
 
 export interface GeneratedThemeColors {
@@ -54,6 +71,14 @@ export interface GeneratedThemeColors {
   ladders: Record<"accent" | "tone", Record<LadderMode, Ladder>>;
   /** 4단계 수리 뒤에도 남은 대비 실패 — `<mode> <role> vs <against> <ratio> < <min>`. */
   failures: string[];
+  /**
+   * `adaptive-v1` 만 — 채움 위 전경 (`on-accent-fill`, 모드별 · 역할 별칭은 Phase 3 전까지 맵에 싣지 않는다) 과
+   * 채움을 정하지 못한 사유 (그때 채움 · hover 는 사다리 값 그대로).
+   */
+  adaptive?: {
+    onAccentFill: Record<LadderMode, string>;
+    failures: string[];
+  };
 }
 
 /** 비기본 Tone 의 (c, h) — Tailwind 500 단의 oklch (ADR-302 §3-5 · 사용자 결정 7: 이름 유지, 값만 생성). */
@@ -227,6 +252,17 @@ function roleConstraints(): Map<string, Constraint[]> {
   return out;
 }
 const ROLE_CONSTRAINTS = roleConstraints();
+const NO_ROLES: ReadonlySet<string> = new Set();
+const NON_FILL_ROLES: ReadonlySet<string> = new Set(
+  [...ROLE_CONSTRAINTS.keys()].filter(
+    (role) => role !== "accent-fill" && role !== "accent-fill-hover",
+  ),
+);
+/** `adaptive-v1` 은 채움 두 역할을 `adaptiveAccent.ts` 가 정한다 — 사다리 수리는 건드리지 않는다. */
+const ADAPTIVE_FILL_ROLES: ReadonlySet<string> = new Set([
+  "accent-fill",
+  "accent-fill-hover",
+]);
 
 function failing(
   value: string,
@@ -281,8 +317,10 @@ function repairRoles(
   axes: Record<"accent" | "tone", Ladder>,
   hues: Partial<Record<"accent" | "tone", LadderHue>>,
   failures: string[],
+  skip: ReadonlySet<string> = NO_ROLES,
 ): void {
   for (const [role, constraints] of ROLE_CONSTRAINTS) {
+    if (skip.has(role)) continue;
     const entry = COLOR_ALIASES[role as keyof typeof COLOR_ALIASES] as
       ColorAliasEntry | undefined;
     const value = roles[role];
@@ -377,6 +415,8 @@ export function buildThemeColors(
   input: ThemeLadderInput,
 ): GeneratedThemeColors {
   const failures: string[] = [];
+  const adaptiveFailures: string[] = [];
+  const onAccentFill = {} as Record<LadderMode, string>;
   const ladders = {
     accent: {} as Record<LadderMode, Ladder>,
     tone: {} as Record<LadderMode, Ladder>,
@@ -408,10 +448,68 @@ export function buildThemeColors(
       const { c, h } = input.tone;
       roles["page-background"] = oklchToHexInGamut(0.98, c * 0.25, h);
     }
+    const adaptive = input.adaptive;
+    if (adaptive)
+      for (const layer of LAYER_ROLES) {
+        const explicit = adaptive.backgrounds?.[layer];
+        if (explicit) roles[layer] = explicit;
+      }
     if (input.accent || input.tone)
-      repairRoles(roles, mode, axes, input, failures);
-    if (input.palette) applyPaletteRoles(roles, input.palette, tone);
+      repairRoles(
+        roles,
+        mode,
+        axes,
+        input,
+        failures,
+        adaptive ? ADAPTIVE_FILL_ROLES : NO_ROLES,
+      );
+    if (adaptive) {
+      const outcome = solveAccentFill({
+        origin: adaptive.origin,
+        mode,
+        backgrounds: LAYER_ROLES.map((layer) => roles[layer]!),
+        foreground: adaptive.foreground,
+        lockedFill: adaptive.lockedFill,
+        lockedHover: adaptive.lockedHover,
+      });
+      if (outcome.ok) {
+        roles["accent-fill"] = outcome.value.fill;
+        roles["accent-fill-hover"] = outcome.value.hover;
+        onAccentFill[mode] = outcome.value.foreground;
+      } else {
+        adaptiveFailures.push(`${mode} ${outcome.reason}`);
+        // 해가 없으면 채움 두 역할만 같은 Tone 의 기존 보정값 (사다리 수리 결과) 으로 되돌린다 — 수리를 건너뛴
+        // 값이 그대로 남지 않게. 명시값은 resolver 가 그 뒤에 다시 덮는다.
+        const repaired = { ...roles };
+        repairRoles(repaired, mode, axes, input, [], NON_FILL_ROLES);
+        for (const role of ADAPTIVE_FILL_ROLES)
+          if (repaired[role]) roles[role] = repaired[role]!;
+        const fill = adaptive.lockedFill ?? roles["accent-fill"]!;
+        onAccentFill[mode] =
+          adaptive.foreground ??
+          (contrastRatio(fill, "#ffffff") >= contrastRatio(fill, "#000000")
+            ? "#ffffff"
+            : "#000000");
+      }
+    }
+    // ADR-344 — 채움 위 전경은 역할 값이다 (`--fg-on-accent-fill`). 기존 모델은 alias 표의 상수 (흰색) 그대로.
+    if (adaptive) roles["on-accent-fill"] = onAccentFill[mode];
+    if (input.palette)
+      applyPaletteRoles(
+        roles,
+        input.palette,
+        tone,
+        adaptive ? LAYER_ROLES : undefined,
+      );
     out[mode] = roles;
   }
-  return { light: out.light, dark: out.dark, ladders, failures };
+  return {
+    light: out.light,
+    dark: out.dark,
+    ladders,
+    failures,
+    ...(input.adaptive && {
+      adaptive: { onAccentFill, failures: adaptiveFailures },
+    }),
+  };
 }

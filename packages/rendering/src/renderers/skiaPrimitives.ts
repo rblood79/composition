@@ -2117,13 +2117,19 @@ const calendarMonthGrid: SkiaPrimitiveDrawFn = ({ props, size, paint }) => {
     const selection = new Map<string, string>();
     for (const [row, col, how] of model.selected ?? [])
       selection.set(`${row}:${col}`, how);
-    const selectedText = props._selectedText as ColorValue | undefined;
     // (RAC's invalid value — `model.invalid`: its selected cells in the rule's invalid paint.)
     const invalid = model.invalid === true;
+    // ADR-344 — 선택 칸의 면 · 글자 · 오늘 표시는 한 쌍이다 (invalid 는 `negative-fill` · `on-negative`).
+    const selectedText = invalid
+      ? ((props._invalidText as ColorValue | undefined) ??
+        ("{color.on-negative}" as TokenRef))
+      : ((props._selectedText as ColorValue | undefined) ??
+        ("{color.on-accent-fill}" as TokenRef));
     const selectedFill = invalid
       ? ((props._invalidFill as ColorValue | undefined) ??
-        ("{color.negative}" as TokenRef))
-      : (props._selectedFill as ColorValue | undefined);
+        ("{color.negative-fill}" as TokenRef))
+      : ((props._selectedFill as ColorValue | undefined) ??
+        ("{color.accent-fill}" as TokenRef));
     const bandFill = invalid
       ? ((props._bandInvalidFill as ColorValue | undefined) ??
         ("{color.negative-subtle}" as TokenRef))
@@ -2194,10 +2200,10 @@ const calendarMonthGrid: SkiaPrimitiveDrawFn = ({ props, size, paint }) => {
             x: cellLeft + cellSize / 2,
             y: cy,
             radius: cellSize / 2,
-            fill: selectedFill ?? ("{color.accent}" as TokenRef),
+            fill: selectedFill,
           });
         const dayFill = filled
-          ? (selectedText ?? ("{color.on-accent}" as TokenRef))
+          ? selectedText
           : disabled.has(`${row}:${col}`)
             ? (disabledText ?? ("{color.disabled-content}" as TokenRef))
             : textColor;
@@ -2237,8 +2243,11 @@ const calendarMonthGrid: SkiaPrimitiveDrawFn = ({ props, size, paint }) => {
             y: cy + cellSize / 2 - 4,
             radius: 3,
             fill: filled
-              ? ((props._selectedTodayDot as ColorValue | undefined) ??
-                ("{color.on-accent}" as TokenRef))
+              ? invalid
+                ? ((props._invalidTodayDot as ColorValue | undefined) ??
+                  selectedText)
+                : ((props._selectedTodayDot as ColorValue | undefined) ??
+                  selectedText)
               : ("{color.accent}" as TokenRef),
           });
       });

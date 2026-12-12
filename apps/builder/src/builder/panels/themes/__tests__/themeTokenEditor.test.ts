@@ -97,3 +97,32 @@ describe("themeTokenEditor — 카테고리 · 키 · 값 검증 (ADR-227 Phase 
     });
   });
 });
+
+describe("themeTokenEditor — adaptive-v1 테마의 색 입력 (ADR-344)", () => {
+  const seed = String(themeTokenSeedValue("color", "on-accent"));
+
+  it("기존 모델은 seed 와 같은 색이면 델타를 지운다 (변경 없음)", () => {
+    expect(parseThemeTokenInput("color", "on-accent", seed)).toEqual({
+      entry: null,
+    });
+  });
+
+  it("새 모델은 같은 색도 저장한다 — 토큰이 있다는 것이 잠금이다", () => {
+    expect(
+      parseThemeTokenInput("color", "on-accent", seed, { adaptive: true }),
+    ).toEqual({
+      entry: { type: "color", value: seed.toLowerCase(), source: "spec-token" },
+    });
+  });
+
+  it("새 모델에서도 색 밖의 분류는 seed 와 같으면 델타를 지운다", () => {
+    expect(
+      parseThemeTokenInput(
+        "radius",
+        "md",
+        String(themeTokenSeedValue("radius", "md")),
+        { adaptive: true },
+      ),
+    ).toEqual({ entry: null });
+  });
+});

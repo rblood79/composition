@@ -195,7 +195,11 @@ const CASES: ReadonlyArray<readonly [string, Record<string, unknown>, string]> =
     // The binding's granularity default (`day`) — a placeholder shows no text (RAC: it seeds typing
     // and the month the calendar opens on).
     ["datefield", { value: "2026-11-05T21:07" }, "date-time, no granularity"],
-    ["datepicker", { placeholderValue: "2026-11-05T21:07" }, "time placeholder"],
+    [
+      "datepicker",
+      { placeholderValue: "2026-11-05T21:07" },
+      "time placeholder",
+    ],
     ["datepicker", { placeholderValue: "2026-11-05" }, "date placeholder"],
     [
       "datepicker",
@@ -436,6 +440,25 @@ describe("ADR-309 — a disabled day's color comes from the rule", () => {
   });
 });
 
+describe("ADR-344 Decision 4 — a selected day's paint is the button family's roles", () => {
+  it("the Calendar grid reads face · text · today mark (and the invalid pair) from the rule", async () => {
+    const { workspace } = await place("calendar");
+    const root = workspace.root;
+    const record = root.recordsOfSource(FIELD)[0]!;
+    const paint = catalogCalendarGridPaintProps(root, record as never);
+    const token = (name: string) =>
+      resolveToken(`{color.${name}}` as never, root.colorMode);
+    expect(paint).toMatchObject({
+      _selectedFill: token("accent-fill"),
+      _selectedText: token("on-accent-fill"),
+      _selectedTodayDot: token("on-accent-fill"),
+      _invalidFill: token("negative-fill"),
+      _invalidText: token("on-negative"),
+      _invalidTodayDot: token("on-negative"),
+    });
+  });
+});
+
 /**
  * (2026-11-18, 사용자 §7-5 「전부 S2 로」) `hideTimeZone` 기본 = S2 · RAC 의 false — a zoned time
  * shows its zone on the Canvas and in the DOM until the author hides it.
@@ -450,8 +473,8 @@ describe("S2 hideTimeZone default (false)", () => {
           .filter((record) => root.typeOf(record) === "DateInput")
           .some((record) => {
             root.getGeometry([record.id]);
-            return (root.dateSegmentPaint(record.id)?.runs ?? []).some(
-              (run) => /GMT/.test(run.text),
+            return (root.dateSegmentPaint(record.id)?.runs ?? []).some((run) =>
+              /GMT/.test(run.text),
             );
           });
       };

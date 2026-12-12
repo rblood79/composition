@@ -756,3 +756,183 @@ describe("ADR-248 Phase 4e-4d-4 Themes panel host", () => {
     ).toEqual(["typography.base-line-height"]);
   });
 });
+
+describe("ADR-344 Phase 3 Themes panel host — adaptive-v1", () => {
+  const activeTheme = (workspace: CatalogWorkspace) => {
+    const themes = catalogThemesView(workspace.runtime.graph);
+    return themes.items[themes.active]!;
+  };
+
+  it("해석된 자동값 · 경고를 읽는다 — 기존 모델 테마는 null", async () => {
+    const { workspace } = await open();
+    const host = createCatalogThemesHost(workspace);
+    const { result, rerender } = renderHook(() =>
+      host.useActiveThemeResolved(),
+    );
+    // 가상 테마 (기존 모델)
+    expect(result.current).toBeNull();
+    workspace.execute(
+      createTheme({
+        theme: theme({ colorModel: "adaptive-v1", tint: "green" }),
+        activate: true,
+      }),
+    );
+    rerender();
+    // Green + Neutral Light: 원색 유지 · 전경 검정 (breakdown 표)
+    expect(result.current?.light["accent-fill"]).toBe("#00965e");
+    expect(result.current?.light["on-accent-fill"]).toBe("#000000");
+    expect(
+      result.current?.warnings.filter((w) => w.startsWith("ADR-344")),
+    ).toEqual([]);
+  });
+
+  it("루트에 Accent 가 있어도 프리셋 클릭은 그 원색을 이 테마의 Custom 으로 명시한다 (한 단계)", async () => {
+    const { workspace } = await open();
+    const graph = workspace.runtime.graph;
+    const host = createCatalogThemesHost(workspace);
+    const rootToken = "project:token:root-accent" as EntryId<"token">;
+    const projectEntry = graph.getEntry(workspace.projectId) as ProjectEntry;
+    workspace.execute(() => ({
+      label: "Root accent",
+      ops: [
+        {
+          kind: "put",
+          entry: {
+            kind: "token",
+            id: rootToken,
+            name: "color.accent",
+            tokenType: "color",
+            value: "#112233",
+            source: "user-defined",
+          },
+        },
+        { kind: "put", entry: { ...projectEntry, tokenIds: [rootToken] } },
+      ],
+    }));
+    workspace.execute(
+      createTheme({
+        theme: theme({ colorModel: "adaptive-v1" }),
+        activate: true,
+      }),
+    );
+    const revision = graph.revision;
+    expect(host.setActiveThemeAccent({ tint: "orange" })).toBe(true);
+    expect(graph.revision).toBe(revision + 1);
+    expect(activeTheme(workspace).tokens["color.accent"]?.value).toBe(
+      "#E87722",
+    );
+    expect(activeTheme(workspace).preset.tint).toBe("orange");
+    // 루트는 건드리지 않는다
+    expect((graph.getEntry(rootToken) as { value: unknown }).value).toBe(
+      "#112233",
+    );
+    workspace.undo();
+    expect(activeTheme(workspace).tokens["color.accent"]).toBeUndefined();
+    expect(activeTheme(workspace).preset.tint).toBe("blue");
+  });
+
+  it("루트 Accent 위의 두 번째 프리셋 클릭도 지역 Custom 을 유지한다 (같은 견본은 변경 없음, 다른 견본은 교체)", async () => {
+    const { workspace } = await open();
+    const graph = workspace.runtime.graph;
+    const host = createCatalogThemesHost(workspace);
+    const rootToken = "project:token:root-accent2" as EntryId<"token">;
+    const projectEntry = graph.getEntry(workspace.projectId) as ProjectEntry;
+    workspace.execute(() => ({
+      label: "Root accent",
+      ops: [
+        {
+          kind: "put",
+          entry: {
+            kind: "token",
+            id: rootToken,
+            name: "color.accent",
+            tokenType: "color",
+            value: "#112233",
+            source: "user-defined",
+          },
+        },
+        { kind: "put", entry: { ...projectEntry, tokenIds: [rootToken] } },
+      ],
+    }));
+    workspace.execute(
+      createTheme({
+        theme: theme({ colorModel: "adaptive-v1" }),
+        activate: true,
+      }),
+    );
+    expect(host.setActiveThemeAccent({ tint: "orange" })).toBe(true);
+    // 같은 견본을 다시 누르면 변경 없음 — 지역 값이 지워져 루트 색이 나오지 않는다
+    const revision = graph.revision;
+    expect(host.setActiveThemeAccent({ tint: "orange" })).toBe(false);
+    expect(graph.revision).toBe(revision);
+    expect(activeTheme(workspace).tokens["color.accent"]?.value).toBe(
+      "#E87722",
+    );
+    // 다른 견본은 지역 값을 그 견본의 원색으로 바꾼다
+    expect(host.setActiveThemeAccent({ tint: "green" })).toBe(true);
+    expect(activeTheme(workspace).preset.tint).toBe("green");
+    expect(
+      String(
+        activeTheme(workspace).tokens["color.accent"]?.value,
+      ).toLowerCase(),
+    ).not.toBe("#112233");
+    expect(activeTheme(workspace).tokens["color.accent"]).toBeDefined();
+  });
+
+  it("기존 모델은 루트 Accent 위의 프리셋 클릭이 tint 만 바꾼다 (변경 없음)", async () => {
+    const { workspace } = await open();
+    const graph = workspace.runtime.graph;
+    const host = createCatalogThemesHost(workspace);
+    const rootToken = "project:token:root-accent" as EntryId<"token">;
+    const projectEntry = graph.getEntry(workspace.projectId) as ProjectEntry;
+    workspace.execute(() => ({
+      label: "Root accent",
+      ops: [
+        {
+          kind: "put",
+          entry: {
+            kind: "token",
+            id: rootToken,
+            name: "color.accent",
+            tokenType: "color",
+            value: "#112233",
+            source: "user-defined",
+          },
+        },
+        { kind: "put", entry: { ...projectEntry, tokenIds: [rootToken] } },
+      ],
+    }));
+    workspace.execute(createTheme({ theme: theme(), activate: true }));
+    expect(host.setActiveThemeAccent({ tint: "orange" })).toBe(true);
+    expect(activeTheme(workspace).tokens["color.accent"]).toBeUndefined();
+    expect(activeTheme(workspace).preset.tint).toBe("orange");
+  });
+
+  it("색 입력은 자동값과 같아도 저장되고 목록에서 지워야 자동값으로 돌아간다", async () => {
+    const { workspace } = await open();
+    const host = createCatalogThemesHost(workspace);
+    workspace.execute(
+      createTheme({
+        theme: theme({ colorModel: "adaptive-v1", tint: "green" }),
+        activate: true,
+      }),
+    );
+    const white = {
+      type: "color" as const,
+      value: "#ffffff",
+      source: "spec-token" as const,
+    };
+    // 새 모델에서 패널이 만드는 entry (자동값과 같아도 null 이 아니다)
+    expect(host.setThemeToken(THEME, "color.on-accent", white)).toBe(true);
+    expect(activeTheme(workspace).tokens["color.on-accent"]?.value).toBe(
+      "#ffffff",
+    );
+    // Accent 를 바꿔도 그 값이 이긴다
+    expect(host.setActiveThemeAccent({ tint: "blue" })).toBe(true);
+    expect(activeTheme(workspace).tokens["color.on-accent"]?.value).toBe(
+      "#ffffff",
+    );
+    expect(host.setThemeToken(THEME, "color.on-accent", null)).toBe(true);
+    expect(activeTheme(workspace).tokens["color.on-accent"]).toBeUndefined();
+  });
+});

@@ -114,7 +114,7 @@
 
 .react-aria-ToggleButton:where([data-variant="default"][data-selected][data-emphasized]) {
   background: var(--accent-fill);
-  color: var(--fg-on-accent);
+  color: var(--fg-on-accent-fill);
 }
 
 .react-aria-ToggleButton:where([data-variant="default"][data-selected][data-emphasized][data-hovered]) {

@@ -3,7 +3,7 @@
    *
    * 범위 선택 = S2 RangeCalendar 형태 (사용자 2026-10-13 「RSC 와 같은 형태로」 — S2 1.8.0
    * `Calendar.tsx` `cellInnerStyles` · `selectionBackgroundStyles` · `selectionBorderStyles`):
-   *   - 시작 · 종료일 = 꽉 찬 accent 원 (흰 글자), 중간 날짜 = 원 없이 보통 글자.
+   *   - 시작 · 종료일 = 꽉 찬 accent-fill 원 (글자 on-accent-fill), 중간 날짜 = 원 없이 보통 글자.
    *   - 기간 뒤 연한 띠 (`--accent-subtle`) + 1px 테두리 (`--focus-ring`). 띠는 날짜 사이 간격
    *     (td padding) 까지 메워 이어지고, 시작 · 끝 · 주의 첫/끝 날 · 달의 첫/끝 날에서 둥글게 끝난다.
    *   - 하루만 고른 기간 (시작 = 끝) 은 띠 없이 원 하나.
@@ -11,26 +11,6 @@
    * Canvas 는 달력 선택을 그리지 않는다 (선택은 Preview 실행 상태).
    */
   /* ADR-297 Phase 3g: a catalog RangeCalendar's band · selected · focus cells are the RangeCalendar rule's
-     tree (generated `partStateStyles`) — the scoped blocks below are Builder widgets'. */
-
-  .react-aria-RangeCalendar {
-    .react-aria-CalendarCell {
-      /* 시작 · 종료일: 꽉 찬 accent 원 */
-      &[data-selection-start],
-      &[data-selection-end] {
-        background: var(--accent);
-        color: var(--fg-on-accent);
-
-        &[data-hovered],
-        &[data-pressed] {
-          background: var(--accent-pressed);
-        }
-
-        &[data-invalid] {
-          background: var(--negative);
-          color: var(--fg-on-accent);
-        }
-      }
-    }
-  }
+     tree (generated `partStateStyles`). ADR-344: the start · end circles joined them (face `accent-fill` · text
+     `on-accent-fill`, invalid `negative-fill` · `on-negative`) — this sheet holds no state paint now. */
 }

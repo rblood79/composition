@@ -55,16 +55,28 @@ import {
   DEFAULT_BASE_TYPOGRAPHY,
   type BaseTypography,
 } from "./fontDefaults";
-import { hexToOklch } from "./oklchToHex";
+import { adaptiveAccentHex } from "./accentPresets";
+import { ADAPTIVE_DEFAULT_SEED } from "./adaptiveDefaultSeed.generated";
+import { hexToOklch, normalizeThemeRgbHex } from "./oklchToHex";
 import type { NeutralPreset } from "./neutralToSkiaColors";
 import { resolveRadiusTokens } from "./radiusScaleToSkia";
 import {
   THEME_LADDERS_PENDING,
   themeAccentHex,
+  themeHasColorTokens,
   themeLadderModule,
   themeNeedsLadders,
 } from "./themeLadders";
 import { TINT_PRESETS, type TintPreset } from "./tintToSkiaColors";
+
+/** ADR-344 — 채움 대비의 기준이 되는 배경 층 (breakdown §3 「역할과 상태」). */
+const ADAPTIVE_BACKGROUND_ROLES = [
+  "page-background",
+  "base",
+  "layer-1",
+  "layer-2",
+  "elevated",
+] as const;
 
 export interface ThemeCssVar {
   name: string;
@@ -235,19 +247,46 @@ export function resolveThemeSnapshot(
 
   // ── seed ──
   const accentHex = themeAccentHex(delta);
-  const { c, h, isDefault } = tintOf(preset, accentHex, warnings);
+  const adaptive = preset.colorModel === "adaptive-v1";
   const neutral = (preset.neutral || "neutral") as NeutralPreset;
+  const needsLadders = themeNeedsLadders(
+    preset,
+    accentHex,
+    themeHasColorTokens(delta),
+  );
   // ADR-302 — 비기본 축은 생성 사다리 (lazy). 로드 전이면 seed 로 두고 알린다 (세션이 로드 뒤 다시 적용).
-  const ladders = themeNeedsLadders(preset, accentHex)
-    ? themeLadderModule()
-    : undefined;
-  if (themeNeedsLadders(preset, accentHex) && !ladders)
-    warnings.push(THEME_LADDERS_PENDING);
-  const generated = ladders?.buildThemeColors({
-    accent: isDefault ? undefined : { c, h },
-    tone: neutral === "neutral" ? undefined : ladders.TONE_PRESET_HUES[neutral],
-    palette: preset.suggestedPalette?.colors,
-  });
+  const ladders = needsLadders ? themeLadderModule() : undefined;
+  if (needsLadders && !ladders) warnings.push(THEME_LADDERS_PENDING);
+  let generated:
+    ReturnType<NonNullable<typeof ladders>["buildThemeColors"]> | undefined;
+  if (adaptive) {
+    // ADR-344 — 원색 HEX 가 입력이다 (프리셋이든 사용자 색이든 같은 HEX 에서 (c, h) 를 읽는다).
+    const origin = adaptiveOrigin(preset.tint, accentHex, warnings);
+    if (!needsLadders)
+      // 입력이 고정된 기본 조합 — 생성기 결과 전체 (역할 · 두 축 사다리 · 전경) 를 싣는다. 생성기와 같아야 한다.
+      generated = ADAPTIVE_DEFAULT_SEED;
+    else if (ladders) {
+      const { c, h } = hexToOklch(origin)!;
+      const explicit = explicitAdaptiveInputs(delta, warnings);
+      generated = ladders.buildThemeColors({
+        accent: { c, h },
+        tone:
+          neutral === "neutral" ? undefined : ladders.TONE_PRESET_HUES[neutral],
+        palette: preset.suggestedPalette?.colors,
+        adaptive: { origin, ...explicit },
+      });
+    }
+    for (const failure of generated?.adaptive?.failures ?? [])
+      warnings.push(`ADR-344 대비 미달: ${failure}`);
+  } else {
+    const { c, h, isDefault } = tintOf(preset, accentHex, warnings);
+    generated = ladders?.buildThemeColors({
+      accent: isDefault ? undefined : { c, h },
+      tone:
+        neutral === "neutral" ? undefined : ladders.TONE_PRESET_HUES[neutral],
+      palette: preset.suggestedPalette?.colors,
+    });
+  }
   for (const failure of generated?.failures ?? [])
     warnings.push(`ADR-302 대비 미달: ${failure}`);
   const light: Record<string, string> = {
@@ -476,6 +515,7 @@ export function resolveThemeSnapshot(
     "neutral-subtle": ["neutral-surface"],
     border: ["neutral-outline"],
     "accent-hover": ["accent-fill-hover"],
+    "on-accent": ["on-accent-fill"],
     "accent-content": ["selection-accent"],
     "accent-content-hover": ["selection-accent-hover"],
     negative: ["negative-fill", "selection-negative"],
@@ -518,6 +558,66 @@ export function resolveThemeSnapshot(
     touchCssVars,
     cssVars,
     warnings,
+  };
+}
+
+/** `adaptive-v1` 의 원색 — 유효한 `color.accent` 가 있으면 그것, 없으면 tint 표의 HEX. 소문자 `#rrggbb`. */
+function adaptiveOrigin(
+  tint: string,
+  accentHex: string | undefined,
+  warnings: string[],
+): string {
+  if (accentHex) {
+    const normalized = normalizeThemeRgbHex(accentHex);
+    if (normalized) return normalized;
+    warnings.push(
+      `color.accent "${accentHex}" 는 hex 가 아니라 tint 프리셋으로 대체`,
+    );
+  }
+  return adaptiveAccentHex(tint).toLowerCase();
+}
+
+/**
+ * 역할 계산의 입력이 되는 명시 델타 (ADR-344 §3.3) — 배경 층 · 채움 · hover · 전경. 델타를 적용하는 단계보다 앞서
+ * 읽는다 (배경이 후보 탐색의 입력이라). 기존 `legacyColorRoles` 전파 (`base` → `page-background`, `accent-hover` →
+ * `accent-fill-hover`) 와 같은 우선순위다. 불투명 6자리 HEX 가 아니면 대비를 판정할 수 없어 입력에서 빼고 알린다.
+ */
+function explicitAdaptiveInputs(
+  delta: TokensSnapshot,
+  warnings: string[],
+): {
+  backgrounds: Partial<
+    Record<(typeof ADAPTIVE_BACKGROUND_ROLES)[number], string>
+  >;
+  lockedFill?: string;
+  lockedHover?: string;
+  foreground?: string;
+} {
+  const read = (key: string): string | undefined => {
+    const value = delta[`color.${key}`]?.value;
+    if (typeof value !== "string" || value.trim() === "") return undefined;
+    if (/^#[0-9a-f]{6}$/i.test(value.trim())) return value.trim().toLowerCase();
+    warnings.push(
+      `ADR-344 color.${key} "${value}" 는 #rrggbb 가 아니라 대비를 판정할 수 없음 — 역할 계산 입력에서 제외`,
+    );
+    return undefined;
+  };
+  const backgrounds: Partial<
+    Record<(typeof ADAPTIVE_BACKGROUND_ROLES)[number], string>
+  > = {};
+  for (const layer of ADAPTIVE_BACKGROUND_ROLES) {
+    const value = read(layer);
+    if (value) backgrounds[layer] = value;
+  }
+  const base = backgrounds.base;
+  if (base && !backgrounds["page-background"])
+    backgrounds["page-background"] = base;
+  return {
+    backgrounds,
+    lockedFill: read("accent-fill"),
+    lockedHover: read("accent-fill-hover") ?? read("accent-hover"),
+    // 직접 지정한 전용 전경 → 명시 `on-accent` → 자동 선택 (ADR-344 §3 `on-accent-fill`)
+    foreground: read("on-accent-fill") ?? read("on-accent"),
   };
 }
 

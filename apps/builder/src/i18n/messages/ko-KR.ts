@@ -2483,6 +2483,7 @@ const catalog: TranslationKeys = {
     addOverride: "재정의 추가",
     reset: "초기화",
     invalidValue: "값이 유효하지 않습니다",
+    contrastWarnings: "대비 확인이 필요합니다",
     catColor: "색상",
     catTypography: "타이포그래피",
     catRadius: "반경",

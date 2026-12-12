@@ -202,3 +202,66 @@ describe("skiaPrimitive 'calendar_month_grid' — CalendarGrid value-fill (ADR-9
     expect(day1.x).toBe(((first - 3 + 7) % 7) * 34 + 2);
   });
 });
+
+describe("ADR-344 — 선택 칸의 면 · 글자 · 오늘 표시는 한 쌍이다", () => {
+  const grid = (invalid: boolean) =>
+    JSON.stringify({
+      weekdays: ["S", "M", "T", "W", "T", "F", "S"],
+      rows: [["1", "2", "3", "4", "5", "6", "7"]],
+      today: [0, 2],
+      selected: [[0, 2, "selected"]],
+      ...(invalid && { invalid: true as const }),
+    });
+  const run = (invalid: boolean, extra: Record<string, unknown> = {}) =>
+    draw({
+      props: { _calendarGrid: grid(invalid), defaultToday: true, ...extra },
+      size: sizeMd,
+      visual,
+      style: undefined,
+    })!;
+  const fillOfDay = (shapes: Shape[], day: string) =>
+    (
+      texts(shapes).find((s) => (s as { text?: string }).text === day) as {
+        fill?: string;
+      }
+    ).fill;
+  const filledCircle = (shapes: Shape[]) =>
+    (circles(shapes).find((s) => (s as { radius?: number }).radius !== 3) ??
+      {}) as { fill?: string };
+  const todayDot = (shapes: Shape[]) =>
+    (circles(shapes).find((s) => (s as { radius?: number }).radius === 3) ??
+      {}) as { fill?: string };
+
+  it("규칙 값이 없는 폴백도 버튼 계열 역할이다 (accent-fill · on-accent-fill)", () => {
+    const shapes = run(false);
+    expect(filledCircle(shapes).fill).toBe("{color.accent-fill}");
+    expect(fillOfDay(shapes, "3")).toBe("{color.on-accent-fill}");
+    expect(todayDot(shapes).fill).toBe("{color.on-accent-fill}");
+  });
+
+  it("invalid 는 negative-fill 면 위의 on-negative — 오늘 표시도 같다", () => {
+    const shapes = run(true);
+    expect(filledCircle(shapes).fill).toBe("{color.negative-fill}");
+    expect(fillOfDay(shapes, "3")).toBe("{color.on-negative}");
+    expect(todayDot(shapes).fill).toBe("{color.on-negative}");
+  });
+
+  it("규칙이 읽어 준 값이 있으면 그것을 쓴다 — invalid 는 invalid 쌍", () => {
+    const paint = {
+      _selectedFill: "#111111",
+      _selectedText: "#222222",
+      _selectedTodayDot: "#333333",
+      _invalidFill: "#444444",
+      _invalidText: "#555555",
+      _invalidTodayDot: "#666666",
+    };
+    const ok = run(false, paint);
+    expect(filledCircle(ok).fill).toBe("#111111");
+    expect(fillOfDay(ok, "3")).toBe("#222222");
+    expect(todayDot(ok).fill).toBe("#333333");
+    const bad = run(true, paint);
+    expect(filledCircle(bad).fill).toBe("#444444");
+    expect(fillOfDay(bad, "3")).toBe("#555555");
+    expect(todayDot(bad).fill).toBe("#666666");
+  });
+});

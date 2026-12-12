@@ -3,7 +3,8 @@
  *
  * 현재 델타 (`theme.tokens`) 를 다른 속성과 같은 `.fieldset-row` (키 legend · 값 입력 · 재설정 −) 로 나열하고, 아래 "재정의 추가" 격자
  * (분류 | 키 | 값 + 추가 28) 로 새 키를 넣는다. 값 검증은 `themeTokenEditor.parseThemeTokenInput` (seed 와
- * 같으면 델타 삭제 · 무효는 안내). 쓰기는 Themes host `setThemeToken` (history 1 · 런타임 1회).
+ * 같으면 델타 삭제 · 무효는 안내 — `adaptive-v1` 테마의 색은 자동값과 같아도 저장한다, ADR-344). 쓰기는 Themes
+ * host `setThemeToken` (history 1 · 런타임 1회).
  */
 
 import type {
@@ -48,12 +49,15 @@ interface OverrideRowProps {
   themeId: string;
   tokenKey: string;
   entry: TokensSnapshotEntry;
+  /** ADR-344 `adaptive-v1` 테마 — 색 입력은 자동값과 같아도 저장한다. */
+  adaptive: boolean;
 }
 
 const OverrideRow = memo(function OverrideRow({
   themeId,
   tokenKey,
   entry,
+  adaptive,
 }: OverrideRowProps) {
   const { t } = useI18n();
   const host = useThemesHost();
@@ -65,11 +69,13 @@ const OverrideRow = memo(function OverrideRow({
   const edit = useCallback(
     (raw: string) => {
       if (!parts) return;
-      const result = parseThemeTokenInput(parts.category, parts.key, raw);
+      const result = parseThemeTokenInput(parts.category, parts.key, raw, {
+        adaptive,
+      });
       if ("entry" in result)
         host.setThemeToken(themeId, tokenKey, result.entry);
     },
-    [host, parts, themeId, tokenKey],
+    [adaptive, host, parts, themeId, tokenKey],
   );
   const value = formatThemeTokenValue(entry);
   return (
@@ -107,9 +113,18 @@ const OverrideRow = memo(function OverrideRow({
   );
 });
 
-function AddOverrideRow({ themes }: { themes: ThemesCollection }) {
+function AddOverrideRow({
+  themes,
+  adaptive,
+}: {
+  themes: ThemesCollection;
+  adaptive: boolean;
+}) {
   const { t } = useI18n();
   const host = useThemesHost();
+  // ADR-344 — 새 모델에서 보이는 기본값은 정적 seed 가 아니라 이 테마의 해석된 자동값 (지금 모드의 것)
+  const resolved = host.useActiveThemeResolved();
+  const darkMode = themes.items[themes.active]?.preset.darkMode;
   const [category, setCategory] = useState<ThemeTokenCategory>("color");
   const keys = useMemo(() => themeTokenKeys(category), [category]);
   const [key, setKey] = useState<string>(keys[0] ?? "");
@@ -129,10 +144,14 @@ function AddOverrideRow({ themes }: { themes: ThemesCollection }) {
     () => keys.map((k) => ({ value: k, label: k })),
     [keys],
   );
-  const seed = themeTokenSeedValue(category, key);
+  const seed =
+    adaptive && category === "color" && resolved
+      ? ((darkMode === "dark" ? resolved.dark : resolved.light)[key] ??
+        themeTokenSeedValue(category, key))
+      : themeTokenSeedValue(category, key);
 
   const add = useCallback(() => {
-    const result = parseThemeTokenInput(category, key, value);
+    const result = parseThemeTokenInput(category, key, value, { adaptive });
     if ("error" in result) {
       setInvalid(true);
       return;
@@ -144,7 +163,7 @@ function AddOverrideRow({ themes }: { themes: ThemesCollection }) {
       result.entry,
     );
     setValue("");
-  }, [category, host, key, themes.active, value]);
+  }, [adaptive, category, host, key, themes.active, value]);
 
   return (
     <div className="theme-token-add">
@@ -222,6 +241,7 @@ export function ThemeTokensSection() {
   const active = themes ? getActiveTheme({ themes }) : null;
   if (!themes || !active) return null;
   const entries = Object.entries(active.tokens ?? {});
+  const adaptive = active.preset.colorModel === "adaptive-v1";
   return (
     <PropertySection title={t("themes.tokens")} id="theme-tokens">
       {/* 피커는 Styles host 를 읽는다 (문서 색 팔레트) */}
@@ -236,11 +256,12 @@ export function ThemeTokensSection() {
                 themeId={active.id}
                 tokenKey={tokenKey}
                 entry={entry}
+                adaptive={adaptive}
               />
             ))
           )}
         </div>
-        <AddOverrideRow themes={themes} />
+        <AddOverrideRow themes={themes} adaptive={adaptive} />
       </CatalogStylesHostProvider>
     </PropertySection>
   );

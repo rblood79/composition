@@ -38,6 +38,11 @@ const ROLES = [
   "accent-subtle",
 ] as const;
 const FIXTURE = new URL("./fixtures/adr344-baseline.json", import.meta.url);
+/**
+ * Phase 3 가 추가한 역할 (`on-accent-fill`) 의 DOM 변수 — 고정본이 만들어진 뒤 생긴 변수라 해시 입력에서만 뺀다.
+ * 고정본은 다시 쓰지 않는다. 기존 모델에서 이 역할이 최종 `on-accent` 와 같다는 것은 아래 별도 검사가 본다.
+ */
+const NEW_ROLE_VAR = "--fg-on-accent-fill";
 
 type Row = {
   light: Record<string, string>;
@@ -63,7 +68,9 @@ function compute(): Record<string, Row> {
         cssVarsSha: createHash("sha256")
           .update(
             JSON.stringify(
-              s.cssVars.map((v) => [v.name, v.value, v.isDark, v.color]),
+              s.cssVars
+                .filter((v) => v.name !== NEW_ROLE_VAR)
+                .map((v) => [v.name, v.value, v.isDark, v.color]),
             ),
           )
           .digest("hex"),
@@ -128,7 +135,9 @@ function computeInputs(): Record<string, Row> {
       cssVarsSha: createHash("sha256")
         .update(
           JSON.stringify(
-            s.cssVars.map((v) => [v.name, v.value, v.isDark, v.color]),
+            s.cssVars
+              .filter((v) => v.name !== NEW_ROLE_VAR)
+              .map((v) => [v.name, v.value, v.isDark, v.color]),
           ),
         )
         .digest("hex"),
@@ -203,5 +212,36 @@ describe("ADR-344 G0 — Phase 2 가 바꿀 입력의 기준선", () => {
     const frozen = JSON.parse(readFileSync(EXTRA_FIXTURE, "utf8"));
     expect(Object.keys(now)).toHaveLength(Object.keys(frozen).length);
     expect(now).toEqual(frozen);
+  });
+});
+
+describe("ADR-344 Phase 3 — 기존 모델의 `on-accent-fill` 은 최종 `on-accent` 와 같다", () => {
+  it("90조합 · 명시 on-accent 입력에서 두 모드 모두", async () => {
+    await loadThemeLadders();
+    const check = (
+      label: string,
+      preset: Record<string, unknown>,
+      tokens: TokensSnapshot = {},
+    ) => {
+      const t = createThemeDefinition("adr344-fill", "fill", undefined, tokens);
+      t.preset = { ...t.preset, ...preset } as typeof t.preset;
+      const s = resolveThemeSnapshot(t, {
+        baseTypographySeed: DEFAULT_BASE_TYPOGRAPHY,
+      });
+      for (const mode of ["light", "dark"] as const)
+        expect(s.colors[mode]["on-accent-fill"], `${label} ${mode}`).toBe(
+          s.colors[mode]["on-accent"],
+        );
+    };
+    for (const tint of TINTS)
+      for (const neutral of NEUTRAL_PRESETS)
+        check(`${tint}/${neutral}`, { tint, neutral });
+    check(
+      "explicit on-accent",
+      { tint: "green" },
+      {
+        "color.on-accent": color("#112233"),
+      },
+    );
   });
 });

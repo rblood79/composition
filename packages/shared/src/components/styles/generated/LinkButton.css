@@ -1586,19 +1586,19 @@
 }
 
 .react-aria-LinkButton:where([data-variant="accent"]) {
-  color: var(--fg-on-accent);
+  color: var(--fg-on-accent-fill);
 }
 
 .react-aria-LinkButton:where([data-variant="accent"][data-hovered]) {
-  color: var(--fg-on-accent);
+  color: var(--fg-on-accent-fill);
 }
 
 .react-aria-LinkButton:where([data-variant="accent"][data-pressed]) {
-  color: var(--fg-on-accent);
+  color: var(--fg-on-accent-fill);
 }
 
 .react-aria-LinkButton:where([data-variant="accent"][data-focus-visible]) {
-  color: var(--fg-on-accent);
+  color: var(--fg-on-accent-fill);
 }
 
 .react-aria-LinkButton:where([data-variant="accent"][data-disabled]) {
@@ -1626,7 +1626,7 @@
 }
 
 .react-aria-LinkButton:where([data-variant="accent"][data-static-color="black"]) {
-  color: var(--fg-on-accent);
+  color: var(--fg-on-accent-fill);
 }
 
 .react-aria-LinkButton:where([data-variant="accent"][data-static-color="black"][data-fill-style="outline"]) {
@@ -1638,7 +1638,7 @@
 }
 
 .react-aria-LinkButton:where([data-variant="accent"][data-static-color="white"]) {
-  color: var(--fg-on-accent);
+  color: var(--fg-on-accent-fill);
 }
 
 .react-aria-LinkButton:where([data-variant="accent"][data-static-color="white"][data-fill-style="outline"]) {
@@ -1745,67 +1745,67 @@
 
 @media (forced-colors: active) {
 .react-aria-LinkButton:where([data-variant="accent"][data-field-button="XS"]) {
-  color: var(--fg-on-accent);
+  color: var(--fg-on-accent-fill);
 }
 }
 
 @media (forced-colors: active) {
 .react-aria-LinkButton:where([data-variant="accent"][data-field-button="S"]) {
-  color: var(--fg-on-accent);
+  color: var(--fg-on-accent-fill);
 }
 }
 
 @media (forced-colors: active) {
 .react-aria-LinkButton:where([data-variant="accent"][data-field-button="M"]) {
-  color: var(--fg-on-accent);
+  color: var(--fg-on-accent-fill);
 }
 }
 
 @media (forced-colors: active) {
 .react-aria-LinkButton:where([data-variant="accent"][data-field-button="L"]) {
-  color: var(--fg-on-accent);
+  color: var(--fg-on-accent-fill);
 }
 }
 
 @media (forced-colors: active) {
 .react-aria-LinkButton:where([data-variant="accent"][data-field-button="XL"]) {
-  color: var(--fg-on-accent);
+  color: var(--fg-on-accent-fill);
 }
 }
 
 @media (forced-colors: active) {
 .react-aria-LinkButton:where([data-variant="accent"][data-field-button="sm-XS"]) {
-  color: var(--fg-on-accent);
+  color: var(--fg-on-accent-fill);
 }
 }
 
 @media (forced-colors: active) {
 .react-aria-LinkButton:where([data-variant="accent"][data-field-button="sm-S"]) {
-  color: var(--fg-on-accent);
+  color: var(--fg-on-accent-fill);
 }
 }
 
 @media (forced-colors: active) {
 .react-aria-LinkButton:where([data-variant="accent"][data-field-button="sm-M"]) {
-  color: var(--fg-on-accent);
+  color: var(--fg-on-accent-fill);
 }
 }
 
 @media (forced-colors: active) {
 .react-aria-LinkButton:where([data-variant="accent"][data-field-button="sm-L"]) {
-  color: var(--fg-on-accent);
+  color: var(--fg-on-accent-fill);
 }
 }
 
 @media (forced-colors: active) {
 .react-aria-LinkButton:where([data-variant="accent"][data-field-button="sm-XL"]) {
-  color: var(--fg-on-accent);
+  color: var(--fg-on-accent-fill);
 }
 }
 
 @media (forced-colors: active) {
 .react-aria-LinkButton:where([data-variant="accent"][data-field-button="full"]) {
-  color: var(--fg-on-accent);
+  color: var(--fg-on-accent-fill);
 }
 }
 

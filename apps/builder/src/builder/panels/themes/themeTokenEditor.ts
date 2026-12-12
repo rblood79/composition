@@ -143,11 +143,15 @@ const HEX6 = /^#[0-9a-f]{6}$/i;
 /**
  * 입력 문자열 → entry. 무효면 `{ error }`. seed 와 같으면 `{ entry: null }` (델타 삭제).
  * 숫자는 유한 · 0 이상 (radius/border/focus 폭) — 음수는 무효.
+ *
+ * `adaptive` (ADR-344 `adaptive-v1` 테마): 색 토큰은 값이 자동값이나 seed 와 같아도 저장한다 — 토큰이 있다는 것 자체가
+ * 잠금이고 (재설정 − 으로만 푼다), 자동값은 테마마다 달라 정적 seed 와의 비교가 뜻이 없다. 색 밖의 분류는 그대로.
  */
 export function parseThemeTokenInput(
   category: ThemeTokenCategory,
   key: string,
   raw: string,
+  options: { adaptive?: boolean } = {},
 ): { entry: TokensSnapshotEntry | null } | { error: "invalid" } {
   const type = themeTokenValueType(category, key);
   const text = raw.trim();
@@ -156,7 +160,11 @@ export function parseThemeTokenInput(
   if (type === "color") {
     const hex = text.toLowerCase();
     if (!HEX6.test(hex)) return { error: "invalid" };
-    if (typeof seed === "string" && seed.toLowerCase() === hex)
+    if (
+      !options.adaptive &&
+      typeof seed === "string" &&
+      seed.toLowerCase() === hex
+    )
       return { entry: null };
     return { entry: { type: "color", value: hex, source: "spec-token" } };
   }

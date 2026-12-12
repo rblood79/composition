@@ -14,6 +14,10 @@ Accepted — 2026-12-12 (사용자 `/execute-adr 344` 착수 요청 · 설계 �
 > Codex 판독 round 3 (2026-12-12) 반영 — 네 건을 코드로 확인했다. 달력 선택 칸을 S2 와 같은 단의 기존 역할로 바꾼다 (HIGH — 사용자 결정 2026-12-12 「S2와 같게 맞춤」: 두 모델이 같이 쓰는 rule 이라 기존 프로젝트의 달력 선택 칸 색도 바뀐다, Decision 4). Code 보기의 Tone 목록을 문서의 9종으로 (MEDIUM, G1). 새 모델의 패널 색 입력은 자동값과 같아도 저장한다 (MEDIUM, Decision 6). 기본 조합 seed 에 두 축 사다리를 넣는다 (MEDIUM, breakdown §3).
 
 > **Phase 0 · 1 완료 (2026-12-12)** — 기준선 90조합 고정 · `colorModel` 저장 경계 (검증 · 복제 · 수정 · 투영 · 삭제 거절 · Code 보기). 새 프로젝트의 생성 기본값은 아직 바뀌지 않는다 (Phase 4). 남은 Phase 2 ~ 5 는 사용자 결정 1 ~ 3 확인 뒤 이어간다. 근거 · 실행 기록은 [breakdown §6](design/344-theme-accent-tone-contrast-breakdown.md#6-실행-기록).
+>
+> **Phase 2 완료 (2026-12-13)** — `adaptive-v1` 생성기 (`adaptiveAccent.ts` — 원색 보존 · 명도만 보정 · 흑백 전경) · 승인 10색 표 · 기본 조합 seed (생성 파일 + 생성 스크립트). 10색 × 9 Tone × 2모드에서 원색이 남는 칸이 설계 표의 144/180 과 일치한다. 기존 모델 출력은 기준선 fixture 그대로. 채움 위 전경의 역할 별칭 · 달력 선택 칸 · 패널은 Phase 3, 새 프로젝트 생성은 Phase 4 — 아직 사용자가 만나는 동작은 바뀌지 않는다. 근거 · 실행 기록은 [breakdown §6](design/344-theme-accent-tone-contrast-breakdown.md#6-실행-기록).
+
+> **Phase 3 완료 (2026-12-13)** — 채움 위 전경 역할 `on-accent-fill` (`--fg-on-accent-fill`, 기존 모델은 최종 `on-accent` 와 같고 새 모델은 흑백 선택) · 달력 선택 칸을 S2 와 같은 버튼 계열 역할로 (Calendar · RangeCalendar 시작 · 끝 · 오늘 표시, 기존 프로젝트의 Dark 선택 칸 · hover · 선택 + invalid 가 바뀐다 — Decision 4) · Themes 패널 (승인 10색 견본 · 색 이름과 HEX · 자동값과 같아도 저장 · 대비 경고 표시). 추천 팔레트가 Dark 의 `layer-2` 위 선택 표식을 3 아래로 남기던 것을 새 모델에서만 고쳤다. 새 프로젝트 생성 기본값은 아직 바뀌지 않는다 (Phase 4). 근거 · 실행 기록은 [breakdown §6](design/344-theme-accent-tone-contrast-breakdown.md#6-실행-기록).
 
 ## Context
 

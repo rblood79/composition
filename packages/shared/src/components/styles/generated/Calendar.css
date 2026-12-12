@@ -56,16 +56,37 @@
 }
 
 .react-aria-Calendar.react-aria-Calendar .react-aria-CalendarCell:where([data-selected]) {
-  background: var(--accent);
-  color: var(--fg-on-accent);
+  background: var(--accent-fill);
+  color: var(--fg-on-accent-fill);
 }
 
 .react-aria-Calendar.react-aria-Calendar .react-aria-CalendarCell:where([data-selected][data-hovered]) {
-  background: color-mix(in srgb, var(--accent) 85%, black);
+  background: var(--accent-fill-hover);
+}
+
+.react-aria-Calendar.react-aria-Calendar .react-aria-CalendarCell:where([data-selected][data-pressed]) {
+  background: var(--accent-fill-hover);
+}
+
+.react-aria-Calendar.react-aria-Calendar .react-aria-CalendarCell:where([data-selected][data-focus-visible]) {
+  background: var(--accent-fill-hover);
 }
 
 .react-aria-Calendar.react-aria-Calendar .react-aria-CalendarCell:where([data-selected][data-invalid]) {
-  background: var(--negative);
+  background: var(--negative-fill);
+  color: var(--fg-on-negative);
+}
+
+.react-aria-Calendar.react-aria-Calendar .react-aria-CalendarCell:where([data-selected][data-invalid][data-hovered]) {
+  background: var(--negative-fill-hover);
+}
+
+.react-aria-Calendar.react-aria-Calendar .react-aria-CalendarCell:where([data-selected][data-invalid][data-pressed]) {
+  background: var(--negative-fill-hover);
+}
+
+.react-aria-Calendar.react-aria-Calendar .react-aria-CalendarCell:where([data-selected][data-invalid][data-focus-visible]) {
+  background: var(--negative-fill-hover);
 }
 
 .react-aria-Calendar.react-aria-Calendar .react-aria-CalendarCell:where([data-unavailable][data-hovered]) {
@@ -113,7 +134,11 @@
 }
 
 .react-aria-Calendar.react-aria-Calendar .react-aria-CalendarCell:where([data-today][data-selected])::after {
-  background: var(--fg-on-accent);
+  background: var(--fg-on-accent-fill);
+}
+
+.react-aria-Calendar.react-aria-Calendar .react-aria-CalendarCell:where([data-today][data-selected][data-invalid])::after {
+  background: var(--fg-on-negative);
 }
 
 @media (forced-colors: active) {

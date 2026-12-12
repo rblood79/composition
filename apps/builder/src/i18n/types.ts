@@ -1939,6 +1939,7 @@ export interface TranslationKeys {
     addOverride: string;
     reset: string;
     invalidValue: string;
+    contrastWarnings: string;
     catColor: string;
     catTypography: string;
     catRadius: string;

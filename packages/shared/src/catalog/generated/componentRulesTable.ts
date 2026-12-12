@@ -425,23 +425,44 @@ const CALENDAR_CELL_PRESS = {
   ...PRESS_STATE,
   transition: CATALOG_PRESS_TRANSITION,
 } as const;
+/**
+ * ADR-344 Decision 4 — 선택 칸의 면 · 글자 (Calendar 의 선택 날짜 · RangeCalendar 의 시작 · 끝). S2 `cellInnerStyles`
+ * 는 hover · pressed · focus-visible 이 같은 단이다.
+ */
+const CALENDAR_SELECTED_FACE = {
+  default: "var(--accent-fill)",
+  isHovered: "var(--accent-fill-hover)",
+  isPressed: "var(--accent-fill-hover)",
+  isFocusVisible: "var(--accent-fill-hover)",
+  // RAC's invalid value — an unavailable day · past Min · Max · `isInvalid`.
+  isInvalid: {
+    default: "var(--negative-fill)",
+    isHovered: "var(--negative-fill-hover)",
+    isPressed: "var(--negative-fill-hover)",
+    isFocusVisible: "var(--negative-fill-hover)",
+  },
+} as const;
+const CALENDAR_SELECTED_TEXT = {
+  default: "var(--fg-on-accent-fill)",
+  isInvalid: "var(--fg-on-negative)",
+} as const;
+/**
+ * ADR-344 Decision 4 (사용자 결정 2026-12-12 「S2와 같게 맞춤」) — 선택 칸은 설치된 S2 `Calendar.tsx:239-247`
+ * `cellInnerStyles` 와 같은 단의 버튼 계열 역할이다: 면 `accent-fill`, hover · pressed · focus-visible
+ * `accent-fill-hover` (S2 는 세 상태가 같은 단), 글자 `on-accent-fill`. 선택 + invalid (RAC 의 invalid 값 — 선택
+ * 못 하는 날 · Min · Max 밖 · `isInvalid`) 는 `negative-fill` · `negative-fill-hover` · `on-negative`. 두 모델이 같이
+ * 쓰는 rule 이라 기존 프로젝트의 선택 칸도 바뀐다 (G0 기준선 표 밖 — 변경 전후 값은 breakdown).
+ */
 const CALENDAR_CELL_STATE = {
   background: {
-    isSelected: {
-      default: "var(--accent)",
-      isHovered: "color-mix(in srgb, var(--accent) 85%, black)",
-      // S2 `cellInnerStyles` `isSelected.selectionMode.single.isInvalid` — RAC's invalid value (an
-      // unavailable day · past Min · Max · `isInvalid`) — was the manual `CalendarCommon.css`
-      // `[data-invalid]` (2026-11-23, S2 체크리스트 부록 D.3 2단계).
-      isInvalid: "var(--negative)",
-    },
+    isSelected: CALENDAR_SELECTED_FACE,
     // S2 `cellInnerStyles` `isHovered.isUnavailable: transparent` — an unavailable day takes no hover.
     isUnavailable: { isHovered: "transparent" },
   },
   // S2 `Calendar.tsx` cell `color.isDisabled: 'disabled'` — a day outside Min · Max (ADR-309; was the
   // manual `CalendarCommon.css` `[data-disabled]` color-mix).
   color: {
-    isSelected: "var(--fg-on-accent)",
+    isSelected: CALENDAR_SELECTED_TEXT,
     isDisabled: "var(--fg-disabled)",
   },
   cursor: { isDisabled: "not-allowed", isUnavailable: "default" },
@@ -487,9 +508,18 @@ const RANGE_CALENDAR_CELL_STATE = {
         isInvalid: "var(--negative-subtle)",
       },
     },
+    // ADR-344 — a range's start · end cells are the filled circles: the same face · text as the Calendar's selected
+    //   day (was the manual `RangeCalendar.css` block). After `isSelected` — the band's hover paint stays the middle's.
+    isSelectionStart: CALENDAR_SELECTED_FACE,
+    isSelectionEnd: CALENDAR_SELECTED_FACE,
     isUnavailable: { isHovered: "transparent" },
   },
-  color: { isSelected: "var(--fg)", isDisabled: "var(--fg-disabled)" },
+  color: {
+    isSelected: "var(--fg)",
+    isSelectionStart: CALENDAR_SELECTED_TEXT,
+    isSelectionEnd: CALENDAR_SELECTED_TEXT,
+    isDisabled: "var(--fg-disabled)",
+  },
   cursor: { isDisabled: "not-allowed", isUnavailable: "default" },
   outline: {
     isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)",
@@ -836,7 +866,7 @@ const BUTTON_VARIANTS_BASE = {
   // (outline 글자 = S2 `baseColor('neutral')` — fill 밖 variant 색은 S2 outline 에 없다, #2)
   accent: buttonPaint({
     fill: ["{color.accent-fill}", "{color.accent-fill-hover}"],
-    text: "{color.on-accent}",
+    text: "{color.on-accent-fill}",
     outlineText: "{color.neutral-content}",
     outlineBorder: ["currentColor", "currentColor"],
     static: "colored",
@@ -1198,7 +1228,7 @@ const ACTION_BUTTON_PAINT = {
     ...actionActive("{color.neutral-content}", "{color.neutral-content-hover}"),
     isSelected: {
       default: "{color.on-neutral}",
-      isEmphasized: "{color.on-accent}",
+      isEmphasized: "{color.on-accent-fill}",
     },
     isDisabled: "{color.disabled-content}",
     staticColor: {
@@ -3506,8 +3536,16 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     partStateStyles: {
       "& .react-aria-CalendarCell%": CALENDAR_CELL_STATE,
       "& .react-aria-CalendarCell%::before": CALENDAR_CELL_UNAVAILABLE,
+      // ADR-344 — the today mark on a selected cell takes that cell's text role (on a negative face: `on-negative`).
       "& .react-aria-CalendarCell%::after": {
-        background: { isToday: { isSelected: "var(--fg-on-accent)" } },
+        background: {
+          isToday: {
+            isSelected: {
+              default: "var(--fg-on-accent-fill)",
+              isInvalid: "var(--fg-on-negative)",
+            },
+          },
+        },
       },
     },
     defaultVariant: "default",
@@ -11894,8 +11932,15 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           isToday: {
             isSelected: {
               default: "var(--accent)",
-              isSelectionStart: "var(--fg-on-accent)",
-              isSelectionEnd: "var(--fg-on-accent)",
+              // ADR-344 — the start · end cells' face is `accent-fill` (manual sheet) → the mark takes its text role.
+              isSelectionStart: {
+                default: "var(--fg-on-accent-fill)",
+                isInvalid: "var(--fg-on-negative)",
+              },
+              isSelectionEnd: {
+                default: "var(--fg-on-accent-fill)",
+                isInvalid: "var(--fg-on-negative)",
+              },
             },
           },
         },

@@ -62,15 +62,35 @@ export function themeAccentHex(
   return typeof value === "string" ? value : undefined;
 }
 
-/** 기본 Blue + Neutral도 선택한 팔레트가 있으면 모드별 역할 색을 생성한다. */
-export function themeNeedsLadders(
-  preset: { tint?: string; neutral?: string; suggestedPalette?: unknown },
-  accentHex: string | undefined,
+/** 델타에 색 토큰 (`color.*`) 이 하나라도 있는지 — 새 모델은 색 델타가 역할 계산의 입력이다 (ADR-344). */
+export function themeHasColorTokens(
+  tokens: Readonly<Record<string, unknown>>,
 ): boolean {
-  return (
+  return Object.keys(tokens).some((key) => key.startsWith("color."));
+}
+
+/**
+ * 생성 모듈이 필요한지.
+ *
+ * 기존 모델: 기본 Blue + Neutral 은 Spectrum seed 로 완결하고, 팔레트가 있으면 모드별 역할 색을 생성한다.
+ * `adaptive-v1` (ADR-344): 기본 조합 (기본 tint · Neutral · 팔레트 · 색 델타 · 사용자 원색이 모두 없음) 만 입력이
+ * 고정이라 생성 seed 로 완결한다 — 그 밖에는 Blue · Neutral 도 생성 모듈이 필요하다 (Spectrum seed 를 타면
+ * 원색 보존 정책이 빠진다). `hasColorTokens` 는 기존 모델에서 무시한다.
+ */
+export function themeNeedsLadders(
+  preset: {
+    tint?: string;
+    neutral?: string;
+    suggestedPalette?: unknown;
+    colorModel?: string;
+  },
+  accentHex: string | undefined,
+  hasColorTokens = false,
+): boolean {
+  const base =
     (preset.tint || "blue") !== "blue" ||
     accentHex !== undefined ||
     (preset.neutral || "neutral") !== "neutral" ||
-    preset.suggestedPalette != null
-  );
+    preset.suggestedPalette != null;
+  return preset.colorModel === "adaptive-v1" ? base || hasColorTokens : base;
 }

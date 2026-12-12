@@ -1230,7 +1230,7 @@ export function catalogDateInputPaintProps(
  * state tree (`partStateStyles` — the generated sheet's `[data-selected]` blocks read the same):
  * a Calendar's selected cell (its background · text · today dot), a RangeCalendar's band (`td`
  * `::before` — background · border). A range's start · end take the Calendar's selected paint (the
- * shared `RangeCalendar.css` start · end circle — the same `--accent` · `--fg-on-accent`).
+ * shared `RangeCalendar.css` start · end circle — the same `--accent-fill` · `--fg-on-accent-fill`).
  */
 export function catalogCalendarGridPaintProps(
   root: CatalogCompositionRoot,
@@ -1270,8 +1270,17 @@ export function catalogCalendarGridPaintProps(
     _invalidFill: hex(
       at(cell.background, { isSelected: true, isInvalid: true }),
     ),
+    // ADR-344 — 선택 + invalid 의 글자 · 오늘 표시는 그 면의 글자 역할 (`on-negative`) 이다.
+    _invalidText: hex(at(cell.color, { isSelected: true, isInvalid: true })),
     _selectedTodayDot: hex(
       at(after.background, { isToday: true, isSelected: true }),
+    ),
+    _invalidTodayDot: hex(
+      at(after.background, {
+        isToday: true,
+        isSelected: true,
+        isInvalid: true,
+      }),
     ),
     _bandFill: hex(at(band?.background, selected)),
     _bandBorder: hex(
