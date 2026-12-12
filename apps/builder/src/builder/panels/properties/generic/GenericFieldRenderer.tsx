@@ -343,7 +343,7 @@ const HALF_LEGEND = 87;
 const HALF_SELECT_VALUE = 59;
 /**
  * 옵션 목록이 길어도 반폭 — 목록은 팝오버에서 넓게 열리고 트리거는 값 한 줄만 보인다.
- * 형식 · 로캘의 「로캘 | 달력 체계」 · 「시간대 | 한 주의 시작」 이 한 줄에 서게 한다 (시안).
+ * 형식 · 지역의 「언어 · 지역 | 달력 체계」 · 「시간대 | 한 주의 시작」 이 한 줄에 서게 한다 (시안).
  */
 const HALF_SELECT_KEYS: ReadonlySet<string> = new Set([
   "locale",
@@ -648,7 +648,7 @@ const KEY_ORDER: readonly string[] = [
   "dayEndHour",
   "slotDuration",
   "snapDuration",
-  // 형식 · 로캘 — 모든 컴포넌트가 한 순서 (없는 칸은 당겨 채운다).
+  // 형식 · 지역 — 모든 컴포넌트가 한 순서 (없는 칸은 당겨 채운다).
   "locale",
   "calendarSystem",
   "timeZone",
