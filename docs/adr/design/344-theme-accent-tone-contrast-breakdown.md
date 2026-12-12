@@ -326,3 +326,28 @@ Code 보기 `theme.css` 는 모델을 쓰지 않는다 — 블록의 preset 속�
 - Phase 4 닫힘 선언 (실행자): HIGH 0.
 
 **남은 것.** Phase 5 (동작 · 비용 · live · G5 호출 횟수 · 첫 로드 지연 · ratchet). 이 단계에서 `pnpm perf:baseline` 의 인증 복구가 필요하다.
+
+## 7. Phase 5 — 동작 · 비용 (2026-12-13, 일부 완료 — ratchet 은 인증 복구 뒤)
+
+**변경.** `src` 동작 변경 0 — 새 테스트 1개뿐이다 (`catalogRuntime/__tests__/adr344G5Counts.test.ts`, 4 테스트). `resolveThemeSnapshot` 과 `ladderGenerate.buildThemeColors` 를 `vi.mock` 으로 감싸 호출 횟수를 센다 (시간이 아니라 결정적 횟수).
+
+**호출 횟수 (G5, 단위).**
+
+- 새 프로젝트의 기본 조합 열기: `buildThemeColors` 0 · `resolveThemeSnapshot` 1 (설치용 snapshot 한 번, seed 에서 읽음) · 생성 모듈 미로드 · 키에 `ladders-pending` 없음.
+- 테마와 무관한 편집 (삽입 12 · Undo 4 · Redo 4): resolver · 생성기 증가 0.
+- Yellow 로 전환한 한 step: `buildThemeColors` 1. 이어서 무관한 편집 20 회 증가 0. Undo 로 기본 조합으로 돌아오면 생성기 0 (seed).
+- 복제 (활성): 생성기 0. 사본을 Orange + Stone 으로 바꾸면 1, 원본으로 활성 전환 0 (seed), 사본으로 다시 전환 1.
+- 원복 RED (`red344p5.sh`, 절대 경로 trap 복원 · `cmp` RESTORED): (M1) `themeNeedsLadders` 가 기본 adaptive 조합에도 모듈을 요구 → 4 중 3 실패, (M2) 모든 step 에서 테마를 다시 계산하고 키가 매번 달라짐 → 4 중 3 실패.
+
+**Live (2026-12-13, Chrome DevTools MCP, 임시 프로젝트 `zz-adr344-p5` — Dashboard 로 만들고 삭제. 사용자 프로젝트 · 탭 무변경). 개발 서버 (`pnpm dev`, 번들 안 된 모듈 · 캐시 무시 새로 고침) 에서 잰 값이라 배포 번들의 값이 아니다.**
+
+- 새로 고침 뒤 네트워크: 리소스 타이밍 버퍼를 10,000 으로 늘려 2,296 건을 읽었다. `ladderGenerate` 요청 0, 로더 `themeLadders.ts` 1 · seed `adaptiveDefaultSeed.generated.ts` 1. 기본 조합 첫 화면은 생성 모듈을 요청하지 않는다 (Builder · Themes 패널을 열지 않은 상태).
+- 비기본 (Yellow + Mist) 로 바꾸면 `ladderGenerate` 를 1 번 요청하고 키가 대기 → 로드 뒤 값으로 바뀐다. Builder 에서 `colors` 가 `#b48a00` (light) · `#f6be00` (dark).
+- Builder 가 `workspace` 를 만들 때까지의 지연 (개발 서버 · 캐시 무시 · 새로 고침 3 회): 2.89 s · 2.65 s · 3.19 s. **3 초 기준과의 비교는 못 했다** — 개발 서버 값이고 같은 조건의 HEAD 대조 (기존 프로젝트 · 변경 전 커밋) 를 재지 않았다. 새 모듈 비용은 seed 하나 (소스 15.8 KB) 이고 생성기 (19.2 KB) 는 기본 조합에서 로드되지 않는다는 구조 근거만 있다.
+- 다크 모드: `darkMode: dark` 에서 `colorMode` dark · 채움 `#f6be00`, `system` 으로 바꾸면 OS 가 light 일 때 light. 에뮬레이션으로 OS 를 dark 로 바꾸면 Builder 의 `colorMode` 가 dark 로 바뀐다.
+- 로컬 Publish (Preview 버튼): `system` 모드에서 OS light → `--accent-fill` `#b48a00` · 전경 `#000000` · `--bg` `#ffffff`, OS dark 로 바꾸면 `#f6be00` · `#000000` · `#0e1213` 으로 바뀐다.
+- 확인하지 못한 것: `pnpm perf:baseline` · `pnpm gate:perf-ratchet` (하니스 저장 세션이 만료 — 보호 파일이라 건드리지 않았다), 프레임 p50/p95/p99 의 변경 전후 (Phase 2 에 `workspace.execute` · 2프레임 간격만 직접 측정), `adr248-g3` 시각 비교, Publish 의 생성 모듈 요청 (리소스 버퍼 한도에 걸려 읽지 못함), 페이지 색상 모드 재정의, 배포 번들의 첫 로드.
+
+**판독.** 동작 변경 0 (테스트만) 이라 별도 독립 판독은 열지 않았다 ([판독 루프 종결](../../../.claude/rules/review-loop-closure.md) §3).
+
+**남은 것.** (a) 하니스 인증 복구 뒤 `pnpm perf:baseline` · `pnpm gate:perf-ratchet` — 새 프로젝트가 adaptive 테마로 측정되므로 기준선이 움직일 수 있다. (b) 첫 로드 3 초 비교 (배포 번들 또는 같은 조건 HEAD 대조). (c) `adr248-g3` · 페이지 색상 모드 재정의. 위가 끝나면 Implemented 승격 (본문 Live Exercise 절 작성 · `completed/` 이동).
