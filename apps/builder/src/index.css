@@ -29,6 +29,12 @@
 /* composition Builder Styles */
 @import "./builder/styles/index.css";
 
+/* `.list-item` 은 패널 목록 행의 자작 클래스 (components/styles/list-group.css) 다. Tailwind 가
+ * 같은 이름의 유틸 (`display: list-item`) 을 만들면 마지막 layer (utilities) 라 행의 flex 를 덮어
+ * `.list-item-icon` 이 정사각형이 못 된다 — 만들지 않는다. 모든 @import 뒤에 둔다 (앞에 두면
+ * 뒤따르는 @import 가 무시돼 토큰 변수가 사라진다). */
+@source not inline("list-item");
+
 /* ADR-191: 폰트 override 는 Tailwind theme 원천에서 — 과거 App.css unlayered :root 복사본이 담당하던 유일한 실질 override */
 @theme {
   --font-sans: "Pretendard", system-ui;
