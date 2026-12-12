@@ -1,5 +1,11 @@
 @layer builder-system {
-  [data-context="builder"] {
+  /* 빌더 chrome 범위 = 빌더 트리 + 그 밖으로 portal 된 overlay (Popover · Modal).
+     portal 산물은 `#root` 밖 body 자식뿐이라 theme/builder-system.css 토큰 범위와 같은 구조 선택자로 잡는다.
+     팝오버가 이 규칙을 복사해 가지 않는다. */
+  :is(
+      [data-context="builder"],
+      [data-builder-theme] body:not([data-preview="true"]) > :not(#root)
+    ) {
     .react-aria-ToggleButtonGroup[data-indicator="true"] {
       .react-aria-ToggleButton {
         --button-color: var(--bg-overlay);
