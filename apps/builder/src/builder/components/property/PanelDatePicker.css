@@ -145,6 +145,12 @@
   }
 
   /* ── 달력 팝오버 ── (껍데기는 기본 class `react-aria-Popover` 를 남겨 widgets/Popover.css 가 칠한다) */
+  /* 폭 = 다른 필드 팝오버와 같은 228 — 달력 격자 (28 × 7 + 여백 16 = 212) 가 내용 폭이라 16 좁았다 */
+  .property-date-picker__popover {
+    box-sizing: border-box;
+    min-inline-size: var(--field-popover-width);
+  }
+
   .property-date-picker__dialog {
     padding: var(--spacing-sm);
     outline: none;
