@@ -328,43 +328,21 @@ export function createCatalogThemesHost(
       // ADR-344 — 루트의 `color.accent` 는 이 테마의 tint 를 덮는다. 새 모델에서는 프리셋 클릭이 보이지 않는 채로
       //   끝나지 않도록 그 프리셋의 원색을 이 테마의 Custom 으로 명시한다 (루트는 건드리지 않는다).
       //   지역 Custom 이 이미 있어도 같다 — 두 번째 클릭이 지역 값을 지워 루트 색이 다시 나오면 안 된다.
-      if (
+      const pinned =
         isAdaptiveColorModel(active.preset) &&
-        themeAccentHex(catalogRootTokens(graph())) !== undefined
-      ) {
-        const presetHex = adaptiveAccentHex(accent.tint);
-        const local = active.tokens[THEME_ACCENT_TOKEN];
-        if (
-          accent.tint === active.preset.tint &&
-          typeof local?.value === "string" &&
-          normalizeThemeRgbHex(local.value) === normalizeThemeRgbHex(presetHex)
-        )
-          return false;
-        return runAll("Edit accent", [
-          ...(accent.tint !== active.preset.tint
-            ? [
-                updateTheme({
-                  id: active.id as EntryId<"theme">,
-                  preset: presetPatch({ tint: accent.tint }),
-                }),
-              ]
-            : []),
-          setThemeToken({
-            themeId: active.id as EntryId<"theme">,
-            name: THEME_ACCENT_TOKEN,
-            value: tokenValue({
-              type: "color",
-              value: presetHex,
-              source: "user-defined",
-            }),
-            newId: workspace.newId,
-          }),
-        ]);
-      }
-      if (active.tokens[THEME_ACCENT_TOKEN] === undefined) {
+        themeAccentHex(catalogRootTokens(graph())) !== undefined;
+      const local = active.tokens[THEME_ACCENT_TOKEN];
+      if (!pinned && local === undefined)
         return host.setActiveThemePreset({ tint: accent.tint });
-      }
-      // a custom color → a preset: the tint and dropping the color are one step
+      const presetHex = pinned ? adaptiveAccentHex(accent.tint) : undefined;
+      if (
+        presetHex &&
+        accent.tint === active.preset.tint &&
+        typeof local?.value === "string" &&
+        normalizeThemeRgbHex(local.value) === normalizeThemeRgbHex(presetHex)
+      )
+        return false;
+      // 프리셋 클릭 = tint 와 지역 accent 토큰이 한 step — 고정이면 그 원색을 Custom 으로, 아니면 Custom 을 지운다.
       const id = active.id as EntryId<"theme">;
       return runAll("Edit accent", [
         ...(accent.tint !== active.preset.tint
@@ -373,7 +351,13 @@ export function createCatalogThemesHost(
         setThemeToken({
           themeId: id,
           name: THEME_ACCENT_TOKEN,
-          value: null,
+          value: presetHex
+            ? tokenValue({
+                type: "color",
+                value: presetHex,
+                source: "user-defined",
+              })
+            : null,
           newId: workspace.newId,
         }),
       ]);
