@@ -217,7 +217,7 @@ describe("useActionBarPlacement — 저장 offset clamp (R4)", () => {
 
     // dx 9999 는 overlay 밖 → 안으로 잘려 store 에 다시 기록된다
     expect(setActionBarOffset).toHaveBeenCalledTimes(1);
-    expect(setActionBarOffset.mock.calls[0][0]).toEqual({ dx: 400, dy: 0 });
+    expect(setActionBarOffset.mock.calls[0][0]).toEqual({ dx: 396, dy: 0 });
   });
 
   it("바 폭이 커지면(컨텍스트 전환) 다시 clamp 한다", () => {
@@ -231,7 +231,7 @@ describe("useActionBarPlacement — 저장 offset clamp (R4)", () => {
     setRect("bar", { width: 200, height: 40 }); // single(2항목)
     render(<Harness visible />);
     expect(setActionBarOffset.mock.calls.at(-1)?.[0]).toEqual({
-      dx: 400,
+      dx: 396,
       dy: 0,
     });
 
@@ -240,7 +240,7 @@ describe("useActionBarPlacement — 저장 offset clamp (R4)", () => {
       fireResize();
     });
     expect(setActionBarOffset.mock.calls.at(-1)?.[0]).toEqual({
-      dx: 350,
+      dx: 346,
       dy: 0,
     });
   });

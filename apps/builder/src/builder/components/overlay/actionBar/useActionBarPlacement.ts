@@ -29,6 +29,7 @@ import {
 import {
   ACTION_BAR_BOTTOM_GAP,
   actionBarPageTransform,
+  avoidActionBarObstacles,
   clampActionBarAnchor,
   actionBarTransform,
   clampActionBarOffset,
@@ -36,13 +37,27 @@ import {
   pageActionBarAnchor,
   pageAnchorToManualOffset,
   type Point,
+  type Rect,
   type Size,
 } from "./actionBarPlacement";
+import {
+  measureActionBarObstacles,
+  observeActionBarObstacles,
+} from "./actionBarObstacles";
 
 function rectSize(element: Element | null | undefined): Size | null {
   if (!element) return null;
   const rect = element.getBoundingClientRect();
   return { width: rect.width, height: rect.height };
+}
+
+type PlacementSizes = { overlay: Size; bar: Size; obstacles: Rect[] };
+
+/** 자동 위치용 — 바 · overlay 크기와 장애물 사각형을 한 번에 (캐시용) */
+function measurePlacement(bar: HTMLElement): PlacementSizes | null {
+  const sizes = measureBar(bar);
+  if (!sizes || !bar.parentElement) return null;
+  return { ...sizes, obstacles: measureActionBarObstacles(bar.parentElement) };
 }
 
 function measureBar(bar: HTMLElement): { overlay: Size; bar: Size } | null {
@@ -99,13 +114,18 @@ function applyAutomaticPageAnchor(
   pageId: string,
   frame: CanvasFramePresentationSnapshot | null,
   pageRectOf: ActionBarPageRectOf,
-  sizes: { overlay: Size; bar: Size } | null,
+  sizes: PlacementSizes | null,
 ): Point {
   const raw = resolveAutomaticPageAnchor(pageId, frame, pageRectOf);
-  // page 가 화면 밖으로 밀려도 바는 overlay (브라우저) 안에 남는다. 크기는 ResizeObserver 가
-  // 잰 값 — 카메라 프레임마다 레이아웃을 읽지 않는다.
+  // page 가 화면 밖으로 밀려도 바는 overlay (브라우저) 안에 남고, 바 위층의 패널 · 헤더 · 레일
+  // 과 겹치지 않는다. 크기 · 장애물은 캐시한 값 — 카메라 프레임마다 레이아웃을 읽지 않는다.
   const anchor = sizes
-    ? clampActionBarAnchor(raw, sizes.overlay, sizes.bar)
+    ? avoidActionBarObstacles(
+        clampActionBarAnchor(raw, sizes.overlay, sizes.bar),
+        sizes.overlay,
+        sizes.bar,
+        sizes.obstacles,
+      )
     : raw;
   const transform = actionBarPageTransform(anchor);
   if (bar.style.transform !== transform) {
@@ -157,7 +177,7 @@ function useActionBarPlacementInteractions({
   });
   const observerRef = useRef<ResizeObserver | null>(null);
   const latestAutomaticAnchorRef = useRef<Point | null>(null);
-  const sizesRef = useRef<{ overlay: Size; bar: Size } | null>(null);
+  const sizesRef = useRef<PlacementSizes | null>(null);
   const dragRef = useRef<DragSession | null>(null);
 
   // 바 DOM 은 선택/편집/Hide 전환 때 생겼다 사라진다. callback ref는 DOM node만
@@ -170,7 +190,7 @@ function useActionBarPlacementInteractions({
 
     // 바가 나타난 그 시점 1회 — ResizeObserver 최초 전달에 맡기지 않는다.
     clampStoredOffset(barNode);
-    sizesRef.current = measureBar(barNode);
+    sizesRef.current = measurePlacement(barNode);
 
     if (tracksAutomaticPagePosition && pageId) {
       latestAutomaticAnchorRef.current = applyAutomaticPageAnchor(
@@ -183,9 +203,8 @@ function useActionBarPlacementInteractions({
     }
 
     if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => {
-      clampStoredOffset(barNode);
-      sizesRef.current = measureBar(barNode);
+    const remeasure = (): void => {
+      sizesRef.current = measurePlacement(barNode);
       if (tracksAutomaticPagePosition && pageId && !dragRef.current) {
         latestAutomaticAnchorRef.current = applyAutomaticPageAnchor(
           barNode,
@@ -195,13 +214,22 @@ function useActionBarPlacementInteractions({
           sizesRef.current,
         );
       }
+    };
+    const observer = new ResizeObserver(() => {
+      clampStoredOffset(barNode);
+      remeasure();
     });
+    // 패널 배치가 바뀔 때만 장애물을 다시 잰다
+    const stopObstacles = tracksAutomaticPagePosition
+      ? observeActionBarObstacles(remeasure)
+      : () => {};
     observer.observe(barNode);
     if (barNode.parentElement) observer.observe(barNode.parentElement);
     observerRef.current = observer;
 
     return () => {
       observer.disconnect();
+      stopObstacles();
       if (observerRef.current === observer) observerRef.current = null;
       if (barRef.current === barNode) barRef.current = null;
     };
