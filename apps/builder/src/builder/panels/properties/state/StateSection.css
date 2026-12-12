@@ -1,85 +1,87 @@
-/**
+@layer builder-system {
+  /**
  * ADR-214 Phase 5 — Properties 상태 절. ADR-163 패널 표준: 구조 예약 prefix 는 base 정의하지
  * 않고 고유 클래스 (`state-*`) 만. 묶음은 fieldset + legend, 목록 행은 공용 `.list-row`
  * (panel-system.css — ItemsManager · Fill/Shadow 레이어 행과 같은 구조, 2026-09-15).
  */
 
-.state-section-count {
-  color: var(--fg-muted);
-  font-size: var(--text-xs);
-}
+  .state-section-count {
+    color: var(--fg-muted);
+    font-size: var(--text-xs);
+  }
 
-.state-group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-xs);
-  min-width: 0;
-  /* A group holds whole panel rows (84 · 84 · 28) — not the one-field cap (176) that
+  .section .section-content > .properties-aria.state-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-xs);
+    min-width: 0;
+    /* A group holds whole panel rows (84 · 84 · 28) — not the one-field cap (176) that
      `.section-content > .properties-aria` leaves for a bare field, else every row's action
      column lands inside the field area (2026-10-29). */
-  max-inline-size: none;
-}
+    max-inline-size: none;
+  }
 
-.state-def {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-xs);
-  min-width: 0;
-}
+  .state-def {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-xs);
+    min-width: 0;
+  }
 
-.state-source-hint {
-  margin: 0;
-  font-size: var(--text-2xs);
-  color: var(--fg-muted);
-  overflow-wrap: anywhere;
-}
+  .state-source-hint {
+    margin: 0;
+    font-size: var(--text-2xs);
+    color: var(--fg-muted);
+    overflow-wrap: anywhere;
+  }
 
-.state-def-error {
-  margin: 0;
-  color: var(--negative);
-  font-size: var(--text-xs);
-}
+  .state-def-error {
+    margin: 0;
+    color: var(--negative);
+    font-size: var(--text-xs);
+  }
 
-/* 상태 필드의 우측 전용 액션 열 — 개별 legend 없이 컨트롤 첫 줄에 맞춘다. */
-.state-source-row > .state-source-actions {
-  align-self: start;
-}
+  /* 상태 필드의 우측 전용 액션 열 — 개별 legend 없이 컨트롤 첫 줄에 맞춘다. */
+  .section .state-source-row > .fieldset-actions.state-source-actions {
+    align-self: start;
+  }
 
-.state-source-type {
-  flex: 0 0 auto;
-  padding: 0 var(--spacing);
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  color: var(--fg-muted);
-}
+  .state-source-type {
+    flex: 0 0 auto;
+    padding: 0 var(--spacing);
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
+    color: var(--fg-muted);
+  }
 
-/* 직접 만든 변수: 이름+타입 · 기본값 한 행 + 우측 공통 액션 열 — 인스펙터 격자 그대로 (3 · 3 | 1). */
+  /* 직접 만든 변수: 이름+타입 · 기본값 한 행 + 우측 공통 액션 열 — 인스펙터 격자 그대로 (3 · 3 | 1). */
 
-.state-def .state-variable-row > .fieldset-actions {
-  grid-column: 3;
-}
+  .state-def .state-variable-row > .fieldset-actions {
+    grid-column: 3;
+  }
 
-/* 컴포넌트 상태를 참조하는 페이지 변수는 이름만 편집한다. */
-.state-def .state-variable-row[data-source] {
-  grid-template-columns: minmax(0, 1fr) var(--control-size);
-}
+  /* 컴포넌트 상태를 참조하는 페이지 변수는 이름만 편집한다. */
+  .state-def .state-variable-row[data-source] {
+    grid-template-columns: minmax(0, 1fr) var(--control-size);
+  }
 
-.state-def .state-variable-row[data-source] > .fieldset-actions {
-  grid-column: 2;
-}
+  .state-def .state-variable-row[data-source] > .fieldset-actions {
+    grid-column: 2;
+  }
 
-/* 공통 입력 컨트롤 오른쪽 타입 피커 — 별도 박스·화살표 없이 선택값만 표시한다. */
-.state-def .state-variable-type {
-  flex: 0 0 auto;
-  width: auto;
-  min-width: 0;
-}
+  /* 공통 입력 컨트롤 오른쪽 타입 피커 — 별도 박스·화살표 없이 선택값만 표시한다. */
+  .state-def .state-variable-type {
+    flex: 0 0 auto;
+    width: auto;
+    min-width: 0;
+  }
 
-.state-def .state-variable-type .react-aria-Button {
-  width: auto;
-  height: var(--text-xl);
-  padding: 0 var(--spacing);
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  color: var(--fg-muted);
+  .state-def .state-variable-type .react-aria-Button {
+    width: auto;
+    height: var(--text-xl);
+    padding: 0 var(--spacing);
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
+    color: var(--fg-muted);
+  }
 }

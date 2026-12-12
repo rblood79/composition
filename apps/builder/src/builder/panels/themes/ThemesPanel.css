@@ -1,124 +1,128 @@
-/* 구조(display/flex-direction/height)는 `.panel` 정본이 정한다 — 여기 있던
+@layer builder-system {
+  /* 구조(display/flex-direction/height)는 `.panel` 정본이 정한다 — 여기 있던
    같은 값 재선언은 제거. 표면색만 남긴다. */
-.themes-panel {
-  background: var(--bg-overlay);
-}
+  .themes-panel {
+    background: var(--bg-overlay);
+  }
 
-.themes-panel .section-content {
-  display: grid;
-  gap: var(--spacing-sm);
-}
+  .themes-panel .section-content {
+    display: grid;
+    gap: var(--spacing-sm);
+  }
 
-.theme-palette-list {
-  display: grid;
-  gap: var(--spacing-sm);
-}
+  .theme-palette-list {
+    display: grid;
+    gap: var(--spacing-sm);
+  }
 
-.theme-palette-swatch {
-  display: grid;
-  place-items: center;
-  padding: var(--spacing-xs);
-}
+  .theme-palette-swatch {
+    display: grid;
+    place-items: center;
+    padding: var(--spacing-xs);
+  }
 
-.theme-palette-control > .react-aria-Checkbox {
-  --checkmark-color: var(--fg-on-accent);
-  display: grid;
-  place-items: center;
-  inline-size: var(--control-size);
-  block-size: var(--control-size);
-}
+  .theme-palette-control > .react-aria-Checkbox {
+    --checkmark-color: var(--fg-on-accent);
+    display: grid;
+    place-items: center;
+    inline-size: var(--control-size);
+    block-size: var(--control-size);
+  }
 
-.theme-palette-control .react-aria-Checkbox:not([data-selected]) > .checkbox {
-  background-color: var(--palette-unchecked-bg, var(--bg-overlay));
-}
+  .theme-palette-control .react-aria-Checkbox:not([data-selected]) > .checkbox {
+    background-color: var(--palette-unchecked-bg, var(--bg-overlay));
+  }
 
-[data-builder-theme="dark"] .theme-palette-control {
-  --palette-unchecked-bg: var(--bg-emphasis);
-}
+  [data-builder-theme="dark"] .theme-palette-control {
+    --palette-unchecked-bg: var(--bg-emphasis);
+  }
 
-.theme-palette-control .checkbox > svg {
-  stroke-width: 1;
-}
+  .theme-palette-control .checkbox > svg {
+    stroke-width: 1;
+  }
 
-/* 견본 칸의 모양 · 상태는 `.color-cell` (components/property/ColorCell.css) */
-.theme-palette-swatch > [role="img"] {
-  width: var(--text-xl);
-  height: var(--text-xl);
-  border-radius: var(--radius-sm);
-}
+  /* 견본 칸의 모양 · 상태는 `.color-cell` (components/property/ColorCell.css) */
+  .theme-palette-swatch > [role="img"] {
+    width: var(--text-xl);
+    height: var(--text-xl);
+    border-radius: var(--radius-sm);
+  }
 
-/* 사용자 accent 칸은 행 끝 액션 칸 — 여러 줄 견본 격자의 첫 줄 (legend 한 줄 아래) 에 맞춘다.
+  /* 사용자 accent 칸은 행 끝 액션 칸 — 여러 줄 견본 격자의 첫 줄 (legend 한 줄 아래) 에 맞춘다.
    `1lh` = legend 와 같은 글자 크기 · 상속 행간의 한 줄 (토큰 계산식은 legend 의 실제 행간과 2px 달랐다) */
-:is(.theme-accent-row, .theme-palette-row) > .fieldset-actions {
-  align-self: start;
-  font-size: var(--text-xs);
-  margin-block-start: 1lh;
-}
+  .section
+    .fieldset-row:is(.theme-accent-row, .theme-palette-row)
+    > .fieldset-actions {
+    align-self: start;
+    font-size: var(--text-xs);
+    margin-block-start: 1lh;
+  }
 
-/* 사용자 accent 「+」 — 견본 (20) 자리의 점선 상자 */
-.tint-swatch-add {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  inline-size: var(--text-xl);
-  block-size: var(--text-xl);
-  border-radius: var(--radius-sm);
-  border: 1px dashed var(--border);
-  color: var(--fg-muted);
-}
+  /* 사용자 accent 「+」 — 견본 (20) 자리의 점선 상자 */
+  .tint-swatch-add {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    inline-size: var(--text-xl);
+    block-size: var(--text-xl);
+    border-radius: var(--radius-sm);
+    border: 1px dashed var(--border);
+    color: var(--fg-muted);
+  }
 
-.tint-swatch--custom:hover .tint-swatch-add {
-  color: var(--fg);
-  border-color: var(--border-hover);
-}
+  .tint-swatch--custom:hover .tint-swatch-add {
+    color: var(--fg);
+    border-color: var(--border-hover);
+  }
 
-.tone-recommendation-mark {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-end: 0;
-  box-sizing: border-box;
-  inline-size: 6px;
-  block-size: 6px;
-  border: 1px solid var(--fg-muted);
-  border-radius: 2px;
-  pointer-events: none;
-}
+  .tone-recommendation-mark {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
+    box-sizing: border-box;
+    inline-size: 6px;
+    block-size: 6px;
+    border: 1px solid var(--fg-muted);
+    border-radius: 2px;
+    pointer-events: none;
+  }
 
-/* ADR-227 Phase 4 — 테마 목록 (공용 .list-row 위에 패널 고유 표지만) */
-.theme-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-xs);
-  min-width: 0;
-}
+  /* ADR-227 Phase 4 — 테마 목록 (공용 .list-row 위에 패널 고유 표지만) */
+  .theme-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-xs);
+    min-width: 0;
+  }
 
-/* 활성 표지 20 — 눌린 상태는 accent 채움 (Check 흰색) */
-.theme-row-activate[data-selected] {
-  background: var(--accent);
-  color: var(--fg-on-accent);
-}
+  /* 활성 표지 20 — 눌린 상태는 accent 채움 (Check 흰색) */
+  .list-row__action.theme-row-activate[data-selected] {
+    background: var(--accent);
+    color: var(--fg-on-accent);
+  }
 
-.theme-row[data-active] .theme-row-name {
-  font-weight: 600;
-}
+  .theme-row[data-active] .theme-row-name {
+    font-weight: 600;
+  }
 
-.theme-token-empty,
-.theme-token-invalid {
-  margin: 0;
-  padding: 0 var(--spacing);
-  font-size: var(--text-xs);
-  line-height: var(--text-xs--line-height);
-  color: var(--fg-muted);
-}
+  .theme-token-empty,
+  .theme-token-invalid {
+    margin: 0;
+    padding: 0 var(--spacing);
+    font-size: var(--text-xs);
+    line-height: var(--text-xs--line-height);
+    color: var(--fg-muted);
+  }
 
-.theme-token-invalid {
-  color: var(--negative);
-}
+  .theme-token-invalid {
+    color: var(--negative);
+  }
 
-/* 토큰 재정의 — 행은 공용 .fieldset-row */
-.theme-token-list,
-.theme-token-add {
-  display: grid;
-  gap: var(--spacing-sm);
+  /* 토큰 재정의 — 행은 공용 .fieldset-row */
+  .theme-token-list,
+  .theme-token-add {
+    display: grid;
+    gap: var(--spacing-sm);
+  }
 }

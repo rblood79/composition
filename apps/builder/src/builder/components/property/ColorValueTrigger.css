@@ -1,48 +1,50 @@
-/* 색 입력 칸 정본 (`PropertyColor showValue` · `ColorValueTrigger` + 글자 입력):
+@layer builder-system {
+  /* 색 입력 칸 정본 (`PropertyColor showValue` · `ColorValueTrigger` + 글자 입력):
    28 상자 안 20 견본 (여백 4) · 4 · mono 색 코드. 포커스 테두리는 상자가 그린다. */
-.color-value-trigger.color-value-trigger {
-  flex: none;
-  box-sizing: border-box;
-  inline-size: var(--text-xl);
-  block-size: var(--text-xl);
-  padding: 0;
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  outline: none;
-
-  > .react-aria-ColorSwatch {
-    display: block;
-    inline-size: 100%;
-    block-size: 100%;
+  .color-value-trigger.color-value-trigger {
+    flex: none;
+    box-sizing: border-box;
+    inline-size: var(--text-xl);
+    block-size: var(--text-xl);
+    padding: 0;
+    background: transparent;
+    border: 0;
     border-radius: var(--radius-sm);
+    cursor: pointer;
+    outline: none;
+
+    > .react-aria-ColorSwatch {
+      display: block;
+      inline-size: 100%;
+      block-size: 100%;
+      border-radius: var(--radius-sm);
+    }
+
+    /* 키보드로 견본에 있으면 견본이 줄어 둘레의 옅은 바탕이 보인다 (테두리는 상자 하나) */
+    &[data-focus-visible] > .react-aria-ColorSwatch {
+      scale: 0.75;
+    }
+
+    ~ .react-aria-Input {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
   }
 
-  /* 키보드로 견본에 있으면 견본이 줄어 둘레의 옅은 바탕이 보인다 (테두리는 상자 하나) */
-  &[data-focus-visible] > .react-aria-ColorSwatch {
-    scale: 0.75;
+  .named-color-picker {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-sm);
   }
 
-  ~ .react-aria-Input {
-    font-family: var(--font-mono);
-    font-variant-numeric: tabular-nums;
+  .named-color-picker__grid {
+    display: grid;
+    grid-template-columns: repeat(6, var(--control-size));
+    gap: var(--spacing-sm);
   }
-}
 
-.named-color-picker {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-sm);
-}
-
-.named-color-picker__grid {
-  display: grid;
-  grid-template-columns: repeat(6, var(--control-size));
-  gap: var(--spacing-sm);
-}
-
-.named-color-picker__grid + .named-color-picker__grid {
-  padding-block-start: var(--spacing-sm);
-  border-block-start: 1px solid var(--border);
+  .named-color-picker__grid + .named-color-picker__grid {
+    padding-block-start: var(--spacing-sm);
+    border-block-start: 1px solid var(--border);
+  }
 }

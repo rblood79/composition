@@ -1,27 +1,30 @@
-/* ADR-261 Swap instance — the Component section's name chip is the trigger (same chip, a button). */
-.component-swap-trigger {
-  inline-size: 100%;
-  font-family: inherit;
-  text-align: start;
-  cursor: pointer;
+@layer builder-system {
+  /* ADR-261 Swap instance — the Component section's name chip is the trigger (same chip, a button). */
+  .component-swap-trigger {
+    inline-size: 100%;
+    font-family: inherit;
+    text-align: start;
+    cursor: pointer;
 
-  &[data-hovered],
-  &[data-pressed] {
-    border-color: var(--border);
+    &[data-hovered],
+    &[data-pressed] {
+      border-color: var(--border);
+    }
+
+    &[data-focus-visible] {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 1px;
+    }
+
+    /* panel-system `.section .component-semantics-identity[data-role] > svg` 보다 앞서도록 .section 조상 + 클래스 하나 더 */
+    .section &.component-semantics-identity > svg:last-child {
+      flex: 0 0 auto;
+      color: var(--fg-muted);
+    }
   }
 
-  &[data-focus-visible] {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: 1px;
+  /* 표면 · 검색 · 목록 상자는 SearchablePicker.css — 여기는 최소 폭만 */
+  .component-swap-popover.property-select-popover {
+    min-width: 240px;
   }
-
-  & > svg:last-child {
-    flex: 0 0 auto;
-    color: var(--fg-muted);
-  }
-}
-
-/* 표면 · 검색 · 목록 상자는 SearchablePicker.css — 여기는 최소 폭만 */
-.component-swap-popover.property-select-popover {
-  min-width: 240px;
 }

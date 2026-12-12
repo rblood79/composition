@@ -1,309 +1,310 @@
-.element {
-  position: relative;
-  cursor: pointer;
-}
+@layer builder-system {
+  .element {
+    position: relative;
+    cursor: pointer;
+  }
 
-.elementItem {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: var(--control-size);
-  padding-inline: var(--spacing);
-  border-radius: var(--radius-md);
-  /* 바탕 transition 없음: 선택 행은 글자색이 즉시 --bg-overlay 로 바뀌는데 바탕만 서서히 --accent 로
+  .elementItem {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: var(--control-size);
+    padding-inline: var(--spacing);
+    border-radius: var(--radius-md);
+    /* 바탕 transition 없음: 선택 행은 글자색이 즉시 --bg-overlay 로 바뀌는데 바탕만 서서히 --accent 로
      가면, 그 사이 새 행은 밝은 바탕 위 흰 글자로 비고 이전 행만 진하게 남았다 (2026-10-24 사용자 보고
      「선택활성화 → 이전활성화 → 선택활성화」 — 4x throttle 에서 중간 프레임이 길게 보인다). */
-  overflow: hidden;
-}
-
-/* 선택 영역 (Framer Layers): 선택 행과 그 아래 펼쳐진 행이 한 덩어리 — 선택 행이 위 모서리,
-   마지막 행이 아래 모서리를 갖는다. hover · 선택 규칙보다 앞에 둬서 둘이 이긴다. */
-.elementItem[data-selection-region="head"] {
-  border-end-start-radius: 0;
-  border-end-end-radius: 0;
-}
-
-.elementItem[data-selection-region="body"],
-.elementItem[data-selection-region="tail"] {
-  background-color: var(--bg-muted);
-}
-
-.elementItem[data-selection-region="body"] {
-  border-radius: 0;
-}
-
-.elementItem[data-selection-region="tail"] {
-  border-start-start-radius: 0;
-  border-start-end-radius: 0;
-}
-
-.elementItem:hover {
-  background-color: color-mix(in srgb, var(--fg) 8%, transparent);
-}
-
-.elementItem:active,
-.react-aria-TreeItem[data-pressed] .elementItem {
-  background-color: color-mix(in srgb, var(--fg) 12%, transparent);
-}
-
-/* 선택 행 = --accent 채움, 그 아래 영역 = 같은 색 8% (사용자 지정 2026-10-24 — Framer Layers). */
-/* 누르는 중 (`:active` · RAC `data-pressed`) 에도 선택 바탕 유지 — 눌림 회색 규칙이 더 구체적이라
-   그대로 두면 선택 행을 누르는 동안 회색 바탕 위 흰 글자가 됐다 (2026-10-24 사용자 보고). */
-.elementItem.active,
-.elementItem.active:active,
-.react-aria-TreeItem[data-pressed] .elementItem.active {
-  background-color: var(--accent);
-  z-index: 1;
-}
-
-/* 들여쓰기 (depth × 16) + 안내선 — 선은 expand 상자 (16) 중앙, 행 높이 전체 (panel-ui 07).
-   선택 항목의 조상 사슬 안내선은 `--fg-muted` 로 강조 (VS Code activeIndentGuide). */
-.elementItemIndent {
-  position: relative;
-  flex: none;
-  align-self: stretch;
-  min-height: var(--control-size);
-}
-
-.layer-indent-guide {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 1px;
-  background: var(--border);
-  pointer-events: none;
-  display: none;
-}
-
-.layer-indent-guide[data-active] {
-  background: var(--fg-muted);
-}
-
-.elementItemIcon {
-  stroke: var(--fg-muted);
-  width: var(--spacing-lg);
-  height: var(--spacing-lg);
-  min-width: var(--spacing-lg);
-  min-height: var(--spacing-lg);
-
-  svg {
-    stroke: inherit;
+    overflow: hidden;
   }
-}
 
-.layer-disclosure,
-.layer-node-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-}
+  /* 선택 영역 (Framer Layers): 선택 행과 그 아래 펼쳐진 행이 한 덩어리 — 선택 행이 위 모서리,
+   마지막 행이 아래 모서리를 갖는다. hover · 선택 규칙보다 앞에 둬서 둘이 이긴다. */
+  .elementItem[data-selection-region="head"] {
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+  }
 
-.layer-node-icon {
-  position: relative;
-  margin-inline-start: var(--spacing-xs);
-}
+  .elementItem[data-selection-region="body"],
+  .elementItem[data-selection-region="tail"] {
+    background-color: var(--bg-muted);
+  }
 
-.layer-node-icon .editing-semantics-dot {
-  position: absolute;
-  inset-inline-end: 0;
-  top: 0;
-}
+  .elementItem[data-selection-region="body"] {
+    border-radius: 0;
+  }
 
-.layer-expand-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 100%;
-  padding: 0;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-}
+  .elementItem[data-selection-region="tail"] {
+    border-start-start-radius: 0;
+    border-start-end-radius: 0;
+  }
 
-.elementItemLabel {
-  color: var(--fg-muted);
-  display: inline-flex;
-  align-items: center;
-  flex: 1;
-  font-size: var(--text-xs);
-  gap: var(--spacing-xs);
-  height: var(--text-2xl);
-  line-height: var(--text-2xl);
-  min-width: 0;
-  -webkit-user-select: none;
-  user-select: none;
-  padding-left: var(--spacing);
-}
+  .elementItem:hover {
+    background-color: color-mix(in srgb, var(--fg) 8%, transparent);
+  }
 
-.page-title-rename-input {
-  width: 100%;
-  min-width: 0;
-  height: calc(var(--text-2xl) - 2px);
-  padding: 0 var(--spacing-xs);
-  color: var(--fg);
-  font: inherit;
-  background: var(--bg-inset);
-  border: 1px solid var(--focus-ring);
-  border-radius: var(--radius-xs);
-  outline: none;
-  user-select: text;
-}
+  .elementItem:active,
+  .react-aria-TreeItem[data-pressed] .elementItem {
+    background-color: color-mix(in srgb, var(--fg) 12%, transparent);
+  }
 
-.elementItemLabelText {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+  /* 선택 행 = --accent 채움, 그 아래 영역 = 같은 색 8% (사용자 지정 2026-10-24 — Framer Layers). */
+  /* 누르는 중 (`:active` · RAC `data-pressed`) 에도 선택 바탕 유지 — 눌림 회색 규칙이 더 구체적이라
+   그대로 두면 선택 행을 누르는 동안 회색 바탕 위 흰 글자가 됐다 (2026-10-24 사용자 보고). */
+  .elementItem.active,
+  .elementItem.active:active,
+  .react-aria-TreeItem[data-pressed] .elementItem.active {
+    background-color: var(--accent);
+    z-index: 1;
+  }
 
-.editing-semantics-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  flex: 0 0 auto;
-}
+  /* 들여쓰기 (depth × 16) + 안내선 — 선은 expand 상자 (16) 중앙, 행 높이 전체 (panel-ui 07).
+   선택 항목의 조상 사슬 안내선은 `--fg-muted` 로 강조 (VS Code activeIndentGuide). */
+  .elementItemIndent {
+    position: relative;
+    flex: none;
+    align-self: stretch;
+    min-height: var(--control-size);
+  }
 
-.editing-semantics-dot--origin {
-  background: var(--editing-semantics-origin);
-}
+  .layer-indent-guide {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: var(--border);
+    pointer-events: none;
+    display: none;
+  }
 
-.editing-semantics-dot--instance {
-  background: var(--editing-semantics-instance);
-}
+  .layer-indent-guide[data-active] {
+    background: var(--fg-muted);
+  }
 
-/* A layout slot's role (header, content …) — in the layout and on pages that use it. */
-.layer-slot-role {
-  flex: 0 0 auto;
-  padding: 0 var(--spacing-xs);
-  border: 1px dashed currentColor;
-  border-radius: var(--radius-sm);
-  font-size: var(--text-2xs);
-  line-height: 14px;
-  color: var(--fg-muted);
-}
+  .elementItemIcon {
+    stroke: var(--fg-muted);
+    width: var(--spacing-lg);
+    height: var(--spacing-lg);
+    min-width: var(--spacing-lg);
+    min-height: var(--spacing-lg);
 
-/* ADR-310 Decision 3 — a bound list's rows' template: repeat glyph before, row count after. */
-.layer-repeat-icon {
-  flex: 0 0 auto;
-  color: var(--fg-muted);
-}
+    svg {
+      stroke: inherit;
+    }
+  }
 
-.layer-repeat-conflict {
-  flex: 0 0 auto;
-  color: var(--negative);
-}
+  .layer-disclosure,
+  .layer-node-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+  }
 
-/* ADR-315: a Table's hidden column — listed to select, not drawn on the Canvas. */
-.layer-column-hidden .elementItemLabelText,
-.layer-column-hidden .layer-node-icon {
-  opacity: 0.5;
-}
+  .layer-node-icon {
+    position: relative;
+    margin-inline-start: var(--spacing-xs);
+  }
 
-.layer-hidden-icon {
-  flex: 0 0 auto;
-  color: var(--fg-muted);
-}
+  .layer-node-icon .editing-semantics-dot {
+    position: absolute;
+    inset-inline-end: 0;
+    top: 0;
+  }
 
-.layer-repeat-count {
-  flex: 0 0 auto;
-  font-size: var(--text-2xs);
-  font-variant-numeric: tabular-nums;
-  color: var(--fg-muted);
-}
+  .layer-expand-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+  }
 
-.elementItemActions {
-  display: flex;
-  flex-direction: row;
-  transition: transform 100ms ease;
-  transform: translateX(100%);
-}
+  .elementItemLabel {
+    color: var(--fg-muted);
+    display: inline-flex;
+    align-items: center;
+    flex: 1;
+    font-size: var(--text-xs);
+    gap: var(--spacing-xs);
+    height: var(--text-2xl);
+    line-height: var(--text-2xl);
+    min-width: 0;
+    -webkit-user-select: none;
+    user-select: none;
+    padding-left: var(--spacing);
+  }
 
-/* 크기는 `styles/modules/builder-control-size.css` 의 기본 티어(28px) — 트리 행
+  .page-title-rename-input {
+    width: 100%;
+    min-width: 0;
+    height: calc(var(--text-2xl) - 2px);
+    padding: 0 var(--spacing-xs);
+    color: var(--fg);
+    font: inherit;
+    background: var(--bg-inset);
+    border: 1px solid var(--focus-ring);
+    border-radius: var(--radius-xs);
+    outline: none;
+    user-select: text;
+  }
+
+  .elementItemLabelText {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .editing-semantics-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    flex: 0 0 auto;
+  }
+
+  .editing-semantics-dot--origin {
+    background: var(--editing-semantics-origin);
+  }
+
+  .editing-semantics-dot--instance {
+    background: var(--editing-semantics-instance);
+  }
+
+  /* A layout slot's role (header, content …) — in the layout and on pages that use it. */
+  .layer-slot-role {
+    flex: 0 0 auto;
+    padding: 0 var(--spacing-xs);
+    border: 1px dashed currentColor;
+    border-radius: var(--radius-sm);
+    font-size: var(--text-2xs);
+    line-height: 14px;
+    color: var(--fg-muted);
+  }
+
+  /* ADR-310 Decision 3 — a bound list's rows' template: repeat glyph before, row count after. */
+  .layer-repeat-icon {
+    flex: 0 0 auto;
+    color: var(--fg-muted);
+  }
+
+  .layer-repeat-conflict {
+    flex: 0 0 auto;
+    color: var(--negative);
+  }
+
+  /* ADR-315: a Table's hidden column — listed to select, not drawn on the Canvas. */
+  .layer-column-hidden .elementItemLabelText,
+  .layer-column-hidden .layer-node-icon {
+    opacity: 0.5;
+  }
+
+  .layer-hidden-icon {
+    flex: 0 0 auto;
+    color: var(--fg-muted);
+  }
+
+  .layer-repeat-count {
+    flex: 0 0 auto;
+    font-size: var(--text-2xs);
+    font-variant-numeric: tabular-nums;
+    color: var(--fg-muted);
+  }
+
+  .elementItemActions {
+    display: flex;
+    flex-direction: row;
+    transition: transform 100ms ease;
+    transform: translateX(100%);
+  }
+
+  /* 크기는 `styles/modules/builder-control-size.css` 의 기본 티어(28px) — 트리 행
    높이와 같다. 구 `--text-xl` 고정(20px)은 세 번째 크기였다. */
-.elementItemActions .iconButton {
-  border-radius: var(--radius-md);
-}
+  .elementItemActions .iconButton {
+    border-radius: var(--radius-md);
+  }
 
-/* ADR-282: a row action that does nothing now (the Library lock with no origin selected) says
+  /* ADR-282: a row action that does nothing now (the Library lock with no origin selected) says
    so — it looked like the enabled one and a press did nothing. */
-.elementItemActions .iconButton[data-disabled] {
-  opacity: 0.35;
-  cursor: not-allowed;
-}
+  .elementItemActions .iconButton[data-disabled] {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
 
-.elementItemActions .layer-drag-handle {
-  cursor: grab;
-  padding: 0;
-}
+  .elementItemActions .layer-drag-handle {
+    cursor: grab;
+    padding: 0;
+  }
 
-.elementItemActions .layer-drag-handle:active {
-  cursor: grabbing;
-}
+  .elementItemActions .layer-drag-handle:active {
+    cursor: grabbing;
+  }
 
-.elementItemActions .layer-drag-handle svg {
-  pointer-events: none;
-}
+  .elementItemActions .layer-drag-handle svg {
+    pointer-events: none;
+  }
 
-.elementItemActions .layer-drag-handle--hidden {
-  display: none;
-  -webkit-user-drag: none;
-}
+  .elementItemActions .layer-drag-handle--hidden {
+    display: none;
+    -webkit-user-drag: none;
+  }
 
-.elementItem:hover .elementItemActions,
-.elementItem.active .elementItemActions,
-.elementItem.focused .elementItemActions,
-.elementItem:focus-within .elementItemActions {
-  transform: translateX(0%);
-}
+  .elementItem:hover .elementItemActions,
+  .elementItem.active .elementItemActions,
+  .elementItem.focused .elementItemActions,
+  .elementItem:focus-within .elementItemActions {
+    transform: translateX(0%);
+  }
 
-/* 선택 행의 글자 · 아이콘 = --bg-overlay (사용자 지정 2026-10-24 — --accent 바탕 위).
+  /* 선택 행의 글자 · 아이콘 = --bg-overlay (사용자 지정 2026-10-24 — --accent 바탕 위).
    아이콘 규칙은 아래 페이지 트리 아이콘 규칙 뒤에 둔다 (같은 specificity). */
-.elementItem.active .elementItemLabel,
-.elementItem.active .layer-slot-role,
-.elementItem.active .layer-repeat-icon,
-.elementItem.active .layer-hidden-icon,
-.elementItem.active .layer-repeat-count {
-  color: var(--bg-overlay);
-}
+  .elementItem.active .elementItemLabel,
+  .elementItem.active .layer-slot-role,
+  .elementItem.active .layer-repeat-icon,
+  .elementItem.active .layer-hidden-icon,
+  .elementItem.active .layer-repeat-count {
+    color: var(--bg-overlay);
+  }
 
-/* Dragging - 드래그 중인 원본 아이템 */
-.react-aria-TreeItem[data-dragging] {
-  opacity: 0.6;
-}
+  /* Dragging - 드래그 중인 원본 아이템 */
+  .react-aria-TreeItem[data-dragging] {
+    opacity: 0.6;
+  }
 
-.tree-drag-preview {
-  display: inline-flex;
-  align-items: center;
-  min-width: 120px;
-  max-width: 240px;
-  height: 28px;
-  padding: 0 var(--spacing);
-  overflow: hidden;
-  color: var(--fg);
-  font-size: var(--text-xs);
-  line-height: 28px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  background: var(--bg-overlay);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-xs);
-  box-shadow: var(--shadow-md);
-  opacity: 0.6;
-}
+  .tree-drag-preview {
+    display: inline-flex;
+    align-items: center;
+    min-width: 120px;
+    max-width: 240px;
+    height: 28px;
+    padding: 0 var(--spacing);
+    overflow: hidden;
+    color: var(--fg);
+    font-size: var(--text-xs);
+    line-height: 28px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    background: var(--bg-overlay);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xs);
+    box-shadow: var(--shadow-md);
+    opacity: 0.6;
+  }
 
-/* Drop Target - on (자식으로 넣기) */
-.react-aria-TreeItem[data-drop-target] {
-  outline: 1px solid var(--focus-ring);
-  outline-offset: -1px;
-  border-radius: var(--radius-md);
-  background-color: var(--accent-subtle);
-  z-index: 1;
-}
+  /* Drop Target - on (자식으로 넣기) */
+  .react-aria-TreeItem[data-drop-target] {
+    outline: 1px solid var(--focus-ring);
+    outline-offset: -1px;
+    border-radius: var(--radius-md);
+    background-color: var(--accent-subtle);
+    z-index: 1;
+  }
 
-/*.layer-drop-indicator {
+  /*.layer-drop-indicator {
   display: block;
   height: 32px;
   outline: 1px solid var(--focus-ring);
@@ -320,167 +321,167 @@
       transparent 50%);
   pointer-events: none;
 }*/
-.layer-drop-indicator {
-  display: block;
-  &:after {
-    content: "";
-    height: 1px;
-    width: 100%;
-    background-color: var(--informative);
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
+  .layer-drop-indicator {
+    display: block;
+    &:after {
+      content: "";
+      height: 1px;
+      width: 100%;
+      background-color: var(--informative);
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+    }
   }
-}
 
-.layer-drop-indicator--hidden {
-  display: none;
-}
+  .layer-drop-indicator--hidden {
+    display: none;
+  }
 
-/* NavigatorPanel */
-.navigator-panel {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  height: 100%;
-  min-width: 0;
-  overflow: hidden;
-}
+  /* NavigatorPanel */
+  .navigator-panel {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    overflow: hidden;
+  }
 
-/* 탭 컨텐츠는 스크롤 컨테이너가 아니다 — SectionSplitStack 이 높이를 받아 각 섹션이 따로 스크롤한다 */
-.navigator-panel-content {
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-}
+  /* 탭 컨텐츠는 스크롤 컨테이너가 아니다 — SectionSplitStack 이 높이를 받아 각 섹션이 따로 스크롤한다 */
+  .navigator-panel-content {
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+  }
 
-.navigator-panel-content .node-tree-section .section-content {
-  min-width: 0;
-}
+  .navigator-panel-content .node-tree-section .section-content {
+    min-width: 0;
+  }
 
-.navigator-panel-content
-  .section[data-section-id="navigator-layers"]
-  > .section-content {
-  overflow: hidden;
-}
+  .navigator-panel-content
+    .section[data-section-id="navigator-layers"]
+    > .section-content {
+    overflow: hidden;
+  }
 
-/* Pages 검색 — Properties 패널 Attributes(ID) 입력과 같은 control 표면을 쓴다.
+  /* Pages 검색 — Properties 패널 Attributes(ID) 입력과 같은 control 표면을 쓴다.
    포커스 링은 input 이 아니라 부모 `.react-aria-Group` 이 그린다 (form-controls.css
    `.section .react-aria-Group:focus-within`). 여기서 height/border 를 덮으면 그
    공통 표면이 깨지므로 레이아웃 override 를 두지 않는다. */
 
-.navigator-panel-content .page-search-empty {
-  padding: var(--spacing-sm);
-  font-size: var(--text-xs);
-  color: var(--fg-muted);
-}
+  .navigator-panel-content .page-search-empty {
+    padding: var(--spacing-sm);
+    font-size: var(--text-xs);
+    color: var(--fg-muted);
+  }
 
-.navigator-panel-content
-  :is(
-    .react-aria-Tree,
-    .page-tree,
-    .layout-tree,
-    .layer-tree--rac-virtualized
-  ) {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  min-width: 0;
-  max-height: none;
-  gap: 0;
-  overflow: visible;
-  padding: 0;
-  color: var(--fg);
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-  box-sizing: border-box;
-}
+  .navigator-panel-content
+    :is(
+      .react-aria-Tree,
+      .page-tree,
+      .layout-tree,
+      .layer-tree--rac-virtualized
+    ) {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
+    max-height: none;
+    gap: 0;
+    overflow: visible;
+    padding: 0;
+    color: var(--fg);
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-sizing: border-box;
+  }
 
-.navigator-panel-content .react-aria-TreeItem {
-  min-height: var(--control-size);
-  padding: 0;
-  border-radius: var(--radius-md);
-}
+  .navigator-panel-content .react-aria-TreeItem {
+    min-height: var(--control-size);
+    padding: 0;
+    border-radius: var(--radius-md);
+  }
 
-.navigator-panel-content .layer-tree--rac-virtualized {
-  /* 가상 목록의 전체 높이를 가진 자식이 flex 축에서 줄어들지 않게 한다. */
-  display: block;
-  flex: 1;
-  min-height: 0;
-  height: 100%;
-  overflow-x: hidden;
-  overflow-y: auto;
-}
+  .navigator-panel-content .layer-tree--rac-virtualized {
+    /* 가상 목록의 전체 높이를 가진 자식이 flex 축에서 줄어들지 않게 한다. */
+    display: block;
+    flex: 1;
+    min-height: 0;
+    height: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
 
-/* Pages 트리도 RAC Virtualizer — 트리가 스크롤 상자다 (검색 칸은 위에 고정). 위 pane 은 내용 맞춤이라
+  /* Pages 트리도 RAC Virtualizer — 트리가 스크롤 상자다 (검색 칸은 위에 고정). 위 pane 은 내용 맞춤이라
    height 100% 대신 flex 로 줄어든다. */
-.navigator-panel-content
-  .section[data-section-id="navigator-pages"]
-  > .section-content {
-  overflow: hidden;
-}
+  .navigator-panel-content
+    .section[data-section-id="navigator-pages"]
+    > .section-content {
+    overflow: hidden;
+  }
 
-/* block: 위 :is() 규칙의 flex column 안에서는 Virtualizer 의 크기 div (행 수 × 28) 가 flex item 으로
+  /* block: 위 :is() 규칙의 flex column 안에서는 Virtualizer 의 크기 div (행 수 × 28) 가 flex item 으로
    줄어 스크롤 범위가 보이는 높이만큼만 남는다 (행은 absolute 라 내용 최소 높이가 0). */
-.navigator-panel-content .page-tree--rac-virtualized {
-  display: block;
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-x: hidden;
-  overflow-y: auto;
-}
+  .navigator-panel-content .page-tree--rac-virtualized {
+    display: block;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
 
-.navigator-panel-content .elementItem {
-  width: 100%;
-}
+  .navigator-panel-content .elementItem {
+    width: 100%;
+  }
 
-.navigator-panel-content .elementItemActions .layer-drag-handle {
-  cursor: grab;
-}
+  .navigator-panel-content .elementItemActions .layer-drag-handle {
+    cursor: grab;
+  }
 
-/* Slot Element 특별 표시 */
-.element[data-tag="Slot"] .elementItemLabel {
-  color: var(--informative);
-  font-weight: var(--font-weight-medium);
-}
+  /* Slot Element 특별 표시 */
+  .element[data-tag="Slot"] .elementItemLabel {
+    color: var(--informative);
+    font-weight: var(--font-weight-medium);
+  }
 
-.element[data-tag="Slot"] .elementItemLabel::before {
-  content: "⬡ ";
-}
+  .element[data-tag="Slot"] .elementItemLabel::before {
+    content: "⬡ ";
+  }
 
-/* slot_name 배지 */
-.slot-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 0 var(--spacing-sm);
-  margin-left: var(--spacing-sm);
-  font-size: var(--text-2xs);
-  background-color: var(--bg-muted);
-  color: var(--fg);
-  border-radius: var(--radius-sm);
-}
+  /* slot_name 배지 */
+  .slot-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 var(--spacing-sm);
+    margin-left: var(--spacing-sm);
+    font-size: var(--text-2xs);
+    background-color: var(--bg-muted);
+    color: var(--fg);
+    border-radius: var(--radius-sm);
+  }
 
-/* Layout 배지 (Page에 적용된 Layout 이름) */
-.layout-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 0 var(--spacing-sm);
-  margin-left: var(--spacing-sm);
-  font-size: var(--text-2xs);
-  background-color: var(--bg-muted);
-  color: var(--fg);
-  border-radius: var(--radius-sm);
-}
+  /* Layout 배지 (Page에 적용된 Layout 이름) */
+  .layout-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 var(--spacing-sm);
+    margin-left: var(--spacing-sm);
+    font-size: var(--text-2xs);
+    background-color: var(--bg-muted);
+    color: var(--fg);
+    border-radius: var(--radius-sm);
+  }
 
-/* ========================================
+  /* ========================================
  * Nested Routes - 계층 트리 들여쓰기
  * data-depth 속성에 따른 padding-left
  * ======================================== */
 
-/*.element[data-depth="0"] .elementItem {
+  /*.element[data-depth="0"] .elementItem {
   padding-left: var(--spacing-sm);
 }
 
@@ -504,78 +505,83 @@
   padding-left: calc(var(--spacing-lg) * 5 + var(--spacing-sm));
 }*/
 
-/* Pages 트리의 자식 페이지 표시 (URL 배지) */
-.page-url-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 0 var(--spacing-sm);
-  margin-left: var(--spacing-sm);
-  font-size: var(--text-2xs);
-  font-family: var(--font-mono);
-  background-color: var(--bg-raised);
-  color: var(--fg-muted);
-  border-radius: var(--radius-sm);
-  max-width: 80px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* 자식이 있는 페이지 (폴더 아이콘) */
-.element[data-has-children="true"] .elementItemIcon svg {
-  stroke: var(--fg);
-}
-
-/* 자식이 없는 페이지 (파일 아이콘) */
-.element[data-has-children="false"] .elementItemIcon svg {
-  stroke: var(--fg-muted);
-}
-
-/* 선택 행 아이콘 (펼침 · 종류 · 끌기 · 삭제) — lucide 의 stroke 속성은 CSS 가 이긴다. */
-.elementItem.active .elementItemIcon svg,
-.elementItem.active .elementItemActions svg {
-  stroke: var(--bg-overlay);
-}
-
-/* ♿ Keyboard Focus 상태 (ARIA) */
-.elementItem.focused {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
-}
-
-.elementItem.focused.active {
-  outline-color: var(--focus-ring);
-}
-
-/* Focus visible 상태 (탭 키로 포커스 시) */
-.element[data-focused="true"] .elementItem {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
-}
-
-.element[data-focused="true"] .elementItem.active {
-  outline-color: var(--focus-ring);
-}
-
-/* react-aria TreeItem 스타일 */
-.react-aria-TreeItem {
-  /* 접근성: 포커스 가능하도록 outline 유지 */
-  &:focus-visible {
-    outline: none;
-    /* .elementItem에서 처리 */
+  /* Pages 트리의 자식 페이지 표시 (URL 배지) */
+  .page-url-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 var(--spacing-sm);
+    margin-left: var(--spacing-sm);
+    font-size: var(--text-2xs);
+    font-family: var(--font-mono);
+    background-color: var(--bg-raised);
+    color: var(--fg-muted);
+    border-radius: var(--radius-sm);
+    max-width: 80px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
-}
 
-/* 트리 아이템 전환 애니메이션 */
-.react-aria-TreeItem .elementItemIcon svg {
-  transition: transform 150ms ease;
-}
+  /* 자식이 있는 페이지 (폴더 아이콘) */
+  .element[data-has-children="true"] .elementItemIcon svg {
+    stroke: var(--fg);
+  }
 
-/* 펼침/접기 상태 표시 */
-.react-aria-TreeItem[aria-expanded="true"] .elementItemIcon svg[data-chevron] {
-  transform: rotate(90deg);
-}
+  /* 자식이 없는 페이지 (파일 아이콘) */
+  .element[data-has-children="false"] .elementItemIcon svg {
+    stroke: var(--fg-muted);
+  }
 
-.react-aria-TreeItem[aria-expanded="false"] .elementItemIcon svg[data-chevron] {
-  transform: rotate(0deg);
+  /* 선택 행 아이콘 (펼침 · 종류 · 끌기 · 삭제) — lucide 의 stroke 속성은 CSS 가 이긴다. */
+  .elementItem.active .elementItemIcon svg,
+  .elementItem.active .elementItemActions svg {
+    stroke: var(--bg-overlay);
+  }
+
+  /* ♿ Keyboard Focus 상태 (ARIA) */
+  .elementItem.focused {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -2px;
+  }
+
+  .elementItem.focused.active {
+    outline-color: var(--focus-ring);
+  }
+
+  /* Focus visible 상태 (탭 키로 포커스 시) */
+  .element[data-focused="true"] .elementItem {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -2px;
+  }
+
+  .element[data-focused="true"] .elementItem.active {
+    outline-color: var(--focus-ring);
+  }
+
+  /* react-aria TreeItem 스타일 */
+  .react-aria-TreeItem {
+    /* 접근성: 포커스 가능하도록 outline 유지 */
+    &:focus-visible {
+      outline: none;
+      /* .elementItem에서 처리 */
+    }
+  }
+
+  /* 트리 아이템 전환 애니메이션 */
+  .react-aria-TreeItem .elementItemIcon svg {
+    transition: transform 150ms ease;
+  }
+
+  /* 펼침/접기 상태 표시 */
+  .react-aria-TreeItem[aria-expanded="true"]
+    .elementItemIcon
+    svg[data-chevron] {
+    transform: rotate(90deg);
+  }
+
+  .react-aria-TreeItem[aria-expanded="false"]
+    .elementItemIcon
+    svg[data-chevron] {
+    transform: rotate(0deg);
+  }
 }

@@ -1,95 +1,97 @@
-/**
+@layer builder-system {
+  /**
  * CollectionBinding CSS
  *
  * Property Editor에서 데이터 바인딩 UI 스타일
  */
 
-.property-data-binding {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-sm);
-  flex: 1;
-}
-
-/* 바인딩 행 */
-.binding-row {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-xs);
-}
-
-/* 컬렉션 선택 행 — 액션은 fieldset 바깥의 전용 열에 둔다. */
-.binding-name-row {
-  flex-direction: row;
-  align-items: center;
-}
-
-.binding-name-select {
-  flex: 1;
-  min-width: 0;
-}
-
-/* fieldMap 행 (ADR-152 Phase 2) — 역할 아이콘 + Select 1행, 컬렉션 행과 같은 높이 규약 */
-.binding-fieldmap-row {
-  flex-direction: row;
-  align-items: center;
-}
-
-.binding-fieldmap-select {
-  flex: 1;
-  min-width: 0;
-}
-
-.binding-name-row .binding-empty {
-  flex: 1;
-}
-
-/* 빈 상태 */
-.binding-empty {
-  font-size: var(--text-xs);
-  color: var(--fg-muted);
-  border-radius: var(--radius-sm);
-  border: 1px dashed var(--border);
-}
-
-/* ADR-310 Decision 2 — an unbound list's items when data is first chosen (radio pair). */
-.binding-row-template-mode {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-xs);
-}
-
-.binding-row-template-legend {
-  font-size: var(--text-xs);
-  color: var(--fg-muted);
-}
-
-.binding-row-template-option {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-sm);
-  min-height: var(--control-size);
-  font-size: var(--text-xs);
-  color: var(--fg);
-  cursor: default;
-
-  &::before {
-    content: "";
-    flex: 0 0 auto;
-    box-sizing: border-box;
-    width: 14px;
-    height: 14px;
-    border: 1px solid var(--border-hover);
-    border-radius: 50%;
-    background: var(--bg-inset);
+  .property-data-binding {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-sm);
+    flex: 1;
   }
 
-  &[data-selected]::before {
-    border: 4px solid var(--accent);
+  /* 바인딩 행 */
+  .binding-row {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-xs);
   }
 
-  &[data-focus-visible]::before {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: 1px;
+  /* 컬렉션 선택 행 — 액션은 fieldset 바깥의 전용 열에 둔다. */
+  .binding-name-row {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .binding-name-select {
+    flex: 1;
+    min-width: 0;
+  }
+
+  /* fieldMap 행 (ADR-152 Phase 2) — 역할 아이콘 + Select 1행, 컬렉션 행과 같은 높이 규약 */
+  .binding-fieldmap-row {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .binding-fieldmap-select {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .binding-name-row .binding-empty {
+    flex: 1;
+  }
+
+  /* 빈 상태 */
+  .binding-empty {
+    font-size: var(--text-xs);
+    color: var(--fg-muted);
+    border-radius: var(--radius-sm);
+    border: 1px dashed var(--border);
+  }
+
+  /* ADR-310 Decision 2 — an unbound list's items when data is first chosen (radio pair). */
+  .binding-row-template-mode {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-xs);
+  }
+
+  .binding-row-template-legend {
+    font-size: var(--text-xs);
+    color: var(--fg-muted);
+  }
+
+  .binding-row-template-option {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+    min-height: var(--control-size);
+    font-size: var(--text-xs);
+    color: var(--fg);
+    cursor: default;
+
+    &::before {
+      content: "";
+      flex: 0 0 auto;
+      box-sizing: border-box;
+      width: 14px;
+      height: 14px;
+      border: 1px solid var(--border-hover);
+      border-radius: 50%;
+      background: var(--bg-inset);
+    }
+
+    &[data-selected]::before {
+      border: 4px solid var(--accent);
+    }
+
+    &[data-focus-visible]::before {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 1px;
+    }
   }
 }
