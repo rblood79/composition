@@ -7,6 +7,8 @@ import type {
   NodeId,
   PageEntry,
   ProjectEntry,
+  ThemeEntry,
+  ThemePreset,
 } from "../../../../../packages/shared/src/catalog/document/types";
 import { CatalogGraph } from "../../../../../packages/shared/src/catalog/document/graph";
 import { CatalogStorage } from "./storage";
@@ -32,6 +34,20 @@ export function newCatalogProjectId(): EntryId<"project"> {
 }
 
 /**
+ * ADR-344 Phase 4 — the preset of the Default theme a new project starts with: the Themes panel's
+ * default (Blue · Neutral · md · light, `CATALOG_DEFAULT_THEME_PRESET`) on the `adaptive-v1` color
+ * model. Written out here so the Dashboard's creation path does not load the theme runtime; a test
+ * holds the two equal.
+ */
+export const NEW_PROJECT_THEME_PRESET: ThemePreset = {
+  tint: "blue",
+  neutral: "neutral",
+  radius: "md",
+  darkMode: "light",
+  colorModel: "adaptive-v1",
+};
+
+/**
  * ADR-248 §4.2 new-project path: a project always starts in the new namespace and format. No
  * old store is read and no old document is converted. Its page has one root, the page body (the
  * page frame the Canvas draws on the page grid).
@@ -39,6 +55,8 @@ export function newCatalogProjectId(): EntryId<"project"> {
 export function newCatalogProjectDocument(options: {
   projectId: EntryId<"project">;
   name: string;
+  /** The Default theme's id (a test pins it; default: a new random id). */
+  themeId?: EntryId<"theme">;
 }): CatalogDocument {
   const pageId = "project:page:home" as EntryId<"page">;
   const bodyId = "project:node:home-body" as NodeId;
@@ -53,6 +71,17 @@ export function newCatalogProjectDocument(options: {
     sizing: {},
     descendantOverrides: [],
   };
+  // ADR-344: a new project starts with a real Default theme on the `adaptive-v1` color model (not
+  // a History edit — revision 0). A project without themes (an older document) keeps ADR-302.
+  const theme: ThemeEntry = {
+    kind: "theme",
+    id:
+      options.themeId ??
+      (`project:theme:${crypto.randomUUID()}` as EntryId<"theme">),
+    name: "Default",
+    tokenIds: [],
+    preset: { ...NEW_PROJECT_THEME_PRESET },
+  };
   const project: ProjectEntry = {
     kind: "project",
     id: options.projectId,
@@ -60,7 +89,8 @@ export function newCatalogProjectDocument(options: {
     pageIds: [pageId],
     definitionIds: [],
     overrideIds: [],
-    themeIds: [],
+    themeIds: [theme.id],
+    activeThemeId: theme.id,
     tokenIds: [],
     stateVariableIds: [],
     interactionIds: [],
@@ -80,7 +110,12 @@ export function newCatalogProjectDocument(options: {
     revision: 0,
     projectId: options.projectId,
     rootId: options.projectId,
-    entries: { [project.id]: project, [page.id]: page, [body.id]: body },
+    entries: {
+      [project.id]: project,
+      [theme.id]: theme,
+      [page.id]: page,
+      [body.id]: body,
+    },
   };
 }
 

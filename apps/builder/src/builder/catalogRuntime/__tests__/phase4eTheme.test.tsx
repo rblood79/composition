@@ -41,6 +41,7 @@ import type { CatalogTextMeasure } from "../compositionRoot";
 import { composeOver } from "../../../../../../packages/shared/src/catalog/commands/compose";
 import { CatalogStepAbortedError, CatalogSubscriberError } from "../controller";
 import { nodeLayoutEngine } from "./support/nodeLayoutEngine";
+import { withoutThemes } from "./support/olderProject";
 
 /**
  * ADR-248 Phase 4e-4d-4 Themes: the active theme reaches resolution — its preset and tokens are
@@ -101,12 +102,16 @@ it("사이트 locale의 CJK 기본 서체·조판 언어와 명시 서체·Undo�
   expect(workspace.root.siteLocale()).toBeUndefined();
 });
 
-async function open(textMeasure?: CatalogTextMeasure) {
+async function open(
+  textMeasure?: CatalogTextMeasure,
+  options: { olderProject?: boolean } = {},
+) {
   const library = await buildCodeCatalogLibrary();
-  const document = newCatalogProjectDocument({
+  const created = newCatalogProjectDocument({
     projectId: "project:project:theme" as EntryId<"project">,
     name: "Theme",
   });
+  const document = options.olderProject ? withoutThemes(created) : created;
   const storage = new CatalogStorage(
     indexedDB,
     `adr248-phase4e-theme-${Math.random()}`,
@@ -370,7 +375,9 @@ describe("ADR-248 Phase 4e-4d-4 Themes", () => {
 
   it("no theme applies the default preset (ADR-302: the Spectrum seed — the build literal)", async () => {
     const literal = read("{color.accent}", "light");
-    const { workspace, fill, fillRef } = await open();
+    const { workspace, fill, fillRef } = await open(undefined, {
+      olderProject: true,
+    });
     expect(workspace.root.colorMode).toBe("light");
     expect(fill()).toBe(read(fillRef, "light"));
     // ADR-302 (`ca2be22b3` · `067eaca9e`): the default preset (blue · neutral) installs the Spectrum
@@ -503,7 +510,7 @@ describe("ADR-248 Phase 4e-4d-4 Themes panel host", () => {
     workspace.runtime.graph.getEntry(workspace.projectId) as ProjectEntry;
 
   it("the first edit of the virtual default theme creates an active theme with it (one step)", async () => {
-    const { workspace } = await open();
+    const { workspace } = await open(undefined, { olderProject: true });
     const host = createCatalogThemesHost(workspace);
     const graph = workspace.runtime.graph;
     const { result, rerender } = renderHook(() => ({
@@ -543,7 +550,9 @@ describe("ADR-248 Phase 4e-4d-4 Themes panel host", () => {
   });
 
   it("선택한 팔레트는 활성 테마에 즉시 저장되고 변경·해제·복원은 한 번씩 기록된다", async () => {
-    const { workspace, library, storage } = await open();
+    const { workspace, library, storage } = await open(undefined, {
+      olderProject: true,
+    });
     const graph = workspace.runtime.graph;
     const host = createCatalogThemesHost(workspace);
     const active = (source = graph) => {
@@ -715,7 +724,7 @@ describe("ADR-248 Phase 4e-4d-4 Themes panel host", () => {
   });
 
   it("token overrides and base typography: add · change · drop; a seed value drops the override", async () => {
-    const { workspace } = await open();
+    const { workspace } = await open(undefined, { olderProject: true });
     const host = createCatalogThemesHost(workspace);
     const graph = workspace.runtime.graph;
     // On the virtual theme: a new theme holding the token.
@@ -764,7 +773,7 @@ describe("ADR-344 Phase 3 Themes panel host — adaptive-v1", () => {
   };
 
   it("해석된 자동값 · 경고를 읽는다 — 기존 모델 테마는 null", async () => {
-    const { workspace } = await open();
+    const { workspace } = await open(undefined, { olderProject: true });
     const host = createCatalogThemesHost(workspace);
     const { result, rerender } = renderHook(() =>
       host.useActiveThemeResolved(),

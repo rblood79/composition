@@ -71,7 +71,8 @@ describe("ADR-344 G1 — Code 보기 theme.css 와 colorModel", () => {
   async function open(models: (undefined | "adaptive-v1")[]) {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     await loadThemeLadders();
-    const h = await openAdr296();
+    // 테마 목록을 직접 정한다 — 새 프로젝트의 Default 테마 없이 시작 (ADR-344 Phase 4)
+    const h = await openAdr296({}, { olderProject: true });
     const ids = models.map((model, index) => {
       const id = h.workspace.newId("theme") as ThemeEntry["id"];
       h.run(

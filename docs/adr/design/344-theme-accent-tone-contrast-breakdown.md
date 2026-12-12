@@ -295,3 +295,34 @@ Code 보기 `theme.css` 는 모델을 쓰지 않는다 — 블록의 preset 속�
 - Phase 3 닫힘 선언 (실행자): 수리 검증에서 HIGH 0.
 
 **남은 것.** (사용자 결정 1 ~ 3 은 2026-12-12 확정 — ADR 본문) Phase 3 은 위 기록 → 4 (새 프로젝트 생성 — 기본 `adaptive-v1` Default 테마 · Publish 읽기 live) → 5 (동작 · 비용 · live · G5 호출 횟수 · 첫 로드 지연).
+
+### Phase 4 — 새 프로젝트 생성 (2026-12-13)
+
+**변경.**
+
+- `builder/catalogRuntime/project.ts` `newCatalogProjectDocument`: 새 문서에 Default 테마 항목 하나 (id `project:theme:<uuid>` · 이름 `Default` · 빈 `tokenIds` · preset = 패널의 기본 프리셋 Blue · Neutral · md · light + `colorModel: "adaptive-v1"`) 를 넣고 `themeIds` · `activeThemeId` 를 잇는다. revision 0 이고 History 편집이 아니다 (초기 Undo 0). 프리셋 상수 `NEW_PROJECT_THEME_PRESET` 은 Dashboard 의 생성 경로가 테마 runtime 을 끌어오지 않도록 이 파일에 적었고, 패널의 기본 프리셋 (`CATALOG_DEFAULT_THEME_PRESET`) + 모델과 같음을 테스트가 고정한다. 선택 인자 `themeId` 는 테스트용이다.
+- 문서를 처음 만드는 production 경로는 Dashboard 생성 하나뿐이다 (`dashboard/index.tsx` → `createCatalogProject`). 프로젝트 파일 가져오기와 History 스냅샷 복원은 문서를 통째로 바꾸므로 테마 없는 옛 파일은 테마 0개 (ADR-302) 로 열린다 — §2 「기존 무테마 문서」 행 그대로.
+- 테스트 표본: 「새 프로젝트는 테마가 없다」 를 전제하던 기존 테스트 (`phase4eTheme` 5 · `adr296Vocabulary` theme.css 행 · `adr344CodeViewTone` G1 블록) 는 옛 모양을 손으로 만든다 — `support/olderProject.ts` `withoutThemes` (`adr296Harness` 의 `olderProject` 옵션). 새 생성 함수로 옛 표본을 다시 만들지 않는다 (G0).
+
+**실행한 것.**
+
+- 새 테스트: `adr344NewProject` 12 (문서 모양 · 프리셋 상수 동치 · 프로젝트별 테마 id · `createCatalogProject` 저장 → 재로드 → 프로젝트 파일 JSON 왕복 · 초기 History 0 · Blue 가 원본 HEX `#0072ce` 로 시작 (기존 프로젝트의 Blue 와 다름) · 기본 조합이 생성 모듈 없이 seed 로 완결 · 같은 tint 의 기존 · 신규 설치 키가 다름 · 옛 문서는 필드를 얻지 않음 · 수정 · 복제가 모델을 남기고 Undo 가 Default 를 남김 · 토큰 · 이름 · 활성 전환 · Undo/Redo · 마지막 테마 삭제를 명령이 거절하고 문서 · History 불변) + publish `adr344NewProjectRead` 1 (새 문서를 Publish 읽기 경계가 그대로 열고 같은 테마 상태).
+- 원복 RED: `project.ts` 를 HEAD 판으로 돌리면 `adr344NewProject` 10 중 9 가 실패한다 (남은 1 은 옛 문서 표본 — 정상). 복원은 `cmp` 로 확인.
+- `pnpm run codex:typecheck` 6/6 (builder 「no new violations」).
+- builder `catalogRuntime · panels/themes · dashboard · canvas/catalog · datatable` 606 파일 중 실패 3 파일 → 위 표본 수리 뒤 `phase4eTheme` · `adr296Vocabulary` · `adr344CodeViewTone` 통과. 남은 실패: `adr319PreviewCost` (다른 세션의 Card Preview 배치 변경이 낸 snapshot 차이 — 내 `project.ts` 를 HEAD 로 돌려도 같은 1건이 실패해 이번 변경과 무관함을 대조했다) · `s2C1EnumValues` (Phase 1 에 적은 node_modules 환경 문제). `adr296Vocabulary` 파일의 unhandled rejection (「Vite module runner has been closed」 — theme.css 행의 lazy 사다리 chunk 가 테스트 종료 뒤에 로드) 은 HEAD 에서도 같다.
+
+**Live (2026-12-13, Chrome DevTools MCP — 임시 프로젝트 `zz-adr344-p4` 를 Dashboard 의 「New project」 로 실제로 만들어 확인하고 삭제함. 사용자 프로젝트 · 탭은 건드리지 않았다).**
+
+- 생성 직후: 문서 revision 0 · History undo 0 · `themeIds` 1개 · 활성 = 그 테마 · preset `{blue · neutral · md · light · colorModel: "adaptive-v1"}`.
+- 이 프로젝트에 accent Button 과 강조 선택 ToggleButton 을 넣고 Builder 의 「Preview」 로 로컬 Publish 를 열었다. Blue: `--accent-fill` `#0072ce` · hover `#0061b0` · `--fg-on-accent-fill` `#ffffff`, 두 요소의 계산된 배경 `rgb(0,114,206)` · 글자 흰색. Canvas 쪽 (workspace 의 Button record) 도 채움 `#0072ce` · 글자 `#ffffff`.
+- 테마 tint 를 Yellow 로 바꾸면 (`updateTheme` 명령 — 패널이 쓰는 같은 명령) Canvas Button 채움 `#b48a00` · 글자 `#000000`, 다시 연 로컬 Publish 의 `--accent-fill` `#b48a00` · hover `#ca9c00` · `--fg-on-accent-fill` `#000000`, Button · ToggleButton 모두 배경 `rgb(180,138,0)` · 글자 검정 — Phase 3 에서 못 본 수리한 Button 계열이 새 모델 노드에서 같은 글자색이다.
+- 새로 고침 뒤에도 테마 1개 · Yellow · `colorModel` 이 남고 Canvas Button 값이 같다 (저장 → 재로드).
+- 확인하지 못한 것: (a) Themes 패널 UI 를 눌러 바꾼 것이 아니라 같은 명령을 직접 실행했다 (패널은 Phase 3 live). (b) Canvas 픽셀은 읽지 않았고 record 의 색만 읽었다. (c) Dark 모드 · system 전환 · 시각 비교 하니스 (`adr248-g3`) · Figma · pencil import 내부. (d) 첫 화면에서 생성 모듈 요청이 0 인지의 네트워크 확인 · 첫 로드 지연 · G5 호출 횟수 — Phase 5.
+
+**판독 · 수리 (2026-12-13, 독립 판독 1 + 수리 1).** 판독은 한 번 턴 한도에서 멈춰 보고서를 못 냈고 보고서만 내라고 한 번 더 요청해 받았다. merge 를 막는 이슈 0 — 생성 경로 · 「테마 0개」 가정 · 첫 표시의 lazy 사다리 회피 (`themeNeedsLadders` false → seed) · Undo (초기 테마는 revision 0 문서에 있고 History 단계가 아님) 모두 문제 없다는 판정. 판독자가 별도로 돌린 parity browser 6 파일 74 테스트도 통과했다.
+
+- 수리: 판독이 지적한 G1 목록 중 새 프로젝트의 토큰 · 이름 변경 · 활성 전환 · Redo 테스트가 없던 것을 `adr344NewProject` 에 추가했다.
+- **LOW deferred**: `adr296Vocabulary` 의 unhandled rejection (HEAD 에서도 있음 — 위) · perf 하니스가 새 프로젝트를 Dashboard 로 만들기 때문에 이제 adaptive 테마로 측정한다 (ratchet 기준선 변화는 Phase 5 재측정) · Figma · pencil import 내부 미확인.
+- Phase 4 닫힘 선언 (실행자): HIGH 0.
+
+**남은 것.** Phase 5 (동작 · 비용 · live · G5 호출 횟수 · 첫 로드 지연 · ratchet). 이 단계에서 `pnpm perf:baseline` 의 인증 복구가 필요하다.

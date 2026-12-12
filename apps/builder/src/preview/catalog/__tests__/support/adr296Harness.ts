@@ -18,6 +18,7 @@ import {
 } from "../../../../../../../packages/shared/src/catalog/commands";
 import { setNodeInteractions } from "../../../../../../../packages/shared/src/catalog/commands/project";
 import { NullLayoutEngine } from "../../../../builder/catalogRuntime/nullLayoutEngine";
+import { withoutThemes } from "../../../../builder/catalogRuntime/__tests__/support/olderProject";
 import { newCatalogProjectDocument } from "../../../../builder/catalogRuntime/project";
 import { CatalogStorage } from "../../../../builder/catalogRuntime/storage";
 import { catalogThemeState } from "../../../../builder/catalogRuntime/theme";
@@ -54,14 +55,17 @@ export async function openAdr296(
     collections?: readonly CodeViewCollection[];
     endpoints?: readonly CodeViewEndpoint[];
   } = {},
+  /** ADR-344 Phase 4 — `olderProject`: no theme entry (a new project starts with a Default one). */
+  options: { olderProject?: boolean } = {},
 ) {
   library ??= await buildCodeCatalogLibrary();
+  const created = newCatalogProjectDocument({
+    projectId: "project:project:adr296" as EntryId<"project">,
+    name: "ADR-296",
+  });
   const workspace = new CatalogWorkspace(
     new CatalogGraph(
-      newCatalogProjectDocument({
-        projectId: "project:project:adr296" as EntryId<"project">,
-        name: "ADR-296",
-      }),
+      options.olderProject ? withoutThemes(created) : created,
       library,
     ),
     new CatalogStorage(indexedDB, `adr296-${Math.random()}`),

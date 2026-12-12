@@ -19,6 +19,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Library의 Card Preview에 크기·밀도별로 자동 적용되던 음수 margin을 제거했다. Canvas와 Preview 모두 카드의 padding 안에 Preview를 배치한다.
 
+## [ADR-344 Phase 4 — 새 프로젝트의 Default 테마] - 2026-12-13
+
+### Changed
+
+- **새로 만드는 프로젝트의 색이 Accent 원색에서 시작한다** (ADR-344): 새 프로젝트는 `adaptive-v1` 색 모델의 Default 테마 (Blue · Neutral · 모서리 md · Light) 를 처음부터 가진다. 버튼 채움이 승인된 Blue 원색 `#0072ce` 이고, Accent 를 바꾸면 배경에 맞춰 명도만 조정된 색 위에 흑백 글자가 올라간다 (예: Yellow 의 Button · 선택된 ToggleButton 은 검정 글자). 이미 있는 프로젝트와 가져온 옛 파일은 지금 그대로다 — 테마가 없으면 기존 방식 (ADR-302) 으로 열린다.
+
 ## [ADR-344 Phase 3 — 채움 위 전경 · 달력 선택 칸 · Themes 패널] - 2026-12-13
 
 ### Changed

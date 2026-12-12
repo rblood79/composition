@@ -1365,7 +1365,8 @@ describe("ADR-296 G1 — the file rows are read (project Apply)", () => {
   });
   it.each(Object.entries(FILE_CASES))("%s", async (_, item) => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    const h = await openAdr296();
+    // 테마가 없는 옛 프로젝트에서 시작한다 — 새 프로젝트는 Default 테마를 먼저 갖는다 (ADR-344).
+    const h = await openAdr296({}, { olderProject: true });
     item.build(h);
     const session = catalogCodeViewProjectSession(h.graph());
     const base = catalogCodeViewFileBaseline(session, h.graph(), item.path)!;

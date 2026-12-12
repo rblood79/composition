@@ -19,6 +19,8 @@ Accepted — 2026-12-12 (사용자 `/execute-adr 344` 착수 요청 · 설계 �
 
 > **Phase 3 완료 (2026-12-13)** — 채움 위 전경 역할 `on-accent-fill` (`--fg-on-accent-fill`, 기존 모델은 최종 `on-accent` 와 같고 새 모델은 흑백 선택) · 달력 선택 칸을 S2 와 같은 버튼 계열 역할로 (Calendar · RangeCalendar 시작 · 끝 · 오늘 표시, 기존 프로젝트의 Dark 선택 칸 · hover · 선택 + invalid 가 바뀐다 — Decision 4) · Themes 패널 (승인 10색 견본 · 색 이름과 HEX · 자동값과 같아도 저장 · 대비 경고 표시). 추천 팔레트가 Dark 의 `layer-2` 위 선택 표식을 3 아래로 남기던 것을 새 모델에서만 고쳤다. 새 프로젝트 생성 기본값은 아직 바뀌지 않는다 (Phase 4). 근거 · 실행 기록은 [breakdown §6](design/344-theme-accent-tone-contrast-breakdown.md#6-실행-기록).
 
+> **Phase 4 완료 (2026-12-13)** — 새 프로젝트가 `adaptive-v1` Default 테마 하나 (Blue · Neutral · md · light, revision 0 · 초기 Undo 0) 를 가지고 만들어진다. 테마가 없는 기존 문서와 가져온 옛 파일은 변하지 않는다 (ADR-302). 실제 Builder 에서 Dashboard 로 새 프로젝트를 만들어 Blue 원색 (`#0072ce`) 으로 시작하는 것, Yellow 로 바꾸면 Button · ToggleButton 이 검정 글자가 되는 것을 로컬 Publish 에서 읽었고 저장 후 재로드에도 남는다. 남은 Phase 5 는 호출 횟수 · 첫 로드 지연 · ratchet 이다. 근거 · 실행 기록은 [breakdown §6](design/344-theme-accent-tone-contrast-breakdown.md#6-실행-기록).
+
 ## Context
 
 사용자가 선택한 노란색을 버튼에 쓰면 밝은 배경과의 경계, 버튼 안 글자, 같은 색 계열의 링크가 서로 다른 대비를 요구한다. 현재는 사용자 HEX의 색상각과 채도만 취하고 Spectrum Blue의 단계별 명도를 출발점으로 쓴다. Tone도 이미 생성에 참여하지만 주로 25단 배경을 기준으로 보정한다. 사용자는 선택한 색이 어느 용도에서 왜 달라지는지 예측하기 어렵다.
