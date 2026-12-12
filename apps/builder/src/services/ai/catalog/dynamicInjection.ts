@@ -148,7 +148,7 @@ function typesFromRequest(request: string): string[] {
   // 긴 이름 우선 — "text field" 를 TextField 로 잡고 그 자리를 지워 Text 가 겹쳐 잡지
   // 않게 한다. 지운 자리는 공백으로 둬 앞뒤 경계는 보존한다.
   let haystack = request.toLowerCase();
-  const byLength = [...getAiComponentCatalog()].sort(
+  const byLength = getAiComponentCatalog().toSorted(
     (a, b) => b.type.length - a.type.length,
   );
 
