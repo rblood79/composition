@@ -7,390 +7,392 @@
 
 @import "../../../components/styles/list-group.css";
 
-/* ============================================
+@layer builder-system {
+  /* ============================================
    Layout — 스크롤 본문 + 고정 푸터
    ============================================ */
 
-/* `.panel-contents` 는 스크롤을 자식에게 넘긴다(DataTableEditorPanel.css). 생성기는
+  /* `.panel-contents` 는 스크롤을 자식에게 넘긴다(DataTableEditorPanel.css). 생성기는
    본문만 스크롤하고 푸터는 패널 하단에 붙어 있어야 하므로 여기서 2단으로 나눈다.
    래퍼가 없으면 푸터가 `.panel-contents > *` 의 flex-column 을 그대로 받아 버튼이
    세로로 쌓이고, 어느 자식도 남는 높이를 먹지 않아 푸터 아래에 빈 공간이 남았다. */
-.datatable-creator {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
+  .datatable-creator {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
 
-.datatable-creator-body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-}
+  .datatable-creator-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
 
-/* ============================================
+  /* ============================================
    Empty Table Form
    ============================================ */
 
-.creator-form-hint {
-  font-size: var(--text-xs);
-  color: var(--fg-muted);
-  line-height: 1.5;
-}
+  .creator-form-hint {
+    font-size: var(--text-xs);
+    color: var(--fg-muted);
+    line-height: 1.5;
+  }
 
-/* ADR-313 — the schema import's 「Not imported」 list (constructs · rules it does not keep). */
-.creator-schema-report {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-xs);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--text-xs);
-  color: var(--fg-muted);
-  line-height: 1.5;
-}
-.creator-schema-report code {
-  color: var(--fg);
-}
+  /* ADR-313 — the schema import's 「Not imported」 list (constructs · rules it does not keep). */
+  .creator-schema-report {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-xs);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-xs);
+    color: var(--fg-muted);
+    line-height: 1.5;
+  }
+  .creator-schema-report code {
+    color: var(--fg);
+  }
 
-/* ============================================
+  /* ============================================
    Preset Grid - extends common list-group
    ============================================ */
 
-/* 카드 100 = pad 8 + [아이콘 28 | "N fields" mono 10] + 이름 18 + 설명 18 + pad 8
+  /* 카드 100 = pad 8 + [아이콘 28 | "N fields" mono 10] + 이름 18 + 설명 18 + pad 8
    (Components · Layout Preset 과 같은 세로 모듈) — 종전 130×144. 카테고리는 절 하나 안의
    그룹 (legend 18 + 카운트) (panel-ui 19, 2026-09-14). */
-.creator-preset-section .section-content {
-  gap: var(--spacing-md);
-}
+  .creator-preset-section .section-content {
+    gap: var(--spacing-md);
+  }
 
-.creator-preset-section .list-subgroup-header {
-  box-sizing: border-box;
-  block-size: 18px;
-}
+  .creator-preset-section .list-subgroup-header {
+    box-sizing: border-box;
+    block-size: 18px;
+  }
 
-.creator-preset-section .list-group {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
-}
+  .creator-preset-section .list-group {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  }
 
-.creator-preset-section .list-item.preset-card {
-  box-sizing: border-box;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: var(--control-size) 18px 18px;
-  grid-template-areas:
-    "icon meta"
-    "name name"
-    "desc desc";
-  align-items: center;
-  gap: var(--spacing-xs) var(--spacing-sm);
-  block-size: 100px;
-  padding: var(--spacing-sm);
-  text-align: start;
-}
+  .creator-preset-section .list-item.preset-card {
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: var(--control-size) 18px 18px;
+    grid-template-areas:
+      "icon meta"
+      "name name"
+      "desc desc";
+    align-items: center;
+    gap: var(--spacing-xs) var(--spacing-sm);
+    block-size: 100px;
+    padding: var(--spacing-sm);
+    text-align: start;
+  }
 
-.creator-preset-section .list-item-icon {
-  grid-area: icon;
-  justify-self: start;
-  box-sizing: border-box;
-  inline-size: var(--control-size);
-  block-size: var(--control-size);
-  padding: 0;
-}
+  .creator-preset-section .list-item-icon {
+    grid-area: icon;
+    justify-self: start;
+    box-sizing: border-box;
+    inline-size: var(--control-size);
+    block-size: var(--control-size);
+    padding: 0;
+  }
 
-.creator-preset-section .list-item-meta {
-  grid-area: meta;
-  padding: 0;
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  color: var(--fg-muted);
-  background: transparent;
-}
+  .creator-preset-section .list-item-meta {
+    grid-area: meta;
+    padding: 0;
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
+    color: var(--fg-muted);
+    background: transparent;
+  }
 
-.creator-preset-section .list-item-name {
-  grid-area: name;
-  line-height: 18px;
-  color: var(--fg);
-}
+  .creator-preset-section .list-item-name {
+    grid-area: name;
+    line-height: 18px;
+    color: var(--fg);
+  }
 
-.creator-preset-section .list-item-desc {
-  grid-area: desc;
-  min-width: 0;
-  line-height: 18px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
+  .creator-preset-section .list-item-desc {
+    grid-area: desc;
+    min-width: 0;
+    line-height: 18px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 
-/* ============================================
+  /* ============================================
    Schema Preview Section — 선택 결과 확인이라 스크롤 밖에 고정
    ============================================ */
 
-.section[data-section-id="schema-preview"] {
-  flex: 0 1 auto;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  max-height: 40%;
-  border-top: 1px solid var(--border);
-  background: var(--bg-inset);
+  .section[data-section-id="schema-preview"] {
+    flex: 0 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    max-height: 40%;
+    border-top: 1px solid var(--border);
+    background: var(--bg-inset);
 
-  /* 공용 `.section` 의 `content-visibility: auto` 는 스크롤 영역 안에서 화면 밖 섹션의
+    /* 공용 `.section` 의 `content-visibility: auto` 는 스크롤 영역 안에서 화면 밖 섹션의
      렌더를 건너뛰라는 뜻이다. 이 섹션은 스크롤 밖에 고정된 flex item 이라 그 규칙이 걸리면
      레이아웃 단계에서 높이 0 으로 접혀 헤더까지 사라진다. */
-  content-visibility: visible;
-}
+    content-visibility: visible;
+  }
 
-.section[data-section-id="schema-preview"] .section-content {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  gap: 0;
-}
+  .section[data-section-id="schema-preview"] .section-content {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    gap: 0;
+  }
 
-/* 생성 조건 행 — 스키마 목록 (gap 0) 위에 한 줄, 아래 여백은 행이 든다 */
-.creator-generate-options {
-  margin-bottom: var(--spacing-sm);
-}
+  /* 생성 조건 행 — 스키마 목록 (gap 0) 위에 한 줄, 아래 여백은 행이 든다 */
+  .creator-generate-options {
+    margin-bottom: var(--spacing-sm);
+  }
 
-.creator-schema-field {
-  display: grid;
-  grid-template-columns: 100px 60px 1fr;
-  gap: var(--spacing-sm);
-  padding: var(--spacing-xs) 0;
-  font-size: var(--text-xs);
-  border-bottom: 1px solid var(--border);
-}
+  .creator-schema-field {
+    display: grid;
+    grid-template-columns: 100px 60px 1fr;
+    gap: var(--spacing-sm);
+    padding: var(--spacing-xs) 0;
+    font-size: var(--text-xs);
+    border-bottom: 1px solid var(--border);
+  }
 
-.creator-schema-field:last-child {
-  border-bottom: none;
-}
+  .creator-schema-field:last-child {
+    border-bottom: none;
+  }
 
-.schema-field-name {
-  font-weight: 500;
-  color: var(--fg);
-  font-family: var(--font-mono);
-}
+  .schema-field-name {
+    font-weight: 500;
+    color: var(--fg);
+    font-family: var(--font-mono);
+  }
 
-.schema-field-required {
-  color: var(--color-error-500);
-  margin-left: 2px;
-}
+  .schema-field-required {
+    color: var(--color-error-500);
+    margin-left: 2px;
+  }
 
-.schema-field-type {
-  color: var(--color-primary-600);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  padding: 2px 4px;
-  background: var(--color-primary-50);
-  border-radius: var(--radius-xs);
-  text-align: center;
-}
+  .schema-field-type {
+    color: var(--color-primary-600);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    padding: 2px 4px;
+    background: var(--color-primary-50);
+    border-radius: var(--radius-xs);
+    text-align: center;
+  }
 
-.schema-field-label {
-  color: var(--fg-muted);
-}
+  .schema-field-label {
+    color: var(--fg-muted);
+  }
 
-/* ============================================
+  /* ============================================
    Footer
    ============================================ */
 
-.creator-footer {
-  flex: none;
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--spacing-sm);
-  padding: var(--spacing-sm) var(--spacing-md);
-  border-top: 1px solid var(--border);
-  background: var(--bg-raised);
-}
+  .creator-footer {
+    flex: none;
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--spacing-sm);
+    padding: var(--spacing-sm) var(--spacing-md);
+    border-top: 1px solid var(--border);
+    background: var(--bg-raised);
+  }
 
-/* 푸터 버튼은 공용 라벨 액션 정본 `.control-button` (panel-system.css) —
+  /* 푸터 버튼은 공용 라벨 액션 정본 `.control-button` (panel-system.css) —
    확정은 `data-variant="primary"`, 취소는 기본(중립) 이다. */
 
-/* ============================================
+  /* ============================================
    ADR-212 Phase 1 — 시작 방법 6 (RAC RadioGroup, Main 아트보드)
    ============================================ */
 
-/* 방법 6 = 28 셀 (아이콘 16 + 라벨 한 줄) — 종전 카드 70×70 (아이콘 위 · 라벨 아래).
+  /* 방법 6 = 28 셀 (아이콘 16 + 라벨 한 줄) — 종전 카드 70×70 (아이콘 위 · 라벨 아래).
    560 에서 3열 2행, 233 에서 2열 3행. seg 가 아닌 이유: 6 항목 · 아이콘 + 라벨이라
    seg 폭이 모자란다 (panel-ui 19, 2026-09-14). */
-.creator-start-from {
-  min-width: 0;
-}
+  .creator-start-from {
+    min-width: 0;
+  }
 
-.creator-methods {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
-  gap: var(--spacing-xs);
-}
+  .creator-methods {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    gap: var(--spacing-xs);
+  }
 
-.creator-method {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-xs);
-  box-sizing: border-box;
-  block-size: var(--control-size);
-  min-width: 0;
-  /* 안쪽 여백 4 — 233 폭 두 열 (108) 에서 「Describe to AI」 가 들어간다 (8 이면 「Describe t…」) */
-  padding: 0 var(--spacing-xs);
-  font-size: var(--text-xs);
-  line-height: var(--text-xs--line-height);
-  color: var(--fg-muted);
-  background: var(--bg-overlay);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  text-align: start;
-  white-space: nowrap;
-}
+  .creator-method {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-xs);
+    box-sizing: border-box;
+    block-size: var(--control-size);
+    min-width: 0;
+    /* 안쪽 여백 4 — 233 폭 두 열 (108) 에서 「Describe to AI」 가 들어간다 (8 이면 「Describe t…」) */
+    padding: 0 var(--spacing-xs);
+    font-size: var(--text-xs);
+    line-height: var(--text-xs--line-height);
+    color: var(--fg-muted);
+    background: var(--bg-overlay);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    text-align: start;
+    white-space: nowrap;
+  }
 
-.creator-method svg {
-  flex: none;
-}
+  .creator-method svg {
+    flex: none;
+  }
 
-.creator-method span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
+  .creator-method span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 
-.creator-method[data-hovered] {
-  border-color: var(--border-hover);
-  color: var(--fg);
-}
+  .creator-method[data-hovered] {
+    border-color: var(--border-hover);
+    color: var(--fg);
+  }
 
-.creator-method[data-selected] {
-  border-color: var(--accent);
-  background: var(--bg-muted);
-  color: var(--fg);
-}
+  .creator-method[data-selected] {
+    border-color: var(--accent);
+    background: var(--bg-muted);
+    color: var(--fg);
+  }
 
-.creator-method[data-focus-visible] {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
-}
+  .creator-method[data-focus-visible] {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -2px;
+  }
 
-/* Paste · AI description — the panel multiline field box, taller and in code type. */
-.creator-paste-field .react-aria-TextArea {
-  width: 100%;
-  min-height: 120px;
-  white-space: pre-wrap;
-  overflow: auto;
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  resize: vertical;
-}
+  /* Paste · AI description — the panel multiline field box, taller and in code type. */
+  .creator-paste-field .react-aria-TextArea {
+    width: 100%;
+    min-height: 120px;
+    white-space: pre-wrap;
+    overflow: auto;
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    resize: vertical;
+  }
 
-/* ============================================
+  /* ============================================
    CSV / JSON — 드롭 존 120 + 파일 행 28
    ============================================ */
 
-.creator-dropzone {
-  box-sizing: border-box;
-  inline-size: 100%;
-  block-size: 120px;
-  background: var(--bg-inset);
-  border: 1px dashed var(--border);
-  border-radius: var(--radius-md);
-}
+  .creator-dropzone {
+    box-sizing: border-box;
+    inline-size: 100%;
+    block-size: 120px;
+    background: var(--bg-inset);
+    border: 1px dashed var(--border);
+    border-radius: var(--radius-md);
+  }
 
-.creator-dropzone:has(.creator-dropzone__button[data-hovered]),
-.creator-dropzone[data-drop-target] {
-  border-color: var(--accent);
-}
+  .creator-dropzone:has(.creator-dropzone__button[data-hovered]),
+  .creator-dropzone[data-drop-target] {
+    border-color: var(--accent);
+  }
 
-.creator-dropzone__button {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--spacing-xs);
-  box-sizing: border-box;
-  inline-size: 100%;
-  block-size: 100%;
-  padding: var(--spacing-sm);
-  font-size: var(--text-xs);
-  color: var(--fg-muted);
-  background: transparent;
-  border: none;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-}
+  .creator-dropzone__button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--spacing-xs);
+    box-sizing: border-box;
+    inline-size: 100%;
+    block-size: 100%;
+    padding: var(--spacing-sm);
+    font-size: var(--text-xs);
+    color: var(--fg-muted);
+    background: transparent;
+    border: none;
+    border-radius: var(--radius-md);
+    cursor: pointer;
+  }
 
-.creator-dropzone__button[data-hovered],
-.creator-dropzone[data-drop-target] .creator-dropzone__button {
-  color: var(--fg);
-}
+  .creator-dropzone__button[data-hovered],
+  .creator-dropzone[data-drop-target] .creator-dropzone__button {
+    color: var(--fg);
+  }
 
-.creator-dropzone__button[data-focus-visible] {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
-}
+  .creator-dropzone__button[data-focus-visible] {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -2px;
+  }
 
-.creator-file-row {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-sm);
-  box-sizing: border-box;
-  block-size: var(--control-size);
-  padding: 0 0 0 var(--spacing-sm);
-  background: var(--bg-overlay);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  font-size: var(--text-xs);
-  color: var(--fg);
-}
+  .creator-file-row {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+    box-sizing: border-box;
+    block-size: var(--control-size);
+    padding: 0 0 0 var(--spacing-sm);
+    background: var(--bg-overlay);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: var(--text-xs);
+    color: var(--fg);
+  }
 
-.creator-file-row__name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+  .creator-file-row__name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 
-.creator-file-row__meta {
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  color: var(--fg-muted);
-}
+  .creator-file-row__meta {
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
+    color: var(--fg-muted);
+  }
 
-.creator-file-row__clear {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  inline-size: var(--control-size);
-  block-size: var(--control-size);
-  padding: 0;
-  background: transparent;
-  border: none;
-  border-radius: var(--radius-sm);
-  color: var(--fg-muted);
-  cursor: pointer;
-}
+  .creator-file-row__clear {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: var(--control-size);
+    block-size: var(--control-size);
+    padding: 0;
+    background: transparent;
+    border: none;
+    border-radius: var(--radius-sm);
+    color: var(--fg-muted);
+    cursor: pointer;
+  }
 
-.creator-file-row__clear[data-hovered] {
-  background: var(--bg-muted);
-  color: var(--fg);
-}
+  .creator-file-row__clear[data-hovered] {
+    background: var(--bg-muted);
+    color: var(--fg);
+  }
 
-.creator-file-row__clear[data-focus-visible] {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
-}
+  .creator-file-row__clear[data-focus-visible] {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -2px;
+  }
 
-/* ============================================
+  /* ============================================
    API 생성기 — [Method 88 | URL 1fr] 한 행 (fieldset-row 는 인스펙터 3열 템플릿이라
    여기서 열만 바꾼다)
    ============================================ */
 
-.api-creator-request-row.fieldset-row {
-  grid-template-columns: 88px minmax(0, 1fr);
-}
+  .api-creator-request-row.fieldset-row {
+    grid-template-columns: 88px minmax(0, 1fr);
+  }
 
-.api-creator-request-row > * {
-  min-width: 0;
+  .api-creator-request-row > * {
+    min-width: 0;
+  }
 }

@@ -7,380 +7,382 @@
 
 @import "../../components/styles/list-group.css";
 
-.datatable-panel {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-width: 0;
-  background: var(--bg-overlay);
-  position: relative;
-}
+@layer builder-system {
+  .datatable-panel {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-width: 0;
+    background: var(--bg-overlay);
+    position: relative;
+  }
 
-/* ============================================
+  /* ============================================
    ADR-288 — 데이터 표면 하나: 탭 (Tables · APIs · Variables) 아래 목록 열 + 본문.
    탭 자체는 공용 `.panel-tabs` 골격 (panel-system.css) — 여기는 탭 폭 배분과 본문만.
    ============================================ */
 
-/* 탭 줄 폭 < 360 이면 라벨을 시각만 숨긴다 (HC3 — 접근 가능한 이름은 남고 title 이 tooltip).
+  /* 탭 줄 폭 < 360 이면 라벨을 시각만 숨긴다 (HC3 — 접근 가능한 이름은 남고 title 이 tooltip).
    컨테이너 쿼리는 datatable 패널 루트에 한정 — Navigator · Styles 는 같은 클래스라도 영향 없음. */
-.datatable-panel {
-  container-type: inline-size;
-  container-name: datatable-panel;
-}
+  .datatable-panel {
+    container-type: inline-size;
+    container-name: datatable-panel;
+  }
 
-@container datatable-panel (max-width: 359px) {
-  .datatable-panel .panel-tab-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
+  @container datatable-panel (max-width: 359px) {
+    .datatable-panel .panel-tab-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .datatable-panel .panel-tab {
+      justify-content: center;
+      flex: 1;
+    }
+  }
+
+  .datatable-panel .panel-tab-icon {
+    display: inline-flex;
+    flex: none;
+  }
+
+  /* Tables · APIs 탭의 본문 = 두 열 격자. `.panel-contents` 의 스크롤은 열 안으로 (목록 열의
+   `.panel-contents` · 본문의 `.datatable-body-contents`) — 바깥은 넘치지 않는다. */
+  .datatable-panel .panel-contents.datatable-surface {
+    display: grid;
+    /* 목록 열 = 패널 기본 폭 228 (사용자 G6) — 오른쪽 가장자리의 PanelSplitter 로 조절 */
+    grid-template-columns: var(--datatable-list-width, 228px) minmax(0, 1fr);
     padding: 0;
     overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-    border: 0;
+    animation: none;
+    mask-image: none;
   }
 
-  .datatable-panel .panel-tab {
-    justify-content: center;
-    flex: 1;
+  /* 좁은 패널 (≤ 459 px — 옛 레이아웃의 저장 폭, R4): 목록 또는 본문 하나만 */
+  .datatable-panel[data-narrow] .panel-contents.datatable-surface {
+    grid-template-columns: minmax(0, 1fr);
   }
-}
 
-.datatable-panel .panel-tab-icon {
-  display: inline-flex;
-  flex: none;
-}
+  .datatable-surface-list {
+    position: relative; /* PanelSplitter (absolute, right edge) */
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-right: 1px solid var(--border);
+  }
 
-/* Tables · APIs 탭의 본문 = 두 열 격자. `.panel-contents` 의 스크롤은 열 안으로 (목록 열의
-   `.panel-contents` · 본문의 `.datatable-body-contents`) — 바깥은 넘치지 않는다. */
-.datatable-panel .panel-contents.datatable-surface {
-  display: grid;
-  /* 목록 열 = 패널 기본 폭 228 (사용자 G6) — 오른쪽 가장자리의 PanelSplitter 로 조절 */
-  grid-template-columns: var(--datatable-list-width, 228px) minmax(0, 1fr);
-  padding: 0;
-  overflow: hidden;
-  animation: none;
-  mask-image: none;
-}
-
-/* 좁은 패널 (≤ 459 px — 옛 레이아웃의 저장 폭, R4): 목록 또는 본문 하나만 */
-.datatable-panel[data-narrow] .panel-contents.datatable-surface {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.datatable-surface-list {
-  position: relative; /* PanelSplitter (absolute, right edge) */
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border-right: 1px solid var(--border);
-}
-
-/* ============================================
+  /* ============================================
    표 목록 — Navigator 의 행 패턴 (`.elementItem`, NavigatorPanel.css 를 같이 import).
    RAC GridList 행 (A5 키보드) 안에 한 줄: 아이콘 · 이름 · 메타 (말줄임) · 행 액션.
    ============================================ */
 
-.datatable-tree {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  min-width: 0;
-  gap: 0;
-  padding: 0;
-  outline: none;
-}
+  .datatable-tree {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
+    gap: 0;
+    padding: 0;
+    outline: none;
+  }
 
-.datatable-tree-item {
-  min-height: var(--control-size);
-  padding: 0;
-  border-radius: var(--radius-md);
-  outline: none;
-}
+  .datatable-tree-item {
+    min-height: var(--control-size);
+    padding: 0;
+    border-radius: var(--radius-md);
+    outline: none;
+  }
 
-.datatable-tree .elementItem {
-  width: 100%;
-}
+  .datatable-tree .elementItem {
+    width: 100%;
+  }
 
-.datatable-tree-name {
-  flex: none;
-  max-width: 60%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--fg);
-}
+  .datatable-tree-name {
+    flex: none;
+    max-width: 60%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--fg);
+  }
 
-/* Table rows (G6 수정 10) carry no meta text — the name takes the whole label. */
-.datatable-tree-name:only-child {
-  flex: 1;
-  max-width: none;
-}
+  /* Table rows (G6 수정 10) carry no meta text — the name takes the whole label. */
+  .datatable-tree-name:only-child {
+    flex: 1;
+    max-width: none;
+  }
 
-.datatable-tree .elementItem.active .datatable-tree-name,
-.datatable-tree .elementItem.active .datatable-tree-meta {
-  color: var(--bg-overlay);
-}
+  .datatable-tree .elementItem.active .datatable-tree-name,
+  .datatable-tree .elementItem.active .datatable-tree-meta {
+    color: var(--bg-overlay);
+  }
 
-.datatable-tree-meta {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--text-2xs);
-  color: var(--fg-muted);
-}
+  .datatable-tree-meta {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--text-2xs);
+    color: var(--fg-muted);
+  }
 
-.datatable-tree-item[data-error] .datatable-tree-meta {
-  color: var(--color-error-700);
-}
+  .datatable-tree-item[data-error] .datatable-tree-meta {
+    color: var(--color-error-700);
+  }
 
-.datatable-tree .elementItem.active .elementItemIcon svg {
-  stroke: var(--bg-overlay);
-}
+  .datatable-tree .elementItem.active .elementItemIcon svg {
+    stroke: var(--bg-overlay);
+  }
 
-.datatable-panel[data-narrow] .datatable-surface-list {
-  border-right: 0;
-}
+  .datatable-panel[data-narrow] .datatable-surface-list {
+    border-right: 0;
+  }
 
-.datatable-surface-list .panel-contents,
-.datatable-surface-body > .panel-contents {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-}
+  .datatable-surface-list .panel-contents,
+  .datatable-surface-body > .panel-contents {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+  }
 
-.datatable-surface-body {
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
+  .datatable-surface-body {
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
 
-.datatable-surface-empty {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
+  .datatable-surface-empty {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
 
-/* 본문 — 옛 편집 패널의 shell 그대로 (헤더 + 스크롤 본문) */
-.datatable-body {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-height: 0;
-  background: var(--bg-overlay);
-  overflow: hidden;
-}
+  /* 본문 — 옛 편집 패널의 shell 그대로 (헤더 + 스크롤 본문) */
+  .datatable-body {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    background: var(--bg-overlay);
+    overflow: hidden;
+  }
 
-.datatable-body .datatable-body-contents {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  min-height: 0;
-}
+  .datatable-body .datatable-body-contents {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-height: 0;
+  }
 
-/* 본문 콘텐츠가 남는 높이를 다 쓴다 (격자 · 양식) */
-.datatable-body .datatable-body-contents > * {
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
+  /* 본문 콘텐츠가 남는 높이를 다 쓴다 (격자 · 양식) */
+  .datatable-body .datatable-body-contents > * {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
 
-/* DataTable Section Content */
-.datatable-panel .section-content {
-  padding: var(--spacing-sm);
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-sm);
-}
+  /* DataTable Section Content */
+  .datatable-panel .section-content {
+    padding: var(--spacing-sm);
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-sm);
+  }
 
-/* Subgroup header extension */
-.datatable-panel .list-subgroup-header {
-  justify-content: space-between;
-  padding: var(--spacing-xs) 0;
-}
+  /* Subgroup header extension */
+  .datatable-panel .list-subgroup-header {
+    justify-content: space-between;
+    padding: var(--spacing-xs) 0;
+  }
 
-.datatable-panel .list-subgroup-count {
-  font-size: var(--text-xs);
-  color: var(--fg-disabled);
-}
+  .datatable-panel .list-subgroup-count {
+    font-size: var(--text-xs);
+    color: var(--fg-disabled);
+  }
 
-/* Item Card extension */
-.datatable-panel .list-item.editing {
-  background: var(--bg-muted);
-  border-color: var(--accent);
-}
+  /* Item Card extension */
+  .datatable-panel .list-item.editing {
+    background: var(--bg-muted);
+    border-color: var(--accent);
+  }
 
-/* Add Button */
+  /* Add Button */
 
-/* Badge Variants (extends common .list-item-badge) */
-.datatable-panel .list-item-badge.global {
-  background: var(--color-primary-100);
-  color: var(--color-primary-700);
-}
+  /* Badge Variants (extends common .list-item-badge) */
+  .datatable-panel .list-item-badge.global {
+    background: var(--color-primary-100);
+    color: var(--color-primary-700);
+  }
 
-.datatable-panel .list-item-badge.page {
-  background: var(--hue-purple-subtle);
-  color: var(--hue-purple);
-}
+  .datatable-panel .list-item-badge.page {
+    background: var(--hue-purple-subtle);
+    color: var(--hue-purple);
+  }
 
-/* Method Badge */
-.datatable-panel .list-item-badge.method {
-  font-weight: 600;
-  font-family: var(--font-mono);
-}
+  /* Method Badge */
+  .datatable-panel .list-item-badge.method {
+    font-weight: 600;
+    font-family: var(--font-mono);
+  }
 
-.datatable-panel .list-item-badge.GET {
-  background: var(--color-success-100);
-  color: var(--color-success-700);
-}
+  .datatable-panel .list-item-badge.GET {
+    background: var(--color-success-100);
+    color: var(--color-success-700);
+  }
 
-.datatable-panel .list-item-badge.POST {
-  background: var(--color-primary-100);
-  color: var(--color-primary-700);
-}
+  .datatable-panel .list-item-badge.POST {
+    background: var(--color-primary-100);
+    color: var(--color-primary-700);
+  }
 
-.datatable-panel .list-item-badge.PUT {
-  background: var(--color-warning-100);
-  color: var(--color-warning-700);
-}
+  .datatable-panel .list-item-badge.PUT {
+    background: var(--color-warning-100);
+    color: var(--color-warning-700);
+  }
 
-.datatable-panel .list-item-badge.DELETE {
-  background: var(--color-error-100);
-  color: var(--color-error-700);
-}
+  .datatable-panel .list-item-badge.DELETE {
+    background: var(--color-error-100);
+    color: var(--color-error-700);
+  }
 
-.datatable-panel .list-item-badge.PATCH {
-  background: var(--hue-purple-subtle);
-  color: var(--hue-purple);
-}
+  .datatable-panel .list-item-badge.PATCH {
+    background: var(--hue-purple-subtle);
+    color: var(--hue-purple);
+  }
 
-/* DataTable Source Badge */
-.datatable-panel .list-item-badge.local {
-  background: var(--bg-raised);
-  color: var(--fg-muted);
-}
+  /* DataTable Source Badge */
+  .datatable-panel .list-item-badge.local {
+    background: var(--bg-raised);
+    color: var(--fg-muted);
+  }
 
-.datatable-panel .list-item-badge.api {
-  background: var(--color-primary-100);
-  color: var(--color-primary-700);
-}
+  .datatable-panel .list-item-badge.api {
+    background: var(--color-primary-100);
+    color: var(--color-primary-700);
+  }
 
-/* Linked API Icon */
-.datatable-panel .linked-api-icon {
-  vertical-align: middle;
-  opacity: 0.7;
-}
+  /* Linked API Icon */
+  .datatable-panel .linked-api-icon {
+    vertical-align: middle;
+    opacity: 0.7;
+  }
 
-/* Level Badge */
-.level-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 6px;
-  font-size: 10px;
-  font-weight: 500;
-  border-radius: var(--radius-sm);
-}
+  /* Level Badge */
+  .level-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 6px;
+    font-size: 10px;
+    font-weight: 500;
+    border-radius: var(--radius-sm);
+  }
 
-.level-badge.level1 {
-  background: var(--color-success-100);
-  color: var(--color-success-700);
-}
+  .level-badge.level1 {
+    background: var(--color-success-100);
+    color: var(--color-success-700);
+  }
 
-.level-badge.level2 {
-  background: var(--color-warning-100);
-  color: var(--color-warning-700);
-}
+  .level-badge.level2 {
+    background: var(--color-warning-100);
+    color: var(--color-warning-700);
+  }
 
-.level-badge.level3 {
-  background: var(--color-error-100);
-  color: var(--color-error-700);
-}
+  .level-badge.level3 {
+    background: var(--color-error-100);
+    color: var(--color-error-700);
+  }
 
-/* Loading Overlay (목록 · 본문 위에 반투명 표시) */
-.datatable-loading-overlay {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: color-mix(in srgb, var(--bg-overlay) 70%, transparent);
-  z-index: 10;
-}
+  /* Loading Overlay (목록 · 본문 위에 반투명 표시) */
+  .datatable-loading-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: color-mix(in srgb, var(--bg-overlay) 70%, transparent);
+    z-index: 10;
+  }
 
-/* 목록 끝 "추가" 버튼은 공용 `.control-button[data-variant="add"]` (panel-system.css).
+  /* 목록 끝 "추가" 버튼은 공용 `.control-button[data-variant="add"]` (panel-system.css).
    여기서는 목록과의 간격만 인스턴스 override 로 남긴다. */
-.panel-wrapper[data-panel="datatable"] .control-button[data-variant="add"] {
-  margin-top: var(--spacing-sm);
-}
+  .panel-wrapper[data-panel="datatable"] .control-button[data-variant="add"] {
+    margin-top: var(--spacing-sm);
+  }
 
-/* ============================================
+  /* ============================================
    ADR-212 Phase 1 — 배지 · role=status 영역 (탭 아이콘 모드는 위 ADR-288 절)
    ============================================ */
 
-/* GridList 행 (RAC) — 공통 .list-item 위에 선택 · 포커스만 */
-.datatable-panel .list-item[data-focus-visible] {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
-}
+  /* GridList 행 (RAC) — 공통 .list-item 위에 선택 · 포커스만 */
+  .datatable-panel .list-item[data-focus-visible] {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -2px;
+  }
 
-.datatable-panel .list-item[data-empty] .list-item-meta {
-  color: var(--color-warning-700);
-}
+  .datatable-panel .list-item[data-empty] .list-item-meta {
+    color: var(--color-warning-700);
+  }
 
-.datatable-panel .list-item-badge.error,
-.datatable-panel .list-item-run.error {
-  background: var(--color-error-100);
-  color: var(--color-error-700);
-}
+  .datatable-panel .list-item-badge.error,
+  .datatable-panel .list-item-run.error {
+    background: var(--color-error-100);
+    color: var(--color-error-700);
+  }
 
-.datatable-panel .list-item-usage,
-.datatable-panel .list-item-linked {
-  color: var(--fg-muted);
-}
+  .datatable-panel .list-item-usage,
+  .datatable-panel .list-item-linked {
+    color: var(--fg-muted);
+  }
 
-/* role=status 영역 — 비어 있어도 자리를 유지하지 않는다 (내용 있을 때만 높이) */
-.datatable-status {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-sm);
-  min-height: 0;
-  padding: 0 var(--spacing-sm);
-  font-size: var(--text-xs);
-  line-height: var(--text-xs--line-height);
-  color: var(--fg-muted);
-  border-top: 1px solid transparent;
-}
+  /* role=status 영역 — 비어 있어도 자리를 유지하지 않는다 (내용 있을 때만 높이) */
+  .datatable-status {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+    min-height: 0;
+    padding: 0 var(--spacing-sm);
+    font-size: var(--text-xs);
+    line-height: var(--text-xs--line-height);
+    color: var(--fg-muted);
+    border-top: 1px solid transparent;
+  }
 
-.datatable-status:not([data-tone="none"]) {
-  padding: var(--spacing-xs) var(--spacing-sm);
-  border-top-color: var(--border);
-}
+  .datatable-status:not([data-tone="none"]) {
+    padding: var(--spacing-xs) var(--spacing-sm);
+    border-top-color: var(--border);
+  }
 
-.datatable-status[data-tone="success"] {
-  color: var(--color-success-700);
-}
+  .datatable-status[data-tone="success"] {
+    color: var(--color-success-700);
+  }
 
-.datatable-status-message {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+  .datatable-status-message {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 
-.datatable-status-action {
-  flex: none;
-  color: var(--accent);
-  background: none;
-  border: 0;
-  cursor: pointer;
-  font: inherit;
+  .datatable-status-action {
+    flex: none;
+    color: var(--accent);
+    background: none;
+    border: 0;
+    cursor: pointer;
+    font: inherit;
+  }
 }
