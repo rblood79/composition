@@ -18,6 +18,7 @@ import { globalToast } from "../../../stores/toast";
 import { translateKey, useOptionalI18n } from "../../../../i18n";
 import { Input } from "react-aria-components/Input";
 import "./DataTableCreator.css";
+import { isImeComposing } from "@/builder/utils/imeComposition";
 
 const METHODS: { value: HttpMethod; label: string }[] = [
   { value: "GET", label: "GET" },
@@ -141,7 +142,8 @@ export function ApiEndpointCreator({
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") void handleCreate();
+                  if (e.key === "Enter" && !isImeComposing(e))
+                    void handleCreate();
                 }}
                 placeholder="https://jsonplaceholder.typicode.com/users…"
                 aria-label={localize("apiUrl", "URL")}

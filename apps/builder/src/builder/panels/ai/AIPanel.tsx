@@ -43,6 +43,7 @@ import { useAgentLoop } from "./hooks/useAgentLoop";
 import { useLocalSuggestions } from "./hooks/useLocalSuggestions";
 import type { LocalSuggestion } from "./localSuggestions";
 import { TextArea } from "react-aria-components/TextArea";
+import { isImeComposing } from "@/builder/utils/imeComposition";
 
 /** 컨텍스트 메뉴·다중 선택 툴바와 같은 삭제 아이콘 정본 (`config/actionIcons.ts`). */
 const DeleteIcon = ACTION_ICONS.delete;
@@ -132,7 +133,7 @@ function ChatInput({ onSend, disabled = false, placeholder }: ChatInputProps) {
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey) {
+    if (e.key === "Enter" && !isImeComposing(e) && !e.shiftKey) {
       e.preventDefault();
       handleSend();
     }

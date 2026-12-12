@@ -17,6 +17,7 @@ import { togglePanelWorkspace } from "../../hooks/usePanelLayout";
 import type { PanelId } from "../../panels/core/types";
 import { ActionIconButton } from "../ui/ActionIconButton";
 import { Input } from "react-aria-components/Input";
+import { isImeComposing } from "@/builder/utils/imeComposition";
 
 export interface PanelHeaderProps {
   /** 헤더 제목 */
@@ -105,7 +106,7 @@ export function PanelHeader({
             data-shortcut-local="undo redo"
             onKeyDown={(e) => {
               e.stopPropagation();
-              if (e.key === "Enter") {
+              if (e.key === "Enter" && !isImeComposing(e)) {
                 e.preventDefault();
                 onTitleCommit(e.currentTarget.value);
                 setRenaming(false);

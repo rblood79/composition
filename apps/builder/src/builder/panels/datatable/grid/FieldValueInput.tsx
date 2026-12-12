@@ -44,6 +44,7 @@ import {
   isPageField,
   PAGES_DATA_ID,
 } from "../../../../../../../packages/shared/src/collections/pageField";
+import { isImeComposing } from "@/builder/utils/imeComposition";
 
 export interface FieldValueInputProps {
   field: DataField;
@@ -115,7 +116,7 @@ export function FieldValueInput({
 
   const submitOnEnter = (e: ReactKeyboardEvent<HTMLElement>) => {
     // ⌘Z inside the input is the input's own undo — not the History stack (data-shortcut-local).
-    if (e.key === "Enter" && !e.shiftKey && !e.altKey) {
+    if (e.key === "Enter" && !isImeComposing(e) && !e.shiftKey && !e.altKey) {
       e.preventDefault();
       e.stopPropagation();
       onSubmit?.();
@@ -431,7 +432,7 @@ function ReferenceComboBox({
           onBlur={onBlur}
           onKeyDown={(e) => {
             // Enter with the list closed saves the form; with it open RAC picks the option.
-            if (e.key === "Enter" && !openRef.current) {
+            if (e.key === "Enter" && !isImeComposing(e) && !openRef.current) {
               e.preventDefault();
               e.stopPropagation();
               onSubmit?.();

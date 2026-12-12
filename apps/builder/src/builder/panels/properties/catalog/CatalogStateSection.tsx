@@ -52,6 +52,7 @@ import { useStateSectionFocus } from "../state/stateSectionFocus";
 import { useSectionCollapse } from "../../../components/panel/useSectionCollapse";
 import { Input } from "react-aria-components/Input";
 import "../state/StateSection.css";
+import { isImeComposing } from "@/builder/utils/imeComposition";
 
 const AddIcon = ACTION_ICONS.add;
 const STATE_SECTION_ID = "property-state";
@@ -149,7 +150,7 @@ function StateSourceField({
             onChange={(event) => setDraft(event.target.value)}
             onFocus={(event) => event.currentTarget.select()}
             onKeyDown={(event) => {
-              if (event.key === "Enter") {
+              if (event.key === "Enter" && !isImeComposing(event)) {
                 event.preventDefault();
                 event.currentTarget.blur();
               } else if (event.key === "Escape") {

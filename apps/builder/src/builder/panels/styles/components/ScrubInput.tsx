@@ -16,6 +16,7 @@ import { memo, useState, useCallback, useRef, useEffect } from "react";
 import "./ScrubInput.css";
 import { useStylesHost, useStylesSelectedId } from "../stylesHost";
 import { Input } from "react-aria-components/Input";
+import { isImeComposing } from "@/builder/utils/imeComposition";
 
 export interface ScrubInputProps {
   value: number;
@@ -143,7 +144,7 @@ export const ScrubInput = memo(function ScrubInput({
 
   const handleInputKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLInputElement>) => {
-      if (e.key === "Enter") {
+      if (e.key === "Enter" && !isImeComposing(e)) {
         (e.target as HTMLInputElement).blur();
       } else if (e.key === "Escape") {
         setDisplayValue(String(Math.round(value)));

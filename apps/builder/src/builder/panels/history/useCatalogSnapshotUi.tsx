@@ -25,6 +25,7 @@ import {
   type CatalogSnapshotHost,
 } from "./catalogSnapshotHost";
 import { Input } from "react-aria-components/Input";
+import { isImeComposing } from "@/builder/utils/imeComposition";
 
 const DeleteIcon = ACTION_ICONS.delete;
 const NO_SNAPSHOTS: readonly CatalogSnapshot[] = [];
@@ -222,7 +223,8 @@ export function useCatalogSnapshotUi(
                       commitRename(snapshot.id, event.currentTarget.value)
                     }
                     onKeyDown={(event) => {
-                      if (event.key === "Enter") event.currentTarget.blur();
+                      if (event.key === "Enter" && !isImeComposing(event))
+                        event.currentTarget.blur();
                       else if (event.key === "Escape") {
                         renameCancelled.current = true;
                         event.currentTarget.blur();

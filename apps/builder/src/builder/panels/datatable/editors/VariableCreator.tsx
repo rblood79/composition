@@ -20,6 +20,7 @@ import { globalToast } from "../../../stores/toast";
 import { translateKey, useOptionalI18n } from "../../../../i18n";
 import { Input } from "react-aria-components/Input";
 import "./DataTableCreator.css";
+import { isImeComposing } from "@/builder/utils/imeComposition";
 
 const TYPES: { value: VariableType; label: string }[] = [
   { value: "string", label: "String" },
@@ -114,7 +115,8 @@ export function VariableCreator({ projectId, onClose }: VariableCreatorProps) {
               value={name}
               onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Enter") void handleCreate();
+                if (e.key === "Enter" && !isImeComposing(e))
+                  void handleCreate();
               }}
               placeholder="currentUser…"
               aria-label={localize("variableName", "Name")}

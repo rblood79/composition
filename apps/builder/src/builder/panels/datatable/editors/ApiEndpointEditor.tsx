@@ -24,6 +24,7 @@ import {
 } from "react";
 import { Play } from "lucide-react";
 import { ACTION_ICONS } from "../../../config/actionIcons";
+import { isImeComposing } from "@/builder/utils/imeComposition";
 
 const AddIcon = ACTION_ICONS.add;
 const DeleteIcon = ACTION_ICONS.delete;
@@ -245,7 +246,7 @@ export function ApiEndpointEditor({
           onPaste={handleUrlPaste}
           onBlur={() => commitUrl(urlDraft)}
           onKeyDown={(e) => {
-            if (e.key === "Enter") {
+            if (e.key === "Enter" && !isImeComposing(e)) {
               e.preventDefault();
               commitUrl(urlDraft);
               void send();

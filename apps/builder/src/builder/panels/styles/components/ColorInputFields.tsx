@@ -31,6 +31,7 @@ import { ScrubInput } from "./ScrubInput";
 import "./ColorInputFields.css";
 import { useStylesHost, useStylesSelectedId } from "../stylesHost";
 import { Input } from "react-aria-components/Input";
+import { isImeComposing } from "@/builder/utils/imeComposition";
 
 interface ColorInputFieldsProps {
   value: string; // "#RRGGBBAA" or hexa format
@@ -111,7 +112,7 @@ function TextField({
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLInputElement>) => {
-      if (e.key === "Enter") {
+      if (e.key === "Enter" && !isImeComposing(e)) {
         (e.target as HTMLInputElement).blur();
       }
     },

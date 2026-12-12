@@ -72,6 +72,7 @@ import { ActionIconButton } from "../ui/ActionIconButton";
 import { BUILDER_POPUP_LIST_CLASS } from "../../styles/modules/builderPopupList";
 import { Input } from "react-aria-components/Input";
 import "./VariableTable.css";
+import { isImeComposing } from "@/builder/utils/imeComposition";
 
 export type VariableTableOwner = "project" | "page" | "element";
 
@@ -215,7 +216,7 @@ function CommitInput({
     // (The focused element — the input, or a date field's segment: DateValueInput hands the key
     //   over from its wrapper.)
     const focused = event.target as HTMLElement;
-    if (event.key === "Enter") {
+    if (event.key === "Enter" && !isImeComposing(event)) {
       event.preventDefault();
       focused.blur();
     } else if (event.key === "Escape") {
@@ -385,7 +386,7 @@ function CellEditor({
   };
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
     event.stopPropagation();
-    if (event.key === "Enter") {
+    if (event.key === "Enter" && !isImeComposing(event)) {
       event.preventDefault();
       commit(true);
     } else if (event.key === "Escape") {

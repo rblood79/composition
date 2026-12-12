@@ -12,6 +12,7 @@ import {
 } from "../../../i18n";
 import { iconProps } from "../../../utils/ui/uiConstants";
 import { Input } from "react-aria-components/Input";
+import { isImeComposing } from "@/builder/utils/imeComposition";
 
 interface PropertySliderProps {
   label: string;
@@ -189,7 +190,7 @@ export function PropertySlider({
                   commitDraft();
                 }}
                 onKeyDown={(event) => {
-                  if (event.key === "Enter") {
+                  if (event.key === "Enter" && !isImeComposing(event)) {
                     event.preventDefault();
                     commitDraft();
                     settledRef.current = true;

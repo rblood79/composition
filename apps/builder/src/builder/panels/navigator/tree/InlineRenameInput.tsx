@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { Input } from "react-aria-components/Input";
+import { isImeComposing } from "@/builder/utils/imeComposition";
 
 /**
  * A tree row's inline name field (Pages · Layouts): Enter or blur commits the typed name, Escape
@@ -29,7 +30,7 @@ export function InlineRenameInput({
       }
       onKeyDown={(event) => {
         event.stopPropagation();
-        if (event.key === "Enter") {
+        if (event.key === "Enter" && !isImeComposing(event)) {
           event.preventDefault();
           event.currentTarget.blur();
         } else if (event.key === "Escape") {

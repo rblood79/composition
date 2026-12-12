@@ -29,6 +29,7 @@ import { useResolvedAssetUrl } from "../../../../lib/assets/useResolvedAssetUrl"
 import { assetStorageEnabled } from "../../../config/assetStorage";
 import { useStylesHost, useStylesSelectedId } from "../stylesHost";
 import { Input } from "react-aria-components/Input";
+import { isImeComposing } from "@/builder/utils/imeComposition";
 
 interface ImageFillEditorProps {
   fill: ImageFillItem;
@@ -90,7 +91,7 @@ export const ImageFillEditor = memo(function ImageFillEditor({
 
   const handleUrlKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLInputElement>) => {
-      if (e.key === "Enter") {
+      if (e.key === "Enter" && !isImeComposing(e)) {
         (e.target as HTMLInputElement).blur();
       }
     },

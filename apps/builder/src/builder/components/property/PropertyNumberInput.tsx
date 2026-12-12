@@ -12,6 +12,7 @@ import {
   translateKey,
   useOptionalI18n,
 } from "../../../i18n";
+import { isImeComposing } from "@/builder/utils/imeComposition";
 
 interface PropertyNumberInputProps {
   label?: string;
@@ -143,7 +144,7 @@ export const PropertyNumberInput = memo(
                 commit(localValue);
               }}
               onKeyDown={(e) => {
-                if (e.key === "Enter") {
+                if (e.key === "Enter" && !isImeComposing(e)) {
                   e.preventDefault();
                   commit(localValue);
                   (e.target as HTMLInputElement).blur();

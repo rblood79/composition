@@ -39,6 +39,7 @@ import { PropertySwitch } from "../../../components/property/PropertySwitch";
 import { useDataStore } from "../../../stores/data";
 import type { ApiEndpoint } from "../../../../types/builder/data.types";
 import { Input } from "react-aria-components/Input";
+import { isImeComposing } from "@/builder/utils/imeComposition";
 
 type DtFn = (
   key: string,
@@ -169,7 +170,8 @@ function CommitInput({
         commit(event.target.value);
       }}
       onKeyDown={(event) => {
-        if (event.key === "Enter") commit(event.currentTarget.value);
+        if (event.key === "Enter" && !isImeComposing(event))
+          commit(event.currentTarget.value);
       }}
     />
   );

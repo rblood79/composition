@@ -15,6 +15,7 @@ import { useOptionalI18n } from "../../../../i18n";
 import { formatShortcut } from "../../../hooks/useKeyboardShortcutsRegistry";
 import { TextArea } from "react-aria-components/TextArea";
 import "./PopoverTextEditor.css";
+import { isImeComposing } from "@/builder/utils/imeComposition";
 
 export interface PopoverTextEditorProps {
   /** The cell the popover anchors on. */
@@ -113,7 +114,7 @@ export function PopoverTextEditor({
             }}
             onKeyDown={(e) => {
               // Supabase 어법: ⏎ saves, ⇧⏎ keeps the newline (⌘⏎ saves too), Esc cancels.
-              if (e.key === "Enter" && !e.shiftKey) {
+              if (e.key === "Enter" && !isImeComposing(e) && !e.shiftKey) {
                 e.preventDefault();
                 e.stopPropagation();
                 void commit();

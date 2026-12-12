@@ -193,6 +193,7 @@ import {
   type GridPastePlan,
 } from "./pasteGrid";
 import { Input } from "react-aria-components/Input";
+import { isImeComposing } from "@/builder/utils/imeComposition";
 
 export function DataGrid({ table, virtualized = true }: DataGridProps) {
   const i18n = useOptionalI18n();
@@ -1325,7 +1326,7 @@ export function DataGrid({ table, virtualized = true }: DataGridProps) {
                 data-shortcut-local="undo redo"
                 onKeyDown={(e) => {
                   e.stopPropagation();
-                  if (e.key === "Enter") {
+                  if (e.key === "Enter" && !isImeComposing(e)) {
                     e.preventDefault();
                     void commitAddField(e.currentTarget.value);
                   } else if (e.key === "Escape") {
@@ -1792,7 +1793,7 @@ function ColumnRenameInput({
       data-shortcut-local="undo redo"
       onKeyDown={(e) => {
         e.stopPropagation();
-        if (e.key === "Enter") {
+        if (e.key === "Enter" && !isImeComposing(e)) {
           e.preventDefault();
           settledRef.current = true;
           onCommit(e.currentTarget.value);

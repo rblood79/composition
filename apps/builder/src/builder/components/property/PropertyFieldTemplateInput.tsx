@@ -17,6 +17,7 @@ import { useControlPopoverMetrics } from "./useControlPopoverMetrics";
 import "./PropertyFieldTemplateInput.css";
 import { useI18n } from "@/i18n";
 import { Input } from "react-aria-components/Input";
+import { isImeComposing } from "@/builder/utils/imeComposition";
 
 interface PropertyFieldTemplateInputProps {
   label?: string;
@@ -105,7 +106,7 @@ export function PropertyFieldTemplateInput({
           onChange={(e) => updateInputValue(e.target.value)}
           onBlur={() => commit(inputValue)}
           onKeyDown={(e) => {
-            if (e.key === "Enter") commit(inputValue);
+            if (e.key === "Enter" && !isImeComposing(e)) commit(inputValue);
           }}
           placeholder={
             placeholder ?? t("propertiesPanel.fieldTemplatePlaceholder")

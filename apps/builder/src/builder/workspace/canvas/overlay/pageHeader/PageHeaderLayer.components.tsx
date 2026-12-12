@@ -49,6 +49,7 @@ import {
   useSettledHeaderInput,
 } from "./PageHeaderLayer.runtime";
 import { usePageHeaderPlacement } from "./usePageHeaderPlacement";
+import { isImeComposing } from "@/builder/utils/imeComposition";
 
 export function PageHeaderLayer({
   frames,
@@ -230,7 +231,7 @@ function PageTitleInput({
       }}
       onKeyDown={(event) => {
         event.stopPropagation();
-        if (event.key === "Enter") {
+        if (event.key === "Enter" && !isImeComposing(event)) {
           event.preventDefault();
           event.currentTarget.blur();
         } else if (event.key === "Escape") {
