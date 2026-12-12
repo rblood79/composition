@@ -110,6 +110,9 @@ import { catalogHasProjectComponents } from "../../../catalogRuntime/componentPr
 import { CATALOG_FIELD_VALUE_SOURCE } from "./catalogFieldValueSource";
 
 import { CatalogItemInsertSection } from "./CatalogItemInsertSection";
+import { CatalogItemInsertSnapshotProvider } from "./catalogItemInsertSnapshot";
+import { CatalogSelectedTargetProvider } from "./catalogSelectedTarget";
+import { CatalogCollectionExtras } from "./catalogCollectionExtras";
 
 import { CatalogItemRolesSection } from "./CatalogItemRolesSection";
 
@@ -131,7 +134,7 @@ import {
 import { CatalogShowWhenSection } from "./CatalogShowWhenSection";
 
 import {
-  CatalogSlotItemInsert,
+  CatalogSlotItemInsertProvider,
   CatalogSlotSection,
 } from "./CatalogSlotSection";
 
@@ -217,69 +220,75 @@ export function CatalogPropertiesBody({
     first.target.kind === "node" &&
     first.target.id.startsWith(ORIGIN_VIEW_NODE);
   return (
-    <FieldValueSourceContext.Provider value={CATALOG_FIELD_VALUE_SOURCE}>
-      <ItemsSourceContext.Provider value={CATALOG_ITEMS_SOURCE}>
-        {/* 사용자 결정 2026-11-12 「Property 탭 섹션 병합」: Component → (page · body layout) →
+    <CatalogSelectedTargetProvider
+      identity={first.identity}
+      target={first.target}
+    >
+      <FieldValueSourceContext.Provider value={CATALOG_FIELD_VALUE_SOURCE}>
+        <ItemsSourceContext.Provider value={CATALOG_ITEMS_SOURCE}>
+          {/* 사용자 결정 2026-11-12 「Property 탭 섹션 병합」: Component → (page · body layout) →
             Content → Value → Collection → Series → Behavior → Locale (`CatalogFields`) → State. The
             old fixed sections stand inside those as groups. */}
-        {!(
-          first.target.kind === "node" && catalogIsBody(graph, first.target.id)
-        ) && (
-          <CatalogComponentSection
-            key={`component:${targetKey(first.target)}`}
-            target={first.target}
-          >
-            {/* ADR-261 Decision 4: a user component's properties, on a node of its origin (only a
+          {!(
+            first.target.kind === "node" &&
+            catalogIsBody(graph, first.target.id)
+          ) && (
+            <CatalogComponentSection
+              key={`component:${targetKey(first.target)}`}
+              target={first.target}
+            >
+              {/* ADR-261 Decision 4: a user component's properties, on a node of its origin (only a
                 project that has components mounts it — no graph walk per selection otherwise). */}
-            {first.target.kind === "node" &&
-              !originSample &&
-              catalogHasProjectComponents(graph) && (
-                <CatalogComponentPropertiesSection
-                  key={`properties:${first.target.id}`}
-                  nodeId={first.target.id}
-                  identity={first.identity}
-                />
-              )}
-          </CatalogComponentSection>
-        )}
-        {settingsPage && (
-          <CatalogPageSection
-            key={`page:${settingsPage}`}
-            pageId={settingsPage}
-          />
-        )}
-        {first.target.kind === "node" && (
-          <CatalogLayoutBodySection
-            key={`layout-body:${first.target.id}`}
-            nodeId={first.target.id}
-          />
-        )}
-        {/* Keyed by the type, not the element: selecting another element of the same type keeps
+              {first.target.kind === "node" &&
+                !originSample &&
+                catalogHasProjectComponents(graph) && (
+                  <CatalogComponentPropertiesSection
+                    key={`properties:${first.target.id}`}
+                    nodeId={first.target.id}
+                    identity={first.identity}
+                  />
+                )}
+            </CatalogComponentSection>
+          )}
+          {settingsPage && (
+            <CatalogPageSection
+              key={`page:${settingsPage}`}
+              pageId={settingsPage}
+            />
+          )}
+          {first.target.kind === "node" && (
+            <CatalogLayoutBodySection
+              key={`layout-body:${first.target.id}`}
+              nodeId={first.target.id}
+            />
+          )}
+          {/* Keyed by the type, not the element: selecting another element of the same type keeps
             the fields mounted and gives them the new element's values (the fields follow the
             selection — PropertyInput resets on a new selection and commits a blur only on the
             selection it was focused on). Keyed by the element, every selection mounted the whole
             body again (CANVAS_PERF_SCALING_2026-11 C1: ~420 of 645 fibers per Button → Button). */}
-        <CatalogFields
-          key={`fields:${first.target.kind}:${contract.type}`}
-          elementId={first.identity}
-          targets={targets}
-          root={root}
-        />
-        {first.target.kind === "node" && !originSample && (
-          <CatalogStateSection
-            key={`state:${first.target.id}`}
-            nodeId={first.target.id}
-            type={contract.type}
-          >
-            <CatalogPropFollowSection
-              key={`follow:${first.target.id}`}
+          <CatalogFields
+            key={`fields:${first.target.kind}:${contract.type}`}
+            elementId={first.identity}
+            targets={targets}
+            root={root}
+          />
+          {first.target.kind === "node" && !originSample && (
+            <CatalogStateSection
+              key={`state:${first.target.id}`}
               nodeId={first.target.id}
-              workspace={workspace}
-            />
-          </CatalogStateSection>
-        )}
-      </ItemsSourceContext.Provider>
-    </FieldValueSourceContext.Provider>
+              type={contract.type}
+            >
+              <CatalogPropFollowSection
+                key={`follow:${first.target.id}`}
+                nodeId={first.target.id}
+                workspace={workspace}
+              />
+            </CatalogStateSection>
+          )}
+        </ItemsSourceContext.Provider>
+      </FieldValueSourceContext.Provider>
+    </CatalogSelectedTargetProvider>
   );
 }
 
@@ -612,6 +621,7 @@ const CatalogFields = memo(function CatalogFields({
   // (user decision: root only) — no node attributes, state or slot.
   const originSample =
     target?.kind === "node" && target.id.startsWith(ORIGIN_VIEW_NODE);
+  const hasChartNotices = contract.type === "Chart";
   // 사용자 결정 2026-11-12: the old fixed sections' controls, by the section they stand in.
   const fixedSections: Partial<Record<string, ReactNode>> = target
     ? {
@@ -632,7 +642,7 @@ const CatalogFields = memo(function CatalogFields({
               target={target}
             />
             {/* ADR-327 Phase 6 — a Chart's key Column · rows notices (the Key field's section). */}
-            {contract.type === "Chart" ? (
+            {hasChartNotices ? (
               <CatalogChartAuthoringNotices
                 key={`chart-notices:${elementId}`}
                 identity={elementId}
@@ -646,19 +656,10 @@ const CatalogFields = memo(function CatalogFields({
               key={`roles:${elementId}`}
               identity={elementId}
             />
-            {originSample ? (
-              <CatalogItemInsertSection
-                key={`items:${elementId}`}
-                identity={elementId}
-              />
-            ) : (
-              <CatalogSlotItemInsert
-                key={`items:${targetKey(target)}`}
-                target={target}
-                type={contract.type}
-                identity={elementId}
-              />
-            )}
+            <CatalogItemInsertSection
+              key={`items:${elementId}`}
+              identity={elementId}
+            />
           </>
         ),
         // ADR-327 Phase 6 — a scoped Table's search that stays its own (the 「Search text」 field's).
@@ -700,21 +701,11 @@ const CatalogFields = memo(function CatalogFields({
     : {};
   // 「내용 추가」 + 메뉴 — Data 구획 머리줄 오른쪽 (사용자 결정 2026-12-12; 종류가 하나뿐이면 본문 행).
   const insertHeader = target ? (
-    originSample ? (
-      <CatalogItemInsertSection
-        key={`items-head:${elementId}`}
-        identity={elementId}
-        inHeader
-      />
-    ) : (
-      <CatalogSlotItemInsert
-        key={`items-head:${targetKey(target)}`}
-        target={target}
-        type={contract.type}
-        identity={elementId}
-        inHeader
-      />
-    )
+    <CatalogItemInsertSection
+      key={`items-head:${elementId}`}
+      identity={elementId}
+      inHeader
+    />
   ) : null;
   const sectionHeaders = insertHeader
     ? {
@@ -731,33 +722,62 @@ const CatalogFields = memo(function CatalogFields({
       }
     : extras.sectionHeaders;
   const renderer = (
-    <GenericFieldRenderer
-      fields={extras.fields}
-      onSemanticUpdate={handleSemanticUpdate}
-      onStyleUpdate={handleStyleUpdate}
-      elementId={elementId}
-      contentExtras={extras.contentExtras}
-      sectionLeads={extras.sectionLeads}
-      sectionSet={extras.sectionSet}
-      sectionInserts={extras.sectionInserts}
-      rowActions={extras.rowActions}
-      customEditors={extras.customEditors}
-      onPreview={extras.onPreview}
-      sectionHeaders={sectionHeaders}
-      sectionExtras={withFilterSections(
-        withFixedSections(extras.sectionExtras, fixedSections),
-        filterNode,
-        isBound,
-        contract.type,
+    <CatalogCollectionExtras
+      identity={elementId}
+      target={target}
+      type={contract.type}
+      hasNotices={hasChartNotices}
+    >
+      {({ hasExtras, isFilterBar, hasSlotControls }) => (
+        <GenericFieldRenderer
+          fields={extras.fields}
+          onSemanticUpdate={handleSemanticUpdate}
+          onStyleUpdate={handleStyleUpdate}
+          elementId={elementId}
+          contentExtras={extras.contentExtras}
+          sectionLeads={extras.sectionLeads}
+          sectionSet={extras.sectionSet}
+          sectionInserts={extras.sectionInserts}
+          rowActions={extras.rowActions}
+          customEditors={extras.customEditors}
+          onPreview={extras.onPreview}
+          sectionHeaders={sectionHeaders}
+          sectionExtras={withFilterSections(
+            withFixedSections(extras.sectionExtras, {
+              ...fixedSections,
+              content: hasSlotControls ? fixedSections.content : undefined,
+              collection: hasExtras ? fixedSections.collection : undefined,
+            }),
+            filterNode,
+            isBound,
+            contract.type,
+            isFilterBar,
+          )}
+        />
       )}
-    />
+    </CatalogCollectionExtras>
+  );
+  const fields = originSample ? (
+    <CatalogItemInsertSnapshotProvider identity={elementId}>
+      {renderer}
+    </CatalogItemInsertSnapshotProvider>
+  ) : target ? (
+    <CatalogSlotItemInsertProvider
+      target={target}
+      type={contract.type}
+      identity={elementId}
+    >
+      {renderer}
+    </CatalogSlotItemInsertProvider>
+  ) : (
+    renderer
   );
   return glyphSize ? (
     <GlyphSizeContext.Provider value={glyphSize}>
-      {renderer}
+      {fields}
     </GlyphSizeContext.Provider>
   ) : (
-    renderer
+    fields
   );
 });
 
@@ -771,6 +791,7 @@ function withFilterSections(
   nodeId: NodeId | undefined,
   isBound: boolean,
   type?: string,
+  isFilterBar = true,
 ): Partial<Record<string, ReactNode>> | undefined {
   if (!nodeId) return sectionExtras;
   const tableSettings = (isBound || type === "Table" || type === "Column") && (
@@ -786,14 +807,18 @@ function withFilterSections(
     return {
       ...sectionExtras,
       // (ADR-320 — a filter bar's lists and fields; nothing for any other node.)
-      collection: (
-        <>
-          {sectionExtras?.collection}
-          <Suspense key={`filterbar:${nodeId}`} fallback={null}>
-            <CatalogFilterBarSection barId={nodeId} />
-          </Suspense>
-        </>
-      ),
+      ...(isFilterBar
+        ? {
+            collection: (
+              <>
+                {sectionExtras?.collection}
+                <Suspense key={`filterbar:${nodeId}`} fallback={null}>
+                  <CatalogFilterBarSection barId={nodeId} />
+                </Suspense>
+              </>
+            ),
+          }
+        : {}),
       state: (
         <>
           {sectionExtras?.state}

@@ -96,42 +96,51 @@ export function catalogContainerLayerAbove(
 }
 
 const mentions =
-  (match: (value: unknown) => boolean) =>
-  (value: unknown): boolean =>
-    match(value) ||
-    (typeof value === "object" &&
-      value !== null &&
-      Object.values(value).some(mentions(match)));
-const mentionsContainer = mentions(
-  (value) => value === CATALOG_CONTAINER_TOKEN,
-);
-const mentionsLayer = mentions(
-  (value) => typeof value === "string" && LAYER_OF_REF.has(value),
-);
+  (match: (value: unknown) => boolean, memo = new WeakMap<object, boolean>()) =>
+  (value: unknown): boolean => {
+    if (typeof value !== "object" || value === null) return match(value);
+    const cached = memo.get(value);
+    if (cached !== undefined) return cached;
+    const result =
+      match(value) || Object.values(value).some(mentions(match, memo));
+    memo.set(value, result);
+    return result;
+  };
 
 let layerRules: ReadonlySet<string> | undefined;
 /** Rules whose some variant's background tree names a layer token — the only rule-backed containers. */
 function catalogLayerRules(): ReadonlySet<string> {
-  layerRules ??= new Set(
-    Object.entries(RULES)
-      .filter(([, rule]) =>
-        Object.values(rule.variants ?? {}).some((variant) =>
-          mentionsLayer(variant?.paint?.backgroundColor),
-        ),
-      )
-      .map(([type]) => type),
-  );
+  if (!layerRules) {
+    // Rule data is stable during this synchronous scan. A failed scan keeps no partial memo.
+    const mentionsLayer = mentions(
+      (value) => typeof value === "string" && LAYER_OF_REF.has(value),
+    );
+    layerRules = new Set(
+      Object.entries(RULES)
+        .filter(([, rule]) =>
+          Object.values(rule.variants ?? {}).some((variant) =>
+            mentionsLayer(variant?.paint?.backgroundColor),
+          ),
+        )
+        .map(([type]) => type),
+    );
+  }
   return layerRules;
 }
 
 let readers: ReadonlySet<string> | undefined;
 /** Rules that read `{color.container}` — the records the Canvas derives `_containerLayer` for. */
 export function catalogContainerReaders(): ReadonlySet<string> {
-  readers ??= new Set(
-    Object.entries(RULES)
-      .filter(([, rule]) => mentionsContainer(rule))
-      .map(([type]) => type),
-  );
+  if (!readers) {
+    const mentionsContainer = mentions(
+      (value) => value === CATALOG_CONTAINER_TOKEN,
+    );
+    readers = new Set(
+      Object.entries(RULES)
+        .filter(([, rule]) => mentionsContainer(rule))
+        .map(([type]) => type),
+    );
+  }
   return readers;
 }
 

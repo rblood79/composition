@@ -224,6 +224,7 @@ function applyTranslate(
   // ADR-269 Phase 0: the root's command and stored context, then 3 ~ 4 map entries per element.
   let mapWrites = input.keepCommand ? 1 : 2;
   const elements: string[] = [];
+  const elementBounds: Array<BoundingBox | undefined> = [];
   const clips: ClipRect[] = [context.clipRect];
   for (let index = span.start; index < span.end; index += 1) {
     const command = at(index)!;
@@ -232,6 +233,7 @@ function applyTranslate(
       // An internal child draw (empty id): owner-local, no maps to move. Its END pops this mark.
       if (!id) {
         elements.push(id);
+        elementBounds.push(undefined);
         continue;
       }
       const clip = clips[clips.length - 1]!;
@@ -265,14 +267,27 @@ function applyTranslate(
         } else if (oldHit) spatialIndex.removeElement(id);
       }
       elements.push(id);
+      elementBounds.push(bounds);
       nodes += 1;
     } else if (command.type === CMD_CHILDREN_BEGIN) {
-      const owner = stream.boundsMap.get(elements[elements.length - 1]!)!;
+      const ownerId = elements[elements.length - 1]!;
+      const page = stream.pages.offsets.size
+        ? stream.pages.pages.get(ownerId)
+        : undefined;
+      // An offset page's set/get normalizes world coordinates through local storage. Keep
+      // that exact roundtrip; without an offset, the just-written bounds are already canonical.
+      const owner =
+        page !== undefined && stream.pages.offsets.has(page)
+          ? stream.boundsMap.get(ownerId)!
+          : elementBounds[elementBounds.length - 1]!;
       clips.push(
         childClipRectOf(owner.x, owner.y, command, clips[clips.length - 1]!),
       );
     } else if (command.type === CMD_CHILDREN_END) clips.pop();
-    else if (command.type === CMD_ELEMENT_END) elements.pop();
+    else if (command.type === CMD_ELEMENT_END) {
+      elements.pop();
+      elementBounds.pop();
+    }
   }
   if (input.publish !== false) publishPatchedCommandStreamSnapshot(stream);
   if (process.env.NODE_ENV === "development") {

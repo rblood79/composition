@@ -142,10 +142,10 @@ const shape = (value: unknown): unknown =>
   JSON.parse(
     JSON.stringify(value)
       .replace(
-        /project:(node|stateVariable|interaction):[A-Za-z0-9-]+/g,
+        /project:(node|stateVariable|interaction):[A-Za-z0-9][A-Za-z0-9_-]*/g,
         "<$1>",
       )
-      .replace(/filter-[0-9a-f]{8}/g, "<condition>"),
+      .replace(/filter-[A-Za-z0-9_-]{8}/g, "<condition>"),
   );
 
 describe("ADR-284 G3 — 「검색 추가」 makes the filter in one action", () => {

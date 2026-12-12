@@ -11,9 +11,144 @@ import {
   measurementSource,
   parseArgs,
   RECORDER_SCRIPT,
+  summarizeCoverage,
   summarizeRecording,
   summarizeTaskMetrics,
+  waitForCameraSettle,
 } from "./perf-baseline.mjs";
+
+test("catalog 실제 viewport session 종료 뒤2RAF까지 기록하고 inactive mirror는 읽지 않는다", async () => {
+  const frames = [],
+    marks = [];
+  let active = true;
+  const page = {
+    evaluate: (fn, arg) =>
+      runInNewContext(`(${fn.toString()})(${arg})`, {
+        window: {
+          __COMPOSITION_CATALOG__: {
+            canvas: { viewportInteractionActive: () => active },
+          },
+          __composition_VIEWPORT_SYNC__: {
+            getState() {
+              throw Error("stale mirror");
+            },
+          },
+          __perfRecorder: { mark: (name) => marks.push(name) },
+        },
+        requestAnimationFrame: (fn) => frames.push(fn),
+        setTimeout: () => 1,
+        clearTimeout() {},
+      }),
+  };
+  let resolved = false;
+  const pending = waitForCameraSettle(page).then((result) => {
+    resolved = true;
+    return result;
+  });
+  assert.equal(frames.length, 1);
+  frames.shift()();
+  assert.equal(resolved, false);
+  active = false;
+  frames.shift()();
+  assert.deepEqual(marks, ["gateOff"]);
+  frames.shift()();
+  assert.equal(resolved, false);
+  frames.shift()();
+  const result = await pending;
+  assert.equal(result.supported, true);
+  assert.equal(result.observedActive, true);
+  assert.deepEqual(marks, ["gateOff", "settleEnd"]);
+});
+
+test("구버전 session 관측불가에서도 마지막input 적용을위한2RAF는 건너뛰지 않는다", async () => {
+  const frames = [];
+  const page = {
+    evaluate: (fn, arg) =>
+      runInNewContext(`(${fn.toString()})(${arg})`, {
+        window: {},
+        requestAnimationFrame: (fn) => frames.push(fn),
+        setTimeout: () => 1,
+        clearTimeout() {},
+      }),
+  };
+  let resolved = false;
+  const pending = waitForCameraSettle(page).then((result) => {
+    resolved = true;
+    return result;
+  });
+  await Promise.resolve();
+  assert.equal(resolved, false);
+  frames.shift()();
+  await Promise.resolve();
+  assert.equal(resolved, false);
+  frames.shift()();
+  const result = await pending;
+  assert.equal(result.supported, false);
+});
+
+test("실제 session이끝나지않은timeout은 완료표본으로돌려주지않는다", async () => {
+  let timeout;
+  const page = {
+    evaluate: (fn, arg) =>
+      runInNewContext(`(${fn.toString()})(${arg})`, {
+        window: {
+          __COMPOSITION_CATALOG__: {
+            canvas: { viewportInteractionActive: () => true },
+          },
+        },
+        requestAnimationFrame() {},
+        setTimeout(fn) {
+          timeout = fn;
+          return 1;
+        },
+        clearTimeout() {},
+      }),
+  };
+  const pending = waitForCameraSettle(page);
+  timeout();
+  await assert.rejects(pending, /did not settle/);
+});
+
+test("정확 함수 카운트는 표시용 top20 밖의 기존 함수와 실제 0도 보존한다", () => {
+  const fn = (name, count) => ({
+    functionName: name,
+    ranges: [{ startOffset: 0, endOffset: 10, count }],
+  });
+  const coverage = summarizeCoverage({
+    result: [
+      {
+        url: "http://localhost:5176/src/example.ts",
+        functions: [
+          ...Array.from({ length: 21 }, (_, i) => fn(`hot${i}`, 100 + i)),
+          fn("existingLowRank", 3),
+          fn("executedZero", 0),
+          { functionName: "rangeMissing", ranges: [] },
+        ],
+      },
+    ],
+  });
+  assert.equal(coverage.topApp.length, 20);
+  assert.equal(
+    coverage.topApp.some((f) => f.fn === "existingLowRank"),
+    false,
+  );
+  assert.equal(
+    coverage.fullAppCounts.find((f) => f.fn === "existingLowRank").n,
+    3,
+  );
+  assert.equal(
+    coverage.fullAppCounts.find((f) => f.fn === "executedZero").n,
+    0,
+  );
+  assert.equal(
+    coverage.fullAppCounts.find((f) => f.fn === "notMeasured"),
+    undefined,
+  );
+  assert.equal(
+    coverage.fullAppCounts.find((f) => f.fn === "rangeMissing"),
+    undefined,
+  );
+});
 
 test("측정 revision은 다른 worktree 서버의 identity를 읽고 미추적 source도 기록한다", async () => {
   const roots = [];

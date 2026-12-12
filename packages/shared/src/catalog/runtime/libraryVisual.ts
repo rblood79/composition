@@ -3,6 +3,8 @@ import { docCounters } from "../docCounters";
 import type { DefinitionId, TokenId, VisualField } from "../document/types";
 import { manualBoxRule } from "../document/manualBoxRules";
 import { catalogTokenValue } from "../document/themedToken";
+import type { CatalogGraph } from "../document/graph";
+import { installedThemeMapsRevision } from "./themeMaps";
 import { COMPONENT_RULES_TABLE } from "../generated/componentRulesTable";
 import {
   catalogLocaleLineHeight,
@@ -19,13 +21,15 @@ import type {
  * record, the definition · tokens (the document revision), the root's color mode (one per root —
  * the memo is the root's) and, for a rule with locale typography (Label · SegmentedControlItem),
  * the locale its ancestors give it (`catalogTypographyLocale` — an ancestor input the record does
- * not carry: part of the key). The theme's installed values change with a new root. Nothing else
+ * not carry: part of the key). Every token-map install has its own revision, even on the same root. Nothing else
  * — no rect, no other record: a size preview keeps every record but the dragged one, so their
  * values are read once per drag. A new input to these functions goes into the key too
  * (`.claude/rules/canvas-rendering.md`). Results are frozen — shared by every caller.
  */
 type PaintMemo = {
+  readonly graph: CatalogGraph;
   readonly revision: number;
+  readonly themeRevision: number;
   readonly locale: string | undefined;
   library?: Readonly<Record<string, unknown>>;
   conditionalLibrary?: Readonly<Record<string, unknown>>;
@@ -50,23 +54,102 @@ export function catalogWithoutPaintMemo<T>(read: () => T): T {
     paintMemoBypass -= 1;
   }
 }
+type PaintReadContext = {
+  readonly graph: CatalogGraph;
+  readonly revision: number;
+  readonly themeRevision: number;
+};
+/** These getters read one unchanged synchronous paint call, never another record's later call. */
+function paintReadContext(root: CatalogCompositionRoot): PaintReadContext {
+  const graph = root.runtime.graph;
+  return {
+    graph,
+    revision: graph.revision,
+    themeRevision: installedThemeMapsRevision(),
+  };
+}
 function paintMemoOf(
   root: CatalogCompositionRoot,
   node: CatalogConsumerNode,
+  read: PaintReadContext,
 ): PaintMemo | undefined {
   if (paintMemoBypass > 0) return undefined;
   let memos = paintMemos.get(root);
   if (!memos) paintMemos.set(root, (memos = new WeakMap()));
-  const revision = root.runtime.graph.revision;
+  const { graph, revision, themeRevision } = read;
   const locale = COMPONENT_RULES_TABLE[root.typeOf(node)]?.localeTypography
     ? typographyLocaleOf(root, node)
     : undefined;
   let memo = memos.get(node);
-  if (!memo || memo.revision !== revision || memo.locale !== locale) {
-    memo = { revision, locale };
+  if (
+    !memo ||
+    memo.graph !== graph ||
+    memo.revision !== revision ||
+    memo.themeRevision !== themeRevision ||
+    memo.locale !== locale
+  ) {
+    memo = { graph, revision, themeRevision, locale };
     memos.set(node, memo);
   }
   return memo;
+}
+type LibraryEntries = readonly (readonly [string, unknown])[];
+type LibraryReadMemo = {
+  readonly graph: CatalogGraph;
+  readonly revision: number;
+  readonly themeRevision: number;
+  readonly mode: "light" | "dark";
+  readonly definitions: Map<
+    DefinitionId,
+    ReturnType<CatalogGraph["getDefinition"]>
+  >;
+  readonly entries: WeakMap<object, LibraryEntries>;
+  readonly visualSources: WeakMap<object, LibraryEntries>;
+  readonly values: Map<
+    TokenId,
+    ReturnType<typeof catalogTokenValue> | undefined
+  >;
+};
+const libraryReadMemos = new WeakMap<CatalogCompositionRoot, LibraryReadMemo>();
+/** One synchronous visual pass uses the graph and installed token maps validated here. */
+function libraryReadMemo(root: CatalogCompositionRoot, read: PaintReadContext) {
+  if (paintMemoBypass > 0) return undefined;
+  const { graph, revision, themeRevision } = read;
+  let memo = libraryReadMemos.get(root);
+  if (
+    !memo ||
+    memo.graph !== graph ||
+    memo.revision !== revision ||
+    memo.themeRevision !== themeRevision ||
+    memo.mode !== root.colorMode
+  ) {
+    memo = {
+      graph,
+      revision,
+      themeRevision,
+      mode: root.colorMode,
+      definitions: new Map(),
+      entries: new WeakMap(),
+      visualSources: new WeakMap(),
+      values: new Map(),
+    };
+    libraryReadMemos.set(root, memo);
+  }
+  return memo;
+}
+const EMPTY_LIBRARY_ENTRIES: readonly never[] = [];
+/** Library definitions are immutable at this graph revision; each selected source keeps its key order. */
+function libraryEntries<T>(
+  source: Readonly<Record<string, T>> | undefined,
+  memo: LibraryReadMemo | undefined,
+): readonly (readonly [string, T])[] {
+  if (!source) return EMPTY_LIBRARY_ENTRIES;
+  let entries = memo?.entries.get(source);
+  if (!entries) {
+    entries = Object.entries(source);
+    memo?.entries.set(source, entries);
+  }
+  return entries as readonly (readonly [string, T])[];
 }
 const typographyLocaleOf = (
   root: CatalogCompositionRoot,
@@ -95,10 +178,18 @@ export function catalogLibraryVisual(
    */
   conditional = false,
 ): Readonly<Record<string, unknown>> {
-  const memo = paintMemoOf(root, node);
+  return libraryVisualAt(root, node, conditional, paintReadContext(root));
+}
+function libraryVisualAt(
+  root: CatalogCompositionRoot,
+  node: CatalogConsumerNode,
+  conditional: boolean,
+  read: PaintReadContext,
+): Readonly<Record<string, unknown>> {
+  const memo = paintMemoOf(root, node, read);
   const held = conditional ? memo?.conditionalLibrary : memo?.library;
   if (held) return held;
-  const values = frozen(libraryVisualOf(root, node, conditional));
+  const values = frozen(libraryVisualOf(root, node, conditional, read));
   if (memo) {
     if (conditional) memo.conditionalLibrary = values;
     else memo.library = values;
@@ -109,29 +200,52 @@ function libraryVisualOf(
   root: CatalogCompositionRoot,
   node: CatalogConsumerNode,
   conditional: boolean,
+  read: PaintReadContext,
 ): Record<string, unknown> {
   if (process.env.NODE_ENV === "development")
     docCounters.libraryVisualCalls += 1;
-  const graph = root.runtime.graph;
-  const definition = graph.getDefinition(node.definitionId as DefinitionId);
+  const graph = read.graph;
+  const memo = libraryReadMemo(root, read);
+  const definitionId = node.definitionId as DefinitionId;
+  let definition: ReturnType<CatalogGraph["getDefinition"]>;
+  if (memo?.definitions.has(definitionId)) {
+    definition = memo.definitions.get(definitionId);
+  } else {
+    definition = graph.getDefinition(definitionId);
+    memo?.definitions.set(definitionId, definition);
+  }
   const values: Record<string, unknown> = {};
   if (!definition) return values;
   // The resolver's token read (the root's color mode), so a definition value is never "authored".
   const tokenValue = (id: TokenId) => {
+    if (memo?.values.has(id)) return memo.values.get(id);
     const token = graph.getToken(id);
-    return token && catalogTokenValue(token, root.colorMode);
+    const value = token && catalogTokenValue(token, root.colorMode);
+    memo?.values.set(id, value);
+    return value;
   };
   const apply = (source: Readonly<Record<string, unknown>> | undefined) => {
-    for (const [key, value] of Object.entries(source ?? {}))
-      values[key] =
-        value && typeof value === "object" && "tokenId" in value
-          ? tokenValue((value as { tokenId: TokenId }).tokenId)
-          : value;
+    if (!source) return;
+    let entries = memo?.visualSources.get(source);
+    if (!entries) {
+      entries = Object.entries(source).map(
+        ([key, value]) =>
+          [
+            key,
+            value && typeof value === "object" && "tokenId" in value
+              ? tokenValue((value as { tokenId: TokenId }).tokenId)
+              : value,
+          ] as const,
+      );
+      memo?.visualSources.set(source, entries);
+    }
+    for (const [key, value] of entries) values[key] = value;
   };
   apply(definition.visual);
   if ("propVisualRules" in definition)
-    for (const [prop, choices] of Object.entries(
-      definition.propVisualRules ?? {},
+    for (const [prop, choices] of libraryEntries(
+      definition.propVisualRules,
+      memo,
     )) {
       const choice = node.props[prop];
       if (typeof choice === "string" || typeof choice === "number")
@@ -141,16 +255,17 @@ function libraryVisualOf(
     for (const rule of definition.conditionalRules ?? [])
       if (
         rule.state === undefined &&
-        Object.entries(rule.when ?? {}).every(
+        libraryEntries(rule.when, memo).every(
           ([key, value]) => node.props[key] === value,
         )
       )
         apply(rule.visual);
-  if (root.typeOf(node) === "Avatar") {
+  const type = node.ruleId ?? definition.name;
+  if (type === "Avatar") {
     values.width = catalogAvatarCssSize(node.props.size);
     values.height = catalogAvatarCssSize(node.props.size);
   }
-  const typographyRule = COMPONENT_RULES_TABLE[root.typeOf(node)];
+  const typographyRule = COMPONENT_RULES_TABLE[type];
   if (typographyRule?.localeTypography) {
     const lineHeight = catalogLocaleLineHeight(
       typographyRule,
@@ -174,9 +289,10 @@ export function catalogDerivedConditionalVisual(
 ): Readonly<Record<string, unknown>> {
   const derived = node.derivedProps;
   if (!derived) return EMPTY;
-  const memo = paintMemoOf(root, node);
+  const read = paintReadContext(root);
+  const memo = paintMemoOf(root, node, read);
   if (memo?.derived) return memo.derived;
-  const out = frozen(derivedConditionalVisualOf(root, node, derived));
+  const out = frozen(derivedConditionalVisualOf(root, node, derived, read));
   if (memo) memo.derived = out;
   return out;
 }
@@ -185,12 +301,14 @@ function derivedConditionalVisualOf(
   root: CatalogCompositionRoot,
   node: CatalogConsumerNode,
   derived: NonNullable<CatalogConsumerNode["derivedProps"]>,
+  read: PaintReadContext,
 ): Record<string, unknown> {
-  const own = catalogLibraryVisual(root, node, true);
-  const withDerived = catalogLibraryVisual(
+  const own = libraryVisualAt(root, node, true, read);
+  const withDerived = libraryVisualAt(
     root,
     { ...node, props: { ...node.props, ...derived } },
     true,
+    read,
   );
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(withDerived))
@@ -358,10 +476,11 @@ export function catalogAuthoredVisual(
   node: CatalogConsumerNode,
   conditional = false,
 ): Readonly<Record<string, unknown>> {
-  const memo = paintMemoOf(root, node);
+  const read = paintReadContext(root);
+  const memo = paintMemoOf(root, node, read);
   const held = conditional ? memo?.conditionalAuthored : memo?.authored;
   if (held) return held;
-  const library = catalogLibraryVisual(root, node, conditional);
+  const library = libraryVisualAt(root, node, conditional, read);
   const authored: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(node.visual))
     if (!Object.is(library[key], value)) authored[key] = value;
@@ -447,7 +566,9 @@ export function catalogHasExplicitVisualAt(
     >;
   };
   const written = (layered: Layered | undefined) =>
-    layers.some((bp) => layered?.responsive?.[bp]?.visual?.[key]?.kind === "set");
+    layers.some(
+      (bp) => layered?.responsive?.[bp]?.visual?.[key]?.kind === "set",
+    );
   return (
     [node.sourceId, ...(node.collapsedSourceIds ?? [])].some((id) => {
       const entry = graph.getEntry(id);

@@ -160,6 +160,16 @@ interface FrameClassification {
   reason: string | null;
 }
 
+interface CameraSnapshot {
+  image: Image;
+  camera: CameraState;
+  contentNode: SkiaRenderable | null;
+  dpr: number;
+  width: number;
+  height: number;
+  padding: number;
+}
+
 /**
  * content 스냅샷 정책 (ADR-153 Phase 3 — R7 격차 5)
  *
@@ -223,6 +233,9 @@ export class SkiaRenderer {
   private contentSurface: Surface | null = null;
   private contentCanvas: Canvas | null = null;
   private contentSnapshot: Image | null = null;
+  private snapshotContentNode: SkiaRenderable | null = null;
+  /** 같은 content revision의 낮은 배율 한 장. 현재 surface/standby의 소유 관계는 바꾸지 않는다. */
+  private reusableSnapshot: CameraSnapshot | null = null;
   /** ping-pong 정책 전용 대기 표면 (lazy 생성) — 그리는 표면 ≠ 스냅샷 표면 보장 */
   private standbySurface: Surface | null = null;
   private standbyCanvas: Canvas | null = null;
@@ -372,6 +385,7 @@ export class SkiaRenderer {
         contentSurface: this.contentSurface ? 1 : 0,
         standbySurface: this.standbySurface ? 1 : 0,
         contentSnapshot: this.contentSnapshot ? 1 : 0,
+        reusableSnapshot: this.reusableSnapshot ? 1 : 0,
         cleanupTimer: this.cleanupTimer ? 1 : 0,
       });
       this.unregisterFrameCapture = registerFrameCaptureSource({
@@ -391,6 +405,10 @@ export class SkiaRenderer {
 
   /** 컨텐츠(디자인 노드) 렌더러를 설정한다. */
   setContentNode(node: SkiaRenderable | null): void {
+    if (node !== this.contentNode) {
+      this.clearReusableSnapshot();
+      this.snapshotContentNode = null;
+    }
     this.contentNode = node;
   }
 
@@ -401,6 +419,7 @@ export class SkiaRenderer {
 
   /** 컨텐츠 캐시를 무효화하고, damage가 있으면 다음 프레임 부분 재기록을 예약한다. */
   invalidateContent(damageBounds?: BoundingBox): void {
+    this.clearReusableSnapshot();
     this.contentDirty = true;
     requestCanvasFrame();
     recordDamageInvalidation(damageBounds);
@@ -468,7 +487,10 @@ export class SkiaRenderer {
     screenOverlayVersion: number,
   ): FrameClassification {
     // reason 문자열은 contentSurface 캐시 miss 사유 분류 (ADR-153 Phase 1-a).
-    if (this.contentDirty) return { type: "full", reason: "invalidate" };
+    if (this.contentDirty) {
+      this.clearReusableSnapshot();
+      return { type: "full", reason: "invalidate" };
+    }
 
     // Cleanup render — 모션 종료 후 200ms 디바운스 full quality 재렌더링
     if (this.needsCleanupRender) {
@@ -486,11 +508,17 @@ export class SkiaRenderer {
       camera.panY !== this.lastCamera.panY;
 
     if (registryChanged) {
+      this.clearReusableSnapshot();
       return { type: "content", reason: "registry" };
     }
     if (cameraChanged) {
       if (!this.contentSnapshot) {
         return { type: "content", reason: "no-snapshot" };
+      }
+      // 이 native 이미지가 이미 현재 pose의 최종 품질이다. 보간을 정리할 새 기록은 필요 없다.
+      if (this.reusableSnapshotMatchesCamera(camera)) {
+        this.cancelPendingCleanupRender();
+        return { type: "camera-only", reason: null };
       }
 
       // Pencil 모델: 팬/줌 중에는 snapshot blit(camera-only)으로 즉시 응답한다.
@@ -501,6 +529,13 @@ export class SkiaRenderer {
       // 1) zoom in이 스냅샷 캡처 시점 대비 너무 커짐 → 리샘플링 blur/디테일 손실
       // 2) 스냅샷(패딩 포함)이 현재 뷰포트를 완전히 덮지 못함 → 빈 영역/가장자리 아티팩트
       const zoomTooLarge = camera.zoom > this.snapshotCamera.zoom * 3;
+      if (
+        (zoomTooLarge || !this.canBlitWithCameraTransform(camera)) &&
+        this.canUseReusableSnapshot(camera)
+      ) {
+        this.scheduleCleanupRender();
+        return { type: "camera-only", reason: null };
+      }
       if (zoomTooLarge) {
         return { type: "content", reason: "zoom-refresh" };
       }
@@ -556,11 +591,15 @@ export class SkiaRenderer {
     }, 200);
   }
 
-  private cancelCleanupRender(): void {
+  private cancelPendingCleanupRender(): void {
     if (this.cleanupTimer) {
       clearTimeout(this.cleanupTimer);
       this.cleanupTimer = null;
     }
+  }
+
+  private cancelCleanupRender(): void {
+    this.cancelPendingCleanupRender();
     this.needsCleanupRender = false;
   }
 
@@ -603,17 +642,87 @@ export class SkiaRenderer {
     );
   }
 
-  private canBlitWithCameraTransform(camera: CameraState): boolean {
+  private clearReusableSnapshot(): void {
+    this.reusableSnapshot?.image.delete();
+    this.reusableSnapshot = null;
+  }
+
+  private canUseReusableSnapshot(camera: CameraState): boolean {
+    const cached = this.reusableSnapshot;
+    if (
+      !cached ||
+      cached.contentNode !== this.contentNode ||
+      cached.dpr !== this.dpr ||
+      cached.padding !== this.contentPaddingDevicePx ||
+      this.animationCleanupPending ||
+      this.transitionManager?.isActive() ||
+      this.animationEngine?.isActive() ||
+      camera.zoom > cached.camera.zoom * 3
+    )
+      return false;
+    const width = this.mainSurface.width();
+    const height = this.mainSurface.height();
+    return (
+      cached.width === width &&
+      cached.height === height &&
+      this.canBlitWithCameraTransform(camera, cached.camera, width, height)
+    );
+  }
+
+  private reusableSnapshotMatchesCamera(camera: CameraState): boolean {
+    const cached = this.reusableSnapshot;
+    return (
+      !!cached &&
+      camera.zoom === cached!.camera.zoom &&
+      camera.panX === cached!.camera.panX &&
+      camera.panY === cached!.camera.panY &&
+      this.canUseReusableSnapshot(camera)
+    );
+  }
+
+  /** 이전 이미지의 소유권을 한 번만 옮긴다. 한 장만 보유하며 낮은 기록 배율을 우선한다. */
+  private releaseSnapshotForReplacement(retain: boolean): void {
+    retain &&=
+      this.snapshotContentNode !== null &&
+      this.snapshotContentNode === this.contentNode;
+    if (!retain) this.clearReusableSnapshot();
+    if (
+      retain &&
+      this.contentSnapshot &&
+      (!this.reusableSnapshot ||
+        this.snapshotCamera.zoom < this.reusableSnapshot.camera.zoom)
+    ) {
+      this.clearReusableSnapshot();
+      this.reusableSnapshot = {
+        image: this.contentSnapshot,
+        camera: { ...this.snapshotCamera },
+        contentNode: this.snapshotContentNode,
+        dpr: this.dpr,
+        width: this.mainSurface.width(),
+        height: this.mainSurface.height(),
+        padding: this.contentPaddingDevicePx,
+      };
+    } else this.contentSnapshot?.delete();
+    this.contentSnapshot = null;
+    this.snapshotContentNode = null;
+  }
+
+  private canBlitWithCameraTransform(
+    camera: CameraState,
+    snapshotCamera = this.snapshotCamera,
+    width?: number,
+    height?: number,
+  ): boolean {
     if (!this.contentSnapshot) return false;
 
-    const mainW = this.mainSurface.width();
-    const mainH = this.mainSurface.height();
+    const mainW = width ?? this.mainSurface.width();
+    const mainH = height ?? this.mainSurface.height();
     if (mainW <= 0 || mainH <= 0) return false;
 
     const pad = this.contentPaddingDevicePx;
-    const zoomRatio = camera.zoom / this.snapshotCamera.zoom;
-    const tx = (camera.panX - this.snapshotCamera.panX * zoomRatio) * this.dpr;
-    const ty = (camera.panY - this.snapshotCamera.panY * zoomRatio) * this.dpr;
+    const zoomRatio = camera.zoom / snapshotCamera.zoom;
+    const tx = (camera.panX - snapshotCamera.panX * zoomRatio) * this.dpr;
+    const ty = (camera.panY - snapshotCamera.panY * zoomRatio) * this.dpr;
 
     // 변환된 스냅샷 이미지가 메인 캔버스를 완전히 덮는지 확인한다.
     // base = -pad 이고 contentSize = main + 2*pad 이므로:
@@ -862,6 +971,7 @@ export class SkiaRenderer {
     targetSurface.flush();
     oldSnapshot.delete();
     this.contentSnapshot = targetSurface.makeImageSnapshot();
+    this.snapshotContentNode = this.contentNode;
     [this.contentSurface, this.standbySurface] = [
       this.standbySurface,
       this.contentSurface,
@@ -894,7 +1004,11 @@ export class SkiaRenderer {
   /**
    * Content Surface에 씬을 렌더링한다.
    */
-  private renderContent(cullingBounds: DOMRect, camera: CameraState): void {
+  private renderContent(
+    cullingBounds: DOMRect,
+    camera: CameraState,
+    retainSnapshot = false,
+  ): void {
     if (!this.contentCanvas || !this.contentSurface || !this.contentNode)
       return;
 
@@ -911,6 +1025,8 @@ export class SkiaRenderer {
 
     // 스냅샷 정책 (ADR-153 Phase 3 — R7): CoW 복사 회피
     const policy = this.resolveSnapshotPolicy();
+    retainSnapshot &&= policy === "ping-pong";
+    if (!retainSnapshot) this.clearReusableSnapshot();
     if (policy === "ping-pong") this.ensureStandbySurface();
     const pendingDamage = this.pendingDamage;
     if (
@@ -978,9 +1094,10 @@ export class SkiaRenderer {
     // 콘텐츠 스냅샷 생성
     // ADR-153 Phase 1-e: Ganesh op 실행 + snapshot 구간 분해 라벨 (격차 5 감시 지표)
     const flushBegin = isDev ? markBegin() : 0;
-    this.contentSnapshot?.delete(); // ping-pong: 반대 표면의 이전 스냅샷 해제
+    this.releaseSnapshotForReplacement(retainSnapshot);
     targetSurface.flush();
     this.contentSnapshot = targetSurface.makeImageSnapshot();
+    this.snapshotContentNode = this.contentNode;
     if (isDev) {
       markEnd(PERF_LABEL.RENDER_SKIA_FLUSH_CONTENT, flushBegin);
     }
@@ -1014,12 +1131,12 @@ export class SkiaRenderer {
   /**
    * Content 스냅샷을 Main Surface에 블리팅한다 (flush는 호출자가 수행).
    */
-  private blitToMainNoFlush(): void {
-    if (!this.contentSnapshot) return;
+  private blitToMainNoFlush(snapshot = this.contentSnapshot): void {
+    if (!snapshot) return;
 
     // clear는 present()에서 수행 (그리드가 콘텐츠 아래에 위치하도록)
     this.mainCanvas.drawImage(
-      this.contentSnapshot,
+      snapshot,
       -this.contentPaddingDevicePx,
       -this.contentPaddingDevicePx,
     );
@@ -1032,8 +1149,12 @@ export class SkiaRenderer {
    * ~1ms 이내로 프레임을 완성한다.
    * 가장자리 아티팩트는 Cleanup Render(Phase 1)로 200ms 후 보정된다.
    */
-  private blitWithCameraTransformNoFlush(camera: CameraState): void {
-    if (!this.contentSnapshot) return;
+  private blitWithCameraTransformNoFlush(
+    camera: CameraState,
+    snapshot = this.contentSnapshot,
+    snapshotCamera = this.snapshotCamera,
+  ): void {
+    if (!snapshot) return;
 
     // clear는 present()에서 수행 (그리드가 콘텐츠 아래에 위치하도록)
     this.mainCanvas.save();
@@ -1044,9 +1165,9 @@ export class SkiaRenderer {
     // canvas.translate(tx, ty) → canvas.scale(r, r) 적용 시:
     //   newPixelX = oldPixelX * r + tx
     //   tx = (newPanX - oldPanX * r) * dpr
-    const zoomRatio = camera.zoom / this.snapshotCamera.zoom;
-    const tx = (camera.panX - this.snapshotCamera.panX * zoomRatio) * this.dpr;
-    const ty = (camera.panY - this.snapshotCamera.panY * zoomRatio) * this.dpr;
+    const zoomRatio = camera.zoom / snapshotCamera.zoom;
+    const tx = (camera.panX - snapshotCamera.panX * zoomRatio) * this.dpr;
+    const ty = (camera.panY - snapshotCamera.panY * zoomRatio) * this.dpr;
 
     this.mainCanvas.translate(tx, ty);
     this.mainCanvas.scale(zoomRatio, zoomRatio);
@@ -1069,9 +1190,9 @@ export class SkiaRenderer {
 
     if (shouldUseCubic && typeof anyCanvas.drawImageCubic === "function") {
       const { b, c } = this.snapshotCubicResampler;
-      anyCanvas.drawImageCubic(this.contentSnapshot, x, y, b, c);
+      anyCanvas.drawImageCubic(snapshot, x, y, b, c);
     } else {
-      this.mainCanvas.drawImage(this.contentSnapshot, x, y);
+      this.mainCanvas.drawImage(snapshot, x, y);
     }
     this.mainCanvas.restore();
   }
@@ -1104,17 +1225,26 @@ export class SkiaRenderer {
     // canvas 뒤 DOM DotBackground 레이어가 void 영역에서 노출된다.
     this.mainCanvas.clear(this.ck.Color4f(0, 0, 0, 0));
 
+    const cached =
+      this.reusableSnapshotMatchesCamera(camera) ||
+      ((camera.zoom > this.snapshotCamera.zoom * 3 ||
+        !this.canBlitWithCameraTransform(camera)) &&
+        this.canUseReusableSnapshot(camera))
+        ? this.reusableSnapshot
+        : null;
+    const snapshot = cached?.image ?? this.contentSnapshot;
+    const snapshotCamera = cached?.camera ?? this.snapshotCamera;
     const cameraMatchesSnapshot =
-      camera.zoom === this.snapshotCamera.zoom &&
-      camera.panX === this.snapshotCamera.panX &&
-      camera.panY === this.snapshotCamera.panY;
+      camera.zoom === snapshotCamera.zoom &&
+      camera.panX === snapshotCamera.panX &&
+      camera.panY === snapshotCamera.panY;
 
     const isDev = process.env.NODE_ENV === "development";
     const blitStart = isDev ? performance.now() : 0;
     if (cameraMatchesSnapshot) {
-      this.blitToMainNoFlush();
+      this.blitToMainNoFlush(snapshot);
     } else {
-      this.blitWithCameraTransformNoFlush(camera);
+      this.blitWithCameraTransformNoFlush(camera, snapshot, snapshotCamera);
     }
     if (isDev) {
       recordWasmMetric("blitTime", performance.now() - blitStart);
@@ -1294,6 +1424,7 @@ export class SkiaRenderer {
     // presentation이 active면 정적 배경은 contentNode가, dragged subtree는
     // volatile picture miss가 각각 최신 값을 기록한다.
     const hasAnimationChanges = this.applyAnimationOverrides(now);
+    if (hasAnimationChanges) this.clearReusableSnapshot();
     if (
       (frameType === "idle" || frameType === "present") &&
       hasAnimationChanges
@@ -1337,7 +1468,13 @@ export class SkiaRenderer {
 
       case "content":
       case "full":
-        this.renderContent(cullingBounds, camera);
+        this.renderContent(
+          cullingBounds,
+          camera,
+          !hasAnimationChanges &&
+            (frameReason === "zoom-refresh" ||
+              frameReason === "coverage-refresh"),
+        );
         this.present(cullingBounds, camera);
         break;
     }
@@ -1494,8 +1631,10 @@ export class SkiaRenderer {
   }
 
   private disposeContentSurface(): void {
+    this.clearReusableSnapshot();
     this.contentSnapshot?.delete();
     this.contentSnapshot = null;
+    this.snapshotContentNode = null;
     this.pendingDamage = null;
     this.pendingFull = true;
     this.contentSurface?.delete();
@@ -1513,6 +1652,7 @@ export class SkiaRenderer {
    */
   contextLost(): void {
     this.surfaceOwner.contextLost();
+    this.clearReusableSnapshot();
   }
 
   /** `webglcontextrestored` — 새 context 위에 surface 를 다시 만든다. */

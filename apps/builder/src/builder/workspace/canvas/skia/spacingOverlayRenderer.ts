@@ -10,7 +10,7 @@
  * 히트와 같은 입력으로 만든 띠다.
  */
 
-import type { CanvasKit, Canvas, FontMgr } from "canvaskit-wasm";
+import type { CanvasKit, Canvas, FontMgr, Paint } from "canvaskit-wasm";
 import type { BoundingBox } from "../selection/types";
 import { acquirePooledPaint, releasePooledPaint } from "./paints";
 import {
@@ -81,31 +81,20 @@ function drawHandle(
   band: SpacingBand,
   zoom: number,
   emphasized: boolean,
+  fill: Paint,
+  stroke: Paint,
 ): void {
   const rect = resolveSpacingHandleRect(band, zoom, emphasized);
   const color = bandColor(band);
-  const fill = acquirePooledPaint(ck);
-  const stroke = acquirePooledPaint(ck);
-  try {
-    fill.setAntiAlias(true);
-    fill.setStyle(ck.PaintStyle.Fill);
-    fill.setColor(ck.Color4f(color[0], color[1], color[2], 1));
-    stroke.setAntiAlias(true);
-    stroke.setStyle(ck.PaintStyle.Stroke);
-    stroke.setStrokeWidth(1 / zoom);
-    stroke.setColor(ck.Color4f(1, 1, 1, 0.9));
-    const radius = rect.height < rect.width ? rect.height / 2 : rect.width / 2;
-    const rrect = ck.RRectXY(
-      ck.LTRBRect(rect.x, rect.y, rect.x + rect.width, rect.y + rect.height),
-      radius,
-      radius,
-    );
-    canvas.drawRRect(rrect, stroke);
-    canvas.drawRRect(rrect, fill);
-  } finally {
-    releasePooledPaint(stroke);
-    releasePooledPaint(fill);
-  }
+  fill.setColor(ck.Color4f(color[0], color[1], color[2], 1));
+  const radius = rect.height < rect.width ? rect.height / 2 : rect.width / 2;
+  const rrect = ck.RRectXY(
+    ck.LTRBRect(rect.x, rect.y, rect.x + rect.width, rect.y + rect.height),
+    radius,
+    radius,
+  );
+  canvas.drawRRect(rrect, stroke);
+  canvas.drawRRect(rrect, fill);
 }
 
 function drawBadge(
@@ -183,40 +172,62 @@ export function renderSpacingOverlay(
   const { bands, clipRect, hoveredBandId, active, zoom, fontMgr } = input;
   if (bands.length === 0) return;
   const activeIds = new Set(active?.bandIds ?? []);
-
-  canvas.save();
-  if (clipRect) {
-    canvas.clipRect(
-      ck.LTRBRect(
-        clipRect.x,
-        clipRect.y,
-        clipRect.x + clipRect.width,
-        clipRect.y + clipRect.height,
-      ),
-      ck.ClipOp.Intersect,
-      true,
-    );
-  }
-  // 조작 중이 아닐 때만 hover 띠가 뜻을 가진다 (사선 · 배지 둘 다)
+  // hover 띠는 clip을 복원한 뒤 그리는 배지도 함께 읽는다.
   const hovered =
     !active && hoveredBandId
       ? bands.find((band) => band.id === hoveredBandId)
       : undefined;
-  // 1) hover 사선 — hover 띠 하나만
-  if (hovered) drawHatch(ck, canvas, hovered.rect, bandColor(hovered), zoom);
 
-  // 2) 상시 핸들 — 활성/hover 는 두껍게. drag 중에는 숨긴다 (값 1:1 · 핸들 = 값/2 라 포인터와
-  //    어긋난다 — Figma 어법, `spacingHandlesVisible`). 값 배지는 아래에서 계속 그린다.
-  //    clip 밖 핸들은 건너뛴다 (`spacingHandleInView` — 스크롤 상자의 넘친 gap 핸들, 히트와 같은 판정).
-  if (spacingHandlesVisible(active?.mode ?? null)) {
-    for (const band of bands) {
-      if (!spacingHandleInView(band, zoom, clipRect)) continue;
-      const emphasized =
-        activeIds.has(band.id) || (!active && band.id === hoveredBandId);
-      drawHandle(ck, canvas, band, zoom, emphasized);
+  canvas.save();
+  let fill: Paint | undefined;
+  let stroke: Paint | undefined;
+  try {
+    if (clipRect) {
+      canvas.clipRect(
+        ck.LTRBRect(
+          clipRect.x,
+          clipRect.y,
+          clipRect.x + clipRect.width,
+          clipRect.y + clipRect.height,
+        ),
+        ck.ClipOp.Intersect,
+        true,
+      );
     }
+    // 조작 중이 아닐 때만 hover 띠가 뜻을 가진다 (사선 · 배지 둘 다)
+    // 1) hover 사선 — hover 띠 하나만
+    if (hovered) drawHatch(ck, canvas, hovered.rect, bandColor(hovered), zoom);
+
+    // 2) 상시 핸들 — 활성/hover 는 두껍게. drag 중에는 숨긴다 (값 1:1 · 핸들 = 값/2 라 포인터와
+    //    어긋난다 — Figma 어법, `spacingHandlesVisible`). 값 배지는 아래에서 계속 그린다.
+    //    clip 밖 핸들은 건너뛴다 (`spacingHandleInView` — 스크롤 상자의 넘친 gap 핸들, 히트와 같은 판정).
+    if (spacingHandlesVisible(active?.mode ?? null)) {
+      for (const band of bands) {
+        if (!spacingHandleInView(band, zoom, clipRect)) continue;
+        const emphasized =
+          activeIds.has(band.id) || (!active && band.id === hoveredBandId);
+        // overlay는 mainCanvas에 즉시 그리므로 이 호출 안에서만 paint를 재사용한다.
+        // padding/gap이 바뀌는 핸들은 각각의 색을 계속 지정한다.
+        if (!fill) {
+          fill = acquirePooledPaint(ck);
+          fill.setAntiAlias(true);
+          fill.setStyle(ck.PaintStyle.Fill);
+        }
+        if (!stroke) {
+          stroke = acquirePooledPaint(ck);
+          stroke.setAntiAlias(true);
+          stroke.setStyle(ck.PaintStyle.Stroke);
+          stroke.setStrokeWidth(1 / zoom);
+          stroke.setColor(ck.Color4f(1, 1, 1, 0.9));
+        }
+        drawHandle(ck, canvas, band, zoom, emphasized, fill, stroke);
+      }
+    }
+  } finally {
+    if (stroke) releasePooledPaint(stroke);
+    if (fill) releasePooledPaint(fill);
+    canvas.restore();
   }
-  canvas.restore();
 
   // 3) 값 배지 — hover 띠 또는 press/drag 중 **잡은 띠 하나** (인라인 입력 중은 DOM 이 값을 보인다).
   //    같은 속성의 다른 gap 띠 · Option 양쪽 변에는 배지를 반복하지 않는다 — Figma·Framer 모두

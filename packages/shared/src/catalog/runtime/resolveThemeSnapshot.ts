@@ -313,11 +313,18 @@ export function resolveThemeSnapshot(
 
   // ── DOM 한 벌 (seed) ──
   const cssVars: ThemeCssVar[] = [];
+  const cssVarIndices = {
+    light: new Map<string, number>(),
+    dark: new Map<string, number>(),
+  };
   // 같은 (name, isDark) 는 마지막 값 하나만 — seed 뒤 델타가 덮는다 (DOM 에 중복 선언을 보내지 않는다)
   const put = (name: string, value: string, isDark: boolean, color = false) => {
-    const i = cssVars.findIndex((v) => v.name === name && v.isDark === isDark);
-    if (i === -1) cssVars.push({ name, value, isDark, color });
-    else cssVars[i] = { name, value, isDark, color };
+    const indices = cssVarIndices[isDark ? "dark" : "light"];
+    const i = indices.get(name);
+    if (i === undefined) {
+      indices.set(name, cssVars.length);
+      cssVars.push({ name, value, isDark, color });
+    } else cssVars[i] = { name, value, isDark, color };
   };
   const touchCssVars: ResolvedThemeSnapshot["touchCssVars"] = [];
   const both = (name: string, value: string) => {

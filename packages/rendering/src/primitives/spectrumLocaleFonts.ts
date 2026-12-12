@@ -32,8 +32,25 @@ const CJK = {
   },
 } as const;
 
-export function spectrumLocaleFont(locale: string | undefined) {
+type LocaleFont = (typeof CJK)[keyof typeof CJK];
+// This lookup reads only its locale, never a document or theme. Keep negative/invalid lookups too:
+// hundreds of inherited Text records usually read the same non-CJK locale.
+const localeFonts = new Map<string, LocaleFont | undefined>();
+const LOCALE_FONT_CACHE_LIMIT = 64;
+
+export function spectrumLocaleFont(
+  locale: string | undefined,
+): LocaleFont | undefined {
   if (!locale) return undefined;
+  if (localeFonts.has(locale)) return localeFonts.get(locale);
+  const font = resolveLocaleFont(locale);
+  if (localeFonts.size === LOCALE_FONT_CACHE_LIMIT)
+    localeFonts.delete(localeFonts.keys().next().value!);
+  localeFonts.set(locale, font);
+  return font;
+}
+
+function resolveLocaleFont(locale: string): LocaleFont | undefined {
   try {
     const value = new Intl.Locale(locale);
     const tag = value.baseName;

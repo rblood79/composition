@@ -25,6 +25,15 @@ const sourceHashes = () =>
   Object.fromEntries(
     [
       "packages/shared/src/catalog/runtime/resolveThemeSnapshot.ts",
+      "packages/shared/src/catalog/runtime/compositionRoot.ts",
+      "packages/shared/src/catalog/runtime/libraryVisual.ts",
+      "packages/shared/src/catalog/runtime/themeMaps.ts",
+      "packages/shared/src/catalog/runtime/persistentLayoutTree.ts",
+      "packages/shared/src/catalog/resolution/resolver.ts",
+      "apps/builder/src/builder/catalogRuntime/workspace.ts",
+      "apps/builder/src/builder/catalogRuntime/canvasBinding.ts",
+      "apps/builder/src/builder/workspace/canvas/skia/subtreeTranslate.ts",
+      "apps/builder/src/builder/workspace/canvas/skia/SkiaRenderer.ts",
       "packages/shared/src/catalog/runtime/adaptiveContrast.ts",
       "packages/shared/src/catalog/runtime/catalogPreviewSession.ts",
     ].map((file) => [file, sha256(resolve(sourceRoot, file))]),

@@ -1338,7 +1338,7 @@ export async function seedDocument(
   );
 }
 
-async function expandLayerTreeRoot(page) {
+export async function expandLayerTreeRoot(page) {
   const treeSelector = ".layer-tree--rac-virtualized";
   const rowSelector = `${treeSelector} [role="row"]`;
   const initialRows = await page.locator(rowSelector).count();
@@ -2424,39 +2424,61 @@ export const wheelBurst = (
 // ADR-226 G2: 휠 드라이버가 돌아온 뒤 gate-off (`cameraGestureActive=false`, 마지막 입력
 // +150 ms) 를 기다리고 2 rAF 더 기록한 뒤 정지한다 — settle 커밋 (헤더 mount/unmount 델타 +
 // placeAll) 이 recorder 안에 들어온다. 앱이 `__composition_VIEWPORT_SYNC__` 를 안 내면 (구 빌드)
-// 창 분리 없이 기존대로 즉시 정지.
+// 실제 gate-off 창은 알 수 없지만 마지막 입력 적용을 위해 2 rAF는 기다린다.
 export const waitForCameraSettle = (page, timeoutMs = 3000) =>
   page.evaluate(
     (timeoutMs) =>
-      new Promise((resolve) => {
+      new Promise((resolve, reject) => {
         const sync = window.__composition_VIEWPORT_SYNC__;
         const rec = window.__perfRecorder;
-        if (!sync || !rec?.mark) return resolve({ supported: false });
+        const sessionActive =
+          window.__COMPOSITION_CATALOG__?.canvas?.viewportInteractionActive;
         let done = false;
-        const finish = (reason) => {
+        let observedActive = false;
+        let timer;
+        let unsubscribe = () => {};
+        const finish = (reason, supported = true) => {
           if (done) return;
           done = true;
-          rec.mark("gateOff");
+          if (timer !== undefined) clearTimeout(timer);
+          unsubscribe();
+          if (supported) rec?.mark?.("gateOff");
           requestAnimationFrame(() =>
             requestAnimationFrame(() => {
-              rec.mark("settleEnd");
-              resolve({ supported: true, reason });
+              rec?.mark?.("settleEnd");
+              resolve({ supported, reason, observedActive });
             }),
           );
         };
+        const timeout = () => {
+          if (done) return;
+          done = true;
+          unsubscribe();
+          reject(new Error("viewport session did not settle before timeout"));
+        };
+        if (typeof sessionActive === "function") {
+          const poll = () => {
+            if (done) return;
+            if (!sessionActive()) return finish("session-off");
+            observedActive = true;
+            requestAnimationFrame(poll);
+          };
+          timer = setTimeout(timeout, timeoutMs);
+          poll();
+          return;
+        }
+        // 구 버전은 실제 gate 종료를 관측할 수 없다. 그래도 마지막 queued wheel 적용은 빠뜨리지 않는다.
+        if (!sync) return finish("unsupported-two-rafs", false);
         if (!sync.getState().cameraGestureActive) return finish("already-off");
-        const unsub = sync.subscribe(
+        observedActive = true;
+        unsubscribe = sync.subscribe(
           (state) => state.cameraGestureActive,
           (active) => {
             if (active) return;
-            unsub();
             finish("gate-off");
           },
         );
-        setTimeout(() => {
-          unsub();
-          finish("timeout");
-        }, timeoutMs);
+        timer = setTimeout(timeout, timeoutMs);
       }),
     timeoutMs,
   );
@@ -3514,7 +3536,7 @@ async function cleanupPointerClass(page, cls, pointer) {
   return result;
 }
 
-async function runFrameLane(page, cdp, seed, options) {
+export async function runFrameLane(page, cdp, seed, options) {
   await page.addScriptTag({ content: RECORDER_SCRIPT });
   // ADR-266 Phase 4: idle 미리 기록은 idle 시각에 따라 창 안팎으로 갈린다 — 결정적 카운트에서는 idle 예약을
   // 멈추고 부류마다 창 밖에서 끝까지 기록한다 (문서를 연 뒤 쉬는 시간이 지난 상태). dev 전용 훅.
@@ -3798,12 +3820,13 @@ export function buildCounts(rec, beforeMetrics, afterMetrics, coverage) {
   };
 }
 
-/** CDP Profiler.takePreciseCoverage (callCount, detailed:false) → 함수 호출 수 합계 + 앱 상위 함수. */
+/** CDP precise coverage → 전체 함수 카운트와 표시용 상위 목록. 순위 밖은 미실행 0과 다르다. */
 export function summarizeCoverage(payload) {
   let total = 0;
   let app = 0;
   let deps = 0;
   const perFn = [];
+  const fullAppCounts = [];
   const depFn = [];
   const allFn = [];
   for (const script of payload.result ?? []) {
@@ -3816,7 +3839,16 @@ export function summarizeCoverage(payload) {
     const isDep = short.startsWith("nm/");
     for (const fn of script.functions ?? []) {
       // detailed:false — 함수당 range 1개 (전체 함수), count = 호출 수
-      const n = fn.ranges?.[0]?.count ?? 0;
+      const observedCount = fn.ranges?.[0]?.count;
+      const n = observedCount ?? 0;
+      if (isApp && typeof observedCount === "number")
+        fullAppCounts.push({
+          fn: fn.functionName || "(anonymous)",
+          file: short,
+          n,
+          at: fn.ranges?.[0]?.startOffset ?? null,
+          url: url.replace(/[?].*$/, ""),
+        });
       if (!n) continue;
       total += n;
       allFn.push({
@@ -3854,6 +3886,8 @@ export function summarizeCoverage(payload) {
     total,
     app,
     deps,
+    // 전체 관측 함수에는 실제 0도 포함한다. ratchet은 표시 순위에 따라 함수를 놓치지 않는다.
+    fullAppCounts,
     topApp: perFn.slice(0, Number(process.env.PERF_TOP_FN ?? 20)),
     topDeps: depFn.slice(0, 15),
     // `topAll`: diagnosis only — a production bundle has no `src/` urls, so its functions are named

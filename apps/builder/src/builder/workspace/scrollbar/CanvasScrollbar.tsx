@@ -102,7 +102,9 @@ export function CanvasScrollbar({ direction, content }: CanvasScrollbarProps) {
     // ========================================
 
     const showScrollbar = () => {
-      track.classList.add("canvas-scrollbar--visible");
+      // 같은 토큰의 add도 class mutation을 만든다. fade 시간은 매 갱신마다 연장한다.
+      if (!track.classList.contains("canvas-scrollbar--visible"))
+        track.classList.add("canvas-scrollbar--visible");
       if (fadeTimerRef.current) clearTimeout(fadeTimerRef.current);
       fadeTimerRef.current = setTimeout(() => {
         if (!isDraggingRef.current) {
@@ -178,7 +180,8 @@ export function CanvasScrollbar({ direction, content }: CanvasScrollbarProps) {
       thumb.setPointerCapture(e.pointerId);
       isDraggingRef.current = true;
       thumb.classList.add("canvas-scrollbar__thumb--dragging");
-      track.classList.add("canvas-scrollbar--visible");
+      if (!track.classList.contains("canvas-scrollbar--visible"))
+        track.classList.add("canvas-scrollbar--visible");
 
       const startPos = isHorizontal ? e.clientX : e.clientY;
       const vc = getViewportController();

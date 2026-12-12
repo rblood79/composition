@@ -262,6 +262,11 @@ interface SnapContext {
   lines: SnapGuideLines;
 }
 
+interface FlowEntry {
+  readonly id: string;
+  readonly box: BoundingBox;
+}
+
 /** Where a flow drag drops: the container record, its node and the index among the rest. */
 export interface CatalogDropTarget {
   readonly container: string;
@@ -2301,13 +2306,15 @@ export class CatalogCanvasGestures {
       }
       // Past a refused container the nodes go to the end of the accepting ancestor (the old
       // Canvas's nearest droppable ancestor).
+      // The synchronous command probe below does not commit: all three consumers see this same flow.
+      const entries = this.flowEntries(record, excluded);
       const grid = refused
         ? undefined
         : this.gridTarget(record, excluded, x, y, gesture);
       const slot = refused
-        ? this.flowEntries(record, excluded).length
-        : (grid?.slot ?? this.flowSlot(record, excluded, x, y));
-      const index = this.documentIndex(record, excluded, slot);
+        ? entries.length
+        : (grid?.slot ?? this.flowSlot(record, excluded, x, y, entries));
+      const index = this.documentIndex(record, excluded, slot, entries);
       try {
         // The command's own checks (nesting, not into itself) decide whether the drop is allowed.
         moveNodes({
@@ -2335,7 +2342,14 @@ export class CatalogCanvasGestures {
         index,
         slot,
         axis: this.flowKind(record),
-        line: this.insertionLine(record, excluded, slot, gesture.startBox, y),
+        line: this.insertionLine(
+          record,
+          excluded,
+          slot,
+          gesture.startBox,
+          y,
+          entries,
+        ),
         ...(grid?.cells ? { cells: grid.cells } : {}),
         ...(grid?.cell ? { cell: grid.cell, gridCell: grid.gridCell } : {}),
         ...(grid?.displace ? { displace: true as const } : {}),
@@ -2364,7 +2378,7 @@ export class CatalogCanvasGestures {
   private flowEntries(
     container: CatalogConsumerNode,
     dragged: ReadonlySet<string>,
-  ): { id: string; box: BoundingBox }[] {
+  ): FlowEntry[] {
     const records = this.host.records;
     return container.children.flatMap((id) => {
       const child = records.get(id);
@@ -2381,8 +2395,8 @@ export class CatalogCanvasGestures {
     dragged: ReadonlySet<string>,
     x: number,
     y: number,
+    entries: readonly FlowEntry[] = this.flowEntries(container, dragged),
   ): number {
-    const entries = this.flowEntries(container, dragged);
     const kind = this.flowKind(container);
     if (kind !== "grid") {
       let slot = 0;
@@ -2421,9 +2435,9 @@ export class CatalogCanvasGestures {
     container: CatalogConsumerNode,
     dragged: ReadonlySet<string>,
     slot: number,
+    entries: readonly FlowEntry[] = this.flowEntries(container, dragged),
   ): number {
     const rest = container.children.filter((id) => !dragged.has(id));
-    const entries = this.flowEntries(container, dragged);
     if (slot < entries.length) return rest.indexOf(entries[slot]!.id);
     const last = entries.at(-1);
     return last ? rest.indexOf(last.id) + 1 : rest.length;
@@ -2439,9 +2453,10 @@ export class CatalogCanvasGestures {
     slot: number,
     draggedBox: BoundingBox,
     pointerY: number,
+    entries: readonly FlowEntry[] = this.flowEntries(container, dragged),
   ): BoundingBox {
     const kind = this.flowKind(container);
-    const boxes = this.flowEntries(container, dragged).map(({ box }) => box);
+    const boxes = entries.map(({ box }) => box);
     const frame = this.host.bounds(container.id)!;
     const content = this.contentBox(container, frame);
     const vertical = kind !== "column";

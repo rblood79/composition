@@ -1,12 +1,14 @@
-import { memo, useMemo, useReducer, useEffect } from "react";
+import { memo } from "react";
 import { useI18n } from "@/i18n";
 import { ACTION_ICONS } from "../../../config/actionIcons";
-import { catalogItemInsertChoices } from "../../../catalogRuntime/itemInsert";
-import { useCatalogWorkspace } from "../../../catalogRuntime/react";
 import { CatalogPropertyGroup } from "./CatalogPropertyGroup";
 import { PropertyRowMenu } from "../../../components/property/PropertyRowMenu";
 import { useCatalogCommandRunner } from "../../../catalogRuntime/commandRunner";
 import { Button } from "react-aria-components/Button";
+import {
+  CatalogItemInsertSnapshotProvider,
+  useCatalogItemInsertSnapshot,
+} from "./catalogItemInsertSnapshot";
 
 const AddIcon = ACTION_ICONS.add;
 
@@ -41,37 +43,30 @@ export const CatalogItemInsertSection = memo(function CatalogItemInsertSection({
   /** 구획 머리줄의 + 메뉴 (사용자 결정 2026-12-12 — 종류가 둘 이상일 때) · 아니면 본문의 한 종류 행. */
   inHeader?: boolean;
 }) {
+  const snapshot = useCatalogItemInsertSnapshot(identity);
+  const content = (
+    <CatalogItemInsertContent identity={identity} inHeader={inHeader} />
+  );
+  // Standalone callers keep the same read boundary; the Properties tab supplies it once.
+  return snapshot ? (
+    content
+  ) : (
+    <CatalogItemInsertSnapshotProvider identity={identity}>
+      {content}
+    </CatalogItemInsertSnapshotProvider>
+  );
+});
+
+function CatalogItemInsertContent({
+  identity,
+  inHeader,
+}: {
+  identity: string;
+  inHeader: boolean;
+}) {
   const { t } = useI18n();
-  const workspace = useCatalogWorkspace();
   const run = useCatalogCommandRunner();
-  const position = useMemo(
-    () => workspace.positionOfRecord(identity),
-    [identity, workspace],
-  );
-  // The choices follow the host's rows (a Table's row alignment, a sibling's shape).
-  const [revision, refresh] = useReducer((value: number) => value + 1, 0);
-  useEffect(
-    () =>
-      position
-        ? workspace.readModel.subscribeRows({ position }, refresh)
-        : undefined,
-    [position, workspace],
-  );
-  const choices = useMemo(
-    () =>
-      position
-        ? catalogItemInsertChoices(
-            {
-              graph: workspace.runtime.graph,
-              readModel: workspace.readModel,
-              newId: workspace.newId,
-            },
-            position,
-          )
-        : [],
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `revision` re-reads the rows
-    [position, revision, workspace],
-  );
+  const { choices } = useCatalogItemInsertSnapshot(identity)!;
   if (!choices.length) return null;
   if (choices.length > 1) {
     if (!inHeader) return null;
@@ -125,4 +120,4 @@ export const CatalogItemInsertSection = memo(function CatalogItemInsertSection({
       </div>
     </CatalogPropertyGroup>
   );
-});
+}

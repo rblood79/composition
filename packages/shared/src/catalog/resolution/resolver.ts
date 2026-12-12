@@ -1861,8 +1861,18 @@ export function resolveCatalogNode(
   const source = graph.getEntry(id);
   if (source?.kind !== "node")
     throw new CatalogValidationError("NODE_REQUIRED", id);
-  const lookupDefinition = (definitionId: DefinitionId) => {
+  // 한 번의 동기 해석 동안 정의는 같다. 다음 해석은 새 맵으로 현재 graph를 읽는다.
+  type Definition = NonNullable<ReturnType<CatalogGraph["getDefinition"]>>;
+  const definitions = new Map<DefinitionId, Definition | null>();
+  const readDefinition = (definitionId: DefinitionId) => {
+    const cached = definitions.get(definitionId);
+    if (cached !== undefined) return cached ?? undefined;
     const definition = graph.getDefinition(definitionId);
+    definitions.set(definitionId, definition ?? null);
+    return definition;
+  };
+  const lookupDefinition = (definitionId: DefinitionId) => {
+    const definition = readDefinition(definitionId);
     if (!definition)
       throw new CatalogValidationError("DANGLING_DEFINITION", definitionId);
     return definition;
@@ -1874,18 +1884,26 @@ export function resolveCatalogNode(
    * the Form's element, which its sheet's selectors reach). 2026-10-10: a side Form's label column
    * (Form → field → Label, `via`).
    */
+  const ruleDefinitions = new Map<DefinitionId, Definition>();
   const ruleDefinitionOf = (definitionId: DefinitionId) => {
+    const cached = ruleDefinitions.get(definitionId);
+    if (cached) return cached;
     const definition = lookupDefinition(definitionId);
-    if (definition.mode !== "composite" || !definition.templateRootId)
+    if (definition.mode !== "composite" || !definition.templateRootId) {
+      ruleDefinitions.set(definitionId, definition);
       return definition;
+    }
     // (An unlocked origin's root is its copy — ADR-282.)
     const rootId = definition.templateRootId;
     const template = rootId.startsWith("lib:")
       ? library.templates.get(rootId as `lib:template:${string}`)
       : graph.getEntry(rootId);
-    return template && "definitionId" in template
-      ? lookupDefinition(template.definitionId)
-      : definition;
+    const result =
+      template && "definitionId" in template
+        ? lookupDefinition(template.definitionId)
+        : definition;
+    ruleDefinitions.set(definitionId, result);
+    return result;
   };
   /**
    * A resolved node is a TreeItem (a bound Tree's row — `nestTreeRows`) — or a Cascader's item,
@@ -2378,13 +2396,18 @@ export function resolveCatalogNode(
   };
   const isSection = (node: NodeEntry): boolean =>
     CATALOG_SECTION_TYPES.has(ruleDefinitionOf(node.definitionId).name);
+  const templateTypeNames = new Map<TemplateId, string>();
   const templateTypeName = (templateId: TemplateId): string => {
+    const cached = templateTypeNames.get(templateId);
+    if (cached !== undefined) return cached;
     const template = templateId.startsWith("lib:")
       ? library.templates.get(templateId as `lib:template:${string}`)
       : graph.getEntry(templateId);
-    if (!template || ("kind" in template && template.kind !== "node"))
+    if (!template || ("kind" in template && template.kind !== "node")) {
+      templateTypeNames.set(templateId, "");
       return "";
-    let definition = graph.getDefinition(template.definitionId);
+    }
+    let definition = readDefinition(template.definitionId);
     for (
       let depth = 0;
       definition?.mode === "composite" && depth < 16;
@@ -2397,9 +2420,11 @@ export function resolveCatalogNode(
           ? graph.getEntry(rootId)
           : undefined;
       if (!root || ("kind" in root && root.kind !== "node")) break;
-      definition = graph.getDefinition(root.definitionId);
+      definition = readDefinition(root.definitionId);
     }
-    return definition?.name ?? "";
+    const result = definition?.name ?? "";
+    templateTypeNames.set(templateId, result);
+    return result;
   };
   /** ADR-256 Phase 9 — a calendar's shown months (the nearest Calendar · RangeCalendar context's). */
   const calendarMonthCount = (context: ParentContext | undefined): number => {
@@ -2474,6 +2499,26 @@ export function resolveCatalogNode(
             },
       );
   };
+  type TokenKey = Parameters<CatalogGraph["getToken"]>[0];
+  type Token = NonNullable<ReturnType<CatalogGraph["getToken"]>>;
+  const tokens = new Map<TokenKey, Token | null>();
+  const tokenValues = new Map<TokenKey, ReturnType<typeof catalogTokenValue>>();
+  const readToken = (key: TokenKey) => {
+    const cached = tokens.get(key);
+    if (cached !== undefined) return cached ?? undefined;
+    const token = graph.getToken(key);
+    tokens.set(key, token ?? null);
+    return token;
+  };
+  const readTokenValue = (key: TokenKey) => {
+    const cached = tokenValues.get(key);
+    if (cached !== undefined) return cached;
+    const token = readToken(key);
+    if (!token) throw new CatalogValidationError("DANGLING_TOKEN", key);
+    const value = catalogTokenValue(token, tokenMode);
+    tokenValues.set(key, value);
+    return value;
+  };
   /** The theme token ref of a library token value (`{typography.text-sm}`), else undefined. */
   const tokenRefOf = (
     value: AuthoredValue | number | null,
@@ -2482,7 +2527,7 @@ export function resolveCatalogNode(
     typeof value === "object" &&
     "kind" in value &&
     value.kind === "token"
-      ? graph.getToken(value.tokenId)?.ref
+      ? readToken(value.tokenId)?.ref
       : undefined;
   const noteTokenRef = (
     target: object,
@@ -2505,10 +2550,7 @@ export function resolveCatalogNode(
       for (const [key, mark] of Object.entries(run.marks)) {
         if (typeof mark !== "object" || mark === null) continue;
         marks ??= { ...run.marks };
-        const token = graph.getToken(mark.tokenId);
-        if (!token)
-          throw new CatalogValidationError("DANGLING_TOKEN", mark.tokenId);
-        marks[key] = catalogTokenValue(token, tokenMode);
+        marks[key] = readTokenValue(mark.tokenId);
       }
       if (!marks) return run;
       for (const [key, mark] of Object.entries(run.marks))
@@ -2530,10 +2572,7 @@ export function resolveCatalogNode(
     // ADR-299 — a run's marks resolve like a visual's values (a token → its value in the color mode,
     // its ref noted on the marks object for the DOM's variable — ADR-298 D5).
     if (value.kind === "text") return resolvedRichText(value);
-    const token = graph.getToken(value.tokenId);
-    if (!token)
-      throw new CatalogValidationError("DANGLING_TOKEN", value.tokenId);
-    return catalogTokenValue(token, tokenMode);
+    return readTokenValue(value.tokenId);
   };
   /**
    * Authored layout writes onto a resolved layout. An authored write replaces a part rule's length — its
@@ -2580,13 +2619,10 @@ export function resolveCatalogNode(
       const use = value as { kind?: string; tokenId?: string };
       if (use?.kind !== "token" || !use.tokenId)
         throw new CatalogValidationError("FILL_COLOR", String(use?.tokenId));
-      const token = graph.getToken(use.tokenId as never);
-      if (!token)
-        throw new CatalogValidationError("DANGLING_TOKEN", use.tokenId);
-      const hex = catalogFillColorOf(catalogTokenValue(token, tokenMode));
+      const hex = catalogFillColorOf(readTokenValue(use.tokenId as TokenKey));
       if (!hex)
         throw new CatalogValidationError("TOKEN_TYPE_MISMATCH", use.tokenId);
-      return { color: hex, ref: token.ref };
+      return { color: hex, ref: readToken(use.tokenId as TokenKey)?.ref };
     };
     let changed = false;
     const out = fills.map((layer) => {
@@ -2743,20 +2779,60 @@ export function resolveCatalogNode(
     )
       yield ruleDefinitionOf(cursor.definitionId).name;
   }
-  const base = (definitionId: DefinitionId) => {
-    const definition = lookupDefinition(definitionId);
-    const props: Props = {};
-    const visual: Values = {};
-    const layout: Record<string, string> = {
-      ...("layout" in definition ? definition.layout : undefined),
-    };
-    // (A library origin's defaults in the site's language — `catalogDefinitionDefaults`.)
-    applyValues(
-      props,
-      catalogDefinitionDefaults(library, definition, siteLanguage),
-    );
-    applyValues(visual, definition.visual);
-    return { definition, props, visual, layout };
+  type DefinitionBase = {
+    definition: Definition;
+    props: Props;
+    visual: Values;
+    layout: Record<string, string>;
+  };
+  type CachedDefinitionBase = DefinitionBase & {
+    propsRefs: readonly string[];
+    visualRefs: readonly string[];
+    layoutRefs: readonly string[];
+  };
+  const refKeys = (value: object) => [
+    ...new Set([
+      ...Object.keys(RESOLVED_TOKEN_REFS.get(value) ?? {}),
+      ...Object.keys(AUTHORED_TOKEN_REFS.get(value) ?? {}),
+    ]),
+  ];
+  const definitionBases = new Map<DefinitionId, CachedDefinitionBase>();
+  const base = (definitionId: DefinitionId): DefinitionBase => {
+    let cached = definitionBases.get(definitionId);
+    if (!cached) {
+      const definition = lookupDefinition(definitionId);
+      const props: Props = {};
+      const visual: Values = {};
+      const layout: Record<string, string> = {
+        ...("layout" in definition ? definition.layout : undefined),
+      };
+      applyValues(
+        props,
+        catalogDefinitionDefaults(library, definition, siteLanguage),
+      );
+      applyValues(visual, definition.visual);
+      cached = {
+        definition,
+        props,
+        visual,
+        layout,
+        propsRefs: refKeys(props),
+        visualRefs: refKeys(visual),
+        layoutRefs: refKeys(layout),
+      };
+      definitionBases.set(definitionId, cached);
+    }
+    // 기본값은 한 번 풀되 이후 instance/조건부 규칙은 독립 객체에 적용한다.
+    const props = { ...cached.props };
+    const visual = { ...cached.visual };
+    const layout = { ...cached.layout };
+    if (cached.propsRefs.length)
+      copyResolvedTokenRefs(props, cached.props, cached.propsRefs);
+    if (cached.visualRefs.length)
+      copyResolvedTokenRefs(visual, cached.visual, cached.visualRefs);
+    if (cached.layoutRefs.length)
+      copyResolvedTokenRefs(layout, cached.layout, cached.layoutRefs);
+    return { definition: cached.definition, props, visual, layout };
   };
   const matches = (
     condition: Readonly<Record<string, Scalar>> | undefined,
@@ -2767,13 +2843,13 @@ export function resolveCatalogNode(
   /** Conditional rules of the node's own definition, then part rules of its parent definition. */
   const applyTypedRules = (
     definitionId: DefinitionId,
+    definition: Definition,
     props: Props,
     visual: Values,
     layout: Record<string, string>,
     parent: ParentContext | undefined,
     nodeState: StateName | undefined = state,
   ): void => {
-    const definition = lookupDefinition(definitionId);
     if ("conditionalRules" in definition)
       for (const rule of definition.conditionalRules ?? [])
         if (
@@ -3121,10 +3197,10 @@ export function resolveCatalogNode(
    * controls the root's slots. The root's type, else undefined.
    */
   const scheduleToolbarRoot = (
-    definitionId: DefinitionId,
+    definition: Definition,
     parent: ParentContext | undefined,
   ): ScheduleRootType | undefined => {
-    if (lookupDefinition(definitionId).name !== "Toolbar") return undefined;
+    if (definition.name !== "Toolbar") return undefined;
     // (A placed root is an origin instance: its parts sit in its collapsed context.)
     for (let at = parent; at; at = at.collapsed ? at.parent : undefined) {
       const root = scheduleRootTypeOf(lookupDefinition(at.definitionId).name);
@@ -3163,11 +3239,10 @@ export function resolveCatalogNode(
    * value, like the old `override: true` propagation; a size the child does not offer stays out.
    */
   const applyOwnerSize = (
-    definitionId: DefinitionId,
+    definition: Definition,
     props: Props,
     parent: ParentContext | undefined,
   ): void => {
-    const definition = lookupDefinition(definitionId);
     // (ADR-334 — a Gantt's toolbar takes the Size written on the Gantt root, over its own; an
     //  EventCalendar's header the Size written on its root.)
     if (definition.name === "Toolbar") {
@@ -3244,11 +3319,10 @@ export function resolveCatalogNode(
    * the parts carry no editable density (`editorHidden`), so nothing authored competes.
    */
   const applyOwnerDensity = (
-    definitionId: DefinitionId,
+    definition: Definition,
     props: Props,
     parent: ParentContext | undefined,
   ): void => {
-    const definition = lookupDefinition(definitionId);
     // (ADR-334 — a Gantt's Toolbar · Table take the Density written on the Gantt root.)
     if (definition.name === "Toolbar" || definition.name === "Table") {
       const ganttDensity = scheduleWrittenProp(parent, "density");
@@ -3276,11 +3350,10 @@ export function resolveCatalogNode(
    * editor for it.
    */
   const applyOwnerOverflowMode = (
-    definitionId: DefinitionId,
+    definition: Definition,
     props: Props,
     parent: ParentContext | undefined,
   ): void => {
-    const definition = lookupDefinition(definitionId);
     const owners = CATALOG_OVERFLOW_MODE_OWNERS[definition.name];
     if (!owners || definition.accepts.overflowMode !== "string") return;
     let owner = structuralParent(parent);
@@ -3296,12 +3369,12 @@ export function resolveCatalogNode(
    * and the DOM read this one value. The selection column (`Checkbox[slot=selection]`) has none.
    */
   const applyColumnMenu = (
-    definitionId: DefinitionId,
+    definition: Definition,
     props: Props,
     parent: ParentContext | undefined,
     children: readonly string[],
   ): void => {
-    if (lookupDefinition(definitionId).name !== "Column") return;
+    if (definition.name !== "Column") return;
     let table = structuralParent(parent);
     while (table && lookupDefinition(table.definitionId).name !== "Table")
       table = structuralParent(table.parent);
@@ -3339,11 +3412,10 @@ export function resolveCatalogNode(
    * editor for it). The owner wins: absent there, the item's copy is cleared.
    */
   const applyOwnerHideLinkOut = (
-    definitionId: DefinitionId,
+    definition: Definition,
     props: Props,
     parent: ParentContext | undefined,
   ): void => {
-    const definition = lookupDefinition(definitionId);
     const ownerType = CATALOG_LINK_OUT_OWNERS[definition.name];
     if (!ownerType || definition.accepts.hideLinkOutIcon !== "boolean") return;
     let owner = structuralParent(parent);
@@ -3358,11 +3430,11 @@ export function resolveCatalogNode(
    * S2 draws no other icon there.
    */
   const applyContextualHelpGlyph = (
-    definitionId: DefinitionId,
+    definition: Definition,
     props: Props,
     parent: ParentContext | undefined,
   ): void => {
-    if (lookupDefinition(definitionId).name !== "Icon") return;
+    if (definition.name !== "Icon") return;
     const button = structuralParent(parent);
     if (
       !button ||
@@ -3381,12 +3453,11 @@ export function resolveCatalogNode(
    */
   /** S2 context props (`CATALOG_OWNER_CONTEXT_PROPS`): the nearest owner's value, unless authored. */
   const applyOwnerContext = (
-    definitionId: DefinitionId,
+    definition: Definition,
     props: Props,
     parent: ParentContext | undefined,
     authored: ReadonlySet<string>,
   ): void => {
-    const definition = lookupDefinition(definitionId);
     const context = CATALOG_OWNER_CONTEXT_PROPS[definition.name];
     if (!context) return;
     let owner = structuralParent(parent);
@@ -3407,12 +3478,11 @@ export function resolveCatalogNode(
     }
   };
   const applyFormContext = (
-    definitionId: DefinitionId,
+    definition: Definition,
     props: Props,
     parent: ParentContext | undefined,
     authored: ReadonlySet<string>,
   ): void => {
-    const definition = lookupDefinition(definitionId);
     if (!CATALOG_FORM_FIELDS.has(definition.name)) return;
     let form = structuralParent(parent);
     while (form && lookupDefinition(form.definitionId).name !== "Form")
@@ -3431,11 +3501,10 @@ export function resolveCatalogNode(
    * 안 켰으면 toggle 의 것도 꺼진다.
    */
   const applyOwnerEmphasis = (
-    definitionId: DefinitionId,
+    definition: Definition,
     props: Props,
     parent: ParentContext | undefined,
   ): void => {
-    const definition = lookupDefinition(definitionId);
     const groupType = CATALOG_EMPHASIS_FROM_GROUP[definition.name];
     if (!groupType) return;
     let group = structuralParent(parent);
@@ -3447,11 +3516,11 @@ export function resolveCatalogNode(
   };
   /** 그룹의 상태 상속: S2 ToggleButton은 명시적인 false도 자식 값보다 우선한다. */
   const applyGroupTurnsOn = (
-    definitionId: DefinitionId,
+    definition: Definition,
     props: Props,
     parent: ParentContext | undefined,
   ): void => {
-    const entry = CATALOG_GROUP_TURNS_ON[lookupDefinition(definitionId).name];
+    const entry = CATALOG_GROUP_TURNS_ON[definition.name];
     if (!entry) return;
     let group = structuralParent(parent);
     while (group && lookupDefinition(group.definitionId).name !== entry.group)
@@ -3469,12 +3538,11 @@ export function resolveCatalogNode(
    * 안의 Card 중 자기 값을 안 적은 것이 입는다 (S2 `ctx = {size, variant}` — 작성 값이 이긴다).
    */
   const applyOwnerVariant = (
-    definitionId: DefinitionId,
+    definition: Definition,
     props: Props,
     parent: ParentContext | undefined,
     authored: ReadonlySet<string>,
   ): void => {
-    const definition = lookupDefinition(definitionId);
     const ownerType = CATALOG_VARIANT_FROM_OWNER[definition.name];
     if (!ownerType || authored.has("variant")) return;
     let owner = structuralParent(parent);
@@ -3489,11 +3557,7 @@ export function resolveCatalogNode(
    * 파생하므로 Canvas rule paint 와 DOM 이 종전 record 그대로 읽는다. 작성자 variant 는 이제
    * 패널에 없다 — 남은 값은 옛 문서의 것으로, 로드 전환이 지웠거나 기본값이다.
    */
-  const applyBooleanVariant = (
-    definitionId: DefinitionId,
-    props: Props,
-  ): void => {
-    const definition = lookupDefinition(definitionId);
+  const applyBooleanVariant = (definition: Definition, props: Props): void => {
     const mapping = CATALOG_BOOLEAN_VARIANTS[definition.name];
     if (!mapping) return;
     if (
@@ -3503,11 +3567,10 @@ export function resolveCatalogNode(
       props.variant = mapping.variant;
   };
   const applyPropVisualRules = (
-    definitionId: DefinitionId,
+    definition: Definition,
     props: Props,
     visual: Values,
   ): void => {
-    const definition = lookupDefinition(definitionId);
     if (!("propVisualRules" in definition) || !definition.propVisualRules)
       return;
     for (const [prop, choices] of Object.entries(definition.propVisualRules)) {
@@ -4189,7 +4252,7 @@ export function resolveCatalogNode(
         ]),
       ];
     applyFormContext(
-      node.definitionId,
+      definition,
       props,
       parent,
       new Set([
@@ -4198,7 +4261,7 @@ export function resolveCatalogNode(
       ]),
     );
     applyOwnerContext(
-      node.definitionId,
+      definition,
       props,
       parent,
       new Set([
@@ -4206,19 +4269,19 @@ export function resolveCatalogNode(
         ...Object.keys(node.props),
       ]),
     );
-    applyOwnerSize(node.definitionId, props, parent);
-    const ownedToolbar = scheduleToolbarRoot(node.definitionId, parent);
+    applyOwnerSize(definition, props, parent);
+    const ownedToolbar = scheduleToolbarRoot(definition, parent);
     if (ownedToolbar)
       Object.assign(props, scheduleNavigationProps(ownedToolbar, siteLanguage));
-    applyOwnerDensity(node.definitionId, props, parent);
-    applyOwnerOverflowMode(node.definitionId, props, parent);
-    applyColumnMenu(node.definitionId, props, parent, node.children);
-    applyOwnerHideLinkOut(node.definitionId, props, parent);
-    applyContextualHelpGlyph(node.definitionId, props, parent);
-    applyOwnerEmphasis(node.definitionId, props, parent);
-    applyGroupTurnsOn(node.definitionId, props, parent);
+    applyOwnerDensity(definition, props, parent);
+    applyOwnerOverflowMode(definition, props, parent);
+    applyColumnMenu(definition, props, parent, node.children);
+    applyOwnerHideLinkOut(definition, props, parent);
+    applyContextualHelpGlyph(definition, props, parent);
+    applyOwnerEmphasis(definition, props, parent);
+    applyGroupTurnsOn(definition, props, parent);
     applyOwnerVariant(
-      node.definitionId,
+      definition,
       props,
       parent,
       new Set([
@@ -4226,9 +4289,16 @@ export function resolveCatalogNode(
         ...Object.keys(node.props),
       ]),
     );
-    applyBooleanVariant(node.definitionId, props);
-    applyPropVisualRules(node.definitionId, props, visual);
-    applyTypedRules(node.definitionId, props, visual, layout, parent);
+    applyBooleanVariant(definition, props);
+    applyPropVisualRules(definition, props, visual);
+    applyTypedRules(
+      node.definitionId,
+      definition,
+      props,
+      visual,
+      layout,
+      parent,
+    );
     applyWrites(visual, node.visual);
     const ruleDisplay = layout.display;
     applyLayoutWrites(layout, node.layout);
@@ -5157,7 +5227,7 @@ export function resolveCatalogNode(
           : templateProps,
       );
     } else applyValues(props, catalogTemplateProps(template, siteLanguage));
-    const templateToolbar = scheduleToolbarRoot(template.definitionId, parent);
+    const templateToolbar = scheduleToolbarRoot(definition, parent);
     if (templateToolbar)
       Object.assign(
         props,
@@ -5313,7 +5383,7 @@ export function resolveCatalogNode(
     const nodeState = catalogNodeState(displayState, state);
     // (A display state's values stay over the Form context — as the authored ones.)
     applyFormContext(
-      template.definitionId,
+      definition,
       props,
       parent,
       new Set([
@@ -5323,14 +5393,14 @@ export function resolveCatalogNode(
         ),
       ]),
     );
-    applyOwnerContext(template.definitionId, props, parent, instanceAuthored);
-    applyOwnerSize(template.definitionId, props, parent);
+    applyOwnerContext(definition, props, parent, instanceAuthored);
+    applyOwnerSize(definition, props, parent);
     // (A palette Table's Columns · Cells are its origin's template nodes — ADR-257 Phase 3: the
     // Table's `density` · `overflowMode` reach them here too.)
-    applyOwnerDensity(template.definitionId, props, parent);
-    applyOwnerOverflowMode(template.definitionId, props, parent);
+    applyOwnerDensity(definition, props, parent);
+    applyOwnerOverflowMode(definition, props, parent);
     applyColumnMenu(
-      template.definitionId,
+      definition,
       props,
       parent,
       // (At an instance's template root its own children follow the template's — a palette
@@ -5340,15 +5410,16 @@ export function resolveCatalogNode(
         ...(root ? owner.children : []),
       ],
     );
-    applyOwnerHideLinkOut(template.definitionId, props, parent);
-    applyContextualHelpGlyph(template.definitionId, props, parent);
-    applyOwnerEmphasis(template.definitionId, props, parent);
-    applyGroupTurnsOn(template.definitionId, props, parent);
-    applyOwnerVariant(template.definitionId, props, parent, instanceAuthored);
-    applyBooleanVariant(template.definitionId, props);
-    applyPropVisualRules(template.definitionId, props, visual);
+    applyOwnerHideLinkOut(definition, props, parent);
+    applyContextualHelpGlyph(definition, props, parent);
+    applyOwnerEmphasis(definition, props, parent);
+    applyGroupTurnsOn(definition, props, parent);
+    applyOwnerVariant(definition, props, parent, instanceAuthored);
+    applyBooleanVariant(definition, props);
+    applyPropVisualRules(definition, props, visual);
     applyTypedRules(
       template.definitionId,
+      definition,
       props,
       visual,
       layout,

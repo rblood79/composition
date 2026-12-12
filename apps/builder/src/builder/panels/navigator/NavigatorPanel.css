@@ -53,7 +53,11 @@
    그대로 두면 선택 행을 누르는 동안 회색 바탕 위 흰 글자가 됐다 (2026-10-24 사용자 보고). */
   .elementItem.active,
   .elementItem.active:active,
-  .react-aria-TreeItem[data-pressed] .elementItem.active {
+  .react-aria-TreeItem[data-pressed] .elementItem.active,
+  .layer-tree--rac-virtualized
+    .react-aria-TreeItem[data-selected]
+    > [role="gridcell"]
+    > .elementItem {
     background-color: var(--accent);
     z-index: 1;
   }
@@ -256,7 +260,12 @@
   .elementItem:hover .elementItemActions,
   .elementItem.active .elementItemActions,
   .elementItem.focused .elementItemActions,
-  .elementItem:focus-within .elementItemActions {
+  .elementItem:focus-within .elementItemActions,
+  .layer-tree--rac-virtualized
+    .react-aria-TreeItem[data-selected]
+    > [role="gridcell"]
+    > .elementItem
+    .elementItemActions {
     transform: translateX(0%);
   }
 
@@ -266,7 +275,18 @@
   .elementItem.active .layer-slot-role,
   .elementItem.active .layer-repeat-icon,
   .elementItem.active .layer-hidden-icon,
-  .elementItem.active .layer-repeat-count {
+  .elementItem.active .layer-repeat-count,
+  .layer-tree--rac-virtualized
+    .react-aria-TreeItem[data-selected]
+    > [role="gridcell"]
+    > .elementItem
+    :is(
+      .elementItemLabel,
+      .layer-slot-role,
+      .layer-repeat-icon,
+      .layer-hidden-icon,
+      .layer-repeat-count
+    ) {
     color: var(--bg-overlay);
   }
 
@@ -534,7 +554,13 @@
 
   /* 선택 행 아이콘 (펼침 · 종류 · 끌기 · 삭제) — lucide 의 stroke 속성은 CSS 가 이긴다. */
   .elementItem.active .elementItemIcon svg,
-  .elementItem.active .elementItemActions svg {
+  .elementItem.active .elementItemActions svg,
+  .layer-tree--rac-virtualized
+    .react-aria-TreeItem[data-selected]
+    > [role="gridcell"]
+    > .elementItem
+    :is(.elementItemIcon, .elementItemActions)
+    svg {
     stroke: var(--bg-overlay);
   }
 

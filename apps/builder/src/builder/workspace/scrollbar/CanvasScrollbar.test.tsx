@@ -75,6 +75,36 @@ function mount() {
 }
 
 describe("CanvasScrollbar 보이기", () => {
+  it("반복 viewport 알림은 class를 한 번만 더하고 마지막 알림부터 1초 뒤 숨긴다", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const { track } = mount();
+      flushFrames();
+      const add = vi.spyOn(track.classList, "add");
+      for (let i = 0; i < 10; i++) {
+        viewportListeners.forEach((listener) => listener());
+        flushFrames();
+        act(() => vi.advanceTimersByTime(100));
+      }
+      expect(
+        add.mock.calls.filter(([name]) => name === "canvas-scrollbar--visible"),
+      ).toHaveLength(1);
+      expect(track.classList.contains("canvas-scrollbar--visible")).toBe(true);
+      act(() => vi.advanceTimersByTime(899));
+      expect(track.classList.contains("canvas-scrollbar--visible")).toBe(true);
+      act(() => vi.advanceTimersByTime(1));
+      expect(track.classList.contains("canvas-scrollbar--visible")).toBe(false);
+      viewportListeners.forEach((listener) => listener());
+      flushFrames();
+      expect(track.classList.contains("canvas-scrollbar--visible")).toBe(true);
+      expect(
+        add.mock.calls.filter(([name]) => name === "canvas-scrollbar--visible"),
+      ).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("문서 · 선택 변경 (content 알림) 은 스크롤바를 보이지 않는다", () => {
     const { track, notifyContent } = mount();
     flushFrames();

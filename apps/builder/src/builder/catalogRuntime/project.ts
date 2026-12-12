@@ -11,6 +11,7 @@ import type {
   ThemePreset,
 } from "../../../../../packages/shared/src/catalog/document/types";
 import { CatalogGraph } from "../../../../../packages/shared/src/catalog/document/graph";
+import { newCatalogEntryId } from "../../../../../packages/shared/src/catalog/document/entryId";
 import { CatalogStorage } from "./storage";
 import { BODY_DEFINITION } from "../../../../../packages/shared/src/domain/predicates";
 
@@ -75,9 +76,7 @@ export function newCatalogProjectDocument(options: {
   // a History edit — revision 0). A project without themes (an older document) keeps ADR-302.
   const theme: ThemeEntry = {
     kind: "theme",
-    id:
-      options.themeId ??
-      (`project:theme:${crypto.randomUUID()}` as EntryId<"theme">),
+    id: options.themeId ?? newCatalogEntryId("theme"),
     name: "Default",
     tokenIds: [],
     preset: { ...NEW_PROJECT_THEME_PRESET },

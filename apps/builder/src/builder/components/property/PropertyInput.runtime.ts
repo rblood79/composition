@@ -12,7 +12,10 @@ export interface PropertyInputProps {
     size?: number;
     strokeWidth?: number;
   }>;
-  placeholder?: string;
+  /** A getter is evaluated only while the local draft is empty. */
+  placeholder?: string | (() => string);
+  /** Updates of a lazy hint's source; subscribed only while its hint is visible. */
+  subscribePlaceholder?: (notify: () => void) => () => void;
   className?: string;
   multiline?: boolean; // New prop for multiline input
   min?: string | number; // 최소값

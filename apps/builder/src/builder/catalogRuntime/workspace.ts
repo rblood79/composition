@@ -1,4 +1,5 @@
 import { CATALOG_ROW_ITEM_TYPES } from "../../../../../packages/shared/src/catalog/document/collectionItems";
+import { newCatalogEntryId } from "../../../../../packages/shared/src/catalog/document/entryId";
 import { docCounters } from "./docCounters";
 import {
   CHART_FAMILY_OF,
@@ -282,7 +283,10 @@ export class CatalogWorkspace {
   get root(): CatalogCompositionRoot {
     return this.currentRoot;
   }
-  private createRoot(breakpoint: BreakpointName): CatalogCompositionRoot {
+  private createRoot(
+    breakpoint: BreakpointName,
+    reuseGeometryFrom?: CatalogCompositionRoot,
+  ): CatalogCompositionRoot {
     // (ADR-319 Decision 3 — a new root ends a size preview's held paragraphs.)
     this.releaseMeasureHolds();
     const options = this.options;
@@ -324,6 +328,7 @@ export class CatalogWorkspace {
           : {}),
         ...(this.definitionView ? { definitionView: this.definitionView } : {}),
         breakpoint,
+        ...(reuseGeometryFrom ? { reuseGeometryFrom } : {}),
       },
     );
   }
@@ -374,8 +379,7 @@ export class CatalogWorkspace {
         this.colorMode,
       );
     engineChanged = true;
-    this.options.engine.clear();
-    const root = this.createRoot(previousRoot.breakpoint);
+    const root = this.createThemedRoot(previousRoot);
     this.currentRoot = root;
     this.themeState = state;
     this.themeKey = state.key;
@@ -392,6 +396,29 @@ export class CatalogWorkspace {
       return errors;
     };
   };
+  /** A geometry-dependent external callback retries the entire original cleared-engine path. */
+  private createThemedRoot(
+    previousRoot: CatalogCompositionRoot,
+  ): CatalogCompositionRoot {
+    const reads = previousRoot.guardGeometryReads();
+    try {
+      try {
+        const candidate = this.createRoot(
+          previousRoot.breakpoint,
+          previousRoot,
+        );
+        if (!reads.wasRead()) return candidate;
+      } catch (error) {
+        if (!reads.wasRead()) throw error;
+      }
+    } finally {
+      reads.release();
+    }
+    // A callback may have caught the read guard itself. Its speculative records are still
+    // discarded: retry full resolution, not just layout, after clearing the engine.
+    this.options.engine.clear();
+    return this.createRoot(previousRoot.breakpoint);
+  }
   /**
    * Re-read the theme outside a step (the OS appearance changed under a `system` theme): a
    * changed theme builds a new root, as after a step.
@@ -1071,8 +1098,7 @@ export class CatalogWorkspace {
   }
 
   /** New entry ids for commands that create entries (random, never reused). */
-  readonly newId: NewId = (kind) =>
-    `project:${kind}:${crypto.randomUUID()}` as ReturnType<NewId>;
+  readonly newId: NewId = newCatalogEntryId;
 
   get projectId(): EntryId<"project"> {
     return this.runtime.graph.projectId;

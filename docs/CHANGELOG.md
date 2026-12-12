@@ -7,6 +7,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > 이전 기록은 git 이력에 있다.
 
+## [ADR-344 후속 — 편집·테마 전환 비용 수리] - 2026-12-13
+
+### Changed
+
+- 테마 전환 때 전체 문서를 새로 해석하면서 레이아웃 입력이 완전히 같으면 현재 geometry를 재사용한다. 레이아웃·환경 변경과 실패한 전환은 기존 재계산·롤백을 유지한다.
+- Properties의 중복 삽입·선택 조회와 빈 Data/Content 구획, 값이 있는 HTML ID의 불필요한 이름 검색을 줄였다. Layers의 RAC 선택 상태, 입력 draft와 Undo 동작은 보존한다.
+- 테마·정의·token·wrapper·locale의 반복 계산과 spacing overlay의 paint 대여를 줄이고, 같은 콘텐츠의 낮은 배율 snapshot을 기존 품질 조건 안에서 재사용한다. 새 내부 entry ID는 128bit 난수를 22자로 저장한다.
+- 스크롤바가 보일 때 같은 class를 다시 쓰지 않고, 같은 카메라와 콘텐츠에서 이미 완성된 snapshot을 다시 그리던 cleanup을 줄였다. 성능 하니스는 실제 viewport session의 마지막 입력까지 관측한다. G5의 기존 상한을 적용한 결과는 ADR-344의 검증 기록에 남겼다.
+
 ## [ADR-344 수리 — 최종 테마 대비 경고] - 2026-12-13
 
 ### Fixed

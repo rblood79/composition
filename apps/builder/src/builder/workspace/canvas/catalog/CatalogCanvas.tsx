@@ -138,6 +138,7 @@ import {
 import { ViewportControlBridge } from "../viewport";
 import { animatePanTo, cancelPanAnimation } from "../viewport/animatePan";
 import { getViewportController } from "../viewport/ViewportController";
+import { isViewportInteractionActiveFor } from "../viewport/ViewportInteractionSession";
 import {
   createCatalogPageChrome,
   expandChromeBox,
@@ -1307,7 +1308,11 @@ export function CatalogCanvas({
       const handle = ((
         window as unknown as Record<string, unknown>
       ).__COMPOSITION_CATALOG__ ??= {}) as Record<string, unknown>;
+      const viewportInteractionController = getViewportController();
       handle.canvas = {
+        viewportInteractionActive: () =>
+          running &&
+          isViewportInteractionActiveFor(viewportInteractionController),
         boundsOf: (id: string) => viewState.boundsOf(id),
         camera: () => ({ ...viewportState }),
         // The drag in progress as the overlay draws it (live drag-and-drop checks).

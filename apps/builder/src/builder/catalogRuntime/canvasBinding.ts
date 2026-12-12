@@ -2520,10 +2520,12 @@ function bindInColorMode(
   const hiddenMemo = new Map<string, boolean>();
   const unpainted: Array<{ id: string; reason: string }> = [];
   const resolvedBindingIds = new Set<string>();
+  // This root owns one live Map for its lifetime; a replacement root creates a new binding.
+  const overflowInputs = root.canvasInputs;
   const tree: CatalogOverflowTree = {
-    overflowOf: (id) => root.canvasInputs.get(id)?.visual.overflow,
-    childrenOf: (id) => root.canvasInputs.get(id)?.children ?? [],
-    parentOf: (id) => root.canvasInputs.get(id)?.parentId,
+    overflowOf: (id) => overflowInputs.get(id)?.visual.overflow,
+    childrenOf: (id) => overflowInputs.get(id)?.children ?? [],
+    parentOf: (id) => overflowInputs.get(id)?.parentId,
   };
   /** The scrollbar each scroll/auto box was registered with (an update compares against it). */
   const scrollbars = new Map<string, string>();

@@ -1,10 +1,12 @@
 import React, {
   memo,
+  useCallback,
   useEffect,
   useId,
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 
 import { useLatestCallbacks } from "./latestCallbacks";
@@ -27,6 +29,7 @@ export const PropertyInputControl = memo(
     type = "text",
     icon,
     placeholder,
+    subscribePlaceholder,
     className,
     multiline, // Destructure the new prop
     min,
@@ -123,10 +126,10 @@ export const PropertyInputControl = memo(
       value,
       selectedElementId,
     });
-    if (
+    const sourceChanged =
       inputSource.value !== value ||
-      inputSource.selectedElementId !== selectedElementId
-    ) {
+      inputSource.selectedElementId !== selectedElementId;
+    if (sourceChanged) {
       setInputSource({ value, selectedElementId });
       setInputValue(String(value ?? ""));
     }
@@ -134,6 +137,25 @@ export const PropertyInputControl = memo(
       justSavedViaEnterRef.current = false;
       focusedElementIdRef.current = null;
     }, [value, selectedElementId]);
+
+    // A filled input does not display its hint. Preserve the new external value during the
+    // render that schedules the draft reset, so that render does not evaluate an unused hint.
+    const hintVisible =
+      (sourceChanged ? String(value ?? "") : inputValue) === "";
+    const subscribeHint = useCallback(
+      (notify: () => void) =>
+        typeof placeholder === "function" && hintVisible && subscribePlaceholder
+          ? subscribePlaceholder(notify)
+          : () => {},
+      [placeholder, hintVisible, subscribePlaceholder],
+    );
+    const shownPlaceholder = useSyncExternalStore(subscribeHint, () =>
+      typeof placeholder === "function"
+        ? hintVisible
+          ? placeholder()
+          : undefined
+        : placeholder,
+    );
 
     // A field removed while focused (a tab switch, a closing popover) gets no blur: the browser
     // fires it during React's commit, when React delivers no events. Commit the edit on unmount
@@ -295,7 +317,7 @@ export const PropertyInputControl = memo(
             }}
             onKeyDown={handleKeyDown}
             {...comboboxProps}
-            placeholder={placeholder}
+            placeholder={shownPlaceholder}
             rows={4} // Default rows for textarea
             disabled={disabled}
           />
@@ -315,7 +337,7 @@ export const PropertyInputControl = memo(
             }}
             onKeyDown={handleKeyDown}
             {...comboboxProps}
-            placeholder={placeholder}
+            placeholder={shownPlaceholder}
             min={min}
             max={max}
             disabled={disabled}
@@ -333,6 +355,7 @@ export const PropertyInputControl = memo(
       prevProps.value === nextProps.value &&
       prevProps.type === nextProps.type &&
       prevProps.placeholder === nextProps.placeholder &&
+      prevProps.subscribePlaceholder === nextProps.subscribePlaceholder &&
       prevProps.className === nextProps.className &&
       prevProps.multiline === nextProps.multiline &&
       prevProps.min === nextProps.min &&

@@ -17,7 +17,6 @@ import { setNodeAttribute } from "../../../../../../../packages/shared/src/catal
 import {
   useCatalogEditContract,
   useCatalogNodeMetadata,
-  useCatalogStepReading,
   useCatalogWorkspace,
 } from "../../../catalogRuntime/react";
 import { PropertyInput } from "../../../components/property/PropertyInput";
@@ -52,7 +51,7 @@ export const CatalogAccessibilitySection = memo(
     const nodeId = target.kind === "node" ? target.id : undefined;
     const htmlId = useCatalogNodeMetadata(nodeId, "htmlId");
     // The id an empty field stands for: the first free `type_N` (what the check would assign).
-    const automaticHtmlId = useCatalogStepReading(workspace, (): string => {
+    const automaticHtmlId = useCallback((): string => {
       const entry = nodeId ? graph.getEntry(nodeId) : undefined;
       return entry?.kind === "node"
         ? catalogAutomaticHtmlId(
@@ -62,7 +61,11 @@ export const CatalogAccessibilitySection = memo(
             entry.metadata?.htmlId,
           )
         : "";
-    });
+    }, [graph, nodeId]);
+    const subscribeAutomaticHtmlId = useCallback(
+      (notify: () => void) => workspace.runtime.subscribeSteps(() => notify()),
+      [workspace],
+    );
     const ariaLabel = useCatalogNodeMetadata(nodeId, "ariaLabel");
 
     const writeAriaLabel = useCallback(
@@ -101,7 +104,7 @@ export const CatalogAccessibilitySection = memo(
     const handleCheckId = useCallback(() => {
       if (!nodeId) return;
       const undo = () => workspace.undo();
-      const base = htmlId || automaticHtmlId;
+      const base = htmlId || automaticHtmlId();
       if (htmlId && !catalogHtmlIdCommandTaken(graph, nodeId, htmlId)) {
         globalToast.info(t("propertiesPanel.idUnique", { id: htmlId }), {
           bypassCooldown: true,
@@ -154,6 +157,7 @@ export const CatalogAccessibilitySection = memo(
               value={htmlId}
               onChange={handleHtmlId}
               placeholder={automaticHtmlId}
+              subscribePlaceholder={subscribeAutomaticHtmlId}
               afterControl={
                 idMessage ? (
                   <span slot="description" role="alert">

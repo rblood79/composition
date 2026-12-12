@@ -72,8 +72,7 @@ let touchTypography: Readonly<Record<string, number | string>> | undefined;
  * 읽지 않는다 — DOM 이 터치 값으로 바뀌는 비율을 숫자로 낼 때 쓴다 (`catalogDeviceLineTokenRatioCss`).
  */
 export function installedTouchTypography():
-  | Readonly<Record<string, number | string>>
-  | undefined {
+  Readonly<Record<string, number | string>> | undefined {
   return touchTypography;
 }
 
@@ -102,6 +101,12 @@ export function installedFocusRingCss(
   return "2px";
 }
 
+let installedMapsRevision = 0;
+/** Every install replaces the mutable token maps, including reinstalling a mutated snapshot. */
+export function installedThemeMapsRevision(): number {
+  return installedMapsRevision;
+}
+
 /** Install a resolved theme into the specs maps, or the code catalog's values for `null`. */
 export function installThemeMaps(snapshot: ResolvedThemeSnapshot | null): void {
   explicitTypography = snapshot?.explicitTypography ?? {};
@@ -127,4 +132,5 @@ export function installThemeMaps(snapshot: ResolvedThemeSnapshot | null): void {
   replace("size", snapshot?.size);
   replace("lightShadows", snapshot?.shadows.light);
   replace("darkShadows", snapshot?.shadows.dark);
+  installedMapsRevision += 1;
 }

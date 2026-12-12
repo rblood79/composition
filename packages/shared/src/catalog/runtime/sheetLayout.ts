@@ -31,12 +31,15 @@ export function catalogSheetPartLayout(
   node: CatalogConsumerNode,
   get: Lookup,
   typeOf: TypeOf,
-  locale: string,
+  locale: string | (() => string),
 ): Record<string, unknown> | undefined {
   if (node.hidden) return undefined;
   const type = typeOf(node);
   if (type === "SheetOverlay" && node.derivedProps?._sheetViewport === true) {
-    const position = catalogSheetPosition(node.props.position, locale);
+    const position = catalogSheetPosition(
+      node.props.position,
+      typeof locale === "function" ? locale() : locale,
+    );
     return {
       position: "fixed",
       insetLeft: "0px",

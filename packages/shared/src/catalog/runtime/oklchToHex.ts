@@ -139,13 +139,34 @@ export function oklchInSrgb(l: number, c: number, h: number): boolean {
 
 /** ADR-302 — hue 를 유지하고 chroma 만 줄여 gamut 안으로 맞춘 hex (Decision 1 생성식 1단계). */
 export function oklchToHexInGamut(l: number, c: number, h: number): string {
-  if (oklchInSrgb(l, c, h)) return oklchToHex(l, c, h);
-  let lo = 0;
-  let hi = c;
-  for (let i = 0; i < 20; i++) {
-    const mid = (lo + hi) / 2;
-    if (oklchInSrgb(l, mid, h)) lo = mid;
-    else hi = mid;
+  // All 20 chroma probes use this call's same hue. Retain the winning RGB too, so
+  // the final HEX needs no second projection. No values survive this call.
+  const hRad = (h * Math.PI) / 180;
+  const cosine = Math.cos(hRad);
+  const sine = Math.sin(hRad);
+  const channels = (chroma: number) =>
+    oklabToLinearSrgb(l, chroma * cosine, chroma * sine);
+  const within = (rgb: readonly number[]) =>
+    rgb.every((v) => v >= -1e-6 && v <= 1 + 1e-6);
+  let rgb = channels(c);
+  if (!within(rgb)) {
+    let lo = 0;
+    let hi = c;
+    let chosen: [number, number, number] | undefined;
+    for (let i = 0; i < 20; i++) {
+      const mid = (lo + hi) / 2;
+      const candidate = channels(mid);
+      if (within(candidate)) {
+        lo = mid;
+        chosen = candidate;
+      } else hi = mid;
+    }
+    rgb = chosen ?? channels(0);
   }
-  return oklchToHex(l, lo, h);
+  // Same channel conversion, rounding and HEX order as oklchToHex.
+  const [lr, lg, lb] = rgb;
+  const r = toUint8(linearToSrgb(lr));
+  const g = toUint8(linearToSrgb(lg));
+  const b = toUint8(linearToSrgb(lb));
+  return `#${r.toString(16).padStart(2, "0")}${g.toString(16).padStart(2, "0")}${b.toString(16).padStart(2, "0")}`;
 }

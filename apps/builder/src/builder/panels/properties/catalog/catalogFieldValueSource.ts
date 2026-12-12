@@ -25,6 +25,7 @@ import {
   useProjectVariableNames,
   useStableNames,
 } from "../hooks/useVisibleVariableNames";
+import { useCatalogSelectedTarget } from "./catalogSelectedTarget";
 
 const noSubscription = () => () => {};
 
@@ -55,15 +56,19 @@ function usePickerOptionSelected(
 /** The edit target of a drawn record (the panel's `elementId` is the record identity). */
 function useRecordTarget(identity: string | null | undefined, key?: string) {
   const workspace = useCatalogWorkspace();
+  const selected = useCatalogSelectedTarget(workspace, identity);
   return useMemo(() => {
     const owner =
       identity && key === "isSelected"
         ? catalogPickerSelectionOwner(workspace, identity)
         : undefined;
-    return identity
-      ? workspace.itemOfRecord(owner?.id ?? identity)?.target
-      : undefined;
-  }, [identity, workspace, key]);
+    if (owner && owner.id !== identity)
+      return workspace.itemOfRecord(owner.id)?.target;
+    return (
+      selected?.target ??
+      (identity ? workspace.itemOfRecord(identity)?.target : undefined)
+    );
+  }, [identity, workspace, key, selected]);
 }
 
 /**

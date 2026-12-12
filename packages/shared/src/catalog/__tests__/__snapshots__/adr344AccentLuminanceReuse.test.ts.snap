@@ -1,0 +1,113 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`ADR-344 Accent 탐색의 휘도 재사용 > alpha foreground의 원본 결과와 탐색 실패를 그대로 보존한다 1`] = `
+{
+  "ok": false,
+  "reason": "배경 5개와 대비 3 · 전경과 4.5 를 함께 만족하는 채움이 없음",
+}
+`;
+
+exports[`ADR-344 Accent 탐색의 휘도 재사용 > alpha origin의 원본 결과와 탐색 실패를 그대로 보존한다 1`] = `
+{
+  "ok": true,
+  "value": {
+    "adjusted": true,
+    "fill": "#123456",
+    "foreground": "#ffffff",
+    "hover": "#224467",
+  },
+}
+`;
+
+exports[`ADR-344 Accent 탐색의 휘도 재사용 > dark pink의 원본 결과와 탐색 실패를 그대로 보존한다 1`] = `
+{
+  "ok": true,
+  "value": {
+    "adjusted": true,
+    "fill": "#e4288d",
+    "foreground": "#000000",
+    "hover": "#fa429f",
+  },
+}
+`;
+
+exports[`ADR-344 Accent 탐색의 휘도 재사용 > explicit foreground의 원본 결과와 탐색 실패를 그대로 보존한다 1`] = `
+{
+  "ok": true,
+  "value": {
+    "adjusted": true,
+    "fill": "#497dc3",
+    "foreground": "#111111",
+    "hover": "#5b8fd6",
+  },
+}
+`;
+
+exports[`ADR-344 Accent 탐색의 휘도 재사용 > invalid background의 원본 결과와 탐색 실패를 그대로 보존한다 1`] = `
+{
+  "ok": false,
+  "reason": "배경이 HEX 가 아니라 대비를 잴 수 없음",
+}
+`;
+
+exports[`ADR-344 Accent 탐색의 휘도 재사용 > invalid origin의 원본 결과와 탐색 실패를 그대로 보존한다 1`] = `
+{
+  "ok": false,
+  "reason": "원색 red 은 HEX 가 아님",
+}
+`;
+
+exports[`ADR-344 Accent 탐색의 휘도 재사용 > light yellow의 원본 결과와 탐색 실패를 그대로 보존한다 1`] = `
+{
+  "ok": true,
+  "value": {
+    "adjusted": true,
+    "fill": "#ab8400",
+    "foreground": "#000000",
+    "hover": "#c29500",
+  },
+}
+`;
+
+exports[`ADR-344 Accent 탐색의 휘도 재사용 > locked faces의 원본 결과와 탐색 실패를 그대로 보존한다 1`] = `
+{
+  "ok": true,
+  "value": {
+    "adjusted": false,
+    "fill": "#3366aa",
+    "foreground": "#ffffff",
+    "hover": "#3377bb",
+  },
+}
+`;
+
+exports[`ADR-344 Accent 탐색의 휘도 재사용 > short background의 원본 결과와 탐색 실패를 그대로 보존한다 1`] = `
+{
+  "ok": false,
+  "reason": "배경이 HEX 가 아니라 대비를 잴 수 없음",
+}
+`;
+
+exports[`ADR-344 Accent 탐색의 휘도 재사용 > short origin의 원본 결과와 탐색 실패를 그대로 보존한다 1`] = `
+{
+  "ok": true,
+  "value": {
+    "adjusted": true,
+    "fill": "#898989",
+    "foreground": "#000000",
+    "hover": "#9b9b9b",
+  },
+}
+`;
+
+exports[`ADR-344 Accent 탐색의 휘도 재사용 > upper hex의 원본 결과와 탐색 실패를 그대로 보존한다 1`] = `
+{
+  "ok": true,
+  "value": {
+    "adjusted": true,
+    "fill": "#6c8cac",
+    "foreground": "#000000",
+    "hover": "#5b7a99",
+  },
+}
+`;

@@ -49,7 +49,6 @@ export function sameLayerItemProps(
 
 function CatalogLayerItemBody({
   node,
-  isSelected,
   isExpanded,
   isFocusVisible,
   activeGuides,
@@ -90,7 +89,7 @@ function CatalogLayerItemBody({
     node.position.target.kind !== "node";
   return (
     <div
-      className={`elementItem ${isSelected ? "active" : ""} ${
+      className={`elementItem ${
         isFocusVisible ? "focused" : ""
       }${node.columnHidden ? " layer-column-hidden" : ""}`}
       data-selection-region={selectionRegion}

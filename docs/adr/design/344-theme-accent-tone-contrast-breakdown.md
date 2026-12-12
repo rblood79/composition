@@ -447,3 +447,48 @@ before는 `f0fb6b383fe8dd7a94304b039e58d59e28ebdf89`, current/final은 `306b2435
 진단용 CPU profile에서도 before/final 모두 테마 전환의 공통 `consumeStep → createRoot → flatten/buildLayout` 경로가 관측됐다. 20회 전환에 양쪽 모두 flatten 40회·loadInitial 20회·computeLayout 20회였다. 100µs sampling과 별도 `ugrep` 부하가 있었던 진단 표본이므로 `sampledMs` 가중치를 latency·회귀·성능 개선 수치로 비교하지 않는다. 색상만 다시 바인딩하는 최적화는 theme/layout 및 rollback 계약 변경을 요구하므로 앞서 수리한 HIGH 1건의 작은 수정 범위로 취급하지 않았다. 원본: `perf/theme-{before,final}-profile-summary.json`.
 
 **후속 경로:** 시각·scheme 추가 실행 대기는 없다. 연속 테마 전환의 기존 프레임 기준 미달과 등록 A 초과에 대한 성능 결정이 남아 있다. 재설정 후보는 전체 범위의 승인 전까지 미적용으로 두며, 설령 승인되더라도 baseline 정비만으로 프레임 p95 조건이 충족되지는 않는다. 원인 수리·대조·게이트 확인 전까지 G5 미충족을 유지한다. 소유 18파일의 격리 scoped preflight는 `scoped-preflight.log`에서 exit 0으로 통과했다. HEAD `306b243529` snapshot의 제품 소스 3파일은 main과 같고, CHANGELOG는 다른 ADR-341 작업 블록을 제외한 소유 hunk만 구성했다. 전체 main preflight의 타 세션 `types.ts` 포맷 실패를 이 범위의 실패로 합치거나 해당 파일을 수정하지 않았다. §7의 다른 ADR/공용 하니스 LOW deferred는 이 작업에서 일괄 수정하지 않았다.
+
+## 9. 기존 기준 유지 성능 수리 (2026-12-13)
+
+사용자 결정은 **기존 기준을 유지하고 성능 최적화까지 진행**하는 것이다. §8의 재설정 후보는 적용하지 않았다. G5는 아직 미충족이다.
+
+### 테마 전환과 편집 비용
+
+테마를 전환할 때 새 root에서 문서 전체를 해석한다. 이전 엔진이 마지막으로 계산한 값과 새 layout 입력이 일치할 때만 geometry를 재사용한다. 비교 대상은 엔진 소유권, root와 전체 ID, 각 style의 JSON, 실제 자식 순서, viewport, DPR, definite-zero 조건이다. 조건이 다르거나 외부 callback이 이전 geometry를 읽으면 원래의 전체 계산을 실행한다. 실제 Rust 엔진에서 색상만 다른 테마 20회와 매번 문서를 편집한 뒤의 전환 20회 모두 전체 해석을 수행하면서 clear/build/compute는 20회에서 0회가 됐다. 실제 layout 변경, Undo/Redo, 실패 도중의 rollback은 독립 fresh root와 대조했다.
+
+resolver는 한 번의 동기 해석에서 같은 정의와 토큰을 공유한다. record의 출력과 저작 token ref는 각각 유지한다. 같은 root에서 사용하는 시각 정의의 해석 결과는 graph, revision, 설치된 테마 세대, 모드가 바뀌면 다시 계산한다. 동일 형제·wrapper 반복 탐색을 제거하고, 실제로 viewport SheetOverlay가 locale를 사용할 때만 읽도록 했다. 실제 600노드 전환에서 시각 토큰 조회가 3,916→4회, Text 정의 조회가 54,301→1,502회로 줄었다. 일반 편집 16회에서 getEntry 686회(상한 718), graph 811회(1,187), current 843회(1,219), revision 350회(442)였다.
+
+Accent 생성에서는 동일한 hue의 투영과 비교 색의 휘도를 재사용한다. 표준 6자리 HEX 원색이 휴지·hover 조건을 모두 만족하면 원래 선택 순서상 첫 결과가 확정되므로 나머지 휴지 후보를 탐색하지 않는다. 잠긴 값, 실패, 비표준 입력은 원래 선택 규칙을 따른다. 원본 447개 입력의 결과 해시가 같고, 원색을 선택한 실측에서 휴지 검사 414→1회, 거리 정렬 비교의 거리 계산 684→0회였다. 원본 색상, 대비 실패 원인, 동일 hue의 20회 gamut 탐색도 검증했다.
+
+Properties의 선택 대상·삽입 컨트롤을 공유하고 빈 구획 생성을 줄였다. spacing overlay는 한 그리기 호출에 paint 두 개를 공유한다. 같은 드롭 판정의 자식 목록은 세 번에서 한 번으로 줄었다. 새 내부 entry ID는 128bit 난수·validator를 보존하는 22자 suffix로 저장한다. 기존 ID와 프로젝트 UUID는 유지한다. 같은 14 step·12 switch·16 op에서 직렬화량 7,322/6,924B가 원래 7,324/6,926B 상한 안으로 들어왔다.
+
+### Canvas 검증
+
+Canvas의 overflow 순회는 같은 root의 records Map을 공유한다. 이동된 페이지의 좌표는 원래 page-local 왕복 계산을 유지한다. 격리된 Builder에서 크기 축소, Undo, 실제 wheel 스크롤, root 교체, 축소와 음수 pan을 포함한 6상태를 전후 비교했다. 확인 영역의 픽셀 차이 0, geometry·hit·카메라·실제 입력·문서 내용 일치를 확인했다. 원본 전체 문서 12개와 캡처는 `perf/image-reads-live-final3/`에 있다.
+
+스크롤바가 이미 보일 때 같은 class를 반복 작성하던 경로를 제거했다. 원래 pan 입력 180회에서 DOM 속성 변이는 1,082→724회(상한 1,078)였고, 마지막 입력 뒤 1초에 사라지는 기존 동작을 확인했다. 정확히 같은 camera·DPR·content의 native snapshot을 재사용하면 추가 cleanup 렌더를 생략한다. 실제 DPR 1·2에서 새로 그린 화면과 픽셀 차이 0, 대기 300ms 중 추가 제출 0을 확인했다. 등록 zoom-ladder 두 번에서 cleanup은 13→10회, main/overlay 제출은 각각 36→33회였다.
+
+### 측정 결과와 남은 조건
+
+600노드·2페이지에 미리 만든 서로 다른 테마 20개를 차례로 활성화하고, 이어 각 전환 전에 실제 문서 편집을 한 번씩 수행했다. before/after는 새 브라우저 컨텍스트에서 3쌍 교대했다. Chrome 158, 1440×900, CPU 1×, DPR 1, visible 조건이다. 외부 `ugrep` 부하는 기록했다. `AnimationFrame::Render`는 Chrome renderer가 소비한 경과 시간이며, 전체 task 시간은 각 RAF 구간에 시작한 RunTask의 전체 시간을 합산한다.
+
+| 73개 파일 최종 통합 소스    | 수리 전 p95 3회 (ms)     | 수리 후 p95 3회 (ms)     | 16.67ms 판정 |
+| --------------------------- | ------------------------ | ------------------------ | ------------ |
+| cold 전환, renderer span    | 27.146 / 28.263 / 27.947 | 18.698 / 18.065 / 18.930 | 미충족       |
+| 편집 후 전환, renderer span | 24.779 / 25.997 / 25.664 | 15.393 / 15.661 / 15.377 | 세 표본 충족 |
+| cold 전환, 전체 task        | 30.856 / 33.243 / 30.860 | 20.950 / 19.804 / 20.042 | 미충족       |
+| 편집 후 전환, 전체 task     | 25.046 / 26.285 / 25.943 | 16.309 / 16.070 / 17.065 | 한 표본 초과 |
+
+같은 cold 20회 전환에 걸린 전체 task 시간은 610.93/627.90/622.80ms에서 419.28/418.47/422.94ms로 줄었다. 배포 번들의 초기 로드 3회는 388.9/373.6/354.9ms로 모두 3초 이내였다. 원본은 `perf/cold-switch-final73/{results,total-cost}.json`과 `perf/final73-load.log`에 있다. 별도 감사 브라우저와 시간이 겹친 중간 측정 `cold-switch-aggregate`는 시간 판정에서 제외했다. 측정기 자체의 영향을 살핀 별도 1쌍에서는 배포 기본 perf 기록을 유지하고 선택적 frame capture와 하니스 recorder를 끈 상태에서 cold renderer p95가 27.895→18.710ms였다. 이 대조에서도 기존 기준을 넘었다(`perf/final73-natural/results.json`).
+
+등록 15개 run과 상한을 초과한 8개 run을 재실행했다. A 상한을 넘은 30개 중 **28개가 같은 값으로 재현돼 기존 게이트 판정은 BLOCK**이다. 사진 load-zoom의 main·overlay는 두 회 모두 초과했으나 값이 달라 28개에 포함되지 않았다. B 경고 28개, 필수 키·부류 누락 0, 런타임 오류 0, 측정 중 소스 변경 0이었다. 함수 계수는 모두 기존 상한 이내다. 이전 통합본에서 확정 초과였던 34개 중 스크롤바 DOM과 zoom-ladder cleanup·main·overlay 4개가 최종 소스에서 통과했다.
+
+- `many-pages100`의 wheel 180회 중 21회는 clamp로 카메라가 움직이지 않는다. 나머지 159회는 직전 위치와 달라 화면을 제출한다. 종전 하니스는 마지막 입력을 기록하기 전에 종료했다. 실제 session 종료와 추가 2 RAF까지 관측하면 hit+miss는 159회이며 기존 두 상한의 합은 108+50=158회다. 동일 camera의 중복 제출은 0회였다. 동등 조건에서 snapshot 재사용으로 더 비싼 miss는 52→38회로 줄었다. [측정 하니스](../../../apps/builder/scripts/perf-baseline.mjs)
+- `many-pages66`은 cold 215→213회, warm 196→198회로 총 411회와 eviction 411회가 같다. warm 단독 상한 196은 여전히 초과한다. 다음 drag/edit 부류의 비용은 원본과 같았다.
+- `scroll-boxes`의 속성 변이는 136회(상한 129)다. 132회는 속성값이 실제로 바뀌었다. 필수 RAC/DnD 속성과 두 번의 선택에 따른 위치 변경을 확인했다. 스크롤바 수리 후에도 같은 136회였다.
+
+최종 확정 초과 28개 중 23개는 현재 카메라 제출 경로의 유효 프레임 수와 개별 또는 결합 상한이 충돌하는 경로다. 나머지 5개는 사진 zoom 제출 2개, zoom-ladder hit, scroll 속성 변이, warm 기록이다. 세부 판정은 `perf/final73-registered-gate/{result.md,summary.json}`에 있다. 기존 기준선 SHA-256은 `960c8494f2c7619bc39f343b5220759c1908591cd6159c15277c092ec0260cbd`다. 같은 결과를 기준선 사본에 `--update`하면 A 초과로 거절되는 것도 확인했다.
+
+최종본에서 정적 Spectrum blue 모양을 모드별로 한 번만 풀고, 등록된 Tone 사다리는 호출자가 바꿔도 다른 호출에 영향을 주지 않는 사본을 돌려준다. 40번의 실제 전환 입력을 재생한 최종 색상 해시는 원본과 모두 같았다. 일반 Frame·Text에는 색상 상속 owner가 없을 때 불필요한 저작 색상 조회를 생략했다. SideNav·Tree owner의 상속 결과와 해제는 인접 회귀로 고정했다.
+
+격리된 최종 소스에서 변경된 Vitest 31파일의 291개 검사와 `codex:preflight`가 통과했다. 실제 Calendar·RangeCalendar의 Canvas·Preview·Publish 28종, 1,630개 단언이 통과했다. 런타임·필수 리소스 오류 0, Publish의 선택적 `favicon.ico` 404 한 건이었다. 전체 G3 622개에서 기존 기준선 밖의 반복 실패는 0개였다. 첫 시도에서만 실패한 Gantt는 재실행에서 통과했다. ADR319의 별도 snapshot 실패는 착수 전 `306b` 제품 원문으로 재현한 diff 604줄과 정확히 같았다. 근거는 `live/final73/results.json`, `perf/final73-{preflight,g3}.log`, `perf/adr319-baseline306b/report.json`이다.

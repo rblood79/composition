@@ -1,5 +1,7 @@
 # ADR (Architecture Decision Records) 관리 대시보드
 
+> **2026-12-13 ADR-344 후속 검증** — 최종 대비 경고 수리와 Builder·Preview·Publish 검증을 완료했다. 600노드 최초 테마 전환과 일부 등록 카운트가 기존 상한을 초과해 G5 성능 검증은 열려 있다. [성능 수리와 측정 결과](design/344-theme-accent-tone-contrast-breakdown.md#9-기존-기준-유지-성능-수리-2026-12-13)
+>
 > **2026-12-13 ADR-344 Implemented** (사용자 `/execute-adr 344` — Phase 0 ~ 5, G0 ~ G5 · 승격은 사용자 요청): 새 프로젝트가 `adaptive-v1` Default 테마 (Blue · Neutral) 로 시작하고, Accent 원색을 유지하되 선택한 Tone 의 배경에 필요한 곳만 명도를 보정한다 (승인 10색 · 흑백 채움 전경 · 달력 선택 칸은 버튼 계열 역할). 기존 프로젝트의 테마는 그대로 (ADR-302 · 마이그레이션 없음 — 달력 선택 칸 색만 바뀜). 기본 조합 첫 화면은 생성기를 불러오지 않고 첫 로드 차이 없음 (중앙값 782.5 → 789.0 ms · 개발 서버). 본문을 `completed/` 로 옮김. 열림 7 · 완료 358 · 합계 365. [ADR-344](completed/344-theme-accent-tone-contrast.md)
 
 > **2026-12-12 ADR-341 · 342 · 343 Round 2 판독 (codex 수리 검증) 반영** — HIGH 8 · MEDIUM 1 수리 (리뷰 기록 pending 0). 단위 상태는 새 선언 `unitStates` 의 동반 집계 (`valueCount` · 같은 범위 행 수) 로만 서버에서 증명 · Chart 제약은 격자 칸 단위 · 계층 순회는 전체 행 수 (`treeCountPath`) 로 완결 확인 · 맨 위 단계는 `childTopParam` · 기존 `{{ parentKey }}` 템플릿만 있는 계층 Table 은 거절 · 순환 검사는 표를 넘는 그래프 · body 기간 항목에 `timeZone` (`periodTimeZone` 선언) · `periods[].dateOnly`. 사용자 결정 341 = 14 · 342 = 15 · 343 = 12. 판독 1 + 수리 검증 1 상한에 닿아 다음 판독 여부는 사용자 판단. 열림 · 합계 수 무변경.

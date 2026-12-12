@@ -83,20 +83,23 @@ function tablePartWords(
   if (typeOf(node) !== "Text") return false;
   const parent = get(node.parentId);
   if (!parent) return false;
-  const first = (owner: CatalogConsumerNode, type: string) =>
-    owner.children
-      .map(get)
-      .find((child) => child !== undefined && typeOf(child) === type);
-  if (first(parent, "Text")?.id !== node.id) return false;
   const parentType = typeOf(parent);
+  // Only a Cell, or the first frame of a Column, owns Table's anonymous words.
+  // Reject ordinary text containers before scanning their (possibly many) children.
+  if (parentType !== "Cell" && parentType !== "frame") return false;
+  const column = parentType === "frame" ? get(parent.parentId) : undefined;
+  if (parentType === "frame" && (!column || typeOf(column) !== "Column"))
+    return false;
+  const first = (owner: CatalogConsumerNode, type: string) => {
+    for (const id of owner.children) {
+      const child = get(id);
+      if (child && typeOf(child) === type) return child;
+    }
+    return undefined;
+  };
+  if (first(parent, "Text")?.id !== node.id) return false;
   if (parentType === "Cell") return true;
-  if (parentType !== "frame") return false;
-  const column = get(parent.parentId);
-  return (
-    column !== undefined &&
-    typeOf(column) === "Column" &&
-    first(column, "frame")?.id === parent.id
-  );
+  return first(column!, "frame")?.id === parent.id;
 }
 
 /** `node`'s skeleton state — one walk up to the nearest Skeleton (or SkeletonCollection). */

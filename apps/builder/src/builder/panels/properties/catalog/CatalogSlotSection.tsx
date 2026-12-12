@@ -1,4 +1,11 @@
-import { memo, useCallback, useState } from "react";
+import {
+  createContext,
+  memo,
+  useCallback,
+  useContext,
+  useState,
+  type ReactNode,
+} from "react";
 import { Button as RACButton } from "react-aria-components/Button";
 import { Minus } from "lucide-react";
 import { useI18n } from "@/i18n";
@@ -30,10 +37,10 @@ import { ACTION_ICONS } from "../../../config/actionIcons";
 import { useCatalogCommandRunner } from "../../../catalogRuntime/commandRunner";
 import type { CatalogSwapCandidate } from "../../../catalogRuntime/swapInstance";
 import { iconProps } from "../../../../utils/ui/uiConstants";
-import { CatalogItemInsertSection } from "./CatalogItemInsertSection";
 import { CatalogComponentPicker } from "./CatalogSwapPicker";
 import "./CatalogSlotSection.css";
 import { SelectChevron } from "../../../components/property/PanelSelect";
+import { CatalogItemInsertSnapshotProvider } from "./catalogItemInsertSnapshot";
 
 /** A picker key for an item type the position's 「+」 builds (no Library option of that type). */
 const ITEM_KEY = "item:";
@@ -490,30 +497,46 @@ export const CatalogSlotSection = memo(function CatalogSlotSection({
  * group, a Table's header or body). An instance's slot position has none — its Fill slot picker
  * builds the item types (2026-10-22 user 「slot section 두개가 중복」).
  */
-export const CatalogSlotItemInsert = memo(function CatalogSlotItemInsert({
+const SlotControls = createContext<boolean | undefined>(undefined);
+
+export function useCatalogSlotControls() {
+  return useContext(SlotControls);
+}
+
+/** One slot-eligibility and row reading for the selected host's header and body. */
+export function CatalogSlotItemInsertProvider({
   target,
   type,
   identity,
-  inHeader,
+  children,
 }: {
   target: EditTarget;
   type?: string;
   identity: string;
-  inHeader?: boolean;
+  children: ReactNode;
 }) {
   const workspace = useCatalogWorkspace();
   const graph = workspace.runtime.graph;
-  const keeps = useCatalogStepReading(workspace, () => {
+  const eligibility = useCatalogStepReading(workspace, () => {
     if (target.kind === "node" && catalogSlotDeclaration(graph, target.id))
-      return true;
-    if (catalogSlotPosition(graph, target)) return false;
-    return !(
+      return { keepsItems: true, hasControls: true };
+    if (catalogSlotPosition(graph, target))
+      return { keepsItems: false, hasControls: true };
+    const hasControls = Boolean(
       type !== undefined &&
       CATALOG_PART_INSERT_HOSTS.has(type) &&
-      catalogSlotInsertOptions(graph, target).length
+      catalogSlotInsertOptions(graph, target).length,
     );
+    return { keepsItems: !hasControls, hasControls };
   });
-  return keeps ? (
-    <CatalogItemInsertSection identity={identity} inHeader={inHeader} />
-  ) : null;
-});
+  return (
+    <SlotControls.Provider value={eligibility.hasControls}>
+      <CatalogItemInsertSnapshotProvider
+        identity={identity}
+        enabled={eligibility.keepsItems}
+      >
+        {children}
+      </CatalogItemInsertSnapshotProvider>
+    </SlotControls.Provider>
+  );
+}

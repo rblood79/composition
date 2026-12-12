@@ -1,5 +1,5 @@
 import "fake-indexeddb/auto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { CatalogGraph } from "../../../../../../packages/shared/src/catalog/document/graph";
 import { buildCodeCatalogLibrary } from "../../../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
 import type {
@@ -223,6 +223,63 @@ describe("ADR-248 Phase 4e-3b Canvas gestures", () => {
       }
     },
   );
+
+  it("한 drop 판정은 flow 자식의 참여·상자를 한 번 읽어 슬롯·문서 인덱스·가이드를 공유한다", async () => {
+    const { workspace, scene, gestures, record, box, center, children } =
+      await open();
+    try {
+      workspace.selectRecords([record("a")]);
+      const [x, y] = center("a");
+      expect(gestures.beginMove(x, y, record("a"))).toBe(true);
+      const internal = gestures as unknown as {
+        gesture: unknown;
+        dropTarget(
+          x: number,
+          y: number,
+          gesture: unknown,
+        ): {
+          container: string;
+          index: number;
+          slot: number;
+          line: { y: number; height: number };
+        };
+        flowEntries(
+          container: { id: string },
+          dragged: ReadonlySet<string>,
+        ): unknown[];
+      };
+      const reads = vi.spyOn(internal, "flowEntries");
+      const last = box("c");
+      try {
+        const target = internal.dropTarget(
+          x,
+          last.y + last.height - 1,
+          internal.gesture,
+        );
+        expect(target).toMatchObject({
+          container: record("list"),
+          index: 2,
+          slot: 2,
+          line: { y: last.y + last.height, height: 0 },
+        });
+        expect(
+          reads.mock.calls.filter(
+            ([container]) => container.id === record("list"),
+          ),
+        ).toHaveLength(1);
+      } finally {
+        reads.mockRestore();
+      }
+      expect(gestures.update(x, last.y + last.height - 1, 1)).toBe(true);
+      expect(gestures.finish()).toBe(true);
+      expect(children("list")).toEqual([id("b"), id("c"), id("a")]);
+      workspace.undo();
+      expect(children("list")).toEqual([id("a"), id("b"), id("c")]);
+    } finally {
+      scene.dispose();
+      workspace.dispose();
+    }
+  });
 
   it("reorders among siblings on release (one history step); undo restores; below the threshold nothing", async () => {
     const { workspace, gestures, record, box, center, children } = await open();

@@ -55,6 +55,7 @@ const EXCLUDED = [
   // (166,000,132 ↔ 165,946,884 같은 코드). 판정은 `render.grCacheNearLimitFrames` (A) 가 맡는다.
   /^render\.grCacheUsageMax$/,
   /^v8\.topApp/,
+  /^v8\.fullAppCounts/,
   /^v8\.topDeps/,
   // ADR-307 Phase 4: every function's call count under its bundle name — diagnosis only (a
   // production bundle's names change per build; the top 400 cut moves with any count).
@@ -107,7 +108,8 @@ export function flattenCounts(counts) {
   };
   walk(counts, "");
   const sourceCounts = new Map();
-  for (const f of counts?.v8?.topApp ?? []) {
+  // 구 보고서는 topApp만 있다. 새 보고서는 같은 source/function 집계로 전체 관측값을 읽는다.
+  for (const f of counts?.v8?.fullAppCounts ?? counts?.v8?.topApp ?? []) {
     const key = `v8.fn.${f.file}#${f.fn}`;
     if (EXCLUDED.some((re) => re.test(key))) continue;
     const existing = sourceCounts.get(key);
@@ -179,9 +181,9 @@ export function effectiveCeiling(ratchet, seed, cls, grade, key, today) {
  * missingKeys (필수 키가 결과에 없음 — 측정 누락, 차단).
  */
 /**
- * 함수별 호출 수 (`v8.fn.*`) 는 상위 20 만 기록된다. 목록에 없으면 0 이 아니라 "순위 밖" 이다 — 0 으로 읽으면 다른
+ * 구 보고서의 함수별 호출 수 (`v8.fn.*`) 는 상위 20만 기록된다. 목록에 없으면 0이 아니라 "순위 밖"이다 — 0으로 읽으면 다른
  * 함수에 밀려난 것만으로 하향 (→ 0) 이 기록되고, 다시 순위에 들면 회귀 없이 차단된다. 그래서 판정하지 않는다.
- * 상한 0 은 "상위 20 밖에 머문다" 는 뜻이 된다.
+ * 새 fullAppCounts의 관측0은 키가 있으므로 정상 판정하며, 누락은 여전히0으로 합성하지 않는다.
  */
 function isUnranked(actual, key) {
   return key.startsWith("v8.fn.") && !(key in actual);

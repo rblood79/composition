@@ -38,7 +38,10 @@ import {
   componentPageNodeId,
 } from "../originView";
 import type { CatalogTextMeasure } from "../compositionRoot";
-import { composeOver } from "../../../../../../packages/shared/src/catalog/commands/compose";
+import {
+  composeOver,
+  type CatalogCommand,
+} from "../../../../../../packages/shared/src/catalog/commands/compose";
 import { CatalogStepAbortedError, CatalogSubscriberError } from "../controller";
 import { nodeLayoutEngine } from "./support/nodeLayoutEngine";
 import { withoutThemes } from "./support/olderProject";
@@ -294,7 +297,8 @@ describe("ADR-248 Phase 4e-4d-4 Themes", () => {
     ]) {
       compute.mockClear();
       action();
-      expect(compute).toHaveBeenCalledTimes(1);
+      // A fresh root reads the new tokens; identical complete engine inputs reuse geometry.
+      expect(compute).not.toHaveBeenCalled();
       expect(steps.at(-1)).toBe(fill());
       expect(fill()).toBe(read("{color.accent}", "light"));
     }
@@ -328,7 +332,16 @@ describe("ADR-248 Phase 4e-4d-4 Themes", () => {
     vi.spyOn(engine, "computeLayout").mockImplementationOnce(() => {
       throw new Error("THEME_LAYOUT_FAILED");
     });
-    expect(() => workspace.execute(setActiveTheme({ id: THEME }))).toThrow(
+    // An actual box change exercises the rebuild failure, rather than an exact-input reuse.
+    const changeTheme: CatalogCommand = (reader) =>
+      composeOver(reader, "Theme and width", [
+        setActiveTheme({ id: THEME }),
+        setFields({
+          targets: [{ kind: "node", id: BUTTON }],
+          sizing: { width: { kind: "set", value: 240 } },
+        }),
+      ]);
+    expect(() => workspace.execute(changeTheme)).toThrow(
       CatalogStepAbortedError,
     );
     expect(graph.exportDocument()).toEqual(before);
@@ -343,7 +356,7 @@ describe("ADR-248 Phase 4e-4d-4 Themes", () => {
     await workspace.runtime.save();
     expect(await storage.load(graph.projectId, library)).toEqual(before);
     // A retry must not keep the failed theme key or the old root's revision.
-    workspace.execute(setActiveTheme({ id: THEME }));
+    workspace.execute(changeTheme);
     expect(workspace.root.colorMode).toBe("dark");
   });
 

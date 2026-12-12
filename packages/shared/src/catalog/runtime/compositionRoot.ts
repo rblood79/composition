@@ -712,6 +712,27 @@ export interface CatalogRootMetrics {
   readonly traversedWholeInputGraph: boolean;
 }
 
+// Parts and their wraps are immutable inputs; an apply replaces the parts array. Index each
+// version once so a page body's content wrapper does not scan all children for every child.
+const wrapperIndexes = new WeakMap<
+  readonly CatalogComposedPart[],
+  ReadonlyMap<string, CatalogComposedPart>
+>();
+function wrapperIndex(
+  parts: readonly CatalogComposedPart[],
+): ReadonlyMap<string, CatalogComposedPart> {
+  let index = wrapperIndexes.get(parts);
+  if (!index) {
+    const next = new Map<string, CatalogComposedPart>();
+    for (const part of parts)
+      for (const id of part.wraps ?? [])
+        // The original find chose the first part when two wrappers name the same child.
+        if (!next.has(id)) next.set(id, part);
+    index = next;
+    wrapperIndexes.set(parts, index);
+  }
+  return index;
+}
 /**
  * A record's Rust children: its leading composed parts, its children (a wrapper part standing in
  * for the children it wraps, at the first of them), then its Slot chrome.
@@ -722,14 +743,25 @@ function layoutChildrenOf(
   chromeId: string | undefined,
   orderOf?: (id: string) => number,
 ): string[] {
-  const wrapped = new Set(parts.flatMap((part) => part.wraps ?? []));
+  if (!parts.length) {
+    const out = [...orderedChildren(children, orderOf)];
+    if (chromeId) out.push(chromeId);
+    return out;
+  }
+  const wrappers = wrapperIndex(parts);
   const out = parts
-    .filter((part) => !part.wraps && !wrapped.has(part.id))
+    .filter((part) => !part.wraps && !wrappers.has(part.id))
     .map((part) => part.id);
+  const placed = new Set(out);
   for (const child of orderedChildren(children, orderOf)) {
-    const wrapper = parts.find((part) => part.wraps?.includes(child));
-    if (!wrapper) out.push(child);
-    else if (!out.includes(wrapper.id)) out.push(wrapper.id);
+    const wrapper = wrappers.get(child);
+    if (!wrapper) {
+      out.push(child);
+      placed.add(child);
+    } else if (!placed.has(wrapper.id)) {
+      out.push(wrapper.id);
+      placed.add(wrapper.id);
+    }
   }
   // (A wrapper that stands with nothing in it — `standsEmpty`.)
   for (const part of parts)
@@ -1283,6 +1315,8 @@ export interface CatalogRowRemainderArea {
 }
 
 export interface CatalogRootOptions {
+  /** Theme replacement only: resolve fresh, then compare against these current engine inputs. */
+  reuseGeometryFrom?: CatalogCompositionRoot;
   /** Coordinate an environment change with this transaction, before consumers are published. */
   consumeStep?: (
     step: Parameters<CatalogStepConsumer>[0],
@@ -2509,6 +2543,7 @@ export class CatalogCompositionRoot {
   private readonly authoredVisualOf = (node: CatalogConsumerNode) =>
     catalogAuthoredVisual(this, node);
   private readonly layout: PersistentLayoutTree;
+  private geometryCandidate: CatalogCompositionRoot | undefined;
   /** Active breakpoint (desktop-first cascade); a switch builds a new root (cold path). */
   readonly breakpoint: BreakpointName;
   /** Product layout: each page a frame on the ADR-232 page container grid. */
@@ -2711,7 +2746,7 @@ export class CatalogCompositionRoot {
 
   constructor(
     readonly runtime: CatalogRuntime,
-    engine: LayoutEngineAPI,
+    private readonly engine: LayoutEngineAPI,
     readonly viewport: { width: number; height: number },
     readonly state?: StateName,
     private readonly slotChromeContext?: SlotChromeContext,
@@ -2832,19 +2867,32 @@ export class CatalogCompositionRoot {
     this.stateSource = options.state;
     this.definitionView = options.definitionView;
     this.stagedLoad = options.stagedLoad;
-    // Definite-zero heights shrink their column children (CSS-FLEXBOX-1 §9.8). The engine keeps
-    // this off by default so the current Builder's output is unchanged until the Phase 4 cutover.
-    engine.setDefiniteZeroHeight?.(true);
     this.devicePixelRatio = options.devicePixelRatio;
-    if (options.devicePixelRatio)
-      engine.setDevicePixelRatio?.(options.devicePixelRatio);
-    this.layout = new PersistentLayoutTree(engine);
+    this.layout = new PersistentLayoutTree(engine, {
+      definiteZeroHeight: true,
+      devicePixelRatio: this.devicePixelRatio,
+    });
+    this.geometryCandidate = options.reuseGeometryFrom;
     // `vw` · `vh` are of the breakpoint's page — the viewport the Preview iframe shows (Blink
     // `CSSToLengthConversionData::ViewportSize`). Unset, the engine used 1920×1080 on every
     // breakpoint (the old pipeline's call went with `78469745d` — `50vw` was 960 on a 390 page).
-    this.layout.setViewport(viewport.width, viewport.height);
+    // A candidate must not change the previous engine's environment before exact comparison.
+    // Its fresh layout reader has no handles while the full resolver runs.
+    if (!this.geometryCandidate) this.initializeLayoutEngine();
     this.currentMetrics = this.emptyMetrics(runtime.graph.revision);
     this.loadInitial();
+  }
+
+  private initializeLayoutEngine(): void {
+    this.engine.setDefiniteZeroHeight?.(true);
+    if (this.devicePixelRatio)
+      this.engine.setDevicePixelRatio?.(this.devicePixelRatio);
+    this.layout.setViewport(this.viewport.width, this.viewport.height);
+  }
+
+  /** An external row/measure callback reading the old root aborts speculative construction. */
+  guardGeometryReads(): ReturnType<PersistentLayoutTree["guardGeometryReads"]> {
+    return this.layout.guardGeometryReads();
   }
 
   get metrics(): CatalogRootMetrics {
@@ -2918,13 +2966,17 @@ export class CatalogCompositionRoot {
   /** ADR-286 R8 — the roots drawing what changed data entries (`ids`) feed. */
   /** ADR-286 — the site's language (`ProjectEntry.site.lang`), the app's locale; absent = none set. */
   siteLocale(): string | undefined {
-    const project = this.runtime.graph.getEntry(this.runtime.graph.projectId);
+    const graph = this.runtime.graph;
+    const project = graph.getEntry(graph.projectId);
     return project?.kind === "project" ? project.site?.lang : undefined;
   }
   /** What RAC reads when a node sets no locale: the site's language, else the environment's. */
   get environmentLocale(): string | undefined {
     return this.siteLocale() ?? this.locale;
   }
+  /** The Sheet viewport alone needs its current direction; other records do not read the locale. */
+  private readonly sheetLocale = (): string =>
+    this.environmentLocale ?? "en-US";
   /** The site language the records were last resolved with (a change redraws every root). */
   private resolvedSiteLocale: string | undefined | null = null;
   /**
@@ -3176,11 +3228,8 @@ export class CatalogCompositionRoot {
   /** The composed part laying a record out in its parent's place (a wrapper — `wraps`), if any. */
   wrapperPartOf(id: string): CatalogComposedPart | undefined {
     const parentId = this.records.get(id)?.parentId;
-    return parentId
-      ? this.composedParts
-          .get(parentId)
-          ?.find((part) => part.wraps?.includes(id))
-      : undefined;
+    const parts = parentId ? this.composedParts.get(parentId) : undefined;
+    return parts ? wrapperIndex(parts).get(id) : undefined;
   }
 
   getGeometry(ids: Iterable<string>): ReadonlyMap<string, LayoutResult> {
@@ -4261,6 +4310,7 @@ export class CatalogCompositionRoot {
   /** Restore this root's engine inputs after an aborted environment/root replacement. */
   restoreLayout(): void {
     this.layout.reset();
+    this.initializeLayoutEngine();
     this.buildLayout();
   }
   /** Undo a partial apply: maps from the journal, then the layout tree from the restored maps. */
@@ -5636,29 +5686,30 @@ export class CatalogCompositionRoot {
     //  header's color — S2 `currentColor`; the DOM's `color: inherit`.)
     //  (The chevron glyph always — the Button's part rule colors an icon in it, which reads as a
     //  write; a TreeItem's chevron glyph is the same.)
-    const sideNavOwner =
-      catalogSideNavChevronGlyphItem(record, get, this.typeOf) ??
-      (catalogHasAuthoredColor(this, record)
-        ? undefined
-        : this.typeOf(record) === "Icon"
-          ? catalogSideNavRowItemOf(record, get, this.typeOf)
-          : this.typeOf(record) === "Text"
-            ? catalogSideNavTextOwner(record, get, this.typeOf)
-            : undefined);
-    // (A Text that writes its own color still takes its owner's type — the DOM inherits the size ·
-    //  weight · line height whatever the inline color.)
-    const typeOwner =
-      !sideNavOwner && this.typeOf(record) === "Text"
+    const recordType = this.typeOf(record);
+    const unlessColorAuthored = (owner: CatalogConsumerNode | undefined) =>
+      owner && !catalogHasAuthoredColor(this, record) ? owner : undefined;
+    const textOwner =
+      recordType === "Text"
         ? catalogSideNavTextOwner(record, get, this.typeOf)
         : undefined;
-    if (typeOwner)
+    const sideNavOwner =
+      recordType === "Icon"
+        ? (catalogSideNavChevronGlyphItem(record, get, this.typeOf) ??
+          unlessColorAuthored(
+            catalogSideNavRowItemOf(record, get, this.typeOf),
+          ))
+        : unlessColorAuthored(textOwner);
+    // (A Text that writes its own color still takes its owner's type — the DOM inherits the size ·
+    //  weight · line height whatever the inline color.)
+    if (textOwner && !sideNavOwner)
       return {
         ...derived,
         ...sideNavText(
           catalogAuthoredVisual(this, record),
-          typeOwner,
+          textOwner,
           catalogDerivedProps(
-            typeOwner,
+            textOwner,
             get,
             this.typeOf,
             this.environmentLocale,
@@ -5668,7 +5719,7 @@ export class CatalogCompositionRoot {
       };
     if (
       derived?._searchFieldPart === true &&
-      this.typeOf(record) === "Icon" &&
+      recordType === "Icon" &&
       !catalogHasAuthoredColor(this, record)
     ) {
       const color = catalogRuleTextColor({
@@ -5688,7 +5739,7 @@ export class CatalogCompositionRoot {
     // 명시적인 currentColor 상속은 부모 part rule의 정지 색보다 우선한다.
     // 색상을 직접 편집하면 이 경로에서 빠져 자신의 저작값을 유지한다.
     const inheritedColorOwner =
-      this.typeOf(record) === "Icon" && record.visual.color === "inherit"
+      recordType === "Icon" && record.visual.color === "inherit"
         ? get(record.parentId)
         : undefined;
     const glyphItem =
@@ -5703,9 +5754,9 @@ export class CatalogCompositionRoot {
         : undefined) ??
       catalogItemRemoveGlyphItem(record, get, this.typeOf) ??
       catalogTreeChevronGlyphItem(record, get, this.typeOf) ??
-      (catalogHasAuthoredColor(this, record)
-        ? undefined
-        : catalogDisabledTreeItemLabelItem(record, get, this.typeOf)) ??
+      unlessColorAuthored(
+        catalogDisabledTreeItemLabelItem(record, get, this.typeOf),
+      ) ??
       sideNavOwner;
     // (A label in a layout frame — a Tag's content `div` — takes its item's color too.)
     const item = glyphItem ?? catalogPartParent(record, get, this.typeOf);
@@ -5797,7 +5848,7 @@ export class CatalogCompositionRoot {
         ? toggleGlyphOwner
         : undefined);
     const type =
-      typographyOwner && this.typeOf(record) === "Text"
+      typographyOwner && recordType === "Text"
         ? sideNavText(
             catalogAuthoredVisual(this, record),
             typographyOwner,
@@ -5868,11 +5919,29 @@ export class CatalogCompositionRoot {
       )?.draggable === true
     );
   }
-  /** Registered type name of a record (rule key, else definition name). */
-  readonly typeOf = (node: CatalogConsumerNode): string =>
-    node.ruleId ??
-    this.runtime.graph.getDefinition(node.definitionId as DefinitionId)?.name ??
-    "";
+  private typeMemo:
+    | {
+        readonly graph: CatalogRuntime["graph"];
+        readonly revision: number;
+        readonly names: Map<string, string>;
+      }
+    | undefined;
+  /** Registered type name of a record (rule key, else this graph revision's definition name). */
+  readonly typeOf = (node: CatalogConsumerNode): string => {
+    if (node.ruleId != null) return node.ruleId;
+    const graph = this.runtime.graph;
+    let memo = this.typeMemo;
+    if (!memo || memo.graph !== graph || memo.revision !== graph.revision) {
+      memo = { graph, revision: graph.revision, names: new Map() };
+      this.typeMemo = memo;
+    }
+    const held = memo.names.get(node.definitionId);
+    if (held !== undefined) return held;
+    const name =
+      graph.getDefinition(node.definitionId as DefinitionId)?.name ?? "";
+    memo.names.set(node.definitionId, name);
+    return name;
+  };
   /**
    * ADR-279 후속 (user 2026-10-22): a project component's origin drawn itself — the Local page
    * card's ◆ root (the record's source is the template root) — opens its overlay body
@@ -6343,8 +6412,9 @@ export class CatalogCompositionRoot {
     //  are the list box's — `catalogCascaderItemRow` `pass`.)
     if (record.derivedProps?._cascaderRow === "pass" && !record.hidden)
       return { display: "contents" };
+    const type = this.typeOf(record);
     // (An empty Skeleton — ADR-314 결정 3: the Canvas's edit-only placeholder box; the DOM has none.)
-    if (catalogEmptyDropSpot(this.typeOf(record), record.children.length))
+    if (catalogEmptyDropSpot(type, record.children.length))
       return { ...CATALOG_EMPTY_DROP_SPOT_STYLE };
     const frame = this.pageFrameStyle(record);
     // (ADR-315 Phase 6 — a merged Table's body Row · Cell: the row line its Cells draw is in their
@@ -6362,7 +6432,7 @@ export class CatalogCompositionRoot {
     const style = styleOf(
       lined,
       this.textMeasure,
-      this.typeOf(record),
+      type,
       this.wrapHeights.get(record.id),
       this.segmentText(record, get),
       "",
@@ -6404,8 +6474,7 @@ export class CatalogCompositionRoot {
         catalogTreeItemLayout(record, get, this.typeOf) ??
         // (ADR-300: a SideNav row's level indent · a collapsed panel's width. A row part's place is
         //  the `SideNavItem` sheet's — the DOM inlines what the author wrote over it.)
-        (this.typeOf(record) === "SideNavPanel" ||
-        this.typeOf(record) === "SideNavSection"
+        (type === "SideNavPanel" || type === "SideNavSection"
           ? catalogSideNavPartLayout(record, get, this.typeOf)
           : this.authoredOver(
               record,
@@ -6441,22 +6510,11 @@ export class CatalogCompositionRoot {
       //  wrote after it, so a written key wins here too (2026-11-14 감사). A SheetContent's 100% is
       //  RAC's over the author's in the DOM too, and a SheetOverlay stays the viewport: the DOM's
       //  Sheet is placed by the viewport whatever the overlay's written size.)
-      ...(this.typeOf(record) === "SheetContent" ||
-      this.typeOf(record) === "SheetOverlay"
-        ? catalogSheetPartLayout(
-            record,
-            get,
-            this.typeOf,
-            this.environmentLocale ?? "en-US",
-          )
+      ...(type === "SheetContent" || type === "SheetOverlay"
+        ? catalogSheetPartLayout(record, get, this.typeOf, this.sheetLocale)
         : this.authoredOver(
             record,
-            catalogSheetPartLayout(
-              record,
-              get,
-              this.typeOf,
-              this.environmentLocale ?? "en-US",
-            ),
+            catalogSheetPartLayout(record, get, this.typeOf, this.sheetLocale),
           )),
       // (A Popover's place is RAC's in the DOM too — `useOverlayPosition` writes it on the element
       //  after the render, over the author's inset.)
@@ -6473,11 +6531,11 @@ export class CatalogCompositionRoot {
       ...(record.hidden ? {} : this.fieldBoxLayout(record, get)),
       ...(!withoutAddedRoom &&
       !record.hidden &&
-      catalogItemTrailingIcon(this.typeOf(record), record.props) &&
-      catalogLinkOutCardEndInset(this.typeOf(record)) === undefined
+      catalogItemTrailingIcon(type, record.props) &&
+      catalogLinkOutCardEndInset(type) === undefined
         ? {
             paddingRight: `${catalogLinkOutPaddingRight(
-              this.typeOf(record),
+              type,
               record.props.size,
               Number.parseFloat(String(style.paddingRight ?? "0")) || 0,
             )}px`,
@@ -8036,8 +8094,25 @@ export class CatalogCompositionRoot {
       children: rootChildren.map((id) => indexes.get(id)!),
     });
     childIds.set("catalog:root", rootChildren);
-    this.layout.buildFull("catalog:root", batch, childIds);
-    this.layout.computeLayout(this.viewport.width, this.viewport.height);
+    const candidate = this.geometryCandidate;
+    this.geometryCandidate = undefined;
+    const adopted =
+      candidate &&
+      this.layout.tryAdoptCurrentInputs(
+        candidate.layout,
+        "catalog:root",
+        batch,
+        childIds,
+        this.viewport,
+      );
+    if (!adopted) {
+      if (candidate) {
+        this.layout.reset();
+        this.initializeLayoutEngine();
+      }
+      this.layout.buildFull("catalog:root", batch, childIds);
+      this.layout.computeLayout(this.viewport.width, this.viewport.height);
+    }
     this.rewrap(this.records.keys());
     this.settleTagRows();
     this.settleListsInOverlays();

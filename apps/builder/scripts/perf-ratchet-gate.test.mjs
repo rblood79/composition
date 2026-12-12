@@ -285,6 +285,55 @@ test("flattenCounts — v8 상위 함수는 file#fn 키, 합계·게이지는 �
   });
 });
 
+test("함수 판정은 full 카운트를 우선하고 top20 밖의 호출·실측0·누락을 구분한다", () => {
+  const low = "v8.fn.src/a.ts#existingLowRank";
+  const zero = "v8.fn.src/a.ts#executedZero";
+  const missing = "v8.fn.src/a.ts#notMeasured";
+  const flat = flattenCounts({
+    v8: {
+      topApp: [{ file: "src/a.ts", fn: "displayOnly", n: 999 }],
+      fullAppCounts: [
+        { file: "src/a.ts", fn: "existingLowRank", n: 3 },
+        { file: "src/a.ts", fn: "executedZero", n: 0 },
+      ],
+    },
+  });
+  assert.equal(flat[low], 3);
+  assert.equal(flat[zero], 0);
+  assert.equal(missing in flat, false);
+  assert.equal("v8.fn.src/a.ts#displayOnly" in flat, false);
+  assert.equal(
+    Object.keys(flat).some((key) => key.startsWith("v8.fullAppCounts.")),
+    false,
+  );
+  const r = ratchet();
+  r.seeds[60].select.A = { [low]: 2, [zero]: 5, [missing]: 7 };
+  const verdict = judge(r, measure(flat));
+  assert.deepEqual(
+    verdict.overA.map((over) => over.path),
+    [`seeds.60.select.A.${low}`],
+  );
+  assert.deepEqual(
+    verdict.lowerable.map((under) => under.path),
+    [`seeds.60.select.A.${zero}`],
+  );
+});
+
+test("full 함수 목록도 file별 동일 함수 max와 기존 source identity 정규화 합산을 유지한다", () => {
+  const flat = flattenCounts({
+    v8: {
+      fullAppCounts: [
+        { file: "src/builder/catalogRuntime/react.runtime.ts", fn: "f", n: 4 },
+        { file: "src/builder/catalogRuntime/react.runtime.ts", fn: "f", n: 7 },
+        { file: "src/builder/catalogRuntime/react.tsx", fn: "f", n: 3 },
+      ],
+    },
+  });
+  assert.deepEqual(flat, {
+    "v8.fn.src/builder/catalogRuntime/react.tsx#f": 10,
+  });
+});
+
 test("revision — push 대상 ≠ HEAD · 런타임 tracked 변경은 문제, untracked 는 무시", () => {
   assert.deepEqual(
     revisionProblems("aaa", { head: "aaa", dirtyLines: ["?? apps/x.tmp"] }),

@@ -53,6 +53,15 @@ export interface PersistentBatchNode {
   elementId: string;
 }
 
+export interface PersistentLayoutEnvironment {
+  readonly devicePixelRatio?: number;
+  readonly definiteZeroHeight: boolean;
+}
+
+// A new root may inherit a settled tree, but an older reader cannot inherit it again after
+// another tree wrote to that same engine. This tracks ownership without retaining old roots.
+const engineOwners = new WeakMap<LayoutEngineAPI, PersistentLayoutTree>();
+
 // ─── 클래스 ───────────────────────────────────────────────────────────
 
 /**
@@ -73,6 +82,11 @@ export class PersistentLayoutTree {
   private rootHandle: EngineNodeHandle | null = null;
   /** Bumped by every call that can change a layout result (see `generation`). */
   private _generation = 0;
+  private computedGeneration = -1;
+  private viewport: { width: number; height: number } | undefined;
+  private computedSize: { width: number; height: number } | undefined;
+  private geometryReadGuard: { error: Error; read: boolean } | undefined;
+  private readonly environment: PersistentLayoutEnvironment | undefined;
 
   /**
    * elementId → 엔진 node handle 매핑.
@@ -99,6 +113,8 @@ export class PersistentLayoutTree {
    * 자식 구조 변경 여부를 O(1)로 감지한다.
    */
   private childrenHashMap = new Map<string, string>();
+  /** Actual engine children, including incremental edits; comma-joined hashes are not exact. */
+  private appliedChildren = new Map<string, readonly string[]>();
 
   /**
    * ADR-267 — the elements whose applied style is `position: sticky`: the only ones whose
@@ -125,8 +141,108 @@ export class PersistentLayoutTree {
    * @param engine - (테스트용) 주입할 레이아웃 엔진. 생략 시
    *   `createLayoutEngine()` factory 로 자체 엔진(engine)을 획득한다.
    */
-  constructor(engine: LayoutEngineAPI) {
+  constructor(
+    engine: LayoutEngineAPI,
+    environment?: PersistentLayoutEnvironment,
+  ) {
     this.engine = engine;
+    this.environment = environment ? { ...environment } : undefined;
+  }
+
+  /** Abort a speculative root if an external callback reads the previous root's geometry. */
+  guardGeometryReads(): {
+    release(): void;
+    wasRead(): boolean;
+  } {
+    const previous = this.geometryReadGuard;
+    const guard = {
+      error: new Error("LAYOUT_READ_DURING_CANDIDATE"),
+      read: false,
+    };
+    this.geometryReadGuard = guard;
+    return {
+      release: () => {
+        if (this.geometryReadGuard === guard) this.geometryReadGuard = previous;
+      },
+      wasRead: () => guard.read,
+    };
+  }
+
+  /**
+   * Inherit only the currently owned, successfully computed JSON engine inputs. Every style field
+   * participates: no paint/typography exceptions, stale constructor batch or hash-only matches.
+   */
+  tryAdoptCurrentInputs(
+    source: PersistentLayoutTree,
+    rootElementId: string,
+    batch: readonly PersistentBatchNode[],
+    childIds: ReadonlyMap<string, readonly string[]>,
+    viewport: { width: number; height: number },
+  ): boolean {
+    if (
+      source === this ||
+      source.engine !== this.engine ||
+      !this.engine.isAvailable() ||
+      this.engine.hasBinaryProtocol() ||
+      engineOwners.get(this.engine) !== source ||
+      !this.environment ||
+      !source.environment ||
+      this.environment.devicePixelRatio !==
+        source.environment.devicePixelRatio ||
+      this.environment.definiteZeroHeight !==
+        source.environment.definiteZeroHeight ||
+      source.computedGeneration !== source._generation ||
+      source.computedSize?.width !== viewport.width ||
+      source.computedSize?.height !== viewport.height ||
+      source.viewport?.width !== viewport.width ||
+      source.viewport?.height !== viewport.height ||
+      source.rootHandle === null ||
+      source.handleMap.get(rootElementId) !== source.rootHandle ||
+      batch.at(-1)?.elementId !== rootElementId ||
+      batch.length !== source.handleMap.size ||
+      this.engine.nodeCount() !== source.handleMap.size
+    )
+      return false;
+    const seen = new Set<string>();
+    for (const node of batch) {
+      if (
+        seen.has(node.elementId) ||
+        !source.handleMap.has(node.elementId) ||
+        JSON.stringify(node.style) !== source._lastJsonMap.get(node.elementId)
+      )
+        return false;
+      seen.add(node.elementId);
+      const requested = childIds.get(node.elementId);
+      const current = source.appliedChildren.get(node.elementId);
+      if (
+        !requested ||
+        !current ||
+        requested.length !== current.length ||
+        node.children.length !== requested.length
+      )
+        return false;
+      for (let i = 0; i < requested.length; i++)
+        if (
+          requested[i] !== current[i] ||
+          batch[node.children[i]]?.elementId !== requested[i] ||
+          !source.handleMap.has(requested[i])
+        )
+          return false;
+    }
+    this.rootHandle = source.rootHandle;
+    this.handleMap = new Map(source.handleMap);
+    this._lastJsonMap = new Map(source._lastJsonMap);
+    this._appliedStyleObjects = new Map(source._appliedStyleObjects);
+    this.childrenHashMap = new Map(source.childrenHashMap);
+    this.appliedChildren = new Map(source.appliedChildren);
+    this.stickyIds = new Set(source.stickyIds);
+    this.elementIdByHandle = new Map(source.elementIdByHandle);
+    this.viewport = { ...viewport };
+    this.computedSize = { ...viewport };
+    this._generation = source._generation + 1;
+    this.computedGeneration = this._generation;
+    engineOwners.set(this.engine, this);
+    return true;
   }
 
   // ─── 상태 조회 ──────────────────────────────────────────────────────
@@ -136,7 +252,7 @@ export class PersistentLayoutTree {
    */
   /**
    * Changes whenever a layout result can change: every engine write (style · children · node add or
-   * remove · viewport · build · reset) and every `computeLayout`. A reader may keep results it read
+   * remove · viewport · build · reset), ownership adoption and every `computeLayout`. A reader may keep results it read
    * at one generation for as long as the generation is the same (CANVAS_PERF_SCALING_2026-11 B2).
    */
   get generation(): number {
@@ -198,6 +314,8 @@ export class PersistentLayoutTree {
     batch: PersistentBatchNode[],
     filteredChildIds: Map<string, string[]>,
   ): EngineNodeHandle[] {
+    this._generation++;
+    engineOwners.set(this.engine, this);
     // 1. WASM 호출 — binary protocol 사용 가능 시 TypedArray, 아니면 JSON fallback
     let handles: number[];
     if (this.engine.hasBinaryProtocol()) {
@@ -226,6 +344,7 @@ export class PersistentLayoutTree {
     // 2. 내부 맵 초기화 후 새 상태로 구성
     this.handleMap.clear();
     this.childrenHashMap.clear();
+    this.appliedChildren.clear();
     this._lastJsonMap.clear();
     this._appliedStyleObjects.clear();
     this.stickyIds.clear();
@@ -244,10 +363,13 @@ export class PersistentLayoutTree {
       const childHash =
         childIds && childIds.length > 0 ? childIds.join(",") : "";
       this.childrenHashMap.set(node.elementId, childHash);
+      this.appliedChildren.set(
+        node.elementId,
+        node.children.map((index) => batch[index]?.elementId),
+      );
     }
 
     // post-order에서 루트는 항상 배열의 마지막 항목
-    this._generation++;
     this.rootHandle = handles[handles.length - 1];
 
     if ((import.meta as ImportMeta & { env?: { DEV?: boolean } }).env?.DEV) {
@@ -301,6 +423,7 @@ export class PersistentLayoutTree {
     // `styleOf` 결과는 이미 "Npx" 형식으로 정규화되어 있으므로
     // normalizeStyle() 이중 변환을 방지하기 위해 updateStyleRaw() 사용
     this._generation++;
+    engineOwners.set(this.engine, this);
     this.engine.updateStyleRaw(handle, json);
     this._lastJsonMap.set(elementId, json);
     this._appliedStyleObjects.delete(elementId);
@@ -316,6 +439,7 @@ export class PersistentLayoutTree {
     const handle = this.handleMap.get(elementId);
     if (handle === undefined) return false;
     this._generation++;
+    engineOwners.set(this.engine, this);
     this.engine.markDirty(handle);
     return true;
   }
@@ -346,8 +470,13 @@ export class PersistentLayoutTree {
       .filter((h): h is EngineNodeHandle => h !== undefined);
 
     this._generation++;
+    engineOwners.set(this.engine, this);
     this.engine.setChildren(parentHandle, childHandles);
     this.childrenHashMap.set(parentId, hash);
+    this.appliedChildren.set(
+      parentId,
+      childIds.filter((id) => this.handleMap.has(id)),
+    );
     return true;
   }
 
@@ -372,11 +501,13 @@ export class PersistentLayoutTree {
     const json = JSON.stringify(styleRecord);
     // normalizeStyle() 이중 변환 방지를 위해 createNodeRaw() 사용
     this._generation++;
+    engineOwners.set(this.engine, this);
     const handle = this.engine.createNodeRaw(json);
     this.handleMap.set(elementId, handle);
     this.elementIdByHandle.set(handle, elementId);
     this._lastJsonMap.set(elementId, json);
     this._appliedStyleObjects.delete(elementId);
+    this.appliedChildren.set(elementId, []);
     this.trackSticky(elementId, styleRecord);
     // childrenHashMap은 updateChildren() 호출 시 설정
     return handle;
@@ -394,6 +525,7 @@ export class PersistentLayoutTree {
     const handle = this.handleMap.get(elementId);
     if (handle === undefined) return;
     this._generation++;
+    engineOwners.set(this.engine, this);
 
     try {
       this.engine.removeNode(handle);
@@ -403,6 +535,7 @@ export class PersistentLayoutTree {
       this._lastJsonMap.delete(elementId);
       this._appliedStyleObjects.delete(elementId);
       this.childrenHashMap.delete(elementId);
+      this.appliedChildren.delete(elementId);
       this.stickyIds.delete(elementId);
       if (this.elementIdByHandle.get(handle) === elementId)
         this.elementIdByHandle.delete(handle);
@@ -427,7 +560,10 @@ export class PersistentLayoutTree {
       );
     }
     this._generation++;
+    engineOwners.set(this.engine, this);
     this.engine.computeLayout(this.rootHandle, availableWidth, availableHeight);
+    this.computedGeneration = this._generation;
+    this.computedSize = { width: availableWidth, height: availableHeight };
   }
 
   /**
@@ -436,7 +572,9 @@ export class PersistentLayoutTree {
    */
   setViewport(width: number, height: number): void {
     this._generation++;
+    engineOwners.set(this.engine, this);
     this.engine.setViewport(width, height);
+    this.viewport = { width, height };
   }
 
   /**
@@ -448,6 +586,10 @@ export class PersistentLayoutTree {
    * @returns handle → LayoutResult 매핑 (x, y, width, height)
    */
   getLayoutsBatch(): Map<EngineNodeHandle, LayoutResult> {
+    if (this.geometryReadGuard) {
+      this.geometryReadGuard.read = true;
+      throw this.geometryReadGuard.error;
+    }
     const handles = Array.from(this.handleMap.values());
     return this.engine.getLayoutsBatch(handles);
   }
@@ -465,6 +607,10 @@ export class PersistentLayoutTree {
    * @returns elementId → LayoutResult 매핑
    */
   getLayoutsForIds(elementIds: Iterable<string>): Map<string, LayoutResult> {
+    if (this.geometryReadGuard) {
+      this.geometryReadGuard.read = true;
+      throw this.geometryReadGuard.error;
+    }
     const requestedHandles: EngineNodeHandle[] = [];
     const elementIdsByHandle = new Map<EngineNodeHandle, string>();
     const seenElementIds = new Set<string>();
@@ -499,6 +645,10 @@ export class PersistentLayoutTree {
    * whose insets are all `auto` are absent (they do not stick).
    */
   getStickyConstraints(): Map<string, StickyConstraints<string | null>> {
+    if (this.geometryReadGuard) {
+      this.geometryReadGuard.read = true;
+      throw this.geometryReadGuard.error;
+    }
     const out = new Map<string, StickyConstraints<string | null>>();
     if (this.stickyIds.size === 0 || !this.engine.getStickyConstraints)
       return out;
@@ -543,6 +693,10 @@ export class PersistentLayoutTree {
    * 여기는 wire 스키마(`EngineTraceNode`) 그대로 돌려준다.
    */
   getLayoutTraceForElement(elementId: string): EngineTraceNode | null {
+    if (this.geometryReadGuard) {
+      this.geometryReadGuard.read = true;
+      throw this.geometryReadGuard.error;
+    }
     const handle = this.handleMap.get(elementId);
     if (handle === undefined) return null;
     return this.engine.getLayoutTrace?.(handle) ?? null;
@@ -559,6 +713,9 @@ export class PersistentLayoutTree {
    */
   reset(): void {
     this._generation++;
+    engineOwners.set(this.engine, this);
+    this.computedGeneration = -1;
+    this.computedSize = undefined;
     if (this.engine.isAvailable()) {
       this.engine.clear();
     }
@@ -567,6 +724,7 @@ export class PersistentLayoutTree {
     this._lastJsonMap.clear();
     this._appliedStyleObjects.clear();
     this.childrenHashMap.clear();
+    this.appliedChildren.clear();
     this.stickyIds.clear();
     this.elementIdByHandle.clear();
   }

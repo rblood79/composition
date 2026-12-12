@@ -3,10 +3,33 @@ import { ViewportController, type ViewportState } from "./ViewportController";
 import {
   finishActiveViewportInteraction,
   getViewportInteractionSession,
+  isViewportInteractionActiveFor,
   resetViewportInteractionSession,
   ViewportInteractionSession,
   type ViewportFrameScheduler,
 } from "./ViewportInteractionSession";
+
+it("하니스 관측은 소유controller만 읽고 구session의종료가 새session값을덮지 않는다", () => {
+  resetViewportInteractionSession();
+  const a = new ViewportController(),
+    b = new ViewportController();
+  const options = (controller: ViewportController) => ({
+    controller,
+    commitMirror() {},
+    readMirror: () => ({ x: 0, y: 0, scale: 1 }),
+  });
+  const first = getViewportInteractionSession(options(a));
+  first.begin("wheel-pan");
+  expect(isViewportInteractionActiveFor(a)).toBe(true);
+  const next = getViewportInteractionSession(options(b));
+  next.begin("wheel-zoom");
+  expect(isViewportInteractionActiveFor(a)).toBe(false);
+  expect(isViewportInteractionActiveFor(b)).toBe(true);
+  first.finish("interrupted");
+  expect(isViewportInteractionActiveFor(b)).toBe(true);
+  resetViewportInteractionSession();
+  expect(isViewportInteractionActiveFor(b)).toBe(false);
+});
 
 function createFrameScheduler(): ViewportFrameScheduler & {
   flush(): void;

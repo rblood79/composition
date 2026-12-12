@@ -13,7 +13,7 @@
  *   - 순서: 휴지 원색 일치 → 원색과 OKLab 거리 최소 → hover 의 명도 차가 0.06 에 가까운 값 → (같은 거리면 Light 는
  *     어둡게 · Dark 는 밝게) → 최저 글자 대비가 높은 조합 → 흰 전경 → HEX 사전순.
  */
-import { contrastRatio } from "./accentContrast";
+import { contrastRatio, relativeLuminance } from "./accentContrast";
 import { hexToOklch, oklchToHexInGamut } from "./oklchToHex";
 
 type AccentMode = "light" | "dark";
@@ -139,29 +139,60 @@ export function solveAccentFill(input: AccentFillInput): AccentFillOutcome {
   const { mode, backgrounds } = input;
   if (!hexToOklch(origin))
     return { ok: false, reason: `원색 ${input.origin} 은 HEX 가 아님` };
-  if (backgrounds.some((bg) => Number.isNaN(contrastRatio(bg, BLACK))))
+  // Each cold solve compares hundreds of candidates against the same backgrounds/foregrounds.
+  // Keep just their pure luminance within this solve; do not retain theme results across calls.
+  const luminances = new Map<string, number>();
+  const luminance = (hex: string): number => {
+    const held = luminances.get(hex);
+    if (held !== undefined) return held;
+    const value = relativeLuminance(hex);
+    luminances.set(hex, value);
+    return value;
+  };
+  const contrast = (a: string, b: string): number => {
+    const la = luminance(a);
+    const lb = luminance(b);
+    // Same operation order as contrastRatio, including NaN for non-hex inputs.
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+  };
+  if (backgrounds.some((bg) => Number.isNaN(contrast(bg, BLACK))))
     return { ok: false, reason: "배경이 HEX 가 아니라 대비를 잴 수 없음" };
 
   const foregrounds = input.foreground ? [input.foreground] : [WHITE, BLACK];
   const outer = (hex: string) =>
-    backgrounds.every((bg) => contrastRatio(hex, bg) >= OUTER_CONTRAST);
+    backgrounds.every((bg) => contrast(hex, bg) >= OUTER_CONTRAST);
   const readable = (hex: string, fg: string) =>
-    contrastRatio(hex, fg) >= TEXT_CONTRAST;
+    contrast(hex, fg) >= TEXT_CONTRAST;
   const restPass = (hex: string) =>
     outer(hex) && foregrounds.some((fg) => readable(hex, fg));
 
-  // 휴지 후보 — 원색이 먼저, 그 뒤 원색과의 OKLab 거리 순
-  let rests: string[];
-  if (input.lockedFill) rests = [input.lockedFill];
-  else {
+  // A canonical RGB origin has the unique zero distance, so it is the sorted first rest.
+  // Try its unchanged hover selection before resolving/sorting every other rest. A failure
+  // resumes the full original search, in the same order. Noncanonical and locked fills retain it.
+  function* rests(): Generator<string> {
+    if (input.lockedFill) {
+      yield input.lockedFill;
+      return;
+    }
+    const originFirst =
+      input.lockedFill === undefined &&
+      /^#[0-9a-f]{6}$/.test(origin) &&
+      restPass(origin);
+    if (originFirst) yield origin;
     const pool = candidates(origin, restPass);
     if (restPass(origin)) pool.push(origin);
-    // 원색은 자기와의 거리가 0 이라 정렬만으로 맨 앞이다.
-    rests = [...new Set(pool)].sort(
-      (a, b) =>
-        distance(a, origin) - distance(b, origin) ||
-        (a < b ? -1 : a > b ? 1 : 0),
+    const originDistances = new Map<string, number>();
+    const fromOrigin = (hex: string): number => {
+      const held = originDistances.get(hex);
+      if (held !== undefined) return held;
+      const value = distance(hex, origin);
+      originDistances.set(hex, value);
+      return value;
+    };
+    const ordered = [...new Set(pool)].sort(
+      (a, b) => fromOrigin(a) - fromOrigin(b) || (a < b ? -1 : a > b ? 1 : 0),
     );
+    for (const rest of ordered) if (!originFirst || rest !== origin) yield rest;
   }
 
   // hover 후보의 hue · chroma — 채움을 잠갔으면 그 색에서 (원색 hue 로 만든 hover 가 옆에 놓이지 않게)
@@ -179,21 +210,28 @@ export function solveAccentFill(input: AccentFillInput): AccentFillOutcome {
   };
 
   const lighter = mode === "dark";
-  for (const rest of rests) {
+  for (const rest of rests()) {
     let best:
       { hover: string; fg: string; key: (number | string)[] } | undefined;
+    let restLab: Lab | undefined;
     for (const fg of foregrounds) {
-      if (!readable(rest, fg)) continue;
+      const restContrast = contrast(rest, fg);
+      if (!(restContrast >= TEXT_CONTRAST)) continue;
       for (const hover of hoversFor(fg)) {
-        if (!input.lockedHover) {
-          if (hover.toLowerCase() === rest.toLowerCase()) continue;
-          if (distance(rest, hover) < MIN_DISTANCE) continue;
-        }
-        const dl = lab(hover).l - lab(rest).l;
+        if (!input.lockedHover && hover.toLowerCase() === rest.toLowerCase())
+          continue;
+        const p = (restLab ??= lab(rest));
+        const q = lab(hover);
+        if (
+          !input.lockedHover &&
+          Math.hypot(p.l - q.l, p.a - q.a, p.b - q.b) < MIN_DISTANCE
+        )
+          continue;
+        const dl = q.l - p.l;
         const key = [
           round(Math.abs(Math.abs(dl) - TARGET_LIGHTNESS_STEP)),
           dl > 0 === lighter ? 0 : 1,
-          -round(Math.min(contrastRatio(rest, fg), contrastRatio(hover, fg))),
+          -round(Math.min(restContrast, contrast(hover, fg))),
           fg === WHITE ? 0 : 1,
           hover,
         ];

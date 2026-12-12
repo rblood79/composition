@@ -98,26 +98,32 @@ function sortedSteps(ladder: Ladder): number[] {
     .sort((a, b) => a - b);
 }
 
-/**
- * 기준 사다리 `ref` 의 모양 (단별 L · 기준 바탕 대비) 을 (c, h) 로 옮긴다 — §3 의 1 ~ 3.
- * `refBg` = 기준 바탕 (그 모드의 gray-25), `bg` = 실제 바탕 (생성된 Tone 의 25 단).
- */
+const chromaShapes: Partial<Record<LadderMode, (l: number) => number>> = {};
+
 /**
  * Spectrum blue 사다리 (그 모드) 의 명도 → chroma 비 (가장 진한 단 = 1). 생성 사다리의 단별 chroma 모양.
  */
 function chromaShape(mode: LadderMode): (l: number) => number {
+  const cached = chromaShapes[mode];
+  if (cached) return cached;
   const points = Object.values(SPECTRUM_LADDERS.blue[mode]).map((hex) =>
     hexToOklch(hex)!,
   );
   const peak = Math.max(...points.map((p) => p.c));
-  return (l) => {
+  const shape = (l: number) => {
     let best = points[0]!;
     for (const p of points)
       if (Math.abs(p.l - l) < Math.abs(best.l - l)) best = p;
     return best.c / peak;
   };
+  chromaShapes[mode] = shape;
+  return shape;
 }
 
+/**
+ * 기준 사다리 `ref` 의 모양 (단별 L · 기준 바탕 대비) 을 (c, h) 로 옮긴다 — §3 의 1 ~ 3.
+ * `refBg` = 기준 바탕 (그 모드의 gray-25), `bg` = 실제 바탕 (생성된 Tone 의 25 단).
+ */
 export function generateLadder(input: {
   ref: Ladder;
   refBg: string;
@@ -385,14 +391,27 @@ function repairRoles(
   }
 }
 
+// 등록된 Tone의 (c, h)와 고정 Spectrum gray/blue로 생성한 사다리만 모드별로 보관한다.
+const presetToneLadders = Object.values(TONE_PRESET_HUES).map(({ c, h }) => ({
+  c,
+  h,
+  ladders: {} as Partial<Record<LadderMode, Ladder>>,
+}));
+
 /** tone 축 사다리 — 입력이 없으면 Spectrum gray 그대로. */
 function toneLadderOf(tone: LadderHue | undefined, mode: LadderMode): Ladder {
   const gray = SPECTRUM_LADDERS.gray[mode];
   if (!tone) return gray;
+  const { c, h } = tone;
+  const preset = presetToneLadders.find((p) => p.c === c && p.h === h);
+  const cached = preset?.ladders[mode];
+  if (cached) return { ...cached };
   const refBg = gray[25]!;
   const l = hexToOklch(refBg)!.l;
-  const bg = oklchToHexInGamut(l, tone.c * chromaShape(mode)(l), tone.h);
-  return generateLadder({ ref: gray, refBg, bg, c: tone.c, h: tone.h, mode });
+  const bg = oklchToHexInGamut(l, c * chromaShape(mode)(l), h);
+  const ladder = generateLadder({ ref: gray, refBg, bg, c, h, mode });
+  if (preset) preset.ladders[mode] = { ...ladder };
+  return ladder;
 }
 
 /**

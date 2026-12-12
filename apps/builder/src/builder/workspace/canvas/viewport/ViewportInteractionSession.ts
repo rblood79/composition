@@ -240,6 +240,14 @@ export class ViewportInteractionSession {
 
 let viewportInteractionSession: ViewportInteractionSession | null = null;
 
+/** 하니스의 읽기 전용 관측. 다른 Canvas/controller의 session을 대신 읽지 않는다. */
+export function isViewportInteractionActiveFor(
+  controller: ViewportController,
+): boolean {
+  const session = viewportInteractionSession;
+  return !!session && session.usesController(controller) && session.isActive();
+}
+
 /**
  * workspace 수명 동안 drag, wheel, command adapter가 공유하는 session을 반환한다.
  * controller가 교체되면 진행 중 interaction을 종료한 뒤 새 session으로 교체한다.
