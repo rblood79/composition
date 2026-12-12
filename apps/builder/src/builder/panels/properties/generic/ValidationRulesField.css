@@ -1,75 +1,77 @@
-/* S2 체크리스트 부록 D.3 2단계 — a field's validation rules (the filter section's row look). */
-.validation-rules-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-xs);
-  min-width: 0;
-}
-
-.validation-rule {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-xs);
-}
-
-.validation-rule-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--control-size);
-  align-items: center;
-}
-
-.validation-rule-summary {
-  min-width: 0;
-  height: var(--control-size);
-  padding: 0 var(--spacing-sm);
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: var(--bg-inset);
-  color: var(--fg);
-  font-size: var(--text-xs);
-  text-align: start;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  cursor: default;
-
-  &[data-hovered] {
-    background: var(--bg-muted);
+@layer builder-system {
+  /* S2 체크리스트 부록 D.3 2단계 — a field's validation rules (the filter section's row look). */
+  .validation-rules-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-xs);
+    min-width: 0;
   }
 
-  &[data-focus-visible] {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: -2px;
+  .validation-rule {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-xs);
   }
-}
 
-.validation-rule-detail,
-.validation-rule-condition {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-xs);
-}
+  .validation-rule-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--control-size);
+    align-items: center;
+  }
 
-.validation-rule-detail {
-  padding-inline-start: var(--spacing-sm);
-  border-inline-start: 2px solid var(--border);
-}
+  .validation-rule-summary {
+    min-width: 0;
+    height: var(--control-size);
+    padding: 0 var(--spacing-sm);
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: var(--bg-inset);
+    color: var(--fg);
+    font-size: var(--text-xs);
+    text-align: start;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: default;
 
-.validation-rule-or {
-  margin: 0;
-  color: var(--fg-muted);
-  font-size: var(--text-xs);
-}
+    &[data-hovered] {
+      background: var(--bg-muted);
+    }
 
-/* 규칙이 없는 빈 상자 (사용자 결정 2026-12-12 「규칙 없음」). */
-.validation-rule-empty {
-  min-width: 0;
-  height: var(--control-size);
-  padding: 0 var(--spacing-sm);
-  display: flex;
-  align-items: center;
-  border-radius: var(--radius-sm);
-  background: var(--bg-inset);
-  color: var(--fg-muted);
-  font-size: var(--text-xs);
+    &[data-focus-visible] {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: -2px;
+    }
+  }
+
+  .validation-rule-detail,
+  .validation-rule-condition {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-xs);
+  }
+
+  .validation-rule-detail {
+    padding-inline-start: var(--spacing-sm);
+    border-inline-start: 2px solid var(--border);
+  }
+
+  .validation-rule-or {
+    margin: 0;
+    color: var(--fg-muted);
+    font-size: var(--text-xs);
+  }
+
+  /* 규칙이 없는 빈 상자 (사용자 결정 2026-12-12 「규칙 없음」). */
+  .validation-rule-empty {
+    min-width: 0;
+    height: var(--control-size);
+    padding: 0 var(--spacing-sm);
+    display: flex;
+    align-items: center;
+    border-radius: var(--radius-sm);
+    background: var(--bg-inset);
+    color: var(--fg-muted);
+    font-size: var(--text-xs);
+  }
 }

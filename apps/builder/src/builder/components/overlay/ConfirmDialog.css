@@ -1,80 +1,82 @@
-/* 목록 항목 삭제 등 되돌리기 힘든 액션의 확인 다이얼로그 — agent 명령 승인 다이얼로그와 같은 형태.
+@layer builder-system {
+  /* 목록 항목 삭제 등 되돌리기 힘든 액션의 확인 다이얼로그 — agent 명령 승인 다이얼로그와 같은 형태.
    Why (2026-09-11, 리서치 U2): 데이터 패널 3곳이 window.confirm 이라 Toast 인프라와 어긋나고
    Chrome MCP · Playwright 자동화를 막았다. */
 
-.confirm-dialog-overlay {
-  align-items: center;
-  background: rgba(0, 0, 0, 0.38);
-  display: flex;
-  inset: 0;
-  justify-content: center;
-  padding: 24px;
-  position: fixed;
-  z-index: var(--z-modal);
-}
+  .confirm-dialog-overlay {
+    align-items: center;
+    background: rgba(0, 0, 0, 0.38);
+    display: flex;
+    inset: 0;
+    justify-content: center;
+    padding: 24px;
+    position: fixed;
+    z-index: var(--z-modal);
+  }
 
-.confirm-dialog {
-  outline: none;
-}
+  .confirm-dialog {
+    outline: none;
+  }
 
-.confirm-dialog-modal {
-  background: var(--chrome-surface);
-  border: var(--chrome-border);
-  border-radius: var(--chrome-radius-dialog);
-  box-shadow: none;
-  color: var(--fg);
-  max-width: 400px;
-  width: min(100%, 400px);
-}
+  .confirm-dialog-modal {
+    background: var(--chrome-surface);
+    border: var(--chrome-border);
+    border-radius: var(--chrome-radius-dialog);
+    box-shadow: none;
+    color: var(--fg);
+    max-width: 400px;
+    width: min(100%, 400px);
+  }
 
-/* 8 격자 (2026-09-13): 헤더 48 = 제목 행 32 + 8×2 · 본문 12/18 · 푸터 44 = 버튼 28 + 8×2.
+  /* 8 격자 (2026-09-13): 헤더 48 = 제목 행 32 + 8×2 · 본문 12/18 · 푸터 44 = 버튼 28 + 8×2.
    종전 14/18 padding · 13px 본문은 램프(12/14) 밖이었다. */
-.confirm-dialog-header {
-  align-items: center;
-  border-bottom: 1px solid var(--border);
-  box-sizing: border-box;
-  display: flex;
-  gap: var(--spacing-sm);
-  min-height: 48px;
-  padding: var(--spacing-sm) var(--spacing-lg);
-}
+  .confirm-dialog-header {
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+    box-sizing: border-box;
+    display: flex;
+    gap: var(--spacing-sm);
+    min-height: 48px;
+    padding: var(--spacing-sm) var(--spacing-lg);
+  }
 
-.confirm-dialog-header svg {
-  color: var(--negative);
-  flex: 0 0 auto;
-}
+  .confirm-dialog-header svg {
+    color: var(--negative);
+    flex: 0 0 auto;
+  }
 
-.confirm-dialog-title {
-  color: var(--fg);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  line-height: var(--control-size-lg);
-  margin: 0;
-}
+  .confirm-dialog-title {
+    color: var(--fg);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    line-height: var(--control-size-lg);
+    margin: 0;
+  }
 
-.confirm-dialog-body {
-  color: var(--fg-muted);
-  font-size: var(--text-xs);
-  line-height: var(--text-xs--line-height);
-  padding: var(--spacing-sm) var(--spacing-lg) var(--spacing-md);
-}
+  .confirm-dialog-body {
+    color: var(--fg-muted);
+    font-size: var(--text-xs);
+    line-height: var(--text-xs--line-height);
+    padding: var(--spacing-sm) var(--spacing-lg) var(--spacing-md);
+  }
 
-.confirm-dialog-body p {
-  margin: 0;
-}
+  .confirm-dialog-body p {
+    margin: 0;
+  }
 
-.confirm-dialog-actions {
-  border-top: 1px solid var(--border);
-  box-sizing: border-box;
-  display: flex;
-  gap: var(--spacing-sm);
-  justify-content: flex-end;
-  min-height: 44px;
-  padding: var(--spacing-sm) var(--spacing-lg);
-}
+  .confirm-dialog-actions {
+    border-top: 1px solid var(--border);
+    box-sizing: border-box;
+    display: flex;
+    gap: var(--spacing-sm);
+    justify-content: flex-end;
+    min-height: 44px;
+    padding: var(--spacing-sm) var(--spacing-lg);
+  }
 
-.confirm-dialog-actions .control-button[data-variant="danger"] {
-  background: var(--negative);
-  border-color: var(--negative);
-  color: var(--fg-on-accent);
+  .confirm-dialog-actions .control-button[data-variant="danger"] {
+    background: var(--negative);
+    border-color: var(--negative);
+    color: var(--fg-on-accent);
+  }
 }

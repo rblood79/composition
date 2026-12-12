@@ -1,4 +1,5 @@
-/**
+@layer builder-system {
+  /**
  * DataTableEditor Styles
  *
  * 표준 구조:
@@ -9,224 +10,225 @@
  * 헤더는 부모 DataTableEditorPanel의 PanelHeader에서 처리
  */
 
-.datatable-editor {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  height: 100%;
-  background: var(--bg-overlay);
-  overflow: hidden;
-}
+  .datatable-editor {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    background: var(--bg-overlay);
+    overflow: hidden;
+  }
 
-/* section-content inherits from common panel styles */
-.datatable-editor .section-content {
-  flex: 1;
-  overflow: auto;
-  padding: var(--spacing-sm);
-}
+  /* section-content inherits from common panel styles */
+  .datatable-editor .section-content {
+    flex: 1;
+    overflow: auto;
+    padding: var(--spacing-sm);
+  }
 
-/* Schema Editor */
-.schema-editor {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-md);
-}
+  /* Schema Editor */
+  .schema-editor {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-md);
+  }
 
-.schema-table-wrapper {
-  overflow: auto;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-}
+  .schema-table-wrapper {
+    overflow: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+  }
 
-.schema-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-sm);
-}
+  .schema-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+  }
 
-.schema-table th,
-.schema-table td {
-  padding: var(--spacing-sm);
-  text-align: left;
-  border-bottom: 1px solid var(--border);
-}
+  .schema-table th,
+  .schema-table td {
+    padding: var(--spacing-sm);
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
 
-.schema-table th {
-  background: var(--bg-inset);
-  font-weight: 600;
-  color: var(--fg);
-  white-space: nowrap;
-}
+  .schema-table th {
+    background: var(--bg-inset);
+    font-weight: 600;
+    color: var(--fg);
+    white-space: nowrap;
+  }
 
-.schema-table tr:last-child td {
-  border-bottom: none;
-}
+  .schema-table tr:last-child td {
+    border-bottom: none;
+  }
 
-.schema-table tr:hover td {
-  background: var(--bg-raised);
-}
+  .schema-table tr:hover td {
+    background: var(--bg-raised);
+  }
 
-.schema-table .cell-center {
-  text-align: center;
-}
+  .schema-table .cell-center {
+    text-align: center;
+  }
 
-.cell-select {
-  width: 100%;
-  min-width: 80px;
-  padding: var(--spacing-xs) var(--spacing-sm);
-  background: var(--bg-raised);
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  font-size: var(--text-xs);
-  color: var(--fg);
-  cursor: pointer;
-}
+  .cell-select {
+    width: 100%;
+    min-width: 80px;
+    padding: var(--spacing-xs) var(--spacing-sm);
+    background: var(--bg-raised);
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    font-size: var(--text-xs);
+    color: var(--fg);
+    cursor: pointer;
+  }
 
-.cell-select:focus-visible {
-  outline: none;
-  border-color: var(--focus-ring);
-  box-shadow: 0 0 0 2px var(--focus-ring-halo);
-}
+  .cell-select:focus-visible {
+    outline: none;
+    border-color: var(--focus-ring);
+    box-shadow: 0 0 0 2px var(--focus-ring-halo);
+  }
 
-/* Data Editor */
+  /* Data Editor */
 
-.data-empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--spacing-xl);
-  color: var(--fg-muted);
-  font-size: var(--text-sm);
-  text-align: center;
-}
+  .data-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--spacing-xl);
+    color: var(--fg-muted);
+    font-size: var(--text-sm);
+    text-align: center;
+  }
 
-/* Toolbar */
-.data-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--spacing-md);
-  padding: var(--spacing-sm);
-  background: var(--bg-raised);
-}
+  /* Toolbar */
+  .data-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-md);
+    padding: var(--spacing-sm);
+    background: var(--bg-raised);
+  }
 
-/* Filter result info */
-.filter-result-info {
-  font-size: var(--text-xs);
-  color: var(--fg-muted);
-  padding: var(--spacing-xs) 0;
-}
+  /* Filter result info */
+  .filter-result-info {
+    font-size: var(--text-xs);
+    color: var(--fg-muted);
+    padding: var(--spacing-xs) 0;
+  }
 
-/* Toolbar Actions */
-.toolbar-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-xs);
-}
+  /* Toolbar Actions */
+  .toolbar-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-xs);
+  }
 
-.data-table-wrapper {
-  overflow: auto;
-  background: var(--bg-overlay);
-  border: 0px solid transparent;
-  border-radius: var(--radius-md);
-}
+  .data-table-wrapper {
+    overflow: auto;
+    background: var(--bg-overlay);
+    border: 0px solid transparent;
+    border-radius: var(--radius-md);
+  }
 
-.data-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-sm);
-  display: block;
-}
+  .data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+    display: block;
+  }
 
-.data-table th,
-.data-table td {
-  padding: var(--spacing-xs);
-  text-align: left;
-  border: 1px solid var(--border);
-}
+  .data-table th,
+  .data-table td {
+    padding: var(--spacing-xs);
+    text-align: left;
+    border: 1px solid var(--border);
+  }
 
-.data-table th {
-  background: var(--bg-overlay);
-  font-weight: var(--font-weight-semibold);
-  color: var(--fg);
-  white-space: nowrap;
-  font-size: var(--text-sm);
-  padding: var(--spacing-xs) var(--spacing-sm);
-}
+  .data-table th {
+    background: var(--bg-overlay);
+    font-weight: var(--font-weight-semibold);
+    color: var(--fg);
+    white-space: nowrap;
+    font-size: var(--text-sm);
+    padding: var(--spacing-xs) var(--spacing-sm);
+  }
 
-.data-table .row-index {
-  min-width: 40px;
-  text-align: center;
-}
+  .data-table .row-index {
+    min-width: 40px;
+    text-align: center;
+  }
 
-.data-table tr:last-child td {
-  border-bottom: none;
-}
+  .data-table tr:last-child td {
+    border-bottom: none;
+  }
 
-.data-table tr:hover td {
-  background: var(--bg-raised);
-}
+  .data-table tr:hover td {
+    background: var(--bg-raised);
+  }
 
-.row-index {
-  color: var(--fg-disabled);
-  font-size: var(--text-xs);
-  width: 40px;
-}
+  .row-index {
+    color: var(--fg-disabled);
+    font-size: var(--text-xs);
+    width: 40px;
+  }
 
-.data-table th.cell-center,
-.data-table td.cell-center {
-  text-align: center;
-}
+  .data-table th.cell-center,
+  .data-table td.cell-center {
+    text-align: center;
+  }
 
-.cell-input {
-  width: 100%;
-  min-width: 80px;
-  padding: var(--spacing-xs) var(--spacing-sm);
-  background: var(--bg-raised);
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  font-size: var(--text-xs);
-  color: var(--fg);
-}
+  .cell-input {
+    width: 100%;
+    min-width: 80px;
+    padding: var(--spacing-xs) var(--spacing-sm);
+    background: var(--bg-raised);
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    font-size: var(--text-xs);
+    color: var(--fg);
+  }
 
-.cell-input:focus-visible {
-  outline: none;
-  border-color: var(--focus-ring);
-  box-shadow: 0 0 0 2px var(--focus-ring-halo);
-}
+  .cell-input:focus-visible {
+    outline: none;
+    border-color: var(--focus-ring);
+    box-shadow: 0 0 0 2px var(--focus-ring-halo);
+  }
 
-.delete-row-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  background: transparent;
-  border: none;
-  border-radius: var(--radius-sm);
-  color: var(--fg-disabled);
-  cursor: pointer;
-}
+  .delete-row-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    background: transparent;
+    border: none;
+    border-radius: var(--radius-sm);
+    color: var(--fg-disabled);
+    cursor: pointer;
+  }
 
-.delete-row-btn:hover {
-  background: var(--color-error-100);
-  color: var(--color-error-600);
-}
+  .delete-row-btn:hover {
+    background: var(--color-error-100);
+    color: var(--color-error-600);
+  }
 
-/* Settings Editor → components/TableSettingsPopover.css (ADR-288 G6 수정 9) */
+  /* Settings Editor → components/TableSettingsPopover.css (ADR-288 G6 수정 9) */
 
-/* ADR-212 Phase 5 — 편집기 상단 상태 배지 (0행/오류, 목록 배지와 같은 값) */
-.datatable-editor-status {
-  padding: var(--spacing-xs) var(--spacing-sm);
-  font-size: var(--text-xs);
-  border-bottom: 1px solid var(--border);
-}
-.datatable-editor-status[data-tone="empty"],
-.datatable-editor-status[data-tone="system"] {
-  color: var(--fg-muted);
-  background: var(--bg-raised);
-}
-.datatable-editor-status[data-tone="error"] {
-  color: var(--negative);
-  background: var(--color-error-100);
+  /* ADR-212 Phase 5 — 편집기 상단 상태 배지 (0행/오류, 목록 배지와 같은 값) */
+  .datatable-editor-status {
+    padding: var(--spacing-xs) var(--spacing-sm);
+    font-size: var(--text-xs);
+    border-bottom: 1px solid var(--border);
+  }
+  .datatable-editor-status[data-tone="empty"],
+  .datatable-editor-status[data-tone="system"] {
+    color: var(--fg-muted);
+    background: var(--bg-raised);
+  }
+  .datatable-editor-status[data-tone="error"] {
+    color: var(--negative);
+    background: var(--color-error-100);
+  }
 }

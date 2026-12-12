@@ -1,8 +1,10 @@
-/* 투명 체크무늬 정본 (빌더 화면) — 색은 S2 ColorSwatch 와 같고, 무늬는 20 견본 · 12 막대가 4 로 나뉘는 8 */
-:root {
-  --transparency-checker: repeating-conic-gradient(
-    #e6e6e6 0% 25%,
-    white 0% 50%
-  );
-  --transparency-checker-size: 8px 8px;
+@layer builder-system {
+  /* 투명 체크무늬 정본 (빌더 화면) — 색은 S2 ColorSwatch 와 같고, 무늬는 20 견본 · 12 막대가 4 로 나뉘는 8 */
+  :root {
+    --transparency-checker: repeating-conic-gradient(
+      #e6e6e6 0% 25%,
+      white 0% 50%
+    );
+    --transparency-checker-size: 8px 8px;
+  }
 }

@@ -1,11 +1,13 @@
-/* 칸 끝 단위의 자리 — 글자는 `.property-field__suffix` (form-controls.css). */
-.properties-aria .property-number-suffix {
-  align-self: center;
-  padding-right: var(--spacing-sm);
-}
+@layer builder-system {
+  /* 칸 끝 단위의 자리 — 글자는 `.property-field__suffix` (form-controls.css). */
+  .properties-aria .property-number-suffix {
+    align-self: center;
+    padding-right: var(--spacing-sm);
+  }
 
-/* 반폭 칸의 상태 문구 — 색 · 숫자 폭은 `.property-field__status`, 글자는 한 단 작게. */
-.properties-aria .property-number-status {
-  margin-top: var(--spacing-2xs);
-  font-size: var(--text-2xs);
+  /* 반폭 칸의 상태 문구 — 색 · 숫자 폭은 `.property-field__status`, 글자는 한 단 작게. */
+  .properties-aria .property-number-status {
+    margin-top: var(--spacing-2xs);
+    font-size: var(--text-2xs);
+  }
 }

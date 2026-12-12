@@ -1,32 +1,39 @@
-/**
+@layer builder-system {
+  /**
  * PropertySegment — seg 의 색 점 · 범위 밖 안내. seg 본체는 inspector-layout.css (`.property-seg` 글자
  * seg = 버튼이 행 폭 분할 · 기본 indicator 그룹 = 20×20 글리프 space-between).
  */
-/* 색 점의 모양·크기는 `.property-swatch` (PropertySwatch.css, Select 와 공유) — 여기는 글자 앞
+  /* 색 점의 모양·크기는 `.property-swatch` (PropertySwatch.css, Select 와 공유) — 여기는 글자 앞
    여백만. 점만 있는 seg (`data-swatch-only`, staticColor) 는 글자가 없어 여백 0. */
-:is(.section, [data-field-surface]) .property-seg:not([data-swatch-only]) .property-seg__swatch {
-  margin-inline-end: var(--spacing-xs);
-}
+  :is(.section, [data-field-surface])
+    .property-seg:not([data-swatch-only])
+    .property-seg__swatch {
+    margin-inline-end: var(--spacing-xs);
+  }
 
-/* 글자 seg 는 한 줄 · 넘치면 말줄임 (반폭/전폭 판정은 fieldEditor 가 한다).
+  /* 글자 seg 는 한 줄 · 넘치면 말줄임 (반폭/전폭 판정은 fieldEditor 가 한다).
    말줄임은 버튼이 아니라 콘텐츠 span 에 건다 — RAC SelectionIndicator 가 버튼 안의 absolute 자식이라
    버튼에 overflow:hidden 을 걸면 이전 버튼에서 미끄러져 오는 동안 잘려 「닦여 나오는」 모양이 된다
    (2026-09-16 사용자 지적: 아이콘 seg 는 Styles 처럼 미끄러지는데 글자 seg 만 다르던 원인). */
-:is(.section, [data-field-surface]) .property-seg .react-aria-ToggleButton {
-  overflow: visible;
-}
+  :is(.section, [data-field-surface]) .property-seg .react-aria-ToggleButton {
+    overflow: visible;
+  }
 
-:is(.section, [data-field-surface]) .property-seg .react-aria-ToggleButton > span {
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
+  :is(.section, [data-field-surface])
+    .property-seg
+    .react-aria-ToggleButton
+    > span {
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 
-/* 범위 밖 값 (size 5단 초과) — legend 뒤 값·출처, 10 mono */
-:is(.section, [data-field-surface]) .fieldset-legend .property-seg__hint {
-  margin-inline-start: var(--spacing-xs);
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  color: var(--fg-muted);
+  /* 범위 밖 값 (size 5단 초과) — legend 뒤 값·출처, 10 mono */
+  :is(.section, [data-field-surface]) .fieldset-legend .property-seg__hint {
+    margin-inline-start: var(--spacing-xs);
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
+    color: var(--fg-muted);
+  }
 }

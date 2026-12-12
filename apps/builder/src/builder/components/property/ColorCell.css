@@ -1,86 +1,88 @@
-/**
+@layer builder-system {
+  /**
  * 색 견본 칸 정본 — 색을 고르는 격자가 같은 칸을 쓴다: Theme 패널의 Accent · Tone, 피커의 Theme ·
  * Document 팔레트, Variant · Chart · 일정 색 격자. 모양은 Theme 패널의 추천 팔레트
  * (`.theme-palette-swatch` — 입력 상자 면) 와 같다: 28 칸 (모서리 md · 옅은 면 · 여백 4) 안에 20 견본
  * (모서리 sm). 선택은 견본 위 ✓ (`ColorCellCheck`), 비활성은 견본의 빗금. 팝오버 portal (`.section`
- * 밖) 에도 닿아야 해서 unlayered.
+ * 밖) 에도 닿아야 해서 `.section` 조상 없는 클래스 선택자 (builder-system).
  */
-.tint-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, var(--control-size));
-  gap: var(--spacing-sm);
-  padding: 0;
-}
-
-.color-cell.color-cell {
-  position: relative;
-  display: grid;
-  place-items: center;
-  box-sizing: border-box;
-  inline-size: var(--control-size);
-  block-size: var(--control-size);
-  min-block-size: 0;
-  padding: var(--spacing-xs);
-  margin: 0;
-  background: var(--bg-muted);
-  border: 0;
-  border-radius: var(--radius-md);
-  box-shadow: var(--inset-shadow-sm);
-  cursor: pointer;
-  outline: none;
-
-  > :is(.react-aria-ColorSwatch, .color-cell__fill) {
-    display: block;
-    inline-size: var(--text-xl);
-    block-size: var(--text-xl);
-    border-radius: var(--radius-sm);
+  .tint-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, var(--control-size));
+    gap: var(--spacing-sm);
+    padding: 0;
   }
 
-  &[data-hovered] {
-    background: var(--bg-overlay);
-  }
+  .color-cell.color-cell {
+    position: relative;
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    inline-size: var(--control-size);
+    block-size: var(--control-size);
+    min-block-size: 0;
+    padding: var(--spacing-xs);
+    margin: 0;
+    background: var(--bg-muted);
+    border: 0;
+    border-radius: var(--radius-md);
+    box-shadow: var(--inset-shadow-sm);
+    cursor: pointer;
+    outline: none;
 
-  /* 목록 항목의 기본 ✓ (위젯 사본 ListBox.css) */
-  &::before {
-    content: none;
-  }
-
-  &[data-focus-visible] {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: -2px;
-  }
-
-  &[data-disabled] {
-    opacity: 0.38;
-    cursor: not-allowed;
-
-    &::after {
-      content: "";
-      position: absolute;
-      inset: var(--spacing-xs);
+    > :is(.react-aria-ColorSwatch, .color-cell__fill) {
+      display: block;
+      inline-size: var(--text-xl);
+      block-size: var(--text-xl);
       border-radius: var(--radius-sm);
-      background: linear-gradient(
-        to top right,
-        transparent calc(50% - 2px),
-        var(--bg-overlay) calc(50% - 2px),
-        var(--bg-overlay) calc(50% - 1px),
-        var(--fg) calc(50% - 1px),
-        var(--fg) calc(50% + 1px),
-        var(--bg-overlay) calc(50% + 1px),
-        var(--bg-overlay) calc(50% + 2px),
-        transparent calc(50% + 2px)
-      );
+    }
+
+    &[data-hovered] {
+      background: var(--bg-overlay);
+    }
+
+    /* 목록 항목의 기본 ✓ (위젯 사본 ListBox.css) */
+    &::before {
+      content: none;
+    }
+
+    &[data-focus-visible] {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: -2px;
+    }
+
+    &[data-disabled] {
+      opacity: 0.38;
+      cursor: not-allowed;
+
+      &::after {
+        content: "";
+        position: absolute;
+        inset: var(--spacing-xs);
+        border-radius: var(--radius-sm);
+        background: linear-gradient(
+          to top right,
+          transparent calc(50% - 2px),
+          var(--bg-overlay) calc(50% - 2px),
+          var(--bg-overlay) calc(50% - 1px),
+          var(--fg) calc(50% - 1px),
+          var(--fg) calc(50% + 1px),
+          var(--bg-overlay) calc(50% + 1px),
+          var(--bg-overlay) calc(50% + 2px),
+          transparent calc(50% + 2px)
+        );
+      }
     }
   }
-}
 
-.color-cell__check {
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  /* 견본 색은 빌더의 다크 모드를 따르지 않는다 — 늘 흰 ✓, 밝은 견본에서는 그림자로 구분 */
-  color: #fff;
-  filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.6))
-    drop-shadow(0 0 1px rgb(0 0 0 / 0.6));
-  pointer-events: none;
+  .color-cell__check {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    /* 견본 색은 빌더의 다크 모드를 따르지 않는다 — 늘 흰 ✓, 밝은 견본에서는 그림자로 구분 */
+    color: #fff;
+    filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.6))
+      drop-shadow(0 0 1px rgb(0 0 0 / 0.6));
+    pointer-events: none;
+  }
 }

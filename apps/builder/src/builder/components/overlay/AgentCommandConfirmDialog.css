@@ -1,86 +1,88 @@
-/* ADR-196 Phase 3 — agent 명령 승인 다이얼로그 (편집 영향 다이얼로그와 같은 형태) */
+@layer builder-system {
+  /* ADR-196 Phase 3 — agent 명령 승인 다이얼로그 (편집 영향 다이얼로그와 같은 형태) */
 
-.agent-confirm-overlay {
-  align-items: center;
-  background: rgba(0, 0, 0, 0.38);
-  display: flex;
-  inset: 0;
-  justify-content: center;
-  padding: 24px;
-  position: fixed;
-  z-index: var(--z-modal);
-}
+  .agent-confirm-overlay {
+    align-items: center;
+    background: rgba(0, 0, 0, 0.38);
+    display: flex;
+    inset: 0;
+    justify-content: center;
+    padding: 24px;
+    position: fixed;
+    z-index: var(--z-modal);
+  }
 
-.agent-confirm-modal {
-  background: var(--chrome-surface);
-  border: var(--chrome-border);
-  border-radius: var(--chrome-radius-dialog);
-  box-shadow: none;
-  color: var(--fg);
-  max-width: 420px;
-  width: min(100%, 420px);
-}
+  .agent-confirm-modal {
+    background: var(--chrome-surface);
+    border: var(--chrome-border);
+    border-radius: var(--chrome-radius-dialog);
+    box-shadow: none;
+    color: var(--fg);
+    max-width: 420px;
+    width: min(100%, 420px);
+  }
 
-/* ADR-213 Phase 4 — 데이터 proposal 은 diff 표가 있어 더 넓게 */
-.agent-confirm-modal[data-kind="data-proposal"] {
-  max-width: 560px;
-  width: min(100%, 560px);
-}
+  /* ADR-213 Phase 4 — 데이터 proposal 은 diff 표가 있어 더 넓게 */
+  .agent-confirm-modal[data-kind="data-proposal"] {
+    max-width: 560px;
+    width: min(100%, 560px);
+  }
 
-/* 13 다이얼로그 규격 (panel-ui 21, ConfirmDialog 와 같은 8 격자): 헤더 48 = 제목 행 32 + 8×2 ·
+  /* 13 다이얼로그 규격 (panel-ui 21, ConfirmDialog 와 같은 8 격자): 헤더 48 = 제목 행 32 + 8×2 ·
    본문 12/18 · 푸터 44 = 버튼 28 + 8×2. 종전 16/18 padding · 15/13px 은 램프 밖이었다. */
-.agent-confirm-dialog {
-  outline: none;
-}
+  .agent-confirm-dialog {
+    outline: none;
+  }
 
-.agent-confirm-header {
-  align-items: center;
-  border-bottom: 1px solid var(--border);
-  box-sizing: border-box;
-  display: flex;
-  gap: var(--spacing-sm);
-  min-height: 48px;
-  padding: var(--spacing-sm) var(--spacing-lg);
-}
+  .agent-confirm-header {
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+    box-sizing: border-box;
+    display: flex;
+    gap: var(--spacing-sm);
+    min-height: 48px;
+    padding: var(--spacing-sm) var(--spacing-lg);
+  }
 
-.agent-confirm-header svg {
-  color: var(--notice);
-  flex: 0 0 auto;
-}
+  .agent-confirm-header svg {
+    color: var(--notice);
+    flex: 0 0 auto;
+  }
 
-.agent-confirm-title {
-  color: var(--fg);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  line-height: var(--control-size-lg);
-  margin: 0;
-}
+  .agent-confirm-title {
+    color: var(--fg);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    line-height: var(--control-size-lg);
+    margin: 0;
+  }
 
-.agent-confirm-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-sm);
-  font-size: var(--text-xs);
-  line-height: var(--text-xs--line-height);
-  padding: var(--spacing-sm) var(--spacing-lg) var(--spacing-md);
-}
+  .agent-confirm-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-sm);
+    font-size: var(--text-xs);
+    line-height: var(--text-xs--line-height);
+    padding: var(--spacing-sm) var(--spacing-lg) var(--spacing-md);
+  }
 
-.agent-confirm-body p {
-  margin: 0;
-}
+  .agent-confirm-body p {
+    margin: 0;
+  }
 
-.agent-confirm-meta {
-  color: var(--fg-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-}
+  .agent-confirm-meta {
+    color: var(--fg-muted);
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
+  }
 
-.agent-confirm-actions {
-  border-top: 1px solid var(--border);
-  box-sizing: border-box;
-  display: flex;
-  gap: var(--spacing-sm);
-  justify-content: flex-end;
-  min-height: 44px;
-  padding: var(--spacing-sm) var(--spacing-lg);
+  .agent-confirm-actions {
+    border-top: 1px solid var(--border);
+    box-sizing: border-box;
+    display: flex;
+    gap: var(--spacing-sm);
+    justify-content: flex-end;
+    min-height: 44px;
+    padding: var(--spacing-sm) var(--spacing-lg);
+  }
 }

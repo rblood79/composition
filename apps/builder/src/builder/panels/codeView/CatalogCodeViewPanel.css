@@ -1,154 +1,156 @@
-/* ADR-284 Phase 6 — the code view: the page's React Aria code, its 1:1 positions marked. */
-.code-view-code,
-.code-view-editor {
-  box-sizing: border-box;
-  inline-size: 100%;
-  margin: 0;
-  padding: var(--spacing-sm);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--bg-inset);
-  color: var(--fg);
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: var(--text-xs);
-  line-height: 1.5;
-  tab-size: 2;
-}
-
-.code-view-code {
-  overflow: auto;
-  max-block-size: 60vh;
-  white-space: pre;
-}
-
-/* ADR-285 — the CodeMirror editor's box (the editor draws its own lines inside). */
-.code-view-editor {
-  /* (A docked panel can be short: the editor scrolls inside, the actions stay in reach.) */
-  block-size: clamp(200px, 40vh, 600px);
-  padding: 0;
-  overflow: hidden;
-
-  &:focus-within {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: 1px;
-  }
-
-  .cm-editor {
-    block-size: 100%;
-    background: transparent;
-  }
-}
-
-.code-view-previous summary {
-  cursor: pointer;
-  font-size: var(--text-xs);
-  color: var(--fg-muted);
-}
-
-/* A 1:1 position — an edit there maps back to the document. */
-.code-view-slot {
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
-  color: inherit;
-}
-
-.code-view-report {
-  margin: 0;
-  font-size: var(--text-xs);
-  color: var(--fg-muted);
-
-  &[role="alert"] {
-    color: var(--negative);
-  }
-
-  ul {
-    margin: var(--spacing-xs) 0 0;
-    padding-inline-start: var(--spacing-md);
-  }
-
-  code {
-    display: block;
-    overflow: hidden;
+@layer builder-system {
+  /* ADR-284 Phase 6 — the code view: the page's React Aria code, its 1:1 positions marked. */
+  .code-view-code,
+  .code-view-editor {
+    box-sizing: border-box;
+    inline-size: 100%;
+    margin: 0;
+    padding: var(--spacing-sm);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg-inset);
+    color: var(--fg);
     font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: var(--text-xs);
+    line-height: 1.5;
+    tab-size: 2;
+  }
+
+  .code-view-code {
+    overflow: auto;
+    max-block-size: 60vh;
+    white-space: pre;
+  }
+
+  /* ADR-285 — the CodeMirror editor's box (the editor draws its own lines inside). */
+  .code-view-editor {
+    /* (A docked panel can be short: the editor scrolls inside, the actions stay in reach.) */
+    block-size: clamp(200px, 40vh, 600px);
+    padding: 0;
+    overflow: hidden;
+
+    &:focus-within {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 1px;
+    }
+
+    .cm-editor {
+      block-size: 100%;
+      background: transparent;
+    }
+  }
+
+  .code-view-previous summary {
+    cursor: pointer;
+    font-size: var(--text-xs);
+    color: var(--fg-muted);
+  }
+
+  /* A 1:1 position — an edit there maps back to the document. */
+  .code-view-slot {
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--accent) 18%, transparent);
+    color: inherit;
+  }
+
+  .code-view-report {
+    margin: 0;
+    font-size: var(--text-xs);
+    color: var(--fg-muted);
+
+    &[role="alert"] {
+      color: var(--negative);
+    }
+
+    ul {
+      margin: var(--spacing-xs) 0 0;
+      padding-inline-start: var(--spacing-md);
+    }
+
+    code {
+      display: block;
+      overflow: hidden;
+      font-family: var(--font-mono, ui-monospace, monospace);
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  .code-view-actions {
+    display: flex;
+    gap: var(--spacing-sm);
+  }
+
+  /* ADR-296 Phase 5 — a Library origin's file is read only (unlock to edit). */
+  .code-view-note {
+    margin: 0;
+    color: var(--fg-muted);
+    font-size: var(--text-xs);
+  }
+
+  .code-view-snippet-detail {
+    margin-inline-start: auto;
+    padding-inline-start: var(--spacing-md);
+    color: var(--fg-muted);
+  }
+
+  /* ADR-296 Phase 2 — the project's files and the open files' tabs. */
+  .code-view-files {
+    max-block-size: 180px;
+    overflow: auto;
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: var(--text-xs);
+  }
+
+  .code-view-file {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--spacing-sm);
+  }
+
+  .code-view-file-path {
+    overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-}
 
-.code-view-actions {
-  display: flex;
-  gap: var(--spacing-sm);
-}
-
-/* ADR-296 Phase 5 — a Library origin's file is read only (unlock to edit). */
-.code-view-note {
-  margin: 0;
-  color: var(--fg-muted);
-  font-size: var(--text-xs);
-}
-
-.code-view-snippet-detail {
-  margin-inline-start: auto;
-  padding-inline-start: var(--spacing-md);
-  color: var(--fg-muted);
-}
-
-/* ADR-296 Phase 2 — the project's files and the open files' tabs. */
-.code-view-files {
-  max-block-size: 180px;
-  overflow: auto;
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: var(--text-xs);
-}
-
-.code-view-file {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--spacing-sm);
-}
-
-.code-view-file-path {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.code-view-file-drafted {
-  color: var(--fg-muted);
-}
-
-.code-view-tablist {
-  display: flex;
-  gap: var(--spacing-xs);
-  overflow-x: auto;
-}
-
-.code-view-tab {
-  padding: var(--spacing-xs) var(--spacing-sm);
-  border-radius: var(--radius-sm);
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: var(--text-xs);
-  color: var(--fg-muted);
-  cursor: default;
-  white-space: nowrap;
-
-  &[data-selected] {
-    background: var(--bg-overlay);
-    color: var(--fg);
+  .code-view-file-drafted {
+    color: var(--fg-muted);
   }
 
-  &[data-focus-visible] {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: -2px;
+  .code-view-tablist {
+    display: flex;
+    gap: var(--spacing-xs);
+    overflow-x: auto;
   }
-}
 
-/* ADR-296 Phase 5 — a new file's path (a component · data · API file). */
-.code-view-new-file-row {
-  display: flex;
-  gap: var(--spacing-sm);
-}
-.code-view-new-file-path {
-  flex: 1;
-  min-width: 0;
+  .code-view-tab {
+    padding: var(--spacing-xs) var(--spacing-sm);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: var(--text-xs);
+    color: var(--fg-muted);
+    cursor: default;
+    white-space: nowrap;
+
+    &[data-selected] {
+      background: var(--bg-overlay);
+      color: var(--fg);
+    }
+
+    &[data-focus-visible] {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: -2px;
+    }
+  }
+
+  /* ADR-296 Phase 5 — a new file's path (a component · data · API file). */
+  .code-view-new-file-row {
+    display: flex;
+    gap: var(--spacing-sm);
+  }
+  .code-view-new-file-path {
+    flex: 1;
+    min-width: 0;
+  }
 }

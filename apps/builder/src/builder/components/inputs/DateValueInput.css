@@ -1,9 +1,11 @@
-/* DateValueInput — the variables table · data grid · row form date editor: the panel's RAC date
+@layer builder-system {
+  /* DateValueInput — the variables table · data grid · row form date editor: the panel's RAC date
    picker (PanelDatePicker.css) in the caller's box (`className` — the cell · field input). */
-.date-value-input {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  min-width: 0;
-  box-sizing: border-box;
+  .date-value-input {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
 }

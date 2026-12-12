@@ -1,243 +1,245 @@
-/**
+@layer builder-system {
+  /**
  * CommandPalette 컴포넌트 스타일
  * Cmd+K로 열리는 커맨드 팔레트
  *
  * @since Phase 7 구현 (2025-12-29)
  */
 
-/* Modal Overlay */
-.command-palette-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-toast);
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding: 15vh var(--spacing-lg) var(--spacing-lg);
-  background: var(--accent-subtle);
-}
-
-/* Modal Container */
-.command-palette-modal {
-  width: 100%;
-  max-width: 560px;
-  max-height: calc(85vh - var(--spacing-lg));
-  overflow: hidden;
-  background: var(--chrome-surface);
-  border: var(--chrome-border);
-  border-radius: var(--chrome-radius-dialog);
-  box-shadow: var(--chrome-shadow);
-  isolation: isolate;
-
-  /* Animation */
-  animation: command-palette-enter 150ms ease-out;
-}
-
-.command-palette-panel {
-  height: auto;
-  max-height: inherit;
-  min-height: 0;
-  color: var(--fg);
-  background: var(--bg-overlay);
-}
-
-.command-palette-contents {
-  min-height: 0;
-  overflow: hidden;
-  background: var(--bg-inset);
-}
-
-.command-palette-contents > .builder-search-field--control {
-  flex: 0 0 auto;
-  padding: var(--spacing-sm);
-}
-
-@keyframes command-palette-enter {
-  from {
-    opacity: 0;
-    transform: scale(0.95) translateY(-10px);
+  /* Modal Overlay */
+  .command-palette-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-toast);
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 15vh var(--spacing-lg) var(--spacing-lg);
+    background: var(--accent-subtle);
   }
-  to {
-    opacity: 1;
-    transform: scale(1) translateY(0);
+
+  /* Modal Container */
+  .command-palette-modal {
+    width: 100%;
+    max-width: 560px;
+    max-height: calc(85vh - var(--spacing-lg));
+    overflow: hidden;
+    background: var(--chrome-surface);
+    border: var(--chrome-border);
+    border-radius: var(--chrome-radius-dialog);
+    box-shadow: var(--chrome-shadow);
+    isolation: isolate;
+
+    /* Animation */
+    animation: command-palette-enter 150ms ease-out;
   }
-}
 
-/* List */
-.command-palette-list {
-  min-height: 0;
-  max-height: min(400px, 50vh);
-  overflow-y: auto;
-  padding: var(--spacing-sm);
-}
+  .command-palette-panel {
+    height: auto;
+    max-height: inherit;
+    min-height: 0;
+    color: var(--fg);
+    background: var(--bg-overlay);
+  }
 
-.command-palette-list:focus {
-  outline: none;
-}
+  .command-palette-contents {
+    min-height: 0;
+    overflow: hidden;
+    background: var(--bg-inset);
+  }
 
-/* Item — 한 줄 28 (컨트롤 티어). 종전 label 14 + category 12 두 줄 + padding 8 = 54.
+  .command-palette-contents > .builder-search-field--control {
+    flex: 0 0 auto;
+    padding: var(--spacing-sm);
+  }
+
+  @keyframes command-palette-enter {
+    from {
+      opacity: 0;
+      transform: scale(0.95) translateY(-10px);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+    }
+  }
+
+  /* List */
+  .command-palette-list {
+    min-height: 0;
+    max-height: min(400px, 50vh);
+    overflow-y: auto;
+    padding: var(--spacing-sm);
+  }
+
+  .command-palette-list:focus {
+    outline: none;
+  }
+
+  /* Item — 한 줄 28 (컨트롤 티어). 종전 label 14 + category 12 두 줄 + padding 8 = 54.
    빌더 크롬 텍스트 표준은 12 (builder-system.css §portal 글자 크기) 이고 행은
    28 / 32 두 티어뿐이다 — category 는 라벨 뒤 2xs caps, kbd 는 메뉴와 같은 18 (2026-09-13). */
-.command-palette-item {
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--spacing-sm);
-  height: var(--control-size);
-  padding: 0 var(--spacing-sm);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: background 100ms ease;
-}
+  .command-palette-item {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-sm);
+    height: var(--control-size);
+    padding: 0 var(--spacing-sm);
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    transition: background 100ms ease;
+  }
 
-.command-palette-item[data-focused="true"],
-.command-palette-item:hover {
-  background: var(--bg-raised);
-}
+  .command-palette-item[data-focused="true"],
+  .command-palette-item:hover {
+    background: var(--bg-raised);
+  }
 
-.command-palette-item[data-selected="true"] {
-  background: var(--accent-subtle);
-}
+  .command-palette-item[data-selected="true"] {
+    background: var(--accent-subtle);
+  }
 
-.command-palette-item[data-focus-visible="true"] {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
-}
+  .command-palette-item[data-focus-visible="true"] {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -2px;
+  }
 
-/**
+  /**
  * 실행 불가 항목 — 숨기지 않고 흐리게 둔다 (ADR-195).
  *
  * 팔레트는 명령을 고르는 자리이면서 단축키를 배우는 자리다. 지금 실행할 수
  * 없는 명령도 "어디서 실행되는가" 를 힌트로 보여 주면 다음에 그 자리에서 키를
  * 쓰게 된다 (Figma quick actions 가 불가 항목을 비활성으로 두는 방식).
  */
-.command-palette-item[data-executable="false"] {
-  cursor: default;
-  opacity: 0.45;
-}
+  .command-palette-item[data-executable="false"] {
+    cursor: default;
+    opacity: 0.45;
+  }
 
-.command-palette-item[data-executable="false"]:hover,
-.command-palette-item[data-executable="false"][data-focused="true"] {
-  background: transparent;
-}
+  .command-palette-item[data-executable="false"]:hover,
+  .command-palette-item[data-executable="false"][data-focused="true"] {
+    background: transparent;
+  }
 
-.command-palette-item[data-executable="false"][data-focus-visible="true"] {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
-}
+  .command-palette-item[data-executable="false"][data-focus-visible="true"] {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -2px;
+  }
 
-/* Item Content */
-.command-palette-item-content {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: var(--spacing-sm);
-  flex: 1;
-  min-width: 0;
-}
-
-.command-palette-item-label {
-  flex: 1;
-  min-width: 0;
-  color: var(--fg);
-  font-size: var(--text-xs);
-  line-height: var(--text-xs--line-height);
-  font-weight: var(--font-weight-medium);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.command-palette-item-category {
-  flex: none;
-  color: var(--fg-muted);
-  font-size: var(--text-2xs);
-  line-height: var(--text-2xs--line-height);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-/* Keyboard Shortcut — 메뉴 kbd 와 같은 18 상자 */
-.command-palette-kbd {
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: calc(var(--text-2xs) + var(--spacing-sm));
-  min-width: var(--control-size);
-  padding: 0 var(--spacing);
-  background: var(--bg-inset);
-  color: var(--fg-muted);
-  border-radius: var(--radius-sm);
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  line-height: 1;
-  font-weight: var(--font-weight-medium);
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-/* Footer */
-/* Footer 32 (헤더와 같은 lg 티어) */
-.command-palette-footer {
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex: 0 0 auto;
-  gap: var(--spacing-md);
-  height: var(--control-size-lg);
-  padding: 0 var(--spacing-sm) 0 var(--spacing-lg);
-  background: var(--bg-overlay);
-  border-top: 1px solid var(--border);
-  color: var(--fg-muted);
-  font-size: var(--text-xs);
-  line-height: var(--text-xs--line-height);
-}
-
-.command-palette-footer kbd {
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: calc(var(--text-2xs) + var(--spacing-sm));
-  min-width: 20px;
-  padding: 0 var(--spacing);
-  background: var(--bg-inset);
-  border-radius: var(--radius-sm);
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  line-height: 1;
-}
-
-.command-palette-hints {
-  display: flex;
-  gap: var(--spacing-lg);
-}
-
-.command-palette-hint {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing);
-}
-
-@media (max-width: 640px) {
-  .command-palette-overlay {
+  /* Item Content */
+  .command-palette-item-content {
+    display: flex;
+    flex-direction: row;
     align-items: center;
-    padding: var(--spacing-lg);
+    gap: var(--spacing-sm);
+    flex: 1;
+    min-width: 0;
   }
 
-  .command-palette-modal {
-    max-height: calc(100vh - var(--spacing-2xl));
+  .command-palette-item-label {
+    flex: 1;
+    min-width: 0;
+    color: var(--fg);
+    font-size: var(--text-xs);
+    line-height: var(--text-xs--line-height);
+    font-weight: var(--font-weight-medium);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
+  .command-palette-item-category {
+    flex: none;
+    color: var(--fg-muted);
+    font-size: var(--text-2xs);
+    line-height: var(--text-2xs--line-height);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  /* Keyboard Shortcut — 메뉴 kbd 와 같은 18 상자 */
+  .command-palette-kbd {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: calc(var(--text-2xs) + var(--spacing-sm));
+    min-width: var(--control-size);
+    padding: 0 var(--spacing);
+    background: var(--bg-inset);
+    color: var(--fg-muted);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
+    line-height: 1;
+    font-weight: var(--font-weight-medium);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  /* Footer */
+  /* Footer 32 (헤더와 같은 lg 티어) */
   .command-palette-footer {
-    align-items: flex-start;
-    flex-wrap: wrap;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex: 0 0 auto;
+    gap: var(--spacing-md);
+    height: var(--control-size-lg);
+    padding: 0 var(--spacing-sm) 0 var(--spacing-lg);
+    background: var(--bg-overlay);
+    border-top: 1px solid var(--border);
+    color: var(--fg-muted);
+    font-size: var(--text-xs);
+    line-height: var(--text-xs--line-height);
+  }
+
+  .command-palette-footer kbd {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: calc(var(--text-2xs) + var(--spacing-sm));
+    min-width: 20px;
+    padding: 0 var(--spacing);
+    background: var(--bg-inset);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
+    line-height: 1;
   }
 
   .command-palette-hints {
-    gap: var(--spacing-sm);
+    display: flex;
+    gap: var(--spacing-lg);
+  }
+
+  .command-palette-hint {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing);
+  }
+
+  @media (max-width: 640px) {
+    .command-palette-overlay {
+      align-items: center;
+      padding: var(--spacing-lg);
+    }
+
+    .command-palette-modal {
+      max-height: calc(100vh - var(--spacing-2xl));
+    }
+
+    .command-palette-footer {
+      align-items: flex-start;
+      flex-wrap: wrap;
+    }
+
+    .command-palette-hints {
+      gap: var(--spacing-sm);
+    }
   }
 }

@@ -1,66 +1,68 @@
-/* Component 절 Overrides 메뉴 (2026-12-03 — 목록은 절에 쌓지 않고 trigger 가 연다). 메뉴는 portal 이라
+@layer builder-system {
+  /* Component 절 Overrides 메뉴 (2026-12-03 — 목록은 절에 쌓지 않고 trigger 가 연다). 메뉴는 portal 이라
    패널 (`.section`) 범위 밖에 그려진다 — 그래서 panel-system.css 가 아니라 여기 최상위에 둔다.
    trigger 모양은 form-controls.css 의 팝오버 trigger 정의, 항목 행 기하 (28) 는 builder-menu-row.css,
    팝오버 껍데기는 `property-select-popover`. */
 
-.component-overrides-popover.property-select-popover {
-  min-width: 240px;
-}
+  .component-overrides-popover.property-select-popover {
+    min-width: 240px;
+  }
 
-.react-aria-Menu.component-overrides-menu {
-  border: none;
-  background: transparent;
-  border-radius: inherit;
-}
+  .react-aria-Menu.component-overrides-menu {
+    border: none;
+    background: transparent;
+    border-radius: inherit;
+  }
 
-/* 행 표시 (칠 · 커서) 는 builder-popup-list.css 의 패널 고르기 메뉴 절. */
+  /* 행 표시 (칠 · 커서) 는 builder-popup-list.css 의 패널 고르기 메뉴 절. */
 
-/* 구역 머리글 — 항목 글자 시작선 (행 padding 8) 에 맞춘다 */
-.component-overrides-menu .component-overrides-header {
-  padding: var(--spacing-xs) var(--spacing-sm) var(--spacing-2xs);
-  font-size: var(--text-2xs);
-  line-height: var(--text-2xs--line-height);
-  font-weight: 500;
-  color: var(--fg-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+  /* 구역 머리글 — 항목 글자 시작선 (행 padding 8) 에 맞춘다 */
+  .component-overrides-menu .component-overrides-header {
+    padding: var(--spacing-xs) var(--spacing-sm) var(--spacing-2xs);
+    font-size: var(--text-2xs);
+    line-height: var(--text-2xs--line-height);
+    font-weight: 500;
+    color: var(--fg-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 
-/* 첫 구역 (모두 묶음 · 머리글 없음) 뒤의 구역은 위에 가는 선 */
-.component-overrides-menu section + section {
-  margin-block-start: var(--spacing-2xs);
-  padding-block-start: var(--spacing-2xs);
-  border-block-start: var(--border-width-thin) solid var(--border);
-}
+  /* 첫 구역 (모두 묶음 · 머리글 없음) 뒤의 구역은 위에 가는 선 */
+  .component-overrides-menu section + section {
+    margin-block-start: var(--spacing-2xs);
+    padding-block-start: var(--spacing-2xs);
+    border-block-start: var(--border-width-thin) solid var(--border);
+  }
 
-.component-overrides-menu .component-overrides-dot {
-  flex: none;
-  inline-size: 6px;
-  block-size: 6px;
-  border-radius: var(--radius-full);
-  background: var(--editing-semantics-instance);
-}
+  .component-overrides-menu .component-overrides-dot {
+    flex: none;
+    inline-size: 6px;
+    block-size: 6px;
+    border-radius: var(--radius-full);
+    background: var(--editing-semantics-instance);
+  }
 
-.component-overrides-menu .component-overrides-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+  .component-overrides-menu .component-overrides-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 
-.component-overrides-menu .component-overrides-reset {
-  flex: none;
-  color: var(--fg-muted);
-}
+  .component-overrides-menu .component-overrides-reset {
+    flex: none;
+    color: var(--fg-muted);
+  }
 
-/* 강제 색상 모드의 focus 행은 시스템 강조색 (builder-popup-list.css) — 「Reset」 의 보조색은 이 파일 (layer 밖)
+  /* 강제 색상 모드의 focus 행은 시스템 강조색 (builder-popup-list.css) — 「Reset」 의 보조색은 이 파일 (layer 밖)
    이 주므로 강조 글자색 상속도 여기서 되돌린다. */
-@media (forced-colors: active) {
-  .component-overrides-menu
-    .react-aria-MenuItem[data-focused]
-    .component-overrides-reset {
-    color: inherit;
+  @media (forced-colors: active) {
+    .component-overrides-menu
+      .react-aria-MenuItem[data-focused]
+      .component-overrides-reset {
+      color: inherit;
+    }
   }
 }

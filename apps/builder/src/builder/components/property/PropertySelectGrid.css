@@ -1,152 +1,158 @@
-/**
+@layer builder-system {
+  /**
  * PropertySelect 격자 팝오버 — 값이 곧 색인 variant (Badge · StatusLight) 의 팝오버를 목록 대신
  * 견본 격자 (28 칸 · 6열 · gap 8 — `.color-cell`) 로 (2026-09-16 사용자 판정
- * 「A 팝오버 grid」). 팝오버는 portal 이라 `.section` 스코프가 닿지 않는다 — unlayered 로 두어
+ * 「A 팝오버 grid」). 팝오버는 portal 이라 `.section` 스코프가 닿지 않는다 — builder-system 층에 두어
  * 위젯 사본 ListBox.css (`@layer components`) 의 목록 기본값을 이긴다.
  * 폭 = 6 × 28 + 5 × 8 + 패딩 8 = 216 (패널 233 안, 트리거 181 보다 넓다 — 팝오버는 max-content).
  */
-.property-select-popover--grid .react-aria-ListBox.property-select-grid {
-  /* 목록 자체는 세로 흐름 — 격자는 구획 (`.property-select-grid__section`) 이 갖는다 */
-  display: flex;
-  flex-direction: column;
-  width: auto;
-  max-width: none;
-  gap: 0;
-  padding: var(--spacing-xs);
-  max-height: none;
-  overflow: visible;
-}
-
-.property-select-popover--grid .property-select-grid__section {
-  display: grid;
-  grid-template-columns: repeat(6, var(--control-size));
-  gap: var(--spacing-sm);
-}
-
-/* 구획 사이 구분선 — 의미색 → 색 이름 */
-.property-select-popover--grid
-  .property-select-grid__section
-  + .property-select-grid__section {
-  margin-top: var(--spacing-xs);
-  padding-top: var(--spacing-xs);
-  border-top: 1px solid var(--border);
-}
-
-/* 칸의 모양 · 상태는 `.color-cell` (ColorCell.css) — 여기는 목록 항목의 기본 배치만 걷는다. */
-.property-select-popover--grid .react-aria-ListBox .property-select-grid__item {
-  display: grid;
-  place-items: center;
-  margin: 0;
-}
-
-/* 「기본」 — 격자 한 줄 (28) */
-.property-select-popover--grid .react-aria-ListBox .property-select-grid__row {
-  grid-column: 1 / -1;
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-xs);
-  block-size: var(--control-size);
-  margin: 0;
-  padding: 0 var(--spacing-xs);
-  border-radius: var(--radius-md);
-  background: var(--bg-muted);
-  box-shadow: var(--inset-shadow-sm);
-  color: var(--fg);
-  font-size: var(--text-xs);
-  cursor: pointer;
-  outline: none;
-
-  &[data-hovered],
-  &[data-focused] {
-    background: var(--bg-overlay);
+  .property-select-popover--grid .react-aria-ListBox.property-select-grid {
+    /* 목록 자체는 세로 흐름 — 격자는 구획 (`.property-select-grid__section`) 이 갖는다 */
+    display: flex;
+    flex-direction: column;
+    width: auto;
+    max-width: none;
+    gap: 0;
+    padding: var(--spacing-xs);
+    max-height: none;
+    overflow: visible;
   }
 
-  /* 선택은 칸과 같은 견본 위 ✓ — 목록의 기본 ✓ 는 견본을 덮는다 */
-  &::before {
-    content: none;
+  .property-select-popover--grid .property-select-grid__section {
+    display: grid;
+    grid-template-columns: repeat(6, var(--control-size));
+    gap: var(--spacing-sm);
   }
 
-  &[data-focus-visible] {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: -2px;
+  /* 구획 사이 구분선 — 의미색 → 색 이름 */
+  .property-select-popover--grid
+    .property-select-grid__section
+    + .property-select-grid__section {
+    margin-top: var(--spacing-xs);
+    padding-top: var(--spacing-xs);
+    border-top: 1px solid var(--border);
   }
-}
 
-.property-select-popover--grid .property-select-grid__row-swatch {
-  position: relative;
-  flex: none;
-  inline-size: var(--text-xl);
-  block-size: var(--text-xl);
-  border-radius: var(--radius-sm);
-}
+  /* 칸의 모양 · 상태는 `.color-cell` (ColorCell.css) — 여기는 목록 항목의 기본 배치만 걷는다. */
+  .property-select-popover--grid
+    .react-aria-ListBox
+    .property-select-grid__item {
+    display: grid;
+    place-items: center;
+    margin: 0;
+  }
 
-/* 목록·트리거의 색 점 — 모양·크기는 `.property-swatch` (PropertySwatch.css) 정본, 여기는 글자 앞
-   여백 4 만. 팝오버는 portal (`.section` 밖) 이라 이 unlayered 파일이 맡는다. */
-.property-select__swatch {
-  margin-inline-end: var(--spacing-xs);
-}
+  /* 「기본」 — 격자 한 줄 (28) */
+  .property-select-popover--grid
+    .react-aria-ListBox
+    .property-select-grid__row {
+    grid-column: 1 / -1;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-xs);
+    block-size: var(--control-size);
+    margin: 0;
+    padding: 0 var(--spacing-xs);
+    border-radius: var(--radius-md);
+    background: var(--bg-muted);
+    box-shadow: var(--inset-shadow-sm);
+    color: var(--fg);
+    font-size: var(--text-xs);
+    cursor: pointer;
+    outline: none;
 
-/* 목록 모드 머리글 구획 (ADR-281 — Interactions When 의 개념 그룹) 은 빌더 팝업 목록 정본
+    &[data-hovered],
+    &[data-focused] {
+      background: var(--bg-overlay);
+    }
+
+    /* 선택은 칸과 같은 견본 위 ✓ — 목록의 기본 ✓ 는 견본을 덮는다 */
+    &::before {
+      content: none;
+    }
+
+    &[data-focus-visible] {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: -2px;
+    }
+  }
+
+  .property-select-popover--grid .property-select-grid__row-swatch {
+    position: relative;
+    flex: none;
+    inline-size: var(--text-xl);
+    block-size: var(--text-xl);
+    border-radius: var(--radius-sm);
+  }
+
+  /* 목록·트리거의 색 점 — 모양·크기는 `.property-swatch` (PropertySwatch.css) 정본, 여기는 글자 앞
+   여백 4 만. 팝오버는 portal (`.section` 밖) 이라 이 파일 (조상 스코프 없음) 이 맡는다. */
+  .property-select__swatch {
+    margin-inline-end: var(--spacing-xs);
+  }
+
+  /* 목록 모드 머리글 구획 (ADR-281 — Interactions When 의 개념 그룹) 은 빌더 팝업 목록 정본
    (styles/modules/builder-popup-list.css) 의 구역 머리글. */
 
-/* ADR-289 Decision 3 — an option with a one-line hint (the field type list): label over a muted
+  /* ADR-289 Decision 3 — an option with a one-line hint (the field type list): label over a muted
    second line. Rows with a description grow past the 28 row; the ListBox scrolls as before. */
-.property-select__option-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  padding-block: var(--spacing-2xs);
-  line-height: var(--text-xs--line-height);
-}
+  .property-select__option-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding-block: var(--spacing-2xs);
+    line-height: var(--text-xs--line-height);
+  }
 
-/* 설명이 붙은 항목의 이름도 목록의 다른 항목과 같은 글자 — `slot="label"` 의 위젯 모양이 키웠다. */
-.property-select__option-text > [slot="label"] {
-  font-size: var(--text-xs);
-  line-height: var(--text-xs--line-height);
-  font-weight: var(--font-weight-normal, 400);
-}
+  /* 설명이 붙은 항목의 이름도 목록의 다른 항목과 같은 글자 — `slot="label"` 의 위젯 모양이 키웠다. */
+  .property-select__option-text > [slot="label"] {
+    font-size: var(--text-xs);
+    line-height: var(--text-xs--line-height);
+    font-weight: var(--font-weight-normal, 400);
+  }
 
-.property-select__option-description {
-  font-size: var(--text-2xs);
-  font-weight: var(--font-weight-normal, 400);
-  color: var(--fg-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
+  .property-select__option-description {
+    font-size: var(--text-2xs);
+    font-weight: var(--font-weight-normal, 400);
+    color: var(--fg-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 
-/* 이름 + 오른쪽 짧은 정보 (`PanelSelectItem` detail — Data 바인딩의 컬렉션 · 필드 유형) = 한 줄 28 (panel-ui 21 — 05 단위 메뉴 · 글꼴 목록과 같은 ListBox 행): 이름 12 왼쪽,
+  /* 이름 + 오른쪽 짧은 정보 (`PanelSelectItem` detail — Data 바인딩의 컬렉션 · 필드 유형) = 한 줄 28 (panel-ui 21 — 05 단위 메뉴 · 글꼴 목록과 같은 ListBox 행): 이름 12 왼쪽,
    설명/타입은 우측 10 mono caps. 종전 두 줄 (이름 14 + 설명 12) 은 항목이 46 이었다. */
-.property-select__option-row {
-  /* 행 폭을 채운다 — 내용 폭이면 정보 칸의 max-width 50% 가 자기 폭 기준이라 「STR…」 로 잘렸다 */
-  flex: 1 1 auto;
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-sm);
-  min-width: 0;
-}
+  .property-select__option-row {
+    /* 행 폭을 채운다 — 내용 폭이면 정보 칸의 max-width 50% 가 자기 폭 기준이라 「STR…」 로 잘렸다 */
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+    min-width: 0;
+  }
 
-.property-select__option-label {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--text-xs);
-  color: var(--fg);
-}
+  .property-select__option-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--text-xs);
+    color: var(--fg);
+  }
 
-.property-select__option-detail {
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 50%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--fg-muted);
+  .property-select__option-detail {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 50%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--fg-muted);
+  }
 }

@@ -1,163 +1,165 @@
-/**
+@layer builder-system {
+  /**
  * Builder SearchField Styles
  *
  * 빌더 UI 전용 검색 필드 (패널 상단, 커맨드 팔레트 등)
  * 패널 경계에 맞는 flat 디자인: border-radius 없음, 좌우 border 없음
  */
 
-.builder-search-field {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  width: 100%;
-  height: var(--control-size-lg);
-  gap: var(--spacing-sm);
-  padding: var(--spacing-xs) var(--spacing-sm);
-  border: 1px solid var(--border);
-  border-width: 1px 0;
-  background: var(--bg-inset);
-  box-shadow: var(--inset-shadow-sm);
-  cursor: text;
-
-  /* 포커스 링은 필드 상자(부모)가 그린다 — Properties 패널의
-     `.react-aria-Group:focus-within` 과 같은 어법·같은 토큰. */
-  &:focus-within {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: -2px;
-  }
-
-  /* ===== Search Icon ===== */
-  .builder-search-icon {
+  .builder-search-field {
     display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    color: var(--fg-muted);
-
-    svg {
-      width: 16px;
-      height: 16px;
-    }
-  }
-
-  /* ===== Input ===== */
-  .react-aria-Input {
-    flex: 1;
-    min-width: 0;
-    padding: 0;
-    border: none;
-    outline: none;
-    background: transparent;
-    color: var(--fg);
-    font-size: var(--text-xs);
-    line-height: var(--text-xs--line-height);
-
-    &:focus,
-    &:focus-visible {
-      outline: none;
-    }
-
-    &::placeholder {
-      color: var(--fg-muted);
-    }
-
-    &::-webkit-search-cancel-button,
-    &::-webkit-search-decoration {
-      -webkit-appearance: none;
-    }
-  }
-
-  /* ===== Clear Button ===== */
-  .react-aria-Button {
-    flex: 0 0 auto;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 18px;
-    height: 18px;
-    padding: 0;
-    border: none;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--fg-muted);
-    cursor: pointer;
-
-    svg {
-      width: 16px;
-      height: 16px;
-    }
-
-    &[data-hovered]:not([data-disabled]) {
-      background: var(--bg-muted);
-      color: var(--fg);
-    }
-
-    &[data-pressed]:not([data-disabled]) {
-      background: var(--bg-emphasis);
-      color: var(--fg);
-    }
-  }
-
-  /* Empty: show search icon, hide clear button */
-  &[data-empty] .react-aria-Button {
-    display: none;
-  }
-
-  /* Has value: hide search icon, show clear button */
-  &:not([data-empty]) .builder-search-icon {
-    display: none;
-  }
-}
-
-/* Properties panel의 react-aria-control / Group 표면을 검색 입력에 재사용한다. */
-.builder-search-field--control {
-  height: auto;
-  gap: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-
-  /* 포커스 링은 아래 Group 이 그린다 — 상자 두 개가 겹쳐 링이 이중으로 보이지 않게
-     flat 기본형의 root 링을 끈다. */
-  &:focus-within {
-    outline: none;
-  }
-
-  .react-aria-Group {
-    position: relative;
-    display: flex;
+    flex-direction: row;
     align-items: center;
     width: 100%;
-    min-width: 0;
-    padding: var(--spacing);
-    border: 0;
-    border-radius: var(--radius-md);
-    background: var(--bg-muted);
+    height: var(--control-size-lg);
+    gap: var(--spacing-sm);
+    padding: var(--spacing-xs) var(--spacing-sm);
+    border: 1px solid var(--border);
+    border-width: 1px 0;
+    background: var(--bg-inset);
     box-shadow: var(--inset-shadow-sm);
+    cursor: text;
 
+    /* 포커스 링은 필드 상자(부모)가 그린다 — Properties 패널의
+     `.react-aria-Group:focus-within` 과 같은 어법·같은 토큰. */
     &:focus-within {
       outline: 2px solid var(--focus-ring);
       outline-offset: -2px;
     }
+
+    /* ===== Search Icon ===== */
+    .builder-search-icon {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      color: var(--fg-muted);
+
+      svg {
+        width: 16px;
+        height: 16px;
+      }
+    }
+
+    /* ===== Input ===== */
+    .react-aria-Input {
+      flex: 1;
+      min-width: 0;
+      padding: 0;
+      border: none;
+      outline: none;
+      background: transparent;
+      color: var(--fg);
+      font-size: var(--text-xs);
+      line-height: var(--text-xs--line-height);
+
+      &:focus,
+      &:focus-visible {
+        outline: none;
+      }
+
+      &::placeholder {
+        color: var(--fg-muted);
+      }
+
+      &::-webkit-search-cancel-button,
+      &::-webkit-search-decoration {
+        -webkit-appearance: none;
+      }
+    }
+
+    /* ===== Clear Button ===== */
+    .react-aria-Button {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      padding: 0;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--fg-muted);
+      cursor: pointer;
+
+      svg {
+        width: 16px;
+        height: 16px;
+      }
+
+      &[data-hovered]:not([data-disabled]) {
+        background: var(--bg-muted);
+        color: var(--fg);
+      }
+
+      &[data-pressed]:not([data-disabled]) {
+        background: var(--bg-emphasis);
+        color: var(--fg);
+      }
+    }
+
+    /* Empty: show search icon, hide clear button */
+    &[data-empty] .react-aria-Button {
+      display: none;
+    }
+
+    /* Has value: hide search icon, show clear button */
+    &:not([data-empty]) .builder-search-icon {
+      display: none;
+    }
   }
 
-  .control-label {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    align-self: self-start;
-    padding: var(--spacing-2xs);
-    color: var(--fg-muted);
-  }
+  /* Properties panel의 react-aria-control / Group 표면을 검색 입력에 재사용한다. */
+  .builder-search-field--control {
+    height: auto;
+    gap: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
 
-  .react-aria-Input {
-    padding: 0 0 0 var(--spacing);
-    font-size: var(--text-xs);
-    line-height: var(--text-xs--line-height);
-  }
+    /* 포커스 링은 아래 Group 이 그린다 — 상자 두 개가 겹쳐 링이 이중으로 보이지 않게
+     flat 기본형의 root 링을 끈다. */
+    &:focus-within {
+      outline: none;
+    }
 
-  &:not([data-empty]) .builder-search-icon {
-    display: flex;
+    .react-aria-Group {
+      position: relative;
+      display: flex;
+      align-items: center;
+      width: 100%;
+      min-width: 0;
+      padding: var(--spacing);
+      border: 0;
+      border-radius: var(--radius-md);
+      background: var(--bg-muted);
+      box-shadow: var(--inset-shadow-sm);
+
+      &:focus-within {
+        outline: 2px solid var(--focus-ring);
+        outline-offset: -2px;
+      }
+    }
+
+    .control-label {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      align-self: self-start;
+      padding: var(--spacing-2xs);
+      color: var(--fg-muted);
+    }
+
+    .react-aria-Input {
+      padding: 0 0 0 var(--spacing);
+      font-size: var(--text-xs);
+      line-height: var(--text-xs--line-height);
+    }
+
+    &:not([data-empty]) .builder-search-icon {
+      display: flex;
+    }
   }
 }

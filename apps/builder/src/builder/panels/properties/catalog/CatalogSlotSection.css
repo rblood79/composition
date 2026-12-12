@@ -1,23 +1,25 @@
-/* ADR-261 Decision 3 — an instance slot's suggested components (one press fills). */
-.slot-suggestion-strip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--spacing-xs);
-}
+@layer builder-system {
+  /* ADR-261 Decision 3 — an instance slot's suggested components (one press fills). */
+  .slot-suggestion-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-xs);
+  }
 
-/* The Fill slot field and, once the slot holds the instance's own content, its restore (the row's
+  /* The Fill slot field and, once the slot holds the instance's own content, its restore (the row's
    icon column — an instance swap property's reset). */
-.slot-fill-row {
-  grid-template-columns: 1fr var(--control-size);
-  grid-template-areas: "field icon";
-}
+  .slot-fill-row {
+    grid-template-columns: 1fr var(--control-size);
+    grid-template-areas: "field icon";
+  }
 
-.slot-fill-row .slot-insert-field {
-  grid-area: field;
-  min-width: 0;
-}
+  .slot-fill-row .slot-insert-field {
+    grid-area: field;
+    min-width: 0;
+  }
 
-.actions-slot-restore {
-  grid-area: icon;
-  align-self: end;
+  .actions-slot-restore {
+    grid-area: icon;
+    align-self: end;
+  }
 }

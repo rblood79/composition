@@ -13,11 +13,14 @@ const stripComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "");
 
 describe("PropertySegment.css — 인디케이터 슬라이드를 자르는 overflow 금지", () => {
   it("ToggleButton 자신에는 overflow:hidden 이 없고, 말줄임은 > span 에만", async () => {
+    // 파일 전체가 `@layer builder-system { … }` 한 겹이다 — 규칙 블록 분해는 그 껍데기를 벗긴 뒤 한다
     const css = stripComments(
       await readFile(resolve(__dirname, "PropertySegment.css"), "utf-8"),
-    );
+    )
+      .replace(/^\s*@layer\s+[\w-]+\s*\{/, "")
+      .replace(/\}\s*$/, "");
     const blocks = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({
-      selector: m[1]!.trim(),
+      selector: m[1]!.trim().replace(/\s+/g, " "),
       body: m[2]!,
     }));
     const buttonBlocks = blocks.filter(

@@ -1,102 +1,104 @@
-/* ADR-283 Decision 4 — a capability rule's target field: the target chip (a button opening the
+@layer builder-system {
+  /* ADR-283 Decision 4 — a capability rule's target field: the target chip (a button opening the
    searchable list) and the Canvas pick button side by side in one control group. */
-.interactions-target-control {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-xs);
-}
+  .interactions-target-control {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-xs);
+  }
 
-/* (Inside the field box the two buttons are bare — the box is the control, as a panel Select's.) */
-.interactions-target-trigger,
-.interactions-target-aim {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  font-size: var(--text-xs);
-}
+  /* (Inside the field box the two buttons are bare — the box is the control, as a panel Select's.) */
+  .interactions-target-trigger,
+  .interactions-target-aim {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font-size: var(--text-xs);
+  }
 
-.interactions-target-trigger {
-  display: flex;
-  flex: 1 1 auto;
-  min-width: 0;
-  align-items: center;
-  gap: var(--spacing-xs);
-  font-family: inherit;
-  text-align: start;
-  cursor: pointer;
+  .interactions-target-trigger {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    align-items: center;
+    gap: var(--spacing-xs);
+    font-family: inherit;
+    text-align: start;
+    cursor: pointer;
 
-  & > svg:last-child {
+    & > svg:last-child {
+      flex: 0 0 auto;
+      color: var(--fg-muted);
+    }
+
+    &[data-focus-visible] {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 1px;
+    }
+  }
+
+  .interactions-target-value {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    &[data-unset] {
+      color: var(--fg-muted);
+    }
+  }
+
+  .interactions-target-aim {
+    display: inline-flex;
     flex: 0 0 auto;
+    inline-size: 20px;
+    block-size: 20px;
+    border-radius: var(--radius-sm);
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
     color: var(--fg-muted);
+
+    &[data-hovered],
+    &[data-active] {
+      color: var(--fg);
+    }
+
+    &[data-active] {
+      background: var(--bg-overlay);
+    }
+
+    &[data-focus-visible] {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 1px;
+    }
   }
 
-  &[data-focus-visible] {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: 1px;
-  }
-}
-
-.interactions-target-value {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-
-  &[data-unset] {
-    color: var(--fg-muted);
-  }
-}
-
-.interactions-target-aim {
-  display: inline-flex;
-  flex: 0 0 auto;
-  inline-size: 20px;
-  block-size: 20px;
-  border-radius: var(--radius-sm);
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  color: var(--fg-muted);
-
-  &[data-hovered],
-  &[data-active] {
-    color: var(--fg);
+  /* 표면 · 검색 · 목록 상자는 SearchablePicker.css — 여기는 최소 폭과 Canvas 에서 가리킨 행만 */
+  .interactions-target-popover.property-select-popover {
+    min-width: 260px;
   }
 
-  &[data-active] {
-    background: var(--bg-overlay);
-  }
-
-  &[data-focus-visible] {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: 1px;
-  }
-}
-
-/* 표면 · 검색 · 목록 상자는 SearchablePicker.css — 여기는 최소 폭과 Canvas 에서 가리킨 행만 */
-.interactions-target-popover.property-select-popover {
-  min-width: 260px;
-}
-
-.interactions-target-list {
-  /* 행 모양 · hover 는 빌더 팝업 목록 정본 (styles/modules/builder-popup-list.css). 여기는 Canvas 에서
+  .interactions-target-list {
+    /* 행 모양 · hover 는 빌더 팝업 목록 정본 (styles/modules/builder-popup-list.css). 여기는 Canvas 에서
      가리킨 요소의 행 (`data-canvas-hover`) 만 — hover 와 같은 칠. */
-  .react-aria-ListBoxItem[data-canvas-hover] {
-    background: var(--bg-muted);
+    .react-aria-ListBoxItem[data-canvas-hover] {
+      background: var(--bg-muted);
+    }
   }
-}
 
-/* ADR-283 Decision 4 — the line under a rule: a capability the new target does not take, or a
+  /* ADR-283 Decision 4 — the line under a rule: a capability the new target does not take, or a
    target that names nothing (role status). */
-.interactions-target-notice {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-xs);
-  font-size: var(--text-2xs);
-  color: var(--fg-muted);
+  .interactions-target-notice {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-xs);
+    font-size: var(--text-2xs);
+    color: var(--fg-muted);
 
-  &[data-tone="warning"] {
-    color: var(--fg);
+    &[data-tone="warning"] {
+      color: var(--fg);
+    }
   }
 }
