@@ -66,7 +66,12 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   cursor: pointer;
-  transition: all 150ms ease;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    opacity 150ms ease,
+    outline-color 150ms ease;
 }
 
 /* Card Layout (vertical, square) */
@@ -322,7 +327,9 @@
   border-radius: var(--radius-sm);
   cursor: pointer;
   color: var(--fg-muted);
-  transition: all 150ms ease;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
 }
 
 .list-item-actions .iconButton:hover {

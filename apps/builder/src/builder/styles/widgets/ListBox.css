@@ -35,7 +35,11 @@
   ) {
     position: relative;
     outline: none;
-    transition: all 150ms ease;
+    transition:
+      background-color 150ms ease,
+      color 150ms ease,
+      opacity 150ms ease,
+      outline-color 150ms ease;
     forced-color-adjust: none;
   }
 

@@ -37,7 +37,11 @@
       border: 1px solid var(--border);
       border-radius: var(--radius-md);
       color: var(--fg);
-      transition: all 0.2s ease;
+      transition:
+        background-color 0.2s ease,
+        border-color 0.2s ease,
+        color 0.2s ease,
+        opacity 0.2s ease;
       cursor: pointer;
       /* 카드 100 = 행 28 × 3 + gap 8 × 2 — 패널 세로 모듈 (2026-09-13). 종전 aspect-ratio 1
          은 열 폭에 따라 104.5 등 격자 밖 값이 됐다. */
@@ -55,7 +59,10 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        transition: all 0.2s ease;
+        transition:
+          background-color 0.2s ease,
+          border-color 0.2s ease,
+          stroke 0.2s ease;
         stroke: var(--fg-muted);
         border-radius: var(--spacing-sm);
       }

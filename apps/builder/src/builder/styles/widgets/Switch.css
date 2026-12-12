@@ -41,7 +41,10 @@
     border-radius: 16px;
     border: 2px solid var(--border-hover);
     background: var(--accent-subtle);
-    transition: all 200ms;
+    transition:
+      background-color 200ms,
+      border-color 200ms,
+      scale 200ms;
   }
 
   .react-aria-Switch:where(
@@ -57,7 +60,9 @@
     margin: 0px;
     background: var(--bg-muted);
     transform-origin: left center;
-    transition: all 200ms;
+    transition:
+      background-color 200ms,
+      translate 200ms;
   }
 
   .react-aria-Switch[data-pressed]:where(

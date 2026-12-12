@@ -11,7 +11,10 @@
     --panel-btn-color: var(--fg);
     --panel-btn-font-size: var(--text-xs);
     --panel-btn-radius: var(--radius-sm);
-    --panel-btn-transition: all 200ms;
+    --panel-btn-transition:
+      background-color 200ms,
+      border-color 200ms,
+      opacity 200ms;
   }
 
   /* Panel Button 기본 스타일 (공통) */
