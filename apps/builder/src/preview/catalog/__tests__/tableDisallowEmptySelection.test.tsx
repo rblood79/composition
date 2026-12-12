@@ -39,10 +39,10 @@ async function table(declare: Record<string, unknown>) {
 }
 
 describe("Table disallowEmptySelection", () => {
-  it("the binding declares it (S2 TableView's boolean, in the state section)", () => {
+  it("the binding declares it (S2 TableView's boolean, in the selection section)", () => {
     expect(tableBinding.props.accepts.disallowEmptySelection).toMatchObject({
       kind: "boolean",
-      section: "state",
+      section: "selection",
     });
   });
 
