@@ -351,7 +351,13 @@ export function catalogOverlayNode(
               canvas,
               occludersOf(id, expandChromeBox(box, 2 / zoom)),
               () =>
-                canvas.drawLine(box.x, y, box.x + box.width, y, pageBorderPaint),
+                canvas.drawLine(
+                  box.x,
+                  y,
+                  box.x + box.width,
+                  y,
+                  pageBorderPaint,
+                ),
             );
           } finally {
             pageBorderPaint.setPathEffect(null);
@@ -577,6 +583,15 @@ export function catalogOverlayNode(
           });
         if (gesture.line && !gesture.reflow)
           renderSelectionBox(ck, canvas, gesture.line, zoom / 2);
+        // A resize keeps the size label under the box it drags (the handles stay off).
+        if (gesture.sizeLabel)
+          renderDimensionLabels(
+            ck,
+            canvas,
+            gesture.sizeLabel,
+            zoom,
+            inputs.fontMgr(),
+          );
         return;
       }
       if (state.textEditing) return;

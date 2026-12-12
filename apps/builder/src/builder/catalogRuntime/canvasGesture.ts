@@ -487,6 +487,8 @@ export interface CatalogGesturePreview {
    * and the line and the container frame show it (Figma · pen.dev, measured 2026-10-15).
    */
   readonly reflow?: boolean;
+  /** A resize: the box whose size label stays under the selection while the handle drags. */
+  readonly sizeLabel?: BoundingBox;
   /** Records drawn at the pointer offset: their selection boxes stay off their old place. */
   readonly moving?: readonly string[];
   readonly container?: BoundingBox;
@@ -1302,8 +1304,10 @@ export class CatalogCanvasGestures {
       const liveBox = this.host.reflow
         ? this.host.bounds(gesture.item.identity)
         : undefined;
+      const resized = liveBox ?? { x, y, width, height };
       return {
-        ghost: liveBox ?? { x, y, width, height },
+        ghost: resized,
+        sizeLabel: resized,
         ...(gridGuides.length ? { gridGuides } : {}),
       };
     }

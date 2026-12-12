@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- 선택한 요소의 크기 표시 (너비 × 높이) 가 resize 핸들을 끄는 동안 사라졌다가 놓으면 다시 나타나던 문제를 고쳤다. 드래그 중에도 실시간으로 다시 배치된 박스 아래에 표시가 남는다.
 - page · 컴포넌트를 선택하면 뜨는 액션바가 page 를 화면 밖으로 밀면 같이 밀려나 보이지 않던 문제를 고쳤다. 자동 위치 (page 하단 중앙) 도 수동 위치처럼 바 전체가 브라우저 상하좌우 안에 남도록 자른다. 바와 overlay 크기는 `ResizeObserver` 가 잰 값을 써서 카메라 프레임마다 레이아웃을 읽지 않는다.
 
 ### Changed

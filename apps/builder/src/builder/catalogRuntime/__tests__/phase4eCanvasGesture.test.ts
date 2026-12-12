@@ -498,6 +498,8 @@ describe("ADR-248 Phase 4e-3b Canvas gestures", () => {
       width: Math.round(start.width - 40),
       height: Math.round(start.height + 20),
     });
+    // The size label stays under the box while the handle drags (no vanish until release).
+    expect(gestures.preview()?.sizeLabel).toEqual(gestures.preview()?.ghost);
     gestures.finish();
     expect(measureHolds.released - holds.released).toBe(1);
     // A cancelled drag (the Canvas leaving mid-drag cancels it) releases its hold too.
