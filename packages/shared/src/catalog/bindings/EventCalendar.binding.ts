@@ -63,19 +63,19 @@ export const eventCalendarBinding: PrimitiveBinding = {
       },
       showWeekends: {
         kind: "boolean",
-        label: "Show weekends",
+        label: "Display weekends",
         section: "calendar",
         default: true,
       },
       showAgenda: {
         kind: "boolean",
-        label: "Show agenda beside grid",
+        label: "Agenda beside grid",
         section: "calendar",
         default: false,
       },
       isReadOnly: {
         kind: "boolean",
-        label: "Read only",
+        label: "Read Only",
         section: "state",
         default: false,
       },

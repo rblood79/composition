@@ -195,11 +195,11 @@ const SEG_OFF_VALUE: Readonly<Record<string, string>> = {
  * 하는 수라 「어디쯤」 보다 숫자가 먼저다. 단위는 칸 안 글자.
  */
 const NUMBER_INPUT_UNIT: Readonly<Record<string, string>> = {
-  daysInView: "d",
-  dayStartHour: "h",
-  dayEndHour: "h",
-  slotDuration: "min",
-  snapDuration: "min",
+  daysInView: "properties.unitDay",
+  dayStartHour: "properties.unitHour",
+  dayEndHour: "properties.unitHour",
+  slotDuration: "properties.unitMinute",
+  snapDuration: "properties.unitMinute",
   // 간트 처음 확대 — 배율 (시안: 숫자 칸 + 단위).
   defaultZoom: "×",
   // px 길이 — 칸 안에 단위 (사용자 결정 2026-12-12 「px 단위」).

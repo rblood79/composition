@@ -90,7 +90,7 @@ import {
   type FieldEditor,
   type HintedField,
 } from "./fieldEditor";
-import { useI18n } from "../../../../i18n";
+import { useI18n, useSemanticLabel } from "../../../../i18n";
 import type { DataBindingValue } from "../../../components/property/CollectionBinding";
 import { evaluateVisibility } from "./evaluateVisibility";
 import { sameStringArray } from "../../../../utils/data/sameStringArray";
@@ -1038,6 +1038,7 @@ const GenericField = memo(function GenericField({
   );
 
   const { t } = useI18n();
+  const localizeLabel = useSemanticLabel();
 
   if (isVariableFollow(value))
     return <VariableFollowField label={field.label} value={value} />;
@@ -1065,7 +1066,7 @@ const GenericField = memo(function GenericField({
         <PropertyNumberInput
           label={field.label}
           value={numeric}
-          suffix={editor.suffix}
+          suffix={editor.suffix && localizeLabel(editor.suffix)}
           placeholder={editor.placeholder}
           min={field.min}
           max={field.max}
