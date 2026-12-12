@@ -193,14 +193,6 @@
     flex-direction: column;
   }
 
-  /* DataTable Section Content */
-  .datatable-panel .section-content {
-    padding: var(--spacing-sm);
-    display: flex;
-    flex-direction: column;
-    gap: var(--spacing-sm);
-  }
-
   /* Subgroup header extension */
   .datatable-panel .list-subgroup-header {
     justify-content: space-between;

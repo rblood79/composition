@@ -221,13 +221,12 @@
         min-width: 0;
 
         /* 개별 Select 포커스 링 제거 — 부모 .react-aria-Group:focus-within 에서만 표시.
-         * generated Select.css (unlayered) 의 .react-aria-Select[data-focus-visible|pressed|focused]
-         * outline 이 이 컨텍스트로 leak 되어 builder-system layer 규칙으로는 못 이기므로
-         * !important 필요 (Switch line 137-142 패턴과 동일). 이중 focus ring 방지. */
+         * 위젯 시트 (components layer) 의 outline 은 나중 layer 인 builder-system 규칙이
+         * 이긴다 — !important 불필요 (2026-12-12). 이중 focus ring 방지. */
         &[data-focus-visible],
         &[data-pressed],
         &[data-focused] {
-          outline: none !important;
+          outline: none;
         }
 
         .react-aria-Button {
@@ -248,7 +247,7 @@
           &[data-focus-visible],
           &[data-pressed],
           &[data-focused] {
-            outline: none !important;
+            outline: none;
           }
 
           .control-label {
@@ -299,13 +298,13 @@
         &[data-focused],
         &[data-pressed],
         &[data-focus-visible] {
-          outline: none !important;
+          outline: none;
           box-shadow: none;
         }
 
         /* Remove focus ring from indicator */
         .indicator {
-          outline: none !important;
+          outline: none;
 
           &::before {
             height: 100%;
@@ -314,7 +313,7 @@
         }
 
         &[data-focus-visible] .indicator {
-          outline: none !important;
+          outline: none;
         }
       }
     }

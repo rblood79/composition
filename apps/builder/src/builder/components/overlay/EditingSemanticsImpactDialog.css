@@ -55,9 +55,9 @@
     margin: 0;
   }
 
-  .editing-impact-meta {
-    color: var(--fg-muted) !important;
-    font-size: 12px !important;
+  .editing-impact-body .editing-impact-meta {
+    color: var(--fg-muted);
+    font-size: 12px;
   }
 
   .editing-impact-list {
