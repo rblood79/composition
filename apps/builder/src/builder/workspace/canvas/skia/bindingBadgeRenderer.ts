@@ -105,21 +105,14 @@ function drawTableIcon(
   paint.setStyle(ck.PaintStyle.Fill);
 }
 
-/**
- * 배지 하나를 그린다. `target.bounds` 는 요소 원본 박스(scene 좌표) — 배지는 그 좌상단에 앵커한다.
- * boundsMapOut 가 있으면 collectionId → scene rect 를 채운다 (여러 요소가 같은 collection 을
- * 바인딩하면 마지막 것이 남지만, 클릭은 어느 것이든 같은 편집기를 열므로 무해).
- */
-export function renderBindingBadge(
+export function visibleBindingBadge(
   ck: CanvasKit,
-  canvas: Canvas,
   target: BindingBadgeTarget,
   zoom: number,
   fontMgr: FontMgr | undefined,
-  boundsMapOut?: Map<string, DataBadgeBounds>,
   viewport?: BoundingBox,
-): void {
-  if (!fontMgr) return;
+) {
+  if (!fontMgr) return null;
   const font = acquireOverlayFont(
     ck,
     fontMgr,
@@ -127,7 +120,7 @@ export function renderBindingBadge(
     BADGE_FONT_SIZE,
     { embolden: true },
   );
-  if (!font) return;
+  if (!font) return null;
 
   const { label, textWidth, ascent, descent } = acquireLabelMetrics(
     font,
@@ -152,7 +145,28 @@ export function renderBindingBadge(
       viewport,
     )
   )
-    return;
+    return null;
+
+  return { font, label, ascent, descent, badgeWidth, badgeHeight };
+}
+
+/**
+ * 배지 하나를 그린다. `target.bounds` 는 요소 원본 박스(scene 좌표) — 배지는 그 좌상단에 앵커한다.
+ * boundsMapOut 가 있으면 collectionId → scene rect 를 채운다 (여러 요소가 같은 collection 을
+ * 바인딩하면 마지막 것이 남지만, 클릭은 어느 것이든 같은 편집기를 열므로 무해).
+ */
+export function renderBindingBadge(
+  ck: CanvasKit,
+  canvas: Canvas,
+  target: BindingBadgeTarget,
+  zoom: number,
+  fontMgr: FontMgr | undefined,
+  boundsMapOut?: Map<string, DataBadgeBounds>,
+  viewport?: BoundingBox,
+): void {
+  const layout = visibleBindingBadge(ck, target, zoom, fontMgr, viewport);
+  if (!layout) return;
+  const { font, label, ascent, descent, badgeWidth, badgeHeight } = layout;
 
   const scope = new SkiaDisposable();
   try {

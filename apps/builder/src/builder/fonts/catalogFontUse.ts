@@ -5,7 +5,7 @@ import {
 } from "../../../../../packages/shared/src/catalog/document/graph";
 import { isRichText } from "../../../../../packages/shared/src/catalog/document/textRuns";
 import { installedBaseFontFamily } from "../../../../../packages/shared/src/catalog/runtime/themeMaps";
-import { catalogTextTypography } from "../catalogRuntime/boxModel";
+import { catalogTextString } from "../catalogRuntime/boxModel";
 import { DEFAULT_BASE_TYPOGRAPHY } from "./customFonts";
 
 export interface CatalogFontRequest {
@@ -57,7 +57,7 @@ export function createCatalogFontUseReader(): (
       if (node.hidden) continue;
       let use = cache.get(node);
       if (!use) {
-        use = readRecordFontUse(node, localeFamily, dateText);
+        use = readRecordFontUse(node, base, localeFamily, dateText);
         if (node.bindingId !== "dateinput") cache.set(node, use);
       }
       for (const [key, request] of use.requests)
@@ -71,15 +71,16 @@ export function createCatalogFontUseReader(): (
 
 function readRecordFontUse(
   node: CatalogConsumerNode,
+  baseFamily: string | undefined,
   localeFamily: string | undefined,
   dateText: (id: string) => string | undefined,
 ): RecordFontUse {
-  const text = catalogTextTypography(node);
-  const family = text.fontFamily ?? DEFAULT_BASE_TYPOGRAPHY.fontFamily;
+  const fontFamily = catalogTextString(node, "fontFamily") ?? baseFamily;
+  const family = fontFamily ?? DEFAULT_BASE_TYPOGRAPHY.fontFamily;
   const weight = Number(
     node.visual.fontWeight ?? node.inheritedText?.fontWeight ?? 400,
   );
-  const style = text.fontStyle ?? "normal";
+  const style = catalogTextString(node, "fontStyle") ?? "normal";
   const requests: CatalogFontRequest[] = [{ family, weight, style }];
   for (const run of node.textRuns ?? [])
     requests.push({
@@ -88,7 +89,7 @@ function readRecordFontUse(
       style: String(run.marks?.fontStyle ?? style),
     });
   const localeTexts: (readonly [number, string])[] = [];
-  if (localeFamily && text.fontFamily?.includes(localeFamily)) {
+  if (localeFamily && fontFamily?.includes(localeFamily)) {
     const content =
       node.textRuns?.map((run) => run.text).join("") ??
       [

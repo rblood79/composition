@@ -32,6 +32,92 @@ describe("retained native CanvasKit image", () => {
     });
   });
 
+  it.each([1, 2])(
+    "DPR %i에서 첫 투명 제출·중복 공백·overlay 복귀의 RGBA를 보존한다",
+    (dpr) => {
+      const size = 64 * dpr;
+      const main = ck.MakeSurface(size, size)!;
+      const peers = [
+        ck.MakeSurface(size + 16, size + 16)!,
+        ck.MakeSurface(size + 16, size + 16)!,
+      ];
+      const oracle = ck.MakeSurface(size, size)!;
+      const paint = new ck.Paint();
+      paint.setColor(ck.Color(23, 70, 180, 1));
+      let hasOverlay = false;
+      const overlay = {
+        isPaintEmpty: () => !hasOverlay,
+        renderSkia: (canvas: Canvas) => {
+          if (hasOverlay) canvas.drawRect(ck.XYWHRect(5, 10, 8, 7), paint);
+        },
+      };
+      const r = Object.assign(renderer(), {
+        ck,
+        dpr,
+        mainSurface: main,
+        mainCanvas: main.getCanvas(),
+        contentSurface: peers[0],
+        contentCanvas: peers[0].getCanvas(),
+        standbySurface: peers[1],
+        standbyCanvas: peers[1].getCanvas(),
+        contentSnapshot: null,
+        reusableSnapshot: null,
+        contentPaddingDevicePx: 8,
+        lastCamera: { zoom: 1, panX: 0, panY: 0 },
+        contentNode: {
+          renderSkia: (
+            _canvas: Canvas,
+            _area: DOMRect,
+            fullyCulled?: () => void,
+          ) => fullyCulled?.(),
+        },
+        overlayNode: overlay,
+      });
+      const pixels = (surface: Surface) =>
+        surface.getCanvas().readPixels(0, 0, {
+          width: size,
+          height: size,
+          colorType: ck.ColorType.RGBA_8888,
+          alphaType: ck.AlphaType.Unpremul,
+          colorSpace: ck.ColorSpace.SRGB,
+        })!;
+      const area = new DOMRect(0, 0, 64, 64);
+      const submit = (x: number, overlayRevision = 0) => {
+        const cam = { zoom: 1, panX: x, panY: 0 };
+        const drawn = r.render(area, 1, cam, overlayRevision, 0);
+        const canvas = oracle.getCanvas();
+        canvas.clear(ck.TRANSPARENT);
+        canvas.save();
+        canvas.scale(dpr, dpr);
+        canvas.translate(x, 0);
+        overlay.renderSkia(canvas);
+        canvas.restore();
+        oracle.flush();
+        expect(pixels(main)).toEqual(pixels(oracle));
+        return drawn;
+      };
+      try {
+        main.getCanvas().clear(ck.RED);
+        r.contentDirty = true;
+        expect(submit(0)).toBe(true);
+        expect(submit(1)).toBe(false);
+        hasOverlay = true;
+        expect(submit(2, 1)).toBe(true);
+        hasOverlay = false;
+        expect(submit(3, 2)).toBe(true);
+        expect(submit(4, 2)).toBe(false);
+        r.getCanvas();
+        expect(submit(5, 2)).toBe(true);
+      } finally {
+        r.cancelCleanupRender();
+        r.disposeContentSurface();
+        main.delete();
+        oracle.delete();
+        paint.delete();
+      }
+    },
+  );
+
   for (const dpr of [1, 2])
     it(`keeps the native image immutable and presents its pixels at DPR${dpr}`, () => {
       const pad = 16 * dpr,
@@ -152,6 +238,68 @@ const surface = () => ({
   flush: vi.fn(),
 });
 
+describe("수평 presentation 생략", () => {
+  it.each([1, 2])(
+    "DPR %i에서 정수 이동, 실제 표시 이미지와 빈 overlay를 모두 요구한다",
+    (dpr) => {
+      const r = renderer();
+      const image = r.contentSnapshot;
+      const base = { zoom: 2.5, panX: 0.25, panY: -6.25 };
+      const next = { ...base, panX: base.panX + 3 / dpr };
+      const capture = vi.fn(() => true);
+      Object.assign(r, {
+        dpr,
+        lastCamera: base,
+        snapshotCamera: base,
+        lastPresentedImage: image,
+        lastOverlayEmpty: true,
+        reusableSnapshot: null,
+        overlayNode: { isPaintEmpty: () => true },
+        mainSurfaceExposed: false,
+      });
+      r.contentNode.canPreserveHorizontalPan = capture;
+      const area = new DOMRect(
+        -next.panX / base.zoom,
+        -base.panY / base.zoom,
+        80,
+        64,
+      );
+      expect(r.canKeepHorizontalMain(area, next)).toBe(true);
+      expect(capture.mock.calls[0]).toEqual([
+        {
+          x: r.contentPaddingDevicePx - 5,
+          y: r.contentPaddingDevicePx - 2,
+          width: r.mainSurface.width() + 7,
+          height: r.mainSurface.height() + 4,
+        },
+      ]);
+      expect(
+        r.canKeepHorizontalMain(area, {
+          ...next,
+          panX: next.panX + 0.125 / dpr,
+        }),
+      ).toBe(false);
+      expect(
+        r.canKeepHorizontalMain(area, { ...next, panY: next.panY + 1 / dpr }),
+      ).toBe(false);
+      expect(r.canKeepHorizontalMain(area, { ...next, zoom: 2.75 })).toBe(
+        false,
+      );
+      r.lastPresentedImage = null;
+      expect(r.canKeepHorizontalMain(area, next)).toBe(false);
+      r.lastPresentedImage = image;
+      r.overlayNode.isPaintEmpty = () => false;
+      expect(r.canKeepHorizontalMain(area, next)).toBe(false);
+      r.overlayNode.isPaintEmpty = () => true;
+      r.lastOverlayEmpty = false;
+      expect(r.canKeepHorizontalMain(area, next)).toBe(false);
+      r.lastOverlayEmpty = true;
+      r.mainSurfaceExposed = true;
+      expect(r.canKeepHorizontalMain(area, next)).toBe(false);
+    },
+  );
+});
+
 // GPU construction is skipped; the production classification/presentation/ownership methods run.
 function renderer() {
   const contentNode = { renderSkia: vi.fn() };
@@ -211,6 +359,27 @@ describe("camera snapshot reuse — existing quality and coverage contract", () 
     vi.clearAllTimers();
     vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+
+  it("단발 줌은 native 크기로 바로 그리고 같은 pose의 보간 종료 타이머를 예약하지 않는다", () => {
+    const r = renderer();
+    r.isDiscreteZoom = () => true;
+    const target = camera(0.75);
+    expect(r.classifyFrame(1, target, 0, 0)).toEqual({
+      type: "content",
+      reason: "discrete-zoom",
+    });
+    expect(r.cleanupTimer).toBeNull();
+    expect(r.classifyFrame(1, camera(0.1), 0, 0)).toEqual({
+      type: "camera-only",
+      reason: null,
+    });
+    r.isDiscreteZoom = () => false;
+    expect(r.classifyFrame(1, target, 0, 0)).toEqual({
+      type: "camera-only",
+      reason: null,
+    });
+    expect(r.cleanupTimer).not.toBeNull();
   });
 
   it("reuses an earlier covered snapshot without changing the native content/standby pair", () => {

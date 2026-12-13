@@ -1,3 +1,4 @@
+import { trackHorizontalPanPaint } from "../workspace/canvas/skia/horizontalPanPaint";
 import type { CanvasKit, FontMgr } from "canvaskit-wasm";
 import { orderPagesForPaint } from "../workspace/canvas/scene/pagePaintOrder";
 import { beginImageEpoch } from "../workspace/canvas/skia/imageCache";
@@ -412,8 +413,8 @@ export class CatalogCanvasScene {
     ck: CanvasKit,
     fontMgr: () => FontMgr | undefined,
   ): SkiaRenderable {
-    return {
-      renderSkia: (canvas, bounds) => {
+    return trackHorizontalPanPaint({
+      renderSkia: (canvas, bounds, reportFullyCulled) => {
         const stream = this.binding.stream;
         // ADR-266 Phase 2: the picture cache sizes itself to what a full record touches.
         beginNodePictureFullRecord();
@@ -427,10 +428,11 @@ export class CatalogCanvasScene {
               bounds,
               this.rootIds,
               fontMgr(),
+              reportFullyCulled,
             )
           )
             return;
-          executeRenderCommands(
+          const executed = executeRenderCommands(
             ck,
             canvas,
             stream.commands,
@@ -441,6 +443,7 @@ export class CatalogCanvasScene {
             undefined,
             { subtreeSpans: stream.subtreeSpans },
           );
+          if (!executed) reportFullyCulled?.();
         } finally {
           endNodePictureFullRecord();
           if (process.env.NODE_ENV === "development") endContentScope();
@@ -473,7 +476,7 @@ export class CatalogCanvasScene {
           endContentScope();
         }
       },
-    };
+    });
   }
 
   dispose(): void {

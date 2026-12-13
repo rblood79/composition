@@ -124,6 +124,35 @@ export class PersistentLayoutTree {
   private stickyIds = new Set<string>();
   /** handle → elementId for the sticky boxes' scroll containers (kept with `handleMap`). */
   private elementIdByHandle = new Map<EngineNodeHandle, string>();
+  private sharedStyles = false;
+  private sharedStructure = false;
+
+  private detachStyleIndexes(): void {
+    if (!this.sharedStyles) return;
+    this._lastJsonMap = new Map(this._lastJsonMap);
+    this._appliedStyleObjects = new Map(this._appliedStyleObjects);
+    this.stickyIds = new Set(this.stickyIds);
+    this.sharedStyles = false;
+  }
+  private detachStructureIndexes(): void {
+    if (!this.sharedStructure) return;
+    this.handleMap = new Map(this.handleMap);
+    this.elementIdByHandle = new Map(this.elementIdByHandle);
+    this.childrenHashMap = new Map(this.childrenHashMap);
+    this.appliedChildren = new Map(this.appliedChildren);
+    this.sharedStructure = false;
+  }
+  private replaceIndexes(): void {
+    this.handleMap = new Map();
+    this.elementIdByHandle = new Map();
+    this.childrenHashMap = new Map();
+    this.appliedChildren = new Map();
+    this._lastJsonMap = new Map();
+    this._appliedStyleObjects = new Map();
+    this.stickyIds = new Set();
+    this.sharedStyles = false;
+    this.sharedStructure = false;
+  }
   /** A sticky box with an inset (one with none does not stick — the engine gives no constraints). */
   private trackSticky(elementId: string, style: Record<string, unknown>) {
     if (
@@ -230,13 +259,16 @@ export class PersistentLayoutTree {
           return false;
     }
     this.rootHandle = source.rootHandle;
-    this.handleMap = new Map(source.handleMap);
-    this._lastJsonMap = new Map(source._lastJsonMap);
-    this._appliedStyleObjects = new Map(source._appliedStyleObjects);
-    this.childrenHashMap = new Map(source.childrenHashMap);
-    this.appliedChildren = new Map(source.appliedChildren);
-    this.stickyIds = new Set(source.stickyIds);
-    this.elementIdByHandle = new Map(source.elementIdByHandle);
+    // The inputs are identical. Both roots keep this snapshot until either writes.
+    this.handleMap = source.handleMap;
+    this.elementIdByHandle = source.elementIdByHandle;
+    this.childrenHashMap = source.childrenHashMap;
+    this.appliedChildren = source.appliedChildren;
+    this._lastJsonMap = source._lastJsonMap;
+    this._appliedStyleObjects = source._appliedStyleObjects;
+    this.stickyIds = source.stickyIds;
+    this.sharedStyles = source.sharedStyles = true;
+    this.sharedStructure = source.sharedStructure = true;
     this.viewport = { ...viewport };
     this.computedSize = { ...viewport };
     this._generation = source._generation + 1;
@@ -288,6 +320,7 @@ export class PersistentLayoutTree {
     if (process.env.NODE_ENV === "development")
       docCounters.appliedStyleParses += 1;
     const style = JSON.parse(json) as Record<string, unknown>;
+    // Readers of the same JSON snapshot may share its read-only parsed value.
     this._appliedStyleObjects.set(elementId, style);
     return style;
   }
@@ -342,13 +375,7 @@ export class PersistentLayoutTree {
     }
 
     // 2. 내부 맵 초기화 후 새 상태로 구성
-    this.handleMap.clear();
-    this.childrenHashMap.clear();
-    this.appliedChildren.clear();
-    this._lastJsonMap.clear();
-    this._appliedStyleObjects.clear();
-    this.stickyIds.clear();
-    this.elementIdByHandle.clear();
+    this.replaceIndexes();
 
     for (let i = 0; i < batch.length; i++) {
       const node = batch[i];
@@ -425,6 +452,7 @@ export class PersistentLayoutTree {
     this._generation++;
     engineOwners.set(this.engine, this);
     this.engine.updateStyleRaw(handle, json);
+    this.detachStyleIndexes();
     this._lastJsonMap.set(elementId, json);
     this._appliedStyleObjects.delete(elementId);
     this.trackSticky(elementId, styleRecord);
@@ -472,6 +500,7 @@ export class PersistentLayoutTree {
     this._generation++;
     engineOwners.set(this.engine, this);
     this.engine.setChildren(parentHandle, childHandles);
+    this.detachStructureIndexes();
     this.childrenHashMap.set(parentId, hash);
     this.appliedChildren.set(
       parentId,
@@ -503,6 +532,8 @@ export class PersistentLayoutTree {
     this._generation++;
     engineOwners.set(this.engine, this);
     const handle = this.engine.createNodeRaw(json);
+    this.detachStructureIndexes();
+    this.detachStyleIndexes();
     this.handleMap.set(elementId, handle);
     this.elementIdByHandle.set(handle, elementId);
     this._lastJsonMap.set(elementId, json);
@@ -531,6 +562,8 @@ export class PersistentLayoutTree {
       this.engine.removeNode(handle);
     } finally {
       // WASM 예외 시에도 내부 맵 정리 보장 — stale handle 방지
+      this.detachStructureIndexes();
+      this.detachStyleIndexes();
       this.handleMap.delete(elementId);
       this._lastJsonMap.delete(elementId);
       this._appliedStyleObjects.delete(elementId);
@@ -720,12 +753,6 @@ export class PersistentLayoutTree {
       this.engine.clear();
     }
     this.rootHandle = null;
-    this.handleMap.clear();
-    this._lastJsonMap.clear();
-    this._appliedStyleObjects.clear();
-    this.childrenHashMap.clear();
-    this.appliedChildren.clear();
-    this.stickyIds.clear();
-    this.elementIdByHandle.clear();
+    this.replaceIndexes();
   }
 }

@@ -30,16 +30,12 @@ describe("catalog font use (CANVAS_PERF_SCALING_2026-11 B4)", () => {
       { fontFamily: "Source Han", fontWeight: 700 },
       { props: { children: "가나" } },
     );
-    const b = record(
-      "b",
-      { fontFamily: "Source Han", fontWeight: 700 },
-      {
-        textRuns: [
-          { text: "다", marks: {} },
-          { text: "라", marks: { fontWeight: 400 } },
-        ],
-      } as Partial<CatalogConsumerNode>,
-    );
+    const b = record("b", { fontFamily: "Source Han", fontWeight: 700 }, {
+      textRuns: [
+        { text: "다", marks: {} },
+        { text: "라", marks: { fontWeight: 400 } },
+      ],
+    } as Partial<CatalogConsumerNode>);
     const hidden = record("h", { fontFamily: "Other" }, { hidden: true });
     const use = read([a.node, b.node, hidden.node], "Source Han", () => "");
     expect(use.requests).toEqual([
@@ -51,6 +47,31 @@ describe("catalog font use (CANVAS_PERF_SCALING_2026-11 B4)", () => {
       [400, "라"],
     ]);
     expect(hidden.reads()).toBe(0);
+  });
+
+  it("requests a face from the authored and inherited font fields without reading text layout", () => {
+    const keys = new Set<string>();
+    const visual = new Proxy(
+      { fontStyle: "italic" },
+      {
+        get(target, key, receiver) {
+          keys.add(String(key));
+          return Reflect.get(target, key, receiver);
+        },
+      },
+    );
+    const { node } = record("a", visual, {
+      inheritedText: { fontFamily: "Inter", fontWeight: 500 },
+    });
+    const use = createCatalogFontUseReader()(
+      [node],
+      undefined,
+      () => undefined,
+    );
+    expect(use.requests).toEqual([
+      { family: "Inter", weight: 500, style: "italic" },
+    ]);
+    expect([...keys].sort()).toEqual(["fontFamily", "fontStyle", "fontWeight"]);
   });
 
   it("reads a record again only when it is a new object, the base font or the locale font changes", () => {
@@ -79,11 +100,9 @@ describe("catalog font use (CANVAS_PERF_SCALING_2026-11 B4)", () => {
 
   it("reads a date input every time (its text is its owner's)", () => {
     const read = createCatalogFontUseReader();
-    const date = record(
-      "d",
-      { fontFamily: "Source Han" },
-      { bindingId: "dateinput" } as Partial<CatalogConsumerNode>,
-    );
+    const date = record("d", { fontFamily: "Source Han" }, {
+      bindingId: "dateinput",
+    } as Partial<CatalogConsumerNode>);
     let text = "2026";
     expect([
       ...read([date.node], "Source Han", () => text).localeTexts,

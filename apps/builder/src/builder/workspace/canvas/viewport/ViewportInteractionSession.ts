@@ -169,6 +169,7 @@ export class ViewportInteractionSession {
       nextState.x,
       nextState.y,
       nextState.scale,
+      "discrete",
     );
     if (changed) {
       this.onControllerApply?.(this.controller.getState());

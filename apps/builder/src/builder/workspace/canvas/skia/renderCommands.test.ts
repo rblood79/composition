@@ -6,6 +6,7 @@ import type { CanvasSceneNode } from "../scene/canvasSceneNodeTypes";
 import { clearSkiaRegistry, registerSkiaNode } from "./useSkiaNode";
 import { setScrollNode } from "./propertyNodes";
 import { setDragVisualOffset } from "./nodeRendererTree";
+import { resetRenderCounters, snapshotRenderCounters } from "./renderCounters";
 import { setEditingElementId } from "./nodeRendererState";
 import {
   getNodePictureBytes,
@@ -742,7 +743,13 @@ describe("executeRenderCommands 노드 Picture 캐시 (ADR-153 Phase 3)", () => 
     );
   }
 
-  it("투명한 단색 상자는 빈 self paint를 기억하고 native picture 기록과 재생을 생략한다", () => {
+  it("투명한 단색 상자는 빈 self paint를 기억하고 native picture 기록과 재생을 생략한다", ({
+    onTestFinished,
+  }) => {
+    vi.stubEnv("NODE_ENV", "development");
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
     const stream = buildLeafStream({
       box: { fillColor: Float32Array.of(1, 0, 0, 0), borderRadius: 0 },
     });
@@ -750,6 +757,7 @@ describe("executeRenderCommands 노드 Picture 캐시 (ADR-153 Phase 3)", () => 
     const { canvas, drawnPictures } = makePictureCanvas();
     const fontMgr = {} as FontMgr;
 
+    resetRenderCounters();
     expect(warmNodePicture(ck, stream, "pic-leaf", fontMgr)).toBe(false);
     expect(getNodePictureCacheSize()).toBe(1);
     expect(getNodePictureBytes()).toBe(0);
@@ -761,6 +769,7 @@ describe("executeRenderCommands 노드 Picture 캐시 (ADR-153 Phase 3)", () => 
       undefined,
       stream.selfSpans,
     );
+    expect(snapshotRenderCounters().bufferProxyReads).toBe(0);
     expect(recordCount()).toBe(0);
     expect(drawnPictures).toHaveLength(0);
   });

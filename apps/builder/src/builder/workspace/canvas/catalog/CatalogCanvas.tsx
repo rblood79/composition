@@ -416,7 +416,13 @@ export function CatalogCanvas({
       return rect;
     };
     const containerRect = fit();
-    const renderer = new SkiaRenderer(ck, canvas, dpr);
+    const renderer = new SkiaRenderer(ck, canvas, dpr, (camera) =>
+      getViewportController().isDiscreteZoomAt(
+        camera.panX,
+        camera.panY,
+        camera.zoom,
+      ),
+    );
     // Compare Mode with "current page only": the Canvas draws the page the CSS side shows (the old
     // Canvas's `visiblePageIdsOverride`); a definition view has one frame and is not filtered.
     const compareOnlyPage = (): string | undefined => {
@@ -623,8 +629,8 @@ export function CatalogCanvas({
       selectionBounds: (id) => scene.selectionBounds(id),
       selectionHitBounds: (id) => scene.selectionHitBounds(id),
       viewport: sceneViewport,
-      pageBorders: () => ({
-        roots: chrome.pages().rootsWithin(chromeArea()),
+      pageBorders: (area) => ({
+        roots: chrome.pages().rootsWithin(area ?? chromeArea()),
         color: pageBorderColor,
         // (The page frames' screen — the breakpoint's.)
         fold: CANVAS_VIEWPORT[workspace.session.getSnapshot().breakpoint]
@@ -647,6 +653,7 @@ export function CatalogCanvas({
       childrenOf: (identity) =>
         sceneRoot.canvasInputs.get(identity)?.children ?? [],
       guides: (overlayCanvas) => guidesRef.current?.paint(ck, overlayCanvas),
+      guidesEmpty: () => guidesRef.current?.isPaintEmpty() ?? true,
       // ADR-307: the pages still to fill (their root record), labeled until their last unit is in.
       loadingPages: () => {
         if (!workspace.fillPending) return [];

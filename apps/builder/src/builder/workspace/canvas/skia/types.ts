@@ -6,6 +6,7 @@
  * @see docs/RENDERING_ARCHITECTURE.md §5.3 renderSkia() 패턴 도입
  */
 
+import type { BoundingBox } from "../selection/types";
 import type { Canvas } from "canvaskit-wasm";
 import type { CanvasSceneNode } from "../scene/canvasSceneNodeTypes";
 
@@ -20,12 +21,22 @@ import type { CanvasSceneNode } from "../scene/canvasSceneNodeTypes";
  * composition의 Sprite 계층(BoxSprite, TextSprite, ImageSprite 등)에 구현한다.
  */
 export interface SkiaRenderable {
-  renderSkia(canvas: Canvas, cullingBounds: DOMRect): void;
+  /** 전체 호출이 Canvas에 아무 명령도 남기지 않았음을 증명할 수 있는 구현만 세 번째 인자를 호출한다. */
+  renderSkia(
+    canvas: Canvas,
+    cullingBounds: DOMRect,
+    reportFullyCulled?: () => void,
+  ): void;
   /**
    * 현재 scene에서 damage와 교차하는 paint contributor만 재생한다.
    * null은 sparse playback 전제 불충족이며 caller가 full render로 수렴해야 한다.
    */
   renderDamageSkia?(canvas: Canvas, damageBounds: DOMRect): number | null;
+  /** 이 영역에 픽셀을 칠하거나 hit 영역 등을 갱신할 일이 없는 overlay만 참을 반환한다. */
+  isPaintEmpty?(area: BoundingBox): boolean;
+  /** 마지막 full snapshot이 이 영역 안에서 수평으로 일정하게 칠해졌을 때만 참이다. */
+  requestHorizontalPanProof?(): void;
+  canPreserveHorizontalPan?(sweptArea: BoundingBox): boolean;
 }
 
 // ============================================

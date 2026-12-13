@@ -68,6 +68,7 @@ export interface CatalogGuideBinding {
   rulerMenu(axis: "x" | "y"): ContextMenuItem[];
   /** Paint the guides, the dragged guide and its preview (scene coordinates). */
   paint(ck: CanvasKit, canvas: Canvas): void;
+  isPaintEmpty(): boolean;
   dispose(): void;
 }
 
@@ -397,6 +398,9 @@ export function bindCatalogGuides(options: {
         },
       ];
     },
+    isPaintEmpty: () =>
+      !getGuideDrag() &&
+      catalogGuidesByPage(workspace.runtime.graph, breakpoint()).size === 0,
     paint(ck, canvas) {
       const drag = getGuideDrag();
       const guidesByPage = mergeGuideDrag(

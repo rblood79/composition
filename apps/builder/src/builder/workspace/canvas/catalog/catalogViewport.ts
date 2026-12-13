@@ -28,6 +28,7 @@ export function fitCatalogPageFrame(
     fitted.x - frame.x * fitted.scale,
     fitted.y - frame.y * fitted.scale,
     fitted.scale,
+    "discrete",
   );
 }
 
@@ -42,6 +43,7 @@ export function fillCatalogPageFrame(
     filled.x - frame.x * filled.scale,
     filled.y - frame.y * filled.scale,
     filled.scale,
+    "discrete",
   );
 }
 

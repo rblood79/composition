@@ -26,6 +26,7 @@ import {
 } from "../skia/selectionRenderer";
 import {
   renderBindingBadge,
+  visibleBindingBadge,
   type DataBadgeBounds,
 } from "../skia/bindingBadgeRenderer";
 import type { BindingBadgeTarget } from "../skia/overlayTypes";
@@ -59,7 +60,7 @@ export interface CatalogOverlayInputs {
   /** Scene viewport; chrome strokes may extend beyond their owning record. */
   viewport?: () => BoundingBox;
   /** Builder-only page frames; never part of document paint or Preview/Publish. */
-  pageBorders?: () => {
+  pageBorders?: (area?: BoundingBox) => {
     roots: readonly string[];
     color: Float32Array;
     /**
@@ -151,6 +152,7 @@ export interface CatalogOverlayInputs {
   radiusOf?: (id: string) => AIEffectNodeBounds["borderRadius"];
   /** Manual guides (ADR-181), painted under the selection. */
   guides?: (canvas: Canvas) => void;
+  guidesEmpty?: () => boolean;
   /**
    * The drawn records' overflow and tree (record ids): hovering a clipping box shows the children
    * outside it, a selected child of a scroll/auto box is hatched where it leaves the box.
@@ -273,6 +275,72 @@ export function catalogOverlayNode(
     return foldDash.effect;
   };
   return {
+    isPaintEmpty(area) {
+      const state = inputs.session();
+      const ai = inputs.ai?.();
+      if (
+        state.selection.length ||
+        state.hover ||
+        state.editingContext ||
+        state.textEditing ||
+        state.definitionView ||
+        inputs.gesture?.() ||
+        ai?.generatingNodes.size ||
+        ai?.flashAnimations.size ||
+        (inputs.guides && !inputs.guidesEmpty?.()) ||
+        inputs.badgeHits?.size ||
+        inputs.slots?.().length ||
+        inputs.remainders?.().length ||
+        inputs.loadingPages?.().length
+      )
+        return false;
+      const zoom = inputs.zoom();
+      const badges = inputs.badges?.();
+      if (badges?.length) {
+        // A badge outside the surface can still publish its hit box if the caller's viewport is wider.
+        const viewport = inputs.viewport?.();
+        const fontMgr = inputs.fontMgr();
+        if (
+          badges.some((badge) =>
+            visibleBindingBadge(ck, badge, zoom, fontMgr, viewport),
+          )
+        )
+          return false;
+      }
+      if (!inputs.pageBorders) return true;
+      // Skia casts both the world-space edge and the camera translation to f32.
+      // At larger magnitudes an edge outside the JS viewport can round onto its first pixel.
+      // Use the same 2^20 pixel precision budget as the horizontal content proof.
+      const preciseLimit = 2 ** 20 / zoom;
+      const precise = (box: BoundingBox) =>
+        Math.max(
+          Math.abs(box.x),
+          Math.abs(box.y),
+          Math.abs(box.x + box.width),
+          Math.abs(box.y + box.height),
+        ) <= preciseLimit;
+      const guarded = expandChromeBox(area, 2 / zoom);
+      if (!precise(guarded)) return false;
+      const pages = inputs.pageBorders(guarded);
+      const bounds = inputs.bounds();
+      for (const root of pages.roots) {
+        const box = bounds.get(root);
+        if (!box || !precise(box)) return false;
+        if (!chromeIntersects(box, guarded)) continue;
+        if (
+          guarded.x <= box.x ||
+          guarded.y <= box.y ||
+          guarded.x + guarded.width >= box.x + box.width ||
+          guarded.y + guarded.height >= box.y + box.height
+        )
+          return false;
+        if (pages.fold !== undefined && pages.fold < box.height - 0.5) {
+          const y = box.y + pages.fold;
+          if (guarded.y <= y && y <= guarded.y + guarded.height) return false;
+        }
+      }
+      return true;
+    },
     dispose: () => {
       pageBorderPaint?.delete();
       foldDash?.effect.delete();

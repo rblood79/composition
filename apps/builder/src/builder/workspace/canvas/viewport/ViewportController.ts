@@ -56,6 +56,7 @@ export class ViewportController {
 
   // 현재 상태 (Canvas viewport에서 동기화)
   private currentState: ViewportState = { x: 0, y: 0, scale: 1 };
+  private discreteZoom = false;
 
   // 드래그 상태
   private isPanning = false;
@@ -199,7 +200,12 @@ export class ViewportController {
   /**
    * 절대 위치/스케일 설정 (외부에서 React state가 변경될 때)
    */
-  setPosition(x: number, y: number, scale: number): boolean {
+  setPosition(
+    x: number,
+    y: number,
+    scale: number,
+    source?: "discrete",
+  ): boolean {
     if (
       this.currentState.x === x &&
       this.currentState.y === y &&
@@ -212,10 +218,21 @@ export class ViewportController {
       return false;
     }
 
+    const discreteZoom =
+      source === "discrete" && scale !== this.currentState.scale;
     this.currentState = { x, y, scale };
-
-    this.notifyUpdateListeners();
+    this.notifyUpdateListeners(discreteZoom);
     return true;
+  }
+
+  /** 지정 배율 명령의 최종 위치. 이후 팬·휠·미러가 실제로 움직이면 해제된다. */
+  isDiscreteZoomAt(x: number, y: number, scale: number): boolean {
+    return (
+      this.discreteZoom &&
+      this.currentState.scale === scale &&
+      this.currentState.x === x &&
+      this.currentState.y === y
+    );
   }
 
   /** Viewport interaction session이 사용하는 zoom clamp 경계 */
@@ -264,7 +281,8 @@ export class ViewportController {
   /**
    * 모든 등록된 리스너에게 현재 상태 전달
    */
-  private notifyUpdateListeners(): void {
+  private notifyUpdateListeners(discreteZoom = false): void {
+    this.discreteZoom = discreteZoom;
     // 상태를 바꾸는 모든 경로(updatePan / zoomAt / setPosition)가 여기를 지난다
     this.stateIsLive = true;
     const state = this.currentState;

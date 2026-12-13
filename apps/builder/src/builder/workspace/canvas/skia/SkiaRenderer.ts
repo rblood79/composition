@@ -254,6 +254,12 @@ export class SkiaRenderer {
   private lastScreenOverlayVersion = -1;
   /** 프레임 분류용 — 매 프레임 갱신 */
   private lastCamera: CameraState = { zoom: 1, panX: 0, panY: 0 };
+  /** 완전히 clear한 padded surface에 아무 명령도 그려지지 않아 생성된 native Image만 담는다. */
+  private transparentSnapshots?: WeakSet<Image>;
+  private lastContentEmpty = false;
+  private lastOverlayEmpty = false;
+  private lastPresentedImage: Image | null = null;
+  private mainSurfaceExposed = false;
   /** 스냅샷 캡처 시점의 카메라 — camera-only blit 델타 기준점 */
   private snapshotCamera: CameraState = { zoom: 1, panX: 0, panY: 0 };
 
@@ -270,6 +276,7 @@ export class SkiaRenderer {
   private devContentRenderWindowStartMs = 0;
   private devFrameCount = 0;
   private devIdleFrameCount = 0;
+  private devSubmissionCount = 0;
   private devFrameWindowStartMs = 0;
 
   /**
@@ -327,7 +334,12 @@ export class SkiaRenderer {
     );
   }
 
-  constructor(ck: CanvasKit, htmlCanvas: HTMLCanvasElement, dpr?: number) {
+  constructor(
+    ck: CanvasKit,
+    htmlCanvas: HTMLCanvasElement,
+    dpr?: number,
+    private readonly isDiscreteZoom?: (camera: CameraState) => boolean,
+  ) {
     this.ck = ck;
     this.dpr = dpr ?? (window.devicePixelRatio || 1);
     this.contentPaddingDevicePx = this.resolveContentPaddingDevicePx();
@@ -460,6 +472,7 @@ export class SkiaRenderer {
 
   /** 메인 캔버스를 클리어한다 (페이지 전환/초기화용). */
   clearFrame(): void {
+    this.lastContentEmpty = this.lastOverlayEmpty = false;
     // ADR-902: void 영역 투명화 — DotBackground 가 캔버스 뒤에서 노출되도록.
     // 페이지 body fill 은 element 트리 렌더 경로에서 유지된다.
     this.mainCanvas.clear(this.ck.Color4f(0, 0, 0, 0));
@@ -533,8 +546,10 @@ export class SkiaRenderer {
         (zoomTooLarge || !this.canBlitWithCameraTransform(camera)) &&
         this.canUseReusableSnapshot(camera)
       ) {
-        this.scheduleCleanupRender();
-        return { type: "camera-only", reason: null };
+        return this.classifyCameraBlit(
+          camera,
+          this.reusableSnapshot!.camera.zoom,
+        );
       }
       if (zoomTooLarge) {
         return { type: "content", reason: "zoom-refresh" };
@@ -543,15 +558,27 @@ export class SkiaRenderer {
         return { type: "content", reason: "coverage-refresh" };
       }
 
-      // 모션 종료 후 200ms에 1회 full render로 최종 품질을 정리한다.
-      // (zoom mismatch 보간, 서브픽셀 이동에 대한 cleanup)
-      this.scheduleCleanupRender();
-      return { type: "camera-only", reason: null };
+      return this.classifyCameraBlit(camera, this.snapshotCamera.zoom);
     }
     if (overlayChanged || screenOverlayChanged) {
       return { type: "present", reason: null };
     }
     return { type: "idle", reason: null };
+  }
+
+  private classifyCameraBlit(
+    camera: CameraState,
+    sourceZoom: number,
+  ): FrameClassification {
+    if (
+      camera.zoom !== this.lastCamera.zoom &&
+      camera.zoom !== sourceZoom &&
+      this.isDiscreteZoom?.(camera)
+    )
+      return { type: "content", reason: "discrete-zoom" };
+    // 연속 카메라 입력은 보간으로 즉시 표시하고, 마지막 위치에서 native 품질로 정리한다.
+    this.scheduleCleanupRender();
+    return { type: "camera-only", reason: null };
   }
 
   private tickDevMetrics(nowMs: number): void {
@@ -1081,7 +1108,10 @@ export class SkiaRenderer {
     const recordBegin = isDev ? markBegin() : 0;
     // ADR-272 Phase 2: 미리 기록의 후보 사각형 · 카메라 칸이 이 배율을 쓴다.
     setNodePictureWarmupZoom(camera.zoom);
-    this.contentNode.renderSkia(targetCanvas, paddedBounds);
+    let fullyCulled = false;
+    this.contentNode.renderSkia(targetCanvas, paddedBounds, () => {
+      fullyCulled = true;
+    });
     if (isDev) {
       markEnd(PERF_LABEL.RENDER_SKIA_RECORD_CONTENT, recordBegin);
       // ADR-153 Phase 1-b: 이번 content 렌더의 커맨드/드로콜 수 회수
@@ -1097,6 +1127,8 @@ export class SkiaRenderer {
     this.releaseSnapshotForReplacement(retainSnapshot);
     targetSurface.flush();
     this.contentSnapshot = targetSurface.makeImageSnapshot();
+    if (fullyCulled)
+      (this.transparentSnapshots ??= new WeakSet()).add(this.contentSnapshot);
     this.snapshotContentNode = this.contentNode;
     if (isDev) {
       markEnd(PERF_LABEL.RENDER_SKIA_FLUSH_CONTENT, flushBegin);
@@ -1219,21 +1251,101 @@ export class SkiaRenderer {
     this.mainCanvas.restore();
   }
 
-  private present(cullingBounds: DOMRect, camera: CameraState): void {
-    // 렌더링 순서: (투명 clear) → 콘텐츠 → 오버레이
-    // ADR-902: void 영역 투명화로 전환. 페이지 배경은 element 트리의 body fill 로 유지,
-    // canvas 뒤 DOM DotBackground 레이어가 void 영역에서 노출된다.
-    this.mainCanvas.clear(this.ck.Color4f(0, 0, 0, 0));
-
-    const cached =
-      this.reusableSnapshotMatchesCamera(camera) ||
+  private retainedForPresentation(camera: CameraState): CameraSnapshot | null {
+    return this.reusableSnapshotMatchesCamera(camera) ||
       ((camera.zoom > this.snapshotCamera.zoom * 3 ||
         !this.canBlitWithCameraTransform(camera)) &&
         this.canUseReusableSnapshot(camera))
-        ? this.reusableSnapshot
-        : null;
+      ? this.reusableSnapshot
+      : null;
+  }
+
+  private overlayIsEmpty(bounds: DOMRect): boolean {
+    return (
+      !this.overlayNode || this.overlayNode.isPaintEmpty?.(bounds) === true
+    );
+  }
+
+  private isNativeHorizontalPan(camera: CameraState): boolean {
+    return (
+      !!this.contentNode?.canPreserveHorizontalPan &&
+      camera.panX !== this.lastCamera.panX &&
+      camera.zoom === this.lastCamera.zoom &&
+      camera.zoom === this.snapshotCamera.zoom &&
+      camera.panY === this.lastCamera.panY &&
+      camera.panY === this.snapshotCamera.panY &&
+      Number.isInteger((camera.panX - this.snapshotCamera.panX) * this.dpr) &&
+      Number.isInteger(
+        (this.lastCamera.panX - this.snapshotCamera.panX) * this.dpr,
+      )
+    );
+  }
+
+  private canKeepHorizontalMain(bounds: DOMRect, camera: CameraState): boolean {
+    if (
+      this.mainSurfaceExposed ||
+      !this.contentSnapshot ||
+      this.contentSnapshot !== this.lastPresentedImage ||
+      this.snapshotContentNode !== this.contentNode ||
+      !this.isNativeHorizontalPan(camera) ||
+      this.retainedForPresentation(camera)
+    )
+      return false;
+    const pad = this.contentPaddingDevicePx;
+    const previousShift =
+      (this.lastCamera.panX - this.snapshotCamera.panX) * this.dpr;
+    const nextShift = (camera.panX - this.snapshotCamera.panX) * this.dpr;
+    const margin = 2;
+    // Presentation permits a one-pixel coverage tolerance; this stronger proof requires real image pixels.
+    if (Math.max(Math.abs(previousShift), Math.abs(nextShift)) + margin > pad)
+      return false;
+    const swept = {
+      x: pad - Math.max(previousShift, nextShift) - margin,
+      y: pad - margin,
+      width:
+        this.mainSurface.width() +
+        Math.abs(nextShift - previousShift) +
+        2 * margin,
+      height: this.mainSurface.height() + 2 * margin,
+    };
+    return (
+      this.contentNode!.canPreserveHorizontalPan!(swept) &&
+      this.lastOverlayEmpty &&
+      this.overlayIsEmpty(bounds)
+    );
+  }
+
+  private canKeepTransparentMain(
+    bounds: DOMRect,
+    camera: CameraState,
+  ): boolean {
+    if (
+      this.mainSurfaceExposed ||
+      !this.lastContentEmpty ||
+      !this.lastOverlayEmpty
+    )
+      return false;
+    const snapshot =
+      this.retainedForPresentation(camera)?.image ?? this.contentSnapshot;
+    return (
+      !!snapshot &&
+      this.transparentSnapshots?.has(snapshot) === true &&
+      this.overlayIsEmpty(bounds)
+    );
+  }
+
+  private present(cullingBounds: DOMRect, camera: CameraState): void {
+    const cached = this.retainedForPresentation(camera);
     const snapshot = cached?.image ?? this.contentSnapshot;
     const snapshotCamera = cached?.camera ?? this.snapshotCamera;
+    const contentEmpty =
+      !!snapshot && this.transparentSnapshots?.has(snapshot) === true;
+    const overlayEmpty =
+      (contentEmpty || this.isNativeHorizontalPan(camera)) &&
+      this.overlayIsEmpty(cullingBounds);
+    // 실패가 중간에 발생해도 다음 호출은 main에 실제로 다시 그린다.
+    this.lastContentEmpty = this.lastOverlayEmpty = false;
+    this.mainCanvas.clear(this.ck.Color4f(0, 0, 0, 0));
     const cameraMatchesSnapshot =
       camera.zoom === snapshotCamera.zoom &&
       camera.panX === snapshotCamera.panX &&
@@ -1255,6 +1367,9 @@ export class SkiaRenderer {
     // ADR-153 Phase 1-e: 화면 surface 제출 구간 분해 라벨
     const flushMainBegin = isDev ? markBegin() : 0;
     this.mainSurface.flush();
+    this.lastPresentedImage = snapshot;
+    this.lastContentEmpty = contentEmpty;
+    this.lastOverlayEmpty = overlayEmpty;
     recordMainSubmission();
     if (isDev) {
       this.surfaceOwner.sampleUsage();
@@ -1389,6 +1504,7 @@ export class SkiaRenderer {
         this.devFrameWindowStartMs = now;
         this.devFrameCount = 0;
         this.devIdleFrameCount = 0;
+        this.devSubmissionCount = 0;
       }
       this.devFrameCount++;
     }
@@ -1432,6 +1548,19 @@ export class SkiaRenderer {
       frameType = "content";
       frameReason = "animation";
     }
+    if (
+      (frameType === "camera-only" || frameType === "present") &&
+      (this.canKeepTransparentMain(cullingBounds, camera) ||
+        (frameType === "camera-only" &&
+          !hasAnimationChanges &&
+          this.canReuseContentPreparation(
+            registryVersion,
+            overlayVersion,
+            screenOverlayVersion,
+          ) &&
+          this.canKeepHorizontalMain(cullingBounds, camera)))
+    )
+      frameType = "idle";
     countFrameEvent(FRAME_EVENT_NAME[frameType]);
 
     // ADR-153 Phase 1-a: contentSurface 캐시 hit(스냅샷 재사용) / miss(재렌더 + 사유)
@@ -1454,6 +1583,7 @@ export class SkiaRenderer {
       this.gpuTimer.frameBegin();
     }
 
+    let submitted = false;
     switch (frameType) {
       case "idle":
         if (process.env.NODE_ENV === "development") {
@@ -1464,10 +1594,17 @@ export class SkiaRenderer {
       case "present":
       case "camera-only":
         this.present(cullingBounds, camera);
+        submitted = true;
         break;
 
       case "content":
       case "full":
+        if (
+          frameReason === "coverage-refresh" &&
+          !hasAnimationChanges &&
+          this.isNativeHorizontalPan(camera)
+        )
+          this.contentNode.requestHorizontalPanProof?.();
         this.renderContent(
           cullingBounds,
           camera,
@@ -1475,7 +1612,11 @@ export class SkiaRenderer {
             (frameReason === "zoom-refresh" ||
               frameReason === "coverage-refresh"),
         );
-        this.present(cullingBounds, camera);
+        // 새 padded cache는 다음 움직임에도 필요하다. main만 계속 투명할 때 그 제출을 생략한다.
+        if (!this.canKeepTransparentMain(cullingBounds, camera)) {
+          this.present(cullingBounds, camera);
+          submitted = true;
+        }
         break;
     }
 
@@ -1488,17 +1629,18 @@ export class SkiaRenderer {
     }
 
     if (process.env.NODE_ENV === "development") {
+      if (submitted) this.devSubmissionCount++;
       const elapsed = performance.now() - this.devFrameWindowStartMs;
       if (elapsed >= 1000 && this.devFrameCount > 0) {
         const ratio = this.devIdleFrameCount / this.devFrameCount;
-        const nonIdle = this.devFrameCount - this.devIdleFrameCount;
-        const presentsPerSec = nonIdle / (elapsed / 1000);
+        const presentsPerSec = this.devSubmissionCount / (elapsed / 1000);
         recordWasmMetric("idleFrameRatio", ratio);
         recordWasmMetric("presentFramesPerSec", presentsPerSec);
         flushWasmMetrics();
         this.devFrameWindowStartMs = performance.now();
         this.devFrameCount = 0;
         this.devIdleFrameCount = 0;
+        this.devSubmissionCount = 0;
       }
     }
 
@@ -1508,7 +1650,7 @@ export class SkiaRenderer {
     this.lastCamera.zoom = camera.zoom;
     this.lastCamera.panX = camera.panX;
     this.lastCamera.panY = camera.panY;
-    return frameType !== "idle";
+    return submitted;
   }
 
   // ============================================
@@ -1527,6 +1669,7 @@ export class SkiaRenderer {
     camera: CameraState,
   ): boolean {
     if (this.disposed || !this.contentNode) return false;
+    this.lastContentEmpty = this.lastOverlayEmpty = false;
 
     const start = performance.now();
 
@@ -1620,6 +1763,8 @@ export class SkiaRenderer {
     this.disposeContentSurface();
 
     // Main surface 재생성 — 옛 surface 를 먼저 지우고 (소실된 context 면 그 뒤 소유자가 context 를 지운다)
+    this.lastContentEmpty = this.lastOverlayEmpty = false;
+    this.mainSurfaceExposed = false;
     this.mainSurface.delete();
     this.mainSurface = this.surfaceOwner.makeSurface(htmlCanvas);
     this.mainCanvas = this.mainSurface.getCanvas();
@@ -1631,6 +1776,7 @@ export class SkiaRenderer {
   }
 
   private disposeContentSurface(): void {
+    this.lastPresentedImage = null;
     this.clearReusableSnapshot();
     this.contentSnapshot?.delete();
     this.contentSnapshot = null;
@@ -1651,6 +1797,7 @@ export class SkiaRenderer {
    * (복원 콜백) 가 옛 surface · context 를 지우고 새 context 를 만든다.
    */
   contextLost(): void {
+    this.lastContentEmpty = this.lastOverlayEmpty = false;
     this.surfaceOwner.contextLost();
     this.clearReusableSnapshot();
   }
@@ -1663,11 +1810,13 @@ export class SkiaRenderer {
 
   /** 내부 Canvas 인스턴스 (직접 그리기용) */
   getCanvas(): Canvas {
+    this.mainSurfaceExposed = true;
     return this.mainCanvas;
   }
 
   /** 내부 Surface 인스턴스 */
   getSurface(): Surface {
+    this.mainSurfaceExposed = true;
     return this.mainSurface;
   }
 

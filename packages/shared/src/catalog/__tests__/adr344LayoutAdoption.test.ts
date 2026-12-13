@@ -34,6 +34,74 @@ function settled() {
 }
 
 describe("ADR-344 현재 layout 입력 인계", () => {
+  it("동일 입력의 연속 인계는 이전 색인의 항목을 다시 복제하지 않는다", () => {
+    const { engine, tree } = settled();
+    const middle = new PersistentLayoutTree(engine, ENV);
+    const last = new PersistentLayoutTree(engine, ENV);
+    const input = batch();
+    const childIds = children();
+    const entries = vi.spyOn(Map.prototype, Symbol.iterator);
+    const sets = vi.spyOn(Set.prototype, Symbol.iterator);
+    let copies: number;
+    try {
+      const first = middle.tryAdoptCurrentInputs(
+        tree,
+        "root",
+        input,
+        childIds,
+        VIEW,
+      );
+      const second = last.tryAdoptCurrentInputs(
+        middle,
+        "root",
+        input,
+        childIds,
+        VIEW,
+      );
+      copies = entries.mock.calls.length + sets.mock.calls.length;
+      expect(first && second).toBe(true);
+    } finally {
+      entries.mockRestore();
+      sets.mockRestore();
+    }
+    expect(copies).toBe(0);
+  });
+
+  it.each([0, 1, 2])(
+    "세 root 중 %i번째가 먼저 쓰거나 실패해도 다른 입력은 독립적이다",
+    (index) => {
+      const { engine, tree } = settled();
+      const middle = new PersistentLayoutTree(engine, ENV);
+      const last = new PersistentLayoutTree(engine, ENV);
+      expect(
+        middle.tryAdoptCurrentInputs(tree, "root", batch(), children(), VIEW),
+      ).toBe(true);
+      expect(
+        last.tryAdoptCurrentInputs(middle, "root", batch(), children(), VIEW),
+      ).toBe(true);
+      const roots = [tree, middle, last];
+      const writer = roots[index]!;
+      const others = roots.filter((root) => root !== writer);
+      expect(writer.getAppliedStyleObject("child").width).toBe("100px");
+      expect(writer.updateNodeStyle("child", { width: "140px" })).toBe(true);
+      const original = others[0]!.getAppliedStyleObject("child");
+      writer.addNode("added", { width: "20px" });
+      expect(writer.updateChildren("root", ["added"])).toBe(true);
+      vi.spyOn(engine, "removeNode").mockImplementationOnce(() => {
+        throw new Error("remove failed");
+      });
+      expect(() => writer.removeNode("child")).toThrow("remove failed");
+      expect(writer.getAppliedStyle("child")).toBeUndefined();
+      writer.reset();
+      for (const other of others) {
+        expect(other.getAppliedStyleObject("child")).toEqual(original);
+        expect(other.getAppliedStyle("child")).toContain("100px");
+        expect(other.getAppliedStyle("added")).toBeUndefined();
+        expect(other.updateChildren("root", ["child"])).toBe(false);
+      }
+    },
+  );
+
   it("현재 입력이 모두 같으면 새 tree에 엔진 작업 없이 핸들과 입력을 인계한다", () => {
     const { engine, tree } = settled();
     const compute = vi.spyOn(engine, "computeLayout");

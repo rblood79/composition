@@ -49,7 +49,7 @@ describe("Skia surface presentation acknowledgment", () => {
     const source = await rendererSource();
 
     expect(source).toMatch(/private renderDualSurface\([\s\S]*?\): boolean \{/);
-    expect(source).toContain('return frameType !== "idle";');
+    expect(source).toContain("return submitted;");
     expect(source).toMatch(/render\([\s\S]*?\): boolean \{/);
     expect(source).toContain("return this.renderDualSurface(");
   });
@@ -62,6 +62,8 @@ describe("SkiaRenderer dispose — 지워진 main surface", () => {
     const source = await rendererSource();
     const start = source.indexOf("  dispose(): void {");
     const body = source.slice(start, source.indexOf("\n  }\n", start));
-    expect(body).toContain("if (!this.mainSurface.isDeleted()) this.mainSurface.delete();");
+    expect(body).toContain(
+      "if (!this.mainSurface.isDeleted()) this.mainSurface.delete();",
+    );
   });
 });

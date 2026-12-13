@@ -409,15 +409,20 @@ export interface CatalogTextTypography {
   overflowWrap?: string;
   textOverflow?: string;
 }
+/** A resolved text field, with the same visual-before-inherited precedence in both consumers. */
+export function catalogTextString(
+  node: Pick<CatalogConsumerNode, "visual" | "inheritedText">,
+  key: string,
+): string | undefined {
+  const value = node.visual[key] ?? node.inheritedText?.[key];
+  return value === undefined ? undefined : String(value);
+}
+
 export function catalogTextTypography(
   node: Pick<CatalogConsumerNode, "visual" | "inheritedText">,
 ): CatalogTextTypography {
-  const read = (key: string) => node.visual[key] ?? node.inheritedText?.[key];
-  const text = (key: string) => {
-    const value = read(key);
-    return value === undefined ? undefined : String(value);
-  };
-  const letterSpacing = read("letterSpacing");
+  const letterSpacing =
+    node.visual.letterSpacing ?? node.inheritedText?.letterSpacing;
   const typography: CatalogTextTypography = {};
   if (typeof node.inheritedText?.fontLocale === "string")
     typography.locale = node.inheritedText.fontLocale;
@@ -430,7 +435,7 @@ export function catalogTextTypography(
     "wordBreak",
     "overflowWrap",
   ] as const) {
-    const value = text(key);
+    const value = catalogTextString(node, key);
     if (value !== undefined) typography[key] = value;
   }
   if (typography.fontFamily === undefined) {
@@ -439,7 +444,7 @@ export function catalogTextTypography(
   }
   if (letterSpacing !== undefined)
     typography.letterSpacing = Number(letterSpacing);
-  const textDecoration = text("textDecoration");
+  const textDecoration = catalogTextString(node, "textDecoration");
   if (textDecoration !== undefined) typography.textDecoration = textDecoration;
   if (node.visual.textOverflow !== undefined)
     typography.textOverflow = String(node.visual.textOverflow);

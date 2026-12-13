@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 import type { Canvas, CanvasKit } from "canvaskit-wasm";
 import type { CatalogSelectionItem } from "../../../catalogRuntime/session";
 import {
@@ -132,6 +134,74 @@ describe("Builder 전용 Page 기본 테두리", () => {
     return { ck, canvas, paint, Paint };
   };
 
+  it("큰 페이지 좌표의 native 테두리가 수평 pan에서 달라지면 empty 판정을 거부한다", async () => {
+    const require = createRequire(import.meta.url);
+    const bin = dirname(require.resolve("canvaskit-wasm/bin/canvaskit.js"));
+    const ck: CanvasKit = await require(join(bin, "canvaskit.js"))({
+      locateFile: (file: string) => join(bin, file),
+    });
+    const edge = 2 ** 26;
+    const page = { x: edge, y: -500, width: 1000, height: 1000 };
+    const overlay = catalogOverlayNode(ck, {
+      ...inputs(),
+      zoom: () => 1,
+      bounds: () => new Map([["page", page]]),
+      pageBorders: () => ({ roots: ["page"], color }),
+    });
+    const surface = ck.MakeSurface(32, 32)!;
+    const canvas = surface.getCanvas();
+    const viewport = (x: number) =>
+      ({ x: edge + x, y: 0, width: 32, height: 32 }) as DOMRect;
+    const paintAt = (x: number) => {
+      const area = viewport(x);
+      canvas.clear(ck.TRANSPARENT);
+      canvas.save();
+      canvas.translate(-area.x, -area.y);
+      overlay.renderSkia(canvas, area);
+      canvas.restore();
+      surface.flush();
+      return canvas.readPixels(0, 0, {
+        width: 32,
+        height: 32,
+        colorType: ck.ColorType.RGBA_8888,
+        alphaType: ck.AlphaType.Unpremul,
+        colorSpace: ck.ColorSpace.SRGB,
+      }) as Uint8Array;
+    };
+    try {
+      const before = paintAt(3);
+      const after = paintAt(9);
+      expect(before.filter((v, i) => i % 4 === 3 && v > 0)).toHaveLength(32);
+      expect(after.some((v, i) => i % 4 === 3 && v > 0)).toBe(false);
+      expect(overlay.isPaintEmpty!(viewport(3))).toBe(false);
+    } finally {
+      overlay.dispose();
+      surface.delete();
+    }
+  });
+
+  it("페이지 안쪽·바깥은 빈 오버레이이고 stroke, fold와 수동 가이드는 다시 그린다", () => {
+    const input = inputs();
+    input.pageBorders = () => ({ roots: ["a"], color, fold: 6 });
+    const node = catalogOverlayNode(surface().ck, input);
+    const empty = (x: number, y: number) =>
+      node.isPaintEmpty!({ x, y, width: 1, height: 1 });
+    expect(empty(3, 2)).toBe(true);
+    expect(empty(20, 20)).toBe(true);
+    expect(empty(0.5, 2)).toBe(false);
+    expect(empty(3, 5.5)).toBe(false);
+    input.guides = () => undefined;
+    expect(empty(3, 2)).toBe(false);
+    input.guidesEmpty = () => true;
+    expect(empty(3, 2)).toBe(true);
+    input.badgeHits = new Map([["old", {} as never]]);
+    expect(empty(3, 2)).toBe(false);
+    input.badgeHits.clear();
+    input.session = () => ({ ...inputs().session(), hover: item("a") });
+    expect(empty(3, 2)).toBe(false);
+    node.dispose();
+  });
+
   it("그려진 Page에만 1px 선을 추가하고 일반 자식·없는 Page는 제외한다", () => {
     const input = inputs();
     const { ck, canvas, paint } = surface();
@@ -245,7 +315,9 @@ describe("Builder 전용 Page 기본 테두리", () => {
     expect(cut).toBeGreaterThanOrEqual(0);
     expect(
       vi.mocked(canvas.clipRect).mock.invocationCallOrder[cut],
-    ).toBeLessThan(vi.mocked(renderHoverHighlight).mock.invocationCallOrder[0]!);
+    ).toBeLessThan(
+      vi.mocked(renderHoverHighlight).mock.invocationCallOrder[0]!,
+    );
     // A resize drag of the child keeps them (the gesture carries its grid's cells).
     vi.clearAllMocks();
     input.gesture = () => ({ gridGuides: cells });

@@ -253,6 +253,42 @@ describe("ADR-263 Phase 2 — viewport 공간 질의 경로", () => {
     vi.unstubAllEnvs();
   });
 
+  it("padded 영역에서 실제로 모든 명령이 컬링된 전체 재생만 빈 스냅샷으로 보고한다", () => {
+    const stream = flatScene(40);
+    const outside = new DOMRect(-1000, -1000, 100, 100);
+    const out = recordingCanvas();
+    const report = vi.fn();
+    const playViewport = (bounds: DOMRect) =>
+      executeViewportRenderCommands(
+        stubCk,
+        out.canvas,
+        stream,
+        bounds,
+        ["body"],
+        undefined,
+        report,
+      );
+    const playLinear = (bounds: DOMRect) =>
+      executeRenderCommands(stubCk, out.canvas, stream.commands, bounds);
+    // 공간 인덱스가 없으면 선형 재생이 뒤따른다. 폴백 자체는 공백 증거가 아니다.
+    expect(playViewport(outside)).toBe(false);
+    expect(report).not.toHaveBeenCalled();
+    expect(playLinear(outside)).toBe(false);
+    expect(out.events).toEqual([]);
+
+    index.bounds = new Map(stream.hitBoundsMap);
+    expect(playViewport(outside)).toBe(true);
+    expect(report).toHaveBeenCalledTimes(1);
+    expect(out.events).toEqual([]);
+
+    // AABB 경계에 닿는 프레임은 기존 실행기가 배경/효과를 그릴 수 있다.
+    const edge = new DOMRect(-100, -100, 100, 100);
+    expect(playLinear(edge)).toBe(true);
+    expect(out.events.length).toBeGreaterThan(0);
+    playViewport(edge);
+    expect(report).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
     ["중첩", nestedScene],
     ["평평", flatScene],
@@ -717,12 +753,20 @@ describe("fixed 상자는 자기 page 의 원점에서 그린다 (viewport · da
       ["home", { x: 0, y: 0, width: 390, height: 20000 } as ComputedLayout],
       ["page2", { x: 470, y: 0, width: 390, height: 844 } as ComputedLayout],
       ["trigger", { x: 10, y: 10, width: 100, height: 32 } as ComputedLayout],
-      ["overlay", { x: -10, y: -10, width: 390, height: 844 } as ComputedLayout],
+      [
+        "overlay",
+        { x: -10, y: -10, width: 390, height: 844 } as ComputedLayout,
+      ],
       ...leaves.map(
         (leaf, i) =>
           [
             leaf.id,
-            { x: 0, y: 2000 + i * 300, width: 50, height: 50 } as ComputedLayout,
+            {
+              x: 0,
+              y: 2000 + i * 300,
+              width: 50,
+              height: 50,
+            } as ComputedLayout,
           ] as const,
       ),
     ]);
@@ -766,12 +810,12 @@ describe("fixed 상자는 자기 page 의 원점에서 그린다 (viewport · da
     index.bounds = new Map(stream.hitBoundsMap);
     const out = paintingCanvas();
     expect(
-      executeDamageRenderCommands(
-        paintingCk(),
-        out.canvas,
-        stream,
-        { x: 470, y: 0, width: 390, height: 844 } as DOMRect,
-      ),
+      executeDamageRenderCommands(paintingCk(), out.canvas, stream, {
+        x: 470,
+        y: 0,
+        width: 390,
+        height: 844,
+      } as DOMRect),
     ).not.toBeNull();
     expect(drawOrigins(out.events)).toEqual([{ x: 470, y: 0 }]);
   });

@@ -31,6 +31,10 @@ import {
 import { getSkImage, loadSkImage } from "./imageCache";
 import { getSkiaNode } from "./useSkiaNode";
 import { PageLocalMap, PageSpace, shiftClip, shiftRect } from "./pageSpace";
+import {
+  horizontalPanPaintFor,
+  type HorizontalPanPaint,
+} from "./horizontalPanPaint";
 import { scrollNodeOf, scrollOffsetOf } from "./propertyNodes";
 import { linkParagraphOwner } from "./retainedParagraph";
 import {
@@ -2696,6 +2700,7 @@ export function executeViewportRenderCommands(
   cullingBounds: DOMRect,
   rootIds: readonly string[],
   fontMgr?: FontMgr,
+  reportFullyCulled?: () => void,
 ): boolean {
   const fallback = (
     reason:
@@ -2739,7 +2744,7 @@ export function executeViewportRenderCommands(
   if (!sequence) return fallback("viewportFallbackNoSequence");
   if (process.env.NODE_ENV === "development")
     renderCounters.viewportSequences += 1;
-  executeRenderCommands(
+  const executed = executeRenderCommands(
     ck,
     canvas,
     sequence.commands,
@@ -2747,6 +2752,7 @@ export function executeViewportRenderCommands(
     fontMgr,
     sequence.selfSpans,
   );
+  if (!executed) reportFullyCulled?.();
   return true;
 }
 
@@ -2789,6 +2795,7 @@ export function getTextPaintOverflowEvents(): number {
  * `selfSpans` 전달 시 (command stream 경로) 노드 Picture 캐시가 활성화된다 —
  * 내용이 바뀌지 않은 요소의 self-draw 블록은 record 된 SkPicture 재생으로 대체
  * (ADR-153 Phase 3). tree fallback 경로는 selfSpans 가 없어 종전과 동일하다.
+ * false면 모든 명령이 실제 재생에서 컬링되어 Canvas를 건드리지 않았다.
  */
 export function executeRenderCommands(
   ck: CanvasKit,
@@ -2800,10 +2807,10 @@ export function executeRenderCommands(
   pageRootPageIds?: ReadonlyMap<string, string>,
   pagePositionSnapshot: PagePositionPresentationSnapshot = getPagePositionPresentationSnapshot(),
   options: RenderCommandExecutionOptions = {},
-): void {
+): boolean {
   const start = Math.max(0, options.start ?? 0);
   const end = Math.min(commands.length, options.end ?? commands.length);
-  if (end <= start) return;
+  if (end <= start) return false;
   if (process.env.NODE_ENV === "development") {
     addCommandCount(end - start);
     renderCounters.execCalls += 1;
@@ -2816,7 +2823,7 @@ export function executeRenderCommands(
       : undefined;
   // 폰트 로딩으로 fontMgr 교체 시 record 글리프 stale — 전량 폐기 후 진행
   if (spans) ensureNodePictureFontGeneration(fontMgr ?? null);
-  executeCommandRange(
+  return executeCommandRange(
     ck,
     canvas,
     commands,
@@ -2851,7 +2858,8 @@ function executeCommandRange(
   options: RenderCommandExecutionOptions = {},
   /** record 프레임 (self span 은 element 의 BEGIN 을 뺀 구간) 의 elementId 스택 base. */
   rootElementId = "",
-): void {
+): boolean {
+  const panPaint = horizontalPanPaintFor(canvas);
   const cullLeft = cullingBounds.x;
   const cullTop = cullingBounds.y;
   const cullRight = cullLeft + cullingBounds.width;
@@ -2872,6 +2880,7 @@ function executeCommandRange(
 
   // 비가시 요소 스킵 카운터
   let skipDepth = 0;
+  let executed = false;
 
   // 드래그 반투명 레이어 추적 스택 (ELEMENT_BEGIN/END 쌍 대응)
   const dragAlphaStack: boolean[] = [];
@@ -2986,6 +2995,20 @@ function executeCommandRange(
             continue;
           }
         }
+
+        if (
+          panPaint &&
+          (cmd.transform ||
+            cmd.clipPath ||
+            cmd.maskImage ||
+            cmd.effects?.length ||
+            (cmd.blendMode && cmd.blendMode !== "normal") ||
+            cmd.isFixed ||
+            dragOff ||
+            sibOff ||
+            pageDelta)
+        )
+          panPaint.valid = false;
 
         // elementId 스택 갱신 (편집 중 텍스트 숨김용)
         // 실제 element의 ELEMENT_BEGIN은 non-empty elementId를 가짐
@@ -3176,6 +3199,8 @@ function executeCommandRange(
               cmd,
               fontMgr,
               editingId,
+              panPaint,
+              commandAtIndex,
             )
           ) {
             if (countVisits)
@@ -3187,6 +3212,14 @@ function executeCommandRange(
       }
 
       case CMD_DRAW: {
+        if (panPaint?.valid) {
+          if (cmd.nodeType === "box")
+            panPaint.box(
+              cmd.skiaData,
+              panPaint.deviceRect(canvas, 0, 0, cmd.width, cmd.height),
+            );
+          else if (cmd.nodeType !== "container") panPaint.valid = false;
+        }
         if (process.env.NODE_ENV === "development") {
           incrementDrawCall();
         }
@@ -3253,9 +3286,25 @@ function executeCommandRange(
             Math.max(inset, cmd.height - inset),
           );
           canvas.clipRect(clipRect, ck.ClipOp.Intersect, true);
+          if (panPaint?.valid)
+            panPaint.edge(
+              panPaint.deviceRect(
+                canvas,
+                inset,
+                inset,
+                cmd.width - 2 * inset,
+                cmd.height - 2 * inset,
+              ),
+            );
         }
 
         const scroll = scrollNodeOf(cmd.ownerId);
+        if (
+          panPaint &&
+          scroll &&
+          (scroll.scrollLeft || scroll.scrollTop || scroll.bar)
+        )
+          panPaint.valid = false;
         if (countVisits && scroll) renderCounters.propertyNodeReads += 1;
         let scrolled: { dx: number; dy: number } | null = null;
         if (scroll && (scroll.scrollTop !== 0 || scroll.scrollLeft !== 0)) {
@@ -3325,6 +3374,8 @@ function executeCommandRange(
         break;
       }
     }
+    // 숨김·AABB 탈락은 위에서 continue한다. 효과·마스크·독립 draw를 포함해 그 밖의 명령은 모두 보수적으로 취급한다.
+    executed = true;
   }
   if (childrenFrameStack.length && process.env.NODE_ENV !== "production")
     throw new Error(
@@ -3337,6 +3388,7 @@ function executeCommandRange(
       else if (overflows) textPaintOverflowIds.add(owner);
       else textPaintOverflowIds.delete(owner);
     }
+  return executed;
 }
 
 // ── 노드 Picture 캐시 record/replay (ADR-153 Phase 3) ─────────────────
@@ -3382,6 +3434,8 @@ function drawSelfSpanViaPicture(
   cmd: ElementBeginCmd,
   fontMgr: FontMgr | undefined,
   editingId: string | null,
+  panPaint: HorizontalPanPaint | undefined,
+  commandAtIndex: ReturnType<typeof createCommandReader>,
 ): boolean {
   const elementId = cmd.elementId;
 
@@ -3407,7 +3461,14 @@ function drawSelfSpanViaPicture(
     const warmText = takeWarmTextPaint(elementId);
     if (warmText !== undefined) applyWarmTextPaint(elementId, warmText);
   } else {
-    picture = recordSelfSpan(ck, commands, span, elementId, fontMgr);
+    picture = recordSelfSpan(
+      ck,
+      commands,
+      span,
+      elementId,
+      fontMgr,
+      commandAtIndex,
+    );
     if (!picture) return false; // record 실패 → direct draw 폴백
     storeNodePicture(
       elementId,
@@ -3420,6 +3481,18 @@ function drawSelfSpanViaPicture(
   }
 
   if (picture === EMPTY_NODE_PICTURE) return true;
+  if (panPaint?.valid) {
+    const draw =
+      span.end === span.start + 1 ? commandAtIndex(span.start) : undefined;
+    if (draw?.type === CMD_DRAW && draw.nodeType === "box")
+      panPaint.box(
+        draw.skiaData,
+        panPaint.deviceRect(canvas, 0, 0, draw.width, draw.height),
+      );
+    else if (draw?.type === CMD_DRAW && draw.nodeType === "text")
+      panPaint.text(ck, picture, canvas);
+    else panPaint.valid = false;
+  }
   canvas.drawPicture(picture);
   if (process.env.NODE_ENV === "development") {
     incrementDrawCall();
@@ -3454,7 +3527,14 @@ export function warmNodePicture(
   const textPaint = (warmTextPaint = new Map());
   let picture: CachedNodePicture | null;
   try {
-    picture = recordSelfSpan(ck, stream.commands, span, elementId, fontMgr);
+    picture = recordSelfSpan(
+      ck,
+      stream.commands,
+      span,
+      elementId,
+      fontMgr,
+      target.commandAtIndex,
+    );
   } finally {
     warmTextPaint = null;
   }
@@ -3491,12 +3571,13 @@ function warmTarget(
   const span = stream.selfSpans.get(elementId);
   const dataRef = getSkiaNode(elementId);
   if (!span || !dataRef) return null;
-  const begin = createCommandReader(stream.commands)(span.start - 1);
+  const commandAtIndex = createCommandReader(stream.commands);
+  const begin = commandAtIndex(span.start - 1);
   if (begin?.type !== CMD_ELEMENT_BEGIN || begin.elementId !== elementId)
     return null;
   if (hasNodePicture(elementId, dataRef, begin.width, begin.height))
     return null;
-  return { span, dataRef, begin };
+  return { span, dataRef, begin, commandAtIndex };
 }
 
 /** self-draw 구간을 노드-로컬 좌표로 record 한다. 실패 시 null (direct 폴백). */
@@ -3506,10 +3587,11 @@ function recordSelfSpan(
   span: SelfSpan,
   elementId: string,
   fontMgr: FontMgr | undefined,
+  commandAtIndex: ReturnType<typeof createCommandReader>,
 ): CachedNodePicture | null {
   // Cache the empty self paint by node and size. Children still run after this span.
   if (span.end === span.start + 1) {
-    const cmd = commands[span.start];
+    const cmd = commandAtIndex(span.start);
     if (
       cmd?.type === CMD_DRAW &&
       cmd.nodeType === "box" &&

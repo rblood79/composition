@@ -160,6 +160,20 @@ describe("ViewportInteractionSession", () => {
     });
   });
 
+  it("단발 명령이 정한 줌에만 최종 품질을 요청하고 다음 연속 입력에서 해제한다", () => {
+    const { controller, session } = createSession();
+    session.runCommand(() => ({ x: 12, y: 8, scale: 2 }));
+    expect(controller.isDiscreteZoomAt(12, 8, 2)).toBe(true);
+    expect(controller.isDiscreteZoomAt(11, 8, 2)).toBe(false);
+    session.runCommand(() => ({ x: 13, y: 8, scale: 2 }));
+    expect(controller.isDiscreteZoomAt(13, 8, 2)).toBe(false);
+    session.runCommand(() => ({ x: 12, y: 8, scale: 3 }));
+    session.begin("wheel-pan");
+    session.queuePan({ x: 4, y: 0 });
+    session.flushFrame();
+    expect(controller.isDiscreteZoomAt(16, 8, 3)).toBe(false);
+  });
+
   it("commits an interrupted session before applying an external command", () => {
     const { commitMirror, controller, session } = createSession();
 
